@@ -455,6 +455,27 @@ try {
   await send('Page.enable')
   await send('Network.enable')
   await waitFor("document.querySelector('#sage-desktop-root')?.dataset.sageDesktopMounted === 'true'")
+  // S002 (Figma 02 首次引导, 83c82346): a fresh root lands on the three-step wizard once the
+  // state poll resolves, and the wizard has no [data-desktop-read] node. The gate renders the
+  // shell while 'loading', so a one-shot S002 probe races the swap — wait for either terminal
+  // surface instead, then walk the wizard honestly （开始 → 跳过） when it is the one that won.
+  // On roots where onboarding is already completed the screen never mounts and this is a no-op.
+  await waitFor(`document.querySelector('[data-sage-screen="S002"]') !== null || ['blocked', 'read'].includes(document.querySelector('[data-desktop-read]')?.dataset.desktopRead)`)
+  // The gate swaps shell→wizard in the commit after state.kind flips to 'read'; give that
+  // pending swap a beat to land before deciding which surface won.
+  await new Promise(resolve => setTimeout(resolve, 300))
+  if (await evaluate("document.querySelector('[data-sage-screen=\"S002\"]') !== null")) {
+    const clickWizardButton = async (label) => {
+      await waitFor(`[...document.querySelectorAll('.onboarding-actions button')].some(n => n.textContent.trim() === ${JSON.stringify(label)})`)
+      const point = await evaluate(`(() => { const b = [...document.querySelectorAll('.onboarding-actions button')].find(n => n.textContent.trim() === ${JSON.stringify(label)}); b.scrollIntoView({block:'nearest'}); const r = b.getBoundingClientRect(); return {x:r.x+r.width/2, y:r.y+r.height/2} })()`)
+      await send('Input.dispatchMouseEvent', { type: 'mousePressed', ...point, button: 'left', clickCount: 1 })
+      await send('Input.dispatchMouseEvent', { type: 'mouseReleased', ...point, button: 'left', clickCount: 1 })
+    }
+    await clickWizardButton('开始')
+    await waitFor("document.querySelector('.onboarding-progress')?.textContent?.includes('第 2 步') === true")
+    await clickWizardButton('跳过')
+    await waitFor("document.querySelector('[data-sage-screen=\"S002\"]') === null")
+  }
   await waitFor("['blocked', 'read'].includes(document.querySelector('[data-desktop-read]')?.dataset.desktopRead)")
   evidence.reads.initial = await evaluate(`({title:document.title, heading:document.querySelector('h1')?.textContent, treeStamp:!!document.querySelector('.welcome-heading .tree-stamp'), catalog:!!document.querySelector('.state-directory,.review-bar'), sidebar:document.querySelector('aside')?.innerText, input:!!document.querySelector('textarea[aria-label="任务输入"]'), state:document.querySelector('[data-desktop-read]')?.dataset.desktopRead})`)
   // P1-T7 retired the marketing hero (`<h1>不止于编程</h1>`). The old assertion pinned that
@@ -462,7 +483,9 @@ try {
   // failed silently useful only as "the copy came back". Assert both directions: the copy is
   // gone, and the container that replaced it is really on screen.
   assert.notEqual(evidence.reads.initial.heading, '不止于编程')
-  assert.equal(evidence.reads.initial.treeStamp, true)
+  // c6755c96 (ADR-0448 批 1) deleted the welcome-heading TreeStamp per the final Figma home
+  // page — the stamp must stay gone, so assert its absence rather than its presence.
+  assert.equal(evidence.reads.initial.treeStamp, false)
   assert.equal(evidence.reads.initial.catalog, false)
   assert.equal(evidence.reads.initial.input, true)
   evidence.reads.service = await evaluate(`fetch('/.sage/state',{cache:'no-store'}).then(async r=>({status:r.status,body:await r.json()}))`)
