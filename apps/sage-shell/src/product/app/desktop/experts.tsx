@@ -45,7 +45,7 @@ export function buildExpertAssignmentPrompt(expert: ExpertRecord): string {
 // Catalogue metadata is not an active Preset, organization membership or execution grant.
 export function ExpertsPage({ onStartChat, onStartDeliverableWorkflow, onOpenTeams, onOpenNetwork, onCreateExpert }: ExpertsPageProps = {}): ReactNode {
   const [query, setQuery] = useState('')
-  const [kind, setKind] = useState<'all' | ExpertRecord['roleKind']>('all')
+  const [kind, setKind] = useState<'all' | ExpertRecord['roleKind'] | 'custom'>('all')
   const [selectedExpertId, setSelectedExpertId] = useState<string | null>(null)
   const [profileTab, setProfileTab] = useState<ProfileTab>('overview')
   const [createNoticeOpen, setCreateNoticeOpen] = useState(false)
@@ -107,7 +107,9 @@ export function ExpertsPage({ onStartChat, onStartDeliverableWorkflow, onOpenTea
 
   const q = query.trim().toLocaleLowerCase()
   const experts = directoryExperts.filter(expert => {
-    if (kind !== 'all' && expert.roleKind !== kind) return false
+    // 帧 31 「我创建的」: 自建专家（USR-，expert-directory store 持久化）是唯一真实归属维度；
+    // 「共享给我」无共享模型，不渲染该筛选。
+    if (kind === 'custom' ? !customIds.has(expert.id) : kind !== 'all' && expert.roleKind !== kind) return false
     return [expert.id, expert.alias, expert.title, expert.mission, expert.group, expert.personality]
       .some(value => value?.toLocaleLowerCase().includes(q))
   })
@@ -119,6 +121,7 @@ export function ExpertsPage({ onStartChat, onStartDeliverableWorkflow, onOpenTea
     { kind: 'all', label: `全部 ${total}` },
     { kind: 'MGT', label: `管理身份 ${managers}` },
     { kind: 'AGT', label: `岗位专家 ${agents}` },
+    { kind: 'custom', label: `我创建的 ${customExperts.length}` },
   ] as const
 
   const selectedExpert = selectedExpertId === null
@@ -195,6 +198,18 @@ export function ExpertsPage({ onStartChat, onStartDeliverableWorkflow, onOpenTea
                   {EXPERT_PRESET_BUNDLES[selectedExpert.id]!.coreSkills.map((sk) => <button key={sk} type="button" className="sg-tag text-button" aria-label={`选用专家技能 ${sk}`} disabled={onStartChat === undefined} onClick={() => onStartChat?.(selectedExpert, `[/skill:${sk}] ${promptText}`, selectedExpert.roleKind === 'AGT' ? EXPERT_PRESET_BUNDLES[selectedExpert.id]?.presetId : undefined)}>{sk}</button>)}
                 </div>
               </>
+              : null}
+            {customIds.has(selectedExpert.id)
+              ? (() => {
+                  const skills = customExperts.find((entry) => entry.expertId === selectedExpert.id)?.skills ?? []
+                  return skills.length === 0 ? null : <>
+                    <div className="sg-divider" />
+                    <h2>自建技能</h2>
+                    <div className="sg-traits" aria-label="自建技能">
+                      {skills.map((sk) => <span key={sk} className="sg-tag">{sk}</span>)}
+                    </div>
+                  </>
+                })()
               : null}
             <div className="sg-divider" />
             <h2>工作方式</h2>
