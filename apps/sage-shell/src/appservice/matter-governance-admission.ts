@@ -17,7 +17,7 @@
  *  (named as the follow-up in the batch record).
  */
 import { SAGE_STATIC_REFUSAL_CODES } from '../product/contracts.js'
-import type { MatterAdminStatus, MatterGroupsStatus } from './contracts.js'
+import type { MatterAdminStatus } from './contracts.js'
 import {
   checkStep,
   isActiveContext,
@@ -40,10 +40,6 @@ export type MatterGovernanceOperation =
   | 'matter.admin.restore'
   | 'matter.admin.batch'
   | 'matter.admin.rename'
-  | 'matter.groups.create'
-  | 'matter.groups.rename'
-  | 'matter.groups.remove'
-  | 'matter.groups.membership'
 
 export interface MatterGovernanceIntent {
   readonly family: 'matter-governance'
@@ -60,10 +56,6 @@ export type MatterGovernanceDispatchDetail =
   | { readonly kind: 'matter-restored', readonly matterRef: string, readonly status: MatterAdminStatus }
   | { readonly kind: 'matter-batch', readonly operation: 'archive' | 'restore', readonly status: MatterAdminStatus }
   | { readonly kind: 'matter-renamed', readonly matterRef: string, readonly title: string, readonly status: MatterAdminStatus }
-  | { readonly kind: 'matter-group-created', readonly name: string, readonly status: MatterGroupsStatus }
-  | { readonly kind: 'matter-group-renamed', readonly groupId: string, readonly name: string, readonly status: MatterGroupsStatus }
-  | { readonly kind: 'matter-group-removed', readonly groupId: string, readonly status: MatterGroupsStatus }
-  | { readonly kind: 'matter-group-membership', readonly groupId: string, readonly operation: 'add' | 'remove', readonly status: MatterGroupsStatus }
 
 export type MatterGovernanceDispatchResult =
   | { readonly state: 'receipt', readonly receiptRef: string, readonly detail: MatterGovernanceDispatchDetail }

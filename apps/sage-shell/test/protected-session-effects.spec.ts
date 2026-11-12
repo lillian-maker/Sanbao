@@ -188,24 +188,6 @@ const thirdBatchCases = [
     payload: { requestId: 'approval-2' },
     envelope: 'refused',
   },
-  {
-    path: '/.sage/corrections',
-    body: {
-      matterRef: 'matter:active',
-      workspaceRoot: '/renderer/correction-must-not-be-authority',
-      originalText: 'original requirement',
-      originalAt: '2026-10-03T00:00:00.000Z',
-      text: 'corrected requirement',
-    },
-    operation: 'session.correction.submit',
-    candidate: { kind: 'matter', matterRef: 'matter:active' },
-    payload: {
-      originalText: 'original requirement',
-      originalAt: '2026-10-03T00:00:00.000Z',
-      text: 'corrected requirement',
-    },
-    envelope: 'refused',
-  },
 ] as const
 
 const attachmentUploadCase = {
@@ -652,82 +634,6 @@ describe('AUTH-02B session-family admission', () => {
         : { state: 'refused', code: 'protected-effect-stale' })
     }
     expectRawEffectsUntouched(frameDrift.rawEffects)
-  })
-})
-
-describe('AUTH-02C correction admission', () => {
-  it('dispatches correctionCreate without renderer workspaceRoot once precheck allows', async () => {
-    const correctionCreate = vi.fn(async () => ({
-      state: 'created' as const,
-      correction: {
-        correctionId: 'corr-1',
-        matterRef: 'matter:active',
-        original: { text: 'before', at: null },
-        text: 'after',
-        submittedAt: '2026-10-31T00:00:00Z',
-        receipt: { state: 'received' as const, requestId: 'req-1' },
-      },
-    }))
-    const providers = createUnavailableFirstService(null, {
-      correctionCreate,
-      protectedEffectCorrelation: () => 'correlation:correction',
-      protectedEffectPorts: {
-        verifyCaller: async () => ({ state: 'allowed', value: { bindingRef: callerBinding.correlation } }),
-        resolveActiveContext: async () => ({
-          state: 'allowed',
-          value: {
-            scope: 'request',
-            callerBindingRef: callerBinding.correlation,
-            sessionRef: 'session:active',
-            matterRef: 'matter:active',
-            revisionRef: 'revision:active.1',
-            generation: '1',
-          },
-        }),
-        matchCandidate: async () => ({ state: 'allowed', value: { candidateRef: 'candidate:active' } }),
-        resolveIdentityPolicy: async () => ({ state: 'allowed', value: { decisionRef: 'decision:1', actorScopeRef: 'actor:1' } }),
-        resolveTarget: async () => ({ state: 'allowed', value: { targetRef: 'target:1' } }),
-        resolveCompatibility: async () => ({ state: 'allowed', value: { evaluationRef: 'evaluation:1', outcome: 'equivalent' } }),
-        resolveRegistry: async () => ({ state: 'allowed', value: { mappingRef: 'mapping:1' } }),
-        preflight: async () => ({ state: 'allowed', value: { preflightRef: 'preflight:1' } }),
-        persist: async () => ({ state: 'allowed', value: { operationRef: 'operation:1', dispatchRef: 'dispatch:1' } }),
-      },
-    })
-
-    expect(await (await post(providers, '/.sage/corrections', {
-      matterRef: 'matter:active',
-      workspaceRoot: '/renderer/path',
-      originalText: 'before',
-      text: 'after',
-    })).json()).toEqual({
-      state: 'created',
-      correction: {
-        correctionId: 'corr-1',
-        matterRef: 'matter:active',
-        original: { text: 'before', at: null },
-        text: 'after',
-        submittedAt: '2026-10-31T00:00:00Z',
-        receipt: { state: 'received', requestId: 'req-1' },
-      },
-    })
-    expect(correctionCreate).toHaveBeenCalledWith({
-      matterRef: 'matter:active',
-      originalText: 'before',
-      text: 'after',
-    })
-  })
-
-  it('rechecks frame freshness after context resolution and before correction dispatch', async () => {
-    const harness = assemble({ active: true, frameSequence: [7, 8] })
-
-    expect(await (await post(harness.providers, '/.sage/corrections', {
-      matterRef: 'matter:active',
-      workspaceRoot: '/renderer/path',
-      originalText: 'before',
-      text: 'after',
-    })).json()).toEqual({ state: 'refused', code: 'protected-effect-stale' })
-    expect(harness.rawEffects.correctionCreate).not.toHaveBeenCalled()
-    expect(harness.sessionSend).not.toHaveBeenCalled()
   })
 })
 

@@ -37,24 +37,24 @@ interface RouteAuthorityMatrix {
 const matrix = JSON.parse(readFileSync(new URL('../src/appservice/route-authority-matrix.json', import.meta.url), 'utf8')) as RouteAuthorityMatrix
 
 describe('route authority truth matrix', () => {
-  it('pins the full 84-path denominator (93 method records) and five policy classes', () => {
+  it('pins the full 79-path denominator (88 method records) and five policy classes', () => {
     expect(matrix.schemaVersion).toBe(1)
     expect(matrix.sourceCommit).toBe('eeff8967190815c7b5018f7d11b748818d487d37')
     expect(matrix.denominator).toEqual({
-      expected: 84,
+      expected: 79,
       sourcePath: 'apps/sage-shell/src/appservice/route-skeleton.ts',
       constantPattern: '^const SAGE_.*_PATH',
     })
-    // 84 unique paths, 93 method records: nine local-system routes each carry GET and POST
+    // 84 unique paths, 88 method records: nine local-system routes each carry GET and POST
     // (settings, experts, teams, memory, reviews, knowledge/graph, inbox/channels,
     // inbox/messages, billing).
-    expect(matrix.routes).toHaveLength(93)
-    expect(new Set(matrix.routes.map((route) => route.path)).size).toBe(84)
-    expect(new Set(matrix.routes.map((route) => route.sourceConstant)).size).toBe(84)
+    expect(matrix.routes).toHaveLength(88)
+    expect(new Set(matrix.routes.map((route) => route.path)).size).toBe(79)
+    expect(new Set(matrix.routes.map((route) => route.sourceConstant)).size).toBe(79)
     expect(Object.fromEntries(['read-only', 'local-preference', 'local-system', 'protected-effect', 'unsupported'].map((classification) => [
       classification,
       matrix.routes.filter((route) => route.classification === classification).length,
-    ]))).toEqual({ 'read-only': 15, 'local-preference': 0, 'local-system': 30, 'protected-effect': 48, unsupported: 0 })
+    ]))).toEqual({ 'read-only': 15, 'local-preference': 0, 'local-system': 30, 'protected-effect': 43, unsupported: 0 })
   })
 
   it('records every authority dimension instead of treating route presence as authority', () => {
@@ -91,7 +91,7 @@ describe('route authority truth matrix', () => {
     ])
   })
 
-  it('records two runCommand routes, thirty-three admitted protected routes (including two conversion-precheck routes), one source-read-admitted route, one context selection route, and 5 remaining bypasses', () => {
+  it('records two runCommand routes, thirty-five admitted protected routes (including two conversion-precheck routes), one source-read-admitted route, one context selection route, and 5 remaining bypasses', () => {
     const protectedRoutes = matrix.routes.filter((route) => route.classification === 'protected-effect')
     const throughRunCommand = protectedRoutes.filter((route) => route.runCommand.actual)
     const throughProtectedAdmission = protectedRoutes.filter((route) => route.protectedAdmission?.actual === true)
@@ -100,7 +100,6 @@ describe('route authority truth matrix', () => {
     expect(throughRunCommand.map((route) => route.path).sort()).toEqual(['/.sage/actions', '/.sage/draft/convert'])
     expect(throughRunCommand.every((route) => route.currentAuthority.status === 'compliant')).toBe(true)
     expect(throughProtectedAdmission.map((route) => route.path).sort()).toEqual([
-      '/.sage/action-items',
       '/.sage/actions/prepare',
       '/.sage/artifacts/close',
       '/.sage/artifacts/fullscreen',
@@ -108,9 +107,6 @@ describe('route authority truth matrix', () => {
       '/.sage/attachments/cancel',
       '/.sage/attachments/pick',
       '/.sage/attachments/upload',
-      '/.sage/corrections',
-      // L1-C (ADR-0323): the draft-custody family's four commands.
-      '/.sage/draft/cancel',
       // L1-C (ADR-0351): the two confirmation-pipeline commands run the device precheck before the store.
       '/.sage/draft/convert',
       '/.sage/draft/create',
@@ -124,11 +120,9 @@ describe('route authority truth matrix', () => {
       '/.sage/feedback',
       // L1-A/L1-B (ADR-0320/0321): the matter-governance family's admitted routes.
       '/.sage/matter-admin',
-      '/.sage/matter-groups',
       '/.sage/matter/link',
       '/.sage/plans',
       '/.sage/preferences',
-      '/.sage/projects',
       '/.sage/session/approval-answer',
       '/.sage/session/approval-withdraw',
       '/.sage/session/clarification-answer',
@@ -239,23 +233,6 @@ describe('route authority truth matrix', () => {
       activeContext: 'request matterRef is a candidate only; itemId is an opaque clue and renderer workspaceRoot is not authority',
       providers: ['uploadAttachment'],
       persistence: 'none; production dispatch is withheld after admission',
-      runCommand: { required: false, actual: false },
-      protectedAdmission: { required: true, actual: true },
-      currentAuthority: {
-        status: 'compliant',
-        mode: 'protected-effect-admission-unavailable-first',
-      },
-    })
-  })
-
-  it('records correction submit as admitted while keeping renderer scope fields non-authoritative', () => {
-    const correction = matrix.routes.find((route) => route.path === '/.sage/corrections')
-    expect(correction).toMatchObject({
-      classification: 'protected-effect',
-      policyProfile: 'business-command',
-      operations: ['submit'],
-      activeContext: 'request matterRef is a candidate only; renderer workspaceRoot is not authority',
-      providers: ['submitCorrection'],
       runCommand: { required: false, actual: false },
       protectedAdmission: { required: true, actual: true },
       currentAuthority: {

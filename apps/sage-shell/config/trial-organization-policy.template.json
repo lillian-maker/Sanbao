@@ -63,13 +63,6 @@
     },
     {
       "roleRef": "role:owner",
-      "operation": "draft.cancel",
-      "actionScope": "draft.custody",
-      "effectClass": "local-write",
-      "requiresDecision": false
-    },
-    {
-      "roleRef": "role:owner",
       "operation": "draft.reconcile",
       "actionScope": "draft.custody",
       "effectClass": "local-write",
@@ -252,34 +245,6 @@
     },
     {
       "roleRef": "role:owner",
-      "operation": "matter.groups.create",
-      "actionScope": "matter.groups",
-      "effectClass": "local-write",
-      "requiresDecision": false
-    },
-    {
-      "roleRef": "role:owner",
-      "operation": "matter.groups.rename",
-      "actionScope": "matter.groups",
-      "effectClass": "local-write",
-      "requiresDecision": false
-    },
-    {
-      "roleRef": "role:owner",
-      "operation": "matter.groups.remove",
-      "actionScope": "matter.groups",
-      "effectClass": "local-write",
-      "requiresDecision": false
-    },
-    {
-      "roleRef": "role:owner",
-      "operation": "matter.groups.membership",
-      "actionScope": "matter.groups",
-      "effectClass": "local-write",
-      "requiresDecision": false
-    },
-    {
-      "roleRef": "role:owner",
       "operation": "matter.admin.rename",
       "actionScope": "matter.admin",
       "effectClass": "local-write",
@@ -430,62 +395,6 @@
       "operation": "session.queue.remove",
       "actionScope": "session.queue",
       "effectClass": "external-write",
-      "requiresDecision": false
-    },
-    {
-      "roleRef": "role:owner",
-      "operation": "session.correction.submit",
-      "actionScope": "session.correction",
-      "effectClass": "external-write",
-      "requiresDecision": false
-    },
-    {
-      "roleRef": "role:owner",
-      "operation": "action-item.create",
-      "actionScope": "action-item",
-      "effectClass": "local-write",
-      "requiresDecision": false
-    },
-    {
-      "roleRef": "role:owner",
-      "operation": "action-item.update",
-      "actionScope": "action-item",
-      "effectClass": "local-write",
-      "requiresDecision": false
-    },
-    {
-      "roleRef": "role:owner",
-      "operation": "action-item.start",
-      "actionScope": "action-item",
-      "effectClass": "local-write",
-      "requiresDecision": false
-    },
-    {
-      "roleRef": "role:owner",
-      "operation": "action-item.complete",
-      "actionScope": "action-item",
-      "effectClass": "local-write",
-      "requiresDecision": false
-    },
-    {
-      "roleRef": "role:owner",
-      "operation": "project.create",
-      "actionScope": "project",
-      "effectClass": "local-write",
-      "requiresDecision": false
-    },
-    {
-      "roleRef": "role:owner",
-      "operation": "project.assign",
-      "actionScope": "project",
-      "effectClass": "local-write",
-      "requiresDecision": false
-    },
-    {
-      "roleRef": "role:owner",
-      "operation": "project.unassign",
-      "actionScope": "project",
-      "effectClass": "local-write",
       "requiresDecision": false
     },
     {

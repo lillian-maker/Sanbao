@@ -484,9 +484,9 @@
         "state": "aligned",
         "dataTruth": "real"
       },
-      "disposition": "删除（候选）",
-      "evidence": "/tmp/w5-settings3.json + settings-view.tsx PANES",
-      "note": "常规 pane 在(个人组);Figma 无此 pane。ADR-0442 保留判据=有接线控件;按 Figma 最终版原则为删除候选,待裁决。"
+      "disposition": "删除（已执行）",
+      "evidence": "ADR-0474 G1 批",
+      "note": "settings-view.tsx PANES 已无常规;settings-controller 无 saveGeneral;开关持久化随 pane 删除(ADR-0474)。"
     },
     {
       "id": "C06",
@@ -501,9 +501,9 @@
         "state": "partial",
         "dataTruth": "real"
       },
-      "disposition": "删除（候选）",
-      "evidence": "/tmp/w5-settings3.json + settings-view.tsx PANES",
-      "note": "任务监控 pane 在;Figma 无。"
+      "disposition": "删除（已执行）",
+      "evidence": "ADR-0474 G1 批",
+      "note": "任务监控 pane 已删;settings-observed.ts 无 task-monitor extraPage。"
     },
     {
       "id": "C09",
@@ -518,9 +518,9 @@
         "state": "partial",
         "dataTruth": "real"
       },
-      "disposition": "删除（候选）",
-      "evidence": "/tmp/w5-settings3.json + settings-view.tsx PANES settings-voice-and-shortcuts.tsx",
-      "note": "语音 pane 在(录音未接入诚实标注);Figma 无。"
+      "disposition": "删除（已执行）",
+      "evidence": "ADR-0474 G1 批",
+      "note": "语音 pane 已删;settings-voice-and-shortcuts.tsx 更名 settings-shortcuts.tsx 仅留快捷键。"
     },
     {
       "id": "C12",
@@ -535,9 +535,9 @@
         "state": "partial",
         "dataTruth": "real"
       },
-      "disposition": "删除（候选）",
-      "evidence": "/tmp/w5-settings3.json + settings-view.tsx PANES",
-      "note": "工作区索引 pane 在(编码组);Figma 无。"
+      "disposition": "删除（已执行）",
+      "evidence": "ADR-0474 G1 批",
+      "note": "工作区索引 pane 已删。"
     },
     {
       "id": "C13",
@@ -552,9 +552,9 @@
         "state": "partial",
         "dataTruth": "real"
       },
-      "disposition": "删除（候选）",
-      "evidence": "/tmp/w5-settings3.json + settings-view.tsx PANES",
-      "note": "连接 pane 在;Figma 无。"
+      "disposition": "删除（已执行）",
+      "evidence": "ADR-0474 G1 批",
+      "note": "连接 pane 已删。"
     },
     {
       "id": "C15",
@@ -569,9 +569,9 @@
         "state": "partial",
         "dataTruth": "real"
       },
-      "disposition": "删除（候选）",
-      "evidence": "/tmp/w5-settings3.json + settings-view.tsx PANES",
-      "note": "已归档 pane 在(归档管理组);Figma 无。"
+      "disposition": "删除（已执行）",
+      "evidence": "ADR-0474 G1 批",
+      "note": "已归档 pane 已删;归档管理仍在工作区页 matter-admin(E06)。"
     },
     {
       "id": "C17",
@@ -586,9 +586,9 @@
         "state": "partial",
         "dataTruth": "partial"
       },
-      "disposition": "删除（候选）",
-      "evidence": "/tmp/w5-settings3.json + settings-view.tsx PANES",
-      "note": "审计与账本 pane 在(其他组,本机领域账本);Figma 无。"
+      "disposition": "删除（已执行）",
+      "evidence": "ADR-0474 G1 批",
+      "note": "审计与账本 pane 已删;ledger-pane.tsx 删除。"
     },
     {
       "id": "C28",
@@ -603,9 +603,9 @@
         "state": "partial",
         "dataTruth": "real"
       },
-      "disposition": "删除（候选）",
-      "evidence": "settings-voice-and-shortcuts.tsx:382",
-      "note": "语音 pane 内实时语音快捷键行在;Figma 无语音 pane。"
+      "disposition": "删除（已执行）",
+      "evidence": "ADR-0474 G1 批",
+      "note": "语音 pane 删除后快捷键行随之移除。"
     },
     {
       "id": "C29",
@@ -620,9 +620,9 @@
         "state": "partial",
         "dataTruth": "real"
       },
-      "disposition": "删除（候选）",
-      "evidence": "settings-voice-and-shortcuts.tsx:242-257",
-      "note": "输入设备/播报音色/播报速度/录音纪要最长时长 在;Figma 无。"
+      "disposition": "删除（已执行）",
+      "evidence": "ADR-0474 G1 批",
+      "note": "语音下拉组随 pane 删除。"
     },
     {
       "id": "D16",
@@ -637,9 +637,9 @@
         "state": "aligned",
         "dataTruth": "real"
       },
-      "disposition": "删除（候选）",
-      "evidence": "observed-pages.tsx:323",
-      "note": "知识库页 卡片/列表 切换在;注:WP11 D14 已将其计入知识库工具条——分区口径重叠,按 S-only 记录。"
+      "disposition": "保留（误判修正）",
+      "evidence": "w4 D14 + observed-pages.tsx:323",
+      "note": "W4 D14 已证实卡片/列表在 Figma 知识库工具条内(aligned);本行系分区口径重叠误记,不删除。"
     },
     {
       "id": "D22",
@@ -654,9 +654,9 @@
         "state": "partial",
         "dataTruth": "real"
       },
-      "disposition": "删除（候选）",
-      "evidence": "settings-view.tsx task-monitor",
-      "note": "形成计划/工作区运行日志/计划步骤/本轮回顾/更多操作 在任务监控 pane;Figma 无。"
+      "disposition": "删除（已执行）",
+      "evidence": "ADR-0474 G1 批",
+      "note": "任务监控 pane 删除,子视图一并移除。"
     },
     {
       "id": "E04",
@@ -671,9 +671,9 @@
         "state": "aligned",
         "dataTruth": "real"
       },
-      "disposition": "删除（候选）",
-      "evidence": "composer-context-extras.tsx:53-178 + page.tsx:706",
-      "note": "站点 chip+起步模板面板(6分类/10模板)仍在 composer;Figma 无站点能力。删除会影响 siteTemplates 投影消费。"
+      "disposition": "删除（已执行）",
+      "evidence": "ADR-0474 G1 批",
+      "note": "siteTemplates 全链路删除:contracts/composition/app-service/route-skeleton/renderer(ADR-0474)。"
     },
     {
       "id": "E07",
@@ -688,9 +688,9 @@
         "state": "partial",
         "dataTruth": "real"
       },
-      "disposition": "删除（候选）",
-      "evidence": "workspace-and-matter-pages.tsx:475-482",
-      "note": "改名/移除/管理成员/加入移出/新建分组/分组轨迹 在工作区页;Figma 无。"
+      "disposition": "删除（已执行）",
+      "evidence": "ADR-0474 G1 批",
+      "note": "matter-groups.ts/matter-groups-dispatch.ts/matter-groups-actions.ts 删除;路由与 authority 表条目移除。"
     },
     {
       "id": "E08",
@@ -705,9 +705,9 @@
         "state": "partial",
         "dataTruth": "real"
       },
-      "disposition": "删除（候选）",
-      "evidence": "matter-governance.tsx + workspace-and-matter-pages.tsx:482",
-      "note": "行动项 CRUD+项目归属 在工作区页;Figma 无。"
+      "disposition": "删除（已执行）",
+      "evidence": "ADR-0474 G1 批",
+      "note": "action-items.ts/matter-projects.ts 删除;项目归属字段从 new-matter 与 draft convert payload 移除。"
     },
     {
       "id": "E09",
@@ -722,9 +722,9 @@
         "state": "partial",
         "dataTruth": "real"
       },
-      "disposition": "删除（候选）",
-      "evidence": "desktop-draft-section.tsx:66- + workspace-and-matter-pages.tsx:787",
-      "note": "设备草案区在工作区页;Figma 无。"
+      "disposition": "删除（已执行）",
+      "evidence": "ADR-0474 G1 批",
+      "note": "设备草案 UI 删除(desktop-draft-section.tsx→matter-admin-actions-view.tsx);draft custody 协议按矩阵保留。"
     },
     {
       "id": "E20",
@@ -756,9 +756,9 @@
         "state": "aligned",
         "dataTruth": "real"
       },
-      "disposition": "删除（候选）",
-      "evidence": "composer-context-extras.tsx:251-260 + desktop-composer.tsx:524",
-      "note": "站点 chip(展开/移除)+模板面板入口在 composer;Figma 无。"
+      "disposition": "删除（已执行）",
+      "evidence": "ADR-0474 G1 批",
+      "note": "composer 站点 chip/模板面板删除;composer-context-extras.tsx 与 desktop-composer.tsx 接线清除。"
     },
     {
       "id": "F21",
@@ -773,9 +773,9 @@
         "state": "aligned",
         "dataTruth": "real"
       },
-      "disposition": "删除（候选）",
-      "evidence": "desktop-composer.tsx:609",
-      "note": "「草稿当前 N 字节;单次发送上限 4096 字节…」在 composer 底部;Figma 无此提示。"
+      "disposition": "删除（已执行）",
+      "evidence": "ADR-0474 G1 批",
+      "note": "草稿字节提示删除;4096 字节上限本身保留。"
     }
   ]
 }

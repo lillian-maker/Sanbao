@@ -24,14 +24,12 @@ const CONTEXT = {
 function harness(options: { readonly readContext?: () => unknown } = {}) {
   const create = vi.fn(() => STATUS)
   const update = vi.fn(() => STATUS)
-  const cancel = vi.fn(() => STATUS)
   const reconcile = vi.fn(async () => ({ state: 'settled' as const, matterRef: 'receipt:9' }))
   const commitConversion = vi.fn()
   const noteAttempt = vi.fn()
   const port = createDraftCustodyDispatchPort({
     create: create as never,
     update: update as never,
-    cancel: cancel as never,
     reconcile: reconcile as never,
     commitConversion: ({ draftId, correlation, matterRef }) => { commitConversion({ draftId, correlation, matterRef }); return true },
     noteAttempt: ({ draftId, correlation, state }) => { noteAttempt({ draftId, correlation, state }); return true },
@@ -55,7 +53,7 @@ function harness(options: { readonly readContext?: () => unknown } = {}) {
     candidate: { candidateRef: 'matter:1' },
     identityPolicy: { decisionRef: 'decision:1', actorScopeRef: 'actor:1' },
   })
-  return { port, request, create, update, cancel, reconcile, commitConversion, noteAttempt }
+  return { port, request, create, update, reconcile, commitConversion, noteAttempt }
 }
 
 const intent = (operation: string, payload: Readonly<Record<string, unknown>>): DraftCustodyIntent =>
@@ -86,9 +84,6 @@ describe('the draft-custody dispatch step (ADR-0323)', () => {
       .toMatchObject({ state: 'receipt', detail: { kind: 'draft-updated', draftId: 'draft-1' } })
     expect(h.update).toHaveBeenCalledWith({ draftId: 'draft-1', fields: { goal: 'g' } })
 
-    expect(await h.port(h.request(intent('draft.cancel', { draftId: 'draft-1' })) as never))
-      .toMatchObject({ state: 'receipt', detail: { kind: 'draft-canceled', draftId: 'draft-1' } })
-
     // Reconcile settles through the custodian and writes the receipt back to the draft.
     expect(await h.port(h.request(intent('draft.reconcile', { draftId: 'draft-1' })) as never)).toEqual({
       state: 'receipt',
@@ -115,7 +110,6 @@ describe('the draft-custody dispatch step (ADR-0323)', () => {
       ['draft.update', { draftId: 'draft-1', fields: { nope: 'x' } }],
       ['draft.update', { draftId: 'draft-1', clarification: 7 }],
       ['draft.update', { draftId: 'draft-1', selectedEntryIds: [7] }],
-      ['draft.cancel', { draftId: '' }],
       ['draft.reconcile', {}],
       ['draft.unknown', {}],
     ]
@@ -128,8 +122,8 @@ describe('the draft-custody dispatch step (ADR-0323)', () => {
 
   it('re-verifies the live facts and answers not-dispatched before the store on drift', async () => {
     const h = harness({ readContext: () => ({ sessionRef: 'session:1', matterRef: 'matter:other', revisionRef: 'revision:1', contextGeneration: 1, frameGeneration: 7 }) })
-    expect(await h.port(h.request(intent('draft.cancel', { draftId: 'draft-1' })) as never)).toEqual({ state: 'not-dispatched' })
-    expect(h.cancel).not.toHaveBeenCalled()
+    expect(await h.port(h.request(intent('draft.reconcile', { draftId: 'draft-1' })) as never)).toEqual({ state: 'not-dispatched' })
+    expect(h.reconcile).not.toHaveBeenCalled()
   })
 
   it('normalizes a thrown store call to the conservative unknown', async () => {
@@ -147,8 +141,7 @@ describe('the draft-custody dispatch step (ADR-0323)', () => {
     const commitConversion = vi.fn()
     const noteAttempt = vi.fn()
     const port = createDraftCustodyDispatchPort({
-      create: vi.fn(() => STATUS), update: vi.fn(() => STATUS), cancel: vi.fn(() => STATUS),
-      reconcile: vi.fn(async () => ({ state: 'settled' as const, matterRef: 'matter:A' })),
+      create: vi.fn(() => STATUS), update: vi.fn(() => STATUS),       reconcile: vi.fn(async () => ({ state: 'settled' as const, matterRef: 'matter:A' })),
       commitConversion: ({ draftId, correlation, matterRef }) => { commitConversion({ draftId, correlation, matterRef }); return true },
       noteAttempt: ({ draftId, correlation, state }) => { noteAttempt({ draftId, correlation, state }); return true },
       readAttemptCorrelation: () => 'attempt:one',
@@ -186,8 +179,7 @@ describe('the draft-custody dispatch step (ADR-0323)', () => {
     const commitConversion = vi.fn()
     const noteAttempt = vi.fn()
     const port = createDraftCustodyDispatchPort({
-      create: vi.fn(() => STATUS), update: vi.fn(() => STATUS), cancel: vi.fn(() => STATUS),
-      reconcile: vi.fn(async () => {
+      create: vi.fn(() => STATUS), update: vi.fn(() => STATUS),       reconcile: vi.fn(async () => {
         await reconcilePending
         return { state: 'settled' as const, matterRef: 'matter:race' }
       }),
@@ -243,8 +235,7 @@ describe('the draft-custody dispatch step (ADR-0323)', () => {
       const commitConversion = vi.fn()
       const noteAttempt = vi.fn()
       const port = compiled.createDraftCustodyDispatchPort({
-        create: vi.fn(() => STATUS), update: vi.fn(() => STATUS), cancel: vi.fn(() => STATUS),
-        reconcile: vi.fn(async () => {
+        create: vi.fn(() => STATUS), update: vi.fn(() => STATUS),         reconcile: vi.fn(async () => {
           enteredReconcile()
           await reconcilePending
           return answer

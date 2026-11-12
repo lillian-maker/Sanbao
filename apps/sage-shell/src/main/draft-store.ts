@@ -52,7 +52,7 @@ export interface DraftAttempt {
 
 export interface DraftRecord {
   readonly draftId: string
-  /** Absent until a confirmation was started; cleared by an explicit cancel or a settled creation. */
+  /** Absent until a confirmation was started; cleared by a settled creation. */
   readonly attempt?: DraftAttempt
   /** The confirmed, organized result: filled by the user's own update, never by an organizer. */
   readonly fields: DraftFields
@@ -99,7 +99,6 @@ export interface DraftStore {
   readonly noteAttempt: (draftId: string, correlation: string, state: 'unknown' | 'failed') => DraftRecord | undefined
   readonly noteMatchingAttempt: (draftId: string, correlation: string, state: 'unknown' | 'failed') => DraftRecord | undefined
   /** Ticket 003 (US-006): cancel an unsubmitted confirmation; the content is untouched. */
-  readonly cancelAttempt: (draftId: string) => DraftRecord | undefined
   /** ADR-0408: local custodian rename for a converted matter, returning only the sealed disk read-back title. */
   readonly renameConvertedMatter: (matterRef: string, title: string, allowed: boolean) => { readonly effectiveTitle: string } | { readonly denied: string }
 }
@@ -404,7 +403,6 @@ export function createDraftStore(deps: DraftStoreDeps): DraftStore {
             goal: draft.fields.goal,
             deliverable: draft.fields.deliverable,
             responsibleParty: draft.fields.responsibility,
-            ...(draft.fields.projectRef === '' ? {} : { projectRef: draft.fields.projectRef }),
             // US-004: only the user's selected fragments travel; the rest of the history stays here.
             ...(attached.length === 0 ? {} : { attachedFragments: JSON.stringify(attached) }),
             // R7: the fork source travels with the conversion intent so the created matter names
@@ -484,15 +482,6 @@ export function createDraftStore(deps: DraftStoreDeps): DraftStore {
         || existing.attempt?.correlation !== correlation || existing.attempt.state === 'failed') return undefined
       if (existing.attempt.state === state) return existing
       const next: DraftRecord = { ...existing, attempt: { ...existing.attempt, state }, updatedAt: deps.now() }
-      write(next)
-      return next
-    },
-    cancelAttempt(draftId) {
-      const existing = open(draftId)
-      if (existing === undefined) return undefined
-      if (existing.attempt === undefined || existing.attempt.state !== 'pending') return existing
-      const next: DraftRecord = { ...existing, updatedAt: deps.now() }
-      delete (next as { attempt?: DraftAttempt }).attempt
       write(next)
       return next
     },

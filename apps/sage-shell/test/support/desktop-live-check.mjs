@@ -13,22 +13,19 @@ while (arguments_.length > 0) {
   else if (argument === '--expected') expectedPath = arguments_.shift()
   else throw new Error(`Unknown argument: ${argument}`)
 }
-if (!out || !['baseline', 'first-save', 'restart', 'voice', 'knowledge'].includes(phase)) {
-  throw new Error('Usage: node desktop-live-check.mjs <evidence-dir> [cdp-port] [--phase baseline|first-save|restart|voice|knowledge] [--expected <first-save-result.json>]')
+if (!out || !['baseline', 'first-save', 'restart', 'knowledge'].includes(phase)) {
+  throw new Error('Usage: node desktop-live-check.mjs <evidence-dir> [cdp-port] [--phase baseline|first-save|restart|knowledge] [--expected <first-save-result.json>]')
 }
-/** Which phases read `--expected` (the first-launch result) and for what:
- *  - `restart` compares the post-restart GET against the authoritative preferences captured
- *    before the restart;
- *  - `voice` carries the fresh-root `systemDark` forward, because the VA capture there cannot
- *    re-read the OS appearance (the requested theme has already been applied by then).
+/** Which phases read `--expected` (the first-launch result): `restart` compares the
+ *  post-restart GET against the authoritative preferences captured before the restart.
  *
  *  The guard used to allow the flag for `restart` only, while the voice phase both reads it and
  *  asserts on it — so every DMG-06 run died at the voice step with `--expected is only valid for
  *  restart`, after the earlier phases had already passed (measured 2026-10-24). A guard narrower
- *  than its own consumers is a guard that fails on a correct run. */
-const EXPECTED_PHASES = new Set(['restart', 'voice'])
+ *  than its own consumers is a guard that fails on a correct run. ADR-0474 deleted the voice
+ *  settings pane, so the voice phase left with it; `restart` is the only consumer now. */
+const EXPECTED_PHASES = new Set(['restart'])
 if (phase === 'restart' && expectedPath === undefined) throw new Error('--expected is required for restart')
-if (phase === 'voice' && expectedPath === undefined) throw new Error('--expected is required for voice')
 if (!EXPECTED_PHASES.has(phase) && expectedPath !== undefined) throw new Error(`--expected is only valid for ${[...EXPECTED_PHASES].join(' / ')}`)
 const expectedResult = expectedPath === undefined ? undefined : JSON.parse(readFileSync(expectedPath, 'utf8'))
 const settingsControlIds = {
@@ -45,30 +42,10 @@ const settingsControlIds = {
   // commits because no acceptance ran on HEAD in that window.
   style: 'device-preferences-style',
 }
-// Voice slice (2026-10-21): the first non-appearance settings family. This probe is a plain .mjs
-// and cannot import the TypeScript contract, so the closed key list and value grammar are restated
-// here — the same way the eight device preference controls already are.
-const voiceSettingKeys = [
-  'inputDevice',
-  'dictationEnabled',
-  'dictationPolish',
-  'dictationVoiceprint',
-  'dictationAutoSend',
-  'correctionWords',
-  'realtimeShortcut',
-  'speakVoice',
-  'speakSpeed',
-  'realtimeVoiceprint',
-  'screenContext',
-  'recordingMaxMinutes',
-]
-const voicePaneSelector = 'section.settings-observed[aria-label="语音"]'
 // Write-shaped requests each phase may legitimately observe. The list is per phase on purpose: a
-// phase that does not drive a write path must not tolerate it, so adding the voice phase does not
-// loosen the baseline budget.
+// phase that does not drive a write path must not tolerate it.
 const phaseWritePaths = {
   baseline: ['/.sage/search'],
-  voice: ['/.sage/settings', '/.sage/model-config', '/.sage/credentials', '/.sage/session/attempt-status'],
   knowledge: ['/.sage/knowledge/bases', '/.sage/model-config', '/.sage/credentials', '/.sage/session/attempt-status'],
 }
 mkdirSync(out, { recursive: true })
@@ -221,19 +198,6 @@ function assertDevicePreferences(value) {
   assert.equal('systemDark' in value, false)
   assert.equal('applies' in value, false)
 }
-function assertVoiceSettings(values) {
-  assert.deepEqual(Object.keys(values).sort(), [...voiceSettingKeys].sort())
-  assert.ok(typeof values.inputDevice === 'string' && values.inputDevice.length > 0 && values.inputDevice.length <= 120)
-  for (const key of ['dictationEnabled', 'dictationPolish', 'dictationVoiceprint', 'dictationAutoSend', 'realtimeVoiceprint', 'screenContext']) {
-    assert.equal(typeof values[key], 'boolean', `${key} must be a boolean`)
-  }
-  assert.ok(Array.isArray(values.correctionWords) && values.correctionWords.length <= 200)
-  assert.ok(values.correctionWords.every(word => typeof word === 'string' && word.length > 0 && word.length <= 64))
-  assert.ok(typeof values.realtimeShortcut === 'string' && values.realtimeShortcut.length <= 80)
-  assert.ok(typeof values.speakVoice === 'string' && values.speakVoice.length > 0 && values.speakVoice.length <= 40)
-  assert.ok(['slow', 'normal', 'fast'].includes(values.speakSpeed))
-  assert.ok(Number.isInteger(values.recordingMaxMinutes) && values.recordingMaxMinutes >= 1 && values.recordingMaxMinutes <= 600)
-}
 async function settingsValues() {
   return evaluate(`Object.fromEntries([...document.querySelectorAll('.settings-appearance select')].map(control => [control.name, control.value]))`)
 }
@@ -329,8 +293,8 @@ async function captureAccessibility() {
   }
   assert.ok(clean.nodes.length > 0, 'the AX tree must not be empty')
   assert.ok((roles.button ?? 0) > 0, 'the AX tree must expose buttons')
-  // The appearance pane's selects surface as combobox; the settings search is searchbox; the voice
-  // draft input is textbox. Require at least one text-entry/select role, not one exact role name.
+  // The appearance pane's selects surface as combobox and the settings search is searchbox.
+  // Require at least one text-entry/select role, not one exact role name.
   assert.ok((roles.textbox ?? 0) + (roles.searchbox ?? 0) + (roles.combobox ?? 0) > 0, 'the AX tree must expose a text-entry or select control')
   return { nodes: clean.nodes.length, roles, sentinel: { present, absent: true } }
 }
@@ -774,136 +738,6 @@ try {
     assert.ok(geometry.inputWidth > 80, `readable input width at ${width}`)
     await screenshot(`desktop-${width}-${theme}.png`)
   }
-  }
-
-  if (phase === 'voice') {
-    // The shared prefix has already opened 账号与设置 and landed on the appearance pane. Do NOT
-    // re-wait for `[data-desktop-read]` here: that node only renders on the composer surfaces
-    // (page.tsx:1786 gates it on composerSurface), so once the prefix navigates into settings the
-    // wait can never be satisfied. Measured on the packaged build 2026-10-21: the first-run page
-    // is 外观与显示 and `[data-desktop-read]` is absent, which made this phase hang for 8s.
-    await waitFor("!!document.querySelector('.settings-nav')")
-    // Read half first: the whole 12-key family, so the pane assertions below compare against the
-    // same authoritative values the product holds.
-    evidence.reads.voiceSettings = await evaluate(`fetch('/.sage/settings',{cache:'no-store'}).then(async r=>({status:r.status,body:await r.json()}))`)
-    assert.equal(evidence.reads.voiceSettings.status, 200)
-    assert.equal(evidence.reads.voiceSettings.body.state, 'read')
-    // The family whitelist is a product fact that grows: `general` landed beside `voice` on
-    // 2026-10-21. Pin the exact set the contract declares (contracts.ts SETTINGS_FAMILIES) so a
-    // silently added family still fails this, instead of asserting a historical list.
-    // The settings document grew `shortcuts` (R6) and `usage` (ADR-0446/0447) after this probe
-    // last ran on HEAD. This phase owns only the voice family, so it pins that voice and general
-    // are present rather than freezing the whole family list a third time.
-    const families = Object.keys(evidence.reads.voiceSettings.body.families)
-    for (const required of ['general', 'voice']) assert.ok(families.includes(required), `settings family ${required} must be read`)
-    assertVoiceSettings(evidence.reads.voiceSettings.body.families.voice)
-    assert.ok(evidence.reads.voiceSettings.body.savedAt === null
-      || (typeof evidence.reads.voiceSettings.body.savedAt === 'string'
-        && new Date(evidence.reads.voiceSettings.body.savedAt).toISOString() === evidence.reads.voiceSettings.body.savedAt))
-    const storedWords = evidence.reads.voiceSettings.body.families.voice.correctionWords
-
-    await click('button[aria-label="账号与设置"]')
-    await waitFor("!!document.querySelector('[role=menu][aria-label=\"账号菜单\"]')")
-    await click('button[aria-label="账号与设置页"]')
-    await waitFor("!!document.querySelector('input[aria-label=\"搜索设置\"]')")
-    // The nav filters by the search box, and a non-empty query removes the other entries from the
-    // DOM entirely — clear it before selecting a pane.
-    await evaluate(`(() => {
-      const search = document.querySelector('input[aria-label="搜索设置"]')
-      if (search.value === '') return
-      const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set
-      set.call(search, '')
-      search.dispatchEvent(new Event('input', { bubbles: true }))
-    })()`)
-    await waitFor("!!document.querySelector('button[aria-label=\"设置项 语音\"]')")
-    await click('button[aria-label="设置项 语音"]')
-    await waitFor(`!!document.querySelector(${JSON.stringify(voicePaneSelector)})`)
-    await waitFor(`document.querySelector('input[aria-label="添加词汇"]')?.disabled === false`)
-
-    evidence.reads.voicePane = await evaluate(`(() => {
-      const pane = document.querySelector(${JSON.stringify(voicePaneSelector)})
-      const rowState = label => [...pane.querySelectorAll('li.settings-observed-row')]
-        .find(row => row.querySelector('strong')?.textContent === label)
-        ?.querySelector('.settings-observed-state')?.textContent ?? null
-      return {
-        heading: pane.querySelector('h2')?.textContent,
-        copy: pane.querySelector('header p')?.textContent,
-        groups: [...pane.querySelectorAll('section.settings-observed-group')].map(group => group.getAttribute('aria-label')),
-        rowCount: pane.querySelectorAll('li.settings-observed-row').length,
-        correctionRowState: rowState('常用词纠正'),
-        shortcutRowState: rowState('实时语音快捷键'),
-        shortcutButton: !!pane.querySelector('button[aria-label="修改 实时语音快捷键 快捷键"]'),
-        addInput: !!pane.querySelector('input[aria-label="添加词汇"]'),
-        addButton: !!pane.querySelector('button[aria-label="添加词汇按钮"]'),
-      }
-    })()`)
-    assert.equal(evidence.reads.voicePane.heading, '语音')
-    assert.match(evidence.reads.voicePane.copy, /常用词草稿由本机设置保存/)
-    assert.deepEqual(evidence.reads.voicePane.groups, ['通用', '语音输入', '实时语音', '录音纪要'])
-    assert.equal(evidence.reads.voicePane.rowCount, 13)
-    // ADR-0407 D2 wired all 12 voice keys including realtimeShortcut to local settings persistence.
-    assert.equal(evidence.reads.voicePane.correctionRowState, '本机保存')
-    assert.equal(evidence.reads.voicePane.shortcutRowState, '本机保存')
-    assert.equal(evidence.reads.voicePane.shortcutButton, true)
-    assert.equal(evidence.reads.voicePane.addInput, true)
-    assert.equal(evidence.reads.voicePane.addButton, true)
-
-    const addedWord = 'acceptance-word'
-    const writeMarker = requestSequence
-    await click('input[aria-label="添加词汇"]')
-    await send('Input.insertText', { text: addedWord })
-    await waitFor(`document.querySelector('input[aria-label="添加词汇"]').value === ${JSON.stringify(addedWord)}`)
-    await waitFor(`document.querySelector('button[aria-label="添加词汇按钮"]')?.disabled === false`)
-    await evaluate(`document.querySelector('button[aria-label="添加词汇按钮"]')?.click()`)
-    await waitFor("document.querySelector('p[role=status].settings-observed-note')?.textContent.includes('已保存到本机设置')")
-    await waitUntil(() => {
-      const transaction = requests.filter(request => request.sequence > writeMarker && request.pathname === '/.sage/settings')
-      return transaction.length >= 2 && transaction.every(request => request.finished)
-    }, 'settings POST followed by authoritative GET')
-    const voiceTransaction = requests.filter(request => request.sequence > writeMarker && request.pathname === '/.sage/settings')
-    assert.equal(voiceTransaction.length, 2, 'voice save must issue exactly one POST and one authoritative GET')
-    const [voicePost, voiceRead] = voiceTransaction
-    assert.equal(voicePost.method, 'POST')
-    assert.equal(voicePost.status, 200)
-    assert.deepEqual(JSON.parse(voicePost.postData), { family: 'voice', patch: { correctionWords: [...storedWords, addedWord] } })
-    assert.equal(voiceRead.method, 'GET')
-    assert.equal(voiceRead.status, 200)
-    assert.ok(voiceRead.sequence > voicePost.sequence, 'authoritative GET must follow the settings POST')
-    const voiceResponse = await send('Network.getResponseBody', { requestId: voiceRead.requestId })
-    assert.equal(voiceResponse.base64Encoded, false, 'settings response must be JSON text')
-    const authoritativeVoice = JSON.parse(voiceResponse.body)
-    assert.equal(authoritativeVoice.state, 'read')
-    assertVoiceSettings(authoritativeVoice.families.voice)
-    assert.deepEqual(authoritativeVoice.families.voice.correctionWords, [...storedWords, addedWord])
-    assert.equal(await evaluate('document.querySelector(\'input[aria-label="添加词汇"]\').value'), '')
-    evidence.reads.voiceWrite = {
-      marker: writeMarker,
-      postSequence: voicePost.sequence,
-      getSequence: voiceRead.sequence,
-      addedWord,
-      authoritative: authoritativeVoice,
-    }
-    const systemDark = expectedResult?.reads?.visual?.beforeSave?.theme?.systemDark
-    assert.equal(typeof systemDark, 'boolean', 'voice VA requires the fresh-root systemDark from the first-save capture; pass --expected <first-save-result.json>')
-    const voiceCapture = await captureSettingsGeometry('voice', {
-      section: voicePaneSelector,
-      fieldset: null,
-      control: 'li.settings-observed-row',
-      expectedControlCount: 13,
-      saveButton: null,
-      status: '[role="status"]',
-      expectedTheme: evidence.reads.devicePreferences.body.effectiveTheme ?? undefined,
-      expectedDensity: evidence.reads.devicePreferences.body.requested.density,
-      theme: 'dark',
-      systemDark,
-      systemDarkSource: 'carried from the fresh-root first-save capture (native appearance before the requested theme was applied)',
-      focus: { present: ['添加词汇'], absent: ['添加词汇按钮'] },
-    })
-    evidence.reads.voiceGeometry = voiceCapture.rows
-    evidence.reads.visual = voiceCapture.visual
-    const allowedVoiceWrites = phaseWritePaths.voice
-    assert.equal(requests.filter(request => request.method !== 'GET' && request.method !== 'HEAD'
-      && !allowedVoiceWrites.includes(request.pathname)).length, 0, 'voice phase must not issue unplanned non-GET requests')
   }
 
   if (phase === 'knowledge') {

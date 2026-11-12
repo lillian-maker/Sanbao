@@ -148,8 +148,8 @@ const fetcher = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
 beforeEach(() => { vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true); vi.stubGlobal('fetch', fetcher) })
 afterEach(() => { cleanups.splice(0).reverse().forEach(dispose => dispose()); vi.unstubAllGlobals() })
 
-describe('Stage 4 creation and observation loops (draft resume, workspace reorder, run-log, edit-draft create)', () => {
-  it('resumes an existing editing draft via draft/update without calling draft/create, and reorders workspaces', async () => {
+describe('Stage 4 creation and observation loops (workspace reorder, edit-draft create)', () => {
+  it('reorders workspaces', async () => {
     const base = desktopSessionPayload()
     const read = classifyDesktopState({
       ...base,
@@ -160,19 +160,6 @@ describe('Stage 4 creation and observation loops (draft resume, workspace reorde
           { workspaceId: 'workspace:two', path: '/controlled/workspace-b', title: '工作区B', sessionCount: 0, createdAt: '2026-10-05T00:00:00Z', updatedAt: '2026-10-05T00:00:00Z' },
         ],
         order: ['workspace:one', 'workspace:two'],
-      },
-      draft: {
-        state: 'unlocked',
-        code: null,
-        drafts: [{
-          draftId: 'draft:existing-1',
-          status: 'editing',
-          complete: true,
-          updatedAt: '2026-10-31T00:00:00Z',
-          matterRef: null,
-          attempt: null,
-          fields: { goal: '续编目标', deliverable: '交付件', responsibility: '负责人' },
-        }],
       },
     })
     const container = await mount(async () => read)
@@ -186,12 +173,6 @@ describe('Stage 4 creation and observation loops (draft resume, workspace reorde
       beforeWorkspaceId: 'workspace:one',
     })
 
-    await click(control(container, '继续编辑草案 draft:existing-1'))
-    await click(control(container, '生成确认卡'))
-    expect(fetcher.mock.calls.some(([url]) => String(url).endsWith('/.sage/draft/create'))).toBe(false)
-    expect(fetcher.mock.calls.some(([url]) => String(url).endsWith('/.sage/draft/update'))).toBe(true)
-    await click(control(container, '确认创建事项'))
-    expect(fetcher.mock.calls.some(([url]) => String(url).endsWith('/.sage/draft/convert'))).toBe(true)
   })
 
   it('creates an edit-draft from a file reference in ContextMenu; the MonitorPage run-log surface is retired', async () => {

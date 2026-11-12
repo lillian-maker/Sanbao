@@ -64,7 +64,6 @@ const SAGE_DRAFT_CREATE_PATH = '/.sage/draft/create'
 const SAGE_DRAFT_UPDATE_PATH = '/.sage/draft/update'
 const SAGE_DRAFT_CONVERT_PATH = '/.sage/draft/convert'
 const SAGE_DRAFT_RECONCILE_PATH = '/.sage/draft/reconcile'
-const SAGE_DRAFT_CANCEL_PATH = '/.sage/draft/cancel'
 /** Ticket 025: the draft flow's single pre-execution confirmation card (main builds the intent). */
 const SAGE_DRAFT_PREPARE_CONFIRM_PATH = '/.sage/draft/prepare-confirm'
 /** Ticket 011: one route for the three named link operations. */
@@ -137,14 +136,8 @@ const SAGE_EDIT_DRAFTS_UPDATE_PATH = '/.sage/edit-drafts/update'
 const SAGE_EDIT_DRAFTS_DIFF_PATH = '/.sage/edit-drafts/diff'
 const SAGE_EDIT_DRAFTS_PREPARE_WRITEBACK_PATH = '/.sage/edit-drafts/prepare-writeback'
 const SAGE_EDIT_DRAFTS_WRITEBACK_PATH = '/.sage/edit-drafts/writeback'
-/** Ticket 028: action items (one route, named actions), the corrections, and the projects. */
-const SAGE_ACTION_ITEMS_PATH = '/.sage/action-items'
-const SAGE_CORRECTIONS_PATH = '/.sage/corrections'
-const SAGE_PROJECTS_PATH = '/.sage/projects'
 /** Ticket 029: matter administration — archive / restore / batch / rename. */
 const SAGE_MATTER_ADMIN_PATH = '/.sage/matter-admin'
-/** Ticket 049: Sage-owned task groups — create / rename / remove / membership batch. */
-const SAGE_MATTER_GROUPS_PATH = '/.sage/matter-groups'
 /** Ticket 031: one bounded read of a workspace run-log page. */
 const SAGE_RUN_LOG_PATH = '/.sage/run-log'
 /** Ticket 032: the plan deliverable + the two-stage step dispatch. */
@@ -1014,50 +1007,6 @@ export async function handleSageServiceRequest(request: Request, deps: ServiceDe
     return deps.providers.writebackEditDraft(parsed as { draftId: string, confirmationId?: string })
   }
 
-  if (url.pathname === SAGE_ACTION_ITEMS_PATH) {
-    if (request.method !== 'POST') return transportDenial(405, { allow: 'POST' })
-    const contentType = request.headers.get('content-type')?.split(';', 1)[0]?.trim().toLowerCase()
-    if (contentType !== 'application/json') return transportDenial(415)
-    const body = await readActionBodyWithinLimit(request)
-    if (body === undefined) return transportDenial(413)
-    const parsed = parseActionItemRequest(body)
-    if (parsed === undefined) {
-      return serviceJson({ code: 'invalid-action-item-request', stage: 'intent', retryable: false, correlation: deps.callerBinding.correlation }, 400)
-    }
-    if (parsed.action === 'create') return deps.providers.createActionItem(parsed)
-    if (parsed.action === 'update') return deps.providers.updateActionItem(parsed)
-    if (parsed.action === 'start') return deps.providers.startActionItem(parsed)
-    return deps.providers.completeActionItem(parsed)
-  }
-
-  if (url.pathname === SAGE_CORRECTIONS_PATH) {
-    if (request.method !== 'POST') return transportDenial(405, { allow: 'POST' })
-    const contentType = request.headers.get('content-type')?.split(';', 1)[0]?.trim().toLowerCase()
-    if (contentType !== 'application/json') return transportDenial(415)
-    const body = await readActionBodyWithinLimit(request)
-    if (body === undefined) return transportDenial(413)
-    const parsed = parseCorrectionRequest(body)
-    if (parsed === undefined) {
-      return serviceJson({ code: 'invalid-correction-request', stage: 'intent', retryable: false, correlation: deps.callerBinding.correlation }, 400)
-    }
-    return deps.providers.submitCorrection(parsed)
-  }
-
-  if (url.pathname === SAGE_PROJECTS_PATH) {
-    if (request.method !== 'POST') return transportDenial(405, { allow: 'POST' })
-    const contentType = request.headers.get('content-type')?.split(';', 1)[0]?.trim().toLowerCase()
-    if (contentType !== 'application/json') return transportDenial(415)
-    const body = await readActionBodyWithinLimit(request)
-    if (body === undefined) return transportDenial(413)
-    const parsed = parseProjectRequest(body)
-    if (parsed === undefined) {
-      return serviceJson({ code: 'invalid-project-request', stage: 'intent', retryable: false, correlation: deps.callerBinding.correlation }, 400)
-    }
-    if (parsed.action === 'create') return deps.providers.createProject(parsed as { name: string })
-    if (parsed.action === 'assign') return deps.providers.assignProject(parsed as { matterRef: string, projectRef: string })
-    return deps.providers.unassignProject(parsed as { matterRef: string })
-  }
-
   if (url.pathname === SAGE_MATTER_ADMIN_PATH) {
     if (request.method !== 'POST') return transportDenial(405, { allow: 'POST' })
     const contentType = request.headers.get('content-type')?.split(';', 1)[0]?.trim().toLowerCase()
@@ -1072,22 +1021,6 @@ export async function handleSageServiceRequest(request: Request, deps: ServiceDe
     if (parsed.action === 'restore') return deps.providers.restoreMatter(parsed)
     if (parsed.action === 'batch') return deps.providers.batchMatters(parsed)
     return deps.providers.renameMatter(parsed)
-  }
-
-  if (url.pathname === SAGE_MATTER_GROUPS_PATH) {
-    if (request.method !== 'POST') return transportDenial(405, { allow: 'POST' })
-    const contentType = request.headers.get('content-type')?.split(';', 1)[0]?.trim().toLowerCase()
-    if (contentType !== 'application/json') return transportDenial(415)
-    const body = await readActionBodyWithinLimit(request)
-    if (body === undefined) return transportDenial(413)
-    const parsed = parseMatterGroupsRequest(body)
-    if (parsed === undefined) {
-      return serviceJson({ code: 'invalid-matter-groups-request', stage: 'intent', retryable: false, correlation: deps.callerBinding.correlation }, 400)
-    }
-    if (parsed.action === 'create') return deps.providers.createMatterGroup(parsed)
-    if (parsed.action === 'rename') return deps.providers.renameMatterGroup(parsed)
-    if (parsed.action === 'remove') return deps.providers.removeMatterGroup(parsed)
-    return deps.providers.assignMatterGroup(parsed)
   }
 
   if (url.pathname === SAGE_PLANS_PATH) {
@@ -1138,7 +1071,7 @@ export async function handleSageServiceRequest(request: Request, deps: ServiceDe
     return deps.providers.linkWorkspace(parsed)
   }
 
-  if (url.pathname === SAGE_DRAFT_RECONCILE_PATH || url.pathname === SAGE_DRAFT_CANCEL_PATH || url.pathname === SAGE_DRAFT_PREPARE_CONFIRM_PATH) {
+  if (url.pathname === SAGE_DRAFT_RECONCILE_PATH || url.pathname === SAGE_DRAFT_PREPARE_CONFIRM_PATH) {
     if (request.method !== 'POST') return transportDenial(405, { allow: 'POST' })
     const contentType = request.headers.get('content-type')?.split(';', 1)[0]?.trim().toLowerCase()
     if (contentType !== 'application/json') return transportDenial(415)
@@ -1150,7 +1083,6 @@ export async function handleSageServiceRequest(request: Request, deps: ServiceDe
     }
     if (url.pathname === SAGE_DRAFT_RECONCILE_PATH) return deps.providers.reconcileDraft(parsed as { draftId: string })
     if (url.pathname === SAGE_DRAFT_PREPARE_CONFIRM_PATH) return deps.providers.prepareDraftConfirmation(parsed as { draftId: string })
-    return deps.providers.cancelDraftConfirm(parsed as { draftId: string })
   }
 
   if (url.pathname === SAGE_DRAFT_CREATE_PATH || url.pathname === SAGE_DRAFT_UPDATE_PATH || url.pathname === SAGE_DRAFT_CONVERT_PATH) {
@@ -2273,7 +2205,7 @@ function parseDraftRequest(body: string, pathname: string): unknown {
   if (record.fields !== undefined) {
     if (record.fields === null || typeof record.fields !== 'object' || Array.isArray(record.fields)) return undefined
     const fields = record.fields as Record<string, unknown>
-    const allowed = ['goal', 'deliverable', 'responsibility', 'projectRef']
+    const allowed = ['goal', 'deliverable', 'responsibility']
     if (Object.keys(fields).length === 0 || !Object.keys(fields).every((key) => allowed.includes(key))) return undefined
     if (!Object.values(fields).every((entry) => boundedText(entry, 4_096))) return undefined
   }
@@ -2424,98 +2356,7 @@ function parseEditDraftRequest(body: string, pathname: string): unknown {
   return { draftId: record.draftId }
 }
 
-/** Ticket 028: the action-items route — one path, named actions, exact members per action. */
-function parseActionItemRequest(body: string):
-  | { readonly action: 'create', readonly matterRef: string, readonly title: string, readonly note?: string }
-  | { readonly action: 'update', readonly actionId: string, readonly title?: string, readonly note?: string }
-  | { readonly action: 'start' | 'complete', readonly actionId: string }
-  | undefined {
-  let value: unknown
-  try { value = JSON.parse(body) } catch { return undefined }
-  if (value === null || typeof value !== 'object' || Array.isArray(value)) return undefined
-  const record = value as Record<string, unknown>
-  const keys = Object.keys(record)
-  const boundedRef = (candidate: unknown): candidate is string => typeof candidate === 'string' && candidate !== '' && candidate.length <= 256
-  if (record.action === 'create') {
-    if (keys.length < 3 || keys.length > 4 || !keys.every((key) => ['action', 'matterRef', 'title', 'note'].includes(key))) return undefined
-    if (!boundedRef(record.matterRef)) return undefined
-    if (typeof record.title !== 'string' || record.title.trim() === '' || record.title.length > 200) return undefined
-    if (record.note !== undefined && (typeof record.note !== 'string' || record.note.length > 2000)) return undefined
-    return { action: 'create', matterRef: record.matterRef, title: record.title, ...(record.note === undefined ? {} : { note: record.note }) }
-  }
-  if (record.action === 'update') {
-    if (keys.length < 2 || keys.length > 3 || !keys.every((key) => ['action', 'actionId', 'title', 'note'].includes(key))) return undefined
-    if (!boundedRef(record.actionId)) return undefined
-    if (record.title === undefined && record.note === undefined) return undefined
-    if (record.title !== undefined && (typeof record.title !== 'string' || record.title.trim() === '' || record.title.length > 200)) return undefined
-    if (record.note !== undefined && (typeof record.note !== 'string' || record.note.length > 2000)) return undefined
-    return {
-      action: 'update',
-      actionId: record.actionId,
-      ...(record.title === undefined ? {} : { title: record.title }),
-      ...(record.note === undefined ? {} : { note: record.note }),
-    }
-  }
-  if (record.action === 'start' || record.action === 'complete') {
-    if (keys.length !== 2 || !keys.every((key) => ['action', 'actionId'].includes(key))) return undefined
-    if (!boundedRef(record.actionId)) return undefined
-    return { action: record.action, actionId: record.actionId }
-  }
-  return undefined
-}
-
-/** Ticket 028: the correction body — `{matterRef, workspaceRoot, originalText[, originalAt], text}`. */
-function parseCorrectionRequest(body: string): { readonly matterRef: string, readonly workspaceRoot: string, readonly originalText: string, readonly originalAt?: string, readonly text: string } | undefined {
-  let value: unknown
-  try { value = JSON.parse(body) } catch { return undefined }
-  if (value === null || typeof value !== 'object' || Array.isArray(value)) return undefined
-  const record = value as Record<string, unknown>
-  const keys = Object.keys(record)
-  if (keys.length < 4 || keys.length > 5 || !keys.every((key) => ['matterRef', 'workspaceRoot', 'originalText', 'originalAt', 'text'].includes(key))) return undefined
-  const boundedRef = (candidate: unknown, max: number): candidate is string => typeof candidate === 'string' && candidate !== '' && candidate.length <= max
-  if (!boundedRef(record.matterRef, 256) || !boundedRef(record.workspaceRoot, 4096)) return undefined
-  if (typeof record.originalText !== 'string' || record.originalText.trim() === '' || record.originalText.length > 16_384) return undefined
-  if (record.originalAt !== undefined && (typeof record.originalAt !== 'string' || record.originalAt.length > 64)) return undefined
-  if (typeof record.text !== 'string' || record.text.trim() === '' || record.text.length > 16_384) return undefined
-  return {
-    matterRef: record.matterRef,
-    workspaceRoot: record.workspaceRoot,
-    originalText: record.originalText,
-    ...(record.originalAt === undefined ? {} : { originalAt: record.originalAt }),
-    text: record.text,
-  }
-}
-
-/** Ticket 028: the projects route — named actions; membership is always one matter at a time. */
-function parseProjectRequest(body: string): { readonly action: 'create', readonly name: string }
-  | { readonly action: 'assign', readonly matterRef: string, readonly projectRef: string }
-  | { readonly action: 'unassign', readonly matterRef: string }
-  | undefined {
-  let value: unknown
-  try { value = JSON.parse(body) } catch { return undefined }
-  if (value === null || typeof value !== 'object' || Array.isArray(value)) return undefined
-  const record = value as Record<string, unknown>
-  const keys = Object.keys(record)
-  const boundedRef = (candidate: unknown, max: number): candidate is string => typeof candidate === 'string' && candidate !== '' && candidate.length <= max
-  if (record.action === 'create') {
-    if (keys.length !== 2 || !keys.every((key) => ['action', 'name'].includes(key))) return undefined
-    if (typeof record.name !== 'string' || record.name.trim() === '' || record.name.length > 100) return undefined
-    return { action: 'create', name: record.name }
-  }
-  if (record.action === 'assign') {
-    if (keys.length !== 3 || !keys.every((key) => ['action', 'matterRef', 'projectRef'].includes(key))) return undefined
-    if (!boundedRef(record.matterRef, 256) || !boundedRef(record.projectRef, 256)) return undefined
-    return { action: 'assign', matterRef: record.matterRef, projectRef: record.projectRef }
-  }
-  if (record.action === 'unassign') {
-    if (keys.length !== 2 || !keys.every((key) => ['action', 'matterRef'].includes(key))) return undefined
-    if (!boundedRef(record.matterRef, 256)) return undefined
-    return { action: 'unassign', matterRef: record.matterRef }
-  }
-  return undefined
-}
-
-/** Ticket 029: one route, four named acts — exact members per act, nothing else. */
+/** Ticket 028: the matter-admin route — one path, named actions, exact members per action. */
 function parseMatterAdminRequest(body: string):
   | { readonly action: 'archive', readonly matterRef: string, readonly ground: 'completed' | 'stopped' }
   | { readonly action: 'restore', readonly matterRef: string }
@@ -2556,50 +2397,6 @@ function parseMatterAdminRequest(body: string):
     if (!boundedRef(record.matterRef)) return undefined
     if (typeof record.title !== 'string' || record.title.trim() === '' || record.title.length > 200) return undefined
     return { action: 'rename', matterRef: record.matterRef, title: record.title }
-  }
-  return undefined
-}
-
-/** Ticket 049: one route, four named acts — exact members per act, nothing else. */
-function parseMatterGroupsRequest(body: string):
-  | { readonly action: 'create', readonly name: string, readonly targets?: readonly string[] }
-  | { readonly action: 'rename', readonly groupId: string, readonly name: string }
-  | { readonly action: 'remove', readonly groupId: string }
-  | { readonly action: 'assign', readonly groupId: string, readonly operation: 'add' | 'remove', readonly targets: readonly string[] }
-  | undefined {
-  let value: unknown
-  try { value = JSON.parse(body) } catch { return undefined }
-  if (value === null || typeof value !== 'object' || Array.isArray(value)) return undefined
-  const record = value as Record<string, unknown>
-  const keys = Object.keys(record)
-  const boundedId = (candidate: unknown): candidate is string => typeof candidate === 'string' && candidate !== '' && candidate.length <= 256
-  const boundedName = (candidate: unknown): candidate is string => typeof candidate === 'string' && candidate.trim() !== '' && candidate.length <= 120
-  const boundedTargets = (candidate: unknown): candidate is string[] =>
-    Array.isArray(candidate) && candidate.length > 0 && candidate.length <= 32
-    && candidate.every((target) => typeof target === 'string' && target !== '' && target.length <= 256)
-  if (record.action === 'create') {
-    if (keys.length < 2 || keys.length > 3 || !keys.every((key) => ['action', 'name', 'targets'].includes(key))) return undefined
-    if (!boundedName(record.name)) return undefined
-    if (record.targets === undefined) return { action: 'create', name: record.name }
-    if (!boundedTargets(record.targets)) return undefined
-    return { action: 'create', name: record.name, targets: record.targets }
-  }
-  if (record.action === 'rename') {
-    if (keys.length !== 3 || !keys.every((key) => ['action', 'groupId', 'name'].includes(key))) return undefined
-    if (!boundedId(record.groupId) || !boundedName(record.name)) return undefined
-    return { action: 'rename', groupId: record.groupId, name: record.name }
-  }
-  if (record.action === 'remove') {
-    if (keys.length !== 2 || !keys.every((key) => ['action', 'groupId'].includes(key))) return undefined
-    if (!boundedId(record.groupId)) return undefined
-    return { action: 'remove', groupId: record.groupId }
-  }
-  if (record.action === 'assign') {
-    if (keys.length !== 4 || !keys.every((key) => ['action', 'groupId', 'operation', 'targets'].includes(key))) return undefined
-    if (!boundedId(record.groupId)) return undefined
-    if (record.operation !== 'add' && record.operation !== 'remove') return undefined
-    if (!boundedTargets(record.targets)) return undefined
-    return { action: 'assign', groupId: record.groupId, operation: record.operation, targets: record.targets }
   }
   return undefined
 }

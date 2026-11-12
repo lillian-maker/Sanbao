@@ -18,11 +18,10 @@ export interface DraftCustodyPortOverrides {
   readonly create?: (request: { readonly rawInput: string }) => DraftStatus | undefined
   readonly update?: (request: {
     readonly draftId: string
-    readonly fields?: { readonly goal?: string, readonly deliverable?: string, readonly responsibility?: string, readonly projectRef?: string }
+    readonly fields?: { readonly goal?: string, readonly deliverable?: string, readonly responsibility?: string }
     readonly clarification?: string
     readonly selectedEntryIds?: readonly string[]
   }) => DraftStatus | undefined
-  readonly cancel?: (request: { readonly draftId: string }) => DraftStatus | undefined
   readonly reconcileCreation?: (request: { readonly draftId: string, readonly correlation: string }) => ReconcileAnswer | undefined | Promise<ReconcileAnswer | undefined>
   readonly commitConversion?: (request: { readonly draftId: string, readonly matterRef: string }) => void
   readonly noteAttempt?: (request: { readonly draftId: string, readonly correlation: string, readonly state: 'failed' }) => void
@@ -72,7 +71,6 @@ export function draftCustodyTestPorts(overrides: DraftCustodyPortOverrides = {})
     dispatch: createDraftCustodyDispatchPort({
       create: overrides.create ?? (() => undefined),
       update: overrides.update ?? (() => undefined),
-      cancel: overrides.cancel ?? (() => undefined),
       reconcile: async ({ draftId, correlation }) => overrides.reconcileCreation?.({ draftId, correlation }),
       readAttemptCorrelation,
       commitConversion: ({ draftId, correlation, matterRef }) => {

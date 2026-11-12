@@ -554,6 +554,7 @@
 | ADR-0471 | 专家目录域：自建专家/团队 device-local JSON store 与注册表严格分离（D1）、GET/POST /.sage/experts|teams 经 local-system 准入（D2）、自建专家为目录条目不授权、合并渲染+自建标记+首字头像（D3）、团队页自建团队区创建/删除、成员可混内置与自建（D4）、向导末步真实提交、渲染端契约集中 expert-directory.ts（D5）。 | [Note](../notes/implemented/surface/2026-11-11-figma-expert-directory-persistence.md) |
 | ADR-0472 | 记忆域：memory/items+settings device-local 双 store（D1）、单路由 GET/POST /.sage/memory（D2）、设置记忆 pane（D3）。 | [Note](../notes/implemented/surface/2026-11-11-figma-memory-domain.md) |
 | ADR-0473 | 审核域：matters/review-reports+findings 双 store（D1）、单路由 /.sage/reviews（D2）、S023 会话审核结果卡（D3）。 | [Note](../notes/implemented/surface/2026-11-11-figma-review-domain.md) |
+| ADR-0474 | WP22 删除批：Figma 无面的 16 项能力面整批下线含后端接线（D1）、ADR-0442 保留规则对本批显式失效（D2）、authority 表 70→57 与 policy 样例 91→78 同步（D3）、projectRef 移除与字节上限保留（D4）。 | [Note](../notes/implemented/surface/2026-11-11-figma-wp22-deletion-batch.md) |
 - 日期：YYYY-MM-DD
 - 决策者：<人/角色>
 - 决策记录：[Note](../notes/{lifecycle}/{class}/YYYY-MM-DD-topic.md)

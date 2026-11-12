@@ -22,7 +22,7 @@ import { buildCommercePromptEnrichment, createCommerceToolResultsStore, executeG
 import { createToolResults } from '../../src/main/tool-results.js'
 import { EXPERT_REGISTRY } from '../../src/product/expert-registry.generated.js'
 import { buildExpertAssignmentPrompt } from '../../src/product/app/desktop/experts.js'
-import { BUILTIN_SITE_TEMPLATES, EXPERT_PRESET_BUNDLES, SKILL_SOP_BRIEFS } from '../../src/product/app/desktop/expert-skill-bundles.js'
+import { EXPERT_PRESET_BUNDLES, SKILL_SOP_BRIEFS } from '../../src/product/app/desktop/expert-skill-bundles.js'
 import { ALL_CROSS_BORDER_RELAY_STORIES, buildCrossBorderGoalConvergence, buildCrossBorderLoopSchedule, buildCrossBorderSpecContract, buildCrossBorderWakerFlow, buildWorkspaceRulesGuardrailBlock, BUILTIN_MCP_TOOL_SCHEMAS, CROSS_BORDER_RELAY_STORIES, computeCrossBorderMargin, computeVolumetricShipping, deriveExpertDeliverableWorkflow, distillCrossBorderMemoryDream, evaluateBetterHarnessAudit, evaluateCommercePromptTools, evaluateCrossBorderTeamInsights, evaluateListingWritebackGuard, evaluateMatterOutcomeRubric, evaluateUltraReviewTriad, filterWorkspaceRuleCandidates, formatSlashCommandHelpMarkdown, generateTieredQuotationCsv, optimizeCrossBorderPrompt, sanitizeListingCompliance, scanListingCompliance, SLASH_COMMAND_REGISTRY, summarizeListingRework } from '../../src/product/app/desktop/overseas-commerce-engine.js'
 import { buildMagpieExportLink, classifyModelTier, clearRelayCooldowns, deriveCrossRelayModelPool, estimateSessionUsageLedger, evaluateModelRoutingMatrix, isRelayInCooldown, parseBatchModelInput, parseMagpieImportPayload, pickSmartTierSelection, recordRelayFailure, redactOutboundSecrets, RELAY_HUB_PRESETS } from '../../src/product/app/desktop/relay-hub-engine.js'
 import { writebackRefusalNote } from '../../src/product/app/desktop/edit-drafts-view.js'
@@ -369,7 +369,7 @@ export function registerPaperTigerWaves70To112(desktopDir: string, cleanups: Arr
     const magpiePreset = RELAY_HUB_PRESETS.find((p) => p.presetId === 'magpie-local')
     expect(magpiePreset?.models[0]).toBe('gemini-3.8-flash')
     const pageSrc = (readFileSync(join(desktopDir, 'page.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-context-menu.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-home-content.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-sidebar-shell.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-composer.tsx'), 'utf8'))
-    expect(pageSrc).toContain('if (expandSlashCommand(draft)) { setTemplatesOpen(false); return }')
+    expect(pageSrc).toContain('if (expandSlashCommand(draft)) { return }')
     expect(pageSrc).toContain('setTimeout(() => { setOpen(false); resetSubmenu() }, 500)')
   })
 
@@ -381,7 +381,7 @@ export function registerPaperTigerWaves70To112(desktopDir: string, cleanups: Arr
 
   it('Wave 107-108 (BUG-LIVE-15 SubmitAdd ExpectedRevision & Slash Popover Keyboard Navigation, BUG-LIVE-16 ScrollTop Reset & BUG-LIVE-17 ToolResults Flex-Shrink Guard): verifies interaction and layout fixes', () => {
     const pageSrc = (readFileSync(join(desktopDir, 'page.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-context-menu.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-home-content.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-sidebar-shell.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-composer.tsx'), 'utf8'))
-    expect(pageSrc).toContain('!templatesOpen && slashSuggestions.length > 0')
+    expect(pageSrc).toContain('slashSuggestions.length > 0')
     expect(pageSrc).toContain("if (event.key === 'ArrowDown')")
     expect(pageSrc).toContain('if (surface !== null) surface.scrollTop = 0')
 
@@ -395,14 +395,12 @@ export function registerPaperTigerWaves70To112(desktopDir: string, cleanups: Arr
     expect(SAGE_DESKTOP_CSS).toContain('.sage-desktop .automation-page .matter-row {')
   })
 
-  it('Wave 109 (BUG-LIVE-18 EffectiveContext Bubble Chip & BUG-LIVE-20 Qoder 10-Domain-Store Settings LedgerPane): verifies 10-store readout and effectiveContext chip', () => {
-    const ledgerSrc = readFileSync(join(desktopDir, 'ledger-pane.tsx'), 'utf8')
-    expect(ledgerSrc).toContain('aria-label="审计与账本"')
-    expect(ledgerSrc).toContain("key: 'briefs'")
-    expect(ledgerSrc).toContain("key: 'metricsIndicators'")
-
+  it('Wave 109 (BUG-LIVE-18 EffectiveContext Bubble Chip & BUG-LIVE-20 Qoder 10-Domain-Store Settings LedgerPane): verifies effectiveContext chip; ADR-0474 deleted the ledger pane', () => {
+    // ADR-0474: the 审计与账本 pane and ledger-pane.tsx left with the Figma-absent settings
+    // surfaces; the domain-store counts still feed the cross-border engine and main readout.
     const settingsSrc = readFileSync(join(desktopDir, 'settings-view.tsx'), 'utf8')
-    expect(settingsSrc).toContain('aria-label="设置项 审计与账本"')
+    expect(settingsSrc).not.toContain('设置项 审计与账本')
+    expect(settingsSrc).not.toContain('aria-label="审计与账本"')
 
     const sessionViewSrc = (readFileSync(join(desktopDir, 'session-view.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'session-control-sections.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'session-artifact-rail.tsx'), 'utf8'))
     expect(sessionViewSrc).toContain('className="effective-context-chip"')

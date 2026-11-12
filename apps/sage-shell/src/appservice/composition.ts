@@ -2,7 +2,7 @@
 import { randomUUID } from 'node:crypto'
 import type { SageViewState } from '../product/contracts.js'
 import type { SageMatterViewState } from '../product/view-state.js'
-import type { AcceptanceDecisionRequest, AcceptanceStatus, ActionConfirmationPrepareOutcome, ActionItemOutcome, ActionItemsStatus, ApprovalAnswerOutcome, ApprovalStatus, ApprovalWithdrawOutcome, ArtifactCloseOutcome, ArtifactFullscreenOutcome, ArtifactObserveOutcome, ArtifactOpenOutcome, ArtifactStatus, ArtifactWindowOutcome, AttachmentControlOutcome, AttachmentPickOutcome, AttachmentStatus, AttachmentUploadOutcome, AutomationStatus, AutomationWriteRequest, CapabilityStatus, ClarificationAnswerOutcome, ClarificationStatus, CorrectionOutcome, CredentialEntryView, CredentialOutcome, DraftConfirmationOutcome, DraftCallerScope, DraftConversionRequest, DraftConvertOutcome, DraftReconcileOutcome, DraftStatus, EditDraftDiffOutcome, EditDraftPrepareWritebackOutcome, EditDraftStatus, EditDraftUpdateOutcome, EditDraftWritebackOutcome, ExternalLinkOutcome, FeedbackReceiptView, FeedbackStatus, FileCandidateStatus, FileReferenceOutcome, FileReferenceRecord, FileReferenceUse, InputSelectionOutcome, InputSelectionsStatus, CollaborationWriteRequest, KnowledgeBaseCreateRequest, ExpertWriteRequest, MemoryWriteRequest, GraphWriteRequest, InboxChannelWriteRequest, InboxMessageWriteRequest, BillingWriteRequest, ReviewStatus, ReviewWriteRequest, TeamWriteRequest, MatterAdminOutcome, MatterAdminStatus, MatterBatchResult, MatterGroupsOutcome, MatterGroupsStatus, MatterLinkState, MatterListState, MatterRenameResult, ModelConfigOutcome, OnboardingGateStatus, ModelConfigStatus, ModelQueueStatus, NotificationStatus, NotificationWriteRequest, PlanModeSwitchReceipt, PlanOutcome, PlanStepExecuteOutcome, PlanStepOutcome, PlansStatus, PreferencesSaveOutcome, PreferencesStatus, ProjectOutcome, ProjectsStatus, QueueItemOutcome, ReadoutProvider, ReadoutState, RunLogOutcome, RunMonitorView, SageServiceState, SearchOutcome, ServiceCommandOutcome, ServiceCommandStatus, ServiceProviders, SessionAnchorListOutcome, SessionAnchorLocateOutcome, SessionAnchorsStatus, SessionAttemptStatus, SessionChannelStatus, SessionControlOutcome, SessionEditResendOutcome, SessionEditSaveOutcome, SessionEditVerifyOutcome, SessionEditsStatus, SessionHistoryStatus, SessionPlanModeStatus, SessionRunDetailOutcome, SessionRunListOutcome, SessionSendOutcome, SettingsLeaf, SideChatCreateOutcome, SideChatReadOutcome, SideChatReturnOutcome, SideChatSendOutcome, SideChatsStatus, SiteTemplatesStatus, TerminalReadOutcome, TerminalStatus, ToolResultsStatus, UsageStatus, SettingsWriteRequest, UsageTokensStatus, WorkspaceAdoptOutcome, WorkspaceListStatus, WorkspaceMutationOutcome, WorkspaceMutationRequest } from './contracts.js'
+import type { AcceptanceDecisionRequest, AcceptanceStatus, ActionConfirmationPrepareOutcome, ApprovalAnswerOutcome, ApprovalStatus, ApprovalWithdrawOutcome, ArtifactCloseOutcome, ArtifactFullscreenOutcome, ArtifactObserveOutcome, ArtifactOpenOutcome, ArtifactStatus, ArtifactWindowOutcome, AttachmentControlOutcome, AttachmentPickOutcome, AttachmentStatus, AttachmentUploadOutcome, AutomationStatus, AutomationWriteRequest, CapabilityStatus, ClarificationAnswerOutcome, ClarificationStatus, CredentialEntryView, CredentialOutcome, DraftConfirmationOutcome, DraftCallerScope, DraftConversionRequest, DraftConvertOutcome, DraftReconcileOutcome, DraftStatus, EditDraftDiffOutcome, EditDraftPrepareWritebackOutcome, EditDraftStatus, EditDraftUpdateOutcome, EditDraftWritebackOutcome, ExternalLinkOutcome, FeedbackReceiptView, FeedbackStatus, FileCandidateStatus, FileReferenceOutcome, FileReferenceRecord, FileReferenceUse, InputSelectionOutcome, InputSelectionsStatus, CollaborationWriteRequest, KnowledgeBaseCreateRequest, ExpertWriteRequest, MemoryWriteRequest, GraphWriteRequest, InboxChannelWriteRequest, InboxMessageWriteRequest, BillingWriteRequest, ReviewStatus, ReviewWriteRequest, TeamWriteRequest, MatterAdminOutcome, MatterAdminStatus, MatterBatchResult, MatterLinkState, MatterListState, MatterRenameResult, ModelConfigOutcome, OnboardingGateStatus, ModelConfigStatus, ModelQueueStatus, NotificationStatus, NotificationWriteRequest, PlanModeSwitchReceipt, PlanOutcome, PlanStepExecuteOutcome, PlanStepOutcome, PlansStatus, PreferencesSaveOutcome, PreferencesStatus, QueueItemOutcome, ReadoutProvider, ReadoutState, RunLogOutcome, RunMonitorView, SageServiceState, SearchOutcome, ServiceCommandOutcome, ServiceCommandStatus, ServiceProviders, SessionAnchorListOutcome, SessionAnchorLocateOutcome, SessionAnchorsStatus, SessionAttemptStatus, SessionChannelStatus, SessionControlOutcome, SessionEditResendOutcome, SessionEditSaveOutcome, SessionEditVerifyOutcome, SessionEditsStatus, SessionHistoryStatus, SessionPlanModeStatus, SessionRunDetailOutcome, SessionRunListOutcome, SessionSendOutcome, SettingsLeaf, SideChatCreateOutcome, SideChatReadOutcome, SideChatReturnOutcome, SideChatSendOutcome, SideChatsStatus, TerminalReadOutcome, TerminalStatus, ToolResultsStatus, UsageStatus, SettingsWriteRequest, UsageTokensStatus, WorkspaceAdoptOutcome, WorkspaceListStatus, WorkspaceMutationOutcome, WorkspaceMutationRequest } from './contracts.js'
 import { DEFAULT_DISPLAY_PREFERENCE_VALUES, PlaybookListStatus, PlaybookRunRecord, PlaybookOutcome} from './contracts.js'
 import type {
   EditDraftCreatePreparation,
@@ -194,12 +194,10 @@ export interface ServiceOptions {
   readonly playbookRun?: (request: unknown) => PlaybookOutcome
   /** Ticket 026: one main-owned read of the four rear read-only families. */
   readonly readout?: ReadoutProvider
-  /** Ticket 002: the device's drafts as main projects them (locked/unlocked included). */
-  readonly draftList?: () => DraftStatus
   readonly draftCreate?: (request: { readonly rawInput: string }) => DraftStatus | undefined
   readonly draftUpdate?: (request: {
     readonly draftId: string
-    readonly fields?: { readonly goal?: string, readonly deliverable?: string, readonly responsibility?: string, readonly projectRef?: string }
+    readonly fields?: { readonly goal?: string, readonly deliverable?: string, readonly responsibility?: string }
     readonly clarification?: string
     readonly selectedEntryIds?: readonly string[]
   }) => DraftStatus | undefined
@@ -243,8 +241,6 @@ export interface ServiceOptions {
   /** Ticket 039: the plan/goal mode projection plus the one named switch (no default write). */
   readonly sessionPlanMode?: () => Promise<SessionPlanModeStatus>
   readonly sessionPlanModeSwitch?: (request: { readonly active: boolean }, admittedMatterRef?: string) => Promise<PlanModeSwitchReceipt>
-  /** Ticket 040: the read-only site starting-template catalog (no write face exists at all). */
-  readonly siteTemplates?: () => Promise<SiteTemplatesStatus>
   /** Ticket 041: the approval waits — the live read plus the answer/withdraw writes. */
   readonly sessionApprovals?: () => Promise<ApprovalStatus>
   /** Ticket 042: the model-queue verdict (a pure read; retries never re-submitted here). */
@@ -291,29 +287,13 @@ export interface ServiceOptions {
   readonly editDraftDiff?: (request: { readonly draftId: string, readonly caller?: DraftCallerScope }) => Promise<EditDraftDiffOutcome>
   readonly editDraftPrepareWriteback?: (request: { readonly draftId: string, readonly caller?: DraftCallerScope }) => Promise<EditDraftPrepareWritebackOutcome>
   readonly editDraftWriteback?: (request: { readonly draftId: string, readonly confirmationId?: string, readonly caller?: DraftCallerScope }) => Promise<EditDraftWritebackOutcome>
-  /** Ticket 028: action items, their records and the linked corrections (view + five acts). */
-  readonly actionItems?: () => ActionItemsStatus
-  readonly actionItemCreate?: (request: { readonly matterRef: string, readonly title: string, readonly note?: string }) => ActionItemOutcome
-  readonly actionItemUpdate?: (request: { readonly actionId: string, readonly title?: string, readonly note?: string }) => ActionItemOutcome
-  readonly actionItemStart?: (request: { readonly actionId: string }) => ActionItemOutcome
-  readonly actionItemComplete?: (request: { readonly actionId: string }) => ActionItemOutcome
-  readonly correctionCreate?: (request: { readonly matterRef: string, readonly originalText: string, readonly originalAt?: string, readonly text: string }) => Promise<CorrectionOutcome>
   /** Ticket 028: the project grouping (create / assign / unassign); read via the same slot. */
-  readonly projects?: () => ProjectsStatus
-  readonly projectCreate?: (request: { readonly name: string }) => ProjectOutcome
-  readonly projectAssign?: (request: { readonly matterRef: string, readonly projectRef: string }) => ProjectOutcome
-  readonly projectUnassign?: (request: { readonly matterRef: string }) => ProjectOutcome
   /** Ticket 029: matter administration — archive/restore/batch/rename (view via the same slot). */
   readonly matterAdmin?: () => MatterAdminStatus
   readonly matterAdminArchive?: (request: { readonly matterRef: string, readonly ground: 'completed' | 'stopped' }) => MatterAdminOutcome
   readonly matterAdminRestore?: (request: { readonly matterRef: string }) => MatterAdminOutcome
   readonly matterAdminBatch?: (request: { readonly operation: 'archive' | 'restore', readonly targets: readonly string[], readonly ground?: 'completed' | 'stopped' }) => MatterBatchResult
   readonly matterAdminRename?: (request: { readonly matterRef: string, readonly title: string }) => MatterRenameResult
-  readonly matterGroups?: () => MatterGroupsStatus
-  readonly matterGroupsCreate?: (request: { readonly name: string, readonly targets?: readonly string[] }) => MatterGroupsOutcome
-  readonly matterGroupsRename?: (request: { readonly groupId: string, readonly name: string }) => MatterGroupsOutcome
-  readonly matterGroupsRemove?: (request: { readonly groupId: string }) => MatterGroupsOutcome
-  readonly matterGroupsAssign?: (request: { readonly groupId: string, readonly operation: 'add' | 'remove', readonly targets: readonly string[] }) => MatterGroupsOutcome
   /** Ticket 031: the run monitor (four axes from the session projection) + the run-log read. */
   readonly runMonitor?: () => Promise<RunMonitorView>
   readonly runLogRead?: (request: { readonly workspaceRoot: string, readonly path: string, readonly fromLine?: number, readonly expectVersion?: string, readonly expectBytes?: number }) => Promise<RunLogOutcome>
@@ -366,7 +346,6 @@ export interface ServiceOptions {
   readonly draftMarkDispatched?: (request: { readonly draftId: string, readonly correlation: string }) => boolean
   readonly draftNoteAttempt?: (request: { readonly draftId: string, readonly correlation: string, readonly state: 'unknown' | 'failed' }) => void
   readonly draftNoteMatchingAttempt?: (request: { readonly draftId: string, readonly correlation: string, readonly state: 'failed' }) => boolean
-  readonly draftCancelAttempt?: (request: { readonly draftId: string }) => DraftStatus | undefined
   /** Ask the same request what happened. Absent → the answer stays unknown (never auto-settled). */
   readonly reconcileDraftCreation?: (request: { readonly draftId: string, readonly correlation: string }) =>
     | { readonly state: 'settled', readonly matterRef: string }
@@ -446,7 +425,6 @@ type SessionCoreProtectedEffectOperation =
   | 'session.plan-mode.switch'
   | 'session.approval.answer'
   | 'session.approval.withdraw'
-  | 'session.correction.submit'
   // ADR-0441 / B6: the two Playbook writes. They join the session-core family because they are
   // business commands over Sage-owned local state with the same caller/context/candidate/identity
   // chain — not a fourth kind of authority.
@@ -462,13 +440,6 @@ type SessionCoreProtectedEffectOperation =
   | 'session.side-chat.send'
   | 'session.side-chat.read'
   | 'session.side-chat.return'
-  | 'action-item.create'
-  | 'action-item.update'
-  | 'action-item.start'
-  | 'action-item.complete'
-  | 'project.create'
-  | 'project.assign'
-  | 'project.unassign'
   | 'edit-drafts.update'
   | 'plan.create'
   | 'plan.accept'
@@ -576,8 +547,7 @@ async function runSessionControl(
 
 async function admitMatterGovernanceProtectedEffect(
   options: ServiceOptions,
-  operation: 'matter.admin.archive' | 'matter.admin.restore' | 'matter.admin.batch' | 'matter.admin.rename'
-  | 'matter.groups.create' | 'matter.groups.rename' | 'matter.groups.remove' | 'matter.groups.membership',
+  operation: 'matter.admin.archive' | 'matter.admin.restore' | 'matter.admin.batch' | 'matter.admin.rename',
   candidate: { readonly kind: 'matter', readonly matterRef: string } | { readonly kind: 'active-session' },
   payload: Readonly<Record<string, unknown>>,
 ): Promise<MatterGovernanceAdmissionResult> {
@@ -644,7 +614,7 @@ function refusalStatus(admission: DraftCustodyAdmissionResult): DraftStatus {
 
 async function admitDraftCustodyProtectedEffect(
   options: ServiceOptions,
-  operation: 'draft.create' | 'draft.update' | 'draft.cancel' | 'draft.reconcile',
+  operation: 'draft.create' | 'draft.update' | 'draft.reconcile',
   payload: Readonly<Record<string, unknown>>,
 ): Promise<DraftCustodyAdmissionResult> {
   const correlation = options.protectedEffectCorrelation?.() ?? randomUUID()
@@ -963,7 +933,6 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
         sessionClarifications,
         inputSelections,
         sessionPlanMode,
-        siteTemplates,
         sessionApprovals,
         modelQueue,
         terminal,
@@ -980,7 +949,6 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
         scopedOr(options.sessionClarifications, Promise.resolve({ state: 'unavailable' as const, pending: [], deferred: [], receipts: [], code: null, at: null })),
         scopedOr(options.inputSelections, Promise.resolve({ state: 'unavailable' as const, skills: [], skillsNote: null, plugins: [], pluginsNote: null, selected: [], code: 'input-selections-unavailable', at: null })),
         scopedOr(options.sessionPlanMode, Promise.resolve({ state: 'unavailable' as const, reason: 'plan-mode-provider-unavailable', active: null, pending: false })),
-        options.siteTemplates?.() ?? Promise.resolve({ state: 'unavailable' as const, reason: 'site-templates-provider-unavailable', entries: [] }),
         scopedOr(options.sessionApprovals, Promise.resolve({ state: 'unavailable' as const, pending: [], lapsed: [], receipts: [], code: 'approval-relay-unavailable', at: null })),
         scopedOr(options.modelQueue, Promise.resolve({ state: 'unavailable' as const, verdict: 'idle' as const, retries: [], verifyOnly: false, reason: 'model-queue-provider-unavailable', at: null })),
         scopedOr(options.terminal, Promise.resolve({ state: 'unavailable' as const, reason: 'terminals-provider-unavailable', terminals: [] })),
@@ -1017,7 +985,6 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
         fileReferences: options.fileReferences?.() ?? [],
         fileReferenceUse: lastReferenceUse,
         readout,
-        draft: options.draftList?.() ?? { state: 'unavailable' as const, drafts: [] },
         matterLinks: options.matterLinks?.() ?? { state: 'unavailable' as const, links: [], trail: [] },
         settingsLeaves: options.settingsLeaves?.() ?? [],
         preferences: options.preferences?.() ?? { requested: DEFAULT_DISPLAY_PREFERENCE_VALUES, savedAt: null, effectiveTheme: null, systemDark: null, applies: 'live' },
@@ -1029,7 +996,6 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
         sessionEdits: scopedOr(options.sessionEdits, { state: 'read' as const, records: [], code: null, at: null }),
         inputSelections,
         sessionPlanMode,
-        siteTemplates,
         sessionApprovals,
         modelQueue,
         terminal,
@@ -1083,10 +1049,7 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
         editDrafts: callerScope().kind === 'no-matter'
           ? { state: 'unavailable' as const, drafts: [] }
           : (options.editDrafts?.(callerScope()) ?? { state: 'unavailable' as const, drafts: [] }),
-        actionItems: options.actionItems?.() ?? { state: 'unavailable' as const, items: [], corrections: [] },
-        projects: options.projects?.() ?? { state: 'unavailable' as const, projects: [], trail: [] },
         matterAdmin: options.matterAdmin?.() ?? { state: 'unavailable' as const, entries: [], trail: [], rename: null, batch: null },
-        matterGroups: options.matterGroups?.() ?? { state: 'unavailable' as const, code: 'matter-groups-unavailable', groups: [], trail: [], rename: null, batch: null },
         runMonitor: runMonitorRaw ?? { state: 'unavailable' as const, matterRef: null, steps: { state: 'unavailable' as const, lastTurnEnd: null, observedRecords: 0, reason: 'monitor-not-read' }, budget: { reserved: { state: 'unknown' as const, reason: 'usage-provider-unavailable' as const }, consumed: { state: 'unknown' as const, reason: 'usage-provider-unavailable' as const }, billed: { state: 'unknown' as const, reason: 'usage-provider-unavailable' as const } }, device: { state: 'unknown' as const, reason: 'device-binding-unavailable' as const }, background: { state: 'unknown' as const, reason: 'background-host-unavailable' as const }, context: { state: 'unknown' as const, reason: 'context-usage-unavailable' as const, compaction: 'unknown' as const } },
         plans: options.plans?.() ?? { state: 'unavailable' as const, plans: [], lastStepRun: null },
         sessionChannel,
@@ -1307,15 +1270,6 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
         && admission.detail.draftId === request.draftId
         ? admission.detail.outcome
         : { state: 'unknown', draftId: request.draftId, code: 'reconcile-unavailable' }
-      return serviceJson(outcome, 200)
-    },
-    async cancelDraftConfirm(request: { readonly draftId: string }): Promise<Response> {
-      const admission = await admitDraftCustodyProtectedEffect(options, 'draft.cancel', { draftId: request.draftId })
-      const outcome: DraftStatus = admission.state === 'dispatched'
-        && admission.detail.kind === 'draft-canceled'
-        && admission.detail.draftId === request.draftId
-        ? admission.detail.status
-        : { state: 'unavailable', drafts: [] }
       return serviceJson(outcome, 200)
     },
     async dispatch(intent: SageDispatchIntent, confirmationId?: string): Promise<Response> {
@@ -2482,257 +2436,6 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
       }
       return serviceJson({ state: 'refused', draftId: request.draftId, code: protectedEffectFailureCode(await admitSessionCoreProtectedEffect(options, 'edit-drafts.writeback', { kind: 'active-session' }, { draftId: request.draftId })) } satisfies EditDraftWritebackOutcome, 200)
     },
-    async createActionItem(request: { readonly matterRef: string, readonly title: string, readonly note?: string }): Promise<Response> {
-      const run = options.actionItemCreate
-      if (run !== undefined) {
-        if (options.protectedEffectPorts?.resolveIdentityPolicy === undefined) return serviceJson(run(request), 200)
-        const precheck = await admitSessionCorePrecheck({
-          intent: {
-            family: 'session-core',
-            requestId: randomUUID(),
-            operation: 'action-item.create',
-            candidate: { kind: 'matter', matterRef: request.matterRef },
-            payload: { title: request.title, ...(request.note === undefined ? {} : { note: request.note }) },
-          },
-          correlation: options.protectedEffectCorrelation?.() ?? randomUUID(),
-          ports: options.protectedEffectPorts,
-        })
-        if (precheck.state === 'allowed') return serviceJson(run(request), 200)
-        return serviceJson({ state: 'refused', code: protectedEffectFailureCode(precheck) } satisfies ActionItemOutcome, 200)
-      }
-      if (options.protectedEffectPorts?.resolveIdentityPolicy === undefined) {
-        return serviceJson({ state: 'refused', code: 'action-items-unavailable' } satisfies ActionItemOutcome, 200)
-      }
-      const admission = await admitSessionCoreProtectedEffect(
-        options,
-        'action-item.create',
-        { kind: 'matter', matterRef: request.matterRef },
-        { title: request.title, ...(request.note === undefined ? {} : { note: request.note }) },
-      )
-      return serviceJson({ state: 'refused', code: protectedEffectFailureCode(admission) } satisfies ActionItemOutcome, 200)
-    },
-    async updateActionItem(request: { readonly actionId: string, readonly title?: string, readonly note?: string }): Promise<Response> {
-      const run = options.actionItemUpdate
-      if (run !== undefined) {
-        if (options.protectedEffectPorts?.resolveIdentityPolicy === undefined) return serviceJson(run(request), 200)
-        const precheck = await admitSessionCorePrecheck({
-          intent: {
-            family: 'session-core',
-            requestId: randomUUID(),
-            operation: 'action-item.update',
-            candidate: { kind: 'active-session' },
-            payload: { actionId: request.actionId },
-          },
-          correlation: options.protectedEffectCorrelation?.() ?? randomUUID(),
-          ports: options.protectedEffectPorts,
-        })
-        if (precheck.state === 'allowed') return serviceJson(run(request), 200)
-        return serviceJson({ state: 'refused', code: protectedEffectFailureCode(precheck) } satisfies ActionItemOutcome, 200)
-      }
-      if (options.protectedEffectPorts?.resolveIdentityPolicy === undefined) {
-        return serviceJson({ state: 'refused', code: 'action-items-unavailable' } satisfies ActionItemOutcome, 200)
-      }
-      const admission = await admitSessionCoreProtectedEffect(
-        options,
-        'action-item.update',
-        { kind: 'active-session' },
-        { actionId: request.actionId },
-      )
-      return serviceJson({ state: 'refused', code: protectedEffectFailureCode(admission) } satisfies ActionItemOutcome, 200)
-    },
-    async startActionItem(request: { readonly actionId: string }): Promise<Response> {
-      const run = options.actionItemStart
-      if (run !== undefined) {
-        if (options.protectedEffectPorts?.resolveIdentityPolicy === undefined) return serviceJson(run(request), 200)
-        const precheck = await admitSessionCorePrecheck({
-          intent: {
-            family: 'session-core',
-            requestId: randomUUID(),
-            operation: 'action-item.start',
-            candidate: { kind: 'active-session' },
-            payload: { actionId: request.actionId },
-          },
-          correlation: options.protectedEffectCorrelation?.() ?? randomUUID(),
-          ports: options.protectedEffectPorts,
-        })
-        if (precheck.state === 'allowed') return serviceJson(run(request), 200)
-        return serviceJson({ state: 'refused', code: protectedEffectFailureCode(precheck) } satisfies ActionItemOutcome, 200)
-      }
-      if (options.protectedEffectPorts?.resolveIdentityPolicy === undefined) {
-        return serviceJson({ state: 'refused', code: 'action-items-unavailable' } satisfies ActionItemOutcome, 200)
-      }
-      const admission = await admitSessionCoreProtectedEffect(
-        options,
-        'action-item.start',
-        { kind: 'active-session' },
-        { actionId: request.actionId },
-      )
-      return serviceJson({ state: 'refused', code: protectedEffectFailureCode(admission) } satisfies ActionItemOutcome, 200)
-    },
-    async completeActionItem(request: { readonly actionId: string }): Promise<Response> {
-      const run = options.actionItemComplete
-      if (run !== undefined) {
-        if (options.protectedEffectPorts?.resolveIdentityPolicy === undefined) return serviceJson(run(request), 200)
-        const precheck = await admitSessionCorePrecheck({
-          intent: {
-            family: 'session-core',
-            requestId: randomUUID(),
-            operation: 'action-item.complete',
-            candidate: { kind: 'active-session' },
-            payload: { actionId: request.actionId },
-          },
-          correlation: options.protectedEffectCorrelation?.() ?? randomUUID(),
-          ports: options.protectedEffectPorts,
-        })
-        if (precheck.state === 'allowed') return serviceJson(run(request), 200)
-        return serviceJson({ state: 'refused', code: protectedEffectFailureCode(precheck) } satisfies ActionItemOutcome, 200)
-      }
-      if (options.protectedEffectPorts?.resolveIdentityPolicy === undefined) {
-        return serviceJson({ state: 'refused', code: 'action-items-unavailable' } satisfies ActionItemOutcome, 200)
-      }
-      const admission = await admitSessionCoreProtectedEffect(
-        options,
-        'action-item.complete',
-        { kind: 'active-session' },
-        { actionId: request.actionId },
-      )
-      return serviceJson({ state: 'refused', code: protectedEffectFailureCode(admission) } satisfies ActionItemOutcome, 200)
-    },
-    async submitCorrection(request: { readonly matterRef: string, readonly workspaceRoot: string, readonly originalText: string, readonly originalAt?: string, readonly text: string }): Promise<Response> {
-      const run = options.correctionCreate
-      if (run !== undefined) {
-        const precheck = await admitSessionCorePrecheck({
-          intent: {
-            family: 'session-core',
-            requestId: randomUUID(),
-            operation: 'session.correction.submit',
-            candidate: { kind: 'matter', matterRef: request.matterRef },
-            payload: {
-              originalText: request.originalText,
-              ...(request.originalAt === undefined ? {} : { originalAt: request.originalAt }),
-              text: request.text,
-            },
-          },
-          correlation: options.protectedEffectCorrelation?.() ?? randomUUID(),
-          ports: options.protectedEffectPorts ?? {},
-        })
-        if (precheck.state === 'allowed') {
-          const settled = await run({
-            matterRef: request.matterRef,
-            originalText: request.originalText,
-            ...(request.originalAt === undefined ? {} : { originalAt: request.originalAt }),
-            text: request.text,
-          }).catch((): CorrectionOutcome => ({
-            state: 'refused',
-            code: 'protected-effect-outcome-unknown',
-          }))
-          return serviceJson(settled, 200)
-        }
-        return serviceJson({ state: 'refused', code: protectedEffectFailureCode(precheck) } satisfies CorrectionOutcome, 200)
-      }
-      const admission = await admitSessionCoreProtectedEffect(
-        options,
-        'session.correction.submit',
-        { kind: 'matter', matterRef: request.matterRef },
-        {
-          originalText: request.originalText,
-          ...(request.originalAt === undefined ? {} : { originalAt: request.originalAt }),
-          text: request.text,
-        },
-      )
-      const outcome: CorrectionOutcome = {
-        state: 'refused',
-        code: protectedEffectFailureCode(admission),
-      }
-      return serviceJson(outcome, 200)
-    },
-    async createProject(request: { readonly name: string }): Promise<Response> {
-      const run = options.projectCreate
-      if (run !== undefined) {
-        if (options.protectedEffectPorts?.resolveIdentityPolicy === undefined) return serviceJson(run(request), 200)
-        const precheck = await admitSessionCorePrecheck({
-          intent: {
-            family: 'session-core',
-            requestId: randomUUID(),
-            operation: 'project.create',
-            candidate: { kind: 'active-session' },
-            payload: { name: request.name },
-          },
-          correlation: options.protectedEffectCorrelation?.() ?? randomUUID(),
-          ports: options.protectedEffectPorts,
-        })
-        if (precheck.state === 'allowed') return serviceJson(run(request), 200)
-        return serviceJson({ state: 'refused', code: protectedEffectFailureCode(precheck) } satisfies ProjectOutcome, 200)
-      }
-      if (options.protectedEffectPorts?.resolveIdentityPolicy === undefined) {
-        return serviceJson({ state: 'refused', code: 'projects-unavailable' } satisfies ProjectOutcome, 200)
-      }
-      const admission = await admitSessionCoreProtectedEffect(
-        options,
-        'project.create',
-        { kind: 'active-session' },
-        { name: request.name },
-      )
-      return serviceJson({ state: 'refused', code: protectedEffectFailureCode(admission) } satisfies ProjectOutcome, 200)
-    },
-    async assignProject(request: { readonly matterRef: string, readonly projectRef: string }): Promise<Response> {
-      const run = options.projectAssign
-      if (run !== undefined) {
-        if (options.protectedEffectPorts?.resolveIdentityPolicy === undefined) return serviceJson(run(request), 200)
-        const precheck = await admitSessionCorePrecheck({
-          intent: {
-            family: 'session-core',
-            requestId: randomUUID(),
-            operation: 'project.assign',
-            candidate: { kind: 'matter', matterRef: request.matterRef },
-            payload: { projectRef: request.projectRef },
-          },
-          correlation: options.protectedEffectCorrelation?.() ?? randomUUID(),
-          ports: options.protectedEffectPorts,
-        })
-        if (precheck.state === 'allowed') return serviceJson(run(request), 200)
-        return serviceJson({ state: 'refused', code: protectedEffectFailureCode(precheck) } satisfies ProjectOutcome, 200)
-      }
-      if (options.protectedEffectPorts?.resolveIdentityPolicy === undefined) {
-        return serviceJson({ state: 'refused', code: 'projects-unavailable' } satisfies ProjectOutcome, 200)
-      }
-      const admission = await admitSessionCoreProtectedEffect(
-        options,
-        'project.assign',
-        { kind: 'matter', matterRef: request.matterRef },
-        { projectRef: request.projectRef },
-      )
-      return serviceJson({ state: 'refused', code: protectedEffectFailureCode(admission) } satisfies ProjectOutcome, 200)
-    },
-    async unassignProject(request: { readonly matterRef: string }): Promise<Response> {
-      const run = options.projectUnassign
-      if (run !== undefined) {
-        if (options.protectedEffectPorts?.resolveIdentityPolicy === undefined) return serviceJson(run(request), 200)
-        const precheck = await admitSessionCorePrecheck({
-          intent: {
-            family: 'session-core',
-            requestId: randomUUID(),
-            operation: 'project.unassign',
-            candidate: { kind: 'matter', matterRef: request.matterRef },
-            payload: {},
-          },
-          correlation: options.protectedEffectCorrelation?.() ?? randomUUID(),
-          ports: options.protectedEffectPorts,
-        })
-        if (precheck.state === 'allowed') return serviceJson(run(request), 200)
-        return serviceJson({ state: 'refused', code: protectedEffectFailureCode(precheck) } satisfies ProjectOutcome, 200)
-      }
-      if (options.protectedEffectPorts?.resolveIdentityPolicy === undefined) {
-        return serviceJson({ state: 'refused', code: 'projects-unavailable' } satisfies ProjectOutcome, 200)
-      }
-      const admission = await admitSessionCoreProtectedEffect(
-        options,
-        'project.unassign',
-        { kind: 'matter', matterRef: request.matterRef },
-        {},
-      )
-      return serviceJson({ state: 'refused', code: protectedEffectFailureCode(admission) } satisfies ProjectOutcome, 200)
-    },
     async archiveMatter(request: { readonly matterRef: string, readonly ground: 'completed' | 'stopped' }): Promise<Response> {
       // L1-A (ADR-0320): the route maps the dispatched receipt 1:1; the renderer's matterRef is
       // only a candidate the admission matched against the active context.
@@ -2794,66 +2497,6 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
         && admission.detail.matterRef === request.matterRef
         && admission.detail.title === request.title
         ? { state: 'renamed', status: admission.detail.status }
-        : { state: 'refused', code: matterGovernanceFailureCode(admission) }
-      return serviceJson(outcome, 200)
-    },
-    async createMatterGroup(request: { readonly name: string, readonly targets?: readonly string[] }): Promise<Response> {
-      // L1-B (ADR-0321): the group commands ride the same governance family; the route maps the
-      // dispatched receipt 1:1 and pairs the identity fields.
-      const admission = await admitMatterGovernanceProtectedEffect(
-        options,
-        'matter.groups.create',
-        { kind: 'active-session' },
-        { name: request.name, ...(request.targets === undefined ? {} : { targets: request.targets }) },
-      )
-      const outcome: MatterGroupsOutcome = admission.state === 'dispatched'
-        && admission.detail.kind === 'matter-group-created'
-        && admission.detail.name === request.name
-        ? { state: 'created', status: admission.detail.status }
-        : { state: 'refused', code: matterGovernanceFailureCode(admission) }
-      return serviceJson(outcome, 200)
-    },
-    async renameMatterGroup(request: { readonly groupId: string, readonly name: string }): Promise<Response> {
-      const admission = await admitMatterGovernanceProtectedEffect(
-        options,
-        'matter.groups.rename',
-        { kind: 'active-session' },
-        { groupId: request.groupId, name: request.name },
-      )
-      const outcome: MatterGroupsOutcome = admission.state === 'dispatched'
-        && admission.detail.kind === 'matter-group-renamed'
-        && admission.detail.groupId === request.groupId
-        && admission.detail.name === request.name
-        ? { state: 'renamed', status: admission.detail.status }
-        : { state: 'refused', code: matterGovernanceFailureCode(admission) }
-      return serviceJson(outcome, 200)
-    },
-    async removeMatterGroup(request: { readonly groupId: string }): Promise<Response> {
-      const admission = await admitMatterGovernanceProtectedEffect(
-        options,
-        'matter.groups.remove',
-        { kind: 'active-session' },
-        { groupId: request.groupId },
-      )
-      const outcome: MatterGroupsOutcome = admission.state === 'dispatched'
-        && admission.detail.kind === 'matter-group-removed'
-        && admission.detail.groupId === request.groupId
-        ? { state: 'removed', status: admission.detail.status }
-        : { state: 'refused', code: matterGovernanceFailureCode(admission) }
-      return serviceJson(outcome, 200)
-    },
-    async assignMatterGroup(request: { readonly groupId: string, readonly operation: 'add' | 'remove', readonly targets: readonly string[] }): Promise<Response> {
-      const admission = await admitMatterGovernanceProtectedEffect(
-        options,
-        'matter.groups.membership',
-        { kind: 'active-session' },
-        { groupId: request.groupId, operation: request.operation, targets: request.targets },
-      )
-      const outcome: MatterGroupsOutcome = admission.state === 'dispatched'
-        && admission.detail.kind === 'matter-group-membership'
-        && admission.detail.groupId === request.groupId
-        && admission.detail.operation === request.operation
-        ? { state: 'batch', status: admission.detail.status }
         : { state: 'refused', code: matterGovernanceFailureCode(admission) }
       return serviceJson(outcome, 200)
     },

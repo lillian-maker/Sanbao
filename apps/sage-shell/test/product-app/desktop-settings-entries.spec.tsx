@@ -7,9 +7,10 @@
  * supplemental observed-shell with its own scope sentence. This spec pins per-entry behaviour so
  * the row's evidence is about what the pane does, not about the file existing.
  *
- * Q3-22/Q3-23 (ADR-0442) deleted the placeholder panes and 模式配置; this table is the surviving
- * set. 模型 is left out on purpose: it legitimately renders an API Key field, so the
- * no-credential assertion below would be a false negative there. Its own evidence lives in
+ * ADR-0474 (Figma 最终版对齐) deleted the seven Figma-absent panes — 常规 / 任务监控 / 语音 /
+ * 工作区索引 / 连接 / 已归档 / 审计与账本 — together with their wired controls; this table is
+ * the surviving set. 模型 is left out on purpose: it legitimately renders an API Key field, so
+ * the no-credential assertion below would be a false negative there. Its own evidence lives in
  * desktop-settings-model-routes.spec.tsx and desktop-settings-r17b.spec.tsx.
  */
 import { act, createElement } from 'react'
@@ -74,19 +75,12 @@ function openPane(container: HTMLElement, label: string): HTMLElement {
  */
 const PANES: ReadonlyArray<{ label: string, heading: string, honest: string | null }> = [
   { label: '个人资料', heading: '个人资料', honest: '不显示凭据' },
-  { label: '常规', heading: '常规', honest: '不保存任何设置' },
-  { label: '任务监控', heading: '任务监控', honest: '不保存任何设置' },
   { label: '快捷键', heading: '快捷键', honest: null },
   { label: '外观与显示', heading: '外观与显示', honest: null },
-  { label: '语音', heading: '语音', honest: null },
   { label: '记忆', heading: '记忆', honest: null },
   { label: '扩展管理', heading: '扩展管理', honest: '此处只登记设置入口' },
   { label: '安全', heading: '安全', honest: null },
-  { label: '工作区索引', heading: '工作区索引', honest: '不保存任何设置' },
-  { label: '连接', heading: '连接', honest: '不保存任何设置' },
-  { label: '已归档', heading: '已归档', honest: '不保存任何设置' },
   { label: '帮助与诊断', heading: '帮助与诊断', honest: null },
-  { label: '审计与账本', heading: '审计与账本', honest: '不据此断言账本为空' },
   { label: '成员与部门', heading: '成员与部门', honest: '本机没有组织域数据' },
   { label: '企业额度', heading: '额度', honest: '本机没有组织域数据' },
   { label: '策略与审计', heading: '策略与审计', honest: '本机没有组织域数据' },
@@ -113,14 +107,13 @@ describe('every settings entry opens its own pane (QDR.P06.settings.*.entry)', (
     })
   }
 
-  // Q3-22/Q3-23 deleted 12 panes and B4-02 deleted 移动端; S070 added 记忆 and S069 added 通知 —
-  // 20 PANES remain. 审计与账本 renders in its own group outside the list, so 19 list buttons
-  // plus that one button equal the PANES list exactly — the two numbers differ by design.
-  it('lists exactly the twenty entries the navigation declares', () => {
+  // ADR-0474 deleted the seven Figma-absent panes; S069/S070 added 通知/记忆 — 13 PANES remain
+  // and every entry renders inside a nav-group list, so button count equals PANES count exactly.
+  it('lists exactly the thirteen entries the navigation declares', () => {
     const container = mount()
     const nav = container.querySelector('[aria-label="设置导航"]') as HTMLElement
-    expect(nav.querySelectorAll('li button')).toHaveLength(19)
-    expect(nav.querySelectorAll('button')).toHaveLength(20)
+    expect(nav.querySelectorAll('li button')).toHaveLength(13)
+    expect(nav.querySelectorAll('button')).toHaveLength(13)
   })
 
   // The deletions are pinned by name: a pane that quietly came back would have no route behind it.
@@ -129,6 +122,8 @@ describe('every settings entry opens its own pane (QDR.P06.settings.*.entry)', (
     for (const label of [
       'QQQ 游乐场', '模式配置', '桌面宠物', '数据导入', '钩子', '电脑操控',
       'Git', 'Worktrees', '实验功能', '网络',
+      // ADR-0474: the seven Figma-absent panes.
+      '常规', '任务监控', '语音', '工作区索引', '连接', '已归档', '审计与账本',
     ]) {
       expect(container.querySelector(`[aria-label="设置项 ${label}"]`), label).toBeNull()
     }

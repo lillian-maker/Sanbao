@@ -5,7 +5,6 @@
 import { randomUUID } from 'node:crypto'
 import { join } from 'node:path'
 
-import { BUILTIN_SITE_TEMPLATES } from '../product/app/commerce-runtime-contracts.js'
 import { buildCommercePromptEnrichment } from './commerce-session-bridge.js'
 import type { createCommerceToolResultsStore } from './commerce-session-bridge.js'
 import type { createDraftStore } from './draft-store.js'
@@ -22,7 +21,6 @@ import { classifyPlugins } from './sage-readout.js'
 import { createSearch } from './search.js'
 import type { SessionAttachmentInput, SessionChannel } from './session-channel.js'
 import { createSideChats } from './side-chats.js'
-import { createSiteTemplates } from './site-templates.js'
 import { createTerminal } from './terminal.js'
 import type { SagePaths } from '../profile/paths.js'
 import type { createRuntimeInventoryReadiness } from './runtime-inventory-readiness.js'
@@ -77,7 +75,6 @@ export function createSessionSatellitesWiring(deps: SessionSatellitesDeps) {
     bindingsFile: join(paths.root, 'sessions', 'bindings.json'),
     now: () => new Date().toISOString(),
   })
-  const siteTemplates = createSiteTemplates({ catalog: () => ({ entries: BUILTIN_SITE_TEMPLATES }) })
   const approvals = createApprovals({
     callBridge: (endpoint, payload) => host.bridgeCall(endpoint, payload),
     bindingsFile: join(paths.root, 'sessions', 'bindings.json'),
@@ -153,5 +150,5 @@ export function createSessionSatellitesWiring(deps: SessionSatellitesDeps) {
     sideChatReturn: (request: { readonly sideChatId: string, readonly text: string }) => sideChats.returnToMain(request),
     sideChatScope: sideChats.scopeOf,
   }
-  return { inputSelections, sendWithSelections, planMode, siteTemplates, approvals, modelQueue, terminal, feedback, searchWiring, sideChatWiring }
+  return { inputSelections, sendWithSelections, planMode, approvals, modelQueue, terminal, feedback, searchWiring, sideChatWiring }
 }

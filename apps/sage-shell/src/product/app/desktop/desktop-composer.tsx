@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { cancelDesktopAttachment, pickDesktopAttachments, uploadDesktopAttachment, type DesktopAttachmentItem, type DesktopAttachmentStatus } from './attachments.js'
-import type { DesktopInputPlugin, DesktopInputSelections, DesktopInputSkill, DesktopSessionPlanMode, DesktopSiteTemplates } from './client.js'
-import { ComposerExpertChip, ComposerModeChip, ComposerPluginChip, ComposerSiteChip, ComposerSkillChip, SiteTemplatesPanel } from './composer-context-extras.js'
+import type { DesktopInputPlugin, DesktopInputSelections, DesktopInputSkill, DesktopSessionPlanMode } from './client.js'
+import { ComposerExpertChip, ComposerModeChip, ComposerPluginChip, ComposerSkillChip } from './composer-context-extras.js'
 import { ContextMenu } from './desktop-context-menu.js'
 import type { Page } from './desktop-home-content.js'
 import type { ExpertRecord } from '../../expert-registry.generated.js'
@@ -18,8 +18,6 @@ import { clearDesktopInput, selectDesktopInput } from './session-family.js'
 import { SUBMIT_GATE_LABEL, type DesktopSubmitGate } from './session.js'
 import { readPreferredSendShortcut } from './settings-view.js'
 
-const DRAFT_BYTE_NOTICE_AT = 3000
-
 export function receiptCode(value: unknown): string | null {
   return value !== null && typeof value === 'object' && typeof (value as { readonly code?: unknown }).code === 'string'
     ? (value as { readonly code: string }).code
@@ -27,7 +25,7 @@ export function receiptCode(value: unknown): string | null {
 }
 
 
-export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy, uncertain, hasSession, executing, paused, contextUsage, workspaceRoot, onAction, modelRoutesController, catalogDefault, onConfigureModels, matterRef, canSubmit, submitBlocked, inputSelections, siteTemplates, sessionPlanMode, attachments, activeExpert, onClearExpert, onRefreshState, observedArtifactCount = 0, acceptedPlanStepCount = 0 }: {
+export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy, uncertain, hasSession, executing, paused, contextUsage, workspaceRoot, onAction, modelRoutesController, catalogDefault, onConfigureModels, matterRef, canSubmit, submitBlocked, inputSelections, sessionPlanMode, attachments, activeExpert, onClearExpert, onRefreshState, observedArtifactCount = 0, acceptedPlanStepCount = 0 }: {
   readonly draft: string; readonly changeDraft: (text: string) => void
   readonly notice: string; readonly setNotice: (text: string) => void; readonly navigate: (page: Page) => void
   readonly busy: boolean; readonly uncertain: boolean; readonly hasSession: boolean
@@ -51,7 +49,6 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
   readonly submitBlocked?: DesktopSubmitGate | null
   /** W5 O02: the input-area projections the context submenus render (GET /.sage/state slots). */
   readonly inputSelections?: DesktopInputSelections
-  readonly siteTemplates?: DesktopSiteTemplates
   readonly sessionPlanMode?: DesktopSessionPlanMode
   readonly attachments?: DesktopAttachmentStatus
   readonly activeExpert?: ExpertRecord | null
@@ -63,12 +60,11 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
   const composing = useRef(false)
   const inputRef = useRef<HTMLTextAreaElement>(null)
   const focusInput = () => inputRef.current?.focus({ preventScroll: true })
-  // W5 O02 composer-local modes (QB5-01..03): goal/plan are mutually exclusive and purely local;
-  // the site chip + template panel survive until the user removes or collapses them. None of
-  // these post anything — the exits are local restores, never a task send.
+  // W5 O02 composer-local modes (QB5-01..02): goal/plan are mutually exclusive and purely local.
+  // ADR-0474 deleted the 站点 chip + 起步模板 panel; the cross-border toolbox stays reachable
+  // through the slash-command registry. None of these post anything — the exits are local
+  // restores, never a task send.
   const [mode, setMode] = useState<'goal' | 'plan' | null>(null)
-  const [site, setSite] = useState(false)
-  const [templatesOpen, setTemplatesOpen] = useState(false)
   const [slashActive, setSlashActive] = useState(0)
   const [skill, setSkill] = useState<DesktopInputSkill | null>(null)
   const [plugin, setPlugin] = useState<DesktopInputPlugin | null>(null)
@@ -129,7 +125,6 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
       })
     }
   }
-  const draftBytes = new TextEncoder().encode(draft).length
   // Attachment pick. The route opens the OS dialog, so it gets its own long budget and its own
   // honesty rule: `cancelled` is a user decision (not a failure), and a timeout is `unknown`
   // because the dialog cannot be aborted from here — main may still seal candidates afterwards.
@@ -437,19 +432,17 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
     if (draft.trim() === '/') {
       const firstCmd = SLASH_COMMAND_REGISTRY[0]?.command
       if (firstCmd !== undefined && expandSlashCommand(firstCmd)) {
-        setTemplatesOpen(false)
         focusInput()
       }
       return
     }
-    if (expandSlashCommand(draft)) { setTemplatesOpen(false); return }
+    if (expandSlashCommand(draft)) { return }
     if (activeExpert !== undefined && activeExpert !== null && activeExpert.roleKind === 'AGT') {
       const pid = EXPERT_PRESET_BUNDLES[activeExpert.id]?.presetId
       if (pid !== undefined && !/(?:推荐挂载专属技能包 \[|\[\s*@(?:preset|expert):)([a-z0-9-]+)\]/iu.test(draft)) {
         changeDraft(`[@preset:${pid}] ${draft}`)
       }
     }
-    setTemplatesOpen(false)
     void onAction('send')
   }
   // P7-O2: named send readiness — the reason the send button is blocked, for honest UX.
@@ -475,21 +468,11 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
   const activeSlash = slashSuggestions[activeSlashIndex]
   return <div className="home-composer" data-send-readiness={sendBlocked !== null ? sendBlocked : undefined}>
     <div className="composer composer-with-context">
-      {!templatesOpen && slashSuggestions.length > 0 && <div className="composer-chips composer-slash-menu" role="listbox" aria-label="斜杠指令候选列表">
+      {slashSuggestions.length > 0 && <div className="composer-chips composer-slash-menu" role="listbox" aria-label="斜杠指令候选列表">
         {slashSuggestions.map((item, idx) => <button key={item.command} id={`slash-opt-${item.command.slice(1)}`} type="button" role="option" aria-selected={idx === activeSlashIndex} className="text-button" aria-label={`选用斜杠指令 ${item.command}`}
           onClick={() => { const cur = draft.trimStart(); expandSlashCommand(cur.startsWith(item.command + ' ') ? cur : item.command); focusInput() }}>{item.command} · {item.category}</button>)}
       </div>}
-      {templatesOpen && <SiteTemplatesPanel draftText={draft} {...(siteTemplates === undefined ? {} : { catalog: siteTemplates })} onCollapse={() => { setTemplatesOpen(false); focusInput() }} onCreateRelayPlan={(story) => {
-        if (matterRef !== undefined) {
-          void createDesktopPlan({ matterRef, title: story.title, steps: [...story.planSteps] }).then((res) => {
-            if (res.kind === 'ok') {
-              setNotice(`已启动多专家接力「${story.title}」（${res.planId}，接力链：${story.expertChain.join(' -> ')}）。`)
-              onRefreshState?.()
-            }
-          })
-        }
-      }} onProbeWorkspaceRules={() => { void probeAndInjectWorkspaceRules(); setTemplatesOpen(false); focusInput() }} onPickTemplate={(tplPrompt) => { changeDraft(draft.trim() === '' ? tplPrompt : `${draft}\n${tplPrompt}`); setTemplatesOpen(false); focusInput() }} />}
-      {(mode !== null || site || skill !== null || plugin !== null || (activeExpert !== undefined && activeExpert !== null) || visibleAttachments.length > 0) && <div className="composer-chips">
+      {(mode !== null || skill !== null || plugin !== null || (activeExpert !== undefined && activeExpert !== null) || visibleAttachments.length > 0) && <div className="composer-chips">
         {activeExpert !== undefined && activeExpert !== null && <ComposerExpertChip expert={activeExpert} {...(activeExpert.roleKind !== 'AGT' || EXPERT_PRESET_BUNDLES[activeExpert.id] === undefined ? {} : { presetId: EXPERT_PRESET_BUNDLES[activeExpert.id]!.presetId })} onRemove={() => { onClearExpert?.(); focusInput() }} onCreatePlan={() => {
           const wf = deriveExpertDeliverableWorkflow(activeExpert)
           const tplBlock = `【${wf.planTitle} · 交付物模板 ${wf.deliverableName}】\n${wf.deliverableTemplate}`
@@ -521,8 +504,6 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
             .filter((s) => s.kind === 'plugin' && s.ref !== plugin?.identity)
             .map((s) => <ComposerPluginChip key={`sel-pl:${s.ref}`} plugin={{ identity: s.ref, version: null, digestShort: null }} onRemove={() => { focusInput(); void clearDesktopInput('plugin', s.ref).then(() => onRefreshState?.()) }} />)
           : null}
-        {site && <ComposerSiteChip templatesOpen={templatesOpen} onToggle={() => setTemplatesOpen(value => !value)}
-          onRemove={() => { setSite(false); setTemplatesOpen(false); focusInput() }} />}
         {visibleAttachments.map((att) => <span key={att.itemId} className="composer-mode-chip" aria-label={`附件 ${att.name}`} data-attachment-stage={att.stage}>
           <Icon name="file" size={12} />{att.name}
           <small className="composer-site-tag">
@@ -539,11 +520,11 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
         </span>)}
       </div>}
       <textarea ref={inputRef} aria-label="任务输入" placeholder="描述你想完成的任务…" value={draft}
-        aria-activedescendant={!templatesOpen && activeSlash !== undefined ? `slash-opt-${activeSlash.command.slice(1)}` : undefined}
+        aria-activedescendant={activeSlash !== undefined ? `slash-opt-${activeSlash.command.slice(1)}` : undefined}
         onChange={event => { setSlashActive(0); changeDraft(event.target.value) }}
         onCompositionStart={() => { composing.current = true }} onCompositionEnd={() => { composing.current = false }}
         onKeyDown={event => {
-          if (!templatesOpen && slashSuggestions.length > 0 && !event.nativeEvent.isComposing && !composing.current) {
+          if (slashSuggestions.length > 0 && !event.nativeEvent.isComposing && !composing.current) {
             if (event.key === 'ArrowDown') {
               event.preventDefault()
               setSlashActive((prev) => (prev + 1) % slashSuggestions.length)
@@ -559,7 +540,6 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
               if (!cur.includes(' ')) {
                 event.preventDefault()
                 if (expandSlashCommand(activeSlash.command)) {
-                  setTemplatesOpen(false)
                   focusInput()
                 }
                 return
@@ -581,7 +561,6 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
           {...(matterRef === undefined ? {} : { matterRef })}
           {...(inputSelections === undefined ? {} : { inputSelections })}
           onPickMode={pickMode}
-          onPickSite={() => { setSite(true); setTemplatesOpen(true); focusInput() }}
           onPickSkill={(picked) => { setSkill(picked); focusInput(); if (hasSession) { void selectDesktopInput({ kind: 'skill', ref: picked.name }).then((res) => { if (res.kind === 'refused' && res.code === 'input-selections-limit-reached') { setSkill(null); setNotice(`技能挂载未生效（${res.code}）。`) } onRefreshState?.() }) } }}
           onPickPlugin={(picked) => { setPlugin(picked); focusInput(); if (hasSession) { void selectDesktopInput({ kind: 'plugin', ref: picked.identity }).then((res) => { if (res.kind === 'refused' && res.code === 'input-selections-limit-reached') { setPlugin(null); setNotice(`插件挂载未生效（${res.code}）。`) } onRefreshState?.() }) } }}
           onInsertFileText={(fileName, fileText) => {
@@ -605,9 +584,6 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
         {/* P7-O2: show named readiness on the send button's data attribute so tests and tools can see the reason without changing the accessible label. `disabled` consumes the same conditions `submit` refuses on, plus the session's submit gate (`canSubmit === false`) — previously it omitted `executing`, so a running turn left the button enabled and the click round-tripped to a backend `session-send-not-idle` refusal. */}
         <button className="send-button" aria-label="发送任务" title={sendBlocked ?? '发送任务'} data-send-readiness={sendBlocked !== null ? sendBlocked : undefined} disabled={!draft.trim() || busy || uncertain || executing || (hasSession && canSubmit === false)} onClick={submit}><Icon name="arrow" size={18} /></button>
       </div>
-      {draftBytes > DRAFT_BYTE_NOTICE_AT && <p className="composer-byte-note" role="note" title="发送请求总上限含事项与工作区字段">
-        草稿当前 {draftBytes} 字节；单次发送上限 4096 字节，超出会被本地拒绝，草稿保留。
-      </p>}
       {pickNote !== '' && pickNote !== 'picking' && !notice && <p className="composer-local-note" role="status">{pickNote}</p>}
       {notice && <p className="composer-local-note" role="status">{notice}</p>}
     </div>

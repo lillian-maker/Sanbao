@@ -382,7 +382,7 @@ describe('T01 composer has no business write authority', () => {
     opener.focus()
     click(opener)
     const menu = node(container, '[role="menu"]')
-    for (const name of ['目标', '计划', '站点', '工作区文件', '插件', '技能']) {
+    for (const name of ['目标', '计划', '工作区文件', '插件', '技能']) {
       expect(menu.textContent).toContain(name)
     }
     expect(menu.textContent).toContain('不可用')
@@ -1027,26 +1027,6 @@ describe('T03-C workspace adopt entry consumes the adopt route', () => {
     expect(note.textContent).toContain('列表以下一次读取为准')
     expect(Array.from(container.querySelectorAll('.workspace-entry'))).toHaveLength(1)
     expect(container.textContent).not.toContain('/controlled/w9')
-  })
-})
-
-describe('T03-M3 composer draft size notice', () => {
-  it('stays silent while the draft is far below the 4096-byte request cap', async () => {
-    const { container } = mount(async () => blocked)
-    await settle()
-    write(container, '一段普通的中文草稿')
-    expect(container.querySelector('.composer-byte-note')).toBeNull()
-  })
-
-  it('shows the byte pressure note with the exact byte count once UTF-8 text nears the cap', async () => {
-    const { container } = mount(async () => blocked)
-    await settle()
-    const large = '中'.repeat(1200)
-    write(container, large)
-    const note = node(container, '.composer-byte-note')
-    expect(note.textContent).toContain(`${new TextEncoder().encode(large).length} 字节`)
-    expect(note.textContent).toContain('4096')
-    expect(note.textContent).toContain('草稿保留')
   })
 })
 

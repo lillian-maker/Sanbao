@@ -1,5 +1,5 @@
 import { SAGE_REQUEST_TIMEOUT_MS } from '../../contracts.js'
-import type { DesktopArtifactCard, DesktopArtifactPreview, DesktopArtifacts, DesktopMatterAdmin, DesktopMatterGroups, DesktopMatterList, DesktopMatterListItem, DesktopMatterTrigger, DesktopOnboarding, DesktopReviewFinding, DesktopReviewReport, DesktopReviews, DesktopRunMonitor, DesktopPlaybooks, DesktopSettingsLeaf, DesktopUsage, DesktopUsageTokens } from './client.js'
+import type { DesktopArtifactCard, DesktopArtifactPreview, DesktopArtifacts, DesktopMatterAdmin, DesktopMatterList, DesktopMatterListItem, DesktopMatterTrigger, DesktopOnboarding, DesktopReviewFinding, DesktopReviewReport, DesktopReviews, DesktopRunMonitor, DesktopPlaybooks, DesktopSettingsLeaf, DesktopUsage, DesktopUsageTokens } from './client.js'
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
@@ -48,31 +48,6 @@ export function parseReadoutDiagnostics(value: unknown): DesktopReadoutDiagnosti
     return null
   }
   return { harnessVersion, protocolVersion, profileGeneration, manifestSha256Short, manifestVerified }
-}
-
-export interface DesktopReadoutDomainStores {
-  readonly briefs: number
-  readonly specs: number
-  readonly outcomes: number
-  readonly goals: number
-  readonly schedules: number
-  readonly flowRuns: number
-  readonly reviews: number
-  readonly dreams: number
-  readonly auditEvents: number
-  readonly metricsIndicators: number
-}
-
-export function parseReadoutDomainStores(value: unknown): DesktopReadoutDomainStores | null {
-  if (!isRecord(value)) return null
-  const keys = ['briefs', 'specs', 'outcomes', 'goals', 'schedules', 'flowRuns', 'reviews', 'dreams', 'auditEvents', 'metricsIndicators'] as const
-  const out: Record<string, number> = {}
-  for (const k of keys) {
-    const v = value[k]
-    if (typeof v !== 'number' || !Number.isInteger(v) || v < 0) return null
-    out[k] = v
-  }
-  return out as unknown as DesktopReadoutDomainStores
 }
 
 export type DesktopReadoutKnowledge =
@@ -611,58 +586,6 @@ export function parseMatterAdmin(input: unknown): DesktopMatterAdmin | null {
   }
   return { state: input.state, entries, trail, rename, batch }
 }
-
-const GROUP_TRAIL_ACTIONS = new Set(['create', 'rename', 'remove', 'add-members', 'remove-members'])
-const GROUP_MEMBER_CODES = new Set(['already-member', 'not-member', 'item-unknown'])
-
-export function parseMatterGroups(input: unknown): DesktopMatterGroups | null {
-  if (!isRecord(input) || (input.state !== 'read' && input.state !== 'unavailable')) return null
-  if (input.code !== null && typeof input.code !== 'string') return null
-  if (!Array.isArray(input.groups) || !Array.isArray(input.trail)) return null
-  const groups: DesktopMatterGroups['groups'][number][] = []
-  for (const group of input.groups) {
-    if (!isRecord(group) || typeof group.groupId !== 'string' || group.groupId === ''
-      || typeof group.name !== 'string' || !Array.isArray(group.memberIds)
-      || !group.memberIds.every((id) => typeof id === 'string')
-      || typeof group.createdAt !== 'string' || typeof group.updatedAt !== 'string') return null
-    groups.push({ groupId: group.groupId, name: group.name, memberCount: group.memberIds.length, ...(group.memberIds.length > 0 ? { memberIds: group.memberIds as readonly string[] } : {}), createdAt: group.createdAt, updatedAt: group.updatedAt })
-  }
-  const trail: DesktopMatterGroups['trail'][number][] = []
-  for (const record of input.trail) {
-    if (!isRecord(record) || typeof record.at !== 'string'
-      || typeof record.action !== 'string' || !GROUP_TRAIL_ACTIONS.has(record.action)
-      || typeof record.groupId !== 'string' || typeof record.name !== 'string'
-      || !safeCount(record.count)) return null
-    trail.push({ at: record.at, action: record.action, groupId: record.groupId, name: record.name, count: record.count })
-  }
-  let rename: DesktopMatterGroups['rename'] = null
-  if (input.rename !== null && input.rename !== undefined) {
-    const candidate = input.rename
-    if (!isRecord(candidate) || typeof candidate.groupId !== 'string' || typeof candidate.requested !== 'string'
-      || typeof candidate.effective !== 'string' || typeof candidate.at !== 'string') return null
-    rename = { groupId: candidate.groupId, requested: candidate.requested, effective: candidate.effective, at: candidate.at }
-  }
-  let batch: DesktopMatterGroups['batch'] = null
-  if (input.batch !== null && input.batch !== undefined) {
-    const candidate = input.batch
-    if (!isRecord(candidate) || (candidate.operation !== 'add' && candidate.operation !== 'remove')
-      || typeof candidate.groupId !== 'string' || !Array.isArray(candidate.rows)
-      || !safeCount(candidate.okCount) || !safeCount(candidate.unchangedCount) || !safeCount(candidate.refusedCount)) return null
-    const rows: { itemId: string, outcome: 'ok' | 'unchanged' | 'refused', code: string | null }[] = []
-    for (const row of candidate.rows) {
-      if (!isRecord(row) || typeof row.itemId !== 'string'
-        || (row.outcome !== 'ok' && row.outcome !== 'unchanged' && row.outcome !== 'refused')
-        || (row.code !== null && (typeof row.code !== 'string' || !GROUP_MEMBER_CODES.has(row.code)))) return null
-      rows.push({ itemId: row.itemId, outcome: row.outcome, code: row.code })
-    }
-    batch = {
-      operation: candidate.operation, groupId: candidate.groupId, rows,
-      okCount: candidate.okCount, unchangedCount: candidate.unchangedCount, refusedCount: candidate.refusedCount,
-    }
-  }
-  return { state: input.state, code: typeof input.code === 'string' ? input.code : null, groups, trail, rename, batch }
-}
-
 
 const REVIEW_SEVERITIES = new Set(['high', 'medium', 'low'])
 const REVIEW_STATUSES = new Set(['pending', 'applied', 'dismissed'])

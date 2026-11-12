@@ -4,8 +4,8 @@ import { SAGE_REQUEST_TIMEOUT_MS } from '../../contracts.js'
  *  (`POST /.sage/search`, route-skeleton.ts `parseSearchRequest`) instead of an outstanding
  *  placeholder. One query, two sections — never one section's words for the other's state. */
 
-/** The four fields the service's matcher can report (appservice/contracts.ts `SearchMatterHit`). */
-export type DesktopSearchMatchedField = 'goal' | 'deliverable' | 'responsibility' | 'projectRef'
+/** The fields the service's matcher can report (appservice/contracts.ts `SearchMatterHit`). */
+export type DesktopSearchMatchedField = 'goal' | 'deliverable' | 'responsibility'
 
 export interface DesktopSearchMatterHit {
   readonly matterRef: string
@@ -41,13 +41,12 @@ export type DesktopSearchOutcome =
  *  mirrors those bounds so an empty or oversized query never leaves the process. */
 export const SEARCH_QUERY_MAX_LENGTH = 500
 
-/** Presentation labels for the four match fields, kept beside the enum so a new field cannot be
+/** Presentation labels for the match fields, kept beside the enum so a new field cannot be
  *  rendered without a deliberate label decision. */
 export const SEARCH_MATCHED_FIELD_LABELS: Readonly<Record<DesktopSearchMatchedField, string>> = {
   goal: '目标',
   deliverable: '交付物',
   responsibility: '责任',
-  projectRef: '项目',
 }
 
 /** The search route is a module constant in route-skeleton.ts (not exported); session.ts/adopt.ts
@@ -60,7 +59,7 @@ const TRANSPORT_REFUSALS: Readonly<Record<number, string>> = {
   413: 'request-too-large', 415: 'content-type-rejected',
 }
 
-const MATCHED_FIELDS: readonly string[] = ['goal', 'deliverable', 'responsibility', 'projectRef']
+const MATCHED_FIELDS: readonly string[] = ['goal', 'deliverable', 'responsibility']
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value)

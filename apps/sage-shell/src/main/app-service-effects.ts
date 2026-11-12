@@ -12,7 +12,6 @@ import { isDeviceDraftId, DraftCustodyAdmissionPorts } from '../appservice/draft
 import type { MatterGovernanceAdmissionPorts } from '../appservice/matter-governance-admission.js'
 import { createDraftCustodyDispatchPort } from './draft-custody-dispatch.js'
 import { createMatterAdminDispatchPort } from './matter-admin-dispatch.js'
-import { createMatterGroupsDispatchPort } from './matter-groups-dispatch.js'
 import { createSessionPromptDispatchPort } from './session-prompt-dispatch.js'
 import { createSessionPromptPersistencePort } from './session-prompt-persistence.js'
 import { createSessionControlCloseRecorder } from './session-control-close.js'
@@ -511,27 +510,10 @@ export function createSessionCoreProtectedEffectPorts(
             readIdentitySession: readIdentitySessionClosure,
             readFrame: readFrameClosure,
           })
-      const groups = options.matterGroupsCreate === undefined
-        || options.matterGroupsRename === undefined
-        || options.matterGroupsRemove === undefined
-        || options.matterGroupsAssign === undefined
-        ? undefined
-        : createMatterGroupsDispatchPort({
-            create: options.matterGroupsCreate,
-            rename: options.matterGroupsRename,
-            remove: options.matterGroupsRemove,
-            membership: options.matterGroupsAssign,
-            readContext: readContextClosure,
-            readIdentitySession: readIdentitySessionClosure,
-            readFrame: readFrameClosure,
-          })
-      if (admin === undefined && groups === undefined) return {}
+      if (admin === undefined) return {}
       return {
-        dispatch: (request: Parameters<NonNullable<MatterGovernanceAdmissionPorts['dispatch']>>[0]) => {
-          const port = request.intent.operation.startsWith('matter.groups.') ? groups : admin
-          if (port === undefined) return Promise.resolve({ state: 'not-dispatched' as const })
-          return port(request)
-        },
+        dispatch: (request: Parameters<NonNullable<MatterGovernanceAdmissionPorts['dispatch']>>[0]) =>
+          admin(request),
       }
     })(),
   }
@@ -549,7 +531,6 @@ export function createSessionCoreProtectedEffectPorts(
     ...(identityPolicyPort === undefined ? {} : { resolveIdentityPolicy: (request) => identityPolicyPort(request as never) }),
     ...(options.draftCreate === undefined
       || options.draftUpdate === undefined
-      || options.draftCancelAttempt === undefined
       || options.reconcileDraftCreation === undefined
       || options.draftSettleAttempt === undefined
       || options.draftNoteMatchingAttempt === undefined
@@ -558,7 +539,6 @@ export function createSessionCoreProtectedEffectPorts(
           dispatch: createDraftCustodyDispatchPort({
             create: options.draftCreate,
             update: options.draftUpdate,
-            cancel: options.draftCancelAttempt,
             reconcile: async ({ draftId, correlation }) => options.reconcileDraftCreation?.({ draftId, correlation }),
             readAttemptCorrelation,
             commitConversion: options.draftSettleAttempt,

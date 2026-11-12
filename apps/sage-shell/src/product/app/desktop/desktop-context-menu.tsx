@@ -8,7 +8,7 @@ import { readSessionWindowBag } from './settings-view.js'
 
 const contextItems = [
   { label: '目标', icon: 'bolt' }, { label: '计划', icon: 'file' },
-  { label: '站点', icon: 'globe' }, { label: '工作区文件', icon: 'folder' },
+  { label: '工作区文件', icon: 'folder' },
   { label: '插件', icon: 'grid' }, { label: '技能', icon: 'bolt' },
 ] as const
 
@@ -19,7 +19,7 @@ type FilesMenuState =
   | { readonly kind: 'read'; readonly entries: readonly DesktopFileCandidate[]; readonly truncated: boolean }
   | { readonly kind: 'refused'; readonly code: string }
 
-export function ContextMenu({ notice, workspaceRoot, matterRef, inputSelections, navigate, onPickMode, onPickSite, onPickSkill, onPickPlugin, onInsertFileText, onRefreshState }: {
+export function ContextMenu({ notice, workspaceRoot, matterRef, inputSelections, navigate, onPickMode, onPickSkill, onPickPlugin, onInsertFileText, onRefreshState }: {
   readonly notice: (message: string) => void
   readonly workspaceRoot?: string
   /** The active matter, needed by the file-reference half: a workspace path alone cannot
@@ -32,8 +32,6 @@ export function ContextMenu({ notice, workspaceRoot, matterRef, inputSelections,
   readonly navigate: (page: Page) => void
   /** QB5-01/02: 目标/计划 are composer-local modes; the composer owns the chip + focus. */
   readonly onPickMode: (mode: 'goal' | 'plan') => void
-  /** QB5-03: 站点 inserts the composer's site chip and opens the template panel. */
-  readonly onPickSite: () => void
   /** A user-invocable skill pick becomes a local composer chip; nothing is posted. */
   readonly onPickSkill: (skill: DesktopInputSkill) => void
   readonly onPickPlugin?: (plugin: DesktopInputPlugin) => void
@@ -203,12 +201,11 @@ export function ContextMenu({ notice, workspaceRoot, matterRef, inputSelections,
     {open && <div className={`small-menu context-menu${filesOpen ? ' files-open' : ''}${skillsOpen || pluginsOpen ? ' submenu-open' : ''}`} id="desktop-context-menu" ref={menu} role="menu" aria-label="上下文类型">
       {contextItems.map(item => {
         // The unavailable face stays for what this renderer genuinely cannot do yet: 工作区文件
-        // without a workspace root. 目标/计划/站点 are composer-local; 技能/插件 always answer
+        // without a workspace root. 目标/计划 are composer-local; 技能/插件 always answer
         // with their submenu's honest projection (never the root-level 不可用).
         if (item.label !== '工作区文件' && item.label !== '技能' && item.label !== '插件') {
           const pick = item.label === '目标' ? () => onPickMode('goal')
             : item.label === '计划' ? () => onPickMode('plan')
-            : item.label === '站点' ? onPickSite
             : null
           if (pick === null) throw new Error(`unhandled context item ${item.label}`)
           return <button type="button" role="menuitem" key={item.label} aria-label={item.label}

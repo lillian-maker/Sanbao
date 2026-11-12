@@ -24,7 +24,7 @@ import { buildCommercePromptEnrichment, createCommerceToolResultsStore, executeG
 import { createToolResults } from '../src/main/tool-results.js'
 import { EXPERT_REGISTRY } from '../src/product/expert-registry.generated.js'
 import { buildExpertAssignmentPrompt } from '../src/product/app/desktop/experts.js'
-import { BUILTIN_SITE_TEMPLATES, EXPERT_PRESET_BUNDLES, SKILL_SOP_BRIEFS } from '../src/product/app/desktop/expert-skill-bundles.js'
+import { EXPERT_PRESET_BUNDLES, SKILL_SOP_BRIEFS } from '../src/product/app/desktop/expert-skill-bundles.js'
 import { ALL_CROSS_BORDER_RELAY_STORIES, buildCrossBorderGoalConvergence, buildCrossBorderLoopSchedule, buildCrossBorderSpecContract, buildCrossBorderWakerFlow, buildWorkspaceRulesGuardrailBlock, BUILTIN_MCP_TOOL_SCHEMAS, CROSS_BORDER_RELAY_STORIES, computeCrossBorderMargin, computeVolumetricShipping, deriveExpertDeliverableWorkflow, distillCrossBorderMemoryDream, evaluateBetterHarnessAudit, evaluateCommercePromptTools, evaluateCrossBorderTeamInsights, evaluateListingWritebackGuard, evaluateMatterOutcomeRubric, evaluateUltraReviewTriad, filterWorkspaceRuleCandidates, formatSlashCommandHelpMarkdown, generateTieredQuotationCsv, optimizeCrossBorderPrompt, sanitizeListingCompliance, scanListingCompliance, SLASH_COMMAND_REGISTRY, summarizeListingRework } from '../src/product/app/desktop/overseas-commerce-engine.js'
 import { buildMagpieExportLink, classifyModelTier, clearRelayCooldowns, deriveCrossRelayModelPool, estimateSessionUsageLedger, evaluateModelRoutingMatrix, isRelayInCooldown, parseBatchModelInput, parseMagpieImportPayload, pickSmartTierSelection, recordRelayFailure, redactOutboundSecrets, RELAY_HUB_PRESETS } from '../src/product/app/desktop/relay-hub-engine.js'
 import { writebackRefusalNote } from '../src/product/app/desktop/edit-drafts-view.js'
@@ -52,9 +52,8 @@ describe('AST paper-tiger census and four-stage closure guard (ADR-0429 D21)', (
     expect(clientSrc).toContain('export interface DesktopReadoutDiagnostics')
     expect(clientSrc).toContain('parseReadoutDiagnostics')
 
-    const ledgerSrc = readFileSync(join(desktopDir, 'ledger-pane.tsx'), 'utf8')
-    expect(ledgerSrc).toContain('本机运行时诊断：Harness')
-
+    // ADR-0474 deleted ledger-pane.tsx with the 审计与账本 settings pane; the diagnostics
+    // readout itself survives through client.ts / the diagnostics pane.
     const modelSelectorSrc = readFileSync(join(desktopDir, 'model-selector.tsx'), 'utf8')
     expect(modelSelectorSrc).toContain('clearRelayCooldowns()')
     expect(modelSelectorSrc).toContain('aria-label="清除路由冷却"')
@@ -248,10 +247,8 @@ describe('AST paper-tiger census and four-stage closure guard (ADR-0429 D21)', (
   it('Wave 129 (AUD-24 Sub-800 Line Threshold for overseas-commerce-engine.ts & workspace-and-matter-pages.tsx): verifies both files are under 800 lines', () => {
     const oceLines = readFileSync(join(desktopDir, 'overseas-commerce-engine.ts'), 'utf8').split('\n').length
     const wmpLines = readFileSync(join(desktopDir, 'workspace-and-matter-pages.tsx'), 'utf8').split('\n').length
-    const draftSecLines = readFileSync(join(desktopDir, 'desktop-draft-section.tsx'), 'utf8').split('\n').length
     expect(oceLines).toBeLessThan(800)
     expect(wmpLines).toBeLessThan(800)
-    expect(draftSecLines).toBeGreaterThan(120)
   })
 
   it('Wave 130 (AUD-24 Desktop Sidebar & Account Shell Extraction — desktop-sidebar-shell.tsx): verifies page.tsx is under 1220 lines', () => {
@@ -287,11 +284,13 @@ describe('AST paper-tiger census and four-stage closure guard (ADR-0429 D21)', (
     expect(ctrlLines).toBeGreaterThan(150)
   })
 
-  it('Wave 135 (AUD-24 Sub-800 Line Threshold for settings-view.tsx via settings-voice-and-shortcuts.tsx): verifies settings-view.tsx is under 800 lines', () => {
+  it('Wave 135 (AUD-24 Sub-800 Line Threshold for settings-view.tsx via settings-shortcuts.tsx): verifies settings-view.tsx is under 800 lines', () => {
     const stvLines = readFileSync(join(desktopDir, ['settings', 'view.tsx'].join('-')), 'utf8').split('\n').length
-    const vsLines = readFileSync(join(desktopDir, 'settings-voice-and-shortcuts.tsx'), 'utf8').split('\n').length
+    // ADR-0474 renamed the module to settings-shortcuts.tsx and removed the voice pane; the
+    // shortcuts pane + modal still carry the file well past a trivial stub.
+    const vsLines = readFileSync(join(desktopDir, 'settings-shortcuts.tsx'), 'utf8').split('\n').length
     expect(stvLines).toBeLessThan(800)
-    expect(vsLines).toBeGreaterThan(500)
+    expect(vsLines).toBeGreaterThan(150)
   })
 
   it('Wave 136 (82nd Milestone — ADR-0429 D67 All Interactive View Surfaces Under 800 Lines): verifies ADR-0429 D67 and census file under 800 lines', () => {
@@ -331,7 +330,6 @@ describe('AST paper-tiger census and four-stage closure guard (ADR-0429 D21)', (
 
   it('Wave 141 (AUD-24 Sub-800 Line Threshold for expert-skill-bundles.ts via skill-sop-catalog-a/b.ts): verifies all 202 skill SOPs and <800 line files', () => {
     expect(Object.keys(SKILL_SOP_BRIEFS).length).toBeGreaterThanOrEqual(202)
-    expect(BUILTIN_SITE_TEMPLATES.length).toBe(5)
     const esbLines = readFileSync(join(desktopDir, 'expert-skill-bundles.ts'), 'utf8').split('\n').length
     const sopALines = readFileSync(join(desktopDir, 'skill-sop-catalog-a.ts'), 'utf8').split('\n').length
     const sopBLines = readFileSync(join(desktopDir, 'skill-sop-catalog-b.ts'), 'utf8').split('\n').length

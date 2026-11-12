@@ -1,11 +1,10 @@
-import { ShortcutsPane, VoicePane } from './settings-voice-and-shortcuts.js'
+import { ShortcutsPane } from './settings-shortcuts.js'
 import { DiagnosticsExportSection } from './diagnostics-export-section.js'
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 
 import { Icon } from './icons.js'
-import type { DesktopReadoutDiagnostics, DesktopReadoutDomainStores, DesktopSettingsLeaf } from './client.js'
+import type { DesktopReadoutDiagnostics, DesktopSettingsLeaf } from './client.js'
 import { EnterprisePane } from './enterprise-pane.js'
-import { LedgerPane } from './ledger-pane.js'
 import {
   DEVICE_PREFERENCE_KEYS,
   DEVICE_PREFERENCE_OPTIONS,
@@ -16,13 +15,10 @@ import {
   type DevicePreferencesController,
   type DevicePreferencesControllerSnapshot, DEVICE_PREFERENCE_OPTION_LABELS } from './device-preferences.js'
 import type { SettingsController } from './settings-controller.js'
-import type { GeneralSettingsValues } from '../../../appservice/contracts.js'
 import type { InstanceCredentialController } from './instance-credential.js'
 import type { ModelRoutesController } from './model-routes.js'
 import {
-  GENERAL_GROUPS,
   SETTINGS_MISSING_PAGES,
-  TASK_MONITOR_GROUPS,
   type SettingsObservedGroup,
 } from './settings-observed.js'
 import { ModelsPane } from './settings-models-pane.js'
@@ -62,7 +58,6 @@ export interface DesktopSettingsViewProps {
   /** Deep-link pane: the ModelSelector's 前往模型设置 entry opens Settings directly on 模型;
    *  absent keeps the observed default landing pane (外观与显示). */
   readonly initialPane?: SettingsPane
-  readonly domainStores?: DesktopReadoutDomainStores
   readonly diagnostics?: DesktopReadoutDiagnostics
 }
 
@@ -229,24 +224,12 @@ function AppearancePane({ controller: suppliedController, leaves }: {
   </section>
 }
 
-/** Q3-22: the five labels `GENERAL_TOGGLE_DEFAULTS` carries. A label outside that table gets no
- *  switch (`generalToggleValue` → null), so mapping it here would only add a dead entry. */
-const GENERAL_ROW_KEY_MAP: Readonly<Record<string, keyof GeneralSettingsValues>> = {
-  '提示建议': 'promptSuggestions',
-  '新消息保持在阅读起点': 'keepReadingAnchor',
-  '显示工具调用次数': 'showToolCallCount',
-  '默认展开工具调用': 'expandToolCalls',
-  '折叠回复过程': 'foldReplyProcess',
-}
-
 import {
   generalToggleValue,
   hydrateSessionWindowBagFromGeneral,
   readGeneralToggle,
-  readLocalJsonMap,
   readPreferredSendShortcut,
   readSessionWindowBag,
-  writeLocalJsonMap,
   writeSessionWindowBag,
 } from './session-window-bag.js'
 export {
@@ -259,9 +242,9 @@ export {
 }
 
 /** R17-A (wave 1): one observed page reproduced as structure. Every row carries its observed
- *  label and description verbatim; when `settings` is absent (display-only specs), a row answers
- *  the honest 未接线 state and offers no action entry. When `settings` is supplied, rows expose
- *  real local toggles and cross-page navigation actions. */
+ *  label and description verbatim; a row with no wired control answers the honest 未接线 state.
+ *  ADR-0474 removed the 常规 toggles, so no row in this pane exposes a switch anymore; the only
+ *  surviving action is the 扩展管理 → 前往扩展页 cross-page jump. */
 function ObservedGroupsPane({ heading, note, groups, settings, onNavigatePage }: {
   readonly heading: string
   readonly note: string
@@ -270,60 +253,20 @@ function ObservedGroupsPane({ heading, note, groups, settings, onNavigatePage }:
   readonly onNavigatePage?: (page: '扩展' | '工作区') => void
 }): ReactNode {
   const [readKind, setReadKind] = useState<'pending' | 'read' | 'unavailable'>(settings === undefined ? 'unavailable' : 'pending')
-  const [routeGeneral, setRouteGeneral] = useState<Partial<Record<string, boolean | null>>>({})
-  const [localToggles, setLocalToggles] = useState<Record<string, boolean>>(() => readLocalJsonMap<boolean>('observed'))
-  const [rowSaves, setRowSaves] = useState<Record<string, 'saving' | 'saved' | 'failed'>>({})
   useEffect(() => {
     if (settings === undefined) return
     const unsubscribe = settings.subscribe((snapshot) => {
-      if (snapshot.read.kind === 'read') {
-        setReadKind('read')
-        setRouteGeneral({ ...snapshot.read.value.general })
-        hydrateSessionWindowBagFromGeneral(snapshot.read.value.general)
-      } else {
-        setReadKind('unavailable')
-      }
+      setReadKind(snapshot.read.kind === 'read' ? 'read' : 'unavailable')
     })
     void settings.refresh()
     return unsubscribe
   }, [settings])
-  const toggleRow = (rowId: string, current: boolean): void => {
-    setLocalToggles((prev) => {
-      const next = { ...prev, [rowId]: !current }
-      writeLocalJsonMap('observed', next)
-      return next
-    })
-  }
-  /** R2: the row persists through the general family. The save's own authoritative GET (inside
-   *  `saveGeneral`) republishes the store, so no second refresh is sent here. The session bag
-   *  keeps its in-window feedback, but only this result may claim 已保存到本机. */
-  const saveGeneralRow = (rowId: string, label: string, next: boolean): void => {
-    const key = GENERAL_ROW_KEY_MAP[label]
-    const saveGeneral = settings?.saveGeneral
-    if (key === undefined || saveGeneral === undefined) return
-    setRowSaves(prev => ({ ...prev, [rowId]: 'saving' }))
-    void saveGeneral({ [key]: next }).then((result) => {
-      setRowSaves(prev => ({ ...prev, [rowId]: result.outcome === 'saved' ? 'saved' : 'failed' }))
-    })
-  }
-  const generalBadge = (rowId: string, label: string, enabled: boolean): string => {
-    const phase = rowSaves[rowId]
-    if (phase === 'saving') return '正在保存…'
-    if (phase === 'failed') return '保存未完成'
-    const key = GENERAL_ROW_KEY_MAP[label]
-    const persisted = phase === 'saved' || (key !== undefined && typeof routeGeneral[key] === 'boolean')
-    const value = enabled ? '已启用' : '已关闭'
-    return persisted ? `${value} · 已保存到本机` : value
-  }
-  const hasWiredToggles = heading === '常规'
   const copy = settings === undefined
     ? note
     : readKind === 'pending'
       ? '设置项与说明来自产品观察记录。正在读取本机设置…'
       : readKind === 'read'
-        ? (hasWiredToggles
-          ? '设置项与说明来自产品观察记录。本机设置已读取，可在下方直接切换本设备开关。'
-          : '设置项与说明来自产品观察记录。本机设置已读取；本页观察项尚未接线，仅展示结构。')
+        ? '设置项与说明来自产品观察记录。本机设置已读取；本页观察项尚未接线，仅展示结构。'
         : '设置项与说明来自产品观察记录。本机设置读取不可用（若本地配置损坏已自动备份至 .corrupt-*）。'
   return <section className="settings-observed" aria-label={heading}>
     <header>
@@ -334,12 +277,7 @@ function ObservedGroupsPane({ heading, note, groups, settings, onNavigatePage }:
       <h3>{group.group}</h3>
       <ul>
         {group.rows.map((row) => {
-          const rowId = `${heading}:${group.group}:${row.label}`
-          const wiredVal = heading === '常规' ? generalToggleValue(row.label) : null
-          const isWiredToggle = wiredVal !== null
-          const enabled = localToggles[rowId] ?? (wiredVal ?? false)
           const isJumpExtension = heading === '扩展管理' && row.label === '已安装扩展'
-          const isJumpArchive = heading === '已归档' && row.label === '已归档任务记录'
           return <li className="settings-observed-row" key={row.label}>
             <span className="settings-row-tile" aria-hidden="true"><Icon name={group.icon} size={14} /></span>
             <span className="settings-row-text">
@@ -350,28 +288,12 @@ function ObservedGroupsPane({ heading, note, groups, settings, onNavigatePage }:
               ? <button type="button" className="text-button" aria-label="前往扩展页"
                 onClick={() => onNavigatePage('扩展')}>前往扩展页</button>
               : null}
-            {isJumpArchive && onNavigatePage !== undefined
-              ? <button type="button" className="text-button" aria-label="前往工作区事项管理"
-                onClick={() => onNavigatePage('工作区')}>前往工作区</button>
-              : null}
-            {settings !== undefined && isWiredToggle && !isJumpExtension && !isJumpArchive
-              ? <button type="button" role="switch"
-                className={`switch-pill${enabled ? ' active' : ''}`}
-                aria-label={`切换 ${group.group} ${row.label}`}
-                aria-checked={enabled}
-                onClick={() => {
-                  toggleRow(rowId, enabled)
-                  saveGeneralRow(rowId, row.label, !enabled)
-                }} />
-              : null}
             <span className="settings-observed-state">
               {settings === undefined
                 ? '未接线'
-                : (isJumpExtension || isJumpArchive) && onNavigatePage !== undefined
+                : isJumpExtension && onNavigatePage !== undefined
                   ? '已接通'
-                  : isWiredToggle
-                    ? generalBadge(rowId, row.label, enabled)
-                    : '未接线'}
+                  : '未接线'}
             </span>
           </li>
         })}
@@ -434,50 +356,43 @@ function ProfilePane({ account }: {
 }
 
 type SettingsPane =
-  | 'appearance' | 'profile' | 'general' | 'task-monitor' | 'shortcuts' | 'voice' | 'models' | 'memory' | 'notifications'
+  | 'appearance' | 'profile' | 'shortcuts' | 'models' | 'memory' | 'notifications'
   | 'extensions'
-  | 'workspace-index' | 'connections' | 'security'
-  | 'archived-tasks'
-  | 'audit-ledger'
+  | 'security'
   | 'diagnostics'
   | 'enterprise-members' | 'enterprise-quota' | 'enterprise-policy' | 'enterprise-offboarding'
 
 export type { SettingsPane }
 
-type SettingsNavGroup = '个人' | '集成' | '编码' | '企业管理' | '归档管理' | '其他'
+type SettingsNavGroup = '个人' | '集成' | '编码' | '企业管理' | '其他'
 
-/** Q3-01/Q3-22/Q3-23 (ADR-0442): every entry here renders a pane with a wired control or a real
- *  fact behind it. The placeholder panes were deleted with their `SETTINGS_MISSING_PAGES` specs;
- *  the deletion ledger is docs/plans/2026-11-08-sage-mece-cleanup-batch-2-tickets.md. */
+/** ADR-0474 (Figma 最终版对齐): the seven Figma-absent panes — 常规 / 任务监控 / 语音 /
+ *  工作区索引 / 连接 / 已归档 / 审计与账本 — were removed with their wired controls, observed
+ *  structures and the domain-stores readout chain. This list supersedes the ADR-0442 retention
+ *  rule for those entries; every remaining entry still renders a pane with a wired control or a
+ *  real fact behind it. */
 const PANES: readonly { readonly pane: SettingsPane, readonly label: string, readonly group: SettingsNavGroup }[] = [
   { pane: 'profile', label: '个人资料', group: '个人' },
-  { pane: 'general', label: '常规', group: '个人' },
-  { pane: 'task-monitor', label: '任务监控', group: '个人' },
   { pane: 'shortcuts', label: '快捷键', group: '个人' },
   { pane: 'appearance', label: '外观与显示', group: '个人' },
-  { pane: 'voice', label: '语音', group: '个人' },
   { pane: 'notifications', label: '通知', group: '个人' },
   { pane: 'memory', label: '记忆', group: '个人' },
   { pane: 'models', label: '模型', group: '个人' },
   { pane: 'extensions', label: '扩展管理', group: '集成' },
-  { pane: 'workspace-index', label: '工作区索引', group: '编码' },
-  { pane: 'connections', label: '连接', group: '编码' },
   { pane: 'security', label: '安全', group: '编码' },
-  { pane: 'archived-tasks', label: '已归档', group: '归档管理' },
   { pane: 'diagnostics', label: '帮助与诊断', group: '其他' },
-  { pane: 'audit-ledger', label: '审计与账本', group: '其他' },
   { pane: 'enterprise-members', label: '成员与部门', group: '企业管理' },
   { pane: 'enterprise-quota', label: '企业额度', group: '企业管理' },
   { pane: 'enterprise-policy', label: '策略与审计', group: '企业管理' },
   { pane: 'enterprise-offboarding', label: '办理离职', group: '企业管理' },
 ]
 
-const NAV_GROUPS: readonly SettingsNavGroup[] = ['个人', '集成', '编码', '企业管理', '归档管理', '其他']
+const NAV_GROUPS: readonly SettingsNavGroup[] = ['个人', '集成', '编码', '企业管理', '其他']
 
 /** R17-A (wave 1, QDR.P06): the settings surface — the observed navigation (返回应用 / 搜索设置 /
  *  the grouped entries) over the reproduced pages. The default pane stays 外观与显示 so every
  *  existing appearance acceptance (walkthrough / DMG-06 / specs) keeps its landing state. */
-export function DesktopSettingsView({ controller, credential, modelRoutes, leaves, account, settings, onBack, onNavigatePage, initialPane, domainStores, diagnostics }: DesktopSettingsViewProps): ReactNode {
+export function DesktopSettingsView({ controller, credential, modelRoutes, leaves, account, settings, onBack, onNavigatePage, initialPane, diagnostics }: DesktopSettingsViewProps): ReactNode {
   const [pane, setPane] = useState<SettingsPane>('appearance')
   // Deep-link: a caller (ModelSelector → 前往模型设置) may name the opening pane; ordinary
   // navigation keeps landing on 外观与显示 because it never passes the prop.
@@ -485,8 +400,6 @@ export function DesktopSettingsView({ controller, credential, modelRoutes, leave
   const [query, setQuery] = useState('')
   const qTrim = query.trim().toLowerCase()
   const PANE_KEYWORDS: Partial<Record<SettingsPane, string>> = {
-    general: '提示建议 阅读起点 工具调用 折叠回复',
-    voice: '唤醒词 麦克风 实时语音 播报',
     memory: '记忆 自动记住 提炼 关于我 经验教训 忘掉',
     notifications: '通知 提醒 推送 邮件 勿扰 角标',
     models: 'api key 中转站 magpie deepseek 路由 endpoint',
@@ -495,7 +408,6 @@ export function DesktopSettingsView({ controller, credential, modelRoutes, leave
     security: '权限 策略 审计 账本',
   }
   const visible = PANES.filter((entry) => entry.label.toLowerCase().includes(qTrim) || (PANE_KEYWORDS[entry.pane]?.includes(qTrim) ?? false))
-  const ledgerEntries = visible.filter((entry) => entry.pane === 'audit-ledger')
   const extraPage = SETTINGS_MISSING_PAGES.find((item) => item.pane === pane)
   return <div className="settings-shell">
     <nav className="settings-nav" aria-label="设置导航">
@@ -511,7 +423,7 @@ export function DesktopSettingsView({ controller, credential, modelRoutes, leave
         ? <p className="settings-nav-empty">没有匹配的设置项。<button type="button" className="text-button"
           aria-label="清空搜索" onClick={() => setQuery('')}>清空搜索</button></p>
         : NAV_GROUPS.map((group) => {
-          const items = visible.filter((entry) => entry.group === group && entry.pane !== 'audit-ledger')
+          const items = visible.filter((entry) => entry.group === group)
           if (items.length === 0) return null
           return <div className="settings-nav-group" key={group}>
             <p className="settings-nav-group-label">{group}</p>
@@ -523,60 +435,38 @@ export function DesktopSettingsView({ controller, credential, modelRoutes, leave
             </ul>
           </div>
         })}
-      {/* The ledger keeps its own group heading; the entry itself still comes from PANES so the
-          navigation and PANES cannot drift. The aria-label stays literal because the paper-tiger
-          wave-109 spec pins that exact string in this file's source. */}
-      {ledgerEntries.map((entry) =>
-        <div className="settings-nav-group" aria-label="本机领域账本" key={entry.pane}>
-          <button type="button" className="text-button" aria-current={pane === entry.pane ? 'page' : undefined}
-            aria-label="设置项 审计与账本" onClick={() => setPane(entry.pane)}>{entry.label}</button>
-        </div>)}
     </nav>
     <div className="settings-pane">
       {pane === 'appearance'
         ? <AppearancePane {...(controller === undefined ? {} : { controller })} {...(leaves === undefined ? {} : { leaves })} />
         : pane === 'profile'
           ? <ProfilePane account={account} />
-          : pane === 'general'
-            ? <ObservedGroupsPane heading="常规" groups={GENERAL_GROUPS}
-              {...(settings === undefined ? {} : { settings })}
-              {...(onNavigatePage === undefined ? {} : { onNavigatePage })}
-              note="设置项与说明来自产品观察记录。本页只展示结构，不保存任何设置。" />
-            : pane === 'task-monitor'
-              ? <ObservedGroupsPane heading="任务监控" groups={TASK_MONITOR_GROUPS}
-                {...(settings === undefined ? {} : { settings })}
-                {...(onNavigatePage === undefined ? {} : { onNavigatePage })}
-                note="设置项与说明来自产品观察记录。本页只展示结构，不保存任何设置。" />
-              : pane === 'shortcuts'
-                ? <ShortcutsPane {...(settings === undefined ? {} : { settings })} />
-                : pane === 'models'
-                  ? <ModelsPane
-                      {...(credential === undefined ? {} : { credential })}
-                      {...(modelRoutes === undefined ? {} : { modelRoutes })} />
-                  : pane === 'voice'
-                    ? <VoicePane {...(settings === undefined ? {} : { settings })} />
-                    : pane === 'memory'
-                      ? <MemoryPane />
-                      : pane === 'notifications'
-                        ? <NotificationsPane {...(settings === undefined ? {} : { settings })} />
-                    : pane === 'audit-ledger'
-                      ? <LedgerPane {...(domainStores === undefined ? {} : { domainStores })} {...(diagnostics === undefined ? {} : { diagnostics })} />
-                      : pane === 'enterprise-members'
-                        ? <EnterprisePane id="members" />
-                        : pane === 'enterprise-quota'
-                          ? <EnterprisePane id="quota" />
-                          : pane === 'enterprise-policy'
-                            ? <EnterprisePane id="policy" />
-                            : pane === 'enterprise-offboarding'
-                              ? <EnterprisePane id="offboarding" />
-                              : pane === 'diagnostics'
-                                ? <DiagnosticsPane {...(diagnostics === undefined ? {} : { diagnostics })} />
-                                : extraPage !== undefined
-                                  ? <ObservedGroupsPane heading={extraPage.title} groups={extraPage.groups}
-                                    {...(settings === undefined ? {} : { settings })}
-                                    {...(onNavigatePage === undefined ? {} : { onNavigatePage })}
-                                    note={extraPage.note} />
-                                  : <VoicePane {...(settings === undefined ? {} : { settings })} />}
+          : pane === 'shortcuts'
+            ? <ShortcutsPane {...(settings === undefined ? {} : { settings })} />
+            : pane === 'models'
+              ? <ModelsPane
+                  {...(credential === undefined ? {} : { credential })}
+                  {...(modelRoutes === undefined ? {} : { modelRoutes })} />
+              : pane === 'notifications'
+                ? <NotificationsPane {...(settings === undefined ? {} : { settings })} />
+                : pane === 'memory'
+                  ? <MemoryPane />
+              : pane === 'enterprise-members'
+                ? <EnterprisePane id="members" />
+                : pane === 'enterprise-quota'
+                  ? <EnterprisePane id="quota" />
+                  : pane === 'enterprise-policy'
+                    ? <EnterprisePane id="policy" />
+                    : pane === 'enterprise-offboarding'
+                      ? <EnterprisePane id="offboarding" />
+                      : pane === 'diagnostics'
+                        ? <DiagnosticsPane {...(diagnostics === undefined ? {} : { diagnostics })} />
+                        : extraPage !== undefined
+                          ? <ObservedGroupsPane heading={extraPage.title} groups={extraPage.groups}
+                            {...(settings === undefined ? {} : { settings })}
+                            {...(onNavigatePage === undefined ? {} : { onNavigatePage })}
+                            note={extraPage.note} />
+                          : <section className="settings-pane" aria-label="未接通"><p>本页尚未接通。</p></section>}
     </div>
   </div>
 }

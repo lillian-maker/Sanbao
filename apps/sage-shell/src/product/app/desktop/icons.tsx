@@ -15,7 +15,6 @@ const paths = {
   plus: <path d="M12 4v16M4 12h16" />,
   search: <path d="M21 21l-5-5M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0" />,
   code: <path d="m8 6-6 6 6 6m8-12 6 6-6 6m-3-15-2 18" />,
-  globe: <path d="M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0M3 12h18M12 3c5 5 5 13 0 18-5-5-5-13 0-18" />,
   folder: <path d="M3 6h7l2 2h9v12H3ZM3 6V4h7l2 2" />,
   down: <path d="m8 10 4 4 4-4" />,
   expert: <path d="M14 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0M3 21v-2a7 7 0 0 1 10-6.3M18 13l1.3 3.7L23 18l-3.7 1.3L18 23l-1.3-3.7L13 18l3.7-1.3z" />,
@@ -45,7 +44,6 @@ const paths = {
   // 站点, 运行模式 and 用量 indistinguishable in the 52px icon rail.
   bell: <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0" />,
   team: <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 3a4 4 0 1 1 0 8 4 4 0 0 1 0-8M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" />,
-  site: <><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M3 9h18M7 6.5h.1M10 6.5h.1" /></>,
   activity: <path d="M22 12h-4l-3 9L9 3l-3 9H2" />,
   chart: <path d="M3 21h18M7 21V10M12 21V4M17 21v-7" />,
   progress: <><circle cx="12" cy="12" r="9" /><path d="m10 8 6 4-6 4V8Z" /></>,

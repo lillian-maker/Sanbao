@@ -22,12 +22,12 @@ const readDefaultRepoText = (relPath) => {
 // Unique route paths / source constants. A path may register one record per method — the
 // settings route carries GET (read) and POST (save) records — so `routes.length` may exceed
 // this denominator while the unique-path count must match it exactly.
-const EXPECTED_ROUTES = 84
+const EXPECTED_ROUTES = 79
 const CLASSIFICATION_COUNTS = Object.freeze({
   'read-only': 15,
   'local-preference': 0,
   'local-system': 30,
-  'protected-effect': 48,
+  'protected-effect': 43,
   unsupported: 0,
 })
 
@@ -187,24 +187,21 @@ const PROTECTED_ADMISSION_PATHS = new Set([
   '/.sage/session/plan-mode',
   '/.sage/session/approval-answer',
   '/.sage/session/approval-withdraw',
-  '/.sage/corrections',
   // Ticket 024's side chats: the four commands used to call their providers directly, so any
   // frame-bearing caller could create a side chat under any matterRef and address any sideChatId.
   // They now run the session-core admission like every sibling and stay unavailable-first.
   '/.sage/side-chats',
-  // L1-A/L1-B (ADR-0320/0321): the matter-governance family's admin and groups routes.
+  // L1-A (ADR-0320): the matter-admin family — archive/restore/batch/rename only; the groups,
+  // action-items and projects routes were deleted with the WP22 batch (ADR-0474).
   '/.sage/matter-admin',
-  '/.sage/matter-groups',
-  // L1-C (ADR-0323/ADR-0351): the draft-custody family's four custody commands plus the two
-  // confirmation-pipeline commands (prepare-confirm and convert) that run the same-source device
-  // precheck via admitDraftConversionPrecheck before touching the store.
+  // L1-C (ADR-0323/ADR-0351): the draft-custody family's custody commands (create/update/reconcile;
+  // cancel went with the device-draft surface, ADR-0474) plus the two confirmation-pipeline commands
+  // (prepare-confirm and convert) that run the same-source device precheck via
+  // admitDraftConversionPrecheck before touching the store.
   '/.sage/draft/create',
   '/.sage/draft/update',
-  '/.sage/draft/cancel',
   '/.sage/draft/reconcile',
   '/.sage/edit-drafts/update',
-  '/.sage/action-items',
-  '/.sage/projects',
   '/.sage/external-link',
   '/.sage/plans',
   '/.sage/workspace/adopt',
@@ -246,8 +243,6 @@ const EDIT_DRAFT_CREATE_AUTHORITY = Object.freeze({
 })
 
 const MATTER_LINK_PATH = '/.sage/matter/link'
-const CORRECTION_PATH = '/.sage/corrections'
-const CORRECTION_ACTIVE_CONTEXT = 'request matterRef is a candidate only; renderer workspaceRoot is not authority'
 const ATTACHMENT_UPLOAD_PATH = '/.sage/attachments/upload'
 const ATTACHMENT_UPLOAD_ACTIVE_CONTEXT = 'request matterRef is a candidate only; itemId is an opaque clue and renderer workspaceRoot is not authority'
 const ATTACHMENT_CANCEL_PATH = '/.sage/attachments/cancel'
@@ -263,8 +258,6 @@ const DRAFT_CREATE_PATH = '/.sage/draft/create'
 const DRAFT_CREATE_ACTIVE_CONTEXT = 'device scope from caller binding, identity session and frame generation only; the draft store mints the id and no matter, revision or workspace authority exists'
 const DRAFT_UPDATE_PATH = '/.sage/draft/update'
 const DRAFT_UPDATE_ACTIVE_CONTEXT = 'caller draftId is a candidate only, matched against the main-owned device draft store inside the device scope; no matter, revision or workspace authority'
-const DRAFT_CANCEL_PATH = '/.sage/draft/cancel'
-const DRAFT_CANCEL_ACTIVE_CONTEXT = 'caller draftId is a candidate only, matched against the main-owned device draft store inside the device scope; no matter, revision or workspace authority'
 const DRAFT_RECONCILE_PATH = '/.sage/draft/reconcile'
 const DRAFT_RECONCILE_ACTIVE_CONTEXT = 'caller draftId is a candidate only; the device scope is re-checked with session, frame and operation policy after the reconcile await and a corrupted trail is unavailable, never read-empty'
 
@@ -591,50 +584,6 @@ function sideChatAdmissionViolations({ compositionText, mainAppServiceText, main
     }
   } else {
     violations.push(`${path}: main index source cannot be read, so the resolver wiring cannot be verified`)
-  }
-  return violations
-}
-
-function correctionProtectedAdmissionViolations(compositionText) {
-  const block = extractMethodBlock(compositionText, 'submitCorrection')
-  if (block === null) return ['submitCorrection method is missing']
-
-  const violations = []
-  const callMarker = 'const admission = await admitSessionCoreProtectedEffect('
-  const callStart = block.indexOf(callMarker)
-  if (callStart < 0) {
-    violations.push('submitCorrection must call admitSessionCoreProtectedEffect')
-  } else {
-    const callEnd = block.indexOf('\n      )', callStart)
-    if (callEnd < 0) {
-      violations.push('submitCorrection admission call boundary cannot be verified')
-    } else {
-      const call = block.slice(callStart, callEnd)
-      if (!call.includes("'session.correction.submit'")) {
-        violations.push('submitCorrection admission operation must be session.correction.submit')
-      }
-      if (!call.includes("{ kind: 'matter', matterRef: request.matterRef }")) {
-        violations.push('submitCorrection admission candidate must be request matterRef')
-      }
-      const exactBinding = /const admission = await admitSessionCoreProtectedEffect\(\s*options,\s*'session\.correction\.submit',\s*\{ kind: 'matter', matterRef: request\.matterRef \},\s*\{/u
-      if (!exactBinding.test(call)) {
-        violations.push('submitCorrection admission helper, operation, and matter candidate must be one exact call')
-      }
-      if (/\bworkspaceRoot\b/u.test(call)) {
-        violations.push('submitCorrection must not place renderer workspaceRoot in the protected intent')
-      }
-    }
-  }
-  const correctionRefs = (block.match(/options\.correctionCreate/gu) ?? []).length
-  if (correctionRefs > 1 || (correctionRefs === 1 && !block.includes("const run = options.correctionCreate\n      if (run !== undefined) {\n        const precheck = await admitSessionCorePrecheck("))) {
-    violations.push('submitCorrection must not retain an options.correctionCreate raw-provider fallback')
-  }
-  const bodyStart = block.indexOf(")\n") >= 0 ? block.indexOf(")\n") + 2 : block.indexOf("): Promise<Response> {") + "): Promise<Response> {".length
-  if (/\bworkspaceRoot\b/u.test(block.slice(bodyStart))) {
-    violations.push('submitCorrection must not forward renderer workspaceRoot')
-  }
-  if (!block.includes('protectedEffectFailureCode(admission)')) {
-    violations.push('submitCorrection must derive its unavailable-first outcome from admission')
   }
   return violations
 }
@@ -1246,7 +1195,6 @@ function sessionPromptDispatchViolations(input) {
 const EXPECTED_WORKSPACE_ROOT_PARSERS = Object.freeze([
   'parseArtifactRequest',
   'parseAttachmentRequest',
-  'parseCorrectionRequest',
   'parseFileRequest',
   'parseRunLogRequest',
   'parseSessionControlRequest',
@@ -1303,7 +1251,7 @@ function rendererPathAuthorityViolations(input) {
     }
   }
 
-  for (const method of ['sendSessionPrompt', 'uploadAttachment', 'sessionEditsResend', 'submitCorrection']) {
+  for (const method of ['sendSessionPrompt', 'uploadAttachment', 'sessionEditsResend']) {
     const block = extractMethodBlock(compositionText, method)
     if (block === null) {
       violations.push(`renderer path authority cannot find composition method ${method} (P1-T31)`)
@@ -3135,9 +3083,6 @@ export function checkSageRouteAuthority(input) {
     for (const field of ['activeContext', 'persistence', 'runtimeLevel']) {
       if (typeof rawRoute[field] !== 'string' || rawRoute[field] === '') failRoute(path, `${field} must be a non-empty string`)
     }
-    if (path === CORRECTION_PATH && rawRoute.activeContext !== CORRECTION_ACTIVE_CONTEXT) {
-      failRoute(path, `activeContext must be ${CORRECTION_ACTIVE_CONTEXT}`)
-    }
     if (path === ATTACHMENT_UPLOAD_PATH && rawRoute.activeContext !== ATTACHMENT_UPLOAD_ACTIVE_CONTEXT) {
       failRoute(path, `activeContext must be ${ATTACHMENT_UPLOAD_ACTIVE_CONTEXT}`)
     }
@@ -3149,9 +3094,6 @@ export function checkSageRouteAuthority(input) {
     }
     if (path === DRAFT_UPDATE_PATH && rawRoute.activeContext !== DRAFT_UPDATE_ACTIVE_CONTEXT) {
       failRoute(path, `activeContext must be ${DRAFT_UPDATE_ACTIVE_CONTEXT}`)
-    }
-    if (path === DRAFT_CANCEL_PATH && rawRoute.activeContext !== DRAFT_CANCEL_ACTIVE_CONTEXT) {
-      failRoute(path, `activeContext must be ${DRAFT_CANCEL_ACTIVE_CONTEXT}`)
     }
     if (path === DRAFT_RECONCILE_PATH && rawRoute.activeContext !== DRAFT_RECONCILE_ACTIVE_CONTEXT) {
       failRoute(path, `activeContext must be ${DRAFT_RECONCILE_ACTIVE_CONTEXT}`)
@@ -3207,8 +3149,6 @@ export function checkSageRouteAuthority(input) {
           ? matterLinkAdmissionViolations(input)
           : SESSION_CONTROL_ADMISSION_PATHS.has(path)
             ? sessionControlAdmissionViolations(input.compositionText, path)
-          : path === CORRECTION_PATH
-            ? correctionProtectedAdmissionViolations(input.compositionText)
           : path === ATTACHMENT_UPLOAD_PATH
             ? attachmentUploadProtectedAdmissionViolations(input.compositionText)
             : path === ATTACHMENT_CANCEL_PATH
@@ -3223,7 +3163,7 @@ export function checkSageRouteAuthority(input) {
               : []
         for (const violation of exactAdmissionViolations) failRoute(path, violation)
         const sourceActual = path === MATTER_LINK_PATH || SESSION_CONTROL_ADMISSION_PATHS.has(path)
-          || path === CORRECTION_PATH || path === ATTACHMENT_UPLOAD_PATH || path === ATTACHMENT_CANCEL_PATH
+          || path === ATTACHMENT_UPLOAD_PATH || path === ATTACHMENT_CANCEL_PATH
           || path === SIDE_CHAT_PATH
           ? exactAdmissionViolations.length === 0
           : Array.isArray(rawRoute.providers)
@@ -3523,8 +3463,8 @@ export function checkSageRouteAuthority(input) {
     && route.protectedAdmission.actual === true
     && isRecord(route.currentAuthority)
     && route.currentAuthority.status === 'compliant')
-  if (admittedProtectedRoutes.length !== 39) {
-    failGlobal(`expected 39 protected-effect admitted routes, registered ${admittedProtectedRoutes.length}`)
+  if (admittedProtectedRoutes.length !== 34) {
+    failGlobal(`expected 34 protected-effect admitted routes, registered ${admittedProtectedRoutes.length}`)
   }
 
   const custodyViolations = matterCustodyViolations(input)

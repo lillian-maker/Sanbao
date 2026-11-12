@@ -25,7 +25,6 @@ export interface MatterSearchFact {
   readonly goal: string
   readonly deliverable: string
   readonly responsibility: string
-  readonly projectRef: string
 }
 
 export interface SearchDeps {
@@ -60,7 +59,6 @@ export function matchMatters(facts: readonly MatterSearchFact[], query: string):
       ['goal', fact.goal],
       ['deliverable', fact.deliverable],
       ['responsibility', fact.responsibility],
-      ['projectRef', fact.projectRef],
     ]
     for (const [field, text] of fields) {
       if (text !== '' && text.toLowerCase().includes(needle)) {

@@ -381,16 +381,16 @@ describe('the shipped template grants only what the trial loop needs', () => {
 
   it('grants every session control the action table registers, as external-write where the table says so', () => {
     // Owner decision 2026-10-31 (ADR-0429 D3, superseding the 2026-10-18 "minimal set"): the trial
-    // loop must reach stop/resume/approval/pending/queue/correction, because those are the controls
+    // loop must reach stop/resume/approval/pending/queue, because those are the controls
     // a real user presses while a turn is running. Every one of them was already implemented in
     // action-authority-table.ts; the template was the only thing withholding them, so a packaged
     // trial build answered protected-effect-denied on buttons the UI already renders.
+    // ADR-0474: session.correction.submit left the table with the corrections surface.
     const external = shipped.grants.filter((grant) => grant.effectClass === 'external-write')
     expect(external.map((grant) => grant.operation).sort()).toEqual([
       'create-matter',
       'session.approval.answer',
       'session.approval.withdraw',
-      'session.correction.submit',
       'session.queue.edit',
       'session.queue.remove',
       'session.send',
@@ -404,24 +404,6 @@ describe('the shipped template grants only what the trial loop needs', () => {
     // part of any trial journey. Granting it would widen the trial policy to an unrelated scope.
     const operations = shipped.grants.map((grant) => grant.operation)
     expect(operations).not.toContain('start-attempt')
-  })
-
-  // Owner decision 2026-10-27: the four group commands are granted in trial. They were already
-  // defined in action-authority-table.ts; the template was the only thing missing, which is why
-  // O04 answered protected-effect-denied. All four are local-write — they touch the local group
-  // store and nothing external. See docs/notes/implemented/process/2026-10-27-owner-decisions-s06-o04-blocked-leaves.md
-  it('grants the four matter.groups commands, and only those, as local-write', () => {
-    const groupGrants = shipped.grants.filter((grant) => grant.operation.startsWith('matter.groups.'))
-    expect(groupGrants.map((grant) => grant.operation).sort()).toEqual([
-      'matter.groups.create',
-      'matter.groups.membership',
-      'matter.groups.remove',
-      'matter.groups.rename',
-    ])
-    for (const grant of groupGrants) {
-      expect(grant.effectClass, `${grant.operation} must stay local-write`).toBe('local-write')
-      expect(grant.actionScope).toBe('matter.groups')
-    }
   })
 
   // Owner decision 2026-10-27 (第二次): the four matter.admin commands are granted in trial.

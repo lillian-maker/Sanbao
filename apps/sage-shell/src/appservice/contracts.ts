@@ -347,95 +347,6 @@ export type EditDraftWritebackOutcome =
   | { readonly state: 'refused', readonly draftId: string, readonly code: string }
   | { readonly state: 'unknown', readonly draftId: string, readonly code: string }
 
-/** Ticket 028 (US-146~149): one execution record of a Sage-owned action item. The basis is frozen
- *  when the record opens — a later item edit never rewrites what this run was registered against. */
-export interface ActionExecutionRecord {
-  readonly recordNo: number
-  readonly at: string
-  readonly basis: { readonly revision: number, readonly title: string, readonly note: string }
-}
-
-/** Ticket 028 (US-146): an action item is work under a matter — never a delivery item, a pending
- *  request, a tool call or a run. `done` is a state change, not delivery acceptance. */
-export interface ActionItemView {
-  readonly actionId: string
-  readonly matterRef: string
-  readonly title: string
-  readonly note: string
-  readonly state: 'open' | 'in-progress' | 'done'
-  /** Bumped by explicit edits only; records keep the revision they were registered against. */
-  readonly revision: number
-  readonly createdAt: string
-  readonly updatedAt: string
-  readonly records: readonly ActionExecutionRecord[]
-}
-
-/** Ticket 028 (US-148, D-057): a supplementary correction linked to the original requirement.
- *  The receipt states are read from real evidence: the send's own acknowledgement, the base
- *  queue's item state (still queued = 待应用), and its consumption reading (已生效). Receiving is
- *  never rewritten as effective, and the original message is never touched or replayed. */
-export type CorrectionReceipt =
-  /** 受理回执（requestId）——已接收≠已生效（D-012）。 */
-  | { readonly state: 'received', readonly requestId: string }
-  /** 待应用：仍在待继续/队列里，等一次安全派发（D-012 的等待位置）。 */
-  | { readonly state: 'pending-application', readonly reason: 'deferred' | 'queued' | 'unobserved' }
-  /** 已生效：基座队列已取走该次出现（消费读数）——不撤销既有外部效果、不重放旧动作。 */
-  | { readonly state: 'effective' }
-  | { readonly state: 'refused', readonly code: string }
-
-export interface CorrectionView {
-  readonly correctionId: string
-  readonly matterRef: string
-  /** 原要求（关联的已发送消息）——原样保留，更正绝不覆盖它。 */
-  readonly original: { readonly text: string, readonly at: string | null }
-  readonly text: string
-  readonly submittedAt: string
-  readonly receipt: CorrectionReceipt
-}
-
-export interface ActionItemsStatus {
-  readonly state: 'read' | 'unavailable'
-  readonly items: readonly ActionItemView[]
-  readonly corrections: readonly CorrectionView[]
-}
-
-export type ActionItemOutcome =
-  | { readonly state: 'ok', readonly item: ActionItemView }
-  | { readonly state: 'refused', readonly code: string }
-
-export type CorrectionOutcome =
-  | { readonly state: 'created', readonly correction: CorrectionView }
-  | { readonly state: 'refused', readonly code: string }
-
-/** Ticket 028 (US-149, D-089): a project is a pure grouping record — membership is an
- *  organizational edge, never a copy of the matter, and it changes nothing but itself. */
-export interface MatterProjectView {
-  readonly projectRef: string
-  readonly name: string
-  readonly createdAt: string
-  /** The same matter records, referenced by ref — never copies of matter facts. */
-  readonly matterRefs: readonly string[]
-}
-
-/** D-089: assignment changes keep their trail and the basis they were made against. */
-export interface MatterProjectTrailRecord {
-  readonly at: string
-  readonly action: 'assign' | 'unassign' | 'move'
-  readonly matterRef: string
-  readonly fromProjectRef: string | null
-  readonly toProjectRef: string | null
-}
-
-export interface ProjectsStatus {
-  readonly state: 'read' | 'unavailable'
-  readonly projects: readonly MatterProjectView[]
-  readonly trail: readonly MatterProjectTrailRecord[]
-}
-
-export type ProjectOutcome =
-  | { readonly state: 'ok', readonly projects: ProjectsStatus }
-  | { readonly state: 'refused', readonly code: string }
-
 /** Ticket 032 (US-165~167/170/171): the Sage-owned plan as a deliverable, its step readiness,
  *  and the read-only guide/environment facts. Accepting a plan is its own fact — it never
  *  dispatches; a step runs only through its own confirmation card, and a step whose premises are
@@ -602,69 +513,6 @@ export type MatterRenameResult =
 
 export type MatterBatchResult =
   | { readonly state: 'batch', readonly status: MatterAdminStatus }
-  | { readonly state: 'refused', readonly code: string }
-
-/** Ticket 049 (FW-041, US-225/226): a Sage-owned task group. Organization ONLY — create /
- *  rename / remove are named commands with their own receipts and read-backs; membership never
- *  touches a matter's facts, visible scope, responsibility or permissions. */
-export interface MatterGroupEntry {
-  readonly groupId: string
-  readonly name: string
-  readonly memberIds: readonly string[]
-  readonly createdAt: string
-  readonly updatedAt: string
-}
-
-export interface MatterGroupTrailRecord {
-  readonly at: string
-  readonly action: 'create' | 'rename' | 'remove' | 'add-members' | 'remove-members'
-  readonly groupId: string
-  readonly name: string
-  /** Members changed by this action (0 for rename; member count for create). */
-  readonly count: number
-}
-
-/** One member target's own verdict — never a single “overall success” (US-225). */
-export interface MatterGroupMemberRow {
-  readonly itemId: string
-  readonly outcome: 'ok' | 'unchanged' | 'refused'
-  readonly code: 'already-member' | 'not-member' | 'item-unknown' | null
-}
-
-export interface MatterGroupBatchView {
-  readonly operation: 'add' | 'remove'
-  readonly groupId: string
-  readonly rows: readonly MatterGroupMemberRow[]
-  readonly okCount: number
-  readonly unchangedCount: number
-  readonly refusedCount: number
-}
-
-/** The rename's read-back: `effective` is the stored value, never the request string. */
-export interface MatterGroupRenameView {
-  readonly groupId: string
-  readonly requested: string
-  readonly effective: string
-  readonly at: string
-}
-
-export interface MatterGroupsStatus {
-  readonly state: 'read' | 'unavailable'
-  readonly code: string | null
-  readonly groups: readonly MatterGroupEntry[]
-  readonly trail: readonly MatterGroupTrailRecord[]
-  /** The most recent rename outcome (its `effective` is the read-back value). */
-  readonly rename: MatterGroupRenameView | null
-  /** The most recent membership batch, row by row — an all-ok batch is still just rows. */
-  readonly batch: MatterGroupBatchView | null
-}
-
-/** Each named command answers with its own receipt state; nothing is created implicitly. */
-export type MatterGroupsOutcome =
-  | { readonly state: 'created', readonly status: MatterGroupsStatus }
-  | { readonly state: 'renamed', readonly status: MatterGroupsStatus }
-  | { readonly state: 'removed', readonly status: MatterGroupsStatus }
-  | { readonly state: 'batch', readonly status: MatterGroupsStatus }
   | { readonly state: 'refused', readonly code: string }
 
 /** Ticket 026 (US-129/130): the visible-scope facts. Only what was read; absence keeps its note. */
@@ -1345,7 +1193,7 @@ export interface ForkSource {
  *  the confirm entry has exactly one source of truth. */
 export interface DraftView {
   readonly draftId: string
-  readonly fields: { readonly goal: string, readonly deliverable: string, readonly responsibility: string, readonly projectRef: string }
+  readonly fields: { readonly goal: string, readonly deliverable: string, readonly responsibility: string }
   readonly clarification: string
   readonly history: readonly { readonly entryId: string, readonly text: string, readonly selected: boolean }[]
   readonly status: 'editing' | 'converted'
@@ -2556,25 +2404,6 @@ export type ApprovalWithdrawOutcome =
   | { readonly state: 'recorded', readonly receipt: ApprovalReceiptView }
   | { readonly state: 'refused', readonly code: string }
 
-/** Ticket 040 (US-195/196): the site starting-template catalog — read-only entries with their
- *  provenance; selecting one produces only this draft's input (a renderer-local insertion into
- *  the editable draft input). There is NO site-create request face at all, and the unavailable
- *  state is named with its reason — an empty list never impersonates an empty catalog. */
-export interface SiteTemplateView {
-  readonly templateId: string
-  readonly name: string
-  readonly source: string
-  readonly version: string
-  /** The prompt text this template inserts into the draft; null = lists but cannot insert. */
-  readonly prompt: string | null
-}
-
-export interface SiteTemplatesStatus {
-  readonly state: 'read' | 'unavailable'
-  readonly reason: string | null
-  readonly entries: readonly SiteTemplateView[]
-}
-
 /** Ticket 035 (US-183/184): one run's message anchor — the turn it points into, plus a short
  *  preview of that run's first user text (bounded; nothing full-length ever crosses this seam). */
 export interface SessionAnchorView {
@@ -2757,7 +2586,7 @@ export type ToolResultsStatus =
 export interface SearchMatterHit {
   readonly matterRef: string
   readonly title: string
-  readonly matchedField: 'goal' | 'deliverable' | 'responsibility' | 'projectRef'
+  readonly matchedField: 'goal' | 'deliverable' | 'responsibility'
 }
 
 export type SearchSessionsSection =
@@ -3091,8 +2920,6 @@ export interface SageServiceState {
   readonly fileReferenceUse: FileReferenceUse | null
   /** Ticket 026: the four rear read-only families, classified once by main. */
   readonly readout: ReadoutState
-  /** Ticket 002: the device-local drafts, or the locked/unavailable answer. */
-  readonly draft: DraftStatus
   /** Ticket 011: the matter ↔ workspace associations and their operation trail. */
   readonly matterLinks: MatterLinkState
   /** Ticket 005: the matter's session channel — ack, execution state, and the reconciled text. */
@@ -3140,14 +2967,8 @@ export interface SageServiceState {
   readonly onboarding?: OnboardingGateStatus
   /** Ticket 027: the matter edit drafts (controlled info only; the bytes stay in main). */
   readonly editDrafts: EditDraftStatus
-  /** Ticket 028: Sage-owned action items and their linked corrections. */
-  readonly actionItems: ActionItemsStatus
-  /** Ticket 028: the project grouping (pure refs + trail; never matter-fact copies). */
-  readonly projects: ProjectsStatus
   /** Ticket 029: the matter administration facts (archive entries, trail, last rename/batch). */
   readonly matterAdmin: MatterAdminStatus
-  /** Ticket 049: the Sage-owned task groups — organization only (never a fact or scope change). */
-  readonly matterGroups: MatterGroupsStatus
   /** Ticket 031: the run monitor — four axes, same session projection as the conversation card. */
   readonly runMonitor: RunMonitorView
   /** Ticket 032: the Sage-owned plans (deliverables) with their per-step readiness facts. */
@@ -3166,8 +2987,6 @@ export interface SageServiceState {
   readonly inputSelections: InputSelectionsStatus
   /** Ticket 039: the plan/goal mode projection (logged state + queued selection). */
   readonly sessionPlanMode: SessionPlanModeStatus
-  /** Ticket 040: the read-only site starting-template catalog (selection = draft input only). */
-  readonly siteTemplates: SiteTemplatesStatus
   /** Ticket 041: the external-authorization waits + their recorded decisions. */
   readonly sessionApprovals: ApprovalStatus
   /** Ticket 042: the model-queue verdict (queued / retrying / ready) from service facts. */
@@ -3292,7 +3111,7 @@ export interface ServiceProviders {
   readonly createDraft: (request: { readonly rawInput: string, readonly forkSource?: ForkSource }) => Promise<Response>
   readonly updateDraft: (request: {
     readonly draftId: string
-    readonly fields?: { readonly goal?: string, readonly deliverable?: string, readonly responsibility?: string, readonly projectRef?: string }
+    readonly fields?: { readonly goal?: string, readonly deliverable?: string, readonly responsibility?: string }
     readonly clarification?: string
     readonly selectedEntryIds?: readonly string[]
   }) => Promise<Response>
@@ -3306,8 +3125,6 @@ export interface ServiceProviders {
   readonly linkWorkspace: (request: { readonly action: 'link' | 'unlink' | 'set-default', readonly matterRef: string, readonly workspaceRef?: string }) => Promise<Response>
   /** Ticket 003: reconcile the open creation attempt of one draft (same request, no replay). */
   readonly reconcileDraft: (request: { readonly draftId: string }) => Promise<Response>
-  /** Ticket 003 (US-006): cancel an unsubmitted confirmation; the draft content stays put. */
-  readonly cancelDraftConfirm: (request: { readonly draftId: string }) => Promise<Response>
   /** Ticket 005 (US-012): admit one prompt; the answer is an acknowledgement, nothing more. */
   readonly sendSessionPrompt: (request: { readonly matterRef: string, readonly workspaceRoot: string, readonly text: string, readonly mode?: 'queue' | 'steer' }) => Promise<Response>
   /** Ticket 006: stop (cancel + drain into 待继续) and resume (dispatch in order). */
@@ -3357,16 +3174,6 @@ export interface ServiceProviders {
   readonly diffEditDraft: (request: { readonly draftId: string }) => Promise<Response>
   readonly prepareEditDraftWriteback: (request: { readonly draftId: string }) => Promise<Response>
   readonly writebackEditDraft: (request: { readonly draftId: string, readonly confirmationId?: string }) => Promise<Response>
-  /** Ticket 028: action items + their records + the linked corrections. */
-  readonly createActionItem: (request: { readonly matterRef: string, readonly title: string, readonly note?: string }) => Promise<Response>
-  readonly updateActionItem: (request: { readonly actionId: string, readonly title?: string, readonly note?: string }) => Promise<Response>
-  readonly startActionItem: (request: { readonly actionId: string }) => Promise<Response>
-  readonly completeActionItem: (request: { readonly actionId: string }) => Promise<Response>
-  readonly submitCorrection: (request: { readonly matterRef: string, readonly workspaceRoot: string, readonly originalText: string, readonly originalAt?: string, readonly text: string }) => Promise<Response>
-  /** Ticket 028: the project grouping (create / assign / unassign). */
-  readonly createProject: (request: { readonly name: string }) => Promise<Response>
-  readonly assignProject: (request: { readonly matterRef: string, readonly projectRef: string }) => Promise<Response>
-  readonly unassignProject: (request: { readonly matterRef: string }) => Promise<Response>
   /** Ticket 029: matter administration — one archive, one restore, one batch, one rename. */
   readonly archiveMatter: (request: { readonly matterRef: string, readonly ground: 'completed' | 'stopped' }) => Promise<Response>
   readonly restoreMatter: (request: { readonly matterRef: string }) => Promise<Response>
@@ -3374,10 +3181,6 @@ export interface ServiceProviders {
   readonly renameMatter: (request: { readonly matterRef: string, readonly title: string }) => Promise<Response>
   /** Ticket 049: task groups — the four named commands (organization only; no membership route
    *  may touch a matter fact, a scope or a permission). */
-  readonly createMatterGroup: (request: { readonly name: string, readonly targets?: readonly string[] }) => Promise<Response>
-  readonly renameMatterGroup: (request: { readonly groupId: string, readonly name: string }) => Promise<Response>
-  readonly removeMatterGroup: (request: { readonly groupId: string }) => Promise<Response>
-  readonly assignMatterGroup: (request: { readonly groupId: string, readonly operation: 'add' | 'remove', readonly targets: readonly string[] }) => Promise<Response>
   /** Ticket 031: one bounded read of a workspace run-log page (never conversation sync). */
   readonly readRunLog: (request: { readonly workspaceRoot: string, readonly path: string, readonly fromLine?: number, readonly expectVersion?: string, readonly expectBytes?: number }) => Promise<Response>
   /** ADR-0297: the read-only attempt-status reconciliation entry (matter-scoped, no input). */

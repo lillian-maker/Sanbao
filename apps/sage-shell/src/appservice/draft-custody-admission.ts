@@ -27,7 +27,6 @@ import {
 export type DraftCustodyOperation =
   | 'draft.create'
   | 'draft.update'
-  | 'draft.cancel'
   | 'draft.reconcile'
 
 /** B2 (D2): the confirmation pipeline's operations. They ride the SAME front closures and the
@@ -74,7 +73,7 @@ export function isDeviceDraftId(value: unknown): value is string {
 }
 
 export function isDraftCustodyCandidate(intent: DraftCustodyIntent): boolean {
-  if (!['draft.create', 'draft.update', 'draft.cancel', 'draft.reconcile', 'draft.prepare-confirm', 'draft.convert'].includes(intent.operation)) return false
+  if (!['draft.create', 'draft.update', 'draft.reconcile', 'draft.prepare-confirm', 'draft.convert'].includes(intent.operation)) return false
   const candidate: unknown = intent.candidate
   if (!isRecord(candidate)) return false
   if (candidate.kind === 'active-session') return Object.keys(candidate).length === 1
@@ -98,7 +97,6 @@ function isDeviceDraftFrame(value: unknown): value is DeviceDraftFrameFact {
 export type DraftCustodyDispatchDetail =
   | { readonly kind: 'draft-created', readonly status: DraftStatus }
   | { readonly kind: 'draft-updated', readonly draftId: string, readonly status: DraftStatus }
-  | { readonly kind: 'draft-canceled', readonly draftId: string, readonly status: DraftStatus }
   | { readonly kind: 'draft-reconciled', readonly draftId: string, readonly outcome: DraftReconcileOutcome }
 
 export type DraftCustodyDispatchResult =
@@ -211,7 +209,7 @@ function isDraftReconcileOutcome(value: unknown): value is DraftReconcileOutcome
 export function isDraftCustodyDispatchDetail(value: unknown): value is DraftCustodyDispatchDetail {
   if (!isRecord(value)) return false
   if (value.kind === 'draft-created') return isDraftStatus(value.status)
-  if (value.kind === 'draft-updated' || value.kind === 'draft-canceled') {
+  if (value.kind === 'draft-updated') {
     return isRef(value.draftId) && isDraftStatus(value.status)
   }
   if (value.kind === 'draft-reconciled') {

@@ -24,20 +24,16 @@ describe('action authority table (WT-02D.2A)', () => {
       'session.clarification.answer', 'session.plan-mode.switch',
       'session.side-chat.create', 'session.side-chat.send', 'session.side-chat.read', 'session.side-chat.return',
       'session.attachment.upload', 'session.attachment.cancel',
-      'session.correction.submit',
       'session.edits.save', 'session.edits.resend', 'session.edits.verify',
       'session.prepare',
       'session.approval.answer', 'session.approval.withdraw',
       'session.pending.edit', 'session.pending.remove',
       'session.queue.edit', 'session.queue.remove',
       'matter.admin.archive', 'matter.admin.restore', 'matter.admin.batch', 'matter.admin.rename',
-      'matter.groups.create', 'matter.groups.rename', 'matter.groups.remove', 'matter.groups.membership',
-      'draft.create', 'draft.update', 'draft.cancel', 'draft.reconcile',
+      'draft.create', 'draft.update', 'draft.reconcile',
       'draft.prepare-confirm', 'draft.convert',
       'workspace.adopt',
       'matter.link.add', 'matter.link.remove', 'matter.link.default.set', 'matter.link.default.clear',
-      'action-item.create', 'action-item.update', 'action-item.start', 'action-item.complete',
-      'project.create', 'project.assign', 'project.unassign',
       'edit-drafts.update',
       'plan.create', 'plan.accept', 'plan.prepare-step', 'external-link.open',
       'workspace.mutate', 'attachment.pick',
@@ -114,18 +110,7 @@ describe('action authority table (WT-02D.2A)', () => {
       })
     }
     for (const operation of [
-      'matter.groups.create', 'matter.groups.rename', 'matter.groups.remove', 'matter.groups.membership',
-    ] as const) {
-      expect(ACTION_AUTHORITY_TABLE[operation]).toEqual({
-        requiredRoleRef: 'role:owner',
-        operation,
-        actionScope: 'matter.groups',
-        effectClass: 'local-write',
-        requiresDecision: false,
-      })
-    }
-    for (const operation of [
-      'draft.create', 'draft.update', 'draft.cancel', 'draft.reconcile',
+      'draft.create', 'draft.update', 'draft.reconcile',
     ] as const) {
       expect(ACTION_AUTHORITY_TABLE[operation]).toEqual({
         requiredRoleRef: 'role:owner',

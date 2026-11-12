@@ -17919,6 +17919,47 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0474",
+      "title": "ADR-0474 · WP22 删除批：Figma 无面的能力面整批下线（含后端接线）",
+      "status": "accepted（2026-11-11）",
+      "date": "2026-11-11",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "WP22 17 个删除候选中 16 项整批下线（G1a 设置 7 pane+写路径、G1b 站点模板全链路+字节提示、G1c 分组/行动项/项目/设备草案面）；D16 卡片/列表经复核为 Figma 已有控件，保留。",
+          "constraints": [
+            "不只删 UI 留后端",
+            "不动 draft custody 管线",
+            "不动 matter-admin 与 collaboration"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "ADR-0442 的「有接线控件即保留」规则对本批 16 项显式失效，规则对未来新增面仍有效。",
+          "constraints": [
+            "不整体废止 ADR-0442",
+            "取代关系写入本 ADR"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "ACTION_AUTHORITY_TABLE 70→57，删 session.correction.submit、matter.groups.*×4、draft.cancel、action-item.*×4、project.*×3；organization-policy 样例 91→78 grant 同步。",
+          "constraints": [
+            "表/样例/测试三方零差集",
+            "不放宽 reconciliation 判据"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "projectRef 从 new-matter Fields、draft convert payload、custody scope、MatterSearchFact 移除；4096 字节上限保留仅删提示文案。",
+          "constraints": [
+            "不动字节上限本身",
+            "convert payload 无 projectRef"
+          ]
+        }
+      ]
     }
   ]
 }

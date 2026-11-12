@@ -112,7 +112,7 @@ describe('the custody provider creates the first stream exactly once', () => {
     expect(loaded.matter.events[1]).toMatchObject({ type: 'revision-entered', eventId: 'matter:corr-create:revision-1' })
   })
 
-  it('folds the project and the selected context into the declared scope', async () => {
+  it('folds the selected context into the declared scope and drops the deleted project field', async () => {
     const paths = await temporaryPaths('scope')
     const custody = createMatterCustody({ sagePaths: paths, clock: () => '2026-10-10T00:00:00Z' })
     cleanups.push(() => custody.close())
@@ -124,7 +124,7 @@ describe('the custody provider creates the first stream exactly once', () => {
     expect(result).toEqual({ receiptRef: 'matter:corr-scope' })
     const loaded = readStore(paths).load('matter:corr-scope')
     if (loaded.kind !== 'loaded') throw new Error('expected the created stream')
-    expect(projectBusinessMatter(loaded.matter).revisions[0]!.scope).toBe('交付物：可运行的首屏\n项目：K3\n附带上文：\n第一段\n第二段')
+    expect(projectBusinessMatter(loaded.matter).revisions[0]!.scope).toBe('交付物：可运行的首屏\n附带上文：\n第一段\n第二段')
     expect(projectBusinessMatter(loaded.matter).revisions[0]!.evidence[0]).toMatchObject({
       source: 'draft:draft-1',
       status: 'insufficient',

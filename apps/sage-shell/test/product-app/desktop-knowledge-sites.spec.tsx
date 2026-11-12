@@ -331,11 +331,6 @@ describe('the Repo Wiki ungenerated workspace (OBS02.repo-wiki.setup / knowledge
     const basePayload = desktopSessionPayload()
     let wire: unknown = {
       ...basePayload,
-      siteTemplates: {
-        state: 'read',
-        reason: null,
-        entries: [{ templateId: 'tpl:1', name: 'Orbit', source: 'builtin', version: '1.0.0', prompt: null }],
-      },
       terminal: {
         state: 'read',
         reason: null,
@@ -385,8 +380,8 @@ describe('the Repo Wiki ungenerated workspace (OBS02.repo-wiki.setup / knowledge
     expect(container.querySelector('[role="menu"][aria-label="上下文类型"]')).not.toBeNull()
     await click(control(container, '添加上下文'))
 
-    // 2. QDR.OBS03.sites.*: the 站点 page is retired (ADR-0448 Q1-A, 0 Figma hits); the composer's
-    // own 站点 context chip is a separate surface and keeps its coverage in desktop-context-menu.spec.
+    // 2. QDR.OBS03.sites.*: the 站点 page is retired (ADR-0448 Q1-A, 0 Figma hits); ADR-0474
+    // retired the composer's 站点 chip and template panel as well.
     expect(container.querySelector('nav[aria-label="主导航"] button[aria-label="站点"]')).toBeNull()
 
     // 3. QDR.P03.list.empty / create.empty
@@ -428,7 +423,6 @@ describe('the Repo Wiki ungenerated workspace (OBS02.repo-wiki.setup / knowledge
       ...basePayload,
       sessionChannel: { ...basePayload.sessionChannel, state: 'unavailable' },
       workspaces: { source: 'workspace-follow', state: 'unavailable', reason: 'not-read', entries: [], order: [], archivedSessions: 0, frames: 0, unapplied: 0 },
-      siteTemplates: { state: 'unavailable', reason: 'site-templates-provider-unavailable', entries: [] },
       runMonitor: { state: 'unavailable', steps: { state: 'unavailable', lastTurnEnd: null, observedRecords: 0, reason: 'monitor-not-read' }, axes: [] },
     }
     const negContainer = document.createElement('div')

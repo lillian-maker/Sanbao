@@ -62,47 +62,30 @@ describe('R17-A: the settings shell (QDR.P06)', () => {
     const { container } = mount(createElement(DesktopSettingsView, { controller: inertController }))
     expect(container.querySelector('.settings-appearance h2')?.textContent).toBe('外观与显示')
     const nav = container.querySelector('[aria-label="设置导航"]')!
-    for (const label of ['设置项 个人资料', '设置项 常规', '设置项 任务监控', '设置项 快捷键', '设置项 外观与显示']) {
+    for (const label of ['设置项 个人资料', '设置项 快捷键', '设置项 外观与显示', '设置项 模型', '设置项 扩展管理']) {
       expect(button(container, label), label).toBeDefined()
     }
     expect(button(container, '设置项 外观与显示').getAttribute('aria-current')).toBe('page')
     expect(nav.textContent).toContain('搜索设置')
   })
 
-  it('reproduces the 常规 groups with observed labels and the honest 未接线 state', () => {
-    const { container } = mount(createElement(DesktopSettingsView, { controller: inertController }))
-    click(button(container, '设置项 常规'))
-    const pane = container.querySelector('[aria-label="常规"]')!
-    expect(pane.querySelector('h2')?.textContent).toBe('常规')
-    // Q3-22 (ADR-0442): the unwired rows and their three empty groups are gone; the one group
-    // that remains holds exactly the five toggles the session bag can actually flip.
-    expect(pane.querySelector('[aria-label="任务与工具"]')).not.toBeNull()
-    for (const removed of ['通知', '隐私', '托盘与菜单栏']) {
-      expect(pane.querySelector(`[aria-label="${removed}"]`), removed).toBeNull()
-    }
-    expect(pane.querySelectorAll('.settings-observed-row')).toHaveLength(5)
-    for (const label of ['提示建议', '新消息保持在阅读起点', '显示工具调用次数', '默认展开工具调用', '折叠回复过程']) {
-      expect(pane.textContent, label).toContain(label)
-    }
+  it('reproduces the 扩展管理 observed pane with the honest 未接线 state and the page jump', () => {
+    const { container } = mount(createElement(DesktopSettingsView, { controller: inertController, onNavigatePage: vi.fn() }))
+    click(button(container, '设置项 扩展管理'))
+    const pane = container.querySelector('[aria-label="扩展管理"]')!
+    expect(pane.querySelector('h2')?.textContent).toBe('扩展管理')
+    expect(pane.querySelectorAll('.settings-observed-row')).toHaveLength(1)
+    expect(pane.textContent).toContain('已安装扩展')
     expect(pane.textContent).toContain('未接线')
     // No fabricated controls: the structure reproduces labels and descriptions only.
     expect(pane.querySelectorAll('select, input')).toHaveLength(0)
   })
 
-  it('drops the 模式配置 pane and keeps the 任务监控 five groups', () => {
+  it('no longer offers the seven Figma-absent panes (ADR-0474)', () => {
     const { container } = mount(createElement(DesktopSettingsView, { controller: inertController }))
-    // Q3-22 (ADR-0442): the mode pane had no writable control and no落点, so the navigation no
-    // longer offers it; ADR-0438 D4's default-mode preference needs a new home (tracked there).
-    expect(container.querySelector('[aria-label="设置项 模式配置"]')).toBeNull()
-
-    click(button(container, '设置项 任务监控'))
-    const monitor = container.querySelector('[aria-label="任务监控"]')!
-    for (const group of ['展示方式', '进度与上下文', '执行活动', '结果与来源', '辅助入口']) {
-      expect(monitor.querySelector(`[aria-label="${group}"]`), group).not.toBeNull()
+    for (const label of ['常规', '任务监控', '语音', '工作区索引', '连接', '已归档', '审计与账本']) {
+      expect(container.querySelector(`[aria-label="设置项 ${label}"]`), label).toBeNull()
     }
-    expect(monitor.querySelectorAll('.settings-observed-row')).toHaveLength(14)
-    // ADR-0448 Q1-A: 任务回顾's 「设置」 button jumped to the retired 运行模式 page; it is gone with the page.
-    expect(monitor.querySelector('button[aria-label="设置任务回顾"]')).toBeNull()
   })
 
   it('keeps the profile pane on real identity facts and the real login/logout act', () => {
@@ -137,11 +120,11 @@ describe('R17-A: the settings shell (QDR.P06)', () => {
     const { container } = mount(createElement(DesktopSettingsView, { controller: inertController }))
     search(container, '外观')
     expect(container.querySelector('[aria-label="设置项 外观与显示"]')).not.toBeNull()
-    expect(container.querySelector('[aria-label="设置项 常规"]')).toBeNull()
+    expect(container.querySelector('[aria-label="设置项 快捷键"]')).toBeNull()
     search(container, 'sanbao-fixture-no-match')
     expect(container.querySelector('[aria-label="设置导航"]')!.textContent).toContain('没有匹配的设置项')
     click(button(container, '清空搜索'))
-    expect(container.querySelector('[aria-label="设置项 常规"]')).not.toBeNull()
+    expect(container.querySelector('[aria-label="设置项 快捷键"]')).not.toBeNull()
   })
 
   it('routes 返回应用 through the provided back navigation', () => {
@@ -151,17 +134,17 @@ describe('R17-A: the settings shell (QDR.P06)', () => {
     expect(onBack).toHaveBeenCalledTimes(1)
   })
 
-  // Q3-23 (ADR-0442) deleted the placeholder panes; S070 (Figma 记忆) added one real pane —
-  // PANES holds 20 entries. 审计与账本 renders in its own group outside the list (its
-  // aria-label is pinned by the paper-tiger wave fixture), so `li button` = 19 while the
-  // PANES list holds 20 — the two numbers differ by design rather than by drift.
-  it('renders the 20-entry grouped settings navigation and opens the supplemental panes (MECE P4)', () => {
+  // ADR-0474: PANES 18 -> 13. The seven Figma-absent panes were deleted; every remaining entry
+  // renders a real pane and every entry now sits inside a nav group, so `li button` equals the
+  // PANES count exactly.
+  it('renders the 13-entry grouped settings navigation and opens the supplemental panes (MECE P4)', () => {
     const { container } = mount(createElement(DesktopSettingsView, { controller: inertController }))
     const nav = container.querySelector('[aria-label="设置导航"]')!
-    expect(nav.querySelectorAll('li button')).toHaveLength(19)
-    for (const group of ['个人', '集成', '编码', '归档管理', '其他']) {
+    expect(nav.querySelectorAll('li button')).toHaveLength(13)
+    for (const group of ['个人', '集成', '编码', '企业管理', '其他']) {
       expect(nav.textContent).toContain(group)
     }
+    expect(nav.textContent).not.toContain('归档管理')
     click(button(container, '设置项 安全'))
     const security = container.querySelector('[aria-label="安全"]')!
     expect(security.querySelector('h2')?.textContent).toBe('安全')

@@ -87,7 +87,7 @@ describe('the draft-custody family (ADR-0323)', () => {
     const outcome = { state: 'settled' as const, draftId: 'draft-1', matterRef: 'receipt:1' }
     expect(isDraftCustodyDispatchDetail({ kind: 'draft-created', status: STATUS })).toBe(true)
     expect(isDraftCustodyDispatchDetail({ kind: 'draft-updated', draftId: 'draft-1', status: STATUS })).toBe(true)
-    expect(isDraftCustodyDispatchDetail({ kind: 'draft-canceled', draftId: '', status: STATUS })).toBe(false)
+    expect(isDraftCustodyDispatchDetail({ kind: 'draft-updated', draftId: '', status: STATUS })).toBe(false)
     expect(isDraftCustodyDispatchDetail({ kind: 'draft-reconciled', draftId: 'draft-1', outcome })).toBe(true)
     // The reconcile outcome's identity must equal the detail's draftId — no drifted receipts.
     expect(isDraftCustodyDispatchDetail({ kind: 'draft-reconciled', draftId: 'draft-2', outcome })).toBe(false)
@@ -97,7 +97,6 @@ describe('the draft-custody family (ADR-0323)', () => {
   it.each([
     ['draft.create', { rawInput: '首个事项草案' }, { kind: 'draft-created', status: STATUS }],
     ['draft.update', { draftId: 'draft:1', fields: { goal: '目标' } }, { kind: 'draft-updated', draftId: 'draft:1', status: STATUS }],
-    ['draft.cancel', { draftId: 'draft:1' }, { kind: 'draft-canceled', draftId: 'draft:1', status: STATUS }],
     ['draft.reconcile', { draftId: 'draft:1' }, { kind: 'draft-reconciled', draftId: 'draft:1', outcome: { state: 'settled', draftId: 'draft:1', matterRef: 'matter:1' } }],
   ] as const)('admits %s as a device draft without an active matter context', async (operation, payload, detail) => {
     const dispatch = vi.fn(async () => ({
