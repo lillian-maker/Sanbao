@@ -77,6 +77,8 @@ function Row({ item, onOpen }: { readonly item: DesktopMatterListItem, readonly 
   const updated = formatRelativeTime(item.updatedAt)
   const body = <>
     <strong>{item.title}</strong>
+    {item.workspaceTitle === null || item.workspaceTitle === '' ? null
+      : <span className="page-note">{item.workspaceTitle}</span>}
     <span className="matter-partition-links">
       <span className={`control-item-badge ${PARTITION_TONE[item.partition]}`}>{PARTITION_COPY[item.partition].badge}</span>
       {item.inbox === undefined ? null : <span className="control-item-badge" title={`来自 ${CHANNEL_LABEL[item.inbox.source.channelType] ?? item.inbox.source.channelType} · ${item.inbox.source.senderName}`}>

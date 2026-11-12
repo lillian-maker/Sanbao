@@ -655,7 +655,7 @@ export function DesktopPage({
                 : {})} />
           : page === '进行中'
             ? <MatterPartitionPage page="in-progress" title="进行中"
-              note="正在推进、尚未形成待验收成果的事项。"
+              note="你交办的事进展如何；需要你决定的事项在收件中。"
               list={state.kind === 'read' ? state.matterList : undefined}
               navigate={navigate}
               {...(state.kind === 'read' && state.matterList?.state === 'read' && state.activeContext?.contextGeneration !== undefined
