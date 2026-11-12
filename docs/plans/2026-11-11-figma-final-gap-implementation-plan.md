@@ -124,12 +124,12 @@ source: human+ai
 - C10 模型：快速/均衡/深度档路由已存在（model-selector pickSmartTierSelection）；Figma「自动/标准/深度」命名与语义不同（无自动档），记偏离。
 - C14 安全两步验证/设备列表/授权、C18-C21 企业管理四 pane：无后端，保持诚实未接通态（已是）。
 
-### 批 G11：会话内结构（WP03，8 面）
+### 批 G11：会话内结构（WP03，8 面）✅ 已收口（2026-12-12，`840648bb`+本批）
 
-- D32 进度面板加深：`turnProcess` 投影够渲染耗时/迭代/重试/文件写入步骤（前批已核字段）。
-- E21 交付验收卡：验收清单逐条+证据+退回原因——核验收投影字段。
-- E18 侧聊主区标记行：需侧聊计数投影。
-- E05 新建事项字段集、E14 授权三档（挂起）。
+- D32 进度面板：耗时/迭代/文件写入列表本已在；补回 `turnProcess.retries`（ADR-0378 wire 字段 renderer 此前丢弃）并在页脚渲染「重试 N」。
+- E18 侧聊标记：「侧聊」页签在 read 且 items>0 时带真实计数。
+- E21 验收卡：DeliveryAcceptanceCard 已接 `POST /.sage/acceptance/decide`（accepted/returned+原因+版本锁）；Figma 的 checklist/evidence 字段无对应投影，记偏离。
+- 其余 WP03 弹层面（E06 事项管理/E15 澄清/E16 排队/E17 回复菜单/D35 编辑/D28 看板）波 1 已验证为已实现或超 Figma。
 
 ## 2. 挂起清单（维持，不动工）
 
