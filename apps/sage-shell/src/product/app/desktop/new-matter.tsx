@@ -21,10 +21,9 @@ interface Fields {
   readonly goal: string
   readonly deliverable: string
   readonly responsibility: string
-  readonly projectRef: string
 }
 
-const EMPTY_FIELDS: Fields = { goal: '', deliverable: '', responsibility: '', projectRef: '' }
+const EMPTY_FIELDS: Fields = { goal: '', deliverable: '', responsibility: '' }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
@@ -97,7 +96,6 @@ export interface NewMatterInitialDraft {
   readonly goal: string
   readonly deliverable?: string
   readonly responsibility?: string
-  readonly projectRef?: string
 }
 
 export interface NewMatterPanelProps {
@@ -111,7 +109,6 @@ export function NewMatterPanel({ initialDraft, onCreated, onCancel }: NewMatterP
     goal: initialDraft.goal,
     deliverable: initialDraft.deliverable ?? '',
     responsibility: initialDraft.responsibility ?? '',
-    projectRef: initialDraft.projectRef ?? '',
   })
   const [step, setStep] = useState<Step>({ kind: 'form' })
   const [busy, setBusy] = useState(false)
@@ -160,7 +157,6 @@ export function NewMatterPanel({ initialDraft, onCreated, onCancel }: NewMatterP
           goal: fields.goal,
           deliverable: fields.deliverable,
           responsibility: fields.responsibility,
-          ...(fields.projectRef.trim() === '' ? {} : { projectRef: fields.projectRef }),
         },
       })
       if (draftIdOf(updated) !== draftId) {
@@ -238,9 +234,6 @@ export function NewMatterPanel({ initialDraft, onCreated, onCancel }: NewMatterP
       </label>
       <label className="new-matter-field">责任人（必填）
         <input type="text" value={fields.responsibility} onChange={(event) => patch('responsibility', event.target.value)} />
-      </label>
-      <label className="new-matter-field">项目（可选）
-        <input type="text" value={fields.projectRef} onChange={(event) => patch('projectRef', event.target.value)} />
       </label>
       <div className="new-matter-actions">
         <button type="button" className="primary-button" aria-label="生成确认卡" disabled={submitBlocked !== null}

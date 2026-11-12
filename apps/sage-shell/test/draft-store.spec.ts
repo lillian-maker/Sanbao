@@ -139,12 +139,12 @@ describe('conversion is gated, single-shot and receipt-bound', () => {
     expect(store.prepareConversion('draft-00000000-0000-4000-8000-000000000000', true)).toEqual({ state: 'missing' })
   })
 
-  it('carries the confirmed fields, the optional single project, and only the selected fragments', async () => {
+  it('carries the confirmed fields and only the selected fragments', async () => {
     const { store } = await freshStore()
     const created = store.create('未选前史：只留本地', true)
     const draftId = created?.state === 'ready' ? created.drafts[0]!.draftId : ''
     const firstEntry = created?.state === 'ready' ? created.drafts[0]!.history[0]!.entryId : ''
-    store.update(draftId, { fields: { goal: '季度复盘', deliverable: '对外说明', responsibility: 'role:owner', projectRef: 'project:q3' } }, true)
+    store.update(draftId, { fields: { goal: '季度复盘', deliverable: '对外说明', responsibility: 'role:owner' } }, true)
     store.update(draftId, { selectedEntryIds: [firstEntry] }, true)
     const prepared = store.prepareConversion(draftId, true)
     expect(prepared.state).toBe('ready')
@@ -154,7 +154,6 @@ describe('conversion is gated, single-shot and receipt-bound', () => {
       goal: '季度复盘',
       deliverable: '对外说明',
       responsibleParty: 'role:owner',
-      projectRef: 'project:q3',
       attachedFragments: JSON.stringify(['未选前史：只留本地']),
     })
 
@@ -480,7 +479,7 @@ describe('the creation attempt: unknown, reconcile, cancel (ticket 003)', () => 
     const { store } = await freshStore()
     const draftId = await fillAndPrepare(store)
     store.beginAttempt(draftId, 'c-A')
-    store.cancelAttempt(draftId)
+    store.noteAttempt(draftId, 'c-A', 'failed')
     store.beginAttempt(draftId, 'c-B')
 
     expect(store.settleAttempt(draftId, 'c-A', 'matter:A')).toBeUndefined()
@@ -499,7 +498,7 @@ describe('the creation attempt: unknown, reconcile, cancel (ticket 003)', () => 
     expect(store.markDispatched(draftId, 'c-dispatch')?.attempt?.state).toBe('dispatching')
     expect(store.prepareConversion(draftId, true)).toEqual({ state: 'attempt-dispatching' })
     expect(store.update(draftId, { fields: { goal: 'late change' } }, true)).toBeUndefined()
-    expect(store.cancelAttempt(draftId)?.attempt).toMatchObject({ correlation: 'c-dispatch', state: 'dispatching' })
+    expect(store.list(true)).toMatchObject({ state: 'ready', drafts: [{ draftId, attempt: { correlation: 'c-dispatch', state: 'dispatching' } }] })
     expect(store.beginAttempt(draftId, 'c-second')).toBeUndefined()
     const afterRestart = store.list(true)
     expect(afterRestart).toMatchObject({ state: 'ready', drafts: [{ draftId, attempt: { state: 'dispatching' } }] })
@@ -538,29 +537,6 @@ describe('the creation attempt: unknown, reconcile, cancel (ticket 003)', () => 
     }
     const gate = store.list(true)
     expect(gate).toMatchObject({ state: 'ready', drafts: [{ draftId: id, status: 'editing' }] })
-  })
-
-  it('cancels only a pending confirmation, and the draft content is untouched', async () => {
-    const { store } = await freshStore()
-    const created = store.create('保留这段输入', true)
-    const draftId = created?.state === 'ready' ? created.drafts[0]!.draftId : ''
-    const entryId = created?.state === 'ready' ? created.drafts[0]!.history[0]!.entryId : ''
-    store.update(draftId, { fields: { goal: 'g', deliverable: 'd', responsibility: 'r' }, selectedEntryIds: [entryId] }, true)
-    store.beginAttempt(draftId, 'c-1')
-    const before = store.list(true).state === 'ready' ? store.list(true).drafts[0]! : undefined
-
-    const cancelled = store.cancelAttempt(draftId)
-    expect(cancelled?.attempt).toBeUndefined()
-    // Nothing the user typed is lost: fields, history and selection survive the cancel.
-    expect(cancelled?.fields).toEqual({ goal: 'g', deliverable: 'd', responsibility: 'r', projectRef: '' })
-    expect(cancelled?.history).toEqual(before?.history)
-    expect(cancelled?.history[0]?.selected).toBe(true)
-    expect(cancelled?.clarification).toBe(before?.clarification)
-
-    // An unknown outcome cannot be "cancelled away": the request may exist on the custody side.
-    store.beginAttempt(draftId, 'c-2')
-    store.noteAttempt(draftId, 'c-2', 'unknown')
-    expect(store.cancelAttempt(draftId)?.attempt?.state).toBe('unknown')
   })
 })
 
@@ -632,15 +608,13 @@ describe('the unknown path end to end (US-005/119): inject unknown → reconcile
     expect(events).toEqual(['begin', 'note:unknown', `reconcile:${correlation}`, `reconcile:${correlation}`, 'commit'])
   })
 
-  it('keeps unknown as its own answer when nothing can be asked, and cancels a pending confirm', async () => {
+  it('keeps unknown as its own answer when nothing can be asked', async () => {
     const providers = createUnavailableFirstService(null, {
       draftCustodyPorts: draftCustodyTestPorts({
         draftList: () => ({ state: 'unlocked', drafts: [draftPayload({ attempt: { correlation: 'c-1', at: 't', state: 'pending' } })] as never }),
-        cancel: () => ({ state: 'unlocked', drafts: [draftPayload()] as never }),
       }),
     })
     expect(await (await route('/.sage/draft/reconcile', providers)).json()).toMatchObject({ state: 'unknown', code: 'reconcile-unavailable' })
-    expect(await (await route('/.sage/draft/cancel', providers)).json()).toMatchObject({ state: 'unlocked' })
   })
 })
 

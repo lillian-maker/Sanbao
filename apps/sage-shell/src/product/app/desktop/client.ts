@@ -1,13 +1,11 @@
 export * from './client-readout-parsers.js'
 export * from './lifecycle-actions.js'
 import { parseAcceptance, parseAutomation, parseNotifications, type DesktopAcceptance, type DesktopAutomation, type DesktopNotifications } from './lifecycle-actions.js'
-import { parseArtifacts, parseDrafts, parseMatterAdmin, parseMatterGroups, parseMatterList, parseMonitor, parsePlaybooks, parseUsage, parseUsageTokens, parseReadoutCollaboration, parseReadoutDiagnostics, parseReadoutDomainStores, parseReadoutKnowledge, parseSettingsLeaves, type DesktopDrafts, type DesktopReadoutCollaboration, type DesktopReadoutDiagnostics, type DesktopReadoutDomainStores, type DesktopReadoutKnowledge } from './client-readout-parsers.js'
+import { parseArtifacts, parseMatterAdmin, parseMatterList, parseMonitor, parsePlaybooks, parseUsage, parseUsageTokens, parseReadoutCollaboration, parseReadoutDiagnostics, parseReadoutKnowledge, parseSettingsLeaves, type DesktopReadoutCollaboration, type DesktopReadoutDiagnostics, type DesktopReadoutKnowledge } from './client-readout-parsers.js'
 import { SAGE_BOOTSTRAP_PATH, SAGE_REQUEST_TIMEOUT_MS, SAGE_STATE_PATH, type SageViewState } from '../../contracts.js'
 import { parseDesktopSession, type DesktopSession } from './session.js'
 import { parseEditDraftSlot, type DesktopEditDraftSlot } from './edit-drafts.js'
 import { parseDesktopAttachmentStatus, type DesktopAttachmentStatus } from './attachments.js'
-import { classifyActionItemsSlot, classifyProjectsSlot } from './governance.js'
-import type { DesktopActionItemsSlot, DesktopProjectsSlot } from './matter-governance.js'
 
 export type DesktopRead =
   | { readonly kind: 'blocked'; readonly code: string }
@@ -29,8 +27,6 @@ export type DesktopRead =
       readonly readoutKnowledge?: DesktopReadoutKnowledge
       /** QDR.P07: the collaboration readout slot — real projects/issues, or the named unavailable. */
       readonly readoutCollaboration?: DesktopReadoutCollaboration
-      /** Wave 109 (ADR-0429 D61): Qoder 10 domain stores readout. */
-      readonly readoutDomainStores?: DesktopReadoutDomainStores
       /** Wave 113 (ADR-0429 D62): Runtime diagnostics readout. */
       readonly readoutDiagnostics?: DesktopReadoutDiagnostics
       /** ADR-0312: the eleven settings leaves (Ticket 046 machine, read-only rows). */
@@ -51,21 +47,13 @@ export type DesktopRead =
       readonly playbooks?: DesktopPlaybooks
       readonly playbookRuns?: readonly { readonly runRef: string, readonly playbookRef: string, readonly playbookName: string, readonly stepCount: number, readonly startedAt: string }[]
       readonly matterAdmin?: DesktopMatterAdmin
-      readonly matterGroups?: DesktopMatterGroups
-      /** Ticket 003: the device draft slot. Carried so the workspace page can list drafts and
-       *  offer the one legal cancel (an open, still-pending creation attempt). */
-      readonly drafts?: DesktopDrafts
       /** Ticket 027: the matter edit-draft shelf. Main already scopes it to the active matter. */
       readonly editDrafts?: DesktopEditDraftSlot
       /** Ticket 038 (W5 O02): the input-area skill/plugin projection behind the 技能/插件 submenus. */
       readonly inputSelections?: DesktopInputSelections
       /** Ticket 039 (W5 O02): the plan/goal collaboration mode's cropped projection. */
       readonly sessionPlanMode?: DesktopSessionPlanMode
-      /** Ticket 040 (W5 O02): the site starting-template catalog behind the 站点起步模板 panel. */
-      readonly siteTemplates?: DesktopSiteTemplates
       readonly attachments?: DesktopAttachmentStatus
-      readonly actionItems?: DesktopActionItemsSlot
-      readonly projects?: DesktopProjectsSlot
     }
 
 /** Ticket 038: one mounted skill as the desktop renders it — display facts only; selection is a
@@ -111,21 +99,6 @@ export type DesktopSessionPlanMode =
   | { readonly state: 'read'; readonly reason: null; readonly active: boolean; readonly pending: boolean }
   | { readonly state: 'no-session'; readonly reason: null; readonly active: null; readonly pending: false }
   | { readonly state: 'unavailable'; readonly reason: string; readonly active: null; readonly pending: false }
-
-/** Ticket 040: one catalog entry — read-only; the prompt text stays main-side unless carried. */
-export interface DesktopSiteTemplate {
-  readonly templateId: string
-  readonly name: string
-  readonly source: string
-  readonly version: string
-  readonly prompt: string | null
-}
-
-/** Ticket 040: the site-template catalog read. `unavailable` names its reason; an empty list is
- *  only ever a real empty catalog, never a not-wired note. */
-export type DesktopSiteTemplates =
-  | { readonly state: 'read'; readonly reason: null; readonly entries: readonly DesktopSiteTemplate[] }
-  | { readonly state: 'unavailable'; readonly reason: string; readonly entries: readonly [] }
 
 /** ADR-0312: one settings leaf as the desktop renders it — title + honest state + where the fact
  *  comes from. No write entry exists (the machine offers none). */
@@ -295,22 +268,6 @@ export interface DesktopMatterAdmin {
     readonly refusedCount: number
   } | null
 }
-export interface DesktopMatterGroups {
-  readonly state: 'read' | 'unavailable'
-  readonly code: string | null
-  readonly groups: readonly { readonly groupId: string, readonly name: string, readonly memberCount: number, readonly memberIds?: readonly string[], readonly createdAt: string, readonly updatedAt: string }[]
-  readonly trail: readonly { readonly at: string, readonly action: string, readonly groupId: string, readonly name: string, readonly count: number }[]
-  readonly rename: { readonly groupId: string, readonly requested: string, readonly effective: string, readonly at: string } | null
-  readonly batch: {
-    readonly operation: 'add' | 'remove'
-    readonly groupId: string
-    readonly rows: readonly { readonly itemId: string, readonly outcome: 'ok' | 'unchanged' | 'refused', readonly code: string | null }[]
-    readonly okCount: number
-    readonly unchangedCount: number
-    readonly refusedCount: number
-  } | null
-}
-
 const READ_DENIALS = new Set([
   'projection-read-unavailable',
   'projection-read-denied',
@@ -559,35 +516,6 @@ function parseSessionPlanMode(value: unknown): DesktopSessionPlanMode | null {
   return { state: 'read', reason: null, active: value.active, pending: value.pending }
 }
 
-function parseSiteTemplate(value: unknown): DesktopSiteTemplate | null {
-  if (!isRecord(value)) return null
-  const { templateId, name, source, version, prompt } = value
-  return typeof templateId === 'string' && templateId !== ''
-    && typeof name === 'string' && name !== ''
-    && typeof source === 'string' && source !== ''
-    && typeof version === 'string' && version !== ''
-    && (prompt === null || typeof prompt === 'string')
-    ? { templateId, name, source, version, prompt }
-    : null
-}
-
-function parseSiteTemplates(value: unknown): DesktopSiteTemplates | null {
-  if (!isRecord(value) || (value.state !== 'read' && value.state !== 'unavailable')) return null
-  if (value.state === 'unavailable') {
-    return typeof value.reason === 'string' && value.reason !== '' && Array.isArray(value.entries) && value.entries.length === 0
-      ? { state: 'unavailable', reason: value.reason, entries: [] }
-      : null
-  }
-  if (value.reason !== null || !Array.isArray(value.entries)) return null
-  const entries: DesktopSiteTemplate[] = []
-  for (const candidate of value.entries) {
-    const entry = parseSiteTemplate(candidate)
-    if (entry === null) return null
-    entries.push(entry)
-  }
-  return { state: 'read', reason: null, entries }
-}
-
 export function classifyDesktopState(input: unknown): DesktopRead {
   if (!isRecord(input)) return { kind: 'unavailable' }
   if (typeof input.code === 'string' && READ_DENIALS.has(input.code)
@@ -620,21 +548,13 @@ export function classifyDesktopState(input: unknown): DesktopRead {
   const monitor = parseMonitor(input.runMonitor)
   const settingsLeaves = parseSettingsLeaves(input.settingsLeaves)
   const matterAdmin = parseMatterAdmin(input.matterAdmin)
-  const matterGroups = parseMatterGroups(input.matterGroups)
-  const drafts = parseDrafts(input.draft)
   const editDrafts = parseEditDraftSlot(input.editDrafts)
   const inputSelections = parseInputSelections(input.inputSelections)
   const sessionPlanMode = parseSessionPlanMode(input.sessionPlanMode)
-  const siteTemplates = parseSiteTemplates(input.siteTemplates)
   const attachments = parseDesktopAttachmentStatus(input.attachments)
-  const parsedActionItems = classifyActionItemsSlot(input.actionItems)
-  const actionItems: DesktopActionItemsSlot | null = parsedActionItems.kind === 'read' ? { state: 'read', items: parsedActionItems.items, ...(parsedActionItems.corrections.length > 0 ? { corrections: parsedActionItems.corrections } : {}) } : null
-  const parsedProjects = classifyProjectsSlot(input.projects)
-  const projects: DesktopProjectsSlot | null = parsedProjects.kind === 'read' ? { state: 'read', projects: parsedProjects.projects, trail: parsedProjects.trail } : null
   const readout = isRecord(input.readout) ? input.readout : null
   const readoutKnowledge = parseReadoutKnowledge(readout === null ? null : readout.knowledge)
   const readoutCollaboration = parseReadoutCollaboration(readout === null ? null : readout.collaboration)
-  const readoutDomainStores = parseReadoutDomainStores(readout === null ? null : readout.domainStores)
   const readoutDiagnostics = parseReadoutDiagnostics(readout === null ? null : readout.diagnostics)
   return {
     kind: 'read',
@@ -647,7 +567,6 @@ export function classifyDesktopState(input: unknown): DesktopRead {
     ...(monitor === null ? {} : { monitor }),
     ...(readoutKnowledge === null ? {} : { readoutKnowledge }),
     ...(readoutCollaboration === null ? {} : { readoutCollaboration }),
-    ...(readoutDomainStores === null ? {} : { readoutDomainStores }),
     ...(readoutDiagnostics === null ? {} : { readoutDiagnostics }),
     ...(settingsLeaves === null ? {} : { settingsLeaves }),
     ...(matterList === null ? {} : { matterList }),
@@ -658,64 +577,10 @@ export function classifyDesktopState(input: unknown): DesktopRead {
     ...(automation === null ? {} : { automation }),
     ...(playbooks === null ? {} : { playbooks, playbookRuns: Array.isArray(input.playbookRuns) ? input.playbookRuns as readonly { readonly runRef: string, readonly playbookRef: string, readonly playbookName: string, readonly stepCount: number, readonly startedAt: string }[] : [] }),
     ...(matterAdmin === null ? {} : { matterAdmin }),
-    ...(matterGroups === null ? {} : { matterGroups }),
-    ...(drafts === null ? {} : { drafts }),
     ...(editDrafts === null ? {} : { editDrafts }),
     ...(inputSelections === null ? {} : { inputSelections }),
     ...(sessionPlanMode === null ? {} : { sessionPlanMode }),
-    ...(siteTemplates === null ? {} : { siteTemplates }),
     ...(attachments === null ? {} : { attachments }),
-    ...(actionItems === null ? {} : { actionItems }),
-    ...(projects === null ? {} : { projects }),
-  }
-}
-
-/**
- * Cancel one draft's open creation attempt.
- *
- * What this route does NOT do (all three are easy to assume and all three are wrong):
- *   - it does not delete the draft — the content is untouched
- *   - it does not stop a dispatched creation — the store clears only a `pending` attempt, and
- *     `unknown` explicitly may have already landed (ADR-0211 D5)
- *   - it is not a no-op that failed — an attempt already gone answers with the unchanged status,
- *     which is a legitimate `cancelled` outcome, not a refusal
- *
- * The answer is the refreshed `DraftStatus`, so the caller reads the new list from the response
- * rather than assuming the row vanished.
- */
-export type DesktopDraftCancelOutcome =
-  | { readonly kind: 'answered'; readonly drafts: DesktopDrafts }
-  | { readonly kind: 'refused'; readonly code: string }
-  | { readonly kind: 'unknown' }
-
-const DRAFT_CANCEL_PATH = '/.sage/draft/cancel'
-
-export async function cancelDesktopDraft(draftId: string): Promise<DesktopDraftCancelOutcome> {
-  if (draftId === '' || draftId.length > 256) return { kind: 'refused', code: 'invalid-draft-request' }
-  try {
-    const response = await fetch(DRAFT_CANCEL_PATH, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      // Exactly one key: the route rejects any extra member with 400.
-      body: JSON.stringify({ draftId }),
-      cache: 'no-store',
-      signal: AbortSignal.timeout(SAGE_REQUEST_TIMEOUT_MS),
-    })
-    if (response.status === 400) return { kind: 'refused', code: 'invalid-draft-request' }
-    if (response.status === 403) return { kind: 'refused', code: 'caller-denied' }
-    // A protected-effect write: any other non-2xx may follow a dispatch.
-    if (!response.ok) return { kind: 'unknown' }
-    const body: unknown = await response.json()
-    const parsed = parseDrafts(body)
-    if (parsed === null) return { kind: 'refused', code: 'draft-result-unrecognised' }
-    // `unavailable` is the admission's own refusal face — it carries no code of its own, so the
-    // caller must say "not cancelled", never "cancelled".
-    if (parsed.state === 'unavailable') {
-      return { kind: 'refused', code: parsed.code ?? 'draft-cancel-unavailable' }
-    }
-    return { kind: 'answered', drafts: parsed }
-  } catch {
-    return { kind: 'unknown' }
   }
 }
 

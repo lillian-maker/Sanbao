@@ -1,5 +1,5 @@
 import { SAGE_REQUEST_TIMEOUT_MS } from '../../contracts.js'
-import type { DesktopArtifactCard, DesktopArtifactPreview, DesktopArtifacts, DesktopMatterAdmin, DesktopMatterGroups, DesktopMatterList, DesktopMatterListItem, DesktopMatterTrigger, DesktopRunMonitor, DesktopPlaybooks, DesktopSettingsLeaf, DesktopUsage, DesktopUsageTokens } from './client.js'
+import type { DesktopArtifactCard, DesktopArtifactPreview, DesktopArtifacts, DesktopMatterAdmin, DesktopMatterList, DesktopMatterListItem, DesktopMatterTrigger, DesktopRunMonitor, DesktopPlaybooks, DesktopSettingsLeaf, DesktopUsage, DesktopUsageTokens } from './client.js'
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
@@ -48,31 +48,6 @@ export function parseReadoutDiagnostics(value: unknown): DesktopReadoutDiagnosti
     return null
   }
   return { harnessVersion, protocolVersion, profileGeneration, manifestSha256Short, manifestVerified }
-}
-
-export interface DesktopReadoutDomainStores {
-  readonly briefs: number
-  readonly specs: number
-  readonly outcomes: number
-  readonly goals: number
-  readonly schedules: number
-  readonly flowRuns: number
-  readonly reviews: number
-  readonly dreams: number
-  readonly auditEvents: number
-  readonly metricsIndicators: number
-}
-
-export function parseReadoutDomainStores(value: unknown): DesktopReadoutDomainStores | null {
-  if (!isRecord(value)) return null
-  const keys = ['briefs', 'specs', 'outcomes', 'goals', 'schedules', 'flowRuns', 'reviews', 'dreams', 'auditEvents', 'metricsIndicators'] as const
-  const out: Record<string, number> = {}
-  for (const k of keys) {
-    const v = value[k]
-    if (typeof v !== 'number' || !Number.isInteger(v) || v < 0) return null
-    out[k] = v
-  }
-  return out as unknown as DesktopReadoutDomainStores
 }
 
 export type DesktopReadoutKnowledge =
@@ -430,91 +405,6 @@ export function parseArtifacts(input: unknown): DesktopArtifacts | null {
 
 /** ADR-0316 (R16): closed-world parsers — each validates the contract shape field by field and
  *  a malformed slot is omitted, never displayed half-read (the parseSettingsLeaves discipline). */
-/**
- * The device draft slot (`/.sage/state.draft`).
- *
- * A draft is a device-local record: its fields are the user's own working copy, `attempt` is the
- * one open creation request, and `matterRef` is stamped only from a custody receipt. The surface
- * needs two facts from it — which drafts exist, and whether one of them has an open attempt that
- * can still be cancelled. Everything else the renderer already sees through its own edit form.
- */
-export interface DesktopDraftView {
-  readonly draftId: string
-  readonly goal: string
-  readonly deliverable?: string
-  readonly responsibility?: string
-  readonly projectRef?: string
-  readonly status: 'editing' | 'converted'
-  readonly matterRef: string | null
-  /** R7: the message this draft was forked from, when it was forked. */
-  readonly forkSource: { readonly sessionId: string; readonly turn: number } | null
-  /** The open creation attempt; `pending` is the only state an explicit cancel may clear. */
-  readonly attempt: { readonly correlation: string; readonly at: string; readonly state: 'pending' | 'dispatching' | 'unknown' | 'failed' } | null
-  readonly complete: boolean
-  readonly updatedAt: string
-}
-
-export interface DesktopDrafts {
-  readonly state: 'unlocked' | 'locked' | 'unavailable'
-  readonly drafts: readonly DesktopDraftView[]
-  readonly code: string | null
-}
-
-function parseDraftView(input: unknown): DesktopDraftView | null {
-  if (!isRecord(input)) return null
-  if (typeof input.draftId !== 'string' || input.draftId === '') return null
-  if (input.status !== 'editing' && input.status !== 'converted') return null
-  if (input.complete !== true && input.complete !== false) return null
-  if (typeof input.updatedAt !== 'string') return null
-  if (input.matterRef !== null && typeof input.matterRef !== 'string') return null
-  const fields = input.fields
-  if (!isRecord(fields) || typeof fields.goal !== 'string') return null
-  let attempt: DesktopDraftView['attempt'] = null
-  if (input.attempt !== null && input.attempt !== undefined) {
-    if (!isRecord(input.attempt) || typeof input.attempt.correlation !== 'string' || typeof input.attempt.at !== 'string') return null
-    const state = input.attempt.state
-    if (state !== 'pending' && state !== 'dispatching' && state !== 'unknown' && state !== 'failed') return null
-    attempt = { correlation: input.attempt.correlation, at: input.attempt.at, state }
-  }
-  let forkSource: DesktopDraftView['forkSource'] = null
-  if (input.forkSource !== null && input.forkSource !== undefined) {
-    if (!isRecord(input.forkSource)
-      || typeof input.forkSource.sessionId !== 'string' || input.forkSource.sessionId === ''
-      || typeof input.forkSource.turn !== 'number' || !Number.isSafeInteger(input.forkSource.turn) || input.forkSource.turn < 0) return null
-    forkSource = { sessionId: input.forkSource.sessionId, turn: input.forkSource.turn }
-  }
-  return {
-    draftId: input.draftId,
-    goal: fields.goal,
-    ...(typeof fields.deliverable === 'string' && fields.deliverable !== '' ? { deliverable: fields.deliverable } : {}),
-    ...(typeof fields.responsibility === 'string' && fields.responsibility !== '' ? { responsibility: fields.responsibility } : {}),
-    ...(typeof fields.projectRef === 'string' && fields.projectRef !== '' ? { projectRef: fields.projectRef } : {}),
-    status: input.status,
-    matterRef: input.matterRef,
-    forkSource,
-    attempt,
-    complete: input.complete,
-    updatedAt: input.updatedAt,
-  }
-}
-
-export function parseDrafts(input: unknown): DesktopDrafts | null {
-  if (!isRecord(input)) return null
-  if (input.state !== 'unlocked' && input.state !== 'locked' && input.state !== 'unavailable') return null
-  if (!Array.isArray(input.drafts)) return null
-  const drafts: DesktopDraftView[] = []
-  for (const candidate of input.drafts) {
-    const parsed = parseDraftView(candidate)
-    if (parsed === null) return null
-    drafts.push(parsed)
-  }
-  const code = input.code === undefined || input.code === null
-    ? null
-    : (typeof input.code === 'string' ? input.code : undefined)
-  if (code === undefined) return null
-  return { state: input.state, drafts, code }
-}
-
 function quotaOf(input: unknown): { readonly remaining: number, readonly total: number } | null {
   if (!isRecord(input)) return null
   const { remaining, total } = input
@@ -676,56 +566,5 @@ export function parseMatterAdmin(input: unknown): DesktopMatterAdmin | null {
     batch = { operation: candidate.operation, rows, okCount: candidate.okCount, refusedCount: candidate.refusedCount }
   }
   return { state: input.state, entries, trail, rename, batch }
-}
-
-const GROUP_TRAIL_ACTIONS = new Set(['create', 'rename', 'remove', 'add-members', 'remove-members'])
-const GROUP_MEMBER_CODES = new Set(['already-member', 'not-member', 'item-unknown'])
-
-export function parseMatterGroups(input: unknown): DesktopMatterGroups | null {
-  if (!isRecord(input) || (input.state !== 'read' && input.state !== 'unavailable')) return null
-  if (input.code !== null && typeof input.code !== 'string') return null
-  if (!Array.isArray(input.groups) || !Array.isArray(input.trail)) return null
-  const groups: DesktopMatterGroups['groups'][number][] = []
-  for (const group of input.groups) {
-    if (!isRecord(group) || typeof group.groupId !== 'string' || group.groupId === ''
-      || typeof group.name !== 'string' || !Array.isArray(group.memberIds)
-      || !group.memberIds.every((id) => typeof id === 'string')
-      || typeof group.createdAt !== 'string' || typeof group.updatedAt !== 'string') return null
-    groups.push({ groupId: group.groupId, name: group.name, memberCount: group.memberIds.length, ...(group.memberIds.length > 0 ? { memberIds: group.memberIds as readonly string[] } : {}), createdAt: group.createdAt, updatedAt: group.updatedAt })
-  }
-  const trail: DesktopMatterGroups['trail'][number][] = []
-  for (const record of input.trail) {
-    if (!isRecord(record) || typeof record.at !== 'string'
-      || typeof record.action !== 'string' || !GROUP_TRAIL_ACTIONS.has(record.action)
-      || typeof record.groupId !== 'string' || typeof record.name !== 'string'
-      || !safeCount(record.count)) return null
-    trail.push({ at: record.at, action: record.action, groupId: record.groupId, name: record.name, count: record.count })
-  }
-  let rename: DesktopMatterGroups['rename'] = null
-  if (input.rename !== null && input.rename !== undefined) {
-    const candidate = input.rename
-    if (!isRecord(candidate) || typeof candidate.groupId !== 'string' || typeof candidate.requested !== 'string'
-      || typeof candidate.effective !== 'string' || typeof candidate.at !== 'string') return null
-    rename = { groupId: candidate.groupId, requested: candidate.requested, effective: candidate.effective, at: candidate.at }
-  }
-  let batch: DesktopMatterGroups['batch'] = null
-  if (input.batch !== null && input.batch !== undefined) {
-    const candidate = input.batch
-    if (!isRecord(candidate) || (candidate.operation !== 'add' && candidate.operation !== 'remove')
-      || typeof candidate.groupId !== 'string' || !Array.isArray(candidate.rows)
-      || !safeCount(candidate.okCount) || !safeCount(candidate.unchangedCount) || !safeCount(candidate.refusedCount)) return null
-    const rows: { itemId: string, outcome: 'ok' | 'unchanged' | 'refused', code: string | null }[] = []
-    for (const row of candidate.rows) {
-      if (!isRecord(row) || typeof row.itemId !== 'string'
-        || (row.outcome !== 'ok' && row.outcome !== 'unchanged' && row.outcome !== 'refused')
-        || (row.code !== null && (typeof row.code !== 'string' || !GROUP_MEMBER_CODES.has(row.code)))) return null
-      rows.push({ itemId: row.itemId, outcome: row.outcome, code: row.code })
-    }
-    batch = {
-      operation: candidate.operation, groupId: candidate.groupId, rows,
-      okCount: candidate.okCount, unchangedCount: candidate.unchangedCount, refusedCount: candidate.refusedCount,
-    }
-  }
-  return { state: input.state, code: typeof input.code === 'string' ? input.code : null, groups, trail, rename, batch }
 }
 

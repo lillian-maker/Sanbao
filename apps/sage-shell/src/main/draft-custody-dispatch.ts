@@ -21,11 +21,10 @@ export interface DraftCustodyDispatchOptions {
   readonly create: (request: { readonly rawInput: string }) => DraftStatus | undefined
   readonly update: (request: {
     readonly draftId: string
-    readonly fields?: { readonly goal?: string, readonly deliverable?: string, readonly responsibility?: string, readonly projectRef?: string }
+    readonly fields?: { readonly goal?: string, readonly deliverable?: string, readonly responsibility?: string }
     readonly clarification?: string
     readonly selectedEntryIds?: readonly string[]
   }) => DraftStatus | undefined
-  readonly cancel: (request: { readonly draftId: string }) => DraftStatus | undefined
   readonly reconcile: (request: { readonly draftId: string, readonly correlation: string }) => Promise<
     | { readonly state: 'settled', readonly matterRef: string }
     | { readonly state: 'failed', readonly code: string }
@@ -58,9 +57,9 @@ const MAX_RAW_INPUT = 16_384
 const MAX_CLARIFICATION = 16_384
 const MAX_FIELD = 4_096
 const MAX_SELECTED = 128
-const FIELD_KEYS = ['goal', 'deliverable', 'responsibility', 'projectRef'] as const
+const FIELD_KEYS = ['goal', 'deliverable', 'responsibility'] as const
 
-type DraftFields = { readonly goal?: string, readonly deliverable?: string, readonly responsibility?: string, readonly projectRef?: string }
+type DraftFields = { readonly goal?: string, readonly deliverable?: string, readonly responsibility?: string }
 
 type PreparedDispatch =
   | { readonly op: 'draft.create', readonly rawInput: string }
@@ -71,7 +70,6 @@ type PreparedDispatch =
       readonly clarification: string | undefined
       readonly selectedEntryIds: readonly string[] | undefined
     }
-  | { readonly op: 'draft.cancel', readonly draftId: string }
   | { readonly op: 'draft.reconcile', readonly draftId: string }
 
 function prepare(operation: string, payload: Readonly<Record<string, unknown>>): PreparedDispatch | undefined {
@@ -106,10 +104,10 @@ function prepare(operation: string, payload: Readonly<Record<string, unknown>>):
       selectedEntryIds: selectedEntryIds as readonly string[] | undefined,
     }
   }
-  if (operation === 'draft.cancel' || operation === 'draft.reconcile') {
+  if (operation === 'draft.reconcile') {
     const draftId = payload.draftId
     if (!isDeviceDraftId(draftId)) return undefined
-    return operation === 'draft.cancel' ? { op: 'draft.cancel', draftId } : { op: 'draft.reconcile', draftId }
+    return { op: 'draft.reconcile', draftId }
   }
   return undefined
 }
@@ -185,15 +183,6 @@ export function createDraftCustodyDispatchPort(
           state: 'receipt',
           receiptRef: `receipt:draft-update:${prepared.draftId}`,
           detail: { kind: 'draft-updated', draftId: prepared.draftId, status },
-        }
-      }
-      if (prepared.op === 'draft.cancel') {
-        const status = options.cancel({ draftId: prepared.draftId })
-        if (status === undefined) return { state: 'refused', code: 'draft-cancel-refused' }
-        return {
-          state: 'receipt',
-          receiptRef: `receipt:draft-cancel:${prepared.draftId}`,
-          detail: { kind: 'draft-canceled', draftId: prepared.draftId, status },
         }
       }
       const answer = await options.reconcile({ draftId: prepared.draftId, correlation: attemptCorrelation as string })

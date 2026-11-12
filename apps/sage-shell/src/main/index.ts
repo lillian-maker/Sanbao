@@ -2,7 +2,6 @@ import { buildLocalSkillsRoster, createKnowledgeAndCollaborationWiring } from '.
 /** Sage Electron shell: custom protocol, one window, host child lifecycle. */
 
 import { existsSync, readFileSync } from 'node:fs'
-import { BUILTIN_SITE_TEMPLATES } from '../product/app/commerce-runtime-contracts.js'
 import { buildCommercePromptEnrichment, createCommerceToolResultsStore, executeGovernedEditDraftWriteback, readQoderDomainStoreCounts } from './commerce-session-bridge.js'
 import { readSessionBindings } from './session-bindings.js'
 import { createProjectionReadPolicy, type ProjectionReadPolicy } from './projection-read-policy.js'
@@ -57,10 +56,7 @@ import { createMatterList, matterWorkspaceOf } from './matter-list.js'
 import { createSideChats } from './side-chats.js'
 import { createActionConfirmationStore } from '../appservice/action-confirmations.js'
 import { createEditDrafts } from './edit-drafts.js'
-import { createActionItems } from './action-items.js'
-import { createMatterProjects } from './matter-projects.js'
 import { createMatterAdmin } from './matter-admin.js'
-import { createMatterGroups } from './matter-groups.js'
 import { shapeRunMonitor } from './run-monitor.js'
 import { createRunLogs } from './run-logs.js'
 import { createPlans } from './plans.js'
@@ -73,7 +69,6 @@ import { createSessionAnchors } from './session-anchors.js'
 import { createSessionEdits } from './session-edits.js'
 import { createInputSelections } from './input-selections.js'
 import { createPlanMode } from './plan-mode.js'
-import { createSiteTemplates } from './site-templates.js'
 import { createApprovals } from './approvals.js'
 import { createModelQueue } from './model-queue.js'
 import { createTerminal } from './terminal.js'
@@ -383,7 +378,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     },
     draftUpdate: (request: {
       readonly draftId: string
-      readonly fields?: { readonly goal?: string, readonly deliverable?: string, readonly responsibility?: string, readonly projectRef?: string }
+      readonly fields?: { readonly goal?: string, readonly deliverable?: string, readonly responsibility?: string }
       readonly clarification?: string
       readonly selectedEntryIds?: readonly string[]
     }) => {
@@ -402,10 +397,6 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     draftNoteAttempt: (request: { readonly draftId: string, readonly correlation: string, readonly state: 'unknown' | 'failed' }) => { drafts.noteAttempt(request.draftId, request.correlation, request.state) },
     draftNoteMatchingAttempt: (request: { readonly draftId: string, readonly correlation: string, readonly state: 'failed' }) =>
       drafts.noteMatchingAttempt(request.draftId, request.correlation, request.state) !== undefined,
-    draftCancelAttempt: (request: { readonly draftId: string }) => {
-      const record = drafts.cancelAttempt(request.draftId)
-      return record === undefined ? undefined : toDraftStatus({ state: 'ready', drafts: [record] })
-    },
     reconcileDraftCreation: (request: { readonly draftId: string, readonly correlation: string }) => matterCustody.reconcileCreation(request),
     draftCommitConversion: (request: { readonly draftId: string, readonly matterRef: string }) => { drafts.commitConversion(request.draftId, request.matterRef) },
     draftSettleAttempt: (request: { readonly draftId: string, readonly correlation: string, readonly matterRef: string }) =>
@@ -568,7 +559,6 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     bindingsFile: join(paths.root, 'sessions', 'bindings.json'),
     now: () => new Date().toISOString(),
   })
-  const siteTemplates = createSiteTemplates({ catalog: () => ({ entries: BUILTIN_SITE_TEMPLATES }) })
   const approvals = createApprovals({
     callBridge: (endpoint, payload) => host.bridgeCall(endpoint, payload),
     bindingsFile: join(paths.root, 'sessions', 'bindings.json'),
@@ -603,7 +593,6 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
           goal: draft.fields.goal,
           deliverable: draft.fields.deliverable,
           responsibility: draft.fields.responsibility,
-          projectRef: draft.fields.projectRef,
         })
       }
       return facts
@@ -803,7 +792,6 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     },
     sessionPlanMode: () => planMode.read({ matterRef: scopedMatterRef() }),
     sessionPlanModeSwitch: (req: { readonly active: boolean }, admittedMatterRef?: string) => { const m = admittedMatterRef ?? selectedMatterRef(); return m === undefined ? Promise.resolve({ state: 'refused' as const, code: 'plan-mode-no-session' }) : planMode.switch({ matterRef: m, active: req.active }) },
-    siteTemplates: () => siteTemplates.read(),
     sessionApprovals: () => approvals.read({ matterRef: scopedMatterRef() }),
     sessionApprovalAnswer: (request: { readonly matterRef: string, readonly requestId: string, readonly outcome: 'allowed-once' | 'rejected' }) => approvals.answer(request),
     sessionApprovalWithdraw: (request: { readonly matterRef: string, readonly requestId: string }) => approvals.withdraw(request),
@@ -1020,21 +1008,6 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     editDraftScope: editDrafts.scopeOf,
   }
 
-  const actionItems = createActionItems({
-    filePath: join(paths.root, 'matters', 'action-items.json'),
-    now: () => new Date().toISOString(),
-    nextId: () => randomUUID(),
-    send: async (request) => {
-      const workspaceRoot = trustedDefaultWorkspaceRoot(request.matterRef)
-      if (workspaceRoot === undefined) return { state: 'refused' as const, code: 'session-workspace-unavailable' }
-      const outcome = await sendWithSelections({ matterRef: request.matterRef, workspaceRoot, text: request.text })
-      if (outcome.state === 'accepted') return { state: 'accepted' as const, requestId: outcome.requestId }
-      if (outcome.state === 'deferred') return { state: 'deferred' as const, itemId: outcome.itemId }
-      return { state: 'refused' as const, code: outcome.code }
-    },
-    pendingStateOf: (matterRef, itemId) => pendingInputs.snapshot(matterRef).items.find((entry) => entry.itemId === itemId)?.state,
-  })
-  const matterProjects = createMatterProjects({ filePath: join(paths.root, 'matters', 'projects.json'), now: () => new Date().toISOString(), nextId: () => randomUUID() })
   const runLogs = createRunLogs((endpoint, payload) => host.bridgeCall(endpoint, payload))
   const plans = createPlans({
     filePath: join(paths.root, 'matters', 'plans.json'),
@@ -1094,58 +1067,6 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     matterAdminBatch: matterAdmin.batch,
     matterAdminRename: matterAdmin.rename,
   }
-  const matterGroups = createMatterGroups({
-    filePath: join(paths.root, 'matters', 'groups.json'),
-    now: () => new Date().toISOString(),
-    nextId: () => randomUUID(),
-    knownItem: (itemId) => matterList.derive().items.some((item) => item.itemId === itemId),
-  })
-  const matterGroupsWiring = {
-    matterGroups: matterGroups.list,
-    matterGroupsCreate: matterGroups.create,
-    matterGroupsRename: matterGroups.rename,
-    matterGroupsRemove: matterGroups.remove,
-    matterGroupsAssign: matterGroups.assign,
-  }
-  const actionItemWiring = {
-    actionItems: () => {
-      const full = actionItems.list()
-      const active = selectedMatterRef()
-      return active === undefined ? full : { ...full, items: full.items.filter((i) => i.matterRef === active), corrections: full.corrections.filter((c) => c.matterRef === active) }
-    },
-    actionItemCreate: actionItems.createItem,
-    actionItemUpdate: (request: { readonly actionId: string, readonly title?: string, readonly note?: string }) => {
-      const active = selectedMatterRef()
-      if (active !== undefined && !actionItems.list().items.some((i) => i.actionId === request.actionId && i.matterRef === active)) {
-        return { state: 'refused' as const, code: 'action-not-found' }
-      }
-      return actionItems.updateItem(request)
-    },
-    actionItemStart: (request: { readonly actionId: string }) => {
-      const active = selectedMatterRef()
-      if (active !== undefined && !actionItems.list().items.some((i) => i.actionId === request.actionId && i.matterRef === active)) {
-        return { state: 'refused' as const, code: 'action-not-found' }
-      }
-      return actionItems.start(request)
-    },
-    actionItemComplete: (request: { readonly actionId: string }) => {
-      const active = selectedMatterRef()
-      if (active !== undefined && !actionItems.list().items.some((i) => i.actionId === request.actionId && i.matterRef === active)) {
-        return { state: 'refused' as const, code: 'action-not-found' }
-      }
-      return actionItems.complete(request)
-    },
-    correctionCreate: async (request: { readonly matterRef: string, readonly originalText: string, readonly originalAt?: string, readonly text: string }) => {
-      const workspaceRoot = trustedDefaultWorkspaceRoot(request.matterRef)
-      if (workspaceRoot === undefined) return { state: 'refused' as const, code: 'session-workspace-unavailable' }
-      return actionItems.submitCorrection({ ...request, workspaceRoot })
-    },
-    projects: matterProjects.list,
-    projectCreate: matterProjects.create,
-    projectAssign: matterProjects.assign,
-    projectUnassign: matterProjects.unassign,
-  }
-
   const vault = createTokenVault({ mintSessionRef: () => randomBytes(32).toString('base64url') })
   if (trialScope.mode === 'active') {
     const flow = vault.beginPending()
@@ -1427,9 +1348,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
         ...sideChatWiring,
         ...matterLinkWiring,
         ...editDraftWiring,
-        ...actionItemWiring,
         ...matterAdminWiring,
-        ...matterGroupsWiring,
         ...monitorWiring,
         ...planWiring,
         listFileCandidates: createFileCandidates((endpoint, payload) => host.bridgeCall(endpoint, payload)),

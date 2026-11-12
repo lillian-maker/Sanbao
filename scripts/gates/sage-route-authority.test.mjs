@@ -95,7 +95,7 @@ const cancelCheck = (patch = {}) => checkSageRouteAuthority({
 })
 const expectNamedFailure = (result, needle) => {
   assert.equal(result.status, 'fail', JSON.stringify(result))
-  assert.equal(result.expected, 76)
+  assert.equal(result.expected, 71)
   assert.equal(result.expected, result.checked + result.skipped + result.failed)
   assert.ok(result.violations.some((violation) => violation.includes(needle)), JSON.stringify(result.violations))
 }
@@ -106,7 +106,6 @@ test('the stale device-scope descriptions are rejected by the precise check', ()
   for (const [path, stale] of [
     ['/.sage/draft/create', 'device draft collection'],
     ['/.sage/draft/update', 'caller draftId'],
-    ['/.sage/draft/cancel', 'caller draftId'],
     ['/.sage/draft/reconcile', 'caller draftId and stored attempt correlation'],
   ]) {
     const matrix = JSON.parse(baseline.matrixText)
@@ -140,17 +139,17 @@ test('missing or false protectedAdmission on the conversion-pipeline routes fail
   }
 })
 
-test('current 76-path registry (77 method records) matches source without claiming product availability', () => {
+test('current 71-path registry (72 method records) matches source without claiming product availability', () => {
   const result = check()
   assert.equal(result.status, 'pass', JSON.stringify(result))
   assert.deepEqual(
     { expected: result.expected, discovered: result.discovered, checked: result.checked, skipped: result.skipped, failed: result.failed },
-    { expected: 76, discovered: 76, checked: 76, skipped: 0, failed: 0 },
+    { expected: 71, discovered: 71, checked: 71, skipped: 0, failed: 0 },
   )
-  assert.match(result.reason, /76 Sage routes match/)
+  assert.match(result.reason, /71 Sage routes match/)
   assert.match(result.note, /15 read-only routes enter projection-read admission/)
   assert.match(result.note, /14 local-system route records enter device-local admission/)
-  assert.match(result.note, /39 protected-effect routes enter unavailable-first admission/)
+  assert.match(result.note, /34 protected-effect routes enter unavailable-first admission/)
   assert.match(result.note, /4 protected-effect bypasses remain registered as violations/)
   assert.match(result.note, /0 direct-provider bypasses/)
   assert.match(result.note, /Matter link \(ADR-0348\)/)
@@ -248,50 +247,6 @@ test('a protected route cannot claim session admission without its registered so
   )
   assert.notEqual(compositionText, baseline.compositionText)
   expectNamedFailure(check({ compositionText }), '/.sage/session/send')
-})
-
-test('correction admission deletion fails by its own exact source contract', () => {
-  const compositionText = baseline.compositionText.replace(
-    "const admission = await admitSessionCoreProtectedEffect(\n        options,\n        'session.correction.submit',",
-    "const admission = await bypassProtectedEffect(\n        options,\n        'session.correction.submit',",
-  )
-  assert.notEqual(compositionText, baseline.compositionText)
-  expectNamedFailure(check({ compositionText }), '/.sage/corrections')
-})
-
-test('correction raw-provider fallback fails even when admission remains present', () => {
-  const marker = 'async submitCorrection(request: { readonly matterRef: string, readonly workspaceRoot: string, readonly originalText: string, readonly originalAt?: string, readonly text: string }): Promise<Response> {'
-  const compositionText = baseline.compositionText.replace(
-    marker,
-    `${marker}\n      const rawFallback = options.correctionCreate\n      await rawFallback?.(request)`,
-  )
-  assert.notEqual(compositionText, baseline.compositionText)
-  expectNamedFailure(check({ compositionText }), '/.sage/corrections')
-})
-
-test('correction operation drift fails even when it still calls the admission helper', () => {
-  const compositionText = baseline.compositionText.replace(
-    "        'session.correction.submit',\n        { kind: 'matter', matterRef: request.matterRef },",
-    "        'session.correction.send',\n        { kind: 'matter', matterRef: request.matterRef },",
-  )
-  assert.notEqual(compositionText, baseline.compositionText)
-  expectNamedFailure(check({ compositionText }), '/.sage/corrections')
-})
-
-test('correction matter candidate drift and workspaceRoot authority leakage fail', () => {
-  const candidateDrift = baseline.compositionText.replace(
-    "'session.correction.submit',\n        { kind: 'matter', matterRef: request.matterRef },",
-    "'session.correction.submit',\n        { kind: 'active-session' },",
-  )
-  assert.notEqual(candidateDrift, baseline.compositionText)
-  expectNamedFailure(check({ compositionText: candidateDrift }), '/.sage/corrections')
-
-  const workspaceLeak = baseline.compositionText.replace(
-    '        {\n          originalText: request.originalText,',
-    '        {\n          workspaceRoot: request.workspaceRoot,\n          originalText: request.originalText,',
-  )
-  assert.notEqual(workspaceLeak, baseline.compositionText)
-  expectNamedFailure(check({ compositionText: workspaceLeak }), '/.sage/corrections')
 })
 
 test('attachment upload admission deletion fails by its own exact source contract', () => {
@@ -1742,8 +1697,8 @@ test('P1-T31 / ADR-0418 / ADR-0419: renderer workspaceRoot parser inventory, tru
   )
 
   const forwardCallerRoot = baseline.mainIndexText.replace(
-    'const outcome = await sendWithSelections({ matterRef: request.matterRef, workspaceRoot, text: request.text })',
-    'const outcome = await sendWithSelections({ matterRef: request.matterRef, workspaceRoot: request.workspaceRoot, text: request.text })',
+    '        ...request,\n        ...(stored.length === 0 ? {} : { attachments: stored }),',
+    '        matterRef: request.matterRef, workspaceRoot: request.workspaceRoot, text: request.text, mode: request.mode, requestId: request.requestId,\n        ...(stored.length === 0 ? {} : { attachments: stored }),',
   )
   assert.notEqual(forwardCallerRoot, baseline.mainIndexText)
   expectNamedFailure(

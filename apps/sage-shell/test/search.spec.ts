@@ -11,11 +11,11 @@ import { createSearch, matchMatters, type MatterSearchFact } from '../src/main/s
  */
 
 const facts: MatterSearchFact[] = [
-  { matterRef: 'receipt:1', goal: '稳定订单增长', deliverable: '渠道月报', responsibility: '运营', projectRef: 'q3' },
-  { matterRef: 'receipt:2', goal: '新品冷启动', deliverable: '样品验证', responsibility: '产品', projectRef: 'q3-launch' },
-  { matterRef: 'receipt:3', goal: '', deliverable: '', responsibility: '', projectRef: 'receipt:3' },
+  { matterRef: 'receipt:1', goal: '稳定订单增长', deliverable: '渠道月报', responsibility: '运营' },
+  { matterRef: 'receipt:2', goal: '新品冷启动', deliverable: '样品验证', responsibility: '产品' },
+  { matterRef: 'receipt:3', goal: '', deliverable: '', responsibility: '' },
   // A second record for the same matter (e.g. a re-converted draft) must not double the card.
-  { matterRef: 'receipt:1', goal: '稳定订单增长（副本）', deliverable: '', responsibility: '', projectRef: '' },
+  { matterRef: 'receipt:1', goal: '稳定订单增长（副本）', deliverable: '', responsibility: '' },
 ]
 
 function searcher(bridge: (endpoint: string, payload?: readonly unknown[]) => Promise<unknown>) {
@@ -32,14 +32,14 @@ function searcher(bridge: (endpoint: string, payload?: readonly unknown[]) => Pr
 
 describe('matters match locally (US-085)', () => {
   it('matches title and key attributes case-insensitively, one hit per matter', () => {
-    const hits = matchMatters(facts, 'Q3')
-    expect(hits.map((hit) => [hit.matterRef, hit.matchedField])).toEqual([['receipt:1', 'projectRef'], ['receipt:2', 'projectRef']])
-    // Deduped by matterRef: the duplicate record never adds a second row.
-    expect(hits.filter((hit) => hit.matterRef === 'receipt:1')).toHaveLength(1)
+    const hits = matchMatters(facts, '渠道')
+    expect(hits.map((hit) => [hit.matterRef, hit.matchedField])).toEqual([['receipt:1', 'deliverable']])
     const byTitle = matchMatters(facts, '订单')
     expect(byTitle).toEqual([{ matterRef: 'receipt:1', title: '稳定订单增长', matchedField: 'goal' }])
-    // An empty goal falls back to the matter reference as the display title.
-    expect(matchMatters(facts, 'receipt:3')).toEqual([{ matterRef: 'receipt:3', title: 'receipt:3', matchedField: 'projectRef' }])
+    // Deduped by matterRef: the duplicate record never adds a second row.
+    expect(byTitle.filter((hit) => hit.matterRef === 'receipt:1')).toHaveLength(1)
+    // A matter whose searchable fields are all empty answers nothing — the reference itself is not a field.
+    expect(matchMatters(facts, 'receipt:3')).toEqual([])
     expect(matchMatters(facts, '不存在')).toEqual([])
   })
 })

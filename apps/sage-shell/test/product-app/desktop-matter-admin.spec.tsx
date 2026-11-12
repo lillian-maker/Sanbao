@@ -53,13 +53,6 @@ const MATTER_PAYLOAD = {
     rename: { matterRef: 'matter:one', requested: '旧名', effective: '走查事项', at: '2026-10-11T00:00:00Z' },
     batch: { operation: 'archive', rows: [{ matterRef: 'matter:two', outcome: 'ok', code: null }], okCount: 1, refusedCount: 0 },
   },
-  matterGroups: {
-    state: 'read', code: null,
-    groups: [{ groupId: 'group:1', name: '走查组', memberIds: ['matter:one'], createdAt: '2026-10-11T00:00:00Z', updatedAt: '2026-10-11T00:00:00Z' }],
-    trail: [{ at: '2026-10-11T00:00:00Z', action: 'create', groupId: 'group:1', name: '走查组', count: 1 }],
-    rename: null,
-    batch: { operation: 'add', groupId: 'group:1', rows: [{ itemId: 'matter:one', outcome: 'ok', code: null }], okCount: 1, unchangedCount: 0, refusedCount: 0 },
-  },
 }
 
 describe('the workspace matter section (ADR-0316 R16/O04; L1-A.2 ADR-0320)', () => {
@@ -235,20 +228,9 @@ describe('the workspace matter section (ADR-0316 R16/O04; L1-A.2 ADR-0320)', () 
     expect(section?.textContent).toContain('已完成归档')
     expect(section?.textContent).toContain('最近重命名：旧名 → 走查事项（以服务回读为准）')
     expect(section?.textContent).toContain('最近批量（归档）：共 1 · 受理 1 / 拒绝 0')
-    expect(section?.textContent).toContain('走查组')
-    expect(section?.textContent).toContain('1 项')
-    expect(section?.textContent).toContain('最近成员批量（加入）：受理 1 / 未变 0 / 拒绝 0')
-    // 2026-10-27: this used to assert the "not wired" sentence — the test was holding a false
-    // claim in place. Batch and the four group commands all return real receipts now; rename is
-    // refused for a different reason (the title's authority is on the custody side, ADR-0227 D2).
     // 桌面审计 F-007：卡片文案面向用户，接线事实不再出现在界面上。
     expect(section?.textContent).toContain('归档后的事项可以在这里恢复')
     expect(section?.textContent).not.toContain('均已接通')
-    expect(section?.textContent).not.toContain('批量与分组写路径尚未接通')
-    // QDR.O04: membership is wired. The old sentence said it was not — it had been false since
-    // Ticket 049 put `assign` on the route; the client half was the only thing missing.
-    expect(section?.textContent).toContain('并把所选事项加入或移出')
-    expect(section?.textContent).not.toContain('成员变更尚未接通')
     // L1-A.2: the current matter (fixture session context = matter:one) carries the real entries —
     // rename + the two archive grounds; matter:two is archived but NOT current, so no restore here.
     expect(section?.querySelector('button[aria-label="重命名当前事项"]')).not.toBeNull()
@@ -256,45 +238,6 @@ describe('the workspace matter section (ADR-0316 R16/O04; L1-A.2 ADR-0320)', () 
     expect(section?.querySelector('button[aria-label="归档当前事项"]')).not.toBeNull()
     expect(section?.querySelector('select[aria-label="归档依据"]')).not.toBeNull()
     expect(section?.querySelector('button[aria-label="恢复当前事项"]')).toBeNull()
-    // L1-B: the group command entries exist (create row + per-group rename/remove).
-    expect(section?.querySelector('input[aria-label="新分组名称"]')).not.toBeNull()
-    expect(section?.querySelector('button[aria-label="创建分组"]')).not.toBeNull()
-    expect(section?.querySelector('button[aria-label="改名分组 走查组"]')).not.toBeNull()
-    expect(section?.querySelector('button[aria-label="移除分组 走查组"]')).not.toBeNull()
-  })
-
-  it('posts the group commands over the admitted route and re-reads the read-backs', async () => {
-    const fetcher = vi.fn(async (url: string) => {
-      if (url === '/.sage/matter-groups') return Response.json({ state: 'created', status: MATTER_PAYLOAD.matterGroups })
-      return ack()
-    })
-    vi.stubGlobal('fetch', fetcher)
-    const read = classifyDesktopState({ ...desktopSessionPayload(), ...MATTER_PAYLOAD })
-    const readState = vi.fn(async () => read)
-    const container = await mount(readState)
-    await click(control(container, '工作区'))
-
-    const input = container.querySelector<HTMLInputElement>('input[aria-label="新分组名称"]')!
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, ' 交付跟进 ')
-    await act(async () => { input.dispatchEvent(new Event('input', { bubbles: true })) })
-    const before = readState.mock.calls.length
-    await click(control(container, '创建分组'))
-    const create = fetcher.mock.calls.find(([url]) => url === '/.sage/matter-groups')
-    expect(JSON.parse(String(create?.[1]?.body))).toEqual({ action: 'create', name: '交付跟进' })
-    expect(container.textContent).toContain('分组已创建（以服务回读为准）。')
-    expect(readState.mock.calls.length).toBeGreaterThan(before)
-
-    await click(control(container, '改名分组 走查组'))
-    const renameInput = container.querySelector<HTMLInputElement>('input[aria-label="分组新名称 走查组"]')!
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(renameInput, '改名后')
-    await act(async () => { renameInput.dispatchEvent(new Event('input', { bubbles: true })) })
-    await click(control(container, '确认改名 走查组'))
-    const rename = fetcher.mock.calls.filter(([url]) => url === '/.sage/matter-groups').at(-1)
-    expect(JSON.parse(String(rename?.[1]?.body))).toEqual({ action: 'rename', groupId: 'group:1', name: '改名后' })
-
-    await click(control(container, '移除分组 走查组'))
-    const remove = fetcher.mock.calls.filter(([url]) => url === '/.sage/matter-groups').at(-1)
-    expect(JSON.parse(String(remove?.[1]?.body))).toEqual({ action: 'remove', groupId: 'group:1' })
   })
 
   it('posts the admitted actions with the current matter ref and re-reads the read-backs', async () => {
@@ -362,13 +305,11 @@ describe('the workspace matter section (ADR-0316 R16/O04; L1-A.2 ADR-0320)', () 
     const unavailable = classifyDesktopState({
       ...desktopSessionPayload(),
       matterList: { state: 'unavailable', code: 'matter-list-unavailable', items: [], counts: { action: 0, inProgress: 0, acceptance: 0 } },
-      matterGroups: { state: 'unavailable', code: 'matter-groups-unavailable', groups: [], trail: [], rename: null, batch: null },
     })
     const container = await mount(async () => unavailable)
     await click(control(container, '工作区'))
     const section = container.querySelector('[aria-label="事项"]')
     expect(section?.textContent).toContain('事项名册读取不可用（原因码 matter-list-unavailable）；不据此断言无事项。')
-    expect(section?.textContent).toContain('事项分组读取不可用（matter-groups-unavailable）。')
 
     const malformed = classifyDesktopState({ ...desktopSessionPayload(), matterList: { state: 'read' } })
     expect('matterList' in malformed).toBe(false)

@@ -1,4 +1,4 @@
-import { DraftSection, MatterAdminActions } from './desktop-draft-section.js'
+import { MatterAdminActions } from './matter-admin-actions-view.js'
 import { WorkspaceRemoveConfirm, WorkspaceRenameEditor } from './workspace-row-editors.js'
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { adoptDesktopWorkspace } from './adopt.js'
@@ -6,8 +6,6 @@ import { postDesktopMatterLink } from './client.js'
 import { EditDraftsSection } from './edit-drafts-view.js'
 import { Icon } from './icons.js'
 import { batchDesktopMatters, restoreDesktopMatter, type MatterAdminActionResult } from './matter-admin-actions.js'
-import { MatterGovernancePanel } from './matter-governance.js'
-import { assignDesktopMatterGroup, createDesktopMatterGroup, removeDesktopMatterGroup, renameDesktopMatterGroup, type MatterGroupsActionResult } from './matter-groups-actions.js'
 import { selectDesktopMatter } from './matter-selection.js'
 import { NewMatterPanel } from './new-matter.js'
 import { describeControlRefusal } from './session-controls.js'
@@ -33,18 +31,7 @@ const CREATE_COLOR_OPTIONS = ['绿', '蓝', '橙'] as const
 const MATTER_TRIGGER_LABEL: Record<string, string> = {
   'attempt-unknown': '尝试结果未知', 'attempt-failed': '尝试失败', 'pending-inputs': '待继续输入',
 }
-const GROUP_TRAIL_LABEL: Record<string, string> = {
-  create: '建立', rename: '改名', remove: '移除', 'add-members': '加入成员', 'remove-members': '移出成员',
-}
-// 2026-10-27: the sentence below said the batch and group write paths were not wired. That became
-// false twice over — batch archive/restore returns 200 with per-row results, and the four group
-// commands return created/renamed/batch/removed. Rename is the only one still refused, and for a
-// different reason: the title's authority lives on the custody side (ADR-0227 D2), so the port
-// answers matter-rename-unavailable. Saying "not wired" for all three hid that distinction.
-const MATTER_ADMIN_NOTE = '归档后的事项可以在这里恢复；重命名与分组以服务回读的结果为准。'
-// QDR.O04: membership is wired now. The old sentence said it was not — that was false and had
-// been false since Ticket 049 put `assign` on the route; only the client half was missing.
-const GROUPS_UNWIRED_NOTE = '可在此建立、改名、移除分组，并把所选事项加入或移出。'
+const MATTER_ADMIN_NOTE = '归档后的事项可以在这里恢复；重命名以服务回读的结果为准。'
 
 export function MatterSection({ state, currentMatterRef, refresh, prefillWorkspaceId, onEnterSession, onNavigate }: {
   readonly state: DesktopReadState
@@ -54,27 +41,15 @@ export function MatterSection({ state, currentMatterRef, refresh, prefillWorkspa
   readonly onEnterSession?: () => void
   readonly onNavigate?: (page: '收件' | '进行中' | '成果') => void
 }): ReactNode {
-  // L1-B (ADR-0321): the group command entries — create / rename / remove. Membership stays a
-  // named follow-up (its selection state lands with its own batch).
-  const [groupsBusy, setGroupsBusy] = useState(false)
-  const [groupsNote, setGroupsNote] = useState('')
   const [selectingMatter, setSelectingMatter] = useState<string | null>(null)
   const [selectionNote, setSelectionNote] = useState('')
   const [linkMatterRef, setLinkMatterRef] = useState('')
   const [linkWorkspaceRef, setLinkWorkspaceRef] = useState('')
   const [linkBusy, setLinkBusy] = useState(false)
   const [linkNote, setLinkNote] = useState('')
-  const [newGroupName, setNewGroupName] = useState('')
-  // QDR.O04: membership. `memberGroupId` names the group being edited so only one roster is open;
-  // `memberTargets` holds the picked matter refs. A single matter is a one-element array — the
-  // route takes targets as a batch either way, so there is no separate single-item path.
-  const [memberGroupId, setMemberGroupId] = useState<string | null>(null)
-  const [memberTargets, setMemberTargets] = useState<readonly string[]>([])
   const [newMatterOpen, setNewMatterOpen] = useState(false)
   const [createdMatterRef, setCreatedMatterRef] = useState<string | null>(null)
   const autoSetup = useRef(new Set<string>())
-  const [renamingGroupId, setRenamingGroupId] = useState<string | null>(null)
-  const [renameDraft, setRenameDraft] = useState('')
   const [batchTargets, setBatchTargets] = useState<readonly string[]>([])
   const [batchGround, setBatchGround] = useState<'completed' | 'stopped'>('completed')
   const [batchBusy, setBatchBusy] = useState(false)
@@ -104,7 +79,7 @@ export function MatterSection({ state, currentMatterRef, refresh, prefillWorkspa
   // P1-T21: every hook in this component must run on every render. The read-state fields are
   // therefore read before the early returns, so the auto-bind effect below stays unconditional.
   const read = state.kind === 'read' ? state : undefined
-  const { matterList, matterAdmin, matterGroups, matterLinks, workspaces, activeContext, actionItems, projects } = read ?? {}
+  const { matterList, matterAdmin, matterLinks, workspaces, activeContext } = read ?? {}
   // P1-T3: immediately after creation, bind the one available workspace automatically. With zero
   // or several workspaces the choice is the user's; the row is prefilled and the note says why.
   useEffect(() => {
@@ -133,34 +108,17 @@ export function MatterSection({ state, currentMatterRef, refresh, prefillWorkspa
     void linkAndSelect(created, workspaceRef).then((ok) => { if (ok) setCreatedMatterRef(null) })
   }, [createdMatterRef, workspaces, activeContext, linkBusy])
   if (read === undefined) return null
-  if (matterList === undefined && matterAdmin === undefined && matterGroups === undefined && actionItems === undefined && projects === undefined && matterLinks?.state !== 'unavailable') return null
+  if (matterList === undefined && matterAdmin === undefined && matterLinks?.state !== 'unavailable') return null
   const linkCandidates = matterList?.state === 'read'
     ? matterList.items.filter((item) => item.lifecycle === 'active' && item.matterRef !== null
       && item.matterRef !== '' && item.matterRef.trim() === item.matterRef)
     : []
-  // QDR.O04: the member roster is the same candidate set the link step uses — an item that can be
-  // linked is an item that can join a group. Naming it separately keeps the two reads identical
-  // without pretending they are different facts.
-  const memberCandidates = linkCandidates.flatMap((item) => item.matterRef === null
-    ? []
-    : [{ matterRef: item.matterRef, title: item.title }])
   const workspaceCandidates = workspaces?.state === 'read'
     ? workspaces.order.flatMap((id) => workspaces.entries.filter((entry) => entry.workspaceId === id))
     : []
   const canLink = activeContext?.state === 'inactive'
     && linkCandidates.some((item) => item.matterRef === linkMatterRef)
     && workspaceCandidates.some((entry) => entry.workspaceId === linkWorkspaceRef)
-  const runGroup = (action: () => Promise<MatterGroupsActionResult>, done: string): void => {
-    if (groupsBusy) return
-    setGroupsBusy(true)
-    void action().then((result) => {
-      setGroupsNote(result.ok ? done : describeControlRefusal(result.code) ?? `未受理（${result.code ?? 'unknown'}）。`)
-      setGroupsBusy(false)
-      setRenamingGroupId(null)
-      setRenameDraft('')
-      refresh?.()
-    })
-  }
   const runBatchAdmin = (action: () => Promise<MatterAdminActionResult>, done: string): void => {
     if (batchBusy) return
     setBatchBusy(true)
@@ -373,117 +331,6 @@ export function MatterSection({ state, currentMatterRef, refresh, prefillWorkspa
           <p className="control-note" role="status">{MATTER_ADMIN_NOTE}</p>
         </div>
       </details>)}
-    {matterGroups !== undefined && (matterGroups.state !== 'read'
-      ? <p className="workspace-note" role="status">事项分组读取不可用（{matterGroups.code ?? 'matter-groups-unavailable'}）。</p>
-      : <details className="matter-drawer matter-groups-drawer">
-        <summary>事项分组</summary>
-        <div className="matter-groups-card" aria-label="事项分组读回">
-          {matterGroups.groups.length === 0
-            ? <p className="control-note" role="status">当前没有事项分组。</p>
-            : <ul className="workspace-list" aria-label="事项分组列表">{matterGroups.groups.map(group => <li key={group.groupId} className="matter-row">
-              {renamingGroupId === group.groupId
-                ? <span className="settings-inline-input">
-                  <input type="text" aria-label={`分组新名称 ${group.name}`} value={renameDraft}
-                    disabled={groupsBusy} onChange={event => setRenameDraft(event.currentTarget.value)} />
-                  <button type="button" className="text-button" aria-label={`确认改名 ${group.name}`}
-                    disabled={groupsBusy || renameDraft.trim() === ''}
-                    onClick={() => runGroup(() => renameDesktopMatterGroup(group.groupId, renameDraft.trim()), '分组改名已提交（以服务回读为准）。')}>确认</button>
-                  <button type="button" className="text-button" aria-label={`取消改名 ${group.name}`}
-                    onClick={() => { setRenamingGroupId(null); setRenameDraft('') }}>取消</button>
-                </span>
-                : <>
-                  <strong>{group.name}</strong>
-                  <span className="control-item-badge">{`${String(group.memberCount)} 项`}</span>
-                  <button type="button" className="text-button" aria-label={`改名分组 ${group.name}`}
-                    disabled={groupsBusy} onClick={() => { setRenamingGroupId(group.groupId); setRenameDraft(group.name) }}>改名</button>
-                  <button type="button" className="text-button" aria-label={`移除分组 ${group.name}`}
-                    disabled={groupsBusy}
-                    onClick={() => runGroup(() => removeDesktopMatterGroup(group.groupId), '分组移除已提交（以服务回读为准）。')}>移除</button>
-                  <button type="button" className="text-button" aria-label={`管理成员 ${group.name}`}
-                    disabled={groupsBusy || (memberCandidates.length === 0 && (group.memberIds?.length ?? 0) === 0)}
-                    onClick={() => {
-                      // Toggling closed clears the picks: a stale selection under a different
-                      // group name is how a bulk write lands on the wrong roster.
-                      if (memberGroupId === group.groupId) { setMemberGroupId(null); setMemberTargets([]); return }
-                      setMemberGroupId(group.groupId); setMemberTargets([])
-                    }}>{memberGroupId === group.groupId ? '收起成员' : '管理成员'}</button>
-                </>}
-              {memberGroupId === group.groupId ? <div className="matter-admin-actions" aria-label={`成员选择 ${group.name}`}>
-                {group.memberIds !== undefined && group.memberIds.length > 0
-                  ? <ul className="workspace-list" aria-label={`现有成员 ${group.name}`}>
-                    {group.memberIds.map((memberRef) => <li key={memberRef} className="matter-row">
-                      <span>成员：{memberRef}</span>
-                      <button type="button" className="text-button" aria-label={`从 ${group.name} 移出成员 ${memberRef}`}
-                        disabled={groupsBusy}
-                        onClick={() => runGroup(() => assignDesktopMatterGroup(group.groupId, 'remove', [memberRef]), `已提交移出成员 ${memberRef}（以服务回读为准）。`)}>移出此项</button>
-                    </li>)}
-                  </ul>
-                  : null}
-                {memberCandidates.length === 0
-                  ? <p className="control-note" role="status">当前没有可加入的事项（需要已存在且处于活动状态的事项）。</p>
-                  : <ul className="workspace-list" aria-label={`可选事项 ${group.name}`}>
-                    {memberCandidates.map((candidate) => {
-                      const picked = memberTargets.includes(candidate.matterRef)
-                      return <li key={candidate.matterRef} className="matter-row">
-                        <button type="button" className="text-button"
-                          aria-label={`${picked ? '取消选择' : '选择'} ${candidate.title} 加入 ${group.name}`}
-                          aria-pressed={picked} disabled={groupsBusy}
-                          onClick={() => setMemberTargets(picked
-                            ? memberTargets.filter((ref) => ref !== candidate.matterRef)
-                            : [...memberTargets, candidate.matterRef])}>
-                          {picked ? `已选：${candidate.title}` : candidate.title}
-                        </button>
-                      </li>
-                    })}
-                  </ul>}
-                <p className="control-note" role="status">{memberTargets.length === 0
-                  ? '尚未选择事项；单条与多条走同一条批量写入。'
-                  : `已选 ${String(memberTargets.length)} 项，将一次提交。`}</p>
-                <button type="button" className="text-button" aria-label={`加入所选到 ${group.name}`}
-                  disabled={groupsBusy || memberTargets.length === 0}
-                  onClick={() => runGroup(() => assignDesktopMatterGroup(group.groupId, 'add', memberTargets).then((result) => {
-                    if (result.ok) { setMemberTargets([]); setMemberGroupId(null) }
-                    return result
-                  }), '成员加入已提交（以服务回读为准）。')}>加入所选</button>
-                <button type="button" className="text-button" aria-label={`从 ${group.name} 移出所选`}
-                  disabled={groupsBusy || memberTargets.length === 0}
-                  onClick={() => runGroup(() => assignDesktopMatterGroup(group.groupId, 'remove', memberTargets).then((result) => {
-                    if (result.ok) { setMemberTargets([]); setMemberGroupId(null) }
-                    return result
-                  }), '成员移出已提交（以服务回读为准）。')}>移出所选</button>
-              </div> : null}
-            </li>)}</ul>}
-          <div className="matter-admin-actions" aria-label="新建分组">
-            <input type="text" aria-label="新分组名称" placeholder="新分组名称" value={newGroupName}
-              disabled={groupsBusy} onChange={event => setNewGroupName(event.currentTarget.value)} />
-            <button type="button" className="text-button" aria-label="创建分组"
-              disabled={groupsBusy || newGroupName.trim() === ''}
-              onClick={() => {
-                // The draft clears only on success — a refusal keeps the name for a retry.
-                const name = newGroupName.trim()
-                runGroup(() => createDesktopMatterGroup(name).then((result) => {
-                  if (result.ok) setNewGroupName('')
-                  return result
-                }), '分组已创建（以服务回读为准）。')
-              }}>创建分组</button>
-          </div>
-          {groupsNote !== '' && <p className="workspace-note" role="status">{groupsNote}</p>}
-          {matterGroups.rename === null ? null
-            : <p className="control-note">{`最近改名：${matterGroups.rename.requested} → ${matterGroups.rename.effective}（以服务回读为准）`}</p>}
-          {matterGroups.batch === null ? null
-            : <p className="control-note">{`最近成员批量（${matterGroups.batch.operation === 'add' ? '加入' : '移出'}）：受理 ${String(matterGroups.batch.okCount)} / 未变 ${String(matterGroups.batch.unchangedCount)} / 拒绝 ${String(matterGroups.batch.refusedCount)}`}</p>}
-          {matterGroups.trail.length === 0 ? null : <ul className="workspace-list" aria-label="事项分组轨迹">
-            {matterGroups.trail.slice(-6).map((record, index) => <li key={index} className="matter-row">
-              <small>{`${record.at} · ${GROUP_TRAIL_LABEL[record.action] ?? record.action} ${record.name}（${String(record.count)}）`}</small>
-            </li>)}</ul>}
-          <p className="control-note" role="status">{GROUPS_UNWIRED_NOTE}</p>
-        </div>
-      </details>)}
-    <MatterGovernancePanel key={currentMatterRef ?? 'none'}
-      {...(currentMatterRef === undefined ? {} : { matterRef: currentMatterRef })}
-      {...(actionItems === undefined ? {} : { actionItems })}
-      {...(projects === undefined ? {} : { projects })}
-      {...(refresh === undefined ? {} : { onChanged: refresh })} />
   </section>
 }
 
@@ -784,9 +631,6 @@ export function WorkspacePage({ state, retry, refreshNow, navigate, initialPrefi
       refresh={refreshNow ?? retry}
       onEnterSession={() => navigate('新任务')}
       onNavigate={(target) => navigate(target)} />
-    <DraftSection
-      {...(state.kind === 'read' && state.drafts !== undefined ? { drafts: state.drafts } : {})}
-      {...(refreshNow === undefined ? {} : { onChanged: refreshNow })} />
     <EditDraftsSection key={state.kind === 'read' && state.session !== undefined ? state.session.context.matterRef : 'none'}
       {...(state.kind === 'read' && state.editDrafts !== undefined ? { slot: state.editDrafts } : {})}
       {...(refreshNow === undefined ? {} : { onChanged: refreshNow })} />

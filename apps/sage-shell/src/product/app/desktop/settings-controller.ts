@@ -2,15 +2,12 @@
  *
  * Same serialized discipline as the device-preferences controller: POST receipts never update
  * the UI — every save, including a refusal or a timeout, finishes with a fresh GET and only
- * that read may publish. This controller reads both families and saves one closed patch per
- * family through the same family route (voice: `correctionWords`; general: the nine boolean
- * keys the general pane switches).
+ * that read may publish. ADR-0474 下线了 voice / general 两族的写路径；现存写路径为
+ * shortcuts 与 usage 各自的封闭 patch。
  */
 import {
-  parseGeneralSettingsPatch,
   parseShortcutSettingsPatch,
   parseUsageThresholdPatch,
-  parseVoiceSettingsPatch,
   readGeneralSettingsValues,
   readShortcutSettingsValues,
   readUsageThresholdValues,
@@ -62,10 +59,6 @@ export interface SettingsController {
   readonly snapshot: () => SettingsControllerSnapshot
   readonly subscribe: (listener: (snapshot: SettingsControllerSnapshot) => void) => () => void
   readonly refresh: () => Promise<SettingsRead>
-  readonly save: (patch: Partial<SettingsVoiceState>) => Promise<SettingsSaveResult>
-  /** Optional so display-only fakes written before the general save path keep their narrow seam;
-   *  the general pane only claims persistence when this method exists. */
-  readonly saveGeneral?: (patch: Partial<GeneralSettingsValues>) => Promise<SettingsSaveResult>
   /** R6: same seam. The shortcuts pane only claims device persistence when this exists. */
   readonly saveShortcuts?: (bindings: ShortcutSettingsValues['bindings']) => Promise<SettingsSaveResult>
   /** ADR-0446: same seam. The usage page only claims persistence when this exists. */
@@ -156,10 +149,6 @@ export async function readSettings(
   }
 }
 
-function normalizePatch(patch: Partial<SettingsVoiceState>): Partial<VoiceSettingsValues> | null {
-  return parseVoiceSettingsPatch(patch) ?? null
-}
-
 async function postSettingsPatch(
   family: SettingsFamily,
   patch: Partial<VoiceSettingsValues> | Partial<GeneralSettingsValues> | Partial<ShortcutSettingsValues> | Partial<UsageThresholdValues>,
@@ -195,7 +184,6 @@ export function createSettingsController(options: {
     lastSave: 'idle',
   }
   let tail: Promise<void> = Promise.resolve()
-  let saveInFlight: Promise<SettingsSaveResult> | null = null
 
   const publish = (snapshot: SettingsControllerSnapshot): void => {
     current = snapshot
@@ -219,37 +207,6 @@ export function createSettingsController(options: {
       return () => listeners.delete(listener)
     },
     refresh: () => enqueue(authoritativeRead),
-    save: (patch) => {
-      if (saveInFlight !== null) return saveInFlight
-      const operation = enqueue(async (): Promise<SettingsSaveResult> => {
-        publish({ ...current, saving: true, lastSave: 'idle' })
-        const normalized = normalizePatch(patch)
-        const confirmed = normalized === null
-          ? false
-          : await postSettingsPatch('voice', normalized, fetcher, createSignal)
-        const read = await authoritativeRead()
-        const outcome = confirmed && read.kind === 'read' ? 'saved' as const : 'refused' as const
-        publish({ read, saving: false, lastSave: outcome })
-        return { outcome, read }
-      })
-      saveInFlight = operation
-      const clear = (): void => {
-        if (saveInFlight === operation) saveInFlight = null
-      }
-      void operation.then(clear, clear)
-      return operation
-    },
-    saveGeneral: (patch) => enqueue(async (): Promise<SettingsSaveResult> => {
-      publish({ ...current, saving: true, lastSave: 'idle' })
-      const normalized = parseGeneralSettingsPatch(patch)
-      const confirmed = normalized === undefined
-        ? false
-        : await postSettingsPatch('general', normalized, fetcher, createSignal)
-      const read = await authoritativeRead()
-      const outcome = confirmed && read.kind === 'read' ? 'saved' as const : 'refused' as const
-      publish({ read, saving: false, lastSave: outcome })
-      return { outcome, read }
-    }),
     saveShortcuts: (bindings) => enqueue(async (): Promise<SettingsSaveResult> => {
       publish({ ...current, saving: true, lastSave: 'idle' })
       const normalized = parseShortcutSettingsPatch({ bindings })

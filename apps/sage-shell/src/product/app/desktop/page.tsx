@@ -685,7 +685,6 @@ export function DesktopPage({
                 ? <DesktopSettingsView controller={preferencesController} credential={credentialController} modelRoutes={modelRoutesController} settings={settingsController}
                   initialPane={settingsInitialPane}
                   {...(state.kind === 'read' && state.settingsLeaves !== undefined ? { leaves: state.settingsLeaves } : {})}
-                  {...(state.kind === 'read' && state.readoutDomainStores !== undefined ? { domainStores: state.readoutDomainStores } : {})}
                   {...(state.kind === 'read' && state.readoutDiagnostics !== undefined ? { diagnostics: state.readoutDiagnostics } : {})}
                   onBack={() => navigate('新任务')}
                   onNavigatePage={(target) => navigate(target)}
@@ -703,7 +702,6 @@ export function DesktopPage({
           onConfigureModels={() => navigate('账号与设置', 'models')}
           {...(catalogDefault !== undefined ? { catalogDefault } : {})}
           {...(state.kind === 'read' && state.inputSelections !== undefined ? { inputSelections: state.inputSelections } : {})}
-          {...(state.kind === 'read' && state.siteTemplates !== undefined ? { siteTemplates: state.siteTemplates } : {})}
           {...(state.kind === 'read' && state.sessionPlanMode !== undefined ? { sessionPlanMode: state.sessionPlanMode } : {})}
           {...(state.kind === 'read' && state.attachments !== undefined ? { attachments: state.attachments } : {})}
           {...(state.kind === 'read' && state.artifacts !== undefined ? { observedArtifactCount: state.artifacts.cards.length } : {})}

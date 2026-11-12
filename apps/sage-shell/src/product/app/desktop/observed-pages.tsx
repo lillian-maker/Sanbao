@@ -1,7 +1,7 @@
 import { AutomationForm, BUILTIN_AUTOMATION_TEMPLATES } from './automation-form.js'
 import { submitDesktopFeedback } from './governance.js'
 /**
- * 观测页面的壳：站点、知识库、自动化，以及创建知识库对话框。
+ * 观测页面的壳：知识库、自动化，以及创建知识库对话框。
  *
  * 为什么单独成文件：这些页面与 DesktopPage 的组合根无关，各自只在路由选择处被引用一次；
  * 它们的变化原因是「源产品的某一页长什么样」，不是「壳如何装配页面」。混在同一个 2500 行

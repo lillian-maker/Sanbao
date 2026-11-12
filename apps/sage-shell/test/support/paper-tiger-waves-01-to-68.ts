@@ -249,11 +249,6 @@ export function registerPaperTigerWaves01To68(desktopDir: string, cleanups: Arra
     expect(pageSrc).toContain('expandSlashCommand')
     expect(pageSrc).toContain('data-content-width=')
     expect(pageSrc).toContain('data-font-style=')
-    const extrasSrc = readFileSync(join(desktopDir, 'composer-context-extras.tsx'), 'utf8')
-    expect(extrasSrc).toContain('aria-label="核算售价USD"')
-    expect(extrasSrc).toContain('aria-label="核算采购价CNY"')
-    expect(extrasSrc).toContain('aria-label="核算头程运费CNY"')
-    expect(extrasSrc).toContain('aria-label="核算箱规CM"')
   })
 
   it('Wave 16-18 (Multi-Expert Relay Stories, Outcome 5-Type Rubric & Prompt Optimizer): verifies 3 cross-border relay chains, 5-dimension outcome verification table, and /relay /outcome /optimize slash commands', () => {
@@ -317,8 +312,6 @@ export function registerPaperTigerWaves01To68(desktopDir: string, cleanups: Arra
     const pageSrc = (readFileSync(join(desktopDir, 'page.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-context-menu.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-home-content.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-sidebar-shell.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-composer.tsx'), 'utf8'))
     expect(pageSrc).toContain("trimmed.startsWith('/rules')")
     expect(pageSrc).toContain('probeAndInjectWorkspaceRules')
-    const extrasSrc = readFileSync(join(desktopDir, 'composer-context-extras.tsx'), 'utf8')
-    expect(extrasSrc).toContain('aria-label="探测并注入工作区规则"')
   })
 
   it('Wave 21 (Better Harness 5-Dimension Audit, Spec-Driven Contract, Relay Stories 01-06 & 12-Slash Command Registry): verifies evaluateBetterHarnessAudit, buildCrossBorderSpecContract, ALL_CROSS_BORDER_RELAY_STORIES, and /help /spec /harness', () => {
@@ -882,8 +875,6 @@ export function registerPaperTigerWaves01To68(desktopDir: string, cleanups: Arra
     expect(tsconfig.compilerOptions.noUnusedLocals).toBe(true)
     for (const storeFile of [
       'plans.ts',
-      'action-items.ts',
-      'matter-groups.ts',
       'matter-admin.ts',
       'artifacts.ts',
       'feedback.ts',

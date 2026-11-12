@@ -1,4 +1,4 @@
-/** Wave 141 (ADR-0429 D69): Skill SOP Briefs Catalog Part B & Builtin Site Templates. */
+/** Wave 141 (ADR-0429 D69): Skill SOP Briefs Catalog Part B. */
 export const SKILL_SOP_BRIEFS_PART_B: Readonly<Record<string, { readonly title: string; readonly summary: string; readonly sop: string }>> = {
   "image-prompt-guide": {
     "title": "图像生成指南",
@@ -506,41 +506,3 @@ export const SKILL_SOP_BRIEFS_PART_B: Readonly<Record<string, { readonly title: 
     "sop": "先编写可验证的红灯测试，再实现最小代码使测试转绿并重构。"
   }
 }
-
-export const BUILTIN_SITE_TEMPLATES = [
-  {
-    "templateId": "tpl:digital-particles",
-    "name": "数字粒子",
-    "source": "sage-builtin",
-    "version": "1.0.0",
-    "prompt": "请使用「数字粒子（企业官网）」模板，为我设计并实现一个现代科技感企业官网落地页，包含 Hero 首屏、核心价值主张、客户案例与转化 CTA。"
-  },
-  {
-    "templateId": "tpl:orbit",
-    "name": "Orbit",
-    "source": "sage-builtin",
-    "version": "1.0.0",
-    "prompt": "请使用「Orbit（SaaS 产品官网）」模板，为我生成一页高转化率的 SaaS 产品落地页，包含功能特性矩阵、交互演示区、定价方案对比与 FAQ。"
-  },
-  {
-    "templateId": "tpl:mountain-letter",
-    "name": "山间来信",
-    "source": "sage-builtin",
-    "version": "1.0.0",
-    "prompt": "请使用「山间来信（品牌故事与独立站）」模板，为我构建一个具有叙事质感的生活方式/咖啡品牌独立站首页。"
-  },
-  {
-    "templateId": "tpl:lattice",
-    "name": "Lattice",
-    "source": "sage-builtin",
-    "version": "1.0.0",
-    "prompt": "请使用「Lattice（AI 产品官网）」模板，为我设计一个展示 AI Agent 核心工作流、实时效果对比与 API 接入指南的产品官网。"
-  },
-  {
-    "templateId": "tpl:korva",
-    "name": "Korva",
-    "source": "sage-builtin",
-    "version": "1.0.0",
-    "prompt": "请使用「Korva（跨境电商产品详情页）」模板，为我打造一个高转化 DTC 跨境电商旗舰单品详情页，包含卖点视觉拆解、规格参数表、用户评价与保障徽章。"
-  }
-] as const

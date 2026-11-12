@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "sourceCommit": "eeff8967190815c7b5018f7d11b748818d487d37",
   "denominator": {
-    "expected": 76,
+    "expected": 71,
     "sourcePath": "apps/sage-shell/src/appservice/route-skeleton.ts",
     "constantPattern": "^const SAGE_.*_PATH"
   },
@@ -879,36 +879,6 @@
       ],
       "persistence": "durable draft attempt store",
       "runtimeLevel": "L4 local record plus the custodian reconciliation query",
-      "runCommand": {
-        "required": false,
-        "actual": false
-      },
-      "unsupportedOperations": [],
-      "currentAuthority": {
-        "status": "compliant",
-        "mode": "protected-effect-admission-unavailable-first"
-      },
-      "protectedAdmission": {
-        "required": true,
-        "actual": true
-      }
-    },
-    {
-      "sourceConstant": "SAGE_DRAFT_CANCEL_PATH",
-      "path": "/.sage/draft/cancel",
-      "method": "POST",
-      "classification": "protected-effect",
-      "policyProfile": "business-command",
-      "operations": [
-        "cancel-confirm"
-      ],
-      "callerBinding": "CB1",
-      "activeContext": "caller draftId is a candidate only, matched against the main-owned device draft store inside the device scope; no matter, revision or workspace authority",
-      "providers": [
-        "cancelDraftConfirm"
-      ],
-      "persistence": "durable draft attempt store",
-      "runtimeLevel": "L4 local source record",
       "runCommand": {
         "required": false,
         "actual": false
@@ -2145,106 +2115,6 @@
       }
     },
     {
-      "sourceConstant": "SAGE_ACTION_ITEMS_PATH",
-      "path": "/.sage/action-items",
-      "method": "POST",
-      "classification": "protected-effect",
-      "policyProfile": "business-command",
-      "operations": [
-        "create",
-        "update",
-        "start",
-        "complete"
-      ],
-      "callerBinding": "CB1",
-      "activeContext": "caller matterRef or action item id",
-      "providers": [
-        "createActionItem",
-        "updateActionItem",
-        "startActionItem",
-        "completeActionItem"
-      ],
-      "persistence": "run-local action-item store",
-      "runtimeLevel": "L4 local source record",
-      "runCommand": {
-        "required": false,
-        "actual": false
-      },
-      "unsupportedOperations": [],
-      "currentAuthority": {
-        "status": "compliant",
-        "mode": "protected-effect-admission-unavailable-first"
-      },
-      "protectedAdmission": {
-        "required": true,
-        "actual": true
-      }
-    },
-    {
-      "sourceConstant": "SAGE_CORRECTIONS_PATH",
-      "path": "/.sage/corrections",
-      "method": "POST",
-      "classification": "protected-effect",
-      "policyProfile": "business-command",
-      "operations": [
-        "submit"
-      ],
-      "callerBinding": "CB1",
-      "activeContext": "request matterRef is a candidate only; renderer workspaceRoot is not authority",
-      "providers": [
-        "submitCorrection"
-      ],
-      "persistence": "host correction stream",
-      "runtimeLevel": "L3 host correction seam unverified",
-      "runCommand": {
-        "required": false,
-        "actual": false
-      },
-      "protectedAdmission": {
-        "required": true,
-        "actual": true
-      },
-      "unsupportedOperations": [],
-      "currentAuthority": {
-        "status": "compliant",
-        "mode": "protected-effect-admission-unavailable-first"
-      }
-    },
-    {
-      "sourceConstant": "SAGE_PROJECTS_PATH",
-      "path": "/.sage/projects",
-      "method": "POST",
-      "classification": "protected-effect",
-      "policyProfile": "business-command",
-      "operations": [
-        "create",
-        "assign",
-        "unassign"
-      ],
-      "callerBinding": "CB1",
-      "activeContext": "caller project or matter refs",
-      "providers": [
-        "createProject",
-        "assignProject",
-        "unassignProject"
-      ],
-      "persistence": "run-local project store",
-      "runtimeLevel": "L4 local source record",
-      "runCommand": {
-        "required": false,
-        "actual": false
-      },
-      "unsupportedOperations": [],
-      "currentAuthority": {
-        "status": "compliant",
-        "mode": "protected-effect-admission-unavailable-first"
-      },
-      "protectedAdmission": {
-        "required": true,
-        "actual": true
-      }
-    },
-    {
       "sourceConstant": "SAGE_MATTER_ADMIN_PATH",
       "path": "/.sage/matter-admin",
       "method": "POST",
@@ -2265,42 +2135,6 @@
         "renameMatter"
       ],
       "persistence": "run-local matter projection and draft-store title rename",
-      "runtimeLevel": "L4 local source record",
-      "runCommand": {
-        "required": false,
-        "actual": false
-      },
-      "unsupportedOperations": [],
-      "currentAuthority": {
-        "status": "compliant",
-        "mode": "protected-effect-admission-unavailable-first"
-      },
-      "protectedAdmission": {
-        "required": true,
-        "actual": true
-      }
-    },
-    {
-      "sourceConstant": "SAGE_MATTER_GROUPS_PATH",
-      "path": "/.sage/matter-groups",
-      "method": "POST",
-      "classification": "protected-effect",
-      "policyProfile": "business-command",
-      "operations": [
-        "create",
-        "rename",
-        "remove",
-        "assign"
-      ],
-      "callerBinding": "CB1",
-      "activeContext": "caller group and matter refs",
-      "providers": [
-        "createMatterGroup",
-        "renameMatterGroup",
-        "removeMatterGroup",
-        "assignMatterGroup"
-      ],
-      "persistence": "run-local matter-group store",
       "runtimeLevel": "L4 local source record",
       "runCommand": {
         "required": false,

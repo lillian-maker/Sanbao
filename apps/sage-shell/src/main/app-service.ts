@@ -9,7 +9,7 @@ import type { SageMatterViewState } from '../product/view-state.js'
 import { createSageFixtureViewState, parseSageFixtureStage } from '../product/view-state.js'
 import { createUnavailableFirstService, PRODUCTION_FAIL_CLOSED_PORTS } from '../appservice/composition.js'
 import { serviceJson } from '../appservice/errors.js'
-import type { ModelConfigStatus, ServiceProviders, WorkspaceAdoptOutcome, WorkspaceListStatus, WorkspaceMutationOutcome, WorkspaceMutationRequest, FileCandidateStatus, FileReferenceOutcome, FileReferenceRecord, FileReferenceUse, ReadoutProvider, DraftCallerScope, DraftConversionRequest, DraftStatus, MatterLinkState, PreferencesStatus, SessionChannelStatus, SessionControlOutcome, SessionSendOutcome, SessionAttemptStatus, QueueItemOutcome, SessionHistoryStatus, ClarificationStatus, ClarificationAnswerOutcome, SessionAnchorsStatus, SessionAnchorListOutcome, SessionAnchorLocateOutcome, SessionEditsStatus, SessionEditSaveOutcome, SessionEditResendOutcome, SessionEditVerifyOutcome, InputSelectionsStatus, InputSelectionOutcome, SessionPlanModeStatus, PlanModeSwitchReceipt, SiteTemplatesStatus, ApprovalStatus, ApprovalAnswerOutcome, ApprovalWithdrawOutcome, ModelQueueStatus, TerminalStatus, TerminalReadOutcome, FeedbackStatus, FeedbackReceiptView, SessionRunDetailOutcome, SessionRunListOutcome, SettingsFamilies, SettingsLeaf, SettingsStatus, EditDraftStatus, EditDraftUpdateOutcome, EditDraftDiffOutcome, EditDraftPrepareWritebackOutcome, EditDraftWritebackOutcome, ActionItemsStatus, ExtensionsEntries, ExtensionsStoreStatus, ActionItemOutcome, CorrectionOutcome, ProjectsStatus, ProjectOutcome, MatterAdminStatus, MatterAdminOutcome, MatterBatchResult, MatterRenameResult, MatterGroupsStatus, MatterGroupsOutcome, RunMonitorView, RunLogOutcome, PlansStatus, PlanOutcome, PlanStepOutcome, PlanStepExecuteOutcome, AttachmentStatus, AttachmentPickOutcome, AttachmentUploadOutcome, AttachmentControlOutcome, ArtifactStatus, ArtifactObserveOutcome, ArtifactOpenOutcome, ArtifactCloseOutcome, ArtifactFullscreenOutcome, ArtifactWindowOutcome, ExternalLinkOutcome, SearchOutcome, MatterListState, SideChatsStatus, SideChatCreateOutcome, SideChatSendOutcome, SideChatReadOutcome, SideChatReturnOutcome, ToolResultsStatus, SettingsWriteRequest, ProjectionReadCandidate, ProjectionReadRouteRunner, LocalSystemBootstrapState } from '../appservice/contracts.js'
+import type { ModelConfigStatus, ServiceProviders, WorkspaceAdoptOutcome, WorkspaceListStatus, WorkspaceMutationOutcome, WorkspaceMutationRequest, FileCandidateStatus, FileReferenceOutcome, FileReferenceRecord, FileReferenceUse, ReadoutProvider, DraftCallerScope, DraftConversionRequest, DraftStatus, MatterLinkState, PreferencesStatus, SessionChannelStatus, SessionControlOutcome, SessionSendOutcome, SessionAttemptStatus, QueueItemOutcome, SessionHistoryStatus, ClarificationStatus, ClarificationAnswerOutcome, SessionAnchorsStatus, SessionAnchorListOutcome, SessionAnchorLocateOutcome, SessionEditsStatus, SessionEditSaveOutcome, SessionEditResendOutcome, SessionEditVerifyOutcome, InputSelectionsStatus, InputSelectionOutcome, SessionPlanModeStatus, PlanModeSwitchReceipt, ApprovalStatus, ApprovalAnswerOutcome, ApprovalWithdrawOutcome, ModelQueueStatus, TerminalStatus, TerminalReadOutcome, FeedbackStatus, FeedbackReceiptView, SessionRunDetailOutcome, SessionRunListOutcome, SettingsFamilies, SettingsLeaf, SettingsStatus, EditDraftStatus, EditDraftUpdateOutcome, EditDraftDiffOutcome, EditDraftPrepareWritebackOutcome, EditDraftWritebackOutcome, ExtensionsEntries, ExtensionsStoreStatus, MatterAdminStatus, MatterAdminOutcome, MatterBatchResult, MatterRenameResult, RunMonitorView, RunLogOutcome, PlansStatus, PlanOutcome, PlanStepOutcome, PlanStepExecuteOutcome, AttachmentStatus, AttachmentPickOutcome, AttachmentUploadOutcome, AttachmentControlOutcome, ArtifactStatus, ArtifactObserveOutcome, ArtifactOpenOutcome, ArtifactCloseOutcome, ArtifactFullscreenOutcome, ArtifactWindowOutcome, ExternalLinkOutcome, SearchOutcome, MatterListState, SideChatsStatus, SideChatCreateOutcome, SideChatSendOutcome, SideChatReadOutcome, SideChatReturnOutcome, ToolResultsStatus, SettingsWriteRequest, ProjectionReadCandidate, ProjectionReadRouteRunner, LocalSystemBootstrapState } from '../appservice/contracts.js'
 import type { ArtifactDiff, ArtifactVersionList, CredentialOutcome, DevicePreferencesState, DiagnosticBundle, EditDraftCreatePreparation, ModelConfigOutcome, PlaybookListStatus, PlaybookOutcome, PlaybookRunRecord, PreparedEditDraftResponse, ProjectionReadValue } from '../appservice/contracts.js'
 import { admitDeviceAggregateRead, admitProjectionRead } from '../appservice/projection-read-admission.js'
 import type { ProjectionReadIdentityFailureCode, ProjectionReadOperation, ProjectionReadScope } from '../appservice/projection-read-admission.js'
@@ -33,7 +33,6 @@ import {
 import type { MatterGovernanceAdmissionPorts } from '../appservice/matter-governance-admission.js'
 import { createDraftCustodyDispatchPort } from './draft-custody-dispatch.js'
 import { createMatterAdminDispatchPort } from './matter-admin-dispatch.js'
-import { createMatterGroupsDispatchPort } from './matter-groups-dispatch.js'
 import { createMatterLinkAdmission, type MatterLinkAdmissionPorts } from './matter-link-admission.js'
 import { sessionCoreIdentityFacts } from './session-core-identity.js'
 import { assembleSessionCoreAuthorizationRequest } from './authorization-assembly.js'
@@ -296,7 +295,6 @@ export interface SageAppServiceOptions {
   readonly sessionPlanMode?: () => Promise<SessionPlanModeStatus>
   readonly sessionPlanModeSwitch?: (request: { readonly active: boolean }, admittedMatterRef?: string) => Promise<PlanModeSwitchReceipt>
   /** Ticket 040: the read-only site starting-template catalog (no write face exists at all). */
-  readonly siteTemplates?: () => Promise<SiteTemplatesStatus>
   /** Ticket 041: the approval waits — the live read plus the answer/withdraw writes. */
   readonly sessionApprovals?: () => Promise<ApprovalStatus>
   /** Ticket 042: the model-queue verdict (a pure read; retries never re-submitted here). */
@@ -324,7 +322,6 @@ export interface SageAppServiceOptions {
   readonly draftMarkDispatched?: (request: { readonly draftId: string, readonly correlation: string }) => boolean
   readonly draftNoteAttempt?: (request: { readonly draftId: string, readonly correlation: string, readonly state: 'unknown' | 'failed' }) => void
   readonly draftNoteMatchingAttempt?: (request: { readonly draftId: string, readonly correlation: string, readonly state: 'failed' }) => boolean
-  readonly draftCancelAttempt?: (request: { readonly draftId: string }) => DraftStatus | undefined
   readonly reconcileDraftCreation?: (request: { readonly draftId: string, readonly correlation: string }) =>
     | { readonly state: 'settled', readonly matterRef: string }
     | { readonly state: 'unknown', readonly code: string }
@@ -349,26 +346,11 @@ export interface SageAppServiceOptions {
   readonly editDraftWriteback?: (request: { readonly draftId: string, readonly confirmationId?: string, readonly matterRef?: string }) => Promise<EditDraftWritebackOutcome>
   readonly editDraftScope?: (draftId: string) => { readonly matterRef: string, readonly workspaceRoot: string } | undefined
   readonly sideChatScope?: (sideChatId: string) => { readonly matterRef: string } | undefined
-  readonly actionItems?: () => ActionItemsStatus
-  readonly actionItemCreate?: (request: { readonly matterRef: string, readonly title: string, readonly note?: string }) => ActionItemOutcome
-  readonly actionItemUpdate?: (request: { readonly actionId: string, readonly title?: string, readonly note?: string }) => ActionItemOutcome
-  readonly actionItemStart?: (request: { readonly actionId: string }) => ActionItemOutcome
-  readonly actionItemComplete?: (request: { readonly actionId: string }) => ActionItemOutcome
-  readonly correctionCreate?: (request: { readonly matterRef: string, readonly originalText: string, readonly originalAt?: string, readonly text: string }) => Promise<CorrectionOutcome>
-  readonly projects?: () => ProjectsStatus
-  readonly projectCreate?: (request: { readonly name: string }) => ProjectOutcome
-  readonly projectAssign?: (request: { readonly matterRef: string, readonly projectRef: string }) => ProjectOutcome
-  readonly projectUnassign?: (request: { readonly matterRef: string }) => ProjectOutcome
   readonly matterAdmin?: () => MatterAdminStatus
   readonly matterAdminArchive?: (request: { readonly matterRef: string, readonly ground: 'completed' | 'stopped' }) => MatterAdminOutcome
   readonly matterAdminRestore?: (request: { readonly matterRef: string }) => MatterAdminOutcome
   readonly matterAdminBatch?: (request: { readonly operation: 'archive' | 'restore', readonly targets: readonly string[], readonly ground?: 'completed' | 'stopped' }) => MatterBatchResult
   readonly matterAdminRename?: (request: { readonly matterRef: string, readonly title: string }) => MatterRenameResult
-  readonly matterGroups?: () => MatterGroupsStatus
-  readonly matterGroupsCreate?: (request: { readonly name: string, readonly targets?: readonly string[] }) => MatterGroupsOutcome
-  readonly matterGroupsRename?: (request: { readonly groupId: string, readonly name: string }) => MatterGroupsOutcome
-  readonly matterGroupsRemove?: (request: { readonly groupId: string }) => MatterGroupsOutcome
-  readonly matterGroupsAssign?: (request: { readonly groupId: string, readonly operation: 'add' | 'remove', readonly targets: readonly string[] }) => MatterGroupsOutcome
   readonly runMonitor?: () => Promise<RunMonitorView>
   readonly runLogRead?: (request: { readonly workspaceRoot: string, readonly path: string, readonly fromLine?: number, readonly expectVersion?: string, readonly expectBytes?: number }) => Promise<RunLogOutcome>
   readonly artifactWindowOpen?: () => Promise<ArtifactWindowOutcome>
@@ -402,7 +384,7 @@ export interface SageAppServiceOptions {
 
 type SageAppServiceOptionsDraftUpdate = (request: {
   readonly draftId: string
-  readonly fields?: { readonly goal?: string, readonly deliverable?: string, readonly responsibility?: string, readonly projectRef?: string }
+  readonly fields?: { readonly goal?: string, readonly deliverable?: string, readonly responsibility?: string }
   readonly clarification?: string
   readonly selectedEntryIds?: readonly string[]
 }) => DraftStatus | undefined
@@ -1635,26 +1617,10 @@ function createSessionCoreProtectedEffectPorts(
             readIdentitySession: readIdentitySessionClosure,
             readFrame: readFrameClosure,
           })
-      const groups = options.matterGroupsCreate === undefined
-        || options.matterGroupsRename === undefined
-        || options.matterGroupsRemove === undefined
-        || options.matterGroupsAssign === undefined
-        ? undefined
-        : createMatterGroupsDispatchPort({
-            create: options.matterGroupsCreate,
-            rename: options.matterGroupsRename,
-            remove: options.matterGroupsRemove,
-            membership: options.matterGroupsAssign,
-            readContext: readContextClosure,
-            readIdentitySession: readIdentitySessionClosure,
-            readFrame: readFrameClosure,
-          })
-      if (admin === undefined && groups === undefined) return {}
+      if (admin === undefined) return {}
       return {
         dispatch: (request: Parameters<NonNullable<MatterGovernanceAdmissionPorts['dispatch']>>[0]) => {
-          const port = request.intent.operation.startsWith('matter.groups.') ? groups : admin
-          if (port === undefined) return Promise.resolve({ state: 'not-dispatched' as const })
-          return port(request)
+          return admin(request)
         },
       }
     })(),
@@ -1673,7 +1639,6 @@ function createSessionCoreProtectedEffectPorts(
     ...(identityPolicyPort === undefined ? {} : { resolveIdentityPolicy: (request) => identityPolicyPort(request as never) }),
     ...(options.draftCreate === undefined
       || options.draftUpdate === undefined
-      || options.draftCancelAttempt === undefined
       || options.reconcileDraftCreation === undefined
       || options.draftSettleAttempt === undefined
       || options.draftNoteMatchingAttempt === undefined
@@ -1682,7 +1647,6 @@ function createSessionCoreProtectedEffectPorts(
           dispatch: createDraftCustodyDispatchPort({
             create: options.draftCreate,
             update: options.draftUpdate,
-            cancel: options.draftCancelAttempt,
             reconcile: async ({ draftId, correlation }) => options.reconcileDraftCreation?.({ draftId, correlation }),
             readAttemptCorrelation,
             commitConversion: options.draftSettleAttempt,
@@ -1797,7 +1761,6 @@ export function createSageAppServiceProviders(options: SageAppServiceOptions): S
     ...(options.fileReferences === undefined ? {} : { fileReferences: options.fileReferences }),
     ...(options.artifactScope === undefined ? {} : { artifactScope: options.artifactScope }),
     ...(options.readout === undefined ? {} : { readout: options.readout }),
-    ...(options.draftList === undefined ? {} : { draftList: options.draftList }),
     ...(options.draftCreate === undefined ? {} : { draftCreate: options.draftCreate }),
     ...(options.draftUpdate === undefined ? {} : { draftUpdate: options.draftUpdate }),
     ...(options.draftPrepareConversion === undefined ? {} : { draftPrepareConversion: options.draftPrepareConversion }),
@@ -1835,7 +1798,6 @@ export function createSageAppServiceProviders(options: SageAppServiceOptions): S
     ...(options.inputSelectionsClear === undefined ? {} : { inputSelectionsClear: options.inputSelectionsClear }),
     ...(options.sessionPlanMode === undefined ? {} : { sessionPlanMode: options.sessionPlanMode }),
     ...(options.sessionPlanModeSwitch === undefined ? {} : { sessionPlanModeSwitch: options.sessionPlanModeSwitch }),
-    ...(options.siteTemplates === undefined ? {} : { siteTemplates: options.siteTemplates }),
     ...(options.sessionApprovals === undefined ? {} : { sessionApprovals: options.sessionApprovals }),
     ...(options.modelQueue === undefined ? {} : { modelQueue: options.modelQueue }),
     ...(options.terminal === undefined ? {} : { terminal: options.terminal }),
@@ -1849,7 +1811,6 @@ export function createSageAppServiceProviders(options: SageAppServiceOptions): S
     ...(options.draftMarkDispatched === undefined ? {} : { draftMarkDispatched: options.draftMarkDispatched }),
     ...(options.draftNoteAttempt === undefined ? {} : { draftNoteAttempt: options.draftNoteAttempt }),
     ...(options.draftNoteMatchingAttempt === undefined ? {} : { draftNoteMatchingAttempt: options.draftNoteMatchingAttempt }),
-    ...(options.draftCancelAttempt === undefined ? {} : { draftCancelAttempt: options.draftCancelAttempt }),
     ...(options.reconcileDraftCreation === undefined ? {} : { reconcileDraftCreation: options.reconcileDraftCreation }),
     ...(options.matterLinks === undefined ? {} : { matterLinks: options.matterLinks }),
     ...(options.matterLinkAdmission === undefined || options.authority === undefined
@@ -1890,26 +1851,11 @@ export function createSageAppServiceProviders(options: SageAppServiceOptions): S
     ...(options.editDraftPrepareWriteback === undefined ? {} : { editDraftPrepareWriteback: options.editDraftPrepareWriteback }),
     ...(options.editDraftWriteback === undefined ? {} : { editDraftWriteback: options.editDraftWriteback }),
     ...(options.editDraftScope === undefined ? {} : { editDraftScope: options.editDraftScope }),
-    ...(options.actionItems === undefined ? {} : { actionItems: options.actionItems }),
-    ...(options.actionItemCreate === undefined ? {} : { actionItemCreate: options.actionItemCreate }),
-    ...(options.actionItemUpdate === undefined ? {} : { actionItemUpdate: options.actionItemUpdate }),
-    ...(options.actionItemStart === undefined ? {} : { actionItemStart: options.actionItemStart }),
-    ...(options.actionItemComplete === undefined ? {} : { actionItemComplete: options.actionItemComplete }),
-    ...(options.correctionCreate === undefined ? {} : { correctionCreate: options.correctionCreate }),
-    ...(options.projects === undefined ? {} : { projects: options.projects }),
-    ...(options.projectCreate === undefined ? {} : { projectCreate: options.projectCreate }),
-    ...(options.projectAssign === undefined ? {} : { projectAssign: options.projectAssign }),
-    ...(options.projectUnassign === undefined ? {} : { projectUnassign: options.projectUnassign }),
     ...(options.matterAdmin === undefined ? {} : { matterAdmin: options.matterAdmin }),
     ...(options.matterAdminArchive === undefined ? {} : { matterAdminArchive: options.matterAdminArchive }),
     ...(options.matterAdminRestore === undefined ? {} : { matterAdminRestore: options.matterAdminRestore }),
     ...(options.matterAdminBatch === undefined ? {} : { matterAdminBatch: options.matterAdminBatch }),
     ...(options.matterAdminRename === undefined ? {} : { matterAdminRename: options.matterAdminRename }),
-    ...(options.matterGroups === undefined ? {} : { matterGroups: options.matterGroups }),
-    ...(options.matterGroupsCreate === undefined ? {} : { matterGroupsCreate: options.matterGroupsCreate }),
-    ...(options.matterGroupsRename === undefined ? {} : { matterGroupsRename: options.matterGroupsRename }),
-    ...(options.matterGroupsRemove === undefined ? {} : { matterGroupsRemove: options.matterGroupsRemove }),
-    ...(options.matterGroupsAssign === undefined ? {} : { matterGroupsAssign: options.matterGroupsAssign }),
     ...(options.runMonitor === undefined ? {} : { runMonitor: options.runMonitor }),
     ...(options.runLogRead === undefined ? {} : { runLogRead: options.runLogRead }),
     ...(options.plans === undefined ? {} : { plans: options.plans }),

@@ -12,7 +12,7 @@ export function toDraftStatus(gate: DraftGate): DraftStatus {
         ...(gate.state === 'unreadable' ? { code: gate.code } : {}),
         drafts: gate.drafts.map((draft) => ({
           draftId: draft.draftId,
-          fields: draft.fields,
+          fields: { goal: draft.fields.goal, deliverable: draft.fields.deliverable, responsibility: draft.fields.responsibility },
           clarification: draft.clarification,
           history: draft.history,
           status: draft.status,

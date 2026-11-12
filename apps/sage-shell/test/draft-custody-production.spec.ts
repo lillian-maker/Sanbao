@@ -17,14 +17,14 @@ import type { FramePolicyState } from '../src/main/frame-policy.js'
 const NOW = '2026-10-02T12:00:00.000Z'
 const CALLER = 'caller:draft-production'
 const SESSION_REF = 'session:draft-production'
-const OPERATIONS = ['draft.create', 'draft.update', 'draft.cancel', 'draft.reconcile'] as const
+const OPERATIONS = ['draft.create', 'draft.update', 'draft.reconcile'] as const
 
 type DraftOperation = typeof OPERATIONS[number]
 type ReconcileAnswer =
   | { readonly state: 'settled', readonly matterRef: string }
   | { readonly state: 'failed', readonly code: string }
   | { readonly state: 'unknown', readonly code: string }
-type MissingProvider = 'create' | 'update' | 'cancel' | 'reconcile' | 'commit' | 'note'
+type MissingProvider = 'create' | 'update' | 'reconcile' | 'commit' | 'note'
 
 const SESSION: VaultSession = {
   accessToken: 'fixture-access-token',
@@ -195,10 +195,6 @@ async function harness(options: {
       }, true)
       return gate === undefined ? undefined : gateToStatus(gate)
     }),
-    cancel: vi.fn((request: { readonly draftId: string }) => {
-      const record = store.cancelAttempt(request.draftId)
-      return record === undefined ? undefined : gateToStatus({ state: 'ready', drafts: [record] })
-    }),
     reconcile: vi.fn(async (request: { readonly draftId: string, readonly correlation: string }) =>
       options.reconcileAnswer?.(request) ?? { state: 'settled' as const, matterRef: 'matter:fixture-reconciled' }),
     commit: vi.fn((request: { readonly draftId: string, readonly correlation: string, readonly matterRef: string }) =>
@@ -210,7 +206,6 @@ async function harness(options: {
   const wiring: Record<string, unknown> = { draftList }
   if (options.missingProvider !== 'create') wiring.draftCreate = raw.create
   if (options.missingProvider !== 'update') wiring.draftUpdate = raw.update
-  if (options.missingProvider !== 'cancel') wiring.draftCancelAttempt = raw.cancel
   if (options.missingProvider !== 'reconcile') wiring.reconcileDraftCreation = raw.reconcile
   if (options.missingProvider !== 'commit') wiring.draftSettleAttempt = raw.commit
   if (options.missingProvider !== 'note') wiring.draftNoteMatchingAttempt = raw.note
@@ -338,7 +333,6 @@ function draftIdFrom(h: Harness): string {
 function expectNoMutationCalls(h: Harness): void {
   expect(h.raw.create).not.toHaveBeenCalled()
   expect(h.raw.update).not.toHaveBeenCalled()
-  expect(h.raw.cancel).not.toHaveBeenCalled()
   expect(h.raw.reconcile).not.toHaveBeenCalled()
   expect(h.raw.commit).not.toHaveBeenCalled()
   expect(h.raw.note).not.toHaveBeenCalled()
@@ -347,16 +341,15 @@ function expectNoMutationCalls(h: Harness): void {
 async function requestForOperation(h: Harness, operation: DraftOperation) {
   if (operation === 'draft.create') return post(h, '/.sage/draft/create', { rawInput: '创建一个设备草案' })
   const draftId = draftIdFrom(h)
-  if (operation === 'draft.cancel' || operation === 'draft.reconcile') h.store.beginAttempt(draftId, `attempt:${operation}`)
+  if (operation === 'draft.reconcile') h.store.beginAttempt(draftId, `attempt:${operation}`)
   if (operation === 'draft.update') {
     return post(h, '/.sage/draft/update', { draftId, fields: { goal: '更新后的目标' } })
   }
-  if (operation === 'draft.cancel') return post(h, '/.sage/draft/cancel', { draftId })
   return post(h, '/.sage/draft/reconcile', { draftId })
 }
 
 describe('production draft custody without an active matter context', () => {
-  it('authorizes create, update, cancel and reconcile through the real main assembly', async () => {
+  it('authorizes create, update and reconcile through the real main assembly', async () => {
     const h = await harness()
     expect((h.providers as unknown as { draftCreate?: unknown })).toBeDefined()
 
@@ -370,11 +363,6 @@ describe('production draft custody without an active matter context', () => {
     })
     expect(updated.body).toMatchObject({ state: 'unlocked', drafts: [{ draftId, complete: true }] })
     expect(h.raw.update).toHaveBeenCalledTimes(1)
-
-    expect(h.store.beginAttempt(draftId, 'attempt:cancel')).toBeDefined()
-    const canceled = await post(h, '/.sage/draft/cancel', { draftId })
-    expect(canceled.body).toMatchObject({ state: 'unlocked', drafts: [{ draftId, attempt: null }] })
-    expect(h.raw.cancel).toHaveBeenCalledTimes(1)
 
     expect(h.store.beginAttempt(draftId, 'attempt:reconcile')).toBeDefined()
     const reconciled = await post(h, '/.sage/draft/reconcile', { draftId })
@@ -425,15 +413,13 @@ describe('production draft custody without an active matter context', () => {
     expectNoMutationCalls(h)
   })
 
-  it.each(['create', 'update', 'cancel', 'reconcile', 'commit', 'note'] as const)('fails closed when the %s raw provider is missing', async (missingProvider) => {
+  it.each(['create', 'update', 'reconcile', 'commit', 'note'] as const)('fails closed when the %s raw provider is missing', async (missingProvider) => {
     const h = await harness({ missingProvider })
     const operation: DraftOperation = missingProvider === 'create'
       ? 'draft.create'
       : missingProvider === 'update'
         ? 'draft.update'
-        : missingProvider === 'cancel'
-          ? 'draft.cancel'
-          : 'draft.reconcile'
+        : 'draft.reconcile'
     const result = await requestForOperation(h, operation)
     expect(result.body).toMatchObject(operation === 'draft.reconcile'
       ? { state: 'unknown' }
@@ -622,7 +608,7 @@ describe('production draft custody without an active matter context', () => {
 
     const resultPromise = post(h, '/.sage/draft/reconcile', { draftId })
     await vi.waitFor(() => expect(h.raw.reconcile).toHaveBeenCalledWith({ draftId, correlation: 'attempt:A' }))
-    h.store.cancelAttempt(draftId)
+    h.store.noteAttempt(draftId, 'attempt:A', 'failed')
     h.store.beginAttempt(draftId, 'attempt:B')
     pending.resolve(verdict === 'settled'
       ? { state: 'settled', matterRef: 'matter:A' }
@@ -637,7 +623,7 @@ describe('production draft custody without an active matter context', () => {
     })
   })
 
-  it.each(['draft.create', 'draft.update', 'draft.cancel'] as const)('refuses %s when its grant is revoked after admission', async (operation) => {
+  it.each(['draft.create', 'draft.update'] as const)('refuses %s when its grant is revoked after admission', async (operation) => {
     const h = await harness({
       onFrameRead: (count, policyPath) => {
         if (count === 2) {
@@ -648,12 +634,9 @@ describe('production draft custody without an active matter context', () => {
       },
     })
     const draftId = operation === 'draft.create' ? undefined : draftIdFrom(h)
-    if (operation === 'draft.cancel') h.store.beginAttempt(draftId!, 'attempt:cancel')
     const result = operation === 'draft.create'
       ? await post(h, '/.sage/draft/create', { rawInput: '不得写入的输入' })
-      : operation === 'draft.update'
-        ? await post(h, '/.sage/draft/update', { draftId, fields: { goal: '不得改写' } })
-        : await post(h, '/.sage/draft/cancel', { draftId })
+      : await post(h, '/.sage/draft/update', { draftId, fields: { goal: '不得改写' } })
     expect(result.body).toMatchObject({ state: 'unavailable', drafts: [] })
     expectNoMutationCalls(h)
   })

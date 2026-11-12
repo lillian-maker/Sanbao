@@ -111,12 +111,9 @@ describe('the matter-admin routes (ticket 029)', () => {
     const after = await h.readState()
 
     // The archived matter still holds every fact and receipt — only its list membership moved.
-    for (const slot of ['draft', 'matterLinks', 'readout', 'sessionChannel', 'projects', 'actionItems', 'editDrafts']) {
+    for (const slot of ['matterLinks', 'readout', 'sessionChannel', 'editDrafts']) {
       expect(JSON.stringify(after[slot]), slot).toBe(JSON.stringify(before[slot]))
     }
-    const draft = after.draft as { drafts: Array<{ status: string, matterRef: string | null }> }
-    expect(draft.drafts[0]?.status).toBe('converted')
-    expect(draft.drafts[0]?.matterRef).toBe('receipt:42')
     expect((after.matterList as { items: Array<{ lifecycle: string, matterRef: string | null }> }).items[0]).toMatchObject({ lifecycle: 'archived', matterRef: 'receipt:42' })
     // The archive never says "stopped run" or "hidden": its own slot carries only archive facts.
     const admin = after.matterAdmin as { entries: unknown, trail: unknown }
@@ -127,7 +124,7 @@ describe('the matter-admin routes (ticket 029)', () => {
     expect(restored).toMatchObject({ state: 'ok' })
     const back = await h.readState()
     expect((back.matterList as { items: Array<{ lifecycle: string }> }).items[0]?.lifecycle).toBe('active')
-    for (const slot of ['draft', 'matterLinks', 'readout', 'sessionChannel', 'projects', 'actionItems', 'editDrafts']) {
+    for (const slot of ['matterLinks', 'readout', 'sessionChannel', 'editDrafts']) {
       expect(JSON.stringify(back[slot]), slot).toBe(JSON.stringify(before[slot]))
     }
   })

@@ -83,18 +83,18 @@ describe('the responsibility value never feeds a permission judgement (ticket 00
       }),
       commandPorts: ports,
     })
-    const before = await (await service.readState()).json() as { service: { auth: unknown, reason: string, command: unknown }, draft: unknown }
-    expect(await (await service.updateDraft({ draftId: 'draft-1', fields: { responsibility: '张三（代填）' } })).json()).toMatchObject({ state: 'unlocked' })
+    const before = await (await service.readState()).json() as { service: { auth: unknown, reason: string, command: unknown } }
+    const updated = await (await service.updateDraft({ draftId: 'draft-1', fields: { responsibility: '张三（代填）' } })).json() as { drafts: Array<{ fields: { responsibility: string } }> }
+    expect(updated.drafts[0]?.fields.responsibility).toBe('张三（代填）')
     // 恰好一路调用；命令/授权管线（权限判定的必经之路）零调用。
     expect(updates).toEqual([{ draftId: 'draft-1', fields: { responsibility: '张三（代填）' } }])
     for (const [key, spy] of Object.entries(commandSpies)) {
       expect(spy, key).not.toHaveBeenCalled()
     }
     // 身份投影与最近命令读数逐字节不变：改责任值不改变任何权限判定。
-    const after = await (await service.readState()).json() as { service: { auth: unknown, reason: string, command: unknown }, draft: { drafts: Array<{ fields: { responsibility: string } }> } }
+    const after = await (await service.readState()).json() as { service: { auth: unknown, reason: string, command: unknown } }
     expect(after.service.auth).toEqual(before.service.auth)
     expect(after.service.reason).toBe(before.service.reason)
     expect(after.service.command).toEqual(before.service.command)
-    expect(after.draft.drafts[0]?.fields.responsibility).toBe('张三（代填）')
   })
 })

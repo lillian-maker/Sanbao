@@ -1,8 +1,8 @@
 /** @vitest-environment jsdom */
-/** W5 O02 (QDR.O02.skills.menu.open / plugins.menu.open / goal.mode.active / plan.mode.active /
- *  sites.templates.open): the composer context menu's five real states. Positive and negative
- *  controls drive <DesktopPage /> over a stubbed GET /.sage/state so the inputSelections and
- *  siteTemplates projections are consumed through the real classifyDesktopState chain. */
+/** W5 O02 (QDR.O02.skills.menu.open / plugins.menu.open / goal.mode.active / plan.mode.active):
+ *  the composer context menu's real states. Positive and negative controls drive <DesktopPage />
+ *  over a stubbed GET /.sage/state so the inputSelections and sessionPlanMode projections are
+ *  consumed through the real classifyDesktopState chain. ADR-0474 retired the 站点 item. */
 import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -32,14 +32,8 @@ const READ_SELECTIONS = {
   state: 'read', skills: SKILLS, skillsNote: null,
   plugins: PLUGINS, pluginsNote: null, selected: [], code: null, at: '2026-10-25T00:00:00.000Z',
 }
-const CATALOG_READ = {
-  state: 'read', reason: null,
-  entries: [{ templateId: 'tpl:orbit', name: 'Orbit', source: 'builtin', version: '1.0.0', prompt: '做一页 Orbit 风格的落地页' }],
-}
-
 const statePayload = (extras: {
   readonly inputSelections?: unknown
-  readonly siteTemplates?: unknown
   readonly sessionPlanMode?: unknown
 } = {}) => ({ ...desktopSessionPayload(), ...extras })
 
@@ -67,7 +61,7 @@ const menu = (container: HTMLElement, label: string): HTMLElement => {
   expect(node, `menu ${label}`).not.toBeNull()
   return node!
 }
-/** Queries are scoped to the open menu: the sidebar nav also carries aria-label="站点". */
+/** Queries are scoped to the open menu so nav chrome never satisfies a control lookup. */
 const menuControl = (scope: HTMLElement, label: string): HTMLButtonElement => {
   const button = scope.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)
   expect(button, `control ${label}`).not.toBeNull()
@@ -95,16 +89,14 @@ beforeEach(() => { vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true) })
 afterEach(() => { cleanups.splice(0).reverse().forEach((dispose) => dispose()); vi.unstubAllGlobals() })
 
 describe('classifyDesktopState parses the three W5 O02 slots', () => {
-  it('carries inputSelections, sessionPlanMode and siteTemplates when they validate', () => {
+  it('carries inputSelections and sessionPlanMode when they validate', () => {
     const read: DesktopRead = classifyDesktopState(statePayload({
       inputSelections: READ_SELECTIONS,
-      siteTemplates: CATALOG_READ,
       sessionPlanMode: { state: 'read', reason: null, active: false, pending: false },
     }))
     expect(read.kind).toBe('read')
     if (read.kind !== 'read') return
     expect(read.inputSelections).toEqual(READ_SELECTIONS)
-    expect(read.siteTemplates).toEqual(CATALOG_READ)
     expect(read.sessionPlanMode).toEqual({ state: 'read', reason: null, active: false, pending: false })
   })
 
@@ -113,25 +105,22 @@ describe('classifyDesktopState parses the three W5 O02 slots', () => {
     expect(legacy.kind).toBe('read')
     if (legacy.kind !== 'read') return
     expect(legacy.inputSelections).toBeUndefined()
-    expect(legacy.siteTemplates).toBeUndefined()
     expect(legacy.sessionPlanMode).toBeUndefined()
 
     const malformed = classifyDesktopState(statePayload({
       inputSelections: { ...READ_SELECTIONS, skills: [{ name: 7 }] },
-      siteTemplates: { state: 'unavailable', reason: '', entries: [] },
       sessionPlanMode: { state: 'read', reason: 'x', active: true, pending: false },
     }))
     expect(malformed.kind).toBe('read')
     if (malformed.kind !== 'read') return
     expect(malformed.inputSelections).toBeUndefined()
-    expect(malformed.siteTemplates).toBeUndefined()
     expect(malformed.sessionPlanMode).toBeUndefined()
   })
 })
 
 describe('QDR.O02.skills.menu.open', () => {
   it('opens the submenu with a focused search and the real skill projection over GET /.sage/state', async () => {
-    const container = await mountOverFetch(statePayload({ inputSelections: READ_SELECTIONS, siteTemplates: { state: 'unavailable', reason: 'site-templates-provider-unavailable', entries: [] } }))
+    const container = await mountOverFetch(statePayload({ inputSelections: READ_SELECTIONS }))
     const root = await openContextMenu(container)
     await click(menuControl(root, '技能'))
     const skills = menu(container, '技能选择')
@@ -350,69 +339,5 @@ describe('QDR.O02.goal.mode.active and QDR.O02.plan.mode.active', () => {
     expect(unavailChip?.getAttribute('data-plan-mode-state')).toBe('unavailable')
     expect(unavailChip?.textContent).toContain('plan-mode-provider-unavailable')
     expect(unavailChip?.textContent).not.toContain('已同步')
-  })
-})
-
-describe('QDR.O02.sites.templates.open', () => {
-  it('opens the panel with the observed six tabs and the site chip, and focuses the input', async () => {
-    const container = await mountOverFetch(statePayload())
-    const input = container.querySelector<HTMLTextAreaElement>('textarea[aria-label="任务输入"]')!
-    const root = await openContextMenu(container)
-    await click(menuControl(root, '站点'))
-    expect(container.querySelector('[role="menu"]')).toBeNull()
-    expect(document.activeElement).toBe(input)
-    expect(container.querySelector('section[aria-label="站点起步模板"]')).not.toBeNull()
-    expect(container.textContent).toContain('站点起步模板')
-    const tabs = Array.from(container.querySelectorAll<HTMLButtonElement>('[role="tablist"][aria-label="站点模板分类"] [role="tab"]'))
-    expect(tabs.map((tab) => tab.textContent)).toEqual(['落地页', '作品集', '博客与内容', '数据看板', '内部工具', '其他'])
-    expect(tabs[0]?.getAttribute('aria-selected')).toBe('true')
-    expect(container.textContent).toContain('数字粒子')
-    expect(control(container, '展开站点模板')).not.toBeNull()
-    expect(control(container, '移除站点')).not.toBeNull()
-  })
-
-  it('collapses to the chip, reopens from the chip, and removes both on 移除站点', async () => {
-    const container = await mountOverFetch(statePayload())
-    const root = await openContextMenu(container)
-    await click(menuControl(root, '站点'))
-    await click(control(container, '收起模板'))
-    expect(container.querySelector('section[aria-label="站点起步模板"]')).toBeNull()
-    // Collapsing keeps the chip; the chip reopens the panel.
-    const expand = control(container, '展开站点模板')
-    expect(expand.getAttribute('aria-expanded')).toBe('false')
-    await click(expand)
-    expect(container.querySelector('section[aria-label="站点起步模板"]')).not.toBeNull()
-    expect(expand.getAttribute('aria-expanded')).toBe('true')
-    // Escape inside the panel is the prototype's collapse path; the chip stays.
-    await press(container.querySelector('section[aria-label="站点起步模板"]')!, 'Escape')
-    expect(container.querySelector('section[aria-label="站点起步模板"]')).toBeNull()
-    expect(control(container, '展开站点模板')).not.toBeNull()
-    await click(control(container, '移除站点'))
-    expect(container.querySelector('button[aria-label="展开站点模板"]')).toBeNull()
-    expect(container.querySelector('button[aria-label="移除站点"]')).toBeNull()
-    expect(container.querySelector('section[aria-label="站点起步模板"]')).toBeNull()
-  })
-
-  it('consumes the siteTemplates projection: entries when read, the reason when unavailable', async () => {
-    const read = await mountOverFetch(statePayload({ siteTemplates: CATALOG_READ }))
-    let root = await openContextMenu(read)
-    await click(menuControl(root, '站点'))
-    expect(read.textContent).toContain('Orbit')
-    expect(read.textContent).toContain('builtin · 1.0.0')
-
-    const unavailable = await mountOverFetch(statePayload({ siteTemplates: { state: 'unavailable', reason: 'site-templates-provider-unavailable', entries: [] } }))
-    root = await openContextMenu(unavailable)
-    await click(menuControl(root, '站点'))
-    expect(unavailable.textContent).toContain('起步模板目录未接通（site-templates-provider-unavailable）')
-  })
-
-  it('shows the honest not-collected note for an unobserved category', async () => {
-    const container = await mountOverFetch(statePayload())
-    const root = await openContextMenu(container)
-    await click(menuControl(root, '站点'))
-    const portfolio = Array.from(container.querySelectorAll<HTMLButtonElement>('[role="tab"]')).find((tab) => tab.textContent === '作品集')
-    expect(portfolio).not.toBeNull()
-    await click(portfolio!)
-    expect(container.querySelector('[role="tabpanel"]')?.textContent).toContain('「作品集」分类的模板内容尚未采集')
   })
 })

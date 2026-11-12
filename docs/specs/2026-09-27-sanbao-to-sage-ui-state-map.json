@@ -106,32 +106,32 @@
         "T13": 74
       },
       "applicability": {
-        "not-applicable": 82,
-        "required": 155
+        "not-applicable": 104,
+        "required": 133
       },
       "ui": {
-        "not-applicable": 82,
-        "verified": 155
+        "not-applicable": 104,
+        "verified": 133
       },
       "applicationService": {
-        "not-applicable": 93,
-        "verified": 144
+        "not-applicable": 115,
+        "verified": 122
       },
       "hostIntegration": {
         "not-applicable": 201,
         "verified": 36
       },
       "electronAcceptance": {
-        "not-applicable": 82,
-        "verified": 155
+        "not-applicable": 104,
+        "verified": 133
       },
       "visualAcceptance": {
-        "not-applicable": 82,
-        "verified": 155
+        "not-applicable": 104,
+        "verified": 133
       },
       "integration": {
-        "integrated": 155,
-        "not-applicable": 82
+        "integrated": 133,
+        "not-applicable": 104
       }
     }
   },
@@ -3454,87 +3454,32 @@
       "delivery": {
         "ownerTicket": "T13",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t13",
-        "applicability": "required",
+        "applicability": "not-applicable",
         "ui": {
-          "status": "verified",
-          "evidenceRefs": [
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/product-app/desktop-settings-r17.spec.tsx",
-              "countsAsVerification": true
-            },
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/product-app/desktop-settings-view.spec.tsx",
-              "countsAsVerification": true
-            },
-            {
-              "kind": "test",
-              "ref": "apps/sage-shell/test/product-app/desktop-settings-entries.spec.tsx",
-              "countsAsVerification": true
-            }
-          ]
+          "status": "not-applicable",
+          "evidenceRefs": []
         },
         "applicationService": {
-          "status": "verified",
-          "routeRefs": [
-            "GET /.sage/settings"
-          ],
-          "evidenceRefs": [
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/product-app/settings-controller-general.spec.tsx",
-              "countsAsVerification": true
-            },
-            {
-              "kind": "live-readings",
-              "ref": "docs/notes/implemented/surface/evidence/2026-10-25-p04-p06-batch-acceptance-result.json",
-              "countsAsVerification": true
-            }
-          ]
+          "status": "not-applicable",
+          "evidenceRefs": [],
+          "routeRefs": []
         },
         "hostIntegration": {
           "status": "not-applicable",
-          "evidenceRefs": [],
-          "notApplicableDecisionRef": "docs/adr/ADR-0379.md",
-          "notApplicableRationale": "该设置状态只经 GET /.sage/settings（route-authority-matrix 中 local-system / local-preference 的 main-owned 本地设置投影），settings.ts 对 Host 与 capability 的调用为零，子页导航、搜索、组合框与弹窗均为渲染器本地交互。"
+          "evidenceRefs": []
         },
         "electronAcceptance": {
-          "status": "verified",
-          "evidenceRefs": [
-            {
-              "kind": "live-readings",
-              "ref": "docs/notes/implemented/surface/evidence/2026-10-25-p04-p06-batch-acceptance-result.json",
-              "countsAsVerification": true
-            },
-            {
-              "kind": "note",
-              "ref": "docs/notes/implemented/surface/2026-10-25-p04-p06-batch-electron-acceptance.md",
-              "countsAsVerification": true
-            }
-          ]
+          "status": "not-applicable",
+          "evidenceRefs": []
         },
         "visualAcceptance": {
-          "status": "verified",
-          "evidenceRefs": [
-            {
-              "kind": "visual-readings",
-              "ref": "docs/notes/implemented/surface/2026-10-25-p04-p06-batch-electron-acceptance.md",
-              "countsAsVerification": true
-            },
-            {
-              "kind": "owner-signoff",
-              "ref": "docs/notes/implemented/surface/2026-10-25-p04-p06-batch-visual-signoff.md",
-              "countsAsVerification": true
-            }
-          ]
+          "status": "not-applicable",
+          "evidenceRefs": []
         },
-        "integrationStatus": "integrated",
-        "blockers": [
-          "still blocked after the 2026-10-24 re-earn pass. The entry is a navigation button from the constant PANES table and issues no request of its own; what now moves is the PANE header copy, which is the general.default row's fact, not this entry's. Citing the same test for both would make one observation support two rows",
-          "the nine general values still have no renderer consumer anywhere in src, so no control on this entry can be shown to depend on a route response",
-          "electronAcceptance/visualAcceptance still pending"
-        ]
+        "integrationStatus": "not-applicable",
+        "blockers": [],
+        "notApplicableDecisionRef": "docs/adr/ADR-0474.md",
+        "notApplicableRationale": "ADR-0474 G1a：设置 pane「常规」已删除（5 个持久化开关与 saveGeneral 写路径一并移除，Figma 无此面）。 界面已不存在，五维不再适用；行本身保留——上游镜像行被 PIN 摘要钉住，删行会判 state-id-set-drift。"
       }
     },
     {
@@ -3639,85 +3584,32 @@
       "delivery": {
         "ownerTicket": "T13",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t13",
-        "applicability": "required",
+        "applicability": "not-applicable",
         "ui": {
-          "status": "verified",
-          "evidenceRefs": [
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/product-app/desktop-settings-view.spec.tsx",
-              "countsAsVerification": true
-            },
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/desktop-client.spec.ts",
-              "countsAsVerification": true
-            },
-            {
-              "kind": "test",
-              "ref": "apps/sage-shell/test/product-app/desktop-settings-entries.spec.tsx",
-              "countsAsVerification": true
-            }
-          ]
+          "status": "not-applicable",
+          "evidenceRefs": []
         },
         "applicationService": {
-          "status": "verified",
-          "routeRefs": [
-            "GET /.sage/settings"
-          ],
-          "evidenceRefs": [
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/product-app/settings-controller-general.spec.tsx",
-              "countsAsVerification": true
-            },
-            {
-              "kind": "live-readings",
-              "ref": "docs/notes/implemented/surface/evidence/2026-10-25-p04-p06-batch-acceptance-result.json",
-              "countsAsVerification": true
-            }
-          ]
+          "status": "not-applicable",
+          "evidenceRefs": [],
+          "routeRefs": []
         },
         "hostIntegration": {
           "status": "not-applicable",
-          "evidenceRefs": [],
-          "notApplicableDecisionRef": "docs/adr/ADR-0379.md",
-          "notApplicableRationale": "该设置状态只经 GET /.sage/settings（route-authority-matrix 中 local-system / local-preference 的 main-owned 本地设置投影），settings.ts 对 Host 与 capability 的调用为零，子页导航、搜索、组合框与弹窗均为渲染器本地交互。"
+          "evidenceRefs": []
         },
         "electronAcceptance": {
-          "status": "verified",
-          "evidenceRefs": [
-            {
-              "kind": "live-readings",
-              "ref": "docs/notes/implemented/surface/evidence/2026-10-25-p04-p06-batch-acceptance-result.json",
-              "countsAsVerification": true
-            },
-            {
-              "kind": "note",
-              "ref": "docs/notes/implemented/surface/2026-10-25-p04-p06-batch-electron-acceptance.md",
-              "countsAsVerification": true
-            }
-          ]
+          "status": "not-applicable",
+          "evidenceRefs": []
         },
         "visualAcceptance": {
-          "status": "verified",
-          "evidenceRefs": [
-            {
-              "kind": "visual-readings",
-              "ref": "docs/notes/implemented/surface/2026-10-25-p04-p06-batch-electron-acceptance.md",
-              "countsAsVerification": true
-            },
-            {
-              "kind": "owner-signoff",
-              "ref": "docs/notes/implemented/surface/2026-10-25-p04-p06-batch-visual-signoff.md",
-              "countsAsVerification": true
-            }
-          ]
+          "status": "not-applicable",
+          "evidenceRefs": []
         },
-        "integrationStatus": "integrated",
-        "blockers": [
-          "the leaf row renders on the settings page from the Ticket 046 machine verbatim (state/source/note); the leaf SUBPAGE navigation (clicking into a leaf page) is not assembled — the machine offers no subpage content and writeEntry is null; real readings exist for 3 of the 11 leaves (connection/security/workspace-index), the rest stay honest provider-not-wired; P06 scope stays pending (39 further leaves)"
-        ]
+        "integrationStatus": "not-applicable",
+        "blockers": [],
+        "notApplicableDecisionRef": "docs/adr/ADR-0474.md",
+        "notApplicableRationale": "ADR-0474 G1a：设置 pane「任务监控」已删除（纯入口面，Figma 无此面）。 界面已不存在，五维不再适用；行本身保留——上游镜像行被 PIN 摘要钉住，删行会判 state-id-set-drift。"
       }
     },
     {
@@ -3990,75 +3882,32 @@
       "delivery": {
         "ownerTicket": "T13",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t13",
-        "applicability": "required",
+        "applicability": "not-applicable",
         "ui": {
-          "status": "verified",
-          "evidenceRefs": [
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/product-app/desktop-settings-r17c.spec.tsx",
-              "countsAsVerification": true
-            },
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/product-app/desktop-settings-r17.spec.tsx",
-              "countsAsVerification": true
-            },
-            {
-              "kind": "test",
-              "ref": "apps/sage-shell/test/product-app/desktop-settings-entries.spec.tsx",
-              "countsAsVerification": true
-            }
-          ]
+          "status": "not-applicable",
+          "evidenceRefs": []
         },
         "applicationService": {
-          "status": "verified",
-          "routeRefs": [
-            "GET /.sage/settings"
-          ],
-          "evidenceRefs": [
-            {
-              "kind": "live-readings",
-              "ref": "docs/notes/implemented/packaging/evidence/5009608f447b2f40f6ad7573460edcda9e1e050f7d562824fae1b710e0773449-dea8a593dd93bb09/acceptance-result.json",
-              "countsAsVerification": true
-            }
-          ]
+          "status": "not-applicable",
+          "evidenceRefs": [],
+          "routeRefs": []
         },
         "hostIntegration": {
           "status": "not-applicable",
-          "evidenceRefs": [],
-          "notApplicableDecisionRef": "docs/adr/ADR-0379.md",
-          "notApplicableRationale": "voice 入口只经 GET /.sage/settings，两条 route 在 route-authority-matrix 均为 local-system / local-preference 的 main-owned 本地投影，settings.ts 对 Host 与 capability 的调用为零（grep host./HostPort/capability 零命中）。该状态不存在需要认证的 Host 执行连接。"
+          "evidenceRefs": []
         },
         "electronAcceptance": {
-          "status": "verified",
-          "evidenceRefs": [
-            {
-              "kind": "live-readings",
-              "ref": "docs/notes/implemented/packaging/evidence/5009608f447b2f40f6ad7573460edcda9e1e050f7d562824fae1b710e0773449-dea8a593dd93bb09/acceptance-result.json",
-              "countsAsVerification": true
-            }
-          ]
+          "status": "not-applicable",
+          "evidenceRefs": []
         },
         "visualAcceptance": {
-          "status": "verified",
-          "evidenceRefs": [
-            {
-              "kind": "visual-readings",
-              "ref": "docs/notes/implemented/surface/2026-10-21-p06-voice-visual-evidence.md",
-              "countsAsVerification": true
-            },
-            {
-              "kind": "owner-signoff",
-              "ref": "docs/notes/implemented/surface/2026-10-21-p06-voice-visual-signoff.md",
-              "countsAsVerification": true
-            }
-          ]
+          "status": "not-applicable",
+          "evidenceRefs": []
         },
-        "integrationStatus": "integrated",
-        "blockers": [
-          "All five dimensions are satisfied. visualAcceptance is owner-signed on 2026-10-21 against a real-window evidence pack produced from the signed packaged build. CORRECTION (2026-10-21, after an adversarial audit): the pack originally claimed there was no Qoder baseline PNG and that 11 assertions passed. Both were wrong — the baseline exists (assets/qoder-reference/screenshots/base-20261013/settings-voice-mint-light-1270x919.png, 2540x1838, tracked since e3306319) and the reading file holds 12 assertions. compare.mjs was run against that baseline and returned alignment 1.000, which is recorded but NOT used as a pass basis: its 4x4 coarse grid samples identical panel background on both sides (13,15,14 and 15,15,15, d=0), and the P06 appearance pack already showed the same instrument cannot tell sibling pages apart. The signoff scope therefore covers internal consistency, keyboard operability and narrow-width behaviour, not visual identity with the original product."
-        ]
+        "integrationStatus": "not-applicable",
+        "blockers": [],
+        "notApplicableDecisionRef": "docs/adr/ADR-0474.md",
+        "notApplicableRationale": "ADR-0474 G1a：设置 pane「语音」已删除（音色/语速/设备/快捷键/常用词整族移除，Figma 无此面）。 界面已不存在，五维不再适用；行本身保留——上游镜像行被 PIN 摘要钉住，删行会判 state-id-set-drift。"
       }
     },
     {
@@ -4846,85 +4695,32 @@
       "delivery": {
         "ownerTicket": "T13",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t13",
-        "applicability": "required",
+        "applicability": "not-applicable",
         "ui": {
-          "status": "verified",
-          "evidenceRefs": [
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/product-app/desktop-settings-view.spec.tsx",
-              "countsAsVerification": true
-            },
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/desktop-client.spec.ts",
-              "countsAsVerification": true
-            },
-            {
-              "kind": "test",
-              "ref": "apps/sage-shell/test/product-app/desktop-settings-entries.spec.tsx",
-              "countsAsVerification": true
-            }
-          ]
+          "status": "not-applicable",
+          "evidenceRefs": []
         },
         "applicationService": {
-          "status": "verified",
-          "routeRefs": [
-            "GET /.sage/settings"
-          ],
-          "evidenceRefs": [
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/product-app/settings-controller-general.spec.tsx",
-              "countsAsVerification": true
-            },
-            {
-              "kind": "live-readings",
-              "ref": "docs/notes/implemented/surface/evidence/2026-10-25-p06-supplemental-acceptance-result.json",
-              "countsAsVerification": true
-            }
-          ]
+          "status": "not-applicable",
+          "evidenceRefs": [],
+          "routeRefs": []
         },
         "hostIntegration": {
           "status": "not-applicable",
-          "evidenceRefs": [],
-          "notApplicableDecisionRef": "docs/adr/ADR-0379.md",
-          "notApplicableRationale": "该设置状态只经 GET /.sage/settings（route-authority-matrix 中 local-system / local-preference 的 main-owned 本地设置投影），settings.ts 对 Host 与 capability 的调用为零，子页导航与展示均为渲染器本地状态。"
+          "evidenceRefs": []
         },
         "electronAcceptance": {
-          "status": "verified",
-          "evidenceRefs": [
-            {
-              "kind": "live-readings",
-              "ref": "docs/notes/implemented/surface/evidence/2026-10-25-p06-supplemental-acceptance-result.json",
-              "countsAsVerification": true
-            },
-            {
-              "kind": "note",
-              "ref": "docs/notes/implemented/surface/2026-10-25-p06-supplemental-electron-acceptance.md",
-              "countsAsVerification": true
-            }
-          ]
+          "status": "not-applicable",
+          "evidenceRefs": []
         },
         "visualAcceptance": {
-          "status": "verified",
-          "evidenceRefs": [
-            {
-              "kind": "visual-readings",
-              "ref": "docs/notes/implemented/surface/2026-10-25-p06-supplemental-electron-acceptance.md",
-              "countsAsVerification": true
-            },
-            {
-              "kind": "owner-signoff",
-              "ref": "docs/notes/implemented/surface/2026-10-25-p06-supplemental-visual-signoff.md",
-              "countsAsVerification": true
-            }
-          ]
+          "status": "not-applicable",
+          "evidenceRefs": []
         },
-        "integrationStatus": "integrated",
-        "blockers": [
-          "the leaf row renders on the settings page from the Ticket 046 machine verbatim (state/source/note); the leaf SUBPAGE navigation (clicking into a leaf page) is not assembled — the machine offers no subpage content and writeEntry is null; real readings exist for 3 of the 11 leaves (connection/security/workspace-index), the rest stay honest provider-not-wired; P06 scope stays pending (39 further leaves)"
-        ]
+        "integrationStatus": "not-applicable",
+        "blockers": [],
+        "notApplicableDecisionRef": "docs/adr/ADR-0474.md",
+        "notApplicableRationale": "ADR-0474 G1a：设置 pane「工作区索引」已删除（只读登记观察面，Figma 无此面）。 界面已不存在，五维不再适用；行本身保留——上游镜像行被 PIN 摘要钉住，删行会判 state-id-set-drift。"
       }
     },
     {
@@ -4964,85 +4760,32 @@
       "delivery": {
         "ownerTicket": "T13",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t13",
-        "applicability": "required",
+        "applicability": "not-applicable",
         "ui": {
-          "status": "verified",
-          "evidenceRefs": [
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/product-app/desktop-settings-view.spec.tsx",
-              "countsAsVerification": true
-            },
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/desktop-client.spec.ts",
-              "countsAsVerification": true
-            },
-            {
-              "kind": "test",
-              "ref": "apps/sage-shell/test/product-app/desktop-settings-entries.spec.tsx",
-              "countsAsVerification": true
-            }
-          ]
+          "status": "not-applicable",
+          "evidenceRefs": []
         },
         "applicationService": {
-          "status": "verified",
-          "routeRefs": [
-            "GET /.sage/settings"
-          ],
-          "evidenceRefs": [
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/product-app/settings-controller-general.spec.tsx",
-              "countsAsVerification": true
-            },
-            {
-              "kind": "live-readings",
-              "ref": "docs/notes/implemented/surface/evidence/2026-10-25-p06-supplemental-acceptance-result.json",
-              "countsAsVerification": true
-            }
-          ]
+          "status": "not-applicable",
+          "evidenceRefs": [],
+          "routeRefs": []
         },
         "hostIntegration": {
           "status": "not-applicable",
-          "evidenceRefs": [],
-          "notApplicableDecisionRef": "docs/adr/ADR-0379.md",
-          "notApplicableRationale": "该设置状态只经 GET /.sage/settings（route-authority-matrix 中 local-system / local-preference 的 main-owned 本地设置投影），settings.ts 对 Host 与 capability 的调用为零，子页导航与展示均为渲染器本地状态。"
+          "evidenceRefs": []
         },
         "electronAcceptance": {
-          "status": "verified",
-          "evidenceRefs": [
-            {
-              "kind": "live-readings",
-              "ref": "docs/notes/implemented/surface/evidence/2026-10-25-p06-supplemental-acceptance-result.json",
-              "countsAsVerification": true
-            },
-            {
-              "kind": "note",
-              "ref": "docs/notes/implemented/surface/2026-10-25-p06-supplemental-electron-acceptance.md",
-              "countsAsVerification": true
-            }
-          ]
+          "status": "not-applicable",
+          "evidenceRefs": []
         },
         "visualAcceptance": {
-          "status": "verified",
-          "evidenceRefs": [
-            {
-              "kind": "visual-readings",
-              "ref": "docs/notes/implemented/surface/2026-10-25-p06-supplemental-electron-acceptance.md",
-              "countsAsVerification": true
-            },
-            {
-              "kind": "owner-signoff",
-              "ref": "docs/notes/implemented/surface/2026-10-25-p06-supplemental-visual-signoff.md",
-              "countsAsVerification": true
-            }
-          ]
+          "status": "not-applicable",
+          "evidenceRefs": []
         },
-        "integrationStatus": "integrated",
-        "blockers": [
-          "the leaf row renders on the settings page from the Ticket 046 machine verbatim (state/source/note); the leaf SUBPAGE navigation (clicking into a leaf page) is not assembled — the machine offers no subpage content and writeEntry is null; real readings exist for 3 of the 11 leaves (connection/security/workspace-index), the rest stay honest provider-not-wired; P06 scope stays pending (39 further leaves)"
-        ]
+        "integrationStatus": "not-applicable",
+        "blockers": [],
+        "notApplicableDecisionRef": "docs/adr/ADR-0474.md",
+        "notApplicableRationale": "ADR-0474 G1a：设置 pane「连接」已删除（纯占位面，Figma 无此面）。 界面已不存在，五维不再适用；行本身保留——上游镜像行被 PIN 摘要钉住，删行会判 state-id-set-drift。"
       }
     },
     {
@@ -5200,75 +4943,32 @@
       "delivery": {
         "ownerTicket": "T13",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t13",
-        "applicability": "required",
+        "applicability": "not-applicable",
         "ui": {
-          "status": "verified",
-          "evidenceRefs": [
-            {
-              "kind": "test",
-              "ref": "apps/sage-shell/test/product-app/desktop-settings-entries.spec.tsx",
-              "countsAsVerification": true
-            }
-          ]
+          "status": "not-applicable",
+          "evidenceRefs": []
         },
         "applicationService": {
-          "status": "verified",
-          "routeRefs": [
-            "GET /.sage/settings"
-          ],
-          "evidenceRefs": [
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/product-app/settings-controller-general.spec.tsx",
-              "countsAsVerification": true
-            },
-            {
-              "kind": "live-readings",
-              "ref": "docs/notes/implemented/surface/evidence/2026-10-25-p06-supplemental-acceptance-result.json",
-              "countsAsVerification": true
-            }
-          ]
+          "status": "not-applicable",
+          "evidenceRefs": [],
+          "routeRefs": []
         },
         "hostIntegration": {
           "status": "not-applicable",
-          "evidenceRefs": [],
-          "notApplicableDecisionRef": "docs/adr/ADR-0379.md",
-          "notApplicableRationale": "该设置状态只经 GET /.sage/settings（route-authority-matrix 中 local-system / local-preference 的 main-owned 本地设置投影），settings.ts 对 Host 与 capability 的调用为零，子页导航与展示均为渲染器本地状态。"
+          "evidenceRefs": []
         },
         "electronAcceptance": {
-          "status": "verified",
-          "evidenceRefs": [
-            {
-              "kind": "live-readings",
-              "ref": "docs/notes/implemented/surface/evidence/2026-10-25-p06-supplemental-acceptance-result.json",
-              "countsAsVerification": true
-            },
-            {
-              "kind": "note",
-              "ref": "docs/notes/implemented/surface/2026-10-25-p06-supplemental-electron-acceptance.md",
-              "countsAsVerification": true
-            }
-          ]
+          "status": "not-applicable",
+          "evidenceRefs": []
         },
         "visualAcceptance": {
-          "status": "verified",
-          "evidenceRefs": [
-            {
-              "kind": "visual-readings",
-              "ref": "docs/notes/implemented/surface/2026-10-25-p06-supplemental-electron-acceptance.md",
-              "countsAsVerification": true
-            },
-            {
-              "kind": "owner-signoff",
-              "ref": "docs/notes/implemented/surface/2026-10-25-p06-supplemental-visual-signoff.md",
-              "countsAsVerification": true
-            }
-          ]
+          "status": "not-applicable",
+          "evidenceRefs": []
         },
-        "integrationStatus": "integrated",
-        "blockers": [
-          "requires ticket implementation and scoped real service verification"
-        ]
+        "integrationStatus": "not-applicable",
+        "blockers": [],
+        "notApplicableDecisionRef": "docs/adr/ADR-0474.md",
+        "notApplicableRationale": "ADR-0474 G1a：设置 pane「已归档任务」已删除（入口面；归档管理本体在工作区页保留）。 界面已不存在，五维不再适用；行本身保留——上游镜像行被 PIN 摘要钉住，删行会判 state-id-set-drift。"
       }
     },
     {
@@ -5853,7 +5553,7 @@
         "integrationStatus": "not-applicable",
         "blockers": [],
         "notApplicableDecisionRef": "docs/adr/ADR-0428.md",
-        "notApplicableRationale": "ADR-0428 D4 / ADR-0379 D1：static-only 组级伞行仅作目录占位，不承载自身 UI 或独立路由；本组 (P06) 的全部 59 条具体叶行（QDR.P06.settings.profile.entry, QDR.P06.settings.general.entry, QDR.P06.settings.mode.entry, QDR.P06.settings.task-monitor.entry, QDR.P06.settings.shortcuts.entry, QDR.P06.settings.appearance.entry, QDR.P06.settings.voice.entry, QDR.P06.settings.models.entry, QDR.P06.settings.pet.entry, QDR.P06.settings.memory.entry, QDR.P06.settings.import.entry, QDR.P06.settings.extensions.entry, QDR.P06.settings.hooks.entry, QDR.P06.settings.computer-control.entry, QDR.P06.settings.mobile.entry, QDR.P06.settings.git.entry, QDR.P06.settings.worktrees.entry, QDR.P06.settings.workspace-index.entry, QDR.P06.settings.connections.entry, QDR.P06.settings.security.entry, QDR.P06.settings.archived-tasks.entry, QDR.P06.settings.experiments.entry, QDR.P06.settings.network.entry, QDR.P06.settings.playground.entry, QDR.P06.settings.mobile.partial, QDR.P06.settings.appearance.default, QDR.P06.settings.appearance.color-mode.open, QDR.P06.settings.appearance.terminal-theme.open, QDR.P06.settings.appearance.language.open, QDR.P06.settings.appearance.font-style.open, QDR.P06.settings.appearance.content-width.open, QDR.P06.settings.appearance.file-icons.open, QDR.P06.settings.appearance.icon-appearance.open, QDR.P06.settings.profile.default, QDR.P06.settings.general.default, QDR.P06.settings.mode.default, QDR.P06.settings.task-monitor.default, QDR.P06.settings.shortcuts.default, QDR.P06.settings.shortcuts.search.voice, QDR.P06.settings.shortcuts.search.empty, QDR.P06.settings.shortcuts.send-menu.open, QDR.P06.settings.shortcuts.edit.settings, QDR.P06.settings.voice.default, QDR.P06.settings.voice.tone.open, QDR.P06.settings.voice.speed.open, QDR.P06.settings.voice.duration.open, QDR.P06.settings.voice.input-device.open, QDR.P06.settings.voice.shortcut.edit, QDR.P06.settings.voice.word.draft, QDR.P06.settings.models.default, QDR.P06.settings.models.add.default, QDR.P06.settings.models.provider.open, QDR.P06.settings.models.add.deepseek, QDR.P06.settings.models.deepseek.models.open, QDR.P06.settings.models.deepseek.type.open, QDR.P06.settings.models.discard.open, QDR.P06.settings.models.add.openai-compatible, QDR.P06.settings.models.openai-compatible.api-type.open, QDR.P06.settings.models.add.anthropic-compatible）均已完成五维验证并达成 integrated，伞行自身按整行 not-applicable 核销。"
+        "notApplicableRationale": "ADR-0428 D4 / ADR-0379 D1：static-only 组级伞行仅作目录占位，不承载自身 UI 或独立路由；本组 (P06) 的全部 59 条具体叶行（QDR.P06.settings.profile.entry, QDR.P06.settings.general.entry, QDR.P06.settings.mode.entry, QDR.P06.settings.task-monitor.entry, QDR.P06.settings.shortcuts.entry, QDR.P06.settings.appearance.entry, QDR.P06.settings.voice.entry, QDR.P06.settings.models.entry, QDR.P06.settings.pet.entry, QDR.P06.settings.memory.entry, QDR.P06.settings.import.entry, QDR.P06.settings.extensions.entry, QDR.P06.settings.hooks.entry, QDR.P06.settings.computer-control.entry, QDR.P06.settings.mobile.entry, QDR.P06.settings.git.entry, QDR.P06.settings.worktrees.entry, QDR.P06.settings.workspace-index.entry, QDR.P06.settings.connections.entry, QDR.P06.settings.security.entry, QDR.P06.settings.archived-tasks.entry, QDR.P06.settings.experiments.entry, QDR.P06.settings.network.entry, QDR.P06.settings.playground.entry, QDR.P06.settings.mobile.partial, QDR.P06.settings.appearance.default, QDR.P06.settings.appearance.color-mode.open, QDR.P06.settings.appearance.terminal-theme.open, QDR.P06.settings.appearance.language.open, QDR.P06.settings.appearance.font-style.open, QDR.P06.settings.appearance.content-width.open, QDR.P06.settings.appearance.file-icons.open, QDR.P06.settings.appearance.icon-appearance.open, QDR.P06.settings.profile.default, QDR.P06.settings.general.default, QDR.P06.settings.mode.default, QDR.P06.settings.task-monitor.default, QDR.P06.settings.shortcuts.default, QDR.P06.settings.shortcuts.search.voice, QDR.P06.settings.shortcuts.search.empty, QDR.P06.settings.shortcuts.send-menu.open, QDR.P06.settings.shortcuts.edit.settings, QDR.P06.settings.voice.default, QDR.P06.settings.voice.tone.open, QDR.P06.settings.voice.speed.open, QDR.P06.settings.voice.duration.open, QDR.P06.settings.voice.input-device.open, QDR.P06.settings.voice.shortcut.edit, QDR.P06.settings.voice.word.draft, QDR.P06.settings.models.default, QDR.P06.settings.models.add.default, QDR.P06.settings.models.provider.open, QDR.P06.settings.models.add.deepseek, QDR.P06.settings.models.deepseek.models.open, QDR.P06.settings.models.deepseek.type.open, QDR.P06.settings.models.discard.open, QDR.P06.settings.models.add.openai-compatible, QDR.P06.settings.models.openai-compatible.api-type.open, QDR.P06.settings.models.add.anthropic-compatible）已接线叶行完成五维验证并达成 integrated；删除面叶行（ADR-0448/ADR-0474）按整行 not-applicable 核销；伞行自身按整行 not-applicable 核销。"
       }
     },
     {
@@ -7463,7 +7163,7 @@
         "integrationStatus": "not-applicable",
         "blockers": [],
         "notApplicableDecisionRef": "docs/adr/ADR-0428.md",
-        "notApplicableRationale": "ADR-0428 D4 / ADR-0379 D1：static-only 组级伞行仅作目录占位，不承载自身 UI 或独立路由；本组 (O02) 的全部 6 条具体叶行（QDR.O02.skills.menu.open, QDR.O02.goal.mode.active, QDR.O02.plan.mode.active, QDR.O02.sites.templates.open, QDR.O02.files.menu.open, QDR.O02.plugins.menu.open）均已完成五维验证并达成 integrated，伞行自身按整行 not-applicable 核销。"
+        "notApplicableRationale": "ADR-0428 D4 / ADR-0379 D1：static-only 组级伞行仅作目录占位，不承载自身 UI 或独立路由；本组 (O02) 的全部 6 条具体叶行（QDR.O02.skills.menu.open, QDR.O02.goal.mode.active, QDR.O02.plan.mode.active, QDR.O02.sites.templates.open, QDR.O02.files.menu.open, QDR.O02.plugins.menu.open）已接线叶行完成五维验证并达成 integrated；删除面叶行（ADR-0448/ADR-0474）按整行 not-applicable 核销；伞行自身按整行 not-applicable 核销。"
       }
     },
     {
@@ -7568,66 +7268,32 @@
       "delivery": {
         "ownerTicket": "T08",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t08",
-        "applicability": "required",
+        "applicability": "not-applicable",
         "ui": {
-          "status": "verified",
-          "evidenceRefs": [
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/product-app/desktop-matter-admin.spec.tsx",
-              "countsAsVerification": true
-            }
-          ]
+          "status": "not-applicable",
+          "evidenceRefs": []
         },
         "applicationService": {
-          "status": "verified",
-          "routeRefs": [
-            "POST /.sage/matter-groups",
-            "GET /.sage/state"
-          ],
-          "evidenceRefs": [
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/matter-groups-actions.spec.ts",
-              "countsAsVerification": true
-            }
-          ]
+          "status": "not-applicable",
+          "evidenceRefs": [],
+          "routeRefs": []
         },
         "hostIntegration": {
           "status": "not-applicable",
-          "notApplicableDecisionRef": "docs/adr/ADR-0379.md",
-          "notApplicableRationale": "分组命令只写 Sage 自有本地分组存储，交付路径不触发任何 Host/capability 调用。",
           "evidenceRefs": []
         },
         "electronAcceptance": {
-          "status": "verified",
-          "evidenceRefs": [
-            {
-              "kind": "live-readings",
-              "ref": "docs/notes/implemented/surface/evidence/2026-10-27-o04-va-readings.json",
-              "countsAsVerification": true
-            }
-          ]
+          "status": "not-applicable",
+          "evidenceRefs": []
         },
         "visualAcceptance": {
-          "status": "verified",
-          "evidenceRefs": [
-            {
-              "kind": "live-readings",
-              "ref": "docs/notes/implemented/surface/evidence/2026-10-27-o04-va-readings.json",
-              "countsAsVerification": true
-            },
-            {
-              "kind": "owner-signoff",
-              "ref": "docs/notes/implemented/surface/2026-10-27-o04-visual-acceptance.md",
-              "countsAsVerification": true
-            }
-          ]
+          "status": "not-applicable",
+          "evidenceRefs": []
         },
-        "integrationStatus": "integrated",
-        "blockers": [
-          "owner 于 2026-10-28 签字通过 O04 事项管理视觉验收；真机读数 docs/notes/implemented/surface/evidence/2026-10-27-o04-va-readings.json；截图 assets/sage-reference/screenshots/2026-10-27-o04-va/"
-        ]
+        "integrationStatus": "not-applicable",
+        "blockers": [],
+        "notApplicableDecisionRef": "docs/adr/ADR-0474.md",
+        "notApplicableRationale": "ADR-0474 G1c：事项分组面整族删除（matter-groups store/dispatch/路由 POST /.sage/matter-groups 与 authority 条目移除，Figma 无此面）。 界面已不存在，五维不再适用；行本身保留——上游镜像行被 PIN 摘要钉住，删行会判 state-id-set-drift。"
       }
     },
     {
@@ -7992,7 +7658,7 @@
         "integrationStatus": "not-applicable",
         "blockers": [],
         "notApplicableDecisionRef": "docs/adr/ADR-0428.md",
-        "notApplicableRationale": "ADR-0428 D4 / ADR-0379 D1：static-only 组级伞行仅作目录占位，不承载自身 UI 或独立路由；本组 (O04) 的全部 4 条具体叶行（QDR.O04.groups.manage, QDR.O04.admin.rename, QDR.O04.admin.archive, QDR.O04.admin.batch）均已完成五维验证并达成 integrated，伞行自身按整行 not-applicable 核销。"
+        "notApplicableRationale": "ADR-0428 D4 / ADR-0379 D1：static-only 组级伞行仅作目录占位，不承载自身 UI 或独立路由；本组 (O04) 的全部 4 条具体叶行（QDR.O04.groups.manage, QDR.O04.admin.rename, QDR.O04.admin.archive, QDR.O04.admin.batch）已接线叶行完成五维验证并达成 integrated；删除面叶行（ADR-0448/ADR-0474）按整行 not-applicable 核销；伞行自身按整行 not-applicable 核销。"
       }
     },
     {
@@ -12469,75 +12135,32 @@
       "delivery": {
         "ownerTicket": "T12",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t12",
-        "applicability": "required",
+        "applicability": "not-applicable",
         "ui": {
-          "status": "verified",
-          "evidenceRefs": [
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/product-app/desktop-knowledge-sites.spec.tsx",
-              "countsAsVerification": true
-            }
-          ]
+          "status": "not-applicable",
+          "evidenceRefs": []
         },
         "applicationService": {
-          "status": "verified",
-          "routeRefs": [
-            "GET /.sage/state"
-          ],
-          "evidenceRefs": [
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/product-app/desktop-knowledge-sites.spec.tsx",
-              "countsAsVerification": true
-            },
-            {
-              "kind": "live-readings",
-              "ref": "docs/notes/implemented/surface/evidence/2026-10-25-workbench-sites-automation-market-acceptance-result.json",
-              "countsAsVerification": true
-            }
-          ]
+          "status": "not-applicable",
+          "evidenceRefs": [],
+          "routeRefs": []
         },
         "hostIntegration": {
           "status": "not-applicable",
-          "evidenceRefs": [],
-          "notApplicableDecisionRef": "docs/adr/ADR-0379.md",
-          "notApplicableRationale": "该状态只消费 main-owned GET /.sage/state 本地投影槽，状态触发与交互均为渲染器本地行为，不触发任何 Host 执行回合或 capability 调用。"
+          "evidenceRefs": []
         },
         "electronAcceptance": {
-          "status": "verified",
-          "evidenceRefs": [
-            {
-              "kind": "live-readings",
-              "ref": "docs/notes/implemented/surface/evidence/2026-10-25-workbench-sites-automation-market-acceptance-result.json",
-              "countsAsVerification": true
-            },
-            {
-              "kind": "note",
-              "ref": "docs/notes/implemented/surface/2026-10-25-workbench-sites-automation-market-electron-acceptance.md",
-              "countsAsVerification": true
-            }
-          ]
+          "status": "not-applicable",
+          "evidenceRefs": []
         },
         "visualAcceptance": {
-          "status": "verified",
-          "evidenceRefs": [
-            {
-              "kind": "visual-readings",
-              "ref": "docs/notes/implemented/surface/2026-10-25-workbench-sites-automation-market-electron-acceptance.md",
-              "countsAsVerification": true
-            },
-            {
-              "kind": "owner-signoff",
-              "ref": "docs/notes/implemented/surface/2026-10-25-workbench-sites-automation-market-visual-signoff.md",
-              "countsAsVerification": true
-            }
-          ]
+          "status": "not-applicable",
+          "evidenceRefs": []
         },
-        "integrationStatus": "integrated",
-        "blockers": [
-          "the sidebar entry reaches the real sites page (h1 + tabs); no knowledge/sites provider exists — the data area shows the named not-wired state (never an empty list); the real store/publish chain needs its own provider ticket; applicationService/hostIntegration/visualAcceptance still pending"
-        ]
+        "integrationStatus": "not-applicable",
+        "blockers": [],
+        "notApplicableDecisionRef": "docs/adr/ADR-0448.md",
+        "notApplicableRationale": "ADR-0448 Q1-A：站点主导航入口已从壳层删除（Figma 0 命中）；ADR-0474 G1b 同步删除 composer 站点 chip 与模板面板残留。 界面已不存在，五维不再适用；行本身保留——上游镜像行被 PIN 摘要钉住，删行会判 state-id-set-drift。"
       }
     },
     {
@@ -14992,70 +14615,32 @@
       "delivery": {
         "ownerTicket": "T10",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t10",
-        "applicability": "required",
+        "applicability": "not-applicable",
         "ui": {
-          "status": "verified",
-          "evidenceRefs": [
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/product-app/desktop-context-menu.spec.tsx",
-              "countsAsVerification": true
-            }
-          ]
+          "status": "not-applicable",
+          "evidenceRefs": []
         },
         "applicationService": {
-          "status": "verified",
-          "routeRefs": [
-            "GET /.sage/state"
-          ],
-          "evidenceRefs": [
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/product-app/desktop-context-menu.spec.tsx",
-              "countsAsVerification": true
-            }
-          ]
+          "status": "not-applicable",
+          "evidenceRefs": [],
+          "routeRefs": []
         },
         "hostIntegration": {
           "status": "not-applicable",
-          "evidenceRefs": [],
-          "notApplicableDecisionRef": "docs/adr/ADR-0379.md",
-          "notApplicableRationale": "the site-templates catalogue is a Sage-side provider port with zero Host/bridge calls (main/site-templates.ts:21-27: SiteTemplateCatalogSource is a local dependency, never a bridge call); the panel only consumes the siteTemplates slot of GET /.sage/state and the open/collapse/remove interactions are renderer-local with no requests"
+          "evidenceRefs": []
         },
         "electronAcceptance": {
-          "status": "verified",
-          "evidenceRefs": [
-            {
-              "kind": "live-readings",
-              "ref": "docs/notes/implemented/surface/evidence/2026-10-25-o02-voice-acceptance-result.json",
-              "countsAsVerification": true
-            },
-            {
-              "kind": "note",
-              "ref": "docs/notes/implemented/surface/2026-10-25-o02-voice-electron-acceptance.md",
-              "countsAsVerification": true
-            }
-          ]
+          "status": "not-applicable",
+          "evidenceRefs": []
         },
         "visualAcceptance": {
-          "status": "verified",
-          "evidenceRefs": [
-            {
-              "kind": "visual-readings",
-              "ref": "docs/notes/implemented/surface/2026-10-25-o02-voice-electron-acceptance.md",
-              "countsAsVerification": true
-            },
-            {
-              "kind": "owner-signoff",
-              "ref": "docs/notes/implemented/surface/2026-10-25-o02-voice-visual-signoff.md",
-              "countsAsVerification": true
-            }
-          ]
+          "status": "not-applicable",
+          "evidenceRefs": []
         },
-        "integrationStatus": "integrated",
-        "blockers": [
-          "The site templates catalogue read exists (site-templates.spec.ts proves the projection and validation) but its only ui evidence was draft-region.spec.tsx, which mounts the legacy DraftRegion from product/app/main.tsx — the same unreachable bundle. In the desktop renderer the context menu item 站点 answers 尚未接通 (page.tsx:1595-1597) and no templates panel is rendered. Precondition: render the catalogue in the desktop composer, then re-evidence with a desktop test."
-        ]
+        "integrationStatus": "not-applicable",
+        "blockers": [],
+        "notApplicableDecisionRef": "docs/adr/ADR-0474.md",
+        "notApplicableRationale": "ADR-0474 G1b：输入区站点 chip 与起步模板面板已删除，siteTemplates 投影全链路移除。 界面已不存在，五维不再适用；行本身保留——上游镜像行被 PIN 摘要钉住，删行会判 state-id-set-drift。"
       }
     },
     {
@@ -15428,75 +15013,32 @@
       "delivery": {
         "ownerTicket": "T12",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t12",
-        "applicability": "required",
+        "applicability": "not-applicable",
         "ui": {
-          "status": "verified",
-          "evidenceRefs": [
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/product-app/desktop-knowledge-sites.spec.tsx",
-              "countsAsVerification": true
-            }
-          ]
+          "status": "not-applicable",
+          "evidenceRefs": []
         },
         "applicationService": {
-          "status": "verified",
-          "routeRefs": [
-            "GET /.sage/state"
-          ],
-          "evidenceRefs": [
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/product-app/desktop-knowledge-sites.spec.tsx",
-              "countsAsVerification": true
-            },
-            {
-              "kind": "live-readings",
-              "ref": "docs/notes/implemented/surface/evidence/2026-10-25-workbench-sites-automation-market-acceptance-result.json",
-              "countsAsVerification": true
-            }
-          ]
+          "status": "not-applicable",
+          "evidenceRefs": [],
+          "routeRefs": []
         },
         "hostIntegration": {
           "status": "not-applicable",
-          "evidenceRefs": [],
-          "notApplicableDecisionRef": "docs/adr/ADR-0379.md",
-          "notApplicableRationale": "该状态只消费 main-owned GET /.sage/state 本地投影槽，状态触发与交互均为渲染器本地行为，不触发任何 Host 执行回合或 capability 调用。"
+          "evidenceRefs": []
         },
         "electronAcceptance": {
-          "status": "verified",
-          "evidenceRefs": [
-            {
-              "kind": "live-readings",
-              "ref": "docs/notes/implemented/surface/evidence/2026-10-25-workbench-sites-automation-market-acceptance-result.json",
-              "countsAsVerification": true
-            },
-            {
-              "kind": "note",
-              "ref": "docs/notes/implemented/surface/2026-10-25-workbench-sites-automation-market-electron-acceptance.md",
-              "countsAsVerification": true
-            }
-          ]
+          "status": "not-applicable",
+          "evidenceRefs": []
         },
         "visualAcceptance": {
-          "status": "verified",
-          "evidenceRefs": [
-            {
-              "kind": "visual-readings",
-              "ref": "docs/notes/implemented/surface/2026-10-25-workbench-sites-automation-market-electron-acceptance.md",
-              "countsAsVerification": true
-            },
-            {
-              "kind": "owner-signoff",
-              "ref": "docs/notes/implemented/surface/2026-10-25-workbench-sites-automation-market-visual-signoff.md",
-              "countsAsVerification": true
-            }
-          ]
+          "status": "not-applicable",
+          "evidenceRefs": []
         },
-        "integrationStatus": "integrated",
-        "blockers": [
-          "the sites page shell renders the observed tab split; the data area answers the named not-wired reason instead of the observed empty-list copy; no knowledge/sites provider exists — the data area shows the named not-wired state (never an empty list); the real store/publish chain needs its own provider ticket; applicationService/hostIntegration/visualAcceptance still pending"
-        ]
+        "integrationStatus": "not-applicable",
+        "blockers": [],
+        "notApplicableDecisionRef": "docs/adr/ADR-0448.md",
+        "notApplicableRationale": "ADR-0448 Q1-A：站点页已从壳层删除，「我的站点」空态不再存在。 界面已不存在，五维不再适用；行本身保留——上游镜像行被 PIN 摘要钉住，删行会判 state-id-set-drift。"
       }
     },
     {
@@ -16020,75 +15562,32 @@
       "delivery": {
         "ownerTicket": "T12",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t12",
-        "applicability": "required",
+        "applicability": "not-applicable",
         "ui": {
-          "status": "verified",
-          "evidenceRefs": [
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/product-app/desktop-knowledge-sites.spec.tsx",
-              "countsAsVerification": true
-            }
-          ]
+          "status": "not-applicable",
+          "evidenceRefs": []
         },
         "applicationService": {
-          "status": "verified",
-          "routeRefs": [
-            "GET /.sage/state"
-          ],
-          "evidenceRefs": [
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/product-app/desktop-knowledge-sites.spec.tsx",
-              "countsAsVerification": true
-            },
-            {
-              "kind": "live-readings",
-              "ref": "docs/notes/implemented/surface/evidence/2026-10-25-workbench-sites-automation-market-acceptance-result.json",
-              "countsAsVerification": true
-            }
-          ]
+          "status": "not-applicable",
+          "evidenceRefs": [],
+          "routeRefs": []
         },
         "hostIntegration": {
           "status": "not-applicable",
-          "evidenceRefs": [],
-          "notApplicableDecisionRef": "docs/adr/ADR-0379.md",
-          "notApplicableRationale": "该状态只消费 main-owned GET /.sage/state 本地投影槽，状态触发与交互均为渲染器本地行为，不触发任何 Host 执行回合或 capability 调用。"
+          "evidenceRefs": []
         },
         "electronAcceptance": {
-          "status": "verified",
-          "evidenceRefs": [
-            {
-              "kind": "live-readings",
-              "ref": "docs/notes/implemented/surface/evidence/2026-10-25-workbench-sites-automation-market-acceptance-result.json",
-              "countsAsVerification": true
-            },
-            {
-              "kind": "note",
-              "ref": "docs/notes/implemented/surface/2026-10-25-workbench-sites-automation-market-electron-acceptance.md",
-              "countsAsVerification": true
-            }
-          ]
+          "status": "not-applicable",
+          "evidenceRefs": []
         },
         "visualAcceptance": {
-          "status": "verified",
-          "evidenceRefs": [
-            {
-              "kind": "visual-readings",
-              "ref": "docs/notes/implemented/surface/2026-10-25-workbench-sites-automation-market-electron-acceptance.md",
-              "countsAsVerification": true
-            },
-            {
-              "kind": "owner-signoff",
-              "ref": "docs/notes/implemented/surface/2026-10-25-workbench-sites-automation-market-visual-signoff.md",
-              "countsAsVerification": true
-            }
-          ]
+          "status": "not-applicable",
+          "evidenceRefs": []
         },
-        "integrationStatus": "integrated",
-        "blockers": [
-          "the 共享给我的 tab renders and keeps the named not-wired note; sharing details are not assembled; no knowledge/sites provider exists — the data area shows the named not-wired state (never an empty list); the real store/publish chain needs its own provider ticket; applicationService/hostIntegration/visualAcceptance still pending"
-        ]
+        "integrationStatus": "not-applicable",
+        "blockers": [],
+        "notApplicableDecisionRef": "docs/adr/ADR-0448.md",
+        "notApplicableRationale": "ADR-0448 Q1-A：站点页已从壳层删除，「共享给我的」空态不再存在。 界面已不存在，五维不再适用；行本身保留——上游镜像行被 PIN 摘要钉住，删行会判 state-id-set-drift。"
       }
     },
     {
@@ -16130,75 +15629,32 @@
       "delivery": {
         "ownerTicket": "T12",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t12",
-        "applicability": "required",
+        "applicability": "not-applicable",
         "ui": {
-          "status": "verified",
-          "evidenceRefs": [
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/product-app/desktop-knowledge-sites.spec.tsx",
-              "countsAsVerification": true
-            }
-          ]
+          "status": "not-applicable",
+          "evidenceRefs": []
         },
         "applicationService": {
-          "status": "verified",
-          "routeRefs": [
-            "GET /.sage/state"
-          ],
-          "evidenceRefs": [
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/product-app/desktop-knowledge-sites.spec.tsx",
-              "countsAsVerification": true
-            },
-            {
-              "kind": "live-readings",
-              "ref": "docs/notes/implemented/surface/evidence/2026-10-25-workbench-sites-automation-market-acceptance-result.json",
-              "countsAsVerification": true
-            }
-          ]
+          "status": "not-applicable",
+          "evidenceRefs": [],
+          "routeRefs": []
         },
         "hostIntegration": {
           "status": "not-applicable",
-          "evidenceRefs": [],
-          "notApplicableDecisionRef": "docs/adr/ADR-0379.md",
-          "notApplicableRationale": "该状态只消费 main-owned GET /.sage/state 本地投影槽，状态触发与交互均为渲染器本地行为，不触发任何 Host 执行回合或 capability 调用。"
+          "evidenceRefs": []
         },
         "electronAcceptance": {
-          "status": "verified",
-          "evidenceRefs": [
-            {
-              "kind": "live-readings",
-              "ref": "docs/notes/implemented/surface/evidence/2026-10-25-workbench-sites-automation-market-acceptance-result.json",
-              "countsAsVerification": true
-            },
-            {
-              "kind": "note",
-              "ref": "docs/notes/implemented/surface/2026-10-25-workbench-sites-automation-market-electron-acceptance.md",
-              "countsAsVerification": true
-            }
-          ]
+          "status": "not-applicable",
+          "evidenceRefs": []
         },
         "visualAcceptance": {
-          "status": "verified",
-          "evidenceRefs": [
-            {
-              "kind": "visual-readings",
-              "ref": "docs/notes/implemented/surface/2026-10-25-workbench-sites-automation-market-electron-acceptance.md",
-              "countsAsVerification": true
-            },
-            {
-              "kind": "owner-signoff",
-              "ref": "docs/notes/implemented/surface/2026-10-25-workbench-sites-automation-market-visual-signoff.md",
-              "countsAsVerification": true
-            }
-          ]
+          "status": "not-applicable",
+          "evidenceRefs": []
         },
-        "integrationStatus": "integrated",
-        "blockers": [
-          "Sage 侧没有可挂起的站点读取：sites pane 不读取任何 store，切「我的站点／共享给我的」是同步 setState，不存在加载窗口，所以也没有骨架屏可断言。现有实现恒渲染「站点服务未接通（sites-store-unavailable）」的空卡片。要升需先有真实 sites store 读取，且该读取显著到能观察 pending。"
-        ]
+        "integrationStatus": "not-applicable",
+        "blockers": [],
+        "notApplicableDecisionRef": "docs/adr/ADR-0448.md",
+        "notApplicableRationale": "ADR-0448 Q1-A：站点页已从壳层删除，加载态不再存在。 界面已不存在，五维不再适用；行本身保留——上游镜像行被 PIN 摘要钉住，删行会判 state-id-set-drift。"
       }
     },
     {
@@ -20078,77 +19534,32 @@
       "delivery": {
         "ownerTicket": "T13",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t13",
-        "applicability": "required",
+        "applicability": "not-applicable",
         "ui": {
-          "status": "verified",
-          "evidenceRefs": [
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/product-app/desktop-settings-r17.spec.tsx",
-              "countsAsVerification": true
-            },
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/product-app/desktop-settings-view.spec.tsx",
-              "countsAsVerification": true
-            }
-          ]
+          "status": "not-applicable",
+          "evidenceRefs": []
         },
         "applicationService": {
-          "status": "verified",
-          "routeRefs": [
-            "GET /.sage/settings"
-          ],
-          "evidenceRefs": [
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/product-app/settings-controller-general.spec.tsx",
-              "countsAsVerification": true
-            }
-          ]
+          "status": "not-applicable",
+          "evidenceRefs": [],
+          "routeRefs": []
         },
         "hostIntegration": {
           "status": "not-applicable",
-          "evidenceRefs": [],
-          "notApplicableDecisionRef": "docs/adr/ADR-0379.md",
-          "notApplicableRationale": "the general pane reads a main-owned local-system projection: GET /.sage/settings terminates in Electron main behind admitLocalSystemRead; the pane makes no Host or capability call"
+          "evidenceRefs": []
         },
         "electronAcceptance": {
-          "status": "verified",
-          "evidenceRefs": [
-            {
-              "kind": "live-readings",
-              "ref": "docs/notes/implemented/surface/evidence/2026-10-25-p06-settings-entry-acceptance-result.json",
-              "countsAsVerification": true
-            },
-            {
-              "kind": "live-readings",
-              "ref": "docs/notes/implemented/surface/2026-10-25-p06-settings-entry-visual-evidence.md",
-              "countsAsVerification": true
-            }
-          ]
+          "status": "not-applicable",
+          "evidenceRefs": []
         },
         "visualAcceptance": {
-          "status": "verified",
-          "evidenceRefs": [
-            {
-              "kind": "visual-readings",
-              "ref": "docs/notes/implemented/surface/2026-10-25-p06-settings-entry-visual-evidence.md",
-              "countsAsVerification": true
-            },
-            {
-              "kind": "owner-signoff",
-              "ref": "docs/notes/implemented/surface/2026-10-25-p06-settings-entry-visual-signoff.md",
-              "countsAsVerification": true
-            }
-          ]
+          "status": "not-applicable",
+          "evidenceRefs": []
         },
-        "integrationStatus": "integrated",
-        "blockers": [
-          "the pane header copy now follows the real controller across three states (pending / read / unavailable), driven by createSettingsController against a stubbed fetch — the negative control the 2026-10-21 audit asked for; mutations that collapse the read/unavailable branches and one that lets a malformed payload claim a read both turn the spec red",
-          "the nine general values still have no renderer consumer: this row claims the route drives the header copy, not that a control writes a value. The family stays read-only by contract",
-          "2026-10-25 owner signed visualAcceptance after the dev reading: 19-row read-only pane with 0 focusable descendants, Network-blocked transport failure, recovery after unblock, restart retained the identity-exempt read. electronAcceptance is verified from the same run."
-        ]
+        "integrationStatus": "not-applicable",
+        "blockers": [],
+        "notApplicableDecisionRef": "docs/adr/ADR-0474.md",
+        "notApplicableRationale": "ADR-0474 G1a：常规设置页已随 pane 删除不存在。 界面已不存在，五维不再适用；行本身保留——上游镜像行被 PIN 摘要钉住，删行会判 state-id-set-drift。"
       }
     },
     {
@@ -20257,80 +19668,32 @@
       "delivery": {
         "ownerTicket": "T13",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t13",
-        "applicability": "required",
+        "applicability": "not-applicable",
         "ui": {
-          "status": "verified",
-          "evidenceRefs": [
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/product-app/desktop-settings-r17.spec.tsx",
-              "countsAsVerification": true
-            },
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/product-app/desktop-settings-view.spec.tsx",
-              "countsAsVerification": true
-            }
-          ]
+          "status": "not-applicable",
+          "evidenceRefs": []
         },
         "applicationService": {
-          "status": "verified",
-          "routeRefs": [
-            "GET /.sage/settings"
-          ],
-          "evidenceRefs": [
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/product-app/settings-controller-general.spec.tsx",
-              "countsAsVerification": true
-            },
-            {
-              "kind": "live-readings",
-              "ref": "docs/notes/implemented/surface/evidence/2026-10-25-p04-p06-batch-acceptance-result.json",
-              "countsAsVerification": true
-            }
-          ]
+          "status": "not-applicable",
+          "evidenceRefs": [],
+          "routeRefs": []
         },
         "hostIntegration": {
           "status": "not-applicable",
-          "evidenceRefs": [],
-          "notApplicableDecisionRef": "docs/adr/ADR-0379.md",
-          "notApplicableRationale": "该设置状态只经 GET /.sage/settings（route-authority-matrix 中 local-system / local-preference 的 main-owned 本地设置投影），settings.ts 对 Host 与 capability 的调用为零，子页导航、搜索、组合框与弹窗均为渲染器本地交互。"
+          "evidenceRefs": []
         },
         "electronAcceptance": {
-          "status": "verified",
-          "evidenceRefs": [
-            {
-              "kind": "live-readings",
-              "ref": "docs/notes/implemented/surface/evidence/2026-10-25-p04-p06-batch-acceptance-result.json",
-              "countsAsVerification": true
-            },
-            {
-              "kind": "note",
-              "ref": "docs/notes/implemented/surface/2026-10-25-p04-p06-batch-electron-acceptance.md",
-              "countsAsVerification": true
-            }
-          ]
+          "status": "not-applicable",
+          "evidenceRefs": []
         },
         "visualAcceptance": {
-          "status": "verified",
-          "evidenceRefs": [
-            {
-              "kind": "visual-readings",
-              "ref": "docs/notes/implemented/surface/2026-10-25-p04-p06-batch-electron-acceptance.md",
-              "countsAsVerification": true
-            },
-            {
-              "kind": "owner-signoff",
-              "ref": "docs/notes/implemented/surface/2026-10-25-p04-p06-batch-visual-signoff.md",
-              "countsAsVerification": true
-            }
-          ]
+          "status": "not-applicable",
+          "evidenceRefs": []
         },
-        "integrationStatus": "integrated",
-        "blockers": [
-          "the observed default page is reproduced as structure inside the settings shell. Compared 2026-10-21 against the observation record with an exact string match: labels match 14/14, descriptions match 13/14. Known differences (1): 任务回顾: Sage drops the observation's model-selection and billing sentences and adds \"设置入口见右侧按钮。\" instead. The differences are deliberate — brand words cannot survive in a product that is not Qoder, and the truncations drop product behaviour Sage does not implement. Owner signoff may accept or reject them; \"verbatim\" would be false. controls carry the honest 未接线 state and no fabricated value is shown; save/persistence owner not yet assembled (T13 sub-batches), so nothing is written; real-window visual/electron acceptance stays pending; the eventual writes are local-preference class (no protected-effect admission batch)."
-        ]
+        "integrationStatus": "not-applicable",
+        "blockers": [],
+        "notApplicableDecisionRef": "docs/adr/ADR-0474.md",
+        "notApplicableRationale": "ADR-0474 G1a：任务监控设置页已随 pane 删除不存在。 界面已不存在，五维不再适用；行本身保留——上游镜像行被 PIN 摘要钉住，删行会判 state-id-set-drift。"
       }
     },
     {
@@ -20487,80 +19850,32 @@
       "delivery": {
         "ownerTicket": "T13",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t13",
-        "applicability": "required",
+        "applicability": "not-applicable",
         "ui": {
-          "status": "verified",
-          "evidenceRefs": [
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/product-app/desktop-settings-r17c.spec.tsx",
-              "countsAsVerification": true
-            },
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/product-app/desktop-settings-r17.spec.tsx",
-              "countsAsVerification": true
-            }
-          ]
+          "status": "not-applicable",
+          "evidenceRefs": []
         },
         "applicationService": {
-          "status": "verified",
-          "routeRefs": [
-            "GET /.sage/settings"
-          ],
-          "evidenceRefs": [
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/product-app/settings-controller-general.spec.tsx",
-              "countsAsVerification": true
-            },
-            {
-              "kind": "live-readings",
-              "ref": "docs/notes/implemented/surface/evidence/2026-10-25-p04-p06-batch-acceptance-result.json",
-              "countsAsVerification": true
-            }
-          ]
+          "status": "not-applicable",
+          "evidenceRefs": [],
+          "routeRefs": []
         },
         "hostIntegration": {
           "status": "not-applicable",
-          "evidenceRefs": [],
-          "notApplicableDecisionRef": "docs/adr/ADR-0379.md",
-          "notApplicableRationale": "该设置状态只经 GET /.sage/settings（route-authority-matrix 中 local-system / local-preference 的 main-owned 本地设置投影），settings.ts 对 Host 与 capability 的调用为零，子页导航、搜索、组合框与弹窗均为渲染器本地交互。"
+          "evidenceRefs": []
         },
         "electronAcceptance": {
-          "status": "verified",
-          "evidenceRefs": [
-            {
-              "kind": "live-readings",
-              "ref": "docs/notes/implemented/surface/evidence/2026-10-25-p04-p06-batch-acceptance-result.json",
-              "countsAsVerification": true
-            },
-            {
-              "kind": "note",
-              "ref": "docs/notes/implemented/surface/2026-10-25-p04-p06-batch-electron-acceptance.md",
-              "countsAsVerification": true
-            }
-          ]
+          "status": "not-applicable",
+          "evidenceRefs": []
         },
         "visualAcceptance": {
-          "status": "verified",
-          "evidenceRefs": [
-            {
-              "kind": "visual-readings",
-              "ref": "docs/notes/implemented/surface/2026-10-25-p04-p06-batch-electron-acceptance.md",
-              "countsAsVerification": true
-            },
-            {
-              "kind": "owner-signoff",
-              "ref": "docs/notes/implemented/surface/2026-10-25-p04-p06-batch-visual-signoff.md",
-              "countsAsVerification": true
-            }
-          ]
+          "status": "not-applicable",
+          "evidenceRefs": []
         },
-        "integrationStatus": "integrated",
-        "blockers": [
-          "the observed search interaction (query 语音 narrowing to the four voice commands, QB18-01) is reproduced as a real local filter over the observed structure; native matching beyond the two captured queries and any persistence stay unassembled (named)."
-        ]
+        "integrationStatus": "not-applicable",
+        "blockers": [],
+        "notApplicableDecisionRef": "docs/adr/ADR-0474.md",
+        "notApplicableRationale": "ADR-0474 G1a：语音命令随语音 pane 删除，「语音」查询不再产生该结果态。 界面已不存在，五维不再适用；行本身保留——上游镜像行被 PIN 摘要钉住，删行会判 state-id-set-drift。"
       }
     },
     {
@@ -20942,70 +20257,32 @@
       "delivery": {
         "ownerTicket": "T13",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t13",
-        "applicability": "required",
+        "applicability": "not-applicable",
         "ui": {
-          "status": "verified",
-          "evidenceRefs": [
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/product-app/desktop-settings-r17c.spec.tsx",
-              "countsAsVerification": true
-            },
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/product-app/desktop-settings-r17.spec.tsx",
-              "countsAsVerification": true
-            }
-          ]
+          "status": "not-applicable",
+          "evidenceRefs": []
         },
         "applicationService": {
-          "status": "verified",
-          "routeRefs": [
-            "GET /.sage/settings"
-          ],
-          "evidenceRefs": [
-            {
-              "kind": "live-readings",
-              "ref": "docs/notes/implemented/packaging/evidence/5009608f447b2f40f6ad7573460edcda9e1e050f7d562824fae1b710e0773449-dea8a593dd93bb09/acceptance-result.json",
-              "countsAsVerification": true
-            }
-          ]
+          "status": "not-applicable",
+          "evidenceRefs": [],
+          "routeRefs": []
         },
         "hostIntegration": {
           "status": "not-applicable",
-          "evidenceRefs": [],
-          "notApplicableDecisionRef": "docs/adr/ADR-0379.md",
-          "notApplicableRationale": "voice 12 键偏好只经 GET /.sage/settings，两条 route 在 route-authority-matrix 均为 local-system / local-preference 的 main-owned 本地投影，settings.ts 对 Host 与 capability 的调用为零（grep host./HostPort/capability 零命中）。该状态不存在需要认证的 Host 执行连接。"
+          "evidenceRefs": []
         },
         "electronAcceptance": {
-          "status": "verified",
-          "evidenceRefs": [
-            {
-              "kind": "live-readings",
-              "ref": "docs/notes/implemented/packaging/evidence/5009608f447b2f40f6ad7573460edcda9e1e050f7d562824fae1b710e0773449-dea8a593dd93bb09/acceptance-result.json",
-              "countsAsVerification": true
-            }
-          ]
+          "status": "not-applicable",
+          "evidenceRefs": []
         },
         "visualAcceptance": {
-          "status": "verified",
-          "evidenceRefs": [
-            {
-              "kind": "visual-readings",
-              "ref": "docs/notes/implemented/surface/2026-10-21-p06-voice-visual-evidence.md",
-              "countsAsVerification": true
-            },
-            {
-              "kind": "owner-signoff",
-              "ref": "docs/notes/implemented/surface/2026-10-21-p06-voice-visual-signoff.md",
-              "countsAsVerification": true
-            }
-          ]
+          "status": "not-applicable",
+          "evidenceRefs": []
         },
-        "integrationStatus": "integrated",
-        "blockers": [
-          "All five dimensions are satisfied. visualAcceptance is owner-signed on 2026-10-21 against a real-window evidence pack from the signed packaged build: four groups, 13 rows, header copy in the read state, three viewport captures with no horizontal reflow. CORRECTION (2026-10-21, after an adversarial audit): the pack originally claimed no Qoder baseline PNG existed and that 11 assertions passed. The baseline exists (2540x1838, tracked since e3306319) and the reading file holds 12 assertions; both statements are corrected there and here. compare.mjs alignment 1.000 is archived, not used as a pass basis (the instrument has no discriminating power on this material)."
-        ]
+        "integrationStatus": "not-applicable",
+        "blockers": [],
+        "notApplicableDecisionRef": "docs/adr/ADR-0474.md",
+        "notApplicableRationale": "ADR-0474 G1a：语音设置页已随 pane 删除不存在。 界面已不存在，五维不再适用；行本身保留——上游镜像行被 PIN 摘要钉住，删行会判 state-id-set-drift。"
       }
     },
     {
@@ -21047,71 +20324,32 @@
       "delivery": {
         "ownerTicket": "T13",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t13",
-        "applicability": "required",
+        "applicability": "not-applicable",
         "ui": {
-          "status": "verified",
-          "evidenceRefs": [
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/product-app/desktop-settings-r17c.spec.tsx",
-              "countsAsVerification": true
-            }
-          ]
+          "status": "not-applicable",
+          "evidenceRefs": []
         },
         "applicationService": {
-          "status": "verified",
-          "routeRefs": [
-            "GET /.sage/settings",
-            "POST /.sage/settings"
-          ],
-          "evidenceRefs": [
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/product-app/desktop-settings-r17c.spec.tsx",
-              "countsAsVerification": true
-            }
-          ]
+          "status": "not-applicable",
+          "evidenceRefs": [],
+          "routeRefs": []
         },
         "hostIntegration": {
           "status": "not-applicable",
-          "evidenceRefs": [],
-          "notApplicableDecisionRef": "docs/adr/ADR-0379.md",
-          "notApplicableRationale": "音色下拉菜单只经 GET /.sage/settings 与 POST /.sage/settings，两条 route 在 route-authority-matrix 均为 local-system / local-preference 的 main-owned 本地投影，settings.ts 对 Host 与 capability 的调用为零。该状态不存在需要认证的 Host 执行连接。"
+          "evidenceRefs": []
         },
         "electronAcceptance": {
-          "status": "verified",
-          "evidenceRefs": [
-            {
-              "kind": "live-readings",
-              "ref": "docs/notes/implemented/surface/evidence/2026-10-25-o02-voice-acceptance-result.json",
-              "countsAsVerification": true
-            },
-            {
-              "kind": "note",
-              "ref": "docs/notes/implemented/surface/2026-10-25-o02-voice-electron-acceptance.md",
-              "countsAsVerification": true
-            }
-          ]
+          "status": "not-applicable",
+          "evidenceRefs": []
         },
         "visualAcceptance": {
-          "status": "verified",
-          "evidenceRefs": [
-            {
-              "kind": "visual-readings",
-              "ref": "docs/notes/implemented/surface/2026-10-25-o02-voice-electron-acceptance.md",
-              "countsAsVerification": true
-            },
-            {
-              "kind": "owner-signoff",
-              "ref": "docs/notes/implemented/surface/2026-10-25-o02-voice-visual-signoff.md",
-              "countsAsVerification": true
-            }
-          ]
+          "status": "not-applicable",
+          "evidenceRefs": []
         },
-        "integrationStatus": "integrated",
-        "blockers": [
-          "ui + applicationService verified: VoiceSelect renders the 7 observed voices (Amy, Siqi Liu （刘思齐）, Evan, Anna Su, Anna, Lily, Lufeng) with Amy default selected, Escape restores Amy, and selection persists via POST /.sage/settings + authoritative GET reread (desktop-settings-r17c.spec.tsx). electronAcceptance and visualAcceptance remain pending."
-        ]
+        "integrationStatus": "not-applicable",
+        "blockers": [],
+        "notApplicableDecisionRef": "docs/adr/ADR-0474.md",
+        "notApplicableRationale": "ADR-0474 G1a：语音音色菜单已随语音 pane 删除不存在。 界面已不存在，五维不再适用；行本身保留——上游镜像行被 PIN 摘要钉住，删行会判 state-id-set-drift。"
       }
     },
     {
@@ -21153,71 +20391,32 @@
       "delivery": {
         "ownerTicket": "T13",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t13",
-        "applicability": "required",
+        "applicability": "not-applicable",
         "ui": {
-          "status": "verified",
-          "evidenceRefs": [
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/product-app/desktop-settings-r17c.spec.tsx",
-              "countsAsVerification": true
-            }
-          ]
+          "status": "not-applicable",
+          "evidenceRefs": []
         },
         "applicationService": {
-          "status": "verified",
-          "routeRefs": [
-            "GET /.sage/settings",
-            "POST /.sage/settings"
-          ],
-          "evidenceRefs": [
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/product-app/desktop-settings-r17c.spec.tsx",
-              "countsAsVerification": true
-            }
-          ]
+          "status": "not-applicable",
+          "evidenceRefs": [],
+          "routeRefs": []
         },
         "hostIntegration": {
           "status": "not-applicable",
-          "evidenceRefs": [],
-          "notApplicableDecisionRef": "docs/adr/ADR-0379.md",
-          "notApplicableRationale": "语速下拉菜单只经 GET /.sage/settings 与 POST /.sage/settings，两条 route 在 route-authority-matrix 均为 local-system / local-preference 的 main-owned 本地投影，settings.ts 对 Host 与 capability 的调用为零。该状态不存在需要认证的 Host 执行连接。"
+          "evidenceRefs": []
         },
         "electronAcceptance": {
-          "status": "verified",
-          "evidenceRefs": [
-            {
-              "kind": "live-readings",
-              "ref": "docs/notes/implemented/surface/evidence/2026-10-25-o02-voice-acceptance-result.json",
-              "countsAsVerification": true
-            },
-            {
-              "kind": "note",
-              "ref": "docs/notes/implemented/surface/2026-10-25-o02-voice-electron-acceptance.md",
-              "countsAsVerification": true
-            }
-          ]
+          "status": "not-applicable",
+          "evidenceRefs": []
         },
         "visualAcceptance": {
-          "status": "verified",
-          "evidenceRefs": [
-            {
-              "kind": "visual-readings",
-              "ref": "docs/notes/implemented/surface/2026-10-25-o02-voice-electron-acceptance.md",
-              "countsAsVerification": true
-            },
-            {
-              "kind": "owner-signoff",
-              "ref": "docs/notes/implemented/surface/2026-10-25-o02-voice-visual-signoff.md",
-              "countsAsVerification": true
-            }
-          ]
+          "status": "not-applicable",
+          "evidenceRefs": []
         },
-        "integrationStatus": "integrated",
-        "blockers": [
-          "ui + applicationService verified: VoiceSelect renders the 3 observed speeds (慢速, 正常, 快速) with 正常 default selected, Escape restores 正常, and selection persists via POST /.sage/settings + authoritative GET reread (desktop-settings-r17c.spec.tsx). electronAcceptance and visualAcceptance remain pending."
-        ]
+        "integrationStatus": "not-applicable",
+        "blockers": [],
+        "notApplicableDecisionRef": "docs/adr/ADR-0474.md",
+        "notApplicableRationale": "ADR-0474 G1a：语音语速菜单已随语音 pane 删除不存在。 界面已不存在，五维不再适用；行本身保留——上游镜像行被 PIN 摘要钉住，删行会判 state-id-set-drift。"
       }
     },
     {
@@ -21259,71 +20458,32 @@
       "delivery": {
         "ownerTicket": "T13",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t13",
-        "applicability": "required",
+        "applicability": "not-applicable",
         "ui": {
-          "status": "verified",
-          "evidenceRefs": [
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/product-app/desktop-settings-r17c.spec.tsx",
-              "countsAsVerification": true
-            }
-          ]
+          "status": "not-applicable",
+          "evidenceRefs": []
         },
         "applicationService": {
-          "status": "verified",
-          "routeRefs": [
-            "GET /.sage/settings",
-            "POST /.sage/settings"
-          ],
-          "evidenceRefs": [
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/product-app/desktop-settings-r17c.spec.tsx",
-              "countsAsVerification": true
-            }
-          ]
+          "status": "not-applicable",
+          "evidenceRefs": [],
+          "routeRefs": []
         },
         "hostIntegration": {
           "status": "not-applicable",
-          "evidenceRefs": [],
-          "notApplicableDecisionRef": "docs/adr/ADR-0379.md",
-          "notApplicableRationale": "录音纪要时长下拉菜单只经 GET /.sage/settings 与 POST /.sage/settings，两条 route 在 route-authority-matrix 均为 local-system / local-preference 的 main-owned 本地投影，settings.ts 对 Host 与 capability 的调用为零。该状态不存在需要认证的 Host 执行连接。"
+          "evidenceRefs": []
         },
         "electronAcceptance": {
-          "status": "verified",
-          "evidenceRefs": [
-            {
-              "kind": "live-readings",
-              "ref": "docs/notes/implemented/surface/evidence/2026-10-25-o02-voice-acceptance-result.json",
-              "countsAsVerification": true
-            },
-            {
-              "kind": "note",
-              "ref": "docs/notes/implemented/surface/2026-10-25-o02-voice-electron-acceptance.md",
-              "countsAsVerification": true
-            }
-          ]
+          "status": "not-applicable",
+          "evidenceRefs": []
         },
         "visualAcceptance": {
-          "status": "verified",
-          "evidenceRefs": [
-            {
-              "kind": "visual-readings",
-              "ref": "docs/notes/implemented/surface/2026-10-25-o02-voice-electron-acceptance.md",
-              "countsAsVerification": true
-            },
-            {
-              "kind": "owner-signoff",
-              "ref": "docs/notes/implemented/surface/2026-10-25-o02-voice-visual-signoff.md",
-              "countsAsVerification": true
-            }
-          ]
+          "status": "not-applicable",
+          "evidenceRefs": []
         },
-        "integrationStatus": "integrated",
-        "blockers": [
-          "ui + applicationService verified: VoiceSelect renders the 3 observed durations (5 分钟, 7 分钟, 10 分钟) upward with 5 分钟 default selected, Escape restores 5 分钟, and selection persists via POST /.sage/settings + authoritative GET reread (desktop-settings-r17c.spec.tsx). electronAcceptance and visualAcceptance remain pending."
-        ]
+        "integrationStatus": "not-applicable",
+        "blockers": [],
+        "notApplicableDecisionRef": "docs/adr/ADR-0474.md",
+        "notApplicableRationale": "ADR-0474 G1a：录音纪要时长菜单已随语音 pane 删除不存在。 界面已不存在，五维不再适用；行本身保留——上游镜像行被 PIN 摘要钉住，删行会判 state-id-set-drift。"
       }
     },
     {
@@ -21365,71 +20525,32 @@
       "delivery": {
         "ownerTicket": "T13",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t13",
-        "applicability": "required",
+        "applicability": "not-applicable",
         "ui": {
-          "status": "verified",
-          "evidenceRefs": [
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/product-app/desktop-settings-r17c.spec.tsx",
-              "countsAsVerification": true
-            }
-          ]
+          "status": "not-applicable",
+          "evidenceRefs": []
         },
         "applicationService": {
-          "status": "verified",
-          "routeRefs": [
-            "GET /.sage/settings",
-            "POST /.sage/settings"
-          ],
-          "evidenceRefs": [
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/product-app/desktop-settings-r17c.spec.tsx",
-              "countsAsVerification": true
-            }
-          ]
+          "status": "not-applicable",
+          "evidenceRefs": [],
+          "routeRefs": []
         },
         "hostIntegration": {
           "status": "not-applicable",
-          "evidenceRefs": [],
-          "notApplicableDecisionRef": "docs/adr/ADR-0379.md",
-          "notApplicableRationale": "输入设备下拉菜单只经 GET /.sage/settings 与 POST /.sage/settings，两条 route 在 route-authority-matrix 均为 local-system / local-preference 的 main-owned 本地投影，settings.ts 对 Host 与 capability 的调用为零。该状态不存在需要认证的 Host 执行连接。"
+          "evidenceRefs": []
         },
         "electronAcceptance": {
-          "status": "verified",
-          "evidenceRefs": [
-            {
-              "kind": "live-readings",
-              "ref": "docs/notes/implemented/surface/evidence/2026-10-25-o02-voice-acceptance-result.json",
-              "countsAsVerification": true
-            },
-            {
-              "kind": "note",
-              "ref": "docs/notes/implemented/surface/2026-10-25-o02-voice-electron-acceptance.md",
-              "countsAsVerification": true
-            }
-          ]
+          "status": "not-applicable",
+          "evidenceRefs": []
         },
         "visualAcceptance": {
-          "status": "verified",
-          "evidenceRefs": [
-            {
-              "kind": "visual-readings",
-              "ref": "docs/notes/implemented/surface/2026-10-25-o02-voice-electron-acceptance.md",
-              "countsAsVerification": true
-            },
-            {
-              "kind": "owner-signoff",
-              "ref": "docs/notes/implemented/surface/2026-10-25-o02-voice-visual-signoff.md",
-              "countsAsVerification": true
-            }
-          ]
+          "status": "not-applicable",
+          "evidenceRefs": []
         },
-        "integrationStatus": "integrated",
-        "blockers": [
-          "ui + applicationService verified: VoiceSelect renders the 3 observed device entries (自动, Default - MacBook Pro麦克风 (Built-in), MacBook Pro麦克风 (Built-in)) with 自动 default selected, Escape restores 自动, and selection persists via POST /.sage/settings + authoritative GET reread (desktop-settings-r17c.spec.tsx). electronAcceptance and visualAcceptance remain pending."
-        ]
+        "integrationStatus": "not-applicable",
+        "blockers": [],
+        "notApplicableDecisionRef": "docs/adr/ADR-0474.md",
+        "notApplicableRationale": "ADR-0474 G1a：输入设备菜单已随语音 pane 删除不存在。 界面已不存在，五维不再适用；行本身保留——上游镜像行被 PIN 摘要钉住，删行会判 state-id-set-drift。"
       }
     },
     {
@@ -21471,80 +20592,32 @@
       "delivery": {
         "ownerTicket": "T13",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t13",
-        "applicability": "required",
+        "applicability": "not-applicable",
         "ui": {
-          "status": "verified",
-          "evidenceRefs": [
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/product-app/desktop-settings-r17c.spec.tsx",
-              "countsAsVerification": true
-            },
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/product-app/desktop-settings-r17.spec.tsx",
-              "countsAsVerification": true
-            }
-          ]
+          "status": "not-applicable",
+          "evidenceRefs": []
         },
         "applicationService": {
-          "status": "verified",
-          "routeRefs": [
-            "GET /.sage/settings"
-          ],
-          "evidenceRefs": [
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/product-app/settings-controller-general.spec.tsx",
-              "countsAsVerification": true
-            },
-            {
-              "kind": "live-readings",
-              "ref": "docs/notes/implemented/surface/evidence/2026-10-25-p04-p06-batch-acceptance-result.json",
-              "countsAsVerification": true
-            }
-          ]
+          "status": "not-applicable",
+          "evidenceRefs": [],
+          "routeRefs": []
         },
         "hostIntegration": {
           "status": "not-applicable",
-          "evidenceRefs": [],
-          "notApplicableDecisionRef": "docs/adr/ADR-0379.md",
-          "notApplicableRationale": "该设置状态只经 GET /.sage/settings（route-authority-matrix 中 local-system / local-preference 的 main-owned 本地设置投影），settings.ts 对 Host 与 capability 的调用为零，子页导航、搜索、组合框与弹窗均为渲染器本地交互。"
+          "evidenceRefs": []
         },
         "electronAcceptance": {
-          "status": "verified",
-          "evidenceRefs": [
-            {
-              "kind": "live-readings",
-              "ref": "docs/notes/implemented/surface/evidence/2026-10-25-p04-p06-batch-acceptance-result.json",
-              "countsAsVerification": true
-            },
-            {
-              "kind": "note",
-              "ref": "docs/notes/implemented/surface/2026-10-25-p04-p06-batch-electron-acceptance.md",
-              "countsAsVerification": true
-            }
-          ]
+          "status": "not-applicable",
+          "evidenceRefs": []
         },
         "visualAcceptance": {
-          "status": "verified",
-          "evidenceRefs": [
-            {
-              "kind": "visual-readings",
-              "ref": "docs/notes/implemented/surface/2026-10-25-p04-p06-batch-electron-acceptance.md",
-              "countsAsVerification": true
-            },
-            {
-              "kind": "owner-signoff",
-              "ref": "docs/notes/implemented/surface/2026-10-25-p04-p06-batch-visual-signoff.md",
-              "countsAsVerification": true
-            }
-          ]
+          "status": "not-applicable",
+          "evidenceRefs": []
         },
-        "integrationStatus": "integrated",
-        "blockers": [
-          "the observed modal shell (QB19-02, the ⌘⇧L row) is reproduced as a real local interaction; recording and saving stay unassembled (named)."
-        ]
+        "integrationStatus": "not-applicable",
+        "blockers": [],
+        "notApplicableDecisionRef": "docs/adr/ADR-0474.md",
+        "notApplicableRationale": "ADR-0474 G1a：实时语音快捷键编辑已随语音 pane 删除不存在。 界面已不存在，五维不再适用；行本身保留——上游镜像行被 PIN 摘要钉住，删行会判 state-id-set-drift。"
       }
     },
     {
@@ -21586,71 +20659,32 @@
       "delivery": {
         "ownerTicket": "T13",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t13",
-        "applicability": "required",
+        "applicability": "not-applicable",
         "ui": {
-          "status": "verified",
-          "evidenceRefs": [
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/product-app/desktop-settings-r17c.spec.tsx",
-              "countsAsVerification": true
-            },
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/product-app/desktop-settings-r17.spec.tsx",
-              "countsAsVerification": true
-            }
-          ]
+          "status": "not-applicable",
+          "evidenceRefs": []
         },
         "applicationService": {
-          "status": "verified",
-          "routeRefs": [
-            "GET /.sage/settings",
-            "POST /.sage/settings"
-          ],
-          "evidenceRefs": [
-            {
-              "kind": "live-readings",
-              "ref": "docs/notes/implemented/packaging/evidence/5009608f447b2f40f6ad7573460edcda9e1e050f7d562824fae1b710e0773449-dea8a593dd93bb09/acceptance-result.json",
-              "countsAsVerification": true
-            }
-          ]
+          "status": "not-applicable",
+          "evidenceRefs": [],
+          "routeRefs": []
         },
         "hostIntegration": {
           "status": "not-applicable",
-          "evidenceRefs": [],
-          "notApplicableDecisionRef": "docs/adr/ADR-0379.md",
-          "notApplicableRationale": "常用词草稿只经 GET /.sage/settings/POST /.sage/settings，两条 route 在 route-authority-matrix 均为 local-system / local-preference 的 main-owned 本地投影，settings.ts 对 Host 与 capability 的调用为零（grep host./HostPort/capability 零命中）。该状态不存在需要认证的 Host 执行连接。"
+          "evidenceRefs": []
         },
         "electronAcceptance": {
-          "status": "verified",
-          "evidenceRefs": [
-            {
-              "kind": "live-readings",
-              "ref": "docs/notes/implemented/packaging/evidence/5009608f447b2f40f6ad7573460edcda9e1e050f7d562824fae1b710e0773449-dea8a593dd93bb09/acceptance-result.json",
-              "countsAsVerification": true
-            }
-          ]
+          "status": "not-applicable",
+          "evidenceRefs": []
         },
         "visualAcceptance": {
-          "status": "verified",
-          "evidenceRefs": [
-            {
-              "kind": "visual-readings",
-              "ref": "docs/notes/implemented/surface/2026-10-21-p06-voice-visual-evidence.md",
-              "countsAsVerification": true
-            },
-            {
-              "kind": "owner-signoff",
-              "ref": "docs/notes/implemented/surface/2026-10-21-p06-voice-visual-signoff.md",
-              "countsAsVerification": true
-            }
-          ]
+          "status": "not-applicable",
+          "evidenceRefs": []
         },
-        "integrationStatus": "integrated",
-        "blockers": [
-          "All five dimensions are satisfied. visualAcceptance is owner-signed on 2026-10-21 against a real-window evidence pack from the signed packaged build. The draft row carries the strongest reading in the batch: typing acceptance-word and pressing 添加 issued exactly one POST /.sage/settings followed by one authoritative GET, the receipt read 已保存到本机设置, and the authoritative read returned correctionWords [\"acceptance-word\"]; the Add button is disabled when the draft is empty, enabled after typing, and disabled again after clearing. CORRECTION (2026-10-21, after an adversarial audit): the pack claimed no Qoder baseline PNG and 11 assertions; the baseline exists (2540x1838, tracked since e3306319) and there are 12 assertions. compare.mjs alignment 1.000 is archived, not a pass basis."
-        ]
+        "integrationStatus": "not-applicable",
+        "blockers": [],
+        "notApplicableDecisionRef": "docs/adr/ADR-0474.md",
+        "notApplicableRationale": "ADR-0474 G1a：常用词草稿已随语音 pane 删除不存在。 界面已不存在，五维不再适用；行本身保留——上游镜像行被 PIN 摘要钉住，删行会判 state-id-set-drift。"
       }
     },
     {

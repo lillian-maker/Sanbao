@@ -68,17 +68,11 @@ describe('desktop service response classification', () => {
       playbooks: { state: 'unavailable', reason: 'playbook-store-unavailable' },
       playbookRuns: [],
       matterAdmin: { state: 'unavailable', entries: [], trail: [], rename: null, batch: null },
-      matterGroups: { state: 'unavailable', code: 'matter-groups-unavailable', groups: [], trail: [], rename: null, batch: null },
-      // The device draft slot rides the state read. It stays explicit rather than omitted:
-      // a renderer that cannot tell "drafts unavailable" from "no slot" would draw an empty
-      // draft list for a read that never happened.
-      drafts: { state: 'unavailable', drafts: [], code: null },
       // The edit-draft shelf rides the state read too. Main scopes it to the active matter,
       // so `unavailable` here means "no matter selected or no port", never "no drafts".
       editDrafts: { state: 'unavailable', drafts: [] },
       inputSelections: { state: 'unavailable', skills: [], skillsNote: null, plugins: [], pluginsNote: null, selected: [], code: 'input-selections-unavailable', at: null },
       sessionPlanMode: { state: 'unavailable', reason: 'plan-mode-provider-unavailable', active: null, pending: false },
-      siteTemplates: { state: 'unavailable', reason: 'site-templates-provider-unavailable', entries: [] },
       readoutKnowledge: { state: 'unavailable', reason: 'knowledge-store-unavailable' },
       readoutCollaboration: { state: 'unavailable', reason: 'collaboration-store-unavailable' },
       monitor: {
@@ -299,17 +293,11 @@ describe('desktop service response classification', () => {
       playbooks: { state: 'unavailable', reason: 'playbook-store-unavailable' },
       playbookRuns: [],
       matterAdmin: { state: 'unavailable', entries: [], trail: [], rename: null, batch: null },
-      matterGroups: { state: 'unavailable', code: 'matter-groups-unavailable', groups: [], trail: [], rename: null, batch: null },
-      // The device draft slot rides the state read. It stays explicit rather than omitted:
-      // a renderer that cannot tell "drafts unavailable" from "no slot" would draw an empty
-      // draft list for a read that never happened.
-      drafts: { state: 'unavailable', drafts: [], code: null },
       // The edit-draft shelf rides the state read too. Main scopes it to the active matter,
       // so `unavailable` here means "no matter selected or no port", never "no drafts".
       editDrafts: { state: 'unavailable', drafts: [] },
       inputSelections: { state: 'unavailable', skills: [], skillsNote: null, plugins: [], pluginsNote: null, selected: [], code: 'input-selections-unavailable', at: null },
       sessionPlanMode: { state: 'unavailable', reason: 'plan-mode-provider-unavailable', active: null, pending: false },
-      siteTemplates: { state: 'unavailable', reason: 'site-templates-provider-unavailable', entries: [] },
       readoutKnowledge: { state: 'unavailable', reason: 'knowledge-store-unavailable' },
       readoutCollaboration: { state: 'unavailable', reason: 'collaboration-store-unavailable' },
       monitor: {
@@ -789,15 +777,6 @@ describe('R5/R7/R8 data-plane contract', () => {
     if (prepared.state !== 'ready') return
     expect(JSON.parse(prepared.request.payload.forkSource ?? 'null')).toEqual({ sessionId: 's1', turn: 3 })
 
-    const parsed = classifyDesktopState({
-      service: { status: 'unavailable', reason: 'authenticated', correlation: 'c1', auth: { status: 'signed-in', displayName: null }, command: null },
-      matter: null,
-      runtime: { status: 'ready', message: 'ready', retryable: false },
-      draft: { state: 'unlocked', drafts: [{ draftId: 'draft-1', fields: { goal: '', deliverable: '', responsibility: '', projectRef: '' }, clarification: '', history: [], status: 'editing', matterRef: null, forkSource: { sessionId: 's1', turn: 3 }, attempt: null, complete: false, createdAt: '2026-11-08T00:00:00.000Z', updatedAt: '2026-11-08T00:00:00.000Z' }] },
-    })
-    expect(parsed.kind).toBe('read')
-    if (parsed.kind !== 'read') return
-    expect(parsed.drafts?.drafts[0]?.forkSource).toEqual({ sessionId: 's1', turn: 3 })
   })
 
   it('R6: accepts a shortcuts family save and rejects a repeated key combination', async () => {
