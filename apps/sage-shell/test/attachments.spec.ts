@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { chmodSync, truncateSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, readdirSync, truncateSync, writeFileSync } from 'node:fs'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -128,7 +128,7 @@ async function tempFile(name: string, content: string | Buffer): Promise<{ root:
   return { root, path }
 }
 
-function makeStore(bridge: FakeBridge, pickResult: readonly string[] | null): { instance: AttachmentsStore, ensured: Array<{ matterRef: string, workspaceRoot: string }> } {
+function makeStore(bridge: FakeBridge, pickResult: readonly string[] | null, adoptTempDir?: string): { instance: AttachmentsStore, ensured: Array<{ matterRef: string, workspaceRoot: string }> } {
   let counter = 0
   const ensured: Array<{ matterRef: string, workspaceRoot: string }> = []
   const instance = createAttachments({
@@ -140,9 +140,18 @@ function makeStore(bridge: FakeBridge, pickResult: readonly string[] | null): { 
     },
     now: () => '2026-10-02T12:00:00.000Z',
     nextId: () => String(++counter),
+    ...(adoptTempDir === undefined ? {} : { adoptTempDir }),
   })
   return { instance, ensured }
 }
+
+async function adoptTempDir(): Promise<string> {
+  const dir = await mkdtemp(join(tmpdir(), 'sage-adopt-'))
+  cleanups.push(() => rm(dir, { recursive: true, force: true }))
+  return dir
+}
+
+const b64 = (text: string): string => Buffer.from(text, 'utf8').toString('base64')
 
 async function pickedItem(instance: AttachmentsStore): Promise<string> {
   const outcome = await instance.pick()
@@ -325,5 +334,141 @@ describe('the upload is a separate act with a same-version retry', () => {
     expect(instance.snapshot('receipt:1').items).toHaveLength(1)
     expect(instance.snapshot('receipt:2').items).toHaveLength(0)
     expect(instance.snapshot(null).items).toHaveLength(0)
+  })
+})
+
+describe('adopting renderer bytes seals the same candidate pick produces', () => {
+  it('streams ordered chunks into a main-owned temp file and seals on final', async () => {
+    const bridge = makeFakeBridge()
+    const tempDir = await adoptTempDir()
+    const { instance } = makeStore(bridge, null, tempDir)
+
+    const opened = await instance.adoptOpen({ name: 'pasted.png', bytes: 11 })
+    expect(opened).toEqual({ state: 'opened', adoptId: 'adopt-1' })
+    // The temp file exists while the session is open and lives under the main-owned dir.
+    expect(existsSync(join(tempDir, 'adopt-1.part'))).toBe(true)
+
+    const first = await instance.adoptChunk({ adoptId: 'adopt-1', seq: 0, data: b64('hello '), final: false })
+    expect(first).toEqual({ state: 'chunked', received: 6 })
+    const second = await instance.adoptChunk({ adoptId: 'adopt-1', seq: 1, data: b64('world'), final: true })
+    expect(second).toMatchObject({ state: 'adopted', item: { name: 'pasted.png', bytes: 11, stage: 'candidate' } })
+
+    // Adopt touched no bridge endpoint; the sealed temp file IS the record's source now.
+    expect(bridge.calls).toEqual([])
+    const snapshot = JSON.stringify(instance.snapshot(null))
+    expect(snapshot).not.toContain(tempDir)
+    expect(snapshot).not.toContain('adopt-1.part')
+    // The temp file survives as the candidate's source until cancel/sent — it is not deleted early.
+    expect(existsSync(join(tempDir, 'adopt-1.part'))).toBe(true)
+  })
+
+  it('uploads an adopted candidate through the unchanged pick→upload chain', async () => {
+    const bridge = makeFakeBridge()
+    const tempDir = await adoptTempDir()
+    const { instance } = makeStore(bridge, null, tempDir)
+
+    await instance.adoptOpen({ name: 'drop.csv', bytes: 5 })
+    const adopted = await instance.adoptChunk({ adoptId: 'adopt-1', seq: 0, data: b64('a,b,c'), final: true })
+    if (adopted.state !== 'adopted') throw new Error('adopt refused')
+    const uploaded = await instance.upload({ itemId: adopted.item.itemId, matterRef: 'receipt:1', workspaceRoot: '/work' })
+    expect(uploaded).toMatchObject({ state: 'stored', item: { stage: 'stored', name: 'drop.csv', bytes: 5 } })
+    const reassembled = Buffer.concat(
+      bridge.calls.filter((entry) => entry.endpoint === 'attachment/upload-chunk')
+        .map((entry) => Buffer.from((entry.payload[0] as { data: string }).data, 'base64')),
+    )
+    expect(reassembled.toString('utf8')).toBe('a,b,c')
+  })
+
+  it('refuses oversize, empty, and invalid names before any temp file exists', async () => {
+    const bridge = makeFakeBridge()
+    const tempDir = await adoptTempDir()
+    const { instance } = makeStore(bridge, null, tempDir)
+
+    await expect(instance.adoptOpen({ name: 'big.bin', bytes: MAX_ATTACHMENT_BYTES + 1 }))
+      .resolves.toEqual({ state: 'refused', code: 'attachment-too-large' })
+    await expect(instance.adoptOpen({ name: 'empty.txt', bytes: 0 }))
+      .resolves.toEqual({ state: 'refused', code: 'attachment-empty' })
+    await expect(instance.adoptOpen({ name: '', bytes: 3 }))
+      .resolves.toEqual({ state: 'refused', code: 'attachment-name-invalid' })
+    await expect(instance.adoptOpen({ name: 'bad\u0000name.txt', bytes: 3 }))
+      .resolves.toEqual({ state: 'refused', code: 'attachment-name-invalid' })
+    await expect(instance.adoptOpen({ name: 'x'.repeat(256), bytes: 3 }))
+      .resolves.toEqual({ state: 'refused', code: 'attachment-name-invalid' })
+    // Every refusal landed before the temp dir was even populated — the construction
+    // sweep removed it and no refused open recreated it.
+    expect(existsSync(tempDir)).toBe(false)
+  })
+
+  it('enforces declared size, chunk order, and the open-session cap', async () => {
+    const bridge = makeFakeBridge()
+    const tempDir = await adoptTempDir()
+    const { instance } = makeStore(bridge, null, tempDir)
+
+    await instance.adoptOpen({ name: 'seq.bin', bytes: 4 })
+    await expect(instance.adoptChunk({ adoptId: 'adopt-1', seq: 1, data: b64('abcd'), final: true }))
+      .resolves.toEqual({ state: 'refused', code: 'attachment-adopt-out-of-order' })
+    // Overflow drops the session: the next chunk is unknown, not silently appended.
+    await expect(instance.adoptChunk({ adoptId: 'adopt-1', seq: 0, data: b64('abcde'), final: false }))
+      .resolves.toEqual({ state: 'refused', code: 'attachment-adopt-overflow' })
+    await expect(instance.adoptChunk({ adoptId: 'adopt-1', seq: 0, data: b64('a'), final: true }))
+      .resolves.toEqual({ state: 'refused', code: 'attachment-adopt-unknown' })
+
+    // Size mismatch on final: declared 4, received 3.
+    await instance.adoptOpen({ name: 'short.bin', bytes: 4 })
+    await instance.adoptChunk({ adoptId: 'adopt-2', seq: 0, data: b64('abc'), final: true })
+    await expect(instance.adoptChunk({ adoptId: 'adopt-2', seq: 0, data: b64('x'), final: true }))
+      .resolves.toEqual({ state: 'refused', code: 'attachment-adopt-unknown' })
+
+    // The session cap: 8 concurrent opens, the ninth is refused.
+    for (let i = 0; i < 8; i += 1) {
+      await instance.adoptOpen({ name: `f${i}.bin`, bytes: 1 })
+    }
+    await expect(instance.adoptOpen({ name: 'f9.bin', bytes: 1 }))
+      .resolves.toEqual({ state: 'refused', code: 'attachment-adopt-limit' })
+  })
+
+  it('aborts cleanly and cancel/sent delete the adopted temp file', async () => {
+    const bridge = makeFakeBridge()
+    const tempDir = await adoptTempDir()
+    const { instance } = makeStore(bridge, null, tempDir)
+
+    await instance.adoptOpen({ name: 'abort.bin', bytes: 3 })
+    await expect(instance.adoptAbort({ adoptId: 'adopt-1' }))
+      .resolves.toEqual({ state: 'aborted', adoptId: 'adopt-1' })
+    expect(existsSync(join(tempDir, 'adopt-1.part'))).toBe(false)
+    await expect(instance.adoptChunk({ adoptId: 'adopt-1', seq: 0, data: b64('abc'), final: true }))
+      .resolves.toEqual({ state: 'refused', code: 'attachment-adopt-unknown' })
+
+    // Cancel removes the candidate's temp source.
+    await instance.adoptOpen({ name: 'cancel.bin', bytes: 3 })
+    const adopted = await instance.adoptChunk({ adoptId: 'adopt-2', seq: 0, data: b64('abc'), final: true })
+    if (adopted.state !== 'adopted') throw new Error('adopt refused')
+    expect(existsSync(join(tempDir, 'adopt-2.part'))).toBe(true)
+    await instance.cancel({ itemId: adopted.item.itemId })
+    expect(existsSync(join(tempDir, 'adopt-2.part'))).toBe(false)
+
+    // markSent removes it too — the host's content-addressed store owns the bytes from there.
+    // (adoptOpen consumed id 4: 1=abort.bin, 2=cancel.bin, 3=cancel candidate's itemId.)
+    await instance.adoptOpen({ name: 'sent.bin', bytes: 3 })
+    const sent = await instance.adoptChunk({ adoptId: 'adopt-4', seq: 0, data: b64('abc'), final: true })
+    if (sent.state !== 'adopted') throw new Error('adopt refused')
+    await instance.upload({ itemId: sent.item.itemId, matterRef: 'receipt:1', workspaceRoot: '/work' })
+    instance.markSent(['receipt-u-1'], 'req-1')
+    // markSent is synchronous; its temp deletion is dispatched through the fs pool, not awaited.
+    await new Promise((resolve) => { setTimeout(resolve, 50) })
+    expect(existsSync(join(tempDir, 'adopt-4.part'))).toBe(false)
+  })
+
+  it('sweeps stale adopt files at construction and stays unavailable without a temp dir', async () => {
+    const bridge = makeFakeBridge()
+    const tempDir = await adoptTempDir()
+    writeFileSync(join(tempDir, 'stale.part'), 'leftover')
+
+    const { instance } = makeStore(bridge, null, tempDir)
+    expect(existsSync(join(tempDir, 'stale.part'))).toBe(false)
+
+    const { instance: noDir } = makeStore(bridge, null)
+    await expect(noDir.adoptOpen({ name: 'x.bin', bytes: 1 }))
+      .resolves.toEqual({ state: 'refused', code: 'attachment-adopt-unavailable' })
   })
 })

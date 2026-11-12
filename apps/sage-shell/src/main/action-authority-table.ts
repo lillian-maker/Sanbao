@@ -352,6 +352,13 @@ export const ACTION_AUTHORITY_TABLE: Readonly<Record<string, ActionAuthorityEntr
     effectClass: 'local-write',
     requiresDecision: false,
   } satisfies ActionAuthorityEntry),
+  'attachment.adopt': Object.freeze({
+    requiredRoleRef: 'role:owner',
+    operation: 'attachment.adopt',
+    actionScope: 'attachment.adopt',
+    effectClass: 'local-write',
+    requiresDecision: false,
+  } satisfies ActionAuthorityEntry),
   'edit-drafts.prepare-writeback': Object.freeze({
     requiredRoleRef: 'role:owner',
     operation: 'edit-drafts.prepare-writeback',

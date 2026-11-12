@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { cancelDesktopAttachment, pickDesktopAttachments, uploadDesktopAttachment, type DesktopAttachmentItem, type DesktopAttachmentStatus } from './attachments.js'
+import { adoptDesktopAttachmentBlob, cancelDesktopAttachment, pickDesktopAttachments, uploadDesktopAttachment, type DesktopAttachmentItem, type DesktopAttachmentStatus } from './attachments.js'
 import type { DesktopInputPlugin, DesktopInputSelections, DesktopInputSkill, DesktopSessionPlanMode } from './client.js'
 import { ComposerBindingsRow } from './composer-bindings-row.js'
 import { ComposerExpertChip, ComposerModeChip, ComposerPluginChip, ComposerSkillChip } from './composer-context-extras.js'
@@ -222,6 +222,57 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
     } finally {
       setAttBusyId(null)
     }
+  }
+  // Drag/paste adopt: the drop IS the attach act, so each adopted candidate uploads immediately —
+  // the same candidate→upload→stored lifecycle pick uses, without the second click. Sequential:
+  // one adopt session and one upload at a time, capped at the pick dialog's 8-file batch.
+  const [dragActive, setDragActive] = useState(false)
+  const adoptDroppedFiles = async (files: readonly File[]) => {
+    if (pickBusy || files.length === 0) return
+    if (workspaceRoot === undefined || matterRef === undefined) {
+      setPickNote('请先进入事项再添加附件；草稿已保留。')
+      return
+    }
+    const batch = files.slice(0, 8)
+    const overflow = files.length - batch.length
+    setPickBusy(true)
+    setPickNote('picking')
+    let storedCount = 0
+    let candidateCount = 0
+    let refusedCount = 0
+    let unknownCount = 0
+    try {
+      for (const file of batch) {
+        const adopted = await adoptDesktopAttachmentBlob(file)
+        if (adopted.kind === 'refused') { refusedCount += 1; continue }
+        if (adopted.kind === 'unknown') { unknownCount += 1; continue }
+        candidateCount += 1
+        setLocalAttachments((prev) => {
+          const map = new Map(prev.map((x) => [x.itemId, x]))
+          map.set(adopted.item.itemId, adopted.item)
+          return [...map.values()]
+        })
+        const uploaded = await uploadDesktopAttachment(adopted.item.itemId, matterRef, workspaceRoot)
+        if (uploaded.kind === 'stored') {
+          storedCount += 1
+          setLocalAttachments((prev) => {
+            const map = new Map(prev.map((x) => [x.itemId, x]))
+            map.set(adopted.item.itemId, uploaded.item)
+            return [...map.values()]
+          })
+        }
+      }
+    } finally {
+      setPickBusy(false)
+    }
+    const parts = [`已处理 ${String(batch.length)} 个文件`]
+    if (storedCount > 0) parts.push(`${String(storedCount)} 个已上传`)
+    if (candidateCount - storedCount > 0) parts.push(`${String(candidateCount - storedCount)} 个待上传`)
+    if (refusedCount > 0) parts.push(`${String(refusedCount)} 个被拒绝`)
+    if (unknownCount > 0) parts.push(`${String(unknownCount)} 个结果未知`)
+    if (overflow > 0) parts.push(`${String(overflow)} 个超出单次上限未处理`)
+    setPickNote(`${parts.join('，')}；附件将随下一条非空消息一同发送。`)
+    onRefreshState?.()
   }
   const probeAndInjectWorkspaceRules = async () => {
     if (workspaceRoot === undefined || workspaceRoot === '') {
@@ -476,7 +527,19 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
     : 0
   const activeSlash = slashSuggestions[activeSlashIndex]
   return <div className="home-composer" data-send-readiness={sendBlocked !== null ? sendBlocked : undefined}>
-    <div className="composer composer-with-context">
+    <div className={dragActive ? 'composer composer-with-context composer-drop-hover' : 'composer composer-with-context'}
+      onDragOver={(event) => {
+        if (!event.dataTransfer.types.includes('Files')) return
+        event.preventDefault()
+        setDragActive(true)
+      }}
+      onDragLeave={() => { setDragActive(false) }}
+      onDrop={(event) => {
+        if (!event.dataTransfer.types.includes('Files')) return
+        event.preventDefault()
+        setDragActive(false)
+        void adoptDroppedFiles([...event.dataTransfer.files])
+      }}>
       {slashSuggestions.length > 0 && <div className="composer-slash-menu" role="listbox" aria-label="斜杠指令候选列表">
         {slashSuggestions.map((item, idx) => {
           const args = item.syntax.slice(item.command.length).trim()
@@ -535,6 +598,12 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
         </span>)}
       </div>}
       <textarea ref={inputRef} aria-label="任务输入" placeholder={activeExpert !== undefined && activeExpert !== null ? `回复${activeExpert.alias}，或补充要求…` : '描述你想完成的任务…'} value={draft}
+        onPaste={(event) => {
+          const files = [...event.clipboardData.files]
+          if (files.length === 0) return
+          event.preventDefault()
+          void adoptDroppedFiles(files)
+        }}
         aria-activedescendant={activeSlash !== undefined ? `slash-opt-${activeSlash.command.slice(1)}` : undefined}
         onChange={event => { setSlashActive(0); changeDraft(event.target.value) }}
         onCompositionStart={() => { composing.current = true }} onCompositionEnd={() => { composing.current = false }}

@@ -68,6 +68,7 @@ export const SAGE_DESKTOP_OVERHAUL_CSS: string = `
 .sage-desktop .knowledge-dialog, .sage-desktop .automation-dialog, .sage-desktop .settings-modal { max-height: calc(100dvh - 48px); overflow-y: auto; }
 .sage-desktop .home-page:has(.session-layout.preview-open) .home-composer { width: min(820px, calc(100% - 544px)); margin-left: 32px; margin-right: auto; }
 :root[data-sage-density="compact"] .sage-desktop .composer { padding: 10px 14px 8px; }
+.sage-desktop .composer.composer-drop-hover { border-color: var(--sage-focus); box-shadow: 0 0 0 2px var(--sage-focus); }
 :root[data-sage-density="compact"] .sage-desktop .text-button, :root[data-sage-density="compact"] .sage-desktop .sg-button, :root[data-sage-density="compact"] .sage-desktop .primary-button { min-height: var(--sage-density-control-min-height); }
 :root[data-sage-density="compact"] .sage-desktop .message-row { padding: 8px 12px; gap: 6px; }
 :root[data-sage-density="compact"] .sage-desktop .matter-row, :root[data-sage-density="compact"] .sage-desktop .extensions-row { padding: 6px 10px; }

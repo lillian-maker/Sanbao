@@ -2470,6 +2470,33 @@ export type AttachmentControlOutcome =
   | { readonly state: 'cancelled', readonly itemId: string }
   | { readonly state: 'refused', readonly code: string }
 
+/** Renderer-bytes adopt (composer drop/paste): `open` reserves a main-owned temp file,
+ *  `chunk` appends one ordered base64 piece, `abort` discards the session. The final chunk
+ *  seals the bytes into the same candidate stage `pick` produces — nothing uploads until the
+ *  separate upload act. */
+export type AttachmentAdoptRequest =
+  | { readonly action: 'open', readonly name: string, readonly bytes: number }
+  | { readonly action: 'chunk', readonly adoptId: string, readonly seq: number, readonly data: string, readonly final: boolean }
+  | { readonly action: 'abort', readonly adoptId: string }
+
+export type AttachmentAdoptOpenOutcome =
+  | { readonly state: 'opened', readonly adoptId: string }
+  | { readonly state: 'refused', readonly code: string }
+
+export type AttachmentAdoptChunkOutcome =
+  | { readonly state: 'chunked', readonly received: number }
+  | { readonly state: 'adopted', readonly item: AttachmentItem }
+  | { readonly state: 'refused', readonly code: string }
+
+export type AttachmentAdoptAbortOutcome =
+  | { readonly state: 'aborted', readonly adoptId: string }
+  | { readonly state: 'refused', readonly code: string }
+
+export type AttachmentAdoptOutcome =
+  | AttachmentAdoptOpenOutcome
+  | AttachmentAdoptChunkOutcome
+  | AttachmentAdoptAbortOutcome
+
 /** Ticket 015 (US-031~038/040/042): one artifact card. The record's version is what an open reads;
  *  `ready` means a fresh stat confirmed that exact version was readable — never that a generator
  *  re-ran, and never that the file is an accepted deliverable. */
@@ -3155,6 +3182,8 @@ export interface ServiceProviders {
   readonly pickAttachments: () => Promise<Response>
   readonly uploadAttachment: (request: { readonly itemId: string, readonly matterRef: string, readonly workspaceRoot: string }) => Promise<Response>
   readonly cancelAttachment: (request: { readonly itemId: string }) => Promise<Response>
+  /** Composer drop/paste adopt: renderer bytes become run-local candidates through open/chunk/abort. */
+  readonly adoptAttachment: (request: AttachmentAdoptRequest) => Promise<Response>
   /** Ticket 015: observe the session's file changes (clues → stat-confirmed cards), then the one
    *  side-preview's open / close / same-version retry. */
   readonly observeArtifacts: (request: { readonly matterRef: string, readonly workspaceRoot: string }) => Promise<Response>

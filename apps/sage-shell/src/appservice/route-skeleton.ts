@@ -2,6 +2,7 @@
 import type {
   AcceptanceDecisionRequest,
   ApprovalAnswerRequest,
+  AttachmentAdoptRequest,
   ApprovalGrantScope,
   AutomationSchedule,
   AutomationWriteRequest,
@@ -111,6 +112,10 @@ const SAGE_MODEL_CONFIG_PATH = '/.sage/model-config'
 const SAGE_ATTACHMENT_PICK_PATH = '/.sage/attachments/pick'
 const SAGE_ATTACHMENT_UPLOAD_PATH = '/.sage/attachments/upload'
 const SAGE_ATTACHMENT_CANCEL_PATH = '/.sage/attachments/cancel'
+const SAGE_ATTACHMENT_ADOPT_PATH = '/.sage/attachments/adopt'
+/** Adopt chunks carry base64 file bytes — the only /.sage/ route whose body exceeds the 4 KB
+ *  action cap. 256 KiB covers a 128 KiB raw chunk (~171 KiB base64) plus JSON overhead. */
+const MAX_ATTACHMENT_ADOPT_BODY_BYTES = 256 * 1024
 /** Ticket 021: one read-only search query (matters local + base session content). */
 const SAGE_SEARCH_PATH = '/.sage/search'
 /** Ticket 024: side-chat create / send / read / return-to-main. */
@@ -843,6 +848,19 @@ export async function handleSageServiceRequest(request: Request, deps: ServiceDe
       return deps.providers.uploadAttachment(parsed as { itemId: string, matterRef: string, workspaceRoot: string })
     }
     return deps.providers.cancelAttachment(parsed as { itemId: string })
+  }
+
+  if (url.pathname === SAGE_ATTACHMENT_ADOPT_PATH) {
+    if (request.method !== 'POST') return transportDenial(405, { allow: 'POST' })
+    const contentType = request.headers.get('content-type')?.split(';', 1)[0]?.trim().toLowerCase()
+    if (contentType !== 'application/json') return transportDenial(415)
+    const body = await readActionBodyWithinLimit(request, MAX_ATTACHMENT_ADOPT_BODY_BYTES)
+    if (body === undefined) return transportDenial(413)
+    const parsed = parseAttachmentAdoptRequest(body)
+    if (parsed === undefined) {
+      return serviceJson({ code: 'invalid-attachment-request', stage: 'intent', retryable: false, correlation: deps.callerBinding.correlation }, 400)
+    }
+    return deps.providers.adoptAttachment(parsed)
   }
 
   if (url.pathname === SAGE_SIDE_CHAT_PATH) {
@@ -2140,6 +2158,40 @@ function parseAttachmentRequest(body: string, pathname: string): Record<string, 
   return { itemId: record.itemId }
 }
 
+/** Composer drop/paste adopt: `{action:'open'|'chunk'|'abort'}` — exactly the declared members.
+ *  `data` is base64 of at most one 128 KiB chunk (~174 764 chars); the store re-checks the
+ *  decoded size against the declared total, so a loose char bound here cannot smuggle bytes. */
+function parseAttachmentAdoptRequest(body: string): AttachmentAdoptRequest | undefined {
+  let value: unknown
+  try { value = JSON.parse(body) } catch { return undefined }
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return undefined
+  const record = value as Record<string, unknown>
+  const keys = Object.keys(record)
+  const boundedRef = (candidate: unknown, maxLength: number): candidate is string =>
+    typeof candidate === 'string' && candidate !== '' && candidate.length <= maxLength
+  const exactKeys = (expected: readonly string[]): boolean =>
+    keys.length === expected.length && keys.every((key) => expected.includes(key))
+  if (record.action === 'open') {
+    if (!exactKeys(['action', 'name', 'bytes'])) return undefined
+    if (typeof record.name !== 'string' || record.name === '' || record.name.length > 255 || record.name.includes('\u0000')) return undefined
+    if (typeof record.bytes !== 'number' || !Number.isSafeInteger(record.bytes) || record.bytes < 0 || record.bytes > 64 * 1024 * 1024) return undefined
+    return { action: 'open', name: record.name, bytes: record.bytes }
+  }
+  if (record.action === 'chunk') {
+    if (!exactKeys(['action', 'adoptId', 'seq', 'data', 'final'])) return undefined
+    if (!boundedRef(record.adoptId, 256)) return undefined
+    if (typeof record.seq !== 'number' || !Number.isSafeInteger(record.seq) || record.seq < 0) return undefined
+    if (typeof record.data !== 'string' || record.data.length > 200_000) return undefined
+    if (typeof record.final !== 'boolean') return undefined
+    return { action: 'chunk', adoptId: record.adoptId, seq: record.seq, data: record.data, final: record.final }
+  }
+  if (record.action === 'abort') {
+    if (!exactKeys(['action', 'adoptId']) || !boundedRef(record.adoptId, 256)) return undefined
+    return { action: 'abort', adoptId: record.adoptId }
+  }
+  return undefined
+}
+
 /** `{action, matterRef}` or `{action, matterRef, workspaceRef}` — exactly the declared members. */
 function parseMatterLinkRequest(body: string): { readonly action: 'link' | 'unlink' | 'set-default', readonly matterRef: string, readonly workspaceRef?: string } | undefined {
   let value: unknown
@@ -2286,7 +2338,7 @@ function parseWorkspaceMutation(body: string): WorkspaceMutationRequest | undefi
   return undefined
 }
 
-async function readActionBodyWithinLimit(request: Request): Promise<string | undefined> {
+async function readActionBodyWithinLimit(request: Request, maxBytes: number = MAX_SAGE_ACTION_BYTES): Promise<string | undefined> {
   if (request.body === null) return ''
   const reader = request.body.getReader()
   const chunks: Uint8Array[] = []
@@ -2296,7 +2348,7 @@ async function readActionBodyWithinLimit(request: Request): Promise<string | und
       const next = await reader.read()
       if (next.done) break
       bytes += next.value.byteLength
-      if (bytes > MAX_SAGE_ACTION_BYTES) return undefined
+      if (bytes > maxBytes) return undefined
       chunks.push(next.value)
     }
   } finally {

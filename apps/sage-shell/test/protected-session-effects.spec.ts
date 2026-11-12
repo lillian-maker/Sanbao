@@ -210,6 +210,14 @@ const attachmentCancelCase = {
   payload: { itemId: 'attachment-1' },
 } as const
 
+const attachmentAdoptCase = {
+  path: '/.sage/attachments/adopt',
+  body: { action: 'open', name: 'pasted.png', bytes: 11 },
+  operation: 'attachment.adopt',
+  candidate: { kind: 'active-session' },
+  payload: { action: 'open' },
+} as const
+
 function rawSessionEffectSpies() {
   return {
     pendingUpdate: vi.fn(() => ({ ok: true as const })),
@@ -224,6 +232,7 @@ function rawSessionEffectSpies() {
     correctionCreate: vi.fn(async () => ({ state: 'refused' as const, code: 'raw-provider-called' })),
     attachmentsUpload: vi.fn(async () => ({ state: 'refused' as const, code: 'raw-provider-called' })),
     attachmentsCancel: vi.fn(async () => ({ state: 'refused' as const, code: 'raw-provider-called' })),
+    attachmentsAdopt: vi.fn(async () => ({ state: 'refused' as const, code: 'raw-provider-called' })),
   }
 }
 
@@ -791,6 +800,82 @@ describe('AUTH-02E attachment cancel admission', () => {
       .toEqual({ state: 'cancelled', itemId: 'attachment-1' })
     expect(attachmentsCancel).toHaveBeenCalledTimes(1)
     expect(attachmentsCancel).toHaveBeenCalledWith({ itemId: 'attachment-1' })
+  })
+})
+
+describe('AUTH-02F attachment adopt admission', () => {
+  it('uses one stable operation, the active session candidate and only the action in its payload', async () => {
+    const harness = assembleOperationRecorder()
+
+    expect(await (await post(harness.providers, attachmentAdoptCase.path, attachmentAdoptCase.body)).json())
+      .toEqual({ state: 'refused', code: 'protected-effect-unavailable' })
+    expect(harness.observed).toEqual([{
+      family: 'session-core',
+      requestId: expect.stringMatching(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u),
+      operation: attachmentAdoptCase.operation,
+      candidate: attachmentAdoptCase.candidate,
+      payload: attachmentAdoptCase.payload,
+    }])
+    // The file name and byte count are data for the store, never intent payload.
+    expect(JSON.stringify(harness.observed)).not.toContain('pasted.png')
+    expect(harness.rawEffects.attachmentsAdopt).not.toHaveBeenCalled()
+  })
+
+  it('blocks missing context and later missing authority before the raw adopt provider', async () => {
+    for (const active of [false, true]) {
+      const harness = assemble({ active })
+
+      expect(await (await post(harness.providers, attachmentAdoptCase.path, attachmentAdoptCase.body)).json())
+        .toEqual({ state: 'refused', code: 'protected-effect-unavailable' })
+      expect(harness.rawEffects.attachmentsAdopt).not.toHaveBeenCalled()
+    }
+  })
+
+  it('reports revision and frame drift as stale without reaching the raw adopt provider', async () => {
+    const cases = [
+      assemble({ active: true, revision: 'stale' }),
+      assemble({ active: true, frameSequence: [7, 8] }),
+    ] as const
+
+    for (const harness of cases) {
+      expect(await (await post(harness.providers, attachmentAdoptCase.path, attachmentAdoptCase.body)).json())
+        .toEqual({ state: 'refused', code: 'protected-effect-stale' })
+      expect(harness.rawEffects.attachmentsAdopt).not.toHaveBeenCalled()
+    }
+  })
+
+  it('dispatches adopt once precheck allows, request intact', async () => {
+    const attachmentsAdopt = vi.fn(async () => ({ state: 'opened' as const, adoptId: 'adopt-1' }))
+    const providers = createUnavailableFirstService(null, {
+      attachmentsAdopt,
+      protectedEffectCorrelation: () => 'correlation:attachment-adopt',
+      protectedEffectPorts: {
+        verifyCaller: async () => ({ state: 'allowed', value: { bindingRef: callerBinding.correlation } }),
+        resolveActiveContext: async () => ({
+          state: 'allowed',
+          value: {
+            scope: 'request',
+            callerBindingRef: callerBinding.correlation,
+            sessionRef: 'session:active',
+            matterRef: 'matter:active',
+            revisionRef: 'revision:active.1',
+            generation: '1',
+          },
+        }),
+        matchCandidate: async () => ({ state: 'allowed', value: { candidateRef: 'candidate:active' } }),
+        resolveIdentityPolicy: async () => ({ state: 'allowed', value: { decisionRef: 'decision:1', actorScopeRef: 'actor:1' } }),
+        resolveTarget: async () => ({ state: 'allowed', value: { targetRef: 'target:1' } }),
+        resolveCompatibility: async () => ({ state: 'allowed', value: { evaluationRef: 'evaluation:1', outcome: 'equivalent' } }),
+        resolveRegistry: async () => ({ state: 'allowed', value: { mappingRef: 'mapping:1' } }),
+        preflight: async () => ({ state: 'allowed', value: { preflightRef: 'preflight:1' } }),
+        persist: async () => ({ state: 'allowed', value: { operationRef: 'operation:1', dispatchRef: 'dispatch:1' } }),
+      },
+    })
+
+    expect(await (await post(providers, attachmentAdoptCase.path, attachmentAdoptCase.body)).json())
+      .toEqual({ state: 'opened', adoptId: 'adopt-1' })
+    expect(attachmentsAdopt).toHaveBeenCalledTimes(1)
+    expect(attachmentsAdopt).toHaveBeenCalledWith(attachmentAdoptCase.body)
   })
 })
 

@@ -87,6 +87,7 @@ const PATHS = {
   pick: '/.sage/attachments/pick',
   upload: '/.sage/attachments/upload',
   cancel: '/.sage/attachments/cancel',
+  adopt: '/.sage/attachments/adopt',
 } as const
 
 const INVALID_REQUEST = 'invalid-attachment-request'
@@ -356,4 +357,171 @@ export async function cancelDesktopAttachment(itemId: string): Promise<DesktopAt
   } catch {
     return { kind: 'unknown' }
   }
+}
+
+/* ------------------------------------------------------------------ *
+ * Composer drop/paste adopt: `POST /.sage/attachments/adopt`.
+ *
+ * The sandboxed renderer never sees a machine path for a dropped or pasted file — only bytes.
+ * The route's open/chunk/abort grammar mirrors `attachment/upload-chunk` on the host side: `open`
+ * reserves a main-owned temp file, ordered base64 chunks fill it, and the `final` chunk seals it
+ * into the same `candidate` record `pick` produces. Nothing uploads until the separate upload act.
+ *
+ * Honest ends: `refused` is determinate (the service's own code, a transport verdict that precedes
+ * the provider, or a local syntax failure). `unknown` means main may hold partial bytes — this
+ * client then sends a best-effort `abort` and reports `unknown` so the caller re-reads the status
+ * projection instead of assuming the adopt left no trace.
+ * ------------------------------------------------------------------ */
+
+/** One adopt chunk on the wire: 128 KiB raw → ~171 KiB base64, inside the route's 256 KiB body cap. */
+const ADOPT_CHUNK_BYTES = 128 * 1024
+const MAX_ADOPT_NAME_LENGTH = 255
+const MAX_ADOPT_FILE_BYTES = 64 * 1024 * 1024
+
+/** The slice shape both `File` and `Blob` satisfy; tests pass a plain object. */
+export interface DesktopAdoptableBlob {
+  readonly name: string
+  readonly size: number
+  slice(start: number, end: number): { arrayBuffer(): Promise<ArrayBuffer> }
+}
+
+export type DesktopAttachmentAdoptFileOutcome =
+  | { readonly kind: 'adopted'; readonly item: DesktopAttachmentItem }
+  | { readonly kind: 'refused'; readonly code: string }
+  | { readonly kind: 'unknown' }
+
+function bytesToBase64(bytes: Uint8Array): string {
+  let binary = ''
+  for (let offset = 0; offset < bytes.byteLength; offset += 0x8000) {
+    binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000))
+  }
+  return btoa(binary)
+}
+
+async function postAdopt(body: Record<string, unknown>): Promise<unknown | null> {
+  const response = await fetch(PATHS.adopt, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+    cache: 'no-store',
+    signal: AbortSignal.timeout(SAGE_REQUEST_TIMEOUT_MS),
+  })
+  const transportRefusal = TRANSPORT_REFUSALS[response.status]
+  if (transportRefusal !== undefined) return { __transportRefusal: transportRefusal }
+  if (!response.ok) return null
+  return response.json()
+}
+
+function adoptRefusalOf(value: unknown): string | null {
+  if (!isRecord(value)) return null
+  const identity = identityRefusal(value)
+  if (identity !== null) return identity
+  const projection = projectionRefusal(value)
+  if (projection !== null) return projection
+  if (value.state === 'refused') return nonEmpty(value.code) ? value.code : 'attachment-adopt-result-unrecognised'
+  return null
+}
+
+/** Best-effort discard of an in-flight adopt; failures leave a temp file the next launch sweeps. */
+async function abortAdoptQuietly(adoptId: string): Promise<void> {
+  try {
+    await fetch(PATHS.adopt, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ action: 'abort', adoptId }),
+      cache: 'no-store',
+      signal: AbortSignal.timeout(SAGE_REQUEST_TIMEOUT_MS),
+    })
+  } catch {
+    // The sweep at store construction owns leftovers; nothing else to do here.
+  }
+}
+
+/**
+ * Adopt one dropped/pasted blob into a run-local attachment candidate.
+ *
+ * Local pre-validation mirrors the service bounds so an obviously invalid file never opens a
+ * session; the service re-checks everything at its own boundary. `size === 0` is refused locally —
+ * an empty paste carries no content and the store would seal zero bytes.
+ */
+export async function adoptDesktopAttachmentBlob(
+  blob: DesktopAdoptableBlob,
+): Promise<DesktopAttachmentAdoptFileOutcome> {
+  const name = blob.name
+  if (typeof name !== 'string' || name === '' || name.length > MAX_ADOPT_NAME_LENGTH || name.includes('\u0000')) {
+    return { kind: 'refused', code: 'attachment-name-invalid' }
+  }
+  if (!Number.isSafeInteger(blob.size) || blob.size < 0 || blob.size > MAX_ADOPT_FILE_BYTES) {
+    return { kind: 'refused', code: 'attachment-too-large' }
+  }
+  if (blob.size === 0) return { kind: 'refused', code: 'attachment-empty' }
+  let opened: unknown
+  try {
+    opened = await postAdopt({ action: 'open', name, bytes: blob.size })
+  } catch {
+    return { kind: 'unknown' }
+  }
+  if (opened === null) return { kind: 'unknown' }
+  const transport = isRecord(opened) ? opened.__transportRefusal : undefined
+  if (typeof transport === 'string') return { kind: 'refused', code: transport }
+  const adoptRefusal = adoptRefusalOf(opened)
+  if (adoptRefusal !== null) return { kind: 'refused', code: adoptRefusal }
+  if (!isRecord(opened) || opened.state !== 'opened' || !nonEmpty(opened.adoptId)) {
+    return { kind: 'unknown' }
+  }
+  const adoptId = opened.adoptId
+
+  let seq = 0
+  for (let offset = 0; offset < blob.size; offset += ADOPT_CHUNK_BYTES) {
+    const end = Math.min(offset + ADOPT_CHUNK_BYTES, blob.size)
+    let data: string
+    try {
+      const buffer = await blob.slice(offset, end).arrayBuffer()
+      data = bytesToBase64(new Uint8Array(buffer))
+    } catch {
+      await abortAdoptQuietly(adoptId)
+      return { kind: 'unknown' }
+    }
+    let chunked: unknown
+    try {
+      chunked = await postAdopt({
+        action: 'chunk', adoptId, seq, data, final: end === blob.size,
+      })
+    } catch {
+      await abortAdoptQuietly(adoptId)
+      return { kind: 'unknown' }
+    }
+    if (chunked === null) {
+      await abortAdoptQuietly(adoptId)
+      return { kind: 'unknown' }
+    }
+    const chunkTransport = isRecord(chunked) ? chunked.__transportRefusal : undefined
+    if (typeof chunkTransport === 'string') {
+      await abortAdoptQuietly(adoptId)
+      return { kind: 'refused', code: chunkTransport }
+    }
+    const chunkRefusal = adoptRefusalOf(chunked)
+    if (chunkRefusal !== null) {
+      await abortAdoptQuietly(adoptId)
+      return { kind: 'refused', code: chunkRefusal }
+    }
+    if (!isRecord(chunked)) {
+      await abortAdoptQuietly(adoptId)
+      return { kind: 'unknown' }
+    }
+    if (chunked.state === 'chunked' && end !== blob.size) {
+      seq += 1
+      continue
+    }
+    if (chunked.state === 'adopted') {
+      const item = parseItem(chunked.item)
+      return item === null ? { kind: 'unknown' } : { kind: 'adopted', item }
+    }
+    await abortAdoptQuietly(adoptId)
+    return { kind: 'unknown' }
+  }
+  // blob.size > 0 was enforced above, so the loop always issued at least one chunk; reaching
+  // here means every response was 'chunked' with final never sent — a protocol desync.
+  await abortAdoptQuietly(adoptId)
+  return { kind: 'unknown' }
 }

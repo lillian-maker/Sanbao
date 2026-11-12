@@ -14,10 +14,14 @@
  *   run-local — reopening reads the durable log instead (US-076).
  */
 import { createHash } from 'node:crypto'
-import { createReadStream, statSync } from 'node:fs'
-import { basename } from 'node:path'
+import { createReadStream, rmSync, statSync } from 'node:fs'
+import { appendFile, mkdir, rm, writeFile } from 'node:fs/promises'
+import { basename, join } from 'node:path'
 
 import type {
+  AttachmentAdoptAbortOutcome,
+  AttachmentAdoptChunkOutcome,
+  AttachmentAdoptOpenOutcome,
   AttachmentControlOutcome,
   AttachmentItem,
   AttachmentPickOutcome,
@@ -30,6 +34,8 @@ import type { BridgeCaller } from './workspace-adoption.js'
 
 const MAX_ITEMS = 16
 const MAX_PICKED_PER_DIALOG = 8
+/** Open adopt sessions in flight at once; a drop/paste batch is capped at the same 8. */
+const MAX_ADOPT_SESSIONS = 8
 
 export interface StoredAttachment {
   readonly receiptId: string
@@ -57,10 +63,28 @@ interface AttachmentRecord {
   attachmentId: string | null
   uploadId: string | null
   sentRequestId: string | null
+  /** True when `path` is our own adopt temp file — cancel/sent must delete it; a picked path is the user's file and is never touched. */
+  readonly adoptedTemp: boolean
+}
+
+/** One renderer-bytes adopt in flight: chunks land in `path` until `final` seals it into a record. */
+interface AdoptSession {
+  readonly adoptId: string
+  readonly name: string
+  readonly declaredBytes: number
+  readonly path: string
+  received: number
+  nextSeq: number
+  done: boolean
 }
 
 export interface AttachmentsStore {
   readonly pick: () => Promise<AttachmentPickOutcome>
+  /** Renderer-bytes adopt (drop/paste): open reserves a temp file, ordered chunks fill it,
+   *  the final chunk seals it into a candidate — the same stage the pick produces. */
+  readonly adoptOpen: (input: { readonly name: string, readonly bytes: number }) => Promise<AttachmentAdoptOpenOutcome>
+  readonly adoptChunk: (input: { readonly adoptId: string, readonly seq: number, readonly data: string, readonly final: boolean }) => Promise<AttachmentAdoptChunkOutcome>
+  readonly adoptAbort: (input: { readonly adoptId: string }) => Promise<AttachmentAdoptAbortOutcome>
   readonly upload: (input: { readonly itemId: string, readonly matterRef: string, readonly workspaceRoot: string }) => Promise<AttachmentUploadOutcome>
   readonly cancel: (input: { readonly itemId: string }) => Promise<AttachmentControlOutcome>
   readonly snapshot: (matterRef: string | null) => AttachmentStatus
@@ -77,6 +101,9 @@ export interface AttachmentStoreDeps {
   readonly ensureSession: (matterRef: string, workspaceRoot: string) => Promise<{ readonly ok: true, readonly sessionId: string } | { readonly ok: false, readonly code: string }>
   readonly now: () => string
   readonly nextId: () => string
+  /** Dedicated temp dir for adopt chunks; absent keeps adopt unavailable-first. Contents are
+   *  swept once at construction — records are run-local, so anything present is stale. */
+  readonly adoptTempDir?: string
 }
 
 function asAnswer(value: unknown): { readonly ok: true, readonly result: unknown } | { readonly ok: false, readonly code: string } {
@@ -115,6 +142,26 @@ function sealFile(path: string): Promise<{ readonly sha256: string, readonly byt
 
 export function createAttachments(deps: AttachmentStoreDeps): AttachmentsStore {
   const records: AttachmentRecord[] = []
+  const adopts = new Map<string, AdoptSession>()
+  // Records are run-local, so every file in the adopt dir at construction time is a stale
+  // leftover from a crashed run — sweep once, then let opens recreate it lazily.
+  if (deps.adoptTempDir !== undefined) {
+    try {
+      rmSync(deps.adoptTempDir, { recursive: true, force: true })
+    } catch {
+      // A sweep failure must not block the store; opens still validate the dir themselves.
+    }
+  }
+
+  const dropAdoptTemp = async (session: AdoptSession): Promise<void> => {
+    adopts.delete(session.adoptId)
+    await rm(session.path, { force: true }).catch(() => undefined)
+  }
+
+  const dropRecordTemp = async (record: AttachmentRecord): Promise<void> => {
+    if (!record.adoptedTemp) return
+    await rm(record.path, { force: true }).catch(() => undefined)
+  }
 
   const project = (record: AttachmentRecord): AttachmentItem => ({
     itemId: record.itemId,
@@ -189,6 +236,7 @@ export function createAttachments(deps: AttachmentStoreDeps): AttachmentsStore {
             attachmentId: null,
             uploadId: null,
             sentRequestId: null,
+            adoptedTemp: false,
           }
           records.push(record)
           items.push(project(record))
@@ -197,6 +245,100 @@ export function createAttachments(deps: AttachmentStoreDeps): AttachmentsStore {
         }
       }
       return { state: 'picked', items, refused }
+    },
+
+    async adoptOpen(input) {
+      const tempDir = deps.adoptTempDir
+      if (tempDir === undefined) return { state: 'refused', code: 'attachment-adopt-unavailable' }
+      const name = input.name
+      if (typeof name !== 'string' || name === '' || name.length > 255 || name.includes('\u0000')) {
+        return { state: 'refused', code: 'attachment-name-invalid' }
+      }
+      const declared = input.bytes
+      if (!Number.isSafeInteger(declared) || declared < 0 || declared > MAX_ATTACHMENT_BYTES) {
+        return { state: 'refused', code: 'attachment-too-large' }
+      }
+      if (declared === 0) return { state: 'refused', code: 'attachment-empty' }
+      if (adopts.size >= MAX_ADOPT_SESSIONS) return { state: 'refused', code: 'attachment-adopt-limit' }
+      const adoptId = `adopt-${deps.nextId()}`
+      const path = join(tempDir, `${adoptId}.part`)
+      try {
+        await mkdir(tempDir, { recursive: true })
+        await writeFile(path, '')
+      } catch {
+        return { state: 'refused', code: 'attachment-adopt-storage-unavailable' }
+      }
+      adopts.set(adoptId, { adoptId, name, declaredBytes: declared, path, received: 0, nextSeq: 0, done: false })
+      return { state: 'opened', adoptId }
+    },
+
+    async adoptChunk(input) {
+      const session = adopts.get(input.adoptId)
+      if (session === undefined) return { state: 'refused', code: 'attachment-adopt-unknown' }
+      if (session.done) return { state: 'refused', code: 'attachment-adopt-closed' }
+      if (input.seq !== session.nextSeq) return { state: 'refused', code: 'attachment-adopt-out-of-order' }
+      const chunk = Buffer.from(input.data, 'base64')
+      if (session.received + chunk.byteLength > session.declaredBytes) {
+        await dropAdoptTemp(session)
+        return { state: 'refused', code: 'attachment-adopt-overflow' }
+      }
+      try {
+        if (chunk.byteLength > 0) await appendFile(session.path, chunk)
+      } catch {
+        await dropAdoptTemp(session)
+        return { state: 'refused', code: 'attachment-source-unreadable' }
+      }
+      session.received += chunk.byteLength
+      session.nextSeq += 1
+      if (!input.final) return { state: 'chunked', received: session.received }
+      session.done = true
+      if (session.received !== session.declaredBytes) {
+        await dropAdoptTemp(session)
+        return { state: 'refused', code: 'attachment-adopt-size-mismatch' }
+      }
+      if (records.length >= MAX_ITEMS) {
+        await dropAdoptTemp(session)
+        return { state: 'refused', code: 'attachment-list-full' }
+      }
+      try {
+        const sealed = await sealFile(session.path)
+        if (sealed.bytes !== session.declaredBytes) {
+          await dropAdoptTemp(session)
+          return { state: 'refused', code: 'attachment-adopt-size-mismatch' }
+        }
+        const record: AttachmentRecord = {
+          itemId: `att-${deps.nextId()}`,
+          path: session.path,
+          name: session.name,
+          bytes: sealed.bytes,
+          sha256: sealed.sha256,
+          pickedAt: deps.now(),
+          stage: 'candidate',
+          code: null,
+          sentBytes: 0,
+          matterRef: null,
+          sessionId: null,
+          receiptId: null,
+          attachmentId: null,
+          uploadId: null,
+          sentRequestId: null,
+          adoptedTemp: true,
+        }
+        records.push(record)
+        adopts.delete(session.adoptId)
+        return { state: 'adopted', item: project(record) }
+      } catch {
+        await dropAdoptTemp(session)
+        return { state: 'refused', code: 'attachment-source-unreadable' }
+      }
+    },
+
+    async adoptAbort(input) {
+      const session = adopts.get(input.adoptId)
+      if (session === undefined) return { state: 'refused', code: 'attachment-adopt-unknown' }
+      if (session.done) return { state: 'refused', code: 'attachment-adopt-closed' }
+      await dropAdoptTemp(session)
+      return { state: 'aborted', adoptId: session.adoptId }
     },
 
     async upload(input) {
@@ -318,6 +460,7 @@ export function createAttachments(deps: AttachmentStoreDeps): AttachmentsStore {
       if (record.stage === 'sent') return { state: 'refused', code: 'attachment-frozen' }
       record.stage = 'cancelled'
       record.code = null
+      await dropRecordTemp(record)
       await abortOpen(record)
       return { state: 'cancelled', itemId: record.itemId }
     },
@@ -345,6 +488,9 @@ export function createAttachments(deps: AttachmentStoreDeps): AttachmentsStore {
         if (record.receiptId === null || !wanted.has(record.receiptId)) continue
         record.stage = 'sent'
         record.sentRequestId = requestId
+        // The sealed bytes now live in the host's content-addressed store; the adopt temp
+        // copy has no further reader.
+        void dropRecordTemp(record)
       }
     },
   }

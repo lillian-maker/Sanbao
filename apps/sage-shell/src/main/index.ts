@@ -18,7 +18,7 @@ import { reconcileProfileState } from '../profile/profile-reconcile.js'
 import { surfaceStartupFailure } from './startup-failure.js'
 import { revealSageDataRoot } from './startup-data-root.js'
 import type { SageViewState } from '../product/contracts.js'
-import type { DraftConversionRequest, ForkSource, SettingsWriteRequest, WorkspaceListStatus } from '../appservice/contracts.js'
+import type { AttachmentAdoptRequest, DraftConversionRequest, ForkSource, SettingsWriteRequest, WorkspaceListStatus } from '../appservice/contracts.js'
 import { toDraftStatus } from './draft-view.js'
 import type { SageActionIntentV2, SageDispatchIntent } from '../appservice/command-contracts.js'
 import { handleSageServiceRequest, isSageServicePath } from '../appservice/route-skeleton.js'
@@ -499,6 +499,9 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     },
     now: () => new Date().toISOString(),
     nextId: () => randomUUID(),
+    // Composer drop/paste lands renderer bytes here; the dir is swept at construction and
+    // every file in it is main-owned, so no machine path ever crosses the projection.
+    adoptTempDir: join(paths.root, 'attachments', 'adopt'),
   })
   const sessionHistory = createSessionHistory({
     callBridge: (endpoint, payload) => host.bridgeCall(endpoint, payload),
@@ -632,6 +635,11 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
       return attachments.upload({ itemId: request.itemId, matterRef: request.matterRef, workspaceRoot })
     },
     attachmentsCancel: (request: { readonly itemId: string }) => attachments.cancel(request),
+    attachmentsAdopt: async (request: AttachmentAdoptRequest) => {
+      if (request.action === 'open') return attachments.adoptOpen(request)
+      if (request.action === 'chunk') return attachments.adoptChunk(request)
+      return attachments.adoptAbort(request)
+    },
   }
   let sageWindow: BrowserWindow | null = null
   const artifacts = createArtifacts({

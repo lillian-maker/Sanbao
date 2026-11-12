@@ -36,7 +36,7 @@ describe('action authority table (WT-02D.2A)', () => {
       'matter.link.add', 'matter.link.remove', 'matter.link.default.set', 'matter.link.default.clear',
       'edit-drafts.update',
       'plan.create', 'plan.accept', 'plan.prepare-step', 'external-link.open',
-      'workspace.mutate', 'attachment.pick',
+      'workspace.mutate', 'attachment.pick', 'attachment.adopt',
       'edit-drafts.prepare-writeback', 'actions.prepare',
       'session.selections.select', 'session.selections.clear', 'artifact.close', 'artifact.fullscreen', 'artifact.window.open', 'artifact.window.close', 'preferences.save', 'feedback.submit', 'feedback.verify', 'edit-drafts.writeback', 'plan.execute-step',
     ])

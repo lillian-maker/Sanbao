@@ -158,6 +158,8 @@ describe('matter projection slot (WT-02D.1)', () => {
       'acceptPlan',
       // R5: the acceptance decision write (the read half rides the state slot).
       'acceptanceDecide',
+      // Composer drop/paste: renderer bytes adopt into run-local candidates (open/chunk/abort).
+      'adoptAttachment',
       'adoptWorkspace',
       'archiveMatter',
       // R13: the artifact version list and the two-version diff (both device-local reads).

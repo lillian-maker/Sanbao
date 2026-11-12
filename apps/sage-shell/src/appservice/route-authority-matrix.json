@@ -2,7 +2,7 @@
  "schemaVersion": 1,
  "sourceCommit": "eeff8967190815c7b5018f7d11b748818d487d37",
  "denominator": {
-  "expected": 79,
+  "expected": 80,
   "sourcePath": "apps/sage-shell/src/appservice/route-skeleton.ts",
   "constantPattern": "^const SAGE_.*_PATH"
  },
@@ -1672,6 +1672,36 @@
    ],
    "persistence": "none; production dispatch is withheld after admission",
    "runtimeLevel": "L1 unavailable-first admission; attachment target resolver and production cancel authority remain absent",
+   "runCommand": {
+    "required": false,
+    "actual": false
+   },
+   "protectedAdmission": {
+    "required": true,
+    "actual": true
+   },
+   "unsupportedOperations": [],
+   "currentAuthority": {
+    "status": "compliant",
+    "mode": "protected-effect-admission-unavailable-first"
+   }
+  },
+  {
+   "sourceConstant": "SAGE_ATTACHMENT_ADOPT_PATH",
+   "path": "/.sage/attachments/adopt",
+   "method": "POST",
+   "classification": "protected-effect",
+   "policyProfile": "business-command",
+   "operations": [
+    "adopt"
+   ],
+   "callerBinding": "CB1",
+   "activeContext": "renderer file bytes become run-local candidates only after admission; bytes are data, not authority",
+   "providers": [
+    "adoptAttachment"
+   ],
+   "persistence": "run-local adopt temp files and candidate state",
+   "runtimeLevel": "L1 unavailable-first admission; production dispatch withheld after admission",
    "runCommand": {
     "required": false,
     "actual": false
