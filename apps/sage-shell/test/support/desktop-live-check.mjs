@@ -790,8 +790,9 @@ try {
     })()`)
     assert.equal(shell.heading, '知识中心')
     assert.equal(shell.tablist, true)
-    // B4-03 (ADR-0442 Q3-09): the Repo Wiki tab is gone; 知识库 is the only view.
-    assert.deepEqual(shell.tabs, ['知识库'])
+    // B4-03 (ADR-0442 Q3-09) removed the Repo Wiki tab; G8/S042 later added 知识图谱 as the
+    // second view, so the tablist is exactly these two — order pinned.
+    assert.deepEqual(shell.tabs, ['知识库', '知识图谱'])
     assert.equal(shell.refresh, true)
     assert.equal(shell.feedback, true)
     assert.equal(shell.search, true)

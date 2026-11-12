@@ -800,47 +800,11 @@ async function accept(options, result) {
   result.restart.preferencesEqual = true
   result.restart.savedAtEqual = restored.savedAt === saved.savedAt
 
-  // Voice slice: a third launch on the same root, after the display-preference pair, because the
-  // voice family writes settings.v1 and must not disturb the display preference fingerprints the
-  // restart phase already asserted.
-  const voiceRoot = join(options.evidence, 'voice')
-  let voicePort
-  do voicePort = await allocatePort()
-  while (voicePort === firstPort || voicePort === restartPort)
-  const voiceLaunch = await startPackagedApp(installedApp, sageRoot, voiceRoot, voicePort)
-  activeLaunch = voiceLaunch
-  result.voice = { cdpPort: voicePort }
-  let voiceCleanup
-  let voiceFailure
-  try {
-    const ready = await waitForPackagedReady(voiceLaunch, 'existing', options.timeoutMs)
-    const live = runLiveCheck('voice', voiceRoot, voicePort, firstResultPath)
-    Object.assign(result.voice, { ready, desktopLiveResult: relative(options.evidence, live.resultPath) })
-    const voiceResult = live.result
-    assert.ok(voiceResult.reads?.voiceSettings !== undefined, 'voice phase must carry the settings read')
-    assert.ok(voiceResult.reads?.voiceWrite !== undefined, 'voice phase must carry the correctionWords write transaction')
-    assert.ok(voiceResult.reads?.voicePane !== undefined, 'voice phase must carry the pane reading')
-    assert.ok(voiceResult.reads?.visual !== undefined, 'voice phase must carry the VA readings')
-    result.voice.read = voiceResult.reads.voiceSettings
-    result.voice.pane = voiceResult.reads.voicePane
-    result.voice.write = voiceResult.reads.voiceWrite
-    result.voice.visual = prefixVisualScreenshots(voiceResult.reads.visual, 'voice')
-    result.voice.screenshots = [1440, 660, 320].map(width => `voice/desktop-settings-voice-${width}-dark-compact.png`)
-  } catch (error) {
-    voiceFailure = error
-  } finally {
-    try {
-      voiceCleanup = await cleanupLaunch(voiceLaunch)
-      result.voice.cleanup = voiceCleanup
-    } catch (cleanupError) {
-      voiceFailure = voiceFailure === undefined ? cleanupError : new AggregateError([voiceFailure, cleanupError], 'voice launch and cleanup both failed')
-    }
-    activeLaunch = undefined
-  }
-  if (voiceFailure !== undefined) throw voiceFailure
-  if (interruptedSignal !== undefined) throw new Error(`acceptance interrupted by ${interruptedSignal}`)
+  // ADR-0474 deleted the voice settings pane, so the voice live-check phase left with it —
+  // there is no third launch. The remaining write families (onboarding in first-save, device
+  // preferences in restart) still cover the settings.v1 merge contract.
 
-  // Knowledge slice: a fourth launch on the same root, after the display-preference and voice
+  // Knowledge slice: a third launch on the same root, after the display-preference
   // fingerprints, so the knowledge read cannot disturb what the earlier phases asserted. The
   // phase reads `/.sage/state`; on the signed-out acceptance path that route is identity-gated,
   // so a denial is recorded as a named blocker in result.knowledge rather than masked as an
@@ -848,7 +812,7 @@ async function accept(options, result) {
   const knowledgeRoot = join(options.evidence, 'knowledge')
   let knowledgePort
   do knowledgePort = await allocatePort()
-  while (knowledgePort === firstPort || knowledgePort === restartPort || knowledgePort === voicePort)
+  while (knowledgePort === firstPort || knowledgePort === restartPort)
   const knowledgeLaunch = await startPackagedApp(installedApp, sageRoot, knowledgeRoot, knowledgePort)
   activeLaunch = knowledgeLaunch
   result.knowledge = { cdpPort: knowledgePort }
@@ -911,11 +875,9 @@ async function accept(options, result) {
   result.cleanup = {
     firstProcessGroupEmpty: firstCleanup.after.length === 0,
     restartProcessGroupEmpty: restartCleanup.after.length === 0,
-    voiceProcessGroupEmpty: voiceCleanup.after.length === 0,
     knowledgeProcessGroupEmpty: knowledgeCleanup.after.length === 0,
     firstCdpPortClosed: firstCleanup.cdpPortClosed,
     restartCdpPortClosed: restartCleanup.cdpPortClosed,
-    voiceCdpPortClosed: voiceCleanup.cdpPortClosed,
     knowledgeCdpPortClosed: knowledgeCleanup.cdpPortClosed,
     dmgDetached: result.artifact.dmgDetached,
   }

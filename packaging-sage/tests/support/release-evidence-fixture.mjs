@@ -67,7 +67,7 @@ export async function withEvidence(callback) {
       root: { path: '/Users/fixture/private-root', freshBeforeFirstLaunch: true, sameRootUsedForRestart: true },
       cleanup: { dmgDetached: true },
     }
-    const phases = { firstLaunch: 'first-save', restart: 'restart', voice: 'voice', knowledge: 'knowledge' }
+    const phases = { firstLaunch: 'first-save', restart: 'restart', knowledge: 'knowledge' }
     const png = Buffer.from('89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c489', 'hex')
     for (const [key, phase] of Object.entries(phases)) {
       const result = `${key}/result.json`

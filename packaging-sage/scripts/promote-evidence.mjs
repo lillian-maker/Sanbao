@@ -8,7 +8,7 @@ import { assertDmgReceipt, readInstalledSourceCommit, treeDigest } from './accep
 import { assertDirectory, assertInside, assertRegularFile, loadConfig, safeOutputPath, sha256Bytes, sha256File } from './lib.mjs'
 
 export const RELEASE_MANIFEST_PATH = 'docs/notes/implemented/packaging/evidence/current-release-manifest.json'
-const PHASES = { firstLaunch: 'first-save', restart: 'restart', voice: 'voice', knowledge: 'knowledge' }
+const PHASES = { firstLaunch: 'first-save', restart: 'restart', knowledge: 'knowledge' }
 const PNG_SIGNATURE = Buffer.from('89504e470d0a1a0a', 'hex')
 
 function inputFile(root, path, label) {

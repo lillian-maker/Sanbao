@@ -42,7 +42,7 @@ const invalidEvidence = [
   ['missing screenshot', ({ root }) => unlinkSync(join(root, 'restart/viewport-0.png')), /ENOENT|missing/u],
   ['unrecorded expected commit', ({ acceptance }) => { delete acceptance.expectedSourceCommit }, /expected source commit/u],
   ['incomplete cleanup', ({ acceptance }) => { acceptance.cleanup.firstProcessGroupEmpty = false }, /cleanup firstProcessGroupEmpty/u],
-  ['failed phase', ({ root }) => writeJson(join(root, 'voice/result.json'), { phase: 'voice', passed: false }), /phase evidence voice must pass/u],
+  ['failed phase', ({ root }) => writeJson(join(root, 'knowledge/result.json'), { phase: 'knowledge', passed: false }), /phase evidence knowledge must pass/u],
   ['traversing phase reference', ({ acceptance }) => { acceptance.firstLaunch.desktopLiveResult = '../outside.json' }, /reference must be relative/u],
 ]
 for (const [name, corrupt, error] of invalidEvidence) {
