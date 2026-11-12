@@ -109,11 +109,11 @@ source: human+ai
 - A06 知识图谱页：amber 已交付（knowledgeGraphRead/Write 真实路由 + KnowledgeGraphView 挂载于知识中心页签），无需重复实施。
 - D15 详情字段：条目补来源/更新时间真实字段（本次提交）；状态/被引用列与权限/添加资料动作无投影与写路由，记偏离。
 
-### 批 G9：自动化域（WP15，6 面）
+### 批 G9：自动化域（WP15，6 面）✅ 判定完成（2026-12-12）
 
-- 先查 `automation-store-unavailable` 根因（state.automation 槽位为何空）——可能是投影未接线而非能力缺失。
-- tabs 命名对齐（自动化→规则、执行记录→运行记录）。
-- E13 「存为本机草稿」与 Figma「启用真调度」的差距：调度器已存在（schedulerState），草稿→定义的晋升路径待核。
+- `automation-store-unavailable` 根因查明：接线完整（createAutomationWiring→providers→state.automation→页面）；store `readDocument` 对缺席文件返回空账本（读为 read+空），unavailable 仅在密封文件不可开/错版/解析失败时出现——真机观测到的 unavailable 是账本读失败的诚实降级，非接线缺失；若复现需在机上查 `automation/*.v1` 密封文件。
+- tabs 命名已在 G2/D17 对齐（规则/运行记录/模板）。
+- E13 差距判定：草稿→定义晋升已存在（writeRequest save 建 definition+schedule+nextRunAt，enable/disable 真实持久化）；执行器未接线，触发如实记 `skipped/executor-not-wired`——Figma「真调度执行」属执行器立项，非 UI 缺口。
 
 ### 批 G10：设置域（WP18，13 面改结构）
 
