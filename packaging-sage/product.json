@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "productName": "Sage",
   "bundleId": "com.lute.sage",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "build": "1",
   "arch": "arm64",
   "distribution": "internal",
@@ -18,7 +18,7 @@
   },
   "dmg": {
     "format": "UDZO",
-    "volumeName": "Sage 0.1.2 Internal",
-    "fileName": "Sage-0.1.2-internal-arm64.dmg"
+    "volumeName": "Sage 0.1.3 Internal",
+    "fileName": "Sage-0.1.3-internal-arm64.dmg"
   }
 }
