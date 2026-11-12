@@ -296,7 +296,8 @@ describe('desktop session reads source projections instead of prototype observat
       expect(rail?.querySelector(`[aria-label="${label}"]`)).not.toBeNull()
     }
     const tabs = [...(rail?.querySelectorAll('[role="tab"]') ?? [])].map((tab) => tab.textContent)
-    expect(tabs).toEqual(['进度', '成果', '资料', '编排', '侧聊', '终端', '档案'])
+    // G11/E18: the 侧聊 tab carries the real item count when the read is available.
+    expect(tabs).toEqual(['进度', '成果', '资料', '编排', '侧聊 1', '终端', '档案'])
     // The follow sentinel marks the real bottom of the conversation column, after the tail.
     const tail = conversation?.querySelector('.conversation-tail')
     expect(tail?.lastElementChild?.hasAttribute('data-transcript-end')).toBe(true)
