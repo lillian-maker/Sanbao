@@ -89,9 +89,9 @@ source: human+ai
 - 副标题对齐帧 15 原文；行内显示 workspaceTitle；列表视图按工作区分组（未关联工作区单独成组），看板视图保持扁平。
 - 记偏离：筛选 chips（卡住/等你处理——in-progress 项无 stuck/待输入字段）、专家署名、进度 n/m、卡住态、时长——均无对应投影，待读模型立项。
 
-### 批 G5：侧栏工作区任务树（B15）
+### 批 G5：侧栏工作区任务树（B15）✅ 已实现（2026-11-12 复核）
 
-「工作区 未关联工作区」→ 已接入工作区显示最近 3 条任务+展开。需 workspace→tasks 读模型；`matterList` 若不携带 workspace 归属则挂起或降级。
+`sidebarMatterGroups`（desktop-sidebar-shell.tsx:101）按 workspaceRef 分组、未关联工作区单独成组、每组最近 3 条 +「展开显示 · 另 N 个」，page.tsx:477/495 已接线。W3 矩阵判定为旧快照，实际已对齐帧 03/24。
 
 ### 批 G6：搜索结果态（A03/D21）
 
