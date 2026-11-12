@@ -428,11 +428,11 @@ describe('default desktop session submission lifecycle', () => {
       sessionChannel: { ...payload.sessionChannel, contextUsage: { pressureTokens: 12000, contextWindow: 80000 } },
     })
     const { container } = await mount(async () => withUsage)
-    expect(container.querySelector('.context-usage')?.textContent).toBe('上下文 15%')
+    expect(container.querySelector('.context-ring')?.getAttribute('aria-label')).toBe('上下文用量 15%')
 
-    // A context without the projection renders no chip (absent, never an invented number).
+    // A context without the projection renders no ring (absent, never an invented number).
     const plain = await mount(async () => snapshot())
-    expect(plain.container.querySelector('.context-usage')).toBeNull()
+    expect(plain.container.querySelector('.context-ring')).toBeNull()
   })
 
   // ADR-0448 Q1-A: retired with the 运行模式 page（ADR-0304）.
@@ -1268,19 +1268,16 @@ describe('the review summary through the real state read (QDR.P16.review.summary
     await click(feedbackItem)
     expect(completed.textContent).toContain('反馈服务未就绪（w6-stub-unwired）')
 
-    const chips = completed.querySelector('.suggestion-chips')
-    expect(chips).not.toBeNull()
-    await click(control(completed, '建议 按计划创建页面'))
-    expect(completed.querySelector<HTMLTextAreaElement>('textarea[aria-label="任务输入"]')?.value).toBe('按计划创建页面')
+    // 伪建议 chip 已按 Figma 对齐删除（2026-11-12 composer 重构）；回复操作菜单保留为真实后续动作入口。
+    expect(completed.querySelector('.suggestion-chips')).toBeNull()
 
-    // Negative control: while executing, reply actions and suggestion chips do not render.
+    // Negative control: while executing, reply actions do not render.
     wire = {
       ...payload,
       sessionChannel: { ...payload.sessionChannel, execution: 'executing', lastTurnEnd: null },
     }
     const running = await mountProduction()
     expect(running.querySelector('.reply-actions')).toBeNull()
-    expect(running.querySelector('.suggestion-chips')).toBeNull()
   })
 
   it('keeps message-anchor engineering coordinates out of the ordinary session UI (B4-01)', async () => {

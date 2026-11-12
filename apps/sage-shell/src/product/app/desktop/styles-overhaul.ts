@@ -5,8 +5,6 @@ export const SAGE_DESKTOP_OVERHAUL_CSS: string = `
 .sage-desktop .reply-actions { display: inline-flex; align-items: center; gap: 8px; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--sage-divider-hairline); }
 .sage-desktop .reply-more-wrap { position: relative; display: inline-flex; }
 .sage-desktop .small-menu.reply-more-menu { position: absolute; left: 0; bottom: calc(100% + 8px); min-width: 148px; z-index: 26; }
-.sage-desktop .suggestion-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
-.sage-desktop .suggestion-chip { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border: 1px solid var(--sage-border); border-radius: 999px; background: var(--sage-surface); color: var(--sage-ink); font-size: 12px; }
 .sage-desktop .session-empty { color: var(--sage-muted); overflow-wrap: anywhere; }
 /* Complete component class coverage (model-selector, extensions-list, plan-write, draft-list, edit-drafts, workspace-rename, breadcrumbs) */
 .sage-desktop .model-selector { position: relative; display: inline-flex; align-items: center; }
@@ -569,4 +567,28 @@ export const SAGE_DESKTOP_OVERHAUL_CSS: string = `
 .sage-desktop .review-quote { margin: 0; padding: 6px 10px; border-left: 2px solid var(--sage-border); font-size: 13px; color: var(--sage-ink); }
 .sage-desktop .review-suggestion, .sage-desktop .review-basis { margin: 0; font-size: 12px; color: var(--sage-muted); }
 .sage-desktop .review-finding-actions { display: flex; gap: 12px; }
+/* 2026-11-12 Figma composer card bottom row: three flat context entries + binding readout row. */
+.sage-desktop .composer-entry { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border: 1px solid var(--sage-border-tertiary); border-radius: 999px; background: var(--sage-surface); color: var(--sage-ink); font-size: 12px; white-space: nowrap; }
+.sage-desktop .composer-entry:hover { background: var(--sage-overlay); }
+.sage-desktop .composer-entry[aria-expanded="true"] { border-color: var(--sage-focus); }
+.sage-desktop .composer-entry-menu { min-width: 220px; }
+.sage-desktop .composer-expert-menu { min-width: 280px; max-width: min(360px, calc(100vw - 48px)); }
+.sage-desktop .composer-expert-title { margin-left: 6px; color: var(--sage-faint); font-size: 11px; }
+.sage-desktop .composer-bindings { display: flex; align-items: center; gap: 8px; margin-top: 8px; padding: 0 4px; font-size: 12px; color: var(--sage-muted); }
+.sage-desktop .composer-binding-host { position: relative; display: inline-flex; }
+.sage-desktop .composer-binding { display: inline-flex; align-items: center; gap: 4px; padding: 3px 6px; border-radius: 6px; color: var(--sage-muted); font-size: 12px; white-space: nowrap; }
+.sage-desktop .composer-binding:hover { background: var(--sage-overlay); color: var(--sage-ink); }
+.sage-desktop .composer-binding[aria-expanded="true"] { color: var(--sage-ink); }
+.sage-desktop .composer-binding-static { padding: 3px 6px; }
+.sage-desktop .composer-bindings-sep { color: var(--sage-faint); }
+.sage-desktop .composer-bindings .model-selector { display: inline-flex; }
+.sage-desktop .composer-bindings .model-selector .text-button { display: inline-flex; align-items: center; gap: 4px; padding: 3px 6px; border-radius: 6px; color: var(--sage-muted); font-size: 12px; }
+.sage-desktop .composer-bindings .model-selector .text-button:hover { background: var(--sage-overlay); color: var(--sage-ink); }
+.sage-desktop .composer-bindings-right { margin-left: auto; display: inline-flex; align-items: center; }
+.sage-desktop .composer-status-line { margin: 6px 0 0; font-size: 12px; line-height: 1.6; color: var(--sage-muted); text-align: center; }
+.sage-desktop .context-ring { display: inline-flex; align-items: center; }
+.sage-desktop .context-ring .track { stroke: var(--sage-border-tertiary); }
+.sage-desktop .context-ring .fill { stroke: var(--sage-action); }
+.sage-desktop .context-ring[data-tone="warning"] .fill { stroke: var(--sage-warning); }
+.sage-desktop .context-ring[data-tone="danger"] .fill { stroke: var(--sage-danger); }
 `

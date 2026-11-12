@@ -72,10 +72,10 @@ const control = (container: HTMLElement, label: string): HTMLButtonElement => {
   expect(button, `control ${label}`).not.toBeNull()
   return button!
 }
-const contextMenu = (container: HTMLElement): HTMLElement => menu(container, '上下文类型')
-const openContextMenu = async (container: HTMLElement) => {
-  await click(control(container, '添加上下文'))
-  return contextMenu(container)
+const inputsMenu = (container: HTMLElement): HTMLElement => menu(container, '技能与插件')
+const openInputsMenu = async (container: HTMLElement) => {
+  await click(control(container, '技能'))
+  return inputsMenu(container)
 }
 const type = async (input: HTMLInputElement, value: string) => {
   Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, value)
@@ -121,7 +121,7 @@ describe('classifyDesktopState parses the three W5 O02 slots', () => {
 describe('QDR.O02.skills.menu.open', () => {
   it('opens the submenu with a focused search and the real skill projection over GET /.sage/state', async () => {
     const container = await mountOverFetch(statePayload({ inputSelections: READ_SELECTIONS }))
-    const root = await openContextMenu(container)
+    const root = await openInputsMenu(container)
     await click(menuControl(root, '技能'))
     const skills = menu(container, '技能选择')
     const search = skills.querySelector<HTMLInputElement>('input[aria-label="搜索技能"]')
@@ -137,7 +137,7 @@ describe('QDR.O02.skills.menu.open', () => {
 
   it('filters skills locally and reports the honest empty match', async () => {
     const container = await mountOverFetch(statePayload({ inputSelections: READ_SELECTIONS }))
-    const root = await openContextMenu(container)
+    const root = await openInputsMenu(container)
     await click(menuControl(root, '技能'))
     const skills = menu(container, '技能选择')
     await type(skills.querySelector<HTMLInputElement>('input[aria-label="搜索技能"]')!, '界面')
@@ -151,7 +151,7 @@ describe('QDR.O02.skills.menu.open', () => {
     const container = await mountOverFetch(statePayload({
       inputSelections: { ...READ_SELECTIONS, state: 'unavailable', skills: [], plugins: [], code: 'input-selections-unavailable' },
     }))
-    const root = await openContextMenu(container)
+    const root = await openInputsMenu(container)
     await click(menuControl(root, '技能'))
     expect(menu(container, '技能选择').textContent).toContain('技能清单未接通（input-selections-unavailable）')
     expect(container.querySelector('button[aria-label^="选择技能"]')).toBeNull()
@@ -159,7 +159,7 @@ describe('QDR.O02.skills.menu.open', () => {
 
   it('picks a user-invocable skill into a local chip and never posts a selection', async () => {
     const container = await mountOverFetch(statePayload({ inputSelections: READ_SELECTIONS }))
-    const root = await openContextMenu(container)
+    const root = await openInputsMenu(container)
     await click(menuControl(root, '技能'))
     await click(menuControl(menu(container, '技能选择'), '选择技能 界面研究'))
     expect(container.querySelector('[role="menu"]')).toBeNull()
@@ -173,7 +173,7 @@ describe('QDR.O02.skills.menu.open', () => {
 
   it('navigates 管理技能 to the extensions page', async () => {
     const container = await mountOverFetch(statePayload({ inputSelections: READ_SELECTIONS }))
-    const root = await openContextMenu(container)
+    const root = await openInputsMenu(container)
     await click(menuControl(root, '技能'))
     await click(menuControl(menu(container, '技能选择'), '管理技能'))
     expect(container.querySelector('[role="tablist"][aria-label="扩展类型"]')).not.toBeNull()
@@ -181,25 +181,25 @@ describe('QDR.O02.skills.menu.open', () => {
 
   it('closes on Escape back to the opener and returns to the root on ArrowLeft', async () => {
     const container = await mountOverFetch(statePayload({ inputSelections: READ_SELECTIONS }))
-    const opener = control(container, '添加上下文')
-    const root = await openContextMenu(container)
+    const opener = control(container, '技能')
+    const root = await openInputsMenu(container)
     await click(menuControl(root, '技能'))
     expect(menu(container, '技能选择')).not.toBeNull()
     await press(document.activeElement as HTMLElement, 'Escape')
     expect(container.querySelector('[role="menu"]')).toBeNull()
     expect(document.activeElement).toBe(opener)
     await click(opener)
-    await click(menuControl(contextMenu(container), '技能'))
+    await click(menuControl(inputsMenu(container), '技能'))
     await press(document.activeElement as HTMLElement, 'ArrowLeft')
     expect(container.querySelector('[role="menu"][aria-label="技能选择"]')).toBeNull()
-    expect(document.activeElement).toBe(menuControl(contextMenu(container), '技能'))
+    expect(document.activeElement).toBe(menuControl(inputsMenu(container), '技能'))
   })
 })
 
 describe('QDR.O02.plugins.menu.open', () => {
   it('opens the submenu with a focused search and the mounted plugin rows', async () => {
     const container = await mountOverFetch(statePayload({ inputSelections: READ_SELECTIONS }))
-    const root = await openContextMenu(container)
+    const root = await openInputsMenu(container)
     await click(menuControl(root, '插件'))
     const plugins = menu(container, '插件选择')
     const search = plugins.querySelector<HTMLInputElement>('input[aria-label="搜索插件"]')
@@ -214,7 +214,7 @@ describe('QDR.O02.plugins.menu.open', () => {
 
   it('filters plugins by query and shows the disabled empty match', async () => {
     const container = await mountOverFetch(statePayload({ inputSelections: READ_SELECTIONS }))
-    const root = await openContextMenu(container)
+    const root = await openInputsMenu(container)
     await click(menuControl(root, '插件'))
     const plugins = menu(container, '插件选择')
     const search = plugins.querySelector<HTMLInputElement>('input[aria-label="搜索插件"]')!
@@ -231,7 +231,7 @@ describe('QDR.O02.plugins.menu.open', () => {
     const container = await mountOverFetch(statePayload({
       inputSelections: { ...READ_SELECTIONS, state: 'unavailable', skills: [], plugins: [], pluginsNote: '未核验：挂载清单不可读。', code: 'input-selections-unavailable' },
     }))
-    const root = await openContextMenu(container)
+    const root = await openInputsMenu(container)
     await click(menuControl(root, '插件'))
     const plugins = menu(container, '插件选择')
     expect(plugins.textContent).toContain('未核验：挂载清单不可读。')
@@ -240,12 +240,12 @@ describe('QDR.O02.plugins.menu.open', () => {
 
   it('returns to the root on ArrowLeft and closes on Escape to the opener', async () => {
     const container = await mountOverFetch(statePayload({ inputSelections: READ_SELECTIONS }))
-    const opener = control(container, '添加上下文')
-    const root = await openContextMenu(container)
+    const opener = control(container, '技能')
+    const root = await openInputsMenu(container)
     await click(menuControl(root, '插件'))
     await press(document.activeElement as HTMLElement, 'ArrowLeft')
     expect(container.querySelector('[role="menu"][aria-label="插件选择"]')).toBeNull()
-    expect(document.activeElement).toBe(menuControl(contextMenu(container), '插件'))
+    expect(document.activeElement).toBe(menuControl(inputsMenu(container), '插件'))
     await press(document.activeElement as HTMLElement, 'Escape')
     expect(container.querySelector('[role="menu"]')).toBeNull()
     expect(document.activeElement).toBe(opener)
@@ -253,7 +253,7 @@ describe('QDR.O02.plugins.menu.open', () => {
 
   it('carries a plugin reference into a composer chip and clears it on removal', async () => {
     const container = await mountOverFetch(statePayload({ inputSelections: READ_SELECTIONS }))
-    const root = await openContextMenu(container)
+    const root = await openInputsMenu(container)
     await click(menuControl(root, '插件'))
     const plugins = menu(container, '插件选择')
     await click(menuControl(plugins, '携带插件引用 qoder-canvas'))
@@ -267,49 +267,48 @@ describe('QDR.O02.plugins.menu.open', () => {
 })
 
 describe('QDR.O02.goal.mode.active and QDR.O02.plan.mode.active', () => {
-  it('activates goal mode: the menu closes, the input focuses and the close control appears', async () => {
-    const container = await mountOverFetch(statePayload())
+  // 2026-11-12 Figma composer 重构：目标/计划不再有菜单入口，/goal 与 /plan 斜杠命令驱动同一
+  // pickMode()（且额外产出收敛 markdown 与计划）。以下用例改经斜杠路径验证同一批 chip 语义。
+  const slash = async (container: HTMLElement, command: string) => {
     const input = container.querySelector<HTMLTextAreaElement>('textarea[aria-label="任务输入"]')!
-    const opener = control(container, '添加上下文')
-    const root = await openContextMenu(container)
-    await click(menuControl(root, '目标'))
-    expect(container.querySelector('[role="menu"]')).toBeNull()
-    expect(document.activeElement).toBe(input)
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(input, command)
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    await press(input, 'Enter')
+    return input
+  }
+
+  it('activates goal mode via /goal: the input focuses and the close control appears', async () => {
+    const container = await mountOverFetch(statePayload())
+    const input = await slash(container, '/goal')
     expect(control(container, '关闭目标模式')).not.toBeNull()
     expect(container.querySelector('button[aria-label="关闭计划模式"]')).toBeNull()
+    expect(document.activeElement).toBe(input)
     // The observed exit is a local restore: no task was sent.
     const fetcher = vi.mocked(globalThis.fetch)
     expect(fetcher.mock.calls.some(([url]) => String(url).includes('/.sage/session/send'))).toBe(false)
     await click(control(container, '关闭目标模式'))
     expect(container.querySelector('button[aria-label="关闭目标模式"]')).toBeNull()
-    expect(opener.getAttribute('aria-expanded')).toBe('false')
   })
 
-  it('activates plan mode and the two modes are mutually exclusive', async () => {
+  it('activates plan mode via /plan and the two modes are mutually exclusive', async () => {
     const container = await mountOverFetch(statePayload())
-    const root = await openContextMenu(container)
-    await click(menuControl(root, '目标'))
+    await slash(container, '/goal')
     expect(control(container, '关闭目标模式')).not.toBeNull()
-    const rootAgain = await openContextMenu(container)
-    await click(menuControl(rootAgain, '计划'))
+    await slash(container, '/plan')
     expect(control(container, '关闭计划模式')).not.toBeNull()
     expect(container.querySelector('button[aria-label="关闭目标模式"]')).toBeNull()
     await click(control(container, '关闭计划模式'))
     expect(container.querySelector('button[aria-label="关闭计划模式"]')).toBeNull()
   })
 
-  it('exits plan mode without sending and keeps the draft', async () => {
+  it('exits plan mode without sending; the slash command itself is consumed', async () => {
     const container = await mountOverFetch(statePayload())
-    const input = container.querySelector<HTMLTextAreaElement>('textarea[aria-label="任务输入"]')!
-    await act(async () => {
-      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(input, '计划一段复盘')
-      input.dispatchEvent(new Event('input', { bubbles: true }))
-    })
-    const root = await openContextMenu(container)
-    await click(menuControl(root, '计划'))
+    const input = await slash(container, '/plan')
     await click(control(container, '关闭计划模式'))
     expect(container.querySelector('button[aria-label="关闭计划模式"]')).toBeNull()
-    expect(input.value).toBe('计划一段复盘')
+    expect(input.value).toBe('')
     expect(vi.mocked(globalThis.fetch).mock.calls.some(([url]) => String(url).includes('/.sage/session/send'))).toBe(false)
   })
 
@@ -317,14 +316,12 @@ describe('QDR.O02.goal.mode.active and QDR.O02.plan.mode.active', () => {
     const readContainer = await mountOverFetch(statePayload({
       sessionPlanMode: { state: 'read', reason: null, active: true, pending: false },
     }))
-    let root = await openContextMenu(readContainer)
-    await click(menuControl(root, '目标'))
+    await slash(readContainer, '/goal')
     const goalChip = readContainer.querySelector('span[aria-label="目标模式已开启"]')
     expect(goalChip?.getAttribute('data-plan-mode-state')).toBe('read')
     expect(goalChip?.textContent).toContain('已同步')
 
-    root = await openContextMenu(readContainer)
-    await click(menuControl(root, '计划'))
+    await slash(readContainer, '/plan')
     const planChip = readContainer.querySelector('span[aria-label="计划模式已开启"]')
     expect(planChip?.getAttribute('data-plan-mode-state')).toBe('read')
     expect(planChip?.textContent).toContain('已同步')
@@ -333,8 +330,7 @@ describe('QDR.O02.goal.mode.active and QDR.O02.plan.mode.active', () => {
     const unavailableContainer = await mountOverFetch(statePayload({
       sessionPlanMode: { state: 'unavailable', reason: 'plan-mode-provider-unavailable', active: null, pending: false },
     }))
-    root = await openContextMenu(unavailableContainer)
-    await click(menuControl(root, '目标'))
+    await slash(unavailableContainer, '/goal')
     const unavailChip = unavailableContainer.querySelector('span[aria-label="目标模式已开启"]')
     expect(unavailChip?.getAttribute('data-plan-mode-state')).toBe('unavailable')
     expect(unavailChip?.textContent).toContain('plan-mode-provider-unavailable')

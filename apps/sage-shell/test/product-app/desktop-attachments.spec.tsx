@@ -78,7 +78,8 @@ describe('desktop composer attachment pick -> upload -> cancel lifecycle', () =>
     const read = classifyDesktopState(desktopSessionPayload())
     const container = await mount(async () => read)
 
-    await click(control(container, '附加文件'))
+    await click(control(container, '资料'))
+    await click(control(container, '上传附件'))
     const chip = container.querySelector('[aria-label="附件 spec.pdf"]')
     expect(chip).not.toBeNull()
     expect(chip?.getAttribute('data-attachment-stage')).toBe('candidate')

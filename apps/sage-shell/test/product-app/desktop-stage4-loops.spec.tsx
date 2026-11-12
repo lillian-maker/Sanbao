@@ -179,8 +179,8 @@ describe('Stage 4 creation and observation loops (workspace reorder, edit-draft 
     const read = classifyDesktopState(desktopSessionPayload())
     const container = await mount(async () => read)
 
-    // 1. Create edit-draft from file reference in ContextMenu
-    await click(control(container, '添加上下文'))
+    // 1. Create edit-draft from file reference via the 资料 entry's 工作区文件 submenu
+    await click(control(container, '资料'))
     await click(control(container, '工作区文件'))
     await click(control(container, '选择文件 README.md'))
     await click(control(container, '生成修改稿 README.md'))

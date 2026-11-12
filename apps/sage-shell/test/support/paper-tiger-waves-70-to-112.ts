@@ -368,9 +368,11 @@ export function registerPaperTigerWaves70To112(desktopDir: string, cleanups: Arr
   it('Wave 101-102 (BUG-LIVE-03 Magpie Real Model IDs, BUG-LIVE-04 Auto-Collapse Templates on Submit & BUG-LIVE-13 Auto-Close Context Submenu): verifies live session interaction fixes', () => {
     const magpiePreset = RELAY_HUB_PRESETS.find((p) => p.presetId === 'magpie-local')
     expect(magpiePreset?.models[0]).toBe('gemini-3.8-flash')
-    const pageSrc = (readFileSync(join(desktopDir, 'page.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-context-menu.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-home-content.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-sidebar-shell.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-composer.tsx'), 'utf8'))
+    const pageSrc = (readFileSync(join(desktopDir, 'page.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer-materials-entry.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer-inputs-entry.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer-expert-picker.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer-bindings-row.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer-context-ring.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-home-content.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-sidebar-shell.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-composer.tsx'), 'utf8'))
     expect(pageSrc).toContain('if (expandSlashCommand(draft)) { return }')
-    expect(pageSrc).toContain('setTimeout(() => { setOpen(false); resetSubmenu() }, 500)')
+    // 2026-11-12 composer 重构：文件引用流需要子菜单保持打开（读取/修改稿是后续动作），
+    // 自动关闭收敛到终态动作——生成修改稿成功后 close() 整个入口菜单。
+    expect(pageSrc).toContain('setTimeout(() => { close() }, 500)')
   })
 
   it('Wave 103-106 (54th Milestone — BUG-LIVE-08 5-Column Monitor Axes, BUG-LIVE-12 Tool Results Card Grid & BUG-LIVE-14 Full-Span Textarea): verifies visual polish rules', () => {
@@ -380,7 +382,7 @@ export function registerPaperTigerWaves70To112(desktopDir: string, cleanups: Arr
   })
 
   it('Wave 107-108 (BUG-LIVE-15 SubmitAdd ExpectedRevision & Slash Popover Keyboard Navigation, BUG-LIVE-16 ScrollTop Reset & BUG-LIVE-17 ToolResults Flex-Shrink Guard): verifies interaction and layout fixes', () => {
-    const pageSrc = (readFileSync(join(desktopDir, 'page.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-context-menu.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-home-content.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-sidebar-shell.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-composer.tsx'), 'utf8'))
+    const pageSrc = (readFileSync(join(desktopDir, 'page.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer-materials-entry.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer-inputs-entry.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer-expert-picker.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer-bindings-row.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer-context-ring.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-home-content.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-sidebar-shell.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-composer.tsx'), 'utf8'))
     expect(pageSrc).toContain('slashSuggestions.length > 0')
     expect(pageSrc).toContain("if (event.key === 'ArrowDown')")
     expect(pageSrc).toContain('if (surface !== null) surface.scrollTop = 0')

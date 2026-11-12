@@ -1,0 +1,182 @@
+/** @vitest-environment jsdom */
+/** 2026-11-12 Figma composer v2: the bindings row (主责/模型/上下文环), the three context
+ *  entries, the expert roster picker, and the executing/paused controls. Positive and negative
+ *  controls drive <DesktopPage /> over a stubbed GET /.sage/state so every projection is
+ *  consumed through the real classifyDesktopState chain. */
+import { act, createElement } from 'react'
+import { createRoot } from 'react-dom/client'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { DesktopPage } from '../../src/product/app/desktop/page.js'
+import type { DevicePreferencesController } from '../../src/product/app/desktop/device-preferences.js'
+import { desktopSessionPayload } from '../support/desktop-session-fixture.js'
+
+const cleanups: Array<() => void> = []
+const unavailableBootstrap = async () => ({ kind: 'unavailable' as const, code: null })
+const inertPreferencesController: DevicePreferencesController = {
+  snapshot: () => ({ read: { kind: 'unavailable' as const, code: null }, saving: false, lastSave: 'idle' }),
+  subscribe: () => () => undefined,
+  refresh: async () => ({ kind: 'unavailable' as const, code: null }),
+  save: async () => ({ outcome: 'refused' as const, read: { kind: 'unavailable' as const, code: null } }),
+}
+
+async function mountOverFetch(payload: unknown): Promise<HTMLElement> {
+  const body = JSON.stringify(payload)
+  const fetcher = vi.fn(async (url: string) => url === '/.sage/state'
+    ? new Response(body, { status: 200 })
+    : Response.json({ state: 'accepted', sessionId: 'session:one', requestId: 'request:one', mode: 'queue' }))
+  vi.stubGlobal('fetch', fetcher)
+  const container = document.createElement('div')
+  document.body.append(container)
+  const root = createRoot(container)
+  await act(async () => {
+    root.render(createElement(DesktopPage, {
+      readBootstrap: unavailableBootstrap, preferencesController: inertPreferencesController,
+    }))
+  })
+  cleanups.push(() => { act(() => { root.unmount() }); container.remove() })
+  return container
+}
+
+const click = async (node: HTMLElement) => { await act(async () => { node.click() }) }
+const control = (container: HTMLElement, label: string): HTMLButtonElement => {
+  const button = container.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)
+  expect(button, `control ${label}`).not.toBeNull()
+  return button!
+}
+/** Scoped lookup: the sidebar nav row shares aria-label="专家" with the composer chip. */
+const composerControl = (container: HTMLElement, label: string): HTMLButtonElement => {
+  const scope = container.querySelector<HTMLElement>('.home-composer') ?? container
+  const button = scope.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)
+  expect(button, `composer control ${label}`).not.toBeNull()
+  return button!
+}
+const payloadWith = (sessionChannel: Record<string, unknown>) => {
+  const base = desktopSessionPayload()
+  return { ...base, sessionChannel: { ...base.sessionChannel, ...sessionChannel } }
+}
+const typeDraft = async (container: HTMLElement, text: string) => {
+  const input = container.querySelector<HTMLTextAreaElement>('textarea[aria-label="任务输入"]')!
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(input, text)
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+  return input
+}
+
+beforeEach(() => { vi.unstubAllGlobals() })
+afterEach(() => { for (const cleanup of cleanups.splice(0)) cleanup(); vi.unstubAllGlobals() })
+
+describe('composer v2 bindings row', () => {
+  it('renders 主责/模型 bindings with honest defaults and no ring without a projection', async () => {
+    const container = await mountOverFetch(desktopSessionPayload())
+    const bindings = container.querySelector('.composer-bindings')
+    expect(bindings).not.toBeNull()
+    expect(bindings!.textContent).toContain('主责：Sage 助手（自动）')
+    expect(bindings!.textContent).toContain('模型：')
+    // The binding is a real control: it reopens the same expert roster.
+    expect(control(container, '主责：Sage 助手（自动）').getAttribute('aria-haspopup')).toBe('menu')
+    // No contextUsage projection → no ring; absence never reads as 0%.
+    expect(container.querySelector('.context-ring')).toBeNull()
+  })
+
+  it('renders the context ring at real occupancy across the 60/85 thresholds', async () => {
+    const cases: ReadonlyArray<readonly [number, number, string]> = [
+      [3000, 10000, 'accent'],
+      [7000, 10000, 'warning'],
+      [9000, 10000, 'danger'],
+    ]
+    for (const [pressureTokens, contextWindow, tone] of cases) {
+      const container = await mountOverFetch(payloadWith({
+        contextUsage: { pressureTokens, contextWindow, readAt: '2026-11-12T00:00:00Z' },
+      }))
+      const ring = container.querySelector<HTMLElement>('.context-ring')
+      expect(ring, `ring at ${String(pressureTokens)}/${String(contextWindow)}`).not.toBeNull()
+      expect(ring!.getAttribute('data-tone')).toBe(tone)
+      expect(ring!.getAttribute('aria-valuenow')).toBe(String(Math.round(pressureTokens / contextWindow * 100)))
+      expect(ring!.getAttribute('title')).toContain(`${String(pressureTokens)} / ${String(contextWindow)} tokens`)
+      act(() => { container.remove() })
+    }
+  })
+})
+
+describe('composer v2 expert entry and picker', () => {
+  it('opens the roster from the 专家 chip, picks an expert into chip + binding + placeholder', async () => {
+    const container = await mountOverFetch(desktopSessionPayload())
+    const input = container.querySelector<HTMLTextAreaElement>('textarea[aria-label="任务输入"]')!
+    expect(input.placeholder).toBe('描述你想完成的任务…')
+
+    await click(composerControl(container, '专家'))
+    const menu = container.querySelector<HTMLElement>('[role="menu"][aria-label="选择主责专家"]')
+    expect(menu).not.toBeNull()
+    // The roster is the real registry: built-in experts plus a self-built row.
+    expect(menu!.querySelector('input[aria-label="搜索专家"]')).not.toBeNull()
+    expect(menu!.textContent).toContain('Sage 助手（自动）')
+
+    await click(control(menu!, '选择专家 望野'))
+    expect(container.querySelector('[role="menu"]')).toBeNull()
+    // Chip + binding + placeholder all follow the same activeExpert slot.
+    expect(container.querySelector('.composer-chips')?.textContent).toContain('望野')
+    expect(control(container, '主责：望野')).not.toBeNull()
+    expect(input.placeholder).toBe('回复望野，或补充要求…')
+  })
+
+  it('filters the roster by the search box and clears back to 自动 from the binding', async () => {
+    const container = await mountOverFetch(desktopSessionPayload())
+    await click(composerControl(container, '专家'))
+    const menu = container.querySelector<HTMLElement>('[role="menu"][aria-label="选择主责专家"]')!
+    const search = menu.querySelector<HTMLInputElement>('input[aria-label="搜索专家"]')!
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(search, '望野')
+      search.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    expect(menu.querySelectorAll('[aria-label^="选择专家"]').length).toBe(1)
+    await click(control(menu, '选择专家 望野'))
+
+    // The bindings-row trigger reopens the same picker; the auto row clears the preset.
+    await click(control(container, '主责：望野'))
+    const reopen = container.querySelector<HTMLElement>('[role="menu"][aria-label="选择主责专家"]')!
+    await click(control(reopen, '主责：Sage 助手（自动）'))
+    expect(container.querySelector('.composer-chips')).toBeNull()
+    expect(control(container, '主责：Sage 助手（自动）')).not.toBeNull()
+  })
+})
+
+describe('composer v2 executing and paused controls', () => {
+  it('shows 追加到队列 + 停止生成 while executing with a draft; send stays disabled', async () => {
+    const container = await mountOverFetch(payloadWith({ execution: 'executing', lastTurnEnd: null }))
+    await typeDraft(container, '继续推进Listing优化')
+    expect(control(container, '追加到队列')).not.toBeNull()
+    expect(control(container, '停止生成')).not.toBeNull()
+    const send = control(container, '发送任务')
+    expect(send.disabled).toBe(true)
+    expect(send.getAttribute('data-send-readiness')).toBe('执行中')
+  })
+
+  it('hides 追加到队列 without a draft but keeps 停止生成 reachable', async () => {
+    const container = await mountOverFetch(payloadWith({ execution: 'executing', lastTurnEnd: null }))
+    expect(container.querySelector('button[aria-label="追加到队列"]')).toBeNull()
+    expect(control(container, '停止生成')).not.toBeNull()
+  })
+
+  it('shows 继续会话 only while paused', async () => {
+    const container = await mountOverFetch(payloadWith({ paused: true }))
+    expect(control(container, '继续会话')).not.toBeNull()
+  })
+
+  it('does not show 继续会话 on a normal idle session', async () => {
+    const container = await mountOverFetch(desktopSessionPayload())
+    expect(container.querySelector('button[aria-label="继续会话"]')).toBeNull()
+  })
+})
+
+describe('composer v2 chips discipline', () => {
+  it('renders no chips row until something is actually selected', async () => {
+    const container = await mountOverFetch(desktopSessionPayload())
+    expect(container.querySelector('.composer-chips')).toBeNull()
+    await click(composerControl(container, '专家'))
+    await click(control(container.querySelector<HTMLElement>('[role="menu"][aria-label="选择主责专家"]')!, '选择专家 望野'))
+    const chips = container.querySelector('.composer-chips')
+    expect(chips).not.toBeNull()
+    expect(chips!.querySelectorAll('.composer-mode-chip, [class*="chip"]').length).toBeGreaterThan(0)
+  })
+})

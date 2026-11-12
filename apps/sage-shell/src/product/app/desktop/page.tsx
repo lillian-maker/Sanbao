@@ -773,6 +773,7 @@ export function DesktopPage({
           {...(session === undefined ? {} : { matterRef: session.context.matterRef })}
           activeExpert={activeExpert}
           onClearExpert={() => setActiveExpert(null)}
+          onPickExpert={(expert) => setActiveExpert(expert)}
           onRefreshState={() => refreshNow()} /> : null}
       </div>
     </main>

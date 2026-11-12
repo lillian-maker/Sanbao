@@ -42,7 +42,7 @@ function defaultRefusalLabel(code: string): string {
   }
 }
 
-export function ModelSelector({ controller, initialDefault, onConfigureModels }: { readonly controller?: ModelRoutesController; readonly initialDefault?: string; readonly onConfigureModels?: () => void }): ReactNode {
+export function ModelSelector({ controller, initialDefault, onConfigureModels, binding }: { readonly controller?: ModelRoutesController; readonly initialDefault?: string; readonly onConfigureModels?: () => void; readonly binding?: boolean }): ReactNode {
   // P7-O4: show the default model name on the first screen before the menu is ever opened.
   // Lazy catalog read on open keeps the mount cost zero (ADR-0340 D2); the initialDefault prop
   // lets the parent pass a pre-read name so the button label is populated from the first render.
@@ -71,12 +71,20 @@ export function ModelSelector({ controller, initialDefault, onConfigureModels }:
     }
     setNotice(defaultRefusalLabel(outcome.kind === 'refused' ? outcome.code : 'unreachable'))
   }
-  return <span className="model-selector" data-model-selector="composer">
+  // Figma binding-row variant: 模型：{route} — the same catalog readout, compact trigger.
+  const bindingLabel = read === null
+    ? (initialDefault !== undefined ? initialDefault : '自动')
+    : read.kind === 'loading' ? '读取中…'
+    : catalog === null ? '未知'
+    : selectionLabel(catalog)
+  return <span className={binding === true ? 'model-selector model-binding' : 'model-selector'} data-model-selector="composer">
     <button type="button" className="text-button" aria-label="默认模型"
       aria-haspopup="menu" aria-expanded={open}
       onClick={() => { setOpen(!open); setNotice(null); if (!open) void refresh() }}>
-      {read === null ? (initialDefault !== undefined ? `默认模型 · ${initialDefault}` : '默认模型') : read.kind === 'loading' ? '默认模型读取中…' : catalog === null ? '默认模型未知' : `默认模型 · ${selectionLabel(catalog)}`}
-      {' '}<Icon name="down" size={12} />
+      {binding === true
+        ? <>模型：{bindingLabel} <Icon name="down" size={11} /></>
+        : <>{read === null ? (initialDefault !== undefined ? `默认模型 · ${initialDefault}` : '默认模型') : read.kind === 'loading' ? '默认模型读取中…' : catalog === null ? '默认模型未知' : `默认模型 · ${selectionLabel(catalog)}`}
+          {' '}<Icon name="down" size={12} /></>}
     </button>
     {open
       ? <>

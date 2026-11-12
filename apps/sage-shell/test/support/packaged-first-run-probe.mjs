@@ -656,7 +656,7 @@ function checkFreshRoot(root) {
 /** B1 readings: the two matrix rows this driver exists to close.
  *
  *  `QDR.S10.context.usage` needs the composer chip to show a real occupancy figure after a real
- *  turn, and `QDR.O02.files.menu.open` needs the 添加上下文 → 工作区文件 submenu to answer its
+ *  turn, and `QDR.O02.files.menu.open` needs the 资料 → 工作区文件 submenu to answer its
  *  read route. Neither is visible from the route bodies alone: the chip only renders when both
  *  halves of the projection arrive, and the menu only exists inside the composer.
  *
@@ -667,12 +667,12 @@ async function collectVisualReadings(call, evaluate) {
   const readings = { contextUsage: null, contextUsageSource: null, filesMenu: null }
 
   // S10: read the chip the user would see. The class is the renderer's own contract
-  // (page.tsx:2072 `.context-usage`), and the title carries the raw token pair.
+  // (composer-context-ring.tsx `.context-ring`), and the title carries the raw token pair.
   readings.contextUsage = await evaluate(`(() => {
-    const node = document.querySelector('.context-usage')
+    const node = document.querySelector('.context-ring')
     const hint = [...document.querySelectorAll('p')]
       .map((entry) => entry.textContent ?? '')
-      .find((text) => text.includes('操作结果以服务回执') || text.includes('先接入工作区并创建事项') || text.includes('发送尚未接通') || text.includes('上下文'))
+      .find((text) => text.includes('结果未知') || text.includes('先接入工作区并创建事项') || text.includes('发送尚未接通') || text.includes('开工确认卡') || text.includes('上下文'))
       ?? null
     if (node === null) return { rendered: false, text: null, title: null, composerHint: hint, composerMounted: hint !== null, visibility: document.visibilityState, focused: document.hasFocus() }
     return { rendered: true, text: node.textContent?.trim() ?? null, title: node.getAttribute('title'), composerHint: hint, composerMounted: true, visibility: document.visibilityState, focused: document.hasFocus() }
@@ -690,7 +690,7 @@ async function collectVisualReadings(call, evaluate) {
     while (Date.now() < waitEnd) {
       await delay(2_000)
       const again = await evaluate(`(() => {
-        const node = document.querySelector('.context-usage')
+        const node = document.querySelector('.context-ring')
         return node === null
           ? { rendered: false, visibility: document.visibilityState }
           : { rendered: true, text: node.textContent?.trim() ?? null, title: node.getAttribute('title'), visibility: document.visibilityState }
@@ -881,7 +881,7 @@ async function collectVisualReadings(call, evaluate) {
     truncated: candidates.body?.truncated ?? null,
   }
   const opened = await evaluate(`(() => {
-    const trigger = document.querySelector('[aria-label="添加上下文"], [aria-label="添加附件"]')
+    const trigger = document.querySelector('[aria-label="资料"]')
     if (trigger === null) return { opened: false, reason: 'trigger-absent' }
     trigger.click()
     return { opened: true, reason: null }

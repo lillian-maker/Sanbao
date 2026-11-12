@@ -62,7 +62,7 @@ describe('the workspace-files context submenu (ADR-0311)', () => {
     const fetcher = candidates(READ_BODY)
     vi.stubGlobal('fetch', fetcher)
     const container = await mount(async () => snapshot())
-    await click(control(container, '添加上下文'))
+    await click(control(container, '资料'))
     await click(control(container, '工作区文件'))
     // The submenu reads through the real T03 route for the active workspace root.
     const call = fetcher.mock.calls.find(([url]) => url === '/.sage/workspace/files/candidates')
@@ -79,7 +79,7 @@ describe('the workspace-files context submenu (ADR-0311)', () => {
   it('filters candidates locally and reports an honest empty result', async () => {
     vi.stubGlobal('fetch', candidates(READ_BODY))
     const container = await mount(async () => snapshot())
-    await click(control(container, '添加上下文'))
+    await click(control(container, '资料'))
     await click(control(container, '工作区文件'))
     const search = container.querySelector<HTMLInputElement>('input[aria-label="搜索工作区文件"]')!
     await type(search, 'readme')
@@ -106,7 +106,7 @@ describe('the workspace-files context submenu (ADR-0311)', () => {
     })
     vi.stubGlobal('fetch', fetcher)
     const container = await mount(async () => snapshot())
-    await click(control(container, '添加上下文'))
+    await click(control(container, '资料'))
     await click(control(container, '工作区文件'))
     await click(control(container, '选择文件 demo.html'))
     const call = fetcher.mock.calls.find(([url]) => url === '/.sage/workspace/files/reference')
@@ -130,7 +130,7 @@ describe('the workspace-files context submenu (ADR-0311)', () => {
     })
     vi.stubGlobal('fetch', fetcher)
     const container = await mount(async () => snapshot())
-    await click(control(container, '添加上下文'))
+    await click(control(container, '资料'))
     await click(control(container, '工作区文件'))
     await click(control(container, '选择文件 demo.html'))
     expect(container.textContent).toContain('引用被拒绝（file-reference-unavailable）')
@@ -140,27 +140,27 @@ describe('the workspace-files context submenu (ADR-0311)', () => {
   it('returns to the context root on Left with an empty query', async () => {
     vi.stubGlobal('fetch', candidates(READ_BODY))
     const container = await mount(async () => snapshot())
-    await click(control(container, '添加上下文'))
+    await click(control(container, '资料'))
     await click(control(container, '工作区文件'))
     const search = container.querySelector<HTMLInputElement>('input[aria-label="搜索工作区文件"]')!
     await act(async () => { search.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true })) })
     expect(container.querySelector('.context-files-menu')).toBeNull()
     // Back at the root menu, with its items still present and focus on the files item.
-    // W5 O02: 目标 is a real root item now, so the probe checks the enabled label.
-    expect(control(container, '目标')).not.toBeNull()
+    // 2026-11-12 composer 重构：资料菜单的根项是 上传附件/工作区文件，无目标/计划。
+    expect(control(container, '上传附件')).not.toBeNull()
     expect(document.activeElement).toBe(control(container, '工作区文件'))
     // Second half of the observed exit: Left at the root returns to the input entry.
     await act(async () => {
       ;(document.activeElement as HTMLElement).dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }))
     })
     expect(container.querySelector('[role="menu"]')).toBeNull()
-    expect(document.activeElement).toBe(control(container, '添加上下文'))
+    expect(document.activeElement).toBe(control(container, '资料'))
   })
 
   it('keeps the caret semantics: Left with a non-empty query never closes the submenu', async () => {
     vi.stubGlobal('fetch', candidates(READ_BODY))
     const container = await mount(async () => snapshot())
-    await click(control(container, '添加上下文'))
+    await click(control(container, '资料'))
     await click(control(container, '工作区文件'))
     const search = container.querySelector<HTMLInputElement>('input[aria-label="搜索工作区文件"]')!
     await type(search, 'readme')
@@ -180,7 +180,7 @@ describe('the workspace-files context submenu (ADR-0311)', () => {
     })
     vi.stubGlobal('fetch', fetcher)
     const container = await mount(async () => snapshot())
-    await click(control(container, '添加上下文'))
+    await click(control(container, '资料'))
     await click(control(container, '工作区文件'))          // request A (pending)
     await act(async () => {
       const search = container.querySelector<HTMLInputElement>('input[aria-label="搜索工作区文件"]')!
@@ -198,14 +198,14 @@ describe('the workspace-files context submenu (ADR-0311)', () => {
     const fetcher = candidates(READ_BODY)
     vi.stubGlobal('fetch', fetcher)
     const container = await mount(async () => snapshot())
-    await click(control(container, '添加上下文'))
+    await click(control(container, '资料'))
     await click(control(container, '工作区文件'))
     await type(container.querySelector<HTMLInputElement>('input[aria-label="搜索工作区文件"]')!, 'readme')
     const callsBefore = fetcher.mock.calls.filter(([url]) => url === '/.sage/workspace/files/candidates').length
     // Outside pointerdown closes everything.
     await act(async () => { document.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })) })
     expect(container.querySelector('[role="menu"]')).toBeNull()
-    await click(control(container, '添加上下文'))
+    await click(control(container, '资料'))
     // Fresh open: no stale submenu, no stale query, and a new read is issued.
     expect(container.querySelector('.context-files-menu')).toBeNull()
     await click(control(container, '工作区文件'))
@@ -216,7 +216,7 @@ describe('the workspace-files context submenu (ADR-0311)', () => {
   it('shows the named not-wired note when the route refuses, with no fabricated rows', async () => {
     vi.stubGlobal('fetch', candidates({ state: 'refused', code: 'file-candidates-unavailable', entries: [], truncated: false, path: '' }))
     const container = await mount(async () => snapshot())
-    await click(control(container, '添加上下文'))
+    await click(control(container, '资料'))
     await click(control(container, '工作区文件'))
     expect(container.textContent).toContain('文件候选未接通（file-candidates-unavailable）')
     expect(container.querySelector('button[aria-label^="选择文件"]')).toBeNull()
@@ -226,7 +226,7 @@ describe('the workspace-files context submenu (ADR-0311)', () => {
     const fetcher = candidates(READ_BODY)
     vi.stubGlobal('fetch', fetcher)
     const container = await mount(async () => ({ kind: 'blocked', code: 'projection-read-unavailable' }))
-    await click(control(container, '添加上下文'))
+    await click(control(container, '资料'))
     const legacy = control(container, '工作区文件：不可用')
     await click(legacy)
     expect(container.textContent).toContain('工作区文件尚未接通')

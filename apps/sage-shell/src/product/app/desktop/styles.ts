@@ -119,7 +119,7 @@ body:has(#sage-trial-banner) .sage-desktop.product-window { padding-top: 34px; }
 .sage-desktop .composer { border: 1px solid var(--sage-border-tertiary); border-radius: 16px; background: var(--sage-surface); box-shadow: var(--sage-shadow); padding: 14px 16px 10px; transition: border-color var(--sage-motion); }
 .sage-desktop .composer:focus-within { border-color: var(--sage-focus); }
 .sage-desktop .composer-with-context { position: relative; }
-.sage-desktop .composer textarea { display: block; resize: vertical; border: 0; outline: none; background: var(--sage-surface); width: 100%; height: 64px; min-height: 64px; max-height: 240px; font-size: 14px; line-height: 24px; padding: 2px; color: var(--sage-ink); }
+.sage-desktop .composer textarea { display: block; resize: none; border: 0; outline: none; background: var(--sage-surface); width: 100%; min-height: 28px; max-height: 240px; field-sizing: content; font-size: 14px; line-height: 24px; padding: 2px; color: var(--sage-ink); }
 .sage-desktop .composer textarea::placeholder { color: var(--sage-faint); }
 .sage-desktop .composer-toolbar { display: flex; justify-content: space-between; align-items: center; min-height: 37px; gap: 8px; margin-top: 6px; }
 .sage-desktop .composer-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
@@ -716,7 +716,6 @@ body:has(#sage-trial-banner) .sage-desktop.product-window { padding-top: 34px; }
 .sage-desktop .review-outputs ul { margin: 0; padding-left: 16px; }
 .sage-desktop .review-more summary { cursor: pointer; font-size: 13px; color: var(--sage-muted); }
 .sage-desktop .review-more-body { display: flex; gap: 10px; padding-top: 6px; }
-.sage-desktop .context-usage { display: inline-block; margin-right: 10px; padding: 2px 8px; border: 1px solid var(--sage-border); border-radius: 999px; font-size: 11px; color: var(--sage-muted); }
 .sage-desktop .turn-process-summary { color: var(--sage-muted); }
 .sage-desktop .turn-process-files summary { cursor: pointer; color: var(--sage-muted); }
 .sage-desktop .turn-item-diff summary { cursor: pointer; color: var(--sage-muted); }

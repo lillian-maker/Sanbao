@@ -1,14 +1,16 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { cancelDesktopAttachment, pickDesktopAttachments, uploadDesktopAttachment, type DesktopAttachmentItem, type DesktopAttachmentStatus } from './attachments.js'
 import type { DesktopInputPlugin, DesktopInputSelections, DesktopInputSkill, DesktopSessionPlanMode } from './client.js'
+import { ComposerBindingsRow } from './composer-bindings-row.js'
 import { ComposerExpertChip, ComposerModeChip, ComposerPluginChip, ComposerSkillChip } from './composer-context-extras.js'
-import { ContextMenu } from './desktop-context-menu.js'
+import { ComposerExpertEntry } from './composer-expert-picker.js'
+import { ComposerInputsEntry } from './composer-inputs-entry.js'
+import { ComposerMaterialsEntry } from './composer-materials-entry.js'
 import type { Page } from './desktop-home-content.js'
 import type { ExpertRecord } from '../../expert-registry.generated.js'
 import { EXPERT_PRESET_BUNDLES } from './expert-skill-bundles.js'
 import { createDesktopFileReference, listDesktopFileCandidates, useDesktopFileReference } from './files.js'
 import { Icon } from './icons.js'
-import { ModelSelector } from './model-selector.js'
 import type { ModelRoutesController } from './model-routes.js'
 import { ALL_CROSS_BORDER_RELAY_STORIES, buildCrossBorderGoalConvergence, buildCrossBorderLoopSchedule, buildCrossBorderSpecContract, buildCrossBorderWakerFlow, buildWorkspaceRulesGuardrailBlock, CROSS_BORDER_RELAY_STORIES, computeCrossBorderMargin, computeVolumetricShipping, deriveExpertDeliverableWorkflow, distillCrossBorderMemoryDream, evaluateBetterHarnessAudit, evaluateCrossBorderTeamInsights, evaluateMatterOutcomeRubric, evaluateUltraReviewTriad, filterWorkspaceRuleCandidates, formatSlashCommandHelpMarkdown, generateTieredQuotationCsv, optimizeCrossBorderPrompt, scanListingCompliance, SLASH_COMMAND_REGISTRY, type ExtendedRelayStoryId } from './overseas-commerce-engine.js'
 import { switchDesktopPlanMode } from './plan-mode.js'
@@ -25,7 +27,7 @@ export function receiptCode(value: unknown): string | null {
 }
 
 
-export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy, uncertain, hasSession, executing, paused, contextUsage, workspaceRoot, onAction, modelRoutesController, catalogDefault, onConfigureModels, matterRef, canSubmit, submitBlocked, inputSelections, sessionPlanMode, attachments, activeExpert, onClearExpert, onRefreshState, observedArtifactCount = 0, acceptedPlanStepCount = 0 }: {
+export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy, uncertain, hasSession, executing, paused, contextUsage, workspaceRoot, onAction, modelRoutesController, catalogDefault, onConfigureModels, matterRef, canSubmit, submitBlocked, inputSelections, sessionPlanMode, attachments, activeExpert, onClearExpert, onPickExpert, onRefreshState, observedArtifactCount = 0, acceptedPlanStepCount = 0 }: {
   readonly draft: string; readonly changeDraft: (text: string) => void
   readonly notice: string; readonly setNotice: (text: string) => void; readonly navigate: (page: Page) => void
   readonly busy: boolean; readonly uncertain: boolean; readonly hasSession: boolean
@@ -53,6 +55,8 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
   readonly attachments?: DesktopAttachmentStatus
   readonly activeExpert?: ExpertRecord | null
   readonly onClearExpert?: () => void
+  /** Figma 专家 entry + 主责 binding: pick writes the same activeExpert slot the chip clears. */
+  readonly onPickExpert?: (expert: ExpertRecord | null) => void
   readonly onRefreshState?: () => void
   readonly observedArtifactCount?: number
   readonly acceptedPlanStepCount?: number
@@ -65,6 +69,8 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
   // through the slash-command registry. None of these post anything — the exits are local
   // restores, never a task send.
   const [mode, setMode] = useState<'goal' | 'plan' | null>(null)
+  // Figma composer card: three context entries (资料/专家/技能), at most one menu open.
+  const [openEntry, setOpenEntry] = useState<'materials' | 'expert' | 'inputs' | null>(null)
   const [slashActive, setSlashActive] = useState(0)
   const [skill, setSkill] = useState<DesktopInputSkill | null>(null)
   const [plugin, setPlugin] = useState<DesktopInputPlugin | null>(null)
@@ -519,7 +525,7 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
           <button type="button" aria-label={`取消附件 ${att.name}`} disabled={attBusyId !== null} onClick={() => { void cancelAttachmentItem(att.itemId, att.name) }}>×</button>
         </span>)}
       </div>}
-      <textarea ref={inputRef} aria-label="任务输入" placeholder="描述你想完成的任务…" value={draft}
+      <textarea ref={inputRef} aria-label="任务输入" placeholder={activeExpert !== undefined && activeExpert !== null ? `回复${activeExpert.alias}，或补充要求…` : '描述你想完成的任务…'} value={draft}
         aria-activedescendant={activeSlash !== undefined ? `slash-opt-${activeSlash.command.slice(1)}` : undefined}
         onChange={event => { setSlashActive(0); changeDraft(event.target.value) }}
         onCompositionStart={() => { composing.current = true }} onCompositionEnd={() => { composing.current = false }}
@@ -557,26 +563,25 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
           }
         }} />
       <div className="composer-toolbar"><div className="composer-tools">
-        <ContextMenu notice={setNotice} navigate={navigate} {...(onRefreshState === undefined ? {} : { onRefreshState })} {...(workspaceRoot === undefined ? {} : { workspaceRoot })}
+        <ComposerMaterialsEntry open={openEntry === 'materials'} onOpenChange={(next) => setOpenEntry(next ? 'materials' : null)}
+          notice={setNotice}
+          {...(workspaceRoot === undefined ? {} : { workspaceRoot })}
           {...(matterRef === undefined ? {} : { matterRef })}
-          {...(inputSelections === undefined ? {} : { inputSelections })}
-          onPickMode={pickMode}
-          onPickSkill={(picked) => { setSkill(picked); focusInput(); if (hasSession) { void selectDesktopInput({ kind: 'skill', ref: picked.name }).then((res) => { if (res.kind === 'refused' && res.code === 'input-selections-limit-reached') { setSkill(null); setNotice(`技能挂载未生效（${res.code}）。`) } onRefreshState?.() }) } }}
-          onPickPlugin={(picked) => { setPlugin(picked); focusInput(); if (hasSession) { void selectDesktopInput({ kind: 'plugin', ref: picked.identity }).then((res) => { if (res.kind === 'refused' && res.code === 'input-selections-limit-reached') { setPlugin(null); setNotice(`插件挂载未生效（${res.code}）。`) } onRefreshState?.() }) } }}
+          {...(workspaceRoot !== undefined && matterRef !== undefined
+            ? { onPickAttachments: () => { void pickFiles(workspaceRoot, matterRef) }, attachmentsBusy: pickBusy || pickNote === 'picking' }
+            : {})}
           onInsertFileText={(fileName, fileText) => {
             const snippet = fileText.slice(0, 1200)
             const block = `【引用工作区文件 ${fileName}】\n${snippet}`
             changeDraft(draft.trim() === '' ? block : `${draft}\n\n${block}`)
-          }} />
-        {workspaceRoot === undefined || matterRef === undefined
-          ? null
-          : <button type="button" className="text-button" aria-label="附加文件"
-            disabled={pickBusy || pickNote === 'picking'}
-            onClick={() => { void pickFiles(workspaceRoot, matterRef) }}>
-            {pickNote === 'picking' ? '选择中…' : '选择文件'}
-          </button>}
-        <ModelSelector controller={modelRoutesController} {...(catalogDefault !== undefined ? { initialDefault: catalogDefault } : {})}
-          {...(onConfigureModels === undefined ? {} : { onConfigureModels })} />
+          }}
+          {...(onRefreshState === undefined ? {} : { onRefreshState })} />
+        {onPickExpert === undefined ? null : <ComposerExpertEntry current={activeExpert} onPick={onPickExpert}
+          open={openEntry === 'expert'} onOpenChange={(next) => setOpenEntry(next ? 'expert' : null)} />}
+        <ComposerInputsEntry open={openEntry === 'inputs'} onOpenChange={(next) => setOpenEntry(next ? 'inputs' : null)}
+          {...(inputSelections === undefined ? {} : { inputSelections })} navigate={navigate}
+          onPickSkill={(picked) => { setSkill(picked); focusInput(); if (hasSession) { void selectDesktopInput({ kind: 'skill', ref: picked.name }).then((res) => { if (res.kind === 'refused' && res.code === 'input-selections-limit-reached') { setSkill(null); setNotice(`技能挂载未生效（${res.code}）。`) } onRefreshState?.() }) } }}
+          onPickPlugin={(picked) => { setPlugin(picked); focusInput(); if (hasSession) { void selectDesktopInput({ kind: 'plugin', ref: picked.identity }).then((res) => { if (res.kind === 'refused' && res.code === 'input-selections-limit-reached') { setPlugin(null); setNotice(`插件挂载未生效（${res.code}）。`) } onRefreshState?.() }) } }} />
       </div>
         {executing && draft.trim() !== '' && <button type="button" className="text-button" aria-label="追加到队列" disabled={busy || uncertain} onClick={() => { void onAction('send') }}>追加到队列</button>}
         {executing && <button className="text-button composer-stop-button" aria-label="停止生成" disabled={busy || uncertain} onClick={() => { void onAction('stop') }}>停止生成</button>}
@@ -587,12 +592,14 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
       {pickNote !== '' && pickNote !== 'picking' && !notice && <p className="composer-local-note" role="status">{pickNote}</p>}
       {notice && <p className="composer-local-note" role="status">{notice}</p>}
     </div>
-    <p role="status">
-      {contextUsage !== null && contextUsage.pressureTokens !== null && contextUsage.contextWindow !== null
-        ? <span className="context-usage" title={`${contextUsage.pressureTokens} / ${contextUsage.contextWindow} tokens`}>上下文 {Math.round((contextUsage.pressureTokens / contextUsage.contextWindow) * 100)}%</span>
-        : null}
-      {uncertain ? '结果未知 · 重新读取不代表允许重发' : hasSession ? '操作结果以服务回执和会话记录为准' : '发送后会先生成开工确认卡；确认后创建事项并开始会话。'}
-    </p>
+    <ComposerBindingsRow activeExpert={activeExpert}
+      {...(onPickExpert === undefined ? {} : { onPickExpert })}
+      contextUsage={contextUsage} modelRoutesController={modelRoutesController}
+      {...(catalogDefault !== undefined ? { catalogDefault } : {})}
+      {...(onConfigureModels === undefined ? {} : { onConfigureModels })} />
+    {(uncertain || !hasSession) && <p role="status" className="composer-status-line">
+      {uncertain ? '结果未知 · 重新读取不代表允许重发' : '发送后会先生成开工确认卡；确认后创建事项并开始会话。'}
+    </p>}
   </div>
 }
 

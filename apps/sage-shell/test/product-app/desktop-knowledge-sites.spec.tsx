@@ -376,9 +376,9 @@ describe('the Repo Wiki ungenerated workspace (OBS02.repo-wiki.setup / knowledge
     expect(sideBtn.getAttribute('aria-pressed')).toBe('true')
     await click(sideBtn)
     expect(sideBtn.getAttribute('aria-pressed')).toBe('false')
-    await click(control(container, '添加上下文'))
-    expect(container.querySelector('[role="menu"][aria-label="上下文类型"]')).not.toBeNull()
-    await click(control(container, '添加上下文'))
+    await click(control(container, '资料'))
+    expect(container.querySelector('[role="menu"][aria-label="资料"]')).not.toBeNull()
+    await click(control(container, '资料'))
 
     // 2. QDR.OBS03.sites.*: the 站点 page is retired (ADR-0448 Q1-A, 0 Figma hits); ADR-0474
     // retired the composer's 站点 chip and template panel as well.

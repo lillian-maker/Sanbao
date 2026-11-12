@@ -629,18 +629,6 @@ export function DesktopSessionView({
                         }}>核对反馈回执</button>
                         : null}
                     </p> : null}
-                    {readGeneralToggle('提示建议', true) ? <div className="suggestion-chips" role="group" aria-label="后续建议">
-                      {['按计划创建页面', '进一步明确设计', '查看示例产物'].map((chip) => (
-                        <button key={chip} type="button" className="text-button suggestion-chip"
-                          aria-label={`建议 ${chip}`}
-                          onClick={() => {
-                            if (onSuggest !== undefined) onSuggest(chip)
-                            else setReplyNote(`已选择建议：${chip}`)
-                          }}>
-                          <span>{chip}</span><Icon name="arrow" size={12} />
-                        </button>
-                      ))}
-                    </div> : null}
                   </>
                   : null}
               </div>)}

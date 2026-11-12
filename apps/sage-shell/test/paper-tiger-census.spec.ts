@@ -125,7 +125,7 @@ describe('AST paper-tiger census and four-stage closure guard (ADR-0429 D21)', (
   })
 
   it('Wave 117 (AUD-28 About Sage Real Diagnostics & AUD-06 Insights Domain Store Counts): verifies About modal diagnostics binding and live Insights M4 ledger count', () => {
-    const pageSrc = (readFileSync(join(desktopDir, 'page.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-context-menu.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-home-content.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-sidebar-shell.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-composer.tsx'), 'utf8'))
+    const pageSrc = (readFileSync(join(desktopDir, 'page.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer-materials-entry.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer-inputs-entry.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer-expert-picker.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer-bindings-row.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer-context-ring.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-home-content.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-sidebar-shell.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-composer.tsx'), 'utf8'))
     expect(pageSrc).toContain("{diagnostics?.harnessVersion ?? '—'}")
     expect(pageSrc).toContain("{diagnostics?.profileGeneration ?? '—'}")
 
@@ -213,12 +213,14 @@ describe('AST paper-tiger census and four-stage closure guard (ADR-0429 D21)', (
     expect(catLines).toBeGreaterThan(280)
   })
 
-  it('Wave 126 (AUD-24 Desktop Page Modular Split — desktop-context-menu.tsx & desktop-home-content.tsx): verifies page.tsx line count reduction by >450 lines', () => {
+  it('Wave 126 (AUD-24 Desktop Page Modular Split — composer context entries & desktop-home-content.tsx): verifies page.tsx line count reduction by >450 lines', () => {
     const rawPageLines = readFileSync(join(desktopDir, 'page.tsx'), 'utf8').split('\n').length
-    const ctxMenuLines = readFileSync(join(desktopDir, 'desktop-context-menu.tsx'), 'utf8').split('\n').length
+    // 2026-11-12 Figma composer 重构：desktop-context-menu.tsx 拆为三个入口组件 + 绑定行 + 环形读数。
+    const entryLines = ['composer-materials-entry.tsx', 'composer-inputs-entry.tsx', 'composer-expert-picker.tsx', 'composer-bindings-row.tsx', 'composer-context-ring.tsx']
+      .reduce((acc, file) => acc + readFileSync(join(desktopDir, file), 'utf8').split('\n').length, 0)
     const homeLines = readFileSync(join(desktopDir, 'desktop-home-content.tsx'), 'utf8').split('\n').length
     expect(rawPageLines).toBeLessThan(1500)
-    expect(ctxMenuLines).toBeGreaterThan(350)
+    expect(entryLines).toBeGreaterThan(350)
     // ADR-0448 batch 1 cut the home surface to frame 03's content (greeting + 试试这些); the split itself holds.
     expect(homeLines).toBeGreaterThan(40)
   })
