@@ -19,8 +19,9 @@ const SUGGESTIONS: readonly { readonly label: string; readonly icon: 'chat' | 'f
   { label: '为新品写一份达人合作 brief', icon: 'plus', prompt: '帮我为新品写一份达人合作 brief，包含卖点、受众、交付物与时间线。' },
 ]
 
-/** Frame 03 「上午好，Lillian」. The bootstrap read carries no display name yet, so the greeting
- *  stops at the time-of-day word; inventing a name would be a fabricated fact (ADR-0448 D5). */
+/** Frame 03 「上午好，Lillian」. The bootstrap read deliberately never carries the display name
+ *  (bootstrap-routes.spec canary), so the greeting stops at the time-of-day word; inventing a
+ *  name would be a fabricated fact (ADR-0448 D5). */
 function greeting(now: Date): string {
   const hour = now.getHours()
   const part = hour < 6 ? '夜深了' : hour < 12 ? '上午好' : hour < 18 ? '下午好' : '晚上好'

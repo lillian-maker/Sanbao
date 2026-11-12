@@ -354,7 +354,7 @@ export function AutomationPage({ onBack, workspaces, onRunAutomation, playbooks,
   readonly automation?: DesktopAutomation
   readonly onAutomationChanged?: () => void | Promise<void>
 }): ReactNode {
-  const [tab, setTab] = useState<'自动化' | '模板' | '执行记录'>('自动化')
+  const [tab, setTab] = useState<'规则' | '运行记录' | '模板'>('规则')
   const [scope, setScope] = useState<'全部' | '本地' | '云端'>('全部')
   const [note] = useState('')
   const [creating, setCreating] = useState(false)
@@ -363,9 +363,9 @@ export function AutomationPage({ onBack, workspaces, onRunAutomation, playbooks,
   const [playbookRef, setPlaybookRef] = useState('')
   const [runNote, setRunNote] = useState('')
   const visibleAutomations = scope === '云端' ? [] : localAutomations
-  const panelView = tab === '模板' || (tab === '自动化' && scope === '云端')
+  const panelView = tab === '模板' || (tab === '规则' && scope === '云端')
     ? null
-    : tab === '执行记录' ? 'runs' as const : 'all' as const
+    : tab === '运行记录' ? 'runs' as const : 'all' as const
   return <section className="automation-page" aria-label="自动化"
     data-automation-tab={tab}
     data-automation-scope={scope}
@@ -383,7 +383,7 @@ export function AutomationPage({ onBack, workspaces, onRunAutomation, playbooks,
     </header>
     <div className="market-filter-row">
       <div className="page-tabs" role="tablist" aria-label="自动化视图">
-        {(['自动化', '模板', '执行记录'] as const).map((label) => <button key={label} type="button" role="tab"
+        {(['规则', '运行记录', '模板'] as const).map((label) => <button key={label} type="button" role="tab"
           aria-label={`自动化页签 ${label}`} aria-selected={tab === label} className={tab === label ? 'active' : ''}
           onClick={() => setTab(label)}>{label}</button>)}
       </div>
@@ -398,8 +398,8 @@ export function AutomationPage({ onBack, workspaces, onRunAutomation, playbooks,
       ? <section className="empty-card outstanding-feature" role="status">
         <p>{tab === '模板'
           ? '云端自动化模板同步尚未接通；下方提供本机跨境巡检起步模板。'
-          : tab === '执行记录'
-            ? `自动调度执行记录服务尚未接通；当前已登记本机自动化草稿 ${String(localAutomations.length)} 项。`
+          : tab === '运行记录'
+            ? `自动调度运行记录服务尚未接通；当前已登记本机自动化草稿 ${String(localAutomations.length)} 项。`
             : scope === '云端'
               ? '云端自动化尚未接通。暂时不能同步云端任务（本机草稿请切回「本地」或「全部」查看）。'
               : '自动化尚未接通。暂时不能安排任务或启动定时运行。'}</p>
@@ -419,7 +419,7 @@ export function AutomationPage({ onBack, workspaces, onRunAutomation, playbooks,
         </li>)}
       </ul>
       : null}
-    {tab === '自动化' && visibleAutomations.length > 0
+    {tab === '规则' && visibleAutomations.length > 0
       ? <ul className="workspace-list" aria-label="本机自动化草稿列表">
         {visibleAutomations.map((item, idx) => <li key={idx} className="matter-row">
           <strong>{item.name}</strong>

@@ -56,7 +56,7 @@ function refusalText(code: string): string {
 
 export function AutomationRunsPanel({ automation, view = 'all', onRefresh }: {
   readonly automation: DesktopAutomation
-  /** The 执行记录 tab shows the same ledger without the definition controls. */
+  /** The 运行记录 tab shows the same ledger without the definition controls. */
   readonly view?: 'all' | 'runs'
   readonly onRefresh?: (() => void | Promise<void>) | undefined
 }): ReactNode {

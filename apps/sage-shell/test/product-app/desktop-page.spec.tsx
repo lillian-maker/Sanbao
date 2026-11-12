@@ -1145,7 +1145,7 @@ describe('P7-O2 composer send readiness', () => {
 
     click(button(container, '自动化'))
     expect(node(container, '.automation-page h1').textContent).toBe('自动化')
-    expect(node(container, '[role="tablist"][aria-label="自动化视图"]').textContent).toContain('执行记录')
+    expect(node(container, '[role="tablist"][aria-label="自动化视图"]').textContent).toContain('运行记录')
     // P03.list.empty: the honest empty state, not an empty task list. The card is a status
     // region carrying the full sentence; no task row may exist at all.
     const emptyCard = node(container, '.automation-page .outstanding-feature[role="status"]')
@@ -1160,7 +1160,7 @@ describe('P7-O2 composer send readiness', () => {
     expect(filterButtons.map((item) => item.getAttribute('aria-pressed'))).toEqual(['false', 'true', 'false'])
     expect(filters.textContent).toContain('最新创建')
     // The three view tabs switch and each keeps the same honest empty card.
-    for (const label of ['模板', '执行记录', '自动化']) {
+    for (const label of ['模板', '运行记录', '规则']) {
       click(button(container, `自动化页签 ${label}`))
       expect(node(container, `.automation-page [aria-label="自动化页签 ${label}"]`).getAttribute('aria-selected')).toBe('true')
       expect(node(container, '.automation-page .outstanding-feature').textContent).toContain('尚未接通')
