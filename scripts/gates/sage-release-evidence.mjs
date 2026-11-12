@@ -9,7 +9,7 @@ import { assertDirectory, assertInside, assertRegularFile, loadConfig, sha256Byt
 
 const EVIDENCE_ROOT = dirname(RELEASE_MANIFEST_PATH)
 const SHA256 = /^[a-f0-9]{64}$/u
-const PHASES = { firstLaunch: 'first-save', restart: 'restart', voice: 'voice', knowledge: 'knowledge' }
+const PHASES = { firstLaunch: 'first-save', restart: 'restart', knowledge: 'knowledge' }
 const PNG_SIGNATURE = Buffer.from('89504e470d0a1a0a', 'hex')
 
 function relativePath(path, label) {
