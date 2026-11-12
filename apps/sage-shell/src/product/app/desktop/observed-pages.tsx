@@ -112,6 +112,14 @@ function knowledgeBaseDetailView(options: {
             {detail.entries.map((entry) => <li className="knowledge-entry" key={entry.entryId} data-knowledge-entry-id={entry.entryId}>
               <strong className="knowledge-entry-title">{entry.title}</strong>
               <p className="knowledge-entry-summary">{knowledgeEntrySummary(entry)}</p>
+              {/* 帧 43 详情列的诚实子集：来源与时间是 entry 真实字段；状态/被引用/权限/添加资料
+                  无对应投影与写路由，不渲染。 */}
+              <small className="page-note">
+                {[
+                  entry.sourceRef === null ? null : `来源 ${entry.sourceRef}`,
+                  `更新于 ${entry.createdAt}`,
+                ].filter((part) => part !== null).join(' · ')}
+              </small>
             </li>)}
           </ul>}
   </div>
