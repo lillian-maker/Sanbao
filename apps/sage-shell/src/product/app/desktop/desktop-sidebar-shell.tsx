@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react'
 import type { DesktopBootstrapRead, DesktopMatterListItem } from './client.js'
+import type { WorkspaceMutationRequest } from '../../../appservice/contracts.js'
+import type { DesktopWorkspaceMutationOutcome } from './workspace-mutations.js'
 import type { Page } from './desktop-home-content.js'
 import { DEVICE_PREFERENCE_OPTIONS, DEVICE_PREFERENCE_OPTION_LABELS, type DevicePreferencePatch, type DevicePreferencesController } from './device-preferences.js'
 import { Icon, SageBrandLogo, SageBrandMark, type DesktopIconName } from './icons.js'
@@ -284,10 +286,55 @@ export function AccountEntry({ account, navigate, preferences, diagnostics }: { 
   </div>
 }
 
-export function Sidebar({ page, navigate, account, preferences, workspaceTitle, searchTrigger, monitor, diagnostics, inboxCount, inProgressCount, onOpenUsage, matterGroups, onOpenMatter }: { readonly page: Page; readonly navigate: (page: Page) => void; readonly account: DesktopAccountState; readonly preferences: DevicePreferencesController; /** P7-O3: the bound workspace's real title; undefined = not yet read (never the literal fallback). */ readonly workspaceTitle?: string; readonly searchTrigger?: RefObject<HTMLButtonElement | null>; readonly monitor?: { readonly state: 'read' | 'unavailable'; readonly steps: { readonly state: string; readonly observedRecords: number } }; readonly diagnostics?: { readonly harnessVersion: string | null; readonly profileGeneration: string | null; readonly manifestSha256Short: string | null }; /** ADR-0438 D8: the 收件 badge is the待处理 total and the 进行中 badge is the in-progress count. Both are the SAME `matterList.counts` the workspace page shows — one source, so the two surfaces can never disagree. `null` = not read yet, which renders no badge rather than a fabricated 0. */ readonly inboxCount?: number | null; readonly inProgressCount?: number | null; readonly onOpenUsage?: () => void; /** Frame 03 workspace tree; undefined = matter list unread (bound-workspace row fallback stays). */ readonly matterGroups?: readonly SidebarMatterGroup[]; readonly onOpenMatter?: (matterRef: string) => void }): ReactNode {
+export function Sidebar({ page, navigate, account, preferences, workspaceTitle, searchTrigger, monitor, diagnostics, inboxCount, inProgressCount, onOpenUsage, matterGroups, onOpenMatter, onWorkspaceMutate }: { readonly page: Page; readonly navigate: (page: Page) => void; readonly account: DesktopAccountState; readonly preferences: DevicePreferencesController; /** P7-O3: the bound workspace's real title; undefined = not yet read (never the literal fallback). */ readonly workspaceTitle?: string; readonly searchTrigger?: RefObject<HTMLButtonElement | null>; readonly monitor?: { readonly state: 'read' | 'unavailable'; readonly steps: { readonly state: string; readonly observedRecords: number } }; readonly diagnostics?: { readonly harnessVersion: string | null; readonly profileGeneration: string | null; readonly manifestSha256Short: string | null }; /** ADR-0438 D8: the 收件 badge is the待处理 total and the 进行中 badge is the in-progress count. Both are the SAME `matterList.counts` the workspace page shows — one source, so the two surfaces can never disagree. `null` = not read yet, which renders no badge rather than a fabricated 0. */ readonly inboxCount?: number | null; readonly inProgressCount?: number | null; readonly onOpenUsage?: () => void; /** Frame 03 workspace tree; undefined = matter list unread (bound-workspace row fallback stays). */ readonly matterGroups?: readonly SidebarMatterGroup[]; readonly onOpenMatter?: (matterRef: string) => void
+  /** Figma 24 「…」菜单的真实写路径：rename/delete 走 workspace/mutate；未提供时菜单不渲染。 */
+  readonly onWorkspaceMutate?: (request: WorkspaceMutationRequest) => Promise<DesktopWorkspaceMutationOutcome>
+}): ReactNode {
   const [collapsed, setCollapsed] = useState(false)
   const [mobileExpanded, setMobileExpanded] = useState(false)
   const [expandedGroups, setExpandedGroups] = useState<ReadonlySet<string>>(new Set())
+  // Figma 24/25: the workspace 「…」menu and its rename/remove dialog. Only actions backed by
+  // workspace/mutate render — 置顶/已读/归档 have no projection or write path and stay absent.
+  const [wsMenu, setWsMenu] = useState<string | null>(null)
+  const [wsDialog, setWsDialog] = useState<{ readonly kind: 'rename' | 'delete'; readonly key: string; readonly label: string } | null>(null)
+  const [wsRenameTitle, setWsRenameTitle] = useState('')
+  const [wsDialogBusy, setWsDialogBusy] = useState(false)
+  const [wsDialogNote, setWsDialogNote] = useState('')
+  const closeWsDialog = () => { setWsDialog(null); setWsDialogNote(''); setWsDialogBusy(false) }
+  useEffect(() => {
+    if (wsDialog === null) return
+    const onKey = (event: globalThis.KeyboardEvent) => { if (event.key === 'Escape' && !wsDialogBusy) closeWsDialog() }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [wsDialog, wsDialogBusy])
+  useEffect(() => {
+    if (wsMenu === null) return
+    const outside = (event: Event) => {
+      if (event.target instanceof Element && !event.target.closest('.sidebar-tree-workspace-row')) setWsMenu(null)
+    }
+    const onKey = (event: globalThis.KeyboardEvent) => { if (event.key === 'Escape') setWsMenu(null) }
+    document.addEventListener('pointerdown', outside)
+    document.addEventListener('click', outside)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('pointerdown', outside)
+      document.removeEventListener('click', outside)
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [wsMenu])
+  const submitWorkspaceMutation = async () => {
+    if (onWorkspaceMutate === undefined || wsDialog === null) return
+    setWsDialogBusy(true)
+    setWsDialogNote('')
+    const outcome = await onWorkspaceMutate(wsDialog.kind === 'rename'
+      ? { kind: 'rename', workspaceId: wsDialog.key, title: wsRenameTitle.trim() }
+      : { kind: 'delete', workspaceId: wsDialog.key })
+    setWsDialogBusy(false)
+    if (outcome.state === 'settled') { closeWsDialog(); return }
+    setWsDialogNote(outcome.state === 'refused'
+      ? `操作被拒绝（${outcome.code}）——工作区状态未改变。`
+      : '操作结果未知（网络或超时）——请重新读取侧栏确认工作区状态，勿重复提交。')
+  }
   // Frame 102: below 860 the sidebar is an icon rail; ⌘\ must widen it back to 227px. The page's
   // own ⌘\ handler leaves the narrow case to this component (it only clicks when >=860).
   useEffect(() => {
@@ -340,8 +387,33 @@ export function Sidebar({ page, navigate, account, preferences, workspaceTitle, 
               const expanded = expandedGroups.has(group.key)
               const visible = expanded ? group.items : group.items.slice(0, TREE_GROUP_VISIBLE)
               const hidden = group.items.length - visible.length
+              const workspaceMutable = group.key !== '__unassigned__' && onWorkspaceMutate !== undefined
               return <div className="sidebar-tree-group" key={group.key}>
-                <button type="button" className="sidebar-tree-workspace" aria-label={`工作区 ${group.label}`} title={group.label} onClick={() => navigate('工作区')}><Icon name="folder" size={15} /><span>{group.label}</span></button>
+                <div className="sidebar-tree-workspace-row">
+                  {/* Figma 24: 单击工作区名 = 打开工作区页 + 展开/收起任务列表（再单击只切换展开）。
+                      展开态复用 expandedGroups——它同时是「展开显示 · 另 n 个」的显隐开关。 */}
+                  <button type="button" className="sidebar-tree-workspace" aria-label={`工作区 ${group.label}`} title={group.label}
+                    aria-expanded={expanded}
+                    onClick={() => {
+                      navigate('工作区')
+                      setExpandedGroups((current) => {
+                        const next = new Set(current)
+                        if (next.has(group.key)) next.delete(group.key); else next.add(group.key)
+                        return next
+                      })
+                    }}><Icon name="folder" size={15} /><span>{group.label}</span></button>
+                  {workspaceMutable
+                    ? <button type="button" className="icon-button sidebar-tree-workspace-menu-btn" aria-label={`工作区 ${group.label} 操作`}
+                      aria-haspopup="menu" aria-expanded={wsMenu === group.key}
+                      onClick={() => { setWsMenu((current) => current === group.key ? null : group.key); setWsDialogNote('') }}><Icon name="more" size={14} /></button>
+                    : null}
+                </div>
+                {wsMenu === group.key && workspaceMutable
+                  ? <div className="small-menu sidebar-tree-ws-menu" role="menu" aria-label={`工作区 ${group.label} 操作`}>
+                    <button type="button" className="sg-menu-item" role="menuitem" onClick={() => { setWsMenu(null); setWsRenameTitle(group.label); setWsDialog({ kind: 'rename', key: group.key, label: group.label }) }}>编辑工作区</button>
+                    <button type="button" className="sg-menu-item" role="menuitem" data-danger="true" onClick={() => { setWsMenu(null); setWsDialog({ kind: 'delete', key: group.key, label: group.label }) }}>移除工作区</button>
+                  </div>
+                  : null}
                 {visible.map((item) => {
                   const openable = onOpenMatter !== undefined && item.matterRef !== null && item.lifecycle === 'active'
                   return <button type="button" key={item.itemId} className="sidebar-tree-matter" title={item.title}
@@ -373,6 +445,35 @@ export function Sidebar({ page, navigate, account, preferences, workspaceTitle, 
         <AccountEntry account={account} navigate={navigate} preferences={preferences} {...(diagnostics === undefined ? {} : { diagnostics })} />
       </div>
     </nav>
+    {wsDialog !== null
+      ? <div className="sg-dialog-backdrop" onClick={closeWsDialog}>
+        <div className="sg-dialog sidebar-ws-dialog" role="dialog" aria-modal="true" aria-label={wsDialog.kind === 'rename' ? '编辑工作区' : '移除工作区'} onClick={(event) => event.stopPropagation()}>
+          {wsDialog.kind === 'rename'
+            ? <>
+              <h2>编辑工作区</h2>
+              <label className="sidebar-ws-field">名称
+                <input value={wsRenameTitle} maxLength={200} disabled={wsDialogBusy} autoFocus
+                  onChange={(event) => setWsRenameTitle(event.target.value)} />
+              </label>
+              <div className="sidebar-ws-actions">
+                <button type="button" className="text-button" disabled={wsDialogBusy} onClick={closeWsDialog}>取消</button>
+                <button type="button" className="primary-button" disabled={wsDialogBusy || wsRenameTitle.trim() === '' || wsRenameTitle.trim() === wsDialog.label}
+                  onClick={() => { void submitWorkspaceMutation() }}>保存</button>
+              </div>
+            </>
+            : <>
+              <h2>移除工作区</h2>
+              <p className="sidebar-ws-note">移除「{wsDialog.label}」的注册，不删除本机文件；其任务将归入「未关联工作区」。</p>
+              <div className="sidebar-ws-actions">
+                <button type="button" className="text-button" disabled={wsDialogBusy} onClick={closeWsDialog}>取消</button>
+                <button type="button" className="primary-button" data-danger="true" disabled={wsDialogBusy}
+                  onClick={() => { void submitWorkspaceMutation() }}>移除工作区</button>
+              </div>
+            </>}
+          {wsDialogNote !== '' ? <p className="sidebar-ws-note" role="status">{wsDialogNote}</p> : null}
+        </div>
+      </div>
+      : null}
   </aside>
 }
 

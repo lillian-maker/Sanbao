@@ -99,6 +99,24 @@ describe('sidebar workspace tree', () => {
     expect(tree?.querySelectorAll('.sidebar-tree-matter')).toHaveLength(3)
   })
 
+  it('expands the workspace task list and opens the workspace page on name click (Figma 24)', async () => {
+    const container = await mount(matterList([item('a'), item('b'), item('c'), item('d'), item('e')]))
+    const tree = sidebar(container)
+    expect(tree?.querySelectorAll('.sidebar-tree-matter')).toHaveLength(3)
+    const workspaceRow = button(container, '工作区 工作区一')!
+    expect(workspaceRow.getAttribute('aria-expanded')).toBe('false')
+    await act(async () => { workspaceRow.click() })
+    await settle()
+    // First click expands the task list past the three-row fold and navigates to 工作区.
+    expect(tree?.querySelectorAll('.sidebar-tree-matter')).toHaveLength(5)
+    expect(button(container, '工作区 工作区一')?.getAttribute('aria-expanded')).toBe('true')
+    await act(async () => { button(container, '工作区 工作区一')?.click() })
+    await settle()
+    // Second click only toggles the fold back — the same click contract, no other effect.
+    expect(tree?.querySelectorAll('.sidebar-tree-matter')).toHaveLength(3)
+    expect(button(container, '工作区 工作区一')?.getAttribute('aria-expanded')).toBe('false')
+  })
+
   it('opens the matter through context/select when a matter row is clicked', async () => {
     const calls: Array<{ readonly url: string, readonly body: unknown }> = []
     vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
@@ -120,5 +138,65 @@ describe('sidebar workspace tree', () => {
     const tree = sidebar(container)
     expect(tree?.querySelector('.sidebar-tree-group')).toBeNull()
     expect(button(container, '工作区 工作区')).not.toBeNull()
+  })
+
+  it('offers the … menu only on real workspaces, never on 未关联工作区 (Figma 24)', async () => {
+    const container = await mount(matterList([item('a'), item('c', { workspaceRef: null, workspaceTitle: null })]))
+    expect(button(container, '工作区 工作区一 操作')).not.toBeNull()
+    expect(button(container, '工作区 未关联工作区 操作')).toBeNull()
+    await act(async () => { button(container, '工作区 工作区一 操作')?.click() })
+    await settle()
+    const items = [...container.querySelectorAll<HTMLElement>('[role="menuitem"]')].map(node => node.textContent)
+    expect(items).toEqual(['编辑工作区', '移除工作区'])
+  })
+
+  it('renames a workspace through 编辑工作区 → workspace/mutate rename', async () => {
+    const calls: Array<{ readonly url: string, readonly body: unknown }> = []
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+      calls.push({ url, body: init?.body === undefined ? undefined : JSON.parse(String(init.body)) })
+      if (url === '/.sage/workspace/mutate') return Response.json({ state: 'settled', kind: 'rename', workspaceId: 'workspace:one', title: '新工作区名' })
+      return Response.json({ code: 'unexpected-request' }, { status: 404 })
+    }))
+    const container = await mount(matterList([item('a')]))
+    await act(async () => { button(container, '工作区 工作区一 操作')?.click() })
+    await settle()
+    await act(async () => { [...container.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(node => node.textContent === '编辑工作区')?.click() })
+    await settle()
+    const input = container.querySelector<HTMLInputElement>('.sidebar-ws-field input')
+    expect(input?.value).toBe('工作区一')
+    const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')?.set
+    await act(async () => {
+      setter?.call(input, '新工作区名')
+      input?.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    await settle()
+    await act(async () => { [...container.querySelectorAll<HTMLButtonElement>('.sidebar-ws-dialog button')].find(node => node.textContent === '保存')?.click() })
+    await settle()
+    await settle()
+    const mutate = calls.find(call => call.url === '/.sage/workspace/mutate')
+    expect(mutate?.body).toMatchObject({ kind: 'rename', workspaceId: 'workspace:one', title: '新工作区名' })
+    expect(container.querySelector('.sidebar-ws-dialog')).toBeNull()
+  })
+
+  it('removes a workspace through 移除工作区 → workspace/mutate delete, files kept', async () => {
+    const calls: Array<{ readonly url: string, readonly body: unknown }> = []
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+      calls.push({ url, body: init?.body === undefined ? undefined : JSON.parse(String(init.body)) })
+      if (url === '/.sage/workspace/mutate') return Response.json({ state: 'settled', kind: 'delete', workspaceId: 'workspace:one' })
+      return Response.json({ code: 'unexpected-request' }, { status: 404 })
+    }))
+    const container = await mount(matterList([item('a')]))
+    await act(async () => { button(container, '工作区 工作区一 操作')?.click() })
+    await settle()
+    await act(async () => { [...container.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(node => node.textContent === '移除工作区')?.click() })
+    await settle()
+    const dialog = container.querySelector('.sidebar-ws-dialog')
+    expect(dialog?.textContent).toContain('不删除本机文件')
+    await act(async () => { [...dialog?.querySelectorAll<HTMLButtonElement>('button') ?? []].find(node => node.textContent === '移除工作区')?.click() })
+    await settle()
+    await settle()
+    const mutate = calls.find(call => call.url === '/.sage/workspace/mutate')
+    expect(mutate?.body).toMatchObject({ kind: 'delete', workspaceId: 'workspace:one' })
+    expect(container.querySelector('.sidebar-ws-dialog')).toBeNull()
   })
 })
