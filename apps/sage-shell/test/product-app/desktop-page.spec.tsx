@@ -1379,7 +1379,7 @@ describe('first-matter execution-environment handoff (P1-T3)', () => {
     await settle()
     expect(calls.map(call => call.url)).toContain('/.sage/context/select')
     expect(button(container, '新任务').getAttribute('aria-current')).toBe('page')
-    expect(container.textContent).toContain('已打开事项')
+    expect(container.textContent).not.toContain('已打开事项')
     expect(container.textContent).not.toContain('已切换到事项 matter:one')
   })
 
@@ -1412,7 +1412,7 @@ describe('first-matter execution-environment handoff (P1-T3)', () => {
     await settle()
     expect(calls.map(call => call.url)).toContain('/.sage/context/select')
     expect(button(container, '新任务').getAttribute('aria-current')).toBe('page')
-    expect(container.textContent).toContain('已打开事项')
+    expect(container.textContent).not.toContain('已打开事项')
     expect(container.textContent).not.toContain('已切换到事项 matter:hit')
   })
 

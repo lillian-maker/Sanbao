@@ -454,7 +454,7 @@ export function DesktopPage({
     if (cas === null) { setNotice('事项上下文尚未就绪，暂不能打开该事项。'); return }
     void selectDesktopMatter(matterRef, cas).then((res) => {
       refreshNow()
-      if (res.state === 'selected') { setNotice('已打开事项。'); setComposeNew(false); setPage('新任务') }
+      if (res.state === 'selected') { setComposeNew(false); setPage('新任务') }
       else setNotice(describeControlRefusal(res.code) ?? '事项选择未完成，可重试。')
     })
   }
