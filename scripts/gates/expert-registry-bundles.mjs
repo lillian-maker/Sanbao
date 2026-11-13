@@ -17,7 +17,7 @@ import {
   parseDeclaration,
   renderDeclaration,
   renderPluginRows,
-} from '../role-presets/emitter.mjs'
+} from '../experts/emitter.mjs'
 
 const repoRoot = resolve(fileURLToPath(new URL('../..', import.meta.url)))
 

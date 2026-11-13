@@ -2,7 +2,7 @@
   "_meta": {
     "purpose": "出海技能（223）+ AI全栈（77）+ 论文方法卡（143）+ 目录外自建（1）→ 《AI组织变革》50 岗位的归位判定（共 444 条）；页面「出海技能」四层下钻与专家核心技能包的数据源。",
     "vocabulary": "岗位/责任名取自材料 docs/05-agents/role-catalog.json 与 docs/04-organization/organization-graph.json（151 条责任名，一名唯一属一岗）。",
-    "relation_to_skill_map": "与 scripts/role-presets/skill-map.json 的关系：该文件是**接线**（责任名→技能供给，喂 50 个 preset）；本文件是**归位**（技能→岗位，喂页面）。source=skill-map 的条目即从前者继承。",
+    "relation_to_skill_map": "与 assets/experts/skill-map.json 的关系：该文件是**归位**（技能→岗位，喂页面）；skill-map.json 是**接线**（责任名→技能供给）的历史来源，scripts/role-presets/ 已随 Tier E 退役。source=skill-map 的条目即从接线表继承。",
     "generated": "2026-11-05 CR-SB-003 从 skill-map.json 重建 source=skill-map（251/251 supply 对齐，158 条非 supply 陈旧挂载转入 dropped）+ validate_assignments.py J1–J6 校验"
   },
   "coverage": {

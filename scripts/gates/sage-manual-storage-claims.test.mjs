@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
+import { join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import test from 'node:test'
-import { checkManualStorageClaims } from './sage-manual-storage-claims.mjs'
+import { checkManualStorageClaims, collectSourceText } from './sage-manual-storage-claims.mjs'
+
+const repoRoot = resolve(fileURLToPath(new URL('../..', import.meta.url)))
 
 test('B5-B8: inherits [可用] from section heading and rejects unimplemented $SAGE_ROOT paths in body lines', () => {
   const res = checkManualStorageClaims({
@@ -29,13 +33,8 @@ test('B5-B8: does not flag $SAGE_ROOT paths under [部分] or [未通] sections'
 })
 
 test('B5-B8: authoritative user manual checks > 0 [可用] storage claims and passes', () => {
-  const manualText = readFileSync('docs/product/product-manual-sage-user-guide-and-closure-roadmap-stable.md', 'utf8')
-  const sourceText = [
-    readFileSync('apps/sage-shell/src/main/preferences.ts', 'utf8'),
-    readFileSync('apps/sage-shell/src/main/knowledge-store.ts', 'utf8'),
-    readFileSync('apps/sage-shell/src/main/qoder-domain-stores.ts', 'utf8'),
-    readFileSync('apps/sage-shell/src/main/index.ts', 'utf8'),
-  ].join('\n')
+  const manualText = readFileSync(join(repoRoot, 'docs/product/product-manual-sage-user-guide-and-closure-roadmap-stable.md'), 'utf8')
+  const sourceText = collectSourceText(join(repoRoot, 'apps/sage-shell/src'))
   const res = checkManualStorageClaims({ manualText, sourceText })
   assert.equal(res.ok, true, JSON.stringify(res.violations))
   assert.ok(res.checkedCount > 0, 'expected checkedCount > 0')

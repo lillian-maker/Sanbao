@@ -1,6 +1,6 @@
 /**
  * Sage 薄壳的版本 pin 与协议常量校验。
- * apps/ 不在 package collector 的射程内（package-layout.mjs 只下钻 packages/<五组>/），
+ * apps/ 不在 legacy package collector 的射程内（collector 只下钻 packages/<五组>/，已随 Tier E 退役），
  * 故这里独立守八件事：
  * 1. seed deps 与壳 devDependencies 两侧的 @deepseek-ai/* 都非空且都是精确版本（range 会静默落到 npm 旧 latest tag）；
  * 2. 两侧同名包版本一致（编译期类型与运行时是同一套包）；

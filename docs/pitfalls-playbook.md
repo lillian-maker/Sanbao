@@ -290,7 +290,6 @@
   同族前科：P-02（空射程被读成通过）、P-07（「当前版本」同时住在脚本默认值、门禁扫描集
   和人的记忆里）、P-10（射程由本机状态决定）。
 - **已落地机制**：
-  `script:scripts/gates/patch-anchor-scope.mjs`（射程 = 本机 app ∪ 未打 tag 的树）
   `script:scripts/lib/run-script.mjs`（**失败读数**：对机器负载敏感的判据报红时，把当时的
   load 均值、核数与占 CPU 最高的几个进程一起打出来——「环境假红」与「代码真红」在输出上不再同形
   `ps` 读不到时明写「取不到 ≠ 机器空闲」，并附 `script:scripts/lib/run-script.test.mjs`

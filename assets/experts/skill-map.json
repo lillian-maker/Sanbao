@@ -10,7 +10,7 @@
       "gap": "平台无供给。**不编造技能名**，supply 为空数组；缺口如实登记，待自建 SKILL.md 或外部接入"
     },
     "constraint": "材料原文明确写过「这些名称不代表现有工具接口」——所以这些中文名是**业务能力名**而非 skill id，必须映射后才可用。",
-    "verified_by": "scripts/role-presets/verify-lossless.mjs 的 L8 层：每个引用的英文 id 必须在目标技能库里真实存在"
+    "verified_by": "历史校验器 scripts/role-presets/verify-lossless.mjs 的 L8 层（该目录已随 Tier E 退役）：每个引用的英文 id 必须在目标技能库里真实存在"
   },
   "skills": {
     "经营目标拆解": {

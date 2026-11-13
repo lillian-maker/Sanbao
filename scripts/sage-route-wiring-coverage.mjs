@@ -227,11 +227,11 @@ const routes = [...new Set(JSON.parse(readFileSync(matrixPath, 'utf8')).routes.m
 const wired = coverage()
 
 /**
- * Self-tests. These two answers are known independently of this script:
+ * Self-tests. These answers are known independently of this script:
  *   - `/.sage/session/send` carries every real turn; the acceptance runs prove it executes.
- *   - `/.sage/feedback` has no sink in main (feedback.ts answers `feedback-sink-unavailable`)
- *     and no surface renders a submit control.
- * If either disagrees, the instrument is broken and the number below is meaningless.
+ *   - `/.sage/feedback` gained a real sink and submit/verify pair in governance.ts
+ *     (main/feedback.ts persists to feedback/feedback.json); it is wired.
+ * If any disagrees, the instrument is broken and the number below is meaningless.
  */
 const SELF_TESTS = [
   { path: '/.sage/session/send', expected: true, why: 'every real turn goes through it (local PATHS table, computed access)' },
@@ -239,7 +239,8 @@ const SELF_TESTS = [
   { path: '/.sage/state', expected: true, why: 'the whole page polls it (shared contracts.ts constant)' },
   { path: '/.sage/matter/link', expected: true, why: 'page.tsx calls it (route literal inline in the function body)' },
   { path: '/.sage/plans', expected: true, why: 'the monitor plan panel writes it (module-local, non-exported component)' },
-  { path: '/.sage/feedback', expected: false, why: 'no sink in main, no submit control' },
+  { path: '/.sage/feedback', expected: true, why: 'governance.ts submits and verifies through PATHS.feedback; main/feedback.ts is the sink' },
+  { path: '/.sage/inbox/messages', expected: false, why: 'main serves it (inbox-message-store + admission) but no renderer module references the path' },
 ]
 
 let failed = false

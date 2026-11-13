@@ -1097,23 +1097,11 @@ function runSagePackagingContractTests() {
   }
 }
 
-/** BASE-05 路径行为自测；不执行 assemble，不生成 DMG。 */
+/** BASE-05 路径行为自测。 */
 function runSageBasePathSelftests() {
-  const suite = runNodeTestFiles([
+  return runNodeTestFiles([
     'scripts/gates/sage-base-path-hygiene.test.mjs',
-    'packaging/scripts/rewrite-file-deps.test.mjs',
-    'packaging/scripts/completeness-vendor.test.mjs',
-    'scripts/gates/profile-coverage.test.mjs',
-    'scripts/jev/egress-boundary.test.mjs',
-  ], 'Sage BASE 动态仓根与 legacy packaging 路径卫生自测失败', 300000)
-  const syntax = runScript(repoRoot, 'bash -n packaging/assemble.sh', 120000)
-  const violations = [...suite.violations]
-  if (syntax.code !== 0) violations.push(commandFailure('bash -n packaging/assemble.sh', syntax))
-  return {
-    passed: violations.length === 0,
-    violations,
-    note: '只验证动态仓根、file: 改写和 assemble 语法；没有执行 legacy 打包或 DMG 接线',
-  }
+  ], 'Sage BASE 动态仓根路径卫生自测失败', 120000)
 }
 
 /** 只跑探针射程自测；不检查探针的读写副作用，也不检查硬编码机器路径。 */

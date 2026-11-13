@@ -351,13 +351,7 @@ export function validateExpertRegistry(registry, options = {}) {
       violations.push('display_* leaked into expert-registry.generated.ts')
     }
   }
-  const presetGenPath = options.presetGenPath ?? join(repoRoot, 'scripts/role-presets/generate.mjs')
-  if (existsSync(presetGenPath)) {
-    const presetGenText = readFileSync(presetGenPath, 'utf8')
-    if (/display_(mission|personality|alias|title)/.test(presetGenText)) {
-      violations.push('display_* leaked into scripts/role-presets/generate.mjs (persona generator)')
-    }
-  }
+  // scripts/role-presets/generate.mjs 已随 Tier E 退役删除；display_* 泄漏守卫不再需要第二个目标。
 
   // 6. If sourceDir is available, verify full byte-identical regeneration
   if (options.sourceDir && existsSync(join(options.sourceDir, 'docs/05-agents/role-catalog.json'))) {

@@ -78,8 +78,7 @@
 ## Legacy 产品矩阵与外部产品（仅显式旧平台任务适用）
 
 - 以下规则只在用户明确进入旧 DSH profile / 旧插件任务时启用；Sage 当前使用独立数据根，尚未建立新的插件装配契约，不得把 `~/.dsh` 当作 Sage 运行时。
-- **外部产品不进 legacy 出货 preset**：`scripts/role-presets/generate.mjs` 的 `PRODUCT_MOUNTS` 保持为空；任何 `file:` 指向仓库外的产品包都不得烘焙进 `agt-*` 旧出货组合（[ADR-0056](docs/adr/ADR-0056.md)）。
-- **旧平台本机使用外部产品走 profile 本地装配**：在 `~/.dsh/profiles/<profile>/cordis.patch.yml` 里显式挂载，并确保包仍在 `dsh.profile.bundles`；装配只改旧运行时 profile，不进仓库出货物（[ADR-0061](docs/adr/ADR-0061.md)）。
+- **旧出货 preset 生成链已退役**：`scripts/role-presets/`（含 `generate.mjs` 的 `PRODUCT_MOUNTS`、`agt-*` 组合声明与本地装配流程）已随 Tier E 删除；`file:` 指向仓库外产品包的禁令与 profile 本地装配规则仅作历史约束保留（[ADR-0056](docs/adr/ADR-0056.md)、[ADR-0061](docs/adr/ADR-0061.md)），仓内不再有可执行入口。
 - **新应用抽屉读取可选 host 服务须双通道探测**：`ctx.get('agentPresets')` 与 `connection.api.agentPresets` 都要试，以是否存在可调用 `select` 为准，不得假设单一载体（[ADR-0061](docs/adr/ADR-0061.md)）。
 
 ## Legacy 发布与 SOP（仅显式旧 DMG 任务适用）

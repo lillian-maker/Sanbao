@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { basename, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-function collectSourceText(dir) {
+export function collectSourceText(dir) {
   const chunks = []
   const visit = (current) => {
     for (const entry of readdirSync(current, { withFileTypes: true })) {

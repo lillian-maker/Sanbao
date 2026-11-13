@@ -6,10 +6,10 @@
 > 开工前先读**复发故障总账** [../pitfalls-playbook.md](../pitfalls-playbook.md)：其中 P-02（仪器假绿）、
 > P-06（把平台行为当常量）、P-08（用纪律守只有机制能守住的东西）、**P-14（交付形态是产物的属性，
 > 却按文档的属性维护——本 SOP §5 曾在同一版里同时写错三处）** 与本 SOP 直接相关。
-> **§0 的检查项里不许出现「读数为空的仪器」**——那条红线由门禁 `dead-instrument` 逐行核对，
-> 登记簿在 [`scripts/gates/dead-instruments.json`](../../scripts/gates/dead-instruments.json)
-> （[ADR-0080](../adr/ADR-0080.md)）。清单本身也是判据（ADR-0069）：写在清单里的命令，
-> 会有人照着敲，所以它必须真的读得出东西。
+> **§0 的检查项里不许出现「读数为空的仪器」**——清单本身也是判据（ADR-0069）：
+> 写在清单里的命令，会有人照着敲，所以它必须真的读得出东西。
+> （原核对机制 `dead-instrument` 门禁与登记簿 `scripts/gates/dead-instruments.json`、
+> ADR-0080，已随 legacy 门禁射程退役删除；本 SOP 仅在旧发布链存续期间有效。）
 
 ## 0. 发布前检查清单
 
