@@ -28,7 +28,7 @@ Sage 是面向跨境电商经营的桌面 AgenticOS。当前仓库以自有 `app
 | 宿主补丁集 | `dsh-patches/` | 宿主层补丁与 lint 工具 |
 | 支撑插件 | `packages/**/dsh-*-local/` 等 | 历史 profile 插件；未明确启用前均为隔离状态 |
 | 打包工程 | `packaging/` | 历史 DSH/LUTE DMG 流水线；尚未成为 Sage.app 发布链 |
-| 文档 | `docs/`（ADR/架构/发布流程/白屏排查手册）、`doc/`（HTML 文档站）、`_doc-notes/` | 决策与知识资产 |
+| 文档 | `docs/`（ADR/架构/发布流程/白屏排查手册）、`_doc-notes/` | 决策与知识资产 |
 
 ## 历史安装资料（非 Sage.app）
 

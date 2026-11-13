@@ -22,7 +22,6 @@
 !/package.json
 !.github/**
 !docs/**
-!doc/**
 !.scratch/**
 !packaging/**
 !packages/**
@@ -131,6 +130,11 @@ packaging/backup/**/*.app/
 # 射程收窄到具体产物名而非「.scratch 下所有无扩展名文件」——后者会误伤将来可能有意的数据文件。
 # 新工具编译出产物后请在此追加一行；这是纪律，不是机制，故门禁 gitignore-whitelist 不守它。
 .scratch/sidebar-research/scanrow
+
+# —— .scratch/desktop-audit/backup/：本机 .app 回滚备份（785MB+），一次 git add -A 即复活 182MB 事故 ——
+# 2026-11-13 历史重写已把该路径从全部历史移除；磁盘文件保留作本机回滚。
+# `!.scratch/**` 白名单会把它重新纳入跟踪，必须显式排除（与 .claude//.codegraph/ 同类）。
+.scratch/desktop-audit/backup/
 
 # —— 本机工具状态：体积型，且各机器各异，不入库（2026-10-16）——
 # 第 15 行 `!*/` 会重新纳入「所有目录」，因此下面两个目录连同其内容都不会被 `*` 忽略掉；

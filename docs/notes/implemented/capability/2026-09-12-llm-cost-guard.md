@@ -1,6 +1,7 @@
 # 2026-09-12 · 大模型调用成本看板：从「账单超预算」到「钱花在哪、哪笔能省」
 
-- 事实之家：[`packages/platform/dsh-cost-guard-local/README.md`](../../../../packages/platform/dsh-cost-guard-local/README.md)（口径与工具契约）、
+- 事实之家（该包已随 legacy 退役删除，以下为历史路径记录）：
+  `packages/platform/dsh-cost-guard-local/README.md`（口径与工具契约）、
   `packages/platform/dsh-cost-guard-local/lib/rates.js`（价率）、
   `packages/platform/dsh-cost-guard-local/scripts/e2e-live.mjs`（实况判据）。
   本文只记**为什么这么定**。
