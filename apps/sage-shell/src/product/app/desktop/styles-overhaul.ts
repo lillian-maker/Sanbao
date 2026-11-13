@@ -5,6 +5,8 @@ export const SAGE_DESKTOP_OVERHAUL_CSS: string = `
 .sage-desktop .reply-actions { display: inline-flex; align-items: center; gap: 8px; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--sage-divider-hairline); }
 .sage-desktop .reply-more-wrap { position: relative; display: inline-flex; }
 .sage-desktop .small-menu.reply-more-menu { position: absolute; left: 0; bottom: calc(100% + 8px); min-width: 148px; z-index: 26; }
+.sage-desktop .message-flag-badge { display: inline-flex; align-items: center; margin-left: 8px; padding: 1px 8px; border: 1px solid var(--sage-warning); border-radius: 999px; font-size: 11px; font-weight: 500; color: var(--sage-warning); vertical-align: middle; }
+.sage-desktop .user-message [data-message-flag="on"] { color: var(--sage-warning); }
 .sage-desktop .session-empty { color: var(--sage-muted); overflow-wrap: anywhere; }
 /* Complete component class coverage (model-selector, extensions-list, plan-write, draft-list, edit-drafts, workspace-rename, breadcrumbs) */
 .sage-desktop .model-selector { position: relative; display: inline-flex; align-items: center; }

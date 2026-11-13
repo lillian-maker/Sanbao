@@ -69,6 +69,7 @@ import { createSessionHistory } from './session-history.js'
 import { createClarifications } from './clarifications.js'
 import { createSessionAnchors } from './session-anchors.js'
 import { createSessionEdits } from './session-edits.js'
+import { createMessageFlags } from './message-flags.js'
 import { createToolResults } from './tool-results.js'
 import { createPendingInputs } from './pending-inputs.js'
 import { createPreferences } from './preferences.js'
@@ -519,6 +520,10 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     bindingsFile: join(paths.root, 'sessions', 'bindings.json'),
     now: () => new Date().toISOString(),
   })
+  const messageFlags = createMessageFlags({
+    filePath: join(paths.root, 'sessions', 'message-flags.json'),
+    now: () => new Date().toISOString(),
+  })
   const sessionEdits = createSessionEdits({
     filePath: join(paths.root, 'sessions', 'edits.json'),
     now: () => new Date().toISOString(),
@@ -806,6 +811,12 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
       const matterRef = admittedMatterRef ?? selectedMatterRef()
       if (matterRef === undefined) return { state: 'refused' as const, code: 'edit-no-active-matter' }
       return sessionEdits.verify({ matterRef, editId: request.editId })
+    },
+    sessionMessageFlags: () => messageFlags.status(scopedMatterRef()),
+    sessionMessageFlagSet: (request: { readonly action: 'flag' | 'unflag', readonly kind: 'user-message' | 'assistant-reply', readonly ref: string }, admittedMatterRef?: string) => {
+      const matterRef = admittedMatterRef ?? selectedMatterRef()
+      if (matterRef === undefined) return { state: 'refused' as const, code: 'message-flag-no-active-matter' }
+      return messageFlags.set({ matterRef, kind: request.kind, ref: request.ref, flagged: request.action === 'flag' })
     },
   }
 

@@ -76,6 +76,8 @@ export interface DesktopSession {
   /** ADR-0316 (R16/P15): the side-chat roster (Ticket 024 machine) — read rows only. */
   readonly sideChats: DesktopSideChats | null
   readonly sessionEdits?: readonly DesktopSessionEditRecord[]
+  /** A2-5: the matter's flagged message keys (`u:{requestId}` / `a:{turn}`); absent = store unread. */
+  readonly messageFlags?: readonly string[]
   readonly paused: boolean
   readonly streamBroken: boolean
   /** QDR.S12: the last turn's own failure scalars, when the log carried a structured error.
@@ -767,6 +769,9 @@ export function parseDesktopSession(input: unknown, matterList: DesktopMatterLis
     sideChats: parseSideChats(input.sideChats),
     ...(isRecord(input.sessionEdits) && input.sessionEdits.state === 'read' && Array.isArray(input.sessionEdits.records)
       ? { sessionEdits: input.sessionEdits.records.map(parseSessionEditRecord).filter((r): r is DesktopSessionEditRecord => r !== null) }
+      : {}),
+    ...(isRecord(input.sessionMessageFlags) && input.sessionMessageFlags.state === 'read' && Array.isArray(input.sessionMessageFlags.flags)
+      ? { messageFlags: input.sessionMessageFlags.flags.filter((f): f is string => typeof f === 'string' && f.length <= 256) }
       : {}),
     paused: channel.paused, streamBroken: channel.streamBroken,
     canSubmit: submitBlocked === null,

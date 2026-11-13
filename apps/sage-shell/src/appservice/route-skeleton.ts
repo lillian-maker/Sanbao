@@ -89,6 +89,7 @@ const SAGE_SESSION_CLARIFICATION_ANSWER_PATH = '/.sage/session/clarification-ans
 const SAGE_SESSION_ANCHORS_PATH = '/.sage/session/anchors'
 /** Ticket 036: the sent-message edit versions — save / resend (same send entry) / verify. */
 const SAGE_SESSION_EDITS_PATH = '/.sage/session/edits'
+const SAGE_SESSION_MESSAGE_FLAGS_PATH = '/.sage/session/message-flags'
 /** Ticket 038: the input-area selectors — select / clear one per-request skill-or-plugin ref. */
 const SAGE_SESSION_SELECTIONS_PATH = '/.sage/session/selections'
 /** Ticket 039: the plan/goal mode — read the projection / switch it (one named request). */
@@ -711,6 +712,19 @@ export async function handleSageServiceRequest(request: Request, deps: ServiceDe
     if (parsed.action === 'save') return deps.providers.sessionEditsSave(parsed)
     if (parsed.action === 'resend') return deps.providers.sessionEditsResend(parsed)
     return deps.providers.sessionEditsVerify(parsed)
+  }
+
+  if (url.pathname === SAGE_SESSION_MESSAGE_FLAGS_PATH) {
+    if (request.method !== 'POST') return transportDenial(405, { allow: 'POST' })
+    const contentType = request.headers.get('content-type')?.split(';', 1)[0]?.trim().toLowerCase()
+    if (contentType !== 'application/json') return transportDenial(415)
+    const body = await readActionBodyWithinLimit(request)
+    if (body === undefined) return transportDenial(413)
+    const parsed = parseSessionMessageFlagRequest(body)
+    if (parsed === undefined) {
+      return serviceJson({ code: 'invalid-session-request', stage: 'intent', retryable: false, correlation: deps.callerBinding.correlation }, 400)
+    }
+    return deps.providers.sessionMessageFlagSet(parsed)
   }
 
   if (url.pathname === SAGE_SESSION_ANCHORS_PATH) {
@@ -1843,6 +1857,23 @@ function parseSessionEditsRequest(body: string):
     return { action: 'verify', editId: record.editId }
   }
   return undefined
+}
+
+/** `{action:'flag'|'unflag', kind:'user-message'|'assistant-reply', ref}` — exactly the
+ *  declared members (A2-5 标为重要). */
+function parseSessionMessageFlagRequest(body: string):
+  | { readonly action: 'flag' | 'unflag', readonly kind: 'user-message' | 'assistant-reply', readonly ref: string }
+  | undefined {
+  let value: unknown
+  try { value = JSON.parse(body) } catch { return undefined }
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return undefined
+  const record = value as Record<string, unknown>
+  const keys = Object.keys(record)
+  if (keys.length !== 3 || !keys.every((key) => ['action', 'kind', 'ref'].includes(key))) return undefined
+  if (record.action !== 'flag' && record.action !== 'unflag') return undefined
+  if (record.kind !== 'user-message' && record.kind !== 'assistant-reply') return undefined
+  if (typeof record.ref !== 'string' || record.ref.trim() === '' || record.ref.length > 200) return undefined
+  return { action: record.action, kind: record.kind, ref: record.ref }
 }
 
 /** `{action:'read'}` / `{action:'locate', runSeq}` — exactly the declared members (035). */

@@ -343,6 +343,20 @@
     },
     {
       "roleRef": "role:owner",
+      "operation": "session.message-flags.flag",
+      "actionScope": "session.message-flags",
+      "effectClass": "local-write",
+      "requiresDecision": false
+    },
+    {
+      "roleRef": "role:owner",
+      "operation": "session.message-flags.unflag",
+      "actionScope": "session.message-flags",
+      "effectClass": "local-write",
+      "requiresDecision": false
+    },
+    {
+      "roleRef": "role:owner",
       "operation": "session.stop",
       "actionScope": "session.stop",
       "effectClass": "external-write",

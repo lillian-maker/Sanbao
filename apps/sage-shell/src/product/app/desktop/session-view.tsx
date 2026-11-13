@@ -32,6 +32,7 @@ import {
   type DesktopSessionEditVersion,
 } from './session-edits.js'
 import { createDesktopSideChat } from './side-chats.js'
+import { MessageFlagBadge, MessageFlagMenuItem, useSessionMessageFlags } from './session-message-flag.js'
 import { explainTurnFailure } from '../turn-failure.js'
 import { submitDesktopFeedback, verifyDesktopFeedback } from './governance.js'
 import { recordRelayFailure } from './relay-hub-engine.js'
@@ -46,6 +47,10 @@ export interface DesktopSessionViewProps {
   readonly messages: readonly { role: 'user' | 'assistant'; text: string }[]
   readonly messageEditableRefs?: readonly (string | null)[]
   readonly sessionEdits?: readonly DesktopSessionEditRecord[]
+  /** A2-5: the matter's flagged message keys; absent = store unread, flag controls stay hidden. */
+  readonly messageFlags?: readonly string[]
+  /** Called after a settled flag write so the state poll re-reads the projection. */
+  readonly onMessageFlagsChanged?: () => void
   /** QDR.S12: the failed turn's own scalars. Rendered as an explanation, never as a guess. */
   readonly replyError?: { readonly code: string, readonly message: string }
   /** ADR-0298: the live delta text while the turn executes (null when nothing is streaming). */
@@ -195,12 +200,17 @@ function UserMessageItem({
   initialRecord = null,
   workspacePath,
   onChanged,
+  flagged = false,
+  onToggleFlag,
 }: {
   readonly text: string
   readonly messageRef: string | null
   readonly initialRecord?: DesktopSessionEditRecord | null
   readonly workspacePath?: string
   readonly onChanged?: () => void
+  /** A2-5: the matter's flag projection says this row is marked; the toggle rides the real write. */
+  readonly flagged?: boolean
+  readonly onToggleFlag?: () => Promise<string>
 }): ReactNode {
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState(text)
@@ -304,6 +314,16 @@ function UserMessageItem({
     {messageRef !== null && !editing
       ? <button type="button" className="text-button" aria-label={`编辑消息「${excerpt}」`} disabled={busy} onClick={() => { setDraft(latestVersion?.text ?? text); setEditing(true) }}>编辑</button>
       : null}
+    {messageRef !== null && onToggleFlag !== undefined
+      ? <button type="button" className="text-button" data-message-flag={flagged ? 'on' : 'off'}
+        aria-label={flagged ? `取消标记消息「${excerpt}」` : `标记消息「${excerpt}」为重要`}
+        disabled={busy}
+        onClick={() => {
+          setBusy(true)
+          void onToggleFlag().then((message) => { setNote(message); setBusy(false) }, () => { setNote('标记结果未知——请核对后重试。'); setBusy(false) })
+        }}>{flagged ? '取消重要' : '标为重要'}</button>
+      : null}
+    {flagged ? <MessageFlagBadge /> : null}
     {editing
       ? <div className="user-message-edit" aria-label={`编辑消息面板「${excerpt}」`}>
         <input
@@ -330,7 +350,7 @@ function UserMessageItem({
 }
 
 export function DesktopSessionView({
-  title, execution, lastTurnEnd, paused, streamBroken, messages, messageEditableRefs, sessionEdits, replyError, streaming = null,
+  title, execution, lastTurnEnd, paused, streamBroken, messages, messageEditableRefs, sessionEdits, messageFlags, onMessageFlagsChanged, replyError, streaming = null,
   turnProcess, artifacts, attachments, participants, workspace, onArtifactOpen, onArtifactRetry, onArtifactClose, onArtifactFullscreen, onArtifactWindow,
   approvals = null, clarifications = null, modelQueue = null, pending = [], queue = { state: 'read', occurrences: [], reason: null },
   terminal = null, toolResults = null, sideChats = null, matterRef, sessionId = null, onSideChatChanged, reviews, onReviewsChanged,
@@ -368,6 +388,17 @@ export function DesktopSessionView({
   }, [replyMenuOpen])
   const [replyNote, setReplyNote] = useState('')
   const [feedbackRequestId, setFeedbackRequestId] = useState<string | null>(null)
+  // A2-5 标为重要: projection-driven controls live in session-message-flag.tsx; the projection's
+  // key set is the only truth — controls render only when the store read succeeded and the row
+  // carries a real target ref.
+  const assistantTurn = turnProcess?.turn ?? null
+  const { flagControls, assistantFlagged, userFlagProps, toggleAssistantFlag } = useSessionMessageFlags({
+    messageFlags,
+    messageEditableRefs,
+    assistantTurn,
+    onChanged: onMessageFlagsChanged,
+    onNote: setReplyNote,
+  })
   const previousTurnEnd = useRef(lastTurnEnd)
   useEffect(() => {
     const prev = previousTurnEnd.current
@@ -536,9 +567,10 @@ export function DesktopSessionView({
                 initialRecord={messageEditableRefs?.[index] != null ? (sessionEdits?.find((r) => r.messageRef === messageEditableRefs[index]) ?? null) : null}
                 {...(workspace === undefined ? {} : { workspacePath: workspace.path })}
                 {...(onSideChatChanged === undefined ? {} : { onChanged: onSideChatChanged })}
+                {...userFlagProps(index)}
               />
               : <div className="assistant-message" key={index}>
-                <div className="assistant-heading"><strong>Sage</strong></div>
+                <div className="assistant-heading"><strong>Sage</strong>{index === lastAssistantIndex && assistantFlagged ? <MessageFlagBadge /> : null}</div>
                 <div className="reply-body"><MarkdownText text={message.text} {...(onOpenExternal === undefined ? {} : { onOpenExternal })} /></div>
                 {showCompletedReplyActions && index === lastAssistantIndex
                   ? <>
@@ -617,6 +649,10 @@ export function DesktopSessionView({
                               if (onSuggest !== undefined) onSuggest(dreamCmd, true)
                               setReplyNote('已将该条回复带入 /dream 记忆蒸馏草稿。')
                             }}>提炼为知识卡片</button>
+                            <MessageFlagMenuItem visible={flagControls && assistantTurn !== null} flagged={assistantFlagged} onSelect={() => {
+                              setReplyMenuOpen(false)
+                              toggleAssistantFlag()
+                            }} />
                             <SessionForkMenuItem sessionId={sessionId} turn={index} text={message.text} onNote={setReplyNote} onClose={() => setReplyMenuOpen(false)} />
                           </div>
                           : null}

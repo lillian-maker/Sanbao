@@ -19,7 +19,7 @@ source: human+ai
 ADR-0352 确立四项决定：
 
 - D1：供给时序——新根首启落 pristine → 再写 `organization-policy.json` → 记录 sha256。
-- D2：grant 样例是 `ACTION_AUTHORITY_TABLE` 的超集：59 条 grant 的 operation 在表内，roleRef / actionScope / effectClass / requiresDecision 维度逐项匹配；2 条表外 grant 不被当前表求值。**2026-10-16 修订**：原样例遗漏全部读取 grant（`effectClass: "local-read"` 0 条），已补 19 条；见 [ADR-0358](../../../adr/ADR-0358.md)。**2026-10-19 修订（RD-1）**：`session.resume` 与 `session.stop` 已随 [ADR-0370](../../../adr/ADR-0370.md) 由表外进入表内，表内 29→31、表外 10→8。**2026-10-31 修订（ADR-0428 D5）**：`session.clarification.answer`、`session.plan-mode.switch`、`session.side-chat.{create,send,read,return}`、`session.attachment.{upload,cancel}`、`session.correction.submit`、`session.edits.{save,resend,verify}` 共 12 条进入表内，表内 31→59、表外 8→2，样例总数 58→80。**2026-11-11 修订（G1 删除批）**：`matter.groups.*`、`action-item.*`、`project.*`、`draft.cancel`、`session.correction.submit` 共 13 条 operation 随 Figma 最终版删除，表内 70→57、样例 91→78。**2026-11-12 修订（附件 adopt 路由）**：`attachment.adopt` 随 composer 拖拽/粘贴上传进入表内，表内 57→58、样例 78→79。
+- D2：grant 样例是 `ACTION_AUTHORITY_TABLE` 的超集：59 条 grant 的 operation 在表内，roleRef / actionScope / effectClass / requiresDecision 维度逐项匹配；2 条表外 grant 不被当前表求值。**2026-10-16 修订**：原样例遗漏全部读取 grant（`effectClass: "local-read"` 0 条），已补 19 条；见 [ADR-0358](../../../adr/ADR-0358.md)。**2026-10-19 修订（RD-1）**：`session.resume` 与 `session.stop` 已随 [ADR-0370](../../../adr/ADR-0370.md) 由表外进入表内，表内 29→31、表外 10→8。**2026-10-31 修订（ADR-0428 D5）**：`session.clarification.answer`、`session.plan-mode.switch`、`session.side-chat.{create,send,read,return}`、`session.attachment.{upload,cancel}`、`session.correction.submit`、`session.edits.{save,resend,verify}` 共 12 条进入表内，表内 31→59、表外 8→2，样例总数 58→80。**2026-11-11 修订（G1 删除批）**：`matter.groups.*`、`action-item.*`、`project.*`、`draft.cancel`、`session.correction.submit` 共 13 条 operation 随 Figma 最终版删除，表内 70→57、样例 91→78。**2026-11-12 修订（附件 adopt 路由）**：`attachment.adopt` 随 composer 拖拽/粘贴上传进入表内，表内 57→58、样例 78→79。**2026-11-13 修订（A2-5 标为重要）**：`session.message-flags.{flag,unflag}` 随消息级重要标记进入表内，表内 58→60、样例 79→81。
 - D3：测试边界——本 P0 的供给验证限于四入口（context/select、matter/link、draft.create、session/send）；缺 policy 时具名拒绝 + 零写；不覆盖 offline 时失效（offline=拒绝）或撤销流程（未实现）。
 - D4：文档留痕——样例与 sha256 入 Note；来源/有效期/撤销/测试边界入 ADR。
 
@@ -32,9 +32,9 @@ policy **必须在首启之后**写入新根。首启前预放会导致 bundled 
 
 不是产品缺陷——是既有 profile materialization 的输入契约：root 已有 policy 会改变 provision 路径。
 
-## Grant 样例全量（79 条）
+## Grant 样例全量（81 条）
 
-以下是 policy 样例的 79 条 grant，按 actionScope 分组：60 条非读取 grant（58 条在 `ACTION_AUTHORITY_TABLE` 内、2 条表外）+ 19 条读取 grant。`ACTION_AUTHORITY_TABLE` 含 60 条非读取 grant 中的 58 条 operation；另外 2 条是 `generic-action`、`session.clarification.withdraw`（`session.resume` 与 `session.stop` 已随 [ADR-0370](../../../adr/ADR-0370.md) 进入表内，其余 12 条会话内写操作随 [ADR-0428](../../../adr/ADR-0428.md) 进入表内）。这些表外 grant 是惰性的：`session-core-identity.ts` 在读取 policy 前对未注册 operation 返回 `unavailable`，因此不会求值表外 grant；见 [ADR-0352 D2](../../../adr/ADR-0352.md)。
+以下是 policy 样例的 81 条 grant，按 actionScope 分组：62 条非读取 grant（60 条在 `ACTION_AUTHORITY_TABLE` 内、2 条表外）+ 19 条读取 grant。`ACTION_AUTHORITY_TABLE` 含 62 条非读取 grant 中的 60 条 operation；另外 2 条是 `generic-action`、`session.clarification.withdraw`（`session.resume` 与 `session.stop` 已随 [ADR-0370](../../../adr/ADR-0370.md) 进入表内，其余 12 条会话内写操作随 [ADR-0428](../../../adr/ADR-0428.md) 进入表内）。这些表外 grant 是惰性的：`session-core-identity.ts` 在读取 policy 前对未注册 operation 返回 `unavailable`，因此不会求值表外 grant；见 [ADR-0352 D2](../../../adr/ADR-0352.md)。
 
 ### 1. matter.create（1 条）
 - `create-matter`：external-write，不需 decision
@@ -91,6 +91,9 @@ policy **必须在首启之后**写入新根。首启前预放会导致 bundled 
 
 ### 14. generic action（1 条）
 - `generic-action`：generic-action，external-write，不需 decision
+
+### 15. session.message-flags 家族（2 条）
+- `session.message-flags.{flag,unflag}`：session.message-flags，local-write，全不需 decision
 
 ## 供给样例（2026-10-15 内测用，sha256 待实际写入后记录）
 
@@ -360,6 +363,20 @@ policy **必须在首启之后**写入新根。首启前预放会导致 bundled 
       "roleRef": "role:owner",
       "operation": "session.edits.save",
       "actionScope": "session.edits",
+      "effectClass": "local-write",
+      "requiresDecision": false
+    },
+    {
+      "roleRef": "role:owner",
+      "operation": "session.message-flags.flag",
+      "actionScope": "session.message-flags",
+      "effectClass": "local-write",
+      "requiresDecision": false
+    },
+    {
+      "roleRef": "role:owner",
+      "operation": "session.message-flags.unflag",
+      "actionScope": "session.message-flags",
       "effectClass": "local-write",
       "requiresDecision": false
     },
@@ -702,8 +719,8 @@ policy **必须在首启之后**写入新根。首启前预放会导致 bundled 
 
 - P0 内测可通过手动配置 `organization-policy.json` 跑通 draft/link/adopt/send 链路。
 - 供给时序（首启落 pristine 后写）成为文档化约束，违反会白屏。
-- 79 条 grant 样例可直接复制（仅需改 organizationId / validFrom / expiresAt）；其中 2 条表外 grant 不会被当前授权表求值（`session-core-identity.ts` 在 policy 读取前对未注册 operation 返回 `unavailable`），19 条读取 grant 由 `projection-read-policy.ts` 的 `evaluateGrant` 求值。
-- 测试只覆盖四入口的 provider 接线，**不代表**对 58 条表内 operation 逐项验证。
+- 81 条 grant 样例可直接复制（仅需改 organizationId / validFrom / expiresAt）；其中 2 条表外 grant 不会被当前授权表求值（`session-core-identity.ts` 在 policy 读取前对未注册 operation 返回 `unavailable`），19 条读取 grant 由 `projection-read-policy.ts` 的 `evaluateGrant` 求值。
+- 测试只覆盖四入口的 provider 接线，**不代表**对 60 条表内 operation 逐项验证。
 - **已闭合（2026-10-16）**：四入口的 fresh-root 行为验证见 [ADR-0353](../../../adr/ADR-0353.md) 与 [ADR-0357](../../../adr/ADR-0357.md)；env-gate 已撤除，spec 进默认 suite。offline 策略与撤销流程仍留待 WT-02D。
 
 ## Remaining

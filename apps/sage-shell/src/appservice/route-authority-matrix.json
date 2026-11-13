@@ -2,7 +2,7 @@
  "schemaVersion": 1,
  "sourceCommit": "eeff8967190815c7b5018f7d11b748818d487d37",
  "denominator": {
-  "expected": 80,
+  "expected": 81,
   "sourcePath": "apps/sage-shell/src/appservice/route-skeleton.ts",
   "constantPattern": "^const SAGE_.*_PATH"
  },
@@ -1281,6 +1281,37 @@
    ],
    "persistence": "run-local edit versions plus host resend",
    "runtimeLevel": "L3/L4 mixed local and host seam behind protected admission; authority remains unavailable-first",
+   "runCommand": {
+    "required": false,
+    "actual": false
+   },
+   "protectedAdmission": {
+    "required": true,
+    "actual": true
+   },
+   "unsupportedOperations": [],
+   "currentAuthority": {
+    "status": "compliant",
+    "mode": "protected-effect-admission-unavailable-first"
+   }
+  },
+  {
+   "sourceConstant": "SAGE_SESSION_MESSAGE_FLAGS_PATH",
+   "path": "/.sage/session/message-flags",
+   "method": "POST",
+   "classification": "protected-effect",
+   "policyProfile": "business-command",
+   "operations": [
+    "flag",
+    "unflag"
+   ],
+   "callerBinding": "CB1",
+   "activeContext": "main-owned generation-bound active session context plus caller message flag candidate; kind and ref are data, not authority",
+   "providers": [
+    "sessionMessageFlagSet"
+   ],
+   "persistence": "run-local per-matter message flag store",
+   "runtimeLevel": "L3 local store seam behind protected admission; authority remains unavailable-first",
    "runCommand": {
     "required": false,
     "actual": false

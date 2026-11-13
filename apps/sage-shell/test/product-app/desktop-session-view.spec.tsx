@@ -471,3 +471,71 @@ describe('P1-T22 TerminalSection keeps a stable hook order across terminal-state
     renderTerminal(read, noSession)
   })
 })
+
+describe('A2-5 标为重要 message flags', () => {
+  const flagFetch = () => {
+    const calls: Array<{ url: string, body: unknown }> = []
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: { body?: string }) => {
+      calls.push({ url, body: init?.body === undefined ? null : JSON.parse(init.body) })
+      return Response.json({ state: 'flagged', flags: ['u:req-1', 'a:2'] })
+    }))
+    return calls
+  }
+
+  it('renders the user-row toggle only when the flag projection read and a messageRef exist', async () => {
+    const calls = flagFetch()
+    const node = renderSession({
+      execution: 'idle', lastTurnEnd: 'completed',
+      messageEditableRefs: ['req-1', null],
+      messageFlags: [],
+    })
+    const toggle = node.querySelector('button[data-message-flag="off"]')
+    expect(toggle?.textContent).toBe('标为重要')
+    expect(node.querySelector('.message-flag-badge')).toBeNull()
+    await act(async () => { (toggle as HTMLButtonElement).click() })
+    expect(calls).toEqual([{ url: '/.sage/session/message-flags', body: { action: 'flag', kind: 'user-message', ref: 'req-1' } }])
+  })
+
+  it('shows the important badge from the projection and hides controls when the store is unread', () => {
+    const flagged = renderSession({
+      execution: 'idle', lastTurnEnd: 'completed',
+      messageEditableRefs: ['req-1', null],
+      messageFlags: ['u:req-1'],
+    })
+    expect(flagged.querySelector('.message-flag-badge')?.textContent).toBe('重要')
+    expect(flagged.querySelector('button[data-message-flag="on"]')?.textContent).toBe('取消重要')
+
+    const unread = renderSession({ execution: 'idle', lastTurnEnd: 'completed', messageEditableRefs: ['req-1', null] })
+    expect(unread.querySelector('button[data-message-flag]')).toBeNull()
+    expect(unread.querySelector('.message-flag-badge')).toBeNull()
+  })
+
+  it('offers 标为重要 in the reply overflow menu keyed by the producing turn', async () => {
+    const calls = flagFetch()
+    const node = renderSession({
+      execution: 'idle', lastTurnEnd: 'completed',
+      turnProcess: { turn: 2, durationMs: 1000, endedAt: null, iterations: 3, retries: null, fileWrites: [] },
+      messageFlags: [],
+    })
+    const more = node.querySelector('button[aria-label="更多回复操作"]') as HTMLButtonElement
+    await act(async () => { more.click() })
+    const item = Array.from(node.querySelectorAll('[role="menuitem"]')).find((el) => el.textContent === '标为重要') as HTMLButtonElement
+    expect(item).toBeDefined()
+    await act(async () => { item.click() })
+    expect(calls).toEqual([{ url: '/.sage/session/message-flags', body: { action: 'flag', kind: 'assistant-reply', ref: '2' } }])
+  })
+
+  it('badges a flagged assistant reply and toggles to 取消标为重要', async () => {
+    flagFetch()
+    const node = renderSession({
+      execution: 'idle', lastTurnEnd: 'completed',
+      turnProcess: { turn: 2, durationMs: 1000, endedAt: null, iterations: 3, retries: null, fileWrites: [] },
+      messageFlags: ['a:2'],
+    })
+    expect(node.querySelector('.assistant-heading .message-flag-badge')?.textContent).toBe('重要')
+    const more = node.querySelector('button[aria-label="更多回复操作"]') as HTMLButtonElement
+    await act(async () => { more.click() })
+    const item = Array.from(node.querySelectorAll('[role="menuitem"]')).find((el) => el.textContent === '取消标为重要') as HTMLButtonElement
+    expect(item).toBeDefined()
+  })
+})

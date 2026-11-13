@@ -25,6 +25,7 @@ describe('action authority table (WT-02D.2A)', () => {
       'session.side-chat.create', 'session.side-chat.send', 'session.side-chat.read', 'session.side-chat.return',
       'session.attachment.upload', 'session.attachment.cancel',
       'session.edits.save', 'session.edits.resend', 'session.edits.verify',
+      'session.message-flags.flag', 'session.message-flags.unflag',
       'session.prepare',
       'session.approval.answer', 'session.approval.withdraw',
       'session.pending.edit', 'session.pending.remove',

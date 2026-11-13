@@ -156,4 +156,6 @@ DSH 模式：SessionEventLike 窗口 → NodeAssembler → 业务 Definition 按
 - 「标为重要」本轮排：消息级 flag 投影+存储+UI。
 
 ### 最终实施顺序
-~~C1 composer 单卡片~~ ✅ → ~~S1 右栏 6 标签~~ ✅ → ~~S2 侧栏交互~~ ✅（S2-1/3/4/5/9/10 余项见表）→ ~~A1 会话装配层 v1~~ ✅（[Note](../notes/implemented/surface/2026-11-13-session-process-assembly.md)）→ **A2 投影族第一批** ✅（回合边界 turn 戳端到端 + 回合级 ProcessGroup、来源=已验证 link 字段折叠、尾栏成果/资料真实计数、开工卡工作区真实值；见 [Note](../notes/implemented/surface/2026-11-13-session-projection-turn-sources.md)）→ A2 剩余：kickoff 四段规划卡（需 kickoff-prepare 计划投影）、follow-up 建议（需 reply.actions 投影）、「标为重要」（消息级 flag 存储+写路由+准入+投影，独立批次）→ 打包验证。
+~~C1 composer 单卡片~~ ✅ → ~~S1 右栏 6 标签~~ ✅ → ~~S2 侧栏交互~~ ✅（S2-1/3/4/5/9/10 余项见表）→ ~~A1 会话装配层 v1~~ ✅（[Note](../notes/implemented/surface/2026-11-13-session-process-assembly.md)）→ **A2 投影族第一批** ✅（回合边界 turn 戳端到端 + 回合级 ProcessGroup、来源=已验证 link 字段折叠、尾栏成果/资料真实计数、开工卡工作区真实值；见 [Note](../notes/implemented/surface/2026-11-13-session-projection-turn-sources.md)）→ **A2 投影族第二批** ✅（「标为重要」端到端：message-flags 存储+`/.sage/session/message-flags` 写路由+protected-effect 准入+`sessionMessageFlags` 投影+用户行/回复菜单 UI；kickoff 四段裁决=无计划投影源记 deviation、follow-up 建议裁决=无 reply.actions 源记 deviation；见 [Note](../notes/implemented/surface/2026-11-13-session-message-flags.md)）→ 打包验证。
+
+A2 收口状态：投影族能力面已全部裁决——已实现项（回合边界/来源/尾栏计数/开工卡工作区/标为重要）均有真实投影与写路径；deviation 项（kickoff 四段计划卡、follow-up 建议 chips）各自需要生成侧投影立项（kickoff-prepare 计划生成、reply 级建议投影），在真实源落地前对应区块保持缺席。

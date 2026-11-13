@@ -2207,6 +2207,19 @@ export interface SessionEditsStatus {
   readonly at: string | null
 }
 
+/** A2-5: the matter's flagged message keys (`u:{requestId}` / `a:{turn}`), read for the
+ *  active session scope. `read` means the local store answered — never a synthesized empty. */
+export interface SessionMessageFlagsStatus {
+  readonly state: 'read'
+  readonly flags: readonly string[]
+  readonly code: string | null
+  readonly at: string | null
+}
+
+export type SessionMessageFlagOutcome =
+  | { readonly state: 'flagged' | 'unflagged' | 'unchanged', readonly flags: readonly string[] }
+  | { readonly state: 'refused', readonly code: string }
+
 export type SessionEditSaveOutcome =
   | { readonly state: 'saved', readonly record: SessionEditRecordView }
   | { readonly state: 'refused', readonly code: string }
@@ -3027,6 +3040,8 @@ export interface SageServiceState {
   readonly sessionAnchors: SessionAnchorsStatus
   /** Ticket 036: the sent-message edit versions + their submission states. */
   readonly sessionEdits: SessionEditsStatus
+  /** A2-5: the matter's flagged message keys for the reply-menu 「标为重要」 annotation. */
+  readonly sessionMessageFlags: SessionMessageFlagsStatus
   /** Ticket 038: the read-only skill/plugin selectors + this request's carried references. */
   readonly inputSelections: InputSelectionsStatus
   /** Ticket 039: the plan/goal mode projection (logged state + queued selection). */
@@ -3250,6 +3265,8 @@ export interface ServiceProviders {
   readonly sessionEditsSave: (request: { readonly action: 'save', readonly messageRef: string, readonly text: string }) => Promise<Response>
   readonly sessionEditsResend: (request: { readonly action: 'resend', readonly editId: string, readonly workspaceRoot?: string }) => Promise<Response>
   readonly sessionEditsVerify: (request: { readonly action: 'verify', readonly editId: string }) => Promise<Response>
+  /** A2-5: flag / unflag one transcript message for the active matter (local annotation store). */
+  readonly sessionMessageFlagSet: (request: { readonly action: 'flag' | 'unflag', readonly kind: 'user-message' | 'assistant-reply', readonly ref: string }) => Promise<Response>
   /** Ticket 039: switch the plan/goal mode (one named request; state rides the poll; no default write). */
   readonly sessionPlanModeSwitch: (request: { readonly active: boolean }) => Promise<Response>
   /** Ticket 048: submit one feedback (text + structured diagnostics only) / verify one receipt. */

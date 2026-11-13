@@ -188,6 +188,22 @@ const thirdBatchCases = [
     payload: { requestId: 'approval-2' },
     envelope: 'refused',
   },
+  {
+    path: '/.sage/session/message-flags',
+    body: { action: 'flag', kind: 'user-message', ref: 'req-1' },
+    operation: 'session.message-flags.flag',
+    candidate: { kind: 'active-session' },
+    payload: { kind: 'user-message', ref: 'req-1' },
+    envelope: 'refused',
+  },
+  {
+    path: '/.sage/session/message-flags',
+    body: { action: 'unflag', kind: 'assistant-reply', ref: '3' },
+    operation: 'session.message-flags.unflag',
+    candidate: { kind: 'active-session' },
+    payload: { kind: 'assistant-reply', ref: '3' },
+    envelope: 'refused',
+  },
 ] as const
 
 const attachmentUploadCase = {
@@ -226,6 +242,7 @@ function rawSessionEffectSpies() {
     sessionEditsSave: vi.fn(() => ({ state: 'refused' as const, code: 'raw-provider-called' })),
     sessionEditsResend: vi.fn(async () => ({ state: 'refused' as const, code: 'raw-provider-called' })),
     sessionEditsVerify: vi.fn(async () => ({ state: 'refused' as const, code: 'raw-provider-called' })),
+    sessionMessageFlagSet: vi.fn(async () => ({ state: 'refused' as const, code: 'raw-provider-called' })),
     sessionPlanModeSwitch: vi.fn(async () => ({ state: 'refused' as const, code: 'raw-provider-called' })),
     sessionApprovalAnswer: vi.fn(async () => ({ state: 'refused' as const, code: 'raw-provider-called' })),
     sessionApprovalWithdraw: vi.fn(async () => ({ state: 'refused' as const, code: 'raw-provider-called' })),

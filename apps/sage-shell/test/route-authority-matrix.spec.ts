@@ -37,24 +37,24 @@ interface RouteAuthorityMatrix {
 const matrix = JSON.parse(readFileSync(new URL('../src/appservice/route-authority-matrix.json', import.meta.url), 'utf8')) as RouteAuthorityMatrix
 
 describe('route authority truth matrix', () => {
-  it('pins the full 80-path denominator (89 method records) and five policy classes', () => {
+  it('pins the full 81-path denominator (90 method records) and five policy classes', () => {
     expect(matrix.schemaVersion).toBe(1)
     expect(matrix.sourceCommit).toBe('eeff8967190815c7b5018f7d11b748818d487d37')
     expect(matrix.denominator).toEqual({
-      expected: 80,
+      expected: 81,
       sourcePath: 'apps/sage-shell/src/appservice/route-skeleton.ts',
       constantPattern: '^const SAGE_.*_PATH',
     })
-    // 80 unique paths, 89 method records: nine local-system routes each carry GET and POST
+    // 81 unique paths, 90 method records: nine local-system routes each carry GET and POST
     // (settings, experts, teams, memory, reviews, knowledge/graph, inbox/channels,
     // inbox/messages, billing).
-    expect(matrix.routes).toHaveLength(89)
-    expect(new Set(matrix.routes.map((route) => route.path)).size).toBe(80)
-    expect(new Set(matrix.routes.map((route) => route.sourceConstant)).size).toBe(80)
+    expect(matrix.routes).toHaveLength(90)
+    expect(new Set(matrix.routes.map((route) => route.path)).size).toBe(81)
+    expect(new Set(matrix.routes.map((route) => route.sourceConstant)).size).toBe(81)
     expect(Object.fromEntries(['read-only', 'local-preference', 'local-system', 'protected-effect', 'unsupported'].map((classification) => [
       classification,
       matrix.routes.filter((route) => route.classification === classification).length,
-    ]))).toEqual({ 'read-only': 15, 'local-preference': 0, 'local-system': 30, 'protected-effect': 44, unsupported: 0 })
+    ]))).toEqual({ 'read-only': 15, 'local-preference': 0, 'local-system': 30, 'protected-effect': 45, unsupported: 0 })
   })
 
   it('records every authority dimension instead of treating route presence as authority', () => {
@@ -91,7 +91,7 @@ describe('route authority truth matrix', () => {
     ])
   })
 
-  it('records two runCommand routes, thirty-six admitted protected routes (including two conversion-precheck routes), one source-read-admitted route, one context selection route, and 5 remaining bypasses', () => {
+  it('records two runCommand routes, thirty-seven admitted protected routes (including two conversion-precheck routes), one source-read-admitted route, one context selection route, and 5 remaining bypasses', () => {
     const protectedRoutes = matrix.routes.filter((route) => route.classification === 'protected-effect')
     const throughRunCommand = protectedRoutes.filter((route) => route.runCommand.actual)
     const throughProtectedAdmission = protectedRoutes.filter((route) => route.protectedAdmission?.actual === true)
@@ -128,6 +128,7 @@ describe('route authority truth matrix', () => {
       '/.sage/session/approval-withdraw',
       '/.sage/session/clarification-answer',
       '/.sage/session/edits',
+      '/.sage/session/message-flags',
       '/.sage/session/pending',
       '/.sage/session/plan-mode',
       '/.sage/session/queue',

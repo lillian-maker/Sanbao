@@ -257,6 +257,7 @@ describe('matter projection slot (WT-02D.1)', () => {
       'sessionEditsVerify',
       'sessionHistoryDetail',
       'sessionHistoryList',
+      'sessionMessageFlagSet',
       'sessionPlanModeSwitch',
       'sessionStream',
       'settingsRead',

@@ -568,6 +568,8 @@ export function DesktopPage({
               paused={session.paused} streamBroken={session.streamBroken} messages={session.messages}
               {...(session.messageEditableRefs === undefined ? {} : { messageEditableRefs: session.messageEditableRefs })}
               {...(session.sessionEdits === undefined ? {} : { sessionEdits: session.sessionEdits })}
+              {...(session.messageFlags === undefined ? {} : { messageFlags: session.messageFlags })}
+              onMessageFlagsChanged={() => refreshNow()}
               {...(session.replyError === undefined ? {} : { replyError: session.replyError })}
               streaming={streamingText}
               turnProcess={session.turnProcess}
