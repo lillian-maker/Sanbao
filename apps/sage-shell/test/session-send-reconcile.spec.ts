@@ -8,6 +8,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { createSessionSendReconcile } from '../src/main/session-send-reconcile.js'
 import { createSessionTurnClose } from '../src/main/session-turn-close.js'
+import { createSessionControlCloseRecorder } from '../src/main/session-control-close.js'
 import { createSessionPromptAttemptStore } from '../src/main/session-prompt-attempt-store.js'
 import { createUnavailableFirstService } from '../src/appservice/composition.js'
 import { handleSageServiceRequest } from '../src/appservice/route-skeleton.js'
@@ -123,7 +124,7 @@ function readPage(throughSeq: number) {
 function harness(
   paths: ReturnType<typeof resolveSagePaths>,
   fold: Fold,
-  overrides?: { readonly close?: ReturnType<typeof createSessionTurnClose> },
+  overrides?: { readonly close?: ReturnType<typeof createSessionTurnClose>, readonly processStartedAt?: string },
 ) {
   const attempts = createSessionPromptAttemptStore({ sagePaths: paths })
   cleanups.push(() => attempts.close())
@@ -135,7 +136,13 @@ function harness(
       readPersistedTurnEnd: async () => true,
     })
   const readChannel = vi.fn(async (): Promise<Fold> => fold)
-  const reconcile = createSessionSendReconcile({ attempts, readChannel, close })
+  const reconcile = createSessionSendReconcile({
+    attempts,
+    readChannel,
+    close,
+    closeOrphanUnknown: createSessionControlCloseRecorder({ attempts, now: () => '2026-10-12T00:00:01.000Z' }),
+    ...(overrides?.processStartedAt === undefined ? {} : { processStartedAt: overrides.processStartedAt }),
+  })
   return { attempts, close, readChannel, reconcile }
 }
 
@@ -220,6 +227,48 @@ describe('the send-path reconcile fallback (ADR-0293 alternative C)', () => {
     const { root, home } = await temporaryRoot('stale-edge')
     const { paths, store } = await seededWithActiveAttempt(root, home)
     const { reconcile } = harness(paths, { state: 'read', execution: 'idle', lastTurnEnd: 'completed', lastTurnEndEdge: '9:completed' })
+    const before = eventCount(store)
+
+    await reconcile({ matterRef: MATTER_ID })
+
+    expect(eventCount(store)).toBe(before)
+    expect(projectBusinessMatter(loadedMatter(store)).activeAttemptId).toBe('attempt:sage.reconcile-1')
+  })
+
+  it('fails a pre-boot orphan attempt the fold cannot close (TODO-D01 crash window)', async () => {
+    // The seeded attempt started 2026-10-10T10:02:00Z; this "process" began 2026-10-12 — the
+    // dispatch outcome died with the previous process before any session event persisted.
+    // The fold still shows the baseline edge, so the turn-close runner refuses; the orphan
+    // adjudication must close the attempt as failed so the next send is not locked out.
+    const { root, home } = await temporaryRoot('pre-boot-orphan')
+    const { paths, store } = await seededWithActiveAttempt(root, home)
+    const { reconcile } = harness(
+      paths,
+      { state: 'read', execution: 'idle', lastTurnEnd: 'completed', lastTurnEndEdge: '9:completed' },
+      { processStartedAt: '2026-10-12T00:00:00.000Z' },
+    )
+
+    await reconcile({ matterRef: MATTER_ID })
+
+    const matter = loadedMatter(store)
+    const projection = projectBusinessMatter(matter)
+    expect(projection.activeAttemptId).toBeUndefined()
+    expect(projection.attempts.map((attempt) => attempt.status)).toEqual(['failed'])
+    const last = matter.events.at(-1)
+    expect(last?.type).toBe('attempt-failed')
+    expect(last !== undefined && 'reason' in last && typeof last.reason === 'string' && last.reason.includes('进程终止')).toBe(true)
+  })
+
+  it('keeps a same-boot attempt open when the fold edge is stale', async () => {
+    // Same stale-edge fold, but the attempt began AFTER this process started — its dispatch
+    // may still be live, so the orphan adjudication must not fire.
+    const { root, home } = await temporaryRoot('same-boot-stale')
+    const { paths, store } = await seededWithActiveAttempt(root, home)
+    const { reconcile } = harness(
+      paths,
+      { state: 'read', execution: 'idle', lastTurnEnd: 'completed', lastTurnEndEdge: '9:completed' },
+      { processStartedAt: '2026-10-10T10:01:00.000Z' },
+    )
     const before = eventCount(store)
 
     await reconcile({ matterRef: MATTER_ID })

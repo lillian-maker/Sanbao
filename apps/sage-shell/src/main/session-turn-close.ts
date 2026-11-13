@@ -178,24 +178,31 @@ async function hasMatchingTurn(
 }
 
 export function createSessionTurnClose(options: SessionTurnCloseOptions): SessionTurnClose {
+  const debug = process.env.SAGE_TURN_CLOSE_DEBUG === '1'
+    ? (matterRef: string, gate: string, detail: string) => {
+      console.error(`[turn-close] ${gate} matter=${matterRef} ${detail}`)
+    }
+    : () => undefined
   return async ({ matterRef, endKind, edge }) => {
-    if (!SUCCESS_KINDS.has(endKind) && !FAILURE_KINDS.has(endKind)) return false
-    if (options.readDurablePage === undefined || options.readPersistedTurnEnd === undefined) return false
+    if (!SUCCESS_KINDS.has(endKind) && !FAILURE_KINDS.has(endKind)) { debug(matterRef, 'kind', endKind); return false }
+    if (options.readDurablePage === undefined || options.readPersistedTurnEnd === undefined) { debug(matterRef, 'ports', 'missing'); return false }
     const suffix = `:${endKind}`
-    if (!edge.endsWith(suffix)) return false
+    if (!edge.endsWith(suffix)) { debug(matterRef, 'edge-suffix', edge); return false }
     const endSeq = turnOf(Number(edge.slice(0, -suffix.length)))
-    if (endSeq === undefined || String(endSeq) !== edge.slice(0, -suffix.length)) return false
+    if (endSeq === undefined || String(endSeq) !== edge.slice(0, -suffix.length)) { debug(matterRef, 'edge-seq', edge); return false }
 
     const readMatter = options.attempts.readMatter(matterRef)
-    if (readMatter === undefined || 'denied' in readMatter) return false
+    if (readMatter === undefined || 'denied' in readMatter) { debug(matterRef, 'matter-read', String(readMatter === undefined ? 'undefined' : 'denied')); return false }
     let attemptId: string | undefined
     let reviewRequired = false
     let edgeIsNew = false
+    let baselineEdge: string | null | undefined
     try {
       const projection = projectBusinessMatter(readMatter.matter)
       attemptId = projection.activeAttemptId
       const attempt = projection.attempts.find((item) => item.attemptId === attemptId)
       const baseline = attempt?.observedTurnEndEdge
+      baselineEdge = baseline
       const baselineSeq = baseline === null || baseline === undefined ? -1 : Number(baseline.split(':', 1)[0])
       edgeIsNew = attempt !== undefined
         && baseline !== undefined
@@ -204,20 +211,25 @@ export function createSessionTurnClose(options: SessionTurnCloseOptions): Sessio
       const revision = projection.revisions.find((item) => item.revisionId === projection.currentRevisionId)
       reviewRequired = revision !== undefined && (attempt?.actionScopes ?? []).some((scope) =>
         revision.actionPolicies.some((policy) => policy.actionScope === scope && policy.requiresDecision === true))
-    } catch {
+    } catch (error) {
+      debug(matterRef, 'projection', error instanceof Error ? error.message : String(error))
       return false
     }
-    if (attemptId === undefined || !edgeIsNew) return false
-    if (SUCCESS_KINDS.has(endKind) && reviewRequired) return false
+    if (attemptId === undefined || !edgeIsNew) {
+      debug(matterRef, 'attempt-edge', `attempt=${String(attemptId)} edge=${edge} baseline=${String(baselineEdge)}`)
+      return false
+    }
+    if (SUCCESS_KINDS.has(endKind) && reviewRequired) { debug(matterRef, 'review-required', endKind); return false }
 
     try {
       const sessionId = await hasMatchingTurn(options.readDurablePage, matterRef, endSeq, endKind, attemptId)
-      if (sessionId === undefined) return false
+      if (sessionId === undefined) { debug(matterRef, 'matching-turn', `endSeq=${endSeq} kind=${endKind} attempt=${attemptId}`); return false }
       // Crash-interrupted turns synthesize turn/end in memory (cold-read.ts:16) and never write it to disk.
       if (endKind !== 'interrupted') {
-        if (!await options.readPersistedTurnEnd({ matterRef, sessionId, endSeq, endKind })) return false
+        if (!await options.readPersistedTurnEnd({ matterRef, sessionId, endSeq, endKind })) { debug(matterRef, 'persisted-end', `seq=${endSeq} kind=${endKind}`); return false }
       }
-    } catch {
+    } catch (error) {
+      debug(matterRef, 'evidence-read', error instanceof Error ? error.message : String(error))
       return false
     }
 
@@ -238,7 +250,8 @@ export function createSessionTurnClose(options: SessionTurnCloseOptions): Sessio
             reason: `回合终态：${endKind}`,
             impact: '本次回合未完成；同一事项的再次发送需先重新确认修订。',
           })
-    } catch {
+    } catch (error) {
+      debug(matterRef, 'domain-transition', error instanceof Error ? error.message : String(error))
       return false
     }
 
@@ -250,7 +263,7 @@ export function createSessionTurnClose(options: SessionTurnCloseOptions): Sessio
       occurredAt: event.occurredAt,
       payloadBytes: event.payloadBytes.slice(),
     }))
-    if (events.length === 0) return false
+    if (events.length === 0) { debug(matterRef, 'no-events', attemptId); return false }
 
     try {
       const appended = options.attempts.appendRevision({
@@ -259,8 +272,10 @@ export function createSessionTurnClose(options: SessionTurnCloseOptions): Sessio
         appendId: `turn-close:${attemptId}:${endKind}`,
         events,
       })
+      if (appended.kind !== 'appended' && appended.kind !== 'replayed') debug(matterRef, 'append', appended.kind)
       return appended.kind === 'appended' || appended.kind === 'replayed'
-    } catch {
+    } catch (error) {
+      debug(matterRef, 'append-throw', error instanceof Error ? error.message : String(error))
       return false
     }
   }

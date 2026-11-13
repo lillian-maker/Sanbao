@@ -23,7 +23,15 @@ import type { SessionPromptAttemptStorePort } from './session-prompt-attempt-sto
 
 export type SessionControlCloseOutcome =
   | { readonly state: 'succeeded' }
-  | { readonly state: 'failed', readonly code: string }
+  | {
+      readonly state: 'failed'
+      readonly code: string
+      /** Audit-trail overrides for callers whose attempt is not a control operation (the
+       *  send-path reconcile's process-restart orphan). Defaults keep the control wording. */
+      readonly source?: 'runtime' | 'tool' | 'profile-generation' | 'execution-snapshot-changed' | 'other'
+      readonly reason?: string
+      readonly impact?: string
+    }
 
 export type SessionControlCloseRecorder = (request: {
   readonly matterRef: string
@@ -54,9 +62,9 @@ export function createSessionControlCloseRecorder(
             eventId: `attempt-failed:${attemptId}`,
             occurredAt,
             attemptId,
-            source: 'other',
-            reason: `控制操作被拒：${outcome.code}`,
-            impact: '本次控制操作未生效；事项状态未变更。',
+            source: outcome.source ?? 'other',
+            reason: outcome.reason ?? `控制操作被拒：${outcome.code}`,
+            impact: outcome.impact ?? '本次控制操作未生效；事项状态未变更。',
           })
       const events = encodeBusinessMatterEvents(next).slice(readMatter.matter.events.length).map((event) => ({
         matterId: event.matterId,

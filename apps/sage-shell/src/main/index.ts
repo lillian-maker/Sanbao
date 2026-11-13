@@ -264,6 +264,9 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     readChannel: (matterRef: string) => sessionChannel.read({ matterRef }),
     close: sessionTurnClose,
     closeOrphanUnknown: createSessionControlCloseRecorder({ attempts: sessionPromptAttempts, now: () => new Date().toISOString() }),
+    // Captured once at wiring (bootstrap): any attempt older than this predates the process
+    // and cannot have a live dispatch — TODO-D01 crash-window orphan adjudication.
+    processStartedAt: new Date().toISOString(),
   })
   app.on('will-quit', () => { matterRehydrate.close(); matterCustody.close(); sessionPromptAttempts.close(); revisionDigestStore?.close() })
 
