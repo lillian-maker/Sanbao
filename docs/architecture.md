@@ -14,17 +14,16 @@
 | Sage 内测打包 | `packaging-sage/` | 只消费显式 production runtime 与 first-run profile template，固定 `com.lute.sage` / `0.1.0` / arm64；本机自签、未公证、仅内测，与 legacy `packaging/` 分家，见 [ADR-0271](adr/ADR-0271.md) |
 | Sanbao 承载面来源 | `vendor/sanbao-prototype/` | 收纳副本（含 `.git`；pin 见 `vendor/sanbao-prototype.pin`：HEAD、catalog/ledger/_site 摘要）；`sanbao-surface-root.ts` 与 crawl 的默认解析在 env 覆盖之后优先本目录，兄弟快照仓仅为历史回退（[ADR-0272](adr/ADR-0272.md)） |
 | 出海技能创作源 | `~/project/81-Skills/`（**仓库外**） | 81 个中文名原文，经 `dsh-overseas-skills/scripts/import-81skills.mjs` 转换后安装进 `~/.dsh/skills/`。2026-09-11 迁出仓库，与同包其余 3 个 importer（accio / marketing / fullstack）的「源在仓库外」设计一致 |
-| 门禁 | `scripts/gate.mjs` | 同一 runner、两个显式 scope：默认产品命令使用 `sage` allowlist；历史平台、旧插件与发布链使用 `legacy` 全量注册表。退出码即契约（[ADR-0014](adr/ADR-0014.md)、[ADR-0160](adr/ADR-0160.md)） |
+| 门禁 | `scripts/gate.mjs` | 单一 Sage scope：注册表只含 `SAGE_CHECK_NAMES` allowlist，legacy scope 已随 Tier E 退役（`--scope legacy` 判未知 scope）。退出码即契约（[ADR-0014](adr/ADR-0014.md)、[ADR-0160](adr/ADR-0160.md)） |
 
 **归档出工作树的资产不在仓库内**：按 [ADR-0013](adr/ADR-0013.md) 的「归档出工作树」档，根层游离件（旧 bundle、预览 HTML 群、已完成的补丁项目等）移至 `~/project/_archive/Magpie-Horch-<日期>/`，**该目录内的 `README.md` 是归档索引**（逐项列来源与去向）；仓库内不再保留副本，回溯时去那里找。刻意**未**归档的两项也记在该索引里：`dsh-rootoutlet-heal/`（白屏手册 §6.1 的运行时回滚基线）与 `.dsh-types/`（ADR-0017 的生成物）。
 
-门禁契约分为两个不互相冒充的射程：
+门禁射程只有 Sage 一个 scope（legacy 全量注册表已随 Tier E 退役删除）：
 
-- `pnpm run gate` / `pnpm run gate:full`：Sage BASE。固定 allowlist 覆盖 runner 自检、Node 解释器、pin、Sage Shell `typecheck → build → test`、三类 Sage 边界、60-route authority、Sanbao 206 逐行矩阵、动态仓根与 legacy packaging 路径卫生、候选资产一致性、gitignore、ADR、文档链接和服务消费对账。它不运行 live profile、旧插件、JEV、历史 UI、真实签名/DMG、object store 或 `repo-attest`。
-- `pnpm run gate:legacy` / `pnpm run gate:legacy:full`：历史全量注册表。只在任务明确进入旧平台或发布链时运行；通过不代表 Sage.app 已完成 DMG、签名、公证或发布。
-- `pnpm run gate:list` 与 `pnpm run gate:legacy:list` 分别列出两套真实射程；JSON 报告携带 `scope`，不得混用证据。
+- `pnpm run gate` / `pnpm run gate:full`：Sage BASE。固定 allowlist 覆盖 runner 自检、Node 解释器、pin、Sage Shell `typecheck → build → test`、三类 Sage 边界、81-route authority、Sanbao 206 逐行矩阵、动态仓根与 packaging 路径卫生、候选资产一致性、gitignore、ADR、文档链接、服务消费对账、expert registry/bundles 与 Figma 壳层对齐。它不运行 live profile、旧插件、JEV、历史 UI、真实签名/DMG、object store 或 `repo-attest`。
+- `pnpm run gate:list` 列出真实射程；JSON 报告携带 `scope`（恒为 `sage`）。
 
-下表是共享注册表中的契约说明；是否进入默认 Sage 射程以 `pnpm run gate:list` 为准，其余由显式 legacy scope 承担：
+下表是注册表中的契约说明；以 `pnpm run gate:list` 为准：
 
 | 校验项 | 阻塞 | 依据 |
 | --- | --- | --- |
@@ -33,7 +32,7 @@
 | `sage-shell-pin` | 是 | 产品壳（`apps/sage-shell/`）的版本与治理事实：壳 devDeps 与 seed deps 两侧的 `@deepseek-ai/*` 都必须非空、精确、同名包同版本；Electron pin、帧协议、治理字段和测试 fixture 必须保持可核验（[ADR-0139](adr/ADR-0139.md)） |
 | `sage-product-boundary` | 是 | Sage renderer 只消费固定 `/.sage/*` 合同；Capability Adapter 是唯一允许访问 host connection 的产品接缝（[ADR-0159](adr/ADR-0159.md)） |
 | `sage-data-isolation` | 是 | Sage 资料根、Electron 数据目录、host `DSH_HOME` 与 active profile generation 必须与旧 DSH 数据隔离，真实旧资料不得被原地改写（[ADR-0159](adr/ADR-0159.md)） |
-| `sage-route-authority` | 是 | 60 条 `/.sage/*` route 与 checked-in authority matrix 对钉；method/classification/provider/准入 source fact 和 mutation 负控共同防止 read/effect 或 local-system route 协调漂移（[ADR-0270](adr/ADR-0270.md)） |
+| `sage-route-authority` | 是 | 81 条 `/.sage/*` route 与 checked-in authority matrix 对钉；method/classification/provider/准入 source fact 和 mutation 负控共同防止 read/effect 或 local-system route 协调漂移（[ADR-0270](adr/ADR-0270.md)） |
 | `sage-sanbao-state-matrix` | 是 | Sanbao pin 下 59 组/206 状态逐行校验 UI、Application Service、Host、Electron、视觉五维；Pages、prototype observation、fixture、ignored candidate 与 DMG 都不能把行伪升为 integrated（[ADR-0269](adr/ADR-0269.md)） |
 | `gitignore-whitelist` | 是 | 白名单条目必须指向真实路径，禁止幽灵条目（ADR-0013） |
 | `adr-index` | 是 | ADR 编号连续、索引与文件一致（ADR-0015） |
@@ -51,7 +50,7 @@
 
 退出码：`0` 当前 scope 全部通过 · `1` 当前 scope 存在失败校验 · `2` 用法错误。`--list` 只输出当前 scope 的校验项名称。
 跳过（skip）是**第三态**：日常模式下不改变退出码，但汇总行会独立成句地点名「未核对 N 项（不是通过）」；
-**Sage 发布前那一次运行**用 `pnpm run gate:strict`（= Sage full + `--require-no-skip`），skip 计为非零退出（P-17 / ADR-0148）；历史平台对应 `pnpm run gate:legacy:strict`。
+**Sage 发布前那一次运行**用 `pnpm run gate:strict`（= Sage full + `--require-no-skip`），skip 计为非零退出（P-17 / ADR-0148）。
 
 ## 1. DSH 基座事实（Sage 产品线 2026-10-02 起 = deepseek-harness 0.2.0-rc.2（seed/壳 devDeps 同版，[ADR-0192](adr/ADR-0192.md)）；legacy 发行线 LUTE 2.5.0 = DSH 2.0.10 / runtime 0.1.5-rc.2；生产机现状**未核实**）
 

@@ -279,7 +279,7 @@ test('CR-SB-001 & Track B end-to-end mount smoke: AGT-001 and AGT-005 declaratio
     mkdirSync(skillsDir, { recursive: true })
 
     // Copy the 5 tracked pilot skills + create 1 extra non-whitelisted skill to test hideOthers
-    const pilotSkillsRoot = join(repoRoot, 'packages/capabilities/dsh-overseas-skills/pilot-skills')
+    const pilotSkillsRoot = join(repoRoot, 'assets/experts/pilot-skills')
     for (const name of [
       'market-scenario-modeler',
       'ab-test-setup',

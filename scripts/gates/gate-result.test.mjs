@@ -201,13 +201,13 @@ test('durationMs 不改变判词、计数、摘要或退出码，默认调用仍
   }
 })
 
-test('wanzh-host-contract 的实际 quick 注册项调用指定 leaf 并传播失败', async () => {
+test('figma-surface-alignment-selftest 的实际 quick 注册项调用指定 leaf 并传播失败', async () => {
   // 只执行真实注册项，避免导入 gate.mjs 触发整个门禁；本测试补充而不替代真实 leaf 测试。
   const source = readFileSync(new URL('../gate.mjs', import.meta.url), 'utf8')
   const registry = source.match(/^const CHECKS = \[([\s\S]*?)^\]/m)
   assert.ok(registry, 'CHECKS registry must be extractable')
-  const item = registry[1].match(/^  \{\n    name: 'wanzh-host-contract',[\s\S]*?^  \},/m)
-  assert.ok(item, 'wanzh-host-contract must be registered in CHECKS')
+  const item = registry[1].match(/^  \{\n    name: 'figma-surface-alignment-selftest',[\s\S]*?^  \},/m)
+  assert.ok(item, 'figma-surface-alignment-selftest must be registered in CHECKS')
   const createCheck = new Function('runNodeTestFile', `return (${item[0].trim().slice(0, -1)})`)
 
   for (const passed of [true, false]) {
@@ -218,7 +218,7 @@ test('wanzh-host-contract 的实际 quick 注册项调用指定 leaf 并传播�
       return { passed, violations }
     })
     const report = await runGateChecks([check].filter((entry) => isCheckActive(entry, 'quick')))
-    assert.deepEqual(calls.map(([file]) => file), ['packages/capabilities/dsh-wanzh-hulian/test/wanzh-hulian.spec.mjs'])
+    assert.deepEqual(calls.map(([file]) => file), ['scripts/gates/figma-surface-alignment.test.mjs'])
     assert.equal(report.results.length, 1)
     assert.equal(report.results[0].status, passed ? 'pass' : 'fail')
     assert.deepEqual(report.results[0].violations, violations)

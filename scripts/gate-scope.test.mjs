@@ -134,15 +134,10 @@ test('裸 gate CLI 默认进入 Sage，不得静默回落 legacy', () => {
   assert.deepEqual(report.checks.map((check) => check.name), REQUIRED_SAGE_CHECKS)
 })
 
-test('legacy scope 仍保留全量历史门禁', () => {
-  const result = runGate(['--scope', 'legacy', '--list', '--json'])
-  assert.equal(result.status, 0, result.stderr)
-  const report = JSON.parse(result.stdout)
-  assert.equal(report.scope, 'legacy')
-  assert.ok(report.checks.length > REQUIRED_SAGE_CHECKS.length)
-  for (const name of FORBIDDEN_IN_SAGE) {
-    assert.ok(report.checks.some((check) => check.name === name), name)
-  }
+test('legacy scope 已随 Tier E 退役，显式调用必须被拒绝', () => {
+  const result = runGate(['--scope', 'legacy', '--list'])
+  assert.equal(result.status, 2)
+  assert.match(result.stderr, /未知 scope/u)
 })
 
 test('未知 scope 被拒绝，不得静默回落到 legacy', () => {
@@ -151,12 +146,13 @@ test('未知 scope 被拒绝，不得静默回落到 legacy', () => {
   assert.match(result.stderr, /未知 scope/u)
 })
 
-test('根命令默认走 Sage，legacy 只能显式调用', () => {
+test('根命令默认走 Sage，legacy scope 与 gate:legacy* 脚本均已移除', () => {
   const manifest = JSON.parse(readFileSync(join(repoRoot, 'package.json'), 'utf8'))
   assert.match(manifest.scripts.gate, /--scope sage --mode quick/u)
   assert.match(manifest.scripts['gate:full'], /--scope sage --mode full/u)
-  assert.match(manifest.scripts['gate:legacy'], /--scope legacy --mode quick/u)
-  assert.match(manifest.scripts['gate:legacy:full'], /--scope legacy --mode full/u)
+  for (const name of ['gate:legacy', 'gate:legacy:full', 'gate:legacy:strict', 'gate:legacy:list']) {
+    assert.equal(manifest.scripts[name], undefined, name)
+  }
 
   const workflow = readFileSync(join(repoRoot, '.github', 'workflows', 'gate.yml'), 'utf8')
   const workflowGateLines = workflow.split('\n').filter((line) => line.includes('node scripts/gate.mjs'))

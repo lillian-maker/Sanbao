@@ -69,8 +69,6 @@ pnpm add "file:${REPO_ROOT}/packages/capabilities/dsh-overseas-skills"
 pnpm run gate               # Sage BASE 提交前门禁：壳质量、边界、数据隔离、路径与 ADR
 pnpm run gate:full          # Sage BASE 推送前门禁；当前与 quick 使用同一必跑集合
 pnpm run test:gate          # Sage BASE 门禁自身的反向测试
-pnpm run gate:legacy        # 仅在明确进入历史平台任务时运行全量 legacy quick
-pnpm run gate:legacy:full   # 历史平台完整门禁；不代表 Sage.app 已可发布
 ```
 
 规则与分层见 [AGENTS.md](AGENTS.md)；门禁校验项与阻塞级别见 [docs/architecture.md](docs/architecture.md) 第 0 节。

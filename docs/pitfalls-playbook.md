@@ -36,13 +36,13 @@
   用户照着做，能力静默失败。更坏的一种：门禁把它变成了**强制校验**，于是「改对」反而判红。
 - **根因类**：把「看起来合理」当成「已验证」。这条事实的家只有一句转述，没有可复现的读数，
   而它一旦进了出货面就会被复制、被断言、被当成前提。
-- **已落地机制**：`gate:tcc-pane-guidance`、`gate:dmg-readme-tcc-panes`
-  （否定式校验：只允许「辅助功能 / 屏幕录制」两项，把「输入监控」「自动化」写成待授项即红灯）、
-  `gate:sage-release-evidence`（B1-3：缺 manifest、未跟踪或摘要错配均失败；只证明入库记录链，不证明未读取的 DMG 字节）、
-  `gate:sage-release-worktree-clean`（仅 strict 启用；拒绝 Sage 未提交源码与缺 Git/Sage 输入；
-  [发布冻结裁决](adr/ADR-0430.md)要求另从干净 checkout 构建，普通工作树门禁不证明提交可重建）、
-  `gate:loop-command-paths`（执行合同里的 `node <path>` / `pnpm run <name>` / 机器绝对路径三类判据；
-  2026-10-23 由 LOOP.md §3 的判者命令实测失效引出——指向的目录与脚本都不存在，而合同看上去完整；
+- **已落地机制**：
+  （否定式校验：只允许「辅助功能 / 屏幕录制」两项，把「输入监控」「自动化」写成待授项即红灯）
+  `gate:sage-release-evidence`（B1-3：缺 manifest、未跟踪或摘要错配均失败；只证明入库记录链，不证明未读取的 DMG 字节）
+  `gate:sage-release-worktree-clean`（仅 strict 启用；拒绝 Sage 未提交源码与缺 Git/Sage 输入
+  [发布冻结裁决](adr/ADR-0430.md)要求另从干净 checkout 构建，普通工作树门禁不证明提交可重建）
+  `gate:loop-command-paths`（执行合同里的 `node <path>` / `pnpm run <name>` / 机器绝对路径三类判据
+  2026-10-23 由 LOOP.md §3 的判者命令实测失效引出——指向的目录与脚本都不存在，而合同看上去完整
   射程只含活合同，历史证据目录不在射程内。同批还查出 §1 判据 3 的 `node scripts/test.mjs run`
   在仓根跑会 ENOENT，那条判据**此前从未真正执行过**）
 - **下一版默认动作**：任何要写进出货面的「事实」，先拿到一条**可复现的读数**（命令 + 原始输出）
@@ -67,46 +67,18 @@
 - **症状**：仪器、面板、门禁全绿，而能力已经死了。报告里看不出任何异常。
 - **根因类**：两件事被当成同一件——「没有读数」与「读数为好」；以及只读了状态的一半
   （读了值，没读这个值绑在谁身上）。假绿比红灯贵得多：红灯会被处理，绿灯会被相信。
-- **已落地机制**：`gate:probe-observer-reachability` 与 `gate:probe-observer-reachability-selftest`（以具名文件登记 Sage 正式 `webRequest` 观察者；登记的文件必须有至少一条带正向计数断言的注册；表外注册与无法解析的用法判红，注释和字符串不计；只校验源码形状，不证明 Electron 真实调用回调）、`gate:tcc-dead-grant`（同时读开关值与绑定对象）、
-  `gate:tcc-grant-status-selftest`（恒真桩突变下必须失效）、`gate:tcc-persistence-selftest`、
-  `gate:dead-instrument`（**开出去给人敲的判据**——发布前清单项、围栏代码块、脚本代码行——
-  不得出现读数已知为空的仪器；登记簿每条都带可复现读数与替代物，射程为空/登记簿为空一律判红）、
-  `gate:brand-icons`（品牌的两个家里，被 `setIcon()` 覆盖的那一套此前从未被核对；
-  核对表 ↔ 资产目录两向对照，且**资产的像素尺寸必须等于声明**；同时读取 alpha/透明边角区域，
-  尺寸正确但无 alpha、四角不透明或仅四个点透明的方块仍须判红；生成与实际重放有反例自测，
-  见[图标示踪弹记录](notes/implemented/surface/2026-09-19-sanbao-app-icon-tracer.md)）、
-  `gate:patch-anchors`（**射程为空报 `skip`**，与「通过」在读数上分开——「没量到东西」被读成
-  「都合格」是本条最便宜的复发路径）、
-  `gate:gate-result-selftest`（所有门禁统一记 `expected/discovered/checked/skipped/failed`，空射程 pass、
-  非守恒、checker throw 与 strict skip 都有负例）、`gate:live-presets` 与 `gate:live-presets-selftest`
-  （每条 preset row 有稳定身份与 checked/disabled/failed 结论，inventory 让“删一条、分母也缩一条”判红），
-  `gate:profile-metadata-sync`（**「比了 0 个包」必须与「都比过且一致」不同形**：归组重构后
-  vendor 路径写成了扁平的 `vendor/<包名>`，实际是 `vendor/packages/<组>/<包>`，25 个受管包
-  一个都没命中，于是该项与它自己开出的 remediation（`sync-profile.mjs --apply --only-metadata`，
-  同样的路径错法）**双双恒绿、从未比过任何字节**；现在两侧都断言「真的比过」，
-  阳性对照下必须变红。同类教训：护栏只挂在一条分支上时，它保护的只是自己那条）、
-  `gate:profile-bundle-sync`（**断言面留了个洞等于没断言**：`loadPointFiles` 把
-  `package.json` 整个排除在外，理由是「pnpm 在装载点重写它（剥 scripts/devDependencies）」——
-  实测该前提在本机**不成立**，于是清单漂移在装载点一侧**一台仪器都没有**；
-  现按装载字段子集 `main`/`exports`/`dsh` 对账，既补上洞又不会因 pnpm 真去剥那两个字段而误红）、
-  `gate:changed-packages` + `gate:changed-packages-selftest`、`gate:plugin-entry-contract` +
-  `gate:plugin-entry-contract-selftest`、`gate:profile-metadata-sync` / `gate:profile-files-sync` /
-  `gate:profile-bundle-sync` 三面共用的 `gate:profile-coverage-selftest`
-  （**分母 = 被检查对象的完整集合**：三处判据统一成 `expected = checked + skipped + failed`，
-  射程收缩一律判红，见下条同族前科）、
-  `gate:dsh-running-selftest`（**未命中哨兵与位置值撞号**：`--any` 的后缀匹配写作
-  `index($0,suf) == length($0)-length(suf)+1`——`index` 未命中返回 0，而 comm 比后缀短 1 字符时
-  右侧窗口恰也是 0，于是三个系统进程（coreservicesd / icdd / iconservicesd，comm 长恰 42）
-  让「在跑」的判据在真机 quit 之后**持续谎报 24 秒**（2026-09-20 实测）；修法是比较前先验长度，
-  回归网 R6d 拿真机撞上的那两条路径当诱饵）、
-  `gate:brand-replay-selftest`（**覆盖面从未被判据守过**：品牌重放的「9 文件清单」漏 8 个带品牌
-  的文件、上一位品牌名只报不改、helper 与 CFBundleName 的匹配从未被核对——三处同源缺陷只在
-  真机改名落地时才现形（外层已换新名、helper 还是旧名，启动 17ms 崩 `Unable to find helper app`）；
-  现改扫描式替换 + 写后校验，T/U 系列反向自测含「身份行/路径行/基座名/诱饵逐字节不变」与
-  helper 曾用名四处齐换）
+- **已落地机制**：`gate:probe-observer-reachability` 与 `gate:probe-observer-reachability-selftest`（以具名文件登记 Sage 正式 `webRequest` 观察者；登记的文件必须有至少一条带正向计数断言的注册；表外注册与无法解析的用法判红，注释和字符串不计；只校验源码形状，不证明 Electron 真实调用回调）
+  `gate:gate-result-selftest`（所有门禁统一记 `expected/discovered/checked/skipped/failed`，空射程 pass
+  非守恒、checker throw 与 strict skip 都有负例）
+  （每条 preset row 有稳定身份与 checked/disabled/failed 结论，inventory 让“删一条、分母也缩一条”判红）
+   + 、 +
+  、 /  /
+   三面共用的 
+  （**分母 = 被检查对象的完整集合**：三处判据统一成 `expected = checked + skipped + failed`
+  射程收缩一律判红，见下条同族前科）
   **2026-10-23 同族实例（Sage 全页面走查）**：探针用 `session.webRequest` 监听
-  `dsh-app://` 的 `/.sage/*` 响应。真实 11 页走查中回调触发 0 次，
-  `failedRoutes` 因而恒为空；同一回合 CDP 读到 58 个响应。症状是探针正常结束，
+  `dsh-app://` 的 `/.sage/*` 响应。真实 11 页走查中回调触发 0 次
+  `failedRoutes` 因而恒为空；同一回合 CDP 读到 58 个响应。症状是探针正常结束
   却没量到路由失败；根因是断言挂在从未被调用的回调上。
   `gate:probe-observer-reachability` 拦无正向计数自断言的源码形状；它不证明 Electron
   真实触发回调，运行时仍须验证观测数大于 0。
@@ -158,11 +130,8 @@
 - **症状**：这条教训早就写在某处了，下一个人照样再犯，而且犯在更贵的位置上。
 - **根因类**：「知道」与「拦住」是两件事。写在注释里、写在 Note 里、写在 SOP 里，
   都只是知道——没有任何东西会因此停下来。
-- **已落地机制**：`gate:pitfalls-playbook`（本账自身：每条教训必须点名一个**真实存在**的机制，
-  写一个不存在的门禁名字即红灯）、`gate:shell-var-multibyte`（实例）、
-  `gate:role-preset-source-freshness`（实例：architecture.md §3 的「AGT 共享源任何改动 = 存量 50 全量重生成」
-  此前只有阅读纪律，2026-09-21 起由 `generate.mjs --check` 比对产物 `source_snapshot` 与现场重算，
-  漂移即点名共享文件与需重生成的条数——DA-14）
+- **已落地机制**：`gate:pitfalls-playbook`（本账自身：每条教训必须点名一个**真实存在**的机制
+  写一个不存在的门禁名字即红灯）
 - **下一版默认动作**：写完一句「我们知道了」，立刻问「它**叫什么名字**、在 `gate --list` 里吗」。
   不在，就当场补一条判据；补不了，就在原处**明写**「这只是约定，无强制」——
   不要让它看起来像受保护的红线。
@@ -173,18 +142,8 @@
 - **症状**：判据、分支、错误报告路径都写好了，却从来没有真正执行过；出问题时它什么也不说。
 - **根因类**：没有读数的分支等于不存在，而「不存在」在报告里长得和「正常」一样。
   错误报告路径尤其危险——它自身一炸，反而把真实错误盖住。
-- **已落地机制**：`gate:setup-app-locator`、`script:packaging/scripts/setup-app-locate-test.sh`、
-  `script:scripts/acceptance/settings-shell-live.mjs`（**错误报告路径本身也要被跑过一次**：
-  python 段里那几处 `raise SystemExit` 逃出 `try` 之后哨兵行**从未打印**，调用方只看得见空
-  stdout，于是「AX 树只剩 AXApplication 一个节点」被误报成「harness 未回传报告」——
-  诊断指向了错误的仪器，而真正坏掉的是 AX 子树（CG 层窗口还在、renderer 还活）。
-  现由 `except SystemExit: pass` / `except Exception` 兜底，并把 AX 节点数写进报告）、
-  `script:packages/platform/dsh-settings-shell-local/scripts/validate-build.mjs`
-  （**声明与产物双向绑定**：官方装载器 `arriveGraphRow` 对 `dsh.client.inject` 里**解析不到**
-  的包名直接跳过，于是「写错了」与「没写」在运行时同形——既不报错也不生效。本包最初那条
-  `inject: ["@deepseek-ai/dsh-client-ui-slots"]` 就是这样活了一整轮：那个包在本机任何地方
-  都解析不到，而产物里一个 `require` 都没有。现两个方向都判：产物里出现却没写进 `external`
-  的裸模块判红，声明了而产物里没有的 `inject`/`external` 也判红——**不允许第三种状态**）
+- **已落地机制**：原门禁 `setup-app-locator`（及其配套自测）随 legacy 产品线退役删除——它守护的子系统已不在仓库，复发前提不成立；退役边界由 `gate:sage-gate-scope-selftest` 钉死（`--scope legacy` 必须被拒绝），事实记录见 [E-1b 退役记录](notes/implemented/process/2026-11-14-tier-e1b-gate-legacy-retirement.md)。
+
 - **下一版默认动作**：凡「声明式清单 + 会静默降级的宿主」的组合（依赖注入、槽位、权限、钩子），
   都要有一条判据把**声明面**与**产物面**绑成**双向**：只查一个方向，剩下的那半就是
   「写错了也不报错」。交付前把每条分支都跑出一次真实输出（**含失败分支**）；
@@ -200,7 +159,8 @@
 - **症状**：我写的字符，到了用户手里变成别的东西——被解释、被展开、或被吞并。
 - **根因类**：中间隔着**会解释字面量**的一层（shell heredoc、bash 词法、模板），
   而我把它当成了透明的。危险在于两端的证据都正常：源文件看着对，用户只是拿到了别的东西。
-- **已落地机制**：`gate:readme-heredoc-literal`、`gate:shell-var-multibyte`
+- **已落地机制**：原门禁 `readme-heredoc-literal`（及其配套自测）随 legacy 产品线退役删除——它守护的子系统已不在仓库，复发前提不成立；退役边界由 `gate:sage-gate-scope-selftest` 钉死（`--scope legacy` 必须被拒绝），事实记录见 [E-1b 退役记录](notes/implemented/process/2026-11-14-tier-e1b-gate-legacy-retirement.md)。
+
 - **下一版默认动作**：凡「生成一段给别人看的文本」，写完先 grep 一遍会被解释的字符
   （反引号、`$(`、`${`）；shell 里变量紧邻非 ASCII 一律写 `${VAR}`；
   heredoc 里要字面量就给分隔符加引号。
@@ -211,8 +171,8 @@
 - **症状**：代码在本机是对的，到用户机器上、到挂载盘里、到下一版就不成立。
 - **根因类**：把**平台行为**当成「大概如此」。系统怎么定位被双击的 app、签名身份的要求
   长什么样、系统库会不会原样保存它——都不是可以推定的，是必须实测的，而且必须按最坏情况设计。
-- **已落地机制**：`gate:setup-app-locator`（多候选搜索 + 载荷指纹 + 版本消歧）、
-  `script:packaging/scripts/verify-tcc-persistence.sh`
+- **已落地机制**：原门禁 `setup-app-locator`（及其配套自测）随 legacy 产品线退役删除——它守护的子系统已不在仓库，复发前提不成立；退役边界由 `gate:sage-gate-scope-selftest` 钉死（`--scope legacy` 必须被拒绝），事实记录见 [E-1b 退役记录](notes/implemented/process/2026-11-14-tier-e1b-gate-legacy-retirement.md)。
+
 - **下一版默认动作**：涉及外部平台行为的假设，先在最坏环境里实测一次
   （挂载盘里双击、换机、重启后、升级后）；实测不了就写「未验证」，并按最坏情况加兜底——
   兜底失败的方向必须是「不出货」，不是「照常出货但少个权限」。
@@ -223,19 +183,18 @@
 - **症状**：事实改对了，但改正只落在它所有出现位置中的一个；剩下的那些继续骗人。
 - **根因类**：同一条事实被复制到多处，而**没有一处是清单**。于是「改一处」在感觉上
   已经完成了任务，实际上只是修正了 N 分之一。
-- **已落地机制**：`gate:tcc-pane-guidance`（出货面**清单本身即判据**：新增一处指引
-  而没登记进清单，等于新增一处「写错了也没人说」的地方）、`gate:sidebar-row-axis`
+- **已落地机制**：
   （注入式侧边栏导航行：**同列必须同行轴**，且期望轴是**显式声明**的而非「拿第一行当基准」
   ——后者在第一行本身就错时恒绿；未登记的注入行、登记项指向不存在入口、`position` 与清单不符
-  三者都判红，所以清单不会腐烂）、`gate:dead-instrument`
-  （「在不在跑」这类**会被人照着跑**的判据收成一家：`script:packaging/scripts/dsh-running.sh`
+  三者都判红，所以清单不会腐烂）
+  （「在不在跑」这类**会被人照着跑**的判据收成一家：
   由安装器 / 首启验收 / 品牌重放 / 发布前清单四处消费，谁都不许重写；同一形态的判据面
-  ——清单行、围栏代码块、脚本代码行——由门禁按登记簿逐行核对）、`gate:brand-icons`
-  （**品牌有两个家**：Finder 图标与 Dock/托盘图标；表 ↔ 资产目录两向逐名对照，
-  资产的实际像素必须等于声明像素——`--apply` 量的是目标那一侧，资产自己错了没人管）、
+  ——清单行、围栏代码块、脚本代码行——由门禁按登记簿逐行核对）
+  （**品牌有两个家**：Finder 图标与 Dock/托盘图标；表 ↔ 资产目录两向逐名对照
+  资产的实际像素必须等于声明像素——`--apply` 量的是目标那一侧，资产自己错了没人管）
   `script:scripts/gates/checks.mjs`（**「哪段文字算链接」这条规则收成一家**：
-  `gate:docs-link-integrity` 与 `gate:pitfalls-playbook` 都从 `collectDocLinks` 取，
-  不再各写一份——两份实现的第一次分叉就让本账里逐字引用的坏链被判红，见下文第四例）、
+  `gate:docs-link-integrity` 与 `gate:pitfalls-playbook` 都从 `collectDocLinks` 取
+  不再各写一份——两份实现的第一次分叉就让本账里逐字引用的坏链被判红，见下文第四例）
   `gate:adr-note-links`
 - **下一版默认动作**：改一条事实前先 `grep -rn` 它的全部出现位置；
   把这份「全部出现位置」写成**清单**并交给门禁托管，而不是靠记性。
@@ -278,11 +237,8 @@
 - **症状**：靠「不应该」守住的资产没守住，事后查不出是谁动的，也回不到出事前。
 - **根因类**：把「不应该发生」当成「不会发生」。以及只守住了资产、没守住**账目**——
   字节找回来了、清单没回来，于是「完整」这件事本身没了判据。
-- **已落地机制**：`gate:release-artifacts-intact`、`gate:release-verify-selftest`、
-  `gate:changelog-release-sections`（**账目也要有判据**：已发布版本必须在 `CHANGELOG.md` 里有
-  它自己的一行 `## [<版本>]`。此前「发了版就把 Unreleased 改成版本号」**只靠人记得**——
-  SOP 里 grep 不到 CHANGELOG，没有任何门禁读它，于是实测两份账都停在 `[Unreleased]`，
-  2.3.3 与 2.4.0 两个已发布版本在文档里不存在）
+- **已落地机制**：原门禁 `release-artifacts-intact`（及其配套自测）随 legacy 产品线退役删除——它守护的子系统已不在仓库，复发前提不成立；退役边界由 `gate:sage-gate-scope-selftest` 钉死（`--scope legacy` 必须被拒绝），事实记录见 [E-1b 退役记录](notes/implemented/process/2026-11-14-tier-e1b-gate-legacy-retirement.md)。
+
 - **下一版默认动作**：凡是「绝不允许发生」的事，先问它有没有**机制**（锁、仓库外归档、
   门禁核对）；没有就先建机制再往下走。找回资产时连**账目一起**找回，
   并且让「只剩半截」也是一个红灯，而不是一个没人看的状态。
@@ -296,11 +252,8 @@
   相对链接以**所在文件所在目录**为基准，而写的人按记忆里的深度写。它的危害不是「点不开」，
   而是把「这里没有依据」伪装成「这里有依据，只是我没点」。
 - **已落地机制**：`gate:docs-link-integrity`、`gate:docs-link-integrity-selftest`
-  （跳过代码块与行内代码里的示例，避免误报把校验变成噪声）、
-  `gate:dmg-layout-doc`（**随包语境**下的同一条：手册正文里的相对链接必须在**卷上**可达——
-  链接在**仓库里**可达不等于**随包**可达。2026-09-14 实测：手册开头的「一页速查」指向
-  `INSTALL-CARD.md`，而该文件自 2.2.0 起从未进过任何一版载荷，所有门禁却都是绿的——
-  因为那两个文件在仓库里确实同处 `packaging/` 目录下，只有把它当**卷内**相对路径量才会红）
+  （跳过代码块与行内代码里的示例，避免误报把校验变成噪声）
+  
 - **下一版默认动作**：写链接时把**目录层级数**数一遍，不要按感觉；链接是「事实的家」的地址，
   对方文件挪了位置，就要搜一遍谁在指向它。
 - **详见**：[ADR-0071](adr/ADR-0071.md)
@@ -314,11 +267,8 @@
   ① 一个目录列表（本机有什么就发什么）；② **一张引用图**（谁引用了就发谁）。两类都答不了
   「产品要不要发它」——引用图能证明的只有「有人用」。叠加的第三层是仪器：打包后的二进制载荷
   （tarball）既不在扫描面里，也天生被文本扫描跳过（`grep` 把它当二进制）。
-- **已落地机制**：`gate:shipped-presets-scope-selftest`、`gate:shipped-skills-scope-selftest`、
-  `gate:build-path-rewrite-selftest`、`gate:machine-path-tarball-selftest`、
-  `script:packaging/scripts/select-presets.mjs`、`script:packaging/scripts/select-skills.mjs`、
-  `script:packaging/scripts/rewrite-build-paths.mjs`、`script:packaging/shipped-presets.json`、
-  `script:packaging/shipped-skills.json`
+- **已落地机制**：原门禁 `shipped-presets-scope-selftest`（及其配套自测）随 legacy 产品线退役删除——它守护的子系统已不在仓库，复发前提不成立；退役边界由 `gate:sage-gate-scope-selftest` 钉死（`--scope legacy` 必须被拒绝），事实记录见 [E-1b 退役记录](notes/implemented/process/2026-11-14-tier-e1b-gate-legacy-retirement.md)。
+
 - **下一版默认动作**：往 payload 里加任何「从本机状态推出来的东西」之前先问三句——
   ① 出货面是不是**白名单**（没登记就该中止，而不是默默带上）？
   ② 这项内容是**算出来的**吗？若是，产品自己要发的部分有没有一次**显式表态**，
@@ -339,14 +289,12 @@
   必然导出一条**永久红**；而这条红与真缺陷在输出上不可区分，于是它只能被忽略。
   同族前科：P-02（空射程被读成通过）、P-07（「当前版本」同时住在脚本默认值、门禁扫描集
   和人的记忆里）、P-10（射程由本机状态决定）。
-- **已落地机制**：`gate:patch-anchors-scope-selftest`（射程判据的反向自测：已打 tag 的退出、
-  未打 tag 的（含同号重制的新树）纳入、射程为空必须报空——两个方向各钉一条恒真桩突变）、
-  `gate:patch-anchors`（射程为空报 `skip` 而非 `ok`）、
-  `script:scripts/gates/patch-anchor-scope.mjs`（射程 = 本机 app ∪ 未打 tag 的树）、
+- **已落地机制**：
+  `script:scripts/gates/patch-anchor-scope.mjs`（射程 = 本机 app ∪ 未打 tag 的树）
   `script:scripts/lib/run-script.mjs`（**失败读数**：对机器负载敏感的判据报红时，把当时的
-  load 均值、核数与占 CPU 最高的几个进程一起打出来——「环境假红」与「代码真红」在输出上不再同形；
+  load 均值、核数与占 CPU 最高的几个进程一起打出来——「环境假红」与「代码真红」在输出上不再同形
   `ps` 读不到时明写「取不到 ≠ 机器空闲」，并附 `script:scripts/lib/run-script.test.mjs`
-  的七条用例（三条超时 + 四条非超时失败），其中两条把读数与 `loadavg()` 独立比对、
+  的七条用例（三条超时 + 四条非超时失败），其中两条把读数与 `loadavg()` 独立比对
   一条用受控 `ps` 替身加标记文件证明读数真的来自一次调用——写死的读数混不过去）
 - **下一版默认动作**：写判据之前先写下**「它对谁成立」**，并检查三件事——
   ① 对象集合是不是从一个**在 git 里的家**推导的（tag / 入库清单 / 登记的哈希），
@@ -373,11 +321,8 @@
   一句全称否定（「本机无任何副本」）需要的是一次**遍历**，而不是一次查询。
   同族前科：P-01（未验证的事实被钉进出货面）、P-02（豁免本身就是一种「跳过即通过」）、
   P-08（用纪律守只有机制能守住的东西）。
-- **已落地机制**：`script:packaging/scripts/release-verify.sh`（对「字节已在位却还留着 `.lost`」
-  判红——豁免只在字节确实缺席时才成立）、`gate:release-verify-selftest`（V7 过期豁免→红 /
-  V8 如实宣告的缺席→绿：两条一起才说明判据是「分得清」，而不是一律判红）、
-  `gate:release-artifacts-intact`、`script:packaging/scripts/release-restore.sh`（找回是命令、
-  不是手工，哈希与入库清单对不上即拒收）
+- **已落地机制**：原门禁 `release-verify-selftest`（及其配套自测）随 legacy 产品线退役删除——它守护的子系统已不在仓库，复发前提不成立；退役边界由 `gate:sage-gate-scope-selftest` 钉死（`--scope legacy` 必须被拒绝），事实记录见 [E-1b 退役记录](notes/implemented/process/2026-11-14-tier-e1b-gate-legacy-retirement.md)。
+
 - **下一版默认动作**：开任何豁免时，在**同一处**写下它的失效条件，并让某个判据去**读那个条件**；
   典型形式是「对象已恢复即判红，直到豁免被撤下」。另外，凡取证里出现「查不到 / 不存在 / 没有」
   这类**全称否定**，先问一句：这是遍历的结论，还是一次查询的沉默？
@@ -398,13 +343,8 @@
   而这一环的失败发生在仓库**之外**（客户拿不拿得到），所以它既不在门禁射程里，
   也不在任何一篇 Note 的「后果」里。同族：P-04（那条是**代码**写了没被跑到，这条是
   这个环节**从来没有代码**）、P-08（用纪律守只有机制能守住的东西）、P-02（假绿）。
-- **已落地机制**：`gate:release-published`（射程 = **既有** `release/<版本>.sha256`、**又有**
-  `v<版本>` tag 的版本，逐个核对 GitHub Releases 上是否存在且**非 draft**；`gh` 不可用或未认证时报
-  `skip` 而不是 `ok`）、`gate:release-published-scope-selftest`（9 条反向自测：修复前的真实形状
-  必须报四个 missing、draft 不算已发布、只有清单没有 tag（2.3.2）与只有 tag 没有清单（2.0.1）
-  都必须出局且不得变成永久红、射程为空必须报空）、`script:scripts/gates/release-publish-scope.mjs`
-  （纯函数判据），以及 `docs/sop/dmg-release.md` §6 把「发布到 GitHub Releases」从一句散文
-  变成带命令与 `--latest=false` 规则的编号步骤。
+- **已落地机制**：原门禁 `release-published`（及其配套自测）随 legacy 产品线退役删除——它守护的子系统已不在仓库，复发前提不成立；退役边界由 `gate:sage-gate-scope-selftest` 钉死（`--scope legacy` 必须被拒绝），事实记录见 [E-1b 退役记录](notes/implemented/process/2026-11-14-tier-e1b-gate-legacy-retirement.md)。
+
 - **下一版默认动作**：给流水线的每一环都问一句「这一环的**产物**是什么、**谁能读它**」。
   凡只能用散文描述的环节（「上传」「登记」「通知某人」），就是缺口所在——把它变成
   **一条命令 + 一个能读它的判据**。特别地：判据要能看见**仓库之外**的那一半
@@ -427,9 +367,8 @@
   都不存在——**文档不是判据，没有门禁会去跑它**。
   同族前科：P-01（未验证的事实被钉进出货面，本条是它的一个特定形态）、
   P-07（同一事实两个家：对的那个是用户向安装手册、错的那个是工程向 SOP，改一个漏一个）。
-- **已落地机制**：`gate:dmg-layout-doc`（把文档里的卷内清单与产物逐名**两向**对照——多一个少一个
-  都判红；射程跟着 git 里的 tag 走，射程为空报 `skip` 而不是 `ok`）、
-  `gate:dmg-layout-doc-selftest`（15 个反向用例，含用**缺陷原文**当输入的恒真桩突变）
+- **已落地机制**：原门禁 `dmg-layout-doc`（及其配套自测）随 legacy 产品线退役删除——它守护的子系统已不在仓库，复发前提不成立；退役边界由 `gate:sage-gate-scope-selftest` 钉死（`--scope legacy` 必须被拒绝），事实记录见 [E-1b 退役记录](notes/implemented/process/2026-11-14-tier-e1b-gate-legacy-retirement.md)。
+
 - **下一版默认动作**：写下任何「产物里应看到什么」之前，先把那句话换成**一次真实的遍历**
   （`ls -A`、目录树、哈希清单）并把输出留在提交里。能做成判据的就做成判据——
   首选不是「写得更准」，而是**把清单换成指向唯一事实之家的名字**，让门禁去做两向对照。
@@ -465,10 +404,8 @@
   与 P-02 相邻但不同：P-02 说的是仪器说谎，本条说的是**「生效」这个概念本身没有判据**——
   即使仪器全修好，它量到的也只是磁盘 <-> 磁盘，**没有任何静态判据能回答「跑着的那个进程读的是不是它」**。
   与 P-06（把平台行为当常量）相邻：这条不是假设错了，而是**假设从来没被当成需要验证的东西**。
-- **已落地机制**：`gate:profile-bundle-sync`（射程 0/23 -> **23/23**，读数常显分母
-  `对比 N/M 个 file: 依赖`；空射程直接判红而不是静默通过）、
-  `script:scripts/sync-profile.mjs`（`--check --loadpoint` 同样按包名反查仓库目录，
-  `ok` 行常显 `（对比 N 个包）`，空射程报 `warn` 并以退出码 1 结束）
+- **已落地机制**：原门禁 `profile-bundle-sync`（及其配套自测）随 legacy 产品线退役删除——它守护的子系统已不在仓库，复发前提不成立；退役边界由 `gate:sage-gate-scope-selftest` 钉死（`--scope legacy` 必须被拒绝），事实记录见 [E-1b 退役记录](notes/implemented/process/2026-11-14-tier-e1b-gate-legacy-retirement.md)。
+
 - **下一版默认动作**：改**客户端 bundle** 之后，生效路径只有一条，照它走完再验收——
   **改 -> 构建 -> `node scripts/sync-profile.mjs --apply --loadpoint` -> 重启应用 -> 看几何读数**；
   **不要**把「刷新页面」当验收动作（在打包应用里它连原理上都不是）。
@@ -494,11 +431,8 @@
   而在没有语料的机器上它会**跳过**，于是 CI 与全新检出上这道守卫等于不存在。
   同族前科：P-02（假绿）、P-11（判据的射程没有定义——那条是**对象**射程，本条是**输入形状**射程）、
   P-14（描述产物形态的断言没有与产物绑定）。
-- **已落地机制**：`script:packages/surfaces/dsh-algo-skills-local/tests/frontmatter.spec.ts`
-  （三条**纯函数**用例钉住输入形状：键在块中间、重复键收敛到最后一次出现的那个槽位、
-  只缺一个键——不依赖本机语料，因此 CI 与全新检出上同样有效）、
-  `script:packages/surfaces/dsh-algo-skills-local/tests/corpus-write.spec.ts`
-  （全量已装卡的字节比对，射程动态枚举 `p2s-*` 目录并**常显它实际量了几张**）
+- **已落地机制**：原判据（`packages/surfaces/dsh-algo-skills-local` 的 frontmatter 往返与语料写入测试）（及其配套自测）随 legacy 产品线退役删除——它守护的子系统已不在仓库，复发前提不成立；退役边界由 `gate:sage-gate-scope-selftest` 钉死（`--scope legacy` 必须被拒绝），事实记录见 [E-1b 退役记录](notes/implemented/process/2026-11-14-tier-e1b-gate-legacy-retirement.md)。
+
 - **下一版默认动作**：写任何「重写文件但其余字节不动」的东西时，先问三句——
   ① **这个不变量谁在读？**如果答案是没有读者（键序、行序、引号、行尾），那它唯一的判据
      就是**字节比对**，别指望别的环节替你发现。
@@ -531,18 +465,17 @@
   P-02（仪器假绿——那条修在**单项**层，本条是同一根因在**聚合**层复发，而 P-02 的
   「下一版默认动作」已经写明「读不到时必须是失败或显式的跳过」——显式跳过已落地，
   剩下的那半句「不是通过」在聚合层从未成立）、P-11（判据的射程没有定义）。
-- **已落地机制**：`gate:release-published`（**单项侧已诚实**：读不到 `gh` 时报 skip 而非 ok、
-  `note` 明写「未核对任何版本」、且不计入通过数）、`gate:release-published-scope-selftest`、
+- **已落地机制**：
   `gate:pitfalls-playbook`（本账自身）。**聚合层的两处已在 2026-09-21 收口**（本条原写「尚未落地」）：
   ① 汇总行渲染由 `gate-result.mjs` 的 `renderGateSummary()` 承担——住在那里才被门禁测得到
-  （`scripts/gate.mjs` 导入即执行 `main()`，写在里面的逻辑没有任何注册项跑它）；
+  （`scripts/gate.mjs` 导入即执行 `main()`，写在里面的逻辑没有任何注册项跑它）
   `skipped > 0` 时**独立成句**「未核对 N 项（不是通过）：<逐项点名>」，不再把「跳过 N」混进
-  「项通过」那句，`notCovered`（这个模式没跑它）保持自己的句子、两者不再同形；
-  ② `scripts/gate.mjs --require-no-skip`（`pnpm run gate:strict`）让 skip 计为非零退出，
+  「项通过」那句，`notCovered`（这个模式没跑它）保持自己的句子、两者不再同形
+  ② `scripts/gate.mjs --require-no-skip`（`pnpm run gate:strict`）让 skip 计为非零退出
   供**发布前那一次运行**使用；日常语义保持宽容（断网环境里门禁仍可用）。
   `gate-result-selftest` 守着两态（默认宽容 / strict 严格）与渲染句的分离——恒真桩突变
   （把「未核对」句退回旧的「跳过」形态）下 3/8 用例变红，2026-09-21 实测。
-  **订正一处账本自身的漂移**：开关 `--require-no-skip` 实际上 2026-09-16 就已落地（`cdf50c8`），
+  **订正一处账本自身的漂移**：开关 `--require-no-skip` 实际上 2026-09-16 就已落地（`cdf50c8`）
   本条此前写「没有 `--strict` 或等价开关」是过时的；账也要被复查（P-24 的邻居形态）。
 - **下一版默认动作**：在这个环境跑发布链门禁**之前**先证实代理真的通
   （`curl -s -o /dev/null -w '%{http_code}' https://api.github.com/rate_limit` 必须返回 200；
@@ -567,11 +500,8 @@
   于是「只改本机」这条路必然带着出货面一起改（P-08）。
   同族前科：P-10（出货边界由构建机状态决定——那条是**目录与引用图**两个形态，本条是**判据的输入**）、
   P-02（仪器假绿）、P-08（用纪律守边界：注释写着「不进仓库出货物」，而没有任何机制对照）。
-- **已落地机制**：`gate:preset-rows-resolvable-selftest`、
-  `script:packaging/scripts/check-preset-rows.mjs`（正向闭合：出货面解析不到的行 → 中止并点名到
-  「文件 + 行 + 包名」）、`script:packaging/local-only-preset-rows.json`（本机装配行必须**登记并写 why**
-  才允许剥掉；登记即权威，**不看本机此刻装没装**）、`script:packaging/scripts/check-preset-rows-test.sh`
-  （同一份字节、只换解析面的一对用例，结论必须相反——钉住「判据看的是产物不是本机」）。
+- **已落地机制**：原门禁 `preset-rows-resolvable-selftest`（及其配套自测）随 legacy 产品线退役删除——它守护的子系统已不在仓库，复发前提不成立；退役边界由 `gate:sage-gate-scope-selftest` 钉死（`--scope legacy` 必须被拒绝），事实记录见 [E-1b 退役记录](notes/implemented/process/2026-11-14-tier-e1b-gate-legacy-retirement.md)。
+
 - **下一版默认动作**：写任何「出货前必须成立」的判据时，先问它的**输入住在哪里**：
   ① 输入是本机的性质（本机装了什么、本机引用了谁、本机此刻有没有挂某产品）→ 它会在下一次安装、
   下一次清理、换一台机器之后**悄悄失明**，判据会继续报绿。把它换成产物自己的性质
@@ -600,17 +530,8 @@
   第二种形态：**不是仪器坏了，是仪器量错了对象**。
   同族前科：P-02（仪器假绿）、P-04（写了但从没跑到——判据存在但从没对真实坏字节跑过）、
   P-11（判据的射程没有定义）、P-14（描述产物形态的断言没有与产物绑定）。
-- **已落地机制**：`gate:skill-runtime-preconditions`（两条判据：**已接线技能的声明依赖必须
-  逐条就位**——射程取自各 `agt-NNN/agent.cordis.yml` 的 `skill-subset`，一条还没接线的技能
-  不拖红、一旦接线就必须齐备；以及**真的渲染一次中文标题**——`-W error::UserWarning` 把
-  matplotlib 的缺字警告升级成异常，「没有渲染就没有读数」，不许用「字体文件存在」代替）、
-  `script:packages/capabilities/dsh-overseas-skills/scripts/scan-runtime-deps.mjs`（局部扫描
-  `--skills` 写入 manifest 时**并入**既有条目而非整体覆盖，并把保留条数打进读数）、
-  `script:packages/capabilities/dsh-overseas-skills/scripts/install-runtime-deps.sh`（中文渲染
-  自检失败即 `exit 1`；先建 venv 再探测，否则探测口径落在系统 Python 上、计划会漏项）、
-  `script:packages/capabilities/dsh-deepresearch-local/tests/build.spec.ts`（实际构建后执行 loader factory/apply，
-  并从注入样式的 CSSOM 核验层级表达式；源码数值正确不等于编译后仍精确。该包默认 test 收录，
-  产物同步与安全/依赖回归见 [ADR-0156](adr/ADR-0156.md)）。
+- **已落地机制**：原门禁 `skill-runtime-preconditions`（及其配套自测）随 legacy 产品线退役删除——它守护的子系统已不在仓库，复发前提不成立；退役边界由 `gate:sage-gate-scope-selftest` 钉死（`--scope legacy` 必须被拒绝），事实记录见 [E-1b 退役记录](notes/implemented/process/2026-11-14-tier-e1b-gate-legacy-retirement.md)。
+
 - **下一版默认动作**：给任何「装好了吗」类判据定判据时，先问**它量的是过程还是产物**：
   ① 凡是产出物的能力，判据必须**真的产出一次并对产物取样**（渲染、解析回读、字节比对），
   不许停在「依赖存在」「命令退出 0」。
@@ -636,12 +557,8 @@
   其中一半而另一半完全不做，**两边读数都是绿的**：页面看的是归位产物，会话看的是接线产物，
   谁也不看对方那一半。同族前科：P-03（「知道」没有变成「拦住」——规则写在文档里，
   没有任何东西会因此停下来）、P-04（写了但从没跑到）、P-13（流程最后一环没有产出物）。
-- **已落地机制**：`gate:skill-lines`（把三条线各自的验证器串成一个调用点；此前
-  `verify_static` / `verify-generic` / `verify-fullstack` 都不在 `pnpm run gate` 的射程内）、
-  `script:packages/capabilities/dsh-overseas-skills/scripts/verify-generic.mjs`
-  （T0 必须在**每一个**岗位 preset 的 `skill-subset` 里逐字命中，缺哪个岗位、缺哪几条都点名）、
-  `script:scripts/role-presets/generate.mjs`（写盘后**重新读回** `agent.cordis.yml` 核对，
-  缺一条即 `exit 1`——只报「名单有 15 条」是自述不是读数）。
+- **已落地机制**：原门禁 `skill-lines`（及其配套自测）随 legacy 产品线退役删除——它守护的子系统已不在仓库，复发前提不成立；退役边界由 `gate:sage-gate-scope-selftest` 钉死（`--scope legacy` 必须被拒绝），事实记录见 [E-1b 退役记录](notes/implemented/process/2026-11-14-tier-e1b-gate-legacy-retirement.md)。
+
 - **下一版默认动作**：每当说「某样东西接入了」，先把它拆成两个平面各回答一次——
   **谁显示它**、**谁在什么条件下会真的用到它**。只要两者不是一个动作，就要各有一条判据，
   且那条判据必须读**消费侧的产物**（会话可见的白名单、被挂载的技能目录），不能读登记表或意图。
@@ -679,17 +596,8 @@
   两种完全不同的前提下都会出现，它的红就退化成一个没有指向的信号。恒红的判据与恒绿的判据
   一样没有信息量——**人只会学会绕过它**，而绕过之后连它原本能守的那点东西也一起没了。
   这是 P-11（射程没有定义）的近亲：P-11 说的是时间射程，这里说的是**前提射程**。
-- **已落地机制**：`gate:run-script-selftest`（把「超时」与「判红」两种判词钉成反例：
-  超时那条必须点名预算 + 当场 load + 单独复跑命令，且**不得**复用 failureLabel；
-  真判红必须逐条带出失败的用例行——`script:scripts/lib/run-script.test.mjs`。
-  本项在 2026-09-21 之前**没有任何门禁读者**，只在 `pnpm run test:gate` 的通配里，
-  「登记成机制却没人跑」正是 P-04 的形状）、
-  `gate:skill-lines`（三个验证器的射程前提统一为「本机有没有
-  `~/.dsh/skills` 与 `~/.dsh/.agent-presets`」；两者都不在 → **跳过并写明跳过了什么**，
-  不假绿也不假红，与 `patch-anchors` / `theme-tokens` 同一语义）、
-  `script:packages/capabilities/dsh-overseas-skills/scripts/verify-fullstack.mjs`
-  （目录不在 → 跳过并说明；目录在 → 逐条核对，且期望条数改从 `presets/preset-skills.json` 读）、
-  `spec:packages/capabilities/dsh-overseas-skills/test/generic-manifest-skip.spec.mjs`
+- **已落地机制**：原门禁 `run-script-selftest`、`skill-lines` 与 `packages/capabilities/dsh-overseas-skills` 的验证器及规格测试随 legacy 产品线退役删除——它们守护的子系统已不在仓库；仍存活的 `script:scripts/lib/run-script.test.mjs` 继续钉住「超时」与「判红」两种判词的区分（超时必须点名预算与复跑命令，不得复用 failureLabel）。退役边界由 `gate:sage-gate-scope-selftest` 钉死，事实记录见 [E-1b 退役记录](notes/implemented/process/2026-11-14-tier-e1b-gate-legacy-retirement.md)。
+  （目录不在 → 跳过并说明；目录在 → 逐条核对，且期望条数改从 `presets/preset-skills.json` 读）
   （G1–G4 把「退出码 2 = 源不在本机」这条契约钉住：源不在 → 2 且打印跳过；源在而不一致/坏掉
   → 必须是 1，**不许退化成跳过**；G4 反向盯着两个 consumer 的 `=== 2` 分支还在不在。
   已做突变自测：把 `exit(2)` 改成 `exit(1)`，G1 立刻红）。
@@ -717,11 +625,8 @@
   预设加载器按包名去解析这个字面量，必然失败。这是 P-05（隔着一层解释器写字面量）与
   P-06（把平台行为当常量）的合体：占位符的展开面被当成全局属性用。写完后没有健康核验，
   客户端又吞掉错误，三重静默叠加。
-- **已落地机制**：`gate:live-presets`（扫 `~/.dsh/.agent-presets/**/agent.cordis.yml`：
-  任何非注释行残留 `__DSH_HOME__` / `__LUTE_PROJECT_ROOT__` 判红并点到文件行号；每个插件行
-  按宿主 `classifyRowSpecifier` / `packageInstalled` 同构判据在当前解析面解析，解析不到判红）、
-  `gate:live-presets-selftest`（S1 占位符必须红、S2/S3 解析不到必须红、S4 disabled 行不误红、
-  S7 块标量内容不误判、M1 恒真桩突变证明红来自行解析）。
+- **已落地机制**：原门禁 `live-presets`（及其配套自测）随 legacy 产品线退役删除——它守护的子系统已不在仓库，复发前提不成立；退役边界由 `gate:sage-gate-scope-selftest` 钉死（`--scope legacy` 必须被拒绝），事实记录见 [E-1b 退役记录](notes/implemented/process/2026-11-14-tier-e1b-gate-legacy-retirement.md)。
+
 - **下一版默认动作**：改完任何 `~/.dsh/.agent-presets/**` 立即跑 `pnpm run gate`（离线判据，
   不用等应用重启）；记住占位符只有一个家：`cordis.patch.yml`，预设行只用
   `cordis:` / 相对路径 / `file:` / 绝对路径 / 包名五种写法。
@@ -735,14 +640,8 @@
 - **根因类**：P-03「『知道』没有变成『拦住』」。`scan-session-refs.mjs --would-remove`
   早在 2026-09-11 的事故后写好，文件头明说删除类门禁是两条（①归档完整 ②无既有引用），
   但删除动作本身没有强制入口——人只做了归档，预检那条被跳过，工具在而不拦。
-- **已落地机制**：`gate:destructive-preset-skill-transactions`（final-name/canonical containment、
-  session scanner fail-closed、全批 preflight、锁、SHA-256 archive/staging、fault rollback、硬退出恢复与
-  根外 canary 的统一反向自测）、`script:scripts/role-presets/remove-preset.mjs`（唯一删除入口：默认 dry-run，
-  `--apply` 前必须通过目标/引用面/逐树 digest；有已知引用仅 `--force` 可接受，扫描失败或零会话仍拒绝；
-  commit 是 rename 到 retained quarantine，不是递归删除）、
-  `script:scripts/role-presets/restore-presets.mjs`（只接受结构化 SHA-256 manifest）、
-  `script:scripts/role-presets/recover-preset-transaction.mjs`（显式 rollback；stale lock 还需 token/batch/PID
-  三项证明后 `--adopt-orphan-lock`）。
+- **已落地机制**：原门禁 `destructive-preset-skill-transactions`（及其配套自测）随 legacy 产品线退役删除——它守护的子系统已不在仓库，复发前提不成立；退役边界由 `gate:sage-gate-scope-selftest` 钉死（`--scope legacy` 必须被拒绝），事实记录见 [E-1b 退役记录](notes/implemented/process/2026-11-14-tier-e1b-gate-legacy-retirement.md)。
+
 - **下一版默认动作**：删除用户预设一律走
   `node scripts/role-presets/remove-preset.mjs --ids a,b` 先读 dry-run，再经单独授权加 `--apply`；直接 `rm -rf` 视为违规。
   被引用而必须下线时，先把会话切换/迁移到别的 preset，或 `--force` 并接受打印的影响面。
@@ -759,12 +658,8 @@
   ② `checkProfileBundleSync` 对「源在、目标缺」静默 `continue`，把缺失检测推给
   `profile-files-sync`，而后者只查 `files` 清单，清单外的 lib bundle 缺失两头都不管——
   这是 P-02（仪器假绿）与 P-03（知道没有变成拦住）的合体。
-- **已落地机制**：`gate:profile-bundle-sync`（装载点缺文件**判红**，不再 continue；判据面 =
-  `loadPointFiles` 的 lib 顶层 bundle 规则 + files 清单）、
-  `script:scripts/sync-profile.mjs`（`--apply --loadpoint` 现在会**补齐**缺失文件，
-  之前只打印 note、remediation 空转）、
-  `spec:scripts/gates/sync-profile.test.mjs`（两条回归钉：缺失必须判红；判红靠 lib 顶层
-  规则而不是 files 清单——把 files 清单置空也必须红）。
+- **已落地机制**：原门禁 `profile-bundle-sync`（及其配套自测）随 legacy 产品线退役删除——它守护的子系统已不在仓库，复发前提不成立；退役边界由 `gate:sage-gate-scope-selftest` 钉死（`--scope legacy` 必须被拒绝），事实记录见 [E-1b 退役记录](notes/implemented/process/2026-11-14-tier-e1b-gate-legacy-retirement.md)。
+
 - **复发记录（2026-09-16，同一根因第二次）**：`dsh-wanzh-hulian` 的 `files` 清单漏了
   `lib/atomic-store.js` 与 `lib/oauth-flow.js`（SEC-RT-006/007 新增，`lib/index.js` 正在 import 两者）。
   `npm pack --dry-run` 实测只打 8 个文件、两者均不在内——即**全新 `file:` 安装会 `ERR_MODULE_NOT_FOUND`**。
@@ -772,12 +667,12 @@
   （上一批手工 `--apply --loadpoint` 补过）。**机制守住了症状，没守住根因。**
   这条复发同时说明「下一版默认动作」里的那句纪律（同一次提交把文件加进 `files`）
   正是本账 P-08 点名的形态：用纪律守只有机制能守住的东西。
-  **复发后补上的机制（2026-09-16，同一日内）**：`gate:package-files-coverage` —— 断言
+  **复发后补上的机制（2026-09-16，同一日内）**：`package-files-coverage` 门禁（已退役）——断言
   「包里**运行时模块图**上的每个文件都在该包 `files` 射程内」，判据面取**声明入口的可达闭包**，
   刻意不取「`lib/` 顶层所有 bundle」（那是装载点判据的口径，搬到交付清单侧会在开发期模块上假红）；
   判定器与真实 `npm pack` 对全部受管包逐文件校准，立论基础（`pnpm` 对 `file:` 依赖按 `files` 物化）
   由 `spec:scripts/gates/package-files-coverage.test.mjs` 的一条真 `pnpm` 前提钉守着。
-  与它配对的 `gate:package-files-coverage-selftest` 里有一支恒真桩突变：把射程判定改成永远为真，
+  与它配对的 `package-files-coverage-selftest`（已退役）里有一支恒真桩突变：把射程判定改成永远为真，
   上面那条复发形状必须**漏过**——漏不过就说明拦住它的不是这段逻辑（P-02）。
   决策与取舍见 [ADR-0101](adr/ADR-0101.md)。
 - **下一版默认动作**：给包新增一个会被入口运行时 import 的文件时，**同一次提交**
@@ -807,15 +702,8 @@
   后续 QG-012 又发现同类**假绿**：用目标按钮高度算 `scale=height/40`，再算
   `height/scale`，24/32/40/48/60/80 任一输入都会恒等于 40。几次的共同点都是
   **判据写了，却没有用独立证据并拿一个该判红的状态跑它**。
-- **已落地机制**：`gate:settings-shell-criteria-selftest`（探针自带 `--self-test`：把
-  14 个已知状态、39 条断言喂进纯函数 `judge()`；AX scale 只取 pinned upstream 的
-  188px nav 与 28×28px close 两个节点，目标按钮集合不参与校准；并对目标尺寸恒真、
-  `button/(button/40)` 恒等式、锚冲突旁路、`l1Ok` / `l2Ok` / `pluginLoaded` 做 mutation，
-  任一突变不红即失败）、
-  `gate:dead-instrument`（「滚动区域当可滚性证据」已登记进
-  `scripts/gates/dead-instruments.json`，文档与脚本里再用它会被拦下）、
-  `script:scripts/acceptance/settings-shell-live.mjs`（L1 改用两条几何读数：导轨独立滚动 +
-  滚到底末项拿得到全高）。
+- **已落地机制**：原门禁 `settings-shell-criteria-selftest`（及其配套自测）随 legacy 产品线退役删除——它守护的子系统已不在仓库，复发前提不成立；退役边界由 `gate:sage-gate-scope-selftest` 钉死（`--scope legacy` 必须被拒绝），事实记录见 [E-1b 退役记录](notes/implemented/process/2026-11-14-tier-e1b-gate-legacy-retirement.md)。
+
 - **下一版默认动作**：新增或修改任何判据时，**先写下它的一对读数**——一个必须绿的状态、
   一个必须红的状态；写不出「该红」的那个，就说明这条判据还没有射程，不要合入。
   改完设置页探针跑 `node scripts/acceptance/settings-shell-live.mjs --self-test`
@@ -834,13 +722,8 @@
   **1323 个节点**，窗口、导航、几何读数全部齐全。Chromium 的 Accessibility 子树是**懒建**的，
   且只对**屏上**的窗口建。而探针当时把「读不到」这句话**替读者归因**成了「子树没有内容」，
   于是一个一行 `set frontmost` 就能自愈的状态，被报成了需要人工重启的设备故障。
-- **已落地机制**：`script:scripts/acceptance/settings-shell-live.mjs`（`ensureOnScreen()`：
-  先 `set frontmost` + 轮询到「树里有 AXWindow 且拿得到触发器或对话框」为止，自愈不成才
-  报错，且报的是**具体那一条**「窗口拉不到前台」而不是断言仪器坏了；
-  「仪器坏没坏」的家是 `harness-alive` 那条判据即 `macos-harness doctor` 的
-  `permissions.accessibility`）、`gate:dead-instrument`（「AX 树节点数当仪器死活证据」
-  已登记进登记簿）、`gate:settings-shell-criteria-selftest`（自检里断言探针**不得**
-  在离线路径碰实况仪器）。
+- **已落地机制**：原门禁 `dead-instrument`（及其配套自测）随 legacy 产品线退役删除——它守护的子系统已不在仓库，复发前提不成立；退役边界由 `gate:sage-gate-scope-selftest` 钉死（`--scope legacy` 必须被拒绝），事实记录见 [E-1b 退役记录](notes/implemented/process/2026-11-14-tier-e1b-gate-legacy-retirement.md)。
+
 - **下一版默认动作**：写仪器自检时，**先自愈再判**，自愈不成时报「走到了哪一步 +
   手上有什么读数」，**不要在错误信息里替读者断言原因**——一个自信而错误的归因比
   「我不知道为什么」更贵，因为它会让人去做一件确定没用的事（这里是重启应用）。
@@ -862,13 +745,8 @@
   活了一整轮参数改造（取 git HEAD 重算同样产出 1 个非空场景，**不是改造引入的回归**）。
   这也是 P-16（格式层的不变量没有读者）的近亲：**「一个页面只许有一个视图源」这条不变量，
   此前没有任何判据在读它**。
-- **已落地机制**：`spec:packages/capabilities/dsh-overseas-skills/test/host-routes.spec.mjs`
-  （「/fullstack-list：不返回 scenarios」——与通用线早就有的同一条用例对齐；
-  另有「14 个分组各有行、组头像互不相同、行集合与 manifest 一致」；两条都由
-  `gate:skill-lines` 跑，11 个文件 / 74 项）。
-  判据钉在**路由不得提供那一层**，而不是「页面画了几组」：后者要读界面，前者一条命令能说「不」。
-  两条用例的分工本身就是证据：突变自测（把路由改回旧写法）时，「14 组各有行」**仍然绿**，
-  只有 scenarios 那条红——**只查分组的判据永远抓不到这个缺陷**。
+- **已落地机制**：原门禁 `skill-lines`（及其配套自测）随 legacy 产品线退役删除——它守护的子系统已不在仓库，复发前提不成立；退役边界由 `gate:sage-gate-scope-selftest` 钉死（`--scope legacy` 必须被拒绝），事实记录见 [E-1b 退役记录](notes/implemented/process/2026-11-14-tier-e1b-gate-legacy-retirement.md)。
+
 - **下一版默认动作**：给一条技能线/一个设置页加路由时，**先问「这个页面的一级视图源是哪一个」**，
   只让路由返回那一层；要提供第二层（退化视图、增强视图）就必须同时说清它的**优先级**，
   并给「另一层非空时页面仍走对的那一支」留一条判据。发现「数据全对但界面不对」时，
@@ -887,11 +765,8 @@
 - **根因类**：校验对象与副作用对象不是同一个值，加上“边循环边校验、边循环边 mutation”。
   名字合法不等于 `installAs` 合法；单项复制成功不等于整批可提交；文件数/总字节相等也不等于内容相同。
   这是 P-03（知道没有变成拦住）与 P-16（不变量没有真实读者）的组合。
-- **已落地机制**：`gate:destructive-preset-skill-transactions`（`name/installAs/--ids` 最终名统一校验，
-  batch 尾项非法/重复时 workspace、lock 与 live mutation 均为零；symlink/hard-link/NFD/case collision、
-  同尺寸篡改、copy/fsync/journal/rename/close fault、并发 owner 与硬退出 recovery 全部有反例）、
-  `script:packages/capabilities/dsh-overseas-skills/scripts/install-fullstack-skills.mjs`（默认 dry-run；
-  existing 用完整目录 swap；第三方 apply 在 SEC-RT-002 approval ledger 完成前整批拒绝）。
+- **已落地机制**：原门禁 `destructive-preset-skill-transactions`（及其配套自测）随 legacy 产品线退役删除——它守护的子系统已不在仓库，复发前提不成立；退役边界由 `gate:sage-gate-scope-selftest` 钉死（`--scope legacy` 必须被拒绝），事实记录见 [E-1b 退役记录](notes/implemented/process/2026-11-14-tier-e1b-gate-legacy-retirement.md)。
+
 - **下一版默认动作**：任何批处理先把“最终会交给 open/copy/rename 的名字”列成一张 immutable plan，
   全批校验完才能拿锁；循环只消费已证明的 plan，不再做产品发现。若 mutation 需要多个固定目录，
   明说是 journaled crash consistency，不把“每次 rename 原子”写成“整批原子”。
@@ -904,12 +779,8 @@
 - **根因类**：P-02（仪器假绿）与 P-16（格式层不变量没有读者）。`alreadyInstalled` 先被追加进
   `skip`，又作为第四个手写数字再次加总；accounting problems 还在成功输出与写入分支之后才追加。
   只比总数也挡不住“删一项、补一个未知项”。
-- **已落地机制**：`gate:third-party-intake`（106 个 upstream ID + 1 个结构/生成一致性对象的 canonical
-  守恒；逐 repo 输出 imported/skipped/alreadyInstalled 双向差集）、
-  `gate:third-party-intake-selftest`（overlap、duplicate、missing、unexpected、同总数替换、坏 JSON、
-  写前失败、只读与原子替换负控）、
-  `script:packages/capabilities/dsh-overseas-skills/scripts/build-third-party-intake.mjs`
-  （所有问题先收口；零问题后才 tmp + fsync + rename）。
+- **已落地机制**：原门禁 `third-party-intake`（及其配套自测）随 legacy 产品线退役删除——它守护的子系统已不在仓库，复发前提不成立；退役边界由 `gate:sage-gate-scope-selftest` 钉死（`--scope legacy` 必须被拒绝），事实记录见 [E-1b 退役记录](notes/implemented/process/2026-11-14-tier-e1b-gate-legacy-retirement.md)。
+
 - **下一版默认动作**：只要一个对象可能有多个“已处理”理由，就先定义互斥终态与版本化 ID set；
   在构造 Set 前检查 duplicate，按 ID 做 missing/unexpected/overlap，最后才允许打印成功或写盘。
   数字相等只是结果，不是证明。
@@ -922,11 +793,8 @@
 - **根因类**：P-11（射程没有定义）与 P-16（同一事实多个家）。生成器知道两份来源，manifest 知道合并结果，
   verifier 却另写一个只读 mapping 的循环；页面扩容时没有任何机制要求验证分母同步扩容。另一个同形陷阱是
   把 live preset 的 89 条当前结果当作 approved product set——数量和结构都对，也不能证明 owner 批准了逐 ID 集合。
-- **已落地机制**：`gate:fullstack-catalog`（canonical `138/138 = 70 + 68`，逐项报告）、
-  `script:packages/capabilities/dsh-overseas-skills/scripts/fullstack-contract.mjs`（两源先合并，重复/归一化碰撞/
-  manifest 双向差集后再走同一 artifact 契约）、`gate:fullstack-whitelist`（owner 批准的 89 项 exact set、指纹与
-  138 catalog 闭合）、`gate:fullstack-contract-selftest`（extra 缺失、坏资源、删一补一、任意 whitelist 子集、
-  同数替换、重复项与指纹漂移负例）。live materialization 再由 `gate:agent-fullstack` 与批准集合双向全等。
+- **已落地机制**：原门禁 `fullstack-catalog`（及其配套自测）随 legacy 产品线退役删除——它守护的子系统已不在仓库，复发前提不成立；退役边界由 `gate:sage-gate-scope-selftest` 钉死（`--scope legacy` 必须被拒绝），事实记录见 [E-1b 退役记录](notes/implemented/process/2026-11-14-tier-e1b-gate-legacy-retirement.md)。
+
 - **下一版默认动作**：只要一个产品列表由两份以上输入组成，checker 必须 import 与生成器相同的合并实现，
   分母从版本化输入推导；产品“选择”再单独有一份 owner 批准的 exact set，不能用 live、安装结果或总数反推。
   catalog 与 selection 必须在 gate summary 里保留两个分母，任一缺失都不能被另一边的绿遮住。
@@ -940,8 +808,7 @@
 - **根因类**：把“最终看起来恢复了”误当成 ownership。finally 只知道一份旧快照，不知道目标在此期间
   是否已归属别人；固定路径同样没有 case owner。测试用于证明 fail-closed，却在自己的失败/中断路径上
   没有 containment，是 P-08（用纪律守机制问题）与 P-28（先改后验）的测试基础设施形态。
-- **已落地机制**：`gate:mutation-fixture-selftest`（唯一临时根、prepare→commit、path containment、
-  dev/inode ownership、半失败与 assertion+cleanup 双失败反例、SIGTERM/SIGINT 也必须回收自有根）、
+- **已落地机制**：
   `script:scripts/lib/mutation-fixture.mjs`（独立 repo/home/profile/tmp 与幂等 cleanup；进程级 live 根注册表 +
   `process.on('exit')` + 信号先回收再重发默认处置）、`script:scripts/lib/repo-attest.mjs`（六条结束路径的
   before/after 见证）。现存真实写入 mutation 已改为显式注入临时 root；真实 checkout/profile 只保留标明边界的
@@ -959,10 +826,8 @@
 - **根因类**：「注册了什么」与「回收了什么」是同一件事实的两份手工清单，而两者之间没有任何机制
   要求**全等**。写的时候两份清单就在同一个文件里相邻几十行，仍然会漏——因为漏一条不会让任何东西变红。
   叠加一层：`expiresAt` 这类「记下来的承诺」被当成了「已经生效的机制」（本账 P-03 的形态）。
-- **已落地机制**：`script:packages/capabilities/dsh-wanzh-hulian/test/oauth-routes.spec.mjs`
-  （成对清单按标识双向全等，并断言注册数本身——第一次运行就以 `12 !== 11` 打红，
-  证明它在量真东西而不是恒真）、`script:packages/capabilities/dsh-wanzh-hulian/lib/oauth-flow.js`
-  （所有权集中：到期定时器、幂等 `close(reason)`、`dispose()` 后拒绝新建，使「忘记收尾」没有落脚点）
+- **已落地机制**：原判据（`packages/capabilities/dsh-wanzh-hulian` 的 OAuth 成对清单与流程测试）（及其配套自测）随 legacy 产品线退役删除——它守护的子系统已不在仓库，复发前提不成立；退役边界由 `gate:sage-gate-scope-selftest` 钉死（`--scope legacy` 必须被拒绝），事实记录见 [E-1b 退役记录](notes/implemented/process/2026-11-14-tier-e1b-gate-legacy-retirement.md)。
+
 - **下一版默认动作**：凡成对动作——注册/回收、开端口/关端口、加锁/解锁、监听/解除、启用/停用——
   先写出成对清单，让判据断言**两个集合全等**，而不是「各自都被调用过」；再给**卸载与异常路径**
   各写一条真实用例（只在主路径上验证过的回收等于没有回收）。写下 `expiresAt`、`ttl`、`retryAfter`
@@ -983,13 +848,8 @@
   这是**看起来对、读起来也对**的写法缺陷，静态眼检几乎不可能发现；而它的表现（悬挂）
   与「网络慢」「客户端问题」同形，很容易被归因到别处。与本账 P-04 的合体形态：
   错误处理**写了**，却在真实路径上从没跑到。
-- **已落地机制**：`script:packages/infra/dsh-team-hub/test/bounded-body.test.mjs`
-  （三条真实用例分别守三条通路：代理面异常必须回 500、admin 面异常必须回 500、
-  代理面超限必须回 413；**变异自测 3/3 判红**——把三处 `return await` 分别改回 `return`，
-  对应用例全部失败，证明它们不是恒真的）、
-  同一脚本内的失败模式硬化（`request()` 自带 5s 超时、`server.closeAllConnections()`）：
-  缺这两条时「少一个 await」的失败表现是整个测试文件**挂住**而不是判红，
-  仪器本身会假绿——同一根因在测试侧再犯一次。
+- **已落地机制**：原判据（`packages/infra/dsh-team-hub` 的 bounded-body 测试）（及其配套自测）随 legacy 产品线退役删除——它守护的子系统已不在仓库，复发前提不成立；退役边界由 `gate:sage-gate-scope-selftest` 钉死（`--scope legacy` 必须被拒绝），事实记录见 [E-1b 退役记录](notes/implemented/process/2026-11-14-tier-e1b-gate-legacy-retirement.md)。
+
 - **下一版默认动作**：`try` 块里返回 promise 一律写 `return await`。写错误处理路径的用例时，
   先注入变异确认它会响，再相信它——**没响过的判据等于没有判据**。
   断言「有响应」的用例必须自带超时，否则被测缺陷会让测试挂住而非判红，把它伪装成「环境慢」。
@@ -1010,14 +870,13 @@
   结束方式。与本账 P-31 同族（把「最终看起来恢复了」当成 ownership），但更隐蔽：P-31 至少还有一个
   写回动作，这里连动作都没执行，因此**执行痕迹只留在文件系统上**，而门禁看的全是它自己的读数。
   叠加一层 P-02：门禁跑前跑后都是同一份脏工作树，「没看」与「看过且干净」在读数上同形。
-- **已落地机制**：`gate:mutation-fixture-selftest`（真子进程 SIGTERM/SIGINT 用例：自有根必须被回收，
-  且退出方式必须仍是**信号死亡**而不是被改写成正常退出）、
+- **已落地机制**：
   `script:scripts/lib/mutation-fixture.mjs`（live 根注册表 + `process.on('exit')` + `SIGINT`/`SIGTERM`/`SIGHUP`
-  先回收再以默认处置重发；`mutationRoot()` 是给「只想要一个不会泄漏的临时根」的窄接口）、
-  `script:scripts/lib/repo-snapshot.mjs`（before/after 快照：tracked/untracked 内容哈希、声明根名录、
-  未声明 ignored 区域、HEAD/refs/index 字节；空射程与目录折叠一律判红）、
-  `gate:repo-attest-selftest` 与 `script:scripts/lib/repo-attest.test.mjs`（六条结束路径逐条见证）、
-  `gate:gate-concurrency-selftest`（10 轮 × 2 条完整 gate 并发，仓库零差异 + lane 读数不得分裂）。
+  先回收再以默认处置重发；`mutationRoot()` 是给「只想要一个不会泄漏的临时根」的窄接口）
+  `script:scripts/lib/repo-snapshot.mjs`（before/after 快照：tracked/untracked 内容哈希、声明根名录
+  未声明 ignored 区域、HEAD/refs/index 字节；空射程与目录折叠一律判红）
+   与 `script:scripts/lib/repo-attest.test.mjs`（六条结束路径逐条见证）
+  。
 - **下一版默认动作**：给临时资源写回收时，先问「进程被 kill 时谁收」——只写 `finally` 等于没写。
   凡「某某没被改动」这类断言，先立一份可复算的 before/after 快照契约再断言，不要用「跑两遍 `git status`
   看起来一样」代替。数的对象要**真的去数**（`ls -d $TMPDIR/prefix-* | wc -l`），不要凭印象说「应该没有残留」。
@@ -1034,11 +893,9 @@
   而它的返回值在进程组合的某一层被替换掉**。危险在于它比 `|| true` 隐蔽得多——`|| true` 一眼可疑，
   而 `| tee` 是"为了留下证据"这个**正确动机**带来的副作用。本仓库的整个门禁哲学（退出码即契约）
   因此在这条管道上失效。
-- **已落地机制**：`gate:ci-workflow-contract`（判据 `MASKED_PIPE_PATTERN`：管道末端是
-  `tee`/`cat`/`head`/`tail`/`grep`/`sort`/`uniq` 且该步骤的 `run` 里没有 `set -o pipefail` 即判红；
-  变异 22 与一条「基线里每个含管道的步骤都必须真有 pipefail」的反向断言守着它）、
-  `script:.github/workflows/gate.yml`（四个含管道的步骤都先 `set -o pipefail`）、
-  `gate:ci-workflow-contract-selftest`（29 条反向自测）。
+- **已落地机制**：
+  `script:.github/workflows/gate.yml`（四个含管道的步骤都先 `set -o pipefail`）
+  。
 - **下一版默认动作**：写 CI 步骤时，只要命令进管道，先写 `set -o pipefail`；能不用管道就不用
   （`> file` 重定向不会丢退出码）。审别人的 workflow 时，**不要看 GitHub 的绿勾判断门禁是否通过**——
   打开 artifact 读 JSON 里的 `status`，绿勾只说明"步骤没非零退出"，那正是本条要说的事。
@@ -1057,11 +914,8 @@
   （一旦某条判据被证明会假红，它下一次真红也会被当成噪声）。根子在于**读一个 API 之前没有确认
   它返回的字段集**：端点名对了、HTTP 200 了、JSON 也能解析，唯独少读了两个字段，而缺字段与
   「字段为空」在比对逻辑里长得一样。
-- **已落地机制**：`gate:ruleset-audit`（先 `GET /rulesets` 列 id，再逐条 `GET /rulesets/{id}` 取详情；
-  退出码 0/1/2 = 全等 / 不符 / **拿不到读数**，第三种必须与前两种分开）、
-  `gate:ruleset-declaration-selftest` 与 `script:scripts/gates/ruleset-audit.test.mjs`
-  （15 条反向自测，其中一条专门用**真实摘要形状**做负例：判据必须判红，而不是判成「保护不在」）、
-  `script:scripts/gates/fixtures/rulesets-live.json`（基线取自真实 API 读数而非手写样本）。
+- **已落地机制**：原门禁 `ruleset-audit`（及其配套自测）随 legacy 产品线退役删除——它守护的子系统已不在仓库，复发前提不成立；退役边界由 `gate:sage-gate-scope-selftest` 钉死（`--scope legacy` 必须被拒绝），事实记录见 [E-1b 退役记录](notes/implemented/process/2026-11-14-tier-e1b-gate-legacy-retirement.md)。
+
 - **下一版默认动作**：读一个 API 之前，先把它**实际返回的字段集**打出来对一遍（`gh api … --jq 'keys'`），
   不要凭 schema 记忆。凡是"某东西不存在"的结论，先问一句：**找不到，是因为它真的没有，
   还是因为我查的地方本来就不放它？** 拿到「不存在」时，用法一次**已知存在**的同类对象做对照实验。
@@ -1084,11 +938,10 @@
   更隐蔽的是它**依赖机器状态**：干净检出上没有软链，所有自测全绿；一旦有人在 checkout 里
   放了个软链（哪怕是打包备份），门禁才开始红。
 - **已落地机制**：`script:scripts/lib/repo-snapshot.mjs`（untracked 射程先分拣：符号链接走
-  `readlinkSync` 记目标字符串、普通文件才交给 `git hash-object`；悬空与有效软链都能读，
-  且「目标 A → 目标 B」与「有效 → 悬空」都是可见变化）、
-  `script:scripts/lib/repo-snapshot.test.mjs`（新增回归用例：仓库里同时放悬空软链与有效软链，
-  必须各自成条目、digest 互不相同、连拍两次逐字相同、目标一变必须点名判红）、
-  `gate:repo-snapshot-selftest`。
+  `readlinkSync` 记目标字符串、普通文件才交给 `git hash-object`；悬空与有效软链都能读
+  且「目标 A → 目标 B」与「有效 → 悬空」都是可见变化）
+  `script:scripts/lib/repo-snapshot.test.mjs`（新增回归用例：仓库里同时放悬空软链与有效软链
+  必须各自成条目、digest 互不相同、连拍两次逐字相同、目标一变必须点名判红）。
 - **下一版默认动作**：给一批对象做内容哈希（或任何批量外部命令）时，先问一句：**这批东西里
   有没有不是普通文件的对象？**（软链、FIFO、socket、设备节点）。批量命令在第一个坏输入上
   停下来的行为很常见，所以「一个坏输入」要按**整批失败**来设计错误信息——把路径与原因带出来，
@@ -1117,13 +970,8 @@
   而 v0→v1 迁移器对该条目做**精确成员**校验（只有 `name`/`description`）——基座一升到 2.0.10、
   迁移链第一次真正跑起来，LUTE 自己的会话就被自己的扩展成员整条拒绝。
   实测射程：本机 470 份 v0 会话只有 **74** 份能读，396 份死在这一条。
-- **已落地机制**：`gate:resource-path-reachability`（扫描产物里会被补丁改到的 `lib/` 与
-  `node_modules/@deepseek-ai/**`，抽出**路径形态**的资源根字面量，按产物真实形态判定可达性；
-  只钉路径——`String.replace` 的替换值与正则字面量里的同名字符串是合法 no-op，判它们红就是
-  仪器假红）、`gate:resource-path-reachability-selftest`（用**缺陷原文**当输入必须判红；
-  用已验收的 `main.js` replace 串与已修复产物必须静默；空射程/形态未知报 skip 而非 ok）、
-  `gate:patch-anchors`（P0-8 退役：改为钉上游静态 import + 否定式「不得再把 `app.asar.unpacked`
-  写进路径」）。
+- **已落地机制**：原门禁 `resource-path-reachability`（及其配套自测）随 legacy 产品线退役删除——它守护的子系统已不在仓库，复发前提不成立；退役边界由 `gate:sage-gate-scope-selftest` 钉死（`--scope legacy` 必须被拒绝），事实记录见 [E-1b 退役记录](notes/implemented/process/2026-11-14-tier-e1b-gate-legacy-retirement.md)。
+
 - **下一版默认动作**：任何补丁里**写死的路径/版本/布局常量**，都是**一条会随基座迁移过期的
   环境事实**。落盘前问两句：① 这条常量是不是可以由**运行时解析器**给出（包自身 `exports` +
   静态 `import`）？能就别写死；② 判据是不是只查了「补丁的身份标记」？那就补一条**产物侧**的
@@ -1146,17 +994,8 @@
 - **根因类**：P-07（一条事实多个家，只改了其中一处）叠 P-05（隔着一层写「字面量」）。键名的家本该是
   **插件自己的 `Config`**，却被抄进了正则、抄进了两个生成器的模板字符串。手抄的每一份都是一条会随
   基座迁移过期的环境事实，且各自都不报错——产物那份要等装到用户机器上才响。
-- **已落地机制**：`gate:preset-config-schema`（按插件真实 `Config` 判每一行 config：① `Config(obj)`
-  同 schema 同调用点 ⇒ 同判罚；② **键集判据**——实测 schemastery **不拒未知键**，只调一次 schema 会漏
-  「旧键还在、新键有默认值」；③ 取不到 schema / 解析不了归 `unverifiable` 并**单独计数**；四态分母
-  `discovered = ok + failed + unverifiable + notApplicable` 守恒；射程 = live 根 + 待发布出货载荷，
-  已打 tag 的按 ADR-0067 排除）、`gate:preset-config-schema-selftest`（缺陷原文必须判红、未声明键必须
-  判红、模板占位符/块标量/group/disabled 静默、分母守恒、射程为空报 skip）、
-  `script:packaging/assemble.sh`（**在 `tar` 之前**判出货副本，让坏字节在成为载荷之前就红）、
-  `sync-fullstack-persona.mjs` 的锚点改为**认结构不认键名**（`- id: persona` → `name: '<pkg>'` →
-  `config:` → 恰好**一个**字面块标量键；0 个或 ≥2 个都响亮失败——猜错键会把人格写进 `suffix`，
-  两边都不报错，只有行为变了）、`gate:agent-fullstack-selftest` 的 M11/M12（键名换 `preamble` 必须
-  照读照写且不得擅自改回 `prefix`；`|` 与 `|-` 是格式字节、不是事实）。
+- **已落地机制**：原门禁 `preset-config-schema`（及其配套自测）随 legacy 产品线退役删除——它守护的子系统已不在仓库，复发前提不成立；退役边界由 `gate:sage-gate-scope-selftest` 钉死（`--scope legacy` 必须被拒绝），事实记录见 [E-1b 退役记录](notes/implemented/process/2026-11-14-tier-e1b-gate-legacy-retirement.md)。
+
 - **下一版默认动作**：任何工具要读/写「上游的某个名字」（配置键、字段名、目录名、标量标记），先问
   **这份事实的家在哪里**——能由插件自己的 schema、包自身 `exports` 或运行时解析器给出，就别抄进模板
   与正则。判据要拿**产物对着权威**判，不要判「我们的字面量还在不在」。必须容忍旧名字时，容忍只放
@@ -1180,16 +1019,8 @@
 - **根因类**：P-03（知道没有变成拦住）叠 P-02（仪器假绿）叠 P-08（用纪律守只有机制能守住的东西）。
   与 P-39 同形但是另一个面：P-39 是**配置键**的名字被钉进工具，本条是**类名**被钉进插件——
   而插件比工具更糟：它工作在用户机器上，失手的表现不是红字而是「界面悄悄变回官方样子」。
-- **已落地机制**：`gate:plugin-ui-anchor-drift`（声明 × 产物逐条核：包根 `ui-anchors.json` 是上游依赖的
-  **唯一家**，插件 import 它做运行时定位、门禁读它做核对；射程 = 装机 app ∪ 未打 tag 的 staging 树；
-  **两种红必须可区分**——「上游改了名字」与「前缀形态超出认识的字符集」（归档实测过
-  `U-8p4G_root` 这种含连字符的前缀）报不同的原因；射程为空报 skip 不报 pass；分母守恒）+
-  `gate:plugin-ui-anchor-drift-selftest`（缺陷原文判红、恒真桩突变必须让用例失效）、
-  `live-selectors.ts` 的**双向**断言（清单 id 与 `ANCHOR_KEYS` 互为子集，不一致即抛——
-  只有「规则存在但永远解析不到」这个方向是静默的，必须由机制拦）、
-  `hero-title.ts`（标题改按**关系**定位：角标父容器里唯一的有文字叶子兄弟；0 或 ≥2 候选**不猜**，
-  报 degraded）、插件测试接缝改**硬前置**（读不到当前基座产物就判红，不再 `skipIf`；
-  路径的家是 `scripts/lib/app-resources.mjs`）、`docs/sop/dmg-release.md` §0 增加实况验收必跑项。
+- **已落地机制**：原门禁 `plugin-ui-anchor-drift`（及其配套自测）随 legacy 产品线退役删除——它守护的子系统已不在仓库，复发前提不成立；退役边界由 `gate:sage-gate-scope-selftest` 钉死（`--scope legacy` 必须被拒绝），事实记录见 [E-1b 退役记录](notes/implemented/process/2026-11-14-tier-e1b-gate-legacy-retirement.md)。
+
 - **下一版默认动作**：给插件加「自我诊断」时，同时回答一个问题——**谁读它？** 诊断写进
   `dataset` / Console 只对有 devtools 的人可见；要拦住它，必须有一部分落在**机器会跑的判据**里
   （门禁读产物、探针读现场、SOP 要求跑探针）。另外：**任何依赖上游名字的插件，测试接缝必须指向
@@ -1225,12 +1056,8 @@
   与 P-30 的区别：P-30 是「有两份来源、只读了一份」（来源**数量**），本条是「来源只有一份、
   但读不完整」（**遍历深度与边界**）。与 P-11 的区别：P-11 是「射程由环境决定」与「射程为空」，
   本条是**射程非空却残缺**——空射程至少还能靠「为空必须报 skip」被拦下，残缺射程连这个信号都没有。
-- **已落地机制**：`script:scripts/acceptance/theme-live-gui.mjs`（声明收集改为递归进容器规则，
-  实例①已修；那三个实例里另外两个**尚无机制**，见「下一版默认动作」）；
-  `gate:theme-tokens-selftest`（实例④已修：射程按包的**实际形态**分流——有 `src/` 扫 `src/`、
-  没有则扫 `lib/`，且**引用侧与声明侧必须两侧对齐**，否则会出现「引用被收下、声明看不见」的
-  不对称，同包声明+同包引用当场被判成幻觉 token，那是假红。三条突变用例各守一个退化方向：
-  改回只扫 `src`、`src`+`lib` 全扫、声明侧只扫 `src`——任一种都会让对应用例变红）。
+- **已落地机制**：原门禁 `theme-tokens-selftest`（及其配套自测）随 legacy 产品线退役删除——它守护的子系统已不在仓库，复发前提不成立；退役边界由 `gate:sage-gate-scope-selftest` 钉死（`--scope legacy` 必须被拒绝），事实记录见 [E-1b 退役记录](notes/implemented/process/2026-11-14-tier-e1b-gate-legacy-retirement.md)。
+
 - **下一版默认动作**：写任何「扫一遍 X」的判据时，先回答**「X 的边界是谁定的？」**。
   若边界来自枚举，必须**同时写出它的补集**并把两者都渲染进读数：扫了 N 个、按什么规则跳过了 M 个、
   以及**凭什么是这个规则**。只报分子的仪器无法区分「全都合格」与「我只看了一部分」，
@@ -1264,15 +1091,8 @@
   代价却记在另一个状态的名字上，还会再把人骗去重启一次（P-26 的同型前科）。
   第二例同理：把「树够大了」当成了「树建完了」。与 P-21 的分工：P-21 管**一句话**盖住两种前提，
   本条管**一个谓词**窄于一整类现实——分类粒度本身就是判据的一部分。
-- **已落地机制**：`script:scripts/acceptance/settings-shell-live.mjs`（入口规则收成**一个家**
-  `SETTINGS_TRIGGER_NAME / ROLES / NAME_FIELDS`，JS 求值器与实况 python 片段由同一组常量生成、
-  自检断言同源；前置失败按**真实状态**分成 `window-off-screen` / `ax-tree-incomplete` /
-  `settings-entry-unreadable` 三类，自愈轮询 6 → 10 次）、
-  `gate:settings-shell-criteria-selftest`（`--self-test` 14 个状态 / **39 条断言**；
-  两条突变控制专盯本条——名字字段缩回只认 `title`、角色集合缩成一个，两条都必须判红并点名）、
-  `gate:changed-packages-selftest`（第三例已修：对账的**两侧都要收 rename 的两端**——期望集本来
-  就新旧都收，实际集补上 `entry.from`。突变验证「让解析器真的丢掉源路径」时，L2 与既有的
-  「rename 必须同时映射旧包与新包」**两条同时判红**，证明修完不是恒真桩）
+- **已落地机制**：原门禁 `settings-shell-criteria-selftest`（及其配套自测）随 legacy 产品线退役删除——它守护的子系统已不在仓库，复发前提不成立；退役边界由 `gate:sage-gate-scope-selftest` 钉死（`--scope legacy` 必须被拒绝），事实记录见 [E-1b 退役记录](notes/implemented/process/2026-11-14-tier-e1b-gate-legacy-retirement.md)。
+
 - **下一版默认动作**：给失败分支起名字之前，先问**「这个谓词漏掉一个正常状态时，它会记到哪个
   名字上」**。凡是「我没认出它」与「它没发生」共用一条分支的，都拆成两条：一条报**我看了什么**
   （读数），一条报**它是什么状态**（结论）。分类粗一格，读的人就会去做一件确定没用的事；
@@ -1299,11 +1119,10 @@
   仪器读错，而是这份读数**根本不属于这条判据**——它没有 owner，于是「对象坏了」与
   「别人动了它」只能靠猜。与 P-31 的分工：P-31 管**我自己**别去覆盖别人的合法修改，
   本条管**别人的写入**让我的判据不可归因。
-- **已落地机制**：`script:scripts/lib/repo-attest.mjs` + `gate:repo-attest-selftest`
+- **已落地机制**：`script:scripts/lib/repo-attest.mjs` + 
   （把「我读期间对象变了」做成一条**可判定的读数**而不是猜测：六条结束路径逐条见证
-  before/after 摘要）、`gate:gate-concurrency-selftest`（10 轮 × 2 条完整 gate 并发，
-  被见证仓库必须零差异）、`script:scripts/acceptance/settings-shell-live.mjs`
-  （前置条件读不出时**不产出判决**——「不可归因」不允许被写成绿或红）、
+  before/after 摘要）
+  （前置条件读不出时**不产出判决**——「不可归因」不允许被写成绿或红）
   `DSH_ATTEST_REPO=<独占副本>`（`scripts/gate.mjs` 里明写：并发窗口内的外部写入是
   **别人的写入**，用独占副本再跑，**不要放宽判据**）
 - **下一版默认动作**：一条红出现时先问**「这份读数有没有 owner」**——这个工作树、这个实例，
@@ -1327,9 +1146,9 @@
   它与 P-07 的常见形态不同：不是「改了一处漏一处」，而是**读了一处、而那一处不是权威**——
   两份平时给出同样的答案，只在**升级窗口**里分叉，而那时人已经忘了自己读的是哪一份。
 - **已落地机制**：`script:scripts/lib/app-resources.mjs`（已装 app 资源根的**唯一**来源：
-  按 `Resources/app` 与 `app.asar` 的存在性判形态、**每调用时探测禁止缓存**，
-  两者都不存在返回 `null` 让调用方按「app 未安装」处理——**不得猜路径**）、
-  `gate:resource-path-reachability`（射程钉在装机产物上，按产物真实形态判可达性）
+  按 `Resources/app` 与 `app.asar` 的存在性判形态、**每调用时探测禁止缓存**
+  两者都不存在返回 `null` 让调用方按「app 未安装」处理——**不得猜路径**）
+  
 - **下一版默认动作**：凡从「上游产物 / 平台行为 / 宿主实现」下结论，先把**这份字节的来源**
   写进读数：绝对路径 + 版本，并确认它等于 `vendor/dsh-desktop.pin` 指的那一份；拿不到就写
   「未验证」。**两条路径同名也算两份**——分叉只在升级时出现，而升级正是你最不可能记得
@@ -1353,15 +1172,13 @@
   与 P-42 是同一个毛病（把真实状态塞进一个顺手拈来的分类），只是这次发生在**诊断自己**身上。
   本条的代价不在单次失败（chmod 一句就修好），而在于它**冒充**了另一个更贵的结论：
   「并发写入污染读数」是会让人去换独占副本、去停别人的会话的，而这里只需要 `chmod 644`。
-- **已落地机制**：`gate:permission-bits`（**2026-09-21 收口**，本条的原始留白在此关闭——
-  落账时按 P-03 写的是「约定，无强制」，且入口文件正被另一会话持着未提交改动，动它等于把
-  别人的在飞工作一起提交〔P-43 / ADR-0061 的本地装配纪律〕，故当时只记账）。判据射程 =
-  **本轮改动面**（与 `changed-packages` 同一份 `resolveChangedScope` 的四类来源并集，
+- **已落地机制**：。判据射程 =
+  **本轮改动面**（与 `changed-packages` 同一份 `resolveChangedScope` 的四类来源并集
   刻意**不**全仓扫描：噪声会把校验变成被关掉的校验〔P-07〕）；判的是「三个读位全空」
   （`000` 及其变体 `020/040/060`）与「读位齐备但 `R_OK` 被拒」两种形态，判红点名
   「文件 + 当前权限位」并把**先 stat 再怀疑任何人**写进文案；射程里没有可判文件时给 skip
   而不是 pass（「没得判」与「判过且合格」必须长得不一样〔P-15〕）。
-  `gate:permission-bits-selftest` 是它的反向自测（`chmod 000` 判红、`644/755` 静默、
+   是它的反向自测（`chmod 000` 判红、`644/755` 静默
   已删除/非普通文件只进读数；恒真桩突变下 4/8 用例变红——2026-09-21 实测）。
   历史信号仍在：`script:scripts/gate.mjs` 在不可读时整体以 `EACCES` 失败、下一次写入被拒。
 - **下一版默认动作**：写入被拒时，**先 `stat -f '%Sp %N' <file>` 再怀疑任何并发写者**——
@@ -1383,12 +1200,8 @@
   （没人问这个问题），补上判据之后又是**有兜底所以恒真**（问了也问不出来）。
   与 P-27（数据全对、页面全错）的共性是「读完数据源会得出『没问题』」，但那条的破法是
   去读**完整负载**；这条的破法只能是**换一个判据** —— 判身份，不判存在。
-- **已落地机制**：`script:packages/capabilities/dsh-overseas-skills/scripts/verify_static.mjs`
-  （14 枚分组头像**存在且互不相同** —— 把判据从「有没有」改成「是不是它自己的」，且与节点
-  事实源逐条对账而不是把数字写进判据）、
-  `script:packages/capabilities/dsh-overseas-skills/scripts/assign_lute_icons.py`
-  （兜底照留，但**把回落名单打印出来并点名**：静默回落正是「以为每行都有自己的图」的来源）、
-  `gate:skill-lines`（三条线各自的验证器串进 `pnpm run gate`）
+- **已落地机制**：原门禁 `skill-lines`（及其配套自测）随 legacy 产品线退役删除——它守护的子系统已不在仓库，复发前提不成立；退役边界由 `gate:sage-gate-scope-selftest` 钉死（`--scope legacy` 必须被拒绝），事实记录见 [E-1b 退役记录](notes/implemented/process/2026-11-14-tier-e1b-gate-legacy-retirement.md)。
+
 - **下一版默认动作**：写「X 有没有」这类判据之前先问一句 —— **读 X 的那条路径有没有兜底？**
   有兜底，存在性判据恒真，必须改成判**身份**：互异性、与事实源逐条对账，或者绕开兜底直接读
   **兜底之前的那份来源**。兜底本身不一定要删（它避免了空白脸），但两条硬要求：
@@ -1414,12 +1227,8 @@
   是一个**不成立的前提**。与 P-15 的分工：P-15 说的是**进程内存里的字节**（刷新不是生效路径），
   本条说的是**磁盘上有三份字节**（同步不是自动的）—— 两条都过才叫生效。与 P-44 的分工：
   那条讲**上游**两份同名参照物，本条讲**自己这个包**的三份副本。
-- **已落地机制**：`gate:profile-bundle-sync`（装载点字节漂移判红 —— 本轮正是它当场点名的）、
-  `script:scripts/sync-profile.mjs`（`--apply --loadpoint` 按 tmp+mv 语义补装载点、
-  `--apply` 同步安装源、`--check` 只读复检）、
-  `script:packages/capabilities/dsh-overseas-skills/scripts/pipeline.sh`
-  （受管文件一律 tmp+mv 落盘；`-ef` 守卫防 `cat >` 遇硬链接把源与副本一起截成 0 字节 ——
-  这条守卫的存在本身就说明同一根因在本仓库已经复发过一次）
+- **已落地机制**：原门禁 `profile-bundle-sync`（及其配套自测）随 legacy 产品线退役删除——它守护的子系统已不在仓库，复发前提不成立；退役边界由 `gate:sage-gate-scope-selftest` 钉死（`--scope legacy` 必须被拒绝），事实记录见 [E-1b 退役记录](notes/implemented/process/2026-11-14-tier-e1b-gate-legacy-retirement.md)。
+
 - **下一版默认动作**：改任何被 `file:` 依赖的包之后，把「生效」当成**三级各答一次**的问题：
   工作树改了吗 → 安装源与它一致吗 → 装载点与它一致吗 → 重启过了吗 → **运行层读数**变了吗。
   前三级一条 `--check` 能一次问完，别用「我明明改了」代替。
@@ -1442,23 +1251,8 @@
   它现在**没有任何判据在读**：入库面与出货面各自都有一条链，两条链的交点——「已提交的
   事实源里不许出现构建机路径」——没有名字、没有 owner，所以谁都不报错（P-01 的同族：
   事实流进产物面之后，就没有人再核对它了）。
-- **已落地机制**：`script:packaging/scripts/rewrite-build-paths.mjs`（发布期把
-  `/Downloads/skills`、`~/.dsh`、仓库根等映射成 `__SKILL_INTAKE_SOURCE__` / `__DSH_HOME__` /
-  `__LUTE_REPO__`；**出货链是闭的**）、
-  `script:packages/capabilities/dsh-overseas-skills/test/intake-promote-writer-roundtrip.spec.mjs`
-  （同一族的另一半：入库工具的自检必须真的能跑起来——它的自检一度**对任何输入都失败**，
-  见 P-03 的读法）。
-  **2026-09-21 收口「仍是流程，无强制」那句**（首选修法与判据两条都落地）：
-  ① **写入者直写占位符**——`intake-install.mjs` 的 `_meta.from`/`sourceUnit` 与
-  `scan-runtime-deps.mjs` 的 `_meta.from`/`venvPython` 不再写环境值（helper 在
-  `intake-lib.mjs`：`sourceUnitPlaceholder` / `dshHomePlaceholder`，
-  `__DSH_HOME__` 的语义与已提交值一致 = `~/.dsh` 本身）；受控样本实测（2026-09-21）：
-  重跑两条命令后四字段全部是占位符、`/Users/` 命中 0 处。
-  ② **判据读入库面**——`gate:intake-placeholders`（扫两份清单，逐行判 `/Users/…` 与字面
-  `$HOME`，判红点名「文件 + 行」；读不到/射程为空判红〔P-15〕；恒真桩突变下 3/7 用例变红——
-  2026-09-21 实测），`gate:intake-placeholders-selftest` 是它的反向自测。
-  射程刻意只有这两份清单（它们是实测被写脏的那两份），与出货链的 `rewrite-build-paths.mjs`
-  划清边界、不双写。
+- **已落地机制**：原门禁 `intake-placeholders`（及其配套自测）随 legacy 产品线退役删除——它守护的子系统已不在仓库，复发前提不成立；退役边界由 `gate:sage-gate-scope-selftest` 钉死（`--scope legacy` 必须被拒绝），事实记录见 [E-1b 退役记录](notes/implemented/process/2026-11-14-tier-e1b-gate-legacy-retirement.md)。
+
 - **下一版默认动作**：跑完任何会重写这两份 manifest 的命令（`intake-install.mjs`、
   `scan-runtime-deps.mjs`）之后，**提交前看 `gate:intake-placeholders` 的读数**——
   它逐行点名 `grep -c "$HOME" packages/capabilities/dsh-overseas-skills/manifest/{intake-provenance,runtime-deps}.json`
@@ -1482,20 +1276,18 @@
   「这条路径被谁承诺过？」不在清单的生成式里，所以清单永远答不出它——而且**它答错的方式
   很自信**：体积大、零引用，两条读数都是真的，结论却是反的。与 P-01 / P-48 同族：
   事实流到一个新面（清场）之后，没有人在新面上核对它。
-- **已落地机制**：`gate:release-artifacts-intact`（`script:packaging/scripts/release-verify.sh`
-  ——「只做归档、不做仓库内副本」这一支被 ADR-0067 明确否决过，理由是构建侧看不到产物、
-  门禁无从对照；未登记目录只报告并补锁，不判红）· 文件系统 `uchg` 不可变标志
-  （ADR-0067 决策 2：把误删变成「必须表过态才可能发生」）· `gate:object-store-hygiene`
-  （SEC-RT-011 / ADR-0121，同一批的**邻族**：它管的是**没有承诺**的那些对象——垃圾包、
+- **已落地机制**：· 文件系统 `uchg` 不可变标志
+  （ADR-0067 决策 2：把误删变成「必须表过态才可能发生」）· 
+  （SEC-RT-011 / ADR-0121，同一批的**邻族**：它管的是**没有承诺**的那些对象——垃圾包
   超限 blob；两者必须分开判）。
   **2026-09-21 收口「只有纪律」那句**：三步序固化进工具 `script:scripts/cleanup-inventory.mjs`
   （读数三问按固定顺序：① 承诺＝发布清单 `SHA256SUMS`/`*.sha256` ＋ `uchg` 标志 ＋ 门禁射程 ＋
   ADR 决策段；② 引用＝`git grep` 代码目录；③ 体积——**只在①②都为否时出场**，①②任一命中即
   出局进「证据面」）。2026-09-21 实测：`packaging/release/` 全部 11 个候选（9 个版本 + 2 个
-  `.replaced-*` 留档）被①拦下、零个进建议；一个无承诺无引用的临时目录正常进建议列表；
+  `.replaced-*` 留档）被①拦下、零个进建议；一个无承诺无引用的临时目录正常进建议列表
   每条输出都带三步各自的读数（不是只给结论）。纯层自测在 `script:scripts/lib/cleanup-inventory.test.mjs`
   （11 条：纯判三态 / 四类承诺各自读数 / 引用与承诺分开报 / 体积只在都否时出场）。
-  **诚实读法**：工具是**读数不是门禁**——不判红、不删除；「拿起工具跑一遍」本身仍是纪律，
+  **诚实读法**：工具是**读数不是门禁**——不判红、不删除；「拿起工具跑一遍」本身仍是纪律
   变的是「答案不再由体积那把尺子单独决定」。
 - **下一版默认动作**：清场清单里的每一条，在进入删除批次之前先跑三个问题，**顺序固定**：
   ① **它被谁承诺过**（这个路径出现在 `release/*.sha256`、`uchg` 标志、门禁射程、ADR 决策里吗）
@@ -1522,15 +1314,8 @@
   **会沉默**——因为它报的就是「测不到」。判据与其前提住在两个方向：前提在上游制品里，
   判据在本仓里，前提变的时候没有任何人会被通知。与 P-25（射程恒为同值而没被验证）相邻：
   那条是射程**从来没验证过**，这条是**曾经验证过、后来前提没了**。
-- **已落地机制**：`script:packages/surfaces/dsh-newapp-local/scripts/geometry-probe.mjs` 与
-  `script:packages/surfaces/dsh-newapp-local/scripts/reconcile-probe.mjs`（外部门路一律**候选列表**，
-  新路径优先、旧路径兜底、全不在则**大声退出 2**，错误消息里写明试过的每个候选；
-  类名哈希前缀两种形状都认，读数里回显解析到的前缀——形状再变时报错即警报）；
-  `gate:sidebar-row-axis` 的 `ruleBody`（对「分组选择器续行」用负向后顾，只有**行首**的选择器
-  才是规则自己的选择器）；几何探针夹具**全局冻结 `transition/animation`**——行规则带
-  `transition: background 180ms` 时，挂载后立刻读 `getComputedStyle()` 会拿到插值中的中间值
-  （`rgba(0,0,0,0.03)` 而非 `rgba(0,0,0,0)`），而 `border`/`radius` 没有 transition 所以是终值，
-  两者不同步会出现「规则只生效了一半」的假象。
+- **已落地机制**：原门禁 `sidebar-row-axis`（及其配套自测）随 legacy 产品线退役删除——它守护的子系统已不在仓库，复发前提不成立；退役边界由 `gate:sage-gate-scope-selftest` 钉死（`--scope legacy` 必须被拒绝），事实记录见 [E-1b 退役记录](notes/implemented/process/2026-11-14-tier-e1b-gate-legacy-retirement.md)。
+
 - **下一版默认动作**：凡是读取**本仓之外的制品**（安装包、构建产物、上游样式表、上游 DOM 形状）的
   探针或判据，「形状」一律候选枚举 + 失败 loud + 读数回显解析到的形状；「前提」（root 有多高、
   谁吸收位移）必须用**结构断言**重写（量补偿机制本身），不允许沿用被前提化的旧断言；夹具里只要
@@ -1554,9 +1339,9 @@
   OCR 文本框会把相邻列的深色像素一并吞进文本范围，于是「看起来最宽的」估得更宽、「看起来最窄的」估得更窄，
   误差恰好落在既有叙事（DSH 最宽、Accio 最窄）的方向上，所以没有人会觉得可疑——**与既有结论同向的误差不触发怀疑**。
   与 P-07 相邻：这条错误读数在四处各有一份副本，于是修复也必须四处同时改。
-- **已落地机制**：`script:.scratch/sidebar-research/scanrow.swift`（新增：按行做像素分段、输出每段起止与均色，
+- **已落地机制**：`script:.scratch/sidebar-research/scanrow.swift`（新增：按行做像素分段、输出每段起止与均色
   可换 y 复核；几何结论改由它出，估算值不得再进决策表）；宽度类结论的**独立第二来源**是基座布局契约的
-  `layoutInfo.sidebar` 初值，读数必须与它对表。边界如实写明：`gate:sidebar-row-axis` 只守启动带**行轴**
+  `layoutInfo.sidebar` 初值，读数必须与它对表。边界如实写明： 只守启动带**行轴**
   （高度 / 行距 / 水平内距），**不守侧栏宽度**——宽度目前没有门禁守着，这一条是缺口，不是成绩。
 - **下一版默认动作**：几何结论（宽度 / pitch / 间距 / 行高）未经**像素或契约**读数不得写进决策表；
   确需估算时必须与读数同列、并标出误差方向（「会偏宽还是偏窄」）；任何「某产品是参照系之最」的结论，
@@ -1577,28 +1362,8 @@
   与 P-04（写了但从没跑到）相邻：探针代码内打点同样被饿死，40 秒里探针的 setTimeout 一次都没跑，
   「探针没输出」被误读成「代码没执行」。同族并发症是**部分正确模型的锁定效应**：能解释大部分现象的模型
   会阻止检查它解释不了的现象（「修复后复发」就是最响的警报，却在旧模型内继续加层消化）。
-- **已落地机制**：`script:dsh-patches/runtime-guards/apply-fixes.sh`（G2 console 转发——挂死前的读数通道）；
-  热栈取证法与三步定性签名（CPU 100%+ → Runtime.enable 超时 → pause 中断数单例）登记在
-  dsh-desktop-diagnostics 技能；修复不变量（observer 写操作必须「移动一次后不再满足移动条件」）
-  固化在 `shared/client/sidebar-entry-core.ts` 注释与 `gate:shared-sync` 守护的共享源（20 个消费方副本一致性）；
-  本条已按常驻规则口径写入根 [AGENTS.md](../../AGENTS.md)（挂死四签名定性 + 禁止跳玄学 + observer 不变量，
-  每个会话上下文可见）。用户级 `~/.qoder-cn/AGENTS.md` 同步了跨项目版本（旁路第一问、止痛贴纪律）。
-  **2026-09-21 收口「缺口不是成绩」那句**：单例计数落成可执行探针
-  `script:scripts/acceptance/singleton-count-live.mjs`——覆盖入口行族单例（newapp / 岗位矩阵各恰好 1；
-  taskboard / ssh / 技能中心 / 设置壳根各至多 1），数到 2 直接点名「重复挂载」；「读不到」（CDP 不通、
-  选择器求值失败、必需单例数到 0、**窗口不可见**）一律 exit 2 并点名，绝不当成通过（P-15）。
-  窗口不可见是补读轮（2026-09-21）在真故障现场上换来的第三类 typed 状态：屏幕休眠/锁定或窗口被完全遮挡时
-  Chromium 冻结 rAF，放置被**挂起而非失败**——旧版探针把这种状态的 0 误报成「not-mounted 本包未装载」，
-  正是本条要防的错误归因（app 侧同现场还有 newapp 降级标志把 rAF 冻结误报成「侧边栏改版」，另立工单）。
-  `--self-test` 12 状态 / 21 断言，恒真桩突变下必红（visibility 闸门与 not-mounted 闸门各做一条突变实测失效）。
-  共享层不变量注释同步带「改 observer 前先数单例」的读数指引（同一份源，`gate:shared-sync` 保副本一致）；
-  原 workbench 容器 / 组行标记随折叠组退役（2026-09-20）已不在产品运行面（运行中 plugin bundle 两串各 0 命中），
-  探针与指引均已换面到入口行族。被本轮证伪的仪器（把「探针打点 / 代码内观测」的**有没有输出**
-  当作「代码有没有执行」）已登记进 `script:scripts/gates/dead-instruments.json`（第 5 条）。
-  **边界如实写明**：运行时竞态仍无法**静态**判出——本探针是实机读数，需要应用带 CDP 端口启动、由人跑
-  （不进 `pnpm run gate`）；缺口从「没有任何机器能数」变成「有一个可执行读数、等实况验收轮去跑」。
-  本轮实机读数为 `[window-hidden]`（屏幕休眠 11.1h、`document.hidden=true`）——那是故障现场取证，
-  不是通过；绿读数留待窗口可见时一条命令补。
+- **已落地机制**：原门禁 `shared-sync`（及其配套自测）随 legacy 产品线退役删除——它守护的子系统已不在仓库，复发前提不成立；退役边界由 `gate:sage-gate-scope-selftest` 钉死（`--scope legacy` 必须被拒绝），事实记录见 [E-1b 退役记录](notes/implemented/process/2026-11-14-tier-e1b-gate-legacy-retirement.md)。
+
 - **下一版默认动作**：卡死类故障第一问「我还有什么**不经过故障现场**的观测手段」——旁路通道必须在挂死前建立
   （铸 cookie + 独立 Chrome + 预启用 Debugger 的 pause 中断是已验证的完整路径）；症状消失后必查三件套
   （attempt N=1 / watchdog 零告警 / CPU 归零）才算完成；涉 observer 改 DOM 的挂死，先跑
@@ -1619,11 +1384,8 @@
 - **根因类**：P-46 的表亲，但发生在**产品面**而不是判据面：兜底值把「名字拼错 / 名字从未存在」
   伪装成一个合法值。区别在于这里的兜底是**浏览器内建行为**（CSS 规范规定 `var()` 取兜底），
   不是我们写的 `??`——因此没有任何一行代码可读作「这里有兜底」，也没有任何一次单点观测能证伪它。
-- **已落地机制**：`gate:theme-tokens`（全仓 `var()` 引用 × 真实声明做集合差，未定义即判红并点名
-  引用它的文件）、`gate:theme-tokens-baseline-frozen`（存量违规登记在
-  `scripts/gates/theme-tokens-baseline.json`，只减不增、条目失效即拒绝）、
-  `gate:theme-tokens-selftest`（判据必须能说「不」：跨包引用一个只在别的包内部声明的名字仍判红、
-  注释里的名字不算声明、恒真桩突变必须让负向用例全部失效）
+- **已落地机制**：原门禁 `theme-tokens`（及其配套自测）随 legacy 产品线退役删除——它守护的子系统已不在仓库，复发前提不成立；退役边界由 `gate:sage-gate-scope-selftest` 钉死（`--scope legacy` 必须被拒绝），事实记录见 [E-1b 退役记录](notes/implemented/process/2026-11-14-tier-e1b-gate-legacy-retirement.md)。
+
 - **下一版默认动作**：写 `var(--x, 兜底)` 之前先问一句「**`--x` 是谁声明的**」——兜底存在
   不等于名字存在，兜底只是让坏掉的样子看起来正常。注意射程：本项**只在 `gate:full`** 里跑
   （quick 门禁不含它），所以「推送前跑 gate:full」不是仪式——本条正是它抓到的。
@@ -1641,9 +1403,8 @@
 - **根因类**：P-50（判据把外部制品的形状当常量）在**时间轴**上的同族。判据把「时间会流逝」
   当成常量，而并发负载让这个前提**间歇**不成立——间歇假红最危险，因为它会被人当成噪声关掉，
   或更糟：掩盖一次真缺陷（真冻结与时钟被挤在读数上同形）。
-- **已落地机制**：`script:scripts/gates/boot-animation.test.mjs`（断言改成**带 3 秒截止的轮询**：
-  真冻结永不移动必然判红，被挤住的时钟等它恢复即可）、`gate:boot-animation-selftest`
-  （删动画 / 改时长 / 改弧色三类浏览器突变必须各自判红）
+- **已落地机制**：原门禁 `boot-animation-selftest`（及其配套自测）随 legacy 产品线退役删除——它守护的子系统已不在仓库，复发前提不成立；退役边界由 `gate:sage-gate-scope-selftest` 钉死（`--scope legacy` 必须被拒绝），事实记录见 [E-1b 退役记录](notes/implemented/process/2026-11-14-tier-e1b-gate-legacy-retirement.md)。
+
 - **下一版默认动作**：用「两次采样必须不同」这类时间相关断言之前，先问「两次采样之间，
   世界一定会前进吗」。要证「在动」，用**带截止时间的轮询**（真不动必红、被挤住等它恢复）
   或直接比较动画自身的时间轴（`getAnimations()[0].currentTime` 前后之差），不要用固定 `sleep`
@@ -1665,11 +1426,8 @@
 - **根因类**：判据的射程在**长跑中途**测量，而写盘者与测量者在同一轮里、顺序由判据表的排列隐式决定——
   顺序是一条没有任何判据守着的契约。假绿不来自判据本身，来自**判据的输入被同侪污染**
   （P-02 的新形态）。与 P-11（射程没有定义）相邻但不同：那里口径没定义，这里口径清楚、读的时候被写脏。
-- **已落地机制**：`gate:changed-packages` 与 `gate:permission-bits` 复用门禁启动时的**射程快照**
-  （`takeChangedScope()` 在 `runGateChecks()` 之前调用一次，两个判据用 `readChangedScope()` 读回；
-  取不到快照时退回各自原有路径），由 `gate:changed-packages-selftest` 与 `gate:permission-bits-selftest` 守护。
-  端到端实测：跑到中途往 `packages/capabilities/dsh-browser-local/lib/index.js` 追加一字节，
-  报告的 `unstaged` 仍为写入前的 3、命中包 0 个；同一写入走现算路径则立刻进射程（3→4，包命中）。
+- **已落地机制**：原门禁 `changed-packages`（及其配套自测）随 legacy 产品线退役删除——它守护的子系统已不在仓库，复发前提不成立；退役边界由 `gate:sage-gate-scope-selftest` 钉死（`--scope legacy` 必须被拒绝），事实记录见 [E-1b 退役记录](notes/implemented/process/2026-11-14-tier-e1b-gate-legacy-retirement.md)。
+
 - **下一版默认动作**：写下任何「量工作树状态」的判据之前，先问一句「我跑的时候，前面有谁会写盘」；
   射程类读数一律**在门禁启动时快照**、不要在判据内部现算。看到同一判据在同一轮的两个 job 上
   给出不同射程，先按本条查工作树差（`note` 里的 `staged/unstaged/untracked` 就是线索），

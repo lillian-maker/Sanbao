@@ -26,7 +26,7 @@
 
 ## 改动的验收方式
 
-- **一条命令给 Sage 证据**：`pnpm run gate`（提交前）与 `pnpm run gate:full`（推送前）只跑 Sage BASE allowlist；退出码即契约，门禁契约表见 [docs/architecture.md](docs/architecture.md) 第 0 节。历史平台、旧插件与发布链只能显式运行 `pnpm run gate:legacy*`，其结果不得冒充 Sage 验收。
+- **一条命令给 Sage 证据**：`pnpm run gate`（提交前）与 `pnpm run gate:full`（推送前）只跑 Sage BASE allowlist；退出码即契约，门禁契约表见 [docs/architecture.md](docs/architecture.md) 第 0 节。legacy scope 已随 Tier E 退役，`--scope legacy` 判未知 scope。
 - **门禁是硬门槛**：契约级校验一律阻塞；存量未达标的包登记在 `scripts/gates/exemptions.json`，该文件**只减不增、到期即拒绝**（[ADR-0014](docs/adr/ADR-0014.md)）。
 - **不接受口头验收**：改动必须给出真实命令输出（Red/Green、构建、浏览器验收），未跑就写「未运行」。
 - **开工前先读复发故障总账**：[docs/pitfalls-playbook.md](docs/pitfalls-playbook.md) 按**根因**列出会复发的故障（未验证的事实被钉进出货面、仪器假绿、「知道」没有变成「拦住」、写了但从没跑到、隔着解释器写字面量、把平台行为当常量、一条事实多个家、用纪律守只有机制能守住的东西、挂死主线程的观测悖论——所有仪器都要过故障现场，症状层修复被当成根除〔P-52，2026-09 黑屏事故〕）。每条点名了拦它的**门禁名**，由门禁 `pitfalls-playbook` 守着，不会腐烂；改完一类缺陷就往里加一条。
@@ -58,7 +58,7 @@
 | Application Service 是唯一产品编排入口 | [WT-02D Application Service 边界](docs/notes/proposed/architecture/2026-09-30-application-service-boundary.md) |
 
 - **仓根必须动态发现**：代码、测试和维护命令使用 `git rev-parse --show-toplevel`、`import.meta.url` 或脚本自身位置；禁止新增用户机器绝对仓路径。历史证据和故意验证绝对路径会判红的 fixture 除外。
-- **历史能力默认隔离**：受控浏览器、legacy 门禁、Laya、旧插件与旧 DMG 发布链只有在单独任务明确启用时才进入改动和验证射程；`pnpm run gate` 不运行这些检查，需用 `pnpm run gate:legacy*` 显式进入；accepted ADR 不等于实现已进入当前基线。
+- **历史能力默认隔离**：受控浏览器、Laya 与旧 DMG 发布链只有在单独任务明确启用时才进入改动和验证射程；legacy 门禁与旧插件产品线已随 Tier E 退役删除；accepted ADR 不等于实现已进入当前基线。
 - **Sage 内测打包与 legacy 发布分家**：任何 Sage.app production input、bundle identity、本机签名、DMG 或安装后验收工作，先读 [Sage 内测 DMG 记录](docs/notes/implemented/packaging/2026-10-05-sage-internal-dmg.md) 与 [ADR-0271](docs/adr/ADR-0271.md)，只走 `packaging-sage/`；本机自签/未公证产物仅用于受控内测，不是公开发布证据，也不能提升 Sanbao 206 状态。
 - Use `agent-desktop` to see and operate desktop apps. Before the first use, run `agent-desktop skills get desktop` and `agent-desktop skills get platform`, and follow them.
 - **不明改动不擅自归属**：继续旧任务前核对 branch / status / diff / untracked 和任务记录；不以 reset、清理或放宽判据换取绿灯。
