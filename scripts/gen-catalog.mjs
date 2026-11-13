@@ -16,7 +16,6 @@ export const GROUPS = ['capabilities', 'surfaces', 'platform', 'contract', 'infr
 /** 目录名 → 能力组。未列出的目录按 infra 处理，并在目录墙中显式标注。 */
 const GROUP_BY_DIR = {
   'dsh-overseas-skills': 'capabilities',
-  'dsh-overseas-tools': 'capabilities',
   'dsh-wanzh-hulian': 'capabilities',
   'dsh-deepresearch-local': 'capabilities',
   'dsh-browser-local': 'capabilities',
@@ -24,13 +23,8 @@ const GROUP_BY_DIR = {
   'dsh-agent-team-gui-local': 'surfaces',
   'dsh-skill-center-local': 'surfaces',
   'dsh-task-board-local': 'surfaces',
-  'dsh-my-quotes': 'surfaces',
   'dsh-theme-local': 'platform',
   'dsh-root-brand-local': 'platform',
-  'dsh-ui-polish-local': 'platform',
-  'dsh-file-upload-local': 'platform',
-  'dsh-rename-conversations': 'platform',
-  'dsh-auto-compact-local': 'platform',
   'dsh-skill-subset': 'contract',
   'dsh-preset-lint-local': 'contract',
   'dsh-team-hub': 'infra',
