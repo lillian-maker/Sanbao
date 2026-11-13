@@ -2,7 +2,7 @@
 
 > 决策记录（ADR-0015 的 Note 侧）。决定本身见 [ADR-0070](../../../adr/ADR-0070.md)；
 > 页面契约与数字口径见
-> [`packages/surfaces/dsh-algo-skills-local/README.md`](../../../../packages/surfaces/dsh-algo-skills-local/README.md)。
+> `packages/surfaces/dsh-algo-skills-local/README.md`（已删）。
 > 本轮**只改了显示与真值归属**，没有改任何 preset 的装配语义——那一条是下面「已知未决」的第 1 项。
 
 ## Problem

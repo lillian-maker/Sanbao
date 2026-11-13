@@ -76,21 +76,6 @@ const MODES = ['quick', 'full']
 // 落入「未知 scope」拒绝路径，不再静默回落或保留历史门禁。
 const SCOPES = ['sage']
 
-/**
- * 会教用户授权 TCC 的出货面。清单本身也是判据：新增一处指引而没登记进来，
- * 等于新增一处「写错了也没人说」的地方（2026-09-13 实测：README 改对后，
- * 另外五处仍写着「自动化」，其中包括安装器最后一行提示）。
- */
-const TCC_GUIDANCE_SURFACES = [
-  'packaging/assemble.sh',
-  'packaging/installer/install.sh',
-  'packaging/installer/pkg-postinstall.sh',
-  'packaging/INSTALL-CARD.md',
-  'packaging/INSTALL-GUIDE.md',
-  'packaging/README.md',
-  'README.md',
-]
-
 /** 校验项注册表：新增校验在此登记，name 会出现在 --list 输出中。 */
 const CHECKS = [
   {

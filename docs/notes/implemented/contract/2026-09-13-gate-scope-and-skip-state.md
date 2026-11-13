@@ -103,7 +103,7 @@ if (targets.length === 0) return { passed: true, violations: [] }
   把空射程恒置 `false`——两种恒真桩突变下用例必须变红。
 - 顺带纠出一条**出货事实**（此前无家）：随包出货的锚点尺子是逐版不同的——
   2.2.0 / 2.3.0 / 2.3.1 载荷内是 **36 锚点、无 G1**；2.3.2 / 2.3.3 是 **38 锚点、有 G1**。
-  即 **G1/G2 首见于 2.3.2**。这条已补进 [CHANGELOG](../../../../packaging/CHANGELOG.md)。
+  即 **G1/G2 首见于 2.3.2**。这条已补进 `packaging/CHANGELOG.md`（已删）。
 - **遗留一**：`verify-patches-v2.sh` 的默认 `STAGE_VERSION=2.3.1` 仍陈旧（裸跑验的是**已发布**的树）。
   今日**故意不修**：它在出货载荷里，改动会与已装配的 2.3.3 载荷不同源
   （`gate:staging-freshness` 会判红），须随下一版一起改。

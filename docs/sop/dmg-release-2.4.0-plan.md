@@ -100,7 +100,7 @@ git -C "$DSH_VENDOR" status --short
 | # | 坑 | 本版的具体形态 | 拦它的门禁 / 判据 |
 | --- | --- | --- | --- |
 | 1 | **运行中替换 app bundle → 白屏**（P-02 + ADR-0063） | 本机此刻就有实例在跑（0） | `dsh-running.sh`；安装器 0b；`dsh-running-selftest`、`installer-running-guard-selftest` |
-| 2 | **交付形态是产物的属性**（P-14） | 卷里是什么、入口是哪个，只有 [安装手册第 2 节](../../packaging/INSTALL-GUIDE.md) 一个家；**不要去改 SOP 的复述** | `dmg-layout-doc`（卷内清单 ↔ 安装手册**两向**逐名对照） |
+| 2 | **交付形态是产物的属性**（P-14） | 卷里是什么、入口是哪个，只有 `packaging/INSTALL-GUIDE.md` 第 2 节（已删）一个家；**不要去改 SOP 的复述** | `dmg-layout-doc`（卷内清单 ↔ 安装手册**两向**逐名对照） |
 | 3 | **图标有两个家**（ADR-0081） | Finder 的 `icon.icns` 对了 ≠ Dock 的 `build/app-icon-mac.png` 对了；Dock 那套由 `setIcon()` 覆盖 | `brand-icons`、`brand-replay-selftest`；装配时 `assemble.sh` 自动重放 |
 | 4 | **签名身份不得回退 adhoc**（ADR-0063） | 证书缺失必须**失败**；回退 adhoc 会静默恢复「TCC 授权随字节失效」 | `verify-app-signature.sh`；SOP §4/§5.1 |
 | 5 | **TCC 授权「显示已开启」不等于有效**（ADR-0068） | 面板只读 `auth_value`，不显示 `csreq` 绑在谁身上 | `tcc-grant-status.sh`（退出码 3 = 检出死授权）、`tcc-grant-status-selftest`、`tcc-form-selftest` |

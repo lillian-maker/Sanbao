@@ -1,7 +1,7 @@
 # 技能库的效果实测：接线是通的，效果是负的（ADR-0035）
 
 > 决策记录（ADR-0015 的 Note 侧）。决定本身见 [ADR-0035](../../../adr/ADR-0035.md)；
-> 判据、数字与已知边界见 [`packages/capabilities/dsh-paper2skills/docs/eval-report.md`](../../../../packages/capabilities/dsh-paper2skills/docs/eval-report.md)。
+> 判据、数字与已知边界见 `packages/capabilities/dsh-paper2skills/docs/eval-report.md`（已删）。
 
 ## Problem
 
@@ -120,8 +120,8 @@ p=0.0038 与 p=0.084。所以报告里凡低于 0.7 的 Δ 一律写成「不可
 
 ## Consequences
 
-- 技能库现在有两个分开的家：结构/保真面在 [`docs/test-report.md`](../../../../packages/capabilities/dsh-paper2skills/docs/test-report.md)，
-  效果面在 [`docs/eval-report.md`](../../../../packages/capabilities/dsh-paper2skills/docs/eval-report.md)。
+- 技能库现在有两个分开的家：结构/保真面在 `packages/capabilities/dsh-paper2skills/docs/test-report.md`（已删），
+  效果面在 `packages/capabilities/dsh-paper2skills/docs/eval-report.md`（已删）。
   两边的数字不再混在一起说。
 - **接线价值成立 ≠ 效果价值成立**：缺口关闭 8/9、本岗可达 134/151 是接线面的成绩；
   而效果面按当前合成规范是负的。这个区分必须保持，否则「装了 1338 个技能」会被顺口说成「提升了能力」。

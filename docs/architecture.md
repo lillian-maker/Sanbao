@@ -6,21 +6,21 @@
 
 | 层 | 位置 | 说明 |
 | --- | --- | --- |
-| 基座参照系 | `vendor/dsh-desktop/deepseek-harness/` | 上游源码参照系，pin 到 `639ed01`（0.2.0-rc.2；`vendor/dsh-desktop.pin` 的 `harness-submodule`，2026-10-02 起）。**Sage 产品线运行时 = `apps/sage-shell/seed` 的 npm 精确版本（0.2.0-rc.2）**；legacy 链运行时仍以 `harness-runtime-source`（0.1.5-rc.2 物化）为参照、不参与 Sage 构建。**只读**（[ADR-0008](adr/ADR-0008.md)、[ADR-0192](adr/ADR-0192.md)） |
+| 基座参照系 | `vendor/dsh-desktop/deepseek-harness/` | 上游源码参照系，pin 到 `639ed01`（0.2.0-rc.2；`vendor/dsh-desktop.pin` 的 `harness-submodule`，2026-10-02 起）。**Sage 产品线运行时 = `apps/sage-shell/seed` 的 npm 精确版本（0.2.0-rc.2）**。legacy 发行线与 `harness-runtime-source` 物化参照随 Tier E 退役不再参与任何构建。**只读**（[ADR-0008](adr/ADR-0008.md)、[ADR-0192](adr/ADR-0192.md)） |
 | 壳层 fork | `vendor/dsh-desktop/` | 嵌套仓库，pin 见 `vendor/dsh-desktop.pin`；改 pin 与行为变更分开提交 |
-| 运行时来源 | `vendor/dsh-desktop/dsh-plugin-desktop/node_modules`（0.1.5-rc.2 物化，270/270 tgz） | 打包与 profile 实际使用的运行时产物；`vendor/dsh-runtime/0.1.2-rc.1/*.tgz` **仅作 2.0.5 回滚对照**保留，不再被构建消费（见 pin 注释与 [research/13](research/13-upgrade-2.0.10-execution-plan.md) §7-§8） |
-| 二开插件 | `packages/<能力组>/<包>/` | 28 个受管包（`package-files-coverage` 门禁读数）按能力归入 5 组（[ADR-0011](adr/ADR-0011.md)）。**二期迁移已完成且兼容分支已退役**：`package-layout.mjs` 只认 `packages/<组>/<包>` 一种布局（2026-09-11 G7，此前「历史平铺」分支已无对象） |
-| 自有产品壳 | `apps/sage-shell/` | Sage 自有 Electron 壳，通过 Capability Adapter 消费 harness runtime；产品 renderer 不直接复用上游网页、Composer 或 Cordis 私有 DOM。该目录**不在 package collector 射程内**，版本、产品边界和数据隔离分别由独立门禁守，详见 [ADR-0159](adr/ADR-0159.md) |
-| Sage 内测打包 | `packaging-sage/` | 只消费显式 production runtime 与 first-run profile template，固定 `com.lute.sage` / `0.1.0` / arm64；本机自签、未公证、仅内测，与 legacy `packaging/` 分家，见 [ADR-0271](adr/ADR-0271.md) |
+| 运行时来源 | `apps/sage-shell/seed` + `apps/sage-shell/node_modules` | Sage 构建消费 seed 声明的 npm 精确版本与壳依赖闭包（`packaging-sage/scripts/produce-inputs.mjs` 物化）；`vendor/dsh-desktop/dsh-plugin-desktop/node_modules` 的 0.1.5-rc.2 物化仅作历史 provenance 参照，不被 Sage 构建消费 |
+| 二开插件 | `packages/surfaces/dsh-task-board-local/` | `packages/` 已随 Tier E 退役，唯一保留件：Sage profile 的组装包，由 `apps/sage-shell/src/profile/layout.ts` 的 `COMPOSED_PACKAGES` 消费（28 个受管包与 package collector 已删除） |
+| 自有产品壳 | `apps/sage-shell/` | Sage 自有 Electron 壳，通过 Capability Adapter 消费 harness runtime；产品 renderer 不直接复用上游网页、Composer 或 Cordis 私有 DOM。版本、产品边界和数据隔离由独立门禁守，详见 [ADR-0159](adr/ADR-0159.md) |
+| Sage 内测打包 | `packaging-sage/` | 只消费显式 production runtime 与 first-run profile template，固定 `com.lute.sage` / arm64；本机自签、未公证、仅内测，见 [ADR-0271](adr/ADR-0271.md)；legacy `packaging/` 已删除 |
 | Sanbao 承载面来源 | `vendor/sanbao-prototype/` | 收纳副本（含 `.git`；pin 见 `vendor/sanbao-prototype.pin`：HEAD、catalog/ledger/_site 摘要）；`sanbao-surface-root.ts` 与 crawl 的默认解析在 env 覆盖之后优先本目录，兄弟快照仓仅为历史回退（[ADR-0272](adr/ADR-0272.md)） |
-| 出海技能创作源 | `~/project/81-Skills/`（**仓库外**） | 81 个中文名原文，经 `dsh-overseas-skills/scripts/import-81skills.mjs` 转换后安装进 `~/.dsh/skills/`。2026-09-11 迁出仓库，与同包其余 3 个 importer（accio / marketing / fullstack）的「源在仓库外」设计一致 |
+| 出海技能创作源 | 已退役 | `dsh-overseas-skills` 与 `~/project/81-Skills/` 转换链已随 Tier E 删除；仓内不再有技能 importer |
 | 门禁 | `scripts/gate.mjs` | 单一 Sage scope：注册表只含 `SAGE_CHECK_NAMES` allowlist，legacy scope 已随 Tier E 退役（`--scope legacy` 判未知 scope）。退出码即契约（[ADR-0014](adr/ADR-0014.md)、[ADR-0160](adr/ADR-0160.md)） |
 
 **归档出工作树的资产不在仓库内**：按 [ADR-0013](adr/ADR-0013.md) 的「归档出工作树」档，根层游离件（旧 bundle、预览 HTML 群、已完成的补丁项目等）移至 `~/project/_archive/Magpie-Horch-<日期>/`，**该目录内的 `README.md` 是归档索引**（逐项列来源与去向）；仓库内不再保留副本，回溯时去那里找。刻意**未**归档的两项也记在该索引里：`dsh-rootoutlet-heal/`（白屏手册 §6.1 的运行时回滚基线）与 `.dsh-types/`（ADR-0017 的生成物）。
 
 门禁射程只有 Sage 一个 scope（legacy 全量注册表已随 Tier E 退役删除）：
 
-- `pnpm run gate` / `pnpm run gate:full`：Sage BASE。固定 allowlist 覆盖 runner 自检、Node 解释器、pin、Sage Shell `typecheck → build → test`、三类 Sage 边界、81-route authority、Sanbao 206 逐行矩阵、动态仓根与 packaging 路径卫生、候选资产一致性、gitignore、ADR、文档链接、服务消费对账、expert registry/bundles 与 Figma 壳层对齐。它不运行 live profile、旧插件、JEV、历史 UI、真实签名/DMG、object store 或 `repo-attest`。
+- `pnpm run gate` / `pnpm run gate:full`：Sage BASE。固定 allowlist 覆盖 runner 自检、Node 解释器、pin、Sage Shell `typecheck → build → test`、三类 Sage 边界、81-route authority、Sanbao 237 逐行矩阵、动态仓根与 packaging 路径卫生、候选资产一致性、gitignore、ADR、文档链接、服务消费对账、expert registry/bundles 与 Figma 壳层对齐。它不运行 live profile、旧插件、JEV、历史 UI、真实签名/DMG、object store 或 `repo-attest`。
 - `pnpm run gate:list` 列出真实射程；JSON 报告携带 `scope`（恒为 `sage`）。
 
 下表按契约面归并说明；逐项明细与分母以 `pnpm run gate:list` 为准，`-selftest` 配对项不重复列表：
@@ -34,7 +34,7 @@
 | `sage-data-isolation` | 是 | Sage 资料根、Electron 数据目录、host `DSH_HOME` 与 active profile generation 必须与旧 DSH 数据隔离（[ADR-0159](adr/ADR-0159.md)） |
 | `sage-appservice-import-firewall` | 是 | Application Service 编排面的导入防火墙 |
 | `sage-route-authority` | 是 | 81 条 `/.sage/*` route 与 checked-in authority matrix 对钉；method/classification/provider/准入 source fact 和 mutation 负控防止 read/effect 或 local-system route 协调漂移（[ADR-0270](adr/ADR-0270.md)） |
-| `sage-sanbao-state-matrix` | 是 | Sanbao pin 下 59 组/206 状态逐行校验 UI、Application Service、Host、Electron、视觉五维；Pages、prototype observation、fixture、ignored candidate 与 DMG 都不能把行伪升为 integrated（[ADR-0269](adr/ADR-0269.md)） |
+| `sage-sanbao-state-matrix` | 是 | Sanbao pin 下 59 组/237 状态逐行校验 UI、Application Service、Host、Electron、视觉五维；Pages、prototype observation、fixture、ignored candidate 与 DMG 都不能把行伪升为 integrated（[ADR-0269](adr/ADR-0269.md)） |
 | `sage-progress-taxonomy` | 是 | 产品进度分类台账 `docs/specs/sage-product-progress-taxonomy.json` 逐行对钉 |
 | `sage-packaging-contracts` + `sage-packaging-contract-manifest` | 是 | `packaging-sage/` pure 层契约套件与 manifest 分层清单（platform/input/live 不进 quick gate） |
 | `sage-release-evidence` | 是 | Git 跟踪且与 index 一致的发布证据、三处记录摘要与提交祖先关系核对；不重新读取 DMG 字节，不证明公开发布资格 |
@@ -60,8 +60,11 @@
 跳过（skip）是**第三态**：日常模式下不改变退出码，但汇总行会独立成句地点名「未核对 N 项（不是通过）」；
 **Sage 发布前那一次运行**用 `pnpm run gate:strict`（= Sage full + `--require-no-skip`），skip 计为非零退出（P-17 / ADR-0148）。
 
-## 1. DSH 基座事实（Sage 产品线 2026-10-02 起 = deepseek-harness 0.2.0-rc.2（seed/壳 devDeps 同版，[ADR-0192](adr/ADR-0192.md)）；legacy 发行线 LUTE 2.5.0 = DSH 2.0.10 / runtime 0.1.5-rc.2；生产机现状**未核实**）
+## 1. DSH 基座事实（Sage 产品线 2026-10-02 起 = deepseek-harness 0.2.0-rc.2（seed/壳 devDeps 同版，[ADR-0192](adr/ADR-0192.md)）；legacy 发行线已退役，LUTE 2.5.0 = DSH 2.0.10 / runtime 0.1.5-rc.2 仅作历史记录；生产机现状**未核实**）
 
+> **退役标记（2026-11-14，Tier E）**：下文 blockquote 内引用的 `packaging/`、`dsh-patches/`、
+> `packages/` 旧插件路径均已删除，仅作历史观察保留；括号内链接如失效按历史记录对待。
+>
 > 2026-09-21 历史观察（深度分析 TOP20 · DA-05；CLEAN-02A 前）：发行线已到 **LUTE 2.5.0**——
 > 当时由 `packaging/release/2.5.0/VERSION` 读得 `DSH_BASELINE=2.0.10 / DSH_RUNTIME=0.1.5-rc.2`；
 > CLEAN-02A 已移除活动仓中的历史 release 副本，当前恢复证据与校验边界见
@@ -69,7 +72,7 @@
 > （2026-09-18 发布）；源码 pin 见 `vendor/dsh-desktop.pin`（`upstream-tag: v2.0.10` /
 > `lute-branch: lute-v2.0.10`，checked-at 2026-09-17）。该窗口 **38 个补丁锚点全量重锚**
 > （`verify-patches-v2.sh` 38 锚 ALL VERIFIED；登记簿
-> [`dsh-patches/patches-manifest-v3.md`](../dsh-patches/patches-manifest-v3.md)），打包形态从 ASAR 改目录、
+> `dsh-patches/patches-manifest-v3.md`），打包形态从 ASAR 改目录、
 > 运行时 0.1.5-rc.2 物化 270/270（CHANGELOG 2.5.0）。
 > **生产机（2026-09-10 观察为 2.0.4/alpha.1 的那台）现状未核实**（DA-12）：本仓与本研究机都没有
 > 到那台机器的读数通道（无 SSH/远程面），按 P-01 写「未验证」而不是「应该升了」——拿到读数前
@@ -93,6 +96,8 @@
 
 ## 2. 红线（改动前必读）
 
+> 适用范围：本节约束 harness 基座与 vendor 参照系层面的改动。指向已删 legacy UI/补丁面的条目（第 5 条补丁锚点、第 7 条官方 UI 改写锚）仅作历史记录，Sage 产品面不再消费对应机制。
+
 1. 只用内置 alpha SDK（@deepseek-ai/*），不引入 npm 发布线（防双实例）。
 2. 不碰壳内 UI 的 shadows-shipped-ui slot（替换风险）。
 3. 凭证永不落仓库/日志/模型上下文；子进程环境经凭证擦洗。
@@ -107,28 +112,14 @@
 
 ## 3. 模块地图
 
-见 README.md「平台组成」。详细文档：
-- 出海：`dsh-overseas-skills/docs/`（maintenance-sop、skill-taxonomy-v2=分类 v3 终审稿、recent-changes-2026-09-08…）
-- 万物互联：`dsh-wanzh-hulian/docs/README.md`（产品形态总览 + 交付历史 + 方案；最新见 mcp-connections-2026-09-08.md）
+legacy 产品线（万物互联、出海技能体系、岗位 Preset 体系及其 `packages/` 实现）已随
+Tier E 于 2026-11-14 删除，本节原模块地图整体退役；决策与形态记录保留在
+`docs/adr/`、`docs/notes/` 与 `docs/research/`。
 
-### 万物互联当前形态（2026-09-09）
+当前活动面：
 
-- 四板块：MCP 连接（4 服务器）/ API 连接（预留）/ 企业应用（Shopify + Apify）/ 知识库（得到大脑）
-- MCP 服务器：getnote（stdio 38 工具 ✅）、pixpix（streamable-http OAuth PKCE 37 工具 ⚠️ 过期待重授权）、shopify（stdio 14 工具 ⚠️ 待应用安装）、apify（streamable-http Bearer 12 工具 ✅ 全绿）
-- 认证注入：stdio `envRefs`；streamable-http `headerRefs`（Apify 首创）；OAuth PKCE（PixPix）
-- 工具业务清单：`lib/business-meta.js` 单一数据源（14/37/38/12），UI 静态保底 + 实时增强；ToolZone 场景分组/示例口令/读写执行徽标
-- probe 注册表：getnote / shopify-shop-info（客户端凭据交换）/ apify-user-info
-- 技能同步四件：getnote-brain、pixpix-ecommerce、shopify-store-ops、apify-mcp
-
-### 出海技能体系当前形态（2026-09-09）
-
-- 分类 v3：`manifest/taxonomy-v3.json` → 8 大场景 / 28 细分 / 222 条；AI全栈 8 组 / 29 条；胶囊卡随 v3 改名
-- catalog 生成：`build_preset_catalog.py`（勿手改 lib/catalog.js）；pipeline.sh 8 阶段（阶段 8 tmp+mv 防硬链接双杀）
-- 图标：lute-brand-icons 角色头像（manifest 176 条目），assign_lute_icons.py 合并写防抹自定义图标
-- 新卡：agent-browser（浏览器自动化）、self-improvement（知识进）；契约三键覆盖 237/248
-
-### 岗位 Preset 体系当前形态（2026-09-19）
-
-- **双命名空间**：`agt-001~050`（执行面，4 组织平面 × 8 责任域，材料根 role-catalog）+ `mgt-001~003`（管理层决策权平面，投影平面 PLN-EXC / DOM-EXC，order 基座 0 置顶渲染，材料根 management-catalog）。生成器 `scripts/role-presets/generate.mjs` 双装载分支；MGT 共享源与 AGT 共享源相互独立——**AGT 共享源（含 ROSTER.md）任何改动 = 存量 50 全量重生成**，动它们之前先读 [research/16](research/16-organization-audit-53-roles.md) §3.6；该纪律自 2026-09-21 起有机制兜底：`gate:role-preset-source-freshness`（`node scripts/role-presets/generate.mjs --check`，AGT/MGT 分别判、漂移点名共享文件）
-- 校验三件：`verify-lossless.mjs`（AGT 12 层 + MGT M1~M12/M-D/M-T0/M-O 层）、`scripts/gates/live-presets.mjs`（身份账本 56 preset）、`audit-organization.mjs`（组织一致性审计，只报告不阻塞）
-- 管理层姿态：**评估载体 + 本机装配**——profile 可加载、限 MGT-EVAL 与人在环演练、未授权 Shadow/生产、出货面 exclude 档；出货前置 = MGT-EVAL-A/B 通过 + R0 对照臂结论 + 另立 ADR。决策与理由见 [ADR-0129](adr/ADR-0129.md)（材料侧对应 D-065/D-066）。**复核于 2026-09-21**（DA-09，方向 = 维持不出货）：`node packaging/scripts/select-presets.mjs --from ~/.dsh/.agent-presets --into <暂存> --config packaging/shipped-presets.json` 读数 = 出货 52 个（岗位 50 + 登记 2：lute-cordis/agent-fullstack），**mgt-001~003 与 bobo-cto 明确不发（4 个）**——exclude 档仍被覆盖、本季度不出货
+- 产品壳与宿主：`apps/sage-shell/`（Electron 主进程、Capability Adapter、profile 装配）
+- 内测打包：`packaging-sage/`（produce-inputs → assemble → sign-local → dmg → verify）
+- 门禁与脚本：`scripts/gate.mjs` + `scripts/gates/`（Sage-only 注册表）
+- 治理资产：`assets/`（figma 参照、experts 源数据）、`docs/`（ADR/notes/specs/plans）
+- vendor 参照：`vendor/dsh-desktop/`（只读基座）、`vendor/sanbao-prototype/`（Sanbao 矩阵来源）

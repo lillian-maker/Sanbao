@@ -2,7 +2,7 @@
 
 > 决策记录（ADR-0015 的 Note 侧）。决定本身见 [ADR-0041](../../../adr/ADR-0041.md)；
 > 页面契约、数字口径与已知边界见
-> [`packages/surfaces/dsh-algo-skills-local/README.md`](../../../../packages/surfaces/dsh-algo-skills-local/README.md)。
+> `packages/surfaces/dsh-algo-skills-local/README.md`（已删）。
 
 ## Problem
 

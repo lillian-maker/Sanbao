@@ -1,5 +1,8 @@
 # SOP · profile 装载点补件
 
+> **已退役（2026-11-14，Tier E-2c）**：本文面向的 legacy DSH profile 装载点体系
+> （`packages/` 插件、`~/.dsh` profile）已随产品线退役删除，仅作历史记录保留。
+
 适用于已存在且声明有效的 profile；宿主/客户端装载点见
 [架构契约](../architecture.md)。本操作不安装新依赖，不用于修复缺失/损坏的 profile 清单。
 

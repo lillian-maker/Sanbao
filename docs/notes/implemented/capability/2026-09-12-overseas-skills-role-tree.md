@@ -2,7 +2,7 @@
 
 > 决策记录（ADR-0015 的 Note 侧）。决定本身见 [ADR-0044](../../../adr/ADR-0044.md)；
 > 页面契约与数据来源见
-> [`packages/capabilities/dsh-overseas-skills/README.md`](../../../../packages/capabilities/dsh-overseas-skills/README.md)。
+> `packages/capabilities/dsh-overseas-skills/README.md`（已删）。
 
 ## Problem
 

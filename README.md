@@ -4,7 +4,7 @@ Sage 是面向跨境电商经营的桌面 AgenticOS。当前仓库以自有 `app
 
 > 当前开发状态：**Sanbao 完整复刻面是 Sage 默认桌面**（[ADR-0265](docs/adr/ADR-0265.md)～[ADR-0267](docs/adr/ADR-0267.md)），206 状态接线进行中（[tracked 矩阵](docs/specs/2026-09-27-sanbao-to-sage-ui-state-map.json)）；Sage 0.1.0 已有本机自签内测 DMG 链（[ADR-0271](docs/adr/ADR-0271.md)），无 Developer ID / 公证 / 公开发布资格。异机交接与本轮清理边界见 [交接记录](docs/notes/implemented/process/2026-10-06-portable-cleanup-and-handoff.md)；BASE-01～05 的恢复与隔离边界见 [ADR-0160](docs/adr/ADR-0160.md)。
 >
-> 历史本地制品最高见 **v2.5.0**（DSH 2.0.10 / runtime 0.1.5-rc.2）；其正式发布状态与唯一分发渠道仍待核验。相关 DMG、安装说明、插件和打包流水线是 legacy / deferred 资产，不代表 Sage 已完成发布。
+> 历史本地制品最高见 **v2.5.0**（DSH 2.0.10 / runtime 0.1.5-rc.2）；其正式发布状态与唯一分发渠道仍待核验。legacy 产品线已于 2026-11-14 随 Tier E 从仓库退役删除（见下节），相关 DMG 仅存在于已发货制品与 GitHub Releases 历史附件，不代表 Sage 已完成发布。
 
 ## 当前主线
 
@@ -17,22 +17,23 @@ Sage 是面向跨境电商经营的桌面 AgenticOS。当前仓库以自有 `app
 | Sanbao 承载面来源 | `vendor/sanbao-prototype/`（`vendor/sanbao-prototype.pin`） | 收纳副本：surface、矩阵再生成与 crawl 的仓内默认来源；Sage 同级快照仓仅为历史回退 |
 | 当前任务入口 | [集成票据](docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md) + [tracked 矩阵](docs/specs/2026-09-27-sanbao-to-sage-ui-state-map.json) | T01–T14 与 DMG-INTERNAL；票据只写范围与依赖，进度只读矩阵逐行事实 |
 
-## Legacy / deferred 能力
+## Legacy 产品线（已退役）
 
-| 模块 | 目录 | 说明 |
+旧 DSH/LUTE 产品线已于 2026-11-14 随 Tier E 剪枝从仓库删除：`packages/`（仅余
+`packages/surfaces/dsh-task-board-local`——Sage profile 的组装包，见 `apps/sage-shell/src/profile/layout.ts`）、
+`packaging/`、`dsh-patches/`、`brand/`、`shared/`、`vendor/dsh-worktable`、
+`vendor/worldpilot.pin`、legacy 门禁注册表与 `scripts/` 下全部 legacy 工具。
+历史决策与理由保留在 `docs/adr/` 与 `docs/notes/`；退役边界记录见
+[notes/implemented/process/2026-11-14-tier-e2b-legacy-scripts-retirement.md](docs/notes/implemented/process/2026-11-14-tier-e2b-legacy-scripts-retirement.md)。
+
+| 模块 | 目录 | 当前边界 |
 | --- | --- | --- |
-| 出海技能 | `packages/capabilities/dsh-overseas-skills/` | 历史技能体系；默认不接入 Sage 启动链 |
-| 出海工具 | `packages/capabilities/dsh-overseas-tools/` | 历史外部工具能力；凭证与运行边界需重新验收 |
-| 万物互联 | `packages/capabilities/dsh-wanzh-hulian/` | 历史 MCP / API / 企业应用 / 知识库集合；后续按 Sage 业务闭环选择性接入 |
-| 技能子集 | `packages/capabilities/dsh-skill-subset/` | 历史预设技能白名单契约 |
-| 宿主补丁集 | `dsh-patches/` | 宿主层补丁与 lint 工具 |
-| 支撑插件 | `packages/**/dsh-*-local/` 等 | 历史 profile 插件；未明确启用前均为隔离状态 |
-| 打包工程 | `packaging/` | 历史 DSH/LUTE DMG 流水线；尚未成为 Sage.app 发布链 |
-| 文档 | `docs/`（ADR/架构/发布流程/白屏排查手册）、`_doc-notes/` | 决策与知识资产 |
+| 文档 | `docs/`（ADR/架构/计划/白屏排查手册） | 决策与知识资产；指向已删路径的叙述按历史记录保留 |
+| 发布清单 | `release/` | legacy DMG 的 sha256 完整性清单，保留作已发货制品证据（ADR-0057/0058） |
 
-## 历史安装资料（非 Sage.app）
+## 历史安装资料（非 Sage.app，仅存量 DMG 持有者）
 
-### 客户安装（DMG）
+### 客户安装（legacy DMG）
 
 1. 从 [Releases](https://github.com/zjgulai/lute-dsh-platform/releases) 下载 `DSH-Desktop-LUTE-<版本>-mac-arm64.dmg`
 2. 双击挂载 → 终端 `cd "/Volumes/DSH Desktop LUTE <版本>" && bash install.sh`；或双击 `LUTE Setup.app` 走向导
@@ -41,27 +42,14 @@ Sage 是面向跨境电商经营的桌面 AgenticOS。当前仓库以自有 `app
 
 > 仅支持 Apple 芯片 Mac（arm64，macOS 13+）。签名身份为固定自签证书（`LUTE Code Signing`）但**未公证**，
 > 首启会被 Gatekeeper 拦（右键 → 打开）；**未公证与签名身份是两件事**：前者决定放行，后者决定 TCC 授权能否跨版本存活。
-> 逐步操作、Gatekeeper 处置表、授权两项、完整性校验与常见问题一律见 [安装手册](packaging/INSTALL-GUIDE.md)（速查：[安装卡](packaging/INSTALL-CARD.md)）。
-
-### Legacy profile 本机装配
-
-```bash
-REPO_ROOT="$(git rev-parse --show-toplevel)"
-cd ~/.dsh/profiles/desktop
-pnpm add "file:${REPO_ROOT}/packages/capabilities/dsh-overseas-skills"
-# 并在 package.json 的 dsh.profile.bundles 追加插件名
-```
-
-详细维护与生效语义见 `docs/architecture.md` 与各插件 docs/。
+> 原安装手册/安装卡随 `packaging/` 退役删除；DMG 内附安装说明仍可用。
 - 故障排查：`docs/dsh-desktop-white-screen-playbook.md`（DSH Desktop 白屏等二次开发常见故障速查，索引见 `docs/README.md`）。
 
-## 历史版本与发布
+## 历史版本与发布（legacy，已退役）
 
-- 版本：平台侧使用单一版本 `vX.Y.Z`（git tag = 打包版本）；`CHANGELOG.md`（根）与 `packaging/CHANGELOG.md`（打包）双轨汇总。
-- 插件版本现状：各插件 `package.json` 保留自身版本，实测分布于 9 个取值（`0.0.3-alpha.1-port` … `1.0.1`），**尚未与平台版本对齐**；对齐机制与债务由 [ADR-0003](docs/adr/ADR-0003.md)、[ADR-0012](docs/adr/ADR-0012.md) 与门禁 `package-identity` 接管。
-- 发布：`packaging/` 构建 DMG → **GitHub Releases 附件**（二进制不进 git）+ **入库清单** `release/<version>.sha256`（DMG 哈希 + 源凭据，由流水线生成、**先于 tag 提交**；[ADR-0058](docs/adr/ADR-0058.md)）+ [安装卡](packaging/INSTALL-CARD.md) 客户安装卡。
-- 交付形态：**DMG 单一格式**（挂载 → 终端 `install.sh` 或 `LUTE Setup.app`）；BUILD 号标识每次打包（防同名多代混淆）。
-- 流程 SOP：`docs/release-process.md`。
+- 版本：平台侧使用单一版本 `vX.Y.Z`（git tag = 打包版本）；`CHANGELOG.md`（根）汇总变更。
+- 发布链：`packaging/` 构建 DMG → GitHub Releases 附件 + `release/<version>.sha256` 入库清单的流程已随 Tier E 退役；`release/` 既有清单保留。
+- Sage 内测 DMG：`packaging-sage/` 独立链（本机自签 `Sage Local Code Signing`、未公证、仅内测），流程见 [ADR-0271](docs/adr/ADR-0271.md) 与 `packaging-sage/README.md`。
 
 ## 开发与验收
 

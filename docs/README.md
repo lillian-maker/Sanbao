@@ -35,22 +35,10 @@
 | [notes/implemented/process/2026-10-06-portable-cleanup-and-handoff.md](notes/implemented/process/2026-10-06-portable-cleanup-and-handoff.md) | **异机交接与清理记录**：保全 / 收纳 / 删除边界、恢复步骤与下一台电脑 Codex 的续作清单（[ADR-0272](adr/ADR-0272.md)） |
 | [design-loop/](design-loop/README.md) | 设计回路输入快照（工单 / 规格 / 判者）；历史读数不得冒充现行验收，判者在 `scripts/design-loop/` |
 | [upgrade-2.0.5-window-plan.md](upgrade-2.0.5-window-plan.md) | **升级窗口执行方案**（基座升级时整窗执行；含品牌/主题/导航的锚点处置现状与窗口复验清单） |
-| [release-process.md](release-process.md) | 版本发布 SOP |
-| [sop/profile-loadpoint-refill.md](sop/profile-loadpoint-refill.md) | 装载点缺件检查、原子补件、哈希复核及隔离演练读数 |
+| [sop/profile-loadpoint-refill.md](sop/profile-loadpoint-refill.md) | 装载点缺件检查、原子补件、哈希复核及隔离演练读数（已退役，仅作历史记录） |
 | [sop/production-machine-readout.md](sop/production-machine-readout.md) | 生产机现场只读取证操作卡（零写入脚本 + 人工脱敏复核 + 弃案边界） |
-| [../packaging/INSTALL-GUIDE.md](../packaging/INSTALL-GUIDE.md) | **客户安装手册（用户版）**：逐步操作 / 授权两项 / 失败对照表 / 卸载回退；随 DMG 分发，是客户侧安装事实的唯一 home（速查卡：[../packaging/INSTALL-CARD.md](../packaging/INSTALL-CARD.md)） |
 | [plans/2026-09-13-auto-update-route.md](plans/2026-09-13-auto-update-route.md) | **自动更新路线（待 Developer ID）**：换身份的代价（TCC 再重授一次）、公证链、feed 与信任链、灰度/回滚、以及「现在就能做且不白做」的两步 |
 | [adr/](adr/) | 架构决策记录（ADR-NNNN，模板与索引见目录内 README） |
-
-## 子产品文档入口
-
-| 文档 | 说明 |
-| --- | --- |
-| [../packages/capabilities/dsh-wanzh-hulian/docs/README.md](../packages/capabilities/dsh-wanzh-hulian/docs/README.md) | 万物互联产品形态总览（四板块/4 MCP/认证机制/技能同步） |
-| [../packages/capabilities/dsh-wanzh-hulian/docs/mcp-connections-2026-09-08.md](../packages/capabilities/dsh-wanzh-hulian/docs/mcp-connections-2026-09-08.md) | **最新**：业务化清单 / Shopify 客户端凭据 / Apify 接入（决策+验收+待办） |
-| [../packages/capabilities/dsh-overseas-skills/docs/maintenance-sop.md](../packages/capabilities/dsh-overseas-skills/docs/maintenance-sop.md) | 出海技能维护 SOP（脱手手册） |
-| [../packages/capabilities/dsh-overseas-skills/docs/recent-changes-2026-09-08.md](../packages/capabilities/dsh-overseas-skills/docs/recent-changes-2026-09-08.md) | 出海近期变更与坑位（分类 v3/硬链接/图标防抹） |
-| [../packages/capabilities/dsh-overseas-skills/docs/skill-taxonomy-v2.md](../packages/capabilities/dsh-overseas-skills/docs/skill-taxonomy-v2.md) | 技能分类总表（v3 终审稿：8 大场景/28 细分/222 条） |
 
 ## 计划与报告
 

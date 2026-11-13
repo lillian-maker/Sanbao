@@ -30,7 +30,7 @@
 - **门禁是硬门槛**：契约级校验一律阻塞；存量未达标的包登记在 `scripts/gates/exemptions.json`，该文件**只减不增、到期即拒绝**（[ADR-0014](docs/adr/ADR-0014.md)）。
 - **不接受口头验收**：改动必须给出真实命令输出（Red/Green、构建、浏览器验收），未跑就写「未运行」。
 - **开工前先读复发故障总账**：[docs/pitfalls-playbook.md](docs/pitfalls-playbook.md) 按**根因**列出会复发的故障（未验证的事实被钉进出货面、仪器假绿、「知道」没有变成「拦住」、写了但从没跑到、隔着解释器写字面量、把平台行为当常量、一条事实多个家、用纪律守只有机制能守住的东西、挂死主线程的观测悖论——所有仪器都要过故障现场，症状层修复被当成根除〔P-52，2026-09 黑屏事故〕）。每条点名了拦它的**门禁名**，由门禁 `pitfalls-playbook` 守着，不会腐烂；改完一类缺陷就往里加一条。
-- **挂死/卡死类故障先建旁路再排查**：CPU 100%+、inspector 超时、console 零输出、rAF 不跑四签名同时成立 = 渲染主线程被微任务级联饿死——禁止跳到 JIT/CLI/版本玄学；旁路取证手册在 `~/.agents/skills/dsh-desktop-diagnostics/SKILL.md`（铸 cookie + 独立 Chrome + 预启用 Debugger 的 pause 中断）。改共享层 `shared/client/sidebar-entry-core.ts` 的 observer 时必须维持不变量：**对被观察子树的写操作，移动一次后不得再满足移动条件**。
+- **挂死/卡死类故障先建旁路再排查**：CPU 100%+、inspector 超时、console 零输出、rAF 不跑四签名同时成立 = 渲染主线程被微任务级联饿死——禁止跳到 JIT/CLI/版本玄学；旁路取证手册在 `~/.agents/skills/dsh-desktop-diagnostics/SKILL.md`（铸 cookie + 独立 Chrome + 预启用 Debugger 的 pause 中断）。
 
 ## 活动仓与续作边界
 
@@ -59,7 +59,7 @@
 
 - **仓根必须动态发现**：代码、测试和维护命令使用 `git rev-parse --show-toplevel`、`import.meta.url` 或脚本自身位置；禁止新增用户机器绝对仓路径。历史证据和故意验证绝对路径会判红的 fixture 除外。
 - **历史能力默认隔离**：受控浏览器、Laya 与旧 DMG 发布链只有在单独任务明确启用时才进入改动和验证射程；legacy 门禁与旧插件产品线已随 Tier E 退役删除；accepted ADR 不等于实现已进入当前基线。
-- **Sage 内测打包与 legacy 发布分家**：任何 Sage.app production input、bundle identity、本机签名、DMG 或安装后验收工作，先读 [Sage 内测 DMG 记录](docs/notes/implemented/packaging/2026-10-05-sage-internal-dmg.md) 与 [ADR-0271](docs/adr/ADR-0271.md)，只走 `packaging-sage/`；本机自签/未公证产物仅用于受控内测，不是公开发布证据，也不能提升 Sanbao 206 状态。
+- **Sage 内测打包与 legacy 发布分家**：任何 Sage.app production input、bundle identity、本机签名、DMG 或安装后验收工作，先读 [Sage 内测 DMG 记录](docs/notes/implemented/packaging/2026-10-05-sage-internal-dmg.md) 与 [ADR-0271](docs/adr/ADR-0271.md)，只走 `packaging-sage/`；本机自签/未公证产物仅用于受控内测，不是公开发布证据，也不能提升 Sanbao 237 状态。
 - Use `agent-desktop` to see and operate desktop apps. Before the first use, run `agent-desktop skills get desktop` and `agent-desktop skills get platform`, and follow them.
 - **不明改动不擅自归属**：继续旧任务前核对 branch / status / diff / untracked 和任务记录；不以 reset、清理或放宽判据换取绿灯。
 
@@ -71,17 +71,16 @@
 
 ## 目录与归属
 
-- 插件按能力归入 5 组：`capabilities/` `surfaces/` `platform/` `contract/` `infra/`（[ADR-0011](docs/adr/ADR-0011.md)）。
-- 包的治理性质写在 `package.json` 的 `luteOrigin` / `luteOwner` / `lutePublish` 三字段里，`npm-pinned` 的包不在本仓库内（[ADR-0010](docs/adr/ADR-0010.md)、[ADR-0012](docs/adr/ADR-0012.md)）。
+- `packages/` 已退役，唯一保留 `packages/surfaces/dsh-task-board-local`（Sage profile 组装包，`apps/sage-shell/src/profile/layout.ts` 消费）；包治理字段约定（[ADR-0010](docs/adr/ADR-0010.md)、[ADR-0012](docs/adr/ADR-0012.md)）仅作历史记录保留。
 - 当前任务入口：[Sanbao → Sage 集成票据](docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md)（范围与依赖）与 [tracked 矩阵](docs/specs/2026-09-27-sanbao-to-sage-ui-state-map.json)（逐行进度）；异机交接与本轮清理的恢复 / 续作步骤见 [交接记录](docs/notes/implemented/process/2026-10-06-portable-cleanup-and-handoff.md)。
 
-## Legacy 产品矩阵与外部产品（仅显式旧平台任务适用）
+## Legacy 产品矩阵与外部产品（已退役，仅作历史记录）
 
-- 以下规则只在用户明确进入旧 DSH profile / 旧插件任务时启用；Sage 当前使用独立数据根，尚未建立新的插件装配契约，不得把 `~/.dsh` 当作 Sage 运行时。
+- 旧 DSH profile / 旧插件任务入口已删除；以下条目仅为历史约束记录，不再有可执行面。Sage 使用独立数据根，不得把 `~/.dsh` 当作 Sage 运行时。
 - **旧出货 preset 生成链已退役**：`scripts/role-presets/`（含 `generate.mjs` 的 `PRODUCT_MOUNTS`、`agt-*` 组合声明与本地装配流程）已随 Tier E 删除；`file:` 指向仓库外产品包的禁令与 profile 本地装配规则仅作历史约束保留（[ADR-0056](docs/adr/ADR-0056.md)、[ADR-0061](docs/adr/ADR-0061.md)），仓内不再有可执行入口。
 - **新应用抽屉读取可选 host 服务须双通道探测**：`ctx.get('agentPresets')` 与 `connection.api.agentPresets` 都要试，以是否存在可调用 `select` 为准，不得假设单一载体（[ADR-0061](docs/adr/ADR-0061.md)）。
 
 ## Legacy 发布与 SOP（仅显式旧 DMG 任务适用）
 
 - Sage.app 已有独立的本机自签内测链，但 Developer ID、公证、自动更新与公开发布链尚未建立；不得把本机内测 DMG 或旧 DMG 通过当作公开发布证据。
-- **旧 DMG 打包发布按 legacy SOP 执行**：仅在用户明确进入旧发布任务时使用 [docs/sop/dmg-release.md](docs/sop/dmg-release.md)；关键红线（原子就位、清单入库、同号归档、机器路径只减不增）来自 [ADR-0056](docs/adr/ADR-0056.md) / [ADR-0057](docs/adr/ADR-0057.md) / [ADR-0058](docs/adr/ADR-0058.md)。
+- **旧 DMG 打包发布链已退役**：`packaging/` 与 `docs/sop/dmg-release.md` 仅作历史记录保留，不可执行；关键红线（原子就位、清单入库、同号归档、机器路径只减不增）来自 [ADR-0056](docs/adr/ADR-0056.md) / [ADR-0057](docs/adr/ADR-0057.md) / [ADR-0058](docs/adr/ADR-0058.md)。

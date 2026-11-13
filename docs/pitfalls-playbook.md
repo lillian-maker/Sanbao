@@ -226,7 +226,8 @@
   ——否则「跳过一切」也能让误报消失，校验就退化成只会判绿的装饰。
   次日第五例（2026-09-16，SEC-RT-006）：同一条缺陷（`writeFile` 直写最终路径）在这一个包里住了
   **十三个家**——四个 JSON 状态文件加九处技能 Markdown。任务清单只点了前四个，而"改完点名的那些"
-  之后，剩下九个家一模一样地活着、且没有任何读数会说话。收成一家（`script:packages/capabilities/dsh-wanzh-hulian/lib/atomic-store.js`）
+  之后，剩下九个家一模一样地活着、且没有任何读数会说话。收成一家（当时的
+  `packages/capabilities/dsh-wanzh-hulian/lib/atomic-store.js`，已随 Tier E 退役删除）
   而不是逐个改对，才是这次的修法；判据是"仓库里不再出现直写最终路径的调用"，而不是"我改了那几个"。
   见 [ADR-0099](adr/ADR-0099.md)。
 - **详见**：[ADR-0069](adr/ADR-0069.md)、[ADR-0009](adr/ADR-0009.md)、[ADR-0079](adr/ADR-0079.md)、

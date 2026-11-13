@@ -1,8 +1,12 @@
 # SOP · DSH Desktop × Magpie-Horch DMG 打包发布
 
-> 适用范围：从本仓库源码构建并发布 macOS arm64 版 DMG。
+> **已退役（2026-11-14，Tier E-2c）**：本文记录的 legacy 发布链（`packaging/` 构建目录、
+> `packaging/assemble.sh`、`packaging/sign-and-dmg.sh`、安装卡/手册）已从仓库删除，
+> 下文命令与路径不再可执行，仅作历史记录保留（[ADR-0063](../adr/ADR-0063.md) 等存量链接指向本文）。
+> Sage 内测 DMG 走 `packaging-sage/` 独立链，见 [ADR-0271](../adr/ADR-0271.md)。
+> 适用范围（历史）：从本仓库源码构建并发布 macOS arm64 版 DMG。
 > 决策来源：[ADR-0056](../adr/ADR-0056.md)、[ADR-0057](../adr/ADR-0057.md)、[ADR-0058](../adr/ADR-0058.md)。
-> 相关脚本：`packaging/assemble.sh`、`packaging/sign-and-dmg.sh`。
+> 相关脚本（已删）：`packaging/assemble.sh`、`packaging/sign-and-dmg.sh`。
 > 开工前先读**复发故障总账** [../pitfalls-playbook.md](../pitfalls-playbook.md)：其中 P-02（仪器假绿）、
 > P-06（把平台行为当常量）、P-08（用纪律守只有机制能守住的东西）、**P-14（交付形态是产物的属性，
 > 却按文档的属性维护——本 SOP §5 曾在同一版里同时写错三处）** 与本 SOP 直接相关。
@@ -175,7 +179,7 @@ bash packaging/scripts/verify-tcc-persistence.sh \
 ### 5.2 挂载与内容验证
 
 交付形态是**离线安装器载荷**——不是可拖拽的安装盘。卷里有哪些文件、哪几个是安装入口，
-**只有一个家**：[安装手册第 2 节](../../packaging/INSTALL-GUIDE.md) 的入口表。
+**只有一个家**：`packaging/INSTALL-GUIDE.md`（已删）第 2 节的入口表。
 本节**不复述那份清单**：复述出来的那是一份快照，产物形态换了它不会自己报错，而复核者读的
 正好是这一节（[P-14](../pitfalls-playbook.md)）。逐名比对交给判据，不靠眼看：
 
@@ -200,7 +204,7 @@ cat "release/$VERSION.sha256" | head   # 仓库根清单
 
 ### 5.4 首次启动（真机或干净虚拟机）
 
-1. 按[安装手册第 2 节](../../packaging/INSTALL-GUIDE.md)的入口表选一个安装入口：**双击 `LUTE Setup.app`**，
+1. 按 `packaging/INSTALL-GUIDE.md`（已删）第 2 节的入口表选一个安装入口：**双击 `LUTE Setup.app`**，
    或在终端里跑 `bash install.sh`。**不要**试图把某个 `.app` 拖进 `/Applications`——
    卷上根本没有解开的 app，`DSH Desktop.app.tar.gz` 是压缩载荷，拖过去装不成
    （本 SOP 曾把这一步写成「把 DMG 里的 app 拖到 `/Applications`」，见 [P-14](../pitfalls-playbook.md)）。
@@ -412,8 +416,8 @@ cat "release/$VERSION.sha256" | head   # 仓库根清单
 | `pin 门禁失败` | `vendor/dsh-desktop.pin` 与 submodule HEAD 不一致 | 更新 pin 或 checkout 到 pin 的 sha |
 | `打包源指纹不一致` | 装配期间 live profile 被并发改动 | 停止其他会话改动后重跑 |
 | `scan-machine-paths 失败` | 出货树出现新的机器路径 | 检查新增 file: 依赖或源映射注释，必要时更新基线 |
-| `预设出货白名单判定失败`（`未登记的预设目录` / `数量不符` / `登记了但本机不存在`） | 打包机上多了一个预设目录，或岗位集合变了 | 三选一并对齐 [`packaging/shipped-presets.json`](../../packaging/shipped-presets.json)：从本机移走 / 登记进 `allow`（该发）/ 登记进 `exclude`（已评审不发）——**后两档都要写 `why`**。未登记 = 没人表过态，所以装配停下来问（ADR-0073） |
-| `技能出货面判定失败`（白名单缺失 / 名字不存在 / 与受限许可同名） | [`packaging/shipped-skills.json`](../../packaging/shipped-skills.json) 与现状不符 | 按报错点名逐条对齐；出货意图确实变了就改这份表并写 `why`，**不要靠改名绕过**。缺文件是判否而不是「等于空名单」——按空名单跑会让白名单里的技能无声少发（ADR-0074） |
+| `预设出货白名单判定失败`（`未登记的预设目录` / `数量不符` / `登记了但本机不存在`） | 打包机上多了一个预设目录，或岗位集合变了 | 三选一并对齐 `packaging/shipped-presets.json`（已删）：从本机移走 / 登记进 `allow`（该发）/ 登记进 `exclude`（已评审不发）——**后两档都要写 `why`**。未登记 = 没人表过态，所以装配停下来问（ADR-0073） |
+| `技能出货面判定失败`（白名单缺失 / 名字不存在 / 与受限许可同名） | `packaging/shipped-skills.json`（已删） 与现状不符 | 按报错点名逐条对齐；出货意图确实变了就改这份表并写 `why`，**不要靠改名绕过**。缺文件是判否而不是「等于空名单」——按空名单跑会让白名单里的技能无声少发（ADR-0074） |
 | `出货技能树与选择结果不符` | 落位数与选择结果不一致（静默少发 / 多发），或含受限技能 | 看报错点名的技能；用 `node packaging/scripts/select-skills.mjs --report` 复算。少发多因打包期间源被并发改动 |
 | `codesign --verify` 红 | 签名后又被修改 | 重新执行 sign-and-dmg.sh |
 | 首启卡在 profile-composition | 同机有旧实例在跑 | 退出旧实例或换干净环境测试 |
