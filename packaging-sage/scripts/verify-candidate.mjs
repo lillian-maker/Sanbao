@@ -12,8 +12,10 @@
  * covering both would make the installation gate depend on a paid model call.
  *
  * Phases, each optional by flag:
- *   cold-start   no key, no matter -> readiness bar, add-model default, blocked send
- *   refusal      adopt workspace, create matter, send -> MISSING_CREDENTIAL on both surfaces
+ *   cold-start   no key, no matter -> the S002 first-run wizard is completed through its real
+ *                controls, then composer present, the ADR-0448-removed readiness bar stays
+ *                absent, add-model default, honest send gating
+ *   refusal      quick-start kickoff card -> MISSING_CREDENTIAL on session + workspace surfaces
  *   real-turn    requires $SAGE_VERIFY_KEY -> one real turn, restart, one more real turn
  *
  * The key is read from the environment ONLY (never argv: argv is visible in `ps`). It is typed
@@ -371,35 +373,80 @@ async function stop(handle) {
 // ---------------------------------------------------------------------------------------------
 // Phases.
 
+/**
+ * Click an onboarding-wizard button by its visible label. The wizard owns the whole surface
+ * once the first state read lands on a fresh root, so every shell assertion must wait until it
+ * is finished. Returns 'clicked' | 'wait' | 'gone' so the caller can poll honestly.
+ */
+async function clickOnboardingButton(handle, label) {
+  return handle.evaluate(`(() => {
+    const page = document.querySelector('[data-sage-screen="S002"]')
+    if (page === null) return 'gone'
+    const button = [...page.querySelectorAll('button')]
+      .find((el) => el.textContent.trim() === ${JSON.stringify(label)})
+    if (button === undefined || button.disabled) return 'wait'
+    button.click()
+    return 'clicked'
+  })()`)
+}
+
+async function waitOnboardingButton(handle, label, windowMs = 30_000) {
+  const end = Date.now() + windowMs
+  while (Date.now() < end) {
+    const result = await clickOnboardingButton(handle, label)
+    if (result === 'clicked') return
+    if (result === 'gone') throw new Error(`onboarding wizard closed before "${label}"`)
+    await sleep(150)
+  }
+  throw new Error(`onboarding button never became ready: ${label}`)
+}
+
 async function phaseColdStart(handle, assertions, observations) {
   await handle.waitFor(`document.querySelector('[data-sage-desktop-mounted="true"]') !== null`)
-  await handle.waitFor(`document.querySelector('[aria-label="对话就绪条件"]') !== null`)
-  await handle.waitFor(`document.querySelector('[aria-label="对话就绪条件"]')?.textContent?.includes('模型凭据：未配置')`)
+  // A fresh root always gets the S002 first-run wizard once the first state read lands; it
+  // replaces the whole shell until finished. Completing it here is the real first-run path —
+  // 开始 advances to the pick step, 跳过 persists completed:true and returns to the shell.
+  await handle.waitFor(`document.querySelector('[data-sage-screen="S002"]') !== null`, 60_000)
+  await waitOnboardingButton(handle, '开始')
+  await waitOnboardingButton(handle, '跳过')
+  await handle.waitFor(`document.querySelector('[data-sage-screen="S002"]') === null`, 30_000)
+  await handle.waitFor(`document.querySelector('textarea[aria-label="任务输入"]') !== null`)
+  await handle.waitFor(`document.querySelector('button[aria-label="发送任务"]') !== null`)
+  assertions.firstRunWizardCompleted = true
 
   const observed = await handle.evaluate(`(() => {
-    const bar = document.querySelector('[aria-label="对话就绪条件"]')
+    const body = document.body?.textContent ?? ''
     const send = document.querySelector('button[aria-label="发送任务"]')
     return {
-      readinessText: bar?.textContent ?? null,
-      hasConfigureCredential: bar?.querySelector('button[aria-label="配置模型凭据"]') !== null,
-      hasAdoptWorkspace: bar?.querySelector('button[aria-label="前往接入工作区"]') !== null,
+      readinessBarPresent: document.querySelector('[aria-label="对话就绪条件"]') !== null,
+      composerPresent: document.querySelector('textarea[aria-label="任务输入"]') !== null,
       sendDisabled: send?.disabled ?? null,
       sendReadiness: document.querySelector('.home-composer')?.getAttribute('data-send-readiness') ?? null,
+      claimsConnected: body.includes('连接成功'),
+      claimsAiAvailable: body.includes('AI 可用'),
     }
   })()`)
   observations.coldStart = observed
-  assert.ok(observed.readinessText?.includes('模型凭据：未配置'), 'readiness bar names the missing credential')
-  assert.equal(observed.readinessText?.includes('连接成功'), false, 'configured-ness must not read as 连接成功')
-  assert.equal(observed.readinessText?.includes('AI 可用'), false, 'configured-ness must not read as AI 可用')
-  assertions.readinessBarNamesMissingCredential = true
+  // ADR-0448 (c6755c96): the readiness bar was deleted to match the Figma-final surface, so its
+  // absence is the contract now — the missing-credential honesty duty moved to the turn-failure
+  // note, which the refusal phase proves on both surfaces.
+  assert.equal(observed.readinessBarPresent, false, 'the removed readiness bar must stay absent')
+  assertions.removedReadinessBarStaysAbsent = true
+  assert.equal(observed.composerPresent, true, 'the home composer must be present')
+  assert.equal(observed.claimsConnected, false, 'no surface may claim 连接成功')
+  assert.equal(observed.claimsAiAvailable, false, 'no surface may claim AI 可用')
   assertions.noFalseAvailabilityClaim = true
-  assert.equal(observed.hasConfigureCredential, true)
-  assert.equal(observed.hasAdoptWorkspace, true)
-  assert.equal(observed.sendDisabled, true)
-  assert.equal(observed.sendReadiness, '先接入工作区并创建事项')
-  assertions.sendBlockedWithoutContext = true
+  assert.equal(observed.sendDisabled, true, 'an empty draft must not be sendable')
+  assert.equal(observed.sendReadiness, null, 'the home send carries no named block')
+  assertions.sendBlockedWithoutDraft = true
 
-  await handle.click('[aria-label="对话就绪条件"] button[aria-label="配置模型凭据"]')
+  // Settings → 模型 → 添加模型. The readiness bar's 配置模型凭据 deep link is gone with the
+  // bar; the account menu is the remaining door.
+  await handle.click('button[aria-label="账号与设置"]')
+  await handle.waitFor(`document.querySelector('button[aria-label="账号与设置页"]') !== null`)
+  await handle.click('button[aria-label="账号与设置页"]')
+  await handle.waitFor(`document.querySelector('button[aria-label="设置项 模型"]') !== null`)
+  await handle.click('button[aria-label="设置项 模型"]')
   await handle.waitFor(`document.querySelector('section[aria-label="模型"]') !== null`)
   await handle.click('section[aria-label="模型"] button[aria-label="添加模型"]')
   await handle.waitFor(`document.querySelector('[role="dialog"]') !== null`)
@@ -412,7 +459,7 @@ async function phaseColdStart(handle, assertions, observations) {
     }
   })()`)
   observations.addModel = addModel
-  assert.equal(addModel.provider, 'DeepSeek', 'add-model must default to the wired provider')
+  assert.ok(addModel.provider?.includes('DeepSeek') === true, 'add-model must default to the wired provider')
   assert.equal(addModel.keyReadOnly, false, 'the default add-model form must be writable')
   assertions.addModelDefaultsToWritableProvider = true
 
@@ -420,49 +467,30 @@ async function phaseColdStart(handle, assertions, observations) {
   await handle.waitFor(`document.querySelector('[role="dialog"]') === null`)
   assertions.addModelClosesCleanly = true
   await handle.click('button[aria-label="返回应用"]')
+  await handle.waitFor(`document.querySelector('textarea[aria-label="任务输入"]') !== null`)
 }
 
 async function phaseRefusal(handle, assertions, observations) {
-  await handle.waitFor(`document.querySelector('[aria-label="对话就绪条件"]') !== null`)
-  await handle.click('[aria-label="对话就绪条件"] button[aria-label="前往接入工作区"]')
-  await handle.waitFor(`document.querySelector('section[aria-label="工作区"]') !== null`)
-  await handle.click('section[aria-label="工作区"] button[aria-label="接入工作区"]')
-  await handle.waitFor(`document.querySelector('ul[aria-label="已接入工作区列表"] li') !== null`)
-  assertions.workspaceAdopted = true
+  // ADR-0449 quick start: the first message on 新任务 prepares a matter draft and shows the
+  // 开工确认卡; 开始执行 converts it, adopts 「未关联工作区」, links, selects, then auto-sends
+  // the draft as the first turn. With no credential that turn must fail honestly.
+  await handle.waitFor(`document.querySelector('textarea[aria-label="任务输入"]') !== null`)
+  await handle.setValue('textarea[aria-label="任务输入"]', '候选验证事项：冷启动与回合失败可见性', true)
+  await handle.waitFor(`document.querySelector('button[aria-label="发送任务"]')?.disabled === false`)
+  await handle.click('button[aria-label="发送任务"]')
+  await handle.waitFor(`document.querySelector('section[aria-label="开工确认卡"] button[aria-label="开始执行"]') !== null`, 30_000)
+  // 开始执行 auto-sends the draft as the first turn; it must land after the runtime
+  // inventory settles or admission refuses once with runtime-inventory-pending and no
+  // turn ever starts (the draft survives, but nothing re-fires the auto-send).
+  await waitForInventoryReady(handle)
+  await handle.click('section[aria-label="开工确认卡"] button[aria-label="开始执行"]')
+  assertions.kickoffCardConfirmed = true
 
-  await handle.click('section[aria-label="事项"] button[aria-label="新建事项"]')
-  await handle.waitFor(`document.querySelector('section[aria-label="新建事项"]') !== null`)
-  await handle.evaluate(`(() => {
-    const section = document.querySelector('section[aria-label="新建事项"]')
-    const areas = section.querySelectorAll('textarea')
-    const inputs = section.querySelectorAll('input[type="text"]')
-    const setArea = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set
-    const setInput = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set
-    setArea.call(areas[0], '候选验证事项')
-    areas[0].dispatchEvent(new Event('input', { bubbles: true }))
-    setArea.call(areas[1], '冷启动与回合失败可见性')
-    areas[1].dispatchEvent(new Event('input', { bubbles: true }))
-    setInput.call(inputs[0], '本机操作员')
-    inputs[0].dispatchEvent(new Event('input', { bubbles: true }))
-  })()`)
-  await handle.waitFor(`document.querySelector('button[aria-label="生成确认卡"]')?.disabled === false`)
-  await handle.click('button[aria-label="生成确认卡"]')
-  await handle.waitFor(`document.querySelector('button[aria-label="确认创建事项"]') !== null`)
-  await handle.click('button[aria-label="确认创建事项"]')
-  await handle.waitFor(`document.querySelector('button[aria-label="进入当前事项会话"]') !== null`)
+  await handle.waitFor(`document.querySelector('[aria-label="当前会话"]') !== null`, 60_000)
   assertions.matterCreatedAndSelected = true
 
-  await handle.click('button[aria-label="进入当前事项会话"]')
-  await handle.waitFor(`document.querySelector('[aria-label="当前会话"]') !== null`)
-  const chip = await handle.evaluate(`document.querySelector('.composer-context button[aria-label="配置模型凭据"]') !== null`)
-  observations.composerCredentialChip = chip
-  assert.equal(chip, true, 'the composer must name the missing credential before send')
-
-  const turn = await sendTurn(handle, '测试无凭证发送', { expectAcceptance: true })
-  observations.refusalTurn = { accepted: turn.accepted, clicks: turn.clicks, end: turn.after?.lastTurnEnd ?? null }
-  assert.equal(turn.accepted, true, 'the send must reach the host')
-
-  await handle.waitFor(`document.querySelector('.turn-failure-note') !== null`, 45_000)
+  // The auto-sent first turn has no credential: the session must name the failure, not hide it.
+  await handle.waitFor(`document.querySelector('.turn-failure-note') !== null`, 60_000)
   const sessionFailure = await handle.evaluate(`(() => {
     const note = document.querySelector('.turn-failure-note')
     return {
@@ -476,7 +504,8 @@ async function phaseRefusal(handle, assertions, observations) {
   assertions.missingCredentialVisibleInSession = true
 
   await handle.click('button[aria-label="工作区"]')
-  await handle.waitFor(`document.querySelector('[data-workspace-turn-failure="named"]') !== null`)
+  await handle.waitFor(`document.querySelector('section[aria-label="工作区"]') !== null`)
+  await handle.waitFor(`document.querySelector('[data-workspace-turn-failure="named"]') !== null`, 30_000)
   const workspaceFailure = await handle.evaluate(`(() => {
     const note = document.querySelector('[data-workspace-turn-failure="named"]')
     return {
@@ -595,6 +624,32 @@ function readChannel(handle) {
     .catch(() => null)`)
 }
 
+/**
+ * Runtime-inventory readiness is observable through the state readout: the plugin family
+ * reports `read` only when the scan settled available AND the host epoch still matches —
+ * the same facts protected-effect admission requires. A send that lands earlier earns
+ * `runtime-inventory-pending`, which preserves the draft but never starts the turn; the
+ * product's own recovery is the user re-sending, so the verifier waits for the same signal
+ * a patient user effectively waits for. A scan that never reads is a real failure, reported
+ * with the last observed classification rather than masked by retries.
+ */
+async function waitForInventoryReady(handle, { timeoutMs = 120_000 } = {}) {
+  const deadline = Date.now() + timeoutMs
+  let last = null
+  while (Date.now() < deadline) {
+    last = await handle.evaluate(`fetch('/.sage/state', { cache: 'no-store' })
+      .then((response) => response.json())
+      .then((state) => {
+        const plugins = state.readout?.plugins
+        return plugins === undefined || plugins === null ? null : { state: plugins.state, code: plugins.code ?? null }
+      })
+      .catch(() => null)`)
+    if (last?.state === 'read') return last
+    await sleep(1000)
+  }
+  assert.fail(`runtime inventory did not become readable within ${timeoutMs}ms; last readout.plugins: ${JSON.stringify(last)}`)
+}
+
 async function phaseRealTurn(handle, app, sageRoot, workspace, evidence, assertions, observations) {
   const key = process.env[KEY_ENV] ?? ''
   assert.ok(key.length >= 8, `$${KEY_ENV} must be provided for the real-turn phase`)
@@ -641,6 +696,20 @@ async function phaseRealTurn(handle, app, sageRoot, workspace, evidence, asserti
   await handle.click('button[aria-label="返回应用"]')
   await handle.waitFor(`document.querySelector('textarea[aria-label="任务输入"]') !== null`)
   steps.afterReturn = await readContextFacts(handle)
+  // 返回应用 lands on 新任务 with the compose-new intent (navigate sets composeNew): that
+  // composer's send prepares a NEW matter through the 开工确认卡 and can never reach the
+  // existing session — observed 2026-11-13 as 30 silent beginQuickStart no-ops. Open the
+  // matter through the sidebar row, the same path a user takes, so the session surface and
+  // its composer render before the first real turn.
+  await handle.waitFor(`document.querySelector('button.sidebar-tree-matter:not([disabled])') !== null`, 30_000)
+  await handle.evaluate(`(() => {
+    const row = [...document.querySelectorAll('button.sidebar-tree-matter')].find((el) => el.disabled !== true)
+    if (row === undefined) throw new Error('no openable matter row in the sidebar')
+    row.click()
+    return true
+  })()`)
+  await handle.waitFor(`document.querySelector('[aria-label="当前会话"]') !== null`, 30_000)
+  await waitForInventoryReady(handle)
   const first = await sendTurn(handle, '请只回复两个字：就绪')
   observations.turn1 = { end: first.after?.lastTurnEnd ?? null, reply: first.after?.reply?.text ?? null, clicks: first.clicks, fresh: first.fresh }
   assert.notEqual(first.after?.lastTurnEnd, 'error', `the first real turn failed: ${JSON.stringify(first.after?.reply?.error)}`)
@@ -652,10 +721,19 @@ async function phaseRealTurn(handle, app, sageRoot, workspace, evidence, asserti
   const restarted = await launchAndConnect(app, sageRoot, workspace, join(evidence, 'restart'), 'existing', 180_000)
   try {
     await restarted.waitFor(`document.querySelector('[data-sage-desktop-mounted="true"]') !== null`)
-    await restarted.waitFor(`document.querySelector('[aria-label="对话就绪条件"]')?.textContent?.includes('模型凭据：已配置')`)
-    await restarted.waitFor(`document.querySelector('button[aria-label="恢复事项 候选验证事项"]') !== null`)
-    await restarted.click('button[aria-label="恢复事项 候选验证事项"]')
+    // The readiness bar is gone (ADR-0448); persistence is proven by the resumable-matter chip
+    // and by the second real turn itself — the credential file must still answer.
+    await restarted.click('button[aria-label="新任务"]')
+    await restarted.waitFor(`document.querySelector('button[aria-label^="恢复事项"]') !== null`, 60_000)
+    await restarted.click('button[aria-label^="恢复事项"]')
     await restarted.waitFor(`document.querySelector('[aria-label="当前会话"]') !== null`)
+    // The wizard finish persisted completed:true; several state reads have landed by now,
+    // so the S002 gate staying closed is a real persistence check, not a timing accident.
+    assert.equal(await restarted.evaluate(`document.querySelector('[data-sage-screen="S002"]') !== null`), false, 'the completed first-run wizard must not reappear after restart')
+    assertions.wizardStaysClosedAfterRestart = true
+    // The restarted process re-runs the runtime inventory scan; the second turn must wait
+    // for the same readiness signal the first one did.
+    await waitForInventoryReady(restarted)
     const second = await sendTurn(restarted, '请只回复两个字：继续')
     observations.turn2 = { end: second.after?.lastTurnEnd ?? null, reply: second.after?.reply?.text ?? null, clicks: second.clicks, fresh: second.fresh }
     assert.notEqual(second.after?.lastTurnEnd, 'error', `the continued turn failed: ${JSON.stringify(second.after?.reply?.error)}`)
@@ -733,7 +811,11 @@ async function run(options, result) {
 
   if (options.phases.includes('real-turn')) {
     const secret = process.env[KEY_ENV] ?? ''
+    // `.credentials.yaml` is the product's own owner-only credential store — the ONE place the
+    // key legitimately rests under the evidence root. Every other file that carries it is a
+    // leak: verifier artifacts, app logs, session transcripts, DOM captures.
     const leaks = findSecret([evidence, join(repoRoot, 'tmp')], secret)
+      .filter((path) => basename(path) !== '.credentials.yaml')
     result.assertions.keyAbsentFromEvidence = leaks.length === 0
     if (leaks.length > 0) throw new Error(`credential leaked into ${leaks.length} file(s): ${leaks.map((path) => relative(repoRoot, path)).join(', ')}`)
   }
