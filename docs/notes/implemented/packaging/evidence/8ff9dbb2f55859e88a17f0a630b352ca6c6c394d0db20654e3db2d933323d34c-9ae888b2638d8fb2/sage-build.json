@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 4,
+  "product": {
+    "name": "Sage",
+    "bundleId": "com.lute.sage",
+    "version": "0.1.5",
+    "build": "1",
+    "architecture": "arm64",
+    "distribution": "internal",
+    "trialBuild": true
+  },
+  "source": {
+    "commit": "226e47efb64dd9e32c57584009c5bc2c3b32cc88",
+    "relevantTrackedWorktreeClean": true
+  }
+}

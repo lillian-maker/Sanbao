@@ -1,0 +1,49 @@
+{
+  "schemaVersion": 1,
+  "kind": "sage.packaged-acceptance.v1",
+  "passed": true,
+  "expectedSourceCommit": "226e47efb64dd9e32c57584009c5bc2c3b32cc88",
+  "startedAt": "2026-11-13T08:39:32.856Z",
+  "finishedAt": "2026-11-13T08:42:26.136Z",
+  "sourceEvidenceSha256": "9ae888b2638d8fb211199b8283d6c4e912c23f91f5e3e0f9bcfc6cdbbc44f94e",
+  "artifact": {
+    "dmg": "packaging-sage/release/Sage-0.1.5-internal-arm64.dmg",
+    "sha256": "8ff9dbb2f55859e88a17f0a630b352ca6c6c394d0db20654e3db2d933323d34c",
+    "sourceCommit": "226e47efb64dd9e32c57584009c5bc2c3b32cc88",
+    "mountedTreeSha256": "663ea56db326964137782e2d8b99dca92b270313b60dd4eb4cd5ea99ab0cc043",
+    "installedTreeSha256": "663ea56db326964137782e2d8b99dca92b270313b60dd4eb4cd5ea99ab0cc043"
+  },
+  "firstLaunch": {
+    "desktopLiveResult": "docs/notes/implemented/packaging/evidence/8ff9dbb2f55859e88a17f0a630b352ca6c6c394d0db20654e3db2d933323d34c-9ae888b2638d8fb2/firstLaunch/result.json",
+    "screenshots": [
+      "docs/notes/implemented/packaging/evidence/8ff9dbb2f55859e88a17f0a630b352ca6c6c394d0db20654e3db2d933323d34c-9ae888b2638d8fb2/firstLaunch/viewport-0.png",
+      "docs/notes/implemented/packaging/evidence/8ff9dbb2f55859e88a17f0a630b352ca6c6c394d0db20654e3db2d933323d34c-9ae888b2638d8fb2/firstLaunch/viewport-1.png",
+      "docs/notes/implemented/packaging/evidence/8ff9dbb2f55859e88a17f0a630b352ca6c6c394d0db20654e3db2d933323d34c-9ae888b2638d8fb2/firstLaunch/viewport-2.png"
+    ]
+  },
+  "restart": {
+    "desktopLiveResult": "docs/notes/implemented/packaging/evidence/8ff9dbb2f55859e88a17f0a630b352ca6c6c394d0db20654e3db2d933323d34c-9ae888b2638d8fb2/restart/result.json",
+    "screenshots": [
+      "docs/notes/implemented/packaging/evidence/8ff9dbb2f55859e88a17f0a630b352ca6c6c394d0db20654e3db2d933323d34c-9ae888b2638d8fb2/restart/viewport-0.png",
+      "docs/notes/implemented/packaging/evidence/8ff9dbb2f55859e88a17f0a630b352ca6c6c394d0db20654e3db2d933323d34c-9ae888b2638d8fb2/restart/viewport-1.png",
+      "docs/notes/implemented/packaging/evidence/8ff9dbb2f55859e88a17f0a630b352ca6c6c394d0db20654e3db2d933323d34c-9ae888b2638d8fb2/restart/viewport-2.png"
+    ]
+  },
+  "knowledge": {
+    "desktopLiveResult": "docs/notes/implemented/packaging/evidence/8ff9dbb2f55859e88a17f0a630b352ca6c6c394d0db20654e3db2d933323d34c-9ae888b2638d8fb2/knowledge/result.json",
+    "screenshots": [
+      "docs/notes/implemented/packaging/evidence/8ff9dbb2f55859e88a17f0a630b352ca6c6c394d0db20654e3db2d933323d34c-9ae888b2638d8fb2/knowledge/viewport-0.png",
+      "docs/notes/implemented/packaging/evidence/8ff9dbb2f55859e88a17f0a630b352ca6c6c394d0db20654e3db2d933323d34c-9ae888b2638d8fb2/knowledge/viewport-1.png",
+      "docs/notes/implemented/packaging/evidence/8ff9dbb2f55859e88a17f0a630b352ca6c6c394d0db20654e3db2d933323d34c-9ae888b2638d8fb2/knowledge/viewport-2.png"
+    ]
+  },
+  "cleanup": {
+    "dmgDetached": true,
+    "firstProcessGroupEmpty": true,
+    "firstCdpPortClosed": true,
+    "restartProcessGroupEmpty": true,
+    "restartCdpPortClosed": true,
+    "knowledgeProcessGroupEmpty": true,
+    "knowledgeCdpPortClosed": true
+  }
+}
