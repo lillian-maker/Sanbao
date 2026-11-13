@@ -35,8 +35,8 @@ import {
 } from '../src/security/compatibility-matrix-provider.js'
 
 const APP_ROOT = fileURLToPath(new URL('..', import.meta.url))
-const MATRIX_ID = 'urn:sage:compatibility-matrix:sha256:0d6bdcda3839818f2475190641b46c365a36a8c61e4452de7df4cc32865fae7c'
-const BUNDLE_ID = 'urn:sage:compatibility-matrix-bundle:sha256:6a3a00754665888ce4305178c53dd4fb778208bfacc9646303b45c246d8d4339'
+const MATRIX_ID = 'urn:sage:compatibility-matrix:sha256:acae2ffe957fca0522a1a5de67a0922e489fb7def2b30d44b911be3da7c251b8'
+const BUNDLE_ID = 'urn:sage:compatibility-matrix-bundle:sha256:b720623677fcca8ee00f59f75f5d7643f7cc1fbf0b3e46fb81c220fc38f06201'
 const REVOCATION_SOURCE_ID = 'urn:sage:compatibility-matrix-revocation-source:sha256:9837c233d165e19c205a31c80962917102b16768475ecef3e03bd5806ae2d5a1'
 const TARGET_SEMANTIC_DIGEST = 'urn:sage:target-semantic:sha256:ad9537216c01119ebc2527e52d29c664744f282f1bf513f30797e0b17ed5fdb7'
 

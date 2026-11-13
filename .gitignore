@@ -11,8 +11,9 @@
 # 2026-09-11（G5）：移除 !_doc-notes/** —— 该草稿体系已收编（8 篇插件说明入 docs/install-notes/，
 # 4 个草稿归档），与 ADR-0009 的文档脊柱（AGENTS.md → architecture.md → notes/）合并。
 # 2026-11-14（Tier E-2c）：移除 !packaging/** !shared/** !dsh-patches/** !brand/** 与
-# vendor/{dsh-worktable,worldpilot}.pin 及其忽略行 —— legacy 产品线目录已删；
-# !packages/** 保留，仅余 packages/surfaces/dsh-task-board-local（Sage profile 组装包）。
+# vendor/{dsh-worktable,worldpilot}.pin 及其忽略行 —— legacy 产品线目录已删。
+# 2026-11-14（装配裁决）：移除 !packages/** 及 packages 专项行 —— dsh-task-board-local
+# 退出 COMPOSED_PACKAGES 后 packages/ 目录整体删除，装配机制保留在 layout.ts。
 
 *
 !*/
@@ -26,7 +27,6 @@
 !.github/**
 !docs/**
 !.scratch/**
-!packages/**
 !scripts/**
 !dsh-rootoutlet-heal/**
 !apps/**
@@ -69,7 +69,6 @@ staging/
 dist/
 generated/
 apps/sage-shell/lib/
-packages/**/eval/out/
 *.tgz
 .env
 .env.*
@@ -89,14 +88,12 @@ dsh-chatui-fix-backup/
 # 2.0.0 构建源（app 直补副本 + rc 时代 profile 源；可重建，勿入库）
 staging-src/
 
-# —— release 目录与 packages 内测试/配置：受管资产，显式纳入以消除 tracked+ignored 漂移（ADR-0013）——
+# —— release 目录：受管资产，显式纳入以消除 tracked+ignored 漂移（ADR-0013）——
 !release/**
-!packages/**/test/**
 # fixture 的 node_modules 必须入库（干净克隆上 composition.spec.ts 才跑得起来）；
 # 第 42 行 node_modules/ 排除的是目录本身，git 不会进入被排除的目录，故目录与内容各需一行否定。
 !apps/sage-shell/test/fixtures/**/node_modules/
 !apps/sage-shell/test/fixtures/**/node_modules/**
-!packages/**/tsconfig.json
 
 # ADR-0017：从内建运行时 tgz 解出的 DSH 类型来源，可重建，不入库
 .dsh-types/

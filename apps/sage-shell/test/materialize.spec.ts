@@ -470,7 +470,10 @@ describe('materializeProfile', () => {
 
     const composed = composeProfileManifest(seed)
 
-    expect(COMPOSED_PACKAGES.length).toBeGreaterThan(0)
+    // Empty admission list (2026-11-14 decision): the manifest passes through unchanged.
+    expect(COMPOSED_PACKAGES).toEqual([])
+    expect(composed.dependencies).toEqual(seed.dependencies)
+    expect(composed.dsh?.profile?.bundles).toEqual(seed.dsh.profile.bundles)
     for (const pkg of COMPOSED_PACKAGES) {
       expect(composed.dependencies?.[pkg.name]).toBe(`file:./${COMPOSED_DIR_NAME}/${pkg.name}`)
       expect(composed.dsh?.profile?.bundles).toContain(pkg.name)

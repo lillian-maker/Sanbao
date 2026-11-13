@@ -55,7 +55,11 @@ export const COMPOSED_PACKAGES: readonly ComposedPackage[] = [
   // 2. Data-root ownership: the host half must resolve its data root from
   //    `DSH_HOME` (the Host points it at the Sage root), never from the legacy
   //    `~/.dsh` — Sage runs on an independent data root.
-  { name: '@etony668/dsh-task-board', dir: 'packages/surfaces/dsh-task-board-local' },
+  //
+  // Currently empty: `@etony668/dsh-task-board` was the only admitted package
+  // and was removed from assembly — its host half stayed pending and its client
+  // half never loaded, so it shipped bytes no surface could reach. The assembly
+  // machinery above stays: re-admission is a deliberate act, not a config tweak.
 ]
 
 /**

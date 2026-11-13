@@ -9,7 +9,7 @@
 | 基座参照系 | `vendor/dsh-desktop/deepseek-harness/` | 上游源码参照系，pin 到 `639ed01`（0.2.0-rc.2；`vendor/dsh-desktop.pin` 的 `harness-submodule`，2026-10-02 起）。**Sage 产品线运行时 = `apps/sage-shell/seed` 的 npm 精确版本（0.2.0-rc.2）**。legacy 发行线与 `harness-runtime-source` 物化参照随 Tier E 退役不再参与任何构建。**只读**（[ADR-0008](adr/ADR-0008.md)、[ADR-0192](adr/ADR-0192.md)） |
 | 壳层 fork | `vendor/dsh-desktop/` | 嵌套仓库，pin 见 `vendor/dsh-desktop.pin`；改 pin 与行为变更分开提交 |
 | 运行时来源 | `apps/sage-shell/seed` + `apps/sage-shell/node_modules` | Sage 构建消费 seed 声明的 npm 精确版本与壳依赖闭包（`packaging-sage/scripts/produce-inputs.mjs` 物化）；`vendor/dsh-desktop/dsh-plugin-desktop/node_modules` 的 0.1.5-rc.2 物化仅作历史 provenance 参照，不被 Sage 构建消费 |
-| 二开插件 | `packages/surfaces/dsh-task-board-local/` | `packages/` 已随 Tier E 退役，唯一保留件：Sage profile 的组装包，由 `apps/sage-shell/src/profile/layout.ts` 的 `COMPOSED_PACKAGES` 消费（28 个受管包与 package collector 已删除） |
+| 二开插件 | （无） | `packages/` 已整体删除（2026-11-14 装配裁决：唯一装配包 `dsh-task-board-local` host 半 pending、client 半未加载，退出 `COMPOSED_PACKAGES`）；组装机制保留在 `apps/sage-shell/src/profile/layout.ts`，重新准入需同时满足产物契约与数据根归属双判据（ADR-0372） |
 | 自有产品壳 | `apps/sage-shell/` | Sage 自有 Electron 壳，通过 Capability Adapter 消费 harness runtime；产品 renderer 不直接复用上游网页、Composer 或 Cordis 私有 DOM。版本、产品边界和数据隔离由独立门禁守，详见 [ADR-0159](adr/ADR-0159.md) |
 | Sage 内测打包 | `packaging-sage/` | 只消费显式 production runtime 与 first-run profile template，固定 `com.lute.sage` / arm64；本机自签、未公证、仅内测，见 [ADR-0271](adr/ADR-0271.md)；legacy `packaging/` 已删除 |
 | Sanbao 承载面来源 | `vendor/sanbao-prototype/` | 收纳副本（含 `.git`；pin 见 `vendor/sanbao-prototype.pin`：HEAD、catalog/ledger/_site 摘要）；`sanbao-surface-root.ts` 与 crawl 的默认解析在 env 覆盖之后优先本目录，兄弟快照仓仅为历史回退（[ADR-0272](adr/ADR-0272.md)） |

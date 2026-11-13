@@ -142,7 +142,7 @@ source: ai
 
 <!-- sage-facts
 descriptor.fields = 37
-composed.packages = 1
+composed.packages = 0
 matrix.rules = 4
 hook.violations = 0
 gate.coverage.current = 6

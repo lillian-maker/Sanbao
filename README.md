@@ -19,8 +19,9 @@ Sage 是面向跨境电商经营的桌面 AgenticOS。当前仓库以自有 `app
 
 ## Legacy 产品线（已退役）
 
-旧 DSH/LUTE 产品线已于 2026-11-14 随 Tier E 剪枝从仓库删除：`packages/`（仅余
-`packages/surfaces/dsh-task-board-local`——Sage profile 的组装包，见 `apps/sage-shell/src/profile/layout.ts`）、
+旧 DSH/LUTE 产品线已于 2026-11-14 随 Tier E 剪枝从仓库删除：`packages/`（装配包
+`dsh-task-board-local` 后于同日裁决退出 `COMPOSED_PACKAGES` 并删除，装配机制见
+`apps/sage-shell/src/profile/layout.ts`）、
 `packaging/`、`dsh-patches/`、`brand/`、`shared/`、`vendor/dsh-worktable`、
 `vendor/worldpilot.pin`、legacy 门禁注册表与 `scripts/` 下全部 legacy 工具。
 历史决策与理由保留在 `docs/adr/` 与 `docs/notes/`；退役边界记录见

@@ -61,7 +61,9 @@ describe('layout', () => {
   it('composes a repository surface package through a repo-relative copy plan', () => {
     const repoRoot = repoRootOf(realShellRoot())
     const plan = planMaterialize({ seedDir, shellRoot, repoRoot, profileDir })
-    expect(COMPOSED_PACKAGES.length).toBeGreaterThan(0)
+    // The admission list is empty by decision (2026-11-14): the per-package
+    // contract checks below stay live for any deliberate re-admission.
+    expect(plan.entries.filter(entry => entry.kind === 'composed-package')).toEqual([])
     for (const pkg of COMPOSED_PACKAGES) {
       const from = join(repoRoot, pkg.dir)
       const to = join(profileDir, COMPOSED_DIR_NAME, pkg.name)
@@ -122,7 +124,8 @@ describe('layout', () => {
 
   it('derives the composed lock entries from the seed lock and stays idempotent', () => {
     const seedLock = readFileSync(join(realShellRoot(), 'seed', 'pnpm-lock.yaml'), 'utf8')
-    expect(COMPOSED_PACKAGES.length).toBeGreaterThanOrEqual(1)
+    // Empty admission list: the derived profile lock must be the seed lock verbatim.
+    expect(COMPOSED_PACKAGES).toEqual([])
     for (const pkg of COMPOSED_PACKAGES) {
       // The seed must stay installable on its own: its lock cannot name a
       // `.composed` directory that only exists after materialization.
@@ -132,6 +135,7 @@ describe('layout', () => {
       expect(seedLock.split('\n')).not.toContain(`      '${pkg.name}':`)
     }
     const composed = composeProfileLock(seedLock)
+    expect(composed).toBe(seedLock)
     for (const pkg of COMPOSED_PACKAGES) {
       const key = pkg.name.startsWith('@') ? `'${pkg.name}'` : pkg.name
       const rawPackageKey = `${pkg.name}@file:${COMPOSED_DIR_NAME}/${pkg.name}`

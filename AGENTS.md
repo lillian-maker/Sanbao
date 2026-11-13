@@ -71,7 +71,7 @@
 
 ## 目录与归属
 
-- `packages/` 已退役，唯一保留 `packages/surfaces/dsh-task-board-local`（Sage profile 组装包，`apps/sage-shell/src/profile/layout.ts` 消费）；包治理字段约定（[ADR-0010](docs/adr/ADR-0010.md)、[ADR-0012](docs/adr/ADR-0012.md)）仅作历史记录保留。
+- `packages/` 已整体退役删除（2026-11-14 装配裁决：`dsh-task-board-local` 退出 `COMPOSED_PACKAGES` 后无任何消费者）；profile 组装机制保留在 `apps/sage-shell/src/profile/layout.ts`，重新准入是显式决策。包治理字段约定（[ADR-0010](docs/adr/ADR-0010.md)、[ADR-0012](docs/adr/ADR-0012.md)）仅作历史记录保留。
 - 当前任务入口：[Sanbao → Sage 集成票据](docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md)（范围与依赖）与 [tracked 矩阵](docs/specs/2026-09-27-sanbao-to-sage-ui-state-map.json)（逐行进度）；异机交接与本轮清理的恢复 / 续作步骤见 [交接记录](docs/notes/implemented/process/2026-10-06-portable-cleanup-and-handoff.md)。
 
 ## Legacy 产品矩阵与外部产品（已退役，仅作历史记录）

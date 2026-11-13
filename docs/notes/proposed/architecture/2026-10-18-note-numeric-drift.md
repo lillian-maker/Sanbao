@@ -68,7 +68,7 @@ descriptor.fields = 37
 gate.coverage.current = 6
 gate.coverage.max = 34
 gate.coverage.runtime = 3
-composed.packages = 1
+composed.packages = 0
 matrix.rules = 4
 -->
 ```
