@@ -156,4 +156,4 @@ DSH 模式：SessionEventLike 窗口 → NodeAssembler → 业务 Definition 按
 - 「标为重要」本轮排：消息级 flag 投影+存储+UI。
 
 ### 最终实施顺序
-~~C1 composer 单卡片~~ ✅ → ~~S1 右栏 6 标签~~ ✅ → ~~S2 侧栏交互~~ ✅（S2-1/3/4/5/9/10 余项见表）→ **A1 会话装配层 v1** ✅（toolResults 类分组+双 View，见 [Note](../notes/implemented/surface/2026-11-13-session-process-assembly.md)；回合级 ProcessGroup/全节点 union/kickoff 等待 A2 投影）→ A2 投影族补齐（kickoff 四段/回合边界/来源/建议/成果/尾栏计数/标为重要）→ 打包验证。
+~~C1 composer 单卡片~~ ✅ → ~~S1 右栏 6 标签~~ ✅ → ~~S2 侧栏交互~~ ✅（S2-1/3/4/5/9/10 余项见表）→ ~~A1 会话装配层 v1~~ ✅（[Note](../notes/implemented/surface/2026-11-13-session-process-assembly.md)）→ **A2 投影族第一批** ✅（回合边界 turn 戳端到端 + 回合级 ProcessGroup、来源=已验证 link 字段折叠、尾栏成果/资料真实计数、开工卡工作区真实值；见 [Note](../notes/implemented/surface/2026-11-13-session-projection-turn-sources.md)）→ A2 剩余：kickoff 四段规划卡（需 kickoff-prepare 计划投影）、follow-up 建议（需 reply.actions 投影）、「标为重要」（消息级 flag 存储+写路由+准入+投影，独立批次）→ 打包验证。

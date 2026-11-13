@@ -126,13 +126,16 @@ export function createToolResults(deps: ToolResultsDeps): ToolResultsStore {
     const title = boundedString(raw.title, MAX_TITLE)
     if (resultId === null || tool === null || title === null) return null
     const at = boundedString(raw.at, 80) ?? ''
+    // A2: the fold's turn stamp passes through when present; producers that predate it (or the
+    // commerce declarations, which carry no turn fact) read as null — never inferred.
+    const turn = typeof raw.turn === 'number' && Number.isSafeInteger(raw.turn) ? raw.turn : null
     const supported = raw.type === 'text' || raw.type === 'key-values' || raw.type === 'table' || raw.type === 'link' || raw.type === 'image'
     if (supported) {
       const field = raw.type === 'image' ? imageFieldOf(raw) : fieldOf(raw)
-      return { resultId, tool, title, at, state: 'read', fields: [field] }
+      return { resultId, tool, title, at, turn, state: 'read', fields: [field] }
     }
     // Anything else: refused by the declared name — shown as such, never approximated.
-    return { resultId, tool, title, at, state: 'unsupported', declaredType: boundedString(raw.type, MAX_NAME) ?? '未知' }
+    return { resultId, tool, title, at, turn, state: 'unsupported', declaredType: boundedString(raw.type, MAX_NAME) ?? '未知' }
   }
 
   return {

@@ -127,7 +127,7 @@ function applyEvent(fold: Fold, event: Record<string, unknown>): Fold {
     return {
       ...fold, cursor: seq, executingTurn: turn, assistantText: null, lastTurnEnd: null, lastTurnEndEdge: null,
       lastTurnError: null,
-      turnProcess: { startedAt: eventTime(event), endedAt: null, steps: 0, retries: 0, lastRetryAt: null, items: [] },
+      turnProcess: { turn, startedAt: eventTime(event), endedAt: null, steps: 0, retries: 0, lastRetryAt: null, items: [] },
     }
   }
   if (event.type === 'turn/end') {
@@ -193,7 +193,7 @@ function applyEvent(fold: Fold, event: Record<string, unknown>): Fold {
       const text = isRecord(message) ? textOf(message.content) ?? '' : ''
       const resultType = declaredToolResultType(message, meta, text)
       if (text !== '' || resultType !== 'text') {
-        const appended = [...toolResults, { resultId: callId, tool: toolName, at: eventTime(event), type: resultType, text: boundToolText(text) }]
+        const appended = [...toolResults, { resultId: callId, tool: toolName, at: eventTime(event), turn: fold.executingTurn, type: resultType, text: boundToolText(text) }]
         toolResults = appended.length > MAX_TOOL_RESULTS ? appended.slice(appended.length - MAX_TOOL_RESULTS) : appended
       }
     }
@@ -759,12 +759,9 @@ export function createSessionChannel(callBridge: BridgeCaller, deps: SessionChan
       lastToolResults = {
         matterRef: input.matterRef,
         declarations: (streamBroken ? [] : fold.toolResults).map((entry) => ({
-          resultId: entry.resultId,
-          tool: entry.tool,
-          title: entry.tool,
-          at: entry.at === null ? '' : String(entry.at),
-          type: entry.type,
-          text: entry.text,
+          resultId: entry.resultId, tool: entry.tool, title: entry.tool,
+          at: entry.at === null ? '' : String(entry.at), turn: entry.turn,
+          type: entry.type, text: entry.text,
         })),
       }
       const reply: SessionReplyView = {

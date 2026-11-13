@@ -65,6 +65,10 @@ export interface FoldTurnItem {
 
 /** ADR-0301: the last turn's process facts the fold accumulates (reset on turn/start). */
 export interface FoldTurnProcess {
+  /** A2: the `turn/start` data.turn this process window belongs to (null before the first
+   *  turn or when the record carried none). The tool-results projection stamps the same
+   *  number on each result so the renderer can group by turn without inventing boundaries. */
+  readonly turn: number | null
   readonly startedAt: number | null
   readonly endedAt: number | null
   readonly steps: number
@@ -78,7 +82,7 @@ export interface FoldTurnProcess {
   readonly items: readonly FoldTurnItem[]
 }
 
-export const EMPTY_TURN_PROCESS: FoldTurnProcess = { startedAt: null, endedAt: null, steps: 0, retries: 0, lastRetryAt: null, items: [] }
+export const EMPTY_TURN_PROCESS: FoldTurnProcess = { turn: null, startedAt: null, endedAt: null, steps: 0, retries: 0, lastRetryAt: null, items: [] }
 export const WRITE_LIKE_TOOLS = new Set(['write', 'edit', 'apply_patch'])
 export const MAX_TURN_ITEMS = 12
 // ADR-0302 diff bounds: at most 4 hunks per item, 60 lines per side.
@@ -100,6 +104,10 @@ export interface FoldedToolResult {
   readonly resultId: string
   readonly tool: string
   readonly at: number | null
+  /** A2: the executing turn's `data.turn` at append time (null when the result arrived
+   *  outside a tracked turn). Lets the process view group by turn — the fold's own fact,
+   *  never inferred from ordering. */
+  readonly turn: number | null
   readonly type: string
   readonly text: string
 }
@@ -164,6 +172,7 @@ export function hunksFromMeta(meta: unknown): { readonly hunks: readonly FoldTur
 
 /** ADR-0301: the status face of the fold's turn process (bounded, display-only). */
 export function turnProcessView(process: FoldTurnProcess): {
+  readonly turn: number | null
   readonly durationMs: number | null
   readonly endedAt: number | null
   readonly iterations: number | null
@@ -188,6 +197,7 @@ export function turnProcessView(process: FoldTurnProcess): {
     ? process.endedAt - process.startedAt
     : null
   return {
+    turn: process.turn,
     durationMs,
     endedAt: process.endedAt,
     iterations: process.steps > 0 ? process.steps : null,

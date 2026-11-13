@@ -33,7 +33,7 @@ function greeting(now: Date): string {
  *  own confirmation (Ticket 025), surfaced here instead of behind the 新建事项 panel. */
 export type QuickStartView =
   | { readonly phase: 'preparing' | 'starting' }
-  | { readonly phase: 'confirm', readonly goal: string, readonly onStart: () => void, readonly onCancel: () => void }
+  | { readonly phase: 'confirm', readonly goal: string, readonly workspaceTitle?: string, readonly onStart: () => void, readonly onCancel: () => void }
 
 export function HomeContent({ suggest, resumableMatters = [], onResumeMatter, now = new Date(), quickStart, inProgress }: {
   readonly suggest: (text: string) => void
@@ -65,7 +65,7 @@ export function HomeContent({ suggest, resumableMatters = [], onResumeMatter, no
         {quickStart.phase === 'confirm'
           ? <>
             <p className="sg-kickoff-goal">{quickStart.goal}</p>
-            <p className="page-note">主责：Sage 助手（自动） · 工作区：未关联工作区</p>
+            <p className="page-note">主责：Sage 助手（自动） · 工作区：{quickStart.workspaceTitle ?? '未关联工作区'}</p>
             <div className="sg-kickoff-actions">
               <button type="button" className="text-button" onClick={quickStart.onCancel}>取消</button>
               <button type="button" className="primary-button" aria-label="开始执行" onClick={quickStart.onStart}>开始执行</button>

@@ -2595,6 +2595,8 @@ export interface ToolResultView {
   readonly tool: string
   readonly title: string
   readonly at: string
+  /** A2: the session turn this result belongs to (null when the producer carries no turn fact). */
+  readonly turn: number | null
   readonly state: 'read'
   readonly fields: readonly ToolResultField[]
 }
@@ -2604,6 +2606,8 @@ export interface ToolResultUnsupportedView {
   readonly tool: string
   readonly title: string
   readonly at: string
+  /** A2: the session turn this result belongs to (null when the producer carries no turn fact). */
+  readonly turn: number | null
   readonly state: 'unsupported'
   /** The declared type, refused by name — shown, never approximated. */
   readonly declaredType: string

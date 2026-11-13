@@ -200,7 +200,7 @@ describe('ADR-0314: non-write tool results become the typed view declarations (M
     expect(status).toMatchObject({ state: 'read' })
     expect(status.turnProcess.fileWrites.map((item) => [item.name, item.file])).toEqual([['write', 'a.txt']])
     expect(instance.toolResultDeclarations('receipt:1')).toEqual([
-      { resultId: 'c1', tool: 'bash', title: 'bash', at: '3', type: 'text', text: 'file-a\nfile-b' },
+      { resultId: 'c1', tool: 'bash', title: 'bash', at: '3', turn: 1, type: 'text', text: 'file-a\nfile-b' },
     ])
     // Nothing is invented for a matter with no read of its own.
     expect(instance.toolResultDeclarations('receipt:other')).toEqual([])
@@ -257,8 +257,8 @@ describe('ADR-0314: non-write tool results become the typed view declarations (M
     await instance.send({ matterRef: 'receipt:1', workspaceRoot: '/a', text: '开始吧' })
     await instance.read({ matterRef: 'receipt:1' })
     expect(instance.toolResultDeclarations('receipt:1')).toEqual([
-      { resultId: 'c-env', tool: 'bash', title: 'bash', at: '3', type: 'webgl-scene', text: '{"schema":"sage.tool-result.v1","type":"webgl-scene"}' },
-      { resultId: 'c-meta', tool: 'mcp_render', title: 'mcp_render', at: '4', type: 'canvas-3d', text: 'scene' },
+      { resultId: 'c-env', tool: 'bash', title: 'bash', at: '3', turn: 1, type: 'webgl-scene', text: '{"schema":"sage.tool-result.v1","type":"webgl-scene"}' },
+      { resultId: 'c-meta', tool: 'mcp_render', title: 'mcp_render', at: '4', turn: 1, type: 'canvas-3d', text: 'scene' },
     ])
   })
 })

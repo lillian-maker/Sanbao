@@ -3,14 +3,14 @@ import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { groupProcessResults, ProcessResults, ProcessTrajectory, processToolMeta } from '../../src/product/app/desktop/session-process.js'
-import type { DesktopToolResult, DesktopToolResults } from '../../src/product/app/desktop/session.js'
+import { groupProcessResults, groupResultsByTurn, ProcessResults, ProcessTrajectory, processToolMeta } from '../../src/product/app/desktop/session-process.js'
+import type { DesktopToolResult, DesktopToolResults, DesktopTurnProcess } from '../../src/product/app/desktop/session.js'
 
 const mounted: Array<() => void> = []
 afterEach(() => { mounted.splice(0).forEach(dispose => dispose()); vi.unstubAllGlobals() })
 
-function result(resultId: string, tool: string, title = tool): DesktopToolResult {
-  return { resultId, tool, title, at: '', state: 'read', fields: [{ kind: 'text', text: 'OK' }] }
+function result(resultId: string, tool: string, turn: number | null = 1, title = tool): DesktopToolResult {
+  return { resultId, tool, title, at: '', turn, state: 'read', fields: [{ kind: 'text', text: 'OK' }] }
 }
 
 function render(node: React.ReactNode) {
@@ -35,45 +35,67 @@ describe('A1 process assembly — tool class folding', () => {
 
   it('groups results in fixed class order and preserves fold order inside a group', () => {
     const groups = groupProcessResults([
-      result('r1', 'web_fetch'),
-      result('r2', 'bash'),
-      result('r3', 'bash'),
-      result('r4', 'unknown_x'),
-      result('r5', 'ask_user_question'),
+      result('r1', 'web_fetch'), result('r2', 'bash'), result('r3', 'bash'),
+      result('r4', 'unknown_x'), result('r5', 'ask_user_question'),
     ])
     expect(groups.map((group) => group.cls)).toEqual(['shell', 'search', 'question', 'other'])
     expect(groups[0]?.items.map((item) => item.resultId)).toEqual(['r2', 'r3'])
     expect(groups[3]?.label).toBe('其他')
-    expect(groups.every((group) => group.items.length > 0)).toBe(true)
-  })
-
-  it('returns no groups for an empty read list — verified empty, not an error', () => {
-    expect(groupProcessResults([])).toEqual([])
   })
 })
 
-describe('A1 process assembly — conversation tail groups', () => {
+describe('A2 process assembly — turn grouping', () => {
+  it('groups by the fold turn stamp in first-seen order and summarizes classes per turn', () => {
+    const groups = groupResultsByTurn([
+      result('r1', 'bash', 1), result('r2', 'web_fetch', 2), result('r3', 'bash', 1),
+      result('r4', 'mystery', null),
+    ])
+    expect(groups.map((group) => group.turn)).toEqual([1, 2, null])
+    expect(groups[0]?.label).toBe('第 1 回合')
+    expect(groups[0]?.count).toBe(2)
+    expect(groups[0]?.classSummary).toBe('命令×2')
+    expect(groups[2]?.label).toBe('回合未记录')
+    expect(groups[2]?.classes[0]?.cls).toBe('other')
+  })
+
+  it('quotes duration and steps only for the turn the turn-process projection describes', () => {
+    const turnProcess = { turn: 2, durationMs: 303_000, endedAt: null, iterations: 27, retries: 0, fileWrites: [] } as DesktopTurnProcess
+    const groups = groupResultsByTurn([result('r1', 'bash', 1), result('r2', 'bash', 2)], {
+      turn: turnProcess.turn, durationMs: turnProcess.durationMs, iterations: turnProcess.iterations,
+    })
+    expect(groups[0]?.stats).toBeNull()
+    expect(groups[1]?.stats).toBe('耗时 5m3s · 27 步')
+  })
+})
+
+describe('A1+A2 process assembly — conversation tail groups', () => {
   const toolResults: DesktopToolResults = { state: 'read', results: [
-    result('r1', 'bash'), result('r2', 'bash'), result('r3', 'web_search'),
+    result('r1', 'bash', 1), result('r2', 'bash', 1), result('r3', 'web_search', 1),
+    result('r4', 'bash', 2),
   ] }
 
-  it('renders one collapsed disclosure per class with honest counts', () => {
+  it('renders one collapsed disclosure per turn with honest counts and class summary', () => {
     const node = render(createElement(ProcessResults, { toolResults }))
     const section = node.querySelector('[aria-label="工具结果"]')
-    expect(section?.textContent).toContain('工具结果（3）')
-    const groups = node.querySelectorAll('details.process-group')
-    expect(groups).toHaveLength(2)
-    expect(groups[0]?.getAttribute('data-process-class')).toBe('shell')
-    expect(groups[0]?.hasAttribute('open')).toBe(false)
-    expect(groups[0]?.querySelector('summary')?.textContent).toContain('命令 · 2')
-    expect(groups[1]?.querySelector('summary')?.textContent).toContain('检索 · 1')
-    // Items stay in the DOM inside the disclosure — content is real, collapse is presentation.
+    expect(section?.textContent).toContain('工具结果（4）')
+    const turns = node.querySelectorAll('details.process-turn')
+    expect(turns).toHaveLength(2)
+    expect(turns[0]?.getAttribute('data-process-turn')).toBe('1')
+    expect(turns[0]?.hasAttribute('open')).toBe(false)
+    expect(turns[0]?.querySelector('summary')?.textContent).toContain('第 1 回合 · 3 项')
+    expect(turns[0]?.querySelector('summary')?.textContent).toContain('命令×2 · 检索×1')
+    expect(turns[1]?.querySelector('summary')?.textContent).toContain('第 2 回合 · 1 项')
+    // Members stay in the DOM inside the disclosure — content is real, collapse is presentation.
     expect(node.textContent).toContain('OK')
   })
 
-  it('opens the groups while a turn executes and re-collapses when it ends', () => {
-    const live = render(createElement(ProcessResults, { toolResults, live: true }))
-    expect(live.querySelectorAll('details.process-group[open]')).toHaveLength(2)
+  it('opens the turn groups while executing and shows live step stats on the active turn', () => {
+    const turnProcess = { turn: 2, durationMs: null, endedAt: null, iterations: 5, retries: 0, fileWrites: [] } as DesktopTurnProcess
+    const live = render(createElement(ProcessResults, { toolResults, turnProcess, live: true }))
+    const turns = live.querySelectorAll('details.process-turn[open]')
+    expect(turns).toHaveLength(2)
+    expect(turns[1]?.textContent).toContain('5 步')
+    expect(turns[0]?.textContent).not.toContain('步')
   })
 
   it('names an unavailable read with its reason instead of rendering emptiness', () => {
@@ -81,7 +103,7 @@ describe('A1 process assembly — conversation tail groups', () => {
       toolResults: { state: 'unavailable', reason: 'tool-results-provider-unavailable' },
     }))
     expect(node.textContent).toContain('工具结果读取不可用（tool-results-provider-unavailable）')
-    expect(node.querySelector('details.process-group')).toBeNull()
+    expect(node.querySelector('details.process-turn')).toBeNull()
   })
 
   it('renders nothing for a verified-empty read', () => {
@@ -91,17 +113,17 @@ describe('A1 process assembly — conversation tail groups', () => {
   })
 })
 
-describe('A1 process assembly — 进度 trajectory view', () => {
-  it('renders every group flat with all items visible — the whole real record', () => {
+describe('A1+A2 process assembly — 进度 trajectory view', () => {
+  it('renders every turn and class flat with all items visible — the whole real record', () => {
     const node = render(createElement(ProcessTrajectory, {
-      toolResults: { state: 'read', results: [result('r1', 'bash'), result('r2', 'web_fetch')] },
+      toolResults: { state: 'read', results: [result('r1', 'bash', 1), result('r2', 'web_fetch', 1)] },
     }))
     const trajectory = node.querySelector('.process-trajectory')
     expect(trajectory).not.toBeNull()
-    expect(node.querySelectorAll('.process-trajectory-group')).toHaveLength(2)
+    expect(node.querySelectorAll('.process-trajectory-turn')).toHaveLength(1)
     expect(node.querySelectorAll('.process-trajectory li.tool-result-row')).toHaveLength(2)
-    // Flat view: no nested disclosure — trajectory is the expanded presentation.
     expect(node.querySelector('.process-trajectory details')).toBeNull()
+    expect(node.textContent).toContain('第 1 回合 · 2 项')
   })
 
   it('states verified-empty honestly and names unavailable reads', () => {

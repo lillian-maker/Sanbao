@@ -5,7 +5,8 @@ import type { DesktopObserveOutcome } from './run-log.js'
 import type { DesktopTurnProcess } from './session.js'
 import { readGeneralToggle } from './settings-view.js'
 
-function formatDuration(ms: number): string {
+/** Shared by the turn footer and the A2 process groups — one duration formatter. */
+export function formatDuration(ms: number): string {
   if (ms < 1000) return '<1s'
   if (ms < 60_000) return `${Math.round(ms / 1000)}s`
   const minutes = Math.floor(ms / 60_000)
@@ -50,9 +51,13 @@ function DiffHunk({ hunk, index }: {
 
 /** ADR-0301: the settled or running turn's process card — outcome, duration, iterations and the file list.
  *  ADR-0302 adds the round's change summary and the review surface (审阅 opens the same list). */
-export function TurnProcessFooter({ lastTurnEnd, turnProcess }: {
+export function TurnProcessFooter({ lastTurnEnd, turnProcess, artifactCount, materialCount }: {
   readonly lastTurnEnd: string | null
   readonly turnProcess: DesktopTurnProcess
+  /** A2 tail counts (Figma 回合尾栏「完成·成果·资料·时长」): supplied only when the
+   *  corresponding projection read succeeded — absent means unread/unavailable, never 0. */
+  readonly artifactCount?: number
+  readonly materialCount?: number
 }): ReactNode {
   const [open, setOpen] = useState(() => readGeneralToggle('默认展开工具调用', false) || !readGeneralToggle('折叠回复过程', true))
   const label = lastTurnEnd === null ? '正在执行'
@@ -62,6 +67,8 @@ export function TurnProcessFooter({ lastTurnEnd, turnProcess }: {
         : lastTurnEnd === 'blocked' ? '被阻断结束'
           : '本轮已结束'
   const meta: string[] = []
+  if (artifactCount !== undefined) meta.push(`成果 ${artifactCount}`)
+  if (materialCount !== undefined) meta.push(`资料 ${materialCount}`)
   if (turnProcess.durationMs !== null && lastTurnEnd !== null && lastTurnEnd !== 'error' && lastTurnEnd !== 'aborted') {
     meta.push(`耗时 ${formatDuration(turnProcess.durationMs)}`)
   }

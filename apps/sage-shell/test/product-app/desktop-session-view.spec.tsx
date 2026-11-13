@@ -267,7 +267,7 @@ describe('desktop session reads source projections instead of prototype observat
       execution: 'idle',
       terminal: { state: 'read', reason: null, terminals: [{ terminalId: 't-1', name: null, type: 'shell', status: { kind: 'running' } }] },
       toolResults: { state: 'read', results: [
-        { resultId: 'r1', tool: 'bash', title: 'bash', at: '', state: 'read', fields: [{ kind: 'key-values', entries: [{ name: '退出码', value: '0' }] }] },
+        { resultId: 'r1', tool: 'bash', title: 'bash', at: '', turn: null, state: 'read', fields: [{ kind: 'key-values', entries: [{ name: '退出码', value: '0' }] }] },
       ] },
     })
     const terminal = node.querySelector('[aria-label="集成终端"]')
@@ -280,24 +280,25 @@ describe('desktop session reads source projections instead of prototype observat
     expect(results?.textContent).toContain('退出码：0')
   })
 
-  it('folds tool results into class groups in the tail and renders the same nodes flat in the 进度 trajectory (A1)', () => {
+  it('folds tool results into turn groups in the tail and renders the same nodes flat in the 进度 trajectory (A1+A2)', () => {
     const node = renderSession({
       execution: 'idle',
       toolResults: { state: 'read', results: [
-        { resultId: 'r1', tool: 'bash', title: 'bash', at: '', state: 'read', fields: [{ kind: 'key-values', entries: [{ name: '退出码', value: '0' }] }] },
-        { resultId: 'r2', tool: 'web_search', title: 'web_search', at: '', state: 'read', fields: [{ kind: 'text', text: 'hit' }] },
+        { resultId: 'r1', tool: 'bash', title: 'bash', at: '', turn: 1, state: 'read', fields: [{ kind: 'key-values', entries: [{ name: '退出码', value: '0' }] }] },
+        { resultId: 'r2', tool: 'web_search', title: 'web_search', at: '', turn: 2, state: 'read', fields: [{ kind: 'text', text: 'hit' }] },
       ] },
     })
-    // Conversation tail: one collapsed disclosure per class.
-    const groups = node.querySelectorAll('.conversation-tail details.process-group')
+    // Conversation tail: one collapsed disclosure per turn.
+    const groups = node.querySelectorAll('.conversation-tail details.process-turn')
     expect(groups).toHaveLength(2)
     expect(groups[0]?.hasAttribute('open')).toBe(false)
+    expect(groups[0]?.querySelector('summary')?.textContent).toContain('第 1 回合')
     // 进度 tab: the same folded nodes rendered flat — the trajectory view.
     const trajectory = node.querySelector('.rail-thread .process-trajectory')
     expect(trajectory).not.toBeNull()
     expect(trajectory?.querySelectorAll('li.tool-result-row')).toHaveLength(2)
-    expect(trajectory?.textContent).toContain('命令 · 1')
-    expect(trajectory?.textContent).toContain('检索 · 1')
+    expect(trajectory?.textContent).toContain('第 1 回合 · 1 项')
+    expect(trajectory?.textContent).toContain('第 2 回合 · 1 项')
   })
 
   it('keeps side chats, the integrated terminal and the archive in the right rail, not the conversation column (ADR-0458 / F-024)', () => {
@@ -394,9 +395,9 @@ describe('desktop session reads source projections instead of prototype observat
     const node = renderSession({
       execution: 'idle',
       toolResults: { state: 'read', results: [
-        { resultId: 'r-long', tool: 'bash', title: 'bash', at: '', state: 'read',
+        { resultId: 'r-long', tool: 'bash', title: 'bash', at: '', turn: null, state: 'read',
           fields: [{ kind: 'text', text: 'total 0\ndrwxr-xr-x@ 2 pray  staff  64 Nov  9 23:59 .\ndrwxr-xr-x@ 3 pray  staff  96 Nov  9 23:59 ..\n---\n' }] },
-        { resultId: 'r-short', tool: 'bash', title: 'bash', at: '', state: 'read',
+        { resultId: 'r-short', tool: 'bash', title: 'bash', at: '', turn: null, state: 'read',
           fields: [{ kind: 'text', text: 'OK' }] },
       ] },
     })

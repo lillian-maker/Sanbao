@@ -655,16 +655,24 @@ export const SAGE_DESKTOP_OVERHAUL_CSS: string = `
 .sage-desktop .context-ring[data-tone="warning"] .fill { stroke: var(--sage-warning); }
 .sage-desktop .context-ring[data-tone="danger"] .fill { stroke: var(--sage-danger); }
 
-/* A1 会话过程装配：工具结果按类分组——会话尾卡为默认折叠的 disclosure，
-   右栏「进度」轨迹视图为同节点集的扁平展开。行沿用 .tool-result-row，组内改为发丝线分隔。 */
-.sage-desktop .tool-results-section details.process-group { border: 1px solid var(--sage-border-tertiary); border-radius: 10px; background: var(--sage-raised); }
-.sage-desktop .process-group-summary { display: flex; align-items: center; gap: 8px; padding: 10px 14px; font-size: 13px; font-weight: 600; color: var(--sage-ink); cursor: pointer; }
-.sage-desktop .process-group-summary:hover { color: var(--sage-ink); }
-.sage-desktop .tool-results-section .process-group-list, .sage-desktop .process-trajectory .process-group-list { list-style: none; margin: 0; padding: 0 14px 12px; display: flex; flex-direction: column; gap: 0; }
-.sage-desktop .process-trajectory .process-group-list { padding: 0; }
+/* A1+A2 会话过程装配：工具结果按回合分组（会话尾卡默认折叠的 disclosure，组内按工具类
+   扁平分段），右栏「进度」轨迹视图为同节点集的全展开。行沿用 .tool-result-row 发丝线分隔。 */
+.sage-desktop .tool-results-section details.process-turn { border: 1px solid var(--sage-border-tertiary); border-radius: 10px; background: var(--sage-raised); }
+.sage-desktop .process-turn-summary { display: flex; align-items: center; gap: 8px; padding: 10px 14px; font-size: 13px; font-weight: 600; color: var(--sage-ink); cursor: pointer; }
+.sage-desktop .process-turn-summary:hover { color: var(--sage-ink); }
+.sage-desktop .process-turn-body { padding: 0 14px 12px; display: flex; flex-direction: column; gap: 12px; }
+.sage-desktop .process-class-block { display: flex; flex-direction: column; gap: 0; }
+.sage-desktop .process-group-label { display: flex; align-items: center; gap: 6px; margin: 0 0 4px; font-size: 12px; font-weight: 600; color: var(--sage-muted); }
+.sage-desktop .tool-results-section .process-group-list, .sage-desktop .process-trajectory .process-group-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0; }
 .sage-desktop .process-group-list li.tool-result-row, .sage-desktop .process-trajectory li.tool-result-row { display: flex; flex-direction: column; align-items: stretch; gap: 8px; padding: 10px 0; border-top: 1px solid var(--sage-divider-hairline); background: transparent; }
 .sage-desktop .process-group-list li.tool-result-row:first-child, .sage-desktop .process-trajectory li.tool-result-row:first-child { border-top: 0; }
 .sage-desktop .tool-results-section .process-group-list li.tool-result-row { border: 0; border-top: 1px solid var(--sage-divider-hairline); border-radius: 0; }
-.sage-desktop .process-trajectory { display: flex; flex-direction: column; gap: 14px; margin: 4px 0 10px; }
-.sage-desktop .process-group-label { display: flex; align-items: center; gap: 6px; margin: 0 0 4px; font-size: 12px; font-weight: 600; color: var(--sage-muted); }
+.sage-desktop .process-trajectory { display: flex; flex-direction: column; gap: 16px; margin: 4px 0 10px; }
+.sage-desktop .process-trajectory-turn { display: flex; flex-direction: column; gap: 8px; }
+.sage-desktop .process-turn-label { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 12px; font-weight: 600; color: var(--sage-muted); }
+.sage-desktop .process-sources { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding-top: 10px; border-top: 1px solid var(--sage-divider-hairline); }
+.sage-desktop .process-sources-label { font-size: 12px; font-weight: 600; color: var(--sage-muted); }
+.sage-desktop .process-source { font-size: 12px; color: var(--sage-muted); }
+.sage-desktop button.process-source { padding: 2px 6px; border-radius: 6px; }
+.sage-desktop .process-sources-more { font-size: 12px; color: var(--sage-faint); }
 `

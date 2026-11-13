@@ -91,6 +91,8 @@ export interface DesktopSession {
 /** ADR-0301: the last turn's process facts — durations from the log's own stamps when present,
  *  basenames only. A malformed piece degrades to null/absent; it never invents a value. */
 export interface DesktopTurnProcess {
+  /** A2: the session turn this process window belongs to (null before the first turn). */
+  readonly turn: number | null
   readonly durationMs: number | null
   readonly endedAt: number | null
   readonly iterations: number | null
@@ -256,8 +258,8 @@ export type DesktopToolResultField =
   | { readonly kind: 'image', readonly name: string, readonly artifactId: string, readonly version: string }
   | { readonly kind: 'refused', readonly code: string }
 export type DesktopToolResult =
-  | { readonly resultId: string, readonly tool: string, readonly title: string, readonly at: string, readonly state: 'read', readonly fields: readonly DesktopToolResultField[] }
-  | { readonly resultId: string, readonly tool: string, readonly title: string, readonly at: string, readonly state: 'unsupported', readonly declaredType: string }
+  | { readonly resultId: string, readonly tool: string, readonly title: string, readonly at: string, readonly turn: number | null, readonly state: 'read', readonly fields: readonly DesktopToolResultField[] }
+  | { readonly resultId: string, readonly tool: string, readonly title: string, readonly at: string, readonly turn: number | null, readonly state: 'unsupported', readonly declaredType: string }
 export type DesktopToolResults =
   | { readonly state: 'read', readonly results: readonly DesktopToolResult[] }
   | { readonly state: 'unavailable', readonly reason: string }
@@ -347,7 +349,9 @@ function parseTurnProcess(input: unknown): DesktopTurnProcess {
     : []
   const endedAt = record.endedAt
   const retries = record.retries
+  const turn = record.turn
   return {
+    turn: typeof turn === 'number' && Number.isSafeInteger(turn) ? turn : null,
     durationMs: typeof duration === 'number' && Number.isSafeInteger(duration) && duration >= 0 ? duration : null,
     endedAt: typeof endedAt === 'number' && Number.isSafeInteger(endedAt) && endedAt >= 0 ? endedAt : null,
     iterations: typeof iterations === 'number' && Number.isSafeInteger(iterations) && iterations >= 0 ? iterations : null,
@@ -633,9 +637,13 @@ function parseToolResults(input: unknown): DesktopToolResults | null {
   for (const row of input.results) {
     if (!isRecord(row) || !reference(row.resultId) || typeof row.tool !== 'string' || typeof row.title !== 'string'
       || typeof row.at !== 'string') return null
+    // A2: turn is additive — producers that predate it (commerce declarations) read as null.
+    const rowTurn = row.turn
+    if (rowTurn !== null && rowTurn !== undefined && (typeof rowTurn !== 'number' || !Number.isSafeInteger(rowTurn))) return null
+    const turn = typeof rowTurn === 'number' ? rowTurn : null
     if (row.state === 'unsupported') {
       if (typeof row.declaredType !== 'string') return null
-      results.push({ resultId: row.resultId, tool: row.tool, title: row.title, at: row.at, state: 'unsupported', declaredType: row.declaredType })
+      results.push({ resultId: row.resultId, tool: row.tool, title: row.title, at: row.at, turn, state: 'unsupported', declaredType: row.declaredType })
       continue
     }
     if (row.state !== 'read' || !Array.isArray(row.fields)) return null
@@ -645,7 +653,7 @@ function parseToolResults(input: unknown): DesktopToolResults | null {
       if (parsed === null) return null
       fields.push(parsed)
     }
-    results.push({ resultId: row.resultId, tool: row.tool, title: row.title, at: row.at, state: 'read', fields })
+    results.push({ resultId: row.resultId, tool: row.tool, title: row.title, at: row.at, turn, state: 'read', fields })
   }
   return { state: 'read', results }
 }

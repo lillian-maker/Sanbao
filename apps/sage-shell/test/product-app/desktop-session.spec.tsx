@@ -1417,7 +1417,7 @@ describe('the review summary through the real state read (QDR.P16.review.summary
     })
     vi.stubGlobal('fetch', openFetcher)
     const completedContainer = await mountProduction()
-    expect(completedContainer.querySelector('.turn-process[data-turn-end="completed"]')?.textContent).toContain('已完成 · 耗时 12s · 4 步')
+    expect(completedContainer.querySelector('.turn-process[data-turn-end="completed"]')?.textContent).toContain('已完成 · 成果 1 · 耗时 12s · 4 步')
     expect(completedContainer.querySelector('.turn-process-summary')?.textContent).toContain('1 个文件 · +71/-4')
     await click(control(completedContainer, '审阅本轮修改'))
     expect(completedContainer.querySelector('.turn-process-files')?.textContent).toContain('写入 demo.html · 完成 · 2s · +67/-0')

@@ -126,10 +126,6 @@ export function DesktopPage({
     quickSendPending.current = true
     refreshNow()
   }
-  const quickStartView: QuickStartView | undefined = quickStart === null ? undefined
-    : quickStart.phase === 'confirm'
-      ? { phase: 'confirm', goal: quickStart.prepared.goal, onStart: () => { void confirmQuickStart() }, onCancel: () => setQuickStart(null) }
-      : { phase: quickStart.phase }
   // ADR-0300: one action path for the artifact rail — the route answers, then the projection
   // is re-read; a refusal leaves the surface as-is (the card state still tells the truth).
   const runArtifactAction = (action: () => Promise<boolean>): Promise<boolean> => action().then((ok) => { refreshNow(); return ok })
@@ -233,6 +229,12 @@ export function DesktopPage({
   // C1: a directory picked via 资料→添加文件夹 becomes the next matter's default workspace
   // at kickoff — the session's cwd is fixed at creation, so the choice only counts pre-session.
   const workspacePick = useComposerWorkspacePick({ sessionActive: session !== undefined && !composing, setNotice })
+  const quickStartView: QuickStartView | undefined = quickStart === null ? undefined
+    : quickStart.phase === 'confirm'
+      ? { phase: 'confirm', goal: quickStart.prepared.goal,
+        ...(workspacePick.pendingWorkspace === null ? {} : { workspaceTitle: workspacePick.pendingWorkspace.title }),
+        onStart: () => { void confirmQuickStart() }, onCancel: () => setQuickStart(null) }
+      : { phase: quickStart.phase }
   const sessionKey = session?.context.matterRef ?? null
   useEffect(() => { setComposeNew(false) }, [sessionKey])
   const [accountBusy, setAccountBusy] = useState(false)

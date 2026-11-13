@@ -1,16 +1,18 @@
 import type { ReactNode } from 'react'
 
 import { Icon, type DesktopIconName } from './icons.js'
-import type { DesktopToolResult, DesktopToolResults } from './session.js'
+import { formatDuration } from './session-artifact-rail.js'
+import type { DesktopToolResult, DesktopToolResults, DesktopTurnProcess } from './session.js'
 import { ToolResultFieldView } from './session-control-sections.js'
 
-/** A1 (Figma 会话域对照 / DSH conversation.md Group Definition): the process assembly —
- *  the tool-results projection folded into class groups so the transcript tail reads as
- *  "命令 ×18 / 检索 ×6 / 提问 ×1" instead of one flat dump, and the same node set renders
- *  expanded inside the rail's 进度 trajectory. Only facts the projection carries are used:
- *  `tool` names a real logged tool, `title`/`fields`/`state` are the typed kernel's own
- *  output. An unrecognized tool name lands in 其他 with its raw name — never re-classified
- *  by guesswork. */
+/** A1+A2 (Figma 会话域对照 / DSH conversation.md Group Definition): the process assembly —
+ *  the tool-results projection folded into per-turn groups whose members are labeled by tool
+ *  class, so the transcript tail reads as "第 3 回合 · 12 项 · 命令×8 检索×3 · 耗时 5m3s"
+ *  instead of one flat dump, and the same node set renders expanded inside the rail's 进度
+ *  trajectory. Only facts the projection carries are used: `turn` is the fold's own turn
+ *  stamp (null = arrived outside a tracked turn, grouped under 回合未记录 — never inferred
+ *  from ordering), `tool` names a real logged tool, `title`/`fields`/`state` are the typed
+ *  kernel's own output. An unrecognized tool name lands in 其他 with its raw name. */
 
 export type ProcessToolClass = 'shell' | 'search' | 'question' | 'file' | 'other'
 
@@ -51,7 +53,7 @@ export interface ProcessGroup {
   readonly items: readonly DesktopToolResult[]
 }
 
-/** Fold read-state results into fixed-order class groups; within a group the fold's own
+/** Fold one turn's results into fixed-order class groups; within a group the fold's own
  *  order (chronological) is preserved. Empty classes produce no group. */
 export function groupProcessResults(results: readonly DesktopToolResult[]): readonly ProcessGroup[] {
   const buckets = new Map<ProcessToolClass, DesktopToolResult[]>()
@@ -69,6 +71,62 @@ export function groupProcessResults(results: readonly DesktopToolResult[]): read
       return { cls, label: meta.label, icon: meta.icon, items }
     })
     .filter((group): group is ProcessGroup => group !== null)
+}
+
+/** The turn-process facts the group label may quote — the same projection the footer reads.
+ *  Only the turn the process window belongs to gets stats; every other turn shows counts only. */
+export interface ProcessTurnStats {
+  readonly turn: number | null
+  readonly durationMs: number | null
+  readonly iterations: number | null
+}
+
+export function processTurnStatsOf(turnProcess: DesktopTurnProcess | undefined): ProcessTurnStats | null {
+  if (turnProcess === undefined) return null
+  return { turn: turnProcess.turn, durationMs: turnProcess.durationMs, iterations: turnProcess.iterations }
+}
+
+export interface ProcessTurnGroup {
+  /** The fold's turn stamp; null groups results that arrived outside a tracked turn. */
+  readonly turn: number | null
+  readonly label: string
+  readonly count: number
+  /** `命令×8 · 检索×3` — per-class counts inside this turn, fixed class order. */
+  readonly classSummary: string
+  /** `耗时 5m3s · 27 步` — only for the turn the turn-process projection describes. */
+  readonly stats: string | null
+  readonly classes: readonly ProcessGroup[]
+}
+
+/** Group results by their own turn stamp, first-seen order (the fold's chronological order —
+ *  no sorting is invented). Within a turn, members keep class grouping. */
+export function groupResultsByTurn(
+  results: readonly DesktopToolResult[],
+  stats: ProcessTurnStats | null = null,
+): readonly ProcessTurnGroup[] {
+  const buckets = new Map<number | null, DesktopToolResult[]>()
+  for (const result of results) {
+    const bucket = buckets.get(result.turn)
+    if (bucket === undefined) buckets.set(result.turn, [result])
+    else bucket.push(result)
+  }
+  return [...buckets.entries()].map(([turn, items]) => {
+    const classes = groupProcessResults(items)
+    const classSummary = classes.map((group) => `${group.label}×${group.items.length}`).join(' · ')
+    const statParts: string[] = []
+    if (stats !== null && stats.turn === turn) {
+      if (stats.durationMs !== null) statParts.push(`耗时 ${formatDuration(stats.durationMs)}`)
+      if (stats.iterations !== null) statParts.push(`${stats.iterations} 步`)
+    }
+    return {
+      turn,
+      label: turn === null ? '回合未记录' : `第 ${turn} 回合`,
+      count: items.length,
+      classSummary,
+      stats: statParts.length === 0 ? null : statParts.join(' · '),
+      classes,
+    }
+  })
 }
 
 interface ProcessItemHandlers {
@@ -97,17 +155,73 @@ function ProcessResultItem({ result, handlers }: {
   </li>
 }
 
-function ProcessGroupList({ group, handlers }: {
-  readonly group: ProcessGroup
+/** One turn's members rendered flat under per-class labels — the shared inner view of both
+ *  the tail's expanded turn group and the rail trajectory (same nodes, same order). */
+function ProcessTurnBody({ group, handlers }: {
+  readonly group: ProcessTurnGroup
   readonly handlers: ProcessItemHandlers
 }): ReactNode {
-  return <ul className="process-group-list">{group.items.map((result) => <ProcessResultItem result={result} handlers={handlers} key={result.resultId} />)}</ul>
+  return <div className="process-turn-body">
+    {group.classes.map((cls) => <div className="process-class-block" data-process-class={cls.cls} key={cls.cls}>
+      <p className="process-group-label"><Icon name={cls.icon} size={13} /><span>{cls.label} · {cls.items.length}</span></p>
+      <ul className="process-group-list">{cls.items.map((result) => <ProcessResultItem result={result} handlers={handlers} key={result.resultId} />)}</ul>
+    </div>)}
+  </div>
 }
 
-/** The 进度 trajectory view: the same folded nodes rendered flat — every group open, no
- *  nested disclosure, because this view exists to show the whole real record. */
-export function ProcessTrajectory({ toolResults, ...handlers }: {
+function turnGroupSummary(group: ProcessTurnGroup): string {
+  return [group.label, `${group.count} 项`, group.classSummary, group.stats]
+    .filter((part): part is string => part !== null && part !== '')
+    .join(' · ')
+}
+
+export interface ProcessSource {
+  readonly label: string
+  readonly host: string
+  readonly url: string
+}
+
+const MAX_SOURCE_CHIPS = 12
+
+/** A2 sources: the link fields the typed kernel already validated (label/host/url, bounded,
+ *  refused fields excluded by construction) folded into a deduped source list — first-seen
+ *  order, display capped with the true remainder count. No URL is ever synthesized. */
+export function collectProcessSources(results: readonly DesktopToolResult[]): { readonly sources: readonly ProcessSource[], readonly total: number } {
+  const seen = new Set<string>()
+  const sources: ProcessSource[] = []
+  for (const result of results) {
+    if (result.state !== 'read') continue
+    for (const field of result.fields) {
+      if (field.kind !== 'link' || seen.has(field.url)) continue
+      seen.add(field.url)
+      sources.push({ label: field.label, host: field.host, url: field.url })
+    }
+  }
+  return { sources: sources.slice(0, MAX_SOURCE_CHIPS), total: sources.length }
+}
+
+function ProcessSources({ sources, total, onOpenExternal }: {
+  readonly sources: readonly ProcessSource[]
+  readonly total: number
+  readonly onOpenExternal?: (url: string) => void
+}): ReactNode {
+  if (sources.length === 0) return null
+  return <div className="process-sources">
+    <span className="process-sources-label">来源（{total}）</span>
+    {sources.map((source) => onOpenExternal === undefined
+      ? <span className="process-source" key={source.url}>{source.label}（{source.host}）</span>
+      : <button type="button" className="text-button process-source" key={source.url}
+        aria-label={`打开来源 ${source.label}（${source.host}）`}
+        onClick={() => onOpenExternal(source.url)}>{source.label}（{source.host}）</button>)}
+    {total > sources.length ? <span className="process-sources-more">等 {total} 个</span> : null}
+  </div>
+}
+
+/** The 进度 trajectory view: the same folded nodes rendered flat — every turn and class
+ *  visible, no disclosure, because this view exists to show the whole real record. */
+export function ProcessTrajectory({ toolResults, turnProcess, ...handlers }: {
   readonly toolResults: DesktopToolResults
+  readonly turnProcess?: DesktopTurnProcess
 } & ProcessItemHandlers): ReactNode {
   if (toolResults.state !== 'read') {
     return <p className="control-note" role="status">工具结果读取不可用（{toolResults.reason}）——不据此断言无结果。</p>
@@ -115,22 +229,23 @@ export function ProcessTrajectory({ toolResults, ...handlers }: {
   if (toolResults.results.length === 0) {
     return <p className="control-note">本会话暂无工具执行记录。</p>
   }
-  const groups = groupProcessResults(toolResults.results)
+  const groups = groupResultsByTurn(toolResults.results, processTurnStatsOf(turnProcess))
   return <div className="process-trajectory">
-    {groups.map((group) => <div className="process-trajectory-group" data-process-class={group.cls} key={group.cls}>
-      <p className="process-group-label"><Icon name={group.icon} size={13} /><span>{group.label} · {group.items.length}</span></p>
-      <ProcessGroupList group={group} handlers={handlers} />
+    {groups.map((group) => <div className="process-trajectory-turn" data-process-turn={group.turn ?? 'untracked'} key={group.turn ?? 'untracked'}>
+      <p className="process-turn-label"><Icon name="clock" size={13} /><span>{turnGroupSummary(group)}</span></p>
+      <ProcessTurnBody group={group} handlers={handlers} />
     </div>)}
   </div>
 }
 
-/** The conversation-tail process card: one collapsed-by-default disclosure per tool class.
- *  `live` opens the groups while a turn executes so in-flight results stream into view;
- *  when the turn ends the prop flips back and React removes `open`, re-collapsing the
- *  groups — the Devin "worked for Xs" auto-fold. User toggles during idle persist because
- *  the prop value does not change between renders. */
-export function ProcessResults({ toolResults, live = false, ...handlers }: {
+/** The conversation-tail process card: one collapsed-by-default disclosure per turn —
+ *  the Devin "worked for Xs · N 步" unit. `live` opens the groups while a turn executes so
+ *  in-flight results stream into view; when the turn ends the prop flips back and React
+ *  removes `open`, re-collapsing — auto-fold after done. User toggles during idle persist
+ *  because the prop value does not change between renders. */
+export function ProcessResults({ toolResults, turnProcess, live = false, ...handlers }: {
   readonly toolResults: DesktopToolResults
+  readonly turnProcess?: DesktopTurnProcess
   readonly live?: boolean
 } & ProcessItemHandlers): ReactNode {
   if (toolResults.state !== 'read') {
@@ -141,15 +256,18 @@ export function ProcessResults({ toolResults, live = false, ...handlers }: {
     </section>
   }
   if (toolResults.results.length === 0) return null
-  const groups = groupProcessResults(toolResults.results)
+  const groups = groupResultsByTurn(toolResults.results, processTurnStatsOf(turnProcess))
+  const sources = collectProcessSources(toolResults.results)
   return <section className="tool-results-section" aria-label="工具结果">
     <strong>工具结果（{toolResults.results.length}）</strong>
-    {groups.map((group) => <details key={group.cls} className="process-group" data-process-class={group.cls} open={live}>
-      <summary className="process-group-summary">
-        <Icon name={group.icon} size={13} />
-        <span>{group.label} · {group.items.length}</span>
+    {groups.map((group) => <details key={group.turn ?? 'untracked'} className="process-turn" data-process-turn={group.turn ?? 'untracked'} open={live}>
+      <summary className="process-turn-summary">
+        <Icon name="clock" size={13} />
+        <span>{turnGroupSummary(group)}</span>
       </summary>
-      <ProcessGroupList group={group} handlers={handlers} />
+      <ProcessTurnBody group={group} handlers={handlers} />
     </details>)}
+    <ProcessSources sources={sources.sources} total={sources.total}
+      {...(handlers.onOpenExternal === undefined ? {} : { onOpenExternal: handlers.onOpenExternal })} />
   </section>
 }

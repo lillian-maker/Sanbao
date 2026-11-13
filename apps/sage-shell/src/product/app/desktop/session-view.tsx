@@ -645,7 +645,9 @@ export function DesktopSessionView({
             </div>
             : null}
           {turnProcess !== undefined && (lastTurnEnd !== null || (execution === 'executing' && (turnProcess.fileWrites.length > 0 || turnProcess.iterations !== null)))
-            ? <TurnProcessFooter lastTurnEnd={lastTurnEnd} turnProcess={turnProcess} />
+            ? <TurnProcessFooter lastTurnEnd={lastTurnEnd} turnProcess={turnProcess}
+              {...(artifacts?.state === 'read' ? { artifactCount: artifacts.cards.length } : {})}
+              {...(attachments?.state === 'read' ? { materialCount: attachments.items.length } : {})} />
             : null}
         </div>
         <div className="conversation-tail">
@@ -653,7 +655,7 @@ export function DesktopSessionView({
           ? <ApprovalsSection approvals={approvals} />
           : null}
         {toolResults !== null
-          ? <ProcessResults toolResults={toolResults} live={execution === 'executing'} {...(onArtifactOpen === undefined ? {} : { onArtifactOpen })} {...(onOpenExternal === undefined ? {} : { onOpenExternal })} {...(onSuggest === undefined ? {} : { onSuggest })} />
+          ? <ProcessResults toolResults={toolResults} live={execution === 'executing'} {...(turnProcess === undefined ? {} : { turnProcess })} {...(onArtifactOpen === undefined ? {} : { onArtifactOpen })} {...(onOpenExternal === undefined ? {} : { onOpenExternal })} {...(onSuggest === undefined ? {} : { onSuggest })} />
           : null}
         <ReviewReportsSection {...(matterRef === undefined ? {} : { matterRef })} {...(reviews === undefined ? {} : { reviews })} {...(onReviewsChanged === undefined ? {} : { onChanged: onReviewsChanged })} />
         <ControlItemList label="待继续输入"
@@ -718,7 +720,7 @@ export function DesktopSessionView({
           materialsContent={<MaterialsSection {...(attachments === undefined ? {} : { attachments })} />}
           {...(attachments !== undefined && attachments.state === 'read' ? { materialsCount: attachments.items.length } : {})}
           {...(participants === undefined ? {} : { participants })}
-          {...(toolResults === null ? {} : { trajectory: <ProcessTrajectory toolResults={toolResults} {...(onArtifactOpen === undefined ? {} : { onArtifactOpen })} {...(onOpenExternal === undefined ? {} : { onOpenExternal })} {...(onSuggest === undefined ? {} : { onSuggest })} /> })}
+          {...(toolResults === null ? {} : { trajectory: <ProcessTrajectory toolResults={toolResults} {...(turnProcess === undefined ? {} : { turnProcess })} {...(onArtifactOpen === undefined ? {} : { onArtifactOpen })} {...(onOpenExternal === undefined ? {} : { onOpenExternal })} {...(onSuggest === undefined ? {} : { onSuggest })} /> })}
           threadSections={[
             ...(sideChats !== null
               ? [{ id: 'sidechats', label: `侧聊${sideChats.state === 'read' && sideChats.items.length > 0 ? ` ${String(sideChats.items.length)}` : ''}`, content: <SideChatsSection sideChats={sideChats} {...(matterRef === undefined ? {} : { matterRef })} {...(onSideChatChanged === undefined ? {} : { onChanged: onSideChatChanged })} /> }]
