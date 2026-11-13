@@ -5,13 +5,13 @@
     "version": 1
   },
   "source": {
-    "id": "sanbao-a-starsail-product-symbol-v1",
-    "rawUpstreamSha256": "9a90f439f48b597c4afc9459836cd036371705880573f1749970cae78631a4d1",
-    "geometrySha256": "a49c03f1a684f86fcaa5c9ea690002ad30b0e28212a96c277f31ddba5065cd1d"
+    "id": "figma-final-ribbon-mark-v1",
+    "rawUpstreamSha256": "ee150edb152247a313bb169ad4b083a8957338625e665c71c4150047be614d08",
+    "geometrySha256": "1d6e2b20db95e9759cae7a1951e935e800a2e2305cc0ce9ad274e7005c8758d9"
   },
   "geometryExtraction": {
-    "method": "outer-group-transform-and-path-d-only",
-    "extractedPathCount": 6,
+    "method": "rich-svg-inner-preserved",
+    "extractedPathCount": 5,
     "excluded": [
       "source title",
       "source aria-label",
@@ -22,7 +22,7 @@
   "outputs": [
     {
       "path": "AppIcon.iconset/icon_128x128.png",
-      "sha256": "a1730a48873a3afcc2c52aa72d68836c061c029068d1d95cb9f081653886ef17",
+      "sha256": "118fb381d104ba27e04df401d9b28d0408a1076fe7cc49606a9731019d2cdcbe",
       "purpose": "macOS iconset candidate",
       "surfaces": [
         "Finder",
@@ -31,7 +31,7 @@
     },
     {
       "path": "AppIcon.iconset/icon_128x128@2x.png",
-      "sha256": "ff7be960a57f916bb926060385a9606644bbfb01aca8f0acfc0182bfcb62a838",
+      "sha256": "cd383bd921ad72dd9bb40fc5383e2fd936e677dc28be5d58a40ab93d3c3a9115",
       "purpose": "macOS iconset candidate",
       "surfaces": [
         "Finder",
@@ -40,7 +40,7 @@
     },
     {
       "path": "AppIcon.iconset/icon_16x16.png",
-      "sha256": "ecd87a188cf649737447a25d9bdaf376fd668a141f15c64733b26852bef30c4c",
+      "sha256": "5dddec36a4a0927224a8af472c07a9a1d1ae91bd22627718fb20455725587c18",
       "purpose": "macOS iconset candidate",
       "surfaces": [
         "Finder",
@@ -49,7 +49,7 @@
     },
     {
       "path": "AppIcon.iconset/icon_16x16@2x.png",
-      "sha256": "1245ce08613e9b114fea40af21d642f70155d369cbb26b29cff3ad66da113cc4",
+      "sha256": "fa56a5b4f515f7b8dddaf73a6ad3dbf0ee9e04540f51b27680a7b2edadef21d4",
       "purpose": "macOS iconset candidate",
       "surfaces": [
         "Finder",
@@ -58,7 +58,7 @@
     },
     {
       "path": "AppIcon.iconset/icon_256x256.png",
-      "sha256": "ff7be960a57f916bb926060385a9606644bbfb01aca8f0acfc0182bfcb62a838",
+      "sha256": "cd383bd921ad72dd9bb40fc5383e2fd936e677dc28be5d58a40ab93d3c3a9115",
       "purpose": "macOS iconset candidate",
       "surfaces": [
         "Finder",
@@ -67,7 +67,7 @@
     },
     {
       "path": "AppIcon.iconset/icon_256x256@2x.png",
-      "sha256": "ca5b4e938ed8c85d544fc8ef1bda2697a6a23aec2343d59200b5c6fd60d9614c",
+      "sha256": "9877436e6dc0fde1f065759559bd7adba7c02a3e135fbfa1c652420abb2e1225",
       "purpose": "macOS iconset candidate",
       "surfaces": [
         "Finder",
@@ -76,7 +76,7 @@
     },
     {
       "path": "AppIcon.iconset/icon_32x32.png",
-      "sha256": "1245ce08613e9b114fea40af21d642f70155d369cbb26b29cff3ad66da113cc4",
+      "sha256": "fa56a5b4f515f7b8dddaf73a6ad3dbf0ee9e04540f51b27680a7b2edadef21d4",
       "purpose": "macOS iconset candidate",
       "surfaces": [
         "Finder",
@@ -85,7 +85,7 @@
     },
     {
       "path": "AppIcon.iconset/icon_32x32@2x.png",
-      "sha256": "80cdb2c4bb24f394f15fff0a31cfa4b61c4d0db1871dc026791c3b7a34809a2a",
+      "sha256": "dd33e0e4d55e045dc026a0a337bea77a171bcc776d248273e0499d56dea7e3ed",
       "purpose": "macOS iconset candidate",
       "surfaces": [
         "Finder",
@@ -94,7 +94,7 @@
     },
     {
       "path": "AppIcon.iconset/icon_512x512.png",
-      "sha256": "ca5b4e938ed8c85d544fc8ef1bda2697a6a23aec2343d59200b5c6fd60d9614c",
+      "sha256": "9877436e6dc0fde1f065759559bd7adba7c02a3e135fbfa1c652420abb2e1225",
       "purpose": "macOS iconset candidate",
       "surfaces": [
         "Finder",
@@ -103,7 +103,7 @@
     },
     {
       "path": "AppIcon.iconset/icon_512x512@2x.png",
-      "sha256": "a5e9be482a2848ea39510bb15b96f41c745fa56a4c63807a50b774eef2d79189",
+      "sha256": "8330ad234b18f501cd79c3a47eee16c55b78762ed48636c4b3d48724745bf765",
       "purpose": "macOS iconset candidate",
       "surfaces": [
         "Finder",
@@ -112,7 +112,7 @@
     },
     {
       "path": "Sage-lockup.svg",
-      "sha256": "87b43add5f7399622bdbec3d5b6455a7ed4b89d2621a338dabc846946d647a61",
+      "sha256": "94966b8578d2637664966ff9da8b12a00535896d247c4ac0deecdaa43e16c475",
       "purpose": "independent Sage lockup candidate",
       "surfaces": [
         "product lockup candidate"
@@ -120,7 +120,7 @@
     },
     {
       "path": "Sage.icns",
-      "sha256": "59fa5e340907f5c15984ccfc71a426a1f358db3ca128e09a1305ef587491cf3e",
+      "sha256": "afeac762b89c910f7bbdff11adc3aa5f0da07ceda4a497302fb4ad9f4716d5bc",
       "purpose": "macOS icon container candidate",
       "surfaces": [
         "Finder",
@@ -129,7 +129,7 @@
     },
     {
       "path": "sage-symbol-dark.svg",
-      "sha256": "0462843b4f673cb70788846e332e4e81437f2f1e8e5cad4c927117347d277c42",
+      "sha256": "3ac14442174d3b4edb188e85a0fcf9f176923e473770e5c6f9ae3441de224282",
       "purpose": "canonical Sage symbol candidate",
       "surfaces": [
         "product symbol candidate"
@@ -137,7 +137,7 @@
     },
     {
       "path": "sage-symbol-light.svg",
-      "sha256": "e47d9a3a57de272c1a0344384a8de267ff2eb40218d0cbfee1139d6722c8545f",
+      "sha256": "3ac14442174d3b4edb188e85a0fcf9f176923e473770e5c6f9ae3441de224282",
       "purpose": "canonical Sage symbol candidate",
       "surfaces": [
         "product symbol candidate"
@@ -145,7 +145,7 @@
     },
     {
       "path": "sage-symbol-plain.svg",
-      "sha256": "36cf59bc1d32bf9e1090b1b182996cad1ebd4fa4f47f5bdcd72e84c4af818524",
+      "sha256": "3ac14442174d3b4edb188e85a0fcf9f176923e473770e5c6f9ae3441de224282",
       "purpose": "canonical Sage symbol candidate",
       "surfaces": [
         "product symbol candidate"
@@ -164,5 +164,5 @@
     "phase": "P1 public release",
     "reason": "rights, trademark, and visual approval are required before public release"
   },
-  "manifestCanonicalSha256": "7a5bf6f6bbfe06d8b3012d7f27c3c7cb8b1503fefec618b2e590c7fc332e1d98"
+  "manifestCanonicalSha256": "24cf9b56833debafcd98f5f5e7506a2d0e5d546f37fad0465241fdead1cf4d40"
 }

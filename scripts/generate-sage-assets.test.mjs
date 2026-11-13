@@ -80,7 +80,7 @@ test('Sage asset verifier rejects source hash, Sage metadata, and asset-list dri
 
   const manifestPath = join(output2, 'manifest.json')
   const pathMutated = join(output2, 'sage-symbol-plain.svg')
-  writeFileSync(pathMutated, readFileSync(pathMutated, 'utf8').replace('M0 0 C3.22', 'M0.1 0 C3.22'))
+  writeFileSync(pathMutated, readFileSync(pathMutated, 'utf8').replace('M18.7152 4.65336', 'M18.7153 4.65336'))
   refreshManifestHash(manifestPath, 'sage-symbol-plain.svg')
   assert.notEqual(run(['--out', output2, '--check']).status, 0, 'SVG path plus synchronized manifest hash must fail the geometry-anchor rebuild')
 

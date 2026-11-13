@@ -18,8 +18,8 @@ import { fileURLToPath } from 'node:url'
 import { inspectPng } from './lib/sage-png.mjs'
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..')
-const expectedSourceSha256 = '9a90f439f48b597c4afc9459836cd036371705880573f1749970cae78631a4d1'
-const expectedGeometrySha256 = 'a49c03f1a684f86fcaa5c9ea690002ad30b0e28212a96c277f31ddba5065cd1d'
+const expectedSourceSha256 = 'ee150edb152247a313bb169ad4b083a8957338625e665c71c4150047be614d08'
+const expectedGeometrySha256 = '1d6e2b20db95e9759cae7a1951e935e800a2e2305cc0ce9ad274e7005c8758d9'
 const outputRoot = join(repoRoot, 'assets', 'sage')
 const iconEntries = [
   ['icon_16x16.png', 16],
@@ -78,8 +78,29 @@ function attribute(raw, name) {
   return raw.match(new RegExp(`\\b${name}="([^"]*)"`))?.[1] ?? null
 }
 
-/** Extract only the trusted source's outer transform and path geometry. */
+/**
+ * Rich brand marks (multi-stop gradients, `<defs>`) cannot be reduced to
+ * `d`-only paths without losing their fills, so the whole inner SVG markup is
+ * preserved verbatim and re-embedded under a fixed centering transform.
+ * `RICH_INNER_TRANSFORM` maps the 31×38 mark viewport into the 1024 symbol
+ * canvas: content center ≈(15.3,18.9) lands on (512,512) at ~500px height.
+ */
+const RICH_INNER_TRANSFORM = 'translate(311 264) scale(13.2)'
+
+/** Extract the trusted source's geometry: rich inner markup or path list. */
 function extractGeometry(sourceText) {
+  const svg = sourceText.match(/<svg[^>]*>([\s\S]*?)<\/svg>/)
+  const inner = svg?.[1] ?? ''
+  if (/<defs[\s>]/.test(inner) || /fill="url\(/.test(inner)) {
+    // 几何核心 = 文档序的 <path/> 与 <defs> 块；title/g 包装属呈现层，不参与指纹。
+    // 行首空白归一化，使源文件与再生成文件（内层原样嵌入）产出同一几何。
+    const tokens = [...inner.matchAll(/<defs[\s\S]*?<\/defs>|<path\b[^>]*\/>/g)].map((m) =>
+      m[0].split('\n').map((line) => line.trimStart()).join('\n').trim(),
+    )
+    const pathCount = tokens.filter((t) => t.startsWith('<path')).length
+    if (pathCount === 0) throw new Error('rich source SVG yielded no path geometry')
+    return { mode: 'rich', inner: tokens.join('\n'), pathCount }
+  }
   const group = sourceText.match(/<g\s+transform="([^"]+)"[^>]*>([\s\S]*?)<\/g>/)
   if (!group) throw new Error('source SVG does not contain one extractable geometry group')
   const paths = [...group[2].matchAll(/<path\s+([^>]*?)\/>/g)].map((match) => {
@@ -96,7 +117,23 @@ function renderedPaths(geometry, indent = '    ') {
   return geometry.paths.map(({ d, transform }) => `${indent}<path d="${xmlEscape(d)}" fill="currentColor"${transform ? ` transform="${xmlEscape(transform)}"` : ''} />`).join('\n')
 }
 
+function richInner(geometry) {
+  return geometry.inner
+}
+
 function symbolSvg(geometry, color = null) {
+  if (geometry.mode === 'rich') {
+    // 固定色品牌标记无明暗变体：plain/dark/light 输出同一透明底标记。
+    return [
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-label="Sage" shape-rendering="geometricPrecision">',
+      '  <title>Sage</title>',
+      `  <g transform="${RICH_INNER_TRANSFORM}">`,
+      richInner(geometry),
+      '  </g>',
+      '</svg>',
+      '',
+    ].join('\n')
+  }
   return [
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" fill="currentColor"${color ? ` color="${color}"` : ''} role="img" aria-label="Sage" shape-rendering="geometricPrecision">`,
     '  <title>Sage</title>',
@@ -109,6 +146,18 @@ function symbolSvg(geometry, color = null) {
 }
 
 function lockupSvg(geometry) {
+  if (geometry.mode === 'rich') {
+    return [
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1024" role="img" aria-label="Sage" shape-rendering="geometricPrecision">',
+      '  <title>Sage</title>',
+      '  <g transform="translate(177 212) scale(15.9)">',
+      richInner(geometry),
+      '  </g>',
+      '  <text x="740" y="600" font-family="-apple-system, BlinkMacSystemFont, &quot;Helvetica Neue&quot;, sans-serif" font-size="280" font-weight="600" letter-spacing="-10" fill="#17324d">Sage</text>',
+      '</svg>',
+      '',
+    ].join('\n')
+  }
   return [
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1024" fill="currentColor" color="#17324d" role="img" aria-label="Sage" shape-rendering="geometricPrecision">',
     '  <title>Sage</title>',
@@ -124,6 +173,19 @@ function lockupSvg(geometry) {
 }
 
 function iconSvg(geometry) {
+  if (geometry.mode === 'rich') {
+    // 图标面：#F6F8FC 圆角色板（侧栏底色，标记原生背景）+ 原色标记居中。
+    return [
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-label="Sage" shape-rendering="geometricPrecision">',
+      '  <title>Sage</title>',
+      '  <rect x="64" y="64" width="896" height="896" rx="224" fill="#F6F8FC" />',
+      `  <g transform="${RICH_INNER_TRANSFORM}">`,
+      richInner(geometry),
+      '  </g>',
+      '</svg>',
+      '',
+    ].join('\n')
+  }
   return [
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-label="Sage" shape-rendering="geometricPrecision">',
     '  <title>Sage</title>',
@@ -188,13 +250,13 @@ function expectedManifest(root, geometry) {
     schemaVersion: 1,
     generator: { path: 'scripts/generate-sage-assets.mjs', version: 1 },
     source: {
-      id: 'sanbao-a-starsail-product-symbol-v1',
+      id: 'figma-final-ribbon-mark-v1',
       rawUpstreamSha256: expectedSourceSha256,
       geometrySha256: expectedGeometrySha256,
     },
     geometryExtraction: {
-      method: 'outer-group-transform-and-path-d-only',
-      extractedPathCount: geometry.paths.length,
+      method: geometry.mode === 'rich' ? 'rich-svg-inner-preserved' : 'outer-group-transform-and-path-d-only',
+      extractedPathCount: geometry.mode === 'rich' ? geometry.pathCount : geometry.paths.length,
       excluded: ['source title', 'source aria-label', 'source lockup', 'source wordmark'],
     },
     outputs,
@@ -228,11 +290,13 @@ function validateManifest(root, manifest, geometry) {
   if (manifest.schemaVersion !== 1 || manifest.generator?.path !== 'scripts/generate-sage-assets.mjs' || manifest.generator?.version !== 1) {
     throw new Error('manifest generator identity is invalid')
   }
-  if (manifest.source?.id !== 'sanbao-a-starsail-product-symbol-v1' || manifest.source?.rawUpstreamSha256 !== expectedSourceSha256 || manifest.source?.geometrySha256 !== expectedGeometrySha256) {
+  if (manifest.source?.id !== 'figma-final-ribbon-mark-v1' || manifest.source?.rawUpstreamSha256 !== expectedSourceSha256 || manifest.source?.geometrySha256 !== expectedGeometrySha256) {
     throw new Error('manifest source identity or SHA-256 is invalid')
   }
   if (geometrySha256(geometry) !== expectedGeometrySha256) throw new Error('candidate geometry does not match the independent Sage geometry anchor')
-  if (manifest.geometryExtraction?.extractedPathCount !== geometry.paths.length || manifest.geometryExtraction?.method !== 'outer-group-transform-and-path-d-only') {
+  const expectedMethod = geometry.mode === 'rich' ? 'rich-svg-inner-preserved' : 'outer-group-transform-and-path-d-only'
+  const expectedPathCount = geometry.mode === 'rich' ? geometry.pathCount : geometry.paths.length
+  if (manifest.geometryExtraction?.extractedPathCount !== expectedPathCount || manifest.geometryExtraction?.method !== expectedMethod) {
     throw new Error('manifest geometry extraction record drifted')
   }
   if (manifest.approval?.rights !== 'unapproved' || manifest.approval?.trademark !== 'unapproved' || manifest.approval?.visual !== 'unapproved' || manifest.approval?.approvedBy !== null || manifest.approval?.approvedAt !== null) {
