@@ -486,8 +486,14 @@ export interface MatterBatchRow {
   readonly code: string | null
 }
 
+/** S2-7 (Figma 备注帧 25): the batch verb set. `archive`/`restore` are the Ticket-029
+ *  administration pair and require/forbid `ground` respectively; `pin`/`unpin` and
+ *  `mark-read`/`mark-unread` are the sidebar presentation facts — per-target rows, same
+ *  admission family, no ground. */
+export type MatterBatchOperation = 'archive' | 'restore' | 'pin' | 'unpin' | 'mark-read' | 'mark-unread'
+
 export interface MatterBatchView {
-  readonly operation: 'archive' | 'restore'
+  readonly operation: MatterBatchOperation
   readonly rows: readonly MatterBatchRow[]
   readonly okCount: number
   readonly refusedCount: number
@@ -2701,6 +2707,13 @@ export interface MatterListItem {
    *  pause fact and not any hide preference (US-154). */
   readonly lifecycle: 'active' | 'archived'
   readonly updatedAt: string
+  /** S2-7/S2-8 (Figma 备注帧 24/25): the matter-admin pin fact. False when the admin store
+   *  has no pin for this matter — never inferred from order or title. */
+  readonly pinned: boolean
+  /** S2-6 (Figma 备注帧 25): derived unread — true only when the admin store holds a
+   *  `readAt` earlier than this item's `updatedAt`. A matter never marked reads as read;
+   *  new activity after the last mark-read flips it back. */
+  readonly unread: boolean
   /** S047–S053 (DB-7): the inbox link projected from the newest channel message bound to
    *  this matter. Absent means the matter did not arrive through a channel — the @ 与指派
    *  and 外部消息 filters then honestly exclude it. */
@@ -3206,7 +3219,7 @@ export interface ServiceProviders {
   /** Ticket 029: matter administration — one archive, one restore, one batch, one rename. */
   readonly archiveMatter: (request: { readonly matterRef: string, readonly ground: 'completed' | 'stopped' }) => Promise<Response>
   readonly restoreMatter: (request: { readonly matterRef: string }) => Promise<Response>
-  readonly batchMatters: (request: { readonly operation: 'archive' | 'restore', readonly targets: readonly string[], readonly ground?: 'completed' | 'stopped' }) => Promise<Response>
+  readonly batchMatters: (request: { readonly operation: MatterBatchOperation, readonly targets: readonly string[], readonly ground?: 'completed' | 'stopped' }) => Promise<Response>
   readonly renameMatter: (request: { readonly matterRef: string, readonly title: string }) => Promise<Response>
   /** Ticket 049: task groups — the four named commands (organization only; no membership route
    *  may touch a matter fact, a scope or a permission). */

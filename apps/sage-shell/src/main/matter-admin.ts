@@ -22,6 +22,7 @@ import type {
   MatterAdminStatus,
   MatterAdminTrailRecord,
   MatterArchiveEntry,
+  MatterBatchOperation,
   MatterBatchResult,
   MatterBatchRow,
   MatterBatchView,
@@ -46,10 +47,14 @@ export interface MatterAdminDeps {
 export interface MatterAdminStore {
   readonly list: () => MatterAdminStatus
   readonly isArchived: (matterRef: string) => boolean
+  /** S2-7/S2-8: the pin fact the matter list folds into `pinned`. */
+  readonly isPinned: (matterRef: string) => boolean
+  /** S2-6: the last explicit read mark; `undefined` = never marked (reads as read). */
+  readonly readAtOf: (matterRef: string) => string | undefined
   readonly archive: (request: { readonly matterRef: string, readonly ground: 'completed' | 'stopped' }) => MatterAdminOutcome
   readonly restore: (request: { readonly matterRef: string }) => MatterAdminOutcome
   readonly batch: (request: {
-    readonly operation: 'archive' | 'restore'
+    readonly operation: MatterBatchOperation
     readonly targets: readonly string[]
     readonly ground?: 'completed' | 'stopped'
   }) => MatterBatchResult
@@ -59,6 +64,12 @@ export interface MatterAdminStore {
 export function createMatterAdmin(deps: MatterAdminDeps): MatterAdminStore {
   const entries = new Map<string, MatterArchiveEntry>()
   const trail: MatterAdminTrailRecord[] = []
+  // S2-6/S2-7 sidebar facts: pin membership and the last explicit read mark. Both are
+  // presentation membership like the archive entries — never a pause fact or a hide
+  // preference, and they write no trail rows (the trail records administration acts only).
+  const pinned = new Set<string>()
+  const readAt = new Map<string, string>()
+  const EPOCH_READ = '1970-01-01T00:00:00.000Z'
   let lastRename: MatterAdminStatus['rename'] = null
   let lastBatch: MatterBatchView | null = null
   if (deps.filePath !== undefined && existsSync(deps.filePath)) {
@@ -80,6 +91,17 @@ export function createMatterAdmin(deps: MatterAdminDeps): MatterAdminStore {
               if (item && typeof item.matterRef === 'string') trail.push(item)
             }
           }
+          if (Array.isArray((parsed as { pinned?: unknown }).pinned)) {
+            for (const ref of (parsed as { pinned: unknown[] }).pinned) {
+              if (typeof ref === 'string' && ref !== '') pinned.add(ref)
+            }
+          }
+          const persistedReadAt = (parsed as { readAt?: unknown }).readAt
+          if (persistedReadAt !== null && typeof persistedReadAt === 'object' && !Array.isArray(persistedReadAt)) {
+            for (const [ref, at] of Object.entries(persistedReadAt as Record<string, unknown>)) {
+              if (ref !== '' && typeof at === 'string' && at !== '') readAt.set(ref, at)
+            }
+          }
         }
       }
     } catch {
@@ -91,7 +113,13 @@ export function createMatterAdmin(deps: MatterAdminDeps): MatterAdminStore {
     const tmp = `${deps.filePath}.${randomUUID()}.tmp`
     try {
       mkdirSync(dirname(deps.filePath), { recursive: true, mode: 0o700 })
-      writeFileSync(tmp, JSON.stringify({ schemaVersion: 1, entries: [...entries.values()], trail }, null, 2), { encoding: 'utf8', mode: 0o600, flag: 'wx' })
+      writeFileSync(tmp, JSON.stringify({
+        schemaVersion: 1,
+        entries: [...entries.values()],
+        trail,
+        pinned: [...pinned],
+        readAt: Object.fromEntries(readAt),
+      }, null, 2), { encoding: 'utf8', mode: 0o600, flag: 'wx' })
       renameSync(tmp, deps.filePath)
       return true
     } catch {
@@ -129,9 +157,27 @@ export function createMatterAdmin(deps: MatterAdminDeps): MatterAdminStore {
     return { ok: true }
   }
 
+  // S2-6/S2-7: pin membership and the read mark. `mark-unread` writes the epoch sentinel —
+  // the derived unread (`updatedAt > readAt`) then holds until the next explicit mark-read;
+  // an absent readAt stays "never marked" and reads as read, so the sentinel is the only
+  // honest way to say unread without inventing activity.
+  const pinOne = (matterRef: string, flag: boolean): { readonly ok: true } | { readonly code: string } => {
+    if (!deps.knownMatter(matterRef)) return { code: 'matter-unknown' }
+    if (flag) pinned.add(matterRef); else pinned.delete(matterRef)
+    return { ok: true }
+  }
+
+  const readOne = (matterRef: string, read: boolean): { readonly ok: true } | { readonly code: string } => {
+    if (!deps.knownMatter(matterRef)) return { code: 'matter-unknown' }
+    readAt.set(matterRef, read ? deps.now() : EPOCH_READ)
+    return { ok: true }
+  }
+
   return {
     list: status,
     isArchived: (matterRef) => entries.has(matterRef),
+    isPinned: (matterRef) => pinned.has(matterRef),
+    readAtOf: (matterRef) => readAt.get(matterRef),
 
     archive(request) {
       const prevEntries = new Map(entries)
@@ -168,11 +214,22 @@ export function createMatterAdmin(deps: MatterAdminDeps): MatterAdminStore {
       if (request.operation === 'archive' && request.ground === undefined) {
         return { state: 'refused', code: 'archive-ground-required' }
       }
+      if (request.operation !== 'archive' && request.ground !== undefined) {
+        return { state: 'refused', code: 'batch-ground-not-allowed' }
+      }
+      const prevEntries = new Map(entries)
+      const prevTrail = [...trail]
+      const prevPinned = new Set(pinned)
+      const prevReadAt = new Map(readAt)
       const rows: MatterBatchRow[] = []
       for (const matterRef of request.targets) {
         const outcome = request.operation === 'archive'
           ? archiveOne(matterRef, request.ground as 'completed' | 'stopped')
-          : restoreOne(matterRef)
+          : request.operation === 'restore'
+            ? restoreOne(matterRef)
+            : request.operation === 'pin' || request.operation === 'unpin'
+              ? pinOne(matterRef, request.operation === 'pin')
+              : readOne(matterRef, request.operation === 'mark-read')
         rows.push('code' in outcome
           ? { matterRef, outcome: 'refused', code: outcome.code }
           : { matterRef, outcome: 'ok', code: null })
@@ -181,6 +238,14 @@ export function createMatterAdmin(deps: MatterAdminDeps): MatterAdminStore {
       // Row by row, with counts — never a single “all succeeded” flag (US-153).
       lastBatch = { operation: request.operation, rows, okCount, refusedCount: rows.length - okCount }
       if (okCount > 0 && !persist()) {
+        entries.clear()
+        for (const [k, v] of prevEntries) entries.set(k, v)
+        trail.splice(0, trail.length, ...prevTrail)
+        pinned.clear()
+        for (const ref of prevPinned) pinned.add(ref)
+        readAt.clear()
+        for (const [k, v] of prevReadAt) readAt.set(k, v)
+        lastBatch = null
         return { state: 'refused', code: 'persistence-unavailable' }
       }
       return { state: 'batch', status: status() }

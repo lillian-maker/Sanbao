@@ -48,7 +48,7 @@ export const renameDesktopMatter = (matterRef: string, title: string): Promise<M
   post({ action: 'rename', matterRef, title })
 
 export const batchDesktopMatters = (
-  operation: 'archive' | 'restore',
+  operation: 'archive' | 'restore' | 'pin' | 'unpin' | 'mark-read' | 'mark-unread',
   targets: readonly string[],
   ground?: 'completed' | 'stopped',
 ): Promise<MatterAdminActionResult> =>

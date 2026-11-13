@@ -203,3 +203,44 @@ describe('the inbox link projection (S047–S053, DB-7)', () => {
     for (const item of state.items) expect(item.inbox).toBeUndefined()
   })
 })
+
+describe('the sidebar pin/read fold (S2-6/S2-7/S2-8)', () => {
+  it('projects pinned and derived unread only from the admin deps', () => {
+    const instance = list({
+      listDraftFacts: () => ({
+        state: 'ready',
+        facts: [
+          fact({ draftId: 'd-1', matterRef: 'receipt:1', title: '置顶未读', updatedAt: '2026-10-02T12:00:00.000Z' }),
+          fact({ draftId: 'd-2', matterRef: 'receipt:2', title: '已读', updatedAt: '2026-10-02T11:00:00.000Z' }),
+          fact({ draftId: 'd-3', matterRef: 'receipt:3', title: '标记后有新活动', updatedAt: '2026-10-02T13:00:00.000Z' }),
+          fact({ draftId: 'd-4', matterRef: null, title: '草稿不受影响' }),
+        ],
+      }),
+      pinnedOf: (matterRef) => matterRef === 'receipt:1',
+      readAtOf: (matterRef) => {
+        if (matterRef === 'receipt:1') return '2026-10-02T10:00:00.000Z' // before updatedAt → unread
+        if (matterRef === 'receipt:2') return '2026-10-02T12:00:00.000Z' // after updatedAt → read
+        if (matterRef === 'receipt:3') return '2026-10-02T12:30:00.000Z' // mark, then newer activity → unread
+        return undefined // never marked → read
+      },
+    })
+    const state = instance.derive()
+    expect(state.state).toBe('read')
+    const byRef = new Map(state.items.map((item) => [item.matterRef, item]))
+    expect(byRef.get('receipt:1')).toMatchObject({ pinned: true, unread: true })
+    expect(byRef.get('receipt:2')).toMatchObject({ pinned: false, unread: false })
+    expect(byRef.get('receipt:3')).toMatchObject({ pinned: false, unread: true })
+    // A draft (matterRef null) can never be pinned or unread — no admin facts reach it.
+    expect(state.items.find((item) => item.itemId === 'draft:d-4')).toMatchObject({ pinned: false, unread: false })
+  })
+
+  it('omits the admin deps gracefully: nothing pinned, nothing unread', () => {
+    const instance = list()
+    const state = instance.derive()
+    expect(state.state).toBe('read')
+    for (const item of state.items) {
+      expect(item.pinned).toBe(false)
+      expect(item.unread).toBe(false)
+    }
+  })
+})

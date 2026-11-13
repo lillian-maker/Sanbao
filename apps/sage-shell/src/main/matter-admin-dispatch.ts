@@ -17,7 +17,7 @@ export interface MatterAdminDispatchOptions {
   readonly archive: (request: { readonly matterRef: string, readonly ground: 'completed' | 'stopped' }) => MatterAdminOutcome
   readonly restore: (request: { readonly matterRef: string }) => MatterAdminOutcome
   readonly batch: (request: {
-    readonly operation: 'archive' | 'restore'
+    readonly operation: 'archive' | 'restore' | 'pin' | 'unpin' | 'mark-read' | 'mark-unread'
     readonly targets: readonly string[]
     readonly ground?: 'completed' | 'stopped'
   }) => MatterBatchResult
@@ -115,7 +115,7 @@ export function createMatterAdminDispatchPort(
 type PreparedDispatch =
   | { readonly op: 'matter.admin.archive', readonly ground: 'completed' | 'stopped' }
   | { readonly op: 'matter.admin.restore' }
-  | { readonly op: 'matter.admin.batch', readonly operation: 'archive' | 'restore', readonly targets: readonly string[], readonly ground: 'completed' | 'stopped' | undefined }
+  | { readonly op: 'matter.admin.batch', readonly operation: 'archive' | 'restore' | 'pin' | 'unpin' | 'mark-read' | 'mark-unread', readonly targets: readonly string[], readonly ground: 'completed' | 'stopped' | undefined }
   | { readonly op: 'matter.admin.rename', readonly title: string }
 
 function prepare(operation: string, payload: Readonly<Record<string, unknown>>): PreparedDispatch | undefined {
@@ -129,13 +129,18 @@ function prepare(operation: string, payload: Readonly<Record<string, unknown>>):
   }
   if (operation === 'matter.admin.batch') {
     const batchOperation = payload.operation
-    if (batchOperation !== 'archive' && batchOperation !== 'restore') return undefined
+    if (batchOperation !== 'archive' && batchOperation !== 'restore' && batchOperation !== 'pin' && batchOperation !== 'unpin' && batchOperation !== 'mark-read' && batchOperation !== 'mark-unread') return undefined
     const targets = payload.targets
     if (!Array.isArray(targets) || targets.length === 0 || targets.length > MAX_BATCH_TARGETS) return undefined
     if (!targets.every((target) => isRef(target))) return undefined
     const ground = payload.ground
-    if (ground !== undefined && ground !== 'completed' && ground !== 'stopped') return undefined
-    return { op: 'matter.admin.batch', operation: batchOperation, targets: targets as readonly string[], ground }
+    // Same ground contract the route parser enforces: archive requires it, every other verb forbids it.
+    if (batchOperation === 'archive') {
+      if (ground !== 'completed' && ground !== 'stopped') return undefined
+      return { op: 'matter.admin.batch', operation: batchOperation, targets: targets as readonly string[], ground }
+    }
+    if (ground !== undefined) return undefined
+    return { op: 'matter.admin.batch', operation: batchOperation, targets: targets as readonly string[], ground: undefined }
   }
   if (operation === 'matter.admin.rename') {
     const title = payload.title

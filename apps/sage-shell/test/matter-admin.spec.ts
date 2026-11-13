@@ -181,3 +181,67 @@ describe('service-adjudicated rename (US-152)', () => {
     }
   })
 })
+
+describe('sidebar pin/read facts (S2-6/S2-7/S2-8)', () => {
+  it('pin/unpin and mark-read/mark-unread ride the same batch verb with per-target rows', () => {
+    const admin = harness()
+    const pinned = admin.batch({ operation: 'pin', targets: ['matter:1', 'matter:missing'] })
+    if (pinned.state !== 'batch') throw new Error('expected batch')
+    expect(pinned.status.batch?.rows).toEqual([
+      { matterRef: 'matter:1', outcome: 'ok', code: null },
+      { matterRef: 'matter:missing', outcome: 'refused', code: 'matter-unknown' },
+    ])
+    expect(admin.isPinned('matter:1')).toBe(true)
+    expect(admin.isPinned('matter:missing')).toBe(false)
+
+    const unpinned = admin.batch({ operation: 'unpin', targets: ['matter:1'] })
+    if (unpinned.state !== 'batch') throw new Error('expected batch')
+    expect(admin.isPinned('matter:1')).toBe(false)
+
+    const marked = admin.batch({ operation: 'mark-read', targets: ['matter:1'] })
+    if (marked.state !== 'batch') throw new Error('expected batch')
+    expect(admin.readAtOf('matter:1')).toBe('2026-10-03T10:00:00.000Z')
+
+    const unread = admin.batch({ operation: 'mark-unread', targets: ['matter:1'] })
+    if (unread.state !== 'batch') throw new Error('expected batch')
+    // The epoch sentinel is the only honest unread mark — no invented activity timestamp.
+    expect(admin.readAtOf('matter:1')).toBe('1970-01-01T00:00:00.000Z')
+  })
+
+  it('pin/read facts never write administration trail rows', () => {
+    const admin = harness()
+    admin.batch({ operation: 'pin', targets: ['matter:1'] })
+    admin.batch({ operation: 'mark-read', targets: ['matter:1'] })
+    admin.batch({ operation: 'mark-unread', targets: ['matter:2'] })
+    expect(admin.list().trail).toEqual([])
+    expect(admin.list().batch?.operation).toBe('mark-unread')
+  })
+
+  it('refuses ground on every non-archive verb, whole-batch before any target', () => {
+    const admin = harness()
+    for (const operation of ['restore', 'pin', 'unpin', 'mark-read', 'mark-unread'] as const) {
+      expect(admin.batch({ operation, targets: ['matter:1'], ground: 'completed' }))
+        .toMatchObject({ state: 'refused', code: 'batch-ground-not-allowed' })
+    }
+    expect(admin.isPinned('matter:1')).toBe(false)
+    expect(admin.readAtOf('matter:1')).toBeUndefined()
+  })
+
+  it('persists pin and read marks across store reloads', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'sage-matter-admin-'))
+    try {
+      const filePath = join(dir, 'matter-admin.json')
+      const known = new Set(['matter:1'])
+      const make = () => createMatterAdmin({ filePath, now: () => '2026-10-03T10:00:00.000Z', knownMatter: (ref) => known.has(ref) })
+      const first = make()
+      first.batch({ operation: 'pin', targets: ['matter:1'] })
+      first.batch({ operation: 'mark-unread', targets: ['matter:1'] })
+
+      const second = make()
+      expect(second.isPinned('matter:1')).toBe(true)
+      expect(second.readAtOf('matter:1')).toBe('1970-01-01T00:00:00.000Z')
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+})

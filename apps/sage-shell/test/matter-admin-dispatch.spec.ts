@@ -77,6 +77,12 @@ describe('the matter-admin dispatch step (ADR-0320)', () => {
       .toMatchObject({ state: 'receipt', receiptRef: 'receipt:matter-batch:restore', detail: { kind: 'matter-batch', operation: 'restore' } })
     expect(h.batch).toHaveBeenCalledWith({ operation: 'restore', targets: [MATTER] })
 
+    // S2-6/S2-7: the sidebar presentation verbs ride the same batch prepare — and the
+    // ground contract holds here too (archive requires it, every other verb forbids it).
+    expect(await h.port(h.request(intent('matter.admin.batch', { operation: 'mark-read', targets: [MATTER] })) as never))
+      .toMatchObject({ state: 'receipt', detail: { kind: 'matter-batch', operation: 'mark-read' } })
+    expect(h.batch).toHaveBeenCalledWith({ operation: 'mark-read', targets: [MATTER], ground: undefined })
+
     expect(await h.port(h.request(intent('matter.admin.rename', { title: '新标题' })) as never))
       .toMatchObject({ state: 'receipt', detail: { kind: 'matter-renamed', matterRef: MATTER, title: '新标题' } })
     expect(h.rename).toHaveBeenCalledWith({ matterRef: MATTER, title: '新标题' })
@@ -95,6 +101,9 @@ describe('the matter-admin dispatch step (ADR-0320)', () => {
       ['matter.admin.batch', { operation: 'archive', targets: [] }],
       ['matter.admin.batch', { operation: 'archive', targets: [7] }],
       ['matter.admin.batch', { operation: 'archive', targets: Array.from({ length: 101 }, (_, index) => `matter:${index}`) }],
+      ['matter.admin.batch', { operation: 'pin', targets: [MATTER], ground: 'completed' }],
+      ['matter.admin.batch', { operation: 'mark-unread', targets: [MATTER], ground: 'stopped' }],
+      ['matter.admin.batch', { operation: 'archive', targets: [MATTER] }],
       ['matter.admin.rename', { title: '' }],
       ['matter.admin.rename', { title: 'x'.repeat(501) }],
       ['matter.admin.unknown', {}],

@@ -2412,7 +2412,7 @@ function parseEditDraftRequest(body: string, pathname: string): unknown {
 function parseMatterAdminRequest(body: string):
   | { readonly action: 'archive', readonly matterRef: string, readonly ground: 'completed' | 'stopped' }
   | { readonly action: 'restore', readonly matterRef: string }
-  | { readonly action: 'batch', readonly operation: 'archive' | 'restore', readonly targets: readonly string[], readonly ground?: 'completed' | 'stopped' }
+  | { readonly action: 'batch', readonly operation: 'archive' | 'restore' | 'pin' | 'unpin' | 'mark-read' | 'mark-unread', readonly targets: readonly string[], readonly ground?: 'completed' | 'stopped' }
   | { readonly action: 'rename', readonly matterRef: string, readonly title: string }
   | undefined {
   let value: unknown
@@ -2434,15 +2434,16 @@ function parseMatterAdminRequest(body: string):
   }
   if (record.action === 'batch') {
     if (keys.length < 3 || keys.length > 4 || !keys.every((key) => ['action', 'operation', 'targets', 'ground'].includes(key))) return undefined
-    if (record.operation !== 'archive' && record.operation !== 'restore') return undefined
+    const batchOperation = record.operation
+    if (batchOperation !== 'archive' && batchOperation !== 'restore' && batchOperation !== 'pin' && batchOperation !== 'unpin' && batchOperation !== 'mark-read' && batchOperation !== 'mark-unread') return undefined
     if (!Array.isArray(record.targets) || record.targets.length === 0 || record.targets.length > 32) return undefined
     if (!record.targets.every((target) => boundedRef(target))) return undefined
-    if (record.operation === 'archive') {
+    if (batchOperation === 'archive') {
       if (!isGround(record.ground)) return undefined
       return { action: 'batch', operation: 'archive', targets: record.targets as string[], ground: record.ground }
     }
     if (record.ground !== undefined) return undefined
-    return { action: 'batch', operation: 'restore', targets: record.targets as string[] }
+    return { action: 'batch', operation: batchOperation, targets: record.targets as string[] }
   }
   if (record.action === 'rename') {
     if (keys.length !== 3 || !keys.every((key) => ['action', 'matterRef', 'title'].includes(key))) return undefined

@@ -384,7 +384,7 @@ export interface SageAppServiceOptions {
   readonly matterAdmin?: () => MatterAdminStatus
   readonly matterAdminArchive?: (request: { readonly matterRef: string, readonly ground: 'completed' | 'stopped' }) => MatterAdminOutcome
   readonly matterAdminRestore?: (request: { readonly matterRef: string }) => MatterAdminOutcome
-  readonly matterAdminBatch?: (request: { readonly operation: 'archive' | 'restore', readonly targets: readonly string[], readonly ground?: 'completed' | 'stopped' }) => MatterBatchResult
+  readonly matterAdminBatch?: (request: { readonly operation: 'archive' | 'restore' | 'pin' | 'unpin' | 'mark-read' | 'mark-unread', readonly targets: readonly string[], readonly ground?: 'completed' | 'stopped' }) => MatterBatchResult
   readonly matterAdminRename?: (request: { readonly matterRef: string, readonly title: string }) => MatterRenameResult
   readonly runMonitor?: () => Promise<RunMonitorView>
   readonly runLogRead?: (request: { readonly workspaceRoot: string, readonly path: string, readonly fromLine?: number, readonly expectVersion?: string, readonly expectBytes?: number }) => Promise<RunLogOutcome>

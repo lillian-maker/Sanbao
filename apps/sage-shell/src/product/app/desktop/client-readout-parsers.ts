@@ -514,6 +514,10 @@ export function parseMatterList(input: unknown): DesktopMatterList | null {
     const workspaceTitle = item.workspaceTitle === undefined ? null : item.workspaceTitle
     if (workspaceRef !== null && (typeof workspaceRef !== 'string' || workspaceRef === '')) return null
     if (workspaceTitle !== null && typeof workspaceTitle !== 'string') return null
+    // S2-6/S2-7: absent on payloads written before the fields existed; a present value must be boolean.
+    const pinned = item.pinned === undefined ? false : item.pinned
+    const unread = item.unread === undefined ? false : item.unread
+    if (typeof pinned !== 'boolean' || typeof unread !== 'boolean') return null
     // S047–S053 (DB-7): absent on older payloads; a present inbox link must parse whole —
     // a half-read link would let the filters claim a channel origin that was never verified.
     let inbox: DesktopMatterListItem['inbox']
@@ -536,6 +540,7 @@ export function parseMatterList(input: unknown): DesktopMatterList | null {
       workspaceRef, workspaceTitle,
       partition: item.partition,
       triggers, acceptanceCandidateCount: item.acceptanceCandidateCount, lifecycle: item.lifecycle, updatedAt: item.updatedAt,
+      pinned, unread,
       ...(inbox === undefined ? {} : { inbox }),
     })
   }

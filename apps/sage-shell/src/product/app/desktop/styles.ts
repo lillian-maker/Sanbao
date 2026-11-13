@@ -1,5 +1,6 @@
 import { SAGE_DESKTOP_LIFECYCLE_CSS } from './styles-lifecycle.js'
 import { SAGE_DESKTOP_OVERHAUL_CSS } from './styles-overhaul.js'
+import { SAGE_DESKTOP_SIDEBAR_CSS } from './styles-sidebar.js'
 import { SAGE_PREVIEW_PANEL_WIDTH } from '../../contracts.js'
 import { SAGE_FONT_FAMILY } from '../../fonts.js'
 
@@ -52,31 +53,6 @@ body:has(#sage-trial-banner) .sage-desktop.product-window { padding-top: 34px; }
 .sage-desktop .workspace-row { min-height: 30px; font-size: 13px; font-weight: 500; color: var(--sage-ink); gap: 8px; }
 .sage-desktop .workspace-row > span:nth-child(2) { min-width: 0; overflow-wrap: anywhere; }
 .sage-desktop .workspace-row > svg { margin-left: auto; }
-/* Frame 03 workspace tree: workspace header rows carry the folder mark, matter rows share the
-   same text column; groups collapse to TREE_GROUP_VISIBLE rows behind 展开显示 · 另 N 个. */
-.sage-desktop .sidebar-tree-workspace-row { display: flex; align-items: center; gap: 2px; position: relative; margin-bottom: 2px; }
-.sage-desktop .sidebar-tree-workspace { min-height: 30px; flex: 1; min-width: 0; padding: 0 10px; display: flex; align-items: center; gap: 8px; border-radius: 6px; text-align: left; font-size: 13px; font-weight: 500; color: var(--sage-ink); }
-.sage-desktop .sidebar-tree-workspace svg { color: var(--sage-muted); flex-shrink: 0; }
-.sage-desktop .sidebar-tree-workspace:hover:not(:disabled) { background: var(--sage-bubble); }
-.sage-desktop .sidebar-tree-workspace > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.sage-desktop .sidebar-tree-workspace-menu-btn:hover { background: var(--sage-bubble); color: var(--sage-ink); }
-.sage-desktop .sidebar-tree-ws-menu { position: absolute; top: 32px; right: 2px; bottom: auto; left: auto; z-index: 30; min-width: 148px; }
-.sage-desktop .sidebar-ws-dialog { width: 320px; }
-.sage-desktop .sidebar-ws-dialog h2 { margin: 0 0 12px; font-size: 14px; font-weight: 600; color: var(--sage-ink); }
-.sage-desktop .sidebar-ws-field { display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: var(--sage-muted); }
-.sage-desktop .sidebar-ws-field input { min-height: 32px; padding: 0 10px; border: 1px solid var(--sage-divider); border-radius: 8px; background: var(--sage-surface); color: var(--sage-ink); font-size: 13px; }
-.sage-desktop .sidebar-ws-note { margin: 10px 0 0; font-size: 12px; line-height: 1.5; color: var(--sage-muted); }
-.sage-desktop .sidebar-ws-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
-.sage-desktop .sidebar-ws-actions .primary-button[data-danger="true"] { background: var(--sage-danger); color: var(--sage-surface); }
-.sage-desktop .sidebar-ws-actions .primary-button[data-danger="true"]:hover:not(:disabled) { filter: brightness(0.92); }
-.sage-desktop .sidebar-tree-matter { min-height: 30px; width: 100%; padding: 0 10px 0 19px; display: flex; align-items: center; gap: 8px; border-radius: 6px; text-align: left; font-size: 13px; font-weight: 400; color: var(--sage-muted); margin-bottom: 2px; }
-.sage-desktop .sidebar-tree-matter:hover:not(:disabled) { background: var(--sage-bubble); color: var(--sage-ink); }
-.sage-desktop .sidebar-tree-matter:disabled { opacity: 0.55; }
-.sage-desktop .sidebar-tree-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--sage-quaternary); flex-shrink: 0; }
-.sage-desktop .sidebar-tree-dot.live { background: var(--sage-brand); }
-.sage-desktop .sidebar-tree-matter-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.sage-desktop .sidebar-tree-more { min-height: 30px; width: 100%; padding: 0 10px 0 33px; display: flex; align-items: center; border-radius: 6px; text-align: left; font-size: 12px; color: var(--sage-faint); margin-bottom: 2px; }
-.sage-desktop .sidebar-tree-more:hover { background: var(--sage-bubble); color: var(--sage-ink); }
 .sage-desktop .sidebar-bottom { margin-top: auto; padding-top: 16px; }
 .sage-desktop .sidebar-divider { height: 1px; background: var(--sage-divider); margin: 6px 2px; }
 .sage-desktop .account-row { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 0 8px; border-radius: 10px; text-align: left; }
@@ -795,4 +771,4 @@ body:has(#sage-trial-banner) .sage-desktop.product-window { padding-top: 34px; }
 .sage-desktop .reply-body blockquote { margin: 0 0 10px; padding-left: 12px; border-left: 2px solid var(--sage-border); color: var(--sage-muted); }
 .sage-desktop .reply-body table { border-collapse: collapse; margin: 0 0 10px; }
 .sage-desktop .reply-body th, .sage-desktop .reply-body td { border: 1px solid var(--sage-border); padding: 6px 10px; }
-${SAGE_DESKTOP_OVERHAUL_CSS}${SAGE_DESKTOP_LIFECYCLE_CSS}`
+${SAGE_DESKTOP_OVERHAUL_CSS}${SAGE_DESKTOP_LIFECYCLE_CSS}${SAGE_DESKTOP_SIDEBAR_CSS}`

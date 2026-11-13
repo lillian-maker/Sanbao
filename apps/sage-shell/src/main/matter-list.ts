@@ -48,6 +48,12 @@ export interface MatterListDeps {
    *  it, projected as source/assignee/delegate facts. Absent or null keeps `inbox` off the
    *  item: a matter that never came through a channel honestly has no channel origin. */
   readonly inboxOf?: (matterRef: string) => MatterInboxLink | null
+  /** S2-7/S2-8 (Figma 备注帧 24/25): the admin store's pin fact for this matter. */
+  readonly pinnedOf?: (matterRef: string) => boolean
+  /** S2-6: the admin store's last explicit read mark. `undefined` = never marked → the item
+   *  reads as read; the derived `unread` is `updatedAt > readAt`, so new activity after the
+   *  mark flips it back without any second store. */
+  readonly readAtOf?: (matterRef: string) => string | undefined
 }
 
 export interface MatterList {
@@ -114,6 +120,11 @@ export function createMatterList(deps: MatterListDeps): MatterList {
         const triggers = triggersOf(merged, pending)
         const workspace = fact.matterRef === null ? null : deps.workspaceOf?.(fact.matterRef) ?? null
         const inbox = fact.matterRef === null ? null : deps.inboxOf?.(fact.matterRef) ?? null
+        const pinned = fact.matterRef !== null && deps.pinnedOf?.(fact.matterRef) === true
+        const lastRead = fact.matterRef === null ? undefined : deps.readAtOf?.(fact.matterRef)
+        // ISO strings compare lexically only at identical precision; Date.parse keeps the
+        // derived unread honest across mixed stamp formats.
+        const unread = lastRead !== undefined && Date.parse(fact.updatedAt) > Date.parse(lastRead)
         items.push({
           itemId: fact.matterRef ?? `draft:${fact.draftId}`,
           matterRef: fact.matterRef,
@@ -125,6 +136,8 @@ export function createMatterList(deps: MatterListDeps): MatterList {
           acceptanceCandidateCount: candidates,
           lifecycle: deps.archivedOf !== undefined && fact.matterRef !== null && deps.archivedOf(fact.matterRef) ? 'archived' : 'active',
           updatedAt: fact.updatedAt,
+          pinned,
+          unread,
           ...(inbox === null ? {} : { inbox }),
         })
       }

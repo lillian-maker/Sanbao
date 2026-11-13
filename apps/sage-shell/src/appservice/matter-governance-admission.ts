@@ -54,7 +54,7 @@ export interface MatterGovernanceIntent {
 export type MatterGovernanceDispatchDetail =
   | { readonly kind: 'matter-archived', readonly matterRef: string, readonly ground: 'completed' | 'stopped', readonly status: MatterAdminStatus }
   | { readonly kind: 'matter-restored', readonly matterRef: string, readonly status: MatterAdminStatus }
-  | { readonly kind: 'matter-batch', readonly operation: 'archive' | 'restore', readonly status: MatterAdminStatus }
+  | { readonly kind: 'matter-batch', readonly operation: 'archive' | 'restore' | 'pin' | 'unpin' | 'mark-read' | 'mark-unread', readonly status: MatterAdminStatus }
   | { readonly kind: 'matter-renamed', readonly matterRef: string, readonly title: string, readonly status: MatterAdminStatus }
 
 export type MatterGovernanceDispatchResult =
@@ -153,7 +153,11 @@ export function isMatterGovernanceDispatchDetail(value: unknown): value is Matte
     return isRef(value.matterRef) && (value.ground === 'completed' || value.ground === 'stopped')
   }
   if (value.kind === 'matter-restored') return isRef(value.matterRef)
-  if (value.kind === 'matter-batch') return value.operation === 'archive' || value.operation === 'restore'
+  if (value.kind === 'matter-batch') {
+    return value.operation === 'archive' || value.operation === 'restore'
+      || value.operation === 'pin' || value.operation === 'unpin'
+      || value.operation === 'mark-read' || value.operation === 'mark-unread'
+  }
   if (value.kind === 'matter-renamed') return isRef(value.matterRef) && typeof value.title === 'string' && value.title.length > 0
   if (value.kind === 'matter-group-created') return typeof value.name === 'string' && value.name.length > 0
   if (value.kind === 'matter-group-renamed') return isRef(value.groupId) && typeof value.name === 'string' && value.name.length > 0

@@ -2164,7 +2164,7 @@
     "batchMatters",
     "renameMatter"
    ],
-   "persistence": "run-local matter projection and draft-store title rename",
+   "persistence": "run-local matter projection, draft-store title rename, and the admin store's archive/pin/read-state facts",
    "runtimeLevel": "L4 local source record",
    "runCommand": {
     "required": false,

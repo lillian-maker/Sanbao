@@ -294,7 +294,7 @@ export interface ServiceOptions {
   readonly matterAdmin?: () => MatterAdminStatus
   readonly matterAdminArchive?: (request: { readonly matterRef: string, readonly ground: 'completed' | 'stopped' }) => MatterAdminOutcome
   readonly matterAdminRestore?: (request: { readonly matterRef: string }) => MatterAdminOutcome
-  readonly matterAdminBatch?: (request: { readonly operation: 'archive' | 'restore', readonly targets: readonly string[], readonly ground?: 'completed' | 'stopped' }) => MatterBatchResult
+  readonly matterAdminBatch?: (request: { readonly operation: 'archive' | 'restore' | 'pin' | 'unpin' | 'mark-read' | 'mark-unread', readonly targets: readonly string[], readonly ground?: 'completed' | 'stopped' }) => MatterBatchResult
   readonly matterAdminRename?: (request: { readonly matterRef: string, readonly title: string }) => MatterRenameResult
   /** Ticket 031: the run monitor (four axes from the session projection) + the run-log read. */
   readonly runMonitor?: () => Promise<RunMonitorView>
@@ -2505,7 +2505,7 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
         : { state: 'refused', code: matterGovernanceFailureCode(admission) }
       return serviceJson(outcome, 200)
     },
-    async batchMatters(request: { readonly operation: 'archive' | 'restore', readonly targets: readonly string[], readonly ground?: 'completed' | 'stopped' }): Promise<Response> {
+    async batchMatters(request: { readonly operation: 'archive' | 'restore' | 'pin' | 'unpin' | 'mark-read' | 'mark-unread', readonly targets: readonly string[], readonly ground?: 'completed' | 'stopped' }): Promise<Response> {
       const admission = await admitMatterGovernanceProtectedEffect(
         options,
         'matter.admin.batch',

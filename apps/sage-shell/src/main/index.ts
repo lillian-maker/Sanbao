@@ -577,6 +577,8 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     pendingCount: (matterRef) => pendingInputs.snapshot(matterRef).items.filter((item) => item.state === 'pending').length,
     acceptanceCandidateCount: (matterRef) => artifacts.cardsFor(matterRef).length,
     archivedOf: (matterRef) => matterAdmin.isArchived(matterRef),
+    pinnedOf: (matterRef) => matterAdmin.isPinned(matterRef),
+    readAtOf: (matterRef) => matterAdmin.readAtOf(matterRef),
     // S047–S053 (DB-7): the newest channel message bound to this matter projects the
     // inbox link (source/assignee/delegate). Read lazily per derive — a message write
     // moves the row on the next state poll, no cache pins it.

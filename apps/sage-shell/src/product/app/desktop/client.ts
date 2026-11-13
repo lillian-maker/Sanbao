@@ -225,6 +225,10 @@ export interface DesktopMatterListItem {
   readonly acceptanceCandidateCount: number
   readonly lifecycle: 'active' | 'archived'
   readonly updatedAt: string
+  /** S2-7/S2-8: the admin pin fact; S2-6: derived unread (`updatedAt` past the last read
+   *  mark). Absent on payloads written before the fields existed — parsed as false. */
+  readonly pinned: boolean
+  readonly unread: boolean
   /** S047–S053 (DB-7): channel-origin facts for the 收件 filters; absent on payloads
    *  written before the field existed and on matters that never came through a channel. */
   readonly inbox?: {
