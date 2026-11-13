@@ -162,7 +162,7 @@ export interface ArtifactRailThreadSection {
 }
 
 /** ADR-0300 + WP-3e: the right rail — task thread, artifacts, materials, and caller-supplied panels. */
-export function ArtifactRail({ title, turnProcess, artifacts, materialsContent, materialsCount, participants, threadSections, onArtifactOpen, onArtifactRetry, onArtifactClose, onArtifactFullscreen, onArtifactWindow, onObserve, observeBusy, observeNote }: {
+export function ArtifactRail({ title, turnProcess, artifacts, materialsContent, materialsCount, participants, threadSections, trajectory, onArtifactOpen, onArtifactRetry, onArtifactClose, onArtifactFullscreen, onArtifactWindow, onObserve, observeBusy, observeNote }: {
   readonly title: string
   readonly turnProcess?: DesktopTurnProcess
   /** Absent means the state slot was never read — NOT that there are no artifacts. The two
@@ -177,6 +177,9 @@ export function ArtifactRail({ title, turnProcess, artifacts, materialsContent, 
   readonly participants?: readonly ArtifactRailParticipant[]
   /** Session-owned panels rendered as collapsible sections inside 进度 (see the type's doc). */
   readonly threadSections?: readonly ArtifactRailThreadSection[]
+  /** A1 trajectory view: the folded process nodes rendered flat inside 进度, above the
+   *  collapsible auxiliary sections. Absent = no process projection was supplied. */
+  readonly trajectory?: ReactNode
   readonly onArtifactOpen?: (artifactId: string) => void | Promise<unknown>
   readonly onArtifactRetry?: () => void
   readonly onArtifactClose?: () => void
@@ -241,6 +244,7 @@ export function ArtifactRail({ title, turnProcess, artifacts, materialsContent, 
       <p className="rail-thread-updated">{turnProcess?.endedAt !== null && turnProcess?.endedAt !== undefined
         ? `更新于 ${new Date(turnProcess.endedAt).toLocaleString('zh-CN', { hour12: false })}`
         : '尚无已结束回合'}</p>
+      {trajectory}
       {(threadSections ?? []).map((section) => <details key={section.id} className="rail-thread-tool">
         <summary>{section.label}</summary>
         {section.content}

@@ -654,4 +654,17 @@ export const SAGE_DESKTOP_OVERHAUL_CSS: string = `
 .sage-desktop .context-ring .fill { stroke: var(--sage-action); }
 .sage-desktop .context-ring[data-tone="warning"] .fill { stroke: var(--sage-warning); }
 .sage-desktop .context-ring[data-tone="danger"] .fill { stroke: var(--sage-danger); }
+
+/* A1 会话过程装配：工具结果按类分组——会话尾卡为默认折叠的 disclosure，
+   右栏「进度」轨迹视图为同节点集的扁平展开。行沿用 .tool-result-row，组内改为发丝线分隔。 */
+.sage-desktop .tool-results-section details.process-group { border: 1px solid var(--sage-border-tertiary); border-radius: 10px; background: var(--sage-raised); }
+.sage-desktop .process-group-summary { display: flex; align-items: center; gap: 8px; padding: 10px 14px; font-size: 13px; font-weight: 600; color: var(--sage-ink); cursor: pointer; }
+.sage-desktop .process-group-summary:hover { color: var(--sage-ink); }
+.sage-desktop .tool-results-section .process-group-list, .sage-desktop .process-trajectory .process-group-list { list-style: none; margin: 0; padding: 0 14px 12px; display: flex; flex-direction: column; gap: 0; }
+.sage-desktop .process-trajectory .process-group-list { padding: 0; }
+.sage-desktop .process-group-list li.tool-result-row, .sage-desktop .process-trajectory li.tool-result-row { display: flex; flex-direction: column; align-items: stretch; gap: 8px; padding: 10px 0; border-top: 1px solid var(--sage-divider-hairline); background: transparent; }
+.sage-desktop .process-group-list li.tool-result-row:first-child, .sage-desktop .process-trajectory li.tool-result-row:first-child { border-top: 0; }
+.sage-desktop .tool-results-section .process-group-list li.tool-result-row { border: 0; border-top: 1px solid var(--sage-divider-hairline); border-radius: 0; }
+.sage-desktop .process-trajectory { display: flex; flex-direction: column; gap: 14px; margin: 4px 0 10px; }
+.sage-desktop .process-group-label { display: flex; align-items: center; gap: 6px; margin: 0 0 4px; font-size: 12px; font-weight: 600; color: var(--sage-muted); }
 `

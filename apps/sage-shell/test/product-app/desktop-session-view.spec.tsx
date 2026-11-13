@@ -280,6 +280,26 @@ describe('desktop session reads source projections instead of prototype observat
     expect(results?.textContent).toContain('退出码：0')
   })
 
+  it('folds tool results into class groups in the tail and renders the same nodes flat in the 进度 trajectory (A1)', () => {
+    const node = renderSession({
+      execution: 'idle',
+      toolResults: { state: 'read', results: [
+        { resultId: 'r1', tool: 'bash', title: 'bash', at: '', state: 'read', fields: [{ kind: 'key-values', entries: [{ name: '退出码', value: '0' }] }] },
+        { resultId: 'r2', tool: 'web_search', title: 'web_search', at: '', state: 'read', fields: [{ kind: 'text', text: 'hit' }] },
+      ] },
+    })
+    // Conversation tail: one collapsed disclosure per class.
+    const groups = node.querySelectorAll('.conversation-tail details.process-group')
+    expect(groups).toHaveLength(2)
+    expect(groups[0]?.hasAttribute('open')).toBe(false)
+    // 进度 tab: the same folded nodes rendered flat — the trajectory view.
+    const trajectory = node.querySelector('.rail-thread .process-trajectory')
+    expect(trajectory).not.toBeNull()
+    expect(trajectory?.querySelectorAll('li.tool-result-row')).toHaveLength(2)
+    expect(trajectory?.textContent).toContain('命令 · 1')
+    expect(trajectory?.textContent).toContain('检索 · 1')
+  })
+
   it('keeps side chats, the integrated terminal and the archive in the right rail, not the conversation column (ADR-0458 / F-024)', () => {
     const node = renderSession({
       execution: 'idle',
@@ -380,14 +400,19 @@ describe('desktop session reads source projections instead of prototype observat
           fields: [{ kind: 'text', text: 'OK' }] },
       ] },
     })
-    const raws = node.querySelectorAll('details.tool-result-raw')
+    // A1 dual view renders the same nodes twice — tail groups + rail trajectory — so the
+    // raw-output disclosure counts are scoped to the conversation tail.
+    const tail = node.querySelector('.conversation-tail')
+    const raws = tail?.querySelectorAll('details.tool-result-raw')
     expect(raws).toHaveLength(1)
-    expect(raws[0]?.querySelector('summary')?.textContent).toBe('原始输出 · 5 行')
-    expect(raws[0]?.querySelector('pre.tool-result-text')?.textContent).toContain('drwxr-xr-x')
-    const pres = node.querySelectorAll('pre.tool-result-text')
+    expect(raws?.[0]?.querySelector('summary')?.textContent).toBe('原始输出 · 5 行')
+    expect(raws?.[0]?.querySelector('pre.tool-result-text')?.textContent).toContain('drwxr-xr-x')
+    const pres = tail?.querySelectorAll('pre.tool-result-text')
     expect(pres).toHaveLength(2)
-    expect(pres[1]?.textContent).toBe('OK')
-    expect(pres[1]?.closest('details')).toBeNull()
+    expect(pres?.[1]?.textContent).toBe('OK')
+    // A1: the item sits inside its class disclosure, but short text is still not wrapped
+    // in its own raw-output details — that F-019 contract is unchanged.
+    expect(pres?.[1]?.closest('details.tool-result-raw')).toBeNull()
   })
 
   it('keeps the service-scheduled retry delay exact (500ms is 0.5s, never rounded) (ADR-0313 review)', () => {

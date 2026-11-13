@@ -352,8 +352,9 @@ export function ControlItemList({ label, items, onEdit, onRemove }: {
 
 /** ADR-0314 (M05): the typed tool results (Ticket 033 kernel) — text / key-values / table / link /
  *  image fields render through owned shapes only; an unsupported declared type and a refused field
- *  are named, never approximated. Images open through the existing artifact action. */
-function ToolResultFieldView({ field, onArtifactOpen, onOpenExternal, onSuggest }: {
+ *  are named, never approximated. Images open through the existing artifact action.
+ *  Exported for the A1 process assembly (session-process.tsx) — one field renderer, two views. */
+export function ToolResultFieldView({ field, onArtifactOpen, onOpenExternal, onSuggest }: {
   readonly field: DesktopToolResultField
   readonly onArtifactOpen?: (artifactId: string) => void
   readonly onOpenExternal?: (url: string) => void

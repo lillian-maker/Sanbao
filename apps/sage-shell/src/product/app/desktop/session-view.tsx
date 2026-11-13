@@ -1,7 +1,8 @@
 import { ArtifactRail, LiveProcessRow, TurnProcessFooter } from './session-artifact-rail.js'
 import { distanceFromTranscriptEnd, followDecision, followTargetScrollTop, isAnchoredToEnd, isExplicitSend } from './session-scroll.js'
 export { TurnProcessFooter }
-import { ApprovalsSection, ClarificationsSection, ControlItemList, ModelQueueCard, ToolResultsSection } from './session-control-sections.js'
+import { ApprovalsSection, ClarificationsSection, ControlItemList, ModelQueueCard } from './session-control-sections.js'
+import { ProcessResults, ProcessTrajectory } from './session-process.js'
 import { DeliveryAcceptanceCard } from './delivery-acceptance-card.js'
 import { ReviewReportsSection } from './review-reports-section.js'
 import { SessionForkMenuItem } from './session-fork-menu-item.js'
@@ -652,7 +653,7 @@ export function DesktopSessionView({
           ? <ApprovalsSection approvals={approvals} />
           : null}
         {toolResults !== null
-          ? <ToolResultsSection toolResults={toolResults} {...(onArtifactOpen === undefined ? {} : { onArtifactOpen })} {...(onOpenExternal === undefined ? {} : { onOpenExternal })} {...(onSuggest === undefined ? {} : { onSuggest })} />
+          ? <ProcessResults toolResults={toolResults} live={execution === 'executing'} {...(onArtifactOpen === undefined ? {} : { onArtifactOpen })} {...(onOpenExternal === undefined ? {} : { onOpenExternal })} {...(onSuggest === undefined ? {} : { onSuggest })} />
           : null}
         <ReviewReportsSection {...(matterRef === undefined ? {} : { matterRef })} {...(reviews === undefined ? {} : { reviews })} {...(onReviewsChanged === undefined ? {} : { onChanged: onReviewsChanged })} />
         <ControlItemList label="待继续输入"
@@ -717,6 +718,7 @@ export function DesktopSessionView({
           materialsContent={<MaterialsSection {...(attachments === undefined ? {} : { attachments })} />}
           {...(attachments !== undefined && attachments.state === 'read' ? { materialsCount: attachments.items.length } : {})}
           {...(participants === undefined ? {} : { participants })}
+          {...(toolResults === null ? {} : { trajectory: <ProcessTrajectory toolResults={toolResults} {...(onArtifactOpen === undefined ? {} : { onArtifactOpen })} {...(onOpenExternal === undefined ? {} : { onOpenExternal })} {...(onSuggest === undefined ? {} : { onSuggest })} /> })}
           threadSections={[
             ...(sideChats !== null
               ? [{ id: 'sidechats', label: `侧聊${sideChats.state === 'read' && sideChats.items.length > 0 ? ` ${String(sideChats.items.length)}` : ''}`, content: <SideChatsSection sideChats={sideChats} {...(matterRef === undefined ? {} : { matterRef })} {...(onSideChatChanged === undefined ? {} : { onChanged: onSideChatChanged })} /> }]
