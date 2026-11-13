@@ -23,30 +23,38 @@
 - `pnpm run gate` / `pnpm run gate:full`：Sage BASE。固定 allowlist 覆盖 runner 自检、Node 解释器、pin、Sage Shell `typecheck → build → test`、三类 Sage 边界、81-route authority、Sanbao 206 逐行矩阵、动态仓根与 packaging 路径卫生、候选资产一致性、gitignore、ADR、文档链接、服务消费对账、expert registry/bundles 与 Figma 壳层对齐。它不运行 live profile、旧插件、JEV、历史 UI、真实签名/DMG、object store 或 `repo-attest`。
 - `pnpm run gate:list` 列出真实射程；JSON 报告携带 `scope`（恒为 `sage`）。
 
-下表是注册表中的契约说明；以 `pnpm run gate:list` 为准：
+下表按契约面归并说明；逐项明细与分母以 `pnpm run gate:list` 为准，`-selftest` 配对项不重复列表：
 
-| 校验项 | 阻塞 | 依据 |
+| 契约面 | 阻塞 | 依据 |
 | --- | --- | --- |
-| `package-identity` | 是 | 每个受管 `package.json` 必含 `luteOrigin` / `luteOwner` / `lutePublish`（ADR-0012） |
 | `pin-consistency` | 是 | `vendor/dsh-desktop.pin` 的 `harness-submodule` 必须等于子模块实际 HEAD（ADR-0008） |
-| `sage-shell-pin` | 是 | 产品壳（`apps/sage-shell/`）的版本与治理事实：壳 devDeps 与 seed deps 两侧的 `@deepseek-ai/*` 都必须非空、精确、同名包同版本；Electron pin、帧协议、治理字段和测试 fixture 必须保持可核验（[ADR-0139](adr/ADR-0139.md)） |
+| `sage-shell-pin` | 是 | 产品壳版本与治理事实：壳 devDeps 与 seed deps 两侧 `@deepseek-ai/*` 精确同版；Electron pin、帧协议、治理字段与测试 fixture 可核验（[ADR-0139](adr/ADR-0139.md)） |
+| `sage-shell-quality` | 是 | Sage Shell `typecheck → build → test` 全链路，未遍历 legacy packages |
 | `sage-product-boundary` | 是 | Sage renderer 只消费固定 `/.sage/*` 合同；Capability Adapter 是唯一允许访问 host connection 的产品接缝（[ADR-0159](adr/ADR-0159.md)） |
-| `sage-data-isolation` | 是 | Sage 资料根、Electron 数据目录、host `DSH_HOME` 与 active profile generation 必须与旧 DSH 数据隔离，真实旧资料不得被原地改写（[ADR-0159](adr/ADR-0159.md)） |
-| `sage-route-authority` | 是 | 81 条 `/.sage/*` route 与 checked-in authority matrix 对钉；method/classification/provider/准入 source fact 和 mutation 负控共同防止 read/effect 或 local-system route 协调漂移（[ADR-0270](adr/ADR-0270.md)） |
+| `sage-data-isolation` | 是 | Sage 资料根、Electron 数据目录、host `DSH_HOME` 与 active profile generation 必须与旧 DSH 数据隔离（[ADR-0159](adr/ADR-0159.md)） |
+| `sage-appservice-import-firewall` | 是 | Application Service 编排面的导入防火墙 |
+| `sage-route-authority` | 是 | 81 条 `/.sage/*` route 与 checked-in authority matrix 对钉；method/classification/provider/准入 source fact 和 mutation 负控防止 read/effect 或 local-system route 协调漂移（[ADR-0270](adr/ADR-0270.md)） |
 | `sage-sanbao-state-matrix` | 是 | Sanbao pin 下 59 组/206 状态逐行校验 UI、Application Service、Host、Electron、视觉五维；Pages、prototype observation、fixture、ignored candidate 与 DMG 都不能把行伪升为 integrated（[ADR-0269](adr/ADR-0269.md)） |
+| `sage-progress-taxonomy` | 是 | 产品进度分类台账 `docs/specs/sage-product-progress-taxonomy.json` 逐行对钉 |
+| `sage-packaging-contracts` + `sage-packaging-contract-manifest` | 是 | `packaging-sage/` pure 层契约套件与 manifest 分层清单（platform/input/live 不进 quick gate） |
+| `sage-release-evidence` | 是 | Git 跟踪且与 index 一致的发布证据、三处记录摘要与提交祖先关系核对；不重新读取 DMG 字节，不证明公开发布资格 |
+| `sage-release-worktree-clean` | strict-only | 发布前工作树干净见证，仅 `--mode full --require-no-skip` 运行 |
+| `sage-idle-render` | strict-only | 空闲渲染探针，仅 full/strict 射程 |
+| `sage-profile-normalization` | 是 | profile 归一化契约 |
+| `sage-service-consumption` | 是 | host 服务消费登记与扫描对账 |
+| `sage-hook-order` | 是 | Electron 主进程 hook 顺序契约 |
+| `sage-policy-grant-reconcile` | 是 | 授权表 operation 与实现对账（表内 60 条） |
+| `sage-base-path-hygiene` | 是 | 动态仓根与 packaging 路径卫生 |
+| `sage-assets-generated` | 是 | 生成资产与源一致性 |
+| `sage-manual-storage-claims` | 是 | 用户手册 `[可用]` 的 `$SAGE_ROOT` 存储路径必须有 sage-shell 源码实现证据 |
+| `expert-registry-bundles` | 是 | 53 席专家注册表与核心技能包纯函数派生一致性校验及反向自测（[ADR-0431](adr/ADR-0431.md)） |
+| `figma-surface-alignment` | 是 | 壳层文件对照 Figma 契约：导航定序、禁止词、Page 联合与首页必备词 |
+| `node-interpreter` | 是 | 子进程一律走 `scripts/lib/real-node.mjs`，339 个开发脚本已扫 |
 | `gitignore-whitelist` | 是 | 白名单条目必须指向真实路径，禁止幽灵条目（ADR-0013） |
-| `adr-index` | 是 | ADR 编号连续、索引与文件一致（ADR-0015） |
-| `adr-note-links` | 是 | ADR 的「决策记录」链接可达，且 Note 正文回引该 ADR 编号（ADR-0015） |
-| `expert-registry-bundles` | 是 | 53 席专家注册表（12 处语义字段与源一致、MGT 12/12 `sourceRefs`、`display_*` 隔离、`source_snapshot`）与核心技能包纯函数派生（`supply ∩ RA = 251/251`、AGT 错配 0/299、悬空 0、MGT `coreSkills` 为空）一致性校验及反向自测（[ADR-0431](adr/ADR-0431.md)） |
-| `mutation-fixture-selftest` | 是 | mutation test 只在自有临时 `repo/home/profile/tmp` 内写入；prepare/commit、路径 containment 与 cleanup ownership 必须通过反向自测（[ADR-0097](adr/ADR-0097.md)） |
-| `settings-shell-criteria-selftest` | 是 | Settings AX 只用 188px nav 与 28×28px close 独立校准；目标按钮不得参与 scale。合法 zoom、目标尺寸、锚冲突/缺失、错窗、权限和 timeout 由纯函数与 mutation 负控验证（[ADR-0098](adr/ADR-0098.md)） |
-| `exemptions-frozen` | 是 | 豁免条目只减不增、期限不延后、到期即失败（ADR-0014） |
-| `profile-files-sync` | 是 | profile 副本必须与包 `package.json` 的 `files` 清单一致：清单声明但源码无（陈旧清单）、源码有而副本缺（真缺件）都失败。盯 `node_modules`（真实装载点）；`vendor` 侧由既有 `profile-metadata-sync` 负责（见 `docs/notes/implemented/contract/2026-09-11-preset-lint-and-profile-files-sync.md`）。
-**期望集**（分母）由 `gates/profile-coverage.mjs` 从「这份 profile 声明了什么」按**完整相对路径**推出，不是由「目标里恰好有什么」推出：坏 JSON 直接判红、期望集里的包在目标缺失判红、只允许「profile 根整体不存在」一种 skip（[ADR-0102](adr/ADR-0102.md)）。`profile-metadata-sync` / `profile-files-sync` / `profile-bundle-sync` 三面共用同一个期望集、各自结账 |
-| `plugin-entry-contract` | 是 | 带 `dsh.bundle.patch` 的候选包：入口**按清单解析**（`exports['.']` 条件目标 → `main`）并跟随 `export * from` 转出口；候选分 `plugin-apply` / `plugin-service` / `library` / `unresolved` **四态且四态都进分母**，后两种判红。`apply` 型核对 inject 名单与**未加 `try` 防护**的 `ctx.<服务>` 属性访问；Service 型核对 `inject` 是否为 `static` 字段（[ADR-0102](adr/ADR-0102.md)，总账 P-02）。`plugin-entry-contract-selftest` 是它的反向自测 |
-| `changed-packages` | 是 | 本次改动涉及的受管包必须已有 `typecheck` 与 `test`（ADR-0014）。射程 = `merge-base(HEAD, 基线)..HEAD` 与 staged / unstaged / untracked 求并集，rename 同时映射旧、新路径；基线按「CI 事件 SHA（`DSH_GATE_BASE_SHA`，须可达且确为 merge-base）→ 分支 upstream → `origin/main`」解析，**不含本地 `main`**（与 HEAD 常是同一对象，落回它就是自比较）；基线不可解析一律判红。根治理文件变更按已登记规则归类，工作区级的把射程扩到全部包（[ADR-0102](adr/ADR-0102.md)，总账 P-02） |
-| `package-files-coverage` | 是 | **交付清单侧**（与上面两项的**装载点侧**互补，不是同一个判据）：包里运行时模块图上的每个文件都必须在 `files` 射程内。`pnpm` 对 `file:` 依赖按 `files` 物化，所以缺件命中的是**全新安装**而不只是发布面，而全新安装没有同步步骤可补救（[ADR-0101](adr/ADR-0101.md)，总账 P-24）。判定器与真实 `npm pack` 对全部受管包逐文件校准；`package-files-coverage-selftest` 是它的反向自测 |
-| `skill-lines` | 是 | 三条技能线（出海 / AI全栈 / 通用）各自的验证器必须判绿。此前 `verify_static.mjs` 只写在 SOP §4 与 `pipeline.sh` 里、**不在 `pnpm run gate` 射程内**——规则只活在文档与人的自觉里（[ADR-0085](adr/ADR-0085.md)，总账 P-20）。本项与 `skill-runtime-preconditions` 是「装得上 / 跑得起来 / **挂得上**」三个不同问题各自的调用点；环境不在本机时跳过并写明（P-21） |
+| `adr-index` / `adr-note-links` / `adr-agent-records` | 是 | ADR 编号连续、索引一致、决策块可机读（ADR-0015） |
+| `docs-link-integrity` / `loop-command-paths` | 是 | 文档相对链接可达；文档中命令路径必须对应真实脚本 |
+| `pitfalls-playbook` | 是 | 复发故障总账结构与机制真实性（每条必须点名真实 `gate:`/`script:`） |
+| `gate-result-selftest` / `sage-gate-scope-selftest` 等基础设施自检 | 是 | runner 自检、scope allowlist、CI workflow、probe 边界等仪器自身的反向验证 |
 
 退出码：`0` 当前 scope 全部通过 · `1` 当前 scope 存在失败校验 · `2` 用法错误。`--list` 只输出当前 scope 的校验项名称。
 跳过（skip）是**第三态**：日常模式下不改变退出码，但汇总行会独立成句地点名「未核对 N 项（不是通过）」；
