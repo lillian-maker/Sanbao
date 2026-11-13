@@ -11,7 +11,7 @@
   "candidate": {
     "path": "packaging-sage/release/Sage-0.1.5-internal-arm64.dmg",
     "sha256": "8ff9dbb2f55859e88a17f0a630b352ca6c6c394d0db20654e3db2d933323d34c",
-    "sourceCommit": "226e47efb64dd9e32c57584009c5bc2c3b32cc88",
+    "sourceCommit": "27479d4ffc926d05ee73eab4d31d3de1847db154",
     "product": {
       "name": "Sage",
       "bundleId": "com.lute.sage",

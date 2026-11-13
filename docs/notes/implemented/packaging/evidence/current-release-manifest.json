@@ -12,7 +12,7 @@
     "sha256": "8ff9dbb2f55859e88a17f0a630b352ca6c6c394d0db20654e3db2d933323d34c"
   },
   "source": {
-    "commit": "226e47efb64dd9e32c57584009c5bc2c3b32cc88",
+    "commit": "27479d4ffc926d05ee73eab4d31d3de1847db154",
     "relevantTrackedWorktreeClean": true
   },
   "product": {
@@ -107,12 +107,12 @@
     {
       "path": "docs/notes/implemented/packaging/evidence/8ff9dbb2f55859e88a17f0a630b352ca6c6c394d0db20654e3db2d933323d34c-9ae888b2638d8fb2/sage-build.json",
       "bytes": 342,
-      "sha256": "04aa32efbecd0b460f057d74fcec3c091a370d27f9df0db02db09a64d8477661"
+      "sha256": "a63a61313f2f09c996980de8da28206ae0d970bd960c9edb1d7455ca88e59874"
     },
     {
       "path": "docs/notes/implemented/packaging/evidence/8ff9dbb2f55859e88a17f0a630b352ca6c6c394d0db20654e3db2d933323d34c-9ae888b2638d8fb2/acceptance-result.json",
       "bytes": 3104,
-      "sha256": "a497181ab1a3036d79d2dfcebe270ebab9eeb728dc03a8ba44fe54da3a7affb9"
+      "sha256": "788bb488778cdba805daddfb8dd2e33be057677ee0fa877b4d83d35957231eb2"
     }
   ]
 }
