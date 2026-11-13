@@ -293,7 +293,7 @@ export function validateExpertRegistry(registry, options = {}) {
   }
 
   // 2. Check all 50 AGT semantic fields against in-repo role-records.json snapshot
-  const roleRecordsPath = options.roleRecordsPath ?? join(repoRoot, 'packages/capabilities/dsh-overseas-skills/manifest/role-records.json')
+  const roleRecordsPath = options.roleRecordsPath ?? join(repoRoot, 'assets/experts/role-records.json')
   if (existsSync(roleRecordsPath)) {
     const roleRecords = JSON.parse(readFileSync(roleRecordsPath, 'utf8')).roles ?? {}
     for (const [rid, r] of Object.entries(roleRecords)) {

@@ -128,21 +128,21 @@ export function checkExpertRegistryAndBundles(options = {}) {
   const assetsRoot = options.assetsRoot ?? join(repoRoot, 'assets/experts')
   const projectionPath =
     options.projectionPath ?? join(repoRoot, 'apps/sage-shell/src/product/expert-registry.generated.ts')
-  const skillMapPath = options.skillMapPath ?? join(repoRoot, 'scripts/role-presets/skill-map.json')
+  const skillMapPath = options.skillMapPath ?? join(repoRoot, 'assets/experts/skill-map.json')
   const roleAssignmentsPath =
     options.roleAssignmentsPath ??
-    join(repoRoot, 'packages/capabilities/dsh-overseas-skills/manifest/role-assignments.json')
+    join(repoRoot, 'assets/experts/role-assignments.json')
   const bundleOutPath =
     options.bundleOutPath ?? join(repoRoot, 'apps/sage-shell/src/product/app/desktop/expert-skill-bundles.ts')
   const titlesOutPath =
     options.titlesOutPath ?? join(repoRoot, 'apps/sage-shell/src/product/app/desktop/skill-display-titles.ts')
   const pilotSkillsDir =
-    options.pilotSkillsDir ?? join(repoRoot, 'packages/capabilities/dsh-overseas-skills/pilot-skills')
+    options.pilotSkillsDir ?? join(repoRoot, 'assets/experts/pilot-skills')
   const pilotConfigDir = options.pilotConfigDir ?? join(repoRoot, 'assets/experts/pilot')
   const noticePath =
-    options.noticePath ?? join(repoRoot, 'packages/capabilities/dsh-paper2skills/NOTICE-paper-to-skills.md')
+    options.noticePath ?? join(repoRoot, 'assets/experts/NOTICE-paper-to-skills.md')
   const overridesPath =
-    options.overridesPath ?? join(repoRoot, 'scripts/role-presets/skill-map.overrides.json')
+    options.overridesPath ?? join(repoRoot, 'assets/experts/skill-map.overrides.json')
 
   const violations = []
 

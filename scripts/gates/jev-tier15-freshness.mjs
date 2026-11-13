@@ -41,7 +41,7 @@ import { MODEL_VERSION, fingerprintPayload } from '../jev/questions.mjs'
 /** 待审语料（T3 拍板：只评仓内 git 跟踪 corpus）。 */
 export const DEFAULT_CORPUS_PATH = join(
   dirname(fileURLToPath(import.meta.url)),
-  '../../packages/capabilities/dsh-overseas-skills/manifest/skill-evidence-corpus.json',
+  '../../assets/experts/skill-evidence-corpus.json',
 )
 /** 基线样本集（state 构成随样本进指纹）。 */
 export const DEFAULT_SAMPLES_PATH = join(

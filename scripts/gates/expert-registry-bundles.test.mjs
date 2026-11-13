@@ -50,9 +50,9 @@ test('CR-SB-004: rejects display_* leakage into persona or renderer generated mo
 })
 
 test('CR-SB-003: rejects missing supply in role-assignments, stale source=skill-map mount, and non-empty MGT mounts', () => {
-  const skillMap = JSON.parse(readFileSync(join(repoRoot, 'scripts/role-presets/skill-map.json'), 'utf8'))
+  const skillMap = JSON.parse(readFileSync(join(repoRoot, 'assets/experts/skill-map.json'), 'utf8'))
   const ra = JSON.parse(
-    readFileSync(join(repoRoot, 'packages/capabilities/dsh-overseas-skills/manifest/role-assignments.json'), 'utf8'),
+    readFileSync(join(repoRoot, 'assets/experts/role-assignments.json'), 'utf8'),
   )
   delete ra.skills['ab-test-setup']
   ra.skills['1688-sourcing'].roles.push({
@@ -89,9 +89,9 @@ test('CR-SB-003: rejects hand-edited expert-skill-bundles.ts that diverges from 
 })
 
 test('Track B: AGT-005 conflict-of-interest-check add-on is mounted and bundled, and 5 pilot skills pass contract', () => {
-  const skillMap = JSON.parse(readFileSync(join(repoRoot, 'scripts/role-presets/skill-map.json'), 'utf8'))
+  const skillMap = JSON.parse(readFileSync(join(repoRoot, 'assets/experts/skill-map.json'), 'utf8'))
   const ra = JSON.parse(
-    readFileSync(join(repoRoot, 'packages/capabilities/dsh-overseas-skills/manifest/role-assignments.json'), 'utf8'),
+    readFileSync(join(repoRoot, 'assets/experts/role-assignments.json'), 'utf8'),
   )
   const mount = ra.skills['conflict-of-interest-check']?.roles?.find((r) => r.id === 'AGT-005')
   assert.equal(mount?.source, 'add-on')

@@ -43,7 +43,7 @@ const JEV_DIR = dirname(fileURLToPath(import.meta.url))
 /** 唯一发网的模块；结构探针读它的源码判「有没有文件读取面」。 */
 export const CLIENT_SOURCE_PATH = join(JEV_DIR, '..', 'jev', 'client.mjs')
 
-const CORPUS_TAIL = 'packages/capabilities/dsh-overseas-skills/manifest/skill-evidence-corpus.json'
+const CORPUS_TAIL = 'assets/experts/skill-evidence-corpus.json'
 
 /**
  * 临时夹具：三类来源各一份，全部落在 os.tmpdir() 下，调用方负责 `cleanup()`。
