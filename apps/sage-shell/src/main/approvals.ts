@@ -24,12 +24,16 @@
 import type {
   ApprovalAnswerOutcome,
   ApprovalCardView,
+  ApprovalGrantRevokeOutcome,
+  ApprovalGrantScope,
+  ApprovalGrantView,
   ApprovalLapsedView,
   ApprovalReceiptState,
   ApprovalReceiptView,
   ApprovalStatus,
   ApprovalWithdrawOutcome,
 } from '../appservice/contracts.js'
+import type { ApprovalGrantStore } from './approval-grants.js'
 import type { BridgeCaller } from './workspace-adoption.js'
 import { readSessionPages, type SessionPageChainEvent } from './session-page-chain.js'
 import { runWindows } from './session-run-window.js'
@@ -51,19 +55,42 @@ export interface ApprovalsDeps {
   /** Ticket 007's pause truth: while paused, an answer cannot be dispatched. */
   readonly pending?: { isPaused(matterRef: string): boolean }
   /** Reports each pending card the first read observes it. The relay pending list is the
-   *  authority, so this fires for real waits only; a throwing observer never breaks the read. */
+   *  authority, so this fires for real waits only; a throwing observer never breaks the read.
+   *  Fires AFTER `lastPending` updates so an observer may answer the same wait. */
   readonly onNewPending?: (event: {
     readonly matterRef: string
     readonly requestId: string
     readonly toolName: string
     readonly reason: string | null
   }) => void
+  /** B03: the device-local grant ledger — `read` lists the grants relevant to the matter,
+   *  `revokeGrant` retires one. Absent means the surface omits grants entirely. */
+  readonly grants?: ApprovalGrantStore
+  /** B03: resolves the matter's trusted default workspace root for grant filtering. */
+  readonly workspaceRootOf?: (matterRef: string) => string | undefined
+  /** B03: fired after an accepted `allowed-once` answer that carried grantScopes — the caller
+   *  verifies each scope's ref against the matter's own facts and registers the ledger
+   *  entries. A throwing observer never breaks the answer. */
+  readonly onGrantScopes?: (input: {
+    readonly scopes: readonly ApprovalGrantScope[]
+    readonly matterRef: string
+    readonly requestId: string
+    readonly toolName: string
+  }) => void
 }
 
 export interface ApprovalsStore {
   readonly read: (input: { readonly matterRef: string }) => Promise<ApprovalStatus>
-  readonly answer: (input: { readonly matterRef: string, readonly requestId: string, readonly outcome: 'allowed-once' | 'rejected' }) => Promise<ApprovalAnswerOutcome>
+  readonly answer: (input: {
+    readonly matterRef: string
+    readonly requestId: string
+    readonly outcome: 'allowed-once' | 'rejected'
+    readonly grantScopes?: readonly ApprovalGrantScope[]
+    /** Internal only — the route parser never carries it; `grant` marks a ledger auto-answer. */
+    readonly via?: 'user' | 'grant'
+  }) => Promise<ApprovalAnswerOutcome>
   readonly withdraw: (input: { readonly matterRef: string, readonly requestId: string }) => Promise<ApprovalWithdrawOutcome>
+  readonly revokeGrant: (input: { readonly matterRef: string, readonly grantId: string }) => ApprovalGrantRevokeOutcome
 }
 
 interface ReceiptRecord {
@@ -78,6 +105,8 @@ interface ReceiptRecord {
   state: ApprovalReceiptState
   readonly submittedAt: string
   code: string | null
+  /** B03: `grant` = a recorded grant auto-answered this wait; `user` = an explicit decision. */
+  via: 'user' | 'grant'
 }
 
 /** A live card plus its main-private run binding (never part of the public DTO). */
@@ -188,10 +217,28 @@ export function createApprovals(deps: ApprovalsDeps): ApprovalsStore {
     code: record.code,
     // Only an unknown/unconfirmed receipt offers verification — a settled one has its decision.
     verifyOnly: record.state === 'accepted' || record.state === 'unknown',
+    // The grant distinction is audit-relevant; plain user receipts keep the field absent so
+    // existing consumers see no shape change.
+    ...(record.via === 'grant' ? { via: 'grant' as const } : {}),
   })
+
+  /** B03: the live grants this matter's waits could be covered by — its own matter scope, its
+   *  trusted workspace root, and every connector grant (connector coverage is matter-blind).
+   *  An unavailable or unwired ledger omits the field entirely: "cannot read" never renders
+   *  as "no grants". */
+  const activeGrantsOf = (matterRef: string): readonly ApprovalGrantView[] | undefined => {
+    if (deps.grants === undefined) return undefined
+    const all = deps.grants.list()
+    if (all === null) return undefined
+    const workspaceRoot = deps.workspaceRootOf?.(matterRef)
+    return all.filter((grant) => grant.scope === 'connector'
+      || (grant.scope === 'matter' && grant.ref === matterRef)
+      || (grant.scope === 'workspace' && workspaceRoot !== undefined && grant.ref === workspaceRoot)).slice(0, 16)
+  }
 
   const emptyStatus = (state: ApprovalStatus['state'], code: string | null, matterRef: string, at: string | null): ApprovalStatus => {
     const internal = stateOf(matterRef)
+    const grants = activeGrantsOf(matterRef)
     return {
       state,
       pending: [],
@@ -199,6 +246,7 @@ export function createApprovals(deps: ApprovalsDeps): ApprovalsStore {
       receipts: internal.receipts.map(receiptViewOf),
       code,
       at,
+      ...(grants === undefined ? {} : { activeGrants: grants }),
     }
   }
 
@@ -271,13 +319,19 @@ export function createApprovals(deps: ApprovalsDeps): ApprovalsStore {
       while (state.lapsed.length > MAX_LAPSED) state.lapsed.shift()
       const seenPending = new Set(state.lastPending.map((card) => card.requestId))
       const settledIds = new Set(state.receipts.map((receipt) => receipt.requestId))
+      const arrivals: CardRecord[] = []
       for (const card of boundCards) {
         if (seenPending.has(card.requestId) || settledIds.has(card.requestId)) continue
+        arrivals.push(card)
+      }
+      // `lastPending` updates BEFORE observers fire: an auto-grant observer answers through
+      // `answer()`, which requires the card to already be pending.
+      state.lastPending = boundCards
+      for (const card of arrivals) {
         try {
           deps.onNewPending?.({ matterRef: input.matterRef, requestId: card.requestId, toolName: card.toolName, reason: card.reason })
         } catch { /* observers never break the read */ }
       }
-      state.lastPending = boundCards
 
       // Receipt settlement: evidence-first. The durable id pairing is only meaningful inside the
       // receipt's own run window — the relay id is a different domain from `approval/asked.id`.
@@ -312,6 +366,7 @@ export function createApprovals(deps: ApprovalsDeps): ApprovalsStore {
         }
       }
 
+      const grants = activeGrantsOf(input.matterRef)
       return {
         state: 'read',
         pending: boundCards.map(({ runSeq: _runSeq, ...card }) => card),
@@ -319,6 +374,7 @@ export function createApprovals(deps: ApprovalsDeps): ApprovalsStore {
         receipts: state.receipts.map(receiptViewOf),
         code: null,
         at: null,
+        ...(grants === undefined ? {} : { activeGrants: grants }),
       }
     },
 
@@ -366,9 +422,18 @@ export function createApprovals(deps: ApprovalsDeps): ApprovalsStore {
         state: accepted ? 'accepted' : 'unknown',
         submittedAt: deps.now(),
         code,
+        via: input.via ?? 'user',
       }
       state.receipts.push(record2)
       while (state.receipts.length > MAX_RECEIPTS) state.receipts.shift()
+      // B03: grants register only on an ACCEPTED allowed-once answer — an unconfirmed or
+      // rejected submission must never mint a standing authorization. `rejected` ignores
+      // scopes entirely: the two words are mutually exclusive.
+      if (accepted && input.outcome === 'allowed-once' && input.grantScopes !== undefined && input.grantScopes.length > 0) {
+        try {
+          deps.onGrantScopes?.({ scopes: input.grantScopes, matterRef: input.matterRef, requestId: input.requestId, toolName: card.toolName })
+        } catch { /* observers never break the answer */ }
+      }
       return { state: 'recorded', receipt: receiptViewOf(record2) }
     },
 
@@ -407,10 +472,19 @@ export function createApprovals(deps: ApprovalsDeps): ApprovalsStore {
         state: accepted ? 'accepted' : 'unknown',
         submittedAt: deps.now(),
         code,
+        via: 'user',
       }
       state.receipts.push(record3)
       while (state.receipts.length > MAX_RECEIPTS) state.receipts.shift()
       return { state: 'recorded', receipt: receiptViewOf(record3) }
+    },
+
+    revokeGrant(input) {
+      if (deps.grants === undefined) return { state: 'refused', code: 'approval-grants-unavailable' }
+      // The ledger is device-global; `matterRef` scopes the route's context, not the grant.
+      return deps.grants.revoke(input.grantId)
+        ? { state: 'recorded', grantId: input.grantId }
+        : { state: 'refused', code: 'approval-grant-not-found' }
     },
   }
 }

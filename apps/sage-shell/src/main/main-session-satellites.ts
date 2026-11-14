@@ -43,6 +43,17 @@ export interface SessionSatellitesDeps {
     readonly toolName: string
     readonly reason: string | null
   }) => void
+  /** B03: fired after an accepted allowed-once answer carrying grantScopes — index.ts verifies
+   *  each scope's ref and registers the device-local grant ledger. */
+  readonly onApprovalGrantScopes?: (input: {
+    readonly scopes: readonly import('../appservice/contracts.js').ApprovalGrantScope[]
+    readonly matterRef: string
+    readonly requestId: string
+    readonly toolName: string
+  }) => void
+  /** B03: the device-local grant ledger + the matter's workspace resolver. */
+  readonly approvalGrants?: import('./approval-grants.js').ApprovalGrantStore
+  readonly workspaceRootOf?: (matterRef: string) => string | undefined
 }
 
 export function createSessionSatellitesWiring(deps: SessionSatellitesDeps) {
@@ -88,6 +99,9 @@ export function createSessionSatellitesWiring(deps: SessionSatellitesDeps) {
     now: () => new Date().toISOString(),
     pending: pendingInputs,
     ...(deps.onApprovalPending === undefined ? {} : { onNewPending: deps.onApprovalPending }),
+    ...(deps.onApprovalGrantScopes === undefined ? {} : { onGrantScopes: deps.onApprovalGrantScopes }),
+    ...(deps.approvalGrants === undefined ? {} : { grants: deps.approvalGrants }),
+    ...(deps.workspaceRootOf === undefined ? {} : { workspaceRootOf: deps.workspaceRootOf }),
   })
   const modelQueue = createModelQueue({
     callBridge: (endpoint, payload) => host.bridgeCall(endpoint, payload),

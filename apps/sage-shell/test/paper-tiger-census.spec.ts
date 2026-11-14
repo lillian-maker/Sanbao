@@ -148,7 +148,9 @@ describe('AST paper-tiger census and four-stage closure guard (ADR-0429 D21)', (
 
   it('Wave 119 (AUD-20 Approval Button Hierarchy & AUD-21 Settings Keyword Search Index): verifies primary/danger approval buttons and PANE_KEYWORDS search', () => {
     const sessionViewSrc = (readFileSync(join(desktopDir, 'session-view.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'session-control-sections.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'session-artifact-rail.tsx'), 'utf8'))
-    expect(sessionViewSrc).toContain('className="primary-button" aria-label={`允许一次 ${card.toolName}`}')
+    // B03: the allow button's label is tier-dependent — '允许一次' by default, '允许并总是允许'
+    // once a grant scope is selected. The primary/danger hierarchy is unchanged.
+    expect(sessionViewSrc).toContain('className="primary-button" aria-label={`${draftOf(card.requestId).tier === \'once\' ? \'允许一次\' : \'允许并总是允许\'} ${card.toolName}`}')
     expect(sessionViewSrc).toContain('className="text-button danger-button" aria-label={`拒绝 ${card.toolName}`}')
 
     const settingsViewSrc = readFileSync(join(desktopDir, 'settings-view.tsx'), 'utf8')

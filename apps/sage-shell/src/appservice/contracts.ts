@@ -1154,18 +1154,22 @@ export type ArtifactDiff =
     readonly reason: 'artifact-unknown' | 'artifact-version-unknown' | 'artifact-versions-unavailable'
   }
 
-/** R14: one grant scope carried by an approval answer. `scope` names what the grant reaches,
- *  `allowedOnce` mirrors the one-shot decision, and `expiresAt` is null when it has no deadline. */
+/** B03: one grant scope carried by an approval answer. `scope` names what the grant reaches —
+ *  `matter` (this task), `workspace` (its trusted default workspace root), `connector` (the
+ *  `mcp__<id>__*` connector), `file` (kept in the vocabulary; the relay wait carries no file
+ *  reference, so no path registers or auto-answers on it). `allowedOnce` mirrors the one-shot
+ *  decision, and `expiresAt` is null when it has no deadline. `ref` is verified main-side
+ *  against the matter's own facts before a grant registers — a mismatched ref grants nothing. */
 export interface ApprovalGrantScope {
-  readonly scope: 'workspace' | 'file' | 'connector'
+  readonly scope: 'matter' | 'workspace' | 'file' | 'connector'
   readonly ref: string
   readonly allowedOnce: boolean
   readonly expiresAt: string | null
 }
 
-/** Ticket 041 / R14: the one approval answer request. `grantScopes` is protocol only in this
- *  batch — it is parsed onto the request and travels whole or not at all; no dispatch path
- *  reads it yet, so answering behaviour is unchanged. */
+/** Ticket 041 / R14 / B03: the one approval answer request. `grantScopes` travels whole or
+ *  not at all; accepted answers register the verifiable scopes into the device-local grant
+ *  ledger, which then auto-answers covered waits. */
 export interface ApprovalAnswerRequest {
   readonly matterRef: string
   readonly requestId: string
@@ -2402,6 +2406,26 @@ export interface ApprovalLapsedView extends ApprovalCardView {
 
 export type ApprovalReceiptState = 'accepted' | 'effective' | 'lapsed' | 'unknown'
 
+/** B03: one live approval grant as the revocation surface sees it. */
+export interface ApprovalGrantView {
+  readonly grantId: string
+  readonly scope: 'matter' | 'workspace' | 'connector'
+  readonly ref: string
+  readonly allowedOnce: boolean
+  readonly expiresAt: string | null
+  readonly createdAt: string
+}
+
+/** B03: revoke one grant by id — device-local ledger mutation, no session dispatch. */
+export interface ApprovalGrantRevokeRequest {
+  readonly matterRef: string
+  readonly grantId: string
+}
+
+export type ApprovalGrantRevokeOutcome =
+  | { readonly state: 'recorded', readonly grantId: string }
+  | { readonly state: 'refused', readonly code: string }
+
 export interface ApprovalReceiptView {
   readonly requestId: string
   readonly state: ApprovalReceiptState
@@ -2411,6 +2435,9 @@ export interface ApprovalReceiptView {
   readonly code: string | null
   /** true when the receipt offers verification instead of the decision buttons. */
   readonly verifyOnly: boolean
+  /** B03: `grant` means a recorded grant auto-answered this wait — the audit distinction
+   *  between the user clicking and a standing authorization covering it. */
+  readonly via?: 'user' | 'grant'
 }
 
 export interface ApprovalStatus {
@@ -2418,6 +2445,10 @@ export interface ApprovalStatus {
   readonly pending: readonly ApprovalCardView[]
   readonly lapsed: readonly ApprovalLapsedView[]
   readonly receipts: readonly ApprovalReceiptView[]
+  /** B03: live grants relevant to this matter (its own scope, its workspace, every connector).
+   *  Absent when the grant ledger is unwired; an unavailable ledger omits the field rather
+   *  than asserting "no grants". */
+  readonly activeGrants?: readonly ApprovalGrantView[]
   readonly code: string | null
   readonly at: string | null
 }
@@ -3285,6 +3316,9 @@ export interface ServiceProviders {
   readonly sessionApprovalAnswer: (request: ApprovalAnswerRequest) => Promise<Response>
   /** Ticket 041: withdraw one live approval wait (aborts the asker's own signal). */
   readonly sessionApprovalWithdraw: (request: { readonly matterRef: string, readonly requestId: string }) => Promise<Response>
+  /** B03: revoke one recorded approval grant — a device-local ledger write behind the
+   *  local-system admission family, not a session effect. */
+  readonly approvalGrantRevoke: (request: ApprovalGrantRevokeRequest) => Promise<Response>
   /** Ticket 032: the plan deliverable + its two-stage step dispatch. */
   readonly createPlan: (request: { readonly matterRef: string, readonly title: string, readonly steps: readonly string[] }) => Promise<Response>
   readonly acceptPlan: (request: { readonly planId: string }) => Promise<Response>

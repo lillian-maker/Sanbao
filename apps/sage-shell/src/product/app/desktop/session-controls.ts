@@ -1,5 +1,5 @@
 import { SAGE_REQUEST_TIMEOUT_MS, SAGE_STATIC_REFUSAL_CODES } from '../../contracts.js'
-import type { DesktopClarificationAnswer } from './session.js'
+import type { DesktopApprovalGrantScope, DesktopClarificationAnswer } from './session.js'
 
 /** ADR-0313: the session-control action posts — thin wrappers over the existing compliant
  *  routes (approval answer/withdraw, clarification answer, pending-input, queue-item). The approval routes are
@@ -8,6 +8,7 @@ import type { DesktopClarificationAnswer } from './session.js'
 const PATHS = {
   approvalAnswer: '/.sage/session/approval-answer',
   approvalWithdraw: '/.sage/session/approval-withdraw',
+  approvalGrantRevoke: '/.sage/approval-grants/revoke',
   clarificationAnswer: '/.sage/session/clarification-answer',
   pending: '/.sage/session/pending',
   queue: '/.sage/session/queue',
@@ -54,11 +55,14 @@ async function post(path: string, body: Record<string, unknown>): Promise<Sessio
   }
 }
 
-export const answerDesktopApproval = (matterRef: string, requestId: string, outcome: 'allowed-once' | 'rejected'): Promise<SessionControlResult> =>
-  post(PATHS.approvalAnswer, { matterRef, requestId, outcome })
+export const answerDesktopApproval = (matterRef: string, requestId: string, outcome: 'allowed-once' | 'rejected', grantScopes?: readonly DesktopApprovalGrantScope[]): Promise<SessionControlResult> =>
+  post(PATHS.approvalAnswer, { matterRef, requestId, outcome, ...(grantScopes === undefined ? {} : { grantScopes }) })
 
 export const withdrawDesktopApproval = (matterRef: string, requestId: string): Promise<SessionControlResult> =>
   post(PATHS.approvalWithdraw, { matterRef, requestId })
+
+export const revokeDesktopApprovalGrant = (matterRef: string, grantId: string): Promise<SessionControlResult> =>
+  post(PATHS.approvalGrantRevoke, { matterRef, grantId })
 
 export const answerDesktopClarification = (matterRef: string, requestId: string, answers: readonly DesktopClarificationAnswer[]): Promise<SessionControlResult> =>
   post(PATHS.clarificationAnswer, { matterRef, requestId, answers })

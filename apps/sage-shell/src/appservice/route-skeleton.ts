@@ -97,6 +97,7 @@ const SAGE_SESSION_PLAN_MODE_PATH = '/.sage/session/plan-mode'
 /** Ticket 041: the approval wait — answer one wait / withdraw one wait (two named writes). */
 const SAGE_SESSION_APPROVAL_ANSWER_PATH = '/.sage/session/approval-answer'
 const SAGE_SESSION_APPROVAL_WITHDRAW_PATH = '/.sage/session/approval-withdraw'
+const SAGE_APPROVAL_GRANTS_REVOKE_PATH = '/.sage/approval-grants/revoke'
 /** Ticket 043: one bounded terminal scrollback page (read-only observation). */
 const SAGE_SESSION_TERMINAL_READ_PATH = '/.sage/session/terminal-read'
 /** Ticket 048: the feedback entry — submit (text + structured diagnostics) / verify one receipt. */
@@ -806,6 +807,19 @@ export async function handleSageServiceRequest(request: Request, deps: ServiceDe
       return serviceJson({ code: 'invalid-session-request', stage: 'intent', retryable: false, correlation: deps.callerBinding.correlation }, 400)
     }
     return deps.providers.sessionApprovalWithdraw(parsedWithdraw)
+  }
+
+  if (url.pathname === SAGE_APPROVAL_GRANTS_REVOKE_PATH) {
+    if (request.method !== 'POST') return transportDenial(405, { allow: 'POST' })
+    const contentType = request.headers.get('content-type')?.split(';', 1)[0]?.trim().toLowerCase()
+    if (contentType !== 'application/json') return transportDenial(415)
+    const body = await readActionBodyWithinLimit(request)
+    if (body === undefined) return transportDenial(413)
+    const parsedRevoke = parseApprovalGrantRevokeRequest(body)
+    if (parsedRevoke === undefined) {
+      return serviceJson({ code: 'invalid-session-request', stage: 'intent', retryable: false, correlation: deps.callerBinding.correlation }, 400)
+    }
+    return deps.providers.approvalGrantRevoke(parsedRevoke)
   }
 
   if (url.pathname === SAGE_SESSION_PLAN_MODE_PATH) {
@@ -1967,7 +1981,7 @@ function parseApprovalGrantScope(value: unknown): ApprovalGrantScope | undefined
   const record = value as Record<string, unknown>
   if (Object.keys(record).length !== 4
     || !Object.keys(record).every((key) => ['scope', 'ref', 'allowedOnce', 'expiresAt'].includes(key))) return undefined
-  if (record.scope !== 'workspace' && record.scope !== 'file' && record.scope !== 'connector') return undefined
+  if (record.scope !== 'matter' && record.scope !== 'workspace' && record.scope !== 'file' && record.scope !== 'connector') return undefined
   if (typeof record.ref !== 'string' || record.ref.trim() === '' || record.ref.length > 512) return undefined
   if (typeof record.allowedOnce !== 'boolean') return undefined
   const expiresAt = record.expiresAt
@@ -2020,6 +2034,19 @@ function parseApprovalWithdrawRequest(body: string): { readonly matterRef: strin
   if (typeof record.matterRef !== 'string' || record.matterRef.trim() === '' || record.matterRef.length > 256) return undefined
   if (typeof record.requestId !== 'string' || record.requestId.trim() === '' || record.requestId.length > 128) return undefined
   return { matterRef: record.matterRef, requestId: record.requestId }
+}
+
+/** `{matterRef, grantId}` — exactly the declared members (B03). */
+function parseApprovalGrantRevokeRequest(body: string): { readonly matterRef: string, readonly grantId: string } | undefined {
+  let value: unknown
+  try { value = JSON.parse(body) } catch { return undefined }
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return undefined
+  const record = value as Record<string, unknown>
+  const keys = Object.keys(record)
+  if (keys.length !== 2 || !keys.every((key) => ['matterRef', 'grantId'].includes(key))) return undefined
+  if (typeof record.matterRef !== 'string' || record.matterRef.trim() === '' || record.matterRef.length > 256) return undefined
+  if (typeof record.grantId !== 'string' || record.grantId.trim() === '' || record.grantId.length > 128) return undefined
+  return { matterRef: record.matterRef, grantId: record.grantId }
 }
 
 /** `{active}` — exactly the one declared member; the path IS the operation (039). */

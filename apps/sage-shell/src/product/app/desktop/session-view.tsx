@@ -11,7 +11,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { MarkdownText } from '../markdown.js'
 import type { DesktopArtifacts, DesktopReviews } from './client.js'
 import { Icon } from './icons.js'
-import type { DesktopApprovals, DesktopClarificationAnswer, DesktopClarifications, DesktopModelQueue, DesktopPendingItem, DesktopQueue, DesktopSideChats, DesktopTerminal, DesktopToolResults, DesktopTurnProcess } from './session.js'
+import type { DesktopApprovalGrantScope, DesktopApprovals, DesktopClarificationAnswer, DesktopClarifications, DesktopModelQueue, DesktopPendingItem, DesktopQueue, DesktopSideChats, DesktopTerminal, DesktopToolResults, DesktopTurnProcess } from './session.js'
 import type {
   DesktopAnchorLocateOutcome,
   DesktopAnchorOutcome,
@@ -75,8 +75,12 @@ export interface DesktopSessionViewProps {
   /** Figma review domain (S023): the state-poll review projection for this matter. */
   readonly reviews?: DesktopReviews
   readonly onReviewsChanged?: () => void
-  readonly onApprovalAnswer?: (requestId: string, outcome: 'allowed-once' | 'rejected') => Promise<SessionControlResult>
+  readonly onApprovalAnswer?: (requestId: string, outcome: 'allowed-once' | 'rejected', grantScopes?: readonly DesktopApprovalGrantScope[]) => Promise<SessionControlResult>
   readonly onApprovalWithdraw?: (requestId: string) => Promise<SessionControlResult>
+  /** B03: revoke one recorded approval grant. */
+  readonly onGrantRevoke?: (grantId: string) => Promise<SessionControlResult>
+  /** B03: the session's trusted default workspace root — the workspace grant's ref. */
+  readonly workspaceRoot?: string
   readonly onClarificationAnswer?: (requestId: string, answers: readonly DesktopClarificationAnswer[]) => Promise<SessionControlResult>
   readonly onPendingChange?: (action: { readonly kind: 'edit', readonly itemId: string, readonly text: string } | { readonly kind: 'remove', readonly itemId: string }) => Promise<SessionControlResult>
   readonly onQueueChange?: (action: { readonly kind: 'edit', readonly itemId: string, readonly text: string } | { readonly kind: 'remove', readonly itemId: string }) => Promise<SessionControlResult>
@@ -354,7 +358,7 @@ export function DesktopSessionView({
   turnProcess, artifacts, attachments, participants, workspace, onArtifactOpen, onArtifactRetry, onArtifactClose, onArtifactFullscreen, onArtifactWindow,
   approvals = null, clarifications = null, modelQueue = null, pending = [], queue = { state: 'read', occurrences: [], reason: null },
   terminal = null, toolResults = null, sideChats = null, matterRef, sessionId = null, onSideChatChanged, reviews, onReviewsChanged,
-  onApprovalAnswer, onApprovalWithdraw, onClarificationAnswer, onPendingChange, onQueueChange, onVerifyQueue, onTerminalRead,
+  onApprovalAnswer, onApprovalWithdraw, onGrantRevoke, workspaceRoot, onClarificationAnswer, onPendingChange, onQueueChange, onVerifyQueue, onTerminalRead,
   runs = null, selectedInputs = [], onReadRuns, onMoreRuns, onReadRunDetail,
   onSelectInput, onClearInput, onObserve, observeBusy, observeNote, onOpenExternal, onSuggest, onConfigureModels, onOpenOrchestration,
 }: DesktopSessionViewProps): ReactNode {
@@ -527,7 +531,10 @@ export function DesktopSessionView({
           {approvals !== null && (approvals.state === 'unavailable' || approvals.pending.length > 0)
             ? <ApprovalsSection approvals={approvals}
               {...(onApprovalAnswer === undefined ? {} : { onAnswer: onApprovalAnswer })}
-              {...(onApprovalWithdraw === undefined ? {} : { onWithdraw: onApprovalWithdraw })} />
+              {...(onApprovalWithdraw === undefined ? {} : { onWithdraw: onApprovalWithdraw })}
+              {...(onGrantRevoke === undefined ? {} : { onRevokeGrant: onGrantRevoke })}
+              {...(matterRef === undefined ? {} : { matterRef })}
+              {...(workspaceRoot === undefined ? {} : { workspaceRoot })} />
             : null}
           {clarifications !== null
             ? <ClarificationsSection clarifications={clarifications}
@@ -687,8 +694,11 @@ export function DesktopSessionView({
             : null}
         </div>
         <div className="conversation-tail">
-        {approvals !== null && approvals.state === 'read' && approvals.pending.length === 0 && ((approvals.lapsed?.length ?? 0) > 0 || (approvals.receipts?.length ?? 0) > 0 || (approvals.partialWarning ?? null) !== null)
-          ? <ApprovalsSection approvals={approvals} />
+        {approvals !== null && approvals.state === 'read' && approvals.pending.length === 0 && ((approvals.lapsed?.length ?? 0) > 0 || (approvals.receipts?.length ?? 0) > 0 || (approvals.activeGrants?.length ?? 0) > 0 || (approvals.partialWarning ?? null) !== null)
+          ? <ApprovalsSection approvals={approvals}
+            {...(onGrantRevoke === undefined ? {} : { onRevokeGrant: onGrantRevoke })}
+            {...(matterRef === undefined ? {} : { matterRef })}
+            {...(workspaceRoot === undefined ? {} : { workspaceRoot })} />
           : null}
         {toolResults !== null
           ? <ProcessResults toolResults={toolResults} live={execution === 'executing'} {...(turnProcess === undefined ? {} : { turnProcess })} {...(onArtifactOpen === undefined ? {} : { onArtifactOpen })} {...(onOpenExternal === undefined ? {} : { onOpenExternal })} {...(onSuggest === undefined ? {} : { onSuggest })} />

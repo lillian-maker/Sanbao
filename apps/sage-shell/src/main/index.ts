@@ -114,6 +114,7 @@ import { createArtifactVersions } from './artifact-versions.js'
 import { createDiagnosticBundle } from './diagnostics-bundle.js'
 import { createAutomationWiring } from './automation-scheduler.js'
 import { createNotificationRuntime } from './notification-runtime.js'
+import { createApprovalGrantHooks, createApprovalGrantStore } from './approval-grants.js'
 import { readCollaboration } from '../persistence/collaboration-store.js'
 
 const SCHEME = 'dsh-app'
@@ -564,6 +565,22 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     bindingsFile: join(paths.root, 'sessions', 'bindings.json'),
   })
   const commerceToolResultsByMatter = createCommerceToolResultsStore(join(paths.root, 'matters', 'commerce-tool-results.json'))
+  // B03: the device-local grant ledger — sealed, bounded, fail-closed (an unreadable ledger
+  // covers nothing and lists nothing rather than asserting "no grants").
+  const approvalGrants = createApprovalGrantStore({
+    file: join(paths.root, 'approvals', 'grants.v1'),
+    now: () => new Date().toISOString(),
+    nextId: () => randomUUID(),
+    randomKey: () => randomBytes(32),
+  })
+  // B03: coverage auto-answer + scope registration live next to the grant ledger; `approvals`
+  // binds after the satellites call returns, so the closures below only run post-wiring.
+  const approvalGrantHooks = createApprovalGrantHooks({
+    grants: approvalGrants,
+    workspaceRootOf: trustedDefaultWorkspaceRoot,
+    answer: (request) => approvals.answer(request),
+    deliver: (notice) => notificationDelivery.deliver(notice),
+  })
   const { inputSelections, sendWithSelections, planMode, approvals, modelQueue, terminal, feedback, searchWiring, sideChatWiring } = createSessionSatellitesWiring({
     paths,
     host,
@@ -575,10 +592,10 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     signedIn,
     scopedMatterRef,
     commerceToolResultsByMatter,
-    onApprovalPending: (event) => {
-      const reason = event.reason === null || event.reason === '' ? '' : ` — ${clipNoticeText(event.reason)}`
-      notificationDelivery.deliver({ category: 'needsAction', kind: 'task', title: '需要你批准', body: `${clipNoticeText(event.toolName)}${reason}` })
-    },
+    approvalGrants,
+    workspaceRootOf: trustedDefaultWorkspaceRoot,
+    onApprovalPending: approvalGrantHooks.onApprovalPending,
+    onApprovalGrantScopes: approvalGrantHooks.onApprovalGrantScopes,
   })
   const matterAdmin = createMatterAdmin({
     filePath: join(paths.root, 'matters', 'admin.json'),
@@ -792,8 +809,9 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     sessionPlanMode: () => planMode.read({ matterRef: scopedMatterRef() }),
     sessionPlanModeSwitch: (req: { readonly active: boolean }, admittedMatterRef?: string) => { const m = admittedMatterRef ?? selectedMatterRef(); return m === undefined ? Promise.resolve({ state: 'refused' as const, code: 'plan-mode-no-session' }) : planMode.switch({ matterRef: m, active: req.active }) },
     sessionApprovals: () => approvals.read({ matterRef: scopedMatterRef() }),
-    sessionApprovalAnswer: (request: { readonly matterRef: string, readonly requestId: string, readonly outcome: 'allowed-once' | 'rejected' }) => approvals.answer(request),
+    sessionApprovalAnswer: (request: { readonly matterRef: string, readonly requestId: string, readonly outcome: 'allowed-once' | 'rejected', readonly grantScopes?: readonly import('../appservice/contracts.js').ApprovalGrantScope[] }) => approvals.answer(request),
     sessionApprovalWithdraw: (request: { readonly matterRef: string, readonly requestId: string }) => approvals.withdraw(request),
+    approvalGrantRevoke: (request: { readonly matterRef: string, readonly grantId: string }) => approvals.revokeGrant(request),
     pendingUpdate: (
       request: { readonly action: 'edit', readonly itemId: string, readonly text: string } | { readonly action: 'remove', readonly itemId: string },
       matterRef: string,

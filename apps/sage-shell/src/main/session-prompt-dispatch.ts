@@ -23,7 +23,7 @@
 import type { ProtectedEffectAdmissionPorts } from '../appservice/protected-effect-admission.js'
 import { failAttempt } from '../domain/business-matter.js'
 import { encodeBusinessMatterEvents } from '../domain/business-matter-codec.js'
-import type { ApprovalAnswerOutcome, ApprovalWithdrawOutcome, QueueItemOutcome, SessionChannelStatus, SessionSendOutcome } from '../appservice/contracts.js'
+import type { ApprovalAnswerOutcome, ApprovalGrantScope, ApprovalWithdrawOutcome, QueueItemOutcome, SessionChannelStatus, SessionSendOutcome } from '../appservice/contracts.js'
 import { ACTION_AUTHORITY_TABLE } from './action-authority-table.js'
 import { PROVABLY_NOT_SENT_BRIDGE_CODES } from './session-channel.js'
 import type { SessionPromptAttemptStorePort } from './session-prompt-attempt-store.js'
@@ -75,6 +75,7 @@ export type ApprovalAnswerPort = (request: {
   readonly matterRef: string
   readonly requestId: string
   readonly outcome: 'allowed-once' | 'rejected'
+  readonly grantScopes?: readonly ApprovalGrantScope[]
 }) => Promise<ApprovalAnswerOutcome>
 
 export type ApprovalWithdrawPort = (request: {
@@ -126,6 +127,30 @@ export interface SessionPromptDispatchOptions extends SessionPromptReverifyReads
 /** The same upper bound every real text handler enforces (session-channel / pending-inputs).
  *  A longer text answers not-dispatched instead of letting a store silently truncate. */
 const MAX_TEXT = 16_384
+const MAX_GRANT_SCOPES = 16
+const GRANT_SCOPES = ['matter', 'workspace', 'file', 'connector'] as const
+
+/** B03: re-validate grant scopes at the dispatch boundary — the admission payload is
+ *  `Record<string, unknown>`, so the route parser's guarantees do not reach this far.
+ *  Undefined input stays undefined (no scopes); a present-but-malformed list refuses the
+ *  whole dispatch rather than silently dropping part of the user's decision. */
+function parseDispatchGrantScopes(value: unknown): readonly ApprovalGrantScope[] | undefined {
+  if (value === undefined) return undefined
+  if (!Array.isArray(value) || value.length > MAX_GRANT_SCOPES) return undefined
+  const scopes: ApprovalGrantScope[] = []
+  for (const entry of value) {
+    if (entry === null || typeof entry !== 'object' || Array.isArray(entry)) return undefined
+    const record = entry as Record<string, unknown>
+    if (Object.keys(record).length !== 4
+      || !Object.keys(record).every((key) => ['scope', 'ref', 'allowedOnce', 'expiresAt'].includes(key))) return undefined
+    if (typeof record.scope !== 'string' || !(GRANT_SCOPES as readonly string[]).includes(record.scope)) return undefined
+    if (typeof record.ref !== 'string' || record.ref.trim() === '' || record.ref.length > 512) return undefined
+    if (typeof record.allowedOnce !== 'boolean') return undefined
+    if (record.expiresAt !== null && (typeof record.expiresAt !== 'string' || record.expiresAt === '')) return undefined
+    scopes.push({ scope: record.scope as ApprovalGrantScope['scope'], ref: record.ref, allowedOnce: record.allowedOnce, expiresAt: record.expiresAt as string | null })
+  }
+  return scopes
+}
 
 function isRefString(value: unknown): value is string {
   return typeof value === 'string' && value.length > 0 && value.length <= 4096
@@ -135,7 +160,7 @@ function isRefString(value: unknown): value is string {
  *  facts or undefined: every undefined answer becomes not-dispatched at the call site. */
 type PreparedDispatch =
   | { readonly op: 'session.send', readonly text: string, readonly mode: 'queue' | 'steer' | undefined }
-  | { readonly op: 'session.approval.answer', readonly requestId: string, readonly outcome: 'allowed-once' | 'rejected' }
+  | { readonly op: 'session.approval.answer', readonly requestId: string, readonly outcome: 'allowed-once' | 'rejected', readonly grantScopes?: readonly ApprovalGrantScope[] }
   | { readonly op: 'session.approval.withdraw', readonly requestId: string }
   | { readonly op: 'session.pending.edit', readonly itemId: string, readonly text: string }
   | { readonly op: 'session.pending.remove', readonly itemId: string }
@@ -159,7 +184,9 @@ function prepareDispatch(
       if (!isRefString(requestId)) return undefined
       const outcome = payload.outcome
       if (outcome !== 'allowed-once' && outcome !== 'rejected') return undefined
-      return { op: 'session.approval.answer', requestId, outcome }
+      const grantScopes = parseDispatchGrantScopes(payload.grantScopes)
+      if (payload.grantScopes !== undefined && grantScopes === undefined) return undefined
+      return { op: 'session.approval.answer', requestId, outcome, ...(grantScopes === undefined ? {} : { grantScopes }) }
     }
     case 'session.approval.withdraw': {
       const requestId = payload.requestId
@@ -347,7 +374,12 @@ export function createSessionPromptDispatchPort(
       if (handler === undefined) return { state: 'not-dispatched' }
       let outcome: ApprovalAnswerOutcome
       try {
-        outcome = await handler({ matterRef: context.matterRef, requestId: prepared.requestId, outcome: prepared.outcome })
+        outcome = await handler({
+          matterRef: context.matterRef,
+          requestId: prepared.requestId,
+          outcome: prepared.outcome,
+          ...(prepared.grantScopes === undefined ? {} : { grantScopes: prepared.grantScopes }),
+        })
       } catch {
         return answerUnknownForRequest()
       }

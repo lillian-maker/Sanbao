@@ -1,5 +1,18 @@
 import { parseSessionEditRecord, type DesktopSessionEditRecord } from './session-edits.js'
 import type { DesktopMatterList } from './client.js'
+import { isRecord, reference } from './session-parse.js'
+import { parseApprovals } from './session-approvals.js'
+import type { DesktopApprovals } from './session-approvals.js'
+
+export { isRecord, reference } from './session-parse.js'
+export type {
+  DesktopApprovalCard,
+  DesktopApprovalGrant,
+  DesktopApprovalGrantScope,
+  DesktopApprovalLapsed,
+  DesktopApprovalReceipt,
+  DesktopApprovals,
+} from './session-approvals.js'
 
 export interface DesktopSessionContext {
   readonly matterRef: string
@@ -114,31 +127,6 @@ export interface DesktopTurnProcess {
   }[]
 }
 
-export interface DesktopApprovalCard {
-  readonly requestId: string
-  readonly toolName: string
-  readonly reason: string | null
-  readonly withdrawable: boolean
-}
-export interface DesktopApprovalLapsed extends DesktopApprovalCard {
-  readonly lapse: 'stopped' | 'gone'
-}
-export interface DesktopApprovalReceipt {
-  readonly requestId: string
-  readonly state: 'accepted' | 'effective' | 'lapsed' | 'unknown'
-  readonly outcome: 'allowed-once' | 'rejected' | 'withdrawn' | null
-  readonly submittedAt: string
-  readonly code: string | null
-  readonly verifyOnly: boolean
-}
-export interface DesktopApprovals {
-  readonly state: 'read' | 'no-session' | 'unavailable'
-  readonly pending: readonly DesktopApprovalCard[]
-  readonly lapsed?: readonly DesktopApprovalLapsed[]
-  readonly receipts?: readonly DesktopApprovalReceipt[]
-  readonly partialWarning?: string | null
-  readonly code: string | null
-}
 export interface DesktopClarificationQuestion {
   readonly questionId: string
   readonly question: string
@@ -303,14 +291,6 @@ export type DesktopAttemptStatus =
     }
   | { readonly kind: 'unavailable' }
 
-export function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
-}
-
-export function reference(value: unknown): value is string {
-  return typeof value === 'string' && value.trim().length > 0 && value.length <= 256
-}
-
 export function generation(value: unknown): value is number {
   return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0
 }
@@ -376,46 +356,6 @@ function parseContextUsage(input: unknown): { readonly pressureTokens: number | 
 
 // ADR-0313: display-only tolerant parses. Malformed pieces degrade to null/[]. These are facts
 // the panels render verbatim; no panel turns absence into a claim.
-
-function parseApprovals(input: unknown): DesktopApprovals | null {
-  if (!isRecord(input) || (input.state !== 'read' && input.state !== 'no-session' && input.state !== 'unavailable')) return null
-  if (!Array.isArray(input.pending)) return null
-  const pending: DesktopApprovalCard[] = []
-  for (const card of input.pending) {
-    if (!isRecord(card) || !reference(card.requestId) || !reference(card.toolName)
-      || (card.reason !== null && card.reason !== undefined && typeof card.reason !== 'string')
-      || typeof card.withdrawable !== 'boolean') return null
-    pending.push({
-      requestId: card.requestId, toolName: card.toolName,
-      reason: typeof card.reason === 'string' ? card.reason : null, withdrawable: card.withdrawable,
-    })
-  }
-  const lapsed: DesktopApprovalLapsed[] = []
-  const receipts: DesktopApprovalReceipt[] = []
-  const warnings: string[] = []
-  if (input.lapsed !== undefined) {
-    if (!Array.isArray(input.lapsed)) warnings.push('lapsed-malformed')
-    else for (const item of input.lapsed) {
-      if (!isRecord(item) || !reference(item.requestId) || !reference(item.toolName)
-        || (item.reason !== null && item.reason !== undefined && typeof item.reason !== 'string')
-        || typeof item.withdrawable !== 'boolean'
-        || (item.lapse !== 'stopped' && item.lapse !== 'gone')) warnings.push('lapsed-item-malformed')
-      else lapsed.push({ requestId: item.requestId, toolName: item.toolName, reason: typeof item.reason === 'string' ? item.reason : null, withdrawable: item.withdrawable, lapse: item.lapse })
-    }
-  }
-  if (input.receipts !== undefined) {
-    if (!Array.isArray(input.receipts)) warnings.push('receipts-malformed')
-    else for (const item of input.receipts) {
-      if (!isRecord(item) || !reference(item.requestId) || typeof item.submittedAt !== 'string'
-        || (item.state !== 'accepted' && item.state !== 'effective' && item.state !== 'lapsed' && item.state !== 'unknown')
-        || (item.outcome !== null && item.outcome !== undefined && item.outcome !== 'allowed-once' && item.outcome !== 'rejected' && item.outcome !== 'withdrawn')
-        || (item.code !== null && item.code !== undefined && typeof item.code !== 'string')
-        || typeof item.verifyOnly !== 'boolean') warnings.push('receipt-item-malformed')
-      else receipts.push({ requestId: item.requestId, state: item.state, outcome: typeof item.outcome === 'string' ? item.outcome : null, submittedAt: item.submittedAt, code: typeof item.code === 'string' ? item.code : null, verifyOnly: item.verifyOnly })
-    }
-  }
-  return { state: input.state, pending, lapsed, receipts, partialWarning: warnings.length > 0 ? warnings.join(',') : null, code: typeof input.code === 'string' ? input.code : null }
-}
 
 function parseClarificationCard(card: unknown): DesktopClarificationCard | null {
   if (!isRecord(card) || !reference(card.requestId) || typeof card.raisedAt !== 'string' || !Array.isArray(card.questions) || card.questions.length === 0) return null

@@ -42,7 +42,7 @@ import { OnboardingPage } from './onboarding-page.js'
 import { UsageBillingPage } from './usage-billing-page.js'
 import { DesktopSessionView } from './session-view.js'
 import { closeDesktopArtifact, openDesktopArtifact, retryDesktopArtifact, setDesktopArtifactFullscreen, setDesktopArtifactWindow } from './artifacts.js'
-import { answerDesktopApproval, answerDesktopClarification, editPendingInput, editQueueItem, removePendingInput, removeQueueItem, withdrawDesktopApproval, type SessionControlResult } from './session-controls.js'
+import { answerDesktopApproval, answerDesktopClarification, editPendingInput, editQueueItem, removePendingInput, removeQueueItem, revokeDesktopApprovalGrant, withdrawDesktopApproval, type SessionControlResult } from './session-controls.js'
 import { readDesktopTerminal } from './terminal.js'
 import { observeDesktopArtifacts, type DesktopObserveOutcome } from './run-log.js'
 import { openDesktopExternalLink } from './governance.js'
@@ -581,8 +581,10 @@ export function DesktopPage({
               onSideChatChanged={() => refreshNow()}
               {...(state.kind === 'read' && state.reviews !== undefined ? { reviews: state.reviews, onReviewsChanged: () => refreshNow() } : {})}
               {...(boundWorkspace.bound ? { workspace: { title: boundWorkspace.title, path: boundWorkspace.path } } : {})}
-              onApprovalAnswer={(requestId, outcome) => runSessionControl(() => answerDesktopApproval(session.context.matterRef, requestId, outcome))}
+              onApprovalAnswer={(requestId, outcome, grantScopes) => runSessionControl(() => answerDesktopApproval(session.context.matterRef, requestId, outcome, grantScopes))}
               onApprovalWithdraw={(requestId) => runSessionControl(() => withdrawDesktopApproval(session.context.matterRef, requestId))}
+              onGrantRevoke={(grantId) => runSessionControl(() => revokeDesktopApprovalGrant(session.context.matterRef, grantId))}
+              workspaceRoot={session.context.workspaceRoot}
               onClarificationAnswer={(requestId, answers: readonly DesktopClarificationAnswer[]) => runSessionControl(() => answerDesktopClarification(session.context.matterRef, requestId, answers))}
               onPendingChange={(action) => runSessionControl(() => action.kind === 'edit' ? editPendingInput(action.itemId, action.text) : removePendingInput(action.itemId))}
               onQueueChange={(action) => runSessionControl(() => action.kind === 'edit' ? editQueueItem(action.itemId, action.text) : removeQueueItem(action.itemId))}

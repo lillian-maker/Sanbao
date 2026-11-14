@@ -37,24 +37,24 @@ interface RouteAuthorityMatrix {
 const matrix = JSON.parse(readFileSync(new URL('../src/appservice/route-authority-matrix.json', import.meta.url), 'utf8')) as RouteAuthorityMatrix
 
 describe('route authority truth matrix', () => {
-  it('pins the full 81-path denominator (90 method records) and five policy classes', () => {
+  it('pins the full 82-path denominator (91 method records) and five policy classes', () => {
     expect(matrix.schemaVersion).toBe(1)
     expect(matrix.sourceCommit).toBe('eeff8967190815c7b5018f7d11b748818d487d37')
     expect(matrix.denominator).toEqual({
-      expected: 81,
+      expected: 82,
       sourcePath: 'apps/sage-shell/src/appservice/route-skeleton.ts',
       constantPattern: '^const SAGE_.*_PATH',
     })
-    // 81 unique paths, 90 method records: nine local-system routes each carry GET and POST
+    // 82 unique paths, 91 method records: nine local-system routes each carry GET and POST
     // (settings, experts, teams, memory, reviews, knowledge/graph, inbox/channels,
-    // inbox/messages, billing).
-    expect(matrix.routes).toHaveLength(90)
-    expect(new Set(matrix.routes.map((route) => route.path)).size).toBe(81)
-    expect(new Set(matrix.routes.map((route) => route.sourceConstant)).size).toBe(81)
+    // inbox/messages, billing); B03 adds the POST-only approval-grants/revoke.
+    expect(matrix.routes).toHaveLength(91)
+    expect(new Set(matrix.routes.map((route) => route.path)).size).toBe(82)
+    expect(new Set(matrix.routes.map((route) => route.sourceConstant)).size).toBe(82)
     expect(Object.fromEntries(['read-only', 'local-preference', 'local-system', 'protected-effect', 'unsupported'].map((classification) => [
       classification,
       matrix.routes.filter((route) => route.classification === classification).length,
-    ]))).toEqual({ 'read-only': 15, 'local-preference': 0, 'local-system': 30, 'protected-effect': 45, unsupported: 0 })
+    ]))).toEqual({ 'read-only': 15, 'local-preference': 0, 'local-system': 31, 'protected-effect': 45, unsupported: 0 })
   })
 
   it('records every authority dimension instead of treating route presence as authority', () => {

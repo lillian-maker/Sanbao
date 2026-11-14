@@ -161,6 +161,8 @@ describe('matter projection slot (WT-02D.1)', () => {
       // Composer drop/paste: renderer bytes adopt into run-local candidates (open/chunk/abort).
       'adoptAttachment',
       'adoptWorkspace',
+      // B03: the approval-grant revoke act over the device-local grant ledger.
+      'approvalGrantRevoke',
       'archiveMatter',
       // R13: the artifact version list and the two-version diff (both device-local reads).
       'artifactDiff',

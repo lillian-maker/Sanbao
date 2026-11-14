@@ -12,6 +12,8 @@ import { NOTIFICATION_CATEGORIES } from '../appservice/contracts.js'
 import type {
   AcceptanceDecideOutcome,
   AcceptanceDecisionRequest,
+  ApprovalGrantRevokeOutcome,
+  ApprovalGrantRevokeRequest,
   ArtifactDiff,
   ArtifactVersionList,
   AutomationWriteOutcome,
@@ -33,6 +35,7 @@ export interface LocalSystemRunnerOptions {
   readonly knowledgeRead?: (request: { readonly baseId: string }) => KnowledgeBaseDetail | undefined
   readonly acceptanceDecide?: (request: AcceptanceDecisionRequest) => AcceptanceDecideOutcome
   readonly notificationWrite?: (request: NotificationWriteRequest) => NotificationWriteOutcome
+  readonly approvalGrantRevoke?: (request: ApprovalGrantRevokeRequest) => ApprovalGrantRevokeOutcome
   readonly automationWrite?: (request: AutomationWriteRequest) => AutomationWriteOutcome
   readonly diagnosticsExport?: () => DiagnosticBundle | undefined
   readonly artifactVersions?: (request: { readonly artifactId: string }) => ArtifactVersionList | undefined
@@ -223,6 +226,60 @@ export function createNotificationWriteRunner(options: LocalSystemRunnerOptions)
       ? serviceJson(result.value, 200)
       : serviceJson({ code: result.code, stage: result.stage, retryable: result.retryable, correlation: result.correlation }, 200)
   }
+}
+
+/** B03: the approval-grant revoke. Same local-system kernel as the notification write: the
+ *  store's named refusal (`approval-grant-not-found`) is a written value, so the post-write
+ *  freshness check still runs and the route reports the refusal with its own code. */
+export function createApprovalGrantRevokeRunner(options: LocalSystemRunnerOptions): (request: ApprovalGrantRevokeRequest) => Promise<Response> {
+  return async (request) => {
+    const correlation = options.callerBinding?.correlation ?? randomUUID()
+    const result = await admitLocalSystemWrite<ApprovalGrantRevokeOutcome>({
+      correlation,
+      unavailableCode: 'approval-grants-unavailable',
+      validatesWriteValue: isApprovalGrantRevokeOutcome,
+      ports: {
+        verifyCaller: async () => {
+          const binding = options.callerBinding
+          return binding === undefined || binding === null
+            ? { state: 'unavailable' as const }
+            : { state: 'allowed' as const, value: { bindingRef: binding.correlation } }
+        },
+        verifyFrame: async () => {
+          const frame = options.framePolicySnapshot?.()
+          return frame === undefined || !frame.ready || frame.contaminated
+            ? { state: 'unavailable' as const }
+            : { state: 'allowed' as const, value: { frameGeneration: frame.generation } }
+        },
+        write: async () => {
+          const written = options.approvalGrantRevoke?.(request)
+          if (written === undefined) return { state: 'unavailable' as const }
+          return { state: 'allowed' as const, value: written }
+        },
+        checkPostWriteFreshness: async (frameGeneration) => {
+          const frame = options.framePolicySnapshot?.()
+          if (frame === undefined || !frame.ready || frame.contaminated) return { state: 'unavailable' as const }
+          return frame.generation === frameGeneration ? { state: 'allowed' as const } : { state: 'stale' as const }
+        },
+      },
+    })
+    return result.state === 'saved'
+      ? serviceJson(result.value, 200)
+      : serviceJson({ code: result.code, stage: result.stage, retryable: result.retryable, correlation: result.correlation }, 200)
+  }
+}
+
+/** B03: the receipt is the store's own value — a recorded revocation or a named refusal. */
+function isApprovalGrantRevokeOutcome(value: unknown): value is ApprovalGrantRevokeOutcome {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
+  const record = value as Record<string, unknown>
+  if (record.state === 'refused') {
+    return hasExactKeys(record, ['code', 'state'])
+      && (record.code === 'approval-grant-not-found' || record.code === 'approval-grants-unavailable')
+  }
+  return record.state === 'recorded'
+    && hasExactKeys(record, ['grantId', 'state'])
+    && typeof record.grantId === 'string' && record.grantId !== ''
 }
 
 /** R11: the automation write. The refusal (`automation-no-playbook`, `automation-not-found`) is

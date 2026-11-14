@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { Icon } from './icons.js'
 import { describeControlRefusal, type SessionControlResult } from './session-controls.js'
-import type { DesktopApprovals, DesktopClarificationAnswer, DesktopClarifications, DesktopModelQueue, DesktopToolResultField, DesktopToolResults } from './session.js'
+import type { DesktopApprovalGrantScope, DesktopApprovals, DesktopClarificationAnswer, DesktopClarifications, DesktopModelQueue, DesktopToolResultField, DesktopToolResults } from './session.js'
 
 function formatDelayMs(ms: number): string {
   return ms % 1000 === 0 ? `${ms / 1000}s` : `${(ms / 1000).toFixed(1)}s`
@@ -22,12 +22,33 @@ const APPROVAL_OUTCOME_LABEL: Readonly<Record<'allowed-once' | 'rejected' | 'wit
   'allowed-once': '允许一次', rejected: '拒绝', withdrawn: '已撤回',
 }
 
-export function ApprovalsSection({ approvals, onAnswer, onWithdraw }: {
+const APPROVAL_GRANT_SCOPE_LABEL: Readonly<Record<'matter' | 'workspace' | 'connector', string>> = {
+  matter: '本任务内', workspace: '本工作区内', connector: '连接器',
+}
+const APPROVAL_GRANT_HOURS: readonly { readonly hours: number, readonly label: string }[] = [
+  { hours: 24, label: '24 小时' }, { hours: 168, label: '7 天' }, { hours: 720, label: '30 天' },
+]
+/** Display hint only — the same `mcp__<id>__*` rule the main-side ledger re-validates
+ *  authoritatively before any grant registers. */
+const approvalConnectorHint = (toolName: string): string | null => {
+  const parts = toolName.split('__')
+  return parts.length >= 3 && parts[0] === 'mcp' && parts[1] !== undefined && parts[1] !== '' ? parts[1] : null
+}
+
+interface ApprovalGrantDraft { readonly tier: 'once' | 'matter' | 'workspace', readonly hours: number, readonly connector: boolean }
+const APPROVAL_GRANT_DRAFT_DEFAULT: ApprovalGrantDraft = { tier: 'once', hours: 24, connector: false }
+
+export function ApprovalsSection({ approvals, onAnswer, onWithdraw, onRevokeGrant, matterRef, workspaceRoot }: {
   readonly approvals: DesktopApprovals
-  readonly onAnswer?: (requestId: string, outcome: 'allowed-once' | 'rejected') => Promise<SessionControlResult>
+  readonly onAnswer?: (requestId: string, outcome: 'allowed-once' | 'rejected', grantScopes?: readonly DesktopApprovalGrantScope[]) => Promise<SessionControlResult>
   readonly onWithdraw?: (requestId: string) => Promise<SessionControlResult>
+  readonly onRevokeGrant?: (grantId: string) => Promise<SessionControlResult>
+  /** B03: the session's own matter/workspace facts — absent means only 仅本次 is offered. */
+  readonly matterRef?: string
+  readonly workspaceRoot?: string
 }): ReactNode {
   const [note, setNote] = useState('')
+  const [grantDrafts, setGrantDrafts] = useState<Record<string, ApprovalGrantDraft>>({})
   if (approvals.state === 'unavailable') {
     return <section className="approvals-section" aria-label="外部授权等待" data-approvals-state="unavailable">
       <strong>外部授权等待</strong>
@@ -38,8 +59,25 @@ export function ApprovalsSection({ approvals, onAnswer, onWithdraw }: {
   }
   const lapsed = approvals.lapsed ?? []
   const receipts = approvals.receipts ?? []
+  const grants = approvals.activeGrants ?? []
   const warning = approvals.partialWarning ?? null
-  if (approvals.state !== 'read' || (approvals.pending.length === 0 && lapsed.length === 0 && receipts.length === 0 && warning === null)) return null
+  if (approvals.state !== 'read' || (approvals.pending.length === 0 && lapsed.length === 0 && receipts.length === 0 && grants.length === 0 && warning === null)) return null
+  const draftOf = (requestId: string): ApprovalGrantDraft => grantDrafts[requestId] ?? APPROVAL_GRANT_DRAFT_DEFAULT
+  const setDraft = (requestId: string, patch: Partial<ApprovalGrantDraft>) =>
+    setGrantDrafts((previous) => ({ ...previous, [requestId]: { ...(previous[requestId] ?? APPROVAL_GRANT_DRAFT_DEFAULT), ...patch } }))
+  // The scopes a non-仅本次 answer carries; refs come from the session's own facts and the
+  // main side re-verifies them before registering — a mismatch grants nothing.
+  const scopesFor = (card: { readonly requestId: string, readonly toolName: string }): readonly DesktopApprovalGrantScope[] | undefined => {
+    const draft = draftOf(card.requestId)
+    if (draft.tier === 'once') return undefined
+    const expiresAt = new Date(Date.now() + draft.hours * 3_600_000).toISOString()
+    const scopes: DesktopApprovalGrantScope[] = []
+    if (draft.tier === 'matter' && matterRef !== undefined) scopes.push({ scope: 'matter', ref: matterRef, allowedOnce: false, expiresAt })
+    if (draft.tier === 'workspace' && workspaceRoot !== undefined) scopes.push({ scope: 'workspace', ref: workspaceRoot, allowedOnce: false, expiresAt })
+    const connectorId = approvalConnectorHint(card.toolName)
+    if (draft.connector && connectorId !== null) scopes.push({ scope: 'connector', ref: connectorId, allowedOnce: false, expiresAt })
+    return scopes.length === 0 ? undefined : scopes
+  }
   const run = (action: () => Promise<SessionControlResult>, recorded: string) => {
     void action().then((result) => {
       setNote(!result.ok
@@ -54,11 +92,32 @@ export function ApprovalsSection({ approvals, onAnswer, onWithdraw }: {
     {approvals.pending.map((card) => <div className="approval-card" key={card.requestId}>
       <div className="approval-card-head"><span className="approval-tool">{card.toolName}</span></div>
       {card.reason !== null ? <p className="approval-reason">{card.reason}</p> : null}
+      {onAnswer !== undefined && (matterRef !== undefined || workspaceRoot !== undefined)
+        ? <div className="approval-grant-picker" data-approval-grant-picker={card.requestId}>
+          <label className="approval-grant-option"><input type="radio" name={`approval-grant-${card.requestId}`} checked={draftOf(card.requestId).tier === 'once'} onChange={() => setDraft(card.requestId, { tier: 'once' })} />仅本次</label>
+          {matterRef !== undefined
+            ? <label className="approval-grant-option"><input type="radio" name={`approval-grant-${card.requestId}`} checked={draftOf(card.requestId).tier === 'matter'} onChange={() => setDraft(card.requestId, { tier: 'matter' })} />本任务内总是允许</label>
+            : null}
+          {workspaceRoot !== undefined
+            ? <label className="approval-grant-option"><input type="radio" name={`approval-grant-${card.requestId}`} checked={draftOf(card.requestId).tier === 'workspace'} onChange={() => setDraft(card.requestId, { tier: 'workspace' })} />本工作区内总是允许</label>
+            : null}
+          {draftOf(card.requestId).tier !== 'once'
+            ? <select className="approval-grant-hours" aria-label="授权有效期" value={draftOf(card.requestId).hours}
+              onChange={(event) => setDraft(card.requestId, { hours: Number(event.currentTarget.value) })}>
+              {APPROVAL_GRANT_HOURS.map((option) => <option key={option.hours} value={option.hours}>{option.label}</option>)}
+            </select>
+            : null}
+          {draftOf(card.requestId).tier !== 'once' && approvalConnectorHint(card.toolName) !== null
+            ? <label className="approval-grant-option"><input type="checkbox" checked={draftOf(card.requestId).connector}
+              onChange={(event) => setDraft(card.requestId, { connector: event.currentTarget.checked })} />同时允许 {approvalConnectorHint(card.toolName)} 连接器</label>
+            : null}
+        </div>
+        : null}
       <div className="approval-actions">
         {onAnswer !== undefined
           ? <>
-            <button type="button" className="primary-button" aria-label={`允许一次 ${card.toolName}`}
-              onClick={() => run(() => onAnswer(card.requestId, 'allowed-once'), '已提交并等待服务记录。')}>允许一次</button>
+            <button type="button" className="primary-button" aria-label={`${draftOf(card.requestId).tier === 'once' ? '允许一次' : '允许并总是允许'} ${card.toolName}`}
+              onClick={() => run(() => onAnswer(card.requestId, 'allowed-once', scopesFor(card)), '已提交并等待服务记录。')}>{draftOf(card.requestId).tier === 'once' ? '允许一次' : '允许并总是允许'}</button>
             <button type="button" className="text-button danger-button" aria-label={`拒绝 ${card.toolName}`}
               onClick={() => run(() => onAnswer(card.requestId, 'rejected'), '已提交并等待服务记录。')}>拒绝</button>
           </>
@@ -69,11 +128,21 @@ export function ApprovalsSection({ approvals, onAnswer, onWithdraw }: {
           : null}
       </div>
     </div>)}
+    {grants.length > 0 ? <>
+      <strong>已记录的授权（{grants.length}）</strong>
+      {grants.map((grant) => <p className="control-note" key={grant.grantId} data-approval-grant={grant.scope}>
+        {APPROVAL_GRANT_SCOPE_LABEL[grant.scope]}{grant.scope === 'connector' ? ` ${grant.ref}` : grant.scope === 'workspace' ? ` ${grant.ref.split('/').filter((part) => part !== '').pop() ?? grant.ref}` : ''} · {grant.allowedOnce ? '仅一次' : grant.expiresAt !== null ? `至 ${grant.expiresAt.slice(0, 10)}` : '撤销前有效'}
+        {onRevokeGrant !== undefined
+          ? <> <button type="button" className="text-button" aria-label={`撤销授权 ${APPROVAL_GRANT_SCOPE_LABEL[grant.scope]}`}
+            onClick={() => run(() => onRevokeGrant(grant.grantId), '已撤销该授权。')}>撤销</button></>
+          : null}
+      </p>)}
+    </> : null}
     {lapsed.map((item) => <p className="control-note" key={`lapsed:${item.requestId}`} data-approval-lapsed={item.lapse}>
       {item.toolName}（{item.requestId}）· 已失效（{item.lapse === 'stopped' ? '会话暂停' : '等待已离开'}）
     </p>)}
     {receipts.map((receipt) => <p className="control-note" key={`receipt:${receipt.requestId}`} data-approval-receipt={receipt.state}>
-      {receipt.requestId}{receipt.outcome !== null ? ` · ${APPROVAL_OUTCOME_LABEL[receipt.outcome]}` : ''} · {APPROVAL_RECEIPT_LABEL[receipt.state]}{receipt.code !== null ? `（${receipt.code}）` : ''}
+      {receipt.requestId}{receipt.outcome !== null ? ` · ${APPROVAL_OUTCOME_LABEL[receipt.outcome]}` : ''}{receipt.via === 'grant' ? ' · 范围自动放行' : ''} · {APPROVAL_RECEIPT_LABEL[receipt.state]}{receipt.code !== null ? `（${receipt.code}）` : ''}
     </p>)}
     {warning !== null ? <p className="control-note" role="status" data-approval-warning={warning}>部分回执或失效记录格式异常（{warning}），有效等待项已保留。</p> : null}
     {note !== '' ? <p className="approval-note" role="status">{note}</p> : null}

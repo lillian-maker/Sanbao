@@ -27,7 +27,7 @@ afterEach(async () => {
   }
 })
 
-async function harness(options: { readonly sessions?: Record<string, string>, readonly paused?: boolean, readonly corruptBindings?: boolean, readonly onNewPending?: (event: { readonly matterRef: string, readonly requestId: string, readonly toolName: string, readonly reason: string | null }) => void } = {}) {
+async function harness(options: { readonly sessions?: Record<string, string>, readonly paused?: boolean, readonly corruptBindings?: boolean, readonly onNewPending?: (event: { readonly matterRef: string, readonly requestId: string, readonly toolName: string, readonly reason: string | null }) => void, readonly onGrantScopes?: (input: { readonly scopes: readonly { readonly scope: string, readonly ref: string, readonly allowedOnce: boolean, readonly expiresAt: string | null }[], readonly matterRef: string, readonly requestId: string, readonly toolName: string }) => void, readonly grants?: import('../src/main/approval-grants.js').ApprovalGrantStore, readonly workspaceRootOf?: (matterRef: string) => string | undefined } = {}) {
   const dir = await mkdtemp(join(tmpdir(), 'sage-approvals-'))
   cleanups.push(() => rm(dir, { recursive: true, force: true }))
   const bindingsFile = join(dir, 'sessions', 'bindings.json')
@@ -61,6 +61,9 @@ async function harness(options: { readonly sessions?: Record<string, string>, re
     now: () => '2026-10-03T12:00:00.000Z',
     pending: { isPaused: () => paused.value },
     ...(options.onNewPending === undefined ? {} : { onNewPending: options.onNewPending }),
+    ...(options.onGrantScopes === undefined ? {} : { onGrantScopes: options.onGrantScopes }),
+    ...(options.grants === undefined ? {} : { grants: options.grants }),
+    ...(options.workspaceRootOf === undefined ? {} : { workspaceRootOf: options.workspaceRootOf }),
   })
   return { store, calls, approvalsResponses, pageResponses, approveResponses, withdrawResponses, paused, dir }
 }
@@ -128,6 +131,69 @@ describe('the approvals store (ticket 041)', () => {
     // A wait that was never pending cannot be answered, and no session refuses by name.
     expect(await h.store.answer({ matterRef: 'matter:1', requestId: 'nope', outcome: 'rejected' })).toEqual({ state: 'refused', code: 'approval-not-pending' })
     expect(await h.store.answer({ matterRef: 'matter:never-sent', requestId: 'appr-1', outcome: 'rejected' })).toEqual({ state: 'refused', code: 'approval-no-session' })
+  })
+
+  it('reports grant scopes once on an accepted answer — never on rejected or unconfirmed', async () => {
+    const seen: Array<{ scopes: readonly { scope: string, ref: string, allowedOnce: boolean, expiresAt: string | null }[], matterRef: string, requestId: string, toolName: string }> = []
+    const h = await harness({ onGrantScopes: (input) => { seen.push(input) } })
+    const scopes = [{ scope: 'matter' as const, ref: 'matter:1', allowedOnce: false, expiresAt: null }]
+
+    h.approvalsResponses.push(pending(card()))
+    await h.store.read({ matterRef: 'matter:1' })
+    const recorded = await h.store.answer({ matterRef: 'matter:1', requestId: 'appr-1', outcome: 'allowed-once', grantScopes: scopes })
+    expect(recorded.state).toBe('recorded')
+    expect(seen).toEqual([{ scopes, matterRef: 'matter:1', requestId: 'appr-1', toolName: 'mcp__shell__run' }])
+
+    // `rejected` ignores scopes entirely — the two words are mutually exclusive.
+    h.approvalsResponses.push(pending(card({ requestId: 'appr-2' })))
+    await h.store.read({ matterRef: 'matter:1' })
+    await h.store.answer({ matterRef: 'matter:1', requestId: 'appr-2', outcome: 'rejected', grantScopes: scopes })
+    expect(seen).toHaveLength(1)
+
+    // An unconfirmed submit mints no standing authorization either.
+    h.approvalsResponses.push(pending(card({ requestId: 'appr-3' })))
+    await h.store.read({ matterRef: 'matter:1' })
+    h.approveResponses.push({ ok: false, code: 'bridge-host-not-ready' })
+    await h.store.answer({ matterRef: 'matter:1', requestId: 'appr-3', outcome: 'allowed-once', grantScopes: scopes })
+    expect(seen).toHaveLength(1)
+  })
+
+  it('marks a grant auto-answer on the receipt — the audit distinction', async () => {
+    const h = await harness()
+    h.approvalsResponses.push(pending(card(), card({ requestId: 'appr-2', toolName: 'read_file' })))
+    await h.store.read({ matterRef: 'matter:1' })
+    const granted = await h.store.answer({ matterRef: 'matter:1', requestId: 'appr-1', outcome: 'allowed-once', via: 'grant' })
+    expect(granted).toMatchObject({ receipt: { via: 'grant' } })
+    const manual = await h.store.answer({ matterRef: 'matter:1', requestId: 'appr-2', outcome: 'allowed-once' })
+    expect(manual.state).toBe('recorded')
+    expect(manual).not.toHaveProperty('receipt.via')
+  })
+
+  it('lists only the grants relevant to the matter and revokes by id; an unreadable ledger omits the field', async () => {
+    const view = (grantId: string, scope: 'matter' | 'workspace' | 'connector', ref: string) =>
+      ({ grantId, scope, ref, allowedOnce: false, expiresAt: null, createdAt: '2026-11-14T00:00:00.000Z' })
+    const grants = {
+      list: () => [view('g-matter', 'matter', 'matter:1'), view('g-workspace', 'workspace', '/ws/root'), view('g-other', 'workspace', '/other'), view('g-conn', 'connector', 'shell')],
+      register: () => null,
+      covers: () => null,
+      revoke: (grantId: string) => grantId === 'g-matter',
+    }
+    const h = await harness({ grants, workspaceRootOf: (matterRef) => matterRef === 'matter:1' ? '/ws/root' : undefined })
+    h.approvalsResponses.push(pending())
+    const read = await h.store.read({ matterRef: 'matter:1' })
+    expect(read.activeGrants?.map((grant) => grant.grantId)).toEqual(['g-matter', 'g-workspace', 'g-conn'])
+    const bare = await h.store.read({ matterRef: 'matter:never-sent' })
+    expect(bare.state).toBe('no-session')
+    // No workspace root resolves for the other matter: its workspace grant hides; the
+    // connector grant is matter-blind and stays listed.
+    expect(bare.activeGrants?.map((grant) => grant.grantId)).toEqual(['g-conn'])
+    expect(h.store.revokeGrant({ matterRef: 'matter:1', grantId: 'g-matter' })).toEqual({ state: 'recorded', grantId: 'g-matter' })
+    expect(h.store.revokeGrant({ matterRef: 'matter:1', grantId: 'g-other' })).toEqual({ state: 'refused', code: 'approval-grant-not-found' })
+
+    const broken = await harness({ grants: { list: () => null, register: () => null, covers: () => null, revoke: () => false } })
+    broken.approvalsResponses.push(pending())
+    expect((await broken.store.read({ matterRef: 'matter:1' })).activeGrants).toBeUndefined()
+    expect(broken.store.revokeGrant({ matterRef: 'matter:1', grantId: 'g-x' })).toEqual({ state: 'refused', code: 'approval-grant-not-found' })
   })
 
   it('an unconfirmed answer is unknown (verify only) — never a fabricated approval', async () => {
