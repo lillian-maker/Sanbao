@@ -101,6 +101,42 @@ describe('default desktop session submission lifecycle', () => {
     expect(wsFailure.textContent).toContain('缺少凭证')
   })
 
+  it('B08: a QUOTA turn failure offers 前往模型设置 like every model-service kind, while network failures do not', async () => {
+    const quotaPayload = {
+      ...desktopSessionPayload(),
+      sessionChannel: {
+        ...desktopSessionPayload().sessionChannel,
+        lastTurnEnd: 'error',
+        reply: {
+          text: null, endKind: 'error', failed: true, actions: [],
+          error: { code: 'ACCOUNT_QUOTA', message: 'account quota exhausted' },
+        },
+      },
+    }
+    const quotaRead = vi.fn(async () => classifyDesktopState(quotaPayload))
+    const { container: quotaContainer } = await mount(quotaRead)
+    const quotaAlert = quotaContainer.querySelector('.turn-failure-note') as HTMLElement
+    expect(quotaAlert.textContent).toContain('配额耗尽')
+    expect(Array.from(quotaAlert.querySelectorAll('button')).some((b) => b.textContent?.includes('前往模型设置'))).toBe(true)
+
+    const netPayload = {
+      ...desktopSessionPayload(),
+      sessionChannel: {
+        ...desktopSessionPayload().sessionChannel,
+        lastTurnEnd: 'error',
+        reply: {
+          text: null, endKind: 'error', failed: true, actions: [],
+          error: { code: 'TRANSPORT', message: 'socket hang up' },
+        },
+      },
+    }
+    const netRead = vi.fn(async () => classifyDesktopState(netPayload))
+    const { container: netContainer } = await mount(netRead)
+    const netAlert = netContainer.querySelector('.turn-failure-note') as HTMLElement
+    expect(netAlert.textContent).toContain('网络中断')
+    expect(Array.from(netAlert.querySelectorAll('button')).some((b) => b.textContent?.includes('前往模型设置'))).toBe(false)
+  })
+
   it('offers the real session candidate when the production matter slot is null', async () => {
     const fetcher = vi.fn(async () => ack())
     vi.stubGlobal('fetch', fetcher)

@@ -5,8 +5,8 @@ export { ExtensionsPage, SearchPage } from './monitor-and-search-pages.js'
 import { ExtensionsPage, SearchPage } from './monitor-and-search-pages.js'
 import { ReadStatus, Sidebar, sidebarMatterGroups, workspaceSummaryOf, type DesktopAccountState } from './desktop-sidebar-shell.js'
 export type { DesktopAccountState }
-import { HomeContent, type QuickStartView } from './desktop-home-content.js'
-import { prepareQuickStart, startQuickMatter, QUICK_START_FIELDS, type QuickStartPrepared } from './quick-start.js'
+import { HomeContent } from './desktop-home-content.js'
+import { useQuickStart } from './use-quick-start.js'
 import { useComposerWorkspacePick } from './composer-workspace-pick.js'
 import { createSidebarMatterAction, createSidebarMatterBatch } from './sidebar-matter-actions.js'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
@@ -90,49 +90,6 @@ export function DesktopPage({
   // P04: the extensions store controller behind the installed-plugins tab.
   const [extensionsController] = useState(() => createExtensionsController())
   const { state, session, draft, changeDraft, notice, setNotice, busy, uncertain, streamingText, refreshNow, retry, withdraw, actOnSession } = useDesktopSession(readState)
-  // ADR-0449 quick start (frame 03 → 04): the first message with no session prepares a matter draft
-  // and shows the 开工确认卡; 开始执行 converts, adopts 「未关联工作区」, links, selects, then sends.
-  const [quickStart, setQuickStart] = useState<{ readonly phase: 'preparing' } | { readonly phase: 'confirm', readonly prepared: QuickStartPrepared } | { readonly phase: 'starting' } | null>(null)
-  const [kickoffFields, setKickoffFields] = useState<{ readonly deliverable: string, readonly responsibility: string }>({ deliverable: QUICK_START_FIELDS.deliverable, responsibility: QUICK_START_FIELDS.responsibility })
-  const quickSendPending = useRef(false)
-  useEffect(() => {
-    if (!quickSendPending.current || session === undefined) return
-    quickSendPending.current = false
-    setQuickStart(null)
-    void actOnSession('send')
-  }, [session, actOnSession])
-  const beginQuickStart = async (text: string): Promise<void> => {
-    if (quickStart !== null) return
-    setKickoffFields({ deliverable: QUICK_START_FIELDS.deliverable, responsibility: QUICK_START_FIELDS.responsibility })
-    setQuickStart({ phase: 'preparing' })
-    const prepared = await prepareQuickStart(text)
-    if (prepared.state === 'refused') {
-      setQuickStart(null)
-      setNotice(`未能生成开工确认卡（${prepared.step}：${prepared.code}）；草稿已保留。`)
-      return
-    }
-    setQuickStart({ phase: 'confirm', prepared: prepared.value })
-  }
-  const confirmQuickStart = async (): Promise<void> => {
-    if (quickStart === null || quickStart.phase !== 'confirm') return
-    const gen = state.kind === 'read' ? state.activeContext?.contextGeneration ?? null : null
-    if (gen === null) { setNotice('当前上下文代次未读到，暂不能开始；请稍后重试。'); return }
-    const deliverable = kickoffFields.deliverable.trim()
-    const responsibility = kickoffFields.responsibility.trim()
-    if (deliverable === '' || responsibility === '') { setNotice('交付物与责任方不能为空。'); return }
-    const edited = deliverable !== QUICK_START_FIELDS.deliverable || responsibility !== QUICK_START_FIELDS.responsibility
-    setQuickStart({ phase: 'starting' })
-    const started = await startQuickMatter(quickStart.prepared, gen, workspacePick.pendingWorkspace?.workspaceId,
-      edited ? { deliverable, responsibility } : undefined)
-    if (started.state === 'refused') {
-      setQuickStart(null)
-      setNotice(`开工未受理（${started.step}：${started.code}）；草稿已保留。`)
-      return
-    }
-    workspacePick.clearWorkspacePick()
-    quickSendPending.current = true
-    refreshNow()
-  }
   // ADR-0300: one action path for the artifact rail — the route answers, then the projection
   // is re-read; a refusal leaves the surface as-is (the card state still tells the truth).
   const runArtifactAction = (action: () => Promise<boolean>): Promise<boolean> => action().then((ok) => { refreshNow(); return ok })
@@ -236,15 +193,10 @@ export function DesktopPage({
   // C1: a directory picked via 资料→添加文件夹 becomes the next matter's default workspace
   // at kickoff — the session's cwd is fixed at creation, so the choice only counts pre-session.
   const workspacePick = useComposerWorkspacePick({ sessionActive: session !== undefined && !composing, setNotice })
-  const quickStartView: QuickStartView | undefined = quickStart === null ? undefined
-    : quickStart.phase === 'confirm'
-      ? { phase: 'confirm', goal: quickStart.prepared.goal,
-        deliverable: kickoffFields.deliverable, responsibility: kickoffFields.responsibility,
-        onDeliverableChange: (value) => setKickoffFields((current) => ({ ...current, deliverable: value })),
-        onResponsibilityChange: (value) => setKickoffFields((current) => ({ ...current, responsibility: value })),
-        ...(workspacePick.pendingWorkspace === null ? {} : { workspaceTitle: workspacePick.pendingWorkspace.title }),
-        onStart: () => { void confirmQuickStart() }, onCancel: () => setQuickStart(null) }
-      : { phase: quickStart.phase }
+  const { begin: beginQuickStart, view: quickStartView } = useQuickStart({
+    state, session, actOnSession, refreshNow, setNotice,
+    pendingWorkspace: workspacePick.pendingWorkspace, clearWorkspacePick: workspacePick.clearWorkspacePick,
+  })
   const sessionKey = session?.context.matterRef ?? null
   useEffect(() => { setComposeNew(false) }, [sessionKey])
   const [accountBusy, setAccountBusy] = useState(false)

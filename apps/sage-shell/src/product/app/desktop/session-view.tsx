@@ -129,6 +129,9 @@ import { TerminalSection, SideChatsSection, SessionArchiveSection, MaterialsSect
 
 const DESKTOP_LICENSE_AUTH_PATTERN = /\b(?:403|permission|forbidden|license|subscription|seat|entitlement|plan)\b|许可证|权限|订阅|席位/iu
 
+/** B08: only these kinds' guidance names model settings — network/timeout/filesystem/abort have no such remedy. */
+const MODEL_SETTINGS_FAILURE_KINDS: ReadonlySet<string> = new Set(['quota', 'throttled', 'credential', 'license', 'model-unavailable'])
+
 /** ADR-0409 (QDR.S12): map canonical base LLM failure codes (`QUOTA`, `ACCOUNT_QUOTA`,
  *  `RATE_LIMIT`, `AUTH`, `INVALID_CREDENTIAL`, `SERVER`) to user-readable explanations on the default
  *  desktop without touching `src/product/app/turn-failure.ts` (which is sealed in `HOST_LIB_FILES`). */
@@ -555,7 +558,9 @@ export function DesktopSessionView({
               <span className="turn-failure-label">{turnFailureLabel(replyError)}</span>
               <span className="turn-failure-summary">{turnFailureSummary(replyError)}</span>
               {/* F-003 (2026-11-10 audit): the raw code/provider line belongs to 帮助与诊断 (Figma 83), not the card. */}
-              {replyError?.code === 'MISSING_CREDENTIAL' && onConfigureModels !== undefined
+              {/* B08: every model-service failure kind's next step lives in model settings. */}
+              {onConfigureModels !== undefined && replyError !== undefined
+                && MODEL_SETTINGS_FAILURE_KINDS.has(explainDesktopTurnFailure(replyError).kind)
                 ? <button type="button" className="text-button" aria-label="前往模型设置"
                   onClick={onConfigureModels}>前往模型设置</button>
                 : null}
