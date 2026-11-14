@@ -1710,7 +1710,9 @@ describe('P7-O4 model label pre-read and P1 workspace deep links', () => {
     await settle()
     const card = node(container, '[aria-label="开工确认卡"]')
     expect(card.textContent).toContain('帮我评估德国市场的进入机会')
-    expect(card.textContent).toContain('Sage 助手（自动）')
+    // 交付物/责任方是确认卡上的可编辑声明，默认值预填、用户可改。
+    expect(node<HTMLInputElement>(card, 'input[aria-label="交付物"]').value).toBe('会话产出')
+    expect(node<HTMLInputElement>(card, 'input[aria-label="责任方"]').value).toBe('Sage 助手（自动）')
     expect(calls.map((c) => c.url).filter((u) => u.startsWith('/.sage/draft'))).toEqual(['/.sage/draft/create', '/.sage/draft/update', '/.sage/draft/prepare-confirm'])
     expect(calls.find((c) => c.url === '/.sage/draft/update')?.body).toEqual({ draftId: 'd1', fields: { goal: '帮我评估德国市场的进入机会', deliverable: '会话产出', responsibility: 'Sage 助手（自动）' } })
     // No send and no convert before the card is confirmed (Ticket 025).
@@ -1725,6 +1727,47 @@ describe('P7-O4 model label pre-read and P1 workspace deep links', () => {
     expect(calls.find((c) => c.url === '/.sage/context/select')?.body).toEqual({ matterId: 'm1', expectedContextGeneration: 3 })
     // The draft stays in the composer until the session read arrives and the send goes out.
     expect(node<HTMLTextAreaElement>(container, 'textarea').value).toBe('帮我评估德国市场的进入机会')
+  })
+
+  it('ADR-0449 quick start: edited 交付物/责任方 re-write the draft and spend the FRESH confirmation card', async () => {
+    const calls: Array<{ readonly url: string, readonly body: Record<string, unknown> | undefined }> = []
+    let prepareCount = 0
+    const fetcher = vi.fn(async (url: string, init?: RequestInit) => {
+      const body = init?.body === undefined ? undefined : JSON.parse(String(init.body)) as Record<string, unknown>
+      calls.push({ url, body })
+      if (url === '/.sage/model-config' && body?.action === 'catalog') return catalogReceipt.clone()
+      if (url === '/.sage/draft/create') return Response.json({ state: 'unlocked', drafts: [{ draftId: 'd1' }] })
+      if (url === '/.sage/draft/update') return Response.json({ state: 'unlocked', drafts: [{ draftId: 'd1' }] })
+      if (url === '/.sage/draft/prepare-confirm') {
+        prepareCount += 1
+        return Response.json({ state: 'prepared', draftId: 'd1', card: { confirmationId: `c${prepareCount}` } })
+      }
+      if (url === '/.sage/draft/convert') return Response.json({ state: 'converted', draftId: 'd1', matterRef: 'm1' })
+      if (url === '/.sage/workspace/adopt') return Response.json({ state: 'adopted', workspaceId: 'w-unassigned', path: '/docs/Sage/未关联工作区', title: '未关联工作区' })
+      if (url === '/.sage/matter/link') return Response.json({ state: 'read', links: [], trail: [] })
+      if (url === '/.sage/context/select') return Response.json({ state: 'selected', context: { state: 'active', contextGeneration: 4, matterId: 'm1' } })
+      return Response.json({ state: 'refused', code: 'unavailable' })
+    })
+    vi.stubGlobal('fetch', fetcher)
+    const { container } = mount(async () => homeRead(['ws-1']), signedInBootstrap)
+    await settle()
+    write(container, '帮我评估德国市场的进入机会')
+    click(button(container, '发送任务'))
+    await settle()
+    const card = node(container, '[aria-label="开工确认卡"]')
+    writeInto(card, '交付物', '德国市场进入可行性报告')
+    click(button(card, '开始执行'))
+    await settle()
+    const draftCalls = calls.filter((c) => c.url.startsWith('/.sage/draft')).map((c) => `${c.url}${c.body?.confirmationId === undefined ? '' : `(${String(c.body.confirmationId)})`}`)
+    // prepare wrote defaults; the edit re-writes fields and re-prepares, so convert spends c2 —
+    // the card fingerprinted on c1 described the old fields and must not cover the new ones.
+    expect(draftCalls).toEqual([
+      '/.sage/draft/create', '/.sage/draft/update', '/.sage/draft/prepare-confirm',
+      '/.sage/draft/update', '/.sage/draft/prepare-confirm', '/.sage/draft/convert(c2)',
+    ])
+    const updates = calls.filter((c) => c.url === '/.sage/draft/update').map((c) => c.body?.fields)
+    expect(updates[1]).toEqual({ deliverable: '德国市场进入可行性报告', responsibility: 'Sage 助手（自动）' })
+    expect(calls.find((c) => c.url === '/.sage/draft/convert')?.body).toEqual({ draftId: 'd1', confirmationId: 'c2' })
   })
 
   it('ADR-0449 quick start refuses by step and keeps the draft when the chain breaks', async () => {

@@ -17,6 +17,9 @@ export const QUICK_START_FIELDS = {
 
 export type QuickStartPrepared = { readonly draftId: string, readonly goal: string, readonly card: ActionConfirmationCard }
 export type QuickStartOutcome<T> = { readonly state: 'ok', readonly value: T } | { readonly state: 'refused', readonly step: string, readonly code: string }
+/** User-edited confirm-card fields. When present they replace the QUICK_START_FIELDS defaults
+ *  written at prepare time, and the confirmation must be re-fingerprinted before convert. */
+export type QuickStartFieldOverrides = { readonly deliverable: string, readonly responsibility: string }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
@@ -54,8 +57,24 @@ export async function prepareQuickStart(text: string): Promise<QuickStartOutcome
   return { state: 'ok', value: { draftId, goal, card: prepared.card as unknown as ActionConfirmationCard } }
 }
 
-export async function startQuickMatter(prepared: QuickStartPrepared, expectedContextGeneration: number, preferredWorkspaceRef?: string): Promise<QuickStartOutcome<{ readonly matterRef: string }>> {
-  const converted = await post('/.sage/draft/convert', { draftId: prepared.draftId, confirmationId: prepared.card.confirmationId })
+export async function startQuickMatter(prepared: QuickStartPrepared, expectedContextGeneration: number, preferredWorkspaceRef?: string, fieldOverrides?: QuickStartFieldOverrides): Promise<QuickStartOutcome<{ readonly matterRef: string }>> {
+  // The confirmation card is fingerprinted on the intent the convert will rebuild; edited fields
+  // change that fingerprint, so the chain must re-write, re-prepare and spend the FRESH card —
+  // the card the user saw described the old values and must not silently cover the new ones.
+  let confirmationId = prepared.card.confirmationId
+  if (fieldOverrides !== undefined) {
+    const updated = await post('/.sage/draft/update', { draftId: prepared.draftId, fields: { deliverable: fieldOverrides.deliverable, responsibility: fieldOverrides.responsibility } })
+    if (!isRecord(updated) || updated.state !== 'unlocked') {
+      return { state: 'refused', step: 'draft/update', code: codeOf(updated, 'draft-unavailable') }
+    }
+    const reprepared = await post('/.sage/draft/prepare-confirm', { draftId: prepared.draftId })
+    if (!isRecord(reprepared) || reprepared.state !== 'prepared' || !isRecord(reprepared.card)
+      || typeof reprepared.card.confirmationId !== 'string' || reprepared.card.confirmationId === '') {
+      return { state: 'refused', step: 'draft/prepare-confirm', code: codeOf(reprepared, 'confirmation-unavailable') }
+    }
+    confirmationId = reprepared.card.confirmationId
+  }
+  const converted = await post('/.sage/draft/convert', { draftId: prepared.draftId, confirmationId })
   if (!isRecord(converted) || converted.state !== 'converted' || typeof converted.matterRef !== 'string' || converted.matterRef === '') {
     return { state: 'refused', step: 'draft/convert', code: codeOf(converted, 'draft-unavailable') }
   }

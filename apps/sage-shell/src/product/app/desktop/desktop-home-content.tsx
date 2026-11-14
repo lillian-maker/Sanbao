@@ -33,7 +33,14 @@ function greeting(now: Date): string {
  *  own confirmation (Ticket 025), surfaced here instead of behind the 新建事项 panel. */
 export type QuickStartView =
   | { readonly phase: 'preparing' | 'starting' }
-  | { readonly phase: 'confirm', readonly goal: string, readonly workspaceTitle?: string, readonly onStart: () => void, readonly onCancel: () => void }
+  | { readonly phase: 'confirm', readonly goal: string, readonly workspaceTitle?: string,
+      /** 交付物/责任方 are editable declarations: what the user types here is what the matter
+       *  records (draft fields → payload.deliverable/responsibleParty). Blank is refused by the
+       *  page before start — the draft requires all three fields complete. */
+      readonly deliverable: string, readonly responsibility: string,
+      readonly onDeliverableChange: (value: string) => void,
+      readonly onResponsibilityChange: (value: string) => void,
+      readonly onStart: () => void, readonly onCancel: () => void }
 
 export function HomeContent({ suggest, resumableMatters = [], onResumeMatter, now = new Date(), quickStart, inProgress, credentialGuide }: {
   readonly suggest: (text: string) => void
@@ -81,7 +88,15 @@ export function HomeContent({ suggest, resumableMatters = [], onResumeMatter, no
         {quickStart.phase === 'confirm'
           ? <>
             <p className="sg-kickoff-goal">{quickStart.goal}</p>
-            <p className="page-note">主责：Sage 助手（自动） · 工作区：{quickStart.workspaceTitle ?? '未关联工作区'}</p>
+            <label className="new-matter-field">交付物
+              <input aria-label="交付物" maxLength={200} value={quickStart.deliverable}
+                onChange={event => quickStart.onDeliverableChange(event.currentTarget.value)} />
+            </label>
+            <label className="new-matter-field">责任方
+              <input aria-label="责任方" maxLength={200} value={quickStart.responsibility}
+                onChange={event => quickStart.onResponsibilityChange(event.currentTarget.value)} />
+            </label>
+            <p className="page-note">工作区：{quickStart.workspaceTitle ?? '未关联工作区'}</p>
             <div className="sg-kickoff-actions">
               <button type="button" className="text-button" onClick={quickStart.onCancel}>取消</button>
               <button type="button" className="primary-button" aria-label="开始执行" onClick={quickStart.onStart}>开始执行</button>

@@ -6,7 +6,7 @@ import { ExtensionsPage, SearchPage } from './monitor-and-search-pages.js'
 import { ReadStatus, Sidebar, sidebarMatterGroups, workspaceSummaryOf, type DesktopAccountState } from './desktop-sidebar-shell.js'
 export type { DesktopAccountState }
 import { HomeContent, type QuickStartView } from './desktop-home-content.js'
-import { prepareQuickStart, startQuickMatter, type QuickStartPrepared } from './quick-start.js'
+import { prepareQuickStart, startQuickMatter, QUICK_START_FIELDS, type QuickStartPrepared } from './quick-start.js'
 import { useComposerWorkspacePick } from './composer-workspace-pick.js'
 import { createSidebarMatterAction, createSidebarMatterBatch } from './sidebar-matter-actions.js'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
@@ -93,6 +93,7 @@ export function DesktopPage({
   // ADR-0449 quick start (frame 03 → 04): the first message with no session prepares a matter draft
   // and shows the 开工确认卡; 开始执行 converts, adopts 「未关联工作区」, links, selects, then sends.
   const [quickStart, setQuickStart] = useState<{ readonly phase: 'preparing' } | { readonly phase: 'confirm', readonly prepared: QuickStartPrepared } | { readonly phase: 'starting' } | null>(null)
+  const [kickoffFields, setKickoffFields] = useState<{ readonly deliverable: string, readonly responsibility: string }>({ deliverable: QUICK_START_FIELDS.deliverable, responsibility: QUICK_START_FIELDS.responsibility })
   const quickSendPending = useRef(false)
   useEffect(() => {
     if (!quickSendPending.current || session === undefined) return
@@ -102,6 +103,7 @@ export function DesktopPage({
   }, [session, actOnSession])
   const beginQuickStart = async (text: string): Promise<void> => {
     if (quickStart !== null) return
+    setKickoffFields({ deliverable: QUICK_START_FIELDS.deliverable, responsibility: QUICK_START_FIELDS.responsibility })
     setQuickStart({ phase: 'preparing' })
     const prepared = await prepareQuickStart(text)
     if (prepared.state === 'refused') {
@@ -115,8 +117,13 @@ export function DesktopPage({
     if (quickStart === null || quickStart.phase !== 'confirm') return
     const gen = state.kind === 'read' ? state.activeContext?.contextGeneration ?? null : null
     if (gen === null) { setNotice('当前上下文代次未读到，暂不能开始；请稍后重试。'); return }
+    const deliverable = kickoffFields.deliverable.trim()
+    const responsibility = kickoffFields.responsibility.trim()
+    if (deliverable === '' || responsibility === '') { setNotice('交付物与责任方不能为空。'); return }
+    const edited = deliverable !== QUICK_START_FIELDS.deliverable || responsibility !== QUICK_START_FIELDS.responsibility
     setQuickStart({ phase: 'starting' })
-    const started = await startQuickMatter(quickStart.prepared, gen, workspacePick.pendingWorkspace?.workspaceId)
+    const started = await startQuickMatter(quickStart.prepared, gen, workspacePick.pendingWorkspace?.workspaceId,
+      edited ? { deliverable, responsibility } : undefined)
     if (started.state === 'refused') {
       setQuickStart(null)
       setNotice(`开工未受理（${started.step}：${started.code}）；草稿已保留。`)
@@ -232,6 +239,9 @@ export function DesktopPage({
   const quickStartView: QuickStartView | undefined = quickStart === null ? undefined
     : quickStart.phase === 'confirm'
       ? { phase: 'confirm', goal: quickStart.prepared.goal,
+        deliverable: kickoffFields.deliverable, responsibility: kickoffFields.responsibility,
+        onDeliverableChange: (value) => setKickoffFields((current) => ({ ...current, deliverable: value })),
+        onResponsibilityChange: (value) => setKickoffFields((current) => ({ ...current, responsibility: value })),
         ...(workspacePick.pendingWorkspace === null ? {} : { workspaceTitle: workspacePick.pendingWorkspace.title }),
         onStart: () => { void confirmQuickStart() }, onCancel: () => setQuickStart(null) }
       : { phase: quickStart.phase }
