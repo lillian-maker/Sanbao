@@ -8,6 +8,7 @@
  * refusal stops the chain and is reported by its own code. The implicit workspace is Sage's own
  * 「未关联工作区」 directory (frame 03 names that group in the sidebar). */
 import type { ActionConfirmationCard } from '../../../appservice/action-confirmations.js'
+import type { KickoffPlan } from '../../../appservice/contracts.js'
 import { SAGE_REQUEST_TIMEOUT_MS } from '../../contracts.js'
 
 export const QUICK_START_FIELDS = {
@@ -20,16 +21,24 @@ export type QuickStartOutcome<T> = { readonly state: 'ok', readonly value: T } |
 /** User-edited confirm-card fields. When present they replace the QUICK_START_FIELDS defaults
  *  written at prepare time, and the confirmation must be re-fingerprinted before convert. */
 export type QuickStartFieldOverrides = { readonly deliverable: string, readonly responsibility: string }
+/** 帧 04 七段规划卡：模型草稿，确认前可编辑——绝不当作确定性规格渲染。 */
+export type KickoffPlanState =
+  | { readonly state: 'loading' }
+  | { readonly state: 'read', readonly plan: KickoffPlan }
+  | { readonly state: 'unavailable', readonly code: string }
+/** The planner turn is a bounded agent run (main-side budget 90s); the generic 5s request
+ *  timeout would cut every real plan off mid-turn, so this call carries its own ceiling. */
+const KICKOFF_PLAN_TIMEOUT_MS = 100_000
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
 }
 
-async function post(path: string, body: Record<string, unknown>): Promise<unknown> {
+async function post(path: string, body: Record<string, unknown>, timeoutMs = SAGE_REQUEST_TIMEOUT_MS): Promise<unknown> {
   try {
     const response = await fetch(path, {
       method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body),
-      cache: 'no-store', signal: AbortSignal.timeout(SAGE_REQUEST_TIMEOUT_MS),
+      cache: 'no-store', signal: AbortSignal.timeout(timeoutMs),
     })
     return await response.json().catch(() => undefined)
   } catch {
@@ -55,6 +64,18 @@ export async function prepareQuickStart(text: string): Promise<QuickStartOutcome
     return { state: 'refused', step: 'draft/prepare-confirm', code: codeOf(prepared, 'confirmation-unavailable') }
   }
   return { state: 'ok', value: { draftId, goal, card: prepared.card as unknown as ActionConfirmationCard } }
+}
+
+/** 帧 04：为已准备好的草稿拉一次七段规划。denied/refused/unavailable 全部收成
+ *  unavailable + 具名 code——规划是建议性的，任何失败都不阻塞确认卡本身。 */
+export async function fetchKickoffPlan(draftId: string): Promise<KickoffPlanState> {
+  const outcome = await post('/.sage/draft/kickoff-plan', { draftId }, KICKOFF_PLAN_TIMEOUT_MS)
+  const plan = isRecord(outcome) && outcome.state === 'read' && isRecord(outcome.plan) ? outcome.plan : undefined
+  const fields = ['goal', 'scope', 'deliverable', 'constraints', 'acceptance', 'capabilityGaps', 'executionPlan'] as const
+  if (plan !== undefined && fields.every((field) => typeof plan[field] === 'string')) {
+    return { state: 'read', plan: plan as unknown as KickoffPlan }
+  }
+  return { state: 'unavailable', code: codeOf(outcome, 'kickoff-plan-unavailable') }
 }
 
 export async function startQuickMatter(prepared: QuickStartPrepared, expectedContextGeneration: number, preferredWorkspaceRef?: string, fieldOverrides?: QuickStartFieldOverrides): Promise<QuickStartOutcome<{ readonly matterRef: string }>> {

@@ -126,3 +126,70 @@ describe('the draft confirm path with the single-card gate (ticket 025)', () => 
     expect(await response.json()).toEqual({ state: 'refused', draftId: 'draft-1', code: 'draft-incomplete' })
   })
 })
+
+describe('the kickoff-plan route (Figma 帧 04)', () => {
+  const PLAN = {
+    goal: 'g', scope: 's', deliverable: 'd', constraints: 'c',
+    acceptance: 'a', capabilityGaps: 'cg', executionPlan: 'ep',
+  }
+  function kickoffHarness(options: {
+    readonly wired?: boolean
+    readonly planner?: { readonly plan: (goal: string) => Promise<unknown> }
+  } = {}) {
+    const providers = createUnavailableFirstService(null, {
+      draftCustodyPorts: draftCustodyTestPorts({ bindingRef: 'c-025' }),
+      ...(options.wired === false ? {} : {
+        draftKickoffGoal: () => ({ state: 'read' as const, goal: '评估德国市场' }),
+        kickoffPlanner: options.planner ?? { plan: async () => ({ state: 'read' as const, plan: PLAN }) },
+      }),
+    })
+    const post = (body: unknown) => handleSageServiceRequest(
+      new Request('dsh-app://app/.sage/draft/kickoff-plan', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }),
+      { callerBinding: { correlation: 'c-025' }, providers } as never,
+    )
+    return { post }
+  }
+
+  it('passes the planner outcome through unchanged once admitted', async () => {
+    const h = kickoffHarness()
+    const response = await h.post({ draftId: 'draft-1' })
+    expect(await response.json()).toEqual({ state: 'read', plan: PLAN })
+  })
+
+  it('names the planner code when the utility session fails — no invented fields', async () => {
+    const h = kickoffHarness({ planner: { plan: async () => ({ state: 'unavailable', code: 'kickoff-plan-invalid-json' }) } })
+    const response = await h.post({ draftId: 'draft-1' })
+    expect(await response.json()).toEqual({ state: 'unavailable', code: 'kickoff-plan-invalid-json' })
+  })
+
+  it('refuses by name when the goal port or planner is not wired', async () => {
+    const h = kickoffHarness({ wired: false })
+    const response = await h.post({ draftId: 'draft-1' })
+    expect(await response.json()).toEqual({ state: 'refused', draftId: 'draft-1', code: 'kickoff-planner-unavailable' })
+  })
+
+  it('keeps the body exact: extra keys, a missing draftId and a bad id are all transport refusals', async () => {
+    const h = kickoffHarness()
+    for (const body of [{ draftId: 'draft-1', extra: true }, { draftId: '' }, { draftId: 'no-prefix' }, {}]) {
+      const response = await h.post(body)
+      expect(response.status).toBe(400)
+      expect(await response.json()).toMatchObject({ code: 'invalid-draft-request', stage: 'intent' })
+    }
+  })
+
+  it('rejects non-POST methods and non-JSON bodies at transport', async () => {
+    const providers = createUnavailableFirstService(null, { draftCustodyPorts: draftCustodyTestPorts({ bindingRef: 'c-025' }) })
+    const deps = { callerBinding: { correlation: 'c-025' }, providers } as never
+    const get = await handleSageServiceRequest(
+      new Request('dsh-app://app/.sage/draft/kickoff-plan'),
+      deps,
+    )
+    expect(get.status).toBe(405)
+    expect(get.headers.get('allow')).toBe('POST')
+    const text = await handleSageServiceRequest(
+      new Request('dsh-app://app/.sage/draft/kickoff-plan', { method: 'POST', headers: { 'content-type': 'text/plain' }, body: '{"draftId":"draft-1"}' }),
+      deps,
+    )
+    expect(text.status).toBe(415)
+  })
+})

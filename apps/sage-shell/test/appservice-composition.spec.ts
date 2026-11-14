@@ -204,6 +204,8 @@ describe('matter projection slot (WT-02D.1)', () => {
       'inboxMessagesWrite',
       'inputSelectionsClear',
       'inputSelectionsSelect',
+      // Figma 帧 04: the kickoff-plan draft route (one bounded model turn over a utility session).
+      'kickoffPlanDraft',
       // Figma knowledge-graph domain (S042): the merged graph read + business-family writes.
       'knowledgeGraphRead',
       'knowledgeGraphWrite',

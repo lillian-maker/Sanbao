@@ -555,6 +555,7 @@
 | ADR-0472 | 记忆域：memory/items+settings device-local 双 store（D1）、单路由 GET/POST /.sage/memory（D2）、设置记忆 pane（D3）。 | [Note](../notes/implemented/surface/2026-11-11-figma-memory-domain.md) |
 | ADR-0473 | 审核域：matters/review-reports+findings 双 store（D1）、单路由 /.sage/reviews（D2）、S023 会话审核结果卡（D3）。 | [Note](../notes/implemented/surface/2026-11-11-figma-review-domain.md) |
 | ADR-0474 | WP22 删除批：Figma 无面的 16 项能力面整批下线含后端接线（D1）、ADR-0442 保留规则对本批显式失效（D2）、authority 表 70→57 与 policy 样例 91→78 同步（D3）、projectRef 移除与字节上限保留（D4）。 | [Note](../notes/implemented/surface/2026-11-11-figma-wp22-deletion-batch.md) |
+| ADR-0475 | kickoff 七段规划卡：utility session 复用 host bridge 生成 AI 计划草稿（D1）、draft.kickoff-plan 独立 external-write 准入（D2）、规划建议性失败具名不阻塞（D3）。 | [Note](../notes/implemented/surface/2026-11-14-kickoff-plan-utility-session.md) |
 - 日期：YYYY-MM-DD
 - 决策者：<人/角色>
 - 决策记录：[Note](../notes/{lifecycle}/{class}/YYYY-MM-DD-topic.md)

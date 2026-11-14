@@ -2,7 +2,7 @@
 import { randomUUID } from 'node:crypto'
 import type { SageViewState } from '../product/contracts.js'
 import type { SageMatterViewState } from '../product/view-state.js'
-import type { AcceptanceDecisionRequest, AcceptanceStatus, ActionConfirmationPrepareOutcome, ApprovalAnswerOutcome, ApprovalGrantRevokeRequest, ApprovalGrantScope, ApprovalStatus, ApprovalWithdrawOutcome, ArtifactCloseOutcome, ArtifactFullscreenOutcome, ArtifactObserveOutcome, ArtifactOpenOutcome, ArtifactStatus, ArtifactWindowOutcome, AttachmentAdoptOutcome, AttachmentAdoptRequest, AttachmentControlOutcome, AttachmentPickOutcome, AttachmentStatus, AttachmentUploadOutcome, AutomationStatus, AutomationWriteRequest, CapabilityStatus, ClarificationAnswerOutcome, ClarificationStatus, CredentialEntryView, CredentialOutcome, DraftConfirmationOutcome, DraftCallerScope, DraftConversionRequest, DraftConvertOutcome, DraftReconcileOutcome, DraftStatus, EditDraftDiffOutcome, EditDraftPrepareWritebackOutcome, EditDraftStatus, EditDraftUpdateOutcome, EditDraftWritebackOutcome, ExternalLinkOutcome, FeedbackReceiptView, FeedbackStatus, FileCandidateStatus, FileReferenceOutcome, FileReferenceRecord, FileReferenceUse, InputSelectionOutcome, InputSelectionsStatus, CollaborationWriteRequest, KnowledgeBaseCreateRequest, ExpertWriteRequest, MemoryWriteRequest, WorkspaceRuleWriteRequest, GraphWriteRequest, InboxChannelWriteRequest, InboxMessageWriteRequest, BillingWriteRequest, ReviewStatus, ReviewWriteRequest, TeamWriteRequest, MatterAdminOutcome, MatterAdminStatus, MatterBatchResult, MatterLinkState, MatterListState, MatterRenameResult, ModelConfigOutcome, OnboardingGateStatus, ModelConfigStatus, ModelQueueStatus, NotificationStatus, NotificationWriteRequest, PlanModeSwitchReceipt, PlanOutcome, PlanStepExecuteOutcome, PlanStepOutcome, PlansStatus, PreferencesSaveOutcome, PreferencesStatus, QueueItemOutcome, ReadoutProvider, ReadoutState, RunLogOutcome, RunMonitorView, SageServiceState, SearchOutcome, ServiceCommandOutcome, ServiceCommandStatus, ServiceProviders, SessionAnchorListOutcome, SessionAnchorLocateOutcome, SessionAnchorsStatus, SessionAttemptStatus, SessionChannelStatus, SessionControlOutcome, SessionEditResendOutcome, SessionEditSaveOutcome, SessionEditVerifyOutcome, SessionEditsStatus, SessionHistoryStatus, SessionMessageFlagOutcome, SessionMessageFlagsStatus, SessionPlanModeStatus, SessionRunDetailOutcome, SessionRunListOutcome, SessionSendOutcome, SettingsLeaf, SideChatCreateOutcome, SideChatReadOutcome, SideChatReturnOutcome, SideChatSendOutcome, SideChatsStatus, TerminalReadOutcome, TerminalStatus, ToolResultsStatus, UsageStatus, SettingsWriteRequest, UsageTokensStatus, WorkspaceAdoptOutcome, WorkspaceListStatus, WorkspaceMutationOutcome, WorkspaceMutationRequest } from './contracts.js'
+import type { AcceptanceDecisionRequest, AcceptanceStatus, ActionConfirmationPrepareOutcome, ApprovalAnswerOutcome, ApprovalGrantRevokeRequest, ApprovalGrantScope, ApprovalStatus, ApprovalWithdrawOutcome, ArtifactCloseOutcome, ArtifactFullscreenOutcome, ArtifactObserveOutcome, ArtifactOpenOutcome, ArtifactStatus, ArtifactWindowOutcome, AttachmentAdoptOutcome, AttachmentAdoptRequest, AttachmentControlOutcome, AttachmentPickOutcome, AttachmentStatus, AttachmentUploadOutcome, AutomationStatus, AutomationWriteRequest, CapabilityStatus, ClarificationAnswerOutcome, ClarificationStatus, CredentialEntryView, CredentialOutcome, DraftConfirmationOutcome, DraftCallerScope, KickoffPlanOutcome, DraftConversionRequest, DraftConvertOutcome, DraftReconcileOutcome, DraftStatus, EditDraftDiffOutcome, EditDraftPrepareWritebackOutcome, EditDraftStatus, EditDraftUpdateOutcome, EditDraftWritebackOutcome, ExternalLinkOutcome, FeedbackReceiptView, FeedbackStatus, FileCandidateStatus, FileReferenceOutcome, FileReferenceRecord, FileReferenceUse, InputSelectionOutcome, InputSelectionsStatus, CollaborationWriteRequest, KnowledgeBaseCreateRequest, ExpertWriteRequest, MemoryWriteRequest, WorkspaceRuleWriteRequest, GraphWriteRequest, InboxChannelWriteRequest, InboxMessageWriteRequest, BillingWriteRequest, ReviewStatus, ReviewWriteRequest, TeamWriteRequest, MatterAdminOutcome, MatterAdminStatus, MatterBatchResult, MatterLinkState, MatterListState, MatterRenameResult, ModelConfigOutcome, OnboardingGateStatus, ModelConfigStatus, ModelQueueStatus, NotificationStatus, NotificationWriteRequest, PlanModeSwitchReceipt, PlanOutcome, PlanStepExecuteOutcome, PlanStepOutcome, PlansStatus, PreferencesSaveOutcome, PreferencesStatus, QueueItemOutcome, ReadoutProvider, ReadoutState, RunLogOutcome, RunMonitorView, SageServiceState, SearchOutcome, ServiceCommandOutcome, ServiceCommandStatus, ServiceProviders, SessionAnchorListOutcome, SessionAnchorLocateOutcome, SessionAnchorsStatus, SessionAttemptStatus, SessionChannelStatus, SessionControlOutcome, SessionEditResendOutcome, SessionEditSaveOutcome, SessionEditVerifyOutcome, SessionEditsStatus, SessionHistoryStatus, SessionMessageFlagOutcome, SessionMessageFlagsStatus, SessionPlanModeStatus, SessionRunDetailOutcome, SessionRunListOutcome, SessionSendOutcome, SettingsLeaf, SideChatCreateOutcome, SideChatReadOutcome, SideChatReturnOutcome, SideChatSendOutcome, SideChatsStatus, TerminalReadOutcome, TerminalStatus, ToolResultsStatus, UsageStatus, SettingsWriteRequest, UsageTokensStatus, WorkspaceAdoptOutcome, WorkspaceListStatus, WorkspaceMutationOutcome, WorkspaceMutationRequest } from './contracts.js'
 import { DEFAULT_DISPLAY_PREFERENCE_VALUES, PlaybookListStatus, PlaybookRunRecord, PlaybookOutcome} from './contracts.js'
 import type {
   EditDraftCreatePreparation,
@@ -209,6 +209,13 @@ export interface ServiceOptions {
     { readonly state: 'locked' | 'missing' | 'incomplete' | 'already-converted' | 'attempt-pending' | 'attempt-dispatching' | 'attempt-unknown' }
     | { readonly state: 'unreadable', readonly code: string }
     | { readonly state: 'ready', readonly request: DraftConversionRequest }
+  /** Figma kickoff 规划卡：草稿目标文本 + 一次性工具会话规划器。目标文本离开本机
+   *  交给模型——这是 external-write，两端缺一即具名拒绝，绝不本地伪造计划。 */
+  readonly draftKickoffGoal?: (request: { readonly draftId: string }) =>
+    | { readonly state: 'read', readonly goal: string }
+    | { readonly state: 'missing' }
+    | { readonly state: 'unavailable', readonly code: string }
+  readonly kickoffPlanner?: { readonly plan: (goal: string) => Promise<KickoffPlanOutcome> }
   /** Ticket 002: record the custody receipt (the only place a matterRef is written). */
   readonly draftCommitConversion?: (request: { readonly draftId: string, readonly matterRef: string }) => void
   readonly draftSettleAttempt?: (request: { readonly draftId: string, readonly correlation: string, readonly matterRef: string }) => boolean
@@ -593,7 +600,7 @@ function matterGovernanceFailureCode(result: MatterGovernanceAdmissionResult): s
  *  `undefined` when the route may proceed. */
 async function precheckDraftConversion(
   options: ServiceOptions,
-  operation: 'draft.prepare-confirm' | 'draft.convert',
+  operation: 'draft.prepare-confirm' | 'draft.convert' | 'draft.kickoff-plan',
   draftId: string,
 ): Promise<ProtectedEffectAdmissionFailure | undefined> {
   const correlation = options.protectedEffectCorrelation?.() ?? randomUUID()
@@ -1294,6 +1301,34 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
         ...(prepared.request.draftVersion === undefined ? {} : { draftVersion: prepared.request.draftVersion }),
       })
       return serviceJson({ state: 'prepared', draftId: request.draftId, card } satisfies DraftConfirmationOutcome, 200)
+    },
+    async kickoffPlanDraft(request: { readonly draftId: string }): Promise<Response> {
+      // Figma 帧 04：同一 admission 前置（caller→context→identity→frame→candidate），
+      // external-write 授权独立于 convert——目标文本出域是另一笔 grant。
+      const precheck = await precheckDraftConversion(options, 'draft.kickoff-plan', request.draftId)
+      if (precheck !== undefined) {
+        return serviceJson({
+          state: 'denied',
+          draftId: request.draftId,
+          code: precheck.code,
+          stage: precheck.stage,
+          retryable: precheck.retryable,
+        } satisfies KickoffPlanOutcome, 200)
+      }
+      const goalOf = options.draftKickoffGoal
+      const planner = options.kickoffPlanner
+      if (goalOf === undefined || planner === undefined) {
+        return serviceJson({ state: 'refused', draftId: request.draftId, code: 'kickoff-planner-unavailable' } satisfies KickoffPlanOutcome, 200)
+      }
+      const goal = goalOf(request)
+      if (goal.state === 'missing') {
+        return serviceJson({ state: 'refused', draftId: null, code: 'draft-missing' } satisfies KickoffPlanOutcome, 200)
+      }
+      if (goal.state === 'unavailable') {
+        return serviceJson({ state: 'unavailable', code: goal.code } satisfies KickoffPlanOutcome, 200)
+      }
+      const outcome = await planner.plan(goal.goal)
+      return serviceJson(outcome, 200)
     },
     async reconcileDraft(request: { readonly draftId: string }): Promise<Response> {
       // The custodian's verdict (settled/failed/unknown) rides the dispatched receipt; anything

@@ -67,6 +67,7 @@ const SAGE_DRAFT_CONVERT_PATH = '/.sage/draft/convert'
 const SAGE_DRAFT_RECONCILE_PATH = '/.sage/draft/reconcile'
 /** Ticket 025: the draft flow's single pre-execution confirmation card (main builds the intent). */
 const SAGE_DRAFT_PREPARE_CONFIRM_PATH = '/.sage/draft/prepare-confirm'
+const SAGE_DRAFT_KICKOFF_PLAN_PATH = '/.sage/draft/kickoff-plan'
 /** Ticket 011: one route for the three named link operations. */
 const SAGE_MATTER_LINK_PATH = '/.sage/matter/link'
 /** Ticket 005: one route admitting a prompt; the answer is the base's own acknowledgement. */
@@ -1133,7 +1134,7 @@ export async function handleSageServiceRequest(request: Request, deps: ServiceDe
     return deps.providers.linkWorkspace(parsed)
   }
 
-  if (url.pathname === SAGE_DRAFT_RECONCILE_PATH || url.pathname === SAGE_DRAFT_PREPARE_CONFIRM_PATH) {
+  if (url.pathname === SAGE_DRAFT_RECONCILE_PATH || url.pathname === SAGE_DRAFT_PREPARE_CONFIRM_PATH || url.pathname === SAGE_DRAFT_KICKOFF_PLAN_PATH) {
     if (request.method !== 'POST') return transportDenial(405, { allow: 'POST' })
     const contentType = request.headers.get('content-type')?.split(';', 1)[0]?.trim().toLowerCase()
     if (contentType !== 'application/json') return transportDenial(415)
@@ -1145,6 +1146,7 @@ export async function handleSageServiceRequest(request: Request, deps: ServiceDe
     }
     if (url.pathname === SAGE_DRAFT_RECONCILE_PATH) return deps.providers.reconcileDraft(parsed as { draftId: string })
     if (url.pathname === SAGE_DRAFT_PREPARE_CONFIRM_PATH) return deps.providers.prepareDraftConfirmation(parsed as { draftId: string })
+    return deps.providers.kickoffPlanDraft(parsed as { draftId: string })
   }
 
   if (url.pathname === SAGE_DRAFT_CREATE_PATH || url.pathname === SAGE_DRAFT_UPDATE_PATH || url.pathname === SAGE_DRAFT_CONVERT_PATH) {
@@ -2320,7 +2322,7 @@ function parseDraftRequest(body: string, pathname: string): unknown {
     }
     return undefined
   }
-  if (pathname.endsWith('/reconcile') || pathname.endsWith('/cancel') || pathname.endsWith('/prepare-confirm')) {
+  if (pathname.endsWith('/reconcile') || pathname.endsWith('/cancel') || pathname.endsWith('/prepare-confirm') || pathname.endsWith('/kickoff-plan')) {
     if (Object.keys(record).length !== 1 || !isDeviceDraftId(record.draftId)) return undefined
     return { draftId: record.draftId }
   }

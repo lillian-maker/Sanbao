@@ -84,6 +84,13 @@
     },
     {
       "roleRef": "role:owner",
+      "operation": "draft.kickoff-plan",
+      "actionScope": "draft.kickoff",
+      "effectClass": "external-write",
+      "requiresDecision": false
+    },
+    {
+      "roleRef": "role:owner",
       "operation": "matter.link.add",
       "actionScope": "matter.link",
       "effectClass": "local-write",

@@ -3004,6 +3004,24 @@ export type DraftConfirmationOutcome =
    *  same staged shape as the convert denial so the surface words both routes alike. */
   | { readonly state: 'denied', readonly draftId: string, readonly code: string, readonly stage: string, readonly retryable: boolean }
 
+/** Figma kickoff 规划卡（帧 04）：七段结构化计划。内容由工具会话一次 agent 回合生成，
+ *  是草稿而非确定性规格——渲染端必须标注「AI 生成，确认前可编辑」。 */
+export interface KickoffPlan {
+  readonly goal: string
+  readonly scope: string
+  readonly deliverable: string
+  readonly constraints: string
+  readonly acceptance: string
+  readonly capabilityGaps: string
+  readonly executionPlan: string
+}
+
+export type KickoffPlanOutcome =
+  | { readonly state: 'read', readonly plan: KickoffPlan }
+  | { readonly state: 'unavailable', readonly code: string }
+  | { readonly state: 'denied', readonly draftId: string, readonly code: string, readonly stage: string, readonly retryable: boolean }
+  | { readonly state: 'refused', readonly draftId: string | null, readonly code: string }
+
 /** Ticket 003: asking the same request — never a second creation — what actually happened. */
 export type DraftReconcileOutcome =
   | { readonly state: 'settled', readonly draftId: string, readonly matterRef: string }
@@ -3270,6 +3288,7 @@ export interface ServiceProviders {
   /** Ticket 025: prepare the single pre-execution card for one exact intent / for the draft. */
   readonly prepareActionConfirmation: (intent: SageActionIntentV2) => Promise<Response>
   readonly prepareDraftConfirmation: (request: { readonly draftId: string }) => Promise<Response>
+  readonly kickoffPlanDraft: (request: { readonly draftId: string }) => Promise<Response>
   /** Ticket 011: the named link operations — add, remove, set/clear the default environment. */
   readonly linkWorkspace: (request: { readonly action: 'link' | 'unlink' | 'set-default', readonly matterRef: string, readonly workspaceRef?: string }) => Promise<Response>
   /** Ticket 003: reconcile the open creation attempt of one draft (same request, no replay). */

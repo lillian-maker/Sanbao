@@ -49,6 +49,7 @@ import { ACTION_AUTHORITY_TABLE } from './action-authority-table.js'
 import { createWorkspaceMetaWiring, createWorkspaceMutations } from './workspace-mutations.js'
 import { createFileCandidates, createFileReferences } from './workspace-files.js'
 import { createDraftStore } from './draft-store.js'
+import { kickoffDraftPorts } from './kickoff-planner.js'
 import { createSessionChannel } from './session-channel.js'
 import { createAttachments } from './attachments.js'
 import { createArtifacts } from './artifacts.js'
@@ -397,6 +398,13 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
       return gate === undefined ? undefined : toDraftStatus(gate)
     },
     draftPrepareConversion: (request: { readonly draftId: string }) => drafts.prepareConversion(request.draftId, signedIn()),
+    // Figma 帧 04：规划只读草稿目标文本；locked/unreadable 如实区分，绝不把损坏账本读成「无草稿」。
+    ...kickoffDraftPorts({
+      sageRoot: paths.root,
+      callBridge: (endpoint, payload) => host.bridgeCall(endpoint, payload),
+      nextId: () => randomUUID(),
+      listDrafts: () => drafts.list(signedIn()),
+    }),
     draftBeginAttempt: (request: { readonly draftId: string, readonly correlation: string, readonly prepared?: DraftConversionRequest }) =>
       drafts.beginAttempt(request.draftId, request.correlation, request.prepared) !== undefined,
     draftMarkDispatched: (request: { readonly draftId: string, readonly correlation: string }) =>

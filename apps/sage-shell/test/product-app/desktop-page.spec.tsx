@@ -1713,7 +1713,8 @@ describe('P7-O4 model label pre-read and P1 workspace deep links', () => {
     // 交付物/责任方是确认卡上的可编辑声明，默认值预填、用户可改。
     expect(node<HTMLInputElement>(card, 'input[aria-label="交付物"]').value).toBe('会话产出')
     expect(node<HTMLInputElement>(card, 'input[aria-label="责任方"]').value).toBe('Sage 助手（自动）')
-    expect(calls.map((c) => c.url).filter((u) => u.startsWith('/.sage/draft'))).toEqual(['/.sage/draft/create', '/.sage/draft/update', '/.sage/draft/prepare-confirm'])
+    // 帧 04：确认卡出现后并行拉一次 kickoff-plan（本 mock 未接线 → 具名 unavailable，不阻塞卡片）。
+    expect(calls.map((c) => c.url).filter((u) => u.startsWith('/.sage/draft'))).toEqual(['/.sage/draft/create', '/.sage/draft/update', '/.sage/draft/prepare-confirm', '/.sage/draft/kickoff-plan'])
     expect(calls.find((c) => c.url === '/.sage/draft/update')?.body).toEqual({ draftId: 'd1', fields: { goal: '帮我评估德国市场的进入机会', deliverable: '会话产出', responsibility: 'Sage 助手（自动）' } })
     // No send and no convert before the card is confirmed (Ticket 025).
     expect(calls.some((c) => c.url === '/.sage/draft/convert' || c.url === '/.sage/session/send')).toBe(false)
@@ -1763,11 +1764,65 @@ describe('P7-O4 model label pre-read and P1 workspace deep links', () => {
     // the card fingerprinted on c1 described the old fields and must not cover the new ones.
     expect(draftCalls).toEqual([
       '/.sage/draft/create', '/.sage/draft/update', '/.sage/draft/prepare-confirm',
+      '/.sage/draft/kickoff-plan',
       '/.sage/draft/update', '/.sage/draft/prepare-confirm', '/.sage/draft/convert(c2)',
     ])
     const updates = calls.filter((c) => c.url === '/.sage/draft/update').map((c) => c.body?.fields)
     expect(updates[1]).toEqual({ deliverable: '德国市场进入可行性报告', responsibility: 'Sage 助手（自动）' })
     expect(calls.find((c) => c.url === '/.sage/draft/convert')?.body).toEqual({ draftId: 'd1', confirmationId: 'c2' })
+  })
+
+  it('Figma 帧 04: a read kickoff plan renders the seven AI-drafted sections on the confirm card', async () => {
+    const plan = {
+      goal: '评估德国市场', scope: '只评估不执行', deliverable: '可行性报告',
+      constraints: '两周内', acceptance: '含竞品对比', capabilityGaps: '无', executionPlan: '收集；分析；撰写',
+    }
+    const fetcher = vi.fn(async (url: string, init?: RequestInit) => {
+      const body = init?.body === undefined ? undefined : JSON.parse(String(init.body))
+      if (url === '/.sage/model-config' && body?.action === 'catalog') return catalogReceipt.clone()
+      if (url === '/.sage/draft/create') return Response.json({ state: 'unlocked', drafts: [{ draftId: 'd1' }] })
+      if (url === '/.sage/draft/update') return Response.json({ state: 'unlocked', drafts: [{ draftId: 'd1' }] })
+      if (url === '/.sage/draft/prepare-confirm') return Response.json({ state: 'prepared', draftId: 'd1', card: { confirmationId: 'c1' } })
+      if (url === '/.sage/draft/kickoff-plan') return Response.json({ state: 'read', plan })
+      return Response.json({ state: 'refused', code: 'unavailable' })
+    })
+    vi.stubGlobal('fetch', fetcher)
+    const { container } = mount(async () => homeRead(['ws-1']), signedInBootstrap)
+    await settle()
+    write(container, '帮我评估德国市场的进入机会')
+    click(button(container, '发送任务'))
+    await settle()
+    const card = node(container, '[aria-label="开工确认卡"]')
+    // 七段如实呈现 + AI 草稿标注；可编辑字段仍是交付物/责任方输入，不被计划文本覆盖。
+    expect(card.textContent).toContain('AI 生成的计划草稿')
+    for (const label of ['目标', '范围', '交付物', '约束', '验收清单', '能力缺口', '执行计划']) {
+      expect(card.textContent).toContain(label)
+    }
+    expect(card.textContent).toContain('收集；分析；撰写')
+    expect(node<HTMLInputElement>(card, 'input[aria-label="交付物"]').value).toBe('会话产出')
+  })
+
+  it('Figma 帧 04: an unavailable kickoff plan names its code and never blocks the card', async () => {
+    const fetcher = vi.fn(async (url: string, init?: RequestInit) => {
+      const body = init?.body === undefined ? undefined : JSON.parse(String(init.body))
+      if (url === '/.sage/model-config' && body?.action === 'catalog') return catalogReceipt.clone()
+      if (url === '/.sage/draft/create') return Response.json({ state: 'unlocked', drafts: [{ draftId: 'd1' }] })
+      if (url === '/.sage/draft/update') return Response.json({ state: 'unlocked', drafts: [{ draftId: 'd1' }] })
+      if (url === '/.sage/draft/prepare-confirm') return Response.json({ state: 'prepared', draftId: 'd1', card: { confirmationId: 'c1' } })
+      if (url === '/.sage/draft/kickoff-plan') return Response.json({ state: 'unavailable', code: 'kickoff-plan-timeout' })
+      return Response.json({ state: 'refused', code: 'unavailable' })
+    })
+    vi.stubGlobal('fetch', fetcher)
+    const { container } = mount(async () => homeRead(['ws-1']), signedInBootstrap)
+    await settle()
+    write(container, '一句话任务')
+    click(button(container, '发送任务'))
+    await settle()
+    const card = node(container, '[aria-label="开工确认卡"]')
+    expect(card.textContent).toContain('kickoff-plan-timeout')
+    expect(card.textContent).not.toContain('执行计划')
+    // 开始执行仍然可用——规划是建议性的。
+    expect(button(card, '开始执行')).toBeDefined()
   })
 
   it('ADR-0449 quick start refuses by step and keeps the draft when the chain breaks', async () => {

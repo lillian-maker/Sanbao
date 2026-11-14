@@ -148,6 +148,10 @@ body:has(#sage-trial-banner) .sage-desktop.product-window { padding-top: 0; }
 .sage-desktop .sg-kickoff-card h2 { margin: 0; font-size: 14px; font-weight: 600; color: var(--sage-ink); }
 .sage-desktop .sg-kickoff-goal { margin: 0; font-size: 14px; line-height: 22px; color: var(--sage-ink); white-space: pre-wrap; }
 .sage-desktop .sg-kickoff-actions { display: flex; justify-content: flex-end; gap: 8px; }
+.sage-desktop .sg-kickoff-plan { display: grid; gap: 6px; max-height: 260px; overflow-y: auto; }
+.sage-desktop .sg-kickoff-plan-row { display: grid; grid-template-columns: 64px 1fr; gap: 8px; font-size: 13px; line-height: 20px; }
+.sage-desktop .sg-kickoff-plan-label { color: var(--sage-muted); }
+.sage-desktop .sg-kickoff-plan-value { color: var(--sage-ink); white-space: pre-wrap; }
 .sage-desktop .sg-credential-guide { margin: 12px 0; padding: 14px 16px; border: 1px solid var(--sage-border); border-radius: 12px; background: var(--sage-surface); display: grid; gap: 8px; }
 .sage-desktop .sg-credential-guide h2 { margin: 0; font-size: 14px; font-weight: 600; color: var(--sage-ink); }
 .sage-desktop .sg-credential-guide-actions { display: flex; justify-content: flex-end; gap: 8px; }

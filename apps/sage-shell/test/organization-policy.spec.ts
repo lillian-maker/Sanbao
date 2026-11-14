@@ -244,15 +244,15 @@ describe('local organization policy provider (WT-02B.2E)', () => {
           readonly requiresDecision: boolean
         }>
       }
-      expect(parsed.grants).toHaveLength(81)
+      expect(parsed.grants).toHaveLength(82)
 
       const tableEntries = Object.entries(ACTION_AUTHORITY_TABLE)
-      expect(tableEntries).toHaveLength(60)
+      expect(tableEntries).toHaveLength(61)
 
       const readGrants = parsed.grants.filter((grant) => grant.effectClass === 'local-read')
       const nonReadGrants = parsed.grants.filter((grant) => grant.effectClass !== 'local-read')
       expect(readGrants).toHaveLength(19)
-      expect(nonReadGrants).toHaveLength(62)
+      expect(nonReadGrants).toHaveLength(63)
 
       const expectedReadOps = new Set(['matter.read', ...PROJECTION_READ_OPERATIONS])
       const actualReadOps = new Set(readGrants.map((grant) => grant.operation))
@@ -265,7 +265,7 @@ describe('local organization policy provider (WT-02B.2E)', () => {
       const outOfTableGrants = nonReadGrants.filter((grant) => !tableOps.has(grant.operation))
       const missingTableOps = [...tableOps].filter((op) => !nonReadGrants.some((grant) => grant.operation === op))
       expect(missingTableOps).toEqual([])
-      expect(inTableGrants).toHaveLength(60)
+      expect(inTableGrants).toHaveLength(61)
 
       // Every in-table grant must match all 4 dimensions of ACTION_AUTHORITY_TABLE.
       for (const grant of inTableGrants) {
@@ -293,8 +293,8 @@ describe('local organization policy provider (WT-02B.2E)', () => {
       expect(outOfTableGrants.map((grant) => grant.operation).sort()).toEqual(expectedOutOfTable)
 
       // Neither ADR-0352 nor the Note prose may claim the stale "含前 39 条中的 29 条" split.
-      expect(noteText).toContain('`ACTION_AUTHORITY_TABLE` 含 62 条非读取 grant 中的 60 条 operation；另外 2 条是')
-      expect(adrText).toContain('60 条与 `ACTION_AUTHORITY_TABLE` 的 operation 集合')
+      expect(noteText).toContain('`ACTION_AUTHORITY_TABLE` 含 63 条非读取 grant 中的 61 条 operation；另外 2 条是')
+      expect(adrText).toContain('61 条与 `ACTION_AUTHORITY_TABLE` 的 operation 集合')
     })
 
     it('rejects organization-policy.json bytes containing invalid UTF-8 instead of decoding lossily with U+FFFD (ADR-0426 D6)', () => {

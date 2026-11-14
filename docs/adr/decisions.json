@@ -17960,6 +17960,38 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0475",
+      "title": "ADR-0475 · kickoff 七段规划卡：utility session + external-write 准入",
+      "status": "accepted（2026-11-14）",
+      "date": "2026-11-14",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "复用 host session bridge 驱动一次性 utility session（scratch cwd 在 $SAGE_ROOT 下）生成七段计划；不新建 provider 客户端、不引入 distillModel、不做 follow-up chips。",
+          "constraints": [
+            "session 无删除 API，成本显式承认",
+            "超时取消并具名 unavailable"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "draft.kickoff-plan 作为 DraftConversionOperation 走同一 precheck 前置；authority table 独立 external-write 条目，与 create-matter grant 是两笔独立授权。",
+          "constraints": [
+            "ADR-0351 准入序不变",
+            "identity/frame 先于候选读库"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "规划建议性：任何失败具名 unavailable 不阻塞确认卡；UI 标注 AI 生成草稿，plan.deliverable 不回写草稿。",
+          "constraints": [
+            "绝不伪造计划字段",
+            "交付物/责任方以可编辑输入为准"
+          ]
+        }
+      ]
     }
   ]
 }

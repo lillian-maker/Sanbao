@@ -386,9 +386,12 @@ describe('the shipped template grants only what the trial loop needs', () => {
     // action-authority-table.ts; the template was the only thing withholding them, so a packaged
     // trial build answered protected-effect-denied on buttons the UI already renders.
     // ADR-0474: session.correction.submit left the table with the corrections surface.
+    // ADR-0475: draft.kickoff-plan joins as external-write — the draft goal text leaves the
+    // device for a model turn, a second grant independent of convert's create-matter.
     const external = shipped.grants.filter((grant) => grant.effectClass === 'external-write')
     expect(external.map((grant) => grant.operation).sort()).toEqual([
       'create-matter',
+      'draft.kickoff-plan',
       'session.approval.answer',
       'session.approval.withdraw',
       'session.queue.edit',

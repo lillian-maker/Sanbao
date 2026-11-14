@@ -2,7 +2,7 @@
  "schemaVersion": 1,
  "sourceCommit": "eeff8967190815c7b5018f7d11b748818d487d37",
  "denominator": {
-  "expected": 83,
+  "expected": 84,
   "sourcePath": "apps/sage-shell/src/appservice/route-skeleton.ts",
   "constantPattern": "^const SAGE_.*_PATH"
  },
@@ -939,6 +939,36 @@
    ],
    "persistence": "run-local confirmation store",
    "runtimeLevel": "L3 local confirmation seam",
+   "runCommand": {
+    "required": true,
+    "actual": false
+   },
+   "unsupportedOperations": [],
+   "currentAuthority": {
+    "status": "violation",
+    "mode": "prepare-only-bypass"
+   },
+   "protectedAdmission": {
+    "required": true,
+    "actual": true
+   }
+  },
+  {
+   "sourceConstant": "SAGE_DRAFT_KICKOFF_PLAN_PATH",
+   "path": "/.sage/draft/kickoff-plan",
+   "method": "POST",
+   "classification": "protected-effect",
+   "policyProfile": "prepare-only",
+   "operations": [
+    "kickoff-plan"
+   ],
+   "callerBinding": "CB1",
+   "activeContext": "caller draftId is a candidate only, matched against the main-owned device draft store inside the device scope via admitDraftConversionPrecheck before any planner call or store operation; no matter, revision or workspace authority",
+   "providers": [
+    "kickoffPlanDraft"
+   ],
+   "persistence": "run-local draft store read plus a non-persisted utility session",
+   "runtimeLevel": "L3 local read plus one bounded model turn",
    "runCommand": {
     "required": true,
     "actual": false

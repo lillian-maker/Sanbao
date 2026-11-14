@@ -8,7 +8,7 @@ import type { DesktopReadState } from './session-controller.js'
 import type { DesktopSession, DesktopSessionAction } from './session.js'
 import type { ComposerWorkspacePick } from './composer-workspace-pick.js'
 import type { QuickStartView } from './desktop-home-content.js'
-import { prepareQuickStart, startQuickMatter, QUICK_START_FIELDS, type QuickStartPrepared } from './quick-start.js'
+import { prepareQuickStart, startQuickMatter, fetchKickoffPlan, QUICK_START_FIELDS, type KickoffPlanState, type QuickStartPrepared } from './quick-start.js'
 
 export function useQuickStart({ state, session, actOnSession, refreshNow, setNotice, pendingWorkspace, clearWorkspacePick }: {
   readonly state: DesktopReadState
@@ -21,7 +21,10 @@ export function useQuickStart({ state, session, actOnSession, refreshNow, setNot
 }): { readonly begin: (text: string) => Promise<void>, readonly view: QuickStartView | undefined } {
   const [quickStart, setQuickStart] = useState<{ readonly phase: 'preparing' } | { readonly phase: 'confirm', readonly prepared: QuickStartPrepared } | { readonly phase: 'starting' } | null>(null)
   const [kickoffFields, setKickoffFields] = useState<{ readonly deliverable: string, readonly responsibility: string }>({ deliverable: QUICK_START_FIELDS.deliverable, responsibility: QUICK_START_FIELDS.responsibility })
+  const [kickoffPlan, setKickoffPlan] = useState<KickoffPlanState>({ state: 'loading' })
   const quickSendPending = useRef(false)
+  // 取消/重开后迟到的规划回包不得覆盖新卡片——draftId 代次就是令牌。
+  const planToken = useRef(0)
   useEffect(() => {
     if (!quickSendPending.current || session === undefined) return
     quickSendPending.current = false
@@ -31,6 +34,7 @@ export function useQuickStart({ state, session, actOnSession, refreshNow, setNot
   const begin = async (text: string): Promise<void> => {
     if (quickStart !== null) return
     setKickoffFields({ deliverable: QUICK_START_FIELDS.deliverable, responsibility: QUICK_START_FIELDS.responsibility })
+    setKickoffPlan({ state: 'loading' })
     setQuickStart({ phase: 'preparing' })
     const prepared = await prepareQuickStart(text)
     if (prepared.state === 'refused') {
@@ -39,6 +43,11 @@ export function useQuickStart({ state, session, actOnSession, refreshNow, setNot
       return
     }
     setQuickStart({ phase: 'confirm', prepared: prepared.value })
+    // 帧 04：规划是一次有界模型回合，与确认卡并行——卡片先到，计划段随后填入或具名失败。
+    const token = ++planToken.current
+    void fetchKickoffPlan(prepared.value.draftId).then((plan) => {
+      if (planToken.current === token) setKickoffPlan(plan)
+    })
   }
   const confirm = async (): Promise<void> => {
     if (quickStart === null || quickStart.phase !== 'confirm') return
@@ -62,7 +71,7 @@ export function useQuickStart({ state, session, actOnSession, refreshNow, setNot
   }
   const view: QuickStartView | undefined = quickStart === null ? undefined
     : quickStart.phase === 'confirm'
-      ? { phase: 'confirm', goal: quickStart.prepared.goal,
+      ? { phase: 'confirm', goal: quickStart.prepared.goal, plan: kickoffPlan,
         deliverable: kickoffFields.deliverable, responsibility: kickoffFields.responsibility,
         onDeliverableChange: (value) => setKickoffFields((current) => ({ ...current, deliverable: value })),
         onResponsibilityChange: (value) => setKickoffFields((current) => ({ ...current, responsibility: value })),

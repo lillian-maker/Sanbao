@@ -34,7 +34,7 @@ policy **必须在首启之后**写入新根。首启前预放会导致 bundled 
 
 ## Grant 样例全量（81 条）
 
-以下是 policy 样例的 81 条 grant，按 actionScope 分组：62 条非读取 grant（60 条在 `ACTION_AUTHORITY_TABLE` 内、2 条表外）+ 19 条读取 grant。`ACTION_AUTHORITY_TABLE` 含 62 条非读取 grant 中的 60 条 operation；另外 2 条是 `generic-action`、`session.clarification.withdraw`（`session.resume` 与 `session.stop` 已随 [ADR-0370](../../../adr/ADR-0370.md) 进入表内，其余 12 条会话内写操作随 [ADR-0428](../../../adr/ADR-0428.md) 进入表内）。这些表外 grant 是惰性的：`session-core-identity.ts` 在读取 policy 前对未注册 operation 返回 `unavailable`，因此不会求值表外 grant；见 [ADR-0352 D2](../../../adr/ADR-0352.md)。
+以下是 policy 样例的 82 条 grant（2026-11-14 随 [ADR-0475](../../../adr/ADR-0475.md) 新增 `draft.kickoff-plan` external-write grant），按 actionScope 分组：63 条非读取 grant（61 条在 `ACTION_AUTHORITY_TABLE` 内、2 条表外）+ 19 条读取 grant。`ACTION_AUTHORITY_TABLE` 含 63 条非读取 grant 中的 61 条 operation；另外 2 条是 `generic-action`、`session.clarification.withdraw`（`session.resume` 与 `session.stop` 已随 [ADR-0370](../../../adr/ADR-0370.md) 进入表内，其余 12 条会话内写操作随 [ADR-0428](../../../adr/ADR-0428.md) 进入表内）。这些表外 grant 是惰性的：`session-core-identity.ts` 在读取 policy 前对未注册 operation 返回 `unavailable`，因此不会求值表外 grant；见 [ADR-0352 D2](../../../adr/ADR-0352.md)。
 
 ### 1. matter.create（1 条）
 - `create-matter`：external-write，不需 decision
@@ -54,10 +54,11 @@ policy **必须在首启之后**写入新根。首启前预放会导致 bundled 
 ### 3. matter.admin（4 条）
 - `matter.admin.{archive,restore,batch,rename}`：matter.admin，local-write，全不需 decision
 
-### 4. draft 家族（5 条，L1-C + B2）
+### 4. draft 家族（6 条，L1-C + B2 + ADR-0475）
 - `draft.{create,update,reconcile}`：draft.custody，local-write，全不需 decision
 - `draft.prepare-confirm`：draft.confirm，local-write，不需 decision
 - `draft.convert`：draft.convert，local-write，不需 decision（**D2b 分层**：convert 额外要求 `create-matter` grant）
+- `draft.kickoff-plan`：draft.kickoff，**external-write**（目标文本出域给模型），不需 decision；与 convert 的 create-matter grant 是两笔独立授权
 
 ### 5. workspace.adopt（1 条）
 - `workspace.adopt`：workspace.adopt，local-write，不需 decision
@@ -252,6 +253,13 @@ policy **必须在首启之后**写入新根。首启前预放会导致 bundled 
       "operation": "draft.convert",
       "actionScope": "draft.convert",
       "effectClass": "local-write",
+      "requiresDecision": false
+    },
+    {
+      "roleRef": "role:owner",
+      "operation": "draft.kickoff-plan",
+      "actionScope": "draft.kickoff",
+      "effectClass": "external-write",
       "requiresDecision": false
     },
     {

@@ -282,6 +282,15 @@ export const ACTION_AUTHORITY_TABLE: Readonly<Record<string, ActionAuthorityEntr
     effectClass: 'local-write',
     requiresDecision: false,
   } satisfies ActionAuthorityEntry),
+  // Figma kickoff 规划卡：目标文本离开本机交给模型生成七段计划草稿。external-write——
+  // 与 session.prepare 同类：用户内容出域，必须独立授权，不搭 convert 的便车。
+  'draft.kickoff-plan': Object.freeze({
+    requiredRoleRef: 'role:owner',
+    operation: 'draft.kickoff-plan',
+    actionScope: 'draft.kickoff',
+    effectClass: 'external-write',
+    requiresDecision: false,
+  } satisfies ActionAuthorityEntry),
   'workspace.adopt': Object.freeze({
     requiredRoleRef: 'role:owner',
     operation: 'workspace.adopt',

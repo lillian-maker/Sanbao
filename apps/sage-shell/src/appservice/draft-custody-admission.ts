@@ -35,6 +35,7 @@ export type DraftCustodyOperation =
 export type DraftConversionOperation =
   | 'draft.prepare-confirm'
   | 'draft.convert'
+  | 'draft.kickoff-plan'
 
 /** B2: every operation the draft family's front steps can admit, custody and conversion alike. */
 export type DraftFamilyOperation = DraftCustodyOperation | DraftConversionOperation
@@ -73,7 +74,7 @@ export function isDeviceDraftId(value: unknown): value is string {
 }
 
 export function isDraftCustodyCandidate(intent: DraftCustodyIntent): boolean {
-  if (!['draft.create', 'draft.update', 'draft.reconcile', 'draft.prepare-confirm', 'draft.convert'].includes(intent.operation)) return false
+  if (!['draft.create', 'draft.update', 'draft.reconcile', 'draft.prepare-confirm', 'draft.convert', 'draft.kickoff-plan'].includes(intent.operation)) return false
   const candidate: unknown = intent.candidate
   if (!isRecord(candidate)) return false
   if (candidate.kind === 'active-session') return Object.keys(candidate).length === 1

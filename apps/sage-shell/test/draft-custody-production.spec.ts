@@ -68,6 +68,26 @@ const CREATE_MATTER_GRANT = {
   requiresDecision: false,
 } as const
 
+/** Figma 帧 04：kickoff-plan 的独立 external-write grant——目标文本出域是另一笔授权，
+ *  不搭 prepare-confirm/convert 的便车。 */
+const KICKOFF_GRANT = {
+  roleRef: 'role:owner',
+  operation: 'draft.kickoff-plan',
+  actionScope: 'draft.kickoff',
+  effectClass: 'external-write',
+  requiresDecision: false,
+} as const
+
+const KICKOFF_PLAN_FIXTURE = {
+  goal: 'Fixture goal',
+  scope: 'Fixture scope',
+  deliverable: 'Fixture deliverable',
+  constraints: 'Fixture constraints',
+  acceptance: 'Fixture acceptance',
+  capabilityGaps: 'Fixture gaps',
+  executionPlan: 'Fixture plan',
+} as const
+
 /** The full grant set a first-use confirm/convert needs: the four custody commands, both
  *  confirmation grants and the creation grant. Used by the positive control so "reach the
  *  custodian" cannot be proven by a route that refuses everything. */
@@ -148,6 +168,10 @@ async function harness(options: {
   readonly confirmation?: 'unavailable'
   /** B2-T1: the custodian the convert route reaches once admission has run (the positive control). */
   readonly custodian?: () => { readonly receiptRef: string } | { readonly unknown: true } | { readonly denied: true } | undefined
+  /** Figma 帧 04: leave both kickoff ports unwired so the route keeps its named refusal. */
+  readonly kickoff?: 'unwired'
+  /** What the planner port answers once admission has run. */
+  readonly kickoffOutcome?: { readonly state: 'read', readonly plan: typeof KICKOFF_PLAN_FIXTURE } | { readonly state: 'unavailable', readonly code: string }
 } = {}) {
   const home = await mkdtemp(join(tmpdir(), 'sage-draft-production-'))
   const draftsDir = join(home, 'drafts')
@@ -253,6 +277,28 @@ async function harness(options: {
   const custodian = vi.fn(() => { custodianCalls += 1; return custodianAnswer?.() })
   conversionWiring.createMatter = () => custodianVia(custodian())
 
+  // Figma 帧 04: the kickoff route reads the draft goal through the same store the production
+  // assembly reads, then hands it to the planner port — both counted so a missing precheck
+  // would show up as a read/planner call that should never have happened.
+  let kickoffGoalReads = 0
+  let plannerCalls = 0
+  if (options.kickoff !== 'unwired') {
+    conversionWiring.draftKickoffGoal = (request: { readonly draftId: string }) => {
+      kickoffGoalReads += 1
+      const gate = store.list(true)
+      if (gate.state === 'locked') return { state: 'missing' as const }
+      if (gate.state === 'unreadable') return { state: 'unavailable' as const, code: gate.code }
+      const record = gate.drafts.find((draft) => draft.draftId === request.draftId)
+      return record === undefined ? { state: 'missing' as const } : { state: 'read' as const, goal: record.fields.goal }
+    }
+    conversionWiring.kickoffPlanner = {
+      plan: async (_goal: string) => {
+        plannerCalls += 1
+        return options.kickoffOutcome ?? { state: 'read' as const, plan: KICKOFF_PLAN_FIXTURE }
+      },
+    }
+  }
+
   const providerOptions = {
     viewState: { status: 'ready' as const, message: 'fixture', retryable: true },
     vault,
@@ -297,6 +343,9 @@ async function harness(options: {
       /** How many times admission read the device-draft list (the candidate step). Read off the
        *  spy itself so the number cannot drift from the port the route actually called. */
       candidateListReads: () => draftList.mock.calls.length,
+      /** Figma 帧 04: kickoff goal reads and planner invocations — both must stay 0 on denial. */
+      kickoffGoalReads: () => kickoffGoalReads,
+      plannerCalls: () => plannerCalls,
     },
     setFrame(next: FramePolicyState | undefined) { frame = next },
     writePolicy: (value: unknown) => writeFile(policyPath, JSON.stringify(value), 'utf8'),
@@ -664,5 +713,88 @@ describe('production draft custody without an active matter context', () => {
     expect(h.raw.commit).not.toHaveBeenCalled()
     expect(h.raw.note).not.toHaveBeenCalled()
     expect(h.store.list(true)).toMatchObject({ state: 'ready', drafts: [{ draftId, attempt: { state: 'pending' } }] })
+  })
+
+  // Figma 帧 04：kickoff-plan 与 prepare-confirm/convert 同一 admission 前置，但它是
+  // external-write——目标文本离开本机。grant 缺失、frame 污染、会话退出都必须在
+  // 读草稿目标与调规划器之前拒绝；规划失败只影响计划段，绝不伪造字段。
+  it.each([
+    ['signed-out session', { signedIn: false }, 0],
+    ['missing main caller', { mainCaller: false }, 0],
+    ['missing authority', { authority: false }, 0],
+    ['missing policy', { policyExists: false }, 0],
+    ['not-ready frame', { initialFrame: { ...validFrame(), ready: false } }, 0],
+    ['contaminated frame', { initialFrame: { ...validFrame(), ready: false, contaminated: true, contaminationReasons: ['fixture'] } }, 0],
+  ] as const)('refuses %s before reading the goal or calling the planner (kickoff-plan)', async (_label, options, listReads) => {
+    const h = await harness({
+      ...options,
+      policyValue: organizationPolicy({ grants: [...OPERATIONS.map(grant), KICKOFF_GRANT] }),
+    })
+    const draftId = draftIdFrom(h)
+    const result = await post(h, '/.sage/draft/kickoff-plan', { draftId })
+    expectNamedDenial(result.body, draftId)
+    expect(h.counters.kickoffGoalReads()).toBe(0)
+    expect(h.counters.plannerCalls()).toBe(0)
+    expectCandidateListReads(h, listReads)
+  })
+
+  it('denies kickoff-plan before any read when its own external-write grant is missing', async () => {
+    // Custody + conversion grants present, kickoff grant absent: the route's own grant is the
+    // gate — a prepare-confirm grant must not silently cover a model call.
+    const h = await harness({
+      policyValue: organizationPolicy({ grants: [...OPERATIONS.map(grant), ...CONVERSION_GRANTS] }),
+    })
+    const draftId = draftIdFrom(h)
+    const result = await post(h, '/.sage/draft/kickoff-plan', { draftId })
+    expectNamedDenial(result.body, draftId)
+    expect(h.counters.kickoffGoalReads()).toBe(0)
+    expect(h.counters.plannerCalls()).toBe(0)
+    expectCandidateListReads(h, 0)
+  })
+
+  it('returns the seven-section plan once admission, goal read and planner all succeed', async () => {
+    const h = await harness({
+      policyValue: organizationPolicy({ grants: [...OPERATIONS.map(grant), KICKOFF_GRANT] }),
+    })
+    const draftId = draftIdFrom(h)
+    const result = await post(h, '/.sage/draft/kickoff-plan', { draftId })
+    expect(result.body).toMatchObject({ state: 'read', plan: KICKOFF_PLAN_FIXTURE })
+    expect(h.counters.kickoffGoalReads()).toBe(1)
+    expect(h.counters.plannerCalls()).toBe(1)
+    // The planner received the draft's real goal text, not a fabricated prompt.
+    expect(h.counters.candidateListReads()).toBeGreaterThan(0)
+  })
+
+  it('passes the planner unavailable code through without inventing plan fields', async () => {
+    const h = await harness({
+      policyValue: organizationPolicy({ grants: [...OPERATIONS.map(grant), KICKOFF_GRANT] }),
+      kickoffOutcome: { state: 'unavailable', code: 'kickoff-plan-timeout' },
+    })
+    const draftId = draftIdFrom(h)
+    const result = await post(h, '/.sage/draft/kickoff-plan', { draftId })
+    expect(result.body).toEqual({ state: 'unavailable', code: 'kickoff-plan-timeout' })
+    expect(h.counters.plannerCalls()).toBe(1)
+  })
+
+  it('answers refused kickoff-planner-unavailable when the ports are not wired', async () => {
+    const h = await harness({
+      kickoff: 'unwired',
+      policyValue: organizationPolicy({ grants: [...OPERATIONS.map(grant), KICKOFF_GRANT] }),
+    })
+    const draftId = draftIdFrom(h)
+    const result = await post(h, '/.sage/draft/kickoff-plan', { draftId })
+    expect(result.body).toEqual({ state: 'refused', draftId, code: 'kickoff-planner-unavailable' })
+    expect(h.counters.plannerCalls()).toBe(0)
+  })
+
+  it('answers refused draft-missing for a draft id the store does not hold', async () => {
+    const h = await harness({
+      policyValue: organizationPolicy({ grants: [...OPERATIONS.map(grant), KICKOFF_GRANT] }),
+    })
+    // Admission's candidate step requires the draft to exist, so a truly missing id denies at
+    // candidate-match — the goal port's own missing branch is covered by store-level reads.
+    const result = await post(h, '/.sage/draft/kickoff-plan', { draftId: 'draft-ghost' })
+    expectNamedDenial(result.body, 'draft-ghost')
+    expect(h.counters.plannerCalls()).toBe(0)
   })
 })

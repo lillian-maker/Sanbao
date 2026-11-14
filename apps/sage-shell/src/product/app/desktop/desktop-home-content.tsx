@@ -1,6 +1,8 @@
 import type { ReactNode } from 'react'
 import { Icon } from './icons.js'
 import { formatRelativeTime } from './relative-time.js'
+import type { KickoffPlan } from '../../../appservice/contracts.js'
+import type { KickoffPlanState } from './quick-start.js'
 
 /** ADR-0438 D7: the single home of the product page union. It used to be written here *and* in
  *  `page.tsx`; the copies stayed equal only by luck. Chosen here rather than `page.tsx` because
@@ -34,6 +36,9 @@ function greeting(now: Date): string {
 export type QuickStartView =
   | { readonly phase: 'preparing' | 'starting' }
   | { readonly phase: 'confirm', readonly goal: string, readonly workspaceTitle?: string,
+      /** 帧 04 七段规划：模型生成的草稿建议。loading/unavailable 都如实呈现——
+       *  规划失败不阻塞确认，卡片本身仍是唯一权威。 */
+      readonly plan: KickoffPlanState,
       /** 交付物/责任方 are editable declarations: what the user types here is what the matter
        *  records (draft fields → payload.deliverable/responsibleParty). Blank is refused by the
        *  page before start — the draft requires all three fields complete. */
@@ -41,6 +46,26 @@ export type QuickStartView =
       readonly onDeliverableChange: (value: string) => void,
       readonly onResponsibilityChange: (value: string) => void,
       readonly onStart: () => void, readonly onCancel: () => void }
+
+/** 帧 04 七段规划卡：模型草稿如实标注，字段原样呈现、不做二次加工。 */
+function KickoffPlanSections({ plan }: { readonly plan: KickoffPlan }): ReactNode {
+  const sections: readonly { readonly label: string, readonly value: string }[] = [
+    { label: '目标', value: plan.goal },
+    { label: '范围', value: plan.scope },
+    { label: '交付物', value: plan.deliverable },
+    { label: '约束', value: plan.constraints },
+    { label: '验收清单', value: plan.acceptance },
+    { label: '能力缺口', value: plan.capabilityGaps },
+    { label: '执行计划', value: plan.executionPlan },
+  ]
+  return <div className="sg-kickoff-plan" aria-label="开工计划草稿">
+    <p className="page-note">以下为 AI 生成的计划草稿，确认前可编辑；交付物与责任方以下方输入为准。</p>
+    {sections.map((section) => <div key={section.label} className="sg-kickoff-plan-row">
+      <span className="sg-kickoff-plan-label">{section.label}</span>
+      <span className="sg-kickoff-plan-value">{section.value}</span>
+    </div>)}
+  </div>
+}
 
 export function HomeContent({ suggest, resumableMatters = [], onResumeMatter, now = new Date(), quickStart, inProgress, credentialGuide }: {
   readonly suggest: (text: string) => void
@@ -97,6 +122,11 @@ export function HomeContent({ suggest, resumableMatters = [], onResumeMatter, no
                 onChange={event => quickStart.onResponsibilityChange(event.currentTarget.value)} />
             </label>
             <p className="page-note">工作区：{quickStart.workspaceTitle ?? '未关联工作区'}</p>
+            {quickStart.plan.state === 'loading'
+              ? <p className="page-note" role="status">正在生成开工计划草稿…</p>
+              : quickStart.plan.state === 'unavailable'
+                ? <p className="page-note" role="status">开工计划暂不可用（{quickStart.plan.code}）；可直接开始，或稍后重试。</p>
+                : <KickoffPlanSections plan={quickStart.plan.plan} />}
             <div className="sg-kickoff-actions">
               <button type="button" className="text-button" onClick={quickStart.onCancel}>取消</button>
               <button type="button" className="primary-button" aria-label="开始执行" onClick={quickStart.onStart}>开始执行</button>

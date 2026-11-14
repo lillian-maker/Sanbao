@@ -32,7 +32,7 @@ describe('action authority table (WT-02D.2A)', () => {
       'session.queue.edit', 'session.queue.remove',
       'matter.admin.archive', 'matter.admin.restore', 'matter.admin.batch', 'matter.admin.rename',
       'draft.create', 'draft.update', 'draft.reconcile',
-      'draft.prepare-confirm', 'draft.convert',
+      'draft.prepare-confirm', 'draft.convert', 'draft.kickoff-plan',
       'workspace.adopt',
       'matter.link.add', 'matter.link.remove', 'matter.link.default.set', 'matter.link.default.clear',
       'edit-drafts.update',
@@ -133,6 +133,15 @@ describe('action authority table (WT-02D.2A)', () => {
         requiresDecision: false,
       })
     }
+    // ADR-0475: the kickoff plan sends the draft goal text to a model — external-write, its own
+    // scope and grant, never riding convert's create-matter authorization.
+    expect(ACTION_AUTHORITY_TABLE['draft.kickoff-plan']).toEqual({
+      requiredRoleRef: 'role:owner',
+      operation: 'draft.kickoff-plan',
+      actionScope: 'draft.kickoff',
+      effectClass: 'external-write',
+      requiresDecision: false,
+    })
     expect(ACTION_AUTHORITY_TABLE['workspace.adopt']).toEqual({
       requiredRoleRef: 'role:owner',
       operation: 'workspace.adopt',

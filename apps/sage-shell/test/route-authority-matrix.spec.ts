@@ -37,24 +37,25 @@ interface RouteAuthorityMatrix {
 const matrix = JSON.parse(readFileSync(new URL('../src/appservice/route-authority-matrix.json', import.meta.url), 'utf8')) as RouteAuthorityMatrix
 
 describe('route authority truth matrix', () => {
-  it('pins the full 83-path denominator (93 method records) and five policy classes', () => {
+  it('pins the full 84-path denominator (94 method records) and five policy classes', () => {
     expect(matrix.schemaVersion).toBe(1)
     expect(matrix.sourceCommit).toBe('eeff8967190815c7b5018f7d11b748818d487d37')
     expect(matrix.denominator).toEqual({
-      expected: 83,
+      expected: 84,
       sourcePath: 'apps/sage-shell/src/appservice/route-skeleton.ts',
       constantPattern: '^const SAGE_.*_PATH',
     })
-    // 83 unique paths, 93 method records: ten local-system routes each carry GET and POST
+    // 84 unique paths, 94 method records: ten local-system routes each carry GET and POST
     // (settings, experts, teams, memory, reviews, knowledge/graph, inbox/channels,
-    // inbox/messages, billing, workspace-rules); B03 adds the POST-only approval-grants/revoke.
-    expect(matrix.routes).toHaveLength(93)
-    expect(new Set(matrix.routes.map((route) => route.path)).size).toBe(83)
-    expect(new Set(matrix.routes.map((route) => route.sourceConstant)).size).toBe(83)
+    // inbox/messages, billing, workspace-rules); B03 adds the POST-only approval-grants/revoke;
+    // the kickoff-plan draft route adds one POST-only protected-effect record.
+    expect(matrix.routes).toHaveLength(94)
+    expect(new Set(matrix.routes.map((route) => route.path)).size).toBe(84)
+    expect(new Set(matrix.routes.map((route) => route.sourceConstant)).size).toBe(84)
     expect(Object.fromEntries(['read-only', 'local-preference', 'local-system', 'protected-effect', 'unsupported'].map((classification) => [
       classification,
       matrix.routes.filter((route) => route.classification === classification).length,
-    ]))).toEqual({ 'read-only': 15, 'local-preference': 0, 'local-system': 33, 'protected-effect': 45, unsupported: 0 })
+    ]))).toEqual({ 'read-only': 15, 'local-preference': 0, 'local-system': 33, 'protected-effect': 46, unsupported: 0 })
   })
 
   it('records every authority dimension instead of treating route presence as authority', () => {
@@ -91,7 +92,7 @@ describe('route authority truth matrix', () => {
     ])
   })
 
-  it('records two runCommand routes, thirty-seven admitted protected routes (including two conversion-precheck routes), one source-read-admitted route, one context selection route, and 5 remaining bypasses', () => {
+  it('records two runCommand routes, thirty-eight admitted protected routes (including three conversion-precheck routes), one source-read-admitted route, one context selection route, and 6 remaining bypasses', () => {
     const protectedRoutes = matrix.routes.filter((route) => route.classification === 'protected-effect')
     const throughRunCommand = protectedRoutes.filter((route) => route.runCommand.actual)
     const throughProtectedAdmission = protectedRoutes.filter((route) => route.protectedAdmission?.actual === true)
@@ -111,6 +112,7 @@ describe('route authority truth matrix', () => {
       // L1-C (ADR-0351): the two confirmation-pipeline commands run the device precheck before the store.
       '/.sage/draft/convert',
       '/.sage/draft/create',
+      '/.sage/draft/kickoff-plan',
       '/.sage/draft/prepare-confirm',
       '/.sage/draft/reconcile',
       '/.sage/draft/update',
@@ -146,7 +148,7 @@ describe('route authority truth matrix', () => {
     // - the core unavailable-first admission;
     // - the two conversion-precheck routes (their runCommand / prepare-only authority stands);
     // - the stop/resume front-authority control pair (ADR-0370).
-    const CONVERSION_PRECHECK = new Set(['/.sage/draft/prepare-confirm', '/.sage/draft/convert'])
+    const CONVERSION_PRECHECK = new Set(['/.sage/draft/prepare-confirm', '/.sage/draft/convert', '/.sage/draft/kickoff-plan'])
     const SESSION_CONTROL_FRONT_AUTHORITY = new Set(['/.sage/session/stop', '/.sage/session/resume'])
     const coreAdmission = throughProtectedAdmission.filter((route) =>
       !CONVERSION_PRECHECK.has(route.path) && !SESSION_CONTROL_FRONT_AUTHORITY.has(route.path))
@@ -177,7 +179,7 @@ describe('route authority truth matrix', () => {
       !route.runCommand.required
       && route.contextSelection?.required === true
       && route.currentAuthority.mode === 'active-context-selection-unavailable-first')).toBe(true)
-    expect(bypasses).toHaveLength(5)
+    expect(bypasses).toHaveLength(6)
     expect(bypasses.every((route) => route.runCommand.required && route.currentAuthority.status === 'violation')).toBe(true)
     expect(bypasses.filter((route) => route.currentAuthority.mode === 'direct-provider-bypass')).toHaveLength(0)
     expect(matrix.routes.find((route) => route.path === '/.sage/edit-drafts/create')).toMatchObject({
