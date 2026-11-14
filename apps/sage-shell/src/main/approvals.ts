@@ -50,6 +50,14 @@ export interface ApprovalsDeps {
   readonly now: () => string
   /** Ticket 007's pause truth: while paused, an answer cannot be dispatched. */
   readonly pending?: { isPaused(matterRef: string): boolean }
+  /** Reports each pending card the first read observes it. The relay pending list is the
+   *  authority, so this fires for real waits only; a throwing observer never breaks the read. */
+  readonly onNewPending?: (event: {
+    readonly matterRef: string
+    readonly requestId: string
+    readonly toolName: string
+    readonly reason: string | null
+  }) => void
 }
 
 export interface ApprovalsStore {
@@ -261,6 +269,14 @@ export function createApprovals(deps: ApprovalsDeps): ApprovalsStore {
         known.add(card.requestId)
       }
       while (state.lapsed.length > MAX_LAPSED) state.lapsed.shift()
+      const seenPending = new Set(state.lastPending.map((card) => card.requestId))
+      const settledIds = new Set(state.receipts.map((receipt) => receipt.requestId))
+      for (const card of boundCards) {
+        if (seenPending.has(card.requestId) || settledIds.has(card.requestId)) continue
+        try {
+          deps.onNewPending?.({ matterRef: input.matterRef, requestId: card.requestId, toolName: card.toolName, reason: card.reason })
+        } catch { /* observers never break the read */ }
+      }
       state.lastPending = boundCards
 
       // Receipt settlement: evidence-first. The durable id pairing is only meaningful inside the

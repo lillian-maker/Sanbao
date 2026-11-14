@@ -181,6 +181,48 @@ describe('turn-end closure (ADR-0293)', () => {
     expect(again !== undefined && 'matter' in again && again.matter.events.length).toBe(loaded.matter.events.length)
   })
 
+  it('fires onAdjudicated once per proven close with the matter goal — the notification producer hook', async () => {
+    const { root, home } = await temporaryRoot('adjudicated')
+    const { paths } = await seeded(root, home, true)
+    const attempts = createSessionPromptAttemptStore({ sagePaths: paths })
+    cleanups.push(() => attempts.close())
+    const seen: Array<{ matterRef: string, endKind: string, goal: string, attemptId: string }> = []
+    const close = createSessionTurnClose({
+      attempts,
+      now: () => '2026-10-12T00:00:01.000Z',
+      readDurablePage: async ({ throughSeq }: { readonly throughSeq: number }) => pageFor(throughSeq, 'completed'),
+      readPersistedTurnEnd: async () => true,
+      onAdjudicated: (event) => { seen.push(event) },
+    })
+
+    await close({ matterRef: MATTER_ID, endKind: 'completed', edge: '3:completed' })
+    expect(seen).toEqual([{ matterRef: MATTER_ID, endKind: 'completed', goal: 'Close the turn.', attemptId: 'attempt:sage.close-1' }])
+
+    // Re-observing the same edge finds no active attempt: no second notification.
+    await close({ matterRef: MATTER_ID, endKind: 'completed', edge: '3:completed' })
+    expect(seen).toHaveLength(1)
+  })
+
+  it('a throwing onAdjudicated observer never breaks a proven close', async () => {
+    const { root, home } = await temporaryRoot('adjudicated-throw')
+    const { paths, store } = await seeded(root, home, true)
+    const attempts = createSessionPromptAttemptStore({ sagePaths: paths })
+    cleanups.push(() => attempts.close())
+    const close = createSessionTurnClose({
+      attempts,
+      now: () => '2026-10-12T00:00:01.000Z',
+      readDurablePage: async ({ throughSeq }: { readonly throughSeq: number }) => pageFor(throughSeq, 'completed'),
+      readPersistedTurnEnd: async () => true,
+      onAdjudicated: () => { throw new Error('observer blew up') },
+    })
+
+    await expect(close({ matterRef: MATTER_ID, endKind: 'completed', edge: '3:completed' })).resolves.toBe(true)
+    const loaded = store.load(MATTER_ID)
+    expect(loaded.kind).toBe('loaded')
+    if (loaded.kind !== 'loaded') throw new Error('expected loaded')
+    expect(projectBusinessMatter(loaded.matter).attempts[0]?.status).toBe('succeeded')
+  })
+
   it('maps failure kinds to attempt-failed and leaves blocked or unknown kinds open', async () => {
     const failedRoot = await temporaryRoot('failed')
     const failedCase = await seeded(failedRoot.root, failedRoot.home, true)

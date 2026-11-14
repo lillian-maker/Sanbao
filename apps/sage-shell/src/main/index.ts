@@ -253,11 +253,15 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
       return false
     }
   }
+  // Notification delivery is composed below (notificationRuntime); the turn-close observer
+  // resolves it lazily so a proven adjudication can still notify without reordering wiring.
+  let deliverTurnAdjudicated: ((event: { matterRef: string; endKind: string; goal: string; attemptId: string }) => void) | undefined
   const sessionTurnClose = createSessionTurnClose({
     attempts: sessionPromptAttempts,
     now: () => new Date().toISOString(),
     readDurablePage: async (request) => readDurablePage(request),
     readPersistedTurnEnd,
+    onAdjudicated: (event) => deliverTurnAdjudicated?.(event),
   })
   const sessionSendReconcile = createSessionSendReconcile({
     attempts: sessionPromptAttempts,
@@ -464,6 +468,19 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     settings: () => settings.snapshot(),
     billingWiring,
   })
+  const clipNoticeText = (text: string): string => (text.length > 200 ? `${text.slice(0, 200)}…` : text)
+  deliverTurnAdjudicated = (event) => {
+    const goal = clipNoticeText(event.goal)
+    if (event.endKind === 'completed') {
+      notificationDelivery.deliver({ category: 'taskDone', kind: 'task', title: '回复已完成', body: goal === '' ? '会话回合已完成' : goal })
+      return
+    }
+    // `aborted` is the user's own stop — no news to deliver. The rest are real turn failures
+    // the user must see; needsAction also survives DND by matrix design.
+    if (event.endKind === 'aborted') return
+    const title = event.endKind === 'interrupted' ? '回合被中断' : event.endKind === 'max-tokens' ? '回复超出长度上限' : '回复失败'
+    notificationDelivery.deliver({ category: 'needsAction', kind: 'task', title, body: goal === '' ? '本次回合未完成' : goal })
+  }
   // R11: the timer runs here, in main. `stop` clears it on app exit; the persisted nextRunAt
   // stays untouched so the next boot resumes from it.
   const automationWiring = createAutomationWiring(paths)
@@ -517,6 +534,9 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     bindingsFile: join(paths.root, 'sessions', 'bindings.json'),
     now: () => new Date().toISOString(),
     pending: pendingInputs,
+    onNewPending: (event) => {
+      notificationDelivery.deliver({ category: 'needsAction', kind: 'task', title: '需要你补充', body: clipNoticeText(event.question) })
+    },
   })
   const sessionAnchors = createSessionAnchors({
     callBridge: (endpoint, payload) => host.bridgeCall(endpoint, payload),
@@ -555,6 +575,10 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     signedIn,
     scopedMatterRef,
     commerceToolResultsByMatter,
+    onApprovalPending: (event) => {
+      const reason = event.reason === null || event.reason === '' ? '' : ` — ${clipNoticeText(event.reason)}`
+      notificationDelivery.deliver({ category: 'needsAction', kind: 'task', title: '需要你批准', body: `${clipNoticeText(event.toolName)}${reason}` })
+    },
   })
   const matterAdmin = createMatterAdmin({
     filePath: join(paths.root, 'matters', 'admin.json'),

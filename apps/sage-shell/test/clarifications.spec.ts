@@ -41,7 +41,7 @@ const question = (overrides: Record<string, unknown> = {}) => ({
   ...overrides,
 })
 
-async function harness(options: { readonly session?: boolean, readonly paused?: boolean, readonly corruptBindings?: boolean } = {}) {
+async function harness(options: { readonly session?: boolean, readonly paused?: boolean, readonly corruptBindings?: boolean, readonly onNewPending?: (event: { readonly matterRef: string, readonly requestId: string, readonly question: string }) => void } = {}) {
   const dir = await mkdtemp(join(tmpdir(), 'sage-clarify-'))
   cleanups.push(() => rm(dir, { recursive: true, force: true }))
   const bindingsFile = join(dir, 'sessions', 'bindings.json')
@@ -73,6 +73,7 @@ async function harness(options: { readonly session?: boolean, readonly paused?: 
     bindingsFile,
     now: () => '2026-10-03T12:00:00.000Z',
     pending: { isPaused: () => paused.value },
+    ...(options.onNewPending === undefined ? {} : { onNewPending: options.onNewPending }),
   })
   return { store, calls, questionsResponses, pageResponses, answerResponses, paused, dir }
 }
@@ -394,6 +395,26 @@ describe('the clarification answer route (ticket 034)', () => {
         receipt: { requestId: 'req-1', state: 'accepted', submittedAt: '2026-10-31T00:00:00Z', code: null },
       })
     expect(admittedSeen).toEqual([{ matterRef: 'matter:1', requestId: 'req-1', answers: [{ questionId: 'q1', selected: ['A'], custom: '补充' }] }])
+  })
+
+  it('reports each newly-observed pending question exactly once — the needsAction producer hook', async () => {
+    const seen: Array<{ matterRef: string, requestId: string, question: string }> = []
+    const h = await harness({ onNewPending: (event) => { seen.push(event) } })
+
+    h.questionsResponses.push(pendingAnswer('req-1', [question(), question({ id: 'q2', question: '多选？' })]))
+    await h.store.read({ matterRef: 'matter:1' })
+    expect(seen).toEqual([{ matterRef: 'matter:1', requestId: 'req-1', question: '先收口哪部分？' }])
+
+    // The same card still pending on the next poll does not refire.
+    h.questionsResponses.push(pendingAnswer('req-1', [question()]))
+    await h.store.read({ matterRef: 'matter:1' })
+    expect(seen).toHaveLength(1)
+
+    // A second, different card fires once more.
+    h.questionsResponses.push(pendingAnswer('req-2', [question({ id: 'q9', question: '下一步？' })]))
+    await h.store.read({ matterRef: 'matter:1' })
+    expect(seen.map((event) => event.requestId)).toEqual(['req-1', 'req-2'])
+    expect(seen[1]?.question).toBe('下一步？')
   })
 
   it('an unreadable bindings table answers by name on read and answer, and archives nothing', async () => {

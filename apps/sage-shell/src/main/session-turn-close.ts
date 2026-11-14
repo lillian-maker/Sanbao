@@ -37,6 +37,15 @@ export interface SessionTurnCloseOptions {
     readonly endSeq: number
     readonly endKind: string
   }) => Promise<boolean>
+  /** Fires once per adjudicated close, only after the domain append is proven (`appended`,
+   *  never `replayed`). Read-path observers (notification delivery) consume this; a throwing
+   *  observer is swallowed so delivery can never break a proven close. */
+  readonly onAdjudicated?: (event: {
+    readonly matterRef: string
+    readonly endKind: string
+    readonly goal: string
+    readonly attemptId: string
+  }) => void
 }
 
 const MAX_PAGES = 8
@@ -194,11 +203,13 @@ export function createSessionTurnClose(options: SessionTurnCloseOptions): Sessio
     const readMatter = options.attempts.readMatter(matterRef)
     if (readMatter === undefined || 'denied' in readMatter) { debug(matterRef, 'matter-read', String(readMatter === undefined ? 'undefined' : 'denied')); return false }
     let attemptId: string | undefined
+    let adjudicatedGoal: string | undefined
     let reviewRequired = false
     let edgeIsNew = false
     let baselineEdge: string | null | undefined
     try {
       const projection = projectBusinessMatter(readMatter.matter)
+      adjudicatedGoal = projection.goal
       attemptId = projection.activeAttemptId
       const attempt = projection.attempts.find((item) => item.attemptId === attemptId)
       const baseline = attempt?.observedTurnEndEdge
@@ -273,6 +284,11 @@ export function createSessionTurnClose(options: SessionTurnCloseOptions): Sessio
         events,
       })
       if (appended.kind !== 'appended' && appended.kind !== 'replayed') debug(matterRef, 'append', appended.kind)
+      if (appended.kind === 'appended') {
+        try {
+          options.onAdjudicated?.({ matterRef, endKind, goal: adjudicatedGoal ?? '', attemptId })
+        } catch { /* notification observers never break a proven close */ }
+      }
       return appended.kind === 'appended' || appended.kind === 'replayed'
     } catch (error) {
       debug(matterRef, 'append-throw', error instanceof Error ? error.message : String(error))

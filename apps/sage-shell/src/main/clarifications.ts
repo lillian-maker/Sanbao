@@ -59,6 +59,13 @@ export interface ClarificationsDeps {
   readonly now: () => string
   /** Ticket 007's pause truth: while paused, no answer may be dispatched. */
   readonly pending?: { isPaused(matterRef: string): boolean }
+  /** Reports each pending question card the first read observes it. The relay pending list is
+   *  the authority, so this fires for real waits only; a throwing observer never breaks the read. */
+  readonly onNewPending?: (event: {
+    readonly matterRef: string
+    readonly requestId: string
+    readonly question: string
+  }) => void
 }
 
 export interface ClarificationAnswerInput {
@@ -378,6 +385,14 @@ export function createClarifications(deps: ClarificationsDeps): ClarificationsSt
       }
       while (state.receipts.length > MAX_RECEIPTS) state.receipts.shift()
 
+      const seenPending = new Set(state.lastPending.map((card) => card.requestId))
+      const receiptIds = new Set(state.receipts.map((receipt) => receipt.requestId))
+      for (const card of boundCards) {
+        if (seenPending.has(card.requestId) || receiptIds.has(card.requestId)) continue
+        try {
+          deps.onNewPending?.({ matterRef: input.matterRef, requestId: card.requestId, question: card.questions[0]?.question ?? '' })
+        } catch { /* observers never break the read */ }
+      }
       state.lastPending = boundCards
       // Cards whose receipt was recorded while still pending do not render as live cards again.
       const answeredIds = new Set(state.receipts.map((receipt) => receipt.requestId))

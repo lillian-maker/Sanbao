@@ -27,7 +27,7 @@ afterEach(async () => {
   }
 })
 
-async function harness(options: { readonly sessions?: Record<string, string>, readonly paused?: boolean, readonly corruptBindings?: boolean } = {}) {
+async function harness(options: { readonly sessions?: Record<string, string>, readonly paused?: boolean, readonly corruptBindings?: boolean, readonly onNewPending?: (event: { readonly matterRef: string, readonly requestId: string, readonly toolName: string, readonly reason: string | null }) => void } = {}) {
   const dir = await mkdtemp(join(tmpdir(), 'sage-approvals-'))
   cleanups.push(() => rm(dir, { recursive: true, force: true }))
   const bindingsFile = join(dir, 'sessions', 'bindings.json')
@@ -60,6 +60,7 @@ async function harness(options: { readonly sessions?: Record<string, string>, re
     bindingsFile,
     now: () => '2026-10-03T12:00:00.000Z',
     pending: { isPaused: () => paused.value },
+    ...(options.onNewPending === undefined ? {} : { onNewPending: options.onNewPending }),
   })
   return { store, calls, approvalsResponses, pageResponses, approveResponses, withdrawResponses, paused, dir }
 }
@@ -263,6 +264,26 @@ describe('the approval routes (ticket 041)', () => {
       .toMatchObject({ code: 'protected-effect-unavailable' })
     expect(await (await post('/.sage/session/approval-withdraw', { matterRef: 'matter:1', requestId: 'appr-1' }, unwired)).json())
       .toMatchObject({ code: 'protected-effect-unavailable' })
+  })
+
+  it('reports each newly-observed pending wait exactly once — the needsAction producer hook', async () => {
+    const seen: Array<{ matterRef: string, requestId: string, toolName: string, reason: string | null }> = []
+    const h = await harness({ onNewPending: (event) => { seen.push(event) } })
+
+    h.approvalsResponses.push(pending(card()))
+    await h.store.read({ matterRef: 'matter:1' })
+    expect(seen).toEqual([{ matterRef: 'matter:1', requestId: 'appr-1', toolName: 'mcp__shell__run', reason: '该工具将执行受控命令' }])
+
+    // The same wait still pending on the next poll does not refire.
+    h.approvalsResponses.push(pending(card()))
+    await h.store.read({ matterRef: 'matter:1' })
+    expect(seen).toHaveLength(1)
+
+    // A second, different wait fires once more; the settled first wait stays silent.
+    h.approvalsResponses.push(pending(card(), card({ requestId: 'appr-2', toolName: 'mcp__shell__write', reason: null })))
+    await h.store.read({ matterRef: 'matter:1' })
+    expect(seen.map((event) => event.requestId)).toEqual(['appr-1', 'appr-2'])
+    expect(seen[1]).toMatchObject({ toolName: 'mcp__shell__write', reason: null })
   })
 
   it('an unreadable bindings table answers by name on read, answer and withdraw, and archives nothing', async () => {

@@ -36,6 +36,13 @@ export interface SessionSatellitesDeps {
   readonly signedIn: () => boolean
   readonly scopedMatterRef: () => string
   readonly commerceToolResultsByMatter: ReturnType<typeof createCommerceToolResultsStore>
+  /** needsAction producer hook: fired once per newly-observed approval wait (see approvals.ts). */
+  readonly onApprovalPending?: (event: {
+    readonly matterRef: string
+    readonly requestId: string
+    readonly toolName: string
+    readonly reason: string | null
+  }) => void
 }
 
 export function createSessionSatellitesWiring(deps: SessionSatellitesDeps) {
@@ -80,6 +87,7 @@ export function createSessionSatellitesWiring(deps: SessionSatellitesDeps) {
     bindingsFile: join(paths.root, 'sessions', 'bindings.json'),
     now: () => new Date().toISOString(),
     pending: pendingInputs,
+    ...(deps.onApprovalPending === undefined ? {} : { onNewPending: deps.onApprovalPending }),
   })
   const modelQueue = createModelQueue({
     callBridge: (endpoint, payload) => host.bridgeCall(endpoint, payload),
