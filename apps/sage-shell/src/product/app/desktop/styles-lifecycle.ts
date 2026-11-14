@@ -148,6 +148,9 @@ body:has(#sage-trial-banner) .sage-desktop.product-window { padding-top: 0; }
 .sage-desktop .sg-kickoff-card h2 { margin: 0; font-size: 14px; font-weight: 600; color: var(--sage-ink); }
 .sage-desktop .sg-kickoff-goal { margin: 0; font-size: 14px; line-height: 22px; color: var(--sage-ink); white-space: pre-wrap; }
 .sage-desktop .sg-kickoff-actions { display: flex; justify-content: flex-end; gap: 8px; }
+.sage-desktop .sg-credential-guide { margin: 12px 0; padding: 14px 16px; border: 1px solid var(--sage-border); border-radius: 12px; background: var(--sage-surface); display: grid; gap: 8px; }
+.sage-desktop .sg-credential-guide h2 { margin: 0; font-size: 14px; font-weight: 600; color: var(--sage-ink); }
+.sage-desktop .sg-credential-guide-actions { display: flex; justify-content: flex-end; gap: 8px; }
 .sage-desktop .home-hero-title { margin: 0; font-size: 22px; line-height: 28px; font-weight: 600; letter-spacing: -0.01em; color: var(--sage-ink); }
 .sage-desktop .welcome-suggestions { margin-top: 2px; }
 .sage-desktop .welcome-suggestions-title { margin: 0 0 6px; font-size: 12px; font-weight: 600; color: var(--sage-muted); }

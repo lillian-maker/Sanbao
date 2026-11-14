@@ -1501,11 +1501,12 @@ describe('P7-O4 model label pre-read and P1 workspace deep links', () => {
     matterLinks: { state: 'read', links: [], trail: [] },
   })
 
-  // ADR-0448 Q2-A: the home surface carries NO credential chip. Figma frame 03 has no
-  // 「模型凭据」 anywhere (0 hits in 104 frames); a missing key is reported inside the session when
-  // the turn ends with MISSING_CREDENTIAL, with 「前往模型设置」 there. The previous version of this
-  // test (cold-start §4.1, ADR-0433) pinned four variants of the chip copy as REQUIRED.
-  it('ADR-0448 Q2-A: renders no credential chip on home or composer, whatever the credential read says', async () => {
+  // ADR-0448 Q2-A narrowed by TODO-A03: the home surface still carries NO credential chip — but a
+  // missing key now earns ONE actionable guide card, and only when all three legs are confirmed:
+  // catalog default is the built-in DeepSeek route (or unset), the credential describe says
+  // unconfigured, and no dismissal was saved. This fixture confirms all three, so the card must
+  // render; the old chip assertions stay to prove the chip itself never came back.
+  it('ADR-0448 Q2-A + TODO-A03: no credential chip; the guide card renders only on a confirmed missing key', async () => {
     const fetcher = vi.fn(async (url: string, init?: RequestInit) => {
       const body = init?.body === undefined ? undefined : JSON.parse(String(init.body))
       if (url === '/.sage/model-config' && body?.action === 'catalog') return catalogReceipt.clone()
@@ -1520,11 +1521,170 @@ describe('P7-O4 model label pre-read and P1 workspace deep links', () => {
     vi.stubGlobal('fetch', fetcher)
     const { container } = mount(async () => homeRead(['ws-1']), signedInBootstrap)
     await settle()
+    await settle()
     expect(container.querySelector('[aria-label="对话就绪条件"]')).toBeNull()
     expect(container.querySelector('[aria-label="配置模型凭据"]')).toBeNull()
     expect(container.textContent).not.toContain('模型凭据')
     expect(container.textContent).not.toContain('运行模式未知')
     expect(container.textContent).not.toContain('工作区待接入')
+    const guide = node(container, '[aria-label="API Key 配置引导"]')
+    expect(guide.textContent).toContain('让 AI 开始工作')
+    expect(guide.textContent).toContain('填入 API Key')
+    expect(guide.textContent).toContain('稍后再说')
+  })
+
+  it('TODO-A03: a configured credential keeps the guide card off home', async () => {
+    const fetcher = vi.fn(async (url: string, init?: RequestInit) => {
+      const body = init?.body === undefined ? undefined : JSON.parse(String(init.body))
+      if (url === '/.sage/model-config' && body?.action === 'catalog') return catalogReceipt.clone()
+      if (url === '/.sage/credentials' && body?.action === 'describe') {
+        return Response.json({
+          state: 'read',
+          entries: [{ name: 'DEEPSEEK_API_KEY', configured: true, source: 'file', writable: true }],
+        })
+      }
+      return Response.json({ state: 'refused', code: 'unavailable' })
+    })
+    vi.stubGlobal('fetch', fetcher)
+    const { container } = mount(async () => homeRead(['ws-1']), signedInBootstrap)
+    await settle()
+    await settle()
+    expect(container.querySelector('[aria-label="API Key 配置引导"]')).toBeNull()
+  })
+
+  it('TODO-A03: a saved dismissal keeps the guide card off home across the settings read', async () => {
+    const fetcher = vi.fn(async (url: string, init?: RequestInit) => {
+      const body = init?.body === undefined ? undefined : JSON.parse(String(init.body))
+      if (url === '/.sage/model-config' && body?.action === 'catalog') return catalogReceipt.clone()
+      if (url === '/.sage/credentials' && body?.action === 'describe') {
+        return Response.json({
+          state: 'read',
+          entries: [{ name: 'DEEPSEEK_API_KEY', configured: false, source: null, writable: true }],
+        })
+      }
+      if (url === '/.sage/settings' && (init?.method ?? 'GET') === 'GET') {
+        return Response.json({
+          state: 'read', savedAt: '2026-11-14T00:00:00.000Z',
+          families: {
+            voice: { correctionWords: [] }, general: {}, shortcuts: { bindings: [] }, usage: {},
+            onboarding: { completed: true, step: 3, markets: [], channels: [], categories: [], credentialPromptDismissed: true },
+          },
+        })
+      }
+      return Response.json({ state: 'refused', code: 'unavailable' })
+    })
+    vi.stubGlobal('fetch', fetcher)
+    const { container } = mount(async () => homeRead(['ws-1']), signedInBootstrap)
+    await settle()
+    await settle()
+    await settle()
+    expect(container.querySelector('[aria-label="API Key 配置引导"]')).toBeNull()
+  })
+
+  it('TODO-A03: a custom default route never triggers the credential read or the card', async () => {
+    const fetcher = vi.fn(async (url: string, init?: RequestInit) => {
+      const body = init?.body === undefined ? undefined : JSON.parse(String(init.body))
+      if (url === '/.sage/model-config' && body?.action === 'catalog') {
+        return Response.json({
+          state: 'catalog',
+          catalog: {
+            default: { provider: 'my-relay', model: 'kimi-k2' },
+            groups: [{ id: 'my-relay', name: 'My Relay', models: [{ id: 'kimi-k2', name: 'Kimi K2' }] }],
+            failures: [],
+          },
+        })
+      }
+      if (url === '/.sage/credentials' && body?.action === 'describe') {
+        return Response.json({
+          state: 'read',
+          entries: [{ name: 'DEEPSEEK_API_KEY', configured: false, source: null, writable: true }],
+        })
+      }
+      return Response.json({ state: 'refused', code: 'unavailable' })
+    })
+    vi.stubGlobal('fetch', fetcher)
+    const { container } = mount(async () => homeRead(['ws-1']), signedInBootstrap)
+    await settle()
+    await settle()
+    expect(container.querySelector('[aria-label="API Key 配置引导"]')).toBeNull()
+    // The custom route carries its own credential — the built-in key read must not even fire.
+    expect(fetcher.mock.calls.some(([url, init]) => {
+      const body = init?.body === undefined ? undefined : JSON.parse(String(init.body))
+      return url === '/.sage/credentials' && body?.action === 'describe'
+    })).toBe(false)
+  })
+
+  it('TODO-A03: 稍后再说 persists the dismissal and 填入 API Key opens the models pane', async () => {
+    const posts: Array<{ family?: string, patch?: Record<string, unknown> }> = []
+    let dismissed = false
+    const fetcher = vi.fn(async (url: string, init?: RequestInit) => {
+      const body = init?.body === undefined ? undefined : JSON.parse(String(init.body))
+      if (url === '/.sage/model-config' && body?.action === 'catalog') return catalogReceipt.clone()
+      if (url === '/.sage/credentials' && body?.action === 'describe') {
+        return Response.json({
+          state: 'read',
+          entries: [{ name: 'DEEPSEEK_API_KEY', configured: false, source: null, writable: true }],
+        })
+      }
+      if (url === '/.sage/settings') {
+        if ((init?.method ?? 'GET') === 'POST') {
+          posts.push(body as { family?: string, patch?: Record<string, unknown> })
+          if (body?.family === 'onboarding' && body.patch?.credentialPromptDismissed === true) dismissed = true
+          return Response.json({ state: 'saved', family: 'onboarding', savedAt: '2026-11-14T00:00:00.000Z' })
+        }
+        return Response.json({
+          state: 'read', savedAt: '2026-11-14T00:00:00.000Z',
+          families: {
+            voice: { correctionWords: [] }, general: {}, shortcuts: { bindings: [] }, usage: {},
+            onboarding: { completed: true, step: 3, markets: [], channels: [], categories: [], credentialPromptDismissed: dismissed },
+          },
+        })
+      }
+      return Response.json({ state: 'refused', code: 'unavailable' })
+    })
+    vi.stubGlobal('fetch', fetcher)
+    const { container } = mount(async () => homeRead(['ws-1']), signedInBootstrap)
+    await settle()
+    await settle()
+    const guide = node(container, '[aria-label="API Key 配置引导"]')
+    click(button(guide, '稍后再说'))
+    await settle()
+    await settle()
+    expect(posts).toEqual([{ family: 'onboarding', patch: { credentialPromptDismissed: true } }])
+    expect(container.querySelector('[aria-label="API Key 配置引导"]')).toBeNull()
+  })
+
+  it('TODO-A03: 填入 API Key lands on the settings models pane', async () => {
+    const fetcher = vi.fn(async (url: string, init?: RequestInit) => {
+      const body = init?.body === undefined ? undefined : JSON.parse(String(init.body))
+      if (url === '/.sage/model-config' && body?.action === 'catalog') return catalogReceipt.clone()
+      if (url === '/.sage/credentials' && body?.action === 'describe') {
+        return Response.json({
+          state: 'read',
+          entries: [{ name: 'DEEPSEEK_API_KEY', configured: false, source: null, writable: true }],
+        })
+      }
+      if (url === '/.sage/settings') {
+        return Response.json({
+          state: 'read', savedAt: '2026-11-14T00:00:00.000Z',
+          families: {
+            voice: { correctionWords: [] }, general: {}, shortcuts: { bindings: [] }, usage: {},
+            onboarding: { completed: true, step: 3, markets: [], channels: [], categories: [], credentialPromptDismissed: false },
+          },
+        })
+      }
+      return Response.json({ state: 'refused', code: 'unavailable' })
+    })
+    vi.stubGlobal('fetch', fetcher)
+    const { container } = mount(async () => homeRead(['ws-1']), signedInBootstrap)
+    await settle()
+    await settle()
+    const guide = node(container, '[aria-label="API Key 配置引导"]')
+    click(button(guide, '填入 API Key'))
+    await settle()
+    await settle()
+    // The settings surface opens on the models pane — the InstanceCredentialCard input is there.
+    expect(node(container, '#models-instance-key')).not.toBeNull()
   })
 
   it('ADR-0449 quick start: the first message with no session prepares the 开工确认卡 and 开始执行 walks convert → adopt(unassigned) → link → set-default → select', async () => {

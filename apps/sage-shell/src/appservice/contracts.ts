@@ -1589,6 +1589,10 @@ export interface OnboardingSettingsValues {
   readonly markets: readonly string[]
   readonly channels: readonly string[]
   readonly categories: readonly string[]
+  /** TODO-A03: the home credential guide card's 「稍后再说」 dismissal. First-run prompt state —
+   *  it lives beside the wizard facts because both answer "has the user seen this first-run
+   *  surface", not because it is a wizard step or a profile pick. */
+  readonly credentialPromptDismissed: boolean
 }
 
 /** The S002 option lists are closed sets: the wizard offers exactly these chips, so the wire
@@ -1597,7 +1601,7 @@ export const ONBOARDING_MARKETS = ['美国', '德国', '英国', '法国', '日�
 export const ONBOARDING_CHANNELS = ['Amazon', '独立站', 'TikTok Shop', 'Temu', '线下零售', 'B2B 批发'] as const
 export const ONBOARDING_CATEGORIES = ['家用小家电', '个护美妆', '母婴', '户外运动', '家居', '3C 配件'] as const
 
-export const ONBOARDING_KEYS = ['completed', 'step', 'markets', 'channels', 'categories'] as const
+export const ONBOARDING_KEYS = ['completed', 'step', 'markets', 'channels', 'categories', 'credentialPromptDismissed'] as const
 
 export const ONBOARDING_DEFAULTS: OnboardingSettingsValues = {
   completed: false,
@@ -1605,6 +1609,7 @@ export const ONBOARDING_DEFAULTS: OnboardingSettingsValues = {
   markets: [],
   channels: [],
   categories: [],
+  credentialPromptDismissed: false,
 }
 
 function isClosedPickList(value: unknown, allowed: readonly string[]): value is readonly string[] {
@@ -1628,6 +1633,7 @@ export function readOnboardingSettingsValues(value: unknown): OnboardingSettings
     markets: pickClosedList(record.markets, ONBOARDING_MARKETS),
     channels: pickClosedList(record.channels, ONBOARDING_CHANNELS),
     categories: pickClosedList(record.categories, ONBOARDING_CATEGORIES),
+    credentialPromptDismissed: record.credentialPromptDismissed === true,
   }
 }
 
@@ -1645,6 +1651,7 @@ export function parseOnboardingPatch(value: unknown): Partial<OnboardingSettings
   if ('markets' in record && !isClosedPickList(record.markets, ONBOARDING_MARKETS)) return undefined
   if ('channels' in record && !isClosedPickList(record.channels, ONBOARDING_CHANNELS)) return undefined
   if ('categories' in record && !isClosedPickList(record.categories, ONBOARDING_CATEGORIES)) return undefined
+  if ('credentialPromptDismissed' in record && typeof record.credentialPromptDismissed !== 'boolean') return undefined
   return record as Partial<OnboardingSettingsValues>
 }
 

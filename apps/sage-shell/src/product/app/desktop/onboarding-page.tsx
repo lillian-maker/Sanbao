@@ -64,7 +64,7 @@ export function OnboardingPage({ controller, preferences, onFinished }: {
         // The guide cannot persist without a settings read; the caller's gate only shows this
         // page on a confirmed-incomplete read, so an unavailable refresh here is a named state.
         setStatus(`引导状态不可读（${read.code ?? 'settings-unavailable'}）；选择仍可本次使用。`)
-        setHydrated({ completed: false, step: 1, markets: [], channels: [], categories: [] })
+        setHydrated({ completed: false, step: 1, markets: [], channels: [], categories: [], credentialPromptDismissed: false })
       }
     })
     return () => { live = false }

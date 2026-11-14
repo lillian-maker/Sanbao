@@ -35,9 +35,16 @@ export type QuickStartView =
   | { readonly phase: 'preparing' | 'starting' }
   | { readonly phase: 'confirm', readonly goal: string, readonly workspaceTitle?: string, readonly onStart: () => void, readonly onCancel: () => void }
 
-export function HomeContent({ suggest, resumableMatters = [], onResumeMatter, now = new Date(), quickStart, inProgress }: {
+export function HomeContent({ suggest, resumableMatters = [], onResumeMatter, now = new Date(), quickStart, inProgress, credentialGuide }: {
   readonly suggest: (text: string) => void
   readonly quickStart?: QuickStartView
+  /** TODO-A03: rendered only when the main-owned reads CONFIRM the built-in route needs a key
+   *  that is not configured and no dismissal was saved. The page owns every fact; this prop is
+   *  the already-adjudicated "show" signal plus the two real actions. */
+  readonly credentialGuide?: {
+    readonly onConfigure: () => void
+    readonly onDismiss: () => void
+  }
   /** Frame 03 「进行中 · N」: real matter-list rows only — title, linked workspace and the
    *  last-update stamp. Figma's expert-action/progress/duration fields have no projection yet
    *  and are not fabricated here. */
@@ -59,6 +66,15 @@ export function HomeContent({ suggest, resumableMatters = [], onResumeMatter, no
       <p className="home-hero-title">{greeting(now)}</p>
       <p className="sg-task-kicker">今天先推进最重要的一件事。Sage 助手已准备好，随时可以开始。</p>
     </div>
+    {credentialGuide === undefined ? null
+      : <section className="sg-credential-guide" aria-label="API Key 配置引导">
+        <h2>让 AI 开始工作</h2>
+        <p className="page-note">内置模型（DeepSeek）还需要一个 API Key 才能开始工作。它只保存在本机，不会被读回。</p>
+        <div className="sg-credential-guide-actions">
+          <button type="button" className="text-button" onClick={credentialGuide.onDismiss}>稍后再说</button>
+          <button type="button" className="primary-button" onClick={credentialGuide.onConfigure}>填入 API Key</button>
+        </div>
+      </section>}
     {quickStart === undefined ? null
       : <section className="sg-kickoff-card" aria-label="开工确认卡" role="dialog" aria-busy={quickStart.phase !== 'confirm'}>
         <h2>开工确认卡</h2>

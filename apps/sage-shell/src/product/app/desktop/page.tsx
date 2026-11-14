@@ -21,7 +21,7 @@ import { createInstanceCredentialController } from './instance-credential.js'
 import { createModelRoutesController } from './model-routes.js'
 import { createSettingsController } from './settings-controller.js'
 import { createExtensionsController } from './extensions-controller.js'
-import { selectionLabel } from './model-selector.js'
+import { useHomeGuideFacts } from './home-guide.js'
 import { DesktopSettingsView, type SettingsPane } from './settings-view.js'
 import { useDesktopSession } from './session-controller.js'
 import { describeControlRefusal } from './session-controls.js'
@@ -258,21 +258,9 @@ export function DesktopPage({
     }
     setOnboardingGate(slot.completed ? 'hide' : 'show')
   }, [state, onboardingFinished])
-  // P7-O4: the composer's first-screen model label. One catalog read, only once the desktop
-  // holds a real read AND the account is signed-in — before that the label stays neutral and
-  // mount issues no extra request.
-  const [catalogDefault, setCatalogDefault] = useState<string | undefined>(undefined)
-  const catalogPreRead = useRef(false)
-  useEffect(() => {
-    if (catalogPreRead.current || state.kind !== 'read') return
-    if (accountRead.kind !== 'read' || accountRead.state.auth !== 'signed-in') return
-    catalogPreRead.current = true
-    // ADR-0448 D4: no credential pre-read here any more — the home surface shows no credential
-    // chip. A missing key is reported inside the session when the turn ends with MISSING_CREDENTIAL.
-    void modelRoutesController.catalog().then((outcome) => {
-      if (outcome.kind === 'read' && outcome.catalog.default !== null) setCatalogDefault(selectionLabel(outcome.catalog))
-    })
-  }, [state, accountRead, modelRoutesController])
+  // P7-O4 + TODO-A03: the catalog default label and the credential guide card share one catalog
+  // read inside useHomeGuideFacts (mounted below with the other page facts); it fires only once
+  // the desktop holds a real read AND the account is signed-in.
   // Settings deep link: 前往模型设置 opens Settings directly on the 模型 pane; ordinary
   // navigation resets the landing pane to 外观与显示.
   const [settingsInitialPane, setSettingsInitialPane] = useState<SettingsPane>('appearance')
@@ -438,11 +426,7 @@ export function DesktopPage({
     // sequence; widening the seam to satisfy them would be changing the instrument to fit the
     // measurement. Only the pages whose whole content is a device-local read pay for it.
     if (next === '协作' || next === '知识中心') refreshNow()
-    if (next === '新任务' && accountRead.kind === 'read' && accountRead.state.auth === 'signed-in') {
-      void modelRoutesController.catalog().then((outcome) => {
-        if (outcome.kind === 'read' && outcome.catalog.default !== null) setCatalogDefault(selectionLabel(outcome.catalog))
-      })
-    }
+    if (next === '新任务' && accountRead.kind === 'read' && accountRead.state.auth === 'signed-in') refreshCatalog()
   }
   // The three lifecycle pages (收件 / 进行中 / 成果) share the search page's select-then-navigate
   // path: a roster row has to become the active matter before the session view can open it. The
@@ -486,6 +470,16 @@ export function DesktopPage({
     ? sidebarMatterGroups(state.matterList.items) : undefined
   const sidebarOpenMatter = state.kind === 'read' && state.matterList?.state === 'read' && state.activeContext?.contextGeneration != null
     ? (matterRef: string) => openMatterFromRoster(matterRef) : undefined
+  const homeGuideVisible = taskSurface && (session === undefined || composing)
+  const { catalogDefault, credentialGuide, refreshCatalog } = useHomeGuideFacts({
+    ready: state.kind === 'read',
+    signedIn: accountRead.kind === 'read' && accountRead.state.auth === 'signed-in',
+    guideVisible: homeGuideVisible,
+    modelRoutes: modelRoutesController,
+    credential: credentialController,
+    settings: settingsController,
+    onConfigureModels: () => navigate('账号与设置', 'models'),
+  })
   // S001: the signed-out front door replaces the whole shell — the Figma frame has no sidebar.
   // 'loading' and 'unavailable' bootstrap reads keep the shell: a failed account read must not
   // masquerade as signed-out and trap the user on a login page.
@@ -523,6 +517,7 @@ export function DesktopPage({
         {composerSurface ? <ReadStatus state={state} retry={retry} busy={busy} /> : null}
         {taskSurface
           ? (session === undefined || composing ? <HomeContent suggest={suggest}
+              {...(credentialGuide === undefined ? {} : { credentialGuide })}
               {...(quickStartView === undefined ? {} : { quickStart: quickStartView })}
               {...(state.kind === 'read' && state.matterList?.state === 'read' && state.matterList.counts.inProgress > 0
                 ? {

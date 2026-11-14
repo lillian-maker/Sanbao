@@ -491,6 +491,7 @@ describe('the onboarding family round-trips through /.sage/settings', () => {
     const body = await (await call(providers)).json() as { families?: Record<string, Record<string, unknown>> }
     expect(body.families?.onboarding).toEqual({
       completed: true, step: 3, markets: ['美国', '日本'], channels: ['Amazon'], categories: ['母婴'],
+      credentialPromptDismissed: false,
     })
   })
 
@@ -505,6 +506,7 @@ describe('the onboarding family round-trips through /.sage/settings', () => {
     const body = await (await call(providers)).json() as { families?: Record<string, Record<string, unknown>> }
     expect(body.families?.onboarding).toEqual({
       completed: true, step: 2, markets: ['德国'], channels: [], categories: [],
+      credentialPromptDismissed: false,
     })
   })
 
@@ -537,6 +539,7 @@ describe('the onboarding family round-trips through /.sage/settings', () => {
     const body = await (await call(providers)).json() as { families?: Record<string, Record<string, unknown>> }
     expect(body.families?.onboarding).toEqual({
       completed: true, step: 3, markets: ['英国'], channels: ['独立站'], categories: ['家居'],
+      credentialPromptDismissed: false,
     })
     expect(body.families?.usage?.planRemainingPercent).toBe(30)
   })
@@ -556,7 +559,25 @@ describe('the onboarding family round-trips through /.sage/settings', () => {
     expect(body.state).toBe('read')
     expect(body.families?.onboarding).toEqual({
       completed: false, step: 1, markets: [], channels: [], categories: [],
+      credentialPromptDismissed: false,
     })
+  })
+
+  it('round-trips the credential guide dismissal flag and refuses a non-boolean value', async () => {
+    const providers = assembleSettingsProviders(await freshRoot())
+    expect((await post(providers, {
+      family: 'onboarding',
+      patch: { credentialPromptDismissed: true },
+    })).status).toBe(200)
+    expect((await post(providers, {
+      family: 'onboarding',
+      patch: { credentialPromptDismissed: 'yes' },
+    })).status).toBe(400)
+
+    const body = await (await call(providers)).json() as { families?: Record<string, Record<string, unknown>> }
+    expect(body.families?.onboarding?.credentialPromptDismissed).toBe(true)
+    // The refusal above must not have clobbered the confirmed flag.
+    expect(body.families?.onboarding?.completed).toBe(false)
   })
 })
 
