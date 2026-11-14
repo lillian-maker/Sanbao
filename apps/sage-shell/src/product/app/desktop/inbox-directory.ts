@@ -3,9 +3,9 @@
  *  records; main owns persistence, this module owns only the read/write side the
  *  收件 page consumes. credentialsRef is a credential NAME — values never cross. */
 
-import type { InboxChannelStatus, InboxChannelType } from '../../../appservice/contracts.js'
+import type { InboxChannelStatus, InboxChannelType, InboxDeliveryMode } from '../../../appservice/contracts.js'
 
-export type { InboxChannelStatus, InboxChannelType } from '../../../appservice/contracts.js'
+export type { InboxChannelStatus, InboxChannelType, InboxDeliveryMode } from '../../../appservice/contracts.js'
 
 export interface InboxChannelEntry {
   readonly channelId: string
@@ -13,6 +13,7 @@ export interface InboxChannelEntry {
   readonly name: string
   readonly credentialsRef: string | null
   readonly wakePolicy: { readonly mode: 'poll' | 'webhook', readonly intervalSec: number }
+  readonly deliveryMode: InboxDeliveryMode
   readonly status: InboxChannelStatus
   readonly lastPollAt: string | null
   readonly lastError: string | null
@@ -33,6 +34,15 @@ export const INBOX_CHANNEL_STATUS_LABELS: Readonly<Record<InboxChannelStatus, st
   active: '运行中',
   paused: '已暂停',
   error: '异常',
+}
+
+/** Figma F13 (帧 51/52): per-source delivery policy — how a NEW inbound message reaches
+ *  the user. `wakePolicy` stays the polling mechanics; these labels describe arrival
+ *  delivery, not fetch cadence. */
+export const INBOX_DELIVERY_MODE_LABELS: Readonly<Record<InboxDeliveryMode, string>> = {
+  realtime: '实时通知',
+  digest: '摘要通知',
+  silent: '静默',
 }
 
 export async function fetchInboxChannels(): Promise<InboxChannelsReadResult> {

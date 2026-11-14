@@ -81,6 +81,7 @@ describe('inbox channel routes', () => {
     const create = await call(providers, '/.sage/inbox/channels', 'POST', {
       action: 'channel-create', type: 'feishu', name: '产品群',
       credentialsRef: 'FEISHU_APP_CREDENTIAL', wakePolicy: { mode: 'poll', intervalSec: 300 },
+      deliveryMode: 'digest',
     })
     const receipt = await create.json() as Record<string, unknown>
     expect(receipt.state).toBe('saved')
@@ -88,14 +89,16 @@ describe('inbox channel routes', () => {
     expect(channelId).toMatch(/^INB-[A-Z0-9]{8}$/u)
 
     const read1 = await call(providers, '/.sage/inbox/channels', 'GET')
-    const body1 = await read1.json() as { channels: { channelId: string, type: string, credentialsRef: string | null, wakePolicy: { mode: string, intervalSec: number } }[] }
+    const body1 = await read1.json() as { channels: { channelId: string, type: string, credentialsRef: string | null, deliveryMode: string, wakePolicy: { mode: string, intervalSec: number } }[] }
     expect(body1.channels).toHaveLength(1)
     expect(body1.channels[0]?.type).toBe('feishu')
     expect(body1.channels[0]?.credentialsRef).toBe('FEISHU_APP_CREDENTIAL')
+    expect(body1.channels[0]?.deliveryMode).toBe('digest')
     expect(body1.channels[0]?.wakePolicy).toEqual({ mode: 'poll', intervalSec: 300 })
 
     const update = await call(providers, '/.sage/inbox/channels', 'POST', {
       action: 'channel-update', channelId, status: 'paused', wakePolicy: { mode: 'poll', intervalSec: 600 },
+      deliveryMode: 'realtime',
     })
     expect((await update.json() as Record<string, unknown>).state).toBe('saved')
 
@@ -105,9 +108,10 @@ describe('inbox channel routes', () => {
     expect((await poll.json() as Record<string, unknown>).state).toBe('saved')
 
     const read2 = await call(providers, '/.sage/inbox/channels', 'GET')
-    const body2 = await read2.json() as { channels: { status: string, lastError: string | null, wakePolicy: { intervalSec: number } }[] }
+    const body2 = await read2.json() as { channels: { status: string, lastError: string | null, deliveryMode: string, wakePolicy: { intervalSec: number } }[] }
     expect(body2.channels[0]?.status).toBe('error')
     expect(body2.channels[0]?.lastError).toBe('credentials-missing')
+    expect(body2.channels[0]?.deliveryMode).toBe('realtime')
     expect(body2.channels[0]?.wakePolicy.intervalSec).toBe(600)
 
     const remove = await call(providers, '/.sage/inbox/channels', 'POST', { action: 'channel-remove', channelId })
@@ -125,6 +129,8 @@ describe('inbox channel routes', () => {
       { action: 'channel-create', type: 'feishu' },
       { action: 'channel-create', type: 'feishu', name: 'x', wakePolicy: { mode: 'webhook', intervalSec: 300 } },
       { action: 'channel-create', type: 'feishu', name: 'x', wakePolicy: { mode: 'poll', intervalSec: 5 } },
+      { action: 'channel-create', type: 'feishu', name: 'x', deliveryMode: 'loud' },
+      { action: 'channel-update', channelId: 'INB-AAAAAAAA', deliveryMode: 'loud' },
       { action: 'channel-update', channelId: 'BAD' },
       { action: 'channel-remove' },
       { action: 'channel-poll-record', channelId: 'INB-AAAAAAAA' },

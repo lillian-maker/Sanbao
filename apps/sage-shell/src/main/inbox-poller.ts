@@ -57,8 +57,14 @@ export interface InboxPollerDeps {
   readonly provider: InboxPollProvider
   /** Reports one attempt outcome onto the channel record (`channel-poll-record`). */
   readonly recordPoll: (channelId: string, ok: boolean, error?: string) => void
-  /** Persists one inbound item (`message-record`); dedupe lives in the message store. */
-  readonly recordMessage: (channel: InboxChannelRecord, message: InboxInboundMessage) => void
+  /** Persists one inbound item (`message-record`); dedupe lives in the message store.
+   *  Returns true only when the item was newly recorded — a deduplicated refetch is not
+   *  a new arrival and must never notify twice. */
+  readonly recordMessage: (channel: InboxChannelRecord, message: InboxInboundMessage) => boolean
+  /** Figma F13: one call per channel per successful poll carrying ONLY the newly recorded
+   *  messages. The dep owns the deliveryMode switch (realtime/digest/silent); the poller
+   *  stays policy-agnostic — it reports arrivals, it does not decide delivery. */
+  readonly deliverArrival?: (channel: InboxChannelRecord, arrived: readonly InboxInboundMessage[]) => void
   readonly now?: () => number
   /** Supervisory cadence; tests inject a fake clock and call `tick` directly. */
   readonly intervalMs?: number
@@ -129,9 +135,11 @@ export function createInboxPoller(deps: InboxPollerDeps): InboxPoller {
         fail(fetched.code.slice(0, 300) || 'poll-failed')
         return
       }
+      const arrived: InboxInboundMessage[] = []
       for (const message of fetched.messages) {
-        deps.recordMessage(channel, message)
+        if (deps.recordMessage(channel, message)) arrived.push(message)
       }
+      if (arrived.length > 0) deps.deliverArrival?.(channel, arrived)
       failures.delete(channel.channelId)
       deps.recordPoll(channel.channelId, true)
     } catch {

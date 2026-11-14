@@ -2969,17 +2969,21 @@ function parseInboxChannelWriteRequest(body: string): InboxChannelWriteRequest |
     if (wake.mode !== 'poll' || !isInterval(wake.intervalSec)) return { ok: false }
     return { ok: true, value: { mode: 'poll', intervalSec: wake.intervalSec } }
   }
+  const isDeliveryMode = (candidate: unknown): candidate is 'realtime' | 'digest' | 'silent' =>
+    candidate === 'realtime' || candidate === 'digest' || candidate === 'silent'
   if (record.action === 'channel-create') {
-    if (!keys.every((key) => ['action', 'type', 'name', 'credentialsRef', 'wakePolicy'].includes(key))) return undefined
+    if (!keys.every((key) => ['action', 'type', 'name', 'credentialsRef', 'wakePolicy', 'deliveryMode'].includes(key))) return undefined
     if (record.type !== 'feishu' && record.type !== 'wecom') return undefined
     if (!boundedText(record.name, 80)) return undefined
     if (record.credentialsRef !== undefined && record.credentialsRef !== null && !isCredRef(record.credentialsRef)) return undefined
+    if (record.deliveryMode !== undefined && !isDeliveryMode(record.deliveryMode)) return undefined
     const wake = parseWake(record.wakePolicy)
     if (!wake.ok) return undefined
     return {
       kind: 'channel-create', type: record.type, name: record.name,
       ...(record.credentialsRef === undefined ? {} : { credentialsRef: record.credentialsRef as string | null }),
       ...(wake.value === undefined ? {} : { wakePolicy: wake.value }),
+      ...(record.deliveryMode === undefined ? {} : { deliveryMode: record.deliveryMode }),
     }
   }
   if (record.action === 'channel-update') {
@@ -2987,6 +2991,7 @@ function parseInboxChannelWriteRequest(body: string): InboxChannelWriteRequest |
     if (record.name !== undefined && !boundedText(record.name, 80)) return undefined
     if (record.credentialsRef !== undefined && record.credentialsRef !== null && !isCredRef(record.credentialsRef)) return undefined
     if (record.status !== undefined && !['active', 'paused', 'error'].includes(record.status as string)) return undefined
+    if (record.deliveryMode !== undefined && !isDeliveryMode(record.deliveryMode)) return undefined
     const wake = parseWake(record.wakePolicy)
     if (!wake.ok) return undefined
     if (keys.length < 3) return undefined
@@ -2996,6 +3001,7 @@ function parseInboxChannelWriteRequest(body: string): InboxChannelWriteRequest |
       ...(record.credentialsRef === undefined ? {} : { credentialsRef: record.credentialsRef as string | null }),
       ...(record.status === undefined ? {} : { status: record.status as 'active' | 'paused' | 'error' }),
       ...(wake.value === undefined ? {} : { wakePolicy: wake.value }),
+      ...(record.deliveryMode === undefined ? {} : { deliveryMode: record.deliveryMode }),
     }
   }
   if (record.action === 'channel-remove') {

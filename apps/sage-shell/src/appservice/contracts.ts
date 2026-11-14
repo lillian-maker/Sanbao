@@ -813,6 +813,13 @@ export type GraphWriteRequest =
 /** Figma inbox-channel domain (S051/S052, DB-5): channel config + wake policy.
  *  credentialsRef is a NAME into the instance-credential store — values never cross
  *  this wire. `webhook` is a reserved wake mode the local build refuses to persist. */
+/** Figma F13 (帧 51/52): per-source delivery policy — how a NEW inbound message reaches the
+ *  user. `realtime` notifies per message, `digest` folds one poll pass into a single notice,
+ *  `silent` never notifies (the inbox ledger still records everything). This is the delivery
+ *  half of the wake story; `wakePolicy` stays the polling mechanics. Absent on legacy records
+ *  reads as `silent` — the pre-policy behavior was no notification at all. */
+export type InboxDeliveryMode = 'realtime' | 'digest' | 'silent'
+
 export type InboxChannelWriteRequest =
   | {
     readonly kind: 'channel-create'
@@ -820,6 +827,7 @@ export type InboxChannelWriteRequest =
     readonly name: string
     readonly credentialsRef?: string | null
     readonly wakePolicy?: { readonly mode: 'poll'; readonly intervalSec: number }
+    readonly deliveryMode?: InboxDeliveryMode
   }
   | {
     readonly kind: 'channel-update'
@@ -828,6 +836,7 @@ export type InboxChannelWriteRequest =
     readonly credentialsRef?: string | null
     readonly status?: 'active' | 'paused' | 'error'
     readonly wakePolicy?: { readonly mode: 'poll'; readonly intervalSec: number }
+    readonly deliveryMode?: InboxDeliveryMode
   }
   | { readonly kind: 'channel-remove'; readonly channelId: string }
   | { readonly kind: 'channel-poll-record'; readonly channelId: string; readonly ok: boolean; readonly error?: string }

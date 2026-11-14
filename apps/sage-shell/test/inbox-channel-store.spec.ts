@@ -56,6 +56,7 @@ describe('inbox channel store', () => {
     const channels = readChannels(dir)
     expect(channels).toHaveLength(2)
     expect(channels[0]?.wakePolicy).toEqual({ mode: 'poll', intervalSec: 300 })
+    expect(channels[0]?.deliveryMode).toBe('silent')
     expect(channels[0]?.status).toBe('active')
     expect(channels[1]?.credentialsRef).toBeNull()
     // Credential values never enter the file — only the ref name does.
@@ -82,6 +83,10 @@ describe('inbox channel store', () => {
     expect(channel?.name).toBe('产品群（主）')
     expect(channel?.status).toBe('paused')
     expect(channel?.wakePolicy).toEqual({ mode: 'poll', intervalSec: 600 })
+    expect(mutateInboxChannels(dir, {
+      kind: 'channel-update', channelId: id, deliveryMode: 'digest',
+    }).state).toBe('saved')
+    expect(readChannels(dir)[0]?.deliveryMode).toBe('digest')
     expect(mutateInboxChannels(dir, { kind: 'channel-remove', channelId: 'INB-ZZZZZZZZ' }))
       .toMatchObject({ state: 'rejected', code: 'channel-not-found' })
     expect(mutateInboxChannels(dir, { kind: 'channel-remove', channelId: id }).state).toBe('saved')
@@ -101,6 +106,25 @@ describe('inbox channel store', () => {
     expect(channel?.status).toBe('active')
     expect(channel?.lastError).toBeNull()
     expect(channel?.lastPollAt).toEqual(expect.any(String))
+  })
+
+  it('persists an explicit deliveryMode on create and rejects an unknown enum on read', () => {
+    const dir = root()
+    const id = savedId(mutateInboxChannels(dir, create({ deliveryMode: 'realtime' })))
+    expect(readChannels(dir)[0]?.deliveryMode).toBe('realtime')
+    // A record written before the field existed parses as 'silent' — the pre-policy behavior.
+    mkdirSync(join(dir, 'inbox'), { recursive: true })
+    const file = JSON.parse(readFileSync(inboxChannelsPath(dir), 'utf8')) as { entries: Record<string, unknown>[] }
+    delete file.entries[0]?.deliveryMode
+    writeFileSync(inboxChannelsPath(dir), JSON.stringify(file), 'utf8')
+    expect(readChannels(dir)[0]?.deliveryMode).toBe('silent')
+    // An unknown enum value poisons the read as unavailable, same as any schema drift.
+    const entry = file.entries[0]
+    if (entry === undefined) throw new Error('unreachable')
+    entry.deliveryMode = 'loud'
+    writeFileSync(inboxChannelsPath(dir), JSON.stringify(file), 'utf8')
+    expect(readInboxChannels(dir)).toEqual({ state: 'unavailable' })
+    void id
   })
 
   it('rejects webhook wake policy on read — the reserved mode is never persisted', () => {

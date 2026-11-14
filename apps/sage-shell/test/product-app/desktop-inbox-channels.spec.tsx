@@ -27,14 +27,14 @@ const CHANNELS = [
   {
     channelId: 'INB-AAAAAAAA', type: 'feishu', name: '产品讨论群',
     credentialsRef: 'FEISHU_APP_CREDENTIAL',
-    wakePolicy: { mode: 'poll', intervalSec: 300 }, status: 'active',
+    wakePolicy: { mode: 'poll', intervalSec: 300 }, deliveryMode: 'realtime', status: 'active',
     lastPollAt: '2026-11-10T08:00:00.000Z', lastError: null,
     createdAt: '2026-11-01T09:00:00.000Z', updatedAt: '2026-11-10T08:00:00.000Z',
   },
   {
     channelId: 'INB-BBBBBBBB', type: 'wecom', name: '客服群',
     credentialsRef: null,
-    wakePolicy: { mode: 'poll', intervalSec: 600 }, status: 'error',
+    wakePolicy: { mode: 'poll', intervalSec: 600 }, deliveryMode: 'silent', status: 'error',
     lastPollAt: null, lastError: 'credentials-missing',
     createdAt: '2026-11-02T09:00:00.000Z', updatedAt: '2026-11-10T09:00:00.000Z',
   },
@@ -88,6 +88,8 @@ describe('inbox channels section (S047/S051/S052)', () => {
     expect(region.textContent).toContain('异常')
     expect(region.textContent).toContain('本地轮询 · 每 300 秒')
     expect(region.textContent).toContain('本地轮询 · 每 600 秒')
+    expect(region.textContent).toContain('新消息：实时通知')
+    expect(region.textContent).toContain('新消息：静默')
     expect(region.textContent).toContain('凭据 FEISHU_APP_CREDENTIAL')
     expect(region.textContent).toContain('未配置凭据')
     expect(region.textContent).toContain('credentials-missing')
@@ -133,7 +135,23 @@ describe('inbox channels section (S047/S051/S052)', () => {
     expect(post?.body).toMatchObject({
       action: 'channel-create', type: 'feishu', name: '海外群',
       wakePolicy: { mode: 'poll', intervalSec: 300 },
+      deliveryMode: 'realtime',
     })
+  })
+
+  it('per-channel delivery select posts channel-update with deliveryMode', async () => {
+    const calls = stubFetch()
+    const container = await mountSection()
+    const region = container.querySelector('[aria-label="消息渠道"]') as HTMLElement
+    const select = region.querySelector<HTMLSelectElement>('select[aria-label="新消息通知策略 产品讨论群"]')!
+    const setter = Object.getOwnPropertyDescriptor(window.HTMLSelectElement.prototype, 'value')!.set!
+    act(() => {
+      setter.call(select, 'digest')
+      select.dispatchEvent(new Event('change', { bubbles: true }))
+    })
+    await act(async () => {})
+    const post = calls.find((call) => call.method === 'POST')
+    expect(post?.body).toEqual({ action: 'channel-update', channelId: 'INB-AAAAAAAA', deliveryMode: 'digest' })
   })
 
   it('shows the honest unavailable face when the route denies', async () => {

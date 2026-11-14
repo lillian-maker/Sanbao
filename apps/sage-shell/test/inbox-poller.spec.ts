@@ -9,6 +9,7 @@ const channel = (over: Partial<InboxChannelRecord> = {}): InboxChannelRecord => 
   name: '产品群',
   credentialsRef: 'FEISHU_APP_CREDENTIAL',
   wakePolicy: { mode: 'poll', intervalSec: 30 },
+  deliveryMode: 'silent',
   status: 'active',
   lastPollAt: null,
   lastError: null,
@@ -29,7 +30,10 @@ function harness(over: Partial<InboxPollerDeps> = {}) {
     credentialPresence: async () => 'configured',
     provider: async (): Promise<InboxPollFetch> => ({ state: 'fetched', messages: [] }),
     recordPoll: (channelId, ok, error) => { polls.push({ channelId, ok, ...(error === undefined ? {} : { error }) }) },
-    recordMessage: (ch, message) => { messages.push({ channelId: ch.channelId, externalId: message.externalId }) },
+    recordMessage: (ch, message) => {
+      messages.push({ channelId: ch.channelId, externalId: message.externalId })
+      return true
+    },
     now: () => clock,
     intervalMs: 10,
     ...over,
@@ -193,6 +197,60 @@ describe('inbox poller', () => {
     release()
     await first
     expect(polls).toHaveLength(1)
+    poller.stop()
+  })
+
+  it('reports newly recorded arrivals once per channel per poll; deduped refetches never arrive', async () => {
+    const arrivals: Array<{ channelId: string, externalIds: string[] }> = []
+    const seen = new Set<string>()
+    const { deps, advance } = harness({
+      provider: async (): Promise<InboxPollFetch> => ({
+        state: 'fetched',
+        messages: [
+          { externalId: 'om-1', senderName: 'A', text: 'first' },
+          { externalId: 'om-2', senderName: 'B', text: 'second' },
+        ],
+      }),
+      recordMessage: (ch, message) => {
+        const key = `${ch.channelId}:${message.externalId}`
+        if (seen.has(key)) return false
+        seen.add(key)
+        return true
+      },
+      deliverArrival: (ch, arrived) => {
+        arrivals.push({ channelId: ch.channelId, externalIds: arrived.map((message) => message.externalId) })
+      },
+    })
+    const poller = createInboxPoller(deps)
+    poller.start()
+    await poller.tick()
+    advance(30_000)
+    await poller.tick()
+    // second poll returns the same two ids — dedupe means zero arrivals
+    advance(30_000)
+    await poller.tick()
+    expect(arrivals).toEqual([
+      { channelId: 'INB-AAAAAAAA', externalIds: ['om-1', 'om-2'] },
+    ])
+    poller.stop()
+  })
+
+  it('does not call deliverArrival when every fetched message was already recorded', async () => {
+    const deliverArrival = vi.fn()
+    const { deps, advance } = harness({
+      provider: async (): Promise<InboxPollFetch> => ({
+        state: 'fetched',
+        messages: [{ externalId: 'om-1', senderName: 'A', text: 'again' }],
+      }),
+      recordMessage: () => false,
+      deliverArrival,
+    })
+    const poller = createInboxPoller(deps)
+    poller.start()
+    await poller.tick()
+    advance(30_000)
+    await poller.tick()
+    expect(deliverArrival).not.toHaveBeenCalled()
     poller.stop()
   })
 })

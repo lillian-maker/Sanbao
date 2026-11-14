@@ -3,11 +3,13 @@ import { useEffect, useState, type ReactNode } from 'react'
 import {
   INBOX_CHANNEL_STATUS_LABELS,
   INBOX_CHANNEL_TYPE_LABELS,
+  INBOX_DELIVERY_MODE_LABELS,
   fetchInboxChannels,
   postInboxChannel,
   type InboxChannelEntry,
   type InboxChannelType,
   type InboxChannelsReadResult,
+  type InboxDeliveryMode,
 } from './inbox-directory.js'
 import { formatRelativeTime } from './relative-time.js'
 
@@ -31,6 +33,10 @@ function pollLabel(channel: InboxChannelEntry): string {
     : 'Webhook（未启用）'
 }
 
+function deliveryLabel(channel: InboxChannelEntry): string {
+  return `新消息：${INBOX_DELIVERY_MODE_LABELS[channel.deliveryMode]}`
+}
+
 function credentialLabel(channel: InboxChannelEntry): string {
   return channel.credentialsRef === null ? '未配置凭据' : `凭据 ${channel.credentialsRef}`
 }
@@ -50,6 +56,7 @@ export function InboxChannelsSection(): ReactNode {
   const [draftName, setDraftName] = useState('')
   const [draftCredential, setDraftCredential] = useState('')
   const [draftInterval, setDraftInterval] = useState('300')
+  const [draftDelivery, setDraftDelivery] = useState<InboxDeliveryMode>('realtime')
 
   const reload = () => { void fetchInboxChannels().then(setSnapshot) }
   useEffect(reload, [])
@@ -78,12 +85,14 @@ export function InboxChannelsSection(): ReactNode {
       name: draftName.trim(),
       ...(draftCredential.trim() === '' ? {} : { credentialsRef: draftCredential.trim() }),
       wakePolicy: { mode: 'poll', intervalSec: Number.isSafeInteger(interval) ? interval : 300 },
+      deliveryMode: draftDelivery,
     })
     if (ok) {
       setAdding(false)
       setDraftName('')
       setDraftCredential('')
       setDraftInterval('300')
+      setDraftDelivery('realtime')
     }
   }
 
@@ -126,6 +135,15 @@ export function InboxChannelsSection(): ReactNode {
           <input type="number" min={30} max={3600} step={30} value={draftInterval} aria-label="轮询间隔秒数"
             onChange={(event) => setDraftInterval(event.currentTarget.value)} />
         </label>
+        <label className="inbox-field">
+          <span>新消息通知</span>
+          <select value={draftDelivery} aria-label="新消息通知策略"
+            onChange={(event) => setDraftDelivery(event.currentTarget.value as InboxDeliveryMode)}>
+            <option value="realtime">实时通知</option>
+            <option value="digest">摘要通知</option>
+            <option value="silent">静默（只入账）</option>
+          </select>
+        </label>
         <div className="inbox-channel-form-actions">
           <button type="button" className="sg-button sg-button-primary" disabled={busy || draftName.trim() === ''}
             aria-label="保存新渠道" onClick={() => { void submitCreate() }}>保存渠道</button>
@@ -152,10 +170,18 @@ export function InboxChannelsSection(): ReactNode {
                 <span className="matter-partition-links">
                   <span className={`control-item-badge ${STATUS_TONE[channel.status] ?? ''}`}>{INBOX_CHANNEL_STATUS_LABELS[channel.status]}</span>
                   <span className="control-item-badge">{pollLabel(channel)}</span>
+                  <span className="control-item-badge">{deliveryLabel(channel)}</span>
                 </span>
                 <small>{credentialLabel(channel)} · {lastPollLabel(channel)}</small>
               </div>
               <div className="inbox-channel-actions">
+                <select className="inbox-delivery-select" value={channel.deliveryMode} disabled={busy}
+                  aria-label={`新消息通知策略 ${channel.name}`}
+                  onChange={(event) => { void write({ action: 'channel-update', channelId: channel.channelId, deliveryMode: event.currentTarget.value }) }}>
+                  <option value="realtime">实时通知</option>
+                  <option value="digest">摘要通知</option>
+                  <option value="silent">静默</option>
+                </select>
                 {channel.status === 'paused'
                   ? <button type="button" className="text-button" disabled={busy}
                     aria-label={`恢复渠道 ${channel.name}`}

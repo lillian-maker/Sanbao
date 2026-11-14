@@ -19,9 +19,9 @@ import { randomUUID } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 
-import type { InboxChannelStatus, InboxChannelType, InboxChannelWriteRequest } from '../appservice/contracts.js'
+import type { InboxChannelStatus, InboxChannelType, InboxChannelWriteRequest, InboxDeliveryMode } from '../appservice/contracts.js'
 
-export type { InboxChannelStatus, InboxChannelType } from '../appservice/contracts.js'
+export type { InboxChannelStatus, InboxChannelType, InboxDeliveryMode } from '../appservice/contracts.js'
 
 export const INBOX_CHANNELS_SCHEMA = 'sage.inbox.channels.v1'
 
@@ -38,6 +38,9 @@ export interface InboxChannelRecord {
   readonly name: string
   readonly credentialsRef: string | null
   readonly wakePolicy: InboxWakePolicy
+  /** Figma F13: how a NEW inbound message reaches the user — absent on legacy records
+   *  parses as 'silent', the pre-policy behavior (no notification at all). */
+  readonly deliveryMode: InboxDeliveryMode
   readonly status: InboxChannelStatus
   readonly lastPollAt: string | null
   readonly lastError: string | null
@@ -70,6 +73,7 @@ const SAFE_CRED_REF = /^[A-Z][A-Z0-9_]{0,127}$/u
 const CHANNEL_TYPES: readonly InboxChannelType[] = ['feishu', 'wecom']
 const WAKE_MODES: readonly InboxWakeMode[] = ['poll', 'webhook']
 const STATUSES: readonly InboxChannelStatus[] = ['active', 'paused', 'error']
+const DELIVERY_MODES: readonly InboxDeliveryMode[] = ['realtime', 'digest', 'silent']
 const MAX_CHANNELS = 16
 const MIN_INTERVAL_SEC = 30
 const MAX_INTERVAL_SEC = 3600
@@ -92,13 +96,14 @@ function parseWakePolicy(value: unknown): InboxWakePolicy | null {
 
 function parseChannel(value: unknown): InboxChannelRecord | null {
   if (!isRecord(value)) return null
-  const { channelId, type, name, credentialsRef, wakePolicy, status, lastPollAt, lastError, createdAt, updatedAt } = value
+  const { channelId, type, name, credentialsRef, wakePolicy, deliveryMode, status, lastPollAt, lastError, createdAt, updatedAt } = value
   if (typeof channelId !== 'string' || !SAFE_CHANNEL_ID.test(channelId)) return null
   if (typeof type !== 'string' || !CHANNEL_TYPES.includes(type as InboxChannelType)) return null
   if (!boundedText(name, 80)) return null
   if (!(credentialsRef === null || (typeof credentialsRef === 'string' && SAFE_CRED_REF.test(credentialsRef)))) return null
   const policy = parseWakePolicy(wakePolicy)
   if (policy === null) return null
+  if (!(deliveryMode === undefined || (typeof deliveryMode === 'string' && DELIVERY_MODES.includes(deliveryMode as InboxDeliveryMode)))) return null
   if (typeof status !== 'string' || !STATUSES.includes(status as InboxChannelStatus)) return null
   if (!(lastPollAt === null || isIso(lastPollAt))) return null
   if (!(lastError === null || (typeof lastError === 'string' && lastError.length <= 300))) return null
@@ -106,6 +111,7 @@ function parseChannel(value: unknown): InboxChannelRecord | null {
   return {
     channelId, type: type as InboxChannelType, name,
     credentialsRef: credentialsRef as string | null, wakePolicy: policy,
+    deliveryMode: (deliveryMode ?? 'silent') as InboxDeliveryMode,
     status: status as InboxChannelStatus,
     lastPollAt: lastPollAt as string | null, lastError: lastError as string | null,
     createdAt, updatedAt,
@@ -172,6 +178,7 @@ export function mutateInboxChannels(root: string, request: InboxChannelWriteRequ
         name: request.name.trim(),
         credentialsRef: request.credentialsRef ?? null,
         wakePolicy: request.wakePolicy ?? { mode: 'poll', intervalSec: 300 },
+        deliveryMode: request.deliveryMode ?? 'silent',
         status: 'active',
         lastPollAt: null,
         lastError: null,
@@ -192,6 +199,7 @@ export function mutateInboxChannels(root: string, request: InboxChannelWriteRequ
         ...(request.name === undefined ? {} : { name: request.name.trim() }),
         ...(request.credentialsRef === undefined ? {} : { credentialsRef: request.credentialsRef }),
         ...(request.status === undefined ? {} : { status: request.status }),
+        ...(request.deliveryMode === undefined ? {} : { deliveryMode: request.deliveryMode }),
         wakePolicy,
         updatedAt: now,
       }

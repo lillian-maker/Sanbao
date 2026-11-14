@@ -56,6 +56,7 @@ import { createMatterList, matterWorkspaceOf } from './matter-list.js'
 import { mutateInboxChannels, readInboxChannels } from './inbox-channel-store.js'
 import { mutateInboxMessages, readInboxMessages } from './inbox-message-store.js'
 import { createInboxPoller, unavailableInboxPollProvider, type InboxCredentialPresence } from './inbox-poller.js'
+import { createInboxArrivalDelivery } from './inbox-delivery.js'
 import { createActionConfirmationStore } from '../appservice/action-confirmations.js'
 import { createEditDrafts } from './edit-drafts.js'
 import { createMatterAdmin } from './matter-admin.js'
@@ -1129,7 +1130,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
       mutateInboxChannels(paths.root, { kind: 'channel-poll-record', channelId, ok, ...(error === undefined ? {} : { error }) })
     },
     recordMessage: (channel, message) => {
-      mutateInboxMessages(paths.root, {
+      const outcome = mutateInboxMessages(paths.root, {
         kind: 'message-record',
         channelId: channel.channelId,
         channelType: channel.type,
@@ -1138,7 +1139,11 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
         text: message.text,
         ...(message.receivedAt === undefined ? {} : { receivedAt: message.receivedAt }),
       }, inboxMessageDeps)
+      return outcome.state === 'saved' && outcome.deduplicated !== true
     },
+    // Figma F13: the channel's deliveryMode decides how new arrivals reach the user —
+    // realtime per message, digest per poll pass, silent ledger-only.
+    deliverArrival: createInboxArrivalDelivery({ deliver: notificationDelivery.deliver }),
   })
   inboxPoller.start()
   app.on('will-quit', () => inboxPoller.stop())
