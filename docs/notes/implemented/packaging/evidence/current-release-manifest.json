@@ -6,19 +6,19 @@
     "screenshots": "unredacted"
   },
   "artifact": {
-    "path": "packaging-sage/release/Sage-0.1.5-internal-arm64.dmg",
-    "name": "Sage-0.1.5-internal-arm64.dmg",
-    "bytes": 390170850,
-    "sha256": "8ff9dbb2f55859e88a17f0a630b352ca6c6c394d0db20654e3db2d933323d34c"
+    "path": "packaging-sage/release/Sage-0.1.6-internal-arm64.dmg",
+    "name": "Sage-0.1.6-internal-arm64.dmg",
+    "bytes": 391480643,
+    "sha256": "326e4835cc6f876b3bfda1fd3e54c53ad7a21c4899e3adbf31cba01030c52bf1"
   },
   "source": {
-    "commit": "27479d4ffc926d05ee73eab4d31d3de1847db154",
+    "commit": "daa0da2f57930fb3d7aa8e6e5a4e1cafc656245c",
     "relevantTrackedWorktreeClean": true
   },
   "product": {
     "name": "Sage",
     "bundleId": "com.lute.sage",
-    "version": "0.1.5",
+    "version": "0.1.6",
     "build": "1",
     "architecture": "arm64",
     "distribution": "internal",
@@ -27,92 +27,92 @@
   "signing": {
     "mode": "local-self-signed",
     "identityCommonName": "Sage Local Code Signing",
-    "certificateSha256": "63a1c1874a7fb5a631ec34eb0a098dd8a86983d7102b111cfdf1434db2f793bf",
-    "certificateSha1": "d76f284ad81959c0ecaff38f1928c64faddc6982",
+    "certificateSha256": "05c70595fffa962b942f0830124219368c9910cd14dee4ccc270d8b9c8971a65",
+    "certificateSha1": "d28b704319b9a8dd7de66ec2e368fc87b09d4623",
     "timestamp": "none",
     "hardenedRuntime": false,
     "appSandbox": false,
     "notarized": false
   },
-  "appTreeSha256": "663ea56db326964137782e2d8b99dca92b270313b60dd4eb4cd5ea99ab0cc043",
-  "receiptRef": "docs/notes/implemented/packaging/evidence/8ff9dbb2f55859e88a17f0a630b352ca6c6c394d0db20654e3db2d933323d34c-9ae888b2638d8fb2/dmg-receipt.json",
-  "acceptanceRef": "docs/notes/implemented/packaging/evidence/8ff9dbb2f55859e88a17f0a630b352ca6c6c394d0db20654e3db2d933323d34c-9ae888b2638d8fb2/acceptance-result.json",
-  "metadataRef": "docs/notes/implemented/packaging/evidence/8ff9dbb2f55859e88a17f0a630b352ca6c6c394d0db20654e3db2d933323d34c-9ae888b2638d8fb2/sage-build.json",
+  "appTreeSha256": "6911bc835abba89ac56639016e21922974473c4b440de4cf9c3d625b0167c631",
+  "receiptRef": "docs/notes/implemented/packaging/evidence/326e4835cc6f876b3bfda1fd3e54c53ad7a21c4899e3adbf31cba01030c52bf1-0655bffe068e2f57/dmg-receipt.json",
+  "acceptanceRef": "docs/notes/implemented/packaging/evidence/326e4835cc6f876b3bfda1fd3e54c53ad7a21c4899e3adbf31cba01030c52bf1-0655bffe068e2f57/acceptance-result.json",
+  "metadataRef": "docs/notes/implemented/packaging/evidence/326e4835cc6f876b3bfda1fd3e54c53ad7a21c4899e3adbf31cba01030c52bf1-0655bffe068e2f57/sage-build.json",
   "files": [
     {
-      "path": "docs/notes/implemented/packaging/evidence/8ff9dbb2f55859e88a17f0a630b352ca6c6c394d0db20654e3db2d933323d34c-9ae888b2638d8fb2/firstLaunch/result.json",
+      "path": "docs/notes/implemented/packaging/evidence/326e4835cc6f876b3bfda1fd3e54c53ad7a21c4899e3adbf31cba01030c52bf1-0655bffe068e2f57/firstLaunch/result.json",
       "bytes": 183,
-      "sha256": "2bf51881c29acd8e91fed69695c6da4d330f140b77e5bc1f517d47af2ab4688c"
+      "sha256": "7127046edf13b47c9b1495e530741188add886f3d03b60c3593dc2e47bbf3471"
     },
     {
-      "path": "docs/notes/implemented/packaging/evidence/8ff9dbb2f55859e88a17f0a630b352ca6c6c394d0db20654e3db2d933323d34c-9ae888b2638d8fb2/firstLaunch/viewport-0.png",
-      "bytes": 116802,
-      "sha256": "436e0ef8790cc529ec5d10178bf2e4b2c72194f35a444b8fc85ee4cf0a28f147"
+      "path": "docs/notes/implemented/packaging/evidence/326e4835cc6f876b3bfda1fd3e54c53ad7a21c4899e3adbf31cba01030c52bf1-0655bffe068e2f57/firstLaunch/viewport-0.png",
+      "bytes": 116921,
+      "sha256": "991813c160e1a5f6236e7409fba2302d0b51794806251a282fda16119e5e6ded"
     },
     {
-      "path": "docs/notes/implemented/packaging/evidence/8ff9dbb2f55859e88a17f0a630b352ca6c6c394d0db20654e3db2d933323d34c-9ae888b2638d8fb2/firstLaunch/viewport-1.png",
-      "bytes": 48023,
-      "sha256": "f508370b29935659725f7206e78a54b0fcf1508c531279ba7efc450599c52120"
+      "path": "docs/notes/implemented/packaging/evidence/326e4835cc6f876b3bfda1fd3e54c53ad7a21c4899e3adbf31cba01030c52bf1-0655bffe068e2f57/firstLaunch/viewport-1.png",
+      "bytes": 48180,
+      "sha256": "f7494548219f1d7d171f9072ca6dd09bb08f12568af5b31aab76da72aca518e4"
     },
     {
-      "path": "docs/notes/implemented/packaging/evidence/8ff9dbb2f55859e88a17f0a630b352ca6c6c394d0db20654e3db2d933323d34c-9ae888b2638d8fb2/firstLaunch/viewport-2.png",
-      "bytes": 295791,
-      "sha256": "8dd33d09d34a0d8392286c176f9b7a74f65cce3afaab7cc67b7d5bf94e63de58"
+      "path": "docs/notes/implemented/packaging/evidence/326e4835cc6f876b3bfda1fd3e54c53ad7a21c4899e3adbf31cba01030c52bf1-0655bffe068e2f57/firstLaunch/viewport-2.png",
+      "bytes": 295619,
+      "sha256": "99f7d1d573f4ef34ad2de1a57407ca6b724a56e0fe494cdf60668a54635096f8"
     },
     {
-      "path": "docs/notes/implemented/packaging/evidence/8ff9dbb2f55859e88a17f0a630b352ca6c6c394d0db20654e3db2d933323d34c-9ae888b2638d8fb2/restart/result.json",
+      "path": "docs/notes/implemented/packaging/evidence/326e4835cc6f876b3bfda1fd3e54c53ad7a21c4899e3adbf31cba01030c52bf1-0655bffe068e2f57/restart/result.json",
       "bytes": 180,
-      "sha256": "f58c2addd37c843a112373c0bd7b3934acbcf2a3a87124b0727ec56a9eb0be48"
+      "sha256": "b410f857626dd1f38d16ea0dfeca32d2513350b6d5aebceb9b7d5a901830772e"
     },
     {
-      "path": "docs/notes/implemented/packaging/evidence/8ff9dbb2f55859e88a17f0a630b352ca6c6c394d0db20654e3db2d933323d34c-9ae888b2638d8fb2/restart/viewport-0.png",
-      "bytes": 116906,
-      "sha256": "7e01b40e32ed15a9d4607cfaa9ef406cfa789a233ec7d4b04f92a3d82269ea10"
+      "path": "docs/notes/implemented/packaging/evidence/326e4835cc6f876b3bfda1fd3e54c53ad7a21c4899e3adbf31cba01030c52bf1-0655bffe068e2f57/restart/viewport-0.png",
+      "bytes": 116921,
+      "sha256": "991813c160e1a5f6236e7409fba2302d0b51794806251a282fda16119e5e6ded"
     },
     {
-      "path": "docs/notes/implemented/packaging/evidence/8ff9dbb2f55859e88a17f0a630b352ca6c6c394d0db20654e3db2d933323d34c-9ae888b2638d8fb2/restart/viewport-1.png",
-      "bytes": 48023,
-      "sha256": "f508370b29935659725f7206e78a54b0fcf1508c531279ba7efc450599c52120"
+      "path": "docs/notes/implemented/packaging/evidence/326e4835cc6f876b3bfda1fd3e54c53ad7a21c4899e3adbf31cba01030c52bf1-0655bffe068e2f57/restart/viewport-1.png",
+      "bytes": 48180,
+      "sha256": "f7494548219f1d7d171f9072ca6dd09bb08f12568af5b31aab76da72aca518e4"
     },
     {
-      "path": "docs/notes/implemented/packaging/evidence/8ff9dbb2f55859e88a17f0a630b352ca6c6c394d0db20654e3db2d933323d34c-9ae888b2638d8fb2/restart/viewport-2.png",
-      "bytes": 295749,
-      "sha256": "22a90b0fc8adb3b0267b54a80218f71f35c2420fb4636a49071c56c3eccc1d56"
+      "path": "docs/notes/implemented/packaging/evidence/326e4835cc6f876b3bfda1fd3e54c53ad7a21c4899e3adbf31cba01030c52bf1-0655bffe068e2f57/restart/viewport-2.png",
+      "bytes": 295593,
+      "sha256": "5bb25596caa83d2b1420adf3be74aff762ebcfe4013aef235c0206f7217d8099"
     },
     {
-      "path": "docs/notes/implemented/packaging/evidence/8ff9dbb2f55859e88a17f0a630b352ca6c6c394d0db20654e3db2d933323d34c-9ae888b2638d8fb2/knowledge/result.json",
+      "path": "docs/notes/implemented/packaging/evidence/326e4835cc6f876b3bfda1fd3e54c53ad7a21c4899e3adbf31cba01030c52bf1-0655bffe068e2f57/knowledge/result.json",
       "bytes": 182,
-      "sha256": "18d16732965ed4ff38d3f347719f4b6f5a66d2a73a37b94c12ef6342920b4af7"
+      "sha256": "a138698c12f029aff61b68cc086427ad10948327cd94941a9044c88ae4e4355b"
     },
     {
-      "path": "docs/notes/implemented/packaging/evidence/8ff9dbb2f55859e88a17f0a630b352ca6c6c394d0db20654e3db2d933323d34c-9ae888b2638d8fb2/knowledge/viewport-0.png",
-      "bytes": 69444,
-      "sha256": "2a3b4d77b5b8a8a871d43d5b2740cf8925389a31d0ab048e23a8193097fec199"
+      "path": "docs/notes/implemented/packaging/evidence/326e4835cc6f876b3bfda1fd3e54c53ad7a21c4899e3adbf31cba01030c52bf1-0655bffe068e2f57/knowledge/viewport-0.png",
+      "bytes": 69455,
+      "sha256": "df6b882f97ecd6ed28fca08922fe5e7583301eee082a426b2577abd3f550be68"
     },
     {
-      "path": "docs/notes/implemented/packaging/evidence/8ff9dbb2f55859e88a17f0a630b352ca6c6c394d0db20654e3db2d933323d34c-9ae888b2638d8fb2/knowledge/viewport-1.png",
-      "bytes": 57348,
-      "sha256": "2fd0471e5554aa3885b39271247396b7164b72bc7c726df51406c05175923d60"
+      "path": "docs/notes/implemented/packaging/evidence/326e4835cc6f876b3bfda1fd3e54c53ad7a21c4899e3adbf31cba01030c52bf1-0655bffe068e2f57/knowledge/viewport-1.png",
+      "bytes": 57652,
+      "sha256": "7d983d5569e0cb4cd4cbb3f0d62f1e7d5529d69b3c09cf1cd7593b7deab92959"
     },
     {
-      "path": "docs/notes/implemented/packaging/evidence/8ff9dbb2f55859e88a17f0a630b352ca6c6c394d0db20654e3db2d933323d34c-9ae888b2638d8fb2/knowledge/viewport-2.png",
-      "bytes": 58308,
-      "sha256": "67544f10afff4d26b9a4def729dc577bbf28484248aa50e2f77b4b9ed418d269"
+      "path": "docs/notes/implemented/packaging/evidence/326e4835cc6f876b3bfda1fd3e54c53ad7a21c4899e3adbf31cba01030c52bf1-0655bffe068e2f57/knowledge/viewport-2.png",
+      "bytes": 58557,
+      "sha256": "602dd59a0e4a62e87d7e6749ba0d18387b8ffba2b6c020621ac67bc941a7a9bf"
     },
     {
-      "path": "docs/notes/implemented/packaging/evidence/8ff9dbb2f55859e88a17f0a630b352ca6c6c394d0db20654e3db2d933323d34c-9ae888b2638d8fb2/dmg-receipt.json",
+      "path": "docs/notes/implemented/packaging/evidence/326e4835cc6f876b3bfda1fd3e54c53ad7a21c4899e3adbf31cba01030c52bf1-0655bffe068e2f57/dmg-receipt.json",
       "bytes": 1420,
-      "sha256": "4160863fd41827d14188a8d3557199fba4d7a9f444a8934a7a4049b3d8f63aa8"
+      "sha256": "8950fcda965d8be47a810b37f2bb65dcb993d18c0d37ec5cfb4511f44521e291"
     },
     {
-      "path": "docs/notes/implemented/packaging/evidence/8ff9dbb2f55859e88a17f0a630b352ca6c6c394d0db20654e3db2d933323d34c-9ae888b2638d8fb2/sage-build.json",
+      "path": "docs/notes/implemented/packaging/evidence/326e4835cc6f876b3bfda1fd3e54c53ad7a21c4899e3adbf31cba01030c52bf1-0655bffe068e2f57/sage-build.json",
       "bytes": 342,
-      "sha256": "a63a61313f2f09c996980de8da28206ae0d970bd960c9edb1d7455ca88e59874"
+      "sha256": "88c14627a53fb0f0a792efeef6b2f91b45596487c3c5e8a9289993ac0cbd49fb"
     },
     {
-      "path": "docs/notes/implemented/packaging/evidence/8ff9dbb2f55859e88a17f0a630b352ca6c6c394d0db20654e3db2d933323d34c-9ae888b2638d8fb2/acceptance-result.json",
+      "path": "docs/notes/implemented/packaging/evidence/326e4835cc6f876b3bfda1fd3e54c53ad7a21c4899e3adbf31cba01030c52bf1-0655bffe068e2f57/acceptance-result.json",
       "bytes": 3104,
-      "sha256": "788bb488778cdba805daddfb8dd2e33be057677ee0fa877b4d83d35957231eb2"
+      "sha256": "1568abf31d419500d26e2eb66ef086e832b6e221076d6f53f2a5cd6eb5329bf8"
     }
   ]
 }
