@@ -1378,7 +1378,7 @@ test('the turn-end closure cannot drift from its edge key, taxonomy, order or id
   expectNamedFailure(check({ sessionChannelText: edgeDrop }), 'the session fold must expose the cursor-keyed turn-end edge')
 
   const blockedCloses = baseline.sessionTurnCloseText.replace(
-    'if (!SUCCESS_KINDS.has(endKind) && !FAILURE_KINDS.has(endKind)) return',
+    'if (!SUCCESS_KINDS.has(endKind) && !FAILURE_KINDS.has(endKind)) { debug(matterRef, \'kind\', endKind); return false }',
     '',
   )
   assert.notEqual(blockedCloses, baseline.sessionTurnCloseText)
@@ -1431,6 +1431,13 @@ test('the send-path reconcile cannot drift from its order, gates or shared closu
   const unwireIndex = baseline.mainIndexText.replace('close: sessionTurnClose,', '')
   assert.notEqual(unwireIndex, baseline.mainIndexText)
   expectNamedFailure(check({ mainIndexText: unwireIndex }), 'the reconcile must be an injectable option wired from the same closure runner')
+
+  const orphanDrop = baseline.sessionSendReconcileText.replace(
+    'attemptStartedAt < options.processStartedAt',
+    'false',
+  )
+  assert.notEqual(orphanDrop, baseline.sessionSendReconcileText)
+  expectNamedFailure(check({ sessionSendReconcileText: orphanDrop }), 'the reconcile must adjudicate pre-boot orphan attempts as failed, never leave them open')
 })
 
 test('the host-epoch currency check cannot drift from its guard or its three conditions', () => {
@@ -1489,7 +1496,7 @@ test('the epoch-gated projection and the review split cannot drift', () => {
   expectNamedFailure(check({ sageReadoutText: goneDrop }), 'a gone Host epoch must make the plugin rows unavailable')
 
   const reviewDrop = baseline.sessionTurnCloseText.replace(
-    'if (SUCCESS_KINDS.has(endKind) && reviewRequired) return',
+    'if (SUCCESS_KINDS.has(endKind) && reviewRequired) { debug(matterRef, \'review-required\', endKind); return false }',
     '',
   )
   assert.notEqual(reviewDrop, baseline.sessionTurnCloseText)
@@ -1504,7 +1511,7 @@ test('the epoch-gated projection and the review split cannot drift', () => {
 })
 
 test('the closure baseline cannot drift (ADR-0296)', () => {
-  const guardDrop = baseline.sessionTurnCloseText.replace('if (attemptId === undefined || !edgeIsNew) return false', '')
+  const guardDrop = baseline.sessionTurnCloseText.replace("if (attemptId === undefined || !edgeIsNew) {\n      debug(matterRef, 'attempt-edge', `attempt=${String(attemptId)} edge=${edge} baseline=${String(baselineEdge)}`)\n      return false\n    }", '')
   assert.notEqual(guardDrop, baseline.sessionTurnCloseText)
   expectNamedFailure(check({ sessionTurnCloseText: guardDrop }), 'the closure must bind a newer edge to the durable request, turn and assistant reply')
 

@@ -1499,6 +1499,13 @@ function sessionSendReconcileViolations(input) {
   if (reconcileText.includes('succeedAttempt(') || reconcileText.includes('failAttempt(')) {
     violations.push('the reconcile must not reimplement the closure writes')
   }
+  // TODO-D01: an attempt that predates this process cannot have a live dispatch — the fold
+  // may show no newer edge, so the orphan adjudication must fail it, never leave it open.
+  if (!reconcileText.includes('attemptStartedAt < options.processStartedAt')
+    || !reconcileText.includes("code: 'orphan-process-restart'")
+    || !indexText.includes('processStartedAt: new Date().toISOString()')) {
+    violations.push('the reconcile must adjudicate pre-boot orphan attempts as failed, never leave them open')
+  }
   return violations
 }
 
@@ -1539,21 +1546,21 @@ function sessionPromptTurnCloseViolations(input) {
   if (!closeText.includes('turn-close:${attemptId}:${endKind}')) {
     violations.push('the closure append must be idempotent per attempt and kind')
   }
-  if (!closeText.includes('if (!SUCCESS_KINDS.has(endKind) && !FAILURE_KINDS.has(endKind)) return false')) {
+  if (!closeText.includes("if (!SUCCESS_KINDS.has(endKind) && !FAILURE_KINDS.has(endKind)) { debug(matterRef, 'kind', endKind); return false }")) {
     violations.push('blocked and unknown kinds must leave the attempt open')
   }
   // ADR-0295 strategy split: a decision-demanding scope keeps the review path.
   if (!closeText.includes('policy.actionScope === scope && policy.requiresDecision === true')
-    || !closeText.includes('if (SUCCESS_KINDS.has(endKind) && reviewRequired) return false')) {
+    || !closeText.includes("if (SUCCESS_KINDS.has(endKind) && reviewRequired) { debug(matterRef, 'review-required', endKind); return false }")) {
     violations.push('a completed turn on a decision-demanding scope must stay open for review')
   }
   // ADR-0296/0347: the edge must be newer. The page must prove this exact request, turn
   // and reply. A separate physical-prefix read must prove that the end event was persisted.
   if (!closeText.includes('endSeq > baselineSeq')
-    || !closeText.includes('if (attemptId === undefined || !edgeIsNew) return false')
+    || !closeText.includes("if (attemptId === undefined || !edgeIsNew) {\n      debug(matterRef, 'attempt-edge', `attempt=${String(attemptId)} edge=${edge} baseline=${String(baselineEdge)}`)\n      return false\n    }")
     || !closeText.includes('const sessionId = await hasMatchingTurn(options.readDurablePage, matterRef, endSeq, endKind, attemptId)')
-    || !closeText.includes('if (sessionId === undefined) return false')
-    || !closeText.includes('if (!await options.readPersistedTurnEnd({ matterRef, sessionId, endSeq, endKind })) return false')
+    || !closeText.includes("if (sessionId === undefined) { debug(matterRef, 'matching-turn', `endSeq=${endSeq} kind=${endKind} attempt=${attemptId}`); return false }")
+    || !closeText.includes("if (!await options.readPersistedTurnEnd({ matterRef, sessionId, endSeq, endKind })) { debug(matterRef, 'persisted-end', `seq=${endSeq} kind=${endKind}`); return false }")
     || !closeText.includes('source.rpcId === sessionRequestIdForAttempt(attemptId)')
     || !closeText.includes("endKind !== 'completed' || (assistantSeq !== undefined && assistantSeq > requestSeq)")) {
     violations.push('the closure must bind a newer edge to the durable request, turn and assistant reply')
