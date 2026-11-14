@@ -161,6 +161,82 @@ describe('gap 2 (frame 13): right-rail tabs', () => {
     expect(container.querySelector('#artifact-rail-panel-participants')).toBeNull()
     expect(container.querySelector('[id^="artifact-rail-panel-preview-"]')).toBeNull()
   })
+
+  it('F10: version history stays lazy, then lists versions and renders the two-version diff', async () => {
+    const fetcher = vi.fn(async (url: string) => {
+      const target = String(url)
+      if (target.startsWith('/.sage/artifacts/versions')) {
+        return Response.json({
+          state: 'read',
+          versions: [
+            { artifactId: 'a-1', version: 'v1', savedAt: '2026-11-01T10:00:00Z', size: 100 },
+            { artifactId: 'a-1', version: 'v2', savedAt: '2026-11-02T10:00:00Z', size: 140 },
+          ],
+        })
+      }
+      if (target.startsWith('/.sage/artifacts/diff')) {
+        expect(target).toContain('artifactId=a-1')
+        return Response.json({
+          state: 'read', artifactId: 'a-1', fromVersion: 'v1', toVersion: 'v2', note: null,
+          hunks: [
+            { kind: 'unchanged', text: '第一行\n' },
+            { kind: 'removed', text: '-旧行\n' },
+            { kind: 'added', text: '+新行\n' },
+          ],
+        })
+      }
+      return ack()
+    })
+    vi.stubGlobal('fetch', fetcher)
+    const container = await mountNode(createElement(ArtifactRail, {
+      title: '事项一',
+      artifacts: {
+        state: 'read',
+        cards: [{ artifactId: 'a-1', name: '报告.md', kind: 'text', bytes: 100, state: 'ready' }],
+        preview: { state: 'closed' },
+      },
+    }))
+    // Lazy: the card renders the entry but fires no request until opened.
+    const toggle = [...container.querySelectorAll<HTMLButtonElement>('.artifact-versions-entry .text-button')]
+      .find((button) => button.textContent === '版本历史')
+    expect(toggle).toBeDefined()
+    expect(fetcher.mock.calls.some(([url]) => String(url).startsWith('/.sage/artifacts/versions'))).toBe(false)
+
+    await act(async () => { toggle?.click() })
+    expect(fetcher.mock.calls.some(([url]) => String(url).startsWith('/.sage/artifacts/versions'))).toBe(true)
+    const browser = container.querySelector<HTMLElement>('.artifact-versions')
+    expect(browser?.textContent).toContain('v1')
+    expect(browser?.textContent).toContain('v2')
+
+    const diffButton = [...browser!.querySelectorAll<HTMLButtonElement>('button')]
+      .find((button) => button.textContent === '查看差异')
+    expect(diffButton?.disabled).toBe(false)
+    await act(async () => { diffButton?.click() })
+    expect(fetcher.mock.calls.some(([url]) => String(url).startsWith('/.sage/artifacts/diff'))).toBe(true)
+    const hunks = container.querySelector<HTMLElement>('.artifact-versions-hunks')
+    expect(hunks?.textContent).toContain('+新行')
+    expect(hunks?.querySelector('.artifact-hunk-added')?.textContent).toBe('+新行\n')
+    expect(hunks?.querySelector('.artifact-hunk-removed')?.textContent).toBe('-旧行\n')
+  })
+
+  it('F10: an unavailable version store names its reason instead of an empty list', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => String(url).startsWith('/.sage/artifacts/versions')
+      ? Response.json({ state: 'unavailable', reason: 'artifact-versions-unavailable' })
+      : ack()))
+    const container = await mountNode(createElement(ArtifactRail, {
+      title: '事项一',
+      artifacts: {
+        state: 'read',
+        cards: [{ artifactId: 'a-9', name: '表格.xlsx', kind: 'office', bytes: null, state: 'ready' }],
+        preview: { state: 'closed' },
+      },
+    }))
+    const toggle = [...container.querySelectorAll<HTMLButtonElement>('.artifact-versions-entry .text-button')]
+      .find((button) => button.textContent === '版本历史')
+    await act(async () => { toggle?.click() })
+    expect(container.querySelector('.artifact-versions')?.textContent).toContain('版本历史不可用：artifact-versions-unavailable')
+    expect(container.querySelector('.artifact-versions-compare')).toBeNull()
+  })
 })
 
 describe('gap 3 (frames 99-104): 1100 / 860 breakpoints', () => {

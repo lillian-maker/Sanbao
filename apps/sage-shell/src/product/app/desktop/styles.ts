@@ -744,6 +744,21 @@ body:has(#sage-trial-banner) .sage-desktop.product-window { padding-top: 34px; }
 .sage-desktop .artifact-menu summary { cursor: pointer; list-style: none; }
 .sage-desktop .artifact-menu summary::-webkit-details-marker { display: none; }
 .sage-desktop .artifact-menu-body { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding-top: 6px; }
+.sage-desktop .artifact-versions-entry { font-size: 12px; color: var(--sage-muted); }
+.sage-desktop .artifact-versions-entry > .text-button { padding: 0; }
+.sage-desktop .artifact-versions { display: flex; flex-direction: column; gap: 8px; padding-top: 8px; }
+.sage-desktop .artifact-versions-title { margin: 0; font-size: 12px; font-weight: 600; color: var(--sage-ink); }
+.sage-desktop .artifact-versions-note { margin: 0; font-size: 12px; color: var(--sage-muted); }
+.sage-desktop .artifact-versions-list { margin: 0; padding-left: 18px; font-size: 12px; color: var(--sage-muted); display: flex; flex-direction: column; gap: 4px; }
+.sage-desktop .artifact-versions-compare { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.sage-desktop .artifact-versions-field { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--sage-muted); }
+.sage-desktop .artifact-versions-field select { font-size: 12px; }
+.sage-desktop .artifact-versions-diff { display: flex; flex-direction: column; gap: 6px; }
+.sage-desktop .artifact-versions-diff-head { margin: 0; font-size: 12px; color: var(--sage-muted); }
+.sage-desktop .artifact-versions-hunks { margin: 0; padding: 10px 12px; border: 1px solid var(--sage-border); border-radius: 10px; background: var(--sage-raised); font-size: 12px; line-height: 1.5; white-space: pre-wrap; word-break: break-word; max-height: 320px; overflow-y: auto; }
+.sage-desktop .artifact-hunk-added { display: block; color: var(--sage-success); }
+.sage-desktop .artifact-hunk-removed { display: block; color: var(--sage-danger); }
+.sage-desktop .artifact-hunk-unchanged { display: block; color: var(--sage-muted); }
 .sage-desktop .artifact-preview-status { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border: 1px dashed var(--sage-border); border-radius: 10px; font-size: 12px; color: var(--sage-muted); }
 .sage-desktop .artifact-preview-status p { margin: 0; }
 .sage-desktop .conversation { display: flex; flex-direction: column; flex: 1; min-width: 0; min-height: 0; overflow-y: auto; }

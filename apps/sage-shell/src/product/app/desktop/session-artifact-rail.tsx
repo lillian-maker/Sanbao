@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { ArtifactVersionBrowser } from './artifact-version-browser.js'
 import type { DesktopArtifacts } from './client.js'
 import { Icon } from './icons.js'
 import type { DesktopObserveOutcome } from './run-log.js'
@@ -168,6 +169,23 @@ export interface ArtifactRailThreadSection {
   readonly content: ReactNode
 }
 
+/** F10 (帧 56): the version browser mounts only after the user opens it,
+ *  so an unopened card costs zero requests. */
+function ArtifactVersionsEntry({ artifactId, name }: { readonly artifactId: string; readonly name: string }): ReactNode {
+  const [open, setOpen] = useState(false)
+  return (
+    <div className="artifact-versions-entry">
+      <button
+        type="button"
+        className="text-button"
+        aria-expanded={open}
+        onClick={() => setOpen((value) => !value)}
+      >版本历史</button>
+      {open ? <ArtifactVersionBrowser artifactId={artifactId} name={name} /> : null}
+    </div>
+  )
+}
+
 /** ADR-0300 + WP-3e: the right rail — task thread, artifacts, materials, and caller-supplied panels. */
 export function ArtifactRail({ title, turnProcess, artifacts, materialsContent, materialsCount, participants, threadSections, trajectory, onArtifactOpen, onArtifactRetry, onArtifactClose, onArtifactFullscreen, onArtifactWindow, onObserve, observeBusy, observeNote }: {
   readonly title: string
@@ -302,6 +320,7 @@ export function ArtifactRail({ title, turnProcess, artifacts, materialsContent, 
               >独立窗口</button>
             </div>
           </details>
+          <ArtifactVersionsEntry artifactId={card.artifactId} name={card.name} />
         </div>)}
       {preview.state === 'failed'
         ? <div className="artifact-preview-status" data-artifact-preview="failed" role="status">
