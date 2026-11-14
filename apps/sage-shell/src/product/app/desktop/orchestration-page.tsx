@@ -4,13 +4,10 @@ import type { DesktopPlaybook } from './client.js'
 
 /** 编排视图（帧 21）与存为 Playbook（帧 22）。
  *
- *  当前**没有编排或 Playbook 的领域事实**：`contracts.ts` 没有 Playbook 类型，没有编排路由，
- *  也没有多专家并行执行的运行时记录。产品里唯一相关的是一条提示词模板
- *  （`composer-context-extras.tsx` 的「WakerFlow 编排」，生成一段 Markdown 填进草稿）——
- *  那是文本生成，不是可保存、可选择、可运行的编排对象。
- *
- *  所以本页不画泳道画布，也不给「存为 Playbook」。画出来的泳道只能是写死的占位，而「存为」
- *  按下去没有落盘目标。这里改为说明真实缺口与现有能力的边界，让用户知道现在能做什么。 */
+ *  ADR-0441 / B6 之后 Playbook 域已存在：`PlaybookRecord`（name + steps[{ordinal,instruction,
+ *  expertRef}] + savedFrom）经 `POST /.sage/playbook` 存取，自动化定义可绑定并发起运行记录。
+ *  仍缺的是编排运行时：没有多专家并行执行记录，Playbook 的「运行」目前只写运行行、不逐步执行。
+ *  所以本页不画泳道画布；「存为 Playbook」只在 store 可写时启用。 */
 
 export function OrchestrationPage({ navigate, playbooks, onSaved }: {
   readonly navigate?: (page: Page) => void
@@ -86,8 +83,8 @@ export function OrchestrationPage({ navigate, playbooks, onSaved }: {
       <h2>编排视图与 Playbook 还需要什么</h2>
       <ul className="style-matrix-list">
         <li>泳道编排：每位专家的步骤、依赖与产出位置的可视化与编辑。</li>
-        <li>Playbook 存储：可命名保存、可被自动化引用、可运行的编排对象。</li>
-        <li>运行记录：每次编排执行的分支结果与失败重试。</li>
+        <li>步骤执行：Playbook 运行目前只产生运行记录，不逐步执行步骤。</li>
+        <li>运行结果：每次执行的分支结果、失败重试与定时触发的真实执行。</li>
       </ul>
     </section>
   </section>

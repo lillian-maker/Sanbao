@@ -60,7 +60,9 @@ describe('orchestration page (frames 21-22)', () => {
     const container = mount()
     expect(container.textContent).toContain('现在可以做什么')
     expect(container.textContent).toContain('那是一段提示词文本，不是可保存的编排对象')
-    expect(container.textContent).toContain('Playbook 存储')
+    // ADR-0441 made the store real; the needs list must name execution gaps, not deny storage.
+    expect(container.textContent).toContain('步骤执行')
+    expect(container.textContent).not.toContain('Playbook 存储：可命名保存')
   })
 })
 
