@@ -180,7 +180,7 @@ describe('EP-1 expert design catalogue (Sage 2.0 4-column UI Kit)', () => {
   it('merges persisted custom experts into the catalogue with a 自建 marker and initials avatar', async () => {
     const customExpert = {
       expertId: 'USR-12345678', name: '小满', role: '私域运营', duty: '负责社群与复购',
-      style: '直接', skills: [], tools: [], knowledge: '', group: null,
+      style: '直接', skills: ['需求分析'], tools: ['工作区文件', '外部连接'], knowledge: '产品文档、经营周报', group: null,
       createdAt: '2026-11-11T00:00:00.000Z', updatedAt: '2026-11-11T00:00:00.000Z',
     }
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
@@ -215,5 +215,14 @@ describe('EP-1 expert design catalogue (Sage 2.0 4-column UI Kit)', () => {
     click(button(container, '查看小满资料'))
     expect(container.querySelector('.sg-profile-hero .expert-avatar-initial')).not.toBeNull()
     expect(container.textContent).toContain('自建专家')
+    // 向导收集的 skills/tools/knowledge 是已持久化的用户声明，资料页必须读得回来，
+    // 且如实标注它们不代表运行时授权。
+    expect(container.textContent).toContain('自建技能')
+    expect(container.textContent).toContain('需求分析')
+    expect(container.textContent).toContain('工具与连接')
+    expect(container.textContent).toContain('外部连接')
+    expect(container.textContent).toContain('知识范围')
+    expect(container.textContent).toContain('产品文档、经营周报')
+    expect(container.textContent).toContain('不代表已授予的运行时能力')
   })
 })

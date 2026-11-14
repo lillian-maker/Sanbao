@@ -201,13 +201,32 @@ export function ExpertsPage({ onStartChat, onStartDeliverableWorkflow, onOpenTea
               : null}
             {customIds.has(selectedExpert.id)
               ? (() => {
-                  const skills = customExperts.find((entry) => entry.expertId === selectedExpert.id)?.skills ?? []
-                  return skills.length === 0 ? null : <>
-                    <div className="sg-divider" />
-                    <h2>自建技能</h2>
-                    <div className="sg-traits" aria-label="自建技能">
-                      {skills.map((sk) => <span key={sk} className="sg-tag">{sk}</span>)}
-                    </div>
+                  const entry = customExperts.find((item) => item.expertId === selectedExpert.id)
+                  const skills = entry?.skills ?? []
+                  const tools = entry?.tools ?? []
+                  const knowledge = entry?.knowledge ?? ''
+                  const hasAny = skills.length > 0 || tools.length > 0 || knowledge.trim() !== ''
+                  return !hasAny ? null : <>
+                    {skills.length === 0 ? null : <>
+                      <div className="sg-divider" />
+                      <h2>自建技能</h2>
+                      <div className="sg-traits" aria-label="自建技能">
+                        {skills.map((sk) => <span key={sk} className="sg-tag">{sk}</span>)}
+                      </div>
+                    </>}
+                    {tools.length === 0 ? null : <>
+                      <div className="sg-divider" />
+                      <h2>工具与连接</h2>
+                      <div className="sg-traits" aria-label="工具与连接">
+                        {tools.map((tool) => <span key={tool} className="sg-tag">{tool}</span>)}
+                      </div>
+                    </>}
+                    {knowledge.trim() === '' ? null : <>
+                      <div className="sg-divider" />
+                      <h2>知识范围</h2>
+                      <p>{knowledge}</p>
+                    </>}
+                    <small className="sg-help">以上为创建时声明的内容；工具与知识范围不代表已授予的运行时能力。</small>
                   </>
                 })()
               : null}
