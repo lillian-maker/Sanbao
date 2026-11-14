@@ -52,6 +52,7 @@ import type {
   KnowledgeBaseCreateRequest,
   KnowledgeBaseDetail,
   MemoryWriteRequest,
+  WorkspaceRuleWriteRequest,
   NotificationStatus,
   BillingWriteRequest, GraphWriteRequest, InboxChannelWriteRequest, InboxMessageWriteRequest, OnboardingGateStatus, ReviewStatus, ReviewWriteRequest,
   NotificationWriteOutcome,
@@ -63,12 +64,13 @@ import { projectionReadScope } from './projection-read-scope.js'
 import type { KnowledgeBaseCreate } from './knowledge-store.js'
 import type { CustomExpertRecord, ExpertDirectoryWriteOutcome, ExpertTeamRecord } from './expert-directory-store.js'
 import type { MemoryItemRecord, MemorySettingsRecord, MemoryWriteOutcome } from './memory-store.js'
+import type { WorkspaceRuleRecord, WorkspaceRuleWriteOutcome } from './workspace-rules-store.js'
 import type { ReviewFindingRecord, ReviewReportRecord, ReviewWriteOutcome } from './review-store.js'
 import type { GraphWriteOutcome, KnowledgeGraphProjection } from './graph-store.js'
 import type { InboxChannelRecord, InboxChannelWriteOutcome } from './inbox-channel-store.js'
 import type { InboxMessageRead, InboxMessageWriteOutcome } from './inbox-message-store.js'
 import type { BillingRead, BillingWriteOutcome } from './billing-store.js'
-import { createAcceptanceDecideRunner, createApprovalGrantRevokeRunner, createArtifactDiffRunner, createArtifactVersionsRunner, createAutomationWriteRunner, createDiagnosticsExportRunner, createKnowledgeReadRunner, createNotificationWriteRunner } from './local-system-runners.js'
+import { createAcceptanceDecideRunner, createApprovalGrantRevokeRunner, createArtifactDiffRunner, createArtifactVersionsRunner, createAutomationWriteRunner, createDiagnosticsExportRunner, createKnowledgeReadRunner, createNotificationWriteRunner, createWorkspaceRulesReadRunner, createWorkspaceRulesWriteRunner } from './local-system-runners.js'
 import { hasExactKeys, isCanonicalIsoTimestamp } from './dto-validation.js'
 import { collaborationRejectionBody, isBillingWriteOutcome, isCollaborationRejection, isCollaborationWriteOutcome, isExpertDirectorySliceRead, isExpertDirectoryWriteOutcome, isInboxChannelWriteOutcome, isInboxMessageWriteOutcome, isExtensionsStoredRead, isKnowledgeBaseSavedReceipt, isKnowledgeGraphReadValue, isGraphWriteOutcome, isLocalSystemBootstrapState, isMemoryReadValue, isMemoryWriteOutcome, isReviewReadValue, isReviewWriteOutcome, isSettingsSavedReceipt } from './app-service-verdicts.js'
 import type { CollaborationWriteOutcome } from './app-service-verdicts.js'
@@ -265,6 +267,14 @@ export interface SageAppServiceOptions {
     readonly capturedAt: string
   } | undefined
   readonly memoryStoreWrite?: (request: MemoryWriteRequest) => MemoryWriteOutcome | undefined
+  /** Figma workspace-rules domain (帧 17): workspace-scoped convention rules with
+   *  append-only version history. Same local-system family — device-local ledger
+   *  keyed by workspaceRef, never a workspace file write. */
+  readonly workspaceRulesStoreRead?: () => {
+    readonly rules: readonly WorkspaceRuleRecord[]
+    readonly capturedAt: string
+  } | undefined
+  readonly workspaceRulesStoreWrite?: (request: WorkspaceRuleWriteRequest) => WorkspaceRuleWriteOutcome | undefined
   /** Figma review domain (S023): review reports + findings under matters/. Same
    *  local-system family — device-local review ledger bound to a matter reference,
    *  never a runtime grant. */
@@ -1703,6 +1713,8 @@ export function createSageAppServiceProviders(options: SageAppServiceOptions): S
     teamsWrite: createExpertDirectoryWriteRunner(options),
     memoryRead: createMemoryReadRunner(options),
     memoryWrite: createMemoryWriteRunner(options),
+    workspaceRulesRead: createWorkspaceRulesReadRunner(options),
+    workspaceRulesWrite: createWorkspaceRulesWriteRunner(options),
     reviewRead: createReviewReadRunner(options),
     reviewWrite: createReviewWriteRunner(options),
     knowledgeGraphRead: createKnowledgeGraphReadRunner(options),

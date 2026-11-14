@@ -274,6 +274,9 @@ describe('matter projection slot (WT-02D.1)', () => {
       'updateQueueItem',
       'uploadAttachment',
       'useFileReference',
+      // Figma 帧 17: the workspace-rules read + write pair (device-local convention ledger).
+      'workspaceRulesRead',
+      'workspaceRulesWrite',
       'writebackEditDraft',
     ])
   })

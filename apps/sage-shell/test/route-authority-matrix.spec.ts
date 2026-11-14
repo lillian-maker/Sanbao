@@ -37,24 +37,24 @@ interface RouteAuthorityMatrix {
 const matrix = JSON.parse(readFileSync(new URL('../src/appservice/route-authority-matrix.json', import.meta.url), 'utf8')) as RouteAuthorityMatrix
 
 describe('route authority truth matrix', () => {
-  it('pins the full 82-path denominator (91 method records) and five policy classes', () => {
+  it('pins the full 83-path denominator (93 method records) and five policy classes', () => {
     expect(matrix.schemaVersion).toBe(1)
     expect(matrix.sourceCommit).toBe('eeff8967190815c7b5018f7d11b748818d487d37')
     expect(matrix.denominator).toEqual({
-      expected: 82,
+      expected: 83,
       sourcePath: 'apps/sage-shell/src/appservice/route-skeleton.ts',
       constantPattern: '^const SAGE_.*_PATH',
     })
-    // 82 unique paths, 91 method records: nine local-system routes each carry GET and POST
+    // 83 unique paths, 93 method records: ten local-system routes each carry GET and POST
     // (settings, experts, teams, memory, reviews, knowledge/graph, inbox/channels,
-    // inbox/messages, billing); B03 adds the POST-only approval-grants/revoke.
-    expect(matrix.routes).toHaveLength(91)
-    expect(new Set(matrix.routes.map((route) => route.path)).size).toBe(82)
-    expect(new Set(matrix.routes.map((route) => route.sourceConstant)).size).toBe(82)
+    // inbox/messages, billing, workspace-rules); B03 adds the POST-only approval-grants/revoke.
+    expect(matrix.routes).toHaveLength(93)
+    expect(new Set(matrix.routes.map((route) => route.path)).size).toBe(83)
+    expect(new Set(matrix.routes.map((route) => route.sourceConstant)).size).toBe(83)
     expect(Object.fromEntries(['read-only', 'local-preference', 'local-system', 'protected-effect', 'unsupported'].map((classification) => [
       classification,
       matrix.routes.filter((route) => route.classification === classification).length,
-    ]))).toEqual({ 'read-only': 15, 'local-preference': 0, 'local-system': 31, 'protected-effect': 45, unsupported: 0 })
+    ]))).toEqual({ 'read-only': 15, 'local-preference': 0, 'local-system': 33, 'protected-effect': 45, unsupported: 0 })
   })
 
   it('records every authority dimension instead of treating route presence as authority', () => {

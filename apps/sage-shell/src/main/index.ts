@@ -461,7 +461,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
         : { state: 'read' as const, completed: snapshot.families.onboarding.completed }
     },
   }
-  const { knowledgeWiring, collaborationWiring, expertDirectoryWiring, memoryWiring, reviewWiring, graphWiring, inboxWiring, billingWiring } = createKnowledgeAndCollaborationWiring(paths)
+  const { knowledgeWiring, collaborationWiring, expertDirectoryWiring, memoryWiring, reviewWiring, graphWiring, inboxWiring, billingWiring, workspaceRulesWiring } = createKnowledgeAndCollaborationWiring(paths)
   const knowledgeReadWiring = createKnowledgeReadWiring(paths)
   const acceptanceWiring = createAcceptanceWiring(paths)
   const { wiring: notificationWiring, delivery: notificationDelivery } = createNotificationRuntime({
@@ -1397,6 +1397,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
         ...collaborationWiring,
         ...expertDirectoryWiring,
         ...memoryWiring,
+        ...workspaceRulesWiring,
         ...reviewWiring,
         ...graphWiring,
         ...inboxWiring,

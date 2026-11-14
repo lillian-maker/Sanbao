@@ -22,6 +22,9 @@ import type {
   KnowledgeBaseDetail,
   NotificationWriteOutcome,
   NotificationWriteRequest,
+  WorkspaceRuleRecord,
+  WorkspaceRuleWriteOutcome,
+  WorkspaceRuleWriteRequest,
 } from '../appservice/contracts.js'
 import { isArtifactDiff, isArtifactVersionList } from './artifact-versions.js'
 import { isDiagnosticBundle } from './diagnostics-bundle.js'
@@ -44,6 +47,12 @@ export interface LocalSystemRunnerOptions {
     readonly fromVersion: string
     readonly toVersion: string
   }) => ArtifactDiff | undefined
+  /** Figma workspace-rules domain (帧 17): device-local ledger keyed by workspaceRef. */
+  readonly workspaceRulesStoreRead?: () => {
+    readonly rules: readonly WorkspaceRuleRecord[]
+    readonly capturedAt: string
+  } | undefined
+  readonly workspaceRulesStoreWrite?: (request: WorkspaceRuleWriteRequest) => WorkspaceRuleWriteOutcome | undefined
 }
 
 /** R8: the knowledge detail read. Same local-system kernel as the write half — one named base,
@@ -531,3 +540,107 @@ export function createArtifactDiffRunner(options: LocalSystemRunnerOptions): (re
       : serviceJson({ code: result.code, stage: result.stage, retryable: result.retryable, correlation: result.correlation }, 200)
   }
 }
+
+/** Figma workspace-rules domain (帧 17): the read answers every rule row in one
+ *  snapshot — the renderer scopes by workspaceRef. The write keeps the store's own
+ *  verdict so a domain refusal keeps its code. */
+export function createWorkspaceRulesReadRunner(options: LocalSystemRunnerOptions): () => Promise<Response> {
+  return async () => {
+    const correlation = options.callerBinding?.correlation ?? randomUUID()
+    const result = await admitLocalSystemRead<WorkspaceRulesReadValue>({
+      correlation,
+      unavailableCode: 'workspace-rules-unavailable',
+      validatesReadValue: isWorkspaceRulesReadValue,
+      ports: {
+        verifyCaller: async () => {
+          const binding = options.callerBinding
+          return binding === undefined || binding === null
+            ? { state: 'unavailable' as const }
+            : { state: 'allowed' as const, value: { bindingRef: binding.correlation } }
+        },
+        verifyFrame: async () => {
+          const frame = options.framePolicySnapshot?.()
+          return frame === undefined || !frame.ready || frame.contaminated
+            ? { state: 'unavailable' as const }
+            : { state: 'allowed' as const, value: { frameGeneration: frame.generation } }
+        },
+        read: async () => {
+          const store = options.workspaceRulesStoreRead?.()
+          if (store === undefined) return { state: 'unavailable' as const }
+          return { state: 'allowed' as const, value: { state: 'read' as const, capturedAt: store.capturedAt, rules: store.rules } }
+        },
+        checkPostReadFreshness: async (frameGeneration) => {
+          const frame = options.framePolicySnapshot?.()
+          if (frame === undefined || !frame.ready || frame.contaminated) return { state: 'unavailable' as const }
+          return frame.generation === frameGeneration ? { state: 'allowed' as const } : { state: 'stale' as const }
+        },
+      },
+    })
+    return result.state === 'read'
+      ? serviceJson(result.value, 200)
+      : serviceJson({ code: result.code, stage: result.stage, retryable: result.retryable, correlation: result.correlation }, 200)
+  }
+}
+
+type WorkspaceRulesReadValue =
+  | { readonly state: 'read', readonly capturedAt: string, readonly rules: readonly WorkspaceRuleRecord[] }
+
+function isWorkspaceRulesReadValue(value: unknown): value is WorkspaceRulesReadValue {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
+  const record = value as Record<string, unknown>
+  return record.state === 'read'
+    && typeof record.capturedAt === 'string' && isCanonicalIsoTimestamp(record.capturedAt)
+    && Array.isArray(record.rules)
+}
+
+function isWorkspaceRuleWriteOutcome(value: unknown): value is WorkspaceRuleWriteOutcome {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
+  const record = value as Record<string, unknown>
+  if (record.state === 'unavailable') return true
+  if (record.state === 'rejected') {
+    return typeof record.code === 'string' && record.code !== '' && typeof record.message === 'string'
+  }
+  return record.state === 'saved'
+    && record.entity === 'rule'
+    && typeof record.id === 'string' && record.id !== ''
+    && typeof record.savedAt === 'string' && isCanonicalIsoTimestamp(record.savedAt)
+}
+
+export function createWorkspaceRulesWriteRunner(options: LocalSystemRunnerOptions): (request: WorkspaceRuleWriteRequest) => Promise<Response> {
+  return async (request) => {
+    const correlation = options.callerBinding?.correlation ?? randomUUID()
+    const result = await admitLocalSystemWrite<WorkspaceRuleWriteOutcome>({
+      correlation,
+      unavailableCode: 'workspace-rules-unavailable',
+      validatesWriteValue: isWorkspaceRuleWriteOutcome,
+      ports: {
+        verifyCaller: async () => {
+          const binding = options.callerBinding
+          return binding === undefined || binding === null
+            ? { state: 'unavailable' as const }
+            : { state: 'allowed' as const, value: { bindingRef: binding.correlation } }
+        },
+        verifyFrame: async () => {
+          const frame = options.framePolicySnapshot?.()
+          return frame === undefined || !frame.ready || frame.contaminated
+            ? { state: 'unavailable' as const }
+            : { state: 'allowed' as const, value: { frameGeneration: frame.generation } }
+        },
+        write: async () => {
+          const written = options.workspaceRulesStoreWrite?.(request)
+          if (written === undefined) return { state: 'unavailable' as const }
+          return { state: 'allowed' as const, value: written }
+        },
+        checkPostWriteFreshness: async (frameGeneration) => {
+          const frame = options.framePolicySnapshot?.()
+          if (frame === undefined || !frame.ready || frame.contaminated) return { state: 'unavailable' as const }
+          return frame.generation === frameGeneration ? { state: 'allowed' as const } : { state: 'stale' as const }
+        },
+      },
+    })
+    return result.state === 'saved'
+      ? serviceJson(result.value, 200)
+      : serviceJson({ code: result.code, stage: result.stage, retryable: result.retryable, correlation: result.correlation }, 200)
+  }
+}
+

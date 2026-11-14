@@ -150,6 +150,15 @@ body:has(#sage-trial-banner) .sage-desktop.product-window { padding-top: 34px; }
 .sage-desktop .workspace-entry small { font-size: 12px; color: var(--sage-faint); }
 .sage-desktop .workspace-entry > .text-button { justify-self: start; border: 1px solid var(--sage-border-tertiary); border-radius: 8px; padding: 4px 12px; margin-top: 4px; }
 .sage-desktop .workspace-note { margin: 6px 0 0; font-size: 13px; color: var(--sage-muted); overflow-wrap: anywhere; }
+.sage-desktop .workspace-rules { flex-basis: 100%; display: grid; gap: 8px; padding: 10px 12px; border: 1px solid var(--sage-border-tertiary); border-radius: var(--sage-radius); background: var(--sage-raised); }
+.sage-desktop .workspace-rules-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.sage-desktop .workspace-rule-entry { display: grid; gap: 4px; padding: 8px 10px; border: 1px solid var(--sage-border); border-radius: var(--sage-radius); background: var(--sage-surface); }
+.sage-desktop .workspace-rule-entry strong { font-size: 13px; font-weight: 600; color: var(--sage-ink); overflow-wrap: anywhere; }
+.sage-desktop .workspace-rule-entry small { font-size: 12px; color: var(--sage-faint); }
+.sage-desktop .workspace-rule-body { margin: 0; font-size: 13px; color: var(--sage-muted); white-space: pre-wrap; overflow-wrap: anywhere; }
+.sage-desktop .workspace-rule-history { margin: 4px 0 0; padding-left: 18px; display: grid; gap: 6px; font-size: 12px; color: var(--sage-muted); }
+.sage-desktop .workspace-rule-history li { display: grid; gap: 2px; }
+.sage-desktop .workspace-rules textarea { width: 100%; font: inherit; color: var(--sage-ink); background: var(--sage-surface); border: 1px solid var(--sage-border-tertiary); border-radius: var(--sage-radius); padding: 6px 8px; resize: vertical; }
 .sage-desktop .workspace-create { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: var(--sage-density-card-padding); border: 1px solid var(--sage-border); border-radius: var(--sage-radius); background: var(--sage-surface); box-shadow: var(--sage-shadow); }
 .sage-desktop .workspace-create h2 { margin: 0; font-size: 15px; font-weight: 600; color: var(--sage-ink); }
 .sage-desktop .workspace-create-field { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; font-size: 13px; color: var(--sage-muted); }

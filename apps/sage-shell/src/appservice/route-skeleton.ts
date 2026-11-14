@@ -16,7 +16,7 @@ import type {
   WorkspaceMutationRequest,
 } from './contracts.js'
 import { parseGeneralSettingsPatch, parseNotificationPatch, parseOnboardingPatch, parseShortcutSettingsPatch, parseUsageThresholdPatch, parseVoiceSettingsPatch } from './contracts.js'
-import type { BillingWriteRequest, GraphEntityFactDraft, GraphWriteRequest, InboxChannelWriteRequest, InboxMessageWriteRequest, KnowledgeBaseCreateRequest, CollaborationWriteRequest, ExpertWriteRequest, MemoryWriteRequest, ReviewWriteRequest, TeamWriteRequest } from './contracts.js'
+import type { BillingWriteRequest, GraphEntityFactDraft, GraphWriteRequest, InboxChannelWriteRequest, InboxMessageWriteRequest, KnowledgeBaseCreateRequest, CollaborationWriteRequest, ExpertWriteRequest, MemoryWriteRequest, ReviewWriteRequest, TeamWriteRequest, WorkspaceRuleWriteRequest } from './contracts.js'
 import { parseSageActionIntentV2 } from './command-contracts.js'
 import { isDeviceDraftId } from './draft-custody-admission.js'
 import type { SageActionIntentV2, SageDispatchIntent } from './command-contracts.js'
@@ -154,6 +154,8 @@ const SAGE_EXPERTS_PATH = '/.sage/experts'
 const SAGE_EXPERT_TEAMS_PATH = '/.sage/teams'
 /** Figma memory domain (S070): distilled personal memory items + auto-memory settings. */
 const SAGE_MEMORY_PATH = '/.sage/memory'
+/** Figma workspace-rules domain (帧 17): workspace-scoped convention rules + versions. */
+const SAGE_WORKSPACE_RULES_PATH = '/.sage/workspace-rules'
 /** Figma review domain (S023): multi-expert review reports + findings. */
 const SAGE_REVIEWS_PATH = '/.sage/reviews'
 const SAGE_KNOWLEDGE_GRAPH_PATH = '/.sage/knowledge/graph'
@@ -399,6 +401,20 @@ export async function handleSageServiceRequest(request: Request, deps: ServiceDe
       return serviceJson({ code: 'invalid-memory-request', stage: 'intent', retryable: false, correlation: deps.callerBinding.correlation }, 400)
     }
     return deps.providers.memoryWrite(parsed)
+  }
+
+  if (url.pathname === SAGE_WORKSPACE_RULES_PATH) {
+    if (request.method === 'GET') return deps.providers.workspaceRulesRead()
+    if (request.method !== 'POST') return transportDenial(405, { allow: 'GET, POST' })
+    const contentType = request.headers.get('content-type')?.split(';', 1)[0]?.trim().toLowerCase()
+    if (contentType !== 'application/json') return transportDenial(415)
+    const body = await readActionBodyWithinLimit(request)
+    if (body === undefined) return transportDenial(413)
+    const parsed = parseWorkspaceRuleWriteRequest(body)
+    if (parsed === undefined) {
+      return serviceJson({ code: 'invalid-workspace-rule-request', stage: 'intent', retryable: false, correlation: deps.callerBinding.correlation }, 400)
+    }
+    return deps.providers.workspaceRulesWrite(parsed)
   }
 
   if (url.pathname === SAGE_REVIEWS_PATH) {
@@ -2691,6 +2707,51 @@ function parseMemoryWriteRequest(body: string): MemoryWriteRequest | undefined {
       ...(record.autoMemory === undefined ? {} : { autoMemory: record.autoMemory as boolean }),
       ...(record.distillModel === undefined ? {} : { distillModel: record.distillModel as string }),
     }
+  }
+  return undefined
+}
+
+/** Figma workspace-rules domain (帧 17): one route, four named acts — each keeps its own
+ *  exact member set, nothing else. The store stamps ids, timestamps and version numbers. */
+function parseWorkspaceRuleWriteRequest(body: string): WorkspaceRuleWriteRequest | undefined {
+  let value: unknown
+  try { value = JSON.parse(body) } catch { return undefined }
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return undefined
+  const record = value as Record<string, unknown>
+  const keys = Object.keys(record)
+  const boundedText = (candidate: unknown, max: number, allowEmpty = false): candidate is string =>
+    typeof candidate === 'string' && candidate.length <= max && (allowEmpty || candidate.trim() !== '')
+  const isRuleId = (candidate: unknown): candidate is string =>
+    typeof candidate === 'string' && /^WR-[A-Za-z0-9]{8}$/u.test(candidate)
+  const isWorkspaceRef = (candidate: unknown): candidate is string =>
+    typeof candidate === 'string' && /^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/u.test(candidate)
+  if (record.action === 'rule-create') {
+    if (!keys.every((key) => ['action', 'workspaceRef', 'title', 'body'].includes(key))) return undefined
+    if (!isWorkspaceRef(record.workspaceRef) || !boundedText(record.title, 80) || !boundedText(record.body, 16_384, true)) return undefined
+    return { kind: 'rule-create', workspaceRef: record.workspaceRef, title: record.title, body: record.body }
+  }
+  if (record.action === 'rule-update') {
+    if (!keys.every((key) => ['action', 'ruleId', 'title', 'body'].includes(key))) return undefined
+    if (!isRuleId(record.ruleId)) return undefined
+    if (record.title === undefined && record.body === undefined) return undefined
+    if (record.title !== undefined && !boundedText(record.title, 80)) return undefined
+    if (record.body !== undefined && !boundedText(record.body, 16_384, true)) return undefined
+    return {
+      kind: 'rule-update',
+      ruleId: record.ruleId,
+      ...(record.title === undefined ? {} : { title: record.title as string }),
+      ...(record.body === undefined ? {} : { body: record.body as string }),
+    }
+  }
+  if (record.action === 'rule-remove') {
+    if (keys.length !== 2 || !isRuleId(record.ruleId)) return undefined
+    return { kind: 'rule-remove', ruleId: record.ruleId }
+  }
+  if (record.action === 'rule-rollback') {
+    if (!keys.every((key) => ['action', 'ruleId', 'version'].includes(key))) return undefined
+    if (!isRuleId(record.ruleId)) return undefined
+    if (typeof record.version !== 'number' || !Number.isInteger(record.version) || record.version < 1 || record.version > 1_000_000) return undefined
+    return { kind: 'rule-rollback', ruleId: record.ruleId, version: record.version }
   }
   return undefined
 }

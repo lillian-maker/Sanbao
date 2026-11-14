@@ -701,6 +701,44 @@ export type MemoryWriteRequest =
   | { readonly kind: 'item-remove'; readonly memoryId: string }
   | { readonly kind: 'settings-update'; readonly autoMemory?: boolean; readonly distillModel?: string }
 
+/** Figma workspace-rules domain (帧 17 — 工作区页「规则」标签): workspace-scoped convention
+ *  documents the user declares and Sage can inject into session context. Device-local data
+ *  behind local-system admission, keyed by the adopted workspace's `workspaceRef`.
+ *  Versions are append-only snapshots: every save and every rollback appends a new version,
+ *  history is never rewritten. The caller never supplies timestamps, ids or version numbers;
+ *  the store stamps and mints `WR-` ids. */
+export interface WorkspaceRuleVersion {
+  readonly version: number
+  readonly body: string
+  readonly savedAt: string
+}
+
+export interface WorkspaceRuleRecord {
+  readonly ruleId: string
+  readonly workspaceRef: string
+  readonly title: string
+  readonly body: string
+  readonly status: 'active'
+  readonly createdAt: string
+  readonly updatedAt: string
+  readonly versions: readonly WorkspaceRuleVersion[]
+}
+
+export type WorkspaceRulesRead =
+  | { readonly state: 'read'; readonly rules: readonly WorkspaceRuleRecord[]; readonly capturedAt: string }
+  | { readonly state: 'unavailable' }
+
+export type WorkspaceRuleWriteRequest =
+  | { readonly kind: 'rule-create'; readonly workspaceRef: string; readonly title: string; readonly body: string }
+  | { readonly kind: 'rule-update'; readonly ruleId: string; readonly title?: string; readonly body?: string }
+  | { readonly kind: 'rule-remove'; readonly ruleId: string }
+  | { readonly kind: 'rule-rollback'; readonly ruleId: string; readonly version: number }
+
+export type WorkspaceRuleWriteOutcome =
+  | { readonly state: 'saved'; readonly entity: 'rule'; readonly id: string; readonly savedAt: string }
+  | { readonly state: 'rejected'; readonly code: string; readonly message: string }
+  | { readonly state: 'unavailable' }
+
 /** Figma review domain (S023 — 任务内多专家并行审核结果卡): structured review reports plus
  *  their findings. Device-local data behind local-system admission. The caller never
  *  supplies timestamps or ids; the store stamps and mints `RPT-`/`FND-` ids. Finding
@@ -3166,6 +3204,11 @@ export interface ServiceProviders {
    *  effective settings; writes are the four named acts above. */
   readonly memoryRead: () => Promise<Response>
   readonly memoryWrite: (request: MemoryWriteRequest) => Promise<Response>
+  /** Figma workspace-rules domain (帧 17): workspace-scoped convention rules with
+   *  append-only version history. Same device-local admission family; absent provider
+   *  answers the named store denial. */
+  readonly workspaceRulesRead: () => Promise<Response>
+  readonly workspaceRulesWrite: (request: WorkspaceRuleWriteRequest) => Promise<Response>
   /** Figma review domain (S023): review reports + findings under matters/. Same
    *  device-local admission family; absent provider answers the named store denial. */
   readonly reviewRead: () => Promise<Response>

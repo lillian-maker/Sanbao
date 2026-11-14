@@ -1,4 +1,4 @@
-import type { CollaborationWriteRequest, ExpertDirectoryWriteRequest, GraphWriteRequest, BillingWriteRequest, InboxChannelWriteRequest, KnowledgeBaseCreateRequest, MemoryWriteRequest, ReviewWriteRequest } from '../appservice/contracts.js'
+import type { CollaborationWriteRequest, ExpertDirectoryWriteRequest, GraphWriteRequest, BillingWriteRequest, InboxChannelWriteRequest, KnowledgeBaseCreateRequest, MemoryWriteRequest, ReviewWriteRequest, WorkspaceRuleWriteRequest } from '../appservice/contracts.js'
 import { EXPERT_REGISTRY } from '../product/expert-registry.generated.js'
 import { addDiscussion, addIssue, addProject, addWorkItem, moveDiscussion, moveIssue, moveProject } from '../persistence/collaboration-store.js'
 import type { SagePaths } from '../profile/paths.js'
@@ -10,6 +10,7 @@ import { mutateReviewStore, readReviewStore } from './review-store.js'
 import { mutateGraphStore, readKnowledgeGraphProjection } from './graph-store.js'
 import { mutateInboxChannels, readInboxChannels } from './inbox-channel-store.js'
 import { mutateBillingStore, readBillingStore } from './billing-store.js'
+import { mutateWorkspaceRules, readWorkspaceRules } from './workspace-rules-store.js'
 import { appendKnowledgeEntry, createKnowledgeBase } from './knowledge-store.js'
 
 export function createKnowledgeAndCollaborationWiring(paths: SagePaths) {
@@ -218,7 +219,22 @@ export function createKnowledgeAndCollaborationWiring(paths: SagePaths) {
     },
   }
 
-  return { knowledgeWiring, collaborationWiring, expertDirectoryWiring, memoryWiring, reviewWiring, graphWiring, inboxWiring, billingWiring }
+  /** Figma workspace-rules domain (帧 17): workspace-scoped convention rules with
+   *  append-only versions. Same device-local family — a store `unavailable` collapses
+   *  to the port's own absent-verdict so the kernel answers its named denial. */
+  const workspaceRulesWiring = {
+    workspaceRulesStoreRead: () => {
+      const store = readWorkspaceRules(paths.root)
+      if (store.state !== 'read') return undefined
+      return { rules: store.rules, capturedAt: store.capturedAt }
+    },
+    workspaceRulesStoreWrite: (request: WorkspaceRuleWriteRequest) => {
+      const outcome = mutateWorkspaceRules(paths.root, request)
+      return outcome.state === 'unavailable' ? undefined : outcome
+    },
+  }
+
+  return { knowledgeWiring, collaborationWiring, expertDirectoryWiring, memoryWiring, reviewWiring, graphWiring, inboxWiring, billingWiring, workspaceRulesWiring }
 }
 
 export function buildLocalSkillsRoster(paths: SagePaths) {

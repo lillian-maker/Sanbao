@@ -2,7 +2,7 @@
  "schemaVersion": 1,
  "sourceCommit": "eeff8967190815c7b5018f7d11b748818d487d37",
  "denominator": {
-  "expected": 82,
+  "expected": 83,
   "sourcePath": "apps/sage-shell/src/appservice/route-skeleton.ts",
   "constantPattern": "^const SAGE_.*_PATH"
  },
@@ -2479,6 +2479,69 @@
     "memoryWrite"
    ],
    "persistence": "creates, updates or removes memory items and updates auto-memory settings in the Sage-owned stores memory/items.json and memory/settings.json under the data root; the store stamps createdAt/updatedAt and mints MEM- ids",
+   "runtimeLevel": "L4 device-local memory store behind local-system admission; unavailable-first without its own main-owned runner",
+   "runCommand": {
+    "required": false,
+    "actual": false
+   },
+   "localSystemAdmission": {
+    "required": true,
+    "actual": true
+   },
+   "unsupportedOperations": [],
+   "currentAuthority": {
+    "status": "compliant",
+    "mode": "local-system-admission-unavailable-first"
+   }
+  },
+  {
+   "sourceConstant": "SAGE_WORKSPACE_RULES_PATH",
+   "path": "/.sage/workspace-rules",
+   "method": "GET",
+   "classification": "local-system",
+   "policyProfile": "local-system",
+   "operations": [
+    "read"
+   ],
+   "callerBinding": "CB1",
+   "activeContext": "workspace-scoped convention rules (declarative documents with append-only version history); device-local, keyed by adopted workspaceRef; no enforcement or session injection",
+   "providers": [
+    "workspaceRulesRead"
+   ],
+   "persistence": "reads $SAGE_ROOT/workspace-rules/rules.json; this route performs no write",
+   "runtimeLevel": "L4 device-local memory store behind local-system admission; unavailable-first without its own main-owned runner",
+   "runCommand": {
+    "required": false,
+    "actual": false
+   },
+   "localSystemAdmission": {
+    "required": true,
+    "actual": true
+   },
+   "unsupportedOperations": [],
+   "currentAuthority": {
+    "status": "compliant",
+    "mode": "local-system-admission-unavailable-first"
+   }
+  },
+  {
+   "sourceConstant": "SAGE_WORKSPACE_RULES_PATH",
+   "path": "/.sage/workspace-rules",
+   "method": "POST",
+   "classification": "local-system",
+   "policyProfile": "local-system",
+   "operations": [
+    "rule-create",
+    "rule-update",
+    "rule-remove",
+    "rule-rollback"
+   ],
+   "callerBinding": "CB1",
+   "activeContext": "workspace-scoped convention rules (declarative documents with append-only version history); device-local, keyed by adopted workspaceRef; no enforcement or session injection",
+   "providers": [
+    "workspaceRulesWrite"
+   ],
+   "persistence": "creates, updates, removes and rolls back workspace rules in the Sage-owned store workspace-rules/rules.json under the data root; the store stamps timestamps, mints WR- ids and appends version snapshots",
    "runtimeLevel": "L4 device-local memory store behind local-system admission; unavailable-first without its own main-owned runner",
    "runCommand": {
     "required": false,

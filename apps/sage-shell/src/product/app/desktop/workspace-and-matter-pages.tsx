@@ -12,6 +12,7 @@ import { describeControlRefusal } from './session-controls.js'
 import { explainDesktopTurnFailure } from './session-view.js'
 import type { DesktopReadState } from './session-controller.js'
 import { mutateDesktopWorkspace } from './workspace-mutations.js'
+import { WorkspaceRulesSection } from './workspace-rules-section.js'
 
 // T03: the workspace page consumes the service's workspace-follow projection read. The list is
 // rendered strictly in the service's own order; an order id without an entry is skipped, never
@@ -349,6 +350,7 @@ export function WorkspacePage({ state, retry, refreshNow, navigate, initialPrefi
   const [mutating, setMutating] = useState<string | null>(null)
   const [renaming, setRenaming] = useState<string | null>(null)
   const [removing, setRemoving] = useState<string | null>(null)
+  const [rulesFor, setRulesFor] = useState<string | null>(null)
   const [renameText, setRenameText] = useState('')
   const [mutateNote, setMutateNote] = useState('')
   const [adoptNotice, setAdoptNotice] = useState('')
@@ -536,6 +538,8 @@ export function WorkspacePage({ state, retry, refreshNow, navigate, initialPrefi
               : null}
             <button type="button" className="text-button" aria-label={`重命名工作区 ${entry.title}`}
               disabled={mutating !== null} onClick={() => { setRemoving(null); setRenaming(entry.workspaceId); setRenameText(entry.title) }}>重命名</button>
+            <button type="button" className="text-button" aria-label={`规则 ${entry.title}`}
+              onClick={(e) => { e.stopPropagation(); setRulesFor(rulesFor === entry.workspaceId ? null : entry.workspaceId) }}>规则</button>
             <button type="button" className="text-button danger-button" aria-label={`移除工作区 ${entry.title}`}
               disabled={mutating !== null} onClick={() => { setRenaming(null); setRemoving(entry.workspaceId) }}>移除工作区</button>
             {removing === entry.workspaceId
@@ -543,6 +547,9 @@ export function WorkspacePage({ state, retry, refreshNow, navigate, initialPrefi
               : null}
             {renaming === entry.workspaceId
               ? <WorkspaceRenameEditor value={renameText} busy={mutating !== null} onChange={setRenameText} onSave={() => { void renameWorkspace(entry) }} onCancel={() => setRenaming(null)} />
+              : null}
+            {rulesFor === entry.workspaceId
+              ? <WorkspaceRulesSection workspaceRef={entry.workspaceId} workspaceTitle={entry.title} />
               : null}
           </li>)}
         </ul>
