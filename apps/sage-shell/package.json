@@ -1,7 +1,7 @@
 {
   "name": "sage-shell",
   "productName": "Sage",
-  "version": "0.1.5",
+  "version": "0.1.6",
   "luteOrigin": "self",
   "luteOwner": "lute",
   "lutePublish": false,
