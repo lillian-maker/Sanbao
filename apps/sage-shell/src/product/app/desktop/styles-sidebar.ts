@@ -14,7 +14,7 @@ export const SAGE_DESKTOP_SIDEBAR_CSS: string = `
 .sage-desktop .sidebar-ws-dialog { width: 320px; }
 .sage-desktop .sidebar-ws-dialog h2 { margin: 0 0 12px; font-size: 14px; font-weight: 600; color: var(--sage-ink); }
 .sage-desktop .sidebar-ws-field { display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: var(--sage-muted); }
-.sage-desktop .sidebar-ws-field input { min-height: 32px; padding: 0 10px; border: 1px solid var(--sage-divider); border-radius: 8px; background: var(--sage-surface); color: var(--sage-ink); font-size: 13px; }
+.sage-desktop .sidebar-ws-field input { min-height: 32px; padding: 0 10px; border: 1px solid var(--sage-divider); border-radius: 6px; background: var(--sage-surface); color: var(--sage-ink); font-size: 13px; }
 .sage-desktop .sidebar-ws-note { margin: 10px 0 0; font-size: 12px; line-height: 1.5; color: var(--sage-muted); }
 .sage-desktop .sidebar-ws-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
 .sage-desktop .sidebar-ws-actions .primary-button[data-danger="true"] { background: var(--sage-danger); color: var(--sage-surface); }
@@ -33,7 +33,7 @@ export const SAGE_DESKTOP_SIDEBAR_CSS: string = `
 .sage-desktop .sidebar-tree-time, .sage-desktop .sidebar-tree-archive { display: none; }
 .sage-desktop .sidebar-tree-time { flex-shrink: 0; font-size: 11px; color: var(--sage-faint); }
 .sage-desktop .sidebar-tree-ws-tag { flex-shrink: 0; max-width: 88px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; color: var(--sage-faint); }
-.sage-desktop .sidebar-tree-archive { flex-shrink: 0; align-items: center; color: var(--sage-muted); border-radius: 4px; padding: 2px; }
+.sage-desktop .sidebar-tree-archive { flex-shrink: 0; align-items: center; color: var(--sage-muted); border-radius: 6px; padding: 2px; }
 .sage-desktop .sidebar-tree-matter:hover:not(:disabled) .sidebar-tree-dot { visibility: hidden; }
 .sage-desktop .sidebar-tree-matter:hover:not(:disabled) .sidebar-tree-time,
 .sage-desktop .sidebar-tree-matter:hover:not(:disabled) .sidebar-tree-archive { display: inline-flex; }

@@ -859,8 +859,8 @@ describe('default desktop session submission lifecycle', () => {
       },
     })
     const second = await mount(async () => unavailableQueue)
-    expect(second.container.textContent).toContain('队列快照不可用（bridge-stream-closed）')
-    expect(second.container.textContent).toContain('不据此断言没有排队项')
+    expect(second.container.textContent).toContain('排队信息暂时读不出来')
+    expect(second.container.textContent).toContain('这不代表没有排队项')
   })
 
   it('keeps a truncated queue row removable while editing stays locked (ADR-0437 D3)', async () => {
@@ -910,7 +910,7 @@ describe('default desktop session submission lifecycle', () => {
       sessionChannel: { ...payload.sessionChannel, state: 'no-session', sessionId: null, queue: { state: 'no-session', occurrences: [], reason: null } },
     })
     const { container } = await mount(async () => neverSent)
-    expect(container.textContent).not.toContain('队列快照不可用')
+    expect(container.textContent).not.toContain('排队信息暂时读不出来')
   })
 
   it('lists terminals, pages the read-only output by the exact body, and names each gap (ADR-0314 M03)', async () => {
@@ -1302,7 +1302,7 @@ describe('the review summary through the real state read (QDR.P16.review.summary
     expect(menuEl?.textContent).toContain('反馈此回复')
     const feedbackItem = Array.from(menuEl?.querySelectorAll<HTMLButtonElement>('button[role="menuitem"]') ?? []).find((b) => b.textContent?.includes('反馈此回复'))!
     await click(feedbackItem)
-    expect(completed.textContent).toContain('反馈服务未就绪（w6-stub-unwired）')
+    expect(completed.textContent).toContain('反馈未提交：这项能力尚未开放。')
 
     // 伪建议 chip 已按 Figma 对齐删除（2026-11-12 composer 重构）；回复操作菜单保留为真实后续动作入口。
     expect(completed.querySelector('.suggestion-chips')).toBeNull()

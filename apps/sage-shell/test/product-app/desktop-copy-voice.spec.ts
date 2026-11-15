@@ -20,9 +20,9 @@ const PENDING_CEILING: Readonly<Record<string, number>> = {
   'session-rail-sections.tsx': 10,
   'observed-pages.tsx': 8,
   'desktop-composer.tsx': 8,
-  // 10 at HEAD. An uncommitted change elsewhere moves 5 of them to session-message-items.tsx;
-  // lower this to 5 when that change lands.
-  'session-view.tsx': 10,
+  // These 5 move to session-message-items.tsx in an uncommitted change elsewhere; the view's
+  // own sites are done. Remove this row when that change lands.
+  'session-view.tsx': 5,
   'page.tsx': 5,
   'session-message-items.tsx': 5,
   'notification-center-page.tsx': 3,

@@ -33,6 +33,7 @@ import {
 } from './session-edits.js'
 import { createDesktopSideChat } from './side-chats.js'
 import { MessageFlagBadge, MessageFlagMenuItem, useSessionMessageFlags } from './session-message-flag.js'
+import { explainRefusal, recordRefusal } from './reason-copy.js'
 import { explainTurnFailure } from '../turn-failure.js'
 import { submitDesktopFeedback, verifyDesktopFeedback } from './governance.js'
 import { recordRelayFailure } from './relay-hub-engine.js'
@@ -623,7 +624,7 @@ export function DesktopSessionView({
                             } else if (outcome.kind === 'unknown') {
                               setReplyNote('从回复新建侧聊结果未知（网络或超时）。')
                             } else {
-                              setReplyNote(`从回复新建侧聊未接通（${outcome.code}）。`)
+                              setReplyNote(explainRefusal('从回复新建侧聊未完成', outcome.code))
                             }
                           })
                         }}>⑂</button>
@@ -640,12 +641,12 @@ export function DesktopSessionView({
                                   setFeedbackRequestId(outcome.requestId)
                                   setReplyNote(`已提交回复反馈（回执 ${outcome.requestId}）。`)
                                 } else if (outcome.kind === 'unavailable') {
-                                  setReplyNote(`反馈服务未就绪（${outcome.code}）——未提交任何内容。`)
+                                  setReplyNote(explainRefusal('反馈未提交', outcome.code, '未提交任何内容。'))
                                 } else if (outcome.kind === 'unknown') {
                                   setFeedbackRequestId(outcome.requestId)
-                                  setReplyNote(`反馈提交结果未知（${outcome.code ?? 'unknown'}）——请核对回执，勿重复提交。`)
+                                  recordRefusal('反馈提交结果未知', outcome.code); setReplyNote('反馈提交结果未知，请核对回执，勿重复提交。')
                                 } else {
-                                  setReplyNote(`反馈被拒绝（${outcome.code}）。`)
+                                  setReplyNote(explainRefusal('反馈被拒绝', outcome.code))
                                 }
                               })
                             }}>反馈此回复</button>
@@ -747,8 +748,8 @@ export function DesktopSessionView({
           })}
         />
         {queue.state === 'unavailable'
-          ? <p className="control-note" role="status">
-            队列快照不可用{queue.reason === null ? '' : `（${queue.reason}）`}——不据此断言没有排队项。
+          ? <p className="control-note" role="status" {...(queue.reason === null ? {} : { 'data-reason': queue.reason })}>
+            排队信息暂时读不出来，这不代表没有排队项。
           </p>
           : null}
         <div ref={transcriptEnd} aria-hidden="true" data-transcript-end="true" />

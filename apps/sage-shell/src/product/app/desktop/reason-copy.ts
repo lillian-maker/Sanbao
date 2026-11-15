@@ -71,7 +71,7 @@ const REASON_FAMILIES: readonly { readonly match: RegExp, readonly cause: string
   { match: /already|busy|running|in-progress|locked/u, cause: '上一个操作还在进行，请稍候再试' },
   { match: /invalid|grammar|too-long|too-large|empty|malformed|unsupported|unparseable/u, cause: '提交的内容不符合要求，请检查后重试' },
   { match: /denied|forbidden|policy|not-allowed|unauthor|permission/u, cause: '当前账号没有这个操作的权限' },
-  { match: /not-wired|not-implemented/u, cause: '这项能力尚未开放' },
+  { match: /not-wired|unwired|not-implemented/u, cause: '这项能力尚未开放' },
   { match: /no-playbook/u, cause: '还没有绑定流程模板' },
   { match: /unavailable|unreachable|offline|provider-failed|failed/u, cause: '服务暂时不可用，请稍后重试' },
 ]

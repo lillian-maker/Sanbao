@@ -3,11 +3,11 @@
  *  (ADR-0429 D68/D69), the same reason `styles-overhaul.ts` exists — adding here rather than there
  *  keeps this batch's rules identifiable as one unit. */
 export const SAGE_DESKTOP_LIFECYCLE_CSS: string = `
-.sage-desktop .sidebar-badge { margin-left: auto; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--sage-bubble); color: var(--sage-brand); font-size: 11px; font-weight: 600; text-align: center; line-height: 18px; }
+.sage-desktop .sidebar-badge { margin-left: auto; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 10px; background: var(--sage-bubble); color: var(--sage-brand); font-size: 11px; font-weight: 600; text-align: center; line-height: 18px; }
 .sage-desktop .partition-page { width: min(1360px, calc(100% - 56px)); margin: 0 auto 28px; padding: 28px 0; display: flex; flex-direction: column; gap: 16px; overflow-y: auto; }
 .sage-desktop .partition-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding-bottom: 12px; border-bottom: 1px solid var(--sage-divider-hairline); }
 .sage-desktop .partition-header h1 { margin: 0; font-size: 28px; line-height: 36px; font-weight: 600; display: flex; align-items: baseline; gap: 10px; }
-.sage-desktop .partition-count { font-size: 15px; font-weight: 500; color: var(--sage-muted); }
+.sage-desktop .partition-count { font-size: 14px; font-weight: 500; color: var(--sage-muted); }
 .sage-desktop .partition-filter-count { margin-left: 4px; font-size: 11px; color: var(--sage-faint); }
 .sage-desktop .partition-list .partition-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; border: 1px solid var(--sage-border); border-radius: 10px; background: var(--sage-surface); }
 .sage-desktop .partition-row-main { display: grid; gap: 3px; min-width: 0; }
@@ -24,7 +24,7 @@ export const SAGE_DESKTOP_LIFECYCLE_CSS: string = `
 .sage-desktop .usage-card { display: flex; flex-direction: column; gap: 8px; padding: var(--sage-density-card-padding); border: 1px solid var(--sage-border); border-radius: var(--sage-radius); background: var(--sage-surface); box-shadow: var(--sage-shadow); }
 .sage-desktop .usage-card h2 { margin: 0; font-size: 16px; font-weight: 600; }
 .sage-desktop .usage-figure { margin: 0; font-size: 14px; color: var(--sage-muted); }
-.sage-desktop .usage-figure strong { font-size: 26px; font-weight: 600; color: var(--sage-ink); }
+.sage-desktop .usage-figure strong { font-size: 28px; font-weight: 600; color: var(--sage-ink); }
 .sage-desktop .usage-bar { height: 6px; border-radius: 999px; background: var(--sage-overlay); overflow: hidden; }
 .sage-desktop .usage-bar span { display: block; height: 100%; background: var(--sage-brand); }
 .sage-desktop .team-row { flex-wrap: wrap; }
@@ -35,7 +35,7 @@ export const SAGE_DESKTOP_LIFECYCLE_CSS: string = `
 .sage-desktop .team-create-form { display: grid; gap: 12px; margin-top: 12px; }
 .sage-desktop .team-create-field { display: grid; gap: 6px; font-size: 13px; color: var(--sage-muted); }
 .sage-desktop .team-create-field input { min-height: 38px; padding: 8px 12px; border: 1px solid var(--sage-border-tertiary); border-radius: 6px; background: var(--sage-surface); color: var(--sage-ink); font-size: 13px; }
-.sage-desktop .team-member-picker { display: grid; gap: 4px; max-height: 220px; overflow-y: auto; margin: 0; padding: 10px 12px; border: 1px solid var(--sage-border-tertiary); border-radius: 8px; }
+.sage-desktop .team-member-picker { display: grid; gap: 4px; max-height: 220px; overflow-y: auto; margin: 0; padding: 10px 12px; border: 1px solid var(--sage-border-tertiary); border-radius: 10px; }
 .sage-desktop .team-member-picker legend { padding: 0 6px; font-size: 12px; color: var(--sage-faint); }
 .sage-desktop .team-member-option { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--sage-ink); padding: 3px 0; }
 .sage-desktop .team-create-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
@@ -44,15 +44,15 @@ export const SAGE_DESKTOP_LIFECYCLE_CSS: string = `
 /* Figma S047/S051/S052: 收件 › 消息渠道 — channel cards, add form, wake-policy line. */
 .sage-desktop .inbox-channels { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; border: 1px solid var(--sage-border); border-radius: 10px; background: var(--sage-surface); }
 .sage-desktop .inbox-channels-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
-.sage-desktop .inbox-channels-header h2 { margin: 0; font-size: 15px; font-weight: 600; }
+.sage-desktop .inbox-channels-header h2 { margin: 0; font-size: 16px; font-weight: 600; }
 .sage-desktop .inbox-channels-header .page-note { margin: 4px 0 0; }
 .sage-desktop .inbox-channel-list { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
-.sage-desktop .inbox-channel-card { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; border: 1px solid var(--sage-border-tertiary); border-radius: 8px; }
+.sage-desktop .inbox-channel-card { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; border: 1px solid var(--sage-border-tertiary); border-radius: 10px; }
 .sage-desktop .inbox-channel-main { display: grid; gap: 3px; min-width: 0; }
 .sage-desktop .inbox-channel-main strong { font-size: 14px; color: var(--sage-ink); }
 .sage-desktop .inbox-channel-main small { font-size: 12px; color: var(--sage-muted); }
 .sage-desktop .inbox-channel-actions { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
-.sage-desktop .inbox-channel-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; padding: 12px; border: 1px dashed var(--sage-border-tertiary); border-radius: 8px; }
+.sage-desktop .inbox-channel-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; padding: 12px; border: 1px dashed var(--sage-border-tertiary); border-radius: 10px; }
 .sage-desktop .inbox-field { display: grid; gap: 4px; font-size: 12px; color: var(--sage-muted); }
 .sage-desktop .inbox-field input, .sage-desktop .inbox-field select { min-height: 34px; padding: 6px 10px; border: 1px solid var(--sage-border-tertiary); border-radius: 6px; background: var(--sage-surface); color: var(--sage-ink); font-size: 13px; }
 .sage-desktop .inbox-channel-form-actions { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; }
@@ -88,7 +88,7 @@ export const SAGE_DESKTOP_LIFECYCLE_CSS: string = `
   .sage-desktop .session-layout.preview-open { padding-right: 0; }
   .sage-desktop .partition-page, .sage-desktop .welcome-content.partition-page { width: calc(100% - 32px); }
   /* Frame 99-101: the rail leaves the layout and becomes a floating drawer over the surface. */
-  .sage-desktop .artifact-rail { position: fixed; top: 9px; right: 8px; bottom: 8px; z-index: 30; width: min(320px, calc(100vw - 16px)); border: 1px solid var(--sage-border); border-radius: 13px; background: var(--sage-canvas); box-shadow: var(--sage-shadow); }
+  .sage-desktop .artifact-rail { position: fixed; top: 9px; right: 8px; bottom: 8px; z-index: 30; width: min(320px, calc(100vw - 16px)); border: 1px solid var(--sage-border); border-radius: 14px; background: var(--sage-canvas); box-shadow: var(--sage-shadow); }
 }
 @media (max-width: 860px) {
   .sage-desktop .product-sidebar { width: 52px; }
@@ -190,7 +190,7 @@ body:has(#sage-trial-banner) .sage-desktop.product-window { padding-top: 0; }
 .sage-desktop .artifact-rail-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; width: 100%; }
 .sage-desktop .artifact-rail-tabs [role="tab"] { display: flex; align-items: center; justify-content: center; }
 .sage-desktop .artifact-rail-tabs [role="tab"][data-count]::after { content: attr(data-count); margin-left: 6px; padding: 0 6px; border-radius: 999px; background: var(--sage-overlay); color: var(--sage-muted); font-size: 11px; font-weight: 600; }
-.sage-desktop .rail-empty { padding: 12px; border: 1px dashed var(--sage-border-tertiary); border-radius: 8px; text-align: center; }
+.sage-desktop .rail-empty { padding: 12px; border: 1px dashed var(--sage-border-tertiary); border-radius: 10px; text-align: center; }
 
 /* Settings nav: sticky + independently scrollable so clicking a lower nav item never scrolls
    the right-hand pane out of the viewport. */
@@ -275,14 +275,14 @@ body:has(#sage-trial-banner) .sage-desktop.product-window { padding-top: 0; }
 /* ADR-0444: the parameter field (Blender's number-field semantics). Kept here rather than in
    styles.ts, which is against the 800-line cap. cursor: none during a drag is what makes the
    scrub feel unbounded — the value keeps moving while the pointer stops at the screen edge. */
-.sage-desktop .parameter-field { display: flex; flex-direction: column; gap: 4px; padding: 8px 10px; border: 1px solid var(--sage-border); border-radius: 8px; background: var(--sage-surface); cursor: ew-resize; user-select: none; touch-action: none; }
+.sage-desktop .parameter-field { display: flex; flex-direction: column; gap: 4px; padding: 8px 10px; border: 1px solid var(--sage-border); border-radius: 6px; background: var(--sage-surface); cursor: ew-resize; user-select: none; touch-action: none; }
 .sage-desktop .parameter-field:focus-visible { outline: 2px solid var(--sage-focus); outline-offset: 1px; }
 .sage-desktop .parameter-field[aria-disabled="true"] { cursor: default; opacity: .6; }
 .sage-desktop .parameter-field[data-dragging="true"] { cursor: none; border-color: var(--sage-brand); }
 .sage-desktop .parameter-field-label { font-size: 12px; color: var(--sage-muted); }
-.sage-desktop .parameter-field-value { font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--sage-ink); }
+.sage-desktop .parameter-field-value { font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--sage-ink); }
 .sage-desktop .parameter-field-value[data-empty="true"] { color: var(--sage-faint); font-weight: 500; }
-.sage-desktop .parameter-field-input { font: inherit; font-size: 15px; font-variant-numeric: tabular-nums; padding: 2px 4px; border: 1px solid var(--sage-brand); border-radius: 4px; background: var(--sage-canvas); color: var(--sage-ink); }
+.sage-desktop .parameter-field-input { font: inherit; font-size: 14px; font-variant-numeric: tabular-nums; padding: 2px 4px; border: 1px solid var(--sage-brand); border-radius: 6px; background: var(--sage-canvas); color: var(--sage-ink); }
 .sage-desktop .parameter-field-error { font-size: 11px; color: var(--sage-danger); }
 .sage-desktop .parameter-field-note { font-size: 11px; color: var(--sage-faint); }
 
@@ -297,7 +297,7 @@ body:has(#sage-trial-banner) .sage-desktop.product-window { padding-top: 0; }
 
 /* ADR-0447: the usage alert. It sits inside the threshold card and must read as a statement about
    the reading, not as a decoration on the field, so it gets a left rule and no shadow. */
-.sage-desktop .usage-alert { display: flex; flex-direction: column; gap: 2px; margin: 4px 0 0; padding: 6px 10px; border-left: 3px solid var(--sage-danger); border-radius: 4px; background: var(--sage-raised); }
+.sage-desktop .usage-alert { display: flex; flex-direction: column; gap: 2px; margin: 4px 0 0; padding: 6px 10px; border-left: 3px solid var(--sage-danger); border-radius: 6px; background: var(--sage-raised); }
 .sage-desktop .usage-alert-line { margin: 0; font-size: 12px; color: var(--sage-ink); }
 
 /* S001 登录 and S002 首次引导 styles live in styles-shell.ts (first-run frame, 2026-11-15). */

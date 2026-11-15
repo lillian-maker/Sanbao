@@ -216,7 +216,8 @@ Sage 的界面模式是 Operate：用户在做事，界面服务任务。雄心�
 ### B7 设计系统收口（2026-11-15 前半完成）
 
 - 已完成：构建期剥离 CSS 注释；删除 44 条未引用规则；包体余量恢复到约 16 KB（[B7a Note](../notes/implemented/surface/2026-11-15-renderer-bundle-budget-b7a.md)）。
-- 未做：字号与圆角的 token 收口、`DESIGN.md`、token 门禁。
+- 已完成（2026-11-16）：字号七级、圆角四级在 4 个样式表落地（83 处）；`apps/sage-shell/DESIGN.md`；尺度棘轮测试（[B7b Note](../notes/implemented/surface/2026-11-16-design-scale-b7b.md)）。
+- 未做：`styles-overhaul.ts` 的 33 处离尺度值；数值改为 CSS 变量。
 
 - 要做：字号 19 → 7、圆角 13 → 4 的全量替换；把规则写成 `DESIGN.md`；加 token 门禁（禁止新增字号与圆角字面量）。
 - 放在最后的原因：B2–B4 会改写大量样式。先收口会重复劳动。

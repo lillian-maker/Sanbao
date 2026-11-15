@@ -45,14 +45,14 @@ export const SAGE_DESKTOP_SHELL_CSS: string = [
 .sage-desktop .workspace-block .state-panel, .sage-desktop .matter-section .state-panel { padding: 28px 24px; border: 1px dashed var(--sage-border); border-radius: 14px; }
 .sage-desktop .workspace-entry { justify-content: flex-start; }
 .sage-desktop .workspace-entry > small { margin-right: auto; }
-.sage-desktop .workspace-entry .workspace-entry-mark { display: grid; place-items: center; width: 28px; height: 28px; flex-shrink: 0; border-radius: 8px; background: var(--sage-raised); color: var(--sage-muted); }
+.sage-desktop .workspace-entry .workspace-entry-mark { display: grid; place-items: center; width: 28px; height: 28px; flex-shrink: 0; border-radius: 6px; background: var(--sage-raised); color: var(--sage-muted); }
 .sage-desktop .workspace-entry .workspace-entry-mark[data-tone="success"] { color: var(--sage-success); }
 .sage-desktop .workspace-entry .workspace-entry-mark[data-tone="brand"] { color: var(--sage-brand); }
 .sage-desktop .workspace-entry .workspace-entry-mark[data-tone="warning"] { color: var(--sage-warning); }`,
   // Diagnostics pane: the export is the pane's one action, so it reads as a button.
   `.sage-desktop .settings-pane > .page-note { margin: 6px 0 0; }
 .sage-desktop .settings-pane > .diagnostics-export { margin: 20px 0 14px; }
-.sage-desktop .diagnostics-export > .text-button { min-height: 36px; padding: 0 14px; border: 1px solid var(--sage-border); border-radius: 8px; background: var(--sage-surface); color: var(--sage-ink); }
+.sage-desktop .diagnostics-export > .text-button { min-height: 36px; padding: 0 14px; border: 1px solid var(--sage-border); border-radius: 6px; background: var(--sage-surface); color: var(--sage-ink); }
 .sage-desktop .diagnostics-export > .text-button:hover:not(:disabled) { background: var(--sage-raised); }`,
   // Settings: folded technical detail (diagnostics readings, recent refusals).
   `.sage-desktop .settings-pane > details > summary { cursor: pointer; padding: 6px 0; font-size: 13px; font-weight: 500; color: var(--sage-muted); }
@@ -85,22 +85,22 @@ export const SAGE_DESKTOP_SHELL_CSS: string = [
 .sage-desktop .welcome-content.sg-home .welcome-heading { gap: 8px; margin-bottom: 6px; }
 .sage-desktop .welcome-content.sg-home .welcome-heading .home-hero-title { margin: 0; font-size: 28px; line-height: 36px; font-weight: 600; letter-spacing: -0.02em; color: var(--sage-ink); text-wrap: balance; }
 .sage-desktop .welcome-content.sg-home .welcome-heading .sg-task-kicker { font-size: 14px; line-height: 22px; color: var(--sage-muted); }
-.sage-desktop .home-page:has(.welcome-content.sg-home) .composer { padding: 14px 16px 10px; border-radius: 18px; }
-.sage-desktop .home-page:has(.welcome-content.sg-home) .composer textarea { min-height: 52px; font-size: 15px; line-height: 26px; }
+.sage-desktop .home-page:has(.welcome-content.sg-home) .composer { padding: 14px 16px 10px; border-radius: 14px; }
+.sage-desktop .home-page:has(.welcome-content.sg-home) .composer textarea { min-height: 52px; font-size: 14px; line-height: 26px; }
 .sage-desktop .home-page:has(.welcome-content.sg-home) .home-composer > p { margin: 10px 0 0; font-size: 12px; }`,
   // Home cards: the parts the base rules in styles-lifecycle.ts do not carry.
   `.sage-desktop .sg-credential-guide .page-note { margin: 0; font-size: 13px; line-height: 22px; color: var(--sage-muted); }
 .sage-desktop .sg-credential-form { display: flex; gap: 8px; margin-top: 8px; }
-.sage-desktop .sg-credential-form input { flex: 1; min-width: 0; height: 36px; padding: 0 12px; border: 1px solid var(--sage-border); border-radius: 8px; background: var(--sage-surface); color: var(--sage-ink); font-size: 13px; }
+.sage-desktop .sg-credential-form input { flex: 1; min-width: 0; height: 36px; padding: 0 12px; border: 1px solid var(--sage-border); border-radius: 6px; background: var(--sage-surface); color: var(--sage-ink); font-size: 13px; }
 .sage-desktop .sg-credential-form input::placeholder { color: var(--sage-faint); }
-.sage-desktop .sg-credential-form .primary-button { min-height: 36px; border-radius: 8px; flex-shrink: 0; }
+.sage-desktop .sg-credential-form .primary-button { min-height: 36px; border-radius: 6px; flex-shrink: 0; }
 .sage-desktop .sg-credential-form .primary-button:disabled { background: var(--sage-surface); color: var(--sage-faint); outline: 1px solid var(--sage-border); outline-offset: -1px; }
 .sage-desktop .sg-credential-status { margin: 4px 0 0; font-size: 12px; line-height: 20px; color: var(--sage-danger); }
 .sage-desktop .sg-home-saved { margin: 0; text-align: center; font-size: 13px; color: var(--sage-success); }
 .sage-desktop .sg-kickoff-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .sage-desktop .sg-kickoff-meta { margin: 0; font-size: 12px; line-height: 20px; color: var(--sage-faint); }
 .sage-desktop .sg-kickoff-plan-note { margin: 0; padding: 10px 12px; border-radius: 10px; background: var(--sage-raised); font-size: 13px; line-height: 22px; color: var(--sage-muted); }
-.sage-desktop .sg-kickoff-actions .primary-button { min-height: 36px; padding: 6px 20px; border-radius: 8px; }`,
+.sage-desktop .sg-kickoff-actions .primary-button { min-height: 36px; padding: 6px 20px; border-radius: 6px; }`,
   // State panel: the single shape for empty / unavailable / signed-out surfaces. One sentence of
   // what happened, one of what it means, at most two actions. Reason codes stay in data-reason.
   `.sage-desktop .state-panel { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 48px 24px; text-align: center; }
@@ -109,14 +109,14 @@ export const SAGE_DESKTOP_SHELL_CSS: string = [
 .sage-desktop .state-panel h3 { font-size: 16px; line-height: 24px; font-weight: 600; color: var(--sage-ink); text-wrap: balance; }
 .sage-desktop .state-panel p { max-width: 30em; font-size: 13px; line-height: 22px; color: var(--sage-muted); text-wrap: pretty; }
 .sage-desktop .state-panel-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 12px; }
-.sage-desktop .state-panel-actions .sg-button, .sage-desktop .state-panel-actions .sg-button-secondary { min-height: 36px; border-radius: 8px; }
+.sage-desktop .state-panel-actions .sg-button, .sage-desktop .state-panel-actions .sg-button-secondary { min-height: 36px; border-radius: 6px; }
 .sage-desktop .state-panel-actions .sg-button-secondary { background: var(--sage-surface); color: var(--sage-ink); border-color: var(--sage-border); }
 .sage-desktop .state-panel-actions .sg-button-secondary:hover:not(:disabled) { background: var(--sage-raised); }`,
   // First-run frame (login S001, onboarding S002): a brand column that says what Sage does and
   // a task column that holds the one thing to do next. Replaces the floating card on blank canvas.
   `.sage-desktop.first-run { position: fixed; inset: 0; z-index: 40; display: grid; grid-template-columns: minmax(320px, 5fr) minmax(0, 7fr); background: var(--sage-canvas); }
 .sage-desktop .first-run-brand { display: flex; flex-direction: column; gap: 32px; min-width: 0; padding: clamp(76px, 15vh, 140px) 48px 40px; background: var(--sage-sidebar); border-right: 1px solid var(--sage-divider-hairline); -webkit-app-region: drag; }
-.sage-desktop .first-run-tagline { font-size: 24px; line-height: 34px; font-weight: 600; letter-spacing: -0.02em; color: var(--sage-ink); }
+.sage-desktop .first-run-tagline { font-size: 20px; line-height: 34px; font-weight: 600; letter-spacing: -0.02em; color: var(--sage-ink); }
 .sage-desktop .first-run-tagline span { display: block; }
 .sage-desktop .first-run-points { display: grid; gap: 22px; margin: 0; padding: 0; list-style: none; }
 .sage-desktop .first-run-points li { display: grid; grid-template-columns: 20px minmax(0, 1fr); column-gap: 14px; align-items: start; }
@@ -168,7 +168,7 @@ export const SAGE_DESKTOP_SHELL_CSS: string = [
 .sage-desktop .onboarding-theme { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 10px; border: 1px solid var(--sage-border); border-radius: 14px; background: var(--sage-surface); text-align: left; transition: border-color var(--sage-motion), background-color var(--sage-motion); }
 .sage-desktop .onboarding-theme:hover:not(:disabled) { background: var(--sage-raised); }
 .sage-desktop .onboarding-theme.is-selected { border-color: var(--sage-action); outline: 1px solid var(--sage-action); background: var(--sage-surface); }
-.sage-desktop .onboarding-theme-swatch { display: block; width: 100%; margin-bottom: 8px; border: 1px solid var(--sage-divider-hairline); border-radius: 8px; overflow: hidden; }
+.sage-desktop .onboarding-theme-swatch { display: block; width: 100%; margin-bottom: 8px; border: 1px solid var(--sage-divider-hairline); border-radius: 10px; overflow: hidden; }
 .sage-desktop .onboarding-theme-swatch svg { display: block; width: 100%; height: auto; }
 .sage-desktop .onboarding-theme strong { padding: 0 2px; font-size: 14px; line-height: 22px; color: var(--sage-ink); }
 .sage-desktop .onboarding-theme small { padding: 0 2px; font-size: 12px; line-height: 20px; color: var(--sage-muted); }
@@ -176,7 +176,7 @@ export const SAGE_DESKTOP_SHELL_CSS: string = [
 @media (max-width: 760px) {
   .sage-desktop.first-run { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
   .sage-desktop .first-run-brand { gap: 12px; padding: 56px 24px 20px; border-right: 0; border-bottom: 1px solid var(--sage-divider-hairline); }
-  .sage-desktop .first-run-tagline { max-width: none; font-size: 18px; line-height: 28px; }
+  .sage-desktop .first-run-tagline { max-width: none; font-size: 20px; line-height: 28px; }
   .sage-desktop .first-run-points, .sage-desktop .first-run-foot { display: none; }
   .sage-desktop .first-run-main { align-items: flex-start; padding: 28px 24px; }
   .sage-desktop .first-run-main::before { display: none; }
