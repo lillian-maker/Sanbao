@@ -96,7 +96,7 @@ source=${app#$REPO_ROOT/}
 output=packaging-sage/release/$DMG_FILE
 format=$FORMAT
 volumeName=$VOLUME_NAME
-steps=signing-receipt-verify,codesign-verify,ditto,Applications-symlink,hdiutil-create,hdiutil-verify,readonly-mount,exact-volume-inventory,ditto-installed-copy,bundle-verify,codesign-verify,signer-verify,relocatable-verify,tree-digest,exact-device-detach,receipt,transactional-replace
+steps=signing-receipt-verify,codesign-verify,ditto,Applications-symlink,window-layout,hdiutil-create,hdiutil-verify,readonly-mount,exact-volume-inventory,ditto-installed-copy,bundle-verify,codesign-verify,signer-verify,relocatable-verify,tree-digest,exact-device-detach,receipt,transactional-replace
 notarized=false
 EOF
 mv -f "$temporary_plan" "$plan"
@@ -210,6 +210,7 @@ trap 'exit 143' TERM
 mkdir -p "$payload" "$mountpoint" "$candidate_installed_root"
 ditto "$app" "$payload/Sage.app"
 ln -s /Applications "$payload/Applications"
+node "$PACKAGING_SAGE_ROOT/scripts/dmg-window-layout.mjs" "$payload" "$VOLUME_NAME"
 hdiutil create -srcfolder "$payload" -volname "$VOLUME_NAME" -format "$FORMAT" -ov "$temporary_dmg"
 hdiutil verify "$temporary_dmg"
 mounted=1

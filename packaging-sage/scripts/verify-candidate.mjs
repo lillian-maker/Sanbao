@@ -33,6 +33,7 @@ import { createServer } from 'node:net'
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
+import { classifyDmgVolumeRoot, inspectDmgWindowLayout } from './dmg-window-layout.mjs'
 import { assertRegularFile, loadConfig, packagingRoot, sha256File } from './lib.mjs'
 
 const repoRoot = realpathSync(join(packagingRoot, '..'))
@@ -234,8 +235,11 @@ function installCandidate(dmg) {
   mkdirSync(mountpoint, { recursive: true, mode: 0o700 })
   execFileSync('/usr/bin/hdiutil', ['attach', dmg.path, '-readonly', '-nobrowse', '-noautoopen', '-mountpoint', mountpoint], { stdio: 'ignore' })
   try {
-    const entries = readdirSync(mountpoint).sort()
-    assert.deepEqual(entries, ['Applications', 'Sage.app'], 'candidate DMG root entries')
+    // Either the window-layout root (ADR-0492) or the two-entry root of an image built before it;
+    // anything else throws. With a layout, its bytes must be the ones packaging computes.
+    if (classifyDmgVolumeRoot(readdirSync(mountpoint)) === 'window-layout') {
+      inspectDmgWindowLayout(mountpoint, loadConfig().dmg.volumeName)
+    }
     assert.equal(readlinkSync(join(mountpoint, 'Applications')), '/Applications', 'Applications entry target')
     const installed = join(dmg.evidence, 'installed', 'Sage.app')
     mkdirSync(dirname(installed), { recursive: true, mode: 0o700 })

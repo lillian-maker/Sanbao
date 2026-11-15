@@ -197,7 +197,12 @@ Sage 的界面模式是 Operate：用户在做事，界面服务任务。雄心�
 - 注意：侧栏顺序受 `figma-surface-alignment` 门禁与 ADR-0438 D8 约束。本批需要新 ADR 取代 D8，并同步更新 `docs/specs/2026-11-09-figma-final-surface-contract.json`。
 - 验收：导航截图；键盘可达性复核；门禁按新合同通过。
 
-### B5 安装体验
+### B5 安装体验（2026-11-15 部分完成）
+
+决策记录：[DMG 窗口版式 Note](../notes/implemented/packaging/2026-11-15-dmg-window-layout.md)、[ADR-0492](../adr/ADR-0492.md)。
+
+- 已完成：DMG 安装窗口版式（背景图、图标布局、窗口尺寸）；卷内容合同 v2；校验器与验收端同步；隔离根内完成一次真实的建卷、验收与候选验证。
+- 未做：卷图标（一次 `hdiutil create` 写不了卷根 FinderInfo）；「关于 Sage」面板；首次打开的 Gatekeeper 指引（未在隔离属性下实测）；新的发布映像（签名需要人工信任门）。
 
 - 要做：DMG 背景图（品牌 + 拖拽指引）、图标布局、卷图标；`verify-dmg-volume.mjs` 的精确清单同步；「关于 Sage」面板；首次打开的 Gatekeeper 指引随 DMG 提供。
 - 约束：只走 `packaging-sage/`；本机自签、未公证的事实不变（ADR-0271）。

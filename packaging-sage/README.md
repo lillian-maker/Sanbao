@@ -185,6 +185,28 @@ Creating the internal DMG requires an already valid app seal and explicit `--exe
 bash packaging-sage/dmg.sh --app packaging-sage/staging/Sage.app --execute
 ```
 
+### DMG window layout
+
+The volume root holds exactly four entries: `.DS_Store`, `.background/` (one file,
+`background.png`), the `/Applications` symlink, and `Sage.app` (ADR-0492). The first two make
+Finder open the image as a 640 × 440 window with the two icons placed over an install instruction.
+
+- `scripts/dmg-window-layout.mjs` computes `.DS_Store` from the volume name and the layout
+  constants. It reads nothing from a mounted volume, so the image is still made by one read-only
+  `hdiutil create`. The verifier recomputes the same bytes and refuses any difference.
+- `dmg-window/background.png` is committed. Regenerate it on macOS after changing the layout
+  numbers or the copy, then update the two digests in `tests/dmg-window-layout-test.mjs`:
+
+  ```bash
+  node packaging-sage/scripts/render-dmg-window-background.mjs
+  ```
+
+- A changed store digest means the bytes Finder was shown to accept are no longer the bytes that
+  ship. Open a freshly built image in Finder before updating the digest.
+- New images carry `sage.dmg-volume-inventory.v2` and `sage.dmg-receipt.v2`. `accept-dmg.mjs` and
+  `verify-candidate.mjs` still accept an image built before the layout (`sage.dmg-receipt.v1`,
+  two root entries).
+
 Run real DMG-06 acceptance into a brand-new evidence directory:
 
 ```bash

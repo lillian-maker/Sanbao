@@ -18053,6 +18053,56 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0492",
+      "title": "ADR-0492 · DMG 安装窗口版式",
+      "status": "accepted（2026-11-15）",
+      "date": "2026-11-15",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "DMG 的 .DS_Store 由 packaging-sage/scripts/dmg-window-layout.mjs 从卷名与版式常量纯函数生成，在 hdiutil create 之前写入 payload。",
+          "constraints": [
+            "不做可写挂载",
+            "签名链不联网、不依赖 Python",
+            "同一输入必须得到相同字节"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": ".DS_Store 不含 pBBk 书签记录；背景别名精确写入实际卷名；别名内的文件 ID 与日期使用固定值。",
+          "constraints": [
+            "黄金摘要变化前必须在 Finder 里重新打开一次新映像",
+            "卷名放不进别名定长字段时拒绝而不截断"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "卷根恰为 .DS_Store、.background、Applications、Sage.app 四项；.background 只含入库的 background.png；构建端校验器对两项版式条目做逐字节精确校验。",
+          "constraints": [
+            "任何第五个根条目判失败",
+            ".background 内出现第二个文件判失败",
+            "背景图字节与入库文件不同判失败"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "新映像写 sage.dmg-volume-inventory.v2 与 sage.dmg-receipt.v2；accept-dmg 与 verify-candidate 继续接受 sage.dmg-receipt.v1 与两项卷根。",
+          "constraints": [
+            "回执版本与卷条目数必须双向一致",
+            "构建端校验器不接受无版式的卷"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "背景图只写安装动作说明；填充色取能同时承载 Finder 黑色与白色标签的中间调。",
+          "constraints": [
+            "黑、白两种标签对填充色的对比度都不低于 4.5:1 并由测试计算",
+            "未在隔离属性下实测的首次打开指引不得写入图片"
+          ]
+        }
+      ]
     }
   ]
 }

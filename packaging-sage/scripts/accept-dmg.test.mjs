@@ -145,6 +145,23 @@ test('validates the exact DMG receipt including signing and volume closure', () 
   assert.throws(() => assertDmgReceipt({ ...receipt, app: { ...receipt.app, treeSha256: 'e'.repeat(64) } }, config, artifact), /app and volume/u)
   assert.throws(() => assertDmgReceipt({ ...receipt, signing: { ...receipt.signing, certificateSha1: 'bad' } }, config, artifact), /SHA-1/u)
   assert.throws(() => assertDmgReceipt({ ...receipt, volume: { ...receipt.volume, readOnly: false } }, config, artifact), /read-only/u)
+
+  // ADR-0492: a v2 receipt carries the window layout as the first two volume entries. The v1
+  // receipt above stays valid — it is the shape of every image built before the layout.
+  const layoutEntries = [
+    { path: '.DS_Store', type: 'file', mode: '644', bytes: 16388, sha256: 'e'.repeat(64) },
+    { path: '.background', type: 'directory', mode: '755', treeSha256: 'f'.repeat(64) },
+    ...entries,
+  ]
+  const volumeOf = (list) => ({ ...receipt.volume, entries: list, treeSha256: createHash('sha256').update(JSON.stringify(list)).digest('hex') })
+  const layoutReceipt = { ...receipt, schemaVersion: 'sage.dmg-receipt.v2', volume: volumeOf(layoutEntries) }
+  assert.equal(assertDmgReceipt(layoutReceipt, config, artifact), layoutReceipt)
+  // The version and the volume shape must agree in both directions.
+  assert.throws(() => assertDmgReceipt({ ...layoutReceipt, schemaVersion: 'sage.dmg-receipt.v1' }, config, artifact), /entry count/u)
+  assert.throws(() => assertDmgReceipt({ ...receipt, schemaVersion: 'sage.dmg-receipt.v2' }, config, artifact), /entry count/u)
+  assert.throws(() => assertDmgReceipt({ ...receipt, schemaVersion: 'sage.dmg-receipt.v3' }, config, artifact), /schemaVersion/u)
+  const renamed = [{ ...layoutEntries[0], path: '.DS_Store2' }, ...layoutEntries.slice(1)]
+  assert.throws(() => assertDmgReceipt({ ...layoutReceipt, volume: volumeOf(renamed) }, config, artifact))
 })
 
 test('filters exact process-group members without claiming unrelated processes', () => {

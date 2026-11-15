@@ -11,6 +11,7 @@ import {
 } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { classifyDmgVolumeRoot, inspectDmgWindowLayout } from './dmg-window-layout.mjs'
 import {
   assertDirectory,
   loadConfig,
@@ -42,9 +43,10 @@ function canonicalTreeDigest(root) {
 
 export function inspectVolumeRoot(mountpoint, volumeName) {
   const root = assertDirectory(mountpoint, 'DMG mountpoint')
-  const entries = readdirSync(root).sort()
-  if (JSON.stringify(entries) !== JSON.stringify(['Applications', 'Sage.app'])) {
-    throw new Error(`DMG volume root must contain exactly Applications and Sage.app; observed ${entries.join(', ')}`)
+  // A freshly built image always carries the window layout (ADR-0492); the two-entry root is
+  // only tolerated when re-checking an image built before it, which is not this verifier's job.
+  if (classifyDmgVolumeRoot(readdirSync(root)) !== 'window-layout') {
+    throw new Error('DMG volume root is missing the window layout entries .DS_Store and .background')
   }
 
   const applicationsPath = join(root, 'Applications')
@@ -57,6 +59,7 @@ export function inspectVolumeRoot(mountpoint, volumeName) {
   const app = lstatSync(appPath)
   if (app.isSymbolicLink() || !app.isDirectory()) throw new Error('DMG Sage.app must be a real directory')
   const volumeEntries = [
+    ...inspectDmgWindowLayout(root, volumeName),
     {
       path: 'Applications',
       type: 'symlink',
@@ -71,7 +74,7 @@ export function inspectVolumeRoot(mountpoint, volumeName) {
     },
   ]
   return {
-    schemaVersion: 'sage.dmg-volume-inventory.v1',
+    schemaVersion: 'sage.dmg-volume-inventory.v2',
     volumeName,
     readOnly: true,
     entries: volumeEntries,

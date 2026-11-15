@@ -557,6 +557,7 @@
 | ADR-0474 | WP22 删除批：Figma 无面的 16 项能力面整批下线含后端接线（D1）、ADR-0442 保留规则对本批显式失效（D2）、authority 表 70→57 与 policy 样例 91→78 同步（D3）、projectRef 移除与字节上限保留（D4）。 | [Note](../notes/implemented/surface/2026-11-11-figma-wp22-deletion-batch.md) |
 | ADR-0475 | kickoff 七段规划卡：utility session 复用 host bridge 生成 AI 计划草稿（D1）、draft.kickoff-plan 独立 external-write 准入（D2）、规划建议性失败具名不阻塞（D3）。 | [Note](../notes/implemented/surface/2026-11-14-kickoff-plan-utility-session.md) |
 | ADR-0491 | 产品壳与桌面端 UI/UX 改良：macOS hiddenInset 标题栏与渲染层拖拽区（D1）、登录与引导共用两栏首启框架（D2）、原因码退出可见文案改走 explainRefusal / data-reason / StatePanel（D3）、侧栏按「搜索 / 工作 / 资源」分组定序并取代 ADR-0438 D8（D4）、页面先给对象与动作而技术细节折叠后置（D5）。 |
+| ADR-0492 | DMG 安装窗口版式：`.DS_Store` 由卷名与版式常量纯函数生成、不做可写挂载（D1），不写 pBBk 且别名精确含卷名（D2，macOS 26.5.2 实测），卷根四项并逐字节精确校验（D3），inventory/receipt 升 v2 且验收端保留 v1 形状（D4），背景图只写已验证的安装说明（D5）。 |
 - 日期：YYYY-MM-DD
 - 决策者：<人/角色>
 - 决策记录：[Note](../notes/{lifecycle}/{class}/YYYY-MM-DD-topic.md)

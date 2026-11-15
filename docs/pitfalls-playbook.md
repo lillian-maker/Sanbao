@@ -1798,3 +1798,20 @@
   `script:apps/sage-shell/test/product-app/desktop-page.spec.tsx` 的 5 条正向断言改为反向断言。批 0 提交时门禁**必须红**，红项全部是批 1 删除项（[ADR-0448](adr/ADR-0448.md) D10）。
 - **下一版默认动作**：决策要求「删除 X」时，同一提交里先把钉 X 的正向断言改成反向断言，再建一条从**设计稿或契约**读期望值的门禁，确认它红，然后才删 X。
   任何「页面清单 / 导航集合 / 文案集合」类的测试期望，禁止从实现生成；凡注释里写着 mirroring 实现的期望表，视为 P-02 复发点。
+
+## P-81 · 照着通行工具的做法写 DMG 版式：系统小版本一升，背景图静默消失，图标位置照常
+
+- **症状**：DMG 的 `.DS_Store` 里图标位置生效，背景图却是空白。没有报错，没有日志。
+  2026-11-15 在 macOS 26.5.2 上复现了两种成因：其一，`.DS_Store` 带 `pBBk` 书签记录
+  （dmgbuild 1.6.7 之前的默认写法）；其二，别名里记的卷名与实际卷名不同。
+  两种情况下窗口大小与图标坐标都正确，所以只看几何的检查会判通过。
+- **根因类**：P-06（把平台行为当常量）。Finder 读哪条记录、失效后是否回退，是系统行为，
+  macOS 26.2 改过一次。「主流工具都这么写」不是证据；工具自己也在那次升级后出了空白背景。
+- **已落地机制**：版式字节由 `script:packaging-sage/scripts/dmg-window-layout.mjs` 纯函数生成，
+  `script:packaging-sage/tests/dmg-window-layout-test.mjs` 钉住三件事——存储里不得出现 `pBBk` / `pBB0`、
+  别名内嵌实际卷名、整份字节的黄金摘要（该摘要对应一份在 Finder 里实际打开过的映像）。
+  测试登记在 `gate:sage-packaging-contracts` 的 pure 层，登记数由 `gate:sage-packaging-contract-manifest` 核对。
+  实测表见 [DMG 窗口版式记录](notes/implemented/packaging/2026-11-15-dmg-window-layout.md)。
+- **下一版默认动作**：改版式常量、背景文案或升级系统大版本后，先用新字节建一个映像并在 Finder 里打开，
+  确认背景与图标都在，再更新黄金摘要。摘要变了而没有重新打开过，等于把未验证的字节放上出货面。
+  做不了图形会话验证时，写「未验证」，不更新摘要。
