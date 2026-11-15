@@ -33,6 +33,15 @@ function renderSession(overrides: Partial<DesktopSessionViewProps> = {}) {
   return container
 }
 
+/** B2 (ADR-0491 D8): the rail starts closed; tests that inspect it open it through the
+ *  same toggle the user presses. */
+async function openRail(node: ParentNode): Promise<void> {
+  const toggle = node.querySelector<HTMLButtonElement>('button[aria-label="侧面板"]')
+  expect(toggle).not.toBeNull()
+  await act(async () => { toggle!.click() })
+  expect(node.querySelector('.artifact-rail')).not.toBeNull()
+}
+
 describe('desktop session reads source projections instead of prototype observations', () => {
   it('renders the actual title and messages as inert content', () => {
     const title = '<img src=x onerror="alert(1)">校核事项'
@@ -113,9 +122,17 @@ describe('desktop session reads source projections instead of prototype observat
 
   it('toggles the artifact rail from the side-panel entry (P14.sidepanel.entry)', async () => {
     const node = renderSession()
-    // On wide viewports (or jsdom without matchMedia), the two-section rail is open by default.
+    // B2 (ADR-0491 D8): the rail is a detail surface — closed by default at every width,
+    // with an attention dot only while closed and real 成果/资料 facts exist.
+    expect(node.querySelector('.artifact-rail')).toBeNull()
+    const toggle = node.querySelector<HTMLButtonElement>('button[aria-label="侧面板"]')!
+    expect(toggle).not.toBeNull()
+    expect(toggle.getAttribute('aria-pressed')).toBe('false')
+    expect(toggle.getAttribute('data-attention')).toBeNull()
+    await act(async () => { toggle.click() })
     const rail = node.querySelector('.artifact-rail')
     expect(rail).not.toBeNull()
+    expect(toggle.getAttribute('aria-pressed')).toBe('true')
     // Figma frames 05/13 name the fixed context tabs 进度/成果/资料; 参与者 joins only with a
     // real participant projection and an opened preview joins as its own tab (cap 6). The
     // Sage-owned panels (编排/档案/侧聊/终端) are session tools, not context tabs — they render
@@ -128,9 +145,6 @@ describe('desktop session reads source projections instead of prototype observat
     // look". Absence of a read and an empty read are different facts and must read differently.
     expect(rail?.textContent).toContain('产物尚未读取')
     expect(rail?.textContent).not.toContain('尚无观察到产出物')
-    const toggle = node.querySelector<HTMLButtonElement>('button[aria-label="侧面板"]')!
-    expect(toggle).not.toBeNull()
-    expect(toggle.getAttribute('aria-pressed')).toBe('true')
     await act(async () => { toggle.click() })
     expect(node.querySelector('.artifact-rail')).toBeNull()
     expect(toggle.getAttribute('aria-pressed')).toBe('false')
@@ -139,15 +153,42 @@ describe('desktop session reads source projections instead of prototype observat
     expect(toggle.getAttribute('aria-pressed')).toBe('true')
   })
 
-  it('says 尚无观察到产出物 only when the slot was read and held no cards', () => {
+  it('hints the closed rail only on facts a read returned (B2 attention dot)', async () => {
+    const withCards = renderSession({ execution: 'idle', artifacts: { state: 'read', cards: [{ artifactId: 'a-1', name: '清单.html', kind: 'html', bytes: 10, state: 'ready', source: 'changes-observed', observedAt: '2026-11-16T00:00:00Z', version: 'v1' }], preview: { state: 'closed' } } })
+    const dotToggle = withCards.querySelector<HTMLButtonElement>('button[aria-label="侧面板"]')!
+    expect(dotToggle.getAttribute('data-attention')).toBe('true')
+    expect(dotToggle.querySelector('.rail-attention-dot')).not.toBeNull()
+    // Once open the hint is gone — the rail itself shows the facts.
+    await openRail(withCards)
+    expect(withCards.querySelector('button[aria-label="侧面板"]')?.getAttribute('data-attention')).toBeNull()
+    // An unread slot and a confirmed-empty read earn no dot.
+    const unread = renderSession({ execution: 'idle' })
+    expect(unread.querySelector('button[aria-label="侧面板"]')?.getAttribute('data-attention')).toBeNull()
+    const empty = renderSession({ execution: 'idle', artifacts: { state: 'read', cards: [], preview: { state: 'closed' } } })
+    expect(empty.querySelector('button[aria-label="侧面板"]')?.getAttribute('data-attention')).toBeNull()
+  })
+
+  it('opens the rail by itself when an artifact preview starts (B2)', () => {
+    const node = renderSession({
+      execution: 'idle',
+      artifacts: { state: 'read', cards: [], preview: { state: 'ready', artifactId: 'a-1', name: '清单.html', kind: 'html', version: 'v1', expanded: false, window: false } },
+    })
+    // The preview tab lives inside the rail — a closed rail would hide what was just asked for.
+    expect(node.querySelector('.artifact-rail')).not.toBeNull()
+    expect(node.querySelector('[data-artifact-preview="ready"]')).not.toBeNull()
+  })
+
+  it('says 尚无观察到产出物 only when the slot was read and held no cards', async () => {
     const node = renderSession({ artifacts: { state: 'read', cards: [], preview: { state: 'closed' } } })
+    await openRail(node)
     const rail = node.querySelector('.artifact-rail')
     expect(rail?.textContent).toContain('尚无观察到产出物')
     expect(rail?.textContent).not.toContain('产物尚未读取')
   })
 
-  it('keeps an unavailable artifact slot distinguishable from an empty one', () => {
+  it('keeps an unavailable artifact slot distinguishable from an empty one', async () => {
     const node = renderSession({ artifacts: { state: 'unavailable', cards: [], preview: { state: 'closed' } } })
+    await openRail(node)
     const rail = node.querySelector('.artifact-rail')
     expect(rail?.textContent).toContain('产出物读取不可用')
     expect(rail?.textContent).not.toContain('尚无观察到产出物')
@@ -262,7 +303,7 @@ describe('desktop session reads source projections instead of prototype observat
     }
   })
 
-  it('shows terminal rows and tool results without inventing controls for a display-only consumer (ADR-0314)', () => {
+  it('shows terminal rows and tool results without inventing controls for a display-only consumer (ADR-0314)', async () => {
     const node = renderSession({
       execution: 'idle',
       terminal: { state: 'read', reason: null, terminals: [{ terminalId: 't-1', name: null, type: 'shell', status: { kind: 'running' } }] },
@@ -270,17 +311,20 @@ describe('desktop session reads source projections instead of prototype observat
         { resultId: 'r1', tool: 'bash', title: 'bash', at: '', turn: null, state: 'read', fields: [{ kind: 'key-values', entries: [{ name: '退出码', value: '0' }] }] },
       ] },
     })
+    await openRail(node)
     const terminal = node.querySelector('[aria-label="集成终端"]')
     expect(terminal?.textContent).toContain('t-1 · shell')
     expect(terminal?.textContent).toContain('运行中')
     // No onTerminalRead handler: the row renders, but there is no dead open control.
     expect(terminal?.querySelector('button')).toBeNull()
     const results = node.querySelector('[aria-label="工具结果"]')
-    expect(results?.textContent).toContain('bash')
+    // B2: the row names the action in user terms, not the raw tool id.
+    expect(results?.textContent).toContain('运行命令')
+    expect(results?.textContent).not.toContain('bash')
     expect(results?.textContent).toContain('退出码：0')
   })
 
-  it('folds tool results into turn groups in the tail and renders the same nodes flat in the 进度 trajectory (A1+A2)', () => {
+  it('folds tool results into turn groups in the tail and renders the same nodes flat in the 进度 trajectory (A1+A2)', async () => {
     const node = renderSession({
       execution: 'idle',
       toolResults: { state: 'read', results: [
@@ -294,14 +338,49 @@ describe('desktop session reads source projections instead of prototype observat
     expect(groups[0]?.hasAttribute('open')).toBe(false)
     expect(groups[0]?.querySelector('summary')?.textContent).toContain('第 1 回合')
     // 进度 tab: the same folded nodes rendered flat — the trajectory view.
+    await openRail(node)
     const trajectory = node.querySelector('.rail-thread .process-trajectory')
     expect(trajectory).not.toBeNull()
     expect(trajectory?.querySelectorAll('li.tool-result-row')).toHaveLength(2)
-    expect(trajectory?.textContent).toContain('第 1 回合 · 1 项')
-    expect(trajectory?.textContent).toContain('第 2 回合 · 1 项')
+    expect(trajectory?.textContent).toContain('第 1 回合 · 处理了 1 项 · 运行命令×1')
+    expect(trajectory?.textContent).toContain('第 2 回合 · 处理了 1 项 · 检索网页×1')
   })
 
-  it('keeps side chats, the integrated terminal and the archive in the right rail, not the conversation column (ADR-0458 / F-024)', () => {
+  it('folds the settled last turn’s process into its reply and keeps older turns in the tail (B2)', () => {
+    const node = renderSession({
+      execution: 'idle',
+      lastTurnEnd: 'completed',
+      turnProcess: { turn: 2, durationMs: 61_000, endedAt: null, iterations: 3, retries: 0, fileWrites: [] },
+      toolResults: { state: 'read', results: [
+        { resultId: 'r1', tool: 'bash', title: 'bash', at: '', turn: 1, state: 'read', fields: [{ kind: 'text', text: 'old' }] },
+        { resultId: 'r2', tool: 'web_search', title: 'web_search', at: '', turn: 2, state: 'read', fields: [{ kind: 'text', text: 'hit' }] },
+      ] },
+    })
+    // Turn 2's disclosure lives inside the assistant reply it produced — compact, no turn label.
+    const inline = node.querySelector('.assistant-message details.process-turn.process-turn-inline')
+    expect(inline).not.toBeNull()
+    expect(inline?.getAttribute('data-process-turn')).toBe('2')
+    expect(inline?.querySelector('summary')?.textContent).toContain('处理了 1 项 · 检索网页×1')
+    expect(inline?.querySelector('summary')?.textContent).toContain('耗时 1m1s · 3 步')
+    expect(inline?.querySelector('[data-process-tool="web_search"] .tool-result-head')?.textContent).toBe('检索网页')
+    // Turn 1's reply is not on screen, so its process stays grouped in the tail.
+    const tailGroups = node.querySelectorAll('.conversation-tail details.process-turn')
+    expect(tailGroups).toHaveLength(1)
+    expect(tailGroups[0]?.getAttribute('data-process-turn')).toBe('1')
+    // While the turn executes there is no reply to attach to — everything stays in the tail.
+    const live = renderSession({
+      execution: 'executing',
+      lastTurnEnd: null,
+      turnProcess: { turn: 2, durationMs: null, endedAt: null, iterations: 3, retries: 0, fileWrites: [] },
+      toolResults: { state: 'read', results: [
+        { resultId: 'r2', tool: 'web_search', title: 'web_search', at: '', turn: 2, state: 'read', fields: [{ kind: 'text', text: 'hit' }] },
+      ] },
+    })
+    expect(live.querySelector('.assistant-message details.process-turn-inline')).toBeNull()
+    expect(live.querySelectorAll('.conversation-tail details.process-turn')).toHaveLength(1)
+  })
+
+  it('keeps side chats, the integrated terminal and the archive in the right rail, not the conversation column (ADR-0458 / F-024)', async () => {
     const node = renderSession({
       execution: 'idle',
       sideChats: { state: 'read', code: null, items: [{
@@ -310,6 +389,7 @@ describe('desktop session reads source projections instead of prototype observat
       }] },
       terminal: { state: 'read', reason: null, terminals: [{ terminalId: 't-1', name: null, type: 'shell', status: { kind: 'running' } }] },
     })
+    await openRail(node)
     const conversation = node.querySelector('.conversation')
     const rail = node.querySelector('.artifact-rail')
     expect(conversation).not.toBeNull()
@@ -328,6 +408,7 @@ describe('desktop session reads source projections instead of prototype observat
     expect(tail?.lastElementChild?.hasAttribute('data-transcript-end')).toBe(true)
     // Unread slots keep their sections out of 进度 rather than fabricating an empty panel.
     const bare = renderSession({ execution: 'idle' })
+    await openRail(bare)
     const bareTabs = [...(bare.querySelectorAll('.artifact-rail [role="tab"]') ?? [])].map((tab) => tab.textContent)
     expect(bareTabs).toEqual(['进度', '成果', '资料'])
     expect([...bare.querySelectorAll('.rail-thread-tool > summary')].map((el) => el.textContent)).toEqual(['档案', '编排'])
@@ -343,6 +424,7 @@ describe('desktop session reads source projections instead of prototype observat
       ] },
       onOpenOrchestration: () => { opened.push('orchestration') },
     })
+    await openRail(node)
     const rail = node.querySelector('.artifact-rail')!
     // Figma 05/13: counted tabs read 「资料 2」— match the label prefix, not the bare name.
     const tab = (label: string) => [...rail.querySelectorAll<HTMLElement>('[role="tab"]')]
@@ -359,14 +441,17 @@ describe('desktop session reads source projections instead of prototype observat
     const findTab = (root: ParentNode, label: string) => [...root.querySelectorAll<HTMLElement>('.artifact-rail [role="tab"]')]
       .find((t) => t.textContent === label || (t.textContent ?? '').startsWith(`${label} `))!
     const unread = renderSession({ execution: 'idle' })
+    await openRail(unread)
     const unreadTab = findTab(unread, '资料')
     await act(async () => { unreadTab.click() })
     expect(unread.querySelector('section[aria-label="资料"]')?.textContent).toContain('附件列表尚未读取')
     const refused = renderSession({ execution: 'idle', attachments: { state: 'unavailable', items: [] } })
+    await openRail(refused)
     const refusedTab = findTab(refused, '资料')
     await act(async () => { refusedTab.click() })
     expect(refused.querySelector('section[aria-label="资料"]')?.textContent).toContain('附件列表不可用')
     const empty = renderSession({ execution: 'idle', attachments: { state: 'read', items: [] } })
+    await openRail(empty)
     const emptyTab = findTab(empty, '资料')
     expect(emptyTab.textContent).toBe('资料 0')
     await act(async () => { emptyTab.click() })
@@ -386,6 +471,7 @@ describe('desktop session reads source projections instead of prototype observat
     expect(opened).toEqual(['orchestration'])
     // Without the callback the card still names the destination but offers no dead control.
     const headless = renderSession({ execution: 'idle' })
+    await openRail(headless)
     await act(async () => { findTab(headless, '进度').click() })
     const headlessSection = await openTool(headless, '编排')
     expect(headlessSection?.querySelector('button')).toBeNull()
@@ -429,8 +515,9 @@ describe('desktop session reads source projections instead of prototype observat
     expect(half.querySelector('.model-queue-card')?.textContent).toContain('服务计划 1.5s 后重试')
   })
 
-  it('does not synthesize an answer or an outgoing prompt for an empty transcript', () => {
+  it('does not synthesize an answer or an outgoing prompt for an empty transcript', async () => {
     const node = renderSession({ messages: [], execution: 'idle' })
+    await openRail(node)
     expect(node.querySelector('.assistant-message')).toBeNull()
     expect(node.querySelector('.user-message')).toBeNull()
     expect(node.textContent).toContain('当前会话尚无可读消息')

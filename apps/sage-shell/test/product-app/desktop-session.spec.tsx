@@ -64,6 +64,12 @@ const control = (container: HTMLElement, label: string) => {
   return button!
 }
 const click = async (node: HTMLElement) => { await act(async () => { node.click() }) }
+// B2 (ADR-0491 D8): the rail starts closed; a ready/opening preview opens it by itself.
+// Open it through the same toggle the user presses — idempotent when already open.
+const openRail = async (container: HTMLElement) => {
+  if (container.querySelector('.artifact-rail')) return
+  await click(control(container, '侧面板'))
+}
 beforeEach(() => { vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true) })
 afterEach(() => { cleanups.splice(0).reverse().forEach(dispose => dispose()); vi.unstubAllGlobals(); vi.useRealTimers() })
 
@@ -382,6 +388,8 @@ describe('default desktop session submission lifecycle', () => {
     })
     const read = vi.fn(async () => withCard)
     const { container } = await mount(read)
+    // B2 (ADR-0491 D8): the rail starts closed — open it through the header toggle.
+    await click(control(container, '侧面板'))
     expect(container.querySelector('.artifact-rail')).not.toBeNull()
     expect(container.querySelector('.artifact-name')?.textContent).toBe('清单.html')
     const calls = read.mock.calls.length
@@ -403,6 +411,7 @@ describe('default desktop session submission lifecycle', () => {
     })
     const { container } = await mount(async () => withPreview)
     // Cards are empty but the preview keeps the rail alive; the layout avoids the fixed panel.
+    // B2: an opening/ready preview opens the rail by itself — no toggle click needed.
     expect(container.querySelector('.artifact-rail')).not.toBeNull()
     expect(container.querySelector('.session-layout.preview-open')).not.toBeNull()
     expect(container.querySelector('[data-artifact-preview="ready"]')?.textContent).toContain('清单.html')
@@ -421,6 +430,7 @@ describe('default desktop session submission lifecycle', () => {
       artifacts: { state: 'read', cards: [], preview: { state: 'failed', artifactId: 'artifact:one', name: '清单.html', code: 'artifact-version-moved', retryable: true } },
     })
     const { container } = await mount(async () => failed)
+    await click(control(container, '侧面板'))
     await click(control(container, '重试打开'))
     expect(fetcher.mock.calls.some(([url]) => url === '/.sage/artifacts/retry')).toBe(true)
 
@@ -428,6 +438,7 @@ describe('default desktop session submission lifecycle', () => {
     const malformed = classifyDesktopState({ ...payload, artifacts: { state: 'read', cards: [{ artifactId: 'x' }], preview: { state: 'closed' } } })
     expect('artifacts' in malformed).toBe(false)
     const second = await mount(async () => malformed)
+    await click(control(second.container, '侧面板'))
     expect(second.container.querySelector('.artifact-rail')).not.toBeNull()
     expect(second.container.querySelector('.artifact-card, [data-artifact-preview]')).toBeNull()
   })
@@ -968,6 +979,7 @@ describe('default desktop session submission lifecycle', () => {
       },
     })
     const { container } = await mount(async () => withTerminal)
+    await openRail(container)
     const section = container.querySelector('[aria-label="集成终端"]')
     expect(section?.textContent).toContain('构建 · shell')
     expect(section?.textContent).toContain('已退出（exitCode 1）')
@@ -984,6 +996,7 @@ describe('default desktop session submission lifecycle', () => {
       terminal: { state: 'unavailable', reason: 'bridge-provider-unavailable', terminals: [] },
     })
     const second = await mount(async () => unavailable)
+    await openRail(second.container)
     expect(second.container.querySelector('[aria-label="集成终端"]')?.textContent)
       .toContain('终端不可用（bridge-provider-unavailable）。')
     const noSession = classifyDesktopState({
@@ -991,6 +1004,7 @@ describe('default desktop session submission lifecycle', () => {
       terminal: { state: 'no-session', reason: null, terminals: [] },
     })
     const third = await mount(async () => noSession)
+    await openRail(third.container)
     expect(third.container.querySelector('[aria-label="集成终端"]')?.textContent)
       .toContain('还没有会话：没有终端可读。')
     // A malformed terminal slot is omitted — absence is not an empty roster.
@@ -999,6 +1013,7 @@ describe('default desktop session submission lifecycle', () => {
       terminal: { state: 'read', reason: null, terminals: [{ terminalId: '' }] },
     })
     const fourth = await mount(async () => malformed)
+    await openRail(fourth.container)
     expect(fourth.container.querySelector('[aria-label="集成终端"]')).toBeNull()
   })
 
@@ -1059,6 +1074,7 @@ describe('default desktop session submission lifecycle', () => {
       },
     })
     const { container } = await mount(async () => withCards)
+    await openRail(container)
     // The card labels state the honest fact and promise nothing unwired.
     expect(container.textContent).not.toContain('原格式预览尚未接通')
     expect(container.textContent).toContain('不支持预览')
@@ -1088,6 +1104,7 @@ describe('default desktop session submission lifecycle', () => {
       ] },
     })
     const { container } = await mount(async () => withTerminals)
+    await openRail(container)
     await click(control(container, '打开输出 慢'))
     await click(control(container, '打开输出 快'))
     expect(container.textContent).toContain('B 输出')
@@ -1102,6 +1119,7 @@ describe('default desktop session submission lifecycle', () => {
       : ack())
     vi.stubGlobal('fetch', refuse)
     const second = await mount(async () => withTerminals)
+    await openRail(second.container)
     await click(control(second.container, '打开输出 慢'))
     expect(second.container.textContent).toContain('输出未受理（terminal-no-session）。')
   })
@@ -1391,6 +1409,7 @@ describe('the review summary through the real state read (QDR.P16.review.summary
       : Response.json({ state: 'unavailable', code: 'w6-stub-unwired' })))
 
     const container = await mountProduction()
+    await openRail(container)
     expect(container.querySelector('button[aria-label="终端"]')).toBeNull()
     const terminal = container.querySelector<HTMLElement>('section[aria-label="集成终端"]')
     expect(terminal).not.toBeNull()

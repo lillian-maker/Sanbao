@@ -2,7 +2,7 @@ import { ArtifactRail, LiveProcessRow, TurnProcessFooter } from './session-artif
 import { distanceFromTranscriptEnd, followDecision, followTargetScrollTop, isAnchoredToEnd, isExplicitSend } from './session-scroll.js'
 export { TurnProcessFooter }
 import { ApprovalsSection, ClarificationsSection, ControlItemList, ModelQueueCard } from './session-control-sections.js'
-import { ProcessResults, ProcessTrajectory } from './session-process.js'
+import { collectProcessSources, groupResultsByTurn, ProcessResults, ProcessTrajectory, ProcessTurnDetails, processTurnStatsOf } from './session-process.js'
 import { DeliveryAcceptanceCard } from './delivery-acceptance-card.js'
 import { ReviewReportsSection } from './review-reports-section.js'
 import { SessionForkMenuItem } from './session-fork-menu-item.js'
@@ -219,11 +219,15 @@ export function DesktopSessionView({
   runs = null, selectedInputs = [], onReadRuns, onMoreRuns, onReadRunDetail,
   onSelectInput, onClearInput, onObserve, observeBusy, observeNote, onOpenExternal, onSuggest, onConfigureModels, onOpenOrchestration,
 }: DesktopSessionViewProps): ReactNode {
-  // ADR-0309 + WP-3e: the four-section right rail is open by default on wide viewports and collapses
-  // into a drawer when the viewport is narrow (≤950px); the header button toggles it at any width.
-  const [railClosed, setRailClosed] = useState(() =>
-    typeof window !== 'undefined' && typeof window.matchMedia === 'function'
-      && window.matchMedia('(max-width: 950px)').matches)
+  // ADR-0309 + WP-3e + B2 (ADR-0491 D8): the rail is a detail surface, not the page — it
+  // starts closed at every width and the header toggle carries an attention dot only while
+  // closed and real 成果/资料 facts exist. A preview opening forces it open: the preview
+  // tab lives inside the rail, so a closed rail would hide what the user just asked for.
+  const [railClosed, setRailClosed] = useState(true)
+  const previewActive = artifacts !== undefined && (artifacts.preview.state === 'opening' || artifacts.preview.state === 'ready')
+  useEffect(() => {
+    if (previewActive) setRailClosed(false)
+  }, [previewActive])
   const [replyMenuOpen, setReplyMenuOpen] = useState(false)
   useEffect(() => {
     if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return
@@ -286,6 +290,11 @@ export function DesktopSessionView({
     ? turnProcess?.fileWrites.find((item) => item.state === 'running')
     : undefined
   const railVisible = !railClosed
+  // B2: the toggle hints only while closed, and only on facts a read actually returned —
+  // 成果 cards or 资料 items. An unread slot earns no dot.
+  const railAttention = railClosed && (
+    (artifacts?.state === 'read' && artifacts.cards.length > 0)
+    || (attachments?.state === 'read' && attachments.items.length > 0))
   // ADR-0298 + ADR-0458: the viewport follows the output while it grows, as the observed
   // product does. The scroller is `.conversation` (the single scroll owner since Wave 141);
   // `transcriptEnd` marks the bottom of the whole conversation column — transcript, settled
@@ -372,6 +381,24 @@ export function DesktopSessionView({
   })()
   const showCompletedReplyActions = execution === 'idle' && !paused && !streamBroken
     && (lastTurnEnd === 'completed' || (lastTurnEnd === null && lastAssistantIndex >= 0))
+  // B2 (ADR-0491 D8): the settled last turn's process folds into the reply that produced
+  // it. The visible assistant row is always the last turn's own text (the fold resets per
+  // turn), so `turnProcess.turn` names its owner exactly — while a turn executes there is
+  // no reply to attach to and every group stays in the tail with `live` open.
+  const processGroups = toolResults !== null && toolResults.state === 'read'
+    ? groupResultsByTurn(toolResults.results, processTurnStatsOf(turnProcess))
+    : []
+  const inlineProcessTurn = execution !== 'executing' && lastAssistantIndex >= 0
+    && typeof turnProcess?.turn === 'number'
+    && processGroups.some((group) => group.turn === turnProcess.turn)
+    ? turnProcess.turn
+    : null
+  const inlineProcessGroup = inlineProcessTurn === null
+    ? undefined
+    : processGroups.find((group) => group.turn === inlineProcessTurn)
+  const inlineProcessSources = inlineProcessTurn === null || toolResults === null || toolResults.state !== 'read'
+    ? undefined
+    : collectProcessSources(toolResults.results.filter((result) => result.turn === inlineProcessTurn))
   const lastUserPrompt = [...messages].reverse().find((item) => item.role === 'user')?.text ?? null
 
   return <section className="session-page" aria-label="当前会话" data-rail={railVisible ? 'open' : 'closed'}>
@@ -379,9 +406,10 @@ export function DesktopSessionView({
       <strong>{title}</strong>
       <SessionHeaderState state={state} label={label} {...(onOpenOrchestration === undefined ? {} : { onOpenOrchestration })} />
       <button type="button" className="text-button side-panel-toggle" aria-label="侧面板"
-        aria-pressed={railVisible} onClick={() => setRailClosed((value) => !value)}>侧面板</button>
+        aria-pressed={railVisible} data-attention={railAttention ? 'true' : undefined}
+        onClick={() => setRailClosed((value) => !value)}>侧面板{railAttention ? <span className="rail-attention-dot" aria-hidden="true" /> : null}</button>
     </header>
-    <div className={`session-layout${artifacts !== undefined && (artifacts.preview.state === 'opening' || artifacts.preview.state === 'ready') ? ' preview-open' : ''}`}>
+    <div className={`session-layout${previewActive ? ' preview-open' : ''}`}>
       <div className="session-main">
       <div className="session-pending" aria-label="待处理" data-session-pending="true">
         <div className="session-pending-scroll">
@@ -424,7 +452,7 @@ export function DesktopSessionView({
                 : null}
             </p>
             : null}
-          {messages.length === 0 ? <p className="session-empty">当前会话尚无可读消息</p>
+          {messages.length === 0 && lastTurnEnd !== 'error' ? <p className="session-empty">当前会话尚无可读消息</p>
             : messages.map((message, index) => message.role === 'user'
               ? <UserMessageItem
                 key={index}
@@ -537,6 +565,13 @@ export function DesktopSessionView({
                     </p> : null}
                   </>
                   : null}
+                {index === lastAssistantIndex && inlineProcessGroup !== undefined
+                  ? <ProcessTurnDetails group={inlineProcessGroup} compact
+                    {...(inlineProcessSources === undefined ? {} : { sources: inlineProcessSources })}
+                    {...(onArtifactOpen === undefined ? {} : { onArtifactOpen })}
+                    {...(onOpenExternal === undefined ? {} : { onOpenExternal })}
+                    {...(onSuggest === undefined ? {} : { onSuggest })} />
+                  : null}
               </div>)}
           {messages.length > 0 && lastAssistantIndex === messages.length - 1 ? <DeliveryAcceptanceCard {...(artifacts === undefined ? {} : { artifacts })} {...(matterRef === undefined ? {} : { matterRef })} /> : null}
           {runningWrite !== undefined ? <LiveProcessRow item={runningWrite} key={runningWrite.file ?? runningWrite.name} /> : null}
@@ -571,7 +606,7 @@ export function DesktopSessionView({
           </div>
           : null}
         {toolResults !== null
-          ? <ProcessResults toolResults={toolResults} live={execution === 'executing'} {...(turnProcess === undefined ? {} : { turnProcess })} {...(onArtifactOpen === undefined ? {} : { onArtifactOpen })} {...(onOpenExternal === undefined ? {} : { onOpenExternal })} {...(onSuggest === undefined ? {} : { onSuggest })} />
+          ? <ProcessResults toolResults={toolResults} live={execution === 'executing'} excludeTurns={inlineProcessTurn === null ? [] : [inlineProcessTurn]} {...(turnProcess === undefined ? {} : { turnProcess })} {...(onArtifactOpen === undefined ? {} : { onArtifactOpen })} {...(onOpenExternal === undefined ? {} : { onOpenExternal })} {...(onSuggest === undefined ? {} : { onSuggest })} />
           : null}
         <ReviewReportsSection {...(matterRef === undefined ? {} : { matterRef })} {...(reviews === undefined ? {} : { reviews })} {...(onReviewsChanged === undefined ? {} : { onChanged: onReviewsChanged })} />
         <ControlItemList label="待继续输入"

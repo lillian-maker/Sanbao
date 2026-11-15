@@ -369,11 +369,14 @@ describe('the Repo Wiki ungenerated workspace (OBS02.repo-wiki.setup / knowledge
     // 1. Q3-03 removed the top-bar terminal entry; the session-area integrated terminal stays.
     // QDR.P14.terminal.entry + QDR.P14.sidepanel.entry + QDR.O01.context.menu.open
     expect(container.querySelector('button[aria-label="终端"]')).toBeNull()
+    const sideBtn = control(container, '侧面板')
+    // B2 (ADR-0491 D8): the rail starts closed — open it through the same toggle.
+    expect(sideBtn.getAttribute('aria-pressed')).toBe('false')
+    await click(sideBtn)
+    expect(sideBtn.getAttribute('aria-pressed')).toBe('true')
     const terminal = section(container, '集成终端')
     expect(terminal.querySelector('.session-drawer-body')).not.toBeNull()
     expect(terminal.textContent).toContain('build · shell')
-    const sideBtn = control(container, '侧面板')
-    expect(sideBtn.getAttribute('aria-pressed')).toBe('true')
     await click(sideBtn)
     expect(sideBtn.getAttribute('aria-pressed')).toBe('false')
     await click(control(container, '资料'))

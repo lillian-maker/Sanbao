@@ -33,6 +33,11 @@ const control = (container: HTMLElement, label: string) => {
   return button!
 }
 const click = async (node: HTMLElement) => { await act(async () => { node.click() }) }
+// B2 (ADR-0491 D8): the rail starts closed — the 侧聊 roster lives inside it.
+const openRail = async (container: HTMLElement) => {
+  if (container.querySelector('.artifact-rail')) return
+  await click(control(container, '侧面板'))
+}
 const fetcher = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
   const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url
   if (url.endsWith('/.sage/side-chats') && typeof init?.body === 'string') {
@@ -97,6 +102,7 @@ describe('the session side-chat roster and actions (ADR-0316 / ADR-0428)', () =>
       sideChats: SIDE_CHATS,
     })
     const container = await mount(async () => read)
+    await openRail(container)
     const section = container.querySelector('[aria-label="侧聊"]')
     expect(section).not.toBeNull()
     expect(section?.textContent).toContain('侧聊（1）')
@@ -131,6 +137,7 @@ describe('the session side-chat roster and actions (ADR-0316 / ADR-0428)', () =>
       sideChats: { state: 'unavailable', code: 'side-chat-unavailable', items: [] },
     })
     const first = await mount(async () => unavailable)
+    await openRail(first)
     expect(first.querySelector('[aria-label="侧聊"]')?.textContent)
       .toContain('侧聊读取不可用（side-chat-unavailable）——不据此断言无侧聊。')
     const empty = classifyDesktopState({
@@ -138,9 +145,11 @@ describe('the session side-chat roster and actions (ADR-0316 / ADR-0428)', () =>
       sideChats: { state: 'read', code: null, items: [] },
     })
     const second = await mount(async () => empty)
+    await openRail(second)
     expect(second.querySelector('[aria-label="侧聊"]')?.textContent).toContain('当前没有侧聊。')
     const malformed = classifyDesktopState({ ...desktopSessionPayload(), sideChats: { state: 'read', code: null, items: [{ sideChatId: '' }] } })
     const third = await mount(async () => malformed)
+    await openRail(third)
     expect(third.querySelector('[aria-label="侧聊"]')).toBeNull()
   })
 })

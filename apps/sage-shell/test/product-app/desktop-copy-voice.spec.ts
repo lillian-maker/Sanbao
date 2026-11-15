@@ -20,9 +20,8 @@ const PENDING_CEILING: Readonly<Record<string, number>> = {
   'session-rail-sections.tsx': 10,
   'observed-pages.tsx': 8,
   'desktop-composer.tsx': 8,
-  // These 5 move to session-message-items.tsx in an uncommitted change elsewhere; the view's
-  // own sites are done. Remove this row when that change lands.
-  'session-view.tsx': 5,
+  // session-view.tsx reached 0 on 2026-11-16 (B2): its sites moved to explainRefusal or
+  // data-reason, so the row is gone and the file is back under the default ceiling of 0.
   'page.tsx': 5,
   'session-message-items.tsx': 5,
   'notification-center-page.tsx': 3,

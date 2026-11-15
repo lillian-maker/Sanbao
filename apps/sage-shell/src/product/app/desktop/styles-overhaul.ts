@@ -703,7 +703,11 @@ export const SAGE_DESKTOP_OVERHAUL_CSS: string = `
 
 /* A1+A2 会话过程装配：工具结果按回合分组（会话尾卡默认折叠的 disclosure，组内按工具类
    扁平分段），右栏「进度」轨迹视图为同节点集的全展开。行沿用 .tool-result-row 发丝线分隔。 */
-.sage-desktop .tool-results-section details.process-turn { border: 1px solid var(--sage-border-tertiary); border-radius: 10px; background: var(--sage-raised); }
+.sage-desktop .tool-results-section details.process-turn, .sage-desktop details.process-turn.process-turn-inline { border: 1px solid var(--sage-border-tertiary); border-radius: 10px; background: var(--sage-raised); }
+/* B2 (ADR-0491 D8): the settled turn's process disclosure sits inside the reply it belongs
+   to; the tail keeps the same card chrome for turns whose replies are not on screen. */
+.sage-desktop .assistant-message details.process-turn.process-turn-inline { margin-top: 10px; }
+.sage-desktop .rail-attention-dot { display: inline-block; width: 7px; height: 7px; margin-left: 6px; border-radius: 50%; background: var(--sage-brand); vertical-align: 1px; }
 .sage-desktop .process-turn-summary { display: flex; align-items: center; gap: 8px; padding: 10px 14px; font-size: 13px; font-weight: 600; color: var(--sage-ink); cursor: pointer; }
 .sage-desktop .process-turn-summary:hover { color: var(--sage-ink); }
 .sage-desktop .process-turn-body { padding: 0 14px 12px; display: flex; flex-direction: column; gap: 12px; }
