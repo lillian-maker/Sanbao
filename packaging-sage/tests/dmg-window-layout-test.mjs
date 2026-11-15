@@ -25,8 +25,8 @@ import { DMG_WINDOW_BACKGROUND_FILL, backgroundSvg } from '../scripts/render-dmg
  * the picture and both icons in place. A changed digest therefore means "what Finder was shown
  * to accept" is no longer what ships: re-run the Finder check before updating it.
  */
-const GOLDEN_VOLUME = 'Sage 0.1.6 Internal'
-const GOLDEN_STORE_SHA256 = 'bb1b1661b462cc18bb702fce01004c2b9e451a35c2f3e35d622d41bd9e2f4576'
+const GOLDEN_VOLUME = 'Sage 0.1.7 Internal'
+const GOLDEN_STORE_SHA256 = 'b74fff9eb32ea91d2855aeef748407eb8e336d0ee710ecf20e67ea74c2c5299f'
 const GOLDEN_PICTURE_SHA256 = '1a7d59a3cb4ccddcb7a5079bf0fe77d6dbda3dad5f2edcd36ff8629e59d64506'
 
 const packagingRoot = fileURLToPath(new URL('../', import.meta.url))
@@ -45,7 +45,7 @@ try {
   for (const code of ['bwsp', 'icvl', 'icvp', 'vSrn', 'Iloc']) assert.ok(store.includes(Buffer.from(code, 'ascii')), `record ${code}`)
 
   // Fact 2: the alias names the volume, so each volume name has its own store.
-  const other = buildDmgWindowStore({ volumeName: 'Sage 0.1.7 Internal' })
+  const other = buildDmgWindowStore({ volumeName: 'Sage 0.1.6 Internal' })
   assert.equal(other.length, store.length)
   assert.equal(other.equals(store), false)
   const alias = encodeBackgroundAlias(GOLDEN_VOLUME, '.background', DMG_WINDOW_LAYOUT.background)
@@ -108,7 +108,7 @@ try {
   assert.deepEqual(entries.map((entry) => [entry.path, entry.type, entry.mode]), [['.DS_Store', 'file', '644'], ['.background', 'directory', '755']])
   assert.equal(entries[0].sha256, GOLDEN_STORE_SHA256)
   assert.throws(() => writeDmgWindowLayout({ payload, volumeName: GOLDEN_VOLUME }), /EEXIST/u, 'never overwrites an existing layout')
-  assert.throws(() => inspectDmgWindowLayout(payload, 'Sage 0.1.7 Internal'), /computed for this volume name/u)
+  assert.throws(() => inspectDmgWindowLayout(payload, 'Sage 0.1.6 Internal'), /computed for this volume name/u)
   writeFileSync(join(payload, '.background', 'second.png'), 'x')
   assert.throws(() => inspectDmgWindowLayout(payload, GOLDEN_VOLUME), /must contain exactly/u)
 
