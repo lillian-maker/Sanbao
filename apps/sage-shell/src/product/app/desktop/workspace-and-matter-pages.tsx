@@ -2,9 +2,9 @@ import { MatterAdminActions } from './matter-admin-actions-view.js'
 import { WorkspaceRemoveConfirm, WorkspaceRenameEditor } from './workspace-row-editors.js'
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { adoptDesktopWorkspace } from './adopt.js'
-import { postDesktopMatterLink } from './client.js'
+import { postDesktopMatterLink, type DesktopMatterListItem } from './client.js'
 import { EditDraftsSection } from './edit-drafts-view.js'
-import { Icon, type DesktopIconName } from './icons.js'
+import { Icon } from './icons.js'
 import { batchDesktopMatters, restoreDesktopMatter, type MatterAdminActionResult } from './matter-admin-actions.js'
 import { selectDesktopMatter } from './matter-selection.js'
 import { NewMatterPanel } from './new-matter.js'
@@ -12,6 +12,7 @@ import { describeControlRefusal } from './session-controls.js'
 import { explainDesktopTurnFailure } from './session-view.js'
 import type { DesktopReadState } from './session-controller.js'
 import { mutateDesktopWorkspace } from './workspace-mutations.js'
+import { workspaceGlyph, workspaceTone } from './workspace-appearance.js'
 import { WorkspaceRulesSection } from './workspace-rules-section.js'
 import { describeRosterUnavailable, explainRefusal } from './reason-copy.js'
 import { StatePanel } from './state-panel.js'
@@ -27,9 +28,8 @@ import { StatePanel } from './state-panel.js'
 const CREATE_ICON_OPTIONS = ['方格', '闪电', '星标'] as const
 const CREATE_COLOR_OPTIONS = ['绿', '蓝', '橙'] as const
 // ADR-0491 D5: the saved icon and colour are drawn on the workspace row. Until 2026-11-15 the
-// form saved them and nothing in the product showed them.
-const WORKSPACE_ICON: Record<string, DesktopIconName> = { 方格: 'grid', 闪电: 'bolt', 星标: 'star' }
-const WORKSPACE_TONE: Record<string, 'success' | 'brand' | 'warning'> = { 绿: 'success', 蓝: 'brand', 橙: 'warning' }
+// form saved them and nothing in the product showed them. The label→glyph/tone maps live in
+// workspace-appearance.ts so the sidebar tree draws the same marks.
 
 // ADR-0316 (R16/O04): the matter roster and the administration read-backs. Every write (archive/
 // restore/batch/rename; groups' create/rename/remove/membership) rides a direct-provider-bypass
@@ -61,6 +61,9 @@ export function MatterSection({ state, currentMatterRef, refresh, prefillWorkspa
   const [batchGround, setBatchGround] = useState<'completed' | 'stopped'>('completed')
   const [batchBusy, setBatchBusy] = useState(false)
   const [batchNote, setBatchNote] = useState('')
+  // ADR-0491 D5 follow-up: unlinked matters pick their workspace inline on the row; the pick
+  // is per-matter UI state only — the write still goes through linkAndSelect.
+  const [rowWorkspacePicks, setRowWorkspacePicks] = useState<Record<string, string>>({})
   // P1 follow-up: when exactly one candidate exists, both link selects prefill themselves —
   // the user confirms with one click instead of picking from two dropdowns. The explicit
   // `prefillWorkspaceId` prop (adopt outcome, home chip) always wins, and a just-created
@@ -171,6 +174,57 @@ export function MatterSection({ state, currentMatterRef, refresh, prefillWorkspa
     if (!canLink) return
     void linkAndSelect(linkMatterRef, linkWorkspaceRef)
   }
+  // ADR-0491 D5 follow-up (2026-11-16): 关联是事项的属性，开始动作长在事项行上。行内只暴露
+  // 意图（设为当前 / 设为默认并开始 / 关联并开始 / 开始）；三步写路径仍是
+  // link→set-default→select，由 linkAndSelect 一个函数承载。解除关联、清除默认与改绑收进
+  // 折叠的「工作区关联管理」，不再与主路径抢视觉权重。
+  const matterStartAction = (item: DesktopMatterListItem): ReactNode => {
+    const matterRef = item.matterRef
+    if (item.lifecycle !== 'active' || matterRef === null || matterRef === '' || matterRef.trim() !== matterRef) return null
+    if (activeContext?.state === 'active' && activeContext.matterId === matterRef) {
+      return <button type="button" className="text-button" disabled aria-label={`当前事项 ${item.title}`}>当前事项</button>
+    }
+    const generation = activeContext !== undefined && activeContext.state !== 'unavailable' ? activeContext.contextGeneration : null
+    const busy = selectingMatter !== null || linkBusy
+    const linksRead = matterLinks?.state === 'read'
+    const rowLinks = linksRead ? matterLinks.links.filter(link => link.matterRef === matterRef) : []
+    const rowLink = rowLinks.find(link => link.isDefault) ?? rowLinks[0]
+    const canAct = generation !== null && !busy
+    // 未关联且工作区不止一个：行内先选工作区再开始；其余情形一个按钮表达意图。
+    if (linksRead && rowLink === undefined && workspaces?.state === 'read' && workspaces.entries.length > 1) {
+      const picked = rowWorkspacePicks[matterRef] ?? ''
+      const pickValid = workspaceCandidates.some(entry => entry.workspaceId === picked)
+      return <>
+        <select className="matter-row-ws-pick" aria-label={`为 ${item.title} 选择工作区`} value={picked}
+          disabled={!canAct}
+          onChange={event => setRowWorkspacePicks(current => ({ ...current, [matterRef]: event.currentTarget.value }))}>
+          <option value="">选择工作区</option>
+          {workspaceCandidates.map(entry => <option key={entry.workspaceId} value={entry.workspaceId}>{entry.title}</option>)}
+        </select>
+        <button type="button" className="text-button" disabled={!canAct || !pickValid} aria-label={`开始 ${item.title}`}
+          onClick={() => {
+            if (!pickValid) return
+            void linkAndSelect(matterRef, picked).then((ok) => {
+              if (ok) setRowWorkspacePicks(current => { const next = { ...current }; delete next[matterRef]; return next })
+            })
+          }}>开始</button>
+      </>
+    }
+    let label = '选择事项'
+    let onClick: (() => void) | undefined
+    let disabled = true
+    let hint: string | undefined
+    if (generation !== null && !busy && linksRead) {
+      if (rowLink?.isDefault === true) { label = '设为当前'; onClick = () => selectMatter(matterRef, generation); disabled = false }
+      else if (rowLink !== undefined) { label = '设为默认并开始'; onClick = () => { void linkAndSelect(matterRef, rowLink.workspaceRef) }; disabled = false }
+      else if (workspaces?.state === 'read' && workspaces.entries.length === 1) {
+        label = '关联并开始'; onClick = () => { void linkAndSelect(matterRef, workspaces.entries[0]!.workspaceId) }; disabled = false
+      } else if (workspaces?.state === 'read' && workspaces.entries.length === 0) { label = '关联并开始'; hint = '先到上方接入一个工作区' }
+      else { label = '关联并开始' }
+    }
+    return <button type="button" className="text-button" disabled={disabled} {...(hint === undefined ? {} : { title: hint })}
+      aria-label={`${label} ${item.title}`} onClick={onClick}>{label}</button>
+  }
   return <section className="matter-section" aria-label="事项">
     <h2>事项</h2>
     {matterLinks !== undefined && matterLinks.state !== 'read'
@@ -210,25 +264,20 @@ export function MatterSection({ state, currentMatterRef, refresh, prefillWorkspa
             <strong>{item.title}</strong>
             <span className="control-item-badge">{item.partition === 'action' ? '待我处理' : item.partition === 'in-progress' ? '进行中' : '验收'}</span>
             {item.lifecycle === 'archived' ? <span className="control-item-badge">已归档</span> : null}
+            {item.workspaceTitle !== null && item.workspaceTitle !== ''
+              ? <small className="matter-row-workspace">{`工作区 ${item.workspaceTitle}`}</small>
+              : null}
             {item.triggers.length > 0
               ? <small>{`触发：${item.triggers.map(trigger => MATTER_TRIGGER_LABEL[trigger.kind] + (trigger.count === null ? '' : `×${String(trigger.count)}`)).join(' · ')}`}</small>
               : null}
-            {item.lifecycle === 'active' && item.matterRef !== null && item.matterRef.trim() === item.matterRef && item.matterRef !== ''
-              ? <button type="button" className="text-button"
-                aria-label={`${activeContext?.state === 'active' && activeContext.matterId === item.matterRef ? '当前事项' : '选择事项'} ${item.title}`}
-                disabled={activeContext === undefined || activeContext.state === 'unavailable'
-                  || (activeContext.state === 'active' && activeContext.matterId === item.matterRef)
-                  || (matterLinks?.state !== 'read'
-                    || !matterLinks.links.some((link) => link.matterRef === item.matterRef && link.isDefault))
-                  || selectingMatter !== null || linkBusy}
-                onClick={() => {
-                  const generation = activeContext?.contextGeneration
-                  if (generation !== null && generation !== undefined) selectMatter(item.matterRef!, generation)
-                }}>{activeContext?.state === 'active' && activeContext.matterId === item.matterRef ? '当前事项' : '选择事项'}</button>
-              : null}
+            {matterStartAction(item)}
           </li>)}</ul>}
         {selectionNote !== '' ? <p className="workspace-note" role="status">{selectionNote}</p> : null}
-        {(activeContext?.state === 'inactive' || (activeContext?.state === 'active' && linkCandidates.length > 0)) ? <div className="matter-admin-actions" aria-label="事项关联与选择">
+        {linkNote !== '' ? <p className="workspace-note" role="status">{linkNote}</p> : null}
+        {(activeContext?.state === 'inactive' || (activeContext?.state === 'active' && linkCandidates.length > 0))
+          ? <details className="matter-admin-details">
+            <summary>工作区关联管理</summary>
+            <div className="matter-admin-actions" aria-label="事项关联与选择">
           <label className="workspace-create-field">事项
             <select aria-label="关联事项" value={linkMatterRef} disabled={linkBusy || selectingMatter !== null}
               onChange={event => setLinkMatterRef(event.currentTarget.value)}>
@@ -267,11 +316,11 @@ export function MatterSection({ state, currentMatterRef, refresh, prefillWorkspa
                 else setLinkNote(explainRefusal('清除默认工作区未完成', res.code))
               })
             }}>清除默认</button>
-          {workspaces?.state !== 'read' || matterLinks?.state !== 'read'
-            ? <p className="workspace-note" role="status">工作区或关联暂时读不出来，现在不能设置默认工作区。</p>
-            : null}
-          {linkNote !== '' ? <p className="workspace-note" role="status">{linkNote}</p> : null}
-        </div> : null}
+            {workspaces?.state !== 'read' || matterLinks?.state !== 'read'
+              ? <p className="workspace-note" role="status">工作区或关联暂时读不出来，现在不能设置默认工作区。</p>
+              : null}
+            </div>
+          </details> : null}
       </div>)}
     {newMatterOpen
       ? <NewMatterPanel
@@ -536,8 +585,8 @@ export function WorkspacePage({ state, retry, refreshNow, navigate, initialPrefi
               : {})}>
             <span className="workspace-entry-mark" aria-hidden="true"
               {...(entry.icon === undefined ? {} : { 'data-icon': entry.icon })}
-              {...(WORKSPACE_TONE[entry.color ?? ''] === undefined ? {} : { 'data-tone': WORKSPACE_TONE[entry.color ?? ''] })}>
-              <Icon name={WORKSPACE_ICON[entry.icon ?? ''] ?? 'folder'} size={15} /></span>
+              {...(workspaceTone(entry.color) === undefined ? {} : { 'data-tone': workspaceTone(entry.color) })}>
+              <Icon name={workspaceGlyph(entry.icon)} size={15} /></span>
             <strong title={entry.path}>{entry.title}</strong>
             <small>{[`会话数 ${entry.sessionCount}`, entry.description ?? ''].filter((part) => part !== '').join(' · ')}</small>
             {idx > 0

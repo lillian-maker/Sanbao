@@ -430,7 +430,8 @@ export function DesktopPage({
   const prefVals = preferencesSnapshot.read.kind === 'read' ? preferencesSnapshot.read.value.requested : undefined
   // Frame 03 workspace tree: same matterList projection the roster pages read — one source.
   const sidebarGroups = state.kind === 'read' && state.matterList?.state === 'read'
-    ? sidebarMatterGroups(state.matterList.items) : undefined
+    ? sidebarMatterGroups(state.matterList.items,
+        state.workspaces?.state === 'read' ? state.workspaces.entries : undefined) : undefined
   const sidebarOpenMatter = state.kind === 'read' && state.matterList?.state === 'read' && state.activeContext?.contextGeneration != null
     ? (matterRef: string) => openMatterFromRoster(matterRef) : undefined
   const homeGuideVisible = taskSurface && (session === undefined || composing)

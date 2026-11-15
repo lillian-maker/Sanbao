@@ -88,7 +88,9 @@ describe('the workspace matter section (ADR-0316 R16/O04; L1-A.2 ADR-0320)', () 
     expect(matter?.value).toBe('matter:one')
     expect(workspace?.value).toBe('workspace:one')
     expect(control(container, '关联并选择事项').disabled).toBe(false)
-    expect(control(container, '选择事项 走查事项').disabled).toBe(true)
+    // ADR-0491 D5 follow-up: the row carries the intent directly — unlinked matter + one
+    // workspace = 关联并开始, enabled; the three-step form stays available in 关联管理.
+    expect(control(container, '关联并开始 走查事项').disabled).toBe(false)
     await act(async () => {
       Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')!.set!.call(matter, 'matter:one')
       matter!.dispatchEvent(new Event('change', { bubbles: true }))
@@ -97,6 +99,41 @@ describe('the workspace matter section (ADR-0316 R16/O04; L1-A.2 ADR-0320)', () 
     })
     expect(fetcher).not.toHaveBeenCalled()
     await click(control(container, '关联并选择事项'))
+    expect(fetcher.mock.calls.map(([url]) => url)).toEqual([
+      '/.sage/matter/link', '/.sage/matter/link', '/.sage/context/select',
+    ])
+    expect(fetcher.mock.calls.map(([, init]) => JSON.parse(String(init?.body)))).toEqual([
+      { action: 'link', matterRef: 'matter:one', workspaceRef: 'workspace:one' },
+      { action: 'set-default', matterRef: 'matter:one', workspaceRef: 'workspace:one' },
+      { matterId: 'matter:one', expectedContextGeneration: 4 },
+    ])
+    expect(read).toHaveBeenCalledTimes(2)
+    expect(control(container, '当前事项 走查事项').disabled).toBe(true)
+  })
+
+  it('runs the same link→set-default→select sequence from the matter row fast path', async () => {
+    const payload = desktopSessionPayload()
+    const initial = classifyDesktopState({
+      ...payload, ...MATTER_PAYLOAD, matter: null, matterLinks: { state: 'read', links: [], trail: [] },
+      activeContext: { state: 'inactive', contextGeneration: 4 },
+      sessionChannel: { ...payload.sessionChannel, state: 'no-session', sessionId: null, transcript: [], lastTurnEnd: null },
+    })
+    const selected = classifyDesktopState({ ...payload, ...MATTER_PAYLOAD, matter: null })
+    const read = vi.fn<() => Promise<DesktopRead>>().mockResolvedValueOnce(initial).mockResolvedValue(selected)
+    const link = { matterRef: 'matter:one', workspaceRef: 'workspace:one', workspacePath: '/controlled/workspace', linkedAt: '2026-10-14T00:00:00Z' }
+    const fetcher = vi.fn(async (url: string, init?: RequestInit) => {
+      const action = JSON.parse(String(init?.body)) as { action?: string }
+      if (url === '/.sage/matter/link') return Response.json({
+        state: 'read', links: [{ ...link, isDefault: action.action === 'set-default' }], trail: [],
+      })
+      return Response.json({ state: 'selected', context: {
+        state: 'active', contextGeneration: 5, matterId: 'matter:one', revisionId: 'revision:one', workspaceRef: 'workspace:one', frameGeneration: 5,
+      } })
+    })
+    vi.stubGlobal('fetch', fetcher)
+    const container = await mount(read)
+    await click(control(container, '工作区'))
+    await click(control(container, '关联并开始 走查事项'))
     expect(fetcher.mock.calls.map(([url]) => url)).toEqual([
       '/.sage/matter/link', '/.sage/matter/link', '/.sage/context/select',
     ])
@@ -166,7 +203,9 @@ describe('the workspace matter section (ADR-0316 R16/O04; L1-A.2 ADR-0320)', () 
     expect(container.textContent).toContain('默认工作区未设置：')
     expect(recentRefusals().some((item) => item.code === 'matter-link-access-denied')).toBe(true) // B3: the code lives in diagnostics, not in page copy
     expect(read).toHaveBeenCalledTimes(1)
-    expect(control(container, '选择事项 走查事项').disabled).toBe(true)
+    // The refused default-set leaves the matter unlinked, so the row keeps offering the
+    // combined 关联并开始 as the retry affordance.
+    expect(control(container, '关联并开始 走查事项').disabled).toBe(false)
   })
 
   it('selects an active roster matter using only its id and the observed context generation', async () => {
@@ -183,10 +222,10 @@ describe('the workspace matter section (ADR-0316 R16/O04; L1-A.2 ADR-0320)', () 
     vi.stubGlobal('fetch', fetcher)
     const container = await mount(read)
     await click(control(container, '工作区'))
-    expect(control(container, '选择事项 走查事项').disabled).toBe(false)
-    expect(container.querySelector('button[aria-label="选择事项 已归档事项"]')).toBeNull()
+    expect(control(container, '设为当前 走查事项').disabled).toBe(false)
+    expect(container.querySelector('button[aria-label="设为当前 已归档事项"]')).toBeNull()
     expect(fetcher).not.toHaveBeenCalled()
-    await click(control(container, '选择事项 走查事项'))
+    await click(control(container, '设为当前 走查事项'))
     expect(fetcher).toHaveBeenCalledTimes(1)
     expect(fetcher.mock.calls[0]?.[0]).toBe('/.sage/context/select')
     expect(JSON.parse(String(fetcher.mock.calls[0]?.[1]?.body))).toEqual({ matterId: 'matter:one', expectedContextGeneration: 4 })
@@ -205,7 +244,7 @@ describe('the workspace matter section (ADR-0316 R16/O04; L1-A.2 ADR-0320)', () 
     const read = vi.fn(async () => initial)
     const container = await mount(read)
     await click(control(container, '工作区'))
-    await click(control(container, '选择事项 走查事项'))
+    await click(control(container, '设为当前 走查事项'))
     expect(container.textContent).not.toContain('active-context-stale')
     expect(recentRefusals().some((item) => item.code === 'active-context-stale')).toBe(true) // B3: the code lives in diagnostics, not in page copy
     expect(read).toHaveBeenCalledTimes(1)
@@ -552,14 +591,14 @@ describe('the matter send-candidate boundary (P0-1/P0-2 negative cases)', () => 
     vi.stubGlobal('fetch', fetcher)
     const container = await mount(read)
     await click(control(container, '工作区'))
-    await click(control(container, '选择事项 走查事项'))
+    await click(control(container, '设为当前 走查事项'))
     expect(fetcher).toHaveBeenCalledTimes(1)
     expect(fetcher.mock.calls[0]?.[0]).toBe('/.sage/context/select')
     expect(JSON.parse(String(fetcher.mock.calls[0]?.[1]?.body))).toEqual({ matterId: 'matter:one', expectedContextGeneration: 4 })
     expect(container.textContent).toContain('事项选择未完成：')
     expect(recentRefusals().some((item) => item.code === 'active-context-unavailable')).toBe(true) // B3: the code lives in diagnostics, not in page copy
     expect(read).toHaveBeenCalledTimes(1)
-    expect(control(container, '选择事项 走查事项').disabled).toBe(false)
+    expect(control(container, '设为当前 走查事项').disabled).toBe(false)
     expect(container.querySelector('button[aria-label="当前事项 走查事项"]')).toBeNull()
     expect(container.querySelector('[aria-label="事项关联与选择"]')).not.toBeNull()
   })

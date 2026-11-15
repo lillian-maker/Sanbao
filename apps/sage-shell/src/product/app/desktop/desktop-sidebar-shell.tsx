@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react'
-import type { DesktopBootstrapRead, DesktopMatterListItem } from './client.js'
+import type { DesktopBootstrapRead, DesktopMatterListItem, DesktopWorkspaceEntry } from './client.js'
 import type { MatterAdminActionResult } from './matter-admin-actions.js'
 import { formatRelativeTime } from './relative-time.js'
 import type { WorkspaceMutationRequest } from '../../../appservice/contracts.js'
@@ -9,6 +9,7 @@ import { DEVICE_PREFERENCE_OPTIONS, DEVICE_PREFERENCE_OPTION_LABELS, type Device
 import { Icon, SageBrandLogo, SageBrandMark, type DesktopIconName } from './icons.js'
 import type { DesktopReadState } from './session-controller.js'
 import { explainRefusal } from './reason-copy.js'
+import { workspaceGlyph, workspaceTone } from './workspace-appearance.js'
 
 // ADR-0491 D4 (supersedes ADR-0438 D8): the sidebar is grouped by what the user is doing, not by
 // frame order. 搜索 stays directly under 新任务; 「工作」 is the task lifecycle (in progress →
@@ -105,6 +106,11 @@ export interface SidebarMatterGroup {
   readonly key: string
   readonly label: string
   readonly items: readonly DesktopMatterListItem[]
+  /** ADR-0491 D5 follow-up: the workspace's saved display facts, looked up from the
+   *  workspace-follow projection; absent when the workspace read is unavailable or the
+   *  group is the 未关联工作区 bucket — the row then keeps the plain folder glyph. */
+  readonly icon?: string
+  readonly color?: string
 }
 /** Figma 备注帧 25 任务行交互的真实写路径：rename/archive 走 matter-admin 单条动作，
  *  pin/unpin/mark-read/mark-unread 走同一路由的 batch 动词（单目标），move 走 matter/link
@@ -116,7 +122,10 @@ export type SidebarMatterAction =
   | { readonly op: 'pin' | 'unpin' | 'mark-read' | 'mark-unread', readonly matterRef: string }
   | { readonly op: 'move', readonly matterRef: string, readonly workspaceRef: string | null, readonly fromWorkspaceRef: string | null }
 const TREE_GROUP_VISIBLE = 3
-export function sidebarMatterGroups(items: readonly DesktopMatterListItem[]): readonly SidebarMatterGroup[] {
+export function sidebarMatterGroups(
+  items: readonly DesktopMatterListItem[],
+  workspaces?: readonly Pick<DesktopWorkspaceEntry, 'workspaceId' | 'icon' | 'color'>[],
+): readonly SidebarMatterGroup[] {
   const groups = new Map<string, { label: string; items: DesktopMatterListItem[] }>()
   for (const item of items) {
     if (item.lifecycle !== 'active') continue
@@ -126,7 +135,15 @@ export function sidebarMatterGroups(items: readonly DesktopMatterListItem[]): re
     group.items.push(item)
     groups.set(key, group)
   }
-  return [...groups.entries()].map(([key, group]) => ({ key, label: group.label, items: group.items }))
+  const meta = new Map((workspaces ?? []).map(entry => [entry.workspaceId, entry]))
+  return [...groups.entries()].map(([key, group]) => {
+    const entry = key === '__unassigned__' ? undefined : meta.get(key)
+    return {
+      key, label: group.label, items: group.items,
+      ...(entry?.icon === undefined ? {} : { icon: entry.icon }),
+      ...(entry?.color === undefined ? {} : { color: entry.color }),
+    }
+  })
 }
 
 // T03: the home card shows the real bound workspace only when the read itself proves every step:
@@ -560,7 +577,9 @@ export function Sidebar({ page, navigate, account, preferences, workspaceTitle, 
                         if (next.has(group.key)) next.delete(group.key); else next.add(group.key)
                         return next
                       })
-                    }}><Icon name="folder" size={15} /><span>{group.label}</span></button>
+                    }}><span className="sidebar-tree-ws-glyph" aria-hidden="true"
+                      {...(group.icon === undefined ? {} : { 'data-icon': group.icon })}
+                      {...(workspaceTone(group.color) === undefined ? {} : { 'data-tone': workspaceTone(group.color) })}><Icon name={workspaceGlyph(group.icon)} size={15} /></span><span>{group.label}</span></button>
                   {workspaceMutable
                     ? <button type="button" className="icon-button sidebar-tree-workspace-menu-btn" aria-label={`工作区 ${group.label} 操作`}
                       aria-haspopup="menu" aria-expanded={wsMenu === group.key}

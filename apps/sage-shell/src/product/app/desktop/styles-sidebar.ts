@@ -7,6 +7,10 @@ export const SAGE_DESKTOP_SIDEBAR_CSS: string = `
 .sage-desktop .sidebar-tree-workspace-row { display: flex; align-items: center; gap: 2px; position: relative; margin-bottom: 2px; }
 .sage-desktop .sidebar-tree-workspace { min-height: 30px; flex: 1; min-width: 0; padding: 0 10px; display: flex; align-items: center; gap: 8px; border-radius: 6px; text-align: left; font-size: 13px; font-weight: 500; color: var(--sage-ink); }
 .sage-desktop .sidebar-tree-workspace svg { color: var(--sage-muted); flex-shrink: 0; }
+.sage-desktop .sidebar-tree-ws-glyph { display: inline-flex; flex-shrink: 0; }
+.sage-desktop .sidebar-tree-ws-glyph[data-tone="success"] svg { color: var(--sage-success); }
+.sage-desktop .sidebar-tree-ws-glyph[data-tone="brand"] svg { color: var(--sage-brand); }
+.sage-desktop .sidebar-tree-ws-glyph[data-tone="warning"] svg { color: var(--sage-warning); }
 .sage-desktop .sidebar-tree-workspace:hover:not(:disabled) { background: var(--sage-bubble); }
 .sage-desktop .sidebar-tree-workspace > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sage-desktop .sidebar-tree-workspace-menu-btn:hover { background: var(--sage-bubble); color: var(--sage-ink); }

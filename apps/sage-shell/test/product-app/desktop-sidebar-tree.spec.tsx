@@ -36,11 +36,11 @@ const matterList = (items: readonly unknown[]): DesktopMatterList => ({
   counts: { action: 0, inProgress: items.length, acceptance: 0 },
 })
 
-async function mount(list?: DesktopMatterList) {
+async function mount(list?: DesktopMatterList, workspaces?: unknown) {
   const container = document.createElement('div')
   document.body.append(container)
   const root = createRoot(container)
-  const payload = { ...desktopSessionPayload(), matter: null }
+  const payload = { ...desktopSessionPayload(), matter: null, ...(workspaces === undefined ? {} : { workspaces }) }
   const readState = async (): Promise<DesktopRead> => classifyDesktopState({
     ...payload,
     ...(list === undefined ? {} : { matterList: list }),
@@ -71,6 +71,18 @@ describe('sidebarMatterGroups', () => {
     expect(groups[0]?.items.map(entry => entry.itemId)).toEqual(['matter:a'])
     expect(groups[2]?.items.map(entry => entry.itemId)).toEqual(['matter:c'])
   })
+
+  it('attaches the saved icon and colour from the workspace projection', () => {
+    const groups = sidebarMatterGroups([
+      item('a'), item('c', { workspaceRef: null, workspaceTitle: null }),
+    ] as never, [
+      { workspaceId: 'workspace:one', icon: '星标', color: '橙' },
+    ])
+    expect(groups[0]?.icon).toBe('星标')
+    expect(groups[0]?.color).toBe('橙')
+    expect(groups[1]?.icon).toBeUndefined()
+    expect(groups[1]?.color).toBeUndefined()
+  })
 })
 
 describe('sidebar workspace tree', () => {
@@ -82,6 +94,24 @@ describe('sidebar workspace tree', () => {
     expect(tree?.querySelectorAll('.sidebar-tree-matter')).toHaveLength(2)
     expect(button(container, '工作区 工作区一')).not.toBeNull()
     expect(button(container, '事项 a')).not.toBeNull()
+  })
+
+  it('draws the saved workspace icon and colour on the group row only', async () => {
+    const base = desktopSessionPayload().workspaces
+    const workspaces = {
+      ...base,
+      entries: base.entries.map(entry => entry.workspaceId === 'workspace:one' ? { ...entry, icon: '星标', color: '橙' } : entry),
+    }
+    const container = await mount(matterList([
+      item('a'), item('c', { workspaceRef: null, workspaceTitle: null }),
+    ]), workspaces)
+    const glyphs = [...(sidebar(container)?.querySelectorAll('.sidebar-tree-ws-glyph') ?? [])]
+    expect(glyphs).toHaveLength(2)
+    expect(glyphs[0]?.getAttribute('data-icon')).toBe('星标')
+    expect(glyphs[0]?.getAttribute('data-tone')).toBe('warning')
+    expect(glyphs[0]?.querySelector('svg')).not.toBeNull()
+    expect(glyphs[1]?.getAttribute('data-icon')).toBeNull()
+    expect(glyphs[1]?.getAttribute('data-tone')).toBeNull()
   })
 
   it('collapses groups past three matters behind 展开显示 · 另 N 个', async () => {
