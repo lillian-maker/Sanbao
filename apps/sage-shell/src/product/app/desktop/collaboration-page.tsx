@@ -34,6 +34,7 @@ import {
   type DesktopCollaborationWorkItem,
   type DesktopReadoutCollaboration,
 } from './client.js'
+import { explainRefusal } from './reason-copy.js'
 
 const DISCUSSION_STATUS_LABEL: Record<'open' | 'waiting' | 'resolved', string> = {
   open: '开放',
@@ -133,7 +134,7 @@ function collaborationBody(
   if (readout.state === 'unavailable') {
     // 具名不可用：不显示 0 行，也不显示「还没有项目」。它也不穿空态的虚线外衣——
     // 虚线卡片在视觉上读作「这里什么都没有」，而这里是「读不到」。
-    return <div className="collaboration-unavailable" role="alert"><p className="page-note">{`协作存储不可用（${readout.reason}）`}</p></div>
+    return <div className="collaboration-unavailable" role="alert"><p className="page-note">{explainRefusal('协作存储不可用', readout.reason)}</p></div>
   }
 
   if (view === 'detail' && selected !== null) {
@@ -277,7 +278,7 @@ function discussionBody(
     return <div className="collaboration-pending" role="status"><p className="page-note">协作数据尚未读取。</p></div>
   }
   if (readout.state === 'unavailable') {
-    return <div className="collaboration-unavailable" role="alert"><p className="page-note">{`协作存储不可用（${readout.reason}）`}</p></div>
+    return <div className="collaboration-unavailable" role="alert"><p className="page-note">{explainRefusal('协作存储不可用', readout.reason)}</p></div>
   }
   if (view === 'detail' && selected !== null) {
     const found = selected.kind === 'discussion'
@@ -327,7 +328,7 @@ function workItemBody(
     return <div className="collaboration-pending" role="status"><p className="page-note">协作数据尚未读取。</p></div>
   }
   if (readout.state === 'unavailable') {
-    return <div className="collaboration-unavailable" role="alert"><p className="page-note">{`协作存储不可用（${readout.reason}）`}</p></div>
+    return <div className="collaboration-unavailable" role="alert"><p className="page-note">{explainRefusal('协作存储不可用', readout.reason)}</p></div>
   }
   if (view === 'detail' && selected !== null) {
     const found = selected.kind === 'work-item'
@@ -369,7 +370,7 @@ function runsBody(read: RunHistoryRead | null, busy: boolean, onRead: () => void
     return <div className="empty-card"><p className="page-note" role="status">这个事项还没有建立会话；发出第一条输入后才有执行记录。</p></div>
   }
   if (read.kind === 'refused') {
-    return <div className="collaboration-unavailable" role="alert"><p className="page-note">{`执行记录不可用（${read.code}）`}</p></div>
+    return <div className="collaboration-unavailable" role="alert"><p className="page-note">{explainRefusal('执行记录不可用', read.code)}</p></div>
   }
   if (read.runs.length === 0) {
     return <div className="empty-card"><p className="page-note" role="status">这个会话还没有执行过的运行。</p></div>
@@ -396,10 +397,10 @@ function runDetailBody(read: RunDetailRead | null, runSeq: number, onBack: () =>
     return <div className="empty-card"><p className="page-note" role="status">这个事项还没有建立会话。</p></div>
   }
   if (read.kind === 'missing') {
-    return <div className="empty-card"><p className="page-note" role="status">{`找不到第 ${String(runSeq)} 次运行（${read.code}）。`}</p></div>
+    return <div className="empty-card"><p className="page-note" role="status" data-reason={read.code}>{`找不到第 ${String(runSeq)} 次运行。`}</p></div>
   }
   if (read.kind === 'refused') {
-    return <div className="collaboration-unavailable" role="alert"><p className="page-note">{`运行详情不可用（${read.code}）`}</p></div>
+    return <div className="collaboration-unavailable" role="alert"><p className="page-note">{explainRefusal('运行详情不可用', read.code)}</p></div>
   }
   const detail = read.detail
   return <section className="collaboration-detail" aria-label="运行详情">
@@ -453,21 +454,21 @@ export function CollaborationPage({ readoutCollaboration, onChanged, onCarryToSe
     setMoveNote('')
     void postDesktopCollaboration({ kind: 'project-move', projectId, status }).then((res) => {
       if (res.ok) { setMoveNote(`已更新项目状态为「${STATUS_LABEL[status]}」。`); onChanged?.() }
-      else setMoveNote(`项目状态更新被拒绝（${res.code ?? 'collaboration-store-unavailable'}）。`)
+      else setMoveNote(explainRefusal('项目状态更新被拒绝', res.code ?? 'collaboration-store-unavailable'))
     })
   }
   const moveIssue = (issueId: string, status: 'backlog' | 'active' | 'review' | 'done') => {
     setMoveNote('')
     void postDesktopCollaboration({ kind: 'issue-move', issueId, status }).then((res) => {
       if (res.ok) { setMoveNote(`已更新 Issue 状态为「${STATUS_LABEL[status]}」。`); onChanged?.() }
-      else setMoveNote(`Issue 状态更新被拒绝（${res.code ?? 'collaboration-store-unavailable'}）。`)
+      else setMoveNote(explainRefusal('Issue 状态更新被拒绝', res.code ?? 'collaboration-store-unavailable'))
     })
   }
   const moveDiscussion = (discussionId: string, status: 'open' | 'waiting' | 'resolved') => {
     setMoveNote('')
     void postDesktopCollaboration({ kind: 'discussion-move', discussionId, status }).then((res) => {
       if (res.ok) { setMoveNote(`已更新讨论状态为「${DISCUSSION_STATUS_LABEL[status]}」。`); onChanged?.() }
-      else setMoveNote(`讨论状态更新被拒绝（${res.code ?? 'collaboration-store-unavailable'}）。`)
+      else setMoveNote(explainRefusal('讨论状态更新被拒绝', res.code ?? 'collaboration-store-unavailable'))
     })
   }
 
@@ -651,7 +652,7 @@ export function CollaborationPage({ readoutCollaboration, onChanged, onCarryToSe
         <textarea aria-label="摘要" placeholder="摘要（可留空）" value={draftSummary} maxLength={2000}
           onChange={(event) => setDraftSummary(event.target.value)} />
         {submit.kind === 'refused'
-          ? <p className="page-note" role="status">{`提交被拒绝（${submit.code}）`}</p>
+          ? <p className="page-note" role="status">{explainRefusal('提交被拒绝', submit.code)}</p>
           : null}
         {submitBlocked !== null ? <p className="page-note" role="note">{submitBlocked}</p> : null}
         <button type="button" className="primary-button" aria-label="提交"

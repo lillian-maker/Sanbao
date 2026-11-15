@@ -1,5 +1,6 @@
 import { ShortcutsPane } from './settings-shortcuts.js'
 import { DiagnosticsExportSection } from './diagnostics-export-section.js'
+import { RecentRefusalsSection } from './recent-refusals-section.js'
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 
 import { Icon } from './icons.js'
@@ -387,13 +388,16 @@ const PANES: readonly { readonly pane: SettingsPane, readonly label: string, rea
   { pane: 'enterprise-offboarding', label: '办理离职', group: '企业管理' },
 ]
 
-const NAV_GROUPS: readonly SettingsNavGroup[] = ['个人', '集成', '编码', '企业管理', '其他']
+// ADR-0491 B4: 企业管理 has no organization backend yet, so it sits last and stays folded until
+// the user opens it, searches, or is already on one of its panes. The panes stay reachable.
+const NAV_GROUPS: readonly SettingsNavGroup[] = ['个人', '集成', '编码', '其他', '企业管理']
 
 /** R17-A (wave 1, QDR.P06): the settings surface — the observed navigation (返回应用 / 搜索设置 /
  *  the grouped entries) over the reproduced pages. The default pane stays 外观与显示 so every
  *  existing appearance acceptance (walkthrough / DMG-06 / specs) keeps its landing state. */
 export function DesktopSettingsView({ controller, credential, modelRoutes, leaves, account, settings, onBack, onNavigatePage, initialPane, diagnostics }: DesktopSettingsViewProps): ReactNode {
   const [pane, setPane] = useState<SettingsPane>('appearance')
+  const [enterpriseOpen, setEnterpriseOpen] = useState(false)
   // Deep-link: a caller (ModelSelector → 前往模型设置) may name the opening pane; ordinary
   // navigation keeps landing on 外观与显示 because it never passes the prop.
   useEffect(() => { if (initialPane !== undefined) setPane(initialPane) }, [initialPane])
@@ -425,15 +429,23 @@ export function DesktopSettingsView({ controller, credential, modelRoutes, leave
         : NAV_GROUPS.map((group) => {
           const items = visible.filter((entry) => entry.group === group)
           if (items.length === 0) return null
-          return <div className="settings-nav-group" key={group}>
-            <p className="settings-nav-group-label">{group}</p>
-            <ul>
+          const list = <ul>
               {items.map((entry) => <li key={entry.pane}>
                 <button type="button" className="text-button" aria-current={pane === entry.pane ? 'page' : undefined}
                   aria-label={`设置项 ${entry.label}`} onClick={() => setPane(entry.pane)}>{entry.label}</button>
               </li>)}
             </ul>
-          </div>
+          return group === '企业管理'
+            ? <details className="settings-nav-group settings-nav-fold" key={group}
+              open={enterpriseOpen || qTrim !== '' || pane.startsWith('enterprise-')}
+              onToggle={(event) => setEnterpriseOpen(event.currentTarget.open)}>
+              <summary className="settings-nav-group-label">{group}<small>即将支持</small></summary>
+              {list}
+            </details>
+            : <div className="settings-nav-group" key={group}>
+              <p className="settings-nav-group-label">{group}</p>
+              {list}
+            </div>
         })}
     </nav>
     <div className="settings-pane">
@@ -478,11 +490,17 @@ function DiagnosticsPane({ diagnostics }: {
 }): ReactNode {
   return <section className="settings-pane" aria-label="帮助与诊断">
     <h1>帮助与诊断</h1>
-    <ul className="workspace-list" aria-label="诊断读数">
-      <li className="matter-row partition-row"><div className="partition-row-main"><strong>Harness 版本</strong><small>{diagnostics?.harnessVersion ?? '尚未读取'}</small></div></li>
-      <li className="matter-row partition-row"><div className="partition-row-main"><strong>Profile 代次</strong><small>{diagnostics?.profileGeneration ?? '尚未读取'}</small></div></li>
-      <li className="matter-row partition-row"><div className="partition-row-main"><strong>清单摘要</strong><small>{diagnostics?.manifestSha256Short ?? '尚未读取'}</small></div></li>
-    </ul>
+    <p className="page-note">遇到问题时，可以导出诊断包用于排查。</p>
     <DiagnosticsExportSection />
+    {/* ADR-0491 D5: runtime identifiers are support detail, not the first thing on the pane. */}
+    <details className="settings-observed-group">
+      <summary>技术详情：运行环境</summary>
+      <ul className="workspace-list" aria-label="诊断读数">
+        <li className="matter-row partition-row"><div className="partition-row-main"><strong>Harness 版本</strong><small>{diagnostics?.harnessVersion ?? '未读到'}</small></div></li>
+        <li className="matter-row partition-row"><div className="partition-row-main"><strong>Profile 代次</strong><small>{diagnostics?.profileGeneration ?? '未读到'}</small></div></li>
+        <li className="matter-row partition-row"><div className="partition-row-main"><strong>清单摘要</strong><small>{diagnostics?.manifestSha256Short ?? '未读到'}</small></div></li>
+      </ul>
+    </details>
+    <RecentRefusalsSection />
   </section>
 }

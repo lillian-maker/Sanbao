@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 
 import { createDesktopEditDraft } from './edit-drafts.js'
 import { createDesktopFileReference, listDesktopFileCandidates, useDesktopFileReference, type DesktopFileCandidate } from './files.js'
 import { Icon } from './icons.js'
+import { explainRefusal } from './reason-copy.js'
 
 /** ADR-0311: the observed file-candidates submenu state (O02.files.menu.open). */
 type FilesMenuState =
@@ -82,7 +83,7 @@ export function ComposerMaterialsEntry({ open, onOpenChange, notice, workspaceRo
       } else if (outcome.kind === 'unknown') {
         setReferenceNote('引用未完成（网络或超时）——未附加任何内容，草稿已保留。')
       } else {
-        setReferenceNote(`引用被拒绝（${outcome.code}）——未附加任何内容，草稿已保留。`)
+        setReferenceNote(explainRefusal('引用被拒绝', outcome.code, '——未附加任何内容，草稿已保留。'))
       }
     } finally {
       setReferenceBusy(null)
@@ -102,12 +103,12 @@ export function ComposerMaterialsEntry({ open, onOpenChange, notice, workspaceRo
           ? '引用仍有效，但服务未返回文本内容（该文件不是文本）。'
           : `已读取 ${String(outcome.text.length)} 个字符。`)
       } else if (outcome.kind === 'stale') {
-        setUseNote(`源已变更（${outcome.code}）——旧内容已作废，请重新引用后再读。`)
+        setUseNote(explainRefusal('源已变更', outcome.code, '——旧内容已作废，请重新引用后再读。'))
         setReference(null)
       } else if (outcome.kind === 'unknown') {
         setUseNote('读取未完成（网络或超时）——内容未核验。')
       } else {
-        setUseNote(`读取被拒绝（${outcome.code}）——引用可能已随重启失效。`)
+        setUseNote(explainRefusal('读取被拒绝', outcome.code, '——引用可能已随重启失效。'))
       }
     } finally {
       setUseBusy(false)
@@ -231,7 +232,7 @@ export function ComposerMaterialsEntry({ open, onOpenChange, notice, workspaceRo
                             } else if (outcome.kind === 'unknown') {
                               setUseNote('生成修改稿结果未知（网络或超时）。')
                             } else {
-                              setUseNote(`生成修改稿被拒绝（${outcome.code}）。`)
+                              setUseNote(explainRefusal('生成修改稿被拒绝', outcome.code))
                             }
                           })
                         }}>生成修改稿</button>

@@ -21,6 +21,10 @@ describe('default desktop document', () => {
       const html = await response!.text()
       expect(html).toContain('id="sage-desktop-root"')
       expect(html).toContain('<title>Sage</title>')
+      // 2026-11-15: the boot placeholder is branded and draggable, not a bare text line.
+      expect(html).toContain('<div class="sage-boot" role="status"')
+      expect(html).toContain('正在启动 Sage…')
+      expect(html).toContain('-webkit-app-region:drag')
       expect(html).toContain('window.desktopTest = true;')
       expect(html).not.toMatch(/state-directory|review-bar|sage-matter-region|sage-sanbao:\/\//)
     }

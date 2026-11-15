@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { INSTANCE_CREDENTIAL_NAME, type InstanceCredentialController, type InstanceCredentialRead, type InstanceCredentialSaveOutcome } from './instance-credential.js'
 import type { ModelRouteDraftProfile, ModelRouteRead } from './model-routes.js'
 import type { ModelProviderId } from './settings-models.js'
+import { explainRefusal } from './reason-copy.js'
 
 export type ModelsPanel = 'provider' | 'type' | 'models' | 'api-type'
 
@@ -45,7 +46,7 @@ function credentialReadLabel(read: InstanceCredentialRead): string {
   if (read.kind === 'unavailable') {
     return read.code === 'credential-identity-unavailable'
       ? '未登录：登录后可查看与保存。'
-      : `凭据状态读取失败（${read.code}）。`
+      : explainRefusal('凭据状态读取失败', read.code)
   }
   if (!read.configured) return '未配置：真实模型回合需要实例 API Key。'
   if (read.source === 'env') return '已配置（来源：启动环境变量；只读，界面保存不改变生效值）。'
@@ -62,7 +63,7 @@ function credentialSaveLabel(outcome: InstanceCredentialSaveOutcome): string {
     case 'bridge-credential-readonly-source': return '当前值由启动环境变量提供（只读）；从环境移除后重试。'
     case 'bridge-credential-value-refused': return '值不合法：需为 8–512 字符，且不含首尾空白或控制字符。'
     case 'bridge-provider-unavailable': return '宿主凭据服务不可用，值未保存。'
-    default: return `保存未完成（${outcome.code}）。`
+    default: return explainRefusal('保存未完成', outcome.code)
   }
 }
 
@@ -142,7 +143,7 @@ export function routeSaveNotice(what: string, outcome: { readonly kind: string, 
     case 'model-config-identity-unavailable': return '需要先登录；登录后可保存模型配置与凭据。'
     case 'model-config-unavailable': return '本机模型配置服务未接线，未保存。'
     case 'credentials-unavailable': return '本机凭据服务未接线，凭据未保存。'
-    default: return `${what}保存未完成（${outcome.code ?? 'unrecognised'}）。`
+    default: return explainRefusal(`${what}保存未完成`, outcome.code ?? 'unrecognised')
   }
 }
 

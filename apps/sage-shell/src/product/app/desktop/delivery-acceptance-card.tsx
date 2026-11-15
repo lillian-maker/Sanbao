@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react'
 
 import type { DesktopArtifactCard, DesktopArtifacts } from './client.js'
 import { decideDesktopAcceptance, type DesktopAcceptanceDecideOutcome } from './lifecycle-actions.js'
+import { explainRefusal } from './reason-copy.js'
 
 /** 交付验收（帧 08）。
  *
@@ -31,7 +32,7 @@ function noteText(note: DecisionNote): string {
         ? `已验收，版本已锁定（版本 ${note.version}）。`
         : `已验收，版本未锁定（版本 ${note.version}）；后续仍可做验收决定。`
     case 'returned': return '已退回修改，原因已记录；版本未锁定。'
-    case 'refused': return REFUSAL_COPY[note.code] ?? `验收未受理（${note.code}）；未写入任何决定。`
+    case 'refused': return REFUSAL_COPY[note.code] ?? explainRefusal('验收未受理', note.code, '；未写入任何决定。')
     case 'unavailable': return '验收服务不可用（acceptance-store-unavailable）；未写入任何决定。'
     case 'unbound': return '当前会话未绑定事项，无法记录验收；未写入任何决定。'
   }

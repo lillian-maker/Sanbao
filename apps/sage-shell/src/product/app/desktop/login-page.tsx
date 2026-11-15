@@ -1,14 +1,14 @@
-/** Locked Figma S001 (663:2 「01 登录」): the signed-out front door.
+/** S001 登录: the signed-out front door.
  *
- *  The design shows Google / 企业 SSO / 邮箱验证码 as three separate affordances. The app has
- *  exactly one auth act — the OIDC authorization flow, whose provider choice (social, enterprise
- *  SSO, email) happens on the Logto sign-in page the flow opens. Rendering three buttons that
- *  all fired the same request would fake a choice the client cannot make, so the surface keeps
- *  the designed layout and collapses the methods into the single real CTA. The divergence is
- *  recorded in the S001 evidence and ADR-0463.
+ *  The app has exactly one auth act — the OIDC authorization flow, whose provider choice (social,
+ *  enterprise SSO, email) happens on the sign-in page the flow opens. So the surface offers two
+ *  real choices and nothing else: sign in, or enter with the local trial identity. Both are
+ *  full-size buttons; the trial entry used to be an underlined line of small text
+ *  (2026-11-15 overhaul; the single-CTA rationale is ADR-0463).
  */
 import type { ReactNode } from 'react'
-import { Icon, SageBrandMark } from './icons.js'
+import { FirstRunFrame } from './first-run-frame.js'
+import { Icon } from './icons.js'
 
 export function LoginPage({ busy, notice, onLogin, onTrial }: {
   readonly busy: boolean
@@ -16,21 +16,22 @@ export function LoginPage({ busy, notice, onLogin, onTrial }: {
   readonly onLogin: () => void
   readonly onTrial: () => void
 }): ReactNode {
-  return <div className="sage-desktop login-page" data-sage-screen="S001">
-    <div className="login-card">
-      <SageBrandMark width={64} height={82} className="login-mark" />
-      <h1 className="login-title">登录 Sage</h1>
-      <p className="login-tagline">出海品牌的 AI 数字同事与多专家协作工作台</p>
+  return <FirstRunFrame screen="S001" className="login-page">
+    <div className="first-run-panel">
+      <h1>登录 Sage</h1>
+      <p className="first-run-lede">用你的 Sage 账号登录，或先在这台电脑上试用。</p>
       <button type="button" className="login-primary" aria-label="使用账号登录" disabled={busy} onClick={onLogin}>
         <Icon name="user" size={18} />
         {busy ? '等待授权…' : '使用账号登录'}
       </button>
-      <p className="login-hint">登录将打开系统浏览器完成账号授权。</p>
+      <p className="login-hint">会打开系统浏览器完成授权，完成后自动回到这里。</p>
       {notice !== null && notice !== '' ? <p className="login-note" role="status">{notice}</p> : null}
-      <p className="login-terms">继续即表示同意《服务条款》与《隐私政策》。</p>
+      <hr className="login-divider" />
       <button type="button" className="login-trial" aria-label="以本机试用身份进入" onClick={onTrial}>
-        想先体验？以本机试用身份进入（数据只保存在本机）
+        先试用，不登录
       </button>
+      <p className="login-hint">试用身份的任务和数据只保存在这台电脑上。</p>
+      <p className="login-terms">继续即表示同意《服务条款》与《隐私政策》。</p>
     </div>
-  </div>
+  </FirstRunFrame>
 }

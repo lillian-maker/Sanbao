@@ -12,7 +12,7 @@
  * actionable exception and it disappears the moment the key exists or the user declines.
  */
 import { useEffect, useRef, useState } from 'react'
-import type { InstanceCredentialController, InstanceCredentialRead } from './instance-credential.js'
+import type { InstanceCredentialController, InstanceCredentialRead, InstanceCredentialSaveOutcome } from './instance-credential.js'
 import { DEEPSEEK_OFFICIAL_PROVIDER, type ModelCatalogOutcome, type ModelRoutesController } from './model-routes.js'
 import { selectionLabel } from './model-selector.js'
 import type { SettingsController } from './settings-controller.js'
@@ -20,6 +20,9 @@ import type { SettingsController } from './settings-controller.js'
 export interface HomeCredentialGuide {
   readonly onConfigure: () => void
   readonly onDismiss: () => void
+  /** Saves the instance key from the home card itself (2026-11-15 overhaul): a saved outcome
+   *  re-reads the credential, so the card retires through the same confirmed read that showed it. */
+  readonly onSave: (value: string) => Promise<InstanceCredentialSaveOutcome>
 }
 
 export interface HomeGuideFacts {
@@ -90,6 +93,11 @@ export function useHomeGuideFacts(options: {
     ? {
         onConfigure: onConfigureModels,
         onDismiss: () => { void settings.saveOnboarding?.({ credentialPromptDismissed: true }) },
+        onSave: async (value: string) => {
+          const outcome = await credential.save(value)
+          if (outcome.kind === 'saved') setCredentialRead(await credential.read())
+          return outcome
+        },
       }
     : undefined
   return { catalogDefault, credentialGuide, refreshCatalog }

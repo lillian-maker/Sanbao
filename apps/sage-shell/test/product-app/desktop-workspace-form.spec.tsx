@@ -1,4 +1,5 @@
 /** @vitest-environment jsdom */
+import { recentRefusals } from '../../src/product/app/desktop/reason-copy.js'
 import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -74,6 +75,10 @@ describe('Loop-Q R12 line A: the create-workspace form on the workspace page', (
     const form = nodeName(container, 'section[aria-label="新建工作区"]')
     expect(form.textContent).toContain('未选择文件夹')
     expect(form.textContent).toContain('选择文件夹后立即接入工作区')
+    // ADR-0491 D5: the page reads list → look → matters → drafts; the list block comes first.
+    const blocks = [...container.querySelectorAll('section[aria-label="工作区"] > section')].map((block) => block.getAttribute('aria-label'))
+    expect(blocks.slice(0, 2)).toEqual(['已接入的工作区', '新建工作区'])
+    expect(container.querySelector('section[aria-label="已接入的工作区"] .state-panel[data-tone="empty"]')).not.toBeNull()
     expect(container.querySelector('button[aria-label="选择文件夹"]')).not.toBeNull()
     expect(container.querySelector('button[aria-label="创建工作区"]')).toBeNull()
     expect(container.querySelector('button[aria-label="保存工作区信息"]')).toBeNull()
@@ -126,7 +131,8 @@ describe('Loop-Q R12 line A: the create-workspace form on the workspace page', (
     await act(async () => { control(container, '选择文件夹').click() })
     expect(container.querySelector('.workspace-create-dir-row')).toBeNull()
     const note = nodeName(container, '.workspace-create-note')
-    expect(note.textContent).toContain('本次未接入（adopt-refused）')
+    expect(note.textContent).toContain('本次未接入：')
+    expect(recentRefusals().some((item) => item.code === 'adopt-refused')).toBe(true) // B3: the code lives in diagnostics, not in page copy
     expect(note.textContent).toContain('没有创建或绑定任何工作区')
     expect(container.querySelector('button[aria-label="创建工作区"]')).toBeNull()
     expect(requests.mock.calls.filter(call => call[0] === '/.sage/workspace/adopt')).toHaveLength(1)
@@ -187,7 +193,8 @@ describe('Loop-Q R12 line A: the create-workspace form on the workspace page', (
     await act(async () => { control(container, '选择文件夹').click() })
     await act(async () => { control(container, '保存工作区信息').click() })
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)) })
-    expect(noteTexts(container)).toContain('workspace-meta-store-unavailable')
+    expect(noteTexts(container)).not.toContain('workspace-meta-store-unavailable')
+    expect(recentRefusals().some((item) => item.code === 'workspace-meta-store-unavailable')).toBe(true) // B3: the code lives in diagnostics, not in page copy
     expect(noteTexts(container)).not.toContain('已保存到本机')
   })
 
@@ -212,6 +219,11 @@ describe('Loop-Q R12 line A: the create-workspace form on the workspace page', (
     expect(container.querySelector('button[aria-label="方格"]')?.getAttribute('aria-pressed')).toBe('false')
     expect(container.querySelector('button[aria-label="绿"]')?.getAttribute('aria-pressed')).toBe('false')
     expect((nodeName(container, 'input[aria-label="工作区描述"]') as HTMLInputElement).value).toBe('资料库')
+    // ADR-0491 D5: the saved look is drawn on the row itself, not only echoed into the form.
+    const mark = nodeName(container, '.workspace-entry .workspace-entry-mark')
+    expect(mark.getAttribute('data-icon')).toBe('星标')
+    expect(mark.getAttribute('data-tone')).toBe('warning')
+    expect(nodeName(container, '.workspace-entry').textContent).toContain('会话数 2 · 资料库')
   })
 
   it('R3: renders the workspace title as the row main fact and keeps the absolute path in a tooltip', async () => {
@@ -231,6 +243,10 @@ describe('Loop-Q R12 line A: the create-workspace form on the workspace page', (
     expect(row.querySelector('strong')?.textContent).toBe('工作区A')
     expect(row.querySelector('strong')?.getAttribute('title')).toBe('/controlled/one')
     expect(row.textContent).not.toContain('/controlled/one')
+    // No saved look: the neutral mark, never the form's default picks presented as saved.
+    const mark = nodeName(row, '.workspace-entry-mark')
+    expect(mark.hasAttribute('data-icon')).toBe(false)
+    expect(mark.hasAttribute('data-tone')).toBe(false)
   })
 
   it('names the removal control 移除工作区 and keeps the disk-file guarantee (Q3-18)', async () => {

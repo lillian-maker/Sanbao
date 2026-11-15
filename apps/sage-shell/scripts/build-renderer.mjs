@@ -8,6 +8,8 @@ import { build } from 'esbuild'
 import { assertExpertProjectionCurrent } from '../../../scripts/experts/renderer-assets.mjs'
 import { assertFontContractCurrent, loadFontRendererAssets } from '../../../scripts/fonts/font-assets.mjs'
 
+import { cssCommentStripPlugin } from './css-comment-strip.mjs'
+
 const shellRoot = fileURLToPath(new URL('..', import.meta.url))
 
 async function bundleRenderer(entry, output, exportName, assets, fontAssets) {
@@ -24,6 +26,7 @@ async function bundleRenderer(entry, output, exportName, assets, fontAssets) {
     legalComments: 'none',
     define: { 'process.env.NODE_ENV': '"production"' },
     logLevel: 'silent',
+    plugins: [cssCommentStripPlugin()],
   })
 
   if (result.outputFiles.length !== 1) {

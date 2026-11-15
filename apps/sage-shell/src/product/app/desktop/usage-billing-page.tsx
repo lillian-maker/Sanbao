@@ -43,12 +43,12 @@ function UsageThresholds({ settings, usage }: { readonly settings?: SettingsCont
   }, [settings])
 
   if (settings === undefined) {
-    return <p className="workspace-note" role="status">阈值未接通：本页没有设置控制器，不显示可编辑的阈值。</p>
+    return <p className="workspace-note" role="status">告警线暂时不能在这里设置。</p>
   }
-  if (snapshot === undefined) return <p className="workspace-note" role="status">阈值尚未读取。</p>
+  if (snapshot === undefined) return <p className="workspace-note" role="status">还没有读到告警线。</p>
   if (snapshot.read.kind === 'unavailable') {
     return <p className="workspace-note" role="status">
-      {'阈值读数不可用；不据此断言当前没有告警。'}
+      {'告警线暂时读不出来，这不代表没有告警。'}
     </p>
   }
 
@@ -99,7 +99,7 @@ function UsageAlertVerdict({ usage, thresholds }: {
   if (thresholds.planRemainingPercent === null && thresholds.resourcesRemainingPercent === null) {
     return <p className="workspace-note" role="status">还没有设置告警线，因此不会提示。</p>
   }
-  if (usage === undefined) return <p className="workspace-note" role="status">用量尚未读取，暂不判定告警。</p>
+  if (usage === undefined) return <p className="workspace-note" role="status">还没有读到用量，读到后才会判断是否告警。</p>
 
   const decision = decideUsageAlert({ usage, thresholds })
   if (decision.state === 'alerting') {
@@ -109,7 +109,7 @@ function UsageAlertVerdict({ usage, thresholds }: {
   }
   if (decision.state === 'unknown') {
     return <p className="workspace-note" role="status">
-      {'告警线已设置，但读数不可用；不据此断言额度充足。'}
+      {'告警线已设置，但用量暂时读不出来，这不代表额度充足。'}
     </p>
   }
   return <p className="workspace-note" role="status">当前剩余比例高于告警线，没有告警。</p>
@@ -139,7 +139,7 @@ export function UsageBillingPage({ usage, tokens, navigate, settings }: { readon
     <header className="partition-header">
       <div>
         <h1>用量与账单</h1>
-        <p className="page-note">套餐额度与资源包的读数来自本机运行服务；账单明细尚未接通。</p>
+        <p className="page-note">这里显示套餐额度与资源包的用量。本版本暂不显示账单明细。</p>
       </div>
       <button type="button" className="text-button" aria-label="返回任务输入" onClick={() => navigate('新任务')}>返回任务输入</button>
     </header>
@@ -147,9 +147,9 @@ export function UsageBillingPage({ usage, tokens, navigate, settings }: { readon
       <section className="usage-card" aria-label="本期额度">
         <h2>本期额度</h2>
         {usage === undefined
-          ? <p className="workspace-note" role="status">用量尚未读取。</p>
+          ? <p className="workspace-note" role="status">还没有读到用量。</p>
           : usage.state === 'unavailable'
-            ? <p className="workspace-note" role="status" data-reason={usage.reason}>{'用量读数不可用；不据此断言额度充足或耗尽。'}</p>
+            ? <p className="workspace-note" role="status" data-reason={usage.reason}>{'用量暂时读不出来，这不代表额度充足或已用完。'}</p>
             : <>
               <QuotaCard title="套餐额度" quota={usage.plan} />
               <QuotaCard title="资源包" quota={usage.resources} />
@@ -159,9 +159,9 @@ export function UsageBillingPage({ usage, tokens, navigate, settings }: { readon
       <section className="usage-card" aria-label="本回合消耗">
         <h2>本回合 Token 消耗</h2>
         {tokens === undefined
-          ? <p className="workspace-note" role="status">本回合消耗尚未读取。</p>
+          ? <p className="workspace-note" role="status">还没有读到本回合消耗。</p>
           : tokens.state === 'unavailable'
-            ? <p className="workspace-note" role="status" data-reason={tokens.reason}>{'本回合消耗不可用；不据此断言没有消耗。'}</p>
+            ? <p className="workspace-note" role="status" data-reason={tokens.reason}>{'本回合消耗暂时读不出来，这不代表没有消耗。'}</p>
             : <>
               <p className="usage-figure">
                 <strong>{tokens.pressureTokens === null ? '未提供' : String(tokens.pressureTokens)}</strong>

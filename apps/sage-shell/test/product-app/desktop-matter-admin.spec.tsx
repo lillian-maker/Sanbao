@@ -1,4 +1,5 @@
 /** @vitest-environment jsdom */
+import { recentRefusals } from '../../src/product/app/desktop/reason-copy.js'
 import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -129,7 +130,8 @@ describe('the workspace matter section (ADR-0316 R16/O04; L1-A.2 ADR-0320)', () 
     })
     await click(control(container, '关联并选择事项'))
     expect(fetcher).toHaveBeenCalledTimes(1)
-    expect(container.textContent).toContain('事项关联未完成（matter-link-unavailable）')
+    expect(container.textContent).toContain('事项关联未完成：')
+    expect(recentRefusals().some((item) => item.code === 'matter-link-unavailable')).toBe(true) // B3: the code lives in diagnostics, not in page copy
     expect(read).toHaveBeenCalledTimes(1)
     expect(container.querySelector('[aria-label="当前会话"]')).toBeNull()
   })
@@ -161,7 +163,8 @@ describe('the workspace matter section (ADR-0316 R16/O04; L1-A.2 ADR-0320)', () 
     })
     await click(control(container, '关联并选择事项'))
     expect(fetcher.mock.calls.map(([url]) => url)).toEqual(['/.sage/matter/link', '/.sage/matter/link'])
-    expect(container.textContent).toContain('默认工作区未设置（matter-link-access-denied）')
+    expect(container.textContent).toContain('默认工作区未设置：')
+    expect(recentRefusals().some((item) => item.code === 'matter-link-access-denied')).toBe(true) // B3: the code lives in diagnostics, not in page copy
     expect(read).toHaveBeenCalledTimes(1)
     expect(control(container, '选择事项 走查事项').disabled).toBe(true)
   })
@@ -203,7 +206,8 @@ describe('the workspace matter section (ADR-0316 R16/O04; L1-A.2 ADR-0320)', () 
     const container = await mount(read)
     await click(control(container, '工作区'))
     await click(control(container, '选择事项 走查事项'))
-    expect(container.textContent).toContain('active-context-stale')
+    expect(container.textContent).not.toContain('active-context-stale')
+    expect(recentRefusals().some((item) => item.code === 'active-context-stale')).toBe(true) // B3: the code lives in diagnostics, not in page copy
     expect(read).toHaveBeenCalledTimes(1)
     // The session view only renders on the task page — probe there, where minted local context
     // would actually surface (on 工作区 the element is absent regardless of state).
@@ -220,7 +224,7 @@ describe('the workspace matter section (ADR-0316 R16/O04; L1-A.2 ADR-0320)', () 
     // ADR-0438 D8 / B1: the three partitions became their own pages, so this section links to them
     // instead of repeating their counts. The counts live on those pages, sourced from the same
     // `matterList.counts` — one home, so the surfaces cannot disagree (P-07).
-    expect(section?.textContent).toContain('三个分区各有独立页面，计数只在那里显示')
+    expect(section?.textContent).toContain('按状态查看事项')
     expect(section?.textContent).not.toContain('待我处理 1 · 进行中 1 · 验收 0')
     expect(section?.textContent).toContain('走查事项')
     expect(section?.textContent).toContain('触发：待继续输入×2')
@@ -309,7 +313,11 @@ describe('the workspace matter section (ADR-0316 R16/O04; L1-A.2 ADR-0320)', () 
     const container = await mount(async () => unavailable)
     await click(control(container, '工作区'))
     const section = container.querySelector('[aria-label="事项"]')
-    expect(section?.textContent).toContain('事项名册读取不可用（原因码 matter-list-unavailable）；不据此断言无事项。')
+    // B4: a failed roster read is the unavailable state panel — never an empty list — with a retry.
+    expect(section?.textContent).toContain('任务列表暂时读不出来')
+    expect(section?.textContent).not.toContain('matter-list-unavailable')
+    expect(section?.querySelector('.state-panel[data-tone="unavailable"]')?.getAttribute('data-reason')).toBe('matter-list-unavailable')
+    expect(section?.querySelector('button[aria-label="重新读取事项列表"]')).not.toBeNull()
 
     const malformed = classifyDesktopState({ ...desktopSessionPayload(), matterList: { state: 'read' } })
     expect('matterList' in malformed).toBe(false)
@@ -499,7 +507,7 @@ describe('the matter send-candidate boundary (P0-1/P0-2 negative cases)', () => 
     expect(container.querySelector('[aria-label="当前会话"]')).toBeNull()
     await click(control(container, '工作区'))
     expect(container.querySelectorAll('[aria-label="事项列表"] .matter-row')).toHaveLength(50)
-    expect(container.textContent).toContain('三个分区各有独立页面，计数只在那里显示')
+    expect(container.textContent).toContain('按状态查看事项')
     expect(container.textContent).not.toContain('待我处理 0 · 进行中 50 · 验收 0')
     expect(container.querySelector('button[aria-label^="当前事项"]')).toBeNull()
     // The absent matter's bare ref must never surface as a title.
@@ -548,7 +556,8 @@ describe('the matter send-candidate boundary (P0-1/P0-2 negative cases)', () => 
     expect(fetcher).toHaveBeenCalledTimes(1)
     expect(fetcher.mock.calls[0]?.[0]).toBe('/.sage/context/select')
     expect(JSON.parse(String(fetcher.mock.calls[0]?.[1]?.body))).toEqual({ matterId: 'matter:one', expectedContextGeneration: 4 })
-    expect(container.textContent).toContain('事项选择未完成（active-context-unavailable）。')
+    expect(container.textContent).toContain('事项选择未完成：')
+    expect(recentRefusals().some((item) => item.code === 'active-context-unavailable')).toBe(true) // B3: the code lives in diagnostics, not in page copy
     expect(read).toHaveBeenCalledTimes(1)
     expect(control(container, '选择事项 走查事项').disabled).toBe(false)
     expect(container.querySelector('button[aria-label="当前事项 走查事项"]')).toBeNull()

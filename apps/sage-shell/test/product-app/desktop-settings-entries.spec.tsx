@@ -107,6 +107,23 @@ describe('every settings entry opens its own pane (QDR.P06.settings.*.entry)', (
     })
   }
 
+  // ADR-0491 D5: the diagnostics pane leads with the one action (导出诊断包); the runtime
+  // identifiers stay in the DOM but sit inside a folded 技术详情 block.
+  it('folds the runtime readings on 帮助与诊断 and keeps the export action outside the fold', () => {
+    const region = openPane(mount(), '帮助与诊断')
+    const readings = region.querySelector('ul[aria-label="诊断读数"]')
+    const fold = readings?.closest('details') as HTMLDetailsElement | null
+    expect(fold).not.toBeNull()
+    expect(fold!.open).toBe(false)
+    expect(fold!.querySelector('summary')?.textContent).toBe('技术详情：运行环境')
+    expect(readings?.textContent).toContain('Harness 版本')
+    const exportButton = region.querySelector('button[aria-label="导出诊断包"]')
+    expect(exportButton).not.toBeNull()
+    expect(exportButton!.closest('details')).toBeNull()
+    // The export action comes before the folded detail in reading order.
+    expect(exportButton!.compareDocumentPosition(fold!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
   // ADR-0474 deleted the seven Figma-absent panes; S069/S070 added 通知/记忆 — 13 PANES remain
   // and every entry renders inside a nav-group list, so button count equals PANES count exactly.
   it('lists exactly the thirteen entries the navigation declares', () => {

@@ -8,6 +8,7 @@
 import { useRef, useState, type ReactNode } from 'react'
 import type { ActionConfirmationCard } from '../../../appservice/action-confirmations.js'
 import { SAGE_REQUEST_TIMEOUT_MS } from '../../contracts.js'
+import { describeReasonFamily, explainRefusal, recordRefusal } from './reason-copy.js'
 
 const PATHS = {
   create: '/.sage/draft/create',
@@ -81,7 +82,7 @@ function nextStepOf(code: string): string {
     case 'matter-store-io-unavailable': return '受控存储读写暂不可用；恢复后再创建。'
     case 'matter-store-schema-mismatch': return '受控存储结构与当前版本不匹配；请检查数据或更新应用。'
     case 'matter-store-storage-busy': return '受控存储正忙；请稍后重试。'
-    default: return '本次未创建；请按原因码处理。'
+    default: return `本次未创建：${describeReasonFamily(code)}。`
   }
 }
 
@@ -128,7 +129,9 @@ export function NewMatterPanel({ initialDraft, onCreated, onCancel }: NewMatterP
   const confirmBlocked = busy ? '正在提交，请等待本次结果。' : null
 
   const fail = (code: string, stage?: string | null): void => {
-    setNote(`未完成（${code}${stage === null || stage === undefined ? '' : ` · ${stage}`}）：${nextStepOf(code)}`)
+    // The code and stage go to diagnostics; the note carries only the next step.
+    recordRefusal('新建事项未完成', stage === null || stage === undefined ? code : `${code} · ${stage}`)
+    setNote(`未完成：${nextStepOf(code)}`)
   }
 
   const submit = async (): Promise<void> => {
@@ -213,7 +216,7 @@ export function NewMatterPanel({ initialDraft, onCreated, onCancel }: NewMatterP
         return
       }
       if (isRecord(outcome) && outcome.state === 'failed') {
-        setNote(`核对结论：未创建（${typeof outcome.code === 'string' ? outcome.code : 'failed'}）。可返回修改后重新提交。`)
+        setNote(explainRefusal('核对结论：未创建', typeof outcome.code === 'string' ? outcome.code : 'failed', '。可返回修改后重新提交。'))
         setStep({ kind: 'form' })
         return
       }

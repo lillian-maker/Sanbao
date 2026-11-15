@@ -1,10 +1,12 @@
-/** Locked Figma S002 (664:2 「02 首次引导」): the three-step first-run guide.
+/** S002 首次引导: the three-step first-run guide, inside the shared first-run frame.
  *
- *  Step 2 is the designed frame — the market/channel/category pick lists are the closed S002
- *  option sets from `ONBOARDING_*` in contracts, and the copy is verbatim. Steps 1 and 3 have no
- *  designed frame in the lock; they reuse the same shell, the S001 tagline, and the real theme
- *  preference for the 主题风格 step (light/dark/system → `/.sage/preferences`), so nothing on
- *  this surface pretends to be a designed frame it is not.
+ *  Step 2's market / channel / category pick lists are the closed option sets from
+ *  `ONBOARDING_*` in contracts. Step 3 writes the real theme preference
+ *  (light/dark/system → `/.sage/preferences`).
+ *
+ *  Copy states only what is true today: the picks are saved on this device and nothing consumes
+ *  them yet (plan 2026-11-15 B3 wires them into suggestions and the profile pane), so the guide
+ *  no longer claims they already drive recommendations or can be edited in settings.
  *
  *  Persistence: every transition saves the `onboarding` settings family through the same
  *  save-then-reread discipline as the other panes. A refused save keeps the wizard honest —
@@ -17,7 +19,9 @@ import {
   ONBOARDING_MARKETS,
   type OnboardingSettingsValues,
 } from '../../../appservice/contracts.js'
+import { SAGE_THEME_TOKENS } from '../../theme-tokens.js'
 import type { DevicePreferencesController } from './device-preferences.js'
+import { FirstRunFrame } from './first-run-frame.js'
 import type { SettingsController } from './settings-controller.js'
 
 const TOTAL_STEPS = 3
@@ -28,6 +32,29 @@ const THEME_OPTIONS: readonly { readonly value: ThemeChoice; readonly label: str
   { value: 'dark', label: '深色', hint: '暗色界面' },
   { value: 'system', label: '跟随系统', hint: '随 macOS 外观切换' },
 ]
+
+/** A miniature of the real shell (sidebar, canvas, composer, action) painted from the theme's
+ *  own tokens, so the preview cannot drift from what the choice actually applies. */
+function ThemeSwatch({ choice }: { readonly choice: ThemeChoice }): ReactNode {
+  const pane = (theme: 'light' | 'dark', x: number, width: number): ReactNode => {
+    const t = SAGE_THEME_TOKENS[theme]
+    const rail = Math.round(width * 0.3)
+    return <g>
+      <rect x={x} y={0} width={width} height={72} fill={t.canvas} />
+      <rect x={x} y={0} width={rail} height={72} fill={t.sidebar} />
+      <rect x={x + 6} y={12} width={rail - 12} height={4} rx={2} fill={t.quaternary} />
+      <rect x={x + 6} y={22} width={rail - 16} height={4} rx={2} fill={t.quaternary} />
+      <rect x={x + rail + 8} y={14} width={width - rail - 30} height={5} rx={2.5} fill={t.ink} />
+      <rect x={x + rail + 8} y={34} width={width - rail - 16} height={22} rx={5} fill={t.surface} stroke={t.border} />
+      <rect x={x + width - 22} y={41} width={9} height={9} rx={3} fill={t.action} />
+    </g>
+  }
+  return <span className="onboarding-theme-swatch" data-theme={choice} aria-hidden="true">
+    <svg viewBox="0 0 132 72" focusable="false">
+      {choice === 'system' ? <>{pane('light', 0, 66)}{pane('dark', 66, 66)}</> : pane(choice, 0, 132)}
+    </svg>
+  </span>
+}
 
 function togglePick(list: readonly string[], value: string): readonly string[] {
   return list.includes(value) ? list.filter((item) => item !== value) : [...list, value]
@@ -63,7 +90,7 @@ export function OnboardingPage({ controller, preferences, onFinished }: {
       } else {
         // The guide cannot persist without a settings read; the caller's gate only shows this
         // page on a confirmed-incomplete read, so an unavailable refresh here is a named state.
-        setStatus(`引导状态不可读（${read.code ?? 'settings-unavailable'}）；选择仍可本次使用。`)
+        setStatus('引导状态不可读，这次的选择可能不会被保存；仍然可以继续。')
         setHydrated({ completed: false, step: 1, markets: [], channels: [], categories: [], credentialPromptDismissed: false })
       }
     })
@@ -109,22 +136,27 @@ export function OnboardingPage({ controller, preferences, onFinished }: {
   }
 
   if (hydrated === null) {
-    return <div className="sage-desktop onboarding-page" data-sage-screen="S002"><p className="onboarding-status">正在读取引导状态…</p></div>
+    return <FirstRunFrame screen="S002" className="onboarding-page">
+      <p className="onboarding-status" role="status">正在读取引导状态…</p>
+    </FirstRunFrame>
   }
 
-  return <div className="sage-desktop onboarding-page" data-sage-screen="S002">
+  return <FirstRunFrame screen="S002" className="onboarding-page">
     <div className="onboarding-card">
+      <ol className="onboarding-steps" aria-hidden="true">
+        {[1, 2, 3].map((index) => <li key={index} data-reached={index <= step ? 'true' : 'false'} />)}
+      </ol>
       <p className="onboarding-progress">第 {step} 步，共 {TOTAL_STEPS} 步</p>
       {step === 1 ? <section className="onboarding-step">
         <h1 className="onboarding-title">欢迎使用 Sage</h1>
-        <p className="onboarding-lede">出海品牌的 AI 数字同事与多专家协作工作台。</p>
+        <p className="onboarding-lede">接下来两步：说说你的业务范围，再选一个界面主题。都可以跳过，之后再改。</p>
         <div className="onboarding-actions">
           <button type="button" className="sg-button" onClick={() => { void goNext() }} disabled={saving}>开始</button>
         </div>
       </section> : null}
       {step === 2 ? <section className="onboarding-step">
         <h1 className="onboarding-title">你的业务主要在哪里？</h1>
-        <p className="onboarding-lede">用于推荐专家和交办示例，之后可在“设置 › 个人资料”修改。可以跳过。</p>
+        <p className="onboarding-lede">可多选。选择会保存在这台电脑上；后续版本会据此推荐专家和任务示例。</p>
         <div className="onboarding-groups">
           <fieldset className="onboarding-group">
             <legend>目标市场</legend>
@@ -154,29 +186,28 @@ export function OnboardingPage({ controller, preferences, onFinished }: {
             </div>
           </fieldset>
         </div>
-        <div className="onboarding-actions onboarding-actions-split">
-          <button type="button" className="sg-button sg-button-secondary" onClick={() => { void finish(true) }} disabled={saving}>跳过</button>
+        <div className="onboarding-actions">
+          <button type="button" className="sg-button sg-button-secondary onboarding-skip" onClick={() => { void finish(true) }} disabled={saving}>跳过</button>
           <div className="onboarding-actions-right">
             <button type="button" className="sg-button sg-button-secondary" onClick={goBack} disabled={saving}>上一步</button>
-            <button type="button" className="sg-button" onClick={() => { void goNext() }} disabled={saving}>下一步：选择主题风格</button>
+            <button type="button" className="sg-button" aria-label="下一步：选择主题风格" onClick={() => { void goNext() }} disabled={saving}>下一步</button>
           </div>
         </div>
       </section> : null}
       {step === 3 ? <section className="onboarding-step">
         <h1 className="onboarding-title">选择主题风格</h1>
-        <p className="onboarding-lede">界面主题保存在本机，可随时在“设置 › 外观与显示”修改。</p>
+        <p className="onboarding-lede">选中即生效。主题保存在这台电脑上，可随时在“设置 › 外观与显示”修改。</p>
         <div className="onboarding-themes" role="radiogroup" aria-label="主题风格">
           {THEME_OPTIONS.map((option) => <button key={option.value} type="button" role="radio"
             aria-checked={theme === option.value}
             className={theme === option.value ? 'onboarding-theme is-selected' : 'onboarding-theme'}
             onClick={() => pickTheme(option.value)}>
-            <span className="onboarding-theme-swatch" data-theme={option.value} aria-hidden="true" />
+            <ThemeSwatch choice={option.value} />
             <strong>{option.label}</strong>
             <small>{option.hint}</small>
           </button>)}
         </div>
-        <div className="onboarding-actions onboarding-actions-split">
-          <span />
+        <div className="onboarding-actions">
           <div className="onboarding-actions-right">
             <button type="button" className="sg-button sg-button-secondary" onClick={goBack} disabled={saving}>上一步</button>
             <button type="button" className="sg-button" onClick={() => { void finish(false) }} disabled={saving}>完成</button>
@@ -185,5 +216,5 @@ export function OnboardingPage({ controller, preferences, onFinished }: {
       </section> : null}
       {status !== null ? <p className="onboarding-status" role="status">{status}</p> : null}
     </div>
-  </div>
+  </FirstRunFrame>
 }

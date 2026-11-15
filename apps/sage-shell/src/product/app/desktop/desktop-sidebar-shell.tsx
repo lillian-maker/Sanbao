@@ -8,18 +8,23 @@ import type { Page } from './desktop-home-content.js'
 import { DEVICE_PREFERENCE_OPTIONS, DEVICE_PREFERENCE_OPTION_LABELS, type DevicePreferencePatch, type DevicePreferencesController } from './device-preferences.js'
 import { Icon, SageBrandLogo, SageBrandMark, type DesktopIconName } from './icons.js'
 import type { DesktopReadState } from './session-controller.js'
+import { explainRefusal } from './reason-copy.js'
 
-// ADR-0438 D8 pins this order and records why. 新任务 is deliberately absent: it lives under the
-// logo, outside this group.
+// ADR-0491 D4 (supersedes ADR-0438 D8): the sidebar is grouped by what the user is doing, not by
+// frame order. 搜索 stays directly under 新任务; 「工作」 is the task lifecycle (in progress →
+// needs me → to accept); 「资源」 is what a task draws on. 新任务 lives under the logo, outside
+// this list. The figma-surface-alignment gate reads this array's order.
 const navigation = [
-  { label: '搜索', icon: 'search' },
-  { label: '专家', icon: 'expert' },
-  { label: '知识中心', icon: 'book' },
-  { label: '扩展', icon: 'puzzle' },
-  { label: '收件', icon: 'bell' },
-  { label: '成果', icon: 'check' },
-  { label: '自动化', icon: 'clock' },
+  { label: '搜索', icon: 'search', group: 'top' },
+  { label: '进行中', icon: 'progress', group: 'work' },
+  { label: '收件', icon: 'bell', group: 'work' },
+  { label: '成果', icon: 'check', group: 'work' },
+  { label: '专家', icon: 'expert', group: 'resource' },
+  { label: '知识中心', icon: 'book', group: 'resource' },
+  { label: '扩展', icon: 'puzzle', group: 'resource' },
+  { label: '自动化', icon: 'clock', group: 'resource' },
 ] as const
+const NAV_GROUPS = [{ id: 'top', title: null }, { id: 'work', title: '工作' }, { id: 'resource', title: '资源' }] as const
 
 export function ReadStatus({ state, retry, busy }: { readonly state: DesktopReadState; readonly retry: () => void; readonly busy: boolean }): ReactNode {
   let content: ReactNode
@@ -77,14 +82,14 @@ export function UsageEntry({ page, monitor, onOpenUsage }: { readonly page?: Pag
     {open ? <div className="small-menu usage-menu" ref={dialog} tabIndex={-1} role="dialog" aria-label="用量"
       data-usage-monitor={monitor?.state ?? 'unverified'}>
       <p className="usage-heading">套餐额度</p>
-      <p className="usage-row" role="status" data-reason="usage-provider-unavailable">用量读数未接通</p>
+      <p className="usage-row" role="status" data-reason="usage-provider-unavailable">本版本暂不显示套餐用量</p>
       {monitorStatus !== null ? <p className="usage-row">{monitorStatus}</p> : null}
       <p className="usage-heading">资源包</p>
-      <p className="usage-row">资源包读数未接通</p>
+      <p className="usage-row">本版本暂不显示资源包用量</p>
       <div className="usage-actions">
         <button type="button" className="text-button" aria-label="用量详情"
           disabled={onOpenUsage === undefined}
-          onClick={() => { if (onOpenUsage === undefined) { setNote('用量页面尚未接通。'); return } setOpen(false); onOpenUsage() }}>详情</button>
+          onClick={() => { if (onOpenUsage === undefined) { setNote('用量详情暂时打不开。'); return } setOpen(false); onOpenUsage() }}>详情</button>
       </div>
       {note !== '' ? <p className="usage-row" role="status">{note}</p> : null}
     </div> : null}
@@ -348,7 +353,7 @@ export function Sidebar({ page, navigate, account, preferences, workspaceTitle, 
     setWsDialogBusy(false)
     if (outcome.state === 'settled') { closeWsDialog(); return }
     setWsDialogNote(outcome.state === 'refused'
-      ? `操作被拒绝（${outcome.code}）——工作区状态未改变。`
+      ? explainRefusal('操作被拒绝', outcome.code, '——工作区状态未改变。')
       : '操作结果未知（网络或超时）——请重新读取侧栏确认工作区状态，勿重复提交。')
   }
   // Figma 25: the task-row context menu, its move-to-workspace expansion, and the
@@ -432,7 +437,7 @@ export function Sidebar({ page, navigate, account, preferences, workspaceTitle, 
       : { op: 'archive', matterRef: matterDialog.matterRef, ground: matterArchiveGround })
     setMatterDialogBusy(false)
     if (result.ok) { setMatterDialog(null); return }
-    setMatterDialogNote(`操作未受理（${result.code ?? 'unknown'}）——任务状态未改变，请重新读取侧栏确认。`)
+    setMatterDialogNote(explainRefusal('操作未受理', result.code ?? 'unknown', '——任务状态未改变，请重新读取侧栏确认。'))
   }
   // Frame 102: below 860 the sidebar is an icon rail; ⌘\ must widen it back to 227px. The page's
   // own ⌘\ handler leaves the narrow case to this component (it only clicks when >=860).
@@ -446,6 +451,8 @@ export function Sidebar({ page, navigate, account, preferences, workspaceTitle, 
     window.addEventListener('keydown', onNarrowToggle)
     return () => window.removeEventListener('keydown', onNarrowToggle)
   }, [])
+  const positive = (count: number | null | undefined): number | null => count !== undefined && count !== null && count > 0 ? count : null
+  const navBadge = (label: string): number | null => label === '收件' ? positive(inboxCount) : label === '进行中' ? positive(inProgressCount) : null
   const row = (label: Page, icon: DesktopIconName, badge: number | null = null, trigger?: RefObject<HTMLButtonElement | null>) => <button type="button"
     {...(trigger === undefined ? {} : { ref: trigger })}
     className={`sidebar-row ${page === label ? 'active' : ''}`} aria-label={label} title={label}
@@ -509,11 +516,12 @@ export function Sidebar({ page, navigate, account, preferences, workspaceTitle, 
       </div>
       <div className="sidebar-primary">
         <button className={`sidebar-row new-task ${page === '新任务' ? 'active' : ''}`} aria-label="新任务" title="新任务" aria-current={page === '新任务' ? 'page' : undefined} onClick={() => navigate('新任务')}><Icon name="compose" />新任务<kbd className="sidebar-kbd">⌘N</kbd></button>
-        {navigation.map(item => <div key={item.label}>{row(item.label, item.icon,
-          item.label === '收件' && inboxCount !== undefined && inboxCount !== null && inboxCount > 0 ? inboxCount : null,
-          item.label === '搜索' ? searchTrigger : undefined)}</div>)}
+        {NAV_GROUPS.map(group => <div key={group.id} className="sidebar-group" role="group" {...(group.title === null ? {} : { 'aria-label': group.title })}>
+          {group.title === null ? null : <div className="sidebar-group-label" aria-hidden="true">{group.title}</div>}
+          {navigation.filter(item => item.group === group.id).map(item => <div key={item.label}>{row(item.label, item.icon,
+            navBadge(item.label), item.label === '搜索' ? searchTrigger : undefined)}</div>)}
+        </div>)}
         <div className="sidebar-divider" />
-        {row('进行中', 'progress', inProgressCount !== undefined && inProgressCount !== null && inProgressCount > 0 ? inProgressCount : null)}
         <div className="sidebar-label"><button type="button" className="sidebar-label-link" aria-label="工作区" title="工作区" aria-current={page === '工作区' ? 'page' : undefined} onClick={() => navigate('工作区')}>工作区</button><span className="sidebar-label-actions">
           <button type="button" className="sidebar-label-link" aria-label="全部任务" onClick={() => navigate('全部任务')}>全部任务</button>
         </span></div>

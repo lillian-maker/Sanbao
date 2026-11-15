@@ -286,7 +286,7 @@ async function visit(page) {
       anchorFound: text.includes(${JSON.stringify(page.anchor)}),
       // The renderer's own honesty markers: a page that renders a refusal or an unavailable
       // banner is reachable but not working. Both are matched by their shipped wording.
-      refused: /读取被拒绝|服务状态不可用|不可用（原因码/.test(text),
+      refused: /读取被拒绝|服务状态不可用|不可用（原因码|暂时读不出来/.test(text),
     }
   })()`).catch((error) => ({ kind: 'threw', reason: String(error) }))
 

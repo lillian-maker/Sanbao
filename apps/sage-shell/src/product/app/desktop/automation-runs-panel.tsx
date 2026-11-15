@@ -14,6 +14,7 @@ import {
   type DesktopAutomationRun,
   type DesktopAutomationWriteRequest,
 } from './lifecycle-actions.js'
+import { describeReasonFamily, explainRefusal } from './reason-copy.js'
 
 const RUN_OUTCOME_TEXT: Record<DesktopAutomationRun['outcome'], string> = {
   running: '运行中',
@@ -33,22 +34,22 @@ function scheduleText(definition: DesktopAutomationDefinition): string {
 
 /** An enabled definition without a Playbook must never read as scheduled: it cannot fire. */
 function scheduleStatus(definition: DesktopAutomationDefinition): string {
-  if (definition.playbookRef === null) return '未绑定 Playbook，不会触发'
+  if (definition.playbookRef === null) return '还没有绑定流程模板，不会触发'
   if (!definition.enabled) return '已暂停'
   if (definition.schedule.kind === 'manual') return '手动触发'
   return definition.nextRunAt === null ? '已开启，等待排期' : `已调度 · 下次 ${formatMoment(definition.nextRunAt)}`
 }
 
 function runNote(run: DesktopAutomationRun): string | null {
-  if (run.outcome === 'skipped' && run.reason === 'executor-not-wired') return '调度已运行，执行器未接线'
-  if (run.reason === 'no-playbook') return '未绑定 Playbook，执行器没有可运行的内容'
+  if (run.outcome === 'skipped' && run.reason === 'executor-not-wired') return '到点已触发，但自动执行尚未开放'
+  if (run.reason === 'no-playbook') return '还没有绑定流程模板，没有可运行的内容'
   return null
 }
 
 function refusalText(code: string): string {
   switch (code) {
     case 'automation-not-found': return '自动化不存在'
-    case 'automation-no-playbook': return '未绑定 Playbook，不能执行此操作'
+    case 'automation-no-playbook': return '还没有绑定流程模板，不能执行此操作'
     case 'automation-invalid': return '自动化参数无效'
     default: return code
   }
@@ -65,7 +66,7 @@ export function AutomationRunsPanel({ automation, view = 'all', onRefresh }: {
 
   if (automation.state === 'unavailable') {
     return <section className="usage-card automation-runs-panel" aria-label="自动化运行台账">
-      <p className="page-note" role="status">{`自动化存储不可用（${automation.reason}）。`}</p>
+      <p className="page-note" role="status">{explainRefusal('自动化存储不可用', automation.reason)}</p>
     </section>
   }
 
@@ -77,7 +78,7 @@ export function AutomationRunsPanel({ automation, view = 'all', onRefresh }: {
     if (outcome.kind === 'saved') {
       setNotice(`${outcome.definition.enabled ? '已恢复调度' : '已暂停调度'}：${outcome.definition.name}`)
     } else if (outcome.kind === 'ran') {
-      setNotice(`已记录一次运行：${RUN_OUTCOME_TEXT[outcome.run.outcome]}${outcome.run.reason === null ? '' : `（${outcome.run.reason}）`}`)
+      setNotice(`已记录一次运行：${RUN_OUTCOME_TEXT[outcome.run.outcome]}${outcome.run.reason === null ? '' : `，${describeReasonFamily(outcome.run.reason)}`}`)
     } else if (outcome.kind === 'refused') {
       setNotice(`操作被拒绝：${refusalText(outcome.code)}`)
     } else {
@@ -97,8 +98,8 @@ export function AutomationRunsPanel({ automation, view = 'all', onRefresh }: {
       </span>
     </header>
     <p className="page-note">{automation.schedulerState === 'running'
-      ? '主进程定时器正在运行；到期的调度会写入一条运行记录。'
-      : '主进程定时器已停止；暂停期间不会触发任何调度。'}</p>
+      ? '定时调度已开启；到点的规则会记录一次运行。'
+      : '定时调度已暂停；暂停期间不会触发任何规则。'}</p>
     {notice !== '' ? <p className="page-note" role="status">{notice}</p> : null}
     {view === 'all'
       ? automation.definitions.length === 0
@@ -107,7 +108,7 @@ export function AutomationRunsPanel({ automation, view = 'all', onRefresh }: {
           {automation.definitions.map((definition) => {
             const busy = pending !== null
             const blockedReason = definition.playbookRef === null
-              ? '未绑定 Playbook，不会触发；恢复调度与立即运行不可用。'
+              ? '还没有绑定流程模板，不会触发；恢复调度与立即运行不可用。'
               : definition.enabled
                 ? null
                 : '调度已暂停；恢复调度与立即运行可用。'
@@ -117,7 +118,7 @@ export function AutomationRunsPanel({ automation, view = 'all', onRefresh }: {
                 <strong>{definition.name}</strong>
                 <span className="control-item-badge">{scheduleText(definition)}</span>
                 <small>{definition.enabled ? '已开启' : '已暂停'} · {scheduleStatus(definition)}</small>
-                <small>运行内容：{definition.playbookRef ?? '未绑定 Playbook'}</small>
+                <small>运行内容：{definition.playbookRef ?? '未绑定流程模板'}</small>
               </div>
               <div className="automation-definition-actions">
                 <button type="button" className="text-button" aria-label={`暂停调度 ${definition.name}`}
@@ -145,7 +146,7 @@ export function AutomationRunsPanel({ automation, view = 'all', onRefresh }: {
             <time dateTime={run.startedAt}>{formatMoment(run.startedAt)}</time>
             <span className="automation-run-definition">{names.get(run.definitionId) ?? run.definitionId}</span>
             <strong className="automation-run-outcome" data-outcome={run.outcome}>{RUN_OUTCOME_TEXT[run.outcome]}</strong>
-            <small className="automation-run-reason">{`原因码 ${run.reason ?? '无'}${note === null ? '' : ` · ${note}`}`}</small>
+            <small className="automation-run-reason" {...(run.reason === null ? {} : { 'data-reason': run.reason })}>{note ?? (run.reason === null ? '' : describeReasonFamily(run.reason))}</small>
           </li>
         })}
       </ul>}

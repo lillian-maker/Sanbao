@@ -7,8 +7,9 @@
  * before any navigation can happen.
  */
 
-import { BrowserWindow, type WebContents } from 'electron'
+import { BrowserWindow, nativeTheme, type WebContents } from 'electron'
 import { FramePolicy } from './frame-policy.js'
+import { sageWindowBackgroundColor, sageWindowChromeOptions } from './window-chrome.js'
 import { installEditContextMenu, installSageApplicationMenu } from './app-menu.js'
 
 const SCHEME = 'dsh-app'
@@ -83,6 +84,8 @@ export function createSageWindow(policy: FramePolicy): BrowserWindow {
     minWidth: 880,
     minHeight: 600,
     show: false,
+    backgroundColor: sageWindowBackgroundColor(nativeTheme.shouldUseDarkColors === true),
+    ...sageWindowChromeOptions(),
     webPreferences: { ...SAGE_WINDOW_WEB_PREFERENCES },
   })
   const contents = window.webContents

@@ -1,4 +1,5 @@
 /** @vitest-environment jsdom */
+import { recentRefusals } from '../../src/product/app/desktop/reason-copy.js'
 import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -119,7 +120,9 @@ describe('the first-matter creation panel (P1-T2)', () => {
     const { container } = renderPanel()
     fillRequired(container)
     await click(control(container, '生成确认卡'))
-    expect(container.textContent).toContain('protected-effect-unavailable')
+    // B4: the note carries the next step; the code and stage are recorded for diagnostics.
+    expect(container.textContent).not.toContain('protected-effect-unavailable')
+    expect(recentRefusals().some((item) => item.what === '新建事项未完成' && item.code.startsWith('protected-effect-unavailable'))).toBe(true)
     expect(container.textContent).toContain('可稍后重试')
     expect(field(container, '目标').value).toBe('把季度复盘整理成结论')
     expect(field(container, '交付物').value).toBe('一页结论卡')
@@ -131,7 +134,8 @@ describe('the first-matter creation panel (P1-T2)', () => {
     const { container } = renderPanel()
     fillRequired(container)
     await click(control(container, '生成确认卡'))
-    expect(container.textContent).toContain('locked')
+    expect(container.textContent).not.toContain('locked')
+    expect(recentRefusals().some((item) => item.what === '新建事项未完成' && item.code === 'locked')).toBe(true)
     expect(container.textContent).toContain('请先在账号菜单登录')
     expect(container.querySelector('[aria-label="创建确认卡"]')).toBeNull()
   })

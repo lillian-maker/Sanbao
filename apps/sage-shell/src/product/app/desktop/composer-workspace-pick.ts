@@ -1,6 +1,7 @@
 import { useState } from 'react'
 
 import { adoptDesktopWorkspace } from './adopt.js'
+import { explainRefusal } from './reason-copy.js'
 
 export type ComposerWorkspacePick = {
   readonly workspaceId: string
@@ -34,7 +35,7 @@ export function useComposerWorkspacePick({ sessionActive, setNotice }: {
       } else if (outcome.state === 'cancelled') {
         setNotice('已取消目录选择；没有接入任何工作区。')
       } else {
-        setNotice(`接入工作区被拒绝（${outcome.code}）；没有接入任何工作区。`)
+        setNotice(explainRefusal('接入工作区被拒绝', outcome.code, '；没有接入任何工作区。'))
       }
     })
   }

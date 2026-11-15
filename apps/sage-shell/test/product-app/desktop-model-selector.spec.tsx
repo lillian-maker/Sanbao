@@ -2,6 +2,7 @@
 /** ADR-0340: the composer model selector over the live catalog — documented honestly against a
  *  static-only Qoder observation: groups, current marker, failures strip, named refusals, and
  *  the explicit note about what switching does (and does not) change. */
+import { recentRefusals } from '../../src/product/app/desktop/reason-copy.js'
 import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -221,7 +222,8 @@ describe('ADR-0340: the composer model selector', () => {
     const { controller } = stubController({ catalog: { kind: 'unavailable', code: 'bridge-provider-unavailable' } })
     const { container } = await mount(controller)
     await openMenu(container)
-    expect(container.querySelector('[role="menu"]')!.textContent).toContain('模型目录暂不可用（bridge-provider-unavailable）')
+    expect(container.querySelector('[role="menu"]')!.textContent).toContain('模型目录暂不可用：')
+    expect(recentRefusals().some((item) => item.code === 'bridge-provider-unavailable')).toBe(true) // B3: the code lives in diagnostics, not in page copy
     click(container.querySelector('.model-selector-backdrop') as HTMLElement)
     expect(trigger(container).textContent).toContain('模型未知')
   })

@@ -146,6 +146,6 @@ describe('DesktopPage plan accept, step confirmation card preparation, and batch
       targets: ['matter:one'],
       ground: 'completed',
     })
-    expect(container.textContent).toContain('批量归档（已完成）已提交（以服务回读为准）。')
+    expect(container.textContent).toContain('批量归档（已完成）已提交。')
   })
 })

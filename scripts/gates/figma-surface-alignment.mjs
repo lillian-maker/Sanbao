@@ -147,7 +147,7 @@ export function checkFigmaSurfaceAlignment({ repoRoot, readFile }) {
     } else if (labels.join('|') !== contract.sidebar.navigation.join('|')) {
       violations.push(
         `侧栏导航定序与契约不一致：实现=[${labels.join(' / ')}]，契约=[${contract.sidebar.navigation.join(' / ')}]`
-        + '（ADR-0438 D8：顺序取自帧 26/27/39/43/47/54/57 的「第 N 项」）',
+        + '（ADR-0491 D4：按「工作 / 资源」分组定序，取代 ADR-0438 D8）',
       )
     }
     for (const label of [...contract.sidebar.brandRow, ...contract.sidebar.belowDivider]) {

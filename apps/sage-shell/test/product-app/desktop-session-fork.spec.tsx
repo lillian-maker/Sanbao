@@ -1,4 +1,5 @@
 /** @vitest-environment jsdom */
+import { recentRefusals } from '../../src/product/app/desktop/reason-copy.js'
 import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -82,7 +83,8 @@ describe('R7: the fork entry posts the real session id and turn', () => {
     vi.stubGlobal('fetch', vi.fn(async () => Response.json({ code: 'draft-custody-unavailable' }, { status: 503 })))
     const { container, notes } = render({ sessionId: 'session:one' })
     await click(item(container))
-    expect(notes.at(-1)).toContain('draft-custody-unavailable')
+    expect(notes.at(-1)).not.toContain('draft-custody-unavailable')
+    expect(recentRefusals().some((item) => item.code === 'draft-custody-unavailable')).toBe(true) // B3: the code lives in diagnostics, not in page copy
     expect(notes.at(-1)).not.toContain('已新建')
   })
 })

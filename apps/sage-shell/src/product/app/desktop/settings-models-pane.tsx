@@ -22,6 +22,7 @@ import {
   PROVIDER_NAMES,
   type ModelProviderId,
 } from './settings-models.js'
+import { explainRefusal } from './reason-copy.js'
 
 export function ModelsPane({ credential, modelRoutes }: {
   readonly credential?: InstanceCredentialController
@@ -364,7 +365,7 @@ export function ModelsPane({ credential, modelRoutes }: {
       if (outcome.test.state === 'failed') recordRelayFailure({ provider: route, status: 503 })
       await refresh()
     } else {
-      setNotice(`测试未能发起（${outcome.kind === 'refused' ? outcome.code : 'unreachable'}）。`)
+      setNotice(explainRefusal('测试未能发起', outcome.kind === 'refused' ? outcome.code : 'unreachable'))
     }
   }
   const [lastDeletedRoute, setLastDeletedRoute] = useState<ModelRouteRead | null>(null)
@@ -478,7 +479,7 @@ export function ModelsPane({ credential, modelRoutes }: {
                             const firstModel = row.modelIds![0]!
                             void modelRoutes?.setDefault({ provider: row.route, model: firstModel }).then((res) => {
                               if (res?.kind === 'set') setNotice(`已将中转站「${row.route}」的首选模型 ${firstModel} 设为本机默认模型。`)
-                              else setNotice(`设为默认模型未完成（${res?.kind === 'refused' ? res.code : 'unreachable'}）。`)
+                              else setNotice(explainRefusal('设为默认模型未完成', res?.kind === 'refused' ? res.code : 'unreachable'))
                             })
                           }}>设首模型为默认</button>
                         {(row.modelIds ?? []).slice(0, 8).map((mId) => (
@@ -487,7 +488,7 @@ export function ModelsPane({ credential, modelRoutes }: {
                               setRowMenu(null)
                               void modelRoutes?.setDefault({ provider: row.route, model: mId }).then((res) => {
                                 if (res?.kind === 'set') setNotice(`已将「${row.route} / ${mId}」设为本机默认模型。`)
-                                else setNotice(`设为默认模型未完成（${res?.kind === 'refused' ? res.code : 'unreachable'}）。`)
+                                else setNotice(explainRefusal('设为默认模型未完成', res?.kind === 'refused' ? res.code : 'unreachable'))
                               })
                             }}>设为默认：{mId}</button>
                         ))}

@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { SAGE_MARK_PATHS, SAGE_MARK_TRANSFORM } from '../../brand-mark.js'
 
 // Sage 2.0 UI Kit (2026-10-22 icons.svg): 32 unified 24x24 symbols with 1.6px stroke, plus
 // existing aliases (arrow, chevron, bolt, file, panel) so every desktop caller keeps compiling.
@@ -39,6 +40,7 @@ const paths = {
   file: <><path d="M5 2h9l5 5v15H5Zm9 0v6h5" /><path d="M8 13h8m-8 4h6" /></>,
   panel: <><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M9 4v16" /></>,
   bolt: <path d="m13 2-9 12h7l-1 8 10-13h-7Z" />,
+  star: <path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z" />,
   settings: <><circle cx="12" cy="12" r="3" /><path d="m10 2-1 3-3 1-3 1 1 4-1 4 3 2 3 1 1 4h4l1-4 3-1 3-2-1-4 1-4-3-1-3-1-1-3Z" /></>,
   // Frame 61 / Frame 20: sidebar rows each need their own glyph; a shared icon made 收件, 协作,
   // 站点, 运行模式 and 用量 indistinguishable in the 52px icon rail.
@@ -68,12 +70,8 @@ export function Icon({ name, size = 18 }: { readonly name: DesktopIconName; read
  */
 export function SageBrandLogo({ width = 112, height = 49 }: { readonly width?: number; readonly height?: number }): ReactNode {
   return <svg className="sage-brand-logo" viewBox="0 6 384 168" width={width} height={height} fill="none" aria-hidden="true" focusable="false">
-    <g transform="translate(2 10) scale(.771 .72)">
-      <path className="sage-ribbon-body" fill="currentColor" d="M101 27C72 32 38 49 18 72C3 89 3 108 20 121C35 133 58 141 79 147C54 157 28 164 12 176C-7 189-3 209 16 217C39 227 85 213 117 194C142 179 151 160 139 143C128 126 104 112 63 95C85 85 111 76 125 61C143 42 132 22 101 27Z" />
-      <path className="sage-ribbon-upper" fill="currentColor" d="M101 27C87 29 76 33 65 39C43 52 34 69 43 82C47 88 54 92 63 95C85 85 111 76 125 61C143 42 132 22 101 27Z" />
-      <path className="sage-ribbon-fold" fill="currentColor" d="M63 95C84 103 107 112 117 120C124 133 106 145 79 147C85 136 57 109 63 95Z" />
-      <path className="sage-ribbon-lower" fill="currentColor" d="M79 147C105 153 120 165 112 183C104 201 76 212 45 219C33 222 23 220 16 217C-3 209-7 189 12 176C28 164 54 157 79 147Z" />
-      <path className="sage-ribbon-star" fill="currentColor" d="M144 0C148 15 150 18 165 22C150 26 148 29 144 44C140 29 138 26 123 22C138 18 140 15 144 0Z" />
+    <g transform={SAGE_MARK_TRANSFORM}>
+      {SAGE_MARK_PATHS.map((path) => <path key={path.part} className={`sage-ribbon-${path.part}`} fill="currentColor" d={path.d} />)}
     </g>
     <g className="sage-wordmark-path" fill="currentColor" transform="translate(74.555 36.661) scale(.5431 .5498)">
       <path d="M237 52C226 39 212 34 194 34C168 34 151 47 151 67C151 86 165 95 188 101L205 106C216 109 220 112 220 120C220 128 212 133 198 133C181 133 169 126 159 116L145 132C158 147 176 154 198 154C226 154 244 141 244 120C244 100 231 91 207 85L190 80C177 77 173 74 173 68C173 60 181 55 194 55C206 55 217 60 225 69L237 52Z" />
@@ -90,12 +88,8 @@ export function SageBrandLogo({ width = 112, height = 49 }: { readonly width?: n
  */
 export function SageBrandMark({ width = 56, height = 72, className = 'tree-stamp' }: { readonly width?: number; readonly height?: number; readonly className?: string }): ReactNode {
   return <div className={className} aria-hidden="true"><svg viewBox="0 6 130 168" width={width} height={height} fill="none" focusable="false">
-    <g transform="translate(2 10) scale(.771 .72)">
-      <path className="sage-ribbon-body" fill="currentColor" d="M101 27C72 32 38 49 18 72C3 89 3 108 20 121C35 133 58 141 79 147C54 157 28 164 12 176C-7 189-3 209 16 217C39 227 85 213 117 194C142 179 151 160 139 143C128 126 104 112 63 95C85 85 111 76 125 61C143 42 132 22 101 27Z" />
-      <path className="sage-ribbon-upper" fill="currentColor" d="M101 27C87 29 76 33 65 39C43 52 34 69 43 82C47 88 54 92 63 95C85 85 111 76 125 61C143 42 132 22 101 27Z" />
-      <path className="sage-ribbon-fold" fill="currentColor" d="M63 95C84 103 107 112 117 120C124 133 106 145 79 147C85 136 57 109 63 95Z" />
-      <path className="sage-ribbon-lower" fill="currentColor" d="M79 147C105 153 120 165 112 183C104 201 76 212 45 219C33 222 23 220 16 217C-3 209-7 189 12 176C28 164 54 157 79 147Z" />
-      <path className="sage-ribbon-star" fill="currentColor" d="M144 0C148 15 150 18 165 22C150 26 148 29 144 44C140 29 138 26 123 22C138 18 140 15 144 0Z" />
+    <g transform={SAGE_MARK_TRANSFORM}>
+      {SAGE_MARK_PATHS.map((path) => <path key={path.part} className={`sage-ribbon-${path.part}`} fill="currentColor" d={path.d} />)}
     </g>
   </svg></div>
 }

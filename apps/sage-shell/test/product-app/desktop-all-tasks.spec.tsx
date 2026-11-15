@@ -142,14 +142,17 @@ describe('全部任务 table over the matterList projection (R4)', () => {
 
   it('keeps an unreadable roster distinguishable from a real empty one, without fake counts', async () => {
     const unreadable = await mount({ matterList: UNREADABLE })
-    expect(page(unreadable, '全部任务')?.textContent).toContain('事项名册读取不可用（原因码 matter-list-rehydrate-failed）')
+    // 2026-11-15: the failed read speaks the user's language; the code rides data-reason.
+    expect(page(unreadable, '全部任务')?.textContent).toContain('任务列表暂时读不出来')
+    expect(page(unreadable, '全部任务')?.textContent).not.toContain('matter-list-rehydrate-failed')
+    expect(page(unreadable, '全部任务')?.querySelector('.state-panel[data-tone="unavailable"]')?.getAttribute('data-reason')).toBe('matter-list-rehydrate-failed')
     expect(page(unreadable, '全部任务')?.textContent).not.toContain('还没有任务')
     expect(chips(unreadable)).toHaveLength(0)
     expect(page(unreadable, '全部任务')?.querySelector('.partition-count')).toBeNull()
 
     const empty = await mount({ matterList: EMPTY })
     expect(page(empty, '全部任务')?.textContent).toContain('还没有任务')
-    expect(page(empty, '全部任务')?.textContent).not.toContain('事项名册读取不可用')
+    expect(page(empty, '全部任务')?.textContent).not.toContain('任务列表暂时读不出来')
     expect(chips(empty).map(chip => chip.textContent)).toEqual(['全部0', '待我处理0', '进行中0', '待验收0'])
     await click(empty.querySelector<HTMLButtonElement>('button[aria-label="开始新任务"]')!)
     expect(page(empty, '全部任务')).toBeNull()

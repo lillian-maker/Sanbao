@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 
 import { adoptDesktopWorkspace } from './adopt.js'
 import { postDesktopMatterLink } from './client.js'
 import { EditDraftsSection } from './edit-drafts-view.js'
-import { Icon } from './icons.js'
+import { Icon, type DesktopIconName } from './icons.js'
 import { batchDesktopMatters, restoreDesktopMatter, type MatterAdminActionResult } from './matter-admin-actions.js'
 import { selectDesktopMatter } from './matter-selection.js'
 import { NewMatterPanel } from './new-matter.js'
@@ -13,6 +13,8 @@ import { explainDesktopTurnFailure } from './session-view.js'
 import type { DesktopReadState } from './session-controller.js'
 import { mutateDesktopWorkspace } from './workspace-mutations.js'
 import { WorkspaceRulesSection } from './workspace-rules-section.js'
+import { describeRosterUnavailable, explainRefusal } from './reason-copy.js'
+import { StatePanel } from './state-panel.js'
 
 // T03: the workspace page consumes the service's workspace-follow projection read. The list is
 // rendered strictly in the service's own order; an order id without an entry is skipped, never
@@ -24,6 +26,10 @@ import { WorkspaceRulesSection } from './workspace-rules-section.js'
 // option labels. Selection only fills the draft; the explicit save action is the one writer.
 const CREATE_ICON_OPTIONS = ['方格', '闪电', '星标'] as const
 const CREATE_COLOR_OPTIONS = ['绿', '蓝', '橙'] as const
+// ADR-0491 D5: the saved icon and colour are drawn on the workspace row. Until 2026-11-15 the
+// form saved them and nothing in the product showed them.
+const WORKSPACE_ICON: Record<string, DesktopIconName> = { 方格: 'grid', 闪电: 'bolt', 星标: 'star' }
+const WORKSPACE_TONE: Record<string, 'success' | 'brand' | 'warning'> = { 绿: 'success', 蓝: 'brand', 橙: 'warning' }
 
 // ADR-0316 (R16/O04): the matter roster and the administration read-backs. Every write (archive/
 // restore/batch/rename; groups' create/rename/remove/membership) rides a direct-provider-bypass
@@ -32,7 +38,7 @@ const CREATE_COLOR_OPTIONS = ['绿', '蓝', '橙'] as const
 const MATTER_TRIGGER_LABEL: Record<string, string> = {
   'attempt-unknown': '尝试结果未知', 'attempt-failed': '尝试失败', 'pending-inputs': '待继续输入',
 }
-const MATTER_ADMIN_NOTE = '归档后的事项可以在这里恢复；重命名以服务回读的结果为准。'
+const MATTER_ADMIN_NOTE = '归档后的事项可以在这里恢复。'
 
 export function MatterSection({ state, currentMatterRef, refresh, prefillWorkspaceId, onEnterSession, onNavigate }: {
   readonly state: DesktopReadState
@@ -124,7 +130,7 @@ export function MatterSection({ state, currentMatterRef, refresh, prefillWorkspa
     if (batchBusy) return
     setBatchBusy(true)
     void action().then((result) => {
-      setBatchNote(result.ok ? done : describeControlRefusal(result.code) ?? `未受理（${result.code ?? 'unknown'}）。`)
+      setBatchNote(result.ok ? done : describeControlRefusal(result.code) ?? explainRefusal('未受理', result.code ?? 'unknown'))
       setBatchBusy(false)
       if (result.ok) setBatchTargets([])
       refresh?.()
@@ -137,7 +143,7 @@ export function MatterSection({ state, currentMatterRef, refresh, prefillWorkspa
     void selectDesktopMatter(matterId, expectedContextGeneration).then((result) => {
       setSelectingMatter(null)
       if (result.state === 'selected') refresh?.()
-      else setSelectionNote(describeControlRefusal(result.code) ?? `事项选择未完成（${result.code}）。`)
+      else setSelectionNote(describeControlRefusal(result.code) ?? explainRefusal('事项选择未完成', result.code))
     })
   }
   // P1-T3: one action binds the matter to a workspace, marks that link default and selects the
@@ -149,11 +155,11 @@ export function MatterSection({ state, currentMatterRef, refresh, prefillWorkspa
     setLinkNote('')
     try {
       const linked = await postDesktopMatterLink('link', matterRef, workspaceRef)
-      if (!linked.ok) { setLinkNote(describeControlRefusal(linked.code) ?? `事项关联未完成（${linked.code}）；可重试。`); return false }
+      if (!linked.ok) { setLinkNote(describeControlRefusal(linked.code) ?? explainRefusal('事项关联未完成', linked.code, '；可重试。')); return false }
       const defaulted = await postDesktopMatterLink('set-default', matterRef, workspaceRef)
-      if (!defaulted.ok) { setLinkNote(describeControlRefusal(defaulted.code) ?? `默认工作区未设置（${defaulted.code}）；可重试。`); return false }
+      if (!defaulted.ok) { setLinkNote(describeControlRefusal(defaulted.code) ?? explainRefusal('默认工作区未设置', defaulted.code, '；可重试。')); return false }
       const selected = await selectDesktopMatter(matterRef, expectedContextGeneration)
-      if (selected.state !== 'selected') { setLinkNote(describeControlRefusal(selected.code) ?? `事项选择未完成（${selected.code}）；可重试。`); return false }
+      if (selected.state !== 'selected') { setLinkNote(describeControlRefusal(selected.code) ?? explainRefusal('事项选择未完成', selected.code, '；可重试。')); return false }
       setLinkNote('执行环境已就绪：默认工作区已绑定，事项已选为当前上下文。')
       refresh?.()
       return true
@@ -168,13 +174,15 @@ export function MatterSection({ state, currentMatterRef, refresh, prefillWorkspa
   return <section className="matter-section" aria-label="事项">
     <h2>事项</h2>
     {matterLinks !== undefined && matterLinks.state !== 'read'
-      ? <p className="workspace-note" role="status">{`事项关联读取不可用（原因码 ${matterLinks.code ?? 'matter-links-unavailable'}）。`}</p>
+      ? <p className="workspace-note" role="status" data-reason={matterLinks.code ?? 'matter-links-unavailable'}>事项与工作区的关联暂时读不出来。</p>
       : null}
     {matterList !== undefined && (matterList.state !== 'read'
-      ? <p className="workspace-note" role="status">{`事项名册读取不可用（原因码 ${matterList.code ?? 'matter-list-unavailable'}）；不据此断言无事项。`}</p>
+      ? <StatePanel tone="unavailable" icon="refresh" reason={matterList.code ?? 'matter-list-unavailable'}
+        {...describeRosterUnavailable(matterList.code)}
+        {...(refresh === undefined ? {} : { primary: { label: '重试', ariaLabel: '重新读取事项列表', onClick: refresh } })} />
       : <div className="matter-roster" aria-label="事项名册">
         <p className="control-note matter-partition-links" role="status">
-          三个分区各有独立页面，计数只在那里显示：
+          按状态查看事项：
           <button type="button" className="text-button" onClick={() => onNavigate?.('收件')}>收件</button>
           <button type="button" className="text-button" onClick={() => onNavigate?.('进行中')}>进行中</button>
           <button type="button" className="text-button" onClick={() => onNavigate?.('成果')}>成果</button>
@@ -245,7 +253,7 @@ export function MatterSection({ state, currentMatterRef, refresh, prefillWorkspa
               void postDesktopMatterLink('unlink', linkMatterRef, linkWorkspaceRef).then((res) => {
                 setLinkBusy(false)
                 if (res.ok) { setLinkNote('已解除该事项与工作区的关联。'); refresh?.() }
-                else setLinkNote(`解除关联未完成（${res.code}）。`)
+                else setLinkNote(explainRefusal('解除关联未完成', res.code))
               })
             }}>解除关联</button>
           <button type="button" className="text-button" aria-label="清除事项默认工作区"
@@ -256,11 +264,11 @@ export function MatterSection({ state, currentMatterRef, refresh, prefillWorkspa
               void postDesktopMatterLink('set-default', linkMatterRef, null).then((res) => {
                 setLinkBusy(false)
                 if (res.ok) { setLinkNote('已清除该事项的默认工作区。'); refresh?.() }
-                else setLinkNote(`清除默认工作区未完成（${res.code}）。`)
+                else setLinkNote(explainRefusal('清除默认工作区未完成', res.code))
               })
             }}>清除默认</button>
           {workspaces?.state !== 'read' || matterLinks?.state !== 'read'
-            ? <p className="workspace-note" role="status">工作区或事项关联读取不可用；不能建立默认工作区。</p>
+            ? <p className="workspace-note" role="status">工作区或关联暂时读不出来，现在不能设置默认工作区。</p>
             : null}
           {linkNote !== '' ? <p className="workspace-note" role="status">{linkNote}</p> : null}
         </div> : null}
@@ -271,7 +279,7 @@ export function MatterSection({ state, currentMatterRef, refresh, prefillWorkspa
         onCancel={() => setNewMatterOpen(false)} />
       : null}
     {matterAdmin !== undefined && (matterAdmin.state !== 'read'
-      ? <p className="workspace-note" role="status">事项管理读取不可用；不据此断言无归档记录。</p>
+      ? <p className="workspace-note" role="status">已归档的事项暂时读不出来，这不代表没有归档记录。</p>
       : <details className="matter-drawer matter-admin-drawer">
         <summary>事项管理</summary>
         <div className="matter-admin-card" aria-label="事项管理读回">
@@ -309,7 +317,7 @@ export function MatterSection({ state, currentMatterRef, refresh, prefillWorkspa
               </label>
               <button type="button" className="text-button" aria-label="批量归档所选事项"
                 disabled={batchBusy || batchTargets.length === 0}
-                onClick={() => runBatchAdmin(() => batchDesktopMatters('archive', batchTargets, batchGround), `批量归档（${batchGround === 'completed' ? '已完成' : '已停止'}）已提交（以服务回读为准）。`)}>归档所选</button>
+                onClick={() => runBatchAdmin(() => batchDesktopMatters('archive', batchTargets, batchGround), `批量归档（${batchGround === 'completed' ? '已完成' : '已停止'}）已提交。`)}>归档所选</button>
               <button type="button" className="text-button" aria-label="批量恢复所选事项"
                 disabled={batchBusy || batchTargets.length === 0}
                 onClick={() => runBatchAdmin(() => batchDesktopMatters('restore', batchTargets), '批量恢复已提交（以服务回读为准）。')}>恢复所选</button>
@@ -386,7 +394,7 @@ export function WorkspacePage({ state, retry, refreshNow, navigate, initialPrefi
         setMutateNote('改名未完成（网络或超时）——列表保持原样，正在重新读取。')
         ;(refreshNow ?? retry)()
       } else {
-        setMutateNote(outcome.code === 'persistence-unavailable' ? (describeControlRefusal(outcome.code) ?? `改名被拒绝（${outcome.code}）——列表未改变。`) : `改名被拒绝（${outcome.code}）——列表未改变。`)
+        setMutateNote(outcome.code === 'persistence-unavailable' ? (describeControlRefusal(outcome.code) ?? explainRefusal('改名被拒绝', outcome.code, '——列表未改变。')) : explainRefusal('改名被拒绝', outcome.code, '——列表未改变。'))
       }
     } finally { setMutating(null) }
   }
@@ -406,7 +414,7 @@ export function WorkspacePage({ state, retry, refreshNow, navigate, initialPrefi
         setMutateNote('移除工作区未完成（网络或超时）——列表保持原样，正在重新读取。')
         ;(refreshNow ?? retry)()
       } else {
-        setMutateNote(outcome.code === 'persistence-unavailable' ? (describeControlRefusal(outcome.code) ?? `移除工作区被拒绝（${outcome.code}）——列表未改变。`) : `移除工作区被拒绝（${outcome.code}）——列表未改变。`)
+        setMutateNote(outcome.code === 'persistence-unavailable' ? (describeControlRefusal(outcome.code) ?? explainRefusal('移除工作区被拒绝', outcome.code, '——列表未改变。')) : explainRefusal('移除工作区被拒绝', outcome.code, '——列表未改变。'))
       }
     } finally { setMutating(null) }
   }
@@ -422,7 +430,7 @@ export function WorkspacePage({ state, retry, refreshNow, navigate, initialPrefi
         setMutateNote('排序未完成（网络或超时）——列表保持原样，正在重新读取。')
         ;(refreshNow ?? retry)()
       } else {
-        setMutateNote(outcome.code === 'persistence-unavailable' ? (describeControlRefusal(outcome.code) ?? `排序被拒绝（${outcome.code}）——列表未改变。`) : `排序被拒绝（${outcome.code}）——列表未改变。`)
+        setMutateNote(outcome.code === 'persistence-unavailable' ? (describeControlRefusal(outcome.code) ?? explainRefusal('排序被拒绝', outcome.code, '——列表未改变。')) : explainRefusal('排序被拒绝', outcome.code, '——列表未改变。'))
       }
     } finally { setMutating(null) }
   }
@@ -431,10 +439,10 @@ export function WorkspacePage({ state, retry, refreshNow, navigate, initialPrefi
     setAdoptBusy(true)
     void adoptDesktopWorkspace().then(outcome => {
       setAdoptBusy(false)
-      if (outcome.state === 'refused') setAdoptNotice(outcome.code === 'persistence-unavailable' ? (describeControlRefusal(outcome.code) ?? `本次未接入（${outcome.code}），没有创建或绑定任何工作区。`) : `本次未接入（${outcome.code}），没有创建或绑定任何工作区。`)
+      if (outcome.state === 'refused') setAdoptNotice(outcome.code === 'persistence-unavailable' ? (describeControlRefusal(outcome.code) ?? explainRefusal('本次未接入', outcome.code, '，没有创建或绑定任何工作区。')) : explainRefusal('本次未接入', outcome.code, '，没有创建或绑定任何工作区。'))
       else if (outcome.state === 'cancelled') setAdoptNotice('已取消目录选择；没有创建或绑定任何工作区。')
       else {
-        setAdoptNotice(`已接入工作区 ${outcome.title}；列表以下一次读取为准。`)
+        setAdoptNotice(`已接入工作区 ${outcome.title}。`)
         // P1 follow-up: the adopted workspace is immediately pre-selected in the link select,
         // so the next click binds it instead of the user re-picking it from the dropdown.
         setPrefillWorkspaceId(outcome.workspaceId)
@@ -473,8 +481,8 @@ export function WorkspacePage({ state, retry, refreshNow, navigate, initialPrefi
         ;(refreshNow ?? retry)()
       } else if (outcome.state === 'refused') {
         setMetaNote(outcome.code === 'persistence-unavailable'
-          ? (describeControlRefusal(outcome.code) ?? `保存工作区信息被拒绝（${outcome.code}）。`)
-          : `保存工作区信息被拒绝（${outcome.code}）。`)
+          ? (describeControlRefusal(outcome.code) ?? explainRefusal('保存工作区信息被拒绝', outcome.code))
+          : explainRefusal('保存工作区信息被拒绝', outcome.code))
       } else if (outcome.state === 'unknown') {
         setMetaNote('保存工作区信息未完成（网络或超时）——列表保持原样，正在重新读取。')
         ;(refreshNow ?? retry)()
@@ -490,11 +498,11 @@ export function WorkspacePage({ state, retry, refreshNow, navigate, initialPrefi
     setCreateBusy(true)
     void adoptDesktopWorkspace().then(outcome => {
       setCreateBusy(false)
-      if (outcome.state === 'refused') setCreateNote(outcome.code === 'persistence-unavailable' ? (describeControlRefusal(outcome.code) ?? `本次未接入（${outcome.code}），没有创建或绑定任何工作区。`) : `本次未接入（${outcome.code}），没有创建或绑定任何工作区。`)
+      if (outcome.state === 'refused') setCreateNote(outcome.code === 'persistence-unavailable' ? (describeControlRefusal(outcome.code) ?? explainRefusal('本次未接入', outcome.code, '，没有创建或绑定任何工作区。')) : explainRefusal('本次未接入', outcome.code, '，没有创建或绑定任何工作区。'))
       else if (outcome.state === 'cancelled') setCreateNote('已取消目录选择；没有创建或绑定任何工作区。')
       else {
         selectWorkspaceInfo({ workspaceId: outcome.workspaceId, title: outcome.title, path: outcome.path })
-        setCreateNote(`已接入工作区 ${outcome.title}；列表以下一次读取为准。`)
+        setCreateNote(`已接入工作区 ${outcome.title}。`)
         ;(refreshNow ?? retry)()
       }
     })
@@ -507,7 +515,8 @@ export function WorkspacePage({ state, retry, refreshNow, navigate, initialPrefi
       const byId = new Map(list.entries.map(entry => [entry.workspaceId, entry]))
       const rows = list.order.map(id => byId.get(id)).filter(entry => entry !== undefined)
       body = rows.length === 0
-        ? <p className="workspace-note" role="status">暂无已接入工作区。</p>
+        ? <StatePanel tone="empty" icon="folder" title="暂无已接入工作区"
+          detail="用右上角的「接入工作区」选择一个文件夹。" />
         : <ul className="workspace-list" aria-label="已接入工作区列表">
           {rows.map((entry, idx) => <li key={entry.workspaceId} className="workspace-entry"
             {...(canPrefill
@@ -525,7 +534,12 @@ export function WorkspacePage({ state, retry, refreshNow, navigate, initialPrefi
                 },
               }
               : {})}>
-            <strong title={entry.path}>{entry.title}</strong><small>{`会话数 ${entry.sessionCount}`}</small>
+            <span className="workspace-entry-mark" aria-hidden="true"
+              {...(entry.icon === undefined ? {} : { 'data-icon': entry.icon })}
+              {...(WORKSPACE_TONE[entry.color ?? ''] === undefined ? {} : { 'data-tone': WORKSPACE_TONE[entry.color ?? ''] })}>
+              <Icon name={WORKSPACE_ICON[entry.icon ?? ''] ?? 'folder'} size={15} /></span>
+            <strong title={entry.path}>{entry.title}</strong>
+            <small>{[`会话数 ${entry.sessionCount}`, entry.description ?? ''].filter((part) => part !== '').join(' · ')}</small>
             {idx > 0
               ? <button type="button" className="text-button" aria-label={`上移工作区 ${entry.title}`}
                 disabled={mutating !== null}
@@ -554,20 +568,24 @@ export function WorkspacePage({ state, retry, refreshNow, navigate, initialPrefi
           </li>)}
         </ul>
     } else {
-      const reason = list?.reason ?? 'unknown'
-      body = <p className="workspace-note" role="status">{`工作区列表不可用（原因码 ${reason}）；可以重新读取状态后再查看。`}</p>
+      body = <StatePanel tone="unavailable" icon="refresh" reason={list?.reason ?? 'unknown'} title="工作区列表暂时读不出来"
+        detail="这不代表没有工作区，只是这次没读到。重试一次；如果一直这样，可以在「设置 › 帮助与诊断」导出诊断包。"
+        primary={{ label: '重试', ariaLabel: '重新读取工作区列表', onClick: retry }} />
     }
   } else {
     const waiting = state.kind === 'blocked'
-      ? '状态读取被拒绝；工作区列表暂不能显示，可以重新读取。'
+      ? '这次读取没有被受理，工作区列表暂不能显示。可以稍后重试。'
       : state.kind === 'loading'
-        ? '正在读取服务状态；工作区列表以本次读取结果为准。'
-        : '未能取得可用读数；工作区列表暂不能显示，可以重新读取。'
+        ? '正在读取工作区…'
+        : '这次没读到，工作区列表暂不能显示。可以稍后重试。'
     body = <p className="workspace-note" role="status">{waiting}</p>
   }
   return <section className="workspace-page" aria-label="工作区">
     <div className="workspace-header">
-      <h1>工作区</h1>
+      <div>
+        <h1>工作区</h1>
+        <p className="page-note workspace-lede">工作区是你接入 Sage 的本机文件夹，任务可以读取其中的资料。移除工作区只取消登记，文件夹和文件保留在磁盘上。</p>
+      </div>
       <button className="primary-button" aria-label="接入工作区" disabled={adoptBusy} onClick={startAdopt}><Icon name="plus" size={13} />接入工作区</button>
     </div>
     {state.kind === 'read' && state.session !== undefined && state.session.lastTurnEnd === 'error'
@@ -583,9 +601,15 @@ export function WorkspacePage({ state, retry, refreshNow, navigate, initialPrefi
         </p>
       })()
       : null}
+    {adoptNotice !== '' && <p className="workspace-note workspace-adopt-note" role="status">{adoptNotice}</p>}
+    <section className="workspace-block" aria-label="已接入的工作区">
+      <h2>已接入的工作区</h2>
+      {body}
+      {mutateNote !== '' && <p className="workspace-note" role="status">{mutateNote}</p>}
+    </section>
     {state.kind === 'read' && <section className="workspace-create" aria-label="新建工作区">
-      <h2>接入已有目录</h2>
-      <p className="control-note">选择文件夹后立即接入工作区。</p>
+      <h2>图标、颜色与描述</h2>
+      <p className="control-note">选择文件夹后立即接入工作区。图标、颜色和描述保存后显示在上方的列表里。</p>
       <div className="workspace-create-field" aria-label="源文件夹">
         {createDir === null
           ? <><span className="workspace-create-dir-empty">未选择文件夹</span>
@@ -630,8 +654,6 @@ export function WorkspacePage({ state, retry, refreshNow, navigate, initialPrefi
       {createNote !== '' && <p className="workspace-create-note" role="status">{createNote}</p>}
       {metaNote !== '' && <p className="workspace-create-note" role="status">{metaNote}</p>}
     </section>}
-    {body}
-    {mutateNote !== '' && <p className="workspace-note" role="status">{mutateNote}</p>}
     <MatterSection state={state}
       {...(state.kind === 'read' && state.session !== undefined ? { currentMatterRef: state.session.context.matterRef } : {})}
       {...(prefillWorkspaceId !== undefined ? { prefillWorkspaceId } : {})}
@@ -639,10 +661,9 @@ export function WorkspacePage({ state, retry, refreshNow, navigate, initialPrefi
       onEnterSession={() => navigate('新任务')}
       onNavigate={(target) => navigate(target)} />
     <EditDraftsSection key={state.kind === 'read' && state.session !== undefined ? state.session.context.matterRef : 'none'}
+      matterSelected={state.kind === 'read' && state.activeContext?.state === 'active'}
       {...(state.kind === 'read' && state.editDrafts !== undefined ? { slot: state.editDrafts } : {})}
       {...(refreshNow === undefined ? {} : { onChanged: refreshNow })} />
-    {adoptNotice !== '' && <p className="workspace-note workspace-adopt-note" role="status">{adoptNotice}</p>}
-    <button className="text-button" onClick={() => navigate('新任务')}>返回任务输入</button>
   </section>
 }
 

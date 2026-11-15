@@ -12,6 +12,7 @@ import {
   type InboxDeliveryMode,
 } from './inbox-directory.js'
 import { formatRelativeTime } from './relative-time.js'
+import { explainRefusal } from './reason-copy.js'
 
 /** S047/S051/S052 (Figma 收件 › 消息渠道): the channel-configuration section over
  *  `/.sage/inbox/channels`. Every card is a real store record — feishu/wecom type,
@@ -70,7 +71,7 @@ export function InboxChannelsSection(): ReactNode {
         reload()
         return true
       }
-      setNotice(result.message ?? `写入未保存（${result.code ?? result.state}）`)
+      setNotice(result.message ?? explainRefusal('写入未保存', result.code ?? result.state))
       return false
     } finally {
       setBusy(false)
@@ -157,7 +158,7 @@ export function InboxChannelsSection(): ReactNode {
     {snapshot === 'loading'
       ? <p className="workspace-note" role="status">正在读取渠道配置…</p>
       : snapshot.state !== 'read'
-        ? <p className="workspace-note" role="status">{`渠道配置读取不可用（原因码 ${snapshot.code ?? 'inbox-channels-unavailable'}）；不据此断言无渠道。`}</p>
+        ? <p className="workspace-note" role="status" data-reason={snapshot.code ?? 'inbox-channels-unavailable'}>渠道配置暂时读不出来，这不代表没有渠道。</p>
         : channels.length === 0
           ? <div className="sg-empty" role="status">
             <h3>还没有接入消息渠道。</h3>

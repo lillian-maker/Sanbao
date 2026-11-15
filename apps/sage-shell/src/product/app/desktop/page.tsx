@@ -621,7 +621,7 @@ export function DesktopPage({
             ? <MatterPartitionPage page="action" title="收件"
               note="外部渠道里需要处理的消息，会自动整理成待办；此处只呈现已记录的事项，不代表已代为发送任何回复。"
               list={state.kind === 'read' ? state.matterList : undefined}
-              navigate={navigate}
+              navigate={navigate} onRetry={retry}
               {...(state.kind === 'read' && state.matterList?.state === 'read' && state.activeContext?.contextGeneration !== undefined
                 ? { onOpenMatter: (matterRef: string) => openMatterFromRoster(matterRef) }
                 : {})} />
@@ -629,7 +629,7 @@ export function DesktopPage({
             ? <MatterPartitionPage page="in-progress" title="进行中"
               note="你交办的事进展如何；需要你决定的事项在收件中。"
               list={state.kind === 'read' ? state.matterList : undefined}
-              navigate={navigate}
+              navigate={navigate} onRetry={retry}
               {...(state.kind === 'read' && state.matterList?.state === 'read' && state.activeContext?.contextGeneration !== undefined
                 ? { onOpenMatter: (matterRef: string) => openMatterFromRoster(matterRef) }
                 : {})} />
@@ -637,7 +637,7 @@ export function DesktopPage({
             ? <MatterPartitionPage page="acceptance" title="成果"
               note="已有候选成果、等待验收的事项。验收结论由验收动作产生，不以回复结束代替。"
               list={state.kind === 'read' ? state.matterList : undefined}
-              navigate={navigate}
+              navigate={navigate} onRetry={retry}
               {...(state.kind === 'read' && state.matterList?.state === 'read' && state.activeContext?.contextGeneration !== undefined
                 ? { onOpenMatter: (matterRef: string) => openMatterFromRoster(matterRef) }
                 : {})} />
@@ -669,7 +669,7 @@ export function DesktopPage({
           : page === '全部任务'
             ? <AllTasksPage
               list={state.kind === 'read' ? state.matterList : undefined}
-              navigate={navigate}
+              navigate={navigate} onRetry={retry}
               {...(state.kind === 'read' && state.matterList?.state === 'read'
                 && state.activeContext?.contextGeneration != null
                 ? { onOpenMatter: (matterRef: string) => openMatterFromRoster(matterRef) }

@@ -145,8 +145,10 @@ describe('billing estimate section (S064/S066)', () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ code: 'billing-unavailable' }), { status: 200 })))
     const container = await mountSection()
     const region = container.querySelector('[aria-label="本地用量估算"]') as HTMLElement
-    expect(region.textContent).toContain('估算记录读取不可用')
-    expect(region.textContent).toContain('billing-unavailable')
+    // B4: the sentence speaks the user's language; the code is machine-readable only.
+    expect(region.textContent).toContain('估算记录暂时读不出来')
+    expect(region.textContent).not.toContain('billing-unavailable')
+    expect(region.querySelector('[data-reason="billing-unavailable"]')).not.toBeNull()
     expect(region.textContent).not.toContain('还没有估算记录')
   })
 })

@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react'
 import { Icon } from './icons.js'
 import { describeControlRefusal, type SessionControlResult } from './session-controls.js'
 import type { DesktopApprovalGrantScope, DesktopApprovals, DesktopClarificationAnswer, DesktopClarifications, DesktopModelQueue, DesktopToolResultField, DesktopToolResults } from './session.js'
+import { describeReasonFamily, explainRefusal } from './reason-copy.js'
 
 function formatDelayMs(ms: number): string {
   return ms % 1000 === 0 ? `${ms / 1000}s` : `${(ms / 1000).toFixed(1)}s`
@@ -81,7 +82,7 @@ export function ApprovalsSection({ approvals, onAnswer, onWithdraw, onRevokeGran
   const run = (action: () => Promise<SessionControlResult>, recorded: string) => {
     void action().then((result) => {
       setNote(!result.ok
-        ? describeControlRefusal(result.code) ?? `未受理（${result.code ?? 'unknown'}）。`
+        ? describeControlRefusal(result.code) ?? explainRefusal('未受理', result.code ?? 'unknown')
         : result.receiptState === 'unknown'
           ? '结果未知（已记录，待核对，不自动重试）。'
           : recorded)
@@ -142,7 +143,7 @@ export function ApprovalsSection({ approvals, onAnswer, onWithdraw, onRevokeGran
       {item.toolName}（{item.requestId}）· 已失效（{item.lapse === 'stopped' ? '会话暂停' : '等待已离开'}）
     </p>)}
     {receipts.map((receipt) => <p className="control-note" key={`receipt:${receipt.requestId}`} data-approval-receipt={receipt.state}>
-      {receipt.requestId}{receipt.outcome !== null ? ` · ${APPROVAL_OUTCOME_LABEL[receipt.outcome]}` : ''}{receipt.via === 'grant' ? ' · 范围自动放行' : ''} · {APPROVAL_RECEIPT_LABEL[receipt.state]}{receipt.code !== null ? `（${receipt.code}）` : ''}
+      {receipt.requestId}{receipt.outcome !== null ? ` · ${APPROVAL_OUTCOME_LABEL[receipt.outcome]}` : ''}{receipt.via === 'grant' ? ' · 范围自动放行' : ''} · {APPROVAL_RECEIPT_LABEL[receipt.state]}{receipt.code !== null ? `：${describeReasonFamily(receipt.code)}` : ''}
     </p>)}
     {warning !== null ? <p className="control-note" role="status" data-approval-warning={warning}>部分回执或失效记录格式异常（{warning}），有效等待项已保留。</p> : null}
     {note !== '' ? <p className="approval-note" role="status">{note}</p> : null}
@@ -218,7 +219,7 @@ export function ClarificationsSection({ clarifications, onAnswer }: {
       const message = !result.ok
         ? (result.code !== null ? CLARIFICATION_REFUSAL[result.code] : undefined)
           ?? describeControlRefusal(result.code)
-          ?? `回答提交失败（${result.code ?? '未知'}）：未确认送达，请核对。`
+          ?? explainRefusal('回答提交失败', result.code ?? '未知', '：未确认送达，请核对。')
         : result.receiptState === 'unknown'
           ? '结果未知（已记录，待核对，不自动重试）。'
           : '已提交并等待服务记录。'
@@ -348,7 +349,7 @@ function controlItemNote(result: SessionControlResult, kind: 'edit' | 'remove'):
   if (result.code === 'queue-item-not-found') return '这一项已开始处理（不在队列里了）——以服务快照为准。'
   if (result.code === 'queue-no-session') return '还没有会话：没有队列项可改。'
   if (result.code === 'queue-edit-invalid') return '修改内容为空或超长：没有提交。'
-  return `未受理（${result.code ?? 'unknown'}）。`
+  return explainRefusal('未受理', result.code ?? 'unknown')
 }
 
 /** ADR-0313 (S07): one editable item list shared by the pending inputs and the queue occurrences.

@@ -1,8 +1,9 @@
 import { useState, type KeyboardEvent, type ReactNode } from 'react'
 import type { DesktopMatterList, DesktopMatterListItem } from './client.js'
 import type { Page } from './desktop-home-content.js'
-import { Icon } from './icons.js'
+import { describeRosterUnavailable } from './reason-copy.js'
 import { formatRelativeTime } from './relative-time.js'
+import { StatePanel } from './state-panel.js'
 
 /** R4: 全部任务 is a flat table over the same `matterList` projection the three partition pages
  *  read. It opens no second data channel: rows, statuses and chip counts all come from
@@ -37,6 +38,8 @@ export type AllTasksPageProps = {
   readonly list: DesktopMatterList | undefined
   readonly navigate: (page: Page) => void
   readonly onOpenMatter?: (matterRef: string) => void
+  /** Re-reads the roster; the unavailable panel offers it as the one recovery action. */
+  readonly onRetry?: () => void
 }
 
 function countOf(counts: DesktopMatterList['counts'], filter: TaskFilter): number {
@@ -82,7 +85,7 @@ function Row({ item, onOpen }: { readonly item: DesktopMatterListItem, readonly 
   </tr>
 }
 
-export function AllTasksPage({ list, navigate, onOpenMatter }: AllTasksPageProps): ReactNode {
+export function AllTasksPage({ list, navigate, onOpenMatter, onRetry }: AllTasksPageProps): ReactNode {
   const [filter, setFilter] = useState<TaskFilter>('all')
   const counts = list?.state === 'read' ? list.counts : null
   const items = list?.state === 'read'
@@ -104,22 +107,15 @@ export function AllTasksPage({ list, navigate, onOpenMatter }: AllTasksPageProps
         </div>}
     </header>
     {list === undefined || list.state === 'unavailable'
-      ? <p className="workspace-note" role="status">{`事项名册读取不可用（原因码 ${list?.code ?? 'matter-list-unavailable'}）；不据此断言无任务。`}</p>
+      ? <StatePanel tone="unavailable" icon="refresh" reason={list?.code ?? 'matter-list-unavailable'}
+        {...describeRosterUnavailable(list?.code)}
+        {...(onRetry === undefined ? {} : { primary: { label: '重试', ariaLabel: '重新读取任务列表', onClick: onRetry } })} />
       : list.items.length === 0
-        ? <div className="sg-empty" role="status">
-          <Icon name="grid" size={32} />
-          <h3>还没有任务。</h3>
-          <p>新的任务会出现在这里；也可以先把目标写成一条新任务。</p>
-          <button type="button" className="sg-button sg-button-secondary" aria-label="开始新任务"
-            onClick={() => navigate('新任务')}>开始新任务</button>
-        </div>
+        ? <StatePanel tone="empty" icon="grid" title="还没有任务。" detail="新的任务会出现在这里；也可以先把目标写成一条新任务。"
+          secondary={{ label: '开始新任务', ariaLabel: '开始新任务', onClick: () => navigate('新任务') }} />
         : items.length === 0
-          ? <div className="sg-empty" role="status">
-            <h3>当前筛选下没有任务。</h3>
-            <p>清除筛选可以回到全部任务。</p>
-            <button type="button" className="sg-button sg-button-secondary" aria-label="清空任务筛选"
-              onClick={() => setFilter('all')}>清空筛选</button>
-          </div>
+          ? <StatePanel tone="empty" icon="grid" title="当前筛选下没有任务。" detail="清除筛选可以回到全部任务。"
+            secondary={{ label: '清空筛选', ariaLabel: '清空任务筛选', onClick: () => setFilter('all') }} />
           : <table className="all-tasks-table" aria-label="全部任务表格">
             <thead>
               <tr><th scope="col">任务</th><th scope="col">工作区</th><th scope="col">状态</th><th scope="col">更新时间</th></tr>

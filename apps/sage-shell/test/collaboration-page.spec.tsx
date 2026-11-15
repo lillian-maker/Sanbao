@@ -3,6 +3,7 @@
  *  1. a real empty state and the named unavailable must never say the same thing;
  *  2. the undefined slot is a third, distinct state;
  *  3. a refusal keeps the draft and the receipt never becomes the list. */
+import { recentRefusals } from '../src/product/app/desktop/reason-copy.js'
 import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -120,13 +121,15 @@ describe('CollaborationPage', () => {
 
   it('renders the named unavailable and does NOT claim an empty list', async () => {
     const container = await mount({ state: 'unavailable', reason: 'collaboration-store-unavailable' })
-    expect(text(container)).toContain('协作存储不可用（collaboration-store-unavailable）')
+    expect(text(container)).toContain('协作存储不可用：')
+    expect(recentRefusals().some((item) => item.code === 'collaboration-store-unavailable')).toBe(true) // B3: the code lives in diagnostics, not in page copy
     // The negative control: "no store" must never be worded as "no projects".
     expect(text(container)).not.toContain('当前筛选下没有本地项目或 Issue。')
     // ...and it must not wear the empty-state skin: an alert, not a hollow card.
     const alert = container.querySelector('[role="alert"]')
     expect(alert).not.toBeNull()
-    expect(alert!.textContent).toContain('collaboration-store-unavailable')
+    expect(alert!.textContent).toContain('协作存储不可用：')
+    expect(alert!.textContent).not.toContain('collaboration-store-unavailable')
     // A reset control here would imply the empty result came from a filter — it did not.
     expect(container.querySelector('button[aria-label="重置筛选"]')).toBeNull()
   })
@@ -219,7 +222,8 @@ describe('CollaborationPage', () => {
     await typeInto(byLabel(container, '标题') as HTMLInputElement, '新项目')
     await click(control(container, '提交'))
 
-    expect(text(container)).toContain('提交被拒绝（invalid-transition）')
+    expect(text(container)).toContain('提交被拒绝：')
+    expect(recentRefusals().some((item) => item.code === 'invalid-transition')).toBe(true) // B3: the code lives in diagnostics, not in page copy
     // A refusal must not erase what the user typed.
     expect((byLabel(container, '标题') as HTMLInputElement).value).toBe('新项目')
     expect(onChanged).not.toHaveBeenCalled()
@@ -237,7 +241,8 @@ describe('CollaborationPage — discussion section (QDR.P08)', () => {
   it('renders the named unavailable in the discussion section too', async () => {
     const container = await mount({ state: 'unavailable', reason: 'collaboration-store-unavailable' })
     await click(byLabel(container, '讨论')!)
-    expect(text(container)).toContain('协作存储不可用（collaboration-store-unavailable）')
+    expect(text(container)).toContain('协作存储不可用：')
+    expect(recentRefusals().some((item) => item.code === 'collaboration-store-unavailable')).toBe(true) // B3: the code lives in diagnostics, not in page copy
     expect(text(container)).not.toContain('当前筛选下没有本地讨论。')
   })
 
@@ -383,7 +388,8 @@ describe('CollaborationPage — discussion section (QDR.P08)', () => {
     await click(byLabel(container, '提交')!)
     // Still in the draft, with the user's text intact and the reason named.
     expect(byLabel(container, '新建表单')).not.toBeNull()
-    expect(text(container)).toContain('提交被拒绝（duplicate-id）')
+    expect(text(container)).toContain('提交被拒绝：')
+    expect(recentRefusals().some((item) => item.code === 'duplicate-id')).toBe(true) // B3: the code lives in diagnostics, not in page copy
     expect((byLabel(container, '标题') as HTMLInputElement).value).toBe('澄清：本地范围')
   })
 

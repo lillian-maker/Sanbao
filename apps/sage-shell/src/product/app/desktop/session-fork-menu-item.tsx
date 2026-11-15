@@ -1,6 +1,7 @@
 import { type ReactNode } from 'react'
 
 import { forkDesktopDraft } from './lifecycle-actions.js'
+import { explainRefusal } from './reason-copy.js'
 
 /** R7: 「从这条消息新建任务」——the reply menu's fork entry.
  *
@@ -28,7 +29,7 @@ export function SessionForkMenuItem({ sessionId, turn, text, onNote, onClose }: 
     void forkDesktopDraft(text, { sessionId, turn }).then((outcome) => {
       onNote(outcome.ok
         ? `已新建任务草稿 ${outcome.draftId ?? ''}（来源：会话 ${sessionId} 第 ${turn} 轮）。`
-        : `新建任务未完成（${outcome.code ?? 'draft-unavailable'}）。`)
+        : explainRefusal('新建任务未完成', outcome.code ?? 'draft-unavailable'))
     })
   }}>从这条消息新建任务</button>
 }

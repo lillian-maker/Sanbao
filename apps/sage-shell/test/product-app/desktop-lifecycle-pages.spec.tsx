@@ -104,13 +104,18 @@ describe('lifecycle pages over one matterList projection (ADR-0438 D1/D8)', () =
   it('keeps a read failure and an empty partition distinguishable', async () => {
     const unreadable = await mount(withList({ ...THREE_WAY, state: 'unavailable', code: 'matter-list-unavailable', items: [], counts: { action: 0, inProgress: 0, acceptance: 0 } } as typeof THREE_WAY))
     await click(control(unreadable, '收件'))
-    expect(page(unreadable, '收件')?.textContent).toContain('事项名册读取不可用')
+    // 2026-11-15: the failed read speaks the user's language; the code rides data-reason.
+    expect(page(unreadable, '收件')?.textContent).toContain('任务列表暂时读不出来')
+    expect(page(unreadable, '收件')?.textContent).not.toContain('matter-list-unavailable')
+    expect(page(unreadable, '收件')?.querySelector('.state-panel[data-tone="unavailable"]')?.getAttribute('data-reason')).toBe('matter-list-unavailable')
+    expect(page(unreadable, '收件')?.querySelector('button[aria-label="重新读取任务列表"]')).not.toBeNull()
     expect(page(unreadable, '收件')?.textContent).not.toContain('当前没有等你处理的事项')
 
     const empty = await mount(withList({ ...THREE_WAY, items: [], counts: { action: 0, inProgress: 0, acceptance: 0 } }))
     await click(control(empty, '收件'))
     expect(page(empty, '收件')?.textContent).toContain('当前没有等你处理的事项')
-    expect(page(empty, '收件')?.textContent).not.toContain('事项名册读取不可用')
+    expect(page(empty, '收件')?.textContent).not.toContain('任务列表暂时读不出来')
+    expect(page(empty, '收件')?.querySelector('.state-panel[data-tone="empty"]')).not.toBeNull()
   })
 
   it('renders no badge at all when the roster was never read', async () => {
@@ -125,7 +130,7 @@ describe('lifecycle pages over one matterList projection (ADR-0438 D1/D8)', () =
     // not navigation, so the pinned order excludes them.
     const labels = [...container.querySelectorAll('nav[aria-label="主导航"] .sidebar-primary .sidebar-row:not(.workspace-row)')]
       .map(node => node.getAttribute('aria-label'))
-    expect(labels).toEqual(['新任务', '搜索', '专家', '知识中心', '扩展', '收件', '成果', '自动化', '进行中'])
+    expect(labels).toEqual(['新任务', '搜索', '进行中', '收件', '成果', '专家', '知识中心', '扩展', '自动化'])
     // Frame 16/20: 工作区 is the group header (with 全部任务 beside it), not a navigation row; the
     // header is the entry when no workspace is bound, and bound workspaces list under it as tree rows.
     expect(container.querySelector('nav[aria-label="主导航"] .sidebar-label button[aria-label="工作区"]')).not.toBeNull()

@@ -1,7 +1,25 @@
 import { isExactSageAppUrl, SAGE_DOCUMENT_CSP } from '../product/contracts.js'
-import { SAGE_FONT_FACE_CSS } from '../product/fonts.js'
+import { SAGE_MARK_PATHS, SAGE_MARK_TRANSFORM } from '../product/brand-mark.js'
+import { SAGE_FONT_FACE_CSS, SAGE_FONT_FAMILY } from '../product/fonts.js'
 import { renderSageDensityTokenCss, renderSageStyleTokenCss, renderSageThemeTokenCss } from '../product/theme-tokens.js'
 import { SAGE_DESKTOP_BUNDLE, SAGE_EXPERT_AVATARS, SAGE_FONT_FILES } from './desktop-bundle.js'
+
+/** The boot placeholder: what the window shows between first paint and the bundle's first
+ *  render (React replaces the root's children). It is main-owned static markup, so it draws the
+ *  brand mark from the shared path data instead of a component, and it is a drag region so the
+ *  window can be moved while it loads. */
+const BOOT_PART_TOKEN = { body: 'brand-action', upper: 'brand', fold: 'brand-border', lower: 'brand', star: 'brand-border' } as const
+const SAGE_BOOT_CSS = [
+  `.sage-boot{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:var(--sage-canvas);color:var(--sage-muted);font:13px/20px ${SAGE_FONT_FAMILY};-webkit-app-region:drag;-webkit-user-select:none;user-select:none}`,
+  '.sage-boot p{margin:0}',
+  '.sage-boot svg{animation:sage-boot-breathe 1.6s ease-in-out infinite}',
+  ...Object.entries(BOOT_PART_TOKEN).map(([part, token]) => `.sage-boot .m-${part}{fill:var(--sage-${token})}`),
+  '@keyframes sage-boot-breathe{0%,100%{opacity:.55}50%{opacity:1}}',
+  '@media (prefers-reduced-motion:reduce){.sage-boot svg{animation:none}}',
+].join('\n')
+const SAGE_BOOT_MARKUP = `<div class="sage-boot" role="status" aria-live="polite"><svg viewBox="0 6 130 168" width="44" height="57" fill="none" aria-hidden="true" focusable="false"><g transform="${SAGE_MARK_TRANSFORM}">${
+  SAGE_MARK_PATHS.map((path) => `<path class="m-${path.part}" d="${path.d}"/>`).join('')
+}</g></svg><p>正在启动 Sage…</p></div>`
 
 export function assertDesktopBundleAvailable(): void {
   if (SAGE_DESKTOP_BUNDLE.length === 0) throw new Error('Sage desktop build is missing. Run the shell build before launch.')
@@ -51,8 +69,8 @@ export function serveDesktopDocument(request: Request): Response | null {
   const document = `<!doctype html>
 <html lang="zh-CN" data-sage-theme-effective="unknown" data-sage-density="unknown" data-sage-style="sage">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Sage</title>
-<style>${SAGE_FONT_FACE_CSS}\n${renderSageThemeTokenCss()}\n${renderSageDensityTokenCss()}\n${renderSageStyleTokenCss()}\nbody{margin:0;background:var(--sage-canvas);color:var(--sage-ink)}</style></head>
-<body><div id="sage-desktop-root"><p role="status">正在加载 Sage…</p></div><script>${SAGE_DESKTOP_BUNDLE}</script></body></html>`
+<style>${SAGE_FONT_FACE_CSS}\n${renderSageThemeTokenCss()}\n${renderSageDensityTokenCss()}\n${renderSageStyleTokenCss()}\nbody{margin:0;background:var(--sage-canvas);color:var(--sage-ink)}\n${SAGE_BOOT_CSS}</style></head>
+<body><div id="sage-desktop-root">${SAGE_BOOT_MARKUP}</div><script>${SAGE_DESKTOP_BUNDLE}</script></body></html>`
   return new Response(request.method === 'HEAD' ? null : document, {
     headers: { ...headers, 'content-type': 'text/html; charset=utf-8' },
   })

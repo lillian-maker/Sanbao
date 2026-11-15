@@ -126,7 +126,11 @@ describe('S001 登录页', () => {
     expect(container.textContent).toContain('登录 Sage')
     expect(container.textContent).toContain('出海品牌的 AI 数字同事与多专家协作工作台')
     expect(container.textContent).toContain('继续即表示同意《服务条款》与《隐私政策》。')
-    expect(container.textContent).toContain('想先体验？以本机试用身份进入（数据只保存在本机）')
+    // 2026-11-15: the trial entry is a full button with its consequence stated beside it.
+    expect(container.textContent).toContain('先试用，不登录')
+    expect(container.textContent).toContain('试用身份的任务和数据只保存在这台电脑上。')
+    // The brand column says what the product does, in three shipped capabilities.
+    expect(container.querySelectorAll('.first-run-points li')).toHaveLength(3)
     // No request fires on mount — the OIDC act waits for the explicit CTA.
     expect(fetch).not.toHaveBeenCalled()
     await click(button(container, '使用账号登录'))

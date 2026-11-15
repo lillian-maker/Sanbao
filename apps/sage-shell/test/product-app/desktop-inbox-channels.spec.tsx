@@ -158,8 +158,10 @@ describe('inbox channels section (S047/S051/S052)', () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ code: 'inbox-channels-unavailable' }), { status: 200 })))
     const container = await mountSection()
     const region = container.querySelector('[aria-label="消息渠道"]') as HTMLElement
-    expect(region.textContent).toContain('渠道配置读取不可用')
-    expect(region.textContent).toContain('inbox-channels-unavailable')
+    expect(region.textContent).toContain('渠道配置暂时读不出来')
+    // B3: the code is machine-readable only.
+    expect(region.textContent).not.toContain('inbox-channels-unavailable')
+    expect(region.querySelector('[data-reason="inbox-channels-unavailable"]')).not.toBeNull()
     expect(region.textContent).not.toContain('已配置消息渠道')
   })
 

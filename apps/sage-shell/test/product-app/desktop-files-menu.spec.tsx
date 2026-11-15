@@ -1,6 +1,7 @@
 /** @vitest-environment jsdom */
 /** ADR-0311: the 工作区文件 context submenu (O02.files.menu.open) — real T03 candidates, local
  *  filtering, named refusals; selecting a file is not assembled and says so. */
+import { recentRefusals } from '../../src/product/app/desktop/reason-copy.js'
 import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -133,7 +134,8 @@ describe('the workspace-files context submenu (ADR-0311)', () => {
     await click(control(container, '资料'))
     await click(control(container, '工作区文件'))
     await click(control(container, '选择文件 demo.html'))
-    expect(container.textContent).toContain('引用被拒绝（file-reference-unavailable）')
+    expect(container.textContent).toContain('引用被拒绝：')
+    expect(recentRefusals().some((item) => item.code === 'file-reference-unavailable')).toBe(true) // B3: the code lives in diagnostics, not in page copy
     expect(container.textContent).toContain('未附加任何内容')
   })
 

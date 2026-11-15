@@ -11,6 +11,7 @@ import {
   type DesktopEditDraftSlot,
   type DesktopWritebackCard,
 } from './edit-drafts.js'
+import { explainRefusal } from './reason-copy.js'
 
 /**
  * The matter edit-draft shelf: one draft, its diff, and the writeback card.
@@ -30,7 +31,10 @@ import {
  * the source moved on and the prepared card is dead; this block reports that rather than
  * re-reading the new bytes as if they were the old ones.
  */
-export function EditDraftsSection({ slot, onChanged }: {
+export function EditDraftsSection({ slot, onChanged, matterSelected = true }: {
+  /** False when no matter is selected: the slot is then unavailable by design, which is an
+   *  instruction to the user (pick a matter), not a failed read. */
+  readonly matterSelected?: boolean
   readonly slot?: DesktopEditDraftSlot
   /** Background refresh — a save or diff answer must not unmount this section. */
   readonly onChanged?: () => void
@@ -47,13 +51,13 @@ export function EditDraftsSection({ slot, onChanged }: {
   if (slot === undefined) {
     return <section className="edit-drafts-section" aria-label="事项修改稿">
       <h2>事项修改稿</h2>
-      <p className="workspace-note" role="status">修改稿尚未读取——不据此断言没有修改稿。</p>
+      <p className="workspace-note" role="status">还没有读到修改稿。</p>
     </section>
   }
   if (slot.state !== 'read') {
     return <section className="edit-drafts-section" aria-label="事项修改稿">
       <h2>事项修改稿</h2>
-      <p className="workspace-note" role="status">修改稿读取不可用（当前没有选中的事项或端口未装配）——不据此断言没有修改稿。</p>
+      <p className="workspace-note" role="status">{matterSelected ? '修改稿暂时读不出来，可以稍后重试。' : '选择一个事项后，这里显示它的修改稿。'}</p>
     </section>
   }
 
@@ -73,7 +77,7 @@ export function EditDraftsSection({ slot, onChanged }: {
       } else if (outcome.kind === 'unknown') {
         setNote('保存未完成（网络或超时）——不要重复提交，先重新读取。')
       } else {
-        setNote(`保存被拒绝（${outcome.code}）——修改稿内容保持原样。`)
+        setNote(explainRefusal('保存被拒绝', outcome.code, '——修改稿内容保持原样。'))
       }
     } finally { setBusy(null) }
   }
@@ -91,7 +95,7 @@ export function EditDraftsSection({ slot, onChanged }: {
       } else if (outcome.kind === 'unknown') {
         setNote('Diff 未完成（网络或超时）——没有可显示的差异。')
       } else {
-        setNote(`Diff 被拒绝（${outcome.code}）——不据此断言没有差异。`)
+        setNote(explainRefusal('Diff 被拒绝', outcome.code, '——不据此断言没有差异。'))
         setDiff(null)
       }
     } finally { setBusy(null) }
@@ -107,7 +111,7 @@ export function EditDraftsSection({ slot, onChanged }: {
         setNote(`已回写源文件（回执 ${outcome.receiptRef}）。`)
         onChanged?.()
       } else if (outcome.kind === 'not-ready') {
-        setNote(`回写端口未就绪（${outcome.code}）——未改动共享文件。`)
+        setNote(explainRefusal('回写端口未就绪', outcome.code, '——未改动共享文件。'))
       } else if (outcome.kind === 'unknown') {
         setNote('回写结果未知（网络或超时）——请先重新读取核对源文件。')
       } else {
@@ -128,7 +132,7 @@ export function EditDraftsSection({ slot, onChanged }: {
       } else if (outcome.kind === 'unknown') {
         setNote('准备回写未完成（网络或超时）——没有确认卡。')
       } else {
-        setNote(`准备回写被拒绝（${outcome.code}）——没有确认卡。`)
+        setNote(explainRefusal('准备回写被拒绝', outcome.code, '——没有确认卡。'))
         setCard(null)
       }
     } finally { setBusy(null) }
@@ -245,5 +249,5 @@ export function writebackRefusalNote(code: string): string {
   if (code === 'listing-compliance-blocked') {
     return '回写已被 Listing v1.1 合规硬闸门拦截（未改动源文件，已记入返工归因账本）：请依次点击 ① 一键替换为合规词 → ② 保存修改稿 → ③ 准备回写 → ④ 确认回写。'
   }
-  return `回写被拒绝（${code}）——未改动共享文件。`
+  return explainRefusal('回写被拒绝', code, '——未改动共享文件。')
 }

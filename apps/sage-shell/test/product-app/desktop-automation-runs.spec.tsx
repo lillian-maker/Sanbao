@@ -1,4 +1,5 @@
 /** @vitest-environment jsdom */
+import { recentRefusals } from '../../src/product/app/desktop/reason-copy.js'
 import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -57,7 +58,7 @@ describe('automation run ledger (R11)', () => {
     const container = await mount({ onBack: () => undefined, automation: READ })
 
     expect(container.textContent).toContain('调度器：运行中')
-    expect(container.textContent).toContain('主进程定时器正在运行')
+    expect(container.textContent).toContain('定时调度已开启')
 
     const bound = row(container, 'automation-1')
     expect(bound.textContent).toContain('每日巡检')
@@ -69,7 +70,7 @@ describe('automation run ledger (R11)', () => {
     // 硬约束: enabled true + no playbook never renders "scheduled", and both writes that would
     // create work are disabled with the reason on screen.
     const unbound = row(container, 'automation-2')
-    expect(unbound.textContent).toContain('未绑定 Playbook，不会触发')
+    expect(unbound.textContent).toContain('还没有绑定流程模板，不会触发')
     expect(unbound.textContent).not.toContain('已调度')
     expect(unbound.textContent).toContain('恢复调度与立即运行不可用')
     expect(control(container, '恢复调度 未绑定巡检').disabled).toBe(true)
@@ -83,8 +84,11 @@ describe('automation run ledger (R11)', () => {
 
     const outcomes = [...container.querySelectorAll<HTMLElement>('.automation-run-outcome')].map((node) => node.textContent)
     expect(outcomes).toEqual(['跳过', '失败', '运行中', '成功'])
-    expect(container.textContent).toContain('原因码 executor-not-wired · 调度已运行，执行器未接线')
-    expect(container.textContent).toContain('原因码 no-playbook · 未绑定 Playbook，执行器没有可运行的内容')
+    // B3: run rows speak the user's language; the raw reason rides data-reason.
+    expect(container.textContent).toContain('到点已触发，但自动执行尚未开放')
+    expect(container.textContent).not.toContain('executor-not-wired')
+    expect(container.querySelector('.automation-run-reason[data-reason="executor-not-wired"]')).not.toBeNull()
+    expect(container.textContent).toContain('还没有绑定流程模板，没有可运行的内容')
 
     const skipped = container.querySelector<HTMLElement>('.automation-run-row[data-outcome="skipped"]')!
     expect(skipped.textContent).toContain('跳过')
@@ -122,7 +126,8 @@ describe('automation run ledger (R11)', () => {
     await click(control(container, '立即运行 每日巡检'))
     expect(calls[2]).toEqual({ operation: 'run-now', definitionId: 'automation-1' })
     const ranNotice = container.querySelector('.automation-runs-panel p[role="status"]')?.textContent ?? ''
-    expect(ranNotice).toBe('已记录一次运行：跳过（executor-not-wired）')
+    // B3: the run reason is named in the user's words; the raw code stays in the run ledger rows.
+    expect(ranNotice).toBe('已记录一次运行：跳过，这项能力尚未开放')
     expect(ranNotice).not.toContain('成功')
     expect(onAutomationChanged).toHaveBeenCalledTimes(3)
   })
@@ -140,7 +145,7 @@ describe('automation run ledger (R11)', () => {
   it('names the stopped timer from the state value instead of assuming it runs', async () => {
     const container = await mount({ onBack: () => undefined, automation: { ...READ, schedulerState: 'stopped' } })
     expect(container.textContent).toContain('调度器：已停止')
-    expect(container.textContent).toContain('暂停期间不会触发任何调度')
+    expect(container.textContent).toContain('暂停期间不会触发任何规则')
   })
 
   it('keeps the named store failure visible instead of rendering an empty ledger', async () => {
@@ -148,7 +153,8 @@ describe('automation run ledger (R11)', () => {
       onBack: () => undefined,
       automation: { state: 'unavailable', reason: 'automation-store-unavailable' },
     })
-    expect(container.textContent).toContain('自动化存储不可用（automation-store-unavailable）')
+    expect(container.textContent).toContain('自动化存储不可用：')
+    expect(recentRefusals().some((item) => item.code === 'automation-store-unavailable')).toBe(true) // B3: the code lives in diagnostics, not in page copy
     expect(container.querySelector('.automation-definition-row')).toBeNull()
     expect(container.querySelector('.automation-run-row')).toBeNull()
   })

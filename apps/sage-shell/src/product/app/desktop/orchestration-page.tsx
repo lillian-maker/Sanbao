@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import type { Page } from './desktop-home-content.js'
 import type { DesktopPlaybook } from './client.js'
+import { explainRefusal } from './reason-copy.js'
 
 /** 编排视图（帧 21）与存为 Playbook（帧 22）。
  *
@@ -56,7 +57,7 @@ export function OrchestrationPage({ navigate, playbooks, onSaved }: {
           }).then((code) => {
             setBusy(false)
             if (code === null) { setNote('已保存。可以在自动化编辑里选中它。'); setName(''); setSteps('') }
-            else setNote(`保存被拒绝（${code}）。`)
+            else setNote(explainRefusal('保存被拒绝', code))
           })
         }}>存为 Playbook</button>
       {onSaved === undefined

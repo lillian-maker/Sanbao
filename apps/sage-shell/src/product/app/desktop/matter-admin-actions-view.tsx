@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { archiveDesktopMatter, renameDesktopMatter, restoreDesktopMatter, type MatterAdminActionResult } from './matter-admin-actions.js'
 import { describeControlRefusal } from './session-controls.js'
+import { explainRefusal } from './reason-copy.js'
 
 /** L1-A.2 (ADR-0320): the real action entries — rename / archive / restore for the CURRENT
  *  matter (the active context's matterRef), all riding the admitted route. The read-backs below
@@ -19,7 +20,7 @@ export function MatterAdminActions({ matterRef, archived, refresh }: {
     if (busy) return
     setBusy(true)
     void action().then((result) => {
-      setNote(result.ok ? done : describeControlRefusal(result.code) ?? `未受理（${result.code ?? 'unknown'}）。`)
+      setNote(result.ok ? done : describeControlRefusal(result.code) ?? explainRefusal('未受理', result.code ?? 'unknown'))
       setBusy(false)
       refresh()
     })

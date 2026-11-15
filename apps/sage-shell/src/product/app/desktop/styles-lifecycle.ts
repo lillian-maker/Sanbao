@@ -131,52 +131,44 @@ export const SAGE_DESKTOP_LIFECYCLE_CSS: string = `
 #sage-trial-banner { display: none; height: 0; padding: 0; border: 0; overflow: hidden; }
 body:has(#sage-trial-banner) .sage-desktop.product-window { padding-top: 0; }
 .sage-desktop .home-page > .desktop-read { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; pointer-events: none; }
-.sage-desktop .home-page:has(.welcome-content.sg-home) { height: 100dvh; max-height: 100dvh; overflow: hidden; justify-content: center; gap: 12px; padding: 36px 0 18px; box-sizing: border-box; }
-.sage-desktop .home-page:has(.welcome-content.sg-home) .shell-topline { position: absolute; top: 8px; right: 16px; z-index: 5; padding: 0; }
-.sage-desktop .home-page:has(.welcome-content.sg-home) .home-top { position: absolute; top: 4px; right: 56px; z-index: 4; height: 40px; padding: 0; border-bottom: 0; }
-.sage-desktop .welcome-content.sg-home { max-width: 760px; margin: 0 auto; display: flex; flex-direction: column; gap: 8px; }
-.sage-desktop .welcome-content.sg-home .welcome-heading { margin-bottom: 2px; gap: 3px; }
+.sage-desktop .home-page:has(.welcome-content.sg-home) { height: 100dvh; max-height: 100dvh; overflow: hidden auto; justify-content: safe center; gap: 16px; padding: 56px 0 24px; box-sizing: border-box; }
+.sage-desktop .home-page:has(.welcome-content.sg-home) .shell-topline { position: absolute; top: 0; left: 0; right: 0; z-index: 5; padding: 14px 16px 0; }
 .sage-desktop .welcome-content.sg-home .tree-stamp { width: 32px; }
 .sage-desktop .welcome-content.sg-home .workspace-chips { margin: 0; gap: 6px; align-items: center; }
 .sage-desktop .welcome-content.sg-home .workspace-chip { padding: 3px 10px; font-size: 11px; }
 .sage-desktop .home-page .home-composer { max-width: 760px; margin: 0 auto; }
-.sage-desktop .home-page:has(.welcome-content.sg-home) .composer { padding: 10px 14px 8px; }
 .sage-desktop .home-page:has(.welcome-content.sg-home) .composer-toolbar { margin-top: 4px; min-height: 37px; }
 .sage-desktop .home-page:has(.welcome-content.sg-home) .composer-local-note { margin-top: 2px; padding-top: 4px; font-size: 11px; line-height: 1.3; }
-.sage-desktop .home-page:has(.welcome-content.sg-home) .home-composer > p { margin: 4px 0 0; font-size: 11px; }
-.sage-desktop .sg-kickoff-card { margin: 12px 0; padding: 14px 16px; border: 1px solid var(--sage-border); border-radius: 12px; background: var(--sage-surface); display: grid; gap: 8px; }
-.sage-desktop .sg-kickoff-card h2 { margin: 0; font-size: 14px; font-weight: 600; color: var(--sage-ink); }
-.sage-desktop .sg-kickoff-goal { margin: 0; font-size: 14px; line-height: 22px; color: var(--sage-ink); white-space: pre-wrap; }
-.sage-desktop .sg-kickoff-actions { display: flex; justify-content: flex-end; gap: 8px; }
+.sage-desktop .sg-kickoff-card { margin: 0; padding: 20px; border: 1px solid var(--sage-border); border-radius: 14px; background: var(--sage-surface); display: grid; gap: 12px; }
+.sage-desktop .sg-kickoff-card h2 { margin: 0; font-size: 16px; line-height: 24px; font-weight: 600; color: var(--sage-ink); }
+.sage-desktop .sg-kickoff-goal { margin: 0; padding: 10px 12px; border-radius: 10px; background: var(--sage-raised); font-size: 14px; line-height: 22px; color: var(--sage-ink); white-space: pre-wrap; }
+.sage-desktop .sg-kickoff-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
 .sage-desktop .sg-kickoff-plan { display: grid; gap: 6px; max-height: 260px; overflow-y: auto; }
 .sage-desktop .sg-kickoff-plan-row { display: grid; grid-template-columns: 64px 1fr; gap: 8px; font-size: 13px; line-height: 20px; }
 .sage-desktop .sg-kickoff-plan-label { color: var(--sage-muted); }
 .sage-desktop .sg-kickoff-plan-value { color: var(--sage-ink); white-space: pre-wrap; }
-.sage-desktop .sg-credential-guide { margin: 12px 0; padding: 14px 16px; border: 1px solid var(--sage-border); border-radius: 12px; background: var(--sage-surface); display: grid; gap: 8px; }
-.sage-desktop .sg-credential-guide h2 { margin: 0; font-size: 14px; font-weight: 600; color: var(--sage-ink); }
-.sage-desktop .sg-credential-guide-actions { display: flex; justify-content: flex-end; gap: 8px; }
-.sage-desktop .home-hero-title { margin: 0; font-size: 22px; line-height: 28px; font-weight: 600; letter-spacing: -0.01em; color: var(--sage-ink); }
+.sage-desktop .sg-credential-guide { margin: 0; padding: 18px 20px; border-radius: 14px; background: var(--sage-raised); display: grid; gap: 6px; }
+.sage-desktop .sg-credential-guide h2 { margin: 0; font-size: 16px; line-height: 24px; font-weight: 600; color: var(--sage-ink); }
+.sage-desktop .sg-credential-guide-actions { display: flex; justify-content: flex-start; gap: 4px; margin: 2px 0 0 -12px; }
 .sage-desktop .welcome-suggestions { margin-top: 2px; }
-.sage-desktop .welcome-suggestions-title { margin: 0 0 6px; font-size: 12px; font-weight: 600; color: var(--sage-muted); }
+.sage-desktop .welcome-suggestions-title { margin: 0 0 8px; font-size: 12px; font-weight: 500; color: var(--sage-faint); }
 .sage-desktop .suggestion-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-.sage-desktop .suggestion-card { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border: 1px solid var(--sage-border); border-radius: 10px; background: var(--sage-surface); color: var(--sage-ink); text-align: left; transition: border-color var(--sage-motion), background var(--sage-motion), transform var(--sage-motion); }
-.sage-desktop .suggestion-card:hover:not(:disabled) { border-color: var(--sage-border-tertiary); background: var(--sage-bubble); }
+.sage-desktop .suggestion-card { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--sage-border-tertiary); border-radius: 10px; background: var(--sage-surface); color: var(--sage-ink); text-align: left; transition: border-color var(--sage-motion), background var(--sage-motion), transform var(--sage-motion); }
+.sage-desktop .suggestion-card:hover:not(:disabled) { border-color: var(--sage-border); background: var(--sage-raised); }
 .sage-desktop .suggestion-card:active:not(:disabled) { transform: scale(0.99); background: var(--sage-overlay); }
 .sage-desktop .suggestion-card:focus-visible { outline: 2px solid var(--sage-focus); outline-offset: 2px; }
-.sage-desktop .suggestion-icon { display: grid; place-items: center; width: 24px; height: 24px; flex-shrink: 0; border-radius: 7px; background: var(--sage-overlay); color: var(--sage-brand); }
+.sage-desktop .suggestion-icon { display: grid; place-items: center; width: 20px; height: 20px; flex-shrink: 0; color: var(--sage-faint); }
 .sage-desktop .suggestion-copy { display: grid; gap: 1px; min-width: 0; }
-.sage-desktop .suggestion-copy strong { font-size: 12px; font-weight: 600; }
-.sage-desktop .suggestion-copy small { font-size: 11px; line-height: 14px; color: var(--sage-muted); }
-.sage-desktop .welcome-content.sg-home .sg-avatar--48 { width: 32px; height: 32px; }
+.sage-desktop .suggestion-copy strong { font-size: 13px; font-weight: 500; color: var(--sage-ink); }
 .sage-desktop .home-in-progress { margin-top: 14px; }
 .sage-desktop .home-in-progress-head { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 6px; }
-.sage-desktop .home-in-progress-head h2 { margin: 0; font-size: 12px; font-weight: 600; color: var(--sage-muted); }
+.sage-desktop .home-in-progress-head h2 { margin: 0; font-size: 12px; font-weight: 500; color: var(--sage-faint); }
 .sage-desktop .home-in-progress-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
 .sage-desktop .home-in-progress-row { display: grid; gap: 2px; width: 100%; padding: 8px 12px; border: 1px solid var(--sage-border); border-radius: 10px; background: var(--sage-surface); color: var(--sage-ink); text-align: left; }
 .sage-desktop .home-in-progress-row:hover:not(:disabled) { border-color: var(--sage-border-tertiary); background: var(--sage-bubble); }
 .sage-desktop .home-in-progress-row:focus-visible { outline: 2px solid var(--sage-focus); outline-offset: 2px; }
-.sage-desktop .home-in-progress-row strong { font-size: 12px; font-weight: 600; }
-.sage-desktop .home-in-progress-row .page-note { font-size: 11px; }
+.sage-desktop .home-in-progress-row strong { font-size: 13px; font-weight: 500; }
+.sage-desktop .home-in-progress-row .page-note { font-size: 12px; }
 
 /* Sidebar: Figma final (S003/S027) — 256px rail, 34px nav rows r6, 36px 新任务 card r10. */
 .sage-desktop .product-sidebar .sidebar-top { height: 42px; padding: 14px 12px 0; }
@@ -211,7 +203,6 @@ body:has(#sage-trial-banner) .sage-desktop.product-window { padding-top: 0; }
 }
 @media (max-width: 700px) {
   .sage-desktop .suggestion-grid { grid-template-columns: minmax(0, 1fr); }
-  .sage-desktop .home-hero-title { font-size: 22px; line-height: 30px; }
 }
 
 /* R4: 全部任务 is the table view over the same matterList projection. The page shell, header,
@@ -309,46 +300,6 @@ body:has(#sage-trial-banner) .sage-desktop.product-window { padding-top: 0; }
 .sage-desktop .usage-alert { display: flex; flex-direction: column; gap: 2px; margin: 4px 0 0; padding: 6px 10px; border-left: 3px solid var(--sage-danger); border-radius: 4px; background: var(--sage-raised); }
 .sage-desktop .usage-alert-line { margin: 0; font-size: 12px; color: var(--sage-ink); }
 
-/* S001 登录 (663:2): a centered card on the canvas — no sidebar, matching the locked frame. */
-.sage-desktop.login-page, .login-page { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: var(--sage-canvas); z-index: 40; }
-.sage-desktop .login-card, .login-card { display: flex; flex-direction: column; align-items: center; gap: 14px; width: min(420px, calc(100vw - 48px)); padding: 40px 36px; border: 1px solid var(--sage-border-tertiary); border-radius: 16px; background: var(--sage-surface); box-shadow: var(--sage-shadow); text-align: center; }
-.sage-desktop .login-mark { opacity: 0.9; }
-.sage-desktop .login-title { margin: 0; font-size: 24px; font-weight: 700; color: var(--sage-ink); }
-.sage-desktop .login-tagline { margin: 0; font-size: 14px; color: var(--sage-muted); }
-.sage-desktop .login-primary { display: inline-flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 40px; border: 0; border-radius: 8px; background: var(--sage-action); color: var(--sage-action-text); font-size: 14px; font-weight: 600; cursor: pointer; }
-.sage-desktop .login-primary:hover:not(:disabled) { background: var(--sage-action-hover); }
-.sage-desktop .login-primary:disabled { background: var(--sage-disabled); color: var(--sage-disabled-text); cursor: default; }
-.sage-desktop .login-hint { margin: 0; font-size: 12px; color: var(--sage-faint); }
-.sage-desktop .login-note { margin: 0; font-size: 12px; color: var(--sage-warning); }
-.sage-desktop .login-terms { margin: 0; font-size: 12px; color: var(--sage-faint); }
-.sage-desktop .login-trial { border: 0; background: none; padding: 4px; font-size: 13px; color: var(--sage-brand); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
-.sage-desktop .login-trial:hover { color: var(--sage-brand-action); }
-
-/* S002 首次引导 (664:2): same centered-card shell; step 2 is the designed pick screen. */
-.onboarding-page { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: var(--sage-canvas); z-index: 40; }
-.sage-desktop .onboarding-card, .onboarding-card { display: flex; flex-direction: column; gap: 18px; width: min(640px, calc(100vw - 48px)); max-height: calc(100vh - 48px); overflow-y: auto; padding: 36px 40px; border: 1px solid var(--sage-border-tertiary); border-radius: 16px; background: var(--sage-surface); box-shadow: var(--sage-shadow); }
-.sage-desktop .onboarding-progress { margin: 0; font-size: 12px; color: var(--sage-faint); }
-.sage-desktop .onboarding-title { margin: 0; font-size: 22px; font-weight: 700; color: var(--sage-ink); }
-.sage-desktop .onboarding-lede { margin: 0; font-size: 13px; line-height: 1.6; color: var(--sage-muted); }
-.sage-desktop .onboarding-groups { display: flex; flex-direction: column; gap: 14px; }
-.sage-desktop .onboarding-group { margin: 0; padding: 0; border: 0; display: flex; flex-direction: column; gap: 8px; }
-.sage-desktop .onboarding-group legend { padding: 0; margin-bottom: 2px; font-size: 13px; font-weight: 600; color: var(--sage-ink); }
-.sage-desktop .onboarding-chips { display: flex; flex-wrap: wrap; gap: 8px; }
-.sage-desktop .onboarding-chip { min-height: 32px; padding: 5px 14px; border: 1px solid var(--sage-border-tertiary); border-radius: 999px; background: var(--sage-surface); color: var(--sage-ink); font-size: 13px; cursor: pointer; }
-.sage-desktop .onboarding-chip:hover { border-color: var(--sage-brand-border); }
-.sage-desktop .onboarding-chip.is-selected { border-color: var(--sage-brand); background: var(--sage-bubble); color: var(--sage-brand-action); font-weight: 600; }
-.sage-desktop .onboarding-actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.sage-desktop .onboarding-actions-right { display: flex; align-items: center; gap: 10px; margin-left: auto; }
-.sage-desktop .onboarding-themes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
-.sage-desktop .onboarding-theme { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 14px; border: 1px solid var(--sage-border-tertiary); border-radius: 10px; background: var(--sage-surface); cursor: pointer; text-align: left; }
-.sage-desktop .onboarding-theme:hover { border-color: var(--sage-brand-border); }
-.sage-desktop .onboarding-theme.is-selected { border-color: var(--sage-brand); background: var(--sage-bubble); }
-.sage-desktop .onboarding-theme strong { font-size: 14px; color: var(--sage-ink); }
-.sage-desktop .onboarding-theme small { font-size: 12px; color: var(--sage-muted); }
-.sage-desktop .onboarding-theme-swatch { width: 100%; height: 56px; border-radius: 6px; border: 1px solid var(--sage-border-tertiary); }
-.sage-desktop .onboarding-theme-swatch[data-theme="light"] { background: var(--sage-surface); }
-.sage-desktop .onboarding-theme-swatch[data-theme="dark"] { background: var(--sage-ink); }
-.sage-desktop .onboarding-theme-swatch[data-theme="system"] { background: linear-gradient(90deg, var(--sage-surface) 0%, var(--sage-surface) 49%, var(--sage-ink) 51%, var(--sage-ink) 100%); }
-.sage-desktop .onboarding-status { margin: 0; font-size: 12px; color: var(--sage-warning); }
+/* S001 登录 and S002 首次引导 styles live in styles-shell.ts (first-run frame, 2026-11-15). */
 
 `

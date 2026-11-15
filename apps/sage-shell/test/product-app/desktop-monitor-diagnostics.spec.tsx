@@ -100,7 +100,7 @@ describe('diagnostics export (R12)', () => {
     const container = mount(createElement(DiagnosticsExportSection))
     await click(button(container, '导出诊断包'))
     const text = exportSection(container)?.textContent ?? ''
-    expect(text).toContain('诊断包导出失败（原因 diagnostics-unavailable）')
+    expect(text).toContain('诊断包导出失败：')
     expect(text).not.toContain('Harness 版本')
     expect(container.querySelector('ul[aria-label="诊断检查项"]')).toBeNull()
   })
@@ -110,7 +110,7 @@ describe('diagnostics export (R12)', () => {
     const container = mount(createElement(DiagnosticsExportSection))
     await click(button(container, '导出诊断包'))
     const text = exportSection(container)?.textContent ?? ''
-    expect(text).toContain('诊断包导出失败（原因 diagnostics-export-unreadable）')
+    expect(text).toContain('诊断包导出失败：')
     expect(container.querySelector('ul[aria-label="诊断检查项"]')).toBeNull()
   })
 
@@ -118,6 +118,6 @@ describe('diagnostics export (R12)', () => {
     reply = async () => { throw new Error('offline') }
     const container = mount(createElement(DiagnosticsExportSection))
     await click(button(container, '导出诊断包'))
-    expect(exportSection(container)?.textContent).toContain('诊断包导出失败（原因 diagnostics-export-request-failed）')
+    expect(exportSection(container)?.textContent).toContain('诊断包导出失败：')
   })
 })

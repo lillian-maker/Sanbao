@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import type { ReactNode } from 'react'
 import { setDesktopMessageFlag } from './session-message-flags.js'
+import { explainRefusal } from './reason-copy.js'
 
 /**
  * A2-5 标为重要: the matter's flag projection is the only truth. Controls render only when the
@@ -57,7 +58,7 @@ export function useSessionMessageFlags({
         onChanged?.()
         return outcome.state === 'flagged' ? '已标为重要。' : '已取消重要标记。'
       }
-      if (outcome.kind === 'refused') return `标记未受理（${outcome.code}）。`
+      if (outcome.kind === 'refused') return explainRefusal('标记未受理', outcome.code)
       return '标记结果未知——请核对后重试，勿重复提交。'
     })
   }
@@ -72,7 +73,7 @@ export function useSessionMessageFlags({
         onChanged?.()
         onNote(outcome.state === 'flagged' ? '已标为重要。' : '已取消重要标记。')
       } else if (outcome.kind === 'refused') {
-        onNote(`标记未受理（${outcome.code}）。`)
+        onNote(explainRefusal('标记未受理', outcome.code))
       } else {
         onNote('标记结果未知——请核对后重试，勿重复提交。')
       }

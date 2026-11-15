@@ -145,6 +145,14 @@ describe('R17-A: the settings shell (QDR.P06)', () => {
       expect(nav.textContent).toContain(group)
     }
     expect(nav.textContent).not.toContain('归档管理')
+    // ADR-0491 B4: 企业管理 has no backend yet — it is last, folded, and labelled 即将支持;
+    // its panes stay in the DOM and reachable, and landing on one opens the fold.
+    const fold = nav.querySelector<HTMLDetailsElement>('details.settings-nav-fold')!
+    expect(fold.open).toBe(false)
+    expect(fold.querySelector('summary')?.textContent).toContain('即将支持')
+    expect(nav.querySelectorAll('.settings-nav-group')[nav.querySelectorAll('.settings-nav-group').length - 1]).toBe(fold)
+    click(button(container, '设置项 成员与部门'))
+    expect(nav.querySelector<HTMLDetailsElement>('details.settings-nav-fold')!.open).toBe(true)
     click(button(container, '设置项 安全'))
     const security = container.querySelector('[aria-label="安全"]')!
     expect(security.querySelector('h2')?.textContent).toBe('安全')

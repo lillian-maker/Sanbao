@@ -1,9 +1,10 @@
 import { useState, type ReactNode } from 'react'
 import type { DesktopMatterList, DesktopMatterListItem } from './client.js'
 import type { Page } from './desktop-home-content.js'
-import { Icon } from './icons.js'
 import { InboxChannelsSection } from './inbox-channels-section.js'
+import { describeRosterUnavailable } from './reason-copy.js'
 import { formatRelativeTime } from './relative-time.js'
+import { StatePanel } from './state-panel.js'
 
 /** 收件 / 进行中 / 成果 三页的单一实现家（ADR-0438 D1）。
  *
@@ -70,6 +71,8 @@ export type MatterPartitionPageProps = {
   readonly list: DesktopMatterList | undefined
   readonly navigate: (page: Page) => void
   readonly onOpenMatter?: (matterRef: string) => void
+  /** Re-reads the roster; the unavailable panel offers it as the one recovery action. */
+  readonly onRetry?: () => void
 }
 
 function Row({ item, onOpen }: { readonly item: DesktopMatterListItem, readonly onOpen?: () => void }): ReactNode {
@@ -113,7 +116,7 @@ function Row({ item, onOpen }: { readonly item: DesktopMatterListItem, readonly 
   </li>
 }
 
-export function MatterPartitionPage({ page, title, note, list, navigate, onOpenMatter }: MatterPartitionPageProps): ReactNode {
+export function MatterPartitionPage({ page, title, note, list, navigate, onOpenMatter, onRetry }: MatterPartitionPageProps): ReactNode {
   const copy = PARTITION_COPY[page]
   const [view, setView] = useState<PartitionView>('列表')
   const [filter, setFilter] = useState<InboxFilter>('全部')
@@ -166,18 +169,17 @@ export function MatterPartitionPage({ page, title, note, list, navigate, onOpenM
     </header>
     {page === 'action' ? <InboxChannelsSection /> : null}
     {list === undefined || list.state === 'unavailable'
-      ? <p className="workspace-note" role="status">{`事项名册读取不可用（原因码 ${list?.code ?? 'matter-list-unavailable'}）；不据此断言无事项。`}</p>
+      // A failed read is its own state, never an empty list: the sentence says so in the user's
+      // words and the reason code rides data-reason.
+      ? <StatePanel tone="unavailable" icon="refresh" reason={list?.code ?? 'matter-list-unavailable'}
+        {...describeRosterUnavailable(list?.code)}
+        {...(onRetry === undefined ? {} : { primary: { label: '重试', ariaLabel: '重新读取任务列表', onClick: onRetry } })} />
       : items.length === 0
-          ? <div className="sg-empty" role="status">
-            <Icon name="grid" size={32} />
-            <h3>{filtered ? '当前筛选下没有事项。' : copy.empty}</h3>
-            <p>{filtered ? '清除筛选可以回到全部待办。' : '新的待办会出现在这里；也可以先把目标写成一条新任务。'}</p>
-            {filtered
-              ? <button type="button" className="sg-button sg-button-secondary" aria-label="清空收件筛选"
-                onClick={() => setFilter('全部')}>清空筛选</button>
-              : <button type="button" className="sg-button sg-button-secondary" aria-label="开始新任务"
-                onClick={() => navigate('新任务')}>开始新任务</button>}
-          </div>
+          ? filtered
+            ? <StatePanel tone="empty" icon="grid" title="当前筛选下没有事项。" detail="清除筛选可以回到全部待办。"
+              secondary={{ label: '清空筛选', ariaLabel: '清空收件筛选', onClick: () => setFilter('全部') }} />
+            : <StatePanel tone="empty" icon="grid" title={copy.empty} detail="新的待办会出现在这里；也可以先把目标写成一条新任务。"
+              secondary={{ label: '开始新任务', ariaLabel: '开始新任务', onClick: () => navigate('新任务') }} />
           : groups === null
             ? <ul className={`workspace-list partition-list${view === '看板' ? ' partition-board' : ''}`}
               aria-label={`${title}事项列表`} data-view={view}>

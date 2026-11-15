@@ -3,6 +3,7 @@
  *  controller is supplied (same narrow seam as the preferences controller); a save clears the
  *  draft and re-reads, a refusal keeps the draft and names the cause, and no state ever
  *  renders the value back. */
+import { recentRefusals } from '../../src/product/app/desktop/reason-copy.js'
 import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -141,7 +142,8 @@ describe('ADR-0334: the instance API Key card', () => {
   it('names an unreachable read instead of inventing a state', async () => {
     const controller = stubController({ read: { kind: 'unavailable', code: 'unreachable' } })
     const { container } = await mount(controller)
-    expect(container.querySelector('[aria-label="实例 API Key"]')!.textContent).toContain('凭据状态读取失败（unreachable）')
+    expect(container.querySelector('[aria-label="实例 API Key"]')!.textContent).toContain('凭据状态读取失败：')
+    expect(recentRefusals().some((item) => item.code === 'unreachable')).toBe(true) // B3: the code lives in diagnostics, not in page copy
   })
 })
 

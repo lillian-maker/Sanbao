@@ -9,6 +9,7 @@ import {
   type BillingUnit,
 } from './billing-directory.js'
 import { formatRelativeTime } from './relative-time.js'
+import { explainRefusal } from './reason-copy.js'
 
 /** S064/S066 (Figma 用量与账单 › 本地账单估算): the estimate panel over
  *  `/.sage/billing`. Every row is a real `billing/records.json` snapshot computed
@@ -84,7 +85,7 @@ export function BillingEstimateSection(): ReactNode {
         reload()
         return true
       }
-      setNotice(result.message ?? `写入未保存（${result.code ?? result.state}）`)
+      setNotice(result.message ?? explainRefusal('写入未保存', result.code ?? result.state))
       return false
     } finally {
       setBusy(false)
@@ -123,7 +124,7 @@ export function BillingEstimateSection(): ReactNode {
     {snapshot === 'loading'
       ? <p className="workspace-note" role="status">正在读取本地估算记录…</p>
       : snapshot.state !== 'read'
-        ? <p className="workspace-note" role="status">{`估算记录读取不可用（原因码 ${snapshot.code ?? 'billing-unavailable'}）；不据此断言本期没有消耗。`}</p>
+        ? <p className="workspace-note" role="status" data-reason={snapshot.code ?? 'billing-unavailable'}>估算记录暂时读不出来，这不代表本期没有消耗。</p>
         : <>
           {records.length === 0
             ? <p className="workspace-note" role="status">还没有估算记录。选择账期后点「生成估算」，Sage 会按本机台账汇总该月的流程运行、审核报告、成果评估与剧本运行。</p>

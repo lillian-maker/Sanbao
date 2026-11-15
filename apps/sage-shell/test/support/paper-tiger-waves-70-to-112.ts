@@ -1,3 +1,4 @@
+import { recentRefusals } from '../../src/product/app/desktop/reason-copy.js'
 import { chmodSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -155,7 +156,8 @@ export function registerPaperTigerWaves70To112(desktopDir: string, cleanups: Arr
     expect(note).toContain('② 保存修改稿')
     expect(note).toContain('③ 准备回写')
     expect(note).toContain('④ 确认回写')
-    expect(writebackRefusalNote('source-unreadable')).toContain('回写被拒绝（source-unreadable）')
+    expect(writebackRefusalNote('source-unreadable')).toContain('回写被拒绝：')
+    expect(recentRefusals().some((item) => item.code === 'source-unreadable')).toBe(true) // B3: the code lives in diagnostics, not in page copy
   })
 
   it('Wave 79 (Live Rework Attribution Summary Wired into Session Enrichment & /insights M5 Row): aggregates blocked/approved counts without leaking file paths', async () => {

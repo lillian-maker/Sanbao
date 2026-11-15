@@ -1,4 +1,5 @@
 /** @vitest-environment jsdom */
+import { recentRefusals } from '../../src/product/app/desktop/reason-copy.js'
 import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -421,7 +422,9 @@ describe('T01 desktop entry and token-only geometry', () => {
     // min/max-height instead of a fixed 64px — height itself computes to auto.
     const composerTextarea = getComputedStyle(node(container, '.composer textarea'))
     expect(composerTextarea.height).toBe('auto')
-    expect(composerTextarea.minHeight).toBe('28px')
+    // 2026-11-15: on home the composer is the page's focal control, so it opens two lines tall;
+    // the session composer keeps the 28px base rule.
+    expect(composerTextarea.minHeight).toBe('52px')
     expect(composerTextarea.maxHeight).toBe('240px')
     expect(getComputedStyle(node(container, '.composer-toolbar')).minHeight).toBe('37px')
     expect(SAGE_DESKTOP_CSS).not.toMatch(/#[0-9a-f]{3,8}\b|rgba?\(|hsla?\(|--[\w-]+\s*:|var\([^)]*,/i)
@@ -875,14 +878,17 @@ describe('T03 workspace page consumes the real projection', () => {
 
   it('shows the reason code when the workspace slot reports unavailable', async () => {
     const container = await openWorkspacePage(async () => readWith({ workspaces: list({ state: 'unavailable', reason: 'bridge-host-not-ready' }) }))
-    expect(container.textContent).toContain('工作区列表不可用')
-    expect(container.textContent).toContain('bridge-host-not-ready')
+    // B4: the unavailable state panel — a sentence, a retry, and the code in data-reason only.
+    expect(container.textContent).toContain('工作区列表暂时读不出来')
+    expect(container.textContent).not.toContain('bridge-host-not-ready')
+    expect(node(container, '.state-panel[data-tone="unavailable"]').getAttribute('data-reason')).toBe('bridge-host-not-ready')
+    expect(container.querySelector('button[aria-label="重新读取工作区列表"]')).not.toBeNull()
     expect(container.querySelector('.workspace-entry')).toBeNull()
   })
 
   it('shows honest unavailability when the read carries no workspace slot', async () => {
     const container = await openWorkspacePage(async () => readWith())
-    expect(container.textContent).toContain('工作区列表不可用')
+    expect(container.textContent).toContain('工作区列表暂时读不出来')
     expect(container.textContent).not.toMatch(/即将|马上/)
   })
 
@@ -1005,7 +1011,8 @@ describe('T03-C workspace adopt entry consumes the adopt route', () => {
     await act(async () => { button(container, '接入工作区').click() })
     const note = node(container, '.workspace-adopt-note')
     expect(note.textContent).toContain('本次未接入')
-    expect(note.textContent).toContain('protected-effect-unavailable')
+    expect(note.textContent).not.toContain('protected-effect-unavailable')
+    expect(recentRefusals().some((item) => item.code === 'protected-effect-unavailable')).toBe(true) // B3: the code lives in diagnostics, not in page copy
     expect(container.textContent).not.toContain('已接入工作区')
     expect(requests.mock.calls.some(call => call[0] === '/.sage/workspace/adopt' && call[1]?.method === 'POST')).toBe(true)
   })
@@ -1026,7 +1033,7 @@ describe('T03-C workspace adopt entry consumes the adopt route', () => {
     await act(async () => { button(container, '接入工作区').click() })
     const note = node(container, '.workspace-adopt-note')
     expect(note.textContent).toContain('已接入工作区 新工作区')
-    expect(note.textContent).toContain('列表以下一次读取为准')
+    expect(note.textContent).not.toContain('以下一次读取为准')
     expect(Array.from(container.querySelectorAll('.workspace-entry'))).toHaveLength(1)
     expect(container.textContent).not.toContain('/controlled/w9')
   })
@@ -1079,7 +1086,10 @@ describe('P7-O2 composer send readiness', () => {
     const { container } = mount(async () => withBrokenLinks)
     await settle()
     click(button(container, '工作区'))
-    expect(container.textContent).toContain('matter-link-trail-unreadable')
+    // B4: the failed link read is named in a sentence; the code is machine-readable only.
+    expect(container.textContent).toContain('事项与工作区的关联暂时读不出来')
+    expect(container.textContent).not.toContain('matter-link-trail-unreadable')
+    expect(container.querySelector('[data-reason="matter-link-trail-unreadable"]')).not.toBeNull()
   })
 
   it('leaves the send enabled with no named reason once a session is active, the draft is real, and no turn runs', async () => {
@@ -1121,11 +1131,11 @@ describe('P7-O2 composer send readiness', () => {
     click(button(container, '用量'))
     const usageDialog = node(container, '[role="dialog"][aria-label="用量"]')
     expect(usageDialog.textContent).toContain('套餐额度')
-    expect(usageDialog.textContent).toContain('用量读数未接通')
+    expect(usageDialog.textContent).toContain('本版本暂不显示套餐用量')
     expect(usageDialog.textContent).not.toContain('usage-provider-unavailable')  // F-003
     // Sub-row: the resource-pack group is named as unread too, not silently omitted.
     expect(usageDialog.textContent).toContain('资源包')
-    expect(usageDialog.textContent).toContain('资源包读数未接通')
+    expect(usageDialog.textContent).toContain('本版本暂不显示资源包用量')
     // 详情 is the only action; it navigates and asks no service.
     const beforeActions = requests.mock.calls.length
     // aria-expanded tracks the open state, and Escape restores focus to the opener.
@@ -1529,7 +1539,10 @@ describe('P7-O4 model label pre-read and P1 workspace deep links', () => {
     expect(container.textContent).not.toContain('工作区待接入')
     const guide = node(container, '[aria-label="API Key 配置引导"]')
     expect(guide.textContent).toContain('让 AI 开始工作')
-    expect(guide.textContent).toContain('填入 API Key')
+    // 2026-11-15: the key is pasted and saved on the card itself; settings is the secondary path.
+    expect(node(guide, 'input[aria-label="DeepSeek API Key"]')).not.toBeNull()
+    expect(guide.textContent).toContain('保存并接通')
+    expect(guide.textContent).toContain('使用其他模型')
     expect(guide.textContent).toContain('稍后再说')
   })
 
@@ -1654,6 +1667,55 @@ describe('P7-O4 model label pre-read and P1 workspace deep links', () => {
     expect(container.querySelector('[aria-label="API Key 配置引导"]')).toBeNull()
   })
 
+  it('2026-11-15: the home card saves the key itself and retires on the confirmed re-read', async () => {
+    let configured = false
+    const sets: unknown[] = []
+    const fetcher = vi.fn(async (url: string, init?: RequestInit) => {
+      const body = init?.body === undefined ? undefined : JSON.parse(String(init.body))
+      if (url === '/.sage/model-config' && body?.action === 'catalog') return catalogReceipt.clone()
+      if (url === '/.sage/credentials' && body?.action === 'describe') {
+        return Response.json({
+          state: 'read',
+          entries: [{ name: 'DEEPSEEK_API_KEY', configured, source: configured ? 'file' : null, writable: true }],
+        })
+      }
+      if (url === '/.sage/credentials' && body?.action === 'set') {
+        sets.push(body.value)
+        configured = true
+        return Response.json({ state: 'saved' })
+      }
+      if (url === '/.sage/settings') {
+        return Response.json({
+          state: 'read', savedAt: '2026-11-15T00:00:00.000Z',
+          families: {
+            voice: { correctionWords: [] }, general: {}, shortcuts: { bindings: [] }, usage: {},
+            onboarding: { completed: true, step: 3, markets: [], channels: [], categories: [], credentialPromptDismissed: false },
+          },
+        })
+      }
+      return Response.json({ state: 'refused', code: 'unavailable' })
+    })
+    vi.stubGlobal('fetch', fetcher)
+    const { container } = mount(async () => homeRead(['ws-1']), signedInBootstrap)
+    await settle()
+    await settle()
+    const guide = node(container, '[aria-label="API Key 配置引导"]')
+    const input = node<HTMLInputElement>(guide, 'input[aria-label="DeepSeek API Key"]')
+    // An empty field cannot be submitted.
+    expect(button(guide, '保存 API Key').disabled).toBe(true)
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, '  sk-test-123  ')
+    act(() => { input.dispatchEvent(new Event('input', { bubbles: true })) })
+    click(button(guide, '保存 API Key'))
+    await settle()
+    await settle()
+    await settle()
+    // The value is sent once, trimmed; the card retires through the same describe read that showed it.
+    expect(sets).toEqual(['sk-test-123'])
+    expect(container.querySelector('[aria-label="API Key 配置引导"]')).toBeNull()
+    expect(container.textContent).toContain('模型已接通')
+    expect(container.textContent).not.toContain('sk-test-123')
+  })
+
   it('TODO-A03: 填入 API Key lands on the settings models pane', async () => {
     const fetcher = vi.fn(async (url: string, init?: RequestInit) => {
       const body = init?.body === undefined ? undefined : JSON.parse(String(init.body))
@@ -1680,7 +1742,7 @@ describe('P7-O4 model label pre-read and P1 workspace deep links', () => {
     await settle()
     await settle()
     const guide = node(container, '[aria-label="API Key 配置引导"]')
-    click(button(guide, '填入 API Key'))
+    click(button(guide, '使用其他模型'))
     await settle()
     await settle()
     // The settings surface opens on the models pane — the InstanceCredentialCard input is there.
@@ -1819,7 +1881,9 @@ describe('P7-O4 model label pre-read and P1 workspace deep links', () => {
     click(button(container, '发送任务'))
     await settle()
     const card = node(container, '[aria-label="开工确认卡"]')
-    expect(card.textContent).toContain('kickoff-plan-timeout')
+    // 2026-11-15: the code is machine-readable only; the sentence says what it means.
+    expect(card.textContent).not.toContain('kickoff-plan-timeout')
+    expect(node(card, '[data-reason="kickoff-plan-timeout"]').textContent).toContain('可以直接开始')
     expect(card.textContent).not.toContain('执行计划')
     // 开始执行仍然可用——规划是建议性的。
     expect(button(card, '开始执行')).toBeDefined()

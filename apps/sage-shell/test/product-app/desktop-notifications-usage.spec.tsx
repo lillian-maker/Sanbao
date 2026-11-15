@@ -319,10 +319,10 @@ describe('usage and billing (frames 62-66)', () => {
     const container = await mount(withState({ usage: { state: 'unavailable', reason: 'usage-provider-unavailable' } }))
     await openUsagePage(container)
     const text = section(container, '用量与账单')?.textContent ?? ''
-    expect(text).toContain('用量读数不可用')
+    expect(text).toContain('用量暂时读不出来')
     expect(text).not.toContain('usage-provider-unavailable')  // F-003
     expect(container.querySelector('[data-reason="usage-provider-unavailable"]')).not.toBeNull()
-    expect(text).toContain('不据此断言额度充足或耗尽')
+    expect(text).toContain('这不代表额度充足或已用完')
     expect(text).not.toContain('0%')
   })
 
@@ -330,8 +330,8 @@ describe('usage and billing (frames 62-66)', () => {
     const container = await mount(withState({ usage: undefined }))
     await openUsagePage(container)
     const text = section(container, '用量与账单')?.textContent ?? ''
-    expect(text).toContain('用量尚未读取')
-    expect(text).not.toContain('用量读数不可用')
+    expect(text).toContain('还没有读到用量')
+    expect(text).not.toContain('用量暂时读不出来')
   })
 
   it('shows the tokens this turn actually consumed, from the same projection as the chip', async () => {
@@ -362,7 +362,7 @@ describe('usage and billing (frames 62-66)', () => {
     const text = section(container, '本回合消耗')?.textContent ?? ''
     expect(text).not.toContain('context-usage-unavailable')  // F-003
     expect(container.querySelector('[data-reason="context-usage-unavailable"]')).not.toBeNull()
-    expect(text).toContain('不据此断言没有消耗')
+    expect(text).toContain('这不代表没有消耗')
     expect(text).not.toContain('0 tokens')
   })
 
@@ -380,7 +380,7 @@ describe('usage and billing (frames 62-66)', () => {
     const container = await mount(withState({ usageTokens: undefined }))
     await openUsagePage(container)
     const text = section(container, '本回合消耗')?.textContent ?? ''
-    expect(text).toContain('本回合消耗尚未读取')
+    expect(text).toContain('还没有读到本回合消耗')
     expect(text).not.toContain('context-usage-unavailable')
   })
 
@@ -502,7 +502,7 @@ describe('usage alert verdict (ADR-0447)', () => {
 
     expect(alertRegion(container)).toBeNull()
     const text = thresholdCard(container)?.textContent ?? ''
-    expect(text).toContain('告警线已设置，但读数不可用')
+    expect(text).toContain('告警线已设置，但用量暂时读不出来')
     expect(text).not.toContain('usage-provider-unavailable')  // F-003: 原因码不进正文
     expect(text).not.toContain('没有告警')
   })

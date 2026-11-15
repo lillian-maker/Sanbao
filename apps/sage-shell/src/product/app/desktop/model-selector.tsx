@@ -13,6 +13,7 @@ import {
   type ModelCatalogOutcome,
   type ModelRoutesController,
 } from './model-routes.js'
+import { explainRefusal } from './reason-copy.js'
 
 /** The default model's display name, or its id when the catalog does not carry one. Shared with
  *  the page's mount pre-read so the first-screen label and the menu marker agree on one source. */
@@ -38,7 +39,7 @@ function defaultRefusalLabel(code: string): string {
     case 'bridge-answer-unrecognised':
     case 'unrecognised': return '服务回执无法识别，未切换。'
     case 'unreachable': return '请求未能送达服务，未切换。'
-    default: return `切换未完成（${code}）。`
+    default: return explainRefusal('切换未完成', code)
   }
 }
 
@@ -96,7 +97,7 @@ export function ModelSelector({ controller, initialDefault, onConfigureModels, b
           onKeyDown={event => { if (event.key === 'Escape') { event.stopPropagation(); setOpen(false) } }}>
           {catalog === null
             ? <p className="settings-observed-note" role="status">{read !== null && read.kind === 'unavailable'
-              ? `模型目录暂不可用（${read.code}）。`
+              ? explainRefusal('模型目录暂不可用', read.code)
               : '模型目录读取中…'}</p>
             : <>
               {catalog.groups.length === 0
