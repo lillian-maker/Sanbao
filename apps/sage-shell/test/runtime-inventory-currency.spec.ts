@@ -13,7 +13,7 @@ const ACTIVE: ShellHostRuntimeSnapshot = {
   manifestSha256: 'a'.repeat(64),
   loaderPhase: 'active',
   hostProtocolVersion: '5.0.0',
-  harnessVersion: '0.2.0-rc.2',
+  harnessVersion: '0.2.1-rc.5',
 }
 const EVIDENCE = { bootId: 'sage-host:fixture', runtimeGeneration: 1 }
 

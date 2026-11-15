@@ -21,6 +21,7 @@ import { createSessionPromptPreflightPort } from './session-prompt-preflight.js'
 import { createSessionPromptRegistryPort } from './session-prompt-registry.js'
 import { createSessionPromptTargetPort } from './session-prompt-target.js'
 import { createSessionPromptCompatibilityPort } from './session-prompt-compatibility.js'
+import { createGenerationMatrixOverlayLoader } from './generation-matrix-overlay.js'
 import { loadOrganizationPolicy } from './organization-policy.js'
 import type { ProtectedEffectAdmissionPorts } from '../appservice/protected-effect-admission.js'
 import type { SageAppServiceOptions } from './app-service.js'
@@ -428,6 +429,13 @@ export function createSessionCoreProtectedEffectPorts(
             runtimeObservation: options.runtimeInventoryObservation,
             runtimeReadiness: options.runtimeInventoryReadiness,
             revisionDigest: options.revisionDigest,
+            // T19: the overlay is derived, not passed — the same paths and revocation
+            // source the publication and receipt seals already trust.
+            ...((): Pick<Parameters<typeof createSessionPromptCompatibilityPort>[0], 'generationMatrixOverlay'> => {
+              if (options.sagePaths === undefined) return {}
+              const generationMatrixOverlay = createGenerationMatrixOverlayLoader({ paths: options.sagePaths, publication: options.compatibilityPublication })
+              return generationMatrixOverlay === undefined ? {} : { generationMatrixOverlay }
+            })(),
             now: options.authority.now,
           }),
         }),
@@ -487,6 +495,8 @@ export function createSessionCoreProtectedEffectPorts(
             ...(options.sessionApprovalWithdraw === undefined ? {} : { approvalWithdraw: options.sessionApprovalWithdraw }),
             ...(options.pendingUpdate === undefined ? {} : { pendingUpdate: options.pendingUpdate }),
             ...(options.queueItemUpdate === undefined ? {} : { queueItemUpdate: options.queueItemUpdate }),
+            ...(options.scheduleCreate === undefined ? {} : { scheduleCreate: options.scheduleCreate }),
+            ...(options.scheduleDelete === undefined ? {} : { scheduleDelete: options.scheduleDelete }),
           }),
         }),
   }

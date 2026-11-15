@@ -33,6 +33,12 @@ export const SETTINGS_PATCH_FILE = 'cordis.settings.patch.yml'
 /** Instance-local Organization Policy file (WT-02B.2E); absent until an operator provisions it. */
 export const ORGANIZATION_POLICY_FILE = 'organization-policy.json'
 
+/** T17 (ADR-0486): the plugin-install ledger — the durable record of third-party
+ *  dependencies the user asked to compose into every future materialized generation.
+ *  It lives at the Sage ROOT beside the local patch layer: a generation input, never
+ *  inside the receipt-sealed generation itself. */
+export const PLUGIN_INSTALLS_FILE = 'plugin-installs.json'
+
 /** ADR-0371 D3: the trial-mode policy lives beside the production one, never in it. Trial mode
  *  used to overwrite `organization-policy.json`, and a later production launch would inherit
  *  trial grants bound to whatever identity signed in. A separate file keeps the two modes'

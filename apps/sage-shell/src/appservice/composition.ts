@@ -2,7 +2,7 @@
 import { randomUUID } from 'node:crypto'
 import type { SageViewState } from '../product/contracts.js'
 import type { SageMatterViewState } from '../product/view-state.js'
-import type { AcceptanceDecisionRequest, AcceptanceStatus, ActionConfirmationPrepareOutcome, ApprovalAnswerOutcome, ApprovalGrantRevokeRequest, ApprovalGrantScope, ApprovalStatus, ApprovalWithdrawOutcome, ArtifactCloseOutcome, ArtifactFullscreenOutcome, ArtifactObserveOutcome, ArtifactOpenOutcome, ArtifactStatus, ArtifactWindowOutcome, AttachmentAdoptOutcome, AttachmentAdoptRequest, AttachmentControlOutcome, AttachmentPickOutcome, AttachmentStatus, AttachmentUploadOutcome, AutomationStatus, AutomationWriteRequest, CapabilityStatus, ClarificationAnswerOutcome, ClarificationStatus, CredentialEntryView, CredentialOutcome, DraftConfirmationOutcome, DraftCallerScope, KickoffPlanOutcome, DraftConversionRequest, DraftConvertOutcome, DraftReconcileOutcome, DraftStatus, EditDraftDiffOutcome, EditDraftPrepareWritebackOutcome, EditDraftStatus, EditDraftUpdateOutcome, EditDraftWritebackOutcome, ExternalLinkOutcome, FeedbackReceiptView, FeedbackStatus, FileCandidateStatus, FileReferenceOutcome, FileReferenceRecord, FileReferenceUse, InputSelectionOutcome, InputSelectionsStatus, CollaborationWriteRequest, KnowledgeBaseCreateRequest, ExpertWriteRequest, MemoryWriteRequest, WorkspaceRuleWriteRequest, GraphWriteRequest, InboxChannelWriteRequest, InboxMessageWriteRequest, BillingWriteRequest, ReviewStatus, ReviewWriteRequest, TeamWriteRequest, MatterAdminOutcome, MatterAdminStatus, MatterBatchResult, MatterLinkState, MatterListState, MatterRenameResult, ModelConfigOutcome, OnboardingGateStatus, ModelConfigStatus, ModelQueueStatus, NotificationStatus, NotificationWriteRequest, PlanModeSwitchReceipt, PlanOutcome, PlanStepExecuteOutcome, PlanStepOutcome, PlansStatus, PreferencesSaveOutcome, PreferencesStatus, QueueItemOutcome, ReadoutProvider, ReadoutState, RunLogOutcome, RunMonitorView, SageServiceState, SearchOutcome, ServiceCommandOutcome, ServiceCommandStatus, ServiceProviders, SessionAnchorListOutcome, SessionAnchorLocateOutcome, SessionAnchorsStatus, SessionAttemptStatus, SessionChannelStatus, SessionControlOutcome, SessionEditResendOutcome, SessionEditSaveOutcome, SessionEditVerifyOutcome, SessionEditsStatus, SessionHistoryStatus, SessionMessageFlagOutcome, SessionMessageFlagsStatus, SessionPlanModeStatus, SessionRunDetailOutcome, SessionRunListOutcome, SessionSendOutcome, SettingsLeaf, SideChatCreateOutcome, SideChatReadOutcome, SideChatReturnOutcome, SideChatSendOutcome, SideChatsStatus, TerminalReadOutcome, TerminalStatus, ToolResultsStatus, UsageStatus, SettingsWriteRequest, UsageTokensStatus, WorkspaceAdoptOutcome, WorkspaceListStatus, WorkspaceMutationOutcome, WorkspaceMutationRequest } from './contracts.js'
+import type { AcceptanceDecisionRequest, AcceptanceStatus, ActionConfirmationPrepareOutcome, ApprovalAnswerOutcome, ApprovalGrantRevokeRequest, ApprovalGrantScope, ApprovalStatus, ApprovalWithdrawOutcome, ArtifactCloseOutcome, ArtifactFullscreenOutcome, ArtifactObserveOutcome, ArtifactOpenOutcome, ArtifactStatus, ArtifactWindowOutcome, AttachmentAdoptOutcome, AttachmentAdoptRequest, AttachmentControlOutcome, AttachmentPickOutcome, AttachmentStatus, AttachmentUploadOutcome, AutomationStatus, AutomationWriteRequest, DomainStatus, DomainTicketWriteRequest, CapabilityStatus, ClarificationAnswerOutcome, ClarificationStatus, CredentialEntryView, CredentialOutcome, DraftConfirmationOutcome, DraftCallerScope, KickoffPlanOutcome, DraftConversionRequest, DraftConvertOutcome, DraftReconcileOutcome, DraftStatus, EditDraftDiffOutcome, EditDraftPrepareWritebackOutcome, EditDraftStatus, EditDraftUpdateOutcome, EditDraftWritebackOutcome, ExternalLinkOutcome, FeedbackReceiptView, FeedbackStatus, FileCandidateStatus, FileReferenceOutcome, FileReferenceRecord, FileReferenceUse, InputSelectionOutcome, InputSelectionsStatus, JobOutputOutcome, JobsStatus, ScheduleCatalogStatus, ScheduleWriteOutcome, McpRouteWriteRequest, PluginInstallRouteRequest, CollaborationWriteRequest, KnowledgeBaseCreateRequest, ExpertWriteRequest, MemoryWriteRequest, WorkspaceRuleWriteRequest, GraphWriteRequest, InboxChannelWriteRequest, InboxMessageWriteRequest, BillingWriteRequest, ReviewStatus, ReviewWriteRequest, TeamWriteRequest, MatterAdminOutcome, MatterAdminStatus, MatterBatchResult, MatterLinkState, MatterListState, MatterRenameResult, ModelConfigOutcome, OnboardingGateStatus, ModelConfigStatus, ModelQueueStatus, NotificationStatus, NotificationWriteRequest, PlanModeSwitchReceipt, PlanOutcome, PlanStepExecuteOutcome, PlanStepOutcome, PlansStatus, PreferencesSaveOutcome, PreferencesStatus, QueueItemOutcome, ReadoutProvider, ReadoutState, RunLogOutcome, RunMonitorView, SageServiceState, SearchOutcome, ServiceCommandOutcome, ServiceCommandStatus, ServiceProviders, SessionAnchorListOutcome, SessionAnchorLocateOutcome, SessionAnchorsStatus, SessionAttemptStatus, SessionChannelStatus, SessionControlOutcome, SessionEditResendOutcome, SessionEditSaveOutcome, SessionEditVerifyOutcome, SessionEditsStatus, SessionHistoryStatus, SessionMessageFlagOutcome, SessionMessageFlagsStatus, SessionPlanModeStatus, SessionRunDetailOutcome, SessionRunListOutcome, SessionSendOutcome, SettingsLeaf, SideChatCreateOutcome, SideChatReadOutcome, SideChatReturnOutcome, SideChatSendOutcome, SideChatsStatus, TerminalReadOutcome, TerminalStatus, ToolResultsStatus, UsageStatus, SettingsWriteRequest, UsageTokensStatus, WorkspaceAdoptOutcome, WorkspaceListStatus, WorkspaceMutationOutcome, WorkspaceMutationRequest } from './contracts.js'
 import { DEFAULT_DISPLAY_PREFERENCE_VALUES, PlaybookListStatus, PlaybookRunRecord, PlaybookOutcome} from './contracts.js'
 import type {
   EditDraftCreatePreparation,
@@ -80,15 +80,29 @@ export interface ServiceOptions {
   readonly notificationWrite?: (request: NotificationWriteRequest) => Promise<Response>
   /** R11: the automation write half; absent keeps the named store denial. */
   readonly automationWrite?: (request: AutomationWriteRequest) => Promise<Response>
+  /** T9: the domain Ticket decide write; absent keeps the named store denial. */
+  readonly domainWrite?: (request: DomainTicketWriteRequest) => Promise<Response>
   /** R12: the exportable diagnostic bundle; absent keeps the named diagnostics denial. */
   readonly diagnosticsExport?: () => Promise<Response>
   /** R13: the artifact version history and the two-version diff; absent keeps the named denial. */
   readonly artifactVersions?: (request: { readonly artifactId: string }) => Promise<Response>
   readonly artifactDiff?: (request: { readonly artifactId: string, readonly fromVersion: string, readonly toVersion: string }) => Promise<Response>
+  /** T7: the attachment thumbnail read; absent keeps the named attachment-thumbnail denial. */
+  readonly attachmentThumbnail?: (request: { readonly itemId: string }) => Promise<Response>
   /** QDR.P07: the collaboration write half; absent keeps its own named denial. */
   readonly collaborationWrite?: (request: CollaborationWriteRequest) => Promise<Response>
   /** P04: the local extensions store read; absent keeps the stable extensions-store denial. */
   readonly extensionsRead?: () => Promise<Response>
+  /** T6: the MCP server layer (`/.sage/extensions/mcp` GET/POST runners). */
+  readonly mcpRead?: () => Promise<Response>
+  readonly mcpWrite?: (request: McpRouteWriteRequest) => Promise<Response>
+  /** T16 (ADR-0477): the community plugin catalog proxy read; absent keeps the named
+   *  plugin-catalog denial instead of an empty directory. */
+  readonly extensionsCatalogRead?: (request: { readonly query: string, readonly limit: number }) => Promise<Response>
+  /** T17 (ADR-0486): the generational plugin install — status read + install write;
+   *  absent keeps the named plugin-install denial. */
+  readonly pluginInstallRead?: () => Promise<Response>
+  readonly pluginInstallWrite?: (request: PluginInstallRouteRequest) => Promise<Response>
   /** Figma expert directory; absent keeps the named store denial on all four providers. */
   readonly expertsRead?: () => Promise<Response>
   readonly expertsWrite?: (request: ExpertWriteRequest) => Promise<Response>
@@ -188,6 +202,8 @@ export interface ServiceOptions {
   readonly notifications?: () => NotificationStatus
   /** R11: the saved automations, their runs, and main's live scheduler state. */
   readonly automation?: () => AutomationStatus
+  /** T9: the domain read half — Tickets and armed Sources ride this state slot. */
+  readonly domain?: () => DomainStatus
   /** ADR-0441 / B6: the saved Playbooks. Absent keeps `unavailable` with its reason. */
   readonly playbooks?: () => PlaybookListStatus
   /** ADR-0441 / B6: the runs a Playbook actually started. */
@@ -260,6 +276,15 @@ export interface ServiceOptions {
   /** Ticket 043: the read-only terminal (sessions + bounded scrollback; no write face exists). */
   readonly terminal?: () => Promise<TerminalStatus>
   readonly terminalRead?: (request: { readonly terminalId: string, readonly offset?: number, readonly lines?: number }) => Promise<TerminalReadOutcome>
+  /** Ticket T3: the read-only background-job roster (owner-fenced list + bounded output ring;
+   *  no write face exists). */
+  readonly jobs?: () => Promise<JobsStatus>
+  readonly jobRead?: (request: { readonly jobId: string, readonly offset?: number }) => Promise<JobOutputOutcome>
+  /** Ticket T4: the durable Host reminder catalog. The create/delete writes moved into the
+   *  dispatch seam (T18): the route admits, the dispatch port invokes the providers and owns
+   *  the attempt closure — no schedule write may bypass that step, so they are not route
+   *  options anymore. */
+  readonly scheduleCatalog?: () => Promise<ScheduleCatalogStatus>
   /** Ticket 048: the feedback receipts + the two named actions (submit / verify — never resubmit). */
   readonly feedback?: () => FeedbackStatus
   readonly feedbackSubmit?: (request: { readonly action: 'submit', readonly text: string, readonly code?: string, readonly stage?: string, readonly correlation?: string }) => Promise<FeedbackReceiptView>
@@ -445,6 +470,11 @@ type SessionCoreProtectedEffectOperation =
   | 'session.plan-mode.switch'
   | 'session.approval.answer'
   | 'session.approval.withdraw'
+  // T4: the two dsh-schedule management writes. Create binds the admitted matter's session;
+  // delete removes a row the catalog actually listed — both are session-core effects because the
+  // task store is Session-bound Host state, never device-local ledger data.
+  | 'schedule.create'
+  | 'schedule.delete'
   // ADR-0441 / B6: the two Playbook writes. They join the session-core family because they are
   // business commands over Sage-owned local state with the same caller/context/candidate/identity
   // chain — not a fourth kind of authority.
@@ -807,6 +837,12 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
       retryable: true,
       correlation: randomUUID(),
     }, 200)),
+    domainWrite: options.domainWrite ?? (async (): Promise<Response> => serviceJson({
+      code: 'domain-store-unavailable',
+      stage: 'local-system',
+      retryable: true,
+      correlation: randomUUID(),
+    }, 200)),
     diagnosticsExport: options.diagnosticsExport ?? (async (): Promise<Response> => serviceJson({
       code: 'diagnostics-unavailable',
       stage: 'local-system',
@@ -825,6 +861,12 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
       retryable: true,
       correlation: randomUUID(),
     }, 200)),
+    attachmentThumbnail: options.attachmentThumbnail ?? (async (): Promise<Response> => serviceJson({
+      code: 'attachment-thumbnail-unavailable',
+      stage: 'local-system',
+      retryable: true,
+      correlation: randomUUID(),
+    }, 200)),
     collaborationWrite: options.collaborationWrite ?? (async (): Promise<Response> => serviceJson({
       code: 'collaboration-store-unavailable',
       stage: 'local-system',
@@ -833,6 +875,36 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
     }, 200)),
     extensionsRead: options.extensionsRead ?? (async (): Promise<Response> => serviceJson({
       code: 'extensions-store-unavailable',
+      stage: 'local-system',
+      retryable: true,
+      correlation: randomUUID(),
+    }, 200)),
+    extensionsCatalogRead: options.extensionsCatalogRead ?? (async (): Promise<Response> => serviceJson({
+      code: 'plugin-catalog-unavailable',
+      stage: 'local-system',
+      retryable: true,
+      correlation: randomUUID(),
+    }, 200)),
+    pluginInstallRead: options.pluginInstallRead ?? (async (): Promise<Response> => serviceJson({
+      code: 'plugin-install-unavailable',
+      stage: 'local-system',
+      retryable: true,
+      correlation: randomUUID(),
+    }, 200)),
+    pluginInstallWrite: options.pluginInstallWrite ?? (async (): Promise<Response> => serviceJson({
+      code: 'plugin-install-unavailable',
+      stage: 'local-system',
+      retryable: true,
+      correlation: randomUUID(),
+    }, 200)),
+    mcpRead: options.mcpRead ?? (async (): Promise<Response> => serviceJson({
+      code: 'mcp-store-unavailable',
+      stage: 'local-system',
+      retryable: true,
+      correlation: randomUUID(),
+    }, 200)),
+    mcpWrite: options.mcpWrite ?? (async (): Promise<Response> => serviceJson({
+      code: 'mcp-store-unavailable',
       stage: 'local-system',
       retryable: true,
       correlation: randomUUID(),
@@ -976,6 +1048,8 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
         sessionApprovals,
         modelQueue,
         terminal,
+        jobs,
+        scheduleCatalog,
         runMonitorRaw,
         sessionChannel,
       ] = await Promise.all([
@@ -992,6 +1066,9 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
         scopedOr(options.sessionApprovals, Promise.resolve({ state: 'unavailable' as const, pending: [], lapsed: [], receipts: [], code: 'approval-relay-unavailable', at: null })),
         scopedOr(options.modelQueue, Promise.resolve({ state: 'unavailable' as const, verdict: 'idle' as const, retries: [], verifyOnly: false, reason: 'model-queue-provider-unavailable', at: null })),
         scopedOr(options.terminal, Promise.resolve({ state: 'unavailable' as const, reason: 'terminals-provider-unavailable', terminals: [] })),
+        scopedOr(options.jobs, Promise.resolve({ state: 'unavailable' as const, reason: 'jobs-provider-unavailable', jobs: [] })),
+        (options.scheduleCatalog?.() ?? Promise.resolve({ state: 'unavailable' as const, reason: 'schedule-provider-unavailable', entries: [] } satisfies ScheduleCatalogStatus))
+          .catch((): ScheduleCatalogStatus => ({ state: 'unavailable' as const, reason: 'schedule-provider-failed', entries: [] })),
         scopedOr<Promise<RunMonitorView | null>>(options.runMonitor, Promise.resolve(null)),
         scopedOr(options.sessionChannel, Promise.resolve({
           state: 'unavailable' as const, sessionId: null, execution: 'idle' as const, lastTurnEnd: null, lastTurnEndEdge: null,
@@ -1040,6 +1117,8 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
         sessionApprovals,
         modelQueue,
         terminal,
+        jobs,
+        scheduleCatalog,
         feedback: options.feedback?.() ?? { state: 'read' as const, receipts: [] },
         matterList: options.matterList?.() ?? { state: 'unavailable' as const, code: 'matter-list-unavailable', items: [], counts: { action: 0, inProgress: 0, acceptance: 0 } },
         usage: options.usage?.() ?? { state: 'unavailable' as const, reason: 'usage-provider-unavailable' },
@@ -1049,6 +1128,8 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
         notifications: options.notifications?.() ?? { state: 'unavailable' as const, reason: 'notification-store-unavailable' },
         // R11: definitions, run ledger and the live timer fact; absent keeps the named store denial.
         automation: options.automation?.() ?? { state: 'unavailable' as const, reason: 'automation-store-unavailable' },
+        // T9: tickets and the armed Source roster; absent keeps the named store denial.
+        domain: options.domain?.() ?? { state: 'unavailable' as const, reason: 'domain-store-unavailable' },
         // ADR-0441 / B6: saved Playbooks and their runs. `unavailable` carries a reason, never
         // an empty list standing in for "the store could not be read".
         playbooks: options.playbooks?.() ?? { state: 'unavailable' as const, playbooks: [], reason: 'playbook-store-unavailable' },
@@ -1826,6 +1907,35 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
       const outcome: TerminalReadOutcome = read === undefined
         ? { state: 'unavailable', code: 'terminals-provider-unavailable' }
         : await read(request).catch((): TerminalReadOutcome => ({ state: 'unavailable', code: 'terminal-read-failed' }))
+      return serviceJson(outcome, 200)
+    },
+    async jobRead(request: { readonly jobId: string, readonly offset?: number }): Promise<Response> {
+      const read = options.jobRead
+      const outcome: JobOutputOutcome = read === undefined
+        ? { state: 'unavailable', code: 'jobs-provider-unavailable' }
+        : await read(request).catch((): JobOutputOutcome => ({ state: 'unavailable', code: 'job-read-failed' }))
+      return serviceJson(outcome, 200)
+    },
+    async scheduleWrite(request): Promise<Response> {
+      const admission = await admitSessionCoreProtectedEffect(
+        options,
+        request.action === 'create' ? 'schedule.create' : 'schedule.delete',
+        { kind: 'matter', matterRef: request.matterRef },
+        { ...request },
+      )
+      // T18: the dispatch step itself performs the write and owns the attempt closure; the
+      // route maps its receipt 1:1 and never re-invokes the provider — the same contract the
+      // approval stage-3 route established (ADR-0317 D4). A dispatched admission carrying a
+      // foreign detail is a seam violation, not a schedule answer, so it degrades to refused.
+      const outcome: ScheduleWriteOutcome = admission.state === 'dispatched'
+        && admission.detail?.kind === 'schedule-created'
+        && request.action === 'create'
+        ? { state: 'created', record: admission.detail.record }
+        : admission.state === 'dispatched'
+          && admission.detail?.kind === 'schedule-deleted'
+          && request.action === 'delete'
+          ? { state: 'deleted', id: admission.detail.id }
+          : { state: 'refused', code: protectedEffectFailureCode(admission) }
       return serviceJson(outcome, 200)
     },
     async sessionApprovalAnswer(request: { readonly matterRef: string, readonly requestId: string, readonly outcome: 'allowed-once' | 'rejected', readonly grantScopes?: readonly ApprovalGrantScope[] }): Promise<Response> {

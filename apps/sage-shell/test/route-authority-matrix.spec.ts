@@ -37,25 +37,29 @@ interface RouteAuthorityMatrix {
 const matrix = JSON.parse(readFileSync(new URL('../src/appservice/route-authority-matrix.json', import.meta.url), 'utf8')) as RouteAuthorityMatrix
 
 describe('route authority truth matrix', () => {
-  it('pins the full 84-path denominator (94 method records) and five policy classes', () => {
+  it('pins the full 91-path denominator (103 method records) and five policy classes', () => {
     expect(matrix.schemaVersion).toBe(1)
     expect(matrix.sourceCommit).toBe('eeff8967190815c7b5018f7d11b748818d487d37')
     expect(matrix.denominator).toEqual({
-      expected: 84,
+      expected: 91,
       sourcePath: 'apps/sage-shell/src/appservice/route-skeleton.ts',
       constantPattern: '^const SAGE_.*_PATH',
     })
-    // 84 unique paths, 94 method records: ten local-system routes each carry GET and POST
+    // 91 unique paths, 103 method records: twelve local-system routes each carry GET and POST
     // (settings, experts, teams, memory, reviews, knowledge/graph, inbox/channels,
-    // inbox/messages, billing, workspace-rules); B03 adds the POST-only approval-grants/revoke;
-    // the kickoff-plan draft route adds one POST-only protected-effect record.
-    expect(matrix.routes).toHaveLength(94)
-    expect(new Set(matrix.routes.map((route) => route.path)).size).toBe(84)
-    expect(new Set(matrix.routes.map((route) => route.sourceConstant)).size).toBe(84)
+    // inbox/messages, billing, workspace-rules, extensions/mcp, extensions/install); B03 adds
+    // the POST-only approval-grants/revoke; the kickoff-plan draft route adds one POST-only
+    // protected-effect record; job-read adds one POST-only read-only record; schedule adds one
+    // POST-only protected-effect record; extensions/catalog adds one GET-only local-system
+    // record; the collaboration write adds one POST-only local-system record; T9 adds the
+    // POST-only domain decide record.
+    expect(matrix.routes).toHaveLength(103)
+    expect(new Set(matrix.routes.map((route) => route.path)).size).toBe(91)
+    expect(new Set(matrix.routes.map((route) => route.sourceConstant)).size).toBe(91)
     expect(Object.fromEntries(['read-only', 'local-preference', 'local-system', 'protected-effect', 'unsupported'].map((classification) => [
       classification,
       matrix.routes.filter((route) => route.classification === classification).length,
-    ]))).toEqual({ 'read-only': 15, 'local-preference': 0, 'local-system': 33, 'protected-effect': 46, unsupported: 0 })
+    ]))).toEqual({ 'read-only': 16, 'local-preference': 0, 'local-system': 40, 'protected-effect': 47, unsupported: 0 })
   })
 
   it('records every authority dimension instead of treating route presence as authority', () => {
@@ -92,7 +96,7 @@ describe('route authority truth matrix', () => {
     ])
   })
 
-  it('records two runCommand routes, thirty-eight admitted protected routes (including three conversion-precheck routes), one source-read-admitted route, one context selection route, and 6 remaining bypasses', () => {
+  it('records two runCommand routes, thirty-nine admitted protected routes (including three conversion-precheck routes), one source-read-admitted route, one context selection route, and 6 remaining bypasses', () => {
     const protectedRoutes = matrix.routes.filter((route) => route.classification === 'protected-effect')
     const throughRunCommand = protectedRoutes.filter((route) => route.runCommand.actual)
     const throughProtectedAdmission = protectedRoutes.filter((route) => route.protectedAdmission?.actual === true)
@@ -135,6 +139,7 @@ describe('route authority truth matrix', () => {
       '/.sage/session/plan-mode',
       '/.sage/session/queue',
       '/.sage/session/resume',
+      '/.sage/session/schedule',
       '/.sage/session/selections',
       '/.sage/session/send',
       '/.sage/session/stop',

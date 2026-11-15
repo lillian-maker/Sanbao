@@ -23,7 +23,6 @@ import { toDraftStatus } from './draft-view.js'
 import type { SageActionIntentV2, SageDispatchIntent } from '../appservice/command-contracts.js'
 import { handleSageServiceRequest, isSageServicePath } from '../appservice/route-skeleton.js'
 import { ShellHostProcess, type ShellHostRuntimeSnapshot } from './host-process.js'
-import { isRuntimeEffectiveObservation } from '../protocol.js'
 import { MATTER_STORE_BUSY_TIMEOUT_MS, MATTER_STORE_MAX_PAYLOAD_BYTES, MATTER_STORE_MAX_STREAM_EVENTS, createMatterRehydratePort } from './matter-rehydrate-port.js'
 import { createSessionPromptAttemptStore } from './session-prompt-attempt-store.js'
 import { projectBusinessMatter } from '../domain/business-matter.js'
@@ -114,7 +113,7 @@ import { readKnowledgeBases } from './knowledge-store.js'
 import { createAcceptanceWiring, createKnowledgeReadWiring } from './acceptance-wiring.js'
 import { createArtifactVersions } from './artifact-versions.js'
 import { createDiagnosticBundle } from './diagnostics-bundle.js'
-import { createAutomationWiring } from './automation-scheduler.js'
+import { createDomainAutomationWiring, runtimeEffectiveReader } from './main-domain-wiring.js'
 import { createNotificationRuntime } from './notification-runtime.js'
 import { createApprovalGrantHooks, createApprovalGrantStore } from './approval-grants.js'
 import { readCollaboration } from '../persistence/collaboration-store.js'
@@ -493,7 +492,11 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
   }
   // R11: the timer runs here, in main. `stop` clears it on app exit; the persisted nextRunAt
   // stays untouched so the next boot resumes from it.
-  const automationWiring = createAutomationWiring(paths)
+  // T9: domain engine + automation scheduler live in main-domain-wiring.ts (line-count contract).
+  const automationWiring = createDomainAutomationWiring({
+    paths, notify: (input) => notificationDelivery.deliver(input), send: (request) => sessionChannel.send(request),
+    callBridge: (endpoint, payload) => host.bridgeCall(endpoint, payload), runtimeEffective: runtimeEffectiveReader(host),
+  })
   app.on('will-quit', () => automationWiring.stop())
   const pendingInputs = createPendingInputs({
     pendingDir: join(paths.root, 'pending-inputs'),
@@ -590,7 +593,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     answer: (request) => approvals.answer(request),
     deliver: (notice) => notificationDelivery.deliver(notice),
   })
-  const { inputSelections, sendWithSelections, planMode, approvals, modelQueue, terminal, feedback, searchWiring, sideChatWiring } = createSessionSatellitesWiring({
+  const { inputSelections, sendWithSelections, planMode, approvals, modelQueue, terminal, capabilityWiring, feedback, searchWiring, sideChatWiring } = createSessionSatellitesWiring({
     paths,
     host,
     runtimeInventoryReadiness,
@@ -700,6 +703,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
       if (request.action === 'chunk') return attachments.adoptChunk(request)
       return attachments.adoptAbort(request)
     },
+    attachmentsThumbnail: (request: { readonly itemId: string }) => attachments.thumbnail(request),
   }
   let sageWindow: BrowserWindow | null = null
   const artifacts = createArtifacts({
@@ -848,6 +852,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     feedbackSubmit: (request: { readonly action: 'submit', readonly text: string, readonly code?: string, readonly stage?: string, readonly correlation?: string }) => feedback.submit(request),
     feedbackVerify: (request: { readonly action: 'verify', readonly requestId: string }) => feedback.verify(request),
     terminalRead: (request: { readonly terminalId: string, readonly offset?: number, readonly lines?: number }) => terminal.read({ matterRef: scopedMatterRef(), ...request }),
+    ...capabilityWiring,
     sessionEdits: () => sessionEdits.status(scopedMatterRef()),
     sessionEditsSave: (request: { readonly action: 'save', readonly messageRef: string, readonly text: string }, admittedMatterRef?: string) => {
       const matterRef = admittedMatterRef ?? selectedMatterRef()
@@ -1267,6 +1272,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
         runtimeInventory,
         requirementBundle,
         compatibilityPublication,
+        sagePaths: paths,
         runtimeInventoryObservation: () => {
           const readiness = runtimeInventoryReadiness.snapshot()
           if (readiness.state !== 'settled' || readiness.result.kind !== 'available') return undefined
@@ -1284,15 +1290,16 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
           const encoder = new TextEncoder()
           const stream = new ReadableStream<Uint8Array>({
             start(streamController) {
+              // T7: two payload keys on one stream — `{text}` is the answer, `{reasoning,block}`
+              // is a 思考过程 delta keyed by its model block index.
+              const write = (payload: Record<string, unknown>): void => {
+                try { streamController.enqueue(encoder.encode(`data: ${JSON.stringify(payload)}\n\n`)) } catch { /* cancelled */ }
+              }
               void sessionChannel.followLive({
                 matterRef,
                 signal: abort.signal,
-                onDelta: (text) => {
-                  try {
-                    streamController.enqueue(encoder.encode(`data: ${JSON.stringify({ text })}\n\n`))
-                  } catch {
-                  }
-                },
+                onDelta: (text) => write({ text }),
+                onReasoning: (text, block) => write({ reasoning: text, block }),
               }).then(() => {
                 try { streamController.close() } catch { /* already cancelled */ }
               })
@@ -1478,10 +1485,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
         },
         modelConfig: () => host.bridgeCall('settings/describe')
           .then(classifySettingsDescribeAnswer, classifySettingsDescribeFailure),
-        runtimeEffective: () => {
-          const observation = host.readRuntimeEffective()
-          return isRuntimeEffectiveObservation(observation) ? observation : undefined
-        },
+        runtimeEffective: runtimeEffectiveReader(host),
         authority: {
           policyPath: activePolicyPath,
           readFileBytes: (path) => readFileSync(path),

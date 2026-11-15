@@ -15,7 +15,7 @@
  */
 import { createHash } from 'node:crypto'
 import { createReadStream, rmSync, statSync } from 'node:fs'
-import { appendFile, mkdir, rm, writeFile } from 'node:fs/promises'
+import { appendFile, mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { basename, join } from 'node:path'
 
 import type {
@@ -27,6 +27,7 @@ import type {
   AttachmentPickOutcome,
   AttachmentStage,
   AttachmentStatus,
+  AttachmentThumbnail,
   AttachmentUploadOutcome,
 } from '../appservice/contracts.js'
 import { MAX_ATTACHMENT_BYTES, MAX_ATTACHMENT_CHUNK_BYTES } from '../protocol.js'
@@ -36,6 +37,8 @@ const MAX_ITEMS = 16
 const MAX_PICKED_PER_DIALOG = 8
 /** Open adopt sessions in flight at once; a drop/paste batch is capped at the same 8. */
 const MAX_ADOPT_SESSIONS = 8
+/** T7: a data-URL thumbnail rides one GET response, so it stays well under the 64 MiB file cap. */
+const MAX_THUMBNAIL_BYTES = 2 * 1024 * 1024
 
 export interface StoredAttachment {
   readonly receiptId: string
@@ -88,6 +91,10 @@ export interface AttachmentsStore {
   readonly upload: (input: { readonly itemId: string, readonly matterRef: string, readonly workspaceRoot: string }) => Promise<AttachmentUploadOutcome>
   readonly cancel: (input: { readonly itemId: string }) => Promise<AttachmentControlOutcome>
   readonly snapshot: (matterRef: string | null) => AttachmentStatus
+  /** T7: the sealed image bytes of one run-local item for the 资料 rail's thumbnail. The read
+   *  re-verifies the sealed digest before serving — a rewritten picked file answers
+   *  `attachment-source-changed`, exactly like the upload precheck. */
+  readonly thumbnail: (input: { readonly itemId: string }) => Promise<AttachmentThumbnail>
   /** The stored-but-unsent items of one matter, in pick order — what the next send carries. */
   readonly storedFor: (matterRef: string) => readonly StoredAttachment[]
   readonly markSent: (receiptIds: readonly string[], requestId: string) => void
@@ -126,6 +133,22 @@ function readString(value: unknown, key: string): string | undefined {
 function isPickablePath(value: unknown): value is string {
   return typeof value === 'string' && value !== '' && value.startsWith('/')
     && !value.includes('\u0000') && value.length <= 4096
+}
+
+/** T7: image mime is sniffed from the sealed bytes themselves — the display name is user input
+ *  and never authority for content type. */
+function sniffImageMime(bytes: Buffer): string | undefined {
+  const latin = (from: number, to: number) => bytes.subarray(from, to).toString('latin1')
+  if (bytes.length >= 8 && bytes[0] === 0x89 && latin(1, 4) === 'PNG' && bytes[4] === 0x0d && bytes[5] === 0x0a) return 'image/png'
+  if (bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return 'image/jpeg'
+  if (bytes.length >= 6 && (latin(0, 6) === 'GIF87a' || latin(0, 6) === 'GIF89a')) return 'image/gif'
+  if (bytes.length >= 12 && latin(0, 4) === 'RIFF' && latin(8, 12) === 'WEBP') return 'image/webp'
+  if (bytes.length >= 12 && latin(4, 8) === 'ftyp' && (latin(8, 12) === 'avif' || latin(8, 12) === 'avis')) return 'image/avif'
+  if (bytes.length >= 2 && latin(0, 2) === 'BM') return 'image/bmp'
+  if (bytes.length >= 4 && bytes[0] === 0x00 && bytes[1] === 0x00 && bytes[2] === 0x01 && bytes[3] === 0x00) return 'image/x-icon'
+  const head = bytes.subarray(0, 1024).toString('utf8').replace(/^\s+/u, '')
+  if (head.startsWith('<svg') || (head.startsWith('<?xml') && head.includes('<svg'))) return 'image/svg+xml'
+  return undefined
 }
 
 /** Stream one sealing pass: bounded memory, digest and byte count of exactly these bytes. */
@@ -470,6 +493,33 @@ export function createAttachments(deps: AttachmentStoreDeps): AttachmentsStore {
         .filter((record) => record.matterRef === null || record.matterRef === matterRef)
         .map(project)
       return { state: 'read', items }
+    },
+
+    async thumbnail(input) {
+      const record = records.find((entry) => entry.itemId === input.itemId)
+      if (record === undefined) return { state: 'refused', code: 'attachment-unknown' }
+      let info: ReturnType<typeof statSync>
+      try {
+        info = statSync(record.path)
+      } catch {
+        return { state: 'refused', code: 'attachment-unreadable' }
+      }
+      if (!info.isFile()) return { state: 'refused', code: 'attachment-unreadable' }
+      if (info.size !== record.bytes) return { state: 'refused', code: 'attachment-source-changed' }
+      if (info.size > MAX_THUMBNAIL_BYTES) return { state: 'refused', code: 'attachment-too-large' }
+      let bytes: Buffer
+      try {
+        bytes = await readFile(record.path)
+      } catch {
+        return { state: 'refused', code: 'attachment-unreadable' }
+      }
+      // Same rule as the upload precheck: only the sealed version may leave main.
+      if (createHash('sha256').update(bytes).digest('hex') !== record.sha256) {
+        return { state: 'refused', code: 'attachment-source-changed' }
+      }
+      const mime = sniffImageMime(bytes)
+      if (mime === undefined) return { state: 'refused', code: 'attachment-not-image' }
+      return { state: 'read', item: { itemId: record.itemId, name: record.name, mime, data: bytes.toString('base64') } }
     },
 
     storedFor(matterRef) {

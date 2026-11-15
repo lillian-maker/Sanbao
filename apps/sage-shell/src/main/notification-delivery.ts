@@ -57,6 +57,9 @@ export interface NotificationDelivery {
     readonly kind: NotificationRecord['kind']
     readonly title: string
     readonly body: string
+    /** T9: optional Panel linkage minted by the producer (a domain Ticket card).
+     *  Like `category` it is main-only — the route parser never accepts it. */
+    readonly action?: { readonly kind: 'domain-ticket'; readonly ticketId: string }
   }) => void
   /** Re-apply the dock badge from the matter list's action-partition count. `null` means
    *  the matter list read unavailable — the badge stays untouched rather than showing a
@@ -99,7 +102,10 @@ export function createNotificationDelivery(deps: NotificationDeliveryDeps): Noti
     deliver(input) {
       const prefs = values()
       if (prefs[matrixKey(input.category, 'InApp')]) {
-        deps.record({ operation: 'record', kind: input.kind, title: input.title, body: input.body, category: input.category })
+        deps.record({
+          operation: 'record', kind: input.kind, title: input.title, body: input.body, category: input.category,
+          ...(input.action === undefined ? {} : { action: input.action }),
+        })
       }
       const dndSilences = inDndWindow(prefs, now()) && input.category !== 'needsAction'
       if (prefs[matrixKey(input.category, 'Push')] && !dndSilences && deps.push !== undefined) {

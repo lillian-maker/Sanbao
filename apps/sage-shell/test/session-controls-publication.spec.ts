@@ -18,15 +18,15 @@ import {
 import { capabilityFaceOf } from '../src/main/session-controls-publication.js'
 
 /**
- * ADR-0317 stage 2: the shipped session-control publications. These cases pin the governance
- * facts of the landed v2 generation: four requirement scopes, seven registry operations with the
- * ruled effect classes, the declared == derived capability face (one forma, both consumers), and
- * the four matrix rules pairing one runtime descriptor.
+ * ADR-0317 stage 2 + T18 (ADR-0489): the shipped session-control publications. These cases pin
+ * the governance facts of the landed v3 generation: four requirement scopes, nine registry
+ * operations with the ruled effect classes, the declared == derived capability face (one forma,
+ * both consumers), and the four matrix rules pairing one runtime descriptor.
  */
 
 const APP_ROOT = join(import.meta.dirname, '..')
 
-describe('the shipped session-control publications (ADR-0317 stage 2)', () => {
+describe('the shipped session-control publications (ADR-0317 stage 2 + T18)', () => {
   it('carries the four scoped requirement entries with the ruled action policies', () => {
     const load = loadSessionPromptRequirementBundle()
     expect(load.ok).toBe(true)
@@ -47,14 +47,15 @@ describe('the shipped session-control publications (ADR-0317 stage 2)', () => {
     }
   })
 
-  it('carries the seven registry operations with the ruled mappings and a second approval', () => {
+  it('carries the nine registry operations with the ruled mappings and a third approval', () => {
     const load = loadSessionPromptCapabilityRegistry()
     expect(load.ok).toBe(true)
     if (!load.ok) throw new Error(load.reason)
     const entry = load.snapshotBody.entries[0]!
-    expect(entry.approvals).toHaveLength(2)
+    expect(entry.approvals).toHaveLength(3)
     const byId = new Map(entry.operations.map((operation) => [operation.operationId, operation]))
     expect([...byId.keys()].sort()).toEqual([
+      'schedule.create', 'schedule.delete',
       'session.approval.answer', 'session.approval.withdraw',
       'session.pending.edit', 'session.pending.remove',
       'session.queue.edit', 'session.queue.remove',
@@ -64,6 +65,17 @@ describe('the shipped session-control publications (ADR-0317 stage 2)', () => {
     expect(byId.get('session.pending.edit')).toMatchObject({ effectClass: 'local-write', dataBoundary: 'sage.local-only' })
     expect(byId.get('session.queue.remove')).toMatchObject({ effectClass: 'external-write', dataBoundary: 'sage.model-egress' })
     expect(byId.get('session.queue.remove')?.adapter.identity).toBe('adapter:sage.session-queue')
+    // T18 (ADR-0489): the schedule writes ride the same external-write / model-egress pair the
+    // published session.queue scope covers — a reminder's prompt egresses at fire time.
+    for (const operationId of ['schedule.create', 'schedule.delete'] as const) {
+      expect(byId.get(operationId)).toMatchObject({
+        effectClass: 'external-write',
+        dataBoundary: 'sage.model-egress',
+        preflight: 'read-only',
+        revokeBehavior: 'deny-new-actions',
+      })
+      expect(byId.get(operationId)?.adapter.identity).toBe('adapter:sage.schedule-store')
+    }
   })
 
   it('keeps the declared capability face identical to the derived one across all four entries', () => {

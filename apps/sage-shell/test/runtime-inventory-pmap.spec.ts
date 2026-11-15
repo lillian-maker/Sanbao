@@ -45,7 +45,7 @@ async function writeBundle(profileDir: string, name: string, patchFiles: Record<
   const dir = join(profileDir, 'node_modules', ...name.split('/'))
   await writeJson(join(dir, 'package.json'), {
     name,
-    version: '0.2.0-rc.2',
+    version: '0.2.1-rc.5',
     dsh: { bundle: { patch: Object.keys(patchFiles) } },
   })
   for (const [relative, content] of Object.entries(patchFiles)) {
@@ -75,9 +75,9 @@ async function writePackage(profileDir: string, name: string, manifest: Record<s
   await writeJson(join(profileDir, 'node_modules', ...name.split('/'), 'package.json'), manifest)
 }
 
-const AGENT_MANIFEST = { name: '@deepseek-ai/dsh-agent', version: '0.2.0-rc.2', exports: { '.': './lib/index.js' } }
-const API_KEY_MANIFEST = { name: '@deepseek-ai/dsh-llm-deepseek-api-key', version: '0.2.0-rc.2', exports: { '.': './lib/index.js' } }
-const ACCOUNT_MANIFEST = { name: '@deepseek-ai/dsh-llm-deepseek-account', version: '0.2.0-rc.2', exports: { '.': './lib/index.js' } }
+const AGENT_MANIFEST = { name: '@deepseek-ai/dsh-agent', version: '0.2.1-rc.5', exports: { '.': './lib/index.js' } }
+const API_KEY_MANIFEST = { name: '@deepseek-ai/dsh-llm-deepseek-api-key', version: '0.2.1-rc.5', exports: { '.': './lib/index.js' } }
+const ACCOUNT_MANIFEST = { name: '@deepseek-ai/dsh-llm-deepseek-account', version: '0.2.1-rc.5', exports: { '.': './lib/index.js' } }
 
 /** One `- insert:` file whose single row block is `block` (the canonical bytes, no trailing newline). */
 function insertFile(rowLines: readonly string[]): { readonly file: string; readonly block: string } {
@@ -166,7 +166,7 @@ describe('PMAP static-layer producers (WT-02C.2E-PMAP)', () => {
 
     const provider = evidence[0]
     expect(provider).toMatchObject({
-      state: 'observed', identity: 'provider:deepseek-official', version: '0.2.0-rc.2',
+      state: 'observed', identity: 'provider:deepseek-official', version: '0.2.1-rc.5',
       provenance: { source: BASE_PATCH_LABEL, observedAt: NOW },
     })
     expect(provider?.artifactDigest).toBe(urn('pmap-package-artifact', JSON.stringify([
@@ -185,7 +185,7 @@ describe('PMAP static-layer producers (WT-02C.2E-PMAP)', () => {
 
     const agent = evidence[2]
     expect(agent).toMatchObject({
-      state: 'observed', identity: 'agent:@deepseek-ai/dsh-agent@0.2.0-rc.2', version: '0.2.0-rc.2',
+      state: 'observed', identity: 'agent:@deepseek-ai/dsh-agent@0.2.1-rc.5', version: '0.2.1-rc.5',
       provenance: { source: 'profile:node_modules/@deepseek-ai/dsh-agent/package.json', observedAt: NOW },
     })
     expect(agent?.behaviorConfigurationDigest).toBeUndefined()
@@ -265,7 +265,7 @@ describe('PMAP static-layer producers (WT-02C.2E-PMAP)', () => {
     const evidence = await collectPmapEvidence({ profileDir: profile, fs: realPorts(), now: () => NOW })
     const provider = byComponent(evidence, 'provider')[0]
     expect(provider).toMatchObject({
-      state: 'observed', identity: 'provider:deepseek-account', version: '0.2.0-rc.2',
+      state: 'observed', identity: 'provider:deepseek-account', version: '0.2.1-rc.5',
       provenance: { source: PROFILE_PATCH_LABEL },
     })
     expect(provider?.behaviorConfigurationDigest)
@@ -353,7 +353,7 @@ describe('PMAP static-layer producers (WT-02C.2E-PMAP)', () => {
     const dir = join(missingPatchFile, 'node_modules', ...PRESET_BUNDLE.split('/'))
     await writeJson(join(dir, 'package.json'), {
       name: PRESET_BUNDLE,
-      version: '0.2.0-rc.2',
+      version: '0.2.1-rc.5',
       dsh: { bundle: { patch: ['presets/one.patch.yml', 'presets/missing.patch.yml'] } },
     })
     await mkdir(join(dir, 'presets'), { recursive: true })

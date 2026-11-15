@@ -152,8 +152,11 @@ describe('matter projection slot (WT-02D.1)', () => {
     // monitor read, ticket 032 the plan create/accept + step prepare/execute quartet, ticket 033
     // the external-link open + preview fullscreen, ticket 008 the queue-item edit/remove, ticket 009 the cold-history
     // list/detail pair, T02 the local-system bootstrap read, and the independent device-preferences
-    // read; any further
-    // port must be a deliberate edit here rather than something that rides in silently.
+    // read; T3 added the jobRead retained-output read, T4 the scheduleWrite create/delete verb
+    // (the catalog rides the state slot), the plugin-catalog read, T6 the mcp read/write pair,
+    // T9 the domain Ticket decide write, and T17 the generational plugin-install read/write
+    // pair; any further port must be a deliberate edit here rather than something that
+    // rides in silently.
     expect(Object.keys(service).sort()).toEqual([
       'acceptPlan',
       // R5: the acceptance decision write (the read half rides the state slot).
@@ -169,6 +172,8 @@ describe('matter projection slot (WT-02D.1)', () => {
       'artifactVersions',
       'artifactWindowClose',
       'artifactWindowOpen',
+      // T7: the attachment thumbnail read (sealed image bytes behind local-system admission).
+      'attachmentThumbnail',
       // R11: the automation write (definitions, run ledger and scheduler ride the state slot).
       'automationWrite',
       'batchMatters',
@@ -190,9 +195,12 @@ describe('matter projection slot (WT-02D.1)', () => {
       'diagnosticsExport',
       'diffEditDraft',
       'dispatch',
+      // T9: the domain Ticket decide write (the read half rides the `domain` state slot).
+      'domainWrite',
       'executePlanStep',
       'expertsRead',
       'expertsWrite',
+      'extensionsCatalogRead',
       'extensionsRead',
       'feedbackSubmit',
       'feedbackVerify',
@@ -204,6 +212,8 @@ describe('matter projection slot (WT-02D.1)', () => {
       'inboxMessagesWrite',
       'inputSelectionsClear',
       'inputSelectionsSelect',
+      // T3 (dsh-jobs visibility): the retained-output read over the read-only jobs bridge.
+      'jobRead',
       // Figma 帧 04: the kickoff-plan draft route (one bounded model turn over a utility session).
       'kickoffPlanDraft',
       // Figma knowledge-graph domain (S042): the merged graph read + business-family writes.
@@ -216,6 +226,9 @@ describe('matter projection slot (WT-02D.1)', () => {
       'listFileCandidates',
       'login',
       'logout',
+      // T6 (dsh-mcp-client): the local-patch server catalog read + save/delete write pair.
+      'mcpRead',
+      'mcpWrite',
       'memoryRead',
       'memoryWrite',
     'modelRoutes',
@@ -226,6 +239,9 @@ describe('matter projection slot (WT-02D.1)', () => {
       'openArtifact',
       'openExternalLink',
       'pickAttachments',
+      // T17 (ADR-0486): the generational plugin install — status read + install write.
+      'pluginInstallRead',
+      'pluginInstallWrite',
       'prepareActionConfirmation',
       'prepareDraftConfirmation',
       'prepareEditDraftCreate',
@@ -246,6 +262,8 @@ describe('matter projection slot (WT-02D.1)', () => {
       'runPlaybook',
       'savePlaybook',
       'savePreferences',
+      // T4 (dsh-schedule): the create/delete write verb over the admitted-matter schedule bridge.
+      'scheduleWrite',
       'search',
       'selectActiveMatter',
       'sendSessionPrompt',

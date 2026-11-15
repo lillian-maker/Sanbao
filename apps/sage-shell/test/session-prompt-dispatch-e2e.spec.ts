@@ -38,7 +38,7 @@ import { resolveSagePaths } from '../src/profile/paths.js'
 import { MATTER_ID, OBSERVED, REVISION_ID } from './support/session-prompt-dispatch-fixtures.js'
 
 const APP_ROOT = fileURLToPath(new URL('..', import.meta.url))
-const TARGET_SEMANTIC_DIGEST = 'urn:sage:target-semantic:sha256:ad9537216c01119ebc2527e52d29c664744f282f1bf513f30797e0b17ed5fdb7'
+const TARGET_SEMANTIC_DIGEST = 'urn:sage:target-semantic:sha256:4c3ed55f80c1c70d6fd428689a3ac4136d70c70ea58bbc0ca461108148bfcb81'
 
 const reobs = JSON.parse(readFileSync(join(APP_ROOT, 'test/support/reobs-runtime-inventory.json'), 'utf8')) as {
   kind: string
@@ -82,7 +82,7 @@ describe('the ten-step chain answers real operations end to end', () => {
         // The three control scopes (ADR-0317 stage 2): same pairing, their own shipped semantics.
         {
           ruleId: 'rule:sage-session-approval-v1',
-          targetSemanticDigest: 'urn:sage:target-semantic:sha256:d42d1c2c07cc75d51007d3632b7e392e23946f15b6b3ef1f37bb5a7147488c07',
+          targetSemanticDigest: 'urn:sage:target-semantic:sha256:6ef9ec4964c13357a23de8bc00551d5df584e6b5a036a09f0210b6da50a873fd',
           runtimeDescriptorDigest: reobs.descriptor.runtimeDescriptorDigest,
           outcome: 'equivalent',
           reasonCode: 'owner-approved-exact-pair',
@@ -90,7 +90,7 @@ describe('the ten-step chain answers real operations end to end', () => {
         },
         {
           ruleId: 'rule:sage-session-pending-v1',
-          targetSemanticDigest: 'urn:sage:target-semantic:sha256:19cf214233a2071855ace1f7dfdbfde79ab973b5337e25a6afb01183c6352ca6',
+          targetSemanticDigest: 'urn:sage:target-semantic:sha256:991e3211b0f860460346bcfe61ac3b8d8cf4f1ac545f0eb47668f99fad6cfaa4',
           runtimeDescriptorDigest: reobs.descriptor.runtimeDescriptorDigest,
           outcome: 'equivalent',
           reasonCode: 'owner-approved-exact-pair',
@@ -98,7 +98,7 @@ describe('the ten-step chain answers real operations end to end', () => {
         },
         {
           ruleId: 'rule:sage-session-queue-v1',
-          targetSemanticDigest: 'urn:sage:target-semantic:sha256:a05402882656c1b894c8687c9978e011ee08de3861cb7b2fc392c6703597f16f',
+          targetSemanticDigest: 'urn:sage:target-semantic:sha256:ccd14a51790f353b8fef9c156d46cce8d30864a74be305a011005f24ca2c9db9',
           runtimeDescriptorDigest: reobs.descriptor.runtimeDescriptorDigest,
           outcome: 'equivalent',
           reasonCode: 'owner-approved-exact-pair',
@@ -647,7 +647,7 @@ describe('the ten-step chain answers real operations end to end', () => {
       viewState: async () => ({
         schemaVersion: 'sage.view-state.v1',
         service: { reason: 'authenticated', auth: { status: 'signed-in', displayName: 'Local Operator' } },
-        runtime: { status: 'ready', message: 'dsh 0.2.0-rc.2', retryable: true },
+        runtime: { status: 'ready', message: 'dsh 0.2.1-rc.5', retryable: true },
         matter: null,
       } as never),
       authorizeProjectionRead: async () => ({

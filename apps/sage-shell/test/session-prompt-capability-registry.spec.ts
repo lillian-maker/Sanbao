@@ -13,7 +13,7 @@ import {
 } from '../src/main/publication-bundle.js'
 
 const APP_ROOT = fileURLToPath(new URL('..', import.meta.url))
-const SNAPSHOT_ID = 'urn:sage:capability-registry:sha256:6d3434c50b899903130e8da9f3b293e61d16d3c5240f945dd2b3797125dd237d'
+const SNAPSHOT_ID = 'urn:sage:capability-registry:sha256:2df0b0211a34e320c4b49c6ff741e1118cd62c1f9f7cd2bd9cb135cf19a5bfa1'
 
 const cleanups: Array<() => Promise<void>> = []
 afterEach(async () => {
@@ -36,8 +36,11 @@ describe('the shipped capability registry publication', () => {
     expect(entry.capabilityId).toBe('capability:sage.session-prompt')
     expect(entry.descriptor.source).toBe('first-party')
     expect(entry.descriptor.verification).toBe('verified')
-    // ADR-0317 stage 2: the entry now carries seven operations (sorted by operationId).
-    expect(entry.operations).toHaveLength(7)
+    // T18 (ADR-0489): the entry now carries nine operations (sorted by operationId) — the two
+    // schedule operations joined the seven session controls.
+    expect(entry.operations).toHaveLength(9)
+    expect(entry.operations.filter((operation) => operation.adapter.identity === 'adapter:sage.schedule-store')
+      .map((operation) => operation.operationId)).toEqual(['schedule.create', 'schedule.delete'])
     const send = entry.operations.find((operation) => operation.operationId === 'session.send')!
     expect(send.adapter.identity).toBe('adapter:sage.session-channel')
   })

@@ -1,10 +1,10 @@
 import { parseSessionEditRecord, type DesktopSessionEditRecord } from './session-edits.js'
 import type { DesktopMatterList } from './client.js'
-import { isRecord, reference } from './session-parse.js'
+import { generation, isRecord, parseReplyError, reference } from './session-parse.js'
 import { parseApprovals } from './session-approvals.js'
 import type { DesktopApprovals } from './session-approvals.js'
 
-export { isRecord, reference } from './session-parse.js'
+export { generation, isRecord, reference } from './session-parse.js'
 export type {
   DesktopApprovalCard,
   DesktopApprovalGrant,
@@ -48,17 +48,6 @@ export const SUBMIT_GATE_LABEL: Readonly<Record<DesktopSubmitGate, string>> = {
   'matter-not-ready': '事项未就绪',
 }
 
-/** QDR.S12: the reply's failure scalars, narrowed rather than cast. A shapeless error reads as
- *  absent, so the surface never renders a guessed cause. */
-function parseReplyError(reply: unknown): { readonly code: string, readonly message: string } | null {
-  if (!isRecord(reply)) return null
-  const error = reply.error
-  if (!isRecord(error)) return null
-  return typeof error.code === 'string' && typeof error.message === 'string'
-    ? { code: error.code, message: error.message }
-    : null
-}
-
 export interface DesktopSession {
   readonly context: DesktopSessionContext
   readonly title: string
@@ -84,6 +73,8 @@ export interface DesktopSession {
   readonly queue: DesktopQueue
   /** ADR-0314 (M03): the read-only terminal roster (Ticket 043 machine); no write face exists. */
   readonly terminal: DesktopTerminal | null
+  /** Ticket T3: the read-only background-job roster (owner-fenced); no write face exists. */
+  readonly jobs: DesktopJobs | null
   /** ADR-0314 (M05): the typed tool results (Ticket 033 kernel; session-log half of the source). */
   readonly toolResults: DesktopToolResults | null
   /** ADR-0316 (R16/P15): the side-chat roster (Ticket 024 machine) — read rows only. */
@@ -93,6 +84,12 @@ export interface DesktopSession {
   readonly messageFlags?: readonly string[]
   readonly paused: boolean
   readonly streamBroken: boolean
+  /** Batch C / T12: the live agent's slash-command catalog (empty when none live). */
+  readonly commands: readonly { readonly name: string, readonly description: string, readonly hint?: string }[]
+  /** Batch C / T12: the session's durable goal (null = none current). */
+  readonly goal: { readonly objective: string, readonly phase: string, readonly roundsStarted: number | null, readonly maxGoalRounds: number | null, readonly activation: string | null } | null
+  /** Batch C / T12: the last slash command's settled outcome, for the composer result line. */
+  readonly lastCommand: { readonly kind: string, readonly text: string | null } | null
   /** QDR.S12: the last turn's own failure scalars, when the log carried a structured error.
    *  Absent means the log said nothing — it does NOT mean "no failure". */
   readonly replyError?: { readonly code: string, readonly message: string }
@@ -240,6 +237,23 @@ export interface DesktopTerminal {
   readonly reason: string | null
   readonly terminals: readonly DesktopTerminalSession[]
 }
+export interface DesktopJob {
+  readonly id: string
+  readonly kind: string
+  readonly label: string
+  readonly owner: string | null
+  readonly status: 'running' | 'stopping' | 'completed' | 'killed' | 'failed'
+  readonly progress: string | null
+  readonly detail: string | null
+  readonly startedAt: number | null
+  readonly finishedAt: number | null
+  readonly outputTotal: number
+}
+export interface DesktopJobs {
+  readonly state: 'read' | 'no-session' | 'unavailable'
+  readonly reason: string | null
+  readonly jobs: readonly DesktopJob[]
+}
 export type DesktopToolResultField =
   | { readonly kind: 'text', readonly text: string }
   | { readonly kind: 'key-values', readonly entries: readonly { readonly name: string, readonly value: string }[] }
@@ -290,10 +304,6 @@ export type DesktopAttemptStatus =
       readonly last: { readonly attemptId: string; readonly status: 'succeeded' | 'failed' | 'blocked' } | null
     }
   | { readonly kind: 'unavailable' }
-
-export function generation(value: unknown): value is number {
-  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0
-}
 
 /** ADR-0301: tolerant display-only parse — each invalid piece degrades, never fails the session. */
 function parseTurnProcess(input: unknown): DesktopTurnProcess {
@@ -538,6 +548,32 @@ function parseTerminal(input: unknown): DesktopTerminal | null {
   return { state: input.state, reason: typeof input.reason === 'string' ? input.reason : null, terminals }
 }
 
+const DESKTOP_JOB_STATUSES = new Set(['running', 'stopping', 'completed', 'killed', 'failed'])
+
+function parseJobs(input: unknown): DesktopJobs | null {
+  if (!isRecord(input) || (input.state !== 'read' && input.state !== 'no-session' && input.state !== 'unavailable')) return null
+  if (!Array.isArray(input.jobs)) return null
+  if (input.reason !== null && input.reason !== undefined && typeof input.reason !== 'string') return null
+  const jobs: DesktopJob[] = []
+  for (const row of input.jobs) {
+    if (!isRecord(row) || typeof row.id !== 'string' || row.id === '' || typeof row.kind !== 'string'
+      || typeof row.label !== 'string' || typeof row.status !== 'string' || !DESKTOP_JOB_STATUSES.has(row.status)) return null
+    jobs.push({
+      id: row.id,
+      kind: row.kind,
+      label: row.label,
+      owner: typeof row.owner === 'string' ? row.owner : null,
+      status: row.status as DesktopJob['status'],
+      progress: typeof row.progress === 'string' ? row.progress : null,
+      detail: typeof row.detail === 'string' ? row.detail : null,
+      startedAt: typeof row.startedAt === 'number' ? row.startedAt : null,
+      finishedAt: typeof row.finishedAt === 'number' ? row.finishedAt : null,
+      outputTotal: typeof row.outputTotal === 'number' && Number.isSafeInteger(row.outputTotal) && row.outputTotal >= 0 ? row.outputTotal : 0,
+    })
+  }
+  return { state: input.state, reason: typeof input.reason === 'string' ? input.reason : null, jobs }
+}
+
 function parseToolResultField(input: unknown): DesktopToolResultField | null {
   if (!isRecord(input) || typeof input.kind !== 'string') return null
   if (input.kind === 'text') return typeof input.text === 'string' ? { kind: 'text', text: input.text } : null
@@ -621,6 +657,35 @@ function parseSideChats(input: unknown): DesktopSideChats | null {
   return { state: input.state, code: typeof input.code === 'string' ? input.code : null, items }
 }
 
+/** Batch C / T12: the channel's command catalog — shape-checked, never assumed. */
+function parseCommands(raw: unknown): readonly { readonly name: string, readonly description: string, readonly hint?: string }[] {
+  if (!Array.isArray(raw)) return []
+  const out: { readonly name: string, readonly description: string, readonly hint?: string }[] = []
+  for (const entry of raw) {
+    if (!isRecord(entry) || typeof entry.name !== 'string' || typeof entry.description !== 'string') continue
+    out.push({ name: entry.name, description: entry.description, ...(typeof entry.hint === 'string' ? { hint: entry.hint } : {}) })
+  }
+  return out
+}
+
+/** Batch C / T12: the channel's goal view — only a fully-shaped record parses. */
+function parseGoal(raw: unknown): DesktopSession['goal'] {
+  if (!isRecord(raw) || typeof raw.objective !== 'string' || typeof raw.phase !== 'string') return null
+  return {
+    objective: raw.objective,
+    phase: raw.phase,
+    roundsStarted: typeof raw.roundsStarted === 'number' ? raw.roundsStarted : null,
+    maxGoalRounds: typeof raw.maxGoalRounds === 'number' ? raw.maxGoalRounds : null,
+    activation: typeof raw.activation === 'string' ? raw.activation : null,
+  }
+}
+
+/** Batch C / T12: the channel's last command outcome. */
+function parseLastCommand(raw: unknown): DesktopSession['lastCommand'] {
+  if (!isRecord(raw) || typeof raw.kind !== 'string') return null
+  return { kind: raw.kind, text: typeof raw.text === 'string' ? raw.text : null }
+}
+
 export function parseDesktopSession(input: unknown, matterList: DesktopMatterList | null = null): DesktopSession | null {
   if (!isRecord(input)) return null
   const { service, activeContext: active, matter, workspaces, matterLinks, sessionChannel: channel, capability, runtime } = input
@@ -666,9 +731,14 @@ export function parseDesktopSession(input: unknown, matterList: DesktopMatterLis
     ? matterList.items.find(item => item.matterRef === active.matterId && item.lifecycle === 'active' && item.title.trim() !== '')
     : undefined
   if (matter === null && rosterItem === undefined) return null
-  const title = matter === null
+  // Batch C / T11: the durable `session/title` projection (LLM-generated or user-renamed) wins
+  // over the matter goal once the title service has written one — it is the session's own fact.
+  const sessionTitle = typeof channel.sessionTitle === 'string' && channel.sessionTitle.trim() !== ''
+    ? channel.sessionTitle
+    : null
+  const title = sessionTitle ?? (matter === null
     ? rosterItem?.title ?? ''
-    : (matter.matter as { readonly goal: string }).goal
+    : (matter.matter as { readonly goal: string }).goal)
   // The renderer-local submit gate. Each fact is read from an existing state slot, and absence is
   // deliberately NOT a "false" claim: a payload shape that predates a slot says nothing, so only
   // an explicit unverified/not-ready claim blocks (pinned by session-compatibility-refusal.spec).
@@ -695,6 +765,9 @@ export function parseDesktopSession(input: unknown, matterList: DesktopMatterLis
     },
     title, messages, ...(messageEditableRefs.some((r) => r !== null) ? { messageEditableRefs } : {}), execution: channel.execution, lastTurnEnd: channel.lastTurnEnd,
     ...(parseReplyError(channel.reply) === null ? {} : { replyError: parseReplyError(channel.reply) as { readonly code: string, readonly message: string } }),
+    commands: parseCommands(channel.commands),
+    goal: parseGoal(channel.goal),
+    lastCommand: parseLastCommand(channel.lastCommand),
     turnProcess: parseTurnProcess(channel.turnProcess),
     contextUsage: parseContextUsage(channel.contextUsage),
     approvals: parseApprovals(input.sessionApprovals),
@@ -705,6 +778,7 @@ export function parseDesktopSession(input: unknown, matterList: DesktopMatterLis
     // A malformed queue slot degrades to unavailable — absence must not read as "empty queue".
     queue: parseQueue(channel.queue) ?? { state: 'unavailable', occurrences: [], reason: null },
     terminal: parseTerminal(input.terminal),
+    jobs: parseJobs(input.jobs),
     toolResults: parseToolResults(input.toolResults),
     sideChats: parseSideChats(input.sideChats),
     ...(isRecord(input.sessionEdits) && input.sessionEdits.state === 'read' && Array.isArray(input.sessionEdits.records)

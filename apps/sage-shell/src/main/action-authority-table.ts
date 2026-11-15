@@ -212,6 +212,28 @@ export const ACTION_AUTHORITY_TABLE: Readonly<Record<string, ActionAuthorityEntr
     effectClass: 'external-write',
     requiresDecision: false,
   } satisfies ActionAuthorityEntry),
+  // T18: the dsh-schedule management writes ride the published `session.queue` scope. A Host
+  // reminder IS a not-yet-processed queue entry bound to the matter's session — its prompt
+  // egresses to the model when the timer fires, which is exactly the external-write class the
+  // queue permission statement covers. A dedicated `session.schedule` scope was rejected for
+  // this generation: `startAttempt` requires the matter's CURRENT revision to declare the
+  // scope in `actionPolicies`, and a revision prepared before the new scope ships can never
+  // gain it (decideRunRevision only re-enters for the send scope or failed-retry) — the route
+  // would answer `protected-effect-unavailable` on every existing matter, permanently.
+  'schedule.create': Object.freeze({
+    requiredRoleRef: 'role:owner',
+    operation: 'schedule.create',
+    actionScope: 'session.queue',
+    effectClass: 'external-write',
+    requiresDecision: false,
+  } satisfies ActionAuthorityEntry),
+  'schedule.delete': Object.freeze({
+    requiredRoleRef: 'role:owner',
+    operation: 'schedule.delete',
+    actionScope: 'session.queue',
+    effectClass: 'external-write',
+    requiresDecision: false,
+  } satisfies ActionAuthorityEntry),
   // L1-A (ADR-0320): the matter-governance family — local writes over Sage-owned stores.
   'matter.admin.archive': Object.freeze({
     requiredRoleRef: 'role:owner',

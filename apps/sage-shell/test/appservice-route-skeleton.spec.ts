@@ -145,3 +145,51 @@ describe('dispatch response shape', () => {
     expect(body.correlation).toBe('c')
   })
 })
+describe('domain decide route (T9)', () => {
+  const domainDeps = (seen: string[]) => ({
+    callerBinding: { correlation: 'd-1' },
+    providers: {
+      ...providers,
+      domainWrite: async (request: { operation: string; ticketId: string; action: string }) => {
+        seen.push(`${request.operation}:${request.ticketId}:${request.action}`)
+        return Response.json({ state: 'refused', code: 'ticket-not-found' })
+      },
+    },
+  })
+
+  it('POST /.sage/domain parses the closed decide body and reaches the provider', async () => {
+    const seen: string[] = []
+    const response = await handleSageServiceRequest(req('http://x/.sage/domain', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ operation: 'decide', ticketId: 'ticket-1', action: 'confirm' }),
+    }), domainDeps(seen))
+    expect(response.status).toBe(200)
+    expect(await response.json()).toEqual({ state: 'refused', code: 'ticket-not-found' })
+    expect(seen).toEqual(['decide:ticket-1:confirm'])
+  })
+
+  it('refuses malformed bodies by name before touching the provider', async () => {
+    const seen: string[] = []
+    for (const body of [
+      JSON.stringify({ operation: 'decide', ticketId: 't', action: 'maybe' }),
+      JSON.stringify({ operation: 'decide', ticketId: 't' }),
+      JSON.stringify({ operation: 'list' }),
+      'not json',
+    ]) {
+      const response = await handleSageServiceRequest(req('http://x/.sage/domain', {
+        method: 'POST', headers: { 'content-type': 'application/json' }, body,
+      }), domainDeps(seen))
+      expect(response.status).toBe(400)
+      expect((await response.json() as Record<string, unknown>).code).toBe('invalid-domain-write')
+    }
+    expect(seen).toEqual([])
+  })
+
+  it('is write-only — GET answers 405 with allow POST', async () => {
+    const seen: string[] = []
+    const response = await handleSageServiceRequest(req('http://x/.sage/domain'), domainDeps(seen))
+    expect(response.status).toBe(405)
+    expect(response.headers.get('allow')).toBe('POST')
+    expect(seen).toEqual([])
+  })
+})

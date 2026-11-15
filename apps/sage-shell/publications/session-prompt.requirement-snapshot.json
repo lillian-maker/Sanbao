@@ -1,12 +1,12 @@
 {
   "schemaVersion": "sage.compatibility-target-requirement.v1",
   "canonicalizationVersion": "sage.compatibility-target-requirement-canonical-json.v1",
-  "createdAt": "2026-10-11T12:00:00Z",
+  "createdAt": "2026-11-15T00:00:00Z",
   "publicationDecision": {
-    "decisionId": "decision:sage-session-controls-publication",
+    "decisionId": "decision:sage-session-schedule-publication",
     "ownerId": "owner:sage-product",
-    "decidedAt": "2026-10-11T12:00:00Z",
-    "reason": "用户核准（2026-10-11）：会话控制六操作随批入册；registry 走 first-party 自证等价路线（ADR-0283 D4 先例）；三条 permission 声明逐字采用所请文本。"
+    "decidedAt": "2026-11-15T00:00:00Z",
+    "reason": "用户核准（2026-11-15，ADR-0489）：schedule.create/delete 复用已发布的 session.queue scope 入册；registry 操作面 +2，不重发 scope。"
   },
   "entries": [
     {
@@ -32,31 +32,31 @@
       "dataBoundaryRequirements": [],
       "provider": {
         "identity": "provider:deepseek-official",
-        "version": "0.2.0-rc.2",
-        "artifactDigest": "sha256:75a5fc9d0d4f213db7159aa97fd10e088b3657751c32a665d51027bd9caa0c80",
-        "contractDigest": "sha256:854668f6efb05732a60d95606c36315448ea6a9e7d0688f5f7229324cf993601",
+        "version": "0.2.1-rc.5",
+        "artifactDigest": "sha256:1f6532e0c90de71c5c121f3f9577c6347ce43898e2db339250339954c2ae6df3",
+        "contractDigest": "sha256:68b6e3ad157aa969892dec6fab4e103e1f55822b83025cbadc7dc6b862da631a",
         "behaviorConfigurationDigest": "sha256:9c4a732ad9a7d5712155c3f1defffaae2b520e846082ad1790fdf8c44dae6fdc"
       },
       "model": {
         "identity": "model:deepseek-official/deepseek-flash",
-        "version": "0.2.0-rc.2",
-        "artifactDigest": "sha256:75a5fc9d0d4f213db7159aa97fd10e088b3657751c32a665d51027bd9caa0c80",
-        "contractDigest": "sha256:854668f6efb05732a60d95606c36315448ea6a9e7d0688f5f7229324cf993601",
+        "version": "0.2.1-rc.5",
+        "artifactDigest": "sha256:1f6532e0c90de71c5c121f3f9577c6347ce43898e2db339250339954c2ae6df3",
+        "contractDigest": "sha256:68b6e3ad157aa969892dec6fab4e103e1f55822b83025cbadc7dc6b862da631a",
         "behaviorConfigurationDigest": "sha256:6e62552e697aca796ec30d3244c62665c940b6e7ed1d434d54923eb17668cf78"
       },
       "agent": {
         "identity": "agent:@deepseek-ai/dsh-agent",
-        "version": "0.2.0-rc.2",
-        "artifactDigest": "sha256:ebe889db92257469086c56f5416ca99de709fdb09a5de3bebedf272f10c8fb9c",
-        "contractDigest": "sha256:9fc023a603cc87960bf068e3e6315a3b907c257d921f2d133542f1ca5758e0b8",
-        "behaviorConfigurationDigest": "sha256:f86bd7329485d5a720a444c8a3e4869a73cf465e27afc811982ea287a5bcb823"
+        "version": "0.2.1-rc.5",
+        "artifactDigest": "sha256:d4016beaa0cd1eeb9fac7e40fb0bff1e0a7b3dfe54aa739a28315b6c9d3c4cdf",
+        "contractDigest": "sha256:8335a53858d2f9548fd9724caa49911c78df46e8b94d3a1ecb8c17b5e11da206",
+        "behaviorConfigurationDigest": "sha256:6397703137691b636c56998e34ea5b433f482532153c776c3c3d33e5f24f1b8e"
       },
       "preset": {
         "identity": "preset:set",
-        "version": "0.2.0-rc.2",
-        "artifactDigest": "sha256:b8c1bd8a4dd820a32ea381feec477e73642b3e19d02ca37252ef4aace62fe585",
-        "contractDigest": "sha256:7808cab40e5d4d9c41957c2739ffb3e8ce13d9172f6695fcdcea4cbfd93b7cfb",
-        "behaviorConfigurationDigest": "sha256:f86bd7329485d5a720a444c8a3e4869a73cf465e27afc811982ea287a5bcb823"
+        "version": "0.2.1-rc.5",
+        "artifactDigest": "sha256:5addf76908ee72d5bdbdb05d0fc2e01c14d016382d45e58ab2e9fa505455eb68",
+        "contractDigest": "sha256:a217e9797336f9a520f28d543404eb9f205c83fd43ce90077e4c29393dd24d0e",
+        "behaviorConfigurationDigest": "sha256:6397703137691b636c56998e34ea5b433f482532153c776c3c3d33e5f24f1b8e"
       },
       "capabilities": [
         {
@@ -64,9 +64,9 @@
           "version": "1.0.0",
           "artifactDigest": "sha256:89b0d1ef4a8a3c15617cd294de72d04f6f81dd16b3e3276b3b300f217c590e02",
           "contractDigest": "sha256:77012eafbdc5852ad542a63128da61423afd2ed70e798eab8d5945e3de0f5929",
-          "behaviorConfigurationDigest": "sha256:73c120ea0a0b893d1a10d3e68a8f5e3c7327136904b91280279108d8f04b3858",
+          "behaviorConfigurationDigest": "sha256:e5b211f8ef38a67cb1d0bda279865a5f72d06deb54f95cc44c3cd4639ed0d033",
           "registryDescriptorDigest": "sha256:e1c7a8b41a9e9f480c2b793b837bd2d01dce41b204f7115455a707940de02d8b",
-          "adapterMappingDigest": "sha256:e04c4eda4931e16d5c2c1d7d6d712e92c30aba81ba299341c04ace8db1651b21"
+          "adapterMappingDigest": "sha256:a4037f6d91e2e5a339835adee90b6831670655548c16a6991e73d7ee4323b2a1"
         }
       ],
       "ownerDecision": {
@@ -77,7 +77,7 @@
       },
       "effectiveAt": "2026-10-11T12:00:00Z",
       "expiresAt": "2027-10-11T00:00:00Z",
-      "requirementDigest": "urn:sage:compatibility-target-requirement:sha256:200648753fba710316b0797eff58196b79f218156013580aaaa78c758f48f622"
+      "requirementDigest": "urn:sage:compatibility-target-requirement:sha256:daeef88b5854074d8f6a5dca61296b283a019def1fd6e9c2e48a3fdc6325f59d"
     },
     {
       "schemaVersion": "sage.compatibility-target-requirement-entry.v1",
@@ -102,31 +102,31 @@
       "dataBoundaryRequirements": [],
       "provider": {
         "identity": "provider:deepseek-official",
-        "version": "0.2.0-rc.2",
-        "artifactDigest": "sha256:75a5fc9d0d4f213db7159aa97fd10e088b3657751c32a665d51027bd9caa0c80",
-        "contractDigest": "sha256:854668f6efb05732a60d95606c36315448ea6a9e7d0688f5f7229324cf993601",
+        "version": "0.2.1-rc.5",
+        "artifactDigest": "sha256:1f6532e0c90de71c5c121f3f9577c6347ce43898e2db339250339954c2ae6df3",
+        "contractDigest": "sha256:68b6e3ad157aa969892dec6fab4e103e1f55822b83025cbadc7dc6b862da631a",
         "behaviorConfigurationDigest": "sha256:9c4a732ad9a7d5712155c3f1defffaae2b520e846082ad1790fdf8c44dae6fdc"
       },
       "model": {
         "identity": "model:deepseek-official/deepseek-flash",
-        "version": "0.2.0-rc.2",
-        "artifactDigest": "sha256:75a5fc9d0d4f213db7159aa97fd10e088b3657751c32a665d51027bd9caa0c80",
-        "contractDigest": "sha256:854668f6efb05732a60d95606c36315448ea6a9e7d0688f5f7229324cf993601",
+        "version": "0.2.1-rc.5",
+        "artifactDigest": "sha256:1f6532e0c90de71c5c121f3f9577c6347ce43898e2db339250339954c2ae6df3",
+        "contractDigest": "sha256:68b6e3ad157aa969892dec6fab4e103e1f55822b83025cbadc7dc6b862da631a",
         "behaviorConfigurationDigest": "sha256:6e62552e697aca796ec30d3244c62665c940b6e7ed1d434d54923eb17668cf78"
       },
       "agent": {
         "identity": "agent:@deepseek-ai/dsh-agent",
-        "version": "0.2.0-rc.2",
-        "artifactDigest": "sha256:ebe889db92257469086c56f5416ca99de709fdb09a5de3bebedf272f10c8fb9c",
-        "contractDigest": "sha256:9fc023a603cc87960bf068e3e6315a3b907c257d921f2d133542f1ca5758e0b8",
-        "behaviorConfigurationDigest": "sha256:f86bd7329485d5a720a444c8a3e4869a73cf465e27afc811982ea287a5bcb823"
+        "version": "0.2.1-rc.5",
+        "artifactDigest": "sha256:d4016beaa0cd1eeb9fac7e40fb0bff1e0a7b3dfe54aa739a28315b6c9d3c4cdf",
+        "contractDigest": "sha256:8335a53858d2f9548fd9724caa49911c78df46e8b94d3a1ecb8c17b5e11da206",
+        "behaviorConfigurationDigest": "sha256:6397703137691b636c56998e34ea5b433f482532153c776c3c3d33e5f24f1b8e"
       },
       "preset": {
         "identity": "preset:set",
-        "version": "0.2.0-rc.2",
-        "artifactDigest": "sha256:b8c1bd8a4dd820a32ea381feec477e73642b3e19d02ca37252ef4aace62fe585",
-        "contractDigest": "sha256:7808cab40e5d4d9c41957c2739ffb3e8ce13d9172f6695fcdcea4cbfd93b7cfb",
-        "behaviorConfigurationDigest": "sha256:f86bd7329485d5a720a444c8a3e4869a73cf465e27afc811982ea287a5bcb823"
+        "version": "0.2.1-rc.5",
+        "artifactDigest": "sha256:5addf76908ee72d5bdbdb05d0fc2e01c14d016382d45e58ab2e9fa505455eb68",
+        "contractDigest": "sha256:a217e9797336f9a520f28d543404eb9f205c83fd43ce90077e4c29393dd24d0e",
+        "behaviorConfigurationDigest": "sha256:6397703137691b636c56998e34ea5b433f482532153c776c3c3d33e5f24f1b8e"
       },
       "capabilities": [
         {
@@ -134,9 +134,9 @@
           "version": "1.0.0",
           "artifactDigest": "sha256:89b0d1ef4a8a3c15617cd294de72d04f6f81dd16b3e3276b3b300f217c590e02",
           "contractDigest": "sha256:77012eafbdc5852ad542a63128da61423afd2ed70e798eab8d5945e3de0f5929",
-          "behaviorConfigurationDigest": "sha256:73c120ea0a0b893d1a10d3e68a8f5e3c7327136904b91280279108d8f04b3858",
+          "behaviorConfigurationDigest": "sha256:e5b211f8ef38a67cb1d0bda279865a5f72d06deb54f95cc44c3cd4639ed0d033",
           "registryDescriptorDigest": "sha256:e1c7a8b41a9e9f480c2b793b837bd2d01dce41b204f7115455a707940de02d8b",
-          "adapterMappingDigest": "sha256:e04c4eda4931e16d5c2c1d7d6d712e92c30aba81ba299341c04ace8db1651b21"
+          "adapterMappingDigest": "sha256:a4037f6d91e2e5a339835adee90b6831670655548c16a6991e73d7ee4323b2a1"
         }
       ],
       "ownerDecision": {
@@ -147,7 +147,7 @@
       },
       "effectiveAt": "2026-10-11T12:00:00Z",
       "expiresAt": "2027-10-11T00:00:00Z",
-      "requirementDigest": "urn:sage:compatibility-target-requirement:sha256:9274b16fb20589965a5c906d016fcf5cb236e5be0466da91379d22636cb968e1"
+      "requirementDigest": "urn:sage:compatibility-target-requirement:sha256:d0b93760f22712a321e285f68fdf1d80f6db142aa8916afc1e801c1702780d24"
     },
     {
       "schemaVersion": "sage.compatibility-target-requirement-entry.v1",
@@ -178,31 +178,31 @@
       ],
       "provider": {
         "identity": "provider:deepseek-official",
-        "version": "0.2.0-rc.2",
-        "artifactDigest": "sha256:75a5fc9d0d4f213db7159aa97fd10e088b3657751c32a665d51027bd9caa0c80",
-        "contractDigest": "sha256:854668f6efb05732a60d95606c36315448ea6a9e7d0688f5f7229324cf993601",
+        "version": "0.2.1-rc.5",
+        "artifactDigest": "sha256:1f6532e0c90de71c5c121f3f9577c6347ce43898e2db339250339954c2ae6df3",
+        "contractDigest": "sha256:68b6e3ad157aa969892dec6fab4e103e1f55822b83025cbadc7dc6b862da631a",
         "behaviorConfigurationDigest": "sha256:9c4a732ad9a7d5712155c3f1defffaae2b520e846082ad1790fdf8c44dae6fdc"
       },
       "model": {
         "identity": "model:deepseek-official/deepseek-flash",
-        "version": "0.2.0-rc.2",
-        "artifactDigest": "sha256:75a5fc9d0d4f213db7159aa97fd10e088b3657751c32a665d51027bd9caa0c80",
-        "contractDigest": "sha256:854668f6efb05732a60d95606c36315448ea6a9e7d0688f5f7229324cf993601",
+        "version": "0.2.1-rc.5",
+        "artifactDigest": "sha256:1f6532e0c90de71c5c121f3f9577c6347ce43898e2db339250339954c2ae6df3",
+        "contractDigest": "sha256:68b6e3ad157aa969892dec6fab4e103e1f55822b83025cbadc7dc6b862da631a",
         "behaviorConfigurationDigest": "sha256:6e62552e697aca796ec30d3244c62665c940b6e7ed1d434d54923eb17668cf78"
       },
       "agent": {
         "identity": "agent:@deepseek-ai/dsh-agent",
-        "version": "0.2.0-rc.2",
-        "artifactDigest": "sha256:ebe889db92257469086c56f5416ca99de709fdb09a5de3bebedf272f10c8fb9c",
-        "contractDigest": "sha256:9fc023a603cc87960bf068e3e6315a3b907c257d921f2d133542f1ca5758e0b8",
-        "behaviorConfigurationDigest": "sha256:f86bd7329485d5a720a444c8a3e4869a73cf465e27afc811982ea287a5bcb823"
+        "version": "0.2.1-rc.5",
+        "artifactDigest": "sha256:d4016beaa0cd1eeb9fac7e40fb0bff1e0a7b3dfe54aa739a28315b6c9d3c4cdf",
+        "contractDigest": "sha256:8335a53858d2f9548fd9724caa49911c78df46e8b94d3a1ecb8c17b5e11da206",
+        "behaviorConfigurationDigest": "sha256:6397703137691b636c56998e34ea5b433f482532153c776c3c3d33e5f24f1b8e"
       },
       "preset": {
         "identity": "preset:set",
-        "version": "0.2.0-rc.2",
-        "artifactDigest": "sha256:b8c1bd8a4dd820a32ea381feec477e73642b3e19d02ca37252ef4aace62fe585",
-        "contractDigest": "sha256:7808cab40e5d4d9c41957c2739ffb3e8ce13d9172f6695fcdcea4cbfd93b7cfb",
-        "behaviorConfigurationDigest": "sha256:f86bd7329485d5a720a444c8a3e4869a73cf465e27afc811982ea287a5bcb823"
+        "version": "0.2.1-rc.5",
+        "artifactDigest": "sha256:5addf76908ee72d5bdbdb05d0fc2e01c14d016382d45e58ab2e9fa505455eb68",
+        "contractDigest": "sha256:a217e9797336f9a520f28d543404eb9f205c83fd43ce90077e4c29393dd24d0e",
+        "behaviorConfigurationDigest": "sha256:6397703137691b636c56998e34ea5b433f482532153c776c3c3d33e5f24f1b8e"
       },
       "capabilities": [
         {
@@ -210,9 +210,9 @@
           "version": "1.0.0",
           "artifactDigest": "sha256:89b0d1ef4a8a3c15617cd294de72d04f6f81dd16b3e3276b3b300f217c590e02",
           "contractDigest": "sha256:77012eafbdc5852ad542a63128da61423afd2ed70e798eab8d5945e3de0f5929",
-          "behaviorConfigurationDigest": "sha256:73c120ea0a0b893d1a10d3e68a8f5e3c7327136904b91280279108d8f04b3858",
+          "behaviorConfigurationDigest": "sha256:e5b211f8ef38a67cb1d0bda279865a5f72d06deb54f95cc44c3cd4639ed0d033",
           "registryDescriptorDigest": "sha256:e1c7a8b41a9e9f480c2b793b837bd2d01dce41b204f7115455a707940de02d8b",
-          "adapterMappingDigest": "sha256:e04c4eda4931e16d5c2c1d7d6d712e92c30aba81ba299341c04ace8db1651b21"
+          "adapterMappingDigest": "sha256:a4037f6d91e2e5a339835adee90b6831670655548c16a6991e73d7ee4323b2a1"
         }
       ],
       "ownerDecision": {
@@ -223,7 +223,7 @@
       },
       "effectiveAt": "2026-10-11T00:00:00Z",
       "expiresAt": "2027-10-11T00:00:00Z",
-      "requirementDigest": "urn:sage:compatibility-target-requirement:sha256:2256562650b6a5fc5ffc126ebc6e95787df34e643817e767a1b8a542a3dba5d2"
+      "requirementDigest": "urn:sage:compatibility-target-requirement:sha256:348201574485e43e63e5b9b210abd20b1fe31b8236df96bfdfdca3837041cc6c"
     },
     {
       "schemaVersion": "sage.compatibility-target-requirement-entry.v1",
@@ -254,31 +254,31 @@
       ],
       "provider": {
         "identity": "provider:deepseek-official",
-        "version": "0.2.0-rc.2",
-        "artifactDigest": "sha256:75a5fc9d0d4f213db7159aa97fd10e088b3657751c32a665d51027bd9caa0c80",
-        "contractDigest": "sha256:854668f6efb05732a60d95606c36315448ea6a9e7d0688f5f7229324cf993601",
+        "version": "0.2.1-rc.5",
+        "artifactDigest": "sha256:1f6532e0c90de71c5c121f3f9577c6347ce43898e2db339250339954c2ae6df3",
+        "contractDigest": "sha256:68b6e3ad157aa969892dec6fab4e103e1f55822b83025cbadc7dc6b862da631a",
         "behaviorConfigurationDigest": "sha256:9c4a732ad9a7d5712155c3f1defffaae2b520e846082ad1790fdf8c44dae6fdc"
       },
       "model": {
         "identity": "model:deepseek-official/deepseek-flash",
-        "version": "0.2.0-rc.2",
-        "artifactDigest": "sha256:75a5fc9d0d4f213db7159aa97fd10e088b3657751c32a665d51027bd9caa0c80",
-        "contractDigest": "sha256:854668f6efb05732a60d95606c36315448ea6a9e7d0688f5f7229324cf993601",
+        "version": "0.2.1-rc.5",
+        "artifactDigest": "sha256:1f6532e0c90de71c5c121f3f9577c6347ce43898e2db339250339954c2ae6df3",
+        "contractDigest": "sha256:68b6e3ad157aa969892dec6fab4e103e1f55822b83025cbadc7dc6b862da631a",
         "behaviorConfigurationDigest": "sha256:6e62552e697aca796ec30d3244c62665c940b6e7ed1d434d54923eb17668cf78"
       },
       "agent": {
         "identity": "agent:@deepseek-ai/dsh-agent",
-        "version": "0.2.0-rc.2",
-        "artifactDigest": "sha256:ebe889db92257469086c56f5416ca99de709fdb09a5de3bebedf272f10c8fb9c",
-        "contractDigest": "sha256:9fc023a603cc87960bf068e3e6315a3b907c257d921f2d133542f1ca5758e0b8",
-        "behaviorConfigurationDigest": "sha256:f86bd7329485d5a720a444c8a3e4869a73cf465e27afc811982ea287a5bcb823"
+        "version": "0.2.1-rc.5",
+        "artifactDigest": "sha256:d4016beaa0cd1eeb9fac7e40fb0bff1e0a7b3dfe54aa739a28315b6c9d3c4cdf",
+        "contractDigest": "sha256:8335a53858d2f9548fd9724caa49911c78df46e8b94d3a1ecb8c17b5e11da206",
+        "behaviorConfigurationDigest": "sha256:6397703137691b636c56998e34ea5b433f482532153c776c3c3d33e5f24f1b8e"
       },
       "preset": {
         "identity": "preset:set",
-        "version": "0.2.0-rc.2",
-        "artifactDigest": "sha256:b8c1bd8a4dd820a32ea381feec477e73642b3e19d02ca37252ef4aace62fe585",
-        "contractDigest": "sha256:7808cab40e5d4d9c41957c2739ffb3e8ce13d9172f6695fcdcea4cbfd93b7cfb",
-        "behaviorConfigurationDigest": "sha256:f86bd7329485d5a720a444c8a3e4869a73cf465e27afc811982ea287a5bcb823"
+        "version": "0.2.1-rc.5",
+        "artifactDigest": "sha256:5addf76908ee72d5bdbdb05d0fc2e01c14d016382d45e58ab2e9fa505455eb68",
+        "contractDigest": "sha256:a217e9797336f9a520f28d543404eb9f205c83fd43ce90077e4c29393dd24d0e",
+        "behaviorConfigurationDigest": "sha256:6397703137691b636c56998e34ea5b433f482532153c776c3c3d33e5f24f1b8e"
       },
       "capabilities": [
         {
@@ -286,9 +286,9 @@
           "version": "1.0.0",
           "artifactDigest": "sha256:89b0d1ef4a8a3c15617cd294de72d04f6f81dd16b3e3276b3b300f217c590e02",
           "contractDigest": "sha256:77012eafbdc5852ad542a63128da61423afd2ed70e798eab8d5945e3de0f5929",
-          "behaviorConfigurationDigest": "sha256:73c120ea0a0b893d1a10d3e68a8f5e3c7327136904b91280279108d8f04b3858",
+          "behaviorConfigurationDigest": "sha256:e5b211f8ef38a67cb1d0bda279865a5f72d06deb54f95cc44c3cd4639ed0d033",
           "registryDescriptorDigest": "sha256:e1c7a8b41a9e9f480c2b793b837bd2d01dce41b204f7115455a707940de02d8b",
-          "adapterMappingDigest": "sha256:e04c4eda4931e16d5c2c1d7d6d712e92c30aba81ba299341c04ace8db1651b21"
+          "adapterMappingDigest": "sha256:a4037f6d91e2e5a339835adee90b6831670655548c16a6991e73d7ee4323b2a1"
         }
       ],
       "ownerDecision": {
@@ -299,9 +299,9 @@
       },
       "effectiveAt": "2026-10-11T12:00:00Z",
       "expiresAt": "2027-10-11T00:00:00Z",
-      "requirementDigest": "urn:sage:compatibility-target-requirement:sha256:53ddd0533ff359d56b1481112946f7185553d423a3133bd7f4ef1142a1b9c31a"
+      "requirementDigest": "urn:sage:compatibility-target-requirement:sha256:6ddb1407a604f4107c480af12bd9159299b14626eb23fae1a9aeb8c81ac3756e"
     }
   ],
-  "supersedesSnapshotId": "urn:sage:compatibility-target-requirement-snapshot:sha256:1b398a3763ec13e26d3dffe39168c73d4a7622894d5d5cceda6a6b359386d561",
-  "snapshotId": "urn:sage:compatibility-target-requirement-snapshot:sha256:fa2b7cae510aa78f08e7e30323658a2760372f57039808d8e2a47744b39225e9"
+  "supersedesSnapshotId": "urn:sage:compatibility-target-requirement-snapshot:sha256:ffba1709c64b625a2a2821bec6c1d045e4dfa0d45889354a6ee3499670556985",
+  "snapshotId": "urn:sage:compatibility-target-requirement-snapshot:sha256:06aabccfba015a55bf280c7238178574d4d969f024f401be3f303c5fe7f69936"
 }

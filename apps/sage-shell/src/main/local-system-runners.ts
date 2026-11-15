@@ -16,9 +16,12 @@ import type {
   ApprovalGrantRevokeRequest,
   ArtifactDiff,
   ArtifactVersionList,
+  AttachmentThumbnail,
   AutomationWriteOutcome,
   AutomationWriteRequest,
   DiagnosticBundle,
+  DomainTicketWriteOutcome,
+  DomainTicketWriteRequest,
   KnowledgeBaseDetail,
   NotificationWriteOutcome,
   NotificationWriteRequest,
@@ -29,7 +32,13 @@ import type {
 import { isArtifactDiff, isArtifactVersionList } from './artifact-versions.js'
 import { isDiagnosticBundle } from './diagnostics-bundle.js'
 import type { FramePolicyState } from './frame-policy.js'
+import type { McpRouteWriteRequest, PluginInstallRouteRequest } from '../appservice/contracts.js'
+import type { McpSaveRequest, McpServersStatus, McpWriteOutcome } from './mcp.js'
+import type { PluginInstallStatus, PluginInstallWriteOutcome } from './plugin-install.js'
 import { hasExactKeys, isCanonicalIsoTimestamp } from './dto-validation.js'
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  value !== null && typeof value === 'object' && !Array.isArray(value)
 
 /** The narrow option surface these runners read; `SageAppServiceOptions` satisfies it. */
 export interface LocalSystemRunnerOptions {
@@ -40,6 +49,8 @@ export interface LocalSystemRunnerOptions {
   readonly notificationWrite?: (request: NotificationWriteRequest) => NotificationWriteOutcome
   readonly approvalGrantRevoke?: (request: ApprovalGrantRevokeRequest) => ApprovalGrantRevokeOutcome
   readonly automationWrite?: (request: AutomationWriteRequest) => AutomationWriteOutcome
+  /** T9: the domain Ticket decide port; async because confirm runs the Assignment dispatch. */
+  readonly domainDecide?: (request: DomainTicketWriteRequest) => Promise<DomainTicketWriteOutcome>
   readonly diagnosticsExport?: () => DiagnosticBundle | undefined
   readonly artifactVersions?: (request: { readonly artifactId: string }) => ArtifactVersionList | undefined
   readonly artifactDiff?: (request: {
@@ -47,12 +58,24 @@ export interface LocalSystemRunnerOptions {
     readonly fromVersion: string
     readonly toVersion: string
   }) => ArtifactDiff | undefined
+  /** T7: one run-local attachment's thumbnail read (sealed image bytes or the named refusal). */
+  readonly attachmentsThumbnail?: (request: { readonly itemId: string }) => Promise<AttachmentThumbnail | undefined> | AttachmentThumbnail | undefined
   /** Figma workspace-rules domain (帧 17): device-local ledger keyed by workspaceRef. */
   readonly workspaceRulesStoreRead?: () => {
     readonly rules: readonly WorkspaceRuleRecord[]
     readonly capturedAt: string
   } | undefined
   readonly workspaceRulesStoreWrite?: (request: WorkspaceRuleWriteRequest) => WorkspaceRuleWriteOutcome | undefined
+  /** Ticket T6: the MCP server layer — patch rows + live registry fold, save/delete writes. */
+  readonly mcpCatalog?: () => Promise<McpServersStatus>
+  readonly mcpSave?: (request: McpSaveRequest) => Promise<McpWriteOutcome>
+  readonly mcpDelete?: (id: string) => Promise<McpWriteOutcome>
+  /** T17 (ADR-0486): the generational plugin-install store — status read + install write. */
+  readonly pluginInstallStatus?: () => Promise<PluginInstallStatus>
+  readonly pluginInstall?: (request: PluginInstallRouteRequest) => Promise<PluginInstallWriteOutcome>
+  /** The vault freshness port the write half samples before/after — optional because the
+   *  callers that never write never needed to provide it. */
+  readonly vault?: { readonly status: () => unknown }
 }
 
 /** R8: the knowledge detail read. Same local-system kernel as the write half — one named base,
@@ -334,11 +357,17 @@ export function createAutomationWriteRunner(options: LocalSystemRunnerOptions): 
 function isNotificationRecord(value: unknown): value is { readonly notificationId: string, readonly kind: 'task' | 'service' | 'system', readonly title: string, readonly body: string, readonly readAt: string | null, readonly createdAt: string, readonly category?: string } {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
   const record = value as Record<string, unknown>
-  // `category` is the delivery path's optional matrix tag — strip it before the exact-keys
-  // check, then validate it against the closed enum when present.
-  const { category, ...rest } = record
+  // `category`/`action` are the delivery path's optional main-minted tags — strip them before
+  // the exact-keys check, then validate each against its own closed shape when present.
+  const { category, action, ...rest } = record
+  const actionOk = action === undefined
+    || (isRecord(action)
+      && hasExactKeys(action, ['kind', 'ticketId'])
+      && action.kind === 'domain-ticket'
+      && typeof action.ticketId === 'string' && action.ticketId !== '' && action.ticketId.length <= 128)
   return hasExactKeys(rest, ['body', 'createdAt', 'kind', 'notificationId', 'readAt', 'title'])
     && (category === undefined || (typeof category === 'string' && (NOTIFICATION_CATEGORIES as readonly string[]).includes(category)))
+    && actionOk
     && typeof record.notificationId === 'string' && record.notificationId !== ''
     && (record.kind === 'task' || record.kind === 'service' || record.kind === 'system')
     && typeof record.title === 'string'
@@ -378,7 +407,17 @@ function isAutomationSchedule(value: unknown): boolean {
 function isAutomationDefinition(value: unknown): boolean {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
   const record = value as Record<string, unknown>
-  return hasExactKeys(record, ['definitionId', 'enabled', 'name', 'nextRunAt', 'playbookRef', 'schedule'])
+  // T9: `executor` is the definition's optional declared binding — strip it before the
+  // exact-keys check, then validate its own closed shape when present.
+  const { executor, ...rest } = record
+  const executorOk = executor === undefined || executor === null
+    || (isRecord(executor)
+      && typeof executor.workspaceRoot === 'string' && executor.workspaceRoot !== ''
+      && typeof executor.expertRef === 'string' && executor.expertRef !== ''
+      && (executor.matterRef === undefined || executor.matterRef === null || typeof executor.matterRef === 'string')
+      && Object.keys(executor).every((key) => ['workspaceRoot', 'expertRef', 'matterRef'].includes(key)))
+  return hasExactKeys(rest, ['definitionId', 'enabled', 'name', 'nextRunAt', 'playbookRef', 'schedule'])
+    && executorOk
     && typeof record.definitionId === 'string' && record.definitionId !== ''
     && typeof record.name === 'string' && record.name !== ''
     && isAutomationSchedule(record.schedule)
@@ -417,6 +456,67 @@ function isAutomationWriteOutcome(value: unknown): value is AutomationWriteOutco
   return record.state === 'ran' && hasExactKeys(record, ['run', 'state']) && isAutomationRun(record.run)
 }
 
+function isDomainTicketRecord(value: unknown): boolean {
+  if (!isRecord(value)) return false
+  return hasExactKeys(value, ['createdAt', 'decidedAt', 'endReason', 'endedAt', 'instruction', 'lastDispatch', 'mandate', 'state', 'summary', 'threadKey', 'ticketId', 'triggerKeys'])
+    && typeof value.ticketId === 'string' && value.ticketId !== ''
+    && (value.state === 'pending' || value.state === 'confirmed' || value.state === 'running' || value.state === 'ended')
+}
+
+function isDomainTicketWriteOutcome(value: unknown): value is DomainTicketWriteOutcome {
+  if (!isRecord(value)) return false
+  if (value.state === 'unavailable') {
+    return hasExactKeys(value, ['reason', 'state']) && value.reason === 'domain-store-unavailable'
+  }
+  if (value.state === 'refused') {
+    return hasExactKeys(value, ['code', 'state'])
+      && (value.code === 'ticket-not-found' || value.code === 'ticket-not-pending')
+  }
+  return value.state === 'saved'
+    && hasExactKeys(value, ['state', 'ticket'])
+    && isDomainTicketRecord(value.ticket)
+}
+
+/** T9: the domain decide write. The engine's own refusal codes (`ticket-not-found`,
+ *  `ticket-not-pending`) travel whole; the dispatch await lives inside the port. */
+export function createDomainWriteRunner(options: LocalSystemRunnerOptions): (request: DomainTicketWriteRequest) => Promise<Response> {
+  return async (request) => {
+    const correlation = options.callerBinding?.correlation ?? randomUUID()
+    const result = await admitLocalSystemWrite<DomainTicketWriteOutcome>({
+      correlation,
+      unavailableCode: 'domain-store-unavailable',
+      validatesWriteValue: isDomainTicketWriteOutcome,
+      ports: {
+        verifyCaller: async () => {
+          const binding = options.callerBinding
+          return binding === undefined || binding === null
+            ? { state: 'unavailable' as const }
+            : { state: 'allowed' as const, value: { bindingRef: binding.correlation } }
+        },
+        verifyFrame: async () => {
+          const frame = options.framePolicySnapshot?.()
+          return frame === undefined || !frame.ready || frame.contaminated
+            ? { state: 'unavailable' as const }
+            : { state: 'allowed' as const, value: { frameGeneration: frame.generation } }
+        },
+        write: async () => {
+          const written = await options.domainDecide?.(request)
+          if (written === undefined) return { state: 'unavailable' as const }
+          return { state: 'allowed' as const, value: written }
+        },
+        checkPostWriteFreshness: async (frameGeneration) => {
+          const frame = options.framePolicySnapshot?.()
+          if (frame === undefined || !frame.ready || frame.contaminated) return { state: 'unavailable' as const }
+          return frame.generation === frameGeneration ? { state: 'allowed' as const } : { state: 'stale' as const }
+        },
+      },
+    })
+    return result.state === 'saved'
+      ? serviceJson(result.value, 200)
+      : serviceJson({ code: result.code, stage: result.stage, retryable: result.retryable, correlation: result.correlation }, 200)
+  }
+}
+
 /** R12: the diagnostics export. Same device-local read kernel as the knowledge detail read; the
  *  value is the closed bundle, never the raw readout (which carries the machine data root). */
 export function createDiagnosticsExportRunner(options: LocalSystemRunnerOptions): () => Promise<Response> {
@@ -443,6 +543,67 @@ export function createDiagnosticsExportRunner(options: LocalSystemRunnerOptions)
           const bundle = options.diagnosticsExport?.()
           if (bundle === undefined) return { state: 'unavailable' as const }
           return { state: 'allowed' as const, value: bundle }
+        },
+        checkPostReadFreshness: async (frameGeneration) => {
+          const frame = options.framePolicySnapshot?.()
+          if (frame === undefined || !frame.ready || frame.contaminated) return { state: 'unavailable' as const }
+          return frame.generation === frameGeneration ? { state: 'allowed' as const } : { state: 'stale' as const }
+        },
+      },
+    })
+    return result.state === 'read'
+      ? serviceJson(result.value, 200)
+      : serviceJson({ code: result.code, stage: result.stage, retryable: result.retryable, correlation: result.correlation }, 200)
+  }
+}
+
+/** T7: the closed thumbnail DTO — a read with sealed image bytes, or the store's own named
+ *  refusal. An unknown item is a refusal of the read, not of the store. */
+function isAttachmentThumbnail(value: unknown): value is AttachmentThumbnail {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
+  const record = value as Record<string, unknown>
+  if (record.state === 'refused') {
+    return hasExactKeys(record, ['code', 'state'])
+      && (record.code === 'attachment-unknown' || record.code === 'attachment-not-image'
+        || record.code === 'attachment-too-large' || record.code === 'attachment-source-changed'
+        || record.code === 'attachment-unreadable')
+  }
+  if (record.state !== 'read' || !hasExactKeys(record, ['item', 'state'])) return false
+  const item = record.item
+  if (item === null || typeof item !== 'object' || Array.isArray(item)) return false
+  const view = item as Record<string, unknown>
+  return hasExactKeys(view, ['data', 'itemId', 'mime', 'name'])
+    && typeof view.itemId === 'string' && view.itemId !== ''
+    && typeof view.name === 'string' && typeof view.mime === 'string' && view.mime.startsWith('image/')
+    && typeof view.data === 'string' && view.data !== ''
+}
+
+/** T7: the 资料 rail's thumbnail read — the same device-local read kernel as the diagnostics
+ *  export. The store decides what it can serve; the kernel keeps caller + frame authority. */
+export function createAttachmentThumbnailRunner(options: LocalSystemRunnerOptions): (request: { readonly itemId: string }) => Promise<Response> {
+  return async (request) => {
+    const correlation = options.callerBinding?.correlation ?? randomUUID()
+    const result = await admitLocalSystemRead<AttachmentThumbnail>({
+      correlation,
+      unavailableCode: 'attachment-thumbnail-unavailable',
+      validatesReadValue: isAttachmentThumbnail,
+      ports: {
+        verifyCaller: async () => {
+          const binding = options.callerBinding
+          return binding === undefined || binding === null
+            ? { state: 'unavailable' as const }
+            : { state: 'allowed' as const, value: { bindingRef: binding.correlation } }
+        },
+        verifyFrame: async () => {
+          const frame = options.framePolicySnapshot?.()
+          return frame === undefined || !frame.ready || frame.contaminated
+            ? { state: 'unavailable' as const }
+            : { state: 'allowed' as const, value: { frameGeneration: frame.generation } }
+        },
+        read: async () => {
+          const thumbnail = await options.attachmentsThumbnail?.(request)
+          if (thumbnail === undefined) return { state: 'unavailable' as const }
+          return { state: 'allowed' as const, value: thumbnail }
         },
         checkPostReadFreshness: async (frameGeneration) => {
           const frame = options.framePolicySnapshot?.()
@@ -644,3 +805,254 @@ export function createWorkspaceRulesWriteRunner(options: LocalSystemRunnerOption
   }
 }
 
+
+/** T6 (dsh-mcp-client 挂载): the MCP runner pair — the catalog read folds the local-patch rows
+ *  with the live `mcp/tools` registry fact, the write edits exactly one row in that same file.
+ *  Same device-local admission family as the extensions read; a missing port answers the named
+ *  `mcp-store-unavailable` denial, never an empty server list. */
+
+function isMcpServerView(value: unknown): boolean {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
+  const record = value as Record<string, unknown>
+  return hasExactKeys(record, ['id', 'serverName', 'state', 'tools', 'transport'])
+    && typeof record.id === 'string' && record.id !== ''
+    && typeof record.serverName === 'string' && record.serverName !== ''
+    && (record.transport === 'stdio' || record.transport === 'streamable-http')
+    && (record.state === 'saved' || record.state === 'mounted' || record.state === 'saved-no-tools')
+    && Array.isArray(record.tools) && record.tools.every((tool) => typeof tool === 'string')
+}
+
+function isMcpReadValue(value: unknown): value is { readonly state: 'read', readonly servers: readonly unknown[], readonly mountNote: string } {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
+  const record = value as Record<string, unknown>
+  return hasExactKeys(record, ['mountNote', 'servers', 'state'])
+    && record.state === 'read'
+    && typeof record.mountNote === 'string'
+    && Array.isArray(record.servers) && record.servers.every(isMcpServerView)
+}
+
+function isMcpWriteOutcome(value: unknown): value is McpWriteOutcome {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
+  const record = value as Record<string, unknown>
+  if (record.state === 'saved') {
+    return hasExactKeys(record, ['server', 'state']) && isMcpServerView(record.server)
+  }
+  if (record.state === 'deleted') {
+    return hasExactKeys(record, ['id', 'state']) && typeof record.id === 'string' && record.id !== ''
+  }
+  if (record.state === 'refused' || record.state === 'unavailable') {
+    return hasExactKeys(record, ['code', 'state']) && typeof record.code === 'string' && record.code !== ''
+  }
+  return false
+}
+
+export function createMcpReadRunner(options: LocalSystemRunnerOptions): () => Promise<Response> {
+  return async () => {
+    const correlation = options.callerBinding?.correlation ?? randomUUID()
+    const result = await admitLocalSystemRead<{ readonly state: 'read', readonly servers: readonly unknown[], readonly mountNote: string }>({
+      correlation,
+      unavailableCode: 'mcp-store-unavailable',
+      validatesReadValue: isMcpReadValue,
+      ports: {
+        verifyCaller: async () => {
+          const binding = options.callerBinding
+          return binding === undefined || binding === null
+            ? { state: 'unavailable' as const }
+            : { state: 'allowed' as const, value: { bindingRef: binding.correlation } }
+        },
+        verifyFrame: async () => {
+          const frame = options.framePolicySnapshot?.()
+          return frame === undefined || !frame.ready || frame.contaminated
+            ? { state: 'unavailable' as const }
+            : { state: 'allowed' as const, value: { frameGeneration: frame.generation } }
+        },
+        read: async () => {
+          const beforeStatus = options.vault?.status()
+          const catalog = options.mcpCatalog === undefined ? undefined : await options.mcpCatalog()
+          if (catalog === undefined || catalog.state !== 'read'
+            || (beforeStatus !== undefined && options.vault?.status() !== beforeStatus)) {
+            return { state: 'unavailable' as const }
+          }
+          return { state: 'allowed' as const, value: catalog }
+        },
+        checkPostReadFreshness: async (frameGeneration) => {
+          const frame = options.framePolicySnapshot?.()
+          if (frame === undefined || !frame.ready || frame.contaminated) return { state: 'unavailable' as const }
+          return frame.generation === frameGeneration ? { state: 'allowed' as const } : { state: 'stale' as const }
+        },
+      },
+    })
+    return result.state === 'read'
+      ? serviceJson(result.value, 200)
+      : serviceJson({ code: result.code, stage: result.stage, retryable: result.retryable, correlation: result.correlation }, 200)
+  }
+}
+
+export function createMcpWriteRunner(options: LocalSystemRunnerOptions): (request: McpRouteWriteRequest) => Promise<Response> {
+  return async (request) => {
+    const correlation = options.callerBinding?.correlation ?? randomUUID()
+    const result = await admitLocalSystemWrite<McpWriteOutcome>({
+      correlation,
+      unavailableCode: 'mcp-store-unavailable',
+      validatesWriteValue: isMcpWriteOutcome,
+      ports: {
+        verifyCaller: async () => {
+          const binding = options.callerBinding
+          return binding === undefined || binding === null
+            ? { state: 'unavailable' as const }
+            : { state: 'allowed' as const, value: { bindingRef: binding.correlation } }
+        },
+        verifyFrame: async () => {
+          const frame = options.framePolicySnapshot?.()
+          return frame === undefined || !frame.ready || frame.contaminated
+            ? { state: 'unavailable' as const }
+            : { state: 'allowed' as const, value: { frameGeneration: frame.generation } }
+        },
+        write: async () => {
+          const beforeStatus = options.vault?.status()
+          const written = request.action === 'save'
+            ? options.mcpSave === undefined ? undefined : await options.mcpSave(request)
+            : options.mcpDelete === undefined ? undefined : await options.mcpDelete(request.id)
+          if (written === undefined
+            || (beforeStatus !== undefined && options.vault?.status() !== beforeStatus)) {
+            return { state: 'unavailable' as const }
+          }
+          if (written.state === 'refused' || written.state === 'unavailable') {
+            // Domain refusals carry their own code on the 200 transport — same discipline as
+            // the knowledge/automation family, not a transport error.
+            return { state: 'allowed' as const, value: written }
+          }
+          return { state: 'allowed' as const, value: written }
+        },
+        checkPostWriteFreshness: async (frameGeneration) => {
+          const frame = options.framePolicySnapshot?.()
+          if (frame === undefined || !frame.ready || frame.contaminated) return { state: 'unavailable' as const }
+          return frame.generation === frameGeneration ? { state: 'allowed' as const } : { state: 'stale' as const }
+        },
+      },
+    })
+    return result.state === 'saved'
+      ? serviceJson(result.value, 200)
+      : serviceJson({ code: result.code, stage: result.stage, retryable: result.retryable, correlation: result.correlation }, 200)
+  }
+}
+
+/** T17 (ADR-0486): the job view's closed wire shape — the card renders phase plus the
+ *  pipeline stage's own code; nothing else crosses. */
+function isPluginInstallJobView(value: unknown): boolean {
+  if (!isRecord(value)) return false
+  if (!hasExactKeys(value, ['artifactSetDigest', 'code', 'detail', 'finishedAt', 'generation', 'id', 'mountId', 'name', 'pairDrift', 'phase', 'spec', 'startedAt'])) return false
+  return typeof value.id === 'string' && typeof value.name === 'string' && typeof value.spec === 'string'
+    && typeof value.mountId === 'string' && typeof value.startedAt === 'string'
+    && (value.phase === 'running' || value.phase === 'installed' || value.phase === 'failed')
+    && (value.finishedAt === null || typeof value.finishedAt === 'string')
+    && (value.generation === null || typeof value.generation === 'string')
+    && (value.code === null || typeof value.code === 'string')
+    && (value.detail === null || typeof value.detail === 'string')
+    && (value.artifactSetDigest === null || typeof value.artifactSetDigest === 'string')
+    && (value.pairDrift === null || typeof value.pairDrift === 'boolean')
+}
+
+function isPluginInstallReadValue(value: unknown): value is PluginInstallStatus {
+  if (!isRecord(value)) return false
+  if (!hasExactKeys(value, ['installs', 'job', 'state']) || value.state !== 'read') return false
+  if (value.job !== null && !isPluginInstallJobView(value.job)) return false
+  if (!Array.isArray(value.installs)) return false
+  return value.installs.every((entry) => isRecord(entry)
+    && hasExactKeys(entry, ['mountDeclared', 'mountId', 'name', 'requestedAt', 'spec', 'state'])
+    && typeof entry.name === 'string' && typeof entry.spec === 'string'
+    && typeof entry.mountId === 'string' && typeof entry.requestedAt === 'string'
+    && (entry.state === 'installed' || entry.state === 'staged')
+    && typeof entry.mountDeclared === 'boolean')
+}
+
+function isPluginInstallWriteValue(value: unknown): value is PluginInstallWriteOutcome {
+  if (!isRecord(value)) return false
+  if (hasExactKeys(value, ['job', 'state']) && value.state === 'accepted') {
+    return isPluginInstallJobView(value.job)
+  }
+  if (hasExactKeys(value, ['code', 'state']) && (value.state === 'refused' || value.state === 'unavailable')) {
+    return typeof value.code === 'string' && value.code !== ''
+  }
+  return false
+}
+
+export function createPluginInstallReadRunner(options: LocalSystemRunnerOptions): () => Promise<Response> {
+  return async () => {
+    const correlation = options.callerBinding?.correlation ?? randomUUID()
+    const result = await admitLocalSystemRead<PluginInstallStatus>({
+      correlation,
+      unavailableCode: 'plugin-install-unavailable',
+      validatesReadValue: isPluginInstallReadValue,
+      ports: {
+        verifyCaller: async () => {
+          const binding = options.callerBinding
+          return binding === undefined || binding === null
+            ? { state: 'unavailable' as const }
+            : { state: 'allowed' as const, value: { bindingRef: binding.correlation } }
+        },
+        verifyFrame: async () => {
+          const frame = options.framePolicySnapshot?.()
+          return frame === undefined || !frame.ready || frame.contaminated
+            ? { state: 'unavailable' as const }
+            : { state: 'allowed' as const, value: { frameGeneration: frame.generation } }
+        },
+        read: async () => {
+          const status = options.pluginInstallStatus === undefined ? undefined : await options.pluginInstallStatus()
+          return status === undefined
+            ? { state: 'unavailable' as const }
+            : { state: 'allowed' as const, value: status }
+        },
+        checkPostReadFreshness: async (frameGeneration) => {
+          const frame = options.framePolicySnapshot?.()
+          if (frame === undefined || !frame.ready || frame.contaminated) return { state: 'unavailable' as const }
+          return frame.generation === frameGeneration ? { state: 'allowed' as const } : { state: 'stale' as const }
+        },
+      },
+    })
+    return result.state === 'read'
+      ? serviceJson(result.value, 200)
+      : serviceJson({ code: result.code, stage: result.stage, retryable: result.retryable, correlation: result.correlation }, 200)
+  }
+}
+
+export function createPluginInstallWriteRunner(options: LocalSystemRunnerOptions): (request: PluginInstallRouteRequest) => Promise<Response> {
+  return async (request) => {
+    const correlation = options.callerBinding?.correlation ?? randomUUID()
+    const result = await admitLocalSystemWrite<PluginInstallWriteOutcome>({
+      correlation,
+      unavailableCode: 'plugin-install-unavailable',
+      validatesWriteValue: isPluginInstallWriteValue,
+      ports: {
+        verifyCaller: async () => {
+          const binding = options.callerBinding
+          return binding === undefined || binding === null
+            ? { state: 'unavailable' as const }
+            : { state: 'allowed' as const, value: { bindingRef: binding.correlation } }
+        },
+        verifyFrame: async () => {
+          const frame = options.framePolicySnapshot?.()
+          return frame === undefined || !frame.ready || frame.contaminated
+            ? { state: 'unavailable' as const }
+            : { state: 'allowed' as const, value: { frameGeneration: frame.generation } }
+        },
+        write: async () => {
+          const written = options.pluginInstall === undefined ? undefined : await options.pluginInstall(request)
+          // Domain refusals (busy / incompatible / already-installed / packaged) carry their
+          // own code on the 200 transport — same discipline as the mcp write family.
+          return written === undefined
+            ? { state: 'unavailable' as const }
+            : { state: 'allowed' as const, value: written }
+        },
+        checkPostWriteFreshness: async (frameGeneration) => {
+          const frame = options.framePolicySnapshot?.()
+          if (frame === undefined || !frame.ready || frame.contaminated) return { state: 'unavailable' as const }
+          return frame.generation === frameGeneration ? { state: 'allowed' as const } : { state: 'stale' as const }
+        },
+      },
+    })
+    return result.state === 'saved'
+      ? serviceJson(result.value, 200)
+      : serviceJson({ code: result.code, stage: result.stage, retryable: result.retryable, correlation: result.correlation }, 200)
+  }
+}

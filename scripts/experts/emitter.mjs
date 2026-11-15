@@ -1,13 +1,13 @@
-// CR-SB-001 & CR-SB-005 (ADR-0432): 0.2.0-rc.2 @deepseek-ai/dsh-agent-preset declaration emitter,
+// CR-SB-001 & CR-SB-005 (ADR-0432): 0.2.x @deepseek-ai/dsh-agent-preset declaration emitter,
 // indentation-aware rowBlockRange, read-only plugin trimmer + sandbox-policy: read-only,
 // and server-side fail-closed Readonly Policy Gate kernel.
 import { createHash } from 'node:crypto'
 
-export const SOURCE_DSH_VERSION_020 = '0.2.0-rc.2'
+export const SOURCE_DSH_VERSION_021 = '0.2.1-rc.5'
 
-// Canonical 0.2.0-rc.2 standard.patch.yml from @deepseek-ai/dsh-web-app@0.2.0-rc.2/presets/standard.patch.yml
-// (19 top-level plugin rows + 13 nested group rows = 32 rows; uses persona.config.prefix, workflow-ptc, present, tool-plugin-manager).
-export const STANDARD_PATCH_020 = `# Agent preset standard: one \`@deepseek-ai/dsh-agent-preset\` declaration inserted
+// Canonical 0.2.1-rc.5 standard.patch.yml from @deepseek-ai/dsh-web-app@0.2.1-rc.5/presets/standard.patch.yml
+// (22 top-level plugin rows incl. time-context/tool-schedule/tool-plugin-market + 10 nested group rows; uses persona.config.prefix, workflow-ptc, present, tool-plugin-manager).
+export const STANDARD_PATCH_021 = `# Agent preset standard: one \`@deepseek-ai/dsh-agent-preset\` declaration inserted
 # after the web patch. Edits saved from the Web editor override this row's
 # \`config.plugins\` by id from the profile patch.
 - insert:
@@ -20,12 +20,13 @@ export const STANDARD_PATCH_020 = `# Agent preset standard: one \`@deepseek-ai/d
           - id: persona
             name: '@deepseek-ai/dsh-persona'
             config:
-              suffix: Your working directory is {{cwd}}.
               prefix: You are a coding agent powered by the {{model}} model.
           - id: agent-instructions
             name: '@deepseek-ai/dsh-agent-instructions'
             config:
               maxBytes: 65536
+          - id: time-context
+            name: '@deepseek-ai/dsh-time-context'
           - id: tool-bash
             name: '@deepseek-ai/dsh-tool-bash'
             disabled: !!js process.platform === 'win32'
@@ -40,6 +41,8 @@ export const STANDARD_PATCH_020 = `# Agent preset standard: one \`@deepseek-ai/d
               sampleOverCapGlobResults: false
           - id: tool-jobs
             name: '@deepseek-ai/dsh-tool-jobs'
+          - id: tool-schedule
+            name: '@deepseek-ai/dsh-tool-schedule'
           - id: skill-filesystem
             name: '@deepseek-ai/dsh-skill-filesystem'
           - id: tool-skill
@@ -58,7 +61,17 @@ export const STANDARD_PATCH_020 = `# Agent preset standard: one \`@deepseek-ai/d
                 name: '@deepseek-ai/dsh-plan-mode'
                 config:
                   section: |
-                    You are in plan mode. Stay in plan mode until exit_plan_mode succeeds or the user switches the session mode.
+                    You are in plan mode. Stay in plan mode until the user approves your plan through exit_plan_mode or switches the session mode. Imperative language to implement changes means plan the implementation, not execute it. A user's conversational agreement — including an answer confirming something you asked — approves nothing and does not end plan mode; fold the confirmed decision into the plan and submit it through exit_plan_mode.
+
+                    Explore first. Use non-mutating reads, searches, static analysis, and checks to ground the plan in the actual repository. Do not edit or write files, change configuration, run formatters or code generation that rewrites tracked files, commit, or otherwise carry out the plan. Prefer existing functions and patterns over new machinery.
+
+                    The tool catalog stays the same across modes for request-cache stability. These plan-mode rules override any later tool description or guidance that suggests using mutation tools; those tools remain listed to keep the tool catalog unchanged. Do not use todo_write to track this planning phase: it tracks implementation after an approved plan, while the plan itself belongs in exit_plan_mode.
+
+                    Resolve discoverable facts by inspection. Use ask_user_question only for user-owned choices or material ambiguity that inspection cannot answer. Do not ask the user where code lives or how current behavior works when you can find out.
+
+                    Make the plan decision-complete: state the goal and success criteria; group implementation changes by subsystem; identify public API, schema, and data-flow changes; cover edge cases, failure modes, tests, acceptance criteria, and explicit assumptions. Keep it concise enough to review but detailed enough that another engineer can implement it without making design decisions.
+
+                    When ready, call exit_plan_mode with the complete plan markdown, starting with a # title. Make exit_plan_mode the only and final tool call in that assistant response: it presents the plan for approval, and implementation begins only in a later step after approval. Do not paste the final plan as a plain reply or ask "should I proceed?" through prose or ask_user_question. If review rejects it, incorporate the feedback and present again. If the review channel is unavailable or aborted, stay in plan mode and ask the user to switch modes manually; do not proceed with implementation.
           - id: compaction
             name: cordis:group
             group: true
@@ -92,41 +105,17 @@ export const STANDARD_PATCH_020 = `# Agent preset standard: one \`@deepseek-ai/d
                   provider: spawn
                   toolName: subagent
                   modelSelectionSettings: true
-                  backgroundMode: continuable
               - id: tool-subagent-fork
                 name: '@deepseek-ai/dsh-tool-subagent'
                 config:
                   provider: fork
                   toolName: subagent_fork
-                  backgroundMode: continuable
-              - id: tool-subagent-codex
-                name: '@deepseek-ai/dsh-tool-subagent'
-                disabled: true
-                config:
-                  provider: codex
-                  toolName: subagent_codex
-                  backgroundMode: one-shot
-                  maxDepth: provider-managed
-              - id: tool-subagent-claude-code
-                name: '@deepseek-ai/dsh-tool-subagent'
-                disabled: true
-                config:
-                  provider: claude-code
-                  toolName: subagent_claude_code
-                  backgroundMode: one-shot
-                  maxDepth: provider-managed
               - id: workflow-ptc
                 name: '@deepseek-ai/dsh-workflow-ptc'
                 config:
                   provider: spawn
               - id: tool-workflow
                 name: '@deepseek-ai/dsh-tool-workflow'
-              - id: tool-ralph
-                name: '@deepseek-ai/dsh-tool-ralph'
-                disabled: true
-                config:
-                  subagentProvider: spawn
-                  maxRounds: 64
           - id: tool-ask-user
             name: '@deepseek-ai/dsh-tool-ask-user'
           - id: tool-todo
@@ -142,6 +131,9 @@ export const STANDARD_PATCH_020 = `# Agent preset standard: one \`@deepseek-ai/d
             name: '@deepseek-ai/dsh-tool-present'
           - id: tool-plugin-manager
             name: '@deepseek-ai/dsh-plugin-manager/tools'
+            disabled: true
+          - id: tool-plugin-market
+            name: '@deepseek-ai/dsh-plugin-market/tools'
             disabled: true
 `
 
@@ -217,14 +209,14 @@ export function rowBlockRange(lines, id) {
 }
 
 /**
- * Extract the unindented `config.plugins` block from a 0.2.0 `standard.patch.yml` declaration.
+ * Extract the unindented `config.plugins` block from a 0.2.x `standard.patch.yml` declaration.
  */
-export function extractStandardPlugins(patchText = STANDARD_PATCH_020, declarationId = 'preset-standard') {
+export function extractStandardPlugins(patchText = STANDARD_PATCH_021, declarationId = 'preset-standard') {
   const rawLines = String(patchText).replace(/\r\n/g, '\n').split('\n')
   const declIdx = rawLines.findIndex((l) => new RegExp(`^\\s*- id:\\s*${declarationId}\\s*$`).test(l))
   if (declIdx < 0) {
     if (rawLines.some((l) => /^- id:\s*persona\s*$/.test(l))) {
-      throw new Error('extractStandardPlugins received legacy column-0 agent.cordis.yml instead of 0.2.0 standard.patch.yml')
+      throw new Error('extractStandardPlugins received legacy column-0 agent.cordis.yml instead of a 0.2.x standard.patch.yml')
     }
     throw new Error(`standard.patch.yml missing declaration - id: ${declarationId}`)
   }
@@ -271,7 +263,7 @@ export function renderPluginRows({
   productRows = [],
   readonlyMode = false,
 }) {
-  const stdPlugins = basePluginsText ?? extractStandardPlugins(STANDARD_PATCH_020)
+  const stdPlugins = basePluginsText ?? extractStandardPlugins(STANDARD_PATCH_021)
   const lines = stdPlugins.split('\n')
 
   const [pStart, pEnd, pIndent] = rowBlockRange(lines, 'persona')
@@ -334,10 +326,10 @@ const q = (s) => `'${String(s).replace(/'/g, "''")}'`
 
 export function renderDeclaration({ presetId, name, description, order, pluginsText }) {
   if (/^mgt-/i.test(presetId)) {
-    throw new Error(`MGT seat ${presetId} is a T4 rule pack (session_allowed=false) and must not emit a 0.2.0 dsh-agent-preset declaration`)
+    throw new Error(`MGT seat ${presetId} is a T4 rule pack (session_allowed=false) and must not emit a 0.2.x dsh-agent-preset declaration`)
   }
   if (/^dsh\.role\./i.test(presetId)) {
-    throw new Error(`Legacy preset_id format forbidden in 0.2.0 declaration: ${presetId}`)
+    throw new Error(`Legacy preset_id format forbidden in a 0.2.x declaration: ${presetId}`)
   }
   const indentedPlugins = indentBlock(pluginsText, 10)
   return [

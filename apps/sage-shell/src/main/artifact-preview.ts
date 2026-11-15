@@ -183,11 +183,6 @@ export function createArtifactPreview(deps: ArtifactPreviewDeps): ArtifactPrevie
   let lastLoad: PreviewLoad | null = null
 
   const openRecord = async (record: ArtifactRecord): Promise<ArtifactOpenOutcome> => {
-    if (record.kind === 'office') {
-      // US-040: the accurate-version file card stands; the original-format preview does not exist
-      // in this release, and nothing is auto-converted.
-      return { state: 'refused', code: 'artifact-format-deferred' }
-    }
     if (record.kind === 'binary') return { state: 'refused', code: 'artifact-format-unsupported' }
     const mine = ++generation
     state = { state: 'opening', artifactId: record.artifactId, name: record.name }
@@ -208,7 +203,21 @@ export function createArtifactPreview(deps: ArtifactPreviewDeps): ArtifactPrevie
     if (statVersion === null || statVersion !== record.version) return fail('artifact-version-changed', true)
     // 2) Read the content for this kind through the content port.
     let load: PreviewLoad
-    if (record.kind === 'image') {
+    // ADR-0476: Office previews render through `officeToPdf` to PDF; the engine's missing-font
+    // report rides the ready state so the surface can warn without re-reading the file.
+    let previewMissingFonts: readonly string[] = []
+    if (record.kind === 'office') {
+      const rendered = await callAnswer(() => deps.callBridge('officeToPdf/render', [{ workspaceRoot: record.workspaceRoot, path: record.path }]))
+      if (mine !== generation) return { state: 'refused', code: 'artifact-superseded' }
+      if (!rendered.ok) return fail(rendered.code === 'bridge-file-not-found' ? 'artifact-source-absent' : rendered.code, true)
+      const data = isRecord(rendered.result) && typeof rendered.result.data === 'string' ? rendered.result.data : null
+      const version = isRecord(rendered.result) && typeof rendered.result.version === 'string' ? rendered.result.version : null
+      if (data === null || version !== record.version) return fail('artifact-version-changed', true)
+      if (isRecord(rendered.result) && Array.isArray(rendered.result.missingFonts)) {
+        previewMissingFonts = rendered.result.missingFonts.filter((family): family is string => typeof family === 'string')
+      }
+      load = { kind: 'pdf', data }
+    } else if (record.kind === 'image') {
       const read = await callAnswer(() => deps.callBridge('workspaceFiles/readAll', [{ workspaceRoot: record.workspaceRoot, path: record.path }]))
       if (mine !== generation) return { state: 'refused', code: 'artifact-superseded' }
       if (!read.ok) return fail(read.code === 'bridge-file-too-large' ? 'artifact-too-large' : read.code, read.code === 'bridge-file-too-large')
@@ -289,7 +298,7 @@ export function createArtifactPreview(deps: ArtifactPreviewDeps): ArtifactPrevie
     if (mine !== generation) return { state: 'refused', code: 'artifact-superseded' }
     lastFailed = null
     lastLoad = load
-    state = { state: 'ready', artifactId: record.artifactId, name: record.name, kind: record.kind, version: record.version, expanded: false, window: false }
+    state = { state: 'ready', artifactId: record.artifactId, name: record.name, kind: record.kind, version: record.version, expanded: false, window: false, ...(previewMissingFonts.length > 0 ? { missingFonts: previewMissingFonts } : {}) }
     return { state: 'opened', preview: state }
   }
 

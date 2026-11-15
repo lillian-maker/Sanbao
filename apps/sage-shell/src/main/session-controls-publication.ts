@@ -2,6 +2,11 @@
  *  lets the six session-control operations (approval answer/withdraw, pending edit/remove, queue
  *  edit/remove) resolve end-to-end through the C2.2T chain.
  *
+ *  T18 (ADR-0489): the same module also composes the schedule-ops generation
+ *  (`buildSessionSchedulePublicationSet`). The mapping/contract digest domains and the
+ *  capability-face derivation are governance constants pinned to THIS file — a parallel module
+ *  would fork the sealed formula instead of reusing it.
+ *
  *  Everything here is mechanical composition of caller-supplied inputs:
  *  - the owner decision texts are the user-approved statements of 2026-10-11 (recorded verbatim
  *    below — never paraphrased);
@@ -424,5 +429,181 @@ export function buildSessionControlsPublicationSet(input: {
     matrixBundle: bundleSealed.value,
     capability,
     sessionPromptCandidate,
+  }
+}
+
+// ---------------------------------------------------------------------------------------------
+// T18 (ADR-0489): the schedule-ops generation — v2 base -> v3 set.
+
+/** The governance act instant for this generation (single constant — every new sealed byte binds it). */
+export const SESSION_SCHEDULE_DECIDED_AT = '2026-11-15T00:00:00Z'
+
+const SESSION_SCHEDULE_PUBLICATION_DECISION: CompatibilityTargetOwnerDecisionV1 = Object.freeze({
+  decisionId: 'decision:sage-session-schedule-publication',
+  ownerId: 'owner:sage-product',
+  decidedAt: SESSION_SCHEDULE_DECIDED_AT,
+  reason: '用户核准（2026-11-15，ADR-0489）：schedule.create/delete 复用已发布的 session.queue scope 入册；registry 操作面 +2，不重发 scope。',
+})
+
+const SESSION_SCHEDULE_REGISTRY_APPROVAL = Object.freeze({
+  decisionId: 'decision:sage.session-schedule.registry',
+  ownerId: 'owner:sage.product',
+  decidedAt: SESSION_SCHEDULE_DECIDED_AT,
+  reason: '用户核准（2026-11-15，ADR-0489）：schedule.create/delete 两操作以 first-party 自证等价路线入册（adapter=sage.schedule-store）。',
+})
+
+const SCHEDULE_STORE = { identity: 'adapter:sage.schedule-store', version: '1.0.0' } as const
+
+/** The two operations, in alphabetical order (deterministic entry bytes). A Host reminder IS a
+ *  not-yet-processed queue entry whose prompt egresses to the model at fire time — the same
+ *  external-write / model-egress pair the `session.queue` permission statement already covers,
+ *  so they ride the published scope instead of minting `session.schedule` (ADR-0489). */
+export const SESSION_SCHEDULE_OPERATIONS: readonly OperationDeclaration[] = Object.freeze([
+  Object.freeze({
+    operationId: 'schedule.create', adapter: SCHEDULE_STORE, effectClass: 'external-write', dataBoundary: 'sage.model-egress',
+    input: { action: 'create', matterRef: 'string', title: 'string', prompt: 'string', selector: 'after_seconds|at|every_seconds|daily|weekly|cron', executorRef: 'string|null' },
+    output: { state: 'created|refused|unavailable', record: 'object|null', code: 'string|null' },
+  }),
+  Object.freeze({
+    operationId: 'schedule.delete', adapter: SCHEDULE_STORE, effectClass: 'external-write', dataBoundary: 'sage.model-egress',
+    input: { action: 'delete', matterRef: 'string', sessionId: 'string', id: 'string' },
+    output: { state: 'deleted|refused|unavailable', id: 'string|null', code: 'string|null' },
+  }),
+])
+
+export interface SessionSchedulePublicationSet {
+  readonly registry: CapabilityRegistrySnapshotV1
+  readonly requirement: CompatibilityTargetRequirementSnapshotV1
+  readonly matrixBundle: CompatibilityMatrixBundleV2
+  readonly capability: RuntimeCapabilityDescriptorV2
+}
+
+/** T18: extends the SHIPPED controls-generation set (the base here is v2, not v1). No new
+ *  requirement scope: every published entry keeps its body byte-for-byte and is re-sealed only
+ *  because its declared capability face moved (the registry's operation list grew). */
+export function buildSessionSchedulePublicationSet(input: {
+  readonly descriptor: RuntimeDescriptorV2
+  readonly base: SessionControlsBase
+}): SessionSchedulePublicationSet {
+  const { descriptor, base } = input
+
+  // 1) The extended registry snapshot (one entry; two operations appended; one new approval).
+  const baseEntry = base.registrySnapshot.entries[0]
+  if (baseEntry === undefined || base.registrySnapshot.entries.length !== 1) {
+    throw new TypeError('the base registry publication must carry exactly the one shipped entry')
+  }
+  const extendedEntry: CapabilityRegistryEntryBodyV1 = Object.freeze({
+    ...baseEntry,
+    operations: Object.freeze(
+      [...baseEntry.operations.map((operation) => ({ ...operation })), ...SESSION_SCHEDULE_OPERATIONS.map(registryOperationOf)]
+        .sort((left, right) => (left.operationId < right.operationId ? -1 : left.operationId > right.operationId ? 1 : 0)),
+    ),
+    approvals: Object.freeze([...baseEntry.approvals.map((approval) => ({ ...approval })), SESSION_SCHEDULE_REGISTRY_APPROVAL]),
+  })
+  const registrySealed = sealCapabilityRegistrySnapshot({
+    schemaVersion: base.registrySnapshot.schemaVersion,
+    canonicalizationVersion: base.registrySnapshot.canonicalizationVersion,
+    createdAt: SESSION_SCHEDULE_DECIDED_AT,
+    entries: [extendedEntry],
+    supersedesSnapshotId: base.registrySnapshot.snapshotId,
+  })
+  if (!registrySealed.ok) throw new TypeError(`registry re-seal refused: ${registrySealed.code}: ${registrySealed.reason}`)
+  const registry = registrySealed.value
+  const capability = capabilityFaceOf(extendedEntry)
+
+  // 2) The descriptor with the freshly derived capability face (same construction as the
+  //    controls generation): the rules must pair the digest the NEXT boot will observe.
+  const { runtimeDescriptorDigest: _oldDigest, ...descriptorBody } = descriptor
+  const nextBody = { ...descriptorBody, capabilities: [capability] }
+  const descriptorWithFace: RuntimeDescriptorV2 = {
+    ...nextBody,
+    runtimeDescriptorDigest: computeRuntimeDescriptorDigestV2(nextBody),
+  }
+
+  // 3) Every shipped requirement entry is rebuilt verbatim except the capability face: the
+  //    actionRequirements / permission lists / owner decisions / matrix rule texts all stay
+  //    byte-identical — only the descriptor pairing (hence the sealed digests) moves.
+  const baseMatrix: CompatibilityMatrixV2 = JSON.parse(base.matrixBundle.artifacts[0]!.canonicalMatrix) as CompatibilityMatrixV2
+  const rebuilt = base.requirementSnapshot.entries.map((entry) => {
+    const ruleId = `rule:${entry.requirementId.slice('requirement:'.length)}-v1`
+    const baseRule = baseMatrix.rules.find((rule) => rule.ruleId === ruleId)
+    if (baseRule === undefined) {
+      throw new TypeError(`the base matrix carries no ${ruleId} for ${entry.requirementId}`)
+    }
+    const candidate = buildTargetRequirementCandidate({
+      createdAt: entry.ownerDecision.decidedAt,
+      requirement: {
+        requirementId: entry.requirementId,
+        requirementVersion: entry.requirementVersion,
+        effectiveAt: entry.effectiveAt,
+        ...(entry.expiresAt === undefined ? {} : { expiresAt: entry.expiresAt }),
+        actionRequirements: entry.actionRequirements.map((action) => ({ ...action })),
+        permissionRequirements: entry.permissionRequirements.map((item) => ({ ...item })),
+        dataBoundaryRequirements: entry.dataBoundaryRequirements.map((item) => ({ ...item })),
+      },
+      descriptor: descriptorWithFace,
+      proposedRule: proposeRule({
+        ruleId: baseRule.ruleId,
+        outcome: baseRule.outcome,
+        reasonCode: baseRule.reasonCode,
+        reason: baseRule.reason,
+      }),
+    })
+    const sealed = sealCandidateTargetRequirement(candidate, {
+      decisionId: entry.ownerDecision.decisionId,
+      ownerId: entry.ownerDecision.ownerId,
+      decidedAt: entry.ownerDecision.decidedAt,
+      reason: entry.ownerDecision.reason,
+    })
+    if (!sealed.ok) throw new TypeError(`${entry.requirementId} re-seal refused: ${sealed.code}: ${sealed.reason}`)
+    return { ruleId, candidate, sealed: sealed.value }
+  })
+
+  // 4) The requirement snapshot v3 (supersedes the controls generation). Entry bodies are
+  //    digest-less on the way in — the kernel re-derives each requirementDigest while sealing.
+  const stripDigest = <T extends { readonly requirementDigest: string }>(entry: T): Omit<T, 'requirementDigest'> => {
+    const { requirementDigest: _digest, ...body } = entry
+    return body
+  }
+  const snapshotSealed = sealCompatibilityTargetRequirementSnapshot({
+    schemaVersion: base.requirementSnapshot.schemaVersion,
+    canonicalizationVersion: base.requirementSnapshot.canonicalizationVersion,
+    createdAt: SESSION_SCHEDULE_DECIDED_AT,
+    publicationDecision: SESSION_SCHEDULE_PUBLICATION_DECISION,
+    entries: rebuilt.map((entry) => stripDigest(entry.sealed)),
+    supersedesSnapshotId: base.requirementSnapshot.snapshotId,
+  })
+  if (!snapshotSealed.ok) throw new TypeError(`requirement snapshot re-seal refused: ${snapshotSealed.code}: ${snapshotSealed.reason}`)
+
+  // 5) The matrix v3: same rules in the same order, re-paired onto the new semantic digests.
+  const nextMatrix: CompatibilityMatrixV2 = {
+    ...baseMatrix,
+    rules: baseMatrix.rules.map((rule) => {
+      const entry = rebuilt.find((candidate) => candidate.ruleId === rule.ruleId)
+      if (entry === undefined) throw new TypeError(`no rebuilt candidate for ${rule.ruleId}`)
+      return {
+        ruleId: rule.ruleId,
+        targetSemanticDigest: entry.candidate.targetSemantic.targetSemanticDigest,
+        runtimeDescriptorDigest: entry.candidate.proposedMatrixRule.runtimeDescriptorDigest,
+        outcome: entry.candidate.proposedMatrixRule.outcome,
+        reasonCode: entry.candidate.proposedMatrixRule.reasonCode,
+        reason: entry.candidate.proposedMatrixRule.reason,
+      }
+    }),
+  }
+  const canonicalMatrix = canonicalizeCompatibilityMatrixV2(nextMatrix)
+  const bundleSealed = sealCompatibilityMatrixBundleV2({
+    schemaVersion: base.matrixBundle.schemaVersion,
+    canonicalizationVersion: base.matrixBundle.canonicalizationVersion,
+    providerProvenanceDigest: base.matrixBundle.providerProvenanceDigest,
+    artifacts: [{ matrixId: computeCompatibilityMatrixIdV2(canonicalMatrix), canonicalMatrix }],
+  })
+  if (!bundleSealed.ok) throw new TypeError(`matrix bundle re-seal refused: ${bundleSealed.code}: ${bundleSealed.reason}`)
+
+  return {
+    registry,
+    requirement: snapshotSealed.value,
+    matrixBundle: bundleSealed.value,
+    capability,
   }
 }

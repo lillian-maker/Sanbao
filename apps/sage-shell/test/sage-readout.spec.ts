@@ -25,7 +25,7 @@ const availableInventory = {
     schemaVersion: 'sage.runtime-descriptor.v2',
     canonicalizationVersion: 'sage.canonical-json.v2',
     host: component('host:sage-shell-host', '5.0.0', 'a'.repeat(64)),
-    harness: component('harness:@deepseek-ai/dsh', '0.2.0-rc.2', 'b'.repeat(64)),
+    harness: component('harness:@deepseek-ai/dsh', '0.2.1-rc.5', 'b'.repeat(64)),
     provider: component('provider:deepseek', '1.0.0', 'e'.repeat(64)),
     model: component('model:deepseek-chat', '3.1', 'f'.repeat(64)),
     agent: component('agent:default', '1.0.0', '0'.repeat(64)),
@@ -122,7 +122,7 @@ describe('diagnostics: version identity from the pin-checked snapshot', () => {
     const diagnostics = classifyDiagnostics({
       snapshot: {
         kind: 'active',
-        harnessVersion: '0.2.0-rc.2',
+        harnessVersion: '0.2.1-rc.5',
         hostProtocolVersion: '5',
         activeGeneration: 'sage-dev',
         manifestSha256: 'f'.repeat(64),
@@ -133,7 +133,7 @@ describe('diagnostics: version identity from the pin-checked snapshot', () => {
       lastCommand: { code: 'policy-denied', correlation: 'c-9' },
     })
     expect(diagnostics).toEqual({
-      harnessVersion: '0.2.0-rc.2',
+      harnessVersion: '0.2.1-rc.5',
       protocolVersion: '5',
       profileGeneration: 'sage-dev',
       manifestSha256Short: 'ffffffffffff…',

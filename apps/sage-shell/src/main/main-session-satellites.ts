@@ -2,8 +2,14 @@
  *  Same wiring, same deps — the factory only relocates the assembly so `main()` stays
  *  under its pinned line budget. `commerceToolResultsByMatter` stays in `index.ts`
  *  because `sessionEdits.send` (declared earlier) closes over it. */
-import { randomUUID } from 'node:crypto'
+import { randomBytes, randomUUID } from 'node:crypto'
+import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+import { app } from 'electron'
+
+import { isRuntimeEffectiveObservation } from '../protocol.js'
 
 import { buildCommercePromptEnrichment } from './commerce-session-bridge.js'
 import type { createCommerceToolResultsStore } from './commerce-session-bridge.js'
@@ -22,6 +28,15 @@ import { createSearch } from './search.js'
 import type { SessionAttachmentInput, SessionChannel } from './session-channel.js'
 import { createSideChats } from './side-chats.js'
 import { createTerminal } from './terminal.js'
+import { createJobs } from './jobs.js'
+import { createSchedule, type ScheduleSelector } from './schedule.js'
+import { createMcpStore, type McpSaveRequest } from './mcp.js'
+import { createPluginCatalogReader } from './plugin-catalog.js'
+import { createPluginInstallStore } from './plugin-install.js'
+import { createGenerationMatrixOverlayMinter } from './generation-matrix-overlay.js'
+import { compareArtifactSetDigest, readRecordedArtifactSetDigest } from '../profile/artifact-set-recording.js'
+import { isExtensionsRuntimeState } from './app-service-verdicts.js'
+import type { ExtensionsRuntimeState, PluginInstallRouteRequest } from '../appservice/contracts.js'
 import type { SagePaths } from '../profile/paths.js'
 import type { createRuntimeInventoryReadiness } from './runtime-inventory-readiness.js'
 
@@ -113,6 +128,27 @@ export function createSessionSatellitesWiring(deps: SessionSatellitesDeps) {
     bindingsFile: join(paths.root, 'sessions', 'bindings.json'),
     now: () => new Date().toISOString(),
   })
+  const jobs = createJobs({
+    callBridge: (endpoint, payload) => host.bridgeCall(endpoint, payload),
+    bindingsFile: join(paths.root, 'sessions', 'bindings.json'),
+  })
+  const schedule = createSchedule({
+    callBridge: (endpoint, payload) => host.bridgeCall(endpoint, payload),
+    bindingsFile: join(paths.root, 'sessions', 'bindings.json'),
+    // T15: the Executor-binding write path — the same schedule-bindings document
+    // the domain Source polls, the matter's trusted default workspace, and the
+    // live preset roster for honest ref-validation.
+    executor: {
+      bindingsFile: join(paths.root, 'domain', 'schedule-bindings.json'),
+      stateFile: join(paths.root, 'domain', 'schedule-state.v1'),
+      workspaceRootOf: trustedDefaultWorkspaceRoot,
+      runtimeEffective: () => {
+        const observation = host.readRuntimeEffective()
+        return isRuntimeEffectiveObservation(observation) ? observation : undefined
+      },
+      randomKey: () => randomBytes(32),
+    },
+  })
   const feedback = createFeedback({
     filePath: join(paths.root, 'feedback', 'feedback.json'),
     now: () => new Date().toISOString(),
@@ -172,5 +208,97 @@ export function createSessionSatellitesWiring(deps: SessionSatellitesDeps) {
     sideChatReturn: (request: { readonly sideChatId: string, readonly text: string }) => sideChats.returnToMain(request),
     sideChatScope: sideChats.scopeOf,
   }
-  return { inputSelections, sendWithSelections, planMode, approvals, modelQueue, terminal, feedback, searchWiring, sideChatWiring }
+  // T6: the MCP layer — one saved server IS one plugin row in the instance-local patch file;
+  // the live mount state rides the `mcp/tools` bridge read of ctx.tools.
+  const mcpStore = createMcpStore({ sageRoot: paths.root, callBridge: (endpoint, payload) => host.bridgeCall(endpoint, payload) })
+  // T17 (ADR-0486): the generational install store — one owner for the busy flag, the
+  // install ledger, the mount row and the whole-generation transaction. The pair-drift
+  // read is informational: a successful install DOES move the artifact set, and the
+  // ADR-0326 republish is the remedy, not a blocker. `packaged`/`shellRoot` are computed
+  // here (same facts the materialize script uses) rather than threaded through index.ts.
+  const shellRoot = fileURLToPath(new URL('../..', import.meta.url))
+  const repoRoot = fileURLToPath(new URL('../../../..', import.meta.url))
+  // T19 (ADR-0490): every dev-lineage generation transaction mints its own compatibility
+  // overlay — the same shipped publications the admission path loads. Packaged lineage
+  // refuses installs before this port ever runs, so it stays unwired there.
+  const matrixOverlayMinter = createGenerationMatrixOverlayMinter({ now: () => new Date().toISOString() })
+  const pluginInstallStore = createPluginInstallStore({
+    paths,
+    packaged: app.isPackaged,
+    seedDir: join(shellRoot, 'seed'),
+    shellRoot,
+    now: () => new Date().toISOString(),
+    mintCompatibilityOverlay: async (request) => {
+      const mint = await matrixOverlayMinter(request)
+      if (mint.kind === 'skipped') {
+        process.stderr.write(`sage shell: generation matrix overlay skipped (${mint.code}${mint.detail === undefined ? '' : `: ${mint.detail}`})\n`)
+        return []
+      }
+      process.stderr.write(`sage shell: generation matrix overlay minted (matrix ${mint.matrixId})\n`)
+      return mint.files
+    },
+    pairDriftOf: (artifactSetDigest) => {
+      const recorded = readRecordedArtifactSetDigest((relPath) => {
+        try {
+          return readFileSync(join(repoRoot, relPath), 'utf8')
+        } catch {
+          return null
+        }
+      })
+      return recorded === undefined ? undefined : compareArtifactSetDigest(artifactSetDigest, recorded) !== null
+    },
+  })
+  // T3/T4/T6 service ports — jobs/schedule are owner-fenced bridge reads + bounded writes,
+  // pluginCatalog/mcp are the local-store catalog and the local-patch server ledger.
+  const capabilityWiring = {
+    jobs: () => jobs.status({ matterRef: scopedMatterRef() }),
+    jobRead: (request: { readonly jobId: string, readonly offset?: number }) => jobs.read({ matterRef: scopedMatterRef(), ...request }),
+    scheduleCatalog: () => schedule.catalog(),
+    scheduleCreate: (request: Record<string, unknown>, admittedMatterRef?: string) => {
+      const matterRef = admittedMatterRef ?? (typeof request.matterRef === 'string' ? request.matterRef : '')
+      // T15: `executorRef` is the Executor declaration, never a timing selector —
+      // it must not leak into the upstream `schedule/create` payload.
+      const { matterRef: _ref, action: _action, title, prompt, executorRef, ...selector } = request
+      return schedule.create({
+        matterRef,
+        title: typeof title === 'string' ? title : '',
+        prompt: typeof prompt === 'string' ? prompt : '',
+        selector: selector as ScheduleSelector,
+        ...(typeof executorRef === 'string' && executorRef !== '' ? { executorRef } : {}),
+      })
+    },
+    scheduleDelete: (request: { readonly matterRef: string, readonly sessionId: string, readonly id: string }) => schedule.remove({ sessionId: request.sessionId, id: request.id }),
+    pluginCatalog: createPluginCatalogReader(),
+    // T16 (ADR-0477): the host pluginManager inventory fold — the only runtime evidence the
+    // preinstalled market cards may cite. A bridge refusal or an unreadable fold degrades to
+    // a named unavailable; nothing here claims installation.
+    pluginInventory: async (): Promise<ExtensionsRuntimeState> => {
+      const answer = await host.bridgeCall('extensions/plugin-inventory', [{}])
+      if (answer === null || typeof answer !== 'object' || Array.isArray(answer)) {
+        return { state: 'unavailable', code: 'plugin-inventory-unavailable' }
+      }
+      const outcome = answer as { readonly ok?: unknown, readonly code?: unknown, readonly result?: unknown }
+      if (outcome.ok !== true) {
+        return {
+          state: 'unavailable',
+          code: typeof outcome.code === 'string' && outcome.code !== '' ? outcome.code : 'plugin-inventory-unavailable',
+        }
+      }
+      const result = outcome.result
+      const candidate = {
+        state: 'read' as const,
+        entries: result !== null && typeof result === 'object' && !Array.isArray(result)
+          ? (result as { readonly entries?: unknown }).entries : undefined,
+      }
+      return isExtensionsRuntimeState(candidate)
+        ? candidate
+        : { state: 'unavailable', code: 'plugin-inventory-unreadable' }
+    },
+    mcpCatalog: () => mcpStore.catalog(),
+    mcpSave: (request: McpSaveRequest) => mcpStore.save(request),
+    mcpDelete: (id: string) => mcpStore.remove(id),
+    pluginInstall: (request: PluginInstallRouteRequest) => pluginInstallStore.install(request),
+    pluginInstallStatus: () => pluginInstallStore.status(),
+  }
+  return { inputSelections, sendWithSelections, planMode, approvals, modelQueue, terminal, jobs, schedule, feedback, searchWiring, sideChatWiring, capabilityWiring }
 }

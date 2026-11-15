@@ -331,6 +331,47 @@ describe('default desktop session submission lifecycle', () => {
     await act(async () => { streamBody.close() })
   })
 
+  it('renders reasoning frames as a collapsed 思考过程 block, never as answer text (T7)', async () => {
+    const encoder = new TextEncoder()
+    let streamBody!: ReadableStreamDefaultController<Uint8Array>
+    const fetcher = vi.fn(async (url: string) => {
+      if (url === '/.sage/session/stream') {
+        return new Response(new ReadableStream<Uint8Array>({
+          start(controller) { streamBody = controller },
+        }), { headers: { 'content-type': 'text/event-stream' } })
+      }
+      return ack()
+    })
+    vi.stubGlobal('fetch', fetcher)
+    const payload = desktopSessionPayload()
+    const executing = classifyDesktopState({
+      ...payload,
+      sessionChannel: { ...payload.sessionChannel, execution: 'executing', lastTurnEnd: null },
+    })
+    const { container } = await mount(async () => executing)
+    const push = async (raw: string) => {
+      await act(async () => { streamBody.enqueue(encoder.encode(raw)) })
+    }
+
+    // Reasoning frames accumulate per block index and stay out of the answer body.
+    await push('data: {"reasoning":"先分析","block":0}\n\n')
+    await push('data: {"reasoning":"清楚","block":0}\n\n')
+    const live = container.querySelector('.streaming-message')
+    expect(live?.querySelector('.reasoning-toggle')?.textContent).toContain('思考过程')
+    expect(live?.querySelector('.reasoning-toggle')?.textContent).toContain('先分析')
+    expect(live?.querySelector('.reply-body')).toBeNull()
+    // A reasoning frame never leaks into the answer, and a malformed reasoning frame is skipped.
+    await push('data: {"reasoning":42}\n\n')
+    expect(live?.querySelectorAll('.reasoning-block')).toHaveLength(1)
+    await push('data: {"text":"正文"}\n\n')
+    expect(live?.querySelector('.reply-body')?.textContent).toContain('正文')
+    expect(live?.querySelector('.reply-body')?.textContent).not.toContain('先分析')
+    // The whole live region clears at the turn end — reasoning included.
+    await act(async () => { streamBody.close() })
+    expect(container.querySelector('.streaming-message')).toBeNull()
+    expect(container.querySelector('.reasoning-block')).toBeNull()
+  })
+
   it('renders the artifact rail, posts the chosen action, and re-reads (ADR-0300)', async () => {
     const fetcher = vi.fn(async () => Response.json({ state: 'opened', preview: { state: 'ready', artifactId: 'artifact:one', name: '清单.html', kind: 'html', version: 'v1', expanded: false, window: false } }))
     vi.stubGlobal('fetch', fetcher)
@@ -1019,7 +1060,7 @@ describe('default desktop session submission lifecycle', () => {
     })
     const { container } = await mount(async () => withCards)
     // The card labels state the honest fact and promise nothing unwired.
-    expect(container.textContent).toContain('原格式预览尚未接通')
+    expect(container.textContent).not.toContain('原格式预览尚未接通')
     expect(container.textContent).toContain('不支持预览')
     expect(container.textContent).not.toContain('系统应用')
     // The failed block speaks in a sentence; the raw code never reaches the user.

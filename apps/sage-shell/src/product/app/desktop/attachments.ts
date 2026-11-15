@@ -88,6 +88,7 @@ const PATHS = {
   upload: '/.sage/attachments/upload',
   cancel: '/.sage/attachments/cancel',
   adopt: '/.sage/attachments/adopt',
+  thumbnail: '/.sage/attachments/thumbnail',
 } as const
 
 const INVALID_REQUEST = 'invalid-attachment-request'
@@ -524,4 +525,84 @@ export async function adoptDesktopAttachmentBlob(
   // here means every response was 'chunked' with final never sent — a protocol desync.
   await abortAdoptQuietly(adoptId)
   return { kind: 'unknown' }
+}
+
+/* ------------------------------------------------------------------ *
+ * 资料 rail thumbnail: `GET /.sage/attachments/thumbnail?itemId=…`.
+ *
+ * A device-local read through the local-system admission (route-skeleton.ts:992-1001,
+ * local-system-runners.ts `createAttachmentThumbnailRunner`): main re-verifies the sealed
+ * sha256 and sniffs the image type from magic bytes, so this client never infers a MIME from
+ * the display name and never sees the machine path. `data` is canonical base64 of the sealed
+ * bytes — it becomes a `data:` URL verbatim.
+ *
+ * Honest ends: `refused` carries the store's own named verdict (`attachment-not-image`,
+ * `attachment-source-changed`, `attachment-too-large`, `attachment-unreadable`,
+ * `attachment-unknown`) — the item exists but has no serveable preview. `unavailable` is the
+ * admission's retryable denial (`attachment-thumbnail-unavailable`): main could not vouch the
+ * read at all. `unknown` covers malformed bodies and transport failure; the caller renders it
+ * as "no preview", never as an empty or failed image.
+ * ------------------------------------------------------------------ */
+
+/** The route's own itemId bound (route-skeleton.ts:997). */
+const MAX_THUMBNAIL_ITEM_ID_LENGTH = 160
+
+/** One sealed image thumbnail as main serves it (`contracts.ts` `AttachmentThumbnailItem`). */
+export interface DesktopAttachmentThumbnailItem {
+  readonly itemId: string
+  readonly name: string
+  readonly mime: string
+  readonly data: string
+}
+
+export type DesktopAttachmentThumbnailOutcome =
+  | { readonly kind: 'read', readonly item: DesktopAttachmentThumbnailItem }
+  | { readonly kind: 'unavailable' }
+  | { readonly kind: 'refused', readonly code: string }
+  | { readonly kind: 'unknown' }
+
+/** The admission's typed denial arrives with no `state` field, like the identity gate. */
+function localSystemRefusal(value: Record<string, unknown>): string | null {
+  return value.stage === 'local-system' && nonEmpty(value.code) ? value.code : null
+}
+
+export function classifyAttachmentThumbnailOutcome(input: unknown): DesktopAttachmentThumbnailOutcome {
+  if (!isRecord(input)) return { kind: 'unknown' }
+  const identity = identityRefusal(input)
+  if (identity !== null) return { kind: 'refused', code: identity }
+  if (localSystemRefusal(input) !== null) return { kind: 'unavailable' }
+  if (input.state === 'refused') {
+    return { kind: 'refused', code: nonEmpty(input.code) ? input.code : 'attachment-thumbnail-result-unrecognised' }
+  }
+  if (input.state !== 'read' || !isRecord(input.item)) return { kind: 'unknown' }
+  const item = input.item
+  if (!nonEmpty(item.itemId) || typeof item.name !== 'string'
+    || typeof item.mime !== 'string' || !item.mime.startsWith('image/')
+    || !nonEmpty(item.data)) {
+    return { kind: 'unknown' }
+  }
+  return { kind: 'read', item: { itemId: item.itemId, name: item.name, mime: item.mime, data: item.data } }
+}
+
+/** Fetch one run-local item's sealed image thumbnail. Non-2xx transports refuse; a malformed
+ *  body is `unknown` — never an empty preview drawn as a read. */
+export async function fetchDesktopAttachmentThumbnail(
+  itemId: string,
+): Promise<DesktopAttachmentThumbnailOutcome> {
+  if (!nonEmpty(itemId) || itemId.length > MAX_THUMBNAIL_ITEM_ID_LENGTH) {
+    return { kind: 'refused', code: INVALID_REQUEST }
+  }
+  try {
+    const response = await fetch(`${PATHS.thumbnail}?itemId=${encodeURIComponent(itemId)}`, {
+      method: 'GET',
+      cache: 'no-store',
+      signal: AbortSignal.timeout(SAGE_REQUEST_TIMEOUT_MS),
+    })
+    const transportRefusal = TRANSPORT_REFUSALS[response.status]
+    if (transportRefusal !== undefined) return { kind: 'refused', code: transportRefusal }
+    if (!response.ok) return { kind: 'unknown' }
+    return classifyAttachmentThumbnailOutcome(await response.json())
+  } catch {
+    return { kind: 'unknown' }
+  }
 }

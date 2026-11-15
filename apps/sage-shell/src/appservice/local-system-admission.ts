@@ -24,7 +24,7 @@ export interface LocalSystemReadPorts {
   >
 }
 
-export type LocalSystemUnavailableCode = 'bootstrap-unavailable' | 'device-preferences-unavailable' | 'settings-unavailable' | 'extensions-store-unavailable' | 'knowledge-store-unavailable' | 'collaboration-store-unavailable' | 'acceptance-store-unavailable' | 'notification-store-unavailable' | 'automation-store-unavailable' | 'diagnostics-unavailable' | 'artifact-versions-unavailable' | 'expert-directory-store-unavailable' | 'memory-store-unavailable' | 'review-store-unavailable' | 'knowledge-graph-unavailable' | 'inbox-channels-unavailable' | 'inbox-messages-unavailable' | 'billing-unavailable' | 'approval-grants-unavailable' | 'workspace-rules-unavailable'
+export type LocalSystemUnavailableCode = 'bootstrap-unavailable' | 'device-preferences-unavailable' | 'settings-unavailable' | 'extensions-store-unavailable' | 'knowledge-store-unavailable' | 'collaboration-store-unavailable' | 'acceptance-store-unavailable' | 'notification-store-unavailable' | 'automation-store-unavailable' | 'domain-store-unavailable' | 'diagnostics-unavailable' | 'artifact-versions-unavailable' | 'expert-directory-store-unavailable' | 'memory-store-unavailable' | 'review-store-unavailable' | 'knowledge-graph-unavailable' | 'inbox-channels-unavailable' | 'inbox-messages-unavailable' | 'billing-unavailable' | 'approval-grants-unavailable' | 'workspace-rules-unavailable' | 'plugin-catalog-unavailable' | 'plugin-install-unavailable' | 'mcp-store-unavailable' | 'attachment-thumbnail-unavailable'
 
 export type LocalSystemReadResult<T> =
   | { readonly state: 'read', readonly correlation: string, readonly value: T }

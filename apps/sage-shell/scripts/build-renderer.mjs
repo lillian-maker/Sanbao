@@ -32,7 +32,12 @@ async function bundleRenderer(entry, output, exportName, assets, fontAssets) {
   if (result.outputFiles.length !== 1) {
     throw new Error(`build-renderer expected exactly one output file, got ${result.outputFiles.length}`)
   }
-  const js = result.outputFiles[0].text
+  // The bundle is inlined into a <script> element, where a literal `<!--` opens the HTML
+  // script-data-escaped state and a later `</script>` could then terminate the bundle early.
+  // Legitimate dependency strings (highlight.js xml/csharp grammars) ship `<!--` inside string
+  // and regex literals, so escape the leading `<` as \x3c — byte-identical at runtime in every
+  // position `<!--` can legally occupy — then assert the shipped bytes stay clean.
+  const js = result.outputFiles[0].text.replaceAll('<!--', '\\x3c!--')
   if (/<\/script/iu.test(js)) throw new Error('build-renderer output contains a </script terminator')
   if (js.includes('<!--')) throw new Error('build-renderer output contains an HTML comment opener')
 

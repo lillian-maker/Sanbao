@@ -229,7 +229,7 @@ function hasFaces(row: PmapComponentEvidence, faces: readonly PmapFace[]): boole
   })
 }
 
-function pmapRowsComplete(rows: readonly PmapComponentEvidence[]): boolean {
+export function pmapRowsComplete(rows: readonly PmapComponentEvidence[]): boolean {
   if (rows.some((row) => row.state !== 'observed')) return false
   for (const component of ['provider', 'model', 'agent'] as const) {
     const row = singleRow(rows, component)
@@ -256,7 +256,7 @@ function splitPresetIdentity(identity: string): { readonly id: string; readonly 
   return { id: rest.slice(0, separator), trust: rest.slice(separator + 1) }
 }
 
-interface PresetMember {
+export interface PresetMember {
   readonly id: string
   readonly trust: string
   readonly artifactHex: string
@@ -264,7 +264,7 @@ interface PresetMember {
 }
 
 /** Canonical roster aggregation: sorted by id so PMAP root order cannot leak into the digest. */
-function presetMembers(rows: readonly PmapComponentEvidence[]): readonly PresetMember[] {
+export function presetMembers(rows: readonly PmapComponentEvidence[]): readonly PresetMember[] {
   const members: PresetMember[] = []
   for (const row of rows) {
     if (row.component !== 'preset') continue

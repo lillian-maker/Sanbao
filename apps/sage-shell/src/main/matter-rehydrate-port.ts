@@ -137,24 +137,38 @@ export function createMatterRehydratePort(options: MatterRehydratePortOptions): 
       return { matter: loaded.matter, current: currentRevisionId === request.revisionId }
     },
     resolveCurrent: (matterId) => {
+      const probe = process.env.SAGE_DISPATCH_PROBE === '1'
+        ? (detail: Readonly<Record<string, unknown>>) => console.error('REHYDRATE-PROBE', JSON.stringify(detail))
+        : undefined
       const database = opened()
-      if (database === undefined) return undefined
+      if (database === undefined) {
+        probe?.({ branch: 'open-failed', openFailure })
+        return undefined
+      }
       let loaded
       try {
         loaded = database.load(matterId)
       } catch (error) {
         openFailure = rehydrateStoreFailureOf(error) ?? openFailure
         openDenied = publicMatterStoreFailure(error) ?? openDenied
+        probe?.({ branch: 'load-threw', openFailure, error: error instanceof Error ? error.message : String(error) })
         return undefined
       }
-      if (loaded.kind === 'not-found') return { denied: 'not-found' }
-      if (loaded.kind === 'blocked') return undefined
+      if (loaded.kind === 'not-found') {
+        probe?.({ branch: 'load-not-found', matterId })
+        return { denied: 'not-found' }
+      }
+      if (loaded.kind === 'blocked') {
+        probe?.({ branch: 'load-blocked', reason: loaded.reason })
+        return undefined
+      }
       try {
         const currentRevisionId = projectBusinessMatter(loaded.matter).currentRevisionId
         return typeof currentRevisionId === 'string' && currentRevisionId !== ''
           ? { currentRevisionId }
           : undefined
-      } catch {
+      } catch (error) {
+        probe?.({ branch: 'project-threw', error: error instanceof Error ? error.message : String(error) })
         return undefined
       }
     },

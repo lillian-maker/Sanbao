@@ -1,6 +1,13 @@
 /** Wave 139 (ADR-0429 D68): Component Class Coverage & Impeccable Overhaul Styles. */
 export const SAGE_DESKTOP_OVERHAUL_CSS: string = `
 .sage-desktop .md-link { text-decoration: underline; text-underline-offset: 2px; }
+.sage-desktop .md-cites { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 10px; }
+.sage-desktop .md-cite-chip { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; padding: 2px 9px; border: 1px solid var(--sage-border-tertiary); border-radius: 999px; font-size: 11px; line-height: 18px; color: var(--sage-muted); background: var(--sage-raised); cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sage-desktop .md-cite-chip:hover { color: var(--sage-brand); border-color: var(--sage-brand); }
+.sage-desktop .composer-goal-chip { border-color: var(--sage-brand); }
+.sage-desktop .session-command-result { margin: 10px 0; padding: 10px 14px; border: 1px solid var(--sage-border-tertiary); border-radius: 10px; background: var(--sage-raised); }
+.sage-desktop .session-command-result > strong { display: block; margin-bottom: 4px; font-size: 12px; color: var(--sage-muted); }
+.sage-desktop .session-command-result-failed > strong { color: var(--sage-warning); }
 .sage-desktop .home-top-actions { display: inline-flex; align-items: center; gap: 10px; }
 .sage-desktop .reply-actions { display: inline-flex; align-items: center; gap: 8px; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--sage-divider-hairline); }
 .sage-desktop .reply-more-wrap { position: relative; display: inline-flex; }
@@ -47,6 +54,20 @@ export const SAGE_DESKTOP_OVERHAUL_CSS: string = `
 .sage-desktop .market-search-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 36px 20px; border: 1px dashed var(--sage-border); border-radius: var(--sage-radius); background: var(--sage-surface); text-align: center; }
 .sage-desktop .market-search-empty h2 { margin: 0; font-size: 16px; font-weight: 600; color: var(--sage-ink); }
 .sage-desktop .market-plugin-command { display: flex; flex-direction: column; gap: 2px; padding: 6px 0; }
+.sage-desktop .market-card-head { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.sage-desktop .market-badge { padding: 2px 8px; border: 1px solid var(--sage-border); border-radius: 999px; font-size: 11px; line-height: 1.4; color: var(--sage-muted); }
+.sage-desktop .market-badge[data-badge="tier"] { border-color: var(--sage-brand-border); color: var(--sage-brand); }
+.sage-desktop .market-badge[data-badge="trust"] { border-color: var(--sage-success); color: var(--sage-success); }
+.sage-desktop .market-card-facts { display: flex; flex-direction: column; gap: 4px; margin: 0; width: 100%; }
+.sage-desktop .market-card-facts > div { display: flex; gap: 8px; font-size: 12px; }
+.sage-desktop .market-card-facts dt { flex: 0 0 auto; color: var(--sage-faint); }
+.sage-desktop .market-card-facts dt::after { content: '：'; }
+.sage-desktop .market-card-facts dd { margin: 0; color: var(--sage-muted); overflow-wrap: anywhere; }
+.sage-desktop .market-card-facts dd[data-peer-status="ok"] { color: var(--sage-success); }
+.sage-desktop .market-card-facts dd[data-peer-status="bad"] { color: var(--sage-danger); }
+.sage-desktop .market-card-facts dd[data-peer-status="unknown"] { color: var(--sage-warning); }
+.sage-desktop .market-card-install { display: flex; flex-direction: column; gap: 4px; width: 100%; padding: 8px 10px; border: 1px dashed var(--sage-border-tertiary); border-radius: var(--sage-radius); }
+.sage-desktop .market-card-install code { font-size: 12px; overflow-wrap: anywhere; }
 .sage-desktop .context-files-use { display: flex; flex-direction: column; gap: 4px; padding: 6px 8px; border-top: 1px solid var(--sage-divider-hairline); margin-top: 4px; }
 .sage-desktop .matter-roster { display: flex; flex-direction: column; gap: 10px; }
 
@@ -550,6 +571,29 @@ export const SAGE_DESKTOP_OVERHAUL_CSS: string = `
   padding: 10px 12px;
   overflow-x: auto;
 }
+/* T7: hljs token colors over the shared code surface (registered grammar set in markdown.tsx). The
+   palette reuses product tokens so it follows theme and dark mode with the rest of the app. */
+.sage-desktop .md-code-block .hljs { color: var(--sage-ink); }
+.sage-desktop .md-code-block .hljs-comment, .sage-desktop .md-code-block .hljs-quote { color: var(--sage-faint); font-style: italic; }
+.sage-desktop .md-code-block .hljs-keyword, .sage-desktop .md-code-block .hljs-selector-tag, .sage-desktop .md-code-block .hljs-type { color: var(--sage-brand); }
+.sage-desktop .md-code-block .hljs-string, .sage-desktop .md-code-block .hljs-regexp, .sage-desktop .md-code-block .hljs-addition { color: var(--sage-success); }
+.sage-desktop .md-code-block .hljs-number, .sage-desktop .md-code-block .hljs-literal,
+.sage-desktop .md-code-block .hljs-built_in, .sage-desktop .md-code-block .hljs-attr,
+.sage-desktop .md-code-block .hljs-variable, .sage-desktop .md-code-block .hljs-template-variable { color: var(--sage-warning); }
+.sage-desktop .md-code-block .hljs-title, .sage-desktop .md-code-block .hljs-section, .sage-desktop .md-code-block .hljs-name { color: var(--sage-action); }
+.sage-desktop .md-code-block .hljs-deletion, .sage-desktop .md-code-block .hljs-meta { color: var(--sage-danger); }
+/* T7: collapsible 思考过程 blocks — a muted disclosure over the streaming assistant row. */
+.sage-desktop .reasoning-block { margin: 4px 0 8px; border: 1px solid var(--sage-divider-hairline); border-radius: 8px; background: var(--sage-raised); }
+.sage-desktop .reasoning-toggle { display: flex; align-items: center; gap: 8px; width: 100%; padding: 6px 10px; border: 0; background: transparent; color: var(--sage-muted); font-size: 12px; text-align: left; cursor: pointer; }
+.sage-desktop .reasoning-toggle .reasoning-label { font-weight: 600; color: var(--sage-ink); flex-shrink: 0; }
+.sage-desktop .reasoning-toggle .reasoning-summary { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--sage-faint); }
+.sage-desktop .reasoning-block[data-running] .reasoning-summary { color: var(--sage-muted); }
+.sage-desktop .reasoning-toggle .reasoning-chevron { flex-shrink: 0; color: var(--sage-faint); }
+.sage-desktop .reasoning-body { padding: 0 10px 8px 28px; color: var(--sage-muted); font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.sage-desktop .user-message-version-nav { display: inline-flex; align-items: center; gap: 6px; margin: 2px 0 0 8px; }
+.sage-desktop .user-message-version-nav .text-button { padding: 0 4px; line-height: 1.2; }
+.sage-desktop .attachment-thumb { width: 40px; height: 40px; flex-shrink: 0; object-fit: cover; border-radius: 6px; border: 1px solid var(--sage-border-tertiary); background: var(--sage-raised); }
+.sage-desktop .attachment-thumb-note { flex-shrink: 0; font-size: 11px; color: var(--sage-muted); }
 .sage-desktop .tool-result-table th {
   white-space: nowrap;
 }

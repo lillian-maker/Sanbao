@@ -8,7 +8,8 @@ import type { ArtifactRecord } from '../src/main/artifacts.js'
  *
  * What these tests bind: the container exists only because of an explicit open; an open reads the
  * card's exact version and nothing else; a late result never overrides a newer selection and never
- * reopens a closed preview; close reclaims the container; Office is a card, not a preview.
+ * reopens a closed preview; close reclaims the container; Office previews through officeToPdf,
+ * binary stays a card, not a preview.
  */
 
 function deferred<T>(): { readonly promise: Promise<T>, readonly resolve: (value: T) => void } {
@@ -25,7 +26,7 @@ interface Harness {
   readonly calls: Array<{ readonly endpoint: string, readonly payload: readonly unknown[] }>
 }
 
-function harness(options: { readonly stat?: (path: string) => Promise<unknown>, readonly read?: (kind: 'read' | 'readAll', payload: readonly unknown[]) => Promise<unknown>, readonly codelessCreate?: boolean } = {}): Harness {
+function harness(options: { readonly stat?: (path: string) => Promise<unknown>, readonly read?: (kind: 'read' | 'readAll', payload: readonly unknown[]) => Promise<unknown>, readonly office?: () => Promise<unknown>, readonly codelessCreate?: boolean } = {}): Harness {
   const loads: PreviewLoad[] = []
   let created = 0
   let destroyed = 0
@@ -43,6 +44,9 @@ function harness(options: { readonly stat?: (path: string) => Promise<unknown>, 
       }
       if (endpoint === 'workspaceFiles/readAll') {
         return options.read !== undefined ? options.read('readAll', payload) : { ok: true, result: { absolutePath: path, version: 'v1', offset: 0, data: Buffer.from('bytes').toString('base64'), eof: true, bytes: 5 } }
+      }
+      if (endpoint === 'officeToPdf/render') {
+        return options.office !== undefined ? options.office() : { ok: true, result: { absolutePath: path, version: 'v1', data: Buffer.from('pdf').toString('base64'), bytes: 3, missingFonts: ['Arial'] } }
       }
       return { ok: false, code: 'bridge-endpoint-unsupported' }
     },
@@ -95,14 +99,14 @@ describe('the container exists only because of an open (US-032/033)', () => {
     expect(h.created()).toBe(2)
   })
 
-  it('refuses Office and binary kinds without ever creating a container (US-040)', async () => {
+  it('previews Office through officeToPdf/render with its missing-font report; binary still refuses (ADR-0476)', async () => {
     const h = harness()
-    await expect(h.preview.open(record({ kind: 'office', name: 'report.docx' })))
-      .resolves.toEqual({ state: 'refused', code: 'artifact-format-deferred' })
+    await expect(h.preview.open(record({ kind: 'office', name: 'report.docx', path: '/work/report.docx' })))
+      .resolves.toMatchObject({ state: 'opened', preview: { state: 'ready', missingFonts: ['Arial'] } })
+    expect(h.loads[0]).toMatchObject({ kind: 'pdf' })
+    expect(h.calls.some((call) => call.endpoint === 'officeToPdf/render')).toBe(true)
     await expect(h.preview.open(record({ kind: 'binary', name: 'archive.zip' })))
       .resolves.toEqual({ state: 'refused', code: 'artifact-format-unsupported' })
-    expect(h.created()).toBe(0)
-    expect(h.preview.state()).toEqual({ state: 'closed' })
   })
 })
 

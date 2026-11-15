@@ -6,7 +6,7 @@
  * zero, readable declarations read as items, and every unrecognized shape fails closed under
  * its own named code — never as a guessed empty.
  */
-import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -15,6 +15,8 @@ import { createUnavailableFirstService } from '../src/appservice/composition.js'
 import { handleSageServiceRequest } from '../src/appservice/route-skeleton.js'
 import { createSageAppServiceProviders } from '../src/main/app-service.js'
 import { readExtensionsUserLayer, writeExtensionsCategoryLayer } from '../src/main/extensions.js'
+import { createPluginCatalogReader } from '../src/main/plugin-catalog.js'
+import { createPluginInstallStore } from '../src/main/plugin-install.js'
 
 const caller = { correlation: 'extensions:one' } as const
 
@@ -95,6 +97,66 @@ describe('GET /.sage/extensions — admission and method discipline', () => {
       stage: 'local-system',
       retryable: true,
     })
+  })
+})
+
+describe('the runtime inventory fold rides the read DTO as its own fact', () => {
+  it('projects the host pluginManager rows when the port is wired', async () => {
+    const root = await freshRoot()
+    const service = createSageAppServiceProviders({
+      viewState: { status: 'ready', message: 'private-runtime-message', retryable: false },
+      vault: {
+        status: () => 'signed-out',
+        snapshot: () => ({ status: 'signed-out' as const, displayName: null }),
+        identitySession: () => null,
+        signOut: () => undefined,
+      } as never,
+      adapter: { startLogin: async () => ({ ok: false as const, code: 'probe' }) } as never,
+      callerBinding: caller,
+      framePolicySnapshot: () => ({ ready: true, contaminated: false, generation: 7 }) as never,
+      extensions: () => readExtensionsUserLayer({ root } as never),
+      pluginInventory: async () => ({
+        state: 'read' as const,
+        entries: [
+          { entryId: 'loader:dsh-plugin-seller-protocol', moduleName: 'dsh-plugin-seller-protocol', enabled: true, fiberPhase: 'ready', patchId: null, readOnlyReason: null },
+        ],
+      }),
+    })
+    const response = await call(service)
+    expect(response.status).toBe(200)
+    const body = await response.json() as { state?: string, runtime?: unknown }
+    expect(body.state).toBe('read')
+    expect(body.runtime).toEqual({
+      state: 'read',
+      entries: [
+        { entryId: 'loader:dsh-plugin-seller-protocol', moduleName: 'dsh-plugin-seller-protocol', enabled: true, fiberPhase: 'ready', patchId: null, readOnlyReason: null },
+      ],
+    })
+  })
+
+  it('answers a named unavailable fold, never a false read, when the port is absent or refuses', async () => {
+    const body1 = await (await call(assembleExtensionsProviders(await freshRoot()))).json() as { state?: string, runtime?: { state: string, code: string } }
+    expect(body1.state).toBe('read')
+    expect(body1.runtime).toEqual({ state: 'unavailable', code: 'plugin-inventory-unavailable' })
+
+    const root = await freshRoot()
+    const refusing = createSageAppServiceProviders({
+      viewState: { status: 'ready', message: 'private-runtime-message', retryable: false },
+      vault: {
+        status: () => 'signed-out',
+        snapshot: () => ({ status: 'signed-out' as const, displayName: null }),
+        identitySession: () => null,
+        signOut: () => undefined,
+      } as never,
+      adapter: { startLogin: async () => ({ ok: false as const, code: 'probe' }) } as never,
+      callerBinding: caller,
+      framePolicySnapshot: () => ({ ready: true, contaminated: false, generation: 7 }) as never,
+      extensions: () => readExtensionsUserLayer({ root } as never),
+      pluginInventory: async () => ({ state: 'unavailable' as const, code: 'bridge-provider-unavailable' }),
+    })
+    const body2 = await (await call(refusing)).json() as { state?: string, runtime?: { state: string, code: string } }
+    expect(body2.state).toBe('read')
+    expect(body2.runtime).toEqual({ state: 'unavailable', code: 'bridge-provider-unavailable' })
   })
 })
 
@@ -181,5 +243,259 @@ describe('the plugins home reads (empty is a fact) and every other home is named
       state: 'read',
       items: [{ id: 'agt-015', displayName: '采购比价专家', version: '2.0.0', origin: 'user' }],
     })
+  })
+})
+
+/** T16 (ADR-0477): `/.sage/extensions/catalog` — the proxied community catalog read.
+ *  The route validates the query, the main-owned reader trims the remote index and grades
+ *  each row's engines.dsh against the pinned peer; upstream failure stays a named
+ *  unavailable, never an empty directory. */
+describe('GET /.sage/extensions/catalog — proxied community catalog', () => {
+  const catalogPayload = {
+    format: 1,
+    plugins: [
+      {
+        name: 'alpha-plugin',
+        title: 'Alpha Plugin',
+        description: { zh: '甲插件', en: 'alpha' },
+        category: '自动化',
+        keywords: ['alpha', 'ops'],
+        versions: [
+          { version: '0.9.0', publishTimestamp: 1000, engines: { dsh: '^0.1.5' } },
+          { version: '1.0.0', publishTimestamp: 2000, engines: { dsh: '>=0.2.0-rc.2' } },
+        ],
+        homepage: 'https://example.com/alpha',
+      },
+      {
+        name: 'beta-plugin',
+        title: 'Beta Plugin',
+        versions: [{ version: '2.1.0', publishTimestamp: 3000 }],
+      },
+      {
+        name: 'legacy-plugin',
+        title: 'Legacy Plugin',
+        versions: [{ version: '0.4.0', publishTimestamp: 500, engines: { dsh: '^0.1.0' } }],
+      },
+    ],
+  }
+
+  function assembleCatalogProviders(root: string, fetcher?: typeof fetch): ReturnType<typeof createUnavailableFirstService> {
+    return createSageAppServiceProviders({
+      viewState: { status: 'ready', message: 'private-runtime-message', retryable: false },
+      vault: {
+        status: () => 'signed-out',
+        snapshot: () => ({ status: 'signed-out' as const, displayName: null }),
+        identitySession: () => null,
+        signOut: () => undefined,
+      } as never,
+      adapter: { startLogin: async () => ({ ok: false as const, code: 'probe' }) } as never,
+      callerBinding: caller,
+      framePolicySnapshot: () => ({ ready: true, contaminated: false, generation: 7 }) as never,
+      extensions: () => readExtensionsUserLayer({ root } as never),
+      pluginCatalog: createPluginCatalogReader(fetcher === undefined ? {} : { fetcher, ttlMs: 0 }),
+    })
+  }
+
+  function callCatalog(
+    providers: ReturnType<typeof createUnavailableFirstService>,
+    path = '/.sage/extensions/catalog',
+    init: RequestInit = {},
+    callerBinding: typeof caller | null = caller,
+  ) {
+    return handleSageServiceRequest(
+      new Request(`dsh-app://app${path}`, init),
+      { callerBinding, providers },
+    )
+  }
+
+  it('rejects methods outside GET', async () => {
+    const response = await callCatalog(assembleCatalogProviders(await freshRoot()), '/.sage/extensions/catalog', { method: 'POST' })
+    expect(response.status).toBe(405)
+    expect(response.headers.get('allow')).toContain('GET')
+  })
+
+  it('answers the route-specific stable denial while the provider is absent', async () => {
+    const response = await callCatalog(createUnavailableFirstService(null))
+    expect(response.status).toBe(200)
+    const body = await response.json() as Record<string, unknown>
+    expect(Object.keys(body).sort()).toEqual(['code', 'correlation', 'retryable', 'stage'])
+    expect(body).toMatchObject({ code: 'plugin-catalog-unavailable', stage: 'local-system', retryable: true })
+  })
+
+  it('serves a bounded, peer-graded slice of the remote index', async () => {
+    const fetcher = vi.fn(async () => Response.json(catalogPayload))
+    const response = await callCatalog(assembleCatalogProviders(await freshRoot(), fetcher as never))
+    expect(response.status).toBe(200)
+    const body = await response.json() as { state?: string, total?: number, items?: Array<Record<string, unknown>> }
+    expect(body.state).toBe('read')
+    expect(body.total).toBe(3)
+    expect(body.items).toHaveLength(3)
+    const byName = new Map(body.items!.map((item) => [item.name, item]))
+    expect(byName.get('alpha-plugin')).toMatchObject({ peerStatus: 'ok', enginesDsh: '>=0.2.0-rc.2', version: '1.0.0', description: '甲插件' })
+    expect(byName.get('beta-plugin')).toMatchObject({ peerStatus: 'unknown', enginesDsh: null })
+    expect(byName.get('legacy-plugin')).toMatchObject({ peerStatus: 'incompatible', enginesDsh: '^0.1.0' })
+    // Empty query feeds order by recency: beta (3000) > alpha (2000) > legacy (500).
+    expect(body.items!.map((item) => item.name)).toEqual(['beta-plugin', 'alpha-plugin', 'legacy-plugin'])
+  })
+
+  it('filters by the q param and echoes it back', async () => {
+    const fetcher = vi.fn(async () => Response.json(catalogPayload))
+    const response = await callCatalog(
+      assembleCatalogProviders(await freshRoot(), fetcher as never),
+      '/.sage/extensions/catalog?q=alpha&limit=10',
+    )
+    const body = await response.json() as { state?: string, query?: string, total?: number, items?: Array<Record<string, unknown>> }
+    expect(body).toMatchObject({ state: 'read', query: 'alpha', total: 1 })
+    expect(body.items![0]).toMatchObject({ name: 'alpha-plugin' })
+  })
+
+  it('degrades to the named unavailable on fetch failure and on invalid shape (negative controls)', async () => {
+    const failing = vi.fn(async () => { throw new Error('network down') })
+    const denied = await callCatalog(assembleCatalogProviders(await freshRoot(), failing as never))
+    expect(await denied.json()).toMatchObject({ code: 'plugin-catalog-unavailable' })
+
+    const badShape = vi.fn(async () => Response.json({ format: 2, plugins: 'nope' }))
+    const invalid = await callCatalog(assembleCatalogProviders(await freshRoot(), badShape as never))
+    expect(await invalid.json()).toMatchObject({ code: 'plugin-catalog-unavailable' })
+  })
+
+  it('denies an unverified caller', async () => {
+    const fetcher = vi.fn(async () => Response.json(catalogPayload))
+    const response = await callCatalog(assembleCatalogProviders(await freshRoot(), fetcher as never), '/.sage/extensions/catalog', {}, null)
+    expect(response.status).toBe(403)
+  })
+})
+
+/** T17 (ADR-0486): `/.sage/extensions/install` — the generational install write + status
+ *  read. The REAL store drives these cases (injected materialize, never a spawned pnpm):
+ *  a POST lands the ledger + mount row and reports the running job; domain refusals keep
+ *  their own code on the 200 transport; a missing provider stays the named
+ *  `plugin-install-unavailable`, never a guessed empty. */
+describe('/.sage/extensions/install — generational install route', () => {
+  const INSTALL_REQUEST = { name: 'dsh-read-url', spec: 'latest', mountId: 'dsh-read-url' } as const
+  const NOW = '2026-11-15T00:00:00.000Z'
+
+  function assembleInstallProviders(
+    root: string,
+    storeOptions: Parameters<typeof createPluginInstallStore>[0] | 'absent',
+    contaminated = false,
+  ): ReturnType<typeof createUnavailableFirstService> {
+    const base = {
+      viewState: { status: 'ready', message: 'private-runtime-message', retryable: false },
+      vault: {
+        status: () => 'signed-out',
+        snapshot: () => ({ status: 'signed-out' as const, displayName: null }),
+        identitySession: () => null,
+        signOut: () => undefined,
+      } as never,
+      adapter: { startLogin: async () => ({ ok: false as const, code: 'probe' }) } as never,
+      callerBinding: caller,
+      framePolicySnapshot: () => ({ ready: true, contaminated, generation: 7 }) as never,
+      extensions: () => readExtensionsUserLayer({ root } as never),
+    }
+    if (storeOptions === 'absent') {
+      return createSageAppServiceProviders(base as never)
+    }
+    const store = createPluginInstallStore(storeOptions)
+    return createSageAppServiceProviders({
+      ...base,
+      pluginInstall: (request: Parameters<typeof store.install>[0]) => store.install(request),
+      pluginInstallStatus: () => store.status(),
+    } as never)
+  }
+
+  function installDeps(root: string): Parameters<typeof createPluginInstallStore>[0] {
+    const seedDir = join(root, 'seed')
+    return {
+      paths: { root } as never,
+      packaged: false,
+      seedDir,
+      shellRoot: root,
+      now: () => NOW,
+      materialize: () => new Promise(() => { /* the transaction stays running for the route read */ }),
+    }
+  }
+
+  function callInstall(
+    providers: ReturnType<typeof createUnavailableFirstService>,
+    init: RequestInit = {},
+    callerBinding: typeof caller | null = caller,
+  ) {
+    return handleSageServiceRequest(
+      new Request('dsh-app://app/.sage/extensions/install', init),
+      { callerBinding, providers },
+    )
+  }
+
+  it('denies an unverified caller on both verbs', async () => {
+    const providers = assembleInstallProviders(await freshRoot(), installDeps(await freshRoot()))
+    expect((await callInstall(providers, {}, null)).status).toBe(403)
+    expect((await callInstall(providers, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(INSTALL_REQUEST) }, null)).status).toBe(403)
+  })
+
+  it('rejects unsupported methods, non-JSON bodies and malformed shapes', async () => {
+    const providers = assembleInstallProviders(await freshRoot(), installDeps(await freshRoot()))
+    const methodResponse = await callInstall(providers, { method: 'DELETE' })
+    expect(methodResponse.status).toBe(405)
+    const typeResponse = await callInstall(providers, { method: 'POST', headers: { 'content-type': 'text/plain' }, body: '{}' })
+    expect(typeResponse.status).toBe(415)
+    const badShape = await callInstall(providers, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: 'x' }) })
+    expect(badShape.status).toBe(400)
+    expect(await badShape.json()).toMatchObject({ code: 'invalid-plugin-install', stage: 'intent', retryable: false })
+  })
+
+  it('answers the route-specific stable denial while the provider is absent', async () => {
+    const providers = assembleInstallProviders(await freshRoot(), 'absent')
+    const read = await callInstall(providers)
+    expect(read.status).toBe(200)
+    expect(await read.json()).toMatchObject({ code: 'plugin-install-unavailable', stage: 'local-system', retryable: true })
+    const write = await callInstall(providers, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(INSTALL_REQUEST) })
+    expect(write.status).toBe(200)
+    expect(await write.json()).toMatchObject({ code: 'plugin-install-unavailable', stage: 'local-system', retryable: true })
+  })
+
+  it('a contaminated frame degrades to the named unavailable on both verbs', async () => {
+    const providers = assembleInstallProviders(await freshRoot(), installDeps(await freshRoot()), true)
+    expect(await (await callInstall(providers)).json()).toMatchObject({ code: 'plugin-install-unavailable' })
+    const write = await callInstall(providers, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(INSTALL_REQUEST) })
+    expect(await write.json()).toMatchObject({ code: 'plugin-install-unavailable' })
+  })
+
+  it('POST accepts through the real store: job running, ledger and mount row committed', async () => {
+    const root = await freshRoot()
+    await mkdir(join(root, 'seed'), { recursive: true })
+    await writeFile(join(root, 'seed', 'package.json'), JSON.stringify({ name: 'seed', dependencies: {} }))
+    const providers = assembleInstallProviders(root, installDeps(root))
+    const response = await callInstall(providers, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(INSTALL_REQUEST),
+    })
+    expect(response.status).toBe(200)
+    const body = await response.json() as Record<string, unknown>
+    expect(body).toMatchObject({ state: 'accepted', job: { phase: 'running', name: 'dsh-read-url', mountId: 'dsh-read-url' } })
+    // Durable inputs landed before the transaction returned — proof beats optimism.
+    const ledger = JSON.parse(await readFile(join(root, 'plugin-installs.json'), 'utf8')) as { entries?: unknown[] }
+    expect(ledger.entries).toEqual([{ name: 'dsh-read-url', spec: 'latest', mountId: 'dsh-read-url', requestedAt: NOW }])
+    const read = await callInstall(providers)
+    expect(await read.json()).toMatchObject({
+      state: 'read',
+      job: { phase: 'running' },
+      installs: [{ name: 'dsh-read-url', state: 'staged', mountDeclared: true }],
+    })
+  })
+
+  it('domain refusals keep their own code on the 200 transport', async () => {
+    const root = await freshRoot()
+    await mkdir(join(root, 'seed'), { recursive: true })
+    await writeFile(join(root, 'seed', 'package.json'), JSON.stringify({ name: 'seed', dependencies: { 'dsh-read-url': '1.0.0' } }))
+    const providers = assembleInstallProviders(root, installDeps(root))
+    const response = await callInstall(providers, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(INSTALL_REQUEST),
+    })
+    expect(response.status).toBe(200)
+    expect(await response.json()).toMatchObject({ state: 'refused', code: 'already-installed' })
   })
 })

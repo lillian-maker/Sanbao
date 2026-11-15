@@ -3,6 +3,8 @@ import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DesktopPage } from '../../src/product/app/desktop/page.js'
+import { classifyAttachmentThumbnailOutcome } from '../../src/product/app/desktop/attachments.js'
+import { MaterialsSection } from '../../src/product/app/desktop/session-rail-sections.js'
 import { classifyDesktopState, type DesktopBootstrapRead, type DesktopRead } from '../../src/product/app/desktop/client.js'
 import type { DevicePreferencesController } from '../../src/product/app/desktop/device-preferences.js'
 import { desktopSessionPayload } from '../support/desktop-session-fixture.js'
@@ -36,6 +38,8 @@ const click = async (node: HTMLElement) => { await act(async () => { node.click(
 
 let adoptedName = 'pasted.txt'
 const adoptedItems = new Map<string, { name: string, bytes: number }>()
+/** T7: per-item thumbnail script for `/.sage/attachments/thumbnail?itemId=…`. */
+const thumbnailAnswers = new Map<string, string>()
 const fetcher = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
   const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url
   if (url.endsWith('/.sage/attachments/pick')) {
@@ -71,6 +75,19 @@ const fetcher = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const parsed = JSON.parse(String(init?.body ?? '{}')) as { itemId?: string }
     return Response.json({ state: 'cancelled', itemId: parsed.itemId ?? 'att-1' })
   }
+  if (url.includes('/.sage/attachments/thumbnail')) {
+    const itemId = new URL(url, 'https://sage.local').searchParams.get('itemId') ?? ''
+    const answer = thumbnailAnswers.get(itemId)
+    if (answer === 'not-image') return Response.json({ state: 'refused', code: 'attachment-not-image' })
+    if (answer === 'unreadable') return Response.json({ state: 'refused', code: 'attachment-unreadable' })
+    if (answer === 'unavailable') {
+      return Response.json({ code: 'attachment-thumbnail-unavailable', stage: 'local-system', retryable: true, correlation: 'corr-1' })
+    }
+    return Response.json({
+      state: 'read',
+      item: { itemId, name: answer ?? 'photo.png', mime: 'image/png', data: 'aGVsbG8=' },
+    })
+  }
   if (url.endsWith('/.sage/attachments/adopt')) {
     const parsed = JSON.parse(String(init?.body ?? '{}')) as { action?: string, adoptId?: string, seq?: number, final?: boolean, name?: string }
     if (parsed.action === 'open') {
@@ -97,7 +114,7 @@ const fetcher = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
   return Response.json({ state: 'accepted', sessionId: 'session:one', requestId: 'request:one', mode: 'queue' })
 })
 
-beforeEach(() => { adoptedName = 'pasted.txt'; adoptedItems.clear(); vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true); vi.stubGlobal('fetch', fetcher) })
+beforeEach(() => { adoptedName = 'pasted.txt'; adoptedItems.clear(); thumbnailAnswers.clear(); vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true); vi.stubGlobal('fetch', fetcher) })
 afterEach(() => { cleanups.splice(0).reverse().forEach(dispose => dispose()); vi.unstubAllGlobals() })
 
 describe('desktop composer attachment pick -> upload -> cancel lifecycle', () => {
@@ -172,5 +189,81 @@ describe('desktop composer attachment pick -> upload -> cancel lifecycle', () =>
     expect(card!.className).not.toContain('composer-drop-hover')
     expect(container.querySelector('[aria-label="附件 drop.txt"]')).not.toBeNull()
     expect(fetcher.mock.calls.some(([input]) => String(input).endsWith('/.sage/attachments/adopt'))).toBe(true)
+  })
+})
+
+/** Mount one rail section in isolation — the whole page is not needed for a projection test. */
+async function mountSection(node: ReturnType<typeof createElement>) {
+  const container = document.createElement('div')
+  document.body.append(container)
+  const root = createRoot(container)
+  await act(async () => { root.render(node) })
+  cleanups.push(() => { act(() => root.unmount()); container.remove() })
+  return container
+}
+
+describe('MaterialsSection thumbnails (T7)', () => {
+  const stored = (itemId: string, name: string) => ({ itemId, name, bytes: 5, stage: 'stored' as const, sentBytes: null, code: null })
+
+  it('renders the served image bytes for an image item and keeps a non-image row metadata-only', async () => {
+    thumbnailAnswers.set('att-img', 'photo.png')
+    thumbnailAnswers.set('att-doc', 'not-image')
+    const container = await mountSection(createElement(MaterialsSection, {
+      attachments: { state: 'read', items: [stored('att-img', 'photo.png'), stored('att-doc', 'spec.pdf')] },
+    }))
+
+    const img = container.querySelector<HTMLImageElement>('img.attachment-thumb')
+    expect(img).not.toBeNull()
+    expect(img!.getAttribute('src')).toBe('data:image/png;base64,aGVsbG8=')
+    expect(img!.getAttribute('alt')).toBe('photo.png')
+    // The non-image row stays metadata-only: one image total, no failure note.
+    expect(container.querySelectorAll('img.attachment-thumb')).toHaveLength(1)
+    expect(container.textContent).not.toContain('预览不可用')
+    expect(container.textContent).toContain('spec.pdf')
+    // Both rows asked by opaque itemId; the wire carries no machine path.
+    const thumbCalls = fetcher.mock.calls.filter(([input]) => String(input).includes('/.sage/attachments/thumbnail'))
+    expect(thumbCalls).toHaveLength(2)
+    expect(String(thumbCalls[0]![0])).toContain('itemId=att-img')
+    expect(String(thumbCalls[1]![0])).toContain('itemId=att-doc')
+  })
+
+  it('keeps a named refusal visible instead of an empty or fake image', async () => {
+    thumbnailAnswers.set('att-broken', 'unreadable')
+    const container = await mountSection(createElement(MaterialsSection, {
+      attachments: { state: 'read', items: [stored('att-broken', 'gone.png')] },
+    }))
+    expect(container.textContent).toContain('预览不可用（attachment-unreadable）')
+    expect(container.querySelector('img.attachment-thumb')).toBeNull()
+  })
+
+  it('marks the admission denial as unavailable — never drawn as a failed image', async () => {
+    thumbnailAnswers.set('att-offline', 'unavailable')
+    const container = await mountSection(createElement(MaterialsSection, {
+      attachments: { state: 'read', items: [stored('att-offline', 'photo.png')] },
+    }))
+    expect(container.textContent).toContain('预览不可用')
+    expect(container.textContent).not.toContain('attachment-unreadable')
+    expect(container.querySelector('img.attachment-thumb')).toBeNull()
+  })
+})
+
+describe('classifyAttachmentThumbnailOutcome (T7)', () => {
+  it('maps the four honest ends and refuses malformed reads', () => {
+    expect(classifyAttachmentThumbnailOutcome({
+      state: 'read',
+      item: { itemId: 'a', name: 'p.png', mime: 'image/png', data: 'aGk=' },
+    })).toEqual({ kind: 'read', item: { itemId: 'a', name: 'p.png', mime: 'image/png', data: 'aGk=' } })
+    expect(classifyAttachmentThumbnailOutcome({ state: 'refused', code: 'attachment-not-image' }))
+      .toEqual({ kind: 'refused', code: 'attachment-not-image' })
+    expect(classifyAttachmentThumbnailOutcome({ code: 'attachment-thumbnail-unavailable', stage: 'local-system', retryable: true, correlation: 'c' }))
+      .toEqual({ kind: 'unavailable' })
+    expect(classifyAttachmentThumbnailOutcome({ stage: 'identity', code: 'identity-stale' }))
+      .toEqual({ kind: 'refused', code: 'identity-stale' })
+    // A served item that claims a non-image mime or empty bytes is never a thumbnail.
+    expect(classifyAttachmentThumbnailOutcome({ state: 'read', item: { itemId: 'a', name: 'x.html', mime: 'text/html', data: 'PGI+' } }))
+      .toEqual({ kind: 'unknown' })
+    expect(classifyAttachmentThumbnailOutcome({ state: 'read', item: { itemId: 'a', name: 'p.png', mime: 'image/png', data: '' } }))
+      .toEqual({ kind: 'unknown' })
+    expect(classifyAttachmentThumbnailOutcome('garbage')).toEqual({ kind: 'unknown' })
   })
 })

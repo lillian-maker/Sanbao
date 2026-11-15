@@ -390,7 +390,10 @@ export function parseArtifacts(input: unknown): DesktopArtifacts | null {
     && typeof preview.artifactId === 'string' && preview.artifactId !== ''
     && typeof preview.name === 'string' && preview.name !== ''
     && typeof preview.expanded === 'boolean' && typeof preview.window === 'boolean') {
-    parsedPreview = { state: 'ready', artifactId: preview.artifactId, name: preview.name, expanded: preview.expanded, window: preview.window }
+    const missingFonts = Array.isArray(preview.missingFonts)
+      ? preview.missingFonts.filter((family): family is string => typeof family === 'string')
+      : undefined
+    parsedPreview = { state: 'ready', artifactId: preview.artifactId, name: preview.name, expanded: preview.expanded, window: preview.window, ...(missingFonts !== undefined && missingFonts.length > 0 ? { missingFonts } : {}) }
   } else if (preview.state === 'failed'
     && typeof preview.artifactId === 'string' && preview.artifactId !== ''
     && typeof preview.name === 'string' && preview.name !== ''

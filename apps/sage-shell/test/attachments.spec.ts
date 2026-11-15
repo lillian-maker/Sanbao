@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { chmodSync, existsSync, readdirSync, truncateSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, readdirSync, rmSync, truncateSync, writeFileSync } from 'node:fs'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -470,5 +470,57 @@ describe('adopting renderer bytes seals the same candidate pick produces', () =>
     const { instance: noDir } = makeStore(bridge, null)
     await expect(noDir.adoptOpen({ name: 'x.bin', bytes: 1 }))
       .resolves.toEqual({ state: 'refused', code: 'attachment-adopt-unavailable' })
+  })
+})
+
+describe('the thumbnail read serves only sealed image bytes (T7)', () => {
+  const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3, 4])
+
+  it('serves the exact sealed bytes as base64 with the sniffed mime — never the machine path', async () => {
+    const bridge = makeFakeBridge()
+    const { root, path } = await tempFile('photo.png', PNG)
+    const { instance } = makeStore(bridge, [path])
+    const itemId = await pickedItem(instance)
+
+    const outcome = await instance.thumbnail({ itemId })
+    expect(outcome).toEqual({
+      state: 'read',
+      item: { itemId, name: 'photo.png', mime: 'image/png', data: PNG.toString('base64') },
+    })
+    expect(JSON.stringify(outcome)).not.toContain(path)
+    expect(JSON.stringify(outcome)).not.toContain(root)
+  })
+
+  it('refuses a non-image item and an unknown item with named codes', async () => {
+    const bridge = makeFakeBridge()
+    const { path } = await tempFile('spec.pdf', 'not an image')
+    const { instance } = makeStore(bridge, [path])
+    const itemId = await pickedItem(instance)
+
+    await expect(instance.thumbnail({ itemId })).resolves.toEqual({ state: 'refused', code: 'attachment-not-image' })
+    await expect(instance.thumbnail({ itemId: 'no-such-item' })).resolves.toEqual({ state: 'refused', code: 'attachment-unknown' })
+  })
+
+  it('re-reads the digest so a rewritten or removed source is never served as the sealed version', async () => {
+    const bridge = makeFakeBridge()
+    const { path } = await tempFile('photo.png', PNG)
+    const { instance } = makeStore(bridge, [path])
+    const itemId = await pickedItem(instance)
+
+    // Same length, different bytes — the size check alone would pass.
+    writeFileSync(path, Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 9, 9, 9, 9]))
+    await expect(instance.thumbnail({ itemId })).resolves.toEqual({ state: 'refused', code: 'attachment-source-changed' })
+
+    rmSync(path)
+    await expect(instance.thumbnail({ itemId })).resolves.toEqual({ state: 'refused', code: 'attachment-unreadable' })
+  })
+
+  it('refuses a sealed file that outgrew the thumbnail bound', async () => {
+    const bridge = makeFakeBridge()
+    const { path } = await tempFile('huge.png', '')
+    truncateSync(path, 2 * 1024 * 1024 + 1)
+    const { instance } = makeStore(bridge, [path])
+    const itemId = await pickedItem(instance)
+    await expect(instance.thumbnail({ itemId })).resolves.toEqual({ state: 'refused', code: 'attachment-too-large' })
   })
 })

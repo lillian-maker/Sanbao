@@ -1,5 +1,5 @@
-import { EMPTY_FOLD, EMPTY_TURN_PROCESS, MAX_OPEN_TOOL_CALLS, MAX_TOOL_RESULTS, MAX_TURN_ITEMS, WRITE_LIKE_TOOLS, appendUserMessages, baseNameOf, boundLines, boundToolText, contextPressureOf, countLines, declaredToolResultType, eventOf, eventTime, filesOf, hunksFromMeta, textOf, toolArgumentsOf, toolResultCallIdOf, turnEndError, turnEndKind, turnProcessView, type Fold, type FoldTurnItem, type FoldTurnHunk, type FoldedUserMessage } from './session-channel-fold.js'
-export { turnEndError, turnEndKind, turnProcessView }
+import { EMPTY_TURN_PROCESS, appendUserMessages, eventOf, foldSessionFrames, foldSessionRecords, liveChunkDeltaOf, turnEndError, turnEndKind, turnProcessView } from './session-channel-fold.js'
+export { foldSessionFrames, turnEndError, turnEndKind, turnProcessView }
 /** Ticket 005 (US-012/013): the narrowest execution path — send, ack, stream, reconcile.
  *
  * Three rules carry the ticket's acceptance, and all three follow from the base's own contract
@@ -71,185 +71,6 @@ export const PROVABLY_NOT_SENT_BRIDGE_CODES = new Set([
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
-}
-
-export function foldSessionFrames(frames: readonly unknown[]): Fold {
-  let fold = EMPTY_FOLD
-  for (const frame of frames) {
-    if (!isRecord(frame)) {
-      fold = { ...fold, unapplied: fold.unapplied + 1 }
-      continue
-    }
-    if (frame.type === 'snapshot') {
-      const records = Array.isArray(frame.records) ? frame.records : []
-      const snapshotFold = foldSessionRecords(records)
-      const cursor = typeof frame.cursor === 'number' && Number.isSafeInteger(frame.cursor) ? frame.cursor : snapshotFold.cursor
-      fold = { ...snapshotFold, cursor, records: records.length, contextPressure: contextPressureOf(frame.projections) }
-      continue
-    }
-    if (frame.type === 'assistant-stream') {
-      // Live presentation only: it never becomes the final text (history owns that).
-      continue
-    }
-    const event = eventOf(frame)
-    if (event === undefined) {
-      fold = { ...fold, unapplied: fold.unapplied + 1 }
-      continue
-    }
-    fold = applyEvent(fold, event)
-    fold = { ...fold, records: fold.records + 1 }
-  }
-  return fold
-}
-
-function foldSessionRecords(records: readonly unknown[]): Fold {
-  let fold = EMPTY_FOLD
-  for (const record of records) {
-    const event = eventOf(record)
-    if (event === undefined) {
-      fold = { ...fold, unapplied: fold.unapplied + 1 }
-      continue
-    }
-    fold = applyEvent(fold, event)
-    fold = { ...fold, records: fold.records + 1 }
-  }
-  return fold
-}
-
-function applyEvent(fold: Fold, event: Record<string, unknown>): Fold {
-  const seq = typeof event.seq === 'number' && Number.isSafeInteger(event.seq) ? event.seq : fold.cursor
-  const data = event.data
-  if (event.type === 'turn/start') {
-    const turn = isRecord(data) && typeof data.turn === 'number' ? data.turn : null
-    // A new turn starts with NO assistant text. Without this, a turn that fails before producing any
-    // output kept the previous turn's final text, and the surface showed a plausible answer above
-    // 「回合失败」 — measured 2026-10-27 with MISSING_CREDENTIAL, which rendered the prior successful reply.
-    return {
-      ...fold, cursor: seq, executingTurn: turn, assistantText: null, lastTurnEnd: null, lastTurnEndEdge: null,
-      lastTurnError: null,
-      turnProcess: { turn, startedAt: eventTime(event), endedAt: null, steps: 0, retries: 0, lastRetryAt: null, items: [] },
-    }
-  }
-  if (event.type === 'turn/end') {
-    return {
-      ...fold, cursor: seq, executingTurn: null, lastTurnEnd: turnEndKind(data), lastTurnEndEdge: `${seq}:${turnEndKind(data)}`,
-      lastTurnError: turnEndError(data),
-      turnProcess: { ...fold.turnProcess, endedAt: eventTime(event) },
-    }
-  }
-  if (event.type === 'step/start') {
-    // ADR-0301: one model iteration of the turn ("模型迭代").
-    return { ...fold, cursor: seq, turnProcess: { ...fold.turnProcess, steps: fold.turnProcess.steps + 1 } }
-  }
-  if (event.type === 'llm/retry') {
-    // ADR-0378: the base already appends this record with retryId/turn/step/provider/retry/
-    // delayMs/failure; the fold only counts it. `llm/retry-started` is deliberately absent —
-    // both records describe the same retry, so folding it too would double the count.
-    return {
-      ...fold, cursor: seq,
-      turnProcess: { ...fold.turnProcess, retries: fold.turnProcess.retries + 1, lastRetryAt: eventTime(event) },
-    }
-  }
-  if (event.type === 'tool/call') {
-    // ADR-0314: every tool's name is remembered while its result is pending (the result record
-    // itself carries no name); the oldest pending call is dropped first, so the map stays bounded.
-    const name = isRecord(data) && typeof data.name === 'string' ? data.name : null
-    const callId = isRecord(data) && typeof data.callId === 'string' && data.callId !== '' ? data.callId : null
-    if (name === null || callId === null) return { ...fold, cursor: seq }
-    const openToolCalls = new Map(fold.openToolCalls)
-    openToolCalls.set(callId, name)
-    while (openToolCalls.size > MAX_OPEN_TOOL_CALLS) {
-      const oldest = openToolCalls.keys().next().value
-      if (oldest === undefined) break
-      openToolCalls.delete(oldest)
-    }
-    // ADR-0301: only the write/edit family feeds the file-process list; basename only.
-    if (!WRITE_LIKE_TOOLS.has(name)) return { ...fold, cursor: seq, openToolCalls }
-    const args = isRecord(data) ? toolArgumentsOf(data.arguments) : undefined
-    const file = args === undefined ? null : baseNameOf(args.file_path) ?? baseNameOf(args.path)
-    const createContent = name === 'write' && args !== undefined && typeof args.content === 'string' ? args.content : null
-    const item: FoldTurnItem = {
-      callId, name, file, state: 'running', startedAt: eventTime(event), endedAt: null,
-      added: null, removed: null, hunks: [], createContent,
-    }
-    const items = [...fold.turnProcess.items, item]
-    return {
-      ...fold, cursor: seq, openToolCalls,
-      turnProcess: { ...fold.turnProcess, items: items.length > MAX_TURN_ITEMS ? items.slice(items.length - MAX_TURN_ITEMS) : items },
-    }
-  }
-  if (event.type === 'tool/result') {
-    const message = isRecord(data) ? data.message : undefined
-    const callId = toolResultCallIdOf(message)
-    if (callId === null) return { ...fold, cursor: seq }
-    const toolName = fold.openToolCalls.get(callId) ?? null
-    const openToolCalls = new Map(fold.openToolCalls)
-    openToolCalls.delete(callId)
-    // ADR-0314 + ADR-0409: retain non-write tool results with their declared type for the typed
-    // tool-results view (the write family's home is the turn process).
-    const meta = isRecord(data) ? data.meta : undefined
-    let toolResults = fold.toolResults
-    if (toolName !== null && !WRITE_LIKE_TOOLS.has(toolName)) {
-      const text = isRecord(message) ? textOf(message.content) ?? '' : ''
-      const resultType = declaredToolResultType(message, meta, text)
-      if (text !== '' || resultType !== 'text') {
-        const appended = [...toolResults, { resultId: callId, tool: toolName, at: eventTime(event), turn: fold.executingTurn, type: resultType, text: boundToolText(text) }]
-        toolResults = appended.length > MAX_TOOL_RESULTS ? appended.slice(appended.length - MAX_TOOL_RESULTS) : appended
-      }
-    }
-    if (!fold.turnProcess.items.some((item) => item.callId === callId && item.state === 'running')) {
-      return { ...fold, cursor: seq, toolResults, openToolCalls }
-    }
-    const failed = isRecord(message) && message.isError === true
-    const at = eventTime(event)
-    const fromMeta = hunksFromMeta(meta)
-    return {
-      ...fold, cursor: seq, toolResults, openToolCalls,
-      turnProcess: {
-        ...fold.turnProcess,
-        items: fold.turnProcess.items.map((item) => {
-          if (item.callId !== callId || item.state !== 'running') return item
-          const diff = failed ? undefined
-            : fromMeta !== undefined ? fromMeta
-              // ADR-0302 create fallback: a new file's result meta carries no hunks; the call's
-              // own content is the insertion.
-              : item.createContent !== null
-                ? { hunks: [{ old: null, new: boundLines(item.createContent) }] as readonly FoldTurnHunk[], added: countLines(item.createContent), removed: 0 }
-                : undefined
-          return {
-            ...item,
-            state: failed ? 'failed' as const : 'done' as const,
-            endedAt: at,
-            ...(diff === undefined ? {} : { added: diff.added, removed: diff.removed, hunks: diff.hunks }),
-          }
-        }),
-      },
-    }
-  }
-  if (event.type === 'assistant/message') {
-    // "Assembled assistant message for one step (derived history uses this)." The message is the
-    // durable final text; the stream record beside it is not.
-    const message = isRecord(data) ? data.message : undefined
-    const text = isRecord(message) ? textOf(message.content) : undefined
-    if (text === undefined) return { ...fold, cursor: seq, unapplied: fold.unapplied + 1 }
-    return { ...fold, cursor: seq, assistantText: text }
-  }
-  if (event.type === 'user/message') {
-    // Ticket 014: a user message with file blocks is how a reopened matter shows its attachments
-    // (US-076). Text-only user rows remain out of the transcript — 005's echo model is unchanged.
-    const message = isRecord(data) ? data.message : undefined
-    if (!isRecord(message)) return { ...fold, cursor: seq }
-    const files = filesOf(message.content)
-    if (files.length === 0) return { ...fold, cursor: seq }
-    const source = isRecord(message.source) ? message.source : undefined
-    const requestId = isRecord(source) && source.kind === 'user' && typeof source.rpcId === 'string' && source.rpcId !== ''
-      ? source.rpcId
-      : null
-    const text = textOf(message.content) ?? ''
-    const folded: FoldedUserMessage = { requestId, text, files }
-    return { ...fold, cursor: seq, userMessages: [...fold.userMessages, folded] }
-  }
-  return { ...fold, cursor: seq }
 }
 
 export interface SessionChannelDeps {
@@ -362,11 +183,15 @@ export interface SessionChannel {
   readonly toolResultDeclarations: (matterRef: string) => readonly unknown[]
   /** ADR-0298: the live half of the same follow stream — assistant chunks are pushed as they
    *  arrive (bounded re-subscribes until the turn ends or the caller aborts). It never becomes
-   *  history and never writes: the durable fold stays the final word. */
+   *  history and never writes: the durable fold stays the final word.
+   *  `onReasoning` carries `reasoning-delta` chunks keyed by their model block index, so the
+   *  surface can keep each 思考过程 block separate from the answer text. Both callbacks are
+   *  presentation only. */
   readonly followLive: (input: {
     readonly matterRef: string
     readonly signal: AbortSignal
     readonly onDelta: (text: string) => void
+    readonly onReasoning?: (text: string, blockIndex: number) => void
   }) => Promise<void>
   /** Ticket 008 (US-027): edit/remove one still-pending queue occurrence; `queue-item-not-found`
    *  means the base already started processing it. */
@@ -563,6 +388,19 @@ export function createSessionChannel(callBridge: BridgeCaller, deps: SessionChan
       }
       const requestId = input.requestId ?? `req-${deps.nextId()}`
       const mode = input.mode === 'steer' ? 'steer' : 'queue'
+      // Batch C / T12: a `/`-prefixed line is a command invocation, not a prompt — the command
+      // registry parses and settles it without sending text to the model (`command/done` is the
+      // durable outcome the readout surfaces). Unknown names refuse by name, never fall through
+      // to the model pretending the command ran.
+      if (cleanText.startsWith('/')) {
+        const commandAnswer = asAnswer(await callBridge('commands/execute', [{ sessionId: session.sessionId, line: cleanText }]))
+        if (!commandAnswer.ok) return { state: 'refused', code: commandAnswer.code }
+        const commandResult = isRecord(commandAnswer.result) ? commandAnswer.result : null
+        if (commandResult === null) return { state: 'refused', code: 'bridge-answer-unrecognised' }
+        echoes.push({ matterRef: input.matterRef, requestId, text: input.text, at: deps.now(), accepted: true, attachments: [] })
+        if (echoes.length > MAX_ENTRIES) echoes.splice(0, echoes.length - MAX_ENTRIES)
+        return { state: 'accepted', sessionId: session.sessionId, requestId, mode }
+      }
       const answer = asAnswer(await callBridge('session/prompt', [{
         requestId,
         sessionId: session.sessionId,
@@ -752,6 +590,29 @@ export function createSessionChannel(callBridge: BridgeCaller, deps: SessionChan
       // Ticket 008 (US-028): the queue panel reads the base's authoritative snapshot — bounded
       // stream read, placements and text previews included; a broken stream says unavailable.
       const queueSnapshot = await readQueue(deps, sessionId)
+      // Batch C / T12: the live agent's command catalog (for the `/` palette) and goal snapshot
+      // (for the goal bar) ride the same read refresh. Both are best-effort reads: an
+      // unavailable service or not-live agent yields empty/null, never a fabricated roster.
+      const [commandsAnswer, goalAnswer] = await Promise.all([
+        callBridge('commands/catalog', [{ sessionId }]).then(asAnswer).catch(() => null),
+        callBridge('goals/get', [{ sessionId }]).then(asAnswer).catch(() => null),
+      ])
+      const commands = commandsAnswer !== null && commandsAnswer.ok && isRecord(commandsAnswer.result) && Array.isArray(commandsAnswer.result.entries)
+        ? commandsAnswer.result.entries.filter((entry): entry is { readonly name: string, readonly description: string, readonly hint?: string } =>
+            isRecord(entry) && typeof entry.name === 'string' && typeof entry.description === 'string')
+          .slice(0, 64)
+          .map((entry) => ({ name: entry.name, description: entry.description.slice(0, 400), ...(typeof entry.hint === 'string' ? { hint: entry.hint } : {}) }))
+        : []
+      const goalValue = goalAnswer !== null && goalAnswer.ok && isRecord(goalAnswer.result) ? goalAnswer.result.goal : null
+      const goal = isRecord(goalValue) && typeof goalValue.objective === 'string' && typeof goalValue.phase === 'string'
+        ? {
+            objective: goalValue.objective.slice(0, 400),
+            phase: goalValue.phase,
+            roundsStarted: typeof goalValue.roundsStarted === 'number' ? goalValue.roundsStarted : null,
+            maxGoalRounds: typeof goalValue.maxGoalRounds === 'number' ? goalValue.maxGoalRounds : null,
+            activation: typeof goalValue.activation === 'string' ? goalValue.activation : null,
+          }
+        : null
       lastTranscript = { matterRef: input.matterRef, rows: transcript }
       // Review fix: a still-broken stream (reconcile failed) carries a partial fold — nothing is
       // claimable from it, so the declarations go empty rather than shipping unverified partial
@@ -762,6 +623,11 @@ export function createSessionChannel(callBridge: BridgeCaller, deps: SessionChan
           resultId: entry.resultId, tool: entry.tool, title: entry.tool,
           at: entry.at === null ? '' : String(entry.at), turn: entry.turn,
           type: entry.type, text: entry.text,
+          // label rides the link field's 80-char bound; the URL itself crosses unbounded.
+          ...(entry.link === undefined ? {} : {
+            label: entry.link.url.length <= 80 ? entry.link.url : `${entry.link.url.slice(0, 77)}…`,
+            url: entry.link.url, statusCode: entry.link.statusCode,
+          }),
         })),
       }
       const reply: SessionReplyView = {
@@ -776,6 +642,10 @@ export function createSessionChannel(callBridge: BridgeCaller, deps: SessionChan
       return {
         state: 'read',
         sessionId,
+        sessionTitle: fold.sessionTitle,
+        lastCommand: fold.lastCommand,
+        commands,
+        goal,
         execution: fold.executingTurn === null ? 'idle' : 'executing',
         lastTurnEnd: fold.lastTurnEnd,
         lastTurnEndEdge: fold.lastTurnEndEdge,
@@ -853,16 +723,11 @@ export function createSessionChannel(callBridge: BridgeCaller, deps: SessionChan
                 lastChunkIndex = -1
               } else {
                 const index = typeof chunk.index === 'number' && Number.isSafeInteger(chunk.index) ? chunk.index : undefined
-                const data = isRecord(chunk.data) ? chunk.data : undefined
-                const innerChunk = isRecord(chunk.chunk) ? chunk.chunk : undefined
-                const text = data !== undefined && typeof data.text === 'string'
-                  ? data.text
-                  : innerChunk !== undefined && (innerChunk.type === undefined || innerChunk.type === 'text-delta') && typeof innerChunk.text === 'string'
-                    ? innerChunk.text
-                    : undefined
-                if (index !== undefined && text !== undefined && index > lastChunkIndex) {
+                const delta = liveChunkDeltaOf(chunk)
+                if (index !== undefined && index > lastChunkIndex && delta !== undefined) {
                   lastChunkIndex = index
-                  input.onDelta(text)
+                  if (delta.kind === 'reasoning') input.onReasoning?.(delta.text, delta.block)
+                  else input.onDelta(delta.text)
                 }
               }
             } else if (isRecord(frame) && frame.type === 'snapshot' && Array.isArray(frame.records)) {

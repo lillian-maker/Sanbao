@@ -55,7 +55,7 @@ describe('composeShellPatches', () => {
     expect(layerDirs).toHaveLength(1)
     expect(ids(patches)).toEqual([
       'web-startup', 'fixture-bundle-row',
-      'web-startup', 'webserver', 'web-runtime', 'client-hmr', 'hmr',
+      'web-startup', 'webserver', 'web-runtime', 'client-hmr', 'harness-dev-context', 'hmr',
       'open-in-app', 'ui-open-in-app', 'directory-picker', 'connection',
       'session-log-deepseek',
     ])
@@ -101,6 +101,29 @@ describe('composeShellPatches', () => {
       .toBe('@deepseek-ai/dsh-host-directory-picker-browse')
     expect(entries.find(row => row.id === 'shell-ui-directory-picker')?.name)
       .toBe('@deepseek-ai/dsh-client-ui-directory-picker-browse')
+  })
+
+  it('mounts the T10 preset-level capabilities host-plane, gated where a payload is required', () => {
+    const { patches } = composeShellPatches(input())
+    const entries = inspectEntries(patches)
+    // The layered tools/skills/commands registries inherit the host-plane (global) layer into
+    // every agent scope — these rows activate whichever preset a session resolves, so no
+    // vendored preset declaration list is copied.
+    expect(entries.find(row => row.id === 'tool-str-replace-editor')?.name)
+      .toBe('@deepseek-ai/dsh-tool-str-replace-editor')
+    expect(entries.find(row => row.id === 'skill-office')?.name)
+      .toBe('@deepseek-ai/dsh-skill-office')
+    // Payload-/config-gated rows stay declared-but-inert until their precondition exists:
+    // `disabled` is a `!!js` expression here (never a literal), evaluated at load.
+    const deps = entries.find(row => row.id === 'tool-workspace-dependencies')
+    expect(deps?.name).toBe('@deepseek-ai/dsh-tool-workspace-dependencies')
+    expect(deps?.disabled).toBeDefined()
+    const claude = entries.find(row => row.id === 'hooks-claude-code')
+    expect(claude?.name).toBe('@deepseek-ai/dsh-hooks-claude-code')
+    expect(claude?.disabled).toBeDefined()
+    const codex = entries.find(row => row.id === 'hooks-codex')
+    expect(codex?.name).toBe('@deepseek-ai/dsh-hooks-codex')
+    expect(codex?.disabled).toBeDefined()
   })
 
   it('does not inject an agent-presets system root', () => {

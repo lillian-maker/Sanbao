@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { readDesktopState, type DesktopMatterList } from './client.js'
 import type { Page } from './desktop-home-content.js'
 import { Icon, type DesktopIconName } from './icons.js'
-import { writeDesktopNotification, type DesktopNotification } from './lifecycle-actions.js'
+import { writeDesktopDomainTicket, writeDesktopNotification, type DesktopNotification } from './lifecycle-actions.js'
 import { formatRelativeTime } from './relative-time.js'
 
 /** 通知中心（帧 61） / R10.
@@ -133,6 +133,30 @@ export function NotificationCenterPage({ list, navigate }: NotificationCenterPag
     }
   }
 
+  /** T9: the 待办工单 card decides the Ticket in place — confirm runs the
+   *  Assignment (its own await), reject ends it by name. The receipt re-reads
+   *  state so the card, the ledger and `/.sage/state`'s domain slot agree. */
+  const decideTicket = async (item: DesktopNotification, action: 'confirm' | 'reject'): Promise<void> => {
+    if (busy || item.action === undefined) return
+    setBusy(true)
+    setNote('')
+    try {
+      const outcome = await writeDesktopDomainTicket(item.action.ticketId, action)
+      if (outcome.kind === 'saved') {
+        await load()
+        setNote(action === 'confirm'
+          ? (outcome.ticket.endReason === 'succeeded' ? '工单已确认并派发。' : `工单已确认，执行结果：${outcome.ticket.endReason ?? outcome.ticket.state}。`)
+          : '工单已驳回。')
+      } else if (outcome.kind === 'refused') {
+        setNote(`工单操作被拒绝（${outcome.code}）。`)
+      } else {
+        setNote('工单操作未完成：域台账不可用。')
+      }
+    } finally {
+      setBusy(false)
+    }
+  }
+
   const pendingActions = list?.state === 'read' ? list.counts.action : 0
 
   return <section className="welcome-content partition-page" aria-label="通知中心">
@@ -178,10 +202,17 @@ export function NotificationCenterPage({ list, navigate }: NotificationCenterPag
                     ? null
                     : <time className="partition-row-note" dateTime={item.createdAt} title={item.createdAt}>{`创建于 ${created}`}</time>}
                 </div>
-                {item.readAt === null
-                  ? <button type="button" className="text-button" aria-label={`标记已读 ${item.title}`} disabled={busy}
-                    onClick={() => { void markRead(item.notificationId) }}>标记已读</button>
-                  : <span className="partition-row-note">已读</span>}
+                {item.action?.kind === 'domain-ticket'
+                  ? <span className="partition-row-actions" data-ticket-action={item.action.ticketId}>
+                    <button type="button" className="primary-button" aria-label={`确认工单 ${item.title}`} disabled={busy}
+                      onClick={() => { void decideTicket(item, 'confirm') }}>确认执行</button>
+                    <button type="button" className="text-button" aria-label={`驳回工单 ${item.title}`} disabled={busy}
+                      onClick={() => { void decideTicket(item, 'reject') }}>驳回</button>
+                  </span>
+                  : item.readAt === null
+                    ? <button type="button" className="text-button" aria-label={`标记已读 ${item.title}`} disabled={busy}
+                      onClick={() => { void markRead(item.notificationId) }}>标记已读</button>
+                    : <span className="partition-row-note">已读</span>}
               </li>
             })}
           </ul>}

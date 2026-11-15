@@ -43,6 +43,7 @@ import { UsageBillingPage } from './usage-billing-page.js'
 import { DesktopSessionView } from './session-view.js'
 import { closeDesktopArtifact, openDesktopArtifact, retryDesktopArtifact, setDesktopArtifactFullscreen, setDesktopArtifactWindow } from './artifacts.js'
 import { answerDesktopApproval, answerDesktopClarification, editPendingInput, editQueueItem, removePendingInput, removeQueueItem, revokeDesktopApprovalGrant, withdrawDesktopApproval, type SessionControlResult } from './session-controls.js'
+import { readDesktopJobOutput } from './jobs.js'
 import { readDesktopTerminal } from './terminal.js'
 import { observeDesktopArtifacts, type DesktopObserveOutcome } from './run-log.js'
 import { openDesktopExternalLink } from './governance.js'
@@ -89,7 +90,7 @@ export function DesktopPage({
   const [settingsController] = useState(() => createSettingsController())
   // P04: the extensions store controller behind the installed-plugins tab.
   const [extensionsController] = useState(() => createExtensionsController())
-  const { state, session, draft, changeDraft, notice, setNotice, busy, uncertain, streamingText, refreshNow, retry, withdraw, actOnSession } = useDesktopSession(readState)
+  const { state, session, draft, changeDraft, notice, setNotice, busy, uncertain, streamingText, streamingReasoning, refreshNow, retry, withdraw, actOnSession } = useDesktopSession(readState)
   // ADR-0300: one action path for the artifact rail — the route answers, then the projection
   // is re-read; a refusal leaves the surface as-is (the card state still tells the truth).
   const runArtifactAction = (action: () => Promise<boolean>): Promise<boolean> => action().then((ok) => { refreshNow(); return ok })
@@ -528,7 +529,9 @@ export function DesktopPage({
               {...(session.messageFlags === undefined ? {} : { messageFlags: session.messageFlags })}
               onMessageFlagsChanged={() => refreshNow()}
               {...(session.replyError === undefined ? {} : { replyError: session.replyError })}
+              {...(session.lastCommand === null ? {} : { lastCommand: session.lastCommand })}
               streaming={streamingText}
+              streamingReasoning={streamingReasoning}
               turnProcess={session.turnProcess}
               approvals={session.approvals}
               clarifications={session.clarifications}
@@ -536,6 +539,7 @@ export function DesktopPage({
               pending={session.pending}
               queue={session.queue}
               terminal={session.terminal}
+              jobs={session.jobs}
               toolResults={session.toolResults}
               sideChats={session.sideChats}
               matterRef={session.context.matterRef}
@@ -551,6 +555,7 @@ export function DesktopPage({
               onPendingChange={(action) => runSessionControl(() => action.kind === 'edit' ? editPendingInput(action.itemId, action.text) : removePendingInput(action.itemId))}
               onQueueChange={(action) => runSessionControl(() => action.kind === 'edit' ? editQueueItem(action.itemId, action.text) : removeQueueItem(action.itemId))}
               onTerminalRead={(terminalId) => readDesktopTerminal(terminalId)}
+              onJobRead={(jobId, range) => readDesktopJobOutput(jobId, range)}
               onVerifyQueue={() => refreshNow()}
               {...(state.kind === 'read' && state.artifacts !== undefined ? { artifacts: state.artifacts } : {})}
               {...(state.kind === 'read' && state.attachments !== undefined ? { attachments: state.attachments } : {})}
@@ -698,6 +703,9 @@ export function DesktopPage({
                 : {})}
               {...(state.kind === 'read' && state.playbooks?.state === 'read' ? { playbooks: state.playbooks.playbooks } : {})}
               {...(state.kind === 'read' && state.automation !== undefined ? { automation: state.automation } : {})}
+              {...(state.kind === 'read' && state.domain !== undefined ? { domain: state.domain } : {})}
+              {...(state.kind === 'read' && state.scheduleCatalog !== undefined ? { schedule: state.scheduleCatalog } : {})}
+              {...(state.kind === 'read' ? { scheduleMatterRef: state.activeContext?.state === 'active' ? state.activeContext.matterId : null } : {})}
               onAutomationChanged={() => { void refreshNow() }}
               {...(availableWorkspaces.length === 0 ? {} : { onRunPlaybook: async (playbookRef: string) => {
                 // R1: a run needs a workspace. Frame 59: one run, recorded — `started` means the
@@ -742,7 +750,7 @@ export function DesktopPage({
           {...(state.kind === 'read' && state.attachments !== undefined ? { attachments: state.attachments } : {})}
           {...(state.kind === 'read' && state.artifacts !== undefined ? { observedArtifactCount: state.artifacts.cards.length } : {})}
           {...(session?.plans?.state === 'read' ? { acceptedPlanStepCount: session.plans.plans.filter((p) => p.state === 'accepted').reduce((acc, p) => acc + p.steps.length, 0) } : {})}
-          {...(session === undefined ? {} : { matterRef: session.context.matterRef, queue: session.queue })}
+          {...(session === undefined ? {} : { matterRef: session.context.matterRef, queue: session.queue, sessionCommands: session.commands, sessionGoal: session.goal })}
           onAddWorkspace={workspacePick.addWorkspaceFolder}
           pendingWorkspace={workspacePick.pendingWorkspace}
           onClearWorkspacePick={workspacePick.clearWorkspacePick}

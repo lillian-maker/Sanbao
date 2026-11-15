@@ -29,6 +29,7 @@ import {
 } from '../security/compatibility.js'
 import { toCompatibilityMatrixV2ProviderResult } from '../security/compatibility-matrix-provider.js'
 import { ACTION_AUTHORITY_TABLE } from './action-authority-table.js'
+import type { GenerationMatrixOverlayLoad } from './generation-matrix-overlay.js'
 import { loadOrganizationPolicy } from './organization-policy.js'
 import type { CompatibilityMatrixPublicationLoad, RequirementBundleLoad } from './publication-bundle.js'
 import type { RuntimeInventoryReadinessPort } from './runtime-inventory-readiness.js'
@@ -55,6 +56,11 @@ export interface SessionPromptCompatibilityOptions {
   readonly runtimeReadiness: RuntimeInventoryReadinessPort
   /** The store-validated committed digest of one revision, or undefined when unknown. */
   readonly revisionDigest: (matterId: string, revisionId: string) => string | undefined
+  /** T19 (ADR-0490): the generation-local overlay read, consulted ONLY after the shipped
+   *  matrix answered `matrix-pair-not-found`. Called with the trusted observation so the
+   *  loader can re-verify the overlay file against the evidence's `receiptDigest`; absent
+   *  keeps shipped-only behavior. */
+  readonly generationMatrixOverlay?: (observation: RuntimeInventoryObservation) => GenerationMatrixOverlayLoad
   readonly now: () => string
 }
 
@@ -156,13 +162,35 @@ export function createSessionPromptCompatibilityPort(
     // against wall-clock drift.
     const evaluatedAt = observation.evidence.observedAt
 
-    const matrix = publication.provider.resolve({
-      schemaVersion: 'sage.compatibility-matrix-provider-request.v2',
+    const providerRequest = {
+      schemaVersion: 'sage.compatibility-matrix-provider-request.v2' as const,
       targetSemanticDigest: targetSemantic.targetSemanticDigest,
       runtimeDescriptorDigest: observation.descriptor.runtimeDescriptorDigest,
       evaluatedAt,
-      matrixId: publication.matrixId,
-    })
+    }
+    let matrix = publication.provider.resolve({ ...providerRequest, matrixId: publication.matrixId })
+    if (matrix.kind !== 'available' && matrix.code === 'matrix-pair-not-found'
+      && options.generationMatrixOverlay !== undefined) {
+      // T19: a pair miss on the shipped artifact may be one the generation itself published
+      // at materialize. The loader re-verifies the overlay bytes against the receipt the
+      // observation sealed; a broken seal is its own named refusal, never a fallback guess.
+      const overlay = options.generationMatrixOverlay(observation)
+      if (!overlay.ok) {
+        probeBranch('generation-overlay', { state: 'load-failed', code: overlay.code, reason: overlay.reason })
+        return { state: 'unavailable', code: 'generation-matrix-overlay-invalid' }
+      }
+      if (overlay.overlay !== undefined) {
+        const candidate = overlay.overlay.provider.resolve({ ...providerRequest, matrixId: overlay.overlay.matrixId })
+        if (candidate.kind === 'available') {
+          probeBranch('generation-overlay', {
+            state: 'paired', matrixId: candidate.matrixId, generation: observation.evidence.activeGeneration,
+          })
+          matrix = candidate
+        } else {
+          probeBranch('generation-overlay', { state: 'miss', code: candidate.code, generation: observation.evidence.activeGeneration })
+        }
+      }
+    }
     if (matrix.kind !== 'available') {
       probeBranch('matrix', {
         code: matrix.code,
@@ -263,6 +291,9 @@ export function createSessionPromptCompatibilityPort(
           ]),
           outcome: 'equivalent',
           evidence: built.evidence,
+          // T19: the persist step cannot re-derive the local artifact's bytes from the
+          // shipped publication — the fact carries the exact bytes the kernel resolved.
+          historicalMatrix: built.historicalMatrix,
         },
       }
     }

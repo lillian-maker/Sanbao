@@ -224,6 +224,7 @@ export function ExtensionsPage({ controller }: { readonly controller?: Extension
       <ExtensionsMarketView kind={kind === '智能体' ? '插件' : kind} onKind={setMarketKind}
         onBack={() => setMarket(false)}
         installedPluginsCount={pluginsCount}
+        pluginRuntime={snapshot !== null && snapshot.read.kind === 'read' ? snapshot.read.runtime : undefined}
         onAddConnector={() => { setMarket(false); setKind('连接器'); setAdding(true) }}
         onInstallExtension={(targetKind, entry) => addLocalItem(targetKind, entry)} />
     </section>
@@ -330,7 +331,7 @@ export function ExtensionsPage({ controller }: { readonly controller?: Extension
       })()
       : <div className="extensions-empty" role="status">{extensionsUnavailableText(unavailableCode)}</div>}
     {kind === '连接器' && adding
-      ? <McpForm onClose={() => setAdding(false)} onRegisterLocal={(entry) => addLocalItem('连接器', { ...entry, origin: 'user' })} />
+      ? <McpForm onClose={() => setAdding(false)} />
       : null}
   </section>
 }

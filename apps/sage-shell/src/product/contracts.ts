@@ -9,6 +9,35 @@ export const SAGE_PREFERENCES_PATH = '/.sage/preferences' as const
 export const SAGE_SETTINGS_PATH = '/.sage/settings' as const
 /** P04: the local extensions store — GET reads the user-layer plugin declarations. */
 export const SAGE_EXTENSIONS_PATH = '/.sage/extensions' as const
+/** T16 (ADR-0477): the community plugin catalog proxy — GET with q/limit returns a
+ *  trimmed, peer-annotated slice of the public dsh-plugin-catalog index. */
+export const SAGE_EXTENSIONS_CATALOG_PATH = '/.sage/extensions/catalog' as const
+/** T17 (ADR-0486): the generational plugin install — GET reads the current job plus the
+ *  install ledger fold; POST submits one install (name + spec + mountId + peerRange).
+ *  A succeeded install is a NEW GENERATION: it cannot be live before relaunch. */
+export const SAGE_EXTENSIONS_INSTALL_PATH = '/.sage/extensions/install' as const
+
+/** The wire shape of one catalog row behind SAGE_EXTENSIONS_CATALOG_PATH. */
+export interface PluginCatalogItemView {
+  readonly name: string
+  readonly title: string
+  readonly description: string | null
+  readonly version: string | null
+  readonly category: string | null
+  readonly enginesDsh: string | null
+  readonly peerStatus: 'ok' | 'incompatible' | 'unknown'
+  readonly publishedAt: string | null
+  readonly homepage: string | null
+  readonly repository: string | null
+}
+
+export interface PluginCatalogReadView {
+  readonly state: 'read'
+  readonly capturedAt: string
+  readonly query: string
+  readonly total: number
+  readonly items: readonly PluginCatalogItemView[]
+}
 /** ADR-0334: the instance credential surface (`describe` / `set`); values are write-only. */
 export const SAGE_CREDENTIALS_PATH = '/.sage/credentials' as const
 /** ADR-0339: the saved-model-routes surface. */

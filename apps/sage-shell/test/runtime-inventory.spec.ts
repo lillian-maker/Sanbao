@@ -36,8 +36,8 @@ const OBSERVED_AT = '2026-09-28T10:00:00.000Z'
 const BOOT_ID = 'sage-host:11111111-1111-4111-8111-111111111111'
 // Re-anchored 2026-10-10 after C2A canonicalization v2 (ADR-0281): the fixture's attestation
 // digests legitimately changed, so every value chained from them did too.
-const GOLDEN_PROJECTION_CANONICAL = '{"schemaVersion":"sage.host-live-inventory-projection.v1","canonicalizationVersion":"sage.host-live-inventory-projection-canonical-json.v1","bootId":"sage-host:11111111-1111-4111-8111-111111111111","runtimeGeneration":7,"activeGeneration":"available-generation","manifestSha256":"9655f73e44ad0669e6f4c9dbf4b6c1d3ef9811b7ac0d41590aba592aead9182c","loaderPhase":"active","hostProtocolVersion":"5","harnessVersion":"0.2.0-rc.2","ownedProfileDigest":"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","artifactSetDigest":"sha256:b9a73368af128224b1317ce0c6e8b3dc0e6a41a0e76aba0eb9325cf06e7e42f6","installerMetadataDigest":"sha256:30c8d2783ad5dc230db30d328df67a36d2dcde7accc94b389acf2c3eea20e9f3","artifactAttestationDigest":"sha256:a90327decf4b6755e4c21e81edc5f184e82672e5e3d42f48f43d9d88f39d623e","observedAt":"2026-09-28T10:00:00.000Z","expiresAt":"2026-09-28T10:00:30.000Z"}'
-const GOLDEN_PROJECTION_DIGEST = 'sha256:c4f5968eb91e9586c8738d4c52b5164d65b2844ce9538825795ddb336dcafcd4'
+const GOLDEN_PROJECTION_CANONICAL = '{"schemaVersion":"sage.host-live-inventory-projection.v1","canonicalizationVersion":"sage.host-live-inventory-projection-canonical-json.v1","bootId":"sage-host:11111111-1111-4111-8111-111111111111","runtimeGeneration":7,"activeGeneration":"available-generation","manifestSha256":"9655f73e44ad0669e6f4c9dbf4b6c1d3ef9811b7ac0d41590aba592aead9182c","loaderPhase":"active","hostProtocolVersion":"5","harnessVersion":"0.2.1-rc.5","ownedProfileDigest":"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","artifactSetDigest":"sha256:b9a73368af128224b1317ce0c6e8b3dc0e6a41a0e76aba0eb9325cf06e7e42f6","installerMetadataDigest":"sha256:30c8d2783ad5dc230db30d328df67a36d2dcde7accc94b389acf2c3eea20e9f3","artifactAttestationDigest":"sha256:a90327decf4b6755e4c21e81edc5f184e82672e5e3d42f48f43d9d88f39d623e","observedAt":"2026-09-28T10:00:00.000Z","expiresAt":"2026-09-28T10:00:30.000Z"}'
+const GOLDEN_PROJECTION_DIGEST = 'sha256:773104ab407b87b81574d22a2818e5a3ffb824e55ee98e26b5f5cbc28a820fce'
 const created: string[] = []
 
 function temporary(label: string): string {
@@ -111,7 +111,7 @@ function activeSnapshot(fixture: ActiveFixture): HostLiveInventorySnapshot {
     manifestSha256: fixture.manifestSha256,
     loaderPhase: 'active',
     hostProtocolVersion: '5',
-    harnessVersion: '0.2.0-rc.2',
+    harnessVersion: '0.2.1-rc.5',
   })
 }
 
@@ -146,7 +146,7 @@ describe('WT-02C.2B Host live inventory projection', () => {
         manifestSha256: fixture.manifestSha256,
         loaderPhase: 'active',
         hostProtocolVersion: '5',
-        harnessVersion: '0.2.0-rc.2',
+        harnessVersion: '0.2.1-rc.5',
         ownedProfileDigest: fixture.attestation?.ownedProfileDigest,
         artifactSetDigest: fixture.attestation?.artifactSetDigest,
         installerMetadataDigest: fixture.attestation?.installerMetadataDigest,
@@ -167,7 +167,7 @@ describe('WT-02C.2B Host live inventory projection', () => {
       manifestSha256: fixture.manifestSha256,
       loaderPhase: 'active',
       hostProtocolVersion: '5',
-      harnessVersion: '0.2.0-rc.2',
+      harnessVersion: '0.2.1-rc.5',
       ownedProfileDigest: fixture.attestation?.ownedProfileDigest,
       artifactSetDigest: fixture.attestation?.artifactSetDigest,
       installerMetadataDigest: fixture.attestation?.installerMetadataDigest,

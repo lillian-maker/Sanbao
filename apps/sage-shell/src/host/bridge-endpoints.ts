@@ -91,7 +91,7 @@ interface SessionControllerStreamProvider {
   }, signal: AbortSignal): unknown
   control(signal: AbortSignal): unknown
 }
-/** Pinned runtime 0.2.0-rc.2 exposes only `create`/`open`/`flush`/`stat`/`list` on the
+/** Pinned runtime 0.2.1-rc.5 exposes only `create`/`open`/`flush`/`stat`/`list` on the
  *  sessionPersistence service — there is no id-addressed `readFrom` (`lib/types/index.d.ts`). A
  *  read is an `open(id, 'read')` handle plus `handle.read(offset, length)`. The declarations below
  *  mirror that package face; only the read half is wired. */
@@ -122,6 +122,36 @@ interface TerminalsProvider {
 interface AgentsProvider {
   get(sessionId: string): unknown
 }
+/** Batch C / T12: `ctx.commands` (`dsh-commands`) — the slash-command registry. `list` reads
+ *  the effective descriptors for one live agent (global layer + scoped shadows); `execute`
+ *  parses and runs a complete `/name args` line without sending it to the model. */
+interface CommandsProvider {
+  list(agent: unknown): unknown
+  execute(agent: unknown, line: string, attachments: readonly unknown[], signal: AbortSignal): unknown
+}
+/** Batch C / T12: `ctx.goals` (`dsh-goal`) — the durable goal service; `get` reads the live
+ *  agent's current goal snapshot (or the pre-create null). */
+interface GoalsProvider {
+  get(agent: unknown): unknown
+}
+/** T3: `ctx.jobs` (`dsh-jobs`, mounted by `dsh-jobs-local`), shaped as the package declares —
+ *  owner-fenced `list` and the observer-side ring read `readAt`. The model-facing `read`
+ *  (consuming cursor), `start`/`kill`/`remove`/`wait` are deliberately never wired: the roster
+ *  observes, it cannot steer. */
+interface JobsProvider {
+  list(caller?: string): unknown
+  readAt(id: string, from: number, caller?: string): unknown
+}
+/** T4: `ctx.schedule` (`dsh-schedule`), narrowed to the management face the Automation skeleton
+ *  needs — the global catalog, one task's delivery receipts, and the two mutations. `list`,
+ *  `update`, `wait`… stay unwired. The service's own `ScheduleToolError` values come back as
+ *  results, not throws, and are passed through with their stable `code`. */
+interface ScheduleProvider {
+  catalog(): Promise<unknown>
+  create(sessionId: string, request: unknown, signal?: AbortSignal): Promise<unknown>
+  delete(request: unknown, signal?: AbortSignal): Promise<unknown>
+  history(request: unknown): Promise<unknown>
+}
 interface WorkspaceFilesProvider {
   list(scope: WorkspaceFileScopeLike, path: string, signal: AbortSignal): unknown
   stat(scope: WorkspaceFileScopeLike, path: string, signal: AbortSignal): unknown
@@ -131,7 +161,7 @@ interface WorkspaceFilesProvider {
   readAll(scope: WorkspaceFileScopeLike, path: string, signal: AbortSignal): unknown
 }
 /** Ticket 015: the filesystem-observation feed (clues only — the OS is not watched).
- *  Pinned 0.2.0-rc.2 `WorkspaceFiles.changes` takes `(scope, path, signal)`; older test stubs pass
+ *  Pinned 0.2.1-rc.5 `WorkspaceFiles.changes` takes `(scope, path, signal)`; older test stubs pass
  *  `(scope, signal)`. Both are accepted here, and per-boot `fs/observed` clues recorded by the host
  *  during turns are replayed after the `ready` frame so post-turn `observe()` sees files created or
  *  modified before the bounded `changes` stream was opened. */
@@ -146,6 +176,11 @@ export interface ObservedWorkspaceClue {
 interface WorkspaceFileScopeLike {
   readonly sessionId: string
   readonly workspaceRoot: string
+}
+/** ADR-0476: `ctx.officeToPdf` (`dsh-office-to-pdf`), shaped as the package declares — the
+ *  render half only; `convert`/`getGeneration` stay unexposed. */
+interface OfficeToPdfProvider {
+  render(scope: WorkspaceFileScopeLike, path: string, priority: 'foreground' | 'background', signal: AbortSignal): Promise<unknown>
 }
 /** The base's file-upload service (`declare module '@deepseek-ai/cordis'`), streaming half only. */
 interface FileUploadsProvider {
@@ -240,6 +275,86 @@ function boundedLabel(value: unknown, max: number): string | null {
   const trimmed = value.trim()
   if (trimmed === '') return null
   return trimmed.length > max ? trimmed.slice(0, max) : trimmed
+}
+
+/** T4: one ScheduleRecord projected for the wire — identity, rule kind, name, instruction,
+ *  the committed UTC target, and the rule's own small fields (interval, expression, zone,
+ *  weekday set). `status`/`sessionId`/`lastDelivery` are catalog members, not record members. */
+function scheduleRecordView(record: Record<string, unknown>): Record<string, unknown> | null {
+  const id = boundedLabel(record.id, 128)
+  const kind = boundedLabel(record.kind, 32)
+  const title = boundedLabel(record.title, 160)
+  const prompt = boundedLabel(record.prompt, 4000)
+  const scheduledAt = boundedLabel(record.scheduledAt, 64)
+  // `prompt` is required on after/at records but optional on every/daily/weekly/cron rows —
+  // a recurring record without it is still a valid view.
+  if (id === null || kind === null || title === null || scheduledAt === null) return null
+  const view: Record<string, unknown> = { id, kind, title, scheduledAt }
+  if (prompt !== null) view.prompt = prompt
+  if (typeof record.afterSeconds === 'number' && Number.isSafeInteger(record.afterSeconds)) view.afterSeconds = record.afterSeconds
+  if (typeof record.everySeconds === 'number' && Number.isSafeInteger(record.everySeconds)) view.everySeconds = record.everySeconds
+  for (const key of ['time', 'timeZone', 'expression'] as const) {
+    const field = boundedLabel(record[key], 128)
+    if (field !== null) view[key] = field
+  }
+  if (Array.isArray(record.weekdays)) {
+    const weekdays = record.weekdays.filter((day): day is number => typeof day === 'number' && Number.isSafeInteger(day) && day >= 1 && day <= 7)
+    if (weekdays.length === record.weekdays.length && weekdays.length > 0) view.weekdays = weekdays
+  }
+  return view
+}
+
+/** T4: the six `schedule_create` selectors — exactly one must ride the request; its shape is
+ *  validated at the primitive level here and semantically by the service's own schema. */
+function readScheduleSelector(record: Record<string, unknown>): Record<string, unknown> | undefined {
+  const keys = ['after_seconds', 'at', 'every_seconds', 'daily', 'weekly', 'cron'] as const
+  const present = keys.filter((key) => record[key] !== undefined)
+  if (present.length !== 1) return undefined
+  const key = present[0]!
+  const value = record[key]
+  switch (key) {
+    case 'after_seconds':
+    case 'every_seconds':
+      return typeof value === 'number' && Number.isSafeInteger(value) && value > 0 && value <= 31_536_000
+        ? { [key]: value }
+        : undefined
+    case 'at':
+      if (typeof value === 'string') {
+        return value !== '' && value === value.trim() && value.length <= 64 && !value.includes(' ') ? { at: value } : undefined
+      }
+      if (!isRecord(value)) return undefined
+      {
+        const date = boundedLabel(value.date, 16)
+        const time = boundedLabel(value.time, 32)
+        const zone = boundedLabel(value.time_zone, 64)
+        return date === null || time === null || zone === null ? undefined : { at: { date, time, time_zone: zone } }
+      }
+    case 'daily':
+      if (!isRecord(value)) return undefined
+      {
+        const time = boundedLabel(value.time, 32)
+        const zone = boundedLabel(value.time_zone, 64)
+        return time === null || zone === null ? undefined : { daily: { time, time_zone: zone } }
+      }
+    case 'weekly':
+      if (!isRecord(value) || !Array.isArray(value.weekdays)) return undefined
+      {
+        const time = boundedLabel(value.time, 32)
+        const zone = boundedLabel(value.time_zone, 64)
+        const weekdays = value.weekdays.filter((day): day is number => typeof day === 'number' && Number.isSafeInteger(day) && day >= 1 && day <= 7)
+        if (time === null || zone === null || weekdays.length === 0 || weekdays.length !== value.weekdays.length) return undefined
+        return { weekly: { time, time_zone: zone, weekdays } }
+      }
+    case 'cron':
+      if (!isRecord(value)) return undefined
+      {
+        const expression = boundedLabel(value.expression, 128)
+        const zone = boundedLabel(value.time_zone, 64)
+        return expression === null || zone === null ? undefined : { cron: { expression, time_zone: zone } }
+      }
+    default:
+      return undefined
+  }
 }
 
 /** One workspace identity as the base's request objects carry it. */
@@ -1058,6 +1173,99 @@ export async function resolveBridgeCall(ctx: BridgeContext, endpoint: string, pa
     return { ok: true, result: { accepted: true } }
   }
 
+  // Batch C / T12: the `/` composer surface. The catalog is display-only discovery over the
+  // same registry `commands/execute` dispatches against — a row exists only when the live
+  // agent's scope actually registered it (preset commands like /compact, /goal included).
+  if (endpoint === 'commands/catalog') {
+    const record = readWorkspaceRequest(payload, ['sessionId'])
+    if (record === undefined) return { ok: false, code: 'bridge-payload-invalid' }
+    if (!isWorkspaceRef(record.sessionId)) return { ok: false, code: 'bridge-workspace-ref-invalid' }
+    const commands = ctx.get('commands') as Partial<CommandsProvider> | undefined
+    if (typeof commands?.list !== 'function') return { ok: false, code: 'bridge-provider-unavailable' }
+    const agents = ctx.get('agents') as Partial<AgentsProvider> | undefined
+    if (typeof agents?.get !== 'function') return { ok: false, code: 'bridge-provider-unavailable' }
+    const agent = agents.get(record.sessionId as string)
+    if (agent === undefined || agent === null) return { ok: false, code: 'bridge-session-not-live' }
+    let value: unknown
+    try {
+      value = commands.list(agent)
+    } catch {
+      return { ok: false, code: 'bridge-provider-failed' }
+    }
+    if (!Array.isArray(value)) return { ok: false, code: 'bridge-commands-unreadable' }
+    const entries = value.slice(0, 128).map((entry) => {
+      if (!isRecord(entry)) return null
+      const name = boundedLabel(entry.name, 64)
+      const description = boundedLabel(entry.description, 400)
+      if (name === null || description === null) return null
+      const input = isRecord(entry.input) ? boundedLabel(entry.input.hint, 200) : null
+      return { name, description, ...(input === null ? {} : { hint: input }) }
+    }).filter((row): row is NonNullable<typeof row> => row !== null)
+    return crossable({ entries })
+  }
+
+  if (endpoint === 'commands/execute') {
+    const record = readWorkspaceRequest(payload, ['sessionId', 'line'])
+    if (record === undefined) return { ok: false, code: 'bridge-payload-invalid' }
+    if (!isWorkspaceRef(record.sessionId)) return { ok: false, code: 'bridge-workspace-ref-invalid' }
+    const line = boundedLabel(record.line, 4096)
+    if (line === null || !line.startsWith('/')) return { ok: false, code: 'bridge-payload-invalid' }
+    const commands = ctx.get('commands') as Partial<CommandsProvider> | undefined
+    if (typeof commands?.execute !== 'function') return { ok: false, code: 'bridge-provider-unavailable' }
+    const agents = ctx.get('agents') as Partial<AgentsProvider> | undefined
+    if (typeof agents?.get !== 'function') return { ok: false, code: 'bridge-provider-unavailable' }
+    const agent = agents.get(record.sessionId as string)
+    if (agent === undefined || agent === null) return { ok: false, code: 'bridge-session-not-live' }
+    const cancellation = new AbortController()
+    try {
+      const value = await commands.execute(agent, line, [], cancellation.signal)
+      if (value === undefined) return { ok: false, code: 'bridge-command-unresolved' }
+      if (!isRecord(value) || !isRecord(value.result)) return { ok: false, code: 'bridge-command-unreadable' }
+      const result = value.result
+      if (result.kind !== 'success' && result.kind !== 'error') return { ok: false, code: 'bridge-command-unreadable' }
+      return crossable({ kind: result.kind, text: boundedLabel(result.text, 16000) })
+    } catch {
+      return { ok: false, code: 'bridge-provider-failed' }
+    } finally {
+      cancellation.abort()
+    }
+  }
+
+  // Batch C / T12: GoalBar's read half — the live agent's durable goal snapshot.
+  if (endpoint === 'goals/get') {
+    const record = readWorkspaceRequest(payload, ['sessionId'])
+    if (record === undefined) return { ok: false, code: 'bridge-payload-invalid' }
+    if (!isWorkspaceRef(record.sessionId)) return { ok: false, code: 'bridge-workspace-ref-invalid' }
+    const goals = ctx.get('goals') as Partial<GoalsProvider> | undefined
+    if (typeof goals?.get !== 'function') return { ok: false, code: 'bridge-provider-unavailable' }
+    const agents = ctx.get('agents') as Partial<AgentsProvider> | undefined
+    if (typeof agents?.get !== 'function') return { ok: false, code: 'bridge-provider-unavailable' }
+    const agent = agents.get(record.sessionId as string)
+    if (agent === undefined || agent === null) return { ok: false, code: 'bridge-session-not-live' }
+    let value: unknown
+    try {
+      value = goals.get(agent)
+    } catch {
+      return { ok: false, code: 'bridge-provider-failed' }
+    }
+    // `goals.get` returns the live GoalView ({objective, phase, roundsStarted, activation})
+    // or undefined for a session with no goal — both are readable outcomes, not failures.
+    if (value === undefined || value === null) return crossable({ goal: null })
+    if (!isRecord(value)) return { ok: false, code: 'bridge-goal-unreadable' }
+    const objective = boundedLabel(value.objective, 400)
+    const phase = boundedLabel(value.phase, 32)
+    if (objective === null || phase === null) return { ok: false, code: 'bridge-goal-unreadable' }
+    return crossable({
+      goal: {
+        objective,
+        phase,
+        roundsStarted: typeof value.roundsStarted === 'number' ? value.roundsStarted : null,
+        maxGoalRounds: typeof value.maxGoalRounds === 'number' ? value.maxGoalRounds : null,
+        activation: boundedLabel(value.activation, 16),
+      },
+    })
+  }
+
   if (endpoint === 'session/plan-mode') {
     const record = readWorkspaceRequest(payload, ['sessionId'])
     if (record === undefined) return { ok: false, code: 'bridge-payload-invalid' }
@@ -1220,6 +1428,296 @@ export async function resolveBridgeCall(ctx: BridgeContext, endpoint: string, pa
     })
   }
 
+  if (endpoint === 'session/jobs') {
+    const record = readWorkspaceRequest(payload, ['sessionId'])
+    if (record === undefined) return { ok: false, code: 'bridge-payload-invalid' }
+    if (!isWorkspaceRef(record.sessionId)) return { ok: false, code: 'bridge-workspace-ref-invalid' }
+    const jobs = ctx.get('jobs') as Partial<JobsProvider> | undefined
+    if (typeof jobs?.list !== 'function') return { ok: false, code: 'bridge-provider-unavailable' }
+    let value: unknown
+    try {
+      // The registry's own owner fence applies: owned rows for this session plus unowned ones.
+      value = jobs.list(record.sessionId as string)
+    } catch {
+      return { ok: false, code: 'bridge-provider-failed' }
+    }
+    if (!Array.isArray(value)) return { ok: false, code: 'bridge-job-unreadable' }
+    const rows = value.slice(0, 64).map((entry) => {
+      if (!isRecord(entry)) return null
+      const id = boundedLabel(entry.id, 128)
+      const kind = boundedLabel(entry.kind, 64)
+      const label = boundedLabel(entry.label, 256)
+      const status = boundedLabel(entry.status, 32)
+      if (id === null || kind === null || label === null || status === null) return null
+      if (status !== 'running' && status !== 'stopping' && status !== 'completed'
+        && status !== 'killed' && status !== 'failed') return null
+      const output = isRecord(entry.output) ? entry.output : null
+      return {
+        id,
+        kind,
+        label,
+        owner: boundedLabel(entry.owner, 128),
+        status,
+        progress: boundedLabel(entry.progress, 256),
+        detail: boundedLabel(entry.detail, 256),
+        startedAt: typeof entry.startedAt === 'number' && Number.isFinite(entry.startedAt) ? entry.startedAt : null,
+        finishedAt: typeof entry.finishedAt === 'number' && Number.isFinite(entry.finishedAt) ? entry.finishedAt : null,
+        outputTotal: output !== null && typeof output.total === 'number' && Number.isSafeInteger(output.total) && output.total >= 0
+          ? output.total
+          : 0,
+      }
+    }).filter((row): row is NonNullable<typeof row> => row !== null)
+    return crossable({ jobs: rows })
+  }
+
+  if (endpoint === 'session/job-output') {
+    const record = readRequestWithOptional(payload, ['sessionId', 'jobId'], ['offset'])
+    if (record === undefined) return { ok: false, code: 'bridge-payload-invalid' }
+    if (!isWorkspaceRef(record.sessionId) || !isWorkspaceRef(record.jobId)) return { ok: false, code: 'bridge-workspace-ref-invalid' }
+    const offset = record.offset
+    if (offset !== undefined && (typeof offset !== 'number' || !Number.isSafeInteger(offset) || offset < 0)) {
+      return { ok: false, code: 'bridge-payload-invalid' }
+    }
+    const jobs = ctx.get('jobs') as Partial<JobsProvider> | undefined
+    if (typeof jobs?.list !== 'function' || typeof jobs?.readAt !== 'function') {
+      return { ok: false, code: 'bridge-provider-unavailable' }
+    }
+    // The registry collapses "unknown" and "foreign" into plain errors; probing the caller-fenced
+    // list first keeps both honest as `bridge-job-unknown` — the fence itself makes an owned job
+    // of another session indistinguishable from a missing one, and that indistinguishability is
+    // the privacy property, not a gap in the error table.
+    let listed: unknown
+    try {
+      listed = jobs.list(record.sessionId as string)
+    } catch {
+      return { ok: false, code: 'bridge-provider-failed' }
+    }
+    if (!Array.isArray(listed)) return { ok: false, code: 'bridge-job-unreadable' }
+    const visible = listed.some((entry) => isRecord(entry) && entry.id === record.jobId)
+    if (!visible) return { ok: false, code: 'bridge-job-unknown' }
+    let value: unknown
+    try {
+      // readAt is the observer face: absolute offsets, never the model's consuming cursor.
+      value = jobs.readAt(record.jobId as string, offset === undefined ? 0 : offset, record.sessionId as string)
+    } catch {
+      return { ok: false, code: 'bridge-provider-failed' }
+    }
+    if (!isRecord(value) || !Array.isArray(value.chunks)) return { ok: false, code: 'bridge-job-unreadable' }
+    let text = ''
+    for (const chunk of value.chunks) {
+      if (isRecord(chunk) && typeof chunk.text === 'string') text += chunk.text
+    }
+    return crossable({
+      text: text.length > 65_536 ? text.slice(0, 65_536) : text,
+      next: typeof value.next === 'number' && Number.isSafeInteger(value.next) ? value.next : 0,
+      lossy: value.lossy === true,
+    })
+  }
+
+  if (endpoint === 'schedule/catalog') {
+    if (payload.length !== 1 || !isRecord(payload[0]) || Object.keys(payload[0]).length !== 0) {
+      return { ok: false, code: 'bridge-payload-invalid' }
+    }
+    const schedule = ctx.get('schedule') as Partial<ScheduleProvider> | undefined
+    if (typeof schedule?.catalog !== 'function') return { ok: false, code: 'bridge-provider-unavailable' }
+    let value: unknown
+    try {
+      value = await schedule.catalog()
+    } catch {
+      return { ok: false, code: 'bridge-provider-failed' }
+    }
+    if (!Array.isArray(value)) return { ok: false, code: 'bridge-schedule-unreadable' }
+    const entries = value.slice(0, 256).map((entry) => {
+      if (!isRecord(entry)) return null
+      const id = boundedLabel(entry.id, 128)
+      const sessionId = boundedLabel(entry.sessionId, 128)
+      const kind = boundedLabel(entry.kind, 32)
+      const title = boundedLabel(entry.title, 160)
+      const prompt = boundedLabel(entry.prompt, 4000)
+      const scheduledAt = boundedLabel(entry.scheduledAt, 64)
+      if (id === null || sessionId === null || kind === null || title === null || scheduledAt === null) return null
+      if (entry.status !== 'active' && entry.status !== 'inactive') return null
+      const lastDelivery = isRecord(entry.lastDelivery) ? entry.lastDelivery : null
+      return {
+        id,
+        sessionId,
+        kind,
+        title,
+        prompt,
+        status: entry.status,
+        scheduledAt,
+        lastDeliveryAt: lastDelivery === null ? null : boundedLabel(lastDelivery.deliveredAt, 64),
+      }
+    }).filter((row): row is NonNullable<typeof row> => row !== null)
+    return crossable({ entries })
+  }
+
+  if (endpoint === 'schedule/history') {
+    const record = readRequestWithOptional(payload, ['sessionId', 'id', 'limit'], ['before'])
+    if (record === undefined) return { ok: false, code: 'bridge-payload-invalid' }
+    if (!isWorkspaceRef(record.sessionId) || !isWorkspaceRef(record.id)) return { ok: false, code: 'bridge-workspace-ref-invalid' }
+    const limit = record.limit
+    if (typeof limit !== 'number' || !Number.isSafeInteger(limit) || limit < 1 || limit > 100) {
+      return { ok: false, code: 'bridge-payload-invalid' }
+    }
+    const before = record.before
+    if (before !== undefined && !isWorkspaceRef(before)) return { ok: false, code: 'bridge-workspace-ref-invalid' }
+    const schedule = ctx.get('schedule') as Partial<ScheduleProvider> | undefined
+    if (typeof schedule?.history !== 'function') return { ok: false, code: 'bridge-provider-unavailable' }
+    let value: unknown
+    try {
+      value = await schedule.history({
+        sessionId: record.sessionId,
+        id: record.id,
+        limit,
+        ...(before === undefined ? {} : { before }),
+      })
+    } catch {
+      return { ok: false, code: 'bridge-provider-failed' }
+    }
+    if (!isRecord(value)) return { ok: false, code: 'bridge-schedule-unreadable' }
+    // The service's own named misses keep their identity.
+    if (typeof value.code === 'string' && value.code !== '') return { ok: false, code: value.code }
+    if (!Array.isArray(value.records)) return { ok: false, code: 'bridge-schedule-unreadable' }
+    const records = value.records.slice(0, 100).map((item) => {
+      if (!isRecord(item)) return null
+      const scheduledAt = boundedLabel(item.scheduledAt, 64)
+      const deliveredAt = boundedLabel(item.deliveredAt, 64)
+      const messageId = boundedLabel(item.messageId, 128)
+      if (scheduledAt === null || deliveredAt === null || messageId === null) return null
+      return {
+        scheduledAt,
+        deliveredAt,
+        messageId,
+        prompt: boundedLabel(item.prompt, 4000),
+      }
+    }).filter((row): row is NonNullable<typeof row> => row !== null)
+    return crossable({
+      id: boundedLabel(value.id, 128),
+      records,
+      earlierRecordsUnavailable: value.earlierRecordsUnavailable === true,
+    })
+  }
+
+  if (endpoint === 'schedule/create') {
+    const record = readRequestWithOptional(
+      payload,
+      ['sessionId', 'title', 'prompt'],
+      ['after_seconds', 'at', 'every_seconds', 'daily', 'weekly', 'cron'],
+    )
+    if (record === undefined) return { ok: false, code: 'bridge-payload-invalid' }
+    if (!isWorkspaceRef(record.sessionId)) return { ok: false, code: 'bridge-workspace-ref-invalid' }
+    const title = boundedLabel(record.title, 120)
+    const prompt = boundedLabel(record.prompt, 4000)
+    if (title === null || prompt === null) return { ok: false, code: 'bridge-payload-invalid' }
+    const selector = readScheduleSelector(record)
+    if (selector === undefined) return { ok: false, code: 'bridge-payload-invalid' }
+    const schedule = ctx.get('schedule') as Partial<ScheduleProvider> | undefined
+    if (typeof schedule?.create !== 'function') return { ok: false, code: 'bridge-provider-unavailable' }
+    let value: unknown
+    try {
+      value = await schedule.create(record.sessionId as string, { title, prompt, ...selector })
+    } catch (error) {
+      // The service throws `ScheduleInputError` whose `.code` IS the stable refusal
+      // (invalid_prompt / invalid_selector / not_future / …) — keep its identity.
+      return {
+        ok: false,
+        code: isRecord(error) && typeof error.code === 'string' && error.code !== '' ? error.code : 'bridge-provider-failed',
+      }
+    }
+    if (!isRecord(value)) return { ok: false, code: 'bridge-schedule-unreadable' }
+    if (typeof value.code === 'string' && value.code !== '') return { ok: false, code: value.code }
+    const created = scheduleRecordView(value)
+    if (created === null) return { ok: false, code: 'bridge-schedule-unreadable' }
+    return crossable({ record: created })
+  }
+
+  if (endpoint === 'schedule/delete') {
+    const record = readWorkspaceRequest(payload, ['sessionId', 'id'])
+    if (record === undefined) return { ok: false, code: 'bridge-payload-invalid' }
+    if (!isWorkspaceRef(record.sessionId) || !isWorkspaceRef(record.id)) return { ok: false, code: 'bridge-workspace-ref-invalid' }
+    const schedule = ctx.get('schedule') as Partial<ScheduleProvider> | undefined
+    if (typeof schedule?.delete !== 'function') return { ok: false, code: 'bridge-provider-unavailable' }
+    let value: unknown
+    try {
+      value = await schedule.delete({ sessionId: record.sessionId, id: record.id })
+    } catch {
+      return { ok: false, code: 'bridge-provider-failed' }
+    }
+    if (!isRecord(value)) return { ok: false, code: 'bridge-schedule-unreadable' }
+    if (typeof value.code === 'string' && value.code !== '') return { ok: false, code: value.code }
+    return crossable({ id: boundedLabel(value.id, 128), deleted: value.deleted === true })
+  }
+
+  if (endpoint === 'mcp/tools') {
+    if (payload.length !== 1 || !isRecord(payload[0]) || Object.keys(payload[0]).length !== 0) {
+      return { ok: false, code: 'bridge-payload-invalid' }
+    }
+    // T6: the live tool registry IS the model-visible list — `ctx.tools.schemas()` builds the
+    // same wire schemas the model is offered, so a `mcp__<server>__<tool>` row here proves
+    // BOTH "mounted" and "visible to the model" with one fact, never two.
+    const tools = ctx.get('tools') as Partial<{ readonly schemas: (scope?: unknown) => readonly unknown[] }> | undefined
+    if (typeof tools?.schemas !== 'function') return { ok: false, code: 'bridge-provider-unavailable' }
+    let schemas: readonly unknown[]
+    try {
+      schemas = tools.schemas()
+    } catch {
+      return { ok: false, code: 'bridge-provider-failed' }
+    }
+    if (!Array.isArray(schemas)) return { ok: false, code: 'bridge-tools-unreadable' }
+    const byServer = new Map<string, string[]>()
+    for (const schema of schemas.slice(0, 2048)) {
+      if (!isRecord(schema)) continue
+      const name = boundedLabel(schema.name, 128)
+      if (name === null || !name.startsWith('mcp__')) continue
+      const rest = name.slice('mcp__'.length)
+      const cut = rest.indexOf('__')
+      const serverName = cut === -1 ? rest : rest.slice(0, cut)
+      if (serverName === '' || serverName.length > 32) continue
+      const listed = byServer.get(serverName) ?? []
+      listed.push(name)
+      byServer.set(serverName, listed)
+    }
+    return crossable({
+      servers: [...byServer.entries()].map(([serverName, names]) => ({ serverName, tools: names.slice(0, 256) })),
+    })
+  }
+
+  if (endpoint === 'extensions/plugin-inventory') {
+    if (payload.length !== 1 || !isRecord(payload[0]) || Object.keys(payload[0]).length !== 0) {
+      return { ok: false, code: 'bridge-payload-invalid' }
+    }
+    // T16 (ADR-0477): `ctx.pluginManager` is mounted by dsh-base whenever profileContext exists
+    // (the shell provides it at boot), and `listPlugins` is the management face's own inventory
+    // read — one row per live Loader entry. Only trimmed plain-data mount evidence crosses;
+    // installBundle/setPluginEnabled and friends stay on the host side by design.
+    const pluginManager = ctx.get('pluginManager') as Partial<{ readonly listPlugins: () => Promise<unknown> }> | undefined
+    if (typeof pluginManager?.listPlugins !== 'function') return { ok: false, code: 'bridge-provider-unavailable' }
+    let listed: unknown
+    try {
+      listed = await pluginManager.listPlugins()
+    } catch {
+      return { ok: false, code: 'bridge-provider-failed' }
+    }
+    if (!Array.isArray(listed)) return { ok: false, code: 'bridge-plugin-inventory-unreadable' }
+    const entries = []
+    for (const row of listed.slice(0, 1024)) {
+      if (!isRecord(row)) continue
+      const entryId = boundedLabel(row.entryId, 128)
+      const moduleName = boundedLabel(row.moduleName, 256)
+      if (entryId === null || moduleName === null) continue
+      entries.push({
+        entryId,
+        moduleName,
+        enabled: row.enabled === true,
+        fiberPhase: typeof row.fiberPhase === 'string' ? row.fiberPhase : null,
+        patchId: typeof row.patchId === 'string' ? row.patchId : null,
+        readOnlyReason: typeof row.readOnlyReason === 'string' ? row.readOnlyReason : null,
+      })
+    }
+    return crossable({ entries })
+  }
+
   if (endpoint === 'session/fork') {
     const keys = Object.hasOwn(payload[0] ?? {}, 'atSeq') ? ['sessionId', 'atSeq'] : ['sessionId']
     const record = readWorkspaceRequest(payload, keys)
@@ -1277,7 +1775,7 @@ export async function resolveBridgeCall(ctx: BridgeContext, endpoint: string, pa
     const cancellation = new AbortController()
     let handle: SessionPersistenceReadHandle | undefined
     try {
-      // Pinned 0.2.0-rc.2 read face: open one read handle onto the stored log, then read the
+      // Pinned 0.2.1-rc.5 read face: open one read handle onto the stored log, then read the
       // single logical event at endSeq. An offset at/past the end yields an empty list, so a
       // live-only turn end (nothing persisted yet) resolves to not-durable without a throw.
       const opened = await persistence.open(record.sessionId as string, 'read', { signal: cancellation.signal })
@@ -1411,6 +1909,38 @@ export async function resolveBridgeCall(ctx: BridgeContext, endpoint: string, pa
               ? await files.readBytes!(scope, path, record.range ?? {}, cancellation.signal)
               : await files.readAll!(scope, path, cancellation.signal)
       return crossable(value)
+    } catch (error) {
+      return { ok: false, code: classifyProviderFailure(error) }
+    } finally {
+      cancellation.abort()
+    }
+  }
+
+  // ADR-0476: one authorized Office render for the artifact preview. The service returns
+  // `RenderedDocumentBytes` whose `data` is a Uint8Array — not bridge-plain — so the answer is
+  // reshaped here to the same base64 contract `workspaceFiles/readAll` already answers with.
+  if (endpoint === 'officeToPdf/render') {
+    const record = readFileRequest(payload, ['workspaceRoot', 'path'], false)
+    if (record === undefined) return { ok: false, code: 'bridge-payload-invalid' }
+    const office = ctx.get('officeToPdf') as Partial<OfficeToPdfProvider> | undefined
+    if (typeof office?.render !== 'function') return { ok: false, code: 'bridge-provider-unavailable' }
+    const scope = resolveFileScope(ctx, record.workspaceRoot as string)
+    if (scope === undefined) return { ok: false, code: 'bridge-file-scope-unavailable' }
+    const cancellation = new AbortController()
+    try {
+      const rendered = await office.render!(scope, record.path as string, 'foreground', cancellation.signal)
+      const value = isRecord(rendered) ? rendered : {}
+      const data = value.data instanceof Uint8Array ? Buffer.from(value.data).toString('base64') : undefined
+      if (data === undefined) return { ok: false, code: 'bridge-result-not-plain-data' }
+      const missingFonts = Array.isArray(value.missingFonts)
+        ? value.missingFonts.filter((family): family is string => typeof family === 'string')
+        : []
+      return crossable({
+        data,
+        bytes: typeof value.bytes === 'number' ? value.bytes : null,
+        version: typeof value.version === 'string' ? value.version : null,
+        missingFonts,
+      })
     } catch (error) {
       return { ok: false, code: classifyProviderFailure(error) }
     } finally {
@@ -1878,7 +2408,7 @@ export async function resolveBridgeStreamCall(
     const cancellation = new AbortController()
     let frames = 0
     try {
-      // Pinned 0.2.0-rc.2 `WorkspaceFiles.changes(scope, path, signal)` has length 3; older test
+      // Pinned 0.2.1-rc.5 `WorkspaceFiles.changes(scope, path, signal)` has length 3; older test
       // stubs pass `(scope, signal)`.
       const stream = files.changes.length >= 3
         ? files.changes(scope, '.', cancellation.signal)

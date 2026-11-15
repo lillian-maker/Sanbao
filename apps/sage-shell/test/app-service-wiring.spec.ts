@@ -643,6 +643,30 @@ describe('the production assembly forwards every wired family (ticket 033 repair
     expect(readSendBlock).not.toContain("status.state !== 'read'")
   })
 
+  it('R5/R10/R11/T9: the four state-slot read halves reach readState (live-observed drop)', async () => {
+    // 2026-11-15 live probe: acceptance/notifications/automation/domain all answered the named
+    // store denial while main had wired live providers — the assembly dropped the read ports.
+    // `usage` stays unwired by design (no provider exists; run-monitor.ts pins unknown-not-zero).
+    const service = assemble({
+      acceptance: () => ({ state: 'read', decisions: [], locks: [] }),
+      notifications: () => ({ state: 'read', items: [], unread: 0 }),
+      automation: () => ({ state: 'read', definitions: [], runs: [], schedulerState: 'running' }),
+      domain: () => ({ state: 'read', tickets: [], sources: [{ kind: 'fs-watch', watchId: 'w1', directory: '/d', armed: true, reason: null }] }),
+    })
+    const state = await (await service.readState()).json() as {
+      acceptance: { state: string }, notifications: { state: string },
+      automation: { state: string }, domain: { state: string, sources: readonly { watchId: string }[] },
+    }
+    expect(state.acceptance.state).toBe('read')
+    expect(state.notifications.state).toBe('read')
+    expect(state.automation.state).toBe('read')
+    expect(state.domain.state).toBe('read')
+    expect(state.domain.sources[0]?.watchId).toBe('w1')
+    const bare = assemble({})
+    const bareState = await (await bare.readState()).json() as { domain: { state: string, reason: string } }
+    expect(bareState.domain).toMatchObject({ state: 'unavailable', reason: 'domain-store-unavailable' })
+  })
+
   it('verifies all sage-facts blocks in docs/notes match the live repository (P1-T42 / ADR-0423)', async () => {
     const { validateNotes } = await import('../../../scripts/check-note-facts.mjs')
     const notesDir = fileURLToPath(new URL('../../../docs/notes', import.meta.url))

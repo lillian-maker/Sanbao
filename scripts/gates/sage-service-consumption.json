@@ -22,7 +22,14 @@
     "terminals",
     "credentials",
     "llm",
-    "agentDefaultModel"
+    "agentDefaultModel",
+    "officeToPdf",
+    "jobs",
+    "schedule",
+    "tools",
+    "pluginManager",
+    "commands",
+    "goals"
    ]
   }
  ]

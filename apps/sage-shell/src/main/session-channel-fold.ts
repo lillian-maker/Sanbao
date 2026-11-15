@@ -20,6 +20,29 @@ export function textOf(content: unknown): string | undefined {
   return parts.length === 0 ? '' : parts.join('\n')
 }
 
+/** T7: classify one live assistant chunk frame (`{index, data?|chunk?}`). The legacy
+ *  `data.text` form and a harness `text-delta` answer the answer channel; `reasoning-delta`
+ *  answers the reasoning channel keyed by the model block index. Tool-call deltas and every
+ *  other frame are no delta at all — never a guess. */
+export function liveChunkDeltaOf(chunk: Record<string, unknown>):
+  | { readonly kind: 'text', readonly text: string }
+  | { readonly kind: 'reasoning', readonly text: string, readonly block: number }
+  | undefined {
+  const data = isRecord(chunk.data) ? chunk.data : undefined
+  const innerChunk = isRecord(chunk.chunk) ? chunk.chunk : undefined
+  if (data === undefined && innerChunk !== undefined
+    && innerChunk.type === 'reasoning-delta' && typeof innerChunk.text === 'string') {
+    const block = typeof innerChunk.index === 'number' && Number.isSafeInteger(innerChunk.index) ? innerChunk.index : 0
+    return { kind: 'reasoning', text: innerChunk.text, block }
+  }
+  const text = data !== undefined && typeof data.text === 'string'
+    ? data.text
+    : innerChunk !== undefined && (innerChunk.type === undefined || innerChunk.type === 'text-delta') && typeof innerChunk.text === 'string'
+      ? innerChunk.text
+      : undefined
+  return text === undefined ? undefined : { kind: 'text', text }
+}
+
 /** Ticket 014: the durable file blocks of one message payload (`{type:'file', attachment}`). */
 export function filesOf(content: unknown): Array<{ readonly attachmentId: string, readonly name: string, readonly bytes: number }> {
   if (!Array.isArray(content)) return []
@@ -103,6 +126,10 @@ export function boundToolText(text: string): string {
 export interface FoldedToolResult {
   readonly resultId: string
   readonly tool: string
+  /** Batch C / T11: a `web_fetch` result's durable link facts from its own meta
+   *  (`{url, statusCode}` — the same envelope upstream presents as the fetch card).
+   *  Absent for every other result; never derived by re-parsing the body text. */
+  readonly link?: { readonly url: string, readonly statusCode: number }
   readonly at: number | null
   /** A2: the executing turn's `data.turn` at append time (null when the result arrived
    *  outside a tracked turn). Lets the process view group by turn — the fold's own fact,
@@ -299,6 +326,12 @@ export interface Fold {
   /** ADR-0314: callId → tool name for calls whose result has not arrived yet; the result record
    *  itself carries no name. Bounded by insertion order. */
   readonly openToolCalls: ReadonlyMap<string, string>
+  /** Batch C / T11: the newest `session/title` event's durable title (null until the title
+   *  service — provider, fallback, or user rename — writes one). */
+  readonly sessionTitle: string | null
+  /** Batch C / T12: the newest `command/done` lifecycle record — the slash command's own
+   *  settled outcome (kind + bounded text), never mistaken for a model reply. */
+  readonly lastCommand: { readonly kind: string, readonly text: string | null } | null
 }
 
 /** ADR-0377: the two scalars the product surface may read from a failed turn. */
@@ -307,7 +340,15 @@ export interface FoldedTurnError {
   readonly message: string
 }
 
-export const EMPTY_FOLD: Fold = { assistantText: null, cursor: -1, executingTurn: null, lastTurnEnd: null, lastTurnEndEdge: null, lastTurnError: null, records: 0, unapplied: 0, userMessages: [], turnProcess: EMPTY_TURN_PROCESS, contextPressure: null, toolResults: [], openToolCalls: new Map() }
+export const EMPTY_FOLD: Fold = { assistantText: null, cursor: -1, executingTurn: null, lastTurnEnd: null, lastTurnEndEdge: null, lastTurnError: null, records: 0, unapplied: 0, userMessages: [], turnProcess: EMPTY_TURN_PROCESS, contextPressure: null, toolResults: [], openToolCalls: new Map(), sessionTitle: null, lastCommand: null }
+
+/** The `web_fetch` result's presentation link: the meta the tool itself persisted. */
+export function webFetchLinkOf(meta: unknown): { readonly url: string, readonly statusCode: number } | undefined {
+  if (!isRecord(meta)) return undefined
+  if (typeof meta.url !== 'string' || meta.url === '') return undefined
+  if (typeof meta.statusCode !== 'number' || !Number.isSafeInteger(meta.statusCode)) return undefined
+  return { url: meta.url, statusCode: meta.statusCode }
+}
 
 /** Fold the session log: an open turn is the only "executing" evidence; the final text is the last
  *  `assistant/message`. Unknown frames are counted, never interpreted. */
@@ -350,3 +391,204 @@ export function appendUserMessages(
   return out
 }
 
+export function foldSessionFrames(frames: readonly unknown[]): Fold {
+  let fold = EMPTY_FOLD
+  for (const frame of frames) {
+    if (!isRecord(frame)) {
+      fold = { ...fold, unapplied: fold.unapplied + 1 }
+      continue
+    }
+    if (frame.type === 'snapshot') {
+      const records = Array.isArray(frame.records) ? frame.records : []
+      const snapshotFold = foldSessionRecords(records)
+      const cursor = typeof frame.cursor === 'number' && Number.isSafeInteger(frame.cursor) ? frame.cursor : snapshotFold.cursor
+      fold = { ...snapshotFold, cursor, records: records.length, contextPressure: contextPressureOf(frame.projections) }
+      continue
+    }
+    if (frame.type === 'assistant-stream') {
+      // Live presentation only: it never becomes the final text (history owns that).
+      continue
+    }
+    const event = eventOf(frame)
+    if (event === undefined) {
+      fold = { ...fold, unapplied: fold.unapplied + 1 }
+      continue
+    }
+    fold = applyEvent(fold, event)
+    fold = { ...fold, records: fold.records + 1 }
+  }
+  return fold
+}
+
+export function foldSessionRecords(records: readonly unknown[]): Fold {
+  let fold = EMPTY_FOLD
+  for (const record of records) {
+    const event = eventOf(record)
+    if (event === undefined) {
+      fold = { ...fold, unapplied: fold.unapplied + 1 }
+      continue
+    }
+    fold = applyEvent(fold, event)
+    fold = { ...fold, records: fold.records + 1 }
+  }
+  return fold
+}
+
+function applyEvent(fold: Fold, event: Record<string, unknown>): Fold {
+  const seq = typeof event.seq === 'number' && Number.isSafeInteger(event.seq) ? event.seq : fold.cursor
+  const data = event.data
+  if (event.type === 'turn/start') {
+    const turn = isRecord(data) && typeof data.turn === 'number' ? data.turn : null
+    // A new turn starts with NO assistant text. Without this, a turn that fails before producing any
+    // output kept the previous turn's final text, and the surface showed a plausible answer above
+    // 「回合失败」 — measured 2026-10-27 with MISSING_CREDENTIAL, which rendered the prior successful reply.
+    return {
+      ...fold, cursor: seq, executingTurn: turn, assistantText: null, lastTurnEnd: null, lastTurnEndEdge: null,
+      lastTurnError: null,
+      turnProcess: { turn, startedAt: eventTime(event), endedAt: null, steps: 0, retries: 0, lastRetryAt: null, items: [] },
+    }
+  }
+  if (event.type === 'turn/end') {
+    return {
+      ...fold, cursor: seq, executingTurn: null, lastTurnEnd: turnEndKind(data), lastTurnEndEdge: `${seq}:${turnEndKind(data)}`,
+      lastTurnError: turnEndError(data),
+      turnProcess: { ...fold.turnProcess, endedAt: eventTime(event) },
+    }
+  }
+  if (event.type === 'step/start') {
+    // ADR-0301: one model iteration of the turn ("模型迭代").
+    return { ...fold, cursor: seq, turnProcess: { ...fold.turnProcess, steps: fold.turnProcess.steps + 1 } }
+  }
+  if (event.type === 'llm/retry') {
+    // ADR-0378: the base already appends this record with retryId/turn/step/provider/retry/
+    // delayMs/failure; the fold only counts it. `llm/retry-started` is deliberately absent —
+    // both records describe the same retry, so folding it too would double the count.
+    return {
+      ...fold, cursor: seq,
+      turnProcess: { ...fold.turnProcess, retries: fold.turnProcess.retries + 1, lastRetryAt: eventTime(event) },
+    }
+  }
+  if (event.type === 'tool/call') {
+    // ADR-0314: every tool's name is remembered while its result is pending (the result record
+    // itself carries no name); the oldest pending call is dropped first, so the map stays bounded.
+    const name = isRecord(data) && typeof data.name === 'string' ? data.name : null
+    const callId = isRecord(data) && typeof data.callId === 'string' && data.callId !== '' ? data.callId : null
+    if (name === null || callId === null) return { ...fold, cursor: seq }
+    const openToolCalls = new Map(fold.openToolCalls)
+    openToolCalls.set(callId, name)
+    while (openToolCalls.size > MAX_OPEN_TOOL_CALLS) {
+      const oldest = openToolCalls.keys().next().value
+      if (oldest === undefined) break
+      openToolCalls.delete(oldest)
+    }
+    // ADR-0301: only the write/edit family feeds the file-process list; basename only.
+    if (!WRITE_LIKE_TOOLS.has(name)) return { ...fold, cursor: seq, openToolCalls }
+    const args = isRecord(data) ? toolArgumentsOf(data.arguments) : undefined
+    const file = args === undefined ? null : baseNameOf(args.file_path) ?? baseNameOf(args.path)
+    const createContent = name === 'write' && args !== undefined && typeof args.content === 'string' ? args.content : null
+    const item: FoldTurnItem = {
+      callId, name, file, state: 'running', startedAt: eventTime(event), endedAt: null,
+      added: null, removed: null, hunks: [], createContent,
+    }
+    const items = [...fold.turnProcess.items, item]
+    return {
+      ...fold, cursor: seq, openToolCalls,
+      turnProcess: { ...fold.turnProcess, items: items.length > MAX_TURN_ITEMS ? items.slice(items.length - MAX_TURN_ITEMS) : items },
+    }
+  }
+  if (event.type === 'tool/result') {
+    const message = isRecord(data) ? data.message : undefined
+    const callId = toolResultCallIdOf(message)
+    if (callId === null) return { ...fold, cursor: seq }
+    const toolName = fold.openToolCalls.get(callId) ?? null
+    const openToolCalls = new Map(fold.openToolCalls)
+    openToolCalls.delete(callId)
+    // ADR-0314 + ADR-0409: retain non-write tool results with their declared type for the typed
+    // tool-results view (the write family's home is the turn process).
+    const meta = isRecord(data) ? data.meta : undefined
+    let toolResults = fold.toolResults
+    if (toolName !== null && !WRITE_LIKE_TOOLS.has(toolName)) {
+      const text = isRecord(message) ? textOf(message.content) ?? '' : ''
+      const resultType = declaredToolResultType(message, meta, text)
+      if (text !== '' || resultType !== 'text') {
+        // Batch C / T11: `web_fetch` declares no resultType — its meta carries the durable
+        // `{url, statusCode}` envelope upstream presents as the fetch card. Re-declare it as
+        // the typed `link` result so the tool-results view renders a link-reading card with
+        // the fetched body beside it, instead of an anonymous text blob.
+        const fetchLink = toolName === 'web_fetch' ? webFetchLinkOf(meta) : undefined
+        const declaredType = fetchLink === undefined ? resultType : 'link'
+        const appended = [...toolResults, { resultId: callId, tool: toolName, at: eventTime(event), turn: fold.executingTurn, type: declaredType, text: boundToolText(text), ...(fetchLink === undefined ? {} : { link: fetchLink }) }]
+        toolResults = appended.length > MAX_TOOL_RESULTS ? appended.slice(appended.length - MAX_TOOL_RESULTS) : appended
+      }
+    }
+    if (!fold.turnProcess.items.some((item) => item.callId === callId && item.state === 'running')) {
+      return { ...fold, cursor: seq, toolResults, openToolCalls }
+    }
+    const failed = isRecord(message) && message.isError === true
+    const at = eventTime(event)
+    const fromMeta = hunksFromMeta(meta)
+    return {
+      ...fold, cursor: seq, toolResults, openToolCalls,
+      turnProcess: {
+        ...fold.turnProcess,
+        items: fold.turnProcess.items.map((item) => {
+          if (item.callId !== callId || item.state !== 'running') return item
+          const diff = failed ? undefined
+            : fromMeta !== undefined ? fromMeta
+              // ADR-0302 create fallback: a new file's result meta carries no hunks; the call's
+              // own content is the insertion.
+              : item.createContent !== null
+                ? { hunks: [{ old: null, new: boundLines(item.createContent) }] as readonly FoldTurnHunk[], added: countLines(item.createContent), removed: 0 }
+                : undefined
+          return {
+            ...item,
+            state: failed ? 'failed' as const : 'done' as const,
+            endedAt: at,
+            ...(diff === undefined ? {} : { added: diff.added, removed: diff.removed, hunks: diff.hunks }),
+          }
+        }),
+      },
+    }
+  }
+  if (event.type === 'assistant/message') {
+    // "Assembled assistant message for one step (derived history uses this)." The message is the
+    // durable final text; the stream record beside it is not.
+    const message = isRecord(data) ? data.message : undefined
+    const text = isRecord(message) ? textOf(message.content) : undefined
+    if (text === undefined) return { ...fold, cursor: seq, unapplied: fold.unapplied + 1 }
+    return { ...fold, cursor: seq, assistantText: text }
+  }
+  if (event.type === 'user/message') {
+    // Ticket 014: a user message with file blocks is how a reopened matter shows its attachments
+    // (US-076). Text-only user rows remain out of the transcript — 005's echo model is unchanged.
+    const message = isRecord(data) ? data.message : undefined
+    if (!isRecord(message)) return { ...fold, cursor: seq }
+    const files = filesOf(message.content)
+    if (files.length === 0) return { ...fold, cursor: seq }
+    const source = isRecord(message.source) ? message.source : undefined
+    const requestId = isRecord(source) && source.kind === 'user' && typeof source.rpcId === 'string' && source.rpcId !== ''
+      ? source.rpcId
+      : null
+    const text = textOf(message.content) ?? ''
+    const folded: FoldedUserMessage = { requestId, text, files }
+    return { ...fold, cursor: seq, userMessages: [...fold.userMessages, folded] }
+  }
+  if (event.type === 'session/title') {
+    // Batch C / T11: the title service's durable event — provider, fallback, or user rename all
+    // land here. The newest one wins; malformed data folds like any other unhandled frame.
+    const title = isRecord(data) && typeof data.title === 'string' && data.title.trim() !== ''
+      ? data.title
+      : null
+    if (title === null) return { ...fold, cursor: seq }
+    return { ...fold, cursor: seq, sessionTitle: title }
+  }
+  if (event.type === 'command/done') {
+    // Batch C / T12: a slash command's settled outcome (its `command/run` pair never renders as
+    // a model turn; this is where the user sees what the command did).
+    const kind = isRecord(data) && typeof data.kind === 'string' ? data.kind : null
+    if (kind === null) return { ...fold, cursor: seq }
+    const text = isRecord(data) && typeof data.text === 'string' ? data.text.slice(0, 8192) : null
+    return { ...fold, cursor: seq, lastCommand: { kind, text } }
+  }
+  return { ...fold, cursor: seq }
+}

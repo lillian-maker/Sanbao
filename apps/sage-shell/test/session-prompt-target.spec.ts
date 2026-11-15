@@ -20,8 +20,8 @@ import { resolveSagePaths } from '../src/profile/paths.js'
 import type { ServiceProviders } from '../src/appservice/contracts.js'
 
 const APP_ROOT = fileURLToPath(new URL('..', import.meta.url))
-const SNAPSHOT_ID = 'urn:sage:compatibility-target-requirement-snapshot:sha256:fa2b7cae510aa78f08e7e30323658a2760372f57039808d8e2a47744b39225e9'
-const REQUIREMENT_DIGEST = 'urn:sage:compatibility-target-requirement:sha256:2256562650b6a5fc5ffc126ebc6e95787df34e643817e767a1b8a542a3dba5d2'
+const SNAPSHOT_ID = 'urn:sage:compatibility-target-requirement-snapshot:sha256:06aabccfba015a55bf280c7238178574d4d969f024f401be3f303c5fe7f69936'
+const REQUIREMENT_DIGEST = 'urn:sage:compatibility-target-requirement:sha256:348201574485e43e63e5b9b210abd20b1fe31b8236df96bfdfdca3837041cc6c'
 /** Inside the requirement window (2026-10-11 → 2027-10-11) and the session/policy windows. */
 const IN_WINDOW = '2026-10-12T00:30:00.000Z'
 /** Before the published effectiveAt — identity still passes, the target must not. */

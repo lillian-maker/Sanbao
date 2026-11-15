@@ -8,7 +8,10 @@
 
 import { SAGE_STATIC_REFUSAL_CODES } from '../product/contracts.js'
 import type { ApprovalReceiptView } from './contracts.js'
-import type { CompatibilityEvaluationEvidenceV1 } from '../security/compatibility-evaluation-evidence.js'
+import type {
+  CompatibilityEvaluationEvidenceV1,
+  CompatibilityEvaluationHistoricalMatrixV1,
+} from '../security/compatibility-evaluation-evidence.js'
 
 export interface SessionCoreProtectedEffectIntent {
   readonly family: 'session-core'
@@ -63,6 +66,11 @@ export interface EquivalentCompatibilityFact {
    *  admission contract — probes and pre-evidence ports may omit it — but the persist step
    *  refuses to write without it. The shape guard stays lenient; validation is the codec's job. */
   readonly evidence?: CompatibilityEvaluationEvidenceV1
+  /** T19 (ADR-0490): the exact historical matrix bytes the admission resolved against.
+   *  Required when `evidence.matrixArtifact.matrixId` names an artifact outside the shipped
+   *  publication (the generation-local overlay) — the persist step cannot re-derive those
+   *  bytes from the shipped bundle, so the compat step carries them. */
+  readonly historicalMatrix?: CompatibilityEvaluationHistoricalMatrixV1
 }
 
 export interface ApprovedRegistryFact {
@@ -158,6 +166,19 @@ export type SessionCoreDispatchDetail =
   | { readonly kind: 'pending-removed', readonly itemId: string }
   | { readonly kind: 'queue-edited', readonly itemId: string }
   | { readonly kind: 'queue-removed', readonly itemId: string }
+  // T18: the schedule receipts carry the store's own returned facts — the route maps them
+  // 1:1 into ScheduleWriteOutcome and never re-invokes the provider (approval stage-3 pattern).
+  | {
+      readonly kind: 'schedule-created'
+      readonly record: {
+        readonly id: string
+        readonly kind: string
+        readonly title: string
+        /** The service's committed UTC target; '' while the upstream answer left it empty. */
+        readonly scheduledAt: string
+      }
+    }
+  | { readonly kind: 'schedule-deleted', readonly id: string }
 
 export type ProtectedEffectDispatchResult =
   | { readonly state: 'receipt'; readonly receiptRef: string; readonly detail?: SessionCoreDispatchDetail }
@@ -361,6 +382,11 @@ function isSessionCoreDispatchDetail(value: unknown): value is SessionCoreDispat
   }
   if (value.kind === 'pending-edited' || value.kind === 'pending-removed'
     || value.kind === 'queue-edited' || value.kind === 'queue-removed') return isRef(value.itemId)
+  if (value.kind === 'schedule-created') {
+    return isRecord(value.record) && isRef(value.record.id) && isRef(value.record.kind)
+      && isRef(value.record.title) && typeof value.record.scheduledAt === 'string'
+  }
+  if (value.kind === 'schedule-deleted') return isRef(value.id)
   return false
 }
 
@@ -585,6 +611,11 @@ export async function admitProtectedEffect(input: {
     // (ADR-0288). Dropping it here made every real send fail closed at persistence — caught by
     // the step-10 end-to-end spec.
     ...(compatibilityStep.value.evidence === undefined ? {} : { evidence: compatibilityStep.value.evidence }),
+    // T19 (ADR-0490): the same seam dropped `historicalMatrix` — a generation-local admission
+    // then reached persist without its matrix bytes and refused as `unavailable`. Carry it.
+    ...(compatibilityStep.value.historicalMatrix === undefined
+      ? {}
+      : { historicalMatrix: compatibilityStep.value.historicalMatrix }),
   }
 
   const compatibilityRequest: CompatibilityBoundRequest = {

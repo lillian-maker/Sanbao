@@ -1,7 +1,7 @@
 {
   "schemaVersion": "sage.capability-registry.v1",
   "canonicalizationVersion": "sage.capability-registry-canonical-json.v1",
-  "createdAt": "2026-10-11T12:00:00Z",
+  "createdAt": "2026-11-15T00:00:00Z",
   "entries": [
     {
       "schemaVersion": "sage.capability-registry-entry.v1",
@@ -19,6 +19,34 @@
         "evidenceDigest": "urn:sage:first-party-capability-evidence:sha256:9ec8da8b60a2d16462688b91b1456c9a2f39cf26b79fb0340a5cec975112092d"
       },
       "operations": [
+        {
+          "operationId": "schedule.create",
+          "adapter": {
+            "identity": "adapter:sage.schedule-store",
+            "version": "1.0.0",
+            "digest": "sha256:9f6dd4171d15d164f27d7f9bd05ba6d93f999850d50b299a37efae12f9fb9bcd"
+          },
+          "effectClass": "external-write",
+          "dataBoundary": "sage.model-egress",
+          "inputContractDigest": "sha256:1616972f6b77ed3485a287d7f8bc672e4ec1c284dc67c676a6ad19dfbfa66f58",
+          "outputContractDigest": "sha256:7445c68bc4ccdd9784e3d09b25cbd8ce31d0625c5084858cbf495dba2e324a9b",
+          "preflight": "read-only",
+          "revokeBehavior": "deny-new-actions"
+        },
+        {
+          "operationId": "schedule.delete",
+          "adapter": {
+            "identity": "adapter:sage.schedule-store",
+            "version": "1.0.0",
+            "digest": "sha256:1c15212a0d46ae327f9ffcc20eb71ff59c0ffd6e50c0e713d60fedb87bdddfb6"
+          },
+          "effectClass": "external-write",
+          "dataBoundary": "sage.model-egress",
+          "inputContractDigest": "sha256:66c76e81cf49ec7d66645e2016bee08bdd3301ff7911b62c48d73d1ef829e713",
+          "outputContractDigest": "sha256:76b42dc45ac49f48063c25e936d8b1f206bbc042e8861704697450e7eda41f53",
+          "preflight": "read-only",
+          "revokeBehavior": "deny-new-actions"
+        },
         {
           "operationId": "session.approval.answer",
           "adapter": {
@@ -130,12 +158,18 @@
           "ownerId": "owner:sage.product",
           "decidedAt": "2026-10-11T12:00:00Z",
           "reason": "用户核准（2026-10-11）：六操作以 first-party 自证等价路线入册（adapter=approval relay / pending store / queue adapter）。"
+        },
+        {
+          "decisionId": "decision:sage.session-schedule.registry",
+          "ownerId": "owner:sage.product",
+          "decidedAt": "2026-11-15T00:00:00Z",
+          "reason": "用户核准（2026-11-15，ADR-0489）：schedule.create/delete 两操作以 first-party 自证等价路线入册（adapter=sage.schedule-store）。"
         }
       ],
       "effectiveAt": "2026-10-10T09:00:00.000Z",
       "expiresAt": "2027-10-11T00:00:00.000Z"
     }
   ],
-  "supersedesSnapshotId": "urn:sage:capability-registry:sha256:f2df5963780c0868769343cf94147a02e49527e83f8ef49e32a277830aacb411",
-  "snapshotId": "urn:sage:capability-registry:sha256:6d3434c50b899903130e8da9f3b293e61d16d3c5240f945dd2b3797125dd237d"
+  "supersedesSnapshotId": "urn:sage:capability-registry:sha256:6d3434c50b899903130e8da9f3b293e61d16d3c5240f945dd2b3797125dd237d",
+  "snapshotId": "urn:sage:capability-registry:sha256:2df0b0211a34e320c4b49c6ff741e1118cd62c1f9f7cd2bd9cb135cf19a5bfa1"
 }

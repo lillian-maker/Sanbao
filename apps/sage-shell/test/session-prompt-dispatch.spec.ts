@@ -69,6 +69,8 @@ function dispatchHarness(options: {
   readonly approvalWithdraw?: unknown
   readonly pendingUpdate?: unknown
   readonly queueItemUpdate?: unknown
+  readonly scheduleCreate?: unknown
+  readonly scheduleDelete?: unknown
   readonly recordControlClosed?: unknown
 }) {
   const sessionSend = (options.sessionSend ?? vi.fn(async () => ({
@@ -87,6 +89,8 @@ function dispatchHarness(options: {
   const approvalWithdraw = (options.approvalWithdraw ?? vi.fn(async () => ({ state: 'refused' as const, code: 'not-configured' }))) as never
   const pendingUpdate = (options.pendingUpdate ?? vi.fn(() => ({ ok: false as const, code: 'not-configured' }))) as never
   const queueItemUpdate = (options.queueItemUpdate ?? vi.fn(async () => ({ state: 'refused' as const, code: 'not-configured' }))) as never
+  const scheduleCreate = (options.scheduleCreate ?? vi.fn(async () => ({ state: 'refused' as const, code: 'not-configured' }))) as never
+  const scheduleDelete = (options.scheduleDelete ?? vi.fn(async () => ({ state: 'refused' as const, code: 'not-configured' }))) as never
   const port = createSessionPromptDispatchPort({
     sessionSend: sessionSend as never,
     recordDispatchUnknown: recordDispatchUnknown as never,
@@ -117,6 +121,8 @@ function dispatchHarness(options: {
     ...(options.approvalWithdraw === undefined ? {} : { approvalWithdraw: approvalWithdraw as never }),
     ...(options.pendingUpdate === undefined ? {} : { pendingUpdate: pendingUpdate as never }),
     ...(options.queueItemUpdate === undefined ? {} : { queueItemUpdate: queueItemUpdate as never }),
+    ...(options.scheduleCreate === undefined ? {} : { scheduleCreate: scheduleCreate as never }),
+    ...(options.scheduleDelete === undefined ? {} : { scheduleDelete: scheduleDelete as never }),
   })
   const request = {
     intent: {
@@ -147,6 +153,8 @@ function dispatchHarness(options: {
     approvalWithdraw: approvalWithdraw as unknown as ReturnType<typeof vi.fn>,
     pendingUpdate: pendingUpdate as unknown as ReturnType<typeof vi.fn>,
     queueItemUpdate: queueItemUpdate as unknown as ReturnType<typeof vi.fn>,
+    scheduleCreate: scheduleCreate as unknown as ReturnType<typeof vi.fn>,
+    scheduleDelete: scheduleDelete as unknown as ReturnType<typeof vi.fn>,
     request,
   }
 }
@@ -531,6 +539,142 @@ describe('the session-control operations dispatch through their own handlers (AD
     })
     expect(await contextMoved.port(contextMoved.request)).toEqual({ state: 'not-dispatched' })
     expect(contextMoved.queueItemUpdate).not.toHaveBeenCalled()
+  })
+})
+
+describe('the schedule management writes dispatch through their own ports (T18 / ADR-0489)', () => {
+  it('dispatches create with the admitted matter ref and returns the store record in the detail', async () => {
+    const closure = vi.fn(async () => undefined)
+    const record = { id: 'sched:1', kind: 'after', title: 'T', scheduledAt: '2026-10-12T01:00:00Z' }
+    const create = dispatchHarness({
+      operation: 'schedule.create',
+      payload: { action: 'create', matterRef: MATTER_ID, title: 'T', prompt: 'P', after_seconds: 60 },
+      scheduleCreate: vi.fn(async () => ({ state: 'created' as const, record })),
+      recordControlClosed: closure,
+    })
+    expect(await create.port(create.request)).toEqual({
+      state: 'receipt',
+      receiptRef: 'receipt:schedule-create:sched:1',
+      detail: { kind: 'schedule-created', record },
+    })
+    // The port receives the validated record verbatim plus the ADMITTED matter ref — never a
+    // renderer-supplied identity.
+    expect(create.scheduleCreate).toHaveBeenCalledWith(
+      { action: 'create', matterRef: MATTER_ID, title: 'T', prompt: 'P', after_seconds: 60 },
+      MATTER_ID,
+    )
+    // The attempt closes synchronously, exactly like the queue/pending siblings.
+    expect(closure).toHaveBeenCalledWith({
+      matterRef: MATTER_ID,
+      attemptId: 'attempt:sage.dispatch-fixture-1',
+      outcome: { state: 'succeeded' },
+    })
+    expect(create.sessionSend).not.toHaveBeenCalled()
+    expect(create.recordDispatchUnknown).not.toHaveBeenCalled()
+  })
+
+  it('dispatches delete and closes the attempt with the deleted id', async () => {
+    const closure = vi.fn(async () => undefined)
+    const del = dispatchHarness({
+      operation: 'schedule.delete',
+      payload: { action: 'delete', matterRef: MATTER_ID, sessionId: 'session:1', id: 'sched:9' },
+      scheduleDelete: vi.fn(async () => ({ state: 'deleted' as const, id: 'sched:9' })),
+      recordControlClosed: closure,
+    })
+    expect(await del.port(del.request)).toEqual({
+      state: 'receipt',
+      receiptRef: 'receipt:schedule-delete:sched:9',
+      detail: { kind: 'schedule-deleted', id: 'sched:9' },
+    })
+    expect(del.scheduleDelete).toHaveBeenCalledWith({ matterRef: MATTER_ID, sessionId: 'session:1', id: 'sched:9' })
+    expect(closure).toHaveBeenCalledWith({
+      matterRef: MATTER_ID,
+      attemptId: 'attempt:sage.dispatch-fixture-1',
+      outcome: { state: 'succeeded' },
+    })
+  })
+
+  it('splits determinate refusals from uncertain answers honestly', async () => {
+    const refusedClosure = vi.fn(async () => undefined)
+    const refused = dispatchHarness({
+      operation: 'schedule.create',
+      payload: { action: 'create', matterRef: MATTER_ID, title: 'T', prompt: 'P' },
+      scheduleCreate: vi.fn(async () => ({ state: 'refused' as const, code: 'schedule-no-session' })),
+      recordControlClosed: refusedClosure,
+    })
+    expect(await refused.port(refused.request)).toEqual({ state: 'refused', code: 'schedule-no-session' })
+    expect(refusedClosure).toHaveBeenCalledWith({
+      matterRef: MATTER_ID,
+      attemptId: 'attempt:sage.dispatch-fixture-1',
+      outcome: { state: 'failed', code: 'schedule-no-session' },
+    })
+    expect(refused.recordDispatchUnknown).not.toHaveBeenCalled()
+
+    // `session-bindings-unreadable` is the one provably pre-call unavailable: the store never
+    // reached the bridge, so refused is the honest verdict rather than outcome-unknown.
+    const bindings = dispatchHarness({
+      operation: 'schedule.delete',
+      payload: { action: 'delete', matterRef: MATTER_ID, sessionId: 'session:1', id: 'sched:1' },
+      scheduleDelete: vi.fn(async () => ({ state: 'unavailable' as const, code: 'session-bindings-unreadable' })),
+    })
+    expect(await bindings.port(bindings.request)).toEqual({ state: 'refused', code: 'session-bindings-unreadable' })
+    expect(bindings.recordDispatchUnknown).not.toHaveBeenCalled()
+
+    // Every other `unavailable` is post-call-uncertain — the row may or may not exist — so the
+    // attempt stays open and the durable unknown note records it.
+    const uncertain = dispatchHarness({
+      operation: 'schedule.delete',
+      payload: { action: 'delete', matterRef: MATTER_ID, sessionId: 'session:1', id: 'sched:1' },
+      scheduleDelete: vi.fn(async () => ({ state: 'unavailable' as const, code: 'schedule-unrecognised' })),
+    })
+    expect(await uncertain.port(uncertain.request)).toEqual({ state: 'outcome-unknown' })
+    expect(uncertain.recordDispatchUnknown).toHaveBeenCalledTimes(1)
+
+    const thrown = dispatchHarness({
+      operation: 'schedule.create',
+      payload: { action: 'create', matterRef: MATTER_ID, title: 'T', prompt: 'P' },
+      scheduleCreate: vi.fn(async () => { throw new Error('probe') }),
+    })
+    expect(await thrown.port(thrown.request)).toEqual({ state: 'outcome-unknown' })
+    expect(thrown.recordDispatchUnknown).toHaveBeenCalledWith({
+      matterRef: MATTER_ID,
+      attemptId: 'attempt:sage.dispatch-fixture-1',
+    })
+  })
+
+  it('keeps unwired handlers and malformed payloads not-dispatched', async () => {
+    const unwired = [
+      dispatchHarness({ operation: 'schedule.create', payload: { action: 'create', matterRef: MATTER_ID, title: 'T', prompt: 'P' } }),
+      dispatchHarness({ operation: 'schedule.delete', payload: { action: 'delete', matterRef: MATTER_ID, sessionId: 's', id: 'i' } }),
+    ]
+    for (const harness of unwired) {
+      expect(await harness.port(harness.request)).toEqual({ state: 'not-dispatched' })
+    }
+
+    const malformed = [
+      // create: wrong action / missing prompt
+      dispatchHarness({ operation: 'schedule.create', payload: { action: 'create', matterRef: MATTER_ID, title: 'T' }, scheduleCreate: vi.fn() }),
+      dispatchHarness({ operation: 'schedule.create', payload: { action: 'delete', matterRef: MATTER_ID, title: 'T', prompt: 'P' }, scheduleCreate: vi.fn() }),
+      // delete: empty sessionId / missing id
+      dispatchHarness({ operation: 'schedule.delete', payload: { action: 'delete', matterRef: MATTER_ID, sessionId: '', id: 'i' }, scheduleDelete: vi.fn() }),
+      dispatchHarness({ operation: 'schedule.delete', payload: { action: 'delete', matterRef: MATTER_ID, sessionId: 's' }, scheduleDelete: vi.fn() }),
+    ]
+    for (const harness of malformed) {
+      expect(await harness.port(harness.request)).toEqual({ state: 'not-dispatched' })
+      expect(harness.scheduleCreate).not.toHaveBeenCalled()
+      expect(harness.scheduleDelete).not.toHaveBeenCalled()
+    }
+  })
+
+  it('keeps the drift re-checks in force for the schedule writes', async () => {
+    const targetMoved = dispatchHarness({
+      operation: 'schedule.create',
+      payload: { action: 'create', matterRef: MATTER_ID, title: 'T', prompt: 'P' },
+      scheduleCreate: vi.fn(async () => ({ state: 'created' as const, record: { id: 'sched:1', kind: 'after', title: 'T', scheduledAt: '' } })),
+      targetRef: 'target:other',
+    })
+    expect(await targetMoved.port(targetMoved.request)).toEqual({ state: 'not-dispatched' })
+    expect(targetMoved.scheduleCreate).not.toHaveBeenCalled()
   })
 })
 

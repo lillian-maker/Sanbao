@@ -69,6 +69,20 @@ function parseSchedule(value: unknown): AutomationSchedule | null {
   return { kind: 'minutes', everyMinutes: everyMinutes as number }
 }
 
+type AutomationExecutor = NonNullable<AutomationDefinition['executor']>
+
+/** T9: the optional Executor binding. Absent stays absent — a stored definition
+ *  that never declared one must not gain a fabricated binding on read. */
+function parseExecutor(value: unknown): AutomationExecutor | null | 'invalid' {
+  if (value === undefined || value === null) return null
+  if (!isRecord(value)) return 'invalid'
+  const { workspaceRoot, expertRef, matterRef } = value
+  if (typeof workspaceRoot !== 'string' || workspaceRoot === '' || workspaceRoot.length > 4096) return 'invalid'
+  if (typeof expertRef !== 'string' || expertRef === '' || expertRef.length > 256) return 'invalid'
+  if (matterRef !== undefined && matterRef !== null && (typeof matterRef !== 'string' || matterRef === '' || matterRef.length > 256)) return 'invalid'
+  return { workspaceRoot, expertRef, ...(matterRef === undefined ? {} : { matterRef }) }
+}
+
 function parseDefinition(value: unknown): AutomationDefinition | null {
   if (!isRecord(value)) return null
   const { definitionId, name, schedule, playbookRef, enabled, nextRunAt } = value
@@ -79,7 +93,9 @@ function parseDefinition(value: unknown): AutomationDefinition | null {
   if (playbookRef !== null && (typeof playbookRef !== 'string' || playbookRef === '' || playbookRef.length > 256)) return null
   if (typeof enabled !== 'boolean') return null
   if (nextRunAt !== null && (typeof nextRunAt !== 'string' || nextRunAt === '')) return null
-  return { definitionId, name, schedule: parsedSchedule, playbookRef, enabled, nextRunAt }
+  const executor = parseExecutor(value.executor)
+  if (executor === 'invalid') return null
+  return { definitionId, name, schedule: parsedSchedule, playbookRef, enabled, nextRunAt, ...(executor === null ? {} : { executor }) }
 }
 
 function parseRun(value: unknown): AutomationRun | null {
@@ -199,6 +215,8 @@ export function createAutomationStore(deps: AutomationStoreDeps): AutomationStor
       return { state: 'refused', code: 'automation-invalid' }
     }
     if (typeof incoming.enabled !== 'boolean') return { state: 'refused', code: 'automation-invalid' }
+    const executor = parseExecutor(incoming.executor)
+    if (executor === 'invalid') return { state: 'refused', code: 'automation-invalid' }
     const existing = incoming.definitionId === undefined
       ? undefined
       : ledger.definitions.find((entry) => entry.definitionId === incoming.definitionId)
@@ -215,6 +233,9 @@ export function createAutomationStore(deps: AutomationStoreDeps): AutomationStor
       playbookRef: incoming.playbookRef,
       enabled: incoming.enabled,
       nextRunAt: nextRunAtFor(incoming, now),
+      // A save is a full replacement of the declared shape: absent clears an
+      // earlier executor rather than keeping a binding the caller removed.
+      ...(executor === null ? {} : { executor }),
     }
     const definitions = existing === undefined
       ? [...ledger.definitions, definition]

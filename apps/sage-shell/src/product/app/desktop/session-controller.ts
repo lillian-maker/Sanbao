@@ -2,7 +2,7 @@ import { describeControlRefusal } from './session-controls.js'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { DesktopRead } from './client.js'
 import { SUBMIT_GATE_SENTENCE, type DesktopSessionContext, type DesktopSessionAction } from './session.js'
-import { consumeSessionStream, queryDesktopAttemptStatus, submitDesktopSession } from './session-transport.js'
+import { consumeSessionStream, queryDesktopAttemptStatus, submitDesktopSession, type SessionStreamReasoningBlock } from './session-transport.js'
 
 export type DesktopReadState = DesktopRead | { readonly kind: 'loading' }
 
@@ -127,6 +127,8 @@ export function useDesktopSession(readState: () => Promise<DesktopRead>) {
   // a read reports the turn executing and ends (aborted) the moment it reports idle, paused or a
   // different matter. Presentation only: the durable read still renders the final reply.
   const [streamingText, setStreamingText] = useState<string | null>(null)
+  // Reasoning deltas accumulate per model block index so each 思考过程 block renders on its own.
+  const [streamingReasoning, setStreamingReasoning] = useState<readonly SessionStreamReasoningBlock[]>([])
   const streamingAbort = useRef<AbortController | null>(null)
   const liveSession = state.kind === 'read' ? state.session : undefined
   const streamKey = liveSession !== undefined && liveSession.execution === 'executing'
@@ -137,20 +139,30 @@ export function useDesktopSession(readState: () => Promise<DesktopRead>) {
       streamingAbort.current?.abort()
       streamingAbort.current = null
       setStreamingText(null)
+      setStreamingReasoning([])
       return
     }
     if (streamingAbort.current !== null) return
     const abort = new AbortController()
     streamingAbort.current = abort
     setStreamingText('')
+    setStreamingReasoning([])
     void consumeSessionStream(abort.signal, (text) => {
       if (!mounted.current) return
       setStreamingText(previous => (previous ?? '') + text)
+    }, (text, blockIndex) => {
+      if (!mounted.current) return
+      setStreamingReasoning(previous => {
+        const position = previous.findIndex((block) => block.index === blockIndex)
+        if (position < 0) return [...previous, { index: blockIndex, text }]
+        return previous.map((block, at) => at === position ? { index: block.index, text: block.text + text } : block)
+      })
     }).finally(() => {
       if (streamingAbort.current === abort) {
         streamingAbort.current = null
         // Presentation only: the live text clears and the next poll renders the durable fold.
         setStreamingText(null)
+        setStreamingReasoning([])
       }
     })
     return () => {
@@ -262,5 +274,5 @@ export function useDesktopSession(readState: () => Promise<DesktopRead>) {
     void refresh('foreground')
   }
   return { state, session, draft, changeDraft, notice, setNotice, busy, uncertain,
-    streamingText, refreshNow, retry, withdraw, actOnSession }
+    streamingText, streamingReasoning, refreshNow, retry, withdraw, actOnSession }
 }

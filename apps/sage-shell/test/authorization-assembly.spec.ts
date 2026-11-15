@@ -30,6 +30,7 @@ describe('action authority table (WT-02D.2A)', () => {
       'session.approval.answer', 'session.approval.withdraw',
       'session.pending.edit', 'session.pending.remove',
       'session.queue.edit', 'session.queue.remove',
+      'schedule.create', 'schedule.delete',
       'matter.admin.archive', 'matter.admin.restore', 'matter.admin.batch', 'matter.admin.rename',
       'draft.create', 'draft.update', 'draft.reconcile',
       'draft.prepare-confirm', 'draft.convert', 'draft.kickoff-plan',
@@ -90,6 +91,12 @@ describe('action authority table (WT-02D.2A)', () => {
       ['session.pending.remove', 'session.pending', 'local-write', false],
       ['session.queue.edit', 'session.queue', 'external-write', false],
       ['session.queue.remove', 'session.queue', 'external-write', false],
+      // T18 (ADR-0489): the schedule management writes ride the published session.queue scope —
+      // a Host reminder's prompt egresses to the model at fire time, the same external-write
+      // the queue permission covers. A dedicated session.schedule scope was rejected because
+      // existing prepared revisions could never gain it.
+      ['schedule.create', 'session.queue', 'external-write', false],
+      ['schedule.delete', 'session.queue', 'external-write', false],
     ] as const) {
       expect(ACTION_AUTHORITY_TABLE[operation]).toEqual({
         requiredRoleRef: 'role:owner',

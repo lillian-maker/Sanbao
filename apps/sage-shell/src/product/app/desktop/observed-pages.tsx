@@ -11,8 +11,10 @@ import { useRef, useState, type ReactNode } from 'react'
 
 import { Icon } from './icons.js'
 import { createDesktopKnowledgeBase, type DesktopReadoutKnowledge } from './client.js'
-import { readDesktopKnowledgeBase, type DesktopAutomation, type DesktopKnowledgeBaseDetail, type DesktopKnowledgeEntry } from './lifecycle-actions.js'
+import { readDesktopKnowledgeBase, type DesktopAutomation, type DesktopDomain, type DesktopKnowledgeBaseDetail, type DesktopKnowledgeEntry, type DesktopScheduleCatalog } from './lifecycle-actions.js'
 import { AutomationRunsPanel } from './automation-runs-panel.js'
+import { DomainTicketsPanel } from './domain-tickets-panel.js'
+import { SchedulePanel } from './schedule-panel.js'
 import { buildCrossBorderLoopSchedule } from './overseas-commerce-engine.js'
 import { KnowledgeGraphView } from './knowledge-graph-view.js'
 
@@ -350,7 +352,7 @@ export function KnowledgePage({ readoutKnowledge, workspaces = [], onKnowledgeCh
 
 let cachedLocalAutomations: readonly { readonly name: string; readonly task: string; readonly time: string; readonly mode: '编程' | '通用' }[] = []
 
-export function AutomationPage({ onBack, workspaces, onRunAutomation, playbooks, onRunPlaybook, automation, onAutomationChanged }: {
+export function AutomationPage({ onBack, workspaces, onRunAutomation, playbooks, onRunPlaybook, automation, domain, schedule, scheduleMatterRef, onAutomationChanged }: {
   readonly onBack: () => void
   readonly workspaces?: readonly KnowledgeWorkspaceOption[]
   readonly onRunAutomation?: (promptText: string) => void
@@ -360,6 +362,12 @@ export function AutomationPage({ onBack, workspaces, onRunAutomation, playbooks,
   /** R11: the state slot (`state.automation`). The read half has no route of its own, so the
    *  page renders the honest unwired card until the caller forwards this slot. */
   readonly automation?: DesktopAutomation
+  /** T9: the domain slot (`state.domain`) — tickets and armed Sources; undefined hides it. */
+  readonly domain?: DesktopDomain
+  /** T4: the Host schedule catalog (`state.scheduleCatalog`); undefined keeps the slot hidden. */
+  readonly schedule?: DesktopScheduleCatalog
+  /** T4: the admitted matter for schedule writes; null disables creating, undefined is hidden. */
+  readonly scheduleMatterRef?: string | null
   readonly onAutomationChanged?: () => void | Promise<void>
 }): ReactNode {
   const [tab, setTab] = useState<'规则' | '运行记录' | '模板'>('规则')
@@ -469,6 +477,8 @@ export function AutomationPage({ onBack, workspaces, onRunAutomation, playbooks,
             {runNote !== '' ? <p className="page-note" role="status">{runNote}</p> : null}
           </>}
     </section>
+    {schedule === undefined ? null : <SchedulePanel catalog={schedule} matterRef={scheduleMatterRef ?? null} onRefresh={onAutomationChanged} />}
+    <DomainTicketsPanel {...(domain === undefined ? {} : { domain })} onChanged={onAutomationChanged} />
     {workspaces !== undefined
       ? <p className="page-note automation-workspace-status">{`已读取可用工作区：${String(workspaces.length)} 个`}</p>
       : null}

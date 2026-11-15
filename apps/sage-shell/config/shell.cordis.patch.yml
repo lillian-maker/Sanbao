@@ -12,6 +12,13 @@
 - id: client-hmr
   disabled: true
 
+# 0.2.1 upstream added this row to the web bundle: it injects `webApp` (the web-runtime
+# service Sage disables) to prompt an agent about the DSH Web GUI it would be serving.
+# Sage renders its own surfaces, so the row can never activate here — disable it beside
+# the other web-surface rows rather than leave a permanent pending entry.
+- id: harness-dev-context
+  disabled: true
+
 # ADR-0339：宿主侧 hmr（dsh-hmr）在 Sage 组合里显式关闭——settings 写路径经 config-editor
 # 原子写 + loader 热重载，不需要独立文件监听；hmr 还要求 appReady 时序，壳启动链不提供。
 - id: hmr
@@ -43,3 +50,61 @@
       name: '@deepseek-ai/dsh-host-directory-picker-browse'
     - id: shell-ui-directory-picker
       name: '@deepseek-ai/dsh-client-ui-directory-picker-browse'
+    # Wave B / T4 (re-anchored for the 0.2.1 train): `dsh-schedule` moved upstream into
+    # the dsh-web-app bundle insert (host-plane `ctx.schedule` service) and `time-context`
+    # plus the `schedule_*` reminder tools moved into the `standard`/`cordis`/`ptc` preset
+    # scopes — mounting either id host-plane here would collide with the bundle rows.
+    # The `dsh-client-ui-schedule` roster row now ships in the bundle too; it stays inert
+    # while `web-startup`/`webserver` are disabled — Sage still renders its own surfaces.
+    # Plugin market batch A (ADR-0479 follow-up): preinstalled plugins ship inside the
+    # generation — seed dependency + this mount row — because runtime installBundle would
+    # break the receipt-sealed profile. `dsh-plugin-seller-protocol` (github:nx9161/
+    # seller-protocol) injects its activation notice via ctx.systemPrompt; the inject is
+    # satisfied by the web-app bundle's system-prompt plugin.
+    - id: dsh-plugin-seller-protocol
+      name: dsh-plugin-seller-protocol
+    # Plugin market / pin 0.2.1 (ADR follow-up to ADR-0482): `dsh-experimental-translator`
+    # ships on npm as `@deepseek-ai/dsh-experimental-translator` — the 0.2.1 train's first
+    # version carrying real peers (`0.2.1-rc.5` pins, all satisfied by this runtime), so the
+    # github-spec workaround from the 0.2.0 era is no longer needed. Machine-translation
+    # service with reusable Session results; its peers (llm/session/credentials/timeout)
+    # all resolve inside the same train.
+    - id: translator
+      name: '@deepseek-ai/dsh-experimental-translator'
+    # T10 (batch C): preset-level capabilities mounted host-plane. `ctx.tools` /
+    # `ctx.skills` / `ctx.commands` registries are layered — a host-plane
+    # registration lands in the global layer every agent scope inherits, so the
+    # row activates for whichever preset a session resolves (`standard` today,
+    # `agt-*` or a selected default later) without copying the vendored preset
+    # declaration lists. Upstream precedent: `sdk-app` mounts
+    # workspace-dependencies + skill-office host-plane for the same reason.
+    - id: tool-str-replace-editor
+      name: '@deepseek-ai/dsh-tool-str-replace-editor'
+    - id: skill-office
+      name: '@deepseek-ai/dsh-skill-office'
+      config:
+        # Host-plane mount has no standalone Office CLI payload; the skill still
+        # registers (model-facing authoring/checking knowledge) and pairs with the
+        # existing host-side office-to-pdf converter — the two are not redundant:
+        # one is model capability, the other a deterministic export step.
+        cli: false
+    # Runtime-payload tools stay honestly inert until a real payload root exists:
+    # `source` must point at a directory containing runtime.json + dependencies/;
+    # the gate env is only set by runtime packaging, never by the shell itself.
+    - id: tool-workspace-dependencies
+      name: '@deepseek-ai/dsh-tool-workspace-dependencies'
+      disabled: !!js "!(process.env.DSH_PRIMARY_RUNTIME ?? process.env.DSH_BUNDLED_PRIMARY_RUNTIME)"
+      config:
+        source: !!js "process.getBuiltinModule('node:path').resolve(process.env.DSH_PRIMARY_RUNTIME ?? process.env.DSH_BUNDLED_PRIMARY_RUNTIME ?? '.')"
+    # Hook bridges adopt the user's existing agent hook configs when present;
+    # absent files leave the row disabled rather than failing or inventing one.
+    - id: hooks-claude-code
+      name: '@deepseek-ai/dsh-hooks-claude-code'
+      disabled: !!js "!process.getBuiltinModule('node:fs').existsSync(process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:os').homedir(), '.claude', 'settings.json'))"
+      config:
+        configPath: !!js "process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:os').homedir(), '.claude', 'settings.json')"
+    - id: hooks-codex
+      name: '@deepseek-ai/dsh-hooks-codex'
+      disabled: !!js "!process.getBuiltinModule('node:fs').existsSync(process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:os').homedir(), '.codex', 'hooks.json'))"
+      config:
+        configPath: !!js "process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:os').homedir(), '.codex', 'hooks.json')"

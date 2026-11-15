@@ -250,7 +250,13 @@ async function readPort<T>(read: () => MaybePromise<T>): Promise<{ readonly ok: 
   }
 }
 
-const refused = (code: ActiveMatterSelectionRefusalCode): ActiveMatterSelectionResult => Object.freeze({ ok: false, code })
+// Same SAGE_DISPATCH_PROBE convention as the compatibility step (P1-T25): every selection
+// refusal names its code on stderr so a live `active-context-unavailable` can be attributed
+// to the port that produced it; the returned result is never altered.
+const refused = (code: ActiveMatterSelectionRefusalCode): ActiveMatterSelectionResult => {
+  if (process.env.SAGE_DISPATCH_PROBE === '1') console.error('SELECT-PROBE', JSON.stringify({ code }))
+  return Object.freeze({ ok: false, code })
+}
 
 export async function selectActiveMatter(request: ActiveMatterSelectionAdmissionInput): Promise<ActiveMatterSelectionResult> {
   const candidate = parseSafely(parseCandidate, request.candidate)

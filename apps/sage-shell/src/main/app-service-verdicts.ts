@@ -2,7 +2,7 @@
  *  Pure `value is` predicates plus the collaboration rejection body helper — same checks,
  *  same order, relocated so the service assembly stays under its pinned line budget. */
 import { SAGE_RUNTIME_STATUSES, SageRuntimeStatus } from '../product/contracts.js'
-import type { ExtensionsEntries, LocalSystemBootstrapState, CollaborationWriteReceipt } from '../appservice/contracts.js'
+import type { ExtensionsEntries, ExtensionsRuntimeState, LocalSystemBootstrapState, CollaborationWriteReceipt, PluginCatalogReadValue } from '../appservice/contracts.js'
 import type { CustomExpertRecord, ExpertDirectoryWriteOutcome, ExpertTeamRecord } from './expert-directory-store.js'
 import type { MemoryItemRecord, MemorySettingsRecord, MemoryWriteOutcome } from './memory-store.js'
 import type { ReviewFindingRecord, ReviewReportRecord, ReviewWriteOutcome } from './review-store.js'
@@ -249,12 +249,42 @@ export function isExtensionsCategoryState(value: unknown): boolean {
   return false
 }
 
-/** P04: the closed extensions store value — one capture instant and the four category states. */
-export function isExtensionsStoredRead(value: unknown): value is { readonly state: 'read', readonly capturedAt: string, readonly entries: ExtensionsEntries } {
+/** T16: one trimmed pluginManager entry — every field is plain data the bridge already crossed. */
+function isPluginRuntimeEntry(value: unknown): boolean {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
   const record = value as Record<string, unknown>
-  if (!hasExactKeys(record, ['capturedAt', 'entries', 'state'])) return false
+  return hasExactKeys(record, ['enabled', 'entryId', 'fiberPhase', 'moduleName', 'patchId', 'readOnlyReason'])
+    && typeof record.entryId === 'string' && record.entryId !== ''
+    && typeof record.moduleName === 'string' && record.moduleName !== ''
+    && typeof record.enabled === 'boolean'
+    && (record.fiberPhase === null || typeof record.fiberPhase === 'string')
+    && (record.patchId === null || typeof record.patchId === 'string')
+    && (record.readOnlyReason === null || typeof record.readOnlyReason === 'string')
+}
+
+/** T16: the runtime fold — a read carries trimmed rows, unavailable carries a named code. */
+export function isExtensionsRuntimeState(value: unknown): value is ExtensionsRuntimeState {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
+  const record = value as Record<string, unknown>
+  if (record.state === 'read') {
+    return hasExactKeys(record, ['entries', 'state'])
+      && Array.isArray(record.entries)
+      && record.entries.every((entry) => isPluginRuntimeEntry(entry))
+  }
+  if (record.state === 'unavailable') {
+    return hasExactKeys(record, ['code', 'state']) && typeof record.code === 'string' && record.code !== ''
+  }
+  return false
+}
+
+/** P04: the closed extensions store value — one capture instant, the four category states and
+ *  the T16 runtime-inventory fold (ADR-0477: listPlugins evidence, never an install claim). */
+export function isExtensionsStoredRead(value: unknown): value is { readonly state: 'read', readonly capturedAt: string, readonly entries: ExtensionsEntries, readonly runtime: ExtensionsRuntimeState } {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
+  const record = value as Record<string, unknown>
+  if (!hasExactKeys(record, ['capturedAt', 'entries', 'runtime', 'state'])) return false
   if (record.state !== 'read' || !isCanonicalIsoTimestamp(record.capturedAt)) return false
+  if (!isExtensionsRuntimeState(record.runtime)) return false
   const entries = record.entries
   if (entries === null || typeof entries !== 'object' || Array.isArray(entries)) return false
   const entriesRecord = entries as Record<string, unknown>
@@ -263,4 +293,38 @@ export function isExtensionsStoredRead(value: unknown): value is { readonly stat
     && isExtensionsCategoryState(entriesRecord.skills)
     && isExtensionsCategoryState(entriesRecord.connectors)
     && isExtensionsCategoryState(entriesRecord.agents)
+}
+
+function isNullableText(value: unknown): boolean {
+  return value === null || typeof value === 'string'
+}
+
+function isPluginCatalogItem(value: unknown): boolean {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
+  const record = value as Record<string, unknown>
+  return hasExactKeys(record, ['category', 'description', 'enginesDsh', 'homepage', 'name', 'peerStatus', 'publishedAt', 'repository', 'title', 'version'])
+    && typeof record.name === 'string' && record.name !== ''
+    && typeof record.title === 'string' && record.title !== ''
+    && isNullableText(record.description)
+    && isNullableText(record.version)
+    && isNullableText(record.category)
+    && isNullableText(record.enginesDsh)
+    && isNullableText(record.publishedAt)
+    && isNullableText(record.homepage)
+    && isNullableText(record.repository)
+    && (record.peerStatus === 'ok' || record.peerStatus === 'incompatible' || record.peerStatus === 'unknown')
+}
+
+/** T16 (ADR-0477): the closed catalog read value — query echo, matched total and the bounded
+ *  item slice. Remote rows reach the wire only through this shape. */
+export function isPluginCatalogReadValue(value: unknown): value is PluginCatalogReadValue {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
+  const record = value as Record<string, unknown>
+  return hasExactKeys(record, ['capturedAt', 'items', 'query', 'state', 'total'])
+    && record.state === 'read'
+    && isCanonicalIsoTimestamp(record.capturedAt)
+    && typeof record.query === 'string'
+    && typeof record.total === 'number' && Number.isInteger(record.total) && record.total >= 0
+    && Array.isArray(record.items)
+    && record.items.every((item) => isPluginCatalogItem(item))
 }

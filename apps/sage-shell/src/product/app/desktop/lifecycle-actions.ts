@@ -205,6 +205,8 @@ export interface DesktopNotification {
   readonly body: string
   readonly readAt: string | null
   readonly createdAt: string
+  /** T9: main-minted Panel linkage — present only on the domain 待办工单 card. */
+  readonly action?: { readonly kind: 'domain-ticket'; readonly ticketId: string }
 }
 
 /** R10: the state slot. `unread` is recomputed here from `items` for the same reason main refuses
@@ -221,6 +223,10 @@ function parseNotificationRecord(input: unknown): DesktopNotification | null {
     || typeof input.body !== 'string'
     || (input.readAt !== null && (typeof input.readAt !== 'string' || input.readAt === ''))
     || typeof input.createdAt !== 'string' || input.createdAt === '') return null
+  if (input.action !== undefined && input.action !== null) {
+    if (!isRecord(input.action) || input.action.kind !== 'domain-ticket'
+      || typeof input.action.ticketId !== 'string' || input.action.ticketId === '') return null
+  }
   return {
     notificationId: input.notificationId,
     kind: input.kind,
@@ -228,6 +234,9 @@ function parseNotificationRecord(input: unknown): DesktopNotification | null {
     body: input.body,
     readAt: input.readAt,
     createdAt: input.createdAt,
+    ...(input.action === undefined || input.action === null
+      ? {}
+      : { action: { kind: 'domain-ticket' as const, ticketId: (input.action as { ticketId: string }).ticketId } }),
   }
 }
 
@@ -256,6 +265,13 @@ export interface DesktopAutomationDefinition {
   readonly playbookRef: string | null
   readonly enabled: boolean
   readonly nextRunAt: string | null
+  /** T9: the Executor binding — absent means Tickets from this definition end
+   *  `executor-unbound` on confirm, by name. */
+  readonly executor?: {
+    readonly workspaceRoot: string
+    readonly expertRef: string
+    readonly matterRef?: string | null
+  } | null
 }
 
 /** R11: one run row. `skipped` with `executor-not-wired` is the honest boundary of this batch. */
@@ -296,6 +312,8 @@ function parseAutomationDefinition(input: unknown): DesktopAutomationDefinition 
     || (input.nextRunAt !== null && (typeof input.nextRunAt !== 'string' || input.nextRunAt === ''))) return null
   const schedule = parseAutomationSchedule(input.schedule)
   if (schedule === null) return null
+  const executor = parseAutomationExecutor(input.executor)
+  if (executor === 'invalid') return null
   return {
     definitionId: input.definitionId,
     name: input.name,
@@ -303,6 +321,25 @@ function parseAutomationDefinition(input: unknown): DesktopAutomationDefinition 
     playbookRef: input.playbookRef,
     enabled: input.enabled,
     nextRunAt: input.nextRunAt,
+    ...(executor === null ? {} : { executor }),
+  }
+}
+
+type DesktopAutomationExecutor = NonNullable<DesktopAutomationDefinition['executor']>
+
+/** T9: the optional Executor binding mirrors main's parser — a malformed binding
+ *  drops the whole definition row, it never renders as "unbound" by accident. */
+function parseAutomationExecutor(input: unknown): DesktopAutomationExecutor | null | 'invalid' {
+  if (input === undefined || input === null) return null
+  if (!isRecord(input)
+    || typeof input.workspaceRoot !== 'string' || input.workspaceRoot === ''
+    || typeof input.expertRef !== 'string' || input.expertRef === '') return 'invalid'
+  if (input.matterRef !== undefined && input.matterRef !== null
+    && (typeof input.matterRef !== 'string' || input.matterRef === '')) return 'invalid'
+  return {
+    workspaceRoot: input.workspaceRoot,
+    expertRef: input.expertRef,
+    ...(input.matterRef === undefined ? {} : { matterRef: input.matterRef as string | null }),
   }
 }
 
@@ -393,6 +430,7 @@ export type DesktopAutomationWriteRequest =
       readonly schedule: DesktopAutomationDefinition['schedule']
       readonly playbookRef: string | null
       readonly enabled: boolean
+      readonly executor?: DesktopAutomationDefinition['executor']
     }
   }
   | { readonly operation: 'enable'; readonly definitionId: string }
@@ -430,3 +468,205 @@ export async function writeDesktopAutomation(request: DesktopAutomationWriteRequ
     return { kind: 'unavailable' }
   }
 }
+
+/** T4: one Host schedule entry, mirrored from the wire. `sessionId` is the ORIGINAL Session
+ *  binding — the catalog crosses matter scope deliberately so the user sees where a reminder
+ *  will land before it fires. */
+export interface DesktopScheduleEntry {
+  readonly id: string
+  readonly sessionId: string
+  readonly kind: string
+  readonly title: string
+  readonly prompt: string | null
+  readonly status: 'active' | 'inactive'
+  readonly scheduledAt: string
+  readonly lastDeliveryAt: string | null
+}
+
+/** T4: the state slot. `unavailable` names the missing capability; it never renders as an
+ *  empty schedule. */
+export type DesktopScheduleCatalog =
+  | { readonly state: 'read'; readonly entries: readonly DesktopScheduleEntry[] }
+  | { readonly state: 'unavailable'; readonly reason: string }
+
+function parseScheduleEntry(input: unknown): DesktopScheduleEntry | null {
+  if (!isRecord(input)
+    || typeof input.id !== 'string' || input.id === ''
+    || typeof input.sessionId !== 'string' || input.sessionId === ''
+    || typeof input.kind !== 'string' || input.kind === ''
+    || typeof input.title !== 'string' || input.title === ''
+    || (input.prompt !== null && typeof input.prompt !== 'string')
+    || (input.status !== 'active' && input.status !== 'inactive')
+    || typeof input.scheduledAt !== 'string' || input.scheduledAt === ''
+    || (input.lastDeliveryAt !== null && typeof input.lastDeliveryAt !== 'string')) return null
+  return {
+    id: input.id,
+    sessionId: input.sessionId,
+    kind: input.kind,
+    title: input.title,
+    prompt: input.prompt,
+    status: input.status,
+    scheduledAt: input.scheduledAt,
+    lastDeliveryAt: input.lastDeliveryAt,
+  }
+}
+
+export function parseScheduleCatalog(input: unknown): DesktopScheduleCatalog | null {
+  if (!isRecord(input) || (input.state !== 'read' && input.state !== 'unavailable')) return null
+  if (input.state === 'unavailable') {
+    return typeof input.reason === 'string' && input.reason !== ''
+      ? { state: 'unavailable', reason: input.reason }
+      : null
+  }
+  if (!Array.isArray(input.entries)) return null
+  const entries: DesktopScheduleEntry[] = []
+  for (const entry of input.entries) {
+    const parsed = parseScheduleEntry(entry)
+    if (parsed === null) return null
+    entries.push(parsed)
+  }
+  return { state: 'read', entries }
+}
+
+/** T4: the two schedule writes share one session-core route. `after_seconds` is the only
+ *  selector the Automation surface offers — the other kinds stay host/API-only for now.
+ *  T15: `executorRef` declares an Executor (`'default'` or a preset id); absent = 仅回投提醒. */
+export type DesktopScheduleWriteRequest =
+  | { readonly action: 'create'; readonly matterRef: string; readonly title: string; readonly prompt: string; readonly after_seconds: number; readonly executorRef?: string }
+  | { readonly action: 'delete'; readonly matterRef: string; readonly sessionId: string; readonly id: string }
+
+export type DesktopScheduleWriteOutcome =
+  | { readonly kind: 'created'; readonly id: string; readonly scheduledAt: string }
+  | { readonly kind: 'deleted'; readonly id: string }
+  | { readonly kind: 'refused'; readonly code: string }
+  | { readonly kind: 'unavailable'; readonly code: string | null }
+
+export async function writeDesktopSchedule(request: DesktopScheduleWriteRequest): Promise<DesktopScheduleWriteOutcome> {
+  try {
+    const response = await fetch('/.sage/session/schedule', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(request),
+      cache: 'no-store', signal: AbortSignal.timeout(SAGE_REQUEST_TIMEOUT_MS),
+    })
+    const result: unknown = await response.json().catch(() => undefined)
+    if (!isRecord(result)) return { kind: 'unavailable', code: null }
+    if (result.state === 'created' && isRecord(result.record)
+      && typeof result.record.id === 'string' && typeof result.record.scheduledAt === 'string') {
+      return { kind: 'created', id: result.record.id, scheduledAt: result.record.scheduledAt }
+    }
+    if (result.state === 'deleted' && typeof result.id === 'string') {
+      return { kind: 'deleted', id: result.id }
+    }
+    if (result.state === 'refused' && typeof result.code === 'string' && result.code !== '') {
+      return { kind: 'refused', code: result.code }
+    }
+    if (result.state === 'unavailable') {
+      return { kind: 'unavailable', code: typeof result.code === 'string' && result.code !== '' ? result.code : null }
+    }
+    return { kind: 'unavailable', code: null }
+  } catch {
+    return { kind: 'unavailable', code: null }
+  }
+}
+
+/** T6 (dsh-mcp-client 挂载): one saved MCP server as main reports it — `saved` means the
+ *  plugin row is durable and mounts at next launch; `mounted` means the live tool registry
+ *  carries `mcp__<serverName>__*` rows (the same list the model sees); `saved-no-tools` means
+ *  the row mounted but the namespace holds no tools (server down or sync failed). */
+export interface DesktopMcpServer {
+  readonly id: string
+  readonly serverName: string
+  readonly transport: 'stdio' | 'streamable-http'
+  readonly state: 'saved' | 'mounted' | 'saved-no-tools'
+  readonly tools: readonly string[]
+}
+
+export type DesktopMcpCatalog =
+  | { readonly state: 'read'; readonly servers: readonly DesktopMcpServer[]; readonly mountNote: string }
+  | { readonly state: 'unavailable'; readonly code: string }
+
+function parseMcpServer(input: unknown): DesktopMcpServer | null {
+  if (!isRecord(input)
+    || typeof input.id !== 'string' || input.id === ''
+    || typeof input.serverName !== 'string' || input.serverName === ''
+    || (input.transport !== 'stdio' && input.transport !== 'streamable-http')
+    || (input.state !== 'saved' && input.state !== 'mounted' && input.state !== 'saved-no-tools')
+    || !Array.isArray(input.tools) || !input.tools.every((tool) => typeof tool === 'string')) return null
+  return {
+    id: input.id,
+    serverName: input.serverName,
+    transport: input.transport,
+    state: input.state,
+    tools: input.tools as readonly string[],
+  }
+}
+
+export async function readDesktopMcpServers(): Promise<DesktopMcpCatalog> {
+  try {
+    const response = await fetch('/.sage/extensions/mcp', {
+      method: 'GET', cache: 'no-store', signal: AbortSignal.timeout(SAGE_REQUEST_TIMEOUT_MS),
+    })
+    const result: unknown = await response.json().catch(() => undefined)
+    if (!isRecord(result)) return { state: 'unavailable', code: 'mcp-read-malformed' }
+    if (result.state === 'read' && Array.isArray(result.servers) && typeof result.mountNote === 'string') {
+      const servers: DesktopMcpServer[] = []
+      for (const entry of result.servers) {
+        const parsed = parseMcpServer(entry)
+        if (parsed === null) return { state: 'unavailable', code: 'mcp-read-malformed' }
+        servers.push(parsed)
+      }
+      return { state: 'read', servers, mountNote: result.mountNote }
+    }
+    return { state: 'unavailable', code: typeof result.code === 'string' && result.code !== '' ? result.code : 'mcp-store-unavailable' }
+  } catch {
+    return { state: 'unavailable', code: 'mcp-store-unavailable' }
+  }
+}
+
+export type DesktopMcpWriteRequest =
+  | {
+    readonly action: 'save'
+    readonly serverName: string
+    readonly transport: 'stdio' | 'streamable-http'
+    readonly command?: string
+    readonly args?: readonly string[]
+    readonly env?: Record<string, string>
+    readonly cwd?: string
+    readonly url?: string
+    readonly headers?: Record<string, string>
+  }
+  | { readonly action: 'delete'; readonly id: string }
+
+export type DesktopMcpWriteOutcome =
+  | { readonly kind: 'saved'; readonly server: DesktopMcpServer }
+  | { readonly kind: 'deleted'; readonly id: string }
+  | { readonly kind: 'refused'; readonly code: string }
+  | { readonly kind: 'unavailable'; readonly code: string }
+
+export async function writeDesktopMcp(request: DesktopMcpWriteRequest): Promise<DesktopMcpWriteOutcome> {
+  try {
+    const response = await fetch('/.sage/extensions/mcp', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(request),
+      cache: 'no-store', signal: AbortSignal.timeout(SAGE_REQUEST_TIMEOUT_MS),
+    })
+    const result: unknown = await response.json().catch(() => undefined)
+    if (!isRecord(result)) return { kind: 'unavailable', code: 'mcp-store-unavailable' }
+    if (result.state === 'saved') {
+      const server = parseMcpServer(result.server)
+      return server === null ? { kind: 'unavailable', code: 'mcp-read-malformed' } : { kind: 'saved', server }
+    }
+    if (result.state === 'deleted' && typeof result.id === 'string') return { kind: 'deleted', id: result.id }
+    // Refused/unavailable arrive either as the store's own outcome or as the admission's
+    // `{code, stage, retryable}` envelope — both carry `code`, never a bare transport error.
+    const code = typeof result.code === 'string' && result.code !== '' ? result.code : 'mcp-store-unavailable'
+    if (result.state === 'refused' || result.state === 'unavailable') return { kind: result.state, code }
+    return { kind: 'unavailable', code }
+  } catch {
+    return { kind: 'unavailable', code: 'mcp-store-unavailable' }
+  }
+}
+
+// T9 domain Ticket family lives in domain-actions.ts (800-line contract);
+// re-exported here so client.ts's star export keeps one import surface.
+export * from './domain-actions.js'

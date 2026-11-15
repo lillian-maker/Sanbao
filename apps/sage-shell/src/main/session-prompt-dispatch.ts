@@ -23,7 +23,7 @@
 import type { ProtectedEffectAdmissionPorts } from '../appservice/protected-effect-admission.js'
 import { failAttempt } from '../domain/business-matter.js'
 import { encodeBusinessMatterEvents } from '../domain/business-matter-codec.js'
-import type { ApprovalAnswerOutcome, ApprovalGrantScope, ApprovalWithdrawOutcome, QueueItemOutcome, SessionChannelStatus, SessionSendOutcome } from '../appservice/contracts.js'
+import type { ApprovalAnswerOutcome, ApprovalGrantScope, ApprovalWithdrawOutcome, QueueItemOutcome, ScheduleWriteOutcome, SessionChannelStatus, SessionSendOutcome } from '../appservice/contracts.js'
 import { ACTION_AUTHORITY_TABLE } from './action-authority-table.js'
 import { PROVABLY_NOT_SENT_BRIDGE_CODES } from './session-channel.js'
 import type { SessionPromptAttemptStorePort } from './session-prompt-attempt-store.js'
@@ -95,6 +95,19 @@ export type QueueItemUpdatePort = (
   matterRef: string,
 ) => QueueItemOutcome | Promise<QueueItemOutcome>
 
+/** T18: the two dsh-schedule management writes — the same shapes the composition route hands
+ *  `options.scheduleCreate`/`scheduleDelete`. Create takes the validated request record
+ *  verbatim (the satellite wrapper strips action/matterRef and builds the selector); delete
+ *  names the catalog-listed row. */
+export type ScheduleCreatePort = (
+  request: Record<string, unknown>,
+  admittedMatterRef?: string,
+) => Promise<ScheduleWriteOutcome>
+
+export type ScheduleDeletePort = (
+  request: { readonly matterRef: string, readonly sessionId: string, readonly id: string },
+) => Promise<ScheduleWriteOutcome>
+
 export interface SessionPromptDispatchOptions extends SessionPromptReverifyReads {
   readonly attempts: SessionPromptAttemptStorePort
   /** The real channel adapter — the product's existing session-send port. */
@@ -121,7 +134,10 @@ export interface SessionPromptDispatchOptions extends SessionPromptReverifyReads
   readonly approvalWithdraw?: ApprovalWithdrawPort
   readonly pendingUpdate?: PendingUpdatePort
   readonly queueItemUpdate?: QueueItemUpdatePort
-  /** B batch stage 4 (ADR-0317 D4): the synchronous attempt closure for a control outcome. */
+  /** T18: the schedule management writes — they conclude inside their own request, so their
+   *  attempt closure rides `recordControlClosed` exactly like the queue/pending siblings. */
+  readonly scheduleCreate?: ScheduleCreatePort
+  readonly scheduleDelete?: ScheduleDeletePort
 }
 
 /** The same upper bound every real text handler enforces (session-channel / pending-inputs).
@@ -166,6 +182,8 @@ type PreparedDispatch =
   | { readonly op: 'session.pending.remove', readonly itemId: string }
   | { readonly op: 'session.queue.edit', readonly itemId: string, readonly text: string }
   | { readonly op: 'session.queue.remove', readonly itemId: string }
+  | { readonly op: 'schedule.create', readonly request: Readonly<Record<string, unknown>> }
+  | { readonly op: 'schedule.delete', readonly sessionId: string, readonly id: string }
 
 function prepareDispatch(
   operation: string,
@@ -210,6 +228,21 @@ function prepareDispatch(
       return operation === 'session.pending.remove'
         ? { op: 'session.pending.remove', itemId }
         : { op: 'session.queue.remove', itemId }
+    }
+    case 'schedule.create': {
+      // The route parser already proved the closed create shape; the guard here re-proves only
+      // the two facts this port consumes — every other field rides the record verbatim into
+      // the schedule port (title/prompt/selector semantics are the store's own named refusals).
+      if (payload.action !== 'create') return undefined
+      if (typeof payload.title !== 'string' || typeof payload.prompt !== 'string') return undefined
+      return { op: 'schedule.create', request: payload }
+    }
+    case 'schedule.delete': {
+      if (payload.action !== 'delete') return undefined
+      const sessionId = payload.sessionId
+      const id = payload.id
+      if (!isRefString(sessionId) || !isRefString(id)) return undefined
+      return { op: 'schedule.delete', sessionId, id }
     }
     default:
       return undefined
@@ -284,6 +317,8 @@ export function createSessionPromptDispatchPort(
     if ((prepared.op === 'session.queue.edit' || prepared.op === 'session.queue.remove') && options.queueItemUpdate === undefined) {
       return { state: 'not-dispatched' }
     }
+    if (prepared.op === 'schedule.create' && options.scheduleCreate === undefined) return { state: 'not-dispatched' }
+    if (prepared.op === 'schedule.delete' && options.scheduleDelete === undefined) return { state: 'not-dispatched' }
 
     // After persistence, every pre-call refusal must settle the send Attempt. Uncertain writes
     // keep it open and return outcome-unknown rather than permitting a duplicate prompt.
@@ -306,6 +341,49 @@ export function createSessionPromptDispatchPort(
     // ADR-0296 D4: unknown keeps the Attempt open; control operations keep their own closure.
     const closeControl = async (closeOutcome: SessionControlCloseOutcome): Promise<void> => {
       await options.recordControlClosed?.({ matterRef: context.matterRef, attemptId: evidence.attemptId, outcome: closeOutcome })
+    }
+
+    // T18: the schedule writes conclude inside their own request like the queue/pending
+    // siblings — a determinate store answer settles the attempt synchronously, an uncertain
+    // bridge outcome keeps it open (never replayed). The route maps the detail 1:1 and never
+    // re-invokes the provider (the approval stage-3 pattern).
+    if (prepared.op === 'schedule.create' || prepared.op === 'schedule.delete') {
+      const outcome: ScheduleWriteOutcome | undefined = await (async () => {
+        try {
+          return prepared.op === 'schedule.create'
+            ? await options.scheduleCreate?.(prepared.request as Record<string, unknown>, context.matterRef)
+            : await options.scheduleDelete?.({ matterRef: context.matterRef, sessionId: prepared.sessionId, id: prepared.id })
+        } catch {
+          return undefined
+        }
+      })()
+      if (outcome === undefined) return answerUnknownForRequest()
+      if (outcome.state === 'created') {
+        await closeControl({ state: 'succeeded' })
+        return {
+          state: 'receipt',
+          receiptRef: `receipt:schedule-create:${outcome.record.id}`,
+          detail: { kind: 'schedule-created', record: outcome.record },
+        }
+      }
+      if (outcome.state === 'deleted') {
+        await closeControl({ state: 'succeeded' })
+        return {
+          state: 'receipt',
+          receiptRef: `receipt:schedule-delete:${outcome.id}`,
+          detail: { kind: 'schedule-deleted', id: outcome.id },
+        }
+      }
+      // The store's two failure states split at this seam: `refused` is a determinate no
+      // (validation / not-listed / service codes — the write provably did not land), while
+      // `unavailable` names an answer the provider could not give — for every code except the
+      // provably pre-call `session-bindings-unreadable`, the upstream row may or may not
+      // exist, so the honest verdict is outcome-unknown and the attempt stays open.
+      if (outcome.state === 'refused' || outcome.code === 'session-bindings-unreadable') {
+        await closeControl({ state: 'failed', code: outcome.code })
+        return { state: 'refused', code: outcome.code }
+      }
+      return answerUnknownForRequest()
     }
 
     // The channel may have entered execution since step 9. A rejected dispatch still owns a

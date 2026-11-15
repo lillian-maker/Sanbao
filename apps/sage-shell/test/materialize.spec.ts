@@ -464,7 +464,7 @@ describe('materializeProfile', () => {
   it('adds every composed package to the profile manifest without mutating the seed', () => {
     const seed = {
       name: 'sage-shell-profile',
-      dependencies: { '@deepseek-ai/dsh': '0.2.0-rc.2' },
+      dependencies: { '@deepseek-ai/dsh': '0.2.1-rc.5' },
       dsh: { profile: { bundles: ['@deepseek-ai/dsh-base'] } },
     }
 
@@ -480,8 +480,178 @@ describe('materializeProfile', () => {
       expect(seed.dependencies).not.toHaveProperty(pkg.name)
       expect(seed.dsh.profile.bundles).not.toContain(pkg.name)
     }
-    expect(composed.dependencies?.['@deepseek-ai/dsh']).toBe('0.2.0-rc.2')
+    expect(composed.dependencies?.['@deepseek-ai/dsh']).toBe('0.2.1-rc.5')
     expect(composed.dsh?.profile?.bundles?.[0]).toBe('@deepseek-ai/dsh-base')
+  })
+
+  it('T17: applyInputs runs inside the stage before the owned snapshot — its manifest edits are receipt-sealed, its throw aborts without activating', async () => {
+    const shellRoot = stubShellRoot()
+    const paths = testPaths('apply-inputs')
+    const order: string[] = []
+
+    const result = await materializeProfile({
+      seedDir,
+      shellRoot,
+      repoRoot: shellRoot,
+      paths,
+      generation: 'inputs-generation',
+      applyInputs: async (stage) => {
+        order.push('applyInputs')
+        const manifestPath = join(stage, 'package.json')
+        const manifest = JSON.parse(readFileSync(manifestPath, 'utf8')) as { dependencies?: Record<string, string> }
+        manifest.dependencies = { ...(manifest.dependencies ?? {}), 'staged-plugin': '1.0.0' }
+        writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`)
+      },
+      install: async (stage) => {
+        order.push('install')
+        await installProfileFixture(stage)
+      },
+    })
+
+    expect(order).toEqual(['applyInputs', 'install'])
+    // The staged edit is inside the sealed generation — the receipt validates the
+    // MODIFIED manifest, proving the snapshot ran after applyInputs.
+    const manifest = JSON.parse(readFileSync(join(result.profileDir, 'package.json'), 'utf8')) as { dependencies?: Record<string, string> }
+    expect(manifest.dependencies?.['staged-plugin']).toBe('1.0.0')
+    await expect(readActiveProfile(paths)).resolves.toMatchObject({ generation: 'inputs-generation' })
+
+    const failurePaths = testPaths('apply-inputs-failure')
+    const stable = await materializeProfile({
+      seedDir, shellRoot, repoRoot: shellRoot, paths: failurePaths, generation: 'stable-generation', install: installProfileFixture,
+    })
+    const pointerBefore = readFileSync(failurePaths.activeProfileFile, 'utf8')
+    await expect(materializeProfile({
+      seedDir,
+      shellRoot,
+      repoRoot: shellRoot,
+      paths: failurePaths,
+      generation: 'inputs-failure-generation',
+      applyInputs: async () => { throw new Error('peer gate rejected the resolved manifest') },
+      install: installProfileFixture,
+    })).rejects.toThrow(/peer gate rejected the resolved manifest/u)
+    expect(readFileSync(failurePaths.activeProfileFile, 'utf8')).toBe(pointerBefore)
+    await expect(readActiveProfile(failurePaths)).resolves.toMatchObject({ generation: 'stable-generation', profileDir: stable.profileDir })
+    expect(existsSync(generationProfileDir(failurePaths, 'inputs-failure-generation'))).toBe(false)
+    expect(readdirSync(failurePaths.stagingDir)).toEqual([])
+  })
+
+  it('T19: the overlay mint sees a sealed attestation inside the stage, and its file joins the receipt and the activated generation', async () => {
+    const shellRoot = stubShellRoot()
+    const paths = testPaths('overlay-mint')
+    const mintCalls: { profileDir: string, generation: string, artifactSetDigest: string }[] = []
+
+    const result = await materializeProfile({
+      seedDir,
+      shellRoot,
+      repoRoot: shellRoot,
+      paths,
+      generation: 'overlay-generation',
+      install: installProfileFixture,
+      mintCompatibilityOverlay: async (request) => {
+        // Order contract: the attestation row is final, the receipt is not yet written.
+        expect(existsSync(join(request.profileDir, RUNTIME_ARTIFACT_ATTESTATION_FILE))).toBe(true)
+        expect(existsSync(join(request.profileDir, PROFILE_MANIFEST_FILE))).toBe(false)
+        mintCalls.push({
+          profileDir: request.profileDir,
+          generation: request.generation,
+          artifactSetDigest: request.artifactSetDigest,
+        })
+        writeFileSync(join(request.profileDir, 'compatibility-matrix-overlay.json'), '{"sealed":true}\n')
+        return [{ path: 'compatibility-matrix-overlay.json', sha256: 'ignored-the-sha-is-recomputed' }]
+      },
+    })
+
+    expect(mintCalls).toHaveLength(1)
+    expect(mintCalls[0]?.artifactSetDigest).toBe(result.artifactSetDigest)
+    const overlayPath = join(result.profileDir, 'compatibility-matrix-overlay.json')
+    expect(existsSync(overlayPath)).toBe(true)
+    const receipt = JSON.parse(readFileSync(join(result.profileDir, PROFILE_MANIFEST_FILE), 'utf8')) as {
+      files: readonly { readonly path: string; readonly sha256: string }[]
+    }
+    const row = receipt.files.find(candidate => candidate.path === 'compatibility-matrix-overlay.json')
+    expect(row).toEqual({
+      path: 'compatibility-matrix-overlay.json',
+      // The receipt row carries the recomputed sha of the staged bytes, not the caller's claim.
+      sha256: expect.stringMatching(/^[0-9a-f]{64}$/u),
+    })
+    expect(row?.sha256).not.toBe('ignored-the-sha-is-recomputed')
+    await expect(readActiveProfile(paths)).resolves.toMatchObject({ generation: 'overlay-generation' })
+  })
+
+  it('T19: an empty mint answer seals no overlay row (the clean-root shape)', async () => {
+    const shellRoot = stubShellRoot()
+    const paths = testPaths('overlay-clean')
+    const result = await materializeProfile({
+      seedDir,
+      shellRoot,
+      repoRoot: shellRoot,
+      paths,
+      generation: 'clean-generation',
+      install: installProfileFixture,
+      mintCompatibilityOverlay: async () => [],
+    })
+    const receipt = JSON.parse(readFileSync(join(result.profileDir, PROFILE_MANIFEST_FILE), 'utf8')) as {
+      files: readonly { readonly path: string }[]
+    }
+    expect(receipt.files.some(row => row.path === 'compatibility-matrix-overlay.json')).toBe(false)
+    await expect(readActiveProfile(paths)).resolves.toMatchObject({ generation: 'clean-generation' })
+  })
+
+  it('T19: a mint throw rolls the stage back and leaves the active pointer untouched', async () => {
+    const shellRoot = stubShellRoot()
+    const paths = testPaths('overlay-rollback')
+    const stable = await materializeProfile({
+      seedDir, shellRoot, repoRoot: shellRoot, paths, generation: 'stable-generation', install: installProfileFixture,
+    })
+    const pointerBefore = readFileSync(paths.activeProfileFile, 'utf8')
+    let mintStage = ''
+
+    await expect(materializeProfile({
+      seedDir,
+      shellRoot,
+      repoRoot: shellRoot,
+      paths,
+      generation: 'overlay-failed-generation',
+      install: installProfileFixture,
+      mintCompatibilityOverlay: async (request) => {
+        mintStage = request.profileDir
+        throw new Error('overlay mint refused the descriptor')
+      },
+    })).rejects.toThrow(/overlay mint refused the descriptor/u)
+
+    expect(mintStage).not.toBe('')
+    expect(existsSync(mintStage)).toBe(false)
+    expect(readFileSync(paths.activeProfileFile, 'utf8')).toBe(pointerBefore)
+    await expect(readActiveProfile(paths)).resolves.toMatchObject({
+      generation: 'stable-generation',
+      profileDir: stable.profileDir,
+    })
+    expect(existsSync(generationProfileDir(paths, 'overlay-failed-generation'))).toBe(false)
+    expect(readdirSync(paths.stagingDir)).toEqual([])
+  })
+
+  it('T19: reserved, unsafe, owned, or missing mint rows are all rejected before activation', async () => {
+    const shellRoot = stubShellRoot()
+    for (const [name, badRow] of [
+      ['reserved', PROFILE_MANIFEST_FILE],
+      ['attestation', RUNTIME_ARTIFACT_ATTESTATION_FILE],
+      ['owned', 'package.json'],
+      ['escape', '../outside.json'],
+      ['missing', 'never-written.json'],
+    ] as const) {
+      const paths = testPaths(`overlay-bad-${name}`)
+      await expect(materializeProfile({
+        seedDir,
+        shellRoot,
+        repoRoot: shellRoot,
+        paths,
+        generation: `overlay-bad-${name}-generation`,
+        install: installProfileFixture,
+        mintCompatibilityOverlay: async () => [{ path: badRow, sha256: '0'.repeat(64) }],
+      }), name).rejects.toThrow()
+      await expect(readActiveProfile(paths), name).resolves.toBeNull()
+      expect(existsSync(generationProfileDir(paths, `overlay-bad-${name}-generation`)), name).toBe(false)
+    }
   })
 
   it('fails before staging a generation when a seed file or built host module is missing', async () => {

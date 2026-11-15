@@ -1,6 +1,8 @@
 /** @vitest-environment jsdom */
-/** ADR-0306: the add-custom-MCP form (O08) — every observed form-shape state is asserted here;
- *  the submission paths answer the honest T10 refusal and never persist. */
+/** ADR-0306 / T6 (dsh-mcp-client): the add-custom-MCP form (O08) — every observed form-shape
+ *  state is asserted here; since T6 the 保存 verb is REAL persistence (one plugin row in the
+ *  instance-local patch layer via `/.sage/extensions/mcp`), so the write half asserts the
+ *  actual POST, the named refusal surface, and the mount-state fold — never a silent save. */
 import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -8,7 +10,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ExtensionsPage } from '../../src/product/app/desktop/page.js'
 import { McpForm } from '../../src/product/app/desktop/mcp-form.js'
 
-beforeEach(() => { vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true) })
+beforeEach(() => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  // The form reads the saved-server catalog on mount; default to an empty readable catalog.
+  vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ state: 'read', mountNote: 'note', servers: [] }), { status: 200 })))
+})
 const cleanups: Array<() => void> = []
 afterEach(() => { cleanups.splice(0).reverse().forEach((dispose) => dispose()); vi.unstubAllGlobals() })
 
@@ -48,10 +54,11 @@ describe('the add-custom-MCP form (ADR-0306)', () => {
     expect(transport.value).toBe('')
     expect([...transport.options].map((option) => option.textContent)).toEqual(['传输类型', 'STDIO', 'HTTP', 'SSE'])
     expect(control(container, '取消')).not.toBeNull()
-    expect(control(container, '登记本机草稿')).not.toBeNull()
+    // T6: the save verb is real — 保存 MCP 服务器 posts to /.sage/extensions/mcp.
+    expect(control(container, '保存 MCP 服务器')).not.toBeNull()
     // Q3-11: the submit is a secondary action now, not the primary send button.
-    expect(control(container, '登记本机草稿').className).toContain('text-button')
-    expect(control(container, '登记本机草稿').className).not.toContain('send-button')
+    expect(control(container, '保存 MCP 服务器').className).toContain('text-button')
+    expect(control(container, '保存 MCP 服务器').className).not.toContain('send-button')
     expect(control(container, '关闭')).not.toBeNull()
   })
 
@@ -135,14 +142,32 @@ describe('the add-custom-MCP form (ADR-0306)', () => {
     expect(clean.querySelector('[role="alertdialog"]')).toBeNull()
   })
 
-  it('answers the honest T10 refusal from 登记本机草稿 and 预览导入草稿, persisting nothing', async () => {
+  it('posts the real save to /.sage/extensions/mcp and surfaces the named refusal (T6)', async () => {
+    const fetchMock = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => init?.method === 'POST'
+      ? new Response(JSON.stringify({ state: 'refused', code: 'mcp-name-taken' }), { status: 200 })
+      : new Response(JSON.stringify({ state: 'read', mountNote: 'note', servers: [] }), { status: 200 }))
+    vi.stubGlobal('fetch', fetchMock)
     const container = await mount(createElement(McpForm, { onClose: vi.fn() }))
-    await click(control(container, '登记本机草稿'))
-    expect(container.querySelector('.mcp-notice')?.textContent).toContain('尚未接通')
-    expect(container.querySelector('.mcp-notice')?.textContent).toContain('不会保存')
+    await type(container.querySelector<HTMLInputElement>('input[aria-label="名称"]')!, 'probe')
+    await selectValue(container.querySelector<HTMLSelectElement>('select[aria-label="传输类型"]')!, 'stdio')
+    await type(container.querySelector<HTMLInputElement>('input[aria-label="命令"]')!, 'node')
+    await click(control(container, '保存 MCP 服务器'))
+    const posted = fetchMock.mock.calls.filter(([, init]) => init?.method === 'POST')
+    expect(posted).toHaveLength(1)
+    expect(posted[0]?.[0]).toBe('/.sage/extensions/mcp')
+    expect(JSON.parse(String(posted[0]?.[1]?.body))).toMatchObject({ action: 'save', serverName: 'probe', transport: 'stdio', command: 'node' })
+    expect(container.querySelector('.mcp-notice')?.textContent).toContain('保存被拒绝：mcp-name-taken')
+  })
+
+  it('identifies JSON candidates without importing anything (O08.mcp.json.preview)', async () => {
+    const container = await mount(createElement(McpForm, { onClose: vi.fn() }))
     await click(control(container, 'JSON'))
     await click(control(container, '预览导入草稿'))
-    expect(container.querySelector('.mcp-notice')?.textContent).toContain('不会保存或导入')
+    expect(container.querySelector('.mcp-notice')?.textContent).toContain('已识别 1 个 MCP 候选')
+    await type(container.querySelector<HTMLTextAreaElement>('textarea[aria-label="MCP JSON"]')!, '{broken')
+    await click(control(container, '预览导入草稿'))
+    expect(container.querySelector('.mcp-notice')?.textContent).toContain('JSON 语法解析失败；本次修改不会保存或导入')
+    expect(vi.mocked(fetch)).not.toHaveBeenCalledWith('/.sage/extensions/mcp', expect.objectContaining({ method: 'POST' }))
   })
 
   it('opens the form from the extension-management connector section', async () => {

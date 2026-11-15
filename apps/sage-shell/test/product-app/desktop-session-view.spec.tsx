@@ -539,3 +539,66 @@ describe('A2-5 标为重要 message flags', () => {
     expect(item).toBeDefined()
   })
 })
+
+describe('T7: live reasoning block and user-message version switching', () => {
+  it('renders streamed reasoning as a collapsed 思考过程 block, apart from the answer text', async () => {
+    const node = renderSession({
+      streaming: '正文回答',
+      streamingReasoning: [{ index: 0, text: '先分析目标\n再逐步推理' }],
+    })
+    const live = node.querySelector('.streaming-message')
+    const toggle = live?.querySelector<HTMLButtonElement>('.reasoning-toggle')
+    expect(toggle).not.toBeNull()
+    expect(toggle!.getAttribute('aria-expanded')).toBe('false')
+    expect(toggle!.textContent).toContain('思考过程')
+    expect(toggle!.textContent).toContain('先分析目标')
+    expect(live!.querySelector('.reasoning-body')).toBeNull()
+    await act(async () => { toggle!.click() })
+    expect(live!.querySelector('.reasoning-body')?.textContent).toBe('先分析目标\n再逐步推理')
+    expect(toggle!.getAttribute('aria-expanded')).toBe('true')
+    expect(live!.querySelector('.reply-body')?.textContent).toContain('正文回答')
+  })
+
+  it('renders reasoning alone while no answer text has arrived, one disclosure per model block', () => {
+    const node = renderSession({
+      streaming: '',
+      streamingReasoning: [{ index: 0, text: '第一段思考' }, { index: 1, text: '第二段思考' }],
+    })
+    const live = node.querySelector('.streaming-message')
+    expect(live).not.toBeNull()
+    expect(live!.querySelectorAll('.reasoning-block')).toHaveLength(2)
+    expect(live!.querySelector('.reply-body')).toBeNull()
+  })
+
+  it('switches between the durable text and stored edit versions, bounded at both ends', async () => {
+    const node = renderSession({
+      execution: 'idle', lastTurnEnd: 'completed',
+      messageEditableRefs: ['req-1', null],
+      sessionEdits: [{
+        editId: 'edit-1', messageRef: 'req-1', originalText: '保留实际问题', activeVersion: 2,
+        versions: [
+          { version: 1, text: '第一版编辑', savedAt: '2026-11-14T00:00:00Z', requestId: 'req-v1', submission: 'unsent', submittedAt: null, code: null },
+          { version: 2, text: '第二版编辑', savedAt: '2026-11-14T00:01:00Z', requestId: 'req-v2', submission: 'accepted', submittedAt: '2026-11-14T00:01:00Z', code: null },
+        ],
+      }],
+    })
+    expect(node.querySelector('.user-message')?.textContent).toContain('保留实际问题')
+    expect(node.querySelector('.user-message-version-nav')?.textContent).toContain('原文 1/3')
+    const prev = node.querySelector<HTMLButtonElement>('button[aria-label^="上一个版本"]')!
+    const next = node.querySelector<HTMLButtonElement>('button[aria-label^="下一个版本"]')!
+    expect(prev.disabled).toBe(true)
+    expect(next.disabled).toBe(false)
+
+    await act(async () => { next.click() })
+    expect(node.querySelector('.user-message')?.textContent).toContain('第一版编辑')
+    expect(node.querySelector('.user-message-version-nav')?.textContent).toContain('v1 2/3')
+    await act(async () => { next.click() })
+    expect(node.querySelector('.user-message')?.textContent).toContain('第二版编辑')
+    expect(node.querySelector('.user-message-version-nav')?.textContent).toContain('v2 3/3')
+    expect(next.disabled).toBe(true)
+    await act(async () => { prev.click() })
+    expect(node.querySelector('.user-message')?.textContent).toContain('第一版编辑')
+    // The resend still addresses the ledger's active version — view position never switches it.
+    expect(node.querySelector('button[data-edit-id="edit-1"]')?.getAttribute('aria-label')).toBe('重发编辑版本 v2')
+  })
+})

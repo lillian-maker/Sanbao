@@ -611,7 +611,9 @@ export class ShellHostProcess {
       if (pending === undefined) return
       this.bridgePending.delete(callId)
       pending.reject(new BridgeCallError('bridge-result-unknown', 'sage shell: bridge call did not answer in time'))
-    }, endpoint === 'attachment/upload-commit' ? ATTACHMENT_COMMIT_TIMEOUT_MS : READONLY_BRIDGE_TIMEOUT_MS)
+    // ADR-0476: an Office render is a real LibreOffice conversion, not a file read — it gets the
+    // same order of budget as an attachment commit, never the 10s read timeout.
+    }, endpoint === 'attachment/upload-commit' || endpoint === 'officeToPdf/render' ? ATTACHMENT_COMMIT_TIMEOUT_MS : READONLY_BRIDGE_TIMEOUT_MS)
     try {
       return await answer
     } finally {

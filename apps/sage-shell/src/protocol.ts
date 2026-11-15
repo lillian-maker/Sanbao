@@ -273,6 +273,9 @@ export const BRIDGE_ENDPOINTS: Readonly<Record<string, 'read' | 'interactive' | 
   'workspaceFiles/readBytes': 'read',
   'workspaceFiles/readAll': 'read',
   'workspaceFiles/changes': 'stream',
+  // Wave A (ADR-0476): Office artifacts preview through the composed `officeToPdf` service —
+  // one authorized render returns PDF bytes plus the missing-font families the engine reported.
+  'officeToPdf/render': 'read',
   // Ticket 005: the session channel over the base's `sessionController`. `prompt` is a write
   // (it admits input to the agent inbox); `page` is the cold history read that reconciles the
   // final state; `follow` streams durable events and live assistant frames.
@@ -305,6 +308,15 @@ export const BRIDGE_ENDPOINTS: Readonly<Record<string, 'read' | 'interactive' | 
   // noop) — a queued selection only takes force at the next accepted pre-step.
   'session/plan-mode': 'read',
   'session/plan-mode-switch': 'write',
+  // Batch C / T12: the live agent's slash-command registry (`ctx.commands`, dsh-commands).
+  // `commands/catalog` is the discovery read the `/` palette lists; `commands/execute` parses
+  // and settles one `/line` through the registry — the sole dispatch path, never a prompt.
+  'commands/catalog': 'read',
+  'commands/execute': 'write',
+  // Batch C / T12: the durable goal service (`ctx.goals`, dsh-goal). `goals/get` reads the live
+  // agent's GoalView for the composer GoalBar; mutations stay with the `/goal` command, which
+  // keeps one write authority for the same session log.
+  'goals/get': 'read',
   // Ticket 041: the approval relay. `approvals` reads the live pending waits (a wait exists
   // exactly while the base's `approval/request` waterfall is blocked on it); `approve` resolves
   // one with exactly the user's decision (`allowed-once` is the base's sole grant — the relay
@@ -319,6 +331,38 @@ export const BRIDGE_ENDPOINTS: Readonly<Record<string, 'read' | 'interactive' | 
   // and terminal output can never enter the conversation or the artifact list.
   'session/terminals': 'read',
   'session/terminal-read': 'read',
+  // Ticket T3 (jobs 可视面): the background-job registry (`ctx.jobs`, dsh-jobs-local), READ-ONLY.
+  // `jobs` lists the owning session's jobs plus unowned ones in registration order (the same
+  // owner fence the base's own JobRegistry.list applies — the bridge never merges across
+  // owners); `job-output` reads the retained output ring at an absolute offset through
+  // `readAt`, which never advances the model's consuming cursor. No start/kill/remove
+  // endpoint exists, so the panel cannot stop a run and job output never enters the
+  // conversation or the artifact list.
+  'session/jobs': 'read',
+  'session/job-output': 'read',
+  // Ticket T4 (dsh-schedule 挂载): the durable Host reminder service (`ctx.schedule`,
+  // dsh-schedule@0.2.1-rc.5). `catalog` reads every active and inactive reminder with its
+  // original Session binding; `history` reads the saved inbox-delivery receipts; both are
+  // Remote-decorated service reads that never activate a Session. `create`/`delete` are the
+  // only two writes: a create binds a reminder to a Session the caller already owns (the
+  // caller must prove the binding — the payload's sessionId is matched against the live
+  // session bindings main owns, exactly like the jobs store), and delete removes one task
+  // inside that same binding. No `update` endpoint exists: the Automation page skeleton does
+  // not offer an edit face, so the write surface stays at the minimum the task names.
+  'schedule/catalog': 'read',
+  'schedule/history': 'read',
+  'schedule/create': 'write',
+  'schedule/delete': 'write',
+  // Ticket T6 (dsh-mcp-client 挂载): the live `mcp__<server>__<tool>` rows in the tool registry,
+  // READ-ONLY — the same `schemas()` the model is offered, so mounted and model-visible are one
+  // fact. Server save/delete never crosses this bridge: those writes edit the instance-local
+  // patch layer in main (`cordis.local.patch.yml`), the file the next host launch merges.
+  'mcp/tools': 'read',
+  // T16 (ADR-0477): the mounted `ctx.pluginManager` inventory read (`dsh-plugin-manager`'s
+  // `listPlugins`). The bridge trims each row to plain-data mount evidence — moduleName,
+  // enabled, fiberPhase, patchId/readOnlyReason — so the market can cite "运行时在位" only
+  // for entries the Loader actually reports. No install/enable call ever crosses this bridge.
+  'extensions/plugin-inventory': 'read',
   // Ticket 038: the mounted skills catalog (`ctx.skills.snapshot`) — bounded summaries plus the
   // discovery-completeness flag; this is the ONLY read the input-area selector rides.
   'skills/snapshot': 'read',

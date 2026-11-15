@@ -2,7 +2,7 @@ export * from './client-readout-parsers.js'
 export * from './lifecycle-actions.js'
 export * from './client-bootstrap.js'
 export * from './client-drafts-parser.js'
-import { parseAcceptance, parseAutomation, parseNotifications, type DesktopAcceptance, type DesktopAutomation, type DesktopNotifications } from './lifecycle-actions.js'
+import { parseAcceptance, parseAutomation, parseDomain, parseNotifications, parseScheduleCatalog, type DesktopAcceptance, type DesktopAutomation, type DesktopDomain, type DesktopNotifications, type DesktopScheduleCatalog } from './lifecycle-actions.js'
 import { parseArtifacts, parseMatterAdmin, parseMatterList, parseMonitor, parseOnboarding, parsePlaybooks, parseReviews, parseUsage, parseUsageTokens, parseReadoutCollaboration, parseReadoutDiagnostics, parseReadoutKnowledge, parseSettingsLeaves, type DesktopReadoutCollaboration, type DesktopReadoutDiagnostics, type DesktopReadoutKnowledge } from './client-readout-parsers.js'
 import { SAGE_REQUEST_TIMEOUT_MS, SAGE_STATE_PATH, type SageViewState } from '../../contracts.js'
 import { parseDesktopSession, type DesktopSession } from './session.js'
@@ -49,6 +49,10 @@ export type DesktopRead =
       readonly notifications?: DesktopNotifications
       /** R11: saved automations, their run ledger and main's live scheduler state. */
       readonly automation?: DesktopAutomation
+      /** T9: the event-driven domain — Tickets plus the armed Source roster. */
+      readonly domain?: DesktopDomain
+      /** T4: the Host schedule catalog (dsh-schedule); `unavailable` names the missing mount. */
+      readonly scheduleCatalog?: DesktopScheduleCatalog
       /** ADR-0441 / B6: the saved Playbooks. */
       readonly playbooks?: DesktopPlaybooks
       readonly playbookRuns?: readonly { readonly runRef: string, readonly playbookRef: string, readonly playbookName: string, readonly stepCount: number, readonly startedAt: string }[]
@@ -146,7 +150,7 @@ export interface DesktopArtifactCard {
 export type DesktopArtifactPreview =
   | { readonly state: 'closed' }
   | { readonly state: 'opening'; readonly artifactId: string; readonly name: string }
-  | { readonly state: 'ready'; readonly artifactId: string; readonly name: string; readonly expanded: boolean; readonly window: boolean }
+  | { readonly state: 'ready'; readonly artifactId: string; readonly name: string; readonly expanded: boolean; readonly window: boolean; /** ADR-0476: Office renders only — font families the engine reported missing. */ readonly missingFonts?: readonly string[] }
   | { readonly state: 'failed'; readonly artifactId: string; readonly name: string; readonly code: string; readonly retryable: boolean }
 
 export interface DesktopArtifacts {
@@ -590,6 +594,8 @@ export function classifyDesktopState(input: unknown): DesktopRead {
   const acceptance = parseAcceptance(input.acceptance)
   const notifications = parseNotifications(input.notifications)
   const automation = parseAutomation(input.automation)
+  const domain = parseDomain(input.domain)
+  const scheduleCatalog = parseScheduleCatalog(input.scheduleCatalog)
   const playbooks = parsePlaybooks(input.playbooks)
   const session = parseDesktopSession(input, matterList)
   const workspaces = parseWorkspaces(input.workspaces)
@@ -628,6 +634,8 @@ export function classifyDesktopState(input: unknown): DesktopRead {
     ...(acceptance === null ? {} : { acceptance }),
     ...(notifications === null ? {} : { notifications }),
     ...(automation === null ? {} : { automation }),
+    ...(domain === null ? {} : { domain }),
+    ...(scheduleCatalog === null ? {} : { scheduleCatalog }),
     ...(playbooks === null ? {} : { playbooks, playbookRuns: Array.isArray(input.playbookRuns) ? input.playbookRuns as readonly { readonly runRef: string, readonly playbookRef: string, readonly playbookName: string, readonly stepCount: number, readonly startedAt: string }[] : [] }),
     ...(matterAdmin === null ? {} : { matterAdmin }),
     ...(editDrafts === null ? {} : { editDrafts }),

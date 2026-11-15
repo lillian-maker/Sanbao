@@ -35,14 +35,14 @@ const mutate = (change) => {
 }
 
 /** The baseline must pass, otherwise every negative below proves nothing. */
-test('the tracked table and provisioning sample reconcile at 61 + 2 + 19', () => {
+test('the tracked table and provisioning sample reconcile at 63 + 2 + 20', () => {
   const result = reconcile({ tableText, noteText, readOperationsText })
   assert.equal(result.passed, true, JSON.stringify(result.violations))
-  assert.equal(result.counts.table, 61)
-  assert.equal(result.counts.grants, 82)
-  assert.equal(result.counts.inTable, 61)
+  assert.equal(result.counts.table, 63)
+  assert.equal(result.counts.grants, 85)
+  assert.equal(result.counts.inTable, 63)
   assert.equal(result.counts.inert, 2)
-  assert.equal(result.counts.read, 19)
+  assert.equal(result.counts.read, 20)
   for (const [name, values] of Object.entries(result.differences)) {
     assert.deepEqual(values, [], `${name} must be empty`)
   }
@@ -82,11 +82,11 @@ test('flipping a read grant to a write grant breaks the split', () => {
   })
   const result = reconcile({ tableText, noteText: mutated, readOperationsText })
   assert.equal(result.passed, false)
-  assert.equal(result.counts.read, 18)
+  assert.equal(result.counts.read, 19)
   assert.ok(result.differences.readMissing.includes('matter.read'), JSON.stringify(result.differences))
 })
 
-/** (4) The old split (29 + 10) must not reconcile, even though the grant total stays 82. */
+/** (4) The old split (29 + 10) must not reconcile, even though the grant total stays 85. */
 test('the pre-RD-1 split cannot pass, even with the same total', () => {
   const mutated = mutate((grants) => {
     for (const operation of ['session.stop', 'session.resume']) {
@@ -97,7 +97,7 @@ test('the pre-RD-1 split cannot pass, even with the same total', () => {
   })
   const result = reconcile({ tableText, noteText: mutated, readOperationsText })
   assert.equal(result.passed, false)
-  assert.equal(result.counts.grants, 82)
+  assert.equal(result.counts.grants, 85)
   assert.ok(result.differences.missingGrant.includes('session.stop'), JSON.stringify(result.differences))
   assert.ok(result.differences.missingGrant.includes('session.resume'), JSON.stringify(result.differences))
 })
@@ -111,7 +111,7 @@ test('a removed grant is caught', () => {
   })
   const result = reconcile({ tableText, noteText: mutated, readOperationsText })
   assert.equal(result.passed, false)
-  assert.equal(result.counts.grants, 81)
+  assert.equal(result.counts.grants, 84)
   assert.ok(result.differences.missingGrant.includes('create-matter'))
 })
 
@@ -139,13 +139,13 @@ test('an empty authority table fails closed', () => {
   assert.equal(result.counts.table, 0)
 })
 
-/** (9) The shipped trial template reconciles with the table (60 in-table + 19 read = 79) and catches drift. */
+/** (9) The shipped trial template reconciles with the table (63 in-table non-read + 2 withheld + 19 read = 82 grants; 2 of the 63 in-table ops stay out) and catches drift. */
 test('the shipped trial template reconciles and catches missing or forbidden grants', () => {
   const pass = reconcile({ tableText, noteText, readOperationsText, trialTemplateText })
   assert.equal(pass.passed, true, JSON.stringify(pass.violations))
 
   const parsed = JSON.parse(trialTemplateText)
-  assert.equal(parsed.grants.length, 79)
+  assert.equal(parsed.grants.length, 82)
 
   const dropped = structuredClone(parsed)
   dropped.grants = dropped.grants.filter((g) => g.operation !== 'session.stop')

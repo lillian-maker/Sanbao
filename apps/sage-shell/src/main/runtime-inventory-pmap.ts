@@ -3,7 +3,7 @@
  * runtime-effective configuration (env layering, live mount enablement, default-preset
  * selection) belongs to the Host-protocol ticket and is never guessed here.
  *
- * 0.2.0-rc.2 row/layer model (WT-02C.2E-PMAP.1, ADR-0194): presets are declarative rows
+ * 0.2.1-rc.5 row/layer model (WT-02C.2E-PMAP.1, ADR-0194): presets are declarative rows
  * (`name: '@deepseek-ai/dsh-agent-preset'`) inside the composed patch layers, and the model
  * selection is the layered `config` of the `agent-default-model` row. Layers are resolved in
  * composition order — each bundle's `dsh.bundle.patch` files, the profile `cordis.patch.yml`,
@@ -169,15 +169,17 @@ async function readLayerBytes(
   }
 }
 
-interface PmapLayer {
+export interface PmapLayer {
   readonly label: string
   readonly trust: 'system' | 'user'
   readonly bytes: Buffer
 }
 
-type LayerResolution =
+export type PmapLayerResolution =
   | { readonly kind: 'resolved'; readonly layers: readonly PmapLayer[] }
   | { readonly kind: 'unresolved'; readonly source: string }
+
+type LayerResolution = PmapLayerResolution
 
 function profileBundleNames(manifest: Record<string, unknown>): readonly string[] | undefined {
   const dsh = manifest.dsh
@@ -205,9 +207,14 @@ function normalizedRelative(declared: string): string {
   return declared.startsWith('./') ? declared.slice(2) : declared
 }
 
-/** Resolve the composed layer list in boot order: bundle patches (system), profile patch
- * (user, absent file = upstream-legal empty layer), then the required shell overlay (user). */
-async function resolveLayers(options: PmapObservationOptions, profileRealRoot: string): Promise<LayerResolution> {
+/** Resolve the BUNDLE patch layers only, in `dsh.profile.bundles` order — the same files
+ * upstream `readBundlePatches` parses. Exported for the generation-overlay mint: the
+ * boot-composition scan needs exactly these layers (settings/home/overlay/local files
+ * are read separately, outside the profile tree). */
+export async function resolveBundlePatchLayers(
+  options: Pick<PmapObservationOptions, 'profileDir' | 'fs'>,
+  profileRealRoot: string,
+): Promise<PmapLayerResolution> {
   const { fs, profileDir } = options
   const manifest = await readJsonObject(fs, join(profileDir, 'package.json'))
   if (manifest === undefined) return { kind: 'unresolved', source: 'profile:package.json' }
@@ -247,6 +254,16 @@ async function resolveLayers(options: PmapObservationOptions, profileRealRoot: s
       layers.push({ label, trust: 'system', bytes: read.bytes })
     }
   }
+  return { kind: 'resolved', layers }
+}
+
+/** Resolve the composed layer list in boot order: bundle patches (system), profile patch
+ * (user, absent file = upstream-legal empty layer), then the required shell overlay (user). */
+async function resolveLayers(options: PmapObservationOptions, profileRealRoot: string): Promise<LayerResolution> {
+  const { fs, profileDir } = options
+  const bundleLayers = await resolveBundlePatchLayers(options, profileRealRoot)
+  if (bundleLayers.kind === 'unresolved') return bundleLayers
+  const layers: PmapLayer[] = [...bundleLayers.layers]
 
   const profilePatch = await readLayerBytes(fs, join(profileDir, PROFILE_PATCH_FILE))
   if (profilePatch.kind === 'error') return { kind: 'unresolved', source: `profile:${PROFILE_PATCH_FILE}` }
@@ -636,4 +653,123 @@ export async function collectPmapEvidence(options: PmapObservationOptions): Prom
   }
 
   return Object.freeze([...selectionRows, ...agentRows, ...presetRows])
+}
+
+const PRESET_REGISTRY_ROW_ID = 'agent-preset-registry'
+const PRESET_REGISTRY_DEFAULT_FIELDS = ['default', 'selectedDefault'] as const
+
+export type AgentPresetRegistryScan =
+  /** The registry row is mounted; `defaultPresetId` is the field-wise last write of
+   * `selectedDefault ?? default` — `undefined` when the merged config sets neither. */
+  | { readonly kind: 'resolved'; readonly defaultPresetId: string | undefined }
+  /** No registry row survives, or the last row for the id disables it: the runtime-effective
+   *  observation cannot exist, so no descriptor is predictable. */
+  | { readonly kind: 'unmounted' }
+  /** A config/disabled field is unparsable (`!!js`, tags, block scalars): never guess a
+   *  runtime fact the host resolves at boot. */
+  | { readonly kind: 'unresolvable'; readonly source: string }
+
+interface RegistryScanState {
+  sawRow: boolean
+  disabled: boolean
+  defaultId: string | undefined
+  selectedDefault: string | undefined
+}
+
+/** Apply one `disabled` write (structured or scalar) — anything but a boolean literal is
+ *  an expression the scan cannot prove. */
+function applyRegistryDisabled(state: RegistryScanState, value: string | boolean, label: string): { readonly kind: 'unresolvable'; readonly source: string } | undefined {
+  if (typeof value === 'boolean') { state.disabled = value; return undefined }
+  if (value === 'true') { state.disabled = true; return undefined }
+  if (value === 'false') { state.disabled = false; return undefined }
+  return { kind: 'unresolvable', source: label }
+}
+
+/** Apply one `default`/`selectedDefault` write (field-wise last write wins). */
+function applyRegistryField(state: RegistryScanState, field: 'default' | 'selectedDefault', value: string): void {
+  if (field === 'default') state.defaultId = value
+  else state.selectedDefault = value
+}
+
+/** T19: statically predict the `agent-preset-registry` service's `defaultId` from the
+ * boot-order patch layers (`config.selectedDefault ?? config.default`, field-wise last
+ * write wins — the same merge the loader applies for same-id rows). This reads TEXT and
+ * JSON structure only; it never evaluates `!!js`, and an expression it cannot prove
+ * degrades to `unresolvable` instead of a wrong prediction. A layer whose bytes parse as a
+ * JSON patch list (the root-local `cordis.local.patch.yml` format) is scanned structurally —
+ * `- insert:` text blocks never see those rows. */
+export function scanAgentPresetRegistryDefault(layers: readonly Pick<PmapLayer, 'label' | 'bytes'>[]): AgentPresetRegistryScan {
+  const state: RegistryScanState = { sawRow: false, disabled: false, defaultId: undefined, selectedDefault: undefined }
+  /** Text path: every value is raw YAML — `!!js`/block scalars are unparsable, empty and
+   *  comment-stripped scalars yield their literal value. */
+  const applyTextConfig = (fields: ReadonlyMap<string, string>, label: string): AgentPresetRegistryScan | undefined => {
+    for (const field of PRESET_REGISTRY_DEFAULT_FIELDS) {
+      const raw = fields.get(field)
+      if (raw === undefined) continue
+      const scalar = parseScalar(raw)
+      if (scalar.kind === 'unparsable') return { kind: 'unresolvable', source: label }
+      if (scalar.kind !== 'scalar') continue
+      applyRegistryField(state, field, scalar.value)
+    }
+    return undefined
+  }
+  /** JSON path: values are already structured; a non-string is an unevaluated expression. */
+  const applyJsonConfig = (config: Record<string, unknown>, label: string): AgentPresetRegistryScan | undefined => {
+    for (const field of PRESET_REGISTRY_DEFAULT_FIELDS) {
+      const raw = config[field]
+      if (raw === undefined) continue
+      if (typeof raw !== 'string') return { kind: 'unresolvable', source: label }
+      applyRegistryField(state, field, raw)
+    }
+    return undefined
+  }
+  for (const layer of layers) {
+    const text = layer.bytes.toString('utf8')
+    for (const block of sliceRowBlocks(text)) {
+      if (block.rowId !== PRESET_REGISTRY_ROW_ID) continue
+      state.sawRow = true
+      const properties = rowProperties(block)
+      const disabledProperty = properties.get('disabled')
+      if (disabledProperty !== undefined) {
+        const scalar = parseScalar(disabledProperty.raw)
+        if (scalar.kind === 'unparsable') return { kind: 'unresolvable', source: layer.label }
+        const applied = applyRegistryDisabled(state, scalar.kind === 'scalar' ? scalar.value : '', layer.label)
+        if (applied !== undefined) return applied
+      }
+      const configProperty = properties.get('config')
+      if (configProperty !== undefined) {
+        const fields = configFields(block, configProperty)
+        if (fields === undefined) return { kind: 'unresolvable', source: layer.label }
+        const applied = applyTextConfig(fields, layer.label)
+        if (applied !== undefined) return applied
+      }
+    }
+    let parsed: unknown
+    try { parsed = JSON.parse(text) } catch { parsed = undefined }
+    if (!Array.isArray(parsed)) continue
+    for (const element of parsed) {
+      if (typeof element !== 'object' || element === null || Array.isArray(element)) continue
+      const insert = (element as { insert?: unknown }).insert
+      if (!Array.isArray(insert)) continue
+      for (const row of insert) {
+        if (typeof row !== 'object' || row === null || Array.isArray(row)) continue
+        const record = row as Record<string, unknown>
+        if (record.id !== PRESET_REGISTRY_ROW_ID) continue
+        state.sawRow = true
+        if (record.disabled !== undefined) {
+          if (typeof record.disabled !== 'boolean') return { kind: 'unresolvable', source: layer.label }
+          applyRegistryDisabled(state, record.disabled, layer.label)
+        }
+        if (record.config !== undefined) {
+          if (typeof record.config !== 'object' || record.config === null || Array.isArray(record.config)) {
+            return { kind: 'unresolvable', source: layer.label }
+          }
+          const applied = applyJsonConfig(record.config as Record<string, unknown>, layer.label)
+          if (applied !== undefined) return applied
+        }
+      }
+    }
+  }
+  if (!state.sawRow || state.disabled) return { kind: 'unmounted' }
+  return { kind: 'resolved', defaultPresetId: state.selectedDefault ?? state.defaultId }
 }

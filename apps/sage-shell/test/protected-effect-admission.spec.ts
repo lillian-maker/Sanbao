@@ -134,6 +134,46 @@ describe('admitProtectedEffect', () => {
     }))
   })
 
+  // T19 (ADR-0490): the compatibility fact seam must carry `historicalMatrix` — dropping it made
+  // every generation-local admission fail closed at persistence (the fact's matrixId names an
+  // artifact outside the shipped bundle, so persist cannot re-derive its bytes).
+  it('carries the compatibility fact\'s historicalMatrix through persistence and dispatch', async () => {
+    const historicalMatrix = {
+      matrixId: 'urn:sage:compatibility-matrix:sha256:8948ec30f76caf024a4d945708e2b24ce06ee5693404bd0a2011b2c42911ed5e',
+      canonicalBytesDigest: 'sha256:8948ec30f76caf024a4d945708e2b24ce06ee5693404bd0a2011b2c42911ed5e',
+      artifactReference: 'urn:sage:compatibility-matrix-artifact:sha256:8948ec30f76caf024a4d945708e2b24ce06ee5693404bd0a2011b2c42911ed5e',
+      canonicalBytes: '{"rules":[]}',
+      revocationSource: {
+        schemaVersion: 'sage.compatibility-matrix-revocation-source.v2' as const,
+        canonicalizationVersion: 'sage.compatibility-matrix-revocation-canonical-json.v2' as const,
+        createdAt: '2026-11-15T00:00:00.000Z',
+        sourceProvenanceDigest: 'sha256:0000000000000000000000000000000000000000000000000000000000000000',
+        entries: [],
+        sourceId: 'urn:sage:compatibility-matrix-revocation-source:sha256:9837c233d165e19c205a31c80962917102b16768475ecef3e03bd5806ae2d5a1',
+      },
+    }
+    const { ports, dispatchSpy } = recordingPorts()
+    const persistSpy = vi.fn(ports.persist)
+    const compatSpy = vi.fn(async () => allowed({
+      evaluationRef: 'evaluation-1',
+      outcome: 'equivalent' as const,
+      historicalMatrix,
+    }))
+    const result = await admitProtectedEffect({
+      intent,
+      correlation: 'correlation-1',
+      ports: { ...ports, resolveCompatibility: compatSpy, persist: persistSpy },
+    })
+
+    expect(result.state).toBe('dispatched')
+    expect(persistSpy).toHaveBeenCalledWith(expect.objectContaining({
+      compatibility: expect.objectContaining({ historicalMatrix }),
+    }))
+    expect(dispatchSpy).toHaveBeenCalledWith(expect.objectContaining({
+      compatibility: expect.objectContaining({ historicalMatrix }),
+    }))
+  })
+
   it('rejects a caller binding that is not the binding used to resolve the active context', async () => {
     const { ports, calls, dispatchSpy } = recordingPorts()
     const result = await admitProtectedEffect({

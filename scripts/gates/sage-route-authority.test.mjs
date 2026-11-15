@@ -16,6 +16,8 @@ const baseline = Object.freeze({
     'apps/sage-shell/src/main/app-service.ts',
     'apps/sage-shell/src/main/app-service-effects.ts',
     'apps/sage-shell/src/main/app-service-verdicts.ts',
+    'apps/sage-shell/src/main/app-service-inbox-runners.ts',
+    'apps/sage-shell/src/main/app-service-options.ts',
   ].map(read).join('\n'),
   localSystemRunnersText: read('apps/sage-shell/src/main/local-system-runners.ts'),
   projectionReadAdmissionText: read('apps/sage-shell/src/appservice/projection-read-admission.ts'),
@@ -47,6 +49,7 @@ const baseline = Object.freeze({
   activeMatterSelectionText: read('apps/sage-shell/src/main/active-matter-selection.ts'),
   sessionTurnCloseText: read('apps/sage-shell/src/main/session-turn-close.ts'),
   sessionChannelText: read('apps/sage-shell/src/main/session-channel.ts'),
+  sessionChannelFoldText: read('apps/sage-shell/src/main/session-channel-fold.ts'),
   sessionSendReconcileText: read('apps/sage-shell/src/main/session-send-reconcile.ts'),
   matterLinkAdmissionText: read('apps/sage-shell/src/main/matter-link-admission.ts'),
   protocolText: read('apps/sage-shell/src/protocol.ts'),
@@ -102,7 +105,7 @@ const cancelCheck = (patch = {}) => checkSageRouteAuthority({
 })
 const expectNamedFailure = (result, needle) => {
   assert.equal(result.status, 'fail', JSON.stringify(result))
-  assert.equal(result.expected, 84)
+  assert.equal(result.expected, 91)
   assert.equal(result.expected, result.checked + result.skipped + result.failed)
   assert.ok(result.violations.some((violation) => violation.includes(needle)), JSON.stringify(result.violations))
 }
@@ -146,17 +149,17 @@ test('missing or false protectedAdmission on the conversion-pipeline routes fail
   }
 })
 
-test('current 84-path registry (94 method records) matches source without claiming product availability', () => {
+test('current 91-path registry (103 method records) matches source without claiming product availability', () => {
   const result = check()
   assert.equal(result.status, 'pass', JSON.stringify(result))
   assert.deepEqual(
     { expected: result.expected, discovered: result.discovered, checked: result.checked, skipped: result.skipped, failed: result.failed },
-    { expected: 84, discovered: 84, checked: 84, skipped: 0, failed: 0 },
+    { expected: 91, discovered: 91, checked: 91, skipped: 0, failed: 0 },
   )
-  assert.match(result.reason, /84 Sage routes match/)
-  assert.match(result.note, /15 read-only routes enter projection-read admission/)
-  assert.match(result.note, /33 local-system route records enter device-local admission/)
-  assert.match(result.note, /40 protected-effect routes enter unavailable-first admission/)
+  assert.match(result.reason, /91 Sage routes match/)
+  assert.match(result.note, /16 read-only routes enter projection-read admission/)
+  assert.match(result.note, /40 local-system route records enter device-local admission/)
+  assert.match(result.note, /41 protected-effect routes enter unavailable-first admission/)
   assert.match(result.note, /6 protected-effect bypasses remain registered as violations/)
   assert.match(result.note, /0 direct-provider bypasses/)
   assert.match(result.note, /Matter link \(ADR-0348\)/)
@@ -585,8 +588,8 @@ test('the settings local-system route cannot drift from its exact read/write con
 
 test('the extensions local-system route cannot drift from its exact read contract', () => {
   const bypassed = baseline.mainAppServiceText.replace(
-    "admitLocalSystemRead<{ readonly state: 'read', readonly capturedAt: string, readonly entries: ExtensionsEntries }>({",
-    "bypassLocalSystemRead<{ readonly state: 'read', readonly capturedAt: string, readonly entries: ExtensionsEntries }>({",
+    "admitLocalSystemRead<{ readonly state: 'read', readonly capturedAt: string, readonly entries: ExtensionsEntries, readonly runtime: ExtensionsRuntimeState }>({",
+    "bypassLocalSystemRead<{ readonly state: 'read', readonly capturedAt: string, readonly entries: ExtensionsEntries, readonly runtime: ExtensionsRuntimeState }>({",
   )
   assert.notEqual(bypassed, baseline.mainAppServiceText)
   expectNamedFailure(check({ mainAppServiceText: bypassed }), '/.sage/extensions')
@@ -1370,12 +1373,12 @@ test('the turn-end closure cannot drift from its edge key, taxonomy, order or id
   assert.notEqual(kindKey, baseline.mainIndexText)
   expectNamedFailure(check({ mainIndexText: kindKey }), 'the post-turn observer must key on the edge, not the bare kind')
 
-  const edgeDrop = baseline.sessionChannelText.replace(
+  const edgeDrop = baseline.sessionChannelFoldText.replace(
     'lastTurnEndEdge: `${seq}:${turnEndKind(data)}`',
     'lastTurnEndEdge: turnEndKind(data)',
   )
-  assert.notEqual(edgeDrop, baseline.sessionChannelText)
-  expectNamedFailure(check({ sessionChannelText: edgeDrop }), 'the session fold must expose the cursor-keyed turn-end edge')
+  assert.notEqual(edgeDrop, baseline.sessionChannelFoldText)
+  expectNamedFailure(check({ sessionChannelFoldText: edgeDrop }), 'the session fold must expose the cursor-keyed turn-end edge')
 
   const blockedCloses = baseline.sessionTurnCloseText.replace(
     'if (!SUCCESS_KINDS.has(endKind) && !FAILURE_KINDS.has(endKind)) { debug(matterRef, \'kind\', endKind); return false }',

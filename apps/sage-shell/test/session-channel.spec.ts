@@ -293,6 +293,12 @@ describe('followLive: the live half of the follow seam (ADR-0298)', () => {
   }
 
   const chunk = (index: number, text: string) => ({ type: 'assistant-stream', frame: { type: 'chunk', index, data: { text } } })
+  /** T7: the wire form of a reasoning delta — the harness `StreamChunk` rides `frame.chunk`
+   *  with its own model block index (`types.ts` `reasoning-delta`). */
+  const reasoningChunk = (index: number, text: string, block = 0) => ({
+    type: 'assistant-stream',
+    frame: { type: 'chunk', index, chunk: { type: 'reasoning-delta', index: block, text } },
+  })
 
   it('pushes ordered chunks, dedupes a re-subscribe replay, and stops at the turn end', async () => {
     const { channel, calls } = await liveChannel('matter:live', [
@@ -330,6 +336,58 @@ describe('followLive: the live half of the follow seam (ADR-0298)', () => {
     await channel.followLive({ matterRef: 'matter:none', signal: new AbortController().signal, onDelta: (text) => deltas.push(text) })
     expect(deltas).toEqual([])
     expect(calls).toHaveLength(0)
+  })
+
+  it('carries reasoning deltas on their own channel, keyed by the model block index', async () => {
+    const { channel } = await liveChannel('matter:reason', [
+      [reasoningChunk(0, '先想', 0), reasoningChunk(1, '清楚', 0), chunk(2, '再答'), reasoningChunk(3, '复核', 1), turnEnd(9, 'completed')],
+    ])
+    const deltas: string[] = []
+    const reasoning: Array<{ readonly text: string, readonly block: number }> = []
+    await channel.followLive({
+      matterRef: 'matter:reason',
+      signal: new AbortController().signal,
+      onDelta: (text) => deltas.push(text),
+      onReasoning: (text, block) => reasoning.push({ text, block }),
+    })
+    expect(deltas).toEqual(['再答'])
+    expect(reasoning).toEqual([
+      { text: '先想', block: 0 },
+      { text: '清楚', block: 0 },
+      { text: '复核', block: 1 },
+    ])
+  })
+
+  it('dedupes replayed reasoning on a re-subscribe, and re-delivers after a stream restart', async () => {
+    const restart = { type: 'assistant-stream', frame: { type: 'start' } }
+    const { channel, calls } = await liveChannel('matter:restart', [
+      [reasoningChunk(0, '一')],
+      [reasoningChunk(0, '一'), restart, reasoningChunk(0, '二'), turnEnd(9, 'completed')],
+    ])
+    const reasoning: string[] = []
+    await channel.followLive({
+      matterRef: 'matter:restart',
+      signal: new AbortController().signal,
+      onDelta: () => {},
+      onReasoning: (text) => reasoning.push(text),
+    })
+    // The replayed index-0 frame is dropped; the restart resets the index so the new turn's
+    // index 0 lands. `restart` is a frame type, so the next chunk re-enters through the index.
+    expect(reasoning).toEqual(['一', '二'])
+    expect(calls).toHaveLength(2)
+  })
+
+  it('streams without error when the caller does not subscribe to reasoning', async () => {
+    const { channel } = await liveChannel('matter:silent', [
+      [reasoningChunk(0, '想'), chunk(1, '答'), turnEnd(9, 'completed')],
+    ])
+    const deltas: string[] = []
+    await channel.followLive({
+      matterRef: 'matter:silent',
+      signal: new AbortController().signal,
+      onDelta: (text) => deltas.push(text),
+    })
+    expect(deltas).toEqual(['答'])
   })
 })
 
@@ -608,8 +666,9 @@ describe('read: reopening reads, never re-sends; a broken stream reconciles from
       { role: 'user', text: '问题', source: 'echo', at: '2026-10-02T12:00:00.000Z', attachments: [], messageRef: 'req-id-1' },
       { role: 'assistant', text: '历史里的最终答复', source: 'history', at: null, attachments: [] },
     ])
-    // 008: the read also pulls one bounded queue snapshot (session/control) for the projection.
-    expect(calls.map((call) => call.endpoint)).toEqual(['session/create', 'session/prompt', 'session/follow', 'session/page', 'session/control'])
+    // 008: the read also pulls one bounded queue snapshot (session/control) for the projection;
+    // T12 adds the live-agent command catalog + goal read (best-effort, parallel).
+    expect(calls.map((call) => call.endpoint)).toEqual(['session/create', 'session/prompt', 'session/follow', 'session/page', 'session/control', 'commands/catalog', 'goals/get'])
   })
 
   it('stays honest when the reconcile itself fails: broken stream with its code, no invented text', async () => {
@@ -941,5 +1000,57 @@ describe('attachments ride the one send path (014)', () => {
         message: 'llm-deepseek: no API key for provider route "deepseek-official"',
       })
     }
+  })
+})
+
+describe('batch C: session title, command outcomes and the web_fetch link card', () => {
+  it('folds the durable session/title projection (newest wins; malformed rows stay unapplied)', () => {
+    const fold = foldSessionFrames([
+      { type: 'event', event: { type: 'session/title', seq: 2, time: 10, data: { title: '首个答复的标题', messageSeqs: [1], source: { kind: 'provider' } } } },
+      { type: 'event', event: { type: 'session/title', seq: 4, time: 20, data: { title: '用户改的名', messageSeqs: [], source: { kind: 'user' } } } },
+      { type: 'event', event: { type: 'session/title', seq: 5, time: 30, data: { title: '' } } },
+    ])
+    expect(fold.sessionTitle).toBe('用户改的名')
+  })
+
+  it('folds command/done as the slash command outcome, never as a reply', () => {
+    const fold = foldSessionFrames([
+      { type: 'event', event: { type: 'command/done', seq: 2, time: 10, data: { commandId: 'cmd-1', kind: 'success', text: 'compressed to 1.2k tokens' } } },
+      { type: 'event', event: { type: 'command/done', seq: 3, time: 20, data: { commandId: 'cmd-2', kind: 'error', text: '/goal refused' } } },
+    ])
+    expect(fold.lastCommand).toEqual({ kind: 'error', text: '/goal refused' })
+    expect(fold.assistantText).toBeNull()
+  })
+
+  it('re-declares a web_fetch result as the typed link card from its own meta', () => {
+    const fold = foldSessionFrames([
+      { type: 'event', event: { type: 'tool/call', seq: 1, time: 0, data: { turn: 1, step: 1, callId: 'f1', name: 'web_fetch', arguments: { url: 'https://example.com/a' } } } },
+      { type: 'event', event: { type: 'tool/result', seq: 2, time: 10, data: { turn: 1, step: 1, message: { callId: 'f1', isError: false, content: [{ type: 'text', text: '# Fetched body' }] }, meta: { url: 'https://example.com/a', statusCode: 200, truncated: false } } } },
+    ])
+    expect(fold.toolResults).toHaveLength(1)
+    expect(fold.toolResults[0]!.type).toBe('link')
+    expect(fold.toolResults[0]!.link).toEqual({ url: 'https://example.com/a', statusCode: 200 })
+    expect(fold.toolResults[0]!.text).toBe('# Fetched body')
+  })
+
+  it('routes a /-prefixed send to commands/execute, never to session/prompt', async () => {
+    const { channel: instance, calls } = await channel({
+      'session/create': { ok: true, result: { sessionId: 'session-1' } },
+      'commands/execute': { ok: true, result: { kind: 'success', text: 'done' } },
+    })
+    const outcome = await instance.send({ matterRef: 'receipt:1', workspaceRoot: '/a', text: '/compact' })
+    expect(outcome).toMatchObject({ state: 'accepted', sessionId: 'session-1' })
+    expect(calls.filter((call) => call.endpoint === 'session/prompt')).toHaveLength(0)
+    expect(calls.filter((call) => call.endpoint === 'commands/execute')).toHaveLength(1)
+  })
+
+  it('refuses an unresolved command by name without sending anything to the model', async () => {
+    const { channel: instance, calls } = await channel({
+      'session/create': { ok: true, result: { sessionId: 'session-1' } },
+      'commands/execute': { ok: false, code: 'bridge-command-unresolved' },
+    })
+    const outcome = await instance.send({ matterRef: 'receipt:1', workspaceRoot: '/a', text: '/nope' })
+    expect(outcome).toMatchObject({ state: 'refused', code: 'bridge-command-unresolved' })
+    expect(calls.filter((call) => call.endpoint === 'session/prompt')).toHaveLength(0)
   })
 })

@@ -64,6 +64,8 @@ describe('desktop service response classification', () => {
       // R10/R11: the notification and automation slots ride the same state read.
       notifications: { state: 'unavailable', reason: 'notification-store-unavailable' },
       automation: { state: 'unavailable', reason: 'automation-store-unavailable' },
+      // T9: the domain slot — tickets and the armed Source roster — names its store too.
+      domain: { state: 'unavailable', reason: 'domain-store-unavailable' },
       usageTokens: { state: 'unavailable', reason: 'session-channel-unavailable' },
       playbooks: { state: 'unavailable', reason: 'playbook-store-unavailable' },
       playbookRuns: [],
@@ -73,6 +75,8 @@ describe('desktop service response classification', () => {
       editDrafts: { state: 'unavailable', drafts: [] },
       inputSelections: { state: 'unavailable', skills: [], skillsNote: null, plugins: [], pluginsNote: null, selected: [], code: 'input-selections-unavailable', at: null },
       sessionPlanMode: { state: 'unavailable', reason: 'plan-mode-provider-unavailable', active: null, pending: false },
+      // T4 (dsh-schedule): the catalog slot rides the state read and names its provider.
+      scheduleCatalog: { state: 'unavailable', reason: 'schedule-provider-unavailable' },
       readoutKnowledge: { state: 'unavailable', reason: 'knowledge-store-unavailable' },
       readoutCollaboration: { state: 'unavailable', reason: 'collaboration-store-unavailable' },
       reviews: { state: 'unavailable', code: 'review-store-unavailable' },
@@ -290,6 +294,8 @@ describe('desktop service response classification', () => {
       // R10/R11: the notification and automation slots ride the same state read.
       notifications: { state: 'unavailable', reason: 'notification-store-unavailable' },
       automation: { state: 'unavailable', reason: 'automation-store-unavailable' },
+      // T9: the domain slot — tickets and the armed Source roster — names its store too.
+      domain: { state: 'unavailable', reason: 'domain-store-unavailable' },
       usageTokens: { state: 'unavailable', reason: 'session-channel-unavailable' },
       playbooks: { state: 'unavailable', reason: 'playbook-store-unavailable' },
       playbookRuns: [],
@@ -299,6 +305,8 @@ describe('desktop service response classification', () => {
       editDrafts: { state: 'unavailable', drafts: [] },
       inputSelections: { state: 'unavailable', skills: [], skillsNote: null, plugins: [], pluginsNote: null, selected: [], code: 'input-selections-unavailable', at: null },
       sessionPlanMode: { state: 'unavailable', reason: 'plan-mode-provider-unavailable', active: null, pending: false },
+      // T4 (dsh-schedule): the catalog slot rides the state read and names its provider.
+      scheduleCatalog: { state: 'unavailable', reason: 'schedule-provider-unavailable' },
       readoutKnowledge: { state: 'unavailable', reason: 'knowledge-store-unavailable' },
       readoutCollaboration: { state: 'unavailable', reason: 'collaboration-store-unavailable' },
       reviews: { state: 'unavailable', code: 'review-store-unavailable' },

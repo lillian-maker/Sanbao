@@ -51,7 +51,7 @@ const REVISION_ID = 'revision:sage.persist-1'
 const ATTEMPT_ID = 'attempt:sage.persist-fixture-1'
 const EVALUATION_ID = 'evaluation:sage.persist-fixture-1'
 const RULE_ID = 'rule:sage-session-prompt-v1'
-const TARGET_SEMANTIC_DIGEST = 'urn:sage:target-semantic:sha256:ad9537216c01119ebc2527e52d29c664744f282f1bf513f30797e0b17ed5fdb7'
+const TARGET_SEMANTIC_DIGEST = 'urn:sage:target-semantic:sha256:1a14024e1ad4fdbb094438f53602d5fe32093bad61717ddcf922f7d5b41e8b0e'
 
 const reobs = JSON.parse(readFileSync(join(APP_ROOT, 'test/support/reobs-runtime-inventory.json'), 'utf8')) as {
   kind: string
@@ -361,6 +361,121 @@ describe('the real persistence step (ADR-0288)', () => {
     if (evidenceRecord.kind === 'loaded') {
       expect(evidenceRecord.record.strictReplay?.outcome).toBe('equivalent')
     }
+  })
+
+  it('writes the fact-carried historical matrix when the admitted artifact is generation-local (T19)', async () => {
+    const harness = await seededHarness('local-matrix')
+    // A second artifact that pairs the SAME pair under a different ruleId — the shape of a
+    // generation-local overlay revision the shipped bundle does not contain.
+    const LOCAL_RULE_ID = 'rule:generation-materialized:requirement:sage-session-prompt'
+    const matrix: CompatibilityMatrixV2 = {
+      schemaVersion: 'sage.compatibility-matrix.v2',
+      canonicalizationVersion: 'sage.compatibility-canonical-json.v2',
+      semanticVersion: '2.0.0',
+      targetContractVersion: 'sage.compatibility-target-semantic.v2',
+      runtimeContractVersion: 'sage.runtime-descriptor.v2',
+      issuer: { identity: 'authority:sage-compatibility', version: '2.0.0', digest: `sha256:${'a'.repeat(64)}` },
+      validFrom: '2026-10-11T00:00:00.000Z',
+      expiresAt: '2027-10-11T00:00:00.000Z',
+      rules: [{
+        ruleId: LOCAL_RULE_ID,
+        targetSemanticDigest: TARGET_SEMANTIC_DIGEST,
+        runtimeDescriptorDigest: reobs.descriptor.runtimeDescriptorDigest,
+        outcome: 'equivalent',
+        reasonCode: 'generation-materialized-pair',
+        reason: 'generation published this pair at materialize time',
+      }],
+    }
+    const canonicalMatrix = canonicalizeCompatibilityMatrixV2(matrix)
+    const localMatrixId = computeCompatibilityMatrixIdV2(canonicalMatrix)
+    const sealed = sealCompatibilityMatrixBundleV2({
+      schemaVersion: 'sage.compatibility-matrix-bundle.v2',
+      canonicalizationVersion: 'sage.compatibility-matrix-bundle-canonical-json.v2',
+      providerProvenanceDigest: `sha256:${'8'.repeat(64)}`,
+      artifacts: [{ matrixId: localMatrixId, canonicalMatrix }],
+    })
+    if (!sealed.ok) throw new Error(sealed.reason)
+    const provider = createBundledCompatibilityMatrixProviderV2(sealed.value, harness.publication.publication.revocationSource)
+    const matrixResult = provider.resolve({
+      schemaVersion: 'sage.compatibility-matrix-provider-request.v2',
+      targetSemanticDigest: TARGET_SEMANTIC_DIGEST,
+      runtimeDescriptorDigest: reobs.descriptor.runtimeDescriptorDigest,
+      evaluatedAt: reobs.evidence.observedAt,
+      matrixId: localMatrixId,
+    })
+    if (matrixResult.kind !== 'available') throw new Error('local artifact must resolve')
+    const revisionDigest = harness.raw.readRevisionDigest(MATTER_ID, REVISION_ID)
+    if (revisionDigest === undefined) throw new Error('seeded revision must have a digest')
+    const built = buildSessionPromptEvaluationEvidence({
+      evaluationId: EVALUATION_ID,
+      attemptId: ATTEMPT_ID,
+      matterId: MATTER_ID,
+      revisionId: REVISION_ID,
+      revisionDigest,
+      actionScope: 'session.prompt',
+      actionIntentDigest: `sha256:${hexPlaceholder('intent')}`,
+      targetSemanticDigest: TARGET_SEMANTIC_DIGEST,
+      targetEvidenceDigest: `urn:sage:target-evidence:sha256:${hexPlaceholder('target-evidence')}`,
+      runtimeDescriptorDigest: reobs.descriptor.runtimeDescriptorDigest,
+      inventoryEvidenceDigest: reobs.evidence.inventoryEvidenceDigest,
+      inventoryProviderProvenanceDigest: reobs.evidence.mainObservationProvenanceDigest,
+      targetProviderProvenanceDigest: `sha256:${hexPlaceholder('target-provenance')}`,
+      matrixResult,
+      matchedRuleId: LOCAL_RULE_ID,
+      matrixProviderProvenanceDigest: matrixResult.providerProvenanceDigest,
+      evaluatedAt: reobs.evidence.observedAt,
+      revocationSource: harness.publication.publication.revocationSource,
+    })
+    if (!built.ok) throw new Error(built.reason)
+
+    const request = requestWith(built.evidence)
+    request.compatibility.historicalMatrix = built.historicalMatrix
+    const port = assemblePort({ root: harness.root, home: harness.home, publication: harness.publication.publication })
+    expect(await port(request)).toEqual({
+      state: 'allowed',
+      value: {
+        operationRef: 'operation:sage.persist-fixture-1',
+        dispatchRef: 'dispatch:sage.persist-fixture-1',
+      },
+    })
+
+    // The stored evidence must replay against the LOCAL artifact bytes — the fact carried
+    // them; the shipped bundle never contained this matrixId.
+    const reopened = openRawStore(harness.root, harness.home)
+    const evidenceRecord = reopened.compatibilityEvaluationEvidence.load(EVALUATION_ID)
+    expect(evidenceRecord.kind).toBe('loaded')
+    if (evidenceRecord.kind !== 'loaded') throw new Error('expected loaded')
+    expect(evidenceRecord.record.historicalMatrix.matrixId).toBe(localMatrixId)
+    expect(evidenceRecord.record.historicalMatrix.canonicalBytes).toBe(canonicalMatrix)
+    expect(evidenceRecord.record.strictReplay?.outcome).toBe('equivalent')
+  })
+
+  it('refuses a fact-carried historical matrix whose matrixId does not name the sealed artifact', async () => {
+    const harness = await seededHarness('fact-matrix-mismatch')
+    const request = requestWith(harness.evidence)
+    // The fact claims a matrixId that is not the artifact the evidence names — the port must
+    // not let an unsealed row substitute for the admitted artifact.
+    request.compatibility.historicalMatrix = {
+      matrixId: `urn:sage:compatibility-matrix:sha256:${'f'.repeat(64)}`,
+      canonicalBytesDigest: `sha256:${'f'.repeat(64)}`,
+      artifactReference: 'ref:untrusted',
+      canonicalBytes: '{}',
+      revocationSource: harness.publication.publication.revocationSource,
+    }
+    // The fallback then looks up the evidence's own matrixId in the shipped bundle — which
+    // resolves — so this MUST still append, proving the untrusted row was ignored.
+    const port = assemblePort({ root: harness.root, home: harness.home, publication: harness.publication.publication })
+    expect(await port(request)).toEqual({
+      state: 'allowed',
+      value: {
+        operationRef: 'operation:sage.persist-fixture-1',
+        dispatchRef: 'dispatch:sage.persist-fixture-1',
+      },
+    })
+    const reopened = openRawStore(harness.root, harness.home)
+    const evidenceRecord = reopened.compatibilityEvaluationEvidence.load(EVALUATION_ID)
+    if (evidenceRecord.kind !== 'loaded') throw new Error('expected loaded')
+    expect(evidenceRecord.record.historicalMatrix.matrixId).toBe(harness.publication.publication.matrixId)
   })
 
   it('refuses executing, steer, unreadable, and deferred sends without creating an active Attempt', async () => {

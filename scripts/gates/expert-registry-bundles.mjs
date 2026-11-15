@@ -1,6 +1,6 @@
 // CR-SB-001..005, Track B, C-01..C-04 & G11 (ADR-0431 / ADR-0432 / ADR-0433):
 // Sage gate checking expert-registry.json, expert-skill-bundles.ts, 23/23 pilot skills,
-// C-01..C-04 pilot runtime configs, G11 NOTICE-paper-to-skills.md, 0.2.0 emitter & readonly gate.
+// C-01..C-04 pilot runtime configs, G11 NOTICE-paper-to-skills.md, 0.2.x emitter & readonly gate.
 import { existsSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -11,8 +11,8 @@ import { assertExpertProjectionCurrent } from '../experts/renderer-assets.mjs'
 import {
   ALLOWED_READONLY_TOOLS,
   FORBIDDEN_READONLY_PLUGIN_IDS,
-  SOURCE_DSH_VERSION_020,
-  STANDARD_PATCH_020,
+  SOURCE_DSH_VERSION_021,
+  STANDARD_PATCH_021,
   extractStandardPlugins,
   parseDeclaration,
   renderDeclaration,
@@ -220,13 +220,13 @@ export function checkExpertRegistryAndBundles(options = {}) {
     }
   }
 
-  // CR-SB-001 & CR-SB-005: verify 0.2.0 declaration emitter and readonly plugin trimming
+  // CR-SB-001 & CR-SB-005: verify 0.2.x declaration emitter and readonly plugin trimming
   if (options.checkEmitter !== false) {
     try {
-      if (SOURCE_DSH_VERSION_020 !== '0.2.0-rc.2') {
-        violations.push(`Expected SOURCE_DSH_VERSION_020=0.2.0-rc.2, got ${SOURCE_DSH_VERSION_020}`)
+      if (SOURCE_DSH_VERSION_021 !== '0.2.1-rc.5') {
+        violations.push(`Expected SOURCE_DSH_VERSION_021=0.2.1-rc.5, got ${SOURCE_DSH_VERSION_021}`)
       }
-      const basePlugins = extractStandardPlugins(STANDARD_PATCH_020)
+      const basePlugins = extractStandardPlugins(STANDARD_PATCH_021)
       const roPlugins = renderPluginRows({
         personaText: 'AGT-001 readonly smoke',
         skills: ['ecommerce-quarterly-strategy', 'market-scenario-modeler'],
@@ -260,7 +260,7 @@ export function checkExpertRegistryAndBundles(options = {}) {
     violations,
     note:
       violations.length === 0
-        ? `expert-registry (53 seats, 12 semantic fields, MGT 12/12 sourceRefs, display_* isolated), expert-skill-bundles (supply∩RA ${bundleCheck.stats?.supplyInRa ?? 0}/${bundleCheck.stats?.supplyTotal ?? 0}, AGT refs ${bundleCheck.stats?.totalAgtSkillRefs ?? 0}, MGT refs ${bundleCheck.stats?.totalMgtSkillRefs ?? 0}), 23/23 pilot skills, C-01..C-04 pilot configs, G11 NOTICE, 0.2.0 emitter & readonly gate verified`
+        ? `expert-registry (53 seats, 12 semantic fields, MGT 12/12 sourceRefs, display_* isolated), expert-skill-bundles (supply∩RA ${bundleCheck.stats?.supplyInRa ?? 0}/${bundleCheck.stats?.supplyTotal ?? 0}, AGT refs ${bundleCheck.stats?.totalAgtSkillRefs ?? 0}, MGT refs ${bundleCheck.stats?.totalMgtSkillRefs ?? 0}), 23/23 pilot skills, C-01..C-04 pilot configs, G11 NOTICE, 0.2.x emitter & readonly gate verified`
         : `expert-registry / skill-bundles check failed (${violations.length} violations)`,
   }
 }

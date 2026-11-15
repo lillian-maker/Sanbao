@@ -25,16 +25,17 @@
     "dev:debug": "node scripts/dev-debug.mjs"
   },
   "devDependencies": {
-    "@deepseek-ai/cordis": "4.0.4",
-    "@deepseek-ai/cordis-plugin-include": "1.0.9",
-    "@deepseek-ai/dsh-api-gateway": "0.2.0-rc.2",
-    "@deepseek-ai/dsh-app-boot": "0.2.0-rc.2",
-    "@deepseek-ai/dsh-client-connection": "0.2.0-rc.2",
-    "@deepseek-ai/dsh-client-modules": "0.2.0-rc.2",
-    "@deepseek-ai/dsh-cmdline": "0.2.0-rc.2",
-    "@deepseek-ai/dsh-credentials": "0.2.0-rc.2",
-    "@deepseek-ai/dsh-host-webserver": "0.2.0-rc.2",
-    "@deepseek-ai/dsh-launch-environment": "0.2.0-rc.2",
+    "@deepseek-ai/cordis": "4.0.5",
+    "@deepseek-ai/cordis-plugin-include": "1.0.10",
+    "@deepseek-ai/dsh-api-gateway": "0.2.1-rc.5",
+    "@deepseek-ai/dsh-app-boot": "0.2.1-rc.5",
+    "@deepseek-ai/dsh-client-connection": "0.2.1-rc.5",
+    "@deepseek-ai/dsh-client-modules": "0.2.1-rc.5",
+    "@deepseek-ai/dsh-cmdline": "0.2.1-rc.5",
+    "@deepseek-ai/dsh-credentials": "0.2.1-rc.5",
+    "@deepseek-ai/dsh-host-webserver": "0.2.1-rc.5",
+    "@deepseek-ai/dsh-launch-environment": "0.2.1-rc.5",
+    "@types/hast": "^3.0.5",
     "@types/node": "^22.20.2",
     "@types/react": "19.3.0",
     "@types/react-dom": "19.3.0",
@@ -47,5 +48,10 @@
     "remark-gfm": "4.0.1",
     "typescript": "5.6.3",
     "vitest": "^4.1.11"
+  },
+  "dependencies": {
+    "hast-util-to-text": "^4.0.3",
+    "highlight.js": "11.11.2",
+    "unist-util-visit": "^5.2.0"
   }
 }

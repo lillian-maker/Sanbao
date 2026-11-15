@@ -3,7 +3,7 @@
  *  failure taxonomy (disabled / revoked are the only denial states).
  *
  *  `support/reobs-runtime-inventory.json` is the recorded output of the real re-observation probe
- *  (2026-10-10) that observed the shipped registry snapshot f2df5963…; the shipped requirement
+ *  (2026-10-10) that observed the shipped registry snapshot 2df0b021…; the shipped requirement
  *  bundle is loaded through the production loader. */
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
@@ -28,8 +28,8 @@ import type {
   RuntimeInventoryEvidenceV2,
 } from '../src/security/compatibility.js'
 
-const SNAPSHOT_ID = 'urn:sage:capability-registry:sha256:6d3434c50b899903130e8da9f3b293e61d16d3c5240f945dd2b3797125dd237d'
-const MAPPING_DIGEST = 'sha256:e04c4eda4931e16d5c2c1d7d6d712e92c30aba81ba299341c04ace8db1651b21'
+const SNAPSHOT_ID = 'urn:sage:capability-registry:sha256:2df0b0211a34e320c4b49c6ff741e1118cd62c1f9f7cd2bd9cb135cf19a5bfa1'
+const MAPPING_DIGEST = 'sha256:a4037f6d91e2e5a339835adee90b6831670655548c16a6991e73d7ee4323b2a1'
 
 const reobs = JSON.parse(readFileSync(new URL('./support/reobs-runtime-inventory.json', import.meta.url), 'utf8')) as {
   kind: string

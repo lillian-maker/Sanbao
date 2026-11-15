@@ -1057,6 +1057,10 @@ export interface NotificationRecord {
   readonly readAt: string | null
   readonly createdAt: string
   readonly category?: NotificationCategory
+  /** T9: the Panel linkage a main-side producer may mint — the center card renders
+   *  the decision buttons for the named record. Like `category`, the route parser
+   *  never accepts it: a renderer-written record can never carry an action. */
+  readonly action?: { readonly kind: 'domain-ticket'; readonly ticketId: string }
 }
 
 /** R10: the three named writes share one route. `record` mints a new notification; the two read
@@ -1065,7 +1069,11 @@ export interface NotificationRecord {
 export type NotificationWriteRequest =
   | { readonly operation: 'mark-read'; readonly notificationId: string }
   | { readonly operation: 'mark-all-read' }
-  | { readonly operation: 'record'; readonly kind: 'task' | 'service' | 'system'; readonly title: string; readonly body: string; readonly category?: NotificationCategory }
+  | {
+    readonly operation: 'record'; readonly kind: 'task' | 'service' | 'system'; readonly title: string; readonly body: string
+    readonly category?: NotificationCategory
+    readonly action?: { readonly kind: 'domain-ticket'; readonly ticketId: string }
+  }
 
 /** R10: the read half rides `/.sage/state`'s `notifications` slot. `unread` is computed from
  *  `items` at read time — it is never stored as a second counter that could drift. */
@@ -1095,6 +1103,16 @@ export interface AutomationDefinition {
   readonly playbookRef: string | null
   readonly enabled: boolean
   readonly nextRunAt: string | null
+  /** T9: the Executor binding the domain layer stamps into each Trigger's Mandate
+   *  scope. Absent means the definition declares no executor — Tickets it produces
+   *  answer `executor-unbound` on confirm, never a guessed workspace or expert.
+   *  `matterRef` is optional: the dispatch port derives `domain:automation:<id>`
+   *  so one definition's Tickets reuse one Executor session. */
+  readonly executor?: {
+    readonly workspaceRoot: string
+    readonly expertRef: string
+    readonly matterRef?: string | null
+  } | null
 }
 
 export type AutomationRunOutcome = 'running' | 'succeeded' | 'failed' | 'skipped'
@@ -1133,6 +1151,11 @@ export type AutomationWriteRequest =
       readonly schedule: AutomationSchedule
       readonly playbookRef: string | null
       readonly enabled: boolean
+      readonly executor?: {
+        readonly workspaceRoot: string
+        readonly expertRef: string
+        readonly matterRef?: string | null
+      } | null
     }
   }
   | { readonly operation: 'enable'; readonly definitionId: string }
@@ -1146,6 +1169,74 @@ export type AutomationWriteOutcome =
   | { readonly state: 'ran'; readonly run: AutomationRun }
   | { readonly state: 'refused'; readonly code: 'automation-not-found' | 'automation-no-playbook' | 'automation-invalid' }
   | { readonly state: 'unavailable'; readonly reason: 'automation-store-unavailable' }
+
+/** T9 (Wave B / superagent domain): one Ticket as the Panel and the wire read it.
+ *  The shape mirrors the sealed ledger record — a Ticket is a JSON document by
+ *  contract, so the state slot and the decide receipt share one vocabulary. */
+export interface DomainTicketRecord {
+  readonly ticketId: string
+  readonly threadKey: string
+  readonly state: 'pending' | 'confirmed' | 'running' | 'ended'
+  readonly mandate: {
+    readonly policyVersion: string
+    readonly scope: Record<string, unknown>
+    readonly matchedRules: readonly string[]
+    readonly grantedAt: string
+  }
+  readonly triggerKeys: readonly string[]
+  readonly summary: string
+  readonly instruction: string
+  readonly createdAt: string
+  readonly decidedAt: string | null
+  readonly endedAt: string | null
+  readonly endReason: 'succeeded' | 'failed' | 'rejected' | 'executor-unbound' | null
+  readonly lastDispatch: { readonly at: string; readonly code: string | null } | null
+}
+
+/** T9: one armed Source instance as the Panel reports it — `armed: false` keeps
+ *  the rule visible with its named reason instead of vanishing from the list.
+ *  `schedule` entries are per-binding: the bridge is one poller, each declared
+ *  binding is one reported rule. */
+export type DomainSourceView =
+  | {
+    readonly kind: 'fs-watch'
+    readonly watchId: string
+    readonly directory: string
+    readonly armed: boolean
+    readonly reason: string | null
+  }
+  | {
+    readonly kind: 'schedule'
+    readonly scheduleId: string
+    readonly armed: boolean
+    readonly reason: string | null
+  }
+  | {
+    readonly kind: 'webhook'
+    readonly sourceId: string
+    readonly armed: boolean
+    readonly reason: string | null
+  }
+
+/** T9: the read half rides `/.sage/state`'s `domain` slot — tickets and the
+ *  armed Source roster share one read so the Panel can never disagree with itself. */
+export type DomainStatus =
+  | {
+    readonly state: 'read'
+    readonly tickets: readonly DomainTicketRecord[]
+    readonly sources: readonly DomainSourceView[]
+  }
+  | { readonly state: 'unavailable'; readonly reason: 'domain-store-unavailable' }
+
+/** T9: the one domain write — a human Decide over a pending (or retryable ended)
+ *  Ticket. `confirm` runs the Assignment; `reject` ends it by name. */
+export type DomainTicketWriteRequest =
+  | { readonly operation: 'decide'; readonly ticketId: string; readonly action: 'confirm' | 'reject' }
+
+export type DomainTicketWriteOutcome =
+  | { readonly state: 'saved'; readonly ticket: DomainTicketRecord }
+  | { readonly state: 'refused'; readonly code: 'ticket-not-found' | 'ticket-not-pending' }
+  | { readonly state: 'unavailable'; readonly reason: 'domain-store-unavailable' }
 
 /** R12: one diagnostic check. `state` is three-valued on purpose: `unknown` means the fact was
  *  never observed, so an absent version can never render as a pass. */
@@ -1936,6 +2027,55 @@ export interface ExtensionsStoreStatus {
   readonly entries: ExtensionsEntries
 }
 
+/** T16 (ADR-0477): one live Loader plugin entry observed through the host's mounted
+ *  `ctx.pluginManager` (`dsh-plugin-manager`'s `listPlugins`). `moduleName` is the exact
+ *  module specifier the Loader imported — the only field a market card may match on;
+ *  `fiberPhase`/`enabled` state the observed lifecycle, never a health claim. */
+export interface PluginRuntimeEntry {
+  readonly entryId: string
+  readonly moduleName: string
+  readonly enabled: boolean
+  readonly fiberPhase: string | null
+  readonly patchId: string | null
+  readonly readOnlyReason: string | null
+}
+
+/** The runtime inventory fold: either the trimmed listPlugins rows or a named unavailable. */
+export type ExtensionsRuntimeState =
+  | { readonly state: 'read', readonly entries: readonly PluginRuntimeEntry[] }
+  | { readonly state: 'unavailable', readonly code: string }
+
+/** T16 (ADR-0477): one row of the trimmed community catalog projection served to the
+ *  renderer. peerStatus is main-computed against the pinned Harness peer; 'unknown' is
+ *  an honest verdict for entries without a declared engines.dsh range. */
+export interface PluginCatalogItem {
+  readonly name: string
+  readonly title: string
+  readonly description: string | null
+  readonly version: string | null
+  readonly category: string | null
+  readonly enginesDsh: string | null
+  readonly peerStatus: 'ok' | 'incompatible' | 'unknown'
+  readonly publishedAt: string | null
+  readonly homepage: string | null
+  readonly repository: string | null
+}
+
+/** The closed read value behind `/.sage/extensions/catalog`: query echo, matched total
+ *  and a bounded item slice. A failing upstream answers the named unavailable instead. */
+export interface PluginCatalogReadValue {
+  readonly state: 'read'
+  readonly capturedAt: string
+  readonly query: string
+  readonly total: number
+  readonly items: readonly PluginCatalogItem[]
+}
+
+export interface PluginCatalogQuery {
+  readonly query: string
+  readonly limit: number
+}
+
 /** T02 local-system bootstrap: the device facts the default desktop may read before any login or
  *  matter context exists. Exact closed shape — no name, credential, session ref, configuration
  *  value, workspace or business content may enter this DTO. */
@@ -1983,6 +2123,21 @@ export interface SessionChannelStatus {
   /** `no-session` says nothing was ever sent for this matter; reading never creates one. */
   readonly state: 'read' | 'no-session' | 'unavailable'
   readonly sessionId: string | null
+  /** Batch C / T11: the durable `session/title` projection when one exists (provider, fallback,
+   *  or user rename); absent/null until the title service writes. */
+  readonly sessionTitle?: string | null
+  /** Batch C / T12: the newest `command/done` outcome (read state only). */
+  readonly lastCommand?: { readonly kind: string, readonly text: string | null } | null
+  /** Batch C / T12: the live agent's slash-command catalog for the composer palette. */
+  readonly commands?: readonly { readonly name: string, readonly description: string, readonly hint?: string }[]
+  /** Batch C / T12: the live agent's durable goal view (null = no current goal). */
+  readonly goal?: {
+    readonly objective: string
+    readonly phase: string
+    readonly roundsStarted: number | null
+    readonly maxGoalRounds: number | null
+    readonly activation: string | null
+  } | null
   /** Ticket 037: the last reply's action facts (see `SessionReplyView`). */
   readonly reply: SessionReplyView
   /** `executing` requires an open `turn/start` in the log — the ack alone never sets it. */
@@ -2390,6 +2545,136 @@ export type TerminalReadOutcome =
   | { readonly state: 'refused', readonly code: string }
   | { readonly state: 'unavailable', readonly code: string }
 
+/** Ticket T3 (jobs 可视面): the background-job roster — READ-ONLY. The section lists the
+ *  matter's session-visible jobs (identity, kind, lifecycle status, bounded progress detail;
+ *  `owner` names the owning session or null for unowned work) and pages the retained output
+ *  ring as a run observation. No write face exists at all: no start/kill/remove reaches the
+ *  bridge, so a run is never cancelled by the panel and job output can never enter the
+ *  conversation history or the artifact list (structurally — this store only reads). */
+export interface JobView {
+  readonly id: string
+  readonly kind: string
+  readonly label: string
+  readonly owner: string | null
+  readonly status: 'running' | 'stopping' | 'completed' | 'killed' | 'failed'
+  readonly progress: string | null
+  readonly detail: string | null
+  readonly startedAt: number | null
+  readonly finishedAt: number | null
+  readonly outputTotal: number
+}
+
+export interface JobsStatus {
+  readonly state: 'read' | 'no-session' | 'unavailable'
+  /** Named reason when unavailable — the missing-capability item, never an empty roster. */
+  readonly reason: string | null
+  readonly jobs: readonly JobView[]
+}
+
+export type JobOutputOutcome =
+  | {
+    readonly state: 'read'
+    readonly text: string
+    readonly next: number
+    readonly lossy: boolean
+  }
+  | { readonly state: 'refused', readonly code: string }
+  | { readonly state: 'unavailable', readonly code: string }
+
+/** Ticket T4 (dsh-schedule 挂载): the durable Host reminder catalog — every active and inactive
+ *  reminder carries its ORIGINAL Session binding (`sessionId`), its committed UTC target and its
+ *  last acknowledged inbox delivery. The management writes are the two the Automation skeleton
+ *  offers: create (binds a new reminder to the admitted matter's session) and delete (removes a
+ *  listed row). `update`/`list` stay unwired — no edit face exists on this surface. */
+export interface ScheduleEntryView {
+  readonly id: string
+  readonly sessionId: string
+  readonly kind: 'after' | 'at' | 'every' | 'daily' | 'weekly' | 'cron' | string
+  readonly title: string
+  readonly prompt: string | null
+  readonly status: 'active' | 'inactive'
+  readonly scheduledAt: string
+  readonly lastDeliveryAt: string | null
+}
+
+/** T6 (dsh-mcp-client 挂载): the closed `/.sage/extensions/mcp` write union — save declares
+ *  one mcp-client plugin row (validated semantically by the main store against the plugin's own
+ *  config schema); delete removes one listed row by id. */
+export type McpRouteWriteRequest =
+  | {
+    readonly action: 'save'
+    readonly serverName: string
+    readonly transport: 'stdio' | 'streamable-http'
+    readonly command?: string
+    readonly args?: readonly string[]
+    readonly env?: Record<string, string>
+    readonly cwd?: string
+    readonly url?: string
+    readonly headers?: Record<string, string>
+  }
+  | { readonly action: 'delete', readonly id: string }
+
+/** T17 (ADR-0486): the closed `/.sage/extensions/install` write grammar — one third-party
+ *  dependency plus its mount-row id. `peerRange` is the card's declared engines.dsh claim
+ *  (re-judged main-side; absent means the resolved-manifest check is the only gate). The
+ *  route parser decides SHAPE only; the install store re-validates semantics. */
+export interface PluginInstallRouteRequest {
+  readonly name: string
+  readonly spec: string
+  readonly mountId: string
+  readonly peerRange?: string | null
+}
+
+/** T17 (ADR-0486): one generation-install job as the wire may see it. `phase` is the
+ *  whole truth: running → installed (pointer swapped, restart-required) or failed (the
+ *  pipeline stage's own named code, inputs rolled back). */
+export interface PluginInstallJobView {
+  readonly id: string
+  readonly name: string
+  readonly spec: string
+  readonly mountId: string
+  readonly phase: 'running' | 'installed' | 'failed'
+  readonly startedAt: string
+  readonly finishedAt: string | null
+  readonly generation: string | null
+  readonly code: string | null
+  readonly detail: string | null
+  readonly artifactSetDigest: string | null
+  readonly pairDrift: boolean | null
+}
+
+/** T17 (ADR-0486): one ledger entry folded with active-generation proof. `installed`
+ *  means the dependency verifies inside the active generation's manifest; `staged`
+ *  means the intent is recorded but no active generation carries it. */
+export interface PluginInstallEntryView {
+  readonly name: string
+  readonly spec: string
+  readonly mountId: string
+  readonly requestedAt: string
+  readonly state: 'installed' | 'staged'
+  readonly mountDeclared: boolean
+}
+
+export interface ScheduleCatalogStatus {
+  readonly state: 'read' | 'unavailable'
+  /** Named reason when unavailable — the missing-capability item, never an empty catalog. */
+  readonly reason: string | null
+  readonly entries: readonly ScheduleEntryView[]
+}
+
+export type ScheduleWriteOutcome =
+  | {
+    readonly state: 'created'
+    readonly record: {
+      readonly id: string
+      readonly kind: string
+      readonly title: string
+      readonly scheduledAt: string
+    }
+  }
+  | { readonly state: 'deleted', readonly id: string }
+  | { readonly state: 'refused' | 'unavailable', readonly code: string }
+
 /** Ticket 048 (US-223/224): the feedback entry — the payload is exactly the user's text plus
  *  structured diagnostics (no log, no stack, no machine path, no credential is ever attached);
  *  the receipt distinguishes 已接收 from 结果未知, and an unknown is verify-only — never a resubmit. */
@@ -2601,6 +2886,20 @@ export type AttachmentAdoptOutcome =
   | AttachmentAdoptChunkOutcome
   | AttachmentAdoptAbortOutcome
 
+/** T7: one attachment's thumbnail bytes for the 资料 rail. `data` is canonical base64 of the
+ *  sealed bytes (the same bytes `sha256` sealed at pick/adopt); `mime` is sniffed from magic
+ *  bytes on the main side, never from the renderer-supplied name. The machine path stays out. */
+export interface AttachmentThumbnailItem {
+  readonly itemId: string
+  readonly name: string
+  readonly mime: string
+  readonly data: string
+}
+
+export type AttachmentThumbnail =
+  | { readonly state: 'read', readonly item: AttachmentThumbnailItem }
+  | { readonly state: 'refused', readonly code: 'attachment-unknown' | 'attachment-not-image' | 'attachment-too-large' | 'attachment-source-changed' | 'attachment-unreadable' }
+
 /** Ticket 015 (US-031~038/040/042): one artifact card. The record's version is what an open reads;
  *  `ready` means a fresh stat confirmed that exact version was readable — never that a generator
  *  re-ran, and never that the file is an accepted deliverable. */
@@ -2625,7 +2924,7 @@ export interface ArtifactCard {
 export type ArtifactPreviewState =
   | { readonly state: 'closed' }
   | { readonly state: 'opening', readonly artifactId: string, readonly name: string }
-  | { readonly state: 'ready', readonly artifactId: string, readonly name: string, readonly kind: ArtifactKind, readonly version: string, /** Ticket 033: panel vs full-view layout of the SAME loaded document; expanding never reloads. */ readonly expanded: boolean, /** Ticket 044: the separate window surface shows the SAME loaded version; closing it returns to the panel layout. */ readonly window: boolean }
+  | { readonly state: 'ready', readonly artifactId: string, readonly name: string, readonly kind: ArtifactKind, readonly version: string, /** Ticket 033: panel vs full-view layout of the SAME loaded document; expanding never reloads. */ readonly expanded: boolean, /** Ticket 044: the separate window surface shows the SAME loaded version; closing it returns to the panel layout. */ readonly window: boolean, /** ADR-0476: Office renders only — the engine's declared families no installed font provides; absent means none reported (or not an Office render). */ readonly missingFonts?: readonly string[] }
   /** Failure is its own state; `retryable` re-reads the SAME version and never advances it. */
   | { readonly state: 'failed', readonly artifactId: string, readonly name: string, readonly code: string, readonly retryable: boolean }
 
@@ -3115,6 +3414,8 @@ export interface SageServiceState {
   readonly notifications: NotificationStatus
   /** R11: the saved automations, their run ledger, and main's live scheduler state. */
   readonly automation: AutomationStatus
+  /** T9: the event-driven domain — Tickets and the armed Source roster. */
+  readonly domain: DomainStatus
   /** Ticket 022: the matter list, partitioned by action need (derived in main, never in the view). */
   readonly matterList: MatterListState
   /** Ticket 024: the current matter's side chats, as derived records (US-103). */
@@ -3155,6 +3456,10 @@ export interface SageServiceState {
   readonly modelQueue: ModelQueueStatus
   /** Ticket 043: the read-only integrated-terminal surface (sessions + bounded scrollback). */
   readonly terminal: TerminalStatus
+  /** Ticket T3: the read-only background-job roster (owner-fenced list + bounded output ring). */
+  readonly jobs: JobsStatus
+  /** Ticket T4: the durable Host reminder catalog (active + inactive, with Session bindings). */
+  readonly scheduleCatalog: ScheduleCatalogStatus
   /** Ticket 048: the recorded feedback receipts (in-memory; verify reads them, never resubmits). */
   readonly feedback: FeedbackStatus
 }
@@ -3207,6 +3512,8 @@ export interface ServiceProviders {
   readonly notificationWrite: (request: NotificationWriteRequest) => Promise<Response>
   /** R11: the automation write half. The read half rides `/.sage/state`'s `automation` slot. */
   readonly automationWrite: (request: AutomationWriteRequest) => Promise<Response>
+  /** T9: the domain Ticket decide write. The read half rides `/.sage/state`'s `domain` slot. */
+  readonly domainWrite: (request: DomainTicketWriteRequest) => Promise<Response>
   /** R12: the exportable diagnostic bundle — versions, platform and check tri-states only. */
   readonly diagnosticsExport: () => Promise<Response>
   /** R13: the artifact version history and the two-version diff, both over the one confirmed
@@ -3219,6 +3526,18 @@ export interface ServiceProviders {
   /** P04: the local extensions store read — the user-layer plugin declarations as a closed
    *  per-category state; categories without a home answer their own named unavailable. */
   readonly extensionsRead: () => Promise<Response>
+  /** T6: the MCP server layer — `/.sage/extensions/mcp` read + write. */
+  readonly mcpRead: () => Promise<Response>
+  readonly mcpWrite: (request: McpRouteWriteRequest) => Promise<Response>
+  /** T16 (ADR-0477): the community plugin catalog proxy read — main fetches the public
+   *  dsh-plugin-catalog CDN index, trims and query-filters it behind local-system
+   *  admission; absent keeps the named plugin-catalog denial. */
+  readonly extensionsCatalogRead: (request: PluginCatalogQuery) => Promise<Response>
+  /** T17 (ADR-0486): the generational plugin install — POST submits one install into the
+   *  staging ledger + a new-generation transaction; GET reads the current job and the
+   *  ledger folded with active-generation proof. */
+  readonly pluginInstallRead: () => Promise<Response>
+  readonly pluginInstallWrite: (request: PluginInstallRouteRequest) => Promise<Response>
   /** Figma expert directory: custom experts (`USR-`) and user teams, device-local catalogue
    *  data behind local-system admission. Reads answer the store's own rows; writes are the
    *  six named acts above. */
@@ -3325,6 +3644,10 @@ export interface ServiceProviders {
   readonly cancelAttachment: (request: { readonly itemId: string }) => Promise<Response>
   /** Composer drop/paste adopt: renderer bytes become run-local candidates through open/chunk/abort. */
   readonly adoptAttachment: (request: AttachmentAdoptRequest) => Promise<Response>
+  /** T7: the 资料 rail's thumbnail read — the sealed image bytes of one run-local item, or the
+   *  store's own named refusal. Device-local like the diagnostics export; a renderer never gets
+   *  the machine path. */
+  readonly attachmentThumbnail: (request: { readonly itemId: string }) => Promise<Response>
   /** Ticket 015: observe the session's file changes (clues → stat-confirmed cards), then the one
    *  side-preview's open / close / same-version retry. */
   readonly observeArtifacts: (request: { readonly matterRef: string, readonly workspaceRoot: string }) => Promise<Response>
@@ -3383,6 +3706,29 @@ export interface ServiceProviders {
   readonly feedbackVerify: (request: { readonly action: 'verify', readonly requestId: string }) => Promise<Response>
   /** Ticket 043: page one terminal's bounded scrollback (read-only; a run observation). */
   readonly terminalRead: (request: { readonly terminalId: string, readonly offset?: number, readonly lines?: number }) => Promise<Response>
+  /** Ticket T3: page one job's bounded output ring (read-only; a run observation). */
+  readonly jobRead: (request: { readonly jobId: string, readonly offset?: number }) => Promise<Response>
+  /** Ticket T4: the two schedule management writes (create binds to the admitted matter's
+   *  session; delete removes a listed row). T15: create may declare `executorRef`
+   *  (`'default'` or a preset id) — absent keeps the plain 回投 reminder. */
+  readonly scheduleWrite: (request: {
+    readonly action: 'create'
+    readonly matterRef: string
+    readonly title: string
+    readonly prompt: string
+    readonly executorRef?: string
+    readonly after_seconds?: number
+    readonly at?: string | { readonly date: string, readonly time: string, readonly time_zone: string }
+    readonly every_seconds?: number
+    readonly daily?: { readonly time: string, readonly time_zone: string }
+    readonly weekly?: { readonly time: string, readonly time_zone: string, readonly weekdays: readonly number[] }
+    readonly cron?: { readonly expression: string, readonly time_zone: string }
+  } | {
+    readonly action: 'delete'
+    readonly matterRef: string
+    readonly sessionId: string
+    readonly id: string
+  }) => Promise<Response>
   /** Ticket 041: answer one live approval wait (the read rides the state poll). */
   readonly sessionApprovalAnswer: (request: ApprovalAnswerRequest) => Promise<Response>
   /** Ticket 041: withdraw one live approval wait (aborts the asker's own signal). */

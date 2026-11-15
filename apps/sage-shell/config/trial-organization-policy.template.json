@@ -196,6 +196,13 @@
     },
     {
       "roleRef": "role:owner",
+      "operation": "session.job.read",
+      "actionScope": "projection.read",
+      "effectClass": "local-read",
+      "requiresDecision": false
+    },
+    {
+      "roleRef": "role:owner",
       "operation": "search.query",
       "actionScope": "projection.read",
       "effectClass": "local-read",
@@ -414,6 +421,20 @@
     {
       "roleRef": "role:owner",
       "operation": "session.queue.remove",
+      "actionScope": "session.queue",
+      "effectClass": "external-write",
+      "requiresDecision": false
+    },
+    {
+      "roleRef": "role:owner",
+      "operation": "schedule.create",
+      "actionScope": "session.queue",
+      "effectClass": "external-write",
+      "requiresDecision": false
+    },
+    {
+      "roleRef": "role:owner",
+      "operation": "schedule.delete",
       "actionScope": "session.queue",
       "effectClass": "external-write",
       "requiresDecision": false

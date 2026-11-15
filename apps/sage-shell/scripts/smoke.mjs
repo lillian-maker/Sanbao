@@ -203,13 +203,14 @@ try {
     )
   }
 
-  phase = 'host served the Sage product surface'
+  phase = 'host leaves the product surface to Electron main'
+  // ADR-0430 D10: the host child no longer serves any document or static asset — the
+  // product surface is main-owned (sage:// scheme). Every unrouted path, including the
+  // historical /index.html, must answer 404.
   const index = await send('/index.html')
   check(
-    'GET /index.html is the Sage document',
-    index.status === 200
-      && index.headers.some(([name, value]) => name === 'content-type' && value.startsWith('text/html'))
-      && index.body.includes('<title>Sage</title>'),
+    'GET /index.html is not served by the Host (main owns the product surface)',
+    index.status === 404,
     'status=' + index.status,
   )
 
@@ -239,7 +240,7 @@ try {
   }
 
   const traversal = await send('/%2e%2e%2fpackage.json')
-  check('path traversal is rejected with 403', traversal.status === 403, 'status=' + traversal.status)
+  check('path traversal is rejected', traversal.status === 404 || traversal.status === 403, 'status=' + traversal.status)
 } catch (error) {
   check(phase, false, error instanceof Error ? error.message : String(error))
 }

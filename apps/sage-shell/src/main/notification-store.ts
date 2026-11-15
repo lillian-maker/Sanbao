@@ -62,9 +62,18 @@ function parseRecord(value: unknown): NotificationRecord | null {
   if (typeof body !== 'string' || body.length > 2000) return null
   if (readAt !== null && (typeof readAt !== 'string' || readAt === '')) return null
   if (typeof createdAt !== 'string' || createdAt === '') return null
-  const { category } = value
+  const { category, action } = value
   if (category !== undefined && !isCategory(category)) return null
-  return { notificationId, kind, title, body, readAt, createdAt, ...(category === undefined ? {} : { category }) }
+  if (action !== undefined) {
+    // T9: the main-minted Panel link — a closed shape, same main-only rule as category.
+    if (!isRecord(action) || action.kind !== 'domain-ticket'
+      || typeof action.ticketId !== 'string' || action.ticketId === '' || action.ticketId.length > 128) return null
+  }
+  return {
+    notificationId, kind, title, body, readAt, createdAt,
+    ...(category === undefined ? {} : { category }),
+    ...(action === undefined ? {} : { action: action as NotificationRecord['action'] & object }),
+  }
 }
 
 const unreadOf = (items: readonly NotificationRecord[]): number =>
@@ -137,6 +146,14 @@ export function createNotificationStore(deps: NotificationStoreDeps): Notificati
           || typeof request.body !== 'string' || request.body.length > 2000) {
           return { state: 'refused', code: 'notification-invalid' }
         }
+        // T9: `action` is the producer's Panel link — the store validates its closed
+        // shape before persisting, same discipline as the read parser.
+        if (request.action !== undefined
+          && (typeof request.action !== 'object' || request.action === null
+            || request.action.kind !== 'domain-ticket'
+            || typeof request.action.ticketId !== 'string' || request.action.ticketId === '' || request.action.ticketId.length > 128)) {
+          return { state: 'refused', code: 'notification-invalid' }
+        }
         const record: NotificationRecord = {
           notificationId: `notification-${deps.nextId()}`,
           kind: request.kind,
@@ -145,6 +162,7 @@ export function createNotificationStore(deps: NotificationStoreDeps): Notificati
           readAt: null,
           createdAt: deps.now(),
           ...(request.category === undefined ? {} : { category: request.category }),
+          ...(request.action === undefined ? {} : { action: request.action }),
         }
         const next = capped([...items, record])
         return write(next)

@@ -27,6 +27,7 @@ import { checkSageReleaseEvidence } from './gates/sage-release-evidence.mjs'
 import { checkSageProductBoundary, collectSageProductBoundaryFiles } from './gates/sage-product-boundary.mjs'
 import { checkSageAppServiceImportFirewall, collectSageAppServiceFiles } from './gates/sage-appservice-import-firewall.mjs'
 import { checkSageRouteAuthority } from './gates/sage-route-authority.mjs'
+import { checkPluginMarketRegistry } from './gates/plugin-market-registry.mjs'
 import { checkSageHookOrder } from './gates/sage-hook-order.mjs'
 import { checkPolicyGrantReconcile } from './gates/sage-policy-grant-reconcile.mjs'
 import { MATRIX_REL_PATH as SAGE_SANBAO_MATRIX_PATH, checkMatrixFile as checkSageSanbaoStateMatrix } from './gates/sage-sanbao-state-matrix.mjs'
@@ -415,6 +416,8 @@ const CHECKS = [
           'apps/sage-shell/src/main/app-service.ts',
           'apps/sage-shell/src/main/app-service-effects.ts',
           'apps/sage-shell/src/main/app-service-verdicts.ts',
+          'apps/sage-shell/src/main/app-service-inbox-runners.ts',
+          'apps/sage-shell/src/main/app-service-options.ts',
         ].map(readRepoText).join('\n'),
         localSystemRunnersText: readRepoText('apps/sage-shell/src/main/local-system-runners.ts'),
         projectionReadAdmissionText: readRepoText('apps/sage-shell/src/appservice/projection-read-admission.ts'),
@@ -453,6 +456,7 @@ const CHECKS = [
         runtimeInventoryCurrencyText: readRepoText('apps/sage-shell/src/main/runtime-inventory-currency.ts'),
         sageReadoutText: readRepoText('apps/sage-shell/src/main/sage-readout.ts'),
         sessionChannelText: readRepoText('apps/sage-shell/src/main/session-channel.ts'),
+        sessionChannelFoldText: readRepoText('apps/sage-shell/src/main/session-channel-fold.ts'),
         capabilityEntryDerivationText: readRepoText('apps/sage-shell/src/main/capability-entry-derivation.ts'),
         runtimeInventoryProviderText: readRepoText('apps/sage-shell/src/main/runtime-inventory-provider.ts'),
         publicationBundleText: readRepoText('apps/sage-shell/src/main/publication-bundle.ts'),
@@ -754,6 +758,25 @@ const CHECKS = [
     },
   },
   {
+    name: 'plugin-market-registry',
+    remediation:
+      '运行 node scripts/plugin-market/build-plugin-market-registry.mjs --check；修复 plugin-market-registry.json（schema/pinned peer/枚举/installSpec allowlist/peerNote/官方 experimental spec）或重跑 --write 同步 plugin-market-registry.generated.ts；卡片内容只能由 registry 驱动（ADR-0477）',
+    run() {
+      return checkPluginMarketRegistry()
+    },
+  },
+  {
+    name: 'plugin-market-registry-selftest',
+    remediation:
+      '跑 node --test scripts/gates/plugin-market-registry.test.mjs；schema/pin/catalog 漂移、重复 id、非法 installSpec、缺 peerNote、空 tier 与手改 projection 六类变异都必须判红（ADR-0477）',
+    run() {
+      return runNodeTestFile(
+        'scripts/gates/plugin-market-registry.test.mjs',
+        'plugin-market registry 门禁反向自测失败',
+      )
+    },
+  },
+  {
     name: 'expert-registry-bundles-selftest',
     remediation:
       '跑 node --test scripts/gates/expert-registry-bundles.test.mjs；确保 12 处手改漂移、MGT sourceRefs 越界、display_* 泄露、supply∩RA 缺口与 bundle 手改五类变异都能被门禁拦截（ADR-0431）',
@@ -936,6 +959,8 @@ const SAGE_CHECK_NAMES = Object.freeze([
   'sage-manual-storage-claims',
   'expert-registry-bundles',
   'expert-registry-bundles-selftest',
+  'plugin-market-registry',
+  'plugin-market-registry-selftest',
   'figma-surface-alignment',
   'figma-surface-alignment-selftest',
 ])

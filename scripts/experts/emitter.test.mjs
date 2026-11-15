@@ -4,8 +4,8 @@ import test from 'node:test'
 import {
   ALLOWED_READONLY_TOOLS,
   FORBIDDEN_READONLY_PLUGIN_IDS,
-  SOURCE_DSH_VERSION_020,
-  STANDARD_PATCH_020,
+  SOURCE_DSH_VERSION_021,
+  STANDARD_PATCH_021,
   evaluateReadonlyToolExecution,
   extractStandardPlugins,
   parseDeclaration,
@@ -15,16 +15,16 @@ import {
   rowBlockRange,
 } from './emitter.mjs'
 
-test('CR-SB-001: extracts 0.2.0-rc.2 standard.patch.yml plugins and supports indentation-aware rowBlockRange', () => {
-  assert.equal(SOURCE_DSH_VERSION_020, '0.2.0-rc.2')
-  const pluginsText = extractStandardPlugins(STANDARD_PATCH_020)
+test('CR-SB-001: extracts 0.2.1-rc.5 standard.patch.yml plugins and supports indentation-aware rowBlockRange', () => {
+  assert.equal(SOURCE_DSH_VERSION_021, '0.2.1-rc.5')
+  const pluginsText = extractStandardPlugins(STANDARD_PATCH_021)
   assert.ok(!pluginsText.includes('dsh-workflow-worker-thread'))
   assert.ok(pluginsText.includes('workflow-ptc'))
   assert.ok(pluginsText.includes('@deepseek-ai/dsh-tool-present'))
   assert.ok(pluginsText.includes('@deepseek-ai/dsh-plugin-manager/tools'))
 
   // Indentation-aware rowBlockRange works on nested lines (10-space indent in standard.patch.yml)
-  const rawLines = STANDARD_PATCH_020.split('\n')
+  const rawLines = STANDARD_PATCH_021.split('\n')
   const [pStart, pEnd, pIndent] = rowBlockRange(rawLines, 'persona')
   assert.equal(pIndent, 10)
   assert.ok(pEnd > pStart)
@@ -33,7 +33,7 @@ test('CR-SB-001: extracts 0.2.0-rc.2 standard.patch.yml plugins and supports ind
   assert.ok(tEnd > tStart)
 })
 
-test('CR-SB-001: emits valid 0.2.0 declaration for AGT-001 with prefix persona, skill-subset whitelist, and hideOthers', () => {
+test('CR-SB-001: emits valid 0.2.x declaration for AGT-001 with prefix persona, skill-subset whitelist, and hideOthers', () => {
   const pluginsText = renderPluginRows({
     personaText: '我是衡远（AGT-001），负责经营目标与资源统筹。',
     skills: ['ecommerce-quarterly-strategy', 'market-scenario-modeler'],
@@ -60,7 +60,7 @@ test('CR-SB-001: emits valid 0.2.0 declaration for AGT-001 with prefix persona, 
   assert.equal(manifest.dsh.bundle.patch, './cordis.patch.yml')
 })
 
-test('CR-SB-001 & C-03/C-04: rejects MGT seats and legacy dsh.role.* preset_id in 0.2.0 declarations', () => {
+test('CR-SB-001 & C-03/C-04: rejects MGT seats and legacy dsh.role.* preset_id in 0.2.x declarations', () => {
   assert.throws(
     () =>
       renderDeclaration({

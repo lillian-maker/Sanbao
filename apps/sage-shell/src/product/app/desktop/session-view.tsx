@@ -11,7 +11,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { MarkdownText } from '../markdown.js'
 import type { DesktopArtifacts, DesktopReviews } from './client.js'
 import { Icon } from './icons.js'
-import type { DesktopApprovalGrantScope, DesktopApprovals, DesktopClarificationAnswer, DesktopClarifications, DesktopModelQueue, DesktopPendingItem, DesktopQueue, DesktopSideChats, DesktopTerminal, DesktopToolResults, DesktopTurnProcess } from './session.js'
+import type { DesktopApprovalGrantScope, DesktopApprovals, DesktopClarificationAnswer, DesktopClarifications, DesktopJobs, DesktopModelQueue, DesktopPendingItem, DesktopQueue, DesktopSideChats, DesktopTerminal, DesktopToolResults, DesktopTurnProcess } from './session.js'
 import type {
   DesktopAnchorLocateOutcome,
   DesktopAnchorOutcome,
@@ -20,17 +20,14 @@ import type {
   DesktopSelectedRef,
   DesktopSelectionOutcome,
 } from './session-family.js'
+import type { DesktopJobRead } from './jobs.js'
 import type { DesktopTerminalRead } from './terminal.js'
 import type { DesktopAttachmentStatus } from './attachments.js'
+import type { SessionStreamReasoningBlock } from './session-transport.js'
+import { ReasoningDisclosure, UserMessageItem } from './session-message-items.js'
 import type { DesktopObserveOutcome } from './run-log.js'
 import type { SessionControlResult } from './session-controls.js'
-import {
-  resendDesktopSessionEdit,
-  saveDesktopSessionEdit,
-  verifyDesktopSessionEdit,
-  type DesktopSessionEditRecord,
-  type DesktopSessionEditVersion,
-} from './session-edits.js'
+import type { DesktopSessionEditRecord } from './session-edits.js'
 import { createDesktopSideChat } from './side-chats.js'
 import { MessageFlagBadge, MessageFlagMenuItem, useSessionMessageFlags } from './session-message-flag.js'
 import { explainRefusal, recordRefusal } from './reason-copy.js'
@@ -54,8 +51,14 @@ export interface DesktopSessionViewProps {
   readonly onMessageFlagsChanged?: () => void
   /** QDR.S12: the failed turn's own scalars. Rendered as an explanation, never as a guess. */
   readonly replyError?: { readonly code: string, readonly message: string }
+  /** Batch C / T12: the last slash command's settled outcome — `command/done` is log-only, so
+   *  without this slot the execution would be invisible to the user. */
+  readonly lastCommand?: { readonly kind: string, readonly text: string | null } | null
   /** ADR-0298: the live delta text while the turn executes (null when nothing is streaming). */
   readonly streaming?: string | null
+  /** T7: live reasoning deltas grouped by model block index — presentation only, cleared when
+   *  the stream ends because the durable fold carries no reasoning rows. */
+  readonly streamingReasoning?: readonly SessionStreamReasoningBlock[]
   /** ADR-0301: the last turn's process facts (footer + live file activity). */
   readonly turnProcess?: DesktopTurnProcess
   /** ADR-0313: the session-control surfaces (S03/S05/S06/S07) plus Ticket 034 clarifications. */
@@ -68,6 +71,9 @@ export interface DesktopSessionViewProps {
   readonly terminal?: DesktopTerminal | null
   readonly toolResults?: DesktopToolResults | null
   readonly onTerminalRead?: (terminalId: string) => Promise<DesktopTerminalRead>
+  /** Ticket T3: the read-only background-job roster (owner-fenced list + bounded output ring). */
+  readonly jobs?: DesktopJobs | null
+  readonly onJobRead?: (jobId: string, range?: { readonly offset?: number }) => Promise<DesktopJobRead>
   /** ADR-0316 / ADR-0428: the side-chat roster and its active matter ref for create/send/read/return. */
   readonly sideChats?: DesktopSideChats | null
   readonly matterRef?: string
@@ -123,10 +129,10 @@ export interface DesktopSessionViewProps {
   readonly onConfigureModels?: () => void; readonly onOpenOrchestration?: () => void
 }
 
-export { TerminalSection, SideChatsSection, SessionArchiveSection, MaterialsSection, OrchestrationSection } from './session-rail-sections.js'
+export { TerminalSection, JobsSection, SideChatsSection, SessionArchiveSection, MaterialsSection, OrchestrationSection } from './session-rail-sections.js'
 import { SessionHeaderState } from './session-header-actions.js'
 
-import { TerminalSection, SideChatsSection, SessionArchiveSection, MaterialsSection, OrchestrationSection } from './session-rail-sections.js'
+import { TerminalSection, JobsSection, SideChatsSection, SessionArchiveSection, MaterialsSection, OrchestrationSection } from './session-rail-sections.js'
 
 const DESKTOP_LICENSE_AUTH_PATTERN = /\b(?:403|permission|forbidden|license|subscription|seat|entitlement|plan)\b|许可证|权限|订阅|席位/iu
 
@@ -202,167 +208,14 @@ function turnFailureSummary(error: { readonly code: string, readonly message: st
   const explained = explainDesktopTurnFailure(error)
   return explained.nextStep === null ? explained.summary : `${explained.summary} ${explained.nextStep}`
 }
-function UserMessageItem({
-  text,
-  messageRef,
-  initialRecord = null,
-  workspacePath,
-  onChanged,
-  flagged = false,
-  onToggleFlag,
-}: {
-  readonly text: string
-  readonly messageRef: string | null
-  readonly initialRecord?: DesktopSessionEditRecord | null
-  readonly workspacePath?: string
-  readonly onChanged?: () => void
-  /** A2-5: the matter's flag projection says this row is marked; the toggle rides the real write. */
-  readonly flagged?: boolean
-  readonly onToggleFlag?: () => Promise<string>
-}): ReactNode {
-  const [editing, setEditing] = useState(false)
-  const [draft, setDraft] = useState(text)
-  const [busy, setBusy] = useState(false)
-  const [record, setRecord] = useState<DesktopSessionEditRecord | null>(initialRecord)
-  const [latestVersion, setLatestVersion] = useState<DesktopSessionEditVersion | null>(() =>
-    initialRecord === null
-      ? null
-      : initialRecord.versions.find((x) => x.version === initialRecord.activeVersion) ?? initialRecord.versions[initialRecord.versions.length - 1] ?? null)
-  const [note, setNote] = useState('')
 
-  const runSave = async () => {
-    if (busy || messageRef === null) return
-    const trimmed = draft.trim()
-    if (trimmed === '') {
-      setNote('编辑内容不能为空。')
-      return
-    }
-    setBusy(true)
-    try {
-      const outcome = await saveDesktopSessionEdit(messageRef, trimmed)
-      if (outcome.kind === 'saved') {
-        setRecord(outcome.record)
-        const v = outcome.record.versions.find((x) => x.version === outcome.record.activeVersion) ?? outcome.record.versions[outcome.record.versions.length - 1] ?? null
-        setLatestVersion(v)
-        setEditing(false)
-        setNote(`已保存编辑版本 v${String(outcome.record.activeVersion)}（原消息保持不变）。`)
-        onChanged?.()
-      } else if (outcome.kind === 'unknown') {
-        setNote('保存编辑版本未完成（网络或超时）。')
-      } else {
-        setNote(`保存编辑版本被拒绝（${outcome.code}）。`)
-      }
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  const runResend = async () => {
-    if (busy || record === null) return
-    setBusy(true)
-    try {
-      const outcome = await resendDesktopSessionEdit(record.editId, workspacePath)
-      if (outcome.kind === 'recorded') {
-        setLatestVersion(outcome.version)
-        if (outcome.version.submission === 'accepted' || outcome.version.submission === 'effective') {
-          setNote(`编辑版本 v${String(outcome.version.version)} 已重发（回执 ${outcome.version.requestId}）。`)
-        } else if (outcome.version.submission === 'unknown') {
-          setNote(`编辑版本 v${String(outcome.version.version)} 重发结果未知（${outcome.version.code ?? 'unknown'}）——请先点击「核对重发状态」，切勿直接重发。`)
-        } else {
-          setNote(`编辑版本 v${String(outcome.version.version)} 状态：${outcome.version.submission}。`)
-        }
-        onChanged?.()
-      } else if (outcome.kind === 'unknown') {
-        setNote('重发请求结果未知（网络或超时）——请先点击「核对重发状态」。')
-      } else {
-        setNote(`重发编辑版本被拒绝（${outcome.code}）。`)
-      }
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  const runVerify = async () => {
-    if (busy || record === null) return
-    setBusy(true)
-    try {
-      const outcome = await verifyDesktopSessionEdit(record.editId)
-      if (outcome.kind === 'checked') {
-        setLatestVersion(outcome.version)
-        setNote(`核对完成：版本 v${String(outcome.version.version)} 状态为 ${outcome.version.submission}${outcome.code === null ? '' : `（${outcome.code}）`}`)
-        onChanged?.()
-      } else if (outcome.kind === 'unknown') {
-        setNote('核对未完成（网络或超时）。')
-      } else {
-        setNote(`核对被拒绝（${outcome.code}）。`)
-      }
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  const ecMatch = /^【EffectiveContext sha256:([a-f0-9]{12}) · sources:([^】]*)】\n?/u.exec(text)
-  const afterEc = ecMatch !== null ? text.slice(ecMatch[0].length) : text
-  const strippedLines = ecMatch !== null
-    ? afterEc.split('\n').filter((line) => !/^【(?:EffectiveContext|已启用扩展技能|岗位专家 Preset|已挂载|Listing v1\.1 返工归因账本实况|Sage 跨境|Sage 头程|Sage 欧美站点|Sage 1688|Sage Outcome|Sage Better Harness|Sage Ultra Review|Sage Dreams|Sage Goal|Sage WakerFlow|Sage Insights|Sage Magpie|Sage 跨中转站|知识库「)/u.test(line.trim()))
-    : []
-  const displayUserText = ecMatch === null ? text : (strippedLines.join('\n').trim() !== '' ? strippedLines.join('\n').trim() : afterEc.trim())
-  const ecHash = ecMatch !== null ? ecMatch[1]! : null
-  const ecSources = ecMatch !== null && ecMatch[2]!.trim() !== '' ? ecMatch[2]!.split(',') : []
-
-  // F-008 (2026-11-10 audit): accessible names carry a short excerpt of the message, never the request id.
-  const excerpt = displayUserText.length > 12 ? `${displayUserText.slice(0, 12)}…` : displayUserText
-  return <div className="user-message" {...(messageRef === null ? {} : { 'data-message-ref': messageRef })}>
-    <span>{displayUserText}</span>
-    {ecHash !== null
-      ? <div className="effective-context-chip" aria-label={`有效上下文指纹 ${ecHash}`} data-context-hash={ecHash}>
-        上下文来源 {String(ecSources.length)} 项（{ecSources.slice(0, 3).join(', ')}{ecSources.length > 3 ? '…' : ''}）
-      </div>
-      : null}
-    {messageRef !== null && !editing
-      ? <button type="button" className="text-button" aria-label={`编辑消息「${excerpt}」`} disabled={busy} onClick={() => { setDraft(latestVersion?.text ?? text); setEditing(true) }}>编辑</button>
-      : null}
-    {messageRef !== null && onToggleFlag !== undefined
-      ? <button type="button" className="text-button" data-message-flag={flagged ? 'on' : 'off'}
-        aria-label={flagged ? `取消标记消息「${excerpt}」` : `标记消息「${excerpt}」为重要`}
-        disabled={busy}
-        onClick={() => {
-          setBusy(true)
-          void onToggleFlag().then((message) => { setNote(message); setBusy(false) }, () => { setNote('标记结果未知——请核对后重试。'); setBusy(false) })
-        }}>{flagged ? '取消重要' : '标为重要'}</button>
-      : null}
-    {flagged ? <MessageFlagBadge /> : null}
-    {editing
-      ? <div className="user-message-edit" aria-label={`编辑消息面板「${excerpt}」`}>
-        <input
-          type="text"
-          aria-label={`编辑消息输入「${excerpt}」`}
-          value={draft}
-          onChange={(event) => setDraft(event.target.value)}
-        />
-        <button type="button" className="text-button" aria-label={`保存消息编辑「${excerpt}」`} disabled={busy} onClick={() => { void runSave() }}>保存版本</button>
-        <button type="button" className="text-button" aria-label={`取消消息编辑「${excerpt}」`} disabled={busy} onClick={() => setEditing(false)}>取消</button>
-      </div>
-      : null}
-    {record !== null
-      ? <div className="user-message-versions" aria-label={`消息编辑版本 ${record.editId}`}>
-        <span className="control-item-badge">版本 v{String(latestVersion?.version ?? record.activeVersion)} · {latestVersion?.submission ?? 'unsent'}</span>
-        {latestVersion?.submission !== 'unknown'
-          ? <button type="button" className="text-button" aria-label={`重发编辑版本 v${String(record.activeVersion)}`} data-edit-id={record.editId} disabled={busy} onClick={() => { void runResend() }}>重发此版本</button>
-          : null}
-        <button type="button" className="text-button" aria-label={`核对编辑版本 ${record.editId}`} disabled={busy} onClick={() => { void runVerify() }}>核对重发状态</button>
-      </div>
-      : null}
-    {note !== '' ? <p className="control-note" role="status">{note}</p> : null}
-  </div>
-}
 
 export function DesktopSessionView({
-  title, execution, lastTurnEnd, paused, streamBroken, messages, messageEditableRefs, sessionEdits, messageFlags, onMessageFlagsChanged, replyError, streaming = null,
+  title, execution, lastTurnEnd, paused, streamBroken, messages, messageEditableRefs, sessionEdits, messageFlags, onMessageFlagsChanged, replyError, lastCommand = null, streaming = null, streamingReasoning = [],
   turnProcess, artifacts, attachments, participants, workspace, onArtifactOpen, onArtifactRetry, onArtifactClose, onArtifactFullscreen, onArtifactWindow,
   approvals = null, clarifications = null, modelQueue = null, pending = [], queue = { state: 'read', occurrences: [], reason: null },
-  terminal = null, toolResults = null, sideChats = null, matterRef, sessionId = null, onSideChatChanged, reviews, onReviewsChanged,
-  onApprovalAnswer, onApprovalWithdraw, onGrantRevoke, workspaceRoot, onClarificationAnswer, onPendingChange, onQueueChange, onVerifyQueue, onTerminalRead,
+  terminal = null, jobs = null, toolResults = null, sideChats = null, matterRef, sessionId = null, onSideChatChanged, reviews, onReviewsChanged,
+  onApprovalAnswer, onApprovalWithdraw, onGrantRevoke, workspaceRoot, onClarificationAnswer, onPendingChange, onQueueChange, onVerifyQueue, onTerminalRead, onJobRead,
   runs = null, selectedInputs = [], onReadRuns, onMoreRuns, onReadRunDetail,
   onSelectInput, onClearInput, onObserve, observeBusy, observeNote, onOpenExternal, onSuggest, onConfigureModels, onOpenOrchestration,
 }: DesktopSessionViewProps): ReactNode {
@@ -687,10 +540,15 @@ export function DesktopSessionView({
               </div>)}
           {messages.length > 0 && lastAssistantIndex === messages.length - 1 ? <DeliveryAcceptanceCard {...(artifacts === undefined ? {} : { artifacts })} {...(matterRef === undefined ? {} : { matterRef })} /> : null}
           {runningWrite !== undefined ? <LiveProcessRow item={runningWrite} key={runningWrite.file ?? runningWrite.name} /> : null}
-          {streaming !== null && streaming !== ''
+          {streamingReasoning.length > 0 || (streaming !== null && streaming !== '')
             ? <div className="assistant-message streaming-message" aria-label="正在生成">
               <div className="assistant-heading"><strong>Sage</strong></div>
-              <div className="reply-body"><MarkdownText text={streaming} {...(onOpenExternal === undefined ? {} : { onOpenExternal })} /></div>
+              {streamingReasoning.map((block, position) => <ReasoningDisclosure
+                key={block.index} block={block}
+                running={execution === 'executing' && position === streamingReasoning.length - 1} />)}
+              {streaming !== null && streaming !== ''
+                ? <div className="reply-body"><MarkdownText text={streaming} {...(onOpenExternal === undefined ? {} : { onOpenExternal })} /></div>
+                : null}
             </div>
             : null}
           {turnProcess !== undefined && (lastTurnEnd !== null || (execution === 'executing' && (turnProcess.fileWrites.length > 0 || turnProcess.iterations !== null)))
@@ -705,6 +563,12 @@ export function DesktopSessionView({
             {...(onGrantRevoke === undefined ? {} : { onRevokeGrant: onGrantRevoke })}
             {...(matterRef === undefined ? {} : { matterRef })}
             {...(workspaceRoot === undefined ? {} : { workspaceRoot })} />
+          : null}
+        {lastCommand !== null
+          ? <div className={`session-command-result${lastCommand.kind === 'success' ? '' : ' session-command-result-failed'}`} role="status">
+            <strong>命令{lastCommand.kind === 'success' ? '已完成' : '失败'}</strong>
+            {lastCommand.text === null ? null : <div className="reply-body"><MarkdownText text={lastCommand.text} {...(onOpenExternal === undefined ? {} : { onOpenExternal })} /></div>}
+          </div>
           : null}
         {toolResults !== null
           ? <ProcessResults toolResults={toolResults} live={execution === 'executing'} {...(turnProcess === undefined ? {} : { turnProcess })} {...(onArtifactOpen === undefined ? {} : { onArtifactOpen })} {...(onOpenExternal === undefined ? {} : { onOpenExternal })} {...(onSuggest === undefined ? {} : { onSuggest })} />
@@ -774,12 +638,9 @@ export function DesktopSessionView({
           {...(participants === undefined ? {} : { participants })}
           {...(toolResults === null ? {} : { trajectory: <ProcessTrajectory toolResults={toolResults} {...(turnProcess === undefined ? {} : { turnProcess })} {...(onArtifactOpen === undefined ? {} : { onArtifactOpen })} {...(onOpenExternal === undefined ? {} : { onOpenExternal })} {...(onSuggest === undefined ? {} : { onSuggest })} /> })}
           threadSections={[
-            ...(sideChats !== null
-              ? [{ id: 'sidechats', label: `侧聊${sideChats.state === 'read' && sideChats.items.length > 0 ? ` ${String(sideChats.items.length)}` : ''}`, content: <SideChatsSection sideChats={sideChats} {...(matterRef === undefined ? {} : { matterRef })} {...(onSideChatChanged === undefined ? {} : { onChanged: onSideChatChanged })} /> }]
-              : []),
-            ...(terminal !== null
-              ? [{ id: 'terminal', label: '终端', content: <TerminalSection terminal={terminal} {...(onTerminalRead === undefined ? {} : { onRead: onTerminalRead })} /> }]
-              : []),
+            ...(sideChats !== null ? [{ id: 'sidechats', label: `侧聊${sideChats.state === 'read' && sideChats.items.length > 0 ? ` ${String(sideChats.items.length)}` : ''}`, content: <SideChatsSection sideChats={sideChats} {...(matterRef === undefined ? {} : { matterRef })} {...(onSideChatChanged === undefined ? {} : { onChanged: onSideChatChanged })} /> }] : []),
+            ...(terminal !== null ? [{ id: 'terminal', label: '终端', content: <TerminalSection terminal={terminal} {...(onTerminalRead === undefined ? {} : { onRead: onTerminalRead })} /> }] : []),
+            ...(jobs !== null ? [{ id: 'jobs', label: `任务${jobs.state === 'read' && jobs.jobs.length > 0 ? ` ${String(jobs.jobs.length)}` : ''}`, content: <JobsSection jobs={jobs} {...(onJobRead === undefined ? {} : { onRead: onJobRead })} /> }] : []),
             { id: 'archive', label: '档案', content: <SessionArchiveSection
               runs={runs}
               selected={selectedInputs}

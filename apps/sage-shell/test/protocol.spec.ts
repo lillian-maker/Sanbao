@@ -141,7 +141,7 @@ describe('ipc guards', () => {
   const ready = {
     type: 'ready',
     protocolVersion: 5,
-    dshVersion: '0.2.0-rc.2',
+    dshVersion: '0.2.1-rc.5',
     profileGeneration: 'sage-dev',
     manifestSha256: 'a'.repeat(64),
     loaderPhase: 'active',

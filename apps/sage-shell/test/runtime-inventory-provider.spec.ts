@@ -175,7 +175,7 @@ describe('WT-02C.2E.2 RuntimeInventoryProvider composition', () => {
     ]))
     expect(descriptor.provider).toEqual({
       identity: 'provider:deepseek-official',
-      version: '0.2.0-rc.2',
+      version: '0.2.1-rc.5',
       artifactDigest: `sha256:${providerArtifactHex}`,
       contractDigest: contentDigest(JSON.stringify(PROVIDER_MANIFEST.exports)),
       behaviorConfigurationDigest: contentDigest(JSON.stringify({
@@ -185,7 +185,7 @@ describe('WT-02C.2E.2 RuntimeInventoryProvider composition', () => {
     })
     expect(descriptor.model).toEqual({
       identity: 'model:deepseek-official/deepseek-chat',
-      version: '0.2.0-rc.2',
+      version: '0.2.1-rc.5',
       artifactDigest: `sha256:${providerArtifactHex}`,
       contractDigest: contentDigest(JSON.stringify(PROVIDER_MANIFEST.exports)),
       behaviorConfigurationDigest: contentDigest(JSON.stringify({
@@ -224,14 +224,14 @@ describe('WT-02C.2E.2 RuntimeInventoryProvider composition', () => {
     }))
     expect(descriptor.agent).toEqual({
       identity: 'agent:@deepseek-ai/dsh-agent',
-      version: '0.2.0-rc.2',
+      version: '0.2.1-rc.5',
       artifactDigest: `sha256:${agentArtifactHex}`,
       contractDigest: contentDigest(JSON.stringify(AGENT_MANIFEST.exports)),
       behaviorConfigurationDigest: rosterBehaviorDigest,
     })
     expect(descriptor.preset).toEqual({
       identity: 'preset:set',
-      version: '0.2.0-rc.2',
+      version: '0.2.1-rc.5',
       artifactDigest: contentDigest(JSON.stringify(rosterArtifactMembers)),
       contractDigest: contentDigest(JSON.stringify(PRESETS_MANIFEST.exports)),
       behaviorConfigurationDigest: rosterBehaviorDigest,
@@ -365,17 +365,18 @@ describe('WT-02C.2E.2 RuntimeInventoryProvider composition', () => {
 
     // Seven provenance digests of the full evidence (re-anchored from the real producer,
     // 2026-10-02, WT-02C.2E.3 protocol v5 + default-preset marking；2026-10-10 又因 C2A
-    // canonicalization v2（ADR-0281）改变 fixture 的 attestation 摘要而重新锚定——同一批七条).
+    // canonicalization v2（ADR-0281）改变 fixture 的 attestation 摘要而重新锚定——同一批七条；
+    // 2026-11-15 基座 pin 前进 0.2.1-rc.5，fixture manifest 版本进入哈希内容而再锚）.
     expect(result.evidence.receiptDigest)
-      .toBe('sha256:0774bac955d1857ef06dd10aba3feb96c47e7a56444ad62bad806ca4b16b7116')
+      .toBe('sha256:83f243888c7c7754a829864919a3017fbb9c348830932d2f8be2adf447eb9f89')
     expect(result.evidence.materializationInstanceDigest)
-      .toBe('sha256:8d19b458fff68ae759b176544a65bb75b123cd0f7e0d8481814ac4832dcc3aa9')
+      .toBe('sha256:115e31f2aedf5759cb6e83fc0ba71623fcace3e6400bb3a43dec7ecebde1f770')
     expect(result.evidence.instanceAuthorityDigest)
-      .toBe('sha256:2c791c7a1c0f9486361ae5e46a7334ac4a1905f525c9093c2466508e171562f4')
+      .toBe('sha256:79c16dd3ce9dffd07301a9b38da71b1d98329afb601a2e1627f03be8ca9c680e')
     expect(result.evidence.mainObservationProvenanceDigest)
-      .toBe('sha256:5f14d636d4b14bbacc279e2229a5e7e33ffd0a4b02f4d3d07792badebb9ebe1b')
+      .toBe('sha256:0323f57d297c53d866a62ba0bc45c8bd724d9bec85f8015ec44a82873e1314c1')
     expect(result.evidence.healthObservationDigest)
-      .toBe('sha256:f0f6c350c60813bda88b60f9082b016b4f69989f1d4326165fee327ab1731fa0')
+      .toBe('sha256:2dea8f1ca0ee386f111381381a883c59d6504d1d13dc0cdbdc2630cb869a5c35')
     expect(result.evidence.livenessObservationDigest)
       .toBe('sha256:4dc75ed73e8cd2a1d17ecf68852a244cd889b5435ffcaf8286fb16ba2c6d82ec')
     expect(result.evidence.registrySnapshotDigest)
@@ -383,9 +384,9 @@ describe('WT-02C.2E.2 RuntimeInventoryProvider composition', () => {
 
     // The stable pair itself is frozen: any silent field change breaks these literals.
     expect(result.descriptor.runtimeDescriptorDigest)
-      .toBe('urn:sage:runtime-descriptor:sha256:1203c7009d2f81882992eb3402d36b53cdda5b61982cd8b0023b7aeeed50e7ed')
+      .toBe('urn:sage:runtime-descriptor:sha256:c2414678c639e677bb0c007cba2977130efc0c116088847f943f6a5dfb2655e7')
     expect(result.evidence.inventoryEvidenceDigest)
-      .toBe('urn:sage:inventory-evidence:sha256:3b0d27f30b790aff49dbbe11fd2398879332839f153c74a151c3903d940232dc')
+      .toBe('urn:sage:inventory-evidence:sha256:184f4894431af15b48676e85661adc280c9b892aec60e170ff2543285776d81e')
   })
 })
 
@@ -694,7 +695,7 @@ describe('WT-02C.2E.2 failure and adversarial layer', () => {
     })
     const directBody = computeDescriptorBody({
       rows,
-      presetsManifest: { version: '0.2.0-rc.2', exportsCanonical: JSON.stringify(PRESETS_MANIFEST.exports) },
+      presetsManifest: { version: '0.2.1-rc.5', exportsCanonical: JSON.stringify(PRESETS_MANIFEST.exports) },
       capabilities: result.descriptor.capabilities,
       overlayBytes: Buffer.from(OVERLAY_CONTENT, 'utf8'),
       localPatchBytes: undefined,
@@ -706,7 +707,7 @@ describe('WT-02C.2E.2 failure and adversarial layer', () => {
     expect(JSON.stringify(directBody)).toBe(JSON.stringify(providerBody))
     expect(computeRuntimeDescriptorDigestV2(directBody)).toBe(runtimeDescriptorDigest)
     expect(readPresetsManifest((path) => readFileSync(path), fixture.profileDir)).toEqual({
-      version: '0.2.0-rc.2',
+      version: '0.2.1-rc.5',
       exportsCanonical: JSON.stringify(PRESETS_MANIFEST.exports),
     })
   })

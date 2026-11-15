@@ -1,12 +1,14 @@
-import { useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { DesktopAttachmentStatus, DesktopAttachmentStage } from './attachments.js'
-import type { DesktopSideChats, DesktopTerminal } from './session.js'
+import { fetchDesktopAttachmentThumbnail } from './attachments.js'
+import type { DesktopJobs, DesktopSideChats, DesktopTerminal } from './session.js'
 import type {
   DesktopRunDetail,
   DesktopRunOutcome,
   DesktopSelectedRef,
   DesktopSelectionOutcome,
 } from './session-family.js'
+import type { DesktopJobRead } from './jobs.js'
 import type { DesktopTerminalRead } from './terminal.js'
 import {
   createDesktopSideChat,
@@ -77,6 +79,81 @@ export function TerminalSection({ terminal, onRead }: {
                   const nextOffset = page.read.state === 'read' ? page.read.lineEnd : 0
                   void onRead(tid, { offset: nextOffset, lines: 200 }).then((result) => {
                     if (requestSeq.current === seq) setPage({ terminalId: tid, read: result })
+                  })
+                }}>读取下一段输出</button>
+              : null}
+          </>
+          : <p className="control-note" role="status">输出未受理（{page.read.code}）。</p>
+        : null}
+    </div>
+  </section>
+}
+
+/** Ticket T3 (jobs 可视面): the read-only background-job roster and bounded output pages.
+ *  Opening/closing the output never touches the run, and nothing here writes — no start,
+ *  no kill, no remove. */
+const JOB_STATUS_LABEL: Readonly<Record<string, string>> = {
+  running: '运行中',
+  stopping: '停止中',
+  completed: '已完成',
+  killed: '已终止',
+  failed: '失败',
+}
+
+export function JobsSection({ jobs, onRead }: {
+  readonly jobs: DesktopJobs
+  readonly onRead?: (jobId: string, range?: { readonly offset?: number }) => Promise<DesktopJobRead>
+}): ReactNode {
+  const [openedId, setOpenedId] = useState<string | null>(null)
+  // Same late-response discipline as the terminal page: the page carries the job it belongs to.
+  const [page, setPage] = useState<{ readonly jobId: string, readonly read: DesktopJobRead } | null>(null)
+  const requestSeq = useRef(0)
+  if (jobs.state !== 'read') {
+    return <section className="terminal-section" aria-label="后台任务">
+      <div className="session-drawer-body">
+        <p className="control-note" role="status">{jobs.state === 'no-session'
+          ? '还没有会话：没有后台任务可读。'
+          : `后台任务不可用（${jobs.reason ?? 'jobs-unavailable'}）——不据此断言没有任务。`}</p>
+      </div>
+    </section>
+  }
+  const toggle = (jobId: string) => {
+    if (openedId === jobId) { requestSeq.current += 1; setOpenedId(null); setPage(null); return }
+    if (onRead === undefined) return
+    const seq = ++requestSeq.current
+    setOpenedId(jobId)
+    setPage(null)
+    void onRead(jobId).then((result) => { if (requestSeq.current === seq) setPage({ jobId, read: result }) })
+  }
+  const showPage = page !== null && openedId !== null && page.jobId === openedId
+  return <section className="terminal-section" aria-label="后台任务">
+    <div className="session-drawer-body">
+      <p className="control-note">只读运行观察：打开/关闭不影响执行；输出不进对话历史、不作产物。</p>
+      {jobs.jobs.length === 0
+        ? <p className="control-note" role="status">当前没有后台任务。</p>
+        : <ul>{jobs.jobs.map((job) => <li key={job.id}>
+          <span className="control-item-text">{job.label} · {job.kind}</span>
+          <span className="control-item-badge">{JOB_STATUS_LABEL[job.status] ?? job.status}</span>
+          {job.progress !== null ? <span className="tool-result-note">{job.progress}</span> : null}
+          {job.detail !== null ? <span className="tool-result-note">{job.detail}</span> : null}
+          {job.outputTotal > 0 && onRead !== undefined
+            ? <button type="button" className="text-button" aria-label={`${openedId === job.id ? '关闭输出' : '打开输出'} ${job.label}`}
+              onClick={() => toggle(job.id)}>{openedId === job.id ? '关闭输出' : '打开输出（只读）'}</button>
+            : null}
+        </li>)}</ul>}
+      {showPage && page !== null
+        ? page.read.state === 'read'
+          ? <>
+            <pre className="terminal-output">{page.read.text}</pre>
+            <p className="control-note" role="status">只读运行观察（输出环偏移至 {page.read.next}）{page.read.lossy ? '——环已丢弃更早输出' : ''}</p>
+            {onRead !== undefined
+              ? <button type="button" className="text-button" aria-label="读取下一段任务输出"
+                onClick={() => {
+                  const seq = ++requestSeq.current
+                  const jid = page.jobId
+                  const nextOffset = page.read.state === 'read' ? page.read.next : 0
+                  void onRead(jid, { offset: nextOffset }).then((result) => {
+                    if (requestSeq.current === seq) setPage({ jobId: jid, read: result })
                   })
                 }}>读取下一段输出</button>
               : null}
@@ -434,6 +511,30 @@ function attachmentBytesLabel(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
 }
 
+/** T7: one row's lazy thumbnail read. Main sniffs the image type from the sealed bytes, so a
+ *  non-image item renders nothing extra and keeps its metadata row; an unreadable or unverifiable
+ *  read keeps its named refusal visible instead of collapsing into an empty image. */
+function MaterialThumb({ itemId, name }: {
+  readonly itemId: string
+  readonly name: string
+}): ReactNode {
+  const [outcome, setOutcome] = useState<Awaited<ReturnType<typeof fetchDesktopAttachmentThumbnail>> | null>(null)
+  useEffect(() => {
+    let alive = true
+    void fetchDesktopAttachmentThumbnail(itemId).then((result) => {
+      if (alive) setOutcome(result)
+    })
+    return () => { alive = false }
+  }, [itemId])
+  if (outcome === null) return null
+  if (outcome.kind === 'read') {
+    return <img className="attachment-thumb" src={`data:${outcome.item.mime};base64,${outcome.item.data}`} alt={name} />
+  }
+  // The store's own 'attachment-not-image' verdict is the image check itself — not a failure.
+  if (outcome.kind === 'refused' && outcome.code === 'attachment-not-image') return null
+  return <span className="attachment-thumb-note" role="status">{outcome.kind === 'refused' ? `预览不可用（${outcome.code}）` : '预览不可用'}</span>
+}
+
 /** ADR-0459 (frame 05/13 资料 tab): the session's attachment roster, read-only. Picking,
  *  uploading and cancelling stay in the composer — this panel never grows a dead control. */
 export function MaterialsSection({ attachments }: {
@@ -448,6 +549,7 @@ export function MaterialsSection({ attachments }: {
           : attachments.items.length === 0
             ? <p className="control-note" role="status">本会话暂无附件。</p>
             : <ul className="archive-runs">{attachments.items.map((item) => <li key={item.itemId}>
+              <MaterialThumb itemId={item.itemId} name={item.name} />
               <span className="control-item-text">{item.name}</span>
               <span className="control-item-badge">{attachmentBytesLabel(item.bytes)}</span>
               <span className="tool-result-note">{ATTACHMENT_STAGE_LABEL[item.stage]}{item.code === null ? '' : `（${item.code}）`}</span>

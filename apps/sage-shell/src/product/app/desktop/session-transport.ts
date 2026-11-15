@@ -83,13 +83,23 @@ export async function submitDesktopSession(session: DesktopSession | null, actio
   }
 }
 
+/** One reasoning block as the wire groups it: `index` is the model block index, `text` the
+ *  accumulated reasoning of that block so far. Presentation only — never part of the durable fold. */
+export interface SessionStreamReasoningBlock {
+  readonly index: number
+  readonly text: string
+}
+
 /** ADR-0298: consume the live session stream (SSE) while a turn runs. Deltas are pushed to the
  *  caller as they arrive; the stream ends at the turn end or when the caller aborts (the durable
  *  read remains the final word — this adds live presentation only). Transport failures are
- *  silent: the durable fold still renders. */
+ *  silent: the durable fold still renders.
+ *  `onReasoning` carries `{reasoning, block}` frames so 思考过程 blocks stay separate from the
+ *  answer text; it is optional because older mains only ever sent `{text}`. */
 export async function consumeSessionStream(
   signal: AbortSignal,
   onDelta: (text: string) => void,
+  onReasoning?: (text: string, blockIndex: number) => void,
 ): Promise<void> {
   try {
     const response = await fetch(PATHS.stream, { method: 'GET', cache: 'no-store', signal })
@@ -110,6 +120,10 @@ export async function consumeSessionStream(
           try {
             const payload: unknown = JSON.parse(line.slice(6))
             if (isRecord(payload) && typeof payload.text === 'string') onDelta(payload.text)
+            else if (isRecord(payload) && typeof payload.reasoning === 'string') {
+              onReasoning?.(payload.reasoning,
+                typeof payload.block === 'number' && Number.isSafeInteger(payload.block) ? payload.block : 0)
+            }
           } catch {
             // A malformed frame is skipped, never guessed at.
           }

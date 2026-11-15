@@ -132,7 +132,11 @@ export function createToolResults(deps: ToolResultsDeps): ToolResultsStore {
     const supported = raw.type === 'text' || raw.type === 'key-values' || raw.type === 'table' || raw.type === 'link' || raw.type === 'image'
     if (supported) {
       const field = raw.type === 'image' ? imageFieldOf(raw) : fieldOf(raw)
-      return { resultId, tool, title, at, turn, state: 'read', fields: [field] }
+      // Batch C / T11: a link declaration may still carry a bounded body (the `web_fetch`
+      // read-out): the card is link + text, not link instead of the fetched content.
+      const body = raw.type === 'link' ? boundedString(raw.text, MAX_TEXT) : null
+      const fields = body === null || body === '' ? [field] : [field, { kind: 'text' as const, text: body }]
+      return { resultId, tool, title, at, turn, state: 'read', fields }
     }
     // Anything else: refused by the declared name — shown as such, never approximated.
     return { resultId, tool, title, at, turn, state: 'unsupported', declaredType: boundedString(raw.type, MAX_NAME) ?? '未知' }

@@ -49,6 +49,7 @@ describe('host-side read-only bridge', () => {
       ['workspaceFiles/readBytes', 'read'],
       ['workspaceFiles/readAll', 'read'],
       ['workspaceFiles/changes', 'stream'],
+      ['officeToPdf/render', 'read'],
       ['session/create', 'write'],
       ['session/prompt', 'write'],
       ['session/page', 'read'],
@@ -64,11 +65,22 @@ describe('host-side read-only bridge', () => {
       ['session/answer', 'write'],
       ['session/plan-mode', 'read'],
       ['session/plan-mode-switch', 'write'],
+      ['commands/catalog', 'read'],
+      ['commands/execute', 'write'],
+      ['goals/get', 'read'],
       ['session/approvals', 'read'],
       ['session/approve', 'write'],
       ['session/approval-withdraw', 'write'],
       ['session/terminals', 'read'],
       ['session/terminal-read', 'read'],
+      ['session/jobs', 'read'],
+      ['session/job-output', 'read'],
+      ['schedule/catalog', 'read'],
+      ['schedule/history', 'read'],
+      ['schedule/create', 'write'],
+      ['schedule/delete', 'write'],
+      ['mcp/tools', 'read'],
+      ['extensions/plugin-inventory', 'read'],
       ['skills/snapshot', 'read'],
       ['attachment/upload-begin', 'write'],
       ['attachment/upload-chunk', 'write'],
@@ -690,6 +702,113 @@ describe('host-side read-only bridge', () => {
     await expect(resolveBridgeCall(ctx, 'session/terminal-read', [{ sessionId: 's-1', terminalId: 't-1', offset: -1, count: 10 }])).resolves.toMatchObject({ code: 'bridge-payload-invalid' })
   })
 
+  it('lists owner-fenced jobs and reads the output ring without consuming the model cursor', async () => {
+    // The mock fences like dsh-jobs-local does: owned rows only for their owner session,
+    // unowned rows for every caller.
+    const list = vi.fn((caller?: string) => [
+      { id: 'bash-1', kind: 'bash', label: 'sleep 5', owner: 's-1', status: 'running', progress: '1/3', startedAt: 1000, output: { total: 11, earliest: 0 } },
+      { id: 'subagent-2', kind: 'subagent', label: '调研', status: 'completed', detail: 'exit code: 0', startedAt: 900, finishedAt: 2000, output: { total: 4, earliest: 0 } },
+      // A malformed row — the bridge maps whatever arrives, so a bad entry is dropped, never rendered.
+      { id: 'bash-x', status: 'mystery' },
+    ].filter((row) => row.owner === undefined || row.owner === caller))
+    const readAt = vi.fn((id: string, from: number, caller?: string) => ({
+      chunks: [{ at: 0, text: 'x'.repeat(70_000), channel: 'stdout' }],
+      next: 70_000,
+      lossy: true,
+    }))
+    const ctx = { get: vi.fn((name: string) => (name === 'jobs' ? { list, readAt } : undefined)) }
+
+    const listed = await resolveBridgeCall(ctx, 'session/jobs', [{ sessionId: 's-1' }])
+    expect(listed).toEqual({
+      ok: true,
+      result: {
+        jobs: [
+          { id: 'bash-1', kind: 'bash', label: 'sleep 5', owner: 's-1', status: 'running', progress: '1/3', detail: null, startedAt: 1000, finishedAt: null, outputTotal: 11 },
+          { id: 'subagent-2', kind: 'subagent', label: '调研', owner: null, status: 'completed', progress: null, detail: 'exit code: 0', startedAt: 900, finishedAt: 2000, outputTotal: 4 },
+        ],
+      },
+    })
+    expect(list).toHaveBeenCalledWith('s-1')
+
+    const page = await resolveBridgeCall(ctx, 'session/job-output', [{ sessionId: 's-1', jobId: 'bash-1', offset: 0 }])
+    expect(page).toMatchObject({ ok: true, result: { next: 70_000, lossy: true } })
+    expect((page as { result: { text: string } }).result.text).toHaveLength(65_536)
+    expect(readAt).toHaveBeenCalledWith('bash-1', 0, 's-1')
+
+    // Named refusals: absent provider, throwing provider, payload discipline. A job another
+    // session owns is `bridge-job-unknown` — the owner fence makes foreign indistinguishable
+    // from missing on purpose (dsh-jobs-local's list only ever returns caller-visible rows).
+    await expect(resolveBridgeCall({ get: () => undefined }, 'session/jobs', [{ sessionId: 's-1' }])).resolves.toMatchObject({ code: 'bridge-provider-unavailable' })
+    await expect(resolveBridgeCall({ get: () => undefined }, 'session/job-output', [{ sessionId: 's-1', jobId: 'bash-1' }])).resolves.toMatchObject({ code: 'bridge-provider-unavailable' })
+    list.mockImplementationOnce(() => { throw new Error('boom') })
+    await expect(resolveBridgeCall(ctx, 'session/jobs', [{ sessionId: 's-1' }])).resolves.toMatchObject({ code: 'bridge-provider-failed' })
+    await expect(resolveBridgeCall(ctx, 'session/job-output', [{ sessionId: 's-9', jobId: 'bash-1' }])).resolves.toMatchObject({ code: 'bridge-job-unknown' })
+    await expect(resolveBridgeCall(ctx, 'session/job-output', [{ sessionId: 's-1', jobId: 'missing' }])).resolves.toMatchObject({ code: 'bridge-job-unknown' })
+    readAt.mockImplementationOnce(() => { throw new Error('boom') })
+    await expect(resolveBridgeCall(ctx, 'session/job-output', [{ sessionId: 's-1', jobId: 'bash-1' }])).resolves.toMatchObject({ code: 'bridge-provider-failed' })
+    await expect(resolveBridgeCall(ctx, 'session/jobs', [{ sessionId: 's-1', extra: 1 }])).resolves.toMatchObject({ code: 'bridge-payload-invalid' })
+    await expect(resolveBridgeCall(ctx, 'session/job-output', [{ sessionId: 's-1' }])).resolves.toMatchObject({ code: 'bridge-payload-invalid' })
+    await expect(resolveBridgeCall(ctx, 'session/job-output', [{ sessionId: 's-1', jobId: 'bash-1', offset: -1 }])).resolves.toMatchObject({ code: 'bridge-payload-invalid' })
+  })
+
+  it('exposes the schedule catalog, history, create and delete through ctx.schedule only', async () => {
+    const catalog = vi.fn(async () => [
+      {
+        id: 'sched-1', sessionId: 's-1', kind: 'after', title: '站会提醒', prompt: '提醒我写日报',
+        status: 'active', scheduledAt: '2026-11-15T01:00:00.000Z',
+        lastDelivery: { scheduledAt: '2026-11-14T01:00:00.000Z', deliveredAt: '2026-11-14T01:00:01.000Z', messageId: 'm-1' },
+      },
+      { id: 'sched-bad' },
+    ])
+    const create = vi.fn(async (sessionId: string, request: Record<string, unknown>) => ({
+      id: 'sched-2', kind: 'after', title: request.title, prompt: request.prompt,
+      afterSeconds: request.after_seconds, scheduledAt: '2026-11-15T01:00:00.000Z',
+    }))
+    const del = vi.fn(async () => ({ id: 'sched-1', deleted: true }))
+    const history = vi.fn(async () => ({
+      id: 'sched-1',
+      records: [{ scheduledAt: '2026-11-14T01:00:00.000Z', deliveredAt: '2026-11-14T01:00:01.000Z', messageId: 'm-1', prompt: '提醒我写日报' }],
+      earlierRecordsUnavailable: false,
+    }))
+    const ctx = { get: vi.fn((name: string) => (name === 'schedule' ? { catalog, create, delete: del, history } : undefined)) }
+
+    await expect(resolveBridgeCall(ctx, 'schedule/catalog', [{}])).resolves.toEqual({
+      ok: true,
+      result: {
+        entries: [{
+          id: 'sched-1', sessionId: 's-1', kind: 'after', title: '站会提醒', prompt: '提醒我写日报',
+          status: 'active', scheduledAt: '2026-11-15T01:00:00.000Z', lastDeliveryAt: '2026-11-14T01:00:01.000Z',
+        }],
+      },
+    })
+    await expect(resolveBridgeCall(ctx, 'schedule/history', [{ sessionId: 's-1', id: 'sched-1', limit: 20 }])).resolves.toMatchObject({
+      ok: true, result: { records: [{ messageId: 'm-1', prompt: '提醒我写日报' }] },
+    })
+    expect(history).toHaveBeenCalledWith({ sessionId: 's-1', id: 'sched-1', limit: 20 })
+
+    const created = await resolveBridgeCall(ctx, 'schedule/create', [{ sessionId: 's-1', title: '站会提醒', prompt: '提醒我写日报', after_seconds: 90 }])
+    expect(created).toMatchObject({ ok: true, result: { record: { id: 'sched-2', kind: 'after', title: '站会提醒', afterSeconds: 90 } } })
+    expect(create).toHaveBeenCalledWith('s-1', { title: '站会提醒', prompt: '提醒我写日报', after_seconds: 90 })
+
+    await expect(resolveBridgeCall(ctx, 'schedule/delete', [{ sessionId: 's-1', id: 'sched-1' }])).resolves.toEqual({
+      ok: true, result: { id: 'sched-1', deleted: true },
+    })
+
+    // Named refusals: payload discipline, exactly-one-selector, missing provider, the
+    // service's own stable error codes pass through as refusals.
+    await expect(resolveBridgeCall(ctx, 'schedule/catalog', [])).resolves.toMatchObject({ code: 'bridge-payload-invalid' })
+    await expect(resolveBridgeCall(ctx, 'schedule/create', [{ sessionId: 's-1', title: 'x', prompt: 'y' }])).resolves.toMatchObject({ code: 'bridge-payload-invalid' })
+    await expect(resolveBridgeCall(ctx, 'schedule/create', [{ sessionId: 's-1', title: 'x', prompt: 'y', after_seconds: 5, every_seconds: 60 }])).resolves.toMatchObject({ code: 'bridge-payload-invalid' })
+    await expect(resolveBridgeCall(ctx, 'schedule/create', [{ sessionId: 's-1', title: 'x', prompt: 'y', after_seconds: -1 }])).resolves.toMatchObject({ code: 'bridge-payload-invalid' })
+    await expect(resolveBridgeCall(ctx, 'schedule/history', [{ sessionId: 's-1', id: 'sched-1' }])).resolves.toMatchObject({ code: 'bridge-payload-invalid' })
+    await expect(resolveBridgeCall({ get: () => undefined }, 'schedule/catalog', [{}])).resolves.toMatchObject({ code: 'bridge-provider-unavailable' })
+    await expect(resolveBridgeCall({ get: () => undefined }, 'schedule/create', [{ sessionId: 's-1', title: 'x', prompt: 'y', after_seconds: 5 }])).resolves.toMatchObject({ code: 'bridge-provider-unavailable' })
+    create.mockResolvedValueOnce({ code: 'not_future', message: 'target is not strictly future' } as never)
+    await expect(resolveBridgeCall(ctx, 'schedule/create', [{ sessionId: 's-1', title: 'x', prompt: 'y', after_seconds: 5 }])).resolves.toMatchObject({ code: 'not_future' })
+    catalog.mockRejectedValueOnce(new Error('boom'))
+    await expect(resolveBridgeCall(ctx, 'schedule/catalog', [{}])).resolves.toMatchObject({ code: 'bridge-provider-failed' })
+  })
+
   it('normalizes a missing provider, a throwing provider, and a result that cannot cross unchanged', async () => {
     await expect(resolveBridgeCall({ get: () => undefined }, 'settings/describe')).resolves.toMatchObject({
       code: 'bridge-provider-unavailable',
@@ -1224,7 +1343,7 @@ describe('the artifact content and observation endpoints (ticket 015)', () => {
     expect(outcome).toEqual({ ok: true, result: { frames: 2 } })
     expect(frames).toEqual([{ kind: 'ready' }, { kind: 'change', change: { absolutePath: '/Users/someone/project/a.md', version: 'v9' } }])
 
-    // Pinned 0.2.0-rc.2 3-arg signature `(scope, path, signal)` + per-boot `fs/observed` replay.
+    // Pinned 0.2.1-rc.5 3-arg signature `(scope, path, signal)` + per-boot `fs/observed` replay.
     const frames3Arg: unknown[] = []
     const seen3Arg: Array<[unknown, unknown, boolean]> = []
     const changes3ArgCtx = ctxFor({
@@ -1293,7 +1412,7 @@ describe('the current pin session/page cursor', () => {
 })
 
 describe('the current pin session/durable-end checkpoint', () => {
-  // Pinned 0.2.0-rc.2 exposes open+handle.read, not readFrom. These fakes mirror that face so the
+  // Pinned 0.2.1-rc.5 exposes open+handle.read, not readFrom. These fakes mirror that face so the
   // contract test fails on the old shape (which is the whole point of replacing the source-text
   // assertion): a provider that only offers readFrom must NOT be able to credit a turn end.
   const turnEnd = (endSeq: number, kind = 'completed') =>

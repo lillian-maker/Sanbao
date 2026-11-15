@@ -38,7 +38,7 @@ function descriptorFixture(): RuntimeDescriptorV2 {
     },
     harness: {
       identity: 'harness:sage-runtime',
-      version: '0.2.0-rc.2',
+      version: '0.2.1-rc.5',
       artifactDigest: inner('4'),
       contractDigest: inner('5'),
       behaviorConfigurationDigest: inner('6'),

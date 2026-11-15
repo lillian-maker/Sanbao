@@ -27,7 +27,7 @@ export function receiptCode(value: unknown): string | null {
 }
 
 
-export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy, uncertain, hasSession, executing, paused, contextUsage, workspaceRoot, onAction, modelRoutesController, catalogDefault, onConfigureModels, matterRef, canSubmit, submitBlocked, inputSelections, sessionPlanMode, attachments, activeExpert, onClearExpert, onPickExpert, onRefreshState, observedArtifactCount = 0, acceptedPlanStepCount = 0, queue, onAddWorkspace, pendingWorkspace = null, onClearWorkspacePick }: {
+export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy, uncertain, hasSession, executing, paused, contextUsage, workspaceRoot, onAction, modelRoutesController, catalogDefault, onConfigureModels, matterRef, canSubmit, submitBlocked, inputSelections, sessionPlanMode, attachments, activeExpert, onClearExpert, onPickExpert, onRefreshState, observedArtifactCount = 0, acceptedPlanStepCount = 0, queue, onAddWorkspace, pendingWorkspace = null, onClearWorkspacePick, sessionCommands, sessionGoal }: {
   readonly draft: string; readonly changeDraft: (text: string) => void
   readonly notice: string; readonly setNotice: (text: string) => void; readonly navigate: (page: Page) => void
   readonly busy: boolean; readonly uncertain: boolean; readonly hasSession: boolean
@@ -69,6 +69,12 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
   /** The directory the user picked for the next task; rendered as a removable chip. */
   readonly pendingWorkspace?: { readonly workspaceId: string, readonly title: string, readonly path: string } | null
   readonly onClearWorkspacePick?: () => void
+  /** Batch C / T12: the live agent's mounted slash commands (the `/` palette's session half —
+   *  dispatching rides the same send path; the channel routes a leading `/` to
+   *  `commands/execute`, never to the model). Empty when no agent is live. */
+  readonly sessionCommands?: readonly { readonly name: string, readonly description: string, readonly hint?: string }[]
+  /** Batch C / T12: the session's durable goal for the composer goal chip (null = none). */
+  readonly sessionGoal?: { readonly objective: string, readonly phase: string, readonly roundsStarted: number | null, readonly maxGoalRounds: number | null, readonly activation: string | null } | null
 }): ReactNode {
   const composing = useRef(false)
   const inputRef = useRef<HTMLTextAreaElement>(null)
@@ -525,8 +531,21 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
     canSubmit === false ? SUBMIT_GATE_LABEL[submitBlocked ?? 'matter-not-ready'] :
     null
   const slashPrefix = draft.trimStart().startsWith('/') && !draft.includes('\n') ? draft.trimStart().split(/\s+/u)[0]!.toLowerCase() : null
+  // T12: the palette has two halves — the live session's mounted commands (dispatch through the
+  // send path) first, then the composer-local template registry (local exits). A name colliding
+  // across halves keeps the live one: it is the only entry that actually runs in the session.
+  const sessionSlash = (sessionCommands ?? []).map((item) => ({
+    command: `/${item.name}`,
+    syntax: item.hint === undefined || item.hint === '' ? `/${item.name}` : `/${item.name} ${item.hint}`,
+    summary: item.description,
+    session: true as const,
+  }))
+  const sessionSlashNames = new Set(sessionSlash.map((item) => item.command))
   const slashSuggestions = slashPrefix !== null
-    ? SLASH_COMMAND_REGISTRY.filter((item) => item.command.startsWith(slashPrefix))
+    ? [
+        ...sessionSlash.filter((item) => item.command.startsWith(slashPrefix)),
+        ...SLASH_COMMAND_REGISTRY.filter((item) => item.command.startsWith(slashPrefix) && !sessionSlashNames.has(item.command)),
+      ]
     : []
   const activeSlashIndex = slashSuggestions.length > 0
     ? Math.min(slashActive, slashSuggestions.length - 1)
@@ -550,13 +569,24 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
         {slashSuggestions.map((item, idx) => {
           const args = item.syntax.slice(item.command.length).trim()
           return <button key={item.command} id={`slash-opt-${item.command.slice(1)}`} type="button" role="option" aria-selected={idx === activeSlashIndex} className="composer-slash-option" aria-label={`选用斜杠指令 ${item.command}`} title={item.summary}
-            onClick={() => { const cur = draft.trimStart(); expandSlashCommand(cur.startsWith(item.command + ' ') ? cur : item.command); focusInput() }}>
+            onClick={() => {
+              // T12: a live session command fills the line (send dispatches it); a local
+              // registry entry expands its template as before.
+              if ('session' in item && item.session === true) { changeDraft(`${item.command} `); focusInput(); return }
+              const cur = draft.trimStart(); expandSlashCommand(cur.startsWith(item.command + ' ') ? cur : item.command); focusInput()
+            }}>
             <span className="composer-slash-head"><strong>{item.command}</strong>{args === '' ? null : <small>{args}</small>}</span>
             <span className="composer-slash-summary">{item.summary}</span>
           </button>
         })}
       </div>}
-      {(mode !== null || skill !== null || plugin !== null || (activeExpert !== undefined && activeExpert !== null) || visibleAttachments.length > 0 || pendingWorkspace !== null) && <div className="composer-chips">
+      {(mode !== null || skill !== null || plugin !== null || (activeExpert !== undefined && activeExpert !== null) || visibleAttachments.length > 0 || pendingWorkspace !== null || (sessionGoal !== undefined && sessionGoal !== null)) && <div className="composer-chips">
+        {/* T12 GoalBar: the durable goal's own facts (objective + phase + rounds) — read-only,
+            writes stay with the /goal command, never duplicated here. */}
+        {sessionGoal !== undefined && sessionGoal !== null && <span className="composer-mode-chip composer-goal-chip" aria-label={`目标 ${sessionGoal.objective}`} title={`${sessionGoal.objective}（阶段 ${sessionGoal.phase}${sessionGoal.roundsStarted === null ? '' : `，第 ${String(sessionGoal.roundsStarted)}${sessionGoal.maxGoalRounds === null ? '' : `/${String(sessionGoal.maxGoalRounds)}`} 轮`}${sessionGoal.activation === null ? '' : `，${sessionGoal.activation === 'armed' ? '续行已就绪' : '续行已暂停'}`}）`}>
+          <Icon name="bolt" size={12} />{sessionGoal.objective.length <= 60 ? sessionGoal.objective : `${sessionGoal.objective.slice(0, 57)}…`}
+          <small className="composer-site-tag">{sessionGoal.phase}</small>
+        </span>}
         {pendingWorkspace !== null
           ? <span className="composer-mode-chip" aria-label={`工作区 ${pendingWorkspace.title}`} title={pendingWorkspace.path}>
             <Icon name="folder" size={12} />{pendingWorkspace.title}
@@ -638,6 +668,11 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
               const cur = draft.trimStart()
               if (!cur.includes(' ')) {
                 event.preventDefault()
+                if ('session' in activeSlash && activeSlash.session === true) {
+                  changeDraft(`${activeSlash.command} `)
+                  focusInput()
+                  return
+                }
                 if (expandSlashCommand(activeSlash.command)) {
                   focusInput()
                 }

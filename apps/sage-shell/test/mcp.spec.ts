@@ -1,0 +1,128 @@
+/** T6 (dsh-mcp-client 挂载): the main MCP layer + the renderer halves.
+ *
+ *  Named refusals being pinned: `mcp-input-invalid` (shape re-judged against the plugin's own
+ *  config contract), `mcp-name-taken` (one serverName per namespace), `mcp-not-listed` (delete
+ *  only touches listed rows), `mcp-layer-unreadable` (a file we cannot parse is unavailable,
+ *  never an empty list), and the mount-state fold (saved / mounted / saved-no-tools).
+ */
+import { mkdtempSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { describe, expect, it, vi } from 'vitest'
+
+import { createMcpStore, MCP_CLIENT_PACKAGE } from '../src/main/mcp.js'
+import { readDesktopMcpServers, writeDesktopMcp } from '../src/product/app/desktop/lifecycle-actions.js'
+
+function fixture(options: { readonly rows?: readonly unknown[], readonly tools?: Record<string, readonly string[]>, readonly bridgeFails?: boolean }) {
+  const root = mkdtempSync(join(tmpdir(), 'sage-mcp-'))
+  const file = join(root, 'cordis.local.patch.yml')
+  if (options.rows !== undefined) writeFileSync(file, JSON.stringify(options.rows))
+  const callBridge = vi.fn(async (endpoint: string, _payload: readonly unknown[]) => {
+    if (options.bridgeFails === true) throw new Error('down')
+    if (endpoint !== 'mcp/tools') return { ok: false, code: 'bridge-endpoint-unsupported' }
+    return {
+      ok: true,
+      result: {
+        servers: Object.entries(options.tools ?? {}).map(([serverName, tools]) => ({ serverName, tools })),
+      },
+    }
+  })
+  return { store: createMcpStore({ sageRoot: root, callBridge }), file }
+}
+
+const STDIO = { action: 'save' as const, serverName: 'probe', transport: 'stdio' as const, command: 'node', args: ['server.mjs'] }
+
+describe('main/mcp', () => {
+  it('save writes one mcp-client row into the local patch and reports saved pending restart', async () => {
+    const { store } = fixture({ tools: {} })
+    const outcome = await store.save(STDIO)
+    expect(outcome).toMatchObject({ state: 'saved', server: { id: 'mcp-client-probe', state: 'saved' } })
+    const catalog = await store.catalog()
+    expect(catalog.state).toBe('read')
+    expect(catalog).toMatchObject({ servers: [{ id: 'mcp-client-probe', serverName: 'probe', transport: 'stdio', state: 'saved', tools: [] }] })
+  })
+
+  it('a live registry fold marks mounted servers model-visible', async () => {
+    const { store } = fixture({ tools: { probe: ['mcp__probe__ping'] } })
+    await store.save(STDIO)
+    const catalog = await store.catalog()
+    expect(catalog).toMatchObject({ servers: [{ serverName: 'probe', state: 'mounted', tools: ['mcp__probe__ping'] }] })
+  })
+
+  it('an unreadable layer is unavailable by name — never an empty list', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'sage-mcp-'))
+    writeFileSync(join(root, 'cordis.local.patch.yml'), '{not json')
+    const store = createMcpStore({ sageRoot: root, callBridge: async () => ({ ok: true, result: { servers: [] } }) })
+    expect(await store.catalog()).toEqual({ state: 'unavailable', code: 'mcp-layer-unreadable' })
+    expect(await store.save(STDIO)).toEqual({ state: 'unavailable', code: 'mcp-layer-unreadable' })
+  })
+
+  it('refuses an invalid shape and a taken serverName by name', async () => {
+    const { store } = fixture({
+      rows: [{ insert: [{ id: 'mcp-client-other', name: MCP_CLIENT_PACKAGE, config: { serverName: 'probe', transport: 'stdio', command: 'x' } }] }],
+      tools: {},
+    })
+    expect(await store.save({ ...STDIO, command: '' })).toEqual({ state: 'refused', code: 'mcp-input-invalid' })
+    expect(await store.save({ ...STDIO, serverName: 'has space' })).toEqual({ state: 'refused', code: 'mcp-input-invalid' })
+    expect(await store.save(STDIO)).toEqual({ state: 'refused', code: 'mcp-name-taken' })
+  })
+
+  it('delete removes only the listed row and refuses unlisted ids', async () => {
+    const { store } = fixture({
+      rows: [
+        { insert: [{ id: 'mcp-client-probe', name: MCP_CLIENT_PACKAGE, config: { serverName: 'probe', transport: 'stdio', command: 'x' } }] },
+        { insert: [{ id: 'other-plugin', name: '@deepseek-ai/dsh-other' }] },
+      ],
+      tools: {},
+    })
+    expect(await store.remove('mcp-client-never')).toEqual({ state: 'refused', code: 'mcp-not-listed' })
+    expect(await store.remove('not-mcp')).toEqual({ state: 'refused', code: 'mcp-input-invalid' })
+    expect(await store.remove('mcp-client-probe')).toEqual({ state: 'deleted', id: 'mcp-client-probe' })
+    const catalog = await store.catalog()
+    expect(catalog).toMatchObject({ servers: [] })
+  })
+
+  it('non-mcp rows in the same file survive a save untouched', async () => {
+    const { store, file } = fixture({
+      rows: [{ insert: [{ id: 'keep-me', name: '@deepseek-ai/dsh-other' }] }],
+      tools: {},
+    })
+    await store.save(STDIO)
+    const written = JSON.parse((await import('node:fs')).readFileSync(file, 'utf8')) as unknown[]
+    expect(written.some((row) => JSON.stringify(row).includes('keep-me'))).toBe(true)
+    expect(written.some((row) => JSON.stringify(row).includes('mcp-client-probe'))).toBe(true)
+  })
+})
+
+describe('desktop mcp halves', () => {
+  it('readDesktopMcpServers folds the closed wire shape', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({
+      state: 'read',
+      mountNote: 'note',
+      servers: [{ id: 'mcp-client-probe', serverName: 'probe', transport: 'stdio', state: 'mounted', tools: ['mcp__probe__ping'] }],
+    }), { status: 200 })))
+    expect(await readDesktopMcpServers()).toMatchObject({ state: 'read', servers: [{ serverName: 'probe', state: 'mounted' }] })
+
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ code: 'mcp-store-unavailable' }), { status: 200 })))
+    expect(await readDesktopMcpServers()).toEqual({ state: 'unavailable', code: 'mcp-store-unavailable' })
+    vi.unstubAllGlobals()
+  })
+
+  it('writeDesktopMcp maps saved/refused/unavailable honestly', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({
+      state: 'saved',
+      server: { id: 'mcp-client-probe', serverName: 'probe', transport: 'stdio', state: 'saved', tools: [] },
+    }), { status: 200 })))
+    expect(await writeDesktopMcp({ action: 'save', serverName: 'probe', transport: 'stdio', command: 'node' }))
+      .toMatchObject({ kind: 'saved', server: { serverName: 'probe' } })
+
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ state: 'refused', code: 'mcp-name-taken' }), { status: 200 })))
+    expect(await writeDesktopMcp({ action: 'save', serverName: 'probe', transport: 'stdio', command: 'node' }))
+      .toEqual({ kind: 'refused', code: 'mcp-name-taken' })
+
+    vi.stubGlobal('fetch', vi.fn(async () => { throw new Error('down') }))
+    expect(await writeDesktopMcp({ action: 'delete', id: 'mcp-client-probe' }))
+      .toEqual({ kind: 'unavailable', code: 'mcp-store-unavailable' })
+    vi.unstubAllGlobals()
+  })
+})

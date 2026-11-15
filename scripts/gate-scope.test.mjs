@@ -71,6 +71,8 @@ const REQUIRED_SAGE_CHECKS = [
   'sage-manual-storage-claims',
   'expert-registry-bundles',
   'expert-registry-bundles-selftest',
+  'plugin-market-registry',
+  'plugin-market-registry-selftest',
   'figma-surface-alignment',
   'figma-surface-alignment-selftest',
 ]

@@ -1,13 +1,19 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 
-/** ADR-0306: the add-custom-MCP form (O08) — a LOCAL UNSAVED DRAFT only.
+import { readDesktopMcpServers, writeDesktopMcp, type DesktopMcpServer } from './lifecycle-actions.js'
+
+/** T6 (dsh-mcp-client 挂载): the add-custom-MCP form (O08) — now a REAL save + management face.
  *
- *  Every observed state is a form-shape fact (empty form, transport field sets, dynamic rows,
- *  the JSON example, the serverName preview, the discard confirmation). Nothing here saves,
- *  installs, authorizes, previews or executes anything: 登记本机草稿 / 预览导入草稿 answer the
- *  honest T10 refusal ("capability governance chain not established") and never touch configuration.
- *  Field-state loss across transport switches is NOT asserted — the observation explicitly did
- *  not verify it — the draft keeps its values and leaves that question open.
+ *  保存 writes one `mcp-client` plugin row into the instance-local patch layer through
+ *  `/.sage/extensions/mcp`; the row mounts at the next host launch (HMR is disabled in this
+ *  composition, so nothing connects mid-session — the list says so verbatim). `mounted` is
+ *  reported only when the live tool registry carries `mcp__<serverName>__*` rows — the same
+ *  `schemas()` list the model is offered, so "registered" and "model-visible" are one fact.
+ *  Tool calls themselves run the composition's standard per-call approval waterfall; this
+ *  surface manufactures no separate MCP grant.
+ *
+ *  Transports: the mounted client supports `stdio` and `streamable-http` only — the SSE option
+ *  stays visible from the observed form but save refuses it by name.
  */
 export type McpTransport = 'stdio' | 'http' | 'sse'
 
@@ -33,10 +39,17 @@ const JSON_EXAMPLE = `{
 export interface McpFormProps {
   /** Called only after the discard confirmation (or when nothing is unsaved). */
   readonly onClose: () => void
-  readonly onRegisterLocal?: (entry: { readonly id: string; readonly displayName: string; readonly version: string; readonly origin: 'user'; readonly mcpEndpoint?: string }) => void
 }
 
-export function McpForm({ onClose, onRegisterLocal }: McpFormProps): ReactNode {
+function serverStateText(server: DesktopMcpServer): string {
+  switch (server.state) {
+    case 'mounted': return `已挂载 · ${String(server.tools.length)} 个工具对模型可见`
+    case 'saved-no-tools': return '已挂载 · 命名空间下暂无工具（服务器可能未连接）'
+    default: return '已保存 · 下次启动时挂载'
+  }
+}
+
+export function McpForm({ onClose }: McpFormProps): ReactNode {
   const [tab, setTab] = useState<'form' | 'json'>('form')
   const [name, setName] = useState('')
   const [transport, setTransport] = useState<McpTransport | ''>('')
@@ -49,6 +62,9 @@ export function McpForm({ onClose, onRegisterLocal }: McpFormProps): ReactNode {
   const [json, setJson] = useState(JSON_EXAMPLE)
   const [notice, setNotice] = useState('')
   const [discardOpen, setDiscardOpen] = useState(false)
+  const [servers, setServers] = useState<readonly DesktopMcpServer[] | null>(null)
+  const [catalogNote, setCatalogNote] = useState('')
+  const [pending, setPending] = useState<string | null>(null)
   const addArgumentRef = useRef<HTMLButtonElement>(null)
   const addEnvironmentRef = useRef<HTMLButtonElement>(null)
   const addHeaderRef = useRef<HTMLButtonElement>(null)
@@ -58,42 +74,121 @@ export function McpForm({ onClose, onRegisterLocal }: McpFormProps): ReactNode {
     || argumentRows.length > 0 || environmentRows.length > 0 || headerRows.length > 0
     || json !== JSON_EXAMPLE
 
+  const refreshServers = async (): Promise<void> => {
+    const catalog = await readDesktopMcpServers()
+    if (catalog.state === 'read') {
+      setServers(catalog.servers)
+      setCatalogNote(catalog.mountNote)
+    } else {
+      setServers(null)
+      setCatalogNote(`MCP 服务层不可用（${catalog.code}）。`)
+    }
+  }
+
   useEffect(() => {
     if (discardOpen) keepEditingRef.current?.focus()
   }, [discardOpen])
 
+  useEffect(() => { void refreshServers() }, [])
+
   const requestClose = () => { if (dirty) setDiscardOpen(true); else onClose() }
-  const notWired = (what: '登记本机草稿' | '预览导入草稿') => {
-    if (onRegisterLocal !== undefined && what === '登记本机草稿') {
-      if (name.trim() === '' || transport === '') {
-        setNotice('请填写名称并选择传输类型后登记本机草稿；本次修改不会保存或导入。')
-        return
-      }
-      const normalizedId = `mcp:${serverNamePreview(name.trim())}`
-      onRegisterLocal({ id: normalizedId, displayName: `${name.trim()} (${transport.toUpperCase()})`, version: '1.0.0', origin: 'user', mcpEndpoint: transport === 'stdio' ? command.trim() : url.trim() })
-      setNotice(`已登记本机候选预览「${normalizedId}」；本次修改不会保存或导入。`)
+
+  const save = async (): Promise<void> => {
+    setNotice('')
+    const serverName = serverNamePreview(name.trim())
+    if (name.trim() === '' || serverName === '' || !/^[A-Za-z0-9_-]{1,32}$/.test(serverName)) {
+      setNotice('请填写名称（映射为 serverName 后须匹配 [A-Za-z0-9_-]{1,32}）。')
       return
     }
-    if (onRegisterLocal !== undefined && what === '预览导入草稿') {
-      try {
-        const parsed = JSON.parse(json) as { mcpServers?: Record<string, { type?: string; url?: string; command?: string }> }
-        if (parsed && typeof parsed === 'object' && parsed.mcpServers && typeof parsed.mcpServers === 'object') {
-          const keys = Object.keys(parsed.mcpServers).filter((k) => k.trim() !== '')
-          for (const k of keys) {
-            const normalizedId = `mcp:${serverNamePreview(k.trim())}`
-            const cfg = parsed.mcpServers[k]; onRegisterLocal({ id: normalizedId, displayName: `${k.trim()} (JSON)`, version: '1.0.0', origin: 'user', ...(cfg?.url || cfg?.command ? { mcpEndpoint: cfg.url ?? cfg.command } : {}) })
-          }
-          if (keys.length > 0) {
-            setNotice(`已识别 ${String(keys.length)} 个 MCP 候选预览；本次修改不会保存或导入。`)
-            return
-          }
-        }
-      } catch {
-        setNotice('JSON 语法解析失败；本次修改不会保存或导入。')
-        return
-      }
+    if (transport === '') {
+      setNotice('请选择传输类型。')
+      return
     }
-    setNotice(`${what}尚未接通；本次修改不会保存或导入。`)
+    if (transport === 'sse') {
+      setNotice('当前运行时只挂载 STDIO 与 Streamable HTTP 传输；SSE 不能保存。')
+      return
+    }
+    const rows = (list: readonly Row[]): Record<string, string> | undefined => {
+      const filled = list.filter((row) => row.name.trim() !== '')
+      return filled.length === 0 ? undefined : Object.fromEntries(filled.map((row) => [row.name.trim(), row.value]))
+    }
+    const request = transport === 'stdio'
+      ? (() => {
+        const env = rows(environmentRows)
+        return {
+          action: 'save' as const,
+          serverName,
+          transport: 'stdio' as const,
+          command: command.trim(),
+          args: argumentRows.map((row) => row.value).filter((arg) => arg !== ''),
+          ...(env === undefined ? {} : { env }),
+          ...(workdir.trim() === '' ? {} : { cwd: workdir.trim() }),
+        }
+      })()
+      : (() => {
+        const headers = rows(headerRows)
+        return {
+          action: 'save' as const,
+          serverName,
+          transport: 'streamable-http' as const,
+          url: url.trim(),
+          ...(headers === undefined ? {} : { headers }),
+        }
+      })()
+    setPending('save')
+    const outcome = await writeDesktopMcp(request)
+    setPending(null)
+    if (outcome.kind === 'saved') {
+      setNotice(`已保存 ${outcome.server.serverName}；该服务器在下次启动时挂载。已保存的插件行可在「插件」分类查看。`)
+      await refreshServers()
+      return
+    }
+    if (outcome.kind === 'refused') {
+      setNotice(`保存被拒绝：${outcome.code}`)
+      return
+    }
+    if (outcome.kind === 'unavailable') {
+      setNotice(`MCP 服务层不可用（${outcome.code}）；本次没有生效。`)
+      return
+    }
+    setNotice(`保存结果异常（${outcome.kind}）。`)
+  }
+
+  const remove = async (server: DesktopMcpServer): Promise<void> => {
+    setPending(server.id)
+    setNotice('')
+    const outcome = await writeDesktopMcp({ action: 'delete', id: server.id })
+    setPending(null)
+    if (outcome.kind === 'deleted') {
+      setNotice(`已删除 ${server.serverName}；移除在下次启动时生效。`)
+      await refreshServers()
+      return
+    }
+    if (outcome.kind === 'refused') {
+      setNotice(`删除被拒绝：${outcome.code}`)
+      return
+    }
+    if (outcome.kind === 'unavailable') {
+      setNotice(`MCP 服务层不可用（${outcome.code}）。`)
+      return
+    }
+    setNotice(`删除结果异常（${outcome.kind}）。`)
+  }
+
+  const previewJson = (): void => {
+    try {
+      const parsed = JSON.parse(json) as { mcpServers?: Record<string, unknown> }
+      if (parsed && typeof parsed === 'object' && parsed.mcpServers && typeof parsed.mcpServers === 'object') {
+        const keys = Object.keys(parsed.mcpServers).filter((k) => k.trim() !== '')
+        if (keys.length > 0) {
+          setNotice(`已识别 ${String(keys.length)} 个 MCP 候选：${keys.join('、')}；请切回表单逐项确认后保存。`)
+          return
+        }
+      }
+      setNotice('JSON 中没有可识别的 mcpServers 项。')
+    } catch {
+      setNotice('JSON 语法解析失败；本次修改不会保存或导入。')
+    }
   }
   const rowList = (
     rows: readonly Row[], set: (next: readonly Row[]) => void, prefix: string, removePrefix: string,
@@ -127,6 +222,25 @@ export function McpForm({ onClose, onRegisterLocal }: McpFormProps): ReactNode {
       </div>
       <button type="button" className="icon-button" aria-label="关闭" onClick={requestClose}>✕</button>
     </header>
+    <section className="mcp-servers" aria-label="已保存的 MCP 服务器">
+      <p className="mcp-hint">{catalogNote === '' ? '正在读取已保存的 MCP 服务器…' : catalogNote}</p>
+      {servers === null
+        ? null
+        : servers.length === 0
+          ? <p className="page-note">还没有保存过 MCP 服务器。</p>
+          : <ul className="extensions-list" aria-label="MCP 服务器列表">
+            {servers.map((server) => <li key={server.id} className="extensions-row" data-server-id={server.id} data-state={server.state}>
+              <span className="extensions-row-name">{server.serverName}</span>
+              <span className="extensions-row-origin">{server.transport}</span>
+              <small className="control-item-badge">{serverStateText(server)}</small>
+              {server.tools.length > 0
+                ? <small title={server.tools.join(' | ')}>工具：{server.tools.join(', ')}</small>
+                : null}
+              <button type="button" className="text-button" aria-label={`删除 MCP 服务器 ${server.serverName}`}
+                disabled={pending !== null} onClick={() => void remove(server)}>删除</button>
+            </li>)}
+          </ul>}
+    </section>
     {tab === 'form'
       ? <div className="mcp-form-body">
         <label className="mcp-field">名称
@@ -196,8 +310,9 @@ export function McpForm({ onClose, onRegisterLocal }: McpFormProps): ReactNode {
     <footer className="mcp-form-footer">
       <button type="button" className="text-button" aria-label="取消" onClick={requestClose}>取消</button>
       {tab === 'form'
-        ? <button type="button" className="text-button" aria-label="登记本机草稿" onClick={() => notWired('登记本机草稿')}>登记本机草稿</button>
-        : <button type="button" className="text-button" aria-label="预览导入草稿" onClick={() => notWired('预览导入草稿')}>预览导入草稿</button>}
+        ? <button type="button" className="text-button" aria-label="保存 MCP 服务器" disabled={pending !== null}
+          onClick={() => void save()}>{pending === 'save' ? '保存中…' : '保存'}</button>
+        : <button type="button" className="text-button" aria-label="预览导入草稿" onClick={previewJson}>识别候选</button>}
     </footer>
     {discardOpen
       ? <div className="mcp-discard" role="alertdialog" aria-label="放弃未保存的修改？">

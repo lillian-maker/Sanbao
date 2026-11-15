@@ -293,11 +293,9 @@ export function ArtifactRail({ title, turnProcess, artifacts, materialsContent, 
             ? <p className="artifact-empty rail-empty">尚无观察到产出物</p>
             : artifacts.cards.map((card) => <div className="artifact-card" key={card.artifactId}>
           <div className="artifact-card-title"><span className="artifact-name">{card.name}</span><span className="artifact-kind">{card.kind}</span></div>
-          {card.kind === 'office'
-            ? <div className="artifact-kind-note">原格式预览尚未接通</div>
-            : card.kind === 'binary'
-              ? <div className="artifact-kind-note">不支持预览</div>
-              : null}
+          {card.kind === 'binary'
+            ? <div className="artifact-kind-note">不支持预览</div>
+            : null}
           <div className="artifact-card-meta">{card.state === 'ready' ? bytesLabel(card.bytes) : card.state === 'absent' ? '已不在工作区' : '尚未确认'}</div>
           <div className="artifact-card-actions">
             <button className="text-button" aria-label={`面板打开 ${card.name}`} onClick={() => onArtifactOpen?.(card.artifactId)}>打开</button>
@@ -354,6 +352,9 @@ export function ArtifactRail({ title, turnProcess, artifacts, materialsContent, 
           : preview.state === 'ready'
             ? <div className="artifact-preview-status" data-artifact-preview="ready" role="status">
               <p>已在右侧打开：{preview.name}</p>
+              {preview.missingFonts !== undefined && preview.missingFonts.length > 0
+                ? <p className="artifact-kind-note" role="note">缺失字体：{preview.missingFonts.join('、')}——预览可能与原排版有差异</p>
+                : null}
               <div className="artifact-card-actions">
                 <button className="text-button" aria-label="关闭预览" onClick={() => onArtifactClose?.()}>关闭预览</button>
                 <button className="text-button" aria-label={preview.expanded ? '退出全屏' : '全屏查看'} onClick={() => onArtifactFullscreen?.(!preview.expanded)}>{preview.expanded ? '退出全屏' : '全屏查看'}</button>

@@ -388,10 +388,14 @@ describe('the shipped template grants only what the trial loop needs', () => {
     // ADR-0474: session.correction.submit left the table with the corrections surface.
     // ADR-0475: draft.kickoff-plan joins as external-write — the draft goal text leaves the
     // device for a model turn, a second grant independent of convert's create-matter.
+    // ADR-0489 (T18): schedule.create / schedule.delete join as external-write on session.queue —
+    // the reminder surface the UI renders must be admitted, not protected-effect-denied.
     const external = shipped.grants.filter((grant) => grant.effectClass === 'external-write')
     expect(external.map((grant) => grant.operation).sort()).toEqual([
       'create-matter',
       'draft.kickoff-plan',
+      'schedule.create',
+      'schedule.delete',
       'session.approval.answer',
       'session.approval.withdraw',
       'session.queue.edit',

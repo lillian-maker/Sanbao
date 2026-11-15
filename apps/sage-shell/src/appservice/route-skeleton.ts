@@ -5,6 +5,7 @@ import type {
   AttachmentAdoptRequest,
   ApprovalGrantScope,
   AutomationSchedule,
+  AutomationDefinition,
   AutomationWriteRequest,
   DisplayPreferenceValues,
   NotificationWriteRequest,
@@ -16,7 +17,7 @@ import type {
   WorkspaceMutationRequest,
 } from './contracts.js'
 import { parseGeneralSettingsPatch, parseNotificationPatch, parseOnboardingPatch, parseShortcutSettingsPatch, parseUsageThresholdPatch, parseVoiceSettingsPatch } from './contracts.js'
-import type { BillingWriteRequest, GraphEntityFactDraft, GraphWriteRequest, InboxChannelWriteRequest, InboxMessageWriteRequest, KnowledgeBaseCreateRequest, CollaborationWriteRequest, ExpertWriteRequest, MemoryWriteRequest, ReviewWriteRequest, TeamWriteRequest, WorkspaceRuleWriteRequest } from './contracts.js'
+import type { BillingWriteRequest, DomainTicketWriteRequest, GraphEntityFactDraft, GraphWriteRequest, InboxChannelWriteRequest, InboxMessageWriteRequest, KnowledgeBaseCreateRequest, CollaborationWriteRequest, ExpertWriteRequest, MemoryWriteRequest, PluginInstallRouteRequest, ReviewWriteRequest, TeamWriteRequest, WorkspaceRuleWriteRequest } from './contracts.js'
 import { parseSageActionIntentV2 } from './command-contracts.js'
 import { isDeviceDraftId } from './draft-custody-admission.js'
 import type { SageActionIntentV2, SageDispatchIntent } from './command-contracts.js'
@@ -30,6 +31,13 @@ const SAGE_DEVICE_PREFERENCES_PATH = '/.sage/device-preferences'
 const SAGE_SETTINGS_PATH = '/.sage/settings'
 /** P04: the local extensions store — GET reads the user-layer plugin declarations. */
 const SAGE_EXTENSIONS_PATH = '/.sage/extensions'
+const SAGE_EXTENSIONS_CATALOG_PATH = '/.sage/extensions/catalog'
+/** T6: the MCP server layer — GET reads the patch rows folded with the live tool registry,
+ *  POST saves/deletes one row. Same local-system family as the extensions store it edits. */
+const SAGE_EXTENSIONS_MCP_PATH = '/.sage/extensions/mcp'
+/** T17 (ADR-0486): the generational plugin-install route — GET reads the job + ledger
+ *  fold, POST submits one install. */
+const SAGE_EXTENSIONS_INSTALL_PATH = '/.sage/extensions/install'
 /** T12: the local knowledge-base write half. The read half rides `/.sage/state`'s readout. */
 const SAGE_KNOWLEDGE_BASES_PATH = '/.sage/knowledge/bases'
 /** R8: the detail half of the knowledge family — open one named base. The list half rides
@@ -41,6 +49,8 @@ const SAGE_ACCEPTANCE_DECIDE_PATH = '/.sage/acceptance/decide'
 const SAGE_NOTIFICATIONS_PATH = '/.sage/notifications'
 /** R11: the automation write half. The read half rides `/.sage/state`'s automation slot. */
 const SAGE_AUTOMATION_PATH = '/.sage/automation'
+/** T9: the domain Ticket decide write. The read half rides `/.sage/state`'s `domain` slot. */
+const SAGE_DOMAIN_PATH = '/.sage/domain'
 /** QDR.P07: the collaboration write half (project / issue create + status move).
  *  The read half rides `/.sage/state`'s readout, same split as the knowledge family. */
 const SAGE_COLLABORATION_PATH = '/.sage/collaboration'
@@ -101,6 +111,11 @@ const SAGE_SESSION_APPROVAL_WITHDRAW_PATH = '/.sage/session/approval-withdraw'
 const SAGE_APPROVAL_GRANTS_REVOKE_PATH = '/.sage/approval-grants/revoke'
 /** Ticket 043: one bounded terminal scrollback page (read-only observation). */
 const SAGE_SESSION_TERMINAL_READ_PATH = '/.sage/session/terminal-read'
+/** Ticket T3: one bounded job output-ring page (read-only observation). */
+const SAGE_SESSION_JOB_READ_PATH = '/.sage/session/job-read'
+/** Ticket T4: the two dsh-schedule management writes (create binds the admitted matter's session;
+ *  delete removes a catalog-listed row). */
+const SAGE_SESSION_SCHEDULE_PATH = '/.sage/session/schedule'
 /** Ticket 048: the feedback entry — submit (text + structured diagnostics) / verify one receipt. */
 const SAGE_FEEDBACK_PATH = '/.sage/feedback'
 /** Ticket 020/047: the one write port for the eight display preferences. */
@@ -116,6 +131,7 @@ const SAGE_ATTACHMENT_PICK_PATH = '/.sage/attachments/pick'
 const SAGE_ATTACHMENT_UPLOAD_PATH = '/.sage/attachments/upload'
 const SAGE_ATTACHMENT_CANCEL_PATH = '/.sage/attachments/cancel'
 const SAGE_ATTACHMENT_ADOPT_PATH = '/.sage/attachments/adopt'
+const SAGE_ATTACHMENT_THUMBNAIL_PATH = '/.sage/attachments/thumbnail'
 /** Adopt chunks carry base64 file bytes — the only /.sage/ route whose body exceeds the 4 KB
  *  action cap. 256 KiB covers a 128 KiB raw chunk (~171 KiB base64) plus JSON overhead. */
 const MAX_ATTACHMENT_ADOPT_BODY_BYTES = 256 * 1024
@@ -343,6 +359,20 @@ export async function handleSageServiceRequest(request: Request, deps: ServiceDe
     return deps.providers.automationWrite(parsed)
   }
 
+  if (url.pathname === SAGE_DOMAIN_PATH) {
+    // T9: write-only, same split as the automation family — tickets ride `/.sage/state`.
+    if (request.method !== 'POST') return transportDenial(405, { allow: 'POST' })
+    const contentType = request.headers.get('content-type')?.split(';', 1)[0]?.trim().toLowerCase()
+    if (contentType !== 'application/json') return transportDenial(415)
+    const body = await readActionBodyWithinLimit(request)
+    if (body === undefined) return transportDenial(413)
+    const parsed = parseDomainWrite(body)
+    if (parsed === undefined) {
+      return serviceJson({ code: 'invalid-domain-write', stage: 'intent', retryable: false, correlation: deps.callerBinding.correlation }, 400)
+    }
+    return deps.providers.domainWrite(parsed)
+  }
+
   if (url.pathname === SAGE_COLLABORATION_PATH) {
     // Write-only, same split as the knowledge family: the read half rides `/.sage/state`.
     if (request.method !== 'POST') return transportDenial(405, { allow: 'POST' })
@@ -360,6 +390,42 @@ export async function handleSageServiceRequest(request: Request, deps: ServiceDe
   if (url.pathname === SAGE_EXTENSIONS_PATH) {
     if (request.method !== 'GET') return transportDenial(405, { allow: 'GET' })
     return deps.providers.extensionsRead()
+  }
+
+  if (url.pathname === SAGE_EXTENSIONS_CATALOG_PATH) {
+    if (request.method !== 'GET') return transportDenial(405, { allow: 'GET' })
+    const query = (url.searchParams.get('q') ?? '').slice(0, 200)
+    const parsedLimit = Number(url.searchParams.get('limit') ?? '')
+    const limit = Number.isFinite(parsedLimit) && parsedLimit >= 1 ? Math.min(Math.floor(parsedLimit), 50) : 24
+    return deps.providers.extensionsCatalogRead({ query, limit })
+  }
+
+  if (url.pathname === SAGE_EXTENSIONS_INSTALL_PATH) {
+    if (request.method === 'GET') return deps.providers.pluginInstallRead()
+    if (request.method !== 'POST') return transportDenial(405, { allow: 'GET, POST' })
+    const contentType = request.headers.get('content-type')?.split(';', 1)[0]?.trim().toLowerCase()
+    if (contentType !== 'application/json') return transportDenial(415)
+    const body = await readActionBodyWithinLimit(request)
+    if (body === undefined) return transportDenial(413)
+    const parsed = parsePluginInstallRequest(body)
+    if (parsed === undefined) {
+      return serviceJson({ code: 'invalid-plugin-install', stage: 'intent', retryable: false, correlation: deps.callerBinding.correlation }, 400)
+    }
+    return deps.providers.pluginInstallWrite(parsed)
+  }
+
+  if (url.pathname === SAGE_EXTENSIONS_MCP_PATH) {
+    if (request.method === 'GET') return deps.providers.mcpRead()
+    if (request.method !== 'POST') return transportDenial(405, { allow: 'GET, POST' })
+    const contentType = request.headers.get('content-type')?.split(';', 1)[0]?.trim().toLowerCase()
+    if (contentType !== 'application/json') return transportDenial(415)
+    const body = await readActionBodyWithinLimit(request)
+    if (body === undefined) return transportDenial(413)
+    const parsed = parseMcpWriteRequest(body)
+    if (parsed === undefined) {
+      return serviceJson({ code: 'invalid-mcp-write', stage: 'intent', retryable: false, correlation: deps.callerBinding.correlation }, 400)
+    }
+    return deps.providers.mcpWrite(parsed)
   }
 
   if (url.pathname === SAGE_EXPERTS_PATH) {
@@ -806,6 +872,38 @@ export async function handleSageServiceRequest(request: Request, deps: ServiceDe
     )
   }
 
+  if (url.pathname === SAGE_SESSION_JOB_READ_PATH) {
+    if (request.method !== 'POST') return transportDenial(405, { allow: 'POST' })
+    const contentType = request.headers.get('content-type')?.split(';', 1)[0]?.trim().toLowerCase()
+    if (contentType !== 'application/json') return transportDenial(415)
+    const body = await readActionBodyWithinLimit(request)
+    if (body === undefined) return transportDenial(413)
+    const parsed = parseJobReadRequest(body)
+    if (parsed === undefined) {
+      return serviceJson({ code: 'invalid-session-request', stage: 'intent', retryable: false, correlation: deps.callerBinding.correlation }, 400)
+    }
+    return runProjectionRead(
+      deps,
+      'session.job.read',
+      { kind: 'active-matter' },
+      () => deps.providers.jobRead(parsed),
+      () => serviceJson({ state: 'unavailable', code: 'jobs-provider-unavailable' }, 200),
+    )
+  }
+
+  if (url.pathname === SAGE_SESSION_SCHEDULE_PATH) {
+    if (request.method !== 'POST') return transportDenial(405, { allow: 'POST' })
+    const contentType = request.headers.get('content-type')?.split(';', 1)[0]?.trim().toLowerCase()
+    if (contentType !== 'application/json') return transportDenial(415)
+    const body = await readActionBodyWithinLimit(request)
+    if (body === undefined) return transportDenial(413)
+    const parsed = parseScheduleWriteRequest(body)
+    if (parsed === undefined) {
+      return serviceJson({ code: 'invalid-session-request', stage: 'intent', retryable: false, correlation: deps.callerBinding.correlation }, 400)
+    }
+    return deps.providers.scheduleWrite(parsed)
+  }
+
   if (url.pathname === SAGE_SESSION_APPROVAL_ANSWER_PATH || url.pathname === SAGE_SESSION_APPROVAL_WITHDRAW_PATH) {
     if (request.method !== 'POST') return transportDenial(405, { allow: 'POST' })
     const contentType = request.headers.get('content-type')?.split(';', 1)[0]?.trim().toLowerCase()
@@ -906,6 +1004,17 @@ export async function handleSageServiceRequest(request: Request, deps: ServiceDe
       return serviceJson({ code: 'invalid-attachment-request', stage: 'intent', retryable: false, correlation: deps.callerBinding.correlation }, 400)
     }
     return deps.providers.adoptAttachment(parsed)
+  }
+
+  if (url.pathname === SAGE_ATTACHMENT_THUMBNAIL_PATH) {
+    // T7: read-only thumbnail of one run-local item's sealed bytes. Device-local like the
+    // diagnostics export — the item's machine path never enters this route's grammar.
+    if (request.method !== 'GET') return transportDenial(405, { allow: 'GET' })
+    const itemId = url.searchParams.get('itemId')
+    if (itemId === null || itemId.trim() === '' || itemId.length > 160) {
+      return serviceJson({ code: 'invalid-attachment-request', stage: 'intent', retryable: false, correlation: deps.callerBinding.correlation }, 400)
+    }
+    return deps.providers.attachmentThumbnail({ itemId })
   }
 
   if (url.pathname === SAGE_SIDE_CHAT_PATH) {
@@ -1420,7 +1529,7 @@ function parseAutomationWrite(body: string): AutomationWriteRequest | undefined 
     if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return undefined
     const definition = raw as Record<string, unknown>
     const keys = Object.keys(definition)
-    if (!keys.every((key) => ['definitionId', 'name', 'schedule', 'playbookRef', 'enabled'].includes(key))) return undefined
+    if (!keys.every((key) => ['definitionId', 'name', 'schedule', 'playbookRef', 'enabled', 'executor'].includes(key))) return undefined
     if (!keys.includes('name') || !keys.includes('schedule') || !keys.includes('playbookRef') || !keys.includes('enabled')) return undefined
     const name = definition.name
     if (typeof name !== 'string' || name.trim() === '' || name.length > 200) return undefined
@@ -1431,6 +1540,25 @@ function parseAutomationWrite(body: string): AutomationWriteRequest | undefined 
     if (typeof definition.enabled !== 'boolean') return undefined
     const definitionId = definition.definitionId
     if (definitionId !== undefined && (typeof definitionId !== 'string' || definitionId === '' || definitionId.length > 128)) return undefined
+    // T9: the optional Executor binding. It is a closed shape — a caller can name
+    // the session's workspace and expert preset, never an already-running session.
+    let executor: AutomationDefinition['executor'] | undefined
+    if (definition.executor !== undefined) {
+      if (definition.executor === null) {
+        executor = null
+      } else {
+        const candidate = definition.executor as Record<string, unknown> | null
+        if (candidate === null || typeof candidate !== 'object' || Array.isArray(candidate)) return undefined
+        const executorKeys = Object.keys(candidate)
+        if (!executorKeys.every((key) => ['workspaceRoot', 'expertRef', 'matterRef'].includes(key))) return undefined
+        if (!executorKeys.includes('workspaceRoot') || !executorKeys.includes('expertRef')) return undefined
+        const { workspaceRoot, expertRef, matterRef } = candidate
+        if (typeof workspaceRoot !== 'string' || workspaceRoot === '' || workspaceRoot.length > 4096) return undefined
+        if (typeof expertRef !== 'string' || expertRef === '' || expertRef.length > 256) return undefined
+        if (matterRef !== undefined && matterRef !== null && (typeof matterRef !== 'string' || matterRef === '' || matterRef.length > 256)) return undefined
+        executor = { workspaceRoot, expertRef, ...(matterRef === undefined ? {} : { matterRef }) }
+      }
+    }
     return {
       operation: 'save',
       definition: {
@@ -1439,6 +1567,7 @@ function parseAutomationWrite(body: string): AutomationWriteRequest | undefined 
         schedule,
         playbookRef,
         enabled: definition.enabled,
+        ...(executor === undefined ? {} : { executor }),
       },
     }
   }
@@ -1447,6 +1576,22 @@ function parseAutomationWrite(body: string): AutomationWriteRequest | undefined 
   const definitionId = record.definitionId
   if (typeof definitionId !== 'string' || definitionId === '' || definitionId.length > 128) return undefined
   return { operation: record.operation, definitionId }
+}
+
+/** T9: the one domain write — exact key set `{action, operation, ticketId}`. The
+ *  action is a closed pair; a Ticket's own state machine answers everything else. */
+function parseDomainWrite(body: string): DomainTicketWriteRequest | undefined {
+  let value: unknown
+  try { value = JSON.parse(body) } catch { return undefined }
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return undefined
+  const record = value as Record<string, unknown>
+  if (record.operation !== 'decide') return undefined
+  if (sortedKeys(record) !== 'action,operation,ticketId') return undefined
+  const ticketId = record.ticketId
+  if (typeof ticketId !== 'string' || ticketId === '' || ticketId.length > 128) return undefined
+  const action = record.action
+  if (action !== 'confirm' && action !== 'reject') return undefined
+  return { operation: 'decide', ticketId, action }
 }
 
 /** One closed knowledge-base create: exact key set `{name, scope, workspaceRefs}`.
@@ -1984,6 +2129,213 @@ function parseTerminalReadRequest(body: string): { readonly terminalId: string, 
     terminalId: record.terminalId,
     ...(record.offset === undefined ? {} : { offset: record.offset as number }),
     ...(record.lines === undefined ? {} : { lines: record.lines as number }),
+  }
+}
+
+/** `{jobId[, offset]}` — exactly the declared members (T3). */
+function parseJobReadRequest(body: string): { readonly jobId: string, readonly offset?: number } | undefined {
+  let value: unknown
+  try { value = JSON.parse(body) } catch { return undefined }
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return undefined
+  const record = value as Record<string, unknown>
+  const keys = Object.keys(record)
+  if (keys.length < 1 || keys.length > 2 || !keys.every((key) => ['jobId', 'offset'].includes(key))) return undefined
+  if (typeof record.jobId !== 'string' || record.jobId.trim() === '' || record.jobId.length > 128) return undefined
+  const candidate = record.offset
+  if (candidate !== undefined && (typeof candidate !== 'number' || !Number.isSafeInteger(candidate) || candidate < 0 || candidate > 16_777_216)) return undefined
+  return {
+    jobId: record.jobId,
+    ...(record.offset === undefined ? {} : { offset: record.offset as number }),
+  }
+}
+
+/** T4: `{action:'create', matterRef, title, prompt, <one selector>, executorRef?}` or
+ *  `{action:'delete', matterRef, sessionId, id}` — exactly the declared members.
+ *  T15: `executorRef` declares the reminder's Executor (`'default'` or a preset
+ *  id); absent keeps the legacy 回投原 Session behavior. */
+type ScheduleWriteRequest =
+  | {
+    readonly action: 'create'
+    readonly matterRef: string
+    readonly title: string
+    readonly prompt: string
+    readonly executorRef?: string
+    readonly after_seconds?: number
+    readonly at?: string | { readonly date: string, readonly time: string, readonly time_zone: string }
+    readonly every_seconds?: number
+    readonly daily?: { readonly time: string, readonly time_zone: string }
+    readonly weekly?: { readonly time: string, readonly time_zone: string, readonly weekdays: readonly number[] }
+    readonly cron?: { readonly expression: string, readonly time_zone: string }
+  }
+  | { readonly action: 'delete', readonly matterRef: string, readonly sessionId: string, readonly id: string }
+
+function readZoneTimedInput(value: unknown, keys: readonly string[]): Record<string, unknown> | undefined {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return undefined
+  const record = value as Record<string, unknown>
+  const present = Object.keys(record)
+  if (present.length !== keys.length || !present.every((key) => keys.includes(key))) return undefined
+  return record
+}
+
+function parseScheduleWriteRequest(body: string): ScheduleWriteRequest | undefined {
+  let value: unknown
+  try { value = JSON.parse(body) } catch { return undefined }
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return undefined
+  const record = value as Record<string, unknown>
+  const ref = (v: unknown): v is string => typeof v === 'string' && v !== '' && v === v.trim() && !v.includes(' ') && v.length <= 256
+  if (record.action === 'delete') {
+    const keys = Object.keys(record)
+    if (keys.length !== 4 || !keys.every((key) => ['action', 'matterRef', 'sessionId', 'id'].includes(key))) return undefined
+    if (!ref(record.matterRef) || !ref(record.sessionId) || !ref(record.id)) return undefined
+    return { action: 'delete', matterRef: record.matterRef, sessionId: record.sessionId, id: record.id }
+  }
+  if (record.action !== 'create') return undefined
+  const selectorKeys = ['after_seconds', 'at', 'every_seconds', 'daily', 'weekly', 'cron']
+  const keys = Object.keys(record)
+  if (!keys.every((key) => ['action', 'matterRef', 'title', 'prompt', 'executorRef', ...selectorKeys].includes(key))) return undefined
+  if (!ref(record.matterRef)) return undefined
+  if (typeof record.title !== 'string' || record.title.trim() === '' || record.title.length > 120) return undefined
+  if (typeof record.prompt !== 'string' || record.prompt.trim() === '' || record.prompt.length > 4000) return undefined
+  // T15: the optional Executor declaration — `'default'` or a preset id shape;
+  // semantic validity (roster membership, workspace) is the store's verdict.
+  if (record.executorRef !== undefined
+    && (typeof record.executorRef !== 'string'
+      || (record.executorRef !== 'default' && !/^[a-z0-9][a-z0-9-]{0,63}$/.test(record.executorRef)))) return undefined
+  const present = selectorKeys.filter((key) => record[key] !== undefined)
+  if (present.length !== 1) return undefined
+  const selector = present[0]!
+  const selected = record[selector]
+  const out: Record<string, unknown> = {
+    action: 'create', matterRef: record.matterRef, title: record.title, prompt: record.prompt,
+    ...(record.executorRef === undefined ? {} : { executorRef: record.executorRef }),
+  }
+  switch (selector) {
+    case 'after_seconds':
+    case 'every_seconds': {
+      if (typeof selected !== 'number' || !Number.isSafeInteger(selected) || selected <= 0 || selected > 31_536_000) return undefined
+      out[selector] = selected
+      return out as ScheduleWriteRequest
+    }
+    case 'at': {
+      if (typeof selected === 'string') {
+        if (!ref(selected) || selected.length > 64) return undefined
+        out.at = selected
+        return out as ScheduleWriteRequest
+      }
+      const atInput = readZoneTimedInput(selected, ['date', 'time', 'time_zone'])
+      if (atInput === undefined || !ref(atInput.date) || atInput.date.length > 16 || !ref(atInput.time) || atInput.time.length > 32 || !ref(atInput.time_zone) || atInput.time_zone.length > 64) return undefined
+      out.at = { date: atInput.date, time: atInput.time, time_zone: atInput.time_zone }
+      return out as ScheduleWriteRequest
+    }
+    case 'daily': {
+      const daily = readZoneTimedInput(selected, ['time', 'time_zone'])
+      if (daily === undefined || !ref(daily.time) || daily.time.length > 32 || !ref(daily.time_zone) || daily.time_zone.length > 64) return undefined
+      out.daily = { time: daily.time, time_zone: daily.time_zone }
+      return out as ScheduleWriteRequest
+    }
+    case 'weekly': {
+      const weekly = readZoneTimedInput(selected, ['time', 'time_zone', 'weekdays'])
+      if (weekly === undefined || !ref(weekly.time) || weekly.time.length > 32 || !ref(weekly.time_zone) || weekly.time_zone.length > 64
+        || !Array.isArray(weekly.weekdays) || weekly.weekdays.length === 0 || weekly.weekdays.length > 7
+        || !weekly.weekdays.every((day) => typeof day === 'number' && Number.isSafeInteger(day) && day >= 1 && day <= 7)) return undefined
+      out.weekly = { time: weekly.time, time_zone: weekly.time_zone, weekdays: weekly.weekdays as readonly number[] }
+      return out as ScheduleWriteRequest
+    }
+    case 'cron': {
+      const cron = readZoneTimedInput(selected, ['expression', 'time_zone'])
+      if (cron === undefined || !ref(cron.expression) || cron.expression.length > 128 || !ref(cron.time_zone) || cron.time_zone.length > 64) return undefined
+      out.cron = { expression: cron.expression, time_zone: cron.time_zone }
+      return out as ScheduleWriteRequest
+    }
+    default:
+      return undefined
+  }
+}
+
+/** T6: the closed `/.sage/extensions/mcp` write grammar. The parser only decides the SHAPE
+ *  (which act, which closed field set); the main store re-judges every value against the
+ *  plugin's own config contract — a parser that "helps" by accepting more would move the
+ *  failure out of the store's named codes. */
+type McpParsedWriteRequest =
+  | {
+    readonly action: 'save'
+    readonly serverName: string
+    readonly transport: 'stdio' | 'streamable-http'
+    readonly command?: string
+    readonly args?: readonly string[]
+    readonly env?: Record<string, string>
+    readonly cwd?: string
+    readonly url?: string
+    readonly headers?: Record<string, string>
+  }
+  | { readonly action: 'delete', readonly id: string }
+
+function readBoundedTextField(value: unknown, max: number): value is string {
+  return typeof value === 'string' && value !== '' && value === value.trim()
+    && value.length <= max && !value.includes(String.fromCharCode(0))
+}
+
+function readStringMap(value: unknown): value is Record<string, string> {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
+  const entries = Object.entries(value as Record<string, unknown>)
+  return entries.length <= 64 && entries.every(([key, item]) => key !== '' && typeof item === 'string' && item.length <= 512)
+}
+
+function parseMcpWriteRequest(body: string): McpParsedWriteRequest | undefined {
+  let value: unknown
+  try { value = JSON.parse(body) } catch { return undefined }
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return undefined
+  const record = value as Record<string, unknown>
+  if (record.action === 'delete') {
+    const keys = Object.keys(record)
+    if (keys.length !== 2 || !keys.every((key) => ['action', 'id'].includes(key))) return undefined
+    return readBoundedTextField(record.id, 128) ? { action: 'delete', id: record.id } : undefined
+  }
+  if (record.action !== 'save') return undefined
+  const allowed = ['action', 'serverName', 'transport', 'command', 'args', 'env', 'cwd', 'url', 'headers']
+  const keys = Object.keys(record)
+  if (!keys.every((key) => allowed.includes(key))) return undefined
+  if (!readBoundedTextField(record.serverName, 64)) return undefined
+  if (record.transport !== 'stdio' && record.transport !== 'streamable-http') return undefined
+  if (record.command !== undefined && !readBoundedTextField(record.command, 512)) return undefined
+  if (record.cwd !== undefined && typeof record.cwd !== 'string') return undefined
+  if (record.url !== undefined && !readBoundedTextField(record.url, 512)) return undefined
+  if (record.args !== undefined
+    && (!Array.isArray(record.args) || record.args.length > 64
+      || !record.args.every((arg) => typeof arg === 'string' && arg.length <= 512))) return undefined
+  if (record.env !== undefined && !readStringMap(record.env)) return undefined
+  if (record.headers !== undefined && !readStringMap(record.headers)) return undefined
+  const out: Record<string, unknown> = {
+    action: 'save',
+    serverName: record.serverName,
+    transport: record.transport,
+  }
+  for (const key of ['command', 'args', 'env', 'cwd', 'url', 'headers'] as const) {
+    if (record[key] !== undefined) out[key] = record[key]
+  }
+  return out as McpParsedWriteRequest
+}
+
+/** T17 (ADR-0486): the closed `/.sage/extensions/install` write grammar — exact key set,
+ *  bounded text fields; the install store re-judges name/spec/mountId semantics. */
+function parsePluginInstallRequest(body: string): PluginInstallRouteRequest | undefined {
+  let value: unknown
+  try { value = JSON.parse(body) } catch { return undefined }
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return undefined
+  const record = value as Record<string, unknown>
+  const keys = Object.keys(record)
+  if (keys.length < 3 || keys.length > 4
+    || !keys.every((key) => ['name', 'spec', 'mountId', 'peerRange'].includes(key))) return undefined
+  if (!readBoundedTextField(record.name, 256)) return undefined
+  if (!readBoundedTextField(record.spec, 512)) return undefined
+  if (!readBoundedTextField(record.mountId, 128)) return undefined
+  if (record.peerRange !== undefined && record.peerRange !== null
+    && !readBoundedTextField(record.peerRange, 256)) return undefined
+  return {
+    name: record.name,
+    spec: record.spec,
+    mountId: record.mountId,
+    ...(record.peerRange === undefined ? {} : { peerRange: record.peerRange as string | null }),
   }
 }
 

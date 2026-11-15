@@ -52,11 +52,36 @@ export interface MaterializeProfileInput {
   /** Repository root composed package paths are relative to; defaults to `repoRootOf(shellRoot)`. */
   readonly repoRoot?: string
   readonly install?: (profileDir: string) => Promise<void>
+  /**
+   * T17 (ADR-0486): generation inputs applied inside the stage AFTER the composed
+   * manifest/lock rewrite and BEFORE the owned-file snapshot — the one point where a
+   * caller may legitimately change what the generation declares (e.g. staged plugin
+   * dependencies from the install ledger). Whatever it writes is sealed by the receipt
+   * like any other owned file; it MUST leave `package.json` and `pnpm-lock.yaml`
+   * mutually consistent or the frozen install below rejects the generation.
+   */
+  readonly applyInputs?: (profileDir: string) => Promise<void>
+  /**
+   * T19 (ADR-0490): the generation-local compatibility overlay mint. Called on the
+   * STAGE after the runtime artifact attestation is verified — the point where the
+   * descriptor's artifact-set face is final — and before the receipt is sealed, so
+   * the returned rows join the receipt like the attestation row does. The port may
+   * legitimately answer `[]` (clean root: the shipped matrix already covers every
+   * pair, so no local revision exists). Every returned path must be a literal
+   * relative filename inside the stage, distinct from owned and reserved rows;
+   * its sha256 is recomputed here, never trusted from the caller.
+   */
+  readonly mintCompatibilityOverlay?: (request: {
+    readonly profileDir: string
+    readonly generation: string
+    readonly artifactSetDigest: string
+    readonly paths: SagePaths
+  }) => Promise<readonly ProfileReceiptFile[]>
   /** Deterministic fixture name only; omitted in production for a UUID generation. */
   readonly generation?: string
 }
 
-interface ProfileReceiptFile {
+export interface ProfileReceiptFile {
   readonly path: string
   readonly sha256: string
 }
@@ -433,6 +458,7 @@ export async function materializeProfile(input: MaterializeProfileInput): Promis
     assertPlan(plan)
     await copyPlan(plan)
     await composeProfile(stage)
+    await input.applyInputs?.(stage)
     const expectedFiles = await snapshotOwnedFiles(stage, plan)
     await (input.install ?? defaultInstall)(stage)
     // Normalize HERE, not inside defaultInstall. The packaging chain passes its own `install`
@@ -460,9 +486,27 @@ export async function materializeProfile(input: MaterializeProfileInput): Promis
     }
     const attestationPath = join(stage, RUNTIME_ARTIFACT_ATTESTATION_FILE)
     assertRegularFile(attestationPath)
+    // T19: the overlay file is written inside the stage now — after the attestation
+    // fixed the descriptor's artifact-set face, before the receipt seals it.
+    const overlayFiles = (await input.mintCompatibilityOverlay?.({
+      profileDir: stage,
+      generation,
+      artifactSetDigest: attestation.artifactSetDigest,
+      paths: input.paths,
+    }) ?? []).map((file) => {
+      if (!isLiteralRelativePath(file.path) || file.path === PROFILE_MANIFEST_FILE
+        || file.path === RUNTIME_ARTIFACT_ATTESTATION_FILE
+        || expectedFiles.some((owned) => owned.path === file.path)) {
+        throw new Error(`sage shell: compatibility overlay mint returned a reserved or unsafe receipt path: ${file.path}`)
+      }
+      const absolute = join(stage, file.path)
+      assertRegularFile(absolute)
+      return { path: file.path, sha256: sha256(readFileSync(absolute)) }
+    })
     const receiptFiles = [
       ...expectedFiles,
       { path: RUNTIME_ARTIFACT_ATTESTATION_FILE, sha256: sha256(await readFile(attestationPath)) },
+      ...overlayFiles,
     ].sort((left, right) => compareStrings(left.path, right.path))
     const manifestSha256 = await writeProfileReceipt(stage, generation, receiptFiles)
     const verifiedManifestSha256 = await validateProfileReceipt(stage, generation, plan, receiptFiles)

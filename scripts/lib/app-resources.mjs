@@ -1,5 +1,5 @@
 /**
- * 已装 Sage.app / DSH Desktop app 的资源根解析（0.2.0-rc.2 / LUTE 2.5.0 配套）。
+ * 已装 Sage.app / DSH Desktop app 的资源根解析（0.2.1-rc.5 / LUTE 2.5.0 配套）。
  *
  * 判定规则：
  * 1. 默认优先探测 `/Applications/Sage.app`，回退 `/Applications/DSH Desktop.app`（环境变量 `DSH_APP` 可覆盖）。

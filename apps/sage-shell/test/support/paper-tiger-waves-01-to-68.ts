@@ -464,7 +464,7 @@ export function registerPaperTigerWaves01To68(desktopDir: string, cleanups: Arra
     expect(pageSrc).toContain('aria-label="斜杠指令候选列表"')
     expect(pageSrc).toContain('SLASH_COMMAND_REGISTRY.filter')
 
-    const svSrc = (readFileSync(join(desktopDir, 'session-view.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'session-control-sections.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'session-artifact-rail.tsx'), 'utf8'))
+    const svSrc = (readFileSync(join(desktopDir, 'session-view.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'session-message-items.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'session-control-sections.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'session-artifact-rail.tsx'), 'utf8'))
     expect(svSrc).toContain('aria-label="引用此回复追问"')
     expect(svSrc).toContain('aria-label="提炼回复为知识卡片"')
 
@@ -481,7 +481,7 @@ export function registerPaperTigerWaves01To68(desktopDir: string, cleanups: Arra
     expect(mainSrc).not.toContain('if (request.mode === undefined) return sessionChannel.send(request)')
     expect(mainSrc).toContain('buildCommercePromptEnrichment(paths, `请执行已确认计划步骤：${title}`')
 
-    const svSrc = (readFileSync(join(desktopDir, 'session-view.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'session-control-sections.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'session-artifact-rail.tsx'), 'utf8'))
+    const svSrc = (readFileSync(join(desktopDir, 'session-view.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'session-message-items.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'session-control-sections.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'session-artifact-rail.tsx'), 'utf8'))
     expect(svSrc).toContain('aria-label="将表格带入输入框"')
     expect(svSrc).toContain('aria-label="将表格提炼为知识卡"')
   })
@@ -582,7 +582,7 @@ export function registerPaperTigerWaves01To68(desktopDir: string, cleanups: Arra
       expect(roundTrip.models).toEqual(['gpt-6-sol', 'claude-opus-5-5', 'gemini-4-argon'])
     }
 
-    const svSrc = (readFileSync(join(desktopDir, 'session-view.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'session-control-sections.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'session-artifact-rail.tsx'), 'utf8'))
+    const svSrc = (readFileSync(join(desktopDir, 'session-view.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'session-message-items.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'session-control-sections.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'session-artifact-rail.tsx'), 'utf8'))
     expect(svSrc).toContain('aria-label="恢复失败回合指令至输入框"')
     const smpSrc = readFileSync(join(desktopDir, 'settings-models-pane.tsx'), 'utf8')
     expect(smpSrc).toContain('复制 Magpie 导入链接')
@@ -745,10 +745,10 @@ export function registerPaperTigerWaves01To68(desktopDir: string, cleanups: Arra
         actionScopes: ['session.approval'],
         decisionIds: [],
         executionSnapshot: {
-          provider: { identity: 'provider:deepseek-official', version: '0.2.0-rc.2', digest: 'sha256:x' },
-          model: { identity: 'model:deepseek-official/deepseek-flash', version: '0.2.0-rc.2', digest: 'sha256:x' },
-          agent: { identity: 'agent:@deepseek-ai/dsh-agent', version: '0.2.0-rc.2', digest: 'sha256:x' },
-          preset: { identity: 'preset:set', version: '0.2.0-rc.2', digest: 'sha256:x' },
+          provider: { identity: 'provider:deepseek-official', version: '0.2.1-rc.5', digest: 'sha256:x' },
+          model: { identity: 'model:deepseek-official/deepseek-flash', version: '0.2.1-rc.5', digest: 'sha256:x' },
+          agent: { identity: 'agent:@deepseek-ai/dsh-agent', version: '0.2.1-rc.5', digest: 'sha256:x' },
+          preset: { identity: 'preset:set', version: '0.2.1-rc.5', digest: 'sha256:x' },
           capabilities: [],
         },
         compatibility: { outcome: 'equivalent', matrixId: 'urn:sage:compatibility-matrix:sha256:x', reason: 'ok' },
@@ -815,10 +815,10 @@ export function registerPaperTigerWaves01To68(desktopDir: string, cleanups: Arra
       actionScopes: ['session.prompt'],
       decisionIds: [],
       executionSnapshot: {
-        provider: { identity: 'provider:local', version: '0.2.0-rc.2', digest: 'sha256:x' },
-        model: { identity: 'model:local', version: '0.2.0-rc.2', digest: 'sha256:x' },
-        agent: { identity: 'agent:local', version: '0.2.0-rc.2', digest: 'sha256:x' },
-        preset: { identity: 'preset:local', version: '0.2.0-rc.2', digest: 'sha256:x' },
+        provider: { identity: 'provider:local', version: '0.2.1-rc.5', digest: 'sha256:x' },
+        model: { identity: 'model:local', version: '0.2.1-rc.5', digest: 'sha256:x' },
+        agent: { identity: 'agent:local', version: '0.2.1-rc.5', digest: 'sha256:x' },
+        preset: { identity: 'preset:local', version: '0.2.1-rc.5', digest: 'sha256:x' },
         capabilities: [],
       },
       compatibility: { outcome: 'equivalent', matrixId: 'urn:sage:compatibility-matrix:sha256:x', reason: 'ok' },

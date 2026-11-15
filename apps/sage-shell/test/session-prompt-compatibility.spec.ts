@@ -35,10 +35,10 @@ import {
 } from '../src/security/compatibility-matrix-provider.js'
 
 const APP_ROOT = fileURLToPath(new URL('..', import.meta.url))
-const MATRIX_ID = 'urn:sage:compatibility-matrix:sha256:acae2ffe957fca0522a1a5de67a0922e489fb7def2b30d44b911be3da7c251b8'
-const BUNDLE_ID = 'urn:sage:compatibility-matrix-bundle:sha256:b720623677fcca8ee00f59f75f5d7643f7cc1fbf0b3e46fb81c220fc38f06201'
+const MATRIX_ID = 'urn:sage:compatibility-matrix:sha256:d58973d87dce7957a9e0fc7768c6f99717a2e5cb1c78907385dad4a8d04149ac'
+const BUNDLE_ID = 'urn:sage:compatibility-matrix-bundle:sha256:c337ef0367d1cba4ff695ae36ebdb60b1b62e1eb05600d9be5545287e206a7f8'
 const REVOCATION_SOURCE_ID = 'urn:sage:compatibility-matrix-revocation-source:sha256:9837c233d165e19c205a31c80962917102b16768475ecef3e03bd5806ae2d5a1'
-const TARGET_SEMANTIC_DIGEST = 'urn:sage:target-semantic:sha256:ad9537216c01119ebc2527e52d29c664744f282f1bf513f30797e0b17ed5fdb7'
+const TARGET_SEMANTIC_DIGEST = 'urn:sage:target-semantic:sha256:4c3ed55f80c1c70d6fd428689a3ac4136d70c70ea58bbc0ca461108148bfcb81'
 
 const reobs = JSON.parse(readFileSync(new URL('./support/reobs-runtime-inventory.json', import.meta.url), 'utf8')) as {
   kind: string
@@ -347,6 +347,143 @@ describe('the real compatibility port', () => {
     const lateWindow = testPublication('equivalent', { validFrom: '2099-01-01T00:00:00.000Z', expiresAt: '2099-12-31T00:00:00.000Z' })
     const before = await port({ matrixPublication: lateWindow })(request('session.send'))
     expect(before).toEqual({ state: 'unavailable' })
+  })
+})
+
+describe('the generation matrix overlay retry (T19)', () => {
+  const LOCAL_RULE_ID = 'rule:generation-materialized:requirement:sage-session-prompt'
+
+  /** A generation-local overlay: one sealed artifact pairing the published semantic with the
+   *  OBSERVED descriptor, under its own matrixId — the artifact materialize mints. */
+  function testOverlay(
+    rule: { readonly targetSemanticDigest?: string, readonly runtimeDescriptorDigest?: string } = {},
+  ) {
+    const matrix: CompatibilityMatrixV2 = {
+      schemaVersion: 'sage.compatibility-matrix.v2',
+      canonicalizationVersion: 'sage.compatibility-canonical-json.v2',
+      semanticVersion: '2.0.0',
+      targetContractVersion: 'sage.compatibility-target-semantic.v2',
+      runtimeContractVersion: 'sage.runtime-descriptor.v2',
+      issuer: { identity: 'authority:sage-compatibility', version: '2.0.0', digest: `sha256:${'9'.repeat(64)}` },
+      validFrom: '2026-10-11T00:00:00.000Z',
+      expiresAt: '2027-10-11T00:00:00.000Z',
+      rules: [{
+        ruleId: LOCAL_RULE_ID,
+        targetSemanticDigest: rule.targetSemanticDigest ?? TARGET_SEMANTIC_DIGEST,
+        runtimeDescriptorDigest: rule.runtimeDescriptorDigest ?? reobs.descriptor.runtimeDescriptorDigest,
+        outcome: 'equivalent',
+        reasonCode: 'generation-materialized-pair',
+        reason: 'generation published this pair at materialize time',
+      }],
+    }
+    const canonicalMatrix = canonicalizeCompatibilityMatrixV2(matrix)
+    const matrixId = computeCompatibilityMatrixIdV2(canonicalMatrix)
+    const sealed = sealCompatibilityMatrixBundleV2({
+      schemaVersion: 'sage.compatibility-matrix-bundle.v2',
+      canonicalizationVersion: 'sage.compatibility-matrix-bundle-canonical-json.v2',
+      providerProvenanceDigest: `sha256:${'8'.repeat(64)}`,
+      artifacts: [{ matrixId, canonicalMatrix }],
+    })
+    if (!sealed.ok) throw new Error(sealed.reason)
+    const revocation = sealCompatibilityMatrixRevocationSourceV2({
+      schemaVersion: 'sage.compatibility-matrix-revocation-source.v2',
+      canonicalizationVersion: 'sage.compatibility-matrix-revocation-canonical-json.v2',
+      createdAt: '2026-10-10T00:00:00.000Z',
+      sourceProvenanceDigest: `sha256:${'c'.repeat(64)}`,
+      entries: [],
+    })
+    if (!revocation.ok) throw new Error(revocation.reason)
+    return {
+      matrixId,
+      canonicalMatrix,
+      bundleId: sealed.value.bundleId,
+      provider: createBundledCompatibilityMatrixProviderV2(sealed.value, revocation.value),
+      revocationSource: revocation.value,
+    }
+  }
+
+  /** The shipped artifact that can only answer matrix-pair-not-found for the observed
+   *  descriptor — the installed-generation situation T19 exists for. */
+  const unpairedPublication = () => testPublication('equivalent', undefined, {
+    runtimeDescriptorDigest: `urn:sage:runtime-descriptor:sha256:${'0'.repeat(64)}`,
+  })
+
+  it('pairs an installed-generation descriptor the shipped artifact cannot cover', async () => {
+    const overlay = testOverlay()
+    const result = await port({
+      matrixPublication: unpairedPublication(),
+      generationMatrixOverlay: () => ({ ok: true, overlay: { provider: overlay.provider, matrixId: overlay.matrixId, bundleId: overlay.bundleId } }),
+    })(request('session.send'))
+    expect(result.state).toBe('allowed')
+    if (result.state !== 'allowed') throw new Error('expected allowed')
+    expect(result.value.evidence?.matrixArtifact.matrixId).toBe(overlay.matrixId)
+    expect(result.value.evidence?.matchedRuleId).toBe(LOCAL_RULE_ID)
+    expect(result.value.historicalMatrix?.matrixId).toBe(overlay.matrixId)
+    expect(result.value.historicalMatrix?.canonicalBytes).toBe(overlay.canonicalMatrix)
+  })
+
+  it('keeps the shipped refusal code when the overlay is absent or also misses the pair', async () => {
+    const absent = await port({
+      matrixPublication: unpairedPublication(),
+      generationMatrixOverlay: () => ({ ok: true, overlay: undefined }),
+    })(request('session.send'))
+    expect(absent).toEqual({ state: 'unavailable', code: 'matrix-pair-not-found' })
+
+    const missing = testOverlay({ runtimeDescriptorDigest: `urn:sage:runtime-descriptor:sha256:${'1'.repeat(64)}` })
+    const missed = await port({
+      matrixPublication: unpairedPublication(),
+      generationMatrixOverlay: () => ({ ok: true, overlay: { provider: missing.provider, matrixId: missing.matrixId, bundleId: missing.bundleId } }),
+    })(request('session.send'))
+    expect(missed).toEqual({ state: 'unavailable', code: 'matrix-pair-not-found' })
+  })
+
+  it('fails closed by name when the overlay seal cannot be verified', async () => {
+    const result = await port({
+      matrixPublication: unpairedPublication(),
+      generationMatrixOverlay: () => ({ ok: false, code: 'generation-overlay-seal-broken', reason: 'probe' }),
+    })(request('session.send'))
+    expect(result).toEqual({ state: 'unavailable', code: 'generation-matrix-overlay-invalid' })
+  })
+
+  it('never consults the overlay when the shipped artifact already resolves', async () => {
+    let consulted = 0
+    const result = await port({
+      generationMatrixOverlay: () => { consulted += 1; return { ok: true as const, overlay: undefined } },
+    })(request('session.send'))
+    expect(result.state).toBe('allowed')
+    expect(consulted).toBe(0)
+  })
+
+  it('lets the shared revocation source refuse a revoked local matrix', async () => {
+    const overlay = testOverlay()
+    // A revocation source that revokes the overlay's own matrixId — the kernel must refuse
+    // the resolved pair even though the artifact itself is well-formed.
+    const revocation = sealCompatibilityMatrixRevocationSourceV2({
+      schemaVersion: 'sage.compatibility-matrix-revocation-source.v2',
+      canonicalizationVersion: 'sage.compatibility-matrix-revocation-canonical-json.v2',
+      createdAt: '2026-10-10T00:00:00.000Z',
+      sourceProvenanceDigest: `sha256:${'c'.repeat(64)}`,
+      entries: [{
+        matrixId: overlay.matrixId,
+        revokedAt: '2026-10-10T00:00:00.000Z',
+        reasonCode: 'owner-revoked',
+        provenanceDigest: `sha256:${'7'.repeat(64)}`,
+      }],
+    })
+    if (!revocation.ok) throw new Error(revocation.reason)
+    const sealed = sealCompatibilityMatrixBundleV2({
+      schemaVersion: 'sage.compatibility-matrix-bundle.v2',
+      canonicalizationVersion: 'sage.compatibility-matrix-bundle-canonical-json.v2',
+      providerProvenanceDigest: `sha256:${'8'.repeat(64)}`,
+      artifacts: [{ matrixId: overlay.matrixId, canonicalMatrix: overlay.canonicalMatrix }],
+    })
+    if (!sealed.ok) throw new Error(sealed.reason)
+    const provider = createBundledCompatibilityMatrixProviderV2(sealed.value, revocation.value)
+    const result = await port({
+      matrixPublication: unpairedPublication(),
+      generationMatrixOverlay: () => ({ ok: true, overlay: { provider, matrixId: overlay.matrixId, bundleId: sealed.value.bundleId } }),
+    })(request('session.send'))
+    expect(result).toEqual({ state: 'unavailable' })
   })
 })
 

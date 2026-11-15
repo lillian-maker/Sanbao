@@ -29,6 +29,7 @@ import { startAttempt, type BusinessMatter } from '../domain/business-matter.js'
 import { encodeBusinessMatterEvents } from '../domain/business-matter-codec.js'
 import { ACTION_AUTHORITY_TABLE } from './action-authority-table.js'
 import { isIdleFirstSend, type SessionSendState } from './session-prompt-dispatch.js'
+import type { CompatibilityEvaluationHistoricalMatrixV1 } from '../security/compatibility-evaluation-evidence.js'
 import type { CompatibilityMatrixPublicationLoad, RequirementBundleLoad } from './publication-bundle.js'
 import { matrixBytesReference } from './session-prompt-evaluation-evidence.js'
 import { matterStoreFailureOf, type SessionPromptAttemptStorePort } from './session-prompt-attempt-store.js'
@@ -72,32 +73,62 @@ export function createSessionPromptPersistencePort(
 ): NonNullable<ProtectedEffectAdmissionPorts['persist']> {
   const bundleOk = options.requirementBundle.ok
   const publicationOk = options.publication.ok
+  // Same SAGE_DISPATCH_PROBE convention as the compatibility step (P1-T25): one line per
+  // refusal branch so a live `protected-effect-unavailable` can be attributed; the returned
+  // admission result is never altered by the probe.
+  const probe = process.env.SAGE_DISPATCH_PROBE === '1'
+  const probeBranch = (branch: string, detail: Readonly<Record<string, unknown>> = {}): void => {
+    if (probe) console.error('PERSISTENCE-PROBE', JSON.stringify({ branch, ...detail }))
+  }
+  const sendSummary = (sendState: SessionSendState | undefined): Readonly<Record<string, unknown>> => ({
+    state: sendState?.state, execution: sendState?.execution, paused: sendState?.paused,
+    code: sendState?.code, pending: sendState?.pending?.length, queue: sendState?.queue?.occurrences?.length,
+  })
   return async ({ intent, context, registry, compatibility }) => {
     const bundle = options.requirementBundle
     const publication = options.publication
-    if (!bundleOk || !bundle.ok || !publicationOk || !publication.ok) return { state: 'unavailable' }
-    if (!registry.mappingRef.startsWith('mapping:')) return { state: 'unavailable' }
+    if (!bundleOk || !bundle.ok || !publicationOk || !publication.ok) {
+      probeBranch('inputs')
+      return { state: 'unavailable' }
+    }
+    if (!registry.mappingRef.startsWith('mapping:')) {
+      probeBranch('registry-ref')
+      return { state: 'unavailable' }
+    }
 
     // The evidence the compatibility step admitted; without it nothing may be written.
     const evidence = compatibility.evidence
     if (evidence === undefined || typeof evidence.evidenceDigest !== 'string') return { state: 'unavailable' }
 
     const table = ACTION_AUTHORITY_TABLE[intent.operation]
-    if (table === undefined) return { state: 'unavailable' }
+    if (table === undefined) {
+      probeBranch('authority-entry', { operation: intent.operation })
+      return { state: 'unavailable' }
+    }
     if (intent.operation === 'session.send') {
-      if (intent.payload.mode !== undefined && intent.payload.mode !== 'queue') return { state: 'unavailable' }
+      if (intent.payload.mode !== undefined && intent.payload.mode !== 'queue') {
+        probeBranch('send-mode', { mode: intent.payload.mode })
+        return { state: 'unavailable' }
+      }
       let sendState: SessionSendState | undefined
       try {
         sendState = await options.readSendState?.(context.matterRef)
       } catch {
+        probeBranch('send-state-read')
         return { state: 'unavailable' }
       }
-      if (!isIdleFirstSend(sendState)) return notIdle(sendState)
+      if (!isIdleFirstSend(sendState)) {
+        probeBranch('send-not-idle', sendSummary(sendState))
+        return notIdle(sendState)
+      }
     }
     const declaring = bundle.snapshot.entries.filter((candidate) => candidate.actionRequirements
       .some((action) => action.actionScope === table.actionScope))
     const requirement = declaring.length === 1 ? declaring[0] : undefined
-    if (requirement === undefined) return { state: 'unavailable' }
+    if (requirement === undefined) {
+      probeBranch('requirement-declaration', { declaring: declaring.length })
+      return { state: 'unavailable' }
+    }
 
     // Pre-write re-verification (item 9, cheap real subset): the shared step-9/10 helper.
     // Missing providers are unavailable; facts that moved since admission are stale.
@@ -106,19 +137,35 @@ export function createSessionPromptPersistencePort(
       revisionDigest: evidence.revisionDigest,
     })
     if (!reverified.ok) {
+      probeBranch('reverify', { state: reverified.state })
       return reverified.state === 'unavailable'
         ? storeUnavailable(options.attempts)
         : { state: reverified.state }
     }
 
-    const canonicalBytes = publication.bundle.artifacts
-      .find((artifact) => artifact.matrixId === publication.matrixId)?.canonicalMatrix
-    if (canonicalBytes === undefined) return { state: 'unavailable' }
-    const historicalMatrix = {
-      matrixId: publication.matrixId,
-      ...matrixBytesReference(canonicalBytes),
-      canonicalBytes,
-      revocationSource: publication.revocationSource,
+    // T19: the artifact the evidence names may live outside the shipped bundle (the
+    // generation-local overlay minted at materialize). The compat step already carried
+    // the exact bytes it resolved — trust only a fact whose matrixId matches the sealed
+    // evidence; otherwise derive the row from the shipped bundle as before.
+    const admitted = compatibility.historicalMatrix
+    let historicalMatrix: CompatibilityEvaluationHistoricalMatrixV1
+    if (admitted !== undefined && admitted.matrixId === evidence.matrixArtifact.matrixId) {
+      historicalMatrix = admitted
+    } else {
+      const canonicalBytes = publication.bundle.artifacts
+        .find((artifact) => artifact.matrixId === evidence.matrixArtifact.matrixId)?.canonicalMatrix
+      if (canonicalBytes === undefined) {
+        probeBranch('historical-matrix', {
+          admittedMatrixId: admitted?.matrixId, evidenceMatrixId: evidence.matrixArtifact.matrixId,
+        })
+        return { state: 'unavailable' }
+      }
+      historicalMatrix = {
+        matrixId: evidence.matrixArtifact.matrixId,
+        ...matrixBytesReference(canonicalBytes),
+        canonicalBytes,
+        revocationSource: publication.revocationSource,
+      }
     }
 
     // ADR-0296: the closure baseline is observed BEFORE the event is authored — a turn-end edge
@@ -131,9 +178,13 @@ export function createSessionPromptPersistencePort(
       try {
         sendState = await options.readSendState?.(context.matterRef)
       } catch {
+        probeBranch('send-state-read-2')
         return { state: 'unavailable' }
       }
-      if (!isIdleFirstSend(sendState)) return notIdle(sendState)
+      if (!isIdleFirstSend(sendState)) {
+        probeBranch('send-not-idle-2', sendSummary(sendState))
+        return notIdle(sendState)
+      }
     }
 
     // The domain kernel authors the event payload; anything it refuses stays unwritten.
@@ -180,7 +231,11 @@ export function createSessionPromptPersistencePort(
           reason: evidence.reason,
         },
       })
-    } catch {
+    } catch (error) {
+      probeBranch('domain-refusal', {
+        code: error instanceof Error && 'code' in error ? (error as { code?: unknown }).code : undefined,
+        error: error instanceof Error ? error.message : String(error),
+      })
       return { state: 'unavailable' }
     }
 
@@ -192,7 +247,10 @@ export function createSessionPromptPersistencePort(
       occurredAt: event.occurredAt,
       payloadBytes: event.payloadBytes.slice(),
     }))
-    if (events.length === 0) return { state: 'unavailable' }
+    if (events.length === 0) {
+      probeBranch('events-empty')
+      return { state: 'unavailable' }
+    }
 
     let result
     try {
@@ -204,6 +262,7 @@ export function createSessionPromptPersistencePort(
         evidence: { evidence, historicalMatrix },
       })
     } catch (error) {
+      probeBranch('append-throw', { error: error instanceof Error ? error.message : String(error) })
       return storeUnavailable(options.attempts, error)
     }
 
@@ -221,6 +280,7 @@ export function createSessionPromptPersistencePort(
         // commit-unknown, version/idempotency conflicts, duplicate ids, blocked storage and
         // invalid requests all fail closed: nothing may proceed to dispatch without a proven
         // commit.
+        probeBranch('append-result', { kind: result.kind })
         return result.kind === 'blocked' ? storeUnavailable(options.attempts) : { state: 'unavailable' }
     }
   }
