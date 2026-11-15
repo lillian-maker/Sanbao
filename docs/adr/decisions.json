@@ -17994,6 +17994,690 @@
       ]
     },
     {
+      "id": "ADR-0476",
+      "title": "ADR-0476 · Office 成果预览：复用组合内 officeToPdf 服务",
+      "status": "accepted（2026-11-14）",
+      "date": "2026-11-14",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "Office 成果预览复用组合内 dsh-office-to-pdf 服务：新增 bridge 端点 officeToPdf/render（read，120s 预算），host 经 resolveFileScope 调 render('foreground')，Uint8Array 重排为 base64 应答；artifact-preview office 分支产出 {kind:'pdf'} 载荷。",
+          "constraints": [
+            "版本校验与其他 kind 同一契约",
+            "missingFonts 只来自引擎实测报告",
+            "服务缺席具名失败不伪造预览"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "不自建转换：不在 Electron main 引 libreoffice-kit、不新增 cordis 插件；agent 侧 dsh-skill-office 因缺 DSH_PRIMARY_RUNTIME packaged 前置暂缓，插件载体另立迭代裁决。",
+          "constraints": [
+            "seed 依赖不等于 app 依赖",
+            "未验证前置不启用上游 gated 能力"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0477",
+      "title": "ADR-0477 · 插件市场：registry 驱动的三层卡片与目录代理读",
+      "status": "accepted（2026-11-14）",
+      "date": "2026-11-14",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "插件市场以 assets/plugin-market/plugin-market-registry.json 为唯一策展事实源，emitter 生成只读 TS 投影，plugin-market-registry 门禁守 schema/pin/枚举/spec allowlist/生成物一致/卡片非硬编码。",
+          "constraints": [
+            "harnessPeerVersion 钉 0.2.0-rc.2",
+            "官方条目必须 github:deepseek-ai/deepseek-harness#path: spec"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "三层卡片 UI 全部由 registry 投影驱动；安装仅展开权限披露并明示待接线，不伪造安装态。",
+          "constraints": [
+            "不得向 cordis.local.patch.yml 写入充当安装",
+            "预装层明示安装目标≠已装载"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "目录发现走 /.sage/extensions/catalog 代理读（local-system 准入族），main 校验 CDN shape 并输出有界 peer 预注切片；远端失败具名 unavailable。",
+          "constraints": [
+            "目录只做发现与预审非可信安装源",
+            "limit≤50、q≤200 字符"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "engines.dsh peer 判定集中在 src/main/dsh-peer-compat.ts（node-semver prerelease-tuple 语义），registry 声明由 vitest 跨检对齐。",
+          "constraints": [
+            "评估器单家实现",
+            "^0.1.x 在 0.2.x peer 下必判 incompatible"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "运行时在位证据走只读 bridge extensions/plugin-inventory（listPlugins 裁剪行）折叠进 /.sage/extensions 的独立 runtime 字段，与声明层分离且 provider 缺席时具名 unavailable。",
+          "constraints": [
+            "installBundle/setPluginEnabled 等写面方法不过桥",
+            "runtime 字段不构成安装能力或已装声称"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0478",
+      "title": "ADR-0478 · 沉睡 dsh-* 能力激活：jobs 只读桥、schedule 挂载、mcp-client 本地 patch 持久化",
+      "status": "accepted（2026-11-14）",
+      "date": "2026-11-14",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "jobs 只读桥：session/jobs + session/job-read 两个 bridge 端点只做读、owner 围栏与 JobRegistry 一致、offset 不推进消费游标；/.sage/session/job-read 进 projection-read 准入族（新增 session.job.read op），任务列表挂会话 rail tab。",
+          "constraints": [
+            "无 start/kill/remove 写面",
+            "列表骑 state 投影"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "schedule 经 overlay 只挂 time-context+schedule 不挂 ui-schedule；bridge catalog/history 读与 create/delete 写，selector 六选一校验，sessionId 由 admitted matter 绑定裁决，delete 须先 catalog 列举，service 原生码透传；UI 为 Automation 页 schedule-panel。",
+          "constraints": [
+            "ui-schedule webserver 禁用",
+            "schedule-not-listed 挡伪造删除"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "mcp-client 持久化=向 cordis.local.patch.yml 写 mcp-client-<serverName> 插件行，下次启动挂载；mcp/tools 读 ctx.tools 折叠 saved/mounted/saved-no-tools；/.sage/extensions/mcp 走 local-system 准入；mcp-form 真保存/删除，SSE 按名拒绝。",
+          "constraints": [
+            "无 HMR 中途挂载",
+            "不制造独立 MCP grant"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "capabilityWiring 集中 main-session-satellites.ts，index.ts 只 spread，行数门禁不放宽。",
+          "constraints": [
+            "Wave 142/146 行数硬门"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0479",
+      "title": "ADR-0479 · 插件安装面与物化世代封印的结构性冲突",
+      "status": "accepted（2026-11-14）",
+      "date": "2026-11-14",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "官方安装面 = dsh plugin-manager 的 @Remote installBundle/waitForInstall/cancelInstall/removeBundle/setPluginEnabled；Sage 只经 extensions/plugin-inventory 过 listPlugins 裁剪行，安装面留 host 侧是设计。",
+          "constraints": [
+            "bridge 不放安装写面",
+            "inventory 行是证据不是状态写入"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "installBundle 成功路径在 receipt 封印的物化世代内改写 package.json/pnpm-lock.yaml/node_modules 并 reload；readActiveProfile checksum 与 runtime artifact attestation 会拒绝该漂移——运行时安装装好即作废。",
+          "constraints": [
+            "实测 package.json 改动即 checksum 拒绝",
+            "失败路径 restoreFiles 回滚不受影响"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "第三方包真实安装必须走世代事务：staging 安装→materialize→attestation→ADR-0326 重发，是构建侧/升级侧动作非 renderer 运行时动作；incompatible-version 等 ManagementFailure 具名错误在该管线透出；github: spec 经 checkGithubConnection 原生支持。",
+          "constraints": [
+            "世代事务未实现前无真实安装",
+            "peer 拒绝须具名透出"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "市场卡片保持诚实降级：安装动作未接线 + 具名封印原因；点击只透权限说明与安装 spec 原文；cordis.local.patch.yml 声明层写入不算包装；seed 依赖改动不算装通。",
+          "constraints": [
+            "不伪造成功",
+            "spec 逐字透出 github:nx9161/seller-protocol 与 github:deepseek-ai/deepseek-harness#path:/packages/experimental/translator"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0480",
+      "title": "ADR-0480 · T7 SessionView 交互补差",
+      "status": "accepted（2026-11-14）",
+      "date": "2026-11-14",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "reasoning 与 answer 分路透传：followLive 增可选 onReasoning(text,blockIndex)，SSE 分 {text} 与 {reasoning,block} 两键，index 去重与 turn 复位两路共用；live reasoning 永不进 durable fold，回合结束即清空，UI 以逐 block 折叠「思考过程」呈现。",
+          "constraints": [
+            "presentation-only",
+            "畸形帧跳过不猜",
+            "可选参数向后兼容"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "用户消息版本切换是投影式视图：viewPos 0=原文、k=账本第 k 版，‹/› 导航 + n/N 徽标两端禁用，保存不自动跳版；重发/核对仍只作用于账本 activeVersion，不加分支与新重发语义。",
+          "constraints": [
+            "视图位置不产生效果",
+            "原消息保持不变"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "markdown 语法高亮走 highlight.js core + markdown.tsx 内本地 rehype 插件：22 个主流语法按需注册、__emitter 挂 HastEmitter 产 hast 元素树、detect 关，未注册语言/坏语法降级为纯代码；a/table/pre 覆写与复制按钮原样保留，token 颜色只消费 --sage-* 语义变量；build-renderer 将产物字面量 <!-- 改写为运行等价的 \\x3c!--；KaTeX/Mermaid 继续延期。",
+          "constraints": [
+            "无语言 fence 不虚构语言",
+            "markdown.tsx 仍是唯一渲染家",
+            "内联 bundle 不引入字面量 <!--"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "附件缩略图是 main 持有字节的 admitted read：GET /.sage/attachments/thumbnail 入 local-system 家族，store 复核封印 sha256、魔数判图、2MiB 上限、具名拒绝；DTO 只带 base64+mime，机器路径不出 main；renderer 分 read/refused/unavailable/unknown 四端，not-image 不渲预览。",
+          "constraints": [
+            "路径不过投影",
+            "MIME 由 main 魔数判定",
+            "只放行封印版本"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0481",
+      "title": "ADR-0481 · T9 事件驱动域层 MVP",
+      "status": "accepted（2026-11-14）",
+      "date": "2026-11-14",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "域层住 Electron main：src/main/domain/{types,ticket-store,engine,watch-source} + main-domain-wiring 装配；Ticket 台账 domain/tickets.v1 复用 sealed-ledger 纪律（0600、原子 rename、schemaVersion、processedKeys 幂等环、cap 500/2000）。",
+          "constraints": [
+            "不开 cordis 插件",
+            "不建平行调度器"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "两个 Source 同一 Trigger 入口：automation timer（幂等键 automation:<runId>，Thread=definitionId）与 fs-watch（watch-sources.json 声明，fs.watch 非递归；read position 封在 watch-state.v1 的 relpath→mtime:size 快照，首 arm 基线化，事件身份 relpath#version，重启不重放）。",
+          "constraints": [
+            "Source 自持读位",
+            "幂等键=sourceId+externalEventId"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "Eval 仅规则 gate + 显式 Policy 版本 sage.domain.policy.v1：automation 只认 skipped/executor-not-wired 边界 firing 且需 playbookRef，fs-watch 需 instruction 非空；LLM assessment 留接口不实现。",
+          "constraints": [
+            "每个判定写 matchedRules",
+            "Eval 不调度延迟"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "Executor 绑定随 Mandate：DomainScope 内嵌 DomainExecutorBinding{matterRef,workspaceRoot,expertRef}；automation 经 definition.executor、watch 经规则行；matterRef 缺省派生 domain:<kind>:<id>；缺 workspaceRoot/expertRef 具名 executor-unbound；confirm 后走 sessionChannel.send + agentPreset。",
+          "constraints": [
+            "绑定缺失不猜",
+            "Ticket 状态不跟 Session"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "Panel=NotificationCenter 待办卡（record.action 只由 main 铸造、路由解析器不接受）+ Automation 页 Ticket 列表/详情；/.sage/domain POST 入 local-system 家族（createDomainWriteRunner→admitLocalSystemWrite→engine.decide），读半边骑 /.sage/state 的 domain 槽。",
+          "constraints": [
+            "闭合 decide 语法",
+            "main-only action 字段"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0482",
+      "title": "ADR-0482 · 预装插件走构建期世代输入（批次 A）",
+      "status": "accepted（2026-11-15）",
+      "date": "2026-11-15",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "预装 = 构建期世代输入：插件包进 seed/package.json 依赖 + shell.cordis.patch.yml insert 行挂载；不碰运行时 installBundle。",
+          "constraints": [
+            "依赖与挂载同封进 receipt/attestation",
+            "pnpm allowBuilds 禁 git 依赖构建脚本——所选插件须零构建"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "dsh-plugin-seller-protocol 点亮：github:nx9161/seller-protocol 直装 + OV 行 {id,name: dsh-plugin-seller-protocol}；探针证实 enabled+active。",
+          "constraints": [
+            "inject systemPrompt 由 web-app bundle 层提供"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "@deepseek-ai/dsh-experimental-translator 具名阻塞：github spec 因 workspace:* deps 不可仓外解析且 main 指向未提交的构建产物；npm 全版本 peers 钉 ≥0.2.1 train 与 pin 0.2.0-rc.2 incompatible；registry 如实标 incompatible，点亮前置 = ADR-0006 pin 升级。",
+          "constraints": [
+            "不豁免强装",
+            "不伪造已装"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "registry name 对齐 Loader moduleName（seller-protocol → dsh-plugin-seller-protocol）；@deepseek-ai/ 前缀被 product-boundary 门禁禁入 product 生成物，translator 记去 scope 名 dsh-experimental-translator；enabled 预装条目的安装按钮改 disabled 已装载。",
+          "constraints": [
+            "卡片不得提供无行为 affordance",
+            "@deepseek-ai/ token 不得进 src/product"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "seed 依赖/组件集变化触发 ADR-0326 重发：v1 基座 → 旧 fixture 等价证明 → inventory-probe 重观测 → --refresh --fixture --write → spec 重锚。",
+          "constraints": [
+            "四步缺一不可",
+            "常量从新发布物读出，不猜值"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0483",
+      "title": "ADR-0483 · 批次 C 体验激活（T10 / T11 / T12）",
+      "status": "accepted（2026-11-15）",
+      "date": "2026-11-15",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "preset 级能力（str-replace-editor、skill-office、workspace-dependencies、hooks-claude-code、hooks-codex）在 shell.cordis.patch.yml 以 insert 行宿主面挂载；分层注册表让所有 preset scope 继承，不复制 vendored preset plugins 子表。",
+          "constraints": [
+            "不整行覆盖 preset-standard 声明",
+            "不造 Sage 专属 preset"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "前置条件不足的行用 !!js 门控 disabled：workspace-dependencies 门控 DSH_PRIMARY_RUNTIME/BUNDLED payload 环境，hooks 门控用户机钩子配置文件存在性；skill-office 以 cli:false 挂载，与 officeToPdf 不冗余。",
+          "constraints": [
+            "不发明 .claude/.codex 配置",
+            "payload 不存在时声明-惰性而非失败"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "session/title 事件折叠进 readout sessionTitle，渲染优先级 durable 标题 > matter goal；provider 失败时 dsh-session-title fallback 仍写事件。",
+          "constraints": [
+            "标题来自日志事实不合成",
+            "用户改名 pin 生效"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "web_fetch 结果按其自身 meta 重声明为 typed link 并保留截断正文；rehypeCitations 在每个顶层块后插 cite-strip 做对段落引用。",
+          "constraints": [
+            "链接事实取工具 meta 不从正文重解析",
+            "外链仍走 onOpenExternal 受控路径"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "commands/catalog + commands/execute + goals/get 三桥端点入 BRIDGE_ENDPOINTS；/ 前缀 send 改道 commands/execute，command/done 折叠为 lastCommand 展示；deliverables/workflow-run/agent-preset 编辑器具名跳过。",
+          "constraints": [
+            "未知命令具名拒绝绝不落模型",
+            "goal 写面留在 /goal 命令单写权威"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0484",
+      "title": "ADR-0484 · 运行时基座前进到 0.2.1-rc.5（第六次跨代重发）",
+      "status": "accepted（2026-11-15）",
+      "date": "2026-11-15",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "46 个 npm 直接依赖统一钉 0.2.1-rc.5，cordis 4.0.5/include 1.0.10/group 1.0.5 随行；vendor 参照检出到 dsh-v0.2.1-rc.5，pin 与行为分离。",
+          "constraints": [
+            "single train",
+            "pin 改动与行为变更分开"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "删除 Sage 侧 time-context/schedule OV insert 行；schedule 权属归还 bundle host/preset/client 三层；dsh-schedule 与 dsh-time-context 保留为 seed 依赖。",
+          "constraints": [
+            "不复制上游权属划分",
+            "OV 行仍需包在图内"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "translator 以 seed 依赖 + OV 挂载点亮；registry peerOk 翻 ok 且全部行按 shipped engines.dsh 语义重算；evaluator 与 node-semver 对齐。",
+          "constraints": [
+            "engines.dsh 优先",
+            "includePrerelease true"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "dsh-subagent-in-process-driver 直接依赖删除；dsh-hooks-claude-code/codex 提为 seed 直接依赖；harness-dev-context 显式 disable。",
+          "constraints": [
+            "不留永驻 pending entry",
+            "不发明 webApp 替身"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "emitter STANDARD_PATCH 从 dsh-web-app@0.2.1-rc.5 实体包重导入，常量更名 _021。",
+          "constraints": [
+            "canonical 以实体包为准"
+          ]
+        },
+        {
+          "id": "D6",
+          "text": "按 ADR-0326 程序执行第六次跨代重发并同步 spec 重锚。",
+          "constraints": [
+            "旧 fixture 干跑三件 byte-identical",
+            "spec 常量按加载器现值"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0485",
+      "title": "ADR-0485 · 域层 schedule 桥 / webhook Source / 崩溃缝隙 reconcile",
+      "status": "accepted（2026-11-15）",
+      "date": "2026-11-15",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "Executor 绑定事实按 Source 分层：automation/watch 内联自持，schedule 用 schedule-bindings.json 映射表，webhook 用 webhook-sources.json 声明。",
+          "constraints": [
+            "上游 ScheduleTask pin 只读不可扩展",
+            "不引入第二份 automation/schedule 事实源"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "schedule→Trigger 桥为 60s 有界轮询 schedule/catalog，以 lastDeliveryAt 变化为交付事件，schedule-state.v1 sealed 自持 position，首见基线不回放。",
+          "constraints": [
+            "上游无 delivery 事件面",
+            "幂等靠 processedKeys 不靠间隔",
+            "未绑定 task 保持原 Session 回投"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "webhook Source 为 Electron main 自建 HTTP ingress：127.0.0.1、opt-in（无声明无监听）、HMAC-SHA256 验签、body≤1MiB、GitHub delivery GUID 幂等。",
+          "constraints": [
+            "不挂 dsh-webhook-github（webServer disabled + rule 直建 Session 绕过 confirm）",
+            "公网可达需用户自建 tunnel"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "automation 崩溃缝隙用 24h 有界 boot reconcile：启动重发窗口内 run 行，processedKeys 去重；更早 firing 不补造。",
+          "constraints": [
+            "run 行是 durable firing fact",
+            "reconcile 不改 tick 语义"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "DomainScope 增 schedule/webhook 两 kind，全链路（types/ticket-store/engine/contracts/desktop parser/panel）同步扩展。",
+          "constraints": [
+            "渲染端 parser 闭集——漏改会让 domain 槽位整体 unavailable"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0486",
+      "title": "ADR-0486 · 世代级插件安装管线——插件安装建模为新世代输入事务",
+      "status": "accepted（2026-11-15）",
+      "date": "2026-11-15",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "安装端点是 admitted app-service 路由 /.sage/extensions/install（GET 状态读 + POST 安装写），无 host bridge 写端点——Host 是被封印运行时，物化是主进程职责。",
+          "constraints": [
+            "provider 缺席具名 plugin-install-unavailable，不猜空"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "两份持久输入：plugin-installs.json 账本（schema sage.plugin-installs.v1）+ cordis.local.patch.yml 挂载行；均在世代外不被封印，且在事务运行前提交。",
+          "constraints": [
+            "ledger 先行，中断的安装仍读作意图",
+            "损坏 ledger 具名 unreadable，不读作空集"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "materializeProfile 增加 applyInputs 输入缝（组合完成与 owned-file 快照之间）：deps 合并 + pnpm 解析 + 已解析 manifest 的 peer 门控（engines.dsh 优先、includePrerelease、dsh* peer 全判、workspace: 豁免）；缝内字节与其余 owned 文件同等封印。",
+          "constraints": [
+            "同名不同 spec 依赖冲突具名 plugin-dep-conflict",
+            "peer 判定对 resolved manifest 而非卡片声明"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "每次物化依赖集 = seed deps + 整个 ledger 全量重放；scripts/materialize.mjs 重放同一 ledger，CLI 重物化不丢已装插件；任一时刻最多一个世代事务，第二请求具名 plugin-install-busy。",
+          "constraints": [
+            "packaged 根具名 plugin-install-packaged-unsupported"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "事务失败删挂载行 + 回 ledger，active 指针不动，code 为管线各段自己的具名 code；成功 job 携带 generation/artifactSetDigest/pairDrift，卡片显示将于重载后生效——当前运行世代永不宣称立即可用。",
+          "constraints": [
+            "pairDrift 是信号不是阻塞；修复走 ADR-0326 重发"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0487",
+      "title": "ADR-0487 · schedule 提醒的 Executor 声明入口——create 带 executorRef + 默认专家兜底",
+      "status": "accepted（2026-11-15）",
+      "date": "2026-11-15",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "schedule create 请求可携带 executorRef（'default' 或 preset id），缺席=纯回投提醒；executorRef 不进上游 create payload。",
+          "constraints": [
+            "上游 ScheduleTask 无绑定键（0.2.1-rc.5 复核）",
+            "ADR-0008 pin 只读不改"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "create 先验证后落上游：ref 形状→观测 roster（executor-ref-unknown/executor-preset-broken）→matter 默认工作区→绑定文档可读，任一失败具名拒绝且提醒不存在。",
+          "constraints": [
+            "roster 未观测则放行、裁决胜在 dispatch",
+            "绝不落半绑定"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "create 成功后原子提交绑定行（upsert schedule-bindings.json）+ 读位播种（schedule-state.v1 播 '' 空基线），写失败补偿删除上游提醒；delete 联动清行。",
+          "constraints": [
+            "新建提醒无历史、首次投递必须触发",
+            "播种不覆盖已存位置"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "绑定在从未投递时被首观测记 '' 空基线——修正「首观测即历史基线」会把首轮投递误吃的缝。",
+          "constraints": [
+            "读位语义不变：已投递过的首观测仍是历史基线"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "dispatch 兜底在 wiring port：expertRef 非空按 roster 校验，空取 defaultPresetId，roster 缺席 executor-preset-unavailable；全部具名 failed，永不伪造 executor-unbound。",
+          "constraints": [
+            "默认兜底只认 runtime-effective roster，不认设计态 registry",
+            "sessionChannel.send 契约不变"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0488",
+      "title": "ADR-0488 · T8 电商插件经世代管线实装",
+      "status": "accepted（2026-11-15）",
+      "date": "2026-11-15",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "两个电商插件经 /.sage/extensions/install POST 实装：staging→materialize→attestation→active 端到端成立，世代 c31aa7cb 双插件 enabled+fiberPhase:active，无具名拒绝。",
+          "constraints": [
+            "按卡片 installWriter 同构载荷",
+            "串行提交避开 plugin-install-busy"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "registry 只记仓内可证事实：peerRange 按已解析 manifest 更正（nexscope >=0.2.0-rc.2 <0.3.0；browser-skill ^0.1.5-rc.3 || ^0.2.0-rc.1），设备安装态不写 registry（真相在 plugin-installs.json）。",
+          "constraints": [
+            "卡片声明值以 resolved manifest 为准",
+            "registry 不记 per-root 状态"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "模型可见性按注册语义分层：8×nexscope_* 在请求 header 工具面；bsk_* 六工具 lazyTools 设计、经 browser-skill skill 调用后武装，初始 schema 缺席非缺陷。",
+          "constraints": [
+            "工具面证据以 session request/header 与 skill 目录为准"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "业务试跑停在具名凭据缺口：MISSING_CREDENTIAL（DEEPSEEK_API_KEY）、nexscope OAuth grant 缺席、bsk spawn ENOENT；不伪造调用成功。",
+          "constraints": [
+            "凭据缺口如实报告",
+            "复跑条件=任一缺口先补"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0489",
+      "title": "ADR-0489 · T18 schedule 管理写接入 protected-effect 权威链",
+      "status": "accepted（2026-11-15）",
+      "date": "2026-11-15",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "schedule.create/schedule.delete 复用已发布的 session.queue actionScope：提醒=定时触发的队列项，出站语义与 queue 权限声明一致；新发 session.schedule scope 因存量修订无法声明被否。",
+          "constraints": [
+            "decideRunRevision 只为 send scope 或 failed-retry 重入修订",
+            "requirement 发布面保持 4 条 scope 不变"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "ACTION_AUTHORITY_TABLE 增加两条 role:owner/session.queue/external-write/requiresDecision:false 条目；trial policy 模板补两条 grant（63 表内非读 + 2 表外 + 19 读 = 84）。",
+          "constraints": [
+            "authority/grant reconciliation 门禁保持零差集"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "dispatch port 新增 scheduleCreate/scheduleDelete 端口并 owning attempt 闭合：created/deleted/确定 refused 经 recordControlClosed 同步闭合；session-bindings-unreadable 计确定拒绝；其余 post-call unavailable 保持 outcome-unknown、attempt 开着、绝不重放。",
+          "constraints": [
+            "端口缺席 fail closed not-dispatched",
+            "不确定写不拍扁为 refused、不重试"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "回执经 admission detail 回传：新增 schedule-created/schedule-deleted detail kind + isSessionCoreDispatchDetail 形状校验；scheduleWrite 路由 1:1 映射 admission.detail，不再调 provider。",
+          "constraints": [
+            "detail 异形降级 refused",
+            "单执行点= dispatch 缝合（ADR-0317 D4 同合同）"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "v3 发布代：registry 9 operationId（adapter:sage.schedule-store）、requirement 能力面按 declared==derived 重算（4 个 target semantic digest 全换代）、matrix 4 规则重发、reobs fixture 同步，发布脚本自检 round-trip。",
+          "constraints": [
+            "scope 本体除能力面外零变化",
+            "9 操作干跑 + 矩阵配对自检通过"
+          ]
+        },
+        {
+          "id": "D6",
+          "text": "session.send mode:'steer' 明确不做：persist 步显式拒绝非 queue 模式属更大的独立语义设计，本任务只登记边界。",
+          "constraints": [
+            "不借本任务放行 steer"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0490",
+      "title": "ADR-0490 · T19 世代级兼容矩阵 overlay",
+      "status": "accepted（2026-11-15）",
+      "date": "2026-11-15",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "世代级 overlay 制品 mint 在 materialize 阶段内 attestation 验证之后、收据封印之前落盘为 compatibility-matrix-overlay.json，成为收据行；sha 由 materialize 自算且 reserved/unsafe/owned/缺席行一律拒绝。",
+          "constraints": [
+            "端口返回的是收据行而非信任 sha",
+            "mint 抛错即整次世代回滚",
+            "制品=恰好一个 sage.compatibility-matrix.v2 制品的 v2 包"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "runtime descriptor 由 mint 从 staged bytes 预测式重算（与 provider 同一 computeDescriptorBody），registry 默认经 boot 序层扫描预测；不可静态证明的输入一律 skipped，绝不猜一对。",
+          "constraints": [
+            "PMAP 行/presets manifest/能力快照/overlay/local patch/artifactSetDigest/harnessVersion/defaultPresetId 全部重算",
+            "selectedDefault ?? config.default 逐字段 last-write-wins",
+            "skip 代答：preset-registry-unmounted、preset-default-unpredictable、descriptor-uncomputable、publication-unavailable"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "本地制品继承随仓 issuer identity/version 与有效窗口；issuer.digest 绑定 generation+runtimeDescriptorDigest，providerProvenanceDigest 绑定 generation+matrixId，跨世代重放无意义且被收据封印先行拒绝。",
+          "constraints": [
+            "outcome 恒 equivalent——本地制品不表达 requires-new-revision",
+            "reasonCode 恒 generation-materialized-pair"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "准入仅在 shipped 解析回答 matrix-pair-not-found 后调 generationMatrixOverlay(observation)；loader 凭证据 receiptDigest 验收据、凭收据行验文件，之后经共享撤销源构造 provider；旧世代无行即 shipped-only，封印坏具名 generation-matrix-overlay-invalid。",
+          "constraints": [
+            "overlay 永不改写 shipped 的任何回答",
+            "撤销对本地制品照常生效",
+            "manifest sha/文件 sha 双重复核，fail closed"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "每条已发布 pair 均能被 shipped 解析时 mint 返回 covered-by-shipped：洁净根零本地修订、零新增文件、行为与出货前一致。",
+          "constraints": [
+            "覆盖判定=逐条 requirement semantic × 预测描述符对 shipped artifacts 的 pair 查找"
+          ]
+        },
+        {
+          "id": "D6",
+          "text": "persist 记 admitted artifact 本体：compat fact 携带 historicalMatrix，仅在 matrixId 与 evidence 所指制品一致时采信，否则回落 shipped bundle 行查找；evidence store 按落盘 bytes 严格回放。",
+          "constraints": [
+            "不再只凭 matrixId 重建历史",
+            "不符事实不静默替换 admitted bytes"
+          ]
+        }
+      ]
+    },
+    {
       "id": "ADR-0491",
       "title": "ADR-0491 · 产品壳与桌面端 UI/UX 改良",
       "status": "accepted（2026-11-15）",
