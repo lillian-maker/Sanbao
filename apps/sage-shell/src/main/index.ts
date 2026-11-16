@@ -450,7 +450,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     },
   }
 
-  const playbookWiring = createPlaybookWiring(paths)
+  const playbookWiring = createPlaybookWiring(paths, { send: (req) => sessionChannel.send(req), resolveWorkspaceRoot: () => (selectedMatterRef() !== undefined ? trustedDefaultWorkspaceRoot(selectedMatterRef()!) : undefined) ?? (lastWorkspaceFold?.state === 'read' ? lastWorkspaceFold.entries[0]?.path : undefined) })
 
   const settings = createSettings({
     file: join(paths.root, 'preferences', 'settings.v1'),

@@ -324,6 +324,52 @@ function readFlowRuns(root: string): readonly MatterFlowRunRecord[] {
   }
 }
 
+interface StoredPlaybookRunStep {
+  readonly ordinal: number
+  readonly expertRef: string | null
+  readonly status: string
+  readonly endedAt: string | null
+  readonly dependsOn?: readonly number[]
+}
+
+interface StoredPlaybookRun {
+  readonly runRef: string
+  readonly startedAt: string
+  readonly steps: readonly StoredPlaybookRunStep[]
+}
+
+function readPlaybookRuns(root: string): readonly StoredPlaybookRun[] {
+  const filePath = join(root, 'playbooks', 'runs.json')
+  if (!existsSync(filePath)) return []
+  try {
+    const parsed: unknown = JSON.parse(readFileSync(filePath, 'utf8'))
+    if (!Array.isArray(parsed)) return []
+    const out: StoredPlaybookRun[] = []
+    for (const item of parsed) {
+      if (!isRecord(item) || typeof item.runRef !== 'string' || typeof item.startedAt !== 'string') continue
+      if (!Array.isArray(item.steps)) continue
+      const steps: StoredPlaybookRunStep[] = []
+      for (const st of item.steps) {
+        if (!isRecord(st) || typeof st.ordinal !== 'number' || typeof st.status !== 'string') continue
+        const dependsOn = Array.isArray(st.dependsOn) && st.dependsOn.every((d) => typeof d === 'number' && Number.isSafeInteger(d) && d >= 1)
+          ? (st.dependsOn as number[])
+          : undefined
+        steps.push({
+          ordinal: st.ordinal,
+          expertRef: typeof st.expertRef === 'string' ? st.expertRef : null,
+          status: st.status,
+          endedAt: typeof st.endedAt === 'string' ? st.endedAt : null,
+          ...(dependsOn === undefined ? {} : { dependsOn }),
+        })
+      }
+      out.push({ runRef: item.runRef, startedAt: item.startedAt, steps })
+    }
+    return out
+  } catch {
+    return []
+  }
+}
+
 /** The handoff contract reads "AGT-015(…) -> AGT-019(…) -> AGT-044(…)"; consecutive ids
  *  become directed handoff edges. Anything unparseable contributes nothing. */
 function handoffPairs(contract: string): readonly (readonly [string, string])[] {
@@ -431,6 +477,59 @@ export function readKnowledgeGraphProjection(root: string): KnowledgeGraphProjec
     collaborationEdges.push({
       fromId: `expert:${fromId}`, toId: `expert:${toId}`, kind: 'handoff',
       count: value.count, lastSeenAt: value.lastSeenAt, sources: ['flow-run'],
+    })
+  }
+
+  // ADR-0493 D4: runtime execution edges are computed only from steps that actually succeeded,
+  // and keep distinct edge kinds ('executed-collaborates' / 'executed-handoff') so unrun or
+  // declared steps never masquerade as runtime collaboration.
+  const execCollabs = new Map<string, { count: number, lastSeenAt: string }>()
+  const execHandoffs = new Map<string, { count: number, lastSeenAt: string }>()
+  const bumpExec = (map: Map<string, { count: number, lastSeenAt: string }>, from: string, to: string, at: string) => {
+    const key = `${from}|${to}`
+    const existing = map.get(key)
+    if (existing === undefined) map.set(key, { count: 1, lastSeenAt: at })
+    else {
+      existing.count += 1
+      if (at > existing.lastSeenAt) existing.lastSeenAt = at
+    }
+  }
+  for (const run of readPlaybookRuns(root)) {
+    if (!inWindow(run.startedAt)) continue
+    const byOrdinal = new Map(run.steps.map((st) => [st.ordinal, st]))
+    const succeededSteps = [...run.steps]
+      .filter((st) => st.status === 'succeeded' && st.expertRef !== null && expertNodes.some((n) => n.expertId === st.expertRef))
+      .sort((a, b) => a.ordinal - b.ordinal)
+    const uniqueExperts = [...new Set(succeededSteps.map((st) => st.expertRef!))]
+    for (let i = 0; i < uniqueExperts.length; i += 1) {
+      for (let j = i + 1; j < uniqueExperts.length; j += 1) {
+        bumpExec(execCollabs, uniqueExperts[i]!, uniqueExperts[j]!, run.startedAt)
+        bumpExec(execCollabs, uniqueExperts[j]!, uniqueExperts[i]!, run.startedAt)
+      }
+    }
+    for (const curr of succeededSteps) {
+      const depOrdinals = curr.dependsOn !== undefined ? curr.dependsOn : (curr.ordinal > 1 ? [curr.ordinal - 1] : [])
+      for (const depOrd of depOrdinals) {
+        const prev = byOrdinal.get(depOrd)
+        if (prev !== undefined && prev.status === 'succeeded' && prev.expertRef !== null
+          && expertNodes.some((n) => n.expertId === prev.expertRef) && prev.expertRef !== curr.expertRef) {
+          bumpExec(execHandoffs, prev.expertRef, curr.expertRef!, curr.endedAt ?? run.startedAt)
+        }
+      }
+    }
+  }
+  for (const [key, value] of execCollabs) {
+    const [fromId, toId] = key.split('|') as [string, string]
+    collaborationEdges.push({
+      fromId: `expert:${fromId}`, toId: `expert:${toId}`, kind: 'executed-collaborates',
+      count: value.count, lastSeenAt: value.lastSeenAt, sources: ['playbook-run'],
+    })
+  }
+  for (const [key, value] of execHandoffs) {
+    const [fromId, toId] = key.split('|') as [string, string]
+    collaborationEdges.push({
+      fromId: `expert:${fromId}`, toId: `expert:${toId}`, kind: 'executed-handoff',
+      count: value.count, lastSeenAt: value.lastSeenAt, sources: ['playbook-run'],
     })
   }
 

@@ -141,6 +141,80 @@ describe('graph store', () => {
     ])
   })
 
+  it('computes executed-collaborates and executed-handoff edges only from succeeded Playbook run steps (ADR-0493 P1)', () => {
+    const dir = root()
+    mkdirSync(join(dir, 'playbooks'), { recursive: true })
+    const now = new Date().toISOString()
+    writeFileSync(join(dir, 'playbooks', 'runs.json'), JSON.stringify([
+      {
+        runRef: 'run-unexecuted',
+        playbookRef: 'pb-1',
+        playbookName: '未执行编排',
+        stepCount: 2,
+        startedAt: now,
+        steps: [
+          { ordinal: 1, instruction: '步一', expertRef: 'AGT-001', status: 'unrun', outputRef: null, reason: null, startedAt: null, endedAt: null },
+          { ordinal: 2, instruction: '步二', expertRef: 'AGT-002', status: 'unrun', outputRef: null, reason: null, startedAt: null, endedAt: null },
+        ],
+      },
+      {
+        runRef: 'run-executed',
+        playbookRef: 'pb-2',
+        playbookName: '已执行编排',
+        stepCount: 2,
+        startedAt: now,
+        steps: [
+          { ordinal: 1, instruction: '步一', expertRef: 'AGT-015', status: 'succeeded', outputRef: 'ART-1', reason: null, startedAt: now, endedAt: now },
+          { ordinal: 2, instruction: '步二', expertRef: 'AGT-019', status: 'succeeded', outputRef: 'ART-2', reason: null, startedAt: now, endedAt: now },
+        ],
+      },
+    ]), 'utf8')
+    const projection = readKnowledgeGraphProjection(dir)
+    if ('state' in projection) throw new Error('unreachable')
+    // Unrun steps must produce zero edges; succeeded steps produce distinct executed-* kinds.
+    const execCollab = projection.collaborationEdges.filter((e) => e.kind === 'executed-collaborates')
+    expect(execCollab.map((e) => `${e.fromId}>${e.toId}`)).toEqual([
+      'expert:AGT-015>expert:AGT-019',
+      'expert:AGT-019>expert:AGT-015',
+    ])
+    expect(execCollab.every((e) => e.sources.includes('playbook-run'))).toBe(true)
+    const execHandoff = projection.collaborationEdges.filter((e) => e.kind === 'executed-handoff')
+    expect(execHandoff.map((e) => `${e.fromId}>${e.toId}`)).toEqual([
+      'expert:AGT-015>expert:AGT-019',
+    ])
+  })
+
+  it('projects DAG executed-handoff edges along dependsOn without fabricating handoffs between parallel steps (ADR-0493 P3)', () => {
+    const dir = root()
+    mkdirSync(join(dir, 'playbooks'), { recursive: true })
+    const now = new Date().toISOString()
+    writeFileSync(join(dir, 'playbooks', 'runs.json'), JSON.stringify([
+      {
+        runRef: 'run-dag-p3',
+        playbookRef: 'pb-dag',
+        playbookName: '并行汇聚编排',
+        stepCount: 3,
+        startedAt: now,
+        steps: [
+          { ordinal: 1, instruction: '并行步一', expertRef: 'AGT-015', dependsOn: [], status: 'succeeded', outputRef: 'out-1', reason: null, startedAt: now, endedAt: now },
+          { ordinal: 2, instruction: '并行步二', expertRef: 'AGT-019', dependsOn: [], status: 'succeeded', outputRef: 'out-2', reason: null, startedAt: now, endedAt: now },
+          { ordinal: 3, instruction: '汇聚步三', expertRef: 'AGT-044', dependsOn: [1, 2], status: 'succeeded', outputRef: 'out-3', reason: null, startedAt: now, endedAt: now },
+        ],
+      },
+    ]), 'utf8')
+    const projection = readKnowledgeGraphProjection(dir)
+    if ('state' in projection) throw new Error('unreachable')
+    const execHandoff = projection.collaborationEdges.filter((e) => e.kind === 'executed-handoff')
+    // Step 1 and Step 2 ran in parallel (dependsOn: []), so AGT-015 -> AGT-019 is NOT a handoff;
+    // Step 3 depends on [1, 2], so both AGT-015 -> AGT-044 and AGT-019 -> AGT-044 are handoffs.
+    expect(execHandoff.map((e) => `${e.fromId}>${e.toId}`)).toEqual([
+      'expert:AGT-015>expert:AGT-044',
+      'expert:AGT-019>expert:AGT-044',
+    ])
+    const execCollab = projection.collaborationEdges.filter((e) => e.kind === 'executed-collaborates')
+    expect(execCollab).toHaveLength(6)
+  })
+
   it('merges stored business edges into the projection unchanged', () => {
     const dir = root()
     const a = savedId(mutateGraphStore(dir, entityCreate({ title: 'Amazon.de' })))

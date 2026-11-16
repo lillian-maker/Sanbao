@@ -43,10 +43,10 @@ source: human+ai
 
 | 阶段 | 交付 | 验收 |
 | --- | --- | --- |
-| P1 读模型合同 | step 级状态字段 + 运行时协作边的投影合同；现有 Playbook/Run 数据的诚实投影（无执行事实则步骤状态如实为空/未执行） | 合同测试 + 编排页如实渲染既有数据 |
-| P2 顺序执行 | Playbook run 逐步骤执行，单专家或默认通道，步骤结果落库 | 一次真实 Playbook 运行产生完整步骤结果记录 |
-| P3 多专家并行 | 步骤依赖声明、并行调度、执行事实协作边进图谱投影 | 并行步骤的运行记录 + 图谱读模型含执行边 |
-| P4 画布重估 | 泳道 UI 设计 + `@xyflow/react` 准入重评 | 走依赖准入 ADR；读模型稳定为前置 |
+| P1 读模型合同（已完成，[实现 Note](../../implemented/architecture/2026-11-17-b6-orchestration-runtime-p1-read-model.md)） | step 级状态字段 + 运行时协作边的投影合同；现有 Playbook/Run 数据的诚实投影（无执行事实则步骤状态如实为空/未执行） | 合同测试 + 编排页如实渲染既有数据 |
+| P2 顺序执行（已完成，[实现 Note](../../implemented/architecture/2026-11-17-b6-orchestration-runtime-p2-sequential-execution.md)） | Playbook run 逐步骤执行，单专家或默认通道，步骤结果落库 | 一次真实 Playbook 运行产生完整步骤结果记录 |
+| P3 多专家并行（已完成，[实现 Note](../../implemented/architecture/2026-11-17-b6-orchestration-runtime-p3-parallel-dag.md)） | 步骤依赖声明、并行调度、执行事实协作边进图谱投影 | 并行步骤的运行记录 + 图谱读模型含执行边 |
+| P4 画布重估（已完成，[实现 Note](../../implemented/surface/2026-11-17-b6-orchestration-runtime-p4-swimlane-canvas.md)） | 泳道 UI 设计 + `@xyflow/react` 准入重评（否决第三方依赖，采用零依赖确定性 SVG 专家泳道画布） | 编排页真实渲染专家泳道与 DAG 拓扑 |
 
 ### 明确不做（本立项内）
 

@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { randomUUID } from 'node:crypto'
 import { writeAtomicJson0600, type WriteResult } from './atomic-json-store.js'
-import type { PlaybookOutcome, PlaybookRecord, PlaybookRunRecord, PlaybookStep } from '../appservice/contracts.js'
+import type { PlaybookOutcome, PlaybookRecord, PlaybookRunRecord, PlaybookRunStepRecord, PlaybookRunStepStatus, PlaybookStep } from '../appservice/contracts.js'
 
 /**
  * ADR-0441 / B6: the Playbook store (frames 22 and 59).
@@ -22,18 +22,32 @@ const MAX_INSTRUCTION = 4000
 const MAX_PLAYBOOKS = 256
 const MAX_RUNS = 512
 
+export type PlaybookStepExecutionResult =
+  | { readonly status: 'succeeded', readonly outputRef: string | null }
+  | { readonly status: 'failed', readonly reason: string }
+
 export interface PlaybookStoreDeps {
   readonly filePath?: string
   readonly runsFilePath?: string
   readonly now: () => string
   readonly nextId?: () => string
+  /** ADR-0493 P2: validates a step's expertRef before execution; failure records a failed step with reason. */
+  readonly validateExpertRef?: (expertRef: string) => { readonly ok: true } | { readonly ok: false, readonly reason: string }
+  /** ADR-0493 P2: executes one step sequentially via the bound expert or default channel. */
+  readonly executeStep?: (step: {
+    readonly runRef: string
+    readonly playbookRef: string
+    readonly ordinal: number
+    readonly instruction: string
+    readonly expertRef: string | null
+  }) => PlaybookStepExecutionResult | Promise<PlaybookStepExecutionResult>
 }
 
 export interface PlaybookStore {
   readonly list: () => { readonly state: 'read' | 'unavailable', readonly playbooks: readonly PlaybookRecord[], readonly reason: string | null }
   readonly runs: () => readonly PlaybookRunRecord[]
   readonly save: (request: unknown) => PlaybookOutcome
-  readonly run: (request: unknown) => PlaybookOutcome
+  readonly run: (request: unknown) => PlaybookOutcome | Promise<PlaybookOutcome>
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -50,10 +64,22 @@ function parseSteps(value: unknown): readonly PlaybookStep[] | undefined {
     if (typeof instruction !== 'string' || instruction.trim() === '' || instruction.length > MAX_INSTRUCTION) return undefined
     const expertRef = entry.expertRef
     if (expertRef !== null && expertRef !== undefined && typeof expertRef !== 'string') return undefined
+    const ordinal = index + 1
+    let dependsOn: readonly number[] | undefined
+    if (entry.dependsOn !== undefined) {
+      if (!Array.isArray(entry.dependsOn)) return undefined
+      const parsedDeps: number[] = []
+      for (const dep of entry.dependsOn) {
+        if (typeof dep !== 'number' || !Number.isSafeInteger(dep) || dep < 1 || dep >= ordinal) return undefined
+        if (!parsedDeps.includes(dep)) parsedDeps.push(dep)
+      }
+      dependsOn = parsedDeps
+    }
     steps.push({
-      ordinal: index + 1,
+      ordinal,
       instruction: instruction.trim(),
       expertRef: typeof expertRef === 'string' && expertRef !== '' ? expertRef : null,
+      ...(dependsOn === undefined ? {} : { dependsOn }),
     })
   }
   return steps
@@ -89,6 +115,44 @@ function loadArray<T>(filePath: string | undefined, parse: (value: unknown) => T
   }
 }
 
+const RUN_STEP_STATUSES: readonly PlaybookRunStepStatus[] = ['unrun', 'running', 'succeeded', 'failed', 'skipped']
+
+function parseRunSteps(value: unknown): readonly PlaybookRunStepRecord[] | undefined {
+  if (!Array.isArray(value)) return undefined
+  const out: PlaybookRunStepRecord[] = []
+  for (const entry of value) {
+    if (!isRecord(entry)) return undefined
+    const { ordinal, instruction, expertRef, status, outputRef, reason, startedAt, endedAt } = entry
+    if (typeof ordinal !== 'number' || !Number.isSafeInteger(ordinal) || ordinal < 1) return undefined
+    if (typeof instruction !== 'string' || instruction.trim() === '') return undefined
+    if (expertRef !== null && typeof expertRef !== 'string') return undefined
+    if (typeof status !== 'string' || !(RUN_STEP_STATUSES as readonly string[]).includes(status)) return undefined
+    if (outputRef !== null && typeof outputRef !== 'string') return undefined
+    if (reason !== null && typeof reason !== 'string') return undefined
+    if (startedAt !== null && typeof startedAt !== 'string') return undefined
+    if (endedAt !== null && typeof endedAt !== 'string') return undefined
+    let dependsOn: readonly number[] | undefined
+    if (entry.dependsOn !== undefined) {
+      if (!Array.isArray(entry.dependsOn) || !entry.dependsOn.every((d) => typeof d === 'number' && Number.isSafeInteger(d) && d >= 1 && d < ordinal)) {
+        return undefined
+      }
+      dependsOn = entry.dependsOn as number[]
+    }
+    out.push({
+      ordinal,
+      instruction,
+      expertRef,
+      status: status as PlaybookRunStepStatus,
+      outputRef,
+      reason,
+      startedAt,
+      endedAt,
+      ...(dependsOn === undefined ? {} : { dependsOn }),
+    })
+  }
+  return out
+}
+
 export function createPlaybookStore(deps: PlaybookStoreDeps): PlaybookStore {
   const books = loadArray(deps.filePath, parseStored)
   const runs = loadArray<PlaybookRunRecord>(deps.runsFilePath, (value) => {
@@ -99,7 +163,21 @@ export function createPlaybookStore(deps: PlaybookStoreDeps): PlaybookStore {
     if (typeof playbookName !== 'string' || playbookName === '') return undefined
     if (typeof stepCount !== 'number' || !Number.isSafeInteger(stepCount) || stepCount < 0) return undefined
     if (typeof startedAt !== 'string' || startedAt === '') return undefined
-    return { runRef, playbookRef, playbookName, stepCount, startedAt }
+    const parsedSteps = value.steps === undefined ? undefined : parseRunSteps(value.steps)
+    const fallbackBook = books.find((b) => b.playbookRef === playbookRef)
+    const steps: readonly PlaybookRunStepRecord[] = parsedSteps ?? (fallbackBook !== undefined
+      ? fallbackBook.steps.map((st) => ({
+        ordinal: st.ordinal,
+        instruction: st.instruction,
+        expertRef: st.expertRef,
+        status: 'unrun' as const,
+        outputRef: null,
+        reason: null,
+        startedAt: null,
+        endedAt: null,
+      }))
+      : [])
+    return { runRef, playbookRef, playbookName, stepCount, startedAt, steps }
   })
 
   const persistBooks = (): boolean => {
@@ -154,19 +232,148 @@ export function createPlaybookStore(deps: PlaybookStoreDeps): PlaybookStore {
       if (playbook === undefined) return { state: 'refused', code: 'playbook-not-found' }
       if (runs.length >= MAX_RUNS) return { state: 'refused', code: 'playbook-run-limit-reached' }
       const nextId = deps.nextId ?? (() => `playbook-run-${randomUUID()}`)
+      const mutableSteps: PlaybookRunStepRecord[] = playbook.steps.map((st) => ({
+        ordinal: st.ordinal,
+        instruction: st.instruction,
+        expertRef: st.expertRef,
+        status: 'unrun' as const,
+        outputRef: null,
+        reason: null,
+        startedAt: null,
+        endedAt: null,
+        ...(st.dependsOn === undefined ? {} : { dependsOn: [...st.dependsOn] }),
+      }))
       const record: PlaybookRunRecord = {
         runRef: nextId(),
         playbookRef: playbook.playbookRef,
         playbookName: playbook.name,
         stepCount: playbook.steps.length,
         startedAt: deps.now(),
+        steps: mutableSteps,
       }
       runs.push(record)
       if (!persistRuns()) {
         runs.pop()
         return { state: 'refused', code: 'playbook-run-write-failed' }
       }
-      return { state: 'started', run: { ...record } }
+      if (deps.executeStep === undefined && deps.validateExpertRef === undefined) {
+        return { state: 'started', run: { ...record, steps: mutableSteps.map((s) => ({ ...s })) } }
+      }
+      const effectiveDeps = (st: PlaybookRunStepRecord): readonly number[] =>
+        st.dependsOn !== undefined ? st.dependsOn : (st.ordinal > 1 ? [st.ordinal - 1] : [])
+
+      const propagateBlockedSkips = (): void => {
+        let changed = true
+        while (changed) {
+          changed = false
+          for (let i = 0; i < mutableSteps.length; i += 1) {
+            const st = mutableSteps[i]!
+            if (st.status !== 'unrun') continue
+            const depBlocked = effectiveDeps(st).some((depOrd) => {
+              const depStep = mutableSteps[depOrd - 1]
+              return depStep !== undefined && (depStep.status === 'failed' || depStep.status === 'skipped')
+            })
+            if (depBlocked) {
+              mutableSteps[i] = {
+                ...st,
+                status: 'skipped',
+                outputRef: null,
+                reason: 'previous-step-failed',
+                startedAt: null,
+                endedAt: deps.now(),
+              }
+              changed = true
+            }
+          }
+        }
+      }
+
+      const writeStepResult = (idx: number, res: PlaybookStepExecutionResult): void => {
+        const endedAt = deps.now()
+        if (res.status === 'succeeded') {
+          mutableSteps[idx] = { ...mutableSteps[idx]!, status: 'succeeded', outputRef: res.outputRef, reason: null, endedAt }
+        } else {
+          mutableSteps[idx] = { ...mutableSteps[idx]!, status: 'failed', outputRef: null, reason: res.reason, endedAt }
+        }
+      }
+
+      const runWave = (): PlaybookOutcome | Promise<PlaybookOutcome> => {
+        propagateBlockedSkips()
+        persistRuns()
+        const readyIndices: number[] = []
+        for (let i = 0; i < mutableSteps.length; i += 1) {
+          const st = mutableSteps[i]!
+          if (st.status !== 'unrun') continue
+          const allDepsSucceeded = effectiveDeps(st).every((depOrd) => mutableSteps[depOrd - 1]?.status === 'succeeded')
+          if (allDepsSucceeded) readyIndices.push(i)
+        }
+        if (readyIndices.length === 0) {
+          return { state: 'started', run: { ...record, steps: mutableSteps.map((s) => ({ ...s })) } }
+        }
+        const waveStartedAt = deps.now()
+        for (const idx of readyIndices) {
+          mutableSteps[idx] = { ...mutableSteps[idx]!, status: 'running', startedAt: waveStartedAt }
+        }
+        persistRuns()
+
+        const syncOutcomes: Array<{ readonly idx: number, readonly res: PlaybookStepExecutionResult }> = []
+        const asyncTasks: Array<Promise<{ readonly idx: number, readonly res: PlaybookStepExecutionResult }>> = []
+
+        for (const idx of readyIndices) {
+          const current = mutableSteps[idx]!
+          if (current.expertRef !== null && deps.validateExpertRef !== undefined) {
+            const check = deps.validateExpertRef(current.expertRef)
+            if (!check.ok) {
+              syncOutcomes.push({ idx, res: { status: 'failed', reason: check.reason } })
+              continue
+            }
+          }
+          if (deps.executeStep === undefined) {
+            syncOutcomes.push({ idx, res: { status: 'succeeded', outputRef: null } })
+            continue
+          }
+          let stepResult: PlaybookStepExecutionResult | Promise<PlaybookStepExecutionResult>
+          try {
+            stepResult = deps.executeStep({
+              runRef: record.runRef,
+              playbookRef: playbook.playbookRef,
+              ordinal: current.ordinal,
+              instruction: current.instruction,
+              expertRef: current.expertRef,
+            })
+          } catch {
+            syncOutcomes.push({ idx, res: { status: 'failed', reason: 'step-execution-error' } })
+            continue
+          }
+          if (stepResult instanceof Promise) {
+            asyncTasks.push(
+              stepResult.then(
+                (res) => ({ idx, res }),
+                () => ({ idx, res: { status: 'failed' as const, reason: 'step-execution-error' } }),
+              ),
+            )
+          } else {
+            syncOutcomes.push({ idx, res: stepResult })
+          }
+        }
+
+        if (asyncTasks.length > 0) {
+          return Promise.all([
+            ...syncOutcomes.map((o) => Promise.resolve(o)),
+            ...asyncTasks,
+          ]).then((allOutcomes) => {
+            for (const { idx, res } of allOutcomes) writeStepResult(idx, res)
+            persistRuns()
+            return runWave()
+          })
+        }
+
+        for (const { idx, res } of syncOutcomes) writeStepResult(idx, res)
+        persistRuns()
+        return runWave()
+      }
+
+      return runWave()
     },
   }
 }

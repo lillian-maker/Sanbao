@@ -3164,6 +3164,9 @@ export interface PlaybookStep {
   readonly instruction: string
   /** The expert lane this step belongs to; null when the author did not pin one. */
   readonly expertRef: string | null
+  /** ADR-0493 P3: 1-based ordinals of prerequisite steps. Absent = sequential (depends on ordinal-1);
+   *  empty array `[]` = no prerequisites (runs in parallel from wave 1). */
+  readonly dependsOn?: readonly number[]
 }
 
 export interface PlaybookRecord {
@@ -3181,6 +3184,23 @@ export interface PlaybookListStatus {
   readonly reason: string | null
 }
 
+/** ADR-0493 D2: per-step execution status in a Playbook run. `unrun` is the honest default until
+ *  an execution engine records actual step progress. */
+export type PlaybookRunStepStatus = 'unrun' | 'running' | 'succeeded' | 'failed' | 'skipped'
+
+export interface PlaybookRunStepRecord {
+  readonly ordinal: number
+  readonly instruction: string
+  readonly expertRef: string | null
+  readonly status: PlaybookRunStepStatus
+  readonly outputRef: string | null
+  readonly reason: string | null
+  readonly startedAt: string | null
+  readonly endedAt: string | null
+  /** ADR-0493 P3: prerequisite step ordinals preserved on the run record for DAG handoff projection. */
+  readonly dependsOn?: readonly number[]
+}
+
 /** One run of a Playbook from automation (frame 59). The run is a record, not a promise. */
 export interface PlaybookRunRecord {
   readonly runRef: string
@@ -3188,6 +3208,8 @@ export interface PlaybookRunRecord {
   readonly playbookName: string
   readonly stepCount: number
   readonly startedAt: string
+  /** ADR-0493 P1: step-level execution records; absent on legacy runs written before P1. */
+  readonly steps?: readonly PlaybookRunStepRecord[]
 }
 
 /** ADR-0441: what a save or a run actually did. `refused` carries its own reason code. */
@@ -3805,7 +3827,7 @@ export interface BillingBreakdownLine {
 export type GraphEntityType = 'market' | 'competitor' | 'regulation' | 'product' | 'channel' | 'matter'
 export type GraphEntityStatus = 'current' | 'superseded'
 export type GraphEdgeKind = 'belongs-to' | 'requires' | 'plans-enter' | 'channel' | 'references'
-export type GraphComputedEdgeKind = 'collaborates' | 'handoff'
+export type GraphComputedEdgeKind = 'collaborates' | 'handoff' | 'executed-collaborates' | 'executed-handoff'
 
 export type InboxChannelType = 'feishu' | 'wecom'
 export type InboxChannelStatus = 'active' | 'paused' | 'error'

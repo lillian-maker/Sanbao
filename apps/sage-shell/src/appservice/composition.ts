@@ -210,7 +210,7 @@ export interface ServiceOptions {
   readonly playbookRuns?: () => readonly PlaybookRunRecord[]
   /** ADR-0441 / B6: the two write ports. Absent answers `playbook-store-unavailable`. */
   readonly playbookSave?: (request: unknown) => PlaybookOutcome
-  readonly playbookRun?: (request: unknown) => PlaybookOutcome
+  readonly playbookRun?: (request: unknown) => PlaybookOutcome | Promise<PlaybookOutcome>
   /** Ticket 026: one main-owned read of the four rear read-only families. */
   readonly readout?: ReadoutProvider
   readonly draftCreate?: (request: { readonly rawInput: string }) => DraftStatus | undefined
@@ -1660,7 +1660,7 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
         })
         if (precheck.state !== 'allowed') return serviceJson({ state: 'refused', code: protectedEffectFailureCode(precheck) } satisfies PlaybookOutcome, 200)
       }
-      return serviceJson(run(request), 200)
+      return serviceJson(await run(request), 200)
     },
     async modelRoutes(request): Promise<Response> {
       const port = options.modelRoutes

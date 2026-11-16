@@ -63,7 +63,7 @@ export type DesktopKnowledgeGraph =
 const ENTITY_TYPES: readonly GraphEntityType[] = ['market', 'competitor', 'regulation', 'product', 'channel', 'matter']
 const STATUSES: readonly GraphEntityStatus[] = ['current', 'superseded']
 const EDGE_KINDS: readonly GraphEdgeKind[] = ['belongs-to', 'requires', 'plans-enter', 'channel', 'references']
-const COMPUTED_KINDS: readonly GraphComputedEdgeKind[] = ['collaborates', 'handoff']
+const COMPUTED_KINDS: readonly GraphComputedEdgeKind[] = ['collaborates', 'handoff', 'executed-collaborates', 'executed-handoff']
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)

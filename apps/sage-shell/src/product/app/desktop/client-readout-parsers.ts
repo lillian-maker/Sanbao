@@ -1,5 +1,5 @@
 import { SAGE_REQUEST_TIMEOUT_MS } from '../../contracts.js'
-import type { DesktopArtifactCard, DesktopArtifactPreview, DesktopArtifacts, DesktopMatterAdmin, DesktopMatterList, DesktopMatterListItem, DesktopMatterTrigger, DesktopOnboarding, DesktopReviewFinding, DesktopReviewReport, DesktopReviews, DesktopRunMonitor, DesktopPlaybooks, DesktopSettingsLeaf, DesktopUsage, DesktopUsageTokens } from './client.js'
+import type { DesktopArtifactCard, DesktopArtifactPreview, DesktopArtifacts, DesktopMatterAdmin, DesktopMatterList, DesktopMatterListItem, DesktopMatterTrigger, DesktopOnboarding, DesktopPlaybookRun, DesktopPlaybookRunStep, DesktopPlaybooks, DesktopReviewFinding, DesktopReviewReport, DesktopReviews, DesktopRunMonitor, DesktopSettingsLeaf, DesktopUsage, DesktopUsageTokens } from './client.js'
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
@@ -457,7 +457,7 @@ export function parsePlaybooks(input: unknown): DesktopPlaybooks | null {
   }
   const raw = input.playbooks
   if (!Array.isArray(raw)) return null
-  const playbooks: { playbookRef: string, name: string, savedFrom: 'delivery' | 'orchestration', createdAt: string, steps: { ordinal: number, instruction: string, expertRef: string | null }[] }[] = []
+  const playbooks: { playbookRef: string, name: string, savedFrom: 'delivery' | 'orchestration', createdAt: string, steps: { ordinal: number, instruction: string, expertRef: string | null, dependsOn?: readonly number[] }[] }[] = []
   for (const entry of raw) {
     if (!isRecord(entry)) return null
     const { playbookRef, name, savedFrom, createdAt, steps } = entry
@@ -466,17 +466,67 @@ export function parsePlaybooks(input: unknown): DesktopPlaybooks | null {
     if (savedFrom !== 'delivery' && savedFrom !== 'orchestration') return null
     if (typeof createdAt !== 'string') return null
     if (!Array.isArray(steps)) return null
-    const parsedSteps: { ordinal: number, instruction: string, expertRef: string | null }[] = []
+    const parsedSteps: { ordinal: number, instruction: string, expertRef: string | null, dependsOn?: readonly number[] }[] = []
     for (const step of steps) {
       if (!isRecord(step)) return null
       if (typeof step.ordinal !== 'number' || !Number.isSafeInteger(step.ordinal)) return null
       if (typeof step.instruction !== 'string' || step.instruction === '') return null
       if (step.expertRef !== null && typeof step.expertRef !== 'string') return null
-      parsedSteps.push({ ordinal: step.ordinal, instruction: step.instruction, expertRef: step.expertRef })
+      const dependsOn = Array.isArray(step.dependsOn) && step.dependsOn.every((d) => typeof d === 'number' && Number.isSafeInteger(d) && d >= 1)
+        ? (step.dependsOn as number[])
+        : undefined
+      parsedSteps.push({
+        ordinal: step.ordinal,
+        instruction: step.instruction,
+        expertRef: step.expertRef,
+        ...(dependsOn === undefined ? {} : { dependsOn }),
+      })
     }
     playbooks.push({ playbookRef, name, savedFrom, createdAt, steps: parsedSteps })
   }
   return { state: 'read', playbooks }
+}
+
+const DESKTOP_RUN_STEP_STATUSES = ['unrun', 'running', 'succeeded', 'failed', 'skipped'] as const
+
+export function parsePlaybookRuns(input: unknown): readonly DesktopPlaybookRun[] {
+  if (!Array.isArray(input)) return []
+  const out: DesktopPlaybookRun[] = []
+  for (const entry of input) {
+    if (!isRecord(entry)) continue
+    const { runRef, playbookRef, playbookName, stepCount, startedAt } = entry
+    if (typeof runRef !== 'string' || runRef === '') continue
+    if (typeof playbookRef !== 'string' || playbookRef === '') continue
+    if (typeof playbookName !== 'string' || playbookName === '') continue
+    if (typeof stepCount !== 'number' || !Number.isSafeInteger(stepCount) || stepCount < 0) continue
+    if (typeof startedAt !== 'string' || startedAt === '') continue
+    const steps: DesktopPlaybookRunStep[] = []
+    if (Array.isArray(entry.steps)) {
+      for (const st of entry.steps) {
+        if (!isRecord(st)) continue
+        if (typeof st.ordinal !== 'number' || !Number.isSafeInteger(st.ordinal)) continue
+        if (typeof st.instruction !== 'string' || st.instruction === '') continue
+        if (st.expertRef !== null && typeof st.expertRef !== 'string') continue
+        if (typeof st.status !== 'string' || !(DESKTOP_RUN_STEP_STATUSES as readonly string[]).includes(st.status)) continue
+        const dependsOn = Array.isArray(st.dependsOn) && st.dependsOn.every((d) => typeof d === 'number' && Number.isSafeInteger(d) && d >= 1)
+          ? (st.dependsOn as number[])
+          : undefined
+        steps.push({
+          ordinal: st.ordinal,
+          instruction: st.instruction,
+          expertRef: st.expertRef,
+          status: st.status as DesktopPlaybookRunStep['status'],
+          outputRef: typeof st.outputRef === 'string' ? st.outputRef : null,
+          reason: typeof st.reason === 'string' ? st.reason : null,
+          startedAt: typeof st.startedAt === 'string' ? st.startedAt : null,
+          endedAt: typeof st.endedAt === 'string' ? st.endedAt : null,
+          ...(dependsOn === undefined ? {} : { dependsOn }),
+        })
+      }
+    }
+    out.push({ runRef, playbookRef, playbookName, stepCount, startedAt, steps })
+  }
+  return out
 }
 
 /** ADR-0439: the tokens local turns consumed. Same discipline as the quota: a malformed payload is

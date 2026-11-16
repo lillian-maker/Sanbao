@@ -674,6 +674,15 @@ export function DesktopPage({
             ? <OrchestrationPage
               navigate={navigate}
               {...(state.kind === 'read' && state.playbooks?.state === 'read' ? { playbooks: state.playbooks.playbooks } : {})}
+              {...(state.kind === 'read' && state.playbookRuns !== undefined ? { playbookRuns: state.playbookRuns } : {})}
+              {...(availableWorkspaces.length === 0 ? {} : { onRunPlaybook: async (playbookRef: string) => {
+                const res = await fetch('/.sage/playbook', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'run', playbookRef }) }).catch(() => null)
+                if (res === null || !res.ok) return 'playbook-request-failed'
+                const out = await res.json().catch(() => null) as { state?: string, code?: string } | null
+                if (out?.state !== 'started') return out?.code ?? 'playbook-not-started'
+                refreshNow()
+                return null
+              } })}
               onSaved={async (request) => {
                 // ADR-0441: the save goes through the one product route; a refusal carries its code
                 // so the page can say which one rather than "something failed".

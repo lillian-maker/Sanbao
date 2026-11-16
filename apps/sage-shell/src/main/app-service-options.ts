@@ -181,7 +181,7 @@ export interface SageAppServiceOptions {
   readonly playbooks?: () => PlaybookListStatus
   readonly playbookRuns?: () => readonly PlaybookRunRecord[]
   readonly playbookSave?: (request: unknown) => PlaybookOutcome
-  readonly playbookRun?: (request: unknown) => PlaybookOutcome
+  readonly playbookRun?: (request: unknown) => PlaybookOutcome | Promise<PlaybookOutcome>
   /** Wave voice: the local settings store halves behind `/.sage/settings`. */
   readonly settings?: () => SettingsStatus
   readonly settingsSave?: (request: SettingsWriteRequest) => SettingsStatus | undefined

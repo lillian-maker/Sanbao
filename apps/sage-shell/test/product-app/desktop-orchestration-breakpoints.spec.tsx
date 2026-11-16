@@ -65,8 +65,9 @@ describe('orchestration page (frames 21-22)', () => {
     expect(container.textContent).not.toContain('Playbook 存储：可命名保存')
   })
 
-  it('binds experts per step and renders saved Playbooks with step-expert labels (S6)', async () => {
+  it('binds experts per step and renders saved Playbooks with step-expert labels (S6 & ADR-0493 P2)', async () => {
     const savedPayloads: unknown[] = []
+    const runRefs: string[] = []
     const container = document.createElement('div')
     document.body.append(container)
     const root = createRoot(container)
@@ -80,13 +81,44 @@ describe('orchestration page (frames 21-22)', () => {
           savedAt: '2026-11-17T00:00:00Z',
           savedFrom: 'orchestration',
         }],
+        playbookRuns: [{
+          runRef: 'RUN-001',
+          playbookRef: 'PB-001',
+          playbookName: '新品上架巡检',
+          stepCount: 1,
+          startedAt: '2026-11-17T01:00:00Z',
+          steps: [{
+            ordinal: 1,
+            instruction: '核对库存与价格',
+            expertRef: 'AGT-001',
+            status: 'succeeded',
+            outputRef: 'req-101',
+            reason: null,
+            startedAt: '2026-11-17T01:00:00Z',
+            endedAt: '2026-11-17T01:00:01Z',
+          }],
+        }],
         onSaved: async (req) => { savedPayloads.push(req); return null },
+        onRunPlaybook: async (ref) => { runRefs.push(ref); return null },
       }))
     })
     cleanups.push(() => { act(() => root.unmount()); container.remove() })
 
     expect(container.querySelector('[aria-label="已保存 Playbook 列表"]')?.textContent).toContain('新品上架巡检')
     expect(container.querySelector('[aria-label="已保存 Playbook 列表"]')?.textContent).toContain('核对库存与价格')
+    expect(container.querySelector('[aria-label="Playbook 运行记录列表"]')?.textContent).toContain('核对库存与价格（已完成 · 产出 req-101）')
+
+    const swimlaneCanvas = container.querySelector('[aria-label="编排泳道画布"]')
+    expect(swimlaneCanvas).not.toBeNull()
+    const swimlaneSvg = swimlaneCanvas!.querySelector('svg[role="img"]')
+    expect(swimlaneSvg).not.toBeNull()
+    expect(swimlaneSvg!.getAttribute('aria-label')).toContain('1 条专家泳道，1 个步骤')
+    expect(swimlaneCanvas!.querySelector('[data-step-ordinal="1"]')?.getAttribute('data-step-status')).toBe('succeeded')
+
+    const runBtn = container.querySelector<HTMLButtonElement>('button[aria-label="运行 Playbook 新品上架巡检"]')!
+    expect(runBtn).not.toBeNull()
+    await act(async () => { runBtn.click() })
+    expect(runRefs).toEqual(['PB-001'])
 
     const nameInput = container.querySelector<HTMLInputElement>('input[aria-label="Playbook 名称"]')!
     const stepsInput = container.querySelector<HTMLTextAreaElement>('textarea[aria-label="Playbook 步骤"]')!
@@ -100,13 +132,18 @@ describe('orchestration page (frames 21-22)', () => {
     Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')!.set!.call(step1Select, 'AGT-001')
     act(() => { step1Select.dispatchEvent(new Event('change', { bubbles: true })) })
 
+    const step2DepSelect = container.querySelector<HTMLSelectElement>('select[aria-label="步骤 2 依赖关系"]')!
+    expect(step2DepSelect).not.toBeNull()
+    Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')!.set!.call(step2DepSelect, 'parallel')
+    act(() => { step2DepSelect.dispatchEvent(new Event('change', { bubbles: true })) })
+
     const saveBtn = container.querySelector<HTMLButtonElement>('button[aria-label="存为 Playbook"]')!
     await act(async () => { saveBtn.click() })
     expect(savedPayloads).toEqual([{
       name: '跨境周报编排',
       steps: [
         { instruction: '第一步收集销量', expertRef: 'AGT-001' },
-        { instruction: '第二步核算毛利', expertRef: null },
+        { instruction: '第二步核算毛利', expertRef: null, dependsOn: [] },
       ],
     }])
   })

@@ -3,7 +3,7 @@ export * from './lifecycle-actions.js'
 export * from './client-bootstrap.js'
 export * from './client-drafts-parser.js'
 import { parseAcceptance, parseAutomation, parseDomain, parseNotifications, parseScheduleCatalog, type DesktopAcceptance, type DesktopAutomation, type DesktopDomain, type DesktopNotifications, type DesktopScheduleCatalog } from './lifecycle-actions.js'
-import { parseArtifacts, parseMatterAdmin, parseMatterList, parseMonitor, parseOnboarding, parsePlaybooks, parseReviews, parseUsage, parseUsageTokens, parseReadoutCollaboration, parseReadoutDiagnostics, parseReadoutKnowledge, parseSettingsLeaves, type DesktopReadoutCollaboration, type DesktopReadoutDiagnostics, type DesktopReadoutKnowledge } from './client-readout-parsers.js'
+import { parseArtifacts, parseMatterAdmin, parseMatterList, parseMonitor, parseOnboarding, parsePlaybookRuns, parsePlaybooks, parseReviews, parseUsage, parseUsageTokens, parseReadoutCollaboration, parseReadoutDiagnostics, parseReadoutKnowledge, parseSettingsLeaves, type DesktopReadoutCollaboration, type DesktopReadoutDiagnostics, type DesktopReadoutKnowledge } from './client-readout-parsers.js'
 import { SAGE_REQUEST_TIMEOUT_MS, SAGE_STATE_PATH, type SageViewState } from '../../contracts.js'
 import { parseDesktopSession, type DesktopSession } from './session.js'
 import { parseEditDraftSlot, type DesktopEditDraftSlot } from './edit-drafts.js'
@@ -55,7 +55,7 @@ export type DesktopRead =
       readonly scheduleCatalog?: DesktopScheduleCatalog
       /** ADR-0441 / B6: the saved Playbooks. */
       readonly playbooks?: DesktopPlaybooks
-      readonly playbookRuns?: readonly { readonly runRef: string, readonly playbookRef: string, readonly playbookName: string, readonly stepCount: number, readonly startedAt: string }[]
+      readonly playbookRuns?: readonly DesktopPlaybookRun[]
       readonly matterAdmin?: DesktopMatterAdmin
       /** Ticket 027: the matter edit-draft shelf. Main already scopes it to the active matter. */
       readonly editDrafts?: DesktopEditDraftSlot
@@ -256,9 +256,30 @@ export type DesktopPlaybooks =
 export interface DesktopPlaybook {
   readonly playbookRef: string
   readonly name: string
-  readonly steps: readonly { readonly ordinal: number, readonly instruction: string, readonly expertRef: string | null }[]
+  readonly steps: readonly { readonly ordinal: number, readonly instruction: string, readonly expertRef: string | null, readonly dependsOn?: readonly number[] }[]
   readonly savedFrom: 'delivery' | 'orchestration'
   readonly createdAt: string
+}
+
+export interface DesktopPlaybookRunStep {
+  readonly ordinal: number
+  readonly instruction: string
+  readonly expertRef: string | null
+  readonly status: 'unrun' | 'running' | 'succeeded' | 'failed' | 'skipped'
+  readonly outputRef: string | null
+  readonly reason: string | null
+  readonly startedAt: string | null
+  readonly endedAt: string | null
+  readonly dependsOn?: readonly number[]
+}
+
+export interface DesktopPlaybookRun {
+  readonly runRef: string
+  readonly playbookRef: string
+  readonly playbookName: string
+  readonly stepCount: number
+  readonly startedAt: string
+  readonly steps?: readonly DesktopPlaybookRunStep[]
 }
 
 /** ADR-0439: the tokens local turns consumed. Kept apart from `DesktopUsage.plan` — a token count
@@ -636,7 +657,7 @@ export function classifyDesktopState(input: unknown): DesktopRead {
     ...(automation === null ? {} : { automation }),
     ...(domain === null ? {} : { domain }),
     ...(scheduleCatalog === null ? {} : { scheduleCatalog }),
-    ...(playbooks === null ? {} : { playbooks, playbookRuns: Array.isArray(input.playbookRuns) ? input.playbookRuns as readonly { readonly runRef: string, readonly playbookRef: string, readonly playbookName: string, readonly stepCount: number, readonly startedAt: string }[] : [] }),
+    ...(playbooks === null ? {} : { playbooks, playbookRuns: parsePlaybookRuns(input.playbookRuns) }),
     ...(matterAdmin === null ? {} : { matterAdmin }),
     ...(editDrafts === null ? {} : { editDrafts }),
     ...(inputSelections === null ? {} : { inputSelections }),

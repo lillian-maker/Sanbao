@@ -23,7 +23,12 @@ const EDGE_LABEL: Record<GraphEdgeKind, string> = {
   'belongs-to': '属于', 'requires': '要求', 'plans-enter': '计划进入',
   channel: '渠道', 'references': '引用',
 }
-const COMPUTED_LABEL = { collaborates: '协作', handoff: '交接' } as const
+const COMPUTED_LABEL: Record<'collaborates' | 'handoff' | 'executed-collaborates' | 'executed-handoff', string> = {
+  collaborates: '协作',
+  handoff: '交接',
+  'executed-collaborates': '运行协作',
+  'executed-handoff': '运行交接',
+}
 const W = 980
 const H = 560
 const BUSINESS_CX = 330
@@ -299,9 +304,10 @@ export function KnowledgeGraphView(): ReactNode {
             const from = nodeById.get(edge.fromId)
             const to = nodeById.get(edge.toId)
             if (from === undefined || to === undefined) return null
+            const isHandoff = edge.kind === 'handoff' || edge.kind === 'executed-handoff'
             return <line key={`${edge.fromId}-${edge.toId}-${edge.kind}`}
               x1={from.x} y1={from.y} x2={to.x} y2={to.y}
-              className={edge.kind === 'handoff' ? 'kg-edge kg-edge-handoff' : 'kg-edge kg-edge-collab'} />
+              className={isHandoff ? 'kg-edge kg-edge-handoff' : 'kg-edge kg-edge-collab'} />
           })}
           {placed.filter((node) => node.family === 'business' ? visibleIds.has(node.id) : true).map((node) => (
             <g key={node.id} className="kg-node" role="button" tabIndex={0}
