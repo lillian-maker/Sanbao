@@ -209,10 +209,11 @@ Sage 的界面模式是 Operate：用户在做事，界面服务任务。雄心�
 - 约束：只走 `packaging-sage/`；本机自签、未公证的事实不变（ADR-0271）。
 - 验收：挂载 DMG 的 Finder 窗口截图；`pnpm run test:packaging-sage` 通过；`verify:candidate` 通过。
 
-### B6 画布类界面
+### B6 画布类界面（2026-11-16 评估：暂不准入 xyflow）
 
 - 前置：多专家运行时与图谱读模型立项；`@xyflow/react` 依赖准入。
-- 要做：编排视图泳道画布、知识图谱、专家协作网络统一用 xyflow。
+- 现状：知识图谱已是可用的手写 SVG 渲染器（真实投影、零捏造）；专家协作网络是诚实的注册表列表页；编排页声明不画泳道、无读模型。
+- 结论与重新评估触发条件见 [B6 立项评估](../notes/proposed/surface/2026-11-16-b6-canvas-admission.md)。
 
 ### B7 设计系统收口（2026-11-15 前半完成）
 
