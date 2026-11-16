@@ -204,8 +204,8 @@ Sage 的界面模式是 Operate：用户在做事，界面服务任务。雄心�
 
 - 已完成（2026-11-15）：DMG 安装窗口版式（背景图、图标布局、窗口尺寸）；卷内容合同 v2；校验器与验收端同步；隔离根内完成一次真实的建卷、验收与候选验证。
 - 已完成（2026-11-16）：Gatekeeper 首开指引以卷根第五项 `打开 Sage 前请阅读.txt` 交付，卷内容合同 v3（inventory v3 / receipt v3），v1/v2 回执继续被验收端接受；「关于 Sage」设置页经 `sage-build.json` 戳展示版本/构建/签名/数据位置；卷图标完成有界实测——UDRW+SetFile+UDZO 可行但需可写挂载，违反 D1 约束，延后至公开发布链（ADR-0492 D7）；测试 DMG 真实构建 + 挂载 + Finder 截图验证通过。
-- 未做：新的发布映像（0.1.8 需人工签名信任门在场）；`accept-dmg` 全链留待 0.1.8 正式映像执行。
-- 验收（已达成部分）：挂载 DMG 的 Finder 窗口截图已核对（背景图、三图标、指引文件、状态栏 3 项目）；`pnpm run test:packaging-sage` 通过；v3 回执 `assertDmgReceipt` 通过。`verify:candidate` 对 v3 卷根的分类已同步，正式映像时复跑。
+- 已完成（2026-11-16）：0.1.8 内测映像出包并全链验收——版本 `6f34ff5d`、源提交 `0153083b`，DMG `Sage-0.1.8-internal-arm64.dmg`（sha256 `f93d9273…`）；DMG-06 r1 一次通过（卷根精确五项、v3 `.DS_Store` 与指引字节同黄金值）；verify-candidate cold-start+refusal+real-turn 三相 19 断言全真；证据包 `f93d9273…-862509e2fd36d833/` 入库，矩阵 27 处引用迁移，manifest 原子指向 0.1.8；`pnpm run gate` 61/61。发布记录：[0.1.8 release Note](../notes/implemented/packaging/2026-11-16-sage-018-release.md)。B5 全部完成。
+- 验收（已达成）：挂载 DMG 的 Finder 窗口截图已核对（背景图、三图标、指引文件、状态栏 3 项目）；`pnpm run test:packaging-sage` 通过；v3 回执 `assertDmgReceipt` 通过；0.1.8 正式映像 DMG-06 + verify-candidate 全链通过。
 
 ### B6 画布类界面（2026-11-16 评估：暂不准入 xyflow）
 
