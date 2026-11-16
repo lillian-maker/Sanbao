@@ -966,8 +966,8 @@ try {
       if (!page) return null
       const rows = [...page.querySelectorAll('[data-knowledge-base-id]')].map(row => ({
         id: row.getAttribute('data-knowledge-base-id'),
-        name: row.querySelector('.knowledge-base-name')?.textContent ?? null,
-        path: row.querySelector('.knowledge-base-path')?.textContent ?? null,
+        name: (row.querySelector('.knowledge-base-name') ?? row.querySelector('.market-card-head strong'))?.textContent ?? null,
+        path: (row.querySelector('.knowledge-base-path') ?? row.querySelector('.extension-card > .page-note'))?.textContent ?? null,
       }))
       return {
         rows,

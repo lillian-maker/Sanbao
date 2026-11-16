@@ -273,6 +273,10 @@ Sage 的界面模式是 Operate：用户在做事，界面服务任务。雄心�
 - 已完成：`OrchestrationPage` 支持按步骤通过下拉选择器或 `@专家别名` 绑定 `expertRef`（对接 `EXPERT_REGISTRY`），并展示已保存 Playbook 的完整步骤链与负责专家；`KnowledgeGraphView` 对 `>18` 个专家节点采用内外双同心椭圆环布局消除重叠，新增 SVG `viewBox` 缩放控制（`75%–175%`）与行内「+ 新增实体」表单（接入 `POST /.sage/knowledge/graph` `entity-create`）（[Note](../notes/implemented/surface/2026-11-17-s6-orchestration-and-knowledge-graph-upgrade.md)，ADR-0491 D21）。
 - 验证：`test/product-app/` 57 文件 678 项全过，`tsc --noEmit` 0，`pnpm run build` 0。
 
+### 0.1.9 内测映像出包与全链验收（2026-11-17 完成）
+
+- 已完成：版本升至 `0.1.9`（源提交 `81d3b877`），DMG `Sage-0.1.9-internal-arm64.dmg`（sha256 `551f8f70…`）；DMG-06 r1 一次通过；`verify-candidate` `cold-start,refusal,real-turn` 三相 19 项断言全真；证据包 `551f8f70…-144a72d74abd2262/` 入库，`current-release-manifest.json` 指向 `0.1.9`，并覆盖安装至本机 `/Applications/Sage.app`。发布记录：[0.1.9 release Note](../notes/implemented/packaging/2026-11-17-sage-019-release.md)。
+
 ## 8. 执行约束
 
 - 工作树有 133 个已修改文件和 79 个未跟踪文件，属于进行中的其他任务（T19、插件市场、调度、领域层）。本计划不暂存、不回退、不整理它们。
