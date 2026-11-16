@@ -6,10 +6,12 @@ import { fileURLToPath } from 'node:url'
 import {
   SAGE_DENSITY_TOKEN_NAMES,
   SAGE_DENSITY_TOKENS,
+  SAGE_STYLE_NAMES,
   SAGE_THEME_TOKEN_NAMES,
   SAGE_THEME_TOKENS,
   renderSageDensityTokenCss,
   renderSageThemeTokenCss,
+  resolveSageStyleTokens,
   type SageDensityTokens,
   type SageThemeTokens,
 } from '../src/product/theme-tokens.js'
@@ -157,6 +159,15 @@ describe('the Sage semantic theme token owner (UI-TOKEN-01)', () => {
     const light = SAGE_THEME_TOKENS.light
     const mutated: SageThemeTokens = Object.freeze({ ...light, faint: light.surface })
     expect(contrastFailures(mutated)).toContain('faint on surface')
+
+    // Every visual style must keep primary button and user-bubble text (action-text on action)
+    // readable above WCAG AA (4.5:1) across both base palettes.
+    for (const style of SAGE_STYLE_NAMES) {
+      for (const base of ['light', 'dark'] as const) {
+        const resolved = resolveSageStyleTokens(style, base)
+        expect(contrast(resolved['action-text'], resolved.action), `${style}.${base} action-text on action`).toBeGreaterThanOrEqual(4.5)
+      }
+    }
   })
 
   it('renders explicit effective-theme selectors and an honest system visual fallback', () => {

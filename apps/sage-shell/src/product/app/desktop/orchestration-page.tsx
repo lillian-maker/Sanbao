@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import type { Page } from './desktop-home-content.js'
 import type { DesktopPlaybook } from './client.js'
+import { EXPERT_REGISTRY } from '../../expert-registry.generated.js'
 import { explainRefusal } from './reason-copy.js'
 
 /** 编排视图（帧 21）与存为 Playbook（帧 22）。
@@ -18,9 +19,21 @@ export function OrchestrationPage({ navigate, playbooks, onSaved }: {
 }): ReactNode {
   const [name, setName] = useState('')
   const [steps, setSteps] = useState('')
+  const [stepExperts, setStepExperts] = useState<Record<number, string>>({})
   const [note, setNote] = useState('')
   const [busy, setBusy] = useState(false)
   const parsedSteps = steps.split('\n').map(line => line.trim()).filter(line => line !== '')
+  const resolveStepExpert = (instruction: string, idx: number): { readonly instruction: string, readonly expertRef: string | null } => {
+    const picked = stepExperts[idx]
+    if (picked !== undefined && picked !== '') return { instruction, expertRef: picked }
+    const m = instruction.match(/^@([^\s:：]+)[:：\s]+(.+)$/u)
+    if (m !== null) {
+      const target = m[1]!.trim()
+      const found = EXPERT_REGISTRY.experts.find((e) => e.id === target || e.alias === target || e.title === target)
+      if (found !== undefined) return { instruction: m[2]!.trim(), expertRef: found.id }
+    }
+    return { instruction, expertRef: null }
+  }
   const canSave = onSaved !== undefined && name.trim() !== '' && parsedSteps.length > 0 && !busy
   return <section className="welcome-content partition-page" aria-label="编排视图">
     <header className="partition-header">
@@ -42,10 +55,23 @@ export function OrchestrationPage({ navigate, playbooks, onSaved }: {
         <input aria-label="Playbook 名称" value={name} disabled={onSaved === undefined || busy}
           placeholder="例如：每晚上架前检查" onChange={event => setName(event.currentTarget.value)} />
       </label>
-      <label className="workspace-create-field">步骤（每行一步）
+      <label className="workspace-create-field">步骤（每行一步，支持 @专家别名 指定或下方选择）
         <textarea aria-label="Playbook 步骤" rows={4} value={steps} disabled={onSaved === undefined || busy}
           placeholder={'核对库存与价格\n生成上架文案\n交付前复核资质'} onChange={event => setSteps(event.currentTarget.value)} />
       </label>
+      {parsedSteps.length > 0 && onSaved !== undefined
+        ? <ul className="workspace-list" aria-label="步骤专家绑定">
+          {parsedSteps.map((stepText, idx) => <li key={idx} className="matter-row">
+            <span className="control-item-badge">{`步骤 ${String(idx + 1)}`}</span>
+            <small className="partition-row-note">{stepText}</small>
+            <select aria-label={`步骤 ${String(idx + 1)} 负责专家`} value={stepExperts[idx] ?? ''} disabled={busy}
+              onChange={(event) => { const val = event.currentTarget.value; setStepExperts((prev) => ({ ...prev, [idx]: val })) }}>
+              <option value="">默认通道（自动分派）</option>
+              {EXPERT_REGISTRY.experts.map((expert) => <option key={expert.id} value={expert.id}>{`${expert.alias} · ${expert.title}`}</option>)}
+            </select>
+          </li>)}
+        </ul>
+        : null}
       <button type="button" className="primary-button" aria-label="存为 Playbook"
         disabled={!canSave}
         onClick={() => {
@@ -53,10 +79,10 @@ export function OrchestrationPage({ navigate, playbooks, onSaved }: {
           setBusy(true); setNote('')
           void onSaved({
             name: name.trim(),
-            steps: parsedSteps.map(instruction => ({ instruction, expertRef: null })),
+            steps: parsedSteps.map((instruction, idx) => resolveStepExpert(instruction, idx)),
           }).then((code) => {
             setBusy(false)
-            if (code === null) { setNote('已保存。可以在自动化编辑里选中它。'); setName(''); setSteps('') }
+            if (code === null) { setNote('已保存。可以在自动化编辑里选中它。'); setName(''); setSteps(''); setStepExperts({}) }
             else setNote(explainRefusal('保存被拒绝', code))
           })
         }}>存为 Playbook</button>
@@ -71,6 +97,20 @@ export function OrchestrationPage({ navigate, playbooks, onSaved }: {
             ? '还没有保存过 Playbook。'
             : `已有 ${String(playbooks.length)} 个 Playbook：${playbooks.map(book => book.name).join('、')}。`}
       </p>
+      {playbooks !== undefined && playbooks.length > 0
+        ? <ul className="workspace-list" aria-label="已保存 Playbook 列表">
+          {playbooks.map((book) => <li key={book.playbookRef} className="matter-row partition-row">
+            <div className="partition-row-main">
+              <strong>{book.name}</strong>
+              <small>{book.steps.map((st) => {
+                const exp = st.expertRef === null ? null : EXPERT_REGISTRY.experts.find((e) => e.id === st.expertRef)
+                return `${st.ordinal}. ${exp !== undefined && exp !== null ? `[${exp.alias}] ` : ''}${st.instruction}`
+              }).join(' → ')}</small>
+            </div>
+            <span className="control-item-badge">{`${String(book.steps.length)} 步`}</span>
+          </li>)}
+        </ul>
+        : null}
     </section>
     <section className="usage-card" aria-label="现在可以做什么">
       <h2>现在可以做什么</h2>

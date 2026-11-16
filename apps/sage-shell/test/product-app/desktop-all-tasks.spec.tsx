@@ -164,4 +164,20 @@ describe('全部任务 table over the matterList projection (R4)', () => {
     await click(container.querySelector<HTMLButtonElement>('button[aria-label="查看项目与工单"]')!)
     expect(page(container, '协作')).not.toBeNull()
   })
+
+  it('offers inline 恢复 on archived rows in 全部任务 and posts restore to /.sage/matter-admin (S3)', async () => {
+    const container = await mount({
+      matterList: {
+        state: 'read', code: null,
+        items: [item('r1', 'action', { lifecycle: 'archived', title: '已归档选品任务' })],
+        counts: { action: 1, inProgress: 0, acceptance: 0 },
+      },
+    })
+    const restoreBtn = container.querySelector<HTMLButtonElement>('button[aria-label="恢复已归档任务 已归档选品任务"]')
+    expect(restoreBtn).not.toBeNull()
+    await click(restoreBtn!)
+    const adminCall = vi.mocked(fetch).mock.calls.find(([url]) => url === '/.sage/matter-admin')
+    expect(adminCall).toBeDefined()
+    expect(JSON.parse(String(adminCall?.[1]?.body))).toEqual({ action: 'restore', matterRef: 'matter:r1' })
+  })
 })

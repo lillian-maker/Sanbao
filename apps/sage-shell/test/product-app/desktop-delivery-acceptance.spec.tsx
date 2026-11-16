@@ -170,4 +170,31 @@ describe('delivery acceptance card (frame 08)', () => {
     await click(button(container, '验收通过 产物-0.md'))
     expect(fetcher).not.toHaveBeenCalled()
   })
+
+  it('reflects the persisted acceptance lock from state.acceptance across remounts and notifies onDecided (S3)', async () => {
+    const decided = vi.fn()
+    const lockedCard = renderElement(createElement(DeliveryAcceptanceCard, {
+      artifacts: cards(1),
+      matterRef: 'matter:one',
+      acceptance: {
+        state: 'read',
+        decisions: [decision('accepted', '')],
+        locks: [lock],
+      },
+      onDecided: decided,
+    }))
+    expect(lockedCard.textContent).toContain('已验收，版本已锁定（版本 artifact:0）。')
+    expect(button(lockedCard, '验收通过 产物-0.md').disabled).toBe(true)
+    expect(button(lockedCard, '退回修改 产物-0.md').disabled).toBe(true)
+
+    const fetcher = vi.fn(async () => Response.json({ state: 'saved', decision: decision('accepted', ''), lock }))
+    vi.stubGlobal('fetch', fetcher)
+    const freshCard = renderElement(createElement(DeliveryAcceptanceCard, {
+      artifacts: cards(1),
+      matterRef: 'matter:one',
+      onDecided: decided,
+    }))
+    await click(button(freshCard, '验收通过 产物-0.md'))
+    expect(decided).toHaveBeenCalledTimes(1)
+  })
 })

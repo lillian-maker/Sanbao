@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Icon } from './icons.js'
-import { readLocalJsonMap } from './session-window-bag.js'
+import { readLocalJsonMap, writeLocalJsonMap } from './session-window-bag.js'
 import type { SettingsController } from './settings-controller.js'
 import { SHORTCUT_GROUPS } from './settings-observed.js'
 import type { ShortcutBinding } from '../../../appservice/contracts.js'
@@ -144,6 +144,7 @@ export function ShortcutsPane({ settings }: { readonly settings?: SettingsContro
         const saved: Record<string, string> = {}
         for (const binding of snapshot.read.value.shortcuts.bindings) saved[binding.command] = binding.keys
         setCustomShortcuts(saved)
+        writeLocalJsonMap('shortcuts', saved)
       }
     })
     void settings.refresh()
@@ -152,6 +153,7 @@ export function ShortcutsPane({ settings }: { readonly settings?: SettingsContro
   const saveCustomShortcut = (label: string, shortcut: string): void => {
     const next = { ...customShortcuts, [label]: shortcut }
     setCustomShortcuts(next)
+    writeLocalJsonMap('shortcuts', next)
     if (settings === undefined) return
     if (settings.saveShortcuts === undefined) {
       // No persistence seam: write nothing and say so, rather than claim a device save.

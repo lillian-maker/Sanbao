@@ -169,3 +169,16 @@ export async function fetchKnowledgeGraph(): Promise<DesktopKnowledgeGraph> {
     return { state: 'unavailable', code: 'knowledge-graph-unavailable' }
   }
 }
+
+export async function postKnowledgeGraph(body: Record<string, unknown>): Promise<{ readonly state: string, readonly id?: string, readonly code?: string, readonly message?: string }> {
+  try {
+    const response = await fetch('/.sage/knowledge/graph', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    })
+    return await response.json() as { state: string, id?: string, code?: string, message?: string }
+  } catch {
+    return { state: 'unavailable', code: 'knowledge-graph-unavailable' }
+  }
+}

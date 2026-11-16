@@ -22,6 +22,14 @@ export function createAcceptanceWiring(paths: SagePaths) {
   return {
     acceptance: () => acceptance.snapshot(),
     acceptanceDecide: (request: AcceptanceDecisionRequest) => acceptance.decide(request),
+    pendingCandidateCount: (matterRef: string, rawCount: number) => {
+      if (rawCount <= 0) return 0
+      const snap = acceptance.snapshot()
+      if (snap.state !== 'read') return rawCount
+      if (snap.locks.some((lock) => lock.matterRef === matterRef)) return 0
+      const latest = snap.decisions.filter((decision) => decision.matterRef === matterRef).at(-1)
+      return latest?.outcome === 'accepted' ? 0 : rawCount
+    },
   }
 }
 

@@ -14,6 +14,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { SAGE_LOGIN_PATH, SAGE_LOGOUT_PATH, SAGE_REQUEST_TIMEOUT_MS } from '../../contracts.js'
 import { readDesktopBootstrapState, readDesktopState, type DesktopBootstrapRead, type DesktopRead } from './client.js'
 import { selectDesktopMatter } from './matter-selection.js'
+import { restoreDesktopMatter } from './matter-admin-actions.js'
 import { mutateDesktopWorkspace } from './workspace-mutations.js'
 import { Icon } from './icons.js'
 import { createDevicePreferencesController, type DevicePreferencesController } from './device-preferences.js'
@@ -42,6 +43,7 @@ import { LoginPage } from './login-page.js'
 import { OnboardingPage } from './onboarding-page.js'
 import { UsageBillingPage } from './usage-billing-page.js'
 import { DesktopSessionView } from './session-view.js'
+import { stripInjectedUserContext } from './session-message-items.js'
 import { closeDesktopArtifact, openDesktopArtifact, retryDesktopArtifact, setDesktopArtifactFullscreen, setDesktopArtifactWindow } from './artifacts.js'
 import { answerDesktopApproval, answerDesktopClarification, editPendingInput, editQueueItem, removePendingInput, removeQueueItem, revokeDesktopApprovalGrant, withdrawDesktopApproval, type SessionControlResult } from './session-controls.js'
 import { readDesktopJobOutput } from './jobs.js'
@@ -241,6 +243,20 @@ export function DesktopPage({
       && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.isContentEditable)
     let gPressedAt = 0
     const onGlobalKey = (ev: globalThis.KeyboardEvent) => {
+      const snap = settingsController.snapshot()
+      const customBindings = snap.read.kind === 'read' ? snap.read.value.shortcuts.bindings : []
+      if (customBindings.length > 0 && !['Meta', 'Control', 'Alt', 'Shift'].includes(ev.key)) {
+        const parts = [...(ev.metaKey ? ['⌘'] : []), ...(ev.ctrlKey ? ['Ctrl'] : []), ...(ev.altKey ? ['Option'] : []), ...(ev.shiftKey ? ['Shift'] : [])]
+        const combo = parts.length > 0 ? [...parts, ev.key.length === 1 ? ev.key.toUpperCase() : ev.key].join(' + ') : null
+        const matched = combo === null ? undefined : customBindings.find((b) => b.keys === combo)
+        if (matched !== undefined) {
+          if (matched.command === '设置') { ev.preventDefault(); setSettingsInitialPane('appearance'); setPage('账号与设置'); return }
+          if (matched.command === '新任务') { ev.preventDefault(); setComposeNew(true); setPage('新任务'); return }
+          if (matched.command === '切换任务' || matched.command === '搜索当前任务') { ev.preventDefault(); setPage('搜索'); return }
+          if (matched.command === '打开或关闭左侧栏') { ev.preventDefault(); document.querySelector<HTMLButtonElement>('[aria-label="展开侧栏"], [aria-label="收起侧栏"]')?.click(); return }
+          if (matched.command === '打开或关闭右侧栏') { ev.preventDefault(); document.querySelector<HTMLButtonElement>('button[aria-label="侧面板"]')?.click(); return }
+        }
+      }
       const meta = ev.metaKey || ev.ctrlKey
       if (!meta && !ev.altKey) {
         if (isEditable(ev.target)) { gPressedAt = 0; return }
@@ -436,7 +452,7 @@ export function DesktopPage({
   const sidebarOpenMatter = state.kind === 'read' && state.matterList?.state === 'read' && state.activeContext?.contextGeneration != null
     ? (matterRef: string) => openMatterFromRoster(matterRef) : undefined
   const homeGuideVisible = taskSurface && (session === undefined || composing)
-  const { catalogDefault, credentialGuide, refreshCatalog } = useHomeGuideFacts({
+  const { catalogDefault, credentialGuide, onboardingProfile, refreshCatalog } = useHomeGuideFacts({
     ready: state.kind === 'read',
     signedIn: accountRead.kind === 'read' && accountRead.state.auth === 'signed-in',
     guideVisible: homeGuideVisible,
@@ -484,6 +500,7 @@ export function DesktopPage({
           ? (session === undefined || composing ? <HomeContent suggest={suggest}
               {...(credentialGuide === undefined ? {} : { credentialGuide })}
               {...(quickStartView === undefined ? {} : { quickStart: quickStartView })}
+              {...(onboardingProfile === undefined ? {} : { onboardingProfile })}
               {...(state.kind === 'read' && state.matterList?.state === 'read' && state.matterList.counts.inProgress > 0
                 ? {
                     inProgress: {
@@ -494,34 +511,28 @@ export function DesktopPage({
                         .map((item) => ({ matterRef: item.matterRef!, title: item.title, workspaceTitle: item.workspaceTitle, updatedAt: item.updatedAt })),
                       onViewAll: () => setPage('进行中'),
                       onOpen: (matterRef: string) => {
-                        const active = state.activeContext
-                        if (active?.state !== 'inactive') return
-                        const gen = active.contextGeneration
+                        const gen = state.activeContext?.contextGeneration ?? null
                         if (gen === null) return
                         void selectDesktopMatter(matterRef, gen).then((outcome) => {
-                          if (outcome.state === 'selected') { setNotice(`已恢复事项「${matterRef}」会话上下文。`); refreshNow() }
+                          if (outcome.state === 'selected') { setComposeNew(false); setNotice(`已恢复事项「${matterRef}」会话上下文。`); refreshNow() }
                           else if (outcome.state === 'refused') setNotice(explainRefusal('恢复事项未受理', outcome.code))
                         })
                       },
                     },
                   }
                 : {})}
-              resumableMatters={state.kind === 'read' && state.activeContext?.state === 'inactive' && state.matterList?.state === 'read' && state.matterLinks?.state === 'read'
+              resumableMatters={state.kind === 'read' && (state.activeContext?.state === 'inactive' || composing) && state.matterList?.state === 'read' && state.matterLinks?.state === 'read'
                 ? state.matterList.items
                     .filter((item) => item.lifecycle === 'active' && item.matterRef !== null && item.matterRef !== '' && state.matterLinks!.links.some((l) => l.matterRef === item.matterRef && l.isDefault))
                     .map((item) => ({ matterRef: item.matterRef!, title: item.title }))
                 : []}
               onResumeMatter={(matterRef) => {
-                if (state.kind !== 'read' || state.activeContext?.state !== 'inactive') return
-                const gen = state.activeContext.contextGeneration
+                if (state.kind !== 'read') return
+                const gen = state.activeContext?.contextGeneration ?? null
                 if (gen === null) return
                 void selectDesktopMatter(matterRef, gen).then((outcome) => {
-                  if (outcome.state === 'selected') {
-                    setNotice(`已恢复事项「${matterRef}」会话上下文。`)
-                    refreshNow()
-                  } else if (outcome.state === 'refused') {
-                    setNotice(explainRefusal('恢复事项未受理', outcome.code))
-                  }
+                  if (outcome.state === 'selected') { setComposeNew(false); setNotice(`已恢复事项「${matterRef}」会话上下文。`); refreshNow() }
+                  else if (outcome.state === 'refused') setNotice(explainRefusal('恢复事项未受理', outcome.code))
                 })
               }} />
             : <DesktopSessionView title={session.title} execution={session.execution} lastTurnEnd={session.lastTurnEnd}
@@ -560,6 +571,7 @@ export function DesktopPage({
               onJobRead={(jobId, range) => readDesktopJobOutput(jobId, range)}
               onVerifyQueue={() => refreshNow()}
               {...(state.kind === 'read' && state.artifacts !== undefined ? { artifacts: state.artifacts } : {})}
+              {...(state.kind === 'read' && state.acceptance !== undefined ? { acceptance: state.acceptance, onAcceptanceChanged: () => refreshNow() } : {})}
               {...(state.kind === 'read' && state.attachments !== undefined ? { attachments: state.attachments } : {})}
               onArtifactOpen={(artifactId) => runArtifactAction(() => openDesktopArtifact(artifactId))}
               onArtifactRetry={() => runArtifactAction(retryDesktopArtifact)}
@@ -573,6 +585,10 @@ export function DesktopPage({
                 : {})}
               onOpenExternal={(url) => runOpenExternal(url)}
               onSuggest={suggest}
+              onRetryTurn={(promptText) => {
+                changeDraft(stripInjectedUserContext(promptText).displayUserText)
+                void actOnSession('send')
+              }}
               onConfigureModels={() => navigate('账号与设置', 'models')}
               onOpenOrchestration={() => navigate('编排视图')}
               {...archive} />)
@@ -649,9 +665,9 @@ export function DesktopPage({
                 ? { onOpenMatter: (matterRef: string) => openMatterFromRoster(matterRef) }
                 : {})} />
           : page === '专家团队'
-            ? <ExpertTeamsPage />
+            ? <ExpertTeamsPage onBack={() => navigate('专家')} />
           : page === '专家协作网络'
-            ? <ExpertNetworkPage />
+            ? <ExpertNetworkPage onBack={() => navigate('专家')} />
           : page === '新建专家'
             ? <NewExpertWizardPage onBack={() => navigate('专家')} />
           : page === '编排视图'
@@ -677,12 +693,18 @@ export function DesktopPage({
             ? <AllTasksPage
               list={state.kind === 'read' ? state.matterList : undefined}
               navigate={navigate} onRetry={retry}
+              onRestoreMatter={(matterRef: string) => {
+                void restoreDesktopMatter(matterRef).then((res) => {
+                  if (res.ok) { setNotice('已恢复归档任务。'); refreshNow() }
+                  else setNotice(describeControlRefusal(res.code) ?? explainRefusal('恢复任务未受理', res.code ?? 'unknown'))
+                })
+              }}
               {...(state.kind === 'read' && state.matterList?.state === 'read'
                 && state.activeContext?.contextGeneration != null
                 ? { onOpenMatter: (matterRef: string) => openMatterFromRoster(matterRef) }
                 : {})} />
           : page === '通知中心'
-            ? <NotificationCenterPage list={state.kind === 'read' ? state.matterList : undefined} navigate={navigate}
+            ? <NotificationCenterPage list={state.kind === 'read' ? state.matterList : undefined} navigate={navigate} onRefresh={refreshNow}
               {...(state.kind === 'read' && state.matterList?.state === 'read' && state.activeContext?.contextGeneration !== undefined
                 ? { onOpenMatter: (matterRef: string) => openMatterFromRoster(matterRef) }
                 : {})} />
@@ -698,7 +720,7 @@ export function DesktopPage({
               }}
               {...(state.kind === 'read' && state.readoutCollaboration !== undefined ? { readoutCollaboration: state.readoutCollaboration } : {})} />
           : page === '自动化'
-            ? <AutomationPage onBack={() => navigate('新任务')}
+            ? <AutomationPage onBack={() => navigate('新任务')} onOpenOrchestration={() => navigate('编排视图')}
               {...(state.kind === 'read' && state.workspaces !== undefined && state.workspaces.state === 'read'
                 ? { workspaces: state.workspaces.entries.map((entry) => ({ workspaceId: entry.workspaceId, title: entry.title })) }
                 : {})}

@@ -146,6 +146,25 @@ describe('memory pane (S070)', () => {
     expect(post?.body).toEqual({ action: 'item-update', memoryId: 'MEM-E5F6A7B8', content: '表格优先用 Excel，PDF 只做存档' })
   })
 
+  it('+ 添加记忆 opens the inline create form and posts item-create (S4)', async () => {
+    const calls = stubFetch()
+    const container = await mountMemory()
+    const region = container.querySelector('[aria-label="记忆"]') as HTMLElement
+    act(() => { button(region, '添加记忆 近期项目').click() })
+    await act(async () => {})
+    const input = region.querySelector<HTMLInputElement>('input[aria-label="新建记忆内容 近期项目"]')!
+    expect(input).not.toBeNull()
+    const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')!.set!
+    act(() => {
+      setter.call(input, '正在推进北美站吸尘器 Q4 首发')
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    act(() => { button(region, '保存新建记忆 近期项目').click() })
+    await act(async () => {})
+    const post = calls.find((call) => call.method === 'POST')
+    expect(post?.body).toEqual({ action: 'item-create', category: 'recent-projects', content: '正在推进北美站吸尘器 Q4 首发' })
+  })
+
   it('shows the honest unavailable face when the route denies', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ code: 'memory-store-unavailable' }), { status: 200 })))
     const container = await mountMemory()

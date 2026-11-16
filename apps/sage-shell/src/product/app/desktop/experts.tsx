@@ -3,7 +3,7 @@ import { deriveExpertDeliverableWorkflow, type ExpertDeliverableWorkflow } from 
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 
 import { EXPERT_REGISTRY, type ExpertRecord } from '../../expert-registry.generated.js'
-import { fetchCustomExperts, type CustomExpertEntry } from './expert-directory.js'
+import { fetchCustomExperts, postExpertDirectory, type CustomExpertEntry } from './expert-directory.js'
 import { Icon } from './icons.js'
 
 const KIND_LABEL: Record<ExpertRecord['roleKind'], string> = { MGT: '管理身份', AGT: '岗位专家' }
@@ -51,6 +51,10 @@ export function ExpertsPage({ onStartChat, onStartDeliverableWorkflow, onOpenTea
   const [profileTab, setProfileTab] = useState<ProfileTab>('overview')
   const [createNoticeOpen, setCreateNoticeOpen] = useState(false)
   const [customExperts, setCustomExperts] = useState<readonly CustomExpertEntry[]>([])
+  const [customEditing, setCustomEditing] = useState(false)
+  const [customEditDraft, setCustomEditDraft] = useState<{ readonly name: string; readonly role: string; readonly duty: string }>({ name: '', role: '', duty: '' })
+  const [customBusy, setCustomBusy] = useState(false)
+  const [customNotice, setCustomNotice] = useState<string | null>(null)
   const createRootRef = useRef<HTMLDivElement>(null)
   const createTriggerRef = useRef<HTMLButtonElement>(null)
   const searchInputRef = useRef<HTMLInputElement>(null)
@@ -208,7 +212,73 @@ export function ExpertsPage({ onStartChat, onStartDeliverableWorkflow, onOpenTea
             onClick={() => onStartChat?.(selectedExpert, promptText, selectedExpert.roleKind === 'AGT' ? EXPERT_PRESET_BUNDLES[selectedExpert.id]?.presetId : undefined)}>
             <Icon name="chat" size={17} />对话
           </button>
+          {customIds.has(selectedExpert.id)
+            ? <div className="page-tools">
+              <button type="button" className="text-button" aria-label={`编辑自建专家 ${selectedExpert.alias}`} disabled={customBusy}
+                onClick={() => {
+                  setCustomEditDraft({ name: selectedExpert.alias, role: selectedExpert.title, duty: selectedExpert.mission })
+                  setCustomEditing((open) => !open)
+                  setCustomNotice(null)
+                }}>{customEditing ? '取消编辑' : '编辑资料'}</button>
+              <button type="button" className="text-button danger-button" aria-label={`删除自建专家 ${selectedExpert.alias}`} disabled={customBusy}
+                onClick={() => {
+                  setCustomBusy(true)
+                  setCustomNotice(null)
+                  void postExpertDirectory('/.sage/experts', { action: 'remove', expertId: selectedExpert.id }).then(async (res) => {
+                    setCustomBusy(false)
+                    if (res.state === 'saved') {
+                      const rows = await fetchCustomExperts()
+                      setCustomExperts(rows)
+                      setSelectedExpertId(null)
+                    } else {
+                      setCustomNotice(res.message ?? '删除未完成：该专家可能仍被团队引用。')
+                    }
+                  }).catch(() => { setCustomBusy(false); setCustomNotice('删除未完成。') })
+                }}>删除专家</button>
+            </div>
+            : null}
         </section>
+        {customNotice !== null ? <p className="workspace-note" role="status">{customNotice}</p> : null}
+        {customEditing && customIds.has(selectedExpert.id)
+          ? <section className="sg-card" aria-label="编辑自建专家资料">
+            <label className="new-matter-field">专家名称
+              <input aria-label="编辑专家名称" value={customEditDraft.name}
+                onChange={(event) => setCustomEditDraft((prev) => ({ ...prev, name: event.currentTarget.value }))} />
+            </label>
+            <label className="new-matter-field">岗位名称
+              <input aria-label="编辑岗位名称" value={customEditDraft.role}
+                onChange={(event) => setCustomEditDraft((prev) => ({ ...prev, role: event.currentTarget.value }))} />
+            </label>
+            <label className="new-matter-field">职责描述
+              <textarea aria-label="编辑职责描述" rows={2} value={customEditDraft.duty}
+                onChange={(event) => setCustomEditDraft((prev) => ({ ...prev, duty: event.currentTarget.value }))} />
+            </label>
+            <div className="page-tools">
+              <button type="button" className="text-button" aria-label="保存自建专家修改"
+                disabled={customBusy || customEditDraft.name.trim() === '' || customEditDraft.role.trim() === '' || customEditDraft.duty.trim() === ''}
+                onClick={() => {
+                  setCustomBusy(true)
+                  setCustomNotice(null)
+                  void postExpertDirectory('/.sage/experts', {
+                    action: 'update',
+                    expertId: selectedExpert.id,
+                    name: customEditDraft.name.trim(),
+                    role: customEditDraft.role.trim(),
+                    duty: customEditDraft.duty.trim(),
+                  }).then(async (res) => {
+                    setCustomBusy(false)
+                    if (res.state === 'saved') {
+                      setCustomEditing(false)
+                      setCustomExperts(await fetchCustomExperts())
+                      setCustomNotice('已保存专家资料。')
+                    } else {
+                      setCustomNotice(res.message ?? '保存未完成。')
+                    }
+                  }).catch(() => { setCustomBusy(false); setCustomNotice('保存未完成。') })
+                }}>保存修改</button>
+            </div>
+          </section>
+          : null}
         <div className="sg-profile-layout">
           <section className="sg-card" aria-label="负责事项与工作方式">
             <h2>负责事项</h2>

@@ -33,11 +33,30 @@ export function ReasoningDisclosure({ block, running }: {
       aria-label={expanded ? '收起思考过程' : '展开思考过程'}
       onClick={() => setExpanded((value) => !value)}>
       <span className="reasoning-label">思考过程</span>
-      {firstLine !== '' ? <span className="reasoning-summary">{firstLine}</span> : null}
+      {firstLine !== '' ? <span className="reasoning-summary"> · {firstLine}</span> : null}
       <span className="reasoning-chevron" aria-hidden>{expanded ? '▾' : '▸'}</span>
     </button>
     {expanded ? <div className="reasoning-body">{block.text}</div> : null}
   </div>
+}
+
+export function stripInjectedUserContext(raw: string): {
+  readonly displayUserText: string
+  readonly ecHash: string | null
+  readonly ecSources: readonly string[]
+} {
+  const current = raw.replace(/^(?:\[@preset:[^\]]+\]\s*|\[\/(?:skill|plugin):[^\]]+\]\s*)+/u, '')
+  const ecMatch = current.match(/^【EffectiveContext sha256:([a-f0-9]{12}) · sources:([^】]*)】\n?/u)
+  const afterEc = ecMatch !== null ? current.slice(ecMatch[0].length) : current
+  const strippedLines = ecMatch !== null
+    ? afterEc.split('\n').filter((line) => !/^【(?:EffectiveContext|已启用扩展技能|岗位专家 Preset|已挂载|工作区规则 |Listing v1\.1 返工归因账本实况|Sage 跨境|Sage 头程|Sage 欧美站点|Sage 1688|Sage Outcome|Sage Better Harness|Sage Ultra Review|Sage Dreams|Sage Goal|Sage WakerFlow|Sage Insights|Sage Magpie|Sage 跨中转站|知识库「)/u.test(line.trim()))
+    : []
+  const displayUserText = ecMatch === null
+    ? (current !== '' ? current : raw)
+    : (strippedLines.join('\n').trim() !== '' ? strippedLines.join('\n').trim() : afterEc.trim())
+  const ecHash = ecMatch !== null ? ecMatch[1]! : null
+  const ecSources = ecMatch !== null && ecMatch[2]!.trim() !== '' ? ecMatch[2]!.split(',') : []
+  return { displayUserText, ecHash, ecSources }
 }
 
 export function UserMessageItem({
@@ -99,6 +118,44 @@ export function UserMessageItem({
     }
   }
 
+  const runSaveAndResend = async () => {
+    if (busy || messageRef === null) return
+    const trimmed = draft.trim()
+    if (trimmed === '') {
+      setNote('编辑内容不能为空。')
+      return
+    }
+    setBusy(true)
+    try {
+      const saved = await saveDesktopSessionEdit(messageRef, trimmed)
+      if (saved.kind !== 'saved') {
+        setNote(saved.kind === 'unknown' ? '保存编辑版本未完成（网络或超时）。' : explainRefusal('保存编辑版本被拒绝', saved.code))
+        return
+      }
+      setRecord(saved.record)
+      setEditing(false)
+      const resent = await resendDesktopSessionEdit(saved.record.editId, workspacePath)
+      if (resent.kind === 'recorded') {
+        setLatestVersion(resent.version)
+        if (resent.version.submission === 'accepted' || resent.version.submission === 'effective') {
+          setNote(`编辑版本 v${String(resent.version.version)} 已保存并重发（回执 ${resent.version.requestId}）。`)
+        } else if (resent.version.submission === 'unknown') {
+          recordRefusal('编辑版本重发结果未知', resent.version.code)
+          setNote(`编辑版本 v${String(resent.version.version)} 重发结果未知——请先点击「核对重发状态」，切勿直接重发。`)
+        } else {
+          setNote(`编辑版本 v${String(resent.version.version)} 状态：${SUBMISSION_LABEL[resent.version.submission]}。`)
+        }
+      } else {
+        const v = saved.record.versions.find((x) => x.version === saved.record.activeVersion) ?? saved.record.versions[saved.record.versions.length - 1] ?? null
+        setLatestVersion(v)
+        setNote(resent.kind === 'unknown' ? '已保存版本，但重发请求结果未知——请先点击「核对重发状态」。' : explainRefusal('重发编辑版本被拒绝', resent.code))
+      }
+      onChanged?.()
+    } finally {
+      setBusy(false)
+    }
+  }
+
   const runResend = async () => {
     if (busy || record === null) return
     setBusy(true)
@@ -145,14 +202,7 @@ export function UserMessageItem({
     }
   }
 
-  const ecMatch = /^【EffectiveContext sha256:([a-f0-9]{12}) · sources:([^】]*)】\n?/u.exec(text)
-  const afterEc = ecMatch !== null ? text.slice(ecMatch[0].length) : text
-  const strippedLines = ecMatch !== null
-    ? afterEc.split('\n').filter((line) => !/^【(?:EffectiveContext|已启用扩展技能|岗位专家 Preset|已挂载|Listing v1\.1 返工归因账本实况|Sage 跨境|Sage 头程|Sage 欧美站点|Sage 1688|Sage Outcome|Sage Better Harness|Sage Ultra Review|Sage Dreams|Sage Goal|Sage WakerFlow|Sage Insights|Sage Magpie|Sage 跨中转站|知识库「)/u.test(line.trim()))
-    : []
-  const displayUserText = ecMatch === null ? text : (strippedLines.join('\n').trim() !== '' ? strippedLines.join('\n').trim() : afterEc.trim())
-  const ecHash = ecMatch !== null ? ecMatch[1]! : null
-  const ecSources = ecMatch !== null && ecMatch[2]!.trim() !== '' ? ecMatch[2]!.split(',') : []
+  const { displayUserText, ecHash, ecSources } = stripInjectedUserContext(text)
 
   // F-008 (2026-11-10 audit): accessible names carry a short excerpt of the message, never the request id.
   const excerpt = displayUserText.length > 12 ? `${displayUserText.slice(0, 12)}…` : displayUserText
@@ -161,7 +211,7 @@ export function UserMessageItem({
   const versionCount = record === null ? 0 : record.versions.length + 1
   const position = versionCount === 0 ? 0 : Math.min(viewPos, versionCount - 1)
   const viewingVersion = position === 0 || record === null ? null : record.versions[position - 1] ?? null
-  const bubbleText = viewingVersion === null ? displayUserText : viewingVersion.text
+  const bubbleText = viewingVersion === null ? displayUserText : stripInjectedUserContext(viewingVersion.text).displayUserText
   return <div className="user-message" {...(messageRef === null ? {} : { 'data-message-ref': messageRef })}>
     <span>{bubbleText}</span>
     {record !== null && versionCount > 1
@@ -200,6 +250,7 @@ export function UserMessageItem({
           onChange={(event) => setDraft(event.target.value)}
         />
         <button type="button" className="text-button" aria-label={`保存消息编辑「${excerpt}」`} disabled={busy} onClick={() => { void runSave() }}>保存版本</button>
+        <button type="button" className="text-button" aria-label={`保存并重发消息编辑「${excerpt}」`} disabled={busy} onClick={() => { void runSaveAndResend() }}>保存并重发</button>
         <button type="button" className="text-button" aria-label={`取消消息编辑「${excerpt}」`} disabled={busy} onClick={() => setEditing(false)}>取消</button>
       </div>
       : null}

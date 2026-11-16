@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react'
+import { EXPERT_REGISTRY } from '../../expert-registry.generated.js'
 
 /** 新建专家向导骨架（帧 32-38 的七步）。
  *
@@ -62,7 +63,23 @@ function StepFields({ step, draft, patch }: {
         </div>
         {draft.origin === 'blank' ? null : <label className="new-matter-field">复制来源
           <input aria-label="复制来源专家" placeholder="例如：衡远" value={draft.copyFrom}
-            onChange={event => patch({ copyFrom: event.currentTarget.value })} />
+            onChange={event => {
+              const val = event.currentTarget.value
+              const matched = val.trim() === ''
+                ? undefined
+                : EXPERT_REGISTRY.experts.find((expert) => expert.alias === val.trim() || expert.title === val.trim() || expert.id === val.trim())
+              if (matched !== undefined) {
+                patch({
+                  copyFrom: val,
+                  ...(draft.name.trim() === '' ? { name: `${matched.alias}（副本）` } : {}),
+                  ...(draft.role.trim() === '' ? { role: matched.title } : {}),
+                  ...(draft.duty.trim() === '' ? { duty: matched.mission } : {}),
+                  ...(draft.style.trim() === '' ? { style: matched.personality } : {}),
+                })
+              } else {
+                patch({ copyFrom: val })
+              }
+            }} />
         </label>}
       </>
     case 'identity':

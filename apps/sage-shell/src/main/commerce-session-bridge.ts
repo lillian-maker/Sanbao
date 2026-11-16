@@ -16,6 +16,7 @@ import { readExtensionsUserLayer } from './extensions.js'
 import { appendZeroContentAuditLog, persistQoderDomainArtifacts, readQoderDomainStoreCounts, readZeroContentAuditLog } from './qoder-domain-stores.js'
 export { persistQoderDomainArtifacts, readQoderDomainStoreCounts, readZeroContentAuditLog }
 import { readKnowledgeBases, readKnowledgeEntries } from './knowledge-store.js'
+import { readWorkspaceRules } from './workspace-rules-store.js'
 import type { SagePaths } from '../profile/paths.js'
 import {
   BUILTIN_MCP_TOOL_SCHEMAS,
@@ -92,7 +93,7 @@ export interface EffectiveContextResolution {
 export function resolveEffectiveContext(
   paths: SagePaths,
   rawCombinedText: string,
-  options?: { readonly deferPersist?: boolean; readonly matterRef?: string | null },
+  options?: { readonly deferPersist?: boolean; readonly matterRef?: string | null; readonly workspaceRef?: string | null },
 ): EffectiveContextResolution {
   const combined = redactOutboundSecrets(rawCombinedText).redactedText
   const sources: string[] = []
@@ -155,7 +156,15 @@ export function resolveEffectiveContext(
       }
     }
   }
-  const allMetaLines = [...expertLine, ...sopLines, ...pluginLines, ...kbLines, ...commerceLines]
+  const wsRulesRead = readWorkspaceRules(paths.root)
+  const activeRules = wsRulesRead.state === 'read'
+    ? wsRulesRead.rules.filter((rule) => rule.status === 'active' && (options?.workspaceRef === undefined || options.workspaceRef === null || rule.workspaceRef === options.workspaceRef)).slice(0, 5)
+    : []
+  const ruleLines = activeRules.map((rule) => {
+    sources.push(`rule:${rule.ruleId}`)
+    return `【工作区规则 ${rule.title}：${rule.body.replace(/\s+/gu, ' ').slice(0, 300)}】`
+  })
+  const allMetaLines = [...expertLine, ...sopLines, ...pluginLines, ...kbLines, ...ruleLines, ...commerceLines]
   const contextHash = createHash('sha256').update(JSON.stringify({ sources, meta: allMetaLines })).digest('hex').slice(0, 12)
   const headerLine = allMetaLines.length > 0 ? [`【EffectiveContext sha256:${contextHash} · sources:${sources.join(',')}】`] : []
   const fullMeta = [...headerLine, ...allMetaLines]

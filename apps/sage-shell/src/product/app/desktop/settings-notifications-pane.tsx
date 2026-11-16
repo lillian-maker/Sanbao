@@ -126,16 +126,17 @@ export function NotificationsPane({ settings }: { readonly settings?: SettingsCo
         <span>勿扰期间只保留“需要我处理”的系统推送</span>
       </label>
       <p className="settings-notification-window">
-        {values?.dndStart ?? '22:00'} – {values?.dndEnd ?? '08:00'}
         {values !== null ? (
           <>
-            {' '}<input type="time" aria-label="勿扰开始时间" value={values.dndStart} disabled={!canSave}
+            <input type="time" aria-label="勿扰开始时间" value={values.dndStart} disabled={!canSave}
               onChange={(event) => persist({ dndStart: event.currentTarget.value })} />
             {' – '}
             <input type="time" aria-label="勿扰结束时间" value={values.dndEnd} disabled={!canSave}
               onChange={(event) => persist({ dndEnd: event.currentTarget.value })} />
           </>
-        ) : null}
+        ) : (
+          '22:00 – 08:00'
+        )}
       </p>
     </section>
 

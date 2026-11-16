@@ -64,6 +64,52 @@ describe('orchestration page (frames 21-22)', () => {
     expect(container.textContent).toContain('步骤执行')
     expect(container.textContent).not.toContain('Playbook 存储：可命名保存')
   })
+
+  it('binds experts per step and renders saved Playbooks with step-expert labels (S6)', async () => {
+    const savedPayloads: unknown[] = []
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root = createRoot(container)
+    act(() => {
+      root.render(createElement(OrchestrationPage, {
+        navigate,
+        playbooks: [{
+          playbookRef: 'PB-001',
+          name: '新品上架巡检',
+          steps: [{ ordinal: 1, instruction: '核对库存与价格', expertRef: 'AGT-001' }],
+          savedAt: '2026-11-17T00:00:00Z',
+          savedFrom: 'orchestration',
+        }],
+        onSaved: async (req) => { savedPayloads.push(req); return null },
+      }))
+    })
+    cleanups.push(() => { act(() => root.unmount()); container.remove() })
+
+    expect(container.querySelector('[aria-label="已保存 Playbook 列表"]')?.textContent).toContain('新品上架巡检')
+    expect(container.querySelector('[aria-label="已保存 Playbook 列表"]')?.textContent).toContain('核对库存与价格')
+
+    const nameInput = container.querySelector<HTMLInputElement>('input[aria-label="Playbook 名称"]')!
+    const stepsInput = container.querySelector<HTMLTextAreaElement>('textarea[aria-label="Playbook 步骤"]')!
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(nameInput, '跨境周报编排')
+    act(() => { nameInput.dispatchEvent(new Event('input', { bubbles: true })) })
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(stepsInput, '第一步收集销量\n第二步核算毛利')
+    act(() => { stepsInput.dispatchEvent(new Event('input', { bubbles: true })) })
+
+    const step1Select = container.querySelector<HTMLSelectElement>('select[aria-label="步骤 1 负责专家"]')!
+    expect(step1Select).not.toBeNull()
+    Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')!.set!.call(step1Select, 'AGT-001')
+    act(() => { step1Select.dispatchEvent(new Event('change', { bubbles: true })) })
+
+    const saveBtn = container.querySelector<HTMLButtonElement>('button[aria-label="存为 Playbook"]')!
+    await act(async () => { saveBtn.click() })
+    expect(savedPayloads).toEqual([{
+      name: '跨境周报编排',
+      steps: [
+        { instruction: '第一步收集销量', expertRef: 'AGT-001' },
+        { instruction: '第二步核算毛利', expertRef: null },
+      ],
+    }])
+  })
 })
 
 describe('pinned breakpoints (frames 99-104)', () => {

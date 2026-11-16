@@ -212,6 +212,7 @@ export function ExtensionsPage({ controller }: { readonly controller?: Extension
   // detail); it stores the resolved object so a refresh can never orphan the view.
   const [detail, setDetail] = useState<{ readonly kind: 'skill'; readonly skill: PresetSkill } | InstalledExtensionDetail | null>(null)
   const [mcpCatalog, setMcpCatalog] = useState<DesktopMcpCatalog | null>(null)
+  const [mcpPrefillName, setMcpPrefillName] = useState<string | undefined>(undefined)
   useEffect(() => {
     if (controller === undefined) return
     const unsubscribe = controller.subscribe(setSnapshot)
@@ -242,7 +243,7 @@ export function ExtensionsPage({ controller }: { readonly controller?: Extension
         ? <PresetSkillDetail skill={detail.skill} onBack={() => setDetail(null)} />
         : detail.kind === 'builtin-connector'
           ? <BuiltinConnectorDetail id={detail.id} onBack={() => setDetail(null)}
-            onAddConnector={() => { setDetail(null); setAdding(true) }} />
+            onAddConnector={() => { setMcpPrefillName(detail.id.replace(/^mcp:/u, '')); setDetail(null); setAdding(true) }} />
           : detail.kind === 'mcp-server'
             ? <McpServerDetail server={detail.server} onBack={() => setDetail(null)} />
             : <InstalledEntryDetail entry={detail.entry} removable={detail.removable}
@@ -341,7 +342,7 @@ export function ExtensionsPage({ controller }: { readonly controller?: Extension
       })()
       : <div className="extensions-empty" role="status" data-reason={unavailableCode ?? 'extensions-store-unavailable'}>{extensionsUnavailableText(unavailableCode)}</div>}
     {kind === '连接器' && adding
-      ? <McpForm onClose={() => setAdding(false)} />
+      ? <McpForm onClose={() => { setAdding(false); setMcpPrefillName(undefined) }} {...(mcpPrefillName === undefined ? {} : { initialName: mcpPrefillName })} />
       : null}
   </section>
 }
@@ -506,7 +507,14 @@ export function SearchPage({ navigate, restoreFocus, onOpenMatter }: { readonly 
     }}>
       <SearchResult outcome={outcome} activeIndex={activeIndex} onSelect={setActiveIndex}
         showMatters={filter !== 'session'} showSessions={filter !== 'matter'}
-        {...(onOpenMatter === undefined ? {} : { onOpenMatter })} onOpenSession={(sid) => setNotice(`已选中会话命中记录（${shortSessionId(sid)}）。`)} />
+        {...(onOpenMatter === undefined ? {} : { onOpenMatter })}
+        onOpenSession={(sid) => {
+          if (onOpenMatter !== undefined && outcome.kind === 'read' && outcome.matters.length === 1) {
+            onOpenMatter(outcome.matters[0]!.matterRef)
+            return
+          }
+          setNotice(`已选中会话命中记录（${shortSessionId(sid)}）。`)
+        }} />
     </div>}
     <button className="text-button" onClick={() => { navigate('新任务'); restoreFocus?.() }}>返回任务输入</button>
   </section>

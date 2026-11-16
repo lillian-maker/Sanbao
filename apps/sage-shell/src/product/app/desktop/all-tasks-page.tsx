@@ -38,6 +38,7 @@ export type AllTasksPageProps = {
   readonly list: DesktopMatterList | undefined
   readonly navigate: (page: Page) => void
   readonly onOpenMatter?: (matterRef: string) => void
+  readonly onRestoreMatter?: (matterRef: string) => void
   /** Re-reads the roster; the unavailable panel offers it as the one recovery action. */
   readonly onRetry?: () => void
 }
@@ -49,7 +50,7 @@ function countOf(counts: DesktopMatterList['counts'], filter: TaskFilter): numbe
   return counts.action + counts.inProgress + counts.acceptance
 }
 
-function Row({ item, onOpen }: { readonly item: DesktopMatterListItem, readonly onOpen?: () => void }): ReactNode {
+function Row({ item, onOpen, onRestore }: { readonly item: DesktopMatterListItem, readonly onOpen?: () => void, readonly onRestore?: () => void }): ReactNode {
   const openable = onOpen !== undefined && item.matterRef !== null && item.lifecycle === 'active'
   const updated = formatRelativeTime(item.updatedAt)
   const workspace = item.workspaceTitle === null || item.workspaceTitle.trim() === '' ? null : item.workspaceTitle
@@ -77,6 +78,10 @@ function Row({ item, onOpen }: { readonly item: DesktopMatterListItem, readonly 
         <strong>{item.title}</strong>
         {item.lifecycle === 'archived' ? <span className="control-item-badge">已归档</span> : null}
         {blocked === null ? null : <small className="all-tasks-cell-note">{blocked}</small>}
+        {item.lifecycle === 'archived' && onRestore !== undefined
+          ? <button type="button" className="text-button" aria-label={`恢复已归档任务 ${item.title}`}
+            onClick={(event) => { event.stopPropagation(); onRestore() }}>恢复</button>
+          : null}
       </span>
     </td>
     <td className={workspace === null ? 'all-tasks-workspace-unlinked' : undefined}>{workspace ?? '未关联'}</td>
@@ -85,7 +90,7 @@ function Row({ item, onOpen }: { readonly item: DesktopMatterListItem, readonly 
   </tr>
 }
 
-export function AllTasksPage({ list, navigate, onOpenMatter, onRetry }: AllTasksPageProps): ReactNode {
+export function AllTasksPage({ list, navigate, onOpenMatter, onRestoreMatter, onRetry }: AllTasksPageProps): ReactNode {
   const [filter, setFilter] = useState<TaskFilter>('all')
   const counts = list?.state === 'read' ? list.counts : null
   const items = list?.state === 'read'
@@ -122,7 +127,8 @@ export function AllTasksPage({ list, navigate, onOpenMatter, onRetry }: AllTasks
             </thead>
             <tbody>
               {items.map(item => <Row key={item.itemId} item={item}
-                {...(onOpenMatter === undefined || item.matterRef === null ? {} : { onOpen: () => onOpenMatter(item.matterRef as string) })} />)}
+                {...(onOpenMatter === undefined || item.matterRef === null ? {} : { onOpen: () => onOpenMatter(item.matterRef as string) })}
+                {...(onRestoreMatter === undefined || item.matterRef === null ? {} : { onRestore: () => onRestoreMatter(item.matterRef as string) })} />)}
             </tbody>
           </table>}
     <footer className="all-tasks-footer">

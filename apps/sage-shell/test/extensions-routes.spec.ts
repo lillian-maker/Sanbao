@@ -160,13 +160,13 @@ describe('the runtime inventory fold rides the read DTO as its own fact', () => 
   })
 })
 
-describe('the plugins home reads (empty is a fact) and every other home is named absent', () => {
-  it('reads a missing user layer as a true zero while the three absent homes stay named', async () => {
+describe('the plugins home and every optional category layer read a missing file as a true zero', () => {
+  it('reads a missing user layer as a true zero across plugins, skills, connectors, and agents', async () => {
     const categories = await readCategories(await freshRoot())
     expect(categories.plugins).toEqual({ state: 'read', items: [] })
-    expect(categories.skills).toEqual({ state: 'unavailable', code: 'extensions-home-absent' })
-    expect(categories.connectors).toEqual({ state: 'unavailable', code: 'extensions-home-absent' })
-    expect(categories.agents).toEqual({ state: 'unavailable', code: 'extensions-home-absent' })
+    expect(categories.skills).toEqual({ state: 'read', items: [] })
+    expect(categories.connectors).toEqual({ state: 'read', items: [] })
+    expect(categories.agents).toEqual({ state: 'read', items: [] })
   })
 
   it('reads a comments-only or empty-array user layer as the same true zero', async () => {

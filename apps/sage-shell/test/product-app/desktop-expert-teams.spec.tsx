@@ -269,4 +269,23 @@ describe('new expert wizard (frames 32-38)', () => {
     expect(section(container, '新建专家')?.textContent).toContain('专家已保存到本地目录：USR-NEW00001')
     expect(section(container, '新建专家')?.textContent).toContain('不授予运行时权限')
   })
+
+  it('pre-fills draft fields when copying from an existing built-in expert and returns from 专家团队 via 返回专家目录 (S5)', async () => {
+    const container = await mount()
+    await click(button(container, '专家'))
+    await click(button(container, '专家团队'))
+    expect(section(container, '专家团队')).not.toBeNull()
+    await click(button(container, '返回专家目录'))
+    expect(section(container, '专家')).not.toBeNull()
+
+    await click(button(container, '新建专家'))
+    await click(button(container, '前往新建专家向导'))
+    const page = section(container, '新建专家')!
+    const copyRadio = Array.from(page.querySelectorAll('label')).find((el) => el.textContent?.includes('从现有专家复制'))?.querySelector('input')!
+    await click(copyRadio)
+    const firstBuiltin = EXPERT_REGISTRY.experts[0]!
+    typeInto(page.querySelector<HTMLInputElement>('input[aria-label="复制来源专家"]')!, firstBuiltin.alias)
+    expect(page.querySelector('[aria-label="专家草稿预览"]')?.textContent).toContain(`${firstBuiltin.alias}（副本）`)
+    expect(page.querySelector('[aria-label="专家草稿预览"]')?.textContent).toContain(firstBuiltin.title)
+  })
 })

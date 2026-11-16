@@ -243,6 +243,36 @@ Sage 的界面模式是 Operate：用户在做事，界面服务任务。雄心�
 - 已完成：运行台账按本地日分组 + 实算耗时 + 全量计数 + 结果/定义筛选；新建自动化表单收敛为名称+Playbook+调度（手动/每N分钟）+开关，经 `/.sage/automation` save 落成真实定义；删除模块内存草稿、本地/云端范围筛选与合同无法承载的表单字段（[Note](../notes/implemented/surface/2026-11-17-automation-run-ledger-and-real-save.md)，ADR-0491 D15）。
 - 验证：`desktop-automation-runs.spec.tsx` 新增 2 项（分组/筛选/清空、save 载荷与刷新），`test/product-app/` 全过，`tsc --noEmit` 0。
 
+### S1 P0 阻断与对比度修复（2026-11-17 完成）
+
+- 已完成：4 套命名视觉风格（`sharp-electric`/`fashion-editorial`/`comfortable-legible`/`minimal-focus`）补齐深色 `action-text`（对比度 ≥ 4.5:1，入 `theme-tokens.spec.ts`）；`main/extensions.ts` 对未创建的 `skills/connectors/agents.json` 返回真实空列表 `{state:'read',items:[]}`（根除 `extensions-home-absent` 假报错）；首页内联保存 API Key 时若 `catalog.default` 为空则自动将 `deepseek-official` 首个模型设为默认，且 `actOnSession('send')` 对冷启动 `runtime-inventory-pending` 执行有界重试；修复 `composing` 态下首页「进行中」任务与恢复芯片点击无响应缺陷；统一左下角「关于 Sage」弹窗与设置面板的 `appVersion/build/dataRoot` 事实源，静默 `#sage-trial-banner` 读屏属性（[Note](../notes/implemented/surface/2026-11-17-s1-p0-contrast-and-first-run-handoff.md)，ADR-0491 D16）。
+- 验证：`theme-tokens.spec.ts`、`style-matrix.spec.ts`、`extensions-routes.spec.ts`、`trial-mode.spec.ts`、`desktop-extensions.spec.tsx`、`desktop-page.spec.tsx` 共 205 项通过，`tsc --noEmit` 0。
+
+### S2 动态会话层与 Composer 重构（2026-11-17 完成）
+
+- 已完成：`ReasoningDisclosure` 摘要分隔符与 `stripInjectedUserContext` 全版本注入头剥离；用户消息编辑新增一键「保存并重发」；回合失败卡片新增一键「重新发送」；消除内联过程与 `TurnProcessFooter` 的耗时/步数重复，成果计数对齐已完成文件写入数；新增向上滚动时的「↓ 回到底部」胶囊；修复 `SessionArchiveSection` 渲染 `runState` 的分页状态源；Composer 发送前自动上传 `candidate` 附件并按 UTF-8 字节预算裁剪工作区文件引用片段（[Note](../notes/implemented/surface/2026-11-17-s2-session-and-composer-overhaul.md)，ADR-0491 D17）。
+- 验证：`test/product-app/` 57 文件 672 项全过，`tsc --noEmit` 0，`pnpm run build` 0。
+
+### S3 任务生命周期闭环（2026-11-17 完成）
+
+- 已完成：`createAcceptanceWiring` 新增 `pendingCandidateCount` 使已锁定/已通过验收的事项退出「待验收」分区，`DeliveryAcceptanceCard` 消费持久态 `state.acceptance` 并触发全局刷新；`commerce-session-bridge.ts` 读取 `workspace-rules/rules.json` 的活跃规则自动注入会话上下文；`WorkspacePage` 工作区行在活动会话下仍可点击编辑图标/颜色/描述；`NotificationCenterPage` 标记已读与工单决策后同步刷新顶栏铃铛未读数，修复「通知设置」深链至 `notifications` 面板；`AllTasksPage` 已归档行新增行内「恢复」按钮（[Note](../notes/implemented/surface/2026-11-17-s3-lifecycle-and-workspace-rules-closure.md)，ADR-0491 D18）。
+- 验证：`test/product-app/` 57 文件 674 项全过，`tsc --noEmit` 0，`pnpm run build` 0。
+
+### S4 设置中心与首启画像贯通（2026-11-17 完成）
+
+- 已完成：首次引导 Step 2 `markets/channels/categories` 接入首页建议卡提示词与「设置 › 个人资料」业务范围展示；`MemoryPane` 补齐三分组「+ 添加记忆」行内创建表单（`item-create`）；`ShortcutsPane` 同步 `session-window-bag` 发送键并接入 `page.tsx` 全局热键监听；`NotificationsPane` 修复勿扰时段重复时间文本；`DiagnosticsExportSection` 新增脱敏诊断摘要一键复制（[Note](../notes/implemented/surface/2026-11-17-s4-settings-and-onboarding-profile-closure.md)，ADR-0491 D19）。
+- 验证：`test/product-app/` 57 文件 675 项全过，`tsc --noEmit` 0，`pnpm run build` 0。
+
+### S5 资源目录与自动化闭环（2026-11-17 完成）
+
+- 已完成：自建专家（`USR-*`）资料页新增「编辑资料」与「删除专家」闭环（调用 `POST /.sage/experts` `update`/`remove`）；`ExpertTeamsPage` 与 `ExpertNetworkPage` 新增「返回专家目录」按钮；`NewExpertWizardPage` 第 1 步「从现有专家复制」输入内置专家名自动预填职责、岗位与风格；`KnowledgeBaseDetail` 点击「带入会话」传入真实条目摘要；`BuiltinConnectorDetail` 配置连接器向 `McpForm` 预填名称，`McpForm` JSON 识别候选自动回填表单；`AutomationPage` 新增「前往编排视图」入口（[Note](../notes/implemented/surface/2026-11-17-s5-directories-and-automation-handoff.md)，ADR-0491 D20）。
+- 验证：`test/product-app/` 57 文件 676 项全过，`tsc --noEmit` 0，`pnpm run build` 0。
+
+### S6 编排视图与知识图谱升级（2026-11-17 完成）
+
+- 已完成：`OrchestrationPage` 支持按步骤通过下拉选择器或 `@专家别名` 绑定 `expertRef`（对接 `EXPERT_REGISTRY`），并展示已保存 Playbook 的完整步骤链与负责专家；`KnowledgeGraphView` 对 `>18` 个专家节点采用内外双同心椭圆环布局消除重叠，新增 SVG `viewBox` 缩放控制（`75%–175%`）与行内「+ 新增实体」表单（接入 `POST /.sage/knowledge/graph` `entity-create`）（[Note](../notes/implemented/surface/2026-11-17-s6-orchestration-and-knowledge-graph-upgrade.md)，ADR-0491 D21）。
+- 验证：`test/product-app/` 57 文件 678 项全过，`tsc --noEmit` 0，`pnpm run build` 0。
+
 ## 8. 执行约束
 
 - 工作树有 133 个已修改文件和 79 个未跟踪文件，属于进行中的其他任务（T19、插件市场、调度、领域层）。本计划不暂存、不回退、不整理它们。

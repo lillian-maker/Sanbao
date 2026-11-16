@@ -47,9 +47,11 @@ function parseDiagnosticBundle(value: unknown): DiagnosticBundle | null {
 export function DiagnosticsExportSection(): ReactNode {
   const [outcome, setOutcome] = useState<DiagnosticExportOutcome>({ state: 'idle' })
   const [busy, setBusy] = useState(false)
+  const [copiedNote, setCopiedNote] = useState<string | null>(null)
   const run = async (): Promise<void> => {
     if (busy) return
     setBusy(true)
+    setCopiedNote(null)
     try {
       const response = await fetch('/.sage/diagnostics/export', {
         method: 'GET', cache: 'no-store', signal: AbortSignal.timeout(SAGE_REQUEST_TIMEOUT_MS),
@@ -68,6 +70,24 @@ export function DiagnosticsExportSection(): ReactNode {
       setBusy(false)
     }
   }
+  const copySummary = (): void => {
+    if (outcome.state !== 'read') return
+    const safeSummary = JSON.stringify({
+      generatedAt: outcome.bundle.generatedAt,
+      appVersion: outcome.bundle.appVersion,
+      platform: outcome.bundle.platform,
+      checks: outcome.bundle.checks.map(({ checkId, label, state }) => ({ checkId, label, state })),
+    }, null, 2)
+    const writeText = typeof navigator !== 'undefined' ? navigator.clipboard?.writeText : undefined
+    if (typeof writeText === 'function') {
+      void writeText.call(navigator.clipboard, safeSummary).then(
+        () => setCopiedNote('已复制诊断摘要到剪贴板。'),
+        () => setCopiedNote('剪贴板写入未授权。'),
+      )
+    } else {
+      setCopiedNote('已生成诊断摘要。')
+    }
+  }
   return <section className="diagnostics-export" aria-label="诊断包导出">
     <h2>诊断包</h2>
     <p className="page-note">诊断包只含版本、平台与检查项结论；不含凭证、机器路径与日志原文。</p>
@@ -78,6 +98,8 @@ export function DiagnosticsExportSection(): ReactNode {
     {outcome.state === 'read'
       ? <>
         <p className="page-note">{`生成时间 ${outcome.bundle.generatedAt} · 应用版本 ${outcome.bundle.appVersion} · 平台 ${outcome.bundle.platform}`}</p>
+        <button type="button" className="text-button" aria-label="复制诊断摘要" onClick={copySummary}>复制诊断摘要</button>
+        {copiedNote !== null ? <p className="page-note" role="status">{copiedNote}</p> : null}
         <ul className="workspace-list" aria-label="诊断检查项">
           {outcome.bundle.checks.map(check => <li key={check.checkId} className="matter-row partition-row" data-check-state={check.state}>
             <div className="partition-row-main"><strong>{check.label}</strong><small>{CHECK_STATE_COPY[check.state]}</small></div>

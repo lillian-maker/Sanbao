@@ -306,9 +306,21 @@ function ObservedGroupsPane({ heading, note, groups, settings, onNavigatePage }:
 /** R17-A: the profile pane keeps only real facts — the identity session state and the real
  *  login/logout action. Account metering, subscription, editing and the credential buttons are
  *  named as unwired rather than reproduced with fabricated readings. */
-function ProfilePane({ account }: {
+function ProfilePane({ account, settings }: {
   readonly account: DesktopSettingsViewProps['account']
+  readonly settings?: SettingsController
 }): ReactNode {
+  const [settingsSnap, setSettingsSnap] = useState(() => settings?.snapshot() ?? null)
+  useEffect(() => {
+    if (settings === undefined) return
+    const unsubscribe = settings.subscribe(setSettingsSnap)
+    void settings.refresh()
+    return unsubscribe
+  }, [settings])
+  const onboarding = settingsSnap?.read.kind === 'read' ? settingsSnap.read.value.onboarding : null
+  const scopeItems = onboarding === null
+    ? []
+    : [...onboarding.markets, ...onboarding.channels, ...onboarding.categories].filter((part) => part.trim() !== '')
   const authLabel = account === undefined
     ? '身份状态未知'
     : ({ 'signed-in': '已登录', 'signed-out': '未登录', pending: '登录中' } as const)[account.auth]
@@ -337,6 +349,12 @@ function ProfilePane({ account }: {
         </button>
         : null}
     </section>
+    {scopeItems.length > 0
+      ? <section className="settings-observed-group settings-observed-card" aria-label="业务范围">
+        <h3>业务范围</h3>
+        <p className="settings-observed-note">{scopeItems.join(' · ')}</p>
+      </section>
+      : null}
     <section className="settings-observed-group settings-observed-card" aria-label="账户计量">
       <h3>账户</h3>
       <p className="settings-observed-note">用量与活跃统计未接线：没有真实计量服务，不显示估算数字。</p>
@@ -453,7 +471,7 @@ export function DesktopSettingsView({ controller, credential, modelRoutes, leave
       {pane === 'appearance'
         ? <AppearancePane {...(controller === undefined ? {} : { controller })} {...(leaves === undefined ? {} : { leaves })} />
         : pane === 'profile'
-          ? <ProfilePane account={account} />
+          ? <ProfilePane account={account} {...(settings === undefined ? {} : { settings })} />
           : pane === 'shortcuts'
             ? <ShortcutsPane {...(settings === undefined ? {} : { settings })} />
             : pane === 'models'

@@ -45,8 +45,9 @@ export type NotificationCenterPageProps = {
   /** 事项名册只用于「另有待处理事项」这一条真实计数；通知条目一律来自通知台账。
    *  `onOpenMatter` 由 page.tsx 继续传入，本页不再从名册行发起打开动作。 */
   readonly list?: DesktopMatterList | undefined
-  readonly navigate: (page: Page) => void
+  readonly navigate: (page: Page, pane?: 'appearance' | 'models' | 'notifications') => void
   readonly onOpenMatter?: (matterRef: string) => void
+  readonly onRefresh?: () => void
 }
 
 function matchesFilter(item: DesktopNotification, filter: FilterId): boolean {
@@ -62,7 +63,7 @@ function emptyCopy(filter: FilterId): string {
   return '还没有通知。任务进展、服务状态变化和系统消息会产生通知，出现在这里。'
 }
 
-export function NotificationCenterPage({ list, navigate }: NotificationCenterPageProps): ReactNode {
+export function NotificationCenterPage({ list, navigate, onOpenMatter, onRefresh }: NotificationCenterPageProps): ReactNode {
   const [filter, setFilter] = useState<FilterId>('all')
   const [ledger, setLedger] = useState<Ledger>({ state: 'loading' })
   const [busy, setBusy] = useState(false)
@@ -104,6 +105,7 @@ export function NotificationCenterPage({ list, navigate }: NotificationCenterPag
       const outcome = await writeDesktopNotification({ operation: 'mark-read', notificationId })
       if (outcome.kind === 'saved') {
         await load()
+        onRefresh?.()
         setNote('已标记为已读。')
       } else if (outcome.kind === 'refused') {
         setNote(explainRefusal('标记已读被拒绝', outcome.code))
@@ -123,6 +125,7 @@ export function NotificationCenterPage({ list, navigate }: NotificationCenterPag
       const outcome = await writeDesktopNotification({ operation: 'mark-all-read' })
       if (outcome.kind === 'saved') {
         await load()
+        onRefresh?.()
         setNote(outcome.changed === 0 ? '没有可标记的通知。' : `已标记 ${String(outcome.changed)} 条为已读。`)
       } else if (outcome.kind === 'refused') {
         setNote(explainRefusal('全部已读被拒绝', outcome.code))
@@ -145,6 +148,7 @@ export function NotificationCenterPage({ list, navigate }: NotificationCenterPag
       const outcome = await writeDesktopDomainTicket(item.action.ticketId, action)
       if (outcome.kind === 'saved') {
         await load()
+        onRefresh?.()
         setNote(action === 'confirm'
           ? (outcome.ticket.endReason === 'succeeded' ? '工单已确认并派发。' : `工单已确认，执行结果：${outcome.ticket.endReason ?? outcome.ticket.state}。`)
           : '工单已驳回。')
@@ -169,7 +173,7 @@ export function NotificationCenterPage({ list, navigate }: NotificationCenterPag
       <div className="page-tabs">
         <button type="button" className="text-button" aria-label="全部已读" disabled={busy || ledger.state !== 'read' || unread === 0}
           onClick={() => { void markAllRead() }}>全部已读</button>
-        <button type="button" className="text-button" aria-label="通知设置" onClick={() => navigate('账号与设置')}>通知设置</button>
+        <button type="button" className="text-button" aria-label="通知设置" onClick={() => navigate('账号与设置', 'notifications')}>通知设置</button>
         <button type="button" className="text-button" aria-label="返回任务输入" onClick={() => navigate('新任务')}>返回任务输入</button>
       </div>
     </header>

@@ -21,7 +21,7 @@ import type { ExtensionEntry, ExtensionsCategoryState, ExtensionsStoreStatus } f
 
 import { LOCAL_PATCH_FILE, type SagePaths } from '../profile/paths.js'
 
-const HOME_ABSENT: ExtensionsCategoryState = { state: 'unavailable', code: 'extensions-home-absent' }
+const CATEGORY_EMPTY: ExtensionsCategoryState = { state: 'read', items: [] }
 const PLUGINS_EMPTY: ExtensionsCategoryState = { state: 'read', items: [] }
 
 function isRecordValue(value: unknown): value is Record<string, unknown> {
@@ -88,7 +88,7 @@ function readPluginsLayer(root: string): ExtensionsCategoryState {
 
 function readOptionalCategoryLayer(root: string, category: 'skills' | 'connectors' | 'agents'): ExtensionsCategoryState {
   const file = join(root, 'extensions', `${category}.json`)
-  if (!existsSync(file)) return HOME_ABSENT
+  if (!existsSync(file)) return CATEGORY_EMPTY
   try {
     const bytes = readFileSync(file)
     const content = bytes.toString('utf8')

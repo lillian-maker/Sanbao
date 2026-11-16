@@ -127,4 +127,24 @@ describe('user message accessible names (桌面审计 F-008)', () => {
     expect(names.some(name => name.includes('request:old') || /req-sage\./.test(name))).toBe(false)
     expect(container.querySelector('[data-message-ref="request:old"]')).not.toBeNull()
   })
+
+  it('saves and resends an edited user message in one click via 保存并重发', async () => {
+    fetcher.mockClear()
+    const read = classifyDesktopState(desktopSessionPayload())
+    const container = await mount(async () => read)
+
+    await click(container.querySelector<HTMLButtonElement>('[data-message-ref="request:old"] button[aria-label^="编辑消息「"]')!)
+    const input = container.querySelector<HTMLInputElement>('[data-message-ref="request:old"] input[aria-label^="编辑消息输入「"]')!
+    await act(async () => {
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set
+      setter?.call(input, '一键保存并重发的问题')
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    await click(container.querySelector<HTMLButtonElement>('[data-message-ref="request:old"] button[aria-label^="保存并重发消息编辑「"]')!)
+    expect(container.textContent).toContain('编辑版本 v1 已保存并重发（回执 req:edit-v1）。')
+    const editActions = fetcher.mock.calls
+      .filter(([url]) => String(url).endsWith('/.sage/session/edits'))
+      .map(([, init]) => (JSON.parse(String(init?.body ?? '{}')) as { action?: string }).action)
+    expect(editActions).toEqual(['save', 'resend'])
+  })
 })

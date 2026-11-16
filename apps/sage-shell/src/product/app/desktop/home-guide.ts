@@ -28,6 +28,11 @@ export interface HomeCredentialGuide {
 export interface HomeGuideFacts {
   readonly catalogDefault: string | undefined
   readonly credentialGuide: HomeCredentialGuide | undefined
+  readonly onboardingProfile: {
+    readonly markets: readonly string[]
+    readonly channels: readonly string[]
+    readonly categories: readonly string[]
+  } | undefined
   /** Re-reads the catalog; navigate('新任务') calls it so a changed default is seen at once. */
   readonly refreshCatalog: () => void
 }
@@ -47,11 +52,14 @@ export function useHomeGuideFacts(options: {
   const { ready, signedIn, guideVisible, modelRoutes, credential, settings, onConfigureModels } = options
   const [catalogDefault, setCatalogDefault] = useState<string | undefined>(undefined)
   const [catalogDefaultProvider, setCatalogDefaultProvider] = useState<string | null | undefined>(undefined)
+  const [firstDeepseekModel, setFirstDeepseekModel] = useState<string | null>(null)
   const catalogPreRead = useRef(false)
   const refreshCatalog = (): void => {
     void modelRoutes.catalog().then((outcome: ModelCatalogOutcome) => {
       if (outcome.kind !== 'read') return
       setCatalogDefaultProvider(outcome.catalog.default?.provider ?? null)
+      const group = outcome.catalog.groups.find((entry) => entry.id === DEEPSEEK_OFFICIAL_PROVIDER)
+      setFirstDeepseekModel(group?.models[0]?.id ?? null)
       if (outcome.catalog.default !== null) setCatalogDefault(selectionLabel(outcome.catalog))
     })
   }
@@ -95,10 +103,23 @@ export function useHomeGuideFacts(options: {
         onDismiss: () => { void settings.saveOnboarding?.({ credentialPromptDismissed: true }) },
         onSave: async (value: string) => {
           const outcome = await credential.save(value)
-          if (outcome.kind === 'saved') setCredentialRead(await credential.read())
+          if (outcome.kind === 'saved') {
+            setCredentialRead(await credential.read())
+            if (catalogDefaultProvider === null && firstDeepseekModel !== null) {
+              const set = await modelRoutes.setDefault({ provider: DEEPSEEK_OFFICIAL_PROVIDER, model: firstDeepseekModel })
+              if (set.kind === 'set') refreshCatalog()
+            }
+          }
           return outcome
         },
       }
     : undefined
-  return { catalogDefault, credentialGuide, refreshCatalog }
+  const onboardingProfile = settingsSnapshot.read.kind === 'read'
+    ? {
+        markets: settingsSnapshot.read.value.onboarding.markets,
+        channels: settingsSnapshot.read.value.onboarding.channels,
+        categories: settingsSnapshot.read.value.onboarding.categories,
+      }
+    : undefined
+  return { catalogDefault, credentialGuide, onboardingProfile, refreshCatalog }
 }

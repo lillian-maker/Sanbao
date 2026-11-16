@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react'
 
 import type { DesktopArtifactCard, DesktopArtifacts } from './client.js'
-import { decideDesktopAcceptance, type DesktopAcceptanceDecideOutcome } from './lifecycle-actions.js'
+import { decideDesktopAcceptance, type DesktopAcceptance, type DesktopAcceptanceDecideOutcome } from './lifecycle-actions.js'
 import { explainRefusal } from './reason-copy.js'
 
 /** 交付验收（帧 08）。
@@ -38,9 +38,11 @@ function noteText(note: DecisionNote): string {
   }
 }
 
-export function DeliveryAcceptanceCard({ artifacts, matterRef }: {
+export function DeliveryAcceptanceCard({ artifacts, matterRef, acceptance, onDecided }: {
   readonly artifacts?: DesktopArtifacts
   readonly matterRef?: string
+  readonly acceptance?: DesktopAcceptance
+  readonly onDecided?: () => void
 }): ReactNode {
   const [returningFor, setReturningFor] = useState<string | null>(null)
   const [reason, setReason] = useState('')
@@ -49,14 +51,27 @@ export function DeliveryAcceptanceCard({ artifacts, matterRef }: {
   if (artifacts === undefined || artifacts.state !== 'read' || artifacts.cards.length === 0) return null
   const boundMatter = matterRef?.trim() ?? ''
   const unbound = boundMatter === ''
-  const accepted = note?.kind === 'accepted' && note.locked
+  const storedLock = !unbound && acceptance?.state === 'read'
+    ? acceptance.locks.find((lock) => lock.matterRef === boundMatter) ?? null
+    : null
+  const storedDecision = !unbound && acceptance?.state === 'read'
+    ? acceptance.decisions.filter((decision) => decision.matterRef === boundMatter).at(-1) ?? null
+    : null
+  const effectiveNote: DecisionNote | null = note !== null
+    ? note
+    : storedLock !== null
+      ? { kind: 'accepted', locked: true, version: storedLock.artifactVersion }
+      : storedDecision !== null
+        ? (storedDecision.outcome === 'accepted'
+          ? { kind: 'accepted', locked: false, version: storedDecision.artifactVersion ?? '当前版本' }
+          : { kind: 'returned' })
+        : null
+  const accepted = (effectiveNote?.kind === 'accepted' && effectiveNote.locked) || storedLock !== null
   const disabled = busy || accepted || unbound
 
   const decide = async (card: DesktopArtifactCard, outcome: 'accepted' | 'returned', written: string): Promise<void> => {
     if (disabled) return
     setBusy(true)
-    // The card carries no version field (the parser drops the wire's `version`), so the observed
-    // artifact id is the only identifier a lock can name.
     const result: DesktopAcceptanceDecideOutcome = await decideDesktopAcceptance({
       matterRef: boundMatter, outcome, reason: written, artifactVersion: card.artifactId,
       ...(outcome === 'accepted' ? { lock: true } : {}),
@@ -66,6 +81,7 @@ export function DeliveryAcceptanceCard({ artifacts, matterRef }: {
         ? { kind: 'accepted', locked: result.locked, version: card.artifactId }
         : { kind: 'returned' }
       : result.kind === 'refused' ? { kind: 'refused', code: result.code } : { kind: 'unavailable' })
+    if (result.kind === 'saved') onDecided?.()
     setReturningFor(null)
     setReason('')
     setBusy(false)
@@ -102,8 +118,8 @@ export function DeliveryAcceptanceCard({ artifacts, matterRef }: {
           : null}
       </li>)}
     </ul>
-    {note !== null
-      ? <p className="control-note" role="status" data-acceptance-result={note.kind}>{noteText(note)}</p>
+    {effectiveNote !== null
+      ? <p className="control-note" role="status" data-acceptance-result={effectiveNote.kind}>{noteText(effectiveNote)}</p>
       : null}
     {unbound
       ? <p className="control-note" role="status">当前会话未绑定事项：验收按钮已禁用，不会写入任何决定。</p>

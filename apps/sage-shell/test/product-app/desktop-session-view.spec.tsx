@@ -688,4 +688,23 @@ describe('T7: live reasoning block and user-message version switching', () => {
     // The resend still addresses the ledger's active version — view position never switches it.
     expect(node.querySelector('button[data-edit-id="edit-1"]')?.getAttribute('aria-label')).toBe('重发编辑版本 v2')
   })
+
+  it('strips injected [@preset:...] and EffectiveContext headers from user bubbles and offers one-click retry on turn failure (S2)', async () => {
+    const retried: string[] = []
+    const node = renderSession({
+      execution: 'idle',
+      lastTurnEnd: 'error',
+      replyError: { code: 'TRANSPORT', message: 'socket hang up' },
+      messages: [
+        { role: 'user', text: '[@preset:agt-001] 【EffectiveContext sha256:0123456789ab · sources:expert:agt-001】\n【岗位专家 Preset：首席执行官】\n帮我制定首月推广三步计划' },
+      ],
+      onRetryTurn: (promptText) => { retried.push(promptText) },
+    })
+    const userBubble = node.querySelector('.user-message > span')
+    expect(userBubble?.textContent).toBe('帮我制定首月推广三步计划')
+    const retryBtn = node.querySelector<HTMLButtonElement>('button[aria-label="重新发送失败回合"]')
+    expect(retryBtn).not.toBeNull()
+    await act(async () => { retryBtn!.click() })
+    expect(retried).toHaveLength(1)
+  })
 })

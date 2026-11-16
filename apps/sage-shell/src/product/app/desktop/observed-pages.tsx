@@ -158,7 +158,12 @@ function KnowledgeBaseDetail({ base, detail, onBack, onUseKnowledgeBase, onAppen
           : null}
         {onUseKnowledgeBase !== undefined
           ? <button type="button" className="text-button" aria-label={`带入知识库 ${name}`}
-            onClick={() => onUseKnowledgeBase({ name: base.name, path: base.path, notes: [`已落盘条目数：${String(base.documentCount)}`] })}>带入会话</button>
+            onClick={() => {
+              const realNotes = detail !== null && detail.state === 'read' && detail.entries.length > 0
+                ? detail.entries.slice(0, 5).map((entry) => `${entry.title}：${knowledgeEntrySummary(entry)}`)
+                : [`已落盘条目数：${String(base.documentCount)}`]
+              onUseKnowledgeBase({ name: base.name, path: base.path, notes: realNotes })
+            }}>带入会话</button>
           : null}
       </div>
       : null}
@@ -468,8 +473,9 @@ export function KnowledgePage({ readoutKnowledge, workspaces = [], onKnowledgeCh
   </section>
 }
 
-export function AutomationPage({ onBack, workspaces, playbooks, onRunPlaybook, automation, domain, schedule, scheduleMatterRef, onAutomationChanged }: {
+export function AutomationPage({ onBack, onOpenOrchestration, workspaces, playbooks, onRunPlaybook, automation, domain, schedule, scheduleMatterRef, onAutomationChanged }: {
   readonly onBack: () => void
+  readonly onOpenOrchestration?: () => void
   readonly workspaces?: readonly KnowledgeWorkspaceOption[]
   /** ADR-0441 / B6 (frame 59): the Playbooks this device can run. */
   readonly playbooks?: readonly { readonly playbookRef: string, readonly name: string, readonly steps: readonly unknown[] }[]
@@ -502,6 +508,7 @@ export function AutomationPage({ onBack, workspaces, playbooks, onRunPlaybook, a
       <div className="page-tools">
         <button type="button" className="primary-button" aria-label="新建自动化"
           onClick={() => { setPrefillName(null); setCreating(true) }}><Icon name="plus" size={13} />新建自动化</button>
+        {onOpenOrchestration === undefined ? null : <button type="button" className="text-button" aria-label="前往编排视图" onClick={onOpenOrchestration}>前往编排视图</button>}
         <button type="button" className="text-button" onClick={onBack}>返回任务输入</button>
       </div>
     </header>

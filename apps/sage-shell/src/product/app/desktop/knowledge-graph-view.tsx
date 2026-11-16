@@ -7,6 +7,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 
 import {
   fetchKnowledgeGraph,
+  postKnowledgeGraph,
   type DesktopGraphEntity,
   type DesktopGraphExpertNode,
   type DesktopKnowledgeGraph,
@@ -75,12 +76,20 @@ function layout(graph: Extract<DesktopKnowledgeGraph, { state: 'read' }>, includ
       })
     })
   })
+  const totalExperts = graph.expertNodes.length
+  const innerCount = totalExperts > 18 ? Math.min(18, Math.ceil(totalExperts * 0.35)) : totalExperts
+  const outerCount = Math.max(0, totalExperts - innerCount)
   graph.expertNodes.forEach((node, index) => {
-    const angle = (index / Math.max(graph.expertNodes.length, 1)) * Math.PI * 2 - Math.PI / 2
+    const isInner = index < innerCount
+    const ringIndex = isInner ? index : index - innerCount
+    const ringTotal = isInner ? Math.max(innerCount, 1) : Math.max(outerCount, 1)
+    const rx = totalExperts > 18 ? (isInner ? 115 : 215) : 200
+    const ry = totalExperts > 18 ? (isInner ? 105 : 195) : 185
+    const angle = (ringIndex / ringTotal) * Math.PI * 2 - Math.PI / 2
     nodes.push({
       id: node.nodeId, label: node.alias, sub: `${node.title}${node.origin === 'custom' ? ' · 自建' : ''}`,
-      x: EXPERT_CX + Math.cos(angle) * 200,
-      y: EXPERT_CY + Math.sin(angle) * 185,
+      x: EXPERT_CX + Math.cos(angle) * rx,
+      y: EXPERT_CY + Math.sin(angle) * ry,
       family: 'expert', type: 'expert', status: 'current',
     })
   })
@@ -93,6 +102,13 @@ export function KnowledgeGraphView(): ReactNode {
   const [typeFilter, setTypeFilter] = useState<GraphEntityType | 'all'>('all')
   const [includeSuperseded, setIncludeSuperseded] = useState(false)
   const [selected, setSelected] = useState<Selected | null>(null)
+  const [zoom, setZoom] = useState(1)
+  const [creatingOpen, setCreatingOpen] = useState(false)
+  const [newEntityType, setNewEntityType] = useState<GraphEntityType>('market')
+  const [newEntityTitle, setNewEntityTitle] = useState('')
+  const [newEntityFact, setNewEntityFact] = useState('')
+  const [createBusy, setCreateBusy] = useState(false)
+  const [createNotice, setCreateNotice] = useState<string | null>(null)
   const seq = useRef(0)
 
   const load = () => {
@@ -196,6 +212,10 @@ export function KnowledgeGraphView(): ReactNode {
   const total = graph.entities.filter((entity) => includeSuperseded || entity.status === 'current').length
     + graph.expertNodes.length
   const edgeTotal = businessEdges.length + expertCollab.length
+  const viewW = Math.round(W / zoom)
+  const viewH = Math.round(H / zoom)
+  const viewX = Math.round((W - viewW) / 2)
+  const viewY = Math.round((H - viewH) / 2)
 
   return <section className="knowledge-graph" aria-label="知识图谱">
     <div className="knowledge-graph-toolbar">
@@ -203,8 +223,52 @@ export function KnowledgeGraphView(): ReactNode {
         onChange={(event) => setQuery(event.target.value)} />
       <span className="knowledge-graph-count">{total} 个实体</span>
       <span className="knowledge-graph-readonly">只读 · 首期</span>
+      <button type="button" className="text-button" aria-label="缩小图谱"
+        disabled={zoom <= 0.75} onClick={() => setZoom((z) => Math.max(0.75, Math.round((z - 0.25) * 100) / 100))}>−</button>
+      <button type="button" className="text-button" aria-label="重置图谱缩放"
+        onClick={() => setZoom(1)}>{`${String(Math.round(zoom * 100))}%`}</button>
+      <button type="button" className="text-button" aria-label="放大图谱"
+        disabled={zoom >= 1.75} onClick={() => setZoom((z) => Math.min(1.75, Math.round((z + 0.25) * 100) / 100))}>＋</button>
+      <button type="button" className="text-button" aria-label="新增图谱实体"
+        onClick={() => { setCreatingOpen((open) => !open); setCreateNotice(null) }}>{creatingOpen ? '取消新增' : '+ 新增实体'}</button>
       <button type="button" className="text-button" aria-label="刷新图谱" onClick={load}>刷新</button>
     </div>
+    {creatingOpen
+      ? <div className="knowledge-graph-filters" role="region" aria-label="新增图谱实体表单">
+        <select aria-label="新增实体类型" value={newEntityType} disabled={createBusy}
+          onChange={(event) => setNewEntityType(event.currentTarget.value as GraphEntityType)}>
+          {(Object.keys(TYPE_LABEL) as GraphEntityType[]).map((t) => <option key={t} value={t}>{TYPE_LABEL[t]}</option>)}
+        </select>
+        <input aria-label="新增实体名称" placeholder="实体名称（如：德国站 WEEE）" value={newEntityTitle} disabled={createBusy}
+          onChange={(event) => setNewEntityTitle(event.currentTarget.value)} />
+        <input aria-label="新增实体事实" placeholder="可选：核心事实描述" value={newEntityFact} disabled={createBusy}
+          onChange={(event) => setNewEntityFact(event.currentTarget.value)} />
+        <button type="button" className="text-button" aria-label="保存图谱实体"
+          disabled={createBusy || newEntityTitle.trim() === ''}
+          onClick={() => {
+            setCreateBusy(true)
+            setCreateNotice(null)
+            const facts = newEntityFact.trim() === '' ? [] : [{ text: newEntityFact.trim(), status: 'current' }]
+            void postKnowledgeGraph({
+              action: 'entity-create',
+              type: newEntityType,
+              title: newEntityTitle.trim(),
+              facts,
+            }).then((res) => {
+              setCreateBusy(false)
+              if (res.state === 'saved') {
+                setNewEntityTitle('')
+                setNewEntityFact('')
+                setCreatingOpen(false)
+                load()
+              } else {
+                setCreateNotice(res.message ?? '新增实体未完成。')
+              }
+            })
+          }}>保存实体</button>
+        {createNotice !== null ? <span className="page-note" role="status">{createNotice}</span> : null}
+      </div>
+      : null}
     <div className="knowledge-graph-filters" role="group" aria-label="实体类型筛选">
       <button type="button" aria-pressed={typeFilter === 'all'} className={typeFilter === 'all' ? 'active' : ''}
         onClick={() => setTypeFilter('all')}>全部 {total}</button>
@@ -219,7 +283,7 @@ export function KnowledgeGraphView(): ReactNode {
     </div>
     <div className="knowledge-graph-body">
       <div className="knowledge-graph-canvas">
-        <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`知识图谱：${total} 个实体，${edgeTotal} 条关系`}>
+        <svg viewBox={`${String(viewX)} ${String(viewY)} ${String(viewW)} ${String(viewH)}`} role="img" aria-label={`知识图谱：${total} 个实体，${edgeTotal} 条关系`}>
           {businessEdges.map((edge) => {
             const from = nodeById.get(edge.fromId)
             const to = nodeById.get(edge.toId)

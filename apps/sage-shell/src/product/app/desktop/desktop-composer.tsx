@@ -520,6 +520,23 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
         changeDraft(`[@preset:${pid}] ${draft}`)
       }
     }
+    const pendingCandidates = visibleAttachments.filter((item) => item.stage === 'candidate')
+    if (pendingCandidates.length > 0 && matterRef !== undefined && workspaceRoot !== undefined) {
+      void (async () => {
+        for (const candidate of pendingCandidates) {
+          const uploaded = await uploadDesktopAttachment(candidate.itemId, matterRef, workspaceRoot)
+          if (uploaded.kind === 'stored') {
+            setLocalAttachments((prev) => {
+              const map = new Map(prev.map((x) => [x.itemId, x]))
+              map.set(candidate.itemId, uploaded.item)
+              return [...map.values()]
+            })
+          }
+        }
+        await onAction('send')
+      })()
+      return
+    }
     void onAction('send')
   }
   // P7-O2: named send readiness — the reason the send button is blocked, for honest UX.
@@ -708,9 +725,17 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
             ? { onPickAttachments: () => { void pickFiles(workspaceRoot, matterRef) }, attachmentsBusy: pickBusy || pickNote === 'picking' }
             : {})}
           onInsertFileText={(fileName, fileText) => {
-            const snippet = fileText.slice(0, 1200)
-            const block = `【引用工作区文件 ${fileName}】\n${snippet}`
-            changeDraft(draft.trim() === '' ? block : `${draft}\n\n${block}`)
+            const encoder = new TextEncoder()
+            const prefix = draft.trim() === '' ? '' : `${draft}\n\n`
+            const header = `【引用工作区文件 ${fileName}】\n`
+            const usedBytes = encoder.encode(`${prefix}${header}`).byteLength
+            const budgetBytes = Math.max(240, 3200 - usedBytes)
+            let snippet = fileText.slice(0, 1200)
+            while (snippet.length > 0 && encoder.encode(snippet).byteLength > budgetBytes) {
+              snippet = snippet.slice(0, Math.floor(snippet.length * 0.8))
+            }
+            const block = `${header}${snippet}`
+            changeDraft(`${prefix}${block}`)
           }}
           {...(onRefreshState === undefined ? {} : { onRefreshState })}
           {...(onAddWorkspace === undefined ? {} : { onAddWorkspace })}

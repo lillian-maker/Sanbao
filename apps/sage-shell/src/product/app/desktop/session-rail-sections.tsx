@@ -354,6 +354,9 @@ export function SessionArchiveSection({
   // and hoisting it would make the page re-render every other pane on each keystroke of a
   // pagination cursor.
   const [runState, setRunState] = useState<DesktopRunOutcome | null>(runs)
+  useEffect(() => {
+    setRunState(runs)
+  }, [runs])
 
   const guarded = async (key: string, run: () => Promise<void>) => {
     if (busy !== null) return
@@ -416,13 +419,13 @@ export function SessionArchiveSection({
             {busy === 'runs' ? '读取中…' : '读取历史运行'}
           </button>
         </div>
-        {runs === null
+        {runState === null
           ? <p className="control-note">尚未读取——历史需要显式读取，不在此处断言有没有。</p>
-          : runs.kind === 'read'
-            ? (runs.runs.length === 0
+          : runState.kind === 'read'
+            ? (runState.runs.length === 0
               ? <p className="control-note" role="status">没有历史运行。</p>
               : <>
-                <ul className="archive-runs">{runs.runs.map((run) => <li key={run.runSeq}>
+                <ul className="archive-runs">{runState.runs.map((run) => <li key={run.runSeq}>
                   <span className="control-item-text">运行 @{String(run.runSeq)}</span>
                   <span className="control-item-badge">{run.provider !== null && run.model !== null ? `${run.provider}/${run.model}` : '未记录请求头模型'}</span>
                   <span className="tool-result-note">{run.endReason ?? (run.endSeq === null ? '进行中' : '已结束')} · {String(run.messages)} 条</span>
@@ -430,17 +433,17 @@ export function SessionArchiveSection({
                     disabled={busy !== null || onReadDetail === undefined}
                     onClick={() => { void readDetail(run.runSeq) }}>展开详情</button>
                 </li>)}</ul>
-                {runs.hasMore
+                {runState.hasMore
                   ? <button type="button" className="text-button" aria-label="加载更早运行"
-                    disabled={busy !== null || runs.nextBeforeSeq === null || onMoreRuns === undefined}
-                    onClick={() => { if (runs.nextBeforeSeq !== null) void moreRuns(runs.nextBeforeSeq) }}>加载更早运行</button>
+                    disabled={busy !== null || runState.nextBeforeSeq === null || onMoreRuns === undefined}
+                    onClick={() => { if (runState.nextBeforeSeq !== null) void moreRuns(runState.nextBeforeSeq) }}>加载更早运行</button>
                   : null}
               </>)
-            : runs.kind === 'no-session'
+            : runState.kind === 'no-session'
               ? <p className="control-note" role="status">当前事项还没有会话。</p>
-              : runs.kind === 'unknown'
+              : runState.kind === 'unknown'
                 ? <p className="control-note" role="status">读取未完成——历史未核验。</p>
-                : <p className="control-note" role="status" data-reason={runs.code}>历史暂时读不出来——不据此断言没有历史。</p>}
+                : <p className="control-note" role="status" data-reason={runState.code}>历史暂时读不出来——不据此断言没有历史。</p>}
       </div>
 
       {detail !== null

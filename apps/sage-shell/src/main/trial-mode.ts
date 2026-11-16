@@ -380,8 +380,7 @@ export const TRIAL_BANNER_SCRIPT = `(() => {
   if (document.body === null) return 'no-body'
   const bar = document.createElement('div')
   bar.id = 'sage-trial-banner'
-  bar.setAttribute('role', 'status')
-  bar.setAttribute('aria-live', 'polite')
+  bar.setAttribute('aria-hidden', 'true')
   bar.textContent = ${JSON.stringify(TRIAL_BANNER_TEXT)}
   bar.style.cssText = 'display:none;position:fixed;top:0;left:0;right:0;height:0;padding:0;border:0;pointer-events:none;overflow:hidden;'
   document.body.appendChild(bar)

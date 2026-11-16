@@ -107,6 +107,43 @@ describe('knowledge graph view (S042)', () => {
     expect(container.textContent).toContain('知识图谱暂时读不出来')
     expect(container.querySelector('svg')).toBeNull()
   })
+
+  it('creates a business entity via POST /.sage/knowledge/graph and supports canvas zoom (S6)', async () => {
+    const postBodies: unknown[] = []
+    vi.stubGlobal('fetch', vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+      if ((init?.method ?? 'GET') === 'POST') {
+        postBodies.push(JSON.parse(String(init?.body)))
+        return new Response(JSON.stringify({ state: 'saved', entity: 'entity', id: 'GENT-NEW00001' }), { status: 200 })
+      }
+      return new Response(JSON.stringify(projection), { status: 200 })
+    }))
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root = createRoot(container)
+    await act(async () => { root.render(createElement(KnowledgeGraphView)) })
+    cleanups.push(() => { act(() => { root.unmount() }); container.remove() })
+
+    const zoomIn = container.querySelector<HTMLButtonElement>('button[aria-label="放大图谱"]')!
+    await act(async () => { zoomIn.click() })
+    expect(container.querySelector('button[aria-label="重置图谱缩放"]')?.textContent).toBe('125%')
+
+    const addBtn = container.querySelector<HTMLButtonElement>('button[aria-label="新增图谱实体"]')!
+    await act(async () => { addBtn.click() })
+    const titleInput = container.querySelector<HTMLInputElement>('input[aria-label="新增实体名称"]')!
+    const factInput = container.querySelector<HTMLInputElement>('input[aria-label="新增实体事实"]')!
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(titleInput, '法国站 EPR')
+    act(() => { titleInput.dispatchEvent(new Event('input', { bubbles: true })) })
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(factInput, '包装法回收申报必填')
+    act(() => { factInput.dispatchEvent(new Event('input', { bubbles: true })) })
+    const saveBtn = container.querySelector<HTMLButtonElement>('button[aria-label="保存图谱实体"]')!
+    await act(async () => { saveBtn.click() })
+    expect(postBodies).toEqual([{
+      action: 'entity-create',
+      type: 'market',
+      title: '法国站 EPR',
+      facts: [{ text: '包装法回收申报必填', status: 'current' }],
+    }])
+  })
 })
 
 describe('parseKnowledgeGraph', () => {

@@ -36,6 +36,8 @@ export function MemoryPane(): ReactNode {
   const [notice, setNotice] = useState<string | null>(null)
   const [editingId, setEditingId] = useState<string | null>(null)
   const [editDraft, setEditDraft] = useState('')
+  const [creatingCategory, setCreatingCategory] = useState<MemoryCategory | null>(null)
+  const [createDraft, setCreateDraft] = useState('')
   const [modelDraft, setModelDraft] = useState<string | null>(null)
 
   const reload = () => {
@@ -132,7 +134,36 @@ export function MemoryPane(): ReactNode {
 
     {groups.map((group) => <section className="settings-observed-group settings-memory-group" key={group.category}
       aria-label={group.label}>
-      <h3>{group.label} · {group.rows.length}</h3>
+      <div className="settings-observed-row">
+        <h3>{group.label} · {group.rows.length}</h3>
+        {creatingCategory === group.category
+          ? null
+          : <button type="button" className="text-button" disabled={busy}
+            aria-label={`添加记忆 ${group.label}`}
+            onClick={() => { setCreatingCategory(group.category); setCreateDraft('') }}>
+            + 添加记忆
+          </button>}
+      </div>
+      {creatingCategory === group.category
+        ? <label className="settings-inline-input settings-memory-edit">
+          <input type="text" value={createDraft} placeholder="输入要记住的事实或偏好…" aria-label={`新建记忆内容 ${group.label}`}
+            onChange={(event) => setCreateDraft(event.currentTarget.value)} />
+          <button type="button" className="text-button" disabled={busy || createDraft.trim() === ''}
+            aria-label={`保存新建记忆 ${group.label}`}
+            onClick={() => {
+              void write({ action: 'item-create', category: group.category, content: createDraft.trim() }).then(() => {
+                setCreatingCategory(null)
+                setCreateDraft('')
+              })
+            }}>
+            保存
+          </button>
+          <button type="button" className="text-button" disabled={busy}
+            aria-label="取消新建记忆" onClick={() => { setCreatingCategory(null); setCreateDraft('') }}>
+            取消
+          </button>
+        </label>
+        : null}
       {group.rows.map((item) => <div className="settings-observed-card settings-memory-item" key={item.memoryId}>
         {editingId === item.memoryId
           ? <label className="settings-inline-input settings-memory-edit">

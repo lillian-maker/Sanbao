@@ -61,7 +61,8 @@ export const SAGE_DESKTOP_SHELL_CSS: string = [
   // Session page (B2, scoped): the rail's tabs stay on one row at any count, and a failed turn
   // shows one message — the failure card — instead of the card plus an empty-transcript line.
   `.sage-desktop .artifact-rail-tabs { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
-.sage-desktop .turn-failure-note + .session-empty { display: none; }`,
+.sage-desktop .turn-failure-note + .session-empty { display: none; }
+.sage-desktop .scroll-bottom-pill { position: sticky; bottom: 12px; align-self: center; z-index: 5; padding: 6px 14px; border: 1px solid var(--sage-border); border-radius: 999px; background: var(--sage-surface); color: var(--sage-ink); font-size: 12px; box-shadow: var(--sage-shadow); }`,
   // Browser-default surfaces.
   `.sage-desktop ::selection { background: color-mix(in srgb, var(--sage-brand) 24%, transparent); color: var(--sage-ink); }
 .sage-desktop * { scrollbar-width: thin; scrollbar-color: var(--sage-quaternary) transparent; }

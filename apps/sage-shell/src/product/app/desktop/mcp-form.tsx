@@ -40,6 +40,7 @@ const JSON_EXAMPLE = `{
 export interface McpFormProps {
   /** Called only after the discard confirmation (or when nothing is unsaved). */
   readonly onClose: () => void
+  readonly initialName?: string
 }
 
 function serverStateText(server: DesktopMcpServer): string {
@@ -50,9 +51,9 @@ function serverStateText(server: DesktopMcpServer): string {
   }
 }
 
-export function McpForm({ onClose }: McpFormProps): ReactNode {
+export function McpForm({ onClose, initialName }: McpFormProps): ReactNode {
   const [tab, setTab] = useState<'form' | 'json'>('form')
-  const [name, setName] = useState('')
+  const [name, setName] = useState(initialName ?? '')
   const [transport, setTransport] = useState<McpTransport | ''>('')
   const [url, setUrl] = useState('')
   const [command, setCommand] = useState('')
@@ -182,6 +183,22 @@ export function McpForm({ onClose }: McpFormProps): ReactNode {
       if (parsed && typeof parsed === 'object' && parsed.mcpServers && typeof parsed.mcpServers === 'object') {
         const keys = Object.keys(parsed.mcpServers).filter((k) => k.trim() !== '')
         if (keys.length > 0) {
+          const firstKey = keys[0]!
+          const firstCfg = parsed.mcpServers[firstKey]
+          if (firstCfg && typeof firstCfg === 'object') {
+            const cfg = firstCfg as Record<string, unknown>
+            setName(firstKey)
+            if (typeof cfg.url === 'string' && cfg.url.trim() !== '') {
+              setTransport('http')
+              setUrl(cfg.url.trim())
+            } else if (typeof cfg.command === 'string' && cfg.command.trim() !== '') {
+              setTransport('stdio')
+              setCommand(cfg.command.trim())
+              if (Array.isArray(cfg.args)) {
+                setArgumentRows(cfg.args.filter((a): a is string => typeof a === 'string').map((v) => ({ id: ++rowId, name: '', value: v })))
+              }
+            }
+          }
           setNotice(`已识别 ${String(keys.length)} 个 MCP 候选：${keys.join('、')}；请切回表单逐项确认后保存。`)
           return
         }

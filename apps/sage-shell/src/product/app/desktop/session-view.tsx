@@ -9,7 +9,7 @@ import { SessionForkMenuItem } from './session-fork-menu-item.js'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 
 import { MarkdownText } from '../markdown.js'
-import type { DesktopArtifacts, DesktopReviews } from './client.js'
+import type { DesktopAcceptance, DesktopArtifacts, DesktopReviews } from './client.js'
 import { Icon } from './icons.js'
 import type { DesktopApprovalGrantScope, DesktopApprovals, DesktopClarificationAnswer, DesktopClarifications, DesktopJobs, DesktopModelQueue, DesktopPendingItem, DesktopQueue, DesktopSideChats, DesktopTerminal, DesktopToolResults, DesktopTurnProcess } from './session.js'
 import type {
@@ -94,6 +94,8 @@ export interface DesktopSessionViewProps {
   readonly onVerifyQueue?: () => void
   /** ADR-0300: the artifact cards and the one side-preview state (absent = slot omitted). */
   readonly artifacts?: DesktopArtifacts
+  readonly acceptance?: DesktopAcceptance
+  readonly onAcceptanceChanged?: () => void
   /** ADR-0459 (frame 05/13 资料 tab): the session attachment roster; absent = slot never read. */
   readonly attachments?: DesktopAttachmentStatus
   /** Figma 05/13 参与者 tab: real session participants from an authoritative projection —
@@ -126,6 +128,7 @@ export interface DesktopSessionViewProps {
   readonly onOpenExternal?: (url: string) => void
   /** QDR.M01.reply.actions: suggestion chips fill the composer draft without overwriting existing text. */
   readonly onSuggest?: (text: string, forceAppend?: boolean) => void
+  readonly onRetryTurn?: (text: string) => void
   readonly onConfigureModels?: () => void; readonly onOpenOrchestration?: () => void
 }
 
@@ -212,12 +215,12 @@ function turnFailureSummary(error: { readonly code: string, readonly message: st
 
 export function DesktopSessionView({
   title, execution, lastTurnEnd, paused, streamBroken, messages, messageEditableRefs, sessionEdits, messageFlags, onMessageFlagsChanged, replyError, lastCommand = null, streaming = null, streamingReasoning = [],
-  turnProcess, artifacts, attachments, participants, workspace, onArtifactOpen, onArtifactRetry, onArtifactClose, onArtifactFullscreen, onArtifactWindow,
+  turnProcess, artifacts, acceptance, onAcceptanceChanged, attachments, participants, workspace, onArtifactOpen, onArtifactRetry, onArtifactClose, onArtifactFullscreen, onArtifactWindow,
   approvals = null, clarifications = null, modelQueue = null, pending = [], queue = { state: 'read', occurrences: [], reason: null },
   terminal = null, jobs = null, toolResults = null, sideChats = null, matterRef, sessionId = null, onSideChatChanged, reviews, onReviewsChanged,
   onApprovalAnswer, onApprovalWithdraw, onGrantRevoke, workspaceRoot, onClarificationAnswer, onPendingChange, onQueueChange, onVerifyQueue, onTerminalRead, onJobRead,
   runs = null, selectedInputs = [], onReadRuns, onMoreRuns, onReadRunDetail,
-  onSelectInput, onClearInput, onObserve, observeBusy, observeNote, onOpenExternal, onSuggest, onConfigureModels, onOpenOrchestration,
+  onSelectInput, onClearInput, onObserve, observeBusy, observeNote, onOpenExternal, onSuggest, onRetryTurn, onConfigureModels, onOpenOrchestration,
 }: DesktopSessionViewProps): ReactNode {
   // ADR-0309 + WP-3e + B2 (ADR-0491 D8): the rail is a detail surface, not the page — it
   // starts closed at every width and the header toggle carries an attention dot only while
@@ -304,6 +307,7 @@ export function DesktopSessionView({
   const transcriptEnd = useRef<HTMLDivElement | null>(null)
   /** The reader's intent, captured from their OWN scrolling. Growth never re-decides it. */
   const anchored = useRef(true)
+  const [showScrollBottom, setShowScrollBottom] = useState(false)
   const previousRoles = useRef<string[]>(messages.map((message) => message.role))
   /** One measuring pass, one coordinate system (ADR-0437 D6). */
   const measure = (node: HTMLDivElement, end: HTMLElement): { readonly distancePx: number } => {
@@ -323,7 +327,10 @@ export function DesktopSessionView({
     const onScroll = (): void => {
       const end = transcriptEnd.current
       if (end === null) return
-      anchored.current = isAnchoredToEnd(measure(node, end).distancePx)
+      const dist = measure(node, end).distancePx
+      const isAnchored = isAnchoredToEnd(dist)
+      anchored.current = isAnchored
+      setShowScrollBottom(!isAnchored && dist > 80)
     }
     node.addEventListener('scroll', onScroll, { passive: true })
     return () => node.removeEventListener('scroll', onScroll)
@@ -445,6 +452,10 @@ export function DesktopSessionView({
                 && MODEL_SETTINGS_FAILURE_KINDS.has(explainDesktopTurnFailure(replyError).kind)
                 ? <button type="button" className="text-button" aria-label="前往模型设置"
                   onClick={onConfigureModels}>前往模型设置</button>
+                : null}
+              {lastUserPrompt !== null && onRetryTurn !== undefined
+                ? <button type="button" className="text-button" aria-label="重新发送失败回合"
+                  onClick={() => onRetryTurn(lastUserPrompt)}>重新发送</button>
                 : null}
               {lastUserPrompt !== null && onSuggest !== undefined
                 ? <button type="button" className="text-button" aria-label="恢复失败回合指令至输入框"
@@ -573,7 +584,13 @@ export function DesktopSessionView({
                     {...(onSuggest === undefined ? {} : { onSuggest })} />
                   : null}
               </div>)}
-          {messages.length > 0 && lastAssistantIndex === messages.length - 1 ? <DeliveryAcceptanceCard {...(artifacts === undefined ? {} : { artifacts })} {...(matterRef === undefined ? {} : { matterRef })} /> : null}
+          {messages.length > 0 && lastAssistantIndex === messages.length - 1
+            ? <DeliveryAcceptanceCard
+              {...(artifacts === undefined ? {} : { artifacts })}
+              {...(matterRef === undefined ? {} : { matterRef })}
+              {...(acceptance === undefined ? {} : { acceptance })}
+              {...(onAcceptanceChanged === undefined ? {} : { onDecided: onAcceptanceChanged })} />
+            : null}
           {runningWrite !== undefined ? <LiveProcessRow item={runningWrite} key={runningWrite.file ?? runningWrite.name} /> : null}
           {streamingReasoning.length > 0 || (streaming !== null && streaming !== '')
             ? <div className="assistant-message streaming-message" aria-label="正在生成">
@@ -587,11 +604,29 @@ export function DesktopSessionView({
             </div>
             : null}
           {turnProcess !== undefined && (lastTurnEnd !== null || (execution === 'executing' && (turnProcess.fileWrites.length > 0 || turnProcess.iterations !== null)))
-            ? <TurnProcessFooter lastTurnEnd={lastTurnEnd} turnProcess={turnProcess}
-              {...(artifacts?.state === 'read' ? { artifactCount: artifacts.cards.length } : {})}
-              {...(attachments?.state === 'read' ? { materialCount: attachments.items.length } : {})} />
+            ? (() => {
+              const writtenFilesCount = new Set(turnProcess.fileWrites.filter((item) => item.state === 'done' && item.file !== null).map((item) => item.file)).size
+              const effectiveArtifactCount = artifacts?.state === 'read' ? Math.max(artifacts.cards.length, writtenFilesCount) : undefined
+              const footerTurnProcess = inlineProcessGroup !== undefined && turnProcess.fileWrites.length === 0
+                ? { ...turnProcess, durationMs: null, iterations: null }
+                : turnProcess
+              return <TurnProcessFooter lastTurnEnd={lastTurnEnd} turnProcess={footerTurnProcess}
+                {...(effectiveArtifactCount !== undefined ? { artifactCount: effectiveArtifactCount } : {})}
+                {...(attachments?.state === 'read' ? { materialCount: attachments.items.length } : {})} />
+            })()
             : null}
         </div>
+        {showScrollBottom && messages.length > 0
+          ? <button type="button" className="text-button scroll-bottom-pill" aria-label="回到底部"
+            onClick={() => {
+              const node = scroller.current
+              const end = transcriptEnd.current
+              if (node === null || end === null) return
+              anchored.current = true
+              setShowScrollBottom(false)
+              node.scrollTop = followTargetScrollTop({ scrollTop: node.scrollTop, distancePx: measure(node, end).distancePx })
+            }}>↓ 回到底部</button>
+          : null}
         <div className="conversation-tail">
         {approvals !== null && approvals.state === 'read' && approvals.pending.length === 0 && ((approvals.lapsed?.length ?? 0) > 0 || (approvals.receipts?.length ?? 0) > 0 || (approvals.activeGrants?.length ?? 0) > 0 || (approvals.partialWarning ?? null) !== null)
           ? <ApprovalsSection approvals={approvals}

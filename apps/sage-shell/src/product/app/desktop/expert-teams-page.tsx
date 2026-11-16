@@ -28,7 +28,7 @@ function groupsOf(experts: readonly ExpertRecord[]): { readonly name: string, re
   return order.map(name => ({ name, members: byGroup.get(name) ?? [] }))
 }
 
-export function ExpertTeamsPage({ onOpenExpert }: { readonly onOpenExpert?: (expert: ExpertRecord) => void }): ReactNode {
+export function ExpertTeamsPage({ onOpenExpert, onBack }: { readonly onOpenExpert?: (expert: ExpertRecord) => void; readonly onBack?: () => void }): ReactNode {
   const [openGroup, setOpenGroup] = useState<string | null>(null)
   const groups = groupsOf(EXPERT_REGISTRY.experts)
   const { managers, agents, total } = EXPERT_REGISTRY.counts
@@ -116,6 +116,7 @@ export function ExpertTeamsPage({ onOpenExpert }: { readonly onOpenExpert?: (exp
         <h1>专家团队</h1>
         <p className="page-note">{`按经营域分组的内置专家，共 ${String(total)} 位（管理身份 ${String(managers)} · 岗位专家 ${String(agents)}）。`}</p>
       </div>
+      {onBack === undefined ? null : <button type="button" className="text-button" aria-label="返回专家目录" onClick={onBack}>返回专家目录</button>}
     </header>
     <p className="workspace-note" role="status">
       目录为设计目录：分组来自注册表的组织事实，不代表权限、在岗状态或已交办任务。自建团队保存在本机，与内置分组互不影响。
@@ -204,7 +205,7 @@ export function ExpertTeamsPage({ onOpenExpert }: { readonly onOpenExpert?: (exp
   </section>
 }
 
-export function ExpertNetworkPage({ onOpenExpert }: { readonly onOpenExpert?: (expert: ExpertRecord) => void }): ReactNode {
+export function ExpertNetworkPage({ onOpenExpert, onBack }: { readonly onOpenExpert?: (expert: ExpertRecord) => void; readonly onBack?: () => void }): ReactNode {
   const groups = groupsOf(EXPERT_REGISTRY.experts)
   const managers = EXPERT_REGISTRY.experts.filter(expert => expert.roleKind === 'MGT')
   return <section className="welcome-content partition-page" aria-label="专家协作网络">
@@ -213,6 +214,7 @@ export function ExpertNetworkPage({ onOpenExpert }: { readonly onOpenExpert?: (e
         <h1>专家协作网络</h1>
         <p className="page-note">管理身份与各经营域的对应关系，以及同一经营域内的同事关系。</p>
       </div>
+      {onBack === undefined ? null : <button type="button" className="text-button" aria-label="返回专家目录" onClick={onBack}>返回专家目录</button>}
     </header>
     <p className="workspace-note" role="status">
       关系来自注册表的分组字段：同一经营域互为同事，管理身份不属于单一经营域。这不是运行时协作记录。

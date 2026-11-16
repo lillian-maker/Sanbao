@@ -1707,6 +1707,91 @@ describe('P7-O4 model label pre-read and P1 workspace deep links', () => {
     expect(container.textContent).not.toContain('sk-test-123')
   })
 
+  it('auto-sets the default DeepSeek model when saving the home key while catalog.default is null, and opens in-progress rows even while composing', async () => {
+    let configured = false
+    let currentDefault: { readonly provider: string, readonly model: string } | null = null
+    const setDefaultCalls: unknown[] = []
+    const selectCalls: unknown[] = []
+    const fetcher = vi.fn(async (url: string, init?: RequestInit) => {
+      const body = init?.body === undefined ? undefined : JSON.parse(String(init.body))
+      if (url === '/.sage/model-config' && body?.action === 'catalog') {
+        return Response.json({
+          state: 'catalog',
+          catalog: {
+            default: currentDefault,
+            groups: [{ id: 'deepseek-official', name: 'DeepSeek', models: [{ id: 'deepseek-flash', name: 'Flash' }] }],
+            failures: [],
+          },
+        })
+      }
+      if (url === '/.sage/model-config' && body?.action === 'set-default') {
+        setDefaultCalls.push(body)
+        currentDefault = { provider: String(body.provider), model: String(body.model) }
+        return Response.json({ state: 'default-set', selection: currentDefault })
+      }
+      if (url === '/.sage/credentials' && body?.action === 'describe') {
+        return Response.json({
+          state: 'read',
+          entries: [{ name: 'DEEPSEEK_API_KEY', configured, source: configured ? 'file' : null, writable: true }],
+        })
+      }
+      if (url === '/.sage/credentials' && body?.action === 'set') {
+        configured = true
+        return Response.json({ state: 'saved' })
+      }
+      if (url === '/.sage/settings') {
+        return Response.json({
+          state: 'read', savedAt: '2026-11-15T00:00:00.000Z',
+          families: {
+            voice: { correctionWords: [] }, general: {}, shortcuts: { bindings: [] }, usage: {},
+            onboarding: { completed: true, step: 3, markets: [], channels: [], categories: [], credentialPromptDismissed: false },
+          },
+        })
+      }
+      if (url === '/.sage/context/select') {
+        selectCalls.push(body)
+        return Response.json({ state: 'selected', context: { state: 'active', contextGeneration: 8, matterId: body?.matterId } })
+      }
+      return Response.json({ state: 'refused', code: 'unavailable' })
+    })
+    vi.stubGlobal('fetch', fetcher)
+    const defaultPayload = desktopSessionPayload()
+    const activeMatterId = defaultPayload.activeContext.matterId
+    const activeGen = defaultPayload.activeContext.contextGeneration
+    const activeWithInProgress = classifyDesktopState({
+      ...defaultPayload,
+      matterList: {
+        state: 'read', code: null,
+        items: [{ itemId: activeMatterId, matterRef: activeMatterId, title: '正在推进的推广计划', workspaceTitle: '主工作区', partition: 'in-progress', triggers: [], acceptanceCandidateCount: 0, lifecycle: 'active', updatedAt: '2026-11-16T00:00:00Z' }],
+        counts: { action: 0, inProgress: 1, acceptance: 0 },
+      },
+    })
+    const { container } = mount(async () => activeWithInProgress, signedInBootstrap)
+    await settle()
+    await settle()
+    // Navigate to 新任务 while a session is active (composing = true).
+    click(button(container, '新任务'))
+    await settle()
+    await settle()
+    await settle()
+    const guide = node(container, '[aria-label="API Key 配置引导"]')
+    const input = node<HTMLInputElement>(guide, 'input[aria-label="DeepSeek API Key"]')
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, 'sk-auto-default')
+    act(() => { input.dispatchEvent(new Event('input', { bubbles: true })) })
+    click(button(guide, '保存 API Key'))
+    await settle()
+    await settle()
+    await settle()
+    expect(setDefaultCalls).toEqual([{ action: 'set-default', provider: 'deepseek-official', model: 'deepseek-flash' }])
+    // Clicking the in-progress row while composing selects the matter and exits composing back to the session view.
+    const row = node<HTMLButtonElement>(container, '.home-in-progress-row')
+    click(row)
+    await settle()
+    await settle()
+    expect(selectCalls).toEqual([{ matterId: activeMatterId, expectedContextGeneration: activeGen }])
+    expect(container.querySelector('[aria-label="当前会话"]')).not.toBeNull()
+  })
+
   it('TODO-A03: 填入 API Key lands on the settings models pane', async () => {
     const fetcher = vi.fn(async (url: string, init?: RequestInit) => {
       const body = init?.body === undefined ? undefined : JSON.parse(String(init.body))

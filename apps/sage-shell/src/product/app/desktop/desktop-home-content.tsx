@@ -69,9 +69,14 @@ function KickoffPlanSections({ plan }: { readonly plan: KickoffPlan }): ReactNod
   </div>
 }
 
-export function HomeContent({ suggest, resumableMatters = [], onResumeMatter, now = new Date(), quickStart, inProgress, credentialGuide }: {
+export function HomeContent({ suggest, resumableMatters = [], onResumeMatter, now = new Date(), quickStart, inProgress, credentialGuide, onboardingProfile }: {
   readonly suggest: (text: string) => void
   readonly quickStart?: QuickStartView
+  readonly onboardingProfile?: {
+    readonly markets: readonly string[]
+    readonly channels: readonly string[]
+    readonly categories: readonly string[]
+  }
   /** TODO-A03: rendered only when the main-owned reads CONFIRM the built-in route needs a key
    *  that is not configured and no dismissal was saved. The page owns every fact; this prop is
    *  the already-adjudicated "show" signal plus the two real actions. */
@@ -95,6 +100,12 @@ export function HomeContent({ suggest, resumableMatters = [], onResumeMatter, no
 }): ReactNode {
   // The card unmounts the moment the key is confirmed, so the "connected" line lives here.
   const [keySaved, setKeySaved] = useState(false)
+  const profileParts = onboardingProfile === undefined
+    ? []
+    : [...onboardingProfile.markets, ...onboardingProfile.channels, ...onboardingProfile.categories].filter((part) => part.trim() !== '')
+  const enrichPrompt = (basePrompt: string): string => profileParts.length === 0
+    ? basePrompt
+    : `（经营范围：${profileParts.slice(0, 6).join(' · ')}）${basePrompt}`
   return <div className="welcome-content sg-home">
     <div className="welcome-heading">
       {/* The greeting is the page's one display line. It stays a <p>, not an <h1>: the default
@@ -147,7 +158,7 @@ export function HomeContent({ suggest, resumableMatters = [], onResumeMatter, no
       : <section className="welcome-suggestions" aria-label="试试这些">
         <h2 className="welcome-suggestions-title">试试这些</h2>
         <div className="suggestion-grid">
-          {SUGGESTIONS.map((item) => <button key={item.label} type="button" className="suggestion-card" aria-label={item.label} onClick={() => suggest(item.prompt)}>
+          {SUGGESTIONS.map((item) => <button key={item.label} type="button" className="suggestion-card" aria-label={item.label} onClick={() => suggest(enrichPrompt(item.prompt))}>
             <span className="suggestion-icon"><Icon name={item.icon} size={16} /></span>
             <span className="suggestion-copy"><strong>{item.label}</strong></span>
           </button>)}

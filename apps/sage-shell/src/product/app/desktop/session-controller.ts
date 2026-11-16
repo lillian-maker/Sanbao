@@ -236,7 +236,17 @@ export function useDesktopSession(readState: () => Promise<DesktopRead>) {
         return
       }
       const action: DesktopSessionAction = kind === 'send' ? { kind, text: submitted.text } : { kind }
-      const outcome = await submitDesktopSession(fresh, action)
+      let outcome = await submitDesktopSession(fresh, action)
+      // On a cold root, the first send right after kickoff can arrive before the background
+      // runtime-inventory scan settles (`runtime-inventory-pending`). Wait briefly and retry
+      // while the context has not moved, so the user's first message is not dropped into a refusal.
+      for (let retryAttempt = 0; outcome.kind === 'refused' && outcome.code === 'runtime-inventory-pending' && retryAttempt < 6; retryAttempt += 1) {
+        await new Promise((resolve) => setTimeout(resolve, 1500))
+        if (!mounted.current || startedEpoch !== epoch.current) return
+        const latest = stateRef.current.kind === 'read' ? stateRef.current.session : undefined
+        if (latest !== undefined && !sameContext(current.context, latest.context)) return
+        outcome = await submitDesktopSession(fresh, action)
+      }
       if (outcome.kind === 'unknown') uncertainMatters.current.add(current.context.matterRef)
       if (!mounted.current || startedEpoch !== epoch.current) return
       const latest = stateRef.current.kind === 'read' ? stateRef.current.session : undefined

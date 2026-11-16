@@ -568,21 +568,17 @@ export function WorkspacePage({ state, retry, refreshNow, navigate, initialPrefi
           detail="用右上角的「接入工作区」选择一个文件夹。" />
         : <ul className="workspace-list" aria-label="已接入工作区列表">
           {rows.map((entry, idx) => <li key={entry.workspaceId} className="workspace-entry"
-            {...(canPrefill
-              ? {
-                role: 'button',
-                tabIndex: 0,
-                'aria-label': `关联工作区 ${entry.title}`,
-                onClick: () => { setPrefillWorkspaceId(entry.workspaceId); selectWorkspaceInfo(entry) },
-                onKeyDown: (event: KeyboardEvent<HTMLLIElement>) => {
-                  if (event.key === 'Enter' || event.key === ' ') {
-                    event.preventDefault()
-                    setPrefillWorkspaceId(entry.workspaceId)
-                    selectWorkspaceInfo(entry)
-                  }
-                },
+            role="button"
+            tabIndex={0}
+            aria-label={`关联工作区 ${entry.title}`}
+            onClick={() => { if (canPrefill) setPrefillWorkspaceId(entry.workspaceId); selectWorkspaceInfo(entry) }}
+            onKeyDown={(event: KeyboardEvent<HTMLLIElement>) => {
+              if (event.key === 'Enter' || event.key === ' ') {
+                event.preventDefault()
+                if (canPrefill) setPrefillWorkspaceId(entry.workspaceId)
+                selectWorkspaceInfo(entry)
               }
-              : {})}>
+            }}>
             <span className="workspace-entry-mark" aria-hidden="true"
               {...(entry.icon === undefined ? {} : { 'data-icon': entry.icon })}
               {...(workspaceTone(entry.color) === undefined ? {} : { 'data-tone': workspaceTone(entry.color) })}>
