@@ -124,6 +124,9 @@ async function run() {
   await command('Input.insertText', { text: '-missing' })
   await waitFor('document.querySelectorAll(".expert-card").length === 0', 'search miss')
   await key('Tab')
+  // E2: the 经营域 filter sits between the search input and the empty-state action in tab order.
+  assert.equal(await evaluate('document.activeElement.getAttribute("aria-label")'), '按经营域筛选')
+  await key('Tab')
   assert.equal(await evaluate('document.activeElement.getAttribute("aria-label")'), '清空搜索')
   await key('Enter')
   await waitFor('document.querySelectorAll(".expert-card").length === 53', 'clear search')

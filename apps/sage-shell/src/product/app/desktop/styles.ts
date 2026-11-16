@@ -306,11 +306,16 @@ body:has(#sage-trial-banner) .sage-desktop.product-window { padding-top: 34px; }
 .sage-desktop .experts-filters button { min-height: 40px; padding: 8px 16px; border-radius: 6px; font-size: 13px; line-height: 20px; color: var(--sage-muted); background: transparent; }
 .sage-desktop .experts-filters button:hover:not(:disabled) { background: var(--sage-raised); }
 .sage-desktop .experts-filters button[aria-pressed="true"] { color: var(--sage-ink); background: var(--sage-overlay); font-weight: 600; }
+.sage-desktop .experts-tools-side { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; min-width: 0; max-width: 100%; }
+.sage-desktop .experts-domain-filter { order: -1; box-sizing: border-box; height: 38px; min-height: 38px; width: auto; max-width: 220px; min-width: 0; padding: 6px 10px; border: 1px solid var(--sage-border-tertiary); border-radius: 6px; background: var(--sage-surface); color: var(--sage-ink); font-size: 13px; line-height: 20px; }
 .sage-desktop .experts-search, .sage-desktop .sg-input-wrap { position: relative; display: flex; align-items: center; width: min(320px, 100%); min-width: 0; color: var(--sage-faint); }
 .sage-desktop .sg-input-wrap > svg:first-of-type { position: absolute; left: 12px; pointer-events: none; color: var(--sage-faint); }
 .sage-desktop .experts-search input { box-sizing: border-box; width: 100%; min-width: 0; height: 38px; min-height: 38px; padding: 8px 36px 8px 38px; border: 1px solid var(--sage-border-tertiary); border-radius: 6px; background: var(--sage-surface); color: var(--sage-ink); font-size: 13px; line-height: 20px; }
 .sage-desktop .experts-search input::placeholder { color: var(--sage-faint); }
 .sage-desktop .expert-catalogue-note, .sage-desktop .sg-directory-note { display: flex; align-items: center; gap: 8px; color: var(--sage-faint); font-size: 12px; line-height: 18px; overflow-wrap: anywhere; }
+.sage-desktop .experts-sections { display: flex; flex-direction: column; gap: 24px; }
+.sage-desktop .experts-group-title { display: flex; align-items: baseline; gap: 10px; margin: 0 0 14px; font-size: 16px; line-height: 24px; font-weight: 600; color: var(--sage-ink); }
+.sage-desktop .experts-group-title .extensions-count { font-size: 12px; font-weight: 400; color: var(--sage-faint); }
 .sage-desktop .experts-grid, .sage-desktop .sg-employee-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; margin: 0; padding: 1px; list-style: none; }
 .sage-desktop .expert-card, .sage-desktop .sg-employee-card { min-width: 0; min-height: 316px; display: flex; flex-direction: column; align-items: stretch; gap: 0; padding: 20px; border: 1px solid var(--sage-border); border-radius: 14px; background: var(--sage-surface); box-shadow: none; text-align: left; transition: border-color var(--sage-motion), box-shadow var(--sage-motion); }
 .sage-desktop .expert-card { cursor: pointer; }

@@ -46,6 +46,7 @@ export function buildExpertAssignmentPrompt(expert: ExpertRecord): string {
 export function ExpertsPage({ onStartChat, onStartDeliverableWorkflow, onOpenTeams, onOpenNetwork, onCreateExpert }: ExpertsPageProps = {}): ReactNode {
   const [query, setQuery] = useState('')
   const [kind, setKind] = useState<'all' | ExpertRecord['roleKind'] | 'custom'>('all')
+  const [domain, setDomain] = useState('all')
   const [selectedExpertId, setSelectedExpertId] = useState<string | null>(null)
   const [profileTab, setProfileTab] = useState<ProfileTab>('overview')
   const [createNoticeOpen, setCreateNoticeOpen] = useState(false)
@@ -106,10 +107,24 @@ export function ExpertsPage({ onStartChat, onStartDeliverableWorkflow, onOpenTea
   const directoryExperts: readonly ExpertRecord[] = [...EXPERT_REGISTRY.experts, ...customRecords]
 
   const q = query.trim().toLocaleLowerCase()
-  const experts = directoryExperts.filter(expert => {
-    // 帧 31 「我创建的」: 自建专家（USR-，expert-directory store 持久化）是唯一真实归属维度；
-    // 「共享给我」无共享模型，不渲染该筛选。
-    if (kind === 'custom' ? !customIds.has(expert.id) : kind !== 'all' && expert.roleKind !== kind) return false
+  // 帧 31 「我创建的」: 自建专家（USR-，expert-directory store 持久化）是唯一真实归属维度；
+  // 「共享给我」无共享模型，不渲染该筛选。
+  const kindPool = directoryExperts.filter(expert =>
+    kind === 'custom' ? customIds.has(expert.id) : kind === 'all' || expert.roleKind === kind)
+  // 经营域只对内置 AGT 有定义（MGT 的 group 为 null，自建专家的 group 是用户声明值，
+  // 两者都不进入域选项，避免把声明值当成注册表域）。
+  const isRegistryDomainExpert = (expert: ExpertRecord) =>
+    expert.roleKind === 'AGT' && expert.group !== null && !customIds.has(expert.id)
+  const domainOptions = kindPool.reduce<readonly { readonly group: string; readonly count: number }[]>((acc, expert) => {
+    if (!isRegistryDomainExpert(expert)) return acc
+    const existing = acc.find((item) => item.group === expert.group)
+    return existing === undefined
+      ? [...acc, { group: expert.group!, count: 1 }]
+      : acc.map((item) => item.group === expert.group ? { ...item, count: item.count + 1 } : item)
+  }, [])
+  const experts = kindPool.filter(expert => {
+    // 选中具体经营域时只保留该域的注册表 AGT：管理身份与自建专家不属于任何域，如实隐藏。
+    if (domain !== 'all' && !(isRegistryDomainExpert(expert) && expert.group === domain)) return false
     return [expert.id, expert.alias, expert.title, expert.mission, expert.group, expert.personality]
       .some(value => value?.toLocaleLowerCase().includes(q))
   })
@@ -117,6 +132,14 @@ export function ExpertsPage({ onStartChat, onStartDeliverableWorkflow, onOpenTea
   const agents = directoryExperts.filter((expert) => expert.roleKind === 'AGT').length
   const total = directoryExperts.length
   const builtinTotal = EXPERT_REGISTRY.counts.total
+  // 分节顺序取过滤后列表的首次出现序：注册表顺序即 管理身份 → 经营域 → 自建专家。
+  const expertSections = experts.reduce<readonly { readonly label: string; readonly members: readonly ExpertRecord[] }[]>((acc, expert) => {
+    const label = customIds.has(expert.id) ? '自建专家' : expert.group ?? '管理身份'
+    const existing = acc.find((section) => section.label === label)
+    return existing === undefined
+      ? [...acc, { label, members: [expert] }]
+      : acc.map((section) => section.label === label ? { ...section, members: [...section.members, expert] } : section)
+  }, [])
   const filters = [
     { kind: 'all', label: `全部 ${total}` },
     { kind: 'MGT', label: `管理身份 ${managers}` },
@@ -320,14 +343,24 @@ export function ExpertsPage({ onStartChat, onStartDeliverableWorkflow, onOpenTea
     <div className="experts-tools sg-toolbar">
       <div className="experts-filters sg-tabs" role="group" aria-label="专家类别">
         {filters.map(filter => <button key={filter.kind} type="button" className="text-button"
-          aria-pressed={kind === filter.kind} onClick={() => setKind(filter.kind)}>{filter.label}</button>)}
+          aria-pressed={kind === filter.kind}
+          onClick={() => { setKind(filter.kind); if (filter.kind === 'MGT' || filter.kind === 'custom') setDomain('all') }}>{filter.label}</button>)}
       </div>
-      <label className="experts-search sg-input-wrap">
+      <div className="experts-tools-side">
+        <label className="experts-search sg-input-wrap">
         <span className="sg-sr-only">搜索专家</span>
         <Icon name="search" size={17} />
         <input ref={searchInputRef} type="search" aria-label="搜索专家" placeholder="搜索名称、岗位或使命"
           value={query} onChange={event => setQuery(event.currentTarget.value)} />
-      </label>
+        </label>
+        {/* 域筛选排在搜索之后进 tab 序（视觉上仍在左侧，靠 CSS order），保持既有键盘契约。 */}
+        {domainOptions.length === 0 ? null
+          : <select className="experts-domain-filter" aria-label="按经营域筛选" value={domain}
+            onChange={(event) => setDomain(event.target.value)}>
+            <option value="all">全部经营域</option>
+            {domainOptions.map((item) => <option key={item.group} value={item.group}>{item.group}（{item.count}）</option>)}
+          </select>}
+      </div>
     </div>
     <section className="usage-card" aria-label="Sage 助手 · 默认主责兜底">
       <h2>Sage 助手 · 默认主责兜底</h2>
@@ -348,15 +381,20 @@ export function ExpertsPage({ onStartChat, onStartDeliverableWorkflow, onOpenTea
         <button type="button" className="text-button sg-button-secondary"
           aria-label="清空搜索" onClick={() => { setQuery(''); setKind('all') }}>清空搜索</button>
       </div>
-      : <ul className="experts-grid sg-employee-grid" aria-label="专家目录">
-        <li className="expert-create-card" hidden>
-          <button type="button" className="expert-create-button" disabled aria-label="新建专家占位" aria-describedby="expert-catalogue-note" tabIndex={-1}>
-            <span className="expert-create-icon" aria-hidden="true"><Icon name="plus" size={24} /></span>
-            <strong>新建专家</strong>
-            <span>尚未开放</span>
-          </button>
-        </li>
-        {experts.map(expert => {
+      : <div className="experts-sections" aria-label="专家目录">
+        {expertSections.map((section, sectionIndex) => <section key={section.label} className="experts-group" aria-label={section.label}>
+          <h2 className="experts-group-title">{section.label}<span className="extensions-count">{section.members.length}</span></h2>
+          <ul className="experts-grid sg-employee-grid" aria-label={`${section.label}专家`}>
+        {sectionIndex === 0
+          ? <li className="expert-create-card" hidden>
+            <button type="button" className="expert-create-button" disabled aria-label="新建专家占位" aria-describedby="expert-catalogue-note" tabIndex={-1}>
+              <span className="expert-create-icon" aria-hidden="true"><Icon name="plus" size={24} /></span>
+              <strong>新建专家</strong>
+              <span>尚未开放</span>
+            </button>
+          </li>
+          : null}
+        {section.members.map(expert => {
           const traits = splitTraits(expert.personality)
           return <li className="expert-card sg-employee-card" key={expert.id} data-expert-id={expert.id} data-role-kind={expert.roleKind}
             onClick={(event) => {
@@ -396,6 +434,8 @@ export function ExpertsPage({ onStartChat, onStartDeliverableWorkflow, onOpenTea
             </div>
           </li>
         })}
-      </ul>}
+          </ul>
+        </section>)}
+      </div>}
   </section>
 }

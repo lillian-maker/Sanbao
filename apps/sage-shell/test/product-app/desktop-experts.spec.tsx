@@ -225,4 +225,90 @@ describe('EP-1 expert design catalogue (Sage 2.0 4-column UI Kit)', () => {
     expect(container.textContent).toContain('产品文档、经营周报')
     expect(container.textContent).toContain('不代表已授予的运行时能力')
   })
+
+  it('groups the catalogue into 管理身份 + 经营域 sections with real counts (E1)', () => {
+    const container = mount()
+    const sections = Array.from(container.querySelectorAll<HTMLElement>('.experts-group'))
+    const labels = sections.map((section) => section.getAttribute('aria-label'))
+    // 注册表顺序：MGT 三席在前 → 8 个经营域 → （无自建时不出现自建专家节）。
+    expect(labels[0]).toBe('管理身份')
+    expect(labels.slice(1)).toEqual(['经营与组织', '产品与创新', '供应与履约', '渠道经营', '品牌与增长', '服务与体验', '财务与合规', '数据与AI运行'])
+    expect(labels).not.toContain('自建专家')
+    expect(sections[0]?.querySelectorAll('.expert-card')).toHaveLength(3)
+    expect(sections[1]?.querySelectorAll('.expert-card')).toHaveLength(5)
+    expect(sections[4]?.querySelectorAll('.expert-card')).toHaveLength(8)
+    // 节头人数来自真实过滤后集合，不是写死的文案。
+    expect(sections[0]?.querySelector('.experts-group-title')?.textContent).toContain('管理身份')
+    expect(sections.reduce((sum, section) => sum + section.querySelectorAll('.expert-card').length, 0)).toBe(53)
+  })
+
+  it('filters by 经营域 through the domain select and composes with kind and search (E2)', () => {
+    const container = mount()
+    const select = container.querySelector<HTMLSelectElement>('select[aria-label="按经营域筛选"]')!
+    expect(select).not.toBeNull()
+    const options = Array.from(select.options).map((option) => option.textContent)
+    expect(options[0]).toBe('全部经营域')
+    expect(options).toContain('渠道经营（8）')
+    expect(options).toContain('经营与组织（5）')
+    expect(options).toHaveLength(9)
+
+    // 选中渠道经营：只剩该域 8 位 AGT，管理身份与其他域整节消失。
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')!.set!.call(select, '渠道经营')
+      select.dispatchEvent(new Event('change', { bubbles: true }))
+    })
+    expect(container.querySelectorAll('.expert-card')).toHaveLength(8)
+    expect(container.querySelectorAll('.experts-group')).toHaveLength(1)
+    expect(container.querySelector('.experts-group')?.getAttribute('aria-label')).toBe('渠道经营')
+    for (const card of container.querySelectorAll<HTMLElement>('.expert-card')) {
+      expect(card.textContent).toContain('经营域 · 渠道经营')
+    }
+    expect(container.querySelector('.experts-result-count')?.textContent).toContain('显示 8 位专家')
+
+    // 域筛选与搜索叠加：在 渠道经营 内搜「北辰」仍命中 1 位。
+    const search = container.querySelector<HTMLInputElement>('input[aria-label="搜索专家"]')!
+    typeInto(search, '北辰')
+    expect(container.querySelectorAll('.expert-card')).toHaveLength(1)
+    expect(container.querySelector('.expert-card')?.textContent).toContain('北辰')
+    typeInto(search, '')
+
+    // 切到管理身份：域选项消失且域状态复位，回来仍是全部经营域。
+    click(button(container, '管理身份 3'))
+    expect(container.querySelector('select[aria-label="按经营域筛选"]')).toBeNull()
+    expect(container.querySelectorAll('.expert-card')).toHaveLength(3)
+    click(button(container, '全部 53'))
+    const restored = container.querySelector<HTMLSelectElement>('select[aria-label="按经营域筛选"]')!
+    expect(restored.value).toBe('all')
+    expect(container.querySelectorAll('.expert-card')).toHaveLength(53)
+  })
+
+  it('keeps custom experts in their own 自建专家 section outside every 经营域 (E3)', async () => {
+    const customExpert = {
+      expertId: 'USR-abcdef12', name: '小满', role: '私域运营', duty: '负责社群与复购',
+      style: '直接', skills: [], tools: [], knowledge: '', group: '渠道经营',
+      createdAt: '2026-11-11T00:00:00.000Z', updatedAt: '2026-11-11T00:00:00.000Z',
+    }
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      if (String(input) === '/.sage/experts') {
+        return Response.json({ state: 'read', capturedAt: '2026-11-11T00:00:00.000Z', experts: [customExpert] })
+      }
+      return Response.json({ state: 'accepted' })
+    })
+    const container = await mountFlushed()
+    const labels = Array.from(container.querySelectorAll<HTMLElement>('.experts-group')).map((s) => s.getAttribute('aria-label'))
+    // 自建专家声明 group=渠道经营，但来源不同——归入自建专家节，不混入注册表域。
+    expect(labels[labels.length - 1]).toBe('自建专家')
+    const customSection = container.querySelector<HTMLElement>('.experts-group[aria-label="自建专家"]')!
+    expect(customSection.querySelectorAll('.expert-card')).toHaveLength(1)
+    // 域选项只统计注册表 AGT：渠道经营仍是 8，不是 9。
+    const select = container.querySelector<HTMLSelectElement>('select[aria-label="按经营域筛选"]')!
+    expect(Array.from(select.options).map((o) => o.textContent)).toContain('渠道经营（8）')
+    // 选中渠道经营后自建专家被如实隐藏（它不属于注册表域）。
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')!.set!.call(select, '渠道经营')
+      select.dispatchEvent(new Event('change', { bubbles: true }))
+    })
+    expect(container.querySelectorAll('.expert-card')).toHaveLength(8)
+    expect(container.querySelector('.experts-group[aria-label="自建专家"]')).toBeNull()
+  })
 })
