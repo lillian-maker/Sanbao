@@ -1,42 +1,64 @@
-/** Frame 43/45: the skills tab lists Sage's own preset skills by business group, each card saying
- *  「用于 N 位专家」; the detail shows only fields the repository actually holds (title, summary, SOP,
- *  experts). Fields the design draws but no data source carries (前置条件 / 需要的资料 / 产出 / 验收条件)
- *  are not rendered and not placeholdered (ADR-0448 D6). */
-import { useState, type ReactNode } from 'react'
+/** Frame 43/45 + ADR-0491 D12: the skills tab lists Sage's own preset skills by business group
+ *  as matrix cards; tapping a card opens a full-page detail showing only fields the repository
+ *  actually holds (title, summary, SOP brief, experts). Fields the design draws but no data
+ *  source carries (前置条件 / 需要的资料 / 产出 / 验收条件) are not rendered and not
+ *  placeholdered (ADR-0448 D6). */
+import type { ReactNode } from 'react'
 import { presetSkillCatalog, type PresetSkill } from './preset-skills.js'
+import { SKILL_SOP_BRIEFS } from './expert-skill-bundles.js'
+import { ExtensionCard, ExtensionDetailShell } from './extension-items.js'
 
-export function PresetSkillsSection({ query }: { readonly query: string }): ReactNode {
+export function presetSkillMatchesQuery(skill: PresetSkill, q: string): boolean {
+  return q === '' || skill.title.toLowerCase().includes(q) || skill.id.toLowerCase().includes(q)
+    || skill.experts.some((e) => e.alias.toLowerCase().includes(q) || e.title.toLowerCase().includes(q))
+}
+
+export function PresetSkillGroups({ query, onOpen }: {
+  readonly query: string
+  readonly onOpen: (skill: PresetSkill) => void
+}): ReactNode {
   const catalog = presetSkillCatalog()
-  const [open, setOpen] = useState<string | null>(null)
   const q = query.trim().toLowerCase()
-  const matches = (s: PresetSkill) => q === '' || s.title.toLowerCase().includes(q) || s.id.toLowerCase().includes(q)
-    || s.experts.some((e) => e.alias.toLowerCase().includes(q) || e.title.toLowerCase().includes(q))
-  const detail = open === null ? undefined : catalog.byId.get(open)
   return <section className="preset-skills" aria-label="预置技能">
     <p className="page-note extensions-section-label">预置技能 · {catalog.total} 项 · 按业务组</p>
     <p className="page-note">随 53 位数字员工的岗位技能包预置；运行时作为提示词方法包注入会话，不是已安装的 SKILL.md。</p>
     {catalog.groups.map((group) => {
-      const visible = group.skills.filter(matches)
+      const visible = group.skills.filter((skill) => presetSkillMatchesQuery(skill, q))
       if (visible.length === 0) return null
       return <section key={group.group} className="preset-skills-group" aria-label={group.group}>
         <h2>{group.group}<span className="extensions-count">{String(visible.length)}</span></h2>
-        <ul className="extensions-list preset-skills-list">
-          {visible.map((skill) => <li key={skill.id} className="extensions-row" data-skill-id={skill.id}>
-            <button type="button" className="preset-skill-card" aria-label={`技能 ${skill.title}`} aria-expanded={open === skill.id}
-              onClick={() => setOpen(open === skill.id ? null : skill.id)}>
-              <span className="extensions-row-name">{skill.title}</span>
-              <small className="extensions-row-origin">用于 {String(skill.experts.length)} 位专家{skill.hasSop ? ' · 有 SOP' : ''}</small>
-            </button>
-          </li>)}
-        </ul>
+        <div className="market-snapshot-grid" role="region" aria-label={`${group.group}技能`}>
+          {visible.map((skill) => <ExtensionCard key={skill.id} id={skill.id} title={skill.title}
+            badges={[
+              { label: '预置', badge: 'origin' },
+              ...(skill.hasSop ? [{ label: '有 SOP', badge: 'info' as const }] : []),
+            ]}
+            note={`用于 ${String(skill.experts.length)} 位专家`}
+            onOpen={() => onOpen(skill)} />)}
+        </div>
       </section>
     })}
-    {detail === undefined ? null
-      : <article className="preset-skill-detail" aria-label={`技能详情 ${detail.title}`}>
-        <header><h2>{detail.title}</h2><small>{detail.id}</small></header>
-        {detail.summary === null ? null : <p>{detail.summary}</p>}
-        <p className="page-note">使用的专家（{String(detail.experts.length)}）：{detail.experts.map((e) => `${e.alias}（${e.title}）`).join('、')}</p>
-        <button type="button" className="text-button" aria-label="关闭技能详情" onClick={() => setOpen(null)}>关闭</button>
-      </article>}
   </section>
+}
+
+export function PresetSkillDetail({ skill, onBack }: {
+  readonly skill: PresetSkill
+  readonly onBack: () => void
+}): ReactNode {
+  const brief = SKILL_SOP_BRIEFS[skill.id]
+  return <ExtensionDetailShell backLabel="技能" title={skill.title}
+    meta={`预置 · ${skill.id}${skill.hasSop ? ' · 有 SOP' : ''}`}
+    ariaLabel={`技能详情 ${skill.title}`} onBack={onBack}>
+    {skill.summary !== null ? <p className="page-note">{skill.summary}</p> : null}
+    <section className="extension-detail-section" aria-label="使用专家">
+      <h2>使用专家 <span>{String(skill.experts.length)}</span></h2>
+      <p className="page-note">{skill.experts.map((e) => `${e.alias}（${e.title} · ${e.group}）`).join('、')}</p>
+    </section>
+    {brief !== undefined
+      ? <section className="extension-detail-section" aria-label="SOP 简报">
+        <h2>SOP 简报</h2>
+        <pre aria-label="SOP 简报内容"><code>{brief.sop}</code></pre>
+      </section>
+      : null}
+  </ExtensionDetailShell>
 }

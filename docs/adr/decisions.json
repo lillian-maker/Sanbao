@@ -18786,6 +18786,17 @@
             "命名视觉样式的半径是 Figma 实测身份值，不改 token overlay",
             "theme-tokens.spec 只钉角色名，不钉半径数值"
           ]
+        },
+        {
+          "id": "D12",
+          "text": "扩展管理的技能与连接器统一为矩阵卡片，卡片打开整页详情；预置技能、内置连接器、已保存 MCP 服务器、本机安装项分区成卡，详情只渲染真实数据源字段。",
+          "constraints": [
+            "卡片复用市场卡类名与网格，不新增平行卡片体系",
+            "详情是页面内整页替换（useState），不引入路由",
+            "未配置/不可用/无工具等状态如实标注并保留 data-reason",
+            "详情字段只来自 presetSkillCatalog/SKILL_SOP_BRIEFS/BUILTIN_MCP_TOOL_SCHEMAS/readDesktopMcpServers/扩展商店读项",
+            "本机声明项的移除入口只在详情与卡片动作行出现，不改变写路径"
+          ]
         }
       ]
     },

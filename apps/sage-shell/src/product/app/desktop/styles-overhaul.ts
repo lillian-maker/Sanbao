@@ -68,6 +68,11 @@ export const SAGE_DESKTOP_OVERHAUL_CSS: string = `
 .sage-desktop .market-card-facts dd[data-peer-status="unknown"] { color: var(--sage-warning); }
 .sage-desktop .market-card-install { display: flex; flex-direction: column; gap: 4px; width: 100%; padding: 8px 10px; border: 1px dashed var(--sage-border-tertiary); border-radius: var(--sage-radius); }
 .sage-desktop .market-card-install code { font-size: 12px; overflow-wrap: anywhere; }
+.sage-desktop .extension-tool-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.sage-desktop .extension-tool-row { display: flex; flex-direction: column; gap: 2px; padding: 8px 0; border-top: 1px solid var(--sage-divider-hairline); }
+.sage-desktop .extension-tool-row:first-child { border-top: none; padding-top: 0; }
+.sage-desktop .extension-tool-row strong { font-size: 13px; font-weight: 600; color: var(--sage-ink); }
+.sage-desktop .extension-tool-args { font-size: 12px; color: var(--sage-muted); overflow-wrap: anywhere; }
 .sage-desktop .context-files-use { display: flex; flex-direction: column; gap: 4px; padding: 6px 8px; border-top: 1px solid var(--sage-divider-hairline); margin-top: 4px; }
 .sage-desktop .matter-roster { display: flex; flex-direction: column; gap: 10px; }
 

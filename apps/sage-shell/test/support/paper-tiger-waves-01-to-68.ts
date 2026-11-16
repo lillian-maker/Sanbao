@@ -683,9 +683,12 @@ export function registerPaperTigerWaves01To68(desktopDir: string, cleanups: Arra
     //    Figma final alignment (2026-11-10): Manrope + Noto Sans SC variable fonts are sealed into the
     //    bundle as base64 (~2.8 MB) so packaged apps serve font bytes without filesystem paths, the
     //    same integrity contract as expert avatars. Budget moves to 5.4 MB for those two font files.
+    //    ADR-0491 D12 (2026-11-17): installed-extension matrix cards + full-page details
+    //    (extension-items.tsx, preset-skills-view rewrite) measured 5,406,998 B. Budget moves to
+    //    5.5 MB for that feature code — not for headroom.
     const bundlePath = fileURLToPath(new URL('../../lib/main/desktop-bundle.js', import.meta.url))
     const bundleBytes = readFileSync(bundlePath).byteLength
-    expect(bundleBytes).toBeLessThan(5_400_000)
+    expect(bundleBytes).toBeLessThan(5_500_000)
   })
 
   it('Wave 55-58 (Countdown Pre-Launch Closure: 4-Scope Working Revision for Approvals/Queue, Golden-Path Dual Tables, Sample-Value Honesty, 53/53 Expert Bundles & 0700 Root Auto-Heal): verifies end-to-end production invariants', async () => {

@@ -4,9 +4,15 @@ import { createDesktopKnowledgeBase } from './client.js'
 import type { ExtensionsController, ExtensionsControllerSnapshot } from './extensions-controller.js'
 import { ExtensionsMarketView } from './extensions-market.js'
 import { McpForm } from './mcp-form.js'
-import { presetSkillCatalog } from './preset-skills.js'
-import { PresetSkillsSection } from './preset-skills-view.js'
+import { presetSkillCatalog, type PresetSkill } from './preset-skills.js'
+import { PresetSkillDetail, PresetSkillGroups } from './preset-skills-view.js'
 import { BUILTIN_MCP_TOOL_SCHEMAS } from './overseas-commerce-engine.js'
+import {
+  BuiltinConnectorDetail, BuiltinConnectorGrid, InstalledEntriesGrid, InstalledEntryDetail,
+  McpServerDetail, McpServerGrid,
+  type InstalledExtensionDetail,
+} from './extension-items.js'
+import { readDesktopMcpServers, type DesktopMcpCatalog } from './lifecycle-actions.js'
 import { readSessionWindowBag, writeSessionWindowBag } from './settings-view.js'
 import { searchDesktop, SEARCH_MATCHED_FIELD_LABELS, type DesktopSearchOutcome, type DesktopSearchSessions } from './search.js'
 import { explainRefusal } from './reason-copy.js'
@@ -202,12 +208,22 @@ export function ExtensionsPage({ controller }: { readonly controller?: Extension
     })
   }
   const [snapshot, setSnapshot] = useState<ExtensionsControllerSnapshot | null>(controller?.snapshot() ?? null)
+  // ADR-0491 D12: the full-page detail replaces the whole pane (same contract as the market
+  // detail); it stores the resolved object so a refresh can never orphan the view.
+  const [detail, setDetail] = useState<{ readonly kind: 'skill'; readonly skill: PresetSkill } | InstalledExtensionDetail | null>(null)
+  const [mcpCatalog, setMcpCatalog] = useState<DesktopMcpCatalog | null>(null)
   useEffect(() => {
     if (controller === undefined) return
     const unsubscribe = controller.subscribe(setSnapshot)
     void controller.refresh()
     return unsubscribe
   }, [controller])
+  useEffect(() => {
+    if (kind !== '连接器') return
+    let cancelled = false
+    void readDesktopMcpServers().then((catalog) => { if (!cancelled) setMcpCatalog(catalog) })
+    return () => { cancelled = true }
+  }, [kind])
   // The plugins tab's count is a real reading only when the store read it; every other tab
   // keeps the honest dash because its home does not exist yet.
   const pluginsCategory = snapshot !== null && snapshot.read.kind === 'read' ? snapshot.read.categories.plugins : null
@@ -219,7 +235,20 @@ export function ExtensionsPage({ controller }: { readonly controller?: Extension
   const unavailableCode = activeCategory !== null && activeCategory.state === 'unavailable'
     ? activeCategory.code
     : snapshot !== null && snapshot.read.kind === 'unavailable' ? snapshot.read.code : null
-  const setMarketKind = (next: ExtensionKind) => { setKind(next); setAdding(false); setAddMenuOpen(false); setAddNote('') }
+  const setMarketKind = (next: ExtensionKind) => { setKind(next); setAdding(false); setAddMenuOpen(false); setAddNote(''); setDetail(null) }
+  if (detail !== null) {
+    return <section className="extensions-page" aria-label="扩展详情">
+      {detail.kind === 'skill'
+        ? <PresetSkillDetail skill={detail.skill} onBack={() => setDetail(null)} />
+        : detail.kind === 'builtin-connector'
+          ? <BuiltinConnectorDetail id={detail.id} onBack={() => setDetail(null)}
+            onAddConnector={() => { setDetail(null); setAdding(true) }} />
+          : detail.kind === 'mcp-server'
+            ? <McpServerDetail server={detail.server} onBack={() => setDetail(null)} />
+            : <InstalledEntryDetail entry={detail.entry} removable={detail.removable}
+              onBack={() => setDetail(null)} onRemove={(entry) => removeLocalItem(kind, entry.id)} />}
+    </section>
+  }
   if (market) {
     return <section className="extensions-page" aria-label="扩展市场">
       <ExtensionsMarketView kind={kind === '智能体' ? '插件' : kind} onKind={setMarketKind}
@@ -245,7 +274,7 @@ export function ExtensionsPage({ controller }: { readonly controller?: Extension
       <div className="page-tabs" role="tablist" aria-label="扩展类型">
         {EXTENSION_KINDS.map((label) => <button key={label} type="button" role="tab" aria-label={label}
           aria-selected={kind === label} className={kind === label ? 'active' : ''}
-          onClick={() => { setKind(label); setAdding(false); setAddMenuOpen(false); setAddNote('') }}>{label}
+          onClick={() => { setKind(label); setAdding(false); setAddMenuOpen(false); setAddNote(''); setDetail(null) }}>{label}
           <span className="extensions-count">{(() => {
             const cat = snapshot !== null && snapshot.read.kind === 'read' ? snapshot.read.categories[EXTENSION_CATEGORY_KEY[label]] : null
             const locals = localItems[label]
@@ -284,18 +313,12 @@ export function ExtensionsPage({ controller }: { readonly controller?: Extension
         </div>}
       </div>
     </div>
-    {kind === '技能' ? <PresetSkillsSection query={query} /> : null}
+    {kind === '技能' ? <PresetSkillGroups query={query} onOpen={(skill) => setDetail({ kind: 'skill', skill })} /> : null}
     {kind === '连接器'
-      ? <section className="preset-skills" aria-label="内置连接器">
-        <p className="page-note extensions-section-label">内置连接器 · {String(Object.keys(BUILTIN_MCP_TOOL_SCHEMAS).length)} 项 · 均未配置</p>
-        <ul className="extensions-list" aria-label="内置 MCP 连接器">
-          {Object.entries(BUILTIN_MCP_TOOL_SCHEMAS).map(([id, tools]) => <li key={id} className="extensions-row" data-extension-id={id}>
-            <span className="extensions-row-name">{id}</span>
-            <span className="extensions-row-origin">未配置</span>
-            <small className="control-item-badge" title={tools.map((t) => `${t.name}: ${t.description}`).join(' | ')}>MCP 工具：{tools.map((t) => t.name).join(', ')}</small>
-          </li>)}
-        </ul>
-      </section>
+      ? <>
+        <BuiltinConnectorGrid query={query} onOpen={(id) => setDetail({ kind: 'builtin-connector', id })} />
+        <McpServerGrid catalog={mcpCatalog} query={query} onOpen={(server) => setDetail({ kind: 'mcp-server', server })} />
+      </>
       : null}
     <p className="page-note extensions-section-label">{kind === '技能' || kind === '连接器' ? '本机安装项' : '已安装项'}</p>
     {kind === '插件' || kind === '智能体'
@@ -307,28 +330,14 @@ export function ExtensionsPage({ controller }: { readonly controller?: Extension
         const baseItems = activeCategory?.state === 'read' ? activeCategory.items : []
         const locals = localItems[kind]
         const merged = [...baseItems, ...locals.filter((c) => !baseItems.some((b) => b.id === c.id))]
+          .map((entry) => ({ entry, removable: locals.some((l) => l.id === entry.id) }))
         const q = query.trim().toLowerCase()
-        const visible = q === '' ? merged : merged.filter((e) => e.displayName.toLowerCase().includes(q) || e.id.toLowerCase().includes(q))
-        return visible.length === 0
+        const visibleCount = merged.filter(({ entry }) => q === '' || entry.displayName.toLowerCase().includes(q) || entry.id.toLowerCase().includes(q)).length
+        return visibleCount === 0
           ? <div className="extensions-empty" role="status"><strong>暂无已安装扩展</strong><small>从市场安装或本地上传的扩展会显示在这里。</small></div>
-          : <ul className="extensions-list" aria-label={`已安装${kind}`}>
-            {visible.map((entry) => {
-              const mcpTools = BUILTIN_MCP_TOOL_SCHEMAS[entry.id]
-              return <li key={entry.id} className="extensions-row" data-extension-id={entry.id}>
-                <span className="extensions-row-name">{entry.displayName}</span>
-                <span className="extensions-row-version">{entry.version}</span>
-                <span className="extensions-row-origin">{entry.origin === 'user' ? '本机声明' : '本地上传'}</span>
-                {mcpTools !== undefined && mcpTools.length > 0
-                  ? <small className="control-item-badge" title={mcpTools.map((t) => `${t.name}: ${t.description}`).join(' | ')}>
-                    MCP 工具：{mcpTools.map((t) => t.name).join(', ')}
-                  </small>
-                  : null}
-                {locals.some((l) => l.id === entry.id)
-                  ? <button type="button" className="text-button" aria-label={`移除扩展 ${entry.displayName}`} onClick={() => removeLocalItem(kind, entry.id)}>移除</button>
-                  : null}
-              </li>
-            })}
-          </ul>
+          : <InstalledEntriesGrid entries={merged} query={query} kindLabel={kind}
+            onOpen={(entry, removable) => setDetail({ kind: 'entry', entry, removable })}
+            onRemove={(entry) => removeLocalItem(kind, entry.id)} />
       })()
       : <div className="extensions-empty" role="status" data-reason={unavailableCode ?? 'extensions-store-unavailable'}>{extensionsUnavailableText(unavailableCode)}</div>}
     {kind === '连接器' && adding

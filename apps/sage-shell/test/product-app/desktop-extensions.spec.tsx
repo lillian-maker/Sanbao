@@ -675,3 +675,112 @@ describe('the extensions store wiring (P04 wave: installed.plugins.empty)', () =
     await click(control(container, '返回连接器市场'))
   })
 })
+
+describe('installed-extension matrix cards and full-page details (ADR-0491 D12)', () => {
+  it('renders preset skills as matrix cards and opens the full-page skill detail', async () => {
+    const container = await mount(createElement(ExtensionsPage))
+    await click(tab(container, '技能'))
+    const preset = container.querySelector('[aria-label="预置技能"]')!
+    const cards = preset.querySelectorAll('.market-snapshot-card')
+    expect(cards.length).toBeGreaterThan(200)
+    const first = cards[0]!
+    expect(first.querySelector('.market-badge')?.textContent).toBe('预置')
+    expect(first.textContent).toContain('位专家')
+    expect(first.querySelector('button[aria-label^="查看 "]')).not.toBeNull()
+    // A skill with an SOP brief shows the 有 SOP badge and the SOP section in its detail.
+    const withSop = [...presetSkillCatalog().byId.values()].find((s) => s.hasSop)!
+    const sopCard = container.querySelector(`article[data-extension-id="${withSop.id}"]`)!
+    expect(sopCard.textContent).toContain('有 SOP')
+    await click(sopCard.querySelector('button[aria-label^="查看 "]') as HTMLElement)
+    const detail = container.querySelector(`section[aria-label="技能详情 ${withSop.title}"]`)
+    expect(detail).not.toBeNull()
+    expect(detail!.textContent).toContain('使用专家')
+    expect(detail!.textContent).toContain('SOP 简报')
+    await click(control(container, '返回技能'))
+    expect(container.querySelector('[aria-label="预置技能"]')).not.toBeNull()
+  })
+
+  it('renders the four built-in connectors as cards and opens the tool-contract detail', async () => {
+    const container = await mount(createElement(ExtensionsPage))
+    await click(tab(container, '连接器'))
+    const grid = container.querySelector('[aria-label="内置连接器列表"]')!
+    expect(grid.querySelectorAll('.market-snapshot-card')).toHaveLength(4)
+    expect(container.textContent).toContain('GitHub')
+    expect(container.textContent).toContain('未配置')
+    const card = container.querySelector('article[data-extension-id="mcp:github"]')!
+    await click(card.querySelector('button[aria-label="查看 GitHub 详情"]') as HTMLElement)
+    const detail = container.querySelector('section[aria-label="GitHub连接器详情"]')!
+    expect(detail).not.toBeNull()
+    expect(detail!.textContent).toContain('search_repositories')
+    expect(detail!.textContent).toContain('get_file_contents')
+    expect(detail!.textContent).toContain('未配置')
+    // The detail's configure entry returns to the list with the MCP form open.
+    await click(control(container, '配置此连接器'))
+    expect(container.querySelector('[aria-label="添加自定义 MCP"]')).not.toBeNull()
+    await click(control(container, '取消'))
+    await click(tab(container, '连接器'))
+    const cardAgain = container.querySelector('article[data-extension-id="mcp:github"]')!
+    await click(cardAgain.querySelector('button[aria-label="查看 GitHub 详情"]') as HTMLElement)
+    await click(control(container, '返回连接器'))
+    expect(container.querySelector('[aria-label="内置连接器"]')).not.toBeNull()
+  })
+
+  it('renders saved MCP servers as cards with state badges and opens the server detail', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input)
+      if (url === '/.sage/extensions/mcp') {
+        return Response.json({
+          state: 'read', mountNote: '下次启动时挂载',
+          servers: [{ id: 'srv-1', serverName: 'github-prod', transport: 'streamable-http', state: 'mounted', tools: ['search_repositories', 'get_file_contents'] }],
+        })
+      }
+      if (url === '/.sage/extensions') {
+        return Response.json({
+          state: 'read', capturedAt: '2026-11-17T00:00:00.000Z',
+          runtime: { state: 'unavailable', code: 'plugin-inventory-unavailable' },
+          entries: {
+            plugins: { state: 'unavailable', code: 'extensions-home-absent' },
+            skills: { state: 'unavailable', code: 'extensions-home-absent' },
+            connectors: { state: 'unavailable', code: 'extensions-home-absent' },
+            agents: { state: 'unavailable', code: 'extensions-home-absent' },
+          },
+        })
+      }
+      return Response.json({ state: 'unavailable', code: 'not-found' }, { status: 404 })
+    }))
+    const container = await mount(createElement(ExtensionsPage, { controller: createExtensionsController() }))
+    await click(tab(container, '连接器'))
+    await act(async () => { await Promise.resolve() })
+    const section = container.querySelector('[aria-label="已保存的 MCP 服务器"]')!
+    expect(section.textContent).toContain('github-prod')
+    expect(section.textContent).toContain('已挂载')
+    const card = container.querySelector('article[data-extension-id="srv-1"]')!
+    await click(card.querySelector('button[aria-label="查看 github-prod 详情"]') as HTMLElement)
+    const detail = container.querySelector('section[aria-label="github-prod 连接器详情"]')!
+    expect(detail).not.toBeNull()
+    expect(detail!.textContent).toContain('streamable-http')
+    expect(detail!.textContent).toContain('search_repositories')
+    await click(control(container, '返回连接器'))
+    expect(container.querySelector('[aria-label="已保存的 MCP 服务器"]')).not.toBeNull()
+  })
+
+  it('opens installed-entry detail and removes a local declaration', async () => {
+    window.name = `sage-settings-session:${JSON.stringify({
+      sageLocalExtensions: { 技能: [{ id: 'skill:local-1', displayName: '本地技能甲', version: '0.1.0', origin: 'user' }] },
+    })}`
+    const container = await mount(createElement(ExtensionsPage))
+    window.name = ''
+    await click(tab(container, '技能'))
+    const card = container.querySelector('article[data-extension-id="skill:local-1"]')!
+    expect(card).not.toBeNull()
+    expect(card.textContent).toContain('本机声明')
+    await click(card.querySelector('button[aria-label="查看 本地技能甲 详情"]') as HTMLElement)
+    const detail = container.querySelector('section[aria-label="本地技能甲详情"]')!
+    expect(detail).not.toBeNull()
+    expect(detail!.textContent).toContain('skill:local-1')
+    expect(detail!.textContent).toContain('本机声明')
+    await click(control(container, '移除扩展 本地技能甲'))
+    expect(container.querySelector('article[data-extension-id="skill:local-1"]')).toBeNull()
+    expect(container.querySelector('[aria-label="预置技能"]')).not.toBeNull()
+  })
+})
