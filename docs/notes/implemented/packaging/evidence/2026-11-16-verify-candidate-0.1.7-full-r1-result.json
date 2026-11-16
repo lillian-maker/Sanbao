@@ -1,0 +1,155 @@
+{
+  "schemaVersion": 1,
+  "kind": "sage.candidate-conversation-verification.v1",
+  "phases": [
+    "cold-start",
+    "refusal",
+    "real-turn"
+  ],
+  "passed": true,
+  "startedAt": "2026-11-16T01:50:13.937Z",
+  "candidate": {
+    "path": "packaging-sage/release/Sage-0.1.7-internal-arm64.dmg",
+    "sha256": "854d8aeb7ccc7738486d049072021177b15b7178231bec06222728330c2aaf8f",
+    "sourceCommit": "66d87049cff62f27e637396f8e5fb47e651340be",
+    "product": {
+      "name": "Sage",
+      "bundleId": "com.lute.sage",
+      "version": "0.1.7",
+      "build": "1",
+      "architecture": "arm64",
+      "distribution": "internal",
+      "trialBuild": true
+    },
+    "evidence": "packaging-sage/staging/verify-0.1.7-full-r1"
+  },
+  "assertions": {
+    "freshRootPrecondition": true,
+    "firstRunWizardCompleted": true,
+    "removedReadinessBarStaysAbsent": true,
+    "noFalseAvailabilityClaim": true,
+    "sendBlockedWithoutDraft": true,
+    "addModelDefaultsToWritableProvider": true,
+    "addModelClosesCleanly": true,
+    "kickoffCardConfirmed": true,
+    "matterCreatedAndSelected": true,
+    "missingCredentialVisibleInSession": true,
+    "missingCredentialVisibleOnWorkspace": true,
+    "keyStoredThroughUi": true,
+    "defaultModelFromCatalog": true,
+    "credentialFileOwnerOnly": true,
+    "realTurnSucceeded": true,
+    "wizardStaysClosedAfterRestart": true,
+    "continuedTurnAfterRestart": true,
+    "keyAbsentFromDom": true,
+    "keyAbsentFromEvidence": true
+  },
+  "observations": {
+    "coldStart": {
+      "readinessBarPresent": false,
+      "composerPresent": true,
+      "sendDisabled": true,
+      "sendReadiness": null,
+      "claimsConnected": false,
+      "claimsAiAvailable": false
+    },
+    "addModel": {
+      "provider": "DeepSeek",
+      "keyReadOnly": false
+    },
+    "sessionFailure": {
+      "text": "缺少凭证这次调用没有可用的凭证，请求没有发出去。 到设置的模型配置里补上凭证后重新发送。前往模型设置恢复失败指令至输入框",
+      "hasSettings": true
+    },
+    "workspaceFailure": {
+      "text": "缺少凭证这次调用没有可用的凭证，请求没有发出去。前往模型设置查看会话详情",
+      "hasSettings": true,
+      "hasDetail": true
+    },
+    "realTurnSteps": {
+      "onWorkspacePage": {
+        "active": "active",
+        "contextGeneration": 1,
+        "frameGeneration": 1,
+        "matterId": "matter:b4d13435-e7c8-41cc-83f1-1e962c9bfd7b",
+        "channelState": "read",
+        "sessionId": "session-140fb49e-46ea-4253-88e5-e5cb50cf737d",
+        "lastTurnEnd": "error",
+        "page": null
+      },
+      "afterOpenSettings": {
+        "active": "active",
+        "contextGeneration": 1,
+        "frameGeneration": 1,
+        "matterId": "matter:b4d13435-e7c8-41cc-83f1-1e962c9bfd7b",
+        "channelState": "read",
+        "sessionId": "session-140fb49e-46ea-4253-88e5-e5cb50cf737d",
+        "lastTurnEnd": "error",
+        "page": null
+      },
+      "afterSaveKey": {
+        "active": "active",
+        "contextGeneration": 1,
+        "frameGeneration": 1,
+        "matterId": "matter:b4d13435-e7c8-41cc-83f1-1e962c9bfd7b",
+        "channelState": "read",
+        "sessionId": "session-140fb49e-46ea-4253-88e5-e5cb50cf737d",
+        "lastTurnEnd": "error",
+        "page": null
+      },
+      "afterSetDefault": {
+        "active": "active",
+        "contextGeneration": 1,
+        "frameGeneration": 1,
+        "matterId": "matter:b4d13435-e7c8-41cc-83f1-1e962c9bfd7b",
+        "channelState": "read",
+        "sessionId": "session-140fb49e-46ea-4253-88e5-e5cb50cf737d",
+        "lastTurnEnd": "error",
+        "page": null
+      },
+      "afterReturn": {
+        "active": "active",
+        "contextGeneration": 1,
+        "frameGeneration": 1,
+        "matterId": "matter:b4d13435-e7c8-41cc-83f1-1e962c9bfd7b",
+        "channelState": "read",
+        "sessionId": "session-140fb49e-46ea-4253-88e5-e5cb50cf737d",
+        "lastTurnEnd": "error",
+        "page": null
+      }
+    },
+    "defaultModel": "deepseek-flash",
+    "credentialFileMode": "0600",
+    "turn1": {
+      "end": "completed",
+      "reply": "就绪",
+      "clicks": 1,
+      "fresh": [
+        {
+          "role": "user",
+          "text": "请只回复两个字：就绪"
+        },
+        {
+          "role": "assistant",
+          "text": "就绪"
+        }
+      ]
+    },
+    "turn2": {
+      "end": "completed",
+      "reply": "继续",
+      "clicks": 1,
+      "fresh": [
+        {
+          "role": "user",
+          "text": "请只回复两个字：继续"
+        },
+        {
+          "role": "assistant",
+          "text": "继续"
+        }
+      ]
+    }
+  },
+  "finishedAt": "2026-11-16T01:52:42.338Z"
+}
