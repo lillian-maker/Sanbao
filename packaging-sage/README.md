@@ -187,9 +187,10 @@ bash packaging-sage/dmg.sh --app packaging-sage/staging/Sage.app --execute
 
 ### DMG window layout
 
-The volume root holds exactly four entries: `.DS_Store`, `.background/` (one file,
-`background.png`), the `/Applications` symlink, and `Sage.app` (ADR-0492). The first two make
-Finder open the image as a 640 × 440 window with the two icons placed over an install instruction.
+The volume root holds exactly five entries: `.DS_Store`, `.background/` (one file,
+`background.png`), the `打开 Sage 前请阅读.txt` Gatekeeper guide, the `/Applications` symlink,
+and `Sage.app` (ADR-0492 D6). The first two make Finder open the image as a 640 × 580 window
+with the guide file on its own icon row below the two install icons.
 
 - `scripts/dmg-window-layout.mjs` computes `.DS_Store` from the volume name and the layout
   constants. It reads nothing from a mounted volume, so the image is still made by one read-only
@@ -203,9 +204,9 @@ Finder open the image as a 640 × 440 window with the two icons placed over an i
 
 - A changed store digest means the bytes Finder was shown to accept are no longer the bytes that
   ship. Open a freshly built image in Finder before updating the digest.
-- New images carry `sage.dmg-volume-inventory.v2` and `sage.dmg-receipt.v2`. `accept-dmg.mjs` and
-  `verify-candidate.mjs` still accept an image built before the layout (`sage.dmg-receipt.v1`,
-  two root entries).
+- New images carry `sage.dmg-volume-inventory.v3` and `sage.dmg-receipt.v3`. `accept-dmg.mjs` and
+  `verify-candidate.mjs` still accept the pre-guide layout (`v2`, four root entries) and the
+  pre-layout root (`v1`, two entries).
 
 Run real DMG-06 acceptance into a brand-new evidence directory:
 
