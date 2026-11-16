@@ -1171,14 +1171,9 @@ describe('P7-O2 composer send readiness', () => {
     const emptyCard = node(container, '.automation-page .outstanding-feature[role="status"]')
     expect(emptyCard.textContent).toBe('自动化尚未接通。暂时不能安排任务或启动定时运行。')
     expect(container.querySelector('.automation-page li')).toBeNull()
-    // Filters default to 全部 and switch one at a time.
-    const filters = node(container, '[role="group"][aria-label="自动化筛选"]')
-    const filterButtons = [...filters.querySelectorAll<HTMLButtonElement>('button')]
-    expect(filterButtons.map((item) => [item.textContent, item.getAttribute('aria-pressed')]))
-      .toEqual([['全部', 'true'], ['本地', 'false'], ['云端', 'false']])
-    click(filterButtons[1]!)
-    expect(filterButtons.map((item) => item.getAttribute('aria-pressed'))).toEqual(['false', 'true', 'false'])
-    expect(filters.textContent).toContain('最新创建')
+    // The local/cloud scope filter is gone: there is only one automation store, so a scope
+    // picker could only lie about where a draft lives.
+    expect(container.querySelector('[aria-label="自动化筛选"]')).toBeNull()
     // The three view tabs switch and each keeps the same honest empty card.
     for (const label of ['模板', '运行记录', '规则']) {
       click(button(container, `自动化页签 ${label}`))
@@ -1187,31 +1182,26 @@ describe('P7-O2 composer send readiness', () => {
     }
     expect(container.querySelector('.home-composer')).toBeNull()
 
-    // QDR.P03.create.empty: the observed two-column default form. Every control the
-    // observation recorded is present, the two defaults it recorded are the ones shown, and
-    // 存为本机草稿 stays disabled until both required fields carry text.
+    // AUTO-IA: 新建自动化 writes a real definition through /.sage/automation. The blocked
+    // fixture forwards no playbook list, so the honest blocker keeps 保存 disabled — the form
+    // never offers a draft that would vanish on reload.
+    click(button(container, '自动化页签 规则'))
     click(button(container, '新建自动化'))
     const form = node(container, '[role="dialog"][aria-label="新建自动化"]')
-    for (const label of ['自动化名称', '任务内容', '上下文', '工作区', '模型', '每天', '时区']) {
+    for (const label of ['自动化名称', '运行内容 Playbook', '调度方式', '开启调度']) {
       expect(form.querySelector(`[aria-label="${label}"]`), label).not.toBeNull()
     }
-    expect(form.querySelector<HTMLInputElement>('[aria-label="每天"]')!.value).toBe('09:00')
-    expect(node<HTMLButtonElement>(form, 'button[aria-label="存为本机草稿"]').disabled).toBe(true)
-    // 执行授权 defaults on; 到期日 is off (the observation recorded it closed).
-    expect(node<HTMLInputElement>(form, 'input[aria-label="执行授权"]').checked).toBe(true)
-    expect(node<HTMLInputElement>(form, 'input[aria-label="到期日"]').checked).toBe(false)
-    expect(node<HTMLInputElement>(form, 'input[aria-label="合并任务输出"]').checked).toBe(false)
-    // The two mode buttons are a pressed pair, 编程 first.
-    const modes = [...form.querySelectorAll<HTMLButtonElement>('[aria-label="任务模式"] button')]
+    // 手动触发 is the default schedule; 按间隔 reveals the minutes field.
+    const modes = [...form.querySelectorAll<HTMLButtonElement>('[aria-label="调度方式"] button')]
     expect(modes.map((item) => [item.textContent, item.getAttribute('aria-pressed')]))
-      .toEqual([['编程', 'true'], ['通用', 'false']])
-    // Filling both required fields enables 存为本机草稿; pressing it answers the honest refusal.
+      .toEqual([['手动触发', 'true'], ['按间隔', 'false']])
+    expect(node<HTMLButtonElement>(form, 'button[aria-label="保存自动化"]').disabled).toBe(true)
+    expect(form.textContent).toContain('Playbook 清单尚未读取')
     writeInto(form, '自动化名称', '每日依赖检查')
-    writeInto(form, '任务内容', '检查依赖并报告')
-    expect(node<HTMLButtonElement>(form, 'button[aria-label="存为本机草稿"]').disabled).toBe(false)
-    click(button(form, '存为本机草稿'))
-    expect(form.textContent).toContain('已登记为本机草稿')
-    // 取消 closes without creating anything.
+    expect(node<HTMLButtonElement>(form, 'button[aria-label="保存自动化"]').disabled).toBe(true)
+    click(button(form, '按间隔'))
+    expect(form.querySelector('[aria-label="间隔分钟数"]')).not.toBeNull()
+    // 取消 closes without writing anything.
     click(button(form, '取消'))
     expect(container.querySelector('[role="dialog"][aria-label="新建自动化"]')).toBeNull()
 

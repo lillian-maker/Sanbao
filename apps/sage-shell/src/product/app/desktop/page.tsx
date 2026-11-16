@@ -699,7 +699,6 @@ export function DesktopPage({
               {...(state.kind === 'read' && state.readoutCollaboration !== undefined ? { readoutCollaboration: state.readoutCollaboration } : {})} />
           : page === '自动化'
             ? <AutomationPage onBack={() => navigate('新任务')}
-              onRunAutomation={(promptText) => { changeDraft(draft.trim() === '' ? promptText : `${draft}\n${promptText}`); setNotice('已将自动化任务填入会话草稿，确认后可发送。'); { setComposeNew(false); setPage('新任务') } }}
               {...(state.kind === 'read' && state.workspaces !== undefined && state.workspaces.state === 'read'
                 ? { workspaces: state.workspaces.entries.map((entry) => ({ workspaceId: entry.workspaceId, title: entry.title })) }
                 : {})}

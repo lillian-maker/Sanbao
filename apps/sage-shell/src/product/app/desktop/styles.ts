@@ -621,9 +621,6 @@ body:has(#sage-trial-banner) .sage-desktop.product-window { padding-top: 34px; }
 .sage-desktop .knowledge-dialog { min-width: 300px; max-width: 440px; display: flex; flex-direction: column; gap: 10px; padding: var(--sage-density-card-padding); background: var(--sage-surface); border: 1px solid var(--sage-border); border-radius: 14px; box-shadow: var(--sage-shadow); }
 .sage-desktop .knowledge-dialog-header { display: flex; align-items: center; justify-content: space-between; }
 .sage-desktop .automation-dialog { min-width: 340px; max-width: 520px; display: flex; flex-direction: column; gap: 10px; padding: var(--sage-density-card-padding); background: var(--sage-surface); border: 1px solid var(--sage-border); border-radius: 14px; box-shadow: var(--sage-shadow); }
-.sage-desktop .automation-form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.sage-desktop .automation-form-grid .mcp-field:first-child, .sage-desktop .automation-form-grid .mcp-field:has(textarea) { grid-column: 1 / -1; }
-.sage-desktop .automation-form-grid textarea { min-height: 64px; resize: vertical; }
 .sage-desktop .automation-check { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--sage-ink); }
 .sage-desktop .knowledge-scope { display: flex; gap: 16px; border: 0; margin: 0; padding: 0; font-size: 13px; color: var(--sage-ink); }
 .sage-desktop .knowledge-scope label { display: flex; align-items: center; gap: 6px; }

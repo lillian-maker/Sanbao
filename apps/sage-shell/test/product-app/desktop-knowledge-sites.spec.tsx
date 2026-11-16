@@ -417,7 +417,11 @@ describe('the Repo Wiki ungenerated workspace (OBS02.repo-wiki.setup / knowledge
     expect(autoPage.textContent).toContain('已读取可用工作区：1 个')
     await click(control(autoPage, '新建自动化'))
     const autoDialog = autoPage.querySelector('[role="dialog"][aria-label="新建自动化"]')!
-    expect(autoDialog.querySelector<HTMLInputElement>('input[aria-label="工作区"]')?.placeholder).toBe('可选工作区：工作区')
+    // AUTO-IA: the form writes a real definition — name + Playbook + schedule; the fake
+    // 工作区/任务内容 fields are gone rather than silently dropped.
+    expect(autoDialog.querySelector('input[aria-label="自动化名称"]')).not.toBeNull()
+    expect(autoDialog.querySelector('select[aria-label="运行内容 Playbook"]')).not.toBeNull()
+    expect(autoDialog.querySelector('input[aria-label="工作区"]')).toBeNull()
     await click(control(autoDialog as HTMLElement, '取消'))
 
     // 4. QDR.OBS01.usage.open

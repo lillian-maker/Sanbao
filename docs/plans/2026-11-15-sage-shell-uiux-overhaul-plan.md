@@ -238,6 +238,11 @@ Sage 的界面模式是 Operate：用户在做事，界面服务任务。雄心�
 - 已完成：53+ 专家卡按注册表 `group` 分节平铺（管理身份 → 8 个经营域 → 自建专家），节头示域名与真实人数；工具行新增「按经营域筛选」下拉，选项与计数只统计注册表 AGT，随类别 chips 联动；自建专家声明 group 不混入域归属，切无域类别时域状态复位（[Note](../notes/implemented/surface/2026-11-17-experts-grouped-directory.md)，ADR-0491 D14）。
 - 验证：`desktop-experts.spec.tsx` 10 项（新增 3 项分节/域筛选/自建边界用例）、`tsc --noEmit` 0。
 
+### 自动化运行记录与真实创建闭环（2026-11-17 完成）
+
+- 已完成：运行台账按本地日分组 + 实算耗时 + 全量计数 + 结果/定义筛选；新建自动化表单收敛为名称+Playbook+调度（手动/每N分钟）+开关，经 `/.sage/automation` save 落成真实定义；删除模块内存草稿、本地/云端范围筛选与合同无法承载的表单字段（[Note](../notes/implemented/surface/2026-11-17-automation-run-ledger-and-real-save.md)，ADR-0491 D15）。
+- 验证：`desktop-automation-runs.spec.tsx` 新增 2 项（分组/筛选/清空、save 载荷与刷新），`test/product-app/` 全过，`tsc --noEmit` 0。
+
 ## 8. 执行约束
 
 - 工作树有 133 个已修改文件和 79 个未跟踪文件，属于进行中的其他任务（T19、插件市场、调度、领域层）。本计划不暂存、不回退、不整理它们。

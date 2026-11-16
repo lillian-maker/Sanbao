@@ -159,3 +159,111 @@ describe('automation run ledger (R11)', () => {
     expect(container.querySelector('.automation-run-row')).toBeNull()
   })
 })
+
+describe('automation run ledger depth (AUTO-IA)', () => {
+  // Two extra rows on the previous UTC day make the grouping assertion timezone-proof:
+  // a 26-hour span always crosses at least one local midnight.
+  const SPANNING: DesktopAutomation = {
+    state: 'read',
+    schedulerState: 'running',
+    definitions: READ.state === 'read' ? READ.definitions : [],
+    runs: [
+      { runId: 'run-old-2', definitionId: 'automation-2', startedAt: '2026-11-07T08:00:00Z', endedAt: '2026-11-07T08:00:00Z', outcome: 'failed', reason: null },
+      { runId: 'run-old-1', definitionId: 'automation-1', startedAt: '2026-11-07T09:00:00Z', endedAt: '2026-11-07T09:00:45Z', outcome: 'succeeded', reason: null },
+      ...(READ.state === 'read' ? READ.runs : []),
+    ],
+  }
+
+  it('groups runs by day, shows real durations and counts, and filters by outcome and definition', async () => {
+    const container = await mount({ onBack: () => undefined, automation: SPANNING })
+    await click(control(container, '自动化页签 运行记录'))
+
+    expect(container.textContent).toContain('共 6 次运行 · 成功 2 · 失败 2 · 跳过 1 · 运行中 1')
+    const days = [...container.querySelectorAll<HTMLElement>('.automation-run-day')]
+    expect(days.length).toBeGreaterThanOrEqual(2)
+    for (const day of days) expect(day.querySelector('h3')!.textContent).toMatch(/\d+月\d+日/)
+    const durations = [...container.querySelectorAll<HTMLElement>('.automation-run-duration')].map((node) => node.textContent)
+    expect(durations).toContain('进行中')
+    expect(durations).toContain('0 秒')
+    expect(durations).toContain('45 秒')
+
+    const chips = [...container.querySelectorAll<HTMLButtonElement>('[role="group"][aria-label="按结果筛选运行记录"] button')]
+    expect(chips.map((item) => item.textContent)).toEqual(['全部', '成功', '失败', '跳过', '运行中'])
+    await click(chips[2]!)
+    let rows = [...container.querySelectorAll<HTMLElement>('.automation-run-row')]
+    expect(rows.map((item) => item.getAttribute('data-outcome'))).toEqual(['failed', 'failed'])
+
+    // Two definitions own runs, so the definition filter appears; narrowing to a definition
+    // with no failed run empties the list honestly instead of borrowing rows.
+    const select = container.querySelector<HTMLSelectElement>('select[aria-label="按自动化筛选运行记录"]')!
+    expect(select).not.toBeNull()
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')!.set!.call(select, 'automation-3')
+      select.dispatchEvent(new Event('change', { bubbles: true }))
+    })
+    await flush()
+    expect(container.querySelectorAll('.automation-run-row')).toHaveLength(0)
+    expect(container.textContent).toContain('没有符合当前筛选的运行记录')
+    await click(control(container, '清空筛选'))
+    rows = [...container.querySelectorAll<HTMLElement>('.automation-run-row')]
+    expect(rows).toHaveLength(6)
+  })
+
+  it('saves a real definition through the write route and asks the caller to refresh', async () => {
+    const calls: Array<Record<string, unknown>> = []
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input)
+      if (!url.endsWith('/.sage/automation') || typeof init?.body !== 'string') return Response.json({})
+      const body = JSON.parse(init.body) as Record<string, unknown>
+      calls.push(body)
+      const definition = body.definition as Record<string, unknown>
+      return Response.json({
+        state: 'saved',
+        definition: {
+          definitionId: 'automation-9', name: definition.name, schedule: definition.schedule,
+          playbookRef: definition.playbookRef, enabled: definition.enabled, nextRunAt: null,
+        },
+      })
+    }))
+    const onAutomationChanged = vi.fn(async () => undefined)
+    const container = await mount({
+      onBack: () => undefined, automation: READ,
+      playbooks: [{ playbookRef: 'pb-1', name: '每日巡检', steps: [] }],
+      onAutomationChanged,
+    })
+
+    await click(control(container, '新建自动化'))
+    const form = container.querySelector<HTMLElement>('[role="dialog"][aria-label="新建自动化"]')!
+    const save = form.querySelector<HTMLButtonElement>('button[aria-label="保存自动化"]')!
+    expect(save.disabled).toBe(true)
+    const nameInput = form.querySelector<HTMLInputElement>('input[aria-label="自动化名称"]')!
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(nameInput, '新品监控')
+      nameInput.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    expect(save.disabled).toBe(true)
+    const select = form.querySelector<HTMLSelectElement>('select[aria-label="运行内容 Playbook"]')!
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')!.set!.call(select, 'pb-1')
+      select.dispatchEvent(new Event('change', { bubbles: true }))
+    })
+    await flush()
+    expect(save.disabled).toBe(false)
+    const scheduleButtons = [...form.querySelectorAll<HTMLButtonElement>('[aria-label="调度方式"] button')]
+    await click(scheduleButtons[1]!)
+    await click(control(form, '保存自动化'))
+    await flush()
+
+    expect(calls).toEqual([{
+      operation: 'save',
+      definition: {
+        name: '新品监控',
+        schedule: { kind: 'minutes', everyMinutes: 60 },
+        playbookRef: 'pb-1',
+        enabled: true,
+      },
+    }])
+    expect(container.querySelector('[role="dialog"][aria-label="新建自动化"]')).toBeNull()
+    expect(onAutomationChanged).toHaveBeenCalledTimes(1)
+  })
+})

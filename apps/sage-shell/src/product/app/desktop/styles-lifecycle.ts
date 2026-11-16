@@ -265,6 +265,14 @@ body:has(#sage-trial-banner) .sage-desktop.product-window { padding-top: 0; }
 .sage-desktop .automation-run-outcome[data-outcome="failed"] { color: var(--sage-danger); }
 .sage-desktop .automation-run-outcome[data-outcome="skipped"] { color: var(--sage-warning); }
 .sage-desktop .automation-run-reason { font-size: 12px; color: var(--sage-muted); }
+.sage-desktop .automation-run-summary { margin: 4px 0 8px; }
+.sage-desktop .automation-run-filters { margin-bottom: 8px; flex-wrap: wrap; }
+.sage-desktop .automation-run-filters .workspace-create-field { margin: 0; }
+.sage-desktop .automation-run-list { padding-left: 0; }
+.sage-desktop .automation-run-day { list-style: none; }
+.sage-desktop .automation-run-day > h3 { margin: 12px 0 4px; font-size: 13px; font-weight: 600; color: var(--sage-muted); }
+.sage-desktop .automation-run-day-list { list-style: none; padding-left: 0; margin: 0; display: grid; gap: 4px; }
+.sage-desktop .automation-run-duration { font-size: 12px; color: var(--sage-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
 
 /* R10: 未读行只用一条边色区分；行内结构与其余分区页共用 partition-row 词汇。 */
 .sage-desktop .partition-row[data-notification-read="false"] { border-color: var(--sage-brand-border); }

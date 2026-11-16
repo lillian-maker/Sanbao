@@ -46,6 +46,40 @@ function runNote(run: DesktopAutomationRun): string | null {
   return null
 }
 
+/** endedAt − startedAt, rendered only when both ends are real instants. */
+function runDuration(run: DesktopAutomationRun): string | null {
+  if (run.outcome === 'running') return '进行中'
+  if (run.endedAt === null) return null
+  const started = Date.parse(run.startedAt)
+  const ended = Date.parse(run.endedAt)
+  if (Number.isNaN(started) || Number.isNaN(ended) || ended < started) return null
+  const seconds = Math.round((ended - started) / 1000)
+  if (seconds < 60) return `${String(seconds)} 秒`
+  const minutes = Math.floor(seconds / 60)
+  if (minutes < 60) return `${String(minutes)} 分 ${String(seconds % 60)} 秒`
+  return `${String(Math.floor(minutes / 60))} 小时 ${String(minutes % 60)} 分`
+}
+
+const DAY_MS = 86_400_000
+
+/** Local-day bucket label: 今天 / 昨天 / M月D日. Runs arrive newest-first, so the first
+ *  bucket seen for a day is also that day's newest run. */
+function dayLabel(startedAt: string, now: Date): string {
+  const started = new Date(startedAt)
+  if (Number.isNaN(started.getTime())) return '时间未知'
+  const startDay = new Date(started.getFullYear(), started.getMonth(), started.getDate()).getTime()
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()
+  if (startDay === today) return '今天'
+  if (startDay === today - DAY_MS) return '昨天'
+  return `${String(started.getMonth() + 1)}月${String(started.getDate())}日`
+}
+
+function dayKey(startedAt: string): string {
+  const started = new Date(startedAt)
+  if (Number.isNaN(started.getTime())) return 'unknown'
+  return `${String(started.getFullYear())}-${String(started.getMonth() + 1)}-${String(started.getDate())}`
+}
+
 function refusalText(code: string): string {
   switch (code) {
     case 'automation-not-found': return '自动化不存在'
@@ -63,6 +97,9 @@ export function AutomationRunsPanel({ automation, view = 'all', onRefresh }: {
 }): ReactNode {
   const [pending, setPending] = useState<string | null>(null)
   const [notice, setNotice] = useState('')
+  const [outcomeFilter, setOutcomeFilter] = useState<'all' | DesktopAutomationRun['outcome']>('all')
+  const [definitionFilter, setDefinitionFilter] = useState('all')
+  const [now] = useState(() => new Date())
 
   if (automation.state === 'unavailable') {
     return <section className="usage-card automation-runs-panel" aria-label="自动化运行台账">
@@ -89,6 +126,22 @@ export function AutomationRunsPanel({ automation, view = 'all', onRefresh }: {
 
   const names = new Map(automation.definitions.map((definition) => [definition.definitionId, definition.name]))
   const runs = [...automation.runs].reverse()
+  const runDefinitions = [...new Set(runs.map((run) => run.definitionId))]
+  const filteredRuns = runs.filter((run) =>
+    (outcomeFilter === 'all' || run.outcome === outcomeFilter)
+    && (definitionFilter === 'all' || run.definitionId === definitionFilter))
+  const dayGroups: { readonly key: string, readonly label: string, readonly runs: readonly DesktopAutomationRun[] }[] = []
+  for (const run of filteredRuns) {
+    const key = dayKey(run.startedAt)
+    const last = dayGroups[dayGroups.length - 1]
+    if (last !== undefined && last.key === key) {
+      dayGroups[dayGroups.length - 1] = { ...last, runs: [...last.runs, run] }
+    } else {
+      dayGroups.push({ key, label: dayLabel(run.startedAt, now), runs: [run] })
+    }
+  }
+  const outcomeCounts: Record<DesktopAutomationRun['outcome'], number> = { running: 0, succeeded: 0, failed: 0, skipped: 0 }
+  for (const run of runs) outcomeCounts[run.outcome] += 1
 
   return <section className="usage-card automation-runs-panel" aria-label="自动化运行台账">
     <header className="automation-runs-head">
@@ -138,17 +191,53 @@ export function AutomationRunsPanel({ automation, view = 'all', onRefresh }: {
       : null}
     <h2>运行记录</h2>
     {runs.length === 0
-      ? <p className="page-note">还没有运行记录。</p>
-      : <ul className="workspace-list" aria-label="自动化运行记录">
-        {runs.map((run) => {
-          const note = runNote(run)
-          return <li className="matter-row automation-run-row" key={run.runId} data-outcome={run.outcome}>
-            <time dateTime={run.startedAt}>{formatMoment(run.startedAt)}</time>
-            <span className="automation-run-definition">{names.get(run.definitionId) ?? run.definitionId}</span>
-            <strong className="automation-run-outcome" data-outcome={run.outcome}>{RUN_OUTCOME_TEXT[run.outcome]}</strong>
-            <small className="automation-run-reason" {...(run.reason === null ? {} : { 'data-reason': run.reason })}>{note ?? (run.reason === null ? '' : describeReasonFamily(run.reason))}</small>
-          </li>
-        })}
-      </ul>}
+      ? <p className="page-note">还没有运行记录。绑定 Playbook 并开启调度后，到点或手动运行都会记在这里。</p>
+      : <>
+        <p className="page-note automation-run-summary" data-run-count={String(runs.length)}>
+          {`共 ${String(runs.length)} 次运行 · 成功 ${String(outcomeCounts.succeeded)} · 失败 ${String(outcomeCounts.failed)} · 跳过 ${String(outcomeCounts.skipped)} · 运行中 ${String(outcomeCounts.running)}`}
+        </p>
+        <div className="page-tools automation-run-filters">
+          <div className="page-tabs" role="group" aria-label="按结果筛选运行记录">
+            {(['all', 'succeeded', 'failed', 'skipped', 'running'] as const).map((value) => (
+              <button key={value} type="button" aria-pressed={outcomeFilter === value}
+                className={outcomeFilter === value ? 'active' : ''}
+                onClick={() => setOutcomeFilter(value)}>
+                {value === 'all' ? '全部' : RUN_OUTCOME_TEXT[value]}
+              </button>
+            ))}
+          </div>
+          {runDefinitions.length > 1
+            ? <label className="workspace-create-field">自动化
+                <select aria-label="按自动化筛选运行记录" value={definitionFilter}
+                  onChange={(event) => setDefinitionFilter(event.target.value)}>
+                  <option value="all">全部自动化</option>
+                  {runDefinitions.map((id) => <option key={id} value={id}>{names.get(id) ?? id}</option>)}
+                </select>
+              </label>
+            : null}
+        </div>
+        {filteredRuns.length === 0
+          ? <p className="page-note" role="status">没有符合当前筛选的运行记录。<button type="button" className="text-button"
+              aria-label="清空筛选"
+              onClick={() => { setOutcomeFilter('all'); setDefinitionFilter('all') }}>清空筛选</button></p>
+          : <ul className="workspace-list automation-run-list" aria-label="自动化运行记录">
+            {dayGroups.map((group) => <li key={group.key} className="automation-run-day" data-day={group.key}>
+              <h3>{group.label}</h3>
+              <ul className="automation-run-day-list">
+                {group.runs.map((run) => {
+                  const note = runNote(run)
+                  const duration = runDuration(run)
+                  return <li className="matter-row automation-run-row" key={run.runId} data-outcome={run.outcome}>
+                    <time dateTime={run.startedAt}>{formatMoment(run.startedAt)}</time>
+                    <span className="automation-run-definition">{names.get(run.definitionId) ?? run.definitionId}</span>
+                    <strong className="automation-run-outcome" data-outcome={run.outcome}>{RUN_OUTCOME_TEXT[run.outcome]}</strong>
+                    {duration === null ? null : <small className="automation-run-duration">{duration}</small>}
+                    <small className="automation-run-reason" {...(run.reason === null ? {} : { 'data-reason': run.reason })}>{note ?? (run.reason === null ? '' : describeReasonFamily(run.reason))}</small>
+                  </li>
+                })}
+              </ul>
+            </li>)}
+          </ul>}
+      </>}
   </section>
 }

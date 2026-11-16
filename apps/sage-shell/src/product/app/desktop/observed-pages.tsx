@@ -18,7 +18,6 @@ import { explainRefusal } from './reason-copy.js'
 import { StatePanel } from './state-panel.js'
 import { DomainTicketsPanel } from './domain-tickets-panel.js'
 import { SchedulePanel } from './schedule-panel.js'
-import { buildCrossBorderLoopSchedule } from './overseas-commerce-engine.js'
 import { KnowledgeGraphView } from './knowledge-graph-view.js'
 import { ExtensionCard, ExtensionDetailShell } from './extension-items.js'
 
@@ -469,12 +468,9 @@ export function KnowledgePage({ readoutKnowledge, workspaces = [], onKnowledgeCh
   </section>
 }
 
-let cachedLocalAutomations: readonly { readonly name: string; readonly task: string; readonly time: string; readonly mode: '编程' | '通用' }[] = []
-
-export function AutomationPage({ onBack, workspaces, onRunAutomation, playbooks, onRunPlaybook, automation, domain, schedule, scheduleMatterRef, onAutomationChanged }: {
+export function AutomationPage({ onBack, workspaces, playbooks, onRunPlaybook, automation, domain, schedule, scheduleMatterRef, onAutomationChanged }: {
   readonly onBack: () => void
   readonly workspaces?: readonly KnowledgeWorkspaceOption[]
-  readonly onRunAutomation?: (promptText: string) => void
   /** ADR-0441 / B6 (frame 59): the Playbooks this device can run. */
   readonly playbooks?: readonly { readonly playbookRef: string, readonly name: string, readonly steps: readonly unknown[] }[]
   readonly onRunPlaybook?: (playbookRef: string) => Promise<string | null>
@@ -490,20 +486,13 @@ export function AutomationPage({ onBack, workspaces, onRunAutomation, playbooks,
   readonly onAutomationChanged?: () => void | Promise<void>
 }): ReactNode {
   const [tab, setTab] = useState<'规则' | '运行记录' | '模板'>('规则')
-  const [scope, setScope] = useState<'全部' | '本地' | '云端'>('全部')
-  const [note] = useState('')
   const [creating, setCreating] = useState(false)
-  const [prefillDraft, setPrefillDraft] = useState<{ readonly name: string; readonly task: string; readonly time: string; readonly mode: '编程' | '通用' } | null>(null)
-  const [localAutomations, setLocalAutomations] = useState<readonly { readonly name: string; readonly task: string; readonly time: string; readonly mode: '编程' | '通用' }[]>(() => cachedLocalAutomations)
+  const [prefillName, setPrefillName] = useState<string | null>(null)
   const [playbookRef, setPlaybookRef] = useState('')
   const [runNote, setRunNote] = useState('')
-  const visibleAutomations = scope === '云端' ? [] : localAutomations
-  const panelView = tab === '模板' || (tab === '规则' && scope === '云端')
-    ? null
-    : tab === '运行记录' ? 'runs' as const : 'all' as const
+  const panelView = tab === '模板' ? null : tab === '运行记录' ? 'runs' as const : 'all' as const
   return <section className="automation-page" aria-label="自动化"
     data-automation-tab={tab}
-    data-automation-scope={scope}
     data-automation-workspaces={workspaces === undefined ? 'unverified' : String(workspaces.length)}>
     <header className="automation-header">
       <div>
@@ -512,7 +501,7 @@ export function AutomationPage({ onBack, workspaces, onRunAutomation, playbooks,
       </div>
       <div className="page-tools">
         <button type="button" className="primary-button" aria-label="新建自动化"
-          onClick={() => { setPrefillDraft(null); setCreating(true) }}><Icon name="plus" size={13} />新建自动化</button>
+          onClick={() => { setPrefillName(null); setCreating(true) }}><Icon name="plus" size={13} />新建自动化</button>
         <button type="button" className="text-button" onClick={onBack}>返回任务输入</button>
       </div>
     </header>
@@ -522,22 +511,14 @@ export function AutomationPage({ onBack, workspaces, onRunAutomation, playbooks,
           aria-label={`自动化页签 ${label}`} aria-selected={tab === label} className={tab === label ? 'active' : ''}
           onClick={() => setTab(label)}>{label}</button>)}
       </div>
-      <div className="page-tools market-sort" role="group" aria-label="自动化筛选">
-        {(['全部', '本地', '云端'] as const).map((label) => <button key={label} type="button"
-          aria-pressed={scope === label} className={scope === label ? 'active' : ''}
-          onClick={() => setScope(label)}>{label}</button>)}
-        <span className="control-item-badge">最新创建</span>
-      </div>
     </div>
     {panelView === null || automation === undefined
       ? <section className="empty-card outstanding-feature" role="status">
         <p>{tab === '模板'
           ? '云端自动化模板同步尚未接通；下方提供本机跨境巡检起步模板。'
           : tab === '运行记录'
-            ? `自动调度运行记录服务尚未接通；当前已登记本机自动化草稿 ${String(localAutomations.length)} 项。`
-            : scope === '云端'
-              ? '云端自动化尚未接通。暂时不能同步云端任务（本机草稿请切回「本地」或「全部」查看）。'
-              : '自动化尚未接通。暂时不能安排任务或启动定时运行。'}</p>
+            ? '自动调度运行记录服务尚未接通。'
+            : '自动化尚未接通。暂时不能安排任务或启动定时运行。'}</p>
       </section>
       : null}
     {panelView !== null && automation !== undefined
@@ -547,27 +528,9 @@ export function AutomationPage({ onBack, workspaces, onRunAutomation, playbooks,
       ? <ul className="workspace-list" aria-label="自动化起步模板列表">
         {BUILTIN_AUTOMATION_TEMPLATES.map((tpl) => <li key={tpl.id} className="matter-row">
           <strong>{tpl.name}</strong>
-          <span className="control-item-badge">{tpl.mode} · 每天 {tpl.time}</span>
           <small>{tpl.task}</small>
           <button type="button" className="text-button" aria-label={`选用自动化模板 ${tpl.name}`}
-            onClick={() => { setPrefillDraft(tpl); setCreating(true) }}>选用此模板</button>
-        </li>)}
-      </ul>
-      : null}
-    {tab === '规则' && visibleAutomations.length > 0
-      ? <ul className="workspace-list" aria-label="本机自动化草稿列表">
-        {visibleAutomations.map((item, idx) => <li key={idx} className="matter-row">
-          <strong>{item.name}</strong>
-          <span className="control-item-badge">{item.mode} · 每天 {item.time}</span>
-          <small>{item.task}</small>
-          {onRunAutomation !== undefined
-            ? <>
-              <button type="button" className="text-button" aria-label={`立即运行自动化 ${item.name}`}
-                onClick={() => onRunAutomation(`[自动化任务：${item.name}] ${item.task}`)}>立即带入会话</button>
-              <button type="button" className="text-button" aria-label={`生成错峰契约 ${item.name}`}
-                onClick={() => onRunAutomation(buildCrossBorderLoopSchedule(`/loop 2h ${item.name}：${item.task}`).loopMarkdown)}>生成 /loop 错峰契约</button>
-            </>
-            : null}
+            onClick={() => { setPrefillName(tpl.name); setCreating(true) }}>选用此模板</button>
         </li>)}
       </ul>
       : null}
@@ -601,12 +564,9 @@ export function AutomationPage({ onBack, workspaces, onRunAutomation, playbooks,
     {workspaces !== undefined
       ? <p className="page-note automation-workspace-status">{`已读取可用工作区：${String(workspaces.length)} 个`}</p>
       : null}
-    {note !== '' ? <p className="page-note" role="status">{note}</p> : null}
     {creating ? <div className="settings-modal-backdrop" role="presentation"><AutomationForm onClose={() => setCreating(false)}
-      initialDraft={prefillDraft}
-      {...(workspaces === undefined ? {} : { workspaces })}
-      onCreated={(item) => {
-        setLocalAutomations((prev) => { const next = [...prev, item]; cachedLocalAutomations = next; return next })
-      }} /></div> : null}
+      {...(playbooks === undefined ? {} : { playbooks })}
+      {...(prefillName === null ? {} : { initialName: prefillName })}
+      {...(onAutomationChanged === undefined ? {} : { onSaved: onAutomationChanged })} /></div> : null}
   </section>
 }

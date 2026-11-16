@@ -380,7 +380,8 @@ export function registerPaperTigerWaves70To112(desktopDir: string, cleanups: Arr
   it('Wave 103-106 (54th Milestone — BUG-LIVE-08 5-Column Monitor Axes, BUG-LIVE-12 Tool Results Card Grid & BUG-LIVE-14 Full-Span Textarea): verifies visual polish rules', () => {
     expect(SAGE_DESKTOP_CSS).toContain('grid-template-columns: repeat(5, minmax(0, 1fr))')
     expect(SAGE_DESKTOP_CSS).toContain('grid-template-columns: repeat(auto-fit, minmax(340px, 1fr))')
-    expect(SAGE_DESKTOP_CSS).toContain('.sage-desktop .automation-form-grid .mcp-field:has(textarea) { grid-column: 1 / -1; }')
+    // AUTO-IA: the automation form no longer renders a two-column grid — it writes a real
+    // definition (name + Playbook + schedule), so the .automation-form-grid rules left with it.
   })
 
   it('Wave 107-108 (BUG-LIVE-15 SubmitAdd ExpectedRevision & Slash Popover Keyboard Navigation, BUG-LIVE-16 ScrollTop Reset & BUG-LIVE-17 ToolResults Flex-Shrink Guard): verifies interaction and layout fixes', () => {

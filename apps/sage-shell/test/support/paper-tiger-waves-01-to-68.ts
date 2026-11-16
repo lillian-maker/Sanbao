@@ -470,9 +470,11 @@ export function registerPaperTigerWaves01To68(desktopDir: string, cleanups: Arra
 
     const obsSrc = readFileSync(join(desktopDir, 'observed-pages.tsx'), 'utf8')
     // B4-03 (ADR-0442 Q3-09): 沉淀项目知识卡片至知识库 lived in the Repo Wiki tab, which is gone
-    // with its pane. The /loop contract below is the surviving half of this wave's assertion.
+    // with its pane. AUTO-IA retired the draft-only 「生成 /loop 错峰契约」 entry with the drafts
+    // themselves; the surviving automation wiring is the real save form and the run ledger.
     expect(obsSrc).not.toContain('沉淀项目知识卡片至知识库')
-    expect(obsSrc).toContain('生成 /loop 错峰契约')
+    expect(obsSrc).toContain('<AutomationForm')
+    expect(obsSrc).toContain('<AutomationRunsPanel')
   })
 
   it('Wave 31-33 (Main-Process sendWithSelections Non-Short-Circuit Root-Cause Guard, Plan Step Commerce Evaluation & Tool Table Actions): verifies sendWithSelections runs on normal sends, executeStep evaluates commerce tools, and tool tables expose follow-up actions', () => {

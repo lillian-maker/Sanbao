@@ -18819,6 +18819,18 @@
             "域选项计数随类别筛选联动，不随搜索词变化",
             "卡片、资料页、对话动作与筛选 chips 语义不变"
           ]
+        },
+        {
+          "id": "D15",
+          "text": "自动化运行记录按本地日分组并展示实算耗时、全量计数与结果/定义筛选；新建自动化经 /.sage/automation save 写路由落成真实定义，移除模块内存草稿、本地/云端范围筛选与合同无法承载的表单字段。",
+          "constraints": [
+            "运行记录只用 DesktopAutomationRun 既有字段，不虚构耗时或结果",
+            "skipped/executor-not-wired/no-playbook 语义与 data-reason 保留，跳过不得折算成功",
+            "save 只在回执 saved 后关闭并触发刷新；refused/unavailable 如实提示，不把回执当投影",
+            "表单字段必须能完整映射到 AutomationDefinition 合同，不能承载的字段删除而非丢弃",
+            "Playbook 清单未读取或为空时保存保持禁用并给出下一步指引",
+            "范围筛选移除后不存在第二自动化存储语义"
+          ]
         }
       ]
     },

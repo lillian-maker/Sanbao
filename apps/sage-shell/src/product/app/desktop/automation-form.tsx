@@ -1,111 +1,125 @@
 import { useState, type ReactNode } from 'react'
-import type { KnowledgeWorkspaceOption } from './observed-pages.js'
+
+import { writeDesktopAutomation, type DesktopAutomationDefinition } from './lifecycle-actions.js'
+import { explainRefusal } from './reason-copy.js'
 
 export const BUILTIN_AUTOMATION_TEMPLATES: readonly {
   readonly id: string
   readonly name: string
   readonly task: string
-  readonly time: string
-  readonly mode: '编程' | '通用'
 }[] = [
   {
     id: 'tpl-buybox-patrol',
     name: '每日竞品调价与 BuyBox 巡检',
     task: '巡检核心 ASIN 黄金购物车占有率与竞品夜间降价幅度，触发毛利红线时输出调价建议',
-    time: '08:30',
-    mode: '编程',
   },
   {
     id: 'tpl-acos-guard',
     name: '广告 ACOS 异常熔断巡检',
     task: '扫描高花费零转化广告词与超标 ACOS 活动，生成否词清单与预算分时调整方案',
-    time: '14:00',
-    mode: '编程',
   },
   {
     id: 'tpl-voc-weekly',
     name: '每周差评 VOC 聚类与周报',
     task: '汇总本周新增 1-2 星差评，按退货根因聚类并输出产品改良与客服跟进周报',
-    time: '09:00',
-    mode: '通用',
   },
 ]
 
-export function AutomationForm({ onClose, workspaces, onCreated, initialDraft }: {
+/** Playbook 是自动化的唯一运行内容；没有它，定义保存后也不会触发。 */
+export interface AutomationPlaybookOption {
+  readonly playbookRef: string
+  readonly name: string
+}
+
+/** R11/AUTO-IA: the form now writes a real definition through `/.sage/automation` save —
+ *  name + playbook + schedule + enabled. Fields the store cannot hold (free-text task,
+ *  timezone cron, executor binding) are gone rather than silently dropped. */
+export function AutomationForm({ onClose, playbooks, initialName, onSaved }: {
   readonly onClose: () => void
-  readonly workspaces?: readonly KnowledgeWorkspaceOption[]
-  readonly onCreated?: (item: { readonly name: string; readonly task: string; readonly time: string; readonly mode: '编程' | '通用' }) => void
-  readonly initialDraft?: { readonly name: string; readonly task: string; readonly time: string; readonly mode: '编程' | '通用' } | null
+  readonly playbooks?: readonly AutomationPlaybookOption[]
+  readonly initialName?: string
+  /** Called after the store committed; the list still comes from the next state read. */
+  readonly onSaved?: () => void | Promise<void>
 }): ReactNode {
-  const [name, setName] = useState(initialDraft?.name ?? '')
-  const [task, setTask] = useState(initialDraft?.task ?? '')
-  const [context, setContext] = useState('')
-  const [workspace, setWorkspace] = useState('')
-  const [model, setModel] = useState('')
-  const [mode, setMode] = useState<'编程' | '通用'>(initialDraft?.mode ?? '编程')
-  const [time, setTime] = useState(initialDraft?.time ?? '09:00')
-  const [timezone, setTimezone] = useState('Asia/Shanghai')
-  const [expires, setExpires] = useState(false)
-  const [mergeOutput, setMergeOutput] = useState(false)
-  const [authorized, setAuthorized] = useState(true)
+  const [name, setName] = useState(initialName ?? '')
+  const [playbookRef, setPlaybookRef] = useState('')
+  const [scheduleKind, setScheduleKind] = useState<'manual' | 'minutes'>('manual')
+  const [everyMinutes, setEveryMinutes] = useState('60')
+  const [enabled, setEnabled] = useState(true)
   const [notice, setNotice] = useState('')
-  const canCreate = name.trim() !== '' && task.trim() !== ''
-  const workspacePlaceholder = workspaces !== undefined && workspaces.length > 0
-    ? `可选工作区：${workspaces.map((item) => item.title).join('、')}`
-    : '工作区未核验'
+  const [busy, setBusy] = useState(false)
+
+  const minutes = Number.parseInt(everyMinutes, 10)
+  const scheduleValid = scheduleKind === 'manual' || (Number.isSafeInteger(minutes) && minutes >= 1 && minutes <= 10080)
+  const playbookReady = playbooks !== undefined && playbooks.length > 0
+  const blocked = busy
+    ? '正在保存，请等待本次结果。'
+    : name.trim() === ''
+      ? '填写自动化名称后可保存。'
+      : !playbookReady
+        ? playbooks === undefined
+          ? 'Playbook 清单尚未读取，暂时不能保存。'
+          : '还没有保存过 Playbook：先到编排视图「存为 Playbook」，自动化才有可运行的内容。'
+        : playbookRef === ''
+          ? '选择要定时运行的 Playbook。'
+          : !scheduleValid
+            ? '间隔分钟数需为 1–10080 的整数。'
+            : null
+  const canSave = blocked === null
+
   return <div className="automation-dialog" role="dialog" aria-label="新建自动化">
     <header className="knowledge-dialog-header">
       <strong>新建自动化</strong>
       <button type="button" className="icon-button" aria-label="关闭" onClick={onClose}>✕</button>
     </header>
-    <div className="automation-form-grid">
-      <label className="mcp-field">名称
-        <input aria-label="自动化名称" placeholder="例如：每日依赖检查" value={name}
-          onChange={(event) => setName(event.target.value)} />
-      </label>
-      <label className="mcp-field">任务内容
-        <textarea aria-label="任务内容" placeholder="描述每次运行时 Agent 要做什么" value={task}
-          onChange={(event) => setTask(event.target.value)} />
-      </label>
-      <label className="mcp-field">上下文
-        <input aria-label="上下文" value={context} onChange={(event) => setContext(event.target.value)} />
-      </label>
-      <label className="mcp-field">工作区
-        <input aria-label="工作区" placeholder={workspacePlaceholder} value={workspace} onChange={(event) => setWorkspace(event.target.value)} />
-      </label>
-      <label className="mcp-field">模型
-        <input aria-label="模型" value={model} onChange={(event) => setModel(event.target.value)} />
-      </label>
-    </div>
-    <fieldset className="page-tools" aria-label="任务模式">
-      {(['编程', '通用'] as const).map((label) => <button key={label} type="button" aria-pressed={mode === label}
-        className={mode === label ? 'active' : ''} onClick={() => setMode(label)}>{label}</button>)}
+    <label className="mcp-field">名称
+      <input aria-label="自动化名称" placeholder="例如：每日依赖检查" value={name} disabled={busy}
+        onChange={(event) => setName(event.target.value)} />
+    </label>
+    <label className="mcp-field">运行内容 · Playbook
+      <select aria-label="运行内容 Playbook" value={playbookRef} disabled={busy || !playbookReady}
+        onChange={(event) => setPlaybookRef(event.target.value)}>
+        <option value="">{playbooks === undefined ? 'Playbook 清单尚未读取' : '选择 Playbook'}</option>
+        {(playbooks ?? []).map((book) => <option key={book.playbookRef} value={book.playbookRef}>{book.name}</option>)}
+      </select>
+    </label>
+    <fieldset className="page-tools" aria-label="调度方式">
+      <button type="button" aria-pressed={scheduleKind === 'manual'} className={scheduleKind === 'manual' ? 'active' : ''}
+        disabled={busy} onClick={() => setScheduleKind('manual')}>手动触发</button>
+      <button type="button" aria-pressed={scheduleKind === 'minutes'} className={scheduleKind === 'minutes' ? 'active' : ''}
+        disabled={busy} onClick={() => setScheduleKind('minutes')}>按间隔</button>
     </fieldset>
-    <div className="automation-form-grid">
-      <label className="mcp-field">每天
-        <input aria-label="每天" type="time" value={time} onChange={(event) => setTime(event.target.value)} />
-      </label>
-      <label className="mcp-field">时区
-        <select aria-label="时区" value={timezone} onChange={(event) => setTimezone(event.target.value)}>
-          {['Asia/Shanghai', 'Asia/Tokyo', 'Europe/London', 'America/Los_Angeles'].map((zone) =>
-            <option key={zone} value={zone}>{zone}</option>)}
-        </select>
-      </label>
-    </div>
-    <label className="automation-check"><input type="checkbox" aria-label="到期日" checked={expires}
-      onChange={(event) => setExpires(event.target.checked)} />到期日</label>
-    <label className="automation-check"><input type="checkbox" aria-label="合并任务输出" checked={mergeOutput}
-      onChange={(event) => setMergeOutput(event.target.checked)} />合并任务输出</label>
-    <label className="automation-check"><input type="checkbox" aria-label="执行授权" checked={authorized}
-      onChange={(event) => setAuthorized(event.target.checked)} />执行授权</label>
-    {notice !== '' ? <p className="page-note" role="status">{notice}</p> : null}
+    {scheduleKind === 'minutes'
+      ? <label className="mcp-field">每多少分钟运行一次
+          <input aria-label="间隔分钟数" type="number" min={1} max={10080} value={everyMinutes} disabled={busy}
+            onChange={(event) => setEveryMinutes(event.target.value)} />
+        </label>
+      : <p className="page-note">手动触发的自动化不会到点运行，只能在定义列表里点「立即运行」。</p>}
+    <label className="automation-check"><input type="checkbox" aria-label="开启调度" checked={enabled} disabled={busy}
+      onChange={(event) => setEnabled(event.target.checked)} />开启调度（关闭后保留定义但不会触发）</label>
+    <p className="page-note">保存后进入「规则」列表；到点或手动运行都会记入「运行记录」。执行器尚未接通时，运行会如实记为跳过。</p>
+    {notice !== '' ? <p className="page-note knowledge-dialog-notice" role="status">{notice}</p> : null}
+    {blocked !== null ? <p className="page-note" role="note">{blocked}</p> : null}
     <footer className="mcp-form-footer">
       <button type="button" className="text-button" aria-label="取消" onClick={onClose}>取消</button>
-      <button type="button" className="text-button" aria-label="存为本机草稿" disabled={!canCreate}
+      <button type="button" className="primary-button" aria-label="保存自动化" disabled={!canSave}
+        title={blocked ?? undefined}
         onClick={() => {
-          onCreated?.({ name: name.trim(), task: task.trim(), time, mode })
-          setNotice('已登记为本机草稿；自动化服务未建立，不会创建或安排任何任务。')
-        }}>存为本机草稿</button>
+          if (!canSave) return
+          setBusy(true); setNotice('')
+          const schedule: DesktopAutomationDefinition['schedule'] = scheduleKind === 'manual'
+            ? { kind: 'manual' }
+            : { kind: 'minutes', everyMinutes: minutes }
+          void writeDesktopAutomation({
+            operation: 'save',
+            definition: { name: name.trim(), schedule, playbookRef, enabled },
+          }).then(async (outcome) => {
+            setBusy(false)
+            if (outcome.kind === 'saved') { await onSaved?.(); onClose(); return }
+            if (outcome.kind === 'refused') { setNotice(explainRefusal('自动化保存未生效', outcome.code)); return }
+            setNotice('自动化存储不可用；本次保存没有生效。')
+          })
+        }}>保存</button>
     </footer>
   </div>
 }
