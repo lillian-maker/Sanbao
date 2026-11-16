@@ -130,7 +130,7 @@ export const SKILL_DISPLAY_TITLES: Readonly<Record<string, string>> = {
   "p2s-competitor-new-product-detection": "竞品新品预测",
   "p2s-compliance-ml-risk-scoring": "合规 ML 风险评分",
   "p2s-conjoint-analysis-product-design": "联合分析产品设计",
-  "p2s-context-token-compression": "上下文Token压缩",
+  "p2s-context-token-compression": "上下文压缩",
   "p2s-contextual-bandits-rec": "在线探索-利用均衡推荐",
   "p2s-contribution-margin-by-channel": "按渠道贡献毛利分析（多平台ROAS→毛利拆解）",
   "p2s-counterfactual-sc-scenario-sim": "供应链反事实情景仿真",

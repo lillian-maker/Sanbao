@@ -6647,7 +6647,7 @@
     },
     {
       "name": "p2s-context-token-compression",
-      "title": "上下文Token压缩 — Summarizer Agent语义保真压缩与成本效益优化",
+      "title": "上下文压缩 — Summarizer Agent语义保真压缩与成本效益优化",
       "l1": "数据与Agent平台",
       "l2": "数据与AI运行",
       "l3": "容量管理",
