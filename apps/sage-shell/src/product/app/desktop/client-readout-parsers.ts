@@ -29,7 +29,17 @@ export interface DesktopRepoWikiProject {
   readonly cardCount: number
 }
 
+export interface DesktopReadoutBuildStamp {
+  readonly distribution: string
+  readonly trialBuild: boolean
+  readonly signingMode: string
+  readonly notarized: boolean
+}
+
 export interface DesktopReadoutDiagnostics {
+  readonly appVersion: string | null
+  readonly build: DesktopReadoutBuildStamp | null
+  readonly dataRoot: string | null
   readonly harnessVersion: string | null
   readonly protocolVersion: string | null
   readonly profileGeneration: string | null
@@ -39,15 +49,33 @@ export interface DesktopReadoutDiagnostics {
 
 export function parseReadoutDiagnostics(value: unknown): DesktopReadoutDiagnostics | null {
   if (!isRecord(value)) return null
+  const appVersion = typeof value.appVersion === 'string' && value.appVersion !== '' ? value.appVersion : null
+  const dataRoot = typeof value.dataRoot === 'string' && value.dataRoot !== '' ? value.dataRoot : null
+  const buildValue = value.build
+  const build = isRecord(buildValue)
+    && typeof buildValue.distribution === 'string' && buildValue.distribution !== ''
+    && typeof buildValue.trialBuild === 'boolean'
+    && typeof buildValue.signingMode === 'string' && buildValue.signingMode !== ''
+    && typeof buildValue.notarized === 'boolean'
+    ? {
+        distribution: buildValue.distribution,
+        trialBuild: buildValue.trialBuild,
+        signingMode: buildValue.signingMode,
+        notarized: buildValue.notarized,
+      }
+    : null
   const harnessVersion = typeof value.harnessVersion === 'string' && value.harnessVersion !== '' ? value.harnessVersion : null
   const protocolVersion = typeof value.protocolVersion === 'string' && value.protocolVersion !== '' ? value.protocolVersion : null
   const profileGeneration = typeof value.profileGeneration === 'string' && value.profileGeneration !== '' ? value.profileGeneration : null
   const manifestSha256Short = typeof value.manifestSha256Short === 'string' && value.manifestSha256Short !== '' ? value.manifestSha256Short : null
   const manifestVerified = value.manifestVerified === true
-  if (harnessVersion === null && protocolVersion === null && profileGeneration === null && manifestSha256Short === null && !manifestVerified) {
+  // Shell facts (version, build stamp, data root) stand on their own: an unbooted host still
+  // leaves a truthful About pane.
+  if (appVersion === null && build === null && dataRoot === null
+    && harnessVersion === null && protocolVersion === null && profileGeneration === null && manifestSha256Short === null && !manifestVerified) {
     return null
   }
-  return { harnessVersion, protocolVersion, profileGeneration, manifestSha256Short, manifestVerified }
+  return { appVersion, build, dataRoot, harnessVersion, protocolVersion, profileGeneration, manifestSha256Short, manifestVerified }
 }
 
 export type DesktopReadoutKnowledge =

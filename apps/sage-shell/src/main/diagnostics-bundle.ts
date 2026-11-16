@@ -35,7 +35,13 @@ export function scrubMachinePath(path: string): string {
 }
 
 export function createDiagnosticBundle(input: DiagnosticExportInput): DiagnosticBundle {
-  const diagnostics = classifyDiagnostics({ snapshot: input.snapshot, dataRoot: input.dataRoot, lastCommand: null })
+  const diagnostics = classifyDiagnostics({
+    appVersion: input.appVersion,
+    build: null,
+    snapshot: input.snapshot,
+    dataRoot: input.dataRoot,
+    lastCommand: null,
+  })
   const checks: DiagnosticCheck[] = [
     {
       checkId: 'harness-version',

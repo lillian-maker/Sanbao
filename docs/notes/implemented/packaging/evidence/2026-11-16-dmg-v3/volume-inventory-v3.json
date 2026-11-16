@@ -1,0 +1,40 @@
+{
+  "schemaVersion": "sage.dmg-volume-inventory.v3",
+  "volumeName": "Sage 0.1.7 Internal",
+  "readOnly": true,
+  "entries": [
+    {
+      "path": ".DS_Store",
+      "type": "file",
+      "mode": "644",
+      "bytes": 16388,
+      "sha256": "5e86d274b044e022e1efa48b6c3025b600a3090cf926b42638ad92c310647986"
+    },
+    {
+      "path": ".background",
+      "type": "directory",
+      "mode": "755",
+      "treeSha256": "b51ed9a8267810a6b5db2387b2f8a4be694c0752b197d83d7c830dcdf533d525"
+    },
+    {
+      "path": "打开 Sage 前请阅读.txt",
+      "type": "file",
+      "mode": "644",
+      "bytes": 815,
+      "sha256": "c6b42b8121de7cb32e67b431d46a4ed96d304a8358eb26a41785b0404d2fc97b"
+    },
+    {
+      "path": "Applications",
+      "type": "symlink",
+      "mode": "755",
+      "target": "/Applications"
+    },
+    {
+      "path": "Sage.app",
+      "type": "directory",
+      "mode": "755",
+      "treeSha256": "2bb1c49c63e3de6239d1b291a385f667d42d6addb88dafe28965a08cc39048a0"
+    }
+  ],
+  "treeSha256": "07a5591434a1535156640b5a40df6acb2e6287cd0cc4c80afdc1131009253796"
+}

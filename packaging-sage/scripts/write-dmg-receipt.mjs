@@ -3,6 +3,7 @@ import { lstatSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'n
 import { basename, dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { loadConfig, ownedPackagingRoots, packagingRoot, safeOutputPath, sha256File } from './lib.mjs'
+import { DMG_WINDOW_GUIDE_FILE } from './dmg-window-layout.mjs'
 
 function readJson(path, label) {
   const entry = lstatSync(path)
@@ -66,13 +67,13 @@ function assertSigningReceipt(value, config) {
 
 function assertVolumeInventory(value, config) {
   if (!exactKeys(value, ['schemaVersion', 'volumeName', 'readOnly', 'entries', 'treeSha256'])
-    || value.schemaVersion !== 'sage.dmg-volume-inventory.v2'
+    || value.schemaVersion !== 'sage.dmg-volume-inventory.v3'
     || value.volumeName !== config.dmg.volumeName || value.readOnly !== true
-    || !Array.isArray(value.entries) || value.entries.length !== 4
+    || !Array.isArray(value.entries) || value.entries.length !== 5
     || typeof value.treeSha256 !== 'string' || !/^[a-f0-9]{64}$/u.test(value.treeSha256)) {
     throw new Error('volume inventory does not match the Sage DMG contract')
   }
-  const [store, background, applications, app] = value.entries
+  const [store, background, guide, applications, app] = value.entries
   if (!exactKeys(store, ['path', 'type', 'mode', 'bytes', 'sha256'])
     || store.path !== '.DS_Store' || store.type !== 'file'
     || typeof store.mode !== 'string' || !/^[0-7]{3}$/u.test(store.mode)
@@ -81,8 +82,13 @@ function assertVolumeInventory(value, config) {
     || !exactKeys(background, ['path', 'type', 'mode', 'treeSha256'])
     || background.path !== '.background' || background.type !== 'directory'
     || typeof background.mode !== 'string' || !/^[0-7]{3}$/u.test(background.mode)
-    || typeof background.treeSha256 !== 'string' || !/^[a-f0-9]{64}$/u.test(background.treeSha256)) {
-    throw new Error('volume inventory window layout entries are not the exact .DS_Store file and .background directory')
+    || typeof background.treeSha256 !== 'string' || !/^[a-f0-9]{64}$/u.test(background.treeSha256)
+    || !exactKeys(guide, ['path', 'type', 'mode', 'bytes', 'sha256'])
+    || guide.path !== DMG_WINDOW_GUIDE_FILE || guide.type !== 'file'
+    || typeof guide.mode !== 'string' || !/^[0-7]{3}$/u.test(guide.mode)
+    || !Number.isSafeInteger(guide.bytes) || guide.bytes <= 0
+    || typeof guide.sha256 !== 'string' || !/^[a-f0-9]{64}$/u.test(guide.sha256)) {
+    throw new Error('volume inventory window layout entries are not the exact .DS_Store file, .background directory and guide file')
   }
   if (!exactKeys(applications, ['path', 'type', 'mode', 'target'])
     || applications.path !== 'Applications' || applications.type !== 'symlink'
@@ -125,7 +131,7 @@ export function writeDmgReceipt({
     throw new Error('source, installed-copy, and mounted app evidence do not carry the same signed tree digest')
   }
   const receipt = {
-    schemaVersion: 'sage.dmg-receipt.v2',
+    schemaVersion: 'sage.dmg-receipt.v3',
     phase: 'dmg',
     product: config.productName,
     bundleId: config.bundleId,

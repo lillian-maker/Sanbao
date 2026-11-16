@@ -18836,6 +18836,25 @@
             "黑、白两种标签对填充色的对比度都不低于 4.5:1 并由测试计算",
             "未在隔离属性下实测的首次打开指引不得写入图片"
           ]
+        },
+        {
+          "id": "D6",
+          "text": "Gatekeeper 首开指引以卷根第五项「打开 Sage 前请阅读.txt」交付，内容逐字节等于入库文件；新映像写 sage.dmg-volume-inventory.v3 与 sage.dmg-receipt.v3，窗口高 580 pt，v2 版式常量冻结用于复算。",
+          "constraints": [
+            "指引文件字节与入库文件不同判失败",
+            "背景图不得写入未实测的首开指引（D5 不变）",
+            "回执版本与卷条目数继续双向一致",
+            "accept-dmg 与 verify-candidate 继续接受 v1/v2 回执与对应卷根"
+          ]
+        },
+        {
+          "id": "D7",
+          "text": "卷图标经 UDRW 中间映像 + SetFile -a C + UDZO 转换可行且标志位存活；内测 DMG 不采纳，公开发布链评估时重估。",
+          "constraints": [
+            "采纳前必须修订 D1 的只读 create 约束并新增 ADR",
+            "SetFile 依赖 Command Line Tools，不可用于无 CLT 的构建机",
+            "卷根合同若采纳卷图标须再升版"
+          ]
         }
       ]
     }

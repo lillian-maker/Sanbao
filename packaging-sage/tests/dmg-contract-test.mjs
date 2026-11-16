@@ -57,16 +57,16 @@ try {
   // ADR-0492: a freshly built volume without the window layout is refused by the build verifier.
   assert.throws(
     () => inspectVolumeRoot(mountpoint, config.dmg.volumeName),
-    /missing the window layout entries/u,
+    /missing the v3 window layout entries/u,
   )
   writeDmgWindowLayout({ payload: mountpoint, volumeName: config.dmg.volumeName })
 
   const inventory = inspectVolumeRoot(mountpoint, config.dmg.volumeName)
-  assert.equal(inventory.schemaVersion, 'sage.dmg-volume-inventory.v2')
+  assert.equal(inventory.schemaVersion, 'sage.dmg-volume-inventory.v3')
   assert.equal(inventory.readOnly, true)
-  assert.deepEqual(inventory.entries.map(entry => entry.path), ['.DS_Store', '.background', 'Applications', 'Sage.app'])
-  assert.deepEqual(inventory.entries.map(entry => entry.mode), ['644', '755', inventory.entries[2].mode, '755'])
-  assert.match(inventory.entries[3].treeSha256, /^[a-f0-9]{64}$/u)
+  assert.deepEqual(inventory.entries.map(entry => entry.path), ['.DS_Store', '.background', '打开 Sage 前请阅读.txt', 'Applications', 'Sage.app'])
+  assert.deepEqual(inventory.entries.map(entry => entry.mode), ['644', '755', '644', inventory.entries[3].mode, '755'])
+  assert.match(inventory.entries[4].treeSha256, /^[a-f0-9]{64}$/u)
 
   // The layout entries are exact: a store built for another volume name, an edited picture, or
   // a second file beside the picture each fail closed.
@@ -91,6 +91,17 @@ try {
     /must contain exactly background\.png/u,
   )
   rmSync(join(mountpoint, '.background', 'extra.txt'))
+
+  // The guide file is part of the exact layout: an edited guide fails closed too.
+  const guidePath = join(mountpoint, '打开 Sage 前请阅读.txt')
+  const guide = readFileSync(guidePath)
+  writeFileSync(guidePath, Buffer.concat([guide, Buffer.from([0])]))
+  assert.throws(
+    () => inspectVolumeRoot(mountpoint, config.dmg.volumeName),
+    /guide file differs from the committed/u,
+  )
+  writeFileSync(guidePath, guide)
+
   assert.deepEqual(inspectVolumeRoot(mountpoint, config.dmg.volumeName), inventory)
   assert.equal(
     inventory.treeSha256,
@@ -100,7 +111,7 @@ try {
   writeFileSync(join(mountpoint, 'unexpected.txt'), 'not allowed')
   assert.throws(
     () => inspectVolumeRoot(mountpoint, config.dmg.volumeName),
-    /must contain exactly \.DS_Store, \.background, Applications, Sage\.app/u,
+    /must contain exactly/u,
   )
   rmSync(join(mountpoint, 'unexpected.txt'))
 
@@ -139,7 +150,7 @@ try {
   const signingReceiptPath = join(temporaryRoot, 'signing-receipt.json')
   const volumeInventoryPath = join(temporaryRoot, 'volume-inventory.json')
   const output = join(temporaryRoot, `${config.dmg.fileName}.manifest.json`)
-  const appTreeSha256 = inventory.entries[3].treeSha256
+  const appTreeSha256 = inventory.entries[4].treeSha256
   writeFileSync(dmg, 'fixture DMG bytes')
   writeJson(sourceManifestPath, manifest('signed', appTreeSha256))
   writeJson(installedManifestPath, manifest('installed-copy', appTreeSha256))
@@ -176,7 +187,7 @@ try {
   assert.equal(receipt.signing.certificateSha256, 'a'.repeat(64))
   assert.equal(receipt.volume.treeSha256, inventory.treeSha256)
   assert.deepEqual(receipt.volume.entries, inventory.entries)
-  assert.equal(receipt.schemaVersion, 'sage.dmg-receipt.v2')
+  assert.equal(receipt.schemaVersion, 'sage.dmg-receipt.v3')
   assert.deepEqual(JSON.parse(readFileSync(output, 'utf8')), receipt)
 
   const mismatchedManifestPath = join(temporaryRoot, 'mismatched-installed-manifest.json')

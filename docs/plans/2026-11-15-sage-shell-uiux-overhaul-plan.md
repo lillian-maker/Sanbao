@@ -198,16 +198,14 @@ Sage 的界面模式是 Operate：用户在做事，界面服务任务。雄心�
 - 注意：侧栏顺序受 `figma-surface-alignment` 门禁与 ADR-0438 D8 约束。本批需要新 ADR 取代 D8，并同步更新 `docs/specs/2026-11-09-figma-final-surface-contract.json`。
 - 验收：导航截图；键盘可达性复核；门禁按新合同通过。
 
-### B5 安装体验（2026-11-15 部分完成）
+### B5 安装体验（2026-11-16 收口：合同 v3 + 关于面板 + 卷图标结论）
 
-决策记录：[DMG 窗口版式 Note](../notes/implemented/packaging/2026-11-15-dmg-window-layout.md)、[ADR-0492](../adr/ADR-0492.md)。
+决策记录：[DMG 窗口版式 Note](../notes/implemented/packaging/2026-11-15-dmg-window-layout.md)、[B5 v3 Note](../notes/implemented/packaging/2026-11-16-dmg-v3-gatekeeper-guide.md)、[ADR-0492](../adr/ADR-0492.md)（D1–D7）。
 
-- 已完成：DMG 安装窗口版式（背景图、图标布局、窗口尺寸）；卷内容合同 v2；校验器与验收端同步；隔离根内完成一次真实的建卷、验收与候选验证。
-- 未做：卷图标（一次 `hdiutil create` 写不了卷根 FinderInfo）；「关于 Sage」面板；首次打开的 Gatekeeper 指引（未在隔离属性下实测）；新的发布映像（签名需要人工信任门）。
-
-- 要做：DMG 背景图（品牌 + 拖拽指引）、图标布局、卷图标；`verify-dmg-volume.mjs` 的精确清单同步；「关于 Sage」面板；首次打开的 Gatekeeper 指引随 DMG 提供。
-- 约束：只走 `packaging-sage/`；本机自签、未公证的事实不变（ADR-0271）。
-- 验收：挂载 DMG 的 Finder 窗口截图；`pnpm run test:packaging-sage` 通过；`verify:candidate` 通过。
+- 已完成（2026-11-15）：DMG 安装窗口版式（背景图、图标布局、窗口尺寸）；卷内容合同 v2；校验器与验收端同步；隔离根内完成一次真实的建卷、验收与候选验证。
+- 已完成（2026-11-16）：Gatekeeper 首开指引以卷根第五项 `打开 Sage 前请阅读.txt` 交付，卷内容合同 v3（inventory v3 / receipt v3），v1/v2 回执继续被验收端接受；「关于 Sage」设置页经 `sage-build.json` 戳展示版本/构建/签名/数据位置；卷图标完成有界实测——UDRW+SetFile+UDZO 可行但需可写挂载，违反 D1 约束，延后至公开发布链（ADR-0492 D7）；测试 DMG 真实构建 + 挂载 + Finder 截图验证通过。
+- 未做：新的发布映像（0.1.8 需人工签名信任门在场）；`accept-dmg` 全链留待 0.1.8 正式映像执行。
+- 验收（已达成部分）：挂载 DMG 的 Finder 窗口截图已核对（背景图、三图标、指引文件、状态栏 3 项目）；`pnpm run test:packaging-sage` 通过；v3 回执 `assertDmgReceipt` 通过。`verify:candidate` 对 v3 卷根的分类已同步，正式映像时复跑。
 
 ### B6 画布类界面（2026-11-16 评估：暂不准入 xyflow）
 

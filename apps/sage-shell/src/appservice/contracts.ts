@@ -552,8 +552,22 @@ export interface ReadoutPlugins {
   }
 }
 
+/** ADR-0492 follow-up (B5): who produced this binary and under what signing posture, read from
+ *  the packaged `sage-build.json`. `null` on the readout means no stamp exists — an unpackaged
+ *  dev run — never a guessed value. */
+export interface ReadoutBuildStamp {
+  readonly distribution: string
+  readonly trialBuild: boolean
+  readonly signingMode: string
+  readonly notarized: boolean
+}
+
 /** Ticket 026 (US-137~139): version identity from a verifiable source, plus the data root. */
 export interface ReadoutDiagnostics {
+  /** The shell's own version (`app.getVersion()`): Info.plist in a package, package.json in dev. */
+  readonly appVersion: string | null
+  /** The packaged build stamp, or null when no `sage-build.json` exists. */
+  readonly build: ReadoutBuildStamp | null
   readonly harnessVersion: string | null
   readonly protocolVersion: string | null
   readonly profileGeneration: string | null

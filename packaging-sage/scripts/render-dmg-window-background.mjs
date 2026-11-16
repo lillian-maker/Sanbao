@@ -20,8 +20,9 @@ import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { DMG_WINDOW_BACKGROUND_SOURCE, DMG_WINDOW_LAYOUT } from './dmg-window-layout.mjs'
 
-/** Taller than the window: a Finder with fewer bars shows more of the picture, never a bare strip. */
-const PICTURE_HEIGHT = 480
+/** Taller than the window: a Finder with fewer bars shows more of the picture, never a bare strip.
+ *  v3 grew the window to 580 pt for the guide icon row, so the picture grew with it. */
+const PICTURE_HEIGHT = 620
 export const DMG_WINDOW_BACKGROUND_FILL = '#607796'
 const FILL = DMG_WINDOW_BACKGROUND_FILL
 const INK = '#ffffff'

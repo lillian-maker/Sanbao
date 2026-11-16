@@ -61,7 +61,7 @@ function assemble(): ReturnType<typeof createUnavailableFirstService> {
           bases: [BASE],
           repoWiki: { projects: [{ workspaceId: 'w1', title: '链式项目', status: 'ungenerated' as const, pageCount: 0, cardCount: 0 }] },
         },
-        diagnostics: { harnessVersion: null, protocolVersion: null, profileGeneration: null, manifestSha256Short: null, manifestVerified: false, dataRoot: '', lastError: null },
+        diagnostics: { appVersion: null, build: null, harnessVersion: null, protocolVersion: null, profileGeneration: null, manifestSha256Short: null, manifestVerified: false, dataRoot: '', lastError: null },
       }),
       workspaceList: async () => ({
         source: 'workspace-follow', state: 'read', reason: null,
@@ -175,7 +175,7 @@ describe('GET /.sage/state reaches the knowledge page DOM (T12 read chain)', () 
           visibility: { organizationRef: null, organizationNote: 'policy-unreadable', responsiblePartyRoleRef: null, matterNote: 'projection-absent' },
           plugins: { state: 'unavailable', code: 'inventory-not-read', components: [], observation: { loaderPhase: null, runtimeGeneration: null, bootIdShort: null } },
           knowledge: { state: 'read', bases: [], repoWiki: { projects: [] } },
-          diagnostics: { harnessVersion: null, protocolVersion: null, profileGeneration: null, manifestSha256Short: null, manifestVerified: false, dataRoot: '', lastError: null },
+          diagnostics: { appVersion: null, build: null, harnessVersion: null, protocolVersion: null, profileGeneration: null, manifestSha256Short: null, manifestVerified: false, dataRoot: '', lastError: null },
         }),
       },
     ))

@@ -29,34 +29,55 @@ const here = dirname(fileURLToPath(import.meta.url))
 
 export const DMG_WINDOW_BACKGROUND_DIRECTORY = '.background'
 export const DMG_WINDOW_STORE_FILE = '.DS_Store'
+export const DMG_WINDOW_GUIDE_FILE = '打开 Sage 前请阅读.txt'
 
 /** The one home of the layout numbers. `render-dmg-window-background.mjs` draws the picture from
  *  these, so the arrow always sits between the two icons.
  *
- *  The window is 440 pt tall. With every optional Finder bar showing (fact 6) about 316 pt of
- *  content is left, and the lowest thing on screen — the icon labels — ends near y = 290. */
-export const DMG_WINDOW_LAYOUT = Object.freeze({
+ *  v3 (B5 Gatekeeper 指引): the window grew to 580 pt so the first-open guide file gets its own
+ *  icon row under the drag pair. The v2 constants stay frozen — images already built carry them,
+ *  and the verifier must still recompute their bytes. */
+export const DMG_WINDOW_LAYOUT_V2 = Object.freeze({
   background: 'background.png',
+  picture: 'background-v2.png',
   window: Object.freeze({ x: 240, y: 160, width: 640, height: 440 }),
   iconSize: 128,
   textSize: 13,
   icons: Object.freeze({ 'Sage.app': Object.freeze([176, 196]), Applications: Object.freeze([464, 196]) }),
 })
+export const DMG_WINDOW_LAYOUT = Object.freeze({
+  background: 'background.png',
+  picture: 'background.png',
+  window: Object.freeze({ x: 240, y: 160, width: 640, height: 580 }),
+  iconSize: 128,
+  textSize: 13,
+  icons: Object.freeze({
+    'Sage.app': Object.freeze([176, 196]),
+    Applications: Object.freeze([464, 196]),
+    [DMG_WINDOW_GUIDE_FILE]: Object.freeze([320, 360]),
+  }),
+})
 
-/** The volume root, sorted. `legacy` is the shape every DMG had before the window layout
- *  (ADR-0492); verifiers still accept it so an already-built image can be re-checked. */
-export const DMG_VOLUME_ROOT_ENTRIES = Object.freeze(['.DS_Store', '.background', 'Applications', 'Sage.app'])
+/** The volume root, sorted. `v2` is the ADR-0492 shape; `legacy` is the two-entry root every DMG
+ *  had before the window layout. Verifiers accept all three so an already-built image can still
+ *  be re-checked; new images are always `window-layout` (v3). */
+export const DMG_VOLUME_ROOT_ENTRIES = Object.freeze(['.DS_Store', '.background', 'Applications', 'Sage.app', DMG_WINDOW_GUIDE_FILE])
+export const DMG_VOLUME_ROOT_ENTRIES_V2 = Object.freeze(['.DS_Store', '.background', 'Applications', 'Sage.app'])
 export const LEGACY_DMG_VOLUME_ROOT_ENTRIES = Object.freeze(['Applications', 'Sage.app'])
 
 export function classifyDmgVolumeRoot(entries) {
   const listing = JSON.stringify([...entries].sort())
   if (listing === JSON.stringify(DMG_VOLUME_ROOT_ENTRIES)) return 'window-layout'
+  if (listing === JSON.stringify(DMG_VOLUME_ROOT_ENTRIES_V2)) return 'window-layout-v2'
   if (listing === JSON.stringify(LEGACY_DMG_VOLUME_ROOT_ENTRIES)) return 'legacy'
   throw new Error(`DMG volume root must contain exactly ${DMG_VOLUME_ROOT_ENTRIES.join(', ')}; observed ${[...entries].sort().join(', ')}`)
 }
 
 export const DMG_WINDOW_BACKGROUND_FILE = DMG_WINDOW_LAYOUT.background
-export const DMG_WINDOW_BACKGROUND_SOURCE = resolve(here, '..', 'dmg-window', DMG_WINDOW_BACKGROUND_FILE)
+export const DMG_WINDOW_BACKGROUND_SOURCE = resolve(here, '..', 'dmg-window', DMG_WINDOW_LAYOUT.picture)
+/** v2 images embed the 440 pt picture; it stays committed so their .background still verifies. */
+export const DMG_WINDOW_BACKGROUND_SOURCE_V2 = resolve(here, '..', 'dmg-window', DMG_WINDOW_LAYOUT_V2.picture)
+export const DMG_WINDOW_GUIDE_SOURCE = resolve(here, '..', 'dmg-window', DMG_WINDOW_GUIDE_FILE)
 
 // ---- binary property list (the subset Python's plistlib writes for a flat dict) ---------------
 
@@ -295,32 +316,39 @@ export function buildDmgWindowStore({ volumeName, layout = DMG_WINDOW_LAYOUT }) 
 
 export const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex')
 
-/** Put the two layout entries into a DMG payload directory, before the image is created. Modes
- *  are set explicitly so the volume inventory does not depend on the caller's umask. */
-export function writeDmgWindowLayout({ payload, volumeName }) {
+/** Put the layout entries into a DMG payload directory, before the image is created. Modes
+ *  are set explicitly so the volume inventory does not depend on the caller's umask. `guide:
+ *  false` reproduces the v2 payload for tests; production always ships the guide (v3). */
+export function writeDmgWindowLayout({ payload, volumeName, layout = DMG_WINDOW_LAYOUT, guide = true }) {
   const directory = join(payload, DMG_WINDOW_BACKGROUND_DIRECTORY)
   const picture = join(directory, DMG_WINDOW_BACKGROUND_FILE)
   const store = join(payload, DMG_WINDOW_STORE_FILE)
   mkdirSync(directory)
   chmodSync(directory, 0o755)
-  writeFileSync(picture, readFileSync(DMG_WINDOW_BACKGROUND_SOURCE), { flag: 'wx' })
+  writeFileSync(picture, readFileSync(resolve(here, '..', 'dmg-window', layout.picture)), { flag: 'wx' })
   chmodSync(picture, 0o644)
-  writeFileSync(store, buildDmgWindowStore({ volumeName }), { flag: 'wx' })
+  writeFileSync(store, buildDmgWindowStore({ volumeName, layout }), { flag: 'wx' })
   chmodSync(store, 0o644)
+  if (guide) {
+    const guidePath = join(payload, DMG_WINDOW_GUIDE_FILE)
+    writeFileSync(guidePath, readFileSync(DMG_WINDOW_GUIDE_SOURCE), { flag: 'wx' })
+    chmodSync(guidePath, 0o644)
+  }
 }
 
 const octal = (mode) => (mode & 0o777).toString(8)
 
-/** Check the two layout entries under `root` (a mounted volume or a payload) and describe them
+/** Check the layout entries under `root` (a mounted volume or a payload) and describe them
  *  for the volume inventory. The check is exact: `.DS_Store` is the bytes this module computes
- *  for the volume name, and `.background` holds the committed picture and nothing else — so a
- *  hidden root entry can carry no byte the packaging definition did not put there. */
-export function inspectDmgWindowLayout(root, volumeName) {
+ *  for the volume name and layout, `.background` holds the committed picture for that layout
+ *  and nothing else, and — for v3 — the guide file is the committed bytes. A hidden root entry
+ *  can carry no byte the packaging definition did not put there. */
+export function inspectDmgWindowLayout(root, volumeName, { layout = DMG_WINDOW_LAYOUT, guide = true } = {}) {
   const storePath = join(root, DMG_WINDOW_STORE_FILE)
   const store = lstatSync(storePath)
   if (store.isSymbolicLink() || !store.isFile()) throw new Error('DMG .DS_Store must be a regular file')
   const storeBytes = readFileSync(storePath)
-  if (!storeBytes.equals(buildDmgWindowStore({ volumeName }))) {
+  if (!storeBytes.equals(buildDmgWindowStore({ volumeName, layout }))) {
     throw new Error('DMG .DS_Store is not the window layout computed for this volume name')
   }
   const directoryPath = join(root, DMG_WINDOW_BACKGROUND_DIRECTORY)
@@ -334,15 +362,27 @@ export function inspectDmgWindowLayout(root, volumeName) {
   const picture = lstatSync(picturePath)
   if (picture.isSymbolicLink() || !picture.isFile()) throw new Error('DMG background picture must be a regular file')
   const pictureBytes = readFileSync(picturePath)
-  if (!pictureBytes.equals(readFileSync(DMG_WINDOW_BACKGROUND_SOURCE))) {
+  const committedPicture = readFileSync(resolve(here, '..', 'dmg-window', layout.picture))
+  if (!pictureBytes.equals(committedPicture)) {
     throw new Error('DMG background picture differs from the committed packaging-sage/dmg-window picture')
   }
   // Same row shape as the tree digests used for Sage.app, so one digest rule covers the volume.
   const tree = [{ path: DMG_WINDOW_BACKGROUND_FILE, type: 'file', mode: octal(picture.mode), bytes: pictureBytes.length, sha256: sha256(pictureBytes) }]
-  return [
+  const entries = [
     { path: DMG_WINDOW_STORE_FILE, type: 'file', mode: octal(store.mode), bytes: storeBytes.length, sha256: sha256(storeBytes) },
     { path: DMG_WINDOW_BACKGROUND_DIRECTORY, type: 'directory', mode: octal(directory.mode), treeSha256: sha256(Buffer.from(JSON.stringify(tree))) },
   ]
+  if (guide) {
+    const guidePath = join(root, DMG_WINDOW_GUIDE_FILE)
+    const guideStat = lstatSync(guidePath)
+    if (guideStat.isSymbolicLink() || !guideStat.isFile()) throw new Error('DMG guide file must be a regular file')
+    const guideBytes = readFileSync(guidePath)
+    if (!guideBytes.equals(readFileSync(DMG_WINDOW_GUIDE_SOURCE))) {
+      throw new Error('DMG guide file differs from the committed packaging-sage/dmg-window guide')
+    }
+    entries.push({ path: DMG_WINDOW_GUIDE_FILE, type: 'file', mode: octal(guideStat.mode), bytes: guideBytes.length, sha256: sha256(guideBytes) })
+  }
+  return entries
 }
 
 if (process.argv[1] !== undefined && fileURLToPath(import.meta.url) === resolve(process.argv[1])) {

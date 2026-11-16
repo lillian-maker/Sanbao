@@ -106,7 +106,7 @@ describe('desktop service response classification', () => {
             bases: [{ baseId: 'kb-1', name: '工程手册', scope: 'workspace', workspaceRefs: ['w1'], documentCount: 2, updatedAt: '2026-10-21T00:00:00.000Z', path: '/sage/knowledge/bases/kb-1' }],
             repoWiki: { projects: [] },
           },
-          diagnostics: { harnessVersion: null, protocolVersion: null, profileGeneration: null, manifestSha256Short: null, manifestVerified: false, dataRoot: '', lastError: null },
+          diagnostics: { appVersion: null, build: null, harnessVersion: null, protocolVersion: null, profileGeneration: null, manifestSha256Short: null, manifestVerified: false, dataRoot: '', lastError: null },
         }),
         workspaceList: async () => ({
           source: 'workspace-follow', state: 'read', reason: null,
@@ -138,7 +138,7 @@ describe('desktop service response classification', () => {
             bases: [{ baseId: 'kb-1', name: '工程手册', scope: 'workspace', workspaceRefs: ['w1'], documentCount: -1, updatedAt: '2026-10-21T00:00:00.000Z' }],
             repoWiki: { projects: [] },
           },
-          diagnostics: { harnessVersion: null, protocolVersion: null, profileGeneration: null, manifestSha256Short: null, manifestVerified: false, dataRoot: '', lastError: null },
+          diagnostics: { appVersion: null, build: null, harnessVersion: null, protocolVersion: null, profileGeneration: null, manifestSha256Short: null, manifestVerified: false, dataRoot: '', lastError: null },
         }),
       },
     )

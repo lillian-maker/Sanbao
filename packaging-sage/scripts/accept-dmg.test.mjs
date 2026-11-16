@@ -146,8 +146,9 @@ test('validates the exact DMG receipt including signing and volume closure', () 
   assert.throws(() => assertDmgReceipt({ ...receipt, signing: { ...receipt.signing, certificateSha1: 'bad' } }, config, artifact), /SHA-1/u)
   assert.throws(() => assertDmgReceipt({ ...receipt, volume: { ...receipt.volume, readOnly: false } }, config, artifact), /read-only/u)
 
-  // ADR-0492: a v2 receipt carries the window layout as the first two volume entries. The v1
-  // receipt above stays valid — it is the shape of every image built before the layout.
+  // ADR-0492 + B5: a v3 receipt carries the window layout plus the Gatekeeper guide file as the
+  // third volume entry. The v1/v2 receipts stay valid — they are the shapes of images already
+  // built before the guide existed.
   const layoutEntries = [
     { path: '.DS_Store', type: 'file', mode: '644', bytes: 16388, sha256: 'e'.repeat(64) },
     { path: '.background', type: 'directory', mode: '755', treeSha256: 'f'.repeat(64) },
@@ -156,12 +157,20 @@ test('validates the exact DMG receipt including signing and volume closure', () 
   const volumeOf = (list) => ({ ...receipt.volume, entries: list, treeSha256: createHash('sha256').update(JSON.stringify(list)).digest('hex') })
   const layoutReceipt = { ...receipt, schemaVersion: 'sage.dmg-receipt.v2', volume: volumeOf(layoutEntries) }
   assert.equal(assertDmgReceipt(layoutReceipt, config, artifact), layoutReceipt)
+  const guideEntry = { path: '打开 Sage 前请阅读.txt', type: 'file', mode: '644', bytes: 815, sha256: '1'.repeat(64) }
+  const guideEntries = [...layoutEntries.slice(0, 2), guideEntry, ...layoutEntries.slice(2)]
+  const guideReceipt = { ...receipt, schemaVersion: 'sage.dmg-receipt.v3', volume: volumeOf(guideEntries) }
+  assert.equal(assertDmgReceipt(guideReceipt, config, artifact), guideReceipt)
   // The version and the volume shape must agree in both directions.
   assert.throws(() => assertDmgReceipt({ ...layoutReceipt, schemaVersion: 'sage.dmg-receipt.v1' }, config, artifact), /entry count/u)
   assert.throws(() => assertDmgReceipt({ ...receipt, schemaVersion: 'sage.dmg-receipt.v2' }, config, artifact), /entry count/u)
-  assert.throws(() => assertDmgReceipt({ ...receipt, schemaVersion: 'sage.dmg-receipt.v3' }, config, artifact), /schemaVersion/u)
+  assert.throws(() => assertDmgReceipt({ ...layoutReceipt, schemaVersion: 'sage.dmg-receipt.v3' }, config, artifact), /entry count/u)
+  assert.throws(() => assertDmgReceipt({ ...receipt, schemaVersion: 'sage.dmg-receipt.v3' }, config, artifact), /entry count/u)
+  assert.throws(() => assertDmgReceipt({ ...receipt, schemaVersion: 'sage.dmg-receipt.v4' }, config, artifact), /schemaVersion/u)
   const renamed = [{ ...layoutEntries[0], path: '.DS_Store2' }, ...layoutEntries.slice(1)]
   assert.throws(() => assertDmgReceipt({ ...layoutReceipt, volume: volumeOf(renamed) }, config, artifact))
+  const renamedGuide = [{ ...guideEntries[0] }, { ...guideEntries[1] }, { ...guideEntry, path: '请先阅读.txt' }, ...guideEntries.slice(3)]
+  assert.throws(() => assertDmgReceipt({ ...guideReceipt, volume: volumeOf(renamedGuide) }, config, artifact))
 })
 
 test('filters exact process-group members without claiming unrelated processes', () => {

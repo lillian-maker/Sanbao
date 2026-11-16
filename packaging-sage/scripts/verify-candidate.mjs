@@ -33,7 +33,7 @@ import { createServer } from 'node:net'
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
-import { classifyDmgVolumeRoot, inspectDmgWindowLayout } from './dmg-window-layout.mjs'
+import { classifyDmgVolumeRoot, inspectDmgWindowLayout, DMG_WINDOW_LAYOUT_V2 } from './dmg-window-layout.mjs'
 import { assertRegularFile, loadConfig, packagingRoot, sha256File } from './lib.mjs'
 
 const repoRoot = realpathSync(join(packagingRoot, '..'))
@@ -235,10 +235,14 @@ function installCandidate(dmg) {
   mkdirSync(mountpoint, { recursive: true, mode: 0o700 })
   execFileSync('/usr/bin/hdiutil', ['attach', dmg.path, '-readonly', '-nobrowse', '-noautoopen', '-mountpoint', mountpoint], { stdio: 'ignore' })
   try {
-    // Either the window-layout root (ADR-0492) or the two-entry root of an image built before it;
-    // anything else throws. With a layout, its bytes must be the ones packaging computes.
-    if (classifyDmgVolumeRoot(readdirSync(mountpoint)) === 'window-layout') {
+    // The v3 window layout (ADR-0492 + B5 guide), the v2 layout of an image built before the
+    // guide, or the two-entry root of an image built before the layout; anything else throws.
+    // With a layout, its bytes must be the ones packaging computes.
+    const volumeShape = classifyDmgVolumeRoot(readdirSync(mountpoint))
+    if (volumeShape === 'window-layout') {
       inspectDmgWindowLayout(mountpoint, loadConfig().dmg.volumeName)
+    } else if (volumeShape === 'window-layout-v2') {
+      inspectDmgWindowLayout(mountpoint, loadConfig().dmg.volumeName, { layout: DMG_WINDOW_LAYOUT_V2, guide: false })
     }
     assert.equal(readlinkSync(join(mountpoint, 'Applications')), '/Applications', 'Applications entry target')
     const installed = join(dmg.evidence, 'installed', 'Sage.app')

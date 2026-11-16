@@ -4,8 +4,12 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
   DMG_VOLUME_ROOT_ENTRIES,
+  DMG_VOLUME_ROOT_ENTRIES_V2,
   DMG_WINDOW_BACKGROUND_SOURCE,
+  DMG_WINDOW_BACKGROUND_SOURCE_V2,
+  DMG_WINDOW_GUIDE_FILE,
   DMG_WINDOW_LAYOUT,
+  DMG_WINDOW_LAYOUT_V2,
   buildDmgWindowStore,
   classifyDmgVolumeRoot,
   encodeBackgroundAlias,
@@ -26,8 +30,11 @@ import { DMG_WINDOW_BACKGROUND_FILL, backgroundSvg } from '../scripts/render-dmg
  * to accept" is no longer what ships: re-run the Finder check before updating it.
  */
 const GOLDEN_VOLUME = 'Sage 0.1.7 Internal'
-const GOLDEN_STORE_SHA256 = 'b74fff9eb32ea91d2855aeef748407eb8e336d0ee710ecf20e67ea74c2c5299f'
-const GOLDEN_PICTURE_SHA256 = '1a7d59a3cb4ccddcb7a5079bf0fe77d6dbda3dad5f2edcd36ff8629e59d64506'
+const GOLDEN_STORE_SHA256 = '5e86d274b044e022e1efa48b6c3025b600a3090cf926b42638ad92c310647986'
+const GOLDEN_PICTURE_SHA256 = '950b4ec105c83cb76d818654ce0b567c87795298e602a746638607c438e798b5'
+// v2 (ADR-0492, pre-guide) stays pinned so already-built images still verify byte-exact.
+const GOLDEN_STORE_V2_SHA256 = 'b74fff9eb32ea91d2855aeef748407eb8e336d0ee710ecf20e67ea74c2c5299f'
+const GOLDEN_PICTURE_V2_SHA256 = '1a7d59a3cb4ccddcb7a5079bf0fe77d6dbda3dad5f2edcd36ff8629e59d64506'
 
 const packagingRoot = fileURLToPath(new URL('../', import.meta.url))
 const stagingRoot = join(packagingRoot, 'staging')
@@ -58,6 +65,12 @@ try {
   assert.throws(() => encodeBackgroundAlias('V'.repeat(28)), /does not fit/u)
   assert.throws(() => encodeBackgroundAlias('Sage: Internal'), /free of/u)
   assert.throws(() => buildDmgWindowStore({ volumeName: '' }), /non-empty/u)
+
+  // The v2 layout (pre-guide) reproduces its own golden bytes — the verifier still accepts
+  // images built before the guide file existed.
+  const storeV2 = buildDmgWindowStore({ volumeName: GOLDEN_VOLUME, layout: DMG_WINDOW_LAYOUT_V2 })
+  assert.equal(sha256(storeV2), GOLDEN_STORE_V2_SHA256, 'v2 window layout store bytes changed')
+  assert.equal(readFileSync(DMG_WINDOW_BACKGROUND_SOURCE_V2) && sha256(readFileSync(DMG_WINDOW_BACKGROUND_SOURCE_V2)), GOLDEN_PICTURE_V2_SHA256, 'v2 background picture bytes changed')
 
   // The plist encoder writes keys in sorted order and shares equal scalars, like the reference.
   const plist = encodeBinaryPlist({ b: { kind: 'bool', value: false }, a: { kind: 'bool', value: false } })
@@ -103,17 +116,27 @@ try {
   const payload = join(temporaryRoot, 'payload')
   mkdirSync(payload)
   writeDmgWindowLayout({ payload, volumeName: GOLDEN_VOLUME })
-  assert.deepEqual(readdirSync(payload).sort(), ['.DS_Store', '.background'])
+  assert.deepEqual(readdirSync(payload).sort(), ['.DS_Store', '.background', DMG_WINDOW_GUIDE_FILE])
   const entries = inspectDmgWindowLayout(payload, GOLDEN_VOLUME)
-  assert.deepEqual(entries.map((entry) => [entry.path, entry.type, entry.mode]), [['.DS_Store', 'file', '644'], ['.background', 'directory', '755']])
+  assert.deepEqual(entries.map((entry) => [entry.path, entry.type, entry.mode]), [['.DS_Store', 'file', '644'], ['.background', 'directory', '755'], [DMG_WINDOW_GUIDE_FILE, 'file', '644']])
   assert.equal(entries[0].sha256, GOLDEN_STORE_SHA256)
+  // The v2 inspection path reproduces the pre-guide shape for already-built images.
+  const payloadV2 = join(temporaryRoot, 'payload-v2')
+  mkdirSync(payloadV2)
+  writeDmgWindowLayout({ payload: payloadV2, volumeName: GOLDEN_VOLUME, layout: DMG_WINDOW_LAYOUT_V2, guide: false })
+  assert.deepEqual(readdirSync(payloadV2).sort(), ['.DS_Store', '.background'])
+  const entriesV2 = inspectDmgWindowLayout(payloadV2, GOLDEN_VOLUME, { layout: DMG_WINDOW_LAYOUT_V2, guide: false })
+  assert.deepEqual(entriesV2.map((entry) => entry.path), ['.DS_Store', '.background'])
+  assert.equal(entriesV2[0].sha256, GOLDEN_STORE_V2_SHA256)
   assert.throws(() => writeDmgWindowLayout({ payload, volumeName: GOLDEN_VOLUME }), /EEXIST/u, 'never overwrites an existing layout')
   assert.throws(() => inspectDmgWindowLayout(payload, 'Sage 0.1.6 Internal'), /computed for this volume name/u)
   writeFileSync(join(payload, '.background', 'second.png'), 'x')
   assert.throws(() => inspectDmgWindowLayout(payload, GOLDEN_VOLUME), /must contain exactly/u)
 
-  // Root classification: the layout root, the pre-layout root, and nothing else.
+  // Root classification: the v3 layout root, the v2 pre-guide root, the pre-layout root,
+  // and nothing else.
   assert.equal(classifyDmgVolumeRoot([...DMG_VOLUME_ROOT_ENTRIES].reverse()), 'window-layout')
+  assert.equal(classifyDmgVolumeRoot([...DMG_VOLUME_ROOT_ENTRIES_V2].reverse()), 'window-layout-v2')
   assert.equal(classifyDmgVolumeRoot(['Sage.app', 'Applications']), 'legacy')
   assert.throws(() => classifyDmgVolumeRoot(['.DS_Store', 'Applications', 'Sage.app']), /must contain exactly/u)
   assert.throws(() => classifyDmgVolumeRoot([...DMG_VOLUME_ROOT_ENTRIES, '.fseventsd']), /must contain exactly/u)

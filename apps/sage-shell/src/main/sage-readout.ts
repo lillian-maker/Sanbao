@@ -13,9 +13,10 @@
  *   snapshot — relayed from the pinned host, which was accepted only after its manifest matched
  *   the pin — and never a value the renderer supplied.
  */
-import type { ReadoutDiagnostics, ReadoutPlugins, ReadoutVisibility } from '../appservice/contracts.js'
+import type { ReadoutBuildStamp, ReadoutDiagnostics, ReadoutPlugins, ReadoutVisibility } from '../appservice/contracts.js'
 import type { RuntimeInventoryResult } from './runtime-inventory-provider.js'
 import { isInventoryObservationCurrent } from './runtime-inventory-currency.js'
+import { readArtifactBuildStamp } from './build-stamp.js'
 
 const SHORT_DIGEST_LENGTH = 12
 
@@ -82,6 +83,11 @@ export function classifyPlugins(inventory: RuntimeInventoryResult | undefined, o
 }
 
 export interface DiagnosticsInput {
+  /** The shell's own version; a fact about this binary, independent of host state. */
+  readonly appVersion: string
+  /** The packaged `sage-build.json` stamp. Omitted reads the real stamp (memoized); an explicit
+   *  `null` declares "no posture claim" — the diagnostics bundle uses that. */
+  readonly build?: ReadoutBuildStamp | null
   readonly snapshot: {
     readonly kind: 'active' | 'unavailable'
     readonly harnessVersion?: string
@@ -104,6 +110,8 @@ export function classifyDiagnostics(input: DiagnosticsInput): ReadoutDiagnostics
     ? { code: input.lastCommand.code, correlation: input.lastCommand.correlation }
     : null
   return {
+    appVersion: input.appVersion,
+    build: input.build === undefined ? readArtifactBuildStamp(process.resourcesPath) : input.build,
     harnessVersion: active ? (input.snapshot.harnessVersion ?? null) : null,
     protocolVersion: active ? (input.snapshot.hostProtocolVersion ?? null) : null,
     profileGeneration: active ? (input.snapshot.activeGeneration ?? null) : null,

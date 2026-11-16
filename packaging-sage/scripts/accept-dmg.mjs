@@ -19,7 +19,7 @@ import { createServer } from 'node:net'
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
-import { DMG_VOLUME_ROOT_ENTRIES, LEGACY_DMG_VOLUME_ROOT_ENTRIES, inspectDmgWindowLayout } from './dmg-window-layout.mjs'
+import { DMG_VOLUME_ROOT_ENTRIES, DMG_VOLUME_ROOT_ENTRIES_V2, DMG_WINDOW_GUIDE_FILE, DMG_WINDOW_LAYOUT_V2, LEGACY_DMG_VOLUME_ROOT_ENTRIES, inspectDmgWindowLayout } from './dmg-window-layout.mjs'
 import {
   assertRegularFile,
   loadConfig,
@@ -138,11 +138,12 @@ export function assertDmgReceipt(value, config, artifact) {
     'schemaVersion', 'phase', 'product', 'bundleId', 'version', 'build',
     'architecture', 'distribution', 'artifact', 'app', 'signing', 'volume',
   ]), 'DMG receipt keys')
-  // v2 (ADR-0492) carries the Finder window layout as two more volume entries. v1 is the
-  // two-entry volume every image had before it; it stays acceptable so an already-built image
-  // can still be accepted without a rebuild.
-  const windowLayout = value.schemaVersion === 'sage.dmg-receipt.v2'
-  assert.ok(windowLayout || value.schemaVersion === 'sage.dmg-receipt.v1', 'DMG receipt schemaVersion')
+  // v3 (B5) adds the first-open guide file; v2 (ADR-0492) carries the Finder window layout;
+  // v1 is the two-entry volume every image had before it. Older shapes stay acceptable so an
+  // already-built image can still be accepted without a rebuild.
+  const layoutShape = value.schemaVersion === 'sage.dmg-receipt.v3' ? 'guide'
+    : value.schemaVersion === 'sage.dmg-receipt.v2' ? 'layout' : null
+  assert.ok(layoutShape !== null || value.schemaVersion === 'sage.dmg-receipt.v1', 'DMG receipt schemaVersion')
   assert.equal(value.phase, 'dmg', 'DMG receipt phase')
   assert.equal(value.product, config.productName, 'DMG receipt product')
   assert.equal(value.bundleId, config.bundleId, 'DMG receipt bundleId')
@@ -175,9 +176,9 @@ export function assertDmgReceipt(value, config, artifact) {
   assert.equal(value.volume.name, config.dmg.volumeName, 'DMG receipt volume name')
   assert.equal(value.volume.readOnly, true, 'DMG receipt volume must be read-only')
   assert.ok(Array.isArray(value.volume.entries), 'DMG receipt volume entries')
-  assert.equal(value.volume.entries.length, windowLayout ? 4 : 2, 'DMG receipt volume entry count')
-  if (windowLayout) {
-    const [store, background] = value.volume.entries
+  assert.equal(value.volume.entries.length, layoutShape === 'guide' ? 5 : layoutShape === 'layout' ? 4 : 2, 'DMG receipt volume entry count')
+  if (layoutShape !== null) {
+    const [store, background, guide] = value.volume.entries
     assert.ok(exactKeys(store, ['path', 'type', 'mode', 'bytes', 'sha256']), 'DMG receipt .DS_Store entry keys')
     assert.equal(store.path, '.DS_Store')
     assert.equal(store.type, 'file')
@@ -189,6 +190,14 @@ export function assertDmgReceipt(value, config, artifact) {
     assert.equal(background.type, 'directory')
     assert.match(background.mode, /^[0-7]{3}$/u)
     assert.match(background.treeSha256, /^[a-f0-9]{64}$/u)
+    if (layoutShape === 'guide') {
+      assert.ok(exactKeys(guide, ['path', 'type', 'mode', 'bytes', 'sha256']), 'DMG receipt guide entry keys')
+      assert.equal(guide.path, DMG_WINDOW_GUIDE_FILE)
+      assert.equal(guide.type, 'file')
+      assert.match(guide.mode, /^[0-7]{3}$/u)
+      assert.ok(Number.isSafeInteger(guide.bytes) && guide.bytes > 0, 'DMG receipt guide size')
+      assert.match(guide.sha256, /^[a-f0-9]{64}$/u)
+    }
   }
   const [applications, app] = value.volume.entries.slice(-2)
   assert.ok(exactKeys(applications, ['path', 'type', 'mode', 'target']), 'DMG receipt Applications entry keys')
@@ -652,8 +661,9 @@ async function accept(options, result) {
     assert.equal(disk.VolumeName, dmg.config.dmg.volumeName, 'mounted volume name')
     assert.equal(disk.Writable, false, 'mounted volume must be read-only')
     const rootEntries = readdirSync(mounted.mountpoint).sort()
-    const windowLayout = dmg.receipt.schemaVersion === 'sage.dmg-receipt.v2'
-    assert.deepEqual(rootEntries, [...(windowLayout ? DMG_VOLUME_ROOT_ENTRIES : LEGACY_DMG_VOLUME_ROOT_ENTRIES)], 'DMG root entries')
+    const receiptShape = dmg.receipt.schemaVersion === 'sage.dmg-receipt.v3' ? 'guide'
+      : dmg.receipt.schemaVersion === 'sage.dmg-receipt.v2' ? 'layout' : null
+    assert.deepEqual(rootEntries, [...(receiptShape === 'guide' ? DMG_VOLUME_ROOT_ENTRIES : receiptShape === 'layout' ? DMG_VOLUME_ROOT_ENTRIES_V2 : LEGACY_DMG_VOLUME_ROOT_ENTRIES)], 'DMG root entries')
     const applications = join(mounted.mountpoint, 'Applications')
     assert.ok(lstatSync(applications).isSymbolicLink(), 'DMG Applications entry must be a symlink')
     assert.equal(readlinkSync(applications), '/Applications', 'DMG Applications symlink target')
@@ -668,7 +678,11 @@ async function accept(options, result) {
     assert.equal(installedTreeSha256, dmg.receipt.app.treeSha256, 'installed app tree digest must match DMG receipt')
     result.artifact.sourceCommit = readInstalledSourceCommit(installedApp, options.expectSourceCommit)
     const actualVolumeEntries = [
-      ...(windowLayout ? inspectDmgWindowLayout(mounted.mountpoint, dmg.config.dmg.volumeName) : []),
+      ...(receiptShape === 'guide'
+        ? inspectDmgWindowLayout(mounted.mountpoint, dmg.config.dmg.volumeName)
+        : receiptShape === 'layout'
+          ? inspectDmgWindowLayout(mounted.mountpoint, dmg.config.dmg.volumeName, { layout: DMG_WINDOW_LAYOUT_V2, guide: false })
+          : []),
       {
         path: 'Applications',
         type: 'symlink',

@@ -43,10 +43,10 @@ function canonicalTreeDigest(root) {
 
 export function inspectVolumeRoot(mountpoint, volumeName) {
   const root = assertDirectory(mountpoint, 'DMG mountpoint')
-  // A freshly built image always carries the window layout (ADR-0492); the two-entry root is
-  // only tolerated when re-checking an image built before it, which is not this verifier's job.
+  // A freshly built image always carries the v3 window layout (ADR-0492 + B5 guide); older
+  // shapes are only re-checked by the acceptance side, which is not this verifier's job.
   if (classifyDmgVolumeRoot(readdirSync(root)) !== 'window-layout') {
-    throw new Error('DMG volume root is missing the window layout entries .DS_Store and .background')
+    throw new Error('DMG volume root is missing the v3 window layout entries')
   }
 
   const applicationsPath = join(root, 'Applications')
@@ -74,7 +74,7 @@ export function inspectVolumeRoot(mountpoint, volumeName) {
     },
   ]
   return {
-    schemaVersion: 'sage.dmg-volume-inventory.v2',
+    schemaVersion: 'sage.dmg-volume-inventory.v3',
     volumeName,
     readOnly: true,
     entries: volumeEntries,

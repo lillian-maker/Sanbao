@@ -18,6 +18,7 @@ import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import { DesktopSettingsView } from '../../src/product/app/desktop/settings-view.js'
+import type { DesktopReadoutDiagnostics } from '../../src/product/app/desktop/client-readout-parsers.js'
 import type { DevicePreferencesController } from '../../src/product/app/desktop/device-preferences.js'
 
 const originalActEnvironment = (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT
@@ -42,11 +43,16 @@ const inertController: DevicePreferencesController = {
   save: async () => ({ outcome: 'refused', read: unavailablePreferences }),
 }
 
-function mount() {
+function mount(diagnostics?: DesktopReadoutDiagnostics) {
   const container = document.createElement('div')
   document.body.append(container)
   const root = createRoot(container)
-  act(() => { root.render(createElement(DesktopSettingsView, { controller: inertController })) })
+  act(() => {
+    root.render(createElement(DesktopSettingsView, {
+      controller: inertController,
+      ...(diagnostics === undefined ? {} : { diagnostics }),
+    }))
+  })
   cleanups.push(() => { act(() => { root.unmount() }); container.remove() })
   return container
 }
@@ -80,6 +86,7 @@ const PANES: ReadonlyArray<{ label: string, heading: string, honest: string | nu
   { label: '记忆', heading: '记忆', honest: null },
   { label: '扩展管理', heading: '扩展管理', honest: '此处只登记设置入口' },
   { label: '安全', heading: '安全', honest: null },
+  { label: '关于 Sage', heading: '关于 Sage', honest: '保存在这台电脑上' },
   { label: '帮助与诊断', heading: '帮助与诊断', honest: null },
   { label: '成员与部门', heading: '成员与部门', honest: '本机没有组织域数据' },
   { label: '企业额度', heading: '额度', honest: '本机没有组织域数据' },
@@ -124,13 +131,42 @@ describe('every settings entry opens its own pane (QDR.P06.settings.*.entry)', (
     expect(exportButton!.compareDocumentPosition(fold!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
-  // ADR-0474 deleted the seven Figma-absent panes; S069/S070 added 通知/记忆 — 13 PANES remain
-  // and every entry renders inside a nav-group list, so button count equals PANES count exactly.
-  it('lists exactly the thirteen entries the navigation declares', () => {
+  // B5: the About pane states the build stamp honestly — an internal self-signed image says so,
+  // and an unpackaged run says 开发构建 rather than guessing a posture.
+  it('states the packaged build stamp and the unnotarized signing posture on 关于 Sage', () => {
+    const diagnostics: DesktopReadoutDiagnostics = {
+      appVersion: '0.1.7',
+      build: { distribution: 'internal', trialBuild: true, signingMode: 'local-self-signed', notarized: false },
+      dataRoot: '/Users/someone/Library/Application Support/Sage',
+      harnessVersion: null, protocolVersion: null, profileGeneration: null,
+      manifestSha256Short: null, manifestVerified: false,
+    }
+    const region = openPane(mount(diagnostics), '关于 Sage')
+    expect(region.textContent).toContain('0.1.7')
+    expect(region.textContent).toContain('内测试用版')
+    expect(region.textContent).toContain('本机自签名，未公证')
+    expect(region.textContent).toContain('/Users/someone/Library/Application Support/Sage')
+    expect(region.textContent).toContain('无法验证开发者')
+  })
+
+  it('says 开发构建 when no packaged stamp exists', () => {
+    const region = openPane(mount({
+      appVersion: '0.1.7', build: null, dataRoot: '/sage-data',
+      harnessVersion: null, protocolVersion: null, profileGeneration: null,
+      manifestSha256Short: null, manifestVerified: false,
+    }), '关于 Sage')
+    expect(region.textContent).toContain('开发构建')
+    expect(region.textContent).not.toContain('本机自签名')
+  })
+
+  // ADR-0474 deleted the seven Figma-absent panes; S069/S070 added 通知/记忆 and B5 added
+  // 关于 Sage — 14 PANES remain and every entry renders inside a nav-group list, so button
+  // count equals PANES count exactly.
+  it('lists exactly the fourteen entries the navigation declares', () => {
     const container = mount()
     const nav = container.querySelector('[aria-label="设置导航"]') as HTMLElement
-    expect(nav.querySelectorAll('li button')).toHaveLength(13)
-    expect(nav.querySelectorAll('button')).toHaveLength(13)
+    expect(nav.querySelectorAll('li button')).toHaveLength(14)
+    expect(nav.querySelectorAll('button')).toHaveLength(14)
   })
 
   // The deletions are pinned by name: a pane that quietly came back would have no route behind it.

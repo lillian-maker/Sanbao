@@ -747,7 +747,7 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
     plugins: { state: 'unavailable', code: 'inventory-not-read', components: [], observation: { loaderPhase: null, runtimeGeneration: null, bootIdShort: null } },
     knowledge: { state: 'unavailable', reason: 'knowledge-store-unavailable' },
     collaboration: { state: 'unavailable', reason: 'collaboration-store-unavailable' },
-    diagnostics: { harnessVersion: null, protocolVersion: null, profileGeneration: null, manifestSha256Short: null, manifestVerified: false, dataRoot: '', lastError: null },
+    diagnostics: { appVersion: null, build: null, harnessVersion: null, protocolVersion: null, profileGeneration: null, manifestSha256Short: null, manifestVerified: false, dataRoot: '', lastError: null },
   }
   /**
    * Who is calling, for the four id-addressed edit-draft routes.

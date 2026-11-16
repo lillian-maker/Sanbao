@@ -360,7 +360,7 @@ type SettingsPane =
   | 'appearance' | 'profile' | 'shortcuts' | 'models' | 'memory' | 'notifications'
   | 'extensions'
   | 'security'
-  | 'diagnostics'
+  | 'diagnostics' | 'about'
   | 'enterprise-members' | 'enterprise-quota' | 'enterprise-policy' | 'enterprise-offboarding'
 
 export type { SettingsPane }
@@ -381,6 +381,7 @@ const PANES: readonly { readonly pane: SettingsPane, readonly label: string, rea
   { pane: 'models', label: '模型', group: '个人' },
   { pane: 'extensions', label: '扩展管理', group: '集成' },
   { pane: 'security', label: '安全', group: '编码' },
+  { pane: 'about', label: '关于 Sage', group: '其他' },
   { pane: 'diagnostics', label: '帮助与诊断', group: '其他' },
   { pane: 'enterprise-members', label: '成员与部门', group: '企业管理' },
   { pane: 'enterprise-quota', label: '企业额度', group: '企业管理' },
@@ -471,14 +472,16 @@ export function DesktopSettingsView({ controller, credential, modelRoutes, leave
                     ? <EnterprisePane id="policy" />
                     : pane === 'enterprise-offboarding'
                       ? <EnterprisePane id="offboarding" />
-                      : pane === 'diagnostics'
-                        ? <DiagnosticsPane {...(diagnostics === undefined ? {} : { diagnostics })} />
-                        : extraPage !== undefined
-                          ? <ObservedGroupsPane heading={extraPage.title} groups={extraPage.groups}
-                            {...(settings === undefined ? {} : { settings })}
-                            {...(onNavigatePage === undefined ? {} : { onNavigatePage })}
-                            note={extraPage.note} />
-                          : <section className="settings-pane" aria-label="未接通"><p>本页尚未接通。</p></section>}
+                      : pane === 'about'
+                        ? <AboutPane {...(diagnostics === undefined ? {} : { diagnostics })} />
+                        : pane === 'diagnostics'
+                          ? <DiagnosticsPane {...(diagnostics === undefined ? {} : { diagnostics })} />
+                          : extraPage !== undefined
+                            ? <ObservedGroupsPane heading={extraPage.title} groups={extraPage.groups}
+                              {...(settings === undefined ? {} : { settings })}
+                              {...(onNavigatePage === undefined ? {} : { onNavigatePage })}
+                              note={extraPage.note} />
+                            : <section className="settings-pane" aria-label="未接通"><p>本页尚未接通。</p></section>}
     </div>
   </div>
 }
@@ -502,5 +505,41 @@ function DiagnosticsPane({ diagnostics }: {
       </ul>
     </details>
     <RecentRefusalsSection />
+  </section>
+}
+
+/** B5: the product's own identity pane. Every row is a fact main can prove — the shell version,
+ *  the packaged build stamp (or an honest "开发构建" when no stamp exists), and the data root.
+ *  The signing lines say exactly what the artifact is: internal, self-signed, unnotarized. */
+function AboutPane({ diagnostics }: {
+  readonly diagnostics?: DesktopReadoutDiagnostics
+}): ReactNode {
+  const build = diagnostics?.build ?? null
+  const buildLabel = build === null
+    ? (diagnostics === undefined ? '未读到' : '开发构建')
+    : build.distribution === 'internal'
+      ? (build.trialBuild ? '内测试用版' : '内测版')
+      : build.distribution
+  const signingLabel = build === null
+    ? null
+    : build.notarized
+      ? '已公证'
+      : build.signingMode === 'local-self-signed'
+        ? '本机自签名，未公证'
+        : build.signingMode
+  return <section className="settings-pane" aria-label="关于 Sage">
+    <h1>关于 Sage</h1>
+    <p className="page-note">Sage 是面向跨境电商经营的桌面工作台。你的数据保存在这台电脑上。</p>
+    <ul className="workspace-list" aria-label="版本信息">
+      <li className="matter-row partition-row"><div className="partition-row-main"><strong>版本</strong><small>{diagnostics?.appVersion ?? '未读到'}</small></div></li>
+      <li className="matter-row partition-row"><div className="partition-row-main"><strong>构建</strong><small>{buildLabel}</small></div></li>
+      {signingLabel === null ? null : (
+        <li className="matter-row partition-row"><div className="partition-row-main"><strong>签名</strong><small>{signingLabel}</small></div></li>
+      )}
+      <li className="matter-row partition-row"><div className="partition-row-main"><strong>数据位置</strong><small>{diagnostics?.dataRoot || '未读到'}</small></div></li>
+    </ul>
+    {build !== null && !build.notarized ? (
+      <p className="page-note">这是内测构建：macOS 首次打开可能提示「无法验证开发者」。按 DMG 窗口里的说明操作即可。</p>
+    ) : null}
   </section>
 }

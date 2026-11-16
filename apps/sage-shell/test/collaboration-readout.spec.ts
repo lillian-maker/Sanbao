@@ -24,7 +24,7 @@ function assemble(collaboration: ReadoutCollaboration): ReturnType<typeof create
         plugins: { state: 'unavailable', code: 'inventory-not-read', components: [], observation: { loaderPhase: null, runtimeGeneration: null, bootIdShort: null } },
         knowledge: { state: 'unavailable', reason: 'knowledge-store-unavailable' },
         collaboration,
-        diagnostics: { harnessVersion: null, protocolVersion: null, profileGeneration: null, manifestSha256Short: null, manifestVerified: false, dataRoot: '', lastError: null },
+        diagnostics: { appVersion: null, build: null, harnessVersion: null, protocolVersion: null, profileGeneration: null, manifestSha256Short: null, manifestVerified: false, dataRoot: '', lastError: null },
       }),
     },
   ))

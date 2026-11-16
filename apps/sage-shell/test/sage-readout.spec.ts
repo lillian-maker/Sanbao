@@ -120,6 +120,8 @@ describe('plugins: installation evidence and one boot observation stay apart', (
 describe('diagnostics: version identity from the pin-checked snapshot', () => {
   it('reads the active snapshot, shortens digests, and carries the last command error', () => {
     const diagnostics = classifyDiagnostics({
+      appVersion: '0.1.7',
+      build: { distribution: 'internal', trialBuild: true, signingMode: 'local-self-signed', notarized: false },
       snapshot: {
         kind: 'active',
         harnessVersion: '0.2.1-rc.5',
@@ -133,6 +135,8 @@ describe('diagnostics: version identity from the pin-checked snapshot', () => {
       lastCommand: { code: 'policy-denied', correlation: 'c-9' },
     })
     expect(diagnostics).toEqual({
+      appVersion: '0.1.7',
+      build: { distribution: 'internal', trialBuild: true, signingMode: 'local-self-signed', notarized: false },
       harnessVersion: '0.2.1-rc.5',
       protocolVersion: '5',
       profileGeneration: 'sage-dev',
@@ -145,10 +149,14 @@ describe('diagnostics: version identity from the pin-checked snapshot', () => {
 
   it('claims no version identity when there is no accepted boot, and no error when none ran', () => {
     const diagnostics = classifyDiagnostics({
+      appVersion: '0.1.7',
+      build: null,
       snapshot: { kind: 'unavailable' },
       dataRoot: '/sage-data',
       lastCommand: { code: null, correlation: 'c-1' },
     })
+    expect(diagnostics.appVersion).toBe('0.1.7')
+    expect(diagnostics.build).toBeNull()
     expect(diagnostics.manifestVerified).toBe(false)
     expect(diagnostics.harnessVersion).toBeNull()
     expect(diagnostics.protocolVersion).toBeNull()

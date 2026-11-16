@@ -1478,7 +1478,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
                     runtimeGeneration: snapshot.runtimeGeneration,
                   }
                 : { kind: 'unavailable' },
-              dataRoot: paths.root,
+              dataRoot: paths.root, appVersion: app.getVersion(),
               lastCommand: context.lastCommand,
             }),
           }
