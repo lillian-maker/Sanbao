@@ -155,7 +155,7 @@ export const SAGE_DESKTOP_OVERHAUL_CSS: string = `
   background: var(--sage-surface);
   font-size: 13px;
 }
-.sage-desktop .knowledge-bases:not([data-layout="列表"]) {
+.sage-desktop .knowledge-bases {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
   gap: 12px;
@@ -305,30 +305,6 @@ export const SAGE_DESKTOP_OVERHAUL_CSS: string = `
 .sage-desktop .assistant-message th {
   background: var(--sage-raised);
   font-weight: 600;
-}
-.sage-desktop .knowledge-base-row {
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 16px 18px;
-  border: 1px solid var(--sage-border);
-  border-radius: var(--sage-radius);
-  background: var(--sage-surface);
-  box-shadow: var(--sage-shadow);
-}
-.sage-desktop .knowledge-base-row button.text-button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 32px;
-  padding: 4px 12px;
-  border: 1px solid var(--sage-border-tertiary);
-  border-radius: 6px;
-  background: var(--sage-raised);
-  font-size: 13px;
-  font-weight: 500;
-  align-self: flex-start;
 }
 .sage-desktop .sites-page ul {
   list-style: none;

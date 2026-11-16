@@ -231,20 +231,21 @@ body:has(#sage-trial-banner) .sage-desktop.product-window { padding-top: 0; }
 .sage-desktop .delivery-card-reason textarea { width: 100%; min-height: 48px; padding: 6px 8px; border: 1px solid var(--sage-border); border-radius: 6px; background: var(--sage-surface); color: var(--sage-ink); font: inherit; font-size: 12px; resize: vertical; box-sizing: border-box; }
 .sage-desktop .delivery-card-reason .text-button { justify-self: start; min-height: 28px; padding: 3px 10px; font-size: 12px; }
 
-/* R8: the knowledge row is the open control. Its own action buttons sit outside the open button
-   so neither click opens the detail; the open button carries the keyboard path. */
-.sage-desktop .knowledge-base-row { cursor: pointer; }
-.sage-desktop .knowledge-base-row:hover, .sage-desktop .knowledge-base-row:focus-within { border-color: var(--sage-border-tertiary); }
-.sage-desktop .knowledge-base-open { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }
-.sage-desktop .knowledge-base-open:focus-visible { outline: 2px solid var(--sage-focus); outline-offset: 2px; }
-.sage-desktop .knowledge-bases[data-layout="列表"] .knowledge-base-open { flex-direction: row; align-items: center; gap: 12px; width: auto; }
-.sage-desktop .knowledge-detail { display: flex; flex-direction: column; gap: 12px; }
-.sage-desktop .knowledge-detail-head { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
-.sage-desktop .knowledge-detail-head h2 { margin: 0; font-size: 16px; color: var(--sage-ink); overflow-wrap: anywhere; }
+/* K2: the knowledge entry toggle is the expand control; its own action area stays outside it. */
 .sage-desktop .knowledge-entries { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .sage-desktop .knowledge-entry { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; border: 1px solid var(--sage-border); border-radius: 10px; background: var(--sage-surface); }
+.sage-desktop .knowledge-entry-toggle { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }
+.sage-desktop .knowledge-entry-toggle:focus-visible { outline: 2px solid var(--sage-focus); outline-offset: 2px; }
 .sage-desktop .knowledge-entry-title { font-size: 14px; font-weight: 600; color: var(--sage-ink); overflow-wrap: anywhere; }
 .sage-desktop .knowledge-entry-summary { margin: 0; font-size: 13px; color: var(--sage-muted); overflow-wrap: anywhere; }
+.sage-desktop .knowledge-entry-full { margin: 0; font-size: 13px; line-height: 1.6; color: var(--sage-ink); white-space: pre-wrap; overflow-wrap: anywhere; }
+.sage-desktop .knowledge-entry-search { align-self: flex-start; min-width: 220px; max-width: 360px; padding: 6px 10px; border: 1px solid var(--sage-border-tertiary); border-radius: 6px; background: var(--sage-surface); color: var(--sage-ink); font-size: 13px; }
+.sage-desktop .knowledge-detail-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.sage-desktop .knowledge-wiki { display: flex; flex-direction: column; gap: 8px; }
+.sage-desktop .knowledge-wiki-title { margin: 0; font-size: 16px; font-weight: 600; color: var(--sage-ink); }
+.sage-desktop .knowledge-wiki-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
+.sage-desktop .knowledge-wiki-row { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 14px 16px; border: 1px solid var(--sage-border); border-radius: var(--sage-radius); background: var(--sage-surface); }
+.sage-desktop .knowledge-wiki-name { font-size: 14px; font-weight: 600; color: var(--sage-ink); overflow-wrap: anywhere; }
 
 /* R11: the automation run ledger. Rows reuse .matter-row and .usage-card; only the badge that
    carries the timer fact and the outcome word need their own rule. */

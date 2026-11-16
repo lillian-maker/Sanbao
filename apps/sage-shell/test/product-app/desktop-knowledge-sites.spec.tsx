@@ -81,10 +81,11 @@ describe('knowledge-centre and sites page shells (Loop-Q R9)', () => {
     expect(tabs?.querySelector('[role="tab"][aria-label="知识库"]')?.getAttribute('aria-selected')).toBe('true')
     expect(tabs?.querySelector('[role="tab"][aria-label="知识图谱"]')).not.toBeNull()
     expect(tabs?.querySelector('[role="tab"][aria-label="Repo Wiki"]')).toBeNull()
-    const toggle = page.querySelector('[aria-label="知识库工具"]')
-    expect(toggle?.textContent).toContain('卡片')
-    expect(toggle?.textContent).toContain('列表')
-    expect(toggle?.textContent).toContain('创建知识库')
+    const tools = page.querySelector('[aria-label="知识库工具"]')
+    expect(tools?.textContent).toContain('创建知识库')
+    // K1/K4: the 卡片/列表 layout toggle is gone — bases render as one matrix grid.
+    expect(tools?.textContent).not.toContain('卡片')
+    expect(tools?.textContent).not.toContain('列表')
     expect(page.textContent).toContain('还没有知识库')
     expect(page.querySelector('.state-panel[data-tone="empty"]')?.textContent).toContain('创建知识库')
     expect(page.textContent).not.toContain('知识库服务未接通')
@@ -114,7 +115,31 @@ describe('knowledge-centre and sites page shells (Loop-Q R9)', () => {
     expect(page.textContent).not.toContain('还没有知识库')
   })
 
-  it('ADR-0397 follow-up: filters knowledge bases by search query, workspace filter, and card/list layout toggle', async () => {
+  it('renders the Repo Wiki projection as a read-only section with real status and counts (K1)', async () => {
+    const container = await mount(async () => knowledgeSnapshot({
+      state: 'read',
+      bases: [],
+      repoWiki: { projects: [
+        { workspaceId: 'w1', title: '欧洲仓', status: 'generated', pageCount: 12, cardCount: 8 },
+        { workspaceId: 'w2', title: '美东仓', status: 'ungenerated', pageCount: 0, cardCount: 0 },
+      ] },
+    }))
+    await click(control(container, '知识中心'))
+    const page = section(container, '知识中心')
+    const wiki = page.querySelector('[aria-label="仓库 Wiki"]')
+    expect(wiki).not.toBeNull()
+    expect(wiki?.textContent).toContain('欧洲仓')
+    expect(wiki?.textContent).toContain('已生成')
+    expect(wiki?.textContent).toContain('12 页')
+    expect(wiki?.textContent).toContain('美东仓')
+    expect(wiki?.textContent).toContain('未生成')
+    // Read-only surface: no action buttons inside the wiki rows.
+    expect(wiki?.querySelectorAll('button')).toHaveLength(0)
+    // The empty bases StatePanel still renders beside the wiki section.
+    expect(page.textContent).toContain('还没有知识库')
+  })
+
+  it('ADR-0397 follow-up: filters knowledge bases by search query and workspace filter (K4: layout toggle removed)', async () => {
     const bases = [
       {
         baseId: 'kb-1',
@@ -148,13 +173,8 @@ describe('knowledge-centre and sites page shells (Loop-Q R9)', () => {
     await click(control(container, '知识中心'))
     const page = section(container, '知识中心')
     const list = page.querySelector('[aria-label="知识库列表"]') as HTMLElement
-    expect(list.getAttribute('data-layout')).toBe('卡片')
+    expect(list.getAttribute('data-layout')).toBeNull()
     expect(page.querySelectorAll('[data-knowledge-base-id]')).toHaveLength(3)
-
-    const tools = page.querySelector('[aria-label="知识库工具"]') as HTMLElement
-    const listBtn = [...tools.querySelectorAll('button')].find((b) => b.textContent === '列表') as HTMLElement
-    await click(listBtn)
-    expect(page.querySelector('[aria-label="知识库列表"]')?.getAttribute('data-layout')).toBe('列表')
 
     await click(control(page, '全部工作区'))
     const menu = page.querySelector('[aria-label="工作区筛选"]') as HTMLElement
@@ -478,7 +498,7 @@ describe('R8 knowledge base detail', () => {
     return section(container, '知识中心')
   }
 
-  it('opens from the whole row and renders the base name, entry titles, and each entry\'s own summary', async () => {
+  it('opens from the card detail action and renders the base name, entry titles, and each entry\'s own summary', async () => {
     const content = '部署脚本必须使用 0600 权限并通过原子 rename 落盘。'.repeat(6)
     const fetcher = detailFetch({
       state: 'read',
@@ -488,10 +508,10 @@ describe('R8 knowledge base detail', () => {
     vi.stubGlobal('fetch', fetcher)
     const page = await openPage()
 
-    await click(page.querySelector('[data-knowledge-base-id="kb-1"]') as HTMLElement)
+    await click(control(page, '查看 工程手册 详情'))
     expect(fetcher).toHaveBeenCalledWith('/.sage/knowledge/detail?baseId=kb-1', expect.anything())
-    expect(page.querySelector('[data-knowledge-detail-id="kb-1"]')).not.toBeNull()
-    expect(page.querySelector('.knowledge-detail-head h2')?.textContent).toBe('工程手册')
+    expect(page.querySelector('[aria-label="知识库详情 工程手册"]')).not.toBeNull()
+    expect(page.querySelector('.extension-detail-header h1')?.textContent).toBe('工程手册')
 
     const entries = page.querySelectorAll('[data-knowledge-entry-id]')
     expect(entries).toHaveLength(1)
@@ -499,19 +519,23 @@ describe('R8 knowledge base detail', () => {
     const summary = entries[0]?.querySelector('.knowledge-entry-summary')?.textContent ?? ''
     expect(summary.endsWith('…')).toBe(true)
     expect(summary.slice(0, -1)).toBe(content.slice(0, 120))
-    // The full body is not painted as the summary.
+    // The full body is not painted until the entry is expanded (K2).
     expect(entries[0]?.textContent).not.toContain(content)
+    expect(entries[0]?.querySelector('.knowledge-entry-full')).toBeNull()
 
-    await click(control(page, '返回知识库列表'))
-    expect(page.querySelector('[data-knowledge-detail-id]')).toBeNull()
+    await click(control(entries[0] as HTMLElement, '展开条目 部署约定'))
+    expect(entries[0]?.querySelector('.knowledge-entry-full')?.textContent).toBe(content)
+
+    await click(control(page, '返回知识库'))
+    expect(page.querySelector('.extension-detail')).toBeNull()
     expect(page.querySelectorAll('[data-knowledge-base-id]')).toHaveLength(1)
   })
 
   it('says 还没有资料 on a true empty read and offers no add action', async () => {
     vi.stubGlobal('fetch', detailFetch({ state: 'read', base: BASE, entries: [] }))
     const page = await openPage()
-    await click(control(page, '打开知识库 工程手册'))
-    expect(page.querySelector('[data-knowledge-detail-id="kb-1"]')).not.toBeNull()
+    await click(control(page, '查看 工程手册 详情'))
+    expect(page.querySelector('[aria-label="知识库详情 工程手册"]')).not.toBeNull()
     expect(page.textContent).toContain('还没有资料')
     expect(page.querySelectorAll('[data-knowledge-entry-id]')).toHaveLength(0)
     expect(page.querySelector('[aria-label="知识库条目"]')).toBeNull()
@@ -522,7 +546,7 @@ describe('R8 knowledge base detail', () => {
   it('keeps the named reason when the store cannot be read, and names a vanished base separately', async () => {
     vi.stubGlobal('fetch', detailFetch({ state: 'unavailable', reason: 'knowledge-store-unavailable' }))
     const page = await openPage()
-    await click(control(page, '打开知识库 工程手册'))
+    await click(control(page, '查看 工程手册 详情'))
     expect(page.textContent).toContain('知识库详情暂时读不出来——不据此断言没有资料。')
     expect(page.textContent).not.toContain('还没有资料')
   })
@@ -530,17 +554,18 @@ describe('R8 knowledge base detail', () => {
   it('names knowledge-base-not-found instead of an empty detail', async () => {
     vi.stubGlobal('fetch', detailFetch({ state: 'unavailable', reason: 'knowledge-base-not-found' }))
     const page = await openPage()
-    await click(control(page, '打开知识库 工程手册'))
+    await click(control(page, '查看 工程手册 详情'))
     expect(page.textContent).toContain('这个知识库已不存在——请返回列表刷新后重试。')
     expect(page.textContent).not.toContain('还没有资料')
   })
 
-  it('the row action buttons keep their own action and do not open the detail', async () => {
+  it('the card action buttons keep their own action and do not open the detail (K3: 沉淀卡片 opens the write dialog)', async () => {
     const fetcher = detailFetch({ state: 'read', base: BASE, entries: [] })
     vi.stubGlobal('fetch', fetcher)
     const page = await openPage()
     await click(control(page, '沉淀知识卡片 工程手册'))
-    expect(page.querySelector('[data-knowledge-detail-id]')).toBeNull()
+    expect(page.querySelector('.extension-detail')).toBeNull()
+    expect(page.querySelector('[role="dialog"][aria-label="沉淀知识卡片到 工程手册"]')).not.toBeNull()
     expect(fetcher.mock.calls.some(([input]) => String(input).startsWith('/.sage/knowledge/detail'))).toBe(false)
   })
 })

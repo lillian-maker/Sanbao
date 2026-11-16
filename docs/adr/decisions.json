@@ -18797,6 +18797,17 @@
             "详情字段只来自 presetSkillCatalog/SKILL_SOP_BRIEFS/BUILTIN_MCP_TOOL_SCHEMAS/readDesktopMcpServers/扩展商店读项",
             "本机声明项的移除入口只在详情与卡片动作行出现，不改变写路径"
           ]
+        },
+        {
+          "id": "D13",
+          "text": "知识中心列表/详情信息架构：知识库矩阵卡片 + repoWiki 只读分区 + ExtensionDetailShell 整页详情（条目搜索与全文展开）+ 沉淀卡片真实填写对话框；移除卡片/列表双布局。",
+          "constraints": [
+            "卡片与详情复用 ExtensionCard/ExtensionDetailShell，不新增平行卡片体系",
+            "repoWiki 分区只读，状态徽标与计数只用投影真实字段，无写路由不加动作",
+            "条目全文只渲染 content 真实字段，摘要仍是正文开头不生成文案",
+            "沉淀卡片正文必须由用户填写，禁止借用搜索框文字或硬编码兜底写入存储",
+            "知识图谱页签与 /.sage/knowledge/* 路由合同不变，data-reason 机制保留"
+          ]
         }
       ]
     },

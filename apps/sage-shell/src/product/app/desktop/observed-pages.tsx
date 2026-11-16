@@ -11,6 +11,7 @@ import { useRef, useState, type ReactNode } from 'react'
 
 import { Icon } from './icons.js'
 import { createDesktopKnowledgeBase, type DesktopReadoutKnowledge } from './client.js'
+import type { DesktopKnowledgeBase } from './client-readout-parsers.js'
 import { readDesktopKnowledgeBase, type DesktopAutomation, type DesktopDomain, type DesktopKnowledgeBaseDetail, type DesktopKnowledgeEntry, type DesktopScheduleCatalog } from './lifecycle-actions.js'
 import { AutomationRunsPanel } from './automation-runs-panel.js'
 import { explainRefusal } from './reason-copy.js'
@@ -19,6 +20,7 @@ import { DomainTicketsPanel } from './domain-tickets-panel.js'
 import { SchedulePanel } from './schedule-panel.js'
 import { buildCrossBorderLoopSchedule } from './overseas-commerce-engine.js'
 import { KnowledgeGraphView } from './knowledge-graph-view.js'
+import { ExtensionCard, ExtensionDetailShell } from './extension-items.js'
 
 function notWiredNote(slot: DesktopReadoutKnowledge | undefined, fallbackReason: string): ReactNode {
   if (slot !== undefined && slot.state === 'read') return null
@@ -26,16 +28,29 @@ function notWiredNote(slot: DesktopReadoutKnowledge | undefined, fallbackReason:
   return <div className="empty-card"><p className="page-note" role="status" data-reason={reason}>知识库暂时读不出来，这不代表没有知识库。</p></div>
 }
 
-/** T09 knowledge list: `read` renders the real local bases; an empty index is its own honest
- *  phrase, not the unavailable note. `unavailable` keeps the named reason and zero rows. */
+const KB_SCOPE_LABEL: Record<string, string> = { user: '我的', workspace: '工作区' }
+
+function knowledgeBaseCardFacts(base: { readonly documentCount: number, readonly updatedAt: string, readonly workspaceRefs: readonly string[] }): { readonly label: string, readonly value: string }[] {
+  const facts = [
+    { label: '条目', value: `${String(base.documentCount)} 条` },
+    { label: '更新', value: base.updatedAt },
+  ]
+  if (base.workspaceRefs.length > 0) facts.push({ label: '关联工作区', value: `${String(base.workspaceRefs.length)} 个` })
+  return facts
+}
+
+const WIKI_STATUS_LABEL: Record<string, string> = { ungenerated: '未生成', generated: '已生成', failed: '生成失败' }
+
+/** T09 knowledge list: `read` renders the real local bases as matrix cards plus the Repo Wiki
+ *  projection; an empty index is its own honest phrase, not the unavailable note. `unavailable`
+ *  keeps the named reason and zero rows. */
 function knowledgeBasesView(
   slot: DesktopReadoutKnowledge | undefined,
   options: {
     readonly query: string
     readonly filter: string
     readonly workspaces: readonly KnowledgeWorkspaceOption[]
-    readonly layout: '卡片' | '列表'
-    /** R8: the whole row opens the base's own page; the row's action buttons do not. */
+    /** R8: the whole card opens the base's own page; the card's action buttons do not. */
     readonly onOpenBase: (baseId: string) => void
     readonly onUseKnowledgeBase?: (base: { readonly name: string; readonly path: string; readonly notes?: readonly string[] }) => void
     readonly onAppendDiskCard?: (baseId: string, baseName: string) => void
@@ -43,11 +58,6 @@ function knowledgeBasesView(
   },
 ): ReactNode {
   if (slot === undefined || slot.state === 'unavailable') return notWiredNote(slot, 'knowledge-store-unavailable')
-  if (slot.bases.length === 0) {
-    return <StatePanel tone="empty" icon="book" title="还没有知识库"
-      detail="把产品资料、流程和经验整理成知识库，任务对话可以按需引用其中内容。"
-      {...(options.onCreate === undefined ? {} : { primary: { label: '创建知识库', ariaLabel: '创建知识库', onClick: options.onCreate } })} />
-  }
   const selectedWorkspaceId = options.filter === '全部工作区'
     ? null
     : options.workspaces.find((workspace) => workspace.title === options.filter)?.workspaceId ?? options.filter
@@ -58,55 +68,101 @@ function knowledgeBasesView(
   const visibleBases = needle === ''
     ? workspaceFiltered
     : workspaceFiltered.filter((base) => base.name.toLowerCase().includes(needle) || base.path.toLowerCase().includes(needle))
+  const wikiProjects = slot.repoWiki.projects
+  const wikiSection = wikiProjects.length === 0 ? null : (
+    <section className="knowledge-wiki" aria-label="仓库 Wiki">
+      <h2 className="knowledge-wiki-title">仓库 Wiki</h2>
+      <p className="page-note">每个工作区一份由仓库内容生成的 Wiki；状态来自真实生成记录。</p>
+      <ul className="knowledge-wiki-list">
+        {wikiProjects.map((project) => <li key={project.workspaceId} className="knowledge-wiki-row" data-wiki-workspace-id={project.workspaceId}>
+          <strong className="knowledge-wiki-name">{project.title}</strong>
+          <span className="market-badge" data-badge={project.status === 'generated' ? 'state' : 'info'}>{WIKI_STATUS_LABEL[project.status] ?? project.status}</span>
+          <small className="page-note">{project.pageCount} 页 · {project.cardCount} 张卡</small>
+        </li>)}
+      </ul>
+    </section>
+  )
   if (visibleBases.length === 0) {
-    return <div className="empty-card"><p className="page-note" role="status">{needle !== '' && workspaceFiltered.length > 0 ? '没有匹配的知识库——换个关键词试试。' : '当前筛选下没有知识库——换个工作区或清除筛选试试。'}</p></div>
+    const empty = slot.bases.length === 0
+      ? <StatePanel tone="empty" icon="book" title="还没有知识库"
+        detail="把产品资料、流程和经验整理成知识库，任务对话可以按需引用其中内容。"
+        {...(options.onCreate === undefined ? {} : { primary: { label: '创建知识库', ariaLabel: '创建知识库', onClick: options.onCreate } })} />
+      : <div className="empty-card"><p className="page-note" role="status">{needle !== '' && workspaceFiltered.length > 0 ? '没有匹配的知识库——换个关键词试试。' : '当前筛选下没有知识库——换个工作区或清除筛选试试。'}</p></div>
+    return <>{empty}{wikiSection}</>
   }
-  return <ul className="knowledge-bases" aria-label="知识库列表" data-layout={options.layout}>
-    {visibleBases.map((base) => (
-      <li className="knowledge-base-row" key={base.baseId} data-knowledge-base-id={base.baseId}
-        onClick={() => options.onOpenBase(base.baseId)}>
-        <button type="button" className="knowledge-base-open" aria-label={`打开知识库 ${base.name}`}>
-          <strong className="knowledge-base-name">{base.name}</strong>
-          <span className="knowledge-base-path">{base.path}</span>
-          <small className="control-item-badge">{String(base.documentCount)} 篇文档</small>
-        </button>
-        {options.onAppendDiskCard !== undefined
-          ? <button type="button" className="text-button" aria-label={`沉淀知识卡片 ${base.name}`}
-            onClick={(event) => { event.stopPropagation(); options.onAppendDiskCard!(base.baseId, base.name) }}>+沉淀卡片</button>
-          : null}
-        {options.onUseKnowledgeBase !== undefined
-          ? <button type="button" className="text-button" aria-label={`带入知识库 ${base.name}`}
-            onClick={(event) => { event.stopPropagation(); options.onUseKnowledgeBase!({ name: base.name, path: base.path, notes: [`已落盘文档数：${String(base.documentCount)}`] }) }}>带入会话</button>
-          : null}
-      </li>
-    ))}
-  </ul>
+  return <>
+    <ul className="knowledge-bases" aria-label="知识库列表">
+      {visibleBases.map((base) => (
+        <li key={base.baseId} data-knowledge-base-id={base.baseId}>
+          <ExtensionCard id={base.baseId} title={base.name}
+            badges={[{ label: KB_SCOPE_LABEL[base.scope] ?? base.scope, badge: 'origin' }]}
+            note={base.path}
+            facts={knowledgeBaseCardFacts(base)}
+            onOpen={() => options.onOpenBase(base.baseId)}>
+            {options.onAppendDiskCard !== undefined
+              ? <button type="button" className="text-button" aria-label={`沉淀知识卡片 ${base.name}`}
+                onClick={() => options.onAppendDiskCard!(base.baseId, base.name)}>沉淀卡片</button>
+              : null}
+            {options.onUseKnowledgeBase !== undefined
+              ? <button type="button" className="text-button" aria-label={`带入知识库 ${base.name}`}
+                onClick={() => options.onUseKnowledgeBase!({ name: base.name, path: base.path, notes: [`已落盘条目数：${String(base.documentCount)}`] })}>带入会话</button>
+              : null}
+          </ExtensionCard>
+        </li>
+      ))}
+    </ul>
+    {wikiSection}
+  </>
 }
 
 const KNOWLEDGE_SUMMARY_CHARS = 120
 
 /** R8: each entry's own text is the only summary that exists — it is the head of the entry, never
- *  a generated blurb. */
+ *  a generated blurb. The full body stays one expand away: `content` is the real field. */
 function knowledgeEntrySummary(entry: DesktopKnowledgeEntry): string {
   const text = entry.content.trim()
   if (text === '') return '（本条没有正文）'
   return text.length > KNOWLEDGE_SUMMARY_CHARS ? `${text.slice(0, KNOWLEDGE_SUMMARY_CHARS)}…` : text
 }
 
-/** R8: one named base's own page. `unavailable` keeps the store's reason; a true empty read says
- *  「还没有资料」 and offers no add action, because no add action is wired. */
-function knowledgeBaseDetailView(options: {
-  readonly baseId: string
-  readonly name: string
+/** R8 + K2: one named base's own page — full-page detail shell, real base facts, searchable
+ *  entries whose full `content` expands in place. `unavailable` keeps the store's reason; a true
+ *  empty read says 「还没有资料」 and offers no add action, because no add action is wired. */
+function KnowledgeBaseDetail({ base, detail, onBack, onUseKnowledgeBase, onAppendCard }: {
+  readonly base: DesktopKnowledgeBase | null
   readonly detail: DesktopKnowledgeBaseDetail | null
   readonly onBack: () => void
+  readonly onUseKnowledgeBase?: (base: { readonly name: string, readonly path: string, readonly notes?: readonly string[] }) => void
+  readonly onAppendCard?: (baseId: string, baseName: string) => void
 }): ReactNode {
-  const { baseId, name, detail, onBack } = options
-  return <div className="knowledge-detail" aria-label={`知识库详情 ${name}`} data-knowledge-detail-id={baseId}>
-    <div className="knowledge-detail-head">
-      <button type="button" className="text-button" aria-label="返回知识库列表" onClick={onBack}>返回知识库列表</button>
-      <h2>{name}</h2>
-    </div>
+  const [entryQuery, setEntryQuery] = useState('')
+  const [openEntryId, setOpenEntryId] = useState<string | null>(null)
+  const name = base?.name ?? (detail !== null && detail.state === 'read' ? detail.base.name : '')
+  const needle = entryQuery.trim().toLowerCase()
+  const entries = detail !== null && detail.state === 'read'
+    ? needle === '' ? detail.entries
+      : detail.entries.filter((entry) => entry.title.toLowerCase().includes(needle) || entry.content.toLowerCase().includes(needle))
+    : []
+  const meta = base === null ? '' : [
+    KB_SCOPE_LABEL[base.scope] ?? base.scope,
+    base.workspaceRefs.length > 0 ? `关联工作区 ${String(base.workspaceRefs.length)} 个` : null,
+    base.path,
+    `更新于 ${base.updatedAt}`,
+  ].filter((part): part is string => part !== null).join(' · ')
+  return <ExtensionDetailShell backLabel="知识库" title={name === '' ? '知识库详情' : name}
+    meta={meta} ariaLabel={name === '' ? '知识库详情' : `知识库详情 ${name}`} onBack={onBack}>
+    {base !== null && (onUseKnowledgeBase !== undefined || onAppendCard !== undefined)
+      ? <div className="knowledge-detail-actions">
+        {onAppendCard !== undefined
+          ? <button type="button" className="text-button" aria-label={`沉淀知识卡片 ${name}`}
+            onClick={() => onAppendCard(base.baseId, name)}>沉淀卡片</button>
+          : null}
+        {onUseKnowledgeBase !== undefined
+          ? <button type="button" className="text-button" aria-label={`带入知识库 ${name}`}
+            onClick={() => onUseKnowledgeBase({ name: base.name, path: base.path, notes: [`已落盘条目数：${String(base.documentCount)}`] })}>带入会话</button>
+          : null}
+      </div>
+      : null}
     {detail === null
       ? <p className="page-note" role="status">{`正在读取知识库「${name}」…`}</p>
       : detail.state === 'unavailable'
@@ -115,21 +171,37 @@ function knowledgeBaseDetailView(options: {
           : '知识库详情暂时读不出来——不据此断言没有资料。'}</p></div>
         : detail.entries.length === 0
           ? <div className="empty-card"><p className="page-note" role="status">还没有资料</p></div>
-          : <ul className="knowledge-entries" aria-label="知识库条目">
-            {detail.entries.map((entry) => <li className="knowledge-entry" key={entry.entryId} data-knowledge-entry-id={entry.entryId}>
-              <strong className="knowledge-entry-title">{entry.title}</strong>
-              <p className="knowledge-entry-summary">{knowledgeEntrySummary(entry)}</p>
-              {/* 帧 43 详情列的诚实子集：来源与时间是 entry 真实字段；状态/被引用/权限/添加资料
-                  无对应投影与写路由，不渲染。 */}
-              <small className="page-note">
-                {[
-                  entry.sourceRef === null ? null : `来源 ${entry.sourceRef}`,
-                  `更新于 ${entry.createdAt}`,
-                ].filter((part) => part !== null).join(' · ')}
-              </small>
-            </li>)}
-          </ul>}
-  </div>
+          : <>
+            <input className="knowledge-entry-search" aria-label="搜索条目" placeholder="搜索条目标题或正文"
+              value={entryQuery} onChange={(event) => setEntryQuery(event.currentTarget.value)} />
+            {entries.length === 0
+              ? <div className="empty-card"><p className="page-note" role="status">没有匹配的条目——换个关键词试试。</p></div>
+              : <ul className="knowledge-entries" aria-label="知识库条目">
+                {entries.map((entry) => {
+                  const open = openEntryId === entry.entryId
+                  return <li className="knowledge-entry" key={entry.entryId} data-knowledge-entry-id={entry.entryId}>
+                    <button type="button" className="knowledge-entry-toggle" aria-expanded={open}
+                      aria-label={`${open ? '收起' : '展开'}条目 ${entry.title}`}
+                      onClick={() => setOpenEntryId(open ? null : entry.entryId)}>
+                      <strong className="knowledge-entry-title">{entry.title}</strong>
+                      {!open ? <span className="knowledge-entry-summary">{knowledgeEntrySummary(entry)}</span> : null}
+                    </button>
+                    {open
+                      ? <p className="knowledge-entry-full">{entry.content.trim() === '' ? '（本条没有正文）' : entry.content}</p>
+                      : null}
+                    {/* 帧 43 详情列的诚实子集：来源与时间是 entry 真实字段；状态/被引用/权限/添加资料
+                        无对应投影与写路由，不渲染。 */}
+                    <small className="page-note">
+                      {[
+                        entry.sourceRef === null ? null : `来源 ${entry.sourceRef}`,
+                        `更新于 ${entry.createdAt}`,
+                      ].filter((part) => part !== null).join(' · ')}
+                    </small>
+                  </li>
+                })}
+              </ul>}
+          </>}
+  </ExtensionDetailShell>
 }
 
 export interface KnowledgeWorkspaceOption {
@@ -231,6 +303,58 @@ function CreateKnowledgeDialog({ workspaces, onClose, onCreated }: {
   </div>
 }
 
+/** K3: 沉淀知识卡片的真实写入对话框——标题与正文都由用户填写，不再借用搜索框文字或
+ *  硬编码兜底内容。写路由是既有的 note-append。 */
+function AppendKnowledgeCardDialog({ baseId, baseName, onClose, onCreated }: {
+  readonly baseId: string
+  readonly baseName: string
+  readonly onClose: () => void
+  readonly onCreated?: () => void
+}): ReactNode {
+  const [title, setTitle] = useState('知识卡')
+  const [content, setContent] = useState('')
+  const [notice, setNotice] = useState('')
+  const [busy, setBusy] = useState(false)
+  const blocked = busy
+    ? '正在写入，请等待本次结果。'
+    : content.trim() === ''
+      ? '填写卡片正文后可写入。'
+      : title.trim() === ''
+        ? '填写卡片标题后可写入。'
+        : null
+  const canWrite = blocked === null
+  return <div className="settings-modal-backdrop" role="presentation">
+    <div className="knowledge-dialog" role="dialog" aria-label={`沉淀知识卡片到 ${baseName}`}>
+      <h2>沉淀知识卡片</h2>
+      <p className="page-note">写入知识库「{baseName}」，任务对话可以按需引用。</p>
+      <label className="workspace-create-field">标题
+        <input aria-label="知识卡标题" value={title} disabled={busy}
+          onChange={(event) => setTitle(event.currentTarget.value)} />
+      </label>
+      <label className="workspace-create-field">正文
+        <textarea aria-label="知识卡正文" rows={5} value={content} disabled={busy}
+          placeholder="例如：这批货的清关资质红线与申诉话术" onChange={(event) => setContent(event.currentTarget.value)} />
+      </label>
+      {notice !== '' ? <p className="page-note knowledge-dialog-notice" role="status">{notice}</p> : null}
+      {blocked !== null ? <p className="page-note" role="note">{blocked}</p> : null}
+      <footer className="mcp-form-footer">
+        <button type="button" className="text-button" aria-label="取消" onClick={onClose}>取消</button>
+        <button type="button" className="primary-button" aria-label="写入知识卡" disabled={!canWrite}
+          title={blocked ?? undefined}
+          onClick={() => {
+            if (!canWrite) return
+            setBusy(true); setNotice('')
+            void createDesktopKnowledgeBase({ kind: 'note-append', baseId, title: title.trim(), content: content.trim() }).then((outcome) => {
+              setBusy(false)
+              if (outcome.ok) { onCreated?.(); onClose(); return }
+              setNotice(explainRefusal('知识卡片写入未生效', outcome.code ?? 'knowledge-store-unavailable', '未写入任何内容。'))
+            })
+          }}>写入</button>
+      </footer>
+    </div>
+  </div>
+}
+
 export function KnowledgePage({ readoutKnowledge, workspaces = [], onKnowledgeChanged, onUseKnowledgeBase }: {
   readonly readoutKnowledge?: DesktopReadoutKnowledge
   readonly workspaces?: readonly KnowledgeWorkspaceOption[]
@@ -238,22 +362,11 @@ export function KnowledgePage({ readoutKnowledge, workspaces = [], onKnowledgeCh
   readonly onKnowledgeChanged?: () => void
   readonly onUseKnowledgeBase?: (base: { readonly name: string; readonly path: string; readonly notes?: readonly string[] }) => void
 }): ReactNode {
-  const appendDiskCard = (baseId: string, baseName: string) => {
-    const customNote = kbQuery.trim() !== '' ? kbQuery.trim() : '跨境毛利ROAS与欧美合规红线规则'
-    void createDesktopKnowledgeBase({ kind: 'note-append', baseId, title: '知识卡', content: customNote }).then((outcome) => {
-      if (outcome.ok) {
-        setTopNote(`已向知识库「${baseName}」落盘 1 张知识卡片（notebook.json 0600）。`)
-        onKnowledgeChanged?.()
-      } else {
-        setTopNote(explainRefusal('知识卡片落盘未生效', outcome.code ?? 'knowledge-store-unavailable'))
-      }
-    })
-  }
-  const [layout, setLayout] = useState<'卡片' | '列表'>('卡片')
   const [kbQuery, setKbQuery] = useState('')
   const [filterOpen, setFilterOpen] = useState(false)
   const [filter, setFilter] = useState<string>('全部工作区')
   const [creating, setCreating] = useState(false)
+  const [cardTarget, setCardTarget] = useState<{ readonly baseId: string, readonly name: string } | null>(null)
   const [topNote, setTopNote] = useState('')
   // R8: the open base and its own read. The sequence token drops a late answer for a base the
   // user already left — it must not paint under the next base's name.
@@ -276,9 +389,6 @@ export function KnowledgePage({ readoutKnowledge, workspaces = [], onKnowledgeCh
   const openedBase = openedBaseId !== null && readoutKnowledge !== undefined && readoutKnowledge.state === 'read'
     ? readoutKnowledge.bases.find((base) => base.baseId === openedBaseId) ?? null
     : null
-  const openedBaseName = baseDetail !== null && baseDetail.state === 'read'
-    ? baseDetail.base.name
-    : openedBase?.name ?? openedBaseId ?? ''
   // S042: the graph is a second tab inside 知识中心 — same shell, separate read route.
   const [knowledgeView, setKnowledgeView] = useState<'知识库' | '知识图谱'>('知识库')
   return <section className="knowledge-page" aria-label="知识中心">
@@ -286,10 +396,10 @@ export function KnowledgePage({ readoutKnowledge, workspaces = [], onKnowledgeCh
       <div className="page-tabs" role="tablist" aria-label="知识视图">
         <button type="button" role="tab" aria-label="知识库" aria-selected={knowledgeView === '知识库'}
           className={knowledgeView === '知识库' ? 'active' : ''}
-          onClick={() => { setKnowledgeView('知识库'); setTopNote('') }}>知识库</button>
+          onClick={() => { setKnowledgeView('知识库'); setTopNote(''); closeBase() }}>知识库</button>
         <button type="button" role="tab" aria-label="知识图谱" aria-selected={knowledgeView === '知识图谱'}
           className={knowledgeView === '知识图谱' ? 'active' : ''}
-          onClick={() => { setKnowledgeView('知识图谱'); setTopNote('') }}>知识图谱</button>
+          onClick={() => { setKnowledgeView('知识图谱'); setTopNote(''); closeBase() }}>知识图谱</button>
       </div>
       <div className="knowledge-topbar-tools">
         <button type="button" className="text-button" aria-label="刷新"
@@ -326,7 +436,9 @@ export function KnowledgePage({ readoutKnowledge, workspaces = [], onKnowledgeCh
     {knowledgeView === '知识图谱'
       ? <KnowledgeGraphView />
       : openedBaseId !== null
-      ? knowledgeBaseDetailView({ baseId: openedBaseId, name: openedBaseName, detail: baseDetail, onBack: closeBase })
+      ? <KnowledgeBaseDetail base={openedBase} detail={baseDetail} onBack={closeBase}
+        {...(onUseKnowledgeBase === undefined ? {} : { onUseKnowledgeBase })}
+        onAppendCard={(baseId, baseName) => setCardTarget({ baseId, name: baseName })} />
       : (<>
         <div className="page-tools" aria-label="知识库工具">
           {/* The menu is `position: absolute; bottom: 100%`, so it needs a positioned ancestor of
@@ -345,13 +457,14 @@ export function KnowledgePage({ readoutKnowledge, workspaces = [], onKnowledgeCh
               : null}
           </div>
           <button type="button" className="primary-button" aria-label="创建知识库" onClick={() => setCreating(true)}><Icon name="plus" size={13} />创建知识库</button>
-          {(['卡片', '列表'] as const).map(label => <button key={label} type="button" aria-pressed={layout === label}
-            className={layout === label ? 'active' : ''} onClick={() => setLayout(label)}>{label}</button>)}
         </div>
-        {knowledgeBasesView(readoutKnowledge, { query: kbQuery, filter, workspaces, layout, onOpenBase: openBase, onAppendDiskCard: appendDiskCard, onCreate: () => setCreating(true), ...(onUseKnowledgeBase === undefined ? {} : { onUseKnowledgeBase }) })}
+        {knowledgeBasesView(readoutKnowledge, { query: kbQuery, filter, workspaces, onOpenBase: openBase, onAppendDiskCard: (baseId, baseName) => setCardTarget({ baseId, name: baseName }), onCreate: () => setCreating(true), ...(onUseKnowledgeBase === undefined ? {} : { onUseKnowledgeBase }) })}
         {topNote !== '' ? <p className="page-note" role="status">{topNote}</p> : null}
         {creating ? <div className="settings-modal-backdrop" role="presentation"><CreateKnowledgeDialog workspaces={workspaces} onClose={() => setCreating(false)}
           {...(onKnowledgeChanged === undefined ? {} : { onCreated: onKnowledgeChanged })} /></div> : null}
+        {cardTarget !== null ? <AppendKnowledgeCardDialog baseId={cardTarget.baseId} baseName={cardTarget.name}
+          onClose={() => setCardTarget(null)}
+          {...(onKnowledgeChanged === undefined ? {} : { onCreated: () => { setCardTarget(null); onKnowledgeChanged() } })} /> : null}
       </>)}
   </section>
 }
