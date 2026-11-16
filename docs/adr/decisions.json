@@ -18868,6 +18868,49 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0493",
+      "title": "ADR-0493 · B6 立项：多专家编排运行时与协作图谱读模型",
+      "status": "accepted（2026-11-17，用户批准 B6 立项）",
+      "date": "2026-11-17",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "B6 立项交付物为多专家编排运行时与协作图谱读模型；画布 UI 与 @xyflow/react 准入不在范围内，按既有触发条件重评。",
+          "constraints": [
+            "立项不等于依赖准入；画布批次需读模型稳定后单独立项"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "编排运行时归 main 进程所有并经 Application Service 暴露；renderer 只发 ActionIntent、只消费投影；步骤执行事实唯一家是运行时写入的领域记录。",
+          "constraints": [
+            "renderer 不得本地推断步骤状态；图谱投影只读不写；expertRef 解析失败、专家不可用、步骤失败必须落成带原因码的步骤结果，不得静默跳过"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "交付顺序为 P1 读模型合同 → P2 顺序执行 → P3 多专家并行 → P4 画布重估，每阶段独立验收。",
+          "constraints": [
+            "P1 必须先对现有 Playbook/Run 数据做诚实投影；无执行事实时步骤状态如实为空或未执行，不得捏造"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "运行时执行产生的协作边与现有 collaborationEdges（collaborates/handoff，声明语义）分开命名，不复用同名 kind。",
+          "constraints": [
+            "声明的协作与执行的协作必须在投影中可区分；graph-store 现有边语义不变"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "不画泳道画布、不引入 @xyflow/react、不改 Playbook 存储语义、不做定时自动编排执行、读模型不产出布局坐标。",
+          "constraints": [
+            "@xyflow/react 不进入 package.json 直至 P4 准入 ADR；PlaybookRecord/PlaybookRunRecord 只增不改语义"
+          ]
+        }
+      ]
     }
   ]
 }

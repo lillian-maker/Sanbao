@@ -207,11 +207,12 @@ Sage 的界面模式是 Operate：用户在做事，界面服务任务。雄心�
 - 已完成（2026-11-16）：0.1.8 内测映像出包并全链验收——版本 `6f34ff5d`、源提交 `0153083b`，DMG `Sage-0.1.8-internal-arm64.dmg`（sha256 `f93d9273…`）；DMG-06 r1 一次通过（卷根精确五项、v3 `.DS_Store` 与指引字节同黄金值）；verify-candidate cold-start+refusal+real-turn 三相 19 断言全真；证据包 `f93d9273…-862509e2fd36d833/` 入库，矩阵 27 处引用迁移，manifest 原子指向 0.1.8；`pnpm run gate` 61/61。发布记录：[0.1.8 release Note](../notes/implemented/packaging/2026-11-16-sage-018-release.md)。B5 全部完成。
 - 验收（已达成）：挂载 DMG 的 Finder 窗口截图已核对（背景图、三图标、指引文件、状态栏 3 项目）；`pnpm run test:packaging-sage` 通过；v3 回执 `assertDmgReceipt` 通过；0.1.8 正式映像 DMG-06 + verify-candidate 全链通过。
 
-### B6 画布类界面（2026-11-16 评估：暂不准入 xyflow）
+### B6 画布类界面（2026-11-17 立项：多专家编排运行时 + 协作图谱读模型）
 
-- 前置：多专家运行时与图谱读模型立项；`@xyflow/react` 依赖准入。
-- 现状：知识图谱已是可用的手写 SVG 渲染器（真实投影、零捏造）；专家协作网络是诚实的注册表列表页；编排页声明不画泳道、无读模型。
-- 结论与重新评估触发条件见 [B6 立项评估](../notes/proposed/surface/2026-11-16-b6-canvas-admission.md)。
+- 决策记录：[B6 立项 Note](../notes/proposed/architecture/2026-11-17-b6-orchestration-runtime-charter.md)、[ADR-0493](../adr/ADR-0493.md)。
+- 范围：交付物为多专家编排运行时与协作图谱读模型；画布 UI 与 `@xyflow/react` 准入不在本立项内。
+- 阶段门：P1 读模型合同（诚实投影现有 Playbook/Run 数据）→ P2 顺序步骤执行 → P3 多专家并行与执行事实协作边 → P4 泳道画布与 xyflow 准入重评。每阶段独立验收。
+- 前置评估（2026-11-16）：知识图谱已是可用的手写 SVG 渲染器（真实投影、零捏造）；专家协作网络是诚实的注册表列表页；编排页声明不画泳道、无读模型。[B6 立项评估](../notes/proposed/surface/2026-11-16-b6-canvas-admission.md)。
 
 ### B7 设计系统收口（2026-11-15 前半完成）
 
