@@ -178,7 +178,7 @@ export function KnowledgeGraphView(): ReactNode {
   }
   if (graph.state === 'unavailable') {
     return <section className="knowledge-graph" aria-label="知识图谱">
-      <p className="page-note" role="alert">知识图谱暂不可用（{graph.code}）。</p>
+      <p className="page-note" role="alert" data-reason={graph.code}>知识图谱暂时读不出来。</p>
       <button type="button" className="text-button" onClick={load}>重试</button>
     </section>
   }

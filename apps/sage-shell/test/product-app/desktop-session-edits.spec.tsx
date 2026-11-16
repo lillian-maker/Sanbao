@@ -115,7 +115,7 @@ describe('desktop sent-message edit save -> resend -> verify lifecycle (Ticket 0
     expect(container.textContent).toContain('编辑版本 v1 已重发（回执 req:edit-v1）。')
 
     await click(control(container, '核对编辑版本 edit-1'))
-    expect(container.textContent).toContain('核对完成：版本 v1 状态为 effective')
+    expect(container.textContent).toContain('核对完成：版本 v1 状态为已生效。')
   })
 })
 

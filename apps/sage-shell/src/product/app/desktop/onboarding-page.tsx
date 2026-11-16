@@ -60,6 +60,20 @@ function togglePick(list: readonly string[], value: string): readonly string[] {
   return list.includes(value) ? list.filter((item) => item !== value) : [...list, value]
 }
 
+/** 常用起点: one tap fills all three pick lists with a coherent cross-border combo. The picks
+ *  remain ordinary selections afterwards — the preset only writes the same three lists the
+ *  fieldsets own, so nothing downstream can tell preset-filled values from hand-picked ones. */
+const ONBOARDING_PRESETS: readonly {
+  readonly label: string
+  readonly markets: readonly string[]
+  readonly channels: readonly string[]
+  readonly categories: readonly string[]
+}[] = [
+  { label: '亚马逊 · 美国 · 家电', markets: ['美国'], channels: ['Amazon'], categories: ['家用小家电'] },
+  { label: '独立站 · 欧洲 · 个护', markets: ['德国', '英国', '法国'], channels: ['独立站'], categories: ['个护美妆'] },
+  { label: 'TikTok Shop · 东南亚 · 3C', markets: ['东南亚'], channels: ['TikTok Shop'], categories: ['3C 配件'] },
+]
+
 export function OnboardingPage({ controller, preferences, onFinished }: {
   readonly controller: SettingsController
   readonly preferences: DevicePreferencesController
@@ -157,6 +171,15 @@ export function OnboardingPage({ controller, preferences, onFinished }: {
       {step === 2 ? <section className="onboarding-step">
         <h1 className="onboarding-title">你的业务主要在哪里？</h1>
         <p className="onboarding-lede">可多选。选择会保存在这台电脑上；后续版本会据此推荐专家和任务示例。</p>
+        <fieldset className="onboarding-group onboarding-presets">
+          <legend>常用起点</legend>
+          <p className="page-note">点一项自动填入下方选项，之后仍可逐项调整。</p>
+          <div className="onboarding-chips">
+            {ONBOARDING_PRESETS.map((preset) => <button key={preset.label} type="button"
+              className="onboarding-chip is-preset"
+              onClick={() => { setMarkets(preset.markets); setChannels(preset.channels); setCategories(preset.categories) }}>{preset.label}</button>)}
+          </div>
+        </fieldset>
         <div className="onboarding-groups">
           <fieldset className="onboarding-group">
             <legend>目标市场</legend>

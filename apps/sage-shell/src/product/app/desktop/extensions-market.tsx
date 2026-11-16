@@ -49,7 +49,7 @@ const SKILLS_LATEST: readonly (readonly [string, string])[] = [
 ]
 
 const CONNECTORS_DEFAULT: readonly (readonly [string, string])[] = [
-  ['GitHub', '通过 MCP 获取仓库、Issue、Pull Request 与研发上下文。'],
+  ['GitHub', '通过 MCP 获取仓库、议题、Pull Request 与研发上下文。'],
   ['Context7', '检索匹配版本的技术文档与示例。'],
 ]
 
@@ -112,7 +112,7 @@ function MarketDetailView({ detail, onBackToMarket, onInstallExtension }: {
           setDetailNote('扩展安装治理链未建立；当前仅展示观测详情结构（已加入本机连接器列表：GitHub）。')
         }}>获取</button>
     </header>
-    <p className="page-note">通过 MCP 汇集 GitHub 仓库、Issue、Pull Request 与评论等研发上下文。</p>
+    <p className="page-note">通过 MCP 汇集 GitHub 仓库、议题、Pull Request 与评论等研发上下文。</p>
     <section className="extension-detail-section" aria-label="MCP 服务">
       <h2>MCP 服务 <span>1</span></h2>
       <p>传输协议：HTTP · 认证方式：OAuth · 服务地址：https://api.githubcopilot.com/mcp/</p>
@@ -223,7 +223,7 @@ export function ExtensionsMarketView({ kind, onKind, onBack, onAddConnector, ins
     {kind === '插件'
       ? <PluginMarketBoard query={q} category={category} pluginRuntime={pluginRuntime} />
       : <>
-        <div className="extensions-empty" role="status">市场服务未接通（market-provider-unavailable）</div>
+        <div className="extensions-empty" role="status" data-reason="market-provider-unavailable">市场服务未接通，本版本未开放。</div>
         {storeVerified
           ? (filteredCatalog.length === 0
             ? <div className="market-search-empty" role="region" aria-label="没有匹配的扩展">

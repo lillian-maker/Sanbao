@@ -67,7 +67,7 @@ export function MemoryPane(): ReactNode {
   if (snapshot.state !== 'read') {
     return <section className="settings-observed settings-memory" aria-label="记忆">
       <header><h2>记忆</h2></header>
-      <p className="settings-observed-note">本机记忆存储暂不可用（{snapshot.code ?? snapshot.state}）；不显示估算内容。</p>
+      <p className="settings-observed-note" data-reason={snapshot.code ?? snapshot.state}>本机记忆暂时读不出来；不显示估算内容。</p>
     </section>
   }
 

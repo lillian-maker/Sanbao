@@ -241,7 +241,7 @@ describe('notification centre (frame 61 / R10)', () => {
     const target = records[0]
     records = []
     await click(button(container, `标记已读 ${target?.title ?? ''}`))
-    expect(section(container, '通知中心')?.textContent).toContain('标记已读被拒绝（notification-not-found）。')
+    expect(section(container, '通知中心')?.textContent).toContain('标记已读被拒绝：找不到或读不到对应的内容')
     expect(button(container, '未读').textContent).toContain('1')
   })
 

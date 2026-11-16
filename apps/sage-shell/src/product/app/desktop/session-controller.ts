@@ -1,4 +1,5 @@
 import { describeControlRefusal } from './session-controls.js'
+import { explainRefusal } from './reason-copy.js'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { DesktopRead } from './client.js'
 import { SUBMIT_GATE_SENTENCE, type DesktopSessionContext, type DesktopSessionAction } from './session.js'
@@ -244,7 +245,7 @@ export function useDesktopSession(readState: () => Promise<DesktopRead>) {
         setUncertaintyRevision(value => value + 1)
         setNotice('结果未知：不能确认是否已受理，禁止重发；草稿已保留。')
       } else if (outcome.kind === 'refused') {
-        setNotice(describeControlRefusal(outcome.code) ?? `本次操作未受理（${outcome.code}），草稿已保留。`)
+        setNotice(describeControlRefusal(outcome.code) ?? explainRefusal('本次操作未受理', outcome.code, '草稿已保留。'))
       } else if (outcome.kind === 'accepted' || outcome.kind === 'deferred') {
         if (draftRef.current.revision === submitted.revision) changeDraft('')
         setNotice(outcome.kind === 'accepted' ? '已进入收件箱，执行进度以会话记录为准。' : '已保留到待继续队列，尚未派发。')

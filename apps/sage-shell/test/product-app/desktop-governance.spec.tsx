@@ -65,7 +65,7 @@ describe('DesktopPage collaboration statuses', () => {
     // ADR-0442 Q3-15: the header link opens 全部任务 now; the collaboration page is one hop
     // further, behind that page's own link.
     await click(control(container, '全部任务'))
-    await click(control(container, '查看项目与 Issue'))
+    await click(control(container, '查看项目与工单'))
 
     const projRow = [...container.querySelectorAll<HTMLButtonElement>('.collaboration-row-main')].find((b) => b.textContent?.includes('协作主项目'))!
     await click(projRow)
@@ -75,8 +75,8 @@ describe('DesktopPage collaboration statuses', () => {
 
     const issueRow = [...container.querySelectorAll<HTMLButtonElement>('.collaboration-row-main')].find((b) => b.textContent?.includes('协作议题'))!
     await click(issueRow)
-    await click(control(container, 'Issue 状态设为 已完成'))
-    expect(container.textContent).toContain('已更新 Issue 状态为「已完成」。')
+    await click(control(container, '工单状态设为 已完成'))
+    expect(container.textContent).toContain('已更新工单状态为「已完成」。')
 
     await click(control(container, '讨论'))
     const discRow = [...container.querySelectorAll<HTMLButtonElement>('.collaboration-row-main')].find((b) => b.textContent?.includes('架构讨论'))!

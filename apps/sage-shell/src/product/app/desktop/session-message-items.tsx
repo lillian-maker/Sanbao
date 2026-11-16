@@ -5,9 +5,19 @@ import {
   saveDesktopSessionEdit,
   verifyDesktopSessionEdit,
   type DesktopSessionEditRecord,
+  type DesktopSessionEditSubmission,
   type DesktopSessionEditVersion,
 } from './session-edits.js'
+import { explainRefusal, recordRefusal } from './reason-copy.js'
 import { MessageFlagBadge } from './session-message-flag.js'
+
+const SUBMISSION_LABEL: Readonly<Record<DesktopSessionEditSubmission, string>> = {
+  unsent: '未发送',
+  accepted: '已受理',
+  effective: '已生效',
+  'not-delivered': '未送达',
+  unknown: '结果未知',
+}
 
 /** T7: one collapsible 思考过程 block (chat-demo's ReasoningRow interaction, simplified):
  *  collapsed shows the label plus the first content line as the preview; expanding reveals the
@@ -82,7 +92,7 @@ export function UserMessageItem({
       } else if (outcome.kind === 'unknown') {
         setNote('保存编辑版本未完成（网络或超时）。')
       } else {
-        setNote(`保存编辑版本被拒绝（${outcome.code}）。`)
+        setNote(explainRefusal('保存编辑版本被拒绝', outcome.code))
       }
     } finally {
       setBusy(false)
@@ -99,15 +109,16 @@ export function UserMessageItem({
         if (outcome.version.submission === 'accepted' || outcome.version.submission === 'effective') {
           setNote(`编辑版本 v${String(outcome.version.version)} 已重发（回执 ${outcome.version.requestId}）。`)
         } else if (outcome.version.submission === 'unknown') {
-          setNote(`编辑版本 v${String(outcome.version.version)} 重发结果未知（${outcome.version.code ?? 'unknown'}）——请先点击「核对重发状态」，切勿直接重发。`)
+          recordRefusal('编辑版本重发结果未知', outcome.version.code)
+          setNote(`编辑版本 v${String(outcome.version.version)} 重发结果未知——请先点击「核对重发状态」，切勿直接重发。`)
         } else {
-          setNote(`编辑版本 v${String(outcome.version.version)} 状态：${outcome.version.submission}。`)
+          setNote(`编辑版本 v${String(outcome.version.version)} 状态：${SUBMISSION_LABEL[outcome.version.submission]}。`)
         }
         onChanged?.()
       } else if (outcome.kind === 'unknown') {
         setNote('重发请求结果未知（网络或超时）——请先点击「核对重发状态」。')
       } else {
-        setNote(`重发编辑版本被拒绝（${outcome.code}）。`)
+        setNote(explainRefusal('重发编辑版本被拒绝', outcome.code))
       }
     } finally {
       setBusy(false)
@@ -121,12 +132,13 @@ export function UserMessageItem({
       const outcome = await verifyDesktopSessionEdit(record.editId)
       if (outcome.kind === 'checked') {
         setLatestVersion(outcome.version)
-        setNote(`核对完成：版本 v${String(outcome.version.version)} 状态为 ${outcome.version.submission}${outcome.code === null ? '' : `（${outcome.code}）`}`)
+        if (outcome.code !== null) recordRefusal('核对编辑版本', outcome.code)
+        setNote(`核对完成：版本 v${String(outcome.version.version)} 状态为${SUBMISSION_LABEL[outcome.version.submission]}。`)
         onChanged?.()
       } else if (outcome.kind === 'unknown') {
         setNote('核对未完成（网络或超时）。')
       } else {
-        setNote(`核对被拒绝（${outcome.code}）。`)
+        setNote(explainRefusal('核对被拒绝', outcome.code))
       }
     } finally {
       setBusy(false)

@@ -195,7 +195,7 @@ export function ReviewReportsSection({ matterRef, reviews, onChanged }: {
   if (matterRef === undefined || reviews === undefined) return null
   if (reviews.state === 'unavailable') {
     return <section className="review-section" aria-label="内容审核">
-      <p className="review-note">审核存储暂不可用（{reviews.code ?? 'unavailable'}）。</p>
+      <p className="review-note" data-reason={reviews.code ?? 'unavailable'}>审核记录暂时读不出来。</p>
     </section>
   }
 

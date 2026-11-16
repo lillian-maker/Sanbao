@@ -162,16 +162,18 @@ describe('S002 首次引导', () => {
     const container = mountElement(createElement(OnboardingPage, { controller, preferences, onFinished }))
     await settle()
 
-    // Hydrated at step 2 with the saved picks already pressed.
+    // Hydrated at step 2 with the saved picks already pressed. Pick queries scope to
+    // `.onboarding-groups` so preset chips (which mention the same option words) cannot match first.
     expect(container.textContent).toContain('第 2 步，共 3 步')
     expect(container.textContent).toContain('你的业务主要在哪里？')
-    const us = button(container, '美国')
+    const picks = container.querySelector('.onboarding-groups') as HTMLElement
+    const us = button(picks, '美国')
     expect(us.getAttribute('aria-pressed')).toBe('true')
-    expect(button(container, '德国').getAttribute('aria-pressed')).toBe('false')
+    expect(button(picks, '德国').getAttribute('aria-pressed')).toBe('false')
 
     // Toggle a channel off and a category on; 下一步 persists step 3 plus the live selections.
-    await click(button(container, 'Amazon'))
-    await click(button(container, '母婴'))
+    await click(button(picks, 'Amazon'))
+    await click(button(picks, '母婴'))
     await click(button(container, '下一步：选择主题风格'))
     await settle()
     expect(saves.at(-1)).toEqual({ step: 3, markets: ['美国'], channels: [], categories: ['母婴'] })
@@ -196,11 +198,32 @@ describe('S002 首次引导', () => {
     await settle()
     await click(button(container, '开始'))
     await settle()
-    await click(button(container, '日本'))
+    await click(button(container.querySelector('.onboarding-groups') as HTMLElement, '日本'))
     await click(button(container, '跳过'))
     await settle()
     expect(saves.at(-1)).toEqual({ completed: true, step: 3, markets: ['日本'], channels: [], categories: [] })
     expect(onFinished).toHaveBeenCalledTimes(1)
+  })
+
+  it('常用起点 fills all three pick lists and persists as ordinary selections', async () => {
+    const saves: Array<Record<string, unknown>> = []
+    const controller = fakeSettingsController(ONBOARDING_DEFAULTS, saves)
+    const container = mountElement(createElement(OnboardingPage, { controller, preferences: inertPreferencesController, onFinished: vi.fn() }))
+    await settle()
+    await click(button(container, '开始'))
+    await settle()
+    await click(button(container, '独立站 · 欧洲 · 个护'))
+    await settle()
+    const picks = container.querySelector('.onboarding-groups') as HTMLElement
+    expect(button(picks, '德国').getAttribute('aria-pressed')).toBe('true')
+    expect(button(picks, '英国').getAttribute('aria-pressed')).toBe('true')
+    expect(button(picks, '法国').getAttribute('aria-pressed')).toBe('true')
+    expect(button(picks, '独立站').getAttribute('aria-pressed')).toBe('true')
+    expect(button(picks, '个护美妆').getAttribute('aria-pressed')).toBe('true')
+    expect(button(picks, '美国').getAttribute('aria-pressed')).toBe('false')
+    await click(button(container, '下一步：选择主题风格'))
+    await settle()
+    expect(saves.at(-1)).toEqual({ step: 3, markets: ['德国', '英国', '法国'], channels: ['独立站'], categories: ['个护美妆'] })
   })
 
   it('上一步 steps back and persists the lower step number', async () => {
@@ -286,7 +309,7 @@ describe('S002 引导门禁（页面级）', () => {
 
     await click(button(container, '开始'))
     await settle()
-    await click(button(container, '美国'))
+    await click(button(container.querySelector('.onboarding-groups') as HTMLElement, '美国'))
     await click(button(container, '下一步：选择主题风格'))
     await settle()
     await click(button(container, '完成'))

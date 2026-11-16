@@ -9,6 +9,7 @@ import { PresetSkillsSection } from './preset-skills-view.js'
 import { BUILTIN_MCP_TOOL_SCHEMAS } from './overseas-commerce-engine.js'
 import { readSessionWindowBag, writeSessionWindowBag } from './settings-view.js'
 import { searchDesktop, SEARCH_MATCHED_FIELD_LABELS, type DesktopSearchOutcome, type DesktopSearchSessions } from './search.js'
+import { explainRefusal } from './reason-copy.js'
 
 /** T03-D: an opaque base session id shown as a short, bounds-safe摘录 — never a substitute for the
  *  real snippet beside it. */
@@ -139,16 +140,16 @@ const EXTENSION_CATEGORY_KEY: Record<ExtensionKind, 'plugins' | 'skills' | 'conn
  *  wait for an update that would never come. Unknown codes keep the generic sentence with the
  *  actual code echoed — never a manufactured one. */
 const EXTENSIONS_UNAVAILABLE_TEXT: Readonly<Record<string, string>> = {
-  'extensions-home-absent': '这一类扩展还没有本地存储（extensions-home-absent）——本版本未接通，不是读取失败',
-  'extensions-plugins-unreadable': '插件声明文件不可读（extensions-plugins-unreadable）——请检查文件权限后重试',
-  'extensions-plugins-unparseable': '插件声明文件解析失败（extensions-plugins-unparseable）——请修复或移除后重试',
-  'extensions-plugins-unsupported-shape': '插件声明结构不支持（extensions-plugins-unsupported-shape）——按 insert 声明形状修正文件',
-  'extensions-store-unavailable': '扩展服务未接通（extensions-store-unavailable）',
+  'extensions-home-absent': '这一类扩展还没有本地存储——本版本未接通，不是读取失败',
+  'extensions-plugins-unreadable': '插件声明文件不可读——请检查文件权限后重试',
+  'extensions-plugins-unparseable': '插件声明文件解析失败——请修复或移除后重试',
+  'extensions-plugins-unsupported-shape': '插件声明结构不支持——按声明形状修正文件',
+  'extensions-store-unavailable': '扩展服务暂时不可用，请稍后重试',
 }
 
 function extensionsUnavailableText(code: string | null): string {
   if (code !== null && EXTENSIONS_UNAVAILABLE_TEXT[code] !== undefined) return EXTENSIONS_UNAVAILABLE_TEXT[code]!
-  return `扩展服务未接通（${code ?? 'extensions-store-unavailable'}）`
+  return '扩展服务暂时不可用，请稍后重试'
 }
 
 /** ADR-0306 + Loop-Q R11 line A: the extension-management page. ADR-0306's add-custom-MCP entry
@@ -185,7 +186,7 @@ export function ExtensionsPage({ controller }: { readonly controller?: Extension
         version: entry.version,
       }).then((outcome) => {
         if (!outcome.ok) {
-          setAddNote(`扩展声明未写入（${outcome.code ?? 'knowledge-store-unavailable'}）。`)
+          setAddNote(explainRefusal('扩展声明未写入', outcome.code ?? 'knowledge-store-unavailable'))
         }
         void controller?.refresh()
       })
@@ -234,7 +235,7 @@ export function ExtensionsPage({ controller }: { readonly controller?: Extension
       <div>
         <h1>扩展管理</h1>
         <p className="page-note">管理本机已安装的插件、技能、连接器和智能体。</p>
-        <small className="page-note">候选与声明，本版本不装载。</small>
+        <small className="page-note">市场里的候选项本版本还不能安装。</small>
       </div>
       <div className="page-tools" aria-label="已安装工具">
         <button type="button" className="market-back" aria-label="市场" onClick={() => setMarket(true)}>市场</button>
@@ -329,7 +330,7 @@ export function ExtensionsPage({ controller }: { readonly controller?: Extension
             })}
           </ul>
       })()
-      : <div className="extensions-empty" role="status">{extensionsUnavailableText(unavailableCode)}</div>}
+      : <div className="extensions-empty" role="status" data-reason={unavailableCode ?? 'extensions-store-unavailable'}>{extensionsUnavailableText(unavailableCode)}</div>}
     {kind === '连接器' && adding
       ? <McpForm onClose={() => setAdding(false)} />
       : null}

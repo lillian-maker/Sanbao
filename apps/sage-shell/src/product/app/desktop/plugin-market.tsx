@@ -17,6 +17,7 @@ import {
   type PluginInstallStatusRead,
   type PluginInstallWriteResult,
 } from './extensions-controller.js'
+import { describeReasonFamily } from './reason-copy.js'
 
 /** T16 (ADR-0477) + T17 (ADR-0486): the Sage plugin market board. Three layers —
  *  designated preinstalls, curated recommendations and the community catalog discovery
@@ -70,7 +71,7 @@ function runtimeEntryFor(entry: PluginMarketEntry, runtime: ExtensionsRuntimeRea
 
 function runtimeFactLine(entry: PluginMarketEntry, runtime: ExtensionsRuntimeRead | undefined): string {
   if (runtime === undefined) return '运行时未观测'
-  if (runtime.state === 'unavailable') return `运行时目录不可用（${runtime.code}）`
+  if (runtime.state === 'unavailable') return '运行时目录暂时读不出来'
   const row = runtimeEntryFor(entry, runtime)
   if (row === undefined) return '运行时未装载'
   const phase = row.fiberPhase === null ? '' : `，${row.fiberPhase}`
@@ -146,7 +147,8 @@ function RegistryPluginCard({ entry, expanded, onToggle, pluginRuntime, installS
       <div><dt>兼容性</dt><dd data-peer-status={peerStatusTone(entry.peerOk)}>{PEER_STATUS_LABEL[entry.peerOk]}{entry.peerRange !== null ? `（${entry.peerRange}）` : ''}</dd></div>
       {entry.peerNote !== null ? <div><dt>兼容说明</dt><dd>{entry.peerNote}</dd></div> : null}
       {entry.tier === 'preinstalled'
-        ? <div><dt>运行时</dt><dd data-runtime-state={pluginRuntime?.state ?? 'unobserved'}>{runtimeFactLine(entry, pluginRuntime)}</dd></div>
+        ? <div><dt>运行时</dt><dd data-runtime-state={pluginRuntime?.state ?? 'unobserved'}
+            {...(pluginRuntime?.state === 'unavailable' ? { 'data-reason': pluginRuntime.code } : {})}>{runtimeFactLine(entry, pluginRuntime)}</dd></div>
         : null}
       <div><dt>凭据</dt><dd>{entry.credentials.length === 0 ? '无' : entry.credentials.join('；')}</dd></div>
       <div><dt>权限</dt><dd>{entry.permissions}</dd></div>
@@ -158,10 +160,11 @@ function RegistryPluginCard({ entry, expanded, onToggle, pluginRuntime, installS
         aria-expanded={expanded} onClick={onToggle}>{expanded ? '收起说明' : '安装说明'}</button>
     </div>
     {installState.kind !== 'none'
-      ? <p className="page-note" role="status" data-install-state-line={installState.kind}>
+      ? <p className="page-note" role="status" data-install-state-line={installState.kind}
+          {...(failure === null ? {} : { 'data-reason': failure })}>
         {INSTALL_STATE_LABEL[installState.kind]}
         {installState.kind === 'installed' && installState.generation !== null ? `（世代 ${installState.generation.slice(0, 8)}）` : ''}
-        {failure !== null ? `（${failure}）` : ''}
+        {failure === null ? '' : `：${describeReasonFamily(failure)}`}
       </p>
       : null}
     {expanded
@@ -319,7 +322,7 @@ export function PluginMarketBoard({ query, category, catalogReader, pluginRuntim
         ? <div className="extensions-empty" role="status">正在读取社区目录…</div>
         : null}
       {catalog.kind === 'unavailable'
-        ? <div className="extensions-empty" role="status">社区目录不可用（{catalog.code ?? 'plugin-catalog-unavailable'}）</div>
+        ? <div className="extensions-empty" role="status" data-reason={catalog.code ?? 'plugin-catalog-unavailable'}>社区目录暂时读不出来，请稍后重试。</div>
         : null}
       {catalog.kind === 'read'
         ? (catalog.items.length === 0

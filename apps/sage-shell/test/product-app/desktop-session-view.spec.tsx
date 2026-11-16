@@ -251,7 +251,7 @@ describe('desktop session reads source projections instead of prototype observat
     const section = node.querySelector('.approvals-section')
     expect(section).not.toBeNull()
     expect(section?.getAttribute('data-approvals-state')).toBe('unavailable')
-    expect(section?.textContent).toContain('approvals-read-failed')
+    expect(section?.querySelector('[data-reason]')?.getAttribute('data-reason')).toBe('approvals-read-failed') // B3: the code rides data-reason
     expect(section?.textContent).toContain('不据此断言没有待批准的操作')
   })
 
@@ -262,7 +262,7 @@ describe('desktop session reads source projections instead of prototype observat
     const section = node.querySelector('.clarifications-section')
     expect(section).not.toBeNull()
     expect(section?.getAttribute('data-clarifications-state')).toBe('unavailable')
-    expect(section?.textContent).toContain('clarifications-read-failed')
+    expect(section?.querySelector('[data-reason]')?.getAttribute('data-reason')).toBe('clarifications-read-failed') // B3: the code rides data-reason
   })
 
   it('names an unreadable model-queue slot instead of implying no retry is running (ADR-0437 D2)', () => {
@@ -272,7 +272,7 @@ describe('desktop session reads source projections instead of prototype observat
     const section = node.querySelector('.model-queue-card')
     expect(section).not.toBeNull()
     expect(section?.getAttribute('data-queue-verdict')).toBe('unavailable')
-    expect(section?.textContent).toContain('session-bindings-unreadable')
+    expect(section?.querySelector('[data-reason]')?.getAttribute('data-reason')).toBe('session-bindings-unreadable') // B3: the code rides data-reason
   })
 
   it('preserves the 3px solid --sage-warning left border on .approvals-section inside .session-pending across light and dark themes (Contract §8.1)', () => {
@@ -435,7 +435,7 @@ describe('desktop session reads source projections instead of prototype observat
     expect(materials?.textContent).toContain('2 KB')
     expect(materials?.textContent).toContain('已发送')
     expect(materials?.textContent).toContain('截图.png')
-    expect(materials?.textContent).toContain('失败（too-large）')
+    expect(materials?.textContent).toContain('失败：提交的内容不符合要求')
     // Unread / unavailable / confirmed-empty stay three different facts — and the count
     // appears only for a real read (「资料 0」 is a fact; bare 「资料」 means never read).
     const findTab = (root: ParentNode, label: string) => [...root.querySelectorAll<HTMLElement>('.artifact-rail [role="tab"]')]

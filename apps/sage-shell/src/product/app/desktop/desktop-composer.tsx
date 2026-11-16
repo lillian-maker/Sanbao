@@ -17,6 +17,7 @@ import { switchDesktopPlanMode } from './plan-mode.js'
 import { createDesktopPlan } from './plans.js'
 import { estimateSessionUsageLedger, evaluateModelRoutingMatrix } from './relay-hub-engine.js'
 import { clearDesktopInput, selectDesktopInput } from './session-family.js'
+import { explainRefusal } from './reason-copy.js'
 import { SUBMIT_GATE_LABEL, type DesktopQueue, type DesktopSubmitGate } from './session.js'
 import { readPreferredSendShortcut } from './settings-view.js'
 
@@ -183,7 +184,7 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
       } else if (outcome.kind === 'unknown') {
         setPickNote('选择未完成（网络或超时）——候选未核验，请重新读取状态。')
       } else {
-        setPickNote(`选择被拒绝（${outcome.code}）；没有附加任何内容。`)
+        setPickNote(explainRefusal('选择被拒绝', outcome.code, '没有附加任何内容。'))
       }
     } finally {
       setPickBusy(false)
@@ -205,7 +206,7 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
       } else if (outcome.kind === 'unknown') {
         setNotice('附件上传结果未知（网络或超时）——请刷新状态核对。')
       } else {
-        setNotice(`附件上传被拒绝（${outcome.code}）。`)
+        setNotice(explainRefusal('附件上传被拒绝', outcome.code))
       }
     } finally {
       setAttBusyId(null)
@@ -229,7 +230,7 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
       } else if (outcome.kind === 'unknown') {
         setNotice('取消附件结果未知（网络或超时）。')
       } else {
-        setNotice(`取消附件被拒绝（${outcome.code}）。`)
+        setNotice(explainRefusal('取消附件被拒绝', outcome.code))
       }
     } finally {
       setAttBusyId(null)
@@ -297,7 +298,7 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
     if (listing.state !== 'read') {
       const fallbackBlock = buildWorkspaceRulesGuardrailBlock({ workspaceRoot })
       changeDraft(draft.trim() === '' ? fallbackBlock : `${draft}\n\n${fallbackBlock}`)
-      setNotice(`工作区候选文件未就绪（${listing.code}），已注入内置跨境四层红线规则。`)
+      setNotice(explainRefusal('工作区候选文件未就绪', listing.code, '已注入内置跨境四层红线规则。'))
       return
     }
     const ruleCandidates = filterWorkspaceRuleCandidates(listing.entries)
@@ -348,7 +349,9 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
             setNotice(`已创建 Spec 规格驱动计划「${spec.specTitle}」（${res.planId}）。`)
             onRefreshState?.()
           } else {
-            setNotice(`已生成 Spec 规格契约草稿（计划写入状态：${res.kind === 'refused' ? res.code : 'unknown'}）。`)
+            setNotice(res.kind === 'refused'
+              ? `已生成 Spec 规格契约草稿，${explainRefusal('计划写入未生效', res.code)}`
+              : '已生成 Spec 规格契约草稿，计划写入结果未知——请在编排页核对。')
           }
         })
       }
@@ -414,7 +417,9 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
             setNotice(`已启动多专家接力「${story.title}」（${res.planId}，接力链：${story.expertChain.join(' -> ')}）。`)
             onRefreshState?.()
           } else {
-            setNotice(`已加载接力模板「${story.title}」（计划写入状态：${res.kind === 'refused' ? res.code : 'unknown'}）。`)
+            setNotice(res.kind === 'refused'
+              ? `已加载接力模板「${story.title}」，${explainRefusal('计划写入未生效', res.code)}`
+              : `已加载接力模板「${story.title}」，计划写入结果未知——请在编排页核对。`)
           }
         })
       }
@@ -606,7 +611,9 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
                 setNotice(`已为当前事项创建「${wf.planTitle}」（${res.planId}），并填入交付物模板「${wf.deliverableName}」。`)
                 onRefreshState?.()
               } else {
-                setNotice(`已将「${wf.deliverableName}」模板填入草稿（计划创建状态：${res.kind === 'refused' ? res.code : 'unknown'}）。`)
+                setNotice(res.kind === 'refused'
+                  ? `已将「${wf.deliverableName}」模板填入草稿，${explainRefusal('计划创建未生效', res.code)}`
+                  : `已将「${wf.deliverableName}」模板填入草稿，计划创建结果未知——请在编排页核对。`)
               }
             })
           } else {
@@ -627,14 +634,15 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
             .filter((s) => s.kind === 'plugin' && s.ref !== plugin?.identity)
             .map((s) => <ComposerPluginChip key={`sel-pl:${s.ref}`} plugin={{ identity: s.ref, version: null, digestShort: null }} onRemove={() => { focusInput(); void clearDesktopInput('plugin', s.ref).then(() => onRefreshState?.()) }} />)
           : null}
-        {visibleAttachments.map((att) => <span key={att.itemId} className="composer-mode-chip" aria-label={`附件 ${att.name}`} data-attachment-stage={att.stage}>
+        {visibleAttachments.map((att) => <span key={att.itemId} className="composer-mode-chip" aria-label={`附件 ${att.name}`} data-attachment-stage={att.stage}
+          {...(att.code === null || att.code === undefined ? {} : { 'data-reason': att.code })}>
           <Icon name="file" size={12} />{att.name}
           <small className="composer-site-tag">
             {att.stage === 'candidate' ? '待上传'
               : att.stage === 'uploading' ? `上传中${att.sentBytes === null ? '' : ` ${String(att.sentBytes)}B`}`
               : att.stage === 'stored' ? '已就绪（随下条消息发送）'
-              : att.stage === 'source-changed' ? `源文件已变更（${att.code ?? 'attachment-source-changed'}）`
-              : `失败（${att.code ?? 'failed'}）`}
+              : att.stage === 'source-changed' ? '源文件已变更，请重新选择后再上传'
+              : '上传失败，可点「上传」重试'}
           </small>
           {(att.stage === 'candidate' || att.stage === 'failed') && matterRef !== undefined && workspaceRoot !== undefined
             ? <button type="button" className="text-button" aria-label={`上传附件 ${att.name}`} disabled={attBusyId !== null} onClick={() => { void uploadAttachmentItem(att.itemId) }}>上传</button>
@@ -711,8 +719,8 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
           open={openEntry === 'expert'} onOpenChange={(next) => setOpenEntry(next ? 'expert' : null)} />}
         <ComposerInputsEntry open={openEntry === 'inputs'} onOpenChange={(next) => setOpenEntry(next ? 'inputs' : null)}
           {...(inputSelections === undefined ? {} : { inputSelections })} navigate={navigate}
-          onPickSkill={(picked) => { setSkill(picked); focusInput(); if (hasSession) { void selectDesktopInput({ kind: 'skill', ref: picked.name }).then((res) => { if (res.kind === 'refused' && res.code === 'input-selections-limit-reached') { setSkill(null); setNotice(`技能挂载未生效（${res.code}）。`) } onRefreshState?.() }) } }}
-          onPickPlugin={(picked) => { setPlugin(picked); focusInput(); if (hasSession) { void selectDesktopInput({ kind: 'plugin', ref: picked.identity }).then((res) => { if (res.kind === 'refused' && res.code === 'input-selections-limit-reached') { setPlugin(null); setNotice(`插件挂载未生效（${res.code}）。`) } onRefreshState?.() }) } }} />
+          onPickSkill={(picked) => { setSkill(picked); focusInput(); if (hasSession) { void selectDesktopInput({ kind: 'skill', ref: picked.name }).then((res) => { if (res.kind === 'refused' && res.code === 'input-selections-limit-reached') { setSkill(null); setNotice(explainRefusal('技能挂载未生效', res.code)) } onRefreshState?.() }) } }}
+          onPickPlugin={(picked) => { setPlugin(picked); focusInput(); if (hasSession) { void selectDesktopInput({ kind: 'plugin', ref: picked.identity }).then((res) => { if (res.kind === 'refused' && res.code === 'input-selections-limit-reached') { setPlugin(null); setNotice(explainRefusal('插件挂载未生效', res.code)) } onRefreshState?.() }) } }} />
       </div>
         {queue?.state === 'read' && queue.occurrences.length > 0
           ? <span className="composer-queue-badge" title="排队中的消息">队列 {queue.occurrences.length}</span>

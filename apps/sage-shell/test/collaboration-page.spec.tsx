@@ -113,7 +113,7 @@ afterEach(() => { cleanups.splice(0).reverse().forEach(dispose => dispose()); vi
 describe('CollaborationPage', () => {
   it('renders a real empty state for read with zero rows, never the unavailable wording', async () => {
     const container = await mount(read([], []))
-    expect(text(container)).toContain('当前筛选下没有本地项目或 Issue。')
+    expect(text(container)).toContain('当前筛选下没有本地项目或工单。')
     expect(text(container)).not.toContain('协作存储不可用')
     // Here a reset IS meaningful: the store is readable and the filter is the reason for no rows.
     expect(container.querySelector('button[aria-label="重置筛选"]')).not.toBeNull()
@@ -124,7 +124,7 @@ describe('CollaborationPage', () => {
     expect(text(container)).toContain('协作存储不可用：')
     expect(recentRefusals().some((item) => item.code === 'collaboration-store-unavailable')).toBe(true) // B3: the code lives in diagnostics, not in page copy
     // The negative control: "no store" must never be worded as "no projects".
-    expect(text(container)).not.toContain('当前筛选下没有本地项目或 Issue。')
+    expect(text(container)).not.toContain('当前筛选下没有本地项目或工单。')
     // ...and it must not wear the empty-state skin: an alert, not a hollow card.
     const alert = container.querySelector('[role="alert"]')
     expect(alert).not.toBeNull()
@@ -138,7 +138,7 @@ describe('CollaborationPage', () => {
     const container = await mount(undefined)
     expect(text(container)).toContain('协作数据尚未读取。')
     expect(text(container)).not.toContain('协作存储不可用')
-    expect(text(container)).not.toContain('当前筛选下没有本地项目或 Issue。')
+    expect(text(container)).not.toContain('当前筛选下没有本地项目或工单。')
     expect(container.querySelector('.collaboration-pending')).not.toBeNull()
     expect(container.querySelector('button[aria-label="重置筛选"]')).toBeNull()
   })
@@ -147,8 +147,8 @@ describe('CollaborationPage', () => {
     const container = await mount(read([project()], [issue(), issue({ issueId: 'i2' })]))
     expect(text(container)).toContain('发布前页面核对')
     expect(text(container)).toContain('核对入口')
-    expect(text(container)).toContain('2 个本地 Issue')
-    expect(text(container)).toContain('本地项目 1 条 · 本地 Issue 2 条')
+    expect(text(container)).toContain('2 个本地工单')
+    expect(text(container)).toContain('本地项目 1 条 · 本地工单 2 条')
   })
 
   it('filters by status and by query, and says so honestly when nothing matches', async () => {
@@ -157,9 +157,9 @@ describe('CollaborationPage', () => {
     expect(text(container)).not.toContain('发布前页面核对')
     expect(text(container)).toContain('核对入口')
 
-    const search = byLabel(container, '搜索项目或 Issue') as HTMLInputElement
+    const search = byLabel(container, '搜索项目或工单') as HTMLInputElement
     await typeInto(search, '不存在的词')
-    expect(text(container)).toContain('当前筛选下没有本地项目或 Issue。')
+    expect(text(container)).toContain('当前筛选下没有本地项目或工单。')
   })
 
   it('opens a project detail with its own issues and a back path', async () => {
@@ -168,7 +168,7 @@ describe('CollaborationPage', () => {
     const detail = byLabel(container, '项目详情')
     expect(detail).not.toBeNull()
     expect(detail!.textContent).toContain('汇总入口')
-    expect(detail!.textContent).toContain('本地 Issue 1 条')
+    expect(detail!.textContent).toContain('本地工单 1 条')
     await click(control(container, '返回列表'))
     expect(byLabel(container, '项目列表')).not.toBeNull()
   })
@@ -277,7 +277,7 @@ describe('CollaborationPage — discussion section (QDR.P08)', () => {
     await click(byLabel(container, '我的工作')!)
     // Three families, three sentences: a work-item empty must not borrow the project wording.
     expect(text(container)).toContain('当前筛选下没有本地工作项。')
-    expect(text(container)).not.toContain('当前筛选下没有本地项目或 Issue。')
+    expect(text(container)).not.toContain('当前筛选下没有本地项目或工单。')
     expect(text(container)).not.toContain('当前筛选下没有本地讨论。')
   })
 
@@ -526,7 +526,7 @@ describe('CollaborationPage — discussion section (QDR.P08)', () => {
     await click(byLabel(container, '执行记录')!)
     // A reset button here would imply a filter the section does not have.
     expect(byLabel(container, '重置筛选')).toBeNull()
-    await click(byLabel(container, '项目与 Issue')!)
+    await click(byLabel(container, '项目与工单')!)
     expect(byLabel(container, '重置筛选')).not.toBeNull()
   })
 })

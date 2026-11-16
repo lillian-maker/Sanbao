@@ -76,7 +76,7 @@ describe('全部任务 table over the matterList projection (R4)', () => {
   it('renders the four columns from real row facts, with 未关联 instead of a blank workspace', async () => {
     const container = await mount({ matterList: THREE_WAY })
     const allTasks = page(container, '全部任务')
-    expect(allTasks, '全部任务 renders AllTasksPage, not 项目与 Issue').not.toBeNull()
+    expect(allTasks, '全部任务 renders AllTasksPage, not 项目与工单').not.toBeNull()
     expect([...allTasks!.querySelectorAll('.all-tasks-table thead th')].map(th => th.textContent))
       .toEqual(['任务', '工作区', '状态', '更新时间'])
 
@@ -161,7 +161,7 @@ describe('全部任务 table over the matterList projection (R4)', () => {
 
   it('keeps CollaborationPage reachable from the footer link', async () => {
     const container = await mount({ matterList: THREE_WAY })
-    await click(container.querySelector<HTMLButtonElement>('button[aria-label="查看项目与 Issue"]')!)
+    await click(container.querySelector<HTMLButtonElement>('button[aria-label="查看项目与工单"]')!)
     expect(page(container, '协作')).not.toBeNull()
   })
 })

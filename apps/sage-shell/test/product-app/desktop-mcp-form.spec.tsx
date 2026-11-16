@@ -156,7 +156,7 @@ describe('the add-custom-MCP form (ADR-0306)', () => {
     expect(posted).toHaveLength(1)
     expect(posted[0]?.[0]).toBe('/.sage/extensions/mcp')
     expect(JSON.parse(String(posted[0]?.[1]?.body))).toMatchObject({ action: 'save', serverName: 'probe', transport: 'stdio', command: 'node' })
-    expect(container.querySelector('.mcp-notice')?.textContent).toContain('保存被拒绝：mcp-name-taken')
+    expect(container.querySelector('.mcp-notice')?.textContent).toContain('保存被拒绝：已存在相同的内容')
   })
 
   it('identifies JSON candidates without importing anything (O08.mcp.json.preview)', async () => {

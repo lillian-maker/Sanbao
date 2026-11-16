@@ -91,7 +91,7 @@ export function ComposerInputsEntry({ open, onOpenChange, inputSelections, navig
               if (event.key === 'ArrowLeft') { event.stopPropagation(); if (skillsQuery === '') { event.preventDefault(); backToRoot() } }
             }} />
           {inputSelections === undefined || inputSelections.state === 'unavailable'
-            ? <p className="context-files-note" role="status">技能清单未接通（{inputSelections?.code ?? 'skills-unavailable'}）</p>
+            ? <p className="context-files-note" role="status" data-reason={inputSelections?.code ?? 'skills-unavailable'}>技能清单暂时读不出来。</p>
             : null}
           {inputSelections !== undefined && inputSelections.state === 'read' ? (() => {
             const bag = readSessionWindowBag() as { sageLocalExtensions?: { 技能?: readonly { readonly id: string; readonly displayName: string }[] } }
@@ -133,7 +133,7 @@ export function ComposerInputsEntry({ open, onOpenChange, inputSelections, navig
           {inputSelections?.state !== 'read'
             ? <>
               {inputSelections?.pluginsNote != null ? <p className="context-files-note" role="status">{inputSelections.pluginsNote}</p> : null}
-              <p className="context-files-note" role="status">插件清单未接通（{inputSelections?.code ?? 'plugins-unavailable'}）</p>
+              <p className="context-files-note" role="status" data-reason={inputSelections?.code ?? 'plugins-unavailable'}>插件清单暂时读不出来。</p>
             </>
             : null}
           {inputSelections !== undefined && inputSelections.state === 'read' ? (() => {

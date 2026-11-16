@@ -278,7 +278,7 @@ export function AccountEntry({ account, navigate, preferences, diagnostics }: { 
         onClick={() => setAppearanceOpen(value => !value)}><Icon name="theme" size={18} />外观<Icon name="right" size={14} /></button>
       {appearanceOpen && <div className="small-menu appearance-menu" role="menu" aria-label="快捷外观">
         {preferenceState.read.kind !== 'read'
-          ? <p className="appearance-note">偏好不可读（{preferenceState.read.code ?? 'device-preferences-unavailable'}）</p>
+          ? <p className="appearance-note" data-reason={preferenceState.read.code ?? 'device-preferences-unavailable'}>偏好暂时读不出来。</p>
           : QUICK_APPEARANCE_FIELDS.map((field) => <label key={field.key} className="appearance-field">
             {field.label}
             <select

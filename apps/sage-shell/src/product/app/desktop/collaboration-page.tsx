@@ -90,14 +90,14 @@ type View = 'list' | 'detail' | 'draft'
 /** 源工作台的 section 维度：项目/Issue 一族、讨论一族、我的工作一族。 */
 type Section = 'projects' | 'discussions' | 'my-work' | 'runs'
 const SEARCH_LABEL: Record<Section, string> = {
-  projects: '搜索项目或 Issue',
+  projects: '搜索项目或工单',
   discussions: '搜索讨论',
   'my-work': '搜索我的工作',
   // Runs are keyed by sequence, not text — this section hides the search box instead.
   runs: '执行记录不支持搜索',
 }
 const SECTION_LABEL: Record<Section, string> = {
-  projects: '项目与 Issue',
+  projects: '项目与工单',
   discussions: '讨论',
   'my-work': '我的工作',
   runs: '执行记录',
@@ -159,7 +159,7 @@ function collaborationBody(
 
   if (projects.length === 0 && issues.length === 0) {
     // 真实空态：store 可用，只是没有匹配的行。
-    return <div className="empty-card"><p className="page-note" role="status">当前筛选下没有本地项目或 Issue。</p></div>
+    return <div className="empty-card"><p className="page-note" role="status">当前筛选下没有本地项目或工单。</p></div>
   }
 
   return <>
@@ -170,13 +170,13 @@ function collaborationBody(
             <strong>{row.title}</strong>
             <span>{row.summary === '' ? '—' : row.summary}</span>
             <span className={`collaboration-status ${statusClass(row.status)}`}>{STATUS_LABEL[row.status]}</span>
-            <span className="collaboration-meta">{`${issueCountOf(row.projectId)} 个本地 Issue`}</span>
+            <span className="collaboration-meta">{`${issueCountOf(row.projectId)} 个本地工单`}</span>
           </button>
         </li>)}
       </ul>
       : null}
     {issues.length > 0
-      ? <ul className="collaboration-list" aria-label="Issue 列表">
+      ? <ul className="collaboration-list" aria-label="工单列表">
         {issues.map((row) => <li key={row.issueId} className="collaboration-row">
           <button type="button" className="collaboration-row-main" onClick={() => onSelect({ kind: 'issue', id: row.issueId })}>
             <strong>{row.title}</strong>
@@ -212,10 +212,10 @@ function projectDetail(
       </div>
       : null}
     {moveNote ? <p className="page-note" role="status">{moveNote}</p> : null}
-    <p className="page-note">{`本地 Issue ${own.length} 条`}</p>
+    <p className="page-note">{`本地工单 ${own.length} 条`}</p>
     {own.length > 0
-      ? <ul aria-label="该项目下的 Issue">{own.map((row) => <li key={row.issueId}>{`${row.title}（${STATUS_LABEL[row.status]}）`}</li>)}</ul>
-      : <p className="page-note" role="status">该项目下还没有 Issue。</p>}
+      ? <ul aria-label="该项目下的工单">{own.map((row) => <li key={row.issueId}>{`${row.title}（${STATUS_LABEL[row.status]}）`}</li>)}</ul>
+      : <p className="page-note" role="status">该项目下还没有工单。</p>}
   </section>
 }
 
@@ -226,14 +226,14 @@ function issueDetail(
   moveNote?: string,
 ): ReactNode {
   const project = projects.find((row) => row.projectId === issue.projectId)
-  return <section className="collaboration-detail" aria-label="Issue 详情">
+  return <section className="collaboration-detail" aria-label="工单详情">
     <strong>{issue.title}</strong>
     <p className="page-note">{issue.summary === '' ? '无摘要' : issue.summary}</p>
     <p className="page-note" role="status">{`状态：${STATUS_LABEL[issue.status]} · 更新于 ${issue.updatedAt}`}</p>
     {onMove !== undefined
-      ? <div className="page-tools" role="group" aria-label="切换 Issue 状态">
+      ? <div className="page-tools" role="group" aria-label="切换工单状态">
         {COLLAB_STATUS_OPTIONS.map((st) => <button key={st} type="button" className="text-button"
-          aria-label={`Issue 状态设为 ${STATUS_LABEL[st]}`} disabled={issue.status === st}
+          aria-label={`工单状态设为 ${STATUS_LABEL[st]}`} disabled={issue.status === st}
           onClick={() => onMove(issue.issueId, st)}>{STATUS_LABEL[st]}</button>)}
       </div>
       : null}
@@ -460,8 +460,8 @@ export function CollaborationPage({ readoutCollaboration, onChanged, onCarryToSe
   const moveIssue = (issueId: string, status: 'backlog' | 'active' | 'review' | 'done') => {
     setMoveNote('')
     void postDesktopCollaboration({ kind: 'issue-move', issueId, status }).then((res) => {
-      if (res.ok) { setMoveNote(`已更新 Issue 状态为「${STATUS_LABEL[status]}」。`); onChanged?.() }
-      else setMoveNote(explainRefusal('Issue 状态更新被拒绝', res.code ?? 'collaboration-store-unavailable'))
+      if (res.ok) { setMoveNote(`已更新工单状态为「${STATUS_LABEL[status]}」。`); onChanged?.() }
+      else setMoveNote(explainRefusal('工单状态更新被拒绝', res.code ?? 'collaboration-store-unavailable'))
     })
   }
   const moveDiscussion = (discussionId: string, status: 'open' | 'waiting' | 'resolved') => {
@@ -601,9 +601,9 @@ export function CollaborationPage({ readoutCollaboration, onChanged, onCarryToSe
           </button>
           : null}
         {section === 'projects' && projects.length > 0
-          ? <button type="button" className="text-button" aria-label="新建 Issue"
+          ? <button type="button" className="text-button" aria-label="新建工单"
             onClick={() => { const activeProjId = selected?.kind === 'project' ? selected.id : (projects[0]?.projectId ?? null); setDraftProject(activeProjId); setDraftTitle(''); setDraftSummary(''); setView('draft'); setSubmit({ kind: 'idle' }) }}>
-            新建 Issue
+            新建工单
           </button>
           : null}
         {view === 'detail' && selected !== null && onCarryToSession !== undefined
@@ -633,7 +633,7 @@ export function CollaborationPage({ readoutCollaboration, onChanged, onCarryToSe
           ? '新建本地工作项'
           : section === 'discussions'
             ? '新建本地讨论'
-            : draftProject === null ? '新建本地项目' : `在 ${draftProject} 下新建本地 Issue`}</p>
+            : draftProject === null ? '新建本地项目' : `在 ${draftProject} 下新建本地工单`}</p>
         <input aria-label="标题" placeholder="标题" value={draftTitle} maxLength={200}
           onChange={(event) => setDraftTitle(event.target.value)} />
         {section === 'my-work'
@@ -695,7 +695,7 @@ export function CollaborationPage({ readoutCollaboration, onChanged, onCarryToSe
           ? `本地工作项共 ${readoutCollaboration.workItems.length} 条`
           : section === 'discussions'
           ? `本地讨论 ${readoutCollaboration.discussions.length} 条`
-          : `本地项目 ${readoutCollaboration.projects.length} 条 · 本地 Issue ${readoutCollaboration.issues.length} 条`}
+          : `本地项目 ${readoutCollaboration.projects.length} 条 · 本地工单 ${readoutCollaboration.issues.length} 条`}
       </p>
       : null}
     {/* 重置筛选 只在「有筛选可重置」时出现。存储不可用或还没读取时，重置筛选既无效又误导：

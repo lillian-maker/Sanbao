@@ -232,7 +232,7 @@ describe('MaterialsSection thumbnails (T7)', () => {
     const container = await mountSection(createElement(MaterialsSection, {
       attachments: { state: 'read', items: [stored('att-broken', 'gone.png')] },
     }))
-    expect(container.textContent).toContain('预览不可用（attachment-unreadable）')
+    expect(container.textContent).toContain('预览不可用：找不到或读不到对应的内容')
     expect(container.querySelector('img.attachment-thumb')).toBeNull()
   })
 

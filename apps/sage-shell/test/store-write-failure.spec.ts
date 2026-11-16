@@ -74,7 +74,7 @@ describe('B3-2 / B3-3: corrupt file quarantine and same-ms collision avoidance',
 
 describe('B3-4 / B3-5 / B3-6: structured write failure across all 10 stores and UI refusal copy', () => {
   it('surfaces user-visible refusal copy for persistence-unavailable (B3-5)', () => {
-    expect(describeControlRefusal('persistence-unavailable')).toContain('persistence-unavailable')
+    expect(describeControlRefusal('persistence-unavailable')).not.toContain('persistence-unavailable') // B3: the code stays out of user copy
     expect(describeControlRefusal('persistence-unavailable')).toContain('未落盘')
   })
 

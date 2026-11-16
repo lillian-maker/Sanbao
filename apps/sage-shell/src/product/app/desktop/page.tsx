@@ -30,6 +30,7 @@ import { EXPERT_PRESET_BUNDLES } from './expert-skill-bundles.js'
 import { ExpertsPage, buildExpertAssignmentPrompt } from './experts.js'
 import type { ExpertRecord } from '../../expert-registry.generated.js'
 import { AutomationPage, KnowledgePage } from './observed-pages.js'
+import { explainRefusal } from './reason-copy.js'
 import { AllTasksPage } from './all-tasks-page.js'
 import { CollaborationPage } from './collaboration-page.js'
 import { MatterPartitionPage } from './matter-partition-page.js'
@@ -133,7 +134,7 @@ export function DesktopPage({
       } else if (outcome.kind === 'unknown') {
         setObserveNote('观察未完成（网络或超时）——产物未核验。')
       } else {
-        setObserveNote(`观察被拒绝（${outcome.code}）——不据此断言没有产出物。`)
+        setObserveNote(explainRefusal('观察被拒绝', outcome.code, '不据此断言没有产出物。'))
       }
       return outcome
     } finally {
@@ -177,7 +178,7 @@ export function DesktopPage({
     void openDesktopExternalLink(url).then((outcome) => {
       if (outcome.kind === 'opened') setNotice(`已在系统浏览器打开 ${outcome.target.scheme}://${outcome.target.host}`)
       else if (outcome.kind === 'unknown') setNotice('打开链接未完成（网络或超时）——未确认是否已打开。')
-      else setNotice(`打开链接被拒绝（${outcome.code}）`)
+      else setNotice(explainRefusal('打开链接被拒绝', outcome.code))
     })
   }
   const [accountRead, setAccountRead] = useState<DesktopBootstrapRead | { readonly kind: 'loading' }>({ kind: 'loading' })
@@ -345,7 +346,7 @@ export function DesktopPage({
         const code = receiptCode(receipt)
         setLoginConverging(false)
         if (code !== null) {
-          setNotice(`登录未受理（${code}）；本地状态未改变。`)
+          setNotice(explainRefusal('登录未受理', code, '本地状态未改变。'))
         } else if (receipt !== null && typeof receipt === 'object'
           && (receipt as { readonly auth?: unknown }).auth === 'signed-in') {
           setNotice('登录成功；正在同步状态。')
@@ -499,7 +500,7 @@ export function DesktopPage({
                         if (gen === null) return
                         void selectDesktopMatter(matterRef, gen).then((outcome) => {
                           if (outcome.state === 'selected') { setNotice(`已恢复事项「${matterRef}」会话上下文。`); refreshNow() }
-                          else if (outcome.state === 'refused') setNotice(`恢复事项未受理（${outcome.code}）。`)
+                          else if (outcome.state === 'refused') setNotice(explainRefusal('恢复事项未受理', outcome.code))
                         })
                       },
                     },
@@ -519,7 +520,7 @@ export function DesktopPage({
                     setNotice(`已恢复事项「${matterRef}」会话上下文。`)
                     refreshNow()
                   } else if (outcome.state === 'refused') {
-                    setNotice(`恢复事项未受理（${outcome.code}）。`)
+                    setNotice(explainRefusal('恢复事项未受理', outcome.code))
                   }
                 })
               }} />

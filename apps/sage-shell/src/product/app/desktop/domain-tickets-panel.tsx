@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import type { DesktopDomain, DesktopDomainTicket } from './lifecycle-actions.js'
 import { writeDesktopDomainTicket } from './lifecycle-actions.js'
+import { explainRefusal } from './reason-copy.js'
 import { EXPERT_REGISTRY } from '../../expert-registry.generated.js'
 import { EXPERT_PRESET_BUNDLES } from './expert-skill-bundles.js'
 import { formatRelativeTime } from './relative-time.js'
@@ -61,7 +62,7 @@ export function DomainTicketsPanel({ domain, onChanged }: {
         await onChanged?.()
         setNote(action === 'confirm' ? '工单已确认。' : '工单已驳回。')
       } else if (outcome.kind === 'refused') {
-        setNote(`工单操作被拒绝（${outcome.code}）。`)
+        setNote(explainRefusal('工单操作被拒绝', outcome.code))
       } else {
         setNote('工单操作未完成：域台账不可用。')
       }

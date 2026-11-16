@@ -139,7 +139,7 @@ describe('the session side-chat roster and actions (ADR-0316 / ADR-0428)', () =>
     const first = await mount(async () => unavailable)
     await openRail(first)
     expect(first.querySelector('[aria-label="侧聊"]')?.textContent)
-      .toContain('侧聊读取不可用（side-chat-unavailable）——不据此断言无侧聊。')
+      .toContain('侧聊暂时读不出来——不据此断言无侧聊。')
     const empty = classifyDesktopState({
       ...desktopSessionPayload(),
       sideChats: { state: 'read', code: null, items: [] },

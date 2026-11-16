@@ -51,7 +51,7 @@ function refusalText(code: string): string {
     case 'automation-not-found': return '自动化不存在'
     case 'automation-no-playbook': return '还没有绑定流程模板，不能执行此操作'
     case 'automation-invalid': return '自动化参数无效'
-    default: return code
+    default: return describeReasonFamily(code)
   }
 }
 

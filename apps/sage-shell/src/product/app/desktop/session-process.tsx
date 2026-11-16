@@ -251,7 +251,7 @@ export function ProcessTrajectory({ toolResults, turnProcess, ...handlers }: {
   readonly turnProcess?: DesktopTurnProcess
 } & ProcessItemHandlers): ReactNode {
   if (toolResults.state !== 'read') {
-    return <p className="control-note" role="status">工具结果读取不可用（{toolResults.reason}）——不据此断言无结果。</p>
+    return <p className="control-note" role="status" data-reason={toolResults.reason}>工具结果暂时读不出来——不据此断言无结果。</p>
   }
   if (toolResults.results.length === 0) {
     return <p className="control-note">本会话暂无工具执行记录。</p>
@@ -302,7 +302,7 @@ export function ProcessResults({ toolResults, turnProcess, live = false, exclude
     // An unavailable read is named with its reason — never rendered as "no results".
     return <section className="tool-results-section" aria-label="工具结果">
       <strong>工具结果</strong>
-      <p className="control-note" role="status">工具结果读取不可用（{toolResults.reason}）——不据此断言无结果。</p>
+      <p className="control-note" role="status" data-reason={toolResults.reason}>工具结果暂时读不出来——不据此断言无结果。</p>
     </section>
   }
   if (toolResults.results.length === 0) return null

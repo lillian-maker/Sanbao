@@ -12,7 +12,7 @@ import { decideUsageAlert, usageAlertSentence } from './usage-alert.js'
  *  `read` 给真实数字，`unavailable` 给原因码，`undefined`（尚未读到）给「尚未读取」。
  *  **没有第四个答案「当作 0」**：把缺读数画成 0% 会让人误以为额度充足。
  *
- *  帧 63 的三张汇总卡（本期额度 / 本回合 Token 消耗 / 账单与发票）共用这一条读数。
+ *  帧 63 的三张汇总卡（本期额度 / 本回合用量 / 账单与发票）共用这一条读数。
  *  本地估算记录走 `/.sage/billing`（Q-L1 本地推算），由 BillingEstimateSection 自取数：
  *  只显示真实生成的 BILL- 估算快照与价目表，不填任何厂商账单金额。
  *  第三方账单、发票与官网加购没有 provider 且按 Q-L2 决策不接入外部支付页——
@@ -139,7 +139,7 @@ export function UsageBillingPage({ usage, tokens, navigate, settings }: { readon
     <header className="partition-header">
       <div>
         <h1>用量与账单</h1>
-        <p className="page-note">这里显示套餐额度与资源包的用量。本版本暂不显示账单明细。</p>
+        <p className="page-note">查看套餐额度与资源包的用量；账单明细本版本暂未开放。</p>
       </div>
       <button type="button" className="text-button" aria-label="返回任务输入" onClick={() => navigate('新任务')}>返回任务输入</button>
     </header>
@@ -157,7 +157,7 @@ export function UsageBillingPage({ usage, tokens, navigate, settings }: { readon
             </>}
       </section>
       <section className="usage-card" aria-label="本回合消耗">
-        <h2>本回合 Token 消耗</h2>
+        <h2>本回合用量</h2>
         {tokens === undefined
           ? <p className="workspace-note" role="status">还没有读到本回合消耗。</p>
           : tokens.state === 'unavailable'

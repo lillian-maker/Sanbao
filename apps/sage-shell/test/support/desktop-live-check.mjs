@@ -972,7 +972,7 @@ try {
       return {
         rows,
         hasList: page.querySelector('ul[aria-label="知识库列表"]') !== null,
-        hasEmpty: page.textContent.includes('暂无知识库'),
+        hasEmpty: page.textContent.includes('还没有知识库'),
         hasUnavailable: page.textContent.includes('知识库服务未接通'),
         statusText: page.querySelector('.empty-card p[role="status"]')?.textContent ?? null,
       }
@@ -993,12 +993,12 @@ try {
         assert.equal(pane.rows.length, 0)
         assert.equal(pane.hasList, false)
       } else if (readout.bases.length === 0) {
-        assert.equal(pane.hasEmpty, true, 'an empty index must render 暂无知识库')
+        assert.equal(pane.hasEmpty, true, 'an empty index must render 还没有知识库')
         assert.equal(pane.hasUnavailable, false, 'an empty index must not render 未接通')
         assert.equal(pane.rows.length, 0)
         assert.equal(pane.hasList, false)
       } else {
-        assert.equal(pane.hasEmpty, false, 'a populated index must not render 暂无知识库')
+        assert.equal(pane.hasEmpty, false, 'a populated index must not render 还没有知识库')
         assert.equal(pane.hasUnavailable, false, 'a populated index must not render 未接通')
         assert.equal(pane.rows.length, readout.bases.length)
         assert.deepEqual(pane.rows.map(row => row.id), readout.bases.map(base => base.baseId))

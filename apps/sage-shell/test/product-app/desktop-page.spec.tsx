@@ -564,7 +564,8 @@ describe('T02 account entry reads the local-system bootstrap', () => {
     click(button(container, '账号与设置'))
     requests.mockResolvedValue(new Response(JSON.stringify({ code: 'idp-unreachable', stage: 'login', retryable: true, correlation: 'x' }), { status: 200 }))
     await act(async () => { button(container, '登录').click() })
-    expect(container.textContent).toContain('idp-unreachable')
+    expect(container.textContent).toContain('登录未受理：服务暂时不可用，请稍后重试。本地状态未改变。')
+    expect(recentRefusals().some((item) => item.code === 'idp-unreachable')).toBe(true) // B3: the code lives in diagnostics, not in page copy
     expect(container.textContent).not.toContain('登录请求已发出')
   })
 
@@ -806,7 +807,7 @@ describe('OBS04/P06: the account surface is driven by its compliant local-system
     click(button(container, '账号与设置'))
     click(button(container, '外观'))
     const quick = node(container, '[aria-label="快捷外观"]')
-    expect(quick.textContent).toContain('偏好不可读（device-preferences-unavailable）')
+    expect(quick.textContent).toContain('偏好暂时读不出来。')
     expect(quick.querySelector('select')).toBeNull()
   })
 
@@ -1903,7 +1904,8 @@ describe('P7-O4 model label pre-read and P1 workspace deep links', () => {
     click(button(container, '发送任务'))
     await settle()
     expect(container.querySelector('[aria-label="开工确认卡"]')).toBeNull()
-    expect(container.textContent).toContain('未能生成开工确认卡（draft/create：draft-custody-unavailable）')
+    expect(container.textContent).toContain('未能生成开工确认卡：服务暂时不可用，请稍后重试。草稿已保留。')
+    expect(recentRefusals().some((item) => item.code === 'draft-custody-unavailable')).toBe(true) // B3: the code lives in diagnostics, not in page copy
     expect(node<HTMLTextAreaElement>(container, 'textarea').value).toBe('一句话任务')
   })
 

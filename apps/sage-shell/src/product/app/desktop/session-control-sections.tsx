@@ -53,8 +53,8 @@ export function ApprovalsSection({ approvals, onAnswer, onWithdraw, onRevokeGran
   if (approvals.state === 'unavailable') {
     return <section className="approvals-section" aria-label="外部授权等待" data-approvals-state="unavailable">
       <strong>外部授权等待</strong>
-      <p className="control-note" role="status">
-        等待项读取不可用（{approvals.code ?? 'approvals-unavailable'}）——不据此断言没有待批准的操作。
+      <p className="control-note" role="status" data-reason={approvals.code ?? 'approvals-unavailable'}>
+        等待项暂时读不出来——不据此断言没有待批准的操作。
       </p>
     </section>
   }
@@ -174,8 +174,8 @@ export function ClarificationsSection({ clarifications, onAnswer }: {
   if (clarifications.state === 'unavailable') {
     return <section className="clarifications-section" aria-label="等待澄清" data-clarifications-state="unavailable">
       <strong>等待澄清</strong>
-      <p className="control-note" role="status">
-        澄清读取不可用（{clarifications.code ?? 'clarifications-unavailable'}）——不据此断言没有待回答的问题。
+      <p className="control-note" role="status" data-reason={clarifications.code ?? 'clarifications-unavailable'}>
+        澄清暂时读不出来——不据此断言没有待回答的问题。
       </p>
     </section>
   }
@@ -317,7 +317,7 @@ export function ModelQueueCard({ queue, onVerify }: {
   if (queue.state === 'unavailable') {
     return <section className="model-queue-card" aria-label="模型排队" data-queue-verdict="unavailable">
       <strong>模型排队状态不可用</strong>
-      <p className="queue-reason">读取失败（{queue.reason ?? 'model-queue-unavailable'}）——不据此断言没有排队或重试。</p>
+      <p className="queue-reason" data-reason={queue.reason ?? 'model-queue-unavailable'}>排队状态暂时读不出来——不据此断言没有排队或重试。</p>
       {onVerify !== undefined
         ? <button type="button" className="text-button" aria-label="核对排队状态" onClick={() => onVerify()}>核对</button>
         : null}
@@ -478,7 +478,7 @@ export function ToolResultFieldView({ field, onArtifactOpen, onOpenExternal, onS
       ? <button type="button" className="text-button" aria-label={`打开图片产物 ${field.name}`} onClick={() => onArtifactOpen(field.artifactId)}>{field.name}</button>
       : <span className="tool-result-link">{field.name}</span>
   }
-  return <span className="tool-result-note">未受理（{field.code}）。</span>
+  return <span className="tool-result-note" data-reason={field.code}>未受理。</span>
 }
 
 export function ToolResultsSection({ toolResults, onArtifactOpen, onOpenExternal, onSuggest }: {
@@ -491,7 +491,7 @@ export function ToolResultsSection({ toolResults, onArtifactOpen, onOpenExternal
     // An unavailable read is named with its reason — never rendered as "no results".
     return <section className="tool-results-section" aria-label="工具结果">
       <strong>工具结果</strong>
-      <p className="control-note" role="status">工具结果读取不可用（{toolResults.reason}）——不据此断言无结果。</p>
+      <p className="control-note" role="status" data-reason={toolResults.reason}>工具结果暂时读不出来——不据此断言无结果。</p>
     </section>
   }
   if (toolResults.results.length === 0) return null

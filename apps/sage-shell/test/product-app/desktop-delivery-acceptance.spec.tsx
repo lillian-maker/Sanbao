@@ -135,7 +135,7 @@ describe('delivery acceptance card (frame 08)', () => {
     vi.stubGlobal('fetch', fetcher)
     const container = mount({ artifacts: cards(1), matterRef: 'matter:one' })
     await click(button(container, '验收通过 产物-0.md'))
-    expect(container.textContent).toContain('验收服务不可用（acceptance-store-unavailable）；未写入任何决定。')
+    expect(container.textContent).toContain('验收服务暂时不可用，未写入任何决定。')
     expect(container.textContent).not.toContain('已验收')
   })
 

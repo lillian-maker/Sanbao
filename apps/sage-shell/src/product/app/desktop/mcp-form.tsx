@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 
 import { readDesktopMcpServers, writeDesktopMcp, type DesktopMcpServer } from './lifecycle-actions.js'
+import { explainRefusal } from './reason-copy.js'
 
 /** T6 (dsh-mcp-client 挂载): the add-custom-MCP form (O08) — now a REAL save + management face.
  *
@@ -81,7 +82,7 @@ export function McpForm({ onClose }: McpFormProps): ReactNode {
       setCatalogNote(catalog.mountNote)
     } else {
       setServers(null)
-      setCatalogNote(`MCP 服务层不可用（${catalog.code}）。`)
+      setCatalogNote(explainRefusal('MCP 服务不可用', catalog.code))
     }
   }
 
@@ -97,7 +98,7 @@ export function McpForm({ onClose }: McpFormProps): ReactNode {
     setNotice('')
     const serverName = serverNamePreview(name.trim())
     if (name.trim() === '' || serverName === '' || !/^[A-Za-z0-9_-]{1,32}$/.test(serverName)) {
-      setNotice('请填写名称（映射为 serverName 后须匹配 [A-Za-z0-9_-]{1,32}）。')
+      setNotice('请填写名称（1–32 位字母、数字、下划线或连字符）。')
       return
     }
     if (transport === '') {
@@ -144,14 +145,14 @@ export function McpForm({ onClose }: McpFormProps): ReactNode {
       return
     }
     if (outcome.kind === 'refused') {
-      setNotice(`保存被拒绝：${outcome.code}`)
+      setNotice(explainRefusal('保存被拒绝', outcome.code))
       return
     }
     if (outcome.kind === 'unavailable') {
-      setNotice(`MCP 服务层不可用（${outcome.code}）；本次没有生效。`)
+      setNotice(explainRefusal('MCP 服务不可用', outcome.code, '本次没有生效。'))
       return
     }
-    setNotice(`保存结果异常（${outcome.kind}）。`)
+    setNotice('保存结果异常——请刷新列表核对后再试。')
   }
 
   const remove = async (server: DesktopMcpServer): Promise<void> => {
@@ -165,14 +166,14 @@ export function McpForm({ onClose }: McpFormProps): ReactNode {
       return
     }
     if (outcome.kind === 'refused') {
-      setNotice(`删除被拒绝：${outcome.code}`)
+      setNotice(explainRefusal('删除被拒绝', outcome.code))
       return
     }
     if (outcome.kind === 'unavailable') {
-      setNotice(`MCP 服务层不可用（${outcome.code}）。`)
+      setNotice(explainRefusal('MCP 服务不可用', outcome.code))
       return
     }
-    setNotice(`删除结果异常（${outcome.kind}）。`)
+    setNotice('删除结果异常——请刷新列表核对后再试。')
   }
 
   const previewJson = (): void => {

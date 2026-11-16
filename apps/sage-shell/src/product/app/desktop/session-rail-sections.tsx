@@ -17,6 +17,7 @@ import {
   sendDesktopSideChat,
   type DesktopSideChatMessage,
 } from './side-chats.js'
+import { describeReasonFamily, explainRefusal, recordRefusal } from './reason-copy.js'
 
 /** ADR-0314 (M03): the read-only terminal roster and bounded output pages (the Ticket 043 route).
  *  Opening/closing the output never touches the run, and nothing here writes. */
@@ -36,9 +37,9 @@ export function TerminalSection({ terminal, onRead }: {
   if (terminal.state !== 'read') {
     return <section className="terminal-section" aria-label="集成终端">
       <div className="session-drawer-body">
-        <p className="control-note" role="status">{terminal.state === 'no-session'
+        <p className="control-note" role="status" data-reason={terminal.reason ?? 'terminal-unavailable'}>{terminal.state === 'no-session'
           ? '还没有会话：没有终端可读。'
-          : `终端不可用（${terminal.reason ?? 'terminal-unavailable'}）。`}</p>
+          : '终端暂时读不出来，这不代表当前没有终端。'}</p>
       </div>
     </section>
   }
@@ -83,7 +84,7 @@ export function TerminalSection({ terminal, onRead }: {
                 }}>读取下一段输出</button>
               : null}
           </>
-          : <p className="control-note" role="status">输出未受理（{page.read.code}）。</p>
+          : <p className="control-note" role="status" data-reason={page.read.code}>输出未受理。</p>
         : null}
     </div>
   </section>
@@ -111,9 +112,9 @@ export function JobsSection({ jobs, onRead }: {
   if (jobs.state !== 'read') {
     return <section className="terminal-section" aria-label="后台任务">
       <div className="session-drawer-body">
-        <p className="control-note" role="status">{jobs.state === 'no-session'
+        <p className="control-note" role="status" data-reason={jobs.reason ?? 'jobs-unavailable'}>{jobs.state === 'no-session'
           ? '还没有会话：没有后台任务可读。'
-          : `后台任务不可用（${jobs.reason ?? 'jobs-unavailable'}）——不据此断言没有任务。`}</p>
+          : '后台任务暂时读不出来，这不代表当前没有任务。'}</p>
       </div>
     </section>
   }
@@ -158,7 +159,7 @@ export function JobsSection({ jobs, onRead }: {
                 }}>读取下一段输出</button>
               : null}
           </>
-          : <p className="control-note" role="status">输出未受理（{page.read.code}）。</p>
+          : <p className="control-note" role="status" data-reason={page.read.code}>输出未受理。</p>
         : null}
     </div>
   </section>
@@ -188,7 +189,7 @@ export function SideChatsSection({
   if (sideChats.state !== 'read') {
     return <section className="side-chats-section" aria-label="侧聊">
       <div className="session-drawer-body">
-        <p className="control-note" role="status">侧聊读取不可用（{sideChats.code ?? 'side-chats-unavailable'}）——不据此断言无侧聊。</p>
+        <p className="control-note" role="status" data-reason={sideChats.code ?? 'side-chats-unavailable'}>侧聊暂时读不出来——不据此断言无侧聊。</p>
       </div>
     </section>
   }
@@ -208,7 +209,7 @@ export function SideChatsSection({
       } else if (outcome.kind === 'unknown') {
         setNote('新建侧聊未完成（网络或超时）——请刷新核对。')
       } else {
-        setNote(`新建侧聊被拒绝（${outcome.code}）。`)
+        setNote(explainRefusal('新建侧聊被拒绝', outcome.code))
       }
     } finally {
       setBusyKey(null)
@@ -237,7 +238,7 @@ export function SideChatsSection({
       } else if (outcome.kind === 'unknown') {
         setNote(`发送到侧聊 ${sideChatId} 结果未知（网络或超时）——请先单独回看核对，勿直接重发。`)
       } else {
-        setNote(`发送到侧聊 ${sideChatId} 被拒绝（${outcome.code}）。`)
+        setNote(explainRefusal(`发送到侧聊 ${sideChatId} 被拒绝`, outcome.code))
       }
     } finally {
       setBusyKey(null)
@@ -255,7 +256,7 @@ export function SideChatsSection({
       } else if (outcome.kind === 'unknown') {
         setNote(`回看侧聊 ${sideChatId} 未完成（网络或超时）。`)
       } else {
-        setNote(`回看侧聊 ${sideChatId} 被拒绝（${outcome.code}）。`)
+        setNote(explainRefusal(`回看侧聊 ${sideChatId} 被拒绝`, outcome.code))
       }
     } finally {
       setBusyKey(null)
@@ -280,9 +281,10 @@ export function SideChatsSection({
         setNote(`已从侧聊 ${sideChatId} 带回主对话（主会话回执 ${outcome.mainRequestId}）。`)
         onChanged?.()
       } else if (outcome.kind === 'unknown') {
-        setNote(`带回主对话结果未确认（${outcome.code}）——主对话可能已收到，请核对主会话消息，切勿直接重发。`)
+        recordRefusal('带回主对话结果未确认', outcome.code)
+        setNote('带回主对话结果未确认——主对话可能已收到，请核对主会话消息，切勿直接重发。')
       } else {
-        setNote(`带回主对话被拒绝（${outcome.code}）。`)
+        setNote(explainRefusal('带回主对话被拒绝', outcome.code))
       }
     } finally {
       setBusyKey(null)
@@ -401,7 +403,7 @@ export function SessionArchiveSection({
       : await onSelect?.(kind, ref)
     if (outcome === undefined) return
     if (outcome.kind === 'unknown') setNote('选择未确认（网络或超时）——以服务快照为准。')
-    else if (outcome.kind === 'refused') setNote(`选择被拒绝（${outcome.code}）。`)
+    else if (outcome.kind === 'refused') setNote(explainRefusal('选择被拒绝', outcome.code))
   })
 
   return <section className="session-archive-section" aria-label="会话档案">
@@ -438,7 +440,7 @@ export function SessionArchiveSection({
               ? <p className="control-note" role="status">当前事项还没有会话。</p>
               : runs.kind === 'unknown'
                 ? <p className="control-note" role="status">读取未完成——历史未核验。</p>
-                : <p className="control-note" role="status">历史读取被拒绝（{runs.code}）——不据此断言没有历史。</p>}
+                : <p className="control-note" role="status" data-reason={runs.code}>历史暂时读不出来——不据此断言没有历史。</p>}
       </div>
 
       {detail !== null
@@ -488,10 +490,10 @@ function RunDetailBody({ detail }: { readonly detail: DesktopRunDetail }): React
       </ul>}
     </>
   }
-  if (detail.kind === 'missing') return <p className="control-note" role="status">该运行读不到（{detail.code}）。</p>
+  if (detail.kind === 'missing') return <p className="control-note" role="status" data-reason={detail.code}>该运行读不到。</p>
   if (detail.kind === 'no-session') return <p className="control-note" role="status">当前事项还没有会话。</p>
   if (detail.kind === 'unknown') return <p className="control-note" role="status">读取未完成——详情未核验。</p>
-  return <p className="control-note" role="status">详情读取被拒绝（{detail.code}）。</p>
+  return <p className="control-note" role="status" data-reason={detail.code}>详情暂时读不出来。</p>
 }
 
 
@@ -532,7 +534,7 @@ function MaterialThumb({ itemId, name }: {
   }
   // The store's own 'attachment-not-image' verdict is the image check itself — not a failure.
   if (outcome.kind === 'refused' && outcome.code === 'attachment-not-image') return null
-  return <span className="attachment-thumb-note" role="status">{outcome.kind === 'refused' ? `预览不可用（${outcome.code}）` : '预览不可用'}</span>
+  return <span className="attachment-thumb-note" role="status">{outcome.kind === 'refused' ? explainRefusal('预览不可用', outcome.code) : '预览不可用'}</span>
 }
 
 /** ADR-0459 (frame 05/13 资料 tab): the session's attachment roster, read-only. Picking,
@@ -552,7 +554,7 @@ export function MaterialsSection({ attachments }: {
               <MaterialThumb itemId={item.itemId} name={item.name} />
               <span className="control-item-text">{item.name}</span>
               <span className="control-item-badge">{attachmentBytesLabel(item.bytes)}</span>
-              <span className="tool-result-note">{ATTACHMENT_STAGE_LABEL[item.stage]}{item.code === null ? '' : `（${item.code}）`}</span>
+              <span className="tool-result-note" {...(item.code === null ? {} : { 'data-reason': item.code })}>{ATTACHMENT_STAGE_LABEL[item.stage]}{item.stage === 'failed' && item.code !== null ? `：${describeReasonFamily(item.code)}` : ''}</span>
             </li>)}</ul>}
     </div>
   </section>

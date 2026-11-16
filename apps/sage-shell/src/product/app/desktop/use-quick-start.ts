@@ -9,6 +9,7 @@ import type { DesktopSession, DesktopSessionAction } from './session.js'
 import type { ComposerWorkspacePick } from './composer-workspace-pick.js'
 import type { QuickStartView } from './desktop-home-content.js'
 import { prepareQuickStart, startQuickMatter, fetchKickoffPlan, QUICK_START_FIELDS, type KickoffPlanState, type QuickStartPrepared } from './quick-start.js'
+import { describeReasonFamily, recordRefusal } from './reason-copy.js'
 
 export function useQuickStart({ state, session, actOnSession, refreshNow, setNotice, pendingWorkspace, clearWorkspacePick }: {
   readonly state: DesktopReadState
@@ -39,7 +40,8 @@ export function useQuickStart({ state, session, actOnSession, refreshNow, setNot
     const prepared = await prepareQuickStart(text)
     if (prepared.state === 'refused') {
       setQuickStart(null)
-      setNotice(`未能生成开工确认卡（${prepared.step}：${prepared.code}）；草稿已保留。`)
+      recordRefusal(`开工确认卡 ${prepared.step}`, prepared.code)
+      setNotice(`未能生成开工确认卡：${describeReasonFamily(prepared.code)}。草稿已保留。`)
       return
     }
     setQuickStart({ phase: 'confirm', prepared: prepared.value })
@@ -62,7 +64,8 @@ export function useQuickStart({ state, session, actOnSession, refreshNow, setNot
       edited ? { deliverable, responsibility } : undefined)
     if (started.state === 'refused') {
       setQuickStart(null)
-      setNotice(`开工未受理（${started.step}：${started.code}）；草稿已保留。`)
+      recordRefusal(`开工受理 ${started.step}`, started.code)
+      setNotice(`开工未受理：${describeReasonFamily(started.code)}。草稿已保留。`)
       return
     }
     clearWorkspacePick()

@@ -153,7 +153,7 @@ describe('review reports section (S023)', () => {
 
   it('renders the named unavailable state instead of fabricated rows', async () => {
     const container = await mount({ state: 'unavailable', code: 'review-store-unavailable' }, 'matter-001')
-    expect(container.textContent).toContain('review-store-unavailable')
+    expect(container.querySelector('.review-note')?.getAttribute('data-reason')).toBe('review-store-unavailable') // B3: the code rides data-reason
     expect(container.querySelector('.review-finding')).toBeNull()
   })
 

@@ -504,7 +504,7 @@ export function ModelsPane({ credential, modelRoutes }: {
         })}
       </ul>
       : routes === null && listRead !== null && listRead.kind === 'unavailable'
-        ? <p className="settings-observed-note" role="status">模型列表读取失败（{listRead.code}）。</p>
+        ? <p className="settings-observed-note" role="status" data-reason={listRead.code}>模型列表暂时读不出来。</p>
         : <p className="settings-models-empty">暂无自定义模型，点击添加模型开始使用</p>}
     {notice !== null && !formOpen
       ? <div className="settings-observed-note-bar">
@@ -673,10 +673,10 @@ export function ModelsPane({ credential, modelRoutes }: {
                 <div className="settings-models-field">
                   <label>类型</label>
                   <ModelSelectMenu panel="type" label="类型"
-                    value={provider === 'deepseek' ? '按量付费' : 'Token plan'}
+                    value={provider === 'deepseek' ? '按量付费' : '套餐额度'}
                     open={panel === 'type'} onOpen={() => setPanel('type')}
                     onClose={() => setPanel(null)}>
-                    {(provider === 'deepseek' ? DEEPSEEK_TYPE_OPTIONS : ['Token plan']).map(option =>
+                    {(provider === 'deepseek' ? DEEPSEEK_TYPE_OPTIONS : ['套餐额度']).map(option =>
                       <button type="button" role="option" aria-selected="true" tabIndex={0} key={option}
                         onClick={() => setPanel(null)}>
                         <span>{option}</span><span aria-hidden="true">✓</span>

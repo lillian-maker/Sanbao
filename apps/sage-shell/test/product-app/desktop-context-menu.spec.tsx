@@ -153,7 +153,7 @@ describe('QDR.O02.skills.menu.open', () => {
     }))
     const root = await openInputsMenu(container)
     await click(menuControl(root, '技能'))
-    expect(menu(container, '技能选择').textContent).toContain('技能清单未接通（input-selections-unavailable）')
+    expect(menu(container, '技能选择').textContent).toContain('技能清单暂时读不出来。')
     expect(container.querySelector('button[aria-label^="选择技能"]')).toBeNull()
   })
 
@@ -235,7 +235,7 @@ describe('QDR.O02.plugins.menu.open', () => {
     await click(menuControl(root, '插件'))
     const plugins = menu(container, '插件选择')
     expect(plugins.textContent).toContain('未核验：挂载清单不可读。')
-    expect(plugins.textContent).toContain('input-selections-unavailable')
+    expect(plugins.querySelector('[data-reason]')?.getAttribute('data-reason')).toBe('input-selections-unavailable') // B3: the code rides data-reason
   })
 
   it('returns to the root on ArrowLeft and closes on Escape to the opener', async () => {

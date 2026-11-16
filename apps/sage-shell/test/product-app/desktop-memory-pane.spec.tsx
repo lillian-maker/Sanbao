@@ -150,7 +150,8 @@ describe('memory pane (S070)', () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ code: 'memory-store-unavailable' }), { status: 200 })))
     const container = await mountMemory()
     const region = container.querySelector('[aria-label="记忆"]') as HTMLElement
-    expect(region.textContent).toContain('本机记忆存储暂不可用')
+    expect(region.textContent).toContain('本机记忆暂时读不出来')
+    expect(region.querySelector('[data-reason]')?.getAttribute('data-reason')).toBe('memory-store-unavailable') // B3: the code rides data-reason
     expect(region.textContent).not.toContain('已保存 0')
   })
 })

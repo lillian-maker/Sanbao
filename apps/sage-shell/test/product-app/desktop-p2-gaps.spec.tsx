@@ -234,7 +234,7 @@ describe('gap 2 (frame 13): right-rail tabs', () => {
     const toggle = [...container.querySelectorAll<HTMLButtonElement>('.artifact-versions-entry .text-button')]
       .find((button) => button.textContent === '版本历史')
     await act(async () => { toggle?.click() })
-    expect(container.querySelector('.artifact-versions')?.textContent).toContain('版本历史不可用：artifact-versions-unavailable')
+    expect(container.querySelector('.artifact-versions')?.textContent).toContain('版本历史暂时读不出来。')
     expect(container.querySelector('.artifact-versions-compare')).toBeNull()
   })
 })

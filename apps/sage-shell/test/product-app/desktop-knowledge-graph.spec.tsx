@@ -104,7 +104,7 @@ describe('knowledge graph view (S042)', () => {
 
   it('paints the named unavailable state on a malformed projection', async () => {
     const container = await mountWith({ state: 'read', entities: 'bogus' })
-    expect(container.textContent).toContain('知识图谱暂不可用')
+    expect(container.textContent).toContain('知识图谱暂时读不出来')
     expect(container.querySelector('svg')).toBeNull()
   })
 })

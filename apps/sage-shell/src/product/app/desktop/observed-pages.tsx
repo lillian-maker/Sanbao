@@ -13,6 +13,8 @@ import { Icon } from './icons.js'
 import { createDesktopKnowledgeBase, type DesktopReadoutKnowledge } from './client.js'
 import { readDesktopKnowledgeBase, type DesktopAutomation, type DesktopDomain, type DesktopKnowledgeBaseDetail, type DesktopKnowledgeEntry, type DesktopScheduleCatalog } from './lifecycle-actions.js'
 import { AutomationRunsPanel } from './automation-runs-panel.js'
+import { explainRefusal } from './reason-copy.js'
+import { StatePanel } from './state-panel.js'
 import { DomainTicketsPanel } from './domain-tickets-panel.js'
 import { SchedulePanel } from './schedule-panel.js'
 import { buildCrossBorderLoopSchedule } from './overseas-commerce-engine.js'
@@ -21,7 +23,7 @@ import { KnowledgeGraphView } from './knowledge-graph-view.js'
 function notWiredNote(slot: DesktopReadoutKnowledge | undefined, fallbackReason: string): ReactNode {
   if (slot !== undefined && slot.state === 'read') return null
   const reason = slot !== undefined && slot.state === 'unavailable' ? slot.reason : fallbackReason
-  return <div className="empty-card"><p className="page-note" role="status">{`知识库服务未接通（${reason}）`}</p></div>
+  return <div className="empty-card"><p className="page-note" role="status" data-reason={reason}>知识库暂时读不出来，这不代表没有知识库。</p></div>
 }
 
 /** T09 knowledge list: `read` renders the real local bases; an empty index is its own honest
@@ -37,11 +39,14 @@ function knowledgeBasesView(
     readonly onOpenBase: (baseId: string) => void
     readonly onUseKnowledgeBase?: (base: { readonly name: string; readonly path: string; readonly notes?: readonly string[] }) => void
     readonly onAppendDiskCard?: (baseId: string, baseName: string) => void
+    readonly onCreate?: () => void
   },
 ): ReactNode {
   if (slot === undefined || slot.state === 'unavailable') return notWiredNote(slot, 'knowledge-store-unavailable')
   if (slot.bases.length === 0) {
-    return <div className="empty-card"><p className="page-note" role="status">暂无知识库</p></div>
+    return <StatePanel tone="empty" icon="book" title="还没有知识库"
+      detail="把产品资料、流程和经验整理成知识库，任务对话可以按需引用其中内容。"
+      {...(options.onCreate === undefined ? {} : { primary: { label: '创建知识库', ariaLabel: '创建知识库', onClick: options.onCreate } })} />
   }
   const selectedWorkspaceId = options.filter === '全部工作区'
     ? null
@@ -54,7 +59,7 @@ function knowledgeBasesView(
     ? workspaceFiltered
     : workspaceFiltered.filter((base) => base.name.toLowerCase().includes(needle) || base.path.toLowerCase().includes(needle))
   if (visibleBases.length === 0) {
-    return <div className="empty-card"><p className="page-note" role="status">{needle !== '' && workspaceFiltered.length > 0 ? '没有匹配的知识库' : '当前筛选下没有知识库'}</p></div>
+    return <div className="empty-card"><p className="page-note" role="status">{needle !== '' && workspaceFiltered.length > 0 ? '没有匹配的知识库——换个关键词试试。' : '当前筛选下没有知识库——换个工作区或清除筛选试试。'}</p></div>
   }
   return <ul className="knowledge-bases" aria-label="知识库列表" data-layout={options.layout}>
     {visibleBases.map((base) => (
@@ -105,9 +110,9 @@ function knowledgeBaseDetailView(options: {
     {detail === null
       ? <p className="page-note" role="status">{`正在读取知识库「${name}」…`}</p>
       : detail.state === 'unavailable'
-        ? <div className="empty-card"><p className="page-note" role="status">{detail.reason === 'knowledge-base-not-found'
-          ? `知识库不存在（${detail.reason}）——请返回列表刷新后重试。`
-          : `知识库详情读取不可用（${detail.reason}）——不据此断言没有资料。`}</p></div>
+        ? <div className="empty-card"><p className="page-note" role="status" data-reason={detail.reason}>{detail.reason === 'knowledge-base-not-found'
+          ? '这个知识库已不存在——请返回列表刷新后重试。'
+          : '知识库详情暂时读不出来——不据此断言没有资料。'}</p></div>
         : detail.entries.length === 0
           ? <div className="empty-card"><p className="page-note" role="status">还没有资料</p></div>
           : <ul className="knowledge-entries" aria-label="知识库条目">
@@ -219,7 +224,7 @@ function CreateKnowledgeDialog({ workspaces, onClose, onCreated }: {
               onClose()
               return
             }
-            setNotice(`创建未生效（${outcome.code ?? 'knowledge-store-unavailable'}），未创建任何条目。`)
+            setNotice(explainRefusal('知识库创建未生效', outcome.code ?? 'knowledge-store-unavailable', '未创建任何条目。'))
           })
         }}>创建</button>
     </footer>
@@ -240,7 +245,7 @@ export function KnowledgePage({ readoutKnowledge, workspaces = [], onKnowledgeCh
         setTopNote(`已向知识库「${baseName}」落盘 1 张知识卡片（notebook.json 0600）。`)
         onKnowledgeChanged?.()
       } else {
-        setTopNote(`知识卡片落盘未生效（${outcome.code ?? 'knowledge-store-unavailable'}）。`)
+        setTopNote(explainRefusal('知识卡片落盘未生效', outcome.code ?? 'knowledge-store-unavailable'))
       }
     })
   }
@@ -295,7 +300,7 @@ export function KnowledgePage({ readoutKnowledge, workspaces = [], onKnowledgeCh
               if (openedBaseId !== null) openBase(openedBaseId)
               setTopNote('已触发知识库状态刷新。')
             } else {
-              setTopNote('知识库刷新尚未接通（knowledge-store-unavailable）。')
+              setTopNote('知识库刷新尚未开放。')
             }
           }}>刷新</button>
         <button type="button" className="text-button" aria-label="问题反馈"
@@ -304,11 +309,11 @@ export function KnowledgePage({ readoutKnowledge, workspaces = [], onKnowledgeCh
               if (outcome.kind === 'accepted') {
                 setTopNote(`问题反馈已提交（回执 ${outcome.requestId}）。`)
               } else if (outcome.kind === 'unavailable') {
-                setTopNote(`问题反馈尚未接通（${outcome.code}）：不会提交任何内容。`)
+                setTopNote(explainRefusal('问题反馈尚未接通', outcome.code, '不会提交任何内容。'))
               } else if (outcome.kind === 'unknown') {
                 setTopNote('问题反馈提交结果未知（网络或超时）。')
               } else {
-                setTopNote(`问题反馈被拒绝（${outcome.code}）。`)
+                setTopNote(explainRefusal('问题反馈被拒绝', outcome.code))
               }
             })
           }}>问题反馈</button>
@@ -317,6 +322,7 @@ export function KnowledgePage({ readoutKnowledge, workspaces = [], onKnowledgeCh
       </div>
     </div>
     <h1>知识中心</h1>
+    <p className="page-note">集中管理知识库，任务对话可按需引用其中内容。</p>
     {knowledgeView === '知识图谱'
       ? <KnowledgeGraphView />
       : openedBaseId !== null
@@ -342,7 +348,7 @@ export function KnowledgePage({ readoutKnowledge, workspaces = [], onKnowledgeCh
           {(['卡片', '列表'] as const).map(label => <button key={label} type="button" aria-pressed={layout === label}
             className={layout === label ? 'active' : ''} onClick={() => setLayout(label)}>{label}</button>)}
         </div>
-        {knowledgeBasesView(readoutKnowledge, { query: kbQuery, filter, workspaces, layout, onOpenBase: openBase, onAppendDiskCard: appendDiskCard, ...(onUseKnowledgeBase === undefined ? {} : { onUseKnowledgeBase }) })}
+        {knowledgeBasesView(readoutKnowledge, { query: kbQuery, filter, workspaces, layout, onOpenBase: openBase, onAppendDiskCard: appendDiskCard, onCreate: () => setCreating(true), ...(onUseKnowledgeBase === undefined ? {} : { onUseKnowledgeBase }) })}
         {topNote !== '' ? <p className="page-note" role="status">{topNote}</p> : null}
         {creating ? <div className="settings-modal-backdrop" role="presentation"><CreateKnowledgeDialog workspaces={workspaces} onClose={() => setCreating(false)}
           {...(onKnowledgeChanged === undefined ? {} : { onCreated: onKnowledgeChanged })} /></div> : null}
@@ -389,7 +395,7 @@ export function AutomationPage({ onBack, workspaces, onRunAutomation, playbooks,
     <header className="automation-header">
       <div>
         <h1>自动化</h1>
-        <p className="page-note">按计划自动启动 Agent 工作，并集中查看每次执行结果。</p>
+        <p className="page-note">按计划自动执行任务，并集中查看每次运行结果。</p>
       </div>
       <div className="page-tools">
         <button type="button" className="primary-button" aria-label="新建自动化"
@@ -471,7 +477,7 @@ export function AutomationPage({ onBack, workspaces, onRunAutomation, playbooks,
                 if (onRunPlaybook === undefined) return
                 setRunNote('')
                 void onRunPlaybook(playbookRef).then((code) => {
-                  setRunNote(code === null ? '已启动一次运行，并记入运行记录。' : `运行被拒绝（${code}）。`)
+                  setRunNote(code === null ? '已启动一次运行，并记入运行记录。' : explainRefusal('运行被拒绝', code))
                 })
               }}>运行 Playbook</button>
             {runNote !== '' ? <p className="page-note" role="status">{runNote}</p> : null}

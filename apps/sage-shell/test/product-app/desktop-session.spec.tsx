@@ -586,7 +586,7 @@ describe('default desktop session submission lifecycle', () => {
     const plain = await mount(async () => snapshot())
     await click(control(plain.container, '账号与设置'))
     await click(control(plain.container, '外观'))
-    expect(plain.container.querySelector('.appearance-note')?.textContent).toContain('偏好不可读')
+    expect(plain.container.querySelector('.appearance-note')?.textContent).toContain('偏好暂时读不出来')
   })
 
   it('navigates to the extension management page from the sidebar (ADR-0306)', async () => {
@@ -998,7 +998,7 @@ describe('default desktop session submission lifecycle', () => {
     const second = await mount(async () => unavailable)
     await openRail(second.container)
     expect(second.container.querySelector('[aria-label="集成终端"]')?.textContent)
-      .toContain('终端不可用（bridge-provider-unavailable）。')
+      .toContain('终端暂时读不出来，这不代表当前没有终端。')
     const noSession = classifyDesktopState({
       ...payload,
       terminal: { state: 'no-session', reason: null, terminals: [] },
@@ -1041,7 +1041,7 @@ describe('default desktop session submission lifecycle', () => {
     expect(section?.textContent).toContain('命令输出')
     // ADR-0314 review: a title equal to the tool name renders once — never「bash · bash」.
     expect(section?.textContent).not.toContain('bash · bash')
-    expect(section?.textContent).toContain('未受理（tool-result-image-not-permitted）。')
+    expect(section?.textContent).toContain('未受理。')
     expect(section?.textContent).toContain('不支持的结果类型（chart）。')
     // Link renders as plain text with host (no click action); table renders its columns and cells.
     expect(section?.textContent).toContain('文档（example.com）')
@@ -1057,7 +1057,7 @@ describe('default desktop session submission lifecycle', () => {
     })
     const second = await mount(async () => unavailable)
     expect(second.container.querySelector('[aria-label="工具结果"]')?.textContent)
-      .toContain('工具结果读取不可用（tool-results-provider-unavailable）——不据此断言无结果。')
+      .toContain('工具结果暂时读不出来——不据此断言无结果。')
   })
 
   it('maps every known open failure to a sentence and never promises an unwired system-open path (ADR-0314 review)', async () => {
@@ -1121,7 +1121,7 @@ describe('default desktop session submission lifecycle', () => {
     const second = await mount(async () => withTerminals)
     await openRail(second.container)
     await click(control(second.container, '打开输出 慢'))
-    expect(second.container.textContent).toContain('输出未受理（terminal-no-session）。')
+    expect(second.container.textContent).toContain('输出未受理。')
   })
 
   it('does not clear a new-context draft or display a previous request receipt after reader replacement', async () => {

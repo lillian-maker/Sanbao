@@ -10,6 +10,7 @@ import { useState, type ReactNode } from 'react'
 
 import { EXPERT_REGISTRY } from '../../expert-registry.generated.js'
 import { EXPERT_PRESET_BUNDLES } from './expert-skill-bundles.js'
+import { explainRefusal } from './reason-copy.js'
 import {
   writeDesktopSchedule,
   type DesktopScheduleCatalog,
@@ -51,9 +52,9 @@ export function SchedulePanel({ catalog, matterRef, onRefresh }: {
   const [executorRef, setExecutorRef] = useState('')
 
   if (catalog.state === 'unavailable') {
-    return <section className="usage-card schedule-panel" aria-label="Host 定时提醒">
-      <h2>Host 定时提醒</h2>
-      <p className="page-note" role="status">{`Host 调度能力不可用（${catalog.reason}）。`}</p>
+    return <section className="usage-card schedule-panel" aria-label="本机提醒">
+      <h2>本机提醒</h2>
+      <p className="page-note" role="status" data-reason={catalog.reason}>本机调度暂时读不出来。</p>
     </section>
   }
 
@@ -69,9 +70,9 @@ export function SchedulePanel({ catalog, matterRef, onRefresh }: {
     } else if (outcome.kind === 'deleted') {
       setNotice(`已删除提醒 ${outcome.id}。`)
     } else if (outcome.kind === 'refused') {
-      setNotice(`操作被拒绝：${outcome.code}`)
+      setNotice(explainRefusal('操作被拒绝', outcome.code))
     } else {
-      setNotice(`Host 调度不可用${outcome.code === null ? '' : `（${outcome.code}）`}；本次操作没有生效。`)
+      setNotice(explainRefusal('本机调度不可用', outcome.code, '本次操作没有生效。'))
     }
     await onRefresh?.()
   }
@@ -80,16 +81,16 @@ export function SchedulePanel({ catalog, matterRef, onRefresh }: {
   const minutesValue = Number(minutes)
   const minutesValid = Number.isSafeInteger(minutesValue) && minutesValue >= 1 && minutesValue <= 525600
 
-  return <section className="usage-card schedule-panel" aria-label="Host 定时提醒">
+  return <section className="usage-card schedule-panel" aria-label="本机提醒">
     <header className="automation-runs-head">
-      <h2>Host 定时提醒</h2>
+      <h2>本机提醒</h2>
       <span className="control-item-badge">{String(catalog.entries.length)} 条</span>
     </header>
-    <p className="page-note">由 Host 调度服务持久保存；到期后把提示词送回原 Session。「已送达」以送达回执为准，不以时钟推断。</p>
+    <p className="page-note">由本机调度服务持久保存；到期后把提示词送回原会话。「已送达」以送达回执为准，不以时钟推断。</p>
     {notice !== '' ? <p className="page-note" role="status">{notice}</p> : null}
     {catalog.entries.length === 0
-      ? <p className="page-note">还没有 Host 提醒。</p>
-      : <ul className="workspace-list" aria-label="Host 提醒列表">
+      ? <p className="page-note">还没有本机提醒。</p>
+      : <ul className="workspace-list" aria-label="本机提醒列表">
         {catalog.entries.map((entry) => <li className="matter-row schedule-entry-row" key={entry.id}
           data-entry-id={entry.id} data-status={entry.status}>
           <div className="automation-definition-main">
@@ -108,7 +109,7 @@ export function SchedulePanel({ catalog, matterRef, onRefresh }: {
       </ul>}
     <h2>新建提醒</h2>
     {matterRef === null
-      ? <p className="page-note" role="status">当前没有活动 Matter，不能创建 Host 提醒。</p>
+      ? <p className="page-note" role="status">当前没有进行中的事项，不能创建本机提醒。</p>
       : <>
         <label className="workspace-create-field">标题
           <input aria-label="提醒标题" value={title} maxLength={120} onChange={(event) => setTitle(event.currentTarget.value)} />
@@ -128,7 +129,7 @@ export function SchedulePanel({ catalog, matterRef, onRefresh }: {
         </label>
         {executorRef === '' ? null
           : <p className="page-note">选定执行专家后，提醒送达会产生域工单，确认后由该专家在默认工作区执行。</p>}
-        <button type="button" className="text-button" aria-label="创建 Host 提醒"
+        <button type="button" className="text-button" aria-label="创建本机提醒"
           disabled={busy || title.trim() === '' || prompt.trim() === '' || !minutesValid}
           onClick={() => void submit('create', {
             action: 'create',

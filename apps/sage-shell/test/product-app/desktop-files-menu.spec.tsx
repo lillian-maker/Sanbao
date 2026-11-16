@@ -220,7 +220,7 @@ describe('the workspace-files context submenu (ADR-0311)', () => {
     const container = await mount(async () => snapshot())
     await click(control(container, '资料'))
     await click(control(container, '工作区文件'))
-    expect(container.textContent).toContain('文件候选未接通（file-candidates-unavailable）')
+    expect(container.textContent).toContain('文件候选暂时读不出来。')
     expect(container.querySelector('button[aria-label^="选择文件"]')).toBeNull()
   })
 

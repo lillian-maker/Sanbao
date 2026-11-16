@@ -6,6 +6,7 @@ import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { classifyDesktopState, type DesktopBootstrapRead, type DesktopRead } from '../../src/product/app/desktop/client.js'
+import { recentRefusals } from '../../src/product/app/desktop/reason-copy.js'
 import type { DevicePreferencesController } from '../../src/product/app/desktop/device-preferences.js'
 import { DesktopPage } from '../../src/product/app/desktop/page.js'
 import { desktopSessionPayload } from '../support/desktop-session-fixture.js'
@@ -84,7 +85,8 @@ describe('knowledge-centre and sites page shells (Loop-Q R9)', () => {
     expect(toggle?.textContent).toContain('卡片')
     expect(toggle?.textContent).toContain('列表')
     expect(toggle?.textContent).toContain('创建知识库')
-    expect(page.textContent).toContain('暂无知识库')
+    expect(page.textContent).toContain('还没有知识库')
+    expect(page.querySelector('.state-panel[data-tone="empty"]')?.textContent).toContain('创建知识库')
     expect(page.textContent).not.toContain('知识库服务未接通')
     expect(page.querySelectorAll('[data-knowledge-base-id]')).toHaveLength(0)
   })
@@ -109,7 +111,7 @@ describe('knowledge-centre and sites page shells (Loop-Q R9)', () => {
     expect(rows).toHaveLength(1)
     expect(rows[0]?.textContent).toContain('工程手册')
     expect(rows[0]?.textContent).toContain('/sage/knowledge/bases/kb-1')
-    expect(page.textContent).not.toContain('暂无知识库')
+    expect(page.textContent).not.toContain('还没有知识库')
   })
 
   it('ADR-0397 follow-up: filters knowledge bases by search query, workspace filter, and card/list layout toggle', async () => {
@@ -172,8 +174,8 @@ describe('knowledge-centre and sites page shells (Loop-Q R9)', () => {
     const container = await mount(async () => knowledgeSnapshot({ state: 'unavailable', reason: 'knowledge-store-unavailable' }))
     await click(control(container, '知识中心'))
     const page = section(container, '知识中心')
-    expect(page.textContent).toContain('知识库服务未接通（knowledge-store-unavailable）')
-    expect(page.textContent).not.toContain('暂无知识库')
+    expect(page.textContent).toContain('知识库暂时读不出来，这不代表没有知识库。')
+    expect(page.textContent).not.toContain('还没有知识库')
     expect(page.querySelectorAll('[data-knowledge-base-id]')).toHaveLength(0)
   })
 
@@ -184,7 +186,7 @@ describe('knowledge-centre and sites page shells (Loop-Q R9)', () => {
     const container = await mount(async () => read)
     await click(control(container, '知识中心'))
     const page = section(container, '知识中心')
-    expect(page.querySelector('[role="status"]')?.textContent).toContain('知识库服务未接通（knowledge-store-unavailable）')
+    expect(page.querySelector('[role="status"]')?.textContent).toContain('知识库暂时读不出来，这不代表没有知识库。')
   })
 
   it('carries the wired readout reason from the state envelope into the note', async () => {
@@ -193,7 +195,7 @@ describe('knowledge-centre and sites page shells (Loop-Q R9)', () => {
     const container = await mount(async () => wired)
     await click(control(container, '知识中心'))
     const page = section(container, '知识中心')
-    expect(page.querySelector('[role="status"]')?.textContent).toContain('知识库服务未接通（knowledge-store-unavailable）')
+    expect(page.querySelector('[role="status"]')?.textContent).toContain('知识库暂时读不出来，这不代表没有知识库。')
   })
 
   it('keeps every action path fail-closed: no submit forms, no fabricated generate entries', async () => {
@@ -275,8 +277,9 @@ describe('knowledge-centre and sites page shells (Loop-Q R9)', () => {
       : Response.json({ state: 'unavailable', code: 'unexpected-route' }))
     vi.stubGlobal('fetch', fetcher)
     await click(control(dialog, '创建'))
-    // The named cause reaches the user, and the dialog stays open so the text is not lost.
-    expect(dialog.textContent).toContain('knowledge-store-unavailable')
+    // The named cause reaches the user in words, and the code lives in diagnostics.
+    expect(dialog.textContent).toContain('知识库创建未生效：服务暂时不可用')
+    expect(recentRefusals().some((item) => item.code === 'knowledge-store-unavailable')).toBe(true) // B3: the code lives in diagnostics, not in page copy
     expect(dialog.textContent).not.toContain('已创建')
     expect(page.querySelector('[role="dialog"]')).not.toBeNull()
   })
@@ -520,7 +523,7 @@ describe('R8 knowledge base detail', () => {
     vi.stubGlobal('fetch', detailFetch({ state: 'unavailable', reason: 'knowledge-store-unavailable' }))
     const page = await openPage()
     await click(control(page, '打开知识库 工程手册'))
-    expect(page.textContent).toContain('知识库详情读取不可用（knowledge-store-unavailable）——不据此断言没有资料。')
+    expect(page.textContent).toContain('知识库详情暂时读不出来——不据此断言没有资料。')
     expect(page.textContent).not.toContain('还没有资料')
   })
 
@@ -528,7 +531,7 @@ describe('R8 knowledge base detail', () => {
     vi.stubGlobal('fetch', detailFetch({ state: 'unavailable', reason: 'knowledge-base-not-found' }))
     const page = await openPage()
     await click(control(page, '打开知识库 工程手册'))
-    expect(page.textContent).toContain('知识库不存在（knowledge-base-not-found）——请返回列表刷新后重试。')
+    expect(page.textContent).toContain('这个知识库已不存在——请返回列表刷新后重试。')
     expect(page.textContent).not.toContain('还没有资料')
   })
 

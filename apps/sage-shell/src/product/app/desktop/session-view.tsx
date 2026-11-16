@@ -557,8 +557,8 @@ export function DesktopSessionView({
                         ? <button type="button" className="text-button" aria-label="核对反馈回执" onClick={() => {
                           void verifyDesktopFeedback(feedbackRequestId).then((v) => {
                             if (v.kind === 'accepted') setReplyNote(`反馈回执已核实（${v.requestId}）。`)
-                            else if (v.kind === 'refused') setReplyNote(`反馈回执核对：${v.code}。`)
-                            else setReplyNote(`反馈回执状态：${v.kind}。`)
+                            else if (v.kind === 'refused') setReplyNote(explainRefusal('反馈回执核对被拒绝', v.code))
+                            else setReplyNote(v.kind === 'unavailable' ? explainRefusal('反馈回执暂时核对不到', v.code) : '反馈回执状态未知，请稍后重试。')
                           })
                         }}>核对反馈回执</button>
                         : null}

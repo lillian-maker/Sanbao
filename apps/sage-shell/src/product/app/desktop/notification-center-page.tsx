@@ -3,6 +3,7 @@ import { readDesktopState, type DesktopMatterList } from './client.js'
 import type { Page } from './desktop-home-content.js'
 import { Icon, type DesktopIconName } from './icons.js'
 import { writeDesktopDomainTicket, writeDesktopNotification, type DesktopNotification } from './lifecycle-actions.js'
+import { explainRefusal } from './reason-copy.js'
 import { formatRelativeTime } from './relative-time.js'
 
 /** 通知中心（帧 61） / R10.
@@ -105,7 +106,7 @@ export function NotificationCenterPage({ list, navigate }: NotificationCenterPag
         await load()
         setNote('已标记为已读。')
       } else if (outcome.kind === 'refused') {
-        setNote(`标记已读被拒绝（${outcome.code}）。`)
+        setNote(explainRefusal('标记已读被拒绝', outcome.code))
       } else {
         setNote('标记已读未完成：通知写入不可用。')
       }
@@ -124,7 +125,7 @@ export function NotificationCenterPage({ list, navigate }: NotificationCenterPag
         await load()
         setNote(outcome.changed === 0 ? '没有可标记的通知。' : `已标记 ${String(outcome.changed)} 条为已读。`)
       } else if (outcome.kind === 'refused') {
-        setNote(`全部已读被拒绝（${outcome.code}）。`)
+        setNote(explainRefusal('全部已读被拒绝', outcome.code))
       } else {
         setNote('全部已读未完成：通知写入不可用。')
       }
@@ -148,7 +149,7 @@ export function NotificationCenterPage({ list, navigate }: NotificationCenterPag
           ? (outcome.ticket.endReason === 'succeeded' ? '工单已确认并派发。' : `工单已确认，执行结果：${outcome.ticket.endReason ?? outcome.ticket.state}。`)
           : '工单已驳回。')
       } else if (outcome.kind === 'refused') {
-        setNote(`工单操作被拒绝（${outcome.code}）。`)
+        setNote(explainRefusal('工单操作被拒绝', outcome.code))
       } else {
         setNote('工单操作未完成：域台账不可用。')
       }

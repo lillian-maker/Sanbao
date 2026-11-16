@@ -59,7 +59,7 @@ export function ArtifactVersionBrowser({ artifactId, name }: { readonly artifact
       <p className="artifact-versions-title">{name} · 版本历史</p>
       {versions.phase === 'loading' && <p className="artifact-versions-note">正在读取版本…</p>}
       {versions.phase === 'done' && versions.list.state === 'unavailable' && (
-        <p className="artifact-versions-note">版本历史不可用：{versions.list.reason}</p>
+        <p className="artifact-versions-note" data-reason={versions.list.reason}>版本历史暂时读不出来。</p>
       )}
       {versions.phase === 'done' && versions.list.state === 'read' && versionOptions.length === 0 && (
         <p className="artifact-versions-note">该成果暂无已确认版本。</p>
@@ -105,7 +105,7 @@ export function ArtifactVersionBrowser({ artifactId, name }: { readonly artifact
             <div className="artifact-versions-diff" data-artifact-diff="">
               {diff.kind === 'loading' && <p className="artifact-versions-note">正在对比…</p>}
               {diff.kind === 'done' && diff.result.state === 'unavailable' && (
-                <p className="artifact-versions-note">差异不可用：{diff.result.reason}</p>
+                <p className="artifact-versions-note" data-reason={diff.result.reason}>差异暂时读不出来。</p>
               )}
               {diff.kind === 'done' && diff.result.state === 'read' && (
                 <>

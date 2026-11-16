@@ -115,8 +115,8 @@ export function TurnProcessFooter({ lastTurnEnd, turnProcess, artifactCount, mat
 }
 
 // Review fix: every refusal code the failed state can carry gets its own sentence — the raw
-// identifier never reaches the user (walkthrough step 17); unknown codes keep the identifier as
-// the honest fallback.
+// identifier never reaches the user (walkthrough step 17); unknown codes fall back to a generic
+// sentence and keep the identifier on data-reason.
 const ARTIFACT_FAILURE_SENTENCE: Readonly<Record<string, string>> = {
   'artifact-source-absent': '文件已不在工作区',
   'artifact-version-changed': '文件版本已变化——不会静默切到新版本',
@@ -129,6 +129,10 @@ const ARTIFACT_FAILURE_SENTENCE: Readonly<Record<string, string>> = {
   'artifact-preview-window-unavailable': '预览窗口不可用',
   'artifact-window-closed': '预览窗口已关闭',
   'artifact-window-load-failed': '预览窗口装载失败',
+}
+
+function artifactFailureText(code: string): string {
+  return ARTIFACT_FAILURE_SENTENCE[code] ?? '请稍后重试'
 }
 
 function bytesLabel(bytes: number | null): string {
@@ -321,8 +325,8 @@ export function ArtifactRail({ title, turnProcess, artifacts, materialsContent, 
           <ArtifactVersionsEntry artifactId={card.artifactId} name={card.name} />
         </div>)}
       {preview.state === 'failed'
-        ? <div className="artifact-preview-status" data-artifact-preview="failed" role="status">
-          <p>打开失败：{ARTIFACT_FAILURE_SENTENCE[preview.code] ?? preview.code}</p>
+        ? <div className="artifact-preview-status" data-artifact-preview="failed" role="status" data-reason={preview.code}>
+          <p>打开失败：{artifactFailureText(preview.code)}</p>
           {preview.retryable ? <button className="text-button" aria-label="重试打开" onClick={() => onArtifactRetry?.()}>重试</button> : null}
         </div>
         : null}

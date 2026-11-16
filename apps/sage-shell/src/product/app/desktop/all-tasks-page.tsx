@@ -126,8 +126,8 @@ export function AllTasksPage({ list, navigate, onOpenMatter, onRetry }: AllTasks
             </tbody>
           </table>}
     <footer className="all-tasks-footer">
-      <button type="button" className="text-button" aria-label="查看项目与 Issue"
-        onClick={() => navigate('协作')}>查看项目与 Issue</button>
+      <button type="button" className="text-button" aria-label="查看项目与工单"
+        onClick={() => navigate('协作')}>查看项目与工单</button>
     </footer>
   </section>
 }

@@ -192,7 +192,7 @@ export function ComposerMaterialsEntry({ open, onOpenChange, notice, workspaceRo
               }} />
             {files.kind === 'loading' ? <p className="context-files-note" role="status">正在读取文件候选……</p> : null}
             {files.kind === 'refused'
-              ? <p className="context-files-note" role="status">文件候选未接通（{files.code}）</p>
+              ? <p className="context-files-note" role="status" data-reason={files.code}>文件候选暂时读不出来。</p>
               : null}
             {files.kind === 'read'
               ? (() => {

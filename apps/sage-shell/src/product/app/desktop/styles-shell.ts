@@ -158,6 +158,9 @@ export const SAGE_DESKTOP_SHELL_CSS: string = [
 .sage-desktop .onboarding-chip:hover:not(:disabled) { background: var(--sage-raised); }
 .sage-desktop .onboarding-chip.is-selected { border-color: var(--sage-action); background: var(--sage-action); color: var(--sage-action-text); }
 .sage-desktop .onboarding-chip.is-selected:hover:not(:disabled) { background: var(--sage-action-hover); }
+.sage-desktop .onboarding-chip.is-preset { border-style: dashed; color: var(--sage-muted); }
+.sage-desktop .onboarding-presets { margin-top: 20px; }
+.sage-desktop .onboarding-presets .page-note { margin: 0 0 10px; }
 .sage-desktop .onboarding-actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 36px; }
 .sage-desktop .onboarding-actions-right { display: flex; align-items: center; gap: 10px; margin-left: auto; }
 .sage-desktop .onboarding-actions .sg-button, .sage-desktop .onboarding-actions .sg-button-secondary { min-height: 40px; padding: 0 18px; border-radius: 10px; font-size: 14px; }

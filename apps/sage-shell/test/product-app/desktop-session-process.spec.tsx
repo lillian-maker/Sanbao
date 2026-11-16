@@ -138,7 +138,7 @@ describe('A1+A2 process assembly — conversation tail groups', () => {
     const node = render(createElement(ProcessResults, {
       toolResults: { state: 'unavailable', reason: 'tool-results-provider-unavailable' },
     }))
-    expect(node.textContent).toContain('工具结果读取不可用（tool-results-provider-unavailable）')
+    expect(node.textContent).toContain('工具结果暂时读不出来——不据此断言无结果。')
     expect(node.querySelector('details.process-turn')).toBeNull()
   })
 
@@ -168,6 +168,6 @@ describe('A1+A2 process assembly — 进度 trajectory view', () => {
     const down = render(createElement(ProcessTrajectory, {
       toolResults: { state: 'unavailable', reason: 'x' },
     }))
-    expect(down.textContent).toContain('工具结果读取不可用（x）')
+    expect(down.textContent).toContain('工具结果暂时读不出来——不据此断言无结果。')
   })
 })
