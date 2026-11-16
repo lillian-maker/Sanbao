@@ -6,16 +6,13 @@ import { describe, expect, it } from 'vitest'
 /** DESIGN.md: type sits on 11 / 12 / 13 / 14 / 16 / 20 / 28 px and corners on 6 / 10 / 14 / 999 px.
  *  A literal off the scale is how 19 font sizes and 13 radii accumulated before 2026-11-16.
  *
- *  The ceilings are a ratchet. A sheet not listed has a ceiling of 0. `styles-overhaul.ts` had
- *  unfinished edits from another task when the scale landed, so it keeps the count measured
- *  that day and may only go down. Avatar-initial glyphs scale with the avatar, not with text. */
+ *  The ceilings are a ratchet. A sheet not listed has a ceiling of 0. Avatar-initial glyphs
+ *  scale with the avatar, not with text. `styles-overhaul.ts` reached 0 on 2026-11-16 (B7c). */
 const desktopDir = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'src', 'product', 'app', 'desktop')
 const SHEETS = ['styles.ts', 'styles-lifecycle.ts', 'styles-sidebar.ts', 'styles-shell.ts', 'styles-overhaul.ts']
 const FONT_SCALE = new Set([11, 12, 13, 14, 16, 20, 28])
 const RADIUS_SCALE = new Set([6, 10, 14, 999])
-const CEILING: Readonly<Record<string, { readonly font: number, readonly radius: number }>> = {
-  'styles-overhaul.ts': { font: 7, radius: 26 },
-}
+const CEILING: Readonly<Record<string, { readonly font: number, readonly radius: number }>> = {}
 
 function offScale(source: string, property: string, scale: ReadonlySet<number>): number {
   let count = 0

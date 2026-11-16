@@ -18776,6 +18776,16 @@
             "常用起点只写选项状态本身，不引入第二数据源",
             "术语棘轮只扫引号字面量与 JSX 文本；模型面目录、prompt 标签与生成文件豁免并注明理由"
           ]
+        },
+        {
+          "id": "D11",
+          "text": "设计尺度收口：styles-overhaul.ts 离尺度字面量清零，卡片级圆角走 var(--sage-radius)，标准主题圆角 token 12→14px 与 DESIGN.md 对齐；命名样式 overlay 保留实测半径。",
+          "constraints": [
+            "desktop-design-scale.spec 全部样式表上限为 0",
+            "卡片/行/浮层/模态用 var(--sage-radius)，控件与卡片内块用 6/10px 字面量",
+            "命名视觉样式的半径是 Figma 实测身份值，不改 token overlay",
+            "theme-tokens.spec 只钉角色名，不钉半径数值"
+          ]
         }
       ]
     },
