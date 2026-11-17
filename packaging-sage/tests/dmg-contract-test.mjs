@@ -71,7 +71,7 @@ try {
   // The layout entries are exact: a store built for another volume name, an edited picture, or
   // a second file beside the picture each fail closed.
   const storePath = join(mountpoint, '.DS_Store')
-  writeFileSync(storePath, buildDmgWindowStore({ volumeName: `${config.dmg.volumeName} (other)` }))
+  writeFileSync(storePath, buildDmgWindowStore({ volumeName: 'Sage 0.0.0 Internal' }))
   assert.throws(
     () => inspectVolumeRoot(mountpoint, config.dmg.volumeName),
     /not the window layout computed for this volume name/u,
