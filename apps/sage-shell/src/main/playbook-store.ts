@@ -23,8 +23,8 @@ const MAX_PLAYBOOKS = 256
 const MAX_RUNS = 512
 
 export type PlaybookStepExecutionResult =
-  | { readonly status: 'succeeded', readonly outputRef: string | null }
-  | { readonly status: 'failed', readonly reason: string }
+  | { readonly status: 'succeeded', readonly outputRef: string | null, readonly ackRef?: string | null }
+  | { readonly status: 'failed', readonly reason: string, readonly ackRef?: string | null }
 
 export interface PlaybookStoreDeps {
   readonly filePath?: string
@@ -131,6 +131,8 @@ function parseRunSteps(value: unknown): readonly PlaybookRunStepRecord[] | undef
     if (reason !== null && typeof reason !== 'string') return undefined
     if (startedAt !== null && typeof startedAt !== 'string') return undefined
     if (endedAt !== null && typeof endedAt !== 'string') return undefined
+    const ackRef = entry.ackRef === undefined ? null : entry.ackRef
+    if (ackRef !== null && typeof ackRef !== 'string') return undefined
     let dependsOn: readonly number[] | undefined
     if (entry.dependsOn !== undefined) {
       if (!Array.isArray(entry.dependsOn) || !entry.dependsOn.every((d) => typeof d === 'number' && Number.isSafeInteger(d) && d >= 1 && d < ordinal)) {
@@ -144,6 +146,7 @@ function parseRunSteps(value: unknown): readonly PlaybookRunStepRecord[] | undef
       expertRef,
       status: status as PlaybookRunStepStatus,
       outputRef,
+      ackRef,
       reason,
       startedAt,
       endedAt,
@@ -172,6 +175,7 @@ export function createPlaybookStore(deps: PlaybookStoreDeps): PlaybookStore {
         expertRef: st.expertRef,
         status: 'unrun' as const,
         outputRef: null,
+        ackRef: null,
         reason: null,
         startedAt: null,
         endedAt: null,
@@ -238,6 +242,7 @@ export function createPlaybookStore(deps: PlaybookStoreDeps): PlaybookStore {
         expertRef: st.expertRef,
         status: 'unrun' as const,
         outputRef: null,
+        ackRef: null,
         reason: null,
         startedAt: null,
         endedAt: null,
@@ -290,10 +295,11 @@ export function createPlaybookStore(deps: PlaybookStoreDeps): PlaybookStore {
 
       const writeStepResult = (idx: number, res: PlaybookStepExecutionResult): void => {
         const endedAt = deps.now()
+        const ackRef = res.ackRef ?? null
         if (res.status === 'succeeded') {
-          mutableSteps[idx] = { ...mutableSteps[idx]!, status: 'succeeded', outputRef: res.outputRef, reason: null, endedAt }
+          mutableSteps[idx] = { ...mutableSteps[idx]!, status: 'succeeded', outputRef: res.outputRef, ackRef, reason: null, endedAt }
         } else {
-          mutableSteps[idx] = { ...mutableSteps[idx]!, status: 'failed', outputRef: null, reason: res.reason, endedAt }
+          mutableSteps[idx] = { ...mutableSteps[idx]!, status: 'failed', outputRef: null, ackRef, reason: res.reason, endedAt }
         }
       }
 

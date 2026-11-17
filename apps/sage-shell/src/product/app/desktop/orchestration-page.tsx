@@ -259,7 +259,11 @@ export function OrchestrationPage({ navigate, playbooks, playbookRuns, onSaved, 
                     ? `共 ${String(run.stepCount)} 步 · 未执行`
                     : (run.steps ?? []).map((st) => {
                       const exp = st.expertRef === null ? null : EXPERT_REGISTRY.experts.find((e) => e.id === st.expertRef)
-                      const detail = st.outputRef !== null ? ` · 产出 ${st.outputRef}` : st.reason !== null ? ` · ${st.reason}` : ''
+                      // ADR-0493 D12: an ack is shown as delivery, never as completion.
+                      const ack = st.ackRef === undefined || st.ackRef === null ? '' : ` · 已投递 ${st.ackRef}`
+                      const detail = st.outputRef !== null
+                        ? ` · 产出 ${st.outputRef}`
+                        : `${st.reason !== null ? ` · ${st.reason}` : ''}${ack}`
                       return `${String(st.ordinal)}. ${exp !== undefined && exp !== null ? `[${exp.alias}] ` : ''}${st.instruction}${formatDepsTag(st.ordinal, st.dependsOn)}（${RUN_STEP_STATUS_LABEL[st.status]}${detail}）`
                     }).join(' → ')}
                 </small>

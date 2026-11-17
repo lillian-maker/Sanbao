@@ -113,6 +113,7 @@ A11 ─> A12
 
 - 依赖：无
 - 现状：`main-playbook-wiring.ts:55,58` 把 `accepted/deferred` 直接记为 `succeeded`；`session-channel.ts:9-12` 明确「ack ≠ execution」；仓库无 verifier/critic 运行时。
+- 实现记录：[A01 Note](../notes/implemented/architecture/2026-11-17-a01-playbook-step-completion.md)（ADR-0493 D12）
 - 方案：① 步骤发送后跟随该 session 到 `turn/end`，捕获最终 `assistant/message` 与工具结果；② 只在 `turn/end` 后写 `succeeded`，超时/错误写 `failed` 并带原因码；③ 增加验证端口：先确定性检查（产物存在、schema、digest、rubric），再按需 critic 回合；④ ack 与 completion 分字段存储，UI 分开展示。
 - 验收：一次真实 Playbook 运行，每一步都有完成判定与证据引用；中途取消的步骤显示「未完成」，不显示成功。
 

@@ -517,6 +517,7 @@ export function parsePlaybookRuns(input: unknown): readonly DesktopPlaybookRun[]
           expertRef: st.expertRef,
           status: st.status as DesktopPlaybookRunStep['status'],
           outputRef: typeof st.outputRef === 'string' ? st.outputRef : null,
+          ...(st.ackRef === undefined ? {} : { ackRef: typeof st.ackRef === 'string' ? st.ackRef : null }),
           reason: typeof st.reason === 'string' ? st.reason : null,
           startedAt: typeof st.startedAt === 'string' ? st.startedAt : null,
           endedAt: typeof st.endedAt === 'string' ? st.endedAt : null,

@@ -267,6 +267,8 @@ export interface DesktopPlaybookRunStep {
   readonly expertRef: string | null
   readonly status: 'unrun' | 'running' | 'succeeded' | 'failed' | 'skipped'
   readonly outputRef: string | null
+  /** ADR-0493 D12: the send receipt, kept apart from the completion evidence above. */
+  readonly ackRef?: string | null
   readonly reason: string | null
   readonly startedAt: string | null
   readonly endedAt: string | null

@@ -18969,7 +18969,7 @@
     {
       "id": "ADR-0493",
       "title": "ADR-0493 · B6 立项：多专家编排运行时与协作图谱读模型",
-      "status": "accepted（2026-11-17，用户批准 B6 立项；P1–P4 全四阶段与 N3/N4 协同收口已落地）",
+      "status": "accepted（2026-11-17，用户批准 B6 立项；P1–P4、N3/N4 与 A01 完成判定已落地）",
       "date": "2026-11-17",
       "decisions": [
         {
@@ -19047,6 +19047,13 @@
           "text": "N4 自动化与 Playbook 运行时联动：AutomationRunsPanel 展示绑定 Playbook 名称并提供行内『执行流程模板』动作，AutomationPage 展示 Playbook 步级完成统计与『查看泳道』跳转。",
           "constraints": [
             "保持 automation-store 与 playbook-store 独立账本边界，不将 skipped 调度记录伪造为成功"
+          ]
+        },
+        {
+          "id": "D12",
+          "text": "A01 步骤完成判定：Playbook 步骤发送后读取会话日志，出现新的 turn/end 且 ended completed 且回复非空才记 succeeded；accepted/deferred 只记 ackRef；turn-error/turn-empty-reply/turn-timeout/step-deferred/completion-unobservable 均记 failed。",
+          "constraints": [
+            "ack 不得作为完成证据；未接 readStatus 的装配必须 fail closed；编排页不得把已投递显示为已完成"
           ]
         }
       ]

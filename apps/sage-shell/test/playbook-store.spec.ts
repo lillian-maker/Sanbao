@@ -83,8 +83,8 @@ describe('the Playbook store (ADR-0441 / B6)', () => {
     // ADR-0493 P1: steps carry explicit 'unrun' status and null outputRef/endedAt until P2 executes them.
     expect(Object.keys(outcome.run)).toEqual(['runRef', 'playbookRef', 'playbookName', 'stepCount', 'startedAt', 'steps'])
     expect(outcome.run.steps).toEqual([
-      { ordinal: 1, instruction: 'one', expertRef: 'AGT-001', status: 'unrun', outputRef: null, reason: null, startedAt: null, endedAt: null },
-      { ordinal: 2, instruction: 'two', expertRef: null, status: 'unrun', outputRef: null, reason: null, startedAt: null, endedAt: null },
+      { ordinal: 1, instruction: 'one', expertRef: 'AGT-001', status: 'unrun', outputRef: null, ackRef: null, reason: null, startedAt: null, endedAt: null },
+      { ordinal: 2, instruction: 'two', expertRef: null, status: 'unrun', outputRef: null, ackRef: null, reason: null, startedAt: null, endedAt: null },
     ])
     expect(h.store.runs()).toHaveLength(1)
   })
@@ -156,6 +156,7 @@ describe('the Playbook store (ADR-0441 / B6)', () => {
         expertRef: 'AGT-001',
         status: 'succeeded',
         outputRef: 'req-1',
+        ackRef: null,
         reason: null,
         startedAt: '2026-11-17T02:00:00.000Z',
         endedAt: '2026-11-17T02:00:00.000Z',
@@ -166,6 +167,7 @@ describe('the Playbook store (ADR-0441 / B6)', () => {
         expertRef: null,
         status: 'succeeded',
         outputRef: 'req-2',
+        ackRef: null,
         reason: null,
         startedAt: '2026-11-17T02:00:00.000Z',
         endedAt: '2026-11-17T02:00:00.000Z',

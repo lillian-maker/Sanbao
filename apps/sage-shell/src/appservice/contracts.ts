@@ -3193,7 +3193,10 @@ export interface PlaybookRunStepRecord {
   readonly instruction: string
   readonly expertRef: string | null
   readonly status: PlaybookRunStepStatus
+  /** Completion evidence (session that finished the turn); null until a turn actually ended. */
   readonly outputRef: string | null
+  /** ADR-0493 D12: the delivery receipt. Distinct from completion — an ack never proves success. */
+  readonly ackRef?: string | null
   readonly reason: string | null
   readonly startedAt: string | null
   readonly endedAt: string | null

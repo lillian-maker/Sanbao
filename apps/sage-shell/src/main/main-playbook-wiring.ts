@@ -1,5 +1,6 @@
 import { join } from 'node:path'
 import type { SagePaths } from '../profile/paths.js'
+import type { SessionChannelStatus } from '../appservice/contracts.js'
 import { EXPERT_REGISTRY } from '../product/expert-registry.generated.js'
 import { readExpertDirectory } from './expert-directory-store.js'
 import { createPlaybookStore } from './playbook-store.js'
@@ -7,18 +8,54 @@ import type { SessionChannel } from './session-channel.js'
 
 export interface PlaybookRuntimeWiringDeps {
   readonly send?: SessionChannel['send']
+  /** ADR-0493 D12: completion is read from the session log, never inferred from the ack. */
+  readonly readStatus?: (request: { readonly matterRef: string }) => Promise<SessionChannelStatus>
   readonly resolveWorkspaceRoot?: () => string | undefined
+  /** Bound for one step's turn; injected by tests. */
+  readonly turnTimeoutMs?: number
+  readonly pollIntervalMs?: number
 }
 
 /**
- * ADR-0441 / B6 + ADR-0493 P2: the Playbook wiring lives here rather than inline in `main/index.ts`.
+ * ADR-0441 / B6 + ADR-0493 P2/D12: the Playbook wiring lives here rather than inline in `main/index.ts`.
  *
  * `main/index.ts` is under an AST census ceiling (paper-tiger Wave 146: < 1680 lines).
- * ADR-0493 P2 wires sequential step execution: each step validates its bound `expertRef` against
- * the builtin registry (`EXPERT_REGISTRY`) and device custom experts (`readExpertDirectory`),
- * then dispatches sequentially via `sessionChannel.send` and records per-step outcomes.
+ * ADR-0493 P2 wires sequential step execution; D12 splits delivery from completion: `send` only
+ * returns an ack, so a step is `succeeded` only after a new `turn/end` with a non-empty reply.
+ * Every other ending (error, empty reply, timeout, deferred queue, unobservable) is a named failure.
  */
 export function createPlaybookWiring(paths: SagePaths, runtime?: PlaybookRuntimeWiringDeps) {
+  const readStatus = runtime?.readStatus
+  const turnTimeoutMs = runtime?.turnTimeoutMs ?? 600_000
+  const pollIntervalMs = runtime?.pollIntervalMs ?? 500
+  const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
+
+  const observeTurnEnd = async (
+    matterRef: string,
+    baseline: string | null,
+  ): Promise<{ readonly state: 'completed', readonly sessionId: string | null } | { readonly state: 'failed', readonly reason: string }> => {
+    if (readStatus === undefined) return { state: 'failed', reason: 'completion-unobservable' }
+    const deadline = Date.now() + turnTimeoutMs
+    while (Date.now() < deadline) {
+      await sleep(pollIntervalMs)
+      let status: SessionChannelStatus
+      try {
+        status = await readStatus({ matterRef })
+      } catch {
+        continue
+      }
+      if (status.state !== 'read') continue
+      if (status.lastTurnEndEdge === null || status.lastTurnEndEdge === baseline) continue
+      const kind = status.lastTurnEnd
+      if (kind !== 'completed') return { state: 'failed', reason: `turn-${kind ?? 'unknown'}` }
+      if (status.reply.text === null || status.reply.text.trim() === '') {
+        return { state: 'failed', reason: 'turn-empty-reply' }
+      }
+      return { state: 'completed', sessionId: status.sessionId }
+    }
+    return { state: 'failed', reason: 'turn-timeout' }
+  }
+
   const normalizeExpertId = (expertRef: string): string =>
     expertRef.startsWith('expert:') ? expertRef.slice('expert:'.length) : expertRef
 
@@ -46,16 +83,24 @@ export function createPlaybookWiring(paths: SagePaths, runtime?: PlaybookRuntime
           }
           const expertTag = step.expertRef !== null ? `[@preset:${normalizeExpertId(step.expertRef)}] ` : ''
           const text = `${expertTag}【Playbook 步骤 ${String(step.ordinal)}】${step.instruction}`
-          const outcome = await runtime.send!({
-            matterRef: `playbook:${step.playbookRef}:${step.runRef}:step-${String(step.ordinal)}`,
-            workspaceRoot,
-            text,
-          })
+          const matterRef = `playbook:${step.playbookRef}:${step.runRef}:step-${String(step.ordinal)}`
+          // Baseline edge is read before the send: a new edge after it is this step's turn end.
+          const before = readStatus === undefined
+            ? undefined
+            : await readStatus({ matterRef }).catch(() => undefined)
+          const baseline = before !== undefined && before.state === 'read' ? before.lastTurnEndEdge : null
+          const outcome = await runtime.send!({ matterRef, workspaceRoot, text })
           if (outcome.state === 'accepted') {
-            return { status: 'succeeded' as const, outputRef: outcome.requestId ?? outcome.sessionId }
+            const ackRef = outcome.requestId ?? outcome.sessionId
+            const completion = await observeTurnEnd(matterRef, baseline)
+            if (completion.state === 'completed') {
+              return { status: 'succeeded' as const, outputRef: completion.sessionId ?? ackRef, ackRef }
+            }
+            return { status: 'failed' as const, reason: completion.reason, ackRef }
           }
           if (outcome.state === 'deferred') {
-            return { status: 'succeeded' as const, outputRef: outcome.itemId }
+            // Queued, not started: no completion evidence exists, so this is not success.
+            return { status: 'failed' as const, reason: 'step-deferred', ackRef: outcome.itemId }
           }
           return { status: 'failed' as const, reason: outcome.code }
         },

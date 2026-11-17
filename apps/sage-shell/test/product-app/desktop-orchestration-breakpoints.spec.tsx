@@ -56,6 +56,33 @@ describe('orchestration page (frames 21-22)', () => {
     expect(container.querySelector('[aria-label="泳道"]')).toBeNull()
   })
 
+  it('shows an ack as delivery, never as completion, on a failed step (ADR-0493 D12)', () => {
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root = createRoot(container)
+    act(() => {
+      root.render(createElement(OrchestrationPage, {
+        navigate,
+        playbookRuns: [{
+          runRef: 'RUN-ACK',
+          playbookRef: 'PB-ACK',
+          playbookName: '投递但未完成',
+          stepCount: 1,
+          startedAt: '2026-11-17T03:00:00Z',
+          steps: [{
+            ordinal: 1, instruction: '等待回合结束', expertRef: null, status: 'failed',
+            outputRef: null, ackRef: 'request:ack-1', reason: 'turn-timeout',
+            startedAt: '2026-11-17T03:00:00Z', endedAt: '2026-11-17T03:10:00Z',
+          }],
+        }],
+      }))
+    })
+    cleanups.push(() => { act(() => root.unmount()); container.remove() })
+    const list = container.querySelector('[aria-label="Playbook 运行记录列表"]')?.textContent ?? ''
+    expect(list).toContain('失败 · turn-timeout · 已投递 request:ack-1')
+    expect(list).not.toContain('已完成')
+  })
+
   it('separates what works today from what is still missing', () => {
     const container = mount()
     expect(container.textContent).toContain('现在可以做什么')
