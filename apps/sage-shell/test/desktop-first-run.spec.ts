@@ -6,6 +6,8 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 
+import { expectNoOrphans } from './support/orphan-processes.js'
+
 import { buildProductionLibrary } from './support/build-production-library.js'
 
 /**
@@ -97,11 +99,6 @@ async function runProbe(root: string, workspaceDir: string): Promise<{ code: num
   })
 }
 
-function orphanLines(...roots: readonly string[]): string[] {
-  const listing = execFileSync('ps', ['-axo', 'pid=,command='], { encoding: 'utf8' })
-  return listing.split('\n').filter((line) => roots.some((root) => root !== '' && line.includes(root)))
-}
-
 describe('P1-T19 real first-run product loop probe', () => {
   it('walks adopt → matter creation → auto-bind → send in a fresh 0700 root and records a determinate outcome', async () => {
     buildProductionLibrary()
@@ -152,8 +149,7 @@ describe('P1-T19 real first-run product loop probe', () => {
         expect(result.blockers.length, diagnostics).toBeGreaterThan(0)
       }
 
-      await new Promise((resolve) => setTimeout(resolve, 500))
-      expect(orphanLines(root, workspaceDir), 'orphan processes tied to the probe roots').toEqual([])
+      await expectNoOrphans([root, workspaceDir], 'orphan processes tied to the probe roots')
     } finally {
       await rm(root, { recursive: true, force: true })
       await rm(workspaceDir, { recursive: true, force: true })

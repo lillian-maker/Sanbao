@@ -184,6 +184,7 @@ A11 ─> A12
 
 - 依赖：A01、A08
 - 现状：host 已挂载 subagent 与 spawn/fork provider；`session-page.ts:157` 读取时拒绝 `origin=subagent`；产品层无子运行视图。
+- 实现记录（第一部分：放开子会话读取 + 子运行读模型；路由与 UI 未接）：[A10 Note](../notes/implemented/architecture/2026-11-18-a10-subagent-runs-read-model.md)（ADR-0493 D21）
 - 方案：① 读子会话父链、状态、输出摘要；② 在 Playbook 步骤与侧栏展示；③ 共享 scratchpad 只允许显式发布的产物引用；④ 子运行数量/深度/预算硬上限。
 - 验收：一个并行步骤的子运行可在 UI 定位到父步骤与产物。
 

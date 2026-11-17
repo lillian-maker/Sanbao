@@ -19122,6 +19122,16 @@
             "生成物与生成器不一致时门禁必须判红",
             "生成文件缺失时旧 generation 仍须能启动"
           ]
+        },
+        {
+          "id": "D21",
+          "text": "A10 第一部分：subagentId 即子会话 id（上游 SubagentActivation.childId 类型为 SessionId），因此放开 host/session-page 对 origin=subagent 的读取，并新增 session-sub-runs 读模型：有界翻页读父会话、从 subagent 工具结果解析子会话 id、逐个读子会话给出 running/completed/failed/unreadable 与末条回复摘要；父会话读不出返回 unavailable 而非空列表。路由与 UI 留作下一步。",
+          "constraints": [
+            "不得新增枚举子会话的 host 端点（subagentId 已是会话 id）",
+            "父会话不可读不得读成「没有子运行」",
+            "子会话读取必须有页数与子运行数量上限",
+            "不得把子运行放进被轮询的状态读数"
+          ]
         }
       ]
     },

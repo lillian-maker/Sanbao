@@ -6,6 +6,8 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 
+import { expectNoOrphans } from './support/orphan-processes.js'
+
 import { buildProductionLibrary } from './support/build-production-library.js'
 
 /**
@@ -99,11 +101,6 @@ async function runProbe(root: string): Promise<{ code: number | null, signal: No
   })
 }
 
-function orphanLines(root: string): string[] {
-  const listing = execFileSync('ps', ['-axo', 'pid=,command='], { encoding: 'utf8' })
-  return listing.split('\n').filter((line) => line.includes(root))
-}
-
 describe('P1-T12 real session-control probe', () => {
   it('boots the real app in a fresh 0700 root and reports readings or named blockers', async () => {
     buildProductionLibrary()
@@ -141,8 +138,7 @@ describe('P1-T12 real session-control probe', () => {
       }
 
       // No Host or Electron process may survive the probe root.
-      await new Promise((resolve) => setTimeout(resolve, 500))
-      expect(orphanLines(root), 'orphan processes tied to the probe root').toEqual([])
+      await expectNoOrphans([root], 'orphan processes tied to the probe root')
     } finally {
       await rm(root, { recursive: true, force: true })
     }

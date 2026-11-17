@@ -154,7 +154,10 @@ function readObservation(value: unknown, sessionId: string): SessionObservationL
   if (!isRecord(value) || (value.source !== 'live' && value.source !== 'prepared')
     || typeof value.retain !== 'function' || typeof value[Symbol.dispose] !== 'function') return undefined
   const header = readHeader(value.header, sessionId)
-  if (header === undefined || header.origin === 'subagent' || !isNonNegativeInteger(value.inheritedEventCount)
+  // A10: a subagent child session is readable by id. Its header already carries `parentSession`
+  // and `origin`, so the reader can place it under the step that spawned it; nothing about the
+  // child's events differs from a root session's.
+  if (header === undefined || !isNonNegativeInteger(value.inheritedEventCount)
     || !Array.isArray(value.events)) return undefined
   const events: SessionEventLike[] = []
   for (let index = 0; index < value.events.length; index += 1) {

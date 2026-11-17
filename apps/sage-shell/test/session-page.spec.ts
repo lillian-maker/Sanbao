@@ -115,10 +115,11 @@ describe('the Sage-owned session page source', () => {
     // A contradictory cursor is not repaired.
     expect(await source.read(at(observation(2, [event(0, 'turn/start')])),
       { sessionId: 'session:one' }, signal)).toEqual({ ok: false, code: 'bridge-session-page-invalid' })
-    // A subagent address never poses as an ordinary session.
+    // A10: a subagent child is readable by id — its header names the parent it came from, and
+    // its events are read exactly like a root session's.
     expect(await source.read(at({ ...observation(0, [event(0, 'turn/start')]), header: {
-      version: 4, id: 'session:one', createdAt: 1, isSeeded: false, origin: 'subagent',
-    } }), { sessionId: 'session:one' }, signal)).toEqual({ ok: false, code: 'bridge-session-page-invalid' })
+      version: 4, id: 'session:one', createdAt: 1, isSeeded: false, origin: 'subagent', parentSession: 'session:parent',
+    } }), { sessionId: 'session:one' }, signal)).toMatchObject({ ok: true })
     // The pinned query's not-found code keeps its identity.
     const notFound = Object.assign(new Error('session "session:one" not found'), { code: 'SESSION_QUERY_SESSION_NOT_FOUND' })
     expect(await source.read({ observeSession: async () => { throw notFound } },
