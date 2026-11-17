@@ -207,12 +207,16 @@ Sage 的界面模式是 Operate：用户在做事，界面服务任务。雄心�
 - 已完成（2026-11-16）：0.1.8 内测映像出包并全链验收——版本 `6f34ff5d`、源提交 `0153083b`，DMG `Sage-0.1.8-internal-arm64.dmg`（sha256 `f93d9273…`）；DMG-06 r1 一次通过（卷根精确五项、v3 `.DS_Store` 与指引字节同黄金值）；verify-candidate cold-start+refusal+real-turn 三相 19 断言全真；证据包 `f93d9273…-862509e2fd36d833/` 入库，矩阵 27 处引用迁移，manifest 原子指向 0.1.8；`pnpm run gate` 61/61。发布记录：[0.1.8 release Note](../notes/implemented/packaging/2026-11-16-sage-018-release.md)。B5 全部完成。
 - 验收（已达成）：挂载 DMG 的 Finder 窗口截图已核对（背景图、三图标、指引文件、状态栏 3 项目）；`pnpm run test:packaging-sage` 通过；v3 回执 `assertDmgReceipt` 通过；0.1.8 正式映像 DMG-06 + verify-candidate 全链通过。
 
-### B6 画布类界面（2026-11-17 立项：多专家编排运行时 + 协作图谱读模型）
+### B6 画布类界面（2026-11-17 完成：多专家编排运行时 P1–P4 + N3/N4 收口）
 
-- 决策记录：[B6 立项 Note](../notes/proposed/architecture/2026-11-17-b6-orchestration-runtime-charter.md)、[ADR-0493](../adr/ADR-0493.md)。
-- 范围：交付物为多专家编排运行时与协作图谱读模型；画布 UI 与 `@xyflow/react` 准入不在本立项内。
-- 阶段门：P1 读模型合同（诚实投影现有 Playbook/Run 数据）→ P2 顺序步骤执行 → P3 多专家并行与执行事实协作边 → P4 泳道画布与 xyflow 准入重评。每阶段独立验收。
-- 前置评估（2026-11-16）：知识图谱已是可用的手写 SVG 渲染器（真实投影、零捏造）；专家协作网络是诚实的注册表列表页；编排页声明不画泳道、无读模型。[B6 立项评估](../notes/proposed/surface/2026-11-16-b6-canvas-admission.md)。
+- 决策记录：[B6 立项 Note](../notes/proposed/architecture/2026-11-17-b6-orchestration-runtime-charter.md)、[ADR-0493](../adr/ADR-0493.md)（D1–D11）。
+- 已完成：
+  - **P1 读模型合同（D6）**：`PlaybookRunStepRecord` 步级状态（`unrun/running/succeeded/failed/skipped`、`outputRef`、`reason`）与 `executed-collaborates / executed-handoff` 图谱运行时协作边（[P1 Note](../notes/implemented/architecture/2026-11-17-b6-orchestration-runtime-p1-read-model.md)）。
+  - **P2 顺序步骤执行（D7）**：联合校验内置 `EXPERT_REGISTRY` 与本机自建专家，经 `sessionChannel.send` 派发并实时持久化每步状态、产出回执与失败/跳过原因码（[P2 Note](../notes/implemented/architecture/2026-11-17-b6-orchestration-runtime-p2-sequential-execution.md)）。
+  - **P3 多专家并行与 DAG 调度（D8）**：扩展 `dependsOn` 前置依赖声明（`1 <= dep < ordinal` 无环校验），拓扑波次并发调度，图谱沿 `dependsOn` 精确投影交接边（[P3 Note](../notes/implemented/architecture/2026-11-17-b6-orchestration-runtime-p3-parallel-dag.md)）。
+  - **P4 零依赖 SVG 泳道画布（D9）**：重评否决引入 `@xyflow/react`，采用确定性手写 SVG（专家泳道 × 拓扑波次网格 + 三次贝塞尔依赖连线）渲染真实运行与定义拓扑（[P4 Note](../notes/implemented/surface/2026-11-17-b6-orchestration-runtime-p4-swimlane-canvas.md)）。
+  - **N3/N4 协作网络与自动化联动（D10–D11）**：`ExpertNetworkPage` 接入 `fetchKnowledgeGraph()` 展示运行交接/运行协作记录；`AutomationRunsPanel` 展示绑定 Playbook 名称并提供行内「执行流程模板」动作与步级完成统计（[N3 Note](../notes/implemented/surface/2026-11-17-n3-expert-network-and-orchestration-copy.md)、[N4 Note](../notes/implemented/surface/2026-11-17-n4-automation-playbook-runtime-link.md)）。
+- 前置评估（2026-11-16）：[B6 立项评估](../notes/proposed/surface/2026-11-16-b6-canvas-admission.md)。
 
 ### B7 设计系统收口（2026-11-15 前半完成）
 
@@ -276,6 +280,10 @@ Sage 的界面模式是 Operate：用户在做事，界面服务任务。雄心�
 ### 0.1.9 内测映像出包与全链验收（2026-11-17 完成）
 
 - 已完成：版本升至 `0.1.9`（源提交 `81d3b877`），DMG `Sage-0.1.9-internal-arm64.dmg`（sha256 `551f8f70…`）；DMG-06 r1 一次通过；`verify-candidate` `cold-start,refusal,real-turn` 三相 19 项断言全真；证据包 `551f8f70…-144a72d74abd2262/` 入库，`current-release-manifest.json` 指向 `0.1.9`，并覆盖安装至本机 `/Applications/Sage.app`。发布记录：[0.1.9 release Note](../notes/implemented/packaging/2026-11-17-sage-019-release.md)。
+
+### 0.1.10 内测映像出包与全链验收（2026-11-17 完成）
+
+- 已完成：版本升至 `0.1.10`（源提交 `a85e61ec`，涵盖 `ADR-0493 D6–D11` 多专家编排运行时 `P1–P4` 与 `N3/N4` 收口），DMG `Sage-0.1.10-internal-arm64.dmg`（sha256 `121dceb7…`）；DMG-06 r1 一次通过；`verify-candidate` `cold-start,refusal,real-turn` 三相 19 项断言全真；证据包 `121dceb7…-12035f27dda5fd53/` 入库，`current-release-manifest.json` 指向 `0.1.10`，全仓 `61/61` gate 通过，并覆盖安装至本机 `/Applications/Sage.app`。发布记录：[0.1.10 release Note](../notes/implemented/packaging/2026-11-17-sage-0110-release.md)。
 
 ## 8. 执行约束
 
