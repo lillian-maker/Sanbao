@@ -379,6 +379,32 @@ export function parseMonitor(input: unknown): DesktopRunMonitor | null {
     isRecord(value) && typeof value.state === 'string' && value.state !== '' && typeof value.reason === 'string'
       ? { state: value.state, reason: value.reason }
       : { state: 'unknown', reason: fallbackReason }
+  // ADR-0493 D13 (A02): only a `read` axis with a well-formed payload becomes a number; anything
+  // else stays out of the UI (the axis row still says unknown with its reason).
+  const countOf = (value: unknown): number | null =>
+    typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? value : null
+  const consumed = isRecord(input.budget) && isRecord(input.budget.consumed) ? input.budget.consumed : null
+  const tokens = consumed !== null && consumed.state === 'read' && isRecord(consumed.tokens) && typeof consumed.at === 'string'
+    ? (() => {
+        const uncached = countOf(consumed.tokens.uncachedInputTokens)
+        const output = countOf(consumed.tokens.outputTokens)
+        if (uncached === null || output === null) return null
+        return { uncachedInputTokens: uncached, outputTokens: output, cacheReadTokens: countOf(consumed.tokens.cacheReadTokens), cacheWriteTokens: countOf(consumed.tokens.cacheWriteTokens), at: consumed.at }
+      })()
+    : null
+  const contextInput = isRecord(input.context) && isRecord(input.context.breakdown) && typeof input.context.at === 'string'
+    ? input.context
+    : null
+  const contextUsage = contextInput === null
+    ? null
+    : (() => {
+        const system = countOf((contextInput.breakdown as Record<string, unknown>).systemTokens)
+        const tools = countOf((contextInput.breakdown as Record<string, unknown>).toolsTokens)
+        const messages = countOf((contextInput.breakdown as Record<string, unknown>).messageTokens)
+        return system === null || tools === null || messages === null
+          ? null
+          : { systemTokens: system, toolsTokens: tools, messageTokens: messages, at: contextInput.at as string }
+      })()
   return {
     state: input.state,
     steps,
@@ -388,6 +414,8 @@ export function parseMonitor(input: unknown): DesktopRunMonitor | null {
       { name: '后台', ...axisOf(input.background, 'background-host-unavailable') },
       { name: '上下文', ...axisOf(input.context, 'context-usage-unavailable') },
     ],
+    ...(tokens === null ? {} : { usage: tokens }),
+    ...(contextUsage === null ? {} : { contextUsage }),
   }
 }
 

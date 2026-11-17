@@ -121,6 +121,7 @@ A11 ─> A12
 
 - 依赖：无
 - 现状：`run-monitor.ts:12-20` 四轴全部常量 `unknown`；`src` 内 `tokenUsage/contextBreakdown` 0 命中；host `dsh-token-meter` 提供这两项投影。
+- 实现记录：[A02 Note](../notes/implemented/architecture/2026-11-17-a02-run-telemetry.md)（ADR-0493 D13）
 - 方案：① 从 session projection 读 `tokenUsage`（uncached input/output/cache read/cache write）与 `contextBreakdown`；② 每轮写 `$SAGE_ROOT/telemetry/runs.jsonl`（model、route、latency、tokens、tool calls、turn outcome）；③ run-monitor 的 budget/context 用记录填充，无数据保持 `unknown`；④ 增加按 matter 的只读指标路由与 UI。
 - 验收：一次真实回合后 run-monitor 显示真实 token 与上下文构成；文件可被 `jq` 读取。
 

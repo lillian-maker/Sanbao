@@ -1,0 +1,125 @@
+/** ADR-0493 D13 (A02): the per-matter run telemetry ledger.
+ *
+ *  One append-only JSONL line per completed turn, under `$SAGE_ROOT/telemetry/runs.jsonl` (dir
+ *  0700, file 0600). It records what the host projection actually carried: token counts and the
+ *  heuristic context composition. No reading is synthesized; a missing projection is written as
+ *  null, never as zero.
+ *
+ *  Dedupe is by turn-end edge: the state poll may call `factsFor` many times for one turn, but a
+ *  turn writes exactly one row.
+ *
+ *  shortcut: one file, no rotation index. At 8 MiB it is renamed aside (`runs-<epoch>.jsonl`) and
+ *  a fresh file starts; when history search needs more than the newest file, upgrade to paged files.
+ */
+import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, statSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+
+import type { SessionChannelStatus } from '../appservice/contracts.js'
+import type { RunTelemetryFacts } from './run-monitor.js'
+
+const SCHEMA = 'sage.run-telemetry.v1'
+const MAX_BYTES = 8 * 1024 * 1024
+
+export interface RunTelemetryRecord {
+  readonly schema: typeof SCHEMA
+  readonly at: string
+  readonly matterRef: string
+  readonly sessionId: string | null
+  readonly turnEndEdge: string
+  readonly endKind: string | null
+  readonly tokens: NonNullable<SessionChannelStatus['tokenUsage']> | null
+  readonly context: NonNullable<SessionChannelStatus['contextBreakdown']> | null
+}
+
+export interface RunTelemetry {
+  /** Appends once per new turn end, then returns the facts run-monitor displays. */
+  readonly factsFor: (matterRef: string, status: SessionChannelStatus) => RunTelemetryFacts | undefined
+  readonly filePath: string
+}
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+
+function parseRecord(value: unknown): RunTelemetryRecord | undefined {
+  if (!isRecord(value) || value.schema !== SCHEMA) return undefined
+  if (typeof value.at !== 'string' || typeof value.matterRef !== 'string' || value.matterRef === '') return undefined
+  if (typeof value.turnEndEdge !== 'string' || value.turnEndEdge === '') return undefined
+  if (!(value.sessionId === null || typeof value.sessionId === 'string')) return undefined
+  if (!(value.endKind === null || typeof value.endKind === 'string')) return undefined
+  return {
+    schema: SCHEMA,
+    at: value.at,
+    matterRef: value.matterRef,
+    sessionId: value.sessionId,
+    turnEndEdge: value.turnEndEdge,
+    endKind: value.endKind,
+    tokens: isRecord(value.tokens) || value.tokens === null ? value.tokens as RunTelemetryRecord['tokens'] : null,
+    context: isRecord(value.context) || value.context === null ? value.context as RunTelemetryRecord['context'] : null,
+  }
+}
+
+export function createRunTelemetry(root: string, deps: { readonly now?: () => string } = {}): RunTelemetry {
+  const now = deps.now ?? (() => new Date().toISOString())
+  const filePath = join(root, 'telemetry', 'runs.jsonl')
+  const latest = new Map<string, RunTelemetryRecord>()
+
+  const append = (record: RunTelemetryRecord): void => {
+    try {
+      mkdirSync(dirname(filePath), { recursive: true, mode: 0o700 })
+      if (existsSync(filePath) && statSync(filePath).size > MAX_BYTES) {
+        renameSync(filePath, join(root, 'telemetry', `runs-${String(Date.now())}.jsonl`))
+      }
+      appendFileSync(filePath, `${JSON.stringify(record)}\n`, { mode: 0o600 })
+    } catch {
+      // Telemetry is an observation, not a product fact: a write failure must not break the run.
+    }
+  }
+
+  const readLatest = (matterRef: string): RunTelemetryRecord | undefined => {
+    if (!existsSync(filePath)) return undefined
+    let text: string
+    try {
+      text = readFileSync(filePath, 'utf8')
+    } catch {
+      return undefined
+    }
+    const lines = text.split('\n')
+    for (let index = lines.length - 1; index >= 0; index -= 1) {
+      const line = lines[index]!.trim()
+      if (line === '') continue
+      let parsed: unknown
+      try {
+        parsed = JSON.parse(line)
+      } catch {
+        continue
+      }
+      const record = parseRecord(parsed)
+      if (record !== undefined && record.matterRef === matterRef) return record
+    }
+    return undefined
+  }
+
+  return {
+    filePath,
+    factsFor(matterRef, status) {
+      if (status.state !== 'read' || status.lastTurnEndEdge === null) return undefined
+      let record = latest.get(matterRef) ?? readLatest(matterRef)
+      if (record?.turnEndEdge !== status.lastTurnEndEdge) {
+        record = {
+          schema: SCHEMA,
+          at: now(),
+          matterRef,
+          sessionId: status.sessionId,
+          turnEndEdge: status.lastTurnEndEdge,
+          endKind: status.lastTurnEnd,
+          tokens: status.tokenUsage ?? null,
+          context: status.contextBreakdown ?? null,
+        }
+        append(record)
+      }
+      latest.set(matterRef, record)
+      if (record.tokens === null && record.context === null) return undefined
+      return { tokens: record.tokens, context: record.context, at: record.at }
+    },
+  }
+}

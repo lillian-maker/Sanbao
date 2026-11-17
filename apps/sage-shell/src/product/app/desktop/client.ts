@@ -135,6 +135,21 @@ export interface DesktopRunMonitor {
     readonly state: string
     readonly reason: string
   }[]
+  /** ADR-0493 D13 (A02): the last turn's real token counts, when the host projection carried them. */
+  readonly usage?: {
+    readonly uncachedInputTokens: number
+    readonly outputTokens: number
+    readonly cacheReadTokens: number | null
+    readonly cacheWriteTokens: number | null
+    readonly at: string
+  } | null
+  /** ADR-0493 D13 (A02): heuristic context composition (an estimate, not a billed total). */
+  readonly contextUsage?: {
+    readonly systemTokens: number
+    readonly toolsTokens: number
+    readonly messageTokens: number
+    readonly at: string
+  } | null
 }
 
 /** ADR-0300: one artifact card as the observed feed reports it (display facts only). */

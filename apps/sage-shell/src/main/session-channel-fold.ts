@@ -271,6 +271,44 @@ export function contextPressureOf(projections: unknown): { readonly pressureToke
   return { pressureTokens: tokens, contextWindow: window }
 }
 
+/** ADR-0493 D13 (A02): the token-meter's `tokenUsage` projection. Exact per-log counts; null
+ *  when the projection is absent or malformed (never zero — a missing reading is not "no cost"). */
+export function tokenUsageOf(projections: unknown): { readonly uncachedInputTokens: number, readonly outputTokens: number, readonly cacheReadTokens: number | null, readonly cacheWriteTokens: number | null } | null {
+  if (!isRecord(projections)) return null
+  const values = projections.values
+  if (!isRecord(values)) return null
+  const usage = values.tokenUsage
+  if (!isRecord(usage)) return null
+  const count = (value: unknown): number | null =>
+    typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? value : null
+  const uncached = count(usage.uncachedInputTokens)
+  const output = count(usage.outputTokens)
+  if (uncached === null || output === null) return null
+  return {
+    uncachedInputTokens: uncached,
+    outputTokens: output,
+    cacheReadTokens: count(usage.cacheReadTokens),
+    cacheWriteTokens: count(usage.cacheWriteTokens),
+  }
+}
+
+/** ADR-0493 D13 (A02): the token-meter's heuristic `contextBreakdown`. An estimate, presented as
+ *  composition, never as the billed total. Null when absent or malformed. */
+export function contextBreakdownOf(projections: unknown): { readonly systemTokens: number, readonly toolsTokens: number, readonly messageTokens: number } | null {
+  if (!isRecord(projections)) return null
+  const values = projections.values
+  if (!isRecord(values)) return null
+  const breakdown = values.contextBreakdown
+  if (!isRecord(breakdown)) return null
+  const count = (value: unknown): number | null =>
+    typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? value : null
+  const system = count(breakdown.systemTokens)
+  const tools = count(breakdown.toolsTokens)
+  const messages = count(breakdown.messageTokens)
+  if (system === null || tools === null || messages === null) return null
+  return { systemTokens: system, toolsTokens: tools, messageTokens: messages }
+}
+
 /** Display basename only — a machine path never crosses this fold. */
 export function baseNameOf(value: unknown): string | null {
   if (typeof value !== 'string' || value === '') return null
@@ -321,6 +359,9 @@ export interface Fold {
   /** ADR-0303: the newest snapshot's context-pressure projection (null until the host carries
    *  one). Fields stay independent — a fresh capacity may pair with an older pressure. */
   readonly contextPressure: { readonly pressureTokens: number | null, readonly contextWindow: number | null } | null
+  /** ADR-0493 D13 (A02): durable-log token counts and the heuristic context composition. */
+  readonly tokenUsage: { readonly uncachedInputTokens: number, readonly outputTokens: number, readonly cacheReadTokens: number | null, readonly cacheWriteTokens: number | null } | null
+  readonly contextBreakdown: { readonly systemTokens: number, readonly toolsTokens: number, readonly messageTokens: number } | null
   /** ADR-0314: non-write tool results retained for the typed view (bounded, text only). */
   readonly toolResults: readonly FoldedToolResult[]
   /** ADR-0314: callId → tool name for calls whose result has not arrived yet; the result record
@@ -340,7 +381,7 @@ export interface FoldedTurnError {
   readonly message: string
 }
 
-export const EMPTY_FOLD: Fold = { assistantText: null, cursor: -1, executingTurn: null, lastTurnEnd: null, lastTurnEndEdge: null, lastTurnError: null, records: 0, unapplied: 0, userMessages: [], turnProcess: EMPTY_TURN_PROCESS, contextPressure: null, toolResults: [], openToolCalls: new Map(), sessionTitle: null, lastCommand: null }
+export const EMPTY_FOLD: Fold = { assistantText: null, cursor: -1, executingTurn: null, lastTurnEnd: null, lastTurnEndEdge: null, lastTurnError: null, records: 0, unapplied: 0, userMessages: [], turnProcess: EMPTY_TURN_PROCESS, contextPressure: null, tokenUsage: null, contextBreakdown: null, toolResults: [], openToolCalls: new Map(), sessionTitle: null, lastCommand: null }
 
 /** The `web_fetch` result's presentation link: the meta the tool itself persisted. */
 export function webFetchLinkOf(meta: unknown): { readonly url: string, readonly statusCode: number } | undefined {
@@ -402,7 +443,14 @@ export function foldSessionFrames(frames: readonly unknown[]): Fold {
       const records = Array.isArray(frame.records) ? frame.records : []
       const snapshotFold = foldSessionRecords(records)
       const cursor = typeof frame.cursor === 'number' && Number.isSafeInteger(frame.cursor) ? frame.cursor : snapshotFold.cursor
-      fold = { ...snapshotFold, cursor, records: records.length, contextPressure: contextPressureOf(frame.projections) }
+      fold = {
+        ...snapshotFold,
+        cursor,
+        records: records.length,
+        contextPressure: contextPressureOf(frame.projections),
+        tokenUsage: tokenUsageOf(frame.projections),
+        contextBreakdown: contextBreakdownOf(frame.projections),
+      }
       continue
     }
     if (frame.type === 'assistant-stream') {

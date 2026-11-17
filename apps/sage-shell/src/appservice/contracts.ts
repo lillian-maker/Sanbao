@@ -414,18 +414,38 @@ export interface RunMonitorView {
     readonly observedRecords: number
     readonly reason: string | null
   }
-  /** 预算／用量三态：预留、消耗、最终账单分开；缺少可核验来源时为 unknown，不以零代替。 */
+  /** 预算／用量三态：预留、消耗、最终账单分开；缺少可核验来源时为 unknown，不以零代替。
+   *  ADR-0493 D13 (A02): `consumed` 在 token-meter 投影可用时给出真实计数与时间。 */
   readonly budget: {
     readonly reserved: { readonly state: 'unknown', readonly reason: 'usage-provider-unavailable' }
-    readonly consumed: { readonly state: 'unknown', readonly reason: 'usage-provider-unavailable' }
+    readonly consumed:
+      | { readonly state: 'unknown', readonly reason: 'usage-provider-unavailable' }
+      | {
+          readonly state: 'read'
+          readonly tokens: {
+            readonly uncachedInputTokens: number
+            readonly outputTokens: number
+            readonly cacheReadTokens: number | null
+            readonly cacheWriteTokens: number | null
+          }
+          readonly at: string
+        }
     readonly billed: { readonly state: 'unknown', readonly reason: 'usage-provider-unavailable' }
   }
   /** 设备：离线不等于运行取消、也不等于被其他设备接管（US-161）；本版无绑定读数。 */
   readonly device: { readonly state: 'unknown', readonly reason: 'device-binding-unavailable' }
   /** 后台：执行主体在 Host 侧；面板开合是本地视图状态，不影响运行（US-160）。 */
   readonly background: { readonly state: 'unknown', readonly reason: 'background-host-unavailable' }
-  /** 上下文用量与压缩：本版无读数、无压缩触发入口；压缩不得泄漏私有侧聊或扩大外传（US-163）。 */
-  readonly context: { readonly state: 'unknown', readonly reason: 'context-usage-unavailable', readonly compaction: 'unknown' }
+  /** 上下文用量与压缩：ADR-0493 D13 (A02) 读 token-meter 的启发式构成；压缩仍由 A07 提供。 */
+  readonly context:
+    | { readonly state: 'unknown', readonly reason: 'context-usage-unavailable', readonly compaction: 'unknown' }
+    | {
+        readonly state: 'read'
+        readonly breakdown: { readonly systemTokens: number, readonly toolsTokens: number, readonly messageTokens: number }
+        readonly pressure: { readonly pressureTokens: number | null, readonly contextWindow: number | null } | null
+        readonly compaction: 'unknown'
+        readonly at: string
+      }
 }
 
 /** Ticket 031 (US-164, S5): one bounded, cursor-based, read-only page of a workspace run log. */
@@ -2151,6 +2171,20 @@ export interface SessionChannelStatus {
     readonly roundsStarted: number | null
     readonly maxGoalRounds: number | null
     readonly activation: string | null
+  } | null
+  /** ADR-0493 D13 (A02): the token-meter's exact per-log counts. Null when the host sent none;
+   *  an absent reading is never reported as zero. */
+  readonly tokenUsage?: {
+    readonly uncachedInputTokens: number
+    readonly outputTokens: number
+    readonly cacheReadTokens: number | null
+    readonly cacheWriteTokens: number | null
+  } | null
+  /** ADR-0493 D13 (A02): heuristic context composition (system / tools / messages), an estimate. */
+  readonly contextBreakdown?: {
+    readonly systemTokens: number
+    readonly toolsTokens: number
+    readonly messageTokens: number
   } | null
   /** Ticket 037: the last reply's action facts (see `SessionReplyView`). */
   readonly reply: SessionReplyView

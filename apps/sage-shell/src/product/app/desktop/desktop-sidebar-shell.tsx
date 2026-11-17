@@ -51,7 +51,26 @@ export function ReadStatus({ state, retry, busy }: { readonly state: DesktopRead
 }
 
 
-export function UsageEntry({ page, monitor, onOpenUsage }: { readonly page?: Page; readonly monitor?: { readonly state: 'read' | 'unavailable'; readonly steps: { readonly state: string; readonly observedRecords: number } }; readonly onOpenUsage?: () => void } = {}): ReactNode {
+/** ADR-0493 D13 (A02): the monitor facts the sidebar renders — steps plus optional real usage. */
+interface DesktopMonitorSummary {
+  readonly state: 'read' | 'unavailable'
+  readonly steps: { readonly state: string; readonly observedRecords: number }
+  readonly usage?: {
+    readonly uncachedInputTokens: number
+    readonly outputTokens: number
+    readonly cacheReadTokens: number | null
+    readonly cacheWriteTokens: number | null
+    readonly at: string
+  } | null
+  readonly contextUsage?: {
+    readonly systemTokens: number
+    readonly toolsTokens: number
+    readonly messageTokens: number
+    readonly at: string
+  } | null
+}
+
+export function UsageEntry({ page, monitor, onOpenUsage }: { readonly page?: Page; readonly monitor?: DesktopMonitorSummary; readonly onOpenUsage?: () => void } = {}): ReactNode {
   const [open, setOpen] = useState(false)
   const [note, setNote] = useState('')
   const root = useRef<HTMLDivElement>(null)
@@ -76,6 +95,11 @@ export function UsageEntry({ page, monitor, onOpenUsage }: { readonly page?: Pag
     }
   }, [open])
   const monitorStatus = monitor?.state === 'read' ? `运行监控已读（记录 ${String(monitor.steps.observedRecords)} 条）` : null
+  // ADR-0493 D13 (A02): real token counts and context composition, shown only when recorded.
+  const usageLine = monitor?.usage === undefined || monitor.usage === null ? null
+    : `本轮 tokens：输入 ${String(monitor.usage.uncachedInputTokens)} · 输出 ${String(monitor.usage.outputTokens)}${monitor.usage.cacheReadTokens === null ? '' : ` · 缓存读 ${String(monitor.usage.cacheReadTokens)}`}`
+  const contextLine = monitor?.contextUsage === undefined || monitor.contextUsage === null ? null
+    : `上下文构成：系统 ${String(monitor.contextUsage.systemTokens)} · 工具 ${String(monitor.contextUsage.toolsTokens)} · 消息 ${String(monitor.contextUsage.messageTokens)}`
   return <div className="usage-root" ref={root}
     onKeyDown={open ? (event) => { if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); close() } } : undefined}>
     <button type="button" ref={opener} className="sidebar-row" aria-label="用量" title="用量" aria-haspopup="dialog" aria-expanded={open}
@@ -85,6 +109,8 @@ export function UsageEntry({ page, monitor, onOpenUsage }: { readonly page?: Pag
       <p className="usage-heading">套餐额度</p>
       <p className="usage-row" role="status" data-reason="usage-provider-unavailable">本版本暂不显示套餐用量</p>
       {monitorStatus !== null ? <p className="usage-row">{monitorStatus}</p> : null}
+      {usageLine !== null ? <p className="usage-row" aria-label="本轮 tokens">{usageLine}</p> : null}
+      {contextLine !== null ? <p className="usage-row" aria-label="上下文构成">{contextLine}</p> : null}
       <p className="usage-heading">资源包</p>
       <p className="usage-row">本版本暂不显示资源包用量</p>
       <div className="usage-actions">
@@ -319,7 +345,7 @@ export function AccountEntry({ account, navigate, preferences, diagnostics }: { 
   </div>
 }
 
-export function Sidebar({ page, navigate, account, preferences, workspaceTitle, searchTrigger, monitor, diagnostics, inboxCount, inProgressCount, onOpenUsage, matterGroups, onOpenMatter, onWorkspaceMutate, onMatterAction, onMatterBatch }: { readonly page: Page; readonly navigate: (page: Page) => void; readonly account: DesktopAccountState; readonly preferences: DevicePreferencesController; /** P7-O3: the bound workspace's real title; undefined = not yet read (never the literal fallback). */ readonly workspaceTitle?: string; readonly searchTrigger?: RefObject<HTMLButtonElement | null>; readonly monitor?: { readonly state: 'read' | 'unavailable'; readonly steps: { readonly state: string; readonly observedRecords: number } }; readonly diagnostics?: { readonly appVersion?: string | null; readonly build?: { readonly distribution: string; readonly trialBuild: boolean } | null; readonly dataRoot?: string | null; readonly harnessVersion: string | null; readonly profileGeneration: string | null; readonly manifestSha256Short: string | null }; /** ADR-0438 D8: the 收件 badge is the待处理 total and the 进行中 badge is the in-progress count. Both are the SAME `matterList.counts` the workspace page shows — one source, so the two surfaces can never disagree. `null` = not read yet, which renders no badge rather than a fabricated 0. */ readonly inboxCount?: number | null; readonly inProgressCount?: number | null; readonly onOpenUsage?: () => void; /** Frame 03 workspace tree; undefined = matter list unread (bound-workspace row fallback stays). */ readonly matterGroups?: readonly SidebarMatterGroup[]; readonly onOpenMatter?: (matterRef: string) => void
+export function Sidebar({ page, navigate, account, preferences, workspaceTitle, searchTrigger, monitor, diagnostics, inboxCount, inProgressCount, onOpenUsage, matterGroups, onOpenMatter, onWorkspaceMutate, onMatterAction, onMatterBatch }: { readonly page: Page; readonly navigate: (page: Page) => void; readonly account: DesktopAccountState; readonly preferences: DevicePreferencesController; /** P7-O3: the bound workspace's real title; undefined = not yet read (never the literal fallback). */ readonly workspaceTitle?: string; readonly searchTrigger?: RefObject<HTMLButtonElement | null>; readonly monitor?: DesktopMonitorSummary; readonly diagnostics?: { readonly appVersion?: string | null; readonly build?: { readonly distribution: string; readonly trialBuild: boolean } | null; readonly dataRoot?: string | null; readonly harnessVersion: string | null; readonly profileGeneration: string | null; readonly manifestSha256Short: string | null }; /** ADR-0438 D8: the 收件 badge is the待处理 total and the 进行中 badge is the in-progress count. Both are the SAME `matterList.counts` the workspace page shows — one source, so the two surfaces can never disagree. `null` = not read yet, which renders no badge rather than a fabricated 0. */ readonly inboxCount?: number | null; readonly inProgressCount?: number | null; readonly onOpenUsage?: () => void; /** Frame 03 workspace tree; undefined = matter list unread (bound-workspace row fallback stays). */ readonly matterGroups?: readonly SidebarMatterGroup[]; readonly onOpenMatter?: (matterRef: string) => void
   /** Figma 24 「…」菜单的真实写路径：rename/delete 走 workspace/mutate；未提供时菜单不渲染。 */
   readonly onWorkspaceMutate?: (request: WorkspaceMutationRequest) => Promise<DesktopWorkspaceMutationOutcome>
   /** Figma 25 任务行交互：右键菜单/双击重命名/悬停归档/置顶分区的写路径；未提供时全部不渲染。 */

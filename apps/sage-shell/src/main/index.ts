@@ -61,7 +61,7 @@ import { createActionConfirmationStore } from '../appservice/action-confirmation
 import { createEditDrafts } from './edit-drafts.js'
 import { createMatterAdmin } from './matter-admin.js'
 import { shapeRunMonitor } from './run-monitor.js'
-import { createRunLogs } from './run-logs.js'
+import { createRunLogs } from './run-logs.js'; import { createRunTelemetry } from './run-telemetry.js'
 import { createPlans } from './plans.js'
 import { createArtifactPreview } from './artifact-preview.js'
 import { createPreviewContainer, createPreviewWindowContainer } from './preview-window.js'
@@ -1045,7 +1045,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     editDraftScope: editDrafts.scopeOf,
   }
 
-  const runLogs = createRunLogs((endpoint, payload) => host.bridgeCall(endpoint, payload))
+  const runLogs = createRunLogs((endpoint, payload) => host.bridgeCall(endpoint, payload)), telemetry = createRunTelemetry(paths.root)
   const plans = createPlans({
     filePath: join(paths.root, 'matters', 'plans.json'),
     now: () => new Date().toISOString(),
@@ -1091,10 +1091,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     planExecuteStep: plans.executeStep,
   }
   const monitorWiring = {
-    runMonitor: async () => {
-      const matterRef = scopedMatterRef()
-      return shapeRunMonitor(matterRef, await sessionChannel.read({ matterRef }))
-    },
+    runMonitor: async () => { const matterRef = scopedMatterRef(); const status = await sessionChannel.read({ matterRef }); return shapeRunMonitor(matterRef, status, telemetry.factsFor(matterRef, status)) },
     runLogRead: runLogs,
   }
   const matterAdminWiring = {

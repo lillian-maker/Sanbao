@@ -18969,7 +18969,7 @@
     {
       "id": "ADR-0493",
       "title": "ADR-0493 · B6 立项：多专家编排运行时与协作图谱读模型",
-      "status": "accepted（2026-11-17，用户批准 B6 立项；P1–P4、N3/N4 与 A01 完成判定已落地）",
+      "status": "accepted（2026-11-17，用户批准 B6 立项；P1–P4、N3/N4、A01 完成判定与 A02 运行遥测已落地）",
       "date": "2026-11-17",
       "decisions": [
         {
@@ -19054,6 +19054,13 @@
           "text": "A01 步骤完成判定：Playbook 步骤发送后读取会话日志，出现新的 turn/end 且 ended completed 且回复非空才记 succeeded；accepted/deferred 只记 ackRef；turn-error/turn-empty-reply/turn-timeout/step-deferred/completion-unobservable 均记 failed。",
           "constraints": [
             "ack 不得作为完成证据；未接 readStatus 的装配必须 fail closed；编排页不得把已投递显示为已完成"
+          ]
+        },
+        {
+          "id": "D13",
+          "text": "A02 运行指标与遥测：fold 解析 tokenUsage/contextBreakdown（畸形为 null），按 turnEndEdge 去重写 telemetry/runs.jsonl（0600，8MiB 轮转），run-monitor 以 facts 填 consumed 与 context，侧栏展示 tokens 与上下文构成。",
+          "constraints": [
+            "缺失投影不得写 0；reserved/billed/compaction 保持 unknown；复用 state 槽不新增路由；遥测不记录 prompt 或回复正文"
           ]
         }
       ]

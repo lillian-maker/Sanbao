@@ -651,6 +651,8 @@ export function createSessionChannel(callBridge: BridgeCaller, deps: SessionChan
         lastTurnEndEdge: fold.lastTurnEndEdge,
         turnProcess: turnProcessView(fold.turnProcess),
         contextUsage: fold.contextPressure,
+        tokenUsage: fold.tokenUsage,
+        contextBreakdown: fold.contextBreakdown,
         reply,
         transcript,
         reconciled,
