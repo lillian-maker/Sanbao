@@ -129,6 +129,7 @@ A11 ─> A12
 
 - 依赖：A02（指标）、A01（步骤判定用于编排题）
 - 现状：`scripts/` 无 eval；测试全是契约与 UI 探针；最近评分只是电商正则 rubric（`overseas-commerce-engine.ts:503-533`）。
+- 实现记录（首版：[任务集](../eval/tasks.v1.json) + replay/model runner；harness 在环与 LLM judge 为后续）：[A03 Note](../notes/implemented/architecture/2026-11-17-a03-eval-harness.md)（ADR-0493 D14）
 - 方案：① 定义 20–30 个任务（prompt + 期望产物 + 判定标准），落 `docs/eval/` 与 fixtures；② `scripts/eval/run.mjs`：对指定 route 跑任务，采集产物、token、工具调用、耗时；③ 规则优先（文件/字段/断言），LLM judge 兜底；④ 结果 JSON 与 baseline 比较；⑤ 先生成非阻塞报告接入 `gate:full`。
 - 验收：一条命令输出每任务通过率、token、失败原因；同一提示词改动前后可出分差。
 

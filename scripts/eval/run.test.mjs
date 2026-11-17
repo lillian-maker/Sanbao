@@ -1,0 +1,68 @@
+import assert from 'node:assert/strict'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { test } from 'node:test'
+
+import { judgeReply, runEval } from './run.mjs'
+
+const work = mkdtempSync(join(tmpdir(), 'sage-eval-test-'))
+process.on('exit', () => rmSync(work, { recursive: true, force: true }))
+
+const TASKS = join(work, 'tasks.json')
+writeFileSync(TASKS, JSON.stringify({
+  schema: 'sage.eval.tasks.v1',
+  tasks: [
+    { id: 'one', title: 'One', prompt: 'p1', checks: [{ kind: 'contains', value: '合规' }, { kind: 'maxChars', value: 10 }] },
+    { id: 'two', title: 'Two', prompt: 'p2', checks: [{ kind: 'regex', value: '1[.、]' }, { kind: 'notContains', value: '作为AI' }] },
+  ],
+}), 'utf8')
+
+function makeRun(dir, id, reply) {
+  const taskDir = join(dir, id)
+  mkdirSync(taskDir, { recursive: true })
+  writeFileSync(join(taskDir, 'reply.txt'), reply, 'utf8')
+}
+
+test('rule judging names the failed check', () => {
+  assert.deepEqual(judgeReply('合规建议', [{ kind: 'contains', value: '合规' }]), [])
+  assert.deepEqual(judgeReply('合规', [{ kind: 'maxChars', value: 1 }]), [{ kind: 'maxChars', value: 1 }])
+  assert.deepEqual(judgeReply('作为AI无法', [{ kind: 'notContains', value: '作为AI' }]), [{ kind: 'notContains', value: '作为AI' }])
+  assert.deepEqual(judgeReply('无', [{ kind: 'regex', value: '1[.、]' }]), [{ kind: 'regex', value: '1[.、]' }])
+})
+
+test('replay writes a report; a missing reply is an explicit failure', async () => {
+  const run = join(work, 'run-a')
+  makeRun(run, 'one', '合规建议')
+  const out = join(work, 'result-a.json')
+  const code = await runEval(['--runner', 'replay', '--tasks', TASKS, '--run', run, '--out', out])
+  assert.equal(code, 0)
+  const report = JSON.parse(readFileSync(out, 'utf8'))
+  assert.equal(report.schema, 'sage.eval.v1')
+  assert.equal(report.summary.total, 2)
+  assert.equal(report.summary.passed, 1)
+  const two = report.tasks.find((row) => row.id === 'two')
+  assert.deepEqual(two.failures, [{ kind: 'error', value: 'reply-missing' }])
+})
+
+test('baseline regression fails only with --fail-on-regression', async () => {
+  const run = join(work, 'run-b')
+  makeRun(run, 'two', '1. 有建议')
+  const baseline = join(work, 'baseline.json')
+  writeFileSync(baseline, JSON.stringify({ schema: 'sage.eval.baseline.v1', tasks: { one: true, two: true } }), 'utf8')
+  const out = join(work, 'result-b.json')
+  const failing = await runEval(['--runner', 'replay', '--tasks', TASKS, '--run', run, '--out', out, '--baseline', baseline, '--fail-on-regression'])
+  assert.equal(failing, 1)
+  const report = JSON.parse(readFileSync(out, 'utf8'))
+  assert.deepEqual(report.baseline.regressions, ['one'])
+  // Report-only never blocks, even with a regression.
+  assert.equal(await runEval(['--runner', 'replay', '--tasks', TASKS, '--run', run, '--out', out, '--baseline', baseline, '--fail-on-regression', '--report-only']), 0)
+  // An absent captured run is a single skip line under --report-only, never a throw.
+  assert.equal(await runEval(['--runner', 'replay', '--tasks', TASKS, '--run', join(work, 'missing'), '--report-only']), 0)
+})
+
+test('model runner refuses without its key, naming the env var', async () => {
+  const route = join(work, 'route.json')
+  writeFileSync(route, JSON.stringify({ baseUrl: 'http://127.0.0.1:1', model: 'm', apiKeyEnv: 'SAGE_EVAL_TEST_KEY' }), 'utf8')
+  assert.equal(await runEval(['--runner', 'model', '--tasks', TASKS, '--route', route, '--out', join(work, 'r.json')]), 2)
+})

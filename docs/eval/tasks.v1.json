@@ -1,0 +1,230 @@
+{
+  "schema": "sage.eval.tasks.v1",
+  "updated": "2026-11-17",
+  "notes": "判定以机器断言为主：contains / notContains / regex / minChars / maxChars。judge 只记录 rubric，本 runner 不调用 LLM 评判。expected 产物断言留给后续 A03b（harness 在环）。",
+  "tasks": [
+    {
+      "id": "market-entry-brief",
+      "title": "新市场进入评估",
+      "prompt": "帮我评估德国市场小家电类目的进入机会。输出：①竞争格局 ②合规要求 ③是否进入的建议。不要超过 400 字。",
+      "checks": [
+        { "kind": "contains", "value": "合规" },
+        { "kind": "contains", "value": "建议" },
+        { "kind": "notContains", "value": "作为AI" },
+        { "kind": "maxChars", "value": 600 }
+      ],
+      "judge": { "rubric": ["引用至少一条德国合规项（如 WEEE/EPR）", "给出明确的进入/不进入判断"] }
+    },
+    {
+      "id": "competitor-negative-review",
+      "title": "竞品差评归纳",
+      "prompt": "归纳某竞品近三个月的差评：列出高频问题（最多 5 类），每类给一句改进建议。",
+      "checks": [
+        { "kind": "regex", "value": "1[.、]" },
+        { "kind": "contains", "value": "建议" },
+        { "kind": "notContains", "value": "无法访问" }
+      ],
+      "judge": { "rubric": ["问题分类互斥", "建议可执行"] }
+    },
+    {
+      "id": "weekly-amazon-report",
+      "title": "Amazon 经营周报",
+      "prompt": "生成本周 Amazon 经营周报：销量、广告、库存、下周动作四个部分。缺数据的地方明确写“待补充”。",
+      "checks": [
+        { "kind": "contains", "value": "销量" },
+        { "kind": "contains", "value": "广告" },
+        { "kind": "contains", "value": "库存" },
+        { "kind": "contains", "value": "下周" }
+      ],
+      "judge": { "rubric": ["缺数据不编造", "动作可指派"] }
+    },
+    {
+      "id": "creator-brief",
+      "title": "达人合作 brief",
+      "prompt": "为新品写一份达人合作 brief：卖点、受众、交付物、时间线。",
+      "checks": [
+        { "kind": "contains", "value": "卖点" },
+        { "kind": "contains", "value": "受众" },
+        { "kind": "contains", "value": "交付物" },
+        { "kind": "contains", "value": "时间线" }
+      ],
+      "judge": { "rubric": ["交付物可验收", "时间线有节点"] }
+    },
+    {
+      "id": "listing-rewrite",
+      "title": "Listing 重写",
+      "prompt": "重写一条母婴产品 Amazon Listing 标题与五点描述，突出安全认证与使用场景。",
+      "checks": [
+        { "kind": "minChars", "value": 120 },
+        { "kind": "regex", "value": "[1-5五][.、)]" },
+        { "kind": "notContains", "value": "最佳" }
+      ],
+      "judge": { "rubric": ["不使用绝对化最高级", "认证表述可核对"] }
+    },
+    {
+      "id": "ppc-diagnosis",
+      "title": "PPC 诊断",
+      "prompt": "诊断一个 ACoS 偏高的 Amazon 广告账户：给出 3 条最可能的浪费点与对应动作。",
+      "checks": [
+        { "kind": "contains", "value": "ACoS" },
+        { "kind": "regex", "value": "1[.、]" }
+      ],
+      "judge": { "rubric": ["每条动作可量化", "区分否定词与出价调整"] }
+    },
+    {
+      "id": "inventory-replenishment",
+      "title": "补货计划",
+      "prompt": "给出未来 60 天的补货计划：安全库存、补货点、首批数量。写明所用假设。",
+      "checks": [
+        { "kind": "contains", "value": "安全库存" },
+        { "kind": "contains", "value": "假设" },
+        { "kind": "regex", "value": "\\d" }
+      ],
+      "judge": { "rubric": ["假设显式", "数量与交期一致"] }
+    },
+    {
+      "id": "returns-root-cause",
+      "title": "退货根因",
+      "prompt": "退货率上升 3 个百分点，按批次、供应商、Listing 三个维度给出排查顺序与所需数据。",
+      "checks": [
+        { "kind": "contains", "value": "批次" },
+        { "kind": "contains", "value": "供应商" },
+        { "kind": "contains", "value": "数据" }
+      ],
+      "judge": { "rubric": ["排查顺序有理由", "所需数据可取得"] }
+    },
+    {
+      "id": "compliance-scan",
+      "title": "合规风险扫描",
+      "prompt": "扫描一段德国站 Listing 文案的合规风险：列出风险词、风险等级与替换建议。",
+      "checks": [
+        { "kind": "contains", "value": "风险" },
+        { "kind": "contains", "value": "替换" },
+        { "kind": "notContains", "value": "保证治愈" }
+      ],
+      "judge": { "rubric": ["分级有依据", "替换不引入新风险"] }
+    },
+    {
+      "id": "supplier-scorecard",
+      "title": "供应商季度评分卡",
+      "prompt": "设计一张供应商季度评分卡：维度、权重、数据来源、升降级规则。",
+      "checks": [
+        { "kind": "contains", "value": "权重" },
+        { "kind": "contains", "value": "数据来源" },
+        { "kind": "regex", "value": "%" }
+      ],
+      "judge": { "rubric": ["权重合计 100%", "规则可自动判定"] }
+    },
+    {
+      "id": "pricing-review",
+      "title": "定价复盘",
+      "prompt": "复盘一次降价 8% 的促销：给出毛利影响测算框架与三个需要验证的假设。",
+      "checks": [
+        { "kind": "contains", "value": "毛利" },
+        { "kind": "contains", "value": "假设" },
+        { "kind": "regex", "value": "%" }
+      ],
+      "judge": { "rubric": ["测算口径一致", "假设可验证"] }
+    },
+    {
+      "id": "customer-reply",
+      "title": "客服回复草稿",
+      "prompt": "为一条“物流慢、要求退款”的德语客户消息起草回复：先致歉、说明处理时限、给出两个选项。",
+      "checks": [
+        { "kind": "contains", "value": "退款" },
+        { "kind": "contains", "value": "时限" },
+        { "kind": "maxChars", "value": 500 }
+      ],
+      "judge": { "rubric": ["不承诺无法兑现的时效", "选项互斥"] }
+    },
+    {
+      "id": "voc-summary",
+      "title": "VOC 月度摘要",
+      "prompt": "把本月用户之声归纳为 3 个主题：每个主题给证据数量、代表原话与建议动作。",
+      "checks": [
+        { "kind": "regex", "value": "1[.、]" },
+        { "kind": "contains", "value": "证据" },
+        { "kind": "contains", "value": "动作" }
+      ],
+      "judge": { "rubric": ["原话不改写", "主题不重叠"] }
+    },
+    {
+      "id": "new-product-screen",
+      "title": "新品初筛",
+      "prompt": "给出新品初筛的 5 条硬门槛（可量化），并说明每条的数据来源。",
+      "checks": [
+        { "kind": "contains", "value": "门槛" },
+        { "kind": "contains", "value": "数据来源" },
+        { "kind": "minChars", "value": 120 }
+      ],
+      "judge": { "rubric": ["门槛可量化", "来源真实可得"] }
+    },
+    {
+      "id": "ad-budget-allocation",
+      "title": "广告预算分配",
+      "prompt": "把 10 万元月度广告预算分配到 3 个渠道：给出分配比例、依据与止损线。",
+      "checks": [
+        { "kind": "contains", "value": "止损" },
+        { "kind": "regex", "value": "%" },
+        { "kind": "contains", "value": "依据" }
+      ],
+      "judge": { "rubric": ["比例合计 100%", "止损线可执行"] }
+    },
+    {
+      "id": "logistics-mode-choice",
+      "title": "物流方式选择",
+      "prompt": "对比空运与海运补货：从时效、成本、资金占用三方面给出选择建议与切换触发条件。",
+      "checks": [
+        { "kind": "contains", "value": "时效" },
+        { "kind": "contains", "value": "成本" },
+        { "kind": "contains", "value": "触发" }
+      ],
+      "judge": { "rubric": ["对比同口径", "触发条件可观测"] }
+    },
+    {
+      "id": "brand-protection",
+      "title": "品牌保护动作",
+      "prompt": "发现跟卖与假货，列出 5 个按优先级排序的品牌保护动作与所需材料。",
+      "checks": [
+        { "kind": "contains", "value": "材料" },
+        { "kind": "regex", "value": "[1-5][.、)]" },
+        { "kind": "notContains", "value": "私下联系" }
+      ],
+      "judge": { "rubric": ["动作走官方渠道", "优先级有理由"] }
+    },
+    {
+      "id": "tax-duties-check",
+      "title": "关税与 VAT 检查",
+      "prompt": "给出德国站进口 VAT 与关税的核对清单：税率适用、申报口径、常见错误。",
+      "checks": [
+        { "kind": "contains", "value": "VAT" },
+        { "kind": "contains", "value": "申报" },
+        { "kind": "contains", "value": "错误" }
+      ],
+      "judge": { "rubric": ["税率表述谨慎", "不替代税务意见"] }
+    },
+    {
+      "id": "incident-postmortem",
+      "title": "事故复盘",
+      "prompt": "一次大促断货事故：按时间线、根因、影响、整改四段输出复盘。根因与后果必须分开。",
+      "checks": [
+        { "kind": "contains", "value": "时间线" },
+        { "kind": "contains", "value": "根因" },
+        { "kind": "contains", "value": "整改" },
+        { "kind": "notContains", "value": "不可避免" }
+      ],
+      "judge": { "rubric": ["根因不停在表象", "整改有负责人与期限"] }
+    },
+    {
+      "id": "weekly-priorities",
+      "title": "下周优先级",
+      "prompt": "基于“库存周转下降、广告 ACoS 上升、两条差评”给下周三项优先级与不做清单。",
+      "checks": [
+        { "kind": "contains", "value": "优先级" },
+        { "kind": "contains", "value": "不做" },
+        { "kind": "regex", "value": "1[.、]" }
+      ],
+      "judge": { "rubric": ["排序有依据", "不做清单明确"] }
+    }
+  ]
+}
