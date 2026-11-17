@@ -114,11 +114,28 @@ describe('memory store', () => {
     expect(outcome).toMatchObject({ state: 'saved', entity: 'settings' })
     const read = readMemoryStore(dir)
     if (read.state !== 'read') throw new Error('expected read')
-    expect(read.settings).toEqual({ autoMemory: false, distillModel: 'sage-standard' })
+    expect(read.settings).toEqual({ autoMemory: false, distillModel: 'sage-standard', recallEnabled: true })
     mutateMemoryStore(dir, { kind: 'settings-update', distillModel: 'fast-cheap' })
     const reread = readMemoryStore(dir)
     if (reread.state !== 'read') throw new Error('expected read')
-    expect(reread.settings).toEqual({ autoMemory: false, distillModel: 'fast-cheap' })
+    expect(reread.settings).toEqual({ autoMemory: false, distillModel: 'fast-cheap', recallEnabled: true })
+    // A05: the recall switch is its own knob and never rewrites the other two.
+    mutateMemoryStore(dir, { kind: 'settings-update', recallEnabled: false })
+    const recallOff = readMemoryStore(dir)
+    if (recallOff.state !== 'read') throw new Error('expected read')
+    expect(recallOff.settings).toEqual({ autoMemory: false, distillModel: 'fast-cheap', recallEnabled: false })
+  })
+
+  it('reads a pre-A05 settings file (no recallEnabled) with recall on by default', () => {
+    const dir = root()
+    mkdirSync(join(dir, 'memory'), { recursive: true })
+    writeFileSync(memorySettingsPath(dir), JSON.stringify({
+      schemaVersion: MEMORY_SETTINGS_SCHEMA,
+      settings: { autoMemory: false, distillModel: 'fast-cheap' },
+    }), 'utf8')
+    const read = readMemoryStore(dir)
+    if (read.state !== 'read') throw new Error('expected read')
+    expect(read.settings).toEqual({ autoMemory: false, distillModel: 'fast-cheap', recallEnabled: true })
   })
 
   it('answers unavailable on a malformed items file instead of an empty list', () => {

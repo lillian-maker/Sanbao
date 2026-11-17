@@ -145,6 +145,7 @@ A11 ─> A12
 
 - 依赖：无
 - 现状：`memory-store.ts:31,161-183` 为扁平 JSON，无查询接口；全仓无 embedding/vector/rerank/BM25；发送链未读 memory。
+- 实现记录（FTS5 检索端口 + 单点注入 + recallEnabled 开关；embedding/rerank 与 autoMemory 确认流留后续）：[A05 Note](../notes/implemented/architecture/2026-11-17-a05-memory-recall.md)（ADR-0493 D16）
 - 方案：① 新增检索端口，SQLite FTS5 覆盖 memory + knowledge entries；② 发送前按 query 取 top-k，带来源与时间注入 enrichment，可在 UI 关闭；③ 记录命中与引用，便于归因；④ 第二阶段再评估 embedding/rerank。
 - 验收：开启后同一问题能命中已保存记忆；注入内容可在会话中查看来源；可一键关闭。
 

@@ -4,6 +4,7 @@
 
 import type { MemoryCategory, MemorySource } from '../../../appservice/contracts.js'
 
+export { MEMORY_CATEGORY_LABELS } from '../../../appservice/contracts.js'
 export type { MemoryCategory, MemorySource } from '../../../appservice/contracts.js'
 
 export interface MemoryItemEntry {
@@ -19,17 +20,12 @@ export interface MemoryItemEntry {
 export interface MemorySettingsEntry {
   readonly autoMemory: boolean
   readonly distillModel: string
+  readonly recallEnabled: boolean
 }
 
 export type MemoryReadResult =
   | { readonly state: 'read'; readonly items: readonly MemoryItemEntry[]; readonly settings: MemorySettingsEntry; readonly capturedAt?: string }
   | { readonly state: 'unavailable'; readonly code?: string }
-
-export const MEMORY_CATEGORY_LABELS: Readonly<Record<MemoryCategory, string>> = {
-  'about-me': '关于我',
-  'recent-projects': '近期项目',
-  lessons: '经验教训',
-}
 
 export async function fetchMemory(): Promise<MemoryReadResult> {
   try {

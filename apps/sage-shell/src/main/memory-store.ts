@@ -43,9 +43,10 @@ export interface MemoryItemRecord {
 export interface MemorySettingsRecord {
   readonly autoMemory: boolean
   readonly distillModel: string
+  readonly recallEnabled: boolean
 }
 
-export const MEMORY_DEFAULT_SETTINGS: MemorySettingsRecord = { autoMemory: true, distillModel: 'sage-standard' }
+export const MEMORY_DEFAULT_SETTINGS: MemorySettingsRecord = { autoMemory: true, distillModel: 'sage-standard', recallEnabled: true }
 
 export const MAX_MEMORY_ITEMS = 500
 
@@ -107,7 +108,10 @@ function parseSettings(value: unknown): MemorySettingsRecord | null {
   const { autoMemory, distillModel } = value
   if (typeof autoMemory !== 'boolean') return null
   if (typeof distillModel !== 'string' || distillModel.trim() === '' || distillModel.length > 60) return null
-  return { autoMemory, distillModel }
+  // Files written before A05 have no `recallEnabled`; absent means the product default (on).
+  const recallEnabled = value.recallEnabled ?? true
+  if (typeof recallEnabled !== 'boolean') return null
+  return { autoMemory, distillModel, recallEnabled }
 }
 
 function readItems(filePath: string): readonly MemoryItemRecord[] | 'absent' | 'invalid' {
@@ -191,6 +195,7 @@ export function mutateMemoryStore(root: string, request: MemoryWriteRequest): Me
     const next: MemorySettingsRecord = {
       autoMemory: request.autoMemory ?? current.settings.autoMemory,
       distillModel: request.distillModel ?? current.settings.distillModel,
+      recallEnabled: request.recallEnabled ?? current.settings.recallEnabled,
     }
     if (!writeSettings(settingsPath, next)) return { state: 'unavailable' }
     return { state: 'saved', entity: 'settings', id: 'settings', savedAt: now }

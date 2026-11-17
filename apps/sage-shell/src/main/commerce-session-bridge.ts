@@ -16,6 +16,8 @@ import { readExtensionsUserLayer } from './extensions.js'
 import { appendZeroContentAuditLog, persistQoderDomainArtifacts, readQoderDomainStoreCounts, readZeroContentAuditLog } from './qoder-domain-stores.js'
 export { persistQoderDomainArtifacts, readQoderDomainStoreCounts, readZeroContentAuditLog }
 import { readKnowledgeBases, readKnowledgeEntries } from './knowledge-store.js'
+import { forgetRecallIndex, recallMemory, recallPromptLines } from './memory-recall.js'
+import { readMemoryStore } from './memory-store.js'
 import { readWorkspaceRules } from './workspace-rules-store.js'
 import type { SagePaths } from '../profile/paths.js'
 import {
@@ -164,7 +166,25 @@ export function resolveEffectiveContext(
     sources.push(`rule:${rule.ruleId}`)
     return `【工作区规则 ${rule.title}：${rule.body.replace(/\s+/gu, ' ').slice(0, 300)}】`
   })
-  const allMetaLines = [...expertLine, ...sopLines, ...pluginLines, ...kbLines, ...ruleLines, ...commerceLines]
+  // A05: recall runs on every send, so an unreadable memory store is a quiet skip (the settings
+  // pane already reports it) while an unreadable index is stated in the line — never a silent zero.
+  const memorySettings = readMemoryStore(paths.root)
+  const memoryLines: string[] = []
+  if (memorySettings.state === 'read' && memorySettings.settings.recallEnabled) {
+    const recall = recallMemory(paths.root, combined)
+    if (recall.state === 'unavailable') {
+      sources.push('memory:unavailable')
+      memoryLines.push('【记忆召回失败：本机索引不可用，本次未注入记忆】')
+    } else if (recall.hits.length > 0) {
+      for (const hit of recall.hits) sources.push(`memory:${hit.ref}`)
+      // Stored text leaves by the same door as typed text: the outbound secret redactor.
+      memoryLines.push(...recallPromptLines(recall.hits).map((line) => redactOutboundSecrets(line).redactedText))
+    }
+  } else if (memorySettings.state === 'read') {
+    // Recall off means the plaintext index goes too, not just the lookups.
+    forgetRecallIndex(paths.root)
+  }
+  const allMetaLines = [...expertLine, ...sopLines, ...pluginLines, ...kbLines, ...ruleLines, ...memoryLines, ...commerceLines]
   const contextHash = createHash('sha256').update(JSON.stringify({ sources, meta: allMetaLines })).digest('hex').slice(0, 12)
   const headerLine = allMetaLines.length > 0 ? [`【EffectiveContext sha256:${contextHash} · sources:${sources.join(',')}】`] : []
   const fullMeta = [...headerLine, ...allMetaLines]

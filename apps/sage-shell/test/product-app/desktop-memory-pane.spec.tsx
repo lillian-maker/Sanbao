@@ -56,7 +56,7 @@ function stubFetch() {
     calls.push({ method, url, body })
     if (method === 'GET') {
       return new Response(JSON.stringify({
-        state: 'read', items: ITEMS, settings: { autoMemory: true, distillModel: 'sage-standard' }, capturedAt: '2026-11-10T00:00:00.000Z',
+        state: 'read', items: ITEMS, settings: { autoMemory: true, distillModel: 'sage-standard', recallEnabled: true }, capturedAt: '2026-11-10T00:00:00.000Z',
       }), { status: 200, headers: { 'content-type': 'application/json' } })
     }
     return new Response(JSON.stringify({ state: 'saved', entity: 'item', id: 'MEM-NEW00001', savedAt: '2026-11-10T00:00:00.000Z' }), { status: 200, headers: { 'content-type': 'application/json' } })

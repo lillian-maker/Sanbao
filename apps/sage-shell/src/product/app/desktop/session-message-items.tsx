@@ -49,7 +49,7 @@ export function stripInjectedUserContext(raw: string): {
   const ecMatch = current.match(/^【EffectiveContext sha256:([a-f0-9]{12}) · sources:([^】]*)】\n?/u)
   const afterEc = ecMatch !== null ? current.slice(ecMatch[0].length) : current
   const strippedLines = ecMatch !== null
-    ? afterEc.split('\n').filter((line) => !/^【(?:EffectiveContext|已启用扩展技能|岗位专家 Preset|已挂载|工作区规则 |Listing v1\.1 返工归因账本实况|Sage 跨境|Sage 头程|Sage 欧美站点|Sage 1688|Sage Outcome|Sage Better Harness|Sage Ultra Review|Sage Dreams|Sage Goal|Sage WakerFlow|Sage Insights|Sage Magpie|Sage 跨中转站|知识库「)/u.test(line.trim()))
+    ? afterEc.split('\n').filter((line) => !/^【(?:EffectiveContext|已启用扩展技能|岗位专家 Preset|已挂载|工作区规则 |记忆召回|Listing v1\.1 返工归因账本实况|Sage 跨境|Sage 头程|Sage 欧美站点|Sage 1688|Sage Outcome|Sage Better Harness|Sage Ultra Review|Sage Dreams|Sage Goal|Sage WakerFlow|Sage Insights|Sage Magpie|Sage 跨中转站|知识库「)/u.test(line.trim()))
     : []
   const displayUserText = ecMatch === null
     ? (current !== '' ? current : raw)
@@ -203,6 +203,8 @@ export function UserMessageItem({
   }
 
   const { displayUserText, ecHash, ecSources } = stripInjectedUserContext(text)
+  const memoryRecallCount = ecSources.filter((source) => source.startsWith('memory:') && source !== 'memory:unavailable').length
+  const memoryRecallFailed = ecSources.includes('memory:unavailable')
 
   // F-008 (2026-11-10 audit): accessible names carry a short excerpt of the message, never the request id.
   const excerpt = displayUserText.length > 12 ? `${displayUserText.slice(0, 12)}…` : displayUserText
@@ -226,6 +228,11 @@ export function UserMessageItem({
     {ecHash !== null
       ? <div className="effective-context-chip" aria-label={`有效上下文指纹 ${ecHash}`} data-context-hash={ecHash}>
         上下文来源 {String(ecSources.length)} 项（{ecSources.slice(0, 3).join(', ')}{ecSources.length > 3 ? '…' : ''}）
+      </div>
+      : null}
+    {memoryRecallCount > 0 || memoryRecallFailed
+      ? <div className="effective-context-chip" data-memory-recall={memoryRecallFailed ? 'failed' : String(memoryRecallCount)}>
+        {memoryRecallFailed ? '记忆召回失败：本机索引不可用' : `本次召回记忆 ${String(memoryRecallCount)} 条`}
       </div>
       : null}
     {messageRef !== null && !editing

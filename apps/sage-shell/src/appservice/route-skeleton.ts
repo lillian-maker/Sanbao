@@ -3052,14 +3052,16 @@ function parseMemoryWriteRequest(body: string): MemoryWriteRequest | undefined {
     return { kind: 'item-remove', memoryId: record.memoryId }
   }
   if (record.action === 'settings-update') {
-    if (!keys.every((key) => ['action', 'autoMemory', 'distillModel'].includes(key))) return undefined
+    if (!keys.every((key) => ['action', 'autoMemory', 'distillModel', 'recallEnabled'].includes(key))) return undefined
     if (keys.length < 2) return undefined
     if (record.autoMemory !== undefined && typeof record.autoMemory !== 'boolean') return undefined
     if (record.distillModel !== undefined && !boundedText(record.distillModel, 60)) return undefined
+    if (record.recallEnabled !== undefined && typeof record.recallEnabled !== 'boolean') return undefined
     return {
       kind: 'settings-update',
       ...(record.autoMemory === undefined ? {} : { autoMemory: record.autoMemory as boolean }),
       ...(record.distillModel === undefined ? {} : { distillModel: record.distillModel as string }),
+      ...(record.recallEnabled === undefined ? {} : { recallEnabled: record.recallEnabled as boolean }),
     }
   }
   return undefined

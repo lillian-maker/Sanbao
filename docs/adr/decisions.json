@@ -18969,7 +18969,7 @@
     {
       "id": "ADR-0493",
       "title": "ADR-0493 · B6 立项：多专家编排运行时与协作图谱读模型",
-      "status": "accepted（2026-11-17，用户批准 B6 立项；P1–P4、N3/N4、A01 完成判定、A02 运行遥测、A03 评测基座与 A04 反馈策略已落地）",
+      "status": "accepted（2026-11-17，用户批准 B6 立项；P1–P4、N3/N4、A01 完成判定、A02 运行遥测、A03 评测基座、A04 反馈策略与 A05 记忆召回已落地）",
       "date": "2026-11-17",
       "decisions": [
         {
@@ -19075,6 +19075,13 @@
           "text": "A04 反馈策略：保持 host 遥测关闭，FeedbackReceiptView 新回执写 policy='local-only'，UI 明确『仅保存在本机，遥测未启用』；不改发布包 FEEDBACK_ONLY 挂载，开启遥测需新 ADR。",
           "constraints": [
             "旧回执无 policy 不得读成已外发；不得新增远端 sink；载荷仍只含用户文本与结构化诊断"
+          ]
+        },
+        {
+          "id": "D16",
+          "text": "A05 记忆检索与注入：新增 memory-recall 端口，用 Electron 自带 node:sqlite 的 FTS5 建 $SAGE_ROOT/memory/recall.sqlite（0600），索引 memory items 与 user 作用域知识库条目；索引与查询双侧切 CJK 二元组；按源内容摘要懒重建；在 resolveEffectiveContext 单点注入 top-k 召回行并把命中写进 sources；注入行压平【】与换行并过出站密钥脱敏；忘掉最后一条或关闭开关时删除索引文件；memory settings 增加 recallEnabled 开关（旧文件按开读取）。",
+          "constraints": [
+            "不得新增数据库依赖；不得用 mtime 判断新鲜度；索引不可用必须写 memory:unavailable 并注入失败行，不得静默当作无命中；召回正文截断不得改变索引与检索范围；settings 不可读时静默跳过召回（设置页负责报错）；工作区作用域知识库在 workspace 引用透传前一律不索引"
           ]
         }
       ]

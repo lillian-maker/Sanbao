@@ -101,6 +101,21 @@ export function MemoryPane(): ReactNode {
       </div>
     </section>
 
+    <section className="settings-observed-group settings-observed-card" aria-label="对话时召回记忆">
+      <div className="settings-observed-row">
+        <span className="settings-row-text">
+          <strong>对话时召回记忆</strong>
+          <small>发送前从本机记忆与知识库检索相关条目，随消息一起交给模型；索引只在本机</small>
+        </span>
+        <button type="button" role="switch"
+          className={`switch-pill${settings.recallEnabled ? ' active' : ''}`}
+          aria-label="切换 对话时召回记忆"
+          aria-checked={settings.recallEnabled}
+          disabled={busy}
+          onClick={() => { void write({ action: 'settings-update', recallEnabled: !settings.recallEnabled }) }} />
+      </div>
+    </section>
+
     <section className="settings-observed-group settings-observed-card" aria-label="记忆提炼模型">
       <div className="settings-observed-row">
         <span className="settings-row-text">

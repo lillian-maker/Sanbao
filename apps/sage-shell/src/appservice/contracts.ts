@@ -733,7 +733,7 @@ export type MemoryWriteRequest =
     readonly source?: { readonly kind: string; readonly refId: string; readonly label: string }
   }
   | { readonly kind: 'item-remove'; readonly memoryId: string }
-  | { readonly kind: 'settings-update'; readonly autoMemory?: boolean; readonly distillModel?: string }
+  | { readonly kind: 'settings-update'; readonly autoMemory?: boolean; readonly distillModel?: string; readonly recallEnabled?: boolean }
 
 /** Figma workspace-rules domain (帧 17 — 工作区页「规则」标签): workspace-scoped convention
  *  documents the user declares and Sage can inject into session context. Device-local data
@@ -3881,6 +3881,13 @@ export type InboxChannelType = 'feishu' | 'wecom'
 export type InboxChannelStatus = 'active' | 'paused' | 'error'
 
 export type MemoryCategory = 'about-me' | 'recent-projects' | 'lessons'
+
+/** The three-group taxonomy label — one home for the pane and the recall prompt line. */
+export const MEMORY_CATEGORY_LABELS: Readonly<Record<MemoryCategory, string>> = {
+  'about-me': '关于我',
+  'recent-projects': '近期项目',
+  lessons: '经验教训',
+}
 
 export interface MemorySource {
   readonly kind: string

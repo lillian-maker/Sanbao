@@ -71,7 +71,7 @@ describe('memory routes', () => {
     const body = await response.json() as Record<string, unknown>
     expect(body.state).toBe('read')
     expect(body.items).toEqual([])
-    expect(body.settings).toEqual({ autoMemory: true, distillModel: 'sage-standard' })
+    expect(body.settings).toEqual({ autoMemory: true, distillModel: 'sage-standard', recallEnabled: true })
     expect(typeof body.capturedAt).toBe('string')
   })
 
@@ -100,17 +100,17 @@ describe('memory routes', () => {
     if (persisted.state === 'read') expect(persisted.items[0]?.memoryId).toBe(createdBody.id)
   })
 
-  it('POST settings-update persists the two knobs and GET reflects them', async () => {
+  it('POST settings-update persists the three knobs and GET reflects them', async () => {
     const providers = assemble(await freshRoot())
     const saved = await call(providers, '/.sage/memory', 'POST', {
-      action: 'settings-update', autoMemory: false, distillModel: 'fast-cheap',
+      action: 'settings-update', autoMemory: false, distillModel: 'fast-cheap', recallEnabled: false,
     })
     expect(saved.status).toBe(200)
     expect((await saved.json() as Record<string, unknown>).state).toBe('saved')
 
     const listed = await call(providers, '/.sage/memory', 'GET')
     const body = await listed.json() as { settings: Record<string, unknown> }
-    expect(body.settings).toEqual({ autoMemory: false, distillModel: 'fast-cheap' })
+    expect(body.settings).toEqual({ autoMemory: false, distillModel: 'fast-cheap', recallEnabled: false })
   })
 
   it('POST item-remove deletes the row and a second remove is a domain rejection', async () => {
