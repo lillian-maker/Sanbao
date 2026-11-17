@@ -137,6 +137,7 @@ A11 ─> A12
 
 - 依赖：无
 - 现状：`feedback.ts:105-109` 只写本地文件；`src` 内无 `feedback/record` 生产者；session telemetry 为 `FEEDBACK_ONLY`，product telemetry 因 profile 名被关。
+- 实现记录（选 B：保持关闭并披露）：[A04 Note](../notes/implemented/architecture/2026-11-17-a04-feedback-telemetry-policy.md)（ADR-0493 D15）
 - 方案：二选一并写清。A) `feedback.submit` 同时调用 host feedback 端点，释放 `FEEDBACK_ONLY` 前缀；B) 明确保持遥测关闭，删除无效挂载并加显式披露。反馈回执显示当前策略。
 - 验收：一次反馈提交后，回执显示 `policy=disabled` 或「已释放」，两者不能含混。
 

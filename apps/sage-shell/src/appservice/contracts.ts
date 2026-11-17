@@ -2726,8 +2726,19 @@ export type ScheduleWriteOutcome =
 /** Ticket 048 (US-223/224): the feedback entry — the payload is exactly the user's text plus
  *  structured diagnostics (no log, no stack, no machine path, no credential is ever attached);
  *  the receipt distinguishes 已接收 from 结果未知, and an unknown is verify-only — never a resubmit. */
+/** ADR-0493 D15 (A04): where a feedback submission goes. `local-only` is the shipped policy —
+ *  the host telemetry chain is not wired, so no receipt may imply it left this device. */
+export type FeedbackTelemetryPolicy = 'local-only'
+
 export type FeedbackReceiptView =
-  | { readonly state: 'accepted' | 'unknown', readonly requestId: string, readonly at: string, readonly code: string | null }
+  | {
+      readonly state: 'accepted' | 'unknown'
+      readonly requestId: string
+      readonly at: string
+      readonly code: string | null
+      /** Absent on receipts written before A04; those must not be read as a remote hand-over. */
+      readonly policy?: FeedbackTelemetryPolicy
+    }
   | { readonly state: 'refused' | 'unavailable' | 'not-found', readonly requestId: string | null, readonly at: string | null, readonly code: string }
 
 export interface FeedbackStatus {

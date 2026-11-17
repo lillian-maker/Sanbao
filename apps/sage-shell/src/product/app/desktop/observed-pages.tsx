@@ -421,11 +421,11 @@ export function KnowledgePage({ readoutKnowledge, workspaces = [], onKnowledgeCh
           onClick={() => {
             void submitDesktopFeedback({ text: '知识中心页面问题反馈' }).then((outcome) => {
               if (outcome.kind === 'accepted') {
-                setTopNote(`问题反馈已提交（回执 ${outcome.requestId}）。`)
+                setTopNote(`问题反馈已提交（回执 ${outcome.requestId}；仅保存在本机，遥测未启用）。`)
               } else if (outcome.kind === 'unavailable') {
                 setTopNote(explainRefusal('问题反馈尚未接通', outcome.code, '不会提交任何内容。'))
               } else if (outcome.kind === 'unknown') {
-                setTopNote('问题反馈提交结果未知（网络或超时）。')
+                setTopNote('问题反馈提交结果未知；本次内容仅保存在本机，遥测未启用。')
               } else {
                 setTopNote(explainRefusal('问题反馈被拒绝', outcome.code))
               }

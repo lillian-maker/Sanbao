@@ -140,7 +140,9 @@ export function createFeedback(deps: FeedbackDeps): FeedbackStore {
         state = 'unknown'
         failureCode = isRecord(error) && typeof error.code === 'string' ? error.code : 'feedback-sink-failed'
       }
-      const receipt: FeedbackReceiptView = { state, requestId, at, code: failureCode }
+      // ADR-0493 D15: the receipt states the shipped policy, so "已提交" can never be read as
+      // "sent to a remote service" while the host telemetry chain stays unwired.
+      const receipt: FeedbackReceiptView = { state, requestId, at, code: failureCode, policy: 'local-only' }
       const prevReceipts = [...receipts]
       receipts.push(receipt)
       while (receipts.length > MAX_RECEIPTS) receipts.shift()

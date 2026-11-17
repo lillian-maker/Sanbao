@@ -497,7 +497,7 @@ export function DesktopSessionView({
                           void submitDesktopFeedback({ text: `评价回复：${message.text.slice(0, 120) || '空回复'}` }).then((outcome) => {
                             if (outcome.kind === 'accepted') {
                               setFeedbackRequestId(outcome.requestId)
-                              setReplyNote(`已记录回复评价（回执 ${outcome.requestId}）。`)
+                              setReplyNote(`已记录回复评价（回执 ${outcome.requestId}；仅保存在本机，遥测未启用）。`)
                             } else {
                               setReplyNote('评价回复尚未接通服务写路径。')
                             }
@@ -531,7 +531,7 @@ export function DesktopSessionView({
                               void submitDesktopFeedback({ text: `反馈回复：${message.text.slice(0, 120) || '空回复'}` }).then((outcome) => {
                                 if (outcome.kind === 'accepted') {
                                   setFeedbackRequestId(outcome.requestId)
-                                  setReplyNote(`已提交回复反馈（回执 ${outcome.requestId}）。`)
+                                  setReplyNote(`已提交回复反馈（回执 ${outcome.requestId}；仅保存在本机，遥测未启用）。`)
                                 } else if (outcome.kind === 'unavailable') {
                                   setReplyNote(explainRefusal('反馈未提交', outcome.code, '未提交任何内容。'))
                                 } else if (outcome.kind === 'unknown') {

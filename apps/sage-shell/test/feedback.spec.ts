@@ -35,7 +35,7 @@ describe('the feedback store (ticket 048)', () => {
   it('hands over exactly {requestId, at, text, diagnostics{code,stage,correlation}} — nothing else exists to attach', async () => {
     const h = harness(() => ({ ok: true }))
     const receipt = await h.store.submit({ text: '保存按钮点了没反应', code: 'E-102', stage: 'draft-save', correlation: 'corr-1' })
-    expect(receipt).toEqual({ state: 'accepted', requestId: 'fb-1', at: '2026-10-03T12:00:00.000Z', code: null })
+    expect(receipt).toEqual({ state: 'accepted', requestId: 'fb-1', at: '2026-10-03T12:00:00.000Z', code: null, policy: 'local-only' })
     expect(h.captured).toHaveLength(1)
     const payload = h.captured[0]!
     // The payload's key set is closed: no log, no stack, no path, no credential, no ui field.

@@ -18969,7 +18969,7 @@
     {
       "id": "ADR-0493",
       "title": "ADR-0493 · B6 立项：多专家编排运行时与协作图谱读模型",
-      "status": "accepted（2026-11-17，用户批准 B6 立项；P1–P4、N3/N4、A01 完成判定、A02 运行遥测与 A03 评测基座已落地）",
+      "status": "accepted（2026-11-17，用户批准 B6 立项；P1–P4、N3/N4、A01 完成判定、A02 运行遥测、A03 评测基座与 A04 反馈策略已落地）",
       "date": "2026-11-17",
       "decisions": [
         {
@@ -19068,6 +19068,13 @@
           "text": "A03 评测基座：docs/eval/tasks.v1.json 20 个任务；scripts/eval/run.mjs 提供 replay（捕获输出）与 model（OpenAI 兼容路由）两种 runner，规则优先，输出 sage.eval.v1，支持 baseline 与 fail-on-regression；gate:full 只跑 report-only。",
           "constraints": [
             "模型 runner 不冒充模型×Harness 组合；密钥只从环境变量读取；无可捕获运行时不伪造分数；非阻塞报告不得改变 full gate 退出码"
+          ]
+        },
+        {
+          "id": "D15",
+          "text": "A04 反馈策略：保持 host 遥测关闭，FeedbackReceiptView 新回执写 policy='local-only'，UI 明确『仅保存在本机，遥测未启用』；不改发布包 FEEDBACK_ONLY 挂载，开启遥测需新 ADR。",
+          "constraints": [
+            "旧回执无 policy 不得读成已外发；不得新增远端 sink；载荷仍只含用户文本与结构化诊断"
           ]
         }
       ]
