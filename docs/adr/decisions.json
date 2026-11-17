@@ -19103,6 +19103,15 @@
             "定时器路径不走 session-core 前检，但路由上的 playbook.run 每次必过",
             "不得为跳过的格子补跑"
           ]
+        },
+        {
+          "id": "D19",
+          "text": "A09 第一部分：SessionChannelDeps 新增 readRuntimeEffective，发送前若推出了 preset 名且 roster 为 observed，则在 roster 中校验——未知返回 refused/expert-preset-unknown，broken 返回 refused/expert-preset-broken，均在创建会话之前。roster 未观测到时不拒绝。53 个 agt-* preset 的物化与「可运行/仅目录」标记留作下一票（generation 变更，需真机 boot 验收）。",
+          "constraints": [
+            "不得在渲染层做 roster 校验",
+            "roster 不可用不得被当成预设不存在",
+            "物化完成前不得声称 AGT 专家可运行"
+          ]
         }
       ]
     },

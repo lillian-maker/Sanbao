@@ -30,7 +30,7 @@ interface Call {
   readonly payload: readonly unknown[]
 }
 
-async function channel(answers: Record<string, unknown>, frames: readonly unknown[] = [], controlFrames: readonly unknown[] = [], pages: readonly unknown[] = []) {
+async function channel(answers: Record<string, unknown>, frames: readonly unknown[] = [], controlFrames: readonly unknown[] = [], pages: readonly unknown[] = [], extraDeps: Record<string, unknown> = {}) {
   const dir = await mkdtemp(join(tmpdir(), 'sage-session-'))
   cleanups.push(() => rm(dir, { recursive: true, force: true }))
   const calls: Call[] = []
@@ -53,6 +53,7 @@ async function channel(answers: Record<string, unknown>, frames: readonly unknow
         }
         return answers[endpoint]
       },
+      ...extraDeps,
     },
   )
   return { channel: instance, calls, dir }
@@ -1052,5 +1053,40 @@ describe('batch C: session title, command outcomes and the web_fetch link card',
     const outcome = await instance.send({ matterRef: 'receipt:1', workspaceRoot: '/a', text: '/nope' })
     expect(outcome).toMatchObject({ state: 'refused', code: 'bridge-command-unresolved' })
     expect(calls.filter((call) => call.endpoint === 'session/prompt')).toHaveLength(0)
+  })
+})
+
+describe('a named expert preset is validated against the live roster (A09)', () => {
+  const roster = (presets: Array<{ id: string, isDefault: boolean, broken?: string }>) => () => ({
+    kind: 'observed' as const,
+    defaultPresetId: 'standard',
+    presets,
+  })
+
+  it('refuses an unknown preset by name before any session is created', async () => {
+    const h = await channel({}, [], [], [], { readRuntimeEffective: roster([{ id: 'standard', isDefault: true }]) })
+    const outcome = await h.channel.send({ matterRef: 'matter:1', workspaceRoot: '/w', text: '[@preset:agt-999] 你好', agentPreset: 'agt-999' })
+    expect(outcome).toEqual({ state: 'refused', code: 'expert-preset-unknown' })
+    expect(h.calls.some((call) => call.endpoint === 'session/create')).toBe(false)
+  })
+
+  it('refuses a broken preset by name', async () => {
+    const h = await channel({}, [], [], [], {
+      readRuntimeEffective: roster([{ id: 'standard', isDefault: true }, { id: 'agt-001', isDefault: false, broken: 'missing inject service' }]),
+    })
+    const outcome = await h.channel.send({ matterRef: 'matter:1', workspaceRoot: '/w', text: '你好', agentPreset: 'agt-001' })
+    expect(outcome).toEqual({ state: 'refused', code: 'expert-preset-broken' })
+  })
+
+  it('lets a known preset through to the host', async () => {
+    const h = await channel({}, [], [], [], {
+      readRuntimeEffective: roster([{ id: 'standard', isDefault: true }, { id: 'agt-001', isDefault: false }]),
+    })
+    const outcome = await h.channel.send({ matterRef: 'matter:1', workspaceRoot: '/w', text: '你好', agentPreset: 'agt-001' })
+    // The harness has no bridge answer, so the create fails downstream — the point is that the
+    // preset check itself did not refuse it.
+    expect(outcome).not.toMatchObject({ code: 'expert-preset-unknown' })
+    expect(outcome).not.toMatchObject({ code: 'expert-preset-broken' })
+    expect(h.calls.some((call) => call.endpoint === 'session/create')).toBe(true)
   })
 })

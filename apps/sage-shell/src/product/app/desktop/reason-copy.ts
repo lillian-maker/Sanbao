@@ -74,6 +74,7 @@ const REASON_FAMILIES: readonly { readonly match: RegExp, readonly cause: string
   { match: /denied|forbidden|policy|not-allowed|unauthor|permission/u, cause: '当前账号没有这个操作的权限' },
   { match: /not-wired|unwired|not-implemented/u, cause: '这项能力尚未开放' },
   { match: /no-playbook/u, cause: '还没有绑定流程模板' },
+  { match: /expert-preset/u, cause: '这位专家的运行身份还没有就绪，暂时不能发起会话' },
   { match: /unavailable|unreachable|offline|provider-failed|failed/u, cause: '服务暂时不可用，请稍后重试' },
 ]
 

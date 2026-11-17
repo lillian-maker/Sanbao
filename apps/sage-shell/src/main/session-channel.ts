@@ -21,6 +21,7 @@ import { dirname } from 'node:path'
 
 import type { QueueItemOutcome, SessionChannelEntry, SessionChannelStatus, SessionControlOutcome, SessionReplyView, SessionSendOutcome } from '../appservice/contracts.js'
 import { PendingStoreUnreadableError, type PendingInput, type PendingInputsStore } from './pending-inputs.js'
+import type { RuntimeEffectiveObservation } from '../protocol.js'
 import { readSessionBindings } from './session-bindings.js'
 import type { BridgeCaller } from './workspace-adoption.js'
 
@@ -81,6 +82,8 @@ export interface SessionChannelDeps {
   readonly streamCall: (endpoint: string, payload: readonly unknown[], onFrame: (frame: unknown) => boolean) => Promise<unknown>
   /** Ticket 006: the Sage-side pause state and pending inputs; without it nothing can be deferred. */
   readonly pending?: PendingInputsStore
+  /** A09: the live preset roster. A named preset is validated before the host ever sees it. */
+  readonly readRuntimeEffective?: () => RuntimeEffectiveObservation | undefined
 }
 
 interface QueueOccurrence {
@@ -376,6 +379,17 @@ export function createSessionChannel(callBridge: BridgeCaller, deps: SessionChan
         }
       }
       const inferredPreset = input.agentPreset ?? input.text.match(/(?:推荐挂载专属技能包 \[|\[\s*@(?:preset|expert):)([a-z0-9-]+)\]/iu)?.[1]
+      // A09: a preset the live roster does not know — or knows as broken — is refused here, by
+      // name. Without this the host starts a session whose preset silently fails or falls back,
+      // and the user reads that as "the expert ran".
+      if (inferredPreset !== undefined && deps.readRuntimeEffective !== undefined) {
+        const observed = deps.readRuntimeEffective()
+        if (observed !== undefined && observed.kind === 'observed') {
+          const row = observed.presets.find((preset) => preset.id === inferredPreset)
+          if (row === undefined) return { state: 'refused', code: 'expert-preset-unknown' }
+          if (row.broken !== undefined) return { state: 'refused', code: 'expert-preset-broken' }
+        }
+      }
       const cleanText = input.text.replace(/^\[\s*@(?:preset|expert):[a-z0-9-]+\]\s*/iu, '')
       const session = await ensureSession(input.matterRef, input.workspaceRoot, inferredPreset)
       if (!session.ok) {

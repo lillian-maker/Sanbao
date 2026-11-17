@@ -512,7 +512,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
       now: () => new Date().toISOString(),
       nextId: () => randomUUID(),
       streamCall: (endpoint, payload, onFrame) => host.bridgeStream(endpoint, payload, onFrame),
-      pending: pendingInputs,
+      pending: pendingInputs, readRuntimeEffective: runtimeEffectiveReader(host),
     },
   )
   const scopedMatterRef = (): string => {
