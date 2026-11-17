@@ -12,8 +12,10 @@
  *  5. An enabled definition without a `playbookRef` never becomes due: enable/save refuse by
  *     name, and a definition that reached the file enabled without one is failed once with
  *     `no-playbook` and disarmed instead of being shown as scheduled.
- *  6. The scheduler never calls a model and never executes a Playbook. A due trigger writes
- *     `skipped` / `executor-not-wired`; that is the honest boundary of this batch, not a defect.
+ *  6. A08: with an executor wired, a due trigger opens a `running` row, runs the bound Playbook
+ *     through it, and closes the row with the real step outcome. Without an executor the row stays
+ *     the honest `skipped` / `executor-not-wired` boundary. One definition never runs twice at
+ *     once: a firing still in flight turns the next slot into `previous-run-in-flight`.
  *
  * Tests drive `planAutomationTick` directly with an injected clock; the interval below is only
  * the production carrier.
@@ -43,6 +45,23 @@ const RECONCILE_WINDOW_MS = 24 * 60 * 60 * 1000
 export interface AutomationTickPlan {
   readonly definitions: readonly AutomationDefinition[]
   readonly runs: readonly AutomationRun[]
+  /** A08: firings the caller must execute. Empty while no executor is wired. */
+  readonly due: readonly AutomationDueFiring[]
+}
+
+/** One firing whose Playbook run has not finished yet. */
+export interface AutomationDueFiring {
+  readonly runId: string
+  readonly definitionId: string
+  readonly playbookRef: string
+  readonly startedAt: string
+}
+
+export interface AutomationTickOptions {
+  /** A08: a due firing opens a `running` row and waits for the executor's outcome. */
+  readonly execute?: boolean
+  /** Definition ids whose previous firing has not reached a terminal outcome. */
+  readonly inFlight?: ReadonlySet<string>
 }
 
 /** Pure tick planner: same inputs, same output; the clock is a parameter, never read here. */
@@ -50,8 +69,10 @@ export function planAutomationTick(
   now: string,
   definitions: readonly AutomationDefinition[],
   runId: () => string,
+  options: AutomationTickOptions = {},
 ): AutomationTickPlan {
   const runs: AutomationRun[] = []
+  const due: AutomationDueFiring[] = []
   const next: AutomationDefinition[] = []
   for (const definition of definitions) {
     if (!definition.enabled) {
@@ -73,20 +94,41 @@ export function planAutomationTick(
       next.push(definition)
       continue
     }
-    // Criterion 3: the firing is recorded even though the executor is absent.
-    runs.push({ runId: `automation-run-${runId()}`, definitionId: definition.definitionId, startedAt: now, endedAt: now, outcome: 'skipped', reason: 'executor-not-wired' })
+    // A08 concurrency: one firing per definition at a time. A run still in flight means this
+    // slot is skipped by name — never a second concurrent execution of the same Playbook.
+    if (options.inFlight?.has(definition.definitionId) === true) {
+      runs.push({ runId: `automation-run-${runId()}`, definitionId: definition.definitionId, startedAt: now, endedAt: now, outcome: 'skipped', reason: 'previous-run-in-flight' })
+      next.push({ ...definition, nextRunAt: computeNextRunAt(definition.schedule, now) })
+      continue
+    }
+    const firingRunId = `automation-run-${runId()}`
+    if (options.execute === true) {
+      // Criterion 3 still holds: the firing is durable before anything runs, so a crash
+      // mid-execution leaves a `running` row rather than no row at all.
+      runs.push({ runId: firingRunId, definitionId: definition.definitionId, startedAt: now, endedAt: null, outcome: 'running', reason: null })
+      due.push({ runId: firingRunId, definitionId: definition.definitionId, playbookRef: definition.playbookRef, startedAt: now })
+    } else {
+      runs.push({ runId: firingRunId, definitionId: definition.definitionId, startedAt: now, endedAt: now, outcome: 'skipped', reason: 'executor-not-wired' })
+    }
     // Criterion 2: advance from `now`, not from the missed `nextRunAt`, so a long pause or a
     // stopped app cannot replay a burst of missed ticks.
     next.push({ ...definition, nextRunAt: computeNextRunAt(definition.schedule, now) })
   }
-  return { definitions: next, runs }
+  return { definitions: next, runs, due }
 }
+
+/** A08: what one firing produced — the Playbook run id, or the named reason it did not start. */
+export type AutomationExecutionResult =
+  | { readonly ok: true; readonly runRef: string }
+  | { readonly ok: false; readonly reason: string; readonly runRef?: string }
 
 export interface AutomationSchedulerDeps {
   readonly ledger: Pick<AutomationStore, 'read' | 'commit'>
   readonly now: () => string
   readonly runId: () => string
   readonly intervalMs?: number
+  /** A08: runs one Playbook for a due firing. Absent keeps the honest `executor-not-wired` row. */
+  readonly execute?: (playbookRef: string) => Promise<AutomationExecutionResult>
   /** T9: fired after a tick's run rows are durable. The definition is the
    *  PRE-tick row (its `nextRunAt` still names the slot that fired). */
   readonly onRun?: (run: AutomationRun, definition: AutomationDefinition | undefined) => void
@@ -112,13 +154,41 @@ export function createAutomationScheduler(deps: AutomationSchedulerDeps): Automa
     timer = undefined
   }
 
+  /** A08: close one firing's `running` row with the executor's real outcome. */
+  const finishFiring = async (firing: AutomationDueFiring): Promise<void> => {
+    const execute = deps.execute
+    if (execute === undefined) return
+    let result: AutomationExecutionResult
+    try {
+      result = await execute(firing.playbookRef)
+    } catch {
+      result = { ok: false, reason: 'executor-failed' }
+    }
+    const ledger = deps.ledger.read()
+    if (ledger === null) return
+    const runs = ledger.runs.map((run) => run.runId === firing.runId
+      ? {
+        ...run,
+        endedAt: deps.now(),
+        outcome: result.ok ? 'succeeded' as const : 'failed' as const,
+        reason: result.ok ? null : result.reason,
+        playbookRunRef: result.runRef ?? null,
+      }
+      : run)
+    deps.ledger.commit({ definitions: ledger.definitions, runs })
+  }
+
   const tick = (): void => {
     // Criterion 2: a callback queued just before `pause` must not run. The state guard is the
     // pause that actually holds, not just the absent interval.
     if (schedulerState !== 'running') return
     const ledger = deps.ledger.read()
     if (ledger === null) return
-    const plan = planAutomationTick(deps.now(), ledger.definitions, deps.runId)
+    const inFlight = new Set(ledger.runs.filter((run) => run.outcome === 'running').map((run) => run.definitionId))
+    const plan = planAutomationTick(deps.now(), ledger.definitions, deps.runId, {
+      ...(deps.execute === undefined ? {} : { execute: true }),
+      inFlight,
+    })
     if (plan.runs.length === 0) return
     if (!deps.ledger.commit({ definitions: plan.definitions, runs: [...ledger.runs, ...plan.runs] })) return
     // T9: the run row is the durable firing fact; the domain Trigger derives from
@@ -129,6 +199,9 @@ export function createAutomationScheduler(deps: AutomationSchedulerDeps): Automa
         deps.onRun(run, ledger.definitions.find(definition => definition.definitionId === run.definitionId))
       }
     }
+    // A08: executions run detached. The next tick sees their `running` rows and skips those
+    // definitions, so one slow Playbook never blocks another definition's schedule.
+    for (const firing of plan.due) void finishFiring(firing)
   }
 
   const arm = (): void => {
@@ -174,6 +247,17 @@ export function createAutomationScheduler(deps: AutomationSchedulerDeps): Automa
   }
 }
 
+/**
+ * A08: a `running` row can only be closed by the process that opened it. After a crash or a quit
+ * mid-run no such process exists, and the in-flight guard would then block that definition for
+ * ever. Boot closes them by name — the Playbook's own run record stays the durable execution fact.
+ */
+export function closeInterruptedRuns(runs: readonly AutomationRun[], now: string): readonly AutomationRun[] {
+  return runs.map((run) => run.outcome === 'running'
+    ? { ...run, outcome: 'failed' as const, reason: 'executor-interrupted', endedAt: now }
+    : run)
+}
+
 /** T9: one automation Run row → one domain Trigger. The runId is the Source's
  *  event identity, so a reconciled re-ingest of the same row dedupes by key. */
 export function triggerFromAutomationRun(run: AutomationRun, definition: AutomationDefinition): DomainTrigger {
@@ -205,6 +289,7 @@ export function triggerFromAutomationRun(run: AutomationRun, definition: Automat
 export function createAutomationWiring(
   paths: SagePaths,
   domain?: { readonly ingest: (trigger: DomainTrigger) => void },
+  execute?: (playbookRef: string) => Promise<AutomationExecutionResult>,
 ) {
   const store = createAutomationStore({
     definitionsFile: join(paths.root, 'automation', 'definitions.v1'),
@@ -218,10 +303,19 @@ export function createAutomationWiring(
     const definition = known ?? store.read()?.definitions.find(entry => entry.definitionId === run.definitionId)
     if (definition !== undefined) domain.ingest(triggerFromAutomationRun(run, definition))
   }
+  // A08 boot: the previous process may have died with a firing in flight.
+  const bootLedger = store.read()
+  if (bootLedger !== null && bootLedger.runs.some((run) => run.outcome === 'running')) {
+    store.commit({
+      definitions: bootLedger.definitions,
+      runs: closeInterruptedRuns(bootLedger.runs, new Date().toISOString()),
+    })
+  }
   const scheduler = createAutomationScheduler({
     ledger: store,
     now: () => new Date().toISOString(),
     runId: () => randomUUID(),
+    ...(execute === undefined ? {} : { execute }),
     ...(domain === undefined ? {} : { onRun: ingestRun }),
   })
   scheduler.start()

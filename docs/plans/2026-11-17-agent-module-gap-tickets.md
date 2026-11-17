@@ -168,6 +168,7 @@ A11 ─> A12
 
 - 依赖：A01（完成判定）
 - 现状：`automation-scheduler.ts:77` 到期固定写 `skipped/executor-not-wired`；手动 Playbook run 已能执行步骤（`main-playbook-wiring.ts:42-62`）。
+- 实现记录（到期先写 running 行再跑绑定 Playbook，落步级结果与 playbookRunRef；并发同上一次即跳过；退出恢复与 workspaceRoot 校验）：[A08 Note](../notes/implemented/architecture/2026-11-18-a08-automation-executor.md)（ADR-0493 D18）
 - 方案：① due trigger 调 `playbookStore.run(bookRef)`，把 `runRef` 写入 AutomationRun；② 并发策略显式：同定义未结束写 `skipped` 并带原因；③ 失败写 `failed` 与原因码；④ UI 显示步级统计与跳转。
 - 验收：一条分钟级规则到点后产生真实步骤结果记录；重复触发不并发。
 

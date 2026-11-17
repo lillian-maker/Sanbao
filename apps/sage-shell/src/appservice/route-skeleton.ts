@@ -1553,7 +1553,9 @@ function parseAutomationWrite(body: string): AutomationWriteRequest | undefined 
         if (!executorKeys.every((key) => ['workspaceRoot', 'expertRef', 'matterRef'].includes(key))) return undefined
         if (!executorKeys.includes('workspaceRoot') || !executorKeys.includes('expertRef')) return undefined
         const { workspaceRoot, expertRef, matterRef } = candidate
-        if (typeof workspaceRoot !== 'string' || workspaceRoot === '' || workspaceRoot.length > 4096) return undefined
+        // A08: this binding becomes a session cwd — same absolute/no-NUL rule as every other
+        // Domain source, so a bare word can never resolve to some other directory.
+        if (typeof workspaceRoot !== 'string' || !workspaceRoot.startsWith('/') || workspaceRoot.includes('\u0000') || workspaceRoot.length > 4096) return undefined
         if (typeof expertRef !== 'string' || expertRef === '' || expertRef.length > 256) return undefined
         if (matterRef !== undefined && matterRef !== null && (typeof matterRef !== 'string' || matterRef === '' || matterRef.length > 256)) return undefined
         executor = { workspaceRoot, expertRef, ...(matterRef === undefined ? {} : { matterRef }) }

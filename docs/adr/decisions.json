@@ -18969,7 +18969,7 @@
     {
       "id": "ADR-0493",
       "title": "ADR-0493 · B6 立项：多专家编排运行时与协作图谱读模型",
-      "status": "accepted（2026-11-17，用户批准 B6 立项；P1–P4、N3/N4、A01 完成判定、A02 运行遥测、A03 评测基座、A04 反馈策略、A05 记忆召回与 A06 知识摄入已落地）",
+      "status": "accepted（2026-11-17，用户批准 B6 立项；P1–P4、N3/N4、A01 完成判定、A02 运行遥测、A03 评测基座、A04 反馈策略、A05 记忆召回、A06 知识摄入与 A08 自动化执行已落地）",
       "date": "2026-11-17",
       "decisions": [
         {
@@ -19092,6 +19092,16 @@
             "documentCount 必须等于 notebook 条目数，与索引行一一对应",
             "document-import 成员集合封闭，多余键即 400",
             "其余路由体上限保持 4 KiB 不变"
+          ]
+        },
+        {
+          "id": "D18",
+          "text": "A08 自动化到期执行：planAutomationTick 新增 execute/inFlight 选项，到期且接执行器时先写 running 行再执行绑定的 Playbook，执行完落 succeeded/failed + reason + playbookRunRef；同一定义上一次未结束时该格写 skipped/previous-run-in-flight；启动时把遗留 running 行标为 failed/executor-interrupted；executor.workspaceRoot 必须是绝对路径且无 NUL（路由与 store 双处校验）。",
+          "constraints": [
+            "没有执行器时仍写 executor-not-wired，不得伪造执行",
+            "只有每一步 succeeded 才算成功",
+            "定时器路径不走 session-core 前检，但路由上的 playbook.run 每次必过",
+            "不得为跳过的格子补跑"
           ]
         }
       ]

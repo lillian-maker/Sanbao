@@ -1171,6 +1171,8 @@ export interface AutomationRun {
   readonly endedAt: string | null
   readonly outcome: AutomationRunOutcome
   readonly reason: string | null
+  /** A08: the Playbook run this firing started. Absent on rows written before the executor. */
+  readonly playbookRunRef?: string | null
 }
 
 export type AutomationSchedulerState = 'running' | 'stopped'

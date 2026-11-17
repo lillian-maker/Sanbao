@@ -274,7 +274,8 @@ export interface DesktopAutomationDefinition {
   } | null
 }
 
-/** R11: one run row. `skipped` with `executor-not-wired` is the honest boundary of this batch. */
+/** R11: one run row. `skipped` with `executor-not-wired` is the honest boundary of a build
+ *  without an executor; A08 rows carry the Playbook run they started. */
 export interface DesktopAutomationRun {
   readonly runId: string
   readonly definitionId: string
@@ -282,6 +283,7 @@ export interface DesktopAutomationRun {
   readonly endedAt: string | null
   readonly outcome: 'running' | 'succeeded' | 'failed' | 'skipped'
   readonly reason: string | null
+  readonly playbookRunRef?: string | null
 }
 
 /** R11: the state slot. `schedulerState` is main's live timer fact. */
@@ -350,7 +352,8 @@ function parseAutomationRun(input: unknown): DesktopAutomationRun | null {
     || typeof input.startedAt !== 'string' || input.startedAt === ''
     || (input.endedAt !== null && (typeof input.endedAt !== 'string' || input.endedAt === ''))
     || (input.outcome !== 'running' && input.outcome !== 'succeeded' && input.outcome !== 'failed' && input.outcome !== 'skipped')
-    || (input.reason !== null && typeof input.reason !== 'string')) return null
+    || (input.reason !== null && typeof input.reason !== 'string')
+    || (input.playbookRunRef !== undefined && input.playbookRunRef !== null && typeof input.playbookRunRef !== 'string')) return null
   return {
     runId: input.runId,
     definitionId: input.definitionId,
@@ -358,6 +361,7 @@ function parseAutomationRun(input: unknown): DesktopAutomationRun | null {
     endedAt: input.endedAt,
     outcome: input.outcome,
     reason: input.reason,
+    ...(input.playbookRunRef === undefined ? {} : { playbookRunRef: input.playbookRunRef }),
   }
 }
 

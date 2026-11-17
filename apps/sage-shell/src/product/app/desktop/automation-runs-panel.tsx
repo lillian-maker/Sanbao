@@ -42,7 +42,12 @@ function scheduleStatus(definition: DesktopAutomationDefinition): string {
 
 function runNote(run: DesktopAutomationRun): string | null {
   if (run.outcome === 'skipped' && run.reason === 'executor-not-wired') return '到点已触发，但自动执行尚未开放'
+  if (run.outcome === 'skipped' && run.reason === 'previous-run-in-flight') return '上一次运行还没结束，本次跳过'
   if (run.reason === 'no-playbook') return '还没有绑定流程模板，没有可运行的内容'
+  if (run.outcome === 'failed' && run.reason?.startsWith('step-') === true) return `流程步骤未完成：${run.reason}`
+  if (run.outcome === 'failed' && run.reason === 'executor-interrupted') return '上次运行被应用退出中断'
+  if (run.outcome === 'failed' && run.reason === 'executor-failed') return '自动执行器报错，流程未完成'
+  if (run.outcome === 'succeeded' && run.playbookRunRef != null) return `已运行流程模板：${run.playbookRunRef}`
   return null
 }
 

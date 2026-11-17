@@ -6,14 +6,14 @@
 import { randomBytes, randomUUID } from 'node:crypto'
 import { join } from 'node:path'
 
-import { createAutomationWiring } from './automation-scheduler.js'
+import { createAutomationWiring, type AutomationExecutionResult } from './automation-scheduler.js'
 import { createDomainEngine, type DomainNotifyInput } from './domain/engine.js'
 import { createDomainScheduleSource } from './domain/schedule-source.js'
 import { createDomainTicketStore } from './domain/ticket-store.js'
 import { createDomainWatchSource } from './domain/watch-source.js'
 import { createDomainWebhookSource } from './domain/webhook-source.js'
 import type { DomainScope, DomainTicket } from './domain/types.js'
-import type { DomainStatus, DomainTicketRecord, DomainTicketWriteRequest, DomainTicketWriteOutcome } from '../appservice/contracts.js'
+import type { DomainStatus, DomainTicketRecord, DomainTicketWriteRequest, DomainTicketWriteOutcome, PlaybookOutcome } from '../appservice/contracts.js'
 import { isRuntimeEffectiveObservation, type RuntimeEffectiveObservation } from '../protocol.js'
 import type { ShellHostProcess } from './host-process.js'
 import type { SagePaths } from '../profile/paths.js'
@@ -31,6 +31,38 @@ export interface DomainAutomationDeps {
    *  ref validation — absent/undefined answers the named boundary instead of
    *  a guessed preset. */
   readonly runtimeEffective?: () => RuntimeEffectiveObservation | undefined
+  /** A08: the Playbook executor. Absent keeps the honest `executor-not-wired` firing row. */
+  readonly execute?: (playbookRef: string) => Promise<AutomationExecutionResult>
+}
+
+/**
+ * A08: one Playbook run's step records become one automation outcome. A run is `succeeded` only
+ * when every step is; a failed step carries its own reason code so the run row names the step
+ * that broke rather than a generic failure.
+ */
+export function createAutomationPlaybookExecutor(
+  runPlaybook: (request: { readonly playbookRef: string }) => Promise<PlaybookOutcome>,
+): (playbookRef: string) => Promise<AutomationExecutionResult> {
+  return async (playbookRef) => {
+    let outcome: PlaybookOutcome
+    try {
+      outcome = await runPlaybook({ playbookRef })
+    } catch {
+      return { ok: false, reason: 'executor-failed' }
+    }
+    if (outcome.state === 'refused') return { ok: false, reason: outcome.code }
+    if (outcome.state !== 'started') return { ok: false, reason: 'playbook-not-started' }
+    const runRef = outcome.run.runRef
+    const steps = outcome.run.steps ?? []
+    const failed = steps.find((step) => step.status === 'failed')
+    if (failed !== undefined) {
+      return { ok: false, reason: `step-${String(failed.ordinal)}-${failed.reason ?? 'failed'}`, runRef }
+    }
+    if (steps.length === 0 || steps.some((step) => step.status !== 'succeeded')) {
+      return { ok: false, reason: 'step-incomplete', runRef }
+    }
+    return { ok: true, runRef }
+  }
 }
 
 /** T15b: the roster reader — one shape shared by the domain dispatch port
@@ -137,7 +169,7 @@ export function createDomainAutomationWiring(deps: DomainAutomationDeps) {
     now: () => new Date().toISOString(),
   })
   webhookSource.start()
-  const automationWiring = createAutomationWiring(deps.paths, { ingest: (trigger) => { domainEngine.ingest(trigger) } })
+  const automationWiring = createAutomationWiring(deps.paths, { ingest: (trigger) => { domainEngine.ingest(trigger) } }, deps.execute)
   return {
     providers: {
       ...automationWiring.providers,

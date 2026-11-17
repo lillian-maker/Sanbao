@@ -113,7 +113,7 @@ import { readKnowledgeBases } from './knowledge-store.js'
 import { createAcceptanceWiring, createKnowledgeReadWiring } from './acceptance-wiring.js'
 import { createArtifactVersions } from './artifact-versions.js'
 import { createDiagnosticBundle } from './diagnostics-bundle.js'
-import { createDomainAutomationWiring, runtimeEffectiveReader } from './main-domain-wiring.js'
+import { createAutomationPlaybookExecutor, createDomainAutomationWiring, runtimeEffectiveReader } from './main-domain-wiring.js'
 import { createNotificationRuntime } from './notification-runtime.js'
 import { createApprovalGrantHooks, createApprovalGrantStore } from './approval-grants.js'
 import { readCollaboration } from '../persistence/collaboration-store.js'
@@ -496,6 +496,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
   const automationWiring = createDomainAutomationWiring({
     paths, notify: (input) => notificationDelivery.deliver(input), send: (request) => sessionChannel.send(request),
     callBridge: (endpoint, payload) => host.bridgeCall(endpoint, payload), runtimeEffective: runtimeEffectiveReader(host),
+    execute: createAutomationPlaybookExecutor((request) => Promise.resolve(playbookWiring.playbookRun(request))),
   })
   app.on('will-quit', () => automationWiring.stop())
   const pendingInputs = createPendingInputs({

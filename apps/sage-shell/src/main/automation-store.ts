@@ -77,7 +77,10 @@ function parseExecutor(value: unknown): AutomationExecutor | null | 'invalid' {
   if (value === undefined || value === null) return null
   if (!isRecord(value)) return 'invalid'
   const { workspaceRoot, expertRef, matterRef } = value
-  if (typeof workspaceRoot !== 'string' || workspaceRoot === '' || workspaceRoot.length > 4096) return 'invalid'
+  // A08: the binding becomes a session cwd, so it obeys the same rule as every other Domain
+  // source — an absolute path with no NUL, never a bare word that the channel could resolve
+  // somewhere else.
+  if (typeof workspaceRoot !== 'string' || !workspaceRoot.startsWith('/') || workspaceRoot.includes('\u0000') || workspaceRoot.length > 4096) return 'invalid'
   if (typeof expertRef !== 'string' || expertRef === '' || expertRef.length > 256) return 'invalid'
   if (matterRef !== undefined && matterRef !== null && (typeof matterRef !== 'string' || matterRef === '' || matterRef.length > 256)) return 'invalid'
   return { workspaceRoot, expertRef, ...(matterRef === undefined ? {} : { matterRef }) }
@@ -108,7 +111,9 @@ function parseRun(value: unknown): AutomationRun | null {
   if (!isOutcome(outcome)) return null
   if (reason !== null && (typeof reason !== 'string' || reason === '' || reason.length > 200)) return null
   if (outcome === 'running' && endedAt !== null) return null
-  return { runId, definitionId, startedAt, endedAt, outcome, reason }
+  const playbookRunRef = value.playbookRunRef
+  if (playbookRunRef !== undefined && playbookRunRef !== null && (typeof playbookRunRef !== 'string' || playbookRunRef.length > 128)) return null
+  return { runId, definitionId, startedAt, endedAt, outcome, reason, ...(playbookRunRef === undefined ? {} : { playbookRunRef }) }
 }
 
 function parseArray<T>(value: unknown, parse: (entry: unknown) => T | null): readonly T[] | null {
