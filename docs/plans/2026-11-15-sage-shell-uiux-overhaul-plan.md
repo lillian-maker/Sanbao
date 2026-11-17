@@ -285,6 +285,10 @@ Sage 的界面模式是 Operate：用户在做事，界面服务任务。雄心�
 
 - 已完成：版本升至 `0.1.10`（源提交 `a85e61ec`，涵盖 `ADR-0493 D6–D11` 多专家编排运行时 `P1–P4` 与 `N3/N4` 收口），DMG `Sage-0.1.10-internal-arm64.dmg`（sha256 `121dceb7…`）；DMG-06 r1 一次通过；`verify-candidate` `cold-start,refusal,real-turn` 三相 19 项断言全真；证据包 `121dceb7…-12035f27dda5fd53/` 入库，`current-release-manifest.json` 指向 `0.1.10`，全仓 `61/61` gate 通过，并覆盖安装至本机 `/Applications/Sage.app`。发布记录：[0.1.10 release Note](../notes/implemented/packaging/2026-11-17-sage-0110-release.md)。
 
+### 0.1.11 内测映像出包与全链验收（2026-11-17 完成）
+
+- 已完成：版本升至 `0.1.11`（源提交 `6e8ebbb0`，涵盖 `ADR-0491 D22` 扩展卡片全量 SOP、外观保存自愈实时生效与全站精简），DMG `Sage-0.1.11-internal-arm64.dmg`（sha256 `f6ceda4c…`）；DMG-06 r1 通过；`verify-candidate` `cold-start,refusal,real-turn` 三相 19/19 断言全真；证据包 `f6ceda4c…-501968099861e198/` 入库，`current-release-manifest.json` 指向 `0.1.11`，全仓 gate 通过，并覆盖安装至本机 `/Applications/Sage.app`。发布记录：[0.1.11 release Note](../notes/implemented/packaging/2026-11-17-sage-0111-release.md)。
+
 ## 8. 执行约束
 
 - 工作树有 133 个已修改文件和 79 个未跟踪文件，属于进行中的其他任务（T19、插件市场、调度、领域层）。本计划不暂存、不回退、不整理它们。
