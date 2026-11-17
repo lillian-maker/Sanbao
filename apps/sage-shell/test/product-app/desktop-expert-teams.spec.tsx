@@ -208,6 +208,43 @@ describe('expert network (frame 29)', () => {
     const text = section(container, '专家协作网络')?.textContent ?? ''
     expect(text).toContain('这不是运行时协作记录')
   })
+
+  it('renders executed-handoff and executed-collaborates edges from /.sage/knowledge/graph (N3 / ADR-0493)', async () => {
+    const e1 = EXPERT_REGISTRY.experts[0]!
+    const e2 = EXPERT_REGISTRY.experts[1]!
+    vi.mocked(globalThis.fetch).mockImplementation(async (input) => {
+      if (String(input) === '/.sage/knowledge/graph') {
+        return Response.json({
+          state: 'read',
+          capturedAt: NOW,
+          entities: [],
+          edges: [],
+          expertNodes: [
+            { nodeId: `expert:${e1.id}`, family: 'expert', expertId: e1.id, alias: e1.alias, title: e1.title, origin: 'builtin' },
+            { nodeId: `expert:${e2.id}`, family: 'expert', expertId: e2.id, alias: e2.alias, title: e2.title, origin: 'builtin' },
+          ],
+          collaborationEdges: [
+            {
+              fromId: `expert:${e1.id}`,
+              toId: `expert:${e2.id}`,
+              kind: 'executed-handoff',
+              count: 2,
+              lastSeenAt: NOW,
+              sources: ['playbook-run'],
+            },
+          ],
+        })
+      }
+      return ack()
+    })
+    const container = await mount()
+    await click(button(container, '专家'))
+    await click(button(container, '专家协作网络'))
+    const collabList = section(container, '专家协作网络')?.querySelector('[aria-label="协作边记录列表"]')
+    expect(collabList).not.toBeNull()
+    expect(collabList?.textContent).toContain(`${e1.alias}（${e1.title}） → ${e2.alias}（${e2.title}）`)
+    expect(collabList?.textContent).toContain('运行交接 · 累计 2 次 · 来源 playbook-run')
+  })
 })
 
 describe('new expert wizard (frames 32-38)', () => {

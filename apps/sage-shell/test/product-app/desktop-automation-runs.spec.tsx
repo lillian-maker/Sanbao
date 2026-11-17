@@ -266,4 +266,39 @@ describe('automation run ledger depth (AUTO-IA)', () => {
     expect(container.querySelector('[role="dialog"][aria-label="新建自动化"]')).toBeNull()
     expect(onAutomationChanged).toHaveBeenCalledTimes(1)
   })
+
+  it('triggers bound Playbook execution directly from an automation definition row and renders Playbook step run summary (N4 / ADR-0493)', async () => {
+    const runRefs: string[] = []
+    let openedOrchestration = 0
+    const container = await mount({
+      onBack: () => undefined,
+      onOpenOrchestration: () => { openedOrchestration += 1 },
+      automation: READ,
+      playbooks: [{ playbookRef: 'playbook-1', name: '跨境上架巡检模板', steps: [{ ordinal: 1, instruction: '核对库存', expertRef: 'AGT-001' }] }],
+      playbookRuns: [{
+        runRef: 'pbrun-1',
+        playbookRef: 'playbook-1',
+        playbookName: '跨境上架巡检模板',
+        stepCount: 2,
+        startedAt: '2026-11-17T08:00:00Z',
+        steps: [
+          { ordinal: 1, instruction: '核对库存', expertRef: 'AGT-001', status: 'succeeded', outputRef: 'req-1', reason: null, startedAt: '2026-11-17T08:00:00Z', endedAt: '2026-11-17T08:00:01Z' },
+          { ordinal: 2, instruction: '生成文案', expertRef: 'AGT-002', status: 'succeeded', outputRef: 'req-2', reason: null, startedAt: '2026-11-17T08:00:01Z', endedAt: '2026-11-17T08:00:02Z' },
+        ],
+      }],
+      onRunPlaybook: async (ref) => { runRefs.push(ref); return null },
+    })
+
+    const bound = row(container, 'automation-1')
+    expect(bound.textContent).toContain('运行内容：跨境上架巡检模板（playbook-1）')
+    await click(control(container, '执行流程模板 每日巡检'))
+    expect(runRefs).toEqual(['playbook-1'])
+    expect(container.querySelector('.automation-runs-panel p[role="status"]')?.textContent).toBe('已触发流程模板执行：每日巡检')
+
+    const pbRunList = container.querySelector('[aria-label="自动化 Playbook 步级运行记录"]')
+    expect(pbRunList).not.toBeNull()
+    expect(pbRunList?.textContent).toContain('共 2 步 · 已完成 2 · 失败 0 · 跳过 0')
+    await click(control(container, '在编排泳道查看 跨境上架巡检模板'))
+    expect(openedOrchestration).toBe(1)
+  })
 })

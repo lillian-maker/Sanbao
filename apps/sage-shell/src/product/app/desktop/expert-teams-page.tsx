@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { EXPERT_REGISTRY, type ExpertRecord } from '../../expert-registry.generated.js'
 import { fetchCustomExperts, fetchExpertTeams, postExpertDirectory, type CustomExpertEntry, type ExpertTeamEntry } from './expert-directory.js'
+import { fetchKnowledgeGraph, type DesktopKnowledgeGraph } from './graph-directory.js'
 import { Icon } from './icons.js'
 
 /** 专家团队（帧 30）与专家协作网络（帧 29）。
@@ -205,20 +206,59 @@ export function ExpertTeamsPage({ onOpenExpert, onBack }: { readonly onOpenExper
   </section>
 }
 
+const COLLAB_EDGE_KIND_LABEL = {
+  'executed-handoff': '运行交接',
+  'executed-collaborates': '运行协作',
+  handoff: '声明交接',
+  collaborates: '声明协作',
+} as const
+
 export function ExpertNetworkPage({ onOpenExpert, onBack }: { readonly onOpenExpert?: (expert: ExpertRecord) => void; readonly onBack?: () => void }): ReactNode {
   const groups = groupsOf(EXPERT_REGISTRY.experts)
   const managers = EXPERT_REGISTRY.experts.filter(expert => expert.roleKind === 'MGT')
+  const [graph, setGraph] = useState<DesktopKnowledgeGraph | null>(null)
+  useEffect(() => {
+    let cancelled = false
+    void fetchKnowledgeGraph().then((res) => { if (!cancelled) setGraph(res) })
+    return () => { cancelled = true }
+  }, [])
+
+  const resolveExpertAlias = (nodeId: string): string => {
+    if (graph?.state === 'read') {
+      const found = graph.expertNodes.find((n) => n.nodeId === nodeId)
+      if (found !== undefined) return `${found.alias}（${found.title}）`
+    }
+    const rawId = nodeId.startsWith('expert:') ? nodeId.slice('expert:'.length) : nodeId
+    const builtin = EXPERT_REGISTRY.experts.find((e) => e.id === rawId)
+    return builtin !== undefined ? `${builtin.alias}（${builtin.title}）` : rawId
+  }
+  const collabEdges = graph?.state === 'read' ? graph.collaborationEdges : []
+
   return <section className="welcome-content partition-page" aria-label="专家协作网络">
     <header className="partition-header">
       <div>
         <h1>专家协作网络</h1>
-        <p className="page-note">管理身份与各经营域的对应关系，以及同一经营域内的同事关系。</p>
+        <p className="page-note">管理身份与各经营域的对应关系，以及运行时与事项协作记录。</p>
       </div>
       {onBack === undefined ? null : <button type="button" className="text-button" aria-label="返回专家目录" onClick={onBack}>返回专家目录</button>}
     </header>
     <p className="workspace-note" role="status">
-      关系来自注册表的分组字段：同一经营域互为同事，管理身份不属于单一经营域。这不是运行时协作记录。
+      下方经营域分组关系来自注册表的分组字段：同一经营域互为同事，管理身份不属于单一经营域。这不是运行时协作记录；真实发生的运行时与事项协作边在「运行时与事项协作记录」区块单独列出。
     </p>
+    <section className="usage-card" aria-label="运行时与事项协作记录">
+      <h2>运行时与事项协作记录</h2>
+      {collabEdges.length === 0
+        ? <p className="partition-row-note">暂无已记录的运行时或事项协作边。当 Playbook 多专家步骤执行成功或产生多专家评审后，这里会列出真实的交接与协作关系。</p>
+        : <ul className="workspace-list" aria-label="协作边记录列表">
+          {collabEdges.map((edge) => <li key={`${edge.fromId}-${edge.toId}-${edge.kind}`} className="matter-row partition-row">
+            <div className="partition-row-main">
+              <strong>{`${resolveExpertAlias(edge.fromId)} → ${resolveExpertAlias(edge.toId)}`}</strong>
+              <small>{`${COLLAB_EDGE_KIND_LABEL[edge.kind]} · 累计 ${String(edge.count)} 次 · 来源 ${edge.sources.join(', ')}`}</small>
+            </div>
+            <span className="control-item-badge">{COLLAB_EDGE_KIND_LABEL[edge.kind]}</span>
+          </li>)}
+        </ul>}
+    </section>
     <section className="usage-card" aria-label="管理身份">
       <h2>管理身份</h2>
       <ul className="workspace-list" aria-label="管理身份列表">

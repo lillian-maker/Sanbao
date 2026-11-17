@@ -161,7 +161,9 @@ export function OrchestrationPage({ navigate, playbooks, playbookRuns, onSaved, 
         : <button type="button" className="text-button" aria-label="返回任务输入" onClick={() => navigate('新任务')}>返回任务输入</button>}
     </header>
     <p className="workspace-note" role="status">
-      编排视图尚未接通：本机没有多专家并行执行的运行时记录。Playbook 可以保存与运行，见下方。
+      {(playbookRuns ?? []).length > 0
+        ? `已读取 ${String(playbookRuns!.length)} 条 Playbook 运行记录：下方展示各步执行状态、产出回执与专家泳道拓扑（DAG）。`
+        : '编排视图尚未接通实时流式画布：本机没有多专家并行执行的运行时记录。Playbook 可以保存、配置步骤依赖（DAG）与运行，见下方。'}
     </p>
     <section className="usage-card" aria-label="存为 Playbook">
       <h2>存为 Playbook</h2>
@@ -353,16 +355,17 @@ export function OrchestrationPage({ navigate, playbooks, playbookRuns, onSaved, 
       <h2>现在可以做什么</h2>
       <ul className="style-matrix-list">
         <li>在新建任务里用 @ 指定一位专家，交办目标会带入该专家的技能与工作方式。</li>
+        <li>在上方「存为 Playbook」中按步绑定负责专家与前置依赖（顺承 / 并行启动 / 汇聚前序），一键发起波次执行并查看专家泳道拓扑图。</li>
         <li>在输入区「编排」菜单里生成编排草稿：那是一段提示词文本，不是可保存的编排对象。</li>
-        <li>做好的编排如果想留用，目前只能复制文本自行保存。</li>
+        <li>做好的编排草稿文本如果想留用，目前只能复制文本自行保存，或粘贴到上方步骤框存为 Playbook。</li>
       </ul>
     </section>
     <section className="usage-card" aria-label="还需要什么">
       <h2>编排视图与 Playbook 还需要什么</h2>
       <ul className="style-matrix-list">
-        <li>泳道编排：每位专家的步骤、依赖与产出位置的可视化与编辑。</li>
-        <li>步骤执行：Playbook 运行目前只产生运行记录，不逐步执行步骤。</li>
-        <li>运行结果：每次执行的分支结果、失败重试与定时触发的真实执行。</li>
+        <li>泳道编排：画布内直接拖拽改写专家步骤与连线（当前泳道画布为基于真实定义的只读拓扑视图）。</li>
+        <li>步骤执行：单步失败后的原地重试与断点续跑（当前前置步骤失败会将下游依赖步骤标记为已跳过）。</li>
+        <li>运行结果：定时调度器到期后的无人值守自动编排执行与分支条件路由。</li>
       </ul>
     </section>
   </section>

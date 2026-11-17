@@ -734,22 +734,17 @@ export function DesktopPage({
                 ? { workspaces: state.workspaces.entries.map((entry) => ({ workspaceId: entry.workspaceId, title: entry.title })) }
                 : {})}
               {...(state.kind === 'read' && state.playbooks?.state === 'read' ? { playbooks: state.playbooks.playbooks } : {})}
+              {...(state.kind === 'read' && state.playbookRuns !== undefined ? { playbookRuns: state.playbookRuns } : {})}
               {...(state.kind === 'read' && state.automation !== undefined ? { automation: state.automation } : {})}
               {...(state.kind === 'read' && state.domain !== undefined ? { domain: state.domain } : {})}
               {...(state.kind === 'read' && state.scheduleCatalog !== undefined ? { schedule: state.scheduleCatalog } : {})}
               {...(state.kind === 'read' ? { scheduleMatterRef: state.activeContext?.state === 'active' ? state.activeContext.matterId : null } : {})}
               onAutomationChanged={() => { void refreshNow() }}
               {...(availableWorkspaces.length === 0 ? {} : { onRunPlaybook: async (playbookRef: string) => {
-                // R1: a run needs a workspace. Frame 59: one run, recorded — `started` means the
-                // run exists, not that it finished.
-                const response = await fetch('/.sage/playbook', {
-                  method: 'POST',
-                  headers: { 'content-type': 'application/json' },
-                  body: JSON.stringify({ action: 'run', playbookRef }),
-                }).catch(() => null)
-                if (response === null || !response.ok) return 'playbook-request-failed'
-                const outcome = await response.json().catch(() => null) as { state?: string, code?: string } | null
-                if (outcome?.state !== 'started') return outcome?.code ?? 'playbook-not-started'
+                const res = await fetch('/.sage/playbook', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'run', playbookRef }) }).catch(() => null)
+                if (res === null || !res.ok) return 'playbook-request-failed'
+                const out = await res.json().catch(() => null) as { state?: string, code?: string } | null
+                if (out?.state !== 'started') return out?.code ?? 'playbook-not-started'
                 refreshNow()
                 return null
               } })} />

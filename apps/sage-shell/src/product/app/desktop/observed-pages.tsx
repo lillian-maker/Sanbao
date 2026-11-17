@@ -10,7 +10,7 @@ import { submitDesktopFeedback } from './governance.js'
 import { useRef, useState, type ReactNode } from 'react'
 
 import { Icon } from './icons.js'
-import { createDesktopKnowledgeBase, type DesktopReadoutKnowledge } from './client.js'
+import { createDesktopKnowledgeBase, type DesktopPlaybookRun, type DesktopReadoutKnowledge } from './client.js'
 import type { DesktopKnowledgeBase } from './client-readout-parsers.js'
 import { readDesktopKnowledgeBase, type DesktopAutomation, type DesktopDomain, type DesktopKnowledgeBaseDetail, type DesktopKnowledgeEntry, type DesktopScheduleCatalog } from './lifecycle-actions.js'
 import { AutomationRunsPanel } from './automation-runs-panel.js'
@@ -473,12 +473,13 @@ export function KnowledgePage({ readoutKnowledge, workspaces = [], onKnowledgeCh
   </section>
 }
 
-export function AutomationPage({ onBack, onOpenOrchestration, workspaces, playbooks, onRunPlaybook, automation, domain, schedule, scheduleMatterRef, onAutomationChanged }: {
+export function AutomationPage({ onBack, onOpenOrchestration, workspaces, playbooks, playbookRuns, onRunPlaybook, automation, domain, schedule, scheduleMatterRef, onAutomationChanged }: {
   readonly onBack: () => void
   readonly onOpenOrchestration?: () => void
   readonly workspaces?: readonly KnowledgeWorkspaceOption[]
   /** ADR-0441 / B6 (frame 59): the Playbooks this device can run. */
   readonly playbooks?: readonly { readonly playbookRef: string, readonly name: string, readonly steps: readonly unknown[] }[]
+  readonly playbookRuns?: readonly DesktopPlaybookRun[]
   readonly onRunPlaybook?: (playbookRef: string) => Promise<string | null>
   /** R11: the state slot (`state.automation`). The read half has no route of its own, so the
    *  page renders the honest unwired card until the caller forwards this slot. */
@@ -529,7 +530,9 @@ export function AutomationPage({ onBack, onOpenOrchestration, workspaces, playbo
       </section>
       : null}
     {panelView !== null && automation !== undefined
-      ? <AutomationRunsPanel automation={automation} view={panelView} onRefresh={onAutomationChanged} />
+      ? <AutomationRunsPanel automation={automation} view={panelView} onRefresh={onAutomationChanged}
+          {...(playbooks === undefined ? {} : { playbooks })}
+          {...(onRunPlaybook === undefined ? {} : { onRunPlaybook })} />
       : null}
     {tab === '模板'
       ? <ul className="workspace-list" aria-label="自动化起步模板列表">
@@ -565,6 +568,25 @@ export function AutomationPage({ onBack, onOpenOrchestration, workspaces, playbo
               }}>运行 Playbook</button>
             {runNote !== '' ? <p className="page-note" role="status">{runNote}</p> : null}
           </>}
+      {playbookRuns !== undefined && playbookRuns.length > 0
+        ? <ul className="workspace-list" aria-label="自动化 Playbook 步级运行记录">
+          {playbookRuns.map((run) => {
+            const steps = run.steps ?? []
+            const succeeded = steps.filter((s) => s.status === 'succeeded').length
+            const failed = steps.filter((s) => s.status === 'failed').length
+            const skipped = steps.filter((s) => s.status === 'skipped').length
+            return <li key={run.runRef} className="matter-row partition-row">
+              <div className="partition-row-main">
+                <strong>{`${run.playbookName} · ${run.startedAt}`}</strong>
+                <small>{`共 ${String(run.stepCount)} 步 · 已完成 ${String(succeeded)} · 失败 ${String(failed)} · 跳过 ${String(skipped)}`}</small>
+              </div>
+              {onOpenOrchestration !== undefined
+                ? <button type="button" className="text-button" aria-label={`在编排泳道查看 ${run.playbookName}`} onClick={onOpenOrchestration}>查看泳道</button>
+                : null}
+            </li>
+          })}
+        </ul>
+        : null}
     </section>
     {schedule === undefined ? null : <SchedulePanel catalog={schedule} matterRef={scheduleMatterRef ?? null} onRefresh={onAutomationChanged} />}
     <DomainTicketsPanel {...(domain === undefined ? {} : { domain })} onChanged={onAutomationChanged} />

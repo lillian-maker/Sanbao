@@ -18961,7 +18961,7 @@
     {
       "id": "ADR-0493",
       "title": "ADR-0493 · B6 立项：多专家编排运行时与协作图谱读模型",
-      "status": "accepted（2026-11-17，用户批准 B6 立项；P1–P4 全四阶段已落地收官）",
+      "status": "accepted（2026-11-17，用户批准 B6 立项；P1–P4 全四阶段与 N3/N4 协同收口已落地）",
       "date": "2026-11-17",
       "decisions": [
         {
@@ -19025,6 +19025,20 @@
           "text": "P4 画布重估与泳道视图：重评否决准入 @xyflow/react，采用零依赖确定性手写 SVG（专家泳道 × 拓扑波次网格 + 贝塞尔依赖边）在 orchestration-page.tsx 渲染真实运行记录与 Playbook 拓扑。",
           "constraints": [
             "package.json 不引入 @xyflow/react；无 Playbook 与运行记录时不渲染空假泳道画布"
+          ]
+        },
+        {
+          "id": "D10",
+          "text": "N3 协作网络与编排文案收口：ExpertNetworkPage 接入 fetchKnowledgeGraph() 展示运行交接/运行协作/声明交接/声明协作边并保持与注册表经营域分组隔离；OrchestrationPage 文案对齐 P1-P4 已交付能力。",
+          "constraints": [
+            "注册表静态分组与图谱动态协作边必须分区块展示并标明各自事实来源"
+          ]
+        },
+        {
+          "id": "D11",
+          "text": "N4 自动化与 Playbook 运行时联动：AutomationRunsPanel 展示绑定 Playbook 名称并提供行内『执行流程模板』动作，AutomationPage 展示 Playbook 步级完成统计与『查看泳道』跳转。",
+          "constraints": [
+            "保持 automation-store 与 playbook-store 独立账本边界，不将 skipped 调度记录伪造为成功"
           ]
         }
       ]
