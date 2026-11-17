@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 
 import type { SagePaths } from '../src/profile/paths.js'
 import { buildCommercePromptEnrichment } from '../src/main/commerce-session-bridge.js'
-import { appendKnowledgeEntry, createKnowledgeBase } from '../src/main/knowledge-store.js'
+import { appendKnowledgeEntry, createKnowledgeBase, importKnowledgeDocument } from '../src/main/knowledge-store.js'
 import { mutateMemoryStore } from '../src/main/memory-store.js'
 import { recallIndexPath, recallMemory, recallPromptLines } from '../src/main/memory-recall.js'
 
@@ -101,6 +101,23 @@ describe('memory recall (A05)', () => {
     expect(read.state).toBe('ok')
     if (read.state !== 'ok') return
     expect(read.hits).toHaveLength(1)
+  })
+
+  it('an imported document becomes searchable through recall (A06)', () => {
+    const dir = root()
+    const base = createKnowledgeBase(dir, { kind: 'base-create', name: '运营手册', scope: 'user', workspaceRefs: [] })
+    if (base.state !== 'saved') throw new Error('base create failed')
+    const result = importKnowledgeDocument(dir, {
+      baseId: base.baseId,
+      fileName: '退货.md',
+      text: '退货处理\n\n客户申请后 24 小时内确认。\n\n超时升级主管处理。',
+    })
+    expect(result.state).toBe('saved')
+    const read = recallMemory(dir, '退货怎么处理')
+    expect(read.state).toBe('ok')
+    if (read.state !== 'ok') return
+    expect(read.hits.length).toBeGreaterThan(0)
+    expect(read.hits[0]?.label).toBe('运营手册')
   })
 
   it('never recalls a workspace-scoped base — a send carries no workspace reference', () => {

@@ -16,7 +16,7 @@ import type {
   WorkspaceMeta,
   WorkspaceMutationRequest,
 } from './contracts.js'
-import { parseGeneralSettingsPatch, parseNotificationPatch, parseOnboardingPatch, parseShortcutSettingsPatch, parseUsageThresholdPatch, parseVoiceSettingsPatch } from './contracts.js'
+import { MAX_KNOWLEDGE_IMPORT_BYTES, MAX_KNOWLEDGE_IMPORT_CHARS, parseGeneralSettingsPatch, parseNotificationPatch, parseOnboardingPatch, parseShortcutSettingsPatch, parseUsageThresholdPatch, parseVoiceSettingsPatch } from './contracts.js'
 import type { BillingWriteRequest, DomainTicketWriteRequest, GraphEntityFactDraft, GraphWriteRequest, InboxChannelWriteRequest, InboxMessageWriteRequest, KnowledgeBaseCreateRequest, CollaborationWriteRequest, ExpertWriteRequest, MemoryWriteRequest, PluginInstallRouteRequest, ReviewWriteRequest, TeamWriteRequest, WorkspaceRuleWriteRequest } from './contracts.js'
 import { parseSageActionIntentV2 } from './command-contracts.js'
 import { isDeviceDraftId } from './draft-custody-admission.js'
@@ -295,7 +295,7 @@ export async function handleSageServiceRequest(request: Request, deps: ServiceDe
     if (request.method !== 'POST') return transportDenial(405, { allow: 'POST' })
     const contentType = request.headers.get('content-type')?.split(';', 1)[0]?.trim().toLowerCase()
     if (contentType !== 'application/json') return transportDenial(415)
-    const body = await readActionBodyWithinLimit(request)
+    const body = await readActionBodyWithinLimit(request, MAX_KNOWLEDGE_IMPORT_BYTES)
     if (body === undefined) return transportDenial(413)
     const parsed = parseKnowledgeWrite(body)
     if (parsed === undefined) {
@@ -1618,6 +1618,14 @@ function parseKnowledgeWrite(body: string): KnowledgeBaseCreateRequest | undefin
       content: content.trim(),
       ...(typeof sourceRef === 'string' ? { sourceRef: sourceRef.trim() } : {}),
     }
+  }
+  if (record.kind === 'document-import') {
+    if (keys !== 'baseId,fileName,kind,text') return undefined
+    const { baseId, fileName, text } = record
+    if (typeof baseId !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/u.test(baseId.trim())) return undefined
+    if (typeof fileName !== 'string' || fileName.trim() === '' || fileName.trim().length > 256) return undefined
+    if (typeof text !== 'string' || text.trim() === '' || text.length > MAX_KNOWLEDGE_IMPORT_CHARS) return undefined
+    return { kind: 'document-import', baseId: baseId.trim(), fileName: fileName.trim(), text }
   }
   if (record.kind === 'install-extension') {
     if (keys !== 'category,displayName,id,kind' && keys !== 'category,displayName,id,kind,version') return undefined

@@ -11,7 +11,7 @@ import { mutateGraphStore, readKnowledgeGraphProjection } from './graph-store.js
 import { mutateInboxChannels, readInboxChannels } from './inbox-channel-store.js'
 import { mutateBillingStore, readBillingStore } from './billing-store.js'
 import { mutateWorkspaceRules, readWorkspaceRules } from './workspace-rules-store.js'
-import { appendKnowledgeEntry, createKnowledgeBase } from './knowledge-store.js'
+import { createKnowledgeBase } from './knowledge-store.js'
 
 export function createKnowledgeAndCollaborationWiring(paths: SagePaths) {
   /** T12 / B2-9 / B2-10: discriminated-union knowledge & extension write port without colon-splitting or fake kb-<uuid>. */
@@ -31,17 +31,7 @@ export function createKnowledgeAndCollaborationWiring(paths: SagePaths) {
           ? { state: 'saved' as const, baseId: 'ext-declaration', savedAt: new Date().toISOString() }
           : { state: 'unavailable' as const, reason: 'knowledge-store-unavailable' as const }
       }
-      if (request.kind === 'note-append') {
-        const appended = appendKnowledgeEntry(paths.root, {
-          baseId: request.baseId,
-          title: request.title,
-          content: request.content,
-          ...(request.sourceRef !== undefined ? { sourceRef: request.sourceRef } : {}),
-        })
-        return appended.state === 'saved'
-          ? { state: 'saved' as const, baseId: appended.entry.baseId, savedAt: appended.entry.createdAt }
-          : { state: 'unavailable' as const, reason: 'knowledge-store-unavailable' as const }
-      }
+      // note-append and document-import both live in the store (A06): one write面 for entries.
       return createKnowledgeBase(paths.root, request)
     },
   }

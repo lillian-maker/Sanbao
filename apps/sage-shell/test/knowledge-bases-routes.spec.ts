@@ -243,3 +243,29 @@ describe('POST /.sage/knowledge/bases — the committed write and its refusal', 
     })
   })
 })
+
+describe('document import through the route (A06)', () => {
+  it('chunks a picked file into entries, and rejects bodies that do not match the shape', async () => {
+    const root = await freshRoot()
+    const providers = assemble(root)
+    const created = await call(providers, { kind: 'base-create', name: '运营手册', scope: 'user', workspaceRefs: [] })
+    const createdBody = await created.json() as { state: string, baseId: string }
+    expect(createdBody.state).toBe('saved')
+
+    const text = Array.from({ length: 5 }, (_, i) => `第 ${String(i + 1)} 节：${'跨境退货说明'.repeat(40)}`).join('\n\n')
+    const imported = await call(providers, { kind: 'document-import', baseId: createdBody.baseId, fileName: '退货.md', text })
+    const importedBody = await imported.json() as { state: string, baseId: string }
+    expect(importedBody.state).toBe('saved')
+    expect(importedBody.baseId).toBe(createdBody.baseId)
+
+    const entries = readKnowledgeEntries(root, createdBody.baseId) ?? []
+    expect(entries.length).toBeGreaterThan(1)
+    expect(entries.every((entry) => entry.title.startsWith('退货.md · '))).toBe(true)
+
+    // Exactly the declared members; an unknown key, an empty file name and empty text all refuse.
+    expect((await call(providers, { kind: 'document-import', baseId: createdBody.baseId, fileName: 'x.md', text: '正文', extra: 1 })).status).toBe(400)
+    expect((await call(providers, { kind: 'document-import', baseId: createdBody.baseId, fileName: '  ', text: '正文' })).status).toBe(400)
+    expect((await call(providers, { kind: 'document-import', baseId: createdBody.baseId, fileName: 'x.md', text: '   ' })).status).toBe(400)
+    expect((await call(providers, { kind: 'document-import', baseId: '../etc', fileName: 'x.md', text: '正文' })).status).toBe(400)
+  })
+})

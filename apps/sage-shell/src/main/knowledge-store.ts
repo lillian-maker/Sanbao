@@ -13,10 +13,11 @@
  * the 0700 Sage root. Do not add encryption here without that decision.
  */
 import { closeSync, constants, lstatSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, writeSync } from 'node:fs'
-import { randomUUID } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { dirname, join } from 'node:path'
 
 import type { KnowledgeBaseSummary } from '../appservice/contracts.js'
+import { chunkKnowledgeText } from './knowledge-chunk.js'
 
 const { O_WRONLY, O_CREAT, O_EXCL, O_NOFOLLOW, O_RDONLY } = constants
 
@@ -186,9 +187,21 @@ export type KnowledgeBaseCreate =
  * same on-disk directory, which `writeKnowledgeBases` can only catch inside a single batch.
  */
 export function createKnowledgeBase(root: string, input: import('../appservice/contracts.js').KnowledgeBaseCreateRequest): KnowledgeBaseCreate {
-  if (input.kind === 'note-append' || input.kind === 'install-extension') {
+  if (input.kind === 'install-extension') {
     return { state: 'unavailable', reason: 'knowledge-store-unavailable' }
   }
+  if (input.kind === 'note-append') {
+    const appended = appendKnowledgeEntry(root, {
+      baseId: input.baseId,
+      title: input.title,
+      content: input.content,
+      ...(input.sourceRef === undefined ? {} : { sourceRef: input.sourceRef }),
+    })
+    return appended.state === 'saved'
+      ? { state: 'saved', baseId: appended.entry.baseId, savedAt: appended.entry.createdAt }
+      : { state: 'unavailable', reason: 'knowledge-store-unavailable' }
+  }
+  if (input.kind === 'document-import') return importKnowledgeDocument(root, input)
   const existing = readKnowledgeBaseRecords(root)
   // `null` means the index exists but cannot be read. Appending to it would replace every base the
   // user already has with just this one — a read failure turned into data loss.
@@ -274,33 +287,47 @@ export function readKnowledgeEntries(root: string, baseId: string): readonly Kno
   }
 }
 
-export function appendKnowledgeEntry(root: string, input: {
-  readonly baseId: string
+interface PendingKnowledgeEntry {
   readonly title: string
   readonly content: string
   readonly sourceRef?: string
-}): { readonly state: 'saved'; readonly entry: KnowledgeNotebookEntry; readonly documentCount: number } | { readonly state: 'unavailable'; readonly reason: 'knowledge-store-unavailable' } {
-  if (!SAFE_BASE_ID.test(input.baseId) || input.title.trim() === '' || input.content.trim() === '') {
+}
+
+type AppendEntriesResult =
+  | { readonly state: 'saved'; readonly added: readonly KnowledgeNotebookEntry[]; readonly documentCount: number }
+  | { readonly state: 'unavailable'; readonly reason: 'knowledge-store-unavailable' }
+
+/**
+ * One read-modify-write for a batch of entries. A06 imports a whole document as many chunks; going
+ * through `appendKnowledgeEntry` per chunk would rewrite the notebook once per chunk.
+ */
+export function appendKnowledgeEntries(root: string, baseId: string, pending: readonly PendingKnowledgeEntry[]): AppendEntriesResult {
+  if (!SAFE_BASE_ID.test(baseId) || pending.length === 0) {
+    return { state: 'unavailable', reason: 'knowledge-store-unavailable' }
+  }
+  if (pending.some((entry) => entry.title.trim() === '' || entry.content.trim() === '')) {
     return { state: 'unavailable', reason: 'knowledge-store-unavailable' }
   }
   const bases = readKnowledgeBaseRecords(root)
   if (bases === null) return { state: 'unavailable', reason: 'knowledge-store-unavailable' }
-  const targetBase = bases.find((b) => b.baseId === input.baseId)
+  const targetBase = bases.find((b) => b.baseId === baseId)
   if (targetBase === undefined) return { state: 'unavailable', reason: 'knowledge-store-unavailable' }
-  const existingEntries = readKnowledgeEntries(root, input.baseId)
+  const existingEntries = readKnowledgeEntries(root, baseId)
   if (existingEntries === null) return { state: 'unavailable', reason: 'knowledge-store-unavailable' }
   const now = new Date().toISOString()
-  const trimmedSourceRef = typeof input.sourceRef === 'string' && input.sourceRef.trim() !== '' ? input.sourceRef.trim() : undefined
-  const entry: KnowledgeNotebookEntry = {
-    entryId: `ke-${randomUUID()}`,
-    baseId: input.baseId,
-    title: input.title.trim(),
-    content: input.content.trim(),
-    createdAt: now,
-    ...(trimmedSourceRef === undefined ? {} : { sourceRef: trimmedSourceRef }),
-  }
-  const nextEntries = [...existingEntries, entry]
-  const file = knowledgeNotebookPath(root, input.baseId)
+  const added: KnowledgeNotebookEntry[] = pending.map((input) => {
+    const trimmedSourceRef = typeof input.sourceRef === 'string' && input.sourceRef.trim() !== '' ? input.sourceRef.trim() : undefined
+    return {
+      entryId: `ke-${randomUUID()}`,
+      baseId,
+      title: input.title.trim(),
+      content: input.content.trim(),
+      createdAt: now,
+      ...(trimmedSourceRef === undefined ? {} : { sourceRef: trimmedSourceRef }),
+    }
+  })
+  const nextEntries = [...existingEntries, ...added]
+  const file = knowledgeNotebookPath(root, baseId)
   try {
     mkdirSync(dirname(file), { recursive: true, mode: 0o700 })
     const body = `${JSON.stringify({ schemaVersion: KNOWLEDGE_NOTEBOOK_SCHEMA, updatedAt: now, entries: nextEntries }, null, 2)}\n`
@@ -312,10 +339,49 @@ export function appendKnowledgeEntry(root: string, input: {
       closeSync(handle)
     }
     renameSync(temporary, file)
-    const updatedBases = bases.map((b) => b.baseId === input.baseId ? { ...b, documentCount: nextEntries.length, updatedAt: now } : b)
+    const updatedBases = bases.map((b) => b.baseId === baseId ? { ...b, documentCount: nextEntries.length, updatedAt: now } : b)
     writeKnowledgeBases(root, updatedBases)
-    return { state: 'saved', entry, documentCount: nextEntries.length }
+    return { state: 'saved', added, documentCount: nextEntries.length }
   } catch {
     return { state: 'unavailable', reason: 'knowledge-store-unavailable' }
   }
+}
+
+export function appendKnowledgeEntry(root: string, input: {
+  readonly baseId: string
+  readonly title: string
+  readonly content: string
+  readonly sourceRef?: string
+}): { readonly state: 'saved'; readonly entry: KnowledgeNotebookEntry; readonly documentCount: number } | { readonly state: 'unavailable'; readonly reason: 'knowledge-store-unavailable' } {
+  const result = appendKnowledgeEntries(root, input.baseId, [{
+    title: input.title,
+    content: input.content,
+    ...(input.sourceRef === undefined ? {} : { sourceRef: input.sourceRef }),
+  }])
+  const entry = result.state === 'saved' ? result.added[0] : undefined
+  return result.state === 'saved' && entry !== undefined
+    ? { state: 'saved', entry, documentCount: result.documentCount }
+    : { state: 'unavailable', reason: 'knowledge-store-unavailable' }
+}
+
+/**
+ * A06: one imported document becomes one knowledge entry per chunk. The source hash in `sourceRef`
+ * is computed here from the bytes main received, never taken from the renderer.
+ */
+export function importKnowledgeDocument(root: string, input: {
+  readonly baseId: string
+  readonly fileName: string
+  readonly text: string
+}): { readonly state: 'saved'; readonly baseId: string; readonly savedAt: string } | { readonly state: 'unavailable'; readonly reason: 'knowledge-store-unavailable' } {
+  const chunks = chunkKnowledgeText(input.text)
+  if (chunks.length === 0) return { state: 'unavailable', reason: 'knowledge-store-unavailable' }
+  const digest = createHash('sha256').update(input.text).digest('hex').slice(0, 12)
+  const result = appendKnowledgeEntries(root, input.baseId, chunks.map((content, index) => ({
+    title: `${input.fileName} · ${String(index + 1)}`,
+    content,
+    sourceRef: `file:${digest}#${String(index + 1)}`,
+  })))
+  return result.state === 'saved'
+    ? { state: 'saved', baseId: input.baseId, savedAt: new Date().toISOString() }
+    : { state: 'unavailable', reason: 'knowledge-store-unavailable' }
 }

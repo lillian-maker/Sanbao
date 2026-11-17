@@ -153,6 +153,7 @@ A11 ─> A12
 
 - 依赖：A05（索引）
 - 现状：`createKnowledgeBase` 对 `note-append/install-extension` 返回 unavailable（`knowledge-store.ts:189-191`）；`appendKnowledgeEntry`（同文件 277）是唯一写入口；无分块、无全文搜索。
+- 实现记录（document-import 路由 + 段落分块 + 详情页导入入口；note-append 已归位 store）：[A06 Note](../notes/implemented/architecture/2026-11-18-a06-document-import.md)（ADR-0493 D17）
 - 方案：① pick 文件 → hash → 复用 append 写面写入 base；② 按标题/段落分块（256–1024 token，10–20% 重叠），落 FTS；③ 详情页显示导入状态与失败原因；④ 接入 A05 检索端口。
 - 验收：导入一个 md 文件后可被搜索命中；`documentCount` 与索引条数一致。
 

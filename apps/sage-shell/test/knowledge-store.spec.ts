@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { createKnowledgeBase, knowledgeBasesIndexPath, readKnowledgeBases, writeKnowledgeBases } from '../src/main/knowledge-store.js'
+import { createKnowledgeBase, importKnowledgeDocument, knowledgeBasesIndexPath, readKnowledgeBases, readKnowledgeEntries, writeKnowledgeBases } from '../src/main/knowledge-store.js'
 
 const roots: string[] = []
 const root = (): string => {
@@ -144,5 +144,31 @@ describe('createKnowledgeBase', () => {
     expect(readKnowledgeBases(dir)).toEqual({ state: 'unavailable', reason: 'knowledge-store-unavailable' })
     expect(createKnowledgeBase(dir, { name: '不该覆盖', scope: 'user', workspaceRefs: [] }))
       .toEqual({ state: 'unavailable', reason: 'knowledge-store-unavailable' })
+  })
+})
+
+describe('document import (A06)', () => {
+  it('writes one entry per chunk and keeps documentCount equal to the stored entries', () => {
+    const dir = root()
+    writeKnowledgeBases(dir, [BASE])
+    const text = Array.from({ length: 6 }, (_, i) => `第 ${String(i + 1)} 段：${'内容'.repeat(120)}`).join('\n\n')
+    const result = importKnowledgeDocument(dir, { baseId: 'kb-1', fileName: '运营手册.md', text })
+    expect(result).toEqual({ state: 'saved', baseId: 'kb-1', savedAt: expect.any(String) })
+
+    const entries = readKnowledgeEntries(dir, 'kb-1') ?? []
+    expect(entries.length).toBeGreaterThan(1)
+    const bases = readKnowledgeBases(dir)
+    if (bases.state !== 'read') throw new Error('expected read')
+    expect(bases.bases[0]?.documentCount).toBe(entries.length)
+    expect(entries.every((entry) => entry.sourceRef?.startsWith('file:') === true)).toBe(true)
+    expect(entries.every((entry) => entry.title.startsWith('运营手册.md · '))).toBe(true)
+  })
+
+  it('refuses an unknown base without writing anything', () => {
+    const dir = root()
+    writeKnowledgeBases(dir, [BASE])
+    expect(importKnowledgeDocument(dir, { baseId: 'kb-missing', fileName: 'x.md', text: '一段足够长的正文内容，用来说明拒绝路径。' }))
+      .toEqual({ state: 'unavailable', reason: 'knowledge-store-unavailable' })
+    expect(readKnowledgeEntries(dir, 'kb-1')).toEqual([])
   })
 })

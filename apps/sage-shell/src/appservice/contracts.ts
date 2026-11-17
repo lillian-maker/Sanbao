@@ -604,6 +604,10 @@ export interface ReadoutDiagnostics {
  *  (C: model call); their zero counts are real counts, not placeholders. */
 /** T12: one closed create request. The caller never supplies `baseId`, `documentCount` or
  *  `updatedAt` — the store mints the identity and stamps the time. */
+/** A06: one import carries a whole document. The route's body cap derives from this bound. */
+export const MAX_KNOWLEDGE_IMPORT_CHARS = 300_000
+export const MAX_KNOWLEDGE_IMPORT_BYTES = 2 * 1024 * 1024
+
 export type KnowledgeBaseCreateRequest =
   | {
     readonly kind?: 'base-create'
@@ -617,6 +621,13 @@ export type KnowledgeBaseCreateRequest =
     readonly title: string
     readonly content: string
     readonly sourceRef?: string
+  }
+  | {
+    /** A06: one picked file, chunked by main into one knowledge entry per chunk. */
+    readonly kind: 'document-import'
+    readonly baseId: string
+    readonly fileName: string
+    readonly text: string
   }
   | {
     readonly kind: 'install-extension'

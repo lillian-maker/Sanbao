@@ -127,15 +127,20 @@ function knowledgeEntrySummary(entry: DesktopKnowledgeEntry): string {
 /** R8 + K2: one named base's own page — full-page detail shell, real base facts, searchable
  *  entries whose full `content` expands in place. `unavailable` keeps the store's reason; a true
  *  empty read says 「还没有资料」 and offers no add action, because no add action is wired. */
-function KnowledgeBaseDetail({ base, detail, onBack, onUseKnowledgeBase, onAppendCard }: {
+function KnowledgeBaseDetail({ base, detail, onBack, onUseKnowledgeBase, onAppendCard, onImported }: {
   readonly base: DesktopKnowledgeBase | null
   readonly detail: DesktopKnowledgeBaseDetail | null
   readonly onBack: () => void
   readonly onUseKnowledgeBase?: (base: { readonly name: string, readonly path: string, readonly notes?: readonly string[] }) => void
   readonly onAppendCard?: (baseId: string, baseName: string) => void
+  /** A06: the detail is its own read, so an import must re-read it, not just the state slot. */
+  readonly onImported?: () => void
 }): ReactNode {
   const [entryQuery, setEntryQuery] = useState('')
   const [openEntryId, setOpenEntryId] = useState<string | null>(null)
+  const [importing, setImporting] = useState(false)
+  const [importNote, setImportNote] = useState('')
+  const fileInputRef = useRef<HTMLInputElement>(null)
   const name = base?.name ?? (detail !== null && detail.state === 'read' ? detail.base.name : '')
   const needle = entryQuery.trim().toLowerCase()
   const entries = detail !== null && detail.state === 'read'
@@ -148,10 +153,41 @@ function KnowledgeBaseDetail({ base, detail, onBack, onUseKnowledgeBase, onAppen
     base.path,
     `更新于 ${base.updatedAt}`,
   ].filter((part): part is string => part !== null).join(' · ')
+  // A06: the renderer only picks and reads the file; main hashes, chunks and writes. The receipt
+  // is not the projection — a success re-reads the base's own detail.
+  const runImport = async (file: File): Promise<void> => {
+    if (base === null) return
+    setImporting(true)
+    setImportNote('')
+    try {
+      const text = await file.text()
+      const outcome = await createDesktopKnowledgeBase({ kind: 'document-import', baseId: base.baseId, fileName: file.name, text })
+      if (outcome.ok) {
+        setImportNote(`已导入「${file.name}」。条目数已更新。`)
+        onImported?.()
+      } else {
+        setImportNote(explainRefusal('导入未生效', outcome.code ?? 'knowledge-store-unavailable', '没有写入任何内容。'))
+      }
+    } catch {
+      setImportNote('读取文件失败——没有写入任何内容。')
+    } finally {
+      setImporting(false)
+    }
+  }
   return <ExtensionDetailShell backLabel="知识库" title={name === '' ? '知识库详情' : name}
     meta={meta} ariaLabel={name === '' ? '知识库详情' : `知识库详情 ${name}`} onBack={onBack}>
-    {base !== null && (onUseKnowledgeBase !== undefined || onAppendCard !== undefined)
+    {base !== null
       ? <div className="knowledge-detail-actions">
+        <button type="button" className="text-button" aria-label={`导入文件到 ${name}`}
+          disabled={importing} onClick={() => fileInputRef.current?.click()}>
+          {importing ? '正在导入…' : '导入文件'}
+        </button>
+        <input ref={fileInputRef} type="file" accept=".md,.markdown,.txt" hidden aria-label={`选择要导入的文件 ${name}`}
+          onChange={(event) => {
+            const file = event.currentTarget.files?.[0]
+            event.currentTarget.value = ''
+            if (file !== undefined) void runImport(file)
+          }} />
         {onAppendCard !== undefined
           ? <button type="button" className="text-button" aria-label={`沉淀知识卡片 ${name}`}
             onClick={() => onAppendCard(base.baseId, name)}>沉淀卡片</button>
@@ -167,6 +203,7 @@ function KnowledgeBaseDetail({ base, detail, onBack, onUseKnowledgeBase, onAppen
           : null}
       </div>
       : null}
+    {importNote !== '' ? <p className="page-note" role="status">{importNote}</p> : null}
     {detail === null
       ? <p className="page-note" role="status">{`正在读取知识库「${name}」…`}</p>
       : detail.state === 'unavailable'
@@ -442,7 +479,11 @@ export function KnowledgePage({ readoutKnowledge, workspaces = [], onKnowledgeCh
       : openedBaseId !== null
       ? <KnowledgeBaseDetail base={openedBase} detail={baseDetail} onBack={closeBase}
         {...(onUseKnowledgeBase === undefined ? {} : { onUseKnowledgeBase })}
-        onAppendCard={(baseId, baseName) => setCardTarget({ baseId, name: baseName })} />
+        onAppendCard={(baseId, baseName) => setCardTarget({ baseId, name: baseName })}
+        onImported={() => {
+          if (openedBaseId !== null) openBase(openedBaseId)
+          if (onKnowledgeChanged !== undefined) onKnowledgeChanged()
+        }} />
       : (<>
         <div className="page-tools" aria-label="知识库工具">
           {/* The menu is `position: absolute; bottom: 100%`, so it needs a positioned ancestor of
