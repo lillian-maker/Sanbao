@@ -431,9 +431,23 @@ function renderStyleDeclarations(style: SageStyleName, indentation = '  '): stri
  * standard style must be byte-identical to asking for no style, which is what makes the default
  * free of regression risk.
  */
+const DARK_SURFACE_ROLES = [
+  'canvas', 'sidebar', 'surface', 'raised', 'overlay', 'bubble',
+  'highlight', 'ink', 'muted', 'faint', 'quaternary',
+  'divider', 'divider-hairline', 'border', 'border-tertiary',
+] as const
+
 function renderExplicitStyle(style: SageStyleName): string {
   if (style === 'sage') return ''
-  return `:root[data-sage-style="${style}"] {\n${renderStyleDeclarations(style)}\n}`
+  const baseBlock = `:root[data-sage-style="${style}"] {\n${renderStyleDeclarations(style)}\n}`
+  if (style === 'dark') return baseBlock
+  const darkTokens = SAGE_THEME_TOKENS.dark
+  const darkDecls = [
+    ...DARK_SURFACE_ROLES.map((name) => `  --sage-${name}: ${darkTokens[name]};`),
+    `  --sage-action: ${SAGE_STYLE_OVERLAYS[style].brand ?? darkTokens.action};`,
+    '  --sage-action-text: #ffffff;',
+  ].join('\n')
+  return `${baseBlock}\nhtml[data-sage-theme-effective="dark"][data-sage-style="${style}"] {\n${darkDecls}\n}`
 }
 
 /** Render the style overlay sheet, keyed on a root attribute so no JS component owns colour. */

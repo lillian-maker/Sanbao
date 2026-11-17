@@ -21,6 +21,7 @@ async function bundleRenderer(entry, output, exportName, assets, fontAssets) {
     format: 'iife',
     platform: 'browser',
     target: 'es2022',
+    charset: 'utf8',
     minify: true,
     jsx: 'automatic',
     legalComments: 'none',

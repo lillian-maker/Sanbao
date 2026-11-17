@@ -623,7 +623,13 @@ export function DesktopPage({
               { setComposeNew(false); setPage('新任务') }
             }} />
           : page === '扩展'
-            ? <ExtensionsPage controller={extensionsController} />
+            ? <ExtensionsPage controller={extensionsController} onUseSkill={(skill) => {
+              const snippet = `[/skill:${skill.id}] 请使用「${skill.title}」技能（${skill.summary ?? ''}）处理以下任务：`
+              changeDraft(draft.trim() === '' ? snippet : `${draft}\n${snippet}`)
+              if (session !== undefined) void selectDesktopInput({ kind: 'skill', ref: skill.id }).then(() => refreshNow())
+              setNotice(`已加载技能「${skill.title}」，补充具体任务后即可发送。`)
+              { setComposeNew(false); setPage('新任务') }
+            }} />
           : page === '知识中心'
             ? <KnowledgePage
               onKnowledgeChanged={refreshNow}
@@ -642,7 +648,7 @@ export function DesktopPage({
               />
           : page === '收件'
             ? <MatterPartitionPage page="action" title="收件"
-              note="外部渠道里需要处理的消息，会自动整理成待办；此处只呈现已记录的事项，不代表已代为发送任何回复。"
+              note="外部渠道里需要处理的消息，会自动整理成待办。"
               list={state.kind === 'read' ? state.matterList : undefined}
               navigate={navigate} onRetry={retry}
               {...(state.kind === 'read' && state.matterList?.state === 'read' && state.activeContext?.contextGeneration !== undefined
@@ -658,7 +664,7 @@ export function DesktopPage({
                 : {})} />
           : page === '成果'
             ? <MatterPartitionPage page="acceptance" title="成果"
-              note="已有候选成果、等待验收的事项。验收结论由验收动作产生，不以回复结束代替。"
+              note="已有候选成果、等待验收的事项。"
               list={state.kind === 'read' ? state.matterList : undefined}
               navigate={navigate} onRetry={retry}
               {...(state.kind === 'read' && state.matterList?.state === 'read' && state.activeContext?.contextGeneration !== undefined

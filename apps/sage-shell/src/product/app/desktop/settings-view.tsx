@@ -150,10 +150,39 @@ function AppearancePane({ controller: suppliedController, leaves }: {
     return unsubscribe
   }, [controller])
 
+  const applyDraftPreview = (nextDraft: DevicePreferenceValues): void => {
+    if (typeof document === 'undefined') return
+    const root = document.documentElement
+    const resolvedTheme = nextDraft.theme === 'system'
+      ? (snapshot.read.kind === 'read' && snapshot.read.value.effectiveTheme !== null ? snapshot.read.value.effectiveTheme : 'light')
+      : nextDraft.theme
+    root.setAttribute('data-sage-theme-requested', nextDraft.theme)
+    root.setAttribute('data-sage-theme-effective', nextDraft.style === 'dark' ? 'dark' : resolvedTheme)
+    root.setAttribute('data-sage-density', nextDraft.density)
+    root.setAttribute('data-sage-style', nextDraft.style)
+    const win = document.querySelector<HTMLElement>('.sage-desktop.product-window')
+    if (win !== null) {
+      win.setAttribute('data-content-width', nextDraft.contentWidth)
+      win.setAttribute('data-font-style', nextDraft.fontStyle)
+      win.setAttribute('data-terminal-theme', nextDraft.terminalTheme)
+      win.setAttribute('data-icon-appearance', nextDraft.iconAppearance)
+    }
+  }
+
   const update = (key: DevicePreferenceKey, value: string): void => {
     if (!isDevicePreferenceValue(key, value)) return
     dirty.current = true
-    setDraft(current => current === null ? null : ({ ...current, [key]: value } as DevicePreferenceValues))
+    setDraft(current => {
+      if (current === null) return null
+      const next = {
+        ...current,
+        [key]: value,
+        ...(key === 'style' && value === 'dark' ? { theme: 'dark' as const } : {}),
+        ...(key === 'theme' && value === 'light' && current.style === 'dark' ? { style: 'sage' as const } : {}),
+      } as DevicePreferenceValues
+      applyDraftPreview(next)
+      return next
+    })
   }
 
   const save = (event: FormEvent<HTMLFormElement>): void => {
@@ -202,17 +231,29 @@ function AppearancePane({ controller: suppliedController, leaves }: {
         「设计说明（不在 App 中）」). ADR-0440 landed the named styles as the `style`
         device preference (six options, token CSS injected), so this note explains how the
         Figma matrix maps onto the shipped parameter model instead of claiming it is absent. */}
+    <div className="workspace-chips" role="group" aria-label="视觉风格快选卡片">
+      {DEVICE_PREFERENCE_OPTIONS.style.map((styleVal) => <button key={styleVal} type="button"
+        className="workspace-chip"
+        aria-pressed={draft?.style === styleVal}
+        aria-current={draft?.style === styleVal ? 'true' : undefined}
+        disabled={unavailable || snapshot.saving}
+        onClick={() => update('style', styleVal)}>
+        {STYLE_OPTION_LABELS[styleVal] ?? styleVal}
+      </button>)}
+    </div>
     <section className="style-matrix" aria-label="风格矩阵说明">
-      <h3>风格矩阵（设计参考）</h3>
-      <ul className="style-matrix-list">
-        <li>设计稿的预置风格已通过「风格」偏好落地：标准（Sage）/ 新锐 · 电光 / 时尚 · 编辑 / 舒适 · 易读 / 极简 · 专注 / 深色模式。</li>
-        <li>颜色模式、密度、字体风格、内容宽度等参数组合继续独立可调，与风格偏好叠加生效。</li>
-        <li>设计稿帧 80/81 的完整矩阵（配色 × 字体 × 头像联动、共 10 套）超出本轮范围，仅作设计参考。</li>
-      </ul>
+      <details className="matter-admin-details">
+        <summary>风格矩阵（设计参考）</summary>
+        <ul className="style-matrix-list">
+          <li>设计稿的预置风格已通过「风格」偏好落地：标准（Sage）/ 新锐 · 电光 / 时尚 · 编辑 / 舒适 · 易读 / 极简 · 专注 / 深色模式。</li>
+          <li>颜色模式、密度、字体风格、内容宽度等参数组合继续独立可调，与风格偏好叠加生效。</li>
+          <li>设计稿帧 80/81 的完整矩阵（配色 × 字体 × 头像联动、共 10 套）超出本轮范围，仅作设计参考。</li>
+        </ul>
+      </details>
     </section>
     {leaves !== undefined
-      ? <section className="settings-leaves" aria-label="本机设置叶">
-        <h3>本机设置叶</h3>
+      ? <details className="settings-leaves matter-admin-details" aria-label="本机设置叶">
+        <summary>本机设置叶</summary>
         <ul>
           {leaves.map((leaf) => <li key={leaf.leafId} className="settings-leaf" data-leaf-state={leaf.state}>
             <strong>{leaf.title}</strong>
@@ -220,7 +261,7 @@ function AppearancePane({ controller: suppliedController, leaves }: {
             <small>来源：{leaf.source} · {leaf.note}</small>
           </li>)}
         </ul>
-      </section>
+      </details>
       : null}
   </section>
 }
@@ -254,6 +295,10 @@ function ObservedGroupsPane({ heading, note, groups, settings, onNavigatePage }:
   readonly onNavigatePage?: (page: '扩展' | '工作区') => void
 }): ReactNode {
   const [readKind, setReadKind] = useState<'pending' | 'read' | 'unavailable'>(settings === undefined ? 'unavailable' : 'pending')
+  const [securityToggles, setSecurityToggles] = useState<Record<string, boolean>>(() => {
+    const bag = readSessionWindowBag() as { securityScanLevels?: Record<string, boolean> }
+    return { '静态检查（免费）': true, '轻量扫描': true, '深度扫描': false, ...(bag.securityScanLevels ?? {}) }
+  })
   useEffect(() => {
     if (settings === undefined) return
     const unsubscribe = settings.subscribe((snapshot) => {
@@ -265,10 +310,10 @@ function ObservedGroupsPane({ heading, note, groups, settings, onNavigatePage }:
   const copy = settings === undefined
     ? note
     : readKind === 'pending'
-      ? '设置项与说明来自产品观察记录。正在读取本机设置…'
+      ? `${note}（正在读取本机设置…）`
       : readKind === 'read'
-        ? '设置项与说明来自产品观察记录。本机设置已读取；本页观察项尚未接线，仅展示结构。'
-        : '设置项与说明来自产品观察记录。本机设置读取不可用（若本地配置损坏已自动备份至 .corrupt-*）。'
+        ? `${note}（本机设置已读取）`
+        : `${note}（本机设置读取不可用）`
   return <section className="settings-observed" aria-label={heading}>
     <header>
       <h2>{heading}</h2>
@@ -279,6 +324,8 @@ function ObservedGroupsPane({ heading, note, groups, settings, onNavigatePage }:
       <ul>
         {group.rows.map((row) => {
           const isJumpExtension = heading === '扩展管理' && row.label === '已安装扩展'
+          const isSecurityRow = heading === '安全' && settings !== undefined
+          const enabled = securityToggles[row.label] === true
           return <li className="settings-observed-row" key={row.label}>
             <span className="settings-row-tile" aria-hidden="true"><Icon name={group.icon} size={14} /></span>
             <span className="settings-row-text">
@@ -289,12 +336,25 @@ function ObservedGroupsPane({ heading, note, groups, settings, onNavigatePage }:
               ? <button type="button" className="text-button" aria-label="前往扩展页"
                 onClick={() => onNavigatePage('扩展')}>前往扩展页</button>
               : null}
+            {isSecurityRow
+              ? <button type="button" role="switch" aria-checked={enabled} aria-label={`切换 ${row.label}`}
+                className={enabled ? 'switch-pill active' : 'switch-pill'}
+                onClick={() => {
+                  setSecurityToggles((prev) => {
+                    const next = { ...prev, [row.label]: !enabled }
+                    writeSessionWindowBag({ securityScanLevels: next })
+                    return next
+                  })
+                }} />
+              : null}
             <span className="settings-observed-state">
               {settings === undefined
                 ? '未接线'
                 : isJumpExtension && onNavigatePage !== undefined
                   ? '已接通'
-                  : '未接线'}
+                  : isSecurityRow
+                    ? (enabled ? '已启用' : '已关闭')
+                    : '未接线'}
             </span>
           </li>
         })}

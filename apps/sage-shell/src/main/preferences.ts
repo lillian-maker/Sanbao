@@ -134,11 +134,23 @@ export function createPreferences(deps: PreferencesStoreDeps): PreferencesStore 
     snapshot: (systemDark) => snapshotOf(read(), systemDark),
     save(patch, systemDark) {
       const current = read()
-      // Refuse rather than merge. A one-field patch is written back as the WHOLE record, so
-      // building it on a record we could not read would persist the defaults over the user's other
-      // seven values — the real preferences would be gone, silently, on the first save after a
-      // corrupt read. A refusal keeps the stored value (the surface already reverts on undefined).
-      if (current.readState === 'unreadable') return undefined
+      // Refuse a partial one-field patch over an unreadable record so we never overwrite the
+      // other eight fields with defaults. However, when the caller submits a full 9-key record
+      // (e.g. from AppearancePane) or the device key file itself was lost while the sealed
+      // envelope is intact, back up the unreadable file to .corrupt-* and self-heal.
+      if (current.readState === 'unreadable') {
+        const isFullRecord = (
+          patch.theme !== undefined && patch.language !== undefined && patch.density !== undefined
+          && patch.fontStyle !== undefined && patch.contentWidth !== undefined && patch.terminalTheme !== undefined
+          && patch.fileIcons !== undefined && patch.iconAppearance !== undefined && patch.style !== undefined
+        )
+        if (!isFullRecord) return undefined
+        try {
+          renameSync(deps.file, `${deps.file}.corrupt-${String(Date.now())}`)
+        } catch {
+          return undefined
+        }
+      }
       const values = readValues({ ...current.values, ...patch })
       const savedAt = deps.now()
       const temporary = `${deps.file}.${randomUUID()}.tmp`

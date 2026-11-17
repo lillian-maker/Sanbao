@@ -351,22 +351,25 @@ export function OrchestrationPage({ navigate, playbooks, playbookRuns, onSaved, 
         </div>
       })()}
     </section>
-    <section className="usage-card" aria-label="现在可以做什么">
-      <h2>现在可以做什么</h2>
-      <ul className="style-matrix-list">
-        <li>在新建任务里用 @ 指定一位专家，交办目标会带入该专家的技能与工作方式。</li>
-        <li>在上方「存为 Playbook」中按步绑定负责专家与前置依赖（顺承 / 并行启动 / 汇聚前序），一键发起波次执行并查看专家泳道拓扑图。</li>
-        <li>在输入区「编排」菜单里生成编排草稿：那是一段提示词文本，不是可保存的编排对象。</li>
-        <li>做好的编排草稿文本如果想留用，目前只能复制文本自行保存，或粘贴到上方步骤框存为 Playbook。</li>
-      </ul>
-    </section>
-    <section className="usage-card" aria-label="还需要什么">
-      <h2>编排视图与 Playbook 还需要什么</h2>
-      <ul className="style-matrix-list">
-        <li>泳道编排：画布内直接拖拽改写专家步骤与连线（当前泳道画布为基于真实定义的只读拓扑视图）。</li>
-        <li>步骤执行：单步失败后的原地重试与断点续跑（当前前置步骤失败会将下游依赖步骤标记为已跳过）。</li>
-        <li>运行结果：定时调度器到期后的无人值守自动编排执行与分支条件路由。</li>
-      </ul>
-    </section>
+    <details className="matter-admin-details">
+      <summary>编排说明与边界</summary>
+      <section className="usage-card" aria-label="现在可以做什么">
+        <h2>现在可以做什么</h2>
+        <ul className="style-matrix-list">
+          <li>在新建任务里用 @ 指定一位专家，交办目标会带入该专家的技能与工作方式。</li>
+          <li>在上方「存为 Playbook」中按步绑定负责专家与前置依赖（顺承 / 并行启动 / 汇聚前序），一键发起波次执行并查看专家泳道拓扑图。</li>
+          <li>在输入区「编排」菜单里生成编排草稿：那是一段提示词文本，不是可保存的编排对象。</li>
+          <li>做好的编排草稿文本如果想留用，目前只能复制文本自行保存，或粘贴到上方步骤框存为 Playbook。</li>
+        </ul>
+      </section>
+      <section className="usage-card" aria-label="还需要什么">
+        <h2>编排视图与 Playbook 还需要什么</h2>
+        <ul className="style-matrix-list">
+          <li>泳道编排：画布内直接拖拽改写专家步骤与连线（当前泳道画布为基于真实定义的只读拓扑视图）。</li>
+          <li>步骤执行：单步失败后的原地重试与断点续跑（当前前置步骤失败会将下游依赖步骤标记为已跳过）。</li>
+          <li>运行结果：定时调度器到期后的无人值守自动编排执行与分支条件路由。</li>
+        </ul>
+      </section>
+    </details>
   </section>
 }

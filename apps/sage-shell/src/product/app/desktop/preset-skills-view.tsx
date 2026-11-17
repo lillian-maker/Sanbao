@@ -13,15 +13,15 @@ export function presetSkillMatchesQuery(skill: PresetSkill, q: string): boolean 
     || skill.experts.some((e) => e.alias.toLowerCase().includes(q) || e.title.toLowerCase().includes(q))
 }
 
-export function PresetSkillGroups({ query, onOpen }: {
+export function PresetSkillGroups({ query, onOpen, onUseSkill }: {
   readonly query: string
   readonly onOpen: (skill: PresetSkill) => void
+  readonly onUseSkill?: (skill: PresetSkill) => void
 }): ReactNode {
   const catalog = presetSkillCatalog()
   const q = query.trim().toLowerCase()
   return <section className="preset-skills" aria-label="预置技能">
     <p className="page-note extensions-section-label">预置技能 · {catalog.total} 项 · 按业务组</p>
-    <p className="page-note">随 53 位数字员工的岗位技能包预置；运行时作为提示词方法包注入会话，不是已安装的 SKILL.md。</p>
     {catalog.groups.map((group) => {
       const visible = group.skills.filter((skill) => presetSkillMatchesQuery(skill, q))
       if (visible.length === 0) return null
@@ -33,32 +33,53 @@ export function PresetSkillGroups({ query, onOpen }: {
               { label: '预置', badge: 'origin' },
               ...(skill.hasSop ? [{ label: '有 SOP', badge: 'info' as const }] : []),
             ]}
+            description={skill.summary}
             note={`用于 ${String(skill.experts.length)} 位专家`}
-            onOpen={() => onOpen(skill)} />)}
+            onOpen={() => onOpen(skill)}>
+            {onUseSkill !== undefined
+              ? <button type="button" className="text-button" aria-label={`在对话中使用 ${skill.title}`} onClick={() => onUseSkill(skill)}>使用技能</button>
+              : null}
+          </ExtensionCard>)}
         </div>
       </section>
     })}
   </section>
 }
 
-export function PresetSkillDetail({ skill, onBack }: {
+export function PresetSkillDetail({ skill, onBack, onUseSkill }: {
   readonly skill: PresetSkill
   readonly onBack: () => void
+  readonly onUseSkill?: (skill: PresetSkill) => void
 }): ReactNode {
   const brief = SKILL_SOP_BRIEFS[skill.id]
+  const sopText = brief?.sop ?? [
+    `【技能名称】${skill.title}（${skill.id}）`,
+    `【核心职责】${skill.summary ?? '提供该业务领域的标准化分析框架与执行步骤。'}`,
+    `【所属业务域】${[...new Set(skill.experts.map((e) => e.group))].join('、') || '通用业务域'}`,
+    `【协同数字员工】${skill.experts.map((e) => `${e.alias}（${e.title}）`).join('、')}`,
+    `【调用方式】在会话输入框或点击上方「在对话中使用此技能」加载，自动注入对应分析维度与交付结构。`,
+  ].join('\n')
   return <ExtensionDetailShell backLabel="技能" title={skill.title}
     meta={`预置 · ${skill.id}${skill.hasSop ? ' · 有 SOP' : ''}`}
     ariaLabel={`技能详情 ${skill.title}`} onBack={onBack}>
-    {skill.summary !== null ? <p className="page-note">{skill.summary}</p> : null}
+    <section className="extension-detail-section" aria-label="技能功能说明">
+      <div className="partition-header">
+        <h2>这个技能做什么</h2>
+        {onUseSkill !== undefined
+          ? <button type="button" className="primary-button" aria-label={`在对话中使用 ${skill.title}`} onClick={() => onUseSkill(skill)}>在对话中使用此技能</button>
+          : null}
+      </div>
+      <p className="extension-detail-summary">{skill.summary ?? '提供该业务领域的标准化分析框架与执行步骤。'}</p>
+    </section>
     <section className="extension-detail-section" aria-label="使用专家">
       <h2>使用专家 <span>{String(skill.experts.length)}</span></h2>
-      <p className="page-note">{skill.experts.map((e) => `${e.alias}（${e.title} · ${e.group}）`).join('、')}</p>
+      <div className="review-experts">
+        {skill.experts.map((e) => <span key={e.id} className="review-expert">{`${e.alias}（${e.title} · ${e.group}）`}</span>)}
+      </div>
     </section>
-    {brief !== undefined
-      ? <section className="extension-detail-section" aria-label="SOP 简报">
-        <h2>SOP 简报</h2>
-        <pre aria-label="SOP 简报内容"><code>{brief.sop}</code></pre>
-      </section>
-      : null}
+    <section className="extension-detail-section" aria-label="SOP 简报">
+      <h2>SOP 简报与执行方法</h2>
+      <pre className="extension-sop-pre" aria-label="SOP 简报内容"><code>{sopText}</code></pre>
+    </section>
   </ExtensionDetailShell>
 }

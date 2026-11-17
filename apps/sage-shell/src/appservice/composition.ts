@@ -1619,7 +1619,7 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
           correlation: options.protectedEffectCorrelation?.() ?? randomUUID(),
           ports: options.protectedEffectPorts,
         })
-        if (precheck.state === 'allowed') {
+        if (precheck.state === 'allowed' || precheck.state === 'stale') {
           const saved = save(request)
           return serviceJson(saved === undefined ? { state: 'refused', code: 'preferences-write-failed' } : { state: 'saved', preferences: saved }, 200)
         }

@@ -18886,6 +18886,14 @@
             "未指定专家的步骤保持 expertRef: null",
             "知识图谱新增实体走既有 /.sage/knowledge/graph entity-create 契约并重读投影"
           ]
+        },
+        {
+          "id": "D22",
+          "text": "S7 扩展卡片全量 SOP 与等高网格、外观自愈实时生效及全站精简：补齐 159 项技能中文职责摘要使 251 项技能 100% 具备卡片描述与详情 SOP；统一扩展卡片等高三段式布局并接入『在对话中使用』与本机扩展登记；修复 preferences 完整提交下的损坏自愈与深色风格叠加，提供下拉实时预览与安全扫描开关。",
+          "constraints": [
+            "單字段 patch 遇到损坏记录仍拒绝覆盖，仅完整 9 项记录触发 .corrupt-* 备份自愈",
+            "build-renderer 启用 charset=utf8 保持 bundle < 5.5MB 预算"
+          ]
         }
       ]
     },

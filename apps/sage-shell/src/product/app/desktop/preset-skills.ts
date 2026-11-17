@@ -4,6 +4,7 @@
  *  here, not stored. MGT seats carry no runtime skills (Q7-A) and are excluded by construction. */
 import { EXPERT_REGISTRY } from '../../expert-registry.generated.js'
 import { EXPERT_PRESET_BUNDLES, SKILL_DISPLAY_TITLES, SKILL_SOP_BRIEFS } from './expert-skill-bundles.js'
+import { SKILL_SUMMARIES_PART_C } from './skill-sop-catalog-c.js'
 
 export interface PresetSkill {
   readonly id: string
@@ -47,11 +48,12 @@ export function presetSkillCatalog(): PresetSkillCatalog {
   const byId = new Map<string, PresetSkill>()
   for (const entry of skills.values()) {
     const brief = SKILL_SOP_BRIEFS[entry.id]
+    const fallbackSummary = SKILL_SUMMARIES_PART_C[entry.id] ?? null
     byId.set(entry.id, {
       id: entry.id,
       title: brief?.title ?? SKILL_DISPLAY_TITLES[entry.id] ?? entry.id,
-      summary: brief?.summary ?? null,
-      hasSop: brief !== undefined,
+      summary: brief?.summary ?? fallbackSummary,
+      hasSop: brief !== undefined || fallbackSummary !== null,
       experts: entry.experts,
     })
   }

@@ -47,10 +47,11 @@ interface CardBadge { readonly label: string; readonly badge: 'origin' | 'state'
 /** The one matrix card for every installed-extension row. The 查看详情 button is the single
  *  keyboard-reachable activation, matching the market cards; extra actions (移除) ride in the
  *  same actions row. */
-export function ExtensionCard({ id, title, badges, note, facts, onOpen, children }: {
+export function ExtensionCard({ id, title, badges, description, note, facts, onOpen, children }: {
   readonly id: string
   readonly title: string
   readonly badges: readonly CardBadge[]
+  readonly description?: string | null
   readonly note?: string | null
   readonly facts?: readonly { readonly label: string; readonly value: string }[]
   readonly onOpen: () => void
@@ -58,10 +59,15 @@ export function ExtensionCard({ id, title, badges, note, facts, onOpen, children
 }): ReactNode {
   return <article className="market-snapshot-card extension-card" data-extension-id={id}>
     <header className="market-card-head">
-      <strong>{title}</strong>
-      {badges.map((badge) => <span key={badge.label} className="market-badge" data-badge={badge.badge}>{badge.label}</span>)}
+      <strong title={title}>{title}</strong>
+      <span className="market-card-badges">
+        {badges.map((badge) => <span key={badge.label} className="market-badge" data-badge={badge.badge}>{badge.label}</span>)}
+      </span>
     </header>
-    {note !== undefined && note !== null && note !== '' ? <span className="page-note">{note}</span> : null}
+    {description !== undefined && description !== null && description !== ''
+      ? <p className="extension-card-desc" title={description}>{description}</p>
+      : null}
+    {note !== undefined && note !== null && note !== '' ? <span className="page-note extension-card-meta">{note}</span> : null}
     {facts !== undefined && facts.length > 0
       ? <dl className="market-card-facts">
         {facts.map((fact) => <div key={fact.label}><dt>{fact.label}</dt><dd>{fact.value}</dd></div>)}
@@ -125,6 +131,7 @@ export function BuiltinConnectorGrid({ query, onOpen }: {
     <div className="market-snapshot-grid" role="region" aria-label="内置连接器列表">
       {entries.map((entry) => <ExtensionCard key={entry.id} id={entry.id} title={entry.name}
         badges={[{ label: '内置', badge: 'origin' }, { label: '未配置', badge: 'state' }]}
+        description={entry.tools.map((t) => t.description).join('；')}
         note={entry.id}
         facts={[{ label: 'MCP 工具', value: `${String(entry.tools.length)} 个` }]}
         onOpen={() => onOpen(entry.id)} />)}

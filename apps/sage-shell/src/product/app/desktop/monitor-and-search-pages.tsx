@@ -162,13 +162,16 @@ function extensionsUnavailableText(code: string | null): string {
  *  and form are preserved inside the connector tab; the form is a local unsaved draft (see
  *  mcp-form.tsx). The market button switches to the observed market shell (see
  *  extensions-market.tsx); 刷新 is local only — no provider is polled, no text changes. */
-export function ExtensionsPage({ controller }: { readonly controller?: ExtensionsController } = {}): ReactNode {
+export function ExtensionsPage({ controller, onUseSkill }: { readonly controller?: ExtensionsController; readonly onUseSkill?: (skill: PresetSkill) => void } = {}): ReactNode {
   const [kind, setKind] = useState<ExtensionKind>('插件')
   const [market, setMarket] = useState(false)
   const [adding, setAdding] = useState(false)
   const [query, setQuery] = useState('')
   const [addMenuOpen, setAddMenuOpen] = useState(false)
   const [addNote, setAddNote] = useState('')
+  const [localFormOpen, setLocalFormOpen] = useState(false)
+  const [localName, setLocalName] = useState('')
+  const [localId, setLocalId] = useState('')
   const [localItems, setLocalItems] = useState<Readonly<Record<ExtensionKind, readonly { readonly id: string; readonly displayName: string; readonly version: string; readonly origin: 'user' }[]>>>(() => {
     const p = readSessionWindowBag() as { sageLocalExtensions?: Record<string, unknown> }
     if (p.sageLocalExtensions && typeof p.sageLocalExtensions === "object") {
@@ -240,7 +243,7 @@ export function ExtensionsPage({ controller }: { readonly controller?: Extension
   if (detail !== null) {
     return <section className="extensions-page" aria-label="扩展详情">
       {detail.kind === 'skill'
-        ? <PresetSkillDetail skill={detail.skill} onBack={() => setDetail(null)} />
+        ? <PresetSkillDetail skill={detail.skill} onBack={() => setDetail(null)} {...(onUseSkill === undefined ? {} : { onUseSkill })} />
         : detail.kind === 'builtin-connector'
           ? <BuiltinConnectorDetail id={detail.id} onBack={() => setDetail(null)}
             onAddConnector={() => { setMcpPrefillName(detail.id.replace(/^mcp:/u, '')); setDetail(null); setAdding(true) }} />
@@ -265,7 +268,6 @@ export function ExtensionsPage({ controller }: { readonly controller?: Extension
       <div>
         <h1>扩展管理</h1>
         <p className="page-note">管理本机已安装的插件、技能、连接器和智能体。</p>
-        <small className="page-note">市场里的候选项本版本还不能安装。</small>
       </div>
       <div className="page-tools" aria-label="已安装工具">
         <button type="button" className="market-back" aria-label="市场" onClick={() => setMarket(true)}>市场</button>
@@ -302,7 +304,15 @@ export function ExtensionsPage({ controller }: { readonly controller?: Extension
             {addMenuOpen
               ? <div className="small-menu extensions-add-menu" role="menu" aria-label={`${kind}添加菜单`}>
                 {EXTENSION_ADD_MENUS[kind]!.items.map(([label, hint]) => <button key={label} type="button"
-                  role="menuitem" aria-label={`${kind}添加 ${label}`} onClick={() => { setAddNote(EXTENSION_ADD_NOTE); setAddMenuOpen(false) }}>
+                  role="menuitem" aria-label={`${kind}添加 ${label}`} onClick={() => {
+                    setAddMenuOpen(false)
+                    if (onUseSkill !== undefined) {
+                      setLocalFormOpen(true)
+                      setAddNote('')
+                    } else {
+                      setAddNote(EXTENSION_ADD_NOTE)
+                    }
+                  }}>
                   <strong>{label}</strong><small>{hint}</small>
                 </button>)}
               </div>
@@ -314,7 +324,26 @@ export function ExtensionsPage({ controller }: { readonly controller?: Extension
         </div>}
       </div>
     </div>
-    {kind === '技能' ? <PresetSkillGroups query={query} onOpen={(skill) => setDetail({ kind: 'skill', skill })} /> : null}
+    {localFormOpen && <section className="usage-card" aria-label={`登记本机${kind}`}>
+      <h2>{`添加本机${kind}`}</h2>
+      <div className="page-tools">
+        <input aria-label={`本机${kind}名称`} placeholder={`${kind}显示名称（如：跨境周报生成器）`} value={localName}
+          onChange={(e) => setLocalName(e.currentTarget.value)} />
+        <input aria-label={`本机${kind}标识`} placeholder="唯一标识 ID（如：custom-weekly-report）" value={localId}
+          onChange={(e) => setLocalId(e.currentTarget.value)} />
+        <button type="button" className="primary-button" disabled={localName.trim() === ''}
+          onClick={() => {
+            const idVal = (localId.trim() || localName.trim().toLowerCase().replace(/\s+/gu, '-')).slice(0, 64)
+            addLocalItem(kind, { id: idVal, displayName: localName.trim(), version: '1.0.0', origin: 'user' })
+            setLocalName('')
+            setLocalId('')
+            setLocalFormOpen(false)
+            setAddNote(`已添加本机${kind}「${localName.trim()}」。`)
+          }}>保存到本机</button>
+        <button type="button" className="text-button" onClick={() => setLocalFormOpen(false)}>取消</button>
+      </div>
+    </section>}
+    {kind === '技能' ? <PresetSkillGroups query={query} onOpen={(skill) => setDetail({ kind: 'skill', skill })} {...(onUseSkill === undefined ? {} : { onUseSkill })} /> : null}
     {kind === '连接器'
       ? <>
         <BuiltinConnectorGrid query={query} onOpen={(id) => setDetail({ kind: 'builtin-connector', id })} />
