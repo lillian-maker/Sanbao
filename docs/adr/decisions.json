@@ -19085,6 +19085,41 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0494",
+      "title": "ADR-0494 · 审计 must 三项修复",
+      "status": "accepted（2026-11-18，用户指令「修 must 三项」）",
+      "date": "2026-11-18",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "playbook-store 读取 fail closed：整文件或任一记录解析失败即判 corrupt，list 返回 unavailable（playbook-store-corrupt），save/run 返回 refused，损坏文件保持原样不被重写。",
+          "constraints": [
+            "损坏文件不得被原子写覆盖或裁剪",
+            "不得把 corrupt 呈现为空列表",
+            "未接线 store 仍返回 playbook-store-unavailable"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "playbook.run 无条件经过 session-core 前置授权（端口缺省为空对象）；无活跃事项时由 context 步具名拒绝；playbook.save 保持设备本地写入，不要求活跃事项。",
+          "constraints": [
+            "运行派发前必须有 allowed 判定",
+            "不得因缺少活跃事项而跳过授权",
+            "保存不等于授予执行权"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "打包溯源以生产端 stamp 为准：validate-inputs runtime 强制要求 input-build-stamp.json；produce-inputs 在验证前写 stamp；assemble 在复制前要求 stamp.headCommit 等于当前 HEAD。",
+          "constraints": [
+            "stamp 缺失必须判失败，不得可选",
+            "HEAD 与生产提交不一致时必须拒绝装配",
+            "装配不得用装配时刻的 HEAD 冒充产出提交"
+          ]
+        }
+      ]
     }
   ]
 }

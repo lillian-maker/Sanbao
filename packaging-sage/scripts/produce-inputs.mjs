@@ -450,6 +450,14 @@ async function produce() {
       process.stdout.write(`[sage-packaging] removed ${String(runtimeMetadata)} macOS .DS_Store metadata files (iCloud/Finder artifact)\n`)
     }
 
+    // Written before validation on purpose: the consumer-side check must not be skippable by
+    // copying a runtime tree without its sidecar. The stamp names the commit these bytes came from.
+    writeJsonAtomic(join(candidateRoot, 'input-build-stamp.json'), {
+      schemaVersion: 'sage.input-build-stamp.v1',
+      headCommit: execFileSync('git', ['-C', repoRoot, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(),
+      desktopBundleSha256: sha256File(join(appRuntime, 'lib', 'main', 'desktop-bundle.js')),
+      producedAt: new Date().toISOString(),
+    })
     run(process.execPath, [join(packagingRoot, 'scripts', 'validate-inputs.mjs'), 'runtime', appRuntime])
     run(process.execPath, [join(packagingRoot, 'scripts', 'validate-mach-o.mjs'), appRuntime, 'app-runtime'])
     run(process.execPath, [
@@ -688,13 +696,6 @@ async function produce() {
       '--forbid', work,
     ], { timeout: PROFILE_TREE_PHASE_TIMEOUT_MS })
     assertNotInterrupted()
-    const headCommit = execFileSync('git', ['-C', repoRoot, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim()
-    writeJsonAtomic(join(candidateRoot, 'input-build-stamp.json'), {
-      schemaVersion: 'sage.input-build-stamp.v1',
-      headCommit,
-      desktopBundleSha256: sha256File(join(appRuntime, 'lib', 'main', 'desktop-bundle.js')),
-      producedAt: new Date().toISOString(),
-    })
     replaceOutputBestEffort({
       work,
       candidateRoot,

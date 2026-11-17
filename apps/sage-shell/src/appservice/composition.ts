@@ -1652,14 +1652,15 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
     async runPlaybook(request): Promise<Response> {
       const run = options.playbookRun
       if (run === undefined) return serviceJson({ state: 'refused', code: 'playbook-store-unavailable' }, 200)
-      if (options.protectedEffectPorts?.resolveIdentityPolicy !== undefined && options.activeMatterContext?.()?.state === 'active') {
-        const precheck = await admitSessionCorePrecheck({
-          intent: { family: 'session-core', requestId: randomUUID(), operation: 'playbook.run', candidate: { kind: 'active-session' }, payload: request === null ? {} : { ...(request as Record<string, unknown>) } },
-          correlation: options.protectedEffectCorrelation?.() ?? randomUUID(),
-          ports: options.protectedEffectPorts,
-        })
-        if (precheck.state !== 'allowed') return serviceJson({ state: 'refused', code: protectedEffectFailureCode(precheck) } satisfies PlaybookOutcome, 200)
-      }
+      // A run dispatches agent turns, so it is a protected effect and admits every time. The old
+      // guard skipped admission whenever no matter was active, which is exactly the state in which
+      // `executeStep` falls back to the first workspace of the fold.
+      const precheck = await admitSessionCorePrecheck({
+        intent: { family: 'session-core', requestId: randomUUID(), operation: 'playbook.run', candidate: { kind: 'active-session' }, payload: request === null ? {} : { ...(request as Record<string, unknown>) } },
+        correlation: options.protectedEffectCorrelation?.() ?? randomUUID(),
+        ports: options.protectedEffectPorts ?? {},
+      })
+      if (precheck.state !== 'allowed') return serviceJson({ state: 'refused', code: protectedEffectFailureCode(precheck) } satisfies PlaybookOutcome, 200)
       return serviceJson(await run(request), 200)
     },
     async modelRoutes(request): Promise<Response> {

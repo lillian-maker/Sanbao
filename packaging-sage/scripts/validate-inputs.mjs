@@ -74,14 +74,15 @@ function validateRuntime(input) {
 
   const desktopBundleFile = join(root, 'lib/main/desktop-bundle.js')
   const desktopBundle = readFileSync(desktopBundleFile, 'utf8')
+  // Mandatory, not optional: a runtime without its stamp cannot say which commit produced it, and
+  // an assembler that only stamps the moment of assembly names a commit that never built the app.
   const stampFile = join(dirname(root), 'input-build-stamp.json')
-  if (existsSync(stampFile)) {
-    const stamp = readJson(stampFile, 'input build stamp')
-    if (stamp.schemaVersion !== 'sage.input-build-stamp.v1'
-      || typeof stamp.headCommit !== 'string' || !/^[a-f0-9]{40}$/u.test(stamp.headCommit)
-      || stamp.desktopBundleSha256 !== sha256File(desktopBundleFile)) {
-      throw new Error('input build stamp does not match app-runtime desktop-bundle.js')
-    }
+  if (!existsSync(stampFile)) throw new Error('input-build-stamp.json is missing beside the app runtime')
+  const stamp = readJson(stampFile, 'input build stamp')
+  if (stamp.schemaVersion !== 'sage.input-build-stamp.v1'
+    || typeof stamp.headCommit !== 'string' || !/^[a-f0-9]{40}$/u.test(stamp.headCommit)
+    || stamp.desktopBundleSha256 !== sha256File(desktopBundleFile)) {
+    throw new Error('input build stamp does not match app-runtime desktop-bundle.js')
   }
   if (!desktopBundle.includes('SAGE_DESKTOP_BUNDLE')
     || /SAGE_DESKTOP_BUNDLE\s*=\s*(?:''|"")/u.test(desktopBundle)) {

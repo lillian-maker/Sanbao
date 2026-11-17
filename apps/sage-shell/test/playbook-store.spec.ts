@@ -6,7 +6,7 @@
  *    - a run that claims more than "this was started" (there is no execution runtime),
  *    - an unknown ref being treated as a runnable Playbook.
  */
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -94,6 +94,40 @@ describe('the Playbook store (ADR-0441 / B6)', () => {
     expect(h.store.run({ playbookRef: 'playbook-does-not-exist' })).toMatchObject({ code: 'playbook-not-found' })
     expect(h.store.run({})).toMatchObject({ code: 'invalid-playbook-run' })
     expect(h.store.runs()).toHaveLength(0)
+  })
+
+  it('reads a damaged file as unavailable and refuses to overwrite it', () => {
+    const root = mkdtempSync(join(tmpdir(), 'sage-playbook-'))
+    roots.push(root)
+    const filePath = join(root, 'playbooks.json')
+    const runsFilePath = join(root, 'runs.json')
+    const damaged = '{"schemaVersion":"x","entries":[{"playbookRef":"pb-1"'
+    writeFileSync(filePath, damaged, 'utf8')
+    const store = createPlaybookStore({ filePath, runsFilePath, now: () => '2026-11-18T00:00:00.000Z', nextId: () => 'playbook-1' })
+
+    const listed = store.list()
+    expect(listed.state).toBe('unavailable')
+    expect(listed.reason).toBe('playbook-store-corrupt')
+    expect(store.save({ name: '上架检查', steps: [{ instruction: '核对库存' }] }))
+      .toEqual({ state: 'refused', code: 'playbook-store-corrupt' })
+    expect(store.run({ playbookRef: 'pb-1' })).toEqual({ state: 'refused', code: 'playbook-store-corrupt' })
+    // The damaged bytes are still there: nothing was rewritten or trimmed.
+    expect(readFileSync(filePath, 'utf8')).toBe(damaged)
+  })
+
+  it('treats one unparseable record as corrupt, not as a shorter list to write back', () => {
+    const root = mkdtempSync(join(tmpdir(), 'sage-playbook-'))
+    roots.push(root)
+    const filePath = join(root, 'playbooks.json')
+    const runsFilePath = join(root, 'runs.json')
+    writeFileSync(filePath, JSON.stringify([
+      { playbookRef: 'pb-1', name: '好的', savedFrom: 'delivery', createdAt: 't', steps: [{ instruction: '核对库存', expertRef: null }] },
+      { playbookRef: 'pb-2', name: '坏的', savedFrom: 'imported', createdAt: 't', steps: [{ instruction: '生成文案' }] },
+    ]), 'utf8')
+    const store = createPlaybookStore({ filePath, runsFilePath, now: () => '2026-11-18T00:00:00.000Z', nextId: () => 'playbook-1' })
+    expect(store.list()).toMatchObject({ state: 'unavailable', reason: 'playbook-store-corrupt' })
+    expect(store.save({ name: '新的', steps: [{ instruction: '巡检' }] }))
+      .toEqual({ state: 'refused', code: 'playbook-store-corrupt' })
   })
 
   it('reads as unavailable when no store path is wired, rather than as an empty list', () => {

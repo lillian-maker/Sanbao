@@ -574,6 +574,7 @@
 | ADR-0491 | 产品壳与桌面端 UI/UX 改良：macOS hiddenInset 标题栏与渲染层拖拽区（D1）、登录与引导共用两栏首启框架（D2）、原因码退出可见文案改走 explainRefusal / data-reason / StatePanel（D3）、侧栏按「搜索 / 工作 / 资源」分组定序并取代 ADR-0438 D8（D4）、页面先给对象与动作而技术细节折叠后置（D5）、样式注释不随包发出（D6）、字号七级与圆角四级（D7）。 |
 | ADR-0492 | DMG 安装窗口版式：`.DS_Store` 由卷名与版式常量纯函数生成、不做可写挂载（D1），不写 pBBk 且别名精确含卷名（D2，macOS 26.5.2 实测），卷根四项并逐字节精确校验（D3），inventory/receipt 升 v2 且验收端保留 v1 形状（D4），背景图只写已验证的安装说明（D5）。 |
 | ADR-0493 | B6 立项：多专家编排运行时与协作图谱读模型（D1 范围、D2 main 权威边界、D3 P1–P4 阶段门、D4 执行边与声明边语义分离、D5 明确不做）；画布 UI 与 `@xyflow/react` 准入仍按既有触发条件重评。 | [Note](../notes/proposed/architecture/2026-11-17-b6-orchestration-runtime-charter.md) |
+| ADR-0494 | 审计 must 三项（2026-11-18）：Playbook 读取 fail closed 且损坏文件不被重写（D1）、`playbook.run` 无条件过 session-core 授权而 `save` 保持设备本地（D2）、打包溯源以生产端 stamp 为准且 HEAD 不一致即拒绝装配（D3）。 | [Note](../notes/implemented/architecture/2026-11-18-audit-must-fixes.md) |
 - 日期：YYYY-MM-DD
 - 决策者：<人/角色>
 - 决策记录：[Note](../notes/{lifecycle}/{class}/YYYY-MM-DD-topic.md)

@@ -89,6 +89,16 @@ mkdir -p "$(dirname "$output")"
 [[ -d "$profile_template" ]] || die "profile template is missing: $profile_template"
 [[ -d "$electron_app" ]] || die "Electron.app is missing: $electron_app"
 
+# The stamp names the commit the runtime bytes came from. Taking HEAD at assembly time instead
+# would name a commit that never built this app, and every downstream check (accept-dmg's default,
+# promote-evidence's ancestry test) would then agree with the wrong answer.
+stamp_file="$(dirname "$app_runtime")/input-build-stamp.json"
+[[ -f "$stamp_file" ]] || die "input-build-stamp.json is missing beside $app_runtime; re-run produce-inputs"
+head_commit="$(git -C "$REPO_ROOT" rev-parse HEAD)"
+stamp_head="$(node -p 'JSON.parse(require("node:fs").readFileSync(process.argv[1], "utf8")).headCommit' "$stamp_file")"
+[[ "$stamp_head" == "$head_commit" ]] \
+  || die "app runtime was produced at $stamp_head but HEAD is $head_commit; re-run produce-inputs"
+
 app_runtime="$(canonical_existing_path "$app_runtime")"
 profile_template="$(canonical_existing_path "$profile_template")"
 electron_app="$(canonical_existing_path "$electron_app")"
@@ -250,7 +260,7 @@ ditto "$PACKAGING_SAGE_ROOT/../apps/sage-shell/config/trial-organization-policy.
 node "$PACKAGING_SAGE_ROOT/scripts/validate-inputs.mjs" profile "$resources/sage-profile-template"
 node "$PACKAGING_SAGE_ROOT/scripts/validate-mach-o.mjs" "$resources/sage-profile-template" embedded-profile-template
 
-source_commit="$(git -C "$REPO_ROOT" rev-parse HEAD)"
+source_commit="$head_commit"
 node "$PACKAGING_SAGE_ROOT/scripts/write-build-metadata.mjs" \
   "$resources/sage-build.json" "$app_runtime" "$profile_template" "$electron_app" "$source_commit"
 

@@ -97,21 +97,31 @@ function parseStored(value: unknown): PlaybookRecord | undefined {
   return { playbookRef, name, steps, savedFrom, createdAt }
 }
 
-function loadArray<T>(filePath: string | undefined, parse: (value: unknown) => T | undefined): T[] {
-  if (filePath === undefined || !existsSync(filePath)) return []
+type Loaded<T> =
+  | { readonly state: 'ok'; readonly items: T[] }
+  | { readonly state: 'corrupt' }
+
+/**
+ * A file that exists but cannot be read in full is `corrupt`, never an empty list.
+ *
+ * Every save rewrites the whole file from the in-memory array, so reading a damaged file as empty
+ * would delete every Playbook it still held, with no backup and no recovery entry point. A single
+ * unparseable record counts too: writing back the trimmed array would drop it as well.
+ */
+function loadArray<T>(filePath: string | undefined, parse: (value: unknown) => T | undefined): Loaded<T> {
+  if (filePath === undefined || !existsSync(filePath)) return { state: 'ok', items: [] }
   try {
     const parsed: unknown = JSON.parse(readFileSync(filePath).toString('utf8'))
-    if (!Array.isArray(parsed)) return []
+    if (!Array.isArray(parsed)) return { state: 'corrupt' }
     const out: T[] = []
     for (const entry of parsed) {
       const item = parse(entry)
-      if (item !== undefined) out.push(item)
+      if (item === undefined) return { state: 'corrupt' }
+      out.push(item)
     }
-    return out
+    return { state: 'ok', items: out }
   } catch {
-    // A corrupt file reads as empty, and every write goes through the atomic path, so this cannot
-    // half-adopt a broken record. It is reported upstream as an empty list, not as "you have none".
-    return []
+    return { state: 'corrupt' }
   }
 }
 
@@ -157,8 +167,10 @@ function parseRunSteps(value: unknown): readonly PlaybookRunStepRecord[] | undef
 }
 
 export function createPlaybookStore(deps: PlaybookStoreDeps): PlaybookStore {
-  const books = loadArray(deps.filePath, parseStored)
-  const runs = loadArray<PlaybookRunRecord>(deps.runsFilePath, (value) => {
+  const loadedBooks = loadArray(deps.filePath, parseStored)
+  const booksCorrupt = loadedBooks.state === 'corrupt'
+  const books: PlaybookRecord[] = loadedBooks.state === 'ok' ? loadedBooks.items : []
+  const loadedRuns = loadArray<PlaybookRunRecord>(deps.runsFilePath, (value) => {
     if (!isRecord(value)) return undefined
     const { runRef, playbookRef, playbookName, stepCount, startedAt } = value
     if (typeof runRef !== 'string' || runRef === '') return undefined
@@ -183,6 +195,7 @@ export function createPlaybookStore(deps: PlaybookStoreDeps): PlaybookStore {
       : [])
     return { runRef, playbookRef, playbookName, stepCount, startedAt, steps }
   })
+  const runs = loadedRuns.state === 'ok' ? loadedRuns.items : []
 
   const persistBooks = (): boolean => {
     if (deps.filePath === undefined) return false
@@ -197,12 +210,17 @@ export function createPlaybookStore(deps: PlaybookStoreDeps): PlaybookStore {
 
   return {
     list: () => ({
-      state: deps.filePath === undefined ? 'unavailable' as const : 'read' as const,
-      playbooks: books.map((book) => ({ ...book, steps: book.steps.map((step) => ({ ...step })) })),
-      reason: deps.filePath === undefined ? 'playbook-store-unavailable' : null,
+      state: deps.filePath === undefined || booksCorrupt ? 'unavailable' as const : 'read' as const,
+      playbooks: booksCorrupt ? [] : books.map((book) => ({ ...book, steps: book.steps.map((step) => ({ ...step })) })),
+      reason: deps.filePath === undefined
+        ? 'playbook-store-unavailable'
+        : booksCorrupt ? 'playbook-store-corrupt' : null,
     }),
     runs: () => runs.map((run) => ({ ...run })),
     save: (request) => {
+      // Writing would replace the damaged file with only the new record: the user's Playbooks die
+      // silently. Refuse until the operator repairs the file, and say which state we are in.
+      if (booksCorrupt) return { state: 'refused', code: 'playbook-store-corrupt' }
       if (!isRecord(request)) return { state: 'refused', code: 'invalid-playbook' }
       const name = typeof request.name === 'string' ? request.name.trim() : ''
       if (name === '' || name.length > MAX_NAME) return { state: 'refused', code: 'invalid-playbook-name' }
@@ -226,6 +244,7 @@ export function createPlaybookStore(deps: PlaybookStoreDeps): PlaybookStore {
       return { state: 'saved', playbook: { ...playbook, steps: playbook.steps.map((step) => ({ ...step })) } }
     },
     run: (request) => {
+      if (booksCorrupt) return { state: 'refused', code: 'playbook-store-corrupt' }
       if (!isRecord(request)) return { state: 'refused', code: 'invalid-playbook-run' }
       // An empty or non-string ref is a malformed request, not a missing Playbook: answering
       // `not-found` for `{}` would tell the caller its shape was acceptable when it was not.
