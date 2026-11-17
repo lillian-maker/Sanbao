@@ -4,7 +4,7 @@
 import { chmodSync, cpSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { HOST_CONFIG_FILE, HOST_LIB_FILES, repoRootOf } from '../../src/profile/layout.js'
+import { EXPERT_PRESETS_FILE, HOST_CONFIG_FILE, HOST_LIB_FILES, repoRootOf } from '../../src/profile/layout.js'
 import { materializeProfile } from '../../src/profile/materialize.js'
 import {
   BUNDLED_PROFILE_TEMPLATE_MANIFEST,
@@ -37,6 +37,7 @@ export function stubShellRoot(comment = ''): string {
   }
   mkdirSync(join(root, dirname(HOST_CONFIG_FILE)), { recursive: true })
   cpSync(join(realShellRoot, HOST_CONFIG_FILE), join(root, HOST_CONFIG_FILE))
+  cpSync(join(realShellRoot, EXPERT_PRESETS_FILE), join(root, EXPERT_PRESETS_FILE))
   return root
 }
 

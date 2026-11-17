@@ -119,6 +119,8 @@ function readDshVersion(profileDir: string): string {
 export async function runShellHost(input: {
   profileDir: string
   overlayPatchPath: string
+  /** A09: generated agent-preset rows; absent on a generation materialized before it existed. */
+  expertPresetsPatchPath?: string
   /** Instance-local patch file merged after the overlay (ADR-0162); absent on fresh instances. */
   localPatchPath?: string
   /** ADR-0339: config-editor-owned settings document; lives at the Sage root, outside the generation. */
@@ -137,6 +139,7 @@ export async function runShellHost(input: {
   const composition = composeShellPatches({
     profileDir,
     overlayPatchPath: input.overlayPatchPath,
+    ...(input.expertPresetsPatchPath === undefined ? {} : { expertPresetsPatchPath: input.expertPresetsPatchPath }),
     ...(input.localPatchPath === undefined ? {} : { localPatchPath: input.localPatchPath }),
     settingsPatchPath: input.settingsPatchPath,
     home: input.home,
@@ -328,6 +331,7 @@ export async function startHostProcess(argv: readonly string[]): Promise<void> {
   const profileDir = activeProfile.profileDir
   // The materializer places this bundle at <profile>/sage-host/host/index.js beside the overlay.
   const overlayPatchPath = fileURLToPath(new URL('../shell.cordis.patch.yml', import.meta.url))
+  const expertPresetsPatchPath = fileURLToPath(new URL('../sage-expert-presets.patch.yml', import.meta.url))
   const localPatchPath = join(paths.root, LOCAL_PATCH_FILE)
   const requestPipe = createReadStream('', { fd: SHELL_REQUEST_PIPE_FD, autoClose: false })
   const responsePipe = createWriteStream('', { fd: SHELL_RESPONSE_PIPE_FD, autoClose: false })
@@ -353,6 +357,7 @@ export async function startHostProcess(argv: readonly string[]): Promise<void> {
   const controller = await runShellHost({
     profileDir,
     overlayPatchPath,
+    expertPresetsPatchPath,
     localPatchPath,
     settingsPatchPath: join(paths.root, SETTINGS_PATCH_FILE),
     home: paths.harnessHome,

@@ -30,6 +30,9 @@ export const HOST_LIB_FILES = [
 /** Overlay source relative to the shell package root. */
 export const HOST_CONFIG_FILE = 'config/shell.cordis.patch.yml'
 
+/** A09: generated agent-preset rows, relative to the shell package root. */
+export const EXPERT_PRESETS_FILE = 'config/sage-expert-presets.patch.yml'
+
 /** Subdirectory of the profile carrying the shell-owned product packages. */
 export const COMPOSED_DIR_NAME = '.composed'
 
@@ -239,6 +242,11 @@ export function overlayPath(profileDir: string): string {
   return join(profileDir, HOST_DIR_NAME, 'shell.cordis.patch.yml')
 }
 
+/** A09: absolute generated expert-preset file inside one materialized profile. */
+export function expertPresetsPath(profileDir: string): string {
+  return join(profileDir, HOST_DIR_NAME, 'sage-expert-presets.patch.yml')
+}
+
 /**
  * Plan every copy the materializer performs.
  * @param input - seed directory, shell package root, target profile directory, and
@@ -256,6 +264,7 @@ export function planMaterialize(input: { seedDir: string; shellRoot: string; pro
         kind: 'host-runtime' as const,
       })),
       { from: join(input.shellRoot, HOST_CONFIG_FILE), to: overlayPath(input.profileDir), kind: 'host-runtime' as const },
+      { from: join(input.shellRoot, EXPERT_PRESETS_FILE), to: expertPresetsPath(input.profileDir), kind: 'host-runtime' as const },
       ...COMPOSED_PACKAGES.flatMap(pkg => {
         const from = join(repoRoot, pkg.dir)
         const to = composedPackageDir(input.profileDir, pkg.name)

@@ -175,7 +175,7 @@ A11 ─> A12
 ### A09 专家运行时身份与技能运行期（P1，tools/collaboration）
 
 - 依赖：无（roster 已存在）
-- 实现记录（第一部分：发送前用 live roster 校验 expertRef，未知/broken 具名拒绝；物化 `agt-*` preset 与可运行标记未做）：[A09 Note](../notes/implemented/architecture/2026-11-18-a09-expert-preset-validation.md)（ADR-0493 D19）
+- 实现记录：[第一部分 发送前校验](../notes/implemented/architecture/2026-11-18-a09-expert-preset-validation.md)（D19）、[第二部分 53 位专家物化为 agent preset](../notes/implemented/architecture/2026-11-18-a09-expert-preset-materialization.md)（D20，隔离根 smoke PASS 读到 57 个 preset）；工具面统一沿用 standard，「可运行/仅目录」UI 标记未做。
 - 现状：注册表 `designStatus: 'design_only'`；`agt-*` preset 只在 `assets/experts/pilot/read-only-overlay.json`；seed 依赖 0 处 `agt-`；`session-channel.ts:378` 用文本正则推断 preset。
 - 方案：① 把 `agt-*` preset 物化进 profile generation（sealed manifest，不动 pin）；② 发送前用 runtimeEffective roster 校验 expertRef，未知/broken 具名拒绝；③ 技能绑定 preset 与 tool allowlist，设计态与运行态分字段；④ UI 区分「目录专家」与「可运行专家」。
 - 验收：选择一位 AGT 专家发起会话，host roster 显示该 preset；未知专家返回具名错误。

@@ -35,6 +35,8 @@ export interface ShellPatches {
 export interface ShellCompositionInput {
   readonly profileDir: string
   readonly overlayPatchPath: string
+  /** A09: generated agent-preset rows for the authorized experts; absent keeps the old surface. */
+  readonly expertPresetsPatchPath?: string
   /** Instance-local patch file merged after the overlay (ADR-0162); absent on fresh instances. */
   readonly localPatchPath?: string
   /** The config-editor-owned settings document; MUST live outside the receipt-sealed generation. */
@@ -77,6 +79,11 @@ export function createShellProfileContext(input: ShellCompositionInput): {
   // overlays is a FLAT row list in the base's ProfileContext (`...context.overlays` spreads
   // ROWS, not layers): concatenate each layer's rows in merge order.
   const overlays: PatchOptions[] = [...loadOverlayPatches(SHELL_LABEL, input.overlayPatchPath)]
+  // A09: the generated expert-preset rows sit between the shell overlay and the instance-local
+  // layer, so a user's own local patch can still override a preset row by id.
+  if (input.expertPresetsPatchPath !== undefined && existsSync(input.expertPresetsPatchPath)) {
+    overlays.push(...loadOverlayPatches(SHELL_LABEL, input.expertPresetsPatchPath))
+  }
   if (input.localPatchPath !== undefined && existsSync(input.localPatchPath)) {
     overlays.push(...loadOverlayPatches(SHELL_LABEL, input.localPatchPath))
   }

@@ -18969,7 +18969,7 @@
     {
       "id": "ADR-0493",
       "title": "ADR-0493 · B6 立项：多专家编排运行时与协作图谱读模型",
-      "status": "accepted（2026-11-17，用户批准 B6 立项；P1–P4、N3/N4、A01 完成判定、A02 运行遥测、A03 评测基座、A04 反馈策略、A05 记忆召回、A06 知识摄入与 A08 自动化执行已落地）",
+      "status": "accepted（2026-11-17，用户批准 B6 立项；P1–P4、N3/N4、A01 完成判定、A02 运行遥测、A03 评测基座、A04 反馈策略、A05 记忆召回、A06 知识摄入、A08 自动化执行与 A09 专家 preset 物化已落地）",
       "date": "2026-11-17",
       "decisions": [
         {
@@ -19111,6 +19111,16 @@
             "不得在渲染层做 roster 校验",
             "roster 不可用不得被当成预设不存在",
             "物化完成前不得声称 AGT 专家可运行"
+          ]
+        },
+        {
+          "id": "D20",
+          "text": "A09 第二部分：新增 assets/experts/runtime-authorization.json 作为 Sage 自己的运行授权事实（2026-11-18 用户授权全部 53 位）；scripts/experts/build-expert-presets.mjs 从注册表人格 + 上游 standard 插件清单生成 apps/sage-shell/config/sage-expert-presets.patch.yml（53 条 @deepseek-ai/dsh-agent-preset insert 行，order 101 起）；planMaterialize 复制到 sage-host/，launcher 在 shell overlay 与实例本地层之间加载；门禁 expert-registry-bundles 对生成物做 --check。",
+          "constraints": [
+            "不得改写 expert-registry.json 的 designStatus 或 productionAuthorized",
+            "插件清单必须逐字来自上游 standard preset，只替换 persona 前缀",
+            "生成物与生成器不一致时门禁必须判红",
+            "生成文件缺失时旧 generation 仍须能启动"
           ]
         }
       ]

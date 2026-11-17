@@ -120,6 +120,25 @@ function orphanLines(root: string): string[] {
   return listing.split('\n').filter((line) => root !== '' && line.includes(root))
 }
 
+/**
+ * Bounded wait for the host to finish exiting (A09).
+ *
+ * The old check sampled once after a fixed 300 ms, which silently encoded "the host boots in under
+ * 300 ms". Measured 2026-11-18: with the 53 generated expert presets the host needs ~1.8 s longer
+ * to boot and exit, so a healthy product read as an orphan. A bounded wait keeps the assertion's
+ * meaning — nothing tied to this root may survive — and stops coupling it to boot cost. A process
+ * that truly leaks still fails, because the deadline is finite.
+ */
+async function expectNoOrphans(root: string, timeoutMs = 15_000): Promise<void> {
+  const deadline = Date.now() + timeoutMs
+  let lines = orphanLines(root)
+  while (lines.length > 0 && Date.now() < deadline) {
+    await new Promise((resolve) => setTimeout(resolve, 100))
+    lines = orphanLines(root)
+  }
+  expect(lines, 'orphan processes tied to the sweep root').toEqual([])
+}
+
 describe('P0 all-pages sweep', () => {
   it('walks every sidebar page in a fresh root and reports a determinate outcome', async () => {
     buildProductionLibrary()
@@ -193,8 +212,7 @@ describe('P0 all-pages sweep', () => {
       expect(emptyPages, `${diagnostics}\nemptyPages=${JSON.stringify(emptyPages)}`).toEqual([])
       expect(code, `${diagnostics}\nbadPages=${JSON.stringify(result.badPages ?? [])}`).toBe(0)
 
-      await new Promise((resolve) => setTimeout(resolve, 300))
-      expect(orphanLines(root), 'orphan processes tied to the sweep root').toEqual([])
+      await expectNoOrphans(root)
     } finally {
       await rm(root, { recursive: true, force: true })
       await rm(out, { recursive: true, force: true })

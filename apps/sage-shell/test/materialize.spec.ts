@@ -17,6 +17,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   COMPOSED_DIR_NAME,
   COMPOSED_PACKAGES,
+  EXPERT_PRESETS_FILE,
   HOST_CONFIG_FILE,
   HOST_DIR_NAME,
   HOST_LIB_FILES,
@@ -52,6 +53,8 @@ function stubShellRoot(): string {
   }
   mkdirSync(join(root, dirname(HOST_CONFIG_FILE)), { recursive: true })
   cpSync(join(realShellRoot, HOST_CONFIG_FILE), join(root, HOST_CONFIG_FILE))
+  // A09: the generated expert-preset layer is a required materialize input.
+  cpSync(join(realShellRoot, EXPERT_PRESETS_FILE), join(root, EXPERT_PRESETS_FILE))
   // The real repo root is not the stub root; mirror each composed package so
   // the plan stays hermetic while still exercising the artifact contract.
   for (const pkg of COMPOSED_PACKAGES) {

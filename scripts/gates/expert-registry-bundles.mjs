@@ -2,10 +2,12 @@
 // Sage gate checking expert-registry.json, expert-skill-bundles.ts, 23/23 pilot skills,
 // C-01..C-04 pilot runtime configs, G11 NOTICE-paper-to-skills.md, 0.2.x emitter & readonly gate.
 import { existsSync, readFileSync } from 'node:fs'
+import { spawnSync } from 'node:child_process'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { validateExpertRegistry } from '../experts/build-expert-registry.mjs'
+import { nodeCommand } from '../lib/real-node.mjs'
 import { checkSkillBundles } from '../experts/build-skill-bundles.mjs'
 import { assertExpertProjectionCurrent } from '../experts/renderer-assets.mjs'
 import {
@@ -209,6 +211,18 @@ export function checkExpertRegistryAndBundles(options = {}) {
       if (!noticeText.includes('著作权人') || !noticeText.includes('授权范围') || !noticeText.includes('arXiv')) {
         violations.push('G11: NOTICE-paper-to-skills.md must specify holder, scope, and arXiv/PDF third-party carve-outs')
       }
+    }
+  }
+
+  // A09: the generated agent-preset rows must equal what their generator produces. A hand edit
+  // that changes a persona or a plugin row would otherwise ship a runtime identity nobody reviewed.
+  if (options.checkExpertPresets !== false) {
+    // ADR-0040: never process.execPath — under pnpm it is the host Electron, and the child then
+    // exits 0 with no output, which reads exactly like "the check passed".
+    const { command, env } = nodeCommand()
+    const presetCheck = spawnSync(command, [join(repoRoot, 'scripts/experts/build-expert-presets.mjs'), '--check'], { encoding: 'utf8', env })
+    if (presetCheck.status !== 0) {
+      violations.push(`A09 expert presets: ${(presetCheck.stderr ?? '').trim() || 'generator check failed'}`)
     }
   }
 
