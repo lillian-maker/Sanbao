@@ -1286,6 +1286,7 @@ export function createSageAppServiceProviders(options: SageAppServiceOptions): S
     ...(options.runtimeEffective === undefined ? {} : { runtimeEffective: options.runtimeEffective }),
     ...(options.modelConfig === undefined ? {} : { modelConfig: options.modelConfig }),
     ...(options.routeMetricsRead === undefined ? {} : { routeMetricsRead: options.routeMetricsRead }),
+    ...(options.routingRead === undefined ? {} : { routingRead: options.routingRead }),
     ...(options.adoptWorkspace === undefined ? {} : { adoptWorkspace: options.adoptWorkspace }),
     ...(options.workspaceList === undefined ? {} : { workspaceList: options.workspaceList }),
     ...(options.mutateWorkspace === undefined ? {} : { mutateWorkspace: options.mutateWorkspace }),

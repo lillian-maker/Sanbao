@@ -51,7 +51,9 @@ interface TestRecord {
 }
 
 export interface ModelConfigRequest {
-  readonly action: 'list' | 'save-route' | 'remove-route' | 'test-connection' | 'catalog' | 'set-default' | 'providers' | 'save-provider-models'
+  readonly action: 'list' | 'save-route' | 'remove-route' | 'test-connection' | 'catalog' | 'set-default' | 'providers' | 'save-provider-models' | 'routing-save'
+  /** A17 ①: the rule set a `routing-save` request installs. */
+  readonly rules?: readonly unknown[]
   readonly route?: string
   readonly profile?: unknown
   readonly expectedRevision?: number
@@ -185,6 +187,8 @@ export function createModelConfig(
   callBridge: BridgeCaller,
   identitySession: () => unknown | null,
   now: () => string = () => new Date().toISOString(),
+  /** A17 ①: the routing policy's own read/write, injected so this port never touches the fs. */
+  routing?: { readonly save: (rules: readonly unknown[]) => { readonly ok: true } | { readonly ok: false, readonly code: string } },
 ) {
   // One in-flight test per route; latest result per route only (a rerun supersedes its record).
   const inFlight = new Set<string>()
@@ -257,6 +261,14 @@ export function createModelConfig(
       return { state: 'removed', route: removed }
     }
 
+
+    if (request.action === 'routing-save') {
+      if (routing === undefined) return { state: 'refused', code: 'model-config-unavailable', retryable: false }
+      const rules = request.rules ?? []
+      const saved = routing.save(rules)
+      if (!saved.ok) return { state: 'refused', code: saved.code, retryable: false }
+      return { state: 'routing-saved', rules }
+    }
     if (request.action === 'catalog') {
       const answer = await callBridgeAnswer(callBridge, 'modelConfig/catalog', [])
       if (!answer.ok) return { state: 'refused', code: answer.code, retryable: true }

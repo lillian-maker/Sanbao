@@ -130,6 +130,8 @@ export interface SageAppServiceOptions {
    *  bridge). Absent keeps the model view unread instead of showing an empty configuration. */
   /** A17: per-route telemetry aggregate merged into the model-config status. */
   readonly routeMetricsRead?: () => import('../appservice/contracts.js').RouteMetricsView | null
+  /** A17 ①: the per-preset routing rules. */
+  readonly routingRead?: () => { readonly state: 'read', readonly rules: readonly unknown[] } | { readonly state: 'unavailable' }
   readonly modelConfig?: () => ModelConfigStatus | Promise<ModelConfigStatus>
   /** Ticket 010: main-owned adoption (pick + create over the bridge); absent reports it unwired. */
   readonly adoptWorkspace?: () => Promise<WorkspaceAdoptOutcome>

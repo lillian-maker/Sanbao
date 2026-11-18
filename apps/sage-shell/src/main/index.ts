@@ -74,7 +74,7 @@ import { createMessageFlags } from './message-flags.js'
 import { createToolResults } from './tool-results.js'
 import { createPendingInputs } from './pending-inputs.js'
 import { createPreferences } from './preferences.js'
-import { createPlaybookWiring } from './main-playbook-wiring.js'; import { readSubRuns } from './session-sub-runs.js'; import { readRoutingPolicy, resolveRouteChain } from './model-routing.js'
+import { createPlaybookWiring } from './main-playbook-wiring.js'; import { readSubRuns } from './session-sub-runs.js'; import { readRoutingPolicy, resolveRouteChain, writeRoutingPolicy } from './model-routing.js'
 import { createSettings } from './settings.js'
 import { readExtensionsUserLayer } from './extensions.js'
 import type { PreferenceValues } from './preferences.js'
@@ -180,6 +180,8 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
   const modelRoutesPort = createModelConfig(
     (endpoint, payload) => host.bridgeCall(endpoint, payload),
     () => vault.identitySession(),
+    () => new Date().toISOString(),
+    { save: (rules) => writeRoutingPolicy(paths.root, rules as never) },
   )
   const ready = await host.start()
   process.stdout.write(`sage shell: host ready, dsh ${ready.dshVersion}\n`)

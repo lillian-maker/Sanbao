@@ -182,6 +182,8 @@ export interface ServiceOptions {
   readonly modelConfig?: () => ModelConfigStatus | Promise<ModelConfigStatus>
   /** A17: per-route aggregate over the local telemetry ledger; absent keeps the status as-is. */
   readonly routeMetricsRead?: () => import('./contracts.js').RouteMetricsView | null
+  /** A17 ①: the per-preset routing rules read from the local policy file. */
+  readonly routingRead?: () => { readonly state: 'read', readonly rules: readonly unknown[] } | { readonly state: 'unavailable' }
   /** Ticket 010: main-owned adoption over the bridge; absent reports the workspace custodian as unwired. */
   readonly adoptWorkspace?: (mode?: 'unassigned') => Promise<WorkspaceAdoptOutcome>
   /** Ticket 012: main-owned read of the folded workspace list; absent reports it unread. */
@@ -1062,8 +1064,14 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
             ? { source: 'settings-describe' as const, state: 'unavailable' as const, reason: 'not-read' as const, writable: null, hasDocument: null, namespaces: [], connectivityTest: 'untested' as const }
             : await modelConfigRead
           const metrics = options.routeMetricsRead?.()
-          // A17: an unreadable ledger is `null` on the status, never an empty table.
-          return metrics === undefined ? status : { ...status, routeMetrics: metrics }
+          const routing = options.routingRead?.()
+          // A17: an unreadable ledger is `null` on the status, never an empty table; an unreadable
+          // policy is `unavailable`, never an empty rule list.
+          return {
+            ...status,
+            ...(metrics === undefined ? {} : { routeMetrics: metrics }),
+            ...(routing === undefined ? {} : { routing }),
+          }
         })(),
         options.workspaceList?.() ?? Promise.resolve({
           source: 'workspace-follow' as const, state: 'unavailable' as const, reason: 'not-read' as const,

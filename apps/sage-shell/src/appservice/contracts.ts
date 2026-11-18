@@ -131,6 +131,8 @@ export interface ModelConfigStatus {
   readonly connectivityTest: 'untested'
   /** A17: absent when the producer predates the field; null when the ledger is unreadable. */
   readonly routeMetrics?: RouteMetricsView | null
+  /** A17 ①: the per-preset routing rules, when the producer can read them. */
+  readonly routing?: { readonly state: 'read', readonly rules: readonly unknown[] } | { readonly state: 'unavailable' }
 }
 
 export interface ServiceStatus {
@@ -1518,6 +1520,7 @@ export type ModelConfigOutcome =
   | { readonly state: 'providers', readonly providers: readonly ModelProviderView[] }
   | { readonly state: 'provider-models-saved', readonly provider: string, readonly modelIds: readonly string[] }
   | { readonly state: 'default-set', readonly selection: ModelSelectionRead }
+  | { readonly state: 'routing-saved', readonly rules: readonly unknown[] }
   | { readonly state: 'refused', readonly code: string, readonly retryable: boolean }
 
 /** ADR-0340: the live model catalog (session-controller `modelCatalog`, redacted to what the
