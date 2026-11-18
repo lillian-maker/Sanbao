@@ -1,0 +1,23 @@
+{
+  "schemaVersion": "sage.agent-modules.v1",
+  "note": "A 系列 Agent 模块的权威记录。feishu 迭代记录表由 scripts/sync-feishu-iterations.mjs 按 id upsert 生成，不手改表。",
+  "modules": [
+    { "id": "A01", "name": "Playbook 步骤完成判定", "what": "步骤发送后跟随会话到回合结束，只有 ended=completed 且回复非空才记成功；accepted 只表示已投递。", "why": "编排里的「成功」可信，不再把投递当完成。", "scenario": "多专家编排运行结束后查看每步真实结果。", "status": "已完成", "version": "0.1.12", "commits": "c33879ce", "evidence": "ADR-0493 D12" },
+    { "id": "A02", "name": "会话运行指标与遥测出口", "what": "从 token-meter 投影读 token 与上下文构成，按回合追加到本机 telemetry/runs.jsonl。", "why": "预算与上下文两轴不再恒为 unknown。", "scenario": "侧栏查看本轮 tokens 与上下文构成。", "status": "已完成", "version": "0.1.12", "commits": "d4e40ea2", "evidence": "ADR-0493 D13" },
+    { "id": "A03", "name": "Agent 评测基座", "what": "20 个任务集 + 规则判定 + baseline 对比，支持 replay 与 OpenAI 兼容路由两种 runner。", "why": "提示词或技能改动前后可出分差。", "scenario": "改动后回归，判断是否退化。", "status": "已完成", "version": "0.1.12", "commits": "58024af0", "evidence": "ADR-0493 D14" },
+    { "id": "A04", "name": "反馈与遥测策略披露", "what": "反馈回执写明「仅保存在本机，遥测未启用」。", "why": "用户能判断反馈去了哪里。", "scenario": "提交问题反馈或评价回复后看回执。", "status": "已完成", "version": "0.1.12", "commits": "8c238f38", "evidence": "ADR-0493 D15" },
+    { "id": "A05", "name": "记忆检索与注入", "what": "本机 FTS5 索引记忆与用户作用域知识库，发送前按 query 取 top-k 注入并记来源。", "why": "存下的事实能影响下一次对话。", "scenario": "提问时自动带出相关记忆，可在设置关闭。", "status": "已完成", "version": "0.1.12", "commits": "feea97b4", "evidence": "ADR-0493 D16" },
+    { "id": "A06", "name": "知识摄入流水线", "what": "选文件 → 哈希 → 按段落分块 → 写入知识库并进入检索。", "why": "整份文档可导入，不必逐条手打。", "scenario": "把运营手册、退货流程等 md 文件导入知识库。", "status": "已完成", "version": "0.1.12", "commits": "82172513", "evidence": "ADR-0493 D17" },
+    { "id": "A07", "name": "上下文预算与压缩可见性", "what": "读取压缩事件与阈值，显示释放的 token、摘要模型与时间，提供 /compact 入口。", "why": "长会话压缩过程可见。", "scenario": "长对话接近上下文上限时。", "status": "未开始", "version": "", "commits": "", "evidence": "" },
+    { "id": "A08", "name": "自动化到期执行", "what": "到期先写 running 行再调用绑定 Playbook；同一规则不并发，退出后自动恢复。", "why": "定时规则真的会执行，不再永远 skipped。", "scenario": "每天定时巡检、定时生成报表。", "status": "已完成", "version": "0.1.12", "commits": "8cad0ec3", "evidence": "ADR-0493 D18" },
+    { "id": "A09", "name": "专家运行时身份", "what": "53 位专家物化为 agent preset；发送前用 live roster 校验，未知或损坏具名拒绝。", "why": "专家能以自身身份开会话，不再静默退回默认。", "scenario": "在专家网络里选一位专家发起会话。", "status": "已完成（UI 标记未做）", "version": "0.1.12", "commits": "77298095 / f72829fb", "evidence": "ADR-0493 D19、D20" },
+    { "id": "A10", "name": "子运行读模型", "what": "从父会话的工具结果发现子会话并读取其状态与末条输出；编排页可查看当前会话的子运行。", "why": "并行的子任务可被定位与核对。", "scenario": "多专家并行执行后查看每个子运行的结果。", "status": "已完成", "version": "0.1.12", "commits": "bdd447c6 / b6043336 / 82fb92bb", "evidence": "ADR-0493 D21、D22" },
+    { "id": "A11", "name": "工具目录读模型", "what": "汇总 builtin / preset / MCP 三类工具，标注来源与审批策略，只读。", "why": "用户能看到当前会话到底有哪些工具可用。", "scenario": "排查「为什么模型没调用某个工具」。", "status": "未开始", "version": "", "commits": "", "evidence": "" },
+    { "id": "A12", "name": "工具审计", "what": "从会话日志派生 tool/call、tool/result、approval 的只读投影。", "why": "被拒的调用能定位到审批回执与原因。", "scenario": "审查一次高危工具调用为何被拦。", "status": "未开始", "version": "", "commits": "", "evidence": "" },
+    { "id": "A13", "name": "Inbox 首个真实源", "what": "把已写好未接线的文件投递 provider 设为默认来源。", "why": "收件箱能收到真实消息。", "scenario": "放入一个投放文件后产生收件记录。", "status": "未开始", "version": "", "commits": "", "evidence": "" },
+    { "id": "A14", "name": "语音输入二选一", "what": "挂载 voice bundle 并提供麦克风，或移除设置中的无效承诺。", "why": "消除「设置里有但用不了」。", "scenario": "口述需求而不是打字。", "status": "未开始", "version": "", "commits": "", "evidence": "" },
+    { "id": "A15", "name": "Computer Use 准入设计", "what": "先出动作白名单、逐步批准、截图证据与审计的设计，再实现。", "why": "让跨应用操作可控可审。", "scenario": "需要 Sage 操作桌面应用时。", "status": "未开始", "version": "", "commits": "", "evidence": "" },
+    { "id": "A16", "name": "经验进化环", "what": "轨迹账本 → 失败聚类 → drafts 提案 → A03 回归 → 人工批准晋级。", "why": "失败会沉淀成改进，而不是反复发生。", "scenario": "同类失败出现多次后自动提改进建议。", "status": "未开始", "version": "", "commits": "", "evidence": "" },
+    { "id": "A17", "name": "按任务的模型路由与降级链", "what": "按专家预设匹配路由规则，主路由不可用时按顺序降级；用量指标按会话实际模型归因。", "why": "不同任务可用不同模型，主模型故障不整轮报废。", "scenario": "首席执行官会话走强模型、投放分析走便宜模型；主模型限流时自动切换。", "status": "后端已完成，配置界面未做", "version": "0.1.14", "commits": "78d0b99a / 2a04ecef / 1b557e0d / 095af135", "evidence": "ADR-0493 D23" }
+  ]
+}
