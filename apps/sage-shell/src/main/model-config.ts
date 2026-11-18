@@ -190,7 +190,7 @@ export function createModelConfig(
   const inFlight = new Set<string>()
   const results = new Map<string, TestRecord>()
 
-  return async (request: ModelConfigRequest): Promise<ModelConfigOutcome> => {
+  const port = async (request: ModelConfigRequest): Promise<ModelConfigOutcome> => {
     const admission = admitDeviceInstanceConfig({ operation: 'model-config', identitySession })
     if (admission.state === 'refused') {
       return { state: 'refused', code: admission.code, retryable: admission.retryable }
@@ -324,4 +324,16 @@ export function createModelConfig(
       inFlight.delete(route)
     }
   }
+  // A17: the default selection the catalog last reported. Null means "not observed yet" — never a
+  // guessed default, because a wrong route label would make every per-route metric a fiction.
+  let currentRoute: string | null = null
+  const wrapped = async (request: ModelConfigRequest): Promise<ModelConfigOutcome> => {
+    const outcome = await port(request)
+    if (outcome.state === 'catalog') {
+      const chosen = outcome.catalog.default
+      currentRoute = chosen === null ? null : `${chosen.provider}/${chosen.model}`
+    }
+    return outcome
+  }
+  return Object.assign(wrapped, { currentRoute: () => currentRoute })
 }

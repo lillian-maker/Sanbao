@@ -25,6 +25,8 @@ export interface RunTelemetryRecord {
   readonly at: string
   readonly matterRef: string
   readonly sessionId: string | null
+  /** A17: the default model route when this turn ended; null when it was not observable. */
+  readonly route: string | null
   readonly turnEndEdge: string
   readonly endKind: string | null
   readonly tokens: NonNullable<SessionChannelStatus['tokenUsage']> | null
@@ -46,11 +48,15 @@ function parseRecord(value: unknown): RunTelemetryRecord | undefined {
   if (typeof value.turnEndEdge !== 'string' || value.turnEndEdge === '') return undefined
   if (!(value.sessionId === null || typeof value.sessionId === 'string')) return undefined
   if (!(value.endKind === null || typeof value.endKind === 'string')) return undefined
+  // A17: records written before the route field existed resolve to null, never to a default.
+  const route = value.route === undefined ? null : value.route
+  if (!(route === null || typeof route === 'string')) return undefined
   return {
     schema: SCHEMA,
     at: value.at,
     matterRef: value.matterRef,
     sessionId: value.sessionId,
+    route,
     turnEndEdge: value.turnEndEdge,
     endKind: value.endKind,
     tokens: isRecord(value.tokens) || value.tokens === null ? value.tokens as RunTelemetryRecord['tokens'] : null,
@@ -58,7 +64,7 @@ function parseRecord(value: unknown): RunTelemetryRecord | undefined {
   }
 }
 
-export function createRunTelemetry(root: string, deps: { readonly now?: () => string } = {}): RunTelemetry {
+export function createRunTelemetry(root: string, deps: { readonly now?: () => string; readonly readRoute?: () => string | null } = {}): RunTelemetry {
   const now = deps.now ?? (() => new Date().toISOString())
   const filePath = join(root, 'telemetry', 'runs.jsonl')
   const latest = new Map<string, RunTelemetryRecord>()
@@ -110,6 +116,7 @@ export function createRunTelemetry(root: string, deps: { readonly now?: () => st
           at: now(),
           matterRef,
           sessionId: status.sessionId,
+          route: deps.readRoute?.() ?? null,
           turnEndEdge: status.lastTurnEndEdge,
           endKind: status.lastTurnEnd,
           tokens: status.tokenUsage ?? null,
