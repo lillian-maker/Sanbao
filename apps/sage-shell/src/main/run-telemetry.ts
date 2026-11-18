@@ -17,6 +17,8 @@ import { dirname, join } from 'node:path'
 import type { SessionChannelStatus } from '../appservice/contracts.js'
 import type { RunTelemetryFacts } from './run-monitor.js'
 
+import { aggregateRouteMetrics, type RouteMetricsReport } from './route-metrics.js'
+
 const SCHEMA = 'sage.run-telemetry.v1'
 const MAX_BYTES = 8 * 1024 * 1024
 
@@ -129,4 +131,33 @@ export function createRunTelemetry(root: string, deps: { readonly now?: () => st
       return { tokens: record.tokens, context: record.context, at: record.at }
     },
   }
+}
+
+/** A17: the ledger, aggregated per route. A malformed line is skipped — one bad row must not
+ *  zero the report — but a ledger that cannot be read at all answers `unavailable`, because
+ *  "unreadable" and "no runs yet" are different facts. */
+export type RouteMetricsRead =
+  | { readonly state: 'read'; readonly report: RouteMetricsReport }
+  | { readonly state: 'unavailable' }
+
+export function readRouteMetrics(root: string): RouteMetricsRead {
+  const filePath = join(root, 'telemetry', 'runs.jsonl')
+  if (!existsSync(filePath)) return { state: 'read', report: { routes: [], unattributedTurns: 0 } }
+  let text: string
+  try {
+    text = readFileSync(filePath, 'utf8')
+  } catch {
+    return { state: 'unavailable' }
+  }
+  const records: RunTelemetryRecord[] = []
+  for (const line of text.split('\n')) {
+    if (line.trim() === '') continue
+    try {
+      const parsed = parseRecord(JSON.parse(line))
+      if (parsed !== undefined) records.push(parsed)
+    } catch {
+      // A truncated tail (a crash mid-append) is not a reason to discard every other row.
+    }
+  }
+  return { state: 'read', report: aggregateRouteMetrics(records) }
 }

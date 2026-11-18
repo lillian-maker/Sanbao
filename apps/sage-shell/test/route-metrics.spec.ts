@@ -37,3 +37,39 @@ describe('route metrics aggregation (A17)', () => {
     expect(report.routes.map((bucket) => bucket.route)).toEqual(['a/two', 'b/one'])
   })
 })
+
+describe('reading the ledger (A17)', () => {
+  it('aggregates the file and counts pre-A17 rows as unattributed', async () => {
+    const { mkdtempSync, mkdirSync, writeFileSync, rmSync } = await import('node:fs')
+    const { tmpdir } = await import('node:os')
+    const { join } = await import('node:path')
+    const { readRouteMetrics } = await import('../src/main/run-telemetry.js')
+    const dir = mkdtempSync(join(tmpdir(), 'sage-route-read-'))
+    try {
+      mkdirSync(join(dir, 'telemetry'), { recursive: true })
+      const legacy = { schema: 'sage.run-telemetry.v1', at: '2026-11-01T00:00:00.000Z', matterRef: 'm', sessionId: 's',
+        turnEndEdge: 'c1:completed', endKind: 'completed', tokens: null, context: null }
+      writeFileSync(join(dir, 'telemetry', 'runs.jsonl'), [
+        JSON.stringify({ ...legacy, route: 'deepseek/deepseek-chat' }),
+        JSON.stringify(legacy),
+        '{"broken":',
+      ].join('\n') + '\n', 'utf8')
+      const read = readRouteMetrics(dir)
+      expect(read.state).toBe('read')
+      if (read.state !== 'read') return
+      expect(read.report.routes.map((bucket) => bucket.route)).toEqual(['deepseek/deepseek-chat'])
+      expect(read.report.unattributedTurns).toBe(1)
+    } finally { rmSync(dir, { recursive: true, force: true }) }
+  })
+
+  it('answers an honest empty report when the ledger does not exist yet', async () => {
+    const { mkdtempSync, rmSync } = await import('node:fs')
+    const { tmpdir } = await import('node:os')
+    const { join } = await import('node:path')
+    const { readRouteMetrics } = await import('../src/main/run-telemetry.js')
+    const dir = mkdtempSync(join(tmpdir(), 'sage-route-read-'))
+    try {
+      expect(readRouteMetrics(dir)).toEqual({ state: 'read', report: { routes: [], unattributedTurns: 0 } })
+    } finally { rmSync(dir, { recursive: true, force: true }) }
+  })
+})
