@@ -101,6 +101,26 @@ export interface ModelConfigNamespace {
   readonly secrets: { readonly set: number; readonly total: number }
 }
 
+/** A17: per-route aggregates over the run telemetry ledger (device-local, read-only). */
+export interface RouteMetricsBucketView {
+  readonly route: string
+  readonly turns: number
+  readonly turnsWithoutTokens: number
+  readonly failedTurns: number
+  readonly inputTokens: number
+  readonly outputTokens: number
+  readonly cacheReadTokens: number
+  readonly cacheWriteTokens: number
+  readonly firstAt: string
+  readonly lastAt: string
+}
+
+export interface RouteMetricsView {
+  readonly routes: readonly RouteMetricsBucketView[]
+  /** Turns the ledger holds without a route — reported, never folded into one. */
+  readonly unattributedTurns: number
+}
+
 export interface ModelConfigStatus {
   readonly source: 'settings-describe'
   readonly state: 'read' | 'unavailable'
@@ -109,6 +129,8 @@ export interface ModelConfigStatus {
   readonly hasDocument: boolean | null
   readonly namespaces: readonly ModelConfigNamespace[]
   readonly connectivityTest: 'untested'
+  /** A17: absent when the producer predates the field; null when the ledger is unreadable. */
+  readonly routeMetrics?: RouteMetricsView | null
 }
 
 export interface ServiceStatus {

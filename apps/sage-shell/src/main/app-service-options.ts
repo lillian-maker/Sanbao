@@ -128,6 +128,8 @@ export interface SageAppServiceOptions {
   readonly matterRehydrate?: StrictRehydratePort
   /** Ticket 017: main-owned classified read of the base settings document (via the read-only
    *  bridge). Absent keeps the model view unread instead of showing an empty configuration. */
+  /** A17: per-route telemetry aggregate merged into the model-config status. */
+  readonly routeMetricsRead?: () => import('../appservice/contracts.js').RouteMetricsView | null
   readonly modelConfig?: () => ModelConfigStatus | Promise<ModelConfigStatus>
   /** Ticket 010: main-owned adoption (pick + create over the bridge); absent reports it unwired. */
   readonly adoptWorkspace?: () => Promise<WorkspaceAdoptOutcome>

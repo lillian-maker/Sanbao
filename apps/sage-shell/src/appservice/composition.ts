@@ -180,6 +180,8 @@ export interface ServiceOptions {
   readonly runtimeEffective?: () => RuntimeEffectiveObservation | undefined
   /** Ticket 017: main-owned classified settings read; absent keeps the model view unread. */
   readonly modelConfig?: () => ModelConfigStatus | Promise<ModelConfigStatus>
+  /** A17: per-route aggregate over the local telemetry ledger; absent keeps the status as-is. */
+  readonly routeMetricsRead?: () => import('./contracts.js').RouteMetricsView | null
   /** Ticket 010: main-owned adoption over the bridge; absent reports the workspace custodian as unwired. */
   readonly adoptWorkspace?: (mode?: 'unassigned') => Promise<WorkspaceAdoptOutcome>
   /** Ticket 012: main-owned read of the folded workspace list; absent reports it unread. */
@@ -1055,9 +1057,14 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
         runMonitorRaw,
         sessionChannel,
       ] = await Promise.all([
-        modelConfigRead === undefined
-          ? Promise.resolve({ source: 'settings-describe' as const, state: 'unavailable' as const, reason: 'not-read' as const, writable: null, hasDocument: null, namespaces: [], connectivityTest: 'untested' as const })
-          : modelConfigRead,
+        (async () => {
+          const status = modelConfigRead === undefined
+            ? { source: 'settings-describe' as const, state: 'unavailable' as const, reason: 'not-read' as const, writable: null, hasDocument: null, namespaces: [], connectivityTest: 'untested' as const }
+            : await modelConfigRead
+          const metrics = options.routeMetricsRead?.()
+          // A17: an unreadable ledger is `null` on the status, never an empty table.
+          return metrics === undefined ? status : { ...status, routeMetrics: metrics }
+        })(),
         options.workspaceList?.() ?? Promise.resolve({
           source: 'workspace-follow' as const, state: 'unavailable' as const, reason: 'not-read' as const,
           entries: [], order: [], archivedSessions: 0, frames: 0, unapplied: 0,
