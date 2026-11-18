@@ -95,6 +95,8 @@ export interface ModelRoutesController {
   providers(): Promise<ModelProvidersOutcome>
   saveProviderModels(request: { readonly provider: string, readonly modelIds: readonly string[] }): Promise<ModelRouteSaveOutcome>
   setDefault(request: { readonly provider: string, readonly model: string, readonly reasoningEffort?: string }): Promise<ModelDefaultOutcome>
+  /** A17 ①: install the per-preset routing rules (validated in main). */
+  saveRouting(rules: readonly unknown[]): Promise<{ readonly kind: 'saved' } | { readonly kind: 'refused', readonly code: string } | { readonly kind: 'unreachable' }>
 }
 
 /** The draft half of one route the editor may declare — same shape the route grammar accepts. */
@@ -298,6 +300,12 @@ export function createModelRoutesController(fetcher: ModelRoutesFetch = fetch): 
       }
       if (receipt.state === 'refused' && typeof receipt.code === 'string') return { kind: 'refused', code: receipt.code }
       return { kind: 'refused', code: 'unrecognised' }
+    },
+    async saveRouting(rules): Promise<{ readonly kind: 'saved' } | { readonly kind: 'refused', readonly code: string } | { readonly kind: 'unreachable' }> {
+      const receipt = await postJson(SAGE_MODEL_CONFIG_PATH, { action: 'routing-save', rules }, fetcher, SAGE_MODEL_CONFIG_TIMEOUT_MS)
+      if (!isRecord(receipt)) return { kind: 'unreachable' }
+      if (receipt.state === 'routing-saved') return { kind: 'saved' }
+      return { kind: 'refused', code: typeof receipt.code === 'string' && receipt.code !== '' ? receipt.code : 'model-config-refused' }
     },
     async testConnection(route): Promise<ModelRouteTestOutcome> {
       const receipt = await postJson(SAGE_MODEL_CONFIG_PATH, { action: 'test-connection', route }, fetcher, SAGE_MODEL_TEST_TIMEOUT_MS)

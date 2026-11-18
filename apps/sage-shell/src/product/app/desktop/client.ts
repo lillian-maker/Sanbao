@@ -3,7 +3,7 @@ export * from './lifecycle-actions.js'
 export * from './client-bootstrap.js'
 export * from './client-drafts-parser.js'
 import { parseAcceptance, parseAutomation, parseDomain, parseNotifications, parseScheduleCatalog, type DesktopAcceptance, type DesktopAutomation, type DesktopDomain, type DesktopNotifications, type DesktopScheduleCatalog } from './lifecycle-actions.js'
-import { parseModelConfigRouteMetrics } from './route-metrics-parsers.js'
+import { parseModelConfigRouteMetrics, parseRoutingPolicy } from './route-metrics-parsers.js'
 import { parseArtifacts, parseMatterAdmin, parseMatterList, parseMonitor, parseOnboarding, parsePlaybookRuns, parsePlaybooks, parseReviews, parseUsage, parseUsageTokens, parseReadoutCollaboration, parseReadoutDiagnostics, parseReadoutKnowledge, parseSettingsLeaves, type DesktopReadoutCollaboration, type DesktopReadoutDiagnostics, type DesktopReadoutKnowledge } from './client-readout-parsers.js'
 import { SAGE_REQUEST_TIMEOUT_MS, SAGE_STATE_PATH, type SageViewState } from '../../contracts.js'
 import { parseDesktopSession, type DesktopSession } from './session.js'
@@ -23,7 +23,7 @@ export type DesktopRead =
       readonly matterLinks?: DesktopMatterLinks
       readonly activeContext?: DesktopActiveContext
       /** A17: the per-route telemetry aggregate; absent when the producer predates it. */
-      readonly modelConfig?: { readonly routeMetrics?: import('./route-metrics-parsers.js').DesktopRouteMetrics }
+      readonly modelConfig?: { readonly routeMetrics?: import('./route-metrics-parsers.js').DesktopRouteMetrics, readonly routing?: import('./route-metrics-parsers.js').DesktopRoutingPolicy }
       /** ADR-0300: the artifact slot (cards + the one side-preview state). */
       readonly artifacts?: DesktopArtifacts
       /** ADR-0304: the run-monitor slot (steps + the honest unknown axes). */
@@ -654,6 +654,10 @@ export function classifyDesktopState(input: unknown): DesktopRead {
   const readoutKnowledge = parseReadoutKnowledge(readout === null ? null : readout.knowledge)
   const readoutCollaboration = parseReadoutCollaboration(readout === null ? null : readout.collaboration)
   const readoutDiagnostics = parseReadoutDiagnostics(readout === null ? null : readout.diagnostics)
+  // The status carries `routing` as its own slot; parsing the whole model-config object would
+  // read an unrelated `state` as a policy answer.
+  const modelConfigSlot = input.modelConfig ?? (readout === null ? undefined : readout.modelConfig)
+  const modelConfigRouting = parseRoutingPolicy(isRecord(modelConfigSlot) ? modelConfigSlot.routing : undefined)
   const modelConfigMetrics = parseModelConfigRouteMetrics(input.modelConfig ?? (readout === null ? undefined : readout.modelConfig))
   return {
     kind: 'read',
@@ -667,7 +671,7 @@ export function classifyDesktopState(input: unknown): DesktopRead {
     ...(readoutKnowledge === null ? {} : { readoutKnowledge }),
     ...(readoutCollaboration === null ? {} : { readoutCollaboration }),
     ...(readoutDiagnostics === null ? {} : { readoutDiagnostics }),
-    ...(modelConfigMetrics === undefined ? {} : { modelConfig: { routeMetrics: modelConfigMetrics } }),
+    ...(modelConfigMetrics === undefined && modelConfigRouting === undefined ? {} : { modelConfig: { ...(modelConfigMetrics === undefined ? {} : { routeMetrics: modelConfigMetrics }), ...(modelConfigRouting === undefined ? {} : { routing: modelConfigRouting }) } }),
     ...(settingsLeaves === null ? {} : { settingsLeaves }),
     ...(matterList === null ? {} : { matterList }),
     ...(reviews === null ? {} : { reviews }),

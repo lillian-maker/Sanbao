@@ -38,3 +38,41 @@ export function parseModelConfigRouteMetrics(input: unknown): DesktopRouteMetric
   }
   return { routes, unattributedTurns: raw.unattributedTurns }
 }
+
+/** A17 ①: the per-preset routing rules as the status carries them. `unavailable` is a distinct
+ *  answer from "no rules", so it survives parsing. */
+export interface DesktopRoutingRule {
+  readonly preset: string
+  readonly primary: { readonly provider: string, readonly model: string }
+  readonly fallbacks: readonly { readonly provider: string, readonly model: string }[]
+}
+
+export type DesktopRoutingPolicy =
+  | { readonly state: 'read', readonly rules: readonly DesktopRoutingRule[] }
+  | { readonly state: 'unavailable' }
+
+const parseRouteChoice = (value: unknown): { readonly provider: string, readonly model: string } | null => {
+  if (!isRecord(value) || typeof value.provider !== 'string' || value.provider === '') return null
+  if (typeof value.model !== 'string' || value.model === '') return null
+  return { provider: value.provider, model: value.model }
+}
+
+export function parseRoutingPolicy(input: unknown): DesktopRoutingPolicy | undefined {
+  if (!isRecord(input)) return undefined
+  if (input.state === 'unavailable') return { state: 'unavailable' }
+  if (input.state !== 'read' || !Array.isArray(input.rules)) return undefined
+  const rules: DesktopRoutingRule[] = []
+  for (const entry of input.rules) {
+    if (!isRecord(entry) || typeof entry.preset !== 'string' || entry.preset === '') return undefined
+    const primary = parseRouteChoice(entry.primary)
+    if (primary === null || !Array.isArray(entry.fallbacks)) return undefined
+    const fallbacks: { readonly provider: string; readonly model: string }[] = []
+    for (const fallback of entry.fallbacks) {
+      const choice = parseRouteChoice(fallback)
+      if (choice === null) return undefined
+      fallbacks.push(choice)
+    }
+    rules.push({ preset: entry.preset, primary, fallbacks })
+  }
+  return { state: 'read', rules }
+}
