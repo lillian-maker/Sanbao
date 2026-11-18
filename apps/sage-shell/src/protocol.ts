@@ -280,6 +280,7 @@ export const BRIDGE_ENDPOINTS: Readonly<Record<string, 'read' | 'interactive' | 
   // (it admits input to the agent inbox); `page` is the cold history read that reconciles the
   // final state; `follow` streams durable events and live assistant frames.
   'session/create': 'write',
+  'session/select-model': 'write',
   'session/prompt': 'write',
   'session/page': 'read',
   /** Exact persisted turn-end proof; no session content crosses this bridge reply. */

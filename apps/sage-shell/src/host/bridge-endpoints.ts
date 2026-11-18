@@ -66,6 +66,8 @@ interface SessionsProvider {
 /** The base's workspace-file service: positional methods, scope first (ADR-0207). */
 interface SessionControllerProvider {
   create(input: { readonly cwd: string, readonly agentPreset?: string }): unknown
+  /** A17: install one Session-local model selection. */
+  selectModel?(input: { readonly sessionId: string, readonly provider: string, readonly model: string, readonly reasoningEffort?: string }): unknown
   cancel(input: { readonly sessionId: string }, signal: AbortSignal): unknown
   updateQueue(input: { readonly sessionId: string, readonly itemId: string, readonly action: { readonly kind: 'remove' } | { readonly kind: 'edit', readonly content: readonly { readonly type: 'text', readonly text: string }[] } }): unknown
   prompt(input: {
@@ -873,6 +875,30 @@ export async function resolveBridgeCall(ctx: BridgeContext, endpoint: string, pa
       return { ok: false, code: classifyProviderFailure(error) }
     }
     return crossable(created)
+  }
+
+  if (endpoint === 'session/select-model') {
+    const record = readRequestWithOptional(payload, ['sessionId', 'provider', 'model'], ['reasoningEffort'])
+    if (record === undefined) return { ok: false, code: 'bridge-payload-invalid' }
+    if (!isWorkspaceRef(record.sessionId)) return { ok: false, code: 'bridge-workspace-ref-invalid' }
+    if (typeof record.provider !== 'string' || record.provider === '' || typeof record.model !== 'string' || record.model === '') {
+      return { ok: false, code: 'bridge-payload-invalid' }
+    }
+    if (record.reasoningEffort !== undefined && typeof record.reasoningEffort !== 'string') {
+      return { ok: false, code: 'bridge-payload-invalid' }
+    }
+    const sessions = ctx.get('sessionController') as Partial<SessionControllerProvider> | undefined
+    if (typeof sessions?.selectModel !== 'function') return { ok: false, code: 'bridge-provider-unavailable' }
+    try {
+      return crossable(await sessions.selectModel({
+        sessionId: record.sessionId,
+        provider: record.provider,
+        model: record.model,
+        ...(record.reasoningEffort === undefined ? {} : { reasoningEffort: record.reasoningEffort }),
+      }))
+    } catch (error) {
+      return { ok: false, code: classifyProviderFailure(error) }
+    }
   }
 
   if (endpoint === 'workspace/rename') {

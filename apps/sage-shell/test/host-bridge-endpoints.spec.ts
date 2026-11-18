@@ -51,6 +51,7 @@ describe('host-side read-only bridge', () => {
       ['workspaceFiles/changes', 'stream'],
       ['officeToPdf/render', 'read'],
       ['session/create', 'write'],
+      ['session/select-model', 'write'],
       ['session/prompt', 'write'],
       ['session/page', 'read'],
       ['session/durable-end', 'read'],
