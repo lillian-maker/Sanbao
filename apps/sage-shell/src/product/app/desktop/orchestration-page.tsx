@@ -3,6 +3,7 @@ import type { Page } from './desktop-home-content.js'
 import type { DesktopPlaybook, DesktopPlaybookRun, DesktopPlaybookRunStep } from './client.js'
 import { EXPERT_REGISTRY } from '../../expert-registry.generated.js'
 import { explainRefusal } from './reason-copy.js'
+import { fetchSessionSubRuns, type DesktopSubRuns } from './lifecycle-actions.js'
 
 const RUN_STEP_STATUS_LABEL: Record<DesktopPlaybookRunStep['status'], string> = {
   unrun: '未执行',
@@ -375,5 +376,34 @@ export function OrchestrationPage({ navigate, playbooks, playbookRuns, onSaved, 
         </ul>
       </section>
     </details>
-  </section>
+    <SubRunsPanel />
+</section>
+}
+
+/** A10: the active session's subagent children. The route binds the active matter itself, so the
+ *  panel is about "this conversation", not about one historic run. */
+function SubRunsPanel(): ReactNode {
+  const [read, setRead] = useState<DesktopSubRuns | null>(null)
+  const [busy, setBusy] = useState(false)
+  const load = async (): Promise<void> => {
+    setBusy(true)
+    try { setRead(await fetchSessionSubRuns()) } finally { setBusy(false) }
+  }
+  const LABEL: Record<string, string> = { running: '进行中', completed: '已完成', failed: '失败', unreadable: '读不到' }
+  return <details className="workspace-note" aria-label="当前会话的子运行">
+    <summary>当前会话的子运行</summary>
+    <button type="button" className="text-button" aria-label="刷新子运行" disabled={busy} onClick={() => { void load() }}>
+      {busy ? '正在读取…' : '读取子运行'}
+    </button>
+    {read === null ? <p className="page-note">读取后显示这次会话派出的子运行；没有子运行时也会明说。</p>
+      : read.state === 'unavailable' ? <p className="page-note" role="status">{explainRefusal('读不到子运行', read.code, '这不代表没有子运行。')}</p>
+        : read.subRuns.length === 0 ? <p className="page-note" role="status">这次会话还没有派出子运行。</p>
+          : <ul className="workspace-list" aria-label="子运行列表">
+            {read.subRuns.map((run) => <li key={run.sessionId} className="matter-row partition-row" data-sub-run-id={run.sessionId}>
+              <span className="control-item-badge">{LABEL[run.state] ?? run.state}</span>
+              <strong>{run.sessionId}</strong>
+              <small className="page-note">{run.excerpt ?? '还没有输出摘要'}</small>
+            </li>)}
+          </ul>}
+  </details>
 }

@@ -674,3 +674,49 @@ export async function writeDesktopMcp(request: DesktopMcpWriteRequest): Promise<
 // T9 domain Ticket family lives in domain-actions.ts (800-line contract);
 // re-exported here so client.ts's star export keeps one import surface.
 export * from './domain-actions.js'
+
+/** A10: the active session's subagent children. Reads `/.sage/session/history`'s third action —
+ *  the active matter is bound by that route's admission, so nothing is passed besides the action. */
+export interface DesktopSubRun {
+  readonly sessionId: string
+  readonly toolCallId: string
+  readonly state: 'running' | 'completed' | 'failed' | 'unreadable'
+  readonly excerpt: string | null
+}
+
+export type DesktopSubRuns =
+  | { readonly state: 'read'; readonly parentSessionId: string; readonly subRuns: readonly DesktopSubRun[] }
+  | { readonly state: 'unavailable'; readonly code: string }
+
+const SUB_RUN_STATES = ['running', 'completed', 'failed', 'unreadable'] as const
+
+function parseSubRun(input: unknown): DesktopSubRun | null {
+  if (!isRecord(input) || typeof input.sessionId !== 'string' || input.sessionId === '') return null
+  if (typeof input.toolCallId !== 'string') return null
+  if (typeof input.state !== 'string' || !(SUB_RUN_STATES as readonly string[]).includes(input.state)) return null
+  if (input.excerpt !== null && typeof input.excerpt !== 'string') return null
+  return { sessionId: input.sessionId, toolCallId: input.toolCallId, state: input.state as DesktopSubRun['state'], excerpt: input.excerpt }
+}
+
+export async function fetchSessionSubRuns(): Promise<DesktopSubRuns> {
+  try {
+    const response = await fetch('/.sage/session/history', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ action: 'sub-runs' }),
+      cache: 'no-store', signal: AbortSignal.timeout(SAGE_REQUEST_TIMEOUT_MS),
+    })
+    const body: unknown = await response.json()
+    if (isRecord(body) && body.state === 'read' && typeof body.parentSessionId === 'string' && Array.isArray(body.subRuns)) {
+      const subRuns: DesktopSubRun[] = []
+      for (const entry of body.subRuns) {
+        const parsed = parseSubRun(entry)
+        if (parsed === null) return { state: 'unavailable', code: 'session-sub-runs-unreadable' }
+        subRuns.push(parsed)
+      }
+      return { state: 'read', parentSessionId: body.parentSessionId, subRuns }
+    }
+    return { state: 'unavailable', code: isRecord(body) && typeof body.code === 'string' ? body.code : 'session-sub-runs-unavailable' }
+  } catch {
+    return { state: 'unavailable', code: 'session-sub-runs-unavailable' }
+  }
+}
