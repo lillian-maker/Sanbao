@@ -2215,6 +2215,8 @@ export interface SessionChannelStatus {
     readonly cacheReadTokens: number | null
     readonly cacheWriteTokens: number | null
   } | null
+  /** A17: the session's own model selection, from the same projection payload. */
+  readonly modelSelection?: { readonly provider: string, readonly model: string } | null
   /** ADR-0493 D13 (A02): heuristic context composition (system / tools / messages), an estimate. */
   readonly contextBreakdown?: {
     readonly systemTokens: number

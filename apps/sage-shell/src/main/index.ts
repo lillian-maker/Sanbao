@@ -1045,7 +1045,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     editDraftScope: editDrafts.scopeOf,
   }
 
-  const runLogs = createRunLogs((endpoint, payload) => host.bridgeCall(endpoint, payload)), telemetry = createRunTelemetry(paths.root, { readRoute: () => modelRoutesPort.currentRoute() })
+  const runLogs = createRunLogs((endpoint, payload) => host.bridgeCall(endpoint, payload)), telemetry = createRunTelemetry(paths.root)
   const plans = createPlans({
     filePath: join(paths.root, 'matters', 'plans.json'),
     now: () => new Date().toISOString(),

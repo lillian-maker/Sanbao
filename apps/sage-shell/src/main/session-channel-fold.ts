@@ -294,6 +294,20 @@ export function tokenUsageOf(projections: unknown): { readonly uncachedInputToke
 
 /** ADR-0493 D13 (A02): the token-meter's heuristic `contextBreakdown`. An estimate, presented as
  *  composition, never as the billed total. Null when absent or malformed. */
+/** A17: the session's own model selection from the same projections payload. Null when the
+ *  projection is absent or malformed — never a fallback to the deployment default. */
+export function modelSelectionOf(projections: unknown): { readonly provider: string, readonly model: string } | null {
+  if (!isRecord(projections)) return null
+  const values = projections.values
+  if (!isRecord(values)) return null
+  const selection = values.modelSelection
+  if (!isRecord(selection)) return null
+  const provider = selection.provider
+  const model = selection.model
+  if (typeof provider !== 'string' || provider === '' || typeof model !== 'string' || model === '') return null
+  return { provider, model }
+}
+
 export function contextBreakdownOf(projections: unknown): { readonly systemTokens: number, readonly toolsTokens: number, readonly messageTokens: number } | null {
   if (!isRecord(projections)) return null
   const values = projections.values
@@ -361,6 +375,7 @@ export interface Fold {
   readonly contextPressure: { readonly pressureTokens: number | null, readonly contextWindow: number | null } | null
   /** ADR-0493 D13 (A02): durable-log token counts and the heuristic context composition. */
   readonly tokenUsage: { readonly uncachedInputTokens: number, readonly outputTokens: number, readonly cacheReadTokens: number | null, readonly cacheWriteTokens: number | null } | null
+  readonly modelSelection: { readonly provider: string, readonly model: string } | null
   readonly contextBreakdown: { readonly systemTokens: number, readonly toolsTokens: number, readonly messageTokens: number } | null
   /** ADR-0314: non-write tool results retained for the typed view (bounded, text only). */
   readonly toolResults: readonly FoldedToolResult[]
@@ -381,7 +396,7 @@ export interface FoldedTurnError {
   readonly message: string
 }
 
-export const EMPTY_FOLD: Fold = { assistantText: null, cursor: -1, executingTurn: null, lastTurnEnd: null, lastTurnEndEdge: null, lastTurnError: null, records: 0, unapplied: 0, userMessages: [], turnProcess: EMPTY_TURN_PROCESS, contextPressure: null, tokenUsage: null, contextBreakdown: null, toolResults: [], openToolCalls: new Map(), sessionTitle: null, lastCommand: null }
+export const EMPTY_FOLD: Fold = { assistantText: null, cursor: -1, executingTurn: null, lastTurnEnd: null, lastTurnEndEdge: null, lastTurnError: null, records: 0, unapplied: 0, userMessages: [], turnProcess: EMPTY_TURN_PROCESS, contextPressure: null, tokenUsage: null, modelSelection: null, contextBreakdown: null, toolResults: [], openToolCalls: new Map(), sessionTitle: null, lastCommand: null }
 
 /** The `web_fetch` result's presentation link: the meta the tool itself persisted. */
 export function webFetchLinkOf(meta: unknown): { readonly url: string, readonly statusCode: number } | undefined {

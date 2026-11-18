@@ -66,7 +66,7 @@ function parseRecord(value: unknown): RunTelemetryRecord | undefined {
   }
 }
 
-export function createRunTelemetry(root: string, deps: { readonly now?: () => string; readonly readRoute?: () => string | null } = {}): RunTelemetry {
+export function createRunTelemetry(root: string, deps: { readonly now?: () => string } = {}): RunTelemetry {
   const now = deps.now ?? (() => new Date().toISOString())
   const filePath = join(root, 'telemetry', 'runs.jsonl')
   const latest = new Map<string, RunTelemetryRecord>()
@@ -118,7 +118,11 @@ export function createRunTelemetry(root: string, deps: { readonly now?: () => st
           at: now(),
           matterRef,
           sessionId: status.sessionId,
-          route: deps.readRoute?.() ?? null,
+          // A17: the session's own selection — not the deployment default, which per-session
+          // routing would misattribute.
+          route: status.modelSelection === undefined || status.modelSelection === null
+            ? null
+            : `${status.modelSelection.provider}/${status.modelSelection.model}`,
           turnEndEdge: status.lastTurnEndEdge,
           endKind: status.lastTurnEnd,
           tokens: status.tokenUsage ?? null,
