@@ -253,7 +253,7 @@ expect_plist "$outer" CFBundleName Sage
 expect_plist "$outer" CFBundleDisplayName Sage
 expect_plist "$outer" CFBundleExecutable Sage
 expect_plist "$outer" CFBundleIdentifier com.lute.sage
-expect_plist "$outer" CFBundleShortVersionString 0.1.13
+expect_plist "$outer" CFBundleShortVersionString 0.1.14
 expect_plist "$outer" CFBundleVersion 1
 expect_plist "$outer" CFBundleIconFile Sage.icns
 expect_absent_plist "$outer" NSAppTransportSecurity
@@ -296,7 +296,7 @@ pass 'leaf-to-root signing plan without codesign execution'
 
 bash "$PACKAGING_ROOT/dmg.sh" --app "$app" --plan
 [[ -f "$app.dmg-plan.txt" ]] || fail 'DMG plan is missing'
-[[ ! -e "$PACKAGING_ROOT/release/Sage-0.1.13-internal-arm64.dmg" ]] || fail 'fixture plan must not create a DMG'
+[[ ! -e "$PACKAGING_ROOT/release/Sage-0.1.14-internal-arm64.dmg" ]] || fail 'fixture plan must not create a DMG'
 if rg -a -F -l "$REPO_ROOT" "$app.manifest.json" "$plan" "$app.dmg-plan.txt" >/dev/null; then
   fail 'absolute repository path leaked into a manifest or packaging plan'
 fi
