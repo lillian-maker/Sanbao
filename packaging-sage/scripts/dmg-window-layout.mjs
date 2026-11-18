@@ -21,7 +21,7 @@
  *  6. The tab bar, path bar and status bar follow the user's own Finder settings, not this file.
  */
 import { createHash } from 'node:crypto'
-import { chmodSync, lstatSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
+import { chmodSync, lstatSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -327,6 +327,9 @@ export function writeDmgWindowLayout({ payload, volumeName, layout = DMG_WINDOW_
   chmodSync(directory, 0o755)
   writeFileSync(picture, readFileSync(resolve(here, '..', 'dmg-window', layout.picture)), { flag: 'wx' })
   chmodSync(picture, 0o644)
+  // A filesystem indexer may have dropped its own .DS_Store here; the computed layout is the
+  // only authority for this volume, so clear the stray before writing.
+  rmSync(store, { force: true })
   writeFileSync(store, buildDmgWindowStore({ volumeName, layout }), { flag: 'wx' })
   chmodSync(store, 0o644)
   if (guide) {

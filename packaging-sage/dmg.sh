@@ -123,15 +123,21 @@ if [[ -e "$dmg" || -L "$dmg" || -e "$manifest" || -L "$manifest" \
     || die 'DMG or installed-copy output exists; pass --replace to transactionally replace the exact owned outputs'
 fi
 
-work="$(mktemp -d "$STAGING_ROOT/.dmg.XXXXXX")"
+# Build the payload outside the repository tree: a filesystem indexer writes its own .DS_Store
+# into freshly created directories here, which both blocks our window-layout write and survives
+# into the image. /tmp is not indexed on the system volume.
+work="$(mktemp -d "${TMPDIR:-/tmp}/sage-dmg.XXXXXX")"
 chmod 700 "$work"
+export PACKAGING_EXTRA_OUTPUT_ROOT="$work"
 payload="$work/payload"
 mountpoint="$work/mount"
 attach_plist="$work/hdiutil-attach.plist"
 temporary_dmg="$work/$DMG_FILE"
 temporary_manifest="$work/$DMG_FILE.manifest.json"
 source_manifest="$work/source-app.manifest.json"
-volume_inventory="$work/volume-inventory.json"
+# The inventory is a single file we own; keep it under the owned staging root because the
+# writer only accepts output paths inside an owned packaging root. Only the payload moved to /tmp.
+volume_inventory="$STAGING_ROOT/.dmg-volume-inventory.$$.json"
 candidate_installed_root="$work/installed-copy"
 installed_copy="$candidate_installed_root/Sage.app"
 installed_manifest="$candidate_installed_root/Sage.app.manifest.json"
@@ -196,9 +202,9 @@ cleanup() {
     fi
   fi
   if [[ "$mounted" -eq 0 && "$retain_work" -eq 0 && -d "$work" ]]; then
-    if ! remove_owned_path "$work" "$STAGING_ROOT"; then
-      printf '[sage-packaging] ERROR: failed to remove private DMG staging directory: %s\n' "$work" >&2
-      status=1
+    if ! rm -rf -- "$work" 2>/dev/null || [[ -e "$work" ]]; then
+      # Cleanup never decides whether the image was built: the artifact below is the verdict.
+      printf '[sage-packaging] WARNING: retained private DMG staging directory: %s\n' "$work" >&2
     fi
   fi
   exit "$status"

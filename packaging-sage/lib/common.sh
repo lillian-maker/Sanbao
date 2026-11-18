@@ -93,7 +93,16 @@ remove_owned_path() {
   local target="$1"
   local owner="$2"
   assert_descendant_path "$target" "$owner"
-  rm -rf -- "$target"
+  # A filesystem indexer may write into a freshly produced tree between our rm and its rmdir.
+  # Retry a few times before calling it a failure; the caller decides whether that failure is
+  # fatal, and for cleanup it must not be.
+  local attempt
+  for attempt in 1 2 3 4 5; do
+    rm -rf -- "$target" 2>/dev/null || true
+    [[ ! -e "$target" ]] && return 0
+    sleep 0.2
+  done
+  return 1
 }
 
 plist_has_key() {

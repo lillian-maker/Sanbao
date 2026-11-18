@@ -305,6 +305,12 @@ export function ownedPackagingRoots(packagingRoot, env = process.env) {
     env.PACKAGING_STAGING_ROOT ?? join(packagingRoot, 'staging'),
     env.PACKAGING_RELEASE_ROOT ?? join(packagingRoot, 'release'),
   ]
+  // An explicit, opt-in extra root for callers that must build outside the repository tree (a
+  // filesystem indexer writes into freshly created directories there). Never implicit: the guard
+  // still rejects any path a caller did not name here.
+  if (env.PACKAGING_EXTRA_OUTPUT_ROOT !== undefined && env.PACKAGING_EXTRA_OUTPUT_ROOT !== '') {
+    roots.push(env.PACKAGING_EXTRA_OUTPUT_ROOT)
+  }
   for (const root of roots) {
     assertNotApplicationsPath(root, 'owned packaging root')
   }
