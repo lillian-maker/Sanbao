@@ -200,7 +200,9 @@ function validateRuntime(input) {
 
 async function validateProfile(input) {
   const root = assertDirectory(input, 'profile template')
-  const topLevel = readdirSync(root).sort()
+  // .DS_Store is Finder noise, not a template member: a filesystem indexer writes it into the
+  // freshly produced tree and it must not decide whether the template is well formed.
+  const topLevel = readdirSync(root).filter((name) => name !== '.DS_Store').sort()
   if (JSON.stringify(topLevel) !== JSON.stringify(['profile', 'template-manifest.json'])) {
     throw new Error('profile template must contain exactly template-manifest.json and profile/')
   }
