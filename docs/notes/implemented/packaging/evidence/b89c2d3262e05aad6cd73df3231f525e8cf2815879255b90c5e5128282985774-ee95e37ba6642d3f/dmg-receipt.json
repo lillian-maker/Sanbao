@@ -1,0 +1,70 @@
+{
+  "schemaVersion": "sage.dmg-receipt.v3",
+  "phase": "dmg",
+  "product": "Sage",
+  "bundleId": "com.lute.sage",
+  "version": "0.1.12",
+  "build": "1",
+  "architecture": "arm64",
+  "distribution": "internal",
+  "artifact": {
+    "type": "file",
+    "name": "Sage-0.1.12-internal-arm64.dmg",
+    "bytes": 550368768,
+    "sha256": "b89c2d3262e05aad6cd73df3231f525e8cf2815879255b90c5e5128282985774"
+  },
+  "app": {
+    "name": "Sage.app",
+    "treeSha256": "6ad5e297b7ab4598c3f6c6af0a928cbcd28e452b8500be1cdd625a87b0785153"
+  },
+  "signing": {
+    "mode": "local-self-signed",
+    "identityCommonName": "Sage Local Code Signing",
+    "certificateSha256": "38a9bb12aae6ae477fa5f04e7d1153d99daed90454f5ff37b9654ec930887617",
+    "certificateSha1": "bfd9164df6440945ffcf2a5e40a0c695ba0c1ff9",
+    "timestamp": "none",
+    "hardenedRuntime": false,
+    "appSandbox": false,
+    "notarized": false
+  },
+  "volume": {
+    "format": "UDZO",
+    "name": "Sage 0.1.12 Internal",
+    "readOnly": true,
+    "entries": [
+      {
+        "path": ".DS_Store",
+        "type": "file",
+        "mode": "644",
+        "bytes": 16388,
+        "sha256": "05151119c08f66bb6c558b5c11a8ce4a563f584a7e1839542bd16a2e17e62a2b"
+      },
+      {
+        "path": ".background",
+        "type": "directory",
+        "mode": "755",
+        "treeSha256": "b51ed9a8267810a6b5db2387b2f8a4be694c0752b197d83d7c830dcdf533d525"
+      },
+      {
+        "path": "打开 Sage 前请阅读.txt",
+        "type": "file",
+        "mode": "644",
+        "bytes": 815,
+        "sha256": "c6b42b8121de7cb32e67b431d46a4ed96d304a8358eb26a41785b0404d2fc97b"
+      },
+      {
+        "path": "Applications",
+        "type": "symlink",
+        "mode": "755",
+        "target": "/Applications"
+      },
+      {
+        "path": "Sage.app",
+        "type": "directory",
+        "mode": "755",
+        "treeSha256": "6ad5e297b7ab4598c3f6c6af0a928cbcd28e452b8500be1cdd625a87b0785153"
+      }
+    ],
+    "treeSha256": "b0a5a9f8d3e44d0d80c2a9ed8eb62b480f4022151093b5231a14e94099e5413a"
+  }
+}
