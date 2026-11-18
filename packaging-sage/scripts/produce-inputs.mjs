@@ -290,7 +290,9 @@ function replaceOutputBestEffort(input) {
         writeState('committed-cleanup-failed', {
           reason: cause instanceof Error ? cause.message : String(cause),
         })
-        throw new Error(`production inputs committed, but previous backup remnants were retained in ${input.work}`, { cause })
+        // The inputs are already committed; only a backup remnant survived. That is a cleanliness
+        // fact, not a production failure, and the exit code must not conflate the two.
+        process.stderr.write(`[sage-packaging] WARNING: production inputs committed; retained backup remnants in ${input.work}\n`)
       }
     }
     try {
