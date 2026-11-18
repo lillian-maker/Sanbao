@@ -29,8 +29,8 @@ import { DMG_WINDOW_BACKGROUND_FILL, backgroundSvg } from '../scripts/render-dmg
  * the picture and both icons in place. A changed digest therefore means "what Finder was shown
  * to accept" is no longer what ships: re-run the Finder check before updating it.
  */
-const GOLDEN_VOLUME = 'Sage 0.1.14 Internal'
-const GOLDEN_STORE_SHA256 = '318d2b5bf5abbd6530a7b4b0ebcc72144bb5f101a68d81f39b9cd313818fe8e2'
+const GOLDEN_VOLUME = 'Sage 0.1.15 Internal'
+const GOLDEN_STORE_SHA256 = 'f51f58cd91835fc830f954534333d214325c22b3e55b893c628a315895a8d727'
 const GOLDEN_PICTURE_SHA256 = '950b4ec105c83cb76d818654ce0b567c87795298e602a746638607c438e798b5'
 // v2 (ADR-0492, pre-guide) stays pinned so already-built images still verify byte-exact.
 // The shipped 0.1.7 image used this volume name, so the v2 regression keeps it.
