@@ -1090,3 +1090,42 @@ describe('a named expert preset is validated against the live roster (A09)', () 
     expect(h.calls.some((call) => call.endpoint === 'session/create')).toBe(true)
   })
 })
+
+describe('per-preset routing chain at the send seam (A17)', () => {
+  const chain = [
+    { provider: 'deepseek', model: 'deepseek-reasoner' },
+    { provider: 'deepseek', model: 'deepseek-chat' },
+  ]
+
+  it('moves to the next route only on a provider-level failure', async () => {
+    let selectCalls = 0
+    const answers: Record<string, unknown> = {
+      'session/create': { ok: true, result: { sessionId: 'session-1' } },
+      'session/prompt': { ok: true, result: { accepted: true } },
+      'session/follow': { ok: true, result: { frames: 1 } },
+    }
+    // First route is unusable, the second is accepted.
+    Object.defineProperty(answers, 'session/select-model', {
+      get: () => (++selectCalls === 1 ? { ok: false, code: 'bridge-provider-failed' } : { ok: true, result: { selected: chain[1] } }),
+      enumerable: true,
+    })
+    const h = await channel(answers, [], [], [], { routingChain: () => chain })
+    await h.channel.send({ matterRef: 'matter:routing', workspaceRoot: '/w', text: '[ @preset:agt-001] 你好' })
+    const selectPayloads = h.calls.filter((call) => call.endpoint === 'session/select-model')
+    expect(selectPayloads).toHaveLength(2)
+    expect(selectPayloads[0]?.payload[0]).toMatchObject({ sessionId: 'session-1', model: 'deepseek-reasoner' })
+    expect(selectPayloads[1]?.payload[0]).toMatchObject({ sessionId: 'session-1', model: 'deepseek-chat' })
+  })
+
+  it('stops at the first route when the refusal is our own mistake, not a dead provider', async () => {
+    const answers: Record<string, unknown> = {
+      'session/create': { ok: true, result: { sessionId: 'session-1' } },
+      'session/prompt': { ok: true, result: { accepted: true } },
+      'session/follow': { ok: true, result: { frames: 1 } },
+      'session/select-model': { ok: false, code: 'bridge-payload-invalid' },
+    }
+    const h = await channel(answers, [], [], [], { routingChain: () => chain })
+    await h.channel.send({ matterRef: 'matter:routing', workspaceRoot: '/w', text: '[ @preset:agt-001] 你好' })
+    expect(h.calls.filter((call) => call.endpoint === 'session/select-model')).toHaveLength(1)
+  })
+})
