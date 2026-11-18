@@ -82,6 +82,8 @@ export interface SessionChannelDeps {
   readonly streamCall: (endpoint: string, payload: readonly unknown[], onFrame: (frame: unknown) => boolean) => Promise<unknown>
   /** Ticket 006: the Sage-side pause state and pending inputs; without it nothing can be deferred. */
   readonly pending?: PendingInputsStore
+  /** A17: the routing chain for a preset (primary first); empty keeps the deployment default. */
+  readonly routingChain?: (preset: string) => readonly { readonly provider: string, readonly model: string, readonly reasoningEffort?: string }[]
   /** A09: the live preset roster. A named preset is validated before the host ever sees it. */
   readonly readRuntimeEffective?: () => RuntimeEffectiveObservation | undefined
 }
@@ -213,6 +215,30 @@ export interface SessionChannel {
 }
 
 export function createSessionChannel(callBridge: BridgeCaller, deps: SessionChannelDeps): SessionChannel {
+  const routedSessions = new Set<string>()
+  /** One select-model per session per process. A restart re-applies once; that is cheaper than
+   *  a bridge round trip on every message and never leaves a session unrouted. */
+  const applyRoutingChain = async (preset: string, sessionId: string): Promise<void> => {
+    if (routedSessions.has(sessionId)) return
+    const chain = deps.routingChain?.(preset) ?? []
+    if (chain.length === 0) return
+    for (const choice of chain) {
+      const answer = asAnswer(await callBridge('session/select-model', [{ sessionId, ...choice }]))
+      if (answer.ok) { routedSessions.add(sessionId); return }
+      if (!ROUTE_UNUSABLE_CODES.has(answer.code)) return
+    }
+  }
+
+/** A17: codes that mean "this route is not usable" — the only ones a fallback may answer.
+ *  Anything else is our own mistake and must surface, never be masked by trying another route. */
+const ROUTE_UNUSABLE_CODES = new Set([
+  'bridge-provider-unavailable',
+  'bridge-provider-failed',
+  'session/provider-models-unavailable',
+  'llm/auth-failed',
+  'llm/network-failed',
+])
+
   /** matterRef → sessionId; persisted so a restart reuses the session instead of re-sending. */
   let lastTranscript: { matterRef: string, rows: readonly SessionChannelEntry[] } | null = null
   // ADR-0314: the latest read's tool-result declarations, keyed by matter (mirrors lastTranscript).
@@ -397,6 +423,7 @@ export function createSessionChannel(callBridge: BridgeCaller, deps: SessionChan
           ? { state: 'unknown', code: 'session-binding-outcome-unknown' }
           : { state: 'refused', code: session.code }
       }
+      if (inferredPreset !== undefined) await applyRoutingChain(inferredPreset, session.sessionId)
       if (input.requestId !== undefined && (input.requestId.trim() !== input.requestId || input.requestId === '' || input.requestId.length > 160)) {
         return { state: 'refused', code: 'session-request-id-invalid' }
       }

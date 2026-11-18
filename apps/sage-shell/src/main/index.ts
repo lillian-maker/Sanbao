@@ -74,7 +74,7 @@ import { createMessageFlags } from './message-flags.js'
 import { createToolResults } from './tool-results.js'
 import { createPendingInputs } from './pending-inputs.js'
 import { createPreferences } from './preferences.js'
-import { createPlaybookWiring } from './main-playbook-wiring.js'; import { readSubRuns } from './session-sub-runs.js'
+import { createPlaybookWiring } from './main-playbook-wiring.js'; import { readSubRuns } from './session-sub-runs.js'; import { readRoutingPolicy, resolveRouteChain } from './model-routing.js'
 import { createSettings } from './settings.js'
 import { readExtensionsUserLayer } from './extensions.js'
 import type { PreferenceValues } from './preferences.js'
@@ -511,7 +511,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
       now: () => new Date().toISOString(),
       nextId: () => randomUUID(),
       streamCall: (endpoint, payload, onFrame) => host.bridgeStream(endpoint, payload, onFrame),
-      pending: pendingInputs, readRuntimeEffective: runtimeEffectiveReader(host),
+      pending: pendingInputs, readRuntimeEffective: runtimeEffectiveReader(host), routingChain: (preset) => { const policy = readRoutingPolicy(paths.root); return policy.state === 'read' ? resolveRouteChain(policy.rules, preset) : [] },
     },
   )
   const scopedMatterRef = (): string => {
