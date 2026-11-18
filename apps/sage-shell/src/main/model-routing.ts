@@ -1,0 +1,93 @@
+/**
+ * A17 ① (ADR-0493 D23): per-preset default route and its fallback chain.
+ *
+ * Task kinds are presets — the same id a session already carries — so a rule never has to invent a
+ * taxonomy of its own. The policy is device-local JSON; an absent file is an honest empty policy,
+ * a malformed one is `unavailable` (never "no rules", which would read as "use the default").
+ */
+import { existsSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
+
+export const ROUTING_POLICY_SCHEMA = 'sage.model-routing.v1'
+export const MAX_ROUTING_RULES = 64
+export const MAX_FALLBACKS = 3
+
+export interface RouteChoice {
+  readonly provider: string
+  readonly model: string
+  readonly reasoningEffort?: string
+}
+
+export interface RoutingRule {
+  /** The agent preset this rule applies to, e.g. `agt-001` or `standard`. */
+  readonly preset: string
+  readonly primary: RouteChoice
+  readonly fallbacks: readonly RouteChoice[]
+}
+
+export type RoutingPolicy = { readonly state: 'read'; readonly rules: readonly RoutingRule[] } | { readonly state: 'unavailable' }
+
+export function routingPolicyPath(root: string): string {
+  return join(root, 'model-routing', 'policy.json')
+}
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+
+const SAFE_PRESET = /^[a-z][a-z0-9-]{0,63}$/u
+const SAFE_ID = /^[A-Za-z0-9][A-Za-z0-9._/-]{0,127}$/u
+
+function parseChoice(value: unknown): RouteChoice | null {
+  if (!isRecord(value)) return null
+  const { provider, model, reasoningEffort } = value
+  if (typeof provider !== 'string' || !SAFE_ID.test(provider)) return null
+  if (typeof model !== 'string' || !SAFE_ID.test(model)) return null
+  if (reasoningEffort !== undefined && (typeof reasoningEffort !== 'string' || !SAFE_ID.test(reasoningEffort))) return null
+  return { provider, model, ...(reasoningEffort === undefined ? {} : { reasoningEffort }) }
+}
+
+function parseRule(value: unknown): RoutingRule | null {
+  if (!isRecord(value)) return null
+  const { preset, primary, fallbacks } = value
+  if (typeof preset !== 'string' || !SAFE_PRESET.test(preset)) return null
+  const parsedPrimary = parseChoice(primary)
+  if (parsedPrimary === null) return null
+  if (!Array.isArray(fallbacks) || fallbacks.length > MAX_FALLBACKS) return null
+  const parsedFallbacks: RouteChoice[] = []
+  for (const entry of fallbacks) {
+    const choice = parseChoice(entry)
+    if (choice === null) return null
+    parsedFallbacks.push(choice)
+  }
+  return { preset, primary: parsedPrimary, fallbacks: parsedFallbacks }
+}
+
+export function readRoutingPolicy(root: string): RoutingPolicy {
+  const file = routingPolicyPath(root)
+  if (!existsSync(file)) return { state: 'read', rules: [] }
+  try {
+    const parsed: unknown = JSON.parse(readFileSync(file, 'utf8'))
+    if (!isRecord(parsed) || parsed.schemaVersion !== ROUTING_POLICY_SCHEMA || !Array.isArray(parsed.rules)) {
+      return { state: 'unavailable' }
+    }
+    if (parsed.rules.length > MAX_ROUTING_RULES) return { state: 'unavailable' }
+    const rules: RoutingRule[] = []
+    const seen = new Set<string>()
+    for (const entry of parsed.rules) {
+      const rule = parseRule(entry)
+      if (rule === null || seen.has(rule.preset)) return { state: 'unavailable' }
+      seen.add(rule.preset)
+      rules.push(rule)
+    }
+    return { state: 'read', rules }
+  } catch {
+    return { state: 'unavailable' }
+  }
+}
+
+/** The chain a preset should try, primary first. Empty when no rule names this preset — the
+ *  caller then keeps the deployment default rather than inventing a route. */
+export function resolveRouteChain(rules: readonly RoutingRule[], preset: string): readonly RouteChoice[] {
+  const rule = rules.find((entry) => entry.preset === preset)
+  return rule === undefined ? [] : [rule.primary, ...rule.fallbacks]
+}
