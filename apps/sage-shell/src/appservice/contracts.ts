@@ -3782,6 +3782,8 @@ export interface ServiceProviders {
   /** Ticket 009: cold history — the runs list and one run's on-demand detail (page reads only). */
   readonly sessionHistoryList: (request: { readonly beforeSeq?: number }) => Promise<Response>
   readonly sessionHistoryDetail: (request: { readonly runSeq: number }) => Promise<Response>
+  /** A10: the active matter's session subagent children (rides session/history's admission). */
+  readonly sessionSubRuns: () => Promise<Response>
   /** Ticket 034: answer one live clarification (the read rides the state poll). */
   readonly sessionClarificationAnswer: (request: { readonly matterRef: string, readonly requestId: string, readonly answers: readonly unknown[] }) => Promise<Response>
   /** Ticket 035: read the message anchors / locate one run's message (pure history reads). */

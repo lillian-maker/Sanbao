@@ -1356,13 +1356,15 @@
       "policyProfile": "projection-read",
       "operations": [
         "list",
-        "detail"
+        "detail",
+        "sub-runs"
       ],
       "callerBinding": "CB1",
       "activeContext": "request-scoped ActiveContext owned by projectionReadScope; no draft-recency fallback",
       "providers": [
         "sessionHistoryList",
-        "sessionHistoryDetail"
+        "sessionHistoryDetail",
+        "sessionSubRuns"
       ],
       "persistence": "local bindings plus host history",
       "runtimeLevel": "L3 host read seam behind unified admission; production read policy unavailable-first",

@@ -74,7 +74,7 @@ import { createMessageFlags } from './message-flags.js'
 import { createToolResults } from './tool-results.js'
 import { createPendingInputs } from './pending-inputs.js'
 import { createPreferences } from './preferences.js'
-import { createPlaybookWiring } from './main-playbook-wiring.js'
+import { createPlaybookWiring } from './main-playbook-wiring.js'; import { readSubRuns } from './session-sub-runs.js'
 import { createSettings } from './settings.js'
 import { readExtensionsUserLayer } from './extensions.js'
 import type { PreferenceValues } from './preferences.js'
@@ -1407,6 +1407,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
         ...settingsWiring,
         ...knowledgeWiring,
         ...knowledgeReadWiring,
+        sessionSubRuns: async () => { const matterRef = selectedMatterRef(); if (matterRef === undefined) return Response.json({ state: 'unavailable', code: 'session-sub-runs-no-matter' }); const sessionId = (await sessionChannel.read({ matterRef })).sessionId; return Response.json(sessionId === null ? { state: 'unavailable', code: 'session-sub-runs-no-session' } : await readSubRuns((endpoint, payload) => host.bridgeCall(endpoint, payload), sessionId)) },
         acceptance: acceptanceWiring.acceptance, acceptanceDecide: acceptanceWiring.acceptanceDecide,
         ...notificationWiring,
         ...automationWiring.providers,

@@ -161,6 +161,13 @@
     },
     {
       "roleRef": "role:owner",
+      "operation": "session.history.sub-runs",
+      "actionScope": "projection.read",
+      "effectClass": "local-read",
+      "requiresDecision": false
+    },
+    {
+      "roleRef": "role:owner",
       "operation": "session.anchors.read",
       "actionScope": "projection.read",
       "effectClass": "local-read",

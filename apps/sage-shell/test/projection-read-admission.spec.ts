@@ -105,7 +105,7 @@ function withoutPort(
 }
 
 describe('projection read admission', () => {
-  it('covers the 19 read operations represented by the 16 read-only routes', () => {
+  it('covers the 20 read operations represented by the 16 read-only routes', () => {
     expect(PROJECTION_READ_OPERATIONS).toEqual([
       'state.read',
       'workspace.files.list-candidates',
@@ -113,6 +113,7 @@ describe('projection read admission', () => {
       'workspace.files.use-reference',
       'session.history.list',
       'session.history.detail',
+      'session.history.sub-runs',
       'session.anchors.read',
       'session.anchors.locate',
       'session.terminal.read',
@@ -127,7 +128,7 @@ describe('projection read admission', () => {
       'edit-drafts.diff',
       'run-log.read',
     ])
-    expect(new Set(PROJECTION_READ_OPERATIONS).size).toBe(19)
+    expect(new Set(PROJECTION_READ_OPERATIONS).size).toBe(20)
   })
 
   it('admits one read only after the exact ordered chain and a matching post-read freshness fact', async () => {

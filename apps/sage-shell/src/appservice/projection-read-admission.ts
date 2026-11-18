@@ -14,6 +14,7 @@ export const PROJECTION_READ_OPERATIONS = [
   'workspace.files.use-reference',
   'session.history.list',
   'session.history.detail',
+  'session.history.sub-runs',
   'session.anchors.read',
   'session.anchors.locate',
   'session.terminal.read',

@@ -255,6 +255,8 @@ export interface ServiceOptions {
   readonly sessionHistory?: () => SessionHistoryStatus
   readonly sessionHistoryList?: (request: { readonly beforeSeq?: number }) => Promise<SessionRunListOutcome>
   readonly sessionHistoryDetail?: (request: { readonly runSeq: number }) => Promise<SessionRunDetailOutcome>
+  /** A10: the active matter's session subagent children. */
+  readonly sessionSubRuns?: () => Promise<Response>
   /** ADR-0297: the attempt-status reconciliation read (absent keeps its honest unavailable). */
   readonly sessionAttemptStatus?: () => Promise<SessionAttemptStatus>
   /** ADR-0298: the live session stream builder (absent keeps its honest unavailable). */
@@ -1762,6 +1764,12 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
       return build === undefined
         ? serviceJson({ state: 'unavailable', code: 'session-stream-unavailable' }, 200)
         : await build().catch((): Response => serviceJson({ state: 'unavailable', code: 'session-stream-unavailable' }, 200))
+    },
+    /** A10: the active matter's session subagent children; unavailable-first without a runner. */
+    async sessionSubRuns(): Promise<Response> {
+      const port = options.sessionSubRuns
+      if (port === undefined) return serviceJson({ state: 'unavailable', code: 'session-sub-runs-unavailable' }, 200)
+      return port()
     },
     async sessionHistoryDetail(request: { readonly runSeq: number }): Promise<Response> {
       const run = options.sessionHistoryDetail

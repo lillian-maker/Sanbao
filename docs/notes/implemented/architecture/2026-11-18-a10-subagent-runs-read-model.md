@@ -49,6 +49,12 @@ source: human+ai
 - 读模型目前没有调用方：路由与 UI 是下一步。在那之前它只被单测驱动。
 - 摘要来自子会话最后一条 assistant 文本，不是产物清单；产物引用仍在父步骤的 `outputRef` 上。
 
+## 第二部分：读模型的出口（ADR-0493 D22）
+
+第一版尝试新增 `/.sage/session/sub-runs` 路由，被 `route-authority` 矩阵按规则拒绝：所有 `/.sage/session/*` 路由必须是 `protected-effect` / `business-command`，local-system 读不合法。
+
+改为扩展现有的 `/.sage/session/history`：`parseSessionHistoryRequest` 接受 `{ action: 'sub-runs' }`（成员封闭），派发走 `runProjectionRead(deps, 'session.history.sub-runs', { kind: 'active-matter' }, …)`，活跃事项由准入自己绑定，路由不解析 `matterRef`。`PROJECTION_READ_OPERATIONS` 与安全 Note 的 read grant 同步 +1；matrix 只在 history 的 `operations` 增加一项，`denominator` 保持 91。
+
 ## 验证
 
 - `test/session-sub-runs.spec.ts` 五项：从父工具结果发现子会话并读出完成摘要；无委派时返回空列表；子会话读不出标 `unreadable`；仍在跑与失败两态可分；父会话读不出返回 `unavailable` 而不是空。

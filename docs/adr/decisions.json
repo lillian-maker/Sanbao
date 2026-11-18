@@ -19132,6 +19132,15 @@
             "子会话读取必须有页数与子运行数量上限",
             "不得把子运行放进被轮询的状态读数"
           ]
+        },
+        {
+          "id": "D22",
+          "text": "A10 第二部分：子运行读作为 /.sage/session/history 的第三个动作 sub-runs 暴露，复用该路由既有的 projection-read 准入（{kind:active-matter}），不新增路由；ServiceProviders.sessionSubRuns 返回 active matter 绑定的会话的子运行视图；matrix 只在 history 的 operations 增加 sub-runs，denominator 保持 91。",
+          "constraints": [
+            "不得为子运行新增 /.sage/session/* 路由（该前缀被要求为 protected-effect/business-command）",
+            "活跃事项由准入绑定，路由不解析 matterRef",
+            "未绑定会话时返回 unavailable/session-sub-runs-no-session"
+          ]
         }
       ]
     },

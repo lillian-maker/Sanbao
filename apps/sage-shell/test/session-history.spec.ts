@@ -218,6 +218,7 @@ describe('the history route (ticket 009)', () => {
     const seen: unknown[] = []
     const providers = withProjectionReadTestAdmission(createUnavailableFirstService(null, {
       sessionHistoryList: async (request) => { seen.push({ list: request }); return { state: 'read', runs: [], hasMore: false, nextBeforeSeq: null } },
+      sessionSubRuns: async () => Response.json({ state: 'read', parentSessionId: 's-parent', subRuns: [] }),
       sessionHistoryDetail: async (request) => { seen.push({ detail: request }); return { state: 'missing', runSeq: request.runSeq, code: 'marker' } },
     }))
     const post = (body: unknown) => handleSageServiceRequest(
@@ -231,6 +232,9 @@ describe('the history route (ticket 009)', () => {
     expect((await post({ action: 'detail' })).status).toBe(400)
     expect((await post({ action: 'list', beforeSeq: -1 })).status).toBe(400)
     expect((await post({ action: 'list', extra: 1 })).status).toBe(400)
+    // A10: sub-runs rides this route's existing admission; the parser takes exactly one member.
+    expect(await (await post({ action: 'sub-runs' })).json()).toMatchObject({ state: 'read', parentSessionId: 's-parent', subRuns: [] })
+    expect((await post({ action: 'sub-runs', matterRef: 'x' })).status).toBe(400)
 
     const unwired = withProjectionReadTestAdmission(createUnavailableFirstService(null, {}))
     const postUnwired = (body: unknown) => handleSageServiceRequest(

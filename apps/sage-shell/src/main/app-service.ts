@@ -1319,6 +1319,7 @@ export function createSageAppServiceProviders(options: SageAppServiceOptions): S
     ...(options.sessionHistory === undefined ? {} : { sessionHistory: options.sessionHistory }),
     ...(options.sessionHistoryList === undefined ? {} : { sessionHistoryList: options.sessionHistoryList }),
     ...(options.sessionHistoryDetail === undefined ? {} : { sessionHistoryDetail: options.sessionHistoryDetail }),
+    ...(options.sessionSubRuns === undefined ? {} : { sessionSubRuns: options.sessionSubRuns }),
     ...(options.sessionClarifications === undefined ? {} : { sessionClarifications: options.sessionClarifications }),
     ...(options.sessionClarificationAnswer === undefined ? {} : { sessionClarificationAnswer: options.sessionClarificationAnswer }),
     ...(options.sessionAnchors === undefined ? {} : { sessionAnchors: options.sessionAnchors }),

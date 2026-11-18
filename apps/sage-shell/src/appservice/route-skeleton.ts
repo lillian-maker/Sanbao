@@ -729,6 +729,15 @@ export async function handleSageServiceRequest(request: Request, deps: ServiceDe
         () => serviceJson({ state: 'refused', code: 'session-history-unavailable' }, 200),
       )
     }
+    if (parsed.action === 'sub-runs') {
+      return runProjectionRead(
+        deps,
+        'session.history.sub-runs',
+        { kind: 'active-matter' },
+        () => deps.providers.sessionSubRuns(),
+        () => serviceJson({ state: 'unavailable', code: 'session-sub-runs-unavailable' }, 200),
+      )
+    }
     return runProjectionRead(
       deps,
       'session.history.detail',
@@ -1967,6 +1976,7 @@ function isAttemptStatusRequest(body: string): boolean {
 function parseSessionHistoryRequest(body: string):
   | { readonly action: 'list', readonly beforeSeq?: number }
   | { readonly action: 'detail', readonly runSeq: number }
+  | { readonly action: 'sub-runs' }
   | undefined {
   let value: unknown
   try { value = JSON.parse(body) } catch { return undefined }
@@ -1984,6 +1994,10 @@ function parseSessionHistoryRequest(body: string):
     if (keys.length !== 2 || !keys.every((key) => ['action', 'runSeq'].includes(key))) return undefined
     if (!isInt(record.runSeq)) return undefined
     return { action: 'detail', runSeq: record.runSeq }
+  }
+  if (record.action === 'sub-runs') {
+    if (keys.length !== 1) return undefined
+    return { action: 'sub-runs' }
   }
   return undefined
 }

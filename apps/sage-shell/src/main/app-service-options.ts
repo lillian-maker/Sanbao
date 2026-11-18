@@ -308,6 +308,8 @@ export interface SageAppServiceOptions {
   readonly queueItemUpdate?: (request: { readonly action: 'edit', readonly itemId: string, readonly text: string } | { readonly action: 'remove', readonly itemId: string }, matterRef: string) => QueueItemOutcome | Promise<QueueItemOutcome>
   readonly sessionHistory?: () => SessionHistoryStatus
   readonly sessionHistoryList?: (request: { readonly beforeSeq?: number }) => Promise<SessionRunListOutcome>
+  /** A10: the active matter's session subagent children. */
+  readonly sessionSubRuns?: () => Promise<Response>
   readonly sessionHistoryDetail?: (request: { readonly runSeq: number }) => Promise<SessionRunDetailOutcome>
   /** Ticket 034: the clarification loop — the live pending cards plus the one answer write. */
   readonly sessionClarifications?: () => Promise<ClarificationStatus>
