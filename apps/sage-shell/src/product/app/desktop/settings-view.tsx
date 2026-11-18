@@ -40,6 +40,8 @@ export interface DesktopSettingsViewProps {
   readonly modelRoutes?: ModelRoutesController
   /** A17: the per-route telemetry aggregate; absent keeps the pane without that section. */
   readonly routeMetrics?: import('./route-metrics-parsers.js').DesktopRouteMetrics | null
+  /** A17 ①: the per-preset routing rules. */
+  readonly routing?: import('./route-metrics-parsers.js').DesktopRoutingPolicy
   /** Wave voice: the local settings controller. Supplying it makes the voice pane's word-draft
    *  save real (GET/POST /.sage/settings) and reads the family on open; absent keeps the pane a
    *  display-only shell with the honest disabled state. */
@@ -476,7 +478,7 @@ const NAV_GROUPS: readonly SettingsNavGroup[] = ['个人', '集成', '编码', '
 /** R17-A (wave 1, QDR.P06): the settings surface — the observed navigation (返回应用 / 搜索设置 /
  *  the grouped entries) over the reproduced pages. The default pane stays 外观与显示 so every
  *  existing appearance acceptance (walkthrough / DMG-06 / specs) keeps its landing state. */
-export function DesktopSettingsView({ controller, credential, modelRoutes, routeMetrics, leaves, account, settings, onBack, onNavigatePage, initialPane, diagnostics }: DesktopSettingsViewProps): ReactNode {
+export function DesktopSettingsView({ controller, credential, modelRoutes, routeMetrics, routing, leaves, account, settings, onBack, onNavigatePage, initialPane, diagnostics }: DesktopSettingsViewProps): ReactNode {
   const [pane, setPane] = useState<SettingsPane>('appearance')
   const [enterpriseOpen, setEnterpriseOpen] = useState(false)
   // Deep-link: a caller (ModelSelector → 前往模型设置) may name the opening pane; ordinary
@@ -540,7 +542,8 @@ export function DesktopSettingsView({ controller, credential, modelRoutes, route
               ? <ModelsPane
                   {...(credential === undefined ? {} : { credential })}
                   {...(modelRoutes === undefined ? {} : { modelRoutes })}
-                  {...(routeMetrics === undefined ? {} : { routeMetrics })} />
+                  {...(routeMetrics === undefined ? {} : { routeMetrics })}
+                  {...(routing === undefined ? {} : { routing })} />
               : pane === 'notifications'
                 ? <NotificationsPane {...(settings === undefined ? {} : { settings })} />
                 : pane === 'memory'

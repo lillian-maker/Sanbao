@@ -1,6 +1,6 @@
 import { InstanceCredentialCard, ModelSelectMenu, routeApiFor, routeKindLabel, routeSaveNotice, routeTestLabel, type DeepseekModelsRead, type ModelsPanel } from './settings-models-controls.js'
 import { useEffect, useState, type ReactNode } from 'react'
-import { RouteMetricsSection } from './settings-route-metrics.js'
+import { RouteMetricsSection } from './settings-route-metrics.js'; import { RoutingSection } from './settings-routing-pane.js'
 import { buildMagpieExportLink, parseBatchModelInput, parseMagpieImportPayload, RELAY_HUB_PRESETS, type RelayHubPreset , recordRelayFailure } from './relay-hub-engine.js'
 
 import { Icon } from './icons.js'
@@ -25,11 +25,12 @@ import {
 } from './settings-models.js'
 import { explainRefusal } from './reason-copy.js'
 
-export function ModelsPane({ credential, modelRoutes, routeMetrics }: {
+export function ModelsPane({ credential, modelRoutes, routeMetrics, routing }: {
   readonly credential?: InstanceCredentialController
   readonly modelRoutes?: ModelRoutesController
   /** A17: the per-route aggregate; absent keeps the pane without that section. */
   readonly routeMetrics?: import('./route-metrics-parsers.js').DesktopRouteMetrics | null
+  readonly routing?: import('./route-metrics-parsers.js').DesktopRoutingPolicy
 }): ReactNode {
   // Q3-20: 阿里云百炼 has no writable route, so it is no longer in the menu; the default form
   // must not open on a provider the list cannot show. DeepSeek is the one real route whose card
@@ -791,5 +792,6 @@ export function ModelsPane({ credential, modelRoutes, routeMetrics }: {
       : null}
 
       <RouteMetricsSection {...(routeMetrics === undefined ? {} : { routeMetrics })} />
+      <RoutingSection {...(routing === undefined ? {} : { routing })} {...(modelRoutes === undefined ? {} : { modelRoutes })} />
   </section>
 }
