@@ -57,3 +57,22 @@ describe('per-preset routing policy (A17)', () => {
     } finally { rmSync(dir, { recursive: true, force: true }) }
   })
 })
+
+describe('writing the routing policy (A17)', () => {
+  it('round-trips a valid set and rejects the invalid ones without touching the file', async () => {
+    const { writeRoutingPolicy } = await import('../src/main/model-routing.js')
+    const dir = mkdtempSync(join(tmpdir(), 'sage-routing-w-'))
+    try {
+      expect(writeRoutingPolicy(dir, [rule('agt-001', 'deepseek-reasoner')])).toEqual({ ok: true })
+      const read = readRoutingPolicy(dir)
+      if (read.state !== 'read') throw new Error('expected read')
+      expect(read.rules.map((entry) => entry.preset)).toEqual(['agt-001'])
+
+      expect(writeRoutingPolicy(dir, [rule('agt-001', 'a'), rule('agt-001', 'b')])).toEqual({ ok: false, code: 'routing-rule-duplicate' })
+      expect(writeRoutingPolicy(dir, [{ preset: 'BAD PRESET', primary: { provider: 'p', model: 'm' }, fallbacks: [] }])).toEqual({ ok: false, code: 'routing-rule-invalid' })
+      const after = readRoutingPolicy(dir)
+      if (after.state !== 'read') throw new Error('expected read')
+      expect(after.rules.map((entry) => entry.primary.model)).toEqual(['deepseek-reasoner'])
+    } finally { rmSync(dir, { recursive: true, force: true }) }
+  })
+})

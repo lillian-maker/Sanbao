@@ -5,8 +5,9 @@
  * taxonomy of its own. The policy is device-local JSON; an absent file is an honest empty policy,
  * a malformed one is `unavailable` (never "no rules", which would read as "use the default").
  */
-import { existsSync, readFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { randomUUID } from 'node:crypto'
+import { dirname, join } from 'node:path'
 
 export const ROUTING_POLICY_SCHEMA = 'sage.model-routing.v1'
 export const MAX_ROUTING_RULES = 64
@@ -90,4 +91,32 @@ export function readRoutingPolicy(root: string): RoutingPolicy {
 export function resolveRouteChain(rules: readonly RoutingRule[], preset: string): readonly RouteChoice[] {
   const rule = rules.find((entry) => entry.preset === preset)
   return rule === undefined ? [] : [rule.primary, ...rule.fallbacks]
+}
+
+/**
+ * Replace the policy. Validation runs before any write, so a rejected set leaves the previous file
+ * intact; the temp file is same-directory, 0600, and the rename is the only commit point.
+ */
+export function writeRoutingPolicy(root: string, rules: readonly RoutingRule[]): { readonly ok: true } | { readonly ok: false, readonly code: string } {
+  if (rules.length > MAX_ROUTING_RULES) return { ok: false, code: 'routing-rule-limit-reached' }
+  const validated: RoutingRule[] = []
+  const seen = new Set<string>()
+  for (const rule of rules) {
+    const parsed = parseRule(rule)
+    if (parsed === null) return { ok: false, code: 'routing-rule-invalid' }
+    if (seen.has(parsed.preset)) return { ok: false, code: 'routing-rule-duplicate' }
+    seen.add(parsed.preset)
+    validated.push(parsed)
+  }
+  const file = routingPolicyPath(root)
+  const temporary = `${file}.${randomUUID()}.tmp`
+  try {
+    mkdirSync(join(dirname(file)), { recursive: true, mode: 0o700 })
+    writeFileSync(temporary, `${JSON.stringify({ schemaVersion: ROUTING_POLICY_SCHEMA, rules: validated }, null, 2)}\n`, { encoding: 'utf8', mode: 0o600, flag: 'wx' })
+    renameSync(temporary, file)
+    return { ok: true }
+  } catch {
+    try { rmSync(temporary, { force: true }) } catch { /* best-effort cleanup */ }
+    return { ok: false, code: 'routing-policy-write-failed' }
+  }
 }
