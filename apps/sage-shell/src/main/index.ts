@@ -470,8 +470,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     },
   }
   const { knowledgeWiring, collaborationWiring, expertDirectoryWiring, memoryWiring, reviewWiring, graphWiring, inboxWiring, billingWiring, workspaceRulesWiring } = createKnowledgeAndCollaborationWiring(paths)
-  const knowledgeReadWiring = createKnowledgeReadWiring(paths)
-  const acceptanceWiring = createAcceptanceWiring(paths)
+  const knowledgeReadWiring = createKnowledgeReadWiring(paths); const acceptanceWiring = createAcceptanceWiring(paths)
   const { wiring: notificationWiring, delivery: notificationDelivery } = createNotificationRuntime({
     paths,
     settings: () => settings.snapshot(),
