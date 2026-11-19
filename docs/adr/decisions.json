@@ -19474,6 +19474,73 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0500",
+      "title": "ADR-0500 · A15 Computer Use 准入设计（设计先行）",
+      "status": "proposed（2026-11-19，用户指令「做 A15」；**本记录不授权实现**）",
+      "date": "2026-11-19",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "Computer Use 动作白名单为封闭集：观察组 8 个 method 与输入组 10 个 method；launchApp 与 activate 不在 Sage 白名单；未列出的 method 默认拒绝。",
+          "constraints": [
+            "allow-list 而非 deny-list",
+            "上游新增 method 不得自动获得能力"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "每个输入动作产生一次 approval relay 等待；观察组不逐次询问；reason 必须携带动作摘要；standing grant 只允许 connector scope 且默认 allowed-once。",
+          "constraints": [
+            "不得声称等待卡能展示参数预览（relay 无参数）",
+            "不得默认发放常驻授权",
+            "决策词仅 allowed-once/rejected"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "中止只停止未来动作：撤回即 cancelled，会话暂停/退出结算全部 pending；已送达输入不可回滚，拒绝后台投递后不得前台重试。",
+          "constraints": [
+            "不得把中止描述为撤销已执行动作",
+            "不得在拒绝后自动改前台重试"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "截图证据为窗口级、由 provider 产生并进入 attachment-local（内容寻址、0600、4 MiB/2048² 归一化），durable 日志只存引用；不新建截图 store。",
+          "constraints": [
+            "禁止全屏捕获",
+            "禁止 renderer getDisplayMedia",
+            "不得使用 artifacts store 或内存 attachments 名册作证据仓库"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "审计复用 A12 的 toolAudit 投影，展示方法、审批结论、失败文本与证据引用；不建第二本审计或审批账本。",
+          "constraints": [
+            "approval/asked→decided 是唯一 durable 审批事实",
+            "不得编造拒绝原因词表"
+          ]
+        },
+        {
+          "id": "D6",
+          "text": "实现前置条件单列且未授权：实验包接入需显式裁决、macOS 仅辅助功能/屏幕录制两项、TCC 每轮人工授权、helper 入签名计划、截图需图像输入路由、新 actionScope 需 revision 登记。",
+          "constraints": [
+            "本记录不得被引用为实现授权",
+            "权限主张不得超出 ADR-0069 两项"
+          ]
+        },
+        {
+          "id": "D7",
+          "text": "本版不新增 UI、设置项、技能条目或 host 依赖；设置叶保持只读未接线；偏离 Figma 最终版需用户显式裁决。",
+          "constraints": [
+            "不得新增设置 pane 或开关",
+            "不得新增 computer-use 技能条目",
+            "不得改打包隐私边界"
+          ]
+        }
+      ]
     }
   ]
 }
