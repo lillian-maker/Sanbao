@@ -66,6 +66,8 @@ export type DesktopRunDetail =
     readonly outputTruncated: boolean
     readonly userTexts: readonly string[]
     readonly clarifications: readonly DesktopRunClarification[]
+    readonly toolAudit: readonly DesktopToolAuditEntry[]
+    readonly toolAuditDropped: number
   }
   | { readonly kind: 'missing'; readonly runSeq: number; readonly code: string }
   | { readonly kind: 'no-session' }
@@ -77,6 +79,20 @@ export interface DesktopRunClarification {
   readonly selected: readonly string[]
   readonly custom: string | null
   readonly answered: boolean
+}
+
+/** A12: one tool call from a run's durable log, with its result and durable approval pair. */
+export interface DesktopToolAuditEntry {
+  readonly callId: string
+  readonly name: string
+  readonly seq: number
+  readonly at: number | null
+  readonly state: 'ok' | 'failed' | 'pending'
+  readonly resultAt: number | null
+  readonly failureText: string | null
+  readonly approvalAskedReason: string | null
+  readonly approvalOutcome: 'allowed-once' | 'rejected' | 'cancelled' | 'unavailable' | 'pending' | null
+  readonly approvalAmbiguous: boolean
 }
 
 export type DesktopAnchorOutcome =
@@ -154,6 +170,41 @@ function intOrNull(value: unknown): number | null | undefined {
 function strOrNull(value: unknown): string | null | undefined {
   if (value === null) return null
   return typeof value === 'string' ? value : undefined
+}
+
+function numOrNull(value: unknown): number | null | undefined {
+  if (value === null) return null
+  return typeof value === 'number' && Number.isFinite(value) ? value : undefined
+}
+
+const APPROVAL_OUTCOMES = ['allowed-once', 'rejected', 'cancelled', 'unavailable', 'pending'] as const
+
+function parseToolAuditEntry(value: unknown): DesktopToolAuditEntry | null {
+  if (!isRecord(value)) return null
+  const seq = intOrNull(value.seq)
+  const at = numOrNull(value.at)
+  const resultAt = numOrNull(value.resultAt)
+  const failureText = strOrNull(value.failureText)
+  const approvalAskedReason = strOrNull(value.approvalAskedReason)
+  if (typeof value.callId !== 'string' || value.callId === '' || typeof value.name !== 'string') return null
+  if (seq === null || seq === undefined || at === undefined || resultAt === undefined) return null
+  if (failureText === undefined || approvalAskedReason === undefined) return null
+  if (value.state !== 'ok' && value.state !== 'failed' && value.state !== 'pending') return null
+  const outcome = value.approvalOutcome
+  if (!(outcome === null || APPROVAL_OUTCOMES.some((candidate) => candidate === outcome))) return null
+  if (typeof value.approvalAmbiguous !== 'boolean') return null
+  return {
+    callId: value.callId,
+    name: value.name,
+    seq,
+    at,
+    state: value.state,
+    resultAt,
+    failureText,
+    approvalAskedReason,
+    approvalOutcome: outcome as DesktopToolAuditEntry['approvalOutcome'],
+    approvalAmbiguous: value.approvalAmbiguous,
+  }
 }
 
 function parseRun(value: unknown): DesktopHistoryRun | null {
@@ -246,6 +297,15 @@ export function classifyRunDetail(input: unknown): DesktopRunDetail {
     if (parsed === null) return { kind: 'refused', code: UNRECOGNISED }
     clarifications.push(parsed)
   }
+  if (!Array.isArray(input.toolAudit)) return { kind: 'refused', code: UNRECOGNISED }
+  const toolAudit: DesktopToolAuditEntry[] = []
+  for (const candidate of input.toolAudit) {
+    const parsed = parseToolAuditEntry(candidate)
+    if (parsed === null) return { kind: 'refused', code: UNRECOGNISED }
+    toolAudit.push(parsed)
+  }
+  const toolAuditDropped = intOrNull(input.toolAuditDropped)
+  if (toolAuditDropped === null || toolAuditDropped === undefined) return { kind: 'refused', code: UNRECOGNISED }
   // `error` and `retries` are optional on the wire (older producers omit them); an absent one
   // becomes null rather than failing the whole read.
   let errorCode: string | null = null
@@ -272,6 +332,8 @@ export function classifyRunDetail(input: unknown): DesktopRunDetail {
     outputTruncated: input.outputTruncated,
     userTexts,
     clarifications,
+    toolAudit,
+    toolAuditDropped,
   }
 }
 

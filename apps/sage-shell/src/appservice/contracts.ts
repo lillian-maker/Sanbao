@@ -2375,6 +2375,30 @@ export interface RunClarificationView {
   readonly answered: boolean
 }
 
+/** A12: one tool call from a run's durable log, joined with its result and its durable approval
+ *  pair (`approval/asked` → `approval/decided`, by the base's own ask id). Arguments are
+ *  deliberately absent: write-family arguments carry full file content and no general redaction
+ *  exists in main. `failureText` is the only place a denial sentence exists — the durable result
+ *  carries no error code for an approval rejection. */
+export interface RunToolAuditEntry {
+  readonly callId: string
+  readonly name: string
+  /** `tool/call` event seq and wall-clock time (ms); null time when the envelope carried none. */
+  readonly seq: number
+  readonly at: number | null
+  readonly state: 'ok' | 'failed' | 'pending'
+  readonly resultAt: number | null
+  /** First 400 chars of a failed result's text; null for ok/pending calls. */
+  readonly failureText: string | null
+  /** The asker's "why we are asking" note; never the denial reason itself. */
+  readonly approvalAskedReason: string | null
+  /** The durable approval outcome, `pending` when an ask was recorded without a decision, or
+   *  null when no ask shared this call's id. */
+  readonly approvalOutcome: 'allowed-once' | 'rejected' | 'cancelled' | 'unavailable' | 'pending' | null
+  /** True when more than one durable ask shared this callId — no outcome is claimed. */
+  readonly approvalAmbiguous: boolean
+}
+
 export type SessionRunDetailOutcome =
   | {
       readonly state: 'read'
@@ -2393,6 +2417,10 @@ export type SessionRunDetailOutcome =
       readonly userTexts: readonly string[]
       /** Ticket 034: the run's clarifications, parsed from `tool/call`/`tool/result` events. */
       readonly clarifications: readonly RunClarificationView[]
+      /** A12: the run's tool calls joined with results and durable approvals, oldest first. */
+      readonly toolAudit: readonly RunToolAuditEntry[]
+      /** A12: how many older calls the row cap dropped — named, never silently cut. */
+      readonly toolAuditDropped: number
     }
   /** US-100: an unreadable run stays missing — never a blank success. */
   | { readonly state: 'missing', readonly runSeq: number, readonly code: string }

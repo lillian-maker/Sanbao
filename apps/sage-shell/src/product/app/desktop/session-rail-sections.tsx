@@ -471,6 +471,22 @@ export function SessionArchiveSection({
   </section>
 }
 
+/** A12: 工具审计行的固定措辞。结论词只翻译，不推断「谁拒的」——策略自动拒与用户点拒在
+ *  durable 事件上完全同形。 */
+const AUDIT_STATE_LABEL: Readonly<Record<'ok' | 'failed' | 'pending', string>> = {
+  ok: '成功',
+  failed: '失败',
+  pending: '未返回',
+}
+
+const AUDIT_APPROVAL_LABEL: Readonly<Record<'allowed-once' | 'rejected' | 'cancelled' | 'unavailable' | 'pending', string>> = {
+  'allowed-once': '已允许一次',
+  rejected: '已拒绝',
+  cancelled: '已取消',
+  unavailable: '无审批通道',
+  pending: '待决定',
+}
+
 function RunDetailBody({ detail }: { readonly detail: DesktopRunDetail }): ReactNode {
   if (detail.kind === 'read') {
     return <>
@@ -491,6 +507,24 @@ function RunDetailBody({ detail }: { readonly detail: DesktopRunDetail }): React
           <span className="tool-result-note">{item.answered ? `已回答：${item.selected.join('、') || item.custom || '（空）'}` : '未回答'}</span>
         </li>)}
       </ul>}
+      <div className="archive-tool-audit" aria-label="工具调用审计">
+        <p className="tool-result-note">工具调用审计{detail.toolAuditDropped > 0 ? ` · 较早 ${String(detail.toolAuditDropped)} 条未列出` : ''}</p>
+        {detail.toolAudit.length === 0
+          ? <p className="control-note">本轮没有记录工具调用。</p>
+          : <ul className="archive-clarifications">
+            {detail.toolAudit.map((entry) => <li key={entry.callId}>
+              <span className="control-item-badge">{AUDIT_STATE_LABEL[entry.state]}</span>
+              <span className="control-item-text">{entry.name}</span>
+              <span className="tool-result-note">
+                {entry.at === null ? '时间未记录' : new Date(entry.at).toTimeString().slice(0, 8)}
+                {entry.approvalOutcome === null ? '' : ` · 审批：${AUDIT_APPROVAL_LABEL[entry.approvalOutcome]}`}
+                {entry.approvalAmbiguous ? ' · 审批归因不唯一（同一调用有多条询问）' : ''}
+                {entry.approvalAskedReason === null ? '' : ` · 询问原因：${entry.approvalAskedReason}`}
+              </span>
+              {entry.failureText === null ? null : <span className="tool-result-note">{entry.failureText}</span>}
+            </li>)}
+          </ul>}
+      </div>
     </>
   }
   if (detail.kind === 'missing') return <p className="control-note" role="status" data-reason={detail.code}>该运行读不到。</p>

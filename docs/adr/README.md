@@ -576,6 +576,7 @@
 | ADR-0493 | B6 立项：多专家编排运行时与协作图谱读模型（D1 范围、D2 main 权威边界、D3 P1–P4 阶段门、D4 执行边与声明边语义分离、D5 明确不做）；画布 UI 与 `@xyflow/react` 准入仍按既有触发条件重评。 | [Note](../notes/proposed/architecture/2026-11-17-b6-orchestration-runtime-charter.md) |
 | ADR-0494 | 审计 must 三项（2026-11-18）：Playbook 读取 fail closed 且损坏文件不被重写（D1）、`playbook.run` 无条件过 session-core 授权而 `save` 保持设备本地（D2）、打包溯源以生产端 stamp 为准且 HEAD 不一致即拒绝装配（D3）。 | [Note](../notes/implemented/architecture/2026-11-18-audit-must-fixes.md) |
 | ADR-0495 | A11 工具目录读模型：新只读桥端点 `tools/catalog` 返回全局层全部模型可见工具（D1）、来源只报 mcp / shared 两值因注册表无 origin 字段（D2）、审批只报连接器授权且不调用会消费 allowedOnce 的 `covers()`（D3）、目录折叠进 `/.sage/state` 槽而不新增路由（D4）、读取失败整体具名不可用（D5）。 | [Note](../notes/implemented/architecture/2026-11-19-tool-catalog-read-model.md) |
+| ADR-0496 | A12 工具审计读模型：扩展 `/.sage/session/history` detail 输出 `toolAudit`/`toolAuditDropped` 而不新增路由（D1）、tool/call 与 tool/result 按 callId 配对且 ask 不唯一时不断言结论（D2）、不投影 arguments 且失败说明只取正文前 400 字符（D3）、只翻译基座四个审批结论不推断拒绝主体（D4）、200 行上限并具名丢弃数（D5）、渲染在会话档案运行详情内（D6）。 | [Note](../notes/implemented/architecture/2026-11-19-tool-audit-read-model.md) |
 - 日期：YYYY-MM-DD
 - 决策者：<人/角色>
 - 决策记录：[Note](../notes/{lifecycle}/{class}/YYYY-MM-DD-topic.md)

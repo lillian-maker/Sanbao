@@ -15,7 +15,7 @@
  *   missing — never a blank success (US-100). In-flight runs (open `turn/start` without `turn/end`)
  *   are listed honestly with `endSeq: null`.
  */
-import type { RunClarificationView, SessionHistoryRunView, SessionHistoryStatus, SessionRunDetailOutcome, SessionRunListOutcome } from '../appservice/contracts.js'
+import type { RunClarificationView, RunToolAuditEntry, SessionHistoryRunView, SessionHistoryStatus, SessionRunDetailOutcome, SessionRunListOutcome } from '../appservice/contracts.js'
 import { turnEndError, turnEndKind } from './session-channel.js'
 import type { BridgeCaller } from './workspace-adoption.js'
 import { readRunList, readTargetRun } from './session-run-window.js'
@@ -31,6 +31,13 @@ const MAX_CLARIFY_QUESTIONS = 8
 const MAX_CLARIFY_TEXT = 1000
 const MAX_CLARIFY_TOTAL = 24
 const MAX_CLARIFY_SELECTED = 16
+// A12: the tool-audit fold is bounded so one huge run cannot flood the detail answer.
+const MAX_AUDIT_ROWS = 200
+const MAX_AUDIT_FAILURE = 400
+const MAX_AUDIT_REASON = 200
+const MAX_AUDIT_NAME = 128
+const DECIDED_OUTCOMES = ['allowed-once', 'rejected', 'cancelled', 'unavailable'] as const
+type DecidedOutcome = typeof DECIDED_OUTCOMES[number]
 
 export interface SessionHistoryDeps {
   readonly callBridge: BridgeCaller
@@ -139,8 +146,99 @@ function clarificationsOf(records: readonly unknown[]): RunClarificationView[] {
   return views
 }
 
-/** Fold one bounded page of durable events into run rows (chronological in, rows are reversed by callers). */
-export function runsOfRecords(records: readonly unknown[]): { readonly runs: RunAccumulator[], readonly earliestSeq: number | null } {
+/** A12: fold one run window into read-only tool-audit rows.
+ *
+ * Facts and their limits:
+ * - `tool/call` is the only record of the invocation; its `arguments` are NOT projected (write
+ *   family carries whole file contents and main has no general redaction).
+ * - `tool/result` proves the outcome: `isError === true` means failed. An approval rejection
+ *   carries no error code — the denial sentence lives only in the result text.
+ * - `approval/asked`/`approval/decided` are the durable pair; they join each other by the base's
+ *   ask id and join a call by `asked.callId`. The relay's requestId is a different id domain and
+ *   never appears in the log. A callId with more than one ask claims no outcome (same rule the
+ *   approval receipt reconciler uses).
+ * - `approval/asked.reason` is why the asker asked, never why the answer was no.
+ */
+function toolAuditOf(records: readonly unknown[]): { readonly rows: RunToolAuditEntry[], readonly dropped: number } {
+  const calls = new Map<string, { name: string, seq: number, at: number | null, order: number }>()
+  const results = new Map<string, { failed: boolean, text: string | null, at: number | null }>()
+  const asks = new Map<string, { callId: string | null, reason: string | null }>()
+  const decisions = new Map<string, { outcome: DecidedOutcome }>()
+  let order = 0
+  for (const record of records) {
+    const event = eventOf(record)
+    if (event === undefined) continue
+    const data = event.data
+    if (event.type === 'tool/call' && isRecord(data)
+      && typeof data.callId === 'string' && data.callId !== ''
+      && typeof data.name === 'string' && data.name !== '') {
+      calls.set(data.callId, {
+        name: data.name.slice(0, MAX_AUDIT_NAME),
+        seq: typeof event.seq === 'number' && Number.isSafeInteger(event.seq) ? event.seq : 0,
+        at: typeof event.time === 'number' && Number.isFinite(event.time) ? event.time : null,
+        order: order++,
+      })
+      continue
+    }
+    if (event.type === 'tool/result' && isRecord(data) && isRecord(data.message)) {
+      const message = data.message
+      const callId = typeof message.callId === 'string' ? message.callId
+        : typeof message.toolCallId === 'string' ? message.toolCallId
+          : isRecord(message.source) && typeof message.source.callId === 'string' ? message.source.callId : null
+      if (callId === null || callId === '') continue
+      const text = textOf(message.content)
+      results.set(callId, {
+        failed: message.isError === true,
+        text: text === null ? null : text.slice(0, MAX_AUDIT_FAILURE),
+        at: typeof event.time === 'number' && Number.isFinite(event.time) ? event.time : null,
+      })
+      continue
+    }
+    if (event.type === 'approval/asked' && isRecord(data) && typeof data.id === 'string' && data.id !== '') {
+      asks.set(data.id, {
+        callId: typeof data.callId === 'string' && data.callId !== '' ? data.callId : null,
+        reason: typeof data.reason === 'string' && data.reason !== '' ? data.reason.slice(0, MAX_AUDIT_REASON) : null,
+      })
+      continue
+    }
+    if (event.type === 'approval/decided' && isRecord(data) && typeof data.id === 'string') {
+      const outcome = DECIDED_OUTCOMES.find((value) => value === data.outcome)
+      if (outcome !== undefined) decisions.set(data.id, { outcome })
+    }
+  }
+  const asksByCall = new Map<string, Array<{ id: string, reason: string | null }>>()
+  for (const [id, ask] of asks) {
+    if (ask.callId === null) continue
+    const listed = asksByCall.get(ask.callId) ?? []
+    listed.push({ id, reason: ask.reason })
+    asksByCall.set(ask.callId, listed)
+  }
+  const ordered = [...calls.entries()].sort((left, right) =>
+    left[1].seq !== right[1].seq ? left[1].seq - right[1].seq : left[1].order - right[1].order)
+  const kept = ordered.slice(-MAX_AUDIT_ROWS)
+  const rows = kept.map(([callId, call]): RunToolAuditEntry => {
+    const result = results.get(callId)
+    const matched = asksByCall.get(callId) ?? []
+    const ambiguous = matched.length > 1
+    const ask = matched.length === 1 ? matched[0]! : null
+    const decided = ask === null ? undefined : decisions.get(ask.id)
+    return {
+      callId,
+      name: call.name,
+      seq: call.seq,
+      at: call.at,
+      state: result === undefined ? 'pending' : result.failed ? 'failed' : 'ok',
+      resultAt: result?.at ?? null,
+      failureText: result !== undefined && result.failed ? result.text : null,
+      approvalAskedReason: ambiguous ? null : ask?.reason ?? null,
+      approvalOutcome: ambiguous ? null : ask === null ? null : decided?.outcome ?? 'pending',
+      approvalAmbiguous: ambiguous,
+    }
+  })
+  return { rows, dropped: ordered.length - kept.length }
+}
+
+/** Fold one bounded page of durable events into run rows (chronological in, rows are reversed by callers). */export function runsOfRecords(records: readonly unknown[]): { readonly runs: RunAccumulator[], readonly earliestSeq: number | null } {
   const runs: RunAccumulator[] = []
   let open: RunAccumulator | null = null
   let earliestSeq: number | null = null
@@ -324,6 +422,7 @@ export function createSessionHistory(deps: SessionHistoryDeps): SessionHistorySt
           if (text !== null) userTexts.push(text.slice(0, MAX_USER_CHARS))
         }
       }
+      const audit = toolAuditOf(inWindow)
       const outcome: SessionRunDetailOutcome = {
         state: 'read',
         runSeq: run.runSeq,
@@ -339,6 +438,8 @@ export function createSessionHistory(deps: SessionHistoryDeps): SessionHistorySt
         outputTruncated: output !== null && output.length > MAX_OUTPUT_CHARS,
         userTexts,
         clarifications: clarificationsOf(inWindow),
+        toolAudit: audit.rows,
+        toolAuditDropped: audit.dropped,
       }
       if (state !== null && state.matterRef === input.matterRef) state = { ...state, detail: outcome }
       return outcome

@@ -19229,6 +19229,66 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0496",
+      "title": "ADR-0496 · A12 工具审计读模型",
+      "status": "accepted（2026-11-19，用户指令「做 A12」）",
+      "date": "2026-11-19",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "工具审计作为 /.sage/session/history detail 的扩展字段 toolAudit/toolAuditDropped，不新增路由、action、projection operation、grant 或 provider。",
+          "constraints": [
+            "route-authority 分母保持 91",
+            "read-only 计数保持 16",
+            "不新增 PROJECTION_READ_OPERATIONS 条目"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "tool/call 与 tool/result 按 callId 配对；approval/asked 与 approval/decided 按 ask id 配对；ask 经 callId 连接调用；同一 callId 多条 ask 时置 approvalAmbiguous 且不断言结论。",
+          "constraints": [
+            "不得用 relay requestId 去日志里找记录",
+            "不得在候选不唯一时选一个结论",
+            "ask 无 callId 时不得按 toolName 猜测归因"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "审计行不投影 tool/call 的 arguments；失败说明只取 tool/result 文本前 400 字符。",
+          "constraints": [
+            "写族 arguments 不得进入任何投影",
+            "失败文本必须有界"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "approvalOutcome 只取 allowed-once/rejected/cancelled/unavailable/pending；不推断拒绝主体；approval/asked.reason 标为询问原因。",
+          "constraints": [
+            "不得声称用户拒绝",
+            "不得把 asked.reason 当拒绝原因",
+            "pending 表示有询问无决定"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "审计行上限 200 条并保留最新；被丢弃数写入 toolAuditDropped；工具名/失败文本/询问原因分别限 128/400/200 字符。",
+          "constraints": [
+            "不得静默裁剪",
+            "上限下保留最新而不是最旧"
+          ]
+        },
+        {
+          "id": "D6",
+          "text": "审计行渲染在会话右栏档案的运行详情内，复用既有样式类；不新增页面、设置面板或右栏 tab。",
+          "constraints": [
+            "不新增设置导航项",
+            "不新增右栏 tab",
+            "不向 page.tsx 增行"
+          ]
+        }
+      ]
     }
   ]
 }

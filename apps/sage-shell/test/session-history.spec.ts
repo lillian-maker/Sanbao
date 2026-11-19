@@ -211,6 +211,72 @@ describe('the cold-history module (ticket 009)', () => {
       { question: '预算上限？', selected: [], custom: null, answered: false },
     ])
   })
+
+  it('A12: joins each tool call with its result and the durable approval pair, and never claims an ambiguous join', async () => {
+    const timed = (seq: number, type: string, data: unknown, time: number) => ({ type: 'event', event: { seq, type, data, time } })
+    const h = await harness({
+      pages: {
+        default: page([
+          timed(10, 'turn/start', { turn: 2 }, 900),
+          timed(11, 'tool/call', { turn: 2, step: 1, callId: 'call-1', name: 'bash', arguments: { command: 'rm -rf /' } }, 1000),
+          timed(12, 'approval/asked', { id: 'ask-1', toolName: 'bash', callId: 'call-1', reason: 'sandbox escalation' }, 1100),
+          timed(13, 'approval/decided', { id: 'ask-1', outcome: 'rejected' }, 1200),
+          timed(14, 'tool/result', { turn: 2, step: 1, message: { callId: 'call-1', isError: true, content: [{ type: 'text', text: 'Error: the user rejected tool "bash"' }] } }, 1300),
+          timed(15, 'tool/call', { turn: 2, step: 2, callId: 'call-2', name: 'read', arguments: { path: '/tmp/x' } }, 1400),
+          timed(16, 'tool/result', { turn: 2, step: 2, message: { toolCallId: 'call-2', isError: false, content: [{ type: 'text', text: 'ok' }] } }, 1500),
+          timed(17, 'tool/call', { turn: 2, step: 3, callId: 'call-3', name: 'grep', arguments: {} }, 1600),
+          timed(18, 'approval/asked', { id: 'ask-2', toolName: 'write', callId: 'call-4' }, 1700),
+          timed(19, 'approval/asked', { id: 'ask-3', toolName: 'write', callId: 'call-4' }, 1750),
+          timed(20, 'tool/call', { turn: 2, step: 4, callId: 'call-4', name: 'write', arguments: {} }, 1800),
+          timed(21, 'turn/end', { reason: 'completed' }, 1900),
+        ], false),
+      },
+    })
+    await h.store.list({ matterRef: 'matter:1' })
+    const detail = await h.store.detail({ matterRef: 'matter:1', runSeq: 10 })
+    expect(detail.state).toBe('read')
+    if (detail.state !== 'read') return
+    expect(detail.toolAuditDropped).toBe(0)
+    // Arguments are deliberately absent: the audit row never carries the model's raw input.
+    expect(detail.toolAudit).toEqual([
+      {
+        callId: 'call-1', name: 'bash', seq: 11, at: 1000, state: 'failed', resultAt: 1300,
+        failureText: 'Error: the user rejected tool "bash"',
+        approvalAskedReason: 'sandbox escalation', approvalOutcome: 'rejected', approvalAmbiguous: false,
+      },
+      {
+        callId: 'call-2', name: 'read', seq: 15, at: 1400, state: 'ok', resultAt: 1500,
+        failureText: null, approvalAskedReason: null, approvalOutcome: null, approvalAmbiguous: false,
+      },
+      {
+        callId: 'call-3', name: 'grep', seq: 17, at: 1600, state: 'pending', resultAt: null,
+        failureText: null, approvalAskedReason: null, approvalOutcome: null, approvalAmbiguous: false,
+      },
+      {
+        callId: 'call-4', name: 'write', seq: 20, at: 1800, state: 'pending', resultAt: null,
+        failureText: null, approvalAskedReason: null, approvalOutcome: null, approvalAmbiguous: true,
+      },
+    ])
+  })
+
+  it('A12: caps the audit at 200 newest calls and names what it dropped', async () => {
+    const events: unknown[] = [event(10, 'turn/start', { turn: 2 })]
+    for (let index = 1; index <= 205; index += 1) {
+      const callSeq = 10 + (index - 1) * 2 + 1
+      events.push(event(callSeq, 'tool/call', { turn: 2, step: index, callId: `call-${String(index)}`, name: 'read', arguments: {} }))
+      events.push(event(callSeq + 1, 'tool/result', { turn: 2, step: index, message: { callId: `call-${String(index)}`, isError: false, content: [] } }))
+    }
+    events.push(event(430, 'turn/end', { reason: 'completed' }))
+    const h = await harness({ pages: { default: page(events, false) } })
+    await h.store.list({ matterRef: 'matter:1' })
+    const detail = await h.store.detail({ matterRef: 'matter:1', runSeq: 10 })
+    expect(detail.state).toBe('read')
+    if (detail.state !== 'read') return
+    expect(detail.toolAudit).toHaveLength(200)
+    expect(detail.toolAudit[0]?.callId).toBe('call-6')
+    expect(detail.toolAudit[199]?.callId).toBe('call-205')
+    expect(detail.toolAuditDropped).toBe(5)
+  })
 })
 
 describe('the history route (ticket 009)', () => {
