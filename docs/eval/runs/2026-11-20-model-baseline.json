@@ -1,0 +1,278 @@
+{
+  "schema": "sage.eval.v1",
+  "at": "2026-11-19T23:37:52.050Z",
+  "runner": "model",
+  "set": "all",
+  "tasks": [
+    {
+      "id": "market-entry-brief",
+      "title": "新市场进入评估",
+      "passed": true,
+      "failures": [],
+      "tokens": {
+        "uncachedInputTokens": 37,
+        "outputTokens": 208
+      },
+      "latencyMs": 312,
+      "replyChars": 326
+    },
+    {
+      "id": "competitor-negative-review",
+      "title": "竞品差评归纳",
+      "passed": true,
+      "failures": [],
+      "tokens": {
+        "uncachedInputTokens": 31,
+        "outputTokens": 155
+      },
+      "latencyMs": 89,
+      "replyChars": 253
+    },
+    {
+      "id": "weekly-amazon-report",
+      "title": "Amazon 经营周报",
+      "passed": true,
+      "failures": [],
+      "tokens": {
+        "uncachedInputTokens": 33,
+        "outputTokens": 484
+      },
+      "latencyMs": 90,
+      "replyChars": 752
+    },
+    {
+      "id": "creator-brief",
+      "title": "达人合作 brief",
+      "passed": false,
+      "failures": [
+        {
+          "kind": "contains",
+          "value": "时间线"
+        }
+      ],
+      "tokens": {
+        "uncachedInputTokens": 23,
+        "outputTokens": 800
+      },
+      "latencyMs": 81,
+      "replyChars": 1260
+    },
+    {
+      "id": "listing-rewrite",
+      "title": "Listing 重写",
+      "passed": true,
+      "failures": [],
+      "tokens": {
+        "uncachedInputTokens": 24,
+        "outputTokens": 299
+      },
+      "latencyMs": 106,
+      "replyChars": 1034
+    },
+    {
+      "id": "ppc-diagnosis",
+      "title": "PPC 诊断",
+      "passed": false,
+      "failures": [
+        {
+          "kind": "regex",
+          "value": "1[.、]"
+        }
+      ],
+      "tokens": {
+        "uncachedInputTokens": 30,
+        "outputTokens": 612
+      },
+      "latencyMs": 108,
+      "replyChars": 990
+    },
+    {
+      "id": "inventory-replenishment",
+      "title": "补货计划",
+      "passed": true,
+      "failures": [],
+      "tokens": {
+        "uncachedInputTokens": 28,
+        "outputTokens": 800
+      },
+      "latencyMs": 187,
+      "replyChars": 1331
+    },
+    {
+      "id": "returns-root-cause",
+      "title": "退货根因",
+      "passed": true,
+      "failures": [],
+      "tokens": {
+        "uncachedInputTokens": 28,
+        "outputTokens": 800
+      },
+      "latencyMs": 71,
+      "replyChars": 1348
+    },
+    {
+      "id": "compliance-scan",
+      "title": "合规风险扫描",
+      "passed": true,
+      "failures": [],
+      "tokens": {
+        "uncachedInputTokens": 25,
+        "outputTokens": 800
+      },
+      "latencyMs": 78,
+      "replyChars": 1675
+    },
+    {
+      "id": "supplier-scorecard",
+      "title": "供应商季度评分卡",
+      "passed": true,
+      "failures": [],
+      "tokens": {
+        "uncachedInputTokens": 22,
+        "outputTokens": 800
+      },
+      "latencyMs": 80,
+      "replyChars": 1369
+    },
+    {
+      "id": "pricing-review",
+      "title": "定价复盘",
+      "passed": true,
+      "failures": [],
+      "tokens": {
+        "uncachedInputTokens": 26,
+        "outputTokens": 800
+      },
+      "latencyMs": 94,
+      "replyChars": 1353
+    },
+    {
+      "id": "customer-reply",
+      "title": "客服回复草稿",
+      "passed": false,
+      "failures": [
+        {
+          "kind": "contains",
+          "value": "时限"
+        },
+        {
+          "kind": "maxChars",
+          "value": 500
+        }
+      ],
+      "tokens": {
+        "uncachedInputTokens": 32,
+        "outputTokens": 373
+      },
+      "latencyMs": 213,
+      "replyChars": 1142
+    },
+    {
+      "id": "voc-summary",
+      "title": "VOC 月度摘要",
+      "passed": true,
+      "failures": [],
+      "tokens": {
+        "uncachedInputTokens": 29,
+        "outputTokens": 241
+      },
+      "latencyMs": 74,
+      "replyChars": 392
+    },
+    {
+      "id": "new-product-screen",
+      "title": "新品初筛",
+      "passed": true,
+      "failures": [],
+      "tokens": {
+        "uncachedInputTokens": 25,
+        "outputTokens": 800
+      },
+      "latencyMs": 107,
+      "replyChars": 1377
+    },
+    {
+      "id": "ad-budget-allocation",
+      "title": "广告预算分配",
+      "passed": true,
+      "failures": [],
+      "tokens": {
+        "uncachedInputTokens": 28,
+        "outputTokens": 800
+      },
+      "latencyMs": 227,
+      "replyChars": 1232
+    },
+    {
+      "id": "logistics-mode-choice",
+      "title": "物流方式选择",
+      "passed": true,
+      "failures": [],
+      "tokens": {
+        "uncachedInputTokens": 29,
+        "outputTokens": 800
+      },
+      "latencyMs": 92,
+      "replyChars": 1197
+    },
+    {
+      "id": "brand-protection",
+      "title": "品牌保护动作",
+      "passed": false,
+      "failures": [
+        {
+          "kind": "regex",
+          "value": "[1-5][.、)]"
+        }
+      ],
+      "tokens": {
+        "uncachedInputTokens": 26,
+        "outputTokens": 559
+      },
+      "latencyMs": 108,
+      "replyChars": 907
+    },
+    {
+      "id": "tax-duties-check",
+      "title": "关税与 VAT 检查",
+      "passed": true,
+      "failures": [],
+      "tokens": {
+        "uncachedInputTokens": 25,
+        "outputTokens": 800
+      },
+      "latencyMs": 81,
+      "replyChars": 1423
+    },
+    {
+      "id": "incident-postmortem",
+      "title": "事故复盘",
+      "passed": true,
+      "failures": [],
+      "tokens": {
+        "uncachedInputTokens": 33,
+        "outputTokens": 800
+      },
+      "latencyMs": 95,
+      "replyChars": 1233
+    },
+    {
+      "id": "weekly-priorities",
+      "title": "下周优先级",
+      "passed": true,
+      "failures": [],
+      "tokens": {
+        "uncachedInputTokens": 29,
+        "outputTokens": 725
+      },
+      "latencyMs": 82,
+      "replyChars": 1151
+    }
+  ],
+  "summary": {
+    "total": 20,
+    "passed": 16,
+    "passRate": 80,
+    "tokens": 13019
+  }
+}

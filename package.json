@@ -14,7 +14,7 @@
   },
   "scripts": {
     "gate": "node scripts/gate.mjs --scope sage --mode quick",
-    "gate:full": "node scripts/eval/run.mjs --report-only --runner replay --run docs/eval/runs/latest --out tmp/outputs/eval-gate-full.json; node scripts/gate.mjs --scope sage --mode full",
+    "gate:full": "node scripts/eval/run.mjs --report-only --out tmp/outputs/eval-gate-full.json && node scripts/gate.mjs --scope sage --mode full",
     "eval": "node scripts/eval/run.mjs",
     "gate:strict": "node scripts/gate.mjs --scope sage --mode full --require-no-skip",
     "gate:list": "node scripts/gate.mjs --scope sage --list",

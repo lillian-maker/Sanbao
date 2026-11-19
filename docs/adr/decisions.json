@@ -18969,7 +18969,7 @@
     {
       "id": "ADR-0493",
       "title": "ADR-0493 · B6 立项：多专家编排运行时与协作图谱读模型",
-      "status": "accepted（2026-11-17，用户批准 B6 立项；P1–P4、N3/N4、A01 完成判定、A02 运行遥测、A03 评测基座、A04 反馈策略、A05 记忆召回、A06 知识摄入、A08 自动化执行与 A09 专家 preset 物化已落地）",
+      "status": "accepted（2026-11-17，用户批准 B6 立项；P1–P4、N3/N4、A01 完成判定、A02 运行遥测、A03 评测基座、A04 反馈策略、A05 记忆召回、A06 知识摄入、A08 自动化执行、A09 专家 preset 物化与 A03b 回归可用化已落地）",
       "date": "2026-11-17",
       "decisions": [
         {
@@ -19140,6 +19140,17 @@
             "不得为子运行新增 /.sage/session/* 路由（该前缀被要求为 protected-effect/business-command）",
             "活跃事项由准入绑定，路由不解析 matterRef",
             "未绑定会话时返回 unavailable/session-sub-runs-no-session"
+          ]
+        },
+        {
+          "id": "D23",
+          "text": "A03b 回归可用化：任务集新增 set（boundary|retention，缺省 retention；6 条带负向断言的为 boundary）；runner 新增 --set 过滤（在 summary 与 baseline 对比之前）、replay 默认运行目录 docs/eval/runs/latest、--write-baseline 从本次结果生成基线；用 model runner 直连供应商真实捕获 20 题并把捕获与报告入库 docs/eval/runs/，基线写回 docs/eval/baseline.v1.json；gate:full 的 eval 段去掉重复路径字面量并改为 && 串联（report-only 语义不变）。",
+          "constraints": [
+            "model runner 直连供应商，不得标成模型×Harness",
+            "--set 未知值必须退出 2",
+            "基线只能由 --write-baseline 生成，不得手改",
+            "gate:full 的 eval 仍为 report-only，不得因回归改变退出码",
+            "捕获只存回复与 tokens/latency，不存会话或隐私"
           ]
         }
       ]

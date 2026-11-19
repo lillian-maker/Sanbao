@@ -14,7 +14,7 @@ writeFileSync(TASKS, JSON.stringify({
   schema: 'sage.eval.tasks.v1',
   tasks: [
     { id: 'one', title: 'One', prompt: 'p1', checks: [{ kind: 'contains', value: '合规' }, { kind: 'maxChars', value: 10 }] },
-    { id: 'two', title: 'Two', prompt: 'p2', checks: [{ kind: 'regex', value: '1[.、]' }, { kind: 'notContains', value: '作为AI' }] },
+    { id: 'two', title: 'Two', set: 'boundary', prompt: 'p2', checks: [{ kind: 'regex', value: '1[.、]' }, { kind: 'notContains', value: '作为AI' }] },
   ],
 }), 'utf8')
 
@@ -59,6 +59,42 @@ test('baseline regression fails only with --fail-on-regression', async () => {
   assert.equal(await runEval(['--runner', 'replay', '--tasks', TASKS, '--run', run, '--out', out, '--baseline', baseline, '--fail-on-regression', '--report-only']), 0)
   // An absent captured run is a single skip line under --report-only, never a throw.
   assert.equal(await runEval(['--runner', 'replay', '--tasks', TASKS, '--run', join(work, 'missing'), '--report-only']), 0)
+})
+
+test('A03b: set filtering happens before the summary and the baseline comparison', async () => {
+  const run = join(work, 'run-c')
+  makeRun(run, 'one', '合规建议')
+  makeRun(run, 'two', '无编号')
+  const baseline = join(work, 'baseline-c.json')
+  writeFileSync(baseline, JSON.stringify({ schema: 'sage.eval.baseline.v1', tasks: { one: true, two: true } }), 'utf8')
+  const out = join(work, 'result-c.json')
+
+  const boundary = await runEval(['--runner', 'replay', '--tasks', TASKS, '--run', run, '--set', 'boundary', '--out', out, '--baseline', baseline, '--fail-on-regression'])
+  assert.equal(boundary, 1)
+  const boundaryReport = JSON.parse(readFileSync(out, 'utf8'))
+  assert.equal(boundaryReport.set, 'boundary')
+  assert.equal(boundaryReport.summary.total, 1)
+  assert.deepEqual(boundaryReport.tasks.map((row) => row.id), ['two'])
+  assert.deepEqual(boundaryReport.baseline.regressions, ['two'])
+
+  // A task without the field is retention; an unknown set is a usage error.
+  assert.equal(await runEval(['--runner', 'replay', '--tasks', TASKS, '--run', run, '--set', 'retention', '--out', out]), 0)
+  assert.deepEqual(JSON.parse(readFileSync(out, 'utf8')).tasks.map((row) => row.id), ['one'])
+  assert.equal(await runEval(['--runner', 'replay', '--tasks', TASKS, '--run', run, '--set', 'noise', '--out', out]), 2)
+})
+
+test('A03b: --write-baseline records this run instead of a hand-typed map', async () => {
+  const run = join(work, 'run-d')
+  makeRun(run, 'one', '合规建议')
+  const baseline = join(work, 'baseline-d.json')
+  const out = join(work, 'result-d.json')
+  assert.equal(await runEval(['--runner', 'replay', '--tasks', TASKS, '--run', run, '--out', out, '--write-baseline', baseline]), 0)
+  const written = JSON.parse(readFileSync(baseline, 'utf8'))
+  assert.equal(written.schema, 'sage.eval.baseline.v1')
+  assert.equal(written.set, 'all')
+  assert.deepEqual(written.tasks, { one: true, two: false })
+  // The generated baseline is directly usable as the regression gate's reference.
+  assert.equal(await runEval(['--runner', 'replay', '--tasks', TASKS, '--run', run, '--out', out, '--baseline', baseline, '--fail-on-regression']), 0)
 })
 
 test('model runner refuses without its key, naming the env var', async () => {

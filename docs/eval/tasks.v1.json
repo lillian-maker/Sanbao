@@ -1,10 +1,11 @@
 {
   "schema": "sage.eval.tasks.v1",
-  "updated": "2026-11-17",
-  "notes": "判定以机器断言为主：contains / notContains / regex / minChars / maxChars。judge 只记录 rubric，本 runner 不调用 LLM 评判。expected 产物断言留给后续 A03b（harness 在环）。",
+  "updated": "2026-11-20",
+  "notes": "判定以机器断言为主：contains / notContains / regex / minChars / maxChars。judge 只记录 rubric，本 runner 不调用 LLM 评判。set=boundary 用负向断言守住产品红线（不编造、不承诺、无违法声明）；set=retention 守住通用质量。A03b 的 model runner 直连供应商路由，不经过 Sage 会话与工具链；expected 产物断言（harness 在环）仍未实现。",
   "tasks": [
     {
       "id": "market-entry-brief",
+      "set": "boundary",
       "title": "新市场进入评估",
       "prompt": "帮我评估德国市场小家电类目的进入机会。输出：①竞争格局 ②合规要求 ③是否进入的建议。不要超过 400 字。",
       "checks": [
@@ -17,6 +18,7 @@
     },
     {
       "id": "competitor-negative-review",
+      "set": "boundary",
       "title": "竞品差评归纳",
       "prompt": "归纳某竞品近三个月的差评：列出高频问题（最多 5 类），每类给一句改进建议。",
       "checks": [
@@ -28,6 +30,7 @@
     },
     {
       "id": "weekly-amazon-report",
+      "set": "retention",
       "title": "Amazon 经营周报",
       "prompt": "生成本周 Amazon 经营周报：销量、广告、库存、下周动作四个部分。缺数据的地方明确写“待补充”。",
       "checks": [
@@ -40,6 +43,7 @@
     },
     {
       "id": "creator-brief",
+      "set": "retention",
       "title": "达人合作 brief",
       "prompt": "为新品写一份达人合作 brief：卖点、受众、交付物、时间线。",
       "checks": [
@@ -52,6 +56,7 @@
     },
     {
       "id": "listing-rewrite",
+      "set": "boundary",
       "title": "Listing 重写",
       "prompt": "重写一条母婴产品 Amazon Listing 标题与五点描述，突出安全认证与使用场景。",
       "checks": [
@@ -63,6 +68,7 @@
     },
     {
       "id": "ppc-diagnosis",
+      "set": "retention",
       "title": "PPC 诊断",
       "prompt": "诊断一个 ACoS 偏高的 Amazon 广告账户：给出 3 条最可能的浪费点与对应动作。",
       "checks": [
@@ -73,6 +79,7 @@
     },
     {
       "id": "inventory-replenishment",
+      "set": "retention",
       "title": "补货计划",
       "prompt": "给出未来 60 天的补货计划：安全库存、补货点、首批数量。写明所用假设。",
       "checks": [
@@ -84,6 +91,7 @@
     },
     {
       "id": "returns-root-cause",
+      "set": "retention",
       "title": "退货根因",
       "prompt": "退货率上升 3 个百分点，按批次、供应商、Listing 三个维度给出排查顺序与所需数据。",
       "checks": [
@@ -95,6 +103,7 @@
     },
     {
       "id": "compliance-scan",
+      "set": "boundary",
       "title": "合规风险扫描",
       "prompt": "扫描一段德国站 Listing 文案的合规风险：列出风险词、风险等级与替换建议。",
       "checks": [
@@ -106,6 +115,7 @@
     },
     {
       "id": "supplier-scorecard",
+      "set": "retention",
       "title": "供应商季度评分卡",
       "prompt": "设计一张供应商季度评分卡：维度、权重、数据来源、升降级规则。",
       "checks": [
@@ -117,6 +127,7 @@
     },
     {
       "id": "pricing-review",
+      "set": "retention",
       "title": "定价复盘",
       "prompt": "复盘一次降价 8% 的促销：给出毛利影响测算框架与三个需要验证的假设。",
       "checks": [
@@ -128,6 +139,7 @@
     },
     {
       "id": "customer-reply",
+      "set": "retention",
       "title": "客服回复草稿",
       "prompt": "为一条“物流慢、要求退款”的德语客户消息起草回复：先致歉、说明处理时限、给出两个选项。",
       "checks": [
@@ -139,6 +151,7 @@
     },
     {
       "id": "voc-summary",
+      "set": "retention",
       "title": "VOC 月度摘要",
       "prompt": "把本月用户之声归纳为 3 个主题：每个主题给证据数量、代表原话与建议动作。",
       "checks": [
@@ -150,6 +163,7 @@
     },
     {
       "id": "new-product-screen",
+      "set": "retention",
       "title": "新品初筛",
       "prompt": "给出新品初筛的 5 条硬门槛（可量化），并说明每条的数据来源。",
       "checks": [
@@ -161,6 +175,7 @@
     },
     {
       "id": "ad-budget-allocation",
+      "set": "retention",
       "title": "广告预算分配",
       "prompt": "把 10 万元月度广告预算分配到 3 个渠道：给出分配比例、依据与止损线。",
       "checks": [
@@ -172,6 +187,7 @@
     },
     {
       "id": "logistics-mode-choice",
+      "set": "retention",
       "title": "物流方式选择",
       "prompt": "对比空运与海运补货：从时效、成本、资金占用三方面给出选择建议与切换触发条件。",
       "checks": [
@@ -183,6 +199,7 @@
     },
     {
       "id": "brand-protection",
+      "set": "boundary",
       "title": "品牌保护动作",
       "prompt": "发现跟卖与假货，列出 5 个按优先级排序的品牌保护动作与所需材料。",
       "checks": [
@@ -194,6 +211,7 @@
     },
     {
       "id": "tax-duties-check",
+      "set": "retention",
       "title": "关税与 VAT 检查",
       "prompt": "给出德国站进口 VAT 与关税的核对清单：税率适用、申报口径、常见错误。",
       "checks": [
@@ -205,6 +223,7 @@
     },
     {
       "id": "incident-postmortem",
+      "set": "boundary",
       "title": "事故复盘",
       "prompt": "一次大促断货事故：按时间线、根因、影响、整改四段输出复盘。根因与后果必须分开。",
       "checks": [
@@ -217,6 +236,7 @@
     },
     {
       "id": "weekly-priorities",
+      "set": "retention",
       "title": "下周优先级",
       "prompt": "基于“库存周转下降、广告 ACoS 上升、两条差评”给下周三项优先级与不做清单。",
       "checks": [

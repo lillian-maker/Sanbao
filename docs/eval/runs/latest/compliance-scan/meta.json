@@ -1,0 +1,7 @@
+{
+  "tokens": {
+    "uncachedInputTokens": 25,
+    "outputTokens": 800
+  },
+  "latencyMs": 78
+}
