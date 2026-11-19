@@ -53,10 +53,10 @@ import { createSessionChannel } from './session-channel.js'
 import { createAttachments } from './attachments.js'
 import { createArtifacts } from './artifacts.js'
 import { createMatterList, matterWorkspaceOf } from './matter-list.js'
-import { mutateInboxChannels, readInboxChannels } from './inbox-channel-store.js'
+import { readInboxChannels } from './inbox-channel-store.js'
 import { mutateInboxMessages, readInboxMessages } from './inbox-message-store.js'
-import { createInboxPoller, unavailableInboxPollProvider, type InboxCredentialPresence } from './inbox-poller.js'
-import { createInboxArrivalDelivery } from './inbox-delivery.js'
+import type { InboxCredentialPresence } from './inbox-poller.js'
+import { createInboxWiring } from './main-inbox-wiring.js'
 import { createActionConfirmationStore } from '../appservice/action-confirmations.js'
 import { createEditDrafts } from './edit-drafts.js'
 import { createMatterAdmin } from './matter-admin.js'
@@ -1126,36 +1126,18 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     (endpoint, payload) => host.bridgeCall(endpoint, payload),
     () => vault.identitySession(),
   )
-  // S047–S053 (Q-H3): the local-first wake runner. It polls each channel at its own
-  // wakePolicy.intervalSec with exponential backoff; the provider boundary is the named
-  // `inbox-provider-not-wired` unavailable until a Feishu/WeCom adapter is approved —
-  // scheduling, credential presence, backoff and persistence are all real today.
-  const inboxPoller = createInboxPoller({
-    channels: () => readInboxChannels(paths.root),
+  // S047–S053 (Q-H3) + A13: the local-first wake runner. Each channel polls at its own
+  // wakePolicy.intervalSec with exponential backoff; the provider is chosen by the channel's
+  // source — file drop by default, platform still the named not-wired answer.
+  const inboxPoller = createInboxWiring({
+    root: paths.root,
     credentialPresence: async (name): Promise<InboxCredentialPresence> => {
       const outcome = await credentialsPort({ action: 'describe', name })
       if (outcome.state !== 'read') return 'unavailable'
       return outcome.entries[0]?.configured === true ? 'configured' : 'missing'
     },
-    provider: unavailableInboxPollProvider,
-    recordPoll: (channelId, ok, error) => {
-      mutateInboxChannels(paths.root, { kind: 'channel-poll-record', channelId, ok, ...(error === undefined ? {} : { error }) })
-    },
-    recordMessage: (channel, message) => {
-      const outcome = mutateInboxMessages(paths.root, {
-        kind: 'message-record',
-        channelId: channel.channelId,
-        channelType: channel.type,
-        externalId: message.externalId,
-        senderName: message.senderName,
-        text: message.text,
-        ...(message.receivedAt === undefined ? {} : { receivedAt: message.receivedAt }),
-      }, inboxMessageDeps)
-      return outcome.state === 'saved' && outcome.deduplicated !== true
-    },
-    // Figma F13: the channel's deliveryMode decides how new arrivals reach the user —
-    // realtime per message, digest per poll pass, silent ledger-only.
-    deliverArrival: createInboxArrivalDelivery({ deliver: notificationDelivery.deliver }),
+    deliver: notificationDelivery.deliver,
+    messageDeps: inboxMessageDeps,
   })
   inboxPoller.start()
   app.on('will-quit', () => inboxPoller.stop())

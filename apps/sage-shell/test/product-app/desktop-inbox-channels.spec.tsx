@@ -25,17 +25,18 @@ afterEach(() => {
 
 const CHANNELS = [
   {
-    channelId: 'INB-AAAAAAAA', type: 'feishu', name: '产品讨论群',
+    channelId: 'INB-AAAAAAAA', type: 'feishu', source: 'file', name: '产品讨论群',
     credentialsRef: 'FEISHU_APP_CREDENTIAL',
     wakePolicy: { mode: 'poll', intervalSec: 300 }, deliveryMode: 'realtime', status: 'active',
     lastPollAt: '2026-11-10T08:00:00.000Z', lastError: null,
+    dropDirectory: '/Users/tester/Sage/inbox/drop/INB-AAAAAAAA',
     createdAt: '2026-11-01T09:00:00.000Z', updatedAt: '2026-11-10T08:00:00.000Z',
   },
   {
-    channelId: 'INB-BBBBBBBB', type: 'wecom', name: '客服群',
+    channelId: 'INB-BBBBBBBB', type: 'wecom', source: 'platform', name: '客服群',
     credentialsRef: null,
     wakePolicy: { mode: 'poll', intervalSec: 600 }, deliveryMode: 'silent', status: 'error',
-    lastPollAt: null, lastError: 'credentials-missing',
+    lastPollAt: null, lastError: 'credentials-missing', dropDirectory: null,
     createdAt: '2026-11-02T09:00:00.000Z', updatedAt: '2026-11-10T09:00:00.000Z',
   },
 ] as const
@@ -93,6 +94,10 @@ describe('inbox channels section (S047/S051/S052)', () => {
     expect(region.textContent).toContain('凭据 FEISHU_APP_CREDENTIAL')
     expect(region.textContent).toContain('未配置凭据')
     expect(region.textContent).toContain('credentials-missing')
+    // A13: the source badge and the drop directory the user has to put files into.
+    expect(region.textContent).toContain('文件投放')
+    expect(region.textContent).toContain('平台接入')
+    expect(region.textContent).toContain('投放目录：/Users/tester/Sage/inbox/drop/INB-AAAAAAAA')
   })
 
   it('暂停 posts channel-update with status paused and re-reads', async () => {

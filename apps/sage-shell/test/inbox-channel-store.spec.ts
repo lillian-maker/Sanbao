@@ -127,6 +127,23 @@ describe('inbox channel store', () => {
     void id
   })
 
+  it('A13: defaults the source to file on create and for records written before the field existed', () => {
+    const dir = root()
+    savedId(mutateInboxChannels(dir, create()))
+    expect(readChannels(dir)[0]?.source).toBe('file')
+    // Legacy record without the field: the file-drop source is the migrated default.
+    const file = JSON.parse(readFileSync(inboxChannelsPath(dir), 'utf8')) as { entries: Record<string, unknown>[] }
+    delete file.entries[0]?.source
+    writeFileSync(inboxChannelsPath(dir), JSON.stringify(file), 'utf8')
+    expect(readChannels(dir)[0]?.source).toBe('file')
+    // An explicit unknown source is schema drift — the whole read is unavailable.
+    const entry = file.entries[0]
+    if (entry === undefined) throw new Error('unreachable')
+    entry.source = 'carrier-pigeon'
+    writeFileSync(inboxChannelsPath(dir), JSON.stringify(file), 'utf8')
+    expect(readInboxChannels(dir)).toEqual({ state: 'unavailable' })
+  })
+
   it('rejects webhook wake policy on read — the reserved mode is never persisted', () => {
     const dir = root()
     mkdirSync(join(dir, 'inbox'), { recursive: true })

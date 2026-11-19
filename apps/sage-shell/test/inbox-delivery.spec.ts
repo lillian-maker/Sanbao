@@ -7,6 +7,7 @@ import type { InboxInboundMessage } from '../src/main/inbox-poller.js'
 const channel = (deliveryMode: InboxChannelRecord['deliveryMode']): InboxChannelRecord => ({
   channelId: 'INB-AAAAAAAA',
   type: 'feishu',
+  source: 'file',
   name: '产品群',
   credentialsRef: null,
   wakePolicy: { mode: 'poll', intervalSec: 300 },

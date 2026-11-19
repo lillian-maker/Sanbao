@@ -19,9 +19,9 @@ import { randomUUID } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 
-import type { InboxChannelStatus, InboxChannelType, InboxChannelWriteRequest, InboxDeliveryMode } from '../appservice/contracts.js'
+import type { InboxChannelSource, InboxChannelStatus, InboxChannelType, InboxChannelWriteRequest, InboxDeliveryMode } from '../appservice/contracts.js'
 
-export type { InboxChannelStatus, InboxChannelType, InboxDeliveryMode } from '../appservice/contracts.js'
+export type { InboxChannelSource, InboxChannelStatus, InboxChannelType, InboxDeliveryMode } from '../appservice/contracts.js'
 
 export const INBOX_CHANNELS_SCHEMA = 'sage.inbox.channels.v1'
 
@@ -35,6 +35,10 @@ export interface InboxWakePolicy {
 export interface InboxChannelRecord {
   readonly channelId: string
   readonly type: InboxChannelType
+  /** A13/ADR-0468 D2: `file` (the default) reads the local drop directory; `platform`
+   *  waits for an approved Feishu/WeCom adapter. Legacy records without the field parse
+   *  as `file`. */
+  readonly source: InboxChannelSource
   readonly name: string
   readonly credentialsRef: string | null
   readonly wakePolicy: InboxWakePolicy
@@ -74,6 +78,7 @@ const CHANNEL_TYPES: readonly InboxChannelType[] = ['feishu', 'wecom']
 const WAKE_MODES: readonly InboxWakeMode[] = ['poll', 'webhook']
 const STATUSES: readonly InboxChannelStatus[] = ['active', 'paused', 'error']
 const DELIVERY_MODES: readonly InboxDeliveryMode[] = ['realtime', 'digest', 'silent']
+const SOURCES: readonly InboxChannelSource[] = ['file', 'platform']
 const MAX_CHANNELS = 16
 const MIN_INTERVAL_SEC = 30
 const MAX_INTERVAL_SEC = 3600
@@ -96,9 +101,12 @@ function parseWakePolicy(value: unknown): InboxWakePolicy | null {
 
 function parseChannel(value: unknown): InboxChannelRecord | null {
   if (!isRecord(value)) return null
-  const { channelId, type, name, credentialsRef, wakePolicy, deliveryMode, status, lastPollAt, lastError, createdAt, updatedAt } = value
+  const { channelId, type, source, name, credentialsRef, wakePolicy, deliveryMode, status, lastPollAt, lastError, createdAt, updatedAt } = value
   if (typeof channelId !== 'string' || !SAFE_CHANNEL_ID.test(channelId)) return null
   if (typeof type !== 'string' || !CHANNEL_TYPES.includes(type as InboxChannelType)) return null
+  // A13 migration: a record written before the source field existed parses as the DEFAULT
+  // file source. An explicit unknown value is a broken table, not a silent fallback.
+  if (source !== undefined && (typeof source !== 'string' || !SOURCES.includes(source as InboxChannelSource))) return null
   if (!boundedText(name, 80)) return null
   if (!(credentialsRef === null || (typeof credentialsRef === 'string' && SAFE_CRED_REF.test(credentialsRef)))) return null
   const policy = parseWakePolicy(wakePolicy)
@@ -109,7 +117,9 @@ function parseChannel(value: unknown): InboxChannelRecord | null {
   if (!(lastError === null || (typeof lastError === 'string' && lastError.length <= 300))) return null
   if (!isIso(createdAt) || !isIso(updatedAt)) return null
   return {
-    channelId, type: type as InboxChannelType, name,
+    channelId, type: type as InboxChannelType,
+    source: (source ?? 'file') as InboxChannelSource,
+    name,
     credentialsRef: credentialsRef as string | null, wakePolicy: policy,
     deliveryMode: (deliveryMode ?? 'silent') as InboxDeliveryMode,
     status: status as InboxChannelStatus,
@@ -175,6 +185,9 @@ export function mutateInboxChannels(root: string, request: InboxChannelWriteRequ
       const channel: InboxChannelRecord = {
         channelId,
         type: request.type,
+        // A13: a newly created channel uses the shipped file-drop source; the platform
+        // adapters are not approved, so the route does not offer a source choice yet.
+        source: 'file',
         name: request.name.trim(),
         credentialsRef: request.credentialsRef ?? null,
         wakePolicy: request.wakePolicy ?? { mode: 'poll', intervalSec: 300 },

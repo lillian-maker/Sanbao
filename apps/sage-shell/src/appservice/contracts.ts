@@ -4005,6 +4005,10 @@ export type GraphEdgeKind = 'belongs-to' | 'requires' | 'plans-enter' | 'channel
 export type GraphComputedEdgeKind = 'collaborates' | 'handoff' | 'executed-collaborates' | 'executed-handoff'
 
 export type InboxChannelType = 'feishu' | 'wecom'
+/** A13: how a channel's messages are ingested — `file` reads the local drop directory;
+ *  `platform` waits for an approved Feishu/WeCom adapter. One declaration, imported by
+ *  main and the renderer. */
+export type InboxChannelSource = 'file' | 'platform'
 export type InboxChannelStatus = 'active' | 'paused' | 'error'
 
 export type MemoryCategory = 'about-me' | 'recent-projects' | 'lessons'

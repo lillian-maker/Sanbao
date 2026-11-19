@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 
 import {
+  INBOX_CHANNEL_SOURCE_LABELS,
   INBOX_CHANNEL_STATUS_LABELS,
   INBOX_CHANNEL_TYPE_LABELS,
   INBOX_DELIVERY_MODE_LABELS,
@@ -103,7 +104,7 @@ export function InboxChannelsSection(): ReactNode {
     <header className="inbox-channels-header">
       <div>
         <h2>消息渠道</h2>
-        <p className="page-note">飞书与企业微信（微信即企业微信）的接入配置；唤醒方式为本地优先轮询。</p>
+        <p className="page-note">消息来源与唤醒配置：文件投放从本机投放目录读取，按本地优先轮询；平台接入（飞书/企业微信）待适配器接入。</p>
       </div>
       <button type="button" className="sg-button sg-button-secondary" disabled={busy}
         aria-label="添加消息渠道" onClick={() => setAdding((open) => !open)}>
@@ -151,7 +152,7 @@ export function InboxChannelsSection(): ReactNode {
           <button type="button" className="text-button" disabled={busy}
             aria-label="取消新建渠道" onClick={() => setAdding(false)}>取消</button>
         </div>
-        <p className="page-note">凭据值保存在系统凭据库（设置 › 凭据），此处只登记名称；Sage 不会在本文件保存任何密钥。</p>
+        <p className="page-note">新渠道使用文件投放来源：把每条消息写成一个 JSON 文件放进该渠道的投放目录，Sage 会按轮询间隔读取；不需要凭据。凭据名称仅平台接入使用，值保存在系统凭据库（设置 › 凭据），Sage 不会在本文件保存任何密钥。</p>
       </div>
       : null}
 
@@ -162,7 +163,7 @@ export function InboxChannelsSection(): ReactNode {
         : channels.length === 0
           ? <div className="sg-empty" role="status">
             <h3>还没有接入消息渠道。</h3>
-            <p>添加飞书或企业微信渠道后，Sage 会按你设定的间隔在本机轮询新消息；凭据只登记名称，值保存在系统凭据库。</p>
+            <p>添加渠道后，把每条消息写成一个 JSON 文件放进该渠道的投放目录，Sage 会按你设定的间隔在本机读取；平台接入（飞书/企业微信）待适配器接入。</p>
           </div>
           : <ul className="inbox-channel-list" aria-label="已配置消息渠道">
             {channels.map((channel) => <li className="inbox-channel-card" key={channel.channelId} data-channel-id={channel.channelId}>
@@ -170,10 +171,14 @@ export function InboxChannelsSection(): ReactNode {
                 <strong>{INBOX_CHANNEL_TYPE_LABELS[channel.type]} · {channel.name}</strong>
                 <span className="matter-partition-links">
                   <span className={`control-item-badge ${STATUS_TONE[channel.status] ?? ''}`}>{INBOX_CHANNEL_STATUS_LABELS[channel.status]}</span>
+                  <span className="control-item-badge">{INBOX_CHANNEL_SOURCE_LABELS[channel.source]}</span>
                   <span className="control-item-badge">{pollLabel(channel)}</span>
                   <span className="control-item-badge">{deliveryLabel(channel)}</span>
                 </span>
                 <small>{credentialLabel(channel)} · {lastPollLabel(channel)}</small>
+                {channel.dropDirectory === null || channel.dropDirectory === undefined
+                  ? null
+                  : <small>投放目录：{channel.dropDirectory}</small>}
               </div>
               <div className="inbox-channel-actions">
                 <select className="inbox-delivery-select" value={channel.deliveryMode} disabled={busy}

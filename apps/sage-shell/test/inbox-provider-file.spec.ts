@@ -19,6 +19,7 @@ afterEach(() => {
 const channel = (channelId = 'INB-00000001'): InboxChannelRecord => ({
   channelId,
   type: 'feishu',
+  source: 'file',
   name: '测试渠道',
   credentialsRef: 'FEISHU_BOT',
   wakePolicy: { mode: 'poll', intervalSec: 60 },

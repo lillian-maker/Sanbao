@@ -3,13 +3,14 @@
  *  records; main owns persistence, this module owns only the read/write side the
  *  收件 page consumes. credentialsRef is a credential NAME — values never cross. */
 
-import type { InboxChannelStatus, InboxChannelType, InboxDeliveryMode } from '../../../appservice/contracts.js'
+import type { InboxChannelSource, InboxChannelStatus, InboxChannelType, InboxDeliveryMode } from '../../../appservice/contracts.js'
 
-export type { InboxChannelStatus, InboxChannelType, InboxDeliveryMode } from '../../../appservice/contracts.js'
+export type { InboxChannelSource, InboxChannelStatus, InboxChannelType, InboxDeliveryMode } from '../../../appservice/contracts.js'
 
 export interface InboxChannelEntry {
   readonly channelId: string
   readonly type: InboxChannelType
+  readonly source: InboxChannelSource
   readonly name: string
   readonly credentialsRef: string | null
   readonly wakePolicy: { readonly mode: 'poll' | 'webhook', readonly intervalSec: number }
@@ -17,6 +18,8 @@ export interface InboxChannelEntry {
   readonly status: InboxChannelStatus
   readonly lastPollAt: string | null
   readonly lastError: string | null
+  /** A13: the absolute drop directory for `file` channels (main derives it); null otherwise. */
+  readonly dropDirectory: string | null
   readonly createdAt: string
   readonly updatedAt: string
 }
@@ -34,6 +37,11 @@ export const INBOX_CHANNEL_STATUS_LABELS: Readonly<Record<InboxChannelStatus, st
   active: '运行中',
   paused: '已暂停',
   error: '异常',
+}
+
+export const INBOX_CHANNEL_SOURCE_LABELS: Readonly<Record<InboxChannelSource, string>> = {
+  file: '文件投放',
+  platform: '平台接入',
 }
 
 /** Figma F13 (帧 51/52): per-source delivery policy — how a NEW inbound message reaches

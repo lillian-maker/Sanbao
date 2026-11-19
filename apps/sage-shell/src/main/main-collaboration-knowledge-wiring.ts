@@ -9,6 +9,7 @@ import { mutateMemoryStore, readMemoryStore } from './memory-store.js'
 import { mutateReviewStore, readReviewStore } from './review-store.js'
 import { mutateGraphStore, readKnowledgeGraphProjection } from './graph-store.js'
 import { mutateInboxChannels, readInboxChannels } from './inbox-channel-store.js'
+import { inboxDropDir } from './inbox-provider-file.js'
 import { mutateBillingStore, readBillingStore } from './billing-store.js'
 import { mutateWorkspaceRules, readWorkspaceRules } from './workspace-rules-store.js'
 import { createKnowledgeBase } from './knowledge-store.js'
@@ -187,7 +188,15 @@ export function createKnowledgeAndCollaborationWiring(paths: SagePaths) {
     inboxChannelsStoreRead: () => {
       const store = readInboxChannels(paths.root)
       if (store.state !== 'read') return undefined
-      return { channels: store.channels, capturedAt: store.capturedAt }
+      // A13: file-source channels carry their drop directory so the surface can tell the
+      // user where to put a JSON file. Derived at read time — never persisted.
+      return {
+        channels: store.channels.map((channel) => ({
+          ...channel,
+          dropDirectory: channel.source === 'file' ? inboxDropDir(paths.root, channel.channelId) : null,
+        })),
+        capturedAt: store.capturedAt,
+      }
     },
     inboxChannelsStoreWrite: (request: InboxChannelWriteRequest) => {
       const outcome = mutateInboxChannels(paths.root, request)

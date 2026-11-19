@@ -578,6 +578,7 @@
 | ADR-0495 | A11 工具目录读模型：新只读桥端点 `tools/catalog` 返回全局层全部模型可见工具（D1）、来源只报 mcp / shared 两值因注册表无 origin 字段（D2）、审批只报连接器授权且不调用会消费 allowedOnce 的 `covers()`（D3）、目录折叠进 `/.sage/state` 槽而不新增路由（D4）、读取失败整体具名不可用（D5）。 | [Note](../notes/implemented/architecture/2026-11-19-tool-catalog-read-model.md) |
 | ADR-0496 | A12 工具审计读模型：扩展 `/.sage/session/history` detail 输出 `toolAudit`/`toolAuditDropped` 而不新增路由（D1）、tool/call 与 tool/result 按 callId 配对且 ask 不唯一时不断言结论（D2）、不投影 arguments 且失败说明只取正文前 400 字符（D3）、只翻译基座四个审批结论不推断拒绝主体（D4）、200 行上限并具名丢弃数（D5）、渲染在会话档案运行详情内（D6）。 | [Note](../notes/implemented/architecture/2026-11-19-tool-audit-read-model.md) |
 | ADR-0497 | A07 压缩可见性：折叠会话日志的 compaction 事务并只保留最近一次已完成（D1）、释放量为启发式估算且阈值不可持久读取故不显示（D2）、手动/自动按 turn 与 sourceCommandId 判定（D3）、失败与窗口边界具名（D4）、读数挂在 contextUsage.compaction 由 composer 显示（D5）、`/compact` 复用既有 commands/execute（D6）、runMonitor 保持 unknown（D7）、阈值写缝单列（D8）。 | [Note](../notes/implemented/architecture/2026-11-19-compaction-visibility.md) |
+| ADR-0498 | A13 Inbox 文件投递来源：渠道记录新增 source（旧记录缺省 file、未知值整表 unavailable，D1）、新建渠道固定 file 且路由不收 source（D2）、凭据门只属于 platform（D3）、provider 按 source 分派（D4）、读面派生 dropDirectory（D5）、接线抽离到 main-inbox-wiring（D6）、零新增路由与计数（D7）。 | [Note](../notes/implemented/architecture/2026-11-19-inbox-file-source.md) |
 - 日期：YYYY-MM-DD
 - 决策者：<人/角色>
 - 决策记录：[Note](../notes/{lifecycle}/{class}/YYYY-MM-DD-topic.md)

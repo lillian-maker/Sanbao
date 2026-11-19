@@ -10,10 +10,10 @@
  *     resets the streak. Backoff state is in-memory only — a restart re-baselines every
  *     channel to its configured interval, which is honest: no persisted failure count
  *     pretends to survive a reboot it never measured.
- *  3. Credentials stay write-only end to end. The poller asks `credentialPresence` for a
- *     configured/missing/unavailable answer over the `credentialsRef` NAME; it never sees a
- *     secret value, and the provider port receives the ref, not the secret — a future
- *     host-side adapter resolves the ref where the vault lives.
+ *  3. Credentials stay write-only end to end. For `platform` channels the poller asks
+ *     `credentialPresence` for a configured/missing/unavailable answer over the
+ *     `credentialsRef` NAME; it never sees a secret value, and the provider port receives
+ *     the ref, not the secret. `file` channels carry no secret and skip that gate.
  *  4. Every attempt is recorded through `recordPoll` (`channel-poll-record`): a success
  *     clears `lastError` and re-activates the channel; a failure writes the named code into
  *     `lastError` and flips status to `error`. `error` channels keep polling so a recovered
@@ -21,9 +21,10 @@
  *  5. A successful fetch with zero new messages is silent — the only write is the poll
  *     record. Message dedupe on (channelId, externalId) lives in the message store, so an
  *     overlapping refetch cannot double-count.
- *  6. Without a wired provider every poll answers the named `inbox-provider-not-wired`
- *     unavailable — the runner, scheduling, credential check, backoff and persistence are
- *     all real; only the platform HTTP adapter is absent, and it says so by name.
+ *  6. A13: the shipped provider is chosen by the channel's `source`. `file` reads the local
+ *     drop directory and needs no credential; `platform` keeps the named
+ *     `inbox-provider-not-wired` unavailable and the credential gate until an HTTP adapter
+ *     is approved. The runner, scheduling, backoff and persistence are real for both.
  */
 import type { InboxChannelRead, InboxChannelRecord } from './inbox-channel-store.js'
 
@@ -43,8 +44,9 @@ export type InboxPollFetch =
 
 export type InboxPollProvider = (input: {
   readonly channel: InboxChannelRecord
-  /** The credential NAME — never the secret value. */
-  readonly credentialsRef: string
+  /** The credential NAME — never the secret value. Null for sources that need none
+   *  (A13: the file-drop source never reads a secret). */
+  readonly credentialsRef: string | null
 }) => Promise<InboxPollFetch>
 
 export type InboxCredentialPresence = 'configured' | 'missing' | 'unavailable'
@@ -117,18 +119,23 @@ export function createInboxPoller(deps: InboxPollerDeps): InboxPoller {
       deps.recordPoll(channel.channelId, false, code)
     }
     try {
-      if (channel.credentialsRef === null) {
-        fail('credentials-missing')
-        return
-      }
-      const presence = await deps.credentialPresence(channel.credentialsRef)
-      if (presence === 'missing') {
-        fail('credentials-missing')
-        return
-      }
-      if (presence === 'unavailable') {
-        fail('credential-check-unavailable')
-        return
+      // A13: the credential gate belongs to the platform transports. The file-drop source
+      // reads a local directory under the data root, so demanding a secret would fail every
+      // drop channel before its provider is ever called.
+      if (channel.source === 'platform') {
+        if (channel.credentialsRef === null) {
+          fail('credentials-missing')
+          return
+        }
+        const presence = await deps.credentialPresence(channel.credentialsRef)
+        if (presence === 'missing') {
+          fail('credentials-missing')
+          return
+        }
+        if (presence === 'unavailable') {
+          fail('credential-check-unavailable')
+          return
+        }
       }
       const fetched = await deps.provider({ channel, credentialsRef: channel.credentialsRef })
       if (fetched.state === 'unavailable') {

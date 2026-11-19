@@ -6,6 +6,9 @@ import { createInboxPoller, type InboxPollFetch, type InboxPollerDeps } from '..
 const channel = (over: Partial<InboxChannelRecord> = {}): InboxChannelRecord => ({
   channelId: 'INB-AAAAAAAA',
   type: 'feishu',
+  // The credential-gate tests below describe the platform transport; file-source cases
+  // pass `{ source: 'file' }` explicitly and skip the gate.
+  source: 'platform',
   name: '产品群',
   credentialsRef: 'FEISHU_APP_CREDENTIAL',
   wakePolicy: { mode: 'poll', intervalSec: 30 },
@@ -70,6 +73,26 @@ describe('inbox poller', () => {
     await poller.tick()
     expect(provider).not.toHaveBeenCalled()
     expect(polls).toEqual([{ channelId: 'INB-AAAAAAAA', ok: false, error: 'credentials-missing' }])
+    poller.stop()
+  })
+
+  it('A13: a file-source channel skips the credential gate and polls without a secret', async () => {
+    const presence = vi.fn(async () => 'missing' as const)
+    const provider = vi.fn(async (_input: { readonly channel: InboxChannelRecord, readonly credentialsRef: string | null }): Promise<InboxPollFetch> => ({ state: 'fetched', messages: [] }))
+    const { deps, polls, advance } = harness({
+      channels: () => read([channel({ source: 'file', credentialsRef: null })]),
+      credentialPresence: presence,
+      provider,
+    })
+    const poller = createInboxPoller(deps)
+    poller.start()
+    await poller.tick()
+    advance(30_000)
+    await poller.tick()
+    expect(presence).not.toHaveBeenCalled()
+    expect(provider).toHaveBeenCalledTimes(1)
+    expect(provider.mock.calls[0]?.[0]).toMatchObject({ credentialsRef: null })
+    expect(polls).toEqual([{ channelId: 'INB-AAAAAAAA', ok: true }])
     poller.stop()
   })
 

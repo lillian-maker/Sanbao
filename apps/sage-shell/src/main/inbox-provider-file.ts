@@ -15,9 +15,9 @@
  * `inbox-drop-file-invalid` — one bad drop must surface as the channel's lastError,
  * not vanish into a partial ingest the user cannot see.
  *
- * This provider is NOT wired as the poller's default: channel records carry no `source`
- * field yet, so wiring it would change every channel's observable lastError semantics.
- * It ships tested and ready for the channel-source contract decision.
+ * A13: this provider is the default source. Channel records written before A13 carry no
+ * `source` field and parse as `file`; newly created channels are `file` by default. The
+ * file source needs no credential, so the poller skips its credential gate for it.
  */
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -60,7 +60,7 @@ export function inboxDropDir(root: string, channelId: string): string {
 }
 
 export function createInboxFileDropProvider(deps: { readonly root: string }): InboxPollProvider {
-  return async ({ channel }: { readonly channel: InboxChannelRecord; readonly credentialsRef: string }): Promise<InboxPollFetch> => {
+  return async ({ channel }: { readonly channel: InboxChannelRecord }): Promise<InboxPollFetch> => {
     const dir = inboxDropDir(deps.root, channel.channelId)
     let names: string[]
     try {

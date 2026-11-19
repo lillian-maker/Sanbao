@@ -19357,6 +19357,68 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0498",
+      "title": "ADR-0498 · A13 Inbox 文件投递来源",
+      "status": "accepted（2026-11-19，用户指令「做 A13」）",
+      "date": "2026-11-19",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "渠道记录新增 source 字段（file|platform），旧记录缺省解析为 file，未知显式值使整表 unavailable。",
+          "constraints": [
+            "不得对未知 source 静默回落",
+            "schemaVersion 保持 sage.inbox.channels.v1"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "新建渠道固定 source=file，channels 路由本轮不接受 source 写参数。",
+          "constraints": [
+            "channel-create 键白名单不增加 source",
+            "channel-update 不提供来源编辑"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "poller 仅对 platform 渠道执行凭据门；file 渠道跳过 credentialsRef 与 presence 检查。",
+          "constraints": [
+            "platform 的 credentials-missing 与 credential-check-unavailable 语义不变"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "provider 按渠道 source 分派：file 使用文件投递 provider，platform 保持 inbox-provider-not-wired。",
+          "constraints": [
+            "不得让 platform 走本地文件读取"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "channels 读返回为 file 渠道派生绝对 dropDirectory（不落盘），UI 显示来源与投放目录。",
+          "constraints": [
+            "dropDirectory 不得写入 channels.json",
+            "诊断导出的路径脱敏规则不变"
+          ]
+        },
+        {
+          "id": "D6",
+          "text": "poller 装配整体抽离到 main-inbox-wiring.ts，createCredentials 与 credentials 端口保留在 index.ts/satellites。",
+          "constraints": [
+            "main/index.ts 行数必须低于 1680",
+            "route-authority 的 createCredentials 文本钉必须保持恰好一次"
+          ]
+        },
+        {
+          "id": "D7",
+          "text": "不新增路由、端口或 route-authority 计数；来源字段挂在既有 channels 路由上。",
+          "constraints": [
+            "route-authority 91/103 不变",
+            "appservice provider 键表不变"
+          ]
+        }
+      ]
     }
   ]
 }
