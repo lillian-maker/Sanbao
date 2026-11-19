@@ -89,7 +89,7 @@ export function DesktopPage({
   const [credentialController] = useState(() => createInstanceCredentialController())
   // ADR-0339: and the saved-model-routes controller for the compatible-provider flow.
   const [modelRoutesController] = useState(() => createModelRoutesController())
-  // Wave voice: the local settings controller behind the voice pane's word-draft save.
+  // The local settings controller behind the settings panes' saves.
   const [settingsController] = useState(() => createSettingsController())
   // P04: the extensions store controller behind the installed-plugins tab.
   const [extensionsController] = useState(() => createExtensionsController())

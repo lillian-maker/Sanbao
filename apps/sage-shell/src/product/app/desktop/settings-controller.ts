@@ -1,9 +1,9 @@
-/** Wave voice (2026-10-21): the renderer-side controller for `/.sage/settings`.
+/** The renderer-side controller for `/.sage/settings`.
  *
  * Same serialized discipline as the device-preferences controller: POST receipts never update
  * the UI — every save, including a refusal or a timeout, finishes with a fresh GET and only
  * that read may publish. ADR-0474 下线了 voice / general 两族的写路径；现存写路径为
- * shortcuts 与 usage 各自的封闭 patch。
+ * shortcuts、usage、onboarding 与 notifications 各自的封闭 patch。A14 删除了 voice 族本身。
  */
 import {
   parseNotificationPatch,
@@ -15,19 +15,16 @@ import {
   readOnboardingSettingsValues,
   readShortcutSettingsValues,
   readUsageThresholdValues,
-  readVoiceSettingsValues,
   type GeneralSettingsValues,
   type NotificationSettingsValues,
   type OnboardingSettingsValues,
   type SettingsFamily,
   type ShortcutSettingsValues,
   type UsageThresholdValues,
-  type VoiceSettingsValues,
 } from '../../../appservice/contracts.js'
 import { SAGE_REQUEST_TIMEOUT_MS, SAGE_SETTINGS_PATH } from '../../contracts.js'
 
-export interface SettingsVoiceState {
-  readonly correctionWords: readonly string[]
+export interface SettingsState {
   readonly general: GeneralSettingsValues
   /** R6: read back so the pane renders saved bindings, never a window-local guess. */
   readonly shortcuts: ShortcutSettingsValues
@@ -37,21 +34,10 @@ export interface SettingsVoiceState {
   readonly onboarding: OnboardingSettingsValues
   /** S069: the notification matrix, DND window and dock badge preferences. */
   readonly notifications: NotificationSettingsValues
-  readonly inputDevice?: string
-  readonly dictationEnabled?: boolean
-  readonly dictationPolish?: boolean
-  readonly dictationVoiceprint?: boolean
-  readonly dictationAutoSend?: boolean
-  readonly realtimeShortcut?: string
-  readonly speakVoice?: string
-  readonly speakSpeed?: 'slow' | 'normal' | 'fast'
-  readonly realtimeVoiceprint?: boolean
-  readonly screenContext?: boolean
-  readonly recordingMaxMinutes?: number
 }
 
 export type SettingsRead =
-  | { readonly kind: 'read'; readonly value: SettingsVoiceState; readonly savedAt: string | null }
+  | { readonly kind: 'read'; readonly value: SettingsState; readonly savedAt: string | null }
   | { readonly kind: 'unavailable'; readonly code: 'settings-unavailable' | null }
 
 export interface SettingsControllerSnapshot {
@@ -95,9 +81,9 @@ function timeoutSignal(): AbortSignal {
   return AbortSignal.timeout(SAGE_REQUEST_TIMEOUT_MS)
 }
 
-/** Parse the closed GET DTO. Only the voice family's `correctionWords` is consumed here; the
- *  other family keys stay opaque to this reader so a later wave can extend them without
- *  breaking the pane. */
+/** Parse the closed GET DTO. Each family is read through its own shared reader, so a payload
+ *  from before a family existed falls back to that family's defaults instead of failing the
+ *  whole read. The families record itself must be present. */
 export function classifySettingsRead(input: unknown): SettingsRead {
   if (!isRecord(input)) return { kind: 'unavailable', code: null }
   if (hasExactKeys(input, ['code', 'correlation', 'retryable', 'stage'])
@@ -114,35 +100,15 @@ export function classifySettingsRead(input: unknown): SettingsRead {
   const savedAt = input.savedAt
   if (savedAt !== null && typeof savedAt !== 'string') return { kind: 'unavailable', code: null }
   const families = input.families
-  const voice = isRecord(families) && isRecord(families.voice) ? families.voice : null
-  const words = voice?.correctionWords
-  if (words === undefined || !Array.isArray(words) || !words.every(word => typeof word === 'string')) {
-    return { kind: 'unavailable', code: null }
-  }
-  // The general family is read-only. A payload from before it existed falls back to the family's
-  // own defaults through the shared reader — this reader never restates the key table.
-  const general = isRecord(families) ? families.general : undefined
-  const parsedVoice = readVoiceSettingsValues(voice)
+  if (!isRecord(families)) return { kind: 'unavailable', code: null }
   return {
     kind: 'read',
     value: {
-      correctionWords: [...words] as string[],
-      general: readGeneralSettingsValues(general),
-      shortcuts: readShortcutSettingsValues(isRecord(families) ? families.shortcuts : undefined),
-      usage: readUsageThresholdValues(isRecord(families) ? families.usage : undefined),
-      onboarding: readOnboardingSettingsValues(isRecord(families) ? families.onboarding : undefined),
-      notifications: readNotificationSettingsValues(isRecord(families) ? families.notifications : undefined),
-      inputDevice: parsedVoice.inputDevice,
-      dictationEnabled: parsedVoice.dictationEnabled,
-      dictationPolish: parsedVoice.dictationPolish,
-      dictationVoiceprint: parsedVoice.dictationVoiceprint,
-      dictationAutoSend: parsedVoice.dictationAutoSend,
-      realtimeShortcut: parsedVoice.realtimeShortcut,
-      speakVoice: parsedVoice.speakVoice,
-      speakSpeed: parsedVoice.speakSpeed,
-      realtimeVoiceprint: parsedVoice.realtimeVoiceprint,
-      screenContext: parsedVoice.screenContext,
-      recordingMaxMinutes: parsedVoice.recordingMaxMinutes,
+      general: readGeneralSettingsValues(families.general),
+      shortcuts: readShortcutSettingsValues(families.shortcuts),
+      usage: readUsageThresholdValues(families.usage),
+      onboarding: readOnboardingSettingsValues(families.onboarding),
+      notifications: readNotificationSettingsValues(families.notifications),
     },
     savedAt,
   }
@@ -167,7 +133,7 @@ export async function readSettings(
 
 async function postSettingsPatch(
   family: SettingsFamily,
-  patch: Partial<VoiceSettingsValues> | Partial<GeneralSettingsValues> | Partial<ShortcutSettingsValues> | Partial<UsageThresholdValues> | Partial<OnboardingSettingsValues> | Partial<NotificationSettingsValues>,
+  patch: Partial<GeneralSettingsValues> | Partial<ShortcutSettingsValues> | Partial<UsageThresholdValues> | Partial<OnboardingSettingsValues> | Partial<NotificationSettingsValues>,
   fetcher: SettingsFetch,
   createSignal: () => AbortSignal,
 ): Promise<boolean> {

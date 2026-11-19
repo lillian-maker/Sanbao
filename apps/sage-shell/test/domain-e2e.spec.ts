@@ -25,7 +25,6 @@ import {
   readOnboardingSettingsValues,
   readShortcutSettingsValues,
   readUsageThresholdValues,
-  readVoiceSettingsValues,
   type NotificationSettingsValues,
 } from '../src/appservice/contracts.js'
 import type { SettingsSnapshot } from '../src/main/settings.js'
@@ -35,7 +34,6 @@ afterEach(() => { for (const root of roots.splice(0)) rmSync(root, { recursive: 
 
 const snapshot = (notifications: Partial<NotificationSettingsValues> = {}): SettingsSnapshot => ({
   families: {
-    voice: readVoiceSettingsValues(null),
     general: readGeneralSettingsValues(null),
     shortcuts: readShortcutSettingsValues(null),
     usage: readUsageThresholdValues(null),

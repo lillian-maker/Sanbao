@@ -7,7 +7,6 @@ import {
   readOnboardingSettingsValues,
   readShortcutSettingsValues,
   readUsageThresholdValues,
-  readVoiceSettingsValues,
   type NotificationCategory,
   type NotificationSettingsValues,
   type NotificationWriteOutcome,
@@ -17,7 +16,6 @@ import { createNotificationDelivery } from '../src/main/notification-delivery.js
 import type { SettingsSnapshot } from '../src/main/settings.js'
 
 const families = (notifications: Partial<NotificationSettingsValues>) => ({
-  voice: readVoiceSettingsValues(null),
   general: readGeneralSettingsValues(null),
   shortcuts: readShortcutSettingsValues(null),
   usage: readUsageThresholdValues(null),

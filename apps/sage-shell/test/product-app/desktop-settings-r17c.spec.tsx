@@ -143,8 +143,7 @@ describe('R17-C: the shortcuts page (QDR.P06.settings.shortcuts)', () => {
     const read: SettingsRead = {
       kind: 'read',
       value: {
-        correctionWords: [],
-        general: GENERAL_SETTINGS_DEFAULTS,
+          general: GENERAL_SETTINGS_DEFAULTS,
         shortcuts: { bindings: [] },
       },
       savedAt: '2026-10-28T00:00:00.000Z',

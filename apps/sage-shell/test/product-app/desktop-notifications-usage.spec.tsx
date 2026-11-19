@@ -77,8 +77,7 @@ const fetchImpl = async (input: RequestInfo | URL, init?: RequestInit): Promise<
       state: 'read',
       savedAt: settingsSavedAt,
       families: {
-        voice: { correctionWords: [] },
-        general: GENERAL_DEFAULTS,
+                general: GENERAL_DEFAULTS,
         shortcuts: { bindings: [] },
         usage: settingsUsage,
       },

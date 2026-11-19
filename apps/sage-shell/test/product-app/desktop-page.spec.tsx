@@ -1570,7 +1570,7 @@ describe('P7-O4 model label pre-read and P1 workspace deep links', () => {
         return Response.json({
           state: 'read', savedAt: '2026-11-14T00:00:00.000Z',
           families: {
-            voice: { correctionWords: [] }, general: {}, shortcuts: { bindings: [] }, usage: {},
+       general: {}, shortcuts: { bindings: [] }, usage: {},
             onboarding: { completed: true, step: 3, markets: [], channels: [], categories: [], credentialPromptDismissed: true },
           },
         })
@@ -1639,7 +1639,7 @@ describe('P7-O4 model label pre-read and P1 workspace deep links', () => {
         return Response.json({
           state: 'read', savedAt: '2026-11-14T00:00:00.000Z',
           families: {
-            voice: { correctionWords: [] }, general: {}, shortcuts: { bindings: [] }, usage: {},
+       general: {}, shortcuts: { bindings: [] }, usage: {},
             onboarding: { completed: true, step: 3, markets: [], channels: [], categories: [], credentialPromptDismissed: dismissed },
           },
         })
@@ -1679,7 +1679,7 @@ describe('P7-O4 model label pre-read and P1 workspace deep links', () => {
         return Response.json({
           state: 'read', savedAt: '2026-11-15T00:00:00.000Z',
           families: {
-            voice: { correctionWords: [] }, general: {}, shortcuts: { bindings: [] }, usage: {},
+       general: {}, shortcuts: { bindings: [] }, usage: {},
             onboarding: { completed: true, step: 3, markets: [], channels: [], categories: [], credentialPromptDismissed: false },
           },
         })
@@ -1743,7 +1743,7 @@ describe('P7-O4 model label pre-read and P1 workspace deep links', () => {
         return Response.json({
           state: 'read', savedAt: '2026-11-15T00:00:00.000Z',
           families: {
-            voice: { correctionWords: [] }, general: {}, shortcuts: { bindings: [] }, usage: {},
+       general: {}, shortcuts: { bindings: [] }, usage: {},
             onboarding: { completed: true, step: 3, markets: [], channels: [], categories: [], credentialPromptDismissed: false },
           },
         })
@@ -1806,7 +1806,7 @@ describe('P7-O4 model label pre-read and P1 workspace deep links', () => {
         return Response.json({
           state: 'read', savedAt: '2026-11-14T00:00:00.000Z',
           families: {
-            voice: { correctionWords: [] }, general: {}, shortcuts: { bindings: [] }, usage: {},
+       general: {}, shortcuts: { bindings: [] }, usage: {},
             onboarding: { completed: true, step: 3, markets: [], channels: [], categories: [], credentialPromptDismissed: false },
           },
         })

@@ -22,7 +22,7 @@ import type { DevicePreferencesController } from '../../src/product/app/desktop/
 import type {
   SettingsController,
   SettingsRead,
-  SettingsVoiceState,
+  SettingsState,
 } from '../../src/product/app/desktop/settings-controller.js'
 import { desktopSessionPayload } from '../support/desktop-session-fixture.js'
 
@@ -64,9 +64,8 @@ const button = (scope: ParentNode, label: string): HTMLButtonElement => {
 }
 const settle = async (): Promise<void> => { await act(async () => { await Promise.resolve() }) }
 
-function settingsValue(onboarding: OnboardingSettingsValues): SettingsVoiceState {
+function settingsValue(onboarding: OnboardingSettingsValues): SettingsState {
   return {
-    correctionWords: [],
     general: GENERAL_SETTINGS_DEFAULTS,
     shortcuts: SHORTCUT_SETTINGS_DEFAULTS,
     usage: USAGE_THRESHOLD_DEFAULTS,
@@ -278,8 +277,7 @@ describe('S002 引导门禁（页面级）', () => {
         state: 'read',
         savedAt: '2026-11-11T00:00:00.000Z',
         families: {
-          voice: { correctionWords: [] },
-          general: {},
+                    general: {},
           shortcuts: { bindings: [] },
           usage: {},
           onboarding: stored,

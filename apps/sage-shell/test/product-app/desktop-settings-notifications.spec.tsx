@@ -27,8 +27,7 @@ const SETTINGS_READ = {
   state: 'read',
   savedAt: null,
   families: {
-    voice: { correctionWords: [] },
-    general: {},
+        general: {},
     shortcuts: { bindings: [] },
     usage: {},
     onboarding: {},

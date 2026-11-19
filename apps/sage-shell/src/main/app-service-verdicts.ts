@@ -84,12 +84,12 @@ export function isKnowledgeBaseSavedReceipt(value: unknown): value is { readonly
     && typeof record.savedAt === 'string' && isCanonicalIsoTimestamp(record.savedAt)
 }
 
-export function isSettingsSavedReceipt(value: unknown): value is { readonly state: 'saved', readonly family: 'voice' | 'general' | 'shortcuts' | 'usage' | 'onboarding' | 'notifications', readonly savedAt: string | null } {
+export function isSettingsSavedReceipt(value: unknown): value is { readonly state: 'saved', readonly family: 'general' | 'shortcuts' | 'usage' | 'onboarding' | 'notifications', readonly savedAt: string | null } {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
   const record = value as Record<string, unknown>
   if (!hasExactKeys(record, ['family', 'savedAt', 'state'])) return false
   return record.state === 'saved'
-    && (record.family === 'voice' || record.family === 'general' || record.family === 'shortcuts' || record.family === 'usage' || record.family === 'onboarding' || record.family === 'notifications')
+    && (record.family === 'general' || record.family === 'shortcuts' || record.family === 'usage' || record.family === 'onboarding' || record.family === 'notifications')
     && (record.savedAt === null || isCanonicalIsoTimestamp(record.savedAt))
 }
 export type ExpertDirectorySliceRead =

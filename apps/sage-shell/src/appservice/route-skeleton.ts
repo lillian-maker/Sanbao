@@ -16,7 +16,7 @@ import type {
   WorkspaceMeta,
   WorkspaceMutationRequest,
 } from './contracts.js'
-import { MAX_KNOWLEDGE_IMPORT_BYTES, MAX_KNOWLEDGE_IMPORT_CHARS, parseGeneralSettingsPatch, parseNotificationPatch, parseOnboardingPatch, parseShortcutSettingsPatch, parseUsageThresholdPatch, parseVoiceSettingsPatch } from './contracts.js'
+import { MAX_KNOWLEDGE_IMPORT_BYTES, MAX_KNOWLEDGE_IMPORT_CHARS, parseGeneralSettingsPatch, parseNotificationPatch, parseOnboardingPatch, parseShortcutSettingsPatch, parseUsageThresholdPatch } from './contracts.js'
 import type { BillingWriteRequest, DomainTicketWriteRequest, GraphEntityFactDraft, GraphWriteRequest, InboxChannelWriteRequest, InboxMessageWriteRequest, KnowledgeBaseCreateRequest, CollaborationWriteRequest, ExpertWriteRequest, MemoryWriteRequest, PluginInstallRouteRequest, ReviewWriteRequest, TeamWriteRequest, WorkspaceRuleWriteRequest } from './contracts.js'
 import { parseSageActionIntentV2 } from './command-contracts.js'
 import { isDeviceDraftId } from './draft-custody-admission.js'
@@ -27,7 +27,7 @@ import type { ProjectionReadOperation, ProjectionReadScope } from './projection-
 const SAGE_STATE_PATH = '/.sage/state'
 const SAGE_BOOTSTRAP_PATH = '/.sage/bootstrap'
 const SAGE_DEVICE_PREFERENCES_PATH = '/.sage/device-preferences'
-/** Wave voice: one route, two method records — GET reads the local settings families, POST saves one. */
+/** One route, two method records — GET reads the local settings families, POST saves one family patch. */
 const SAGE_SETTINGS_PATH = '/.sage/settings'
 /** P04: the local extensions store — GET reads the user-layer plugin declarations. */
 const SAGE_EXTENSIONS_PATH = '/.sage/extensions'
@@ -1426,10 +1426,6 @@ function parseSettingsWrite(body: string): SettingsWriteRequest | undefined {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) return undefined
   const record = value as Record<string, unknown>
   if (Object.keys(record).sort().join() !== 'family,patch') return undefined
-  if (record.family === 'voice') {
-    const patch = parseVoiceSettingsPatch(record.patch)
-    return patch === undefined ? undefined : { family: 'voice', patch }
-  }
   if (record.family === 'general') {
     const patch = parseGeneralSettingsPatch(record.patch)
     return patch === undefined ? undefined : { family: 'general', patch }

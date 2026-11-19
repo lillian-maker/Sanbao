@@ -139,7 +139,7 @@ describe('the shortcuts and supplemental observed panes read through the real se
     const readBody = {
       state: 'read',
       savedAt: '2026-10-25T00:00:00.000Z',
-      families: { voice: { correctionWords: [] }, general: GENERAL, shortcuts: { bindings: [] } },
+      families: { general: GENERAL, shortcuts: { bindings: [] } },
     }
     const unavailableBody = {
       code: 'settings-unavailable',
@@ -185,7 +185,7 @@ describe('the shortcuts and supplemental observed panes read through the real se
     const readBody = {
       state: 'read',
       savedAt: '2026-10-25T00:00:00.000Z',
-      families: { voice: { correctionWords: [] }, general: GENERAL, shortcuts: { bindings: [] } },
+      families: { general: GENERAL, shortcuts: { bindings: [] } },
     }
     const unavailableBody = {
       code: 'settings-unavailable',

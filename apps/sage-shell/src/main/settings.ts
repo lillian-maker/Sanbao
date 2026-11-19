@@ -1,4 +1,4 @@
-/** Wave voice (2026-10-21): the locally stored settings families behind `/.sage/settings`.
+/** The locally stored settings families behind `/.sage/settings`.
  *
  * One sealed device document at `<root>/preferences/settings.v1` (schema `sage.settings.v1`,
  * mode 0600, shared `.device-key` with the display preferences), written atomically. The wire
@@ -16,7 +16,6 @@ import {
   readOnboardingSettingsValues,
   readShortcutSettingsValues,
   readUsageThresholdValues,
-  readVoiceSettingsValues,
   type SettingsFamilies,
   type SettingsStatus,
   type SettingsWriteRequest,
@@ -63,11 +62,10 @@ export function createSettings(deps: SettingsStoreDeps): SettingsStore {
    * ADR-0392 D1. Only "the file does not exist" may fold to defaults. Every other failure —
    * oversize, seal failure, schema mismatch, read error — is `unreadable`, and `save` refuses on
    * it. Before this, `save` merged a one-key patch into the defaults and renamed that over the
-   * real file, permanently replacing every other voice key and the whole general family.
+   * real file, permanently replacing every other settings key and the whole general family.
    */
   const read = (): SettingsSnapshot => {
     const defaults: SettingsFamilies = {
-      voice: readVoiceSettingsValues(null),
       general: readGeneralSettingsValues(null),
       shortcuts: readShortcutSettingsValues(null),
       usage: readUsageThresholdValues(null),
@@ -91,7 +89,6 @@ export function createSettings(deps: SettingsStoreDeps): SettingsStore {
       // that file as unavailable would turn every old root into a read failure.
       return {
         families: {
-          voice: readVoiceSettingsValues(families?.voice),
           general: readGeneralSettingsValues(families?.general),
           // R6: a document written before the shortcuts family existed reads as an empty list.
           shortcuts: readShortcutSettingsValues(families?.shortcuts),
@@ -122,14 +119,11 @@ export function createSettings(deps: SettingsStoreDeps): SettingsStore {
       // the file is silent destruction of everything the patch did not name.
       if (current.readState === 'unreadable') return undefined
       // Each family merges only its own patch, and every other section is written back untouched:
-      // a general save must never erase the voice, shortcuts or usage section, or the reverse
+      // a general save must never erase the shortcuts or usage section, or the reverse
       // (R2/R6/ADR-0446). Written as one line per family so adding a family cannot leave a stale
       // "other" slot behind — the nested-ternary form this replaced got harder to check with each
       // addition, and a wrong untouched slot is silent data loss.
       const families: SettingsFamilies = {
-        voice: request.family === 'voice'
-          ? readVoiceSettingsValues({ ...current.families.voice, ...request.patch })
-          : current.families.voice,
         general: request.family === 'general'
           ? readGeneralSettingsValues({ ...current.families.general, ...request.patch })
           : current.families.general,

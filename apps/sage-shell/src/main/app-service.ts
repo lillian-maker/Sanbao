@@ -428,7 +428,7 @@ function createDevicePreferencesRunner(options: SageAppServiceOptions): () => Pr
   }
 }
 
-/** Wave voice: the local settings read. Same admission family as the device preferences — a
+/** The local settings read. Same admission family as the device preferences — a
  *  verified caller plus one ready, uncontaminated, unmoved frame — with its own exact DTO
  *  ({state:'read', savedAt, families}) and its own route-specific unavailable code. */
 function createSettingsReadRunner(options: SageAppServiceOptions): () => Promise<Response> {
@@ -473,12 +473,11 @@ function createSettingsReadRunner(options: SageAppServiceOptions): () => Promise
 }
 
 /** The write half of the same family: caller + frame admission, then the main-owned save port,
- *  with the post-write freshness re-check deciding whether the receipt may stand. R2 widens it
- *  from the voice family to the two families that now have a closed patch parser. */
+ *  with the post-write freshness re-check deciding whether the receipt may stand. */
 function createSettingsWriteRunner(options: SageAppServiceOptions): (request: SettingsWriteRequest) => Promise<Response> {
   return async (request) => {
     const correlation = options.callerBinding?.correlation ?? randomUUID()
-    const result = await admitLocalSystemWrite<{ readonly state: 'saved', readonly family: 'voice' | 'general' | 'shortcuts' | 'usage' | 'onboarding' | 'notifications', readonly savedAt: string | null }>({
+    const result = await admitLocalSystemWrite<{ readonly state: 'saved', readonly family: 'general' | 'shortcuts' | 'usage' | 'onboarding' | 'notifications', readonly savedAt: string | null }>({
       correlation,
       unavailableCode: 'settings-unavailable',
       validatesWriteValue: isSettingsSavedReceipt,
@@ -630,7 +629,7 @@ function isDevicePreferencesState(value: unknown): value is DevicePreferencesSta
     && (record.effectiveTheme === null || record.effectiveTheme === 'light' || record.effectiveTheme === 'dark')
 }
 
-/** Wave voice: the closed settings read value — the families record, the confirmed savedAt and
+/** The closed settings read value — the families record, the confirmed savedAt and
  *  the wire's own read marker; nothing else may ride this DTO. */
 function isSettingsStoredRead(value: unknown): value is { readonly state: 'read', readonly savedAt: string | null, readonly families: SettingsFamilies } {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
@@ -640,7 +639,7 @@ function isSettingsStoredRead(value: unknown): value is { readonly state: 'read'
   if (record.savedAt !== null && !isCanonicalIsoTimestamp(record.savedAt)) return false
   const families = record.families
   return families !== null && typeof families === 'object' && !Array.isArray(families)
-    && Object.hasOwn(families, 'voice')
+    && Object.hasOwn(families, 'general')
 }
 
 

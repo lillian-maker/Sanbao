@@ -1,22 +1,15 @@
-/** The `/.sage/settings` local settings chain — wave 1: the voice family's 12 keys.
+/** The `/.sage/settings` local settings chain — the closed families behind one sealed
+ *  document.
  *
- *  The contract for the settings write chain: a main-owned GET/POST over a sealed
- *  `<SAGE_ROOT>/preferences/settings.v1` document (`createDeviceSealer`, 0600, schema
- *  `sage.settings.v1`), with a family whitelist and per-family closed parsers. This file
- *  started red (8 failed / 1 passed, the route absent) and is the closure evidence for the
- *  voice rows: the full 12-key round-trip, the 400 family/key/value discipline, the restart
- *  semantics and the sealed store file.
+ *  The contract: a main-owned GET/POST over a sealed `<SAGE_ROOT>/preferences/settings.v1`
+ *  document (`createDeviceSealer`, 0600, schema `sage.settings.v1`), with a family
+ *  whitelist and per-family closed parsers. This file is the closure evidence for the 400
+ *  family/key/value discipline, the restart semantics, the sealed store file, and the
+ *  ADR-0392 data-safety rules.
  *
- *  Row evidence map (state map QDR.P06.settings.voice.*):
- *  - voice.default / voice.entry      -> the GET contract and the full 12-key round-trip
- *  - voice.word.draft                 -> `correctionWords` (+ the r17c draft-wiring update)
- *  - voice.shortcut.edit              -> `realtimeShortcut`
- *  - voice.tone.open                  -> `speakVoice`
- *  - voice.speed.open                 -> `speakSpeed`
- *  - voice.duration.open              -> `recordingMaxMinutes`
- *  - voice.input-device.open          -> `inputDevice`
- *  (`dictationEnabled` / `dictationPolish` / `dictationVoiceprint` / `dictationAutoSend` /
- *  `realtimeVoiceprint` / `screenContext` cover the remaining observed voice rows.) */
+ *  A14 removed the voice family. The pane was already gone (ADR-0474); this file now also
+ *  proves that a legacy document carrying a `voice` section still reads (the section is an
+ *  unknown key: ignored on read, dropped on the next save) — no migration runs. */
 import { randomBytes } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { mkdtemp, rm, stat } from 'node:fs/promises'
@@ -103,21 +96,8 @@ function post(providers: ReturnType<typeof createUnavailableFirstService>, body:
   }, callerBinding)
 }
 
-/** The closed `VoiceSettingsV1` patch: every one of the 12 observed voice keys, once. */
-const VOICE_PATCH = {
-  inputDevice: 'auto',
-  dictationEnabled: true,
-  dictationPolish: true,
-  dictationVoiceprint: true,
-  dictationAutoSend: true,
-  correctionWords: ['sanbao-fixture', 'Sage'],
-  realtimeShortcut: 'Meta+Shift+V',
-  speakVoice: 'default',
-  speakSpeed: 'normal',
-  realtimeVoiceprint: true,
-  screenContext: true,
-  recordingMaxMinutes: 30,
-} as const
+/** A section an older build wrote. A14 removed the family; the document must still read. */
+const LEGACY_VOICE_SECTION = { correctionWords: ['sanbao-fixture'], speakSpeed: 'normal' } as const
 
 describe('GET/POST /.sage/settings — admission and method discipline', () => {
   it('denies an unverified caller', async () => {
@@ -150,41 +130,7 @@ describe('GET/POST /.sage/settings — admission and method discipline', () => {
   })
 })
 
-describe('the voice family stores and reads back its 12 keys', () => {
-  it('round-trips every key of a voice patch through POST and GET', async () => {
-    const providers = assembleSettingsProviders(await freshRoot())
-
-    const saved = await post(providers, { family: 'voice', patch: VOICE_PATCH })
-    expect(saved.status).toBe(200)
-    const savedBody = await saved.json() as Record<string, unknown>
-    expect(savedBody.state).toBe('saved')
-    expect(savedBody.family).toBe('voice')
-    expect(typeof savedBody.savedAt).toBe('string')
-
-    const read = await call(providers)
-    expect(read.status).toBe(200)
-    const body = await read.json() as {
-      state?: string
-      savedAt?: string
-      families?: Record<string, Record<string, unknown>>
-    }
-    expect(body.state).toBe('read')
-    expect(body.savedAt).toBe(savedBody.savedAt)
-    const voice = body.families?.voice ?? {}
-    expect(voice.inputDevice).toBe('auto')
-    expect(voice.dictationEnabled).toBe(true)
-    expect(voice.dictationPolish).toBe(true)
-    expect(voice.dictationVoiceprint).toBe(true)
-    expect(voice.dictationAutoSend).toBe(true)
-    expect(voice.correctionWords).toEqual(['sanbao-fixture', 'Sage'])
-    expect(voice.realtimeShortcut).toBe('Meta+Shift+V')
-    expect(voice.speakVoice).toBe('default')
-    expect(voice.speakSpeed).toBe('normal')
-    expect(voice.realtimeVoiceprint).toBe(true)
-    expect(voice.screenContext).toBe(true)
-    expect(voice.recordingMaxMinutes).toBe(30)
-  })
-
+describe('the settings families store and read back their own keys', () => {
   it('rejects an unknown family', async () => {
     const providers = assembleSettingsProviders(await freshRoot())
     const response = await post(providers, { family: 'sanbao-fixture', patch: {} })
@@ -192,11 +138,11 @@ describe('the voice family stores and reads back its 12 keys', () => {
   })
 
   // R2 (ADR-0442): the general family gained its closed write parser for the five rows the
-  // general pane switches. The voice section must survive the save, or a toggle write would
-  // silently reset every voice value.
-  it('round-trips a general write and leaves the voice section untouched', async () => {
+  // general pane switches. Another family's section must survive the save, or a toggle write
+  // would silently reset it.
+  it('round-trips a general write and leaves the usage section untouched', async () => {
     const providers = assembleSettingsProviders(await freshRoot())
-    expect((await post(providers, { family: 'voice', patch: VOICE_PATCH })).status).toBe(200)
+    expect((await post(providers, { family: 'usage', patch: { planRemainingPercent: 30 } })).status).toBe(200)
 
     const saved = await post(providers, { family: 'general', patch: { promptSuggestions: true, foldReplyProcess: false } })
     expect(saved.status).toBe(200)
@@ -206,7 +152,7 @@ describe('the voice family stores and reads back its 12 keys', () => {
 
     const body = await (await call(providers)).json() as { families?: Record<string, Record<string, unknown>> }
     expect(body.families?.general).toMatchObject({ promptSuggestions: true, foldReplyProcess: false })
-    expect(body.families?.voice?.recordingMaxMinutes).toBe(30)
+    expect(body.families?.usage?.planRemainingPercent).toBe(30)
   })
 
   it('rejects a non-boolean general value, an unknown general key and an empty patch', async () => {
@@ -214,40 +160,6 @@ describe('the voice family stores and reads back its 12 keys', () => {
     expect((await post(providers, { family: 'general', patch: { promptSuggestions: 'yes' } })).status).toBe(400)
     expect((await post(providers, { family: 'general', patch: { sanbaoUnknownKey: true } })).status).toBe(400)
     expect((await post(providers, { family: 'general', patch: {} })).status).toBe(400)
-  })
-
-  it('rejects an unknown key inside a known family', async () => {
-    const providers = assembleSettingsProviders(await freshRoot())
-    const response = await post(providers, { family: 'voice', patch: { sanbaoUnknownKey: 1 } })
-    expect(response.status).toBe(400)
-  })
-
-  it('rejects a value outside the closed parser of a known key', async () => {
-    const providers = assembleSettingsProviders(await freshRoot())
-    const response = await post(providers, { family: 'voice', patch: { speakSpeed: 'ultra' } })
-    expect(response.status).toBe(400)
-  })
-
-  it('persists across a fresh assembly over the same root', async () => {
-    const root = await freshRoot()
-    const first = assembleSettingsProviders(root)
-    expect((await post(first, { family: 'voice', patch: VOICE_PATCH })).status).toBe(200)
-
-    const second = assembleSettingsProviders(root)
-    const body = await (await call(second)).json() as { families?: Record<string, Record<string, unknown>> }
-    expect(body.families?.voice?.realtimeShortcut).toBe('Meta+Shift+V')
-    expect(body.families?.voice?.correctionWords).toEqual(['sanbao-fixture', 'Sage'])
-  })
-
-  it('seals the store at preferences/settings.v1 with mode 0600 and no plaintext', async () => {
-    const root = await freshRoot()
-    const providers = assembleSettingsProviders(root)
-    expect((await post(providers, { family: 'voice', patch: VOICE_PATCH })).status).toBe(200)
-
-    const file = join(root, 'preferences', 'settings.v1')
-    expect(existsSync(file)).toBe(true)
-    expect((await stat(file)).mode & 0o777).toBe(0o600)
-    expect(readFileSync(file, 'utf8')).not.toContain('sanbao-fixture')
   })
 })
 
@@ -269,14 +181,14 @@ describe('an unreadable settings document refuses every write (ADR-0392)', () =>
   /**
    * The defect: `read` folded oversize / seal failure / schema mismatch / read error into the same
    * defaults as "no file", and `save` merged a one-key patch into those defaults and renamed the
-   * result over the real document. Measured shape before the fix: a voice save silently replaced
-   * every other voice key AND the whole general family with defaults.
+   * result over the real document. Measured shape before the fix: a save silently replaced
+   * every other key of its own family AND the whole general family with defaults.
    */
   it('reports unreadable instead of defaults, and refuses a save without touching the bytes', async () => {
     const root = await freshRoot()
     seedSettingsDocument(root, {
       schemaVersion: 'sage.settings.v1',
-      families: { voice: VOICE_PATCH, general: { promptSuggestions: true } },
+      families: { general: { promptSuggestions: true } },
       savedAt: '2026-10-21T00:00:00.000Z',
     })
     const file = join(root, 'preferences', 'settings.v1')
@@ -288,7 +200,7 @@ describe('an unreadable settings document refuses every write (ADR-0392)', () =>
     const snapshot = store.snapshot()
     expect(snapshot).toMatchObject({ readState: 'unreadable', code: 'settings-unreadable', savedAt: null })
 
-    expect(store.save({ family: 'voice', patch: { recordingMaxMinutes: 45 } })).toBeUndefined()
+    expect(store.save({ family: 'usage', patch: { planRemainingPercent: 45 } })).toBeUndefined()
     // Fail closed means the file is exactly as it was — not repaired, not rewritten.
     expect(readFileSync(file)).toEqual(before)
   })
@@ -297,7 +209,7 @@ describe('an unreadable settings document refuses every write (ADR-0392)', () =>
     const root = await freshRoot()
     const store = createSettings({ file: join(root, 'preferences', 'settings.v1'), now: () => new Date().toISOString(), randomKey: () => randomBytes(32) })
     expect(store.snapshot()).toMatchObject({ readState: 'absent', code: null })
-    expect(store.save({ family: 'voice', patch: { recordingMaxMinutes: 45 } })).toMatchObject({ readState: 'read' })
+    expect(store.save({ family: 'usage', patch: { planRemainingPercent: 45 } })).toMatchObject({ readState: 'read' })
     expect(store.snapshot()).toMatchObject({ readState: 'read' })
   })
 
@@ -306,16 +218,16 @@ describe('an unreadable settings document refuses every write (ADR-0392)', () =>
     seedSettingsDocument(root, { schemaVersion: 'sage.settings.v0', families: {}, savedAt: 't' })
     const store = createSettings({ file: join(root, 'preferences', 'settings.v1'), now: () => new Date().toISOString(), randomKey: () => randomBytes(32) })
     expect(store.snapshot()).toMatchObject({ readState: 'unreadable', code: 'settings-schema-invalid' })
-    expect(store.save({ family: 'voice', patch: { recordingMaxMinutes: 45 } })).toBeUndefined()
+    expect(store.save({ family: 'usage', patch: { planRemainingPercent: 45 } })).toBeUndefined()
   })
 })
 
 describe('settings families — general writes and old files stay readable', () => {
-  it('reads general defaults from a settings file that only carries voice', async () => {
+  it('reads a legacy document carrying a removed voice section — unknown keys are ignored, not fatal', async () => {
     const root = await freshRoot()
     seedSettingsDocument(root, {
       schemaVersion: 'sage.settings.v1',
-      families: { voice: VOICE_PATCH },
+      families: { voice: LEGACY_VOICE_SECTION },
       savedAt: '2026-10-21T00:00:00.000Z',
     })
 
@@ -325,11 +237,12 @@ describe('settings families — general writes and old files stay readable', () 
       randomKey: () => randomBytes(32),
     }).snapshot()
 
-    // The whole point: a pre-general file reads, and it does not collapse to the empty snapshot.
+    // The whole point: a legacy file reads, it does not collapse to the empty snapshot, and the
+    // removed section is not resurrected into the read shape.
     expect(snapshot.savedAt).toBe('2026-10-21T00:00:00.000Z')
     expect(snapshot.families.general).toEqual(GENERAL_SETTINGS_DEFAULTS)
     expect(Object.keys(snapshot.families.general).sort()).toEqual([...GENERAL_SETTINGS_KEYS].sort())
-    expect(snapshot.families.voice.correctionWords).toEqual(['sanbao-fixture', 'Sage'])
+    expect(Object.hasOwn(snapshot.families, 'voice')).toBe(false)
   })
 
   it('exposes the general family on GET /.sage/settings', async () => {
@@ -338,20 +251,20 @@ describe('settings families — general writes and old files stay readable', () 
     expect(body.families?.general).toEqual(GENERAL_SETTINGS_DEFAULTS)
   })
 
-  it('keeps a stored general section when a voice save rewrites the document', async () => {
+  it('keeps a stored general section when a usage save rewrites the document', async () => {
     const root = await freshRoot()
     seedSettingsDocument(root, {
       schemaVersion: 'sage.settings.v1',
-      families: { voice: VOICE_PATCH, general: { promptSuggestions: true } },
+      families: { general: { promptSuggestions: true } },
       savedAt: '2026-10-21T00:00:00.000Z',
     })
 
     const providers = assembleSettingsProviders(root)
-    expect((await post(providers, { family: 'voice', patch: { recordingMaxMinutes: 45 } })).status).toBe(200)
+    expect((await post(providers, { family: 'usage', patch: { planRemainingPercent: 45 } })).status).toBe(200)
 
     const body = await (await call(providers)).json() as { families?: Record<string, Record<string, unknown>> }
     expect(body.families?.general?.promptSuggestions).toBe(true)
-    expect(body.families?.voice?.recordingMaxMinutes).toBe(45)
+    expect(body.families?.usage?.planRemainingPercent).toBe(45)
   })
 
   it('TRT-2: settings save never writes through a planted predictable .tmp symlink', async () => {
@@ -366,7 +279,7 @@ describe('settings families — general writes and old files stay readable', () 
       now: () => new Date().toISOString(),
       randomKey: () => randomBytes(32),
     })
-    expect(store.save({ family: 'voice', patch: { recordingMaxMinutes: 45 } })).toMatchObject({ readState: 'read' })
+    expect(store.save({ family: 'usage', patch: { planRemainingPercent: 45 } })).toMatchObject({ readState: 'read' })
     expect(readFileSync(victim, 'utf8')).toBe('untouched')
   })
 })
@@ -374,7 +287,7 @@ describe('settings families — general writes and old files stay readable', () 
 /**
  * ADR-0446: the usage alert thresholds are the settings document's fourth family.
  *
- * Owner: the route + the sealed store together — the same boundary the voice family is asserted
+ * Owner: the route + the sealed store together — the same boundary the settings families are asserted
  * at, because the failure this guards is a *round trip* failure. Three credible regressions each
  * have a case here:
  *  - the family missing from `parseSettingsWrite` → every save is a 400;
@@ -424,21 +337,16 @@ describe('the usage-threshold family round-trips through /.sage/settings', () =>
     }
   })
 
-  it('keeps the voice, general and shortcuts sections when a usage save rewrites the document', async () => {
+  it('keeps the general and shortcuts sections when a usage save rewrites the document', async () => {
     const providers = assembleSettingsProviders(await freshRoot())
-    expect((await post(providers, { family: 'voice', patch: VOICE_PATCH })).status).toBe(200)
     expect((await post(providers, { family: 'general', patch: { promptSuggestions: true } })).status).toBe(200)
     expect((await post(providers, { family: 'shortcuts', patch: { bindings: [{ command: '发送消息', keys: 'Meta+Enter' }] } })).status).toBe(200)
 
     expect((await post(providers, { family: 'usage', patch: { planRemainingPercent: 40 } })).status).toBe(200)
 
     const body = await (await call(providers)).json() as { families?: Record<string, Record<string, unknown>> }
-    // Every expectation names a value that DIFFERS from that family's default. The obvious
-    // `recordingMaxMinutes === 30` passes even when the voice section is dropped, because 30 IS
-    // VOICE_SETTINGS_DEFAULTS.recordingMaxMinutes — measured: it stayed green under a mutation
-    // that reset the section to defaults.
-    expect(body.families?.voice?.correctionWords).toEqual(['sanbao-fixture', 'Sage'])
-    expect(body.families?.voice?.realtimeShortcut).toBe('Meta+Shift+V')
+    // Every expectation names a value that DIFFERS from that family's default — a value equal
+    // to the default would stay green under a mutation that reset the section.
     expect(body.families?.general?.promptSuggestions).toBe(true)
     expect(body.families?.shortcuts?.bindings).toEqual([{ command: '发送消息', keys: 'Meta+Enter' }])
     expect(body.families?.usage?.planRemainingPercent).toBe(40)
@@ -448,7 +356,7 @@ describe('the usage-threshold family round-trips through /.sage/settings', () =>
     const root = await freshRoot()
     seedSettingsDocument(root, {
       schemaVersion: 'sage.settings.v1',
-      families: { voice: VOICE_PATCH, general: { promptSuggestions: true }, shortcuts: { bindings: [] } },
+      families: { general: { promptSuggestions: true }, shortcuts: { bindings: [] } },
       savedAt: '2026-10-21T00:00:00.000Z',
     })
 
@@ -548,7 +456,7 @@ describe('the onboarding family round-trips through /.sage/settings', () => {
     const root = await freshRoot()
     seedSettingsDocument(root, {
       schemaVersion: 'sage.settings.v1',
-      families: { voice: VOICE_PATCH, general: {}, shortcuts: { bindings: [] }, usage: {} },
+      families: { general: {}, shortcuts: { bindings: [] }, usage: {} },
       savedAt: '2026-10-21T00:00:00.000Z',
     })
 
@@ -655,7 +563,7 @@ describe('the notifications family round-trips through /.sage/settings', () => {
     const root = await freshRoot()
     seedSettingsDocument(root, {
       schemaVersion: 'sage.settings.v1',
-      families: { voice: VOICE_PATCH, general: {}, shortcuts: { bindings: [] }, usage: {}, onboarding: {} },
+      families: { general: {}, shortcuts: { bindings: [] }, usage: {}, onboarding: {} },
       savedAt: '2026-10-21T00:00:00.000Z',
     })
 

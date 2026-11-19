@@ -66,7 +66,7 @@ export interface ServiceOptions {
   readonly bootstrapRead?: () => Promise<Response>
   /** Device-local preference read; main owns admission and the exact DTO projection. */
   readonly devicePreferencesRead?: () => Promise<Response>
-  /** Wave voice: the local settings families — the read half and the write half, each behind
+  /** The local settings families — the read half and the write half, each behind
    *  the local-system admission family with its own route-specific unavailable code. */
   readonly settingsRead?: () => Promise<Response>
   readonly settingsWrite?: (request: SettingsWriteRequest) => Promise<Response>

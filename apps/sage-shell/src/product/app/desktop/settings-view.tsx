@@ -46,9 +46,9 @@ export interface DesktopSettingsViewProps {
   readonly routing?: import('./route-metrics-parsers.js').DesktopRoutingPolicy
   /** A11: the global tool catalog. Absent keeps the pane's honest "not read" shell. */
   readonly toolsCatalog?: DesktopToolsCatalog | null
-  /** Wave voice: the local settings controller. Supplying it makes the voice pane's word-draft
-   *  save real (GET/POST /.sage/settings) and reads the family on open; absent keeps the pane a
-   *  display-only shell with the honest disabled state. */
+  /** The local settings controller. Supplying it makes the settings panes' saves real
+   *  (GET/POST /.sage/settings) and reads the families on open; absent keeps those panes
+   *  display-only with the honest disabled state. */
   readonly settings?: SettingsController
   /** R17-A (wave 1): the real account facts and the one real account action (login/logout).
    *  Absent keeps the profile pane read-only — display-only consumers never get a dead control. */

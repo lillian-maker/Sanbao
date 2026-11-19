@@ -5,7 +5,7 @@ export const SAGE_STATE_PATH = '/.sage/state' as const
 export const SAGE_BOOTSTRAP_PATH = '/.sage/bootstrap' as const
 export const SAGE_DEVICE_PREFERENCES_PATH = '/.sage/device-preferences' as const
 export const SAGE_PREFERENCES_PATH = '/.sage/preferences' as const
-/** Wave voice: the local settings families — GET reads, POST saves one closed family patch. */
+/** The local settings families — GET reads, POST saves one closed family patch. */
 export const SAGE_SETTINGS_PATH = '/.sage/settings' as const
 /** P04: the local extensions store — GET reads the user-layer plugin declarations. */
 export const SAGE_EXTENSIONS_PATH = '/.sage/extensions' as const

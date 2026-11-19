@@ -65,7 +65,7 @@ export async function admitLocalSystemRead<T>(input: {
   }
 }
 
-/** Wave voice (2026-10-21): the write half of the same admission family — a device-local save
+/** The write half of the same admission family — a device-local save
  *  (the settings families) binds no matter or session either. Caller + ready, uncontaminated
  *  frame with a generation that is re-checked AFTER the write decide whether the receipt may be
  *  presented; a torn or moved write is discarded, never confirmed. */

@@ -125,7 +125,7 @@
         "read"
       ],
       "callerBinding": "CB1",
-      "activeContext": "device-local settings families (wave voice: the closed voice family); no matter, session, workspace or business object",
+      "activeContext": "device-local settings families (the five closed settings families); no matter, session, workspace or business object",
       "providers": [
         "settingsRead"
       ],
@@ -155,7 +155,7 @@
         "save"
       ],
       "callerBinding": "CB1",
-      "activeContext": "device-local settings families (wave voice: the closed voice family); the patch is a candidate bound to the family's closed parser, no matter, session, workspace or business authority",
+      "activeContext": "device-local settings families (the five closed settings families); the patch is a candidate bound to the family's closed parser, no matter, session, workspace or business authority",
       "providers": [
         "settingsWrite"
       ],

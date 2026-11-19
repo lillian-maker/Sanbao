@@ -23,7 +23,6 @@ import {
   readOnboardingSettingsValues,
   readShortcutSettingsValues,
   readUsageThresholdValues,
-  readVoiceSettingsValues,
   type NotificationSettingsValues,
 } from '../src/appservice/contracts.js'
 import type { SettingsSnapshot } from '../src/main/settings.js'
@@ -42,7 +41,6 @@ const ROSTER = {
 
 const snapshot = (notifications: Partial<NotificationSettingsValues> = {}): SettingsSnapshot => ({
   families: {
-    voice: readVoiceSettingsValues(null),
     general: readGeneralSettingsValues(null),
     shortcuts: readShortcutSettingsValues(null),
     usage: readUsageThresholdValues(null),

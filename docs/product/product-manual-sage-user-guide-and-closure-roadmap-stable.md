@@ -84,7 +84,7 @@ source: human+ai
 | **自动化** | 左栏第 8 项 | 新建自动化草稿（当前窗口保留）并一键带入会话立即执行；后台定时唤醒调度器未接通。 | `[结构]` |
 | **扩展** | 左栏第 9 项 | 读取本机四分类扩展声明（`cordis.local.patch.yml` 与 `extensions/*.json`）、浏览内置市场获取/移除候选、登记自定义 MCP 并注入工具描述。 | `[部分]` |
 | **运行模式（任务监控）** | Composer 底部状态芯片 | 四轴运行监控、编写/接受计划、准备步骤确认卡并派发步骤执行、`lastStepRun` 追踪、工作区运行日志分页读取、本轮回顾。 | `[可用]` |
-| **账号与设置** | 左栏底部 / `⌘,` | 外观与显示（浅色/深色/跟随系统、舒适/紧凑密度）、模型路由与 API Key 凭据、语音设置（均落盘）；常规开关（当前会话窗口生效）；快捷键录制后保存到本机。 | `[部分]` |
+| **账号与设置** | 左栏底部 / `⌘,` | 外观与显示（浅色/深色/跟随系统、舒适/紧凑密度）、模型路由与 API Key 凭据；语音输入本版未提供；常规开关（当前会话窗口生效）；快捷键录制后保存到本机。 | `[部分]` |
 
 **知识库详情**：
 1. 点击左栏 `知识中心`。
@@ -283,7 +283,7 @@ source: human+ai
 | --- | --- | --- |
 | **外观与显示** | **本机加密落盘**（`$SAGE_ROOT/preferences/display.prefs`） | 主题（浅色/深色/跟随系统，监听 macOS 明暗变化实时切换）与密度（舒适/紧凑）实时生效。 |
 | **模型** | **本机配置与凭据层落盘** | DeepSeek、OpenAI/Anthropic 兼容路由、OpenRouter 目录保存、连通测试与默认模型切换。 |
-| **语音** | **本机密封落盘**（`$SAGE_ROOT/preferences/settings.v1`） | 语音开关、识别语言与热词草稿可读写保存；麦克风实时录音转写引擎尚未接入。 |
+| **语音** | **本版未提供** | 设置页没有语音页签，也没有麦克风入口；不保存任何语音配置（A14 已删除后端语音设置族）。 |
 | **常规 / 任务监控** | **当前应用窗口保持**（`window.name` 容器） | 「提示建议」「折叠回复过程」「默认展开工具调用」「显示工具调用次数」「新消息保持在阅读起点」5 项开关实时控制会话视图。 |
 | **快捷键** | **本机密封落盘**（`$SAGE_ROOT/preferences/settings.v1`） | 应用快捷键可按命令录制并保存到本设备；「发送消息」支持切换 `Enter` / `⌘ Enter`；全局生效 `⌘K`（搜索）、`⌘,`（设置）。 |
 | **其余观察结构页（网络/钩子/记忆/索引等）** | **只读结构展示** | 顶部明确标注“本页只展示结构，不保存任何设置”。 |
@@ -327,11 +327,11 @@ source: human+ai
 | C05～C08 | `task-management` / `task-monitor` / `plan-driven` / `goal-driven` | 第二部 §2.1, §2.6 `[可用/部分]` | 事项三分区、计划编写/接受/确认卡派发、`lastStepRun` 已闭环；可在会话页顶栏增加快捷跳往「运行模式」入口。 | Sprint 2 |
 | C09～C12 | `execution-environments` / `conversation-input` / `model-selector` / `custom-models` | 第二部 §2.2～§2.3, 第六部 §6.1 `[可用/部分]` | Composer 已支持多选芯片与动态长高；下一步打通**执行中（`executing`）直接追加排队/插话（Queue/Steer）**。 | Sprint 1 |
 | C13～C16 | `file-viewer` / `review-and-commit` / `terminal-and-sandbox` / `browser` | 第二部 §2.5, §2.7 `[可用/部分]` | 文件引用读取、修改稿 Diff/原子回写、产物预览已闭环；下一步支持**将核算表格/专家模板直接生成工作区修改稿或 CSV**。 | Sprint 1 |
-| C17～C20 | `approval-and-sandbox` / `security-and-authorization` / `context-compaction` / `voice-input` | 第二部 §2.5, 第六部 §6.1 `[可用/部分]` | 逐项审批卡、澄清卡、语音设置落盘已闭环。 | Sprint 3 |
+| C17～C20 | `approval-and-sandbox` / `security-and-authorization` / `context-compaction` / `voice-input` | 第二部 §2.5, 第六部 §6.1 `[可用/部分]` | 逐项审批卡、澄清卡、上下文压缩可见已闭环；语音输入本版未提供。 | Sprint 3 |
 | C21～C24 | `knowledge-base` / `repo-wiki` / `knowledge-cards` / `memory` | 第三章 §3.5 `[部分/结构]` | 知识库索引与物理目录已落盘；下一步打通**向知识库添加/管理笔记条目并统计真实文档数、带入笔记摘要**。 | Sprint 2 |
 | C25～C29 | `sites` / `automations` / `projects` / `discussions` / `presentations` | 第四部 §4.2, 第三章 §3.5 `[部分/结构]` | 站点 5 模板、协作四象限状态流转与带入会话已闭环；下一步将自动化草稿升级为跨重启持久化。 | Sprint 2 |
 | C30～C37 | `skills` / `commands` / `plugins` / `connectors` / `hooks` / `custom-agents` / `teams` / `publishing` | 第三部 §3.1～§3.3, 第五部 §5.1～§5.2 `[可用/部分]` | 53 位跨境专家、202 项技能 SOP、四大确定性核算引擎、MCP 工具注入已闭环；下一步在 Composer 增加 **`/` 快捷指令调出专家与核算算子**。 | Sprint 2 |
-| C38～C45 | `settings` / `keyboard-shortcuts` / `network-proxy` / `remote-control` / `indexing` / `faq` / `troubleshooting` / `feedback` | 第六部 §6.1～§6.3 `[可用/部分]` | 外观、模型、语音、反馈回执核对已落盘；下一步补齐宽屏（`contentWidth`）与衬线字体（`fontStyle`）的动态样式生效。 | Sprint 3 |
+| C38～C45 | `settings` / `keyboard-shortcuts` / `network-proxy` / `remote-control` / `indexing` / `faq` / `troubleshooting` / `feedback` | 第六部 §6.1～§6.3 `[可用/部分]` | 外观、模型、反馈回执核对已落盘；下一步补齐宽屏（`contentWidth`）与衬线字体（`fontStyle`）的动态样式生效。 | Sprint 3 |
 | E01～E13 | `install-windows/linux/harmonyos`, `vpc`, `wsl-workspaces`, `app-snapshots`, `computer-use`, `desktop-pet`, `code-security`, `better-harness`, `china-mobile-edition`, `data-import` | 第 0 部 `[射程外/结构]` | 非 macOS Apple Silicon 跨境工作台核心射程，显式登记为射程外或结构边界，绝不伪造假入口。 | 冻结边界 |
 
 ---

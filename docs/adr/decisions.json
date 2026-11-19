@@ -19419,6 +19419,61 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0499",
+      "title": "ADR-0499 · A14 语音输入：移除无效承诺",
+      "status": "accepted（2026-11-19，用户指令「做 A14」）",
+      "date": "2026-11-19",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "A14 选择移除承诺：本版不提供语音输入，不挂载 voice bundle、不新增麦克风、不改打包隐私边界。",
+          "constraints": [
+            "不得保留任何可见的语音入口或承诺",
+            "不得移除打包链对 NSMicrophoneUsageDescription 的缺席断言"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "删除后端 voice 设置族：类型/默认值/parser/reader、写请求成员、family 白名单与字段、store 读写、路由分支、两处回执 union、gate 钉值。",
+          "constraints": [
+            "POST family=voice 必须是 400",
+            "不得留下无人消费的 voice 字段"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "settings 读取守卫从 voice 迁移到存活 family（main 用 general，渲染层要求 families 为对象）。",
+          "constraints": [
+            "不得让任意一族的缺失导致整份设置读 unavailable",
+            "ADR-0392 的 unreadable 拒绝语义不变"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "渲染层删除 voice 投影字段并把 SettingsVoiceState 改名为 SettingsState。",
+          "constraints": [
+            "不得保留 voice 命名的存活类型"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "删除死 CSS 与失效的语音验收脚本，更新路由矩阵文案、陈旧注释与产品手册的语音承诺。",
+          "constraints": [
+            "产品手册不得再声称语音设置落盘",
+            "矩阵 narrative 与源码一致"
+          ]
+        },
+        {
+          "id": "D6",
+          "text": "无数据迁移：旧文档的 voice 段读取时忽略、下次保存时丢弃；补一条旧文档可读测试。",
+          "constraints": [
+            "旧文档不得判为读失败",
+            "读取结果不得重新出现 voice 键"
+          ]
+        }
+      ]
     }
   ]
 }
