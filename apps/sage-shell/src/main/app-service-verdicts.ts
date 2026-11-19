@@ -5,6 +5,7 @@ import { SAGE_RUNTIME_STATUSES, SageRuntimeStatus } from '../product/contracts.j
 import type { ExtensionsEntries, ExtensionsRuntimeState, LocalSystemBootstrapState, CollaborationWriteReceipt, PluginCatalogReadValue } from '../appservice/contracts.js'
 import type { CustomExpertRecord, ExpertDirectoryWriteOutcome, ExpertTeamRecord } from './expert-directory-store.js'
 import type { MemoryItemRecord, MemorySettingsRecord, MemoryWriteOutcome } from './memory-store.js'
+import type { MemoryProposalView } from '../appservice/contracts.js'
 import type { ReviewFindingRecord, ReviewReportRecord, ReviewWriteOutcome } from './review-store.js'
 import type { GraphWriteOutcome, KnowledgeGraphProjection } from './graph-store.js'
 import type { InboxChannelWriteOutcome } from './inbox-channel-store.js'
@@ -117,7 +118,15 @@ export function isExpertDirectoryWriteOutcome(value: unknown): value is ExpertDi
     && typeof record.savedAt === 'string' && isCanonicalIsoTimestamp(record.savedAt)
 }
 export type MemoryReadValue =
-  | { readonly state: 'read', readonly capturedAt: string, readonly items: readonly MemoryItemRecord[], readonly settings: MemorySettingsRecord }
+  | {
+    readonly state: 'read'
+    readonly capturedAt: string
+    readonly items: readonly MemoryItemRecord[]
+    readonly settings: MemorySettingsRecord
+    /** A16: the proposal ledger, or null when that file is unreadable — a named absence, never
+     *  an empty list standing in for a failed read. */
+    readonly proposals: readonly MemoryProposalView[] | null
+  }
 
 export function isMemoryReadValue(value: unknown): value is MemoryReadValue {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
@@ -125,6 +134,7 @@ export function isMemoryReadValue(value: unknown): value is MemoryReadValue {
   return record.state === 'read'
     && typeof record.capturedAt === 'string' && isCanonicalIsoTimestamp(record.capturedAt)
     && Array.isArray(record.items)
+    && (record.proposals === null || Array.isArray(record.proposals))
     && record.settings !== null && typeof record.settings === 'object' && !Array.isArray(record.settings)
 }
 
@@ -136,7 +146,7 @@ export function isMemoryWriteOutcome(value: unknown): value is MemoryWriteOutcom
     return typeof record.code === 'string' && record.code !== '' && typeof record.message === 'string'
   }
   return record.state === 'saved'
-    && (record.entity === 'item' || record.entity === 'settings')
+    && (record.entity === 'item' || record.entity === 'settings' || record.entity === 'proposal')
     && typeof record.id === 'string' && record.id !== ''
     && typeof record.savedAt === 'string' && isCanonicalIsoTimestamp(record.savedAt)
 }

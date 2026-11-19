@@ -4,6 +4,7 @@ import type { DesktopPlaybook, DesktopPlaybookRun, DesktopPlaybookRunStep } from
 import { EXPERT_REGISTRY } from '../../expert-registry.generated.js'
 import { explainRefusal } from './reason-copy.js'
 import { fetchSessionSubRuns, type DesktopSubRuns } from './lifecycle-actions.js'
+import { OrchestrationEvolutionSection } from './orchestration-evolution-section.js'
 
 const RUN_STEP_STATUS_LABEL: Record<DesktopPlaybookRunStep['status'], string> = {
   unrun: '未执行',
@@ -273,6 +274,9 @@ export function OrchestrationPage({ navigate, playbooks, playbookRuns, onSaved, 
             </li>)}
           </ul>
         </div>
+        : null}
+      {playbookRuns !== undefined && playbookRuns.length > 0
+        ? <OrchestrationEvolutionSection runs={playbookRuns} />
         : null}
       {(() => {
         const hasRuns = playbookRuns !== undefined && playbookRuns.length > 0

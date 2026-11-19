@@ -19541,6 +19541,69 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0501",
+      "title": "ADR-0501 · A16 经验进化环",
+      "status": "accepted（2026-11-19，用户指令「做 A16」）",
+      "date": "2026-11-19",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "失败聚类只读既有 Playbook 运行账本，覆盖窗口（保留的最新 ≤512 条）在 UI 如实写明；不新建轨迹账本。",
+          "constraints": [
+            "不得暗示覆盖全部历史",
+            "不得把遥测 endKind 当错误码聚类"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "聚类为渲染层纯函数：仅 failed 步骤、按 reason 精确分组、无 reason 归原因未记录、20 类上限、每类 5 样本、省略数具名。",
+          "constraints": [
+            "不得丢弃无 reason 的失败",
+            "上限必须具名"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "提案存 memory/proposals.json（0600、上限 200、同 clusterKey 仅一个草案），不写 items.json，不进入召回链。",
+          "constraints": [
+            "A05 召回链读取面保持不变",
+            "不可读返回具名不可用而非空列表"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "提案由用户在编排页显式创建并编辑文本；无后台自动生成或自动晋级。",
+          "constraints": [
+            "不得后台写提案",
+            "不得自动 promote"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "晋级必须携带 docs/eval/runs/*.json 形态的 A03 回归证据引用；晋级把 lesson 追加为 lessons 记忆并记录证据引用与 memoryId。",
+          "constraints": [
+            "无证据引用一律拒绝（400 或 rejected）",
+            "证据引用是 attestation，不得声称应用校验了文件存在"
+          ]
+        },
+        {
+          "id": "D6",
+          "text": "三个 proposal act 挂在既有 /.sage/memory POST；矩阵与门禁 operations 同步，路径分母保持 91。",
+          "constraints": [
+            "不新增路由",
+            "不改 PROJECTION_READ_OPERATIONS"
+          ]
+        },
+        {
+          "id": "D7",
+          "text": "晋级先追加 lesson 再标记提案；崩溃窗口可能重复追加，接受并记录。",
+          "constraints": [
+            "不得产生已晋级但无 lesson 的状态"
+          ]
+        }
+      ]
     }
   ]
 }

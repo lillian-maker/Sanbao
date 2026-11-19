@@ -753,6 +753,27 @@ export type ExpertDirectoryWriteRequest = ExpertWriteRequest | TeamWriteRequest
 /** Figma memory domain (S070 — 设置 › 记忆): distilled personal memory items plus the two
  *  settings knobs (自动记忆 / 记忆提炼模型). Device-local data behind local-system admission.
  *  The caller never supplies timestamps or ids; the store stamps and mints `MEM-` ids. */
+/** A16 (ADR-0501): a lesson proposal derived from repeated Playbook step failures. Drafts live
+ *  in `memory/proposals.json` — a file the A05 recall chain never reads — so an unpromoted
+ *  proposal can never be injected into a prompt. Promotion requires an A03 regression evidence
+ *  reference and appends the lesson to the memory items store. */
+/** A16: the A03 runner writes its outputs under `docs/eval/runs/`; a promotion must name one
+ *  such file. The app cannot read the repo (packaged installs have none), so this is the
+ *  grammar an attestation must match, not a file-existence check. */
+export const REGRESSION_EVIDENCE_REF = /^docs\/eval\/runs\/[A-Za-z0-9][A-Za-z0-9._-]{0,120}\.json$/u
+
+export interface MemoryProposalView {
+  readonly proposalId: string
+  readonly clusterKey: string
+  readonly content: string
+  readonly sampleRefs: readonly string[]
+  readonly status: 'draft' | 'promoted' | 'discarded'
+  readonly regressionEvidenceRef: string | null
+  readonly promotedMemoryId: string | null
+  readonly createdAt: string
+  readonly updatedAt: string
+}
+
 export type MemoryWriteRequest =
   | {
     readonly kind: 'item-create'
@@ -769,6 +790,17 @@ export type MemoryWriteRequest =
   }
   | { readonly kind: 'item-remove'; readonly memoryId: string }
   | { readonly kind: 'settings-update'; readonly autoMemory?: boolean; readonly distillModel?: string; readonly recallEnabled?: boolean }
+  /** A16: one draft from a failure cluster. The store stamps the id and refuses duplicates. */
+  | {
+    readonly kind: 'proposal-create'
+    readonly clusterKey: string
+    readonly content: string
+    readonly sampleRefs: readonly string[]
+  }
+  /** A16: the human approval act. `regressionEvidenceRef` names an A03 runner output; without
+   *  it the promotion is refused — an unpassed regression cannot be promoted. */
+  | { readonly kind: 'proposal-promote'; readonly proposalId: string; readonly regressionEvidenceRef: string }
+  | { readonly kind: 'proposal-discard'; readonly proposalId: string }
 
 /** Figma workspace-rules domain (帧 17 — 工作区页「规则」标签): workspace-scoped convention
  *  documents the user declares and Sage can inject into session context. Device-local data

@@ -845,7 +845,13 @@ function createMemoryReadRunner(options: SageAppServiceOptions): () => Promise<R
   return async () => {
     const correlation = options.callerBinding?.correlation ?? randomUUID()
     const result = await admitLocalSystemRead<
-      | { readonly state: 'read', readonly capturedAt: string, readonly items: readonly MemoryItemRecord[], readonly settings: MemorySettingsRecord }
+      | {
+        readonly state: 'read'
+        readonly capturedAt: string
+        readonly items: readonly MemoryItemRecord[]
+        readonly settings: MemorySettingsRecord
+        readonly proposals: readonly import('../appservice/contracts.js').MemoryProposalView[] | null
+      }
     >({
       correlation,
       unavailableCode: 'memory-store-unavailable',
@@ -869,7 +875,7 @@ function createMemoryReadRunner(options: SageAppServiceOptions): () => Promise<R
           if (store === undefined || options.vault.status() !== beforeStatus) {
             return { state: 'unavailable' as const }
           }
-          return { state: 'allowed' as const, value: { state: 'read' as const, capturedAt: store.capturedAt, items: store.items, settings: store.settings } }
+          return { state: 'allowed' as const, value: { state: 'read' as const, capturedAt: store.capturedAt, items: store.items, settings: store.settings, proposals: store.proposals } }
         },
         checkPostReadFreshness: async (frameGeneration) => {
           const frame = options.framePolicySnapshot?.()

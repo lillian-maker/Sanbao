@@ -21,7 +21,8 @@ import { randomUUID } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 
-import type { MemoryCategory, MemorySource, MemoryWriteRequest } from '../appservice/contracts.js'
+import { REGRESSION_EVIDENCE_REF, type MemoryCategory, type MemorySource, type MemoryWriteRequest } from '../appservice/contracts.js'
+import { createProposal, discardProposal, markProposalPromoted, readProposals } from './proposal-store.js'
 
 export type { MemoryCategory, MemorySource } from '../appservice/contracts.js'
 
@@ -55,7 +56,7 @@ export type MemoryStoreRead =
   | { readonly state: 'unavailable' }
 
 export type MemoryWriteOutcome =
-  | { readonly state: 'saved'; readonly entity: 'item' | 'settings'; readonly id: string; readonly savedAt: string }
+  | { readonly state: 'saved'; readonly entity: 'item' | 'settings' | 'proposal'; readonly id: string; readonly savedAt: string }
   | { readonly state: 'rejected'; readonly code: string; readonly message: string }
   | { readonly state: 'unavailable' }
 
@@ -208,6 +209,63 @@ export function mutateMemoryStore(root: string, request: MemoryWriteRequest): Me
     }
     if (!writeItems(itemsPath, next)) return { state: 'unavailable' }
     return { state: 'saved', entity: 'item', id: request.memoryId, savedAt: now }
+  }
+
+  // A16 (ADR-0501): the proposal acts. Drafts stay in proposals.json — a file the recall chain
+  // never reads — so nothing is injected into a prompt before a human promotes it.
+  if (request.kind === 'proposal-create') {
+    const outcome = createProposal(root, {
+      clusterKey: request.clusterKey,
+      content: request.content,
+      sampleRefs: request.sampleRefs,
+    })
+    if (outcome.state !== 'saved') return outcome.state === 'unavailable' ? outcome : { state: 'rejected', code: outcome.code, message: '提案未保存' }
+    return { state: 'saved', entity: 'proposal', id: outcome.proposal.proposalId, savedAt: now }
+  }
+  if (request.kind === 'proposal-discard') {
+    const outcome = discardProposal(root, request.proposalId)
+    if (outcome.state !== 'saved') return outcome.state === 'unavailable' ? outcome : { state: 'rejected', code: outcome.code, message: '提案未丢弃' }
+    return { state: 'saved', entity: 'proposal', id: outcome.proposal.proposalId, savedAt: now }
+  }
+  if (request.kind === 'proposal-promote') {
+    // The regression gate: no A03 evidence reference, no promotion. The ref is an attestation
+    // bound to the runner's output convention (the app cannot read the repo in a packaged build).
+    if (!REGRESSION_EVIDENCE_REF.test(request.regressionEvidenceRef)) {
+      return { state: 'rejected', code: 'regression-evidence-required', message: '晋级需要 A03 回归证据引用' }
+    }
+    const proposals = readProposals(root)
+    if (proposals.state !== 'read') return { state: 'unavailable' }
+    const target = proposals.proposals.find((entry) => entry.proposalId === request.proposalId)
+    if (target === undefined) return { state: 'rejected', code: 'proposal-not-found', message: '提案不存在' }
+    if (target.status !== 'draft') return { state: 'rejected', code: 'proposal-not-draft', message: '只有草案可以晋级' }
+    if (current.items.length >= MAX_MEMORY_ITEMS) {
+      return { state: 'rejected', code: 'memory-capacity-exceeded', message: '记忆条目数量超出上限。' }
+    }
+    const memoryId = mintId(new Set(current.items.map((item) => item.memoryId)))
+    const record: MemoryItemRecord = {
+      memoryId,
+      category: 'lessons',
+      content: target.content,
+      source: { kind: 'proposal', refId: target.proposalId, label: target.clusterKey.slice(0, 120) },
+      status: 'active',
+      createdAt: now,
+      updatedAt: now,
+    }
+    if (!writeItems(itemsPath, [...current.items, record])) return { state: 'unavailable' }
+    // The lesson lands first and the proposal second: a crash between the two leaves the draft
+    // promotable again (a retry appends one more lesson) rather than a promoted proposal whose
+    // lesson never exists. The window is one local rename.
+    const marked = markProposalPromoted(root, {
+      proposalId: target.proposalId,
+      regressionEvidenceRef: request.regressionEvidenceRef,
+      memoryId,
+    })
+    if (marked.state !== 'saved') {
+      return marked.state === 'unavailable'
+        ? marked
+        : { state: 'rejected', code: marked.code, message: '提案状态未更新' }
+    }
+    return { state: 'saved', entity: 'proposal', id: target.proposalId, savedAt: now }
   }
 
   const content = typeof request.content === 'string' && request.content.trim() !== '' && request.content.length <= 500

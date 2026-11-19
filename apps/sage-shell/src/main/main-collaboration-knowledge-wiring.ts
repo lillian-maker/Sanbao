@@ -9,6 +9,7 @@ import { mutateMemoryStore, readMemoryStore } from './memory-store.js'
 import { mutateReviewStore, readReviewStore } from './review-store.js'
 import { mutateGraphStore, readKnowledgeGraphProjection } from './graph-store.js'
 import { mutateInboxChannels, readInboxChannels } from './inbox-channel-store.js'
+import { readProposals } from './proposal-store.js'
 import { inboxDropDir } from './inbox-provider-file.js'
 import { mutateBillingStore, readBillingStore } from './billing-store.js'
 import { mutateWorkspaceRules, readWorkspaceRules } from './workspace-rules-store.js'
@@ -139,7 +140,14 @@ export function createKnowledgeAndCollaborationWiring(paths: SagePaths) {
     memoryStoreRead: () => {
       const store = readMemoryStore(paths.root)
       if (store.state !== 'read') return undefined
-      return { items: store.items, settings: store.settings, capturedAt: new Date().toISOString() }
+      // A16: the proposal ledger rides the same read; an unreadable file is `null`, never [].
+      const proposals = readProposals(paths.root)
+      return {
+        items: store.items,
+        settings: store.settings,
+        proposals: proposals.state === 'read' ? proposals.proposals : null,
+        capturedAt: new Date().toISOString(),
+      }
     },
     memoryStoreWrite: (request: MemoryWriteRequest) => {
       const outcome = mutateMemoryStore(paths.root, request)

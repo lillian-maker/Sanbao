@@ -16,7 +16,7 @@ import type {
   WorkspaceMeta,
   WorkspaceMutationRequest,
 } from './contracts.js'
-import { MAX_KNOWLEDGE_IMPORT_BYTES, MAX_KNOWLEDGE_IMPORT_CHARS, parseGeneralSettingsPatch, parseNotificationPatch, parseOnboardingPatch, parseShortcutSettingsPatch, parseUsageThresholdPatch } from './contracts.js'
+import { MAX_KNOWLEDGE_IMPORT_BYTES, MAX_KNOWLEDGE_IMPORT_CHARS, REGRESSION_EVIDENCE_REF, parseGeneralSettingsPatch, parseNotificationPatch, parseOnboardingPatch, parseShortcutSettingsPatch, parseUsageThresholdPatch } from './contracts.js'
 import type { BillingWriteRequest, DomainTicketWriteRequest, GraphEntityFactDraft, GraphWriteRequest, InboxChannelWriteRequest, InboxMessageWriteRequest, KnowledgeBaseCreateRequest, CollaborationWriteRequest, ExpertWriteRequest, MemoryWriteRequest, PluginInstallRouteRequest, ReviewWriteRequest, TeamWriteRequest, WorkspaceRuleWriteRequest } from './contracts.js'
 import { parseSageActionIntentV2 } from './command-contracts.js'
 import { isDeviceDraftId } from './draft-custody-admission.js'
@@ -3070,6 +3070,25 @@ function parseMemoryWriteRequest(body: string): MemoryWriteRequest | undefined {
   if (record.action === 'item-remove') {
     if (keys.length !== 2 || !isMemoryId(record.memoryId)) return undefined
     return { kind: 'item-remove', memoryId: record.memoryId }
+  }
+  if (record.action === 'proposal-create') {
+    if (!keys.every((key) => ['action', 'clusterKey', 'content', 'sampleRefs'].includes(key))) return undefined
+    if (!boundedText(record.clusterKey, 200) || !boundedText(record.content, 500)) return undefined
+    const refs = record.sampleRefs
+    if (!Array.isArray(refs) || refs.length > 5
+      || !refs.every((ref) => typeof ref === 'string' && ref.length <= 120)) return undefined
+    return { kind: 'proposal-create', clusterKey: record.clusterKey, content: record.content, sampleRefs: refs as string[] }
+  }
+  if (record.action === 'proposal-promote') {
+    if (keys.length !== 3 || !keys.every((key) => ['action', 'proposalId', 'regressionEvidenceRef'].includes(key))) return undefined
+    if (typeof record.proposalId !== 'string' || !/^PROP-[A-Za-z0-9]{8}$/u.test(record.proposalId)) return undefined
+    if (typeof record.regressionEvidenceRef !== 'string' || !REGRESSION_EVIDENCE_REF.test(record.regressionEvidenceRef)) return undefined
+    return { kind: 'proposal-promote', proposalId: record.proposalId, regressionEvidenceRef: record.regressionEvidenceRef }
+  }
+  if (record.action === 'proposal-discard') {
+    if (keys.length !== 2 || !keys.every((key) => ['action', 'proposalId'].includes(key))) return undefined
+    if (typeof record.proposalId !== 'string' || !/^PROP-[A-Za-z0-9]{8}$/u.test(record.proposalId)) return undefined
+    return { kind: 'proposal-discard', proposalId: record.proposalId }
   }
   if (record.action === 'settings-update') {
     if (!keys.every((key) => ['action', 'autoMemory', 'distillModel', 'recallEnabled'].includes(key))) return undefined

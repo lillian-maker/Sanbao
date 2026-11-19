@@ -39,6 +39,8 @@ export function MemoryPane(): ReactNode {
   const [creatingCategory, setCreatingCategory] = useState<MemoryCategory | null>(null)
   const [createDraft, setCreateDraft] = useState('')
   const [modelDraft, setModelDraft] = useState<string | null>(null)
+  // A16: one regression-evidence input per draft proposal, keyed by proposal id.
+  const [evidenceRefs, setEvidenceRefs] = useState<Record<string, string>>({})
 
   const reload = () => {
     void fetchMemory().then(setSnapshot)
@@ -215,6 +217,44 @@ export function MemoryPane(): ReactNode {
         ? <p className="settings-observed-note">这一组还没有记忆。</p>
         : null}
     </section>)}
+
+    {snapshot.proposals === undefined ? null : <section className="settings-observed-group settings-observed-card" aria-label="经验提案">
+      <div className="settings-observed-row">
+        <span className="settings-row-text">
+          <strong>经验提案</strong>
+          <small>来自编排页的失败聚类草案；草案不参与对话召回，晋级需要 A03 回归证据引用。</small>
+        </span>
+      </div>
+      {snapshot.proposals === null
+        ? <p className="settings-observed-note" role="status">提案账本读不出来；这不代表没有提案。</p>
+        : snapshot.proposals.length === 0
+          ? <p className="settings-observed-note">还没有提案。</p>
+          : snapshot.proposals.map((proposal) => <div className="settings-observed-card settings-memory-item" key={proposal.proposalId}>
+            <p className="settings-memory-content">{proposal.content}</p>
+            <div className="settings-observed-row settings-memory-actions">
+              <small>
+                {proposal.status === 'draft' ? '草案' : proposal.status === 'promoted' ? `已晋级${proposal.promotedMemoryId === null ? '' : ` → ${proposal.promotedMemoryId}`}` : '已丢弃'}
+                {` · ${proposal.clusterKey}`}
+                {proposal.regressionEvidenceRef === null ? '' : ` · 回归证据 ${proposal.regressionEvidenceRef}`}
+              </small>
+            </div>
+            {proposal.status !== 'draft' ? null : <label className="settings-inline-input settings-memory-edit">
+              <input type="text" placeholder="docs/eval/runs/<run>.json" aria-label={`回归证据 ${proposal.proposalId}`}
+                value={evidenceRefs[proposal.proposalId] ?? ''}
+                onChange={(event) => setEvidenceRefs({ ...evidenceRefs, [proposal.proposalId]: event.currentTarget.value })} />
+              <button type="button" className="text-button" disabled={busy || (evidenceRefs[proposal.proposalId] ?? '').trim() === ''}
+                aria-label={`批准晋级 ${proposal.proposalId}`}
+                onClick={() => { void write({ action: 'proposal-promote', proposalId: proposal.proposalId, regressionEvidenceRef: (evidenceRefs[proposal.proposalId] ?? '').trim() }) }}>
+                批准晋级
+              </button>
+              <button type="button" className="text-button danger-button" disabled={busy}
+                aria-label={`丢弃提案 ${proposal.proposalId}`}
+                onClick={() => { void write({ action: 'proposal-discard', proposalId: proposal.proposalId }) }}>
+                丢弃
+              </button>
+            </label>}
+          </div>)}
+    </section>}
 
     {notice !== null ? <p className="settings-observed-note" role="alert">{notice}</p> : null}
     <p className="settings-observed-note">工作区专属的约定写在工作区规则里，不进入个人记忆。企业账号下，个人记忆只有本人可见。对话中的「记住/忘掉」指令与提炼流程尚未接入；请在本页直接管理条目。</p>

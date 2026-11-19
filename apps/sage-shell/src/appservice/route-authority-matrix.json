@@ -2745,14 +2745,17 @@
         "item-create",
         "item-update",
         "item-remove",
-        "settings-update"
+        "settings-update",
+        "proposal-create",
+        "proposal-promote",
+        "proposal-discard"
       ],
       "callerBinding": "CB1",
       "activeContext": "device-local personal memory (distilled items + auto-memory settings); no matter, session, workspace or external memory system",
       "providers": [
         "memoryWrite"
       ],
-      "persistence": "creates, updates or removes memory items and updates auto-memory settings in the Sage-owned stores memory/items.json and memory/settings.json under the data root; the store stamps createdAt/updatedAt and mints MEM- ids",
+      "persistence": "creates, updates or removes memory items and updates auto-memory settings in the Sage-owned stores memory/items.json and memory/settings.json under the data root; A16 adds create/promote/discard acts over memory/proposals.json (a ledger the recall chain never reads); promotion requires an A03 regression evidence reference and appends the lesson to memory/items.json; the store stamps createdAt/updatedAt and mints MEM-/PROP- ids",
       "runtimeLevel": "L4 device-local memory store behind local-system admission; unavailable-first without its own main-owned runner",
       "runCommand": {
         "required": false,

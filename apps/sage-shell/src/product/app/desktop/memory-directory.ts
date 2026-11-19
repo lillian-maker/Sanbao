@@ -17,6 +17,21 @@ export interface MemoryItemEntry {
   readonly updatedAt: string
 }
 
+/** A16: one lesson proposal. Drafts never enter the recall chain; promotion requires an A03
+ *  regression evidence reference. `proposals: null` on the read means the ledger was
+ *  unreadable — a named absence, never an empty list. */
+export interface MemoryProposalEntry {
+  readonly proposalId: string
+  readonly clusterKey: string
+  readonly content: string
+  readonly sampleRefs: readonly string[]
+  readonly status: 'draft' | 'promoted' | 'discarded'
+  readonly regressionEvidenceRef: string | null
+  readonly promotedMemoryId: string | null
+  readonly createdAt: string
+  readonly updatedAt: string
+}
+
 export interface MemorySettingsEntry {
   readonly autoMemory: boolean
   readonly distillModel: string
@@ -24,16 +39,33 @@ export interface MemorySettingsEntry {
 }
 
 export type MemoryReadResult =
-  | { readonly state: 'read'; readonly items: readonly MemoryItemEntry[]; readonly settings: MemorySettingsEntry; readonly capturedAt?: string }
+  | {
+    readonly state: 'read'
+    readonly items: readonly MemoryItemEntry[]
+    readonly settings: MemorySettingsEntry
+    /** A16: absent when the producer predates the ledger; null when it was unreadable. */
+    readonly proposals?: readonly MemoryProposalEntry[] | null
+    readonly capturedAt?: string
+  }
   | { readonly state: 'unavailable'; readonly code?: string }
 
 export async function fetchMemory(): Promise<MemoryReadResult> {
   try {
     const response = await fetch('/.sage/memory')
     const body = await response.json() as { state?: string, code?: string } & Partial<Extract<MemoryReadResult, { state: 'read' }>>
-    return body.state === 'read' && Array.isArray(body.items) && body.settings !== undefined
-      ? { state: 'read', items: body.items, settings: body.settings, ...(body.capturedAt === undefined ? {} : { capturedAt: body.capturedAt }) }
-      : { state: 'unavailable', ...(body.code === undefined ? {} : { code: body.code }) }
+    if (body.state !== 'read' || !Array.isArray(body.items) || body.settings === undefined) {
+      return { state: 'unavailable', ...(body.code === undefined ? {} : { code: body.code }) }
+    }
+    const proposals = Array.isArray(body.proposals)
+      ? body.proposals as readonly MemoryProposalEntry[]
+      : body.proposals === null ? null : undefined
+    return {
+      state: 'read',
+      items: body.items,
+      settings: body.settings,
+      ...(proposals === undefined ? {} : { proposals }),
+      ...(body.capturedAt === undefined ? {} : { capturedAt: body.capturedAt }),
+    }
   } catch {
     return { state: 'unavailable' }
   }

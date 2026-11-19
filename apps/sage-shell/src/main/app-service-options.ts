@@ -250,6 +250,8 @@ export interface SageAppServiceOptions {
   readonly memoryStoreRead?: () => {
     readonly items: readonly MemoryItemRecord[]
     readonly settings: MemorySettingsRecord
+    /** A16: the proposal ledger, or null when its file is unreadable. */
+    readonly proposals: readonly import('../appservice/contracts.js').MemoryProposalView[] | null
     readonly capturedAt: string
   } | undefined
   readonly memoryStoreWrite?: (request: MemoryWriteRequest) => MemoryWriteOutcome | undefined
