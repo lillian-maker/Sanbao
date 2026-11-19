@@ -359,6 +359,10 @@ export const BRIDGE_ENDPOINTS: Readonly<Record<string, 'read' | 'interactive' | 
   // fact. Server save/delete never crosses this bridge: those writes edit the instance-local
   // patch layer in main (`cordis.local.patch.yml`), the file the next host launch merges.
   'mcp/tools': 'read',
+  // A11: the whole model-visible tool registry, not only the `mcp__` rows `mcp/tools` folds.
+  // Each row keeps the name/description the model sees plus its parameter names; the full JSON
+  // Schema stays in the runtime instead of riding every state poll. Read-only.
+  'tools/catalog': 'read',
   // T16 (ADR-0477): the mounted `ctx.pluginManager` inventory read (`dsh-plugin-manager`'s
   // `listPlugins`). The bridge trims each row to plain-data mount evidence — moduleName,
   // enabled, fiberPhase, patchId/readOnlyReason — so the market can cite "运行时在位" only

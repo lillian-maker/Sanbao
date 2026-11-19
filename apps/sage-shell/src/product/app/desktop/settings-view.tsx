@@ -24,6 +24,8 @@ import {
 } from './settings-observed.js'
 import { ModelsPane } from './settings-models-pane.js'
 import { MemoryPane } from './settings-memory-pane.js'
+import { ToolsCatalogPane } from './settings-tools-pane.js'
+import type { DesktopToolsCatalog } from './tools-catalog-parser.js'
 import { NotificationsPane } from './settings-notifications-pane.js'
 
 export interface DesktopSettingsViewProps {
@@ -42,6 +44,8 @@ export interface DesktopSettingsViewProps {
   readonly routeMetrics?: import('./route-metrics-parsers.js').DesktopRouteMetrics | null
   /** A17 ①: the per-preset routing rules. */
   readonly routing?: import('./route-metrics-parsers.js').DesktopRoutingPolicy
+  /** A11: the global tool catalog. Absent keeps the pane's honest "not read" shell. */
+  readonly toolsCatalog?: DesktopToolsCatalog | null
   /** Wave voice: the local settings controller. Supplying it makes the voice pane's word-draft
    *  save real (GET/POST /.sage/settings) and reads the family on open; absent keeps the pane a
    *  display-only shell with the honest disabled state. */
@@ -441,6 +445,7 @@ function ProfilePane({ account, settings }: {
 type SettingsPane =
   | 'appearance' | 'profile' | 'shortcuts' | 'models' | 'memory' | 'notifications'
   | 'extensions'
+  | 'tools'
   | 'security'
   | 'diagnostics' | 'about'
   | 'enterprise-members' | 'enterprise-quota' | 'enterprise-policy' | 'enterprise-offboarding'
@@ -462,6 +467,7 @@ const PANES: readonly { readonly pane: SettingsPane, readonly label: string, rea
   { pane: 'memory', label: '记忆', group: '个人' },
   { pane: 'models', label: '模型', group: '个人' },
   { pane: 'extensions', label: '扩展管理', group: '集成' },
+  { pane: 'tools', label: '工具目录', group: '集成' },
   { pane: 'security', label: '安全', group: '编码' },
   { pane: 'about', label: '关于 Sage', group: '其他' },
   { pane: 'diagnostics', label: '帮助与诊断', group: '其他' },
@@ -478,7 +484,7 @@ const NAV_GROUPS: readonly SettingsNavGroup[] = ['个人', '集成', '编码', '
 /** R17-A (wave 1, QDR.P06): the settings surface — the observed navigation (返回应用 / 搜索设置 /
  *  the grouped entries) over the reproduced pages. The default pane stays 外观与显示 so every
  *  existing appearance acceptance (walkthrough / DMG-06 / specs) keeps its landing state. */
-export function DesktopSettingsView({ controller, credential, modelRoutes, routeMetrics, routing, leaves, account, settings, onBack, onNavigatePage, initialPane, diagnostics }: DesktopSettingsViewProps): ReactNode {
+export function DesktopSettingsView({ controller, credential, modelRoutes, routeMetrics, routing, toolsCatalog, leaves, account, settings, onBack, onNavigatePage, initialPane, diagnostics }: DesktopSettingsViewProps): ReactNode {
   const [pane, setPane] = useState<SettingsPane>('appearance')
   const [enterpriseOpen, setEnterpriseOpen] = useState(false)
   // Deep-link: a caller (ModelSelector → 前往模型设置) may name the opening pane; ordinary
@@ -493,6 +499,7 @@ export function DesktopSettingsView({ controller, credential, modelRoutes, route
     appearance: '主题 深色 浅色 密度 紧凑 字体 宽度',
     shortcuts: '快捷键 发送 enter',
     security: '权限 策略 审计 账本',
+    tools: '工具 工具目录 参数 mcp 审批 授权 模型没调用',
   }
   const visible = PANES.filter((entry) => entry.label.toLowerCase().includes(qTrim) || (PANE_KEYWORDS[entry.pane]?.includes(qTrim) ?? false))
   const extraPage = SETTINGS_MISSING_PAGES.find((item) => item.pane === pane)
@@ -548,6 +555,8 @@ export function DesktopSettingsView({ controller, credential, modelRoutes, route
                 ? <NotificationsPane {...(settings === undefined ? {} : { settings })} />
                 : pane === 'memory'
                   ? <MemoryPane />
+                  : pane === 'tools'
+                    ? <ToolsCatalogPane {...(toolsCatalog === undefined ? {} : { toolsCatalog })} />
               : pane === 'enterprise-members'
                 ? <EnterprisePane id="members" />
                 : pane === 'enterprise-quota'

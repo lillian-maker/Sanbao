@@ -81,6 +81,7 @@ describe('host-side read-only bridge', () => {
       ['schedule/create', 'write'],
       ['schedule/delete', 'write'],
       ['mcp/tools', 'read'],
+      ['tools/catalog', 'read'],
       ['extensions/plugin-inventory', 'read'],
       ['skills/snapshot', 'read'],
       ['attachment/upload-begin', 'write'],
@@ -106,6 +107,48 @@ describe('host-side read-only bridge', () => {
       code: 'bridge-endpoint-unsupported',
     })
     expect(ctx.get).not.toHaveBeenCalled()
+  })
+
+  it('A11: lists every model-visible tool with its parameter names, not only the mcp__ rows', async () => {
+    const schemas = vi.fn(() => [
+      { name: 'mcp__files__read', description: 'Read a file', parameters: { type: 'object', properties: { path: {} }, required: ['path'] } },
+      { name: 'bash', description: 'Run a shell command', parameters: { type: 'object', properties: { command: {}, timeoutMs: {} }, required: ['command'] } },
+    ])
+    const ctx = { get: vi.fn((name: string) => (name === 'tools' ? { schemas } : undefined)) }
+    const outcome = await resolveBridgeCall(ctx, 'tools/catalog', [{}])
+    expect(outcome).toEqual({
+      ok: true,
+      result: {
+        scope: 'global',
+        tools: [
+          { name: 'bash', description: 'Run a shell command', parameterNames: ['command', 'timeoutMs'], requiredParameters: ['command'] },
+          { name: 'mcp__files__read', description: 'Read a file', parameterNames: ['path'], requiredParameters: ['path'] },
+        ],
+      },
+    })
+    expect(ctx.get).toHaveBeenCalledWith('tools')
+    expect(schemas).toHaveBeenCalledTimes(1)
+  })
+
+  it('A11: tools/catalog fails closed on a bad payload, an absent registry, or a throwing one', async () => {
+    await expect(resolveBridgeCall({ get: vi.fn() }, 'tools/catalog', [{ include: 'all' }])).resolves.toEqual({
+      ok: false,
+      code: 'bridge-payload-invalid',
+    })
+    await expect(resolveBridgeCall({ get: vi.fn(() => undefined) }, 'tools/catalog', [{}])).resolves.toEqual({
+      ok: false,
+      code: 'bridge-provider-unavailable',
+    })
+    const throwing = { get: vi.fn(() => ({ schemas: () => { throw new Error('registry down') } })) }
+    await expect(resolveBridgeCall(throwing, 'tools/catalog', [{}])).resolves.toEqual({
+      ok: false,
+      code: 'bridge-provider-failed',
+    })
+    const malformed = { get: vi.fn(() => ({ schemas: () => [{ name: '' }] })) }
+    await expect(resolveBridgeCall(malformed, 'tools/catalog', [{}])).resolves.toEqual({
+      ok: false,
+      code: 'bridge-tools-unreadable',
+    })
   })
 
   it('ADR-0334: describes an allowlisted credential without ever carrying its value', async () => {

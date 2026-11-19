@@ -3478,6 +3478,35 @@ export interface ReadoutState {
  *  diagnostics block never needs a second home for it. */
 export type ReadoutProvider = (context: { readonly lastCommand: ServiceCommandStatus | null }) => ReadoutState
 
+/** A11: one model-visible tool row. `source` stays two-valued because the runtime registry
+ *  carries no origin field — `mcp` is the `mcp__` name prefix and `shared` is every other
+ *  global registration (builtin or preset), which the registry cannot tell apart. */
+export interface ToolCatalogEntry {
+  readonly name: string
+  readonly description: string
+  /** Parameter names projected from the tool's JSON Schema; the full schema stays in the host. */
+  readonly parameterNames: readonly string[]
+  readonly requiredParameters: readonly string[]
+  readonly source: 'mcp' | 'shared'
+  /** The connector id parsed from `mcp__<connector>__<tool>`; null for every shared tool. */
+  readonly connectorId: string | null
+  /** Live connector-scope approval grants covering this connector; null when the grant ledger
+   *  is unreadable or the tool has no connector — `grantsState` says which. */
+  readonly connectorGrants: number | null
+}
+
+/** A11: the global tool catalog. `scope: 'global'` is the layer every session inherits; a
+ *  preset that registers tools on its own agent scope does not appear here. */
+export type ToolsCatalogStatus =
+  | {
+      readonly state: 'read'
+      readonly source: 'tools-catalog'
+      readonly scope: 'global'
+      readonly entries: readonly ToolCatalogEntry[]
+      readonly grantsState: 'read' | 'unavailable'
+    }
+  | { readonly state: 'unavailable', readonly source: 'tools-catalog', readonly code: string }
+
 export interface SageServiceState {
   readonly service: ServiceStatus
   /** Explicit selection state. Reading this field never activates or replaces a context. */
@@ -3584,6 +3613,8 @@ export interface SageServiceState {
   readonly jobs: JobsStatus
   /** Ticket T4: the durable Host reminder catalog (active + inactive, with Session bindings). */
   readonly scheduleCatalog: ScheduleCatalogStatus
+  /** A11: the read-only tool catalog over the global registry layer. */
+  readonly toolsCatalog: ToolsCatalogStatus
   /** Ticket 048: the recorded feedback receipts (in-memory; verify reads them, never resubmits). */
   readonly feedback: FeedbackStatus
 }

@@ -31,6 +31,7 @@ import { createTerminal } from './terminal.js'
 import { createJobs } from './jobs.js'
 import { createSchedule, type ScheduleSelector } from './schedule.js'
 import { createMcpStore, type McpSaveRequest } from './mcp.js'
+import { createToolsCatalogReader } from './tool-catalog.js'
 import { createPluginCatalogReader } from './plugin-catalog.js'
 import { createPluginInstallStore } from './plugin-install.js'
 import { createGenerationMatrixOverlayMinter } from './generation-matrix-overlay.js'
@@ -297,6 +298,13 @@ export function createSessionSatellitesWiring(deps: SessionSatellitesDeps) {
     mcpCatalog: () => mcpStore.catalog(),
     mcpSave: (request: McpSaveRequest) => mcpStore.save(request),
     mcpDelete: (id: string) => mcpStore.remove(id),
+    // A11: the global tool catalog + the connector-grant footnote. The reader never consumes
+    // grants (list() is the revocation surface); an absent ledger reports `grantsState:
+    // unavailable`, never "no grants".
+    toolsCatalog: createToolsCatalogReader({
+      callBridge: (endpoint, payload) => host.bridgeCall(endpoint, payload),
+      ...(deps.approvalGrants === undefined ? {} : { grants: deps.approvalGrants }),
+    }),
     pluginInstall: (request: PluginInstallRouteRequest) => pluginInstallStore.install(request),
     pluginInstallStatus: () => pluginInstallStore.status(),
   }

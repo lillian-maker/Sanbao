@@ -136,11 +136,11 @@ describe('R17-A: the settings shell (QDR.P06)', () => {
 
   // ADR-0474: PANES 18 -> 13. The seven Figma-absent panes were deleted; every remaining entry
   // renders a real pane and every entry now sits inside a nav group, so `li button` equals the
-  // PANES count exactly. ADR-0492 B5 added 「关于 Sage」, taking the count to 14.
-  it('renders the 14-entry grouped settings navigation and opens the supplemental panes (MECE P4)', () => {
+  // PANES count exactly. ADR-0492 B5 added 「关于 Sage」, A11 added 「工具目录」 — 15.
+  it('renders the 15-entry grouped settings navigation and opens the supplemental panes (MECE P4)', () => {
     const { container } = mount(createElement(DesktopSettingsView, { controller: inertController }))
     const nav = container.querySelector('[aria-label="设置导航"]')!
-    expect(nav.querySelectorAll('li button')).toHaveLength(14)
+    expect(nav.querySelectorAll('li button')).toHaveLength(15)
     for (const group of ['个人', '集成', '编码', '企业管理', '其他']) {
       expect(nav.textContent).toContain(group)
     }

@@ -1709,6 +1709,43 @@ export async function resolveBridgeCall(ctx: BridgeContext, endpoint: string, pa
     })
   }
 
+  if (endpoint === 'tools/catalog') {
+    if (payload.length !== 1 || !isRecord(payload[0]) || Object.keys(payload[0]).length !== 0) {
+      return { ok: false, code: 'bridge-payload-invalid' }
+    }
+    // A11: the same `ctx.tools.schemas()` the model is offered — `mcp/tools` above is the
+    // `mcp__`-only fold of it. Each row carries the model-visible name, description and
+    // parameter names; the full JSON Schema stays in the runtime rather than being copied
+    // into every state poll. No scope argument = the global layer every session inherits.
+    const tools = ctx.get('tools') as Partial<{ readonly schemas: (scope?: unknown) => readonly unknown[] }> | undefined
+    if (typeof tools?.schemas !== 'function') return { ok: false, code: 'bridge-provider-unavailable' }
+    let schemas: readonly unknown[]
+    try {
+      schemas = tools.schemas()
+    } catch {
+      return { ok: false, code: 'bridge-provider-failed' }
+    }
+    if (!Array.isArray(schemas)) return { ok: false, code: 'bridge-tools-unreadable' }
+    const rows: Array<{ name: string, description: string, parameterNames: string[], requiredParameters: string[] }> = []
+    for (const schema of schemas.slice(0, 1024)) {
+      if (!isRecord(schema)) return { ok: false, code: 'bridge-tools-unreadable' }
+      const name = boundedLabel(schema.name, 128)
+      if (name === null) return { ok: false, code: 'bridge-tools-unreadable' }
+      const parameters = isRecord(schema.parameters) ? schema.parameters : {}
+      const properties = isRecord(parameters.properties) ? parameters.properties : {}
+      rows.push({
+        name,
+        description: typeof schema.description === 'string' ? schema.description.slice(0, 1000) : '',
+        parameterNames: Object.keys(properties).slice(0, 64),
+        requiredParameters: Array.isArray(parameters.required)
+          ? parameters.required.filter((value): value is string => typeof value === 'string').slice(0, 64)
+          : [],
+      })
+    }
+    rows.sort((left, right) => (left.name < right.name ? -1 : left.name > right.name ? 1 : 0))
+    return crossable({ scope: 'global', tools: rows })
+  }
+
   if (endpoint === 'extensions/plugin-inventory') {
     if (payload.length !== 1 || !isRecord(payload[0]) || Object.keys(payload[0]).length !== 0) {
       return { ok: false, code: 'bridge-payload-invalid' }

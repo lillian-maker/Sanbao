@@ -182,6 +182,8 @@ export interface ServiceOptions {
   readonly modelConfig?: () => ModelConfigStatus | Promise<ModelConfigStatus>
   /** A17: per-route aggregate over the local telemetry ledger; absent keeps the status as-is. */
   readonly routeMetricsRead?: () => import('./contracts.js').RouteMetricsView | null
+  /** A11: main-owned tool catalog over the bridge; absent keeps the slot's named denial. */
+  readonly toolsCatalog?: () => import('./contracts.js').ToolsCatalogStatus | Promise<import('./contracts.js').ToolsCatalogStatus>
   /** A17 ①: the per-preset routing rules read from the local policy file. */
   readonly routingRead?: () => { readonly state: 'read', readonly rules: readonly unknown[] } | { readonly state: 'unavailable' }
   /** Ticket 010: main-owned adoption over the bridge; absent reports the workspace custodian as unwired. */
@@ -1058,6 +1060,7 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
         scheduleCatalog,
         runMonitorRaw,
         sessionChannel,
+        toolsCatalog,
       ] = await Promise.all([
         (async () => {
           const status = modelConfigRead === undefined
@@ -1096,6 +1099,7 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
           paused: false, pending: [],
           queue: { state: 'unavailable' as const, occurrences: [], reason: 'session-channel-unavailable' },
         })),
+        options.toolsCatalog?.() ?? Promise.resolve({ state: 'unavailable' as const, source: 'tools-catalog' as const, code: 'tools-catalog-unavailable' }),
       ])
       const rawReadout = options.readout?.({ lastCommand }) ?? fallbackReadout
       const readout = withRepoWikiProjects(rawReadout, workspaces)
@@ -1136,6 +1140,7 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
         terminal,
         jobs,
         scheduleCatalog,
+        toolsCatalog,
         feedback: options.feedback?.() ?? { state: 'read' as const, receipts: [] },
         matterList: options.matterList?.() ?? { state: 'unavailable' as const, code: 'matter-list-unavailable', items: [], counts: { action: 0, inProgress: 0, acceptance: 0 } },
         usage: options.usage?.() ?? { state: 'unavailable' as const, reason: 'usage-provider-unavailable' },

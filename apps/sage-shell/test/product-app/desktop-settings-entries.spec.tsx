@@ -159,14 +159,14 @@ describe('every settings entry opens its own pane (QDR.P06.settings.*.entry)', (
     expect(region.textContent).not.toContain('本机自签名')
   })
 
-  // ADR-0474 deleted the seven Figma-absent panes; S069/S070 added 通知/记忆 and B5 added
-  // 关于 Sage — 14 PANES remain and every entry renders inside a nav-group list, so button
-  // count equals PANES count exactly.
-  it('lists exactly the fourteen entries the navigation declares', () => {
+  // ADR-0474 deleted the seven Figma-absent panes; S069/S070 added 通知/记忆, B5 added
+  // 关于 Sage, A11 added 工具目录 — 15 PANES remain and every entry renders inside a nav-group
+  // list, so button count equals PANES count exactly.
+  it('lists exactly the fifteen entries the navigation declares', () => {
     const container = mount()
     const nav = container.querySelector('[aria-label="设置导航"]') as HTMLElement
-    expect(nav.querySelectorAll('li button')).toHaveLength(14)
-    expect(nav.querySelectorAll('button')).toHaveLength(14)
+    expect(nav.querySelectorAll('li button')).toHaveLength(15)
+    expect(nav.querySelectorAll('button')).toHaveLength(15)
   })
 
   // The deletions are pinned by name: a pane that quietly came back would have no route behind it.

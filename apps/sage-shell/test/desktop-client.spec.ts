@@ -57,6 +57,8 @@ describe('desktop service response classification', () => {
       artifacts: { state: 'unavailable', cards: [], preview: { state: 'closed' } },
       attachments: { state: 'unavailable', items: [] },
       settingsLeaves: [],
+      // A11: the tool catalog slot names its own denial when the producer has no port.
+      toolsCatalog: { state: 'unavailable', code: 'tools-catalog-unavailable' },
       matterList: { state: 'unavailable', code: 'matter-list-unavailable', items: [], counts: { action: 0, inProgress: 0, acceptance: 0 } },
       usage: { state: 'unavailable', reason: 'usage-provider-unavailable' },
       // R5: the acceptance slot rides the state read and names its store when unwired.
@@ -287,6 +289,8 @@ describe('desktop service response classification', () => {
       artifacts: { state: 'unavailable', cards: [], preview: { state: 'closed' } },
       attachments: { state: 'unavailable', items: [] },
       settingsLeaves: [],
+      // A11: the tool catalog slot names its own denial when the producer has no port.
+      toolsCatalog: { state: 'unavailable', code: 'tools-catalog-unavailable' },
       matterList: { state: 'unavailable', code: 'matter-list-unavailable', items: [], counts: { action: 0, inProgress: 0, acceptance: 0 } },
       usage: { state: 'unavailable', reason: 'usage-provider-unavailable' },
       // R5: the acceptance slot rides the state read and names its store when unwired.
