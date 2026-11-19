@@ -19289,6 +19289,74 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0497",
+      "title": "ADR-0497 · A07 压缩可见性",
+      "status": "accepted（2026-11-19，用户指令「做 A07」）",
+      "date": "2026-11-19",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "压缩可见性从会话日志的 compaction/start|summary|end|prune 折叠，只保留最近一次已完成事务；不新增路由、state 槽或桥端点。",
+          "constraints": [
+            "不得读取未完成事务作为结果",
+            "不得新增 /.sage 路由"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "shadowedTokens 标注为启发式释放估算，不是账单；摘要请求的 provider usage 单独保留；阈值不显示。",
+          "constraints": [
+            "不得把估算当配额或账单",
+            "不得编造阈值数值"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "手动/自动判据：事务开在 turn 之外或带 sourceCommandId 记为手动，其余为自动。",
+          "constraints": [
+            "判据与上游客户端一致"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "失败事务保留 error 并显示为上次压缩失败；无 summary 无 prune 的完成事务 kind 为 none；窗口内无事件为 null 且不表示从未压缩。",
+          "constraints": [
+            "不得把 null 呈现为未压缩",
+            "窗口有界必须写清"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "折叠结果挂在 SessionChannelStatus.contextUsage.compaction，由 composer 绑定行显示一行读数；不新增页面 prop。",
+          "constraints": [
+            "page.tsx 不增行",
+            "无投影时环与读数各自缺席"
+          ]
+        },
+        {
+          "id": "D6",
+          "text": "/compact 复用既有 session/send → commands/execute 链路，本轮不新增入口或端点。",
+          "constraints": [
+            "发送回执不得当作压缩结果"
+          ]
+        },
+        {
+          "id": "D7",
+          "text": "runMonitor 的 compaction 字段保持 unknown，不与压缩折叠合并。",
+          "constraints": [
+            "不改 RunMonitorView 契约"
+          ]
+        },
+        {
+          "id": "D8",
+          "text": "压缩阈值与摘要路由的写入面不在本轮交付；需要新的 host 配置写缝并单独决策。",
+          "constraints": [
+            "不得改 53 处生成的 preset 配置冒充设置"
+          ]
+        }
+      ]
     }
   ]
 }

@@ -101,6 +101,46 @@ describe('composer v2 bindings row', () => {
       act(() => { container.remove() })
     }
   })
+  it('A07: shows the newest compaction beside the ring and keeps a failed one honest', async () => {
+    const container = await mountOverFetch(payloadWith({
+      contextUsage: {
+        pressureTokens: 9000, contextWindow: 10000,
+        compaction: {
+          at: 1763500000000, trigger: 'auto', kind: 'summary',
+          shadowedTokens: 48200, provider: 'deepseek-official', model: 'deepseek-chat',
+          inputTokens: 1200, outputTokens: 300, error: null,
+        },
+      },
+    }))
+    const note = container.querySelector('.composer-compaction-note')
+    expect(note).not.toBeNull()
+    expect(note!.textContent).toContain('上次压缩')
+    expect(note!.textContent).toContain('自动')
+    expect(note!.textContent).toContain('释放约 48.2k')
+    expect(note!.textContent).toContain('deepseek-official/deepseek-chat')
+    expect(note!.getAttribute('title')).toContain('估算值')
+    expect(container.querySelector('.context-ring')).not.toBeNull()
+    act(() => { container.remove() })
+
+    // A failed transaction is visible even without a pressure reading — and the ring stays absent.
+    const failed = await mountOverFetch(payloadWith({
+      contextUsage: {
+        pressureTokens: null, contextWindow: null,
+        compaction: {
+          at: null, trigger: 'manual', kind: 'none', shadowedTokens: null,
+          provider: null, model: null, inputTokens: null, outputTokens: null, error: 'summary call failed',
+        },
+      },
+    }))
+    const failedNote = failed.querySelector('.composer-compaction-note')
+    expect(failedNote?.textContent).toBe('上次压缩失败')
+    expect(failedNote?.getAttribute('data-state')).toBe('failed')
+    expect(failed.querySelector('.context-ring')).toBeNull()
+
+    // No compaction slot: no line — absence never reads as "never compacted".
+    const plain = await mountOverFetch(desktopSessionPayload())
+    expect(plain.querySelector('.composer-compaction-note')).toBeNull()
+  })
 })
 
 describe('composer v2 expert entry and picker', () => {

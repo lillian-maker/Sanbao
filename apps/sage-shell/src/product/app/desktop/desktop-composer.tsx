@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { adoptDesktopAttachmentBlob, cancelDesktopAttachment, pickDesktopAttachments, uploadDesktopAttachment, type DesktopAttachmentItem, type DesktopAttachmentStatus } from './attachments.js'
 import type { DesktopInputPlugin, DesktopInputSelections, DesktopInputSkill, DesktopSessionPlanMode } from './client.js'
 import { ComposerBindingsRow } from './composer-bindings-row.js'
+import type { DesktopContextUsage } from './session-compaction.js'
 import { ComposerExpertChip, ComposerModeChip, ComposerPluginChip, ComposerSkillChip } from './composer-context-extras.js'
 import { ComposerExpertEntry } from './composer-expert-picker.js'
 import { ComposerInputsEntry } from './composer-inputs-entry.js'
@@ -33,7 +34,7 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
   readonly notice: string; readonly setNotice: (text: string) => void; readonly navigate: (page: Page) => void
   readonly busy: boolean; readonly uncertain: boolean; readonly hasSession: boolean
   readonly executing: boolean; readonly paused: boolean
-  readonly contextUsage: { readonly pressureTokens: number | null, readonly contextWindow: number | null } | null
+  readonly contextUsage: DesktopContextUsage | null
   readonly workspaceRoot: string | undefined
   /** P7-O3: real workspace title from the active context link; undefined = not yet bound. */
   /** P7-O3: real run-mode label from the active context; undefined = not yet read. */

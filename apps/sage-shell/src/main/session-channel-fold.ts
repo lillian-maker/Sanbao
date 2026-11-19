@@ -1,4 +1,6 @@
 /** Wave 145 (ADR-0429 D70): Pure Event Frame & Turn Process Folding Helpers for SessionChannel. */
+import type { SessionCompactionView } from '../appservice/contracts.js'
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
 }
@@ -388,6 +390,23 @@ export interface Fold {
   /** Batch C / T12: the newest `command/done` lifecycle record — the slash command's own
    *  settled outcome (kind + bounded text), never mistaken for a model reply. */
   readonly lastCommand: { readonly kind: string, readonly text: string | null } | null
+  /** A07: the newest COMPLETED compaction transaction in this read window (null = none read;
+   *  the window is bounded, so null never means "never compacted"). */
+  readonly compaction: SessionCompactionView | null
+  /** A07 assembly state: the transaction between `compaction/start` and `compaction/end`.
+   *  Internal — surfaces read `compaction`, never this. */
+  readonly openCompaction: {
+    readonly compactionId: string
+    readonly trigger: 'auto' | 'manual'
+    readonly summary: {
+      readonly shadowedTokens: number | null
+      readonly provider: string | null
+      readonly model: string | null
+      readonly inputTokens: number | null
+      readonly outputTokens: number | null
+    } | null
+    readonly pruned: boolean
+  } | null
 }
 
 /** ADR-0377: the two scalars the product surface may read from a failed turn. */
@@ -396,7 +415,7 @@ export interface FoldedTurnError {
   readonly message: string
 }
 
-export const EMPTY_FOLD: Fold = { assistantText: null, cursor: -1, executingTurn: null, lastTurnEnd: null, lastTurnEndEdge: null, lastTurnError: null, records: 0, unapplied: 0, userMessages: [], turnProcess: EMPTY_TURN_PROCESS, contextPressure: null, tokenUsage: null, modelSelection: null, contextBreakdown: null, toolResults: [], openToolCalls: new Map(), sessionTitle: null, lastCommand: null }
+export const EMPTY_FOLD: Fold = { assistantText: null, cursor: -1, executingTurn: null, lastTurnEnd: null, lastTurnEndEdge: null, lastTurnError: null, records: 0, unapplied: 0, userMessages: [], turnProcess: EMPTY_TURN_PROCESS, contextPressure: null, tokenUsage: null, modelSelection: null, contextBreakdown: null, toolResults: [], openToolCalls: new Map(), sessionTitle: null, lastCommand: null, compaction: null, openCompaction: null }
 
 /** The `web_fetch` result's presentation link: the meta the tool itself persisted. */
 export function webFetchLinkOf(meta: unknown): { readonly url: string, readonly statusCode: number } | undefined {
@@ -652,6 +671,65 @@ function applyEvent(fold: Fold, event: Record<string, unknown>): Fold {
     if (kind === null) return { ...fold, cursor: seq }
     const text = isRecord(data) && typeof data.text === 'string' ? data.text.slice(0, 8192) : null
     return { ...fold, cursor: seq, lastCommand: { kind, text } }
+  }
+  if (event.type === 'compaction/start') {
+    const start = isRecord(data) ? data : {}
+    const compactionId = typeof start.compactionId === 'string' && start.compactionId !== '' ? start.compactionId : null
+    if (compactionId === null) return { ...fold, cursor: seq }
+    const turn = typeof start.turn === 'number' && Number.isSafeInteger(start.turn) ? start.turn : null
+    const fromCommand = typeof start.sourceCommandId === 'string' && start.sourceCommandId !== ''
+    // A transaction that opened outside a turn (or under a human `/compact`) is manual — the
+    // same two facts the upstream client uses to tell manual from auto.
+    return {
+      ...fold, cursor: seq,
+      openCompaction: { compactionId, trigger: turn === null || fromCommand ? 'manual' : 'auto', summary: null, pruned: false },
+    }
+  }
+  if (event.type === 'compaction/summary') {
+    if (fold.openCompaction === null) return { ...fold, cursor: seq }
+    const summary = isRecord(data) ? data : {}
+    const count = (value: unknown): number | null =>
+      typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? value : null
+    const usage = isRecord(summary.usage) ? summary.usage : {}
+    return {
+      ...fold, cursor: seq,
+      openCompaction: {
+        ...fold.openCompaction,
+        summary: {
+          shadowedTokens: count(summary.shadowedTokenCount),
+          provider: typeof summary.provider === 'string' && summary.provider !== '' ? summary.provider : null,
+          model: typeof summary.model === 'string' && summary.model !== '' ? summary.model : null,
+          inputTokens: count(usage.inputTokens),
+          outputTokens: count(usage.outputTokens),
+        },
+      },
+    }
+  }
+  if (event.type === 'compaction/prune') {
+    if (fold.openCompaction === null) return { ...fold, cursor: seq }
+    return { ...fold, cursor: seq, openCompaction: { ...fold.openCompaction, pruned: true } }
+  }
+  if (event.type === 'compaction/end') {
+    const open = fold.openCompaction
+    if (open === null) return { ...fold, cursor: seq }
+    const end = isRecord(data) ? data : {}
+    if (typeof end.compactionId === 'string' && end.compactionId !== '' && end.compactionId !== open.compactionId) {
+      return { ...fold, cursor: seq }
+    }
+    // A failure keeps its message; `kind: 'none'` says the transaction ended without a summary
+    // or a prune, which a successful one cannot (the format requires a summary on success).
+    const compaction: SessionCompactionView = {
+      at: eventTime(event),
+      trigger: open.trigger,
+      kind: open.summary !== null ? 'summary' : open.pruned ? 'prune' : 'none',
+      shadowedTokens: open.summary?.shadowedTokens ?? null,
+      provider: open.summary?.provider ?? null,
+      model: open.summary?.model ?? null,
+      inputTokens: open.summary?.inputTokens ?? null,
+      outputTokens: open.summary?.outputTokens ?? null,
+      error: typeof end.error === 'string' && end.error !== '' ? end.error.slice(0, 200) : null,
+    }
+    return { ...fold, cursor: seq, openCompaction: null, compaction }
   }
   return { ...fold, cursor: seq }
 }

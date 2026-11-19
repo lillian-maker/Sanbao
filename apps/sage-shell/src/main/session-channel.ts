@@ -691,7 +691,13 @@ const ROUTE_UNUSABLE_CODES = new Set([
         lastTurnEnd: fold.lastTurnEnd,
         lastTurnEndEdge: fold.lastTurnEndEdge,
         turnProcess: turnProcessView(fold.turnProcess),
-        contextUsage: fold.contextPressure,
+        contextUsage: fold.contextPressure === null && fold.compaction === null
+          ? null
+          : {
+              pressureTokens: fold.contextPressure?.pressureTokens ?? null,
+              contextWindow: fold.contextPressure?.contextWindow ?? null,
+              ...(fold.compaction === null ? {} : { compaction: fold.compaction }),
+            },
         tokenUsage: fold.tokenUsage, modelSelection: fold.modelSelection,
         contextBreakdown: fold.contextBreakdown,
         reply,

@@ -3,6 +3,7 @@ import type { DesktopMatterList } from './client.js'
 import { generation, isRecord, parseReplyError, reference } from './session-parse.js'
 import { parseApprovals } from './session-approvals.js'
 import type { DesktopApprovals } from './session-approvals.js'
+import { parseCompactionView, type DesktopContextUsage } from './session-compaction.js'
 
 export { generation, isRecord, reference } from './session-parse.js'
 export type {
@@ -57,8 +58,9 @@ export interface DesktopSession {
   readonly lastTurnEnd: string | null
   /** ADR-0301: the last turn's process facts (display-only; tolerant parse below). */
   readonly turnProcess: DesktopTurnProcess
-  /** ADR-0303: the host's context-pressure projection, or null when absent. */
-  readonly contextUsage: { readonly pressureTokens: number | null, readonly contextWindow: number | null } | null
+  /** ADR-0303: the host's context-pressure projection, or null when absent. A07 rides its
+   *  newest compaction on the same slot — one composer prop already carries both. */
+  readonly contextUsage: DesktopContextUsage | null
   /** ADR-0313 (S03): the external-authorization waits (Ticket 041), read-only display facts. */
   readonly approvals: DesktopApprovals | null
   /** WP-3c: the clarification waits and receipts (Ticket 034), bound to real state. */
@@ -353,15 +355,16 @@ function parseTurnProcess(input: unknown): DesktopTurnProcess {
 }
 
 /** ADR-0303: display-only, tolerant — absent or malformed pieces stay null. */
-function parseContextUsage(input: unknown): { readonly pressureTokens: number | null, readonly contextWindow: number | null } | null {
+function parseContextUsage(input: unknown): DesktopContextUsage | null {
   if (!isRecord(input)) return null
   const countOf = (value: unknown): number | null =>
     typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? value : null
   const pressureTokens = countOf(input.pressureTokens)
   const contextWindow = typeof input.contextWindow === 'number' && Number.isSafeInteger(input.contextWindow) && input.contextWindow > 0
     ? input.contextWindow : null
-  if (pressureTokens === null && contextWindow === null) return null
-  return { pressureTokens, contextWindow }
+  const compaction = parseCompactionView(input.compaction)
+  if (pressureTokens === null && contextWindow === null && compaction === undefined) return null
+  return { pressureTokens, contextWindow, ...(compaction === undefined ? {} : { compaction }) }
 }
 
 // ADR-0313: display-only tolerant parses. Malformed pieces degrade to null/[]. These are facts

@@ -2270,6 +2270,9 @@ export interface SessionChannelStatus {
   readonly contextUsage: {
     readonly pressureTokens: number | null
     readonly contextWindow: number | null
+    /** A07: the newest completed compaction in this read window. Absent = none was read; the
+     *  read window is bounded, so absence never means "never compacted". */
+    readonly compaction?: SessionCompactionView
   } | null
   readonly transcript: readonly SessionChannelEntry[]
   /** true when the final text was (re)read from history — the post-break reconciliation. */
@@ -3534,6 +3537,29 @@ export type ToolsCatalogStatus =
       readonly grantsState: 'read' | 'unavailable'
     }
   | { readonly state: 'unavailable', readonly source: 'tools-catalog', readonly code: string }
+
+/** A07: one completed compaction transaction as the durable log records it. `shadowedTokens` is
+ *  the token-meter's heuristic price of the replaced history — never a provider bill, and never
+ *  derived from the provider's own token accounting. The threshold that triggered an auto
+ *  compaction is not persisted, so this view cannot answer "why now". */
+export interface SessionCompactionView {
+  /** Unix epoch ms of `compaction/end`; null when the event carried no time. */
+  readonly at: number | null
+  /** `manual` when the transaction opened outside a turn (a `/compact` between turns). */
+  readonly trigger: 'auto' | 'manual'
+  /** `summary` when the transaction wrote a summary; `prune` when it only pruned tool results;
+   *  `none` when it ended without either (only reachable on failure). */
+  readonly kind: 'summary' | 'prune' | 'none'
+  readonly shadowedTokens: number | null
+  /** The summary call's own route (absent for prune-only or failed transactions). */
+  readonly provider: string | null
+  readonly model: string | null
+  /** The summary request's provider usage, when reported. */
+  readonly inputTokens: number | null
+  readonly outputTokens: number | null
+  /** `compaction/end.error` when the transaction failed. */
+  readonly error: string | null
+}
 
 export interface SageServiceState {
   readonly service: ServiceStatus

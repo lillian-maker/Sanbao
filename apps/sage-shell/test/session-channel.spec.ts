@@ -165,6 +165,44 @@ describe('the turn process fold (ADR-0301)', () => {
     expect(valuesNotRecord.contextPressure).toBeNull()
   })
 
+  it('A07: folds a completed compaction transaction — manual, auto, pruned and failed — and nothing when absent', () => {
+    const manual = foldSessionFrames([
+      { type: 'event', event: { type: 'compaction/start', seq: 1, time: 1000, data: { compactionId: 'c1', sourceCommandId: 'cmd-1', turn: null } } },
+      { type: 'event', event: { type: 'compaction/summary', seq: 2, time: 1500, data: { summary: [], shadowedRange: { start: 0, end: 1 }, shadowedSeqs: [0], shadowedTokenCount: 48200, provider: 'deepseek-official', model: 'deepseek-chat', usage: { inputTokens: 1200, outputTokens: 300 } } } },
+      { type: 'event', event: { type: 'compaction/end', seq: 3, time: 1600, data: { compactionId: 'c1', sourceCommandId: 'cmd-1', turn: null } } },
+    ])
+    expect(manual.compaction).toEqual({
+      at: 1600, trigger: 'manual', kind: 'summary', shadowedTokens: 48200,
+      provider: 'deepseek-official', model: 'deepseek-chat', inputTokens: 1200, outputTokens: 300, error: null,
+    })
+
+    // An in-turn transaction is the auto path; one that ends without a summary or a prune can
+    // only be a failure, and its error is kept.
+    const failed = foldSessionFrames([
+      { type: 'event', event: { type: 'turn/start', seq: 1, time: 0, data: { turn: 4 } } },
+      { type: 'event', event: { type: 'compaction/start', seq: 2, time: 10, data: { compactionId: 'c2', turn: 4 } } },
+      { type: 'event', event: { type: 'compaction/end', seq: 3, time: 20, data: { compactionId: 'c2', turn: 4, error: 'summary call failed' } } },
+    ])
+    expect(failed.compaction).toMatchObject({ trigger: 'auto', kind: 'none', error: 'summary call failed', at: 20 })
+
+    const pruned = foldSessionFrames([
+      { type: 'event', event: { type: 'compaction/start', seq: 1, time: 10, data: { compactionId: 'c3', turn: 5 } } },
+      { type: 'event', event: { type: 'compaction/prune', seq: 2, time: 15, data: { shadowedRange: { start: 0, end: 2 }, shadowedSeqs: [0, 1], shadowedTokenCount: 900 } } },
+      { type: 'event', event: { type: 'compaction/end', seq: 3, time: 20, data: { compactionId: 'c3', turn: 5 } } },
+    ])
+    expect(pruned.compaction).toMatchObject({ trigger: 'auto', kind: 'prune' })
+
+    // An end for a different transaction is not this transaction's end.
+    const stray = foldSessionFrames([
+      { type: 'event', event: { type: 'compaction/start', seq: 1, time: 10, data: { compactionId: 'c4', turn: 5 } } },
+      { type: 'event', event: { type: 'compaction/end', seq: 2, time: 20, data: { compactionId: 'other', turn: 5 } } },
+    ])
+    expect(stray.compaction).toBeNull()
+
+    // Absent events: null — the window saw none, which is not "never compacted".
+    expect(foldSessionFrames([]).compaction).toBeNull()
+  })
+
   it('marks a failed tool result and resets the process on the next turn start', () => {
     const failed = foldSessionFrames([
       { type: 'event', event: { type: 'turn/start', seq: 1, time: 0, data: { turn: 1 } } },

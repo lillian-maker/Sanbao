@@ -691,6 +691,8 @@ export const SAGE_DESKTOP_OVERHAUL_CSS: string = `
 .sage-desktop .composer-bindings .model-selector .text-button { display: inline-flex; align-items: center; gap: 4px; padding: 3px 6px; border-radius: 6px; color: var(--sage-muted); font-size: 12px; }
 .sage-desktop .composer-bindings .model-selector .text-button:hover { background: var(--sage-overlay); color: var(--sage-ink); }
 .sage-desktop .composer-bindings-right { margin-left: auto; display: inline-flex; align-items: center; }
+.sage-desktop .composer-compaction-note { margin-right: 10px; color: var(--sage-muted); font-size: 11px; line-height: 16px; white-space: nowrap; }
+.sage-desktop .composer-compaction-note[data-state="failed"] { color: var(--sage-danger); }
 .sage-desktop .composer-status-line { margin: 6px 0 0; font-size: 12px; line-height: 1.6; color: var(--sage-muted); text-align: center; }
 .sage-desktop .context-ring { display: inline-flex; align-items: center; }
 .sage-desktop .context-ring .track { stroke: var(--sage-border-tertiary); }
