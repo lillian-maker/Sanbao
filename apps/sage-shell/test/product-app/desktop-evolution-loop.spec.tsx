@@ -146,7 +146,10 @@ describe('A16 memory proposals', () => {
       regressionEvidenceRef: 'docs/eval/runs/2026-11-19-task-12.json',
     })
 
+    // W5: 丢弃 arms first — the write only fires on the confirm click.
     await act(async () => { button(section, '丢弃提案 PROP-AAAAAAAA').click() })
+    expect(calls).toHaveLength(1)
+    await act(async () => { button(section, '确认丢弃提案 PROP-AAAAAAAA').click() })
     expect(calls[1]?.body).toEqual({ action: 'proposal-discard', proposalId: 'PROP-AAAAAAAA' })
   })
 

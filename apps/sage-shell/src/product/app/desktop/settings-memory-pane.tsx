@@ -41,6 +41,9 @@ export function MemoryPane(): ReactNode {
   const [modelDraft, setModelDraft] = useState<string | null>(null)
   // A16: one regression-evidence input per draft proposal, keyed by proposal id.
   const [evidenceRefs, setEvidenceRefs] = useState<Record<string, string>>({})
+  // W5 (ADR-0510): irreversible ledger writes arm first, execute on the second click.
+  // One pending confirm at a time; the key names which row is armed.
+  const [armed, setArmed] = useState<string | null>(null)
 
   const reload = () => {
     void fetchMemory().then(setSnapshot)
@@ -205,11 +208,24 @@ export function MemoryPane(): ReactNode {
                 onClick={() => { setEditingId(item.memoryId); setEditDraft(item.content) }}>
                 修改
               </button>
-              <button type="button" className="text-button danger-button" disabled={busy}
-                aria-label={`忘掉记忆 ${item.memoryId}`}
-                onClick={() => { void write({ action: 'item-remove', memoryId: item.memoryId }) }}>
-                忘掉
-              </button>
+              {armed === `forget:${item.memoryId}`
+                ? <>
+                  <button type="button" className="text-button danger-button" disabled={busy}
+                    aria-label={`确认忘掉记忆 ${item.memoryId}`}
+                    onClick={() => { setArmed(null); void write({ action: 'item-remove', memoryId: item.memoryId }) }}>
+                    确认忘掉
+                  </button>
+                  <button type="button" className="text-button" disabled={busy}
+                    aria-label={`取消忘掉记忆 ${item.memoryId}`}
+                    onClick={() => setArmed(null)}>
+                    取消
+                  </button>
+                </>
+                : <button type="button" className="text-button danger-button" disabled={busy}
+                  aria-label={`忘掉记忆 ${item.memoryId}`}
+                  onClick={() => setArmed(`forget:${item.memoryId}`)}>
+                  忘掉
+                </button>}
             </div>
           </>}
       </div>)}
@@ -247,11 +263,24 @@ export function MemoryPane(): ReactNode {
                 onClick={() => { void write({ action: 'proposal-promote', proposalId: proposal.proposalId, regressionEvidenceRef: (evidenceRefs[proposal.proposalId] ?? '').trim() }) }}>
                 批准晋级
               </button>
-              <button type="button" className="text-button danger-button" disabled={busy}
-                aria-label={`丢弃提案 ${proposal.proposalId}`}
-                onClick={() => { void write({ action: 'proposal-discard', proposalId: proposal.proposalId }) }}>
-                丢弃
-              </button>
+              {armed === `discard:${proposal.proposalId}`
+                ? <>
+                  <button type="button" className="text-button danger-button" disabled={busy}
+                    aria-label={`确认丢弃提案 ${proposal.proposalId}`}
+                    onClick={() => { setArmed(null); void write({ action: 'proposal-discard', proposalId: proposal.proposalId }) }}>
+                    确认丢弃
+                  </button>
+                  <button type="button" className="text-button" disabled={busy}
+                    aria-label={`取消丢弃提案 ${proposal.proposalId}`}
+                    onClick={() => setArmed(null)}>
+                    取消
+                  </button>
+                </>
+                : <button type="button" className="text-button danger-button" disabled={busy}
+                  aria-label={`丢弃提案 ${proposal.proposalId}`}
+                  onClick={() => setArmed(`discard:${proposal.proposalId}`)}>
+                  丢弃
+                </button>}
             </label>}
           </div>)}
     </section>}

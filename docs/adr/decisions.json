@@ -19992,6 +19992,42 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0510",
+      "title": "ADR-0510 · 知识、协作与运营面 W5",
+      "status": "accepted（2026-11-20，用户批准按 W0→W1→W2→W6→W3→W4→W5→W7 顺序执行优化计划）",
+      "date": "2026-11-20",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "settings-memory-pane 的 item-remove/proposal-discard 改两步确认：armed 键控武装→确认/取消，确认才写、取消不写、同时仅一个待确认。",
+          "constraints": [
+            "不得让首次点击产生写；不得让两个待确认并存；不得改变写载荷"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "两步确认只覆盖无恢复路径的台账删除；有撤销/可重做的操作维持单击+具名回执。",
+          "constraints": [
+            "不得把可恢复操作也改成两步确认而稀释模式"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "W5 各页三态（pending/unavailable+data-reason/empty）与设置五组导航已满足计划意图，不做组件级全量迁移或分组重排。",
+          "constraints": [
+            "不得以统一为名做无语义增益的 churn"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "device-local 台账列表不预建虚拟化/分页；规模证据出现后再决策。",
+          "constraints": [
+            "不得为未出现的规模增加抽象"
+          ]
+        }
+      ]
     }
   ]
 }

@@ -118,6 +118,8 @@
 
 ### W5 · 知识、协作与运营面
 
+状态：**完成（2026-11-20，ADR-0510）**：记忆台账两个不可逆删除（忘掉/丢弃）改 armed 两步确认；三态覆盖、设置五组导航、写→读回约定核实已由先前波次满足；device-local 列表不预建虚拟化。证据：memory-pane/evolution-loop spec 全绿、tsc 干净；逐页截图 visual-review 与 DMG 实机走查待新机构建验收。
+
 范围：`knowledge-graph-view.tsx`、`collaboration-page.tsx`、`inbox-channels-section.tsx`、`notification-center-page.tsx`、`monitor-and-search-pages.tsx`、`observed-pages.tsx`、`orchestration-page.tsx`、`billing-estimate-section.tsx`、`diagnostics-export-section.tsx`、`route-metrics*`、`settings-*` 全家、`mobile-page.tsx`、`edit-drafts*`。
 
 - 图谱/监控/编排等重页统一"总览→钻取"两级密度；长列表全部虚拟化或分页。

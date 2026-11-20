@@ -118,14 +118,29 @@ describe('memory pane (S070)', () => {
     expect(calls.filter((call) => call.method === 'GET').length).toBeGreaterThan(readsBefore)
   })
 
-  it('忘掉 posts item-remove for the real memoryId', async () => {
+  it('忘掉 arms first, then posts item-remove for the real memoryId on confirm (W5)', async () => {
     const calls = stubFetch()
     const container = await mountMemory()
     const region = container.querySelector('[aria-label="记忆"]') as HTMLElement
     act(() => { button(region, '忘掉记忆 MEM-A1B2C3D4').click() })
+    // First click only arms the confirm — nothing is written yet.
+    expect(calls.filter((call) => call.method === 'POST')).toHaveLength(0)
+    expect(button(region, '确认忘掉记忆 MEM-A1B2C3D4')).not.toBeNull()
+    act(() => { button(region, '确认忘掉记忆 MEM-A1B2C3D4').click() })
     await act(async () => {})
     const post = calls.find((call) => call.method === 'POST')
     expect(post?.body).toEqual({ action: 'item-remove', memoryId: 'MEM-A1B2C3D4' })
+  })
+
+  it('忘掉 cancel disarms without writing (W5)', async () => {
+    const calls = stubFetch()
+    const container = await mountMemory()
+    const region = container.querySelector('[aria-label="记忆"]') as HTMLElement
+    act(() => { button(region, '忘掉记忆 MEM-A1B2C3D4').click() })
+    act(() => { button(region, '取消忘掉记忆 MEM-A1B2C3D4').click() })
+    await act(async () => {})
+    expect(calls.filter((call) => call.method === 'POST')).toHaveLength(0)
+    expect(button(region, '忘掉记忆 MEM-A1B2C3D4')).not.toBeNull()
   })
 
   it('修改 opens an inline editor and saves through item-update', async () => {
