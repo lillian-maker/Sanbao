@@ -88,7 +88,7 @@
 
 范围：`desktop-sidebar-shell.tsx`、`desktop-home-content.tsx`、`home-guide.ts`、`quick-start.ts`、`command-score.ts`、`search.ts`、`page.tsx` 路由。
 
-- 导航按"事项 / 会话 / 能力 / 知识 / 运营 / 设置"六域重排（对齐 figma-surface-alignment 门禁的导航定序，改动需同步门禁事实源）。
+- ~~导航按六域重排~~ **已裁决不重排（2026-11-20，用户确认）**：现「工作/资源」分组是 ADR-0491 D4 按做事流程的刻意设计且被 Figma 契约冻结；六域心智模型与「会话嵌套于事项」的事实冲突，重排属降级。导航保持现状，本切片做首页/命令面板/状态条。
 - 首页改为"今日事项 + 阻断 + 下一动作"三段式，替代任何 hero/营销式布局；命令面板（command-score）补快捷键与最近项。
 - 全局状态条：host 连接、模型路由、未读通知、同步状态常驻可见。
 

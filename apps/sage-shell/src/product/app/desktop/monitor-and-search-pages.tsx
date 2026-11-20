@@ -15,6 +15,7 @@ import {
 import { readDesktopMcpServers, type DesktopMcpCatalog } from './lifecycle-actions.js'
 import { readSessionWindowBag, writeSessionWindowBag } from './settings-view.js'
 import { searchDesktop, SEARCH_MATCHED_FIELD_LABELS, type DesktopSearchOutcome, type DesktopSearchSessions } from './search.js'
+import { readCommandRecents, recordCommandPick } from './command-recents.js'
 import { explainRefusal } from './reason-copy.js'
 
 /** T03-D: an opaque base session id shown as a short, bounds-safe摘录 — never a substitute for the
@@ -418,7 +419,8 @@ export function SearchPage({ navigate, restoreFocus, onOpenMatter }: { readonly 
   const sessionCount = readOutcome !== null && readOutcome.sessions.state === 'available' ? readOutcome.sessions.items.length : null
   // The page channel is computed locally from the constant table: it needs no main-process read,
   // so it answers while the query is still being typed and never shows an "unavailable".
-  const pageHits = rankCommands(query, COMMAND_CANDIDATES)
+  const [commandRecents] = useState<readonly string[]>(() => readCommandRecents())
+  const pageHits = rankCommands(query, COMMAND_CANDIDATES, { recent: commandRecents })
   const filterCount = (id: SearchFilter): number | null => id === 'page'
     ? pageHits.length
     : id === 'matter'
@@ -444,6 +446,7 @@ export function SearchPage({ navigate, restoreFocus, onOpenMatter }: { readonly 
   }
   const openPage = (candidate: CommandCandidate) => {
     if (candidate.page === undefined) return
+    recordCommandPick(candidate.id)
     navigate(candidate.page)
     restoreFocus?.()
   }
@@ -520,6 +523,7 @@ export function SearchPage({ navigate, restoreFocus, onOpenMatter }: { readonly 
             onClick={() => openPage(hit.candidate)}>
             {hit.candidate.label}
             <span className="partition-row-note">{` ${hit.reason}`}</span>
+            {hit.candidate.hint === undefined ? null : <kbd className="search-page-kbd">{hit.candidate.hint}</kbd>}
           </li>)}
         </ul>}
     </div>}

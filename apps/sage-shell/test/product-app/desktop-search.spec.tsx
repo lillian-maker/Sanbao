@@ -384,4 +384,43 @@ describe('T03-E the search page navigates to a page by pinyin initials', () => {
     await settle()
     expect(node(container, '.search-note').textContent).toContain('搜索暂不可用')
   })
+  it('W2a: page hits show their keyboard shortcut only when one exists', async () => {
+    const container = await openSearch()
+    click(button(container, '页面'))
+    writeQuery(container, 's')
+    await settle()
+    const hits = Array.from(container.querySelectorAll<HTMLElement>('.search-page-hit'))
+    const byLabel = (label: string) => hits.find(h => h.textContent?.includes(label))
+    expect(byLabel('搜索')?.querySelector('.search-page-kbd')?.textContent).toBe('⌘K')
+    expect(byLabel('新任务')?.querySelector('.search-page-kbd')?.textContent).toBe('⌘N')
+    // 收件 matches the query but has no global shortcut — no hint is invented for it.
+    expect(byLabel('收件')?.querySelector('.search-page-kbd')).toBeNull()
+  })
+
+  it('W2a: a recently-opened page wins an ambiguous initials query', async () => {
+    // `zj` matches 专家 (initials, 84) and three weaker expert pages (subsequence, 66 each).
+    // Picking 专家团队 once must lift it above 专家 on the next visit — recents reorder real
+    // matches only, they never invent one (command-score.spec.ts owns that refusal).
+    window.name = ''
+    const container = await openSearch()
+    click(button(container, '页面'))
+    writeQuery(container, 'zjtd')
+    await settle()
+    const picked = Array.from(container.querySelectorAll<HTMLElement>('.search-page-hit'))
+      .find(h => h.textContent?.includes('专家团队'))
+    expect(picked, '专家团队 hit').toBeDefined()
+    click(picked!)
+    await settle()
+    await settle()
+    // Back on the search page: the same query now ranks the recent pick first.
+    click(button(container, '搜索'))
+    await settle()
+    click(button(container, '页面'))
+    writeQuery(container, 'zj')
+    await settle()
+    const hits = container.querySelectorAll('.search-page-hit')
+    expect(hits[0]!.textContent).toContain('专家团队')
+    expect(hits.length).toBeGreaterThan(1)
+  })
+
 })

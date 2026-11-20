@@ -1792,6 +1792,77 @@ describe('P7-O4 model label pre-read and P1 workspace deep links', () => {
     expect(container.querySelector('[aria-label="当前会话"]')).not.toBeNull()
   })
 
+  it('W2: 首页「需要你处理」呈现 action 分区事项、复用触发文案，并可进入事项会话', async () => {
+    // The action partition is the roster's "waiting on you" bucket; the home surface promotes it
+    // above 进行中 so a blocked matter is never below the fold. Rows reuse the partition page's
+    // trigger copy through the shared matter-trigger-copy module (one home, ADR-0009).
+    const selectCalls: unknown[] = []
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+      const body = init?.body === undefined ? undefined : JSON.parse(String(init.body))
+      if (url === '/.sage/context/select') {
+        selectCalls.push(body)
+        return Response.json({ state: 'selected', context: { state: 'active', contextGeneration: 6, matterId: body?.matterId } })
+      }
+      return Response.json({ state: 'refused', code: 'unavailable' })
+    }))
+    const payload = desktopSessionPayload()
+    const read = classifyDesktopState({
+      ...payload,
+      matter: null,
+      matterList: {
+        state: 'read', code: null,
+        items: [
+          { itemId: 'matter:act', matterRef: 'matter:act', title: '等你补充资料的事项', workspaceTitle: '主工作区', partition: 'action', triggers: [{ kind: 'pending-inputs', ref: 'p1', count: 2 }], acceptanceCandidateCount: 0, lifecycle: 'active', updatedAt: '2026-11-19T00:00:00Z' },
+          { itemId: 'matter:prog', matterRef: 'matter:prog', title: '进行中的事项', workspaceTitle: null, partition: 'in-progress', triggers: [], acceptanceCandidateCount: 0, lifecycle: 'active', updatedAt: '2026-11-19T00:00:00Z' },
+        ],
+        counts: { action: 1, inProgress: 1, acceptance: 0 },
+      },
+      activeContext: { state: 'inactive', contextGeneration: 3 },
+      sessionChannel: { ...payload.sessionChannel, state: 'no-session', sessionId: null, transcript: [], lastTurnEnd: null },
+      workspaces: {
+        source: 'workspace-follow', state: 'read', reason: null,
+        entries: [workspaceRow('ws-1', 0)], order: ['ws-1'], archivedSessions: 0, frames: 1, unapplied: 0,
+      },
+      matterLinks: { state: 'read', links: [], trail: [] },
+    })
+    const { container } = mount(async () => read, signedInBootstrap)
+    await settle()
+    await settle()
+    const section = node(container, 'section[aria-label="需要你处理"]')
+    expect(section.textContent).toContain('需要你处理 · 1')
+    expect(section.textContent).toContain('待继续输入×2')
+    expect(section.textContent).toContain('主工作区')
+    expect(section.textContent).not.toContain('进行中的事项')
+    expect(node(container, 'section[aria-label="进行中"]').textContent).toContain('进行中 · 1')
+    click(node<HTMLButtonElement>(section, '.home-action-row'))
+    await settle()
+    await settle()
+    expect(selectCalls).toEqual([{ matterId: 'matter:act', expectedContextGeneration: 3 }])
+  })
+
+  it('W2: 空 action 分区不渲染「需要你处理」分区', async () => {
+    // signedInBootstrap arms the home-guide catalog pre-read; answer it with a refusal receipt
+    // instead of the file's default undefined fetch (same convention as the sibling tests).
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json({ state: 'refused', code: 'unavailable' })))
+    const { container } = mount(async () => homeRead(['ws-1']), signedInBootstrap)
+    await settle()
+    await settle()
+    expect(container.querySelector('section[aria-label="需要你处理"]')).toBeNull()
+  })
+
+  it('W2c: 顶栏运行状态徽章如实反映 runtime 三态，点击进入帮助与诊断', async () => {
+    const { container } = mount(async () => ({ kind: 'read' as const, runtime: { status: 'recovering' as const, message: '运行时正在恢复。', retryable: true } }))
+    await settle()
+    const chip = node<HTMLButtonElement>(container, '.shell-status')
+    expect(chip.dataset.runtime).toBe('recovering')
+    expect(chip.textContent).toContain('恢复中')
+    expect(chip.getAttribute('aria-label')).toContain('恢复中')
+    click(chip)
+    await settle()
+    await settle()
+    expect(node(container, 'button[aria-label="导出诊断包"]')).not.toBeNull()
+  })
+
   it('TODO-A03: 填入 API Key lands on the settings models pane', async () => {
     const fetcher = vi.fn(async (url: string, init?: RequestInit) => {
       const body = init?.body === undefined ? undefined : JSON.parse(String(init.body))

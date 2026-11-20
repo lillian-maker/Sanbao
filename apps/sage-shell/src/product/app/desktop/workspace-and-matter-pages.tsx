@@ -15,6 +15,7 @@ import { mutateDesktopWorkspace } from './workspace-mutations.js'
 import { workspaceGlyph, workspaceTone } from './workspace-appearance.js'
 import { WorkspaceRulesSection } from './workspace-rules-section.js'
 import { describeRosterUnavailable, explainRefusal } from './reason-copy.js'
+import { matterTriggerText } from './matter-trigger-copy.js'
 import { StatePanel } from './state-panel.js'
 
 // T03: the workspace page consumes the service's workspace-follow projection read. The list is
@@ -35,9 +36,6 @@ const CREATE_COLOR_OPTIONS = ['绿', '蓝', '橙'] as const
 // restore/batch/rename; groups' create/rename/remove/membership) rides a direct-provider-bypass
 // violation route — this version carries ZERO action entries and says so in one named line per
 // card (ADR-0315 D2 pure-shell posture); selection machinery lands with the admission batch.
-const MATTER_TRIGGER_LABEL: Record<string, string> = {
-  'attempt-unknown': '尝试结果未知', 'attempt-failed': '尝试失败', 'pending-inputs': '待继续输入',
-}
 const MATTER_ADMIN_NOTE = '归档后的事项可以在这里恢复。'
 
 export function MatterSection({ state, currentMatterRef, refresh, prefillWorkspaceId, onEnterSession, onNavigate }: {
@@ -260,18 +258,18 @@ export function MatterSection({ state, currentMatterRef, refresh, prefillWorkspa
           </div>}
         {matterList.items.length === 0
           ? null
-          : <ul className="workspace-list" aria-label="事项列表">{matterList.items.map(item => <li key={item.itemId} className="matter-row" data-matter-partition={item.partition}>
+          : <ul className="workspace-list" aria-label="事项列表">{matterList.items.map(item => {
+            const triggerText = matterTriggerText(item.triggers)
+            return <li key={item.itemId} className="matter-row" data-matter-partition={item.partition}>
             <strong>{item.title}</strong>
             <span className="control-item-badge">{item.partition === 'action' ? '待我处理' : item.partition === 'in-progress' ? '进行中' : '验收'}</span>
             {item.lifecycle === 'archived' ? <span className="control-item-badge">已归档</span> : null}
             {item.workspaceTitle !== null && item.workspaceTitle !== ''
               ? <small className="matter-row-workspace">{`工作区 ${item.workspaceTitle}`}</small>
               : null}
-            {item.triggers.length > 0
-              ? <small>{`触发：${item.triggers.map(trigger => MATTER_TRIGGER_LABEL[trigger.kind] + (trigger.count === null ? '' : `×${String(trigger.count)}`)).join(' · ')}`}</small>
-              : null}
+            {triggerText === null ? null : <small>{`触发：${triggerText}`}</small>}
             {matterStartAction(item)}
-          </li>)}</ul>}
+            </li>})}</ul>}
         {selectionNote !== '' ? <p className="workspace-note" role="status">{selectionNote}</p> : null}
         {linkNote !== '' ? <p className="workspace-note" role="status">{linkNote}</p> : null}
         {(activeContext?.state === 'inactive' || (activeContext?.state === 'active' && linkCandidates.length > 0))

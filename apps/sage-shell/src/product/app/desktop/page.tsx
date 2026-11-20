@@ -1,4 +1,5 @@
 import { Composer, receiptCode } from './desktop-composer.js'
+import { homeMatterSections } from './home-matter-sections.js'
 export { MatterSection, WorkspacePage } from './workspace-and-matter-pages.js'
 import { WorkspacePage } from './workspace-and-matter-pages.js'
 export { ExtensionsPage, SearchPage } from './monitor-and-search-pages.js'
@@ -11,7 +12,7 @@ import { useComposerWorkspacePick } from './composer-workspace-pick.js'
 import { createSidebarMatterAction, createSidebarMatterBatch } from './sidebar-matter-actions.js'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 
-import { SAGE_LOGIN_PATH, SAGE_LOGOUT_PATH, SAGE_REQUEST_TIMEOUT_MS } from '../../contracts.js'
+import { SAGE_LOGIN_PATH, SAGE_LOGOUT_PATH, SAGE_REQUEST_TIMEOUT_MS, type SageRuntimeStatus } from '../../contracts.js'
 import { readDesktopBootstrapState, readDesktopState, type DesktopBootstrapRead, type DesktopRead } from './client.js'
 import { selectDesktopMatter } from './matter-selection.js'
 import { restoreDesktopMatter } from './matter-admin-actions.js'
@@ -68,6 +69,12 @@ import {
 // reads bootstrap, never fires login (ADR-0266 D4).
 const ACCOUNT_CONVERGENCE_INTERVAL_MS = 2_000
 const ACCOUNT_CONVERGENCE_MAX_ATTEMPTS = 150
+
+// W2c (2026-11-20): the topline status chip's short labels. `runtime.message` stays the long
+// form for state panels; a 11px chip needs the three-word answer, same terms.
+const SHELL_RUNTIME_LABEL: Record<SageRuntimeStatus, string> = {
+  ready: '已连接', recovering: '恢复中', unavailable: '未连接',
+}
 
 // Sanbao b861d04: ProductPages.tsx:31–36,73–75 and Controls.tsx:199–234.
 // Keep the research desktop's structure, not its routes, fixtures or optimistic send/clear behavior.
@@ -170,6 +177,17 @@ export function DesktopPage({
     onLocateAnchor: (runSeq: number) => locateDesktopAnchor(runSeq),
     onSelectInput: (kind: 'skill' | 'plugin', ref: string) => selectDesktopInput({ kind, ref }),
     onClearInput: (kind: 'skill' | 'plugin', ref?: string) => clearDesktopInput(kind, ref),
+  }
+  // W2b: one home-row opener for 需要你处理 / 进行中 / 继续已有事项 — same select-then-refresh
+  // contract they already shared by copy-paste; a non-read state simply has no generation.
+  const openMatterFromHome = (matterRef: string): void => {
+    if (state.kind !== 'read') return
+    const gen = state.activeContext?.contextGeneration ?? null
+    if (gen === null) return
+    void selectDesktopMatter(matterRef, gen).then((outcome) => {
+      if (outcome.state === 'selected') { setComposeNew(false); setNotice(`已恢复事项「${matterRef}」会话上下文。`); refreshNow() }
+      else if (outcome.state === 'refused') setNotice(explainRefusal('恢复事项未受理', outcome.code))
+    })
   }
   /**
    * Open one external link through main's controlled path. The renderer never decides whether a
@@ -485,6 +503,15 @@ export function DesktopPage({
             centre is not a navigation destination. It stays visible on every page so a pending
             item is never hidden behind whichever page happens to be open. */}
         <div className="shell-topline">
+          {state.kind === 'read'
+            ? <button type="button" className="shell-status" data-runtime={state.runtime.status}
+                aria-label={`运行状态：${SHELL_RUNTIME_LABEL[state.runtime.status]}`}
+                title={state.runtime.message}
+                onClick={() => { setSettingsInitialPane('diagnostics'); setPage('账号与设置') }}>
+                <span className="shell-status-dot" aria-hidden="true" />
+                {SHELL_RUNTIME_LABEL[state.runtime.status]}
+              </button>
+            : null}
           <button type="button" className="icon-button" aria-label="通知中心"
             aria-current={page === '通知中心' ? 'page' : undefined}
             onClick={() => navigate('通知中心')}><Icon name="bell" size={16} />
@@ -501,40 +528,13 @@ export function DesktopPage({
               {...(credentialGuide === undefined ? {} : { credentialGuide })}
               {...(quickStartView === undefined ? {} : { quickStart: quickStartView })}
               {...(onboardingProfile === undefined ? {} : { onboardingProfile })}
-              {...(state.kind === 'read' && state.matterList?.state === 'read' && state.matterList.counts.inProgress > 0
-                ? {
-                    inProgress: {
-                      count: state.matterList.counts.inProgress,
-                      items: state.matterList.items
-                        .filter((item) => item.partition === 'in-progress' && item.lifecycle === 'active' && item.matterRef !== null)
-                        .slice(0, 3)
-                        .map((item) => ({ matterRef: item.matterRef!, title: item.title, workspaceTitle: item.workspaceTitle, updatedAt: item.updatedAt })),
-                      onViewAll: () => setPage('进行中'),
-                      onOpen: (matterRef: string) => {
-                        const gen = state.activeContext?.contextGeneration ?? null
-                        if (gen === null) return
-                        void selectDesktopMatter(matterRef, gen).then((outcome) => {
-                          if (outcome.state === 'selected') { setComposeNew(false); setNotice(`已恢复事项「${matterRef}」会话上下文。`); refreshNow() }
-                          else if (outcome.state === 'refused') setNotice(explainRefusal('恢复事项未受理', outcome.code))
-                        })
-                      },
-                    },
-                  }
-                : {})}
+              {...homeMatterSections(state, () => setPage('收件'), () => setPage('进行中'), openMatterFromHome)}
               resumableMatters={state.kind === 'read' && (state.activeContext?.state === 'inactive' || composing) && state.matterList?.state === 'read' && state.matterLinks?.state === 'read'
                 ? state.matterList.items
                     .filter((item) => item.lifecycle === 'active' && item.matterRef !== null && item.matterRef !== '' && state.matterLinks!.links.some((l) => l.matterRef === item.matterRef && l.isDefault))
                     .map((item) => ({ matterRef: item.matterRef!, title: item.title }))
                 : []}
-              onResumeMatter={(matterRef) => {
-                if (state.kind !== 'read') return
-                const gen = state.activeContext?.contextGeneration ?? null
-                if (gen === null) return
-                void selectDesktopMatter(matterRef, gen).then((outcome) => {
-                  if (outcome.state === 'selected') { setComposeNew(false); setNotice(`已恢复事项「${matterRef}」会话上下文。`); refreshNow() }
-                  else if (outcome.state === 'refused') setNotice(explainRefusal('恢复事项未受理', outcome.code))
-                })
-              }} />
+              onResumeMatter={openMatterFromHome} />
             : <DesktopSessionView title={session.title} execution={session.execution} lastTurnEnd={session.lastTurnEnd}
               paused={session.paused} streamBroken={session.streamBroken} messages={session.messages}
               {...(session.messageEditableRefs === undefined ? {} : { messageEditableRefs: session.messageEditableRefs })}

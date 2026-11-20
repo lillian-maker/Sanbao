@@ -82,7 +82,8 @@ export const SAGE_DESKTOP_SHELL_CSS: string = [
 .sage-desktop .home-page:has(.welcome-content.sg-home) > .home-composer { order: 4; }
 .sage-desktop .welcome-content.sg-home > .workspace-chips { order: 5; }
 .sage-desktop .welcome-content.sg-home > .welcome-suggestions { order: 6; margin-top: 8px; }
-.sage-desktop .welcome-content.sg-home > .home-in-progress { order: 7; margin-top: 8px; }
+.sage-desktop .welcome-content.sg-home > .home-needs-action { order: 7; margin-top: 8px; }
+.sage-desktop .welcome-content.sg-home > .home-in-progress { order: 8; margin-top: 8px; }
 .sage-desktop .welcome-content.sg-home .welcome-heading { gap: 8px; margin-bottom: 6px; }
 .sage-desktop .welcome-content.sg-home .welcome-heading .home-hero-title { margin: 0; font-size: 28px; line-height: 36px; font-weight: 600; letter-spacing: -0.02em; color: var(--sage-ink); text-wrap: balance; }
 .sage-desktop .welcome-content.sg-home .welcome-heading .sg-task-kicker { font-size: 14px; line-height: 22px; color: var(--sage-muted); }
@@ -211,4 +212,23 @@ export const SAGE_DESKTOP_SHELL_CSS: string = [
 .sage-desktop .assistant-message { padding: 0; border: 0; background: transparent; }
 .sage-desktop .assistant-heading { margin-bottom: 8px; }
 .sage-desktop .home-composer--session { width: min(780px, calc(100% - 48px)); }`,
+  // Shell + home (W2, 2026-11-20): the topline carries a glanceable connection chip beside
+  // the bell, the search page's page-hits show their keyboard shortcut, and the home's
+  // needs-action section mirrors the in-progress list with a warning-tinted head.
+  `.sage-desktop .shell-topline { display: flex; align-items: center; gap: 10px; }
+.sage-desktop .shell-status { display: inline-flex; align-items: center; gap: 6px; margin-right: auto; padding: 4px 10px; border: 0; border-radius: 999px; background: var(--sage-raised); color: var(--sage-muted); font-family: inherit; font-size: 11px; line-height: 16px; cursor: pointer; -webkit-app-region: no-drag; }
+.sage-desktop .shell-status:hover { background: var(--sage-border); }
+.sage-desktop .shell-status-dot { width: 7px; height: 7px; flex: none; border-radius: 50%; background: var(--sage-faint); }
+.sage-desktop .shell-status[data-runtime="ready"] .shell-status-dot { background: var(--sage-success); }
+.sage-desktop .shell-status[data-runtime="recovering"] .shell-status-dot { background: var(--sage-warning); }
+.sage-desktop .shell-status[data-runtime="unavailable"] .shell-status-dot, .sage-desktop .shell-status[data-runtime="blocked"] .shell-status-dot { background: var(--sage-danger); }
+.sage-desktop .search-page-hit .search-page-kbd { margin-left: auto; padding: 1px 6px; border: 1px solid var(--sage-border); border-radius: 6px; background: var(--sage-raised); color: var(--sage-faint); font-family: inherit; font-size: 11px; }
+.sage-desktop .home-needs-action .home-action-head { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 6px; }
+.sage-desktop .home-needs-action .home-action-head h2 { margin: 0; font-size: 12px; font-weight: 500; color: var(--sage-warning); }
+.sage-desktop .home-needs-action .home-action-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.sage-desktop .home-action-row { display: grid; gap: 2px; width: 100%; padding: 8px 12px; border: 1px solid var(--sage-border); border-radius: 10px; background: var(--sage-surface); color: var(--sage-ink); text-align: left; }
+.sage-desktop .home-action-row:hover:not(:disabled) { border-color: var(--sage-border-tertiary); background: var(--sage-bubble); }
+.sage-desktop .home-action-row:focus-visible { outline: 2px solid var(--sage-focus); outline-offset: 2px; }
+.sage-desktop .home-action-row strong { font-size: 13px; font-weight: 500; }
+.sage-desktop .home-action-row .page-note { font-size: 12px; }`,
 ].join('\n')

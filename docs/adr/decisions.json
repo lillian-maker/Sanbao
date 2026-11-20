@@ -19806,6 +19806,49 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0506",
+      "title": "ADR-0506 · 壳层与首页 W2",
+      "status": "accepted（2026-11-20，用户批准按 W0→W1→W2 顺序执行优化计划）",
+      "date": "2026-11-20",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "命令面板最近项写入 session-window-bag（上限 8）并参与 rankCommands 排序；kbd 提示只标注真实存在的全局快捷键。",
+          "constraints": [
+            "不得为无快捷键的命令伪造提示；不得新增持久化外的第二存储"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "首页 needsAction 分区复用 partition='action' 投影；抽出 home-matter-sections.ts 保持 page.tsx <800 行。",
+          "constraints": [
+            "不得发明新的事项事实；行数门禁 Wave 144"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "shell-status 徽章只读 state.runtime.status，点击跳设置诊断；三态点色由 CSS data-runtime 驱动。",
+          "constraints": [
+            "不得在渲染层推导第二状态源"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "matter trigger 文案唯一事实家 matter-trigger-copy.ts，两个页面文件改为 import。",
+          "constraints": [
+            "ADR-0009 一份事实一个家"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "Page 联合、导航序、既有 DOM 契约零破坏；CSS 追加末尾块且符合设计刻度。",
+          "constraints": [
+            "figma-surface-alignment 与 desktop-design-scale 门禁"
+          ]
+        }
+      ]
     }
   ]
 }

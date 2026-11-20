@@ -69,7 +69,7 @@ function KickoffPlanSections({ plan }: { readonly plan: KickoffPlan }): ReactNod
   </div>
 }
 
-export function HomeContent({ suggest, resumableMatters = [], onResumeMatter, now = new Date(), quickStart, inProgress, credentialGuide, onboardingProfile }: {
+export function HomeContent({ suggest, resumableMatters = [], onResumeMatter, now = new Date(), quickStart, inProgress, needsAction, credentialGuide, onboardingProfile }: {
   readonly suggest: (text: string) => void
   readonly quickStart?: QuickStartView
   readonly onboardingProfile?: {
@@ -91,6 +91,15 @@ export function HomeContent({ suggest, resumableMatters = [], onResumeMatter, no
   readonly inProgress?: {
     readonly count: number
     readonly items: readonly { readonly matterRef: string; readonly title: string; readonly workspaceTitle: string | null; readonly updatedAt: string }[]
+    readonly onViewAll: () => void
+    readonly onOpen: (matterRef: string) => void
+  }
+  /** W2 (2026-11-20): the `action` partition promoted to the home surface — matters waiting on
+   *  the user (待继续输入 / 尝试失败 / 尝试结果未知), not work in flight. Same row contract as
+   *  `inProgress` plus the pre-formatted trigger line; the section hides at zero like its sibling. */
+  readonly needsAction?: {
+    readonly count: number
+    readonly items: readonly { readonly matterRef: string; readonly title: string; readonly workspaceTitle: string | null; readonly triggerText: string | null; readonly updatedAt: string }[]
     readonly onViewAll: () => void
     readonly onOpen: (matterRef: string) => void
   }
@@ -163,6 +172,24 @@ export function HomeContent({ suggest, resumableMatters = [], onResumeMatter, no
             <span className="suggestion-copy"><strong>{item.label}</strong></span>
           </button>)}
         </div>
+      </section>}
+    {needsAction === undefined || needsAction.count === 0 ? null
+      : <section className="home-needs-action" aria-label="需要你处理">
+        <header className="home-action-head">
+          <h2>需要你处理 · {needsAction.count}</h2>
+          <button type="button" className="text-button" onClick={needsAction.onViewAll}>查看全部</button>
+        </header>
+        <ul className="home-action-list">
+          {needsAction.items.map((item) => <li key={item.matterRef}>
+            <button type="button" className="home-action-row" onClick={() => needsAction.onOpen(item.matterRef)}>
+              <strong>{item.title}</strong>
+              {item.triggerText === null ? null : <span className="page-note">{item.triggerText}</span>}
+              <span className="page-note">
+                {[item.workspaceTitle, formatRelativeTime(item.updatedAt)].filter((part) => part !== null && part !== '').join(' · ')}
+              </span>
+            </button>
+          </li>)}
+        </ul>
       </section>}
     {inProgress === undefined || inProgress.count === 0 ? null
       : <section className="home-in-progress" aria-label="进行中">

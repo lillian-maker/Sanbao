@@ -3,6 +3,7 @@ import type { DesktopMatterList, DesktopMatterListItem } from './client.js'
 import type { Page } from './desktop-home-content.js'
 import { InboxChannelsSection } from './inbox-channels-section.js'
 import { describeRosterUnavailable } from './reason-copy.js'
+import { MATTER_TRIGGER_LABEL } from './matter-trigger-copy.js'
 import { formatRelativeTime } from './relative-time.js'
 import { StatePanel } from './state-panel.js'
 
@@ -30,12 +31,6 @@ const PARTITION_TONE: Record<Partition, string> = {
   action: 'settings-models-status-warn',
   'in-progress': 'settings-models-status-ok',
   acceptance: '',
-}
-
-const TRIGGER_LABEL: Record<string, string> = {
-  'attempt-unknown': '尝试结果未知',
-  'attempt-failed': '尝试失败',
-  'pending-inputs': '待继续输入',
 }
 
 const TRIGGER_TONE: Record<string, string> = {
@@ -92,8 +87,8 @@ function Row({ item, onOpen }: { readonly item: DesktopMatterListItem, readonly 
       {item.lifecycle === 'archived' ? <span className="control-item-badge">已归档</span> : null}
       {item.triggers.map(trigger => <span key={`${trigger.kind}:${trigger.ref}`} className={`control-item-badge ${TRIGGER_TONE[trigger.kind] ?? ''}`}>
         {trigger.count === null
-          ? TRIGGER_LABEL[trigger.kind] ?? trigger.kind
-          : `${TRIGGER_LABEL[trigger.kind] ?? trigger.kind}×${String(trigger.count)}`}
+          ? MATTER_TRIGGER_LABEL[trigger.kind] ?? trigger.kind
+          : `${MATTER_TRIGGER_LABEL[trigger.kind] ?? trigger.kind}×${String(trigger.count)}`}
       </span>)}
     </span>
     {updated === null && item.acceptanceCandidateCount === 0
