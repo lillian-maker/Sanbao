@@ -19661,6 +19661,61 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0503",
+      "title": "ADR-0503 · 新界面验收脚本化",
+      "status": "accepted（2026-11-20，用户指令「开工新界面验收脚本化」）",
+      "date": "2026-11-20",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "独立 CDP harness 驱动已安装 Sage.app；一次性 realpath 规范化临时根；两阶段启动（先完成 profile 安装，再写夹具，再业务启动）。",
+          "constraints": [
+            "不得复用或写入用户默认数据根",
+            "profile 安装完成前不得写夹具",
+            "SAGE_ROOT 必须是规范路径"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "每项检查只在声称的元素内断言；负向路径直接调用（空证据晋级 400、voice 写 400 且有 general 写阳性对照）。",
+          "constraints": [
+            "不得用整页文本子串代替元素断言",
+            "不得缺少阳性对照"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "版本或凭据不满足的检查记 skipped 并写原因；--skip 只阻止执行不改写失败；期望清单 missing 即失败。",
+          "constraints": [
+            "不得把 skip 计入通过",
+            "不得让 --skip 吞掉失败"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "launch 使用最小环境 allowlist，仅额外透传调用方显式设置的 API Key。",
+          "constraints": [
+            "不得整份继承 process.env"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "端口预检、启动失败杀本进程组、信号统一 cleanup、只删自建根且拒绝 home/根/默认 Sage 根。",
+          "constraints": [
+            "不得删除调用方传入的根（除非 --clean-root）",
+            "端口被占用必须早退"
+          ]
+        },
+        {
+          "id": "D6",
+          "text": "按职责拆为 cdp/lib/checks/entry 四模块，均 <500 行；纯函数自测进入 test:gate。",
+          "constraints": [
+            "单文件不得超过 500 行"
+          ]
+        }
+      ]
     }
   ]
 }
