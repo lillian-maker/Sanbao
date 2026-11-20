@@ -70,11 +70,11 @@ describe('the message anchors store (ticket 035)', () => {
       pages: {
         default: page([
               event(0, 'turn/start', { turn: 1 }),
-              event(1, 'user/message', { message: { content: [{ type: 'text', text: '第一轮的要求' }] } }),
+              event(1, 'user/message', { content: [{ type: 'text', text: '第一轮的要求' }], source: { kind: 'user' } }),
               event(2, 'assistant/message', { message: { content: [{ type: 'text', text: '输出' }] } }),
               event(4, 'turn/end', { reason: 'completed' }),
               event(10, 'turn/start', { turn: 2 }),
-              event(11, 'user/message', { message: { content: [{ type: 'text', text: '把《增长复盘》按渠道拆分再讲一遍'.repeat(10) }] } }),
+              event(11, 'user/message', { content: [{ type: 'text', text: '把《增长复盘》按渠道拆分再讲一遍'.repeat(10) }], source: { kind: 'user' } }),
             ], false),
       },
     })
@@ -102,7 +102,7 @@ describe('the message anchors store (ticket 035)', () => {
     // Locate targets only a displayed anchor; without a successful read there is nothing to target.
     expect(await failing.store.locate({ matterRef: 'matter:1', runSeq: 10 })).toEqual({ state: 'missing', runSeq: 10, code: 'history-run-not-in-page' })
     // A displayed anchor whose target walk fails keeps that named cause.
-    const listed = await harness({ pages: { 0: page([event(10, 'turn/start', { turn: 2 }), event(11, 'user/message', { message: { content: [{ type: 'text', text: '要求' }] } })], false), 1: { ok: false, code: 'bridge-page-failed' } } })
+    const listed = await harness({ pages: { 0: page([event(10, 'turn/start', { turn: 2 }), event(11, 'user/message', { content: [{ type: 'text', text: '要求' }], source: { kind: 'user' } })], false), 1: { ok: false, code: 'bridge-page-failed' } } })
     await listed.store.read({ matterRef: 'matter:1' })
     expect(await listed.store.locate({ matterRef: 'matter:1', runSeq: 10 })).toEqual({ state: 'missing', runSeq: 10, code: 'bridge-page-failed' })
   })
@@ -112,7 +112,7 @@ describe('the message anchors store (ticket 035)', () => {
       pages: {
         default: page([
               event(10, 'turn/start', { turn: 2 }),
-              event(11, 'user/message', { message: { content: [{ type: 'text', text: '第二轮的要求' }] } }),
+              event(11, 'user/message', { content: [{ type: 'text', text: '第二轮的要求' }], source: { kind: 'user' } }),
               event(14, 'turn/end', { reason: 'completed' }),
             ], false),
       },
@@ -129,8 +129,8 @@ describe('the message anchors store (ticket 035)', () => {
   it('keeps an unreadable target missing with its reason and the rail scene intact (US-184)', async () => {
     const h = await harness({
       pages: {
-        0: page([event(10, 'turn/start', { turn: 2 }), event(11, 'user/message', { message: { content: [{ type: 'text', text: '第二轮的要求' }] } })]),
-        1: page([event(10, 'turn/start', { turn: 2 }), event(11, 'user/message', { message: { content: [{ type: 'text', text: '第二轮的要求' }] } })]),
+        0: page([event(10, 'turn/start', { turn: 2 }), event(11, 'user/message', { content: [{ type: 'text', text: '第二轮的要求' }], source: { kind: 'user' } })]),
+        1: page([event(10, 'turn/start', { turn: 2 }), event(11, 'user/message', { content: [{ type: 'text', text: '第二轮的要求' }], source: { kind: 'user' } })]),
       },
     })
     await h.store.read({ matterRef: 'matter:1' })

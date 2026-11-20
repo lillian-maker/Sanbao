@@ -73,7 +73,7 @@ describe('the cold-history module (ticket 009)', () => {
         default: page([
               event(0, 'turn/start', { turn: 1 }),
               event(1, 'request/header', { header: { config: { provider: 'zhipu', model: 'glm-4.6' } } }),
-              event(2, 'user/message', { message: { content: [{ type: 'text', text: '第一轮的要求' }] } }),
+              event(2, 'user/message', { content: [{ type: 'text', text: '第一轮的要求' }], source: { kind: 'user' } }),
               event(3, 'assistant/message', { message: { content: [{ type: 'text', text: '第一轮的输出' }] } }),
               event(4, 'turn/end', { reason: 'completed' }),
               event(10, 'turn/start', { turn: 2 }),
@@ -140,9 +140,11 @@ describe('the cold-history module (ticket 009)', () => {
               event(4, 'turn/end', { reason: 'completed' }),
               event(10, 'turn/start', { turn: 2 }),
               event(11, 'request/header', { header: { config: { provider: 'deepseek', model: 'deepseek-chat' } } }),
-              event(12, 'user/message', { message: { content: [{ type: 'text', text: '第二轮的要求' }] } }),
-              event(13, 'assistant/message', { message: { content: [{ type: 'text', text: '第二轮输出'.repeat(500) }] } }),
-              event(14, 'turn/end', { reason: 'completed' }),
+              event(12, 'user/message', { content: [{ type: 'text', text: '第二轮的要求' }], source: { kind: 'user' } }),
+              event(13, 'user/message', { content: [{ type: 'text', text: '【注入】代理指令：不得显示在用户输入里' }], source: { kind: 'agent-instructions' } }),
+              event(14, 'user/message', { content: [{ type: 'text', text: '【注入】runtime-context：工作区说明' }], source: { kind: 'runtime-context' } }),
+              event(15, 'assistant/message', { message: { content: [{ type: 'text', text: '第二轮输出'.repeat(500) }] } }),
+              event(16, 'turn/end', { reason: 'completed' }),
             ], false),
       },
     })
@@ -152,10 +154,12 @@ describe('the cold-history module (ticket 009)', () => {
     if (detail.state !== 'read') return
     // Window filter: the first run's events never leak into this run's detail.
     expect(detail.model).toBe('deepseek-chat')
+    // Flat host shape (`data.content`) + `source.kind === 'user'`: the injected user/message
+    // context must never be listed as the person's input.
     expect(detail.userTexts).toEqual(['第二轮的要求'])
     expect(detail.outputPreview).toHaveLength(2000)
     expect(detail.outputTruncated).toBe(true)
-    expect(h.calls[1]?.payload).toEqual([{ sessionId: 'session-1', throughSeq: 14, expectedSourceRef: REF, beforeSeq: 15, maxMessages: 400 }])
+    expect(h.calls[1]?.payload).toEqual([{ sessionId: 'session-1', throughSeq: 16, expectedSourceRef: REF, beforeSeq: 17, maxMessages: 400 }])
 
     const absent = await h.store.detail({ matterRef: 'matter:1', runSeq: 99 })
     expect(absent).toMatchObject({ state: 'missing', code: 'history-run-not-in-page' })

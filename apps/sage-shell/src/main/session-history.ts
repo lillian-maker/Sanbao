@@ -72,6 +72,19 @@ function eventOf(record: unknown): Record<string, unknown> | undefined {
   return record.event
 }
 
+/** The pinned host writes `user/message` with the UserMessage ITSELF as `data`
+ *  (`{id, role, content, source}`) — unlike assistant/system/tool events, which nest the
+ *  message under `data.message`. Vendor's own human-message criterion is
+ *  `source.kind === 'user'`; a turn also carries injected user/message records
+ *  (agent-instructions, runtime-context, skill-catalog) that must never be shown as the
+ *  person's input. */
+function humanUserMessageOf(data: unknown): { readonly content: unknown } | null {
+  if (!isRecord(data)) return null
+  const source = isRecord(data.source) ? data.source : null
+  if (source === null || source.kind !== 'user') return null
+  return { content: data.content }
+}
+
 function textOf(content: unknown): string | null {
   if (!Array.isArray(content)) return null
   const parts: string[] = []
@@ -293,8 +306,8 @@ function toolAuditOf(records: readonly unknown[]): { readonly rows: RunToolAudit
     // double the figure, so only `llm/retry` is folded (mirrors the live fold).
     if (event.type === 'llm/retry') open.retries += 1
     if (event.type === 'user/message' && open.firstUserText === null) {
-      const message = isRecord(event.data) ? event.data.message : undefined
-      const text = isRecord(message) ? textOf(message.content) : null
+      const message = humanUserMessageOf(event.data)
+      const text = message === null ? null : textOf(message.content)
       if (text !== null) open.firstUserText = text
     }
   }
@@ -418,7 +431,8 @@ export function createSessionHistory(deps: SessionHistoryDeps): SessionHistorySt
           if (text !== null) output = text
         }
         if (event.type === 'user/message' && userTexts.length < MAX_USER_LINES) {
-          const text = isRecord(message) ? textOf(message.content) : null
+          const userMessage = humanUserMessageOf(data)
+          const text = userMessage === null ? null : textOf(userMessage.content)
           if (text !== null) userTexts.push(text.slice(0, MAX_USER_CHARS))
         }
       }

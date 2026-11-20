@@ -104,7 +104,7 @@ describe('the reply action facts (ticket 037)', () => {
   it('offers retry only on a determinate failure; a completed turn never does', async () => {
     const failed = await channelWith([snapshot([
       event(1, 'turn/start', { turn: 1 }),
-      event(2, 'user/message', { message: { content: [{ type: 'text', text: '要求' }] }, source: { kind: 'user', rpcId: 'r-1' } }),
+      event(2, 'user/message', { content: [{ type: 'text', text: '要求' }], source: { kind: 'user', rpcId: 'r-1' } }),
       event(3, 'assistant/message', { message: { content: [{ type: 'text', text: '半截回复' }] } }),
       event(4, 'turn/end', { turn: 1, reason: { kind: 'error' } }),
     ], 4)])

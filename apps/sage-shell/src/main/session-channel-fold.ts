@@ -643,15 +643,16 @@ function applyEvent(fold: Fold, event: Record<string, unknown>): Fold {
   if (event.type === 'user/message') {
     // Ticket 014: a user message with file blocks is how a reopened matter shows its attachments
     // (US-076). Text-only user rows remain out of the transcript — 005's echo model is unchanged.
-    const message = isRecord(data) ? data.message : undefined
-    if (!isRecord(message)) return { ...fold, cursor: seq }
-    const files = filesOf(message.content)
+    // The host writes the UserMessage itself as `data` (content/source/role), never under
+    // `message` — that nesting belongs to assistant/tool events.
+    if (!isRecord(data)) return { ...fold, cursor: seq }
+    const files = filesOf(data.content)
     if (files.length === 0) return { ...fold, cursor: seq }
-    const source = isRecord(message.source) ? message.source : undefined
+    const source = isRecord(data.source) ? data.source : undefined
     const requestId = isRecord(source) && source.kind === 'user' && typeof source.rpcId === 'string' && source.rpcId !== ''
       ? source.rpcId
       : null
-    const text = textOf(message.content) ?? ''
+    const text = textOf(data.content) ?? ''
     const folded: FoldedUserMessage = { requestId, text, files }
     return { ...fold, cursor: seq, userMessages: [...fold.userMessages, folded] }
   }

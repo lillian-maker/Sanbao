@@ -19615,6 +19615,52 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0502",
+      "title": "ADR-0502 · 会话用户输入读取修正",
+      "status": "accepted（2026-11-20，用户指令「先修运行详情缺用户输入」）",
+      "date": "2026-11-20",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "user/message 读扁平 event.data.content；assistant/system/tool 保持 data.message；不保留嵌套兼容回退。",
+          "constraints": [
+            "不得把 assistant/tool 分支改成扁平读取",
+            "不得为基座从不产生的形状保留回退"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "userTexts 与 firstUserText 只收 source.kind === 'user' 的人类消息，注入上下文不显示也不占 4 条上限。",
+          "constraints": [
+            "注入消息不得当作用户输入",
+            "不得为注入消息放宽 4 条/300 字上限"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "session-channel-fold 的 user/message 分支同步改读扁平 data，重开附件行恢复。",
+          "constraints": [
+            "附件行只来自日志，不得依赖重新上传"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "测试 fixture 全部改为真实扁平形状并覆盖注入过滤；修复须有红绿证据。",
+          "constraints": [
+            "不得保留嵌套形状 fixture 作为绿灯依据"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "turn/start 之前的 followup、纯附件消息与 agent/inbox/spliced 回退不在本修复范围。",
+          "constraints": [
+            "不得把 spliced 事件当作用户输入来源",
+            "不得为找回 followup 扩大运行窗口"
+          ]
+        }
+      ]
     }
   ]
 }

@@ -582,6 +582,7 @@
 | ADR-0499 | A14 语音输入二选一：选移除承诺（D1），删除后端 voice 设置族与写路由、两处回执 union、gate 钉值（D2），读取守卫迁到存活 family（D3），渲染层类型改名 SettingsState（D4），清理死 CSS/失效脚本/矩阵文案/产品手册承诺（D5），无数据迁移且旧文档可读有测试（D6）。 | [Note](../notes/implemented/architecture/2026-11-19-voice-promise-removal.md) |
 | ADR-0500 | A15 Computer Use 准入设计（设计先行，未实现）：封闭动作白名单（D1）、每输入动作一次批准且 reason 携带摘要（D2）、中止不回滚已送达输入（D3）、窗口级截图证据落 attachment-local（D4）、审计复用 A12（D5）、实现前置条件单列且未授权（D6）、本版不加 UI/依赖（D7）。 | [Note](../notes/proposed/architecture/2026-11-19-computer-use-admission-design.md) |
 | ADR-0501 | A16 经验进化环：聚类读既有 Playbook 账本且覆盖窗口明示（D1）、渲染层纯函数聚类（D2）、提案落独立 proposals.json 不进召回（D3）、人触发与编辑（D4）、晋级必须带 A03 回归证据并把 lesson 写入记忆（D5）、三个 act 挂既有 memory 路由且分母 91 不变（D6）、先 lesson 后标记（D7）。 | [Note](../notes/implemented/architecture/2026-11-19-experience-loop.md) |
+| ADR-0502 | 会话用户输入读取修正：`user/message` 读扁平 `data.content` 且不回退嵌套形状（D1）、人类消息判据 `source.kind === user` 过滤注入上下文（D2）、折叠层附件行同步修正（D3）、fixture 改真实形状并有红绿证据（D4）、followup/纯附件/spliced 不在范围（D5）。 | [Note](../notes/implemented/architecture/2026-11-20-user-message-shape-fix.md) |
 - 日期：YYYY-MM-DD
 - 决策者：<人/角色>
 - 决策记录：[Note](../notes/{lifecycle}/{class}/YYYY-MM-DD-topic.md)

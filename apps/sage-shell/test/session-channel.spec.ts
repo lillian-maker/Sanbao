@@ -777,13 +777,11 @@ describe('attachments ride the one send path (014)', () => {
       seq,
       time: 1,
       data: {
-        message: {
-          content: [
-            ...(text === '' ? [] : [{ type: 'text', text }]),
-            ...files.map((entry) => ({ type: 'file', attachment: entry })),
-          ],
-          source: { kind: 'user', ...(rpcId === undefined ? {} : { rpcId }) },
-        },
+        content: [
+          ...(text === '' ? [] : [{ type: 'text', text }]),
+          ...files.map((entry) => ({ type: 'file', attachment: entry })),
+        ],
+        source: { kind: 'user', ...(rpcId === undefined ? {} : { rpcId }) },
       },
     },
   })

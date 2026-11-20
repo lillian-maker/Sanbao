@@ -73,7 +73,7 @@ const page = (records: readonly unknown[], hasMore: boolean, cut: number, ref = 
   ok: true,
   result: { records, hasMore, resolvedThroughSeq: cut, sourceRef: ref },
 })
-const userMessage = (rpcId: string) => ({ type: 'event', event: { seq: 5, type: 'user/message', data: { source: { kind: 'user', rpcId }, message: { content: [{ type: 'text', text: 'x' }] } } } })
+const userMessage = (rpcId: string) => ({ type: 'event', event: { seq: 5, type: 'user/message', data: { source: { kind: 'user', rpcId }, content: [{ type: 'text', text: 'x' }] } } })
 
 describe('the sent-message edit store (ticket 036)', () => {
   it('saves versions while the original text stays untouched (US-185)', async () => {
