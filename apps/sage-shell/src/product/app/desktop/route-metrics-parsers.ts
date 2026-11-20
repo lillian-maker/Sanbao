@@ -14,6 +14,9 @@ export interface DesktopRouteMetrics {
     readonly outputTokens: number
     readonly cacheReadTokens: number
     readonly cacheWriteTokens: number
+    /** ADR-0504: raw failure codes, top 5. Absent in older payloads → empty. */
+    readonly failuresByCode: readonly { readonly code: string, readonly turns: number }[]
+    readonly failureCodesOmitted: number
   }[]
   readonly unattributedTurns: number
 }
@@ -30,10 +33,20 @@ export function parseModelConfigRouteMetrics(input: unknown): DesktopRouteMetric
     if (!isCount(bucket.turns) || !isCount(bucket.turnsWithoutTokens) || !isCount(bucket.failedTurns)) return undefined
     if (!isCount(bucket.inputTokens) || !isCount(bucket.outputTokens)) return undefined
     if (!isCount(bucket.cacheReadTokens) || !isCount(bucket.cacheWriteTokens)) return undefined
+    // ADR-0504: absent in pre-0504 payloads; present-but-malformed is still a refusal.
+    const codes = bucket.failuresByCode === undefined ? [] : bucket.failuresByCode
+    const omitted = bucket.failureCodesOmitted === undefined ? 0 : bucket.failureCodesOmitted
+    if (!Array.isArray(codes) || !isCount(omitted)) return undefined
+    const failuresByCode: { readonly code: string, readonly turns: number }[] = []
+    for (const entry of codes) {
+      if (!isRecord(entry) || typeof entry.code !== 'string' || entry.code === '' || !isCount(entry.turns)) return undefined
+      failuresByCode.push({ code: entry.code, turns: entry.turns })
+    }
     routes.push({
       route: bucket.route, turns: bucket.turns, turnsWithoutTokens: bucket.turnsWithoutTokens,
       failedTurns: bucket.failedTurns, inputTokens: bucket.inputTokens, outputTokens: bucket.outputTokens,
       cacheReadTokens: bucket.cacheReadTokens, cacheWriteTokens: bucket.cacheWriteTokens,
+      failuresByCode, failureCodesOmitted: omitted,
     })
   }
   return { routes, unattributedTurns: raw.unattributedTurns }

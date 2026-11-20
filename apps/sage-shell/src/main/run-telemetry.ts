@@ -31,6 +31,10 @@ export interface RunTelemetryRecord {
   readonly route: string | null
   readonly turnEndEdge: string
   readonly endKind: string | null
+  /** ADR-0504: the failed turn's raw `LlmFailure.code` when the log carried a structured error.
+   *  Null for every other ending (and for a failed turn whose reason had no structured error).
+   *  This is NOT the channel read code (`SessionChannelStatus.code`). */
+  readonly errorCode: string | null
   readonly tokens: NonNullable<SessionChannelStatus['tokenUsage']> | null
   readonly context: NonNullable<SessionChannelStatus['contextBreakdown']> | null
 }
@@ -53,6 +57,11 @@ function parseRecord(value: unknown): RunTelemetryRecord | undefined {
   // A17: records written before the route field existed resolve to null, never to a default.
   const route = value.route === undefined ? null : value.route
   if (!(route === null || typeof route === 'string')) return undefined
+  // ADR-0504: an old row has no code, which is null. An empty string is not a code either —
+  // the base's LlmError refuses empty codes, so "" means a corrupted row, and the renderer
+  // rejects it too; a malformed line is skipped like any other, never shown as a code.
+  const errorCode = value.errorCode === undefined ? null : value.errorCode
+  if (!(errorCode === null || (typeof errorCode === 'string' && errorCode !== ''))) return undefined
   return {
     schema: SCHEMA,
     at: value.at,
@@ -61,6 +70,7 @@ function parseRecord(value: unknown): RunTelemetryRecord | undefined {
     route,
     turnEndEdge: value.turnEndEdge,
     endKind: value.endKind,
+    errorCode,
     tokens: isRecord(value.tokens) || value.tokens === null ? value.tokens as RunTelemetryRecord['tokens'] : null,
     context: isRecord(value.context) || value.context === null ? value.context as RunTelemetryRecord['context'] : null,
   }
@@ -125,6 +135,9 @@ export function createRunTelemetry(root: string, deps: { readonly now?: () => st
             : `${status.modelSelection.provider}/${status.modelSelection.model}`,
           turnEndEdge: status.lastTurnEndEdge,
           endKind: status.lastTurnEnd,
+          // The last turn's failure code is already in scope at facts time; a status without a
+          // reply (older fixtures, no-session reads) has none.
+          errorCode: status.reply?.error?.code ?? null,
           tokens: status.tokenUsage ?? null,
           context: status.contextBreakdown ?? null,
         }

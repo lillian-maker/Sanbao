@@ -113,6 +113,11 @@ export interface RouteMetricsBucketView {
   readonly cacheWriteTokens: number
   readonly firstAt: string
   readonly lastAt: string
+  /** ADR-0504: raw failure codes, most frequent first (at most 5); only `error` turns with a
+   *  structured code appear here. Never summed with `failedTurns`. */
+  readonly failuresByCode: readonly { readonly code: string, readonly turns: number }[]
+  /** Distinct codes beyond the cap — named, never silently dropped. */
+  readonly failureCodesOmitted: number
 }
 
 export interface RouteMetricsView {

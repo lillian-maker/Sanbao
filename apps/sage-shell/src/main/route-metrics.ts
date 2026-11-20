@@ -7,6 +7,14 @@
  */
 import type { RunTelemetryRecord } from './run-telemetry.js'
 
+const MAX_FAILURE_CODES = 5
+
+/** ADR-0504: one raw failure code and how many turns carried it. */
+export interface RouteFailureCodeCount {
+  readonly code: string
+  readonly turns: number
+}
+
 export interface RouteMetrics {
   readonly route: string
   readonly turns: number
@@ -19,6 +27,12 @@ export interface RouteMetrics {
   readonly cacheWriteTokens: number
   readonly firstAt: string
   readonly lastAt: string
+  /** Raw `LlmFailure.code` counts, most frequent first, at most MAX_FAILURE_CODES entries.
+   *  Only turns that ended `error` WITH a structured code appear here; `failedTurns` stays the
+   *  broader fact and the two are never summed. */
+  readonly failuresByCode: readonly RouteFailureCodeCount[]
+  /** Distinct codes beyond the display cap — named, never silently dropped. */
+  readonly failureCodesOmitted: number
 }
 
 export interface RouteMetricsReport {
@@ -38,6 +52,7 @@ export function aggregateRouteMetrics(records: readonly RunTelemetryRecord[]): R
     cacheWriteTokens: number
     firstAt: string
     lastAt: string
+    codes: Map<string, number>
   }>()
   let unattributedTurns = 0
   for (const record of records) {
@@ -45,10 +60,11 @@ export function aggregateRouteMetrics(records: readonly RunTelemetryRecord[]): R
     const bucket = buckets.get(record.route) ?? {
       turns: 0, turnsWithoutTokens: 0, failedTurns: 0,
       inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0,
-      firstAt: record.at, lastAt: record.at,
+      firstAt: record.at, lastAt: record.at, codes: new Map<string, number>(),
     }
     bucket.turns += 1
     if (record.endKind !== 'completed') bucket.failedTurns += 1
+    if (record.errorCode !== null) bucket.codes.set(record.errorCode, (bucket.codes.get(record.errorCode) ?? 0) + 1)
     const tokens = record.tokens
     if (tokens === null) bucket.turnsWithoutTokens += 1
     else {
@@ -63,7 +79,18 @@ export function aggregateRouteMetrics(records: readonly RunTelemetryRecord[]): R
     buckets.set(record.route, bucket)
   }
   const routes = [...buckets.entries()]
-    .map(([route, bucket]) => ({ route, ...bucket }))
+    .map(([route, bucket]) => {
+      const codes = [...bucket.codes.entries()]
+        .map(([code, turns]) => ({ code, turns }))
+        .sort((left, right) => right.turns - left.turns || left.code.localeCompare(right.code))
+      const { codes: _codes, ...rest } = bucket
+      return {
+        route,
+        ...rest,
+        failuresByCode: codes.slice(0, MAX_FAILURE_CODES),
+        failureCodesOmitted: Math.max(0, codes.length - MAX_FAILURE_CODES),
+      }
+    })
     .sort((left, right) => right.turns - left.turns || left.route.localeCompare(right.route))
   return { routes, unattributedTurns }
 }

@@ -4,7 +4,7 @@
  *  writes exactly one row per turn-end edge, and the run monitor only turns `read` when a record
  *  actually carried tokens or a context breakdown.
  */
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -12,7 +12,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import type { SessionChannelStatus } from '../src/appservice/contracts.js'
 import { contextBreakdownOf, tokenUsageOf } from '../src/main/session-channel-fold.js'
 import { shapeRunMonitor } from '../src/main/run-monitor.js'
-import { createRunTelemetry } from '../src/main/run-telemetry.js'
+import { createRunTelemetry, readRouteMetrics } from '../src/main/run-telemetry.js'
 
 const roots: string[] = []
 afterEach(() => { for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true }) })
@@ -22,6 +22,8 @@ function tempRoot(): string {
   roots.push(root)
   return root
 }
+
+const writeRows = (filePath: string, rows: readonly string[]): void => writeFileSync(filePath, `${rows.join('\n')}\n`, 'utf8')
 
 const projections = (values: Record<string, unknown>): unknown => ({ asOfSeq: 9, values })
 
@@ -76,6 +78,60 @@ describe('run telemetry ledger (ADR-0493 D13)', () => {
     expect(rows.map((row) => row.turnEndEdge)).toEqual(['7:completed', '8:error'])
     expect(rows[0]?.schema).toBe('sage.run-telemetry.v1')
     expect(rows[1]?.endKind).toBe('error')
+  })
+
+  it('records the failed turn\'s structured code and leaves a completed turn null (ADR-0504)', () => {
+    const root = tempRoot()
+    const telemetry = createRunTelemetry(root, { now: () => 'T' })
+    telemetry.factsFor('matter:one', status({}))
+    const failed = status({
+      lastTurnEndEdge: '8:error', lastTurnEnd: 'error',
+      modelSelection: { provider: 'deepseek', model: 'deepseek-chat' },
+      reply: { text: null, endKind: 'error', failed: true, actions: [], error: { code: 'rate_limit', message: 'slow down' } },
+    })
+    telemetry.factsFor('matter:one', failed)
+    const rows = readFileSync(telemetry.filePath, 'utf8').trim().split('\n').map((line) => JSON.parse(line) as Record<string, unknown>)
+    expect(rows.map((row) => row.errorCode)).toEqual([null, 'rate_limit'])
+    // The ledger row is the fact on re-read too: the consumer that parses the file keeps the code.
+    const again = createRunTelemetry(root, { now: () => 'T2' })
+    expect(again.factsFor('matter:one', failed)).toMatchObject({ tokens: { uncachedInputTokens: 1200 } })
+    expect(readFileSync(again.filePath, 'utf8').trim().split('\n')).toHaveLength(2)
+    const read = readRouteMetrics(root)
+    expect(read.state).toBe('read')
+    if (read.state === 'read') expect(read.report.routes[0]?.failuresByCode).toEqual([{ code: 'rate_limit', turns: 1 }])
+  })
+
+  it('leaves a failed turn without a structured error null, never the channel read code', () => {
+    const root = tempRoot()
+    const telemetry = createRunTelemetry(root, { now: () => 'T' })
+    telemetry.factsFor('matter:one', status({
+      lastTurnEndEdge: '9:error', lastTurnEnd: 'error', code: 'session-log-unreadable',
+      reply: { text: null, endKind: 'error', failed: true, actions: [] },
+    }))
+    const rows = readFileSync(telemetry.filePath, 'utf8').trim().split('\n').map((line) => JSON.parse(line) as Record<string, unknown>)
+    expect(rows[0]?.errorCode).toBeNull()
+  })
+
+  it('skips a ledger row whose code is not a non-empty string, keeping the other rows', () => {
+    const root = tempRoot()
+    const telemetry = createRunTelemetry(root, { now: () => 'T' })
+    telemetry.factsFor('matter:one', status({
+      lastTurnEndEdge: '1:error', lastTurnEnd: 'error',
+      modelSelection: { provider: 'deepseek', model: 'deepseek-chat' },
+    }))
+    const good = readFileSync(telemetry.filePath, 'utf8').trim()
+    // A malformed row on its own route: if it were kept, a second route would appear.
+    const bad = (errorCode: unknown) => JSON.stringify({
+      schema: 'sage.run-telemetry.v1', at: 'T2', matterRef: 'matter:two', sessionId: 's-2', route: 'evil/route',
+      turnEndEdge: '2:error', endKind: 'error', errorCode, tokens: null, context: null,
+    })
+    writeRows(telemetry.filePath, [good, bad(42), bad('')])
+    const read = readRouteMetrics(root)
+    expect(read.state).toBe('read')
+    if (read.state !== 'read') return
+    // The malformed rows are gone; only the valid turn is counted, on its own route.
+    expect(read.report.routes.map((bucket) => bucket.route)).toEqual(['deepseek/deepseek-chat'])
+    expect(read.report.routes[0]?.turns).toBe(1)
   })
 
   it('writes no row and returns no facts when the projection carried nothing', () => {

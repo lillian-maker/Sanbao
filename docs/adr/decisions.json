@@ -19716,6 +19716,53 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0504",
+      "title": "ADR-0504 · 遥测记录失败码",
+      "status": "accepted（2026-11-20，用户指令「做遥测错误码」）",
+      "date": "2026-11-20",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "factsFor 写 errorCode = status.reply?.error?.code ?? null，只取结构化 LlmFailure code，不借用渠道读取码；schema 不变。",
+          "constraints": [
+            "不得写 prompt 或回复正文",
+            "不得使用 SessionChannelStatus.code"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "parseRecord 对缺字段旧行补 null，对类型错误或空串整行拒绝（渲染层同样拒绝空串）。",
+          "constraints": [
+            "缺省与未知不得混为一谈",
+            "空串码视为畸形行"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "按路由聚合 failuresByCode：次数降序、同次数按码排序、最多 5 条，超出以 failureCodesOmitted 具名；failedTurns 保持独立。",
+          "constraints": [
+            "不得静默截断",
+            "不得把码计数与 failedTurns 相加"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "渲染层解析旧 payload 缺字段补空，形状错误拒绝；UI 仅在码表非空时显示一行。",
+          "constraints": [
+            "缺字段不得判为整段不可读"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "只记错误码不记正文；不改 A16 聚类与提案；不加新路由。",
+          "constraints": [
+            "不得记录失败消息正文",
+            "不得动路由分母 91"
+          ]
+        }
+      ]
     }
   ]
 }

@@ -212,6 +212,7 @@ body:has(#sage-trial-banner) .sage-desktop.product-window { padding-top: 34px; }
 .sage-desktop .settings-observed { min-width: 0; display: grid; gap: 24px; }
 .sage-desktop .settings-observed h2 { margin: 0; font-size: 28px; line-height: 36px; font-weight: 600; color: var(--sage-ink); }
 .sage-desktop .settings-observed header p, .sage-desktop .settings-observed-note { margin: 10px 0 0; color: var(--sage-muted); font-size: 14px; overflow-wrap: anywhere; }
+.sage-desktop .settings-observed-detail { display: block; margin-top: 6px; color: var(--sage-muted); font-size: 13px; overflow-wrap: anywhere; }
 .sage-desktop .settings-observed-group { min-width: 0; display: grid; gap: 8px; padding: 0; border: 0; background: none; box-shadow: none; }
 .sage-desktop .settings-observed-group.settings-observed-card { padding: var(--sage-density-card-padding); border: 1px solid var(--sage-border); border-radius: var(--sage-radius); background: var(--sage-surface); box-shadow: var(--sage-shadow); }
 .sage-desktop .settings-observed-group h3 { margin: 0; font-size: 13px; font-weight: 600; color: var(--sage-faint); }

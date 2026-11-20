@@ -8,6 +8,7 @@ import type { RunTelemetryRecord } from '../src/main/run-telemetry.js'
 const record = (over: Partial<RunTelemetryRecord> = {}): RunTelemetryRecord => ({
   schema: 'sage.run-telemetry.v1', at: '2026-11-18T00:00:00.000Z', matterRef: 'matter:1',
   sessionId: 's-1', route: 'deepseek/deepseek-chat', turnEndEdge: 'c1:completed', endKind: 'completed',
+  errorCode: null,
   tokens: { uncachedInputTokens: 10, outputTokens: 5, cacheReadTokens: 3, cacheWriteTokens: 1 },
   context: null, ...over,
 })
@@ -27,6 +28,34 @@ describe('route metrics aggregation (A17)', () => {
   it('counts a turn with no token projection as a turn, never as zero tokens', () => {
     const report = aggregateRouteMetrics([record({ tokens: null })])
     expect(report.routes[0]).toMatchObject({ turns: 1, turnsWithoutTokens: 1, inputTokens: 0 })
+  })
+
+  it('counts failure codes on failed turns and keeps them out of an all-completed route (ADR-0504)', () => {
+    const report = aggregateRouteMetrics([
+      record({ turnEndEdge: 'c1:error', endKind: 'error', errorCode: 'rate_limit' }),
+      record({ turnEndEdge: 'c2:error', endKind: 'error', errorCode: 'rate_limit' }),
+      record({ turnEndEdge: 'c3:error', endKind: 'error', errorCode: 'overloaded' }),
+      record({ turnEndEdge: 'c4:completed' }),
+    ])
+    expect(report.routes[0]).toMatchObject({ failedTurns: 3, failuresByCode: [{ code: 'rate_limit', turns: 2 }, { code: 'overloaded', turns: 1 }], failureCodesOmitted: 0 })
+  })
+
+  it('caps the code list at five and names the omitted count instead of dropping it silently', () => {
+    // One code repeats so the omitted count cannot pass by counting turns (9) instead of kinds (7).
+    const codes = ['a', 'a', 'a', 'b', 'c', 'd', 'e', 'f', 'g']
+    const report = aggregateRouteMetrics(codes.map((code, index) => record({ turnEndEdge: `c${String(index)}:error`, endKind: 'error', errorCode: `code-${code}` })))
+    expect(report.routes[0]?.failuresByCode).toHaveLength(5)
+    expect(report.routes[0]?.failureCodesOmitted).toBe(2)
+    expect(report.routes[0]?.failureCodesOmitted).not.toBe(report.routes[0]?.turns - 5)
+    // Equal counts order by code, so the same ledger always renders the same five.
+    expect(report.routes[0]?.failuresByCode.map((entry) => entry.code)).toEqual(['code-a', 'code-b', 'code-c', 'code-d', 'code-e'])
+  })
+
+  it('breaks count ties by code even when the ledger first saw them in reverse order', () => {
+    // Insertion order g..a: without the code tie-break the stable sort would keep g..c.
+    const codes = ['g', 'f', 'e', 'd', 'c', 'b', 'a']
+    const report = aggregateRouteMetrics(codes.map((code, index) => record({ turnEndEdge: `c${String(index)}:error`, endKind: 'error', errorCode: `code-${code}` })))
+    expect(report.routes[0]?.failuresByCode.map((entry) => entry.code)).toEqual(['code-a', 'code-b', 'code-c', 'code-d', 'code-e'])
   })
 
   it('orders by turn count, then route id', () => {
@@ -59,6 +88,8 @@ describe('reading the ledger (A17)', () => {
       if (read.state !== 'read') return
       expect(read.report.routes.map((bucket) => bucket.route)).toEqual(['deepseek/deepseek-chat'])
       expect(read.report.unattributedTurns).toBe(1)
+      // A row written before ADR-0504 carries no code; it reads as "none recorded", never rejected.
+      expect(read.report.routes[0]).toMatchObject({ failuresByCode: [], failureCodesOmitted: 0 })
     } finally { rmSync(dir, { recursive: true, force: true }) }
   })
 

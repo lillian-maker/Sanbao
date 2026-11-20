@@ -584,6 +584,7 @@
 | ADR-0501 | A16 经验进化环：聚类读既有 Playbook 账本且覆盖窗口明示（D1）、渲染层纯函数聚类（D2）、提案落独立 proposals.json 不进召回（D3）、人触发与编辑（D4）、晋级必须带 A03 回归证据并把 lesson 写入记忆（D5）、三个 act 挂既有 memory 路由且分母 91 不变（D6）、先 lesson 后标记（D7）。 | [Note](../notes/implemented/architecture/2026-11-19-experience-loop.md) |
 | ADR-0502 | 会话用户输入读取修正：`user/message` 读扁平 `data.content` 且不回退嵌套形状（D1）、人类消息判据 `source.kind === user` 过滤注入上下文（D2）、折叠层附件行同步修正（D3）、fixture 改真实形状并有红绿证据（D4）、followup/纯附件/spliced 不在范围（D5）。 | [Note](../notes/implemented/architecture/2026-11-20-user-message-shape-fix.md) |
 | ADR-0503 | 新界面验收脚本化：独立 CDP harness 驱动已安装 Sage.app（D1）、断言即范围与负向路径（D2）、版本/凭据不满足记跳过且 skip 不改写失败（D3）、最小环境 allowlist（D4）、端口预检与进程组清理（D5）、四模块拆分（D6）。 | [Note](../notes/implemented/architecture/2026-11-20-feature-page-acceptance.md) |
+| ADR-0504 | 遥测记录失败码：factsFor 写 reply.error.code 且不借用渠道读取码、schema 不变（D1），解析缺省补 null 与类型错误拒绝（D2），按路由 failuresByCode 最多 5 条加具名 omitted 且与 failedTurns 不相加（D3），渲染层缺省补空（D4），只记码不记正文且不动 A16/路由分母（D5）。 | [Note](../notes/implemented/architecture/2026-11-20-run-telemetry-error-code.md) |
 - 日期：YYYY-MM-DD
 - 决策者：<人/角色>
 - 决策记录：[Note](../notes/{lifecycle}/{class}/YYYY-MM-DD-topic.md)

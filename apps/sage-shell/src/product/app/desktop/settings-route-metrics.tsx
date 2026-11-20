@@ -18,6 +18,7 @@ export function RouteMetricsSection({ routeMetrics }: { readonly routeMetrics?: 
       : <ul className="settings-observed-note" aria-label="路由用量列表">
         {routeMetrics.routes.map((bucket) => <li key={bucket.route}>
           {`${bucket.route}：${String(bucket.turns)} 轮（失败 ${String(bucket.failedTurns)}） · 输入 ${String(bucket.inputTokens)} · 输出 ${String(bucket.outputTokens)} · 缓存读 ${String(bucket.cacheReadTokens)}`}
+          {bucket.failuresByCode.length === 0 ? null : <small className="settings-observed-detail">{`失败码：${bucket.failuresByCode.map((entry) => `${entry.code} ×${String(entry.turns)}`).join(' · ')}${bucket.failureCodesOmitted > 0 ? `（另 ${String(bucket.failureCodesOmitted)} 种未列出）` : ''}`}</small>}
         </li>)}
       </ul>}
     {routeMetrics.routes.length > 0 && routeMetrics.unattributedTurns > 0
