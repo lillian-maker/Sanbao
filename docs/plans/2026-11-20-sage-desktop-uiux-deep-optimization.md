@@ -106,6 +106,8 @@
 
 ### W4 · 能力市场与专家
 
+状态：**完成（2026-11-20，ADR-0509）**：FormField 统一表单字段契约（18 处迁移）、市场详情「获取」真实回执（onRecorded→知识库写结果）、MCP 卡徽标去重；专家卡不加能力徽标（无生命周期）；技能/连接器能力本体仍无安装治理链（后端缺口）。证据：form-field 2 + extensions W4 回执 2 + 相关 spec 203 用例、tsc 干净；DMG 实机走查待新机构建验收。
+
 范围：`experts.tsx`、`expert-teams-page.tsx`、`new-expert-wizard-page.tsx`、`extensions-market.tsx`、`plugin-market.tsx`、`preset-skills*`、`mcp-form.tsx`、`model-selector.tsx`、`model-routes.ts`、`automation-form.tsx`、`automation-runs-panel.tsx`、`schedule-panel.tsx`。
 
 - 市场/专家列表统一卡片语言：状态徽标（可用/需配置/不可用）、一键动作、详情抽屉。

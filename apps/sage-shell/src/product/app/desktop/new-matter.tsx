@@ -11,6 +11,7 @@ import { useRef, useState, type ReactNode } from 'react'
 import type { ActionConfirmationCard } from '../../../appservice/action-confirmations.js'
 import { SAGE_REQUEST_TIMEOUT_MS } from '../../contracts.js'
 import { describeReasonFamily, explainRefusal, recordRefusal } from './reason-copy.js'
+import { FormField } from './form-field.js'
 
 const PATHS = {
   create: '/.sage/draft/create',
@@ -276,18 +277,18 @@ export function NewMatterPanel({ initialDraft, onCreated, onCancel }: NewMatterP
         ))}
       </ol>
       <p className="new-matter-step-hint">{FORM_STEPS[formStep]?.hint}</p>
-      {formStep === 0 ? <label className="new-matter-field">目标（必填）
+      {formStep === 0 ? <FormField label="目标（必填）" variant="matter">
         <textarea rows={3} value={fields.goal} onChange={(event) => patch('goal', event.target.value)} />
-      </label> : null}
-      {formStep === 1 ? <label className="new-matter-field">已有材料与背景（可选）
+      </FormField> : null}
+      {formStep === 1 ? <FormField label="已有材料与背景（可选）" variant="matter">
         <textarea rows={4} value={fields.clarification} onChange={(event) => patch('clarification', event.target.value)} />
-      </label> : null}
-      {formStep === 2 ? <label className="new-matter-field">交付物与成功判据（必填）
+      </FormField> : null}
+      {formStep === 2 ? <FormField label="交付物与成功判据（必填）" variant="matter">
         <textarea rows={2} value={fields.deliverable} onChange={(event) => patch('deliverable', event.target.value)} />
-      </label> : null}
-      {formStep === 3 ? <label className="new-matter-field">责任角色（必填）
+      </FormField> : null}
+      {formStep === 3 ? <FormField label="责任角色（必填）" variant="matter">
         <input type="text" value={fields.responsibility} onChange={(event) => patch('responsibility', event.target.value)} />
-      </label> : null}
+      </FormField> : null}
       <div className="new-matter-actions">
         {formStep > 0 ? <button type="button" className="text-button" aria-label="上一步事项步骤" disabled={busy}
           onClick={() => { setFormStep((formStep - 1) as FormStep) }}>上一步</button> : null}

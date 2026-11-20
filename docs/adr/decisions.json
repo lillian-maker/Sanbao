@@ -19942,6 +19942,56 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0509",
+      "title": "ADR-0509 · 能力市场与专家 W4",
+      "status": "accepted（2026-11-20，用户批准按 W0→W1→W2→W6→W3→W4→W5→W7 顺序执行优化计划）",
+      "date": "2026-11-20",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "form-field.tsx FormField 是表单族唯一 label-wraps-control 契约，variant 只选 .mcp-field/.new-matter-field 既有样式钩子；18 处手写 label 迁移，复选框与标签组不动。",
+          "constraints": [
+            "不得新增字段样式或第三套 className；不得迁移非字段语义的 label"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "onInstallExtension 第三参 onRecorded 回传 /.sage/knowledge/bases 写结果；详情页 pending→ok/refused 三段话术，缺省通道具名不可用，删除无条件成功文案。",
+          "constraints": [
+            "不得在回调前声称知识库已登记；不得让缺省 handler 显示成功"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "McpServerGrid 删除冗余「已保存」origin 徽标，mcpServerStateLabel 是唯一状态事实。",
+          "constraints": [
+            "不得让同一状态出现两个徽标"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "可用/需配置/不可用映射到既有精确状态标签，不新增派生徽标层。",
+          "constraints": [
+            "不得制造第二状态事实家（P-07）"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "专家卡不加能力生命周期徽标；专家是目录身份，对话是动作、资料页是详情。",
+          "constraints": [
+            "不得为无生命周期对象伪造状态"
+          ]
+        },
+        {
+          "id": "D6",
+          "text": "插件市场→安装→重载→会话可用链路既有（ADR-0477）；技能/连接器获取=本机声明+知识库登记，回执如实标注能力本体不可用。",
+          "constraints": [
+            "不得把声明登记说成能力安装"
+          ]
+        }
+      ]
     }
   ]
 }

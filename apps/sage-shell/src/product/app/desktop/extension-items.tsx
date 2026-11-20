@@ -158,7 +158,7 @@ export function McpServerGrid({ catalog, query, onOpen }: {
     <p className="page-note extensions-section-label">已保存的 MCP 服务器 · {String(servers.length)} 项</p>
     <div className="market-snapshot-grid" role="region" aria-label="已保存的 MCP 服务器列表">
       {servers.map((server) => <ExtensionCard key={server.id} id={server.id} title={server.serverName}
-        badges={[{ label: '已保存', badge: 'origin' }, { label: mcpServerStateLabel(server.state), badge: 'state' }]}
+        badges={[{ label: mcpServerStateLabel(server.state), badge: 'state' }]}
         note={mcpTransportLabel(server.transport)}
         facts={server.tools.length > 0
           ? [{ label: '工具', value: server.tools.join('、') }]

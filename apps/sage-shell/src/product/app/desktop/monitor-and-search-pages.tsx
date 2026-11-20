@@ -180,7 +180,7 @@ export function ExtensionsPage({ controller, onUseSkill }: { readonly controller
     }
     return { 插件: [], 技能: [], 连接器: [], 智能体: [] }
   })
-  const addLocalItem = (targetKind: ExtensionKind, entry: { readonly id: string; readonly displayName: string; readonly version: string; readonly origin: 'user' }) => {
+  const addLocalItem = (targetKind: ExtensionKind, entry: { readonly id: string; readonly displayName: string; readonly version: string; readonly origin: 'user' }, onRecorded?: (ok: boolean, code: string | null) => void) => {
     setLocalItems((prev) => {
       const next = { ...prev, [targetKind]: [...prev[targetKind].filter((x) => x.id !== entry.id), entry] }
       writeSessionWindowBag({ sageLocalExtensions: next })
@@ -198,6 +198,7 @@ export function ExtensionsPage({ controller, onUseSkill }: { readonly controller
         if (!outcome.ok) {
           setAddNote(explainRefusal('扩展声明未写入', outcome.code ?? 'knowledge-store-unavailable'))
         }
+        onRecorded?.(outcome.ok, outcome.code ?? null)
         void controller?.refresh()
       })
     } else {
@@ -261,7 +262,7 @@ export function ExtensionsPage({ controller, onUseSkill }: { readonly controller
         installedPluginsCount={pluginsCount}
         pluginRuntime={snapshot !== null && snapshot.read.kind === 'read' ? snapshot.read.runtime : undefined}
         onAddConnector={() => { setMarket(false); setKind('连接器'); setAdding(true) }}
-        onInstallExtension={(targetKind, entry) => addLocalItem(targetKind, entry)} />
+        onInstallExtension={(targetKind, entry, onRecorded) => addLocalItem(targetKind, entry, onRecorded)} />
     </section>
   }
   return <section className="extensions-page" aria-label="扩展管理">

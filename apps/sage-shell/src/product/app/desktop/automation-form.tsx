@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react'
 
 import { writeDesktopAutomation, type DesktopAutomationDefinition } from './lifecycle-actions.js'
 import { explainRefusal } from './reason-copy.js'
+import { FormField } from './form-field.js'
 
 export const BUILTIN_AUTOMATION_TEMPLATES: readonly {
   readonly id: string
@@ -72,17 +73,17 @@ export function AutomationForm({ onClose, playbooks, initialName, onSaved }: {
       <strong>新建自动化</strong>
       <button type="button" className="icon-button" aria-label="关闭" onClick={onClose}>✕</button>
     </header>
-    <label className="mcp-field">名称
+    <FormField label="名称" variant="mcp">
       <input aria-label="自动化名称" placeholder="例如：每日依赖检查" value={name} disabled={busy}
         onChange={(event) => setName(event.target.value)} />
-    </label>
-    <label className="mcp-field">运行内容 · Playbook
+    </FormField>
+    <FormField label="运行内容 · Playbook" variant="mcp">
       <select aria-label="运行内容 Playbook" value={playbookRef} disabled={busy || !playbookReady}
         onChange={(event) => setPlaybookRef(event.target.value)}>
         <option value="">{playbooks === undefined ? 'Playbook 清单尚未读取' : '选择 Playbook'}</option>
         {(playbooks ?? []).map((book) => <option key={book.playbookRef} value={book.playbookRef}>{book.name}</option>)}
       </select>
-    </label>
+    </FormField>
     <fieldset className="page-tools" aria-label="调度方式">
       <button type="button" aria-pressed={scheduleKind === 'manual'} className={scheduleKind === 'manual' ? 'active' : ''}
         disabled={busy} onClick={() => setScheduleKind('manual')}>手动触发</button>
@@ -90,10 +91,10 @@ export function AutomationForm({ onClose, playbooks, initialName, onSaved }: {
         disabled={busy} onClick={() => setScheduleKind('minutes')}>按间隔</button>
     </fieldset>
     {scheduleKind === 'minutes'
-      ? <label className="mcp-field">每多少分钟运行一次
+      ? <FormField label="每多少分钟运行一次" variant="mcp">
           <input aria-label="间隔分钟数" type="number" min={1} max={10080} value={everyMinutes} disabled={busy}
             onChange={(event) => setEveryMinutes(event.target.value)} />
-        </label>
+        </FormField>
       : <p className="page-note">手动触发的自动化不会到点运行，只能在定义列表里点「立即运行」。</p>}
     <label className="automation-check"><input type="checkbox" aria-label="开启调度" checked={enabled} disabled={busy}
       onChange={(event) => setEnabled(event.target.checked)} />开启调度（关闭后保留定义但不会触发）</label>

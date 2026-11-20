@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 
 import { readDesktopMcpServers, writeDesktopMcp, type DesktopMcpServer } from './lifecycle-actions.js'
 import { explainRefusal } from './reason-copy.js'
+import { FormField } from './form-field.js'
 
 /** T6 (dsh-mcp-client 挂载): the add-custom-MCP form (O08) — now a REAL save + management face.
  *
@@ -261,12 +262,12 @@ export function McpForm({ onClose, initialName }: McpFormProps): ReactNode {
     </section>
     {tab === 'form'
       ? <div className="mcp-form-body">
-        <label className="mcp-field">名称
+        <FormField label="名称" variant="mcp">
           <input aria-label="名称" placeholder="例如 github-search" value={name}
             onChange={(event) => setName(event.target.value)} />
-        </label>
+        </FormField>
         {name !== '' ? <p className="mcp-name-preview">Agent 将看到 serverName：{serverNamePreview(name)}</p> : null}
-        <label className="mcp-field">传输类型
+        <FormField label="传输类型" variant="mcp">
           <select aria-label="传输类型" value={transport}
             onChange={(event) => setTransport(event.target.value as McpTransport | '')}>
             <option value="" disabled>传输类型</option>
@@ -274,13 +275,13 @@ export function McpForm({ onClose, initialName }: McpFormProps): ReactNode {
             <option value="http">HTTP</option>
             <option value="sse">SSE</option>
           </select>
-        </label>
+        </FormField>
         {transport === 'http' || transport === 'sse'
           ? <>
-            <label className="mcp-field">服务地址
+            <FormField label="服务地址" variant="mcp">
               <input aria-label="服务地址" placeholder="https://example.com/mcp" value={url}
                 onChange={(event) => setUrl(event.target.value)} />
-            </label>
+            </FormField>
             <p className="mcp-hint">支持 HTTP/HTTPS；不要在 URL 中放入 token 或密码。</p>
             {transport === 'http'
               ? <div className="mcp-rows-section">
@@ -293,10 +294,10 @@ export function McpForm({ onClose, initialName }: McpFormProps): ReactNode {
           : null}
         {transport === 'stdio'
           ? <>
-            <label className="mcp-field">命令
+            <FormField label="命令" variant="mcp">
               <input aria-label="命令" placeholder="例如 npx 或 python" value={command}
                 onChange={(event) => setCommand(event.target.value)} />
-            </label>
+            </FormField>
             <div className="mcp-rows-section">
               {argumentRows.map((row, index) => <div className="mcp-row" key={row.id}>
                 <input aria-label={`参数 ${String(index + 1)}`} placeholder="输入一个参数" value={row.value}
@@ -307,10 +308,10 @@ export function McpForm({ onClose, initialName }: McpFormProps): ReactNode {
               <button type="button" className="text-button" aria-label="添加参数" ref={addArgumentRef}
                 onClick={() => { setArgumentRows([...argumentRows, newRow()]); addArgumentRef.current?.focus() }}>添加参数</button>
             </div>
-            <label className="mcp-field">工作目录
+            <FormField label="工作目录" variant="mcp">
               <input aria-label="工作目录" placeholder="/absolute/path" value={workdir}
                 onChange={(event) => setWorkdir(event.target.value)} />
-            </label>
+            </FormField>
             <p className="mcp-hint">只接受绝对路径。</p>
             <div className="mcp-rows-section">
               {rowList(environmentRows, setEnvironmentRows, '环境变量', '移除环境变量', '变量名', '变量值', addEnvironmentRef)}

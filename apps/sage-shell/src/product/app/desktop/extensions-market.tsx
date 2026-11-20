@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 
 import { PluginMarketBoard } from './plugin-market.js'
 import type { ExtensionsRuntimeRead } from './extensions-controller.js'
+import { explainRefusal } from './reason-copy.js'
 
 /** Loop-Q R11 line A + MECE P3 + P04 market details wave + T16 (ADR-0477): the extension
  *  market shell. The 插件 tab is the real Sage plugin market — curated cards projected
@@ -62,7 +63,7 @@ function detailForEntry(kind: MarketKind, name: string): MarketDetailId | null {
 function MarketDetailView({ detail, onBackToMarket, onInstallExtension }: {
   readonly detail: MarketDetailId
   readonly onBackToMarket: () => void
-  readonly onInstallExtension?: (kind: MarketKind, entry: { readonly id: string; readonly displayName: string; readonly version: string; readonly origin: 'user' }) => void
+  readonly onInstallExtension?: (kind: MarketKind, entry: { readonly id: string; readonly displayName: string; readonly version: string; readonly origin: 'user' }, onRecorded?: (ok: boolean, code: string | null) => void) => void
 }): ReactNode {
   const [detailNote, setDetailNote] = useState('')
 
@@ -79,8 +80,16 @@ function MarketDetailView({ detail, onBackToMarket, onInstallExtension }: {
         </div>
         <button type="button" className="text-button" aria-label="获取 深入研究"
           onClick={() => {
-            onInstallExtension?.('技能', { id: 'deep-research', displayName: '深入研究', version: '1.0.0', origin: 'user' })
-            setDetailNote('扩展安装治理链未建立；当前仅展示观测详情结构（已加入本机技能列表：深入研究）。')
+            if (onInstallExtension === undefined) {
+              setDetailNote('安装通道未接通；当前仅展示观测详情结构。')
+              return
+            }
+            setDetailNote('已加入本机技能列表：深入研究。知识库登记进行中。')
+            onInstallExtension('技能', { id: 'deep-research', displayName: '深入研究', version: '1.0.0', origin: 'user' }, (ok, code) => {
+              setDetailNote(ok
+                ? '已加入本机技能列表：深入研究。知识库已登记；扩展安装治理链未建立，能力本体不可用。'
+                : `已加入本机技能列表：深入研究。${explainRefusal('知识库登记未生效', code, '扩展安装治理链未建立，能力本体不可用。')}`)
+            })
           }}>获取</button>
       </header>
       <p className="page-note">围绕技术主题收集资料，验证来源并进行交叉比对，整理为有引用支持的研究报告。</p>
@@ -108,8 +117,16 @@ function MarketDetailView({ detail, onBackToMarket, onInstallExtension }: {
       </div>
       <button type="button" className="text-button" aria-label="获取 GitHub"
         onClick={() => {
-          onInstallExtension?.('连接器', { id: 'mcp:github', displayName: 'GitHub (HTTP)', version: '1.0.1', origin: 'user' })
-          setDetailNote('扩展安装治理链未建立；当前仅展示观测详情结构（已加入本机连接器列表：GitHub）。')
+          if (onInstallExtension === undefined) {
+            setDetailNote('安装通道未接通；当前仅展示观测详情结构。')
+            return
+          }
+          setDetailNote('已加入本机连接器列表：GitHub。知识库登记进行中。')
+          onInstallExtension('连接器', { id: 'mcp:github', displayName: 'GitHub (HTTP)', version: '1.0.1', origin: 'user' }, (ok, code) => {
+            setDetailNote(ok
+              ? '已加入本机连接器列表：GitHub。知识库已登记；扩展安装治理链未建立，能力本体不可用。'
+              : `已加入本机连接器列表：GitHub。${explainRefusal('知识库登记未生效', code, '扩展安装治理链未建立，能力本体不可用。')}`)
+          })
         }}>获取</button>
     </header>
     <p className="page-note">通过 MCP 汇集 GitHub 仓库、议题、Pull Request 与评论等研发上下文。</p>
@@ -131,7 +148,7 @@ export function ExtensionsMarketView({ kind, onKind, onBack, onAddConnector, ins
   readonly onBack: () => void
   readonly onAddConnector?: () => void
   readonly installedPluginsCount?: number | null
-  readonly onInstallExtension?: (kind: MarketKind, entry: { readonly id: string; readonly displayName: string; readonly version: string; readonly origin: 'user' }) => void
+  readonly onInstallExtension?: (kind: MarketKind, entry: { readonly id: string; readonly displayName: string; readonly version: string; readonly origin: 'user' }, onRecorded?: (ok: boolean, code: string | null) => void) => void
   /** T16 (ADR-0477): the host pluginManager inventory fold — preinstalled cards cite it as
    *  mount evidence; absent/unavailable keeps the honest "运行时未观测" line. */
   readonly pluginRuntime?: ExtensionsRuntimeRead | undefined

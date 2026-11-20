@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { EXPERT_REGISTRY } from '../../expert-registry.generated.js'
+import { FormField } from './form-field.js'
 
 /** 新建专家向导骨架（帧 32-38 的七步）。
  *
@@ -61,7 +62,7 @@ function StepFields({ step, draft, patch }: {
           <label className="sg-tag"><input type="radio" name="wizard-origin" checked={draft.origin === 'copy'}
             onChange={() => patch({ origin: 'copy' })} />从现有专家复制一份草稿</label>
         </div>
-        {draft.origin === 'blank' ? null : <label className="new-matter-field">复制来源
+        {draft.origin === 'blank' ? null : <FormField label="复制来源" variant="matter">
           <input aria-label="复制来源专家" placeholder="例如：衡远" value={draft.copyFrom}
             onChange={event => {
               const val = event.currentTarget.value
@@ -80,28 +81,28 @@ function StepFields({ step, draft, patch }: {
                 patch({ copyFrom: val })
               }
             }} />
-        </label>}
+        </FormField>}
       </>
     case 'identity':
       return <>
-        <label className="new-matter-field">专家名称
+        <FormField label="专家名称" variant="matter">
           <input aria-label="专家名称" placeholder="例如：衡远" value={draft.name}
             onChange={event => patch({ name: event.currentTarget.value })} />
-        </label>
-        <label className="new-matter-field">岗位名称
+        </FormField>
+        <FormField label="岗位名称" variant="matter">
           <input aria-label="岗位名称" placeholder="例如：经营目标与资源统筹" value={draft.role}
             onChange={event => patch({ role: event.currentTarget.value })} />
-        </label>
-        <label className="new-matter-field">职责描述
+        </FormField>
+        <FormField label="职责描述" variant="matter">
           <textarea aria-label="职责描述" rows={3} placeholder="写清负责什么、不负责什么" value={draft.duty}
             onChange={event => patch({ duty: event.currentTarget.value })} />
-        </label>
+        </FormField>
       </>
     case 'soul':
-      return <label className="new-matter-field">沟通风格
+      return <FormField label="沟通风格" variant="matter">
         <textarea aria-label="沟通风格" rows={3} placeholder="例如：先给结论，再给依据；不确定时先说明假设" value={draft.style}
           onChange={event => patch({ style: event.currentTarget.value })} />
-      </label>
+      </FormField>
     case 'skills':
       return <>
         <div className="sg-traits" role="group" aria-label="专业技能选择">
@@ -123,10 +124,10 @@ function StepFields({ step, draft, patch }: {
         <p className="new-matter-note">勾选只记录意向，不会建立任何外部连接。</p>
       </>
     case 'knowledge':
-      return <label className="new-matter-field">可引用的知识范围
+      return <FormField label="可引用的知识范围" variant="matter">
         <textarea aria-label="知识范围" rows={3} placeholder="例如：产品文档、历史交付物、经营周报" value={draft.knowledge}
           onChange={event => patch({ knowledge: event.currentTarget.value })} />
-      </label>
+      </FormField>
     case 'confirm':
       return <ul className="sg-profile-list" aria-label="草稿汇总">
         {([

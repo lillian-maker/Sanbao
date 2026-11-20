@@ -784,3 +784,77 @@ describe('installed-extension matrix cards and full-page details (ADR-0491 D12)'
     expect(container.querySelector('[aria-label="预置技能"]')).not.toBeNull()
   })
 })
+
+describe('market detail install receipts (W4 / ADR-0509)', () => {
+  // The snapshot grid only renders once the store read verifies (installedPluginsCount is a
+  // real count, never assumed), so the stub answers the extensions read with a plugins
+  // category that read successfully — empty items still verify the store.
+  const extensionsWire = {
+    state: 'read',
+    capturedAt: '2026-11-20T00:00:00.000Z',
+    runtime: { state: 'unavailable', code: 'plugin-inventory-unavailable' },
+    entries: {
+      plugins: { state: 'read', items: [] },
+      skills: { state: 'unavailable', code: 'extensions-home-absent' },
+      connectors: { state: 'unavailable', code: 'extensions-home-absent' },
+      agents: { state: 'unavailable', code: 'extensions-home-absent' },
+    },
+  }
+  const extensionsFetch = (knowledge: (init?: RequestInit) => Response | Promise<Response>) =>
+    vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input)
+      if (url === '/.sage/knowledge/bases' && init?.method === 'POST') return knowledge(init)
+      if (url === '/.sage/extensions') return Response.json(extensionsWire)
+      return Response.json({ state: 'unavailable', code: 'not-found' }, { status: 404 })
+    })
+  const openSkillDetail = async (container: HTMLElement) => {
+    await click(tab(container, '技能'))
+    await click(control(container, '市场'))
+    const market = container.querySelector('section[aria-label="扩展市场"]') as HTMLElement
+    const search = market.querySelector<HTMLInputElement>('input[aria-label="搜索市场"]')!
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(search, '深入研究')
+    await act(async () => { search.dispatchEvent(new Event('input', { bubbles: true })) })
+    await click(control(market, '查看 深入研究 详情'))
+    return container.querySelector('section[aria-label="深入研究技能详情"]') as HTMLElement
+  }
+  const mountPage = async () => {
+    const container = await mount(createElement(ExtensionsPage, { controller: createExtensionsController() }))
+    await act(async () => { await Promise.resolve() })
+    return container
+  }
+  const flushKnowledgeWrite = async () => {
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)) })
+  }
+
+  it('reports the real knowledge-base receipt after 获取, never an unconditional success', async () => {
+    const posts: string[] = []
+    vi.stubGlobal('fetch', extensionsFetch(() => {
+      posts.push('/.sage/knowledge/bases')
+      return Response.json({ state: 'saved', baseId: 'ext-declaration' })
+    }))
+    const container = await mountPage()
+    const detail = await openSkillDetail(container)
+    await click(control(detail, '获取 深入研究'))
+    await flushKnowledgeWrite()
+    expect(posts).toEqual(['/.sage/knowledge/bases'])
+    const note = detail.querySelector('[role="status"]')!
+    expect(note.textContent).toContain('已加入本机技能列表：深入研究')
+    expect(note.textContent).toContain('知识库已登记')
+    expect(note.textContent).toContain('能力本体不可用')
+    expect(note.textContent).not.toContain('知识库登记进行中')
+  })
+
+  it('surfaces the named refusal when the knowledge-base write is refused', async () => {
+    vi.stubGlobal('fetch', extensionsFetch(() =>
+      Response.json({ state: 'refused', code: 'knowledge-store-unavailable' }, { status: 503 })))
+    const container = await mountPage()
+    const detail = await openSkillDetail(container)
+    await click(control(detail, '获取 深入研究'))
+    await flushKnowledgeWrite()
+    const note = detail.querySelector('[role="status"]')!
+    expect(note.textContent).toContain('已加入本机技能列表：深入研究')
+    expect(note.textContent).toContain('知识库登记未生效')
+    expect(note.textContent).toContain('能力本体不可用')
+    expect(note.textContent).not.toContain('知识库已登记')
+  })
+})
