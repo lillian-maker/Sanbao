@@ -6,6 +6,7 @@ import { collectProcessSources, groupResultsByTurn, ProcessResults, ProcessTraje
 import { DeliveryAcceptanceCard } from './delivery-acceptance-card.js'
 import { ReviewReportsSection } from './review-reports-section.js'
 import { SessionForkMenuItem } from './session-fork-menu-item.js'
+import { SessionStageRail } from './session-stage-rail.js'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 
 import { MarkdownText } from '../markdown.js'
@@ -411,6 +412,10 @@ export function DesktopSessionView({
   return <section className="session-page" aria-label="当前会话" data-rail={railVisible ? 'open' : 'closed'}>
     <header className="session-header">
       <strong>{title}</strong>
+      <SessionStageRail execution={execution} lastTurnEnd={lastTurnEnd} paused={paused} streamBroken={streamBroken}
+        approvals={approvals} clarifications={clarifications} toolResults={toolResults}
+        {...(artifacts === undefined ? {} : { artifacts })}
+        {...(acceptance === undefined ? {} : { acceptance })} />
       <SessionHeaderState state={state} label={label} {...(onOpenOrchestration === undefined ? {} : { onOpenOrchestration })} />
       <button type="button" className="text-button side-panel-toggle" aria-label="侧面板"
         aria-pressed={railVisible} data-attention={railAttention ? 'true' : undefined}

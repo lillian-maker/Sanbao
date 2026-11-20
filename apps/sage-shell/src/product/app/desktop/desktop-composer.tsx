@@ -7,6 +7,7 @@ import { ComposerExpertChip, ComposerModeChip, ComposerPluginChip, ComposerSkill
 import { ComposerExpertEntry } from './composer-expert-picker.js'
 import { ComposerInputsEntry } from './composer-inputs-entry.js'
 import { ComposerMaterialsEntry } from './composer-materials-entry.js'
+import { composerStateOf } from './composer-state.js'
 import type { Page } from './desktop-home-content.js'
 import type { ExpertRecord } from '../../expert-registry.generated.js'
 import { EXPERT_PRESET_BUNDLES } from './expert-skill-bundles.js'
@@ -29,7 +30,7 @@ export function receiptCode(value: unknown): string | null {
 }
 
 
-export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy, uncertain, hasSession, executing, paused, contextUsage, workspaceRoot, onAction, modelRoutesController, catalogDefault, onConfigureModels, matterRef, canSubmit, submitBlocked, inputSelections, sessionPlanMode, attachments, activeExpert, onClearExpert, onPickExpert, onRefreshState, observedArtifactCount = 0, acceptedPlanStepCount = 0, queue, onAddWorkspace, pendingWorkspace = null, onClearWorkspacePick, sessionCommands, sessionGoal }: {
+export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy, uncertain, hasSession, executing, paused, contextUsage, workspaceRoot, onAction, modelRoutesController, catalogDefault, onConfigureModels, matterRef, canSubmit, submitBlocked, inputSelections, sessionPlanMode, attachments, activeExpert, onClearExpert, onPickExpert, onRefreshState, observedArtifactCount = 0, acceptedPlanStepCount = 0, queue, onAddWorkspace, pendingWorkspace = null, onClearWorkspacePick, sessionCommands, sessionGoal, sessionColumn = false }: {
   readonly draft: string; readonly changeDraft: (text: string) => void
   readonly notice: string; readonly setNotice: (text: string) => void; readonly navigate: (page: Page) => void
   readonly busy: boolean; readonly uncertain: boolean; readonly hasSession: boolean
@@ -77,6 +78,7 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
   readonly sessionCommands?: readonly { readonly name: string, readonly description: string, readonly hint?: string }[]
   /** Batch C / T12: the session's durable goal for the composer goal chip (null = none). */
   readonly sessionGoal?: { readonly objective: string, readonly phase: string, readonly roundsStarted: number | null, readonly maxGoalRounds: number | null, readonly activation: string | null } | null
+  readonly sessionColumn?: boolean
 }): ReactNode {
   const composing = useRef(false)
   const inputRef = useRef<HTMLTextAreaElement>(null)
@@ -574,7 +576,7 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
     ? Math.min(slashActive, slashSuggestions.length - 1)
     : 0
   const activeSlash = slashSuggestions[activeSlashIndex]
-  return <div className="home-composer" data-send-readiness={sendBlocked !== null ? sendBlocked : undefined}>
+  return <div className={sessionColumn ? 'home-composer home-composer--session' : 'home-composer'} data-send-readiness={sendBlocked !== null ? sendBlocked : undefined} data-composer-state={composerStateOf({ executing, paused, busy, uncertain, sendBlocked, draft })}>
     <div className={dragActive ? 'composer composer-with-context composer-drop-hover' : 'composer composer-with-context'}
       onDragOver={(event) => {
         if (!event.dataTransfer.types.includes('Files')) return

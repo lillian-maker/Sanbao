@@ -187,4 +187,28 @@ export const SAGE_DESKTOP_SHELL_CSS: string = [
   .sage-desktop .onboarding-themes { grid-template-columns: minmax(0, 1fr); }
   .sage-desktop .sg-kickoff-fields { grid-template-columns: minmax(0, 1fr); }
 }`,
+  // Session page (W1, 2026-11-20 redesign — direction A column + direction C stage rail):
+  // the transcript centers at 780px, assistant replies read as an open column instead of one
+  // card per message, the header carries the authoritative stage rail, and the composer
+  // narrows to the same column while a session is on screen.
+  `.sage-desktop .session-stages { flex: none; }
+.sage-desktop .session-stages ol { display: flex; align-items: center; flex-wrap: wrap; list-style: none; margin: 0; padding: 0; }
+.sage-desktop .session-stages li { display: flex; align-items: center; gap: 5px; font-size: 11px; line-height: 16px; color: var(--sage-faint); white-space: nowrap; }
+.sage-desktop .session-stages li + li::before { content: ""; width: 12px; height: 1px; background: var(--sage-divider); margin: 0 6px; flex: none; }
+.sage-desktop .session-stage-dot { width: 7px; height: 7px; flex: none; border-radius: 50%; border: 1.5px solid var(--sage-faint); }
+.sage-desktop .session-stages li[data-stage-state="done"] { color: var(--sage-muted); }
+.sage-desktop .session-stages li[data-stage-state="done"] .session-stage-dot { background: var(--sage-success); border-color: var(--sage-success); }
+.sage-desktop .session-stages li[data-stage-state="active"] { color: var(--sage-ink); font-weight: 600; }
+.sage-desktop .session-stages li[data-stage-state="active"] .session-stage-dot { background: var(--sage-brand); border-color: var(--sage-brand); }
+.sage-desktop .session-stages li[data-stage-state="waiting"] { color: var(--sage-warning); font-weight: 600; }
+.sage-desktop .session-stages li[data-stage-state="waiting"] .session-stage-dot { background: var(--sage-warning); border-color: var(--sage-warning); }
+.sage-desktop .session-stages li[data-stage-state="error"] { color: var(--sage-danger); font-weight: 600; }
+.sage-desktop .session-stages li[data-stage-state="error"] .session-stage-dot { background: var(--sage-danger); border-color: var(--sage-danger); }
+.sage-desktop .session-stage-hint { font-weight: 400; opacity: .8; }
+.sage-desktop .session-pending-scroll { width: min(100%, 780px); margin-inline: auto; }
+.sage-desktop .message-scroll { width: min(100%, 780px); margin-inline: auto; }
+.sage-desktop .conversation-tail { width: min(100%, 780px); margin-inline: auto; }
+.sage-desktop .assistant-message { padding: 0; border: 0; background: transparent; }
+.sage-desktop .assistant-heading { margin-bottom: 8px; }
+.sage-desktop .home-composer--session { width: min(780px, calc(100% - 48px)); }`,
 ].join('\n')

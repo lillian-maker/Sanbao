@@ -784,7 +784,7 @@ export function DesktopPage({
           {...(state.kind === 'read' && state.attachments !== undefined ? { attachments: state.attachments } : {})}
           {...(state.kind === 'read' && state.artifacts !== undefined ? { observedArtifactCount: state.artifacts.cards.length } : {})}
           {...(session?.plans?.state === 'read' ? { acceptedPlanStepCount: session.plans.plans.filter((p) => p.state === 'accepted').reduce((acc, p) => acc + p.steps.length, 0) } : {})}
-          {...(session === undefined ? {} : { matterRef: session.context.matterRef, queue: session.queue, sessionCommands: session.commands, sessionGoal: session.goal })}
+          {...(session === undefined ? {} : { matterRef: session.context.matterRef, queue: session.queue, sessionCommands: session.commands, sessionGoal: session.goal })} sessionColumn={taskSurface && session !== undefined && !composing}
           onAddWorkspace={workspacePick.addWorkspaceFolder}
           pendingWorkspace={workspacePick.pendingWorkspace}
           onClearWorkspacePick={workspacePick.clearWorkspacePick}

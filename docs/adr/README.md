@@ -585,6 +585,7 @@
 | ADR-0502 | 会话用户输入读取修正：`user/message` 读扁平 `data.content` 且不回退嵌套形状（D1）、人类消息判据 `source.kind === user` 过滤注入上下文（D2）、折叠层附件行同步修正（D3）、fixture 改真实形状并有红绿证据（D4）、followup/纯附件/spliced 不在范围（D5）。 | [Note](../notes/implemented/architecture/2026-11-20-user-message-shape-fix.md) |
 | ADR-0503 | 新界面验收脚本化：独立 CDP harness 驱动已安装 Sage.app（D1）、断言即范围与负向路径（D2）、版本/凭据不满足记跳过且 skip 不改写失败（D3）、最小环境 allowlist（D4）、端口预检与进程组清理（D5）、四模块拆分（D6）。 | [Note](../notes/implemented/architecture/2026-11-20-feature-page-acceptance.md) |
 | ADR-0504 | 遥测记录失败码：factsFor 写 reply.error.code 且不借用渠道读取码、schema 不变（D1），解析缺省补 null 与类型错误拒绝（D2），按路由 failuresByCode 最多 5 条加具名 omitted 且与 failedTurns 不相加（D3），渲染层缺省补空（D4），只记码不记正文且不动 A16/路由分母（D5）。 | [Note](../notes/implemented/architecture/2026-11-20-run-telemetry-error-code.md) |
+| ADR-0505 | 会话页 W1：居中会话列 780px 与 assistant 去卡片化（D1），顶栏六阶段导轨只由投影推导且 lapsed 不点亮澄清（D2），data-composer-state 呈现层推导且发送门禁仍归 canSubmit/sendBlocked（D3），证据面沿用 ArtifactRail 不新增导航（D4），既有 class/aria/data 契约零破坏（D5）。 | [Note](../notes/implemented/surface/2026-11-20-session-page-w1-redesign.md) |
 - 日期：YYYY-MM-DD
 - 决策者：<人/角色>
 - 决策记录：[Note](../notes/{lifecycle}/{class}/YYYY-MM-DD-topic.md)

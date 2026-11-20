@@ -19763,6 +19763,49 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0505",
+      "title": "ADR-0505 · 会话页 W1 重构",
+      "status": "accepted（2026-11-20，用户批准方向 A + 吸收方向 C 阶段导轨）",
+      "date": "2026-11-20",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "会话三段（message-scroll/conversation-tail/session-pending-scroll）统一 min(100%,780px) 居中；assistant-message 去卡片化。",
+          "constraints": [
+            "不得改动滚动所有权、follow 逻辑与 pending 条位置"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "session-stages 六阶段状态只由已交付投影推导；lapsed 不点亮澄清；aria-current 优先 waiting。",
+          "constraints": [
+            "不得发明阶段事实"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "data-composer-state 为呈现层推导；sessionColumn 收窄 composer 至 780px；门禁仍归 canSubmit/sendBlocked。",
+          "constraints": [
+            "不得新增第二发送权威"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "证据面沿用 ArtifactRail 抽屉；不新增导航面。",
+          "constraints": [
+            "不得复制 Sanbao 或引入第二状态权威"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "既有 class/aria/data 契约零破坏。",
+          "constraints": [
+            "62 个既有 spec 断言的 DOM 结构必须保留"
+          ]
+        }
+      ]
     }
   ]
 }
