@@ -23,7 +23,7 @@ const inertPreferencesController: DevicePreferencesController = {
 }
 const ack = () => Response.json({ state: 'accepted', sessionId: 'session:one', requestId: 'request:one', mode: 'queue' })
 
-type ReadInput = { readonly matterList?: DesktopMatterList, readonly activeContext?: unknown }
+type ReadInput = { readonly matterList?: DesktopMatterList, readonly activeContext?: unknown, readonly matterAdmin?: unknown }
 
 async function mount(input: ReadInput) {
   const container = document.createElement('div')
@@ -34,6 +34,7 @@ async function mount(input: ReadInput) {
     matter: null,
     ...(input.matterList === undefined ? {} : { matterList: input.matterList }),
     ...(input.activeContext === undefined ? {} : { activeContext: input.activeContext }),
+    ...(input.matterAdmin === undefined ? {} : { matterAdmin: input.matterAdmin }),
   })
   await act(async () => {
     root.render(createElement(DesktopPage, { readState, readBootstrap: unavailableBootstrap, preferencesController: inertPreferencesController }))
@@ -73,21 +74,27 @@ const EMPTY: DesktopMatterList = { state: 'read', code: null, items: [], counts:
 const UNREADABLE: DesktopMatterList = { state: 'unavailable', code: 'matter-list-rehydrate-failed', items: [], counts: { action: 0, inProgress: 0, acceptance: 0 } }
 
 describe('全部任务 table over the matterList projection (R4)', () => {
-  it('renders the four columns from real row facts, with 未关联 instead of a blank workspace', async () => {
+  it('renders attention groups over the same rows, with 未关联 instead of a blank workspace', async () => {
     const container = await mount({ matterList: THREE_WAY })
     const allTasks = page(container, '全部任务')
     expect(allTasks, '全部任务 renders AllTasksPage, not 项目与工单').not.toBeNull()
-    expect([...allTasks!.querySelectorAll('.all-tasks-table thead th')].map(th => th.textContent))
-      .toEqual(['任务', '工作区', '状态', '更新时间'])
+    // W3: one table per non-empty group; the first table's header carries the select column.
+    expect([...allTasks!.querySelectorAll('.all-tasks-table thead th')].slice(0, 5).map(th => th.textContent))
+      .toEqual(['', '任务', '工作区', '状态', '更新时间'])
+    expect([...allTasks!.querySelectorAll('.partition-group-title')].map(el => el.textContent))
+      .toEqual(['待决定1', '待验收1', '进行中2'])
 
-    const [first, second] = rows(container)
+    // Attention order: 待决定 (a1, action partition without a named trigger) → 待验收 (c1) → 进行中 (p1, p2).
+    const [first, second, third] = rows(container)
     expect(first?.textContent).toContain('事项 a1')
     expect(first?.textContent).toContain('设计工作区')
     expect(first?.textContent).toContain('待我处理')
     expect(first?.textContent).toContain('2026-11-06')
-    expect(second?.textContent).toContain('未关联')
-    expect(second?.textContent).toContain('进行中')
-    expect(rows(container)[3]?.textContent).toContain('待验收')
+    expect(second?.textContent).toContain('事项 c1')
+    expect(second?.textContent).toContain('待验收')
+    expect(third?.textContent).toContain('未关联')
+    expect(third?.textContent).toContain('进行中')
+    expect(rows(container)[3]?.textContent).toContain('研发工作区')
   })
 
   it('takes every chip count from matterList.counts, the same source as the sidebar badges', async () => {
@@ -179,5 +186,103 @@ describe('全部任务 table over the matterList projection (R4)', () => {
     const adminCall = vi.mocked(fetch).mock.calls.find(([url]) => url === '/.sage/matter-admin')
     expect(adminCall).toBeDefined()
     expect(JSON.parse(String(adminCall?.[1]?.body))).toEqual({ action: 'restore', matterRef: 'matter:r1' })
+  })
+
+  it('buckets trigger facts into 结果未知 / 失败可重试 / 待决定 with the reason text on the row', async () => {
+    const container = await mount({
+      matterList: {
+        state: 'read', code: null,
+        items: [
+          item('u1', 'action', { triggers: [{ kind: 'attempt-unknown', ref: 'att-1', count: null }] }),
+          item('f1', 'action', { triggers: [{ kind: 'attempt-failed', ref: 'att-2', count: 2 }] }),
+          item('d1', 'action', { triggers: [{ kind: 'pending-inputs', ref: 'p1', count: 1 }] }),
+          item('p1', 'in-progress'),
+        ],
+        counts: { action: 3, inProgress: 1, acceptance: 0 },
+      },
+    })
+    const allTasks = page(container, '全部任务')!
+    expect([...allTasks.querySelectorAll('.partition-group-title')].map(el => el.textContent))
+      .toEqual(['结果未知1', '失败可重试1', '待决定1', '进行中1'])
+    expect(allTasks.textContent).toContain('尝试结果未知')
+    expect(allTasks.textContent).toContain('尝试失败×2')
+    expect(allTasks.textContent).toContain('待继续输入×1')
+  })
+
+  it('archives selected rows only after the confirm step, posting one batch operation', async () => {
+    vi.mocked(fetch).mockImplementation(async (url: unknown) => {
+      if (url === '/.sage/matter-admin') return Response.json({ state: 'batch' })
+      return ack()
+    })
+    const container = await mount({ matterList: THREE_WAY })
+    const boxes = [...container.querySelectorAll<HTMLInputElement>('.all-tasks-table tbody input[type="checkbox"]')]
+    expect(boxes).toHaveLength(4)
+    await click(boxes[0]!) // a1 — 待决定
+    await click(boxes[2]!) // p1 — 进行中
+    expect(container.textContent).toContain('已选 2 项')
+
+    await click(container.querySelector<HTMLButtonElement>('button[aria-label="批量归档所选事项"]')!)
+    // The confirm strip is a second step: nothing is posted until 确认批量归档.
+    expect(vi.mocked(fetch).mock.calls.some(([url]) => url === '/.sage/matter-admin')).toBe(false)
+    expect(container.querySelector('[aria-label="批量操作确认"]')?.textContent).toContain('归档 2 个事项')
+    await click(container.querySelector<HTMLButtonElement>('button[aria-label="确认批量归档"]')!)
+
+    const adminCall = vi.mocked(fetch).mock.calls.find(([url]) => url === '/.sage/matter-admin')
+    expect(JSON.parse(String(adminCall?.[1]?.body))).toEqual({
+      action: 'batch', operation: 'archive', targets: ['matter:a1', 'matter:p1'], ground: 'completed',
+    })
+    expect(container.textContent).toContain('批量归档已提交')
+    expect(container.textContent).not.toContain('已选')
+  })
+
+  it('enables 恢复所选 only for archived selections and cancels without posting', async () => {
+    const container = await mount({
+      matterList: {
+        state: 'read', code: null,
+        items: [item('r1', 'in-progress', { lifecycle: 'archived' }), item('p1', 'in-progress')],
+        counts: { action: 0, inProgress: 2, acceptance: 0 },
+      },
+    })
+    const boxOf = (title: string) => container.querySelector<HTMLInputElement>(`input[aria-label="选择任务 ${title}"]`)!
+    // Nothing selected yet: the batch bar is absent entirely.
+    expect(container.querySelector('.all-tasks-batchbar')).toBeNull()
+
+    await click(boxOf('事项 r1')) // the archived row
+    expect(container.textContent).toContain('已选 1 项')
+    const archiveBtn = container.querySelector<HTMLButtonElement>('button[aria-label="批量归档所选事项"]')!
+    const restoreBtn = container.querySelector<HTMLButtonElement>('button[aria-label="批量恢复所选事项"]')!
+    expect(archiveBtn.disabled).toBe(true)
+    expect(archiveBtn.title).toContain('没有可归档')
+    expect(restoreBtn.disabled).toBe(false)
+
+    await click(restoreBtn)
+    await click(container.querySelector<HTMLButtonElement>('button[aria-label="取消批量操作"]')!)
+    expect(vi.mocked(fetch).mock.calls.some(([url]) => url === '/.sage/matter-admin')).toBe(false)
+    expect(container.querySelector('[aria-label="批量操作确认"]')).toBeNull()
+    // Selection survives the cancel — the user can still act on it.
+    expect(container.textContent).toContain('已选 1 项')
+  })
+
+  it('shows the last batch receipt from the matterAdmin read-back, not the POST flag', async () => {
+    const container = await mount({
+      matterList: THREE_WAY,
+      matterAdmin: {
+        state: 'read',
+        entries: [],
+        trail: [],
+        rename: null,
+        batch: {
+          operation: 'archive',
+          rows: [
+            { matterRef: 'matter:a1', outcome: 'ok', code: null },
+            { matterRef: 'matter:p1', outcome: 'refused', code: 'matter-archived' },
+          ],
+          okCount: 1,
+          refusedCount: 1,
+        },
+      },
+    })
+    expect(page(container, '全部任务')?.querySelector('.all-tasks-batch-receipt')?.textContent)
+      .toBe('最近批量归档：受理 1 · 拒绝 1')
   })
 })

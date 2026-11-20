@@ -33,7 +33,7 @@ import { ExpertsPage, buildExpertAssignmentPrompt } from './experts.js'
 import type { ExpertRecord } from '../../expert-registry.generated.js'
 import { AutomationPage, KnowledgePage } from './observed-pages.js'
 import { explainRefusal } from './reason-copy.js'
-import { AllTasksPage } from './all-tasks-page.js'
+import { AllTasksEntry } from './all-tasks-entry.js'
 import { CollaborationPage } from './collaboration-page.js'
 import { MatterPartitionPage } from './matter-partition-page.js'
 import { ExpertNetworkPage, ExpertTeamsPage } from './expert-teams-page.js'
@@ -440,6 +440,12 @@ export function DesktopPage({
       else setNotice(describeControlRefusal(res.code) ?? '事项选择未完成，可重试。')
     })
   }
+  const restoreMatterFromRoster = (matterRef: string): void => {
+    void restoreDesktopMatter(matterRef).then((res) => {
+      if (res.ok) { setNotice('已恢复归档任务。'); refreshNow() }
+      else setNotice(describeControlRefusal(res.code) ?? explainRefusal('恢复任务未受理', res.code ?? 'unknown'))
+    })
+  }
   const suggest = (text: string, forceAppend = false) => {
     if (draft.length > 0) {
       if (!forceAppend) { setNotice('草稿已保留；建议不会覆盖已有内容。'); return }
@@ -705,19 +711,8 @@ export function DesktopPage({
               }}
             />
           : page === '全部任务'
-            ? <AllTasksPage
-              list={state.kind === 'read' ? state.matterList : undefined}
-              navigate={navigate} onRetry={retry}
-              onRestoreMatter={(matterRef: string) => {
-                void restoreDesktopMatter(matterRef).then((res) => {
-                  if (res.ok) { setNotice('已恢复归档任务。'); refreshNow() }
-                  else setNotice(describeControlRefusal(res.code) ?? explainRefusal('恢复任务未受理', res.code ?? 'unknown'))
-                })
-              }}
-              {...(state.kind === 'read' && state.matterList?.state === 'read'
-                && state.activeContext?.contextGeneration != null
-                ? { onOpenMatter: (matterRef: string) => openMatterFromRoster(matterRef) }
-                : {})} />
+            ? <AllTasksEntry state={state} navigate={navigate} onRetry={retry} onChanged={refreshNow}
+              openMatter={openMatterFromRoster} onRestoreMatter={restoreMatterFromRoster} />
           : page === '通知中心'
             ? <NotificationCenterPage list={state.kind === 'read' ? state.matterList : undefined} navigate={navigate} onRefresh={refreshNow}
               {...(state.kind === 'read' && state.matterList?.state === 'read' && state.activeContext?.contextGeneration !== undefined

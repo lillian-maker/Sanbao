@@ -131,6 +131,28 @@ describe('the custody provider creates the first stream exactly once', () => {
     })
   })
 
+  it('declares the wizard clarification into the creation scope and refuses malformed values (W3)', async () => {
+    const paths = await temporaryPaths('clarification')
+    const custody = createMatterCustody({ sagePaths: paths, clock: () => '2026-10-10T00:00:00Z' })
+    cleanups.push(() => custody.close())
+
+    const result = custody.createMatter({
+      intent: creationIntent({ payload: { clarification: '上季度复盘底稿与渠道数据' } }),
+      correlation: 'corr-clarify',
+    })
+    expect(result).toEqual({ receiptRef: 'matter:corr-clarify' })
+    const loaded = readStore(paths).load('matter:corr-clarify')
+    if (loaded.kind !== 'loaded') throw new Error('expected the created stream')
+    expect(projectBusinessMatter(loaded.matter).revisions[0]!.scope)
+      .toBe('交付物：可运行的首屏\n补充说明：上季度复盘底稿与渠道数据')
+
+    // A malformed clarification is a caller bug: provable non-attempt, denied, nothing written.
+    const oversized = creationIntent({ payload: { clarification: 'x'.repeat(16_385) } })
+    expect(custody.createMatter({ intent: oversized, correlation: 'corr-clarify-bad' }))
+      .toEqual({ denied: 'custody-unavailable' })
+    expect(readStore(paths).load('matter:corr-clarify-bad').kind).toBe('not-found')
+  })
+
   it('replays the same attempt without duplicating when the bytes match', async () => {
     const paths = await temporaryPaths('replay')
     const custody = createMatterCustody({ sagePaths: paths, clock: () => '2026-10-10T00:00:00Z' })

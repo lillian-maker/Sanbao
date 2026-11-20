@@ -1,9 +1,11 @@
 /** P1-T2: the first-matter creation flow.
  *
  * The draft chain already exists in main (`/.sage/draft/create → update → prepare-confirm →
- * convert`); the default desktop never consumed it. This panel is the only place that walks the
- * chain, in order, with the user's own three required fields. Every refusal is named and carries
- * the next step; nothing is optimistically shown as created.
+ * convert`); the default desktop never consumed it. W3 (ADR-0508) walks the same chain behind a
+ * four-step wizard — 目标 → 证据 → 判据 → 责任角色 — so each answer gets its own screen instead of
+ * one dense form. The steps are local UI state only: the wire sequence is unchanged (one create,
+ * one update carrying every field plus the optional clarification, one prepare, one convert), and
+ * every refusal is still named with its next step. Nothing is optimistically shown as created.
  */
 import { useRef, useState, type ReactNode } from 'react'
 import type { ActionConfirmationCard } from '../../../appservice/action-confirmations.js'
@@ -22,9 +24,11 @@ interface Fields {
   readonly goal: string
   readonly deliverable: string
   readonly responsibility: string
+  /** W3: the 证据 step — stored on the draft as `clarification` and declared into scope on convert. */
+  readonly clarification: string
 }
 
-const EMPTY_FIELDS: Fields = { goal: '', deliverable: '', responsibility: '' }
+const EMPTY_FIELDS: Fields = { goal: '', deliverable: '', responsibility: '', clarification: '' }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
@@ -92,6 +96,25 @@ type Step =
   | { readonly kind: 'unknown', readonly draftId: string, readonly correlation: string }
   | { readonly kind: 'done', readonly matterRef: string }
 
+/** W3: the wizard's four screens inside the `form` phase. Evidence is optional, so it never
+ *  blocks advancement; the three required answers gate their own 下一步. */
+type FormStep = 0 | 1 | 2 | 3
+
+const FORM_STEPS: readonly { readonly title: string, readonly hint: string }[] = [
+  { title: '目标', hint: '这件事要达成什么；会作为创建草稿的原始输入。' },
+  { title: '证据', hint: '已有材料、背景或补充说明；可留空，随事项创建带入声明范围。' },
+  { title: '判据', hint: '交付什么、怎样算完成。' },
+  { title: '责任角色', hint: '谁负责推进这件事。' },
+]
+
+/** Land on the first unanswered required step so a prefilled draft never re-asks finished work. */
+function initialFormStep(fields: Fields): FormStep {
+  if (fields.goal.trim() === '') return 0
+  if (fields.deliverable.trim() === '') return 2
+  if (fields.responsibility.trim() === '') return 3
+  return 3
+}
+
 export interface NewMatterInitialDraft {
   readonly draftId: string
   readonly goal: string
@@ -106,11 +129,16 @@ export interface NewMatterPanelProps {
 }
 
 export function NewMatterPanel({ initialDraft, onCreated, onCancel }: NewMatterPanelProps): ReactNode {
-  const [fields, setFields] = useState<Fields>(() => initialDraft === undefined ? EMPTY_FIELDS : {
-    goal: initialDraft.goal,
-    deliverable: initialDraft.deliverable ?? '',
-    responsibility: initialDraft.responsibility ?? '',
+  const [fields, setFields] = useState<Fields>(() => {
+    const base = initialDraft === undefined ? EMPTY_FIELDS : {
+      goal: initialDraft.goal,
+      deliverable: initialDraft.deliverable ?? '',
+      responsibility: initialDraft.responsibility ?? '',
+      clarification: '',
+    }
+    return base
   })
+  const [formStep, setFormStep] = useState<FormStep>(() => initialFormStep(fields))
   const [step, setStep] = useState<Step>({ kind: 'form' })
   const [busy, setBusy] = useState(false)
   const mintedDraftIdRef = useRef<string | null>(initialDraft?.draftId ?? null)
@@ -121,11 +149,20 @@ export function NewMatterPanel({ initialDraft, onCreated, onCancel }: NewMatterP
   }
   const incomplete = fields.goal.trim() === '' || fields.deliverable.trim() === '' || fields.responsibility.trim() === ''
   // Q3-28: each disabled primary action names its own blocker in `title` and on one inline line.
-  const submitBlocked = busy
+  const missingRequired = [
+    ...(fields.goal.trim() === '' ? ['目标'] : []),
+    ...(fields.deliverable.trim() === '' ? ['交付物'] : []),
+    ...(fields.responsibility.trim() === '' ? ['责任角色'] : []),
+  ]
+  const stepBlocked = busy
     ? '正在提交，请等待本次结果。'
-    : incomplete
-      ? '填写目标、交付物、责任人三个必填项后可生成确认卡。'
-      : null
+    : formStep === 0 && fields.goal.trim() === ''
+      ? '填写目标后可继续。'
+      : formStep === 2 && fields.deliverable.trim() === ''
+        ? '填写交付物后可继续。'
+        : formStep === 3 && missingRequired.length > 0
+          ? `填写${missingRequired.join('、')}后可生成确认卡。`
+          : null
   const confirmBlocked = busy ? '正在提交，请等待本次结果。' : null
 
   const fail = (code: string, stage?: string | null): void => {
@@ -161,6 +198,8 @@ export function NewMatterPanel({ initialDraft, onCreated, onCancel }: NewMatterP
           deliverable: fields.deliverable,
           responsibility: fields.responsibility,
         },
+        // W3: the 证据 step's text is the draft's clarification; empty adds no key.
+        ...(fields.clarification.trim() === '' ? {} : { clarification: fields.clarification }),
       })
       if (draftIdOf(updated) !== draftId) {
         const failure = failureOf(updated, 'draft-update-unavailable')
@@ -229,21 +268,37 @@ export function NewMatterPanel({ initialDraft, onCreated, onCancel }: NewMatterP
   return <section className="new-matter" aria-label="新建事项">
     <h2>新建事项</h2>
     {step.kind === 'form' ? <>
-      <label className="new-matter-field">目标（必填）
+      <ol className="new-matter-steps" aria-label="创建步骤">
+        {FORM_STEPS.map((entry, index) => (
+          <li key={entry.title} aria-current={index === formStep ? 'step' : undefined} data-done={index < formStep || undefined}>
+            {entry.title}
+          </li>
+        ))}
+      </ol>
+      <p className="new-matter-step-hint">{FORM_STEPS[formStep]?.hint}</p>
+      {formStep === 0 ? <label className="new-matter-field">目标（必填）
         <textarea rows={3} value={fields.goal} onChange={(event) => patch('goal', event.target.value)} />
-      </label>
-      <label className="new-matter-field">交付物（必填）
+      </label> : null}
+      {formStep === 1 ? <label className="new-matter-field">已有材料与背景（可选）
+        <textarea rows={4} value={fields.clarification} onChange={(event) => patch('clarification', event.target.value)} />
+      </label> : null}
+      {formStep === 2 ? <label className="new-matter-field">交付物与成功判据（必填）
         <textarea rows={2} value={fields.deliverable} onChange={(event) => patch('deliverable', event.target.value)} />
-      </label>
-      <label className="new-matter-field">责任人（必填）
+      </label> : null}
+      {formStep === 3 ? <label className="new-matter-field">责任角色（必填）
         <input type="text" value={fields.responsibility} onChange={(event) => patch('responsibility', event.target.value)} />
-      </label>
+      </label> : null}
       <div className="new-matter-actions">
-        <button type="button" className="primary-button" aria-label="生成确认卡" disabled={submitBlocked !== null}
-          title={submitBlocked ?? undefined} onClick={() => { void submit() }}>生成确认卡</button>
+        {formStep > 0 ? <button type="button" className="text-button" aria-label="上一步事项步骤" disabled={busy}
+          onClick={() => { setFormStep((formStep - 1) as FormStep) }}>上一步</button> : null}
+        {formStep < 3
+          ? <button type="button" className="primary-button" aria-label="下一步事项步骤" disabled={stepBlocked !== null}
+              title={stepBlocked ?? undefined} onClick={() => { setFormStep((formStep + 1) as FormStep) }}>下一步</button>
+          : <button type="button" className="primary-button" aria-label="生成确认卡" disabled={stepBlocked !== null}
+              title={stepBlocked ?? undefined} onClick={() => { void submit() }}>生成确认卡</button>}
         <button type="button" className="text-button" aria-label="取消新建事项" disabled={busy} onClick={onCancel}>取消</button>
       </div>
-      {submitBlocked !== null ? <p className="new-matter-note" role="note">{submitBlocked}</p> : null}
+      {stepBlocked !== null ? <p className="new-matter-note" role="note">{stepBlocked}</p> : null}
     </> : null}
     {step.kind === 'confirm' ? <>
       <div className="new-matter-card" aria-label="创建确认卡">

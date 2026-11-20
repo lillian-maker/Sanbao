@@ -61,6 +61,9 @@ const CREATION_PERMISSION_BOUNDARY = '创建时未声明额外权限边界'
 const CREATION_DATA_DESTINATION = '本机 Sage 数据根'
 const MAX_FIELD_CHARS = 4096
 const MAX_FRAGMENTS = 64
+/** W3: same bound the draft update route enforces (`draft-custody-dispatch` MAX_CLARIFICATION);
+ *  the custodian re-bounds independently because the payload is an open record. */
+const MAX_CLARIFICATION_CHARS = 16_384
 
 interface CreationInput {
   readonly draftId: string
@@ -70,6 +73,8 @@ interface CreationInput {
   readonly fragments: readonly string[]
   /** R7: the message this matter was forked from, carried in the draft's conversion payload. */
   readonly forkSource: { readonly sessionId: string; readonly turn: number } | undefined
+  /** W3 (ADR-0508): the wizard's 证据 step, declared into the creation scope like fragments. */
+  readonly clarification: string | undefined
 }
 
 function boundedText(value: unknown, max = MAX_FIELD_CHARS): string | undefined {
@@ -121,7 +126,14 @@ function readCreationInput(intent: SageDispatchIntent, correlation: string): Cre
     if (!Number.isSafeInteger(fork.turn) || (fork.turn as number) < 0) return undefined
     forkSource = { sessionId: fork.sessionId, turn: fork.turn as number }
   }
-  return { draftId, goal, deliverable, responsibleParty, fragments, forkSource }
+  // W3: the wizard's 证据 step rides the payload as one bounded scalar; a malformed value is a
+  // caller bug, so it refuses here like forkSource instead of silently dropping user evidence.
+  let clarification: CreationInput['clarification']
+  if (payload.clarification !== undefined) {
+    if (typeof payload.clarification !== 'string' || payload.clarification.length > MAX_CLARIFICATION_CHARS) return undefined
+    clarification = payload.clarification.trim() === '' ? undefined : payload.clarification
+  }
+  return { draftId, goal, deliverable, responsibleParty, fragments, forkSource, clarification }
 }
 
 /** What the created revision declares: the deliverable (and project, and the user's selected
@@ -130,6 +142,7 @@ function readCreationInput(intent: SageDispatchIntent, correlation: string): Cre
  *  revision says otherwise. */
 function creationScope(input: CreationInput): string {
   const parts = [`交付物：${input.deliverable}`]
+  if (input.clarification !== undefined) parts.push(`补充说明：${input.clarification}`)
   if (input.fragments.length > 0) parts.push(`附带上文：\n${input.fragments.join('\n')}`)
   // R7: the created matter names the message it was forked from; an ordinary draft adds nothing.
   if (input.forkSource !== undefined) parts.push(`来源：会话 ${input.forkSource.sessionId} 第 ${String(input.forkSource.turn)} 轮分叉`)

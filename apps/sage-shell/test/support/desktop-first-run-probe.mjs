@@ -395,9 +395,30 @@ async function createMatter() {
   try {
     await clickSelectorSafe('button[aria-label="新建事项"]')
     await waitFor(() => evaluate(`document.querySelector('section.new-matter') !== null`).catch(() => false), 5000)
+    // W3 (ADR-0508): the creation panel is a four-step wizard — 目标 → 证据 → 判据 → 责任角色.
+    const waitStep = (title) => waitFor(() => evaluate(
+      `document.querySelector('.new-matter-steps li[aria-current="step"]')?.textContent === ${JSON.stringify(title)}`,
+    ).catch(() => false), 5000)
+    const clickNextStep = async () => {
+      await waitFor(() => evaluate(`(() => {
+        const b = document.querySelector('button[aria-label="下一步事项步骤"]');
+        return b !== null && b.disabled !== true;
+      })()`).catch(() => false), 5000)
+      await clickSelectorSafe('button[aria-label="下一步事项步骤"]')
+    }
     await clickLabelField('目标', 'P1-T19 首次运行闭环事项')
+    await clickNextStep()
+    await waitStep('证据')
+    await clickNextStep() // 证据 is optional — walk straight through
+    await waitStep('判据')
     await clickLabelField('交付物', '一页闭环读数')
-    await clickLabelField('责任人', '探针操作员')
+    await clickNextStep()
+    await waitStep('责任角色')
+    await clickLabelField('责任角色', '探针操作员')
+    await waitFor(() => evaluate(`(() => {
+      const b = document.querySelector('button[aria-label="生成确认卡"]');
+      return b !== null && b.disabled !== true;
+    })()`).catch(() => false), 5000)
     await clickSelectorSafe('button[aria-label="生成确认卡"]')
   } catch (error) {
     evidence.steps.draft.snapshots.afterOpen = await snapshot()

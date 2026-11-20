@@ -349,9 +349,26 @@ async function run() {
       try {
         await clickSelector('button[aria-label="新建事项"]')
         await delay(120)
+        // W3 (ADR-0508): the creation panel is a four-step wizard — 目标 → 证据 → 判据 → 责任角色.
+        const clickNextStep = async () => {
+          const end = Date.now() + 5000
+          while (Date.now() < end) {
+            const ready = await evaluate(`(() => {
+              const b = document.querySelector('button[aria-label="下一步事项步骤"]');
+              return b !== null && b.disabled !== true;
+            })()`).catch(() => false)
+            if (ready) break
+            await delay(100)
+          }
+          await clickSelector('button[aria-label="下一步事项步骤"]')
+          await delay(200)
+        }
         await clickLabelField('目标', 'P1-T17 真机探针事项')
+        await clickNextStep()
+        await clickNextStep() // 证据 is optional — walk straight through
         await clickLabelField('交付物', '一页结论')
-        await clickLabelField('责任', '探针操作员')
+        await clickNextStep()
+        await clickLabelField('责任角色', '探针操作员')
         await clickSelector('button[aria-label="生成确认卡"]')
         const cardEnd = Date.now() + 8000
         let cardSeen = false

@@ -403,6 +403,9 @@ export function createDraftStore(deps: DraftStoreDeps): DraftStore {
             goal: draft.fields.goal,
             deliverable: draft.fields.deliverable,
             responsibleParty: draft.fields.responsibility,
+            // W3 (ADR-0508): the wizard's 证据 step rides the same clarification the draft view
+            // already exposes; empty text adds no key, so older intents keep their digest shape.
+            ...(draft.clarification.trim() === '' ? {} : { clarification: draft.clarification }),
             // US-004: only the user's selected fragments travel; the rest of the history stays here.
             ...(attached.length === 0 ? {} : { attachedFragments: JSON.stringify(attached) }),
             // R7: the fork source travels with the conversion intent so the created matter names

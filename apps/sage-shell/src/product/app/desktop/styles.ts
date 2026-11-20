@@ -166,6 +166,11 @@ body:has(#sage-trial-banner) .sage-desktop.product-window { padding-top: 34px; }
 .sage-desktop .new-matter-card { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; border: 1px solid var(--sage-border-tertiary); border-radius: 10px; font-size: 13px; color: var(--sage-muted); min-width: 0; }
 .sage-desktop .new-matter-card p { margin: 0; overflow-wrap: anywhere; }
 .sage-desktop .new-matter-note { margin: 0; font-size: 12px; color: var(--sage-muted); overflow-wrap: anywhere; }
+.sage-desktop .new-matter-steps { display: flex; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.sage-desktop .new-matter-steps li { padding: 4px 10px; border-radius: 999px; font-size: 12px; color: var(--sage-faint); }
+.sage-desktop .new-matter-steps li[data-done] { color: var(--sage-muted); }
+.sage-desktop .new-matter-steps li[aria-current="step"] { background: var(--sage-raised); color: var(--sage-ink); font-weight: 600; }
+.sage-desktop .new-matter-step-hint { margin: 0; font-size: 12px; color: var(--sage-faint); }
 .sage-desktop .welcome-content.search-page { width: min(1360px, calc(100% - 56px)); margin: 0 auto 27px; padding: 28px 0; display: flex; flex-direction: column; gap: 16px; }
 .sage-desktop .search-page > .text-button { align-self: flex-start; border: 1px solid var(--sage-border-tertiary); padding: 6px 14px; border-radius: 999px; }
 .sage-desktop .search-page { padding: var(--sage-density-main-padding); min-width: 0; }

@@ -1316,8 +1316,12 @@ describe('first-matter execution-environment handoff (P1-T3)', () => {
       Object.getOwnPropertyDescriptor(proto, 'value')!.set!.call(input, text)
       act(() => { input!.dispatchEvent(new Event('input', { bubbles: true })) })
     }
+    // W3: the creation panel is a four-step wizard — walk it like a user would.
     set('目标', '把季度复盘整理成结论')
+    await act(async () => { button(container, '下一步事项步骤').click() })
+    await act(async () => { button(container, '下一步事项步骤').click() })
     set('交付物', '一页结论卡')
+    await act(async () => { button(container, '下一步事项步骤').click() })
     set('责任', '张三')
     await act(async () => { button(container, '生成确认卡').click() })
     await settle()

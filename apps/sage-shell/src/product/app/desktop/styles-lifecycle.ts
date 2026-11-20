@@ -220,6 +220,13 @@ body:has(#sage-trial-banner) .sage-desktop.product-window { padding-top: 0; }
 .sage-desktop .all-tasks-cell-task { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .sage-desktop .all-tasks-cell-task strong { font-weight: 600; overflow-wrap: anywhere; }
 .sage-desktop .all-tasks-cell-note, .sage-desktop .all-tasks-workspace-unlinked { color: var(--sage-faint); font-size: 12px; }
+.sage-desktop .all-tasks-cell-check { width: 28px; }
+.sage-desktop .all-tasks-cell-check input { accent-color: var(--sage-accent); }
+.sage-desktop .all-tasks-batchbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 8px 12px; border: 1px solid var(--sage-border); border-radius: 10px; background: var(--sage-raised); font-size: 13px; color: var(--sage-muted); }
+.sage-desktop .all-tasks-batch-count { font-weight: 600; color: var(--sage-ink); }
+.sage-desktop .all-tasks-batch-confirm { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; border: 1px solid var(--sage-border); border-radius: 10px; background: var(--sage-surface); font-size: 13px; color: var(--sage-muted); }
+.sage-desktop .all-tasks-batch-confirm p { margin: 0; }
+.sage-desktop .all-tasks-batch-receipt { margin: 8px 0 0; font-size: 12px; color: var(--sage-faint); }
 .sage-desktop .all-tasks-footer { display: flex; align-items: center; gap: 8px; }
 
 /* R5 / frame 08: each candidate row carries two verdict actions; the return form spans the row. */

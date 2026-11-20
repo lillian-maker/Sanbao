@@ -19892,6 +19892,56 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0508",
+      "title": "ADR-0508 · 事项闭环 W3",
+      "status": "accepted（2026-11-20，用户批准按 W0→W1→W2→W6→W3 顺序执行优化计划）",
+      "date": "2026-11-20",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "new-matter.tsx 表单相改四步向导（目标→证据→判据→责任角色），步为组件内局部状态；线上仍是 create→update→prepare-confirm→convert 一条链，update 仅在 clarification 非空时多带一键；每步主按钮禁用必带原因，证据步可选不阻断，预填草稿落在第一个未答必填步。",
+          "constraints": [
+            "不得新增路由或端点；不得让证据步阻断推进；不得在返回修改时丢已填值"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "draft.clarification 经 prepareConversion payload → matter-custody CreationInput.clarification（≤16384，独立再界）→ creationScope 追加「补充说明：…」；空值不加键，旧 intent 的 payload 与 scope 逐字节不变；畸形值按可证明未尝试拒绝。",
+          "constraints": [
+            "不得静默丢弃用户证据；不得让旧创建 intent 的摘要变化"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "all-tasks-page.tsx 按注意力桶分组（结果未知→失败可重试→待决定→待验收→进行中→已归档），groupOf 由 triggers+partition+lifecycle 推导，是 matterList 投影的视图层细化；chips/counts 仍读 matterList.counts，行内显示 matterTriggerText 与候选成果数。",
+          "constraints": [
+            "不得发明第二计数源；不得让分组顺序与 attention 语义相反"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "全部任务页支持 matterRef 行勾选（≤32）→ 批量栏 → 确认条（归档选依据）→ /.sage/matter-admin batch；回执以 admin.batch 读回与 refreshNow 名册为准，POST state:'batch' 仅代表受理；选择对名册存在性剪枝，切换筛选清空选择。",
+          "constraints": [
+            "不得乐观假成功；不得对不可见行执行批量动作；不得绕过确认条直接提交"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "AllTasksPage 接线抽至 all-tasks-entry.tsx（read-gating + onOpenMatter 三重门 + restore 回调），page.tsx 回落 793 行保 <800 census 余量。",
+          "constraints": [
+            "不得让 page.tsx 回到 800 行以上；接线逻辑只能有一个家"
+          ]
+        },
+        {
+          "id": "D6",
+          "text": "事项详情=会话面同一 ViewState 的不变式核实成立：SessionView 内含 DeliveryAcceptanceCard，未新建第二详情面；验收主链路 UI 承载面不变。",
+          "constraints": [
+            "不得为「详情页」新增第二套渲染面"
+          ]
+        }
+      ]
     }
   ]
 }
