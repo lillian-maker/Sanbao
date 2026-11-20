@@ -15,6 +15,7 @@ import { mutateDesktopWorkspace } from './workspace-mutations.js'
 import { workspaceGlyph, workspaceTone } from './workspace-appearance.js'
 import { WorkspaceRulesSection } from './workspace-rules-section.js'
 import { describeRosterUnavailable, explainRefusal } from './reason-copy.js'
+import { PRODUCT_CLAIMS } from './product-claims.js'
 import { matterTriggerText } from './matter-trigger-copy.js'
 import { StatePanel } from './state-panel.js'
 
@@ -612,7 +613,7 @@ export function WorkspacePage({ state, retry, refreshNow, navigate, initialPrefi
         </ul>
     } else {
       body = <StatePanel tone="unavailable" icon="refresh" reason={list?.reason ?? 'unknown'} title="工作区列表暂时读不出来"
-        detail="这不代表没有工作区，只是这次没读到。重试一次；如果一直这样，可以在「设置 › 帮助与诊断」导出诊断包。"
+        detail={`这不代表没有工作区，只是这次没读到。重试一次；如果一直这样，可以在「${PRODUCT_CLAIMS.diagnosticsEntry}」${PRODUCT_CLAIMS.diagnosticsAction}。`}
         primary={{ label: '重试', ariaLabel: '重新读取工作区列表', onClick: retry }} />
     }
   } else {

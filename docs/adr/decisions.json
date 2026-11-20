@@ -19849,6 +19849,49 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0507",
+      "title": "ADR-0507 · 首启、登录与安装启动面 W6",
+      "status": "accepted（2026-11-20，用户批准按 W0→W1→W2→W6 顺序执行优化计划）",
+      "date": "2026-11-20",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "首启三步=欢迎(含主题)→接通模型(InstanceCredentialCard)→业务与第一个任务；稍后再说不写 credentialPromptDismissed，使用其他模型服务完成引导并深链设置›模型。",
+          "constraints": [
+            "不得新建第二套凭证 UI；不得让跳过写入 credentialPromptDismissed"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "apps/sage-shell/config/first-run-copy.json 为首启/DMG 文案唯一规范源；应用侧 product-claims.ts 逐键相等由 spec 钉住，DMG txt 由 render-dmg-guide.mjs 渲染且 committed==render。",
+          "constraints": [
+            "ADR-0009 一份事实一个家；不得手改 committed txt"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "诊断入口/动作 claim 统一为「设置 › 帮助与诊断」/「导出诊断包」，恢复文案两处改为模板拼接。",
+          "constraints": [
+            "同一事实只允许一种写法"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "登录页仅 signed-out 按需渲染；凭证/引导不可用时具名降级，跳过路径始终可用。",
+          "constraints": [
+            "不得把可跳过步骤变成阻断；不得伪造已配置状态"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "onboarding settings family 字段与 Page 联合/导航序零破坏；旧 step 持久化值在新步内水合，markets/channels/categories 不丢。",
+          "constraints": [
+            "不得改 contracts 的 ONBOARDING_KEYS；不得动 Page 联合"
+          ]
+        }
+      ]
     }
   ]
 }

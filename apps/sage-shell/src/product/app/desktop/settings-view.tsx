@@ -17,6 +17,7 @@ import {
   type DevicePreferencesControllerSnapshot, DEVICE_PREFERENCE_OPTION_LABELS } from './device-preferences.js'
 import type { SettingsController } from './settings-controller.js'
 import type { InstanceCredentialController } from './instance-credential.js'
+import { PRODUCT_CLAIMS } from './product-claims.js'
 import type { ModelRoutesController } from './model-routes.js'
 import {
   SETTINGS_MISSING_PAGES,
@@ -611,14 +612,14 @@ function AboutPane({ diagnostics }: {
   const buildLabel = build === null
     ? (diagnostics === undefined ? '未读到' : '开发构建')
     : build.distribution === 'internal'
-      ? (build.trialBuild ? '内测试用版' : '内测版')
+      ? (build.trialBuild ? '内测试用版' : PRODUCT_CLAIMS.internalChannel)
       : build.distribution
   const signingLabel = build === null
     ? null
     : build.notarized
       ? '已公证'
       : build.signingMode === 'local-self-signed'
-        ? '本机自签名，未公证'
+        ? PRODUCT_CLAIMS.signingDisclosure
         : build.signingMode
   return <section className="settings-pane" aria-label="关于 Sage">
     <h1>关于 Sage</h1>
@@ -632,7 +633,7 @@ function AboutPane({ diagnostics }: {
       <li className="matter-row partition-row"><div className="partition-row-main"><strong>数据位置</strong><small>{diagnostics?.dataRoot || '未读到'}</small></div></li>
     </ul>
     {build !== null && !build.notarized ? (
-      <p className="page-note">这是内测构建：macOS 首次打开可能提示「无法验证开发者」。按 DMG 窗口里的说明操作即可。</p>
+      <p className="page-note">{`这是内测构建：${PRODUCT_CLAIMS.gatekeeperWarning}按 DMG 窗口里的说明操作即可。`}</p>
     ) : null}
   </section>
 }

@@ -4,6 +4,8 @@
  *  text (「…（原因码 x）；不据此断言无事项」). The rule now: the visible sentence says what happened
  *  and what to do; the code rides `data-reason` for diagnostics and specs. Every surface that
  *  migrates adds its family here instead of writing its own sentence. */
+import { PRODUCT_CLAIMS } from './product-claims.js'
+
 export interface ReasonCopy {
   readonly title: string
   readonly detail: string
@@ -14,7 +16,7 @@ const SIGN_IN: ReasonCopy = { title: '需要先登录', detail: '登录后才能
 /** The matter roster behind 收件 / 进行中 / 成果 / 全部任务. A failed read is never an empty list. */
 export function describeRosterUnavailable(code: string | null | undefined): ReasonCopy {
   if (code !== null && code !== undefined && code.startsWith('identity')) return SIGN_IN
-  return { title: '任务列表暂时读不出来', detail: '这不代表没有任务，只是这次没读到。重试一次；如果一直这样，可以在「设置 › 帮助与诊断」导出诊断包。' }
+  return { title: '任务列表暂时读不出来', detail: `这不代表没有任务，只是这次没读到。重试一次；如果一直这样，可以在「${PRODUCT_CLAIMS.diagnosticsEntry}」${PRODUCT_CLAIMS.diagnosticsAction}。` }
 }
 
 /** The advisory kickoff plan on the confirmation card. It never blocks 开始执行. */

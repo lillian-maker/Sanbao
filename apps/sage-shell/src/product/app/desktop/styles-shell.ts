@@ -178,6 +178,8 @@ export const SAGE_DESKTOP_SHELL_CSS: string = [
 .sage-desktop .onboarding-theme strong { padding: 0 2px; font-size: 14px; line-height: 22px; color: var(--sage-ink); }
 .sage-desktop .onboarding-theme small { padding: 0 2px; font-size: 12px; line-height: 20px; color: var(--sage-muted); }
 .sage-desktop .onboarding-status { margin-top: 16px; font-size: 13px; line-height: 22px; color: var(--sage-warning); }
+.sage-desktop .onboarding-alt { margin: 12px 0 0; font-size: 13px; }
+.sage-desktop .onboarding-alt .text-button { padding: 0; }
 @media (max-width: 760px) {
   .sage-desktop.first-run { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
   .sage-desktop .first-run-brand { gap: 12px; padding: 56px 24px 20px; border-right: 0; border-bottom: 1px solid var(--sage-divider-hairline); }

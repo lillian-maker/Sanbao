@@ -128,6 +128,7 @@
 
 范围：`first-run-frame.tsx`、`onboarding-page.tsx`、`login-page.tsx`、`desktop-home-content` 首启分支、`packaging-sage/dmg-window`。
 
+- 状态：**完成（2026-11-20，ADR-0507）**：三步重排为 欢迎(含主题)→接通模型(复用 InstanceCredentialCard)→业务与第一个任务；`first-run-copy.json` 文案同源 + `render-dmg-guide.mjs` 渲染 committed txt；登录拒达具名降级不报错误墙。证据：login-onboarding 13 + first-run-copy 2 + desktop-page 91 用例、dmg-window-layout-test PASS；真实 DMG 首启录屏与窗口截图待新机构建验收。
 - 首启三步：欢迎→连接模型/凭证→第一个事项引导（可跳过但留入口）。
 - 登录页只在需要时出现；离线/凭证缺失给可操作指引而非报错墙。
 - DMG 窗口文案与应用内首启文案同源（同一 copy 常量源），版本号、内测声明准确。

@@ -1,12 +1,17 @@
 /** S002 首次引导: the three-step first-run guide, inside the shared first-run frame.
  *
- *  Step 2's market / channel / category pick lists are the closed option sets from
- *  `ONBOARDING_*` in contracts. Step 3 writes the real theme preference
+ *  W6 (ADR-0507) reordered the steps to the plan's 首启三步: 欢迎（含主题快选）→ 接通模型/凭证
+ *  → 你的业务与第一个任务. Step 2 embeds the same InstanceCredentialCard the settings models
+ *  pane uses — one credential surface, not a second implementation. Skipping the credential
+ *  step does NOT write `credentialPromptDismissed`: that flag belongs to the home guide card,
+ *  which stays the persistent entry (「可跳过但留入口」).
+ *
+ *  Step 3's market / channel / category pick lists are the closed option sets from
+ *  `ONBOARDING_*` in contracts; the theme pick writes the real theme preference
  *  (light/dark/system → `/.sage/preferences`).
  *
- *  Copy states only what is true today: the picks are saved on this device and nothing consumes
- *  them yet (plan 2026-11-15 B3 wires them into suggestions and the profile pane), so the guide
- *  no longer claims they already drive recommendations or can be edited in settings.
+ *  Copy states only what is true today: the picks are saved on this device and feed the home
+ *  greeting/suggestions through `onboardingProfile`; nothing else consumes them yet.
  *
  *  Persistence: every transition saves the `onboarding` settings family through the same
  *  save-then-reread discipline as the other panes. A refused save keeps the wizard honest —
@@ -22,7 +27,9 @@ import {
 import { SAGE_THEME_TOKENS } from '../../theme-tokens.js'
 import type { DevicePreferencesController } from './device-preferences.js'
 import { FirstRunFrame } from './first-run-frame.js'
+import type { InstanceCredentialController } from './instance-credential.js'
 import type { SettingsController } from './settings-controller.js'
+import { InstanceCredentialCard } from './settings-models-controls.js'
 
 const TOTAL_STEPS = 3
 
@@ -74,10 +81,14 @@ const ONBOARDING_PRESETS: readonly {
   { label: 'TikTok Shop · 东南亚 · 3C', markets: ['东南亚'], channels: ['TikTok Shop'], categories: ['3C 配件'] },
 ]
 
-export function OnboardingPage({ controller, preferences, onFinished }: {
+export function OnboardingPage({ controller, preferences, credential, onFinished, onConfigureModels }: {
   readonly controller: SettingsController
   readonly preferences: DevicePreferencesController
+  readonly credential: InstanceCredentialController
   readonly onFinished: () => void
+  /** 「使用其他模型服务」: completes the guide, then lands on 设置 › 模型. Absent keeps the
+   *  plain finish path (specs and any host that cannot deep-link). */
+  readonly onConfigureModels?: () => void
 }): ReactNode {
   const [hydrated, setHydrated] = useState<OnboardingSettingsValues | null>(null)
   const [step, setStep] = useState(1)
@@ -144,6 +155,14 @@ export function OnboardingPage({ controller, preferences, onFinished }: {
     onFinished()
   }
 
+  /** 「使用其他模型服务」 exits the whole guide into 设置 › 模型 — the user asked for model
+   *  configuration, so the guide completes and the deep link lands them there in one move. */
+  const exitToModels = async () => {
+    await saveOnboarding({ completed: true, step: TOTAL_STEPS, ...selections })
+    onFinished()
+    onConfigureModels?.()
+  }
+
   const pickTheme = (value: ThemeChoice) => {
     setTheme(value)
     void preferences.save({ theme: value })
@@ -163,14 +182,42 @@ export function OnboardingPage({ controller, preferences, onFinished }: {
       <p className="onboarding-progress">第 {step} 步，共 {TOTAL_STEPS} 步</p>
       {step === 1 ? <section className="onboarding-step">
         <h1 className="onboarding-title">欢迎使用 Sage</h1>
-        <p className="onboarding-lede">接下来两步：说说你的业务范围，再选一个界面主题。都可以跳过，之后再改。</p>
+        <p className="onboarding-lede">三步就好：先选个界面主题，接通模型，再说说你的业务。每一步都可以跳过，之后在设置里随时改。</p>
+        <div className="onboarding-themes" role="radiogroup" aria-label="主题风格">
+          {THEME_OPTIONS.map((option) => <button key={option.value} type="button" role="radio"
+            aria-checked={theme === option.value}
+            className={theme === option.value ? 'onboarding-theme is-selected' : 'onboarding-theme'}
+            onClick={() => pickTheme(option.value)}>
+            <ThemeSwatch choice={option.value} />
+            <strong>{option.label}</strong>
+            <small>{option.hint}</small>
+          </button>)}
+        </div>
         <div className="onboarding-actions">
-          <button type="button" className="sg-button" onClick={() => { void goNext() }} disabled={saving}>开始</button>
+          <div className="onboarding-actions-right">
+            <button type="button" className="sg-button" aria-label="下一步：接通模型" onClick={() => { void goNext() }} disabled={saving}>下一步</button>
+          </div>
         </div>
       </section> : null}
       {step === 2 ? <section className="onboarding-step">
-        <h1 className="onboarding-title">你的业务主要在哪里？</h1>
-        <p className="onboarding-lede">可多选。选择会保存在这台电脑上；后续版本会据此推荐专家和任务示例。</p>
+        <h1 className="onboarding-title">接通模型</h1>
+        <p className="onboarding-lede">模型还没接通时，Sage 无法真正开始工作。填入 API Key 即可；也可以接入其他模型服务。</p>
+        <InstanceCredentialCard controller={credential} />
+        <div className="onboarding-actions">
+          <button type="button" className="sg-button sg-button-secondary onboarding-skip" onClick={() => { void goNext() }} disabled={saving}>稍后再说</button>
+          <div className="onboarding-actions-right">
+            <button type="button" className="sg-button sg-button-secondary" onClick={goBack} disabled={saving}>上一步</button>
+            <button type="button" className="sg-button" aria-label="下一步：你的业务与第一个任务" onClick={() => { void goNext() }} disabled={saving}>下一步</button>
+          </div>
+        </div>
+        {onConfigureModels === undefined ? null : (
+          <p className="onboarding-alt"><button type="button" className="text-button"
+            onClick={() => { void exitToModels() }} disabled={saving}>使用其他模型服务</button></p>
+        )}
+      </section> : null}
+      {step === 3 ? <section className="onboarding-step">
+        <h1 className="onboarding-title">你的业务与第一个任务</h1>
+        <p className="onboarding-lede">可多选。选择会保存在这台电脑上，并让首页推荐更贴近你的起点；完成后回到首页，在输入框交办第一件事，Sage 会先和你确认计划。</p>
         <fieldset className="onboarding-group onboarding-presets">
           <legend>常用起点</legend>
           <p className="page-note">点一项自动填入下方选项，之后仍可逐项调整。</p>
@@ -211,26 +258,6 @@ export function OnboardingPage({ controller, preferences, onFinished }: {
         </div>
         <div className="onboarding-actions">
           <button type="button" className="sg-button sg-button-secondary onboarding-skip" onClick={() => { void finish(true) }} disabled={saving}>跳过</button>
-          <div className="onboarding-actions-right">
-            <button type="button" className="sg-button sg-button-secondary" onClick={goBack} disabled={saving}>上一步</button>
-            <button type="button" className="sg-button" aria-label="下一步：选择主题风格" onClick={() => { void goNext() }} disabled={saving}>下一步</button>
-          </div>
-        </div>
-      </section> : null}
-      {step === 3 ? <section className="onboarding-step">
-        <h1 className="onboarding-title">选择主题风格</h1>
-        <p className="onboarding-lede">选中即生效。主题保存在这台电脑上，可随时在“设置 › 外观与显示”修改。</p>
-        <div className="onboarding-themes" role="radiogroup" aria-label="主题风格">
-          {THEME_OPTIONS.map((option) => <button key={option.value} type="button" role="radio"
-            aria-checked={theme === option.value}
-            className={theme === option.value ? 'onboarding-theme is-selected' : 'onboarding-theme'}
-            onClick={() => pickTheme(option.value)}>
-            <ThemeSwatch choice={option.value} />
-            <strong>{option.label}</strong>
-            <small>{option.hint}</small>
-          </button>)}
-        </div>
-        <div className="onboarding-actions">
           <div className="onboarding-actions-right">
             <button type="button" className="sg-button sg-button-secondary" onClick={goBack} disabled={saving}>上一步</button>
             <button type="button" className="sg-button" onClick={() => { void finish(false) }} disabled={saving}>完成</button>

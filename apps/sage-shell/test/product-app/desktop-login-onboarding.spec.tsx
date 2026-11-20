@@ -19,6 +19,7 @@ import {
   type DesktopRead,
 } from '../../src/product/app/desktop/client.js'
 import type { DevicePreferencesController } from '../../src/product/app/desktop/device-preferences.js'
+import type { InstanceCredentialController } from '../../src/product/app/desktop/instance-credential.js'
 import type {
   SettingsController,
   SettingsRead,
@@ -107,6 +108,17 @@ function fakeSettingsController(
   }
 }
 
+/** W6: step 2 embeds the real InstanceCredentialCard, so specs inject the same narrow port
+ *  the page wires — read states and save outcomes are the contract, not fetch shapes. */
+function fakeCredentialController(configured = false): InstanceCredentialController {
+  return {
+    read: async () => configured
+      ? { kind: 'read', configured: true, source: 'file', writable: true }
+      : { kind: 'read', configured: false, source: null, writable: true },
+    save: async () => ({ kind: 'saved' }),
+  }
+}
+
 beforeEach(() => {
   ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
   vi.stubGlobal('fetch', vi.fn(async () => Response.json({ state: 'unavailable', code: 'unavailable' })))
@@ -127,7 +139,7 @@ describe('S001 登录页', () => {
     expect(container.textContent).toContain('继续即表示同意《服务条款》与《隐私政策》。')
     // 2026-11-15: the trial entry is a full button with its consequence stated beside it.
     expect(container.textContent).toContain('先试用，不登录')
-    expect(container.textContent).toContain('试用身份的任务和数据只保存在这台电脑上。')
+    expect(container.textContent).toContain('试用身份的任务和数据只保存在这台电脑上，不会上传。')
     // The brand column says what the product does, in three shipped capabilities.
     expect(container.querySelectorAll('.first-run-points li')).toHaveLength(3)
     // No request fires on mount — the OIDC act waits for the explicit CTA.
@@ -149,67 +161,140 @@ describe('S001 登录页', () => {
 })
 
 describe('S002 首次引导', () => {
-  it('hydrates the saved step and picks, then walks 开始 → picks → 主题 → 完成 with persisted transitions', async () => {
+  it('hydrates the saved step and picks on the final step, then 完成 persists selections', async () => {
     const saves: Array<Record<string, unknown>> = []
-    const controller = fakeSettingsController({ ...ONBOARDING_DEFAULTS, step: 2, markets: ['美国'], channels: ['Amazon'] }, saves)
+    const controller = fakeSettingsController({ ...ONBOARDING_DEFAULTS, step: 3, markets: ['美国'], channels: ['Amazon'] }, saves)
     const onFinished = vi.fn()
     const themeSaves: unknown[] = []
     const preferences: DevicePreferencesController = {
       ...inertPreferencesController,
       save: async (patch) => { themeSaves.push(patch); return { outcome: 'refused', read: unavailablePreferences } },
     }
-    const container = mountElement(createElement(OnboardingPage, { controller, preferences, onFinished }))
+    const container = mountElement(createElement(OnboardingPage, { controller, preferences, credential: fakeCredentialController(), onFinished }))
     await settle()
 
-    // Hydrated at step 2 with the saved picks already pressed. Pick queries scope to
+    // Hydrated at step 3 with the saved picks already pressed. Pick queries scope to
     // `.onboarding-groups` so preset chips (which mention the same option words) cannot match first.
-    expect(container.textContent).toContain('第 2 步，共 3 步')
-    expect(container.textContent).toContain('你的业务主要在哪里？')
+    expect(container.textContent).toContain('第 3 步，共 3 步')
+    expect(container.textContent).toContain('你的业务与第一个任务')
     const picks = container.querySelector('.onboarding-groups') as HTMLElement
-    const us = button(picks, '美国')
-    expect(us.getAttribute('aria-pressed')).toBe('true')
+    expect(button(picks, '美国').getAttribute('aria-pressed')).toBe('true')
     expect(button(picks, '德国').getAttribute('aria-pressed')).toBe('false')
 
-    // Toggle a channel off and a category on; 下一步 persists step 3 plus the live selections.
     await click(button(picks, 'Amazon'))
     await click(button(picks, '母婴'))
-    await click(button(container, '下一步：选择主题风格'))
-    await settle()
-    expect(saves.at(-1)).toEqual({ step: 3, markets: ['美国'], channels: [], categories: ['母婴'] })
-    expect(container.textContent).toContain('第 3 步，共 3 步')
-    expect(container.textContent).toContain('选择主题风格')
-
-    // Theme pick goes to the device-preferences seam, not the settings family.
-    await click(button(container, '深色'))
-    expect(themeSaves).toEqual([{ theme: 'dark' }])
-
     await click(button(container, '完成'))
     await settle()
     expect(saves.at(-1)).toEqual({ completed: true, step: 3, markets: ['美国'], channels: [], categories: ['母婴'] })
     expect(onFinished).toHaveBeenCalledTimes(1)
   })
 
-  it('跳过 on step 2 completes the guide and reports the selections made so far', async () => {
+  it('walks 欢迎 → 接通模型 → 业务 with a persisted transition at each step', async () => {
     const saves: Array<Record<string, unknown>> = []
     const controller = fakeSettingsController(ONBOARDING_DEFAULTS, saves)
     const onFinished = vi.fn()
-    const container = mountElement(createElement(OnboardingPage, { controller, preferences: inertPreferencesController, onFinished }))
+    const themeSaves: unknown[] = []
+    const preferences: DevicePreferencesController = {
+      ...inertPreferencesController,
+      save: async (patch) => { themeSaves.push(patch); return { outcome: 'refused', read: unavailablePreferences } },
+    }
+    const container = mountElement(createElement(OnboardingPage, { controller, preferences, credential: fakeCredentialController(), onFinished }))
     await settle()
-    await click(button(container, '开始'))
+
+    // Step 1: welcome + theme. The theme pick writes device preferences, not the settings family.
+    expect(container.textContent).toContain('第 1 步，共 3 步')
+    expect(container.textContent).toContain('欢迎使用 Sage')
+    await click(button(container, '深色'))
+    expect(themeSaves).toEqual([{ theme: 'dark' }])
+    await click(button(container, '下一步'))
     await settle()
-    await click(button(container.querySelector('.onboarding-groups') as HTMLElement, '日本'))
+    expect(saves.at(-1)).toEqual({ step: 2, markets: [], channels: [], categories: [] })
+    expect(container.textContent).toContain('第 2 步，共 3 步')
+
+    // Step 2: the credential card is the same surface the settings models pane renders.
+    expect(container.textContent).toContain('接通模型')
+    expect(container.textContent).toContain('未配置：真实模型回合需要实例 API Key。')
+    await click(button(container, '下一步'))
+    await settle()
+    expect(saves.at(-1)).toEqual({ step: 3, markets: [], channels: [], categories: [] })
+    expect(container.textContent).toContain('第 3 步，共 3 步')
+
     await click(button(container, '跳过'))
     await settle()
-    expect(saves.at(-1)).toEqual({ completed: true, step: 3, markets: ['日本'], channels: [], categories: [] })
+    expect(saves.at(-1)).toEqual({ completed: true, step: 3, markets: [], channels: [], categories: [] })
     expect(onFinished).toHaveBeenCalledTimes(1)
+  })
+
+  it('稍后再说 on the credential step advances without completing or dismissing the home guide', async () => {
+    const saves: Array<Record<string, unknown>> = []
+    const controller = fakeSettingsController(ONBOARDING_DEFAULTS, saves)
+    const onFinished = vi.fn()
+    const container = mountElement(createElement(OnboardingPage, {
+      controller, preferences: inertPreferencesController,
+      credential: fakeCredentialController(), onFinished,
+    }))
+    await settle()
+    await click(button(container, '下一步'))
+    await settle()
+    await click(button(container, '稍后再说'))
+    await settle()
+    expect(container.textContent).toContain('第 3 步，共 3 步')
+    expect(saves.at(-1)).toEqual({ step: 3, markets: [], channels: [], categories: [] })
+    // The skip must not claim completion and must not write credentialPromptDismissed —
+    // the home guide card stays the persistent entry (ADR-0507).
+    expect(saves.at(-1)).not.toHaveProperty('completed')
+    expect(saves.at(-1)).not.toHaveProperty('credentialPromptDismissed')
+    expect(onFinished).not.toHaveBeenCalled()
+  })
+
+  it('shows the configured credential state and saves a key through the shared card', async () => {
+    const saves: Array<Record<string, unknown>> = []
+    const controller = fakeSettingsController({ ...ONBOARDING_DEFAULTS, step: 2 }, saves)
+    const container = mountElement(createElement(OnboardingPage, {
+      controller, preferences: inertPreferencesController,
+      credential: fakeCredentialController(true), onFinished: vi.fn(),
+    }))
+    await settle()
+    expect(container.textContent).toContain('已配置（来源：本机凭据文件）。')
+    const input = container.querySelector('input[aria-label="实例 API Key 输入"]') as HTMLInputElement
+    const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')?.set
+    await act(async () => {
+      setter?.call(input, 'sk-test-key-123')
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    await click(button(container, '保存实例 API Key'))
+    await settle()
+    expect(container.textContent).toContain('已保存；值不回显')
+  })
+
+  it('使用其他模型服务 completes the guide and asks the host for 设置 › 模型', async () => {
+    const saves: Array<Record<string, unknown>> = []
+    const controller = fakeSettingsController({ ...ONBOARDING_DEFAULTS, step: 2 }, saves)
+    const onFinished = vi.fn()
+    const onConfigureModels = vi.fn()
+    const container = mountElement(createElement(OnboardingPage, {
+      controller, preferences: inertPreferencesController,
+      credential: fakeCredentialController(), onFinished, onConfigureModels,
+    }))
+    await settle()
+    await click(button(container, '使用其他模型服务'))
+    await settle()
+    expect(saves.at(-1)).toMatchObject({ completed: true, step: 3 })
+    expect(onFinished).toHaveBeenCalledTimes(1)
+    expect(onConfigureModels).toHaveBeenCalledTimes(1)
   })
 
   it('常用起点 fills all three pick lists and persists as ordinary selections', async () => {
     const saves: Array<Record<string, unknown>> = []
     const controller = fakeSettingsController(ONBOARDING_DEFAULTS, saves)
-    const container = mountElement(createElement(OnboardingPage, { controller, preferences: inertPreferencesController, onFinished: vi.fn() }))
+    const container = mountElement(createElement(OnboardingPage, {
+      controller, preferences: inertPreferencesController,
+      credential: fakeCredentialController(), onFinished: vi.fn(),
+    }))
     await settle()
-    await click(button(container, '开始'))
+    await click(button(container, '下一步'))
+    await settle()
+    await click(button(container, '下一步'))
     await settle()
     await click(button(container, '独立站 · 欧洲 · 个护'))
     await settle()
@@ -220,28 +305,35 @@ describe('S002 首次引导', () => {
     expect(button(picks, '独立站').getAttribute('aria-pressed')).toBe('true')
     expect(button(picks, '个护美妆').getAttribute('aria-pressed')).toBe('true')
     expect(button(picks, '美国').getAttribute('aria-pressed')).toBe('false')
-    await click(button(container, '下一步：选择主题风格'))
+    await click(button(container, '完成'))
     await settle()
-    expect(saves.at(-1)).toEqual({ step: 3, markets: ['德国', '英国', '法国'], channels: ['独立站'], categories: ['个护美妆'] })
+    expect(saves.at(-1)).toEqual({ completed: true, step: 3, markets: ['德国', '英国', '法国'], channels: ['独立站'], categories: ['个护美妆'] })
   })
 
   it('上一步 steps back and persists the lower step number', async () => {
     const saves: Array<Record<string, unknown>> = []
-    const controller = fakeSettingsController({ ...ONBOARDING_DEFAULTS, step: 2 }, saves)
-    const container = mountElement(createElement(OnboardingPage, { controller, preferences: inertPreferencesController, onFinished: vi.fn() }))
+    const controller = fakeSettingsController({ ...ONBOARDING_DEFAULTS, step: 3 }, saves)
+    const container = mountElement(createElement(OnboardingPage, {
+      controller, preferences: inertPreferencesController,
+      credential: fakeCredentialController(), onFinished: vi.fn(),
+    }))
     await settle()
     await click(button(container, '上一步'))
     await settle()
-    expect(container.textContent).toContain('第 1 步，共 3 步')
-    expect(saves.at(-1)).toMatchObject({ step: 1 })
+    expect(container.textContent).toContain('第 2 步，共 3 步')
+    expect(container.textContent).toContain('接通模型')
+    expect(saves.at(-1)).toMatchObject({ step: 2 })
   })
 
   it('keeps walking when a transition save is refused, and says so', async () => {
     const saves: Array<Record<string, unknown>> = []
     const controller = fakeSettingsController(ONBOARDING_DEFAULTS, saves, 'refused')
-    const container = mountElement(createElement(OnboardingPage, { controller, preferences: inertPreferencesController, onFinished: vi.fn() }))
+    const container = mountElement(createElement(OnboardingPage, {
+      controller, preferences: inertPreferencesController,
+      credential: fakeCredentialController(), onFinished: vi.fn(),
+    }))
     await settle()
-    await click(button(container, '开始'))
+    await click(button(container, '下一步'))
     await settle()
     expect(container.textContent).toContain('第 2 步，共 3 步')
     expect(container.querySelector('.onboarding-status')?.textContent).toContain('引导进度未能保存')
@@ -250,10 +342,13 @@ describe('S002 首次引导', () => {
   it('names an unreadable guide state and still lets the user walk it once', async () => {
     const saves: Array<Record<string, unknown>> = []
     const controller = fakeSettingsController('unavailable', saves)
-    const container = mountElement(createElement(OnboardingPage, { controller, preferences: inertPreferencesController, onFinished: vi.fn() }))
+    const container = mountElement(createElement(OnboardingPage, {
+      controller, preferences: inertPreferencesController,
+      credential: fakeCredentialController(), onFinished: vi.fn(),
+    }))
     await settle()
     expect(container.querySelector('.onboarding-status')?.textContent).toContain('引导状态不可读')
-    await click(button(container, '开始'))
+    await click(button(container, '下一步'))
     await settle()
     expect(container.textContent).toContain('第 2 步，共 3 步')
   })
@@ -305,11 +400,11 @@ describe('S002 引导门禁（页面级）', () => {
     expect(container.querySelector('.onboarding-page')).not.toBeNull()
     expect(container.querySelector('.sage-desktop.product-window')).toBeNull()
 
-    await click(button(container, '开始'))
+    await click(button(container, '下一步'))
+    await settle()
+    await click(button(container, '下一步'))
     await settle()
     await click(button(container.querySelector('.onboarding-groups') as HTMLElement, '美国'))
-    await click(button(container, '下一步：选择主题风格'))
-    await settle()
     await click(button(container, '完成'))
     await settle()
     await settle()

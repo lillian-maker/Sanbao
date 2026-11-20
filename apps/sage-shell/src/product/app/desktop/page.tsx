@@ -396,9 +396,9 @@ export function DesktopPage({
         setNotice('退出未确认；状态以重新读取为准。')
       }
     } catch {
-      // A client-side abort (e.g. the window navigating away) must not be reported as "not
-      // delivered" while the browser flow may still be running; the convergence poll will settle it.
-      setNotice('登录请求已发出；完成情况以系统浏览器为准，状态将自动收敛。')
+      // A reject means the request never reached main — say so and name the way forward;
+      // the convergence refresh in `finally` still settles the account read.
+      setNotice('登录请求没有送达：本机服务可能还没就绪。请稍后重试，或先以试用身份进入。')
     } finally {
       setAccountBusy(false)
       void refreshAccount()
@@ -487,11 +487,11 @@ export function DesktopPage({
       onLogin={() => { void actOnAccount('login') }}
       onTrial={() => setTrialEntry(true)} />
   }
-  // S002: first-run guide after entry (login or trial). 'loading' keeps the shell so the app
-  // never blanks; only a confirmed incomplete read swaps in the wizard.
+  // S002: first-run guide after entry (login or trial); 'loading' keeps the shell, only a
+  // confirmed incomplete read swaps in the wizard.
   if (onboardingGate === 'show') {
-    return <OnboardingPage controller={settingsController} preferences={preferencesController}
-      onFinished={() => { setOnboardingFinished(true); setOnboardingGate('hide') }} />
+    return <OnboardingPage controller={settingsController} preferences={preferencesController} credential={credentialController}
+      onFinished={() => { setOnboardingFinished(true); setOnboardingGate('hide') }} onConfigureModels={() => navigate('账号与设置', 'models')} />
   }
   return <div className="sage-desktop product-window" data-content-width={prefVals?.contentWidth ?? 'standard'} data-font-style={prefVals?.fontStyle ?? 'sans'}>
     <Sidebar page={page} navigate={navigate} account={{ read: accountRead, busy: accountBusy, onAction: actOnAccount, onRefresh: refreshAccount }} preferences={preferencesController} searchTrigger={searchTrigger} {...(boundWorkspaceTitle === undefined ? {} : { workspaceTitle: boundWorkspaceTitle })} {...(state.kind === 'read' && state.monitor !== undefined ? { monitor: state.monitor } : {})} {...(state.kind === 'read' && state.readoutDiagnostics !== undefined ? { diagnostics: state.readoutDiagnostics } : {})} onOpenUsage={() => navigate('用量与账单')} {...(state.kind === 'read' && state.matterList?.state === 'read' ? { inboxCount: state.matterList.counts.action, inProgressCount: state.matterList.counts.inProgress } : {})} {...(sidebarGroups === undefined ? {} : { matterGroups: sidebarGroups })} {...(sidebarOpenMatter === undefined ? {} : { onOpenMatter: sidebarOpenMatter })}

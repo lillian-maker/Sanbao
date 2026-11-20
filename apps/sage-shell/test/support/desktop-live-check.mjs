@@ -458,8 +458,10 @@ try {
   // S002 (Figma 02 首次引导, 83c82346): a fresh root lands on the three-step wizard once the
   // state poll resolves, and the wizard has no [data-desktop-read] node. The gate renders the
   // shell while 'loading', so a one-shot S002 probe races the swap — wait for either terminal
-  // surface instead, then walk the wizard honestly （开始 → 跳过） when it is the one that won.
-  // On roots where onboarding is already completed the screen never mounts and this is a no-op.
+  // surface instead, then walk the wizard honestly （下一步 → 下一步 → 跳过） when it is the
+  // one that won — W6 (ADR-0507) made the steps 欢迎 → 接通模型 → 业务, and 跳过 lives only
+  // on the final picks step. On roots where onboarding is already completed the screen never
+  // mounts and this is a no-op.
   await waitFor(`document.querySelector('[data-sage-screen="S002"]') !== null || ['blocked', 'read'].includes(document.querySelector('[data-desktop-read]')?.dataset.desktopRead)`)
   // The gate swaps shell→wizard in the commit after state.kind flips to 'read'; give that
   // pending swap a beat to land before deciding which surface won.
@@ -471,8 +473,10 @@ try {
       await send('Input.dispatchMouseEvent', { type: 'mousePressed', ...point, button: 'left', clickCount: 1 })
       await send('Input.dispatchMouseEvent', { type: 'mouseReleased', ...point, button: 'left', clickCount: 1 })
     }
-    await clickWizardButton('开始')
+    await clickWizardButton('下一步')
     await waitFor("document.querySelector('.onboarding-progress')?.textContent?.includes('第 2 步') === true")
+    await clickWizardButton('下一步')
+    await waitFor("document.querySelector('.onboarding-progress')?.textContent?.includes('第 3 步') === true")
     await clickWizardButton('跳过')
     await waitFor("document.querySelector('[data-sage-screen=\"S002\"]') === null")
   }

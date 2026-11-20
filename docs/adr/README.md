@@ -587,6 +587,7 @@
 | ADR-0504 | 遥测记录失败码：factsFor 写 reply.error.code 且不借用渠道读取码、schema 不变（D1），解析缺省补 null 与类型错误拒绝（D2），按路由 failuresByCode 最多 5 条加具名 omitted 且与 failedTurns 不相加（D3），渲染层缺省补空（D4），只记码不记正文且不动 A16/路由分母（D5）。 | [Note](../notes/implemented/architecture/2026-11-20-run-telemetry-error-code.md) |
 | ADR-0505 | 会话页 W1：居中会话列 780px 与 assistant 去卡片化（D1），顶栏六阶段导轨只由投影推导且 lapsed 不点亮澄清（D2），data-composer-state 呈现层推导且发送门禁仍归 canSubmit/sendBlocked（D3），证据面沿用 ArtifactRail 不新增导航（D4），既有 class/aria/data 契约零破坏（D5）。 | [Note](../notes/implemented/surface/2026-11-20-session-page-w1-redesign.md) |
 | ADR-0506 | 壳层与首页 W2：命令面板最近项经 session-window-bag 上限 8 条参与排序且 kbd 只标真实快捷键（D1），首页 needsAction 复用 partition=action 投影且投影抽至 home-matter-sections.ts 保 census（D2），shell-status 徽章只读 runtime.status 三态点色（D3），matter trigger 文案收编 matter-trigger-copy.ts（D4），Page 联合与导航序零破坏（D5）。 | [Note](../notes/implemented/surface/2026-11-20-shell-home-w2-command-recents.md) |
+| ADR-0507 | 首启登录 DMG W6：三步重排为欢迎(含主题)→接通模型(复用 InstanceCredentialCard)→业务与第一个任务且稍后再说不写 credentialPromptDismissed（D1），first-run-copy.json 为文案规范源且 product-claims.ts 逐键钉住、DMG txt 由 render-dmg-guide.mjs 渲染且 committed==render（D2），诊断入口统一「设置 › 帮助与诊断」并被恢复文案复用（D3），登录页仅 signed-out 按需渲染且不可用具名降级（D4），onboarding family 字段与 Page 联合零破坏（D5）。 | [Note](../notes/implemented/surface/2026-11-20-first-run-login-dmg-w6.md) |
 - 日期：YYYY-MM-DD
 - 决策者：<人/角色>
 - 决策记录：[Note](../notes/{lifecycle}/{class}/YYYY-MM-DD-topic.md)

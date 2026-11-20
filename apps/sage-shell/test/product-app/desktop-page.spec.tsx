@@ -569,6 +569,26 @@ describe('T02 account entry reads the local-system bootstrap', () => {
     expect(container.textContent).not.toContain('登录请求已发出')
   })
 
+  it('says the login request never arrived and names the way forward when the call rejects', async () => {
+    // W6 (ADR-0507): a rejected login fetch means the request never reached main — the notice
+    // must say that and offer the trial entry, not claim the request was sent.
+    const bootstrapReader = vi.fn(async (): Promise<DesktopBootstrapRead> => ({
+      kind: 'read', state: { runtime: 'ready', auth: 'signed-out', theme: 'system', density: 'comfortable' },
+    }))
+    const { container } = mount(async () => blocked, bootstrapReader)
+    await settle()
+    await enterTrialEntry(container)
+    click(button(container, '账号与设置'))
+    requests.mockImplementation((input: RequestInfo | URL) => String(input) === '/.sage/login'
+      ? Promise.reject(new Error('socket closed'))
+      : Promise.resolve(new Response(JSON.stringify({ state: 'unavailable', code: 'unavailable' }), { status: 200 })))
+    await act(async () => { button(container, '登录').click() })
+    await settle()
+    expect(container.textContent).toContain('登录请求没有送达')
+    expect(container.textContent).toContain('先以试用身份进入')
+    expect(container.textContent).not.toContain('登录请求已发出')
+  })
+
   it('offers a re-read entry while the account is pending', async () => {
     const bootstrapReader = vi.fn(async (): Promise<DesktopBootstrapRead> => ({
       kind: 'read', state: { runtime: 'ready', auth: 'pending', theme: 'system', density: 'comfortable' },

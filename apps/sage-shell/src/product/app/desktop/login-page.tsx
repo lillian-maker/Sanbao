@@ -8,6 +8,7 @@
  */
 import type { ReactNode } from 'react'
 import { FirstRunFrame } from './first-run-frame.js'
+import { PRODUCT_CLAIMS } from './product-claims.js'
 import { Icon } from './icons.js'
 
 export function LoginPage({ busy, notice, onLogin, onTrial }: {
@@ -30,7 +31,7 @@ export function LoginPage({ busy, notice, onLogin, onTrial }: {
       <button type="button" className="login-trial" aria-label="以本机试用身份进入" onClick={onTrial}>
         先试用，不登录
       </button>
-      <p className="login-hint">试用身份的任务和数据只保存在这台电脑上。</p>
+      <p className="login-hint">{`试用身份的任务和${PRODUCT_CLAIMS.dataLocality}`}</p>
       <p className="login-terms">继续即表示同意《服务条款》与《隐私政策》。</p>
     </div>
   </FirstRunFrame>
