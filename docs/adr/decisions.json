@@ -20028,6 +20028,50 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0511",
+      "title": "ADR-0511 · 前后端打通总账与收口 W7",
+      "status": "accepted（2026-11-20，W0→W7 全部切片完成后的收口决策）",
+      "date": "2026-11-20",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "91 条矩阵 route 对账终判：5 条常量消费、4 条记录服务端权威 renderer 未消费（backend-wired/renderer-unconsumed 具名登记）、2 条误报排除；零死链新增。",
+          "constraints": [
+            "不得把服务端权威未消费 route 误判为死链或 fixture",
+            "不得把文本正则误判为 route 引用"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "反向控件→route 对账由 sage-route-authority 门禁承载，不另造人工对账表。",
+          "constraints": [
+            "不得制造第二对账事实家（P-07）"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "总账 16 行推进 wired+verified 并附切片 ADR 证据；未改动行保持 wired。",
+          "constraints": [
+            "不得虚报未验证页面"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "状态机覆盖由 W1 spec 族承载；sanbao/taxonomy 台账由对应门禁机械校验（237/237）。",
+          "constraints": [
+            "不得手工改门禁派生台账"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "W7 验收=对账表入库+quick gate 全绿；gate:strict 属推送前门槛按实际运行记录验收。",
+          "constraints": [
+            "不得把 quick gate 结果冒充 strict 结果"
+          ]
+        }
+      ]
     }
   ]
 }

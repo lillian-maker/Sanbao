@@ -141,6 +141,8 @@
 
 ### W7 · 前后端打通总账与收口
 
+状态：**完成（2026-11-20，ADR-0511）**：91 条 route 对账终判（5 常量消费/4 服务端权威 renderer 未消费具名登记/2 误报排除）、总账 16/23 行 wired+verified、反向对账由 sage-route-authority 门禁承载；零死链新增。遗留：4 条 route 记录 renderer 接入与 DMG 实机走查待后续排期/新机构建验收。
+
 - route↔UI 对账：81 条 route 逐条标注消费页面与状态；反向每个可见控件标注 route/intent/disabled-reason。
 - 死链清零或显式隐藏；fixture 标记（`projectionSource`）在 UI 上可辨。
 - streaming/取消/重试/断线状态机全链路测试。
