@@ -43,3 +43,10 @@ W9-B-2 之后，「添加本机技能」表单仍是纯声明路径： name/id �
 - **修复**：`Array.from(...)` 在清空前快照为数组；`pickSkillFolder` 形参改为 `readonly PickedFileLike[]`。`observed-pages.tsx` 的单文件导入取 `files?.[0]` 得到的是 File 对象快照，不受影响，未改。
 - **回归 spec**：desktop-extensions 新增用例用 getter + `live.length = 0` 仿真原地清空语义——旧实现下该用例红、新实现绿。
 - **教训归类**：P-06（把平台行为当常量）——jsdom 语义被当成了 Chromium 语义；picker 类交互的验收必须过真机。
+
+## Follow-up 2 · 真机 ref 未接线修复（同日第二轮 DMG 走查发现）
+
+- **缺陷**：`<input>` 的 ref 回调只 `setAttribute('webkitdirectory')`，从未给 `skillDirInputRef.current` 赋值——「选择技能文件夹」按钮的 `?.click()` 恒为 no-op，**任何构建下按钮都打不开选择器**。上一轮走查里用户看到的对话框来自 CDP 直点 input 的旁路，不是按钮路径；spec 全部直接 `dispatchEvent` 绕过按钮→ref→click 链。
+- **修复**：ref 回调内补 `skillDirInputRef.current = element`。
+- **回归 spec**：spy `input.click` 后点击按钮断言恰好一次——旧实现下为 0 次。
+- **教训归类**：P-06 同族的另一面——测试注入点（dispatchEvent）与真实入口（按钮）之间的接缝没有被任何 spec 覆盖；UI 入口类修复必须有一条「点击真实控件」的用例。

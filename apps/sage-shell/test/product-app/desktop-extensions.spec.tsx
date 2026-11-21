@@ -1109,6 +1109,17 @@ describe('local skill folder import (W9-B-3 follow-up / ADR-0517)', () => {
     expect(bodies).toHaveLength(0)
   })
 
+  it('picker button forwards the click to the hidden directory input', async () => {
+    const { fetcher } = knowledgeFetch()
+    vi.stubGlobal('fetch', fetcher)
+    const container = await mountPage()
+    const form = await openSkillForm(container)
+    const input = form.querySelector<HTMLInputElement>('input[aria-label="技能文件夹选择"]')!
+    const spy = vi.spyOn(input, 'click')
+    await click(control(form, '选择技能文件夹'))
+    expect(spy).toHaveBeenCalledTimes(1)
+  })
+
   it('snapshots picked files before clearing the input — Chromium FileList clears in place', async () => {
     const { fetcher } = knowledgeFetch()
     vi.stubGlobal('fetch', fetcher)

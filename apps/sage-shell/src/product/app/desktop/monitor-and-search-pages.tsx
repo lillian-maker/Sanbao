@@ -355,7 +355,10 @@ export function ExtensionsPage({ controller, onUseSkill }: { readonly controller
       {kind === '技能' ? <div className="page-tools">
         <button type="button" className="text-button" aria-label="选择技能文件夹"
           onClick={() => skillDirInputRef.current?.click()}>选择技能文件夹</button>
-        <input ref={(element) => { if (element !== null) element.setAttribute('webkitdirectory', '') }} type="file" hidden
+        <input ref={(element) => {
+          skillDirInputRef.current = element
+          if (element !== null) element.setAttribute('webkitdirectory', '')
+        }} type="file" hidden
           aria-label="技能文件夹选择" onChange={(event) => {
             // Chromium's FileList is live: clearing `value` empties it, so snapshot the
             // picked files before the reset that lets the same folder fire `change` again.
