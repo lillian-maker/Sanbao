@@ -133,7 +133,7 @@ describe('the extension-management page and market shell (Loop-Q R11 line A)', (
     expect(items[0]!.textContent).toContain('通过 Qoder 创建')
     expect(items[0]!.textContent).toContain('在新任务中创建个性化 Skill，并保存在本地使用。')
     expect(items[1]!.textContent).toContain('上传 Skill')
-    expect(items[1]!.textContent).toContain('导入 ZIP 或 SKILL.md，仅安装到本机。')
+    expect(items[1]!.textContent).toContain('选择包含 SKILL.md 的技能文件夹，仅安装到本机。')
     await click(items[1] as HTMLElement)
     expect(statusNote(container).textContent).toBe('创建/上传尚未接通：扩展安装治理链未建立；不会创建或安装。')
   })
@@ -1009,5 +1009,114 @@ describe('market catalog payload discipline (W9-B-3 / ADR-0517 D5)', () => {
     expect(control(market, '查看 GitHub 详情')).not.toBeNull()
     expect(market.querySelector('button[aria-label="查看 Context7 详情"]')).toBeNull()
     expect(market.querySelector('button[aria-label="获取 Context7"]')).toBeNull()
+  })
+})
+
+describe('local skill folder import (W9-B-3 follow-up / ADR-0517)', () => {
+  const extensionsWire = {
+    state: 'read',
+    capturedAt: '2026-11-21T00:00:00.000Z',
+    runtime: { state: 'unavailable', code: 'plugin-inventory-unavailable' },
+    entries: {
+      plugins: { state: 'read', items: [] },
+      skills: { state: 'unavailable', code: 'extensions-home-absent' },
+      connectors: { state: 'unavailable', code: 'extensions-home-absent' },
+      agents: { state: 'unavailable', code: 'extensions-home-absent' },
+    },
+  }
+  const knowledgeFetch = () => {
+    const bodies: Record<string, unknown>[] = []
+    const fetcher = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input)
+      if (url === '/.sage/knowledge/bases' && init?.method === 'POST') {
+        bodies.push(JSON.parse(String(init.body)) as Record<string, unknown>)
+        return Response.json({ state: 'saved', baseId: 'ext-declaration' })
+      }
+      if (url === '/.sage/extensions') return Response.json(extensionsWire)
+      return Response.json({ state: 'unavailable', code: 'not-found' }, { status: 404 })
+    })
+    return { bodies, fetcher }
+  }
+  const mountPage = async () => {
+    const container = await mount(createElement(ExtensionsPage, { onUseSkill: () => {} }))
+    await act(async () => { await Promise.resolve() })
+    return container
+  }
+  const openSkillForm = async (container: HTMLElement) => {
+    await click(tab(container, '技能'))
+    await click(control(container, '添加技能'))
+    await click(container.querySelector('[role="menuitem"][aria-label="技能添加 上传 Skill"]') as HTMLElement)
+    return container.querySelector('section[aria-label="登记本机技能"]') as HTMLElement
+  }
+  const pickFiles = async (form: HTMLElement, files: File[]) => {
+    const input = form.querySelector<HTMLInputElement>('input[aria-label="技能文件夹选择"]')!
+    Object.defineProperty(input, 'files', { value: files, configurable: true })
+    await act(async () => { input.dispatchEvent(new Event('change', { bubbles: true })) })
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)) })
+  }
+  const bundleFile = (relativePath: string, content: string, name = relativePath.split('/').at(-1)!): File => {
+    const file = new File([content], name)
+    Object.defineProperty(file, 'webkitRelativePath', { value: relativePath })
+    return file
+  }
+
+  it('installs a picked skill folder through install-extension — files payload stripped to bundle root', async () => {
+    const { bodies, fetcher } = knowledgeFetch()
+    vi.stubGlobal('fetch', fetcher)
+    const container = await mountPage()
+    const form = await openSkillForm(container)
+    const skillMd = [
+      '---',
+      'name: weekly-report',
+      'version: 2.1.0',
+      'description: 周报写作技能',
+      '---',
+      '',
+      '# Weekly Report',
+      '',
+    ].join('\n')
+    await pickFiles(form, [
+      bundleFile('weekly-report/SKILL.md', skillMd),
+      bundleFile('weekly-report/references/guide.md', '# Guide\n'),
+      bundleFile('weekly-report/说明.md', '# 中文名\n'),
+    ])
+    const note = form.querySelector('[role="status"]')!
+    expect(note.textContent).toContain('已读取「weekly-report」')
+    expect(note.textContent).toContain('2 个文件')
+    expect(note.textContent).toContain('跳过 1 个')
+    expect((form.querySelector<HTMLInputElement>('input[aria-label="本机技能名称"]')!).value).toBe('weekly-report')
+    expect((form.querySelector<HTMLInputElement>('input[aria-label="本机技能标识"]')!).value).toBe('weekly-report')
+    await click(control(form, '保存到本机'))
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)) })
+    expect(bodies).toHaveLength(1)
+    const body = bodies[0]!
+    expect(body).toMatchObject({ kind: 'install-extension', category: 'skills', id: 'weekly-report', displayName: 'weekly-report', version: '2.1.0' })
+    const files = body.files as { path: string, content: string }[]
+    expect(files.map((file) => file.path).sort()).toEqual(['SKILL.md', 'references/guide.md'])
+    expect(files.find((file) => file.path === 'SKILL.md')!.content).toContain('name: weekly-report')
+  })
+
+  it('refuses a folder without a root SKILL.md — named reason, save stays disabled, no write', async () => {
+    const { bodies, fetcher } = knowledgeFetch()
+    vi.stubGlobal('fetch', fetcher)
+    const container = await mountPage()
+    const form = await openSkillForm(container)
+    await pickFiles(form, [bundleFile('plain-notes/README.md', '# Notes\n')])
+    const note = form.querySelector('[role="status"]')!
+    expect(note.textContent).toContain('根目录没有 SKILL.md')
+    expect(control(form, '保存到本机').disabled).toBe(true)
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)) })
+    expect(bodies).toHaveLength(0)
+  })
+
+  it('keeps the plugin form unchanged — no folder picker on non-skill kinds', async () => {
+    const { fetcher } = knowledgeFetch()
+    vi.stubGlobal('fetch', fetcher)
+    const container = await mountPage()
+    await click(control(container, '添加插件'))
+    await click(container.querySelector('[role="menuitem"][aria-label="插件添加 上传 Plugin"]') as HTMLElement)
+    const form = container.querySelector('section[aria-label="登记本机插件"]') as HTMLElement
+    expect(form.querySelector('input[aria-label="技能文件夹选择"]')).toBeNull()
+    expect(control(form, '保存到本机').disabled).toBe(true)
   })
 })

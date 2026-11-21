@@ -1,0 +1,38 @@
+---
+title: "本机技能文件夹导入：picker 读包、files 载荷走 install-extension 治理写"
+date: 2026-11-21
+status: implemented
+adr: ["ADR-0517"]
+---
+
+## Problem
+
+W9-B-2 之后，「添加本机技能」表单仍是纯声明路径： name/id 两个输入框写一条 `install-extension` 声明回执，但没有文件入口——声明行留在已安装视图，运行时 roster 按 `SKILL.md` 存在性过滤后永远不会出现。用户以为装了技能，实际没有本体。
+
+## Decision
+
+1. **新模块 `local-skill-import.ts`**：`readPickedSkillBundle(files)` 读 picker 给出的 `File.webkitRelativePath`，剥掉被选根目录名得到包内相对路径，逐文件 `text()` 读取。复用 A06 先例（知识库导入：renderer 只负责 pick+read，main 负责治理写），不新增路由。
+2. **契约镜像前置**：路径必须过 `SKILL_INSTALL_PATH`（与 wire 同一正则，import 自 `contracts.ts`），禁 `..`/空段；单文件 ≤64K 字符、总量 ≤256K、≤16 文件——全部用 wire 同一常量。越界条目进 `skipped` 名单并在 UI 明示数量；SKILL.md 本体越界则整体具名拒绝。
+3. **根 SKILL.md 是硬门槛**：缺失/为空 → `skill-manifest-missing`；超限 → `skill-manifest-too-large`。没有 SKILL.md 的文件夹不是技能包，不产生任何写。
+4. **frontmatter 预填**：`name:`/`version:` 提取后预填 id（slug 化，失败回退目录名 slug，再失败留空由用户手填）与 version；displayName 恒为所选目录名。字段仍可编辑。
+5. **UI**：技能表单内新增「选择技能文件夹」（`<input type="file" webkitdirectory>`，ref 回调设属性避开 React 未知 prop）；无 bundle 时「保存到本机」禁用并带具名原因；菜单提示从「导入 ZIP 或 SKILL.md」改为「选择包含 SKILL.md 的技能文件夹」——ZIP 从未被支持，不再声称。
+6. **写路径不变**：保存仍走 `addLocalItem` → `install-extension`（files 载荷），物化、roster 过滤、具名拒绝全部复用 W9-B-2。
+
+## Alternatives considered
+
+- **新增 `/.sage/` pick 路由由 main 读目录**：多一条受管路由与 matrix 记录，换来的是 main 侧对话框；renderer `webkitdirectory` + `file.text()` 已是仓内 A06 先例，更简单且不跨边界传文件内容之外的新事实。
+- **保留纯声明路径并标注「仅登记」**：声明行对运行时零效果，保留只会继续制造「已安装」假象；改为必须带文件包。
+- **静默跳过不合规文件**：会丢用户内容且不告知；改为 `skipped` 名单 + UI 明示数量。
+
+## Consequences
+
+- 技能「添加本机」从声明-only 变为真实安装：文件物化进 `<harnessHome>/skills/<id>/`，roster 在快照刷新后出现。
+- 插件表单不变（无安装链，声明语义照旧）；「通过 Qoder 创建」仍打开同一表单但技能保存现在强制要求文件夹。
+- 已知边界：`addLocalItem` 先写 session bag 再等 wire 回执，wire 拒绝时 bag 行残留为可删除的会话内声明行（既有乐观 UI 行为，市场安装同此）；`webkitdirectory` 是 Chromium 私有属性，Electron renderer 支持，jsdom 测试经 `defineProperty` 注入。
+- 运行时发现时延（文件落盘 → snapshot 可见）属 harness watch 行为，留待 DMG 实机测量，不在本切片声称。
+
+## Verification
+
+- `test/local-skill-import.spec.ts` 8 用例：路径剥离、不可表示路径跳过、缺/空/超限 manifest、文件数与总量上限、非 manifest 越界文件跳过、id 回退、空选择。
+- `desktop-extensions.spec.tsx` 新增 3 用例：完整 pick→保存→wire files 载荷（含 skipped 明示与 frontmatter 预填）、缺 SKILL.md 具名拒绝且禁用保存零写、插件表单无 picker。
+- `pnpm run gate`（quick）结果见提交说明。

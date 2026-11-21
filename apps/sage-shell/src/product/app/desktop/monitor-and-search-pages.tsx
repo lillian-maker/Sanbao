@@ -17,6 +17,7 @@ import { readSessionWindowBag, writeSessionWindowBag } from './settings-view.js'
 import { searchDesktop, SEARCH_MATCHED_FIELD_LABELS, type DesktopSearchOutcome, type DesktopSearchSessions } from './search.js'
 import { readCommandRecents, recordCommandPick } from './command-recents.js'
 import { explainRefusal } from './reason-copy.js'
+import { readPickedSkillBundle, type SkillSourceBundle } from './local-skill-import.js'
 
 /** T03-D: an opaque base session id shown as a short, bounds-safe摘录 — never a substitute for the
  *  real snippet beside it. */
@@ -132,7 +133,7 @@ const EXTENSION_ADD_MENUS: Partial<Record<ExtensionKind, { readonly trigger: str
     trigger: '添加技能',
     items: [
       ['通过 Qoder 创建', '在新任务中创建个性化 Skill，并保存在本地使用。'],
-      ['上传 Skill', '导入 ZIP 或 SKILL.md，仅安装到本机。'],
+      ['上传 Skill', '选择包含 SKILL.md 的技能文件夹，仅安装到本机。'],
     ],
   },
 }
@@ -173,6 +174,9 @@ export function ExtensionsPage({ controller, onUseSkill }: { readonly controller
   const [localFormOpen, setLocalFormOpen] = useState(false)
   const [localName, setLocalName] = useState('')
   const [localId, setLocalId] = useState('')
+  const [localSkillBundle, setLocalSkillBundle] = useState<SkillSourceBundle | null>(null)
+  const [localSkillNote, setLocalSkillNote] = useState('')
+  const skillDirInputRef = useRef<HTMLInputElement>(null)
   const [localItems, setLocalItems] = useState<Readonly<Record<ExtensionKind, readonly { readonly id: string; readonly displayName: string; readonly version: string; readonly origin: 'user' }[]>>>(() => {
     const p = readSessionWindowBag() as { sageLocalExtensions?: Record<string, unknown> }
     if (p.sageLocalExtensions && typeof p.sageLocalExtensions === "object") {
@@ -208,6 +212,20 @@ export function ExtensionsPage({ controller, onUseSkill }: { readonly controller
     } else {
       void controller?.refresh()
     }
+  }
+  const pickSkillFolder = async (fileList: FileList | null) => {
+    if (fileList === null || fileList.length === 0) return
+    setLocalSkillNote('正在读取技能文件夹…')
+    const outcome = await readPickedSkillBundle(fileList)
+    if (!outcome.ok) {
+      setLocalSkillBundle(null)
+      setLocalSkillNote(outcome.message)
+      return
+    }
+    setLocalSkillBundle(outcome)
+    setLocalName(outcome.displayName)
+    setLocalId(outcome.id ?? '')
+    setLocalSkillNote(`已读取「${outcome.dirName}」：${String(outcome.files.length)} 个文件${outcome.skipped.length > 0 ? `，跳过 ${String(outcome.skipped.length)} 个不符合安装约束的文件` : ''}。`)
   }
   const removeLocalItem = (targetKind: ExtensionKind, id: string) => {
     setLocalItems((prev) => {
@@ -314,6 +332,8 @@ export function ExtensionsPage({ controller, onUseSkill }: { readonly controller
                     setAddMenuOpen(false)
                     if (onUseSkill !== undefined) {
                       setLocalFormOpen(true)
+                      setLocalSkillBundle(null)
+                      setLocalSkillNote('')
                       setAddNote('')
                     } else {
                       setAddNote(EXTENSION_ADD_NOTE)
@@ -332,21 +352,46 @@ export function ExtensionsPage({ controller, onUseSkill }: { readonly controller
     </div>
     {localFormOpen && <section className="usage-card" aria-label={`登记本机${kind}`}>
       <h2>{`添加本机${kind}`}</h2>
+      {kind === '技能' ? <div className="page-tools">
+        <button type="button" className="text-button" aria-label="选择技能文件夹"
+          onClick={() => skillDirInputRef.current?.click()}>选择技能文件夹</button>
+        <input ref={(element) => { if (element !== null) element.setAttribute('webkitdirectory', '') }} type="file" hidden
+          aria-label="技能文件夹选择" onChange={(event) => {
+            const files = event.currentTarget.files
+            event.currentTarget.value = ''
+            void pickSkillFolder(files)
+          }} />
+        {localSkillBundle !== null ? <span className="page-note">{`已选「${localSkillBundle.dirName}」`}</span> : null}
+      </div> : null}
+      {kind === '技能' && localSkillNote !== '' ? <p className="page-note" role="status">{localSkillNote}</p> : null}
+      {kind === '技能' && localSkillBundle === null
+        ? <p className="page-note">安装技能需要文件夹——请选择包含 SKILL.md 的目录。</p>
+        : null}
       <div className="page-tools">
         <input aria-label={`本机${kind}名称`} placeholder={`${kind}显示名称（如：跨境周报生成器）`} value={localName}
           onChange={(e) => setLocalName(e.currentTarget.value)} />
         <input aria-label={`本机${kind}标识`} placeholder="唯一标识 ID（如：custom-weekly-report）" value={localId}
           onChange={(e) => setLocalId(e.currentTarget.value)} />
-        <button type="button" className="primary-button" disabled={localName.trim() === ''}
+        <button type="button" className="primary-button" aria-label="保存到本机"
+          disabled={localName.trim() === '' || (kind === '技能' && localSkillBundle === null)}
           onClick={() => {
-            const idVal = (localId.trim() || localName.trim().toLowerCase().replace(/\s+/gu, '-')).slice(0, 64)
-            addLocalItem(kind, { id: idVal, displayName: localName.trim(), version: '1.0.0', origin: 'user' })
+            const idVal = (localId.trim()
+              || (kind === '技能' ? localSkillBundle?.id ?? '' : '')
+              || localName.trim().toLowerCase().replace(/\s+/gu, '-')).slice(0, 64)
+            addLocalItem(kind, {
+              id: idVal, displayName: localName.trim(),
+              version: kind === '技能' ? localSkillBundle?.version ?? '1.0.0' : '1.0.0',
+              origin: 'user',
+              ...(kind === '技能' && localSkillBundle !== null ? { files: localSkillBundle.files } : {}),
+            })
             setLocalName('')
             setLocalId('')
+            setLocalSkillBundle(null)
+            setLocalSkillNote('')
             setLocalFormOpen(false)
             setAddNote(`已添加本机${kind}「${localName.trim()}」。`)
           }}>保存到本机</button>
-        <button type="button" className="text-button" onClick={() => setLocalFormOpen(false)}>取消</button>
+        <button type="button" className="text-button" onClick={() => { setLocalFormOpen(false); setLocalSkillBundle(null); setLocalSkillNote('') }}>取消</button>
       </div>
     </section>}
     {kind === '技能' ? <PresetSkillGroups query={query} onOpen={(skill) => setDetail({ kind: 'skill', skill })} {...(onUseSkill === undefined ? {} : { onUseSkill })} /> : null}
