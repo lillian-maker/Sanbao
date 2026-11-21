@@ -10,10 +10,12 @@
  *     resets the streak. Backoff state is in-memory only — a restart re-baselines every
  *     channel to its configured interval, which is honest: no persisted failure count
  *     pretends to survive a reboot it never measured.
- *  3. Credentials stay write-only end to end. For `platform` channels the poller asks
+ *  3. The poller sees credential NAMES only. For `platform` channels it asks
  *     `credentialPresence` for a configured/missing/unavailable answer over the
- *     `credentialsRef` NAME; it never sees a secret value, and the provider port receives
- *     the ref, not the secret. `file` channels carry no secret and skip that gate.
+ *     `credentialsRef`; it never sees a secret value, and the provider port receives
+ *     the ref. The ADR-0515 platform provider alone resolves the value through the
+ *     scoped `credentials/resolve` seam inside its own call frame. `file` channels
+ *     carry no secret and skip that gate.
  *  4. Every attempt is recorded through `recordPoll` (`channel-poll-record`): a success
  *     clears `lastError` and re-activates the channel; a failure writes the named code into
  *     `lastError` and flips status to `error`. `error` channels keep polling so a recovered
@@ -21,10 +23,11 @@
  *  5. A successful fetch with zero new messages is silent — the only write is the poll
  *     record. Message dedupe on (channelId, externalId) lives in the message store, so an
  *     overlapping refetch cannot double-count.
- *  6. A13: the shipped provider is chosen by the channel's `source`. `file` reads the local
- *     drop directory and needs no credential; `platform` keeps the named
- *     `inbox-provider-not-wired` unavailable and the credential gate until an HTTP adapter
- *     is approved. The runner, scheduling, backoff and persistence are real for both.
+ *  6. A13 + ADR-0515: the shipped provider is chosen by the channel's `source`. `file`
+ *     reads the local drop directory and needs no credential; `platform` runs the
+ *     scoped platform adapter (Feishu polls; WeCom stays the named
+ *     `inbox-provider-not-wired`). The runner, scheduling, backoff and persistence
+ *     are real for both.
  */
 import type { InboxChannelRead, InboxChannelRecord } from './inbox-channel-store.js'
 
@@ -87,11 +90,6 @@ export interface InboxPoller {
 const DEFAULT_INTERVAL_MS = 30_000
 const MAX_BACKOFF_MULTIPLIER = 16
 const MAX_DELAY_SEC = 3600
-
-/** The shipped provider boundary: no Feishu/WeCom HTTP adapter exists yet, so every poll
- *  names its absence instead of pretending connectivity. */
-export const unavailableInboxPollProvider: InboxPollProvider = async () =>
-  ({ state: 'unavailable', code: 'inbox-provider-not-wired' })
 
 function effectiveDelaySec(intervalSec: number, consecutiveFailures: number): number {
   const multiplier = Math.min(2 ** Math.min(consecutiveFailures, 4), MAX_BACKOFF_MULTIPLIER)

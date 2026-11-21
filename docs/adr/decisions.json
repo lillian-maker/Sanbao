@@ -20175,6 +20175,39 @@
           "constraints": []
         }
       ]
+    },
+    {
+      "id": "ADR-0515",
+      "title": "ADR-0515 · 平台收件凭据 resolve 缝（credentials/resolve）与飞书适配器",
+      "status": "accepted（2026-11-21，W9-A 后端缺口排期，用户裁决选定「受限 resolve 端点」模型）",
+      "date": "2026-11-21",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "bridge 新增 credentials/resolve 端点，白名单仅 PLATFORM_CREDENTIAL_NAMES；值只返回 main，renderer/日志/持久化不可达。",
+          "constraints": []
+        },
+        {
+          "id": "D2",
+          "text": "APP_CREDENTIAL_NAMES 双侧镜像追加 FEISHU_APP_CREDENTIAL 与 WECOM_APP_CREDENTIAL；复合材料以 JSON 存单个 write-only 值。",
+          "constraints": []
+        },
+        {
+          "id": "D3",
+          "text": "渠道记录增可选 chatId；create/update 可写 source；语义缺项由 provider/poller 具名码报告，store 不做跨字段绑定。",
+          "constraints": []
+        },
+        {
+          "id": "D4",
+          "text": "飞书适配器真实现（tenant_access_token + im/v1/messages 轮询）；企微无诚实 poll API 保持 inbox-provider-not-wired。",
+          "constraints": []
+        },
+        {
+          "id": "D5",
+          "text": "凭据值仅在 provider 调用帧内存活，resolver 端口只注入 platform provider，不缓存跨轮询。",
+          "constraints": []
+        }
+      ]
     }
   ]
 }

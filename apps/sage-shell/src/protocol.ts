@@ -255,6 +255,9 @@ export const BRIDGE_ENDPOINTS: Readonly<Record<string, 'read' | 'interactive' | 
   'credentials/set': 'write',
   // ADR-0342 era (018 close-out): credential removal for rows whose route is deleted or rotated.
   'credentials/unset': 'write',
+  // ADR-0515: the platform-transport read seam — the ONLY endpoint that returns a secret
+  // value, allowlisted to the two platform credential names at the host handler.
+  'credentials/resolve': 'read',
   'settings/describe': 'read',
   'directory/pick': 'interactive',
   'workspace/create': 'write',

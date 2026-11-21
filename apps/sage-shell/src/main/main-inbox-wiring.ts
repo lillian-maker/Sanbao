@@ -3,8 +3,9 @@
  * The shipped provider is chosen per channel by `source`:
  * - `file` (the default) reads `$SAGE_ROOT/inbox/drop/<channelId>/*.json` — the first real
  *   source; the user drops one JSON file per inbound message.
- * - `platform` keeps the named `inbox-provider-not-wired` answer until a Feishu/WeCom HTTP
- *   adapter is approved; its credential gate stays in the poller.
+ * - `platform` runs the ADR-0515 adapter: `feishu` polls the chat history API through the
+ *   scoped `credentials/resolve` seam; `wecom` stays the named `inbox-provider-not-wired`
+ *   (no honest poll API exists for self-built apps).
  *
  * Scheduling, backoff, the message ledger and arrival delivery are the same for both.
  */
@@ -13,9 +14,10 @@ import { mutateInboxChannels, readInboxChannels } from './inbox-channel-store.js
 import { createInboxArrivalDelivery } from './inbox-delivery.js'
 import { mutateInboxMessages } from './inbox-message-store.js'
 import { createInboxFileDropProvider } from './inbox-provider-file.js'
+import { createInboxPlatformProvider } from './inbox-provider-platform.js'
+import type { CredentialResolveOutcome } from './instance-credential.js'
 import {
   createInboxPoller,
-  unavailableInboxPollProvider,
   type InboxCredentialPresence,
   type InboxPollProvider,
 } from './inbox-poller.js'
@@ -23,6 +25,9 @@ import {
 export interface InboxWiringDeps {
   readonly root: string
   readonly credentialPresence: (name: string) => Promise<InboxCredentialPresence>
+  /** ADR-0515: resolves a platform credential VALUE for the provider call frame only —
+   *  the poller and channel records never see it. */
+  readonly resolveCredential: (name: string) => Promise<CredentialResolveOutcome>
   readonly deliver: (input: {
     readonly category: 'needsAction'
     readonly kind: 'task'
@@ -39,8 +44,9 @@ export interface InboxWiringDeps {
 
 export function createInboxWiring(deps: InboxWiringDeps) {
   const fileProvider = createInboxFileDropProvider({ root: deps.root })
+  const platformProvider = createInboxPlatformProvider({ resolveCredential: deps.resolveCredential })
   const provider: InboxPollProvider = async (input) =>
-    input.channel.source === 'file' ? fileProvider(input) : unavailableInboxPollProvider(input)
+    input.channel.source === 'file' ? fileProvider(input) : platformProvider(input)
   return createInboxPoller({
     channels: () => readInboxChannels(deps.root),
     credentialPresence: deps.credentialPresence,

@@ -449,11 +449,17 @@ function classifyProviderFailure(error: unknown): string {
 /** ADR-0334: the instance credential names this bridge may address. The deepseek-official
  *  provider route reads its key through the dsh credential store; the surface is name-allowlisted
  *  so no arbitrary environment name can be written or probed through Sage. */
-const APP_CREDENTIAL_NAMES: readonly string[] = ['DEEPSEEK_API_KEY']
+const APP_CREDENTIAL_NAMES: readonly string[] = ['DEEPSEEK_API_KEY', 'FEISHU_APP_CREDENTIAL', 'WECOM_APP_CREDENTIAL']
+/** ADR-0515 D1: the ONLY names `credentials/resolve` may return a value for — platform
+ *  inbox transports. App/model secrets stay unresolvable so a channel config can never
+ *  route them to a third-party endpoint. */
+const PLATFORM_CREDENTIAL_NAMES: readonly string[] = ['FEISHU_APP_CREDENTIAL', 'WECOM_APP_CREDENTIAL']
 
-/** The dsh credential seam, narrowed to what this bridge needs. Values are write-only here. */
+/** The dsh credential seam, narrowed to what this bridge needs. Values are write-only here
+ *  except through `credentials/resolve`, whose allowlist above is the whole read surface. */
 interface CredentialSeam {
   readonly describe: (ref: ReturnType<typeof credentialRef>) => unknown
+  readonly resolve: (ref: ReturnType<typeof credentialRef>) => Promise<{ readonly value: string, readonly source: string } | undefined>
   readonly set: (ref: ReturnType<typeof credentialRef>, value: string) => Promise<void>
   readonly unset: (ref: ReturnType<typeof credentialRef>) => Promise<void>
 }
@@ -2077,6 +2083,29 @@ export async function resolveBridgeCall(ctx: BridgeContext, endpoint: string, pa
         // never surfaces while the host is alive.
         console.log('CREDENTIAL-PROBE', (error as { code?: unknown } | null)?.code ?? '', error instanceof Error ? error.message : String(error))
       }
+      return { ok: false, code: classifyProviderFailure(error) }
+    }
+  }
+
+  // ADR-0515 D1: the platform-transport read seam. Only PLATFORM_CREDENTIAL_NAMES resolve —
+  // app and model-route secrets can never leave the host through this endpoint, so a
+  // renderer-written channel config cannot exfiltrate them. The value crosses to main once
+  // per poll and is never logged, persisted, or echoed.
+  if (endpoint === 'credentials/resolve') {
+    const record = readWorkspaceRequest(payload, ['name'])
+    const name = record !== undefined && typeof record.name === 'string' ? record.name : undefined
+    if (name === undefined || !PLATFORM_CREDENTIAL_NAMES.includes(name)) {
+      return { ok: false, code: 'bridge-credential-name-refused' }
+    }
+    const credentials = ctx.get('credentials') as Partial<CredentialSeam> | undefined
+    if (typeof credentials?.resolve !== 'function') {
+      return { ok: false, code: 'bridge-provider-unavailable' }
+    }
+    try {
+      const resolved = await credentials.resolve(credentialRef(name))
+      if (resolved === undefined) return { ok: false, code: 'bridge-credential-not-configured' }
+      return crossable({ value: resolved.value, source: resolved.source })
+    } catch (error) {
       return { ok: false, code: classifyProviderFailure(error) }
     }
   }

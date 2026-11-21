@@ -15,7 +15,12 @@ export type { BridgeCaller }
 
 /** The names this product addresses. Mirrors the host handler's allowlist deliberately: the
  *  describe loop and the write guard must agree, and the spec pins the agreement. */
-export const APP_CREDENTIAL_NAMES: readonly string[] = ['DEEPSEEK_API_KEY']
+export const APP_CREDENTIAL_NAMES: readonly string[] = ['DEEPSEEK_API_KEY', 'FEISHU_APP_CREDENTIAL', 'WECOM_APP_CREDENTIAL']
+
+/** ADR-0515 D5: the only names the main-side resolver will ask the bridge for — mirrors the
+ *  host's PLATFORM_CREDENTIAL_NAMES. The returned value lives only inside the caller's frame
+ *  (the inbox platform provider); this module never logs, caches, or persists it. */
+export const PLATFORM_CREDENTIAL_NAMES: readonly string[] = ['FEISHU_APP_CREDENTIAL', 'WECOM_APP_CREDENTIAL']
 
 type Answer = { readonly ok: true, readonly result: unknown } | { readonly ok: false, readonly code: string }
 
@@ -90,5 +95,32 @@ export function createCredentials(callBridge: BridgeCaller, identitySession: () 
     const answer = await callBridgeAnswer(callBridge, 'credentials/set', [{ name: request.name, value: request.value ?? '' }])
     if (!answer.ok) return { state: 'refused', code: answer.code, retryable: true }
     return { state: 'saved', name: request.name }
+  }
+}
+
+export type CredentialResolveOutcome =
+  | { readonly state: 'resolved'; readonly value: string }
+  | { readonly state: 'refused'; readonly code: string }
+
+/** ADR-0515: the platform-transport read port. Only the two platform credential names are
+ *  asked for; the host independently refuses everything else, so this guard is the first of
+ *  two walls, not the only one. Same identity-session admission as describe/set/unset. */
+export function createCredentialResolver(callBridge: BridgeCaller, identitySession: () => unknown | null) {
+  return async (name: string): Promise<CredentialResolveOutcome> => {
+    const admission = admitDeviceInstanceConfig({ operation: 'credentials', identitySession })
+    if (admission.state === 'refused') {
+      return { state: 'refused', code: admission.code }
+    }
+    if (!PLATFORM_CREDENTIAL_NAMES.includes(name)) {
+      return { state: 'refused', code: 'credential-name-refused' }
+    }
+    const answer = await callBridgeAnswer(callBridge, 'credentials/resolve', [{ name }])
+    if (!answer.ok) return { state: 'refused', code: answer.code }
+    const record = answer.result !== null && typeof answer.result === 'object'
+      ? answer.result as Record<string, unknown> : {}
+    if (typeof record.value !== 'string' || record.value === '') {
+      return { state: 'refused', code: 'credential-value-malformed' }
+    }
+    return { state: 'resolved', value: record.value }
   }
 }

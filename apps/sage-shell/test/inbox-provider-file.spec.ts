@@ -21,6 +21,7 @@ const channel = (channelId = 'INB-00000001'): InboxChannelRecord => ({
   type: 'feishu',
   source: 'file',
   name: '测试渠道',
+  chatId: null,
   credentialsRef: 'FEISHU_BOT',
   wakePolicy: { mode: 'poll', intervalSec: 60 },
   status: 'active',

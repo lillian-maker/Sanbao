@@ -10,6 +10,7 @@ const channel = (over: Partial<InboxChannelRecord> = {}): InboxChannelRecord => 
   // pass `{ source: 'file' }` explicitly and skip the gate.
   source: 'platform',
   name: '产品群',
+  chatId: 'oc_testchat001',
   credentialsRef: 'FEISHU_APP_CREDENTIAL',
   wakePolicy: { mode: 'poll', intervalSec: 30 },
   deliveryMode: 'silent',

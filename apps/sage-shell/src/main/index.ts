@@ -99,7 +99,7 @@ import { TRIAL_BANNER_SCRIPT, TRIAL_MODE_ENV, decideTrialRoot, prepareTrialRoot,
 import { shouldGateIdentity } from '../appservice/identity-route-gate.js'
 import { createIdentityRegistry } from './identity-registry.js'
 import { createSageAppServiceProviders, resolveFixtureProjection } from './app-service.js'
-import { createCredentials } from './instance-credential.js'
+import { createCredentialResolver, createCredentials } from './instance-credential.js'
 import { createModelConfig } from './model-config.js'
 import { createHostLiveInventoryProjectionProvider } from './runtime-inventory.js'
 import { createRuntimeInventoryProvider } from './runtime-inventory-provider.js'
@@ -1126,6 +1126,10 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     (endpoint, payload) => host.bridgeCall(endpoint, payload),
     () => vault.identitySession(),
   )
+  const credentialResolver = createCredentialResolver(
+    (endpoint, payload) => host.bridgeCall(endpoint, payload),
+    () => vault.identitySession(),
+  )
   // S047–S053 (Q-H3) + A13: the local-first wake runner. Each channel polls at its own
   // wakePolicy.intervalSec with exponential backoff; the provider is chosen by the channel's
   // source — file drop by default, platform still the named not-wired answer.
@@ -1136,6 +1140,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
       if (outcome.state !== 'read') return 'unavailable'
       return outcome.entries[0]?.configured === true ? 'configured' : 'missing'
     },
+    resolveCredential: credentialResolver,
     deliver: notificationDelivery.deliver,
     messageDeps: inboxMessageDeps,
   })

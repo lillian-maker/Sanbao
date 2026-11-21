@@ -36,6 +36,7 @@ describe('host-side read-only bridge', () => {
       ['credentials/describe', 'read'],
       ['credentials/set', 'write'],
       ['credentials/unset', 'write'],
+      ['credentials/resolve', 'read'],
       ['settings/describe', 'read'],
       ['directory/pick', 'interactive'],
       ['workspace/create', 'write'],

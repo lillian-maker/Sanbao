@@ -12,6 +12,8 @@ export interface InboxChannelEntry {
   readonly type: InboxChannelType
   readonly source: InboxChannelSource
   readonly name: string
+  /** ADR-0515: the platform chat/container the provider polls — identifier, not secret. */
+  readonly chatId: string | null
   readonly credentialsRef: string | null
   readonly wakePolicy: { readonly mode: 'poll' | 'webhook', readonly intervalSec: number }
   readonly deliveryMode: InboxDeliveryMode

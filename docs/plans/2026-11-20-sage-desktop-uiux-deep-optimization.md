@@ -185,4 +185,4 @@ W0（总账）→ W1（会话，用户最高优先）→ W2（壳与首页）→
 - **DMG-3 file-drop→poller→台账→UI**：渠道创建 → JSON 投递 → 30s 轮询入账 → 消息卡渲染 → 标已读回写 → 二次轮询 externalId 去重验证。
 - **走查发现并修复**：收件两分区只在 mount 读 route，poller 写入后需切页重进——已按 [ADR-0514](../adr/ADR-0514.md) 挂 15s 兜底轮询（[Note](../notes/implemented/surface/2026-11-21-inbox-sections-poll-cadence.md)）。
 
-遗留：inbox platform 适配器（飞书/企微 HTTP）待 secret-resolution seam 决策；actions 缝消费待命令 ports；技能/连接器能力本体安装治理链为后端缺口。
+遗留：~~inbox platform 适配器~~ → W9-A 已落地飞书适配器与凭据 resolve 缝（[ADR-0515](../adr/ADR-0515.md)；企微无诚实 poll API 保持具名不可用，渠道 UI source/chatId 表单与真实租户联调为后续项）；actions 缝消费待命令 ports（ADR-0512 维持 consumer-deferred）；技能/连接器能力本体安装治理链为后端缺口（W9-B 排期）。

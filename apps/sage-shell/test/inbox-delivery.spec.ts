@@ -9,6 +9,7 @@ const channel = (deliveryMode: InboxChannelRecord['deliveryMode']): InboxChannel
   type: 'feishu',
   source: 'file',
   name: '产品群',
+  chatId: null,
   credentialsRef: null,
   wakePolicy: { mode: 'poll', intervalSec: 300 },
   deliveryMode,

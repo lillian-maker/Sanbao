@@ -3366,16 +3366,24 @@ function parseInboxChannelWriteRequest(body: string): InboxChannelWriteRequest |
   }
   const isDeliveryMode = (candidate: unknown): candidate is 'realtime' | 'digest' | 'silent' =>
     candidate === 'realtime' || candidate === 'digest' || candidate === 'silent'
+  const isSource = (candidate: unknown): candidate is 'file' | 'platform' =>
+    candidate === 'file' || candidate === 'platform'
+  const isChatId = (candidate: unknown): candidate is string =>
+    typeof candidate === 'string' && /^[A-Za-z0-9][A-Za-z0-9:._-]{0,127}$/u.test(candidate)
   if (record.action === 'channel-create') {
-    if (!keys.every((key) => ['action', 'type', 'name', 'credentialsRef', 'wakePolicy', 'deliveryMode'].includes(key))) return undefined
+    if (!keys.every((key) => ['action', 'type', 'name', 'source', 'chatId', 'credentialsRef', 'wakePolicy', 'deliveryMode'].includes(key))) return undefined
     if (record.type !== 'feishu' && record.type !== 'wecom') return undefined
     if (!boundedText(record.name, 80)) return undefined
+    if (record.source !== undefined && !isSource(record.source)) return undefined
+    if (record.chatId !== undefined && record.chatId !== null && !isChatId(record.chatId)) return undefined
     if (record.credentialsRef !== undefined && record.credentialsRef !== null && !isCredRef(record.credentialsRef)) return undefined
     if (record.deliveryMode !== undefined && !isDeliveryMode(record.deliveryMode)) return undefined
     const wake = parseWake(record.wakePolicy)
     if (!wake.ok) return undefined
     return {
       kind: 'channel-create', type: record.type, name: record.name,
+      ...(record.source === undefined ? {} : { source: record.source }),
+      ...(record.chatId === undefined ? {} : { chatId: record.chatId as string | null }),
       ...(record.credentialsRef === undefined ? {} : { credentialsRef: record.credentialsRef as string | null }),
       ...(wake.value === undefined ? {} : { wakePolicy: wake.value }),
       ...(record.deliveryMode === undefined ? {} : { deliveryMode: record.deliveryMode }),
@@ -3384,6 +3392,8 @@ function parseInboxChannelWriteRequest(body: string): InboxChannelWriteRequest |
   if (record.action === 'channel-update') {
     if (!isChannelId(record.channelId)) return undefined
     if (record.name !== undefined && !boundedText(record.name, 80)) return undefined
+    if (record.source !== undefined && !isSource(record.source)) return undefined
+    if (record.chatId !== undefined && record.chatId !== null && !isChatId(record.chatId)) return undefined
     if (record.credentialsRef !== undefined && record.credentialsRef !== null && !isCredRef(record.credentialsRef)) return undefined
     if (record.status !== undefined && !['active', 'paused', 'error'].includes(record.status as string)) return undefined
     if (record.deliveryMode !== undefined && !isDeliveryMode(record.deliveryMode)) return undefined
@@ -3393,6 +3403,8 @@ function parseInboxChannelWriteRequest(body: string): InboxChannelWriteRequest |
     return {
       kind: 'channel-update', channelId: record.channelId,
       ...(record.name === undefined ? {} : { name: record.name as string }),
+      ...(record.source === undefined ? {} : { source: record.source }),
+      ...(record.chatId === undefined ? {} : { chatId: record.chatId as string | null }),
       ...(record.credentialsRef === undefined ? {} : { credentialsRef: record.credentialsRef as string | null }),
       ...(record.status === undefined ? {} : { status: record.status as 'active' | 'paused' | 'error' }),
       ...(wake.value === undefined ? {} : { wakePolicy: wake.value }),

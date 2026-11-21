@@ -7,7 +7,7 @@
  */
 import { describe, expect, it, vi } from 'vitest'
 
-import { createCredentials } from '../src/main/instance-credential.js'
+import { createCredentialResolver, createCredentials } from '../src/main/instance-credential.js'
 import { createUnavailableFirstService } from '../src/appservice/composition.js'
 import { handleSageServiceRequest } from '../src/appservice/route-skeleton.js'
 import type { CredentialOutcome } from '../src/appservice/contracts.js'
@@ -192,5 +192,44 @@ describe('ADR-0334: the /.sage/credentials route', () => {
     const response = await post(JSON.stringify({ action: 'describe', name: 'DEEPSEEK_API_KEY' }), bare)
     expect(response.status).toBe(200)
     expect(await response.json()).toEqual({ state: 'refused', code: 'credentials-unavailable', retryable: true })
+  })
+})
+
+describe('ADR-0515: the platform credential resolver', () => {
+  it('refuses a signed-out session by name without any bridge call', async () => {
+    const callBridge = vi.fn(async () => ({ ok: true, result: { value: 'x' } }))
+    const resolve = createCredentialResolver(callBridge, () => null)
+    await expect(resolve('FEISHU_APP_CREDENTIAL')).resolves.toEqual({ state: 'refused', code: 'credential-identity-unavailable' })
+    expect(callBridge).toHaveBeenCalledTimes(0)
+  })
+
+  it('refuses every non-platform name locally — DEEPSEEK_API_KEY never reaches the bridge', async () => {
+    const callBridge = vi.fn(async () => ({ ok: true, result: { value: 'x' } }))
+    const resolve = createCredentialResolver(callBridge, signedIn().identitySession)
+    for (const name of ['DEEPSEEK_API_KEY', 'OPENAI_API_KEY', 'feishu_app_credential']) {
+      await expect(resolve(name)).resolves.toEqual({ state: 'refused', code: 'credential-name-refused' })
+    }
+    expect(callBridge).toHaveBeenCalledTimes(0)
+  })
+
+  it('resolves a platform name and returns the value to the caller frame only', async () => {
+    const callBridge = vi.fn(async () => ({ ok: true, result: { value: SECRET, source: 'file' } }))
+    const resolve = createCredentialResolver(callBridge, signedIn().identitySession)
+    await expect(resolve('FEISHU_APP_CREDENTIAL')).resolves.toEqual({ state: 'resolved', value: SECRET })
+    await expect(resolve('WECOM_APP_CREDENTIAL')).resolves.toEqual({ state: 'resolved', value: SECRET })
+    expect(callBridge).toHaveBeenNthCalledWith(1, 'credentials/resolve', [{ name: 'FEISHU_APP_CREDENTIAL' }])
+    expect(callBridge).toHaveBeenNthCalledWith(2, 'credentials/resolve', [{ name: 'WECOM_APP_CREDENTIAL' }])
+  })
+
+  it('passes a bridge refusal through by name', async () => {
+    const callBridge = vi.fn(async () => ({ ok: false, code: 'bridge-credential-not-configured' }))
+    const resolve = createCredentialResolver(callBridge, signedIn().identitySession)
+    await expect(resolve('FEISHU_APP_CREDENTIAL')).resolves.toEqual({ state: 'refused', code: 'bridge-credential-not-configured' })
+  })
+
+  it('names a malformed resolved payload instead of passing a non-string value', async () => {
+    const callBridge = vi.fn(async () => ({ ok: true, result: { value: 42 } }))
+    const resolve = createCredentialResolver(callBridge, signedIn().identitySession)
+    await expect(resolve('FEISHU_APP_CREDENTIAL')).resolves.toEqual({ state: 'refused', code: 'credential-value-malformed' })
   })
 })

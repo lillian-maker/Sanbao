@@ -40,6 +40,9 @@ export interface InboxChannelRecord {
    *  as `file`. */
   readonly source: InboxChannelSource
   readonly name: string
+  /** ADR-0515 D3: the platform chat/container the provider polls — an identifier, not a
+   *  secret, so it travels in the channel read view. Meaningful only for `platform`. */
+  readonly chatId: string | null
   readonly credentialsRef: string | null
   readonly wakePolicy: InboxWakePolicy
   /** Figma F13: how a NEW inbound message reaches the user — absent on legacy records
@@ -74,6 +77,9 @@ const SAFE_CHANNEL_ID = /^INB-[A-Za-z0-9]{8}$/u
 // `/.sage/credentials` route enforces (`/^[A-Z][A-Z0-9_]*$/`). A channel's composite
 // secret material (e.g. Feishu appId+appSecret) lives inside that one write-only value.
 const SAFE_CRED_REF = /^[A-Z][A-Z0-9_]{0,127}$/u
+// chatId is a platform chat/container identifier (Feishu `oc_*`, WeCom chatid) — bounded,
+// not a secret, and it must never carry whitespace or path-ish characters.
+const SAFE_CHAT_ID = /^[A-Za-z0-9][A-Za-z0-9:._-]{0,127}$/u
 const CHANNEL_TYPES: readonly InboxChannelType[] = ['feishu', 'wecom']
 const WAKE_MODES: readonly InboxWakeMode[] = ['poll', 'webhook']
 const STATUSES: readonly InboxChannelStatus[] = ['active', 'paused', 'error']
@@ -101,13 +107,14 @@ function parseWakePolicy(value: unknown): InboxWakePolicy | null {
 
 function parseChannel(value: unknown): InboxChannelRecord | null {
   if (!isRecord(value)) return null
-  const { channelId, type, source, name, credentialsRef, wakePolicy, deliveryMode, status, lastPollAt, lastError, createdAt, updatedAt } = value
+  const { channelId, type, source, name, chatId, credentialsRef, wakePolicy, deliveryMode, status, lastPollAt, lastError, createdAt, updatedAt } = value
   if (typeof channelId !== 'string' || !SAFE_CHANNEL_ID.test(channelId)) return null
   if (typeof type !== 'string' || !CHANNEL_TYPES.includes(type as InboxChannelType)) return null
   // A13 migration: a record written before the source field existed parses as the DEFAULT
   // file source. An explicit unknown value is a broken table, not a silent fallback.
   if (source !== undefined && (typeof source !== 'string' || !SOURCES.includes(source as InboxChannelSource))) return null
   if (!boundedText(name, 80)) return null
+  if (!(chatId === undefined || chatId === null || (typeof chatId === 'string' && SAFE_CHAT_ID.test(chatId)))) return null
   if (!(credentialsRef === null || (typeof credentialsRef === 'string' && SAFE_CRED_REF.test(credentialsRef)))) return null
   const policy = parseWakePolicy(wakePolicy)
   if (policy === null) return null
@@ -120,6 +127,7 @@ function parseChannel(value: unknown): InboxChannelRecord | null {
     channelId, type: type as InboxChannelType,
     source: (source ?? 'file') as InboxChannelSource,
     name,
+    chatId: (chatId ?? null) as string | null,
     credentialsRef: credentialsRef as string | null, wakePolicy: policy,
     deliveryMode: (deliveryMode ?? 'silent') as InboxDeliveryMode,
     status: status as InboxChannelStatus,
@@ -185,10 +193,11 @@ export function mutateInboxChannels(root: string, request: InboxChannelWriteRequ
       const channel: InboxChannelRecord = {
         channelId,
         type: request.type,
-        // A13: a newly created channel uses the shipped file-drop source; the platform
-        // adapters are not approved, so the route does not offer a source choice yet.
-        source: 'file',
+        // ADR-0515 D3: `source` is writable now that a real platform adapter exists;
+        // absent still means the shipped file-drop default.
+        source: request.source ?? 'file',
         name: request.name.trim(),
+        chatId: request.chatId ?? null,
         credentialsRef: request.credentialsRef ?? null,
         wakePolicy: request.wakePolicy ?? { mode: 'poll', intervalSec: 300 },
         deliveryMode: request.deliveryMode ?? 'silent',
@@ -210,6 +219,8 @@ export function mutateInboxChannels(root: string, request: InboxChannelWriteRequ
       const updated: InboxChannelRecord = {
         ...target,
         ...(request.name === undefined ? {} : { name: request.name.trim() }),
+        ...(request.source === undefined ? {} : { source: request.source }),
+        ...(request.chatId === undefined ? {} : { chatId: request.chatId }),
         ...(request.credentialsRef === undefined ? {} : { credentialsRef: request.credentialsRef }),
         ...(request.status === undefined ? {} : { status: request.status }),
         ...(request.deliveryMode === undefined ? {} : { deliveryMode: request.deliveryMode }),

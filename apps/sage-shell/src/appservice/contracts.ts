@@ -931,6 +931,12 @@ export type InboxChannelWriteRequest =
     readonly kind: 'channel-create'
     readonly type: 'feishu' | 'wecom'
     readonly name: string
+    /** ADR-0515 D3: absent means `file` (the shipped default); `platform` selects the
+     *  Feishu/WeCom adapter and then requires `chatId` at poll time. */
+    readonly source?: InboxChannelSource
+    /** Platform chat/container identifier — not a secret; the provider needs it to know
+     *  which conversation to poll. */
+    readonly chatId?: string | null
     readonly credentialsRef?: string | null
     readonly wakePolicy?: { readonly mode: 'poll'; readonly intervalSec: number }
     readonly deliveryMode?: InboxDeliveryMode
@@ -939,6 +945,8 @@ export type InboxChannelWriteRequest =
     readonly kind: 'channel-update'
     readonly channelId: string
     readonly name?: string
+    readonly source?: InboxChannelSource
+    readonly chatId?: string | null
     readonly credentialsRef?: string | null
     readonly status?: 'active' | 'paused' | 'error'
     readonly wakePolicy?: { readonly mode: 'poll'; readonly intervalSec: number }
