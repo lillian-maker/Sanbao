@@ -27,7 +27,8 @@ import { existsSync, readFileSync, renameSync, rmSync, writeFileSync, mkdirSync 
 import { dirname, join } from 'node:path'
 
 import type { BridgeCaller } from './workspace-adoption.js'
-import { LOCAL_PATCH_FILE } from '../profile/paths.js'
+import { LOCAL_PATCH_FILE, type SagePaths } from '../profile/paths.js'
+import { applyLocalPatchRemint, type LocalPatchWriteOutcome } from './generation-remint.js'
 
 export const MCP_CLIENT_PACKAGE = '@deepseek-ai/dsh-mcp-client'
 const SERVER_NAME_PATTERN = /^[A-Za-z0-9_-]{1,32}$/
@@ -57,7 +58,15 @@ export type McpWriteOutcome =
 
 export interface McpStoreDeps {
   readonly sageRoot: string
+  readonly paths: SagePaths
   readonly callBridge: BridgeCaller
+  /** ADR-0518: the patch file is a sealed-generation input, so every mutation must leave the
+   *  active generation able to pair the post-write runtime descriptor. Production wires
+   *  `applyLocalPatchRemint`; specs may inject a passthrough. */
+  readonly remintLocalPatch?: (input: {
+    readonly patchBytes: Buffer | undefined
+    readonly writePatch: () => boolean
+  }) => Promise<LocalPatchWriteOutcome>
 }
 
 export interface McpSaveRequest {
@@ -155,6 +164,9 @@ function buildConfig(request: McpSaveRequest): Record<string, unknown> | undefin
 
 export function createMcpStore(deps: McpStoreDeps) {
   const file = join(deps.sageRoot, LOCAL_PATCH_FILE)
+  const remint = deps.remintLocalPatch
+    ?? ((input: { readonly patchBytes: Buffer | undefined, readonly writePatch: () => boolean }) =>
+      applyLocalPatchRemint({ paths: deps.paths, ...input }))
 
   const readRows = (): { readonly ok: true, readonly rows: readonly unknown[] } | { readonly ok: false, readonly code: string } => {
     const layer = readLayer(file)
@@ -187,8 +199,75 @@ export function createMcpStore(deps: McpStoreDeps) {
     return { id, serverName, transport, state: tools.length === 0 ? 'saved-no-tools' : 'mounted', tools }
   }
 
+  // Mutations serialize: read-rows → remint → write → commit must not interleave, or a
+  // slower save could commit a generation pairing rows the file no longer carries.
+  let mutationQueue: Promise<void> = Promise.resolve()
+  const serialize = <T>(run: () => Promise<T>): Promise<T> => {
+    const result = mutationQueue.then(run, run)
+    mutationQueue = result.then(() => undefined, () => undefined)
+    return result
+  }
+
+  const saveImpl = async (request: McpSaveRequest): Promise<McpWriteOutcome> => {
+    const config = buildConfig(request)
+    if (config === undefined) return { state: 'refused', code: 'mcp-input-invalid' }
+    const rows = readRows()
+    if (!rows.ok) return { state: 'unavailable', code: rows.code }
+    const id = `mcp-client-${config.serverName as string}`
+    const existing = rows.rows.filter((row) => mcpRow(row) !== undefined)
+    const duplicate = existing.some((row) => {
+      const found = mcpRow(row)
+      return found !== undefined && found.id !== id && bounded(found.config.serverName, 32) === config.serverName
+    })
+    if (duplicate) return { state: 'refused', code: 'mcp-name-taken' }
+    if (existing.length >= MAX_SERVERS) return { state: 'refused', code: 'mcp-limit-reached' }
+    // Replace-or-append: a row with the same id is rewritten, every other row survives.
+    const next = rows.rows.filter((row) => mcpRow(row)?.id !== id)
+    next.push({ insert: [{ id, name: MCP_CLIENT_PACKAGE, config }] })
+    const fallback = { id, serverName: config.serverName as string, transport: config.transport as 'stdio', state: 'saved' as const, tools: [] }
+    const serialized = JSON.stringify(next, null, 2)
+    // Identical bytes already durable: no write, no generation churn.
+    if (existsSync(file) && readFileSync(file, 'utf8') === serialized) {
+      const live = await liveTools()
+      return { state: 'saved', server: viewOf(id, config, live.ok ? live.byServer : null) ?? fallback }
+    }
+    const outcome = await remint({
+      patchBytes: Buffer.from(serialized, 'utf8'),
+      writePatch: () => writeLayer(file, next),
+    })
+    if (outcome.kind === 'refused') return { state: 'refused', code: outcome.code }
+    const live = await liveTools()
+    return { state: 'saved', server: viewOf(id, config, live.ok ? live.byServer : null) ?? fallback }
+  }
+
+  const removeImpl = async (id: string): Promise<McpWriteOutcome> => {
+    const wanted = bounded(id, 128)
+    if (wanted === null || !wanted.startsWith('mcp-client-')) return { state: 'refused', code: 'mcp-input-invalid' }
+    const rows = readRows()
+    if (!rows.ok) return { state: 'unavailable', code: rows.code }
+    if (!rows.rows.some((row) => mcpRow(row)?.id === wanted)) return { state: 'refused', code: 'mcp-not-listed' }
+    const next = rows.rows.filter((row) => mcpRow(row)?.id !== wanted)
+    if (next.length === 0) {
+      // Last row gone → the file must be ABSENT, not '[]': any bytes still hash into the
+      // runtime descriptor, while absence returns it to the clean face the shipped matrix covers.
+      try {
+        rmSync(file, { force: true })
+      } catch {
+        return { state: 'unavailable', code: 'mcp-layer-write-failed' }
+      }
+      return { state: 'deleted', id: wanted }
+    }
+    const serialized = JSON.stringify(next, null, 2)
+    const outcome = await remint({
+      patchBytes: Buffer.from(serialized, 'utf8'),
+      writePatch: () => writeLayer(file, next),
+    })
+    if (outcome.kind === 'refused') return { state: 'refused', code: outcome.code }
+    return { state: 'deleted', id: wanted }
+  }
+
   return {
-    async catalog(): Promise<McpServersStatus> {
+    catalog: async (): Promise<McpServersStatus> => {
       const rows = readRows()
       if (!rows.ok) return { state: 'unavailable', code: rows.code }
       const live = await liveTools()
@@ -206,40 +285,7 @@ export function createMcpStore(deps: McpStoreDeps) {
           : '已保存的服务器在下次启动时挂载；当前无法读取活动工具表，挂载状态未知。',
       }
     },
-
-    async save(request: McpSaveRequest): Promise<McpWriteOutcome> {
-      const config = buildConfig(request)
-      if (config === undefined) return { state: 'refused', code: 'mcp-input-invalid' }
-      const rows = readRows()
-      if (!rows.ok) return { state: 'unavailable', code: rows.code }
-      const id = `mcp-client-${config.serverName as string}`
-      const existing = rows.rows.filter((row) => mcpRow(row) !== undefined)
-      const duplicate = existing.some((row) => {
-        const found = mcpRow(row)
-        return found !== undefined && found.id !== id && bounded(found.config.serverName, 32) === config.serverName
-      })
-      if (duplicate) return { state: 'refused', code: 'mcp-name-taken' }
-      if (existing.length >= MAX_SERVERS) return { state: 'refused', code: 'mcp-limit-reached' }
-      // Replace-or-append: a row with the same id is rewritten, every other row survives.
-      const next = rows.rows.filter((row) => mcpRow(row)?.id !== id)
-      next.push({ insert: [{ id, name: MCP_CLIENT_PACKAGE, config }] })
-      if (!writeLayer(file, next)) return { state: 'unavailable', code: 'mcp-layer-write-failed' }
-      const live = await liveTools()
-      return {
-        state: 'saved',
-        server: viewOf(id, config, live.ok ? live.byServer : null) ?? { id, serverName: config.serverName as string, transport: config.transport as 'stdio', state: 'saved', tools: [] },
-      }
-    },
-
-    async remove(id: string): Promise<McpWriteOutcome> {
-      const wanted = bounded(id, 128)
-      if (wanted === null || !wanted.startsWith('mcp-client-')) return { state: 'refused', code: 'mcp-input-invalid' }
-      const rows = readRows()
-      if (!rows.ok) return { state: 'unavailable', code: rows.code }
-      if (!rows.rows.some((row) => mcpRow(row)?.id === wanted)) return { state: 'refused', code: 'mcp-not-listed' }
-      const next = rows.rows.filter((row) => mcpRow(row)?.id !== wanted)
-      if (!writeLayer(file, next)) return { state: 'unavailable', code: 'mcp-layer-write-failed' }
-      return { state: 'deleted', id: wanted }
-    },
+    save: (request: McpSaveRequest) => serialize(() => saveImpl(request)),
+    remove: (id: string) => serialize(() => removeImpl(id)),
   }
 }

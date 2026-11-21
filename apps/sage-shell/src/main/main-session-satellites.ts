@@ -211,7 +211,7 @@ export function createSessionSatellitesWiring(deps: SessionSatellitesDeps) {
   }
   // T6: the MCP layer — one saved server IS one plugin row in the instance-local patch file;
   // the live mount state rides the `mcp/tools` bridge read of ctx.tools.
-  const mcpStore = createMcpStore({ sageRoot: paths.root, callBridge: (endpoint, payload) => host.bridgeCall(endpoint, payload) })
+  const mcpStore = createMcpStore({ sageRoot: paths.root, paths, callBridge: (endpoint, payload) => host.bridgeCall(endpoint, payload) })
   // T17 (ADR-0486): the generational install store — one owner for the busy flag, the
   // install ledger, the mount row and the whole-generation transaction. The pair-drift
   // read is informational: a successful install DOES move the artifact set, and the

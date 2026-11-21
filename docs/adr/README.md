@@ -598,6 +598,7 @@
 | ADR-0515 | 平台收件凭据 resolve 缝与飞书适配器：credentials/resolve 端点白名单仅 FEISHU/WECOM_APP_CREDENTIAL，值只进 main（D1）；两平台凭据名入 APP_CREDENTIAL_NAMES 双侧镜像、复合材料存单 write-only 值（D2）；渠道 schema 增 chatId、source 可写、语义缺项由具名码报告（D3）；飞书 tenant_access_token+im/v1/messages 真实现、企微无诚实 poll API 保持 not-wired（D4）；凭据值仅存活于 provider 调用帧、不缓存跨轮询（D5）。 | [Note](../notes/implemented/surface/2026-11-21-inbox-platform-credential-resolve.md) |
 | ADR-0516 | 收件渠道平台接入 UI：platform 渠道 credentialsRef 由类型派生、自由文本凭据名移除（D1）；飞书凭据 JSON 组屏单家、表单镜像双侧边界（D2）；wecom+platform UI 具名不可用、无企微凭据卡（D3）；platform 创建要求 chatId 非空（D4）。 | [Note](../notes/implemented/surface/2026-11-21-inbox-platform-channel-ui.md) |
 | ADR-0517 | 技能/连接器能力本体（W9-B）：连接器本体=MCP 服务器行、安装走 /.sage/extensions/mcp（D1）；技能本体=skill-filesystem 可发现文件包、安装=物化+watch 热发现（D2）；install-extension 声明写降级为回执/agents 登记（D3）；plugin-install 代际管线不扩展（D4）；市场条目必须带安装载荷才可获取（D5）。 | [Note](../notes/proposed/architecture/2026-11-21-extension-capability-ontology.md) |
+| ADR-0518 | 本地 patch 代际 remint（packaged 血统 descriptor 漂移补救）：clone+minter+reseal+activate 两段式（D1）；remint-context 封存 patch 摘要与 baseGeneration（D2）；启动接受 remint 代际、模板前移回 upgrade 路径（D3）；mcp save/remove 全走 remint 端口+串行化、删空文件不写 []（D4）；写序 prepare→write→commit、崩溃窗口启动自愈（D5）。 | [Note](../notes/implemented/architecture/2026-11-21-generation-remint.md) |
 - 日期：YYYY-MM-DD
 - 决策者：<人/角色>
 - 决策记录：[Note](../notes/{lifecycle}/{class}/YYYY-MM-DD-topic.md)

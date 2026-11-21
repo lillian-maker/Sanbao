@@ -13,7 +13,8 @@ import { join } from 'node:path'
 import { app, BrowserWindow, dialog, nativeTheme, protocol, shell } from 'electron'
 import { INITIAL_QUIT_GUARD, classifyQuitMatter, decideQuit, quitPromptCopy, type QuitActivity, type QuitGuardState } from './quit-guard.js'
 import { ensureSageDirectoriesSync, readActiveProfile, resolveSagePaths, type SagePaths } from '../profile/paths.js'
-import { assertBundledProfileAdmissibleSync, installBundledProfileTemplate } from '../profile/bundled-profile.js'
+import { reconcileGenerationPairingAtBoot } from './generation-remint.js'
+import { assertBundledProfileAdmissibleSync } from '../profile/bundled-profile.js'
 import { reconcileProfileState } from '../profile/profile-reconcile.js'
 import { surfaceStartupFailure } from './startup-failure.js'
 import { revealSageDataRoot } from './startup-data-root.js'
@@ -1644,13 +1645,12 @@ async function bootstrap(): Promise<void> {
   if (trialScope.mode === 'active') {
     claimAndProvisionTrialRootSync(paths, new Date())
   }
-  if (app.isPackaged) {
-    const profile = await installBundledProfileTemplate({
-      paths,
-      templateRoot: profileTemplateRoot,
-    })
-    process.stdout.write(`sage shell: bundled profile ${profile.state}\n`)
-  }
+  await reconcileGenerationPairingAtBoot({
+    paths,
+    templateRoot: profileTemplateRoot,
+    packaged: app.isPackaged,
+    write: (line) => { process.stdout.write(line) },
+  })
   await app.whenReady()
   await main(paths, trialScope)
 }

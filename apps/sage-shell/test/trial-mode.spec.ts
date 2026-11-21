@@ -731,9 +731,15 @@ describe('a legacy trial policy migrates out of the production path', () => {
     const entry = readFileSync(new URL('../src/main/index.ts', import.meta.url), 'utf8')
     const bootstrap = entry.slice(entry.indexOf('async function bootstrap()'))
     const claimInBootstrap = bootstrap.indexOf('claimAndProvisionTrialRootSync(paths,')
-    const installInBootstrap = bootstrap.indexOf('await installBundledProfileTemplate({')
+    // ADR-0518: the bundled-profile install moved inside reconcileGenerationPairingAtBoot
+    // (main/generation-remint.ts) — the claim must still precede that call, and the callee
+    // must still own the install itself.
+    const reconcileInBootstrap = bootstrap.indexOf('await reconcileGenerationPairingAtBoot({')
     expect(claimInBootstrap).toBeGreaterThan(-1)
-    expect(claimInBootstrap).toBeLessThan(installInBootstrap)
+    expect(reconcileInBootstrap).toBeGreaterThan(claimInBootstrap)
+    const remintEntry = readFileSync(new URL('../src/main/generation-remint.ts', import.meta.url), 'utf8')
+    const reconcileFn = remintEntry.slice(remintEntry.indexOf('export async function reconcileGenerationPairingAtBoot'))
+    expect(reconcileFn.indexOf('await installBundledProfileTemplate({')).toBeGreaterThan(-1)
 
     const mainFn = entry.slice(entry.indexOf('async function main('), entry.indexOf('async function bootstrap()'))
     const claimInMain = mainFn.indexOf('claimAndProvisionTrialRootSync(paths,')

@@ -113,7 +113,9 @@ describe('default desktop document', () => {
     const bootstrap = entry.slice(entry.indexOf('async function bootstrap()'))
     const guard = bootstrap.indexOf('assertDesktopBundleAvailable()')
     const configure = bootstrap.indexOf('configureElectronPaths(paths)')
-    const bundledProfile = bootstrap.indexOf('await installBundledProfileTemplate({')
+    // ADR-0518: the bundled-profile install moved inside reconcileGenerationPairingAtBoot
+    // (main/generation-remint.ts); the call site is the ordering marker now.
+    const generationReconcile = bootstrap.indexOf('await reconcileGenerationPairingAtBoot({')
     const ready = bootstrap.indexOf('await app.whenReady()')
     expect(guard).toBeGreaterThan(-1)
     // TRT-3: the bundle guard moved from before `ensureSageDirectoriesSync` to after
@@ -127,8 +129,14 @@ describe('default desktop document', () => {
     // sage-data-isolation gate), so the guard inherits that ordering. Asserting it again here by
     // searching for the literal `await ` would match the prose in this file's own comments.
     expect(bootstrap).toContain('if (app.isPackaged)')
-    expect(bundledProfile).toBeGreaterThan(configure)
-    expect(bundledProfile).toBeLessThan(ready)
+    expect(generationReconcile).toBeGreaterThan(configure)
+    expect(generationReconcile).toBeLessThan(ready)
+    // The callee must still own both facts the old inline block guaranteed: the install is
+    // packaged-gated and actually calls installBundledProfileTemplate.
+    const remintEntry = readFileSync(new URL('../src/main/generation-remint.ts', import.meta.url), 'utf8')
+    const reconcileFn = remintEntry.slice(remintEntry.indexOf('export async function reconcileGenerationPairingAtBoot'))
+    expect(reconcileFn).toContain('if (input.packaged)')
+    expect(reconcileFn.indexOf('await installBundledProfileTemplate({')).toBeGreaterThan(-1)
     // Match the call, not its argument list: `await main(paths)` became
     // `await main(paths, trialScope)` in ADR-0371 and would break a literal again.
     expect(guard).toBeLessThan(bootstrap.indexOf('await main('))
@@ -139,6 +147,6 @@ describe('default desktop document', () => {
     const admission = bootstrap.indexOf('assertBundledProfileAdmissibleSync(paths)')
     expect(reconcile).toBeGreaterThan(configure)
     expect(admission).toBeGreaterThan(reconcile)
-    expect(reconcile).toBeLessThan(bundledProfile)
+    expect(reconcile).toBeLessThan(generationReconcile)
   })
 })

@@ -29,7 +29,7 @@ import {
   verifyRuntimeArtifactAttestation,
 } from './runtime-artifact-attestation.js'
 
-const PROFILE_MANIFEST_SCHEMA_VERSION = 1
+export const PROFILE_MANIFEST_SCHEMA_VERSION = 1
 const GENERATION_NAME = /^[a-z0-9][a-z0-9-]{0,63}$/u
 
 /** One materialized profile ready to be handed to the host child process. */

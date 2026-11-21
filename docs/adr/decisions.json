@@ -20269,6 +20269,39 @@
           "constraints": []
         }
       ]
+    },
+    {
+      "id": "ADR-0518",
+      "title": "ADR-0518 · 本地 patch 写路径的代际 remint",
+      "status": "accepted（2026-11-21，DMG-06 实机走查发现的 packaged 死锁缺陷；用户选定方案 A）",
+      "date": "2026-11-21",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "remint = 活动代际 APFS clone + stage 上重跑 minter（readFileBytes 注入待写 patch 字节预测）+ receipt 沿用源行仅替换自有行重封存 + rename 就位 + writeActivePointer 激活；covered-by-shipped 只写 patch，其他 skip 具名拒绝不写 patch。",
+          "constraints": []
+        },
+        {
+          "id": "D2",
+          "text": "remint-context.json 封存 {schemaVersion:1, localPatchSha256, baseGeneration}：patch 摘要判同步、baseGeneration 记链的首个非 remint 祖先供模板前移判定。",
+          "constraints": []
+        },
+        {
+          "id": "D3",
+          "text": "启动 packaged 分支先 inspectGenerationPairing：remint 代际且 baseGeneration 未前移时跳过 installBundledProfileTemplate；模板前移照常 upgrade 后在新基座 remint；其余走原模板流程后 ensureGenerationPairing 兜底。",
+          "constraints": []
+        },
+        {
+          "id": "D4",
+          "text": "mcp save/remove 全部经 remint 端口：同字节幂等不写、remove 清空删文件不写 []、save/remove promise 队列串行化防交错提交。",
+          "constraints": []
+        },
+        {
+          "id": "D5",
+          "text": "写序 prepare（stage+seal 不动活态）→ writeLayer（活 patch）→ commit（rename+pointer）；pointer 失败由启动检测自愈，rename 后 pointer 未写的孤儿代际由确定性命名 alreadyPlaced 幂等接管。",
+          "constraints": []
+        }
+      ]
     }
   ]
 }
