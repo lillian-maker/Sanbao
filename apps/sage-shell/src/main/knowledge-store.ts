@@ -173,7 +173,11 @@ export function writeKnowledgeBases(root: string, bases: readonly KnowledgeBaseR
 
 export type KnowledgeBaseCreate =
   | { readonly state: 'saved', readonly baseId: string, readonly savedAt: string }
-  | { readonly state: 'unavailable', readonly reason: 'knowledge-store-unavailable' }
+  | {
+    readonly state: 'unavailable'
+    readonly reason: 'knowledge-store-unavailable'
+      | 'skill-id-refused' | 'skill-path-refused' | 'skill-files-refused'
+  }
 
 /**
  * Append one base to the index (T12 write half).

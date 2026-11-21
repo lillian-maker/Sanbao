@@ -85,6 +85,37 @@ export function isKnowledgeBaseSavedReceipt(value: unknown): value is { readonly
     && typeof record.savedAt === 'string' && isCanonicalIsoTimestamp(record.savedAt)
 }
 
+/** W9-B-2 / ADR-0517 D2: deterministic skill-payload refusals ride the receipt channel so the
+ *  caller sees the named code; IO failures stay on the framework unavailable path. */
+export type KnowledgeWriteOutcome =
+  | { readonly state: 'saved', readonly baseId: string, readonly savedAt: string }
+  | { readonly state: 'rejected', readonly code: string, readonly message: string }
+
+type SkillInstallRejectCode = 'skill-id-refused' | 'skill-path-refused' | 'skill-files-refused'
+
+const SKILL_INSTALL_REJECT_MESSAGES: Readonly<Record<SkillInstallRejectCode, string>> = {
+  'skill-id-refused': '技能标识不是合法的包目录名',
+  'skill-path-refused': '技能包内文件路径越出包根',
+  'skill-files-refused': '技能包文件数或单文件体积超出上限',
+}
+
+export function skillInstallRejection(code: SkillInstallRejectCode): { readonly state: 'rejected', readonly code: string, readonly message: string } {
+  return { state: 'rejected', code, message: SKILL_INSTALL_REJECT_MESSAGES[code] }
+}
+
+export function isSkillInstallRejection(value: unknown): value is { readonly state: 'rejected', readonly code: string, readonly message: string } {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
+  const record = value as Record<string, unknown>
+  if (record.state !== 'rejected' || typeof record.code !== 'string' || typeof record.message !== 'string') return false
+  return record.code in SKILL_INSTALL_REJECT_MESSAGES
+    && record.message === SKILL_INSTALL_REJECT_MESSAGES[record.code as SkillInstallRejectCode]
+}
+
+/** The admitted value is either the saved receipt or a named skill refusal — never a third shape. */
+export function isKnowledgeWriteOutcome(value: unknown): value is KnowledgeWriteOutcome {
+  return isKnowledgeBaseSavedReceipt(value) || isSkillInstallRejection(value)
+}
+
 export function isSettingsSavedReceipt(value: unknown): value is { readonly state: 'saved', readonly family: 'general' | 'shortcuts' | 'usage' | 'onboarding' | 'notifications', readonly savedAt: string | null } {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
   const record = value as Record<string, unknown>

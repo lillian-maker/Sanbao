@@ -180,9 +180,12 @@ export function ExtensionsPage({ controller, onUseSkill }: { readonly controller
     }
     return { 插件: [], 技能: [], 连接器: [], 智能体: [] }
   })
-  const addLocalItem = (targetKind: ExtensionKind, entry: { readonly id: string; readonly displayName: string; readonly version: string; readonly origin: 'user' }, onRecorded?: (ok: boolean, code: string | null) => void) => {
+  const addLocalItem = (targetKind: ExtensionKind, entry: { readonly id: string; readonly displayName: string; readonly version: string; readonly origin: 'user', readonly files?: readonly { readonly path: string, readonly content: string }[] }, onRecorded?: (ok: boolean, code: string | null) => void) => {
+    // The session bag keeps identity fields only — file payloads are install input,
+    // not roster state (ADR-0517 D2).
+    const bagEntry = { id: entry.id, displayName: entry.displayName, version: entry.version, origin: entry.origin }
     setLocalItems((prev) => {
-      const next = { ...prev, [targetKind]: [...prev[targetKind].filter((x) => x.id !== entry.id), entry] }
+      const next = { ...prev, [targetKind]: [...prev[targetKind].filter((x) => x.id !== entry.id), bagEntry] }
       writeSessionWindowBag({ sageLocalExtensions: next })
       return next
     })
@@ -194,6 +197,7 @@ export function ExtensionsPage({ controller, onUseSkill }: { readonly controller
         id: entry.id,
         displayName: entry.displayName,
         version: entry.version,
+        ...(entry.files === undefined ? {} : { files: entry.files }),
       }).then((outcome) => {
         if (!outcome.ok) {
           setAddNote(explainRefusal('扩展声明未写入', outcome.code ?? 'knowledge-store-unavailable'))

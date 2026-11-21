@@ -242,6 +242,44 @@ describe('POST /.sage/knowledge/bases — the committed write and its refusal', 
       items: [{ id: 'mcp:github', displayName: 'GitHub:MCP', version: '1.2.0' }],
     })
   })
+
+  it('W9-B-2: skills files payload passes the grammar; non-skills categories and unsafe shapes are refused at parse', async () => {
+    const providers = assemble(await freshRoot())
+    const skillFile = { path: 'SKILL.md', content: '---\nname: deep-research\n---\n' }
+
+    // skills + files parses and reaches the write port (raw store answers store-unavailable here).
+    const accepted = await call(providers, {
+      kind: 'install-extension', category: 'skills', id: 'deep-research',
+      displayName: '深入研究', version: '1.0.0', files: [skillFile],
+    })
+    expect(accepted.status).toBe(200)
+    expect(await accepted.json()).toMatchObject({ code: 'knowledge-store-unavailable' })
+
+    // files on a non-skills category is a grammar violation, not a store refusal.
+    for (const category of ['connectors', 'agents', 'plugins'] as const) {
+      const refused = await call(providers, {
+        kind: 'install-extension', category, id: 'x', displayName: 'X', files: [skillFile],
+      })
+      expect(refused.status).toBe(400)
+      expect(await refused.json()).toMatchObject({ code: 'invalid-knowledge-write' })
+    }
+
+    // Path escape, empty content, and oversized file count are all grammar violations.
+    const badPayloads: unknown[] = [
+      [{ path: '../evil.md', content: 'x' }],
+      [{ path: 'SKILL.md', content: '' }],
+      Array.from({ length: 17 }, (_, i) => ({ path: `f${String(i)}.md`, content: 'x' })),
+      [{ path: 'SKILL.md', content: 'x', extra: 1 }],
+    ]
+    for (const files of badPayloads) {
+      const refused = await call(providers, {
+        kind: 'install-extension', category: 'skills', id: 'deep-research',
+        displayName: '深入研究', files,
+      })
+      expect(refused.status).toBe(400)
+      expect(await refused.json()).toMatchObject({ code: 'invalid-knowledge-write' })
+    }
+  })
 })
 
 describe('document import through the route (A06)', () => {

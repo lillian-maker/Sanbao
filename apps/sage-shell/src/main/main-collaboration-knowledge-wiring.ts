@@ -9,6 +9,7 @@ import { mutateMemoryStore, readMemoryStore } from './memory-store.js'
 import { mutateReviewStore, readReviewStore } from './review-store.js'
 import { mutateGraphStore, readKnowledgeGraphProjection } from './graph-store.js'
 import { mutateInboxChannels, readInboxChannels } from './inbox-channel-store.js'
+import { installSkillFiles, skillBodyExists } from './skill-install.js'
 import { readProposals } from './proposal-store.js'
 import { inboxDropDir } from './inbox-provider-file.js'
 import { mutateBillingStore, readBillingStore } from './billing-store.js'
@@ -22,6 +23,17 @@ export function createKnowledgeAndCollaborationWiring(paths: SagePaths) {
       if (request.kind === 'install-extension') {
         if (request.category === 'plugins') {
           return { state: 'unavailable' as const, reason: 'knowledge-store-unavailable' as const }
+        }
+        // ADR-0517 D2 / W9-B-2: a skills payload materializes the bundle into the
+        // runtime-discovered root first; the declaration row below stays a receipt.
+        if (request.category === 'skills' && request.files !== undefined) {
+          const installed = installSkillFiles(paths.harnessHome, request.id, request.files)
+          if (installed.state === 'refused') {
+            return { state: 'unavailable' as const, reason: installed.code }
+          }
+          if (installed.state === 'unavailable') {
+            return { state: 'unavailable' as const, reason: 'knowledge-store-unavailable' as const }
+          }
         }
         const cat = request.category
         const ok = writeExtensionsCategoryLayer(paths, cat, [{
@@ -246,8 +258,12 @@ export function createKnowledgeAndCollaborationWiring(paths: SagePaths) {
 
 export function buildLocalSkillsRoster(paths: SagePaths) {
   const extSkills = readExtensionsUserLayer(paths).entries.skills
+  // ADR-0517 D3 / W9-B-2: a declaration row is invocable only while its skill body
+  // exists under the runtime-discovered root; receipts without bodies stay out.
   const userSkillRows = extSkills.state === 'read'
-    ? extSkills.items.map((s) => ({ name: s.id, description: s.displayName, source: 'user' as const, provider: 'local', userInvocable: true, modelInvocable: true }))
+    ? extSkills.items
+      .filter((s) => skillBodyExists(paths.harnessHome, s.id))
+      .map((s) => ({ name: s.id, description: s.displayName, source: 'user' as const, provider: 'local', userInvocable: true, modelInvocable: true }))
     : []
   const bundleSkillNames = [
     ...new Set([

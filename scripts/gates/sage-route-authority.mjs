@@ -2422,14 +2422,14 @@ function knowledgeAdmissionViolations(mainAppServiceText, localSystemRunnersText
   }
   const block = extractFunctionBlock(mainAppServiceText, 'createKnowledgeWriteRunner')
   if (block === null) return [...violations, 'createKnowledgeWriteRunner is missing from the main app-service assembly']
-  if (!block.includes("admitLocalSystemWrite<{ readonly state: 'saved', readonly baseId: string, readonly savedAt: string }>({")) {
-    violations.push('the knowledge runner must enter admitLocalSystemWrite with its exact DTO type')
+  if (!block.includes('admitLocalSystemWrite<KnowledgeWriteOutcome>({')) {
+    violations.push('the knowledge runner must enter admitLocalSystemWrite with its exact outcome type')
   }
   if (!block.includes("unavailableCode: 'knowledge-store-unavailable'")) {
     violations.push('the knowledge runner must use its route-specific unavailable code')
   }
-  if (!block.includes('validatesWriteValue: isKnowledgeBaseSavedReceipt')) {
-    violations.push('the knowledge runner must validate the exact create receipt')
+  if (!block.includes('validatesWriteValue: isKnowledgeWriteOutcome')) {
+    violations.push('the knowledge runner must validate the exact write outcome')
   }
   const serviceJsonCalls = [...block.matchAll(/serviceJson\(/gu)].length
   if (serviceJsonCalls !== 2) {

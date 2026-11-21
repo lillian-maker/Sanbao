@@ -1,0 +1,76 @@
+import { existsSync, mkdirSync, renameSync, writeFileSync } from 'node:fs'
+import { dirname, join, resolve, sep } from 'node:path'
+
+/**
+ * W9-B-2 / ADR-0517 D2: skill bundle materialization.
+ *
+ * The runtime discovers skills under `$DSH_HOME/skills` (skill-filesystem user-dsh root,
+ * `includeDefaultRoots` + `watch`). Sage owns `paths.harnessHome` as the only `DSH_HOME`
+ * the harness child receives, so `<harnessHome>/skills/<id>/` is the one authoritative
+ * install root — no cordis config or profile patch is needed.
+ *
+ * A skill body is real only when `SKILL.md` (directory bundle) exists on disk. Declaration
+ * rows in `extensions/skills.json` remain receipts; the roster filters by this existence
+ * check so a receipt never claims invocability.
+ */
+
+const SKILL_ID = /^[a-z0-9][a-z0-9-]{0,62}$/u
+const MAX_BUNDLE_FILES = 16
+const MAX_FILE_CHARS = 65_536
+const MAX_TOTAL_CHARS = 262_144
+
+export interface SkillInstallFile {
+  readonly path: string
+  readonly content: string
+}
+
+export type SkillInstallOutcome =
+  | { readonly state: 'installed' }
+  | { readonly state: 'refused'; readonly code: 'skill-id-refused' | 'skill-path-refused' | 'skill-files-refused' }
+  | { readonly state: 'unavailable'; readonly code: 'skill-write-unavailable' }
+
+function bundleDir(harnessHome: string, skillId: string): string | null {
+  if (!SKILL_ID.test(skillId)) return null
+  return join(harnessHome, 'skills', skillId)
+}
+
+/** True when `<harnessHome>/skills/<id>/SKILL.md` exists — the runtime-discoverable body. */
+export function skillBodyExists(harnessHome: string, skillId: string): boolean {
+  const dir = bundleDir(harnessHome, skillId)
+  return dir !== null && existsSync(join(dir, 'SKILL.md'))
+}
+
+/**
+ * Materialize a skill bundle into the runtime-discovered root.
+ * Files are written per-file via tmp+rename so a reader never sees a partial file;
+ * unknown pre-existing files in the bundle dir are left untouched (idempotent reinstall).
+ */
+export function installSkillFiles(harnessHome: string, skillId: string, files: readonly SkillInstallFile[]): SkillInstallOutcome {
+  const dir = bundleDir(harnessHome, skillId)
+  if (dir === null) return { state: 'refused', code: 'skill-id-refused' }
+  if (files.length === 0 || files.length > MAX_BUNDLE_FILES) return { state: 'refused', code: 'skill-files-refused' }
+  let totalChars = 0
+  const targets: { readonly absolute: string, readonly content: string }[] = []
+  for (const file of files) {
+    if (file.content.length === 0 || file.content.length > MAX_FILE_CHARS) return { state: 'refused', code: 'skill-files-refused' }
+    totalChars += file.content.length
+    if (totalChars > MAX_TOTAL_CHARS) return { state: 'refused', code: 'skill-files-refused' }
+    const segments = file.path.split('/')
+    if (segments.some((s) => s === '' || s === '.' || s === '..')) return { state: 'refused', code: 'skill-path-refused' }
+    const absolute = resolve(dir, file.path)
+    if (!absolute.startsWith(dir + sep)) return { state: 'refused', code: 'skill-path-refused' }
+    targets.push({ absolute, content: file.content })
+  }
+  try {
+    mkdirSync(dir, { recursive: true, mode: 0o700 })
+    for (const target of targets) {
+      mkdirSync(dirname(target.absolute), { recursive: true, mode: 0o700 })
+      const tmp = `${target.absolute}.tmp-${process.pid}`
+      writeFileSync(tmp, target.content, { mode: 0o600 })
+      renameSync(tmp, target.absolute)
+    }
+  } catch {
+    return { state: 'unavailable', code: 'skill-write-unavailable' }
+  }
+  return { state: 'installed' }
+}

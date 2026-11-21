@@ -16,7 +16,7 @@ import type {
   WorkspaceMeta,
   WorkspaceMutationRequest,
 } from './contracts.js'
-import { MAX_KNOWLEDGE_IMPORT_BYTES, MAX_KNOWLEDGE_IMPORT_CHARS, REGRESSION_EVIDENCE_REF, parseGeneralSettingsPatch, parseNotificationPatch, parseOnboardingPatch, parseShortcutSettingsPatch, parseUsageThresholdPatch } from './contracts.js'
+import { MAX_KNOWLEDGE_IMPORT_BYTES, MAX_KNOWLEDGE_IMPORT_CHARS, MAX_SKILL_INSTALL_FILES, MAX_SKILL_INSTALL_FILE_CHARS, MAX_SKILL_INSTALL_TOTAL_CHARS, REGRESSION_EVIDENCE_REF, SKILL_INSTALL_PATH, parseGeneralSettingsPatch, parseNotificationPatch, parseOnboardingPatch, parseShortcutSettingsPatch, parseUsageThresholdPatch } from './contracts.js'
 import type { BillingWriteRequest, DomainTicketWriteRequest, GraphEntityFactDraft, GraphWriteRequest, InboxChannelWriteRequest, InboxMessageWriteRequest, KnowledgeBaseCreateRequest, CollaborationWriteRequest, ExpertWriteRequest, MemoryWriteRequest, PluginInstallRouteRequest, ReviewWriteRequest, TeamWriteRequest, WorkspaceRuleWriteRequest } from './contracts.js'
 import { parseSageActionIntentV2 } from './command-contracts.js'
 import { isDeviceDraftId } from './draft-custody-admission.js'
@@ -1635,18 +1635,40 @@ function parseKnowledgeWrite(body: string): KnowledgeBaseCreateRequest | undefin
     return { kind: 'document-import', baseId: baseId.trim(), fileName: fileName.trim(), text }
   }
   if (record.kind === 'install-extension') {
-    if (keys !== 'category,displayName,id,kind' && keys !== 'category,displayName,id,kind,version') return undefined
+    const hasFiles = 'files' in record
+    const allowedKeys = hasFiles
+      ? (keys === 'category,displayName,files,id,kind' || keys === 'category,displayName,files,id,kind,version')
+      : (keys === 'category,displayName,id,kind' || keys === 'category,displayName,id,kind,version')
+    if (!allowedKeys) return undefined
     const { category, id, displayName, version } = record
     if (category !== 'plugins' && category !== 'skills' && category !== 'connectors' && category !== 'agents') return undefined
     if (typeof id !== 'string' || id.trim() === '' || id.trim().length > 128) return undefined
     if (typeof displayName !== 'string' || displayName.trim() === '' || displayName.trim().length > 200) return undefined
     if (version !== undefined && (typeof version !== 'string' || version.trim() === '' || version.trim().length > 64)) return undefined
+    const parsedFiles: { path: string, content: string }[] = []
+    if (hasFiles) {
+      const rawFiles: unknown = record.files
+      if (category !== 'skills' || !Array.isArray(rawFiles) || rawFiles.length === 0 || rawFiles.length > MAX_SKILL_INSTALL_FILES) return undefined
+      let totalChars = 0
+      for (const file of rawFiles) {
+        if (file === null || typeof file !== 'object' || Array.isArray(file)) return undefined
+        const fileKeys = Object.keys(file as Record<string, unknown>).sort().join(',')
+        if (fileKeys !== 'content,path') return undefined
+        const { path, content } = file as Record<string, unknown>
+        if (typeof path !== 'string' || !SKILL_INSTALL_PATH.test(path) || path.split('/').includes('..')) return undefined
+        if (typeof content !== 'string' || content.length === 0 || content.length > MAX_SKILL_INSTALL_FILE_CHARS) return undefined
+        totalChars += content.length
+        if (totalChars > MAX_SKILL_INSTALL_TOTAL_CHARS) return undefined
+        parsedFiles.push({ path, content })
+      }
+    }
     return {
       kind: 'install-extension',
       category,
       id: id.trim(),
       displayName: displayName.trim(),
       ...(typeof version === 'string' ? { version: version.trim() } : {}),
+      ...(parsedFiles.length > 0 ? { files: parsedFiles } : {}),
     }
   }
   if (keys !== 'name,scope,workspaceRefs' && !(record.kind === 'base-create' && keys === 'kind,name,scope,workspaceRefs')) return undefined

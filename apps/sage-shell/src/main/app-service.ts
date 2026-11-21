@@ -31,9 +31,9 @@ import type { BillingRead, BillingWriteOutcome } from './billing-store.js'
 import { createAcceptanceDecideRunner, createApprovalGrantRevokeRunner, createArtifactDiffRunner, createArtifactVersionsRunner, createAttachmentThumbnailRunner, createAutomationWriteRunner, createDiagnosticsExportRunner, createDomainWriteRunner, createKnowledgeReadRunner, createMcpReadRunner, createMcpWriteRunner, createNotificationWriteRunner, createPluginInstallReadRunner, createPluginInstallWriteRunner, createWorkspaceRulesReadRunner, createWorkspaceRulesWriteRunner } from './local-system-runners.js'
 import { createInboxChannelsReadRunner, createInboxChannelsWriteRunner, createInboxMessagesReadRunner, createInboxMessagesWriteRunner } from './app-service-inbox-runners.js'
 import { hasExactKeys, isCanonicalIsoTimestamp } from './dto-validation.js'
-import { collaborationRejectionBody, isBillingWriteOutcome, isCollaborationRejection, isCollaborationWriteOutcome, isExpertDirectorySliceRead, isExpertDirectoryWriteOutcome, isExtensionsStoredRead, isKnowledgeBaseSavedReceipt, isKnowledgeGraphReadValue, isGraphWriteOutcome, isLocalSystemBootstrapState, isMemoryReadValue, isMemoryWriteOutcome, isPluginCatalogReadValue, isReviewReadValue, isReviewWriteOutcome, isSettingsSavedReceipt } from './app-service-verdicts.js'
+import { collaborationRejectionBody, isBillingWriteOutcome, isCollaborationRejection, isCollaborationWriteOutcome, isExpertDirectorySliceRead, isExpertDirectoryWriteOutcome, isExtensionsStoredRead, isKnowledgeGraphReadValue, isGraphWriteOutcome, isKnowledgeWriteOutcome, isLocalSystemBootstrapState, isMemoryReadValue, isMemoryWriteOutcome, isPluginCatalogReadValue, isReviewReadValue, isReviewWriteOutcome, isSettingsSavedReceipt, skillInstallRejection } from './app-service-verdicts.js'
 import type { PluginCatalogReadValue } from '../appservice/contracts.js'
-import type { CollaborationWriteOutcome } from './app-service-verdicts.js'
+import type { CollaborationWriteOutcome, KnowledgeWriteOutcome } from './app-service-verdicts.js'
 export type { CollaborationWriteOutcome } from './app-service-verdicts.js'
 export type { SageAppServiceOptions } from './app-service-options.js'
 import type { SageAppServiceOptions } from './app-service-options.js'
@@ -568,10 +568,10 @@ function createCollaborationWriteRunner(options: SageAppServiceOptions): (reques
 function createKnowledgeWriteRunner(options: SageAppServiceOptions): (request: KnowledgeBaseCreateRequest) => Promise<Response> {
   return async (request) => {
     const correlation = options.callerBinding?.correlation ?? randomUUID()
-    const result = await admitLocalSystemWrite<{ readonly state: 'saved', readonly baseId: string, readonly savedAt: string }>({
+    const result = await admitLocalSystemWrite<KnowledgeWriteOutcome>({
       correlation,
       unavailableCode: 'knowledge-store-unavailable',
-      validatesWriteValue: isKnowledgeBaseSavedReceipt,
+      validatesWriteValue: isKnowledgeWriteOutcome,
       ports: {
         verifyCaller: async () => {
           const binding = options.callerBinding
@@ -587,8 +587,16 @@ function createKnowledgeWriteRunner(options: SageAppServiceOptions): (request: K
         },
         write: async () => {
           const saved = options.knowledgeCreate?.(request)
-          if (saved === undefined || saved.state !== 'saved') return { state: 'unavailable' as const }
-          return { state: 'allowed' as const, value: { state: 'saved' as const, baseId: saved.baseId, savedAt: saved.savedAt } }
+          if (saved === undefined) return { state: 'unavailable' as const }
+          if (saved.state === 'saved') {
+            return { state: 'allowed' as const, value: { state: 'saved' as const, baseId: saved.baseId, savedAt: saved.savedAt } }
+          }
+          // W9-B-2: deterministic skill-payload refusals are receipts, not outages —
+          // they reach the caller under their own code instead of the generic store code.
+          if (saved.reason !== 'knowledge-store-unavailable') {
+            return { state: 'allowed' as const, value: skillInstallRejection(saved.reason) }
+          }
+          return { state: 'unavailable' as const }
         },
         checkPostWriteFreshness: async (frameGeneration) => {
           const frame = options.framePolicySnapshot?.()

@@ -635,6 +635,13 @@ export interface ReadoutDiagnostics {
  *  `updatedAt` — the store mints the identity and stamps the time. */
 /** A06: one import carries a whole document. The route's body cap derives from this bound. */
 export const MAX_KNOWLEDGE_IMPORT_CHARS = 300_000
+
+/** W9-B-2 / ADR-0517 D2: bounds for the skills install-extension file payload. */
+export const MAX_SKILL_INSTALL_FILES = 16
+export const MAX_SKILL_INSTALL_FILE_CHARS = 65_536
+export const MAX_SKILL_INSTALL_TOTAL_CHARS = 262_144
+/** Relative in-bundle path: no leading slash, no `..` segments, portable segment charset. */
+export const SKILL_INSTALL_PATH = /^[A-Za-z0-9][A-Za-z0-9._/-]{0,127}$/u
 export const MAX_KNOWLEDGE_IMPORT_BYTES = 2 * 1024 * 1024
 
 export type KnowledgeBaseCreateRequest =
@@ -664,6 +671,10 @@ export type KnowledgeBaseCreateRequest =
     readonly id: string
     readonly displayName: string
     readonly version?: string
+    /** ADR-0517 D2 / W9-B-2: skill bundle payload — accepted only for category 'skills'.
+     *  Main materializes the files under <harnessHome>/skills/<id>/ so skill-filesystem
+     *  discovers them; without files the write remains a declaration receipt only. */
+    readonly files?: readonly { readonly path: string, readonly content: string }[]
   }
 
 /** QDR.P07 (Collaboration business objects): the one named write.

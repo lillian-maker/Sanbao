@@ -66,6 +66,40 @@ const GITHUB_MCP_SAVE = {
   url: 'https://api.githubcopilot.com/mcp/',
 } as const
 
+/** ADR-0517 D2 / W9-B-2: the deep-research skill bundle — the same Decision Tree and
+ *  Report Template the detail page documents, materialized as `SKILL.md` so
+ *  skill-filesystem discovers it under the Sage harness skills root. */
+const DEEP_RESEARCH_SKILL_FILES: readonly { readonly path: string, readonly content: string }[] = [{
+  path: 'SKILL.md',
+  content: [
+    '---',
+    'name: deep-research',
+    'description: 围绕研究主题收集资料，验证来源并进行交叉比对，整理为有引用支持的研究报告。',
+    '---',
+    '',
+    '# Deep Research',
+    '',
+    '## Decision Tree',
+    '',
+    '```',
+    'Research question',
+    '├─ Define scope and evidence needs',
+    '├─ Gather and cross-check sources',
+    '└─ Synthesize findings with citations',
+    '```',
+    '',
+    '## Report Template',
+    '',
+    '```',
+    '# Research report',
+    '',
+    '## Question and scope',
+    '## Findings and supporting evidence',
+    '```',
+    '',
+  ].join('\n'),
+}]
+
 function detailForEntry(kind: MarketKind, name: string): MarketDetailId | null {
   if (kind === '技能' && name === '深入研究') return 'deep-research'
   if (kind === '连接器' && name === 'GitHub') return 'github'
@@ -75,7 +109,7 @@ function detailForEntry(kind: MarketKind, name: string): MarketDetailId | null {
 function MarketDetailView({ detail, onBackToMarket, onInstallExtension }: {
   readonly detail: MarketDetailId
   readonly onBackToMarket: () => void
-  readonly onInstallExtension?: (kind: MarketKind, entry: { readonly id: string; readonly displayName: string; readonly version: string; readonly origin: 'user' }, onRecorded?: (ok: boolean, code: string | null) => void) => void
+  readonly onInstallExtension?: (kind: MarketKind, entry: { readonly id: string; readonly displayName: string; readonly version: string; readonly origin: 'user', readonly files?: readonly { readonly path: string, readonly content: string }[] }, onRecorded?: (ok: boolean, code: string | null) => void) => void
 }): ReactNode {
   const [detailNote, setDetailNote] = useState('')
 
@@ -96,11 +130,11 @@ function MarketDetailView({ detail, onBackToMarket, onInstallExtension }: {
               setDetailNote('安装通道未接通；当前仅展示观测详情结构。')
               return
             }
-            setDetailNote('已加入本机技能列表：深入研究。知识库登记进行中。')
-            onInstallExtension('技能', { id: 'deep-research', displayName: '深入研究', version: '1.0.0', origin: 'user' }, (ok, code) => {
+            setDetailNote('技能包写入运行时技能根进行中。')
+            onInstallExtension('技能', { id: 'deep-research', displayName: '深入研究', version: '1.0.0', origin: 'user', files: DEEP_RESEARCH_SKILL_FILES }, (ok, code) => {
               setDetailNote(ok
-                ? '已加入本机技能列表：深入研究。知识库已登记；扩展安装治理链未建立，能力本体不可用。'
-                : `已加入本机技能列表：深入研究。${explainRefusal('知识库登记未生效', code, '扩展安装治理链未建立，能力本体不可用。')}`)
+                ? '已安装深入研究：技能文件已写入运行时技能根，技能快照刷新后即可在选择器调用；声明回执已登记。'
+                : `技能安装未生效：${explainRefusal('技能包未写入', code)}`)
             })
           }}>获取</button>
       </header>
@@ -166,7 +200,7 @@ export function ExtensionsMarketView({ kind, onKind, onBack, onAddConnector, ins
   readonly onBack: () => void
   readonly onAddConnector?: () => void
   readonly installedPluginsCount?: number | null
-  readonly onInstallExtension?: (kind: MarketKind, entry: { readonly id: string; readonly displayName: string; readonly version: string; readonly origin: 'user' }, onRecorded?: (ok: boolean, code: string | null) => void) => void
+  readonly onInstallExtension?: (kind: MarketKind, entry: { readonly id: string; readonly displayName: string; readonly version: string; readonly origin: 'user', readonly files?: readonly { readonly path: string, readonly content: string }[] }, onRecorded?: (ok: boolean, code: string | null) => void) => void
   /** T16 (ADR-0477): the host pluginManager inventory fold — preinstalled cards cite it as
    *  mount evidence; absent/unavailable keeps the honest "运行时未观测" line. */
   readonly pluginRuntime?: ExtensionsRuntimeRead | undefined

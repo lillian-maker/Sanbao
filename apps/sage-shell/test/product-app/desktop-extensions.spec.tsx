@@ -826,36 +826,42 @@ describe('market detail install receipts (W4 / ADR-0509)', () => {
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)) })
   }
 
-  it('reports the real knowledge-base receipt after 获取, never an unconditional success', async () => {
-    const posts: string[] = []
-    vi.stubGlobal('fetch', extensionsFetch(() => {
-      posts.push('/.sage/knowledge/bases')
+  it('installs the deep-research bundle through the governed write — files payload on the wire', async () => {
+    const bodies: unknown[] = []
+    vi.stubGlobal('fetch', extensionsFetch((init) => {
+      bodies.push(JSON.parse(String(init?.body)))
       return Response.json({ state: 'saved', baseId: 'ext-declaration' })
     }))
     const container = await mountPage()
     const detail = await openSkillDetail(container)
     await click(control(detail, '获取 深入研究'))
     await flushKnowledgeWrite()
-    expect(posts).toEqual(['/.sage/knowledge/bases'])
+    expect(bodies).toHaveLength(1)
+    const body = bodies[0] as Record<string, unknown>
+    expect(body).toMatchObject({ kind: 'install-extension', category: 'skills', id: 'deep-research', displayName: '深入研究' })
+    const files = body.files as { path: string, content: string }[]
+    expect(files).toHaveLength(1)
+    expect(files[0]!.path).toBe('SKILL.md')
+    expect(files[0]!.content).toContain('name: deep-research')
+    expect(files[0]!.content).toContain('## Decision Tree')
     const note = detail.querySelector('[role="status"]')!
-    expect(note.textContent).toContain('已加入本机技能列表：深入研究')
-    expect(note.textContent).toContain('知识库已登记')
-    expect(note.textContent).toContain('能力本体不可用')
+    expect(note.textContent).toContain('已安装深入研究')
+    expect(note.textContent).toContain('运行时技能根')
+    expect(note.textContent).not.toContain('能力本体不可用')
     expect(note.textContent).not.toContain('知识库登记进行中')
   })
 
-  it('surfaces the named refusal when the knowledge-base write is refused', async () => {
+  it('surfaces the named refusal when the skill install is refused', async () => {
     vi.stubGlobal('fetch', extensionsFetch(() =>
-      Response.json({ state: 'refused', code: 'knowledge-store-unavailable' }, { status: 503 })))
+      Response.json({ state: 'rejected', code: 'skill-id-refused', message: '技能标识不是合法的包目录名' })))
     const container = await mountPage()
     const detail = await openSkillDetail(container)
     await click(control(detail, '获取 深入研究'))
     await flushKnowledgeWrite()
     const note = detail.querySelector('[role="status"]')!
-    expect(note.textContent).toContain('已加入本机技能列表：深入研究')
-    expect(note.textContent).toContain('知识库登记未生效')
-    expect(note.textContent).toContain('能力本体不可用')
-    expect(note.textContent).not.toContain('知识库已登记')
+    expect(note.textContent).toContain('技能安装未生效')
+    expect(note.textContent).not.toContain('已安装深入研究')
+    expect(note.textContent).not.toContain('能力本体不可用')
   })
 })
 
