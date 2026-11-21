@@ -858,3 +858,100 @@ describe('market detail install receipts (W4 / ADR-0509)', () => {
     expect(note.textContent).not.toContain('知识库已登记')
   })
 })
+
+describe('connector market install writes a real MCP row (W9-B-1 / ADR-0517)', () => {
+  const extensionsWire = {
+    state: 'read',
+    capturedAt: '2026-11-21T00:00:00.000Z',
+    runtime: { state: 'unavailable', code: 'plugin-inventory-unavailable' },
+    entries: {
+      plugins: { state: 'read', items: [] },
+      skills: { state: 'unavailable', code: 'extensions-home-absent' },
+      connectors: { state: 'unavailable', code: 'extensions-home-absent' },
+      agents: { state: 'unavailable', code: 'extensions-home-absent' },
+    },
+  }
+  const mcpFetch = (mcp: (init?: RequestInit) => Response | Promise<Response>) => {
+    const calls: { url: string; method: string; body: unknown }[] = []
+    const fetcher = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input)
+      const method = init?.method ?? 'GET'
+      calls.push({ url, method, body: typeof init?.body === 'string' ? JSON.parse(init.body) : undefined })
+      if (url === '/.sage/extensions/mcp' && method === 'POST') return mcp(init)
+      if (url === '/.sage/extensions') return Response.json(extensionsWire)
+      return Response.json({ state: 'unavailable', code: 'not-found' }, { status: 404 })
+    })
+    return { calls, fetcher }
+  }
+  const openGithubDetail = async (container: HTMLElement) => {
+    await click(control(container, '市场'))
+    const market = container.querySelector('section[aria-label="扩展市场"]') as HTMLElement
+    await click(market.querySelector('[role="tab"][aria-label="连接器"]') as HTMLElement)
+    await click(control(market, '查看 GitHub 详情'))
+    return container.querySelector('section[aria-label="GitHub连接器详情"]') as HTMLElement
+  }
+  const mountPage = async () => {
+    const container = await mount(createElement(ExtensionsPage, { controller: createExtensionsController() }))
+    await act(async () => { await Promise.resolve() })
+    return container
+  }
+
+  it('saves one real mcp-client row on 获取 — never a declaration or knowledge write', async () => {
+    const { calls, fetcher } = mcpFetch(() => Response.json({
+      state: 'saved',
+      server: { id: 'mcp-client-github', serverName: 'github', transport: 'streamable-http', state: 'saved', tools: [] },
+    }))
+    vi.stubGlobal('fetch', fetcher)
+    const container = await mountPage()
+    const detail = await openGithubDetail(container)
+    // Honest transport/auth copy — no OAuth claim the client cannot honour.
+    expect(detail.textContent).toContain('Streamable HTTP')
+    expect(detail.textContent).toContain('Authorization 请求头')
+    expect(detail.textContent).not.toContain('OAuth')
+    await click(control(detail, '获取 GitHub'))
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)) })
+    const posts = calls.filter((call) => call.method === 'POST')
+    expect(posts).toHaveLength(1)
+    expect(posts[0]!.url).toBe('/.sage/extensions/mcp')
+    expect(posts[0]!.body).toEqual({
+      action: 'save',
+      serverName: 'github',
+      transport: 'streamable-http',
+      url: 'https://api.githubcopilot.com/mcp/',
+    })
+    const note = detail.querySelector('[role="status"]')!
+    expect(note.textContent).toContain('已保存 github')
+    expect(note.textContent).toContain('下次启动时挂载')
+    expect(note.textContent).toContain('Authorization')
+    expect(note.textContent).not.toContain('知识库')
+    expect(note.textContent).not.toContain('能力本体不可用')
+  })
+
+  it('surfaces the named refusal when the MCP save is refused', async () => {
+    const { calls, fetcher } = mcpFetch(() =>
+      Response.json({ state: 'refused', code: 'mcp-name-taken' }))
+    vi.stubGlobal('fetch', fetcher)
+    const container = await mountPage()
+    const detail = await openGithubDetail(container)
+    await click(control(detail, '获取 GitHub'))
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)) })
+    expect(calls.filter((call) => call.method === 'POST')).toHaveLength(1)
+    const note = detail.querySelector('[role="status"]')!
+    expect(note.textContent).toContain('保存被拒绝')
+    expect(note.textContent).toContain('已存在相同的内容')
+    expect(note.textContent).not.toContain('已保存 github')
+  })
+
+  it('surfaces the named unavailable when the MCP route cannot be read', async () => {
+    const { fetcher } = mcpFetch(() =>
+      Response.json({ state: 'unavailable', code: 'mcp-layer-unreadable' }))
+    vi.stubGlobal('fetch', fetcher)
+    const container = await mountPage()
+    const detail = await openGithubDetail(container)
+    await click(control(detail, '获取 GitHub'))
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)) })
+    const note = detail.querySelector('[role="status"]')!
+    expect(note.textContent).toContain('MCP 服务不可用')
+    expect(note.textContent).toContain('本次没有生效')
+  })
+})

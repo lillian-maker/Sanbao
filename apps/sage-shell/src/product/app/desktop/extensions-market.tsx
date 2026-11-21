@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 
 import { PluginMarketBoard } from './plugin-market.js'
 import type { ExtensionsRuntimeRead } from './extensions-controller.js'
+import { writeDesktopMcp } from './lifecycle-actions.js'
 import { explainRefusal } from './reason-copy.js'
 
 /** Loop-Q R11 line A + MECE P3 + P04 market details wave + T16 (ADR-0477): the extension
@@ -53,6 +54,17 @@ const CONNECTORS_DEFAULT: readonly (readonly [string, string])[] = [
   ['GitHub', '通过 MCP 获取仓库、议题、Pull Request 与研发上下文。'],
   ['Context7', '检索匹配版本的技术文档与示例。'],
 ]
+
+/** ADR-0517 D1/D5: the GitHub connector's install payload — one real `mcp-client` row
+ *  (`streamable-http` + endpoint), written through the governed `/.sage/extensions/mcp`
+ *  save. No credential material rides the payload; auth is a static `Authorization`
+ *  header the user adds afterwards (the client has no OAuth flow). */
+const GITHUB_MCP_SAVE = {
+  action: 'save',
+  serverName: 'github',
+  transport: 'streamable-http',
+  url: 'https://api.githubcopilot.com/mcp/',
+} as const
 
 function detailForEntry(kind: MarketKind, name: string): MarketDetailId | null {
   if (kind === '技能' && name === '深入研究') return 'deep-research'
@@ -117,22 +129,28 @@ function MarketDetailView({ detail, onBackToMarket, onInstallExtension }: {
       </div>
       <button type="button" className="text-button" aria-label="获取 GitHub"
         onClick={() => {
-          if (onInstallExtension === undefined) {
-            setDetailNote('安装通道未接通；当前仅展示观测详情结构。')
-            return
-          }
-          setDetailNote('已加入本机连接器列表：GitHub。知识库登记进行中。')
-          onInstallExtension('连接器', { id: 'mcp:github', displayName: 'GitHub (HTTP)', version: '1.0.1', origin: 'user' }, (ok, code) => {
-            setDetailNote(ok
-              ? '已加入本机连接器列表：GitHub。知识库已登记；扩展安装治理链未建立，能力本体不可用。'
-              : `已加入本机连接器列表：GitHub。${explainRefusal('知识库登记未生效', code, '扩展安装治理链未建立，能力本体不可用。')}`)
+          setDetailNote('正在保存 GitHub 连接器…')
+          void writeDesktopMcp(GITHUB_MCP_SAVE).then((outcome) => {
+            if (outcome.kind === 'saved') {
+              setDetailNote(`已保存 ${outcome.server.serverName}；下次启动时挂载。该服务需要认证——请在「添加自定义 MCP」中以同名重新保存并补充 Authorization 请求头（Bearer <token>）。`)
+              return
+            }
+            if (outcome.kind === 'refused') {
+              setDetailNote(explainRefusal('保存被拒绝', outcome.code))
+              return
+            }
+            if (outcome.kind === 'unavailable') {
+              setDetailNote(explainRefusal('MCP 服务不可用', outcome.code, '本次没有生效。'))
+              return
+            }
+            setDetailNote('保存结果异常——请在「添加自定义 MCP」中核对后再试。')
           })
         }}>获取</button>
     </header>
     <p className="page-note">通过 MCP 汇集 GitHub 仓库、议题、Pull Request 与评论等研发上下文。</p>
     <section className="extension-detail-section" aria-label="MCP 服务">
       <h2>MCP 服务 <span>1</span></h2>
-      <p>传输协议：HTTP · 认证方式：OAuth · 服务地址：https://api.githubcopilot.com/mcp/</p>
+      <p>传输协议：Streamable HTTP · 认证方式：Authorization 请求头（Bearer token）· 服务地址：https://api.githubcopilot.com/mcp/</p>
     </section>
     <section className="extension-detail-section" aria-label="Connector 说明">
       <h2>Connector 说明</h2>
