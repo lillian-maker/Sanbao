@@ -1109,6 +1109,27 @@ describe('local skill folder import (W9-B-3 follow-up / ADR-0517)', () => {
     expect(bodies).toHaveLength(0)
   })
 
+  it('snapshots picked files before clearing the input — Chromium FileList clears in place', async () => {
+    const { fetcher } = knowledgeFetch()
+    vi.stubGlobal('fetch', fetcher)
+    const container = await mountPage()
+    const form = await openSkillForm(container)
+    const input = form.querySelector<HTMLInputElement>('input[aria-label="技能文件夹选择"]')!
+    // Emulate the real platform contract: `input.files` is a live list that
+    // `value = ''` empties in place — a captured reference must not be reused.
+    const live = [bundleFile('snap-skill/SKILL.md', '---\nname: snap-skill\n---\n# Snap\n')]
+    Object.defineProperty(input, 'files', { get: () => live, configurable: true })
+    let storedValue = ''
+    Object.defineProperty(input, 'value', {
+      get: () => storedValue,
+      set: (next: string) => { storedValue = next; if (next === '') live.length = 0 },
+      configurable: true,
+    })
+    await act(async () => { input.dispatchEvent(new Event('change', { bubbles: true })) })
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)) })
+    expect(form.querySelector('[role="status"]')?.textContent).toContain('已读取「snap-skill」')
+  })
+
   it('keeps the plugin form unchanged — no folder picker on non-skill kinds', async () => {
     const { fetcher } = knowledgeFetch()
     vi.stubGlobal('fetch', fetcher)

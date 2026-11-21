@@ -36,3 +36,10 @@ W9-B-2 之后，「添加本机技能」表单仍是纯声明路径： name/id �
 - `test/local-skill-import.spec.ts` 8 用例：路径剥离、不可表示路径跳过、缺/空/超限 manifest、文件数与总量上限、非 manifest 越界文件跳过、id 回退、空选择。
 - `desktop-extensions.spec.tsx` 新增 3 用例：完整 pick→保存→wire files 载荷（含 skipped 明示与 frontmatter 预填）、缺 SKILL.md 具名拒绝且禁用保存零写、插件表单无 picker。
 - `pnpm run gate`（quick）结果见提交说明。
+
+## Follow-up · 真机 FileList 修复（同日 DMG 走查发现）
+
+- **缺陷**：`onChange` 先取 `event.currentTarget.files` 再置 `value=''`。Chromium 的 FileList 是活引用，清空 value 会**原地**清空已捕获列表——`pickSkillFolder` 收到 length 0 静默 return，表单无任何反馈。jsdom 的 files 是静态注入数组，37 个 spec 无法复现。
+- **修复**：`Array.from(...)` 在清空前快照为数组；`pickSkillFolder` 形参改为 `readonly PickedFileLike[]`。`observed-pages.tsx` 的单文件导入取 `files?.[0]` 得到的是 File 对象快照，不受影响，未改。
+- **回归 spec**：desktop-extensions 新增用例用 getter + `live.length = 0` 仿真原地清空语义——旧实现下该用例红、新实现绿。
+- **教训归类**：P-06（把平台行为当常量）——jsdom 语义被当成了 Chromium 语义；picker 类交互的验收必须过真机。

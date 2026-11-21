@@ -17,7 +17,7 @@ import { readSessionWindowBag, writeSessionWindowBag } from './settings-view.js'
 import { searchDesktop, SEARCH_MATCHED_FIELD_LABELS, type DesktopSearchOutcome, type DesktopSearchSessions } from './search.js'
 import { readCommandRecents, recordCommandPick } from './command-recents.js'
 import { explainRefusal } from './reason-copy.js'
-import { readPickedSkillBundle, type SkillSourceBundle } from './local-skill-import.js'
+import { readPickedSkillBundle, type PickedFileLike, type SkillSourceBundle } from './local-skill-import.js'
 
 /** T03-D: an opaque base session id shown as a short, bounds-safe摘录 — never a substitute for the
  *  real snippet beside it. */
@@ -213,10 +213,10 @@ export function ExtensionsPage({ controller, onUseSkill }: { readonly controller
       void controller?.refresh()
     }
   }
-  const pickSkillFolder = async (fileList: FileList | null) => {
-    if (fileList === null || fileList.length === 0) return
+  const pickSkillFolder = async (files: readonly PickedFileLike[]) => {
+    if (files.length === 0) return
     setLocalSkillNote('正在读取技能文件夹…')
-    const outcome = await readPickedSkillBundle(fileList)
+    const outcome = await readPickedSkillBundle(files)
     if (!outcome.ok) {
       setLocalSkillBundle(null)
       setLocalSkillNote(outcome.message)
@@ -357,7 +357,9 @@ export function ExtensionsPage({ controller, onUseSkill }: { readonly controller
           onClick={() => skillDirInputRef.current?.click()}>选择技能文件夹</button>
         <input ref={(element) => { if (element !== null) element.setAttribute('webkitdirectory', '') }} type="file" hidden
           aria-label="技能文件夹选择" onChange={(event) => {
-            const files = event.currentTarget.files
+            // Chromium's FileList is live: clearing `value` empties it, so snapshot the
+            // picked files before the reset that lets the same folder fire `change` again.
+            const files = Array.from(event.currentTarget.files ?? [])
             event.currentTarget.value = ''
             void pickSkillFolder(files)
           }} />
