@@ -4,7 +4,7 @@
 - 类别：surface
 - 日期：2026-11-21
 - ADR：[ADR-0515](../../../adr/ADR-0515.md)
-- 状态：代码与单元证据已落；真实飞书租户联调与 UI 渠道源选择器为后续项
+- 状态：代码与单元证据已落；真实飞书租户联调为后续项。渠道 UI 接入已由 [ADR-0516](2026-11-21-inbox-platform-channel-ui.md) 完成。
 
 ## Problem
 
@@ -31,7 +31,7 @@
 
 - 飞书渠道凭据值路径：renderer 写名 → `credentials/set`（write-only）→ poller `credentialPresence`（describe）→ provider `resolve`（值只进调用帧）→ 飞书官方端点。renderer、日志、channels.json、poll record 四面均无值。
 - 企微渠道记录可建（source:'platform'）但每次轮询具名 `inbox-provider-not-wired`，channel 进 `error` 态——诚实不可用，不假装已接。
-- 渠道创建 UI 尚无 source/chatId 表单项；platform 渠道当前只能经 `/.sage/inbox/channels` 直写创建，UI 选择器是后续小项。
+- 渠道创建 UI 已由 [ADR-0516](2026-11-21-inbox-platform-channel-ui.md) 补齐（接入方式选择、chatId、平台凭据卡）；platform 渠道不再只能经 `/.sage/inbox/channels` 直写创建。
 - `chatId` 随渠道读视图下发（标识符非密钥）；旧记录无字段解析为 `null`。
 
 ## 验证

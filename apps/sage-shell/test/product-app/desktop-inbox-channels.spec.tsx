@@ -34,6 +34,7 @@ const CHANNELS = [
   },
   {
     channelId: 'INB-BBBBBBBB', type: 'wecom', source: 'platform', name: '客服群',
+    chatId: 'wr_chat_88213',
     credentialsRef: null,
     wakePolicy: { mode: 'poll', intervalSec: 600 }, deliveryMode: 'silent', status: 'error',
     lastPollAt: null, lastError: 'credentials-missing', dropDirectory: null,
@@ -41,13 +42,27 @@ const CHANNELS = [
   },
 ] as const
 
-function stubFetch() {
+function stubFetch(options: { credentialConfigured?: boolean } = {}) {
+  let credentialConfigured = options.credentialConfigured ?? false
   const calls: Array<{ method: string, url: string, body?: unknown }> = []
   const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
     const method = init?.method ?? 'GET'
-    const body = typeof init?.body === 'string' ? JSON.parse(init.body) as unknown : undefined
+    const body = typeof init?.body === 'string' ? JSON.parse(init.body) as Record<string, unknown> : undefined
     calls.push({ method, url, body })
+    if (url === '/.sage/credentials') {
+      if (body?.action === 'describe') {
+        return new Response(JSON.stringify({
+          state: 'read',
+          entries: [{ name: body.name, configured: credentialConfigured, source: credentialConfigured ? 'file' : null, writable: true }],
+        }), { status: 200, headers: { 'content-type': 'application/json' } })
+      }
+      if (body?.action === 'set') {
+        credentialConfigured = true
+        return new Response(JSON.stringify({ state: 'saved', name: body.name }), { status: 200, headers: { 'content-type': 'application/json' } })
+      }
+      return new Response(JSON.stringify({ state: 'refused', code: 'unrecognised' }), { status: 200, headers: { 'content-type': 'application/json' } })
+    }
     if (method === 'GET') {
       return new Response(JSON.stringify({ state: 'read', channels: CHANNELS, capturedAt: '2026-11-10T00:00:00.000Z' }), { status: 200, headers: { 'content-type': 'application/json' } })
     }
@@ -55,6 +70,10 @@ function stubFetch() {
   })
   vi.stubGlobal('fetch', fetchMock)
   return calls
+}
+
+function channelPosts(calls: Array<{ method: string, url: string, body?: unknown }>) {
+  return calls.filter((call) => call.method === 'POST' && call.url === '/.sage/inbox/channels')
 }
 
 async function mountSection() {
@@ -107,7 +126,7 @@ describe('inbox channels section (S047/S051/S052)', () => {
     const readsBefore = calls.filter((call) => call.method === 'GET').length
     act(() => { button(region, '暂停渠道 产品讨论群').click() })
     await act(async () => {})
-    const post = calls.find((call) => call.method === 'POST')
+    const post = channelPosts(calls).at(-1)
     expect(post?.body).toEqual({ action: 'channel-update', channelId: 'INB-AAAAAAAA', status: 'paused' })
     expect(calls.filter((call) => call.method === 'GET').length).toBeGreaterThan(readsBefore)
   })
@@ -118,7 +137,7 @@ describe('inbox channels section (S047/S051/S052)', () => {
     const region = container.querySelector('[aria-label="消息渠道"]') as HTMLElement
     act(() => { button(region, '移除渠道 客服群').click() })
     await act(async () => {})
-    const post = calls.find((call) => call.method === 'POST')
+    const post = channelPosts(calls).at(-1)
     expect(post?.body).toEqual({ action: 'channel-remove', channelId: 'INB-BBBBBBBB' })
   })
 
@@ -136,7 +155,7 @@ describe('inbox channels section (S047/S051/S052)', () => {
     })
     act(() => { button(region, '保存新渠道').click() })
     await act(async () => {})
-    const post = calls.find((call) => call.method === 'POST')
+    const post = channelPosts(calls).at(-1)
     expect(post?.body).toMatchObject({
       action: 'channel-create', type: 'feishu', name: '海外群',
       wakePolicy: { mode: 'poll', intervalSec: 300 },
@@ -155,7 +174,7 @@ describe('inbox channels section (S047/S051/S052)', () => {
       select.dispatchEvent(new Event('change', { bubbles: true }))
     })
     await act(async () => {})
-    const post = calls.find((call) => call.method === 'POST')
+    const post = channelPosts(calls).at(-1)
     expect(post?.body).toEqual({ action: 'channel-update', channelId: 'INB-AAAAAAAA', deliveryMode: 'digest' })
   })
 
@@ -201,5 +220,121 @@ describe('inbox channels section (S047/S051/S052)', () => {
     } finally {
       vi.useRealTimers()
     }
+  })
+
+  it('平台接入渠道创建带 source/chatId 并自动派生凭据名', async () => {
+    const calls = stubFetch()
+    const container = await mountSection()
+    const region = container.querySelector('[aria-label="消息渠道"]') as HTMLElement
+    act(() => { button(region, '添加消息渠道').click() })
+    await act(async () => {})
+    const form = region.querySelector('[aria-label="新建消息渠道"]') as HTMLElement
+    const sourceSelect = form.querySelector<HTMLSelectElement>('select[aria-label="接入方式"]')!
+    const sourceSetter = Object.getOwnPropertyDescriptor(window.HTMLSelectElement.prototype, 'value')!.set!
+    act(() => {
+      sourceSetter.call(sourceSelect, 'platform')
+      sourceSelect.dispatchEvent(new Event('change', { bubbles: true }))
+    })
+    await act(async () => {})
+    expect(form.querySelector('input[aria-label="平台会话 ID"]')).not.toBeNull()
+    expect(form.textContent).toContain('FEISHU_APP_CREDENTIAL')
+    const nameInput = form.querySelector<HTMLInputElement>('input[aria-label="渠道名称"]')!
+    const chatInput = form.querySelector<HTMLInputElement>('input[aria-label="平台会话 ID"]')!
+    const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')!.set!
+    act(() => {
+      setter.call(nameInput, '飞书运营群')
+      nameInput.dispatchEvent(new Event('input', { bubbles: true }))
+      setter.call(chatInput, 'oc_9f8e7d6c5b')
+      chatInput.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    act(() => { button(form, '保存新渠道').click() })
+    await act(async () => {})
+    const post = channelPosts(calls).at(-1)
+    expect(post?.body).toMatchObject({
+      action: 'channel-create', type: 'feishu', name: '飞书运营群',
+      source: 'platform', chatId: 'oc_9f8e7d6c5b', credentialsRef: 'FEISHU_APP_CREDENTIAL',
+      wakePolicy: { mode: 'poll', intervalSec: 300 },
+      deliveryMode: 'realtime',
+    })
+  })
+
+  it('平台接入缺会话 ID 时保存按钮禁用', async () => {
+    stubFetch()
+    const container = await mountSection()
+    const region = container.querySelector('[aria-label="消息渠道"]') as HTMLElement
+    act(() => { button(region, '添加消息渠道').click() })
+    await act(async () => {})
+    const form = region.querySelector('[aria-label="新建消息渠道"]') as HTMLElement
+    const sourceSelect = form.querySelector<HTMLSelectElement>('select[aria-label="接入方式"]')!
+    const sourceSetter = Object.getOwnPropertyDescriptor(window.HTMLSelectElement.prototype, 'value')!.set!
+    act(() => {
+      sourceSetter.call(sourceSelect, 'platform')
+      sourceSelect.dispatchEvent(new Event('change', { bubbles: true }))
+    })
+    const nameInput = form.querySelector<HTMLInputElement>('input[aria-label="渠道名称"]')!
+    const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')!.set!
+    act(() => {
+      setter.call(nameInput, '飞书运营群')
+      nameInput.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    await act(async () => {})
+    expect(button(form, '保存新渠道').disabled).toBe(true)
+  })
+
+  it('企业微信平台接入显示具名不可用提示', async () => {
+    stubFetch()
+    const container = await mountSection()
+    const region = container.querySelector('[aria-label="消息渠道"]') as HTMLElement
+    act(() => { button(region, '添加消息渠道').click() })
+    await act(async () => {})
+    const form = region.querySelector('[aria-label="新建消息渠道"]') as HTMLElement
+    const typeSelect = form.querySelector<HTMLSelectElement>('select[aria-label="渠道类型"]')!
+    const sourceSelect = form.querySelector<HTMLSelectElement>('select[aria-label="接入方式"]')!
+    const selectSetter = Object.getOwnPropertyDescriptor(window.HTMLSelectElement.prototype, 'value')!.set!
+    act(() => {
+      selectSetter.call(typeSelect, 'wecom')
+      typeSelect.dispatchEvent(new Event('change', { bubbles: true }))
+      selectSetter.call(sourceSelect, 'platform')
+      sourceSelect.dispatchEvent(new Event('change', { bubbles: true }))
+    })
+    await act(async () => {})
+    expect(form.textContent).toContain('企业微信平台接入暂未开放')
+    expect(form.textContent).toContain('会保持不可用')
+  })
+
+  it('平台凭据卡读状态、写 JSON 值并回读已配置', async () => {
+    const calls = stubFetch()
+    const container = await mountSection()
+    const region = container.querySelector('[aria-label="消息渠道"]') as HTMLElement
+    const credRegion = container.querySelector('[aria-label="平台凭据"]') as HTMLElement
+    await act(async () => {})
+    expect(credRegion.textContent).toContain('未配置')
+    act(() => { button(credRegion, '配置飞书应用凭据').click() })
+    await act(async () => {})
+    const appIdInput = credRegion.querySelector<HTMLInputElement>('input[aria-label="飞书 App ID"]')!
+    const secretInput = credRegion.querySelector<HTMLInputElement>('input[aria-label="飞书 App Secret"]')!
+    const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')!.set!
+    act(() => {
+      setter.call(appIdInput, 'cli_a5f8b2c1d4e6')
+      appIdInput.dispatchEvent(new Event('input', { bubbles: true }))
+      setter.call(secretInput, 'test-app-secret-0123456789')
+      secretInput.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    act(() => { button(credRegion, '保存飞书应用凭据').click() })
+    await act(async () => {})
+    await act(async () => {})
+    const credCalls = calls.filter((call) => call.url === '/.sage/credentials' && call.method === 'POST')
+    const setCall = credCalls.find((call) => (call.body as Record<string, unknown> | undefined)?.action === 'set')
+    expect(setCall?.body).toMatchObject({ action: 'set', name: 'FEISHU_APP_CREDENTIAL' })
+    const value = (setCall?.body as Record<string, unknown>).value as string
+    expect(JSON.parse(value)).toEqual({ appId: 'cli_a5f8b2c1d4e6', appSecret: 'test-app-secret-0123456789' })
+    expect(credRegion.textContent).toContain('已配置')
+  })
+
+  it('渠道卡展示平台会话 ID', async () => {
+    stubFetch()
+    const container = await mountSection()
+    const region = container.querySelector('[aria-label="消息渠道"]') as HTMLElement
+    expect(region.textContent).toContain('会话：wr_chat_88213')
   })
 })

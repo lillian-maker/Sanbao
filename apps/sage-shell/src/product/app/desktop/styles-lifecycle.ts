@@ -57,6 +57,11 @@ export const SAGE_DESKTOP_LIFECYCLE_CSS: string = `
 .sage-desktop .inbox-field input, .sage-desktop .inbox-field select { min-height: 34px; padding: 6px 10px; border: 1px solid var(--sage-border-tertiary); border-radius: 6px; background: var(--sage-surface); color: var(--sage-ink); font-size: 13px; }
 .sage-desktop .inbox-channel-form-actions { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; }
 .sage-desktop .inbox-channel-form .page-note { grid-column: 1 / -1; margin: 0; }
+/* W9-A2: the shared platform credential card — instance-level, above the channel list. */
+.sage-desktop .inbox-platform-credential { display: grid; gap: 8px; padding: 10px 12px; border: 1px solid var(--sage-border-tertiary); border-radius: 10px; }
+.sage-desktop .inbox-platform-credential-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.sage-desktop .inbox-platform-credential-head strong { font-size: 13px; color: var(--sage-ink); }
+.sage-desktop .inbox-platform-credential .workspace-note { grid-column: 1 / -1; margin: 0; }
 /* Figma S047–S053: 收件 › 消息列表 — ledger cards, triage actions, annotate form. */
 .sage-desktop .inbox-message-list { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
 .sage-desktop .inbox-message-card { display: grid; gap: 8px; padding: 10px 12px; border: 1px solid var(--sage-border-tertiary); border-radius: 10px; }

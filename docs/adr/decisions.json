@@ -20208,6 +20208,67 @@
           "constraints": []
         }
       ]
+    },
+    {
+      "id": "ADR-0516",
+      "title": "ADR-0516 · 收件渠道平台接入 UI（W9-A2）",
+      "status": "accepted（2026-11-21，W9-A 后端落地后的 renderer 接入小项）",
+      "date": "2026-11-21",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "platform 渠道 credentialsRef 由渠道类型派生（platformCredentialNameFor），自由文本凭据名输入移除。",
+          "constraints": []
+        },
+        {
+          "id": "D2",
+          "text": "飞书凭据 JSON 组屏只在 inbox-platform-credential.ts 一处；表单镜像 appId≤128 与合成值≤512 边界。",
+          "constraints": []
+        },
+        {
+          "id": "D3",
+          "text": "wecom+platform 在 UI 具名不可用提示，不提供企微凭据录入卡。",
+          "constraints": []
+        },
+        {
+          "id": "D4",
+          "text": "platform channel-create 要求 chatId 非空，缺失时保存禁用并具名提示。",
+          "constraints": []
+        }
+      ]
+    },
+    {
+      "id": "ADR-0517",
+      "title": "ADR-0517 · 技能/连接器能力本体（W9-B 本体定义）",
+      "status": "accepted（2026-11-21，W9 排期第二缺口的本体裁定；治理链实现随后续切片落地）",
+      "date": "2026-11-21",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "Sage 连接器本体 = dsh-mcp-client 的 MCP 服务器行；安装/删除走 /.sage/extensions/mcp，运行时生效走 live mount 观测。",
+          "constraints": []
+        },
+        {
+          "id": "D2",
+          "text": "Sage 技能本体 = skill-filesystem 可发现的技能包（目录 bundle 或扁平 markdown + frontmatter）；安装 = 文件物化进 Sage 技能根，watch 热发现。",
+          "constraints": []
+        },
+        {
+          "id": "D3",
+          "text": "install-extension 声明写降级为安装回执/agents 登记；skills/connectors 不再以声明行冒充能力安装。",
+          "constraints": []
+        },
+        {
+          "id": "D4",
+          "text": "plugin-install 代际管线不扩展到 skills/connectors；两类各有 live 生效路径，无重启语义需求。",
+          "constraints": []
+        },
+        {
+          "id": "D5",
+          "text": "市场目录条目必须携带安装载荷（MCP 配置模板或技能文件）才可获取；无载荷条目维持市场服务未接通。",
+          "constraints": []
+        }
+      ]
     }
   ]
 }

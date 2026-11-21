@@ -596,6 +596,8 @@
 | ADR-0513 | 会话 turn 流投影与消息流重构 W8：fold.turns 有界 turn/part 流上 wire（12/48/4 上限，streamBroken 置空）（D1）；parseDesktopTurns 容错降级、flat transcript 兜底（D2）；TurnStreamView 按 turn 穿插、审批按 callId/澄清按 runSeq+turn 锚内联、无锚留 pending 条（D3）；ApprovalPendingCard/ClarificationPendingCard/SessionReplyActions 单实现、DesktopApprovalCard 补 callId、session-view.tsx 回落 800 行内（D4）；composerStatusLineOf 六态诚实状态行 + paused/blocked warning 描边（D5）。 | [Note](../notes/implemented/surface/2026-11-20-session-turn-stream-w8.md) |
 | ADR-0514 | 收件分区轮询节奏：InboxMessagesSection/InboxChannelsSection 各挂 15s setInterval 兜底刷新（D1）；15s 低于渠道间隔下限 30s 使入站延迟有界（D2）；不加可见性门控与序号去重（D3）。 | [Note](../notes/implemented/surface/2026-11-21-inbox-sections-poll-cadence.md) |
 | ADR-0515 | 平台收件凭据 resolve 缝与飞书适配器：credentials/resolve 端点白名单仅 FEISHU/WECOM_APP_CREDENTIAL，值只进 main（D1）；两平台凭据名入 APP_CREDENTIAL_NAMES 双侧镜像、复合材料存单 write-only 值（D2）；渠道 schema 增 chatId、source 可写、语义缺项由具名码报告（D3）；飞书 tenant_access_token+im/v1/messages 真实现、企微无诚实 poll API 保持 not-wired（D4）；凭据值仅存活于 provider 调用帧、不缓存跨轮询（D5）。 | [Note](../notes/implemented/surface/2026-11-21-inbox-platform-credential-resolve.md) |
+| ADR-0516 | 收件渠道平台接入 UI：platform 渠道 credentialsRef 由类型派生、自由文本凭据名移除（D1）；飞书凭据 JSON 组屏单家、表单镜像双侧边界（D2）；wecom+platform UI 具名不可用、无企微凭据卡（D3）；platform 创建要求 chatId 非空（D4）。 | [Note](../notes/implemented/surface/2026-11-21-inbox-platform-channel-ui.md) |
+| ADR-0517 | 技能/连接器能力本体（W9-B）：连接器本体=MCP 服务器行、安装走 /.sage/extensions/mcp（D1）；技能本体=skill-filesystem 可发现文件包、安装=物化+watch 热发现（D2）；install-extension 声明写降级为回执/agents 登记（D3）；plugin-install 代际管线不扩展（D4）；市场条目必须带安装载荷才可获取（D5）。 | [Note](../notes/proposed/architecture/2026-11-21-extension-capability-ontology.md) |
 - 日期：YYYY-MM-DD
 - 决策者：<人/角色>
 - 决策记录：[Note](../notes/{lifecycle}/{class}/YYYY-MM-DD-topic.md)
