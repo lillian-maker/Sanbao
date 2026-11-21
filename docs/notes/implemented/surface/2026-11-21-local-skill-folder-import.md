@@ -50,3 +50,11 @@ W9-B-2 之后，「添加本机技能」表单仍是纯声明路径： name/id �
 - **修复**：ref 回调内补 `skillDirInputRef.current = element`。
 - **回归 spec**：spy `input.click` 后点击按钮断言恰好一次——旧实现下为 0 次。
 - **教训归类**：P-06 同族的另一面——测试注入点（dispatchEvent）与真实入口（按钮）之间的接缝没有被任何 spec 覆盖；UI 入口类修复必须有一条「点击真实控件」的用例。
+
+## Follow-up 3 · DMG 实机运行时发现验证（dmg06-w9c 安装产物）
+
+- **编译产物核对**：运行中 DMG 的 `desktop-bundle.js` 同时含回调 ref 赋值与 `Array.from` 快照——两处 picker 修复均在出货面。
+- **运行时发现已证**：会话日志显示 `skill` 工具以 `walkthrough-probe` 解析成功，`tool/result` 的 base directory 为 `<harnessHome>/skills/walkthrough-probe`；同一日志含「available skill catalog changed」系统提醒，证明 watcher→会话的目录刷新链路工作。该技能无 `skills.json` 声明仍被模型调用——声明层只影响 picker 可见性，不影响运行时发现。
+- **picker 可见性边界（诚实记录）**：`skills/snapshot` 桥端点以空 scope 调 `ctx.skills.snapshot({})`，只收集 global 层；skill-filesystem 挂在 preset 层，其 user-dsh/user-agents 技能不进该快照。picker 中的运行时技能实际来自两部分——global 层（本走查为 skill-office 7 条 bundled）+ Sage roster（声明行∩文件存在，91 preset + 2 user）。无声明的文件系统技能对模型可用但不进 picker 列表（少报方向，诚实安全）。
+- **时延未实测**：watcher 默认 200ms 稳定阈值 / 100ms 轮询；本走查根的 session/send 被 `matrix-pair-not-found` 拒绝（版本与运行时发布不匹配告警），新写入技能的调用时延未能在真机会话中测得。
+- **picker 原生对话框**：ref 修复后的真机点击链路（按钮→input.click→系统对话框→change）尚无成功走查记录；编译产物正确性已证，交互验收待下一轮实机。

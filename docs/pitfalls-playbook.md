@@ -1815,3 +1815,20 @@
 - **下一版默认动作**：改版式常量、背景文案或升级系统大版本后，先用新字节建一个映像并在 Finder 里打开，
   确认背景与图标都在，再更新黄金摘要。摘要变了而没有重新打开过，等于把未验证的字节放上出货面。
   做不了图形会话验证时，写「未验证」，不更新摘要。
+
+## P-82 · `input.files` 是活引用：先清 `value` 再读，真机必空而 jsdom 全绿
+
+- **症状**：本机技能文件夹 picker 在 jsdom 31 用例全绿、真机上「点了按钮没反应」。
+  根因是 `onChange` 里先取 `event.currentTarget.files`、再 `value=''`、最后异步读文件——
+  Chromium 的 `FileList` 是**活引用**，清空 `value` 后已捕获的列表同步变空，
+  `files.length === 0` 静默 return，无 note、无报错、无写入。
+- **根因类**：P-06（把平台行为当常量）。`FileList` 的活引用语义是 Chromium 实现细节，
+  jsdom 的 `FileList` 不复现；任何「先存引用、后清空、再异步消费」的写法在测试里恒真。
+- **已落地机制**：`apps/sage-shell/src/product/app/desktop/monitor-and-search-pages.tsx` 的 picker
+  `onChange` 在清 `value` **之前** `Array.from(...)` 快照；`desktop-extensions.spec.tsx` 与
+  `local-skill-import.spec.ts` 钉住读取顺序。真机证据：修复后 DMG 内 `desktop-bundle.js` 同时含
+  回调 ref 赋值与 `Array.from` 快照（W9 走查记录）。
+- **下一版默认动作**：凡 `input[type=file]` 的 `onChange` 需要异步消费 `files`，
+  **第一行**就 `Array.from`/`[...files]` 快照，再清 `value`。禁止把 `FileList` 引用跨越
+  任何会改 `value`/`files` 的语句存活。jsdom 全绿不构成该路径的证据，须有真机或
+  显式模拟活引用的 spec。
