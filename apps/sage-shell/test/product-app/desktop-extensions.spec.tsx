@@ -961,3 +961,53 @@ describe('connector market install writes a real MCP row (W9-B-1 / ADR-0517)', (
     expect(note.textContent).toContain('本次没有生效')
   })
 })
+
+describe('market catalog payload discipline (W9-B-3 / ADR-0517 D5)', () => {
+  const wire = {
+    state: 'read',
+    capturedAt: '2026-11-21T00:00:00.000Z',
+    runtime: { state: 'unavailable', code: 'plugin-inventory-unavailable' },
+    entries: {
+      plugins: { state: 'read', items: [] },
+      skills: { state: 'unavailable', code: 'extensions-home-absent' },
+      connectors: { state: 'unavailable', code: 'extensions-home-absent' },
+      agents: { state: 'unavailable', code: 'extensions-home-absent' },
+    },
+  }
+  const mountMarket = async (kindLabel: string) => {
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input)
+      if (url === '/.sage/extensions') return Response.json(wire)
+      return Response.json({ state: 'unavailable', code: 'not-found' }, { status: 404 })
+    }))
+    const container = await mount(createElement(ExtensionsPage, { controller: createExtensionsController() }))
+    await act(async () => { await Promise.resolve() })
+    await click(control(container, '市场'))
+    const market = container.querySelector('section[aria-label="扩展市场"]') as HTMLElement
+    await click(market.querySelector(`[role="tab"][aria-label="${kindLabel}"]`) as HTMLElement)
+    return market
+  }
+
+  it('payload-less skill entries render cards but no detail or install affordance', async () => {
+    const market = await mountMarket('技能')
+    const cards = [...market.querySelectorAll<HTMLElement>('.market-snapshot-card')]
+    const names = cards.map((card) => card.querySelector('strong')?.textContent)
+    expect(names).toContain('深入研究')
+    expect(names).toContain('技术图表生成')
+    // Only the payload-carrying entry exposes 查看详情; the rest stay unconnected.
+    expect(control(market, '查看 深入研究 详情')).not.toBeNull()
+    expect(market.querySelector('button[aria-label="查看 技术图表生成 详情"]')).toBeNull()
+    expect(market.querySelector('button[aria-label="查看 智能小Q-数据分析 详情"]')).toBeNull()
+    expect(market.querySelector('button[aria-label="获取 技术图表生成"]')).toBeNull()
+  })
+
+  it('Context7 stays unconnected while GitHub keeps its governed detail', async () => {
+    const market = await mountMarket('连接器')
+    const names = [...market.querySelectorAll<HTMLElement>('.market-snapshot-card')]
+      .map((card) => card.querySelector('strong')?.textContent)
+    expect(names).toEqual(expect.arrayContaining(['GitHub', 'Context7']))
+    expect(control(market, '查看 GitHub 详情')).not.toBeNull()
+    expect(market.querySelector('button[aria-label="查看 Context7 详情"]')).toBeNull()
+    expect(market.querySelector('button[aria-label="获取 Context7"]')).toBeNull()
+  })
+})
