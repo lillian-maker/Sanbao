@@ -543,6 +543,7 @@ export function DesktopPage({
               onResumeMatter={openMatterFromHome} />
             : <DesktopSessionView title={session.title} execution={session.execution} lastTurnEnd={session.lastTurnEnd}
               paused={session.paused} streamBroken={session.streamBroken} messages={session.messages}
+              turns={session.turns}
               {...(session.messageEditableRefs === undefined ? {} : { messageEditableRefs: session.messageEditableRefs })}
               {...(session.sessionEdits === undefined ? {} : { sessionEdits: session.sessionEdits })}
               {...(session.messageFlags === undefined ? {} : { messageFlags: session.messageFlags })}

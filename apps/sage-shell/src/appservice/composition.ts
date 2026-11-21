@@ -1095,7 +1095,7 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
           turnProcess: { durationMs: null, endedAt: null, iterations: null, fileWrites: [] },
           contextUsage: null,
           reply: { text: null, endKind: null, failed: false, actions: [] },
-          transcript: [], reconciled: false, streamBroken: false, code: null, records: 0, unapplied: 0,
+          transcript: [], turns: [], reconciled: false, streamBroken: false, code: null, records: 0, unapplied: 0,
           paused: false, pending: [],
           queue: { state: 'unavailable' as const, occurrences: [], reason: 'session-channel-unavailable' },
         })),

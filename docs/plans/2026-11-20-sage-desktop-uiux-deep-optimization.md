@@ -70,7 +70,9 @@
 ### W1 · 会话输出与交互组件（最高优先，用户点名）
 
 - 状态：**阶段一完成（2026-11-20，ADR-0505）**：方向 A 居中 780px 会话列 + assistant 去卡片化、方向 C 顶栏六阶段导轨（`session-stage-rail.tsx`，投影推导）、composer `data-composer-state` 五态 + `sessionColumn` 窄化；证据面沿用 ArtifactRail 抽屉。新 spec 9 用例 + 会话族 262 用例全绿，typecheck/build 通过，预览实测 composer 状态迁移。
-- **未做（下阶段）**：消息 parts 按 turn 穿插重排（投影按 turn 聚合，穿插会发明顺序事实，暂缓）；审批/澄清从顶部 pending 条迁入流中对应位置；composer 六态视觉稿；真实后端全链路截图（需登录态，本环境不可达，标记待复核）。
+- **W8 已收口（2026-11-20，ADR-0513）**：投影层 `fold.turns` 有界 turn/part 流上 wire，`TurnStreamView` 按 turn 穿插 parts，审批按 callId、澄清按 runSeq+turn 锚内联流中，无锚者留 pending 条；`SessionReplyActions` 单实现，`session-view.tsx` 回落 800 行内。
+- **W8-C 已收口（2026-11-20，ADR-0513 D5）**：`composerStatusLineOf` 六态诚实状态行 + `data-composer-status` + paused/blocked warning 描边。
+- **未做（下阶段）**：真实后端全链路截图（需登录态，本环境不可达，标记待复核）。
 
 范围：`session-view.tsx`、`session-message-items.tsx`、`session-process.tsx`、`session-rail-sections.tsx`、`session-artifact-rail.tsx`、`session-header-actions.tsx`、`session-control-sections.tsx`、`session-approvals.ts`、`session-transport.ts`、`session-controller.ts`、`desktop-composer.tsx` 及 `composer-*` 全家、`plan-mode.ts`、`session-compaction.ts`、`run-history-panel.ts`、`edit-drafts*`。
 

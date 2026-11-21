@@ -1,5 +1,5 @@
 /** Wave 145 (ADR-0429 D70): Pure Event Frame & Turn Process Folding Helpers for SessionChannel. */
-import type { SessionCompactionView } from '../appservice/contracts.js'
+import type { SessionCompactionView, SessionTurnStreamView } from '../appservice/contracts.js'
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
@@ -118,6 +118,12 @@ export const MAX_HUNK_LINES = 60
 // the write family is excluded (its fact home is the turn process). Bounded both ways.
 export const MAX_TOOL_RESULTS = 32
 export const MAX_OPEN_TOOL_CALLS = 64
+// W8-A: the turn/part stream keeps the newest N turns and M parts per turn. Bounds exist so a
+// long session cannot grow the wire payload without limit; the flat transcript stays the
+// complete record and the stream is a bounded ordering view over it.
+export const MAX_STREAM_TURNS = 12
+export const MAX_STREAM_PARTS = 48
+export const MAX_PENDING_USER_PARTS = 4
 // Characters (UTF-16 units), matching the kernel's own text bound — not bytes.
 export const MAX_TOOL_RESULT_TEXT = 8192
 export const TOOL_TEXT_CUT = '\n…（已截断）'
@@ -357,6 +363,100 @@ export function toolResultCallIdOf(message: unknown): string | null {
   return null
 }
 
+/** W8-A: one ordered part inside a turn's stream. Every fact comes from the durable event
+ *  that produced it — `seq` is the log position, `turn`/`step` the model coordinates the
+ *  event itself carried (null when absent, never inferred). */
+export type FoldStreamPart =
+  | {
+    readonly kind: 'user'
+    readonly requestId: string | null
+    readonly text: string
+    readonly files: readonly { readonly attachmentId: string, readonly name: string, readonly bytes: number }[]
+    readonly seq: number
+  }
+  | {
+    readonly kind: 'reasoning'
+    readonly turn: number | null
+    readonly step: number | null
+    readonly text: string
+    readonly interrupted: boolean
+    readonly seq: number
+  }
+  | {
+    readonly kind: 'text'
+    readonly turn: number | null
+    readonly step: number | null
+    readonly text: string
+    readonly interrupted: boolean
+    readonly seq: number
+  }
+  | {
+    readonly kind: 'tool'
+    readonly callId: string
+    readonly name: string
+    readonly file: string | null
+    readonly turn: number | null
+    readonly step: number | null
+    readonly state: 'running' | 'done' | 'failed'
+    readonly startedAt: number | null
+    readonly endedAt: number | null
+    readonly added: number | null
+    readonly removed: number | null
+    readonly hunks: readonly FoldTurnHunk[]
+    /** A write call's own content, kept for the create fallback (never leaves the fold). */
+    readonly createContent: string | null
+    readonly resultType: string | null
+    readonly resultText: string | null
+    readonly link?: { readonly url: string, readonly statusCode: number }
+    readonly seq: number
+  }
+
+/** A user message that arrived before its turn opened — buffered until `turn/start` claims it.
+ *  Bounded; an unclaimed buffer is dropped rather than pinned to a guessed position. */
+export interface FoldPendingUserPart {
+  readonly requestId: string | null
+  readonly text: string
+  readonly files: readonly { readonly attachmentId: string, readonly name: string, readonly bytes: number }[]
+  readonly seq: number
+}
+
+/** W8-A: one turn's ordered stream — the run window's own boundaries (`turn/start` … the
+ *  next `turn/start`), parts in durable seq order. `endKind` stays null when the log carries
+ *  no `turn/end` (a broken or truncated read says so instead of guessing). */
+export interface FoldTurnStream {
+  readonly runSeq: number
+  readonly turn: number | null
+  readonly startedAt: number | null
+  readonly endedAt: number | null
+  readonly endKind: string | null
+  readonly endError: FoldedTurnError | null
+  readonly parts: readonly FoldStreamPart[]
+  /** true when the part bound dropped middle parts — the first user anchor and the newest
+   *  parts survive; the renderer must say coverage is partial, never imply completeness. */
+  readonly partsTruncated: boolean
+}
+
+export function turnStreamView(turn: FoldTurnStream): SessionTurnStreamView {
+  return {
+    runSeq: turn.runSeq,
+    turn: turn.turn,
+    startedAt: turn.startedAt,
+    endedAt: turn.endedAt,
+    endKind: turn.endKind,
+    endError: turn.endError,
+    partsTruncated: turn.partsTruncated,
+    parts: turn.parts.map((part) => {
+      if (part.kind !== 'tool') return part
+      const { createContent: _createContent, ...rest } = part
+      return rest
+    }),
+  }
+}
+
+export function turnStreamsView(turns: readonly FoldTurnStream[]): readonly SessionTurnStreamView[] {
+  return turns.map(turnStreamView)
+}
+
 export interface Fold {
   readonly assistantText: string | null
   readonly cursor: number
@@ -393,6 +493,10 @@ export interface Fold {
   /** A07: the newest COMPLETED compaction transaction in this read window (null = none read;
    *  the window is bounded, so null never means "never compacted"). */
   readonly compaction: SessionCompactionView | null
+  /** W8-A: bounded per-turn part streams in durable order (newest MAX_STREAM_TURNS kept). */
+  readonly turns: readonly FoldTurnStream[]
+  /** W8-A: user messages seen before their turn opened; claimed by the next `turn/start`. */
+  readonly pendingUserParts: readonly FoldPendingUserPart[]
   /** A07 assembly state: the transaction between `compaction/start` and `compaction/end`.
    *  Internal — surfaces read `compaction`, never this. */
   readonly openCompaction: {
@@ -415,7 +519,7 @@ export interface FoldedTurnError {
   readonly message: string
 }
 
-export const EMPTY_FOLD: Fold = { assistantText: null, cursor: -1, executingTurn: null, lastTurnEnd: null, lastTurnEndEdge: null, lastTurnError: null, records: 0, unapplied: 0, userMessages: [], turnProcess: EMPTY_TURN_PROCESS, contextPressure: null, tokenUsage: null, modelSelection: null, contextBreakdown: null, toolResults: [], openToolCalls: new Map(), sessionTitle: null, lastCommand: null, compaction: null, openCompaction: null }
+export const EMPTY_FOLD: Fold = { assistantText: null, cursor: -1, executingTurn: null, lastTurnEnd: null, lastTurnEndEdge: null, lastTurnError: null, records: 0, unapplied: 0, userMessages: [], turnProcess: EMPTY_TURN_PROCESS, contextPressure: null, tokenUsage: null, modelSelection: null, contextBreakdown: null, toolResults: [], openToolCalls: new Map(), sessionTitle: null, lastCommand: null, compaction: null, openCompaction: null, turns: [], pendingUserParts: [] }
 
 /** The `web_fetch` result's presentation link: the meta the tool itself persisted. */
 export function webFetchLinkOf(meta: unknown): { readonly url: string, readonly statusCode: number } | undefined {
@@ -516,6 +620,56 @@ export function foldSessionRecords(records: readonly unknown[]): Fold {
   return fold
 }
 
+/** W8-A: the turn a new part may anchor to — the newest turn with no recorded end. A part
+ *  arriving after `turn/end` (or before the first `turn/start`) has no honest position and
+ *  is dropped rather than pinned to a guessed turn. */
+function openStreamTurn(fold: Fold): FoldTurnStream | undefined {
+  const last = fold.turns[fold.turns.length - 1]
+  return last !== undefined && last.endKind === null ? last : undefined
+}
+
+function appendStreamParts(fold: Fold, parts: readonly FoldStreamPart[]): Fold {
+  if (parts.length === 0 || openStreamTurn(fold) === undefined) return fold
+  const index = fold.turns.length - 1
+  const current = fold.turns[index] as FoldTurnStream
+  let next: FoldStreamPart[] = current.parts.slice()
+  let truncated = current.partsTruncated
+  for (const part of parts) {
+    if (next.length >= MAX_STREAM_PARTS) {
+      // Keep a leading user anchor (the prompt that opened the turn) and the newest parts.
+      const dropAt = next[0]?.kind === 'user' && next.length > 1 ? 1 : 0
+      next = [...next.slice(0, dropAt), ...next.slice(dropAt + 1)]
+      truncated = true
+    }
+    next.push(part)
+  }
+  const turns = fold.turns.slice()
+  turns[index] = { ...current, parts: next, partsTruncated: truncated }
+  return { ...fold, turns }
+}
+
+/** W8-A: settle the newest open tool part by callId (results may arrive for a call the
+ *  turn stream saw; older turns are searched newest-first so a reused id cannot hit twice). */
+function updateStreamToolPart(
+  fold: Fold,
+  callId: string,
+  update: (part: Extract<FoldStreamPart, { readonly kind: 'tool' }>) => FoldStreamPart,
+): Fold {
+  for (let ti = fold.turns.length - 1; ti >= 0; ti -= 1) {
+    const turn = fold.turns[ti] as FoldTurnStream
+    let found = -1
+    for (let pi = turn.parts.length - 1; pi >= 0; pi -= 1) {
+      const part = turn.parts[pi]
+      if (part !== undefined && part.kind === 'tool' && part.callId === callId) { found = pi; break }
+    }
+    if (found < 0) continue
+    const parts = turn.parts.map((part, i) => (i === found && part.kind === 'tool' ? update(part) : part))
+    const turns = fold.turns.map((item, i) => (i === ti ? { ...item, parts } : item))
+    return { ...fold, turns }
+  }
+  return fold
+}
+
 function applyEvent(fold: Fold, event: Record<string, unknown>): Fold {
   const seq = typeof event.seq === 'number' && Number.isSafeInteger(event.seq) ? event.seq : fold.cursor
   const data = event.data
@@ -524,17 +678,38 @@ function applyEvent(fold: Fold, event: Record<string, unknown>): Fold {
     // A new turn starts with NO assistant text. Without this, a turn that fails before producing any
     // output kept the previous turn's final text, and the surface showed a plausible answer above
     // 「回合失败」 — measured 2026-10-27 with MISSING_CREDENTIAL, which rendered the prior successful reply.
+    // W8-A: the turn opens its own stream; user messages buffered since the last turn are claimed
+    // here — they are this turn's prompt, the only position the log actually proves.
+    const claimed: FoldStreamPart[] = fold.pendingUserParts.map((pending) => ({
+      kind: 'user' as const, requestId: pending.requestId, text: pending.text, files: pending.files, seq: pending.seq,
+    }))
+    let turns = [...fold.turns, {
+      runSeq: seq, turn, startedAt: eventTime(event), endedAt: null, endKind: null, endError: null,
+      parts: claimed, partsTruncated: false,
+    }]
+    while (turns.length > MAX_STREAM_TURNS) turns = turns.slice(1)
     return {
       ...fold, cursor: seq, executingTurn: turn, assistantText: null, lastTurnEnd: null, lastTurnEndEdge: null,
       lastTurnError: null,
       turnProcess: { turn, startedAt: eventTime(event), endedAt: null, steps: 0, retries: 0, lastRetryAt: null, items: [] },
+      turns,
+      pendingUserParts: [],
     }
   }
   if (event.type === 'turn/end') {
+    const kind = turnEndKind(data)
+    const error = turnEndError(data)
+    const at = eventTime(event)
+    const lastIndex = fold.turns.length - 1
+    const lastTurn = lastIndex >= 0 ? fold.turns[lastIndex] : undefined
+    const turns = lastTurn !== undefined && lastTurn.endKind === null
+      ? fold.turns.map((item, index) => (index === lastIndex ? { ...item, endedAt: at, endKind: kind, endError: error } : item))
+      : fold.turns
     return {
-      ...fold, cursor: seq, executingTurn: null, lastTurnEnd: turnEndKind(data), lastTurnEndEdge: `${seq}:${turnEndKind(data)}`,
-      lastTurnError: turnEndError(data),
-      turnProcess: { ...fold.turnProcess, endedAt: eventTime(event) },
+      ...fold, cursor: seq, executingTurn: null, lastTurnEnd: kind, lastTurnEndEdge: `${seq}:${turnEndKind(data)}`,
+      lastTurnError: error,
+      turnProcess: { ...fold.turnProcess, endedAt: at },
+      turns,
     }
   }
   if (event.type === 'step/start') {
@@ -556,6 +731,18 @@ function applyEvent(fold: Fold, event: Record<string, unknown>): Fold {
     const name = isRecord(data) && typeof data.name === 'string' ? data.name : null
     const callId = isRecord(data) && typeof data.callId === 'string' && data.callId !== '' ? data.callId : null
     if (name === null || callId === null) return { ...fold, cursor: seq }
+    // W8-A: every tool call is a stream part — write-like or not — so the turn view can place
+    // approvals and activity where the log actually ran them.
+    const args = isRecord(data) ? toolArgumentsOf(data.arguments) : undefined
+    const file = args === undefined ? null : baseNameOf(args.file_path) ?? baseNameOf(args.path)
+    const createContent = name === 'write' && args !== undefined && typeof args.content === 'string' ? args.content : null
+    const callTurn = isRecord(data) && typeof data.turn === 'number' ? data.turn : fold.executingTurn
+    const callStep = isRecord(data) && typeof data.step === 'number' ? data.step : null
+    const part: FoldStreamPart = {
+      kind: 'tool', callId, name, file, turn: callTurn, step: callStep, state: 'running',
+      startedAt: eventTime(event), endedAt: null, added: null, removed: null, hunks: [],
+      createContent, resultType: null, resultText: null, seq,
+    }
     const openToolCalls = new Map(fold.openToolCalls)
     openToolCalls.set(callId, name)
     while (openToolCalls.size > MAX_OPEN_TOOL_CALLS) {
@@ -563,19 +750,17 @@ function applyEvent(fold: Fold, event: Record<string, unknown>): Fold {
       if (oldest === undefined) break
       openToolCalls.delete(oldest)
     }
+    const withCall = appendStreamParts({ ...fold, cursor: seq, openToolCalls }, [part])
     // ADR-0301: only the write/edit family feeds the file-process list; basename only.
-    if (!WRITE_LIKE_TOOLS.has(name)) return { ...fold, cursor: seq, openToolCalls }
-    const args = isRecord(data) ? toolArgumentsOf(data.arguments) : undefined
-    const file = args === undefined ? null : baseNameOf(args.file_path) ?? baseNameOf(args.path)
-    const createContent = name === 'write' && args !== undefined && typeof args.content === 'string' ? args.content : null
+    if (!WRITE_LIKE_TOOLS.has(name)) return withCall
     const item: FoldTurnItem = {
       callId, name, file, state: 'running', startedAt: eventTime(event), endedAt: null,
       added: null, removed: null, hunks: [], createContent,
     }
-    const items = [...fold.turnProcess.items, item]
+    const items = [...withCall.turnProcess.items, item]
     return {
-      ...fold, cursor: seq, openToolCalls,
-      turnProcess: { ...fold.turnProcess, items: items.length > MAX_TURN_ITEMS ? items.slice(items.length - MAX_TURN_ITEMS) : items },
+      ...withCall,
+      turnProcess: { ...withCall.turnProcess, items: items.length > MAX_TURN_ITEMS ? items.slice(items.length - MAX_TURN_ITEMS) : items },
     }
   }
   if (event.type === 'tool/result') {
@@ -603,17 +788,44 @@ function applyEvent(fold: Fold, event: Record<string, unknown>): Fold {
         toolResults = appended.length > MAX_TOOL_RESULTS ? appended.slice(appended.length - MAX_TOOL_RESULTS) : appended
       }
     }
-    if (!fold.turnProcess.items.some((item) => item.callId === callId && item.state === 'running')) {
-      return { ...fold, cursor: seq, toolResults, openToolCalls }
+    // W8-A: settle the stream's tool part with the same facts the turn process reads — state,
+    // timing, diff hunks (meta first, the write call's own content as create fallback), the
+    // declared result type and the web_fetch link envelope.
+    const enriched = updateStreamToolPart({ ...fold, cursor: seq, toolResults, openToolCalls }, callId, (part) => {
+      const failed = isRecord(message) && message.isError === true
+      const at = eventTime(event)
+      const fromMeta = hunksFromMeta(meta)
+      const diff = failed ? undefined
+        : fromMeta !== undefined ? fromMeta
+          : part.createContent !== null
+            ? { hunks: [{ old: null, new: boundLines(part.createContent) }] as readonly FoldTurnHunk[], added: countLines(part.createContent), removed: 0 }
+            : undefined
+      const resultTextRaw = isRecord(message) ? textOf(message.content) ?? '' : ''
+      const fetchLink = part.name === 'web_fetch' ? webFetchLinkOf(meta) : undefined
+      const declared = fetchLink === undefined
+        ? declaredToolResultType(message, meta, resultTextRaw)
+        : 'link'
+      return {
+        ...part,
+        state: failed ? 'failed' as const : 'done' as const,
+        endedAt: at,
+        ...(diff === undefined ? {} : { added: diff.added, removed: diff.removed, hunks: diff.hunks }),
+        resultType: declared,
+        resultText: resultTextRaw === '' ? null : boundToolText(resultTextRaw),
+        ...(fetchLink === undefined ? {} : { link: fetchLink }),
+      }
+    })
+    if (!enriched.turnProcess.items.some((item) => item.callId === callId && item.state === 'running')) {
+      return enriched
     }
     const failed = isRecord(message) && message.isError === true
     const at = eventTime(event)
     const fromMeta = hunksFromMeta(meta)
     return {
-      ...fold, cursor: seq, toolResults, openToolCalls,
+      ...enriched,
       turnProcess: {
-        ...fold.turnProcess,
-        items: fold.turnProcess.items.map((item) => {
+        ...enriched.turnProcess,
+        items: enriched.turnProcess.items.map((item) => {
           if (item.callId !== callId || item.state !== 'running') return item
           const diff = failed ? undefined
             : fromMeta !== undefined ? fromMeta
@@ -638,7 +850,25 @@ function applyEvent(fold: Fold, event: Record<string, unknown>): Fold {
     const message = isRecord(data) ? data.message : undefined
     const text = isRecord(message) ? textOf(message.content) : undefined
     if (text === undefined) return { ...fold, cursor: seq, unapplied: fold.unapplied + 1 }
-    return { ...fold, cursor: seq, assistantText: text }
+    // W8-A: the message's own blocks become ordered parts — reasoning and text in content
+    // order, each stamped with the step coordinates the event carried. Tool-call blocks are
+    // skipped: their facts live in the tool/call events, and emitting both would double them.
+    const messageTurn = isRecord(data) && typeof data.turn === 'number' ? data.turn : null
+    const messageStep = isRecord(data) && typeof data.step === 'number' ? data.step : null
+    const interrupted = isRecord(data) && data.interrupted === true
+    const content = isRecord(message) ? message.content : undefined
+    const parts: FoldStreamPart[] = []
+    if (Array.isArray(content)) {
+      for (const block of content) {
+        if (!isRecord(block) || typeof block.type !== 'string' || typeof block.text !== 'string' || block.text === '') continue
+        if (block.type === 'reasoning') {
+          parts.push({ kind: 'reasoning', turn: messageTurn, step: messageStep, text: block.text, interrupted, seq })
+        } else if (block.type === 'text') {
+          parts.push({ kind: 'text', turn: messageTurn, step: messageStep, text: block.text, interrupted, seq })
+        }
+      }
+    }
+    return appendStreamParts({ ...fold, cursor: seq, assistantText: text }, parts)
   }
   if (event.type === 'user/message') {
     // Ticket 014: a user message with file blocks is how a reopened matter shows its attachments
@@ -647,14 +877,21 @@ function applyEvent(fold: Fold, event: Record<string, unknown>): Fold {
     // `message` — that nesting belongs to assistant/tool events.
     if (!isRecord(data)) return { ...fold, cursor: seq }
     const files = filesOf(data.content)
-    if (files.length === 0) return { ...fold, cursor: seq }
     const source = isRecord(data.source) ? data.source : undefined
     const requestId = isRecord(source) && source.kind === 'user' && typeof source.rpcId === 'string' && source.rpcId !== ''
       ? source.rpcId
       : null
     const text = textOf(data.content) ?? ''
-    const folded: FoldedUserMessage = { requestId, text, files }
-    return { ...fold, cursor: seq, userMessages: [...fold.userMessages, folded] }
+    // W8-A: EVERY user message is buffered for the next turn's stream — including text-only
+    // rows the flat transcript keeps hidden. The buffer is bounded; unclaimed messages drop.
+    const pending = [...fold.pendingUserParts, { requestId, text, files, seq }]
+    const bounded = pending.length > MAX_PENDING_USER_PARTS ? pending.slice(pending.length - MAX_PENDING_USER_PARTS) : pending
+    let next: Fold = { ...fold, cursor: seq, pendingUserParts: bounded }
+    if (files.length > 0) {
+      const folded: FoldedUserMessage = { requestId, text, files }
+      next = { ...next, userMessages: [...next.userMessages, folded] }
+    }
+    return next
   }
   if (event.type === 'session/title') {
     // Batch C / T11: the title service's durable event — provider, fallback, or user rename all

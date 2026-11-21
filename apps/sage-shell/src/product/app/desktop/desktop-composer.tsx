@@ -7,7 +7,7 @@ import { ComposerExpertChip, ComposerModeChip, ComposerPluginChip, ComposerSkill
 import { ComposerExpertEntry } from './composer-expert-picker.js'
 import { ComposerInputsEntry } from './composer-inputs-entry.js'
 import { ComposerMaterialsEntry } from './composer-materials-entry.js'
-import { composerStateOf } from './composer-state.js'
+import { composerStateOf, composerStatusLineOf } from './composer-state.js'
 import type { Page } from './desktop-home-content.js'
 import type { ExpertRecord } from '../../expert-registry.generated.js'
 import { EXPERT_PRESET_BUNDLES } from './expert-skill-bundles.js'
@@ -576,7 +576,9 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
     ? Math.min(slashActive, slashSuggestions.length - 1)
     : 0
   const activeSlash = slashSuggestions[activeSlashIndex]
-  return <div className={sessionColumn ? 'home-composer home-composer--session' : 'home-composer'} data-send-readiness={sendBlocked !== null ? sendBlocked : undefined} data-composer-state={composerStateOf({ executing, paused, busy, uncertain, sendBlocked, draft })}>
+  const composerState = composerStateOf({ executing, paused, busy, uncertain, sendBlocked, draft })
+  const statusLine = composerStatusLineOf({ executing, paused, busy, uncertain, sendBlocked, hasSession, draft })
+  return <div className={sessionColumn ? 'home-composer home-composer--session' : 'home-composer'} data-send-readiness={sendBlocked !== null ? sendBlocked : undefined} data-composer-state={composerState}>
     <div className={dragActive ? 'composer composer-with-context composer-drop-hover' : 'composer composer-with-context'}
       onDragOver={(event) => {
         if (!event.dataTransfer.types.includes('Files')) return
@@ -790,9 +792,7 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
         {...(catalogDefault !== undefined ? { catalogDefault } : {})}
         {...(onConfigureModels === undefined ? {} : { onConfigureModels })} />
     </div>
-    {(uncertain || !hasSession) && <p role="status" className="composer-status-line">
-      {uncertain ? '结果未知 · 重新读取不代表允许重发' : '发送后会先生成开工确认卡；确认后创建事项并开始会话。'}
-    </p>}
+    {statusLine !== null ? <p role="status" className="composer-status-line" data-composer-status={composerState}>{statusLine}</p> : null}
   </div>
 }
 

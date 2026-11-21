@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DesktopPage } from '../../src/product/app/desktop/page.js'
 import type { DevicePreferencesController } from '../../src/product/app/desktop/device-preferences.js'
 import { desktopSessionPayload } from '../support/desktop-session-fixture.js'
+import { composerStateOf } from '../../src/product/app/desktop/composer-state.js'
 
 const cleanups: Array<() => void> = []
 const unavailableBootstrap = async () => ({ kind: 'unavailable' as const, code: null })
@@ -217,7 +218,7 @@ describe('composer v2 morphing primary control (C1)', () => {
   })
 
   it('paused → the same slot morphs to 继续会话', async () => {
-    const container = await mountOverFetch(payloadWith({ paused: true }))
+    const container = await mountOverFetch(payloadWith({ execution: 'executing', paused: true }))
     const resume = control(container, '继续会话')
     expect(resume.getAttribute('data-composer-action')).toBe('resume')
     expect(container.querySelector('button[aria-label="发送任务"]')).toBeNull()
@@ -365,5 +366,61 @@ describe('composer v2 workspace folder entry (C1)', () => {
     expect(item).not.toBeNull()
     expect(item!.disabled).toBe(true)
     expect(menu.textContent).toContain('会话的工作目录在创建时确定')
+  })
+})
+
+
+describe('composer six-state presentation (W8-C)', () => {
+  const base = { executing: false, paused: false, busy: false, uncertain: false, sendBlocked: null, draft: '' }
+
+  it('composerStateOf resolves all six states by precedence', () => {
+    expect(composerStateOf(base)).toBe('idle')
+    expect(composerStateOf({ ...base, draft: '继续推进' })).toBe('editing')
+    expect(composerStateOf({ ...base, busy: true })).toBe('submitting')
+    expect(composerStateOf({ ...base, uncertain: true })).toBe('submitting')
+    expect(composerStateOf({ ...base, executing: true })).toBe('running')
+    expect(composerStateOf({ ...base, executing: true, paused: true })).toBe('paused')
+    expect(composerStateOf({ ...base, executing: true, paused: true, busy: true, sendBlocked: '执行中' })).toBe('paused')
+    expect(composerStateOf({ ...base, sendBlocked: '会话流中断', draft: '继续推进' })).toBe('blocked')
+  })
+
+  it('idle and editing emit their data-composer-state with no status line', async () => {
+    const container = await mountOverFetch(desktopSessionPayload())
+    const composer = container.querySelector<HTMLElement>('.home-composer')!
+    expect(composer.getAttribute('data-composer-state')).toBe('idle')
+    expect(container.querySelector('.composer-status-line')).toBeNull()
+    await typeDraft(container, '继续推进Listing优化')
+    expect(composer.getAttribute('data-composer-state')).toBe('editing')
+    expect(container.querySelector('.composer-status-line')).toBeNull()
+  })
+
+  it('executing reads running with an honest queue-or-stop hint', async () => {
+    const container = await mountOverFetch(payloadWith({ execution: 'executing', lastTurnEnd: null }))
+    const composer = container.querySelector<HTMLElement>('.home-composer')!
+    expect(composer.getAttribute('data-composer-state')).toBe('running')
+    const line = container.querySelector<HTMLElement>('.composer-status-line')
+    expect(line?.getAttribute('data-composer-status')).toBe('running')
+    expect(line?.textContent).toContain('正在执行')
+  })
+
+  it('paused reads paused with 会话已暂停 and the resume control', async () => {
+    const container = await mountOverFetch(payloadWith({ execution: 'executing', paused: true }))
+    const composer = container.querySelector<HTMLElement>('.home-composer')!
+    expect(composer.getAttribute('data-composer-state')).toBe('paused')
+    const line = container.querySelector<HTMLElement>('.composer-status-line')
+    expect(line?.getAttribute('data-composer-status')).toBe('paused')
+    expect(line?.textContent).toContain('会话已暂停')
+    expect(control(container, '继续会话')).not.toBeNull()
+  })
+
+  it('stream-broken with a draft reads blocked and names the gate reason', async () => {
+    const container = await mountOverFetch(payloadWith({ streamBroken: true }))
+    await typeDraft(container, '继续推进Listing优化')
+    const composer = container.querySelector<HTMLElement>('.home-composer')!
+    expect(composer.getAttribute('data-composer-state')).toBe('blocked')
+    const line = container.querySelector<HTMLElement>('.composer-status-line')
+    expect(line?.getAttribute('data-composer-status')).toBe('blocked')
+    expect(line?.textContent).toContain('暂不可发送')
+    expect(line?.textContent).toContain('会话流中断')
   })
 })

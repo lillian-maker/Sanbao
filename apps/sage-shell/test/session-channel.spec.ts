@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { createSessionChannel, foldSessionFrames, turnEndError, turnProcessView } from '../src/main/session-channel.js'
+import { createSessionChannel, foldSessionFrames, turnEndError, turnProcessView, turnStreamsView } from '../src/main/session-channel.js'
 import { createUnavailableFirstService } from '../src/appservice/composition.js'
 import { handleSageServiceRequest } from '../src/appservice/route-skeleton.js'
 
@@ -218,6 +218,92 @@ describe('the turn process fold (ADR-0301)', () => {
     ])
     expect(turnProcessView(next.turnProcess).fileWrites).toEqual([])
     expect(turnProcessView(next.turnProcess).iterations).toBeNull()
+  })
+})
+
+describe('W8-A: the turn/part stream fold', () => {
+  it('orders user, reasoning, text and tool parts inside their turn and settles the end', () => {
+    const fold = foldSessionFrames([
+      { type: 'event', event: { type: 'user/message', seq: 1, time: 900, data: { role: 'user', content: [{ type: 'text', text: '盘点库存' }], source: { kind: 'user', rpcId: 'req-1' } } } },
+      { type: 'event', event: { type: 'turn/start', seq: 2, time: 1000, data: { turn: 1 } } },
+      { type: 'event', event: { type: 'assistant/message', seq: 3, time: 1200, data: { turn: 1, step: 1, message: { content: [
+        { type: 'reasoning', text: '先查库存' },
+        { type: 'text', text: '正在查询' },
+      ] } } } },
+      { type: 'event', event: { type: 'tool/call', seq: 4, time: 1300, data: { turn: 1, step: 1, callId: 'c1', name: 'read', arguments: { file_path: '/w/stock.md' } } } },
+      { type: 'event', event: { type: 'tool/result', seq: 5, time: 1400, data: { message: { toolCallId: 'c1', content: [{ type: 'text', text: 'SKU-A: 42' }], isError: false } } } },
+      { type: 'event', event: { type: 'assistant/message', seq: 6, time: 1500, data: { turn: 1, step: 2, message: { content: [{ type: 'text', text: '库存 42 件' }] } } } },
+      { type: 'event', event: { type: 'turn/end', seq: 7, time: 1600, data: { turn: 1, reason: 'completed' } } },
+    ])
+    expect(fold.turns).toHaveLength(1)
+    const turn = fold.turns[0]!
+    expect(turn.runSeq).toBe(2)
+    expect(turn.turn).toBe(1)
+    expect(turn.endKind).toBe('completed')
+    expect(turn.parts.map((part) => part.kind)).toEqual(['user', 'reasoning', 'text', 'tool', 'text'])
+    const user = turn.parts[0]
+    expect(user).toMatchObject({ kind: 'user', requestId: 'req-1', text: '盘点库存' })
+    const tool = turn.parts[3]
+    expect(tool).toMatchObject({ kind: 'tool', callId: 'c1', name: 'read', state: 'done', resultText: 'SKU-A: 42', resultType: 'text' })
+    // The wire view drops fold-private fields.
+    const view = turnStreamsView(fold.turns)
+    expect(JSON.stringify(view)).not.toContain('createContent')
+  })
+
+  it('drops parts that arrive outside any open turn instead of pinning them to a guess', () => {
+    const fold = foldSessionFrames([
+      { type: 'event', event: { type: 'assistant/message', seq: 1, time: 0, data: { turn: 9, step: 1, message: { content: [{ type: 'text', text: 'orphan' }] } } } },
+      { type: 'event', event: { type: 'tool/call', seq: 2, time: 10, data: { callId: 'x', name: 'read', arguments: {} } } },
+      { type: 'event', event: { type: 'turn/start', seq: 3, time: 20, data: { turn: 1 } } },
+      { type: 'event', event: { type: 'turn/end', seq: 4, time: 30, data: { turn: 1, reason: 'completed' } } },
+      { type: 'event', event: { type: 'assistant/message', seq: 5, time: 40, data: { turn: 1, step: 9, message: { content: [{ type: 'text', text: 'after end' }] } } } },
+    ])
+    expect(fold.turns).toHaveLength(1)
+    expect(fold.turns[0]!.parts).toEqual([])
+    // The flat transcript still carries the final text — the stream is auxiliary, not lossy.
+    expect(fold.assistantText).toBe('after end')
+  })
+
+  it('claims buffered user messages into the next turn and bounds pending overflow', () => {
+    const events = [
+      ...Array.from({ length: 6 }, (_, index) => ({
+        type: 'event', event: { type: 'user/message', seq: index + 1, time: index, data: { role: 'user', content: [{ type: 'text', text: `m${String(index)}` }], source: { kind: 'user', rpcId: `r${String(index)}` } } },
+      })),
+      { type: 'event', event: { type: 'turn/start', seq: 7, time: 9, data: { turn: 1 } } },
+    ]
+    const fold = foldSessionFrames(events)
+    // MAX_PENDING_USER_PARTS keeps the newest 4 — the oldest two never claimed a turn.
+    expect(fold.turns[0]!.parts.filter((part) => part.kind === 'user').map((part) => part.kind === 'user' ? part.text : '')).toEqual(['m2', 'm3', 'm4', 'm5'])
+    expect(fold.pendingUserParts).toEqual([])
+  })
+
+  it('marks middle-part truncation honestly when a turn exceeds the part bound', () => {
+    const parts = Array.from({ length: 60 }, (_, index) => ({
+      type: 'event', event: { type: 'assistant/message', seq: index + 2, time: index, data: { turn: 1, step: 1, message: { content: [{ type: 'text', text: `p${String(index)}` }] } } },
+    }))
+    const fold = foldSessionFrames([
+      { type: 'event', event: { type: 'user/message', seq: 1, time: 0, data: { role: 'user', content: [{ type: 'text', text: 'go' }], source: { kind: 'user', rpcId: 'r' } } } },
+      { type: 'event', event: { type: 'turn/start', seq: 61, time: 61, data: { turn: 1 } } },
+      ...parts,
+    ])
+    const turn = fold.turns[0]!
+    expect(turn.partsTruncated).toBe(true)
+    expect(turn.parts).toHaveLength(48)
+    // The user anchor survives; the newest parts survive.
+    expect(turn.parts[0]).toMatchObject({ kind: 'user', text: 'go' })
+    expect(turn.parts[turn.parts.length - 1]).toMatchObject({ kind: 'text', text: 'p59' })
+  })
+
+  it('settles an interrupted assistant message and a failed tool result with their own facts', () => {
+    const fold = foldSessionFrames([
+      { type: 'event', event: { type: 'turn/start', seq: 1, time: 0, data: { turn: 1 } } },
+      { type: 'event', event: { type: 'assistant/message', seq: 2, time: 10, data: { turn: 1, step: 1, interrupted: true, message: { content: [{ type: 'text', text: 'partial' }] } } } },
+      { type: 'event', event: { type: 'tool/call', seq: 3, time: 20, data: { turn: 1, step: 1, callId: 'c9', name: 'bash', arguments: { command: 'false' } } } },
+      { type: 'event', event: { type: 'tool/result', seq: 4, time: 30, data: { message: { toolCallId: 'c9', content: [{ type: 'text', text: 'boom' }], isError: true } } } },
+    ])
+    const parts = fold.turns[0]!.parts
+    expect(parts[0]).toMatchObject({ kind: 'text', interrupted: true })
+    expect(parts[1]).toMatchObject({ kind: 'tool', state: 'failed', resultText: 'boom' })
   })
 })
 

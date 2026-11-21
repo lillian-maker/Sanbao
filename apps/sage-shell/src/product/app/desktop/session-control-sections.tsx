@@ -39,37 +39,19 @@ const approvalConnectorHint = (toolName: string): string | null => {
 interface ApprovalGrantDraft { readonly tier: 'once' | 'matter' | 'workspace', readonly hours: number, readonly connector: boolean }
 const APPROVAL_GRANT_DRAFT_DEFAULT: ApprovalGrantDraft = { tier: 'once', hours: 24, connector: false }
 
-export function ApprovalsSection({ approvals, onAnswer, onWithdraw, onRevokeGrant, matterRef, workspaceRoot }: {
-  readonly approvals: DesktopApprovals
+/** W8-B: one pending approval wait as a standalone card — the same markup the section renders,
+ *  extracted so the in-flow turn stream can place the wait at the tool call it guards. Draft
+ *  state is per-card (a card unmounting mid-answer loses only its own unsent picker). */
+export function ApprovalPendingCard({ card, onAnswer, onWithdraw, matterRef, workspaceRoot }: {
+  readonly card: DesktopApprovals['pending'][number]
   readonly onAnswer?: (requestId: string, outcome: 'allowed-once' | 'rejected', grantScopes?: readonly DesktopApprovalGrantScope[]) => Promise<SessionControlResult>
   readonly onWithdraw?: (requestId: string) => Promise<SessionControlResult>
-  readonly onRevokeGrant?: (grantId: string) => Promise<SessionControlResult>
-  /** B03: the session's own matter/workspace facts — absent means only 仅本次 is offered. */
   readonly matterRef?: string
   readonly workspaceRoot?: string
 }): ReactNode {
   const [note, setNote] = useState('')
-  const [grantDrafts, setGrantDrafts] = useState<Record<string, ApprovalGrantDraft>>({})
-  if (approvals.state === 'unavailable') {
-    return <section className="approvals-section" aria-label="外部授权等待" data-approvals-state="unavailable">
-      <strong>外部授权等待</strong>
-      <p className="control-note" role="status" data-reason={approvals.code ?? 'approvals-unavailable'}>
-        等待项暂时读不出来——不据此断言没有待批准的操作。
-      </p>
-    </section>
-  }
-  const lapsed = approvals.lapsed ?? []
-  const receipts = approvals.receipts ?? []
-  const grants = approvals.activeGrants ?? []
-  const warning = approvals.partialWarning ?? null
-  if (approvals.state !== 'read' || (approvals.pending.length === 0 && lapsed.length === 0 && receipts.length === 0 && grants.length === 0 && warning === null)) return null
-  const draftOf = (requestId: string): ApprovalGrantDraft => grantDrafts[requestId] ?? APPROVAL_GRANT_DRAFT_DEFAULT
-  const setDraft = (requestId: string, patch: Partial<ApprovalGrantDraft>) =>
-    setGrantDrafts((previous) => ({ ...previous, [requestId]: { ...(previous[requestId] ?? APPROVAL_GRANT_DRAFT_DEFAULT), ...patch } }))
-  // The scopes a non-仅本次 answer carries; refs come from the session's own facts and the
-  // main side re-verifies them before registering — a mismatch grants nothing.
-  const scopesFor = (card: { readonly requestId: string, readonly toolName: string }): readonly DesktopApprovalGrantScope[] | undefined => {
-    const draft = draftOf(card.requestId)
+  const [draft, setDraft] = useState<ApprovalGrantDraft>(APPROVAL_GRANT_DRAFT_DEFAULT)
+  const scopesFor = (): readonly DesktopApprovalGrantScope[] | undefined => {
     if (draft.tier === 'once') return undefined
     const expiresAt = new Date(Date.now() + draft.hours * 3_600_000).toISOString()
     const scopes: DesktopApprovalGrantScope[] = []
@@ -88,47 +70,100 @@ export function ApprovalsSection({ approvals, onAnswer, onWithdraw, onRevokeGran
           : recorded)
     })
   }
-  return <section className="approvals-section" aria-label="外部授权等待">
-    {approvals.pending.length > 0 ? <strong>等待授权的操作（{approvals.pending.length}）</strong> : <strong>外部授权记录</strong>}
-    {approvals.pending.map((card) => <div className="approval-card" key={card.requestId}>
-      <div className="approval-card-head"><span className="approval-tool">{card.toolName}</span></div>
-      {card.reason !== null ? <p className="approval-reason">{card.reason}</p> : null}
-      {onAnswer !== undefined && (matterRef !== undefined || workspaceRoot !== undefined)
-        ? <div className="approval-grant-picker" data-approval-grant-picker={card.requestId}>
-          <label className="approval-grant-option"><input type="radio" name={`approval-grant-${card.requestId}`} checked={draftOf(card.requestId).tier === 'once'} onChange={() => setDraft(card.requestId, { tier: 'once' })} />仅本次</label>
-          {matterRef !== undefined
-            ? <label className="approval-grant-option"><input type="radio" name={`approval-grant-${card.requestId}`} checked={draftOf(card.requestId).tier === 'matter'} onChange={() => setDraft(card.requestId, { tier: 'matter' })} />本任务内总是允许</label>
-            : null}
-          {workspaceRoot !== undefined
-            ? <label className="approval-grant-option"><input type="radio" name={`approval-grant-${card.requestId}`} checked={draftOf(card.requestId).tier === 'workspace'} onChange={() => setDraft(card.requestId, { tier: 'workspace' })} />本工作区内总是允许</label>
-            : null}
-          {draftOf(card.requestId).tier !== 'once'
-            ? <select className="approval-grant-hours" aria-label="授权有效期" value={draftOf(card.requestId).hours}
-              onChange={(event) => setDraft(card.requestId, { hours: Number(event.currentTarget.value) })}>
-              {APPROVAL_GRANT_HOURS.map((option) => <option key={option.hours} value={option.hours}>{option.label}</option>)}
-            </select>
-            : null}
-          {draftOf(card.requestId).tier !== 'once' && approvalConnectorHint(card.toolName) !== null
-            ? <label className="approval-grant-option"><input type="checkbox" checked={draftOf(card.requestId).connector}
-              onChange={(event) => setDraft(card.requestId, { connector: event.currentTarget.checked })} />同时允许 {approvalConnectorHint(card.toolName)} 连接器</label>
-            : null}
-        </div>
-        : null}
-      <div className="approval-actions">
-        {onAnswer !== undefined
-          ? <>
-            <button type="button" className="primary-button" aria-label={`${draftOf(card.requestId).tier === 'once' ? '允许一次' : '允许并总是允许'} ${card.toolName}`}
-              onClick={() => run(() => onAnswer(card.requestId, 'allowed-once', scopesFor(card)), '已提交并等待服务记录。')}>{draftOf(card.requestId).tier === 'once' ? '允许一次' : '允许并总是允许'}</button>
-            <button type="button" className="text-button danger-button" aria-label={`拒绝 ${card.toolName}`}
-              onClick={() => run(() => onAnswer(card.requestId, 'rejected'), '已提交并等待服务记录。')}>拒绝</button>
-          </>
+  return <div className="approval-card">
+    <div className="approval-card-head"><span className="approval-tool">{card.toolName}</span></div>
+    {card.reason !== null ? <p className="approval-reason">{card.reason}</p> : null}
+    {onAnswer !== undefined && (matterRef !== undefined || workspaceRoot !== undefined)
+      ? <div className="approval-grant-picker" data-approval-grant-picker={card.requestId}>
+        <label className="approval-grant-option"><input type="radio" name={`approval-grant-${card.requestId}`} checked={draft.tier === 'once'} onChange={() => setDraft({ ...draft, tier: 'once' })} />仅本次</label>
+        {matterRef !== undefined
+          ? <label className="approval-grant-option"><input type="radio" name={`approval-grant-${card.requestId}`} checked={draft.tier === 'matter'} onChange={() => setDraft({ ...draft, tier: 'matter' })} />本任务内总是允许</label>
           : null}
-        {card.withdrawable && onWithdraw !== undefined
-          ? <button type="button" className="text-button" aria-label={`撤回等待 ${card.toolName}`}
-            onClick={() => run(() => onWithdraw(card.requestId), '已撤回等待。')}>撤回等待</button>
+        {workspaceRoot !== undefined
+          ? <label className="approval-grant-option"><input type="radio" name={`approval-grant-${card.requestId}`} checked={draft.tier === 'workspace'} onChange={() => setDraft({ ...draft, tier: 'workspace' })} />本工作区内总是允许</label>
+          : null}
+        {draft.tier !== 'once'
+          ? <select className="approval-grant-hours" aria-label="授权有效期" value={draft.hours}
+            onChange={(event) => setDraft({ ...draft, hours: Number(event.currentTarget.value) })}>
+            {APPROVAL_GRANT_HOURS.map((option) => <option key={option.hours} value={option.hours}>{option.label}</option>)}
+          </select>
+          : null}
+        {draft.tier !== 'once' && approvalConnectorHint(card.toolName) !== null
+          ? <label className="approval-grant-option"><input type="checkbox" checked={draft.connector}
+            onChange={(event) => setDraft({ ...draft, connector: event.currentTarget.checked })} />同时允许 {approvalConnectorHint(card.toolName)} 连接器</label>
           : null}
       </div>
-    </div>)}
+      : null}
+    <div className="approval-actions">
+      {onAnswer !== undefined
+        ? <>
+          <button type="button" className="primary-button" aria-label={`${draft.tier === 'once' ? '允许一次' : '允许并总是允许'} ${card.toolName}`}
+            onClick={() => run(() => onAnswer(card.requestId, 'allowed-once', scopesFor()), '已提交并等待服务记录。')}>{draft.tier === 'once' ? '允许一次' : '允许并总是允许'}</button>
+          <button type="button" className="text-button danger-button" aria-label={`拒绝 ${card.toolName}`}
+            onClick={() => run(() => onAnswer(card.requestId, 'rejected'), '已提交并等待服务记录。')}>拒绝</button>
+        </>
+        : null}
+      {card.withdrawable && onWithdraw !== undefined
+        ? <button type="button" className="text-button" aria-label={`撤回等待 ${card.toolName}`}
+          onClick={() => run(() => onWithdraw(card.requestId), '已撤回等待。')}>撤回等待</button>
+        : null}
+    </div>
+    {note !== '' ? <p className="approval-note" role="status">{note}</p> : null}
+  </div>
+}
+
+/** W8-B: the section's own render-worthiness as a named fact — the pending strip asks the same
+ *  question the section asks before it returns null, so an emptied strip never leaves a stray
+ *  border. Keep this predicate and the section's early returns in lockstep. */
+export function approvalsSectionHasContent(approvals: DesktopApprovals): boolean {
+  if (approvals.state === 'unavailable') return true
+  if (approvals.state !== 'read') return false
+  return approvals.pending.length > 0
+    || (approvals.lapsed?.length ?? 0) > 0
+    || (approvals.receipts?.length ?? 0) > 0
+    || (approvals.activeGrants?.length ?? 0) > 0
+    || approvals.partialWarning != null
+}
+
+export function ApprovalsSection({ approvals, onAnswer, onWithdraw, onRevokeGrant, matterRef, workspaceRoot }: {
+  readonly approvals: DesktopApprovals
+  readonly onAnswer?: (requestId: string, outcome: 'allowed-once' | 'rejected', grantScopes?: readonly DesktopApprovalGrantScope[]) => Promise<SessionControlResult>
+  readonly onWithdraw?: (requestId: string) => Promise<SessionControlResult>
+  readonly onRevokeGrant?: (grantId: string) => Promise<SessionControlResult>
+  /** B03: the session's own matter/workspace facts — absent means only 仅本次 is offered. */
+  readonly matterRef?: string
+  readonly workspaceRoot?: string
+}): ReactNode {
+  const [note, setNote] = useState('')
+  if (approvals.state === 'unavailable') {
+    return <section className="approvals-section" aria-label="外部授权等待" data-approvals-state="unavailable">
+      <strong>外部授权等待</strong>
+      <p className="control-note" role="status" data-reason={approvals.code ?? 'approvals-unavailable'}>
+        等待项暂时读不出来——不据此断言没有待批准的操作。
+      </p>
+    </section>
+  }
+  const lapsed = approvals.lapsed ?? []
+  const receipts = approvals.receipts ?? []
+  const grants = approvals.activeGrants ?? []
+  const warning = approvals.partialWarning ?? null
+  if (!approvalsSectionHasContent(approvals)) return null
+  const run = (action: () => Promise<SessionControlResult>, recorded: string) => {
+    void action().then((result) => {
+      setNote(!result.ok
+        ? describeControlRefusal(result.code) ?? explainRefusal('未受理', result.code ?? 'unknown')
+        : result.receiptState === 'unknown'
+          ? '结果未知（已记录，待核对，不自动重试）。'
+          : recorded)
+    })
+  }
+  return <section className="approvals-section" aria-label="外部授权等待">
+    {approvals.pending.length > 0 ? <strong>等待授权的操作（{approvals.pending.length}）</strong> : <strong>外部授权记录</strong>}
+    {approvals.pending.map((card) => <ApprovalPendingCard key={card.requestId} card={card}
+      {...(onAnswer === undefined ? {} : { onAnswer })}
+      {...(onWithdraw === undefined ? {} : { onWithdraw })}
+      {...(matterRef === undefined ? {} : { matterRef })}
+      {...(workspaceRoot === undefined ? {} : { workspaceRoot })} />)}
     {grants.length > 0 ? <>
       <strong>已记录的授权（{grants.length}）</strong>
       {grants.map((grant) => <p className="control-note" key={grant.grantId} data-approval-grant={grant.scope}>
@@ -163,14 +198,123 @@ const CLARIFICATION_RECEIPT_LABEL: Readonly<Record<'accepted' | 'effective' | 'a
   unknown: '结果未知（已记录，待核对，不自动重试）',
 }
 
+/** W8-B: one pending clarification wait as a standalone card — extracted so the in-flow turn
+ *  stream can place the question at the `ask_user_question` call that raised it. Draft state
+ *  is per-card (keyed by questionId inside the card's own instance). */
+export function ClarificationPendingCard({ card, onAnswer }: {
+  readonly card: DesktopClarifications['pending'][number]
+  readonly onAnswer?: (requestId: string, answers: readonly DesktopClarificationAnswer[]) => Promise<SessionControlResult>
+}): ReactNode {
+  const [drafts, setDrafts] = useState<Record<string, { readonly selected: readonly string[]; readonly custom: string; readonly customOpen: boolean }>>({})
+  const [busy, setBusy] = useState(false)
+  const [note, setNote] = useState('')
+  const stateOf = (questionId: string) => drafts[questionId] ?? { selected: [], custom: '', customOpen: false }
+  const update = (questionId: string, patch: Partial<{ readonly selected: readonly string[]; readonly custom: string; readonly customOpen: boolean }>) => {
+    const current = stateOf(questionId)
+    setDrafts((previous) => ({ ...previous, [questionId]: { ...current, ...patch } }))
+  }
+  const toggleOption = (questionId: string, label: string, multiSelect: boolean) => {
+    const current = stateOf(questionId)
+    const nextSelected = multiSelect
+      ? (current.selected.includes(label) ? current.selected.filter((item) => item !== label) : [...current.selected, label])
+      : (current.selected[0] === label ? [] : [label])
+    update(questionId, { selected: nextSelected })
+  }
+  const submit = () => {
+    if (onAnswer === undefined || busy) return
+    const answers: DesktopClarificationAnswer[] = card.questions.map((question) => {
+      const current = stateOf(question.questionId)
+      const trimmed = current.custom.trim()
+      return trimmed === ''
+        ? { questionId: question.questionId, selected: current.selected }
+        : { questionId: question.questionId, selected: current.selected, custom: trimmed }
+    })
+    setBusy(true)
+    void onAnswer(card.requestId, answers).then((result) => {
+      setBusy(false)
+      setNote(!result.ok
+        ? (result.code !== null ? CLARIFICATION_REFUSAL[result.code] : undefined)
+          ?? describeControlRefusal(result.code)
+          ?? explainRefusal('回答提交失败', result.code ?? '未知', '：未确认送达，请核对。')
+        : result.receiptState === 'unknown'
+          ? '结果未知（已记录，待核对，不自动重试）。'
+          : '已提交并等待服务记录。')
+    })
+  }
+  const answeredAll = card.questions.every((question) => {
+    const current = stateOf(question.questionId)
+    return current.selected.length > 0 || current.custom.trim() !== ''
+  })
+  const singleApproveLabel = card.questions.length === 1 ? card.questions[0]?.approveLabel ?? null : null
+  const submitLabel = singleApproveLabel !== null && singleApproveLabel.trim() !== '' ? singleApproveLabel : '发送答案'
+  return <div className="clarification-card" data-clarification-request={card.requestId}>
+    <div className="clarification-heading">
+      <Icon name="chat" size={16} />
+      <strong>{card.questions.length > 1 ? `${card.questions.length} 个问题` : '需要你的选择'}</strong>
+    </div>
+    {card.questions.map((question) => {
+      const current = stateOf(question.questionId)
+      return <div className="clarification-question" key={question.questionId}>
+        {question.header !== null ? <span className="clarification-header">{question.header}</span> : null}
+        <p className="clarification-prompt">{question.question}</p>
+        {question.detail !== null ? <small className="clarification-detail">{question.detail}</small> : null}
+        <div className="clarification-options">
+          {question.options.map((option, index) => {
+            const badge = String.fromCharCode(65 + (index % 26))
+            const selected = current.selected.includes(option.label)
+            return onAnswer !== undefined
+              ? <button key={option.label} type="button"
+                className={selected ? 'clarification-option selected' : 'clarification-option'}
+                aria-label={`选择 ${option.label}`} aria-pressed={selected}
+                onClick={() => toggleOption(question.questionId, option.label, question.multiSelect)}>
+                <span className="clarification-badge">{badge}</span>
+                <span>{option.label}{option.description !== null ? ` — ${option.description}` : ''}</span>
+              </button>
+              : <div key={option.label} className="clarification-option">
+                <span className="clarification-badge">{badge}</span>
+                <span>{option.label}{option.description !== null ? ` — ${option.description}` : ''}</span>
+              </div>
+          })}
+          {onAnswer !== undefined
+            ? <button type="button" className={current.customOpen ? 'clarification-option selected' : 'clarification-option'}
+              aria-label={`自定义答案 ${question.question}`} aria-expanded={current.customOpen}
+              onClick={() => update(question.questionId, { customOpen: !current.customOpen })}>
+              <span className="clarification-badge">+</span>
+              <span>自定义答案</span>
+            </button>
+            : null}
+        </div>
+        {onAnswer !== undefined && current.customOpen
+          ? <textarea className="clarification-custom" aria-label={`输入自定义答案 ${question.question}`}
+            placeholder="输入补充说明…" rows={2} value={current.custom}
+            onChange={(event) => update(question.questionId, { custom: event.currentTarget.value })} />
+          : null}
+      </div>
+    })}
+    {onAnswer !== undefined
+      ? <div className="clarification-footer">
+        <button type="button" className="text-button" aria-label={submitLabel}
+          disabled={!answeredAll || busy}
+          onClick={submit}>{submitLabel}</button>
+      </div>
+      : null}
+    {note !== '' ? <p className="control-note" role="status">{note}</p> : null}
+  </div>
+}
+
+/** W8-B: same lockstep predicate for the clarification section — the strip's visibility and
+ *  the section's own early return read one fact. */
+export function clarificationsSectionHasContent(clarifications: DesktopClarifications): boolean {
+  if (clarifications.state === 'unavailable') return true
+  if (clarifications.state !== 'read') return false
+  return clarifications.pending.length > 0 || clarifications.deferred.length > 0 || clarifications.receipts.length > 0
+}
+
 /** WP-3c (Ticket 034): the clarification wait cards, deferred rows and receipts. */
 export function ClarificationsSection({ clarifications, onAnswer }: {
   readonly clarifications: DesktopClarifications
   readonly onAnswer?: (requestId: string, answers: readonly DesktopClarificationAnswer[]) => Promise<SessionControlResult>
 }): ReactNode {
-  const [drafts, setDrafts] = useState<Record<string, { readonly selected: readonly string[]; readonly custom: string; readonly customOpen: boolean }>>({})
-  const [busyId, setBusyId] = useState<string | null>(null)
-  const [notes, setNotes] = useState<Record<string, string>>({})
   if (clarifications.state === 'unavailable') {
     return <section className="clarifications-section" aria-label="等待澄清" data-clarifications-state="unavailable">
       <strong>等待澄清</strong>
@@ -179,117 +323,11 @@ export function ClarificationsSection({ clarifications, onAnswer }: {
       </p>
     </section>
   }
-  if (clarifications.state !== 'read'
-    || (clarifications.pending.length === 0 && clarifications.deferred.length === 0 && clarifications.receipts.length === 0)) {
-    return null
-  }
-  const keyOf = (requestId: string, questionId: string) => `${requestId}::${questionId}`
-  const stateOf = (requestId: string, questionId: string) =>
-    drafts[keyOf(requestId, questionId)] ?? { selected: [], custom: '', customOpen: false }
-  const toggleOption = (requestId: string, questionId: string, label: string, multiSelect: boolean) => {
-    const key = keyOf(requestId, questionId)
-    const current = stateOf(requestId, questionId)
-    const nextSelected = multiSelect
-      ? (current.selected.includes(label) ? current.selected.filter((item) => item !== label) : [...current.selected, label])
-      : (current.selected[0] === label ? [] : [label])
-    setDrafts((previous) => ({ ...previous, [key]: { ...current, selected: nextSelected } }))
-  }
-  const toggleCustom = (requestId: string, questionId: string) => {
-    const key = keyOf(requestId, questionId)
-    const current = stateOf(requestId, questionId)
-    setDrafts((previous) => ({ ...previous, [key]: { ...current, customOpen: !current.customOpen } }))
-  }
-  const setCustom = (requestId: string, questionId: string, custom: string) => {
-    const key = keyOf(requestId, questionId)
-    const current = stateOf(requestId, questionId)
-    setDrafts((previous) => ({ ...previous, [key]: { ...current, custom } }))
-  }
-  const submit = (requestId: string, questions: DesktopClarifications['pending'][number]['questions']) => {
-    if (onAnswer === undefined || busyId !== null) return
-    const answers: DesktopClarificationAnswer[] = questions.map((question) => {
-      const current = stateOf(requestId, question.questionId)
-      const trimmed = current.custom.trim()
-      return trimmed === ''
-        ? { questionId: question.questionId, selected: current.selected }
-        : { questionId: question.questionId, selected: current.selected, custom: trimmed }
-    })
-    setBusyId(requestId)
-    void onAnswer(requestId, answers).then((result) => {
-      setBusyId(null)
-      const message = !result.ok
-        ? (result.code !== null ? CLARIFICATION_REFUSAL[result.code] : undefined)
-          ?? describeControlRefusal(result.code)
-          ?? explainRefusal('回答提交失败', result.code ?? '未知', '：未确认送达，请核对。')
-        : result.receiptState === 'unknown'
-          ? '结果未知（已记录，待核对，不自动重试）。'
-          : '已提交并等待服务记录。'
-      setNotes((previous) => ({ ...previous, [requestId]: message }))
-    })
-  }
+  if (!clarificationsSectionHasContent(clarifications)) return null
   return <section className="clarifications-section" aria-label="等待澄清">
     {clarifications.pending.length > 0 ? <strong>需要你的选择（{clarifications.pending.length}）</strong> : null}
-    {clarifications.pending.map((card) => {
-      const answeredAll = card.questions.every((question) => {
-        const current = stateOf(card.requestId, question.questionId)
-        return current.selected.length > 0 || current.custom.trim() !== ''
-      })
-      const singleApproveLabel = card.questions.length === 1 ? card.questions[0]?.approveLabel ?? null : null
-      const submitLabel = singleApproveLabel !== null && singleApproveLabel.trim() !== '' ? singleApproveLabel : '发送答案'
-      const cardNote = notes[card.requestId]
-      return <div className="clarification-card" key={card.requestId} data-clarification-request={card.requestId}>
-        <div className="clarification-heading">
-          <Icon name="chat" size={16} />
-          <strong>{card.questions.length > 1 ? `${card.questions.length} 个问题` : '需要你的选择'}</strong>
-        </div>
-        {card.questions.map((question) => {
-          const current = stateOf(card.requestId, question.questionId)
-          return <div className="clarification-question" key={question.questionId}>
-            {question.header !== null ? <span className="clarification-header">{question.header}</span> : null}
-            <p className="clarification-prompt">{question.question}</p>
-            {question.detail !== null ? <small className="clarification-detail">{question.detail}</small> : null}
-            <div className="clarification-options">
-              {question.options.map((option, index) => {
-                const badge = String.fromCharCode(65 + (index % 26))
-                const selected = current.selected.includes(option.label)
-                return onAnswer !== undefined
-                  ? <button key={option.label} type="button"
-                    className={selected ? 'clarification-option selected' : 'clarification-option'}
-                    aria-label={`选择 ${option.label}`} aria-pressed={selected}
-                    onClick={() => toggleOption(card.requestId, question.questionId, option.label, question.multiSelect)}>
-                    <span className="clarification-badge">{badge}</span>
-                    <span>{option.label}{option.description !== null ? ` — ${option.description}` : ''}</span>
-                  </button>
-                  : <div key={option.label} className="clarification-option">
-                    <span className="clarification-badge">{badge}</span>
-                    <span>{option.label}{option.description !== null ? ` — ${option.description}` : ''}</span>
-                  </div>
-              })}
-              {onAnswer !== undefined
-                ? <button type="button" className={current.customOpen ? 'clarification-option selected' : 'clarification-option'}
-                  aria-label={`自定义答案 ${question.question}`} aria-expanded={current.customOpen}
-                  onClick={() => toggleCustom(card.requestId, question.questionId)}>
-                  <span className="clarification-badge">+</span>
-                  <span>自定义答案</span>
-                </button>
-                : null}
-            </div>
-            {onAnswer !== undefined && current.customOpen
-              ? <textarea className="clarification-custom" aria-label={`输入自定义答案 ${question.question}`}
-                placeholder="输入补充说明…" rows={2} value={current.custom}
-                onChange={(event) => setCustom(card.requestId, question.questionId, event.currentTarget.value)} />
-              : null}
-          </div>
-        })}
-        {onAnswer !== undefined
-          ? <div className="clarification-footer">
-            <button type="button" className="text-button" aria-label={submitLabel}
-              disabled={!answeredAll || busyId === card.requestId}
-              onClick={() => submit(card.requestId, card.questions)}>{submitLabel}</button>
-          </div>
-          : null}
-        {cardNote !== undefined && cardNote !== '' ? <p className="control-note" role="status">{cardNote}</p> : null}
-      </div>
-    })}
+    {clarifications.pending.map((card) => <ClarificationPendingCard key={card.requestId} card={card}
+      {...(onAnswer === undefined ? {} : { onAnswer })} />)}
     {clarifications.pending.length === 0 && clarifications.deferred.length > 0 ? <strong>暂缓的澄清（{clarifications.deferred.length}）</strong> : null}
     {clarifications.deferred.map((item) => <p className="control-note" key={`deferred:${item.requestId}`} data-clarification-deferred={item.reason}>
       {item.questions[0]?.question ?? item.requestId} · {item.reason === 'stopped' ? '待继续' : '已中止'}
@@ -310,6 +348,12 @@ export function ClarificationsSection({ clarifications, onAnswer }: {
 
 /** ADR-0313 (S05): the model-queue verdict card — the service's own facts; retry rows display the
  *  service's scheduled delay as a fact (never counted down by the UI). */
+/** W8-B: same lockstep predicate for the model-queue card. */
+export function modelQueueHasContent(queue: DesktopModelQueue): boolean {
+  if (queue.state === 'unavailable') return true
+  return queue.state === 'read' && queue.verdict !== 'idle'
+}
+
 export function ModelQueueCard({ queue, onVerify }: {
   readonly queue: DesktopModelQueue
   readonly onVerify?: () => void
@@ -323,7 +367,7 @@ export function ModelQueueCard({ queue, onVerify }: {
         : null}
     </section>
   }
-  if (queue.state !== 'read' || queue.verdict === 'idle') return null
+  if (!modelQueueHasContent(queue)) return null
   const label = { waiting: '等待模型就绪', retrying: '正在重试', ready: '模型已就绪', unknown: '排队状态未核验' }[queue.verdict as 'waiting' | 'retrying' | 'ready' | 'unknown']
   return <section className="model-queue-card" aria-label="模型排队" data-queue-verdict={queue.verdict}>
     <strong>{label}</strong>

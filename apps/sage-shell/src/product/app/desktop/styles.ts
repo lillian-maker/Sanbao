@@ -755,4 +755,19 @@ body:has(#sage-trial-banner) .sage-desktop.product-window { padding-top: 34px; }
 .sage-desktop .reply-body blockquote { margin: 0 0 10px; padding-left: 12px; border-left: 2px solid var(--sage-border); color: var(--sage-muted); }
 .sage-desktop .reply-body table { border-collapse: collapse; margin: 0 0 10px; }
 .sage-desktop .reply-body th, .sage-desktop .reply-body td { border: 1px solid var(--sage-border); padding: 6px 10px; }
+/* W8-B: the turn stream — one card per durable turn; parts keep log order inside it. */
+.sage-desktop .turn-stream-part { min-width: 0; }
+.sage-desktop .turn-stream-part + .turn-stream-part { margin-top: 10px; }
+.sage-desktop .stream-tool-slot { display: flex; flex-direction: column; gap: 6px; }
+.sage-desktop .stream-tool { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 6px 10px; border: 1px solid var(--sage-border-tertiary); border-radius: 10px; background: var(--sage-raised); font-size: 12px; line-height: 18px; color: var(--sage-muted); }
+.sage-desktop .stream-tool > svg { flex-shrink: 0; color: var(--sage-faint); }
+.sage-desktop .stream-tool-name { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; font-weight: 500; color: var(--sage-ink); }
+.sage-desktop .stream-tool-file { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--sage-faint); }
+.sage-desktop .stream-tool-state { margin-left: auto; flex-shrink: 0; font-size: 11px; color: var(--sage-faint); }
+.sage-desktop .stream-tool[data-tool-state='running'] .stream-tool-state { color: var(--sage-warning); }
+.sage-desktop .stream-tool[data-tool-state='done'] .stream-tool-state { color: var(--sage-success); }
+.sage-desktop .stream-tool[data-tool-state='failed'] .stream-tool-state { color: var(--sage-danger); }
+.sage-desktop .stream-tool-result summary { cursor: pointer; font-size: 11px; color: var(--sage-faint); }
+.sage-desktop .stream-tool-result summary:hover { color: var(--sage-muted); }
+.sage-desktop .stream-tool-result pre { margin: 6px 0 0; padding: 8px 10px; max-height: 240px; overflow: auto; background: var(--sage-surface); border: 1px solid var(--sage-border-tertiary); border-radius: 6px; font-size: 11px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
 ${SAGE_DESKTOP_OVERHAUL_CSS}${SAGE_DESKTOP_LIFECYCLE_CSS}${SAGE_DESKTOP_SIDEBAR_CSS}${SAGE_DESKTOP_SHELL_CSS}`

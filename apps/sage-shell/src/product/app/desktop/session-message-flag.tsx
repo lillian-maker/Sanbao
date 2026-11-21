@@ -32,6 +32,9 @@ export interface SessionMessageFlagControls {
   /** The assistant reply's flag state, keyed by the producing turn. */
   readonly assistantFlagged: boolean
   readonly userFlagProps: (index: number) => { readonly flagged?: boolean, readonly onToggleFlag?: () => Promise<string> }
+  /** W8-B: the same props addressed by message ref — the turn stream's user parts carry the
+   *  durable requestId, not a transcript index. */
+  readonly userFlagPropsForRef: (ref: string | null) => { readonly flagged?: boolean, readonly onToggleFlag?: () => Promise<string> }
   readonly toggleAssistantFlag: () => void
 }
 
@@ -80,13 +83,13 @@ export function useSessionMessageFlags({
     })
   }
 
-  const userFlagProps = (index: number): { readonly flagged?: boolean, readonly onToggleFlag?: () => Promise<string> } => {
-    if (!flagControls) return {}
-    const ref = messageEditableRefs?.[index] ?? null
-    if (ref === null) return {}
+  const userFlagPropsForRef = (ref: string | null): { readonly flagged?: boolean, readonly onToggleFlag?: () => Promise<string> } => {
+    if (!flagControls || ref === null) return {}
     const flagged = flaggedSet.has(`u:${ref}`)
     return { flagged, onToggleFlag: () => toggleUserFlag(ref, flagged) }
   }
+  const userFlagProps = (index: number): { readonly flagged?: boolean, readonly onToggleFlag?: () => Promise<string> } =>
+    userFlagPropsForRef(messageEditableRefs?.[index] ?? null)
 
-  return { flagControls, assistantFlagged, userFlagProps, toggleAssistantFlag }
+  return { flagControls, assistantFlagged, userFlagProps, userFlagPropsForRef, toggleAssistantFlag }
 }

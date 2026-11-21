@@ -692,6 +692,10 @@ export const SAGE_DESKTOP_OVERHAUL_CSS: string = `
 .sage-desktop .composer-compaction-note { margin-right: 10px; color: var(--sage-muted); font-size: 11px; line-height: 16px; white-space: nowrap; }
 .sage-desktop .composer-compaction-note[data-state="failed"] { color: var(--sage-danger); }
 .sage-desktop .composer-status-line { margin: 6px 0 0; font-size: 12px; line-height: 1.6; color: var(--sage-muted); text-align: center; }
+.sage-desktop .composer-status-line[data-composer-status="paused"],
+.sage-desktop .composer-status-line[data-composer-status="blocked"] { color: var(--sage-warning); }
+.sage-desktop .home-composer[data-composer-state="paused"] .composer,
+.sage-desktop .home-composer[data-composer-state="blocked"] .composer { border-color: var(--sage-warning); }
 .sage-desktop .context-ring { display: inline-flex; align-items: center; }
 .sage-desktop .context-ring .track { stroke: var(--sage-border-tertiary); }
 .sage-desktop .context-ring .fill { stroke: var(--sage-action); }

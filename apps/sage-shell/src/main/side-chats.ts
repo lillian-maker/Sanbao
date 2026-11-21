@@ -28,7 +28,7 @@ import type {
   SideChatSendOutcome,
   SideChatsStatus,
 } from '../appservice/contracts.js'
-import { foldSessionFrames, turnProcessView } from './session-channel.js'
+import { foldSessionFrames, turnProcessView, turnStreamsView } from './session-channel.js'
 import type { BridgeCaller } from './workspace-adoption.js'
 
 const MAX_TEXT = 16_384
@@ -271,6 +271,7 @@ export function createSideChats(deps: SideChatsDeps): SideChats {
       contextUsage: fold.contextPressure,
       reply,
       transcript,
+      turns: streamBroken ? [] : turnStreamsView(fold.turns),
       reconciled,
       streamBroken,
       code,

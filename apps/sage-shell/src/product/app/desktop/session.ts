@@ -4,6 +4,7 @@ import { generation, isRecord, parseReplyError, reference } from './session-pars
 import { parseApprovals } from './session-approvals.js'
 import type { DesktopApprovals } from './session-approvals.js'
 import { parseCompactionView, type DesktopContextUsage } from './session-compaction.js'
+import { parseDesktopTurns, type DesktopTurnStream } from './session-turns.js'
 
 export { generation, isRecord, reference } from './session-parse.js'
 export type {
@@ -54,6 +55,8 @@ export interface DesktopSession {
   readonly title: string
   readonly messages: readonly { readonly role: 'user' | 'assistant'; readonly text: string }[]
   readonly messageEditableRefs?: readonly (string | null)[]
+  /** W8-A: bounded per-turn part streams; empty = degraded view, flat transcript stays complete. */
+  readonly turns: readonly DesktopTurnStream[]
   readonly execution: 'idle' | 'executing'
   readonly lastTurnEnd: string | null
   /** ADR-0301: the last turn's process facts (display-only; tolerant parse below). */
@@ -119,10 +122,7 @@ export interface DesktopTurnProcess {
     readonly durationMs: number | null
     readonly added: number | null
     readonly removed: number | null
-    readonly hunks: readonly {
-      readonly old: string | null
-      readonly new: string | null
-    }[]
+    readonly hunks: readonly { readonly old: string | null, readonly new: string | null }[]
   }[]
 }
 
@@ -767,6 +767,7 @@ export function parseDesktopSession(input: unknown, matterList: DesktopMatterLis
       sessionId: channel.sessionId as string | null,
     },
     title, messages, ...(messageEditableRefs.some((r) => r !== null) ? { messageEditableRefs } : {}), execution: channel.execution, lastTurnEnd: channel.lastTurnEnd,
+    turns: parseDesktopTurns(channel.turns),
     ...(parseReplyError(channel.reply) === null ? {} : { replyError: parseReplyError(channel.reply) as { readonly code: string, readonly message: string } }),
     commands: parseCommands(channel.commands),
     goal: parseGoal(channel.goal),

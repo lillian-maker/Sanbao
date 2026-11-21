@@ -6,6 +6,9 @@ import { isRecord, reference } from './session-parse.js'
 export interface DesktopApprovalCard {
   readonly requestId: string
   readonly toolName: string
+  /** W8-B: the durable tool call this wait guards — the in-flow anchor. Null when the asker
+   *  supplied none; the card then stays in the pending strip rather than guessing a position. */
+  readonly callId: string | null
   readonly reason: string | null
   readonly withdrawable: boolean
 }
@@ -58,6 +61,7 @@ export function parseApprovals(input: unknown): DesktopApprovals | null {
       || typeof card.withdrawable !== 'boolean') return null
     pending.push({
       requestId: card.requestId, toolName: card.toolName,
+      callId: typeof card.callId === 'string' && card.callId !== '' ? card.callId : null,
       reason: typeof card.reason === 'string' ? card.reason : null, withdrawable: card.withdrawable,
     })
   }
@@ -71,7 +75,7 @@ export function parseApprovals(input: unknown): DesktopApprovals | null {
         || (item.reason !== null && item.reason !== undefined && typeof item.reason !== 'string')
         || typeof item.withdrawable !== 'boolean'
         || (item.lapse !== 'stopped' && item.lapse !== 'gone')) warnings.push('lapsed-item-malformed')
-      else lapsed.push({ requestId: item.requestId, toolName: item.toolName, reason: typeof item.reason === 'string' ? item.reason : null, withdrawable: item.withdrawable, lapse: item.lapse })
+      else lapsed.push({ requestId: item.requestId, toolName: item.toolName, callId: typeof item.callId === 'string' && item.callId !== '' ? item.callId : null, reason: typeof item.reason === 'string' ? item.reason : null, withdrawable: item.withdrawable, lapse: item.lapse })
     }
   }
   if (input.receipts !== undefined) {

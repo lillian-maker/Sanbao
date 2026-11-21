@@ -1,5 +1,5 @@
-import { EMPTY_TURN_PROCESS, appendUserMessages, eventOf, foldSessionFrames, foldSessionRecords, liveChunkDeltaOf, turnEndError, turnEndKind, turnProcessView } from './session-channel-fold.js'
-export { foldSessionFrames, turnEndError, turnEndKind, turnProcessView }
+import { EMPTY_TURN_PROCESS, appendUserMessages, eventOf, foldSessionFrames, foldSessionRecords, liveChunkDeltaOf, turnEndError, turnEndKind, turnProcessView, turnStreamsView } from './session-channel-fold.js'
+export { foldSessionFrames, turnEndError, turnEndKind, turnProcessView, turnStreamsView }
 /** Ticket 005 (US-012/013): the narrowest execution path — send, ack, stream, reconcile.
  *
  * Three rules carry the ticket's acceptance, and all three follow from the base's own contract
@@ -473,7 +473,7 @@ const ROUTE_UNUSABLE_CODES = new Set([
         return {
           state: 'unavailable', sessionId: null, execution: 'idle', lastTurnEnd: null, lastTurnEndEdge: null,
           turnProcess: turnProcessView(EMPTY_TURN_PROCESS), contextUsage: null,
-          reply: { text: null, endKind: null, failed: false, actions: [] }, transcript: [],
+          reply: { text: null, endKind: null, failed: false, actions: [] }, transcript: [], turns: [],
           reconciled: false, streamBroken: false, code: binding.code, records: 0, unapplied: 0,
           paused: pendingState?.state === 'read' ? pendingState.paused : false,
           pending: (pendingState?.state === 'read' ? pendingState.items : []).map((item) => ({
@@ -495,7 +495,7 @@ const ROUTE_UNUSABLE_CODES = new Set([
           return {
             state: 'unavailable', sessionId: null, execution: 'idle', lastTurnEnd: null, lastTurnEndEdge: null,
             turnProcess: turnProcessView(EMPTY_TURN_PROCESS), contextUsage: null,
-            reply: { text: null, endKind: null, failed: false, actions: [] }, transcript: [],
+            reply: { text: null, endKind: null, failed: false, actions: [] }, transcript: [], turns: [],
             reconciled: false, streamBroken: false,
             code: pendingState?.state === 'unreadable' ? pendingState.code : 'session-binding-outcome-unknown',
             records: 0, unapplied: 0,
@@ -511,7 +511,7 @@ const ROUTE_UNUSABLE_CODES = new Set([
           turnProcess: turnProcessView(EMPTY_TURN_PROCESS),
           contextUsage: null,
           reply: { text: null, endKind: null, failed: false, actions: [] },
-          transcript: [],
+          transcript: [], turns: [],
           reconciled: false, streamBroken: false,
           code: pendingState?.state === 'unreadable' ? pendingState.code : null,
           records: 0, unapplied: 0,
@@ -604,6 +604,11 @@ const ROUTE_UNUSABLE_CODES = new Set([
             unapplied: fold.unapplied + pageFold.unapplied,
             records: fold.records + records.length,
             userMessages: appendUserMessages(fold.userMessages, pageFold.userMessages),
+            // W8-A: the page fold replays the same durable log from its start, so its turn
+            // streams are the complete ordered view — replace, never merge (a merge could
+            // double-count parts the live fold already saw).
+            turns: pageFold.turns,
+            pendingUserParts: pageFold.pendingUserParts,
           }
           reconciled = true
           if (streamBroken && pageFold.assistantText !== null) streamBroken = false
@@ -702,6 +707,9 @@ const ROUTE_UNUSABLE_CODES = new Set([
         contextBreakdown: fold.contextBreakdown,
         reply,
         transcript,
+        // W8-A: a broken stream's partial fold claims no ordering — the flat transcript is the
+        // degraded view; an empty turns list is the honest "no ordered facts" signal.
+        turns: streamBroken ? [] : turnStreamsView(fold.turns),
         reconciled,
         streamBroken,
         // An unreadable pending record wins the code slot: it is the actionable data-safety fact,

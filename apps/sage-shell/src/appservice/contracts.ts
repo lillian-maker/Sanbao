@@ -2093,6 +2093,36 @@ export interface SessionChannelEntry {
   readonly messageRef?: string
 }
 
+/** W8-A: one turn's ordered part stream on the wire. `runSeq` is the `turn/start` event's own
+ *  seq (the run-window boundary); parts carry the seq/turn/step the durable events stamped.
+ *  `partsTruncated` says the part bound dropped middle parts — coverage is partial, never
+ *  implied complete. `endKind` stays null when the log carries no `turn/end`. */
+export interface SessionTurnStreamView {
+  readonly runSeq: number
+  readonly turn: number | null
+  readonly startedAt: number | null
+  readonly endedAt: number | null
+  readonly endKind: string | null
+  readonly endError: { readonly code: string, readonly message: string } | null
+  readonly partsTruncated: boolean
+  readonly parts: readonly (
+    | { readonly kind: 'user', readonly requestId: string | null, readonly text: string,
+        readonly files: readonly { readonly attachmentId: string, readonly name: string, readonly bytes: number }[],
+        readonly seq: number }
+    | { readonly kind: 'reasoning', readonly turn: number | null, readonly step: number | null,
+        readonly text: string, readonly interrupted: boolean, readonly seq: number }
+    | { readonly kind: 'text', readonly turn: number | null, readonly step: number | null,
+        readonly text: string, readonly interrupted: boolean, readonly seq: number }
+    | { readonly kind: 'tool', readonly callId: string, readonly name: string, readonly file: string | null,
+        readonly turn: number | null, readonly step: number | null,
+        readonly state: 'running' | 'done' | 'failed', readonly startedAt: number | null, readonly endedAt: number | null,
+        readonly added: number | null, readonly removed: number | null,
+        readonly hunks: readonly { readonly old: string | null, readonly new: string | null }[],
+        readonly resultType: string | null, readonly resultText: string | null,
+        readonly link?: { readonly url: string, readonly statusCode: number }, readonly seq: number }
+  )[]
+}
+
 /** Ticket 037 (US-188): the reply's verified-action list, derived from the projection.
  *  `copy`/`quote` ride the reply text itself; `retry` appears ONLY on a determinate failure
  *  (`turn/end.reason.kind === 'error'`); an unknown outcome offers verification, never retry. */
@@ -2194,6 +2224,9 @@ export interface SessionChannelStatus {
     readonly compaction?: SessionCompactionView
   } | null
   readonly transcript: readonly SessionChannelEntry[]
+  /** W8-A: bounded per-turn ordered part streams (newest MAX_STREAM_TURNS); empty when the
+   *  stream is broken — a partial fold claims no ordering and the flat transcript degrades. */
+  readonly turns: readonly SessionTurnStreamView[]
   /** true when the final text was (re)read from history — the post-break reconciliation. */
   readonly reconciled: boolean
   readonly streamBroken: boolean

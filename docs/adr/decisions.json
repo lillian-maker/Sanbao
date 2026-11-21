@@ -20104,6 +20104,54 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0513",
+      "title": "ADR-0513 · 会话 turn 流投影与消息流重构 W8（含 composer 六态视觉）",
+      "status": "accepted（2026-11-20，W1 遗留「消息 parts 按 turn 穿插 + 审批澄清内联」的下阶段收口）",
+      "date": "2026-11-20",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "session-channel-fold 携带有界 turn/part 流（12 turn / 48 part / 4 pending user），turns 随 SessionChannelStatus 上 wire，streamBroken 时置空。",
+          "constraints": [
+            "turn 流只来自 durable 事件，不得发明顺序事实",
+            "流式 live 文本走独立 streaming 通道，不与 durable parts 双渲染"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "parseDesktopTurns 容错解析，缺席/畸形降级 []，平铺 transcript 为完整记录兜底；partsTruncated 保留。",
+          "constraints": [
+            "降级路径不得丢事实",
+            "截断必须显式标注"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "TurnStreamView 按 turn 穿插 parts；审批按 callId、澄清按 runSeq+turn 锚内联，无锚者留 pending 条；partsTruncated/endKind=error 具名 note。",
+          "constraints": [
+            "callId null 的审批不得猜位置",
+            "澄清 turn 为 null 时不得伪造锚点"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "ApprovalPendingCard/ClarificationPendingCard/SessionReplyActions 单实现复用；DesktopApprovalCard 补 callId；session-view.tsx 回落 800 行内。",
+          "constraints": [
+            "session-view.tsx ≤800 行（ADR-0429 D68/D69）",
+            "同一 UI 不得两份实现"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "composerStatusLineOf 给六态各自诚实状态行；blocked 具名 gate 原因；paused/blocked warning 色描边；desktop-composer.tsx 回落 800 行内。",
+          "constraints": [
+            "状态文案只复述既有事实，不得发明状态",
+            "desktop/ 目录全部 .ts/.tsx <800 行（Wave 144 census）"
+          ]
+        }
+      ]
     }
   ]
 }

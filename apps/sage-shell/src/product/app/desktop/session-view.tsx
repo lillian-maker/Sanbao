@@ -1,17 +1,18 @@
 import { ArtifactRail, LiveProcessRow, TurnProcessFooter } from './session-artifact-rail.js'
 import { distanceFromTranscriptEnd, followDecision, followTargetScrollTop, isAnchoredToEnd, isExplicitSend } from './session-scroll.js'
 export { TurnProcessFooter }
-import { ApprovalsSection, ClarificationsSection, ControlItemList, ModelQueueCard } from './session-control-sections.js'
+import { ApprovalsSection, ClarificationsSection, ControlItemList, ModelQueueCard, clarificationsSectionHasContent, modelQueueHasContent } from './session-control-sections.js'
+import { SessionTurnStream } from './session-turn-stream.js'
+import { SessionReplyActions } from './session-reply-actions.js'
+import type { DesktopStreamPart, DesktopTurnStream } from './session-turns.js'
 import { collectProcessSources, groupResultsByTurn, ProcessResults, ProcessTrajectory, ProcessTurnDetails, processTurnStatsOf } from './session-process.js'
 import { DeliveryAcceptanceCard } from './delivery-acceptance-card.js'
 import { ReviewReportsSection } from './review-reports-section.js'
-import { SessionForkMenuItem } from './session-fork-menu-item.js'
 import { SessionStageRail } from './session-stage-rail.js'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 
 import { MarkdownText } from '../markdown.js'
 import type { DesktopAcceptance, DesktopArtifacts, DesktopReviews } from './client.js'
-import { Icon } from './icons.js'
 import type { DesktopApprovalGrantScope, DesktopApprovals, DesktopClarificationAnswer, DesktopClarifications, DesktopJobs, DesktopModelQueue, DesktopPendingItem, DesktopQueue, DesktopSideChats, DesktopTerminal, DesktopToolResults, DesktopTurnProcess } from './session.js'
 import type {
   DesktopAnchorLocateOutcome,
@@ -29,11 +30,8 @@ import { ReasoningDisclosure, UserMessageItem } from './session-message-items.js
 import type { DesktopObserveOutcome } from './run-log.js'
 import type { SessionControlResult } from './session-controls.js'
 import type { DesktopSessionEditRecord } from './session-edits.js'
-import { createDesktopSideChat } from './side-chats.js'
-import { MessageFlagBadge, MessageFlagMenuItem, useSessionMessageFlags } from './session-message-flag.js'
-import { explainRefusal, recordRefusal } from './reason-copy.js'
+import { MessageFlagBadge, useSessionMessageFlags } from './session-message-flag.js'
 import { explainTurnFailure } from '../turn-failure.js'
-import { submitDesktopFeedback, verifyDesktopFeedback } from './governance.js'
 import { recordRelayFailure } from './relay-hub-engine.js'
 import { readGeneralToggle } from './settings-view.js'
 
@@ -44,6 +42,10 @@ export interface DesktopSessionViewProps {
   readonly paused: boolean
   readonly streamBroken: boolean
   readonly messages: readonly { role: 'user' | 'assistant'; text: string }[]
+  /** W8-B: bounded per-turn ordered part streams — the durable sequence facts. Present and
+   *  non-empty, they are the transcript's ordering view; absent/empty, `messages` is the
+   *  degraded echo-model view (older backends, broken streams). */
+  readonly turns?: readonly DesktopTurnStream[]
   readonly messageEditableRefs?: readonly (string | null)[]
   readonly sessionEdits?: readonly DesktopSessionEditRecord[]
   /** A2-5: the matter's flagged message keys; absent = store unread, flag controls stay hidden. */
@@ -215,7 +217,7 @@ function turnFailureSummary(error: { readonly code: string, readonly message: st
 
 
 export function DesktopSessionView({
-  title, execution, lastTurnEnd, paused, streamBroken, messages, messageEditableRefs, sessionEdits, messageFlags, onMessageFlagsChanged, replyError, lastCommand = null, streaming = null, streamingReasoning = [],
+  title, execution, lastTurnEnd, paused, streamBroken, messages, turns, messageEditableRefs, sessionEdits, messageFlags, onMessageFlagsChanged, replyError, lastCommand = null, streaming = null, streamingReasoning = [],
   turnProcess, artifacts, acceptance, onAcceptanceChanged, attachments, participants, workspace, onArtifactOpen, onArtifactRetry, onArtifactClose, onArtifactFullscreen, onArtifactWindow,
   approvals = null, clarifications = null, modelQueue = null, pending = [], queue = { state: 'read', occurrences: [], reason: null },
   terminal = null, jobs = null, toolResults = null, sideChats = null, matterRef, sessionId = null, onSideChatChanged, reviews, onReviewsChanged,
@@ -261,7 +263,7 @@ export function DesktopSessionView({
   // key set is the only truth — controls render only when the store read succeeded and the row
   // carries a real target ref.
   const assistantTurn = turnProcess?.turn ?? null
-  const { flagControls, assistantFlagged, userFlagProps, toggleAssistantFlag } = useSessionMessageFlags({
+  const { flagControls, assistantFlagged, userFlagProps, userFlagPropsForRef, toggleAssistantFlag } = useSessionMessageFlags({
     messageFlags,
     messageEditableRefs,
     assistantTurn,
@@ -409,6 +411,134 @@ export function DesktopSessionView({
     : collectProcessSources(toolResults.results.filter((result) => result.turn === inlineProcessTurn))
   const lastUserPrompt = [...messages].reverse().find((item) => item.role === 'user')?.text ?? null
 
+  // W8-B: with durable turn streams present they are the transcript's ordering view. A flat
+  // row renders only when no turn part can be proven to cover it — echoes whose durable
+  // user/message has not landed yet, and unclaimed history rows — and they keep their flat
+  // order after the turns (the newest unplaced facts, never reordered into a guess).
+  const turnStreams = turns ?? []
+  const useTurnStream = turnStreams.length > 0
+  const coveredUserRefs = new Set<string>()
+  const unclaimedUserTexts = new Map<string, number>()
+  const streamCallIds = new Set<string>()
+  const streamRunSeqs = new Set<number>()
+  if (useTurnStream) {
+    for (const turn of turnStreams) {
+      streamRunSeqs.add(turn.runSeq)
+      for (const part of turn.parts) {
+        if (part.kind === 'user') {
+          if (part.requestId !== null) coveredUserRefs.add(part.requestId)
+          else unclaimedUserTexts.set(part.text, (unclaimedUserTexts.get(part.text) ?? 0) + 1)
+        } else if (part.kind === 'tool') {
+          streamCallIds.add(part.callId)
+        }
+      }
+    }
+  }
+  const uncoveredUserIndexes: number[] = []
+  if (useTurnStream) {
+    messages.forEach((message, index) => {
+      if (message.role !== 'user') return
+      const ref = messageEditableRefs?.[index] ?? null
+      if (ref !== null) {
+        if (!coveredUserRefs.has(ref)) uncoveredUserIndexes.push(index)
+        return
+      }
+      const remaining = unclaimedUserTexts.get(message.text) ?? 0
+      if (remaining > 0) unclaimedUserTexts.set(message.text, remaining - 1)
+      else uncoveredUserIndexes.push(index)
+    })
+  }
+  // Pending waits anchor inline only on facts the stream proves: an approval by the tool
+  // callId it guards, a clarification by its run's runSeq. Anything else stays in the strip.
+  const anchoredApprovalCards = new Map<string, DesktopApprovals['pending'][number]>()
+  const stripApprovalsPending = approvals?.pending.filter((card) => {
+    if (!useTurnStream || card.callId === null || !streamCallIds.has(card.callId)) return true
+    anchoredApprovalCards.set(card.callId, card)
+    return false
+  }) ?? []
+  const anchoredClarificationCards = new Map<number, DesktopClarifications['pending'][number][]>()
+  const stripClarificationsPending = clarifications?.pending.filter((card) => {
+    if (!useTurnStream || card.run === null || !streamRunSeqs.has(card.run.runSeq)) return true
+    const bucket = anchoredClarificationCards.get(card.run.runSeq) ?? []
+    bucket.push(card)
+    anchoredClarificationCards.set(card.run.runSeq, bucket)
+    return false
+  }) ?? []
+  const stripApprovals = approvals === null || !useTurnStream ? approvals : { ...approvals, pending: stripApprovalsPending }
+  const stripClarifications = clarifications === null || !useTurnStream ? clarifications : { ...clarifications, pending: stripClarificationsPending }
+  const pendingBarVisible =
+    (stripApprovals !== null && (stripApprovals.state === 'unavailable' || stripApprovals.pending.length > 0))
+    || (stripClarifications !== null && clarificationsSectionHasContent(stripClarifications))
+    || (modelQueue !== null && modelQueueHasContent(modelQueue))
+  // The last reply's text for the action row: the final step's text parts of the newest turn,
+  // joined the way the flat blob joined its message's text blocks.
+  const lastStreamTurn = turnStreams[turnStreams.length - 1]
+  const lastReplyText = (() => {
+    if (lastStreamTurn === undefined) return null
+    const textParts = lastStreamTurn.parts.filter((part): part is Extract<DesktopStreamPart, { readonly kind: 'text' }> => part.kind === 'text')
+    const lastPart = textParts[textParts.length - 1]
+    if (lastPart === undefined) return null
+    return textParts.filter((part) => part.step === lastPart.step && part.turn === lastPart.turn).map((part) => part.text).join('\n')
+  })()
+  const renderUserMessage = (key: number | undefined, text: string, ref: string | null,
+    flagProps: { readonly flagged?: boolean, readonly onToggleFlag?: () => Promise<string> }): ReactNode => (
+    <UserMessageItem
+      key={key}
+      text={text}
+      messageRef={ref}
+      initialRecord={ref !== null ? (sessionEdits?.find((r) => r.messageRef === ref) ?? null) : null}
+      {...(workspace === undefined ? {} : { workspacePath: workspace.path })}
+      {...(onSideChatChanged === undefined ? {} : { onChanged: onSideChatChanged })}
+      {...flagProps}
+    />
+  )
+  const renderUserRow = (index: number): ReactNode => {
+    const message = messages[index]
+    if (message === undefined || message.role !== 'user') return null
+    return renderUserMessage(index, message.text, messageEditableRefs?.[index] ?? null, userFlagProps(index))
+  }
+  const renderTurnUserPart = (part: Extract<DesktopStreamPart, { readonly kind: 'user' }>): ReactNode =>
+    renderUserMessage(undefined, part.text, part.requestId, userFlagPropsForRef(part.requestId))
+  const renderLastTurnTail = (): ReactNode => {
+    if (!showCompletedReplyActions || lastReplyText === null) {
+      return inlineProcessGroup !== undefined
+        ? <ProcessTurnDetails group={inlineProcessGroup} compact
+          {...(inlineProcessSources === undefined ? {} : { sources: inlineProcessSources })}
+          {...(onArtifactOpen === undefined ? {} : { onArtifactOpen })}
+          {...(onOpenExternal === undefined ? {} : { onOpenExternal })}
+          {...(onSuggest === undefined ? {} : { onSuggest })} />
+        : null
+    }
+    const forkTurn = lastStreamTurn?.turn ?? (turnStreams.length - 1)
+    return <>
+      <SessionReplyActions
+        text={lastReplyText}
+        {...(matterRef === undefined ? {} : { matterRef })}
+        sessionId={sessionId}
+        forkTurn={forkTurn}
+        flagControls={flagControls}
+        assistantTurn={assistantTurn}
+        assistantFlagged={assistantFlagged}
+        onToggleAssistantFlag={toggleAssistantFlag}
+        {...(onSideChatChanged === undefined ? {} : { onSideChatChanged })}
+        {...(onSuggest === undefined ? {} : { onSuggest })}
+        menuOpen={replyMenuOpen}
+        onMenuOpenChange={setReplyMenuOpen}
+        note={replyNote}
+        onNote={setReplyNote}
+        feedbackRequestId={feedbackRequestId}
+        onFeedbackRequestId={setFeedbackRequestId}
+      />
+      {inlineProcessGroup !== undefined
+        ? <ProcessTurnDetails group={inlineProcessGroup} compact
+          {...(inlineProcessSources === undefined ? {} : { sources: inlineProcessSources })}
+          {...(onArtifactOpen === undefined ? {} : { onArtifactOpen })}
+          {...(onOpenExternal === undefined ? {} : { onOpenExternal })}
+          {...(onSuggest === undefined ? {} : { onSuggest })} />
+        : null}
+    </>
+  }
+
   return <section className="session-page" aria-label="当前会话" data-rail={railVisible ? 'open' : 'closed'}>
     <header className="session-header">
       <strong>{title}</strong>
@@ -423,25 +553,27 @@ export function DesktopSessionView({
     </header>
     <div className={`session-layout${previewActive ? ' preview-open' : ''}`}>
       <div className="session-main">
-      <div className="session-pending" aria-label="待处理" data-session-pending="true">
-        <div className="session-pending-scroll">
-          {approvals !== null && (approvals.state === 'unavailable' || approvals.pending.length > 0)
-            ? <ApprovalsSection approvals={approvals}
-              {...(onApprovalAnswer === undefined ? {} : { onAnswer: onApprovalAnswer })}
-              {...(onApprovalWithdraw === undefined ? {} : { onWithdraw: onApprovalWithdraw })}
-              {...(onGrantRevoke === undefined ? {} : { onRevokeGrant: onGrantRevoke })}
-              {...(matterRef === undefined ? {} : { matterRef })}
-              {...(workspaceRoot === undefined ? {} : { workspaceRoot })} />
-            : null}
-          {clarifications !== null
-            ? <ClarificationsSection clarifications={clarifications}
-              {...(onClarificationAnswer === undefined ? {} : { onAnswer: onClarificationAnswer })} />
-            : null}
-          {modelQueue !== null
-            ? <ModelQueueCard queue={modelQueue} {...(onVerifyQueue === undefined ? {} : { onVerify: onVerifyQueue })} />
-            : null}
+      {pendingBarVisible
+        ? <div className="session-pending" aria-label="待处理" data-session-pending="true">
+          <div className="session-pending-scroll">
+            {stripApprovals !== null && (stripApprovals.state === 'unavailable' || stripApprovals.pending.length > 0)
+              ? <ApprovalsSection approvals={stripApprovals}
+                {...(onApprovalAnswer === undefined ? {} : { onAnswer: onApprovalAnswer })}
+                {...(onApprovalWithdraw === undefined ? {} : { onWithdraw: onApprovalWithdraw })}
+                {...(onGrantRevoke === undefined ? {} : { onRevokeGrant: onGrantRevoke })}
+                {...(matterRef === undefined ? {} : { matterRef })}
+                {...(workspaceRoot === undefined ? {} : { workspaceRoot })} />
+              : null}
+            {stripClarifications !== null
+              ? <ClarificationsSection clarifications={stripClarifications}
+                {...(onClarificationAnswer === undefined ? {} : { onAnswer: onClarificationAnswer })} />
+              : null}
+            {modelQueue !== null
+              ? <ModelQueueCard queue={modelQueue} {...(onVerifyQueue === undefined ? {} : { onVerify: onVerifyQueue })} />
+              : null}
+          </div>
         </div>
-      </div>
+        : null}
       <div className="conversation" role="region" aria-label="会话消息" tabIndex={0} ref={scroller}>
         <div className="message-scroll">
           {/* QDR.S12: the failure belongs to the transcript, not to the page chrome — it shares the
@@ -468,118 +600,48 @@ export function DesktopSessionView({
                 : null}
             </p>
             : null}
-          {messages.length === 0 && lastTurnEnd !== 'error' ? <p className="session-empty">当前会话尚无可读消息</p>
-            : messages.map((message, index) => message.role === 'user'
-              ? <UserMessageItem
-                key={index}
-                text={message.text}
-                messageRef={messageEditableRefs?.[index] ?? null}
-                initialRecord={messageEditableRefs?.[index] != null ? (sessionEdits?.find((r) => r.messageRef === messageEditableRefs[index]) ?? null) : null}
-                {...(workspace === undefined ? {} : { workspacePath: workspace.path })}
-                {...(onSideChatChanged === undefined ? {} : { onChanged: onSideChatChanged })}
-                {...userFlagProps(index)}
-              />
-              : <div className="assistant-message" key={index}>
+          {useTurnStream
+            ? <>
+              <SessionTurnStream
+                turns={turnStreams}
+                approvalCards={anchoredApprovalCards}
+                clarificationCards={anchoredClarificationCards}
+                {...(onApprovalAnswer === undefined ? {} : { onApprovalAnswer })}
+                {...(onApprovalWithdraw === undefined ? {} : { onApprovalWithdraw })}
+                {...(matterRef === undefined ? {} : { matterRef })}
+                {...(workspaceRoot === undefined ? {} : { workspaceRoot })}
+                {...(onClarificationAnswer === undefined ? {} : { onClarificationAnswer })}
+                renderUserPart={renderTurnUserPart}
+                renderLastTurnTail={renderLastTurnTail}
+                flaggedTurn={assistantFlagged ? assistantTurn : null}
+                {...(onOpenExternal === undefined ? {} : { onOpenExternal })} />
+              {uncoveredUserIndexes.map((index) => renderUserRow(index))}
+            </>
+            : messages.length === 0 && lastTurnEnd !== 'error' ? <p className="session-empty">当前会话尚无可读消息</p>
+              : messages.map((message, index) => message.role === 'user'
+                ? renderUserRow(index)
+                : <div className="assistant-message" key={index}>
                 <div className="assistant-heading"><strong>Sage</strong>{index === lastAssistantIndex && assistantFlagged ? <MessageFlagBadge /> : null}</div>
                 <div className="reply-body"><MarkdownText text={message.text} {...(onOpenExternal === undefined ? {} : { onOpenExternal })} /></div>
                 {showCompletedReplyActions && index === lastAssistantIndex
-                  ? <>
-                    <div className="reply-actions" role="group" aria-label="回复操作">
-                      <button type="button" className="icon-button" aria-label="复制回复"
-                        onClick={() => {
-                          const writeText = typeof navigator !== 'undefined' ? navigator.clipboard?.writeText : undefined
-                          if (typeof writeText === 'function') {
-                            void writeText.call(navigator.clipboard, message.text).then(
-                              () => setReplyNote('已复制回复内容到剪贴板。'),
-                              () => setReplyNote('回复复制入口已记录；剪贴板写入未授权。'),
-                            )
-                          } else {
-                            setReplyNote('回复复制入口已记录；本环境未提供系统剪贴板写入接口。')
-                          }
-                        }}><Icon name="copy" size={14} /></button>
-                      <button type="button" className="icon-button" aria-label="评价回复"
-                        onClick={() => {
-                          void submitDesktopFeedback({ text: `评价回复：${message.text.slice(0, 120) || '空回复'}` }).then((outcome) => {
-                            if (outcome.kind === 'accepted') {
-                              setFeedbackRequestId(outcome.requestId)
-                              setReplyNote(`已记录回复评价（回执 ${outcome.requestId}；仅保存在本机，遥测未启用）。`)
-                            } else {
-                              setReplyNote('评价回复尚未接通服务写路径。')
-                            }
-                          })
-                        }}><Icon name="chat" size={14} /></button>
-                      <button type="button" className="icon-button" aria-label="从回复新建侧聊"
-                        onClick={() => {
-                          if (matterRef === undefined || matterRef.trim() === '') {
-                            setReplyNote('从回复新建侧聊尚未接通。')
-                            return
-                          }
-                          void createDesktopSideChat(matterRef).then((outcome) => {
-                            if (outcome.kind === 'created') {
-                              setReplyNote(`已从当前回复新建侧聊 ${outcome.item.sideChatId}（派生自 ${outcome.item.sessionId}）。`)
-                              onSideChatChanged?.()
-                            } else if (outcome.kind === 'unknown') {
-                              setReplyNote('从回复新建侧聊结果未知（网络或超时）。')
-                            } else {
-                              setReplyNote(explainRefusal('从回复新建侧聊未完成', outcome.code))
-                            }
-                          })
-                        }}>⑂</button>
-                      <div className="reply-more-wrap">
-                        <button type="button" className="icon-button" aria-label="更多回复操作"
-                          aria-expanded={replyMenuOpen}
-                          onClick={() => setReplyMenuOpen((value) => !value)}>⋯</button>
-                        {replyMenuOpen
-                          ? <div className="small-menu reply-more-menu" role="menu" aria-label="更多回复操作菜单">
-                            <button type="button" role="menuitem" onClick={() => {
-                              setReplyMenuOpen(false)
-                              void submitDesktopFeedback({ text: `反馈回复：${message.text.slice(0, 120) || '空回复'}` }).then((outcome) => {
-                                if (outcome.kind === 'accepted') {
-                                  setFeedbackRequestId(outcome.requestId)
-                                  setReplyNote(`已提交回复反馈（回执 ${outcome.requestId}；仅保存在本机，遥测未启用）。`)
-                                } else if (outcome.kind === 'unavailable') {
-                                  setReplyNote(explainRefusal('反馈未提交', outcome.code, '未提交任何内容。'))
-                                } else if (outcome.kind === 'unknown') {
-                                  setFeedbackRequestId(outcome.requestId)
-                                  recordRefusal('反馈提交结果未知', outcome.code); setReplyNote('反馈提交结果未知，请核对回执，勿重复提交。')
-                                } else {
-                                  setReplyNote(explainRefusal('反馈被拒绝', outcome.code))
-                                }
-                              })
-                            }}>反馈此回复</button>
-                            <button type="button" role="menuitem" aria-label="引用此回复追问" onClick={() => {
-                              setReplyMenuOpen(false)
-                              const quoteText = `> 引用回复：${message.text.slice(0, 120)}\n\n请基于上述结论补充确定性核算与可执行交付物：`
-                              if (onSuggest !== undefined) onSuggest(quoteText, true)
-                              setReplyNote('已将该条回复作为引用上下文填入输入框。')
-                            }}>引用此回复追问</button>
-                            <button type="button" role="menuitem" aria-label="提炼回复为知识卡片" onClick={() => {
-                              setReplyMenuOpen(false)
-                              const dreamCmd = `/dream ${message.text.slice(0, 120)}`
-                              if (onSuggest !== undefined) onSuggest(dreamCmd, true)
-                              setReplyNote('已将该条回复带入 /dream 记忆蒸馏草稿。')
-                            }}>提炼为知识卡片</button>
-                            <MessageFlagMenuItem visible={flagControls && assistantTurn !== null} flagged={assistantFlagged} onSelect={() => {
-                              setReplyMenuOpen(false)
-                              toggleAssistantFlag()
-                            }} />
-                            <SessionForkMenuItem sessionId={sessionId} turn={index} text={message.text} onNote={setReplyNote} onClose={() => setReplyMenuOpen(false)} />
-                          </div>
-                          : null}
-                      </div>
-                    </div>
-                    {replyNote !== '' ? <p className="control-note" role="status">{replyNote}
-                      {feedbackRequestId !== null
-                        ? <button type="button" className="text-button" aria-label="核对反馈回执" onClick={() => {
-                          void verifyDesktopFeedback(feedbackRequestId).then((v) => {
-                            if (v.kind === 'accepted') setReplyNote(`反馈回执已核实（${v.requestId}）。`)
-                            else if (v.kind === 'refused') setReplyNote(explainRefusal('反馈回执核对被拒绝', v.code))
-                            else setReplyNote(v.kind === 'unavailable' ? explainRefusal('反馈回执暂时核对不到', v.code) : '反馈回执状态未知，请稍后重试。')
-                          })
-                        }}>核对反馈回执</button>
-                        : null}
-                    </p> : null}
-                  </>
+                  ? <SessionReplyActions
+                    text={message.text}
+                    {...(matterRef === undefined ? {} : { matterRef })}
+                    sessionId={sessionId}
+                    forkTurn={index}
+                    flagControls={flagControls}
+                    assistantTurn={assistantTurn}
+                    assistantFlagged={assistantFlagged}
+                    onToggleAssistantFlag={toggleAssistantFlag}
+                    {...(onSideChatChanged === undefined ? {} : { onSideChatChanged })}
+                    {...(onSuggest === undefined ? {} : { onSuggest })}
+                    menuOpen={replyMenuOpen}
+                    onMenuOpenChange={setReplyMenuOpen}
+                    note={replyNote}
+                    onNote={setReplyNote}
+                    feedbackRequestId={feedbackRequestId}
+                    onFeedbackRequestId={setFeedbackRequestId}
+                  />
                   : null}
                 {index === lastAssistantIndex && inlineProcessGroup !== undefined
                   ? <ProcessTurnDetails group={inlineProcessGroup} compact
@@ -633,8 +695,8 @@ export function DesktopSessionView({
             }}>↓ 回到底部</button>
           : null}
         <div className="conversation-tail">
-        {approvals !== null && approvals.state === 'read' && approvals.pending.length === 0 && ((approvals.lapsed?.length ?? 0) > 0 || (approvals.receipts?.length ?? 0) > 0 || (approvals.activeGrants?.length ?? 0) > 0 || (approvals.partialWarning ?? null) !== null)
-          ? <ApprovalsSection approvals={approvals}
+        {stripApprovals !== null && stripApprovals.state === 'read' && stripApprovals.pending.length === 0 && ((stripApprovals.lapsed?.length ?? 0) > 0 || (stripApprovals.receipts?.length ?? 0) > 0 || (stripApprovals.activeGrants?.length ?? 0) > 0 || (stripApprovals.partialWarning ?? null) !== null)
+          ? <ApprovalsSection approvals={stripApprovals}
             {...(onGrantRevoke === undefined ? {} : { onRevokeGrant: onGrantRevoke })}
             {...(matterRef === undefined ? {} : { matterRef })}
             {...(workspaceRoot === undefined ? {} : { workspaceRoot })} />
