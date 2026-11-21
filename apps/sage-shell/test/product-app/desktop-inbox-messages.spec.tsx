@@ -230,4 +230,29 @@ describe('inbox messages section (S047–S053)', () => {
     expect(region.textContent).toContain('还没有收件消息')
     expect(region.textContent).toContain('消息渠道')
   })
+
+  it('re-reads on the poll cadence so poller arrivals surface without a remount', async () => {
+    vi.useFakeTimers()
+    try {
+      let arrived = false
+      vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const method = init?.method ?? 'GET'
+        if (method === 'GET') {
+          const messages = arrived ? [...MESSAGES] : []
+          return new Response(JSON.stringify({ state: 'read', messages, capturedAt: '2026-11-20T00:00:00.000Z' }), { status: 200, headers: { 'content-type': 'application/json' } })
+        }
+        return new Response(JSON.stringify({ state: 'saved', entity: 'message', id: 'MSG-AAAABBBB', savedAt: '2026-11-20T00:00:00.000Z' }), { status: 200, headers: { 'content-type': 'application/json' } })
+      }))
+      const container = await mountSection([])
+      const region = container.querySelector('[aria-label="收件消息"]') as HTMLElement
+      expect(region.textContent).toContain('还没有收件消息')
+      arrived = true
+      await act(async () => { vi.advanceTimersByTime(15_000) })
+      await act(async () => {})
+      expect(region.textContent).toContain('王芳')
+      expect(region.textContent).toContain('华东渠道这周退货率涨了')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
 })

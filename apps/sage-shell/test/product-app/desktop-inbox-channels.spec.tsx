@@ -177,4 +177,29 @@ describe('inbox channels section (S047/S051/S052)', () => {
     expect(region.textContent).toContain('还没有接入消息渠道')
     expect(region.textContent).toContain('本地优先轮询')
   })
+
+  it('re-reads on the poll cadence so poll outcomes surface without a remount', async () => {
+    vi.useFakeTimers()
+    try {
+      let polled = false
+      vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const method = init?.method ?? 'GET'
+        if (method === 'GET') {
+          const channels = polled ? [...CHANNELS] : []
+          return new Response(JSON.stringify({ state: 'read', channels, capturedAt: '2026-11-10T00:00:00.000Z' }), { status: 200, headers: { 'content-type': 'application/json' } })
+        }
+        return new Response(JSON.stringify({ state: 'saved', entity: 'channel', id: 'INB-NEW00001', savedAt: '2026-11-10T00:00:00.000Z' }), { status: 200, headers: { 'content-type': 'application/json' } })
+      }))
+      const container = await mountSection()
+      const region = container.querySelector('[aria-label="消息渠道"]') as HTMLElement
+      expect(region.textContent).toContain('还没有接入消息渠道')
+      polled = true
+      await act(async () => { vi.advanceTimersByTime(15_000) })
+      await act(async () => {})
+      expect(region.textContent).toContain('产品讨论群')
+      expect(region.querySelector('[data-channel-id="INB-AAAAAAAA"]')).not.toBeNull()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
 })

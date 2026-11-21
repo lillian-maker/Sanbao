@@ -29,6 +29,11 @@ const STATUS_TONE: Record<string, string> = {
   error: 'settings-models-status-bad',
 }
 
+/** Poll outcomes and config writes land in the main-side store; nothing pushes them
+ *  here, so the section re-reads on the same slow cadence as the message ledger —
+ *  「上次轮询」stays honest without a remount. */
+const INBOX_CHANNELS_POLL_MS = 15_000
+
 function pollLabel(channel: InboxChannelEntry): string {
   return channel.wakePolicy.mode === 'poll'
     ? `本地轮询 · 每 ${String(channel.wakePolicy.intervalSec)} 秒`
@@ -61,7 +66,11 @@ export function InboxChannelsSection(): ReactNode {
   const [draftDelivery, setDraftDelivery] = useState<InboxDeliveryMode>('realtime')
 
   const reload = () => { void fetchInboxChannels().then(setSnapshot) }
-  useEffect(reload, [])
+  useEffect(() => {
+    reload()
+    const timer = setInterval(reload, INBOX_CHANNELS_POLL_MS)
+    return () => clearInterval(timer)
+  }, [])
 
   const write = async (body: Record<string, unknown>) => {
     setBusy(true)

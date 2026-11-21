@@ -20152,6 +20152,29 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0514",
+      "title": "ADR-0514 · 收件分区轮询节奏（inbox messages / channels live refresh）",
+      "status": "accepted（2026-11-21，DMG-3 实机走查发现的 UX 缺口收口）",
+      "date": "2026-11-21",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "InboxMessagesSection 与 InboxChannelsSection 各自挂 15s setInterval 轮询，mount 即读、卸载清除；写路径成功后仍立即 reload。",
+          "constraints": []
+        },
+        {
+          "id": "D2",
+          "text": "轮询周期取 15s：低于渠道轮询间隔下限 30s 使入站延迟有界，且远低于 ViewState 主轮询频率，不引入忙等。",
+          "constraints": []
+        },
+        {
+          "id": "D3",
+          "text": "不做可见性门控、不做响应序号去重：本机 JSON 读在 15s 尺度下重叠风险可忽略。",
+          "constraints": []
+        }
+      ]
     }
   ]
 }

@@ -27,6 +27,11 @@ export interface InboxMatterOption {
  *  says so — a silent truncation would read as "that's all there is". */
 const MAX_DISPLAYED = 50
 
+/** Arrivals are written by the main-side channel poller; nothing pushes them here, so
+ *  the section re-reads on a slow cadence while mounted. 15s stays under the fastest
+ *  channel interval (30s), so a recorded arrival surfaces within one read of landing. */
+const INBOX_MESSAGES_POLL_MS = 15_000
+
 const UNREAD_DOT = '●'
 
 interface AnnotationDraft {
@@ -170,7 +175,11 @@ export function InboxMessagesSection({ matters = [] }: {
   const [annotating, setAnnotating] = useState<string | null>(null)
 
   const reload = () => { void fetchInboxMessages().then(setSnapshot) }
-  useEffect(reload, [])
+  useEffect(() => {
+    reload()
+    const timer = setInterval(reload, INBOX_MESSAGES_POLL_MS)
+    return () => clearInterval(timer)
+  }, [])
 
   const write = async (body: Record<string, unknown>) => {
     setBusy(true)

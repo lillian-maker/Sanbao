@@ -176,3 +176,13 @@
 W0（总账）→ W1（会话，用户最高优先）→ W2（壳与首页）→ W6（首启三件套，成本低收益快）→ W3（事项闭环）→ W4（能力面）→ W5（长尾页）→ W7（收口对账）。
 
 每片完成标准：截图证据 + spec 绿 + gate 绿 + 决策记录入库。
+
+## 7. 实机走查收口（2026-11-21 追加）
+
+新机构建 `packaging-sage/release/Sage-0.1.16-internal-arm64.dmg`（源提交 `77f318bf`，W8 后代码）已完成签名与 DMG-06 验收（`accept-dmg.mjs` `passed:true`，首启+重启+知识库四阶段，证据 `packaging-sage/staging/acceptance/dmg06-w8/`）。
+
+- **DMG-2 登录态全链路**：已登录 → composer 交办 → 开工确认卡（AI 计划草稿）→ 两回合真实运行（DeepSeek-V4.1-Flash）→ markdown 产物落盘（`~/Documents/Sage/未关联工作区/`）→ 交付验收版本锁定 `art-24dc9904`。W8 turn-stream/内联工具行/六态 composer/阶段导轨实机确认。
+- **DMG-3 file-drop→poller→台账→UI**：渠道创建 → JSON 投递 → 30s 轮询入账 → 消息卡渲染 → 标已读回写 → 二次轮询 externalId 去重验证。
+- **走查发现并修复**：收件两分区只在 mount 读 route，poller 写入后需切页重进——已按 [ADR-0514](../adr/ADR-0514.md) 挂 15s 兜底轮询（[Note](../notes/implemented/surface/2026-11-21-inbox-sections-poll-cadence.md)）。
+
+遗留：inbox platform 适配器（飞书/企微 HTTP）待 secret-resolution seam 决策；actions 缝消费待命令 ports；技能/连接器能力本体安装治理链为后端缺口。
