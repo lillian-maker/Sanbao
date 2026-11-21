@@ -50,7 +50,7 @@
 
 - 矩阵 91 条 vs renderer 字面引用 85 条；差额全部复核完毕：
   - **常量消费（5 条）**：`/.sage/bootstrap`→`SAGE_BOOTSTRAP_PATH`（client-bootstrap.ts）、`/.sage/credentials`→`SAGE_CREDENTIALS_PATH`（model-routes/instance-credential）、`/.sage/device-preferences`→`SAGE_DEVICE_PREFERENCES_PATH`（device-preferences.ts）、`/.sage/login`/`/.sage/logout`→page.tsx。均经 `product/contracts.ts` 常量消费，非死链。
-  - **服务端权威·renderer 未消费（4 条记录）**：`/.sage/actions` POST、`/.sage/actions/prepare` POST、`/.sage/inbox/messages` GET+POST——route-skeleton 在位（529/586/180 行），main 侧 inbox-message-store 存在，但 `src/product/app/` 零引用。分类：`backend-wired / renderer-unconsumed`，非死链非 fixture；UI 接入属后续能力排期，不在本计划射程。
+  - **服务端权威·renderer 未消费（4 条记录）→ 已排期终判（ADR-0512）**：`/.sage/inbox/messages` GET+POST 已接——`InboxMessagesSection`（inbox-messages-section.tsx）挂「待我处理」页，覆盖 read/update(matterRef·assignee·delegatedFrom·handoverNote)/remove 四个 renderer 侧操作，`message-record` 留 poller；`/.sage/actions` POST、`/.sage/actions/prepare` POST 终判 `kernel-seam / consumer-deferred`——WT-02D 治理命令管线，生产 ports 除 retry 探针与 create-matter 外按设计 fail-closed，全部注册 actionType 均有专用路由，当前无诚实可接的 renderer 动词，待命令端口与动词齐备再接。非死链非 fixture。
   - **误报排除（2 条）**：`/usage/iu`、`/usage/ledger` 是 overseas-commerce-engine/relay-hub-engine 内的文本正则（匹配「Magpie 本地用量」话术），不是 route 引用。
 - 反向对账：可见控件→route/intent 的机械校验由 `sage-route-authority` 门禁承载（91/91 通过，含 admission 分级与 named refusal 通道）；逐控件人工对账不重复造表——门禁输出即对账表。
 - fixture 标记：`projectionSource`/observed 快照在 UI 上以「观测目录快照」「市场服务未接通，本版本未开放」等具名话术可辨（extensions-market、observed-pages），未接通面一律 `data-reason` 具名。
@@ -73,6 +73,6 @@
 ## 6. W7 收口结论（2026-11-20）
 
 - 19 页 + 3 前置面中 16 行推进 `wired+verified`（证据见各行状态列 ADR 引用）；其余 wired 行未在 W1–W7 射程内改动，保持 wired。
-- 死链：零新增；4 条服务端权威 route 记录 renderer 未消费已在 §3 具名登记。
+- 死链：零新增；4 条服务端权威 route 记录已排期终判（ADR-0512）：inbox/messages GET+POST renderer 已接（wired+verified），actions/actions-prepare 终判 kernel-seam/consumer-deferred 具名登记。
 - streaming/取消/重试/断线状态机：W1 会话面重构后由 session-*/composer-*/desktop-page spec 族覆盖（断流、取消、审批、恢复路径均有用例）。
 - sanbao state map 与 progress taxonomy 由 `sage-sanbao-state-matrix`/`sage-progress-taxonomy` 门禁机械校验（237/237），无需人工改表。

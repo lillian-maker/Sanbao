@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react'
 import type { DesktopMatterList, DesktopMatterListItem } from './client.js'
 import type { Page } from './desktop-home-content.js'
 import { InboxChannelsSection } from './inbox-channels-section.js'
+import { InboxMessagesSection, type InboxMatterOption } from './inbox-messages-section.js'
 import { describeRosterUnavailable } from './reason-copy.js'
 import { MATTER_TRIGGER_LABEL } from './matter-trigger-copy.js'
 import { formatRelativeTime } from './relative-time.js'
@@ -128,6 +129,12 @@ export function MatterPartitionPage({ page, title, note, list, navigate, onOpenM
   const filtered = page === 'action' && filter !== '全部'
   // 帧 15：进行中页按工作区分组；组名取自 matterList 的 workspaceTitle 投影，
   // 未关联工作区单独成组（与侧栏「未关联工作区」同名）。看板视图保持扁平。
+  // DB-7: the message ledger's 关联事项 picker offers the same roster the rows
+  // project — active matters only, title from the one matterList fact source.
+  const inboxMatters: readonly InboxMatterOption[] = list?.state === 'read'
+    ? list.items.flatMap((item) =>
+        item.matterRef !== null && item.lifecycle === 'active' ? [{ matterRef: item.matterRef, title: item.title }] : [])
+    : []
   const groups = page === 'in-progress' && view === '列表' && list?.state === 'read'
     ? (() => {
         const map = new Map<string, DesktopMatterListItem[]>()
@@ -162,6 +169,7 @@ export function MatterPartitionPage({ page, title, note, list, navigate, onOpenM
         <button type="button" className="text-button" aria-label="返回任务输入" onClick={() => navigate('新任务')}>返回任务输入</button>
       </div>
     </header>
+    {page === 'action' ? <InboxMessagesSection matters={inboxMatters} /> : null}
     {page === 'action' ? <InboxChannelsSection /> : null}
     {list === undefined || list.state === 'unavailable'
       // A failed read is its own state, never an empty list: the sentence says so in the user's

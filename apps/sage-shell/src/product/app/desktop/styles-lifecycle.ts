@@ -57,6 +57,20 @@ export const SAGE_DESKTOP_LIFECYCLE_CSS: string = `
 .sage-desktop .inbox-field input, .sage-desktop .inbox-field select { min-height: 34px; padding: 6px 10px; border: 1px solid var(--sage-border-tertiary); border-radius: 6px; background: var(--sage-surface); color: var(--sage-ink); font-size: 13px; }
 .sage-desktop .inbox-channel-form-actions { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; }
 .sage-desktop .inbox-channel-form .page-note { grid-column: 1 / -1; margin: 0; }
+/* Figma S047–S053: 收件 › 消息列表 — ledger cards, triage actions, annotate form. */
+.sage-desktop .inbox-message-list { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
+.sage-desktop .inbox-message-card { display: grid; gap: 8px; padding: 10px 12px; border: 1px solid var(--sage-border-tertiary); border-radius: 10px; }
+.sage-desktop .inbox-message-card[data-unread="true"] { border-color: var(--sage-brand-border); }
+.sage-desktop .inbox-message-main { display: grid; gap: 4px; min-width: 0; }
+.sage-desktop .inbox-message-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.sage-desktop .inbox-message-head strong { font-size: 14px; color: var(--sage-ink); }
+.sage-desktop .inbox-message-head time { font-size: 12px; color: var(--sage-muted); }
+.sage-desktop .inbox-message-unread { color: var(--sage-brand); font-size: 11px; line-height: 1; }
+.sage-desktop .inbox-message-text { margin: 0; font-size: 13px; color: var(--sage-ink); white-space: pre-wrap; overflow-wrap: anywhere; }
+.sage-desktop .inbox-message-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.sage-desktop .inbox-link-select { min-height: 30px; max-width: 220px; padding: 4px 8px; border: 1px solid var(--sage-border-tertiary); border-radius: 6px; background: var(--sage-surface); color: var(--sage-ink); font-size: 12px; }
+.sage-desktop .inbox-message-remove-confirm { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; color: var(--sage-muted); }
+.sage-desktop .inbox-message-annotate { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; padding: 10px 12px; border: 1px dashed var(--sage-border-tertiary); border-radius: 6px; }
 /* Figma S064/S066: 用量与账单 › 本地用量估算 — records table, price book, period picker. */
 .sage-desktop .billing-estimate { gap: 12px; }
 .sage-desktop .billing-estimate-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; }

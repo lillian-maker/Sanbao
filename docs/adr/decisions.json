@@ -20072,6 +20072,38 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0512",
+      "title": "ADR-0512 · 收件消息 renderer 接入与 actions 内核缝终判",
+      "status": "accepted（2026-11-20，W7 登记的 4 条 renderer 未消费 route 记录排期终判）",
+      "date": "2026-11-20",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "inbox/messages GET+POST 由 InboxMessagesSection 消费：read/message-read/message-update/matterRef+assignee+delegatedFrom+handoverNote/message-remove(armed 两步)；message-record 留 poller；写后重读 GET。",
+          "constraints": [
+            "renderer 不得伪造入站消息（message-record 不消费）",
+            "写回执不得先于重读上屏",
+            "不可逆台账删除必须两步确认"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "actions/actions-prepare 终判 kernel-seam/consumer-deferred：治理命令缝生产按设计 fail-closed，全部 actionType 有专用路由，无诚实可接动词；待命令 ports 与动词齐备再接。",
+          "constraints": [
+            "不得为凑消费伪造只能拒绝的 UI",
+            "不得把 kernel-seam 误判为死链或 fixture"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "页面×状态总账 §3/§6 回填本次终判：inbox/messages 转 wired+verified，actions 两条 deferred 具名。",
+          "constraints": [
+            "总账为唯一对账事实家"
+          ]
+        }
+      ]
     }
   ]
 }
