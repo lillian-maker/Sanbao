@@ -33,7 +33,7 @@ export function createPlaybookWiring(paths: SagePaths, runtime?: PlaybookRuntime
   const observeTurnEnd = async (
     matterRef: string,
     baseline: string | null,
-  ): Promise<{ readonly state: 'completed', readonly sessionId: string | null } | { readonly state: 'failed', readonly reason: string }> => {
+  ): Promise<{ readonly state: 'completed', readonly sessionId: string | null, readonly replyText: string } | { readonly state: 'failed', readonly reason: string }> => {
     if (readStatus === undefined) return { state: 'failed', reason: 'completion-unobservable' }
     const deadline = Date.now() + turnTimeoutMs
     while (Date.now() < deadline) {
@@ -51,7 +51,7 @@ export function createPlaybookWiring(paths: SagePaths, runtime?: PlaybookRuntime
       if (status.reply.text === null || status.reply.text.trim() === '') {
         return { state: 'failed', reason: 'turn-empty-reply' }
       }
-      return { state: 'completed', sessionId: status.sessionId }
+      return { state: 'completed', sessionId: status.sessionId, replyText: status.reply.text }
     }
     return { state: 'failed', reason: 'turn-timeout' }
   }
@@ -82,7 +82,16 @@ export function createPlaybookWiring(paths: SagePaths, runtime?: PlaybookRuntime
             return { status: 'failed' as const, reason: 'session-workspace-unavailable' }
           }
           const expertTag = step.expertRef !== null ? `[@preset:${normalizeExpertId(step.expertRef)}] ` : ''
-          const text = `${expertTag}【Playbook 步骤 ${String(step.ordinal)}】${step.instruction}`
+          const handoffLines = (step.upstreamHandoffs ?? [])
+            .filter((h) => h.summary !== null && h.summary !== '')
+            .map((h) => `- 步骤 ${String(h.fromOrdinal)}${h.expertRef !== null ? `（${h.expertRef}）` : ''}交接结论：${h.summary}`)
+          const handoffBlock = handoffLines.length > 0
+            ? `\n<playbook_handoff_envelope>\n${handoffLines.join('\n')}\n</playbook_handoff_envelope>`
+            : ''
+          const verifierPrefix = step.role === 'verifier'
+            ? '【独立 Verifier 审校步：必须严格核查前序交接结论的事实、金额与完整性；若存在未闭合缺陷必须包含 [VERIFIER_REJECT]】'
+            : ''
+          const text = `${expertTag}${verifierPrefix}【Playbook 步骤 ${String(step.ordinal)}】${step.instruction}${handoffBlock}`
           const matterRef = `playbook:${step.playbookRef}:${step.runRef}:step-${String(step.ordinal)}`
           // Baseline edge is read before the send: a new edge after it is this step's turn end.
           const before = readStatus === undefined
@@ -94,7 +103,15 @@ export function createPlaybookWiring(paths: SagePaths, runtime?: PlaybookRuntime
             const ackRef = outcome.requestId ?? outcome.sessionId
             const completion = await observeTurnEnd(matterRef, baseline)
             if (completion.state === 'completed') {
-              return { status: 'succeeded' as const, outputRef: completion.sessionId ?? ackRef, ackRef }
+              if (step.role === 'verifier' && completion.replyText.includes('[VERIFIER_REJECT]')) {
+                return { status: 'failed' as const, reason: 'verifier-rejected', ackRef }
+              }
+              return {
+                status: 'succeeded' as const,
+                outputRef: completion.sessionId ?? ackRef,
+                ackRef,
+                handoffSummary: completion.replyText.trim().slice(0, 600),
+              }
             }
             return { status: 'failed' as const, reason: completion.reason, ackRef }
           }

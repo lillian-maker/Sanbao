@@ -1,6 +1,28 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { EXPERT_REGISTRY } from '../../expert-registry.generated.js'
 import { FormField } from './form-field.js'
+
+const WIZARD_DRAFT_STORAGE_KEY = 'sage.new-expert-draft.v1'
+
+export function generateExpertDraftFromSentence(prompt: string): Partial<Draft> {
+  const clean = prompt.trim()
+  if (clean === '') return {}
+  const isCompliance = /合规|法规|包装法|申诉|法务|认证|税/u.test(clean)
+  const isData = /数据|财务|毛利|精算|广告|ACOS|选品/iu.test(clean)
+  const name = isCompliance ? '知规' : isData ? '明算' : '新专席'
+  const role = isCompliance ? '跨境合规与站点政策顾问' : isData ? '经营数据与利润核算专家' : clean.slice(0, 28)
+  const skills = isCompliance ? ['需求分析', '方案设计', '文档撰写'] : isData ? ['数据分析', '任务拆解', '方案设计'] : ['需求分析', '任务拆解', '文档撰写']
+  const tools = isCompliance ? ['知识库检索', '工作区文件'] : ['工作区文件', '知识库检索', '代码执行']
+  return {
+    name,
+    role,
+    duty: `围绕「${clean.slice(0, 160)}」负责输出可执行判断、核查清单与交付文档；不越权替代人工签署外部合同或资金变更。`,
+    style: '先给明确结论与风险等级，再列出核查依据与下一步动作；信息不足时先列出待确认假设。',
+    skills,
+    tools,
+    knowledge: '优先引用当前工作区关联的合规库、商品档案与历史复盘卡片。',
+  }
+}
 
 /** 新建专家向导骨架（帧 32-38 的七步）。
  *
@@ -53,9 +75,19 @@ function StepFields({ step, draft, patch }: {
   readonly draft: Draft
   readonly patch: (next: Partial<Draft>) => void
 }): ReactNode {
+  const [oneLinePrompt, setOneLinePrompt] = useState('')
   switch (step) {
     case 'origin':
       return <>
+        <FormField label="一句话生成专家草稿" variant="matter">
+          <div className="settings-observed-row">
+            <input aria-label="一句话描述想创建的专家" placeholder="例如：帮我建一位熟悉德国包装法与欧站申诉的合规专家"
+              value={oneLinePrompt} onChange={(e) => setOneLinePrompt(e.currentTarget.value)} />
+            <button type="button" className="text-button" aria-label="一键生成专家草稿"
+              disabled={oneLinePrompt.trim() === ''}
+              onClick={() => patch(generateExpertDraftFromSentence(oneLinePrompt))}>生成草稿</button>
+          </div>
+        </FormField>
         <div className="sg-traits" role="group" aria-label="起点选择">
           <label className="sg-tag"><input type="radio" name="wizard-origin" checked={draft.origin === 'blank'}
             onChange={() => patch({ origin: 'blank' })} />从空白开始</label>
@@ -152,13 +184,28 @@ export function NewExpertWizardPage({ onBack, onCreated }: {
   readonly onCreated?: (expertId: string) => void
 }): ReactNode {
   const [index, setIndex] = useState(0)
-  const [draft, setDraft] = useState<Draft>(EMPTY_DRAFT)
+  const [draft, setDraft] = useState<Draft>(() => {
+    try {
+      const raw = globalThis.localStorage?.getItem(WIZARD_DRAFT_STORAGE_KEY)
+      if (raw !== null && raw !== undefined) {
+        const parsed = JSON.parse(raw) as Partial<Draft>
+        if (parsed && typeof parsed === 'object' && typeof parsed.name === 'string') {
+          return { ...EMPTY_DRAFT, ...parsed }
+        }
+      }
+    } catch { /* ignore */ }
+    return EMPTY_DRAFT
+  })
   const [submitting, setSubmitting] = useState(false)
   const [createdId, setCreatedId] = useState<string | null>(null)
   const [submitError, setSubmitError] = useState<string | null>(null)
   const step = STEPS[index] ?? STEPS[0]!
   const last = index === STEPS.length - 1
   const patch = (next: Partial<Draft>) => setDraft(current => ({ ...current, ...next }))
+  useEffect(() => {
+    if (createdId !== null) return
+    try { globalThis.localStorage?.setItem(WIZARD_DRAFT_STORAGE_KEY, JSON.stringify(draft)) } catch { /* ignore */ }
+  }, [draft, createdId])
 
   const submit = async () => {
     if (submitting || createdId !== null) return
@@ -181,6 +228,7 @@ export function NewExpertWizardPage({ onBack, onCreated }: {
       })
       const body = await response.json() as { state?: string, id?: string, code?: string, message?: string }
       if (body.state === 'saved' && typeof body.id === 'string') {
+        try { globalThis.localStorage?.removeItem(WIZARD_DRAFT_STORAGE_KEY) } catch { /* ignore */ }
         setCreatedId(body.id)
         onCreated?.(body.id)
       } else {

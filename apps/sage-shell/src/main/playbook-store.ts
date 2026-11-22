@@ -22,8 +22,15 @@ const MAX_INSTRUCTION = 4000
 const MAX_PLAYBOOKS = 256
 const MAX_RUNS = 512
 
+export interface PlaybookHandoffEnvelope {
+  readonly fromOrdinal: number
+  readonly expertRef: string | null
+  readonly outputRef: string | null
+  readonly summary: string | null
+}
+
 export type PlaybookStepExecutionResult =
-  | { readonly status: 'succeeded', readonly outputRef: string | null, readonly ackRef?: string | null }
+  | { readonly status: 'succeeded', readonly outputRef: string | null, readonly ackRef?: string | null, readonly handoffSummary?: string | null }
   | { readonly status: 'failed', readonly reason: string, readonly ackRef?: string | null }
 
 export interface PlaybookStoreDeps {
@@ -33,13 +40,15 @@ export interface PlaybookStoreDeps {
   readonly nextId?: () => string
   /** ADR-0493 P2: validates a step's expertRef before execution; failure records a failed step with reason. */
   readonly validateExpertRef?: (expertRef: string) => { readonly ok: true } | { readonly ok: false, readonly reason: string }
-  /** ADR-0493 P2: executes one step sequentially via the bound expert or default channel. */
+  /** ADR-0493 P2 + A26: executes one step with upstream handoff envelopes and role metadata. */
   readonly executeStep?: (step: {
     readonly runRef: string
     readonly playbookRef: string
     readonly ordinal: number
     readonly instruction: string
     readonly expertRef: string | null
+    readonly role?: 'executor' | 'verifier'
+    readonly upstreamHandoffs?: readonly PlaybookHandoffEnvelope[]
   }) => PlaybookStepExecutionResult | Promise<PlaybookStepExecutionResult>
 }
 
@@ -75,11 +84,14 @@ function parseSteps(value: unknown): readonly PlaybookStep[] | undefined {
       }
       dependsOn = parsedDeps
     }
+    const role = entry.role
+    if (role !== undefined && role !== 'executor' && role !== 'verifier') return undefined
     steps.push({
       ordinal,
       instruction: instruction.trim(),
       expertRef: typeof expertRef === 'string' && expertRef !== '' ? expertRef : null,
       ...(dependsOn === undefined ? {} : { dependsOn }),
+      ...(role === undefined ? {} : { role }),
     })
   }
   return steps
@@ -150,6 +162,10 @@ function parseRunSteps(value: unknown): readonly PlaybookRunStepRecord[] | undef
       }
       dependsOn = entry.dependsOn as number[]
     }
+    const role = entry.role
+    if (role !== undefined && role !== 'executor' && role !== 'verifier') return undefined
+    const handoffSummary = entry.handoffSummary === undefined ? undefined : entry.handoffSummary
+    if (handoffSummary !== undefined && handoffSummary !== null && typeof handoffSummary !== 'string') return undefined
     out.push({
       ordinal,
       instruction,
@@ -161,6 +177,8 @@ function parseRunSteps(value: unknown): readonly PlaybookRunStepRecord[] | undef
       startedAt,
       endedAt,
       ...(dependsOn === undefined ? {} : { dependsOn }),
+      ...(role === undefined ? {} : { role }),
+      ...(handoffSummary === undefined ? {} : { handoffSummary }),
     })
   }
   return out
@@ -266,6 +284,7 @@ export function createPlaybookStore(deps: PlaybookStoreDeps): PlaybookStore {
         startedAt: null,
         endedAt: null,
         ...(st.dependsOn === undefined ? {} : { dependsOn: [...st.dependsOn] }),
+        ...(st.role === undefined ? {} : { role: st.role }),
       }))
       const record: PlaybookRunRecord = {
         runRef: nextId(),
@@ -316,7 +335,15 @@ export function createPlaybookStore(deps: PlaybookStoreDeps): PlaybookStore {
         const endedAt = deps.now()
         const ackRef = res.ackRef ?? null
         if (res.status === 'succeeded') {
-          mutableSteps[idx] = { ...mutableSteps[idx]!, status: 'succeeded', outputRef: res.outputRef, ackRef, reason: null, endedAt }
+          mutableSteps[idx] = {
+            ...mutableSteps[idx]!,
+            status: 'succeeded',
+            outputRef: res.outputRef,
+            ackRef,
+            reason: null,
+            endedAt,
+            ...(res.handoffSummary === undefined ? {} : { handoffSummary: res.handoffSummary }),
+          }
         } else {
           mutableSteps[idx] = { ...mutableSteps[idx]!, status: 'failed', outputRef: null, ackRef, reason: res.reason, endedAt }
         }
@@ -346,6 +373,19 @@ export function createPlaybookStore(deps: PlaybookStoreDeps): PlaybookStore {
 
         for (const idx of readyIndices) {
           const current = mutableSteps[idx]!
+          const depOrdinals = effectiveDeps(current)
+          // A26: Independent Verifier Guard — a verifier step must not share the same expertRef as its immediate upstream executor.
+          if (current.role === 'verifier' && current.expertRef !== null) {
+            const normRef = current.expertRef.replace(/^expert:/u, '').trim()
+            const selfReviewed = depOrdinals.some((depOrd) => {
+              const up = mutableSteps[depOrd - 1]
+              return up !== undefined && up.expertRef !== null && up.expertRef.replace(/^expert:/u, '').trim() === normRef
+            })
+            if (selfReviewed) {
+              syncOutcomes.push({ idx, res: { status: 'failed', reason: 'verifier-same-as-executor' } })
+              continue
+            }
+          }
           if (current.expertRef !== null && deps.validateExpertRef !== undefined) {
             const check = deps.validateExpertRef(current.expertRef)
             if (!check.ok) {
@@ -357,6 +397,15 @@ export function createPlaybookStore(deps: PlaybookStoreDeps): PlaybookStore {
             syncOutcomes.push({ idx, res: { status: 'succeeded', outputRef: null } })
             continue
           }
+          const upstreamHandoffs: PlaybookHandoffEnvelope[] = depOrdinals
+            .map((depOrd) => mutableSteps[depOrd - 1])
+            .filter((up): up is PlaybookRunStepRecord => up !== undefined && up.status === 'succeeded')
+            .map((up) => ({
+              fromOrdinal: up.ordinal,
+              expertRef: up.expertRef,
+              outputRef: up.outputRef,
+              summary: up.handoffSummary ?? null,
+            }))
           let stepResult: PlaybookStepExecutionResult | Promise<PlaybookStepExecutionResult>
           try {
             stepResult = deps.executeStep({
@@ -365,6 +414,8 @@ export function createPlaybookStore(deps: PlaybookStoreDeps): PlaybookStore {
               ordinal: current.ordinal,
               instruction: current.instruction,
               expertRef: current.expertRef,
+              ...(current.role === undefined ? {} : { role: current.role }),
+              upstreamHandoffs,
             })
           } catch {
             syncOutcomes.push({ idx, res: { status: 'failed', reason: 'step-execution-error' } })

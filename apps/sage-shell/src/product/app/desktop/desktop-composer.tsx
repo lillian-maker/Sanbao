@@ -7,6 +7,7 @@ import { ComposerExpertChip, ComposerModeChip, ComposerPluginChip, ComposerSkill
 import { ComposerExpertEntry } from './composer-expert-picker.js'
 import { ComposerInputsEntry } from './composer-inputs-entry.js'
 import { ComposerMaterialsEntry } from './composer-materials-entry.js'
+import { ComposerPreSendPreviewBar, ComposerSlashMenu } from './composer-slash-and-preview.js'
 import { composerStateOf, composerStatusLineOf } from './composer-state.js'
 import type { Page } from './desktop-home-content.js'
 import type { ExpertRecord } from '../../expert-registry.generated.js'
@@ -593,19 +594,10 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
         void adoptDroppedFiles([...event.dataTransfer.files])
       }}>
       {slashSuggestions.length > 0 && <div className="composer-slash-menu" role="listbox" aria-label="斜杠指令候选列表">
-        {slashSuggestions.map((item, idx) => {
-          const args = item.syntax.slice(item.command.length).trim()
-          return <button key={item.command} id={`slash-opt-${item.command.slice(1)}`} type="button" role="option" aria-selected={idx === activeSlashIndex} className="composer-slash-option" aria-label={`选用斜杠指令 ${item.command}`} title={item.summary}
-            onClick={() => {
-              // T12: a live session command fills the line (send dispatches it); a local
-              // registry entry expands its template as before.
-              if ('session' in item && item.session === true) { changeDraft(`${item.command} `); focusInput(); return }
-              const cur = draft.trimStart(); expandSlashCommand(cur.startsWith(item.command + ' ') ? cur : item.command); focusInput()
-            }}>
-            <span className="composer-slash-head"><strong>{item.command}</strong>{args === '' ? null : <small>{args}</small>}</span>
-            <span className="composer-slash-summary">{item.summary}</span>
-          </button>
-        })}
+        <ComposerSlashMenu items={slashSuggestions} activeIndex={activeSlashIndex} onPick={(item) => {
+          if ('session' in item && item.session === true) { changeDraft(`${item.command} `); focusInput(); return }
+          const cur = draft.trimStart(); expandSlashCommand(cur.startsWith(item.command + ' ') ? cur : item.command); focusInput()
+        }} />
       </div>}
       {(mode !== null || skill !== null || plugin !== null || (activeExpert !== undefined && activeExpert !== null) || visibleAttachments.length > 0 || pendingWorkspace !== null || (sessionGoal !== undefined && sessionGoal !== null)) && <div className="composer-chips">
         {/* T12 GoalBar: the durable goal's own facts (objective + phase + rounds) — read-only,
@@ -745,12 +737,16 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
           {...(onRefreshState === undefined ? {} : { onRefreshState })}
           {...(onAddWorkspace === undefined ? {} : { onAddWorkspace })}
           {...(hasSession ? { addWorkspaceDisabledReason: '会话的工作目录在创建时确定；如需使用其他目录，请新建任务。' } : {})} />
-        {onPickExpert === undefined ? null : <ComposerExpertEntry current={activeExpert} onPick={onPickExpert}
+        {onPickExpert === undefined ? null : <ComposerExpertEntry current={activeExpert} onPick={onPickExpert} onPickTeam={(team) => { const tag = `[@team:${team.teamId}] @团队:${team.name} `; changeDraft(draft.trim() === '' ? tag : `${tag}${draft}`); setNotice(`已载入协同团队「${team.name}」（${String(team.memberRefs.length)} 位专家），输入目标后即可交办。`); focusInput() }}
           open={openEntry === 'expert'} onOpenChange={(next) => setOpenEntry(next ? 'expert' : null)} />}
         <ComposerInputsEntry open={openEntry === 'inputs'} onOpenChange={(next) => setOpenEntry(next ? 'inputs' : null)}
-          {...(inputSelections === undefined ? {} : { inputSelections })} navigate={navigate}
+          {...(inputSelections === undefined ? {} : { inputSelections })} navigate={navigate} onRefresh={onRefreshState}
           onPickSkill={(picked) => { setSkill(picked); focusInput(); if (hasSession) { void selectDesktopInput({ kind: 'skill', ref: picked.name }).then((res) => { if (res.kind === 'refused' && res.code === 'input-selections-limit-reached') { setSkill(null); setNotice(explainRefusal('技能挂载未生效', res.code)) } onRefreshState?.() }) } }}
           onPickPlugin={(picked) => { setPlugin(picked); focusInput(); if (hasSession) { void selectDesktopInput({ kind: 'plugin', ref: picked.identity }).then((res) => { if (res.kind === 'refused' && res.code === 'input-selections-limit-reached') { setPlugin(null); setNotice(explainRefusal('插件挂载未生效', res.code)) } onRefreshState?.() }) } }} />
+        {workspaceRoot !== undefined && matterRef !== undefined
+          ? <button type="button" className="composer-entry" aria-label="快速添加本地附件" disabled={pickBusy || pickNote === 'picking'}
+              onClick={() => { void pickFiles(workspaceRoot, matterRef) }}><Icon name="file" size={14} />上传</button>
+          : null}
       </div>
         {queue?.state === 'read' && queue.occurrences.length > 0
           ? <span className="composer-queue-badge" title="排队中的消息">队列 {queue.occurrences.length}</span>
@@ -784,8 +780,7 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
       </div>
       {pickNote !== '' && pickNote !== 'picking' && !notice && <p className="composer-local-note" role="status">{pickNote}</p>}
       {notice && <p className="composer-local-note" role="status">{notice}</p>}
-      {/* C1: the binding row is the card's bottom row — 主责/模型/上下文环 stay persistent
-          inside the card; transient notes sit above them, never displacing them. */}
+      <ComposerPreSendPreviewBar expertAlias={activeExpert?.alias ?? null} skillNames={[...(skill !== null ? [skill.name] : []), ...(inputSelections?.state === 'read' ? inputSelections.selected.filter((s) => s.kind === 'skill' && s.ref !== skill?.name).map((s) => s.ref) : [])]} attachmentCount={visibleAttachments.length} mode={mode} hasDraft={draft.trim() !== ''} />
       <ComposerBindingsRow activeExpert={activeExpert}
         {...(onPickExpert === undefined ? {} : { onPickExpert })}
         contextUsage={contextUsage} modelRoutesController={modelRoutesController}

@@ -26,29 +26,44 @@ export const BUILTIN_AUTOMATION_TEMPLATES: readonly {
   },
 ]
 
-/** Playbook 是自动化的唯一运行内容；没有它，定义保存后也不会触发。 */
 export interface AutomationPlaybookOption {
   readonly playbookRef: string
   readonly name: string
 }
 
-/** R11/AUTO-IA: the form now writes a real definition through `/.sage/automation` save —
- *  name + playbook + schedule + enabled. Fields the store cannot hold (free-text task,
- *  timezone cron, executor binding) are gone rather than silently dropped. */
+/**
+ * R11/AUTO-IA + Wave 5 F08 (Figma 帧 58–59 · 2818:43..3156:714):
+ * - Dual-mode execution content (`运行 Playbook` vs `运行一段指令`): switching modes preserves both
+ *   `playbookRef` and `instructionText` in memory so toggling never discards user input.
+ * - `运行一段指令` saves a governed 1-step Playbook first (`POST /.sage/playbook`), then binds the
+ *   automation definition to that `playbookRef`.
+ * - Unsaved-changes exit confirmation modal (`296×200`, `role="alertdialog"`) when closing a dirty form.
+ */
 export function AutomationForm({ onClose, playbooks, initialName, onSaved }: {
   readonly onClose: () => void
-  readonly playbooks?: readonly AutomationPlaybookOption[]
-  readonly initialName?: string
-  /** Called after the store committed; the list still comes from the next state read. */
-  readonly onSaved?: () => void | Promise<void>
+  readonly playbooks?: readonly AutomationPlaybookOption[] | undefined
+  readonly initialName?: string | undefined
+  readonly onSaved?: (() => void | Promise<void>) | undefined
 }): ReactNode {
   const [name, setName] = useState(initialName ?? '')
+  const [contentMode, setContentMode] = useState<'playbook' | 'instruction'>('playbook')
   const [playbookRef, setPlaybookRef] = useState('')
+  const [instructionText, setInstructionText] = useState('')
   const [scheduleKind, setScheduleKind] = useState<'manual' | 'minutes'>('manual')
   const [everyMinutes, setEveryMinutes] = useState('60')
   const [enabled, setEnabled] = useState(true)
   const [notice, setNotice] = useState('')
   const [busy, setBusy] = useState(false)
+  const [confirmExitOpen, setConfirmExitOpen] = useState(false)
+
+  const isDirty = name !== (initialName ?? '') || playbookRef !== '' || instructionText.trim() !== ''
+  const requestClose = () => {
+    if (isDirty && !busy) {
+      setConfirmExitOpen(true)
+      return
+    }
+    onClose()
+  }
 
   const minutes = Number.parseInt(everyMinutes, 10)
   const scheduleValid = scheduleKind === 'manual' || (Number.isSafeInteger(minutes) && minutes >= 1 && minutes <= 10080)
@@ -57,12 +72,18 @@ export function AutomationForm({ onClose, playbooks, initialName, onSaved }: {
     ? '正在保存，请等待本次结果。'
     : name.trim() === ''
       ? '填写自动化名称后可保存。'
-      : !playbookReady
-        ? playbooks === undefined
-          ? 'Playbook 清单尚未读取，暂时不能保存。'
-          : '还没有保存过 Playbook：先到编排视图「存为 Playbook」，自动化才有可运行的内容。'
-        : playbookRef === ''
-          ? '选择要定时运行的 Playbook。'
+      : contentMode === 'playbook'
+        ? (!playbookReady
+            ? (playbooks === undefined
+                ? 'Playbook 清单尚未读取，暂时不能保存。'
+                : '还没有保存过 Playbook：可切换到「运行一段指令」，或先在编排视图存为 Playbook。')
+            : playbookRef === ''
+              ? '选择要定时运行的 Playbook。'
+              : !scheduleValid
+                ? '间隔分钟数需为 1–10080 的整数。'
+                : null)
+        : instructionText.trim() === ''
+          ? '填写要定时运行的指令内容。'
           : !scheduleValid
             ? '间隔分钟数需为 1–10080 的整数。'
             : null
@@ -71,19 +92,30 @@ export function AutomationForm({ onClose, playbooks, initialName, onSaved }: {
   return <div className="automation-dialog" role="dialog" aria-label="新建自动化">
     <header className="knowledge-dialog-header">
       <strong>新建自动化</strong>
-      <button type="button" className="icon-button" aria-label="关闭" onClick={onClose}>✕</button>
+      <button type="button" className="icon-button" aria-label="关闭" onClick={requestClose}>✕</button>
     </header>
     <FormField label="名称" variant="mcp">
       <input aria-label="自动化名称" placeholder="例如：每日依赖检查" value={name} disabled={busy}
         onChange={(event) => setName(event.target.value)} />
     </FormField>
-    <FormField label="运行内容 · Playbook" variant="mcp">
-      <select aria-label="运行内容 Playbook" value={playbookRef} disabled={busy || !playbookReady}
-        onChange={(event) => setPlaybookRef(event.target.value)}>
-        <option value="">{playbooks === undefined ? 'Playbook 清单尚未读取' : '选择 Playbook'}</option>
-        {(playbooks ?? []).map((book) => <option key={book.playbookRef} value={book.playbookRef}>{book.name}</option>)}
-      </select>
-    </FormField>
+    <fieldset className="page-tools" aria-label="运行内容模式">
+      <button type="button" aria-pressed={contentMode === 'playbook'} className={contentMode === 'playbook' ? 'active' : ''}
+        disabled={busy} onClick={() => setContentMode('playbook')}>运行 Playbook</button>
+      <button type="button" aria-pressed={contentMode === 'instruction'} className={contentMode === 'instruction' ? 'active' : ''}
+        disabled={busy} onClick={() => setContentMode('instruction')}>运行一段指令</button>
+    </fieldset>
+    {contentMode === 'playbook'
+      ? <FormField label="运行内容 · Playbook" variant="mcp">
+          <select aria-label="运行内容 Playbook" value={playbookRef} disabled={busy || !playbookReady}
+            onChange={(event) => setPlaybookRef(event.target.value)}>
+            <option value="">{playbooks === undefined ? 'Playbook 清单尚未读取' : '选择 Playbook'}</option>
+            {(playbooks ?? []).map((book) => <option key={book.playbookRef} value={book.playbookRef}>{book.name}</option>)}
+          </select>
+        </FormField>
+      : <FormField label="运行内容 · 指令正文" variant="mcp">
+          <textarea aria-label="运行指令内容" rows={3} placeholder="输入到点要自动执行的任务指令…" value={instructionText} disabled={busy}
+            onChange={(event) => setInstructionText(event.target.value)} />
+        </FormField>}
     <fieldset className="page-tools" aria-label="调度方式">
       <button type="button" aria-pressed={scheduleKind === 'manual'} className={scheduleKind === 'manual' ? 'active' : ''}
         disabled={busy} onClick={() => setScheduleKind('manual')}>手动触发</button>
@@ -98,28 +130,59 @@ export function AutomationForm({ onClose, playbooks, initialName, onSaved }: {
       : <p className="page-note">手动触发的自动化不会到点运行，只能在定义列表里点「立即运行」。</p>}
     <label className="automation-check"><input type="checkbox" aria-label="开启调度" checked={enabled} disabled={busy}
       onChange={(event) => setEnabled(event.target.checked)} />开启调度（关闭后保留定义但不会触发）</label>
-    <p className="page-note">保存后进入「规则」列表；到点或手动运行都会记入「运行记录」。执行器尚未接通时，运行会如实记为跳过。</p>
+    <p className="page-note">保存后进入「规则」列表；到点或手动运行都会记入「运行记录」。</p>
     {notice !== '' ? <p className="page-note knowledge-dialog-notice" role="status">{notice}</p> : null}
     {blocked !== null ? <p className="page-note" role="note">{blocked}</p> : null}
+    {confirmExitOpen
+      ? <div className="knowledge-dialog automation-unsaved-confirm" role="alertdialog" aria-label="放弃未保存的自动化修改" data-modal-size="296x200">
+          <strong>放弃未保存的修改？</strong>
+          <p className="page-note">当前填写的自动化内容尚未保存，离开后不会保留。</p>
+          <div className="mcp-form-footer">
+            <button type="button" className="text-button" aria-label="继续编辑自动化" onClick={() => setConfirmExitOpen(false)}>继续编辑</button>
+            <button type="button" className="danger-button" aria-label="确认放弃自动化修改" onClick={onClose}>放弃修改</button>
+          </div>
+        </div>
+      : null}
     <footer className="mcp-form-footer">
-      <button type="button" className="text-button" aria-label="取消" onClick={onClose}>取消</button>
+      <button type="button" className="text-button" aria-label="取消" onClick={requestClose}>取消</button>
       <button type="button" className="primary-button" aria-label="保存自动化" disabled={!canSave}
         title={blocked ?? undefined}
         onClick={() => {
           if (!canSave) return
           setBusy(true); setNotice('')
-          const schedule: DesktopAutomationDefinition['schedule'] = scheduleKind === 'manual'
-            ? { kind: 'manual' }
-            : { kind: 'minutes', everyMinutes: minutes }
-          void writeDesktopAutomation({
-            operation: 'save',
-            definition: { name: name.trim(), schedule, playbookRef, enabled },
-          }).then(async (outcome) => {
+          void (async () => {
+            let targetPlaybookRef = playbookRef
+            if (contentMode === 'instruction') {
+              const pbRes = await fetch('/.sage/playbook', {
+                method: 'POST',
+                headers: { 'content-type': 'application/json' },
+                body: JSON.stringify({
+                  action: 'save',
+                  name: `${name.trim()}（指令自动生成）`,
+                  steps: [{ ordinal: 1, instruction: instructionText.trim(), expertRef: null }],
+                  savedFrom: 'orchestration',
+                }),
+              }).catch(() => null)
+              const pbBody = pbRes === null ? null : await pbRes.json().catch(() => null) as { state?: string; code?: string; playbook?: { playbookRef?: string } } | null
+              if (pbBody?.state !== 'saved' || typeof pbBody.playbook?.playbookRef !== 'string') {
+                setBusy(false)
+                setNotice(explainRefusal('保存指令内容未生效', pbBody?.code ?? 'playbook-not-saved'))
+                return
+              }
+              targetPlaybookRef = pbBody.playbook.playbookRef
+            }
+            const schedule: DesktopAutomationDefinition['schedule'] = scheduleKind === 'manual'
+              ? { kind: 'manual' }
+              : { kind: 'minutes', everyMinutes: minutes }
+            const outcome = await writeDesktopAutomation({
+              operation: 'save',
+              definition: { name: name.trim(), schedule, playbookRef: targetPlaybookRef, enabled },
+            })
             setBusy(false)
             if (outcome.kind === 'saved') { await onSaved?.(); onClose(); return }
             if (outcome.kind === 'refused') { setNotice(explainRefusal('自动化保存未生效', outcome.code)); return }
             setNotice('自动化存储不可用；本次保存没有生效。')
-          })
+          })()
         }}>保存</button>
     </footer>
   </div>

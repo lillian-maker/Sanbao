@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { EXPERT_REGISTRY, type ExpertRecord } from '../../expert-registry.generated.js'
-import { fetchCustomExperts, type CustomExpertEntry } from './expert-directory.js'
+import { fetchCustomExperts, fetchExpertTeams, type CustomExpertEntry, type ExpertTeamEntry } from './expert-directory.js'
 import { Icon } from './icons.js'
 
 function customToRecord(entry: CustomExpertEntry): ExpertRecord {
@@ -17,34 +17,55 @@ function customToRecord(entry: CustomExpertEntry): ExpertRecord {
   }
 }
 
-/** Shared roster: built-in registry plus self-built experts, loaded lazily on first open. */
-function useExpertRoster(active: boolean): { readonly experts: readonly ExpertRecord[]; readonly loading: boolean } {
+/** Shared roster: built-in registry plus self-built experts, loaded lazily on first open with explicit error + retry. */
+function useExpertRoster(active: boolean): {
+  readonly experts: readonly ExpertRecord[]
+  readonly teams: readonly ExpertTeamEntry[]
+  readonly loading: boolean
+  readonly error: boolean
+  readonly retry: () => void
+} {
   const [custom, setCustom] = useState<readonly CustomExpertEntry[] | null>(null)
+  const [teams, setTeams] = useState<readonly ExpertTeamEntry[]>([])
+  const [error, setError] = useState(false)
+  const [nonce, setNonce] = useState(0)
   useEffect(() => {
-    if (!active || custom !== null) return
+    if (!active || (custom !== null && !error)) return
     let cancelled = false
-    void fetchCustomExperts().then((rows) => { if (!cancelled) setCustom(rows) }).catch(() => { if (!cancelled) setCustom([]) })
+    setError(false)
+    void Promise.all([fetchCustomExperts(), fetchExpertTeams()])
+      .then(([rows, teamRows]) => { if (!cancelled) { setCustom(rows); setTeams(teamRows); setError(false) } })
+      .catch(() => { if (!cancelled) { setCustom([]); setTeams([]); setError(true) } })
     return () => { cancelled = true }
-  }, [active, custom])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [active, nonce])
   return useMemo(() => ({
     experts: [...EXPERT_REGISTRY.experts, ...(custom ?? []).map(customToRecord)],
-    loading: active && custom === null,
-  }), [active, custom])
+    teams,
+    loading: active && custom === null && !error,
+    error,
+    retry: () => { setCustom(null); setError(false); setNonce((n) => n + 1) },
+  }), [active, custom, teams, error])
 }
 
-function ExpertMenu({ current, experts, loading, query, setQuery, onPick, onClose, menuRef }: {
+function ExpertMenu({ current, experts, teams = [], loading, error, onRetry, query, setQuery, onPick, onPickTeam, onClose, menuRef }: {
   readonly current: ExpertRecord | null | undefined
   readonly experts: readonly ExpertRecord[]
+  readonly teams?: readonly ExpertTeamEntry[] | undefined
   readonly loading: boolean
+  readonly error?: boolean | undefined
+  readonly onRetry?: (() => void) | undefined
   readonly query: string
   readonly setQuery: (q: string) => void
   readonly onPick: (expert: ExpertRecord | null) => void
+  readonly onPickTeam?: ((team: ExpertTeamEntry) => void) | undefined
   readonly onClose: () => void
   readonly menuRef: React.RefObject<HTMLDivElement | null>
 }): ReactNode {
   const q = query.trim().toLocaleLowerCase()
   const rows = q === '' ? experts : experts.filter((expert) =>
     [expert.alias, expert.title, expert.id, expert.group ?? ''].some((value) => value.toLocaleLowerCase().includes(q)))
+  const matchedTeams = q === '' ? teams : teams.filter((t) => t.name.toLocaleLowerCase().includes(q) || t.teamId.toLocaleLowerCase().includes(q))
   const pick = (expert: ExpertRecord | null) => { onPick(expert); onClose() }
   return <div className="small-menu context-menu composer-expert-menu" role="menu" aria-label="选择主责专家" ref={menuRef}>
     <input className="context-files-search" aria-label="搜索专家" placeholder="搜索专家" value={query}
@@ -59,6 +80,23 @@ function ExpertMenu({ current, experts, loading, query, setQuery, onPick, onClos
       {current === null || current === undefined ? <span aria-hidden="true">✓</span> : null}
     </button>
     {loading ? <p className="context-files-note" role="status">正在读取自建专家……</p> : null}
+    {error === true
+      ? <p className="context-files-note" role="status">
+          自建专家目录暂时读不出来（内置专家仍可选用）。
+          {onRetry === undefined ? null : <> <button type="button" className="text-button" aria-label="重试读取自建专家" onClick={onRetry}>重试</button></>}
+        </p>
+      : null}
+    {matchedTeams.length > 0 && onPickTeam !== undefined
+      ? <div role="group" aria-label="专家团队列表">
+          <small className="context-files-note">专家团队（@团队）</small>
+          {matchedTeams.map((team) => <button type="button" role="menuitem" key={team.teamId}
+            aria-label={`选择团队 ${team.name}`}
+            onClick={() => { onPickTeam(team); onClose() }}>
+            <span className="composer-context-item"><Icon name="expert" size={14} />{`@团队 · ${team.name}`}
+              <small className="composer-expert-title">{`${String(team.memberRefs.length)} 位专家`}</small></span>
+          </button>)}
+        </div>
+      : null}
     {rows.length === 0 && !loading
       ? <p className="context-files-note" role="status">没有匹配的专家</p>
       : <div role="group" aria-label="专家列表">
@@ -104,9 +142,10 @@ function menuKeys(event: KeyboardEvent, menuRef: React.RefObject<HTMLDivElement 
 }
 
 /** Toolbar chip 「专家」: opens the same roster the bindings row uses. */
-export function ComposerExpertEntry({ current, onPick, open, onOpenChange }: {
+export function ComposerExpertEntry({ current, onPick, onPickTeam, open, onOpenChange }: {
   readonly current: ExpertRecord | null | undefined
   readonly onPick: (expert: ExpertRecord | null) => void
+  readonly onPickTeam?: ((team: ExpertTeamEntry) => void) | undefined
   readonly open: boolean
   readonly onOpenChange: (open: boolean) => void
 }): ReactNode {
@@ -114,7 +153,7 @@ export function ComposerExpertEntry({ current, onPick, open, onOpenChange }: {
   const root = useRef<HTMLDivElement>(null)
   const menu = useRef<HTMLDivElement>(null)
   const opener = useRef<HTMLButtonElement>(null)
-  const { experts, loading } = useExpertRoster(open)
+  const { experts, teams, loading, error, retry } = useExpertRoster(open)
   const close = () => { onOpenChange(false); setQuery(''); opener.current?.focus() }
   usePickerDismiss(open, () => { onOpenChange(false); setQuery('') }, root)
   useEffect(() => { if (open) menu.current?.querySelector<HTMLElement>('input')?.focus() }, [open])
@@ -124,8 +163,8 @@ export function ComposerExpertEntry({ current, onPick, open, onOpenChange }: {
       onClick={() => { if (open) close(); else { setQuery(''); onOpenChange(true) } }}>
       <Icon name="expert" size={14} />专家
     </button>
-    {open && <div id="composer-expert-menu"><ExpertMenu current={current} experts={experts} loading={loading}
-      query={query} setQuery={setQuery} onPick={onPick} onClose={close} menuRef={menu} /></div>}
+    {open && <div id="composer-expert-menu"><ExpertMenu current={current} experts={experts} teams={teams} loading={loading} error={error} onRetry={retry}
+      query={query} setQuery={setQuery} onPick={onPick} onPickTeam={onPickTeam} onClose={close} menuRef={menu} /></div>}
   </div>
 }
 
@@ -139,7 +178,7 @@ export function ComposerExpertBinding({ current, onPick }: {
   const root = useRef<HTMLDivElement>(null)
   const menu = useRef<HTMLDivElement>(null)
   const opener = useRef<HTMLButtonElement>(null)
-  const { experts, loading } = useExpertRoster(open)
+  const { experts, loading, error, retry } = useExpertRoster(open)
   const close = () => { setOpen(false); setQuery(''); opener.current?.focus() }
   usePickerDismiss(open, close, root)
   useEffect(() => { if (open) menu.current?.querySelector<HTMLElement>('input')?.focus() }, [open])
@@ -150,7 +189,7 @@ export function ComposerExpertBinding({ current, onPick }: {
       onClick={() => { if (open) close(); else { setQuery(''); setOpen(true) } }}>
       主责：{label}<Icon name="down" size={11} />
     </button>
-    {open && <div id="composer-expert-binding-menu"><ExpertMenu current={current} experts={experts} loading={loading}
+    {open && <div id="composer-expert-binding-menu"><ExpertMenu current={current} experts={experts} loading={loading} error={error} onRetry={retry}
       query={query} setQuery={setQuery} onPick={onPick} onClose={close} menuRef={menu} /></div>}
   </div>
 }

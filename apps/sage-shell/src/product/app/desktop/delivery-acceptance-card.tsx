@@ -48,6 +48,9 @@ export function DeliveryAcceptanceCard({ artifacts, matterRef, acceptance, onDec
   const [reason, setReason] = useState('')
   const [busy, setBusy] = useState(false)
   const [note, setNote] = useState<DecisionNote | null>(null)
+  const [playbookOpen, setPlaybookOpen] = useState(false)
+  const [playbookName, setPlaybookName] = useState('')
+  const [playbookNote, setPlaybookNote] = useState('')
   if (artifacts === undefined || artifacts.state !== 'read' || artifacts.cards.length === 0) return null
   const boundMatter = matterRef?.trim() ?? ''
   const unbound = boundMatter === ''
@@ -120,6 +123,46 @@ export function DeliveryAcceptanceCard({ artifacts, matterRef, acceptance, onDec
     </ul>
     {effectiveNote !== null
       ? <p className="control-note" role="status" data-acceptance-result={effectiveNote.kind}>{noteText(effectiveNote)}</p>
+      : null}
+    {accepted
+      ? <div className="delivery-playbook-save" aria-label="存为可复用流程">
+          {!playbookOpen
+            ? <button type="button" className="text-button" aria-label="存为 Playbook"
+                onClick={() => { setPlaybookName(`${artifacts.cards[0]!.name} 标准流程`); setPlaybookNote(''); setPlaybookOpen(true) }}>
+                存为可复用流程
+              </button>
+            : <div className="settings-observed-row">
+                <input aria-label="流程模板名称" value={playbookName} placeholder="输入模板名称"
+                  onChange={(e) => setPlaybookName(e.currentTarget.value)} />
+                <button type="button" className="primary-button" aria-label="确认保存流程模板"
+                  disabled={busy || playbookName.trim() === ''}
+                  onClick={() => {
+                    setBusy(true); setPlaybookNote('')
+                    const steps = artifacts.cards.map((c, idx) => ({
+                      ordinal: idx + 1,
+                      instruction: `按已验收成果「${c.name}」的口径与结构产出对应交付物并进行质量自检`,
+                      expertRef: null,
+                    }))
+                    void fetch('/.sage/playbook', {
+                      method: 'POST',
+                      headers: { 'content-type': 'application/json' },
+                      body: JSON.stringify({ action: 'save', name: playbookName.trim(), steps, savedFrom: 'delivery' }),
+                    }).then(async (res) => {
+                      const out = await res.json().catch(() => null) as { state?: string; code?: string } | null
+                      setBusy(false)
+                      if (out?.state === 'saved') {
+                        setPlaybookOpen(false)
+                        setPlaybookNote(`已保存流程模板「${playbookName.trim()}」，可在编排视图或自动化中复用。`)
+                        onDecided?.()
+                      } else {
+                        setPlaybookNote(explainRefusal('保存流程模板未生效', out?.code ?? 'playbook-not-saved'))
+                      }
+                    }).catch(() => { setBusy(false); setPlaybookNote('保存流程模板失败，请稍后重试。') })
+                  }}>确认保存</button>
+                <button type="button" className="text-button" aria-label="取消保存流程模板" onClick={() => setPlaybookOpen(false)}>取消</button>
+              </div>}
+          {playbookNote !== '' ? <p className="control-note" role="status">{playbookNote}</p> : null}
+        </div>
       : null}
     {unbound
       ? <p className="control-note" role="status">当前会话未绑定事项：验收按钮已禁用，不会写入任何决定。</p>

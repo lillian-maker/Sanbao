@@ -9,6 +9,7 @@ import {
 } from './inbox-messages.js'
 import { formatRelativeTime } from './relative-time.js'
 import { explainRefusal } from './reason-copy.js'
+import { InboxMessageTriageBar, InboxWakeFunnelCard } from './inbox-triage-and-funnel.js'
 
 /** S047–S053 (Figma 收件 › 消息列表, DB-7): the inbound-message ledger over
  *  `/.sage/inbox/messages`. Every card is a real store record written by the
@@ -89,6 +90,7 @@ function MessageCard({ message, matters, busy, armed, annotating, onRead, onLink
         {received === null ? null : <time dateTime={message.receivedAt} title={message.receivedAt}>{received}</time>}
       </div>
       <p className="inbox-message-text">{message.text}</p>
+      <InboxMessageTriageBar message={message} />
       <span className="matter-partition-links">
         {linkedTitle === null
           ? <span className="control-item-badge">未关联事项</span>
@@ -223,6 +225,7 @@ export function InboxMessagesSection({ matters = [] }: {
             <p>消息渠道轮询或文件投放目录产生入站消息后会出现在这里；先在下方「消息渠道」里配置来源。</p>
           </div>
           : <>
+            <InboxWakeFunnelCard channels={[]} messages={messages} />
             <ul className="inbox-message-list" aria-label="收件消息列表">
               {displayed.map((message) => <MessageCard key={message.messageId} message={message}
                 matters={matters} busy={busy}
