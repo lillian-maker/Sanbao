@@ -317,7 +317,7 @@ export function DesktopPage({
       } else if (ev.key === '\\') {
         ev.preventDefault()
         // ADR-0438 D9 / frame 102: at >=860 this toggles the sidebar's own collapsed state. Below
-        // 860 the Sidebar component owns ⌘\ and widens the icon rail back to 227px instead.
+        // 860 the Sidebar component owns ⌘\ and widens the icon rail back to 256px instead.
         if (window.innerWidth >= 860) {
           document.querySelector<HTMLButtonElement>('[aria-label="展开侧栏"], [aria-label="收起侧栏"]')?.click()
         }
@@ -499,9 +499,10 @@ export function DesktopPage({
     return <OnboardingPage controller={settingsController} preferences={preferencesController} credential={credentialController}
       onFinished={() => { setOnboardingFinished(true); setOnboardingGate('hide') }} onConfigureModels={() => navigate('账号与设置', 'models')} />
   }
-  return <div className="sage-desktop product-window" data-content-width={prefVals?.contentWidth ?? 'standard'} data-font-style={prefVals?.fontStyle ?? 'sans'}>
+  return <div className="sage-desktop product-window" data-content-width={prefVals?.contentWidth ?? 'standard'} data-font-style={prefVals?.fontStyle ?? 'sans'} data-terminal-theme={prefVals?.terminalTheme ?? 'follow'} data-icon-appearance={prefVals?.iconAppearance ?? 'system'} data-file-icons={prefVals?.fileIcons ?? 'product'} data-sage-language={prefVals?.language ?? 'zh'}>
     <Sidebar page={page} navigate={navigate} account={{ read: accountRead, busy: accountBusy, onAction: actOnAccount, onRefresh: refreshAccount }} preferences={preferencesController} searchTrigger={searchTrigger} {...(boundWorkspaceTitle === undefined ? {} : { workspaceTitle: boundWorkspaceTitle })} {...(state.kind === 'read' && state.monitor !== undefined ? { monitor: state.monitor } : {})} {...(state.kind === 'read' && state.readoutDiagnostics !== undefined ? { diagnostics: state.readoutDiagnostics } : {})} onOpenUsage={() => navigate('用量与账单')} {...(state.kind === 'read' && state.matterList?.state === 'read' ? { inboxCount: state.matterList.counts.action, inProgressCount: state.matterList.counts.inProgress } : {})} {...(sidebarGroups === undefined ? {} : { matterGroups: sidebarGroups })} {...(sidebarOpenMatter === undefined ? {} : { onOpenMatter: sidebarOpenMatter })}
       onWorkspaceMutate={async (request) => { const outcome = await mutateDesktopWorkspace(request); if (outcome.state === 'settled') refreshNow(); return outcome }}
+      onNewInWorkspace={(_wsKey, label) => { setComposeNew(true); setNotice(`已定位工作区「${label}」，输入目标后即可开始。`); setPage('新任务') }}
       onMatterAction={createSidebarMatterAction(refreshNow)} onMatterBatch={createSidebarMatterBatch(refreshNow)} />
     <main className="product-surface" aria-label="Sage 桌面">
       <div className="home-page">
@@ -630,12 +631,14 @@ export function DesktopPage({
               { setComposeNew(false); setPage('新任务') }
             }} />
           : page === '扩展'
-            ? <ExtensionsPage controller={extensionsController} onUseSkill={(skill) => {
+            ? <ExtensionsPage controller={extensionsController} onCreateViaChat={(extKind) => {
+              const prompt = extKind === '技能' ? '请协助我创建一个新的本机技能包（包含标准 frontmatter 与触发条件说明的 SKILL.md），目标场景是：' : '请协助我梳理本机插件扩展需求与接口方案，目标场景是：'
+              changeDraft(draft.trim() === '' ? prompt : `${draft}\n${prompt}`); setNotice(`已填入${extKind}创建引导草稿，补充目标场景后即可发送。`); setComposeNew(true); setPage('新任务')
+            }} onUseSkill={(skill) => {
               const snippet = `[/skill:${skill.id}] 请使用「${skill.title}」技能（${skill.summary ?? ''}）处理以下任务：`
               changeDraft(draft.trim() === '' ? snippet : `${draft}\n${snippet}`)
               if (session !== undefined) void selectDesktopInput({ kind: 'skill', ref: skill.id }).then(() => refreshNow())
-              setNotice(`已加载技能「${skill.title}」，补充具体任务后即可发送。`)
-              { setComposeNew(false); setPage('新任务') }
+              setNotice(`已加载技能「${skill.title}」，补充具体任务后即可发送。`); setComposeNew(false); setPage('新任务')
             }} />
           : page === '知识中心'
             ? <KnowledgePage
@@ -673,6 +676,7 @@ export function DesktopPage({
             ? <MatterPartitionPage page="acceptance" title="成果"
               note="已有候选成果、等待验收的事项。"
               list={state.kind === 'read' ? state.matterList : undefined}
+              artifacts={state.kind === 'read' ? state.artifacts : undefined} activeMatterTitle={session?.title ?? null} onOpenArtifact={(id) => { void runArtifactAction(() => openDesktopArtifact(id)); setPage('新任务') }} onArtifactRestored={() => refreshNow()}
               navigate={navigate} onRetry={retry}
               {...(state.kind === 'read' && state.matterList?.state === 'read' && state.activeContext?.contextGeneration !== undefined
                 ? { onOpenMatter: (matterRef: string) => openMatterFromRoster(matterRef) }
@@ -753,11 +757,10 @@ export function DesktopPage({
           : page === '工作区'
             ? <WorkspacePage state={state} retry={retry} refreshNow={refreshNow} navigate={navigate} />
             : page === '搜索'
-              ? <SearchPage navigate={navigate} restoreFocus={() => searchTrigger.current?.focus()} onOpenMatter={(targetMatterRef) => openMatterFromRoster(targetMatterRef)} />
+              ? <SearchPage navigate={navigate} restoreFocus={() => searchTrigger.current?.focus()} onOpenMatter={(targetMatterRef) => openMatterFromRoster(targetMatterRef)} federated={{ ...(state.kind === 'read' && state.readoutKnowledge !== undefined ? { readoutKnowledge: state.readoutKnowledge } : {}), ...(state.kind === 'read' && state.artifacts !== undefined ? { artifacts: state.artifacts } : {}), ...(state.kind === 'read' && state.matterList !== undefined ? { matterList: state.matterList } : {}), onRetrySource: () => refreshNow() }} />
               : page === '账号与设置'
                 ? <DesktopSettingsView controller={preferencesController} credential={credentialController} modelRoutes={modelRoutesController} settings={settingsController} routeMetrics={state.kind === 'read' ? state.modelConfig?.routeMetrics ?? null : null} {...(state.kind === 'read' && state.modelConfig?.routing !== undefined ? { routing: state.modelConfig.routing } : {})}
                   initialPane={settingsInitialPane}
-                  {...(state.kind === 'read' && state.settingsLeaves !== undefined ? { leaves: state.settingsLeaves } : {})}
                   {...(state.kind === 'read' && state.toolsCatalog !== undefined ? { toolsCatalog: state.toolsCatalog } : {})}
                   {...(state.kind === 'read' && state.readoutDiagnostics !== undefined ? { diagnostics: state.readoutDiagnostics } : {})}
                   onBack={() => navigate('新任务')}

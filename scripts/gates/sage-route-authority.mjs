@@ -157,7 +157,7 @@ const LOCAL_SYSTEM_ROUTE_FACTS = new Map([
   ]],
   ['/.sage/memory', [
     { method: 'GET', operations: ['read'], providers: ['memoryRead'] },
-    { method: 'POST', operations: ['item-create', 'item-update', 'item-remove', 'settings-update', 'proposal-create', 'proposal-promote', 'proposal-discard'], providers: ['memoryWrite'] },
+    { method: 'POST', operations: ['item-create', 'item-update', 'item-remove', 'settings-update', 'proposal-create', 'proposal-promote', 'proposal-discard', 'candidate-accept', 'candidate-discard'], providers: ['memoryWrite'] },
   ]],
   ['/.sage/workspace-rules', [
     { method: 'GET', operations: ['read'], providers: ['workspaceRulesRead'] },
@@ -165,7 +165,7 @@ const LOCAL_SYSTEM_ROUTE_FACTS = new Map([
   ]],
   ['/.sage/reviews', [
     { method: 'GET', operations: ['read'], providers: ['reviewRead'] },
-    { method: 'POST', operations: ['report-create', 'finding-create', 'finding-update', 'finding-apply', 'finding-dismiss'], providers: ['reviewWrite'] },
+    { method: 'POST', operations: ['report-create', 'finding-create', 'finding-update', 'finding-apply', 'finding-dismiss', 'report-apply-all', 'finding-revert'], providers: ['reviewWrite'] },
   ]],
   ['/.sage/knowledge/graph', [
     { method: 'GET', operations: ['read'], providers: ['knowledgeGraphRead'] },

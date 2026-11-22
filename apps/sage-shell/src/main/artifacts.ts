@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto"
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs"
+import { existsSync, lstatSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs"
 import { dirname } from "node:path"
 /** Ticket 015 (US-031~038/040/042): artifact cards from the session's own observation feed.
  *
@@ -15,10 +15,20 @@ import { dirname } from "node:path"
  *   deliverable was accepted, and no generator is ever re-run by any read path.
  */
 import type { ArtifactCard, ArtifactKind, ArtifactObserveOutcome, ArtifactStatus } from '../appservice/contracts.js'
+import { inspectArtifactPreflight, type ArtifactPreflightSummary } from './artifact-preflight.js'
 import { callBridgeAnswer } from './workspace-files.js'
 import type { BridgeCaller } from './workspace-adoption.js'
 
 const MAX_OBSERVED = 32
+const MAX_VERSION_HISTORY = 16
+const MAX_SNAPSHOT_BYTES = 262_144
+
+export interface ArtifactHistorySnapshot {
+  readonly version: string
+  readonly savedAt: string
+  readonly size: number | null
+  readonly snapshotText?: string
+}
 
 export interface ArtifactRecord {
   readonly artifactId: string
@@ -33,13 +43,20 @@ export interface ArtifactRecord {
   bytes: number | null
   state: 'ready' | 'absent' | 'unconfirmed'
   observedAt: string
+  preflight?: ArtifactPreflightSummary
+  history?: readonly ArtifactHistorySnapshot[]
 }
 
 export interface ArtifactsStore {
   /** One bounded read of the changes feed + a confirming stat per clue; updates cards only. */
   readonly observe: (input: { readonly matterRef: string, readonly workspaceRoot: string }) => Promise<ArtifactObserveOutcome>
   readonly cardsFor: (matterRef: string) => readonly ArtifactCard[]
+  readonly listAllCards?: () => readonly (ArtifactCard & { readonly matterRef: string })[]
   readonly recordFor: (artifactId: string) => ArtifactRecord | undefined
+  /** F07 (Figma 帧 56): non-destructive rollback — writes `targetVersion` content and mints a new version (`v<N+1>`). */
+  readonly restoreVersion?: (artifactId: string, targetVersion: string) =>
+    | { readonly state: 'restored'; readonly artifactId: string; readonly version: string; readonly fromVersion: string }
+    | { readonly state: 'unavailable'; readonly reason: string }
 }
 
 export interface ArtifactsStoreDeps {
@@ -177,6 +194,32 @@ export function createArtifacts(deps: ArtifactsStoreDeps): ArtifactsStore {
         let record = records.find((entry) => entry.matterRef === input.matterRef && entry.path === clue.path)
         const upsert = (state: ArtifactRecord['state'], version: string, bytes: number | null): void => {
           const kind = kindOf(name)
+          const now = deps.now()
+          let preflight: ArtifactPreflightSummary | undefined
+          let snapshotText: string | undefined
+          if (state === 'ready' && existsSync(clue.path) && (bytes === null || bytes <= MAX_SNAPSHOT_BYTES)) {
+            try {
+              const st = lstatSync(clue.path)
+              if (st.isFile() && !st.isSymbolicLink()) {
+                const rawBytes = readFileSync(clue.path)
+                preflight = inspectArtifactPreflight({ name, kind, bytes: rawBytes.byteLength, rawBytes })
+                const decoded = rawBytes.toString('utf8')
+                if (!decoded.includes('\uFFFD') && Buffer.from(decoded, 'utf8').equals(rawBytes)) {
+                  snapshotText = decoded
+                }
+              }
+            } catch { /* stat-only fallback */ }
+          } else if (state === 'ready') {
+            preflight = inspectArtifactPreflight({ name, kind, bytes })
+          }
+          const appendHistory = (prev: readonly ArtifactHistorySnapshot[] | undefined): readonly ArtifactHistorySnapshot[] | undefined => {
+            if (state !== 'ready' || version === '') return prev
+            const list = prev === undefined ? [] : [...prev]
+            if (!list.some((h) => h.version === version)) {
+              list.push({ version, savedAt: now, size: bytes, ...(snapshotText === undefined ? {} : { snapshotText }) })
+            }
+            return list.length > MAX_VERSION_HISTORY ? list.slice(list.length - MAX_VERSION_HISTORY) : list
+          }
           if (record === undefined) {
             record = {
               artifactId: `art-${deps.nextId()}`,
@@ -188,7 +231,9 @@ export function createArtifacts(deps: ArtifactsStoreDeps): ArtifactsStore {
               version,
               bytes,
               state,
-              observedAt: deps.now(),
+              observedAt: now,
+              ...(preflight === undefined ? {} : { preflight }),
+              ...(state === 'ready' ? { history: appendHistory(undefined) ?? [] } : {}),
             }
             records.push(record)
             if (records.length > MAX_OBSERVED * 2) records.splice(0, records.length - MAX_OBSERVED * 2)
@@ -199,7 +244,10 @@ export function createArtifacts(deps: ArtifactsStoreDeps): ArtifactsStore {
           record.version = version
           record.bytes = bytes
           record.state = state
-          record.observedAt = deps.now()
+          record.observedAt = now
+          if (preflight !== undefined) record.preflight = preflight
+          const nextHist = appendHistory(record.history)
+          if (nextHist !== undefined) record.history = nextHist
         }
         if (clue.absent) {
           // The clue says gone; stat would only repeat it. Keep the last known version visible on
@@ -261,11 +309,67 @@ export function createArtifacts(deps: ArtifactsStoreDeps): ArtifactsStore {
           state: record.state,
           source: 'changes-observed',
           observedAt: record.observedAt,
+          ...(record.preflight === undefined ? {} : { preflight: { status: record.preflight.status, summary: record.preflight.summary } }),
         }))
+    },
+
+    listAllCards() {
+      return records.map((record) => ({
+        artifactId: record.artifactId,
+        matterRef: record.matterRef,
+        name: record.name,
+        kind: record.kind,
+        bytes: record.bytes,
+        version: record.version,
+        state: record.state,
+        source: 'changes-observed' as const,
+        observedAt: record.observedAt,
+        ...(record.preflight === undefined ? {} : { preflight: { status: record.preflight.status, summary: record.preflight.summary } }),
+      }))
     },
 
     recordFor(artifactId) {
       return records.find((record) => record.artifactId === artifactId)
+    },
+
+    restoreVersion(artifactId, targetVersion) {
+      const record = records.find((r) => r.artifactId === artifactId)
+      if (record === undefined) return { state: 'unavailable', reason: 'artifact-unknown' }
+      const history = record.history ?? []
+      const target = history.find((h) => h.version === targetVersion)
+      if (target === undefined || target.snapshotText === undefined) {
+        return { state: 'unavailable', reason: 'artifact-version-snapshot-unavailable' }
+      }
+      const tmp = `${record.path}.${randomUUID()}.tmp`
+      try {
+        if (existsSync(record.path)) {
+          const st = lstatSync(record.path)
+          if (st.isSymbolicLink()) return { state: 'unavailable', reason: 'artifact-symlink-refused' }
+        }
+        mkdirSync(dirname(record.path), { recursive: true, mode: 0o700 })
+        const buf = Buffer.from(target.snapshotText, 'utf8')
+        writeFileSync(tmp, buf, { mode: 0o600, flag: 'wx' })
+        renameSync(tmp, record.path)
+        const taken = new Set(history.map((h) => h.version))
+        let seq = history.length + 1
+        let minted = `v${String(seq)}`
+        while (taken.has(minted)) { seq += 1; minted = `v${String(seq)}` }
+        const now = deps.now()
+        const preflight = inspectArtifactPreflight({ name: record.name, kind: record.kind, bytes: buf.byteLength, rawBytes: buf })
+        const nextHistory = [...history, { version: minted, savedAt: now, size: buf.byteLength, snapshotText: target.snapshotText }]
+          .slice(-MAX_VERSION_HISTORY)
+        record.version = minted
+        record.bytes = buf.byteLength
+        record.state = 'ready'
+        record.observedAt = now
+        record.preflight = preflight
+        record.history = nextHistory
+        if (!persist()) return { state: 'unavailable', reason: 'persistence-unavailable' }
+        return { state: 'restored', artifactId: record.artifactId, version: minted, fromVersion: targetVersion }
+      } catch {
+        try { rmSync(tmp, { force: true }) } catch { /* best-effort */ }
+        return { state: 'unavailable', reason: 'artifact-restore-failed' }
+      }
     },
   }
 }

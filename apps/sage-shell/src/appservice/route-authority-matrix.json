@@ -2748,7 +2748,9 @@
         "settings-update",
         "proposal-create",
         "proposal-promote",
-        "proposal-discard"
+        "proposal-discard",
+        "candidate-accept",
+        "candidate-discard"
       ],
       "callerBinding": "CB1",
       "activeContext": "device-local personal memory (distilled items + auto-memory settings); no matter, session, workspace or external memory system",
@@ -2875,7 +2877,9 @@
         "finding-create",
         "finding-update",
         "finding-apply",
-        "finding-dismiss"
+        "finding-dismiss",
+        "report-apply-all",
+        "finding-revert"
       ],
       "callerBinding": "CB1",
       "activeContext": "device-local review ledger (reports + findings keyed by matter reference); no live session, attempt or external review system",

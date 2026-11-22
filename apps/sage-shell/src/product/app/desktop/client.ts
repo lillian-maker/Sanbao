@@ -165,6 +165,7 @@ export interface DesktopArtifactCard {
   readonly kind: string
   readonly bytes: number | null
   readonly state: 'ready' | 'absent' | 'unconfirmed'
+  readonly preflight?: { readonly status: 'passed' | 'warning' | 'failed'; readonly summary: string }
 }
 
 /** ADR-0300: the side-preview state; the panel itself is the main-owned WebContentsView. */
@@ -330,6 +331,8 @@ export interface DesktopReviewReport {
   readonly expertIds: readonly string[]
   readonly createdAt: string
   readonly updatedAt: string
+  readonly rewrittenText?: string | null
+  readonly rewrittenAt?: string | null
 }
 export interface DesktopReviewFinding {
   readonly findingId: string

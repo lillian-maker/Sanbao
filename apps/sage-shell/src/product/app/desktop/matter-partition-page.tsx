@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react'
-import type { DesktopMatterList, DesktopMatterListItem } from './client.js'
+import type { DesktopArtifacts, DesktopMatterList, DesktopMatterListItem } from './client.js'
+import { DeliverablesAssetLibrarySection } from './deliverables-asset-library.js'
 import type { Page } from './desktop-home-content.js'
 import { InboxChannelsSection } from './inbox-channels-section.js'
 import { InboxMessagesSection, type InboxMatterOption } from './inbox-messages-section.js'
@@ -69,6 +70,11 @@ export type MatterPartitionPageProps = {
   readonly onOpenMatter?: (matterRef: string) => void
   /** Re-reads the roster; the unavailable panel offers it as the one recovery action. */
   readonly onRetry?: () => void
+  /** F07 (Figma 帧 54–56): 5-category asset library slot shown on the `成果` page. */
+  readonly artifacts?: DesktopArtifacts | undefined
+  readonly activeMatterTitle?: string | null | undefined
+  readonly onOpenArtifact?: ((artifactId: string) => void) | undefined
+  readonly onArtifactRestored?: (() => void) | undefined
 }
 
 function Row({ item, onOpen }: { readonly item: DesktopMatterListItem, readonly onOpen?: () => void }): ReactNode {
@@ -112,7 +118,7 @@ function Row({ item, onOpen }: { readonly item: DesktopMatterListItem, readonly 
   </li>
 }
 
-export function MatterPartitionPage({ page, title, note, list, navigate, onOpenMatter, onRetry }: MatterPartitionPageProps): ReactNode {
+export function MatterPartitionPage({ page, title, note, list, navigate, onOpenMatter, onRetry, artifacts, activeMatterTitle, onOpenArtifact, onArtifactRestored }: MatterPartitionPageProps): ReactNode {
   const copy = PARTITION_COPY[page]
   const [view, setView] = useState<PartitionView>('列表')
   const [filter, setFilter] = useState<InboxFilter>('全部')
@@ -171,6 +177,7 @@ export function MatterPartitionPage({ page, title, note, list, navigate, onOpenM
     </header>
     {page === 'action' ? <InboxMessagesSection matters={inboxMatters} /> : null}
     {page === 'action' ? <InboxChannelsSection /> : null}
+    {page === 'acceptance' ? <DeliverablesAssetLibrarySection artifacts={artifacts} matterTitle={activeMatterTitle} onOpenArtifact={onOpenArtifact} onRestored={onArtifactRestored} /> : null}
     {list === undefined || list.state === 'unavailable'
       // A failed read is its own state, never an empty list: the sentence says so in the user's
       // words and the reason code rides data-reason.

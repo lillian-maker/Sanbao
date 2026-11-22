@@ -114,7 +114,7 @@ describe('the extension-management page and market shell (Loop-Q R11 line A)', (
     expect(menu).not.toBeNull()
     const items = menu.querySelectorAll('[role="menuitem"]')
     expect(items).toHaveLength(2)
-    expect(items[0]!.textContent).toContain('通过 Qoder 创建')
+    expect(items[0]!.textContent).toContain('通过对话创建')
     expect(items[0]!.textContent).toContain('在新任务中创建个性化 Plugin，并保存在本地使用。')
     expect(items[1]!.textContent).toContain('上传 Plugin')
     expect(items[1]!.textContent).toContain('导入 Plugin ZIP，仅安装到本机。')
@@ -130,7 +130,7 @@ describe('the extension-management page and market shell (Loop-Q R11 line A)', (
     expect(menu).not.toBeNull()
     const items = menu.querySelectorAll('[role="menuitem"]')
     expect(items).toHaveLength(2)
-    expect(items[0]!.textContent).toContain('通过 Qoder 创建')
+    expect(items[0]!.textContent).toContain('通过对话创建')
     expect(items[0]!.textContent).toContain('在新任务中创建个性化 Skill，并保存在本地使用。')
     expect(items[1]!.textContent).toContain('上传 Skill')
     expect(items[1]!.textContent).toContain('选择包含 SKILL.md 的技能文件夹，仅安装到本机。')
@@ -443,7 +443,7 @@ describe('the extensions store wiring (P04 wave: installed.plugins.empty)', () =
     await click(control(container, '添加插件'))
     const pluginMenu = container.querySelector('[role="menu"][aria-label="插件添加菜单"]')
     expect(pluginMenu).not.toBeNull()
-    expect(pluginMenu?.textContent).toContain('通过 Qoder 创建')
+    expect(pluginMenu?.textContent).toContain('通过对话创建')
     expect(pluginMenu?.textContent).toContain('上传 Plugin')
 
     // 2. QDR.P04.installed.skills.empty + QDR.P04.installed.skills.add.open over real controller
@@ -461,7 +461,7 @@ describe('the extensions store wiring (P04 wave: installed.plugins.empty)', () =
     await click(control(container, '添加技能'))
     const skillMenu = container.querySelector('[role="menu"][aria-label="技能添加菜单"]')
     expect(skillMenu).not.toBeNull()
-    expect(skillMenu?.textContent).toContain('通过 Qoder 创建')
+    expect(skillMenu?.textContent).toContain('通过对话创建')
     expect(skillMenu?.textContent).toContain('上传 Skill')
 
     // 3. QDR.P04.installed.connectors.empty over real controller
@@ -988,27 +988,28 @@ describe('market catalog payload discipline (W9-B-3 / ADR-0517 D5)', () => {
     return market
   }
 
-  it('payload-less skill entries render cards but no detail or install affordance', async () => {
+  it('curated skills carry governed detail pages while coming-soon skill entries render no detail or install affordance', async () => {
     const market = await mountMarket('技能')
-    const cards = [...market.querySelectorAll<HTMLElement>('.market-snapshot-card')]
-    const names = cards.map((card) => card.querySelector('strong')?.textContent)
-    expect(names).toContain('深入研究')
-    expect(names).toContain('技术图表生成')
-    // Only the payload-carrying entry exposes 查看详情; the rest stay unconnected.
     expect(control(market, '查看 深入研究 详情')).not.toBeNull()
-    expect(market.querySelector('button[aria-label="查看 技术图表生成 详情"]')).toBeNull()
-    expect(market.querySelector('button[aria-label="查看 智能小Q-数据分析 详情"]')).toBeNull()
-    expect(market.querySelector('button[aria-label="获取 技术图表生成"]')).toBeNull()
+    expect(control(market, '查看 技术图表生成 详情')).not.toBeNull()
+    // Switch to 最新 sort to verify the explicit payload-less coming-soon entry stays unconnected
+    const latestSortBtn = [...market.querySelectorAll<HTMLButtonElement>('[aria-label="市场排序"] button')]
+      .find((b) => b.textContent === '最新')!
+    await click(latestSortBtn)
+    expect(market.textContent).toContain('跨仓私有工作流（即将开放）')
+    expect(market.querySelector('button[aria-label="查看 跨仓私有工作流（即将开放） 详情"]')).toBeNull()
+    expect(market.querySelector('button[aria-label="获取 跨仓私有工作流（即将开放）"]')).toBeNull()
   })
 
-  it('Context7 stays unconnected while GitHub keeps its governed detail', async () => {
+  it('GitHub and Context7 carry governed details & inline Frame 46 token binding while coming-soon connectors stay unconnected', async () => {
     const market = await mountMarket('连接器')
     const names = [...market.querySelectorAll<HTMLElement>('.market-snapshot-card')]
       .map((card) => card.querySelector('strong')?.textContent)
-    expect(names).toEqual(expect.arrayContaining(['GitHub', 'Context7']))
+    expect(names).toEqual(expect.arrayContaining(['GitHub', 'Context7', '企业网盘同步（即将开放）']))
     expect(control(market, '查看 GitHub 详情')).not.toBeNull()
-    expect(market.querySelector('button[aria-label="查看 Context7 详情"]')).toBeNull()
-    expect(market.querySelector('button[aria-label="获取 Context7"]')).toBeNull()
+    expect(control(market, '查看 Context7 详情')).not.toBeNull()
+    expect(market.querySelector('button[aria-label="查看 企业网盘同步（即将开放） 详情"]')).toBeNull()
+    expect(market.querySelector('button[aria-label="获取 企业网盘同步（即将开放）"]')).toBeNull()
   })
 })
 

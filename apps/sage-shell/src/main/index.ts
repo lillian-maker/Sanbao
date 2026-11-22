@@ -86,7 +86,8 @@ import { createMatterLinkStore } from './matter-workspace-links.js'
 import type { MatterLinkAdmissionPorts } from './matter-link-admission.js'
 import { classifyDiagnostics, classifyPlugins, classifyVisibility } from './sage-readout.js'
 import { readWorkspaceList } from './workspace-list.js'
-import { resolveHostRuntime, resolveSageElectronPaths } from './runtime.js'
+import { resolveSageElectronPaths } from './runtime.js'
+import { activateSafeModeFallback, bindMainWindowResilience, canOfferSafeMode, prepareResilientHostRuntime, recordBootAttempt } from './main-boot-resilience.js'
 import { routeSchemeRequest } from './route.js'
 import { FramePolicy } from './frame-policy.js'
 import { verifySageServiceCaller } from './appservice-binding.js'
@@ -171,12 +172,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
   if (activeProfile === null) {
     throw new Error('sage shell: no active Sage profile — run pnpm run materialize before launching')
   }
-  const runtime = resolveHostRuntime({
-    execPath: process.execPath,
-    paths,
-    activeProfile,
-    env: process.env,
-  })
+  const runtime = await prepareResilientHostRuntime({ execPath: process.execPath, paths, activeProfile, env: process.env })
   const host = new ShellHostProcess(runtime)
   const modelRoutesPort = createModelConfig(
     (endpoint, payload) => host.bridgeCall(endpoint, payload),
@@ -483,6 +479,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
   deliverTurnAdjudicated = (event) => {
     const goal = clipNoticeText(event.goal)
     if (event.endKind === 'completed') {
+      memoryWiring.memoryDistillOnTurnComplete({ matterRef: event.matterRef, goal: event.goal })
       notificationDelivery.deliver({ category: 'taskDone', kind: 'task', title: '回复已完成', body: goal === '' ? '会话回合已完成' : goal })
       return
     }
@@ -571,7 +568,8 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     send: async (input) => {
       const workspaceRoot = trustedDefaultWorkspaceRoot(input.matterRef)
       if (workspaceRoot === undefined) return { state: 'refused' as const, code: 'session-workspace-unavailable' }
-      const enriched = buildCommercePromptEnrichment(paths, input.text, { deferPersist: true, matterRef: input.matterRef })
+      const wsLink = matterLinks.defaultOf(input.matterRef)
+      const enriched = buildCommercePromptEnrichment(paths, input.text, { deferPersist: true, matterRef: input.matterRef, workspaceRef: wsLink.state === 'read' ? wsLink.workspaceRef ?? null : null })
       const outcome = await sessionChannel.send({ ...input, workspaceRoot, text: enriched.enrichedText })
       if (outcome.state === 'accepted' || outcome.state === 'deferred') { enriched.commit(input.matterRef); commerceToolResultsByMatter.set(input.matterRef, enriched.declarations) }
       return outcome
@@ -602,7 +600,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     runtimeInventoryReadiness,
     pendingInputs,
     sessionChannel,
-    trustedDefaultWorkspaceRoot,
+    trustedDefaultWorkspaceRoot, workspaceRefOf: (mRef) => { const c = matterLinks.defaultOf(mRef); return c.state === 'read' ? c.workspaceRef ?? null : null },
     drafts,
     signedIn,
     scopedMatterRef,
@@ -1394,7 +1392,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
         ...preferenceWiring,
         ...playbookWiring,
         ...settingsWiring,
-        ...knowledgeWiring,
+        ...knowledgeWiring, knowledgeCreate: (req) => req.kind === 'artifact-restore-version' ? (() => { const r = artifacts.restoreVersion?.(req.artifactId, req.targetVersion); return r?.state === 'restored' ? { state: 'saved' as const, baseId: r.version, savedAt: new Date().toISOString() } : { state: 'unavailable' as const, reason: 'knowledge-store-unavailable' as const } })() : knowledgeWiring.knowledgeCreate(req),
         ...knowledgeReadWiring,
         sessionSubRuns: async () => { const matterRef = selectedMatterRef(); if (matterRef === undefined) return Response.json({ state: 'unavailable', code: 'session-sub-runs-no-matter' }); const sessionId = (await sessionChannel.read({ matterRef })).sessionId; return Response.json(sessionId === null ? { state: 'unavailable', code: 'session-sub-runs-no-session' } : await readSubRuns((endpoint, payload) => host.bridgeCall(endpoint, payload), sessionId)) },
         acceptance: acceptanceWiring.acceptance, acceptanceDecide: acceptanceWiring.acceptanceDecide,
@@ -1500,6 +1498,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
   sageWindow = window
   sagePrimaryWindow = window
   await loadTrustedUrl(window, framePolicy, `${SCHEME}://app/index.html`)
+  bindMainWindowResilience({ window, framePolicy, url: `${SCHEME}://app/index.html`, paths })
   if (trialScope.mode === 'active') {
     const injectBanner = (): void => {
       void window.webContents.executeJavaScript(TRIAL_BANNER_SCRIPT).then(
@@ -1594,6 +1593,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
   })
 }
 
+let sageBootPaths: SagePaths | null = null
 async function bootstrap(): Promise<void> {
   const buildMetadataPath = join(process.resourcesPath, 'sage-build.json')
   const trialScope = resolveTrialScope({
@@ -1621,6 +1621,7 @@ async function bootstrap(): Promise<void> {
     return
   }
   ensureSageDirectoriesSync(paths)
+  sageBootPaths = paths; recordBootAttempt(paths)
   configureElectronPaths(paths)
   assertDesktopBundleAvailable()
   if (app.isPackaged && !app.requestSingleInstanceLock()) {
@@ -1661,6 +1662,8 @@ void bootstrap().catch(async (error: unknown) => {
     whenReady: () => app.whenReady(),
     showMessageBox: (options) => dialog.showMessageBox(options),
     revealDataRoot: revealSageDataRoot,
+    canOfferSafeMode: () => sageBootPaths !== null && canOfferSafeMode(sageBootPaths),
+    enterSafeMode: async () => { if (sageBootPaths !== null) await activateSafeModeFallback(sageBootPaths); app.relaunch(); app.exit(0) },
     exit: (code) => { app.exit(code) },
   })
 })

@@ -19,6 +19,7 @@ export interface DesktopKnowledgeBase {
   readonly documentCount: number
   readonly updatedAt: string
   readonly path: string
+  readonly citationEnabled?: boolean
 }
 
 export interface DesktopRepoWikiProject {
@@ -294,6 +295,7 @@ export const parseKnowledgeBase = (input: unknown): DesktopKnowledgeBase | null 
   if (typeof documentCount !== 'number' || !Number.isSafeInteger(documentCount) || documentCount < 0) return null
   if (typeof updatedAt !== 'string' || Number.isNaN(Date.parse(updatedAt))) return null
   if (typeof path !== 'string' || path === '') return null
+  if (input.citationEnabled !== undefined && typeof input.citationEnabled !== 'boolean') return null
   return {
     baseId,
     name,
@@ -302,6 +304,7 @@ export const parseKnowledgeBase = (input: unknown): DesktopKnowledgeBase | null 
     documentCount,
     updatedAt,
     path,
+    ...(typeof input.citationEnabled === 'boolean' ? { citationEnabled: input.citationEnabled } : {}),
   }
 }
 
@@ -431,7 +434,19 @@ export function parseArtifacts(input: unknown): DesktopArtifacts | null {
       || typeof card.kind !== 'string' || card.kind === ''
       || (card.bytes !== null && (typeof card.bytes !== 'number' || !Number.isSafeInteger(card.bytes) || card.bytes < 0))
       || (card.state !== 'ready' && card.state !== 'absent' && card.state !== 'unconfirmed')) return null
-    cards.push({ artifactId: card.artifactId, name: card.name, kind: card.kind, bytes: card.bytes, state: card.state })
+    const pf = isRecord(card.preflight)
+      && (card.preflight.status === 'passed' || card.preflight.status === 'warning' || card.preflight.status === 'failed')
+      && typeof card.preflight.summary === 'string'
+      ? { status: card.preflight.status as 'passed' | 'warning' | 'failed', summary: card.preflight.summary }
+      : undefined
+    cards.push({
+      artifactId: card.artifactId,
+      name: card.name,
+      kind: card.kind,
+      bytes: card.bytes,
+      state: card.state,
+      ...(pf === undefined ? {} : { preflight: pf }),
+    })
   }
   const preview = input.preview
   if (!isRecord(preview) || typeof preview.state !== 'string') return null
@@ -712,11 +727,15 @@ function parseReviewReport(input: unknown): DesktopReviewReport | null {
     || typeof input.verdict !== 'string'
     || !Array.isArray(input.expertIds) || !input.expertIds.every((id) => typeof id === 'string')
     || typeof input.createdAt !== 'string' || typeof input.updatedAt !== 'string') return null
+  if (input.rewrittenText !== undefined && input.rewrittenText !== null && typeof input.rewrittenText !== 'string') return null
+  if (input.rewrittenAt !== undefined && input.rewrittenAt !== null && typeof input.rewrittenAt !== 'string') return null
   return {
     reportId: input.reportId, matterId: input.matterId,
     artifactId: input.artifactId as string | null, verdict: input.verdict,
     expertIds: input.expertIds as readonly string[],
     createdAt: input.createdAt, updatedAt: input.updatedAt,
+    ...(input.rewrittenText === undefined ? {} : { rewrittenText: input.rewrittenText as string | null }),
+    ...(input.rewrittenAt === undefined ? {} : { rewrittenAt: input.rewrittenAt as string | null }),
   }
 }
 

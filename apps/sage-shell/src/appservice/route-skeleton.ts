@@ -1671,6 +1671,33 @@ function parseKnowledgeWrite(body: string): KnowledgeBaseCreateRequest | undefin
       ...(parsedFiles.length > 0 ? { files: parsedFiles } : {}),
     }
   }
+  if (record.kind === 'uninstall-extension') {
+    if (keys !== 'category,id,kind') return undefined
+    const { category, id } = record
+    if (category !== 'skills' && category !== 'connectors' && category !== 'agents') return undefined
+    if (typeof id !== 'string' || id.trim() === '' || id.trim().length > 128) return undefined
+    return { kind: 'uninstall-extension', category, id: id.trim() }
+  }
+  if (record.kind === 'citation-toggle') {
+    if (keys !== 'baseId,citationEnabled,kind' && keys !== 'baseId,citationEnabled,entryId,kind') return undefined
+    const { baseId, entryId, citationEnabled } = record
+    if (typeof baseId !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/u.test(baseId.trim())) return undefined
+    if (typeof citationEnabled !== 'boolean') return undefined
+    if (entryId !== undefined && (typeof entryId !== 'string' || entryId.trim() === '' || entryId.trim().length > 128)) return undefined
+    return {
+      kind: 'citation-toggle',
+      baseId: baseId.trim(),
+      citationEnabled,
+      ...(typeof entryId === 'string' ? { entryId: entryId.trim() } : {}),
+    }
+  }
+  if (record.kind === 'artifact-restore-version') {
+    if (keys !== 'artifactId,kind,targetVersion') return undefined
+    const { artifactId, targetVersion } = record
+    if (typeof artifactId !== 'string' || artifactId.trim() === '' || artifactId.trim().length > 128) return undefined
+    if (typeof targetVersion !== 'string' || targetVersion.trim() === '' || targetVersion.trim().length > 64) return undefined
+    return { kind: 'artifact-restore-version', artifactId: artifactId.trim(), targetVersion: targetVersion.trim() }
+  }
   if (keys !== 'name,scope,workspaceRefs' && !(record.kind === 'base-create' && keys === 'kind,name,scope,workspaceRefs')) return undefined
   const { name, scope, workspaceRefs } = record
   if (typeof name !== 'string') return undefined
@@ -3112,6 +3139,11 @@ function parseMemoryWriteRequest(body: string): MemoryWriteRequest | undefined {
     if (typeof record.proposalId !== 'string' || !/^PROP-[A-Za-z0-9]{8}$/u.test(record.proposalId)) return undefined
     return { kind: 'proposal-discard', proposalId: record.proposalId }
   }
+  if (record.action === 'candidate-accept' || record.action === 'candidate-discard') {
+    if (keys.length !== 2 || !keys.every((key) => ['action', 'candidateId'].includes(key))) return undefined
+    if (typeof record.candidateId !== 'string' || !/^MCAND-[A-Za-z0-9]{8}$/u.test(record.candidateId)) return undefined
+    return { kind: record.action, candidateId: record.candidateId }
+  }
   if (record.action === 'settings-update') {
     if (!keys.every((key) => ['action', 'autoMemory', 'distillModel', 'recallEnabled'].includes(key))) return undefined
     if (keys.length < 2) return undefined
@@ -3259,9 +3291,18 @@ function parseReviewWriteRequest(body: string): ReviewWriteRequest | undefined {
       ...(record.basis === undefined ? {} : { basis: record.basis as string | null }),
     }
   }
-  if (record.action === 'finding-apply' || record.action === 'finding-dismiss') {
+  if (record.action === 'finding-apply' || record.action === 'finding-dismiss' || record.action === 'finding-revert') {
     if (keys.length !== 2 || !isFindingId(record.findingId)) return undefined
-    return { kind: record.action === 'finding-apply' ? 'finding-apply' : 'finding-dismiss', findingId: record.findingId }
+    return { kind: record.action, findingId: record.findingId }
+  }
+  if (record.action === 'report-apply-all') {
+    if (!keys.every((k) => ['action', 'reportId', 'sourceText'].includes(k)) || !isReportId(record.reportId)) return undefined
+    if (record.sourceText !== undefined && record.sourceText !== null && (typeof record.sourceText !== 'string' || record.sourceText.length > 32_768)) return undefined
+    return {
+      kind: 'report-apply-all',
+      reportId: record.reportId,
+      ...(record.sourceText === undefined ? {} : { sourceText: record.sourceText as string | null }),
+    }
   }
   return undefined
 }

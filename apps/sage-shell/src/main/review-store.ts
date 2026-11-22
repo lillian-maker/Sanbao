@@ -43,6 +43,8 @@ export interface ReviewReportRecord {
   readonly expertIds: readonly string[]
   readonly createdAt: string
   readonly updatedAt: string
+  readonly rewrittenText?: string | null
+  readonly rewrittenAt?: string | null
 }
 
 export interface ReviewFindingRecord {
@@ -108,9 +110,13 @@ function parseReport(value: unknown): ReviewReportRecord | null {
   if (!Array.isArray(expertIds) || expertIds.length > 32
     || !expertIds.every((id) => typeof id === 'string' && SAFE_REF.test(id))) return null
   if (!isIso(createdAt) || !isIso(updatedAt)) return null
+  if (value.rewrittenText !== undefined && value.rewrittenText !== null && typeof value.rewrittenText !== 'string') return null
+  if (value.rewrittenAt !== undefined && value.rewrittenAt !== null && !isIso(value.rewrittenAt)) return null
   return {
     reportId, matterId, artifactId: artifactId as string | null, verdict,
     expertIds: expertIds as string[], createdAt, updatedAt,
+    ...(value.rewrittenText === undefined ? {} : { rewrittenText: value.rewrittenText as string | null }),
+    ...(value.rewrittenAt === undefined ? {} : { rewrittenAt: value.rewrittenAt as string | null }),
   }
 }
 
@@ -186,6 +192,23 @@ function mintId(prefix: 'RPT' | 'FND', taken: ReadonlySet<string>): string {
 }
 
 const reject = (code: string, message: string): ReviewWriteOutcome => ({ state: 'rejected', code, message })
+
+/** F03 (Figma 帧 23 改写版本生成与核对): synthesize the revised edition from all `applied` findings. */
+function synthesizeRewrittenText(
+  findings: readonly ReviewFindingRecord[],
+  sourceText?: string | null,
+): string | null {
+  const applied = findings.filter((f) => f.status === 'applied')
+  if (applied.length === 0) return null
+  if (typeof sourceText === 'string' && sourceText.trim() !== '') {
+    let working = sourceText
+    for (const f of applied) {
+      if (working.includes(f.quote)) working = working.replace(f.quote, f.suggestion)
+    }
+    return working
+  }
+  return applied.map((f, idx) => `${String(idx + 1)}. 【${f.category}】${f.suggestion}`).join('\n')
+}
 
 export function mutateReviewStore(root: string, request: ReviewWriteRequest): ReviewWriteOutcome {
   const current = readReviewStore(root)
@@ -312,6 +335,49 @@ export function mutateReviewStore(root: string, request: ReviewWriteRequest): Re
     const failed = persist(current.reports, next)
     if (failed !== null) return failed
     return { state: 'saved', entity: 'finding', id: record.findingId, savedAt: now }
+  }
+
+  if (request.kind === 'report-apply-all') {
+    const report = reportById.get(request.reportId)
+    if (report === undefined) return reject('report-not-found', '审核报告不存在')
+    const nextFindings = current.findings.map((f) =>
+      f.reportId === report.reportId && f.status === 'pending'
+        ? { ...f, status: 'applied' as const, appliedAt: now, updatedAt: now }
+        : f,
+    )
+    const reportFindings = nextFindings.filter((f) => f.reportId === report.reportId)
+    const rewrittenText = synthesizeRewrittenText(reportFindings, request.sourceText)
+    const nextReports = current.reports.map((r) =>
+      r.reportId === report.reportId
+        ? { ...r, rewrittenText, rewrittenAt: rewrittenText === null ? null : now, updatedAt: now }
+        : r,
+    )
+    const failed = persist(nextReports, nextFindings)
+    if (failed !== null) return failed
+    return { state: 'saved', entity: 'report', id: report.reportId, savedAt: now }
+  }
+
+  if (request.kind === 'finding-revert') {
+    const target = findingById.get(request.findingId)
+    if (target === undefined) return reject('finding-not-found', 'finding 不存在')
+    if (target.status !== 'applied') {
+      return reject('finding-not-applied', '仅已应用的改写支持撤销')
+    }
+    const nextFindings = current.findings.map((f) =>
+      f.findingId === target.findingId
+        ? { ...f, status: 'pending' as const, appliedAt: null, updatedAt: now }
+        : f,
+    )
+    const reportFindings = nextFindings.filter((f) => f.reportId === target.reportId)
+    const rewrittenText = synthesizeRewrittenText(reportFindings)
+    const nextReports = current.reports.map((r) =>
+      r.reportId === target.reportId
+        ? { ...r, rewrittenText, rewrittenAt: rewrittenText === null ? null : now, updatedAt: now }
+        : r,
+    )
+    const failed = persist(nextReports, nextFindings)
+    if (failed !== null) return failed
+    return { state: 'saved', entity: 'finding', id: target.findingId, savedAt: now }
   }
 
   const finding = findingById.get(request.findingId)

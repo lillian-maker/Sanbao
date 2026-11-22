@@ -5,10 +5,9 @@ import type { DesktopReviewFinding, DesktopReviewReport, DesktopReviews } from '
 import { postReview } from './review-directory.js'
 import { explainRefusal } from './reason-copy.js'
 
-/** S023 (Figma 内容审核结果卡): the multi-expert review card inside the session view.
- *  Reports + findings ride the `/.sage/state` poll (`reviews` slot); writes go through
- *  `POST /.sage/reviews` and then ask the page to re-read — the write receipt is never
- *  painted as the list. An unavailable slot renders its code, never fabricated rows. */
+/** S023 + Wave 3 F03 (Figma 帧 23 · 2294:757..2297:14 内容审核一键改写闭环):
+ *  Supports single-finding apply/dismiss/revert AND report-level four-phase rewrite flow:
+ *  `应用全部改写` → `正在生成改写版本…` → `改写版本已生成` → `改写版本核对`（对照修订 + 单条撤销）. */
 
 const SEVERITY_CLASS: Readonly<Record<DesktopReviewFinding['severity'], string>> = {
   high: 'review-severity-high',
@@ -45,6 +44,7 @@ function FindingRow({ finding, busy, onWrite }: {
   readonly onWrite: (body: Record<string, unknown>) => void
 }): ReactNode {
   const pending = finding.status === 'pending'
+  const applied = finding.status === 'applied'
   const [copyState, setCopyState] = useState<'idle' | 'copied' | 'failed'>('idle')
   const copy = () => {
     const text = `${finding.quote}\n\n改写建议：${finding.suggestion}`
@@ -70,6 +70,13 @@ function FindingRow({ finding, busy, onWrite }: {
           aria-label={`应用改写 ${finding.findingId}`}
           onClick={() => onWrite({ action: 'finding-apply', findingId: finding.findingId })}>
           应用改写
+        </button>
+        : null}
+      {applied
+        ? <button type="button" className="text-button" disabled={busy}
+          aria-label={`撤销改写 ${finding.findingId}`}
+          onClick={() => onWrite({ action: 'finding-revert', findingId: finding.findingId })}>
+          撤销改写
         </button>
         : null}
       <button type="button" className="text-button" disabled={busy}
@@ -112,6 +119,9 @@ function reportMarkdown(report: DesktopReviewReport, findings: readonly DesktopR
       '',
     )
   }
+  if (report.rewrittenText != null && report.rewrittenText !== '') {
+    lines.push('## 改写后版本', '', report.rewrittenText, '')
+  }
   return `${lines.join('\n')}\n`
 }
 
@@ -125,16 +135,27 @@ function downloadReport(report: DesktopReviewReport, findings: readonly DesktopR
   URL.revokeObjectURL(url)
 }
 
-function ReportCard({ report, findings, busy, onWrite }: {
+function ReportCard({ report, findings, busy, generatingReportId, onWrite, onApplyAll }: {
   readonly report: DesktopReviewReport
   readonly findings: readonly DesktopReviewFinding[]
   readonly busy: boolean
+  readonly generatingReportId: string | null
   readonly onWrite: (body: Record<string, unknown>) => void
+  readonly onApplyAll: (reportId: string) => void
 }): ReactNode {
+  const [inspectOpen, setInspectOpen] = useState(false)
   const pendingCount = findings.filter((finding) => finding.status === 'pending').length
+  const appliedFindings = findings.filter((finding) => finding.status === 'applied')
+  const isGenerating = generatingReportId === report.reportId
+  const hasRewrittenVersion = !isGenerating && ((report.rewrittenText != null && report.rewrittenText !== '') || appliedFindings.length > 0)
+  const synthesizedPreview = report.rewrittenText != null && report.rewrittenText !== ''
+    ? report.rewrittenText
+    : appliedFindings.map((f, i) => `${String(i + 1)}. 【${f.category}】${f.suggestion}`).join('\n')
   const categoryCounts = new Map<string, number>()
   for (const finding of findings) categoryCounts.set(finding.category, (categoryCounts.get(finding.category) ?? 0) + 1)
-  return <article className="review-report" data-report-id={report.reportId}>
+
+  return <article className="review-report" data-report-id={report.reportId}
+    data-rewrite-phase={isGenerating ? 'generating' : hasRewrittenVersion ? 'ready' : 'idle'}>
     <header className="review-report-head">
       <div>
         <h3>内容审核报告</h3>
@@ -144,7 +165,14 @@ function ReportCard({ report, findings, busy, onWrite }: {
         </p>
       </div>
       <div className="review-report-side">
-        <span className="review-report-state">{pendingCount === 0 ? '全部处理' : `${pendingCount} 条待处理`}</span>
+        <span className="review-report-state">{pendingCount === 0 ? '全部处理' : `${String(pendingCount)} 条待处理`}</span>
+        {pendingCount > 0
+          ? <button type="button" className="primary-button" disabled={busy}
+              aria-label={`应用全部改写 ${report.reportId}`}
+              onClick={() => onApplyAll(report.reportId)}>
+              {isGenerating ? '正在生成改写版本…' : '应用全部改写'}
+            </button>
+          : null}
         <button type="button" className="text-button"
           aria-label={`导出报告 ${report.reportId}`}
           onClick={() => downloadReport(report, findings)}>
@@ -152,6 +180,43 @@ function ReportCard({ report, findings, busy, onWrite }: {
         </button>
       </div>
     </header>
+    {isGenerating
+      ? <p className="page-note" role="status">正在生成改写版本…</p>
+      : hasRewrittenVersion
+        ? <div className="settings-observed-row review-rewrite-banner" role="status">
+            <span className="settings-row-text">
+              <strong>改写版本已生成</strong>
+              <small>{`已合并 ${String(appliedFindings.length)} 处修订建议，可展开核对前后差异或逐条撤销。`}</small>
+            </span>
+            <button type="button" className="text-button"
+              aria-label={`改写版本核对 ${report.reportId}`}
+              aria-expanded={inspectOpen}
+              onClick={() => setInspectOpen((v) => !v)}>
+              {inspectOpen ? '收起核对' : '改写版本核对'}
+            </button>
+          </div>
+        : null}
+    {inspectOpen && hasRewrittenVersion
+      ? <section className="usage-card review-rewrite-inspect" aria-label={`改写版本核对面板 ${report.reportId}`}>
+          <h4>对照修订明细</h4>
+          <ul className="review-rewrite-diff-list">
+            {appliedFindings.map((f) => <li key={f.findingId} className="review-rewrite-diff-item">
+              <div className="settings-observed-row">
+                <small>{`${SEVERITY_LABELS[f.severity]} · ${f.category}`}</small>
+                <button type="button" className="text-button" disabled={busy}
+                  aria-label={`核对撤销改写 ${f.findingId}`}
+                  onClick={() => onWrite({ action: 'finding-revert', findingId: f.findingId })}>
+                  撤销此条
+                </button>
+              </div>
+              <p><del>{f.quote}</del></p>
+              <p><ins>{f.suggestion}</ins></p>
+            </li>)}
+          </ul>
+          <h4>合成改写后正文</h4>
+          <pre className="knowledge-entry-full">{synthesizedPreview}</pre>
+        </section>
+      : null}
     <div className="review-experts" aria-label="参与专家">
       {report.expertIds.map((expertId) => <span className="review-expert" key={expertId}>{expertLabel(expertId)}</span>)}
     </div>
@@ -161,7 +226,7 @@ function ReportCard({ report, findings, busy, onWrite }: {
           <span key={category} className="review-category-count">{category} {count}</span>)}
       </div>}
     {findings.length === 0
-      ? <p className="review-empty">本报告暂无 finding。</p>
+      ? <p className="review-empty">本报告暂无审核项。</p>
       : <ul className="review-findings">
         {findings.map((finding) => <FindingRow key={finding.findingId} finding={finding} busy={busy} onWrite={onWrite} />)}
       </ul>}
@@ -169,45 +234,59 @@ function ReportCard({ report, findings, busy, onWrite }: {
 }
 
 export function ReviewReportsSection({ matterRef, reviews, onChanged }: {
-  readonly matterRef?: string
-  readonly reviews?: DesktopReviews
-  readonly onChanged?: () => void
+  readonly matterRef?: string | undefined
+  readonly reviews?: DesktopReviews | undefined
+  readonly onChanged?: (() => void) | undefined
 }): ReactNode {
   const [busy, setBusy] = useState(false)
+  const [generatingReportId, setGeneratingReportId] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
 
-  const write = async (body: Record<string, unknown>) => {
+  const write = async (body: Record<string, unknown>, applyAllReportId?: string) => {
     setBusy(true)
+    if (applyAllReportId !== undefined) setGeneratingReportId(applyAllReportId)
     setNotice(null)
     try {
-      const result = await postReview(body)
-      if (result.state === 'saved') {
-        onChanged?.()
-      } else {
-        setNotice(result.message ?? explainRefusal('写入未保存', result.code ?? result.state))
-      }
-    } finally {
+      const outcome = await postReview(body)
+      setGeneratingReportId(null)
       setBusy(false)
+      if (outcome.state !== 'saved') {
+        setNotice(explainRefusal('审核操作未生效', outcome.code ?? 'review-store-unavailable'))
+        return
+      }
+      onChanged?.()
+    } catch {
+      setGeneratingReportId(null)
+      setBusy(false)
+      setNotice('审核结果写入失败，请稍后重试。')
     }
   }
 
-  // Reports belong to a matter; a session without one must not show another matter's card.
-  if (matterRef === undefined || reviews === undefined) return null
+  if (reviews === undefined || matterRef === undefined) return null
   if (reviews.state === 'unavailable') {
     return <section className="review-section" aria-label="内容审核">
-      <p className="review-note" data-reason={reviews.code ?? 'unavailable'}>审核记录暂时读不出来。</p>
+      <p className="review-note" role="status" data-reason={reviews.code ?? 'review-store-unavailable'}>
+        内容审核结果暂时读不出来；这不代表没有审核记录。
+      </p>
     </section>
   }
 
-  const reports = reviews.reports.filter((report) => report.matterId === matterRef)
-  if (reports.length === 0) return null
+  const scoped = reviews.reports.filter((report) => report.matterId === matterRef)
+  if (scoped.length === 0) return null
 
   return <section className="review-section" aria-label="内容审核">
-    <h2 className="review-section-title">内容审核</h2>
-    {reports.map((report) => {
-      const findings = reviews.findings.filter((finding) => finding.reportId === report.reportId)
-      return <ReportCard key={report.reportId} report={report} findings={findings} busy={busy} onWrite={(body) => { void write(body) }} />
+    {scoped.map((report) => {
+      const reportFindings = reviews.findings.filter((finding) => finding.reportId === report.reportId)
+      return <ReportCard
+        key={report.reportId}
+        report={report}
+        findings={reportFindings}
+        busy={busy}
+        generatingReportId={generatingReportId}
+        onWrite={(body) => { void write(body) }}
+        onApplyAll={(reportId) => { void write({ action: 'report-apply-all', reportId }, reportId) }}
+      />
     })}
-    {notice !== null ? <p className="review-note" role="alert">{notice}</p> : null}
+    {notice === null ? null : <p className="review-notice" role="alert">{notice}</p>}
   </section>
 }

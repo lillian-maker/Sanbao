@@ -2,9 +2,11 @@
  *  The parent mounts this only after the user opens the disclosure, so no request
  *  fires for cards nobody inspects. `unavailable` names its reason; it never
  *  renders as an empty history or an empty diff. */
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import type { ArtifactDiff, ArtifactVersionList } from '../../../appservice/contracts.js'
+import { createDesktopKnowledgeBase } from './client.js'
 import { fetchArtifactDiff, fetchArtifactVersions } from './artifact-versions.js'
+import { explainRefusal } from './reason-copy.js'
 
 type VersionsState =
   | { readonly phase: 'loading' }
@@ -20,12 +22,31 @@ type DiffState =
   | { readonly kind: 'loading' }
   | { readonly kind: 'done'; readonly result: ArtifactDiff }
 
-export function ArtifactVersionBrowser({ artifactId, name }: { readonly artifactId: string; readonly name: string }) {
+export function ArtifactVersionBrowser({
+  artifactId,
+  name,
+  onRestored,
+}: {
+  readonly artifactId: string
+  readonly name: string
+  readonly onRestored?: (() => void) | undefined
+}) {
   const [versions, setVersions] = useState<VersionsState>({ phase: 'loading' })
   const [from, setFrom] = useState('')
   const [to, setTo] = useState('')
   const [diff, setDiff] = useState<DiffState | null>(null)
   const [diffNonce, setDiffNonce] = useState(0)
+  const [restoring, setRestoring] = useState(false)
+  const [restoreNote, setRestoreNote] = useState('')
+
+  const reloadVersions = useCallback(async () => {
+    const list = await fetchArtifactVersions(artifactId)
+    setVersions({ phase: 'done', list })
+    if (list.state === 'read' && list.versions.length >= 2) {
+      setFrom(list.versions[0]!.version)
+      setTo(list.versions[list.versions.length - 1]!.version)
+    }
+  }, [artifactId])
 
   useEffect(() => {
     let cancelled = false
@@ -67,12 +88,43 @@ export function ArtifactVersionBrowser({ artifactId, name }: { readonly artifact
       {versions.phase === 'done' && versions.list.state === 'read' && versionOptions.length > 0 && (
         <>
           <ul className="artifact-versions-list">
-            {versionOptions.map((record) => (
-              <li key={record.version} className="artifact-versions-item">
-                {versionLabel(record.version, record.savedAt, record.size)}
-              </li>
-            ))}
+            {versionOptions.map((record, idx) => {
+              const isLatest = idx === versionOptions.length - 1
+              return (
+                <li key={record.version} className="artifact-versions-item">
+                  <span>{versionLabel(record.version, record.savedAt, record.size)}</span>
+                  {!isLatest
+                    ? <button
+                        type="button"
+                        className="text-button"
+                        disabled={restoring}
+                        aria-label={`恢复到版本 ${record.version}`}
+                        onClick={() => {
+                          setRestoring(true)
+                          setRestoreNote('')
+                          void createDesktopKnowledgeBase({
+                            kind: 'artifact-restore-version',
+                            artifactId,
+                            targetVersion: record.version,
+                          }).then(async (outcome) => {
+                            setRestoring(false)
+                            if (outcome.ok) {
+                              setRestoreNote(`已从 ${record.version} 无损恢复并生成新版本 ${outcome.baseId ?? ''}。`)
+                              await reloadVersions()
+                              onRestored?.()
+                              return
+                            }
+                            setRestoreNote(explainRefusal('恢复版本未生效', outcome.code ?? 'knowledge-store-unavailable'))
+                          })
+                        }}>
+                        {`恢复到 ${record.version}`}
+                      </button>
+                    : <small className="page-note">当前最新</small>}
+                </li>
+              )
+            })}
           </ul>
+          {restoreNote !== '' ? <p className="artifact-versions-note" role="status">{restoreNote}</p> : null}
           {versionOptions.length >= 2 && (
             <div className="artifact-versions-compare">
               <label className="artifact-versions-field">

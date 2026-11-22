@@ -54,6 +54,7 @@ function MarketDetailView({ entry, onBackToMarket, onInstallExtension }: {
   readonly onInstallExtension?: OnInstallExtension
 }): ReactNode {
   const [detailNote, setDetailNote] = useState('')
+  const [bearerToken, setBearerToken] = useState('')
 
   const runMarketInstall = (payload: MarketInstallPayload | undefined) => {
     if (payload === undefined) {
@@ -79,10 +80,17 @@ function MarketDetailView({ entry, onBackToMarket, onInstallExtension }: {
       })
       return
     }
+    const cleanToken = bearerToken.trim()
+    const saveRequest = cleanToken === ''
+      ? payload.save
+      : { ...payload.save, headers: { ...(payload.save.headers ?? {}), Authorization: `Bearer ${cleanToken}` } }
+    setBearerToken('')
     setDetailNote('正在保存连接器…')
-    void writeDesktopMcp(payload.save).then((outcome) => {
+    void writeDesktopMcp(saveRequest).then((outcome) => {
       if (outcome.kind === 'saved') {
-        setDetailNote(`已保存 ${outcome.server.serverName}；下次启动时挂载。该服务需要认证——请在「添加自定义 MCP」中以同名重新保存并补充 Authorization 请求头（Bearer <token>）。`)
+        setDetailNote(cleanToken !== ''
+          ? `已保存并绑定访问凭据（${outcome.server.serverName}）；本机已重封运行代际，下次启动时自动挂载。`
+          : `已保存 ${outcome.server.serverName}；下次启动时挂载。如需认证，可在上方凭据框填入访问密钥重新保存（自动附加 Authorization 请求头），或在「添加自定义 MCP」中补充。`)
         return
       }
       if (outcome.kind === 'refused') {
@@ -143,17 +151,28 @@ function MarketDetailView({ entry, onBackToMarket, onInstallExtension }: {
         <h2>MCP 服务 <span>1</span></h2>
         <p>传输协议：Streamable HTTP · 认证方式：Authorization 请求头（Bearer token）· 服务地址：https://api.githubcopilot.com/mcp/</p>
       </section>
+      <section className="extension-detail-section" aria-label="一站式凭据绑定">
+        <h2>访问凭据（可选一站式填入）</h2>
+        <p className="page-note">{entry.install?.kind === 'mcp-save' ? entry.install.authHint : ''}</p>
+        <label className="mcp-field">访问密钥（Bearer）
+          <input type="password" aria-label="连接器访问凭据" placeholder="粘贴访问密钥（留空则仅保存连接地址）"
+            value={bearerToken} onChange={(e) => setBearerToken(e.currentTarget.value)} />
+        </label>
+      </section>
       <section className="extension-detail-section" aria-label="Connector 说明">
         <h2>Connector 说明</h2>
-        <p>这个市场条目暂时没有提供详细说明。</p>
+        <p>连接后可在会话中按需检索仓库文件、议题与变更记录；写操作默认触发运行前授权确认。</p>
       </section>
       {detailNote !== '' ? <p className="page-note" role="status">{detailNote}</p> : null}
     </section>
   }
 
-  return <section className="extension-detail" aria-label="市场条目详情">
+  return <section className="extension-detail" aria-label={`${entry.name}详情`}>
     <nav className="extension-detail-breadcrumb" aria-label="市场详情导航">
-      <button type="button" className="text-button" aria-label="返回市场" onClick={onBackToMarket}>{entry.name}</button>
+      <button type="button" className="text-button" aria-label={entry.install?.kind === 'mcp-save' ? '返回连接器市场' : '返回技能市场'} onClick={onBackToMarket}>
+        {entry.install?.kind === 'mcp-save' ? '连接器' : '技能'}
+      </button>
+      <span> / </span><span aria-current="page">{entry.name}</span>
     </nav>
     <header className="extension-detail-header">
       <div>
@@ -163,6 +182,21 @@ function MarketDetailView({ entry, onBackToMarket, onInstallExtension }: {
       <button type="button" className="text-button" aria-label={`获取 ${entry.name}`}
         onClick={() => runMarketInstall(entry.install)}>获取</button>
     </header>
+    {entry.install?.kind === 'mcp-save'
+      ? <section className="extension-detail-section" aria-label="一站式凭据绑定">
+          <h2>访问凭据（可选一站式填入）</h2>
+          <p className="page-note">{entry.install.authHint ?? `服务地址：${entry.install.save.url ?? ''}`}</p>
+          <label className="mcp-field">访问密钥（Bearer）
+            <input type="password" aria-label="连接器访问凭据" placeholder="如有 API Key 可在此直接填入（留空直接连接公开服务）"
+              value={bearerToken} onChange={(e) => setBearerToken(e.currentTarget.value)} />
+          </label>
+        </section>
+      : entry.install?.kind === 'skill-files'
+        ? <section className="extension-detail-section" aria-label="Skill 说明">
+            <h2>Skill 说明</h2>
+            <pre aria-label="Skill 模板内容"><code>{entry.install.files[0]?.content ?? ''}</code></pre>
+          </section>
+        : null}
     {detailNote !== '' ? <p className="page-note" role="status">{detailNote}</p> : null}
   </section>
 }

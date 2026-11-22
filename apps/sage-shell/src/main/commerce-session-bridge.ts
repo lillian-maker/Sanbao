@@ -13,6 +13,8 @@ import { dirname, join } from 'node:path'
 
 import { appendBoundedJsonArray0600, readJsonArrayWithCorruptBackup, type WriteResult } from './atomic-json-store.js'
 import { readExtensionsUserLayer } from './extensions.js'
+import { readExpertDirectory } from './expert-directory-store.js'
+import { EXPERT_REGISTRY } from '../product/expert-registry.generated.js'
 import { appendZeroContentAuditLog, persistQoderDomainArtifacts, readQoderDomainStoreCounts, readZeroContentAuditLog } from './qoder-domain-stores.js'
 export { persistQoderDomainArtifacts, readQoderDomainStoreCounts, readZeroContentAuditLog }
 import { readKnowledgeBases, readKnowledgeEntries } from './knowledge-store.js'
@@ -29,6 +31,8 @@ import {
   summarizeListingRework,
   redactOutboundSecrets,
 } from '../product/app/commerce-runtime-contracts.js'
+import { resolveExpertToolPolicy } from '../product/app/expert-tool-policy.js'
+import { executeCommerceOperatorCall } from './commerce-operator-service.js'
 
 export interface CommerceToolResultsStore {
   readonly get: (matterRef: string) => readonly Record<string, unknown>[]
@@ -92,6 +96,16 @@ export interface EffectiveContextResolution {
   readonly commit: (matterRef?: string | null) => void
 }
 
+/** A18: escape structural fence tags inside untrusted retrieved corpus text so an adversarial
+ *  document or recalled card cannot prematurely close `<untrusted_reference>` or `<sage_context_bar>`. */
+export function sanitizeUntrustedReference(text: string): string {
+  return text
+    .replaceAll('</untrusted_reference>', '‹/untrusted_reference›')
+    .replaceAll('<untrusted_reference', '‹untrusted_reference')
+    .replaceAll('</sage_context_bar>', '‹/sage_context_bar›')
+    .replaceAll('<sage_context_bar', '‹sage_context_bar')
+}
+
 export function resolveEffectiveContext(
   paths: SagePaths,
   rawCombinedText: string,
@@ -105,10 +119,35 @@ export function resolveEffectiveContext(
   const userSkillMap = new Map(extLayer.skills.state === 'read' ? extLayer.skills.items.map((s) => [s.id, s.displayName]) : [])
   const lowerCombined = combined.toLowerCase()
   const expertMatch = Object.entries(EXPERT_PRESET_BUNDLES).find(([id, b]) => lowerCombined.includes(id.toLowerCase()) || lowerCombined.includes(b.presetId.toLowerCase()))
-  const expertLine = expertMatch !== undefined
-    ? [`【岗位专家 Preset：${expertMatch[1].presetId} · 核心技能组：${expertMatch[1].coreSkills.slice(0, 4).join('、')}】`]
+  const expertPolicy = expertMatch !== undefined ? resolveExpertToolPolicy(`${expertMatch[0]} ${expertMatch[1].presetId}`) : undefined
+  const expertLine: string[] = expertMatch !== undefined
+    ? [`【岗位专家 Preset：${expertMatch[1].presetId} · 核心技能组：${expertMatch[1].coreSkills.slice(0, 4).join('、')} · ${expertPolicy!.promptDirective}】`]
     : []
   if (expertMatch !== undefined) sources.push(`expert:${expertMatch[1].presetId}`)
+
+  // A26 + F04: activate user-created experts (`USR-*`) & collaborative teams (`TEAM-*`) at runtime.
+  const customDir = readExpertDirectory(paths.root)
+  if (customDir.state === 'read') {
+    for (const usr of customDir.experts) {
+      if (lowerCombined.includes(usr.expertId.toLowerCase()) || combined.includes(`[@expert:${usr.name}]`)) {
+        sources.push(`custom-expert:${usr.expertId}`)
+        const policy = resolveExpertToolPolicy(`${usr.role} ${usr.duty}`)
+        expertLine.push(`【自建专家人设 ${usr.name}（${usr.expertId} · ${usr.role}）· 职责：${usr.duty.slice(0, 200)}${usr.style !== '' ? ` · 风格：${usr.style.slice(0, 120)}` : ''} · ${policy.promptDirective}】`)
+      }
+    }
+    for (const team of customDir.teams) {
+      if (lowerCombined.includes(team.teamId.toLowerCase()) || combined.includes(`@团队:${team.name}`)) {
+        sources.push(`team:${team.teamId}`)
+        const roster = team.memberRefs.slice(0, 8).map((ref) => {
+          const builtin = EXPERT_REGISTRY.experts.find((e) => e.id === ref)
+          if (builtin !== undefined) return `${builtin.alias}（${builtin.title}）`
+          const custom = customDir.experts.find((e) => e.expertId === ref)
+          return custom !== undefined ? `${custom.name}（${custom.role}）` : ref
+        })
+        expertLine.push(`【协同专家团队 ${team.name}（${String(roster.length)} 人分工）：${roster.join('、')}；请按各席职责并行给出分视角判断并汇总最终行动结论】`)
+      }
+    }
+  }
   const sopLines = skillMatches.flatMap((sk) => {
     sources.push(`skill:${sk}`)
     const brief = SKILL_SOP_BRIEFS[sk]
@@ -135,7 +174,21 @@ export function resolveEffectiveContext(
   const reworkLine = reworkSummary !== undefined
     ? [`【Listing v1.1 返工归因账本实况：累计写回审计 ${String(reworkSummary.total)} 次（拦截高危 ${String(reworkSummary.blocked)} 次 / 合规放行 ${String(reworkSummary.approved)} 次，前置拦截率 ${String(reworkSummary.blockedRatePercent)}%）】`]
     : []
-  const commerceLines = [...reworkLine, ...(commerceEval.promptBlock !== '' ? [commerceEval.promptBlock] : [])]
+  const saleMatch = /\$\s*(\d+(?:\.\d+)?)/u.exec(combined)
+  const costMatch = /[¥￥]\s*(\d+(?:\.\d+)?)/u.exec(combined)
+  const operatorLines: string[] = []
+  if (saleMatch !== null && costMatch !== null) {
+    const calc = executeCommerceOperatorCall({
+      operator: 'commerce_margin_calc',
+      salePriceUsd: Number(saleMatch[1]),
+      unitCostCny: Number(costMatch[1]),
+    })
+    if (calc.ok) {
+      sources.push('operator:commerce_margin_calc')
+      operatorLines.push(`【确定性算子 commerce_margin_calc：单件净利 $${String(calc.metrics.netProfitUsd)} · 净利率 ${String(calc.metrics.netMarginPct)}% · 盈亏平衡 ROAS ${String(calc.metrics.breakEvenRoas)} · 结论：${calc.verdict}】`)
+    }
+  }
+  const commerceLines = [...reworkLine, ...operatorLines, ...(commerceEval.promptBlock !== '' ? [commerceEval.promptBlock] : [])]
   const kbLines: string[] = []
   if (combined.includes('【关联知识库：')) {
     const kbRead = readKnowledgeBases(paths.root)
@@ -150,9 +203,10 @@ export function resolveEffectiveContext(
             sources.push(`kb:${b.baseId}(unavailable)`)
             kbLines.push(`【知识注入失败：知识库「${b.name}」的 notebook.json 无法读取（knowledge-store-unavailable），本次未注入任何卡片】`)
           } else {
-            const injected = entries.slice(-5)
+            const injected = entries.filter((e) => e.citationEnabled !== false).slice(-5)
             sources.push(`kb:${b.baseId}(${String(injected.length)}/${String(entries.length)})`)
-            kbLines.push(`【知识库「${b.name}」已注入 ${String(injected.length)} 张（共 ${String(entries.length)} 张）已落盘知识卡片：${injected.map((e) => `${e.title}: ${e.content}${e.sourceRef !== undefined ? ` [来源:${e.sourceRef}]` : ''}`).join('；')}】`)
+            const body = sanitizeUntrustedReference(injected.map((e) => `${e.title}: ${e.content}${e.sourceRef !== undefined ? ` [来源:${e.sourceRef}]` : ''}`).join('；'))
+            kbLines.push(`<untrusted_reference source="knowledge">【知识库「${b.name}」已注入 ${String(injected.length)} 张（共 ${String(entries.length)} 张）已落盘知识卡片：${body}】</untrusted_reference>`)
           }
         }
       }
@@ -171,14 +225,14 @@ export function resolveEffectiveContext(
   const memorySettings = readMemoryStore(paths.root)
   const memoryLines: string[] = []
   if (memorySettings.state === 'read' && memorySettings.settings.recallEnabled) {
-    const recall = recallMemory(paths.root, combined)
+    const recall = recallMemory(paths.root, combined, undefined, { activeWorkspaceRef: options?.workspaceRef ?? null })
     if (recall.state === 'unavailable') {
       sources.push('memory:unavailable')
       memoryLines.push('【记忆召回失败：本机索引不可用，本次未注入记忆】')
     } else if (recall.hits.length > 0) {
       for (const hit of recall.hits) sources.push(`memory:${hit.ref}`)
-      // Stored text leaves by the same door as typed text: the outbound secret redactor.
-      memoryLines.push(...recallPromptLines(recall.hits).map((line) => redactOutboundSecrets(line).redactedText))
+      // Stored text leaves by the same door as typed text: the outbound secret redactor + untrusted fence.
+      memoryLines.push(...recallPromptLines(recall.hits).map((line) => `<untrusted_reference source="memory">${sanitizeUntrustedReference(redactOutboundSecrets(line).redactedText)}</untrusted_reference>`))
     }
   } else if (memorySettings.state === 'read') {
     // Recall off means the plaintext index goes too, not just the lookups.
@@ -188,7 +242,9 @@ export function resolveEffectiveContext(
   const contextHash = createHash('sha256').update(JSON.stringify({ sources, meta: allMetaLines })).digest('hex').slice(0, 12)
   const headerLine = allMetaLines.length > 0 ? [`【EffectiveContext sha256:${contextHash} · sources:${sources.join(',')}】`] : []
   const fullMeta = [...headerLine, ...allMetaLines]
-  const sopPrefix = fullMeta.length > 0 ? `${fullMeta.join('\n')}\n` : ''
+  // A18: append dynamic status/recall metadata at the TAIL of the user message (<sage_context_bar>)
+  // so the static prefix (System + Tools + leading prompt prefix) stays byte-stable for KV cache.
+  const contextTail = fullMeta.length > 0 ? `\n<sage_context_bar>\n${fullMeta.join('\n')}\n</sage_context_bar>` : ''
   let committed = false
   const commit = (overrideMatterRef?: string | null): void => {
     if (committed) return
@@ -207,7 +263,7 @@ export function resolveEffectiveContext(
     commit(options?.matterRef)
   }
   return {
-    enrichedText: sopPrefix + combined,
+    enrichedText: combined + contextTail,
     declarations: commerceEval.declarations,
     contextHash,
     sources,
@@ -218,7 +274,7 @@ export function resolveEffectiveContext(
 export function buildCommercePromptEnrichment(
   paths: SagePaths,
   rawCombinedText: string,
-  options?: { readonly deferPersist?: boolean; readonly matterRef?: string | null },
+  options?: { readonly deferPersist?: boolean; readonly matterRef?: string | null; readonly workspaceRef?: string | null },
 ): EffectiveContextResolution {
   return resolveEffectiveContext(paths, rawCombinedText, options)
 }
