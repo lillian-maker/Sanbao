@@ -20574,6 +20574,35 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0526",
+      "title": "ADR-0526 · Wave 7 B02–B03 准入 0.2.2 原生能力与进程沙盒伴随安全门控",
+      "status": "accepted（2026-11-22，用户批准启动 Wave 7 `B01`–`B03`）",
+      "date": "2026-11-22",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "通过 runtime-capabilities-store 将 worktree、agent-team、session-query-sqlite 与 sandbox-policy 投影至 cordis.local.patch.yml 并触发代际 remint，无损保留全部 mcp-client 行。",
+          "constraints": [
+            "全默认且无其他补丁行时必须删除 cordis.local.patch.yml 文件而非写入空数组"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "严格只读沙盒同步桥接 DSH_PERMISSION_MODE=read-only，移动配对码采用 6 位密码学随机数且 10 分钟过期，Computer Use 锁定在 ADR-0500 门禁后。",
+          "constraints": [
+            "伴随浏览器、Worktree 与移动配对默认全部关闭"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "设置 › 安全面板接通真实持久化写路径，维持 91 条路由权威表与单文件 < 800 行上限。",
+          "constraints": [
+            "挂载时不发起未经触发的额外网络请求以免干扰既有设置控制器契约"
+          ]
+        }
+      ]
     }
   ]
 }

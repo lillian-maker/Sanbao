@@ -28,6 +28,7 @@ import { MemoryPane } from './settings-memory-pane.js'
 import { ToolsCatalogPane } from './settings-tools-pane.js'
 import type { DesktopToolsCatalog } from './tools-catalog-parser.js'
 import { NotificationsPane } from './settings-notifications-pane.js'
+import { SettingsSandboxCompanionsSection } from './settings-sandbox-companions-pane.js'
 
 export interface DesktopSettingsViewProps {
   /** Supplying the controller keeps tests and the eventual page glue on the same narrow seam. */
@@ -352,6 +353,7 @@ function ObservedGroupsPane({ heading, note, groups, settings, onNavigatePage }:
         })}
       </ul>
     </section>)}
+    {heading === '安全' ? <SettingsSandboxCompanionsSection /> : null}
   </section>
 }
 

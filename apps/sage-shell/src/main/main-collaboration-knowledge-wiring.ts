@@ -16,6 +16,7 @@ import { inboxDropDir } from './inbox-provider-file.js'
 import { mutateBillingStore, readBillingStore } from './billing-store.js'
 import { mutateWorkspaceRules, readWorkspaceRules } from './workspace-rules-store.js'
 import { createKnowledgeBase } from './knowledge-store.js'
+import { applyRuntimeCapabilitiesSync } from './runtime-capabilities-store.js'
 
 export function createKnowledgeAndCollaborationWiring(paths: SagePaths) {
   /** T12 / B2-9 / B2-10: discriminated-union knowledge & extension write port without colon-splitting or fake kb-<uuid>. */
@@ -56,6 +57,14 @@ export function createKnowledgeAndCollaborationWiring(paths: SagePaths) {
         return ok
           ? { state: 'saved' as const, baseId: 'ext-declaration', savedAt: new Date().toISOString() }
           : { state: 'unavailable' as const, reason: 'knowledge-store-unavailable' as const }
+      }
+      if (request.kind === 'runtime-capabilities-update') {
+        const applied = applyRuntimeCapabilitiesSync(paths, request)
+        if (!applied.ok) return { state: 'unavailable' as const, reason: 'knowledge-store-unavailable' as const }
+        const baseId = request.mobilePairingAction === 'mint' && applied.config.mobilePairing.pairingCode !== null
+          ? `PAIR:${applied.config.mobilePairing.pairingCode}`
+          : 'runtime-capabilities'
+        return { state: 'saved' as const, baseId, savedAt: applied.config.updatedAt }
       }
       // note-append and document-import both live in the store (A06): one write面 for entries.
       return createKnowledgeBase(paths.root, request)

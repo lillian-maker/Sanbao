@@ -1698,6 +1698,25 @@ function parseKnowledgeWrite(body: string): KnowledgeBaseCreateRequest | undefin
     if (typeof targetVersion !== 'string' || targetVersion.trim() === '' || targetVersion.trim().length > 64) return undefined
     return { kind: 'artifact-restore-version', artifactId: artifactId.trim(), targetVersion: targetVersion.trim() }
   }
+  if (record.kind === 'runtime-capabilities-update') {
+    const allowed = new Set(['kind', 'sandboxMode', 'agentTeamEnabled', 'worktreeIsolationEnabled', 'sessionSearchEnabled', 'companionBrowserEnabled', 'mobilePairingAction'])
+    if (!Object.keys(record).every((k) => allowed.has(k))) return undefined
+    if (record.sandboxMode !== undefined && record.sandboxMode !== 'workspace-write' && record.sandboxMode !== 'read-only') return undefined
+    if (record.agentTeamEnabled !== undefined && typeof record.agentTeamEnabled !== 'boolean') return undefined
+    if (record.worktreeIsolationEnabled !== undefined && typeof record.worktreeIsolationEnabled !== 'boolean') return undefined
+    if (record.sessionSearchEnabled !== undefined && typeof record.sessionSearchEnabled !== 'boolean') return undefined
+    if (record.companionBrowserEnabled !== undefined && typeof record.companionBrowserEnabled !== 'boolean') return undefined
+    if (record.mobilePairingAction !== undefined && record.mobilePairingAction !== 'mint' && record.mobilePairingAction !== 'revoke') return undefined
+    return {
+      kind: 'runtime-capabilities-update',
+      ...(record.sandboxMode === undefined ? {} : { sandboxMode: record.sandboxMode }),
+      ...(record.agentTeamEnabled === undefined ? {} : { agentTeamEnabled: record.agentTeamEnabled }),
+      ...(record.worktreeIsolationEnabled === undefined ? {} : { worktreeIsolationEnabled: record.worktreeIsolationEnabled }),
+      ...(record.sessionSearchEnabled === undefined ? {} : { sessionSearchEnabled: record.sessionSearchEnabled }),
+      ...(record.companionBrowserEnabled === undefined ? {} : { companionBrowserEnabled: record.companionBrowserEnabled }),
+      ...(record.mobilePairingAction === undefined ? {} : { mobilePairingAction: record.mobilePairingAction }),
+    }
+  }
   if (keys !== 'name,scope,workspaceRefs' && !(record.kind === 'base-create' && keys === 'kind,name,scope,workspaceRefs')) return undefined
   const { name, scope, workspaceRefs } = record
   if (typeof name !== 'string') return undefined

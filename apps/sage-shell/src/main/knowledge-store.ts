@@ -194,7 +194,7 @@ export type KnowledgeBaseCreate =
  * same on-disk directory, which `writeKnowledgeBases` can only catch inside a single batch.
  */
 export function createKnowledgeBase(root: string, input: import('../appservice/contracts.js').KnowledgeBaseCreateRequest): KnowledgeBaseCreate {
-  if (input.kind === 'install-extension' || input.kind === 'uninstall-extension' || input.kind === 'artifact-restore-version') {
+  if (input.kind === 'install-extension' || input.kind === 'uninstall-extension' || input.kind === 'artifact-restore-version' || input.kind === 'runtime-capabilities-update') {
     return { state: 'unavailable', reason: 'knowledge-store-unavailable' }
   }
   if (input.kind === 'note-append') {

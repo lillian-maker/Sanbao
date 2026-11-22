@@ -694,6 +694,16 @@ export type KnowledgeBaseCreateRequest =
     readonly artifactId: string
     readonly targetVersion: string
   }
+  | {
+    /** B02 + B03 (ADR-0526): governed 0.2.2-rc.5 native capabilities, sandbox mode & mobile pairing update. */
+    readonly kind: 'runtime-capabilities-update'
+    readonly sandboxMode?: 'workspace-write' | 'read-only'
+    readonly agentTeamEnabled?: boolean
+    readonly worktreeIsolationEnabled?: boolean
+    readonly sessionSearchEnabled?: boolean
+    readonly companionBrowserEnabled?: boolean
+    readonly mobilePairingAction?: 'mint' | 'revoke'
+  }
 
 /** QDR.P07 (Collaboration business objects): the one named write.
  *
