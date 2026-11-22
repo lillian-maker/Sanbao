@@ -3,9 +3,13 @@
   "status": "frozen",
   "frozenAt": "2026-11-09",
   "figma": {
-    "fileVersion": "2418744910092471861",
-    "designFrames": 104,
-    "frameTextsEvidence": "tmp/debug/figma-20261109/frame-texts.json（104 设计帧 + 104 备注帧全文；不入库，按需重拉）"
+    "fileKey": "8LZxd2KgLGVNfBwlmjCzMr",
+    "fileName": "Sage App 设计 (Copy)",
+    "fileVersion": "2422863507779785953",
+    "lastModified": "2026-11-17T15:56:47Z",
+    "designSections": 21,
+    "components": 823,
+    "frameTextsEvidence": "Figma REST v1 /files/8LZxd2KgLGVNfBwlmjCzMr（Page 0:1 20 产品分区 + 组件库 823 组件 + Page 2005:2 990 审计帧；Token 仅经环境变量传入，不入库）"
   },
   "authority": [
     "docs/adr/ADR-0491.md（D4 侧栏按「工作 / 资源」分组定序，取代 ADR-0438 D8 的帧序；入口集合不变）",
@@ -38,7 +42,8 @@
     { "token": "运行模式未知", "where": "composer chip", "figmaHits": 0, "decision": "ADR-0448 Q3-A" },
     { "token": "模型凭据", "where": "首页就绪条件条 / composer chip", "figmaHits": 0, "decision": "ADR-0448 Q2-A（凭据缺失在会话内报错）" },
     { "token": "对话就绪条件", "where": "首页就绪条件条 aria-label", "figmaHits": 0, "decision": "ADR-0448 Q2-A" },
-    { "token": "从熟悉的同事开始", "where": "首页专家入口块", "figmaHits": 0, "decision": "ADR-0448 Q1-A" }
+    { "token": "从熟悉的同事开始", "where": "首页专家入口块", "figmaHits": 0, "decision": "ADR-0448 Q1-A" },
+    { "token": "通过 Qoder 创建", "where": "扩展页添加菜单 / 全壳", "figmaHits": 0, "decision": "ADR-0519 S02（异源品牌词清零，唯一以 Figma 8LZxd2KgLGVNfBwlmjCzMr 为权威）" }
   ],
   "requiredHomeTokens": [
     { "token": "试试这些", "frame": "03 新建任务", "figmaHits": 8 }

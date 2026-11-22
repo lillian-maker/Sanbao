@@ -44,6 +44,10 @@ export function resolveHostRuntime(input: {
   paths: SagePaths
   activeProfile: ActiveProfile
   env: Readonly<Record<string, string | undefined>>
+  /** S01: optional login-shell PATH resolved ahead of spawn (GUI Finder launch). */
+  loginShellPath?: string | undefined
+  /** S01: optional OS system-proxy env bridged from Electron's network session. */
+  proxyEnv?: Readonly<Record<string, string>> | undefined
 }): HostRuntime {
   const env: Record<string, string | undefined> = {}
   for (const [name, value] of Object.entries(input.env)) {
@@ -53,6 +57,14 @@ export function resolveHostRuntime(input: {
     if (name === 'DSH_HOME') continue
     if (SCRUBBED_PREFIX.test(name)) continue
     env[name] = value
+  }
+  if (input.loginShellPath !== undefined && input.loginShellPath !== '') {
+    env.PATH = input.loginShellPath
+  }
+  if (input.proxyEnv !== undefined) {
+    for (const [key, value] of Object.entries(input.proxyEnv)) {
+      if (env[key] === undefined || env[key] === '') env[key] = value
+    }
   }
   // The Electron binary acts as plain Node, so harness native modules load at their N-API ABI.
   env.ELECTRON_RUN_AS_NODE = '1'

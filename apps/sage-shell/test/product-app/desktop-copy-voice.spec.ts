@@ -35,9 +35,9 @@ const JSX_CODE_IN_COPY = /[（：:]\{\s*(?!\s*['"\w$]+\s*:)[^(){}]*\b(?:code|rea
 // (matterList, onMoveIssue, pressureTokens) have no word boundary and never match.
 // User decision: Host / Matter / Issue / Token are forbidden; MCP / Agent / Harness /
 // Profile / Playbook are exempt product or protocol terms.
-const FORBIDDEN_TERM = /\b(?:Host|Matter|Issue|Token)\b/u
-const TERM_IN_LITERAL = /(['"`])[^'"`\n]*\b(?:Host|Matter|Issue|Token)\b[^'"`\n]*\1/gu
-const TERM_IN_JSX_TEXT = />[^<>{}\n]*\b(?:Host|Matter|Issue|Token)\b[^<>{}\n]*</gu
+const FORBIDDEN_TERM = /\b(?:Host|Matter|Issue|Token|Qoder)\b/u
+const TERM_IN_LITERAL = /(['"`])[^'"`\n]*\b(?:Host|Matter|Issue|Token|Qoder)\b[^'"`\n]*\1/gu
+const TERM_IN_JSX_TEXT = />[^<>{}\n]*\b(?:Host|Matter|Issue|Token|Qoder)\b[^<>{}\n]*</gu
 // Model-facing catalogs and prompt labels are data for the agent, not page copy — same
 // exemption the kebab-code ratchet already grants .ts catalog files. skill-display-titles
 // is generated from assets/experts; its single '上下文Token压缩' residue is tracked at the

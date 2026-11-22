@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, renameSync, writeFileSync } from 'node:fs'
+import { existsSync, lstatSync, mkdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve, sep } from 'node:path'
 
 /**
@@ -73,4 +73,30 @@ export function installSkillFiles(harnessHome: string, skillId: string, files: r
     return { state: 'unavailable', code: 'skill-write-unavailable' }
   }
   return { state: 'installed' }
+}
+
+export type SkillUninstallOutcome =
+  | { readonly state: 'removed' }
+  | { readonly state: 'refused'; readonly code: 'skill-id-refused' | 'skill-path-refused' }
+  | { readonly state: 'unavailable'; readonly code: 'skill-write-unavailable' }
+
+/**
+ * S02: Remove a materialized skill bundle from `<harnessHome>/skills/<id>/`.
+ * Refuses invalid ids or symlinked directories; an already-absent directory is idempotent `'removed'`.
+ */
+export function uninstallSkillFiles(harnessHome: string, skillId: string): SkillUninstallOutcome {
+  const dir = bundleDir(harnessHome, skillId)
+  if (dir === null) return { state: 'refused', code: 'skill-id-refused' }
+  const skillsRoot = resolve(harnessHome, 'skills')
+  const resolvedDir = resolve(dir)
+  if (!resolvedDir.startsWith(skillsRoot + sep)) return { state: 'refused', code: 'skill-path-refused' }
+  try {
+    const st = lstatSync(resolvedDir)
+    if (st.isSymbolicLink() || !st.isDirectory()) return { state: 'refused', code: 'skill-path-refused' }
+    rmSync(resolvedDir, { recursive: true, force: true })
+    return { state: 'removed' }
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return { state: 'removed' }
+    return { state: 'unavailable', code: 'skill-write-unavailable' }
+  }
 }

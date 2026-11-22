@@ -332,3 +332,18 @@ test('rejects an untracked fixture', () => {
   assert.equal(result.passed, false)
   assert.match(result.violations[0], /test\/fixtures\/profile\/package\.json/u)
 })
+
+test('S05: rejects stale runtime version claim in docs/architecture.md', () => {
+  const aligned = checkSageShellPin({
+    ...good,
+    architectureText: '**Sage 产品线运行时 = `apps/sage-shell/seed` 的 npm 精确版本（0.1.5-rc.2）**',
+  })
+  assert.deepEqual(aligned, { passed: true, violations: [] })
+
+  const drifted = checkSageShellPin({
+    ...good,
+    architectureText: '**Sage 产品线运行时 = `apps/sage-shell/seed` 的 npm 精确版本（0.1.0-old）**',
+  })
+  assert.equal(drifted.passed, false)
+  assert.match(drifted.violations[0], /docs\/architecture\.md 声明的运行时版本（0\.1\.0-old）与 seed 实际版本（0\.1\.5-rc\.2）不一致/u)
+})

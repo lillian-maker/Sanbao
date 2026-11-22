@@ -34,11 +34,11 @@ export interface StartupFailureDeps {
   readonly showMessageBox: (options: StartupFailureMessageBox) => Promise<{ readonly response: number }>
   /** 「打开数据目录」: reveal the data root in Finder. Optional — omitted in tests/headless. */
   readonly revealDataRoot?: () => void
+  /** S04: optional non-destructive Safe Mode fallback offered after repeated boot failures. */
+  readonly canOfferSafeMode?: () => boolean
+  readonly enterSafeMode?: () => Promise<void> | void
   readonly exit: (code: number) => void
 }
-
-const OPEN_DATA_ROOT = 0
-const QUIT = 1
 
 export async function surfaceStartupFailure(error: unknown, deps: StartupFailureDeps): Promise<void> {
   const stack = error instanceof Error ? error.stack ?? error.message : String(error)
@@ -53,15 +53,32 @@ export async function surfaceStartupFailure(error: unknown, deps: StartupFailure
   } catch {
     // Even a failed ready must not swallow the error box.
   }
+  const safeModeAvailable = deps.canOfferSafeMode?.() === true && deps.enterSafeMode !== undefined
   try {
-    const { response } = await deps.showMessageBox({
-      title: STARTUP_FAILURE_TITLE,
-      message: summary,
-      buttons: ['打开数据目录', '退出'],
-      defaultId: OPEN_DATA_ROOT,
-      cancelId: QUIT,
-    })
-    if (response === OPEN_DATA_ROOT) deps.revealDataRoot?.()
+    if (safeModeAvailable) {
+      const { response } = await deps.showMessageBox({
+        title: STARTUP_FAILURE_TITLE,
+        message: summary,
+        detail: '检测到连续启动异常。可以进入安全模式（仅备份隔离本地扩展配置并恢复基础运行代际，保留全部任务与记忆数据）。',
+        buttons: ['以安全模式重试（保留数据）', '打开数据目录', '退出'],
+        defaultId: 0,
+        cancelId: 2,
+      })
+      if (response === 0) {
+        await deps.enterSafeMode!()
+        return
+      }
+      if (response === 1) deps.revealDataRoot?.()
+    } else {
+      const { response } = await deps.showMessageBox({
+        title: STARTUP_FAILURE_TITLE,
+        message: summary,
+        buttons: ['打开数据目录', '退出'],
+        defaultId: 0,
+        cancelId: 1,
+      })
+      if (response === 0) deps.revealDataRoot?.()
+    }
   } catch {
     // A platform without a display still exits below.
   }

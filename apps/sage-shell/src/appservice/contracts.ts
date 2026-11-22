@@ -676,6 +676,24 @@ export type KnowledgeBaseCreateRequest =
      *  discovers them; without files the write remains a declaration receipt only. */
     readonly files?: readonly { readonly path: string, readonly content: string }[]
   }
+  | {
+    readonly kind: 'uninstall-extension'
+    readonly category: 'skills' | 'connectors' | 'agents'
+    readonly id: string
+  }
+  | {
+    /** A20 / F05 (Figma 帧 39–42): toggle citation eligibility on a base or single document entry. */
+    readonly kind: 'citation-toggle'
+    readonly baseId: string
+    readonly entryId?: string
+    readonly citationEnabled: boolean
+  }
+  | {
+    /** F07 (Figma 帧 56): non-destructive artifact version restore — mints a new version (`v<N+1>`). */
+    readonly kind: 'artifact-restore-version'
+    readonly artifactId: string
+    readonly targetVersion: string
+  }
 
 /** QDR.P07 (Collaboration business objects): the one named write.
  *
@@ -778,6 +796,8 @@ export type ExpertDirectoryWriteRequest = ExpertWriteRequest | TeamWriteRequest
  *  grammar an attestation must match, not a file-existence check. */
 export const REGRESSION_EVIDENCE_REF = /^docs\/eval\/runs\/[A-Za-z0-9][A-Za-z0-9._-]{0,120}\.json$/u
 
+export type EvolutionProposalCarrier = 'memory' | 'workspace-rule' | 'skill-md' | 'model-routing'
+
 export interface MemoryProposalView {
   readonly proposalId: string
   readonly clusterKey: string
@@ -788,6 +808,9 @@ export interface MemoryProposalView {
   readonly promotedMemoryId: string | null
   readonly createdAt: string
   readonly updatedAt: string
+  readonly carrier?: EvolutionProposalCarrier
+  readonly targetRef?: string | null
+  readonly minimalDiff?: string | null
 }
 
 export type MemoryWriteRequest =
@@ -817,6 +840,9 @@ export type MemoryWriteRequest =
    *  it the promotion is refused — an unpassed regression cannot be promoted. */
   | { readonly kind: 'proposal-promote'; readonly proposalId: string; readonly regressionEvidenceRef: string }
   | { readonly kind: 'proposal-discard'; readonly proposalId: string }
+  /** A19: human confirmation / dismissal of an auto-distilled memory candidate. */
+  | { readonly kind: 'candidate-accept'; readonly candidateId: string }
+  | { readonly kind: 'candidate-discard'; readonly candidateId: string }
 
 /** Figma workspace-rules domain (帧 17 — 工作区页「规则」标签): workspace-scoped convention
  *  documents the user declares and Sage can inject into session context. Device-local data
@@ -891,6 +917,9 @@ export type ReviewWriteRequest =
   }
   | { readonly kind: 'finding-apply'; readonly findingId: string }
   | { readonly kind: 'finding-dismiss'; readonly findingId: string }
+  /** F03 (Figma 帧 23): apply all pending findings into a synthesized revised version, or revert one. */
+  | { readonly kind: 'report-apply-all'; readonly reportId: string; readonly sourceText?: string | null }
+  | { readonly kind: 'finding-revert'; readonly findingId: string }
 
 /** Figma knowledge-graph domain (S042/S029, DB-9): writes for the business entity family.
  *  Expert nodes and collaboration edges are computed at read time and have no write act. */
@@ -1074,6 +1103,7 @@ export interface KnowledgeBaseSummary {
   readonly updatedAt: string
   /** The base's own directory under $SAGE_ROOT/knowledge/bases; derived by the store, never stored. */
   readonly path: string
+  readonly citationEnabled?: boolean
 }
 
 export interface RepoWikiProjectSummary {
@@ -1101,6 +1131,8 @@ export interface KnowledgeEntryView {
   readonly content: string
   readonly createdAt: string
   readonly sourceRef: string | null
+  readonly citationEnabled?: boolean
+  readonly citationCount?: number
 }
 
 /** R8: the detail half of `/.sage/knowledge/bases`. The list half still rides `/.sage/state`'s
@@ -2241,6 +2273,8 @@ export interface SessionChannelStatus {
     /** A07: the newest completed compaction in this read window. Absent = none was read; the
      *  read window is bounded, so absence never means "never compacted". */
     readonly compaction?: SessionCompactionView
+    readonly imageOffloadCount?: number
+    readonly cacheHitPercent?: number
   } | null
   readonly transcript: readonly SessionChannelEntry[]
   /** W8-A: bounded per-turn ordered part streams (newest MAX_STREAM_TURNS); empty when the
@@ -3020,6 +3054,7 @@ export interface ArtifactCard {
   /** How this card came to exist: the observation feed's clue, stat-confirmed. */
   readonly source: 'changes-observed'
   readonly observedAt: string
+  readonly preflight?: { readonly status: 'passed' | 'warning' | 'failed'; readonly summary: string }
 }
 
 export type ArtifactPreviewState =
@@ -3254,6 +3289,8 @@ export interface PlaybookStep {
   /** ADR-0493 P3: 1-based ordinals of prerequisite steps. Absent = sequential (depends on ordinal-1);
    *  empty array `[]` = no prerequisites (runs in parallel from wave 1). */
   readonly dependsOn?: readonly number[]
+  /** A26 (ADR-0523): optional step role (`executor` default; `verifier` enforces independent review). */
+  readonly role?: 'executor' | 'verifier'
 }
 
 export interface PlaybookRecord {
@@ -3289,6 +3326,9 @@ export interface PlaybookRunStepRecord {
   readonly endedAt: string | null
   /** ADR-0493 P3: prerequisite step ordinals preserved on the run record for DAG handoff projection. */
   readonly dependsOn?: readonly number[]
+  /** A26 (ADR-0523): optional step role (`executor` | `verifier`) and bounded output summary for downstream handoff. */
+  readonly role?: 'executor' | 'verifier'
+  readonly handoffSummary?: string | null
 }
 
 /** One run of a Playbook from automation (frame 59). The run is a record, not a promise. */

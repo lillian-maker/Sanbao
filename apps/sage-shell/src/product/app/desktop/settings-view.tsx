@@ -175,6 +175,8 @@ function AppearancePane({ controller: suppliedController, leaves }: {
       win.setAttribute('data-font-style', nextDraft.fontStyle)
       win.setAttribute('data-terminal-theme', nextDraft.terminalTheme)
       win.setAttribute('data-icon-appearance', nextDraft.iconAppearance)
+      win.setAttribute('data-file-icons', nextDraft.fileIcons)
+      win.setAttribute('data-sage-language', nextDraft.language)
     }
   }
 
@@ -304,10 +306,6 @@ function ObservedGroupsPane({ heading, note, groups, settings, onNavigatePage }:
   readonly onNavigatePage?: (page: '扩展' | '工作区') => void
 }): ReactNode {
   const [readKind, setReadKind] = useState<'pending' | 'read' | 'unavailable'>(settings === undefined ? 'unavailable' : 'pending')
-  const [securityToggles, setSecurityToggles] = useState<Record<string, boolean>>(() => {
-    const bag = readSessionWindowBag() as { securityScanLevels?: Record<string, boolean> }
-    return { '静态检查（免费）': true, '轻量扫描': true, '深度扫描': false, ...(bag.securityScanLevels ?? {}) }
-  })
   useEffect(() => {
     if (settings === undefined) return
     const unsubscribe = settings.subscribe((snapshot) => {
@@ -333,8 +331,6 @@ function ObservedGroupsPane({ heading, note, groups, settings, onNavigatePage }:
       <ul>
         {group.rows.map((row) => {
           const isJumpExtension = heading === '扩展管理' && row.label === '已安装扩展'
-          const isSecurityRow = heading === '安全' && settings !== undefined
-          const enabled = securityToggles[row.label] === true
           return <li className="settings-observed-row" key={row.label}>
             <span className="settings-row-tile" aria-hidden="true"><Icon name={group.icon} size={14} /></span>
             <span className="settings-row-text">
@@ -345,25 +341,12 @@ function ObservedGroupsPane({ heading, note, groups, settings, onNavigatePage }:
               ? <button type="button" className="text-button" aria-label="前往扩展页"
                 onClick={() => onNavigatePage('扩展')}>前往扩展页</button>
               : null}
-            {isSecurityRow
-              ? <button type="button" role="switch" aria-checked={enabled} aria-label={`切换 ${row.label}`}
-                className={enabled ? 'switch-pill active' : 'switch-pill'}
-                onClick={() => {
-                  setSecurityToggles((prev) => {
-                    const next = { ...prev, [row.label]: !enabled }
-                    writeSessionWindowBag({ securityScanLevels: next })
-                    return next
-                  })
-                }} />
-              : null}
             <span className="settings-observed-state">
               {settings === undefined
                 ? '未接线'
                 : isJumpExtension && onNavigatePage !== undefined
                   ? '已接通'
-                  : isSecurityRow
-                    ? (enabled ? '已启用' : '已关闭')
-                    : '未接线'}
+                  : '未接线'}
             </span>
           </li>
         })}

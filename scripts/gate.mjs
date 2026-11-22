@@ -191,6 +191,7 @@ const CHECKS = [
         vendorDesktopManifestText: readRepoText('vendor/dsh-desktop/dsh-plugin-desktop/package.json'),
         seedUserPatchText: readRepoText('apps/sage-shell/seed/cordis.patch.yml'),
         trackedFixturePaths,
+        architectureText: readRepoText('docs/architecture.md'),
       })
     },
   },

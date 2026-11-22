@@ -170,3 +170,31 @@ export function writeExtensionsCategoryLayer(
     return false
   }
 }
+
+export function removeExtensionsCategoryEntry(
+  paths: SagePaths,
+  category: 'skills' | 'connectors' | 'agents',
+  id: string,
+): boolean {
+  const trimmed = id.trim()
+  if (trimmed === '' || trimmed.length > 128) return false
+  const target = join(paths.root, 'extensions', `${category}.json`)
+  if (!existsSync(target)) return true
+  const tmp = `${target}.${randomUUID()}.tmp`
+  try {
+    const raw = readFileSync(target, 'utf8').trim()
+    if (raw === '' || raw === '[]') return true
+    const parsed: unknown = JSON.parse(raw)
+    if (!Array.isArray(parsed)) return false
+    const remaining = parsed.filter((el) => {
+      const dec = declaredEntries(el)
+      return dec === undefined || !dec.some((d) => d.id === trimmed)
+    })
+    writeFileSync(tmp, JSON.stringify(remaining, null, 2), { encoding: 'utf8', mode: 0o600, flag: 'wx' })
+    renameSync(tmp, target)
+    return true
+  } catch {
+    try { rmSync(tmp, { force: true }) } catch {}
+    return false
+  }
+}

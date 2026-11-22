@@ -195,6 +195,19 @@ export function checkSageShellPin(input) {
     }
   }
 
+  // S05 (ADR-0519): 架构地图（docs/architecture.md）中的运行时版本字面量必须与 seed 事实源一致，防 P-07 文档静默漂移。
+  if (input.architectureText !== undefined && input.architectureText !== null && seed !== null) {
+    const canonicalVer = seed.get('@deepseek-ai/dsh') ?? seed.get('@deepseek-ai/dsh-base')
+    if (canonicalVer !== undefined) {
+      const m = /Sage 产品线运行时\s*=\s*`apps\/sage-shell\/seed`\s*的 npm 精确版本（([^）]+)）/u.exec(input.architectureText)
+      if (m === null) {
+        violations.push('docs/architecture.md 缺少「Sage 产品线运行时 = `apps/sage-shell/seed` 的 npm 精确版本（<ver>）」锚点——文档基座事实无法对账')
+      } else if (m[1].trim() !== canonicalVer) {
+        violations.push(`docs/architecture.md 声明的运行时版本（${m[1].trim()}）与 seed 实际版本（${canonicalVer}）不一致（P-07 文档漂移）`)
+      }
+    }
+  }
+
   // 比对被跳过不等于比对通过：把缩小的分母写进 note，让它在 gate 读数里可见。
   const degraded = []
   if (input.vendorDesktopManifestText === null) degraded.push('vendor/dsh-desktop/dsh-plugin-desktop/package.json 不可读，electron 版本一致性比对未跑')
