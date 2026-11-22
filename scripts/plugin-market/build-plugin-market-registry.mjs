@@ -12,7 +12,7 @@ const repoRoot = fileURLToPath(new URL('../../', import.meta.url))
 const defaultAssetsRoot = join(repoRoot, 'assets/plugin-market')
 const defaultProjection = join(repoRoot, 'apps/sage-shell/src/product/plugin-market-registry.generated.ts')
 
-export const PINNED_DSH_PEER_VERSION = '0.2.1-rc.5'
+export const PINNED_DSH_PEER_VERSION = '0.2.2-rc.5'
 export const CATALOG_INDEX_URL = 'https://cdn.jsdelivr.net/npm/dsh-plugin-catalog/index.json'
 const CATALOG_FORMAT = 1
 const TIERS = Object.freeze(['preinstalled', 'recommended'])

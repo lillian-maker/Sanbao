@@ -20544,6 +20544,36 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0525",
+      "title": "ADR-0525 · Wave 7 B01 运行时基座前进到 0.2.2-rc.5 与 cordis@4.1.0",
+      "status": "accepted（2026-11-22，用户显式授权豁免 14 天观察窗启动 Wave 7 `B01`）",
+      "date": "2026-11-22",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "壳与 seed 全部 @deepseek-ai/dsh* 统一钉 0.2.2-rc.5，@deepseek-ai/cordis 钉 4.1.0，cordis-plugin-include/group 钉 1.1.0，electron 保持 43.3.0。",
+          "constraints": [
+            "壳与 seed 同名包版本严格一致",
+            "与行为变更分开独立提交"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "按 ADR-0326 执行第七次跨代重观测重发，重封 session-prompt 兼容矩阵并同步文档与市场注册表 peer 版本。",
+          "constraints": [
+            "物化根校验必须输出 runtime pair matches the recording"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "B01 提交仅含版本钉定、锁文件、重发产物与版本常量同步，不含新增业务路由或界面组件。",
+          "constraints": [
+            "遵循 ADR-0008 pin 独立提交纪律"
+          ]
+        }
+      ]
     }
   ]
 }

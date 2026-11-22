@@ -15,8 +15,8 @@ import {
   rowBlockRange,
 } from './emitter.mjs'
 
-test('CR-SB-001: extracts 0.2.1-rc.5 standard.patch.yml plugins and supports indentation-aware rowBlockRange', () => {
-  assert.equal(SOURCE_DSH_VERSION_021, '0.2.1-rc.5')
+test('CR-SB-001: extracts 0.2.x standard.patch.yml plugins and supports indentation-aware rowBlockRange', () => {
+  assert.equal(SOURCE_DSH_VERSION_021, '0.2.2-rc.5')
   const pluginsText = extractStandardPlugins(STANDARD_PATCH_021)
   assert.ok(!pluginsText.includes('dsh-workflow-worker-thread'))
   assert.ok(pluginsText.includes('workflow-ptc'))

@@ -605,6 +605,7 @@
 | ADR-0522 | Wave 4 任务详情 69 帧全态收口（F02）：输入框专家/技能弹层错误重试、斜杠命令与快捷模板双分组、一键上传与发送前上下文预览（D1）；会话流内联帧 06 并行子任务卡、`⌘⇧F` 消息分叉与帧 12/`2736:43` 范围及 token 消耗估算授权（D2）；超 12 轮长会话顶部游标加载历史并补偿 `scrollHeight` 保滚动锚（D3）；右栏真实参与者派生与 6 标签硬上限（D4）。 | accepted（2026-11-22） | [Note](../notes/implemented/architecture/2026-11-22-wave4-f02-task-detail-closure.md) |
 | ADR-0523 | Wave 5 多专家交接信封与独立审校、自建专家团队激活、收件唤醒漏斗及双模自动化：Playbook 跨步传递 `<playbook_handoff_envelope>`、禁止同专家自审（`verifier-same-as-executor`）并动态注入 `USR-*/TEAM-*` 人设（D1）；输入框 `@团队` 点选、七步向导一句话草稿续写与帧 22 已验收任务原位存为 Playbook（D2）；帧 52 收件四级唤醒漏斗近 7 日实测计数、分诊草稿生成与帧 58–59 双模自动化切换保态及 `296×200` 未保存退出确认（D3）。 | accepted（2026-11-22） | [Note](../notes/implemented/architecture/2026-11-22-wave5-orchestration-experts-inbox-automation.md) |
 | ADR-0524 | Wave 6 在环评测与 `Pass^k`、四载体最小 Diff 验签进化及模态感知选路：`scripts/eval/run.mjs` 新增 `--runner harness`、`judge.rubric`、`Pass^k`、成本时延统计与 `reportDigest` 签名（D1）；五源摩擦信号映射四类载体、只读评测尺防篡改守卫（`verifier-immutable-target`）与零回退摘要验签（D2）；含图输入自动提权链内视觉模型或预警，并支持脱敏蒸馏轨迹 JSONL 导出（D3）。 | accepted（2026-11-22） | [Note](../notes/implemented/architecture/2026-11-22-wave6-eval-evolution-modality.md) |
+| ADR-0525 | Wave 7 B01 运行时基座前进到 `0.2.2-rc.5` 与 `cordis@4.1.0`（第七次跨代重发）：壳与 seed 单一车系钉 `0.2.2-rc.5` + `cordis@4.1.0` + `include/group@1.1.0`（D1）；按 `ADR-0326` 重录制并重封兼容矩阵实现 `covered-by-shipped`（D2）；遵循 `ADR-0008` 与 `B02`/`B03` 行为变更独立分提交（D3）。 | accepted（2026-11-22） | [Note](../notes/implemented/architecture/2026-11-22-wave7-b01-runtime-foundation-0-2-2.md) |
 - 日期：YYYY-MM-DD
 - 决策者：<人/角色>
 - 决策记录：[Note](../notes/{lifecycle}/{class}/YYYY-MM-DD-topic.md)

@@ -6,7 +6,7 @@
 
 | 层 | 位置 | 说明 |
 | --- | --- | --- |
-| 基座参照系 | `vendor/dsh-desktop/deepseek-harness/` | 上游源码参照系，pin 到 `b830ec95`（0.2.1-rc.5；`vendor/dsh-desktop.pin` 的 `harness-submodule`）。**Sage 产品线运行时 = `apps/sage-shell/seed` 的 npm 精确版本（0.2.1-rc.5）**。legacy 发行线与 `harness-runtime-source` 物化参照随 Tier E 退役不再参与任何构建。**只读**（[ADR-0008](adr/ADR-0008.md)、[ADR-0192](adr/ADR-0192.md)） |
+| 基座参照系 | `vendor/dsh-desktop/deepseek-harness/` | 上游源码参照系，pin 到 `b830ec95`（0.2.1-rc.5；`vendor/dsh-desktop.pin` 的 `harness-submodule`）。**Sage 产品线运行时 = `apps/sage-shell/seed` 的 npm 精确版本（0.2.2-rc.5）**。legacy 发行线与 `harness-runtime-source` 物化参照随 Tier E 退役不再参与任何构建。**只读**（[ADR-0008](adr/ADR-0008.md)、[ADR-0192](adr/ADR-0192.md)） |
 | 壳层 fork | `vendor/dsh-desktop/` | 嵌套仓库，pin 见 `vendor/dsh-desktop.pin`；改 pin 与行为变更分开提交 |
 | 运行时来源 | `apps/sage-shell/seed` + `apps/sage-shell/node_modules` | Sage 构建消费 seed 声明的 npm 精确版本与壳依赖闭包（`packaging-sage/scripts/produce-inputs.mjs` 物化）；`vendor/dsh-desktop/dsh-plugin-desktop/node_modules` 的 0.1.5-rc.2 物化仅作历史 provenance 参照，不被 Sage 构建消费 |
 | 二开插件 | （无） | `packages/` 已整体删除（2026-11-14 装配裁决：唯一装配包 `dsh-task-board-local` host 半 pending、client 半未加载，退出 `COMPOSED_PACKAGES`）；组装机制保留在 `apps/sage-shell/src/profile/layout.ts`，重新准入需同时满足产物契约与数据根归属双判据（ADR-0372） |
@@ -60,7 +60,7 @@
 跳过（skip）是**第三态**：日常模式下不改变退出码，但汇总行会独立成句地点名「未核对 N 项（不是通过）」；
 **Sage 发布前那一次运行**用 `pnpm run gate:strict`（= Sage full + `--require-no-skip`），skip 计为非零退出（P-17 / ADR-0148）。
 
-## 1. DSH 基座事实（Sage 产品线当前运行时 = deepseek-harness 0.2.1-rc.5（seed/壳 devDeps 同版，见 `apps/sage-shell/seed/package.json` 与 `vendor/dsh-desktop.pin`，[ADR-0192](adr/ADR-0192.md)）；legacy 发行线已退役，LUTE 2.5.0 = DSH 2.0.10 / runtime 0.1.5-rc.2 仅作历史记录；生产机现状**未核实**）
+## 1. DSH 基座事实（Sage 产品线当前运行时 = deepseek-harness 0.2.2-rc.5（seed/壳 devDeps 同版，见 `apps/sage-shell/seed/package.json` 与 `vendor/dsh-desktop.pin`，[ADR-0192](adr/ADR-0192.md)）；legacy 发行线已退役，LUTE 2.5.0 = DSH 2.0.10 / runtime 0.1.5-rc.2 仅作历史记录；生产机现状**未核实**）
 
 > **退役标记（2026-11-14，Tier E）**：下文 blockquote 内引用的 `packaging/`、`dsh-patches/`、
 > `packages/` 旧插件路径均已删除，仅作历史观察保留；括号内链接如失效按历史记录对待。

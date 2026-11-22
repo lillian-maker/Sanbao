@@ -13,7 +13,7 @@ upstream-sha: 697e7d782cbfc2b9e8fa0ac862ef26bba9ac1326
 lute-branch: lute-v2.0.10
 lute-sha: 62c600f8e5c3f45c69439ed96ce3b51adc630795
 harness-submodule: b830ec950faba0a46dda564be3e2d854afed94f1
-harness-submodule-role: read-only-ref（ADR-0008：Sage 运行时源码参照系；Sage 产品线运行时 = apps/sage-shell/seed 的 npm 精确版本（0.2.1-rc.5），本检出不参与构建）
+harness-submodule-role: read-only-ref（ADR-0008：Sage 运行时源码参照系；Sage 产品线运行时 = apps/sage-shell/seed 的 npm 精确版本（0.2.2-rc.5），本检出不参与构建）
 # 2026-10-02（Sage 内核升级 K1）：参照检出前进到 0.2.0-rc.2（tag dsh-v0.2.0-rc.2）。
 # 2026-11-15（Sage 运行时基座升级）：参照检出前进到 0.2.1-rc.5（tag dsh-v0.2.1-rc.5，sha b830ec95）。
 # 运行时源（历史 provenance）：D 轨道 270/270 tgz 曾物化落在 vendor checkout

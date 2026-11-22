@@ -237,8 +237,8 @@ export function checkExpertRegistryAndBundles(options = {}) {
   // CR-SB-001 & CR-SB-005: verify 0.2.x declaration emitter and readonly plugin trimming
   if (options.checkEmitter !== false) {
     try {
-      if (SOURCE_DSH_VERSION_021 !== '0.2.1-rc.5') {
-        violations.push(`Expected SOURCE_DSH_VERSION_021=0.2.1-rc.5, got ${SOURCE_DSH_VERSION_021}`)
+      if (SOURCE_DSH_VERSION_021 !== '0.2.2-rc.5') {
+        violations.push(`Expected SOURCE_DSH_VERSION_021=0.2.2-rc.5, got ${SOURCE_DSH_VERSION_021}`)
       }
       const basePlugins = extractStandardPlugins(STANDARD_PATCH_021)
       const roPlugins = renderPluginRows({

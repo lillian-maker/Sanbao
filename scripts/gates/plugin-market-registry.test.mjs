@@ -81,5 +81,5 @@ test('T16: loadPluginMarketRegistry emits the projection consumed by the rendere
   const { registry, moduleSource } = loadPluginMarketRegistry()
   assert.equal(registry.entries.length, 8)
   assert.ok(moduleSource.includes('PLUGIN_MARKET_REGISTRY'))
-  assert.ok(moduleSource.includes("SAGE_DSH_PEER_VERSION = '0.2.1-rc.5'"))
+  assert.ok(moduleSource.includes("SAGE_DSH_PEER_VERSION = '0.2.2-rc.5'"))
 })

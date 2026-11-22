@@ -3,7 +3,7 @@
 // and server-side fail-closed Readonly Policy Gate kernel.
 import { createHash } from 'node:crypto'
 
-export const SOURCE_DSH_VERSION_021 = '0.2.1-rc.5'
+export const SOURCE_DSH_VERSION_021 = '0.2.2-rc.5'
 
 // Canonical 0.2.1-rc.5 standard.patch.yml from @deepseek-ai/dsh-web-app@0.2.1-rc.5/presets/standard.patch.yml
 // (22 top-level plugin rows incl. time-context/tool-schedule/tool-plugin-market + 10 nested group rows; uses persona.config.prefix, workflow-ptc, present, tool-plugin-manager).

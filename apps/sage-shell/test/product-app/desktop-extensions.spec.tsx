@@ -590,7 +590,7 @@ describe('the extensions store wiring (P04 wave: installed.plugins.empty)', () =
     // all visible — no safety fact hides behind a detail page.
     const sellerCard = preinstalledSection.querySelector('[data-market-entry="dsh-plugin-seller-protocol"]') as HTMLElement
     expect(sellerCard.getAttribute('data-trust')).toBe('verified')
-    expect(sellerCard.textContent).toContain('兼容 0.2.1-rc.5')
+    expect(sellerCard.textContent).toContain('兼容 0.2.2-rc.5')
     expect(sellerCard.textContent).toContain('凭据')
     // T16 runtime fold: observed Loader rows render as mount evidence — never an install claim.
     expect(sellerCard.textContent).toContain('运行时在位')
@@ -598,7 +598,7 @@ describe('the extensions store wiring (P04 wave: installed.plugins.empty)', () =
     expect(translatorCard.getAttribute('data-trust')).toBe('official')
     // Pin 0.2.1 unblocked translator: the npm train package mounts and its exact-pinned
     // peers satisfy — the card must now say compatible and mounted instead of blocked.
-    expect(translatorCard.textContent).toContain('兼容 0.2.1-rc.5')
+    expect(translatorCard.textContent).toContain('兼容 0.2.2-rc.5')
     expect(translatorCard.textContent).toContain('运行时在位')
     const imCard = recommendedSection.querySelector('[data-market-entry="@xmanrui/dsh-im"]') as HTMLElement
     expect(imCard.textContent).toContain('兼容性待验证')
@@ -616,7 +616,7 @@ describe('the extensions store wiring (P04 wave: installed.plugins.empty)', () =
     const catalogSection = board.querySelector('section[aria-label="社区目录"]') as HTMLElement
     expect(catalogSection.textContent).toContain('匹配 2 条')
     const alphaCard = catalogSection.querySelector('[data-market-entry="alpha-plugin"]') as HTMLElement
-    expect(alphaCard.textContent).toContain('兼容 0.2.1-rc.5')
+    expect(alphaCard.textContent).toContain('兼容 0.2.2-rc.5')
     const betaCard = catalogSection.querySelector('[data-market-entry="beta-plugin"]') as HTMLElement
     expect(betaCard.textContent).toContain('兼容性待验证')
 
