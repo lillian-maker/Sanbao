@@ -6,14 +6,14 @@
     "host": {
       "identity": "host:sage-shell-host",
       "version": "5.0.0",
-      "artifactDigest": "sha256:eb2fedc73e0378d6434fdc267dbd561c0a5075699be72d51cea598a4339d729b",
+      "artifactDigest": "sha256:5497322f3171d575e3f50d72d1c7765ce6b3397c33add0d2fb2b5ebefcddb860",
       "contractDigest": "sha256:77012eafbdc5852ad542a63128da61423afd2ed70e798eab8d5945e3de0f5929",
       "behaviorConfigurationDigest": "sha256:f6367b27c9b5cee27bd3e51da93e1bd500b661f50623e9eef1fa4794f8fe9460"
     },
     "harness": {
       "identity": "harness:@deepseek-ai/dsh",
       "version": "0.2.2-rc.5",
-      "artifactDigest": "sha256:eb2fedc73e0378d6434fdc267dbd561c0a5075699be72d51cea598a4339d729b",
+      "artifactDigest": "sha256:5497322f3171d575e3f50d72d1c7765ce6b3397c33add0d2fb2b5ebefcddb860",
       "contractDigest": "sha256:bb9a215829ec1c2ffb4a6b7ade0d9a874d41310d24f048c4bae054f9f1e40d29",
       "behaviorConfigurationDigest": "sha256:f014d520095e71d7d0e1b927dcb809540dfa4d9f39c914403a90a3f5513b42e4"
     },
@@ -59,25 +59,25 @@
     "protocolContractDigest": "sha256:77012eafbdc5852ad542a63128da61423afd2ed70e798eab8d5945e3de0f5929",
     "launchPolicyDigest": "sha256:f6367b27c9b5cee27bd3e51da93e1bd500b661f50623e9eef1fa4794f8fe9460",
     "overlayPolicyDigest": "sha256:f014d520095e71d7d0e1b927dcb809540dfa4d9f39c914403a90a3f5513b42e4",
-    "runtimeDescriptorDigest": "urn:sage:runtime-descriptor:sha256:0097edee6e93abcc5c3c76f1c5e4d34e3cb10ea392f7c443904f1885c59864b4"
+    "runtimeDescriptorDigest": "urn:sage:runtime-descriptor:sha256:739fa8f41e5d32715c127ce3f5aa753129fdfa2c2287be889cb87b7cf861bc22"
   },
   "evidence": {
     "schemaVersion": "sage.runtime-inventory-evidence.v2",
     "canonicalizationVersion": "sage.compatibility-canonical-json.v2",
-    "runtimeDescriptorDigest": "urn:sage:runtime-descriptor:sha256:0097edee6e93abcc5c3c76f1c5e4d34e3cb10ea392f7c443904f1885c59864b4",
-    "activeGeneration": "6e2b2e0c-e5fc-4698-afbf-1b38f09bf6de",
-    "receiptDigest": "sha256:a63023900ecc8cb08f7db28a83319a667576d4bc5043e373c5b161dee4d8dbfb",
-    "materializationInstanceDigest": "sha256:1cbb7d83bfbe2e7139372da594c83d55b115f1ce68c2e1fbb1c618754b06bb05",
-    "artifactAttestationDigest": "sha256:197910cd98647142ec2db664ea392db241f050187f23e877e51a3981acbd2232",
+    "runtimeDescriptorDigest": "urn:sage:runtime-descriptor:sha256:739fa8f41e5d32715c127ce3f5aa753129fdfa2c2287be889cb87b7cf861bc22",
+    "activeGeneration": "5eaea12f-92d0-452f-909f-d03714f50229",
+    "receiptDigest": "sha256:1e3ee1d7f1224ed03f9ad467180d789bfc9e26eb27c6bb2075aa55703aa835bf",
+    "materializationInstanceDigest": "sha256:fe462cc87edfcf6e0f19f1f0eb07939456c6e327a772ed06ca83a7945f6a91d3",
+    "artifactAttestationDigest": "sha256:46523b8b8d8f9e72cfddfae5bf7219f9c0fd46fbd90c2dd38ccb3b11bbfac35c",
     "registrySnapshotDigest": "sha256:2df0b0211a34e320c4b49c6ff741e1118cd62c1f9f7cd2bd9cb135cf19a5bfa1",
-    "bootId": "sage-host:d5bad064-50a7-49e8-b0f9-2ba0e5b1a21b",
+    "bootId": "sage-host:96c08a8a-e00e-47a8-8223-79c80183060e",
     "runtimeGeneration": 1,
-    "observedAt": "2026-11-22T14:28:33.739Z",
-    "expiresAt": "2026-11-22T14:29:03.739Z",
-    "healthObservationDigest": "sha256:52dc998b3d6aec41aa078acc54561962b8cb109c290e90e9703584e8e35b42a4",
-    "livenessObservationDigest": "sha256:fffd9ddc1b78a74232f6bbe680ddb0e2ca89e79b9c491fca9497280ce2ba3c85",
-    "instanceAuthorityDigest": "sha256:51991e46e136ab48f66d7d92ef98fc78b0fed3e63a8aad8e5bd212dc8b10cf57",
-    "mainObservationProvenanceDigest": "sha256:0c5d2c1a230e35331fa1566fe53a66ee8fb53cc85e7c5563a518104ba359b037",
-    "inventoryEvidenceDigest": "urn:sage:inventory-evidence:sha256:6f488e380416513f6c4c11f30ede612b14db0433d32d98bdd872f4d8a9fd1a20"
+    "observedAt": "2026-11-22T15:48:03.265Z",
+    "expiresAt": "2026-11-22T15:48:33.265Z",
+    "healthObservationDigest": "sha256:09f86b7fd02a56adc935840d200c421b6f6ca071d02deb8b8095af89adbc913c",
+    "livenessObservationDigest": "sha256:142684529c9030b7b2827509719a57f3ee533abbd687956575d6f7dbae245f83",
+    "instanceAuthorityDigest": "sha256:8d24c7304a58445150881ca1908cd31ffab825d74159a642b415f03dc04bd85a",
+    "mainObservationProvenanceDigest": "sha256:f09389ea96cd77fd9da327d91b4ee67a64310552a292d49ba3ffbc94236cfaba",
+    "inventoryEvidenceDigest": "urn:sage:inventory-evidence:sha256:0ac71eb9fd858931c15085cb4460aaff521d73b06dd2ba814f8eb76f7d9dd286"
   }
 }

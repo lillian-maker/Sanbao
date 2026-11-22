@@ -20603,6 +20603,36 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0527",
+      "title": "ADR-0527 · 0.2.2-rc.5 原生多平台载荷精确投影与纯 arm64 打包验真",
+      "status": "accepted（2026-11-22，方案 1 真机视觉与 `0.2.2-rc.5` 内测打包验真发现并根治）",
+      "date": "2026-11-22",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "在 installed-profile-normalization.ts 中新增 dsh-experimental-cua-macos@0.2.2-rc.5 与 libreoffice-kit@0.2.3 的精确 arm64 平台投影，开发物化与打包共用单一裁剪定义。",
+          "constraints": [
+            "版本或保留目录不匹配必须 fail closed 抛错",
+            "严禁放宽 validate-mach-o.mjs 的单架构红线"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "基于纯 arm64 裁剪结果重封 session-prompt 兼容矩阵并重锚单测常量，保证开发与打包模板 artifactSetDigest 一致。",
+          "constraints": [
+            "materialize 必须输出 covered-by-shipped 与 runtime pair matches the recording"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "将二期规格与 26 张执行票据更新为 stable 完成态并登记 ADR-0519..0527 证据链。",
+          "constraints": [
+            "全部相对 Markdown 链接须通过 docs-link-integrity 校验"
+          ]
+        }
+      ]
     }
   ]
 }

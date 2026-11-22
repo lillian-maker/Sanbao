@@ -3,7 +3,7 @@ title: Sage AI Agent 全模块补齐、Figma 主稿 UI/UX 对齐与基座升级�
 doc_type: workflow
 module: sage-shell
 topic: agent-architecture-figma-uiux-execution-tickets
-status: draft
+status: stable
 created: 2026-11-22
 updated: 2026-11-22
 owner: self
@@ -13,7 +13,7 @@ source: human+ai
 # Sage AI Agent 全模块补齐、Figma 主稿 UI/UX 对齐与基座升级执行票据
 
 - 日期：2026-11-22
-- 状态：执行计划与票据基线（`draft`；票据定义范围、依赖与可证伪验收判据，不代表已完成）
+- 状态：已完成（`stable`；全部 7 个波次共 26 张票据已完成代码实现、单测闭环、`0.2.2-rc.5` 隔离物化与内测 `Sage.app` 装配验真，登记至 `ADR-0519`–`ADR-0527`）
 - 架构规格：[AI Agent 全模块、Figma 主权威 UI/UX 与基座升级架构规格](../specs/2026-11-22-agent-architecture-uiux-baseline-upgrade-spec.md)
 - UI/UX 唯一主设计源：Figma `Sage App 设计 (Copy)`（File Key：`8LZxd2KgLGVNfBwlmjCzMr`，Page `0:1` 20 个产品分区 + `组件库` 823 组件 + Page `2005:2` 990 个极端内容排版审计帧，版本 `2422863507779785953`）。不再以 `sanbao_ui` 或 Qoder 截图作为新界面依据。
 - Agent 模块承接：票据 `A18`–`A27` 连续承接 [`docs/plans/agent-modules.json`](agent-modules.json)（`A01`–`A17`）。
@@ -33,15 +33,15 @@ source: human+ai
 
 ### 0.2 七波次执行计划
 
-| 波次 | 目标 | 票据组合 | 里程碑验收出口 |
+| 波次 | 状态与提交证据 | 票据组合 | 里程碑验收出口 |
 | --- | --- | --- | --- |
-| **Wave 1 · 宿主止血、Sanbao/Qoder 残留清零与 Figma 契约换锚** | 不改基座 pin，先修 Finder `PATH`、Safe Mode、假设置与异源 UI 残留 | `S01`、`S02`、`S03`、`S04`、`S05` | Finder 启动可调本地 CLI/MCP；`Qoder`/`仓库 Wiki` 等非 Figma 面清零；契约换锚至 `8LZxd2KgLGVNfBwlmjCzMr` |
-| **Wave 2 · Figma 壳层/引导/组件防破版 + 上下文/记忆/知识闭环** | 对齐侧栏 `256px`、五套主题引导、资料详情与引用开关、自动记忆与工作区召回 | `F01`、`A18`、`A19`、`A20`、`F05` | 侧栏/断点/快捷键对齐帧 03/24/25/99–104；`autoMemory` 四检候选闭环；帧 39–42 资料引用开关与 9 类统一搜索打通 |
-| **Wave 3 · 工具/MCP 一体化连接 + 确定性算子与成果资产库** | 打通帧 43–46 扩展连接、跨境确定性工具、帧 23 审核改写与帧 54–56 成果库 | `A21`、`F06`、`A22`、`F03`、`F07` | 连接器详情内一站配凭据；模型可调跨境核算工具；审核卡一键生成改写版 v2；成果页支持 6 类资产筛选与版本恢复 |
-| **Wave 4 · Figma 任务工作台深水区（69 帧全态收口）** | 闭合输入框三弹层三态、估算与分体授权、右栏 6 标签、并行卡、分叉与长对话上翻 | `F02` | 帧 03–14 及新增弹层/估算/授权状态帧全部闭环；长会话 >12 轮无缝上翻 |
-| **Wave 5 · 多专家交接、自建团队/专家七步与收件/自动化唤醒** | 打通帧 21–22 编排保存、帧 30–38 团队与自建专家、帧 47–60 收件唤醒漏斗与双模自动化 | `A26`、`F04`、`A23`、`F08` | Playbook 跨步传交接包 + Verifier 审校；`@团队` 可交办；新建专家七步真落盘；收件四级唤醒与自动化双模来源保持上线 |
-| **Wave 6 · Harness 在环评测、四载体自进化与模态感知路由** | 建立「模型 × Harness」真实回归门禁与数据飞轮 | `A24`、`A25`、`A27` | `eval --runner harness` 输出 `Pass@3/Pass^3`；全会话失败可产规则/技能最小 Diff 并验签晋级；支持模态选路与脱敏导出 |
-| **Wave 7 · 基座 `0.2.2-rc.5` 锁步升级与 `DSH NEXT` 能力准入** | 观察窗届满后独立升基座，分批开放 `agent-team`/`worktree`/受控浏览器/CUA | `B01` → `B02` → `B03` | `0.2.2-rc.5` + `Cordis 4.1.0` 全绿；`agent-team` 与 `worktree` 赋能并行编排；高权限伴随能力按需受控开启 |
+| **Wave 1 · 宿主止血、Sanbao/Qoder 残留清零与 Figma 契约换锚** | 已完成（`685ec754` / [ADR-0519](../adr/ADR-0519.md)） | `S01`、`S02`、`S03`、`S04`、`S05` | Finder 启动可调本地 CLI/MCP；`Qoder`/`仓库 Wiki` 等非 Figma 面清零；契约换锚至 `8LZxd2KgLGVNfBwlmjCzMr` |
+| **Wave 2 · Figma 壳层/引导/组件防破版 + 上下文/记忆/知识闭环** | 已完成（`a0074a10` / [ADR-0520](../adr/ADR-0520.md)） | `F01`、`A18`、`A19`、`A20`、`F05` | 侧栏 `256px` / 断点 / 快捷键对齐；`autoMemory` 四检候选闭环；帧 39–42 资料引用开关与 9 类统一搜索打通 |
+| **Wave 3 · 工具/MCP 一体化连接 + 确定性算子与成果资产库** | 已完成（`c920192c` / [ADR-0521](../adr/ADR-0521.md)） | `A21`、`F06`、`A22`、`F03`、`F07` | 连接器详情内一站配凭据；主进程跨境核算算子与产物预检；审核卡一键生成改写核对；成果页五类资产库与无损恢复 `v3` |
+| **Wave 4 · Figma 任务工作台深水区（69 帧全态收口）** | 已完成（`22b74f4b` / [ADR-0522](../adr/ADR-0522.md)） | `F02` | 输入框三弹层重试、斜杠双分组、并行子任务卡、估算授权、`⌘⇧F` 分叉、右栏 6 标签上限与超 12 轮原位上翻闭环 |
+| **Wave 5 · 多专家交接、自建团队/专家七步与收件/自动化唤醒** | 已完成（`54383858` / [ADR-0523](../adr/ADR-0523.md)） | `A26`、`F04`、`A23`、`F08` | Playbook 跨步交接信封 + 独立 Verifier 审校；`USR-*/TEAM-*` 激活与 `@团队`；七步向导草稿；收件四级唤醒与双模自动化 |
+| **Wave 6 · Harness 在环评测、四载体自进化与模态感知路由** | 已完成（`a03ffa42` / [ADR-0524](../adr/ADR-0524.md)） | `A24`、`A25`、`A27` | `eval --runner harness` 输出 `Pass^k` 与 `reportDigest`；五源四载体最小 Diff 防篡改验签；模态选路与脱敏轨迹导出 |
+| **Wave 7 · 基座 `0.2.2-rc.5` 锁步升级、能力准入与打包验真** | 已完成（`59b98894` / [ADR-0525](../adr/ADR-0525.md)、`2ce33ee8` / [ADR-0526](../adr/ADR-0526.md)、[ADR-0527](../adr/ADR-0527.md)） | `B01` → `B02` → `B03` | `0.2.2-rc.5` + `Cordis 4.1.0` 全绿；`agent-team`/`worktree`/沙盒受控开关；纯 `arm64` `Sage.app` 装配与真窗视觉通过 |
 
 ```text
 Wave 1: S01 ─> S04 ────────────────────────────────────────────────────────────┐

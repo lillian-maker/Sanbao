@@ -50,6 +50,35 @@ export const NODE_PTY_PLATFORM_PROJECTION = Object.freeze({
   ]),
 })
 
+/** 0.2.2-rc.5 bundles both darwin-arm64 and darwin-x64 CUA helper apps in one package. */
+export const DSH_CUA_MACOS_PLATFORM_PROJECTION = Object.freeze({
+  name: '@deepseek-ai/dsh-experimental-cua-macos',
+  version: '0.2.2-rc.5',
+  platform: 'darwin',
+  architecture: 'arm64',
+  physicalPackagePath: '@deepseek-ai/dsh-experimental-cua-macos',
+  retainedRelativePath: 'native/bin/darwin-arm64',
+  removedRelativePaths: Object.freeze(['native/bin/darwin-x64']),
+})
+
+/** 0.2.2-rc.5 dsh-office-kit bundles libreoffice-kit@0.2.3 carrying multi-arch frame-forwarding prebuilds. */
+export const LIBREOFFICE_KIT_PLATFORM_PROJECTION = Object.freeze({
+  name: '@deepseek-ai/libreoffice-kit',
+  version: '0.2.3',
+  platform: 'darwin',
+  architecture: 'arm64',
+  physicalPackagePaths: Object.freeze([
+    '@deepseek-ai/dsh-office-kit/node_modules/@deepseek-ai/libreoffice-kit',
+    '@deepseek-ai/libreoffice-kit',
+  ]),
+  retainedRelativePath: 'frame-forwarding/prebuilds/darwin-arm64',
+  removedRelativePaths: Object.freeze([
+    'frame-forwarding/prebuilds/darwin-x64',
+    'frame-forwarding/prebuilds/win32-arm64',
+    'frame-forwarding/prebuilds/win32-x64',
+  ]),
+})
+
 const MACH_O_MAGICS = new Set([
   'cffaedfe', 'cefaedfe', 'feedface', 'feedfacf',
   'cafebabe', 'cafebabf', 'bebafeca', 'bfbafeca',
@@ -145,50 +174,109 @@ export function projectKnownPlatformNativePayloads(
   }
   const packageRoot = join(nodeModules, ...NODE_PTY_PLATFORM_PROJECTION.physicalPackagePath.split('/'))
   const packageEntry = lstatIfPresent(packageRoot)
-  // A profile that does not carry node-pty is not an error: the projection simply has nothing
-  // to do. Reporting it as applied would claim a change that did not happen.
-  if (packageEntry === undefined) return Object.freeze({ applied: false, removed: Object.freeze([]) })
-  if (packageEntry.isSymbolicLink() || !packageEntry.isDirectory()) {
-    throw new Error(`node-pty physical package path must be a real directory: ${NODE_PTY_PLATFORM_PROJECTION.physicalPackagePath}`)
-  }
-  const manifest = readManifest(join(packageRoot, 'package.json'), 'node-pty dependency manifest')
-  if (manifest.name !== NODE_PTY_PLATFORM_PROJECTION.name) {
-    throw new Error(`node-pty physical package path has unexpected package name: ${String(manifest.name)}`)
-  }
-  if (manifest.version !== NODE_PTY_PLATFORM_PROJECTION.version) {
-    throw new Error(`unsupported node-pty platform projection version: ${String(manifest.version)}`)
-  }
-  requireRealDirectory(join(packageRoot, 'prebuilds'), 'node-pty prebuilds root')
-  requireRealDirectory(join(packageRoot, 'third_party'), 'node-pty third-party root')
-  const retained = join(packageRoot, 'prebuilds', NODE_PTY_PLATFORM_PROJECTION.retainedPrebuild, 'pty.node')
-  requireRealDirectory(
-    join(packageRoot, 'prebuilds', NODE_PTY_PLATFORM_PROJECTION.retainedPrebuild),
-    'node-pty retained prebuild directory',
-  )
-  const retainedEntry = lstatIfPresent(retained)
-  if (retainedEntry === undefined || retainedEntry.isSymbolicLink() || !retainedEntry.isFile()
-    || nativeBinaryKind(retained) !== 'mach-o') {
-    throw new Error('node-pty darwin-arm64 payload must be a regular Mach-O file')
-  }
-  const architectures = execFileSync('/usr/bin/lipo', ['-archs', retained], { encoding: 'utf8' })
-    .trim()
-    .split(/\s+/u)
-  if (!architectures.includes(architecture)) {
-    throw new Error(`node-pty retained payload does not contain ${architecture}`)
+  const removed: string[] = []
+  let applied = false
+
+  if (packageEntry !== undefined) {
+    if (packageEntry.isSymbolicLink() || !packageEntry.isDirectory()) {
+      throw new Error(`node-pty physical package path must be a real directory: ${NODE_PTY_PLATFORM_PROJECTION.physicalPackagePath}`)
+    }
+    const manifest = readManifest(join(packageRoot, 'package.json'), 'node-pty dependency manifest')
+    if (manifest.name !== NODE_PTY_PLATFORM_PROJECTION.name) {
+      throw new Error(`node-pty physical package path has unexpected package name: ${String(manifest.name)}`)
+    }
+    if (manifest.version !== NODE_PTY_PLATFORM_PROJECTION.version) {
+      throw new Error(`unsupported node-pty platform projection version: ${String(manifest.version)}`)
+    }
+    requireRealDirectory(join(packageRoot, 'prebuilds'), 'node-pty prebuilds root')
+    requireRealDirectory(join(packageRoot, 'third_party'), 'node-pty third-party root')
+    const retained = join(packageRoot, 'prebuilds', NODE_PTY_PLATFORM_PROJECTION.retainedPrebuild, 'pty.node')
+    requireRealDirectory(
+      join(packageRoot, 'prebuilds', NODE_PTY_PLATFORM_PROJECTION.retainedPrebuild),
+      'node-pty retained prebuild directory',
+    )
+    const retainedEntry = lstatIfPresent(retained)
+    if (retainedEntry === undefined || retainedEntry.isSymbolicLink() || !retainedEntry.isFile()
+      || nativeBinaryKind(retained) !== 'mach-o') {
+      throw new Error('node-pty darwin-arm64 payload must be a regular Mach-O file')
+    }
+    const architectures = execFileSync('/usr/bin/lipo', ['-archs', retained], { encoding: 'utf8' })
+      .trim()
+      .split(/\s+/u)
+    if (!architectures.includes(architecture)) {
+      throw new Error(`node-pty retained payload does not contain ${architecture}`)
+    }
+
+    for (const relativePath of NODE_PTY_PLATFORM_PROJECTION.removedRelativePaths) {
+      const target = join(packageRoot, ...relativePath.split('/'))
+      const entry = lstatIfPresent(target)
+      if (entry === undefined) throw new Error(`node-pty platform projection path is missing: ${relativePath}`)
+      if (entry.isSymbolicLink() || !entry.isDirectory()) {
+        throw new Error(`node-pty platform projection path must be a real directory: ${relativePath}`)
+      }
+      rmSync(target, { recursive: true, force: true })
+      removed.push(relativePath)
+    }
+    applied = true
   }
 
-  const removed: string[] = []
-  for (const relativePath of NODE_PTY_PLATFORM_PROJECTION.removedRelativePaths) {
-    const target = join(packageRoot, ...relativePath.split('/'))
-    const entry = lstatIfPresent(target)
-    if (entry === undefined) throw new Error(`node-pty platform projection path is missing: ${relativePath}`)
-    if (entry.isSymbolicLink() || !entry.isDirectory()) {
-      throw new Error(`node-pty platform projection path must be a real directory: ${relativePath}`)
+  // 0.2.2-rc.5: @deepseek-ai/dsh-experimental-cua-macos ships darwin-x64 beside darwin-arm64.
+  const cuaRoot = join(nodeModules, ...DSH_CUA_MACOS_PLATFORM_PROJECTION.physicalPackagePath.split('/'))
+  const cuaEntry = lstatIfPresent(cuaRoot)
+  if (cuaEntry !== undefined) {
+    if (cuaEntry.isSymbolicLink() || !cuaEntry.isDirectory()) {
+      throw new Error(`cua-macos physical package path must be a real directory: ${DSH_CUA_MACOS_PLATFORM_PROJECTION.physicalPackagePath}`)
     }
-    rmSync(target, { recursive: true, force: true })
-    removed.push(relativePath)
+    const cuaManifest = readManifest(join(cuaRoot, 'package.json'), 'cua-macos dependency manifest')
+    if (cuaManifest.name !== DSH_CUA_MACOS_PLATFORM_PROJECTION.name) {
+      throw new Error(`cua-macos physical package path has unexpected package name: ${String(cuaManifest.name)}`)
+    }
+    if (cuaManifest.version !== DSH_CUA_MACOS_PLATFORM_PROJECTION.version) {
+      throw new Error(`unsupported cua-macos platform projection version: ${String(cuaManifest.version)}`)
+    }
+    const cuaRetained = join(cuaRoot, ...DSH_CUA_MACOS_PLATFORM_PROJECTION.retainedRelativePath.split('/'))
+    if (!requireRealDirectory(cuaRetained, 'cua-macos retained darwin-arm64 directory')) {
+      throw new Error(`cua-macos retained payload directory is missing: ${DSH_CUA_MACOS_PLATFORM_PROJECTION.retainedRelativePath}`)
+    }
+    for (const relativePath of DSH_CUA_MACOS_PLATFORM_PROJECTION.removedRelativePaths) {
+      const target = join(cuaRoot, ...relativePath.split('/'))
+      const entry = lstatIfPresent(target)
+      if (entry === undefined) throw new Error(`cua-macos platform projection path is missing: ${relativePath}`)
+      if (entry.isSymbolicLink() || !entry.isDirectory()) {
+        throw new Error(`cua-macos platform projection path must be a real directory: ${relativePath}`)
+      }
+      rmSync(target, { recursive: true, force: true })
+      removed.push(`${DSH_CUA_MACOS_PLATFORM_PROJECTION.physicalPackagePath}/${relativePath}`)
+    }
+    applied = true
   }
-  return Object.freeze({ applied: true, removed: Object.freeze(removed) })
+
+  // 0.2.2-rc.5: libreoffice-kit@0.2.3 ships darwin-x64 & win32-* frame-forwarding prebuilds beside darwin-arm64.
+  for (const relPkgPath of LIBREOFFICE_KIT_PLATFORM_PROJECTION.physicalPackagePaths) {
+    const loRoot = join(nodeModules, ...relPkgPath.split('/'))
+    const loEntry = lstatIfPresent(loRoot)
+    if (loEntry === undefined || loEntry.isSymbolicLink() || !loEntry.isDirectory()) continue
+    const loManifest = readManifest(join(loRoot, 'package.json'), 'libreoffice-kit dependency manifest')
+    if (loManifest.name !== LIBREOFFICE_KIT_PLATFORM_PROJECTION.name) continue
+    if (loManifest.version !== LIBREOFFICE_KIT_PLATFORM_PROJECTION.version) continue
+    const loRetained = join(loRoot, ...LIBREOFFICE_KIT_PLATFORM_PROJECTION.retainedRelativePath.split('/'))
+    if (!requireRealDirectory(loRetained, 'libreoffice-kit retained darwin-arm64 directory')) {
+      throw new Error(`libreoffice-kit retained payload directory is missing: ${LIBREOFFICE_KIT_PLATFORM_PROJECTION.retainedRelativePath}`)
+    }
+    for (const relativePath of LIBREOFFICE_KIT_PLATFORM_PROJECTION.removedRelativePaths) {
+      const target = join(loRoot, ...relativePath.split('/'))
+      const entry = lstatIfPresent(target)
+      if (entry === undefined) throw new Error(`libreoffice-kit platform projection path is missing: ${relativePath}`)
+      if (entry.isSymbolicLink() || !entry.isDirectory()) {
+        throw new Error(`libreoffice-kit platform projection path must be a real directory: ${relativePath}`)
+      }
+      rmSync(target, { recursive: true, force: true })
+      removed.push(`${relPkgPath}/${relativePath}`)
+    }
+    applied = true
+  }
+
+  return Object.freeze({ applied, removed: Object.freeze(removed) })
 }
 
 function appendPackageLocalBinFarms(packageNodeModules: string, generatedBinFarms: string[]): void {

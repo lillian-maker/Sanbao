@@ -3,7 +3,7 @@ title: Sage AI Agent 全模块缺口、Figma 主权威 UI/UX 接线与基座升�
 doc_type: architecture
 module: sage-shell
 topic: agent-architecture-figma-uiux-baseline-upgrade
-status: draft
+status: stable
 created: 2026-11-22
 updated: 2026-11-22
 owner: self
@@ -13,7 +13,7 @@ source: human+ai
 # Sage AI Agent 全模块缺口、Figma 主权威 UI/UX 接线与基座升级架构规格
 
 - 日期：2026-11-22
-- 状态：架构规格草案（`draft`，实施与改 pin 前须按波次获批）
+- 状态：已落地基线（`stable`；全部 7 个波次 26 张票据已完成实施并留痕至 [ADR-0519](../adr/ADR-0519.md)–[ADR-0527](../adr/ADR-0527.md)）
 - 关联票据：[执行计划与票据拆解](../plans/2026-11-22-agent-architecture-uiux-execution-tickets.md)
 - 前序记录：[A01–A17 模块票据](../plans/2026-11-17-agent-module-gap-tickets.md)、[A 系列台账](../plans/agent-modules.json)、[Figma 壳层对齐裁决 ADR-0448](../adr/ADR-0448.md)、[WP22 删除裁决 ADR-0474](../adr/ADR-0474.md)、[W0–W9 优化计划](../plans/2026-11-20-sage-desktop-uiux-deep-optimization.md)
 - 三大权威参照基准：
