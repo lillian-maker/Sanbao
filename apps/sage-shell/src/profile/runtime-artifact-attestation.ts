@@ -864,26 +864,41 @@ function assertInputBinding(generation: string, ownedProfileDigest: string): voi
   }
 }
 
-/** Create the fixed 0600 attestation file inside a not-yet-active generation. */
-export async function createRuntimeArtifactAttestation(input: {
+/** Seal an attestation whose artifact-set digests the caller asserts.
+ *
+ *  `createRuntimeArtifactAttestation` observes the tree itself; this variant trusts digests a
+ *  verified source already bound — generation remint copies a sealed generation byte-for-byte,
+ *  so re-observing ~38k files would only re-prove what the generation receipt already seals.
+ *  The asserted digests are still shape-checked, and every consumer re-verifies through
+ *  `verifyRuntimeArtifactAttestation`, which re-observes the tree and fails closed on drift. */
+export async function writeRuntimeArtifactAttestation(input: {
   readonly profileDir: string
   readonly generation: string
   readonly ownedProfileDigest: string
+  readonly artifactSetDigest: string
+  readonly installerMetadataDigest: string
 }): Promise<RuntimeArtifactAttestationV1> {
   assertInputBinding(input.generation, input.ownedProfileDigest)
-  // Materialization calls create and then verify before activation. Each pass
-  // has per-file and per-directory stability checks; their digest comparison
-  // gives the transaction two independent full-tree observations without four
-  // complete scans of a large pnpm tree.
-  const inspection = await inspectInstalledArtifactSetOnce(input.profileDir)
+  if (!SHA256_DIGEST.test(input.artifactSetDigest)) {
+    throw new RuntimeArtifactAttestationError(
+      'artifact-set-digest-mismatch',
+      'sage shell: asserted artifact set digest is invalid',
+    )
+  }
+  if (!SHA256_DIGEST.test(input.installerMetadataDigest)) {
+    throw new RuntimeArtifactAttestationError(
+      'installer-metadata-digest-mismatch',
+      'sage shell: asserted installer metadata digest is invalid',
+    )
+  }
   const body: RuntimeArtifactAttestationBodyV1 = {
     schemaVersion: ATTESTATION_SCHEMA,
     canonicalizationVersion: CANONICALIZATION_VERSION,
     producerContractVersion: PRODUCER_CONTRACT_VERSION,
     generation: input.generation,
     ownedProfileDigest: input.ownedProfileDigest,
-    artifactSetDigest: inspection.artifactSetDigest,
-    installerMetadataDigest: inspection.installerMetadataDigest,
+    artifactSetDigest: input.artifactSetDigest,
+    installerMetadataDigest: input.installerMetadataDigest,
   }
   const attestation = freezeAttestation({
     ...body,
@@ -916,6 +931,27 @@ export async function createRuntimeArtifactAttestation(input: {
   } finally {
     await handle?.close()
   }
+}
+
+/** Create the fixed 0600 attestation file inside a not-yet-active generation. */
+export async function createRuntimeArtifactAttestation(input: {
+  readonly profileDir: string
+  readonly generation: string
+  readonly ownedProfileDigest: string
+}): Promise<RuntimeArtifactAttestationV1> {
+  assertInputBinding(input.generation, input.ownedProfileDigest)
+  // Materialization calls create and then verify before activation. Each pass
+  // has per-file and per-directory stability checks; their digest comparison
+  // gives the transaction two independent full-tree observations without four
+  // complete scans of a large pnpm tree.
+  const inspection = await inspectInstalledArtifactSetOnce(input.profileDir)
+  return writeRuntimeArtifactAttestation({
+    profileDir: input.profileDir,
+    generation: input.generation,
+    ownedProfileDigest: input.ownedProfileDigest,
+    artifactSetDigest: inspection.artifactSetDigest,
+    installerMetadataDigest: inspection.installerMetadataDigest,
+  })
 }
 
 /** Parse the sealed file, recompute a fresh tree observation, and fail closed on any drift. */

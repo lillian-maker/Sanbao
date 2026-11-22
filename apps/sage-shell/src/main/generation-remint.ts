@@ -34,7 +34,7 @@ import {
 } from '../profile/paths.js'
 import { PROFILE_MANIFEST_SCHEMA_VERSION, writeActivePointer } from '../profile/materialize.js'
 import { installBundledProfileTemplate, readTemplateManifest } from '../profile/bundled-profile.js'
-import { RUNTIME_ARTIFACT_ATTESTATION_FILE } from '../profile/runtime-artifact-attestation.js'
+import { RUNTIME_ARTIFACT_ATTESTATION_FILE, writeRuntimeArtifactAttestation } from '../profile/runtime-artifact-attestation.js'
 import {
   REMINT_CONTEXT_FILE,
   readRemintContext,
@@ -90,7 +90,7 @@ function readLocalPatchBytes(paths: SagePaths): Buffer | undefined {
 /*  listing a symlink would fail activation's assertRegularFile.               */
 /* -------------------------------------------------------------------------- */
 
-const REMINT_OWNED_PATHS = new Set([GENERATION_MATRIX_OVERLAY_FILE, REMINT_CONTEXT_FILE, PROFILE_MANIFEST_FILE])
+const REMINT_OWNED_PATHS = new Set([GENERATION_MATRIX_OVERLAY_FILE, REMINT_CONTEXT_FILE, PROFILE_MANIFEST_FILE, RUNTIME_ARTIFACT_ATTESTATION_FILE])
 
 function readSourceReceiptRows(profileDir: string): { path: string; sha256: string }[] {
   const receipt: unknown = JSON.parse(readFileSync(join(profileDir, PROFILE_MANIFEST_FILE), 'utf8'))
@@ -110,7 +110,7 @@ async function resealedRows(input: {
   readonly sourceRows: readonly { path: string; sha256: string }[]
 }): Promise<{ path: string; sha256: string }[]> {
   const rows = input.sourceRows.filter((row) => !REMINT_OWNED_PATHS.has(row.path))
-  for (const owned of [GENERATION_MATRIX_OVERLAY_FILE, REMINT_CONTEXT_FILE]) {
+  for (const owned of [GENERATION_MATRIX_OVERLAY_FILE, REMINT_CONTEXT_FILE, RUNTIME_ARTIFACT_ATTESTATION_FILE]) {
     rows.push({ path: owned, sha256: sha256Hex(await readFile(join(input.stageDir, owned))) })
   }
   rows.sort((left, right) => left.path.localeCompare(right.path))
@@ -124,14 +124,67 @@ async function writeResealedManifest(profileDir: string, generation: string, row
   return sha256Hex(await readFile(receiptPath))
 }
 
-function readArtifactSetDigest(profileDir: string): string | undefined {
+function readSourceAttestation(profileDir: string): {
+  readonly artifactSetDigest: string
+  readonly installerMetadataDigest: string
+  readonly ownedProfileDigest: string
+} | undefined {
   try {
     const parsed: unknown = JSON.parse(readFileSync(join(profileDir, RUNTIME_ARTIFACT_ATTESTATION_FILE), 'utf8'))
-    if (isRecord(parsed) && typeof parsed.artifactSetDigest === 'string' && /^sha256:[0-9a-f]{64}$/u.test(parsed.artifactSetDigest)) {
-      return parsed.artifactSetDigest
+    if (isRecord(parsed)
+      && typeof parsed.artifactSetDigest === 'string' && /^sha256:[0-9a-f]{64}$/u.test(parsed.artifactSetDigest)
+      && typeof parsed.installerMetadataDigest === 'string' && /^sha256:[0-9a-f]{64}$/u.test(parsed.installerMetadataDigest)
+      && typeof parsed.ownedProfileDigest === 'string' && /^sha256:[0-9a-f]{64}$/u.test(parsed.ownedProfileDigest)) {
+      return {
+        artifactSetDigest: parsed.artifactSetDigest,
+        installerMetadataDigest: parsed.installerMetadataDigest,
+        ownedProfileDigest: parsed.ownedProfileDigest,
+      }
     }
   } catch { /* unreadable attestation degrades to a named refusal below */ }
   return undefined
+}
+
+/** Cheap generation-binding probe: does the attestation file declare THIS generation?
+ *  'unknown' covers absent/unreadable — those fail closed downstream on their own. */
+async function attestationBinding(profileDir: string, generation: string): Promise<'ok' | 'broken' | 'unknown'> {
+  try {
+    const parsed: unknown = JSON.parse(await readFile(join(profileDir, RUNTIME_ARTIFACT_ATTESTATION_FILE), 'utf8'))
+    if (isRecord(parsed) && parsed.generation === generation) return 'ok'
+    return 'broken'
+  } catch {
+    return 'unknown'
+  }
+}
+
+/** Re-seal a generation's artifact attestation for its own generation name, then reseal
+ *  the receipt. Caller must already hold provenance (remint-context seal or the active
+ *  pointer); the three artifact digests carry over from the existing attestation because
+ *  `verifyRuntimeArtifactAttestation` re-observes the tree and fails closed on drift.
+ *  Returns the new manifest sha, or undefined when the attestation cannot vouch. */
+async function resealGenerationAttestation(input: {
+  readonly profileDir: string
+  readonly generation: string
+}): Promise<string | undefined> {
+  const source = readSourceAttestation(input.profileDir)
+  if (source === undefined) return undefined
+  try {
+    await rm(join(input.profileDir, RUNTIME_ARTIFACT_ATTESTATION_FILE))
+    await writeRuntimeArtifactAttestation({
+      profileDir: input.profileDir,
+      generation: input.generation,
+      ownedProfileDigest: source.ownedProfileDigest,
+      artifactSetDigest: source.artifactSetDigest,
+      installerMetadataDigest: source.installerMetadataDigest,
+    })
+    const rows = await resealedRows({
+      stageDir: input.profileDir,
+      sourceRows: readSourceReceiptRows(input.profileDir),
+    })
+    return await writeResealedManifest(input.profileDir, input.generation, rows)
+  } catch {
+    return undefined
+  }
 }
 
 /* -------------------------------------------------------------------------- */
@@ -178,8 +231,8 @@ export async function prepareGenerationRemint(input: {
   const activeContext = readRemintContext({ paths, profile: active })
   const baseGeneration = activeContext.state === 'read' ? activeContext.context.baseGeneration : active.generation
 
-  const artifactSetDigest = readArtifactSetDigest(active.profileDir)
-  if (artifactSetDigest === undefined) return { kind: 'refused', code: 'remint-attestation-unavailable' }
+  const sourceAttestation = readSourceAttestation(active.profileDir)
+  if (sourceAttestation === undefined) return { kind: 'refused', code: 'remint-attestation-unavailable' }
 
   // Idempotent replay: the deterministic name already sits sealed for this exact state.
   // Anything occupying the name that cannot prove the matching context is a conflict —
@@ -190,7 +243,20 @@ export async function prepareGenerationRemint(input: {
       const placedProfile: ActiveProfile = { ...active, generation, profileDir: placedDir, manifestSha256: placedManifestSha }
       const context = readRemintContext({ paths, profile: placedProfile })
       if (context.state === 'read' && context.context.localPatchSha256 === patchDigest) {
-        return { kind: 'staged', generation, manifestSha256: placedManifestSha, stageDir: placedDir, transactionDir: dirname(placedDir), alreadyPlaced: true }
+        // The context seal proves provenance, but a generation minted before the
+        // attestation rebind fix carries the SOURCE generation name — verify would
+        // refuse it forever under this deterministic name. Repair in place: the
+        // placed dir is never the active one (the name derives from active+digest).
+        const binding = await attestationBinding(placedDir, generation)
+        if (binding === 'ok') {
+          return { kind: 'staged', generation, manifestSha256: placedManifestSha, stageDir: placedDir, transactionDir: dirname(placedDir), alreadyPlaced: true }
+        }
+        if (binding === 'broken') {
+          const repairedSha = await resealGenerationAttestation({ profileDir: placedDir, generation })
+          if (repairedSha !== undefined) {
+            return { kind: 'staged', generation, manifestSha256: repairedSha, stageDir: placedDir, transactionDir: dirname(placedDir), alreadyPlaced: true }
+          }
+        }
       }
     } catch { /* unverifiable occupant falls through to the named conflict below */ }
     return { kind: 'refused', code: 'remint-generation-conflict' }
@@ -221,7 +287,7 @@ export async function prepareGenerationRemint(input: {
     const mint = await minter({
       profileDir: stageDir,
       generation,
-      artifactSetDigest,
+      artifactSetDigest: sourceAttestation.artifactSetDigest,
       paths,
     })
     if (mint.kind === 'skipped') {
@@ -229,6 +295,18 @@ export async function prepareGenerationRemint(input: {
       if (mint.code === 'covered-by-shipped') return { kind: 'covered' }
       return { kind: 'refused', code: `remint-${mint.code}`, ...(mint.detail === undefined ? {} : { detail: mint.detail }) }
     }
+    // The clone carried the source attestation bound to the SOURCE generation name —
+    // verify would refuse it as generation-binding-mismatch. Re-seal for this
+    // generation: the three digests carry over because the tree is a byte-copy the
+    // source receipt already sealed, and boot verify re-observes the tree anyway.
+    await rm(join(stageDir, RUNTIME_ARTIFACT_ATTESTATION_FILE))
+    await writeRuntimeArtifactAttestation({
+      profileDir: stageDir,
+      generation,
+      ownedProfileDigest: sourceAttestation.ownedProfileDigest,
+      artifactSetDigest: sourceAttestation.artifactSetDigest,
+      installerMetadataDigest: sourceAttestation.installerMetadataDigest,
+    })
     const context: RemintContext = { schemaVersion: 1, localPatchSha256: patchDigest, baseGeneration }
     await writeFile(join(stageDir, REMINT_CONTEXT_FILE), `${JSON.stringify(context, null, 2)}\n`, { mode: 0o600 })
     // Reseal: source rows verbatim minus the files this transaction owns, plus fresh rows
@@ -331,6 +409,7 @@ export async function inspectGenerationPairing(input: {
 
 export type EnsurePairingOutcome =
   | { readonly kind: 'in-sync' }
+  | { readonly kind: 'repaired' }
   | { readonly kind: 'not-needed' }
   | { readonly kind: 'reminted'; readonly generation: string }
   | { readonly kind: 'covered' }
@@ -350,7 +429,35 @@ export async function ensureGenerationPairing(input: {
     case 'no-profile': return { kind: 'no-profile' }
     case 'unreadable': return { kind: 'unreadable' }
     case 'remint':
-      if (state.sync === 'in-sync') return { kind: 'in-sync' }
+      if (state.sync === 'in-sync') {
+        // A remint minted before the attestation rebind fix is in-sync on the patch
+        // yet permanently refuses runtime inventory (generation-binding-mismatch).
+        // The context seal proves provenance, so re-seal the attestation in place.
+        const pointer = await readActiveProfilePointer(input.paths)
+        if (pointer !== null
+          && await attestationBinding(generationProfileDir(input.paths, pointer.generation), pointer.generation) === 'broken') {
+          const repairedSha = await resealGenerationAttestation({
+            profileDir: generationProfileDir(input.paths, pointer.generation),
+            generation: pointer.generation,
+          })
+          if (repairedSha === undefined) return { kind: 'refused', code: 'remint-attestation-unavailable' }
+          try {
+            await writeActivePointer(input.paths, {
+              generation: pointer.generation,
+              manifestSha256: repairedSha,
+              activatedAt: (input.deps?.now ?? (() => new Date().toISOString()))(),
+            })
+            return { kind: 'repaired' }
+          } catch (error) {
+            return {
+              kind: 'refused',
+              code: 'remint-commit-failed',
+              detail: error instanceof Error ? error.message : String(error),
+            }
+          }
+        }
+        return { kind: 'in-sync' }
+      }
       break
     case 'plain':
       if (!state.needsRemint) return { kind: 'not-needed' }
@@ -445,6 +552,8 @@ export async function reconcileGenerationPairingAtBoot(input: {
   const ensured = await ensureGenerationPairing({ paths: input.paths })
   if (ensured.kind === 'reminted') {
     write(`sage shell: generation reminted for local patch (${ensured.generation})\n`)
+  } else if (ensured.kind === 'repaired') {
+    write('sage shell: generation attestation repaired\n')
   } else if (ensured.kind === 'refused') {
     write(`sage shell: generation pairing refused (${ensured.code})\n`)
   }

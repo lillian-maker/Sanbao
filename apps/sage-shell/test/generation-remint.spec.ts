@@ -22,6 +22,7 @@ import {
   LOCAL_PATCH_FILE,
   PROFILE_MANIFEST_FILE,
   generationProfileDir,
+  readActiveProfilePointer,
   resolveSagePaths,
   type SagePaths,
 } from '../src/profile/paths.js'
@@ -58,7 +59,11 @@ async function seedGeneration(paths: SagePaths, generation: string, files: Recor
     await mkdir(join(target, '..'), { recursive: true })
     await writeFile(target, content)
   }
-  const attestation = JSON.stringify({ artifactSetDigest: DIGEST_A })
+  const attestation = JSON.stringify({
+    artifactSetDigest: DIGEST_A,
+    installerMetadataDigest: `sha256:${'b'.repeat(64)}`,
+    ownedProfileDigest: `sha256:${'c'.repeat(64)}`,
+  })
   await writeFile(join(dir, RUNTIME_ARTIFACT_ATTESTATION_FILE), attestation)
   const rows = [
     ...Object.entries(files).map(([path, content]) => ({ path, sha256: sha256Hex(content) })),
@@ -120,6 +125,9 @@ describe('generation-remint', () => {
     expect(receipt.files.map((row) => row.path)).toContain('nested/beta.txt')
     expect(receipt.files.map((row) => row.path)).toContain(GENERATION_MATRIX_OVERLAY_FILE)
     expect(receipt.files.map((row) => row.path)).toContain(REMINT_CONTEXT_FILE)
+    // The attestation is re-sealed for the remint generation, not copied verbatim.
+    const attestation = JSON.parse(readFileSync(join(genDir, RUNTIME_ARTIFACT_ATTESTATION_FILE), 'utf8')) as { generation?: string }
+    expect(attestation.generation).toBe(expected)
     // Boot pairing now reads in-sync against the written patch.
     const state = await inspectGenerationPairing({ paths })
     expect(state).toMatchObject({ kind: 'remint', sync: 'in-sync' })
@@ -188,6 +196,35 @@ describe('generation-remint', () => {
     const state = await inspectGenerationPairing({ paths })
     expect(state).toMatchObject({ kind: 'remint', sync: 'in-sync' })
     if (state.kind === 'remint') expect(state.context.baseGeneration).toBe('sage-test-gen-1')
+  })
+
+  it('ensure repairs an active remint whose attestation still binds the source generation', async () => {
+    const { paths } = fixture()
+    await seedGeneration(paths, 'sage-test-gen-1', { 'alpha.txt': 'alpha' })
+    await applyLocalPatchRemint(
+      { paths, patchBytes: PATCH_BYTES, writePatch: writePatch(paths, PATCH_BYTES) },
+      { now: () => NOW, minter: mintOverlay() },
+    )
+    const { readActiveProfile } = await import('../src/profile/paths.js')
+    const reminted = await readActiveProfile(paths)
+    if (reminted === null) throw new Error('expected reminted profile')
+    // Simulate the pre-fix mint: the copied attestation kept the source generation name.
+    writeFileSync(join(reminted.profileDir, RUNTIME_ARTIFACT_ATTESTATION_FILE), `${JSON.stringify({
+      schemaVersion: 'sage.runtime-artifact-attestation.v1',
+      generation: 'sage-test-gen-1',
+      artifactSetDigest: DIGEST_A,
+      installerMetadataDigest: `sha256:${'b'.repeat(64)}`,
+      ownedProfileDigest: `sha256:${'c'.repeat(64)}`,
+    })}\n`)
+    const outcome = await ensureGenerationPairing({ paths, deps: { now: () => NOW, minter: mintOverlay() } })
+    expect(outcome).toEqual({ kind: 'repaired' })
+    const attestation = JSON.parse(readFileSync(join(reminted.profileDir, RUNTIME_ARTIFACT_ATTESTATION_FILE), 'utf8')) as { generation?: string }
+    expect(attestation.generation).toBe(reminted.generation)
+    // The pointer's manifest seal tracks the resealed receipt.
+    const pointer = await readActiveProfilePointer(paths)
+    expect(pointer?.manifestSha256).toBe(sha256Hex(readFileSync(join(reminted.profileDir, PROFILE_MANIFEST_FILE))))
+    // A second pass is a clean in-sync — repair is idempotent.
+    expect(await ensureGenerationPairing({ paths, deps: { now: () => NOW, minter: mintOverlay() } })).toEqual({ kind: 'in-sync' })
   })
 
   it('patch removal after a remint reads in-sync — the clean descriptor is shipped-covered', async () => {
