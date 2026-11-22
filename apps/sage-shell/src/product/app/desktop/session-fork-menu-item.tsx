@@ -31,5 +31,5 @@ export function SessionForkMenuItem({ sessionId, turn, text, onNote, onClose }: 
         ? `已新建任务草稿 ${outcome.draftId ?? ''}（来源：会话 ${sessionId} 第 ${turn} 轮）。`
         : explainRefusal('新建任务未完成', outcome.code ?? 'draft-unavailable'))
     })
-  }}>从这条消息新建任务</button>
+  }}>从这条消息新建任务 <kbd className="search-page-kbd">⌘⇧F</kbd></button>
 }

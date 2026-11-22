@@ -235,7 +235,7 @@ export function ArtifactRail({ title, turnProcess, artifacts, materialsContent, 
     })),
     ...(participantRows.length > 0 ? [{ id: 'participants', label: '参与者', count: participantRows.length }] : []),
     ...(previewTab === null ? [] : [previewTab]),
-  ]
+  ].slice(0, ARTIFACT_RAIL_TAB_LIMIT)
   const [activeTab, setActiveTab] = useState<string>('thread')
   // A panel can disappear when its backing slot goes unread; never leave the strip pointing
   // at a tab that no longer exists.
@@ -300,7 +300,10 @@ export function ArtifactRail({ title, turnProcess, artifacts, materialsContent, 
           {card.kind === 'binary'
             ? <div className="artifact-kind-note">不支持预览</div>
             : null}
-          <div className="artifact-card-meta">{card.state === 'ready' ? bytesLabel(card.bytes) : card.state === 'absent' ? '已不在工作区' : '尚未确认'}</div>
+          <div className="artifact-card-meta">
+            {card.state === 'ready' ? bytesLabel(card.bytes) : card.state === 'absent' ? '已不在工作区' : '尚未确认'}
+            {card.preflight === undefined ? '' : ` · ${card.preflight.summary}`}
+          </div>
           <div className="artifact-card-actions">
             <button className="text-button" aria-label={`面板打开 ${card.name}`} onClick={() => onArtifactOpen?.(card.artifactId)}>打开</button>
           </div>

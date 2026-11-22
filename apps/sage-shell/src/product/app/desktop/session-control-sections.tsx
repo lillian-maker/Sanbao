@@ -3,6 +3,7 @@ import { Icon } from './icons.js'
 import { describeControlRefusal, type SessionControlResult } from './session-controls.js'
 import type { DesktopApprovalGrantScope, DesktopApprovals, DesktopClarificationAnswer, DesktopClarifications, DesktopModelQueue, DesktopToolResultField, DesktopToolResults } from './session.js'
 import { describeReasonFamily, explainRefusal } from './reason-copy.js'
+import { summarizeApprovalRisk } from '../expert-tool-policy.js'
 
 function formatDelayMs(ms: number): string {
   return ms % 1000 === 0 ? `${ms / 1000}s` : `${(ms / 1000).toFixed(1)}s`
@@ -70,8 +71,25 @@ export function ApprovalPendingCard({ card, onAnswer, onWithdraw, matterRef, wor
           : recorded)
     })
   }
-  return <div className="approval-card">
-    <div className="approval-card-head"><span className="approval-tool">{card.toolName}</span></div>
+  const risk = summarizeApprovalRisk(card.toolName, card.reason)
+  const estimateCopy = risk.riskLevel === 'high'
+    ? '预计消耗与范围：可能涉及外部写操作或本机命令 · 预计附加约 1,500–4,000 tokens'
+    : risk.riskLevel === 'medium'
+      ? '预计消耗与范围：单次工作区文件或连接器交互 · 预计附加约 600–1,800 tokens'
+      : '预计消耗与范围：只读查询或局部检索 · 预计附加约 300–800 tokens'
+  return <div className="approval-card" data-risk-level={risk.riskLevel}>
+    <div className="approval-card-head">
+      <span className="approval-tool">{card.toolName}</span>
+      <span className="control-item-badge" data-risk={risk.riskLevel}>{risk.badgeLabel}</span>
+    </div>
+    <p className="page-note approval-risk-summary">{risk.targetSummary}</p>
+    <details className="approval-estimate-details">
+      <summary aria-label={`查看执行范围与消耗估算 ${card.toolName}`}>范围与估算</summary>
+      <div className="approval-estimate-box" role="region" aria-label="授权范围与消耗估算详情">
+        <small className="page-note">{estimateCopy}</small>
+        {workspaceRoot !== undefined ? <small className="page-note">{`受控工作区边界：${workspaceRoot}`}</small> : null}
+      </div>
+    </details>
     {card.reason !== null ? <p className="approval-reason">{card.reason}</p> : null}
     {onAnswer !== undefined && (matterRef !== undefined || workspaceRoot !== undefined)
       ? <div className="approval-grant-picker" data-approval-grant-picker={card.requestId}>

@@ -10,13 +10,14 @@ import { readSessionWindowBag } from './settings-view.js'
  * Goal/plan modes deliberately have no entry here: /goal and /plan slash commands
  * drive the same pickMode() with stronger semantics (convergence markdown + plan).
  */
-export function ComposerInputsEntry({ open, onOpenChange, inputSelections, navigate, onPickSkill, onPickPlugin }: {
+export function ComposerInputsEntry({ open, onOpenChange, inputSelections, navigate, onPickSkill, onPickPlugin, onRefresh }: {
   readonly open: boolean
   readonly onOpenChange: (open: boolean) => void
   readonly inputSelections?: DesktopInputSelections
   readonly navigate: (page: Page) => void
   readonly onPickSkill: (skill: DesktopInputSkill) => void
   readonly onPickPlugin?: (plugin: DesktopInputPlugin) => void
+  readonly onRefresh?: (() => void) | undefined
 }): ReactNode {
   const [skillsOpen, setSkillsOpen] = useState(false)
   const [skillsQuery, setSkillsQuery] = useState('')
@@ -90,9 +91,14 @@ export function ComposerInputsEntry({ open, onOpenChange, inputSelections, navig
             onKeyDown={(event) => {
               if (event.key === 'ArrowLeft') { event.stopPropagation(); if (skillsQuery === '') { event.preventDefault(); backToRoot() } }
             }} />
-          {inputSelections === undefined || inputSelections.state === 'unavailable'
-            ? <p className="context-files-note" role="status" data-reason={inputSelections?.code ?? 'skills-unavailable'}>技能清单暂时读不出来。</p>
-            : null}
+          {inputSelections === undefined
+            ? <p className="context-files-note" role="status" data-reason="skills-unavailable">正在读取技能清单…（若长时间未响应，技能清单暂时读不出来）</p>
+            : inputSelections.state === 'unavailable'
+              ? <p className="context-files-note" role="status" data-reason={inputSelections.code ?? 'skills-unavailable'}>
+                  技能清单暂时读不出来。
+                  {onRefresh === undefined ? null : <> <button type="button" className="text-button" aria-label="重试读取技能清单" onClick={onRefresh}>重试</button></>}
+                </p>
+              : null}
           {inputSelections !== undefined && inputSelections.state === 'read' ? (() => {
             const bag = readSessionWindowBag() as { sageLocalExtensions?: { 技能?: readonly { readonly id: string; readonly displayName: string }[] } }
             const extraSkills: readonly DesktopInputSkill[] = (bag.sageLocalExtensions?.技能 ?? [])
@@ -102,7 +108,7 @@ export function ComposerInputsEntry({ open, onOpenChange, inputSelections, navig
             const query = skillsQuery.trim().toLowerCase()
             const rows = query === '' ? allSkills : allSkills.filter((entry) => entry.name.toLowerCase().includes(query))
             return rows.length === 0
-              ? <p className="context-files-note" role="status">没有匹配的技能</p>
+              ? <p className="context-files-note" role="status">{allSkills.length === 0 ? '当前尚未安装可调用技能（没有匹配的技能）' : '没有匹配的技能'}</p>
               : rows.map((entry) => <button type="button" role="menuitem" key={entry.name} aria-label={`选择技能 ${entry.name}`}
                 disabled={!entry.userInvocable}
                 onClick={() => { close(); onPickSkill(entry) }}>

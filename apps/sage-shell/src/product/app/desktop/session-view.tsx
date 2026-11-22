@@ -7,7 +7,12 @@ import { SessionReplyActions } from './session-reply-actions.js'
 import type { DesktopStreamPart, DesktopTurnStream } from './session-turns.js'
 import { collectProcessSources, groupResultsByTurn, ProcessResults, ProcessTrajectory, ProcessTurnDetails, processTurnStatsOf } from './session-process.js'
 import { DeliveryAcceptanceCard } from './delivery-acceptance-card.js'
+import { EXPERT_REGISTRY } from '../../expert-registry.generated.js'
+import { forkDesktopDraft } from './lifecycle-actions.js'
+import { explainRefusal } from './reason-copy.js'
 import { ReviewReportsSection } from './review-reports-section.js'
+import { SessionHistoryBanner } from './session-history-banner.js'
+import { SessionParallelSubRunsCard } from './session-parallel-subruns.js'
 import { SessionStageRail } from './session-stage-rail.js'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 
@@ -410,6 +415,26 @@ export function DesktopSessionView({
     ? undefined
     : collectProcessSources(toolResults.results.filter((result) => result.turn === inlineProcessTurn))
   const lastUserPrompt = [...messages].reverse().find((item) => item.role === 'user')?.text ?? null
+  useEffect(() => {
+    const onForkKey = (ev: globalThis.KeyboardEvent) => {
+      if (!((ev.metaKey || ev.ctrlKey) && ev.shiftKey && ev.key.toLowerCase() === 'f')) return
+      if (sessionId === undefined || sessionId === null || sessionId === '' || lastAssistantIndex < 0) return
+      ev.preventDefault()
+      const msg = messages[lastAssistantIndex]
+      if (msg === undefined) return
+      void forkDesktopDraft(msg.text, { sessionId, turn: lastAssistantIndex }).then((out) => {
+        setReplyNote(out.ok ? `已新建任务草稿 ${out.draftId ?? ''}（来源：会话 ${sessionId} 第 ${String(lastAssistantIndex)} 轮）。` : explainRefusal('新建任务未完成', out.code ?? 'draft-unavailable'))
+      })
+    }
+    window.addEventListener('keydown', onForkKey)
+    return () => window.removeEventListener('keydown', onForkKey)
+  }, [sessionId, lastAssistantIndex, messages])
+  const effectiveParticipants = participants !== undefined ? participants : (reviews?.state === 'read' && matterRef !== undefined
+    ? [...new Set(reviews.reports.filter((r) => r.matterId === matterRef).flatMap((r) => r.expertIds))].map((eid) => {
+        const exp = EXPERT_REGISTRY.experts.find((e) => e.id === eid)
+        return { id: eid, name: exp?.alias ?? eid, role: exp?.title ?? '协同审核专家' }
+      })
+    : undefined)
 
   // W8-B: with durable turn streams present they are the transcript's ordering view. A flat
   // row renders only when no turn part can be proven to cover it — echoes whose durable
@@ -576,6 +601,7 @@ export function DesktopSessionView({
         : null}
       <div className="conversation" role="region" aria-label="会话消息" tabIndex={0} ref={scroller}>
         <div className="message-scroll">
+          <SessionHistoryBanner turnsCount={turnStreams.length} scrollerRef={scroller} />
           {/* QDR.S12: the failure belongs to the transcript, not to the page chrome — it shares the
               same padding and scrolls with the messages. Before 2026-10-27 it sat outside and touched
               the window edge. */}
@@ -624,39 +650,19 @@ export function DesktopSessionView({
                 <div className="assistant-heading"><strong>Sage</strong>{index === lastAssistantIndex && assistantFlagged ? <MessageFlagBadge /> : null}</div>
                 <div className="reply-body"><MarkdownText text={message.text} {...(onOpenExternal === undefined ? {} : { onOpenExternal })} /></div>
                 {showCompletedReplyActions && index === lastAssistantIndex
-                  ? <SessionReplyActions
-                    text={message.text}
-                    {...(matterRef === undefined ? {} : { matterRef })}
-                    sessionId={sessionId}
-                    forkTurn={index}
-                    flagControls={flagControls}
-                    assistantTurn={assistantTurn}
-                    assistantFlagged={assistantFlagged}
-                    onToggleAssistantFlag={toggleAssistantFlag}
-                    {...(onSideChatChanged === undefined ? {} : { onSideChatChanged })}
-                    {...(onSuggest === undefined ? {} : { onSuggest })}
-                    menuOpen={replyMenuOpen}
-                    onMenuOpenChange={setReplyMenuOpen}
-                    note={replyNote}
-                    onNote={setReplyNote}
-                    feedbackRequestId={feedbackRequestId}
-                    onFeedbackRequestId={setFeedbackRequestId}
-                  />
+                  ? <SessionReplyActions text={message.text} {...(matterRef === undefined ? {} : { matterRef })} sessionId={sessionId} forkTurn={index}
+                    flagControls={flagControls} assistantTurn={assistantTurn} assistantFlagged={assistantFlagged} onToggleAssistantFlag={toggleAssistantFlag}
+                    {...(onSideChatChanged === undefined ? {} : { onSideChatChanged })} {...(onSuggest === undefined ? {} : { onSuggest })}
+                    menuOpen={replyMenuOpen} onMenuOpenChange={setReplyMenuOpen} note={replyNote} onNote={setReplyNote}
+                    feedbackRequestId={feedbackRequestId} onFeedbackRequestId={setFeedbackRequestId} />
                   : null}
                 {index === lastAssistantIndex && inlineProcessGroup !== undefined
-                  ? <ProcessTurnDetails group={inlineProcessGroup} compact
-                    {...(inlineProcessSources === undefined ? {} : { sources: inlineProcessSources })}
-                    {...(onArtifactOpen === undefined ? {} : { onArtifactOpen })}
-                    {...(onOpenExternal === undefined ? {} : { onOpenExternal })}
-                    {...(onSuggest === undefined ? {} : { onSuggest })} />
+                  ? <ProcessTurnDetails group={inlineProcessGroup} compact {...(inlineProcessSources === undefined ? {} : { sources: inlineProcessSources })} {...(onArtifactOpen === undefined ? {} : { onArtifactOpen })} {...(onOpenExternal === undefined ? {} : { onOpenExternal })} {...(onSuggest === undefined ? {} : { onSuggest })} />
                   : null}
               </div>)}
+          <SessionParallelSubRunsCard sessionId={sessionId} executing={execution === 'executing'} hasSubagentClue={turnStreams.some((t) => t.parts.some((p) => p.kind === 'tool' && /subagent|task|agent/iu.test(p.name)))} />
           {messages.length > 0 && lastAssistantIndex === messages.length - 1
-            ? <DeliveryAcceptanceCard
-              {...(artifacts === undefined ? {} : { artifacts })}
-              {...(matterRef === undefined ? {} : { matterRef })}
-              {...(acceptance === undefined ? {} : { acceptance })}
-              {...(onAcceptanceChanged === undefined ? {} : { onDecided: onAcceptanceChanged })} />
+            ? <DeliveryAcceptanceCard {...(artifacts === undefined ? {} : { artifacts })} {...(matterRef === undefined ? {} : { matterRef })} {...(acceptance === undefined ? {} : { acceptance })} {...(onAcceptanceChanged === undefined ? {} : { onDecided: onAcceptanceChanged })} />
             : null}
           {runningWrite !== undefined ? <LiveProcessRow item={runningWrite} key={runningWrite.file ?? runningWrite.name} /> : null}
           {streamingReasoning.length > 0 || (streaming !== null && streaming !== '')
@@ -758,21 +764,14 @@ export function DesktopSessionView({
       </div>
       </div>
       {railVisible
-        ? <ArtifactRail
-          title={title}
-          {...(turnProcess === undefined ? {} : { turnProcess })}
-          {...(artifacts === undefined ? {} : { artifacts })}
-          {...(onArtifactOpen === undefined ? {} : { onArtifactOpen })}
-          {...(onArtifactRetry === undefined ? {} : { onArtifactRetry })}
-          {...(onArtifactClose === undefined ? {} : { onArtifactClose })}
-          {...(onArtifactFullscreen === undefined ? {} : { onArtifactFullscreen })}
-          {...(onArtifactWindow === undefined ? {} : { onArtifactWindow })}
-          {...(onObserve === undefined ? {} : { onObserve })}
-          {...(observeBusy === undefined ? {} : { observeBusy })}
-          {...(observeNote === undefined ? {} : { observeNote })}
+        ? <ArtifactRail title={title} {...(turnProcess === undefined ? {} : { turnProcess })} {...(artifacts === undefined ? {} : { artifacts })}
+          {...(onArtifactOpen === undefined ? {} : { onArtifactOpen })} {...(onArtifactRetry === undefined ? {} : { onArtifactRetry })}
+          {...(onArtifactClose === undefined ? {} : { onArtifactClose })} {...(onArtifactFullscreen === undefined ? {} : { onArtifactFullscreen })}
+          {...(onArtifactWindow === undefined ? {} : { onArtifactWindow })} {...(onObserve === undefined ? {} : { onObserve })}
+          {...(observeBusy === undefined ? {} : { observeBusy })} {...(observeNote === undefined ? {} : { observeNote })}
           materialsContent={<MaterialsSection {...(attachments === undefined ? {} : { attachments })} />}
           {...(attachments !== undefined && attachments.state === 'read' ? { materialsCount: attachments.items.length } : {})}
-          {...(participants === undefined ? {} : { participants })}
+          {...(effectiveParticipants === undefined ? {} : { participants: effectiveParticipants })}
           {...(toolResults === null ? {} : { trajectory: <ProcessTrajectory toolResults={toolResults} {...(turnProcess === undefined ? {} : { turnProcess })} {...(onArtifactOpen === undefined ? {} : { onArtifactOpen })} {...(onOpenExternal === undefined ? {} : { onOpenExternal })} {...(onSuggest === undefined ? {} : { onSuggest })} /> })}
           threadSections={[
             ...(sideChats !== null ? [{ id: 'sidechats', label: `侧聊${sideChats.state === 'read' && sideChats.items.length > 0 ? ` ${String(sideChats.items.length)}` : ''}`, content: <SideChatsSection sideChats={sideChats} {...(matterRef === undefined ? {} : { matterRef })} {...(onSideChatChanged === undefined ? {} : { onChanged: onSideChatChanged })} /> }] : []),
