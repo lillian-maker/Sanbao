@@ -14,7 +14,10 @@ import { randomUUID } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 
-import { REGRESSION_EVIDENCE_REF, type MemoryProposalView } from '../appservice/contracts.js'
+import { REGRESSION_EVIDENCE_REF, type EvolutionProposalCarrier, type MemoryProposalView } from '../appservice/contracts.js'
+import { verifyImmutableEvolutionTarget } from './evolution-verifier.js'
+
+const CARRIERS = new Set<EvolutionProposalCarrier>(['memory', 'workspace-rule', 'skill-md', 'model-routing'])
 
 export const PROPOSALS_SCHEMA = 'sage.evolution.proposals.v1'
 const MAX_PROPOSALS = 200
@@ -56,6 +59,9 @@ function parseProposal(value: unknown): MemoryProposalView | null {
     || (typeof regressionEvidenceRef === 'string' && REGRESSION_EVIDENCE_REF.test(regressionEvidenceRef)))) return null
   if (!(promotedMemoryId === null || (typeof promotedMemoryId === 'string' && /^MEM-[A-Za-z0-9]{8}$/u.test(promotedMemoryId)))) return null
   if (!isIso(createdAt) || !isIso(updatedAt)) return null
+  if (value.carrier !== undefined && (typeof value.carrier !== 'string' || !CARRIERS.has(value.carrier as EvolutionProposalCarrier))) return null
+  if (value.targetRef !== undefined && value.targetRef !== null && (typeof value.targetRef !== 'string' || value.targetRef.length > 240)) return null
+  if (value.minimalDiff !== undefined && value.minimalDiff !== null && (typeof value.minimalDiff !== 'string' || value.minimalDiff.length > 8192)) return null
   return {
     proposalId, clusterKey, content,
     sampleRefs: [...sampleRefs] as string[],
@@ -63,6 +69,9 @@ function parseProposal(value: unknown): MemoryProposalView | null {
     regressionEvidenceRef,
     promotedMemoryId,
     createdAt, updatedAt,
+    ...(value.carrier === undefined ? {} : { carrier: value.carrier as EvolutionProposalCarrier }),
+    ...(value.targetRef === undefined ? {} : { targetRef: value.targetRef as string | null }),
+    ...(value.minimalDiff === undefined ? {} : { minimalDiff: value.minimalDiff as string | null }),
   }
 }
 
@@ -104,7 +113,14 @@ function writeProposals(root: string, proposals: readonly MemoryProposalView[]):
 
 export function createProposal(
   root: string,
-  input: { readonly clusterKey: string, readonly content: string, readonly sampleRefs: readonly string[] },
+  input: {
+    readonly clusterKey: string
+    readonly content: string
+    readonly sampleRefs: readonly string[]
+    readonly carrier?: EvolutionProposalCarrier
+    readonly targetRef?: string | null
+    readonly minimalDiff?: string | null
+  },
 ): ProposalWriteOutcome {
   const current = readProposals(root)
   if (current.state !== 'read') return { state: 'unavailable' }
@@ -113,6 +129,10 @@ export function createProposal(
     || input.sampleRefs.length > MAX_SAMPLE_REFS
     || !input.sampleRefs.every((ref) => typeof ref === 'string' && ref.length <= MAX_SAMPLE_REF)) {
     return { state: 'rejected', code: 'proposal-input-invalid' }
+  }
+  const rulerCheck = verifyImmutableEvolutionTarget(input.targetRef, input.minimalDiff)
+  if (!rulerCheck.ok) {
+    return { state: 'rejected', code: rulerCheck.code }
   }
   const now = new Date().toISOString()
   const proposal: MemoryProposalView = {
@@ -125,6 +145,9 @@ export function createProposal(
     promotedMemoryId: null,
     createdAt: now,
     updatedAt: now,
+    ...(input.carrier === undefined ? {} : { carrier: input.carrier }),
+    ...(input.targetRef === undefined ? {} : { targetRef: input.targetRef }),
+    ...(input.minimalDiff === undefined ? {} : { minimalDiff: input.minimalDiff }),
   }
   // A repeated cluster must not pile up identical drafts; the same cluster key is one draft.
   if (current.proposals.some((entry) => entry.status === 'draft' && entry.clusterKey === proposal.clusterKey)) {

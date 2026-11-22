@@ -22,6 +22,8 @@ import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync 
 import { dirname, join } from 'node:path'
 
 import { REGRESSION_EVIDENCE_REF, type MemoryCategory, type MemorySource, type MemoryWriteRequest } from '../appservice/contracts.js'
+import { readMemoryCandidates, writeMemoryCandidates } from './memory-candidates.js'
+import { verifyImmutableEvolutionTarget } from './evolution-verifier.js'
 import { createProposal, discardProposal, markProposalPromoted, readProposals } from './proposal-store.js'
 
 export type { MemoryCategory, MemorySource } from '../appservice/contracts.js'
@@ -56,7 +58,7 @@ export type MemoryStoreRead =
   | { readonly state: 'unavailable' }
 
 export type MemoryWriteOutcome =
-  | { readonly state: 'saved'; readonly entity: 'item' | 'settings' | 'proposal'; readonly id: string; readonly savedAt: string }
+  | { readonly state: 'saved'; readonly entity: 'item' | 'settings' | 'proposal' | 'candidate'; readonly id: string; readonly savedAt: string }
   | { readonly state: 'rejected'; readonly code: string; readonly message: string }
   | { readonly state: 'unavailable' }
 
@@ -238,6 +240,8 @@ export function mutateMemoryStore(root: string, request: MemoryWriteRequest): Me
     const target = proposals.proposals.find((entry) => entry.proposalId === request.proposalId)
     if (target === undefined) return { state: 'rejected', code: 'proposal-not-found', message: '提案不存在' }
     if (target.status !== 'draft') return { state: 'rejected', code: 'proposal-not-draft', message: '只有草案可以晋级' }
+    const rulerCheck = verifyImmutableEvolutionTarget(target.targetRef, target.minimalDiff)
+    if (!rulerCheck.ok) return { state: 'rejected', code: rulerCheck.code, message: rulerCheck.message }
     if (current.items.length >= MAX_MEMORY_ITEMS) {
       return { state: 'rejected', code: 'memory-capacity-exceeded', message: '记忆条目数量超出上限。' }
     }
@@ -266,6 +270,61 @@ export function mutateMemoryStore(root: string, request: MemoryWriteRequest): Me
         : { state: 'rejected', code: marked.code, message: '提案状态未更新' }
     }
     return { state: 'saved', entity: 'proposal', id: target.proposalId, savedAt: now }
+  }
+
+  // A19: candidate confirmation / dismissal. Candidates live in memory/candidates.json until accepted.
+  if (request.kind === 'candidate-discard') {
+    const cands = readMemoryCandidates(root)
+    if (cands.state !== 'read') return { state: 'unavailable' }
+    const nextCands = cands.candidates.filter((c) => c.candidateId !== request.candidateId)
+    if (nextCands.length === cands.candidates.length) {
+      return { state: 'rejected', code: 'candidate-not-found', message: '待确认记忆不存在' }
+    }
+    if (!writeMemoryCandidates(root, nextCands)) return { state: 'unavailable' }
+    return { state: 'saved', entity: 'candidate', id: request.candidateId, savedAt: now }
+  }
+  if (request.kind === 'candidate-accept') {
+    const cands = readMemoryCandidates(root)
+    if (cands.state !== 'read') return { state: 'unavailable' }
+    const target = cands.candidates.find((c) => c.candidateId === request.candidateId)
+    if (target === undefined) return { state: 'rejected', code: 'candidate-not-found', message: '待确认记忆不存在' }
+    let targetMemoryId: string
+    let nextItems: readonly MemoryItemRecord[]
+    const conflictIdx = target.conflictMemoryId === null
+      ? -1
+      : current.items.findIndex((i) => i.memoryId === target.conflictMemoryId)
+    if (conflictIdx !== -1) {
+      const prev = current.items[conflictIdx]!
+      targetMemoryId = prev.memoryId
+      const merged: MemoryItemRecord = {
+        ...prev,
+        content: target.content,
+        source: target.source,
+        updatedAt: now,
+      }
+      const copy = [...current.items]
+      copy[conflictIdx] = merged
+      nextItems = copy
+    } else {
+      if (current.items.length >= MAX_MEMORY_ITEMS) {
+        return { state: 'rejected', code: 'memory-capacity-exceeded', message: '记忆条目数量超出上限。' }
+      }
+      targetMemoryId = mintId(new Set(current.items.map((i) => i.memoryId)))
+      nextItems = [...current.items, {
+        memoryId: targetMemoryId,
+        category: target.category,
+        content: target.content,
+        source: target.source,
+        status: 'active',
+        createdAt: now,
+        updatedAt: now,
+      }]
+    }
+    if (!writeItems(itemsPath, nextItems)) return { state: 'unavailable' }
+    if (!writeMemoryCandidates(root, cands.candidates.filter((c) => c.candidateId !== request.candidateId))) {
+      return { state: 'unavailable' }
+    }
+    return { state: 'saved', entity: 'item', id: targetMemoryId, savedAt: now }
   }
 
   const content = typeof request.content === 'string' && request.content.trim() !== '' && request.content.length <= 500

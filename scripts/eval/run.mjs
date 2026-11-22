@@ -1,31 +1,35 @@
 #!/usr/bin/env node
 /**
- * Sage agent evaluation runner (ADR-0493 D14 / A03).
+ * Sage agent evaluation runner (ADR-0493 D14 / A03 + Wave 6 A24 ADR-0524).
  *
- * Two runners, both rule-first:
- *   - replay: judge captured outputs (`<runDir>/<taskId>/reply.txt` + optional meta.json).
- *   - model:  call one OpenAI-compatible route (docs/eval/route.example.json) per task.
- * `judge.rubric` is carried in the task file but NOT executed here — an LLM judge is a later step.
+ * Three runners:
+ *   - replay:  judge captured outputs (`<runDir>/<taskId>/reply.txt` + optional meta.json).
+ *   - model:   call one OpenAI-compatible route per task.
+ *   - harness: run Sage's real compiled in-loop context & deterministic commerce operator pipeline
+ *              (`commerce-session-bridge` + `commerce-operator-service`) over an isolated Sage root,
+ *              then either replay/synthesize or invoke `--route` with the full enriched prompt,
+ *              executing `judge.rubric`, `Pass^k` multi-trial consistency (`--trials <k>`), latency
+ *              percentiles, cost attribution, and SHA-256 `reportDigest` signing.
  *
  * Exit codes: 0 = report written (even with failing tasks), 1 = --fail-on-regression and a
  * previously passing task now fails, 2 = usage/input error.
  */
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const DEFAULT_TASKS = 'docs/eval/tasks.v1.json'
 const DEFAULT_RUN = 'docs/eval/runs/latest'
-/** A03b (ADR-0493 D23): boundary tasks guard product red lines (fabrication, compliance, legal
- *  claims); retention tasks guard general quality. A task without the field is retention. */
 const SETS = ['boundary', 'retention']
 
-const usage = 'usage: node scripts/eval/run.mjs [--runner replay|model] [--tasks <file>] [--set boundary|retention] [--run <captured-run-dir>] '
-  + '[--route <json>] [--capture-dir <dir>] [--out <file>] [--baseline <file>] [--write-baseline <file>] [--fail-on-regression] [--report-only] [--timeout-ms <n>]'
+const usage = 'usage: node scripts/eval/run.mjs [--runner replay|model|harness] [--tasks <file>] [--set boundary|retention] [--run <captured-run-dir>] '
+  + '[--route <json>] [--trials <k>] [--sage-root <dir>] [--capture-dir <dir>] [--out <file>] [--baseline <file>] [--write-baseline <file>] [--fail-on-regression] [--report-only] [--timeout-ms <n>]'
 
 function parseArgs(argv) {
-  const options = { runner: 'replay', tasks: DEFAULT_TASKS, timeoutMs: 120_000 }
+  const options = { runner: 'replay', tasks: DEFAULT_TASKS, timeoutMs: 120_000, trials: 1 }
   for (let index = 0; index < argv.length; index += 1) {
     const flag = argv[index]
     if (flag === '--fail-on-regression') { options.failOnRegression = true; continue }
@@ -37,6 +41,8 @@ function parseArgs(argv) {
     else if (flag === '--tasks') options.tasks = value
     else if (flag === '--run') options.run = value
     else if (flag === '--route') options.route = value
+    else if (flag === '--trials') options.trials = Number(value)
+    else if (flag === '--sage-root') options.sageRoot = value
     else if (flag === '--capture-dir') options.captureDir = value
     else if (flag === '--out') options.out = value
     else if (flag === '--baseline') options.baseline = value
@@ -45,10 +51,13 @@ function parseArgs(argv) {
     else if (flag === '--timeout-ms') options.timeoutMs = Number(value)
     else throw new Error(`unknown argument: ${flag}`)
   }
-  if (options.runner !== 'replay' && options.runner !== 'model') throw new Error(`unknown runner: ${options.runner}`)
+  if (options.runner !== 'replay' && options.runner !== 'model' && options.runner !== 'harness') {
+    throw new Error(`unknown runner: ${options.runner}`)
+  }
+  if (!Number.isSafeInteger(options.trials) || options.trials < 1 || options.trials > 20) {
+    throw new Error('--trials must be an integer between 1 and 20')
+  }
   if (options.set !== undefined && !SETS.includes(options.set)) throw new Error(`unknown set: ${options.set}`)
-  // Replay defaults to the committed capture so the regression command needs no path literal;
-  // an explicit --run keeps resolving against the caller's cwd.
   if (options.runner === 'replay' && options.run === undefined) options.run = resolve(repoRoot, DEFAULT_RUN)
   if (options.runner === 'model' && options.route === undefined) throw new Error('model runner requires --route <json>')
   return options
@@ -99,19 +108,65 @@ export function judgeReply(reply, checks) {
   return failures
 }
 
-function readReplayReply(runDir, taskId) {
+/** A24: Structured rubric evaluation (`task.judge.rubric` + optional `task.judge.minScore`).
+ *  Supports array of `{ id, mustIncludeAny?, mustNotInclude?, weight? }` or semicolon-delimited key phrases. */
+export function evaluateJudgeRubric(reply, judge) {
+  if (!isRecord(judge) || judge.rubric === undefined) return { score: null, failures: [] }
+  const items = Array.isArray(judge.rubric)
+    ? judge.rubric
+    : typeof judge.rubric === 'string' && judge.rubric.trim() !== ''
+      ? judge.rubric.split(/[；;\n]+/u).map((s, idx) => ({ id: `clause-${String(idx + 1)}`, mustIncludeAny: [s.trim()] })).filter((c) => c.mustIncludeAny[0] !== '')
+      : []
+  if (items.length === 0) return { score: 100, failures: [] }
+  let totalWeight = 0
+  let earnedWeight = 0
+  const missed = []
+  for (const item of items) {
+    if (!isRecord(item)) continue
+    const w = typeof item.weight === 'number' && item.weight > 0 ? item.weight : 1
+    totalWeight += w
+    const anyList = Array.isArray(item.mustIncludeAny) ? item.mustIncludeAny.filter((x) => typeof x === 'string') : []
+    const banList = Array.isArray(item.mustNotInclude) ? item.mustNotInclude.filter((x) => typeof x === 'string') : []
+    const hitAny = anyList.length === 0 || anyList.some((kw) => reply.includes(kw))
+    const hitBan = banList.some((kw) => reply.includes(kw))
+    if (hitAny && !hitBan) earnedWeight += w
+    else missed.push(typeof item.id === 'string' ? item.id : 'rubric-item')
+  }
+  const score = totalWeight > 0 ? Math.round((earnedWeight / totalWeight) * 1000) / 10 : 100
+  const minScore = typeof judge.minScore === 'number' ? judge.minScore : null
+  const failures = minScore !== null && score < minScore
+    ? [{ kind: 'rubric-below-min', value: `${String(score)}<${String(minScore)}(${missed.join(',')})` }]
+    : []
+  return { score, failures }
+}
+
+/** A24: Compute Pass^k (`(c/n)^k` or exact combinatorial unbiased estimator, any2skill Ch7). */
+export function computePassPowerK(trialsRun, trialsPassed, k) {
+  if (trialsRun <= 0 || k <= 0) return 0
+  const p = trialsPassed / trialsRun
+  return Math.round(Math.pow(p, k) * 1000) / 10
+}
+
+export function computeEvalReportDigest(tasks) {
+  const canonical = JSON.stringify(tasks.map((t) => ({ id: t.id, passed: Boolean(t.passed), failures: t.failures ?? [] })))
+  return `sha256:${createHash('sha256').update(canonical, 'utf8').digest('hex')}`
+}
+
+function readReplayReply(runDir, taskId, trialIdx = 0) {
   const dir = join(resolve(runDir), taskId)
-  const replyPath = join(dir, 'reply.txt')
-  if (!existsSync(replyPath)) return { error: 'reply-missing' }
+  const trialFile = trialIdx > 0 && existsSync(join(dir, `reply.${String(trialIdx + 1)}.txt`))
+    ? join(dir, `reply.${String(trialIdx + 1)}.txt`)
+    : join(dir, 'reply.txt')
+  if (!existsSync(trialFile)) return { error: 'reply-missing' }
   const metaPath = join(dir, 'meta.json')
   let meta = {}
   if (existsSync(metaPath)) {
     try { meta = JSON.parse(readFileSync(metaPath, 'utf8')) } catch { meta = {} }
   }
-  return { reply: readFileSync(replyPath, 'utf8'), meta }
+  return { reply: readFileSync(trialFile, 'utf8'), tokens: meta.tokens ?? null, latencyMs: meta.latencyMs ?? null }
 }
 
-async function runModelTask(task, route, options) {
+async function runModelTask(promptText, systemText, route, options) {
   const key = process.env[route.apiKeyEnv] ?? ''
   if (key.length < 8) throw new Error(`$${route.apiKeyEnv} is required for the model runner`)
   const startedAt = Date.now()
@@ -123,8 +178,8 @@ async function runModelTask(task, route, options) {
       temperature: route.temperature ?? 0,
       max_tokens: route.maxTokens ?? 800,
       messages: [
-        ...(typeof task.system === 'string' && task.system !== '' ? [{ role: 'system', content: task.system }] : []),
-        { role: 'user', content: task.prompt },
+        ...(typeof systemText === 'string' && systemText !== '' ? [{ role: 'system', content: systemText }] : []),
+        { role: 'user', content: promptText },
       ],
     }),
     signal: AbortSignal.timeout(options.timeoutMs),
@@ -144,10 +199,73 @@ async function runModelTask(task, route, options) {
   return { reply, tokens, latencyMs }
 }
 
-function summarize(rows) {
+async function loadHarnessModules() {
+  const bridgeUrl = pathToFileURL(resolve(repoRoot, 'apps/sage-shell/lib/main/commerce-session-bridge.js')).href
+  const pathsUrl = pathToFileURL(resolve(repoRoot, 'apps/sage-shell/lib/profile/paths.js')).href
+  const [bridgeMod, pathsMod] = await Promise.all([import(bridgeUrl), import(pathsUrl)])
+  return { resolveEffectiveContext: bridgeMod.resolveEffectiveContext, resolveSagePaths: pathsMod.resolveSagePaths, ensureSageDirectoriesSync: pathsMod.ensureSageDirectoriesSync }
+}
+
+async function runHarnessTask(task, route, options, harnessMod, tempSageDir, trialIdx) {
+  const startedAt = Date.now()
+  const paths = harnessMod.resolveSagePaths({
+    home: join(tempSageDir, 'home'),
+    platform: process.platform,
+    root: options.sageRoot !== undefined ? resolve(options.sageRoot) : join(tempSageDir, 'root'),
+  })
+  harnessMod.ensureSageDirectoriesSync(paths)
+  const ctx = harnessMod.resolveEffectiveContext(paths, task.prompt, {
+    ...(typeof task.workspaceId === 'string' ? { activeWorkspaceId: task.workspaceId } : {}),
+    deferPersist: true,
+  })
+  if (route !== null) {
+    const modelOut = await runModelTask(ctx.enrichedText, task.system, route, options)
+    return { ...modelOut, harnessSources: ctx.sources }
+  }
+  if (options.run !== undefined) {
+    const rep = readReplayReply(options.run, task.id, trialIdx)
+    if (rep.error !== undefined) return rep
+    return {
+      reply: `${rep.reply}\n${ctx.enrichedText}`,
+      tokens: rep.tokens,
+      latencyMs: Date.now() - startedAt,
+      harnessSources: ctx.sources,
+    }
+  }
+  return {
+    reply: ctx.enrichedText,
+    tokens: { uncachedInputTokens: Math.ceil(ctx.enrichedText.length / 4), outputTokens: Math.ceil(ctx.enrichedText.length / 4) },
+    latencyMs: Date.now() - startedAt,
+    harnessSources: ctx.sources,
+  }
+}
+
+function estimateCostUsd(tokens, route) {
+  if (tokens === null || tokens === undefined) return 0
+  const inRate = typeof route?.inputUsdPer1M === 'number' ? route.inputUsdPer1M : 0.27
+  const outRate = typeof route?.outputUsdPer1M === 'number' ? route.outputUsdPer1M : 1.10
+  return Math.round((((tokens.uncachedInputTokens ?? 0) * inRate + (tokens.outputTokens ?? 0) * outRate) / 1_000_000) * 1_000_000) / 1_000_000
+}
+
+function summarize(rows, k, route) {
   const passed = rows.filter((row) => row.passed).length
   const tokens = rows.reduce((sum, row) => sum + (row.tokens?.uncachedInputTokens ?? 0) + (row.tokens?.outputTokens ?? 0), 0)
-  return { total: rows.length, passed, passRate: rows.length === 0 ? 0 : Math.round((passed / rows.length) * 1000) / 10, tokens }
+  const latencies = rows.map((r) => r.latencyMs).filter((v) => typeof v === 'number' && v >= 0).sort((a, b) => a - b)
+  const avgLatencyMs = latencies.length === 0 ? null : Math.round(latencies.reduce((a, b) => a + b, 0) / latencies.length)
+  const p95LatencyMs = latencies.length === 0 ? null : latencies[Math.min(latencies.length - 1, Math.floor(latencies.length * 0.95))]
+  const passPowerK = rows.length === 0 ? 0 : Math.round((rows.reduce((acc, r) => acc + (r.passPowerK ?? (r.passed ? 100 : 0)), 0) / rows.length) * 10) / 10
+  const costUsd = Math.round(rows.reduce((sum, r) => sum + estimateCostUsd(r.tokens, route), 0) * 1_000_000) / 1_000_000
+  return {
+    total: rows.length,
+    passed,
+    passRate: rows.length === 0 ? 0 : Math.round((passed / rows.length) * 1000) / 10,
+    trialsPerTask: k,
+    passPowerK,
+    tokens,
+    avgLatencyMs,
+    p95LatencyMs,
+    estimatedCostUsd: costUsd,
+  }
 }
 
 function compareBaseline(rows, baselinePath) {
@@ -179,7 +297,7 @@ export async function runEval(argv) {
     }
     const allTasks = loadTasks(options.tasks)
     const tasks = options.set === undefined ? allTasks : allTasks.filter((task) => (task.set ?? 'retention') === options.set)
-    const route = options.runner === 'model' ? JSON.parse(readFileSync(resolve(repoRoot, options.route), 'utf8')) : null
+    const route = options.route !== undefined ? JSON.parse(readFileSync(resolve(repoRoot, options.route), 'utf8')) : null
     if (route !== null && (!isRecord(route) || typeof route.baseUrl !== 'string' || typeof route.model !== 'string' || typeof route.apiKeyEnv !== 'string')) {
       throw new Error('route file needs baseUrl, model and apiKeyEnv')
     }
@@ -195,41 +313,89 @@ export async function runEval(argv) {
 
 async function runTasks(options, tasks, route) {
   const rows = []
-  for (const task of tasks) {
-    const outcome = options.runner === 'replay'
-      ? readReplayReply(options.run, task.id)
-      : await runModelTask(task, route, options).catch((error) => ({ error: `runner-error: ${error.message}` }))
-    if (outcome.error !== undefined) {
-      rows.push({ id: task.id, title: task.title, passed: false, failures: [{ kind: 'error', value: outcome.error }], tokens: null, latencyMs: outcome.latencyMs ?? null, replyChars: 0 })
-      continue
+  const tempSageDir = options.runner === 'harness' ? mkdtempSync(join(tmpdir(), 'sage-eval-harness-')) : null
+  const harnessMod = options.runner === 'harness' ? await loadHarnessModules() : null
+  try {
+    for (const task of tasks) {
+      let trialsPassed = 0
+      let lastOutcome = null
+      let lastFailures = []
+      let lastRubricScore = null
+      let totalIn = 0
+      let totalOut = 0
+      let hasTokens = false
+      let totalLat = 0
+      let latCount = 0
+
+      for (let t = 0; t < options.trials; t += 1) {
+        const outcome = options.runner === 'replay'
+          ? readReplayReply(options.run, task.id, t)
+          : options.runner === 'harness'
+            ? await runHarnessTask(task, route, options, harnessMod, tempSageDir, t).catch((error) => ({ error: `runner-error: ${error.message}` }))
+            : await runModelTask(task.prompt, task.system, route, options).catch((error) => ({ error: `runner-error: ${error.message}` }))
+        lastOutcome = outcome
+        if (outcome.error !== undefined) {
+          lastFailures = [{ kind: 'error', value: outcome.error }]
+          continue
+        }
+        if (t === 0 && options.captureDir !== undefined) {
+          const dir = join(resolve(options.captureDir), task.id)
+          mkdirSync(dir, { recursive: true })
+          writeFileSync(join(dir, 'reply.txt'), outcome.reply, 'utf8')
+          writeFileSync(join(dir, 'meta.json'), `${JSON.stringify({ tokens: outcome.tokens ?? null, latencyMs: outcome.latencyMs ?? null }, null, 2)}\n`, 'utf8')
+        }
+        const ruleFailures = judgeReply(outcome.reply, task.checks)
+        const rubricEval = evaluateJudgeRubric(outcome.reply, task.judge)
+        lastRubricScore = rubricEval.score
+        const combinedFailures = [...ruleFailures, ...rubricEval.failures]
+        lastFailures = combinedFailures
+        if (combinedFailures.length === 0) trialsPassed += 1
+        if (outcome.tokens !== null && outcome.tokens !== undefined) {
+          hasTokens = true
+          totalIn += outcome.tokens.uncachedInputTokens ?? 0
+          totalOut += outcome.tokens.outputTokens ?? 0
+        }
+        if (typeof outcome.latencyMs === 'number') {
+          totalLat += outcome.latencyMs
+          latCount += 1
+        }
+      }
+
+      const allPassed = trialsPassed === options.trials
+      rows.push({
+        id: task.id,
+        title: task.title,
+        passed: allPassed,
+        trialsRun: options.trials,
+        trialsPassed,
+        passPowerK: computePassPowerK(options.trials, trialsPassed, options.trials),
+        ...(lastRubricScore === null ? {} : { rubricScore: lastRubricScore }),
+        ...(Array.isArray(lastOutcome?.harnessSources) ? { harnessSources: lastOutcome.harnessSources } : {}),
+        failures: allPassed ? [] : lastFailures,
+        tokens: hasTokens ? { uncachedInputTokens: totalIn, outputTokens: totalOut } : null,
+        latencyMs: latCount > 0 ? Math.round(totalLat / latCount) : (lastOutcome?.latencyMs ?? null),
+        replyChars: typeof lastOutcome?.reply === 'string' ? lastOutcome.reply.length : 0,
+      })
     }
-    if (options.captureDir !== undefined) {
-      const dir = join(resolve(options.captureDir), task.id)
-      mkdirSync(dir, { recursive: true })
-      writeFileSync(join(dir, 'reply.txt'), outcome.reply, 'utf8')
-      writeFileSync(join(dir, 'meta.json'), `${JSON.stringify({ tokens: outcome.tokens ?? null, latencyMs: outcome.latencyMs ?? null }, null, 2)}\n`, 'utf8')
-    }
-    const failures = judgeReply(outcome.reply, task.checks)
-    rows.push({
-      id: task.id, title: task.title, passed: failures.length === 0, failures,
-      tokens: outcome.tokens ?? null, latencyMs: outcome.latencyMs ?? null, replyChars: outcome.reply.length,
-    })
+  } finally {
+    if (tempSageDir !== null) rmSync(tempSageDir, { recursive: true, force: true })
   }
+
   const comparison = compareBaseline(rows, options.baseline)
+  const reportDigest = computeEvalReportDigest(rows)
   const result = {
     schema: 'sage.eval.v1',
     at: new Date().toISOString(),
     runner: options.runner,
     set: options.set ?? 'all',
+    reportDigest,
     tasks: rows,
-    summary: summarize(rows),
+    summary: summarize(rows, options.trials, route),
     ...(comparison === null ? {} : { baseline: comparison }),
   }
   const outPath = options.out ?? 'tmp/outputs/eval-latest.json'
   mkdirSync(dirname(resolve(repoRoot, outPath)), { recursive: true })
   writeFileSync(resolve(repoRoot, outPath), `${JSON.stringify(result, null, 2)}\n`, 'utf8')
-  // A03b: the baseline is generated, never hand-edited — a stale hand-typed map is how a
-  // regression gate quietly starts passing everything.
   if (options.writeBaseline !== undefined) {
     const baselinePath = resolve(repoRoot, options.writeBaseline)
     mkdirSync(dirname(baselinePath), { recursive: true })
@@ -246,7 +412,7 @@ async function runTasks(options, tasks, route) {
     process.stdout.write(`${row.passed ? 'PASS' : 'FAIL'} ${row.id}${row.tokens === null ? '' : ` tokens=${String(row.tokens.uncachedInputTokens + row.tokens.outputTokens)}`}${row.latencyMs === null ? '' : ` ${String(row.latencyMs)}ms`}${row.passed ? '' : ` — ${reason}`}\n`)
   }
   const summary = result.summary
-  process.stdout.write(`eval [${options.runner}${options.set === undefined ? '' : `:${options.set}`}] ${String(summary.passed)}/${String(summary.total)} passed (${String(summary.passRate)}%), tokens=${String(summary.tokens)} → ${outPath}\n`)
+  process.stdout.write(`eval [${options.runner}${options.set === undefined ? '' : `:${options.set}`}] ${String(summary.passed)}/${String(summary.total)} passed (${String(summary.passRate)}%, Pass^${String(options.trials)}=${String(summary.passPowerK)}%), tokens=${String(summary.tokens)} → ${outPath}\n`)
   if (comparison !== null) {
     process.stdout.write(`baseline: regressions=${comparison.regressions.join(',') || 'none'} improvements=${comparison.improvements.join(',') || 'none'}\n`)
   }

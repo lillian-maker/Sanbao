@@ -76,3 +76,77 @@ export function clusterPlaybookFailures(runs: readonly DesktopPlaybookRun[]): Ev
     omittedClusters: Math.max(0, all.length - MAX_CLUSTERS),
   }
 }
+
+export type EvolutionSignalKind =
+  | 'playbook-step'
+  | 'turn-error'
+  | 'tool-rejected'
+  | 'feedback-negative'
+  | 'user-reedit'
+
+export type RecommendedCarrier = 'memory' | 'workspace-rule' | 'skill-md' | 'model-routing'
+
+export interface MultiSourceSignalEvent {
+  readonly kind: EvolutionSignalKey
+  readonly reason: string
+  readonly refId: string
+  readonly at: string | null
+}
+type EvolutionSignalKey = EvolutionSignalKind
+
+export interface EnrichedEvolutionCluster {
+  readonly clusterKey: string
+  readonly signalKind: EvolutionSignalKind
+  readonly recommendedCarrier: RecommendedCarrier
+  readonly count: number
+  readonly latestAt: string | null
+  readonly sampleRefs: readonly string[]
+}
+
+function recommendCarrierFor(kind: EvolutionSignalKind, reason: string): RecommendedCarrier {
+  if (kind === 'turn-error' && /timeout|rate[-_]?limit|429|503|quota|vision|modality/iu.test(reason)) {
+    return 'model-routing'
+  }
+  if (kind === 'tool-rejected') return 'workspace-rule'
+  if (kind === 'playbook-step') return 'skill-md'
+  return 'memory'
+}
+
+/** A25: Aggregate multi-source failure/friction signals beyond Playbook steps alone. */
+export function clusterMultiSourceEvolutionSignals(input: {
+  readonly playbookRuns?: readonly DesktopPlaybookRun[]
+  readonly extraSignals?: readonly MultiSourceSignalEvent[]
+}): readonly EnrichedEvolutionCluster[] {
+  const buckets = new Map<string, { kind: EvolutionSignalKind; reason: string; count: number; latestAt: string | null; refs: string[] }>()
+  const push = (kind: EvolutionSignalKind, rawReason: string, refId: string, at: string | null) => {
+    const reason = rawReason.trim() === '' ? UNRECORDED_REASON : rawReason.trim().slice(0, 160)
+    const key = `${kind}:${reason}`
+    const b = buckets.get(key) ?? { kind, reason, count: 0, latestAt: null, refs: [] }
+    b.count += 1
+    if (at !== null && (b.latestAt === null || at > b.latestAt)) b.latestAt = at
+    if (b.refs.length < MAX_SAMPLES && !b.refs.includes(refId)) b.refs.push(refId)
+    buckets.set(key, b)
+  }
+
+  for (const run of input.playbookRuns ?? []) {
+    for (const step of run.steps ?? []) {
+      if (step.status !== 'failed') continue
+      push('playbook-step', step.reason ?? '', `${run.runRef}#${String(step.ordinal)}`, step.endedAt ?? run.startedAt)
+    }
+  }
+  for (const sig of input.extraSignals ?? []) {
+    push(sig.kind, sig.reason, sig.refId, sig.at)
+  }
+
+  return [...buckets.entries()]
+    .map(([clusterKey, b]): EnrichedEvolutionCluster => ({
+      clusterKey,
+      signalKind: b.kind,
+      recommendedCarrier: recommendCarrierFor(b.kind, b.reason),
+      count: b.count,
+      latestAt: b.latestAt,
+      sampleRefs: b.refs,
+    }))
+    .sort((a, b) => b.count - a.count || (b.latestAt ?? '').localeCompare(a.latestAt ?? ''))
+    .slice(0, MAX_CLUSTERS)
+}

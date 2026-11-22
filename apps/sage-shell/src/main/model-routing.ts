@@ -93,6 +93,47 @@ export function resolveRouteChain(rules: readonly RoutingRule[], preset: string)
   return rule === undefined ? [] : [rule.primary, ...rule.fallbacks]
 }
 
+const BUILTIN_VISION_MODEL_PATTERN = /(?:gpt-4o|gpt-4\.1|gpt-5|claude-3|claude-sonnet-4|claude-opus-4|gemini|qwen.*vl|deepseek.*vl|pixtral|llava|vision|-vl\b)/iu
+
+export function isVisionCapableModel(model: string, customVisionModels?: ReadonlySet<string>): boolean {
+  if (customVisionModels?.has(model)) return true
+  return BUILTIN_VISION_MODEL_PATTERN.test(model)
+}
+
+export interface ModalityAwareRouteResolution {
+  readonly chain: readonly RouteChoice[]
+  readonly upgradedForVision: boolean
+  readonly visionWarning: string | null
+}
+
+/** A27 (any2skill Ch10): modality-aware route selection. When image attachments are present,
+ *  promotes the first vision-capable choice in `[primary, ...fallbacks]` to lead, or emits an
+ *  explicit warning when every configured model in the chain is text-only. */
+export function resolveModalityAwareRoute(
+  rules: readonly RoutingRule[],
+  preset: string,
+  options?: { readonly hasImages?: boolean; readonly visionCapableModels?: ReadonlySet<string> },
+): ModalityAwareRouteResolution {
+  const baseChain = resolveRouteChain(rules, preset)
+  if (options?.hasImages !== true || baseChain.length === 0) {
+    return { chain: baseChain, upgradedForVision: false, visionWarning: null }
+  }
+  const firstVisionIdx = baseChain.findIndex((c) => isVisionCapableModel(c.model, options.visionCapableModels))
+  if (firstVisionIdx === -1) {
+    return {
+      chain: baseChain,
+      upgradedForVision: false,
+      visionWarning: '当前选路链未包含支持视觉识别的多模态模型，图片内容可能无法直接解析。',
+    }
+  }
+  if (firstVisionIdx === 0) {
+    return { chain: baseChain, upgradedForVision: false, visionWarning: null }
+  }
+  const visionLead = baseChain[firstVisionIdx]!
+  const reordered = [visionLead, ...baseChain.filter((_, idx) => idx !== firstVisionIdx)]
+  return { chain: reordered, upgradedForVision: true, visionWarning: null }
+}
+
 /**
  * Replace the policy. Validation runs before any write, so a rejected set leaves the previous file
  * intact; the temp file is same-directory, 0600, and the rename is the only commit point.

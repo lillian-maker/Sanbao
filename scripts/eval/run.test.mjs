@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 
-import { judgeReply, runEval } from './run.mjs'
+import { computePassPowerK, evaluateJudgeRubric, judgeReply, runEval } from './run.mjs'
 
 const work = mkdtempSync(join(tmpdir(), 'sage-eval-test-'))
 process.on('exit', () => rmSync(work, { recursive: true, force: true }))
@@ -101,4 +101,39 @@ test('model runner refuses without its key, naming the env var', async () => {
   const route = join(work, 'route.json')
   writeFileSync(route, JSON.stringify({ baseUrl: 'http://127.0.0.1:1', model: 'm', apiKeyEnv: 'SAGE_EVAL_TEST_KEY' }), 'utf8')
   assert.equal(await runEval(['--runner', 'model', '--tasks', TASKS, '--route', route, '--out', join(work, 'r.json')]), 2)
+})
+
+test('A24: --runner harness runs in-loop context & commerce operators, evaluates judge.rubric, Pass^k, and stamps reportDigest', async () => {
+  assert.equal(computePassPowerK(4, 2, 2), 25)
+  const rub = evaluateJudgeRubric('净利率 18.5%，合规通过', {
+    minScore: 80,
+    rubric: [
+      { id: 'margin', mustIncludeAny: ['净利率'], weight: 2 },
+      { id: 'compliance', mustIncludeAny: ['合规'], mustNotInclude: ['包治百病'], weight: 1 },
+    ],
+  })
+  assert.equal(rub.score, 100)
+  assert.deepEqual(rub.failures, [])
+
+  const harnessTasks = join(work, 'harness-tasks.json')
+  writeFileSync(harnessTasks, JSON.stringify({
+    schema: 'sage.eval.tasks.v1',
+    tasks: [{
+      id: 'margin-inloop',
+      title: 'In-loop margin operator check',
+      prompt: '请测算新品售价 $39.99、采购 ¥54 的毛利模型',
+      checks: [{ kind: 'contains', value: 'commerce_margin_calc' }],
+      judge: { minScore: 90, rubric: [{ id: 'verdict', mustIncludeAny: ['利润健康'] }] },
+    }],
+  }), 'utf8')
+  const out = join(work, 'harness-out.json')
+  const code = await runEval(['--runner', 'harness', '--trials', '2', '--tasks', harnessTasks, '--out', out])
+  assert.equal(code, 0)
+  const report = JSON.parse(readFileSync(out, 'utf8'))
+  assert.equal(report.runner, 'harness')
+  assert.match(report.reportDigest, /^sha256:[0-9a-f]{64}$/u)
+  assert.equal(report.summary.trialsPerTask, 2)
+  assert.equal(report.summary.passPowerK, 100)
+  assert.equal(report.tasks[0].rubricScore, 100)
+  assert.ok(report.tasks[0].harnessSources.includes('operator:commerce_margin_calc'))
 })

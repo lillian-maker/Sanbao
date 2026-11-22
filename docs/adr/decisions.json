@@ -20300,6 +20300,248 @@
           "id": "D5",
           "text": "写序 prepare（stage+seal 不动活态）→ writeLayer（活 patch）→ commit（rename+pointer）；pointer 失败由启动检测自愈，rename 后 pointer 未写的孤儿代际由确定性命名 alreadyPlaced 幂等接管。",
           "constraints": []
+        },
+        {
+          "id": "D6",
+          "text": "attestation 代际绑定是 remint 自有行：clone 后按新代际名重封（digest 原样携带、verify 仍重观察树）；ensure 在 remint+in-sync 时比对 attestation 代际字段，context 已证来源的绑定错误原地重封+翻 pointer 自愈存量坏代际，plain 代际不修复。",
+          "constraints": []
+        }
+      ]
+    },
+    {
+      "id": "ADR-0519",
+      "title": "ADR-0519 · Wave 1 宿主可靠性补齐、Figma 主权威换锚与异源遗产清零",
+      "status": "accepted（2026-11-22，用户指定 Figma `8LZxd2KgLGVNfBwlmjCzMr` 为主权威并批准启动 Wave 1）",
+      "date": "2026-11-22",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "Host 启动前受控继承登录 Shell 绝对 PATH（1500ms 超时哨兵提取）并在无显式代理 env 时桥接系统 PAC 代理。",
+          "constraints": [
+            "Windows 与 SAGE_SKIP_LOGIN_SHELL=1 跳过",
+            "拒绝相对路径与控制字符",
+            "不覆盖用户显式 HTTPS_PROXY/HTTP_PROXY"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "UI 主权威换锚至 Figma 8LZxd2KgLGVNfBwlmjCzMr；清零 Qoder 异源文案并入禁止表；扩展 uninstall-extension 同步清理技能目录与声明回执。",
+          "constraints": [
+            "拒绝符号链接与越界 skillId",
+            "维持 91 条路由数不膨胀"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "删除设置安全页 sessionWindowBag 假开关恢复未接线态；冷启动全量水合窗口外观 data-* 属性；在线设置页不再传入非 Figma settingsLeaves。",
+          "constraints": [
+            "组件可选 leaves 入参保留以兼容单元契约"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "主窗接入 3 次退避恢复状态机（20s 健康运行归零）；连续 2 次启动失败提供无损 Safe Mode（重命名备份 local patch 保缺席并回退密封 baseGeneration）。",
+          "constraints": [
+            "不得将 local patch 写为 []",
+            "不得触碰业务存储目录"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "sage-shell-pin 门禁对账 docs/architecture.md 声明的运行时版本与 seed 精确版本。",
+          "constraints": [
+            "版本分叉或锚点缺失即判红"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0520",
+      "title": "ADR-0520 · Wave 2 主稿壳层几何、KV Cache 尾部注入、自动记忆四检与工作区知识联邦检索",
+      "status": "accepted（2026-11-22，用户批准启动 Wave 2：`F01` + `A18` + `A19` + `A20` + `F05`）",
+      "date": "2026-11-22",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "动态有效上下文移至用户消息尾部 <sage_context_bar>，外部检索语料转义后封装于 <untrusted_reference>，并折叠展示 image/offload 与缓存命中率。",
+          "constraints": [
+            "气泡剥离必须同时兼容历史头部与新尾部格式",
+            "不得篡改用户原文前导空白"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "回合完成后按来源、时间、冲突、脱敏四检生成自动记忆候选存入独立 candidates.json，经人工 candidate-accept 后才进入 items.json 与召回链。",
+          "constraints": [
+            "未确认候选严禁进入 recallMemory",
+            "含密钥片段的候选直接拦截"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "SQLite FTS5 召回按 global 与 ws:<workspaceId> 权限先过滤，支持文件 stat 增量签名、CSV 表头保持分块、图谱实体召回与被引用计数回写。",
+          "constraints": [
+            "activeWorkspaceRef 缺省时严格拒绝召回任何工作区私有库",
+            "citationEnabled=false 的库或条目严禁进入索引"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "首启引导接入五套命名视觉风格并驱动首页推荐排序，侧栏补工作区新建钮与 400ms 悬停卡，DESIGN.md v2 落地两行省略防破版与紧凑密度。",
+          "constraints": [
+            "保持 1100px 与 860px 响应式断点契约兼容"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "搜索页升级为主稿 9 分类联邦视图并支持 Tab 切换与单源重试；新增帧 41 资料详情页并在四处界面同步引用关闭态。",
+          "constraints": [
+            "搜索分类聚合不得在普通搜索时额外发起未预期的后端请求",
+            "desktop 目录单文件严格小于 800 行"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0521",
+      "title": "ADR-0521 · Wave 3 扩展市场一站连接、确定性算子与产物预检、内容审核一键改写及成果资产库",
+      "status": "accepted（2026-11-22，用户批准启动 Wave 3：`A21` + `F06` + `A22` + `F03` + `F07`）",
+      "date": "2026-11-22",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "按专家角色注入四档最小工具权限策略，审批卡展示工具风险等级与范围摘要，市场连接器详情页支持一站式内联绑定访问凭据并立即清空内存输入。",
+          "constraints": [
+            "GET 响应严禁回传明文 Authorization 头",
+            "可见文案遵守禁用词表不出现裸英文内部术语"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "补齐 12 项精选技能 SKILL.md 载荷与 Context7 MCP 载荷，同时保留显式无载荷条目守护无幻影安装契约。",
+          "constraints": [
+            "所有带 detail 的条目必须同时具备受控 install 载荷"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "主进程提供确定性跨境毛利/材积重/1688/合规算子服务，并在产物确认阶段同步执行编码、空表、列数与语法预检探针。",
+          "constraints": [
+            "金额与比例统一保留两位小数分位精度",
+            "0 字节或非法 UTF-8 产物必须标为 failed"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "/.sage/reviews 扩展 report-apply-all 与 finding-revert 动作，落地帧 23 四态一键改写、对照修订核对与单条撤销闭环。",
+          "constraints": [
+            "route-authority-matrix.json 与 sage-route-authority.mjs 同步锁步更新"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "成果页嵌入五分类资产库，artifacts 维护最多 16 版快照并支持非破坏性版本恢复（恢复旧版时铸造新版本号 v<N+1>）。",
+          "constraints": [
+            "恢复历史版本严禁删除既有中间版本记录",
+            "拒绝向符号链接路径写回快照"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0522",
+      "title": "ADR-0522 · Wave 4 任务详情 69 帧全态收口（F02）",
+      "status": "accepted（2026-11-22，用户批准启动 Wave 4：`F02`）",
+      "date": "2026-11-22",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "专家与技能弹层显式区分加载、空态与错误态并提供重试；斜杠菜单按会话命令与快捷模板双组呈现；输入框展示发送前上下文携带预览与一键上传。",
+          "constraints": [
+            "保持斜杠选项连续下标兼容键盘上下键导航",
+            "desktop-composer.tsx 严格小于 800 行"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "会话流内联渲染并行子任务工作卡，绑定 ⌘⇧F 消息分叉快捷键，并在授权等待卡提供工作区边界与预计附加 token 消耗估算详情。",
+          "constraints": [
+            "无子运行时不渲染空壳并行工作卡",
+            "分叉必须携带真实 sessionId 与 turn 来源"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "超 12 轮长会话在主滚动区顶部按游标加载更早历史记录，并按 scrollHeight 增量补偿 scrollTop 防止阅读视口跳动。",
+          "constraints": [
+            "复用既有 /.sage/session/history 路由不新增顶层路由"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "右栏仅在存在真实参与者来源（如协同审核专家）时派生参与者标签，且标签总数硬性不超过 6 个。",
+          "constraints": [
+            "无真实参与者数据时禁止渲染参与者标签",
+            "session-view.tsx 严格小于 800 行"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0523",
+      "title": "ADR-0523 · Wave 5 多专家交接信封与独立审校、自建专家团队运行时激活、收件唤醒漏斗及双模自动化",
+      "status": "accepted（2026-11-22，用户批准启动 Wave 5：`A26` + `F04` + `A23` + `F08`）",
+      "date": "2026-11-22",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "Playbook 跨步传递 <playbook_handoff_envelope> 摘要，verifier 步禁止与上游执行步同专家自审，且会话发送动态注入 USR-* 自建专家与 TEAM-* 团队分工。",
+          "constraints": [
+            "verifier 与紧邻上游同 expertRef 时必须以 verifier-same-as-executor 失败关闭"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "输入框专家弹层支持点选 @团队，七步向导支持一句话生成草稿与本地续写，交付验收卡已验收后支持原位存为 Playbook。",
+          "constraints": [
+            "创建提交成功后清理向导本地暂存草稿"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "收件提供四级唤醒漏斗近 7 日真实计数与一键生成分诊任务草稿，自动化弹窗支持 Playbook/单段指令双模切换保态与 296x200 未保存退出确认。",
+          "constraints": [
+            "分诊动作仅创建本地草稿，禁止未经人工确认触发外部发送"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0524",
+      "title": "ADR-0524 · Wave 6 在环评测与 Pass^k、四载体最小 Diff 验签进化及模态感知模型选路",
+      "status": "accepted（2026-11-22，用户批准启动 Wave 6：`A24` + `A25` + `A27`）",
+      "date": "2026-11-22",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "scripts/eval/run.mjs 新增 --runner harness、--trials <k>、evaluateJudgeRubric、Pass^k、时延成本统计及 sha256 reportDigest 签名。",
+          "constraints": [
+            "保持 replay 与 model 既有参数与退出码 0/1/2 完全向后兼容"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "支持五源失败信号映射至四类进化载体，强制拦截触碰评测器与门禁文件的提案，并支持对评估报告做摘要复算与零回退校验。",
+          "constraints": [
+            "触碰 scripts/eval/、scripts/gates/、test/ 或 exemptions.json 必须以 verifier-immutable-target 拒绝"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "模型选路在含图像输入时自动提权链内视觉模型或返回缺失预警，轨迹导出仅保留成功/已验收会话并擦除路径、密钥与个人隐私标识。",
+          "constraints": [
+            "失败或中断会话禁止进入蒸馏 JSONL 导出结果"
+          ]
         }
       ]
     }
