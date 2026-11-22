@@ -2,13 +2,15 @@
  *  hand-built on disk (a kill skips the `finally` blocks, so the debris shapes are exactly
  *  reproducible), reconciled, and then fed through the normal install path to prove the boot
  *  converges. */
-import { randomUUID } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { assertBundledProfileAdmissibleSync, installBundledProfileTemplate } from '../src/profile/bundled-profile.js'
-import { ensureSageDirectoriesSync, generationProfileDir, readActiveProfile, type SagePaths } from '../src/profile/paths.js'
+import { ensureSageDirectoriesSync, generationProfileDir, LOCAL_PATCH_FILE, readActiveProfile, type SagePaths } from '../src/profile/paths.js'
 import { ProfileReconcileError, reconcileProfileState } from '../src/profile/profile-reconcile.js'
+import { GENERATION_MATRIX_OVERLAY_FILE } from '../src/main/generation-matrix-overlay.js'
+import { applyLocalPatchRemint } from '../src/main/generation-remint.js'
 import { cleanupTemporaryRoots, createTemplate, testPaths } from './support/profile-fixtures.js'
 
 afterEach(() => {
@@ -65,6 +67,45 @@ function staleGarbage(paths: SagePaths, name: string): string {
   mkdirSync(dir, { recursive: true })
   writeFileSync(join(dir, 'profile-manifest.json'), '{}\n')
   return dir
+}
+
+const REMINT_PATCH = Buffer.from('[{"insert":[{"id":"mcp-client-probe","name":"@deepseek-ai/dsh-mcp-client","config":{"serverName":"probe","transport":"stdio","command":"node"}}]}]', 'utf8')
+
+function sha256Hex(content: string | Uint8Array): string {
+  return createHash('sha256').update(content).digest('hex')
+}
+
+/** Drive the production write port so the active generation is a real sealed remint. */
+async function activateRemintGeneration(paths: SagePaths): Promise<string> {
+  const patchPath = join(paths.root, LOCAL_PATCH_FILE)
+  const outcome = await applyLocalPatchRemint(
+    {
+      paths,
+      patchBytes: REMINT_PATCH,
+      writePatch: () => {
+        writeFileSync(patchPath, REMINT_PATCH)
+        return true
+      },
+    },
+    {
+      minter: async (request) => {
+        const bytes = Buffer.from('{"kind":"overlay"}\n', 'utf8')
+        const { writeFile } = await import('node:fs/promises')
+        await writeFile(join(request.profileDir, GENERATION_MATRIX_OVERLAY_FILE), bytes, { mode: 0o600 })
+        return {
+          kind: 'minted',
+          files: [{ path: GENERATION_MATRIX_OVERLAY_FILE, sha256: sha256Hex(bytes) }],
+          matrixId: 'matrix-test',
+          bundleId: 'bundle-test',
+          runtimeDescriptorDigest: 'b'.repeat(64),
+        }
+      },
+    },
+  )
+  if (outcome.kind !== 'applied') throw new Error(`remint fixture failed: ${JSON.stringify(outcome)}`)
+  const active = await readActiveProfile(paths)
+  if (active === null) throw new Error('remint fixture produced no active profile')
+  return active.generation
 }
 
 describe('reconcileProfileState (ADR-0335)', () => {
@@ -310,5 +351,35 @@ describe('reconcileProfileState (ADR-0335)', () => {
     expect(reconciled.actions).toEqual([])
     expect(readFileSync(paths.activeProfileFile, 'utf8')).toBe(pointerBefore)
     expect(readdirSync(paths.generationsDir)).toEqual([template.generation])
+  })
+
+  it('ADR-0518: an active remint generation keeps its template base — no adopt/remint ping-pong', async () => {
+    const template = await createTemplate('w-remint')
+    const paths = testPaths('w-remint')
+    await install(template.templateRoot, paths)
+    const remintGeneration = await activateRemintGeneration(paths)
+    expect(remintGeneration).not.toBe(template.generation)
+    // Both trees are viable and the template dir is an "orphan" relative to the remint
+    // pointer — the pre-0518 reconciler adopted it every boot, forcing a re-remint.
+    const reconciled = await reconcileProfileState({ paths, templateRoot: template.templateRoot, now: clock })
+    expect(reconciled.state).toBe('unchanged')
+    expect((await readActiveProfile(paths))?.generation).toBe(remintGeneration)
+    expect(existsSync(generationProfileDir(paths, template.generation))).toBe(true)
+    // Idempotent: the second boot changes nothing either.
+    expect((await reconcileProfileState({ paths, templateRoot: template.templateRoot, now: clock })).state).toBe('unchanged')
+  })
+
+  it('ADR-0518: a moved template still adopts its verified roll-forward over a remint chain', async () => {
+    const first = await createTemplate('w-remint-move-a', { generation: 'w-remint-move-a-gen' })
+    const second = await createTemplate('w-remint-move-b', { generation: 'w-remint-move-b-gen', comment: '// release two\n' })
+    const paths = testPaths('w-remint-move')
+    await install(first.templateRoot, paths)
+    await activateRemintGeneration(paths)
+    // The killed roll-forward shape: the new template generation is placed, pointer unwritten.
+    await placeVerifiedGeneration(paths, 'w-remint-move-b-gen', second.templateRoot)
+
+    const reconciled = await reconcileProfileState({ paths, templateRoot: second.templateRoot, now: clock })
+    expect(reconciled.state).toBe('adopted')
+    expect((await readActiveProfile(paths))?.generation).toBe('w-remint-move-b-gen')
   })
 })

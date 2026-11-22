@@ -39,7 +39,7 @@ import {
 } from '../src/main/generation-remint.js'
 
 const NOW = '2026-11-21T00:00:00.000Z'
-const DIGEST_A = 'a'.repeat(64)
+const DIGEST_A = `sha256:${'a'.repeat(64)}`
 
 function sha256Hex(content: string | Uint8Array): string {
   return createHash('sha256').update(content).digest('hex')

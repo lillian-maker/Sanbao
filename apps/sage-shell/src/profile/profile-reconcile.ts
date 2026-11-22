@@ -30,6 +30,7 @@ import {
   type SagePaths,
 } from './paths.js'
 import { readTemplateManifest, type BundledProfileTemplateManifest } from './bundled-profile.js'
+import { readRemintContext } from './remint-context.js'
 import { verifyRuntimeArtifactAttestation } from './runtime-artifact-attestation.js'
 import { writeActivePointer } from './materialize.js'
 
@@ -250,9 +251,25 @@ export async function reconcileProfileState(input: ProfileReconcileInput): Promi
     // The template is read lazily: a healthy boot never pays for it. If it cannot be read while
     // orphans exist, the error propagates before any removal — never classify against an unknown.
     const manifest = await readTemplateManifest(input.templateRoot)
+    // ADR-0518: an active remint generation's recorded base is chain lineage, not roll-forward
+    // debris — adopting it would revert the pointer to the pre-patch face and force a re-remint
+    // on every boot. Only a template move (manifest.generation ≠ base) may still adopt.
+    let remintBaseGeneration: string | null = null
+    if (pointer !== null) {
+      const context = readRemintContext({
+        paths,
+        profile: {
+          generation: pointer.generation,
+          profileDir: generationProfileDir(paths, pointer.generation),
+          manifestSha256: pointer.manifestSha256,
+          activatedAt: pointer.activatedAt,
+        },
+      })
+      if (context.state === 'read') remintBaseGeneration = context.context.baseGeneration
+    }
     const candidates: string[] = []
     for (const name of others) {
-      if (name !== manifest.generation) continue
+      if (name !== manifest.generation || name === remintBaseGeneration) continue
       const identity = await readReceiptIdentity(join(paths.generationsDir, name))
       if (identity !== undefined && identity.generation === name && identity.sha256 === manifest.profileManifestSha256) {
         candidates.push(name)
