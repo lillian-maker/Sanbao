@@ -696,13 +696,24 @@ const ROUTE_UNUSABLE_CODES = new Set([
         lastTurnEnd: fold.lastTurnEnd,
         lastTurnEndEdge: fold.lastTurnEndEdge,
         turnProcess: turnProcessView(fold.turnProcess),
-        contextUsage: fold.contextPressure === null && fold.compaction === null
-          ? null
-          : {
-              pressureTokens: fold.contextPressure?.pressureTokens ?? null,
-              contextWindow: fold.contextPressure?.contextWindow ?? null,
-              ...(fold.compaction === null ? {} : { compaction: fold.compaction }),
-            },
+        contextUsage: (() => {
+          const cacheHitPercent = fold.tokenUsage !== null
+            && fold.tokenUsage.cacheReadTokens !== null
+            && fold.tokenUsage.uncachedInputTokens + fold.tokenUsage.cacheReadTokens > 0
+            ? Math.round((fold.tokenUsage.cacheReadTokens / (fold.tokenUsage.uncachedInputTokens + fold.tokenUsage.cacheReadTokens)) * 100)
+            : undefined
+          const imageOffloadCount = fold.imageOffloadCount > 0 ? fold.imageOffloadCount : undefined
+          if (fold.contextPressure === null && fold.compaction === null && imageOffloadCount === undefined && cacheHitPercent === undefined) {
+            return null
+          }
+          return {
+            pressureTokens: fold.contextPressure?.pressureTokens ?? null,
+            contextWindow: fold.contextPressure?.contextWindow ?? null,
+            ...(fold.compaction === null ? {} : { compaction: fold.compaction }),
+            ...(imageOffloadCount === undefined ? {} : { imageOffloadCount }),
+            ...(cacheHitPercent === undefined ? {} : { cacheHitPercent }),
+          }
+        })(),
         tokenUsage: fold.tokenUsage, modelSelection: fold.modelSelection,
         contextBreakdown: fold.contextBreakdown,
         reply,

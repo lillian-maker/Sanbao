@@ -16,13 +16,24 @@ import type { KickoffPlanState } from './quick-start.js'
  *  mount moves (ADR-0438 D2). */
 export type Page = '新任务' | '搜索' | '工作区' | '专家' | '知识中心' | '协作' | '自动化' | '扩展' | '账号与设置' | '收件' | '进行中' | '成果' | '全部任务' | '通知中心' | '用量与账单' | '专家团队' | '专家协作网络' | '新建专家' | '编排视图'
 
-/** Frame 03 「试试这些」: the four prompts are the design's own copy, not a mode-dependent set. */
-const SUGGESTIONS: readonly { readonly label: string; readonly icon: 'search' | 'chat' | 'chart' | 'file'; readonly prompt: string }[] = [
-  { label: '评估一个新市场的进入机会', icon: 'search', prompt: '帮我评估一个新市场的进入机会，重点看竞争格局与合规要求，给出是否进入的建议。' },
-  { label: '归纳竞品近 3 个月的差评', icon: 'chat', prompt: '帮我归纳竞品近 3 个月的差评，提炼高频问题与可改进点。' },
-  { label: '生成本周 Amazon 经营周报', icon: 'chart', prompt: '帮我生成本周 Amazon 经营周报：销量、广告、库存与下周动作。' },
-  { label: '为新品写一份达人合作 brief', icon: 'file', prompt: '帮我为新品写一份达人合作 brief，包含卖点、受众、交付物与时间线。' },
+/** Frame 03 「试试这些」: the four prompts are the design's own copy, ordered by onboarding affinity when picks exist. */
+const SUGGESTIONS: readonly { readonly label: string; readonly icon: 'search' | 'chat' | 'chart' | 'file'; readonly prompt: string; readonly tags: readonly string[] }[] = [
+  { label: '评估一个新市场的进入机会', icon: 'search', prompt: '帮我评估一个新市场的进入机会，重点看竞争格局与合规要求，给出是否进入的建议。', tags: ['德国', '英国', '法国', '东南亚', '中东', '日本'] },
+  { label: '归纳竞品近 3 个月的差评', icon: 'chat', prompt: '帮我归纳竞品近 3 个月的差评，提炼高频问题与可改进点。', tags: ['Amazon', '家用小家电', '3C 配件', '家居'] },
+  { label: '生成本周 Amazon 经营周报', icon: 'chart', prompt: '帮我生成本周 Amazon 经营周报：销量、广告、库存与下周动作。', tags: ['Amazon', '美国'] },
+  { label: '为新品写一份达人合作 brief', icon: 'file', prompt: '帮我为新品写一份达人合作 brief，包含卖点、受众、交付物与时间线。', tags: ['TikTok Shop', '独立站', '个护美妆', '母婴', '户外运动'] },
 ]
+
+export function rankHomeSuggestions(profile?: { readonly markets: readonly string[]; readonly channels: readonly string[]; readonly categories: readonly string[] }) {
+  if (profile === undefined) return SUGGESTIONS
+  const picked = new Set([...profile.markets, ...profile.channels, ...profile.categories])
+  if (picked.size === 0) return SUGGESTIONS
+  return [...SUGGESTIONS].sort((a, b) => {
+    const scoreA = a.tags.filter((t) => picked.has(t)).length
+    const scoreB = b.tags.filter((t) => picked.has(t)).length
+    return scoreB - scoreA
+  })
+}
 
 /** Frame 03 「上午好，Lillian」. The bootstrap read deliberately never carries the display name
  *  (bootstrap-routes.spec canary), so the greeting stops at the time-of-day word; inventing a
@@ -114,7 +125,7 @@ export function HomeContent({ suggest, resumableMatters = [], onResumeMatter, no
     : [...onboardingProfile.markets, ...onboardingProfile.channels, ...onboardingProfile.categories].filter((part) => part.trim() !== '')
   const enrichPrompt = (basePrompt: string): string => profileParts.length === 0
     ? basePrompt
-    : `（经营范围：${profileParts.slice(0, 6).join(' · ')}）${basePrompt}`
+    : `${basePrompt}\n（经营范围：${profileParts.slice(0, 6).join(' · ')}）`
   return <div className="welcome-content sg-home">
     <div className="welcome-heading">
       {/* The greeting is the page's one display line. It stays a <p>, not an <h1>: the default
@@ -167,7 +178,7 @@ export function HomeContent({ suggest, resumableMatters = [], onResumeMatter, no
       : <section className="welcome-suggestions" aria-label="试试这些">
         <h2 className="welcome-suggestions-title">试试这些</h2>
         <div className="suggestion-grid">
-          {SUGGESTIONS.map((item) => <button key={item.label} type="button" className="suggestion-card" aria-label={item.label} onClick={() => suggest(enrichPrompt(item.prompt))}>
+          {rankHomeSuggestions(onboardingProfile).map((item) => <button key={item.label} type="button" className="suggestion-card" aria-label={item.label} onClick={() => suggest(enrichPrompt(item.prompt))}>
             <span className="suggestion-icon"><Icon name={item.icon} size={16} /></span>
             <span className="suggestion-copy"><strong>{item.label}</strong></span>
           </button>)}

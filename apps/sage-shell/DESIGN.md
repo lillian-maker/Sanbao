@@ -46,6 +46,28 @@ Sage 是任务型产品界面。界面服务于「交办一件事并看到结果
 
 卡片级圆角走 `var(--sage-radius)`（标准主题下为 14px），让四种命名视觉样式的半径身份继续生效；控件与卡片内的块用上表字面量。命名样式的半径是 Figma 实测身份值（18 / 3 / 12 / 7px），不受本表约束。
 
+## 间距与栅格
+
+- 桌面标准侧栏宽 `256px`（主稿 `630:3`），窄视口两档断点为 `1100px`（对应主稿 `1024px` 帧 99–101：右栏收为浮层抽屉）与 `860px`（对应主稿 `800px` 帧 102–104：侧栏收为 `52px` 图标轨，`⌘\` 临时展开回 `256px`）。
+- 间距采用 4px 基准六级阶梯：`4 / 8 / 12 / 16 / 24 / 32 px`（内联元素间距 `4–8px`，卡片内距 `12–16px`，区块间距 `24–32px`）。
+
+## 密度与列宽
+
+- `data-sage-density="comfortable"`（默认）：侧栏行最小高 `34px`，列表行与表单控件保持宽松呼吸感。
+- `data-sage-density="compact"`（紧凑档）：侧栏行最小高收至 `28px`，列表卡片上下内距收紧至 `8–10px`，单屏可扫行数提升约 25%。
+- `data-content-width="standard"` 约束阅读主列宽 `780–960px`；`data-content-width="wide"` 放宽主列至 `1200px` 适应宽表与多列比对。
+
+## 动效与空闲不变量
+
+- 动效仅用于解释状态转换（抽屉开合、开关滑块、悬浮显隐），统一走 `var(--sage-motion)`（默认 `150ms ease`）。
+- 遇到 `@media (prefers-reduced-motion: reduce)` 时全局过渡与动画时长强制归零（`0.01ms`）。
+- 严禁在空闲态运行无限循环 CSS 动画或自驱 `requestAnimationFrame`（门禁 `sage-idle-render`：空闲 60 秒产品帧 `≤ 2`）。
+
+## 极端内容防破版（主稿 Page 2 规范）
+
+- 卡片摘要、技能/连接器描述与动作副文案统一执行两行省略（`display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden`），短内容不预留空白高度。
+- 右侧状态徽标、计数与操作按钮统一设 `flex-shrink: 0`，文本主列设 `min-width: 0; overflow-wrap: anywhere`，防止多语言长词或极端数字挤出视口。
+
 ## 颜色与层次
 
 - 所有颜色来自 `theme-tokens.ts` 的语义变量。样式表不写字面色值。

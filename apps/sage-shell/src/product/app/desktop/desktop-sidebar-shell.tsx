@@ -345,7 +345,7 @@ export function AccountEntry({ account, navigate, preferences, diagnostics }: { 
   </div>
 }
 
-export function Sidebar({ page, navigate, account, preferences, workspaceTitle, searchTrigger, monitor, diagnostics, inboxCount, inProgressCount, onOpenUsage, matterGroups, onOpenMatter, onWorkspaceMutate, onMatterAction, onMatterBatch }: { readonly page: Page; readonly navigate: (page: Page) => void; readonly account: DesktopAccountState; readonly preferences: DevicePreferencesController; /** P7-O3: the bound workspace's real title; undefined = not yet read (never the literal fallback). */ readonly workspaceTitle?: string; readonly searchTrigger?: RefObject<HTMLButtonElement | null>; readonly monitor?: DesktopMonitorSummary; readonly diagnostics?: { readonly appVersion?: string | null; readonly build?: { readonly distribution: string; readonly trialBuild: boolean } | null; readonly dataRoot?: string | null; readonly harnessVersion: string | null; readonly profileGeneration: string | null; readonly manifestSha256Short: string | null }; /** ADR-0438 D8: the 收件 badge is the待处理 total and the 进行中 badge is the in-progress count. Both are the SAME `matterList.counts` the workspace page shows — one source, so the two surfaces can never disagree. `null` = not read yet, which renders no badge rather than a fabricated 0. */ readonly inboxCount?: number | null; readonly inProgressCount?: number | null; readonly onOpenUsage?: () => void; /** Frame 03 workspace tree; undefined = matter list unread (bound-workspace row fallback stays). */ readonly matterGroups?: readonly SidebarMatterGroup[]; readonly onOpenMatter?: (matterRef: string) => void
+export function Sidebar({ page, navigate, account, preferences, workspaceTitle, searchTrigger, monitor, diagnostics, inboxCount, inProgressCount, onOpenUsage, matterGroups, onOpenMatter, onWorkspaceMutate, onMatterAction, onMatterBatch, onNewInWorkspace }: { readonly page: Page; readonly navigate: (page: Page) => void; readonly account: DesktopAccountState; readonly preferences: DevicePreferencesController; /** P7-O3: the bound workspace's real title; undefined = not yet read (never the literal fallback). */ readonly workspaceTitle?: string; readonly searchTrigger?: RefObject<HTMLButtonElement | null>; readonly monitor?: DesktopMonitorSummary; readonly diagnostics?: { readonly appVersion?: string | null; readonly build?: { readonly distribution: string; readonly trialBuild: boolean } | null; readonly dataRoot?: string | null; readonly harnessVersion: string | null; readonly profileGeneration: string | null; readonly manifestSha256Short: string | null }; /** ADR-0438 D8: the 收件 badge is the待处理 total and the 进行中 badge is the in-progress count. Both are the SAME `matterList.counts` the workspace page shows — one source, so the two surfaces can never disagree. `null` = not read yet, which renders no badge rather than a fabricated 0. */ readonly inboxCount?: number | null; readonly inProgressCount?: number | null; readonly onOpenUsage?: () => void; /** Frame 03 workspace tree; undefined = matter list unread (bound-workspace row fallback stays). */ readonly matterGroups?: readonly SidebarMatterGroup[]; readonly onOpenMatter?: (matterRef: string) => void
   /** Figma 24 「…」菜单的真实写路径：rename/delete 走 workspace/mutate；未提供时菜单不渲染。 */
   readonly onWorkspaceMutate?: (request: WorkspaceMutationRequest) => Promise<DesktopWorkspaceMutationOutcome>
   /** Figma 25 任务行交互：右键菜单/双击重命名/悬停归档/置顶分区的写路径；未提供时全部不渲染。 */
@@ -353,10 +353,14 @@ export function Sidebar({ page, navigate, account, preferences, workspaceTitle, 
   /** Figma 24 工作区「…」菜单的批量动词（取消置顶/全部标为已读）：matter-admin batch 多目标；
    *  未提供时这两项不渲染，编辑/移除不受影响。 */
   readonly onMatterBatch?: (operation: 'pin' | 'unpin' | 'mark-read' | 'mark-unread', targets: readonly string[]) => Promise<MatterAdminActionResult>
+  /** F01 / Figma 24: 笔形按钮「在此工作区新建任务」（⌘⇧N）。 */
+  readonly onNewInWorkspace?: (workspaceKey: string, label: string) => void
 }): ReactNode {
   const [collapsed, setCollapsed] = useState(false)
   const [mobileExpanded, setMobileExpanded] = useState(false)
   const [expandedGroups, setExpandedGroups] = useState<ReadonlySet<string>>(new Set())
+  const [hoveredWs, setHoveredWs] = useState<string | null>(null)
+  const hoverTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   // Figma 24/25: the workspace 「…」menu and its rename/remove dialog. Only actions backed by
   // workspace/mutate render — 置顶/已读/归档 have no projection or write path and stay absent.
   const [wsMenu, setWsMenu] = useState<string | null>(null)
@@ -482,10 +486,11 @@ export function Sidebar({ page, navigate, account, preferences, workspaceTitle, 
     if (result.ok) { setMatterDialog(null); return }
     setMatterDialogNote(explainRefusal('操作未受理', result.code ?? 'unknown', '——任务状态未改变，请重新读取侧栏确认。'))
   }
-  // Frame 102: below 860 the sidebar is an icon rail; ⌘\ must widen it back to 227px. The page's
+  // Frame 102: below 860 the sidebar is an icon rail; ⌘\ must widen it back to 256px. The page's
   // own ⌘\ handler leaves the narrow case to this component (it only clicks when >=860).
   useEffect(() => {
     const onNarrowToggle = (event: globalThis.KeyboardEvent) => {
+      if (event.key === 'Escape' && hoveredWs !== null) { setHoveredWs(null); return }
       if (!(event.metaKey || event.ctrlKey) || event.key !== '\\') return
       if (window.innerWidth >= 860) return
       event.preventDefault()
@@ -493,7 +498,7 @@ export function Sidebar({ page, navigate, account, preferences, workspaceTitle, 
     }
     window.addEventListener('keydown', onNarrowToggle)
     return () => window.removeEventListener('keydown', onNarrowToggle)
-  }, [])
+  }, [hoveredWs])
   const positive = (count: number | null | undefined): number | null => count !== undefined && count !== null && count > 0 ? count : null
   const navBadge = (label: string): number | null => label === '收件' ? positive(inboxCount) : label === '进行中' ? positive(inProgressCount) : null
   const row = (label: Page, icon: DesktopIconName, badge: number | null = null, trigger?: RefObject<HTMLButtonElement | null>) => <button type="button"
@@ -590,8 +595,17 @@ export function Sidebar({ page, navigate, account, preferences, workspaceTitle, 
               const visible = expanded ? groupItems : groupItems.slice(0, TREE_GROUP_VISIBLE)
               const hidden = groupItems.length - visible.length
               const workspaceMutable = group.key !== '__unassigned__' && onWorkspaceMutate !== undefined
+              const unreadInGroup = group.items.filter((item) => item.unread).length
               return <div className="sidebar-tree-group" key={group.key}>
-                <div className="sidebar-tree-workspace-row">
+                <div className="sidebar-tree-workspace-row"
+                  onPointerEnter={() => {
+                    if (hoverTimerRef.current !== null) clearTimeout(hoverTimerRef.current)
+                    hoverTimerRef.current = setTimeout(() => setHoveredWs(group.key), 400)
+                  }}
+                  onPointerLeave={() => {
+                    if (hoverTimerRef.current !== null) { clearTimeout(hoverTimerRef.current); hoverTimerRef.current = null }
+                    setHoveredWs((cur) => cur === group.key ? null : cur)
+                  }}>
                   {/* Figma 24: 单击工作区名 = 打开工作区页 + 展开/收起任务列表（再单击只切换展开）。
                       展开态复用 expandedGroups——它同时是「展开显示 · 另 n 个」的显隐开关。 */}
                   <button type="button" className="sidebar-tree-workspace" aria-label={`工作区 ${group.label}`} title={group.label}
@@ -606,12 +620,22 @@ export function Sidebar({ page, navigate, account, preferences, workspaceTitle, 
                     }}><span className="sidebar-tree-ws-glyph" aria-hidden="true"
                       {...(group.icon === undefined ? {} : { 'data-icon': group.icon })}
                       {...(workspaceTone(group.color) === undefined ? {} : { 'data-tone': workspaceTone(group.color) })}><Icon name={workspaceGlyph(group.icon)} size={15} /></span><span>{group.label}</span></button>
+                  {group.key !== '__unassigned__' && onNewInWorkspace !== undefined
+                    ? <button type="button" className="icon-button sidebar-tree-workspace-menu-btn" aria-label={`在 ${group.label} 新建任务`} title="在此工作区新建任务（⌘⇧N）"
+                      onClick={() => onNewInWorkspace(group.key, group.label)}><Icon name="compose" size={13} /></button>
+                    : null}
                   {workspaceMutable
                     ? <button type="button" className="icon-button sidebar-tree-workspace-menu-btn" aria-label={`工作区 ${group.label} 操作`}
                       aria-haspopup="menu" aria-expanded={wsMenu === group.key}
                       onClick={() => { setWsMenu((current) => current === group.key ? null : group.key); setWsDialogNote('') }}><Icon name="more" size={14} /></button>
                     : null}
                 </div>
+                {hoveredWs === group.key && wsMenu !== group.key
+                  ? <div className="sidebar-ws-hovercard" role="status" aria-label={`工作区概览 ${group.label}`}>
+                    <strong>{group.label}</strong>
+                    <small>{`${String(group.items.length)} 个任务${unreadInGroup > 0 ? ` · ${String(unreadInGroup)} 个未读` : ''}`}</small>
+                  </div>
+                  : null}
                 {wsMenu === group.key && workspaceMutable
                   ? <div className="small-menu sidebar-tree-ws-menu" role="menu" aria-label={`工作区 ${group.label} 操作`}>
                     {/* Figma 24 菜单序：取消置顶/编辑/全部已读/归档已完成/移除。置顶与已读项

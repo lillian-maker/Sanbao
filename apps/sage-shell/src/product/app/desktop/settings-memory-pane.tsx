@@ -95,7 +95,7 @@ export function MemoryPane(): ReactNode {
       <div className="settings-observed-row">
         <span className="settings-row-text">
           <strong>自动记忆</strong>
-          <small>任务结束后提炼值得记住的稳定信息；一次性的细节不会记（提炼流程尚未接入，此处保存偏好）</small>
+          <small>任务完成后自动提炼稳定信息并经来源、时间、冲突与隐私四项检查进入下方待确认列表，确认后才加入记忆库</small>
         </span>
         <button type="button" role="switch"
           className={`switch-pill${settings.autoMemory ? ' active' : ''}`}
@@ -105,6 +105,38 @@ export function MemoryPane(): ReactNode {
           onClick={() => { void write({ action: 'settings-update', autoMemory: !settings.autoMemory }) }} />
       </div>
     </section>
+
+    {snapshot.candidates === undefined ? null : <section className="settings-observed-group settings-observed-card" aria-label="待确认自动记忆">
+      <div className="settings-observed-row">
+        <span className="settings-row-text">
+          <strong>{`待确认自动记忆${Array.isArray(snapshot.candidates) ? ` · ${String(snapshot.candidates.length)}` : ''}`}</strong>
+          <small>采纳前不会参与对话召回；若与既有记忆重叠，采纳时会自动合并更新原条目</small>
+        </span>
+      </div>
+      {snapshot.candidates === null
+        ? <p className="settings-observed-note" role="status">待确认记忆列表暂时读不出来。</p>
+        : snapshot.candidates.length === 0
+          ? <p className="settings-observed-note">当前没有待确认的自动记忆候选。</p>
+          : snapshot.candidates.map((cand) => <div className="settings-observed-card settings-memory-item" key={cand.candidateId}>
+            <p className="settings-memory-content">{cand.content}</p>
+            <div className="settings-observed-row settings-memory-actions">
+              <small>
+                {`${MEMORY_CATEGORY_LABELS[cand.category]} · ${cand.source.label}`}
+                {cand.conflictMemoryId === null ? '' : ` · 合并更新 ${cand.conflictMemoryId}`}
+              </small>
+              <button type="button" className="text-button" disabled={busy}
+                aria-label={`采纳候选记忆 ${cand.candidateId}`}
+                onClick={() => { void write({ action: 'candidate-accept', candidateId: cand.candidateId }) }}>
+                {cand.conflictMemoryId === null ? '采纳' : '合并采纳'}
+              </button>
+              <button type="button" className="text-button danger-button" disabled={busy}
+                aria-label={`丢弃候选记忆 ${cand.candidateId}`}
+                onClick={() => { void write({ action: 'candidate-discard', candidateId: cand.candidateId }) }}>
+                丢弃
+              </button>
+            </div>
+          </div>)}
+    </section>}
 
     <section className="settings-observed-group settings-observed-card" aria-label="对话时召回记忆">
       <div className="settings-observed-row">

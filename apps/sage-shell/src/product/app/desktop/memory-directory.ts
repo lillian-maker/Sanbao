@@ -32,6 +32,16 @@ export interface MemoryProposalEntry {
   readonly updatedAt: string
 }
 
+export interface MemoryCandidateEntry {
+  readonly candidateId: string
+  readonly category: MemoryCategory
+  readonly content: string
+  readonly source: MemorySource
+  readonly conflictMemoryId: string | null
+  readonly distillModel: string
+  readonly createdAt: string
+}
+
 export interface MemorySettingsEntry {
   readonly autoMemory: boolean
   readonly distillModel: string
@@ -45,6 +55,8 @@ export type MemoryReadResult =
     readonly settings: MemorySettingsEntry
     /** A16: absent when the producer predates the ledger; null when it was unreadable. */
     readonly proposals?: readonly MemoryProposalEntry[] | null
+    /** A19: auto-distilled candidates awaiting human confirmation; null when unreadable. */
+    readonly candidates?: readonly MemoryCandidateEntry[] | null
     readonly capturedAt?: string
   }
   | { readonly state: 'unavailable'; readonly code?: string }
@@ -59,11 +71,15 @@ export async function fetchMemory(): Promise<MemoryReadResult> {
     const proposals = Array.isArray(body.proposals)
       ? body.proposals as readonly MemoryProposalEntry[]
       : body.proposals === null ? null : undefined
+    const candidates = Array.isArray(body.candidates)
+      ? body.candidates as readonly MemoryCandidateEntry[]
+      : body.candidates === null ? null : undefined
     return {
       state: 'read',
       items: body.items,
       settings: body.settings,
       ...(proposals === undefined ? {} : { proposals }),
+      ...(candidates === undefined ? {} : { candidates }),
       ...(body.capturedAt === undefined ? {} : { capturedAt: body.capturedAt }),
     }
   } catch {

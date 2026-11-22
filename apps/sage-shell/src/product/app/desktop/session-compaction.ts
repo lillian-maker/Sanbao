@@ -18,6 +18,8 @@ export interface DesktopContextUsage {
   readonly pressureTokens: number | null
   readonly contextWindow: number | null
   readonly compaction?: DesktopCompactionView
+  readonly imageOffloadCount?: number
+  readonly cacheHitPercent?: number
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -44,5 +46,25 @@ export function parseCompactionView(value: unknown): DesktopCompactionView | und
     inputTokens: countOrNull(value.inputTokens),
     outputTokens: countOrNull(value.outputTokens),
     error: strOrNull(value.error),
+  }
+}
+
+export function parseContextUsage(input: unknown): DesktopContextUsage | null {
+  if (!isRecord(input)) return null
+  const pressureTokens = countOrNull(input.pressureTokens)
+  const contextWindow = typeof input.contextWindow === 'number' && Number.isSafeInteger(input.contextWindow) && input.contextWindow > 0
+    ? input.contextWindow : null
+  const compaction = parseCompactionView(input.compaction)
+  const imageOffloadCount = typeof input.imageOffloadCount === 'number' && Number.isSafeInteger(input.imageOffloadCount) && input.imageOffloadCount > 0
+    ? input.imageOffloadCount : undefined
+  const cacheHitPercent = typeof input.cacheHitPercent === 'number' && Number.isSafeInteger(input.cacheHitPercent) && input.cacheHitPercent >= 0 && input.cacheHitPercent <= 100
+    ? input.cacheHitPercent : undefined
+  if (pressureTokens === null && contextWindow === null && compaction === undefined && imageOffloadCount === undefined && cacheHitPercent === undefined) return null
+  return {
+    pressureTokens,
+    contextWindow,
+    ...(compaction === undefined ? {} : { compaction }),
+    ...(imageOffloadCount === undefined ? {} : { imageOffloadCount }),
+    ...(cacheHitPercent === undefined ? {} : { cacheHitPercent }),
   }
 }

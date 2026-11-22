@@ -3,13 +3,14 @@ import { EXPERT_REGISTRY } from '../product/expert-registry.generated.js'
 import { addDiscussion, addIssue, addProject, addWorkItem, moveDiscussion, moveIssue, moveProject } from '../persistence/collaboration-store.js'
 import type { SagePaths } from '../profile/paths.js'
 import { EXPERT_PRESET_BUNDLES, SKILL_SOP_BRIEFS } from '../product/app/commerce-runtime-contracts.js'
-import { readExtensionsUserLayer, writeExtensionsCategoryLayer } from './extensions.js'
+import { readExtensionsUserLayer, removeExtensionsCategoryEntry, writeExtensionsCategoryLayer } from './extensions.js'
 import { readExpertDirectory, mutateExpertDirectory } from './expert-directory-store.js'
 import { mutateMemoryStore, readMemoryStore } from './memory-store.js'
+import { distillTurnMemoryCandidates, readMemoryCandidates } from './memory-candidates.js'
 import { mutateReviewStore, readReviewStore } from './review-store.js'
 import { mutateGraphStore, readKnowledgeGraphProjection } from './graph-store.js'
 import { mutateInboxChannels, readInboxChannels } from './inbox-channel-store.js'
-import { installSkillFiles, skillBodyExists } from './skill-install.js'
+import { installSkillFiles, skillBodyExists, uninstallSkillFiles } from './skill-install.js'
 import { readProposals } from './proposal-store.js'
 import { inboxDropDir } from './inbox-provider-file.js'
 import { mutateBillingStore, readBillingStore } from './billing-store.js'
@@ -41,6 +42,17 @@ export function createKnowledgeAndCollaborationWiring(paths: SagePaths) {
           name: request.displayName,
           version: request.version ?? '1.0.0',
         }])
+        return ok
+          ? { state: 'saved' as const, baseId: 'ext-declaration', savedAt: new Date().toISOString() }
+          : { state: 'unavailable' as const, reason: 'knowledge-store-unavailable' as const }
+      }
+      if (request.kind === 'uninstall-extension') {
+        if (request.category === 'skills') {
+          const removed = uninstallSkillFiles(paths.harnessHome, request.id)
+          if (removed.state === 'refused') return { state: 'unavailable' as const, reason: removed.code }
+          if (removed.state === 'unavailable') return { state: 'unavailable' as const, reason: 'knowledge-store-unavailable' as const }
+        }
+        const ok = removeExtensionsCategoryEntry(paths, request.category, request.id)
         return ok
           ? { state: 'saved' as const, baseId: 'ext-declaration', savedAt: new Date().toISOString() }
           : { state: 'unavailable' as const, reason: 'knowledge-store-unavailable' as const }
@@ -154,12 +166,17 @@ export function createKnowledgeAndCollaborationWiring(paths: SagePaths) {
       if (store.state !== 'read') return undefined
       // A16: the proposal ledger rides the same read; an unreadable file is `null`, never [].
       const proposals = readProposals(paths.root)
+      const candidates = readMemoryCandidates(paths.root)
       return {
         items: store.items,
         settings: store.settings,
         proposals: proposals.state === 'read' ? proposals.proposals : null,
+        candidates: candidates.state === 'read' ? candidates.candidates : null,
         capturedAt: new Date().toISOString(),
       }
+    },
+    memoryDistillOnTurnComplete: (event: { readonly matterRef: string; readonly goal: string; readonly reply?: string | null }) => {
+      distillTurnMemoryCandidates(paths.root, { matterRef: event.matterRef, goalText: event.goal, assistantReply: event.reply ?? null })
     },
     memoryStoreWrite: (request: MemoryWriteRequest) => {
       const outcome = mutateMemoryStore(paths.root, request)

@@ -17,7 +17,7 @@ import { createHash, randomUUID } from 'node:crypto'
 import { dirname, join } from 'node:path'
 
 import type { KnowledgeBaseSummary } from '../appservice/contracts.js'
-import { chunkKnowledgeText } from './knowledge-chunk.js'
+import { chunkCsvKnowledgeText, chunkKnowledgeText } from './knowledge-chunk.js'
 
 const { O_WRONLY, O_CREAT, O_EXCL, O_NOFOLLOW, O_RDONLY } = constants
 
@@ -31,6 +31,7 @@ export interface KnowledgeBaseRecord {
   readonly workspaceRefs: readonly string[]
   readonly documentCount: number
   readonly updatedAt: string
+  readonly citationEnabled?: boolean
 }
 
 export type KnowledgeBasesRead =
@@ -55,6 +56,7 @@ function parseRecord(value: unknown): KnowledgeBaseRecord | null {
   if (!Array.isArray(workspaceRefs) || workspaceRefs.some((ref) => typeof ref !== 'string')) return null
   if (typeof documentCount !== 'number' || !Number.isSafeInteger(documentCount) || documentCount < 0) return null
   if (typeof updatedAt !== 'string' || Number.isNaN(Date.parse(updatedAt))) return null
+  if (value.citationEnabled !== undefined && typeof value.citationEnabled !== 'boolean') return null
   return {
     baseId,
     name,
@@ -62,6 +64,7 @@ function parseRecord(value: unknown): KnowledgeBaseRecord | null {
     workspaceRefs: workspaceRefs as string[],
     documentCount,
     updatedAt,
+    ...(typeof value.citationEnabled === 'boolean' ? { citationEnabled: value.citationEnabled } : {}),
   }
 }
 
@@ -191,7 +194,7 @@ export type KnowledgeBaseCreate =
  * same on-disk directory, which `writeKnowledgeBases` can only catch inside a single batch.
  */
 export function createKnowledgeBase(root: string, input: import('../appservice/contracts.js').KnowledgeBaseCreateRequest): KnowledgeBaseCreate {
-  if (input.kind === 'install-extension') {
+  if (input.kind === 'install-extension' || input.kind === 'uninstall-extension' || input.kind === 'artifact-restore-version') {
     return { state: 'unavailable', reason: 'knowledge-store-unavailable' }
   }
   if (input.kind === 'note-append') {
@@ -206,6 +209,7 @@ export function createKnowledgeBase(root: string, input: import('../appservice/c
       : { state: 'unavailable', reason: 'knowledge-store-unavailable' }
   }
   if (input.kind === 'document-import') return importKnowledgeDocument(root, input)
+  if (input.kind === 'citation-toggle') return setKnowledgeCitationEnabled(root, input)
   const existing = readKnowledgeBaseRecords(root)
   // `null` means the index exists but cannot be read. Appending to it would replace every base the
   // user already has with just this one — a read failure turned into data loss.
@@ -242,6 +246,8 @@ export interface KnowledgeNotebookEntry {
   readonly content: string
   readonly createdAt: string
   readonly sourceRef?: string
+  readonly citationEnabled?: boolean
+  readonly citationCount?: number
 }
 
 export function knowledgeNotebookPath(root: string, baseId: string): string {
@@ -276,6 +282,8 @@ export function readKnowledgeEntries(root: string, baseId: string): readonly Kno
     for (const item of parsed.entries) {
       if (!isRecord(item) || typeof item.entryId !== 'string' || typeof item.baseId !== 'string' || typeof item.title !== 'string' || typeof item.content !== 'string' || typeof item.createdAt !== 'string') return null
       const sourceRef = typeof item.sourceRef === 'string' && item.sourceRef.trim() !== '' ? item.sourceRef.trim() : undefined
+      const citationEnabled = typeof item.citationEnabled === 'boolean' ? item.citationEnabled : undefined
+      const citationCount = typeof item.citationCount === 'number' && Number.isSafeInteger(item.citationCount) && item.citationCount >= 0 ? item.citationCount : undefined
       out.push({
         entryId: item.entryId,
         baseId: item.baseId,
@@ -283,6 +291,8 @@ export function readKnowledgeEntries(root: string, baseId: string): readonly Kno
         content: item.content,
         createdAt: item.createdAt,
         ...(sourceRef === undefined ? {} : { sourceRef }),
+        ...(citationEnabled === undefined ? {} : { citationEnabled }),
+        ...(citationCount === undefined ? {} : { citationCount }),
       })
     }
     return out
@@ -377,7 +387,10 @@ export function importKnowledgeDocument(root: string, input: {
   readonly fileName: string
   readonly text: string
 }): { readonly state: 'saved'; readonly baseId: string; readonly savedAt: string } | { readonly state: 'unavailable'; readonly reason: 'knowledge-store-unavailable' } {
-  const chunks = chunkKnowledgeText(input.text)
+  const isCsv = input.fileName.toLowerCase().endsWith('.csv')
+  const chunks = isCsv
+    ? chunkCsvKnowledgeText(input.text, input.fileName)
+    : chunkKnowledgeText(input.text, { contextHeader: `【文档：${input.fileName}】` })
   if (chunks.length === 0) return { state: 'unavailable', reason: 'knowledge-store-unavailable' }
   const digest = createHash('sha256').update(input.text).digest('hex').slice(0, 12)
   const result = appendKnowledgeEntries(root, input.baseId, chunks.map((content, index) => ({
@@ -388,4 +401,88 @@ export function importKnowledgeDocument(root: string, input: {
   return result.state === 'saved'
     ? { state: 'saved', baseId: input.baseId, savedAt: new Date().toISOString() }
     : { state: 'unavailable', reason: 'knowledge-store-unavailable' }
+}
+
+/** A20 / F05 (Figma 帧 39–41 引用关闭态): toggle citation eligibility on a base or single entry. */
+export function setKnowledgeCitationEnabled(root: string, input: {
+  readonly baseId: string
+  readonly entryId?: string
+  readonly citationEnabled: boolean
+}): KnowledgeBaseCreate {
+  if (!SAFE_BASE_ID.test(input.baseId)) return { state: 'unavailable', reason: 'knowledge-store-unavailable' }
+  const bases = readKnowledgeBaseRecords(root)
+  if (bases === null) return { state: 'unavailable', reason: 'knowledge-store-unavailable' }
+  const baseIdx = bases.findIndex((b) => b.baseId === input.baseId)
+  if (baseIdx === -1) return { state: 'unavailable', reason: 'knowledge-store-unavailable' }
+  const savedAt = new Date().toISOString()
+
+  if (input.entryId === undefined) {
+    try {
+      const next = bases.map((b, i) => i === baseIdx ? { ...b, citationEnabled: input.citationEnabled, updatedAt: savedAt } : b)
+      writeKnowledgeBases(root, next)
+      return { state: 'saved', baseId: input.baseId, savedAt }
+    } catch {
+      return { state: 'unavailable', reason: 'knowledge-store-unavailable' }
+    }
+  }
+
+  const entries = readKnowledgeEntries(root, input.baseId)
+  if (entries === null || !entries.some((e) => e.entryId === input.entryId)) {
+    return { state: 'unavailable', reason: 'knowledge-store-unavailable' }
+  }
+  const nextEntries = entries.map((e) => e.entryId === input.entryId ? { ...e, citationEnabled: input.citationEnabled } : e)
+  if (!writeNotebookEntriesAtomically(root, input.baseId, nextEntries, savedAt)) {
+    return { state: 'unavailable', reason: 'knowledge-store-unavailable' }
+  }
+  return { state: 'saved', baseId: input.baseId, savedAt }
+}
+
+function writeNotebookEntriesAtomically(root: string, baseId: string, entries: readonly KnowledgeNotebookEntry[], updatedAt: string): boolean {
+  const file = knowledgeNotebookPath(root, baseId)
+  const temporary = `${file}.${randomUUID()}.tmp`
+  try {
+    mkdirSync(dirname(file), { recursive: true, mode: 0o700 })
+    const body = `${JSON.stringify({ schemaVersion: KNOWLEDGE_NOTEBOOK_SCHEMA, updatedAt, entries }, null, 2)}\n`
+    const handle = openSync(temporary, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW, 0o600)
+    try {
+      writeSync(handle, body)
+    } finally {
+      closeSync(handle)
+    }
+    renameSync(temporary, file)
+    return true
+  } catch {
+    try { rmSync(temporary, { force: true }) } catch { /* best-effort */ }
+    return false
+  }
+}
+
+/** A20 / F05 (Figma 帧 41 被引用 N 次): increment citationCount for recalled knowledge entries. */
+export function incrementKnowledgeCitationCounts(
+  root: string,
+  hits: readonly { readonly baseId: string; readonly entryId: string }[],
+): void {
+  if (hits.length === 0) return
+  const byBase = new Map<string, Set<string>>()
+  for (const hit of hits) {
+    if (!SAFE_BASE_ID.test(hit.baseId)) continue
+    let set = byBase.get(hit.baseId)
+    if (set === undefined) {
+      set = new Set()
+      byBase.set(hit.baseId, set)
+    }
+    set.add(hit.entryId)
+  }
+  const now = new Date().toISOString()
+  for (const [baseId, entryIds] of byBase) {
+    const entries = readKnowledgeEntries(root, baseId)
+    if (entries === null) continue
+    let changed = false
+    const next = entries.map((e) => {
+      if (!entryIds.has(e.entryId)) return e
+      changed = true
+      return { ...e, citationCount: (e.citationCount ?? 0) + 1 }
+    })
+    if (changed) writeNotebookEntriesAtomically(root, baseId, next, now)
+  }
 }

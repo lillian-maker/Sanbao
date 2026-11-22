@@ -3,7 +3,7 @@ import type { DesktopMatterList } from './client.js'
 import { generation, isRecord, parseReplyError, reference } from './session-parse.js'
 import { parseApprovals } from './session-approvals.js'
 import type { DesktopApprovals } from './session-approvals.js'
-import { parseCompactionView, type DesktopContextUsage } from './session-compaction.js'
+import { parseContextUsage, type DesktopContextUsage } from './session-compaction.js'
 import { parseDesktopTurns, type DesktopTurnStream } from './session-turns.js'
 
 export { generation, isRecord, reference } from './session-parse.js'
@@ -352,19 +352,6 @@ function parseTurnProcess(input: unknown): DesktopTurnProcess {
     retries: typeof retries === 'number' && Number.isSafeInteger(retries) && retries >= 0 ? retries : null,
     fileWrites,
   }
-}
-
-/** ADR-0303: display-only, tolerant — absent or malformed pieces stay null. */
-function parseContextUsage(input: unknown): DesktopContextUsage | null {
-  if (!isRecord(input)) return null
-  const countOf = (value: unknown): number | null =>
-    typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? value : null
-  const pressureTokens = countOf(input.pressureTokens)
-  const contextWindow = typeof input.contextWindow === 'number' && Number.isSafeInteger(input.contextWindow) && input.contextWindow > 0
-    ? input.contextWindow : null
-  const compaction = parseCompactionView(input.compaction)
-  if (pressureTokens === null && contextWindow === null && compaction === undefined) return null
-  return { pressureTokens, contextWindow, ...(compaction === undefined ? {} : { compaction }) }
 }
 
 // ADR-0313: display-only tolerant parses. Malformed pieces degrade to null/[]. These are facts

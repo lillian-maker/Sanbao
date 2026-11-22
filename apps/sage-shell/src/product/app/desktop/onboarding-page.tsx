@@ -34,10 +34,19 @@ import { InstanceCredentialCard } from './settings-models-controls.js'
 const TOTAL_STEPS = 3
 
 type ThemeChoice = 'light' | 'dark' | 'system'
+type StyleChoice = 'sage' | 'sharp-electric' | 'fashion-editorial' | 'comfortable-legible' | 'minimal-focus'
 const THEME_OPTIONS: readonly { readonly value: ThemeChoice; readonly label: string; readonly hint: string }[] = [
   { value: 'light', label: '浅色', hint: '亮色界面' },
   { value: 'dark', label: '深色', hint: '暗色界面' },
   { value: 'system', label: '跟随系统', hint: '随 macOS 外观切换' },
+]
+/** Figma 2333:242 (帧 02 主题风格): five named style identities persisted onto device-preferences.style. */
+const STYLE_OPTIONS: readonly { readonly value: StyleChoice; readonly label: string }[] = [
+  { value: 'sage', label: '商务 · 稳重' },
+  { value: 'sharp-electric', label: '新锐 · 电光' },
+  { value: 'fashion-editorial', label: '时尚 · 编辑' },
+  { value: 'comfortable-legible', label: '舒适 · 易读' },
+  { value: 'minimal-focus', label: '极简 · 专注' },
 ]
 
 /** A miniature of the real shell (sidebar, canvas, composer, action) painted from the theme's
@@ -96,6 +105,7 @@ export function OnboardingPage({ controller, preferences, credential, onFinished
   const [channels, setChannels] = useState<readonly string[]>([])
   const [categories, setCategories] = useState<readonly string[]>([])
   const [theme, setTheme] = useState<ThemeChoice>('system')
+  const [styleChoice, setStyleChoice] = useState<StyleChoice>('sage')
   const [status, setStatus] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
 
@@ -111,7 +121,11 @@ export function OnboardingPage({ controller, preferences, credential, onFinished
         setChannels(saved.channels)
         setCategories(saved.categories)
         const current = preferences.snapshot()
-        if (current.read.kind === 'read') setTheme(current.read.value.requested.theme)
+        if (current.read.kind === 'read') {
+          setTheme(current.read.value.requested.theme)
+          const st = current.read.value.requested.style
+          if (st !== 'dark') setStyleChoice(st)
+        }
       } else {
         // The guide cannot persist without a settings read; the caller's gate only shows this
         // page on a confirmed-incomplete read, so an unavailable refresh here is a named state.
@@ -167,6 +181,10 @@ export function OnboardingPage({ controller, preferences, credential, onFinished
     setTheme(value)
     void preferences.save({ theme: value })
   }
+  const pickStyle = (value: StyleChoice) => {
+    setStyleChoice(value)
+    void preferences.save({ style: value })
+  }
 
   if (hydrated === null) {
     return <FirstRunFrame screen="S002" className="onboarding-page">
@@ -193,6 +211,15 @@ export function OnboardingPage({ controller, preferences, credential, onFinished
             <small>{option.hint}</small>
           </button>)}
         </div>
+        <fieldset className="onboarding-group onboarding-presets" aria-label="视觉风格选择">
+          <legend>视觉风格</legend>
+          <div className="onboarding-chips">
+            {STYLE_OPTIONS.map((item) => <button key={item.value} type="button"
+              className={styleChoice === item.value ? 'onboarding-chip is-selected' : 'onboarding-chip'}
+              aria-pressed={styleChoice === item.value}
+              onClick={() => pickStyle(item.value)}>{item.label}</button>)}
+          </div>
+        </fieldset>
         <div className="onboarding-actions">
           <div className="onboarding-actions-right">
             <button type="button" className="sg-button" aria-label="下一步：接通模型" onClick={() => { void goNext() }} disabled={saving}>下一步</button>

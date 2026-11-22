@@ -233,4 +233,15 @@ export const SAGE_DESKTOP_SHELL_CSS: string = [
 .sage-desktop .home-action-row:focus-visible { outline: 2px solid var(--sage-focus); outline-offset: 2px; }
 .sage-desktop .home-action-row strong { font-size: 13px; font-weight: 500; }
 .sage-desktop .home-action-row .page-note { font-size: 12px; }`,
+  // F01 (Figma Page 2 anti-overflow + compact density + contentWidth + fontStyle + hovercard):
+  `:root[data-sage-density="compact"] .sage-desktop .sidebar-row { min-height: 28px; margin-bottom: 1px; }
+:root[data-sage-density="compact"] .sage-desktop .sidebar-tree-matter, :root[data-sage-density="compact"] .sage-desktop .sidebar-tree-workspace { min-height: 26px; }
+:root[data-sage-density="compact"] .sage-desktop .matter-row { padding-top: 6px; padding-bottom: 6px; }
+.sage-desktop.product-window[data-content-width="wide"] .message-scroll, .sage-desktop.product-window[data-content-width="wide"] .session-pending-scroll, .sage-desktop.product-window[data-content-width="wide"] .conversation-tail, .sage-desktop.product-window[data-content-width="wide"] .home-composer--session { width: min(100%, 1080px); }
+.sage-desktop.product-window[data-font-style="serif"] .assistant-message, .sage-desktop.product-window[data-font-style="serif"] .knowledge-entry-full { font-family: Georgia, "Songti SC", "Noto Serif SC", serif; }
+.sage-desktop .market-snapshot-card > .page-note, .sage-desktop .extension-card-note, .sage-desktop .knowledge-entry-summary, .sage-desktop .expert-card p { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.sage-desktop .market-badge, .sage-desktop .sidebar-badge, .sage-desktop .control-item-badge { flex-shrink: 0; }
+.sage-desktop .sidebar-ws-hovercard { margin: 2px 10px 6px; padding: 8px 10px; border: 1px solid var(--sage-border); border-radius: 10px; background: var(--sage-surface); box-shadow: var(--sage-shadow); display: flex; flex-direction: column; gap: 2px; }
+.sage-desktop .sidebar-ws-hovercard strong { font-size: 12px; color: var(--sage-ink); }
+.sage-desktop .sidebar-ws-hovercard small { font-size: 11px; color: var(--sage-muted); }`,
 ].join('\n')

@@ -15,6 +15,7 @@ import {
 import { readDesktopMcpServers, type DesktopMcpCatalog } from './lifecycle-actions.js'
 import { readSessionWindowBag, writeSessionWindowBag } from './settings-view.js'
 import { searchDesktop, SEARCH_MATCHED_FIELD_LABELS, type DesktopSearchOutcome, type DesktopSearchSessions } from './search.js'
+import { SEARCH_FILTERS, computeFederatedHits, FederatedSectionView, type FederatedSearchInputs, type SearchFilter } from './search-federated.js'
 import { readCommandRecents, recordCommandPick } from './command-recents.js'
 import { explainRefusal } from './reason-copy.js'
 import { readPickedSkillBundle, type PickedFileLike, type SkillSourceBundle } from './local-skill-import.js'
@@ -28,16 +29,17 @@ function shortSessionId(value: string): string {
 // T03-D: the sessions section keeps the base's own three states distinct. An unmounted query
 // engine (`unavailable`) or a failed call (`failed`) is never rendered as "no hits"; only an
 // `available` engine that returned zero items may say so.
-function SearchSessions({ sessions, activeIndex, offset, onSelect, onOpenSession }: {
+function SearchSessions({ sessions, activeIndex, offset, onSelect, onOpenSession, onRetry }: {
   readonly sessions: DesktopSearchSessions
   readonly activeIndex: number
   readonly offset: number
   readonly onSelect: (index: number) => void
   readonly onOpenSession?: (sessionId: string) => void
+  readonly onRetry?: (() => void) | undefined
 }): ReactNode {
   // F-022: machine codes stay in data-reason for diagnostics; the visible copy stays user-facing.
-  if (sessions.state === 'unavailable') return <p className="search-note" role="status" data-reason={sessions.code}>会话搜索暂不可用，请稍后重试。</p>
-  if (sessions.state === 'failed') return <p className="search-note" role="status" data-reason={sessions.code}>会话搜索失败，请稍后重试。</p>
+  if (sessions.state === 'unavailable') return <p className="search-note" role="status" data-reason={sessions.code}>会话搜索暂不可用，请稍后重试。{onRetry === undefined ? null : <> <button type="button" className="text-button" aria-label="重试 会话搜索" onClick={onRetry}>重试</button></>}</p>
+  if (sessions.state === 'failed') return <p className="search-note" role="status" data-reason={sessions.code}>会话搜索失败，请稍后重试。{onRetry === undefined ? null : <> <button type="button" className="text-button" aria-label="重试 会话搜索" onClick={onRetry}>重试</button></>}</p>
   if (sessions.items.length === 0) return <p className="search-note" role="status">没有会话命中。</p>
   return <>
     <ul className="search-sessions" role="listbox" aria-label="会话命中列表">
@@ -61,12 +63,13 @@ function SearchSessions({ sessions, activeIndex, offset, onSelect, onOpenSession
 // T03-D: every rendered line comes from one real response. Unknown and refused show no rows at
 // all; the two sections are rendered from the same validated read and never borrow each other's
 // wording.
-function SearchResult({ outcome, activeIndex, onSelect, onOpenMatter, onOpenSession, showMatters = true, showSessions = true }: {
+function SearchResult({ outcome, activeIndex, onSelect, onOpenMatter, onOpenSession, onRetrySessions, showMatters = true, showSessions = true }: {
   readonly outcome: DesktopSearchOutcome
   readonly activeIndex: number
   readonly onSelect: (index: number) => void
   readonly onOpenMatter?: (matterRef: string) => void
   readonly onOpenSession?: (sessionId: string) => void
+  readonly onRetrySessions?: () => void
   readonly showMatters?: boolean
   readonly showSessions?: boolean
 }): ReactNode {
@@ -105,7 +108,7 @@ function SearchResult({ outcome, activeIndex, onSelect, onOpenMatter, onOpenSess
     {showSessions
       ? <section className="search-section" aria-label="会话">
         <h2>会话</h2>
-        <SearchSessions sessions={outcome.sessions} activeIndex={activeIndex} offset={offset} onSelect={onSelect} onOpenSession={(sessionId) => { onSelect(activeIndex); onOpenSession?.(sessionId) }} />
+        <SearchSessions sessions={outcome.sessions} activeIndex={activeIndex} offset={offset} onSelect={onSelect} onRetry={onRetrySessions} onOpenSession={(sessionId) => { onSelect(activeIndex); onOpenSession?.(sessionId) }} />
       </section>
       : null}
   </>
@@ -125,14 +128,14 @@ const EXTENSION_ADD_MENUS: Partial<Record<ExtensionKind, { readonly trigger: str
   插件: {
     trigger: '添加插件',
     items: [
-      ['通过 Qoder 创建', '在新任务中创建个性化 Plugin，并保存在本地使用。'],
+      ['通过对话创建', '在新任务中创建个性化 Plugin，并保存在本地使用。'],
       ['上传 Plugin', '导入 Plugin ZIP，仅安装到本机。'],
     ],
   },
   技能: {
     trigger: '添加技能',
     items: [
-      ['通过 Qoder 创建', '在新任务中创建个性化 Skill，并保存在本地使用。'],
+      ['通过对话创建', '在新任务中创建个性化 Skill，并保存在本地使用。'],
       ['上传 Skill', '选择包含 SKILL.md 的技能文件夹，仅安装到本机。'],
     ],
   },
@@ -164,7 +167,7 @@ function extensionsUnavailableText(code: string | null): string {
  *  and form are preserved inside the connector tab; the form is a local unsaved draft (see
  *  mcp-form.tsx). The market button switches to the observed market shell (see
  *  extensions-market.tsx); 刷新 is local only — no provider is polled, no text changes. */
-export function ExtensionsPage({ controller, onUseSkill }: { readonly controller?: ExtensionsController; readonly onUseSkill?: (skill: PresetSkill) => void } = {}): ReactNode {
+export function ExtensionsPage({ controller, onUseSkill, onCreateViaChat }: { readonly controller?: ExtensionsController; readonly onUseSkill?: (skill: PresetSkill) => void; readonly onCreateViaChat?: (kind: '插件' | '技能') => void } = {}): ReactNode {
   const [kind, setKind] = useState<ExtensionKind>('插件')
   const [market, setMarket] = useState(false)
   const [adding, setAdding] = useState(false)
@@ -233,6 +236,17 @@ export function ExtensionsPage({ controller, onUseSkill }: { readonly controller
       writeSessionWindowBag({ sageLocalExtensions: next })
       return next
     })
+    const catKey = EXTENSION_CATEGORY_KEY[targetKind]
+    if (catKey !== 'plugins') {
+      void createDesktopKnowledgeBase({ kind: 'uninstall-extension', category: catKey, id }).then((outcome) => {
+        if (!outcome.ok) {
+          setAddNote(explainRefusal('扩展移除未生效', outcome.code ?? 'knowledge-store-unavailable'))
+        }
+        void controller?.refresh()
+      })
+    } else {
+      void controller?.refresh()
+    }
   }
   const [snapshot, setSnapshot] = useState<ExtensionsControllerSnapshot | null>(controller?.snapshot() ?? null)
   // ADR-0491 D12: the full-page detail replaces the whole pane (same contract as the market
@@ -330,7 +344,9 @@ export function ExtensionsPage({ controller, onUseSkill }: { readonly controller
                 {EXTENSION_ADD_MENUS[kind]!.items.map(([label, hint]) => <button key={label} type="button"
                   role="menuitem" aria-label={`${kind}添加 ${label}`} onClick={() => {
                     setAddMenuOpen(false)
-                    if (onUseSkill !== undefined) {
+                    if (label === '通过对话创建' && onCreateViaChat !== undefined && (kind === '插件' || kind === '技能')) {
+                      onCreateViaChat(kind)
+                    } else if (onUseSkill !== undefined) {
                       setLocalFormOpen(true)
                       setLocalSkillBundle(null)
                       setLocalSkillNote('')
@@ -440,26 +456,7 @@ export function ExtensionsPage({ controller, onUseSkill }: { readonly controller
  * would be a second place to type the same word. What the page channel adds is the thing typing
  * cannot do — reaching a page whose name you cannot remember, by pinyin initials.
  */
-/** Frame 26 category pills. Counts are shown only for a read outcome; a section whose engine is
- *  unavailable carries no count rather than a fabricated zero. */
-type SearchFilter = 'all' | 'matter' | 'session' | 'page'
-
-/**
- * ADR-0445 / BUI-II-2: the fourth channel is NAVIGATION, not another data search.
- *
- * `matter` and `session` ask the main process a question; `page` answers from a constant table and
- * jumps. Keeping them in one input is deliberate: ⌘K already opened this page, so a second palette
- * would be a second place to type the same word. What the page channel adds is the thing typing
- * cannot do — reaching a page whose name you cannot remember, by pinyin initials.
- */
-const SEARCH_FILTERS: readonly { readonly id: SearchFilter, readonly label: string }[] = [
-  { id: 'all', label: '全部' },
-  { id: 'matter', label: '事项' },
-  { id: 'session', label: '会话' },
-  { id: 'page', label: '页面' },
-]
-
-export function SearchPage({ navigate, restoreFocus, onOpenMatter }: { readonly navigate: (page: any) => void; readonly restoreFocus?: () => void; readonly onOpenMatter?: (matterRef: string) => void }): ReactNode {
+export function SearchPage({ navigate, restoreFocus, onOpenMatter, federated }: { readonly navigate: (page: any) => void; readonly restoreFocus?: () => void; readonly onOpenMatter?: (matterRef: string) => void; readonly federated?: FederatedSearchInputs }): ReactNode {
   const [query, setQuery] = useState('')
   const [outcome, setOutcome] = useState<DesktopSearchOutcome | undefined>(undefined)
   const [notice, setNotice] = useState('')
@@ -472,18 +469,22 @@ export function SearchPage({ navigate, restoreFocus, onOpenMatter }: { readonly 
   const readOutcome = outcome?.kind === 'read' ? outcome : null
   const matterCount = readOutcome === null ? null : readOutcome.matters.length
   const sessionCount = readOutcome !== null && readOutcome.sessions.state === 'available' ? readOutcome.sessions.items.length : null
-  // The page channel is computed locally from the constant table: it needs no main-process read,
-  // so it answers while the query is still being typed and never shows an "unavailable".
+  const fedHits = computeFederatedHits(query, federated ?? {})
   const [commandRecents] = useState<readonly string[]>(() => readCommandRecents())
   const pageHits = rankCommands(query, COMMAND_CANDIDATES, { recent: commandRecents })
+  const countArr = (v: readonly unknown[] | 'unavailable'): number | null => v === 'unavailable' ? null : (query.trim() === '' ? null : v.length)
   const filterCount = (id: SearchFilter): number | null => id === 'page'
     ? pageHits.length
-    : id === 'matter'
-      ? matterCount
-      : id === 'session'
-        ? sessionCount
-        : matterCount !== null && sessionCount !== null ? matterCount + sessionCount : null
-  const optionCount = readOutcome === null
+    : id === 'matter' ? matterCount
+    : id === 'session' ? sessionCount
+    : id === 'knowledge' ? countArr(fedHits.knowledge)
+    : id === 'expert' ? countArr(fedHits.experts)
+    : id === 'skill' ? countArr(fedHits.skills)
+    : id === 'artifact' ? countArr(fedHits.artifacts)
+    : id === 'inbox' ? countArr(fedHits.inbox)
+    : matterCount !== null && sessionCount !== null ? matterCount + sessionCount : null
+  const isBackendTab = filter === 'all' || filter === 'matter' || filter === 'session'
+  const optionCount = !isBackendTab || readOutcome === null
     ? 0
     : (filter === 'session' ? 0 : readOutcome.matters.length)
       + (filter !== 'matter' && readOutcome.sessions.state === 'available' ? readOutcome.sessions.items.length : 0)
@@ -541,6 +542,14 @@ export function SearchPage({ navigate, restoreFocus, onOpenMatter }: { readonly 
         onCompositionStart={() => { composing.current = true }} onCompositionEnd={() => { composing.current = false }}
         onKeyDown={event => {
           if (event.nativeEvent.isComposing || composing.current || event.keyCode === 229) return
+          if (event.key === 'Tab') {
+            event.preventDefault()
+            const idx = SEARCH_FILTERS.findIndex((f) => f.id === filter)
+            const nextIdx = event.shiftKey ? (idx - 1 + SEARCH_FILTERS.length) % SEARCH_FILTERS.length : (idx + 1) % SEARCH_FILTERS.length
+            setFilter(SEARCH_FILTERS[nextIdx]!.id)
+            setActiveIndex(0)
+            return
+          }
           if (event.key === 'ArrowDown' || event.key === 'ArrowUp' || event.key === 'Home' || event.key === 'End') {
             if (optionCount === 0) return
             event.preventDefault()
@@ -582,7 +591,12 @@ export function SearchPage({ navigate, restoreFocus, onOpenMatter }: { readonly 
           </li>)}
         </ul>}
     </div>}
-    {filter !== 'page' && outcome !== undefined && <div ref={resultsRef} onKeyDown={event => {
+    {filter === 'knowledge' && <FederatedSectionView label="资料" hits={fedHits.knowledge} onRetry={federated?.onRetrySource} onActivate={() => navigate('知识中心')} />}
+    {filter === 'expert' && <FederatedSectionView label="专家" hits={fedHits.experts} onActivate={() => navigate('专家')} />}
+    {filter === 'skill' && <FederatedSectionView label="技能" hits={fedHits.skills} onActivate={() => navigate('扩展')} />}
+    {filter === 'artifact' && <FederatedSectionView label="成果" hits={fedHits.artifacts} onRetry={federated?.onRetrySource} onActivate={() => navigate('成果')} />}
+    {filter === 'inbox' && <FederatedSectionView label="收件" hits={fedHits.inbox} onRetry={federated?.onRetrySource} onActivate={(hit) => { if (onOpenMatter !== undefined) onOpenMatter(hit.id); else navigate('收件') }} />}
+    {isBackendTab && outcome !== undefined && <div ref={resultsRef} onKeyDown={event => {
       if (event.nativeEvent.isComposing || composing.current || event.keyCode === 229) return
       if (event.key === 'ArrowDown' || event.key === 'ArrowUp' || event.key === 'Home' || event.key === 'End') {
         if (optionCount === 0) return
@@ -595,6 +609,7 @@ export function SearchPage({ navigate, restoreFocus, onOpenMatter }: { readonly 
     }}>
       <SearchResult outcome={outcome} activeIndex={activeIndex} onSelect={setActiveIndex}
         showMatters={filter !== 'session'} showSessions={filter !== 'matter'}
+        onRetrySessions={submit}
         {...(onOpenMatter === undefined ? {} : { onOpenMatter })}
         onOpenSession={(sid) => {
           if (onOpenMatter !== undefined && outcome.kind === 'read' && outcome.matters.length === 1) {

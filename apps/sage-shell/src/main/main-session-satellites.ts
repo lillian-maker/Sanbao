@@ -70,6 +70,7 @@ export interface SessionSatellitesDeps {
   /** B03: the device-local grant ledger + the matter's workspace resolver. */
   readonly approvalGrants?: import('./approval-grants.js').ApprovalGrantStore
   readonly workspaceRootOf?: (matterRef: string) => string | undefined
+  readonly workspaceRefOf?: (matterRef: string) => string | null
 }
 
 export function createSessionSatellitesWiring(deps: SessionSatellitesDeps) {
@@ -95,7 +96,7 @@ export function createSessionSatellitesWiring(deps: SessionSatellitesDeps) {
   })
   const sendWithSelections = async (request: { readonly matterRef: string, readonly workspaceRoot: string, readonly text: string, readonly mode?: 'queue' | 'steer', readonly attachments?: readonly SessionAttachmentInput[], readonly requestId?: string }) => {
     const prefix = inputSelections.carryPrefix(request.matterRef)
-    const enriched = buildCommercePromptEnrichment(paths, prefix + request.text, { deferPersist: true, matterRef: request.matterRef })
+    const enriched = buildCommercePromptEnrichment(paths, prefix + request.text, { deferPersist: true, matterRef: request.matterRef, workspaceRef: deps.workspaceRefOf?.(request.matterRef) ?? null })
     const outcome = await sessionChannel.send({ ...request, text: enriched.enrichedText })
     if (outcome.state === 'accepted' || outcome.state === 'deferred') {
       enriched.commit(request.matterRef)
@@ -188,7 +189,7 @@ export function createSessionSatellitesWiring(deps: SessionSatellitesDeps) {
     sendToMain: async (matterRef, text) => {
       const workspaceRoot = trustedDefaultWorkspaceRoot(matterRef)
       if (workspaceRoot === undefined) return { state: 'refused' as const, code: 'session-workspace-unavailable' }
-      const enriched = buildCommercePromptEnrichment(paths, text, { deferPersist: true, matterRef })
+      const enriched = buildCommercePromptEnrichment(paths, text, { deferPersist: true, matterRef, workspaceRef: deps.workspaceRefOf?.(matterRef) ?? null })
       const outcome = await sessionChannel.send({ matterRef, workspaceRoot, text: enriched.enrichedText })
       if (outcome.state === 'accepted' || outcome.state === 'deferred') { enriched.commit(matterRef); commerceToolResultsByMatter.set(matterRef, enriched.declarations) }
       if (outcome.state === 'accepted') return { state: 'accepted' as const, requestId: outcome.requestId }

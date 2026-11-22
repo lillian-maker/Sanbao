@@ -59,6 +59,8 @@ export function createKnowledgeReadWiring(paths: SagePaths) {
           content: entry.content,
           createdAt: entry.createdAt,
           sourceRef: entry.sourceRef ?? null,
+          citationEnabled: entry.citationEnabled !== false,
+          citationCount: entry.citationCount ?? 0,
         })),
       }
     },

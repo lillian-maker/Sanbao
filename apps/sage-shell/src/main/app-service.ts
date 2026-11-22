@@ -883,7 +883,17 @@ function createMemoryReadRunner(options: SageAppServiceOptions): () => Promise<R
           if (store === undefined || options.vault.status() !== beforeStatus) {
             return { state: 'unavailable' as const }
           }
-          return { state: 'allowed' as const, value: { state: 'read' as const, capturedAt: store.capturedAt, items: store.items, settings: store.settings, proposals: store.proposals } }
+          return {
+            state: 'allowed' as const,
+            value: {
+              state: 'read' as const,
+              capturedAt: store.capturedAt,
+              items: store.items,
+              settings: store.settings,
+              proposals: store.proposals,
+              ...(store.candidates === undefined ? {} : { candidates: store.candidates }),
+            },
+          }
         },
         checkPostReadFreshness: async (frameGeneration) => {
           const frame = options.framePolicySnapshot?.()

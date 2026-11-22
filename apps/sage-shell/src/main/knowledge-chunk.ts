@@ -37,13 +37,16 @@ function hardSplit(block: string, max: number): string[] {
 
 export function chunkKnowledgeText(
   text: string,
-  options: { readonly target?: number; readonly max?: number; readonly overlap?: number } = {},
+  options: { readonly target?: number; readonly max?: number; readonly overlap?: number; readonly contextHeader?: string } = {},
 ): string[] {
   const target = options.target ?? DEFAULT_TARGET_CHARS
   const max = options.max ?? DEFAULT_MAX_CHARS
   const overlap = options.overlap ?? DEFAULT_OVERLAP_CHARS
   const normalized = text.replace(/\r\n?/gu, '\n').trim()
   if (normalized === '') return []
+  const prefix = options.contextHeader !== undefined && options.contextHeader.trim() !== ''
+    ? `${options.contextHeader.trim()}\n`
+    : ''
   const blocks = normalized
     .split(/\n{2,}/u)
     .map((block) => block.trim())
@@ -58,11 +61,35 @@ export function chunkKnowledgeText(
       current = candidate
       continue
     }
-    chunks.push(current)
+    chunks.push(`${prefix}${current}`)
     const carry = current.slice(-overlap).trim()
     const carried = carry === '' ? block : `${carry}\n\n${block}`
     current = carried.length <= max ? carried : block
   }
-  if (current.trim() !== '') chunks.push(current)
+  if (current.trim() !== '') chunks.push(`${prefix}${current}`)
+  return chunks
+}
+
+/** A20: CSV-aware chunker — preserves the header row on every bounded row group so tabular values stay paired with column names. */
+export function chunkCsvKnowledgeText(csvText: string, fileName: string, maxChars = DEFAULT_MAX_CHARS): string[] {
+  const lines = csvText.replace(/\r\n?/gu, '\n').split('\n').map((l) => l.trim()).filter((l) => l !== '')
+  if (lines.length === 0) return []
+  const header = lines[0]!
+  const prefix = `【表格：${fileName}｜表头：${header}】`
+  if (lines.length === 1) return [prefix]
+  const chunks: string[] = []
+  let rows: string[] = []
+  let currentLen = prefix.length
+  for (const row of lines.slice(1)) {
+    const clipped = row.length > maxChars - prefix.length - 4 ? row.slice(0, Math.max(80, maxChars - prefix.length - 4)) : row
+    if (rows.length > 0 && currentLen + clipped.length + 1 > maxChars) {
+      chunks.push(`${prefix}\n${rows.join('\n')}`)
+      rows = []
+      currentLen = prefix.length
+    }
+    rows.push(clipped)
+    currentLen += clipped.length + 1
+  }
+  if (rows.length > 0) chunks.push(`${prefix}\n${rows.join('\n')}`)
   return chunks
 }

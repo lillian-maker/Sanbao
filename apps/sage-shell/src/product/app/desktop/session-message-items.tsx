@@ -45,17 +45,27 @@ export function stripInjectedUserContext(raw: string): {
   readonly ecHash: string | null
   readonly ecSources: readonly string[]
 } {
-  const current = raw.replace(/^(?:\[@preset:[^\]]+\]\s*|\[\/(?:skill|plugin):[^\]]+\]\s*)+/u, '')
+  // A18: strip tail-appended <sage_context_bar> first while preserving backward compatibility
+  // with historical sessions whose EffectiveContext header lived at the start of the message.
+  let working = raw
+  let tailEc: RegExpMatchArray | null = null
+  const tailBlock = /\n?<sage_context_bar>\n([\s\S]*?)\n<\/sage_context_bar>\s*$/u.exec(working)
+  if (tailBlock !== null) {
+    tailEc = tailBlock[1]!.match(/^【EffectiveContext sha256:([a-f0-9]{12}) · sources:([^】]*)】/u)
+    working = working.slice(0, tailBlock.index)
+  }
+  const current = working.replace(/^(?:\[@preset:[^\]]+\]\s*|\[\/(?:skill|plugin):[^\]]+\]\s*)+/u, '')
   const ecMatch = current.match(/^【EffectiveContext sha256:([a-f0-9]{12}) · sources:([^】]*)】\n?/u)
   const afterEc = ecMatch !== null ? current.slice(ecMatch[0].length) : current
   const strippedLines = ecMatch !== null
     ? afterEc.split('\n').filter((line) => !/^【(?:EffectiveContext|已启用扩展技能|岗位专家 Preset|已挂载|工作区规则 |记忆召回|Listing v1\.1 返工归因账本实况|Sage 跨境|Sage 头程|Sage 欧美站点|Sage 1688|Sage Outcome|Sage Better Harness|Sage Ultra Review|Sage Dreams|Sage Goal|Sage WakerFlow|Sage Insights|Sage Magpie|Sage 跨中转站|知识库「)/u.test(line.trim()))
     : []
   const displayUserText = ecMatch === null
-    ? (current !== '' ? current : raw)
+    ? (tailBlock !== null ? current : (current !== '' ? current : raw))
     : (strippedLines.join('\n').trim() !== '' ? strippedLines.join('\n').trim() : afterEc.trim())
-  const ecHash = ecMatch !== null ? ecMatch[1]! : null
-  const ecSources = ecMatch !== null && ecMatch[2]!.trim() !== '' ? ecMatch[2]!.split(',') : []
+  const resolvedEc = tailEc ?? ecMatch
+  const ecHash = resolvedEc !== null ? resolvedEc[1]! : null
+  const ecSources = resolvedEc !== null && resolvedEc[2]!.trim() !== '' ? resolvedEc[2]!.split(',') : []
   return { displayUserText, ecHash, ecSources }
 }
 

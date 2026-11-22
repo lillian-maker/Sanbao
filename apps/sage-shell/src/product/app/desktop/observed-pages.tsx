@@ -19,6 +19,7 @@ import { StatePanel } from './state-panel.js'
 import { DomainTicketsPanel } from './domain-tickets-panel.js'
 import { SchedulePanel } from './schedule-panel.js'
 import { KnowledgeGraphView } from './knowledge-graph-view.js'
+import { KnowledgeDocumentDetail } from './knowledge-document-detail.js'
 import { ExtensionCard, ExtensionDetailShell } from './extension-items.js'
 
 function notWiredNote(slot: DesktopReadoutKnowledge | undefined, fallbackReason: string): ReactNode {
@@ -54,6 +55,7 @@ function knowledgeBasesView(
     readonly onUseKnowledgeBase?: (base: { readonly name: string; readonly path: string; readonly notes?: readonly string[] }) => void
     readonly onAppendDiskCard?: (baseId: string, baseName: string) => void
     readonly onCreate?: () => void
+    readonly onToggleBaseCitation?: (baseId: string, nextEnabled: boolean) => void
   },
 ): ReactNode {
   if (slot === undefined || slot.state === 'unavailable') return notWiredNote(slot, 'knowledge-store-unavailable')
@@ -92,12 +94,21 @@ function knowledgeBasesView(
   return <>
     <ul className="knowledge-bases" aria-label="知识库列表">
       {visibleBases.map((base) => (
-        <li key={base.baseId} data-knowledge-base-id={base.baseId}>
+        <li key={base.baseId} data-knowledge-base-id={base.baseId} data-citation={base.citationEnabled === false ? 'disabled' : 'enabled'}>
           <ExtensionCard id={base.baseId} title={base.name}
-            badges={[{ label: KB_SCOPE_LABEL[base.scope] ?? base.scope, badge: 'origin' }]}
+            badges={[
+              { label: KB_SCOPE_LABEL[base.scope] ?? base.scope, badge: 'origin' },
+              ...(base.citationEnabled === false ? [{ label: '引用关闭态', badge: 'state' as const }] : []),
+            ]}
             note={base.path}
             facts={knowledgeBaseCardFacts(base)}
             onOpen={() => options.onOpenBase(base.baseId)}>
+            {options.onToggleBaseCitation !== undefined
+              ? <button type="button" className="text-button" aria-label={`${base.citationEnabled === false ? '开启引用' : '暂停引用'} ${base.name}`}
+                onClick={() => options.onToggleBaseCitation!(base.baseId, base.citationEnabled === false)}>
+                  {base.citationEnabled === false ? '开启引用' : '暂停引用'}
+                </button>
+              : null}
             {options.onAppendDiskCard !== undefined
               ? <button type="button" className="text-button" aria-label={`沉淀知识卡片 ${base.name}`}
                 onClick={() => options.onAppendDiskCard!(base.baseId, base.name)}>沉淀卡片</button>
@@ -138,15 +149,25 @@ function KnowledgeBaseDetail({ base, detail, onBack, onUseKnowledgeBase, onAppen
 }): ReactNode {
   const [entryQuery, setEntryQuery] = useState('')
   const [openEntryId, setOpenEntryId] = useState<string | null>(null)
+  const [detailEntryId, setDetailEntryId] = useState<string | null>(null)
   const [importing, setImporting] = useState(false)
   const [importNote, setImportNote] = useState('')
   const fileInputRef = useRef<HTMLInputElement>(null)
+  const resolvedBase = detail !== null && detail.state === 'read' ? detail.base : base
+  const baseCitationEnabled = resolvedBase?.citationEnabled !== false
   const name = base?.name ?? (detail !== null && detail.state === 'read' ? detail.base.name : '')
   const needle = entryQuery.trim().toLowerCase()
   const entries = detail !== null && detail.state === 'read'
     ? needle === '' ? detail.entries
       : detail.entries.filter((entry) => entry.title.toLowerCase().includes(needle) || entry.content.toLowerCase().includes(needle))
     : []
+  const focusedEntry = detailEntryId !== null && detail !== null && detail.state === 'read'
+    ? detail.entries.find((e) => e.entryId === detailEntryId) ?? null
+    : null
+  if (focusedEntry !== null) {
+    return <KnowledgeDocumentDetail baseName={name} baseCitationEnabled={baseCitationEnabled} entry={focusedEntry}
+      onBack={() => setDetailEntryId(null)} onChanged={onImported} />
+  }
   const meta = base === null ? '' : [
     KB_SCOPE_LABEL[base.scope] ?? base.scope,
     base.workspaceRefs.length > 0 ? `关联工作区 ${String(base.workspaceRefs.length)} 个` : null,
@@ -182,7 +203,7 @@ function KnowledgeBaseDetail({ base, detail, onBack, onUseKnowledgeBase, onAppen
           disabled={importing} onClick={() => fileInputRef.current?.click()}>
           {importing ? '正在导入…' : '导入文件'}
         </button>
-        <input ref={fileInputRef} type="file" accept=".md,.markdown,.txt" hidden aria-label={`选择要导入的文件 ${name}`}
+        <input ref={fileInputRef} type="file" accept=".md,.markdown,.txt,.csv" hidden aria-label={`选择要导入的文件 ${name}`}
           onChange={(event) => {
             const file = event.currentTarget.files?.[0]
             event.currentTarget.value = ''
@@ -201,8 +222,17 @@ function KnowledgeBaseDetail({ base, detail, onBack, onUseKnowledgeBase, onAppen
               onUseKnowledgeBase({ name: base.name, path: base.path, notes: realNotes })
             }}>带入会话</button>
           : null}
+        <button type="button" role="switch" aria-label={`切换知识库对话引用 ${name}`} aria-checked={baseCitationEnabled}
+          className={baseCitationEnabled ? 'switch-pill active' : 'switch-pill'}
+          onClick={() => {
+            void createDesktopKnowledgeBase({ kind: 'citation-toggle', baseId: base.baseId, citationEnabled: !baseCitationEnabled }).then((outcome) => {
+              if (outcome.ok) onImported?.()
+              else setImportNote(explainRefusal('引用开关更新未生效', outcome.code ?? 'knowledge-store-unavailable'))
+            })
+          }} />
       </div>
       : null}
+    {!baseCitationEnabled ? <p className="page-note" role="status" data-citation="disabled">当前知识库处于引用关闭态：发送消息时不会自动检索库内资料。</p> : null}
     {importNote !== '' ? <p className="page-note" role="status">{importNote}</p> : null}
     {detail === null
       ? <p className="page-note" role="status">{`正在读取知识库「${name}」…`}</p>
@@ -220,20 +250,24 @@ function KnowledgeBaseDetail({ base, detail, onBack, onUseKnowledgeBase, onAppen
               : <ul className="knowledge-entries" aria-label="知识库条目">
                 {entries.map((entry) => {
                   const open = openEntryId === entry.entryId
-                  return <li className="knowledge-entry" key={entry.entryId} data-knowledge-entry-id={entry.entryId}>
-                    <button type="button" className="knowledge-entry-toggle" aria-expanded={open}
-                      aria-label={`${open ? '收起' : '展开'}条目 ${entry.title}`}
-                      onClick={() => setOpenEntryId(open ? null : entry.entryId)}>
-                      <strong className="knowledge-entry-title">{entry.title}</strong>
-                      {!open ? <span className="knowledge-entry-summary">{knowledgeEntrySummary(entry)}</span> : null}
-                    </button>
+                  return <li className="knowledge-entry" key={entry.entryId} data-knowledge-entry-id={entry.entryId} data-citation={entry.citationEnabled === false || !baseCitationEnabled ? 'disabled' : 'enabled'}>
+                    <div className="settings-observed-row">
+                      <button type="button" className="knowledge-entry-toggle" aria-expanded={open}
+                        aria-label={`${open ? '收起' : '展开'}条目 ${entry.title}`}
+                        onClick={() => setOpenEntryId(open ? null : entry.entryId)}>
+                        <strong className="knowledge-entry-title">{entry.title}</strong>
+                        {!open ? <span className="knowledge-entry-summary">{knowledgeEntrySummary(entry)}</span> : null}
+                      </button>
+                      <button type="button" className="text-button" aria-label={`资料详情 ${entry.title}`}
+                        onClick={() => setDetailEntryId(entry.entryId)}>资料详情</button>
+                    </div>
                     {open
                       ? <p className="knowledge-entry-full">{entry.content.trim() === '' ? '（本条没有正文）' : entry.content}</p>
                       : null}
-                    {/* 帧 43 详情列的诚实子集：来源与时间是 entry 真实字段；状态/被引用/权限/添加资料
-                        无对应投影与写路由，不渲染。 */}
                     <small className="page-note">
                       {[
+                        entry.citationEnabled === false || !baseCitationEnabled ? '引用关闭态' : '已索引',
+                        `被引用 ${String(entry.citationCount ?? 0)} 次`,
                         entry.sourceRef === null ? null : `来源 ${entry.sourceRef}`,
                         `更新于 ${entry.createdAt}`,
                       ].filter((part) => part !== null).join(' · ')}
@@ -475,7 +509,12 @@ export function KnowledgePage({ readoutKnowledge, workspaces = [], onKnowledgeCh
     <h1>知识中心</h1>
     <p className="page-note">集中管理知识库，任务对话可按需引用其中内容。</p>
     {knowledgeView === '知识图谱'
-      ? <KnowledgeGraphView />
+      ? <>
+          {readoutKnowledge?.state === 'read' && readoutKnowledge.bases.some((b) => b.citationEnabled === false)
+            ? <p className="page-note" role="status" data-citation="disabled">{`当前有 ${String(readoutKnowledge.bases.filter((b) => b.citationEnabled === false).length)} 个知识库处于引用关闭态，对话召回已自动跳过相关资料。`}</p>
+            : null}
+          <KnowledgeGraphView />
+        </>
       : openedBaseId !== null
       ? <KnowledgeBaseDetail base={openedBase} detail={baseDetail} onBack={closeBase}
         {...(onUseKnowledgeBase === undefined ? {} : { onUseKnowledgeBase })}
@@ -503,7 +542,21 @@ export function KnowledgePage({ readoutKnowledge, workspaces = [], onKnowledgeCh
           </div>
           <button type="button" className="primary-button" aria-label="创建知识库" onClick={() => setCreating(true)}><Icon name="plus" size={13} />创建知识库</button>
         </div>
-        {knowledgeBasesView(readoutKnowledge, { query: kbQuery, filter, workspaces, onOpenBase: openBase, onAppendDiskCard: (baseId, baseName) => setCardTarget({ baseId, name: baseName }), onCreate: () => setCreating(true), ...(onUseKnowledgeBase === undefined ? {} : { onUseKnowledgeBase }) })}
+        {knowledgeBasesView(readoutKnowledge, {
+          query: kbQuery,
+          filter,
+          workspaces,
+          onOpenBase: openBase,
+          onAppendDiskCard: (baseId, baseName) => setCardTarget({ baseId, name: baseName }),
+          onCreate: () => setCreating(true),
+          onToggleBaseCitation: (baseId, nextEnabled) => {
+            void createDesktopKnowledgeBase({ kind: 'citation-toggle', baseId, citationEnabled: nextEnabled }).then((outcome) => {
+              if (outcome.ok) onKnowledgeChanged?.()
+              else setTopNote(explainRefusal('引用开关更新未生效', outcome.code ?? 'knowledge-store-unavailable'))
+            })
+          },
+          ...(onUseKnowledgeBase === undefined ? {} : { onUseKnowledgeBase }),
+        })}
         {topNote !== '' ? <p className="page-note" role="status">{topNote}</p> : null}
         {creating ? <div className="settings-modal-backdrop" role="presentation"><CreateKnowledgeDialog workspaces={workspaces} onClose={() => setCreating(false)}
           {...(onKnowledgeChanged === undefined ? {} : { onCreated: onKnowledgeChanged })} /></div> : null}

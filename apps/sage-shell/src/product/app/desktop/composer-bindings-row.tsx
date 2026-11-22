@@ -50,6 +50,8 @@ export function ComposerBindingsRow({ activeExpert, onPickExpert, contextUsage, 
       {...(catalogDefault !== undefined ? { initialDefault: catalogDefault } : {})}
       {...(onConfigureModels === undefined ? {} : { onConfigureModels })} />
     <span className="composer-bindings-right">
+      {contextUsage?.cacheHitPercent === undefined ? null : <span className="composer-compaction-note" data-state="cache" title={`本轮前缀缓存（KV Cache）命中率 ${String(contextUsage.cacheHitPercent)}%`}>{`缓存 ${String(contextUsage.cacheHitPercent)}%`}</span>}
+      {contextUsage?.imageOffloadCount === undefined ? null : <span className="composer-compaction-note" data-state="offload" title={`为保护上下文预算，已自动省略 ${String(contextUsage.imageOffloadCount)} 张早期图片`}>{`已省略图片 ${String(contextUsage.imageOffloadCount)}`}</span>}
       {contextUsage?.compaction === undefined ? null : <CompactionNote compaction={contextUsage.compaction} />}
       <ComposerContextRing
         pressureTokens={contextUsage?.pressureTokens ?? null}

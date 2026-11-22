@@ -157,6 +157,7 @@ export type MemoryReadValue =
     /** A16: the proposal ledger, or null when that file is unreadable — a named absence, never
      *  an empty list standing in for a failed read. */
     readonly proposals: readonly MemoryProposalView[] | null
+    readonly candidates?: readonly unknown[] | null
   }
 
 export function isMemoryReadValue(value: unknown): value is MemoryReadValue {
@@ -166,6 +167,7 @@ export function isMemoryReadValue(value: unknown): value is MemoryReadValue {
     && typeof record.capturedAt === 'string' && isCanonicalIsoTimestamp(record.capturedAt)
     && Array.isArray(record.items)
     && (record.proposals === null || Array.isArray(record.proposals))
+    && (record.candidates === undefined || record.candidates === null || Array.isArray(record.candidates))
     && record.settings !== null && typeof record.settings === 'object' && !Array.isArray(record.settings)
 }
 
@@ -177,7 +179,7 @@ export function isMemoryWriteOutcome(value: unknown): value is MemoryWriteOutcom
     return typeof record.code === 'string' && record.code !== '' && typeof record.message === 'string'
   }
   return record.state === 'saved'
-    && (record.entity === 'item' || record.entity === 'settings' || record.entity === 'proposal')
+    && (record.entity === 'item' || record.entity === 'settings' || record.entity === 'proposal' || record.entity === 'candidate')
     && typeof record.id === 'string' && record.id !== ''
     && typeof record.savedAt === 'string' && isCanonicalIsoTimestamp(record.savedAt)
 }

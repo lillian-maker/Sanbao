@@ -82,6 +82,8 @@ export interface DesktopKnowledgeEntry {
   readonly content: string
   readonly createdAt: string
   readonly sourceRef: string | null
+  readonly citationEnabled?: boolean
+  readonly citationCount?: number
 }
 
 /** R8: the detail of one named base, or the reason it could not be read. */
@@ -112,6 +114,10 @@ export function parseKnowledgeBaseDetail(input: unknown): DesktopKnowledgeBaseDe
       || typeof entry.content !== 'string'
       || typeof entry.createdAt !== 'string'
       || (entry.sourceRef !== null && typeof entry.sourceRef !== 'string')) return null
+    const citationEnabled = typeof entry.citationEnabled === 'boolean' ? entry.citationEnabled : undefined
+    const citationCount = typeof entry.citationCount === 'number' && Number.isSafeInteger(entry.citationCount) && entry.citationCount >= 0
+      ? entry.citationCount
+      : undefined
     entries.push({
       entryId: entry.entryId,
       baseId: entry.baseId,
@@ -119,6 +125,8 @@ export function parseKnowledgeBaseDetail(input: unknown): DesktopKnowledgeBaseDe
       content: entry.content,
       createdAt: entry.createdAt,
       sourceRef: entry.sourceRef,
+      ...(citationEnabled === undefined ? {} : { citationEnabled }),
+      ...(citationCount === undefined ? {} : { citationCount }),
     })
   }
   return { state: 'read', base, entries }

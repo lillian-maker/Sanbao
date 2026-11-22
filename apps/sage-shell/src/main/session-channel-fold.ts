@@ -493,6 +493,8 @@ export interface Fold {
   /** A07: the newest COMPLETED compaction transaction in this read window (null = none read;
    *  the window is bounded, so null never means "never compacted"). */
   readonly compaction: SessionCompactionView | null
+  /** A18: cumulative count of `image/offload` events observed in this session fold window. */
+  readonly imageOffloadCount: number
   /** W8-A: bounded per-turn part streams in durable order (newest MAX_STREAM_TURNS kept). */
   readonly turns: readonly FoldTurnStream[]
   /** W8-A: user messages seen before their turn opened; claimed by the next `turn/start`. */
@@ -519,7 +521,7 @@ export interface FoldedTurnError {
   readonly message: string
 }
 
-export const EMPTY_FOLD: Fold = { assistantText: null, cursor: -1, executingTurn: null, lastTurnEnd: null, lastTurnEndEdge: null, lastTurnError: null, records: 0, unapplied: 0, userMessages: [], turnProcess: EMPTY_TURN_PROCESS, contextPressure: null, tokenUsage: null, modelSelection: null, contextBreakdown: null, toolResults: [], openToolCalls: new Map(), sessionTitle: null, lastCommand: null, compaction: null, openCompaction: null, turns: [], pendingUserParts: [] }
+export const EMPTY_FOLD: Fold = { assistantText: null, cursor: -1, executingTurn: null, lastTurnEnd: null, lastTurnEndEdge: null, lastTurnError: null, records: 0, unapplied: 0, userMessages: [], turnProcess: EMPTY_TURN_PROCESS, contextPressure: null, tokenUsage: null, modelSelection: null, contextBreakdown: null, toolResults: [], openToolCalls: new Map(), sessionTitle: null, lastCommand: null, compaction: null, imageOffloadCount: 0, openCompaction: null, turns: [], pendingUserParts: [] }
 
 /** The `web_fetch` result's presentation link: the meta the tool itself persisted. */
 export function webFetchLinkOf(meta: unknown): { readonly url: string, readonly statusCode: number } | undefined {
@@ -968,6 +970,12 @@ function applyEvent(fold: Fold, event: Record<string, unknown>): Fold {
       error: typeof end.error === 'string' && end.error !== '' ? end.error.slice(0, 200) : null,
     }
     return { ...fold, cursor: seq, openCompaction: null, compaction }
+  }
+  if (event.type === 'image/offload') {
+    const offloaded = isRecord(data) && typeof data.count === 'number' && Number.isSafeInteger(data.count) && data.count > 0
+      ? data.count
+      : 1
+    return { ...fold, cursor: seq, imageOffloadCount: fold.imageOffloadCount + offloaded }
   }
   return { ...fold, cursor: seq }
 }
