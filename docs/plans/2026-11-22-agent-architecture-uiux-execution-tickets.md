@@ -5,7 +5,7 @@ module: sage-shell
 topic: agent-architecture-figma-uiux-execution-tickets
 status: stable
 created: 2026-11-22
-updated: 2026-11-22
+updated: 2026-11-23
 owner: self
 source: human+ai
 ---
@@ -103,7 +103,7 @@ Wave 5: A26 ─> F04                                │                         
 
 ---
 
-## 2. Track A2 · AI Agent 核心组成模块二期票据（A18–A27）
+## 2. Track A2 · AI Agent 核心组成模块二期票据（A18–A28）
 
 ### Ticket A18 · KV Cache 前缀稳定化、尾部上下文栏、防注入隔离与图片省略可见性（P1，Module 02）
 
@@ -179,6 +179,14 @@ Wave 5: A26 ─> F04                                │                         
 - **问题与证据**：选路不检查图片模态与推理档位；429/5xx 不自动切备用路由；路由编辑器手输字符串易错；无 SFT/DPO 脱敏轨迹导出。
 - **实施方案**：`resolveRouteChain` 在含图片附件时自动过滤纯文本路由，遇 `RATE_LIMIT / SERVER` 自动切换 `fallbacks`；路由设置页改为模型目录选择器；新增 `scripts/eval/export-trajectories.mjs` 将「验收通过正例 vs 退回修改负例」四重脱敏导出为偏好对 JSONL。
 - **验收判据**：模拟主路由 429 自动降级备用路由完成回合；导出脚本对含模拟密钥样本强制阻断或擦洗干净。
+
+### Ticket A28 · 专家 preset 批量激活失败根因排查与修复（P1，Module 09 × runtime，缺陷票）
+
+- **依赖**：无（A09 物化与 A26 激活链路已交付；本票是 CDP 走查暴露的运行时缺陷排查）
+- **问题与证据**：2026-11-23 dev 运行时 CDP 走查实测（`tmp/a09-cdp-shots/report.json`，治理 Note [runtime-capabilities 回执诚实性](../notes/implemented/architecture/2026-11-23-runtime-capabilities-receipt-honesty.md)）：`/.sage/state` 的 `capability.agentPresets` 显示 4 个内置 preset（`standard`/`ptc`/`minimal`/`cordis`）enabled，**53 个专家 preset（`mgt-001..003`、`agt-*`）全部 `configured-not-enabled` / `preset-failed-to-activate`**。插件包在世代 `node_modules` 中齐全，内置 preset 正常——失败是专家 preset 特有而非环境性。`broken` 具体原因按设计脱敏，需 cordis warn 日志级取证。A09 D20 物化 smoke 只验证 roster 可读（57 preset），未验证激活态；缺陷可能自物化起存在，或随 `0.2.2-rc.5` 基座升级（Wave 7）引入。
+- **实施方案**：① dev 与 packaged 双形态复现，抓 cordis `agent preset <id>: <broken>` warn 行定位首个失败原因（preset schema 漂移 / peer 解析 / 激活依赖缺失三类假设）；② 判定 dev-only 还是 packaged 同病——若 packaged 同病则升级为内测阻断；③ 按根因修复，不放宽 `runtime-effective` 诚实投影与「预设未启用」徽标语义；④ 回归：roster 出现 enabled 专家 preset，composer 可选中发起会话。
+- **验收判据**：至少一个专家 preset 在真实运行时 enabled 且可发起会话；`preset-failed-to-activate` 计数归零或每条有具名根因记录；dev/packaged 形态结论写入治理 Note。
+- **排期**：未排入 Wave 1–7，待优先级裁决。
 
 ---
 
