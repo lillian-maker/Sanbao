@@ -427,6 +427,10 @@ async function produce() {
     for (const exe of ['fastlist-0.3.0-x64.exe', 'fastlist-0.3.0-x86.exe']) {
       rmSync(join(appRuntime, 'pnpm-runtime', 'dist', 'vendor', exe), { force: true })
     }
+    // pnpm has zero runtime dependencies (dist is a self-contained bundle); its
+    // node_modules holds only pnpm-generated .bin shims embedding absolute store
+    // paths — dead payload that trips the machine-path leak check.
+    rmSync(join(appRuntime, 'pnpm-runtime', 'node_modules'), { recursive: true, force: true })
 
     const dependencies = Object.fromEntries(graph.externalPackages.map(name => [name, installedVersion(shellRoot, name)]))
     const dependencyInstall = join(work, 'runtime-dependencies')
