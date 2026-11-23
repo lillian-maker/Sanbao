@@ -307,3 +307,32 @@ describe('document import through the route (A06)', () => {
     expect((await call(providers, { kind: 'document-import', baseId: '../etc', fileName: 'x.md', text: '正文' })).status).toBe(400)
   })
 })
+
+describe('runtime-capabilities-update receipt honesty (CDP walkthrough finding)', () => {
+  it('commits the patch AND reports saved — the write must not be reported unavailable after it lands', async () => {
+    const root = await freshRoot()
+    const paths = { root, extensionsDir: join(root, 'extensions') } as never
+    const wiring = createKnowledgeAndCollaborationWiring(paths)
+    const providers = createSageAppServiceProviders({
+      viewState: { status: 'ready', message: 'ok', retryable: false },
+      vault: {
+        status: () => 'signed-out',
+        snapshot: () => ({ status: 'signed-out' as const, displayName: null }),
+        identitySession: () => null,
+        signOut: () => undefined,
+      } as never,
+      adapter: { startLogin: async () => ({ ok: false as const, code: 'probe' }) } as never,
+      callerBinding: caller,
+      framePolicySnapshot: () => ({ ready: true, contaminated: false, generation: 7 }) as never,
+      knowledgeCreate: wiring.knowledgeWiring.knowledgeCreate,
+    })
+
+    const res = await call(providers, { kind: 'runtime-capabilities-update', companionBrowserEnabled: true })
+    const body = await res.json() as Record<string, unknown>
+    expect(body.state).toBe('saved')
+    expect(body.baseId).toBe('runtime-capabilities')
+
+    const caps = JSON.parse(await readFile(join(root, 'preferences', 'runtime-capabilities.json'), 'utf8')) as Record<string, unknown>
+    expect(caps.companionBrowserEnabled).toBe(true)
+  })
+})

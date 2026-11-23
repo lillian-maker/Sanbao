@@ -80,8 +80,16 @@ export function isKnowledgeBaseSavedReceipt(value: unknown): value is { readonly
   if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
   const record = value as Record<string, unknown>
   if (!hasExactKeys(record, ['baseId', 'savedAt', 'state'])) return false
+  // The write union's receipt vocabulary: kb-<uuid> bases, the extension declaration
+  // receipt, runtime-capabilities (+PAIR:<code> on pairing mint) and artifact version
+  // restores (v<n>). Anything else is not a receipt this route produced.
   return record.state === 'saved'
-    && typeof record.baseId === 'string' && (/^kb-[0-9a-f-]{36}$/u.test(record.baseId) || record.baseId === 'ext-declaration')
+    && typeof record.baseId === 'string'
+    && (/^kb-[0-9a-f-]{36}$/u.test(record.baseId)
+      || record.baseId === 'ext-declaration'
+      || record.baseId === 'runtime-capabilities'
+      || /^PAIR:[0-9]{6}$/u.test(record.baseId)
+      || /^v[0-9]+$/u.test(record.baseId))
     && typeof record.savedAt === 'string' && isCanonicalIsoTimestamp(record.savedAt)
 }
 
