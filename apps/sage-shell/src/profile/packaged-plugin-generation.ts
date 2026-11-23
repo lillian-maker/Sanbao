@@ -148,6 +148,13 @@ export async function materializePackagedPluginGeneration(
     const ownedPaths = await readOwnedReceiptPaths(active.profileDir, resealed)
     await mkdir(input.paths.stagingDir, { recursive: true, mode: 0o700 })
     await copyProfileTreeForStage(active.profileDir, stage)
+    // The profile uses `nodeLinker: hoisted`: pnpm only writes what the lockfile
+    // references and never garbage-collects top-level dirs, so a cloned
+    // node_modules keeps uninstalled packages as orphans (PM15 residue finding).
+    // Dropping it before applyInputs makes the stage's pnpm install rebuild
+    // node_modules exactly from the rewritten lockfile — the only honest
+    // residue-free uninstall. Store-hardlinked reinstall stays seconds-fast.
+    await rm(join(stage, 'node_modules'), { recursive: true, force: true })
     for (const artifact of resealed) {
       if (artifact === PROFILE_MANIFEST_FILE) continue
       await rm(join(stage, artifact), { force: true })
