@@ -53,13 +53,27 @@ function personaFor(expert) {
   return line.length > 600 ? `${line.slice(0, 600)}…` : line
 }
 
+/** Plugin rows the pinned base retired. 0.2.2-rc.5 folded `list-agents`/`wait-agent` into
+ *  `dsh-tool-subagent-control`'s main entry and dropped the `./list-agents` subpath export;
+ *  the pinned upstream standard preset still carries the stale row (vendor pin is read-only,
+ *  ADR-0008). A missing row throws so a pin bump forces re-evaluation instead of drifting. */
+const RETIRED_PLUGIN_ROWS = [
+  "              - id: tool-subagent-list-agents\n                name: '@deepseek-ai/dsh-tool-subagent-control/list-agents'\n",
+]
+
 /** The upstream plugin block, verbatim, with the persona prefix swapped. */
 function pluginsBlockFor(persona) {
   const source = readFileSync(STANDARD_PRESET, 'utf8')
   const marker = '        plugins:\n'
   const at = source.indexOf(marker)
   if (at === -1) throw new Error('standard preset has no plugins block')
-  const block = source.slice(at + marker.length).replace(/\s+$/u, '')
+  let block = source.slice(at + marker.length).replace(/\s+$/u, '')
+  for (const row of RETIRED_PLUGIN_ROWS) {
+    if (!block.includes(row)) {
+      throw new Error(`retired plugin row no longer present in standard preset — re-evaluate RETIRED_PLUGIN_ROWS: ${row.trim()}`)
+    }
+    block = block.replace(row, '')
+  }
   const prefixLine = /^ {14}prefix: .*$/mu
   if (!prefixLine.test(block)) throw new Error('standard preset persona has no prefix line')
   // JSON string escapes are valid YAML double-quoted scalars.
