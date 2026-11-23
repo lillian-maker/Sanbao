@@ -183,3 +183,4 @@ Wave M5: PM13 (Tier 1 E3/E4 实测) ─> PM14 (真窗 CDP 走查) ─> PM15 (DMG
 
 ### `PM15` · 打包态装插件→重启激活→卸载全链终验与治理留痕
 - **目标**：重打 `Sage-0.1.17-internal-arm64.dmg`（或 `0.1.16` 增量版），跑通 `accept-dmg.mjs` 默认 `90s` 验收，并在隔离根实测「打包版市场安装插件 → 扩展 › 插件显示待重启 → 重启后转为运行中 → 停用/卸载回滚」全闭环；补写正式 ADR、`docs/adr/decisions.json`、`docs/plans/agent-modules.json` 并同步飞书台账。
+- **实测结果（2026-11-23，已完成）**：`Sage-0.1.16-internal-arm64.dmg`（641,655,034 B，`sha256:06a2e415…`）全链通过——produce-inputs（pnpm-runtime arm64 裁剪后 906 文件）→ assemble（44,691 文件）→ sign-local（ephemeral `Sage Local Code Signing`）→ dmg（UDZO 校验和 VALID）→ `accept-dmg.mjs` `kind=sage.packaged-acceptance.v1, passed=true`，绑定 `d2552c99`，首启/同根重启/知识面 200、三组进程组清空、CDP 端口关闭、DMG 卸载（证据 `packaging-sage/staging/dmg-06-acceptance-pm15-final-170201/`）。隔离根 packaged lineage 探针 PASS：安装→激活回读全真→toggle 往返→卸载后台账/补丁行/活动依赖/`node_modules` 零残留（`tmp/pm15-packaged-lifecycle.json` 事件流）。治理：`ADR-0531`–`ADR-0535`、`decisions.json`（535 篇）、`agent-modules.json` 新增 `EXT01`。
