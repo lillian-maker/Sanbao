@@ -84,7 +84,7 @@ describe('route authority truth matrix', () => {
     expect(matrix.callerBindings.CB1.status).toBe('partial')
     expect(matrix.callerBindings.CB1.symbol).toBe('verifySageServiceCaller')
     expect(matrix.callerBindings.CB1.checks).toEqual([
-      'exact-sage-app-url',
+      'sage-service-url',
       'origin-if-present',
       'frame-not-contaminated',
     ])

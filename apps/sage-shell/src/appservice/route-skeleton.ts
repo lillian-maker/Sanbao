@@ -185,6 +185,19 @@ export function isSageServicePath(pathname: string): boolean {
   return pathname.startsWith('/.sage/')
 }
 
+/** Scheme-level twin of {@link isSageServicePath}: service reads are query-driven by the
+ *  route grammar (catalog q/limit/v/mode, artifact/item ids), so the document-exact URL
+ *  rule must not reject them. Credentials, port and fragment stay refused. */
+export function isSageServiceUrl(url: URL): boolean {
+  return url.protocol === 'dsh-app:'
+    && url.hostname === 'app'
+    && url.port === ''
+    && url.username === ''
+    && url.password === ''
+    && url.hash === ''
+    && isSageServicePath(url.pathname)
+}
+
 /** Transport-layer denials stay uncacheable, matching the P0-2 adapter's json() shape. */
 function transportDenial(status: number, headers: Record<string, string> = {}): Response {
   return new Response(null, { status, headers: { 'cache-control': 'no-store', ...headers } })

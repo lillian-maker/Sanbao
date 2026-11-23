@@ -20844,6 +20844,13 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0535",
+      "title": "ADR-0535 · 修复 dsh-app 自定义 scheme 拒绝 /.sage/* 查询串导致的全量 404",
+      "status": "accepted（2026-11-23，Wave M5 PM14 实测发现并修复）",
+      "date": "2026-11-23",
+      "decisions": []
     }
   ]
 }

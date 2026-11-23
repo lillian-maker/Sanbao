@@ -11,7 +11,7 @@
       "status": "partial",
       "symbol": "verifySageServiceCaller",
       "checks": [
-        "exact-sage-app-url",
+        "sage-service-url",
         "origin-if-present",
         "frame-not-contaminated"
       ],

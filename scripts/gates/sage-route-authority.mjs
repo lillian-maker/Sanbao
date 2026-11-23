@@ -338,7 +338,7 @@ const AUTH_LIFECYCLE_PATHS = new Set([
 const MIXED_POLICY = new Map([])
 
 const CB1_CHECKS = Object.freeze([
-  'exact-sage-app-url',
+  'sage-service-url',
   'origin-if-present',
   'frame-not-contaminated',
 ])
@@ -3756,7 +3756,7 @@ export function checkSageRouteAuthority(input) {
   }
 
   const bindingSourceMatches = input.callerBindingText.includes('export function verifySageServiceCaller')
-    && input.callerBindingText.includes('if (!isExactSageAppUrl(url)) return null')
+    && input.callerBindingText.includes('if (!isSageServiceUrl(url)) return null')
     && input.callerBindingText.includes("const origin = request.headers.get('origin')")
     && input.callerBindingText.includes('if (origin !== null && origin !== SAGE_APP_ORIGIN) return null')
     && input.callerBindingText.includes('if (framePolicy.snapshot().contaminated) return null')

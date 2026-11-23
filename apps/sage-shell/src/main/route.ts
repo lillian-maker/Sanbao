@@ -1,6 +1,7 @@
 /** Hostname routing for the shell-owned custom scheme. */
 
 import { isExactSageAppUrl } from '../product/contracts.js'
+import { isSageServiceUrl } from '../appservice/route-skeleton.js'
 
 /** Where one `dsh-app://` request goes. */
 export type SchemeRoute = { readonly target: 'app' } | { readonly target: 'reject' }
@@ -11,5 +12,5 @@ export type SchemeRoute = { readonly target: 'app' } | { readonly target: 'rejec
  * @returns `app` for the harness UI hostname, `reject` for everything else.
  */
 export function routeSchemeRequest(url: URL): SchemeRoute {
-  return isExactSageAppUrl(url) ? { target: 'app' } : { target: 'reject' }
+  return isExactSageAppUrl(url) || isSageServiceUrl(url) ? { target: 'app' } : { target: 'reject' }
 }

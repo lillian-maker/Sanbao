@@ -615,6 +615,7 @@
 | ADR-0532 | Wave M2（`PM04`–`PM06`）：`safe-fetch.ts` 与 `market-sources-store.ts` 落地 SSRF 防护与插件 4 源/技能 3 源持久层（D1）；`catalog-service.ts` 标准化多源目录、丢弃远端命令并拦截 6 项主权黑名单与扫描已装插件技能（D2）；`install-preview-service.ts` 实查 npm `latest` + `dsh.bundle.patch` 并铸造一次性防重放 `previewId`（D3）。 | accepted（2026-11-23） | [Note](../notes/implemented/architecture/2026-11-23-wave-m2-market-engine-and-preview.md) |
 | ADR-0533 | Wave M3（`PM07`–`PM09`）：零新增路由复用 `/.sage/extensions/catalog?v=2` 与 `/.sage/extensions/install` 封闭 `action` 接入多源与两阶段预检确认（D1）；`unified-market-board.tsx` 交付插件与技能同构四视图市场（D2）；确认安装即时联动刷新「扩展 › 插件」（D3）。 | accepted（2026-11-23） | [Note](../notes/implemented/architecture/2026-11-23-wave-m3-unified-market-ui-and-sync.md) |
 | ADR-0534 | Wave M4（`PM10`–`PM12`）：`packaged-plugin-generation.ts` 以 APFS `cp -cR` 克隆 ACTIVE 世代、应用精确依赖集后复跑 seal 管线并原子切换（D1）；`action` 联合新增 `toggle/check-update/update/uninstall` 走同一 admitted write kernel、91 路由不变（D2）；`plugin-install.log` 有界诊断与单一 Owner 互斥回归（D3/D4）。 | accepted（2026-11-23） | [Note](../notes/implemented/architecture/2026-11-23-wave-m4-packaged-plugin-lifecycle.md) |
+| ADR-0535 | 修复 `dsh-app` scheme 拒绝 `/.sage/*` 查询串的全量 404：`isSageServiceUrl` 放行服务路由 query、文档面 `isExactSageAppUrl` 不变（D1/D2）；PM14 实测根因，catalog v1/v2 自 ADR-0477 起在真实产品中首次可用。 | accepted（2026-11-23） | [Note](../notes/implemented/architecture/2026-11-23-scheme-service-query-routing.md) |
 - 日期：YYYY-MM-DD
 - 决策者：<人/角色>
 - 决策记录：[Note](../notes/{lifecycle}/{class}/YYYY-MM-DD-topic.md)

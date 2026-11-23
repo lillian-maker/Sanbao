@@ -12,6 +12,11 @@ function req(url: URL, origin?: string): Request {
 describe('verifySageServiceCaller', () => {
   it('非精确 sage URL → null', () => {
     expect(verifySageServiceCaller(new URL('dsh-app://evil/.sage/state'), req(good), clean)).toBeNull()
+    expect(verifySageServiceCaller(new URL('dsh-app://app/.sage/state#frag'), req(good), clean)).toBeNull()
+  })
+  it('/.sage/* 路由语法 query 不使 caller binding 失效（PM14 实测 404 根因）', () => {
+    const queried = new URL('dsh-app://app/.sage/extensions/catalog?v=2&mode=sources')
+    expect(verifySageServiceCaller(queried, req(queried), clean)?.correlation).toEqual(expect.any(String))
   })
   it('origin 不符 → null；缺省或相符 → non-null', () => {
     expect(verifySageServiceCaller(good, req(good, 'dsh-app://evil'), clean)).toBeNull()

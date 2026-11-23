@@ -171,6 +171,7 @@ Wave M5: PM13 (Tier 1 E3/E4 实测) ─> PM14 (真窗 CDP 走查) ─> PM15 (DMG
 ### `PM13` · `0.2.2-rc.5` 上 Tier 1 候选插件 E3/E4 隔离实测与注册表刷新
 - **目标**：在隔离数据根上对 `@nexscope/dsh-nexscope`、`@wxg-prc-cpg/browser-skill-dsh-plugin`、`dsh-web-search-pro` 执行真实 E3（安装 → 启动 → `listPlugins` 观测 `fiberPhase: active` → 工具可见 → 卸载无残留），更新 `scripts/plugin-market/plugin-market-registry.json` 并重生成 `plugin-market-registry.generated.ts`。
 - **验收判据**：通过 E3 的插件在注册表中标注 `trust: 'verified'` 与实测证据日期；未通过者如实保留 `unknown` 或 `incompatible`，不靠猜测升级。
+- **实测结果（2026-11-23，已完成）**：`nexscope`（`@nexscope/dsh-nexscope`，peer `>=0.2.0-rc.2 <0.3.0`，`status: ok`，E3 观测 `fiberPhase:active` + 8 个 `nexscope_*` 工具）、`browser-skill`（`@wxg-prc-cpg/browser-skill-dsh-plugin`，`status: ok`，激活成功、`bsk_*` 工具经 BrowserSkill 技能调用后装载）、`dsh-web-search-pro`（无 `engines.dsh` 声明，`status: unknown` + `trust: unverified`，安装前必须 `pluginManager.inspect`）均已按实测写回 `plugin-market-registry.json` 并重生成 `plugin-market-registry.generated.ts`；三者卸载后台账/补丁行/活动依赖/`node_modules` 零残留。
 
 ### `PM14` · Electron 真实窗口 CDP 全态视觉走查
 - **目标**：在真实 Electron 窗口（`1280×840` + `1024×768` + `800×640` 断点）走查并截图：
@@ -178,6 +179,7 @@ Wave M5: PM13 (Tier 1 E3/E4 实测) ─> PM14 (真窗 CDP 走查) ─> PM15 (DMG
   2. `扩展 › 市场 › 插件`（发现 / 可安装 / 已安装 / 来源四视图 + 确认弹窗）；
   3. `扩展 › 市场 › 技能`（精选 + 插件贡献技能 + 安装回写 `扩展 › 技能`）；
   4. `consoleErrors = []`、`pageErrors = []`、`overflow = false`。
+- **实测结果（2026-11-23，已完成）**：r5 轮 `tmp/pm14-visual-r5/` 三视口 21 状态全绿（overflow=false、consoleErrors=0、pageErrors=0、21 张截图）。过程中实测揪出并修复两个真实缺陷：① `dsh-app` scheme 门拒绝 `/.sage/*` 查询串导致 catalog v1/v2 全量 404（自 ADR-0477 起的潜伏缺陷，已修，见 [ADR-0535](../adr/ADR-0535.md)）；② 探针 `waitFor` 顶层 `return` 语法错误造成假超时（探针侧已修）。
 
 ### `PM15` · 打包态装插件→重启激活→卸载全链终验与治理留痕
 - **目标**：重打 `Sage-0.1.17-internal-arm64.dmg`（或 `0.1.16` 增量版），跑通 `accept-dmg.mjs` 默认 `90s` 验收，并在隔离根实测「打包版市场安装插件 → 扩展 › 插件显示待重启 → 重启后转为运行中 → 停用/卸载回滚」全闭环；补写正式 ADR、`docs/adr/decisions.json`、`docs/plans/agent-modules.json` 并同步飞书台账。
