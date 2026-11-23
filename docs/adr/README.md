@@ -610,6 +610,7 @@
 | ADR-0527 | `0.2.2-rc.5` 原生多平台载荷精确投影与纯 `arm64` 打包验真：在 `installed-profile-normalization.ts` 单一真源新增 `dsh-experimental-cua-macos@0.2.2-rc.5` 与 `libreoffice-kit@0.2.3` 异架构裁剪（D1）；重封纯 `arm64` 兼容矩阵使开发与打包模板同源配对并跑通 `Sage.app` 装配与签名计划（D2）；回写二期规格与 26 张执行票据至 `stable`（D3）。 | accepted（2026-11-22） | [Note](../notes/implemented/packaging/2026-11-22-wave7-0-2-2-packaging-and-visual-acceptance.md) |
 | ADR-0528 | 方案 2 运行时深度接线：独立只读 stdio MCP 服务 `commerce-mcp-server.ts` 暴露四项跨境确定性算子并经本地补丁受控挂载（D1）；默认停服的随机端口一次性 OTP 手机审批 HTTP 桥 `mobile-approval-bridge.ts`（D2）；右栏按需挂载的协议/SSRF 受控沙盒伴随浏览器与 `<untrusted_reference>` 摘录围栏（D3）。 | accepted（2026-11-22） | [Note](../notes/implemented/architecture/2026-11-22-phase2-commerce-mcp-mobile-bridge-companion-browser.md) |
 | ADR-0529 | 方案 A 收口：打包图 `RUNTIME_ASSETS` 收录 `lib/main/commerce-mcp-server.js` 并实证落包（D1）；手机审批桥通过 `bindMobileApprovalPorts` 接通主进程真实 `approvals.read/answer` 并在 `before-quit` 停服（D2）；新增 `docs/eval/tasks.harness-v2.json` 覆盖 Wave 2–7 四项在环红线并验证 `Pass^2 = 100%`（D3）。 | accepted（2026-11-22） | [Note](../notes/implemented/architecture/2026-11-22-phase2-closing-runtime-packaging-eval.md) |
+| ADR-0530 | 打包版首次启动内置模板 APFS 写时复制提速：在 `bundled-profile.ts` 抽出 `copyProfileTreeForStage`，macOS 优先 `/bin/cp -cR`（`clonefile` 写时复制且原样保留符号链接）（D1）；已存在目录拒绝覆盖、跨卷失败清理并回退 `fs/promises.cp`，完整保留既有清单与 attestation 验签（D2）。 | accepted（2026-11-23） | [Note](../notes/implemented/architecture/2026-11-23-bundled-profile-apfs-cow-staging.md) |
 - 日期：YYYY-MM-DD
 - 决策者：<人/角色>
 - 决策记录：[Note](../notes/{lifecycle}/{class}/YYYY-MM-DD-topic.md)

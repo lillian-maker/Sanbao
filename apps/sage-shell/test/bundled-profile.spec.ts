@@ -1,11 +1,12 @@
 import { createHash } from 'node:crypto'
-import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, readdirSync, readlinkSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   BUNDLED_PROFILE_TEMPLATE_MANIFEST,
   BUNDLED_PROFILE_TEMPLATE_PROFILE_DIR,
   assertBundledProfileAdmissibleSync,
+  copyProfileTreeForStage,
   installBundledProfileTemplate,
 } from '../src/profile/bundled-profile.js'
 import { ensureSageDirectoriesSync, generationProfileDir, readActiveProfile } from '../src/profile/paths.js'
@@ -194,4 +195,18 @@ describe('installBundledProfileTemplate', () => {
     }
     expect(written).toBeGreaterThan(0)
   }, 30_000)
+
+  it('ADR-0530: copyProfileTreeForStage preserves relative symlinks verbatim and refuses existing destination', async () => {
+    const paths = testPaths('cow-stage')
+    const src = join(paths.root, 'src-profile')
+    const dst = join(paths.root, 'dst-profile')
+    mkdirSync(join(src, 'sub'), { recursive: true })
+    writeFileSync(join(src, 'sub', 'file.txt'), 'ok\n')
+    symlinkSync('sub/file.txt', join(src, 'rel-link'))
+
+    await copyProfileTreeForStage(src, dst)
+    expect(readFileSync(join(dst, 'sub', 'file.txt'), 'utf8')).toBe('ok\n')
+    expect(readlinkSync(join(dst, 'rel-link'))).toBe('sub/file.txt')
+    await expect(copyProfileTreeForStage(src, dst)).rejects.toThrow(/refusing to overwrite existing staging generation/u)
+  })
 })

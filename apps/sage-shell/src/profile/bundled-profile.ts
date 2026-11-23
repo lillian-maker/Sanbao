@@ -1,9 +1,11 @@
 /** Installs the signed, build-time materialized profile on a packaged first run. */
 
+import { execFile } from 'node:child_process'
 import { createHash, randomUUID } from 'node:crypto'
 import { existsSync, readdirSync } from 'node:fs'
 import { cp, lstat, mkdir, open, readFile, rename, rm } from 'node:fs/promises'
 import { isAbsolute, join, relative, sep } from 'node:path'
+import { promisify } from 'node:util'
 import { writeActivePointer } from './materialize.js'
 import {
   ensureSageDirectories,
@@ -260,6 +262,28 @@ export async function installBundledProfileTemplate(input: {
   }
 }
 
+const execFileAsync = promisify(execFile)
+
+/**
+ * ADR-0530: On macOS APFS, `cp -cR` uses copy-on-write `clonefile(2)` while keeping symlinks
+ * verbatim, cutting 0.2.2-rc.5 (~969 MB / 43,526 files) first-launch staging from ~95s to ~2s.
+ * Cross-volume or non-APFS destinations clean any partial tree and fall back to `fs/promises.cp`.
+ */
+export async function copyProfileTreeForStage(source: string, stage: string): Promise<void> {
+  if (existsSync(stage)) {
+    throw new Error(`sage shell: refusing to overwrite existing staging generation: ${stage}`)
+  }
+  if (process.platform === 'darwin') {
+    try {
+      await execFileAsync('/bin/cp', ['-cR', source, stage])
+      return
+    } catch {
+      await rm(stage, { recursive: true, force: true }).catch(() => undefined)
+    }
+  }
+  await cp(source, stage, { recursive: true, errorOnExist: true, verbatimSymlinks: true })
+}
+
 /** Stage one template generation, verify it with the real activation validators, and return the
  *  activation instant. Shared by the fresh install and the upgrade swap (ADR-0332). */
 async function stageTemplateGeneration(
@@ -271,7 +295,7 @@ async function stageTemplateGeneration(
 ): Promise<string> {
   const source = join(input.templateRoot, BUNDLED_PROFILE_TEMPLATE_PROFILE_DIR)
   await mkdir(transaction, { recursive: false, mode: 0o700 })
-  await cp(source, stage, { recursive: true, errorOnExist: true, verbatimSymlinks: true })
+  await copyProfileTreeForStage(source, stage)
   const profileManifest = await readFile(join(stage, 'profile-manifest.json'))
   if (sha256(profileManifest) !== manifest.profileManifestSha256) {
     throw new Error('sage shell: bundled profile receipt does not match its signed template manifest')

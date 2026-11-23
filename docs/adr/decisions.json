@@ -20693,6 +20693,29 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0530",
+      "title": "ADR-0530 · 打包版首次启动内置模板 APFS 写时复制（`cp -cR`）提速",
+      "status": "accepted（2026-11-23，DMG-06 实测捕获 95s 拷贝超时后实施根治）",
+      "date": "2026-11-23",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "bundled-profile.ts 在 macOS 上优先通过 /bin/cp -cR 执行 APFS 写时复制暂存内置模板，将 0.2.2-rc.5 首启拷贝从约 95 秒降至数秒级。",
+          "constraints": [
+            "必须使用 -R 原样保留符号链接而不解引用",
+            "拷贝前若目标已存在必须直接拒绝"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "跨卷或非 APFS 导致 /bin/cp -cR 失败时清理半成品并回退 fs/promises.cp，且不绕过任何既有清单与 attestation 验签步骤。",
+          "constraints": [
+            "回退后必须继续执行 profileManifestSha256 与 verifyRuntimeArtifactAttestation"
+          ]
+        }
+      ]
     }
   ]
 }
