@@ -58,7 +58,7 @@
       "category": "数据分析",
       "peerRange": ">=0.2.0-rc.2 <0.3.0",
       "peerOk": "ok",
-      "peerNote": "已解析 manifest engines.dsh >=0.2.0-rc.2 <0.3.0，dshPeerOk 判 ok；但 0.2.2-rc.5 隔离根实测（2026-11-23）安装失败：peerDependencies 要求 @deepseek-ai/cordis ~4.0.5，Sage 出货 cordis@4.1.0，pnpm ERR_PNPM_PEER_DEP_ISSUES 拒绝解析；上游发布兼容版前保持未验证",
+      "peerNote": "已解析 manifest engines.dsh >=0.2.0-rc.2 <0.3.0，dshPeerOk 判 ok；但 0.2.2-rc.5 隔离根实测（2026-11-23）安装失败：peerDependencies 要求 cordis ~4.0.5（@deepseek-ai scope），Sage 出货 cordis@4.1.0，pnpm ERR_PNPM_PEER_DEP_ISSUES 拒绝解析；上游发布兼容版前保持未验证",
       "credentials": [
         "Nexscope 付费账号 OAuth 登录（nexscope_sign_in 交互授权，非静态 key）"
       ],
@@ -136,7 +136,7 @@
       "category": "数据分析",
       "peerRange": ">=0.2.0-rc.2 <0.2.1-0 || >=0.2.1-rc.2 <0.2.2-0 || >=0.2.2-rc.1 <0.2.3-0",
       "peerOk": "ok",
-      "peerNote": "npm 0.2.4 活跃；无 engines.dsh，已解析 peerDependencies 全部 dsh-* peer 同取 >=0.2.0-rc.2 <0.2.1-0 || >=0.2.1-rc.2 <0.2.2-0 || >=0.2.2-rc.1 <0.2.3-0（含 0.2.2-rc.5）；隔离根实测安装激活、inventory active、卸载零残留；可选 ctx.get('browser') 注入，缺 @anweat/dsh-browser 时非浏览器后端仍可用",
+      "peerNote": "npm 0.2.4 活跃；无 engines.dsh，已解析 peerDependencies 全部 dsh-* peer 同取 >=0.2.0-rc.2 <0.2.1-0 || >=0.2.1-rc.2 <0.2.2-0 || >=0.2.2-rc.1 <0.2.3-0（含 0.2.2-rc.5）；隔离根实测安装激活、inventory active、卸载零残留；可选 browser 服务注入，缺 @anweat/dsh-browser 时非浏览器后端仍可用",
       "credentials": [
         "按启用的搜索引擎后端准备 API key"
       ],

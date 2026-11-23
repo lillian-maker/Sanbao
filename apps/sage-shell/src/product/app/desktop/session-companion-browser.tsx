@@ -11,23 +11,6 @@
  */
 import { useState, type ReactNode } from 'react'
 
-export const COMPANION_BROWSER_STORAGE_KEY = 'sage.companion-browser-enabled.v1'
-
-export function readCompanionBrowserEnabled(): boolean {
-  try {
-    return globalThis.localStorage?.getItem(COMPANION_BROWSER_STORAGE_KEY) === '1'
-  } catch {
-    return false
-  }
-}
-
-export function writeCompanionBrowserEnabled(enabled: boolean): void {
-  try {
-    if (enabled) globalThis.localStorage?.setItem(COMPANION_BROWSER_STORAGE_KEY, '1')
-    else globalThis.localStorage?.removeItem(COMPANION_BROWSER_STORAGE_KEY)
-  } catch { /* ignore */ }
-}
-
 export type CompanionUrlVerdict =
   | { readonly ok: true; readonly normalizedUrl: string }
   | { readonly ok: false; readonly reason: string }

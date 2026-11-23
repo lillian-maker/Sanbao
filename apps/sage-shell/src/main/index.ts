@@ -1,4 +1,5 @@
 import { createKnowledgeAndCollaborationWiring } from './main-collaboration-knowledge-wiring.js'
+import { readRuntimeCapabilities } from './runtime-capabilities-store.js'
 import { createSessionSatellitesWiring } from './main-session-satellites.js'
 /** Sage Electron shell: custom protocol, one window, host child lifecycle. */
 
@@ -1389,6 +1390,20 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
               ? { state: 'read', itemCount: memory.items.length, autoMemory: memory.settings.autoMemory }
               : { state: 'unavailable' },
           })
+        },
+        runtimeCapabilities: () => {
+          const caps = readRuntimeCapabilities(paths.root)
+          return {
+            state: 'read' as const,
+            sandboxMode: caps.sandboxMode,
+            agentTeamEnabled: caps.agentTeamEnabled,
+            worktreeIsolationEnabled: caps.worktreeIsolationEnabled,
+            sessionSearchEnabled: caps.sessionSearchEnabled,
+            commerceOperatorsMcpEnabled: caps.commerceOperatorsMcpEnabled,
+            companionBrowserEnabled: caps.companionBrowserEnabled,
+            pairingCode: caps.mobilePairing.pairingCode,
+            pairingExpiresAt: caps.mobilePairing.expiresAt,
+          }
         },
         ...preferenceWiring,
         ...playbookWiring,

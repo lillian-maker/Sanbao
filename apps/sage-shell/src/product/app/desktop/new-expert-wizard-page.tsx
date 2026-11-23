@@ -1,8 +1,6 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { EXPERT_REGISTRY } from '../../expert-registry.generated.js'
 import { FormField } from './form-field.js'
-
-const WIZARD_DRAFT_STORAGE_KEY = 'sage.new-expert-draft.v1'
 
 export function generateExpertDraftFromSentence(prompt: string): Partial<Draft> {
   const clean = prompt.trim()
@@ -184,28 +182,13 @@ export function NewExpertWizardPage({ onBack, onCreated }: {
   readonly onCreated?: (expertId: string) => void
 }): ReactNode {
   const [index, setIndex] = useState(0)
-  const [draft, setDraft] = useState<Draft>(() => {
-    try {
-      const raw = globalThis.localStorage?.getItem(WIZARD_DRAFT_STORAGE_KEY)
-      if (raw !== null && raw !== undefined) {
-        const parsed = JSON.parse(raw) as Partial<Draft>
-        if (parsed && typeof parsed === 'object' && typeof parsed.name === 'string') {
-          return { ...EMPTY_DRAFT, ...parsed }
-        }
-      }
-    } catch { /* ignore */ }
-    return EMPTY_DRAFT
-  })
+  const [draft, setDraft] = useState<Draft>(EMPTY_DRAFT)
   const [submitting, setSubmitting] = useState(false)
   const [createdId, setCreatedId] = useState<string | null>(null)
   const [submitError, setSubmitError] = useState<string | null>(null)
   const step = STEPS[index] ?? STEPS[0]!
   const last = index === STEPS.length - 1
   const patch = (next: Partial<Draft>) => setDraft(current => ({ ...current, ...next }))
-  useEffect(() => {
-    if (createdId !== null) return
-    try { globalThis.localStorage?.setItem(WIZARD_DRAFT_STORAGE_KEY, JSON.stringify(draft)) } catch { /* ignore */ }
-  }, [draft, createdId])
 
   const submit = async () => {
     if (submitting || createdId !== null) return
@@ -228,7 +211,6 @@ export function NewExpertWizardPage({ onBack, onCreated }: {
       })
       const body = await response.json() as { state?: string, id?: string, code?: string, message?: string }
       if (body.state === 'saved' && typeof body.id === 'string') {
-        try { globalThis.localStorage?.removeItem(WIZARD_DRAFT_STORAGE_KEY) } catch { /* ignore */ }
         setCreatedId(body.id)
         onCreated?.(body.id)
       } else {

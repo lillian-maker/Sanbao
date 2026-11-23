@@ -59,6 +59,9 @@ export type DesktopRead =
       readonly domain?: DesktopDomain
       /** T4: the Host schedule catalog (dsh-schedule); `unavailable` names the missing mount. */
       readonly scheduleCatalog?: DesktopScheduleCatalog
+      /** B03 (ADR-0526): sandbox mode, native toggles and the live pairing code — the read
+       *  half of `runtime-capabilities-update`; absent means the composition did not wire it. */
+      readonly runtimeCapabilities?: DesktopRuntimeCapabilities
       /** ADR-0441 / B6: the saved Playbooks. */
       readonly playbooks?: DesktopPlaybooks
       readonly playbookRuns?: readonly DesktopPlaybookRun[]
@@ -118,6 +121,22 @@ export type DesktopSessionPlanMode =
 
 /** ADR-0312: one settings leaf as the desktop renders it — title + honest state + where the fact
  *  comes from. No write entry exists (the machine offers none). */
+/** B03 (ADR-0526): the runtime-capabilities slot as the renderer consumes it — `read` carries
+ *  the device facts, `unavailable` names the missing composition. */
+export type DesktopRuntimeCapabilities =
+  | {
+      readonly state: 'read'
+      readonly sandboxMode: 'workspace-write' | 'read-only'
+      readonly agentTeamEnabled: boolean
+      readonly worktreeIsolationEnabled: boolean
+      readonly sessionSearchEnabled: boolean
+      readonly commerceOperatorsMcpEnabled: boolean
+      readonly companionBrowserEnabled: boolean
+      readonly pairingCode: string | null
+      readonly pairingExpiresAt: string | null
+    }
+  | { readonly state: 'unavailable' }
+
 export interface DesktopSettingsLeaf {
   readonly leafId: string
   readonly title: string
@@ -616,6 +635,28 @@ function parseSessionPlanMode(value: unknown): DesktopSessionPlanMode | null {
   return { state: 'read', reason: null, active: value.active, pending: value.pending }
 }
 
+function parseRuntimeCapabilities(value: unknown): DesktopRuntimeCapabilities | null {
+  if (!isRecord(value)) return null
+  if (value.state === 'unavailable') return { state: 'unavailable' }
+  if (value.state !== 'read') return null
+  const bool = (key: string): boolean | null => typeof value[key] === 'boolean' ? value[key] as boolean : null
+  const sandboxMode = value.sandboxMode === 'workspace-write' || value.sandboxMode === 'read-only' ? value.sandboxMode : null
+  const agentTeamEnabled = bool('agentTeamEnabled')
+  const worktreeIsolationEnabled = bool('worktreeIsolationEnabled')
+  const sessionSearchEnabled = bool('sessionSearchEnabled')
+  const commerceOperatorsMcpEnabled = bool('commerceOperatorsMcpEnabled')
+  const companionBrowserEnabled = bool('companionBrowserEnabled')
+  const pairingCode = value.pairingCode === null || typeof value.pairingCode === 'string' ? value.pairingCode : undefined
+  const pairingExpiresAt = value.pairingExpiresAt === null || typeof value.pairingExpiresAt === 'string' ? value.pairingExpiresAt : undefined
+  if (sandboxMode === null || agentTeamEnabled === null || worktreeIsolationEnabled === null
+    || sessionSearchEnabled === null || commerceOperatorsMcpEnabled === null || companionBrowserEnabled === null
+    || pairingCode === undefined || pairingExpiresAt === undefined) return null
+  return {
+    state: 'read', sandboxMode, agentTeamEnabled, worktreeIsolationEnabled, sessionSearchEnabled,
+    commerceOperatorsMcpEnabled, companionBrowserEnabled, pairingCode, pairingExpiresAt,
+  }
+}
+
 export function classifyDesktopState(input: unknown): DesktopRead {
   if (!isRecord(input)) return { kind: 'unavailable' }
   if (typeof input.code === 'string' && READ_DENIALS.has(input.code)
@@ -656,6 +697,7 @@ export function classifyDesktopState(input: unknown): DesktopRead {
   const inputSelections = parseInputSelections(input.inputSelections)
   const sessionPlanMode = parseSessionPlanMode(input.sessionPlanMode)
   const attachments = parseDesktopAttachmentStatus(input.attachments)
+  const runtimeCapabilities = parseRuntimeCapabilities(input.runtimeCapabilities)
   const readout = isRecord(input.readout) ? input.readout : null
   const readoutKnowledge = parseReadoutKnowledge(readout === null ? null : readout.knowledge)
   const readoutCollaboration = parseReadoutCollaboration(readout === null ? null : readout.collaboration)
@@ -697,6 +739,7 @@ export function classifyDesktopState(input: unknown): DesktopRead {
     ...(inputSelections === null ? {} : { inputSelections }),
     ...(sessionPlanMode === null ? {} : { sessionPlanMode }),
     ...(attachments === null ? {} : { attachments }),
+    ...(runtimeCapabilities === null ? {} : { runtimeCapabilities }),
   }
 }
 

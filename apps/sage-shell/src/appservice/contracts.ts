@@ -3606,6 +3606,23 @@ export interface SessionCompactionView {
   readonly error: string | null
 }
 
+/** B03 read half: the device runtime-capabilities view riding the state poll. The write stays
+ *  on `/.sage/knowledge/bases` (`runtime-capabilities-update`); this slot is the only renderer
+ *  read of the `$SAGE_ROOT/preferences/runtime-capabilities.json` facts. */
+export type RuntimeCapabilitiesStatus =
+  | {
+      readonly state: 'read'
+      readonly sandboxMode: 'workspace-write' | 'read-only'
+      readonly agentTeamEnabled: boolean
+      readonly worktreeIsolationEnabled: boolean
+      readonly sessionSearchEnabled: boolean
+      readonly commerceOperatorsMcpEnabled: boolean
+      readonly companionBrowserEnabled: boolean
+      readonly pairingCode: string | null
+      readonly pairingExpiresAt: string | null
+    }
+  | { readonly state: 'unavailable'; readonly code: 'runtime-capabilities-unavailable' }
+
 export interface SageServiceState {
   readonly service: ServiceStatus
   /** Explicit selection state. Reading this field never activates or replaces a context. */
@@ -3639,6 +3656,9 @@ export interface SageServiceState {
   readonly preferences: PreferencesStatus
   /** Ticket 046: the eleven read-only leaf settings pages. */
   readonly settingsLeaves: readonly SettingsLeaf[]
+  /** B03 (ADR-0526): sandbox mode, native-capability toggles and the live pairing code —
+   *  the read half of `runtime-capabilities-update`. */
+  readonly runtimeCapabilities: RuntimeCapabilitiesStatus
   /** Ticket 014: this run's attachment items (candidates and records); content-addressed refs only. */
   readonly attachments: AttachmentStatus
   /** Ticket 015: artifact cards from observed file changes + the one side-preview state. */

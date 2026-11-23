@@ -70,6 +70,9 @@ export interface DesktopSettingsViewProps {
    *  absent keeps the observed default landing pane (外观与显示). */
   readonly initialPane?: SettingsPane
   readonly diagnostics?: DesktopReadoutDiagnostics
+  /** B03 (ADR-0526): the state-poll runtime-capabilities slot; the 安全 pane seeds its
+   *  toggles from it instead of any renderer-local store. Absent keeps display defaults. */
+  readonly runtimeCapabilities?: import('./client.js').DesktopRuntimeCapabilities
 }
 
 const FIELD_LABELS: Readonly<Record<DevicePreferenceKey, string>> = {
@@ -299,12 +302,13 @@ export {
  *  label and description verbatim; a row with no wired control answers the honest 未接线 state.
  *  ADR-0474 removed the 常规 toggles, so no row in this pane exposes a switch anymore; the only
  *  surviving action is the 扩展管理 → 前往扩展页 cross-page jump. */
-function ObservedGroupsPane({ heading, note, groups, settings, onNavigatePage }: {
+function ObservedGroupsPane({ heading, note, groups, settings, onNavigatePage, runtimeCapabilities }: {
   readonly heading: string
   readonly note: string
   readonly groups: readonly SettingsObservedGroup[]
   readonly settings?: SettingsController
   readonly onNavigatePage?: (page: '扩展' | '工作区') => void
+  readonly runtimeCapabilities?: import('./client.js').DesktopRuntimeCapabilities
 }): ReactNode {
   const [readKind, setReadKind] = useState<'pending' | 'read' | 'unavailable'>(settings === undefined ? 'unavailable' : 'pending')
   useEffect(() => {
@@ -353,7 +357,7 @@ function ObservedGroupsPane({ heading, note, groups, settings, onNavigatePage }:
         })}
       </ul>
     </section>)}
-    {heading === '安全' ? <SettingsSandboxCompanionsSection /> : null}
+    {heading === '安全' ? <SettingsSandboxCompanionsSection {...(runtimeCapabilities?.state === 'read' ? { initialState: runtimeCapabilities } : {})} /> : null}
   </section>
 }
 
@@ -470,7 +474,7 @@ const NAV_GROUPS: readonly SettingsNavGroup[] = ['个人', '集成', '编码', '
 /** R17-A (wave 1, QDR.P06): the settings surface — the observed navigation (返回应用 / 搜索设置 /
  *  the grouped entries) over the reproduced pages. The default pane stays 外观与显示 so every
  *  existing appearance acceptance (walkthrough / DMG-06 / specs) keeps its landing state. */
-export function DesktopSettingsView({ controller, credential, modelRoutes, routeMetrics, routing, toolsCatalog, leaves, account, settings, onBack, onNavigatePage, initialPane, diagnostics }: DesktopSettingsViewProps): ReactNode {
+export function DesktopSettingsView({ controller, credential, modelRoutes, routeMetrics, routing, toolsCatalog, leaves, account, settings, onBack, onNavigatePage, initialPane, diagnostics, runtimeCapabilities }: DesktopSettingsViewProps): ReactNode {
   const [pane, setPane] = useState<SettingsPane>('appearance')
   const [enterpriseOpen, setEnterpriseOpen] = useState(false)
   // Deep-link: a caller (ModelSelector → 前往模型设置) may name the opening pane; ordinary
@@ -559,6 +563,7 @@ export function DesktopSettingsView({ controller, credential, modelRoutes, route
                             ? <ObservedGroupsPane heading={extraPage.title} groups={extraPage.groups}
                               {...(settings === undefined ? {} : { settings })}
                               {...(onNavigatePage === undefined ? {} : { onNavigatePage })}
+                              {...(runtimeCapabilities === undefined ? {} : { runtimeCapabilities })}
                               note={extraPage.note} />
                             : <section className="settings-pane" aria-label="未接通"><p>本页尚未接通。</p></section>}
     </div>

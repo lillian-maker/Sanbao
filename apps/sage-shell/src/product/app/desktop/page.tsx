@@ -548,6 +548,7 @@ export function DesktopPage({
               {...(session.messageEditableRefs === undefined ? {} : { messageEditableRefs: session.messageEditableRefs })}
               {...(session.sessionEdits === undefined ? {} : { sessionEdits: session.sessionEdits })}
               {...(session.messageFlags === undefined ? {} : { messageFlags: session.messageFlags })}
+              {...(state.kind === 'read' && state.runtimeCapabilities?.state === 'read' && state.runtimeCapabilities.companionBrowserEnabled ? { companionBrowserEnabled: true } : {})}
               onMessageFlagsChanged={() => refreshNow()}
               {...(session.replyError === undefined ? {} : { replyError: session.replyError })}
               {...(session.lastCommand === null ? {} : { lastCommand: session.lastCommand })}
@@ -762,6 +763,7 @@ export function DesktopPage({
                 ? <DesktopSettingsView controller={preferencesController} credential={credentialController} modelRoutes={modelRoutesController} settings={settingsController} routeMetrics={state.kind === 'read' ? state.modelConfig?.routeMetrics ?? null : null} {...(state.kind === 'read' && state.modelConfig?.routing !== undefined ? { routing: state.modelConfig.routing } : {})}
                   initialPane={settingsInitialPane}
                   {...(state.kind === 'read' && state.toolsCatalog !== undefined ? { toolsCatalog: state.toolsCatalog } : {})}
+                  {...(state.kind === 'read' && state.runtimeCapabilities !== undefined ? { runtimeCapabilities: state.runtimeCapabilities } : {})}
                   {...(state.kind === 'read' && state.readoutDiagnostics !== undefined ? { diagnostics: state.readoutDiagnostics } : {})}
                   onBack={() => navigate('新任务')}
                   onNavigatePage={(target) => navigate(target)}

@@ -20851,6 +20851,13 @@
       "status": "accepted（2026-11-23，Wave M5 PM14 实测发现并修复）",
       "date": "2026-11-23",
       "decisions": []
+    },
+    {
+      "id": "ADR-0536",
+      "title": "ADR-0536 · 运行时能力读路径收口与产品层 localStorage 清零",
+      "status": "accepted（2026-11-23，产品边界门禁清零）",
+      "date": "2026-11-23",
+      "decisions": []
     }
   ]
 }

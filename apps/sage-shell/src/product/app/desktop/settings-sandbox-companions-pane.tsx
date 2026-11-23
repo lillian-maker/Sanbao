@@ -10,7 +10,6 @@
 import { useState, type ReactNode } from 'react'
 import { createDesktopKnowledgeBase } from './client.js'
 import { explainRefusal } from './reason-copy.js'
-import { readCompanionBrowserEnabled, writeCompanionBrowserEnabled } from './session-companion-browser.js'
 
 export interface SandboxCapabilitiesViewState {
   readonly sandboxMode: 'workspace-write' | 'read-only'
@@ -52,7 +51,6 @@ export function SettingsSandboxCompanionsSection({
 }): ReactNode {
   const [state, setState] = useState<SandboxCapabilitiesViewState>(() => ({
     ...DEFAULT_VIEW,
-    companionBrowserEnabled: readCompanionBrowserEnabled(),
     ...initialState,
   }))
   const [busy, setBusy] = useState(false)
@@ -77,9 +75,6 @@ export function SettingsSandboxCompanionsSection({
       if (!outcome.ok) {
         setNote(explainRefusal('安全与基座策略更新未生效', outcome.code ?? 'knowledge-store-unavailable'))
         return
-      }
-      if (patch.companionBrowserEnabled !== undefined) {
-        writeCompanionBrowserEnabled(patch.companionBrowserEnabled)
       }
       setState((prev) => ({
         sandboxMode: patch.sandboxMode ?? prev.sandboxMode,

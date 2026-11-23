@@ -13,7 +13,7 @@ import { explainRefusal } from './reason-copy.js'
 import { ReviewReportsSection } from './review-reports-section.js'
 import { SessionHistoryBanner } from './session-history-banner.js'
 import { SessionParallelSubRunsCard } from './session-parallel-subruns.js'
-import { readCompanionBrowserEnabled, SessionCompanionBrowserPanel } from './session-companion-browser.js'
+import { SessionCompanionBrowserPanel } from './session-companion-browser.js'
 import { SessionStageRail } from './session-stage-rail.js'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 
@@ -110,6 +110,9 @@ export interface DesktopSessionViewProps {
   /** Figma 05/13 参与者 tab: real session participants from an authoritative projection —
    *  absent or empty means the tab does not render (never a fabricated roster). */
   readonly participants?: readonly { readonly id: string, readonly name: string, readonly role: string }[]
+  /** B03 (ADR-0526): the state-poll runtime-capabilities fact; absent/false keeps the
+   *  companion browser tab hidden (opt-in only, never a fabricated enable). */
+  readonly companionBrowserEnabled?: boolean
   readonly workspace?: { readonly title: string; readonly path: string }
   readonly onArtifactOpen?: (artifactId: string) => void | Promise<unknown>
   readonly onArtifactRetry?: () => void
@@ -224,7 +227,7 @@ function turnFailureSummary(error: { readonly code: string, readonly message: st
 
 export function DesktopSessionView({
   title, execution, lastTurnEnd, paused, streamBroken, messages, turns, messageEditableRefs, sessionEdits, messageFlags, onMessageFlagsChanged, replyError, lastCommand = null, streaming = null, streamingReasoning = [],
-  turnProcess, artifacts, acceptance, onAcceptanceChanged, attachments, participants, workspace, onArtifactOpen, onArtifactRetry, onArtifactClose, onArtifactFullscreen, onArtifactWindow,
+  turnProcess, artifacts, acceptance, onAcceptanceChanged, attachments, participants, companionBrowserEnabled, workspace, onArtifactOpen, onArtifactRetry, onArtifactClose, onArtifactFullscreen, onArtifactWindow,
   approvals = null, clarifications = null, modelQueue = null, pending = [], queue = { state: 'read', occurrences: [], reason: null },
   terminal = null, jobs = null, toolResults = null, sideChats = null, matterRef, sessionId = null, onSideChatChanged, reviews, onReviewsChanged,
   onApprovalAnswer, onApprovalWithdraw, onGrantRevoke, workspaceRoot, onClarificationAnswer, onPendingChange, onQueueChange, onVerifyQueue, onTerminalRead, onJobRead,
@@ -773,7 +776,7 @@ export function DesktopSessionView({
           materialsContent={<MaterialsSection {...(attachments === undefined ? {} : { attachments })} />}
           {...(attachments !== undefined && attachments.state === 'read' ? { materialsCount: attachments.items.length } : {})}
           {...(effectiveParticipants === undefined ? {} : { participants: effectiveParticipants })}
-          {...(readCompanionBrowserEnabled() ? { companionBrowser: <SessionCompanionBrowserPanel {...(onSuggest === undefined ? {} : { onInsertExcerpt: (txt) => onSuggest(txt, true) })} /> } : {})}
+          {...(companionBrowserEnabled === true ? { companionBrowser: <SessionCompanionBrowserPanel {...(onSuggest === undefined ? {} : { onInsertExcerpt: (txt) => onSuggest(txt, true) })} /> } : {})}
           {...(toolResults === null ? {} : { trajectory: <ProcessTrajectory toolResults={toolResults} {...(turnProcess === undefined ? {} : { turnProcess })} {...(onArtifactOpen === undefined ? {} : { onArtifactOpen })} {...(onOpenExternal === undefined ? {} : { onOpenExternal })} {...(onSuggest === undefined ? {} : { onSuggest })} /> })}
           threadSections={[
             ...(sideChats !== null ? [{ id: 'sidechats', label: `侧聊${sideChats.state === 'read' && sideChats.items.length > 0 ? ` ${String(sideChats.items.length)}` : ''}`, content: <SideChatsSection sideChats={sideChats} {...(matterRef === undefined ? {} : { matterRef })} {...(onSideChatChanged === undefined ? {} : { onChanged: onSideChatChanged })} /> }] : []),

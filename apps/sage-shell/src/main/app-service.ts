@@ -1385,6 +1385,7 @@ export function createSageAppServiceProviders(options: SageAppServiceOptions): S
     ...(options.sessionChannel === undefined ? {} : { sessionChannel: options.sessionChannel }),
     ...(options.sessionSend === undefined ? {} : { sessionSend: options.sessionSend }),
     ...(options.settingsLeaves === undefined ? {} : { settingsLeaves: options.settingsLeaves }),
+    ...(options.runtimeCapabilities === undefined ? {} : { runtimeCapabilities: options.runtimeCapabilities }),
     ...(options.preferences === undefined ? {} : { preferences: options.preferences }),
     ...(options.preferencesSave === undefined ? {} : { preferencesSave: options.preferencesSave }),
     ...(options.playbooks === undefined ? {} : { playbooks: options.playbooks }),
