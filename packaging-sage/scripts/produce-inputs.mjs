@@ -415,6 +415,9 @@ async function produce() {
       recursive: true,
       verbatimSymlinks: false,
     })
+    // pnpm-runtime is a product-owned payload path, so the development-artifact
+    // validator applies: the package README is documentation, not runtime input.
+    rmSync(join(appRuntime, 'pnpm-runtime', 'README.md'), { force: true })
 
     const dependencies = Object.fromEntries(graph.externalPackages.map(name => [name, installedVersion(shellRoot, name)]))
     const dependencyInstall = join(work, 'runtime-dependencies')
