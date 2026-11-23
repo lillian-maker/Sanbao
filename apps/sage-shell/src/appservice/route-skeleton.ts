@@ -17,7 +17,7 @@ import type {
   WorkspaceMutationRequest,
 } from './contracts.js'
 import { MAX_KNOWLEDGE_IMPORT_BYTES, MAX_KNOWLEDGE_IMPORT_CHARS, MAX_SKILL_INSTALL_FILES, MAX_SKILL_INSTALL_FILE_CHARS, MAX_SKILL_INSTALL_TOTAL_CHARS, REGRESSION_EVIDENCE_REF, SKILL_INSTALL_PATH, parseGeneralSettingsPatch, parseNotificationPatch, parseOnboardingPatch, parseShortcutSettingsPatch, parseUsageThresholdPatch } from './contracts.js'
-import type { BillingWriteRequest, DomainTicketWriteRequest, GraphEntityFactDraft, GraphWriteRequest, InboxChannelWriteRequest, InboxMessageWriteRequest, KnowledgeBaseCreateRequest, CollaborationWriteRequest, ExpertWriteRequest, MemoryWriteRequest, PluginInstallRouteRequest, ReviewWriteRequest, TeamWriteRequest, WorkspaceRuleWriteRequest } from './contracts.js'
+import type { BillingWriteRequest, DomainTicketWriteRequest, GraphEntityFactDraft, GraphWriteRequest, InboxChannelWriteRequest, InboxMessageWriteRequest, KnowledgeBaseCreateRequest, CollaborationWriteRequest, ExpertWriteRequest, MarketV2InstallActionRequest, MemoryWriteRequest, PluginInstallRouteRequest, ReviewWriteRequest, TeamWriteRequest, WorkspaceRuleWriteRequest } from './contracts.js'
 import { parseSageActionIntentV2 } from './command-contracts.js'
 import { isDeviceDraftId } from './draft-custody-admission.js'
 import type { SageActionIntentV2, SageDispatchIntent } from './command-contracts.js'
@@ -397,6 +397,26 @@ export async function handleSageServiceRequest(request: Request, deps: ServiceDe
     const query = (url.searchParams.get('q') ?? '').slice(0, 200)
     const parsedLimit = Number(url.searchParams.get('limit') ?? '')
     const limit = Number.isFinite(parsedLimit) && parsedLimit >= 1 ? Math.min(Math.floor(parsedLimit), 50) : 24
+    if (url.searchParams.get('v') === '2') {
+      const mode = url.searchParams.get('mode') === 'sources' ? 'sources' : 'page'
+      const kind = url.searchParams.get('kind') === 'skill' ? 'skill' : 'plugin'
+      const sourceId = (url.searchParams.get('sourceId') ?? '').trim().slice(0, 120)
+      const view = url.searchParams.get('view') === 'installable' ? 'installable' : 'discover'
+      const category = (url.searchParams.get('category') ?? '').trim().slice(0, 80)
+      const parsedOffset = Number(url.searchParams.get('offset') ?? '')
+      const offset = Number.isFinite(parsedOffset) && parsedOffset >= 0 ? Math.floor(parsedOffset) : 0
+      return deps.providers.extensionsCatalogRead({
+        query,
+        limit,
+        v: '2',
+        mode,
+        kind,
+        ...(sourceId === '' ? {} : { sourceId }),
+        view,
+        ...(category === '' ? {} : { category }),
+        offset,
+      })
+    }
     return deps.providers.extensionsCatalogRead({ query, limit })
   }
 
@@ -407,7 +427,7 @@ export async function handleSageServiceRequest(request: Request, deps: ServiceDe
     if (contentType !== 'application/json') return transportDenial(415)
     const body = await readActionBodyWithinLimit(request)
     if (body === undefined) return transportDenial(413)
-    const parsed = parsePluginInstallRequest(body)
+    const parsed = parseMarketV2InstallAction(body) ?? parsePluginInstallRequest(body)
     if (parsed === undefined) {
       return serviceJson({ code: 'invalid-plugin-install', stage: 'intent', retryable: false, correlation: deps.callerBinding.correlation }, 400)
     }
@@ -1744,6 +1764,52 @@ function parseKnowledgeWrite(body: string): KnowledgeBaseCreateRequest | undefin
  *  Timestamps are never accepted here: the store stamps them. `status` is refused on a create for
  *  `issue-move`/`project-move` because a status change must walk the transition graph as its own
  *  command, not ride a create. */
+/** Wave M3 (ADR-0533): strict parser for v2 market preview/confirm & multi-source mutations. */
+function parseMarketV2InstallAction(body: string): MarketV2InstallActionRequest | undefined {
+  let value: unknown
+  try { value = JSON.parse(body) } catch { return undefined }
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return undefined
+  const r = value as Record<string, unknown>
+  if (typeof r.action !== 'string') return undefined
+  const keys = Object.keys(r).sort().join(',')
+  const str = (v: unknown, max: number): string | undefined =>
+    typeof v === 'string' && v.trim() !== '' && v.trim().length <= max ? v.trim() : undefined
+  if (r.action === 'preview' && keys === 'action,itemId,sourceId') {
+    const sourceId = str(r.sourceId, 120); const itemId = str(r.itemId, 200)
+    return sourceId && itemId ? { action: 'preview', sourceId, itemId } : undefined
+  }
+  if (r.action === 'confirm' && keys === 'action,previewId') {
+    const previewId = str(r.previewId, 120)
+    return previewId ? { action: 'confirm', previewId } : undefined
+  }
+  if ((r.action === 'sources-select' || r.action === 'sources-remove') && keys === 'action,kind,sourceId') {
+    const sourceId = str(r.sourceId, 120)
+    return (r.kind === 'plugin' || r.kind === 'skill') && sourceId ? { action: r.action, kind: r.kind, sourceId } : undefined
+  }
+  if (r.action === 'sources-reorder' && keys === 'action,direction,kind,sourceId') {
+    const sourceId = str(r.sourceId, 120)
+    return (r.kind === 'plugin' || r.kind === 'skill') && (r.direction === 'up' || r.direction === 'down') && sourceId
+      ? { action: 'sources-reorder', kind: r.kind, sourceId, direction: r.direction }
+      : undefined
+  }
+  if (r.action === 'sources-add' && (keys === 'action,kind,name,url' || keys === 'action,description,kind,name,url')) {
+    const name = str(r.name, 80); const url = str(r.url, 2048)
+    const description = r.description === undefined ? undefined : (typeof r.description === 'string' ? r.description.trim().slice(0, 200) : null)
+    if (description === null) return undefined
+    return (r.kind === 'plugin' || r.kind === 'skill') && name && url
+      ? { action: 'sources-add', kind: r.kind, name, url, ...(description === undefined ? {} : { description }) }
+      : undefined
+  }
+  // PM11 (ADR-0534): lifecycle actions share the closed `action,name` grammar —
+  // package-name charset is re-validated by the install store, not here.
+  if ((r.action === 'toggle' || r.action === 'check-update' || r.action === 'update' || r.action === 'uninstall')
+    && keys === 'action,name') {
+    const name = str(r.name, 220)
+    return name === undefined ? undefined : { action: r.action, name }
+  }
+  return undefined
+}
+
 export function parseCollaborationWrite(body: string): CollaborationWriteRequest | undefined {
   let value: unknown
   try { value = JSON.parse(body) } catch { return undefined }

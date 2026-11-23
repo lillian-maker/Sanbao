@@ -1,8 +1,11 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { COMMAND_CANDIDATES, rankCommands, type CommandCandidate } from './command-score.js'
 import { createDesktopKnowledgeBase } from './client.js'
-import type { ExtensionsController, ExtensionsControllerSnapshot } from './extensions-controller.js'
+import { readPluginInstallStatus, type ExtensionsController, type ExtensionsControllerSnapshot, type PluginInstallStatusRead } from './extensions-controller.js'
 import { ExtensionsMarketView } from './extensions-market.js'
+import { buildPluginInventoryProjection, type InstalledPluginView } from '../../plugin-inventory-projection.js'
+import { InstalledPluginDetail, InstalledPluginsSection, type PluginLifecycleAction } from './installed-plugins-section.js'
+import { postMarketV2Action } from './market-v2-client.js'
 import { McpForm } from './mcp-form.js'
 import { presetSkillCatalog, type PresetSkill } from './preset-skills.js'
 import { PresetSkillDetail, PresetSkillGroups } from './preset-skills-view.js'
@@ -251,9 +254,12 @@ export function ExtensionsPage({ controller, onUseSkill, onCreateViaChat }: { re
   const [snapshot, setSnapshot] = useState<ExtensionsControllerSnapshot | null>(controller?.snapshot() ?? null)
   // ADR-0491 D12: the full-page detail replaces the whole pane (same contract as the market
   // detail); it stores the resolved object so a refresh can never orphan the view.
-  const [detail, setDetail] = useState<{ readonly kind: 'skill'; readonly skill: PresetSkill } | InstalledExtensionDetail | null>(null)
+  const [detail, setDetail] = useState<{ readonly kind: 'skill'; readonly skill: PresetSkill } | { readonly kind: 'plugin'; readonly plugin: InstalledPluginView } | InstalledExtensionDetail | null>(null)
   const [mcpCatalog, setMcpCatalog] = useState<DesktopMcpCatalog | null>(null)
   const [mcpPrefillName, setMcpPrefillName] = useState<string | undefined>(undefined)
+  const [pluginInstallStatus, setPluginInstallStatus] = useState<PluginInstallStatusRead | undefined>(undefined)
+  const [pluginActionBusy, setPluginActionBusy] = useState(false)
+  const runtimeAvailable = snapshot !== null && snapshot.read.kind === 'read' && snapshot.read.runtime.state === 'read'
   useEffect(() => {
     if (controller === undefined) return
     const unsubscribe = controller.subscribe(setSnapshot)
@@ -261,15 +267,31 @@ export function ExtensionsPage({ controller, onUseSkill, onCreateViaChat }: { re
     return unsubscribe
   }, [controller])
   useEffect(() => {
+    if (!runtimeAvailable) return
+    let cancelled = false
+    void readPluginInstallStatus().then((status) => { if (!cancelled) setPluginInstallStatus(status) })
+    return () => { cancelled = true }
+  }, [runtimeAvailable, market])
+  useEffect(() => {
     if (kind !== '连接器') return
     let cancelled = false
     void readDesktopMcpServers().then((catalog) => { if (!cancelled) setMcpCatalog(catalog) })
     return () => { cancelled = true }
   }, [kind])
-  // The plugins tab's count is a real reading only when the store read it; every other tab
-  // keeps the honest dash because its home does not exist yet.
   const pluginsCategory = snapshot !== null && snapshot.read.kind === 'read' ? snapshot.read.categories.plugins : null
-  const pluginsCount = pluginsCategory?.state === 'read' ? pluginsCategory.count : null
+  const pluginProjection = runtimeAvailable && snapshot !== null && snapshot.read.kind === 'read'
+    ? buildPluginInventoryProjection({
+        runtime: snapshot.read.runtime,
+        declaredPlugins: [
+          ...(pluginsCategory?.state === 'read' ? pluginsCategory.items : []),
+          ...localItems.插件.filter((local) => !(pluginsCategory?.state === 'read' && pluginsCategory.items.some((b) => b.id === local.id))),
+        ],
+        installStatus: pluginInstallStatus,
+      })
+    : null
+  const pluginsCount = pluginProjection !== null
+    ? pluginProjection.totalCount
+    : (pluginsCategory?.state === 'read' ? pluginsCategory.count : null)
   // The unavailable line's code comes from THIS tab's category first; only when the whole store
   // read failed (no categories at all) does the store-level code apply. Null means "no read at
   // all" and keeps the generic sentence.
@@ -278,10 +300,40 @@ export function ExtensionsPage({ controller, onUseSkill, onCreateViaChat }: { re
     ? activeCategory.code
     : snapshot !== null && snapshot.read.kind === 'unavailable' ? snapshot.read.code : null
   const setMarketKind = (next: ExtensionKind) => { setKind(next); setAdding(false); setAddMenuOpen(false); setAddNote(''); setDetail(null) }
+  // PM11 (ADR-0534): lifecycle actions from the plugin detail — same endpoint grammar
+  // the market board uses; a landed mutation refreshes projection + install status.
+  const runPluginLifecycle = async (action: PluginLifecycleAction, plugin: InstalledPluginView) => {
+    setPluginActionBusy(true)
+    const res = await postMarketV2Action<{ state?: string; code?: string; message?: string; updatable?: boolean; enabled?: boolean }>({
+      action,
+      name: plugin.packageName,
+    })
+    setPluginActionBusy(false)
+    if (res === null) { setAddNote(explainRefusal('插件操作未生效', 'plugin-install-unavailable')); return }
+    if (action === 'check-update') {
+      setAddNote(res.state === 'read'
+        ? (res.updatable === true ? `发现可用更新（${plugin.displayName}）。` : `已是最新版本（${plugin.displayName}）。`)
+        : explainRefusal('检查更新未通过', res.code ?? 'plugin-install-unavailable'))
+      return
+    }
+    if (res.state === 'saved' || res.state === 'accepted') {
+      setAddNote(action === 'toggle'
+        ? `已${res.enabled === false ? '停用' : '启用'} ${plugin.displayName}，重启后生效。`
+        : `已受理${action === 'update' ? '更新' : '卸载'} ${plugin.displayName}，重启后生效。`)
+      void controller?.refresh()
+      if (runtimeAvailable) void readPluginInstallStatus().then(setPluginInstallStatus)
+      return
+    }
+    setAddNote(res.message ?? explainRefusal('插件操作未生效', res.code ?? 'plugin-install-unavailable'))
+  }
   if (detail !== null) {
     return <section className="extensions-page" aria-label="扩展详情">
       {detail.kind === 'skill'
         ? <PresetSkillDetail skill={detail.skill} onBack={() => setDetail(null)} {...(onUseSkill === undefined ? {} : { onUseSkill })} />
+        : detail.kind === 'plugin'
+          ? <InstalledPluginDetail plugin={detail.plugin} onBack={() => setDetail(null)}
+              onAction={(action, plugin) => { void runPluginLifecycle(action, plugin) }}
+              actionBusy={pluginActionBusy} />
         : detail.kind === 'builtin-connector'
           ? <BuiltinConnectorDetail id={detail.id} onBack={() => setDetail(null)}
             onAddConnector={() => { setMcpPrefillName(detail.id.replace(/^mcp:/u, '')); setDetail(null); setAdding(true) }} />
@@ -292,11 +344,16 @@ export function ExtensionsPage({ controller, onUseSkill, onCreateViaChat }: { re
     </section>
   }
   if (market) {
+    const skillsCat = snapshot !== null && snapshot.read.kind === 'read' ? snapshot.read.categories.skills : null
+    const installedSkills = skillsCat?.state === 'read' ? skillsCat.items : localItems.技能
     return <section className="extensions-page" aria-label="扩展市场">
       <ExtensionsMarketView kind={kind === '智能体' ? '插件' : kind} onKind={setMarketKind}
-        onBack={() => setMarket(false)}
+        onBack={() => { setMarket(false); void controller?.refresh(); if (runtimeAvailable) void readPluginInstallStatus().then(setPluginInstallStatus) }}
         installedPluginsCount={pluginsCount}
         pluginRuntime={snapshot !== null && snapshot.read.kind === 'read' ? snapshot.read.runtime : undefined}
+        pluginProjection={pluginProjection}
+        installedSkills={installedSkills}
+        onMarketInstalled={() => { void controller?.refresh(); if (runtimeAvailable) void readPluginInstallStatus().then(setPluginInstallStatus) }}
         onAddConnector={() => { setMarket(false); setKind('连接器'); setAdding(true) }}
         onInstallExtension={(targetKind, entry, onRecorded) => addLocalItem(targetKind, entry, onRecorded)} />
     </section>
@@ -317,10 +374,9 @@ export function ExtensionsPage({ controller, onUseSkill, onCreateViaChat }: { re
           aria-selected={kind === label} className={kind === label ? 'active' : ''}
           onClick={() => { setKind(label); setAdding(false); setAddMenuOpen(false); setAddNote(''); setDetail(null) }}>{label}
           <span className="extensions-count">{(() => {
+            if (label === '插件' && pluginProjection !== null) return String(pluginProjection.totalCount)
             const cat = snapshot !== null && snapshot.read.kind === 'read' ? snapshot.read.categories[EXTENSION_CATEGORY_KEY[label]] : null
             const locals = localItems[label]
-            // ADR-0448 D6/D7: 技能 counts the preset catalogue, 连接器 the built-in MCP schemas (未配置);
-            // 插件 / 智能体 stay an honest dash until a real install chain exists.
             const preset = label === '技能' ? presetSkillCatalog().total : label === '连接器' ? Object.keys(BUILTIN_MCP_TOOL_SCHEMAS).length : 0
             if (cat?.state === 'read') {
               const extra = locals.filter((l) => !cat.items.some((b) => b.id === l.id)).length
@@ -332,7 +388,7 @@ export function ExtensionsPage({ controller, onUseSkill, onCreateViaChat }: { re
       </div>
       <div className="extensions-install-tools">
         <button type="button" className="text-button" aria-label="刷新已安装项"
-          onClick={() => { if (controller === undefined) setAddNote('刷新尚未接通；暂时没有可显示的读数。'); else void controller.refresh() }}>刷新</button>
+          onClick={() => { if (controller === undefined) setAddNote('刷新尚未接通；暂时没有可显示的读数。'); else { void controller.refresh(); if (runtimeAvailable) void readPluginInstallStatus().then(setPluginInstallStatus) } }}>刷新</button>
         <input aria-label="搜索已安装项" placeholder="搜索已安装项" value={query}
           onChange={(event) => setQuery(event.target.value)} />
         {(EXTENSION_ADD_MENUS[kind] !== undefined) && <div className="page-tools" aria-label={`${kind}添加工具`}>
@@ -422,26 +478,37 @@ export function ExtensionsPage({ controller, onUseSkill, onCreateViaChat }: { re
         <McpServerGrid catalog={mcpCatalog} query={query} onOpen={(server) => setDetail({ kind: 'mcp-server', server })} />
       </>
       : null}
-    <p className="page-note extensions-section-label">{kind === '技能' || kind === '连接器' ? '本机安装项' : '已安装项'}</p>
-    {kind === '插件' || kind === '智能体'
-      ? <p className="page-note" role="note">{kind === '插件' ? '插件安装链（落盘、校验、装载）尚未建立，因此没有预置项；这里只会显示真实安装的插件。' : '智能体的运行时契约尚未建立，因此没有预置项；53 位数字员工在「专家」页。'}</p>
-      : null}
-    {addNote !== '' && <p className="extensions-note" role="status">{addNote}</p>}
-    {activeCategory?.state === 'read' || localItems[kind].length > 0
-      ? (() => {
-        const baseItems = activeCategory?.state === 'read' ? activeCategory.items : []
-        const locals = localItems[kind]
-        const merged = [...baseItems, ...locals.filter((c) => !baseItems.some((b) => b.id === c.id))]
-          .map((entry) => ({ entry, removable: locals.some((l) => l.id === entry.id) }))
-        const q = query.trim().toLowerCase()
-        const visibleCount = merged.filter(({ entry }) => q === '' || entry.displayName.toLowerCase().includes(q) || entry.id.toLowerCase().includes(q)).length
-        return visibleCount === 0
-          ? <div className="extensions-empty" role="status"><strong>暂无已安装扩展</strong><small>从市场安装或本地上传的扩展会显示在这里。</small></div>
-          : <InstalledEntriesGrid entries={merged} query={query} kindLabel={kind}
-            onOpen={(entry, removable) => setDetail({ kind: 'entry', entry, removable })}
-            onRemove={(entry) => removeLocalItem(kind, entry.id)} />
-      })()
-      : <div className="extensions-empty" role="status" data-reason={unavailableCode ?? 'extensions-store-unavailable'}>{extensionsUnavailableText(unavailableCode)}</div>}
+    {kind === '插件' && pluginProjection !== null
+      ? <>
+        {addNote !== '' && <p className="extensions-note" role="status">{addNote}</p>}
+        <InstalledPluginsSection
+          projection={pluginProjection}
+          query={query}
+          onOpen={(plugin) => setDetail({ kind: 'plugin', plugin })}
+          onOpenMarket={() => setMarket(true)} />
+      </>
+      : <>
+        <p className="page-note extensions-section-label">{kind === '技能' || kind === '连接器' ? '本机安装项' : '已安装项'}</p>
+        {kind === '智能体'
+          ? <p className="page-note" role="note">智能体的运行时契约尚未建立，因此没有预置项；53 位数字员工在「专家」页。</p>
+          : null}
+        {addNote !== '' && <p className="extensions-note" role="status">{addNote}</p>}
+        {activeCategory?.state === 'read' || localItems[kind].length > 0
+          ? (() => {
+            const baseItems = activeCategory?.state === 'read' ? activeCategory.items : []
+            const locals = localItems[kind]
+            const merged = [...baseItems, ...locals.filter((c) => !baseItems.some((b) => b.id === c.id))]
+              .map((entry) => ({ entry, removable: locals.some((l) => l.id === entry.id) }))
+            const q = query.trim().toLowerCase()
+            const visibleCount = merged.filter(({ entry }) => q === '' || entry.displayName.toLowerCase().includes(q) || entry.id.toLowerCase().includes(q)).length
+            return visibleCount === 0
+              ? <div className="extensions-empty" role="status"><strong>暂无已安装扩展</strong><small>从市场安装或本地上传的扩展会显示在这里。</small></div>
+              : <InstalledEntriesGrid entries={merged} query={query} kindLabel={kind}
+                onOpen={(entry, removable) => setDetail({ kind: 'entry', entry, removable })}
+                onRemove={(entry) => removeLocalItem(kind, entry.id)} />
+          })()
+          : <div className="extensions-empty" role="status" data-reason={unavailableCode ?? 'extensions-store-unavailable'}>{extensionsUnavailableText(unavailableCode)}</div>}
+      </>}
     {kind === '连接器' && adding
       ? <McpForm onClose={() => { setAdding(false); setMcpPrefillName(undefined) }} {...(mcpPrefillName === undefined ? {} : { initialName: mcpPrefillName })} />
       : null}

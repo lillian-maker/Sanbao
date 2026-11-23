@@ -21,12 +21,20 @@
  *  rollback-friendly write, while the activated generation is the point of no return. */
 
 import { randomUUID } from 'node:crypto'
-import { existsSync } from 'node:fs'
-import { mkdir, open, readFile, rename, rm } from 'node:fs/promises'
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { appendFile, mkdir, open, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 
 import { writeExtensionsCategoryLayer } from './extensions.js'
 import { dshPeerOk } from './dsh-peer-compat.js'
+import { applyLocalPatchRemint } from './generation-remint.js'
+import { GENERATION_MATRIX_OVERLAY_FILE } from './generation-matrix-overlay.js'
+import {
+  computeDesiredDependencies,
+  fetchNpmLatest,
+  PLUGIN_READONLY_NAMES,
+  updateVerdict,
+} from './plugin-lifecycle.js'
 import type { PluginInstallEntryView, PluginInstallJobView } from '../appservice/contracts.js'
 import {
   LOCAL_PATCH_FILE,
@@ -34,8 +42,10 @@ import {
   type SagePaths,
 } from '../profile/paths.js'
 import { materializeProfile, type MaterializedProfile, type MaterializeProfileInput } from '../profile/materialize.js'
+import type { PackagedGenerationMaterializeInput } from '../profile/packaged-plugin-generation.js'
 import {
   PluginInstallError,
+  createDesiredSetPluginApplyInputs,
   createPluginApplyInputs,
   readPluginInstallLedger,
   writePluginInstallLedger,
@@ -71,8 +81,9 @@ export interface PluginInstallRequest {
 
 export interface PluginInstallStoreDeps {
   readonly paths: SagePaths
-  /** Packaged boots install from the signed bundled template — there is no seed and no
-   *  pnpm, so generation transactions are dev-lineage only. */
+  /** Packaged boots clone the ACTIVE generation (PM10) — there is no seed and no
+   *  system pnpm, so the transaction runs through `materializePackaged` +
+   *  `packagedInstall` instead of the dev seed pipeline. */
   readonly packaged: boolean
   readonly seedDir: string
   readonly shellRoot: string
@@ -80,6 +91,19 @@ export interface PluginInstallStoreDeps {
   readonly now: () => string
   /** The generation transaction; injectable so specs never spawn pnpm. */
   readonly materialize?: (input: MaterializeProfileInput) => Promise<MaterializedProfile>
+  /** PM10: the packaged clone transaction (`materializePackagedPluginGeneration`). */
+  readonly materializePackaged?: (input: PackagedGenerationMaterializeInput) => Promise<MaterializedProfile>
+  /** PM10: packaged pnpm runner — `(profileDir, frozen)`; absent refuses packaged installs. */
+  readonly packagedInstall?: (profileDir: string, frozen: boolean) => Promise<void>
+  /** PM11: the local-patch remint seam toggle rides; defaults to `applyLocalPatchRemint`. */
+  readonly applyLocalPatchRemint?: typeof applyLocalPatchRemint
+  /** PM11: npm `latest` lookup; injectable so specs never touch the network. */
+  readonly fetchNpmLatest?: typeof fetchNpmLatest
+  /** PM10: receipt artifacts the packaged clone re-mints (attestation + generation overlay). */
+  readonly resealedArtifacts?: readonly string[]
+  /** Test seam: the ACTIVE generation's dependency specs — defaults to the sealed
+   *  receipt-verified reader; specs inject a fixture map instead of a full generation. */
+  readonly activeDependencySpecs?: (paths: SagePaths) => Promise<Readonly<Record<string, string>> | null>
   /** Compares a fresh artifact-set digest to the shipped compatibility recording —
    *  absent when the repo publications are unreachable (e.g. packaged lineage). */
   readonly pairDriftOf?: (artifactSetDigest: string) => boolean | undefined
@@ -169,13 +193,47 @@ async function writeLocalPatchRows(root: string, rows: readonly unknown[]): Prom
 async function removePluginMountRow(root: string, mountId: string, name: string): Promise<boolean> {
   const rows = await readLocalPatchRows(root)
   if (rows === null) return false
-  const next = rows.filter((element) => {
-    if (!isRecordValue(element) || !Array.isArray(element.insert) || element.insert.length !== 1) return true
-    const row = element.insert[0]
-    if (!isRecordValue(row)) return true
-    return !(row.id === mountId && row.name === name && Object.keys(row).every((key) => ['id', 'name'].includes(key)))
-  })
+  const next = rows.filter((element) => !mountRowMatches(element, mountId, name))
   return writeLocalPatchRows(root, next)
+}
+
+/** True when the patch element is exactly the mount row this store writes:
+ *  `{ insert: [{ id: mountId, name }] }` with no extra member keys. */
+function mountRowMatches(element: unknown, mountId: string, name: string): boolean {
+  if (!isRecordValue(element) || !Array.isArray(element.insert) || element.insert.length !== 1) return false
+  const row = element.insert[0]
+  return isRecordValue(row) && row.id === mountId && row.name === name
+    && Object.keys(row).every((key) => ['id', 'name'].includes(key))
+}
+
+/** Synchronous twin of `writeLocalPatchRows` — `applyLocalPatchRemint.writePatch` is a
+ *  synchronous seam, so the toggle path cannot await inside it. */
+function writeLocalPatchRowsSync(root: string, rows: readonly unknown[]): boolean {
+  const file = join(root, LOCAL_PATCH_FILE)
+  const temporary = `${file}.${randomUUID()}.tmp`
+  try {
+    mkdirSync(dirname(file), { recursive: true, mode: 0o700 })
+    writeFileSync(temporary, JSON.stringify(rows, null, 2), { encoding: 'utf8', mode: 0o600, flag: 'wx' })
+    renameSync(temporary, file)
+    return true
+  } catch {
+    rmSync(temporary, { force: true })
+    return false
+  }
+}
+
+/** The version the ACTIVE generation actually carries for a ledger package — read from
+ *  `node_modules/<name>/package.json`, never from the ledger spec (which may be a range). */
+async function readInstalledPluginVersion(paths: SagePaths, name: string): Promise<string | null> {
+  try {
+    const active = await readActiveProfile(paths)
+    if (active === null) return null
+    const manifest: unknown = JSON.parse(readFileSync(join(active.profileDir, 'node_modules', name, 'package.json'), 'utf8'))
+    if (!isRecordValue(manifest) || typeof manifest.version !== 'string') return null
+    return manifest.version
+  } catch {
+    return null
+  }
 }
 
 async function readSeedDependencyNames(seedDir: string): Promise<ReadonlySet<string> | null> {
@@ -188,18 +246,44 @@ async function readSeedDependencyNames(seedDir: string): Promise<ReadonlySet<str
   }
 }
 
-/** The dependency keys the ACTIVE generation's manifest declares; null when it cannot
- *  be proven (no active profile, drift, unreadable manifest) — proof beats optimism. */
-async function readActiveDependencyNames(paths: SagePaths): Promise<ReadonlySet<string> | null> {
+/** name → specifier map of the ACTIVE generation's manifest; null when unprovable.
+ *  The packaged transaction needs the specs (not just names) to compute the desired
+ *  dependency set a clone-stage install must produce (PM10). */
+async function readActiveDependencySpecs(paths: SagePaths): Promise<Readonly<Record<string, string>> | null> {
   try {
     const active = await readActiveProfile(paths)
     if (active === null) return null
     const manifest: unknown = JSON.parse(await readFile(join(active.profileDir, 'package.json'), 'utf8'))
     if (!isRecordValue(manifest) || !isRecordValue(manifest.dependencies)) return null
-    return new Set(Object.keys(manifest.dependencies))
+    const specs: Record<string, string> = {}
+    for (const [name, spec] of Object.entries(manifest.dependencies)) {
+      if (typeof spec === 'string') specs[name] = spec
+    }
+    return specs
   } catch {
     return null
   }
+}
+
+/** PM12 (ADR-0534): bounded diagnostics for install/update failures — `$SAGE_ROOT/logs/
+ *  plugin-install.log`, tail-truncated past 256 KiB. Diagnostics never break the pipeline. */
+const PLUGIN_INSTALL_LOG_LIMIT = 256 * 1024
+async function appendPluginInstallLog(paths: SagePaths, message: string): Promise<void> {
+  try {
+    const dir = join(paths.root, 'logs')
+    await mkdir(dir, { recursive: true, mode: 0o700 })
+    const file = join(dir, 'plugin-install.log')
+    const line = `${new Date().toISOString()} ${message}\n`
+    const info = await stat(file).catch(() => null)
+    if (info !== null && info.size > PLUGIN_INSTALL_LOG_LIMIT) {
+      const content = await readFile(file, 'utf8')
+      const tail = content.slice(-Math.floor(PLUGIN_INSTALL_LOG_LIMIT / 2))
+      const temporary = `${file}.${randomUUID()}.tmp`
+      await writeFile(temporary, tail, { mode: 0o600 })
+      await rename(temporary, file)
+    }
+    await appendFile(file, line, { mode: 0o600 })
+  } catch { /* diagnostics are best-effort by contract */ }
 }
 
 export function createPluginInstallStore(deps: PluginInstallStoreDeps) {
@@ -209,50 +293,99 @@ export function createPluginInstallStore(deps: PluginInstallStoreDeps) {
   /** At most one generation transaction runs: a second request is a named refusal. */
   let job: PluginInstallJobView | null = null
 
-  const rollback = async (entry: PluginInstallEntry, ledgerBefore: readonly PluginInstallEntry[]): Promise<void> => {
-    await removePluginMountRow(root, entry.mountId, entry.name)
-    await writePluginInstallLedger(root, ledgerBefore)
-  }
-
   const settle = (patch: Partial<PluginInstallJobView> & Pick<PluginInstallJobView, 'phase'>): void => {
     if (job === null) return
     job = { ...job, ...patch, finishedAt: now() }
   }
 
-  const runGeneration = async (entry: PluginInstallEntry, ledgerBefore: readonly PluginInstallEntry[]): Promise<void> => {
+  /** Restore the durable inputs a failed transaction must undo. Install removes the
+   *  mount row it wrote; update only restores the ledger (the mount row never changed);
+   *  uninstall re-appends the row it removed before restoring the ledger. */
+  const runGeneration = async (
+    entry: PluginInstallEntry,
+    undo: () => Promise<void>,
+    retiredLedgerNames: ReadonlySet<string>,
+  ): Promise<void> => {
     try {
       // The generation is built from the WHOLE ledger at materialize time — an install
       // never drops a sibling's plugin.
       const ledger = await readPluginInstallLedger(root)
       if (ledger.state !== 'read') throw new PluginInstallError('plugin-ledger-unreadable', 'install ledger unreadable during transaction')
       const dependencies = Object.fromEntries(ledger.entries.map((row) => [row.name, row.spec]))
-      const profile = await materialize({
-        seedDir: deps.seedDir,
-        shellRoot: deps.shellRoot,
-        paths: deps.paths,
-        ...(deps.repoRoot === undefined ? {} : { repoRoot: deps.repoRoot }),
-        applyInputs: createPluginApplyInputs(dependencies),
-        ...(deps.mintCompatibilityOverlay === undefined
-          ? {}
-          : { mintCompatibilityOverlay: deps.mintCompatibilityOverlay }),
-      })
+      let profile: MaterializedProfile
+      if (deps.packaged) {
+        // PM10: clone the ACTIVE generation — the packaged lineage has no seed and no
+        // system pnpm. The desired dep set = active deps minus the PRE-op ledger names
+        // plus the CURRENT ledger, so install/update/uninstall share one transaction.
+        if (deps.materializePackaged === undefined || deps.packagedInstall === undefined) {
+          throw new PluginInstallError('plugin-packaged-pipeline-unavailable', 'packaged generation pipeline is not wired')
+        }
+        const activeSpecMap = await activeSpecs()
+        if (activeSpecMap === null) {
+          throw new PluginInstallError('plugin-active-manifest-unreadable', 'active generation manifest is unreadable')
+        }
+        const desired = computeDesiredDependencies({
+          activeDependencies: activeSpecMap,
+          retiredLedgerNames,
+          ledgerDependencies: dependencies,
+        })
+        const packagedInstall = deps.packagedInstall
+        profile = await deps.materializePackaged({
+          paths: deps.paths,
+          applyInputs: createDesiredSetPluginApplyInputs(
+            { dependencies: desired, judge: ledger.entries.map((row) => row.name) },
+            { install: (dir) => packagedInstall(dir, false) },
+          ),
+          install: (dir) => packagedInstall(dir, true),
+          ...(deps.mintCompatibilityOverlay === undefined
+            ? {}
+            : { mintCompatibilityOverlay: deps.mintCompatibilityOverlay }),
+          resealedArtifacts: deps.resealedArtifacts ?? [GENERATION_MATRIX_OVERLAY_FILE],
+        })
+      } else {
+        profile = await materialize({
+          seedDir: deps.seedDir,
+          shellRoot: deps.shellRoot,
+          paths: deps.paths,
+          ...(deps.repoRoot === undefined ? {} : { repoRoot: deps.repoRoot }),
+          applyInputs: createPluginApplyInputs(dependencies),
+          ...(deps.mintCompatibilityOverlay === undefined
+            ? {}
+            : { mintCompatibilityOverlay: deps.mintCompatibilityOverlay }),
+        })
+      }
       const pairDrift = deps.pairDriftOf?.(profile.artifactSetDigest) ?? null
       settle({
         phase: 'installed', generation: profile.generation, code: null, detail: null,
         artifactSetDigest: profile.artifactSetDigest, pairDrift,
       })
+      void appendPluginInstallLog(deps.paths, `installed ${entry.name}@${entry.spec} generation=${profile.generation}`)
     } catch (error) {
       const code = error instanceof PluginInstallError ? error.code : 'materialize-failed'
       const detail = error instanceof Error ? error.message.slice(0, 512) : String(error).slice(0, 512)
-      await rollback(entry, ledgerBefore)
+      await undo()
       settle({ phase: 'failed', code, detail })
+      void appendPluginInstallLog(deps.paths, `failed ${entry.name}@${entry.spec} code=${code} detail=${detail}`)
     }
+  }
+
+  const activeSpecs = (): Promise<Readonly<Record<string, string>> | null> =>
+    deps.activeDependencySpecs === undefined
+      ? readActiveDependencySpecs(deps.paths)
+      : deps.activeDependencySpecs(deps.paths)
+  const activeNames = async (): Promise<ReadonlySet<string> | null> => {
+    const specs = await activeSpecs()
+    return specs === null ? null : new Set(Object.keys(specs))
   }
 
   return {
     async install(request: PluginInstallRequest): Promise<PluginInstallWriteOutcome> {
-      if (deps.packaged) return { state: 'refused', code: 'plugin-install-packaged-unsupported' }
       if (job?.phase === 'running') return { state: 'refused', code: 'plugin-install-busy' }
+      // PM10: a packaged lineage without the clone transaction or the bundled pnpm is a
+      // named refusal BEFORE any durable input commits — never a half-written install.
+      if (deps.packaged && (deps.materializePackaged === undefined || deps.packagedInstall === undefined)) {
+        return { state: 'refused', code: 'plugin-packaged-pipeline-unavailable' }
+      }
       if (!validName(request.name) || !validMountId(request.mountId)) {
         return { state: 'refused', code: 'plugin-input-invalid' }
       }
@@ -267,9 +400,19 @@ export function createPluginInstallStore(deps: PluginInstallStoreDeps) {
       if (ledger.entries.some((row) => row.name === request.name || row.mountId === request.mountId)) {
         return { state: 'refused', code: 'already-installed' }
       }
-      const seedNames = await readSeedDependencyNames(deps.seedDir)
-      if (seedNames !== null && seedNames.has(request.name)) {
-        return { state: 'refused', code: 'already-installed' }
+      if (deps.packaged) {
+        // The packaged lineage has no seed manifest — the ACTIVE generation's deps are
+        // the base set, so a name already carried there (Tier-0 preinstall included)
+        // is a named refusal, never a silent overwrite.
+        const activeSpecMap = await activeSpecs()
+        if (activeSpecMap !== null && activeSpecMap[request.name] !== undefined) {
+          return { state: 'refused', code: 'already-installed' }
+        }
+      } else {
+        const seedNames = await readSeedDependencyNames(deps.seedDir)
+        if (seedNames !== null && seedNames.has(request.name)) {
+          return { state: 'refused', code: 'already-installed' }
+        }
       }
       const entry: PluginInstallEntry = { name: request.name, spec, mountId: request.mountId, requestedAt: now() }
       // Commit the durable inputs BEFORE the transaction (see the header ordering note).
@@ -285,15 +428,142 @@ export function createPluginInstallStore(deps: PluginInstallStoreDeps) {
         phase: 'running', startedAt: now(), finishedAt: null, generation: null, code: null,
         detail: null, artifactSetDigest: null, pairDrift: null,
       }
-      void runGeneration(entry, ledger.entries)
+      const retired = new Set(ledger.entries.map((row) => row.name))
+      void runGeneration(entry, async () => {
+        await removePluginMountRow(root, entry.mountId, entry.name)
+        await writePluginInstallLedger(root, ledger.entries)
+      }, retired)
+      return { state: 'accepted', job }
+    },
+
+    /** PM11 (ADR-0534): flip the mount row in `cordis.local.patch.yml` and remint the
+     *  generation descriptor — no dependency rebuild; the package stays installed and
+     *  merely unmounts until re-enabled. Read-only packages refuse by name. */
+    async toggle(request: { readonly name: string }): Promise<Record<string, unknown>> {
+      const ledger = await readPluginInstallLedger(root)
+      if (ledger.state !== 'read') return { state: 'unavailable', code: 'plugin-ledger-unreadable' }
+      const entry = ledger.entries.find((row) => row.name === request.name)
+      if (entry === undefined) return { state: 'refused', code: 'plugin-not-installed' }
+      if (PLUGIN_READONLY_NAMES.has(entry.name)) return { state: 'refused', code: 'plugin-readonly' }
+      const rows = await readLocalPatchRows(root)
+      if (rows === null) return { state: 'unavailable', code: 'plugin-patch-unreadable' }
+      const enabled = rows.some((row) => mountRowMatches(row, entry.mountId, entry.name))
+      const next = enabled
+        ? rows.filter((row) => !mountRowMatches(row, entry.mountId, entry.name))
+        : [...rows, { insert: [{ id: entry.mountId, name: entry.name }] }]
+      const patchBytes = Buffer.from(JSON.stringify(next, null, 2))
+      const remint = deps.applyLocalPatchRemint ?? applyLocalPatchRemint
+      const outcome = await remint({
+        paths: deps.paths,
+        patchBytes,
+        writePatch: () => writeLocalPatchRowsSync(root, next),
+      })
+      if (outcome.kind === 'refused') {
+        return { state: 'refused', code: outcome.code, ...(outcome.detail === undefined ? {} : { detail: outcome.detail }) }
+      }
+      void appendPluginInstallLog(deps.paths, `toggle ${entry.name} enabled=${String(!enabled)}`)
+      return { state: 'saved', name: entry.name, enabled: !enabled }
+    },
+
+    /** PM11: registry-truth check — npm `latest` must be an exact stable non-deprecated
+     *  non-prerelease version whose `engines.dsh` satisfies the `0.2.2-rc.5` pin. */
+    async checkUpdate(request: { readonly name: string }): Promise<Record<string, unknown>> {
+      const ledger = await readPluginInstallLedger(root)
+      if (ledger.state !== 'read') return { state: 'unavailable', code: 'plugin-ledger-unreadable' }
+      const entry = ledger.entries.find((row) => row.name === request.name)
+      if (entry === undefined) return { state: 'refused', code: 'plugin-not-installed' }
+      const lookup = deps.fetchNpmLatest ?? fetchNpmLatest
+      const latest = await lookup(entry.name)
+      const installedVersion = await readInstalledPluginVersion(deps.paths, entry.name)
+      const verdict = updateVerdict({ spec: entry.spec, latest, installedVersion })
+      if (verdict.state === 'refused') return { state: 'refused', code: verdict.code }
+      return {
+        state: 'read',
+        name: entry.name,
+        installedVersion,
+        latestVersion: latest.version ?? null,
+        updatable: verdict.state === 'updatable',
+      }
+    },
+
+    /** PM11: two-phase update — re-reads npm `latest` (the check-update answer is never
+     *  trusted), then rewrites the ledger spec and reruns the whole generation
+     *  transaction. Failure restores the previous ledger; the old version stays. */
+    async update(request: { readonly name: string }): Promise<PluginInstallWriteOutcome> {
+      if (job?.phase === 'running') return { state: 'refused', code: 'plugin-install-busy' }
+      const ledger = await readPluginInstallLedger(root)
+      if (ledger.state !== 'read') return { state: 'unavailable', code: 'plugin-ledger-unreadable' }
+      const entry = ledger.entries.find((row) => row.name === request.name)
+      if (entry === undefined) return { state: 'refused', code: 'plugin-not-installed' }
+      if (PLUGIN_READONLY_NAMES.has(entry.name)) return { state: 'refused', code: 'plugin-readonly' }
+      const lookup = deps.fetchNpmLatest ?? fetchNpmLatest
+      const latest = await lookup(entry.name)
+      const installedVersion = await readInstalledPluginVersion(deps.paths, entry.name)
+      const verdict = updateVerdict({ spec: entry.spec, latest, installedVersion })
+      if (verdict.state === 'refused') return { state: 'refused', code: verdict.code }
+      if (verdict.state === 'current') return { state: 'refused', code: 'plugin-already-latest' }
+      const ledgerBefore = ledger.entries
+      const ledgerAfter = ledgerBefore.map((row) => row.name === entry.name ? { ...row, spec: verdict.version } : row)
+      if (!await writePluginInstallLedger(root, ledgerAfter)) {
+        return { state: 'unavailable', code: 'plugin-ledger-write-failed' }
+      }
+      const updated: PluginInstallEntry = { ...entry, spec: verdict.version }
+      job = {
+        id: randomUUID(), name: entry.name, spec: verdict.version, mountId: entry.mountId,
+        phase: 'running', startedAt: now(), finishedAt: null, generation: null, code: null,
+        detail: null, artifactSetDigest: null, pairDrift: null,
+      }
+      const retired = new Set(ledgerBefore.map((row) => row.name))
+      void runGeneration(updated, async () => {
+        await writePluginInstallLedger(root, ledgerBefore)
+      }, retired)
+      return { state: 'accepted', job }
+    },
+
+    /** PM11: uninstall — drop the ledger entry and the mount row, then rerun the
+     *  generation transaction so the next activation simply lacks the package.
+     *  Read-only packages refuse by name; failure restores both durable inputs. */
+    async uninstall(request: { readonly name: string }): Promise<PluginInstallWriteOutcome> {
+      if (job?.phase === 'running') return { state: 'refused', code: 'plugin-install-busy' }
+      const ledger = await readPluginInstallLedger(root)
+      if (ledger.state !== 'read') return { state: 'unavailable', code: 'plugin-ledger-unreadable' }
+      const entry = ledger.entries.find((row) => row.name === request.name)
+      if (entry === undefined) return { state: 'refused', code: 'plugin-not-installed' }
+      if (PLUGIN_READONLY_NAMES.has(entry.name)) return { state: 'refused', code: 'plugin-readonly' }
+      const rows = await readLocalPatchRows(root)
+      if (rows === null) return { state: 'unavailable', code: 'plugin-patch-unreadable' }
+      const removedRows = rows.filter((row) => mountRowMatches(row, entry.mountId, entry.name))
+      const next = rows.filter((row) => !mountRowMatches(row, entry.mountId, entry.name))
+      const ledgerBefore = ledger.entries
+      const ledgerAfter = ledgerBefore.filter((row) => row.name !== entry.name)
+      if (!await writePluginInstallLedger(root, ledgerAfter)) {
+        return { state: 'unavailable', code: 'plugin-ledger-write-failed' }
+      }
+      if (!writeLocalPatchRows(root, next)) {
+        await writePluginInstallLedger(root, ledgerBefore)
+        return { state: 'unavailable', code: 'plugin-mount-write-failed' }
+      }
+      job = {
+        id: randomUUID(), name: entry.name, spec: entry.spec, mountId: entry.mountId,
+        phase: 'running', startedAt: now(), finishedAt: null, generation: null, code: null,
+        detail: null, artifactSetDigest: null, pairDrift: null,
+      }
+      const retired = new Set(ledgerBefore.map((row) => row.name))
+      void runGeneration(entry, async () => {
+        const current = await readLocalPatchRows(root)
+        if (current !== null) {
+          await writeLocalPatchRows(root, [...current, ...removedRows])
+        }
+        await writePluginInstallLedger(root, ledgerBefore)
+      }, retired)
       return { state: 'accepted', job }
     },
 
     async status(): Promise<PluginInstallStatus> {
       const ledger = await readPluginInstallLedger(root)
       if (ledger.state !== 'read') return { state: 'unavailable', code: 'plugin-ledger-unreadable' }
-      const [activeNames, patchRows] = await Promise.all([
-        readActiveDependencyNames(deps.paths),
+      const [activeNameSet, patchRows] = await Promise.all([
+        activeNames(),
         readLocalPatchRows(root),
       ])
       const declaredIds = new Set((patchRows ?? []).flatMap((row) => declaredIdsOf(row)))
@@ -302,7 +572,7 @@ export function createPluginInstallStore(deps: PluginInstallStoreDeps) {
         job,
         installs: ledger.entries.map((entry) => ({
           ...entry,
-          state: activeNames !== null && activeNames.has(entry.name) ? 'installed' as const : 'staged' as const,
+          state: activeNameSet !== null && activeNameSet.has(entry.name) ? 'installed' as const : 'staged' as const,
           mountDeclared: declaredIds.has(entry.mountId),
         })),
       }

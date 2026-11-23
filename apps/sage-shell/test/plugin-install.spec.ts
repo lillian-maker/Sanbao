@@ -67,9 +67,11 @@ async function settle(store: ReturnType<typeof createPluginInstallStore>): Promi
 }
 
 describe('main/plugin-install store', () => {
-  it('a packaged lineage refuses by name — no seed, no pnpm, no generation transaction', async () => {
-    const { store } = fixture({ packaged: true })
-    expect(await store.install(REQUEST)).toEqual({ state: 'refused', code: 'plugin-install-packaged-unsupported' })
+  it('a packaged lineage without the clone pipeline refuses by name before any write (PM10)', async () => {
+    const { store, root } = fixture({ packaged: true })
+    expect(await store.install(REQUEST)).toEqual({ state: 'refused', code: 'plugin-packaged-pipeline-unavailable' })
+    // The refusal precedes durable commits — no ledger entry, no mount row.
+    expect(await readPluginInstallLedger(root)).toEqual({ state: 'read', entries: [] })
   })
 
   it('accepts a valid install: ledger + mount row commit before the transaction, job reports running', async () => {

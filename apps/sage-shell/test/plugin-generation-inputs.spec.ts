@@ -46,7 +46,7 @@ describe('profile/plugin-installs ledger', () => {
 })
 
 describe('profile/unmetDshRequirements — pinned runtime semantics', () => {
-  const PIN = '0.2.1-rc.5'
+  const PIN = '0.2.2-rc.5'
 
   it('engines.dsh decides alone — peers are not consulted when it is present', () => {
     expect(unmetDshRequirements({
@@ -61,7 +61,7 @@ describe('profile/unmetDshRequirements — pinned runtime semantics', () => {
 
   it('without engines.dsh every dsh peer must satisfy the pin — prereleases participate', () => {
     // node-semver includePrerelease: >=0.2.0, * and ~0.2.0 (>=0.2.0 <0.3.0) admit
-    // 0.2.1-rc.5; a 0.1-train range (<0.2.0 upper bound) rejects it.
+    // 0.2.2-rc.5; a 0.1-train range (<0.2.0 upper bound) rejects it.
     expect(unmetDshRequirements({ peerDependencies: { '@deepseek-ai/dsh': '>=0.2.0' } })).toEqual({})
     expect(unmetDshRequirements({ peerDependencies: { '@deepseek-ai/dsh': '*' } })).toEqual({})
     expect(unmetDshRequirements({ peerDependencies: { '@deepseek-ai/dsh': '~0.2.0' } })).toEqual({})

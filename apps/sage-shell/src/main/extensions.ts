@@ -24,6 +24,20 @@ import { LOCAL_PATCH_FILE, type SagePaths } from '../profile/paths.js'
 const CATEGORY_EMPTY: ExtensionsCategoryState = { state: 'read', items: [] }
 const PLUGINS_EMPTY: ExtensionsCategoryState = { state: 'read', items: [] }
 
+/** PM01 (ADR-0531): System capability & MCP rows that share `cordis.local.patch.yml` with
+ *  user plugins must never leak into the user-installed plugins list or be overwritten by it. */
+const RESERVED_SYSTEM_PATCH_IDS = new Set([
+  'sandbox-policy',
+  'tool-agent-team',
+  'session-query-sqlite',
+  'worktree',
+  'tool-worktree',
+])
+
+export function isReservedSystemPatchId(id: string): boolean {
+  return id.startsWith('mcp-client-') || RESERVED_SYSTEM_PATCH_IDS.has(id)
+}
+
 function isRecordValue(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
 }
@@ -81,7 +95,9 @@ function readPluginsLayer(root: string): ExtensionsCategoryState {
   for (const element of parsed) {
     const declared = declaredEntries(element)
     if (declared === undefined) return { state: 'unavailable', code: 'extensions-plugins-unsupported-shape' }
-    items.push(...declared)
+    for (const entry of declared) {
+      if (!isReservedSystemPatchId(entry.id)) items.push(entry)
+    }
   }
   return { state: 'read', items }
 }
@@ -127,6 +143,9 @@ export function writeExtensionsCategoryLayer(
   items: readonly { readonly id: string; readonly name?: string; readonly version?: string }[],
 ): boolean {
   if (items.length === 0 || items.some((item) => typeof item.id !== 'string' || item.id.trim() === '' || item.id.trim().length > 128)) {
+    return false
+  }
+  if (category === 'plugins' && items.some((item) => isReservedSystemPatchId(item.id.trim()))) {
     return false
   }
   const target = category === 'plugins'

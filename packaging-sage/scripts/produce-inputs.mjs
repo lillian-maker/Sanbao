@@ -407,6 +407,14 @@ async function produce() {
     for (const name of readdirSync(join(shellRoot, 'publications'))) {
       copyRegularFile(join(shellRoot, 'publications', name), join(appRuntime, 'publications', name))
     }
+    // PM10 (ADR-0534): packaged plugin installs resolve dependencies through the pinned
+    // pnpm dist bundled at `pnpm-runtime/` — the main process runs `bin/pnpm.mjs` under
+    // ELECTRON_RUN_AS_NODE, so the whole package (bin + dist) must ship verbatim.
+    // `node_modules/pnpm` is a pnpm-store symlink; realpath materializes the real tree.
+    cpSync(realpathSync(join(shellRoot, 'node_modules', 'pnpm')), join(appRuntime, 'pnpm-runtime'), {
+      recursive: true,
+      verbatimSymlinks: false,
+    })
 
     const dependencies = Object.fromEntries(graph.externalPackages.map(name => [name, installedVersion(shellRoot, name)]))
     const dependencyInstall = join(work, 'runtime-dependencies')

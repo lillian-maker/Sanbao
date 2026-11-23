@@ -72,7 +72,8 @@ export interface LocalSystemRunnerOptions {
   readonly mcpDelete?: (id: string) => Promise<McpWriteOutcome>
   /** T17 (ADR-0486): the generational plugin-install store — status read + install write. */
   readonly pluginInstallStatus?: () => Promise<PluginInstallStatus>
-  readonly pluginInstall?: (request: PluginInstallRouteRequest) => Promise<PluginInstallWriteOutcome>
+  readonly pluginInstall?: (request: import('../appservice/contracts.js').PluginInstallLegacyRequest) => Promise<PluginInstallWriteOutcome>
+  readonly marketController?: ReturnType<typeof import('./market/market-controller.js').createMarketController>
   /** The vault freshness port the write half samples before/after — optional because the
    *  callers that never write never needed to provide it. */
   readonly vault?: { readonly status: () => unknown }
@@ -1017,7 +1018,9 @@ export function createPluginInstallReadRunner(options: LocalSystemRunnerOptions)
 }
 
 export function createPluginInstallWriteRunner(options: LocalSystemRunnerOptions): (request: PluginInstallRouteRequest) => Promise<Response> {
+  const marketWriteRunner = createMarketPluginInstallWriteRunner(options)
   return async (request) => {
+    if ('action' in request) return marketWriteRunner(request)
     const correlation = options.callerBinding?.correlation ?? randomUUID()
     const result = await admitLocalSystemWrite<PluginInstallWriteOutcome>({
       correlation,
@@ -1043,6 +1046,59 @@ export function createPluginInstallWriteRunner(options: LocalSystemRunnerOptions
           return written === undefined
             ? { state: 'unavailable' as const }
             : { state: 'allowed' as const, value: written }
+        },
+        checkPostWriteFreshness: async (frameGeneration) => {
+          const frame = options.framePolicySnapshot?.()
+          if (frame === undefined || !frame.ready || frame.contaminated) return { state: 'unavailable' as const }
+          return frame.generation === frameGeneration ? { state: 'allowed' as const } : { state: 'stale' as const }
+        },
+      },
+    })
+    return result.state === 'saved'
+      ? serviceJson(result.value, 200)
+      : serviceJson({ code: result.code, stage: result.stage, retryable: result.retryable, correlation: result.correlation }, 200)
+  }
+}
+
+/** Wave M3 (ADR-0533): the market half of `/.sage/extensions/install` — preview/confirm and
+ *  source management ride the same admitted write kernel with the same freshness re-check;
+ *  the legacy runner above keeps its exact PluginInstallWriteOutcome pins untouched. */
+function createMarketPluginInstallWriteRunner(options: LocalSystemRunnerOptions): (request: import('../appservice/contracts.js').MarketV2InstallActionRequest) => Promise<Response> {
+  return async (request) => {
+    const correlation = options.callerBinding?.correlation ?? randomUUID()
+    const result = await admitLocalSystemWrite<Record<string, unknown>>({
+      correlation,
+      unavailableCode: 'plugin-install-unavailable',
+      validatesWriteValue: (v): v is Record<string, unknown> => isRecord(v),
+      ports: {
+        verifyCaller: async () => {
+          const binding = options.callerBinding
+          return binding === undefined || binding === null
+            ? { state: 'unavailable' as const }
+            : { state: 'allowed' as const, value: { bindingRef: binding.correlation } }
+        },
+        verifyFrame: async () => {
+          const frame = options.framePolicySnapshot?.()
+          return frame === undefined || !frame.ready || frame.contaminated
+            ? { state: 'unavailable' as const }
+            : { state: 'allowed' as const, value: { frameGeneration: frame.generation } }
+        },
+        write: async () => {
+          const mc = options.marketController
+          if (mc === undefined) return { state: 'unavailable' as const }
+          let answer: unknown
+          if (request.action === 'preview') answer = await mc.previewInstall({ sourceId: request.sourceId, itemId: request.itemId })
+          else if (request.action === 'confirm') answer = await mc.confirmInstall(request.previewId)
+          else if (request.action === 'sources-select') answer = mc.selectSource(request.kind, request.sourceId)
+          else if (request.action === 'sources-add') answer = mc.addSource(request)
+          else if (request.action === 'sources-remove') answer = mc.removeSource(request.kind, request.sourceId)
+          else if (request.action === 'sources-reorder') answer = mc.reorderSource(request.kind, request.sourceId, request.direction)
+          // PM11 (ADR-0534): lifecycle actions ride the same admitted write kernel.
+          else if (request.action === 'toggle') answer = await mc.togglePlugin({ name: request.name })
+          else if (request.action === 'check-update') answer = await mc.checkPluginUpdate({ name: request.name })
+          else if (request.action === 'update') answer = await mc.updatePlugin({ name: request.name })
+          else answer = await mc.uninstallPlugin({ name: request.name })
+          return { state: 'allowed' as const, value: answer as Record<string, unknown> }
         },
         checkPostWriteFreshness: async (frameGeneration) => {
           const frame = options.framePolicySnapshot?.()

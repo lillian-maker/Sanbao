@@ -2127,6 +2127,14 @@ export interface PluginCatalogReadValue {
 export interface PluginCatalogQuery {
   readonly query: string
   readonly limit: number
+  /** Wave M3 (ADR-0533): optional v2 multi-source market parameters; absent keeps legacy v1 CDN read. */
+  readonly v?: '2'
+  readonly mode?: 'page' | 'sources'
+  readonly kind?: 'plugin' | 'skill'
+  readonly sourceId?: string
+  readonly view?: 'discover' | 'installable'
+  readonly category?: string
+  readonly offset?: number
 }
 
 /** T02 local-system bootstrap: the device facts the default desktop may read before any login or
@@ -2753,12 +2761,27 @@ export type McpRouteWriteRequest =
  *  dependency plus its mount-row id. `peerRange` is the card's declared engines.dsh claim
  *  (re-judged main-side; absent means the resolved-manifest check is the only gate). The
  *  route parser decides SHAPE only; the install store re-validates semantics. */
-export interface PluginInstallRouteRequest {
+export interface PluginInstallLegacyRequest {
   readonly name: string
   readonly spec: string
   readonly mountId: string
   readonly peerRange?: string | null
 }
+
+/** Wave M3 (ADR-0533): closed two-phase market install & multi-source management actions on `/.sage/extensions/install`. */
+export type MarketV2InstallActionRequest =
+  | { readonly action: 'preview'; readonly sourceId: string; readonly itemId: string }
+  | { readonly action: 'confirm'; readonly previewId: string }
+  | { readonly action: 'sources-select'; readonly kind: 'plugin' | 'skill'; readonly sourceId: string }
+  | { readonly action: 'sources-add'; readonly kind: 'plugin' | 'skill'; readonly name: string; readonly url: string; readonly description?: string }
+  | { readonly action: 'sources-remove'; readonly kind: 'plugin' | 'skill'; readonly sourceId: string }
+  | { readonly action: 'sources-reorder'; readonly kind: 'plugin' | 'skill'; readonly sourceId: string; readonly direction: 'up' | 'down' }
+  /** PM11 (ADR-0534): installed-plugin lifecycle on the same endpoint — `name` is the
+   *  ledger package name; semantics (read-only set, registry gate, generation rebuild)
+   *  are re-judged main-side, the route decides shape only. */
+  | { readonly action: 'toggle' | 'check-update' | 'update' | 'uninstall'; readonly name: string }
+
+export type PluginInstallRouteRequest = PluginInstallLegacyRequest | MarketV2InstallActionRequest
 
 /** T17 (ADR-0486): one generation-install job as the wire may see it. `phase` is the
  *  whole truth: running → installed (pointer swapped, restart-required) or failed (the

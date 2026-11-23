@@ -20716,6 +20716,134 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0531",
+      "title": "ADR-0531 · Wave M1（PM01–PM03）：补丁命名空间隔离、三层插件投影与「扩展 › 插件」重构",
+      "status": "accepted（2026-11-23，用户批准启动 Wave M1）",
+      "date": "2026-11-23",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "extensions.ts 通过 isReservedSystemPatchId 过滤 mcp-client-* 与系统安全能力行，禁止其混入用户插件列表或被插件写路径覆盖。",
+          "constraints": [
+            "三类补丁写者共存时不得互相擦除已落盘行"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "plugin-inventory-projection.ts 以纯函数折叠 4 项 Tier 0 预装插件、社区安装台账/任务与 Host listPlugins 运行证据，诚实区分运行中与待重启生效。",
+          "constraints": [
+            "未重启的社区安装项严禁标示为 active"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "installed-plugins-section.tsx 重构扩展-插件分区与详情页，仅在 runtime 可读时渲染真实预装与计数，保持 unavailable-first 边界。",
+          "constraints": [
+            "monitor-and-search-pages.tsx 须保持低于 800 行"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0532",
+      "title": "ADR-0532 · Wave M2（PM04–PM06）：多源扩展目录引擎、SSRF 防护与一次性 `previewId` 预检后端",
+      "status": "accepted（2026-11-23，用户批准启动 Wave M2）",
+      "date": "2026-11-23",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "safe-fetch.ts 与 market-sources-store.ts 强制所有外部目录与技能下载仅走 HTTPS 并阻断私网/回环/元信息 IP 及不安全重定向，源配置 0600 原子落盘。",
+          "constraints": [
+            "单次响应体上限 4MB、重定向不超过 3 跳",
+            "内置目录源不可删除，损坏文件必须 fail closed"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "catalog-service.ts 统一标准化插件 4 源与技能 3 源，1024Store 严禁转发命令且强制拦截 6 项 Sage 主权黑名单插件。",
+          "constraints": [
+            "含 shell 元字符的远端安装命令一律判定不可自动安装"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "install-preview-service.ts 实查 npm latest 精确稳定版与安全相对 dsh.bundle.patch 后铸造 5 分钟一次性 previewId，消费即焚毁并拒绝世代漂移。",
+          "constraints": [
+            "Renderer 不得提交原始包名或包管理器命令"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0533",
+      "title": "ADR-0533 · Wave M3（PM07–PM09）：统一四视图扩展市场 UI 与「市场 → 扩展插件」实时打通",
+      "status": "accepted（2026-11-23，用户批准启动 Wave M3）",
+      "date": "2026-11-23",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "复用既有 GET /.sage/extensions/catalog?v=2 与 POST /.sage/extensions/install 封闭 action 承载多源目录、来源管理与两阶段预检确认，不新增顶层路由。",
+          "constraints": [
+            "必须经 admitLocalSystemRead 与 admitLocalSystemWrite 校验",
+            "无 v=2 或无 action 的旧请求保持 100% 向后兼容"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "unified-market-board.tsx 为插件与技能板块提供完全同构的「发现 / 可安装 / 已安装 / 来源」四视图，其中已安装视图复用 InstalledPluginsSection。",
+          "constraints": [
+            "未接通扩展存储时保持 unavailable-first 降级，不伪造市场列表"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "确认安装弹窗消费一次性 previewId 后立即联动刷新 ExtensionsPage 的安装台账与控制器，确保市场安装结果在「扩展 › 插件」即时可见。",
+          "constraints": [
+            "Renderer 不得跳过 previewId 直接提交远端包命令"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0534",
+      "title": "ADR-0534 · Wave M4（PM10–PM12）：打包态受控世代安装与插件生命周期闭环",
+      "status": "accepted（2026-11-23，用户批准启动 Wave M4）",
+      "date": "2026-11-23",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "packaged-plugin-generation.ts 以 copyProfileTreeForStage（APFS cp -cR）克隆 ACTIVE 世代至 staging，应用精确目标依赖集（computeDesiredDependencies）后复跑同一 seal 管线并原子切换 profile-current.json；失败删 stage 回滚台账与补丁行。",
+          "constraints": [
+            "依赖集必须为精确集合而非加法合并，以支持卸载与降级",
+            "打包态 pnpm 经 pnpm-runtime/ + ELECTRON_RUN_AS_NODE=1 运行，缺件时 plugin-packaged-pipeline-unavailable 前置拒绝"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "POST /.sage/extensions/install 的 action 联合新增 toggle/check-update/update/uninstall（键集 action,name），路由数维持 91；toggle 仅翻转 cordis.local.patch.yml 挂载行走 applyLocalPatchRemint；check-update/update 走 npm latest 稳定版校验与世代重建；uninstall 二次确认后删台账+挂载行重建世代。",
+          "constraints": [
+            "必须经 admitLocalSystemWrite 校验",
+            "Tier-0 预装五件套一律 plugin-readonly",
+            "update 失败必须回滚旧 spec，uninstall 失败必须恢复台账与挂载行"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "安装/更新成败追加 $SAGE_ROOT/logs/plugin-install.log（ISO 时间戳 + 名称@spec + code + ≤512 字符 detail），超 256KiB 尾部截断轮转，诊断不阻断管线。",
+          "constraints": [
+            "日志必须有界且不得含凭证"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "dsh-dcp/dsh-mnemon/dsh-memoir 的 exclusiveOwnerWarning 沿用 M2 链路（catalog → preview → 确认弹窗）全程携带，本波次仅回归验证不重复造机制。",
+          "constraints": [
+            "单一 Compaction/Memory Owner 铁律不得被市场安装绕过"
+          ]
+        }
+      ]
     }
   ]
 }

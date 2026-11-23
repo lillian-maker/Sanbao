@@ -100,7 +100,7 @@ function compareStrings(left: string, right: string): number {
   return left < right ? -1 : left > right ? 1 : 0
 }
 
-function computeOwnedProfileDigest(files: readonly ProfileReceiptFile[]): string {
+export function computeOwnedProfileDigest(files: readonly ProfileReceiptFile[]): string {
   const canonical = JSON.stringify({
     schemaVersion: 'sage.owned-profile-file-set.v1',
     files: [...files]
@@ -252,7 +252,7 @@ async function snapshotOwnedFiles(profileDir: string, plan: CopyPlan): Promise<r
   }))
 }
 
-async function assertOwnedFilesMatch(profileDir: string, files: readonly ProfileReceiptFile[]): Promise<void> {
+export async function assertOwnedFilesMatch(profileDir: string, files: readonly ProfileReceiptFile[]): Promise<void> {
   for (const file of files) {
     const path = join(profileDir, file.path)
     assertRegularFile(path)
@@ -262,7 +262,7 @@ async function assertOwnedFilesMatch(profileDir: string, files: readonly Profile
   }
 }
 
-async function writeProfileReceipt(profileDir: string, generation: string, files: readonly ProfileReceiptFile[]): Promise<string> {
+export async function writeProfileReceipt(profileDir: string, generation: string, files: readonly ProfileReceiptFile[]): Promise<string> {
   const receipt: ProfileReceipt = {
     schemaVersion: PROFILE_MANIFEST_SCHEMA_VERSION,
     generation,
@@ -274,13 +274,13 @@ async function writeProfileReceipt(profileDir: string, generation: string, files
   return sha256(await readFile(receiptPath))
 }
 
-async function validateProfileReceipt(
+/** The receipt-seal half of `validateProfileReceipt`, split so the packaged clone
+ *  transaction (PM10) can re-validate a generation that has no seed CopyPlan. */
+export async function validateSealedProfileReceipt(
   profileDir: string,
   generation: string,
-  plan: CopyPlan,
   expectedFiles: readonly ProfileReceiptFile[],
 ): Promise<string> {
-  assertMaterializedPlan(plan)
   const packagePath = join(profileDir, 'package.json')
   assertRegularFile(packagePath)
   let packageManifest: unknown
@@ -333,6 +333,16 @@ async function validateProfileReceipt(
   }
   await assertOwnedFilesMatch(profileDir, expectedFiles)
   return sha256(await readFile(receiptPath))
+}
+
+async function validateProfileReceipt(
+  profileDir: string,
+  generation: string,
+  plan: CopyPlan,
+  expectedFiles: readonly ProfileReceiptFile[],
+): Promise<string> {
+  assertMaterializedPlan(plan)
+  return validateSealedProfileReceipt(profileDir, generation, expectedFiles)
 }
 
 async function copyPlan(plan: CopyPlan): Promise<void> {

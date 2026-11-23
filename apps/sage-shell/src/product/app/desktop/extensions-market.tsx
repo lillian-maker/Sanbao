@@ -1,7 +1,10 @@
 import { useEffect, useState, type ReactNode } from 'react'
 
 import { PluginMarketBoard } from './plugin-market.js'
-import type { ExtensionsRuntimeRead } from './extensions-controller.js'
+import { UnifiedMarketBoard } from './unified-market-board.js'
+import { fetchMarketV2Sources } from './market-v2-client.js'
+import type { PluginInventoryProjection } from '../../plugin-inventory-projection.js'
+import type { ExtensionEntryView, ExtensionsRuntimeRead } from './extensions-controller.js'
 import { writeDesktopMcp } from './lifecycle-actions.js'
 import { explainRefusal } from './reason-copy.js'
 import {
@@ -201,7 +204,7 @@ function MarketDetailView({ entry, onBackToMarket, onInstallExtension }: {
   </section>
 }
 
-export function ExtensionsMarketView({ kind, onKind, onBack, onAddConnector, installedPluginsCount, onInstallExtension, pluginRuntime }: {
+export function ExtensionsMarketView({ kind, onKind, onBack, onAddConnector, installedPluginsCount, onInstallExtension, pluginRuntime, pluginProjection, installedSkills, onMarketInstalled }: {
   readonly kind: MarketKind
   readonly onKind: (next: MarketKind) => void
   readonly onBack: () => void
@@ -211,17 +214,31 @@ export function ExtensionsMarketView({ kind, onKind, onBack, onAddConnector, ins
   /** T16 (ADR-0477): the host pluginManager inventory fold — preinstalled cards cite it as
    *  mount evidence; absent/unavailable keeps the honest "运行时未观测" line. */
   readonly pluginRuntime?: ExtensionsRuntimeRead | undefined
+  /** Wave M3 (ADR-0533): unified 4-view market projection shared with 扩展 › 插件. */
+  readonly pluginProjection?: PluginInventoryProjection | null | undefined
+  readonly installedSkills?: readonly ExtensionEntryView[] | undefined
+  readonly onMarketInstalled?: (() => void) | undefined
 }): ReactNode {
   const [query, setQuery] = useState('')
   const [sort, setSort] = useState<'热门' | '最新'>('热门')
   const [category, setCategory] = useState<string>('全部')
   const [detailEntry, setDetailEntry] = useState<MarketEntry | null>(null)
+  const [marketV2Ready, setMarketV2Ready] = useState(false)
+  const storeVerified = installedPluginsCount !== null && installedPluginsCount !== undefined
   useEffect(() => {
     setCategory('全部')
     setSort('热门')
     setQuery('')
     setDetailEntry(null)
   }, [kind])
+  useEffect(() => {
+    if (!storeVerified || pluginProjection === undefined || pluginProjection === null) return
+    let cancelled = false
+    void fetchMarketV2Sources().then((res) => {
+      if (!cancelled && res.state === 'read') setMarketV2Ready(true)
+    })
+    return () => { cancelled = true }
+  }, [storeVerified, pluginProjection])
 
   if (detailEntry !== null) {
     return <MarketDetailView
@@ -233,7 +250,6 @@ export function ExtensionsMarketView({ kind, onKind, onBack, onAddConnector, ins
 
   const [enKind, subtitle] = MARKET_HEADINGS[kind]
   const categories = MARKET_CATEGORIES[kind]
-  const storeVerified = installedPluginsCount !== null && installedPluginsCount !== undefined
   const CONNECTOR_CATEGORY_MAP: Readonly<Record<string, readonly string[]>> = {
     代码开发: ['GitHub', 'Context7'],
     内容创作: ['Context7'],
@@ -296,7 +312,14 @@ export function ExtensionsMarketView({ kind, onKind, onBack, onAddConnector, ins
         </div>
         : null}
     </div>
-    {kind === '插件'
+    {marketV2Ready && storeVerified && pluginProjection !== undefined && pluginProjection !== null && (kind === '插件' || kind === '技能')
+      ? <UnifiedMarketBoard
+          assetKind={kind === '插件' ? 'plugin' : 'skill'}
+          query={q}
+          pluginProjection={pluginProjection}
+          installedSkills={installedSkills}
+          onInstalled={onMarketInstalled} />
+      : kind === '插件'
       ? <PluginMarketBoard query={q} category={category} pluginRuntime={pluginRuntime} />
       : <>
         <div className="extensions-empty" role="status" data-reason="market-provider-unavailable">市场服务未接通，本版本未开放。</div>

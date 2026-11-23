@@ -701,8 +701,10 @@ function createExtensionsReadRunner(options: SageAppServiceOptions): () => Promi
  *  extensions read. The provider already answers a closed PluginCatalogRead union; only the
  *  'read' variant may reach the wire as a value, the unavailable variant degrades to the
  *  admission's own named code so a CDN outage never looks like an empty directory. */
-function createExtensionsCatalogReadRunner(options: SageAppServiceOptions): (request: { readonly query: string, readonly limit: number }) => Promise<Response> {
+function createExtensionsCatalogReadRunner(options: SageAppServiceOptions): (request: import('../appservice/contracts.js').PluginCatalogQuery) => Promise<Response> {
+  const v2Runner = createExtensionsCatalogV2ReadRunner(options)
   return async (request) => {
+    if (request.v === '2') return v2Runner(request)
     const correlation = options.callerBinding?.correlation ?? randomUUID()
     const result = await admitLocalSystemRead<PluginCatalogReadValue>({
       correlation,
@@ -738,6 +740,59 @@ function createExtensionsCatalogReadRunner(options: SageAppServiceOptions): (req
               items: catalog.items,
             },
           }
+        },
+        checkPostReadFreshness: async (frameGeneration) => {
+          const frame = options.framePolicySnapshot?.()
+          if (frame === undefined || !frame.ready || frame.contaminated) return { state: 'unavailable' as const }
+          return frame.generation === frameGeneration ? { state: 'allowed' as const } : { state: 'stale' as const }
+        },
+      },
+    })
+    return result.state === 'read'
+      ? serviceJson(result.value, 200)
+      : serviceJson({ code: result.code, stage: result.stage, retryable: result.retryable, correlation: result.correlation }, 200)
+  }
+}
+
+/** Wave M3 (ADR-0533): the v2 multi-source market read half of `/.sage/extensions/catalog`.
+ *  Same admitted kernel, caller/frame/freshness discipline and two serviceJson exits; the DTO
+ *  is the market page-or-sources union, so it validates as a plain record — the legacy runner
+ *  above keeps its exact PluginCatalogReadValue pins untouched. */
+function createExtensionsCatalogV2ReadRunner(options: SageAppServiceOptions): (request: import('../appservice/contracts.js').PluginCatalogQuery) => Promise<Response> {
+  return async (request) => {
+    const correlation = options.callerBinding?.correlation ?? randomUUID()
+    const result = await admitLocalSystemRead<Record<string, unknown>>({
+      correlation,
+      unavailableCode: 'plugin-catalog-unavailable',
+      validatesReadValue: (v): v is Record<string, unknown> =>
+        typeof v === 'object' && v !== null && !Array.isArray(v),
+      ports: {
+        verifyCaller: async () => {
+          const binding = options.callerBinding
+          return binding === undefined || binding === null
+            ? { state: 'unavailable' as const }
+            : { state: 'allowed' as const, value: { bindingRef: binding.correlation } }
+        },
+        verifyFrame: async () => {
+          const frame = options.framePolicySnapshot?.()
+          return frame === undefined || !frame.ready || frame.contaminated
+            ? { state: 'unavailable' as const }
+            : { state: 'allowed' as const, value: { frameGeneration: frame.generation } }
+        },
+        read: async () => {
+          if (options.marketController === undefined) return { state: 'unavailable' as const }
+          const value = request.mode === 'sources'
+            ? options.marketController.readSources()
+            : await options.marketController.readPage({
+              kind: request.kind ?? 'plugin',
+              ...(request.sourceId === undefined ? {} : { sourceId: request.sourceId }),
+              ...(request.view === undefined ? {} : { view: request.view }),
+              query: request.query,
+              ...(request.category === undefined ? {} : { category: request.category }),
+              limit: request.limit,
+              ...(request.offset === undefined ? {} : { offset: request.offset }),
+            })
+          return { state: 'allowed' as const, value: value as unknown as Record<string, unknown> }
         },
         checkPostReadFreshness: async (frameGeneration) => {
           const frame = options.framePolicySnapshot?.()

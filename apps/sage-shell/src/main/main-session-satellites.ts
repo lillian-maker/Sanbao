@@ -34,10 +34,17 @@ import { createMcpStore, type McpSaveRequest } from './mcp.js'
 import { createToolsCatalogReader } from './tool-catalog.js'
 import { createPluginCatalogReader } from './plugin-catalog.js'
 import { createPluginInstallStore } from './plugin-install.js'
-import { createGenerationMatrixOverlayMinter } from './generation-matrix-overlay.js'
+import { createPackagedPnpmInstall } from './packaged-pnpm.js'
+import { createMarketController } from './market/market-controller.js'
+import { installSkillFiles } from './skill-install.js'
+import { writeExtensionsCategoryLayer } from './extensions.js'
+import { generationProfileDir } from '../profile/paths.js'
+import { createGenerationMatrixOverlayMinter, GENERATION_MATRIX_OVERLAY_FILE } from './generation-matrix-overlay.js'
+import { materializePackagedPluginGeneration } from '../profile/packaged-plugin-generation.js'
+import { resolveLoginShellPath } from './login-shell-env.js'
 import { compareArtifactSetDigest, readRecordedArtifactSetDigest } from '../profile/artifact-set-recording.js'
 import { isExtensionsRuntimeState } from './app-service-verdicts.js'
-import type { ExtensionsRuntimeState, PluginInstallRouteRequest } from '../appservice/contracts.js'
+import type { ExtensionsRuntimeState } from '../appservice/contracts.js'
 import type { SagePaths } from '../profile/paths.js'
 import type { createRuntimeInventoryReadiness } from './runtime-inventory-readiness.js'
 
@@ -220,16 +227,37 @@ export function createSessionSatellitesWiring(deps: SessionSatellitesDeps) {
   // here (same facts the materialize script uses) rather than threaded through index.ts.
   const shellRoot = fileURLToPath(new URL('../..', import.meta.url))
   const repoRoot = fileURLToPath(new URL('../../../..', import.meta.url))
-  // T19 (ADR-0490): every dev-lineage generation transaction mints its own compatibility
-  // overlay — the same shipped publications the admission path loads. Packaged lineage
-  // refuses installs before this port ever runs, so it stays unwired there.
+  // T19 (ADR-0490): every generation transaction mints its own compatibility
+  // overlay — the same shipped publications the admission path loads. In packaged
+  // lineage the publications ride inside `Resources/app/publications`, so the same
+  // minter resolves there; PM10 wires the clone transaction + bundled pnpm runner.
   const matrixOverlayMinter = createGenerationMatrixOverlayMinter({ now: () => new Date().toISOString() })
+  // PM10 (ADR-0534): packaged installs clone the ACTIVE generation and resolve
+  // through the bundled pnpm (`Resources/app/pnpm-runtime`) — env is resolved once,
+  // lazily, with the login-shell PATH Wave 1 already proved necessary on GUI launch.
+  let packagedEnv: Promise<NodeJS.ProcessEnv> | undefined
+  const packagedPnpm = app.isPackaged
+    ? createPackagedPnpmInstall({
+      shellRoot,
+      env: () => packagedEnv ??= (async () => {
+        const login = await resolveLoginShellPath({ env: process.env }).catch(() => null)
+        return {
+          ...process.env,
+          ...(login !== null && login.path !== undefined && login.path !== '' ? { PATH: login.path } : {}),
+          HOME: app.getPath('home'),
+        }
+      })(),
+    })
+    : undefined
   const pluginInstallStore = createPluginInstallStore({
     paths,
     packaged: app.isPackaged,
     seedDir: join(shellRoot, 'seed'),
     shellRoot,
     now: () => new Date().toISOString(),
+    materializePackaged: materializePackagedPluginGeneration,
+    ...(packagedPnpm === undefined ? {} : { packagedInstall: packagedPnpm }),
+    resealedArtifacts: [GENERATION_MATRIX_OVERLAY_FILE],
     mintCompatibilityOverlay: async (request) => {
       const mint = await matrixOverlayMinter(request)
       if (mint.kind === 'skipped') {
@@ -271,6 +299,32 @@ export function createSessionSatellitesWiring(deps: SessionSatellitesDeps) {
     },
     scheduleDelete: (request: { readonly matterRef: string, readonly sessionId: string, readonly id: string }) => schedule.remove({ sessionId: request.sessionId, id: request.id }),
     pluginCatalog: createPluginCatalogReader(),
+    marketController: createMarketController({
+      root: paths.root,
+      getActiveProfileDir: () => {
+        try {
+          const parsed = JSON.parse(readFileSync(paths.activeProfileFile, 'utf8')) as { generation?: unknown }
+          return typeof parsed.generation === 'string' && parsed.generation !== '' ? generationProfileDir(paths, parsed.generation) : null
+        } catch { return null }
+      },
+      getActiveGeneration: () => {
+        try {
+          const parsed = JSON.parse(readFileSync(paths.activeProfileFile, 'utf8')) as { generation?: unknown }
+          return typeof parsed.generation === 'string' && parsed.generation !== '' ? parsed.generation : null
+        } catch { return null }
+      },
+      installPlugin: (req) => pluginInstallStore.install(req),
+      togglePlugin: (req) => pluginInstallStore.toggle(req),
+      checkPluginUpdate: (req) => pluginInstallStore.checkUpdate(req),
+      updatePlugin: (req) => pluginInstallStore.update(req),
+      uninstallPlugin: (req) => pluginInstallStore.uninstall(req),
+      installSkill: (req) => {
+        const res = installSkillFiles(paths.harnessHome, req.id, req.files)
+        if (res.state !== 'installed') return { ok: false, code: res.code }
+        writeExtensionsCategoryLayer(paths, 'skills', [{ id: req.id, name: req.displayName, version: req.version }])
+        return { ok: true, id: req.id }
+      },
+    }),
     // T16 (ADR-0477): the host pluginManager inventory fold — the only runtime evidence the
     // preinstalled market cards may cite. A bridge refusal or an unreadable fold degrades to
     // a named unavailable; nothing here claims installation.
@@ -306,7 +360,7 @@ export function createSessionSatellitesWiring(deps: SessionSatellitesDeps) {
       callBridge: (endpoint, payload) => host.bridgeCall(endpoint, payload),
       ...(deps.approvalGrants === undefined ? {} : { grants: deps.approvalGrants }),
     }),
-    pluginInstall: (request: PluginInstallRouteRequest) => pluginInstallStore.install(request),
+    pluginInstall: (request: import('../appservice/contracts.js').PluginInstallLegacyRequest) => pluginInstallStore.install(request),
     pluginInstallStatus: () => pluginInstallStore.status(),
   }
   return { inputSelections, sendWithSelections, planMode, approvals, modelQueue, terminal, jobs, schedule, feedback, searchWiring, sideChatWiring, capabilityWiring }

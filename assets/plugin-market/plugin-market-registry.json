@@ -51,15 +51,17 @@
       "displayName": "Nexscope",
       "tier": "recommended",
       "origin": "community",
-      "trust": "verified",
+      "trust": "unverified",
       "installSpec": "@nexscope/dsh-nexscope",
       "summary": "Amazon / TikTok / Temu / Shopee / 1688 / eBay 多平台电商调研工具集",
       "ecomReason": "一个插件覆盖选品、竞品、关键词与多平台数据采集",
       "category": "数据分析",
       "peerRange": ">=0.2.0-rc.2 <0.3.0",
       "peerOk": "ok",
-      "peerNote": "已解析 manifest engines.dsh >=0.2.0-rc.2 <0.3.0（原卡片漏上界，已按实装包更正）；0.2.1-rc.5 实测经世代管线安装激活，fiberPhase:active、8 个 nexscope_* 工具模型可见",
-      "credentials": ["Nexscope 付费账号 OAuth 登录（nexscope_sign_in 交互授权，非静态 key）"],
+      "peerNote": "已解析 manifest engines.dsh >=0.2.0-rc.2 <0.3.0，dshPeerOk 判 ok；但 0.2.2-rc.5 隔离根实测（2026-11-23）安装失败：peerDependencies 要求 @deepseek-ai/cordis ~4.0.5，Sage 出货 cordis@4.1.0，pnpm ERR_PNPM_PEER_DEP_ISSUES 拒绝解析；上游发布兼容版前保持未验证",
+      "credentials": [
+        "Nexscope 付费账号 OAuth 登录（nexscope_sign_in 交互授权，非静态 key）"
+      ],
       "permissions": "第三方 npm 包，安装时可能执行 install/build scripts；安装前请确认来源可信",
       "homepage": "https://www.npmjs.com/package/@nexscope/dsh-nexscope"
     },
@@ -76,8 +78,10 @@
       "category": "自动化",
       "peerRange": "^0.1.5-rc.3 || ^0.2.0-rc.1",
       "peerOk": "ok",
-      "peerNote": "无 engines.dsh；已解析 manifest 全部 dsh-* peer 为 ^0.1.5-rc.3 || ^0.2.0-rc.1（原卡片误写 >=，已更正），0.2.1-rc.5 实测经世代管线安装激活；lazyTools 默认开，bsk_* 六工具在 browser-skill skill 调用后武装",
-      "credentials": ["本机 bsk CLI 与浏览器扩展，使用已登录浏览器会话"],
+      "peerNote": "无 engines.dsh；已解析 manifest 全部 dsh-* peer 为 ^0.1.5-rc.3 || ^0.2.0-rc.1；0.2.2-rc.5 隔离根实测（2026-11-23）：世代管线安装激活、pluginManager inventory fiberPhase:active、卸载后台账/补丁/依赖/node_modules 零残留；lazyTools 默认开，bsk_* 六工具在 browser-skill skill 调用后武装",
+      "credentials": [
+        "本机 bsk CLI 与浏览器扩展，使用已登录浏览器会话"
+      ],
       "permissions": "第三方 npm 包，安装时可能执行 install/build scripts；会操作本机浏览器会话，安装前请确认来源可信",
       "homepage": "https://www.npmjs.com/package/@wxg-prc-cpg/browser-skill-dsh-plugin"
     },
@@ -95,7 +99,9 @@
       "peerRange": null,
       "peerOk": "unknown",
       "peerNote": "上游未声明 engines.dsh；安装前须由 pluginManager.inspect 校验 0.2.2-rc.5 兼容",
-      "credentials": ["对应 IM 平台 bot token 或扫码会话"],
+      "credentials": [
+        "对应 IM 平台 bot token 或扫码会话"
+      ],
       "permissions": "第三方 npm 包，安装时可能执行 install/build scripts；接入消息平台涉及账号凭据，安装前请确认来源可信",
       "homepage": "https://www.npmjs.com/package/@xmanrui/dsh-im"
     },
@@ -123,15 +129,17 @@
       "displayName": "Web Search Pro",
       "tier": "recommended",
       "origin": "community",
-      "trust": "unverified",
+      "trust": "verified",
       "installSpec": "dsh-web-search-pro",
       "summary": "多引擎搜索 + 社媒源 + 缓存 + 页面渲染",
       "ecomReason": "站外舆情、竞品声量与关键词趋势的一体化检索",
       "category": "数据分析",
-      "peerRange": null,
-      "peerOk": "unknown",
-      "peerNote": "npm 0.2.4 仍活跃但未声明 engines.dsh；安装前须由 pluginManager.inspect 校验",
-      "credentials": ["按启用的搜索引擎后端准备 API key"],
+      "peerRange": ">=0.2.0-rc.2 <0.2.1-0 || >=0.2.1-rc.2 <0.2.2-0 || >=0.2.2-rc.1 <0.2.3-0",
+      "peerOk": "ok",
+      "peerNote": "npm 0.2.4 活跃；无 engines.dsh，已解析 peerDependencies 全部 dsh-* peer 同取 >=0.2.0-rc.2 <0.2.1-0 || >=0.2.1-rc.2 <0.2.2-0 || >=0.2.2-rc.1 <0.2.3-0（含 0.2.2-rc.5）；隔离根实测安装激活、inventory active、卸载零残留；可选 ctx.get('browser') 注入，缺 @anweat/dsh-browser 时非浏览器后端仍可用",
+      "credentials": [
+        "按启用的搜索引擎后端准备 API key"
+      ],
       "permissions": "第三方 npm 包，安装时可能执行 install/build scripts；安装前请确认来源可信",
       "homepage": "https://www.npmjs.com/package/dsh-web-search-pro"
     },

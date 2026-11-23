@@ -98,7 +98,7 @@ export interface ServiceOptions {
   readonly mcpWrite?: (request: McpRouteWriteRequest) => Promise<Response>
   /** T16 (ADR-0477): the community plugin catalog proxy read; absent keeps the named
    *  plugin-catalog denial instead of an empty directory. */
-  readonly extensionsCatalogRead?: (request: { readonly query: string, readonly limit: number }) => Promise<Response>
+  readonly extensionsCatalogRead?: (request: import('./contracts.js').PluginCatalogQuery) => Promise<Response>
   /** T17 (ADR-0486): the generational plugin install — status read + install write;
    *  absent keeps the named plugin-install denial. */
   readonly pluginInstallRead?: () => Promise<Response>

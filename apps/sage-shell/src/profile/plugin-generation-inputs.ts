@@ -153,6 +153,8 @@ export function unmetDshRequirements(
   return unmet
 }
 
+export type PluginStageInstall = (profileDir: string) => Promise<void>
+
 function runPnpmInstall(profileDir: string): Promise<void> {
   return new Promise((resolve, reject) => {
     const child = spawn('pnpm', ['install', '--dir', profileDir, '--prod', '--ignore-scripts'], {
@@ -202,7 +204,9 @@ async function readResolvedPluginManifest(profileDir: string, name: string): Pro
  */
 export function createPluginApplyInputs(
   dependencies: Readonly<Record<string, string>>,
+  options: { readonly install?: PluginStageInstall } = {},
 ): (profileDir: string) => Promise<void> {
+  const install = options.install ?? runPnpmInstall
   const additions = Object.entries(dependencies).sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0))
   return async (profileDir: string): Promise<void> => {
     if (additions.length === 0) return
@@ -227,8 +231,56 @@ export function createPluginApplyInputs(
     manifest.dependencies = existing
     // The stage is disposable: a torn write here dies with the stage, never in a generation.
     await writeStageManifest(manifestPath, manifest)
-    await runPnpmInstall(profileDir)
+    await install(profileDir)
     for (const [name] of additions) {
+      const resolved = await readResolvedPluginManifest(profileDir, name)
+      const unmet = unmetDshRequirements(resolved)
+      if (Object.keys(unmet).length > 0) {
+        throw new PluginInstallError(
+          'incompatible-version',
+          `${name} is incompatible with dsh ${SAGE_DSH_PEER_VERSION}: ${JSON.stringify(unmet)}`,
+        )
+      }
+    }
+  }
+}
+
+/**
+ * PM10/PM11 (ADR-0534): the packaged-lineage applier. A cloned generation already carries
+ * every previously installed plugin dep, so additive merge cannot express uninstall or
+ * downgrade — this variant REWRITES `dependencies` to the exact desired set the caller
+ * computed (base deps minus retired ledger names, plus the current ledger). `judge`
+ * names the ledger packages whose resolved manifests get the pinned peer re-check;
+ * base deps are already attested inside the cloned generation and are not re-judged.
+ */
+export function createDesiredSetPluginApplyInputs(
+  input: {
+    readonly dependencies: Readonly<Record<string, string>>
+    readonly judge: readonly string[]
+  },
+  options: { readonly install?: PluginStageInstall } = {},
+): (profileDir: string) => Promise<void> {
+  const install = options.install ?? runPnpmInstall
+  const desired = Object.fromEntries(
+    Object.entries(input.dependencies).sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0)),
+  )
+  const judge = [...input.judge].sort()
+  return async (profileDir: string): Promise<void> => {
+    const manifestPath = join(profileDir, 'package.json')
+    let manifest: unknown
+    try {
+      manifest = JSON.parse(await readFile(manifestPath, 'utf8'))
+    } catch {
+      throw new PluginInstallError('plugin-manifest-unreadable', 'staged profile manifest is not readable')
+    }
+    if (!isRecordValue(manifest)) {
+      throw new PluginInstallError('plugin-manifest-unreadable', 'staged profile manifest is not an object')
+    }
+    manifest.dependencies = desired
+    await writeStageManifest(manifestPath, manifest)
+    await install(profileDir)
+    for (const name of judge) {
+      if (desired[name] === undefined) continue
       const resolved = await readResolvedPluginManifest(profileDir, name)
       const unmet = unmetDshRequirements(resolved)
       if (Object.keys(unmet).length > 0) {

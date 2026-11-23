@@ -13,7 +13,7 @@
 
 export type DshPeerStatus = 'ok' | 'incompatible' | 'unknown'
 
-export const SAGE_DSH_PEER_VERSION = '0.2.1-rc.5'
+export const SAGE_DSH_PEER_VERSION = '0.2.2-rc.5'
 
 interface SemverLike {
   readonly major: number

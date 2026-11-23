@@ -9,32 +9,38 @@ import { describe, expect, it, vi } from 'vitest'
 import { dshPeerOk, SAGE_DSH_PEER_VERSION } from '../src/main/dsh-peer-compat.js'
 import { createPluginCatalogReader } from '../src/main/plugin-catalog.js'
 
-describe('dsh-peer-compat: semver range evaluation against the pinned 0.2.1-rc.5 peer', () => {
+describe('dsh-peer-compat: semver range evaluation against the pinned 0.2.2-rc.5 peer', () => {
   it('resolves the documented trap ranges', () => {
-    expect(SAGE_DSH_PEER_VERSION).toBe('0.2.1-rc.5')
+    expect(SAGE_DSH_PEER_VERSION).toBe('0.2.2-rc.5')
     // The npm latest trap: a ^0.1.x train is refused on a 0.2.x peer.
     expect(dshPeerOk('^0.1.5')).toBe('incompatible')
     expect(dshPeerOk('^0.1.5-rc.3')).toBe('incompatible')
     expect(dshPeerOk('>=0.2.0-rc.2')).toBe('ok')
     expect(dshPeerOk('^0.1.5-rc.3 || >=0.2.0-rc.1')).toBe('ok')
-    // Our own train's floor satisfies; the NEXT train's floor must refuse honestly.
+    // Our own train's floor satisfies; release floors above the rc pin still refuse
+    // honestly (0.2.2-rc.5 < 0.2.2), and the next trains refuse outright.
     expect(dshPeerOk('>=0.2.1-rc.1')).toBe('ok')
     expect(dshPeerOk('>=0.2.2')).toBe('incompatible')
+    expect(dshPeerOk('>=0.2.3')).toBe('incompatible')
+    expect(dshPeerOk('>=0.3.0')).toBe('incompatible')
   })
 
   it('covers caret, tilde, exact, wildcard, hyphen and mixed comparators (runtime includePrerelease rule)', () => {
     // The runtime evaluator (dsh-app-boot) tests ranges with includePrerelease: bounds
-    // decide, no prerelease-tuple opt-in — `^0.2.0`/`~0.2.0`/`*`/`0.x` all accept the rc
-    // pin while `~0.2.1` still rejects it on the `>=0.2.1` bound.
+    // decide, no prerelease-tuple opt-in — `^0.2.0`/`~0.2.0`/`~0.2.1`/`*`/`0.x` all accept
+    // the rc pin while exact pins of other builds still reject it.
     expect(dshPeerOk('^0.2.0')).toBe('ok')
     expect(dshPeerOk('^0.2.0-rc.1')).toBe('ok')
     expect(dshPeerOk('~0.2.0')).toBe('ok')
-    expect(dshPeerOk('~0.2.1')).toBe('incompatible')
+    expect(dshPeerOk('~0.2.1')).toBe('ok')
     expect(dshPeerOk('~0.1.9')).toBe('incompatible')
-    expect(dshPeerOk('0.2.1-rc.5')).toBe('ok')
-    expect(dshPeerOk('=0.2.1-rc.5')).toBe('ok')
+    expect(dshPeerOk('0.2.2-rc.5')).toBe('ok')
+    expect(dshPeerOk('=0.2.2-rc.5')).toBe('ok')
+    expect(dshPeerOk('0.2.1-rc.5')).toBe('incompatible')
+    expect(dshPeerOk('=0.2.1-rc.5')).toBe('incompatible')
     expect(dshPeerOk('0.2.0-rc.2')).toBe('incompatible')
     expect(dshPeerOk('0.2.1')).toBe('incompatible')
+    expect(dshPeerOk('0.2.2')).toBe('incompatible')
     expect(dshPeerOk('*')).toBe('ok')
     expect(dshPeerOk('0.2.x')).toBe('ok')
     expect(dshPeerOk('0.x')).toBe('ok')
