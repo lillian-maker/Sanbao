@@ -1,0 +1,201 @@
+#!/usr/bin/env node
+/**
+ * A22+ (ADR-0528): Standalone Read-Only Stdio MCP Server for Cross-Border Deterministic Operators.
+ *
+ * Speaks JSON-RPC 2.0 newline-delimited MCP (`protocolVersion: "2024-11-05"`) over stdin/stdout,
+ * exposing `commerce_margin_calc`, `commerce_freight_calc`, `commerce_1688_sourcing_calc`, and
+ * `commerce_compliance_check` backed directly by `executeCommerceOperatorCall` so the Host LLM
+ * can invoke deterministic penny-accurate calculations mid-turn without inventing numbers.
+ */
+import { createInterface } from 'node:readline'
+import { resolve } from 'node:path'
+import { pathToFileURL } from 'node:url'
+
+import {
+  executeCommerceOperatorCall,
+  type CommerceOperatorCall,
+  type CommerceOperatorName,
+} from './commerce-operator-service.js'
+
+export const COMMERCE_MCP_SERVER_NAME = 'sage-commerce-operators'
+export const COMMERCE_MCP_SERVER_VERSION = '1.0.0'
+export const COMMERCE_MCP_PROTOCOL_VERSION = '2024-11-05'
+
+export const COMMERCE_MCP_TOOL_DEFINITIONS = [
+  {
+    name: 'commerce_margin_calc',
+    description: '确定性核算跨境单品净利、净利率、ROI 与盈亏平衡 ROAS（分位精度）。',
+    inputSchema: {
+      type: 'object',
+      required: ['salePriceUsd', 'unitCostCny'],
+      properties: {
+        salePriceUsd: { type: 'number', description: '目标售价（USD）' },
+        unitCostCny: { type: 'number', description: '单件采购成本（CNY）' },
+        firstLegFreightUsd: { type: 'number', description: '头程运费（USD，默认 1.8）' },
+        fbaFeeUsd: { type: 'number', description: '尾程/FBA 配送费（USD，默认 4.5）' },
+        platformReferralRate: { type: 'number', description: '平台佣金率（默认 0.15）' },
+        adAcosRate: { type: 'number', description: '广告占比（默认 0.15）' },
+        returnAllowanceRate: { type: 'number', description: '退货损益预留率（默认 0.04）' },
+        fxUsdToCny: { type: 'number', description: '美元兑人民币汇率（默认 7.2）' },
+      },
+    },
+  },
+  {
+    name: 'commerce_freight_calc',
+    description: '确定性核算材积重（L×W×H/6000）、计费重与空运/海运头程折算成本。',
+    inputSchema: {
+      type: 'object',
+      required: ['actualWeightKg', 'lengthCm', 'widthCm', 'heightCm'],
+      properties: {
+        actualWeightKg: { type: 'number', description: '实重（kg）' },
+        lengthCm: { type: 'number', description: '长（cm）' },
+        widthCm: { type: 'number', description: '宽（cm）' },
+        heightCm: { type: 'number', description: '高（cm）' },
+        airRateCnyPerKg: { type: 'number', description: '空运单价（CNY/kg，默认 42）' },
+        seaRateCnyPerKg: { type: 'number', description: '海运单价（CNY/kg，默认 11）' },
+        fxUsdToCny: { type: 'number', description: '汇率（默认 7.2）' },
+      },
+    },
+  },
+  {
+    name: 'commerce_1688_sourcing_calc',
+    description: '确定性核算 1688 起订量（MOQ）含国内运费与包材的批次总资金与单件到仓成本。',
+    inputSchema: {
+      type: 'object',
+      required: ['unitPriceCny', 'moqUnits'],
+      properties: {
+        unitPriceCny: { type: 'number', description: '工厂单价（CNY）' },
+        moqUnits: { type: 'integer', description: '起订量（件）' },
+        domesticShippingCny: { type: 'number', description: '国内头程运费（CNY）' },
+        packagingPerUnitCny: { type: 'number', description: '单件包材与贴标费（CNY）' },
+        fxUsdToCny: { type: 'number', description: '汇率（默认 7.2）' },
+      },
+    },
+  },
+  {
+    name: 'commerce_compliance_check',
+    description: '扫描欧美日站点 Listing 违禁绝对化宣称并返回目标市场必查认证清单。',
+    inputSchema: {
+      type: 'object',
+      required: ['market', 'listingText'],
+      properties: {
+        market: { type: 'string', enum: ['US', 'DE', 'EU', 'UK', 'JP'], description: '目标站点' },
+        category: { type: 'string', description: '类目（可选）' },
+        listingText: { type: 'string', description: '待审查文案全文' },
+      },
+    },
+  },
+] as const
+
+const VALID_OPERATORS = new Set<CommerceOperatorName>([
+  'commerce_margin_calc',
+  'commerce_freight_calc',
+  'commerce_1688_sourcing_calc',
+  'commerce_compliance_check',
+])
+
+function isRecord(v: unknown): v is Record<string, unknown> {
+  return typeof v === 'object' && v !== null && !Array.isArray(v)
+}
+
+export interface JsonRpcResponse {
+  readonly jsonrpc: '2.0'
+  readonly id: string | number | null
+  readonly result?: unknown
+  readonly error?: { readonly code: number; readonly message: string }
+}
+
+/** Pure JSON-RPC 2.0 handler for MCP stdio framing; returns null for notifications (no id). */
+export function handleCommerceMcpMessage(raw: unknown): JsonRpcResponse | null {
+  if (!isRecord(raw) || raw.jsonrpc !== '2.0' || typeof raw.method !== 'string') {
+    return {
+      jsonrpc: '2.0',
+      id: null,
+      error: { code: -32600, message: 'Invalid JSON-RPC 2.0 request' },
+    }
+  }
+  const hasId = raw.id !== undefined
+  const id = typeof raw.id === 'string' || typeof raw.id === 'number' ? raw.id : null
+  if (!hasId) return null
+
+  if (raw.method === 'initialize') {
+    return {
+      jsonrpc: '2.0',
+      id,
+      result: {
+        protocolVersion: COMMERCE_MCP_PROTOCOL_VERSION,
+        capabilities: { tools: { listChanged: false } },
+        serverInfo: { name: COMMERCE_MCP_SERVER_NAME, version: COMMERCE_MCP_SERVER_VERSION },
+      },
+    }
+  }
+
+  if (raw.method === 'ping') {
+    return { jsonrpc: '2.0', id, result: {} }
+  }
+
+  if (raw.method === 'tools/list') {
+    return {
+      jsonrpc: '2.0',
+      id,
+      result: { tools: COMMERCE_MCP_TOOL_DEFINITIONS },
+    }
+  }
+
+  if (raw.method === 'tools/call') {
+    const params = isRecord(raw.params) ? raw.params : null
+    const toolName = typeof params?.name === 'string' ? params.name : ''
+    const args = isRecord(params?.arguments) ? params.arguments : null
+    if (!VALID_OPERATORS.has(toolName as CommerceOperatorName) || args === null) {
+      return {
+        jsonrpc: '2.0',
+        id,
+        error: { code: -32602, message: `Unknown or malformed operator call: ${toolName}` },
+      }
+    }
+    const call = { ...args, operator: toolName } as unknown as CommerceOperatorCall
+    const outcome = executeCommerceOperatorCall(call)
+    return {
+      jsonrpc: '2.0',
+      id,
+      result: {
+        content: [{ type: 'text', text: JSON.stringify(outcome) }],
+        isError: !outcome.ok,
+      },
+    }
+  }
+
+  return {
+    jsonrpc: '2.0',
+    id,
+    error: { code: -32601, message: `Method not found: ${raw.method}` },
+  }
+}
+
+function startStdioLoop(): void {
+  const rl = createInterface({ input: process.stdin, crlfDelay: Infinity })
+  rl.on('line', (line) => {
+    const trimmed = line.trim()
+    if (trimmed === '') return
+    let parsed: unknown
+    try {
+      parsed = JSON.parse(trimmed)
+    } catch {
+      const errResp: JsonRpcResponse = {
+        jsonrpc: '2.0',
+        id: null,
+        error: { code: -32700, message: 'Parse error' },
+      }
+      process.stdout.write(`${JSON.stringify(errResp)}\n`)
+      return
+    }
+    const response = handleCommerceMcpMessage(parsed)
+    if (response !== null) {
+      process.stdout.write(`${JSON.stringify(response)}\n`)
+    }
+  })
+}
+
+if (process.argv[1] !== undefined && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) {
+  startStdioLoop()
+}

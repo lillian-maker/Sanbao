@@ -13,6 +13,7 @@ import { explainRefusal } from './reason-copy.js'
 import { ReviewReportsSection } from './review-reports-section.js'
 import { SessionHistoryBanner } from './session-history-banner.js'
 import { SessionParallelSubRunsCard } from './session-parallel-subruns.js'
+import { readCompanionBrowserEnabled, SessionCompanionBrowserPanel } from './session-companion-browser.js'
 import { SessionStageRail } from './session-stage-rail.js'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 
@@ -772,6 +773,7 @@ export function DesktopSessionView({
           materialsContent={<MaterialsSection {...(attachments === undefined ? {} : { attachments })} />}
           {...(attachments !== undefined && attachments.state === 'read' ? { materialsCount: attachments.items.length } : {})}
           {...(effectiveParticipants === undefined ? {} : { participants: effectiveParticipants })}
+          {...(readCompanionBrowserEnabled() ? { companionBrowser: <SessionCompanionBrowserPanel {...(onSuggest === undefined ? {} : { onInsertExcerpt: (txt) => onSuggest(txt, true) })} /> } : {})}
           {...(toolResults === null ? {} : { trajectory: <ProcessTrajectory toolResults={toolResults} {...(turnProcess === undefined ? {} : { turnProcess })} {...(onArtifactOpen === undefined ? {} : { onArtifactOpen })} {...(onOpenExternal === undefined ? {} : { onOpenExternal })} {...(onSuggest === undefined ? {} : { onSuggest })} /> })}
           threadSections={[
             ...(sideChats !== null ? [{ id: 'sidechats', label: `侧聊${sideChats.state === 'read' && sideChats.items.length > 0 ? ` ${String(sideChats.items.length)}` : ''}`, content: <SideChatsSection sideChats={sideChats} {...(matterRef === undefined ? {} : { matterRef })} {...(onSideChatChanged === undefined ? {} : { onChanged: onSideChatChanged })} /> }] : []),

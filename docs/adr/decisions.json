@@ -20633,6 +20633,37 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0528",
+      "title": "ADR-0528 · 跨境算子独立 stdio MCP、手机审批 HTTP 桥与右栏受控伴随浏览器",
+      "status": "accepted（2026-11-22，用户批准启动方案 2 运行时深度接线）",
+      "date": "2026-11-22",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "以独立只读 stdio MCP 服务暴露四项跨境确定性核算算子，经 runtime-capabilities-store 受控写入 cordis.local.patch.yml 挂载。",
+          "constraints": [
+            "零外部 MCP SDK 依赖",
+            "工具调用全部委托 executeCommerceOperatorCall 确定性算子"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "手机审批桥默认停服，仅在签发一次性 6 位 OTP 时绑定随机空闲端口，OTP 首次换取 Bearer 后立即焚毁，吊销立即关闭监听套接字。",
+          "constraints": [
+            "严格使用 timingSafeEqual 校验 OTP 与 Bearer",
+            "禁止暴露任意文件读写或终端执行接口"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "会话右栏按需挂载受控沙盒伴随浏览器，拦截 file/javascript/data 协议与 169.254.169.254 等 SSRF 地址，摘录文本强制包裹 <untrusted_reference>。",
+          "constraints": [
+            "未开启时右栏保持零浏览器标签"
+          ]
+        }
+      ]
     }
   ]
 }

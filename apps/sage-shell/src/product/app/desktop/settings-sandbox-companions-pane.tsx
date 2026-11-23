@@ -10,12 +10,14 @@
 import { useState, type ReactNode } from 'react'
 import { createDesktopKnowledgeBase } from './client.js'
 import { explainRefusal } from './reason-copy.js'
+import { readCompanionBrowserEnabled, writeCompanionBrowserEnabled } from './session-companion-browser.js'
 
 export interface SandboxCapabilitiesViewState {
   readonly sandboxMode: 'workspace-write' | 'read-only'
   readonly agentTeamEnabled: boolean
   readonly worktreeIsolationEnabled: boolean
   readonly sessionSearchEnabled: boolean
+  readonly commerceOperatorsMcpEnabled: boolean
   readonly companionBrowserEnabled: boolean
   readonly pairingCode: string | null
 }
@@ -25,6 +27,7 @@ const DEFAULT_VIEW: SandboxCapabilitiesViewState = {
   agentTeamEnabled: true,
   worktreeIsolationEnabled: false,
   sessionSearchEnabled: false,
+  commerceOperatorsMcpEnabled: false,
   companionBrowserEnabled: false,
   pairingCode: null,
 }
@@ -34,7 +37,11 @@ export function SettingsSandboxCompanionsSection({
 }: {
   readonly initialState?: Partial<SandboxCapabilitiesViewState> | undefined
 }): ReactNode {
-  const [state, setState] = useState<SandboxCapabilitiesViewState>({ ...DEFAULT_VIEW, ...initialState })
+  const [state, setState] = useState<SandboxCapabilitiesViewState>(() => ({
+    ...DEFAULT_VIEW,
+    companionBrowserEnabled: readCompanionBrowserEnabled(),
+    ...initialState,
+  }))
   const [busy, setBusy] = useState(false)
   const [note, setNote] = useState('')
 
@@ -44,6 +51,7 @@ export function SettingsSandboxCompanionsSection({
       readonly agentTeamEnabled?: boolean
       readonly worktreeIsolationEnabled?: boolean
       readonly sessionSearchEnabled?: boolean
+      readonly commerceOperatorsMcpEnabled?: boolean
       readonly companionBrowserEnabled?: boolean
       readonly mobilePairingAction?: 'mint' | 'revoke'
     },
@@ -57,11 +65,15 @@ export function SettingsSandboxCompanionsSection({
         setNote(explainRefusal('安全与基座策略更新未生效', outcome.code ?? 'knowledge-store-unavailable'))
         return
       }
+      if (patch.companionBrowserEnabled !== undefined) {
+        writeCompanionBrowserEnabled(patch.companionBrowserEnabled)
+      }
       setState((prev) => ({
         sandboxMode: patch.sandboxMode ?? prev.sandboxMode,
         agentTeamEnabled: patch.agentTeamEnabled ?? prev.agentTeamEnabled,
         worktreeIsolationEnabled: patch.worktreeIsolationEnabled ?? prev.worktreeIsolationEnabled,
         sessionSearchEnabled: patch.sessionSearchEnabled ?? prev.sessionSearchEnabled,
+        commerceOperatorsMcpEnabled: patch.commerceOperatorsMcpEnabled ?? prev.commerceOperatorsMcpEnabled,
         companionBrowserEnabled: patch.companionBrowserEnabled ?? prev.companionBrowserEnabled,
         pairingCode: patch.mobilePairingAction === 'mint'
           ? (outcome.baseId?.startsWith('PAIR:') ? outcome.baseId.slice(5) : '已签发')
@@ -118,6 +130,14 @@ export function SettingsSandboxCompanionsSection({
           </span>
           <input type="checkbox" aria-label="启用会话全文检索加速" checked={state.sessionSearchEnabled} disabled={busy}
             onChange={(e) => applyPatch({ sessionSearchEnabled: e.currentTarget.checked }, e.currentTarget.checked ? '已开启会话全文检索加速。' : '已关闭会话全文检索加速。')} />
+        </li>
+        <li className="settings-observed-row">
+          <span className="settings-row-text">
+            <strong>跨境确定性核算算子 MCP（stdio）</strong>
+            <small>向模型暴露只读 stdio MCP 工具（毛利、材积重、1688 到仓成本与站点合规检查）。</small>
+          </span>
+          <input type="checkbox" aria-label="启用跨境确定性核算算子 MCP" checked={state.commerceOperatorsMcpEnabled} disabled={busy}
+            onChange={(e) => applyPatch({ commerceOperatorsMcpEnabled: e.currentTarget.checked }, e.currentTarget.checked ? '已挂载跨境确定性核算算子 MCP 并重封代际。' : '已停用跨境确定性核算算子 MCP。')} />
         </li>
         <li className="settings-observed-row">
           <span className="settings-row-text">

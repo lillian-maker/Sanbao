@@ -191,7 +191,7 @@ function ArtifactVersionsEntry({ artifactId, name }: { readonly artifactId: stri
 }
 
 /** ADR-0300 + WP-3e: the right rail — task thread, artifacts, materials, and caller-supplied panels. */
-export function ArtifactRail({ title, turnProcess, artifacts, materialsContent, materialsCount, participants, threadSections, trajectory, onArtifactOpen, onArtifactRetry, onArtifactClose, onArtifactFullscreen, onArtifactWindow, onObserve, observeBusy, observeNote }: {
+export function ArtifactRail({ title, turnProcess, artifacts, materialsContent, materialsCount, participants, companionBrowser, threadSections, trajectory, onArtifactOpen, onArtifactRetry, onArtifactClose, onArtifactFullscreen, onArtifactWindow, onObserve, observeBusy, observeNote }: {
   readonly title: string
   readonly turnProcess?: DesktopTurnProcess
   /** Absent means the state slot was never read — NOT that there are no artifacts. The two
@@ -204,6 +204,8 @@ export function ArtifactRail({ title, turnProcess, artifacts, materialsContent, 
   readonly materialsCount?: number
   /** Real session participants — the 参与者 tab exists only when this list is non-empty. */
   readonly participants?: readonly ArtifactRailParticipant[]
+  /** B03b+ (ADR-0528): opt-in controlled sandboxed companion browser panel; absent when disabled. */
+  readonly companionBrowser?: ReactNode | undefined
   /** Session-owned panels rendered as collapsible sections inside 进度 (see the type's doc). */
   readonly threadSections?: readonly ArtifactRailThreadSection[]
   /** A1 trajectory view: the folded process nodes rendered flat inside 进度, above the
@@ -234,6 +236,7 @@ export function ArtifactRail({ title, turnProcess, artifacts, materialsContent, 
       ...(tab.id === 'materials' && materialsCount !== undefined ? { count: materialsCount } : {}),
     })),
     ...(participantRows.length > 0 ? [{ id: 'participants', label: '参与者', count: participantRows.length }] : []),
+    ...(companionBrowser === undefined ? [] : [{ id: 'browser', label: '浏览器' }]),
     ...(previewTab === null ? [] : [previewTab]),
   ].slice(0, ARTIFACT_RAIL_TAB_LIMIT)
   const [activeTab, setActiveTab] = useState<string>('thread')
@@ -348,6 +351,13 @@ export function ArtifactRail({ title, turnProcess, artifacts, materialsContent, 
             <span className="rail-participant-role">{participant.role}</span>
           </li>)}
         </ul>
+      </section>
+      : null}
+    {companionBrowser !== undefined
+      ? <section className="rail-section rail-browser" aria-label="浏览器" role="region"
+        id="artifact-rail-panel-browser" aria-labelledby="artifact-rail-tab-browser" hidden={shownTab !== 'browser'}>
+        <header className="artifact-rail-header"><strong>受控伴随浏览器</strong></header>
+        {companionBrowser}
       </section>
       : null}
     {previewTab !== null

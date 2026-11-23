@@ -695,12 +695,13 @@ export type KnowledgeBaseCreateRequest =
     readonly targetVersion: string
   }
   | {
-    /** B02 + B03 (ADR-0526): governed 0.2.2-rc.5 native capabilities, sandbox mode & mobile pairing update. */
+    /** B02 + B03 (ADR-0526 + ADR-0528): governed 0.2.2-rc.5 native capabilities, commerce MCP, sandbox mode & mobile pairing update. */
     readonly kind: 'runtime-capabilities-update'
     readonly sandboxMode?: 'workspace-write' | 'read-only'
     readonly agentTeamEnabled?: boolean
     readonly worktreeIsolationEnabled?: boolean
     readonly sessionSearchEnabled?: boolean
+    readonly commerceOperatorsMcpEnabled?: boolean
     readonly companionBrowserEnabled?: boolean
     readonly mobilePairingAction?: 'mint' | 'revoke'
   }

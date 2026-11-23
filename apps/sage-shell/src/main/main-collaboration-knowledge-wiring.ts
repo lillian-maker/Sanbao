@@ -16,9 +16,14 @@ import { inboxDropDir } from './inbox-provider-file.js'
 import { mutateBillingStore, readBillingStore } from './billing-store.js'
 import { mutateWorkspaceRules, readWorkspaceRules } from './workspace-rules-store.js'
 import { createKnowledgeBase } from './knowledge-store.js'
+import { createMobileApprovalBridge } from './mobile-approval-bridge.js'
 import { applyRuntimeCapabilitiesSync } from './runtime-capabilities-store.js'
 
 export function createKnowledgeAndCollaborationWiring(paths: SagePaths) {
+  const mobileBridge = createMobileApprovalBridge({
+    listPendingApprovals: () => [],
+    answerApproval: () => ({ ok: false, code: 'no-active-approval-session' }),
+  })
   /** T12 / B2-9 / B2-10: discriminated-union knowledge & extension write port without colon-splitting or fake kb-<uuid>. */
   const knowledgeWiring = {
     knowledgeCreate: (request: KnowledgeBaseCreateRequest) => {
@@ -61,6 +66,11 @@ export function createKnowledgeAndCollaborationWiring(paths: SagePaths) {
       if (request.kind === 'runtime-capabilities-update') {
         const applied = applyRuntimeCapabilitiesSync(paths, request)
         if (!applied.ok) return { state: 'unavailable' as const, reason: 'knowledge-store-unavailable' as const }
+        if (request.mobilePairingAction === 'mint' && applied.config.mobilePairing.pairingCode !== null) {
+          void mobileBridge.mintPairing(applied.config.mobilePairing.pairingCode).catch(() => undefined)
+        } else if (request.mobilePairingAction === 'revoke') {
+          void mobileBridge.revoke().catch(() => undefined)
+        }
         const baseId = request.mobilePairingAction === 'mint' && applied.config.mobilePairing.pairingCode !== null
           ? `PAIR:${applied.config.mobilePairing.pairingCode}`
           : 'runtime-capabilities'

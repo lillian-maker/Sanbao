@@ -1699,12 +1699,13 @@ function parseKnowledgeWrite(body: string): KnowledgeBaseCreateRequest | undefin
     return { kind: 'artifact-restore-version', artifactId: artifactId.trim(), targetVersion: targetVersion.trim() }
   }
   if (record.kind === 'runtime-capabilities-update') {
-    const allowed = new Set(['kind', 'sandboxMode', 'agentTeamEnabled', 'worktreeIsolationEnabled', 'sessionSearchEnabled', 'companionBrowserEnabled', 'mobilePairingAction'])
+    const allowed = new Set(['kind', 'sandboxMode', 'agentTeamEnabled', 'worktreeIsolationEnabled', 'sessionSearchEnabled', 'commerceOperatorsMcpEnabled', 'companionBrowserEnabled', 'mobilePairingAction'])
     if (!Object.keys(record).every((k) => allowed.has(k))) return undefined
     if (record.sandboxMode !== undefined && record.sandboxMode !== 'workspace-write' && record.sandboxMode !== 'read-only') return undefined
     if (record.agentTeamEnabled !== undefined && typeof record.agentTeamEnabled !== 'boolean') return undefined
     if (record.worktreeIsolationEnabled !== undefined && typeof record.worktreeIsolationEnabled !== 'boolean') return undefined
     if (record.sessionSearchEnabled !== undefined && typeof record.sessionSearchEnabled !== 'boolean') return undefined
+    if (record.commerceOperatorsMcpEnabled !== undefined && typeof record.commerceOperatorsMcpEnabled !== 'boolean') return undefined
     if (record.companionBrowserEnabled !== undefined && typeof record.companionBrowserEnabled !== 'boolean') return undefined
     if (record.mobilePairingAction !== undefined && record.mobilePairingAction !== 'mint' && record.mobilePairingAction !== 'revoke') return undefined
     return {
@@ -1713,6 +1714,7 @@ function parseKnowledgeWrite(body: string): KnowledgeBaseCreateRequest | undefin
       ...(record.agentTeamEnabled === undefined ? {} : { agentTeamEnabled: record.agentTeamEnabled }),
       ...(record.worktreeIsolationEnabled === undefined ? {} : { worktreeIsolationEnabled: record.worktreeIsolationEnabled }),
       ...(record.sessionSearchEnabled === undefined ? {} : { sessionSearchEnabled: record.sessionSearchEnabled }),
+      ...(record.commerceOperatorsMcpEnabled === undefined ? {} : { commerceOperatorsMcpEnabled: record.commerceOperatorsMcpEnabled }),
       ...(record.companionBrowserEnabled === undefined ? {} : { companionBrowserEnabled: record.companionBrowserEnabled }),
       ...(record.mobilePairingAction === undefined ? {} : { mobilePairingAction: record.mobilePairingAction }),
     }

@@ -11,6 +11,7 @@
 import { randomInt, randomUUID } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 
 import { LOCAL_PATCH_FILE, type SagePaths } from '../profile/paths.js'
 import { applyLocalPatchRemint, type LocalPatchWriteOutcome } from './generation-remint.js'
@@ -30,6 +31,7 @@ export interface RuntimeCapabilitiesConfig {
   readonly agentTeamEnabled: boolean
   readonly worktreeIsolationEnabled: boolean
   readonly sessionSearchEnabled: boolean
+  readonly commerceOperatorsMcpEnabled: boolean
   readonly companionBrowserEnabled: boolean
   readonly mobilePairing: MobilePairingState
   readonly computerUsePolicy: 'locked-adr-0500'
@@ -41,6 +43,7 @@ export const DEFAULT_RUNTIME_CAPABILITIES: Omit<RuntimeCapabilitiesConfig, 'upda
   agentTeamEnabled: true,
   worktreeIsolationEnabled: false,
   sessionSearchEnabled: false,
+  commerceOperatorsMcpEnabled: false,
   companionBrowserEnabled: false,
   mobilePairing: { enabled: false, pairingCode: null, expiresAt: null },
   computerUsePolicy: 'locked-adr-0500',
@@ -51,6 +54,7 @@ export interface RuntimeCapabilitiesPatch {
   readonly agentTeamEnabled?: boolean
   readonly worktreeIsolationEnabled?: boolean
   readonly sessionSearchEnabled?: boolean
+  readonly commerceOperatorsMcpEnabled?: boolean
   readonly companionBrowserEnabled?: boolean
   readonly mobilePairingAction?: 'mint' | 'revoke'
 }
@@ -61,6 +65,7 @@ const OWNED_CAPABILITY_ROW_IDS = new Set([
   'session-query-sqlite',
   'worktree',
   'tool-worktree',
+  'mcp-client-sage-commerce-operators',
 ])
 
 function isRecord(v: unknown): v is Record<string, unknown> {
@@ -88,6 +93,7 @@ export function readRuntimeCapabilities(sageRoot: string): RuntimeCapabilitiesCo
       agentTeamEnabled: parsed.agentTeamEnabled !== false,
       worktreeIsolationEnabled: parsed.worktreeIsolationEnabled === true,
       sessionSearchEnabled: parsed.sessionSearchEnabled === true,
+      commerceOperatorsMcpEnabled: parsed.commerceOperatorsMcpEnabled === true,
       companionBrowserEnabled: parsed.companionBrowserEnabled === true,
       mobilePairing: {
         enabled: mp.enabled === true,
@@ -146,6 +152,23 @@ export function buildCapabilityPatchRows(cfg: RuntimeCapabilitiesConfig): unknow
         { id: 'worktree', name: '@deepseek-ai/dsh-experimental-worktree' },
         { id: 'tool-worktree', name: '@deepseek-ai/dsh-experimental-tool-worktree' },
       ],
+    })
+  }
+  if (cfg.commerceOperatorsMcpEnabled) {
+    const serverEntry = fileURLToPath(new URL('./commerce-mcp-server.js', import.meta.url))
+    rows.push({
+      insert: [{
+        id: 'mcp-client-sage-commerce-operators',
+        name: '@deepseek-ai/dsh-mcp-client',
+        config: {
+          transport: 'stdio',
+          serverName: 'sage-commerce-operators',
+          command: process.execPath,
+          args: [serverEntry],
+          env: { ELECTRON_RUN_AS_NODE: '1' },
+          cwd: '',
+        },
+      }],
     })
   }
   return rows
@@ -211,6 +234,7 @@ export function applyRuntimeCapabilitiesSync(
     agentTeamEnabled: patch.agentTeamEnabled ?? prev.agentTeamEnabled,
     worktreeIsolationEnabled: patch.worktreeIsolationEnabled ?? prev.worktreeIsolationEnabled,
     sessionSearchEnabled: patch.sessionSearchEnabled ?? prev.sessionSearchEnabled,
+    commerceOperatorsMcpEnabled: patch.commerceOperatorsMcpEnabled ?? prev.commerceOperatorsMcpEnabled,
     companionBrowserEnabled: patch.companionBrowserEnabled ?? prev.companionBrowserEnabled,
     mobilePairing,
     computerUsePolicy: 'locked-adr-0500',
@@ -258,6 +282,7 @@ export async function updateRuntimeCapabilities(
     agentTeamEnabled: patch.agentTeamEnabled ?? prev.agentTeamEnabled,
     worktreeIsolationEnabled: patch.worktreeIsolationEnabled ?? prev.worktreeIsolationEnabled,
     sessionSearchEnabled: patch.sessionSearchEnabled ?? prev.sessionSearchEnabled,
+    commerceOperatorsMcpEnabled: patch.commerceOperatorsMcpEnabled ?? prev.commerceOperatorsMcpEnabled,
     companionBrowserEnabled: patch.companionBrowserEnabled ?? prev.companionBrowserEnabled,
     mobilePairing,
     computerUsePolicy: 'locked-adr-0500',
