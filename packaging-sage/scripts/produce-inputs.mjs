@@ -418,10 +418,14 @@ async function produce() {
     // pnpm-runtime is a product-owned payload path, so the development-artifact
     // validator applies: the package README is documentation, not runtime input.
     rmSync(join(appRuntime, 'pnpm-runtime', 'README.md'), { force: true })
-    // pnpm bundles reflink natives for every desktop platform; this batch ships
-    // arm64 macOS only, so the other three variants are dead foreign-arch payload.
+    // pnpm bundles reflink natives for every desktop platform and Windows fastlist
+    // helpers; this batch ships arm64 macOS only, so foreign-arch payload is dead weight
+    // and fails the Mach-O/foreign-native validators. Keep reflink-darwin-arm64 only.
     for (const variant of ['reflink-darwin-x64', 'reflink-win32-arm64-msvc', 'reflink-win32-x64-msvc']) {
       rmSync(join(appRuntime, 'pnpm-runtime', 'dist', 'node_modules', '@reflink', variant), { recursive: true, force: true })
+    }
+    for (const exe of ['fastlist-0.3.0-x64.exe', 'fastlist-0.3.0-x86.exe']) {
+      rmSync(join(appRuntime, 'pnpm-runtime', 'dist', 'vendor', exe), { force: true })
     }
 
     const dependencies = Object.fromEntries(graph.externalPackages.map(name => [name, installedVersion(shellRoot, name)]))
