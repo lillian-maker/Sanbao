@@ -51,6 +51,7 @@ describe('desktop service response classification', () => {
     expect(result).toEqual({
       kind: 'read',
       runtime: { status: 'ready', message: '运行时已连接；不代表任务执行已获授权。', retryable: true },
+      runtimeCapabilities: { state: 'unavailable' },
       activeContext: { state: 'unavailable', contextGeneration: null },
       workspaces: { state: 'unavailable', reason: 'not-read', entries: [], order: [], archivedSessions: 0, frames: 0, unapplied: 0 },
       matterLinks: { state: 'unavailable', links: [] },
@@ -79,6 +80,8 @@ describe('desktop service response classification', () => {
       sessionPlanMode: { state: 'unavailable', reason: 'plan-mode-provider-unavailable', active: null, pending: false },
       // T4 (dsh-schedule): the catalog slot rides the state read and names its provider.
       scheduleCatalog: { state: 'unavailable', reason: 'schedule-provider-unavailable' },
+      // A09 D21: the capability slot's preset roster; no runtimeEffective port means unobserved.
+      expertRoster: { observed: false, presets: [] },
       readoutKnowledge: { state: 'unavailable', reason: 'knowledge-store-unavailable' },
       readoutCollaboration: { state: 'unavailable', reason: 'collaboration-store-unavailable' },
       reviews: { state: 'unavailable', code: 'review-store-unavailable' },
@@ -283,6 +286,7 @@ describe('desktop service response classification', () => {
     expect(await readDesktopState()).toEqual({
       kind: 'read',
       runtime: { status: 'recovering', message: '运行时正在恢复。', retryable: true },
+      runtimeCapabilities: { state: 'unavailable' },
       activeContext: { state: 'unavailable', contextGeneration: null },
       workspaces: { state: 'unavailable', reason: 'not-read', entries: [], order: [], archivedSessions: 0, frames: 0, unapplied: 0 },
       matterLinks: { state: 'unavailable', links: [] },
@@ -311,6 +315,8 @@ describe('desktop service response classification', () => {
       sessionPlanMode: { state: 'unavailable', reason: 'plan-mode-provider-unavailable', active: null, pending: false },
       // T4 (dsh-schedule): the catalog slot rides the state read and names its provider.
       scheduleCatalog: { state: 'unavailable', reason: 'schedule-provider-unavailable' },
+      // A09 D21: the capability slot's preset roster; no runtimeEffective port means unobserved.
+      expertRoster: { observed: false, presets: [] },
       readoutKnowledge: { state: 'unavailable', reason: 'knowledge-store-unavailable' },
       readoutCollaboration: { state: 'unavailable', reason: 'collaboration-store-unavailable' },
       reviews: { state: 'unavailable', code: 'review-store-unavailable' },

@@ -617,6 +617,7 @@
 | ADR-0534 | Wave M4（`PM10`–`PM12`）：`packaged-plugin-generation.ts` 以 APFS `cp -cR` 克隆 ACTIVE 世代、应用精确依赖集后复跑 seal 管线并原子切换（D1）；`action` 联合新增 `toggle/check-update/update/uninstall` 走同一 admitted write kernel、91 路由不变（D2）；`plugin-install.log` 有界诊断与单一 Owner 互斥回归（D3/D4）。 | accepted（2026-11-23） | [Note](../notes/implemented/architecture/2026-11-23-wave-m4-packaged-plugin-lifecycle.md) |
 | ADR-0535 | 修复 `dsh-app` scheme 拒绝 `/.sage/*` 查询串的全量 404：`isSageServiceUrl` 放行服务路由 query、文档面 `isExactSageAppUrl` 不变（D1/D2）；PM14 实测根因，catalog v1/v2 自 ADR-0477 起在真实产品中首次可用。 | accepted（2026-11-23） | [Note](../notes/implemented/architecture/2026-11-23-scheme-service-query-routing.md) |
 | ADR-0536 | `runtimeCapabilities` 骑 `/.sage/state` 轮询成 `SageServiceState` 新只读槽（写仍走 `runtime-capabilities-update`）；渲染端 session/settings 改从该槽消费，产品层 `localStorage` 清零，注册表 peerNote 词法合规化。 | accepted（2026-11-23） | [Note](../notes/implemented/architecture/2026-11-23-runtime-capabilities-state-slot.md) |
+| ADR-0537 | A09 D21 收口：`expertRoster` 派生槽自 `capability.agentPresets` 投影，`expertRuntimeState` 四态分类器（可运行/预设未启用/仅目录/未核验）供目录、资料页与 composer 三面共用；presetId 去掉 `roleKind==='AGT'` 门控，MGT 与 AGT 同权。 | accepted（2026-11-23） | [Note](../notes/implemented/architecture/2026-11-23-a09-expert-runtime-marker.md) |
 - 日期：YYYY-MM-DD
 - 决策者：<人/角色>
 - 决策记录：[Note](../notes/{lifecycle}/{class}/YYYY-MM-DD-topic.md)

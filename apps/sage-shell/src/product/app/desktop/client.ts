@@ -8,6 +8,7 @@ import { parseToolsCatalog, type DesktopToolsCatalog } from './tools-catalog-par
 import { parseArtifacts, parseMatterAdmin, parseMatterList, parseMonitor, parseOnboarding, parsePlaybookRuns, parsePlaybooks, parseReviews, parseUsage, parseUsageTokens, parseReadoutCollaboration, parseReadoutDiagnostics, parseReadoutKnowledge, parseSettingsLeaves, type DesktopReadoutCollaboration, type DesktopReadoutDiagnostics, type DesktopReadoutKnowledge } from './client-readout-parsers.js'
 import { SAGE_REQUEST_TIMEOUT_MS, SAGE_STATE_PATH, type SageViewState } from '../../contracts.js'
 import { parseDesktopSession, type DesktopSession } from './session.js'
+import type { DesktopExpertRoster } from './expert-runtime-state.js'
 import { parseEditDraftSlot, type DesktopEditDraftSlot } from './edit-drafts.js'
 import { parseDesktopAttachmentStatus, type DesktopAttachmentStatus } from './attachments.js'
 
@@ -73,6 +74,9 @@ export type DesktopRead =
       /** Ticket 039 (W5 O02): the plan/goal collaboration mode's cropped projection. */
       readonly sessionPlanMode?: DesktopSessionPlanMode
       readonly attachments?: DesktopAttachmentStatus
+      /** A09 D21: the runtime-effective preset roster behind the expert 可运行/仅目录 marker.
+       *  Absent means the composition did not carry the capability slot — surfaces read it as 未核验. */
+      readonly expertRoster?: DesktopExpertRoster
     }
 
 /** Ticket 038: one mounted skill as the desktop renders it — display facts only; selection is a
@@ -657,6 +661,21 @@ function parseRuntimeCapabilities(value: unknown): DesktopRuntimeCapabilities | 
   }
 }
 
+/** A09 D21: the capability slot's preset roster, strict per-field. `observed:false` is a valid
+ *  answer (roster unreadable → surfaces say 未核验); a malformed row drops the whole slot. */
+function parseExpertRoster(value: unknown): DesktopExpertRoster | null {
+  if (!isRecord(value) || typeof value.observed !== 'boolean') return null
+  if (value.observed !== true) return { observed: false, presets: [] }
+  if (!Array.isArray(value.agentPresets)) return null
+  const presets: { id: string; enabled: boolean }[] = []
+  for (const entry of value.agentPresets) {
+    if (!isRecord(entry) || typeof entry.id !== 'string' || !/^[a-z0-9-]{1,64}$/u.test(entry.id)) return null
+    if (entry.state !== 'enabled' && entry.state !== 'configured-not-enabled') return null
+    presets.push({ id: entry.id, enabled: entry.state === 'enabled' })
+  }
+  return { observed: true, presets }
+}
+
 export function classifyDesktopState(input: unknown): DesktopRead {
   if (!isRecord(input)) return { kind: 'unavailable' }
   if (typeof input.code === 'string' && READ_DENIALS.has(input.code)
@@ -698,6 +717,7 @@ export function classifyDesktopState(input: unknown): DesktopRead {
   const sessionPlanMode = parseSessionPlanMode(input.sessionPlanMode)
   const attachments = parseDesktopAttachmentStatus(input.attachments)
   const runtimeCapabilities = parseRuntimeCapabilities(input.runtimeCapabilities)
+  const expertRoster = parseExpertRoster(input.capability)
   const readout = isRecord(input.readout) ? input.readout : null
   const readoutKnowledge = parseReadoutKnowledge(readout === null ? null : readout.knowledge)
   const readoutCollaboration = parseReadoutCollaboration(readout === null ? null : readout.collaboration)
@@ -740,6 +760,7 @@ export function classifyDesktopState(input: unknown): DesktopRead {
     ...(sessionPlanMode === null ? {} : { sessionPlanMode }),
     ...(attachments === null ? {} : { attachments }),
     ...(runtimeCapabilities === null ? {} : { runtimeCapabilities }),
+    ...(expertRoster === null ? {} : { expertRoster }),
   }
 }
 

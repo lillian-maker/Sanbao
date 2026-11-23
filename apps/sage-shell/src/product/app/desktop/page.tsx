@@ -475,6 +475,7 @@ export function DesktopPage({
         state.workspaces?.state === 'read' ? state.workspaces.entries : undefined) : undefined
   const sidebarOpenMatter = state.kind === 'read' && state.matterList?.state === 'read' && state.activeContext?.contextGeneration != null
     ? (matterRef: string) => openMatterFromRoster(matterRef) : undefined
+  const expertRoster = state.kind === 'read' ? state.expertRoster : undefined
   const homeGuideVisible = taskSurface && (session === undefined || composing)
   const { catalogDefault, credentialGuide, onboardingProfile, refreshCatalog } = useHomeGuideFacts({
     ready: state.kind === 'read',
@@ -602,7 +603,7 @@ export function DesktopPage({
               onOpenOrchestration={() => navigate('编排视图')}
               {...archive} />)
           : page === '专家'
-            ? <ExpertsPage onOpenTeams={() => navigate('专家团队')} onOpenNetwork={() => navigate('专家协作网络')} onCreateExpert={() => navigate('新建专家')} onStartChat={(expert, promptText) => {
+            ? <ExpertsPage {...(expertRoster === undefined ? {} : { expertRoster })} onOpenTeams={() => navigate('专家团队')} onOpenNetwork={() => navigate('专家协作网络')} onCreateExpert={() => navigate('新建专家')} onStartChat={(expert, promptText) => {
               setActiveExpert(expert)
               changeDraft(draft.trim() === '' ? promptText : `${draft}\n${promptText}`)
               const explicitSkill = /^\[\/skill:([^\]]+)\]/u.exec(promptText)?.[1]
@@ -787,11 +788,9 @@ export function DesktopPage({
           {...(session?.plans?.state === 'read' ? { acceptedPlanStepCount: session.plans.plans.filter((p) => p.state === 'accepted').reduce((acc, p) => acc + p.steps.length, 0) } : {})}
           {...(session === undefined ? {} : { matterRef: session.context.matterRef, queue: session.queue, sessionCommands: session.commands, sessionGoal: session.goal })} sessionColumn={taskSurface && session !== undefined && !composing}
           onAddWorkspace={workspacePick.addWorkspaceFolder}
-          pendingWorkspace={workspacePick.pendingWorkspace}
-          onClearWorkspacePick={workspacePick.clearWorkspacePick}
-          activeExpert={activeExpert}
-          onClearExpert={() => setActiveExpert(null)}
-          onPickExpert={(expert) => setActiveExpert(expert)}
+          pendingWorkspace={workspacePick.pendingWorkspace} onClearWorkspacePick={workspacePick.clearWorkspacePick}
+          activeExpert={activeExpert} {...(expertRoster === undefined ? {} : { expertRoster })}
+          onClearExpert={() => setActiveExpert(null)} onPickExpert={(expert) => setActiveExpert(expert)}
           onRefreshState={() => refreshNow()} /> : null}
       </div>
     </main>

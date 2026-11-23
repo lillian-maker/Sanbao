@@ -5,6 +5,7 @@ import { ComposerExpertBinding } from './composer-expert-picker.js'
 import { ModelSelector } from './model-selector.js'
 import type { ModelRoutesController } from './model-routes.js'
 import type { DesktopCompactionView, DesktopContextUsage } from './session-compaction.js'
+import type { DesktopExpertRoster } from './expert-runtime-state.js'
 
 /**
  * Figma composer binding row (under the card): 主责 · 模型 on the left,
@@ -32,9 +33,10 @@ function CompactionNote({ compaction }: { readonly compaction: DesktopCompaction
     title={`${line}；释放量为估算值，不是账单`}>{line}</span>
 }
 
-export function ComposerBindingsRow({ activeExpert, onPickExpert, contextUsage, modelRoutesController, catalogDefault, onConfigureModels }: {
+export function ComposerBindingsRow({ activeExpert, onPickExpert, contextUsage, modelRoutesController, catalogDefault, onConfigureModels, presetRoster }: {
   readonly activeExpert: ExpertRecord | null | undefined
   readonly onPickExpert?: (expert: ExpertRecord | null) => void
+  readonly presetRoster?: DesktopExpertRoster | undefined
   readonly contextUsage: DesktopContextUsage | null
   readonly modelRoutesController: ModelRoutesController
   readonly catalogDefault?: string
@@ -43,7 +45,7 @@ export function ComposerBindingsRow({ activeExpert, onPickExpert, contextUsage, 
   const expertLabel = activeExpert === null || activeExpert === undefined ? 'Sage 助手（自动）' : activeExpert.alias
   return <div className="composer-bindings">
     {onPickExpert !== undefined
-      ? <ComposerExpertBinding current={activeExpert} onPick={onPickExpert} />
+      ? <ComposerExpertBinding current={activeExpert} onPick={onPickExpert} presetRoster={presetRoster} />
       : <span className="composer-binding composer-binding-static">主责：{expertLabel}</span>}
     <span className="composer-bindings-sep" aria-hidden="true">·</span>
     <ModelSelector binding controller={modelRoutesController}

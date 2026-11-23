@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 
 
 import { EXPERT_REGISTRY, type ExpertRecord } from '../../expert-registry.generated.js'
 import { fetchCustomExperts, postExpertDirectory, type CustomExpertEntry } from './expert-directory.js'
+import { EXPERT_RUNTIME_LABEL, expertRuntimeState, type DesktopExpertRoster } from './expert-runtime-state.js'
 import { Icon } from './icons.js'
 
 const KIND_LABEL: Record<ExpertRecord['roleKind'], string> = { MGT: '管理身份', AGT: '岗位专家' }
@@ -25,6 +26,8 @@ export interface ExpertsPageProps {
   readonly onOpenTeams?: () => void
   readonly onOpenNetwork?: () => void
   readonly onCreateExpert?: () => void
+  /** A09 D21: the live preset roster behind the 可运行/仅目录/未核验 marker; absent keeps 未核验. */
+  readonly expertRoster?: DesktopExpertRoster
 }
 
 function splitTraits(personality: string): readonly string[] {
@@ -43,7 +46,7 @@ export function buildExpertAssignmentPrompt(expert: ExpertRecord): string {
 }
 
 // Catalogue metadata is not an active Preset, organization membership or execution grant.
-export function ExpertsPage({ onStartChat, onStartDeliverableWorkflow, onOpenTeams, onOpenNetwork, onCreateExpert }: ExpertsPageProps = {}): ReactNode {
+export function ExpertsPage({ onStartChat, onStartDeliverableWorkflow, onOpenTeams, onOpenNetwork, onCreateExpert, expertRoster }: ExpertsPageProps = {}): ReactNode {
   const [query, setQuery] = useState('')
   const [kind, setKind] = useState<'all' | ExpertRecord['roleKind'] | 'custom'>('all')
   const [domain, setDomain] = useState('all')
@@ -199,6 +202,7 @@ export function ExpertsPage({ onStartChat, onStartDeliverableWorkflow, onOpenTea
             : <img className="expert-avatar sg-avatar--128" src={selectedExpert.avatar} alt={selectedExpert.alias} width={128} height={128} />}
           <div className="sg-profile-identity">
             <p className="sg-profile-kicker">{customIds.has(selectedExpert.id) ? '自建专家' : KIND_LABEL[selectedExpert.roleKind]}{selectedExpert.group === null || customIds.has(selectedExpert.id) ? '' : ` · ${selectedExpert.group}`}</p>
+            <span className="sg-tag expert-runtime-tag" data-runtime-state={expertRuntimeState(selectedExpert.id, expertRoster)}>{EXPERT_RUNTIME_LABEL[expertRuntimeState(selectedExpert.id, expertRoster)]}</span>
             <h1>{selectedExpert.title}</h1>
             <p className="sg-profile-name">{selectedExpert.alias}</p>
             <div className="sg-traits" aria-label="工作风格">
@@ -209,7 +213,7 @@ export function ExpertsPage({ onStartChat, onStartDeliverableWorkflow, onOpenTea
             aria-label={`与 ${selectedExpert.alias} 对话`}
             aria-describedby="expert-catalogue-note"
             disabled={onStartChat === undefined}
-            onClick={() => onStartChat?.(selectedExpert, promptText, selectedExpert.roleKind === 'AGT' ? EXPERT_PRESET_BUNDLES[selectedExpert.id]?.presetId : undefined)}>
+            onClick={() => onStartChat?.(selectedExpert, promptText, EXPERT_PRESET_BUNDLES[selectedExpert.id]?.presetId)}>
             <Icon name="chat" size={17} />对话
           </button>
           {customIds.has(selectedExpert.id)
@@ -288,7 +292,7 @@ export function ExpertsPage({ onStartChat, onStartDeliverableWorkflow, onOpenTea
                 <div className="sg-divider" />
                 <h2>岗位 Preset 与专属垂类技能包（{EXPERT_PRESET_BUNDLES[selectedExpert.id]!.presetId}）</h2>
                 <div className="sg-traits" aria-label="专属技能包">
-                  {EXPERT_PRESET_BUNDLES[selectedExpert.id]!.coreSkills.map((sk) => <button key={sk} type="button" className="sg-tag text-button" aria-label={`选用专家技能 ${sk}`} disabled={onStartChat === undefined} onClick={() => onStartChat?.(selectedExpert, `[/skill:${sk}] ${promptText}`, selectedExpert.roleKind === 'AGT' ? EXPERT_PRESET_BUNDLES[selectedExpert.id]?.presetId : undefined)}>{sk}</button>)}
+                  {EXPERT_PRESET_BUNDLES[selectedExpert.id]!.coreSkills.map((sk) => <button key={sk} type="button" className="sg-tag text-button" aria-label={`选用专家技能 ${sk}`} disabled={onStartChat === undefined} onClick={() => onStartChat?.(selectedExpert, `[/skill:${sk}] ${promptText}`, EXPERT_PRESET_BUNDLES[selectedExpert.id]?.presetId)}>{sk}</button>)}
                 </div>
               </>
               : null}
@@ -340,7 +344,7 @@ export function ExpertsPage({ onStartChat, onStartDeliverableWorkflow, onOpenTea
             <button type="button" className="sg-button"
               aria-label={`填入 ${selectedExpert.alias} 交办示例并对话`}
               disabled={onStartChat === undefined}
-              onClick={() => onStartChat?.(selectedExpert, promptText, selectedExpert.roleKind === 'AGT' ? EXPERT_PRESET_BUNDLES[selectedExpert.id]?.presetId : undefined)}>
+              onClick={() => onStartChat?.(selectedExpert, promptText, EXPERT_PRESET_BUNDLES[selectedExpert.id]?.presetId)}>
               <Icon name="chat" size={17} />对话
             </button>
             {(() => {
@@ -439,8 +443,8 @@ export function ExpertsPage({ onStartChat, onStartDeliverableWorkflow, onOpenTea
     <p id="expert-catalogue-note" className="expert-catalogue-note sg-directory-note">
       <Icon name="info" size={15} />
       <span>{onStartChat === undefined
-        ? '设计目录 · 来源：AI 组织变革。目录不代表任何权限；自建专家保存在本机，暂不支持新建或对话。'
-        : '设计目录 · 来源：AI 组织变革。点击头像了解负责事项与工作方式，点击对话将交办目标填入新任务草稿；自建专家保存在本机专家目录。'}</span>
+        ? '设计目录 · 来源：AI 组织变革。徽标区分运行时身份：可运行＝已有激活预设，未核验＝名册暂不可读，预设未启用＝预设行存在但激活失败，仅目录＝只有目录登记、没有运行时身份（如自建专家）。自建专家保存在本机，暂不支持新建或对话。'
+        : '设计目录 · 来源：AI 组织变革。徽标区分运行时身份：可运行＝已有激活预设，未核验＝名册暂不可读，预设未启用＝预设行存在但激活失败，仅目录＝只有目录登记、没有运行时身份（如自建专家）。点击头像了解负责事项与工作方式，点击对话将交办目标填入新任务草稿；自建专家保存在本机专家目录。'}</span>
     </p>
     <p className="experts-result-count" role="status" aria-live="polite">显示 {experts.length} 位专家</p>
     {experts.length === 0
@@ -487,6 +491,7 @@ export function ExpertsPage({ onStartChat, onStartDeliverableWorkflow, onOpenTea
                 <span className="sg-tag">{customIds.has(expert.id)
                   ? `自建专家${expert.group === null ? '' : ` · ${expert.group}`}`
                   : expert.group === null ? `管理身份 · 组织` : `经营域 · ${expert.group}`}</span>
+                <span className="sg-tag expert-runtime-tag" data-runtime-state={expertRuntimeState(expert.id, expertRoster)}>{EXPERT_RUNTIME_LABEL[expertRuntimeState(expert.id, expertRoster)]}</span>
               </div>
             </div>
             <p className="expert-mission sg-mission">{expert.mission}</p>
@@ -498,7 +503,7 @@ export function ExpertsPage({ onStartChat, onStartDeliverableWorkflow, onOpenTea
                 disabled={onStartChat === undefined}
                 aria-label={`与 ${expert.alias} 对话`}
                 aria-describedby="expert-catalogue-note"
-                onClick={() => onStartChat?.(expert, buildExpertAssignmentPrompt(expert), expert.roleKind === 'AGT' ? EXPERT_PRESET_BUNDLES[expert.id]?.presetId : undefined)}>
+                onClick={() => onStartChat?.(expert, buildExpertAssignmentPrompt(expert), EXPERT_PRESET_BUNDLES[expert.id]?.presetId)}>
                 <Icon name="chat" size={17} />对话
               </button>
             </div>

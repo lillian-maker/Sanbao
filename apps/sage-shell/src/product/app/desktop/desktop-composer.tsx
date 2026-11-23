@@ -12,6 +12,7 @@ import { composerStateOf, composerStatusLineOf } from './composer-state.js'
 import type { Page } from './desktop-home-content.js'
 import type { ExpertRecord } from '../../expert-registry.generated.js'
 import { EXPERT_PRESET_BUNDLES } from './expert-skill-bundles.js'
+import { expertRuntimeState, type DesktopExpertRoster } from './expert-runtime-state.js'
 import { createDesktopFileReference, listDesktopFileCandidates, useDesktopFileReference } from './files.js'
 import { Icon } from './icons.js'
 import type { ModelRoutesController } from './model-routes.js'
@@ -31,7 +32,7 @@ export function receiptCode(value: unknown): string | null {
 }
 
 
-export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy, uncertain, hasSession, executing, paused, contextUsage, workspaceRoot, onAction, modelRoutesController, catalogDefault, onConfigureModels, matterRef, canSubmit, submitBlocked, inputSelections, sessionPlanMode, attachments, activeExpert, onClearExpert, onPickExpert, onRefreshState, observedArtifactCount = 0, acceptedPlanStepCount = 0, queue, onAddWorkspace, pendingWorkspace = null, onClearWorkspacePick, sessionCommands, sessionGoal, sessionColumn = false }: {
+export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy, uncertain, hasSession, executing, paused, contextUsage, workspaceRoot, onAction, modelRoutesController, catalogDefault, onConfigureModels, matterRef, canSubmit, submitBlocked, inputSelections, sessionPlanMode, attachments, activeExpert, expertRoster, onClearExpert, onPickExpert, onRefreshState, observedArtifactCount = 0, acceptedPlanStepCount = 0, queue, onAddWorkspace, pendingWorkspace = null, onClearWorkspacePick, sessionCommands, sessionGoal, sessionColumn = false }: {
   readonly draft: string; readonly changeDraft: (text: string) => void
   readonly notice: string; readonly setNotice: (text: string) => void; readonly navigate: (page: Page) => void
   readonly busy: boolean; readonly uncertain: boolean; readonly hasSession: boolean
@@ -58,6 +59,8 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
   readonly sessionPlanMode?: DesktopSessionPlanMode
   readonly attachments?: DesktopAttachmentStatus
   readonly activeExpert?: ExpertRecord | null
+  /** A09 D21: the live preset roster; absent keeps every expert badge at 未核验. */
+  readonly expertRoster?: DesktopExpertRoster
   readonly onClearExpert?: () => void
   /** Figma 专家 entry + 主责 binding: pick writes the same activeExpert slot the chip clears. */
   readonly onPickExpert?: (expert: ExpertRecord | null) => void
@@ -518,7 +521,7 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
       return
     }
     if (expandSlashCommand(draft)) { return }
-    if (activeExpert !== undefined && activeExpert !== null && activeExpert.roleKind === 'AGT') {
+    if (activeExpert !== undefined && activeExpert !== null) {
       const pid = EXPERT_PRESET_BUNDLES[activeExpert.id]?.presetId
       if (pid !== undefined && !/(?:推荐挂载专属技能包 \[|\[\s*@(?:preset|expert):)([a-z0-9-]+)\]/iu.test(draft)) {
         changeDraft(`[@preset:${pid}] ${draft}`)
@@ -615,7 +618,7 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
               : null}
           </span>
           : null}
-        {activeExpert !== undefined && activeExpert !== null && <ComposerExpertChip expert={activeExpert} {...(activeExpert.roleKind !== 'AGT' || EXPERT_PRESET_BUNDLES[activeExpert.id] === undefined ? {} : { presetId: EXPERT_PRESET_BUNDLES[activeExpert.id]!.presetId })} onRemove={() => { onClearExpert?.(); focusInput() }} onCreatePlan={() => {
+        {activeExpert !== undefined && activeExpert !== null && <ComposerExpertChip expert={activeExpert} {...(EXPERT_PRESET_BUNDLES[activeExpert.id] === undefined ? {} : { presetId: EXPERT_PRESET_BUNDLES[activeExpert.id]!.presetId })} runtimeState={expertRuntimeState(activeExpert.id, expertRoster)} onRemove={() => { onClearExpert?.(); focusInput() }} onCreatePlan={() => {
           const wf = deriveExpertDeliverableWorkflow(activeExpert)
           const tplBlock = `【${wf.planTitle} · 交付物模板 ${wf.deliverableName}】\n${wf.deliverableTemplate}`
           changeDraft(draft.trim() === '' ? tplBlock : `${draft}\n\n${tplBlock}`)
@@ -737,7 +740,7 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
           {...(onRefreshState === undefined ? {} : { onRefreshState })}
           {...(onAddWorkspace === undefined ? {} : { onAddWorkspace })}
           {...(hasSession ? { addWorkspaceDisabledReason: '会话的工作目录在创建时确定；如需使用其他目录，请新建任务。' } : {})} />
-        {onPickExpert === undefined ? null : <ComposerExpertEntry current={activeExpert} onPick={onPickExpert} onPickTeam={(team) => { const tag = `[@team:${team.teamId}] @团队:${team.name} `; changeDraft(draft.trim() === '' ? tag : `${tag}${draft}`); setNotice(`已载入协同团队「${team.name}」（${String(team.memberRefs.length)} 位专家），输入目标后即可交办。`); focusInput() }}
+        {onPickExpert === undefined ? null : <ComposerExpertEntry current={activeExpert} onPick={onPickExpert} presetRoster={expertRoster} onPickTeam={(team) => { const tag = `[@team:${team.teamId}] @团队:${team.name} `; changeDraft(draft.trim() === '' ? tag : `${tag}${draft}`); setNotice(`已载入协同团队「${team.name}」（${String(team.memberRefs.length)} 位专家），输入目标后即可交办。`); focusInput() }}
           open={openEntry === 'expert'} onOpenChange={(next) => setOpenEntry(next ? 'expert' : null)} />}
         <ComposerInputsEntry open={openEntry === 'inputs'} onOpenChange={(next) => setOpenEntry(next ? 'inputs' : null)}
           {...(inputSelections === undefined ? {} : { inputSelections })} navigate={navigate} onRefresh={onRefreshState}
@@ -783,6 +786,7 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
       <ComposerPreSendPreviewBar expertAlias={activeExpert?.alias ?? null} skillNames={[...(skill !== null ? [skill.name] : []), ...(inputSelections?.state === 'read' ? inputSelections.selected.filter((s) => s.kind === 'skill' && s.ref !== skill?.name).map((s) => s.ref) : [])]} attachmentCount={visibleAttachments.length} mode={mode} hasDraft={draft.trim() !== ''} />
       <ComposerBindingsRow activeExpert={activeExpert}
         {...(onPickExpert === undefined ? {} : { onPickExpert })}
+        {...(expertRoster === undefined ? {} : { presetRoster: expertRoster })}
         contextUsage={contextUsage} modelRoutesController={modelRoutesController}
         {...(catalogDefault !== undefined ? { catalogDefault } : {})}
         {...(onConfigureModels === undefined ? {} : { onConfigureModels })} />

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { EXPERT_REGISTRY, type ExpertRecord } from '../../expert-registry.generated.js'
 import { fetchCustomExperts, fetchExpertTeams, type CustomExpertEntry, type ExpertTeamEntry } from './expert-directory.js'
+import { EXPERT_RUNTIME_LABEL, expertRuntimeState, type DesktopExpertRoster, type ExpertRuntimeState } from './expert-runtime-state.js'
 import { Icon } from './icons.js'
 
 function customToRecord(entry: CustomExpertEntry): ExpertRecord {
@@ -48,7 +49,7 @@ function useExpertRoster(active: boolean): {
   }), [active, custom, teams, error])
 }
 
-function ExpertMenu({ current, experts, teams = [], loading, error, onRetry, query, setQuery, onPick, onPickTeam, onClose, menuRef }: {
+function ExpertMenu({ current, experts, teams = [], loading, error, onRetry, query, setQuery, onPick, onPickTeam, onClose, menuRef, presetRoster }: {
   readonly current: ExpertRecord | null | undefined
   readonly experts: readonly ExpertRecord[]
   readonly teams?: readonly ExpertTeamEntry[] | undefined
@@ -61,6 +62,7 @@ function ExpertMenu({ current, experts, teams = [], loading, error, onRetry, que
   readonly onPickTeam?: ((team: ExpertTeamEntry) => void) | undefined
   readonly onClose: () => void
   readonly menuRef: React.RefObject<HTMLDivElement | null>
+  readonly presetRoster?: DesktopExpertRoster | undefined
 }): ReactNode {
   const q = query.trim().toLocaleLowerCase()
   const rows = q === '' ? experts : experts.filter((expert) =>
@@ -100,14 +102,17 @@ function ExpertMenu({ current, experts, teams = [], loading, error, onRetry, que
     {rows.length === 0 && !loading
       ? <p className="context-files-note" role="status">没有匹配的专家</p>
       : <div role="group" aria-label="专家列表">
-        {rows.map((expert) => <button type="button" role="menuitem" key={expert.id}
-          aria-label={`选择专家 ${expert.alias}`}
-          aria-checked={current?.id === expert.id}
-          onClick={() => pick(expert)}>
-          <span className="composer-context-item"><Icon name="expert" size={14} />{expert.alias}
-            <small className="composer-expert-title">{expert.title}</small></span>
-          {current?.id === expert.id ? <span aria-hidden="true">✓</span> : null}
-        </button>)}
+        {rows.map((expert) => {
+          const runtimeState: ExpertRuntimeState = expertRuntimeState(expert.id, presetRoster)
+          return <button type="button" role="menuitem" key={expert.id}
+            aria-label={`选择专家 ${expert.alias}`}
+            aria-checked={current?.id === expert.id}
+            onClick={() => pick(expert)}>
+            <span className="composer-context-item"><Icon name="expert" size={14} />{expert.alias}
+              <small className="composer-expert-title">{`${expert.title} · ${EXPERT_RUNTIME_LABEL[runtimeState]}`}</small></span>
+            {current?.id === expert.id ? <span aria-hidden="true">✓</span> : null}
+          </button>
+        })}
       </div>}
     <p className="context-files-note">选择后，本会话后续消息将使用该专家预设；不修改已发送的消息。</p>
   </div>
@@ -142,12 +147,13 @@ function menuKeys(event: KeyboardEvent, menuRef: React.RefObject<HTMLDivElement 
 }
 
 /** Toolbar chip 「专家」: opens the same roster the bindings row uses. */
-export function ComposerExpertEntry({ current, onPick, onPickTeam, open, onOpenChange }: {
+export function ComposerExpertEntry({ current, onPick, onPickTeam, open, onOpenChange, presetRoster }: {
   readonly current: ExpertRecord | null | undefined
   readonly onPick: (expert: ExpertRecord | null) => void
   readonly onPickTeam?: ((team: ExpertTeamEntry) => void) | undefined
   readonly open: boolean
   readonly onOpenChange: (open: boolean) => void
+  readonly presetRoster?: DesktopExpertRoster | undefined
 }): ReactNode {
   const [query, setQuery] = useState('')
   const root = useRef<HTMLDivElement>(null)
@@ -164,14 +170,15 @@ export function ComposerExpertEntry({ current, onPick, onPickTeam, open, onOpenC
       <Icon name="expert" size={14} />专家
     </button>
     {open && <div id="composer-expert-menu"><ExpertMenu current={current} experts={experts} teams={teams} loading={loading} error={error} onRetry={retry}
-      query={query} setQuery={setQuery} onPick={onPick} onPickTeam={onPickTeam} onClose={close} menuRef={menu} /></div>}
+      query={query} setQuery={setQuery} onPick={onPick} onPickTeam={onPickTeam} onClose={close} menuRef={menu} presetRoster={presetRoster} /></div>}
   </div>
 }
 
 /** Bindings-row 「主责：X▾」: same roster, self-managed open state. */
-export function ComposerExpertBinding({ current, onPick }: {
+export function ComposerExpertBinding({ current, onPick, presetRoster }: {
   readonly current: ExpertRecord | null | undefined
   readonly onPick: (expert: ExpertRecord | null) => void
+  readonly presetRoster?: DesktopExpertRoster | undefined
 }): ReactNode {
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
@@ -190,6 +197,6 @@ export function ComposerExpertBinding({ current, onPick }: {
       主责：{label}<Icon name="down" size={11} />
     </button>
     {open && <div id="composer-expert-binding-menu"><ExpertMenu current={current} experts={experts} loading={loading} error={error} onRetry={retry}
-      query={query} setQuery={setQuery} onPick={onPick} onClose={close} menuRef={menu} /></div>}
+      query={query} setQuery={setQuery} onPick={onPick} onClose={close} menuRef={menu} presetRoster={presetRoster} /></div>}
   </div>
 }

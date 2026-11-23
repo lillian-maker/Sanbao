@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 
 import { Icon } from './icons.js'
 import type { DesktopInputPlugin, DesktopInputSkill, DesktopSessionPlanMode } from './client.js'
+import { EXPERT_RUNTIME_LABEL, type ExpertRuntimeState } from './expert-runtime-state.js'
 
 /**
  * W5 O02 composer context extras (QDR.O02.goal.mode.active / plan.mode.active):
@@ -55,15 +56,17 @@ export function ComposerPluginChip({ plugin, onRemove }: {
   </span>
 }
 
-export function ComposerExpertChip({ expert, presetId, onRemove, onCreatePlan }: {
+export function ComposerExpertChip({ expert, presetId, runtimeState, onRemove, onCreatePlan }: {
   readonly expert: { readonly id: string; readonly alias: string; readonly title: string }
   readonly presetId?: string
+  readonly runtimeState?: ExpertRuntimeState
   readonly onRemove: () => void
   readonly onCreatePlan?: () => void
 }): ReactNode {
   return <span className="composer-mode-chip" aria-label={`已选专家 ${expert.alias}`}>
     <Icon name="bolt" size={12} />{expert.alias} · {expert.title}
     {presetId !== undefined ? <small className="composer-site-tag">{presetId}</small> : null}
+    {runtimeState !== undefined && runtimeState !== 'runnable' ? <small className="composer-site-tag">{EXPERT_RUNTIME_LABEL[runtimeState]}</small> : null}
     {onCreatePlan !== undefined
       ? <button type="button" className="text-button" aria-label={`生成 ${expert.alias} 三步计划`} onClick={onCreatePlan}>+三步计划</button>
       : null}
