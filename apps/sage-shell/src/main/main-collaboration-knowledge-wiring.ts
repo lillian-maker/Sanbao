@@ -16,14 +16,22 @@ import { inboxDropDir } from './inbox-provider-file.js'
 import { mutateBillingStore, readBillingStore } from './billing-store.js'
 import { mutateWorkspaceRules, readWorkspaceRules } from './workspace-rules-store.js'
 import { createKnowledgeBase } from './knowledge-store.js'
-import { createMobileApprovalBridge } from './mobile-approval-bridge.js'
+import { createMobileApprovalBridge, type MobileApprovalBridgeDeps } from './mobile-approval-bridge.js'
 import { applyRuntimeCapabilitiesSync } from './runtime-capabilities-store.js'
 
 export function createKnowledgeAndCollaborationWiring(paths: SagePaths) {
-  const mobileBridge = createMobileApprovalBridge({
+  let approvalPorts: Pick<MobileApprovalBridgeDeps, 'listPendingApprovals' | 'answerApproval'> = {
     listPendingApprovals: () => [],
     answerApproval: () => ({ ok: false, code: 'no-active-approval-session' }),
+  }
+  const mobileBridge = createMobileApprovalBridge({
+    listPendingApprovals: () => approvalPorts.listPendingApprovals(),
+    answerApproval: (req) => approvalPorts.answerApproval(req),
   })
+  const bindMobileApprovalPorts = (ports: Pick<MobileApprovalBridgeDeps, 'listPendingApprovals' | 'answerApproval'>): void => {
+    approvalPorts = ports
+  }
+  const revokeMobileBridge = (): Promise<unknown> => mobileBridge.revoke()
   /** T12 / B2-9 / B2-10: discriminated-union knowledge & extension write port without colon-splitting or fake kb-<uuid>. */
   const knowledgeWiring = {
     knowledgeCreate: (request: KnowledgeBaseCreateRequest) => {
@@ -289,7 +297,7 @@ export function createKnowledgeAndCollaborationWiring(paths: SagePaths) {
     },
   }
 
-  return { knowledgeWiring, collaborationWiring, expertDirectoryWiring, memoryWiring, reviewWiring, graphWiring, inboxWiring, billingWiring, workspaceRulesWiring }
+  return { knowledgeWiring, collaborationWiring, expertDirectoryWiring, memoryWiring, reviewWiring, graphWiring, inboxWiring, billingWiring, workspaceRulesWiring, bindMobileApprovalPorts, revokeMobileBridge }
 }
 
 export function buildLocalSkillsRoster(paths: SagePaths) {

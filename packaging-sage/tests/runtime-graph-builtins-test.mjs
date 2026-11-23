@@ -28,6 +28,7 @@ try {
   ].join('\n'))
   writeFileSync(join(mainDir, 'local.js'), 'export const local = true\n')
   writeFileSync(join(mainDir, 'sanbao-host-preload.cjs'), 'module.exports = {}\n')
+  writeFileSync(join(mainDir, 'commerce-mcp-server.js'), 'export const mcpServer = true\n')
 
   const graph = collectRuntimeGraph(root)
   assert.deepEqual(graph.externalPackages, ['some-dep'], JSON.stringify(graph))
@@ -35,6 +36,7 @@ try {
   assert.ok(graph.files.includes('lib/main/index.js'))
   assert.ok(graph.files.includes('lib/main/local.js'))
   assert.ok(graph.files.includes('lib/main/sanbao-host-preload.cjs'))
+  assert.ok(graph.files.includes('lib/main/commerce-mcp-server.js'))
   process.stdout.write('[sage-packaging] runtime graph builtin classification verified\n')
 } finally {
   rmSync(temporary, { recursive: true, force: true })

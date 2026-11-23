@@ -468,7 +468,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
         : { state: 'read' as const, completed: snapshot.families.onboarding.completed }
     },
   }
-  const { knowledgeWiring, collaborationWiring, expertDirectoryWiring, memoryWiring, reviewWiring, graphWiring, inboxWiring, billingWiring, workspaceRulesWiring } = createKnowledgeAndCollaborationWiring(paths)
+  const { knowledgeWiring, collaborationWiring, expertDirectoryWiring, memoryWiring, reviewWiring, graphWiring, inboxWiring, billingWiring, workspaceRulesWiring, bindMobileApprovalPorts, revokeMobileBridge } = createKnowledgeAndCollaborationWiring(paths)
   const knowledgeReadWiring = createKnowledgeReadWiring(paths); const acceptanceWiring = createAcceptanceWiring(paths)
   const { wiring: notificationWiring, delivery: notificationDelivery } = createNotificationRuntime({
     paths,
@@ -610,6 +610,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     onApprovalPending: approvalGrantHooks.onApprovalPending,
     onApprovalGrantScopes: approvalGrantHooks.onApprovalGrantScopes,
   })
+  bindMobileApprovalPorts({ listPendingApprovals: async () => { const m = selectedMatterRef(); if (m === undefined) return []; const s = await approvals.read({ matterRef: m }); return s.state === 'read' ? s.pending.map((p) => ({ requestId: p.requestId, toolName: p.toolName, reason: p.reason })) : [] }, answerApproval: async ({ requestId, outcome }) => { const m = selectedMatterRef(); if (m === undefined) return { ok: false, code: 'no-active-matter' }; const r = await approvals.answer({ matterRef: m, requestId, outcome }); return r.state === 'recorded' ? { ok: true } : { ok: false, code: r.code } } })
   const matterAdmin = createMatterAdmin({
     filePath: join(paths.root, 'matters', 'admin.json'),
     now: () => new Date().toISOString(),
@@ -1552,7 +1553,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
   app.on('before-quit', (event) => {
     const gate = decideQuit(quitGuard, undefined)
     if (gate === 'proceed') {
-      void host.stop().finally(() => { app.exit(0) })
+      void Promise.allSettled([revokeMobileBridge(), host.stop()]).finally(() => { app.exit(0) })
       return
     }
     if (quitGuard.asked) {

@@ -20664,6 +20664,35 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0529",
+      "title": "ADR-0529 · 打包图补齐、手机审批桥接活会话与在环红线评测集",
+      "status": "accepted（2026-11-22，用户批准执行方案 A）",
+      "date": "2026-11-22",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "packaging-sage/scripts/runtime-graph.mjs 的 RUNTIME_ASSETS 登记 lib/main/commerce-mcp-server.js，保证打包态 app-runtime 携带独立 stdio MCP 算子服务。",
+          "constraints": [
+            "runtime-graph-builtins-test.mjs 必须断言 commerce-mcp-server.js 存在于闭包文件列表"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "main/index.ts 通过 bindMobileApprovalPorts 将活跃事项真实 approvals.read/answer 接入手机审批桥，并在 before-quit 调用 revokeMobileBridge 停服。",
+          "constraints": [
+            "无活跃事项时返回明确错误码，禁止空放行"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "新增 docs/eval/tasks.harness-v2.json 专项覆盖 Wave 2–7 四项在环红线，保持既有 tasks.v1.json 静态回放基线不受影响。",
+          "constraints": [
+            "--runner harness --trials 2 产出报告必须带有效 sha256 reportDigest"
+          ]
+        }
+      ]
     }
   ]
 }

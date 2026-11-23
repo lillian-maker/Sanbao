@@ -32,6 +32,19 @@ const DEFAULT_VIEW: SandboxCapabilitiesViewState = {
   pairingCode: null,
 }
 
+function PairingCodeVisual({ code }: { readonly code: string }): ReactNode {
+  // Deterministic 5x5 visual matrix fingerprint for the 6-digit ephemeral pairing code.
+  const seed = Number.parseInt(code, 10) || 135791
+  const cells: ReactNode[] = []
+  for (let r = 0; r < 5; r += 1) {
+    for (let c = 0; c < 5; c += 1) {
+      const bit = ((seed >> ((r * 5 + c) % 20)) & 1) === 1 || (r === 0 && c === 0) || (r === 0 && c === 4) || (r === 4 && c === 0)
+      if (bit) cells.push(<rect key={`${String(r)}-${String(c)}`} x={c * 6 + 2} y={r * 6 + 2} width={5} height={5} rx={1} fill="currentColor" />)
+    }
+  }
+  return <svg width="34" height="34" viewBox="0 0 34 34" role="img" aria-label={`移动配对码视觉矩阵 ${code}`}>{cells}</svg>
+}
+
 export function SettingsSandboxCompanionsSection({
   initialState,
 }: {
@@ -150,8 +163,9 @@ export function SettingsSandboxCompanionsSection({
         <li className="settings-observed-row">
           <span className="settings-row-text">
             <strong>局域网移动审批一次性配对码</strong>
-            <small>{state.pairingCode !== null ? `当前有效 6 位配对码：${state.pairingCode}（10 分钟自动过期）` : '默认关闭；点击签发 10 分钟有效的一次性 6 位配对码。'}</small>
+            <small>{state.pairingCode !== null ? `当前有效 6 位配对码：${state.pairingCode}（本机随机端口审批桥已就绪 · 10 分钟过期）` : '默认关闭；点击签发 10 分钟有效的一次性 6 位配对码并启动本机审批桥。'}</small>
           </span>
+          {state.pairingCode !== null ? <PairingCodeVisual code={state.pairingCode} /> : null}
           {state.pairingCode === null ? (
             <button type="button" className="text-button" disabled={busy} aria-label="生成手机配对码"
               onClick={() => applyPatch({ mobilePairingAction: 'mint' }, '已签发一次性 6 位移动审批配对码（10 分钟内有效）。')}>

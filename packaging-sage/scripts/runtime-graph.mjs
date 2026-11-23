@@ -4,7 +4,10 @@ import { dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node
 import { fileURLToPath } from 'node:url'
 
 export const RUNTIME_ENTRY = 'lib/main/index.js'
-export const RUNTIME_ASSETS = Object.freeze(['lib/main/sanbao-host-preload.cjs'])
+export const RUNTIME_ASSETS = Object.freeze([
+  'lib/main/sanbao-host-preload.cjs',
+  'lib/main/commerce-mcp-server.js',
+])
 export const PROVIDED_MODULES = Object.freeze(['electron'])
 
 const BUILTINS = new Set([
