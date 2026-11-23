@@ -20850,21 +20850,80 @@
       "title": "ADR-0535 · 修复 dsh-app 自定义 scheme 拒绝 /.sage/* 查询串导致的全量 404",
       "status": "accepted（2026-11-23，Wave M5 PM14 实测发现并修复）",
       "date": "2026-11-23",
-      "decisions": []
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "route-skeleton.ts 新增 isSageServiceUrl：/.sage/* 服务 URL 放行路由语法 query，继续拒绝协议/hostname/port/credentials/hash；routeSchemeRequest 与 verifySageServiceCaller 改用之，文档面 isExactSageAppUrl 不变。",
+          "constraints": [
+            "searchParams 各键沿用既有 slice/白名单上限；origin 与 frame policy 校验不变"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "desktop-document.ts 继续使用 isExactSageAppUrl，文档 URL 带 query/fragment 仍 403。",
+          "constraints": [
+            "仅 /.sage/* 前缀路径享受 query 放行"
+          ]
+        }
+      ]
     },
     {
       "id": "ADR-0536",
       "title": "ADR-0536 · 运行时能力读路径收口与产品层 localStorage 清零",
       "status": "accepted（2026-11-23，产品边界门禁清零）",
       "date": "2026-11-23",
-      "decisions": []
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "SageServiceState 新增 runtimeCapabilities 槽（RuntimeCapabilitiesStatus：read 携带 sandboxMode/五开关/companionBrowserEnabled/pairingCode/pairingExpiresAt，provider 缺席回 unavailable）；main 侧由 readRuntimeCapabilities(paths.root) 投影，写路径仍走 runtime-capabilities-update。",
+          "constraints": [
+            "只读槽骑 /.sage/state；不新增路由；DTO 为闭集形状"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "渲染端消费改道：session-view 新增 companionBrowserEnabled prop（page.tsx 从 state 槽注入）；DesktopSettingsView→ObservedGroupsPane→SettingsSandboxCompanionsSection 用同一槽 initialState 播种六开关；session-companion-browser.tsx 与 new-expert-wizard-page.tsx 的 localStorage 触点全部删除。",
+          "constraints": [
+            "产品层禁止 localStorage/sessionStorage；伴随浏览器保持 opt-in 默认关"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "plugin-market-registry.json 两条 peerNote 改写（ctx.get('browser')→browser 服务注入；@deepseek-ai/cordis→cordis ~4.0.5（@deepseek-ai scope））后由 build-plugin-market-registry.mjs --write 重生成，事实不变。",
+          "constraints": [
+            "生成物不得含产品边界词法 token"
+          ]
+        }
+      ]
     },
     {
       "id": "ADR-0537",
       "title": "ADR-0537 · A09 专家运行时徽标：目录与可运行在 UI 上分家",
       "status": "accepted（2026-11-23）",
       "date": "2026-11-23",
-      "decisions": []
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "DesktopRead 新增 expertRoster 派生槽：classifyDesktopState 从 capability.agentPresets 投影 {observed, presets:[{id,enabled}]}，broken 行映射 enabled:false；capability 缺席或形状不符回 {observed:false,presets:[]}。",
+          "constraints": [
+            "只读派生不新增路由；未观测必须诚实回落，不得猜测 runnable"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "expert-runtime-state.ts 提供 expertRuntimeState(expertId,roster) 单一分类器与 EXPERT_RUNTIME_LABEL：runnable/preset-unavailable/catalog-only/unverified 四态；无 preset bundle 的 USR- 自建专家恒为 catalog-only。",
+          "constraints": [
+            "分类器是唯一事实家，三个渲染面共用；USN 自建专家永不标可运行"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "专家目录卡片/资料页、composer 选择菜单、已绑定 chip 与 bindings 行统一渲染 data-runtime-state 徽标；onStartChat 第三参与 chip presetId 去掉 roleKind==='AGT' 门控，MGT-001..003 与 AGT 同权。",
+          "constraints": [
+            "徽标必须带 data-runtime-state 供断言；presetId 语义与 composer 的 [@preset:] 注入保持一致"
+          ]
+        }
+      ]
     }
   ]
 }

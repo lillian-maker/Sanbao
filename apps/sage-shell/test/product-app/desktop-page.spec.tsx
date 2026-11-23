@@ -1221,8 +1221,10 @@ describe('P7-O2 composer send readiness', () => {
     expect(node<HTMLButtonElement>(form, 'button[aria-label="保存自动化"]').disabled).toBe(true)
     click(button(form, '按间隔'))
     expect(form.querySelector('[aria-label="间隔分钟数"]')).not.toBeNull()
-    // 取消 closes without writing anything.
+    // 取消 on a dirty form confirms the discard before closing; nothing is written either way.
     click(button(form, '取消'))
+    const discard = node(container, '[role="alertdialog"][aria-label="放弃未保存的自动化修改"]')
+    click(button(discard, '确认放弃自动化修改'))
     expect(container.querySelector('[role="dialog"][aria-label="新建自动化"]')).toBeNull()
 
     click(button(container, '返回任务输入'))

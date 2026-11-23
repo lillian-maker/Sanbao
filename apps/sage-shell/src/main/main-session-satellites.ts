@@ -80,6 +80,37 @@ export interface SessionSatellitesDeps {
   readonly workspaceRefOf?: (matterRef: string) => string | null
 }
 
+// ADR-0296/0347: persisted-end proof for turn-close, relocated from `index.ts` under the
+// same line-count contract. `host` and the bindings lookup stay injected so the
+// route-authority source facts keep their literals inside the main-index concat.
+export function createSessionPersistedTurnEndRead(
+  host: Pick<ShellHostProcess, 'bridgeCall'>,
+  readSessionId: (matterRef: string) => string | undefined,
+): (request: {
+  readonly matterRef: string
+  readonly sessionId: string
+  readonly endSeq: number
+  readonly endKind: string
+}) => Promise<boolean> {
+  return async (request) => {
+    const sessionId = readSessionId(request.matterRef)
+    if (sessionId === undefined || sessionId !== request.sessionId) return false
+    try {
+      const answer = await host.bridgeCall('session/durable-end', [{
+        sessionId, endSeq: request.endSeq, endKind: request.endKind,
+      }])
+      return answer !== null && typeof answer === 'object'
+        && (answer as { ok?: unknown }).ok === true
+        && (answer as { result?: unknown }).result !== null
+        && typeof (answer as { result?: unknown }).result === 'object'
+        && (answer as { result: { persisted?: unknown } }).result.persisted === true
+        && readSessionId(request.matterRef) === sessionId
+    } catch {
+      return false
+    }
+  }
+}
+
 export function createSessionSatellitesWiring(deps: SessionSatellitesDeps) {
   const { paths, host, runtimeInventoryReadiness, pendingInputs, sessionChannel, trustedDefaultWorkspaceRoot, drafts, signedIn, scopedMatterRef, commerceToolResultsByMatter } = deps
   const inputSelections = createInputSelections({

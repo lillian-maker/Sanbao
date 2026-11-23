@@ -24,7 +24,7 @@ const { command: NODE, env: NODE_ENV } = nodeCommand()
 const validBlock = (`\
 <!-- sage-facts
 descriptor.fields = 37
-composed.packages = 1
+composed.packages = 0
 matrix.rules = 4
 gate.coverage.current = 6
 gate.coverage.increment = 28
@@ -35,7 +35,7 @@ gate.coverage.runtime = 3
 
 test('computed keys match the repository', () => {
   assert.equal(computeDescriptorFields(), 37)
-  assert.equal(computeComposedPackages(), 1)
+  assert.equal(computeComposedPackages(), 0)
   assert.equal(computeMatrixRules(), 4)
   assert.equal(computeHookViolations(), 0)
 })

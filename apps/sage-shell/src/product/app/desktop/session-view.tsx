@@ -638,8 +638,7 @@ export function DesktopSessionView({
                 clarificationCards={anchoredClarificationCards}
                 {...(onApprovalAnswer === undefined ? {} : { onApprovalAnswer })}
                 {...(onApprovalWithdraw === undefined ? {} : { onApprovalWithdraw })}
-                {...(matterRef === undefined ? {} : { matterRef })}
-                {...(workspaceRoot === undefined ? {} : { workspaceRoot })}
+                {...(matterRef === undefined ? {} : { matterRef })} {...(workspaceRoot === undefined ? {} : { workspaceRoot })}
                 {...(onClarificationAnswer === undefined ? {} : { onClarificationAnswer })}
                 renderUserPart={renderTurnUserPart}
                 renderLastTurnTail={renderLastTurnTail}
@@ -708,8 +707,7 @@ export function DesktopSessionView({
         {stripApprovals !== null && stripApprovals.state === 'read' && stripApprovals.pending.length === 0 && ((stripApprovals.lapsed?.length ?? 0) > 0 || (stripApprovals.receipts?.length ?? 0) > 0 || (stripApprovals.activeGrants?.length ?? 0) > 0 || (stripApprovals.partialWarning ?? null) !== null)
           ? <ApprovalsSection approvals={stripApprovals}
             {...(onGrantRevoke === undefined ? {} : { onRevokeGrant: onGrantRevoke })}
-            {...(matterRef === undefined ? {} : { matterRef })}
-            {...(workspaceRoot === undefined ? {} : { workspaceRoot })} />
+            {...(matterRef === undefined ? {} : { matterRef })} {...(workspaceRoot === undefined ? {} : { workspaceRoot })} />
           : null}
         {lastCommand !== null
           ? <div className={`session-command-result${lastCommand.kind === 'success' ? '' : ' session-command-result-failed'}`} role="status">

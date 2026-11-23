@@ -1,6 +1,6 @@
 import { createKnowledgeAndCollaborationWiring } from './main-collaboration-knowledge-wiring.js'
 import { readRuntimeCapabilities } from './runtime-capabilities-store.js'
-import { createSessionSatellitesWiring } from './main-session-satellites.js'
+import { createSessionSatellitesWiring, createSessionPersistedTurnEndRead } from './main-session-satellites.js'
 /** Sage Electron shell: custom protocol, one window, host child lifecycle. */
 
 import { existsSync, readFileSync } from 'node:fs'
@@ -233,28 +233,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
       return undefined
     }
   }
-  const readPersistedTurnEnd = async (request: {
-    readonly matterRef: string
-    readonly sessionId: string
-    readonly endSeq: number
-    readonly endKind: string
-  }): Promise<boolean> => {
-    const sessionId = readSessionId(request.matterRef)
-    if (sessionId === undefined || sessionId !== request.sessionId) return false
-    try {
-      const answer = await host.bridgeCall('session/durable-end', [{
-        sessionId, endSeq: request.endSeq, endKind: request.endKind,
-      }])
-      return answer !== null && typeof answer === 'object'
-        && (answer as { ok?: unknown }).ok === true
-        && (answer as { result?: unknown }).result !== null
-        && typeof (answer as { result?: unknown }).result === 'object'
-        && (answer as { result: { persisted?: unknown } }).result.persisted === true
-        && readSessionId(request.matterRef) === sessionId
-    } catch {
-      return false
-    }
-  }
+  const readPersistedTurnEnd = createSessionPersistedTurnEndRead(host, readSessionId)
   // Notification delivery is composed below (notificationRuntime); the turn-close observer
   // resolves it lazily so a proven adjudication can still notify without reordering wiring.
   let deliverTurnAdjudicated: ((event: { matterRef: string; endKind: string; goal: string; attemptId: string }) => void) | undefined
