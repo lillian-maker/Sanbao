@@ -20,7 +20,7 @@ ADR-0271 把 Developer ID 与公证推迟到单独决策。用户已持有 Apple
 
 ## Decision
 
-按 [ADR-0538](../../adr/ADR-0538.md) 执行：
+按 [ADR-0538](../../../adr/ADR-0538.md) 执行：
 
 - `product.json` 切到 `signing.mode: "developer-id"`、`hardenedRuntime: true`、版本 `0.2.0`；`identityCommonName` 已回填真实 CN `Developer ID Application: Shenzhen Zhongmiao Zhimen Technology Co., Ltd. (KUCMBTLGS8)`。
 - `lib.mjs` 新增 `signingReceiptSchemaFor`/`signingTimestampFor` 两个 mode 派生助手，receipt 全链（write/verify/dmg-receipt/accept-dmg）统一取值。
