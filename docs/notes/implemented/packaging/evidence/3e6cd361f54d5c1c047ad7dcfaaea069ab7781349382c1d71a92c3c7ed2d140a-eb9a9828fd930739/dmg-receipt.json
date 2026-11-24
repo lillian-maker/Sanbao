@@ -1,0 +1,70 @@
+{
+  "schemaVersion": "sage.dmg-receipt.v3",
+  "phase": "dmg",
+  "product": "Sage",
+  "bundleId": "com.lute.sage",
+  "version": "0.2.1",
+  "build": "1",
+  "architecture": "arm64",
+  "distribution": "release",
+  "artifact": {
+    "type": "file",
+    "name": "Sage-0.2.1-arm64.dmg",
+    "bytes": 636143234,
+    "sha256": "3e6cd361f54d5c1c047ad7dcfaaea069ab7781349382c1d71a92c3c7ed2d140a"
+  },
+  "app": {
+    "name": "Sage.app",
+    "treeSha256": "355710cae2cbe4e8b8122a1f07df78c94885ba1d5ba1613cc82abcf511ac5dd4"
+  },
+  "signing": {
+    "mode": "developer-id",
+    "identityCommonName": "Developer ID Application: Shenzhen Zhongmiao Zhimen Technology Co., Ltd. (KUCMBTLGS8)",
+    "certificateSha256": "9de5a8e61bf417997a5fd4a62cf3417a4e92492c39b699390156b624545d62e9",
+    "certificateSha1": "b88044e081c44b44605ccfd45a136950d785d4c8",
+    "timestamp": "secure",
+    "hardenedRuntime": true,
+    "appSandbox": false,
+    "notarized": true
+  },
+  "volume": {
+    "format": "UDZO",
+    "name": "Sage 0.2.1",
+    "readOnly": true,
+    "entries": [
+      {
+        "path": ".DS_Store",
+        "type": "file",
+        "mode": "644",
+        "bytes": 16388,
+        "sha256": "5194b578ccc4b180f570db27bfaa44bf06675df6462f88f99c7601c4c766fb3b"
+      },
+      {
+        "path": ".background",
+        "type": "directory",
+        "mode": "755",
+        "treeSha256": "b51ed9a8267810a6b5db2387b2f8a4be694c0752b197d83d7c830dcdf533d525"
+      },
+      {
+        "path": "打开 Sage 前请阅读.txt",
+        "type": "file",
+        "mode": "644",
+        "bytes": 379,
+        "sha256": "3e799eec44d33ce94386658e8bb5931ad7721ef871119d4bc9737197b002faa3"
+      },
+      {
+        "path": "Applications",
+        "type": "symlink",
+        "mode": "755",
+        "target": "/Applications"
+      },
+      {
+        "path": "Sage.app",
+        "type": "directory",
+        "mode": "755",
+        "treeSha256": "355710cae2cbe4e8b8122a1f07df78c94885ba1d5ba1613cc82abcf511ac5dd4"
+      }
+    ],
+    "treeSha256": "c778e2d63f99d70b1ca45d2340f6eba7e033f48b5713d816db59d849b7e2b910"
+  }
+}
