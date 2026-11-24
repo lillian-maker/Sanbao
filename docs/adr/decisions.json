@@ -20974,6 +20974,49 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0539",
+      "title": "ADR-0539 · 公证链路进入 packaging-sage，首个 release 批次",
+      "status": "accepted（2026-11-24）",
+      "date": "2026-11-24",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "公证凭据为 App Store Connect API key：.p8 存仓外路径不入库，notarytool store-credentials 写入 login keychain profile sage-notary，全链调用一律 --keychain-profile sage-notary。",
+          "constraints": [
+            ".p8/Issuer/Key ID 属密件，不进仓库与日志；profile 名为契约常量"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "公证覆盖面为 app+DMG 双提交：notarize.sh 先对 staged Sage.app 提交公证并 staple 写 app 回执，再对 release DMG 提交、公证、staple、重写 DMG manifest 并写 DMG 回执。",
+          "constraints": [
+            "顺序不可换：DMG 内装的是 staple 后的 app；每个 target 一张 sage.notarization-receipt.v1"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "首个公证批次版本 0.2.1 build 1，distribution 升为 release、trialBuild 为 false；lib.mjs 不变量：release ⇒ trialBuild false 且 signing.notarized true。",
+          "constraints": [
+            "未公证产物不得占用 release 通道；版本随公证批次递增"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "staple 改写字节后所有当前字节摘要在 staple 后重算：签名回执保持签名时 signedAppTreeSha256 事实不动，app/dmg 公证回执分别承载 post-staple 树摘要与文件摘要；write-dmg-receipt 在 notarized 时以 app 公证回执摘要为期望树。",
+          "constraints": [
+            "不得回写签名回执；post-staple 摘要唯一家在公证回执"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "accept-dmg 对 notarized 批次追加 stapler validate（app+DMG）、spctl -a -vv 必须 accepted 且 Notarized Developer ID、open 经 LaunchServices 在全新用户态启动到 CDP 产品页并留截图；promote-evidence 晋升 dmg-notarization-receipt.json 与 gatekeeper/first-launch.png，release-evidence 门禁断言同组事实且非公证批次断言公证字段缺席。",
+          "constraints": [
+            "禁 pkill/killall/open -a；清理按唯一 debug-port pid；证据包文件集由门禁 exact-size 断言"
+          ]
+        }
+      ]
     }
   ]
 }

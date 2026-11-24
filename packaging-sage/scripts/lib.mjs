@@ -92,23 +92,43 @@ export function loadConfig() {
     }
   }
   if (value.schemaVersion !== 1) throw new Error('product config schemaVersion must be 1')
-  // 显式开关，不由 distribution 推导：本批 `distribution` 被下面固定为 'internal'，
-  // 若拿它当试用判据，每一份产物都会带试用标记——标记就不再是判据。
+  // 显式开关，不由 distribution 推导：若拿它当试用判据推导，每一份产物都会带试用标记——
+  // 标记就不再是判据。release 分发的组合约束在下方显式表达。
   if (typeof value.trialBuild !== 'boolean') throw new Error('trialBuild must be a boolean')
   if (value.productName !== 'Sage') throw new Error('productName is fixed to Sage for this packaging namespace')
   if (value.bundleId !== 'com.lute.sage') throw new Error('bundleId is fixed to com.lute.sage')
-  if (value.version !== '0.2.0' || value.build !== '1') throw new Error('version/build are fixed to 0.2.0/1')
-  if (value.arch !== 'arm64' || value.distribution !== 'internal') throw new Error('this batch is arm64 internal only')
+  if (value.version !== '0.2.1' || value.build !== '1') throw new Error('version/build are fixed to 0.2.1/1')
+  if (value.arch !== 'arm64') throw new Error('this batch is arm64 only')
+  if (value.distribution !== 'release' && value.distribution !== 'internal') {
+    throw new Error('distribution must be release or internal')
+  }
   if (signing.mode !== 'developer-id') {
     throw new Error('this batch requires the Developer ID signing mode')
   }
   if (!/^Developer ID Application: .+ \([A-Z0-9]{10}\)$/u.test(signing.identityCommonName)) {
     throw new Error('developer-id identityCommonName must be the Apple-issued Developer ID Application common name')
   }
-  if (signing.hardenedRuntime !== true || signing.appSandbox !== false || signing.notarized !== false) {
-    throw new Error('developer-id batch keeps app sandbox and notarization disabled, hardened runtime enabled')
+  if (typeof signing.notarized !== 'boolean') throw new Error('signing.notarized must be a boolean')
+  if (signing.hardenedRuntime !== true || signing.appSandbox !== false) {
+    throw new Error('developer-id batch keeps app sandbox disabled, hardened runtime enabled')
   }
-  if (dmg.format !== 'UDZO') throw new Error('internal DMG format is fixed to UDZO')
+  if (signing.notarized === true) {
+    // notarytool rejects unsigned or non-hardened-runtime Developer ID submissions; the mode
+    // pin above already forces developer-id, hardened runtime is asserted here as the
+    // notarization prerequisite pair.
+    if (signing.mode !== 'developer-id' || signing.hardenedRuntime !== true) {
+      throw new Error('notarized signing requires developer-id mode with hardened runtime')
+    }
+    const notarization = object(value.notarization, 'product config notarization')
+    if (typeof notarization.keychainProfile !== 'string' || notarization.keychainProfile.trim() === ''
+      || notarization.keychainProfile !== notarization.keychainProfile.trim()) {
+      throw new Error('notarization.keychainProfile must be a nonempty trimmed string')
+    }
+  }
+  if (value.distribution === 'release' && (value.trialBuild !== false || signing.notarized !== true)) {
+    throw new Error('release distribution requires a non-trial build with notarization configured')
+  }
+  if (dmg.format !== 'UDZO') throw new Error('DMG format is fixed to UDZO')
   if (!/^[A-Za-z0-9][A-Za-z0-9._-]*\.dmg$/u.test(dmg.fileName) || dmg.fileName.includes('..')) {
     throw new Error('dmg.fileName must be a safe .dmg basename')
   }

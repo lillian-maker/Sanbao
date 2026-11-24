@@ -108,4 +108,5 @@ source: human+ai
 | 批次 | 状态 | 命令输出摘要 | 完成时间 | 执行人 |
 | --- | --- | --- | --- | --- |
 | N1 | 已完成、已验证 | `AuthKey_LUWU95HCW6.p8`（仓外 `developID/`）；`store-credentials sage-notary` → Success/validated；`notarytool history` 连通、无历史提交 | 2026-11-24 | pray + Devin |
-| N2–N4 | 未开始 | — | — | — |
+| N2 | 代码面完成、待 gate 验证 | ADR-0539 + Note 落地；`product.json` 0.2.1/release/notarized；`notarize.sh` 双段流水线；`sage.notarization-receipt.v1` schema + write/verify；`verify-signing-receipt`/`write-dmg-receipt`/`dmg.sh`/`accept-dmg`/`promote-evidence`/`sage-release-evidence` 全链接入；文案面（claims/指南/关于页）已更新；契约套件 14/19 pure PASS、promote 17/17、vitest 31/31、typecheck 绿 | 2026-11-24 | Devin |
+| N3–N4 | 未开始 | — | — | — |

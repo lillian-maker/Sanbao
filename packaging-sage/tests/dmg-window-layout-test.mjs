@@ -147,7 +147,7 @@ try {
 
   // W6 (ADR-0507): the guide text is rendered from the shared first-run copy source —
   // committed bytes must equal the render, and the shipped file must carry the claims the
-  // in-app first-run surfaces share (internal channel, data locality, diagnostics entry).
+  // in-app first-run surfaces share (release channel, data locality, diagnostics entry).
   const firstRunCopy = JSON.parse(readFileSync(FIRST_RUN_COPY_SOURCE, 'utf8'))
   const renderedGuide = renderDmgGuideText(firstRunCopy)
   assert.equal(
@@ -155,7 +155,8 @@ try {
     renderedGuide,
     'guide txt differs from the assets/sage/first-run-copy.json render — run render-dmg-guide.mjs',
   )
-  assert.ok(renderedGuide.startsWith(`Sage ${firstRunCopy.claims.internalChannel}`), 'guide title lost the internal-channel claim')
+  assert.ok(renderedGuide.startsWith(`Sage ${firstRunCopy.claims.releaseChannel}`), 'guide title lost the release-channel claim')
+  assert.ok(!renderedGuide.includes(firstRunCopy.claims.gatekeeperWarning), 'notarized guide must not carry the Gatekeeper warning')
   assert.ok(renderedGuide.includes(firstRunCopy.claims.dataLocality), 'guide lost the data-locality claim')
   assert.ok(renderedGuide.includes(firstRunCopy.claims.diagnosticsEntry), 'guide lost the diagnostics-entry claim')
 

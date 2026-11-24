@@ -3,6 +3,7 @@ import { lstatSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'n
 import { basename, dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { loadConfig, ownedPackagingRoots, packagingRoot, safeOutputPath, sha256File, signingReceiptSchemaFor, signingTimestampFor } from './lib.mjs'
+import { assertNotarizationReceipt } from './notarization-evidence.mjs'
 import { DMG_WINDOW_GUIDE_FILE } from './dmg-window-layout.mjs'
 
 function readJson(path, label) {
@@ -112,6 +113,7 @@ export function writeDmgReceipt({
   signingReceiptPath,
   volumeInventoryPath,
   output,
+  notarizationReceiptPath,
 }) {
   const config = loadConfig()
   const entry = lstatSync(dmg)
@@ -127,8 +129,22 @@ export function writeDmgReceipt({
   const sourceTree = source.artifact?.treeSha256
   const installedTree = installed.artifact?.treeSha256
   const mountedTree = assertVolumeInventory(volume, config)
-  if (sourceTree !== installedTree || sourceTree !== mountedTree || sourceTree !== signing.signedAppTreeSha256) {
-    throw new Error('source, installed-copy, and mounted app evidence do not carry the same signed tree digest')
+  // A notarized batch ships a stapled app: the three tree digests then equal the notarization
+  // receipt's post-staple digest, not the pre-staple signedAppTreeSha256 frozen at codesign.
+  const notarization = notarizationReceiptPath === undefined
+    ? null
+    : readJson(notarizationReceiptPath, 'app notarization receipt')
+  let expectedTree
+  if (config.signing.notarized === true) {
+    if (notarization === null) throw new Error('notarized DMG receipt requires the app notarization receipt')
+    assertNotarizationReceipt(notarization, config, { targetKind: 'app', targetName: 'Sage.app' })
+    expectedTree = notarization.targetSha256
+  } else {
+    if (notarization !== null) throw new Error('non-notarized DMG receipt must not carry an app notarization receipt')
+    expectedTree = signing.signedAppTreeSha256
+  }
+  if (sourceTree !== installedTree || sourceTree !== mountedTree || sourceTree !== expectedTree) {
+    throw new Error('source, installed-copy, and mounted app evidence do not carry the same app tree digest')
   }
   const receipt = {
     schemaVersion: 'sage.dmg-receipt.v3',
@@ -177,10 +193,10 @@ export function writeDmgReceipt({
 }
 
 if (process.argv[1] !== undefined && fileURLToPath(import.meta.url) === resolve(process.argv[1])) {
-  const [dmg, sourceManifestPath, installedManifestPath, signingReceiptPath, volumeInventoryPath, output] = process.argv.slice(2)
+  const [dmg, sourceManifestPath, installedManifestPath, signingReceiptPath, volumeInventoryPath, output, notarizationReceiptPath] = process.argv.slice(2)
   if ([dmg, sourceManifestPath, installedManifestPath, signingReceiptPath, volumeInventoryPath, output]
     .some(value => value === undefined)) {
-    process.stderr.write('usage: node write-dmg-receipt.mjs <dmg> <source-app-manifest> <installed-app-manifest> <signing-receipt> <volume-inventory> <output>\n')
+    process.stderr.write('usage: node write-dmg-receipt.mjs <dmg> <source-app-manifest> <installed-app-manifest> <signing-receipt> <volume-inventory> <output> [app-notarization-receipt]\n')
     process.exit(2)
   }
   try {
@@ -191,6 +207,7 @@ if (process.argv[1] !== undefined && fileURLToPath(import.meta.url) === resolve(
       signingReceiptPath,
       volumeInventoryPath,
       output,
+      notarizationReceiptPath,
     })
   } catch (error) {
     process.stderr.write(`[sage-packaging] ${error instanceof Error ? error.message : String(error)}\n`)

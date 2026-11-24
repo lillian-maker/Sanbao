@@ -41,3 +41,5 @@ Sage 已有独立产品壳与本地开发入口，但没有产品自有的 produ
 - 真实 `Sage-0.1.0-internal-arm64.dmg`（SHA-256 `3cd40f13ce1073bd6cb756b97caece5b0e4e2bb0ccfdc18e6f84a1372515dc10`）、只读挂载与安装副本 tree digest 核验；
 - `sage.packaged-acceptance.v1` 且 `passed=true` 的 fresh-root 首启、same-root restart、voice 与 knowledge 四阶段真机验收及 detach/cleanup 验证（详见 [DMG-06 v21 验收记录](2026-10-24-dmg06-v21-acceptance.md)）。
 - 边界保持不变：本机自签内测 DMG 不包含 Developer ID、Apple 公证或公开发布资格。
+
+> 2026-11-24 补记：边界已随批次演进——0.2.0 批次切换 Developer ID 签名（[ADR-0538](../../../adr/ADR-0538.md)），0.2.1 批次起 `distribution: release` 并经 `notarytool`/`stapler` 公证（[ADR-0539](../../../adr/ADR-0539.md)）。本记录描述的自签内测链仍是 `signing.mode: local-self-signed` 的有效路径；「无公证/无公开发布资格」仅适用于该历史批次与未公证批次。

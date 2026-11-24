@@ -132,6 +132,7 @@ describe('every settings entry opens its own pane (QDR.P06.settings.*.entry)', (
   })
 
   // B5: the About pane states the build stamp honestly — an internal self-signed image says so,
+  // a notarized release image claims the notarized disclosure and drops the Gatekeeper note,
   // and an unpackaged run says 开发构建 rather than guessing a posture.
   it('states the packaged build stamp and the unnotarized signing posture on 关于 Sage', () => {
     const diagnostics: DesktopReadoutDiagnostics = {
@@ -147,6 +148,25 @@ describe('every settings entry opens its own pane (QDR.P06.settings.*.entry)', (
     expect(region.textContent).toContain('本机自签名，未公证')
     expect(region.textContent).toContain('/Users/someone/Library/Application Support/Sage')
     expect(region.textContent).toContain('无法验证开发者')
+  })
+
+  // ADR-0539: the first notarized release batch reads 正式版 + the notarized disclosure,
+  // and the Gatekeeper bypass note must not appear — there is nothing to bypass.
+  it('states the release channel and notarized posture on 关于 Sage', () => {
+    const diagnostics: DesktopReadoutDiagnostics = {
+      appVersion: '0.2.1',
+      build: { distribution: 'release', trialBuild: false, signingMode: 'developer-id', notarized: true },
+      dataRoot: '/Users/someone/Library/Application Support/Sage',
+      harnessVersion: null, protocolVersion: null, profileGeneration: null,
+      manifestSha256Short: null, manifestVerified: false,
+    }
+    const region = openPane(mount(diagnostics), '关于 Sage')
+    expect(region.textContent).toContain('0.2.1')
+    expect(region.textContent).toContain('正式版')
+    expect(region.textContent).toContain('Developer ID 签名，已通过 Apple 公证')
+    expect(region.textContent).not.toContain('未公证')
+    expect(region.textContent).not.toContain('无法验证开发者')
+    expect(region.textContent).not.toContain('内测构建')
   })
 
   it('says 开发构建 when no packaged stamp exists', () => {

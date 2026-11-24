@@ -2,7 +2,7 @@
 
 import assert from 'node:assert/strict'
 import { createHash, X509Certificate } from 'node:crypto'
-import { execFileSync, spawn } from 'node:child_process'
+import { execFileSync, spawn, spawnSync } from 'node:child_process'
 import {
   closeSync,
   existsSync,
@@ -20,6 +20,7 @@ import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'nod
 import { pathToFileURL } from 'node:url'
 
 import { DMG_VOLUME_ROOT_ENTRIES, DMG_VOLUME_ROOT_ENTRIES_V2, DMG_WINDOW_GUIDE_FILE, DMG_WINDOW_LAYOUT_V2, LEGACY_DMG_VOLUME_ROOT_ENTRIES, inspectDmgWindowLayout } from './dmg-window-layout.mjs'
+import { assertNotarizationReceipt } from './notarization-evidence.mjs'
 import {
   assertRegularFile,
   loadConfig,
@@ -306,6 +307,17 @@ function run(file, args, options = {}) {
       : error instanceof Error ? error.message : String(error)
     throw new Error(`${basename(file)} ${args.join(' ')} failed${detail === '' ? '' : `: ${detail}`}`)
   }
+}
+
+// spctl writes its assessment to stderr, so the combined stream is the evidence.
+function runCombined(file, args, options = {}) {
+  const result = spawnSync(file, args, { encoding: 'utf8', ...options })
+  if (result.error !== undefined) throw result.error
+  if (result.status !== 0) {
+    const detail = `${result.stdout ?? ''}\n${result.stderr ?? ''}`.trim()
+    throw new Error(`${basename(file)} ${args.join(' ')} failed${detail === '' ? '' : `: ${detail}`}`)
+  }
+  return `${result.stdout ?? ''}\n${result.stderr ?? ''}`
 }
 
 function plistToJson(bytes) {
@@ -608,6 +620,136 @@ function prefixVisualScreenshots(visual, prefix) {
   }
 }
 
+let cdpCommandId = 0
+function cdpCommand(socket, method, params = {}, timeoutMs = 15_000) {
+  const id = (cdpCommandId += 1)
+  return new Promise((resolvePromise, reject) => {
+    const timer = setTimeout(() => reject(new Error(`CDP ${method} timed out`)), timeoutMs)
+    const handler = event => {
+      let message
+      try {
+        message = JSON.parse(String(event.data))
+      } catch {
+        return
+      }
+      if (message.id !== id) return
+      clearTimeout(timer)
+      socket.removeEventListener('message', handler)
+      if (message.error !== undefined) reject(new Error(`CDP ${method} failed: ${message.error.message}`))
+      else resolvePromise(message.result)
+    }
+    socket.addEventListener('message', handler)
+    socket.send(JSON.stringify({ id, method, params }))
+  })
+}
+
+async function cdpOpen(webSocketUrl) {
+  const socket = new WebSocket(webSocketUrl)
+  await new Promise((resolvePromise, reject) => {
+    socket.addEventListener('open', resolvePromise, { once: true })
+    socket.addEventListener('error', () => reject(new Error('CDP WebSocket failed to open')), { once: true })
+  })
+  return socket
+}
+
+function appProcessRows(app) {
+  return run('/bin/ps', ['-axo', 'pid=,command='])
+    .split('\n')
+    .filter(line => line.includes(app))
+}
+
+function appProcessPids(app) {
+  return appProcessRows(app)
+    .map(line => Number(line.trim().split(/\s+/u)[0]))
+    .filter(pid => Number.isSafeInteger(pid) && pid > 0)
+}
+
+function debugPortPids(port) {
+  try {
+    return run('/usr/bin/pgrep', ['-f', `remote-debugging-port=${String(port)}`])
+      .split('\n')
+      .map(value => value.trim())
+      .filter(value => /^[0-9]+$/u.test(value))
+      .map(Number)
+  } catch {
+    return []
+  }
+}
+
+/** D5 (ADR-0539): for a notarized batch, prove the LaunchServices path — `open` performs the
+ *  same Gatekeeper assessment a double-click does, so a rejected artifact never reaches CDP.
+ *  The launch is not our child: it inherits the real user GUI session (the clean-user-state
+ *  check itself) and cleanup signals the main pid found through its unique debug port. */
+async function acceptGatekeeperLaunch(app, sageRoot, options) {
+  const phaseRoot = join(options.evidence, 'gatekeeper')
+  mkdirSync(phaseRoot, { recursive: true, mode: 0o700 })
+  const port = await allocatePort()
+  const stdoutPath = join(phaseRoot, 'stdout.log')
+  const stderrPath = join(phaseRoot, 'stderr.log')
+  run('/usr/bin/open', [
+    '-n',
+    '--env', `SAGE_ROOT=${sageRoot}`,
+    '--stdout', stdoutPath,
+    '--stderr', stderrPath,
+    app,
+    '--args', `--remote-debugging-port=${String(port)}`,
+  ])
+  let productPage
+  const ready = await waitFor(async () => {
+    try {
+      const pages = await cdpPages(port)
+      const products = pages.filter(page => page.type === 'page' && !page.url.startsWith('devtools:'))
+      if (products.length !== 1 || products[0].url !== 'dsh-app://app/index.html') return false
+      productPage = products[0]
+      return { cdpPort: port, productUrl: products[0].url }
+    } catch {
+      return false
+    }
+  }, options.timeoutMs, 'gatekeeper LaunchServices readiness', 250)
+  const screenshot = 'gatekeeper/first-launch.png'
+  const socket = await cdpOpen(productPage.webSocketDebuggerUrl)
+  try {
+    await cdpCommand(socket, 'Page.enable')
+    const shot = await cdpCommand(socket, 'Page.captureScreenshot', { format: 'png' })
+    writeFileSync(join(options.evidence, screenshot), Buffer.from(shot.data, 'base64'), { mode: 0o600 })
+  } finally {
+    socket.close()
+  }
+  const gone = async () => {
+    const portClosed = await assertPortClosed(port).then(() => true, () => false)
+    return portClosed && appProcessRows(app).length === 0
+  }
+  const pids = [...new Set([...debugPortPids(port), ...appProcessPids(app)])]
+  for (const pid of pids) {
+    try {
+      process.kill(pid, 'SIGTERM')
+    } catch {
+      // The process may already be gone; the wait below is the verdict.
+    }
+  }
+  let sigkillSent = false
+  try {
+    await waitFor(gone, 15_000, 'gatekeeper launch cleanup', 250)
+  } catch {
+    for (const pid of [...new Set([...debugPortPids(port), ...appProcessPids(app)])]) {
+      try {
+        process.kill(pid, 'SIGKILL')
+        sigkillSent = true
+      } catch {
+        // Already gone.
+      }
+    }
+    await waitFor(gone, 5_000, 'gatekeeper process cleanup after SIGKILL', 250)
+  }
+  return {
+    launchedVia: 'open',
+    cdpPort: port,
+    ready,
+    screenshot,
+    quit: { termSent: pids.length > 0, sigkillSent, processesGone: true, cdpPortClosed: true },
+  }
+}
+
 function verifyDmgInput(path) {
   const config = loadConfig()
   const file = realpathSync(assertRegularFile(path, 'release DMG'))
@@ -622,7 +764,15 @@ function verifyDmgInput(path) {
     bytes: lstatSync(file).size,
     sha256,
   })
-  return { config, file, manifestPath, receipt: manifest, sha256 }
+  let notarization
+  if (config.signing.notarized) {
+    const notarizationPath = `${file}.notarization-receipt.json`
+    assertRegularFile(notarizationPath, 'release DMG notarization receipt')
+    notarization = readJson(notarizationPath)
+    assertNotarizationReceipt(notarization, config, { targetKind: 'dmg', targetName: config.dmg.fileName })
+    assert.equal(notarization.targetSha256, sha256, 'DMG notarization receipt must bind the stapled artifact bytes')
+  }
+  return { config, file, manifestPath, receipt: manifest, sha256, notarization }
 }
 
 function prepareEvidence(path) {
@@ -714,6 +864,20 @@ async function accept(options, result) {
     assert.equal(certificateSha256, dmg.receipt.signing.certificateSha256, 'embedded certificate SHA-256 must match DMG receipt')
     assert.equal(certificateSha1, dmg.receipt.signing.certificateSha1, 'embedded certificate SHA-1 must match DMG receipt')
     assert.equal(leafCertificate.toLegacyObject().subject?.CN, dmg.receipt.signing.identityCommonName, 'embedded certificate identity must match DMG receipt')
+    let notarizationEvidence
+    if (dmg.config.signing.notarized) {
+      run('/usr/bin/xcrun', ['stapler', 'validate', installedApp])
+      run('/usr/bin/xcrun', ['stapler', 'validate', dmg.file])
+      const spctl = runCombined('/usr/sbin/spctl', ['-a', '-vv', installedApp]).trim()
+      assert.match(spctl, /accepted/u, 'spctl must accept the notarized app')
+      assert.match(spctl, /Notarized Developer ID/u, 'spctl assessment source must be Notarized Developer ID')
+      notarizationEvidence = {
+        submissionId: dmg.notarization.submissionId,
+        status: dmg.notarization.status,
+        stapledTargets: ['app', 'dmg'],
+        spctl,
+      }
+    }
     run(process.execPath, [join(packagingRoot, 'scripts', 'verify-bundle.mjs'), installedApp])
     run(process.execPath, [join(packagingRoot, 'scripts', 'assert-relocatable.mjs'), installedApp, '--forbid', repoRoot])
     const arches = run('/usr/bin/lipo', ['-archs', join(installedApp, 'Contents', 'MacOS', 'Sage')]).trim()
@@ -732,6 +896,7 @@ async function accept(options, result) {
       bundleVerified: true,
       relocatable: true,
       architecture: arches,
+      ...(notarizationEvidence === undefined ? {} : { notarization: notarizationEvidence }),
     }
     writeJson(join(options.evidence, 'mounted-artifact.json'), result.artifact)
   } finally {
@@ -907,6 +1072,14 @@ async function accept(options, result) {
   }
   if (knowledgeFailure !== undefined) throw knowledgeFailure
   if (interruptedSignal !== undefined) throw new Error(`acceptance interrupted by ${interruptedSignal}`)
+
+  // D5 (ADR-0539): the notarized batch must also survive the real double-click path. `open`
+  // goes through LaunchServices, so Gatekeeper assesses the stapled artifact exactly as a
+  // user launch would; reaching CDP readiness is the proof no assessment blocked it.
+  if (dmg.config.signing.notarized) {
+    result.gatekeeper = await acceptGatekeeperLaunch(installedApp, sageRoot, options)
+    if (interruptedSignal !== undefined) throw new Error(`acceptance interrupted by ${interruptedSignal}`)
+  }
 
   result.cleanup = {
     // Same live-row semantics as cleanupLaunch's assert: a `<defunct>` row is an unreaped zombie,

@@ -70,10 +70,12 @@ dmg="$RELEASE_ROOT/$DMG_FILE"
 manifest="$dmg.manifest.json"
 plan="$app.dmg-plan.txt"
 signing_receipt="$app.signing-receipt.json"
+notarization_receipt="$app.notarization-receipt.json"
 installed_root="$STAGING_ROOT/installed-copy"
 [[ ! -L "$plan" ]] || die "DMG plan output must not be a symlink: $plan"
 assert_descendant_path "$plan" "$STAGING_ROOT"
 assert_descendant_path "$signing_receipt" "$STAGING_ROOT"
+assert_descendant_path "$notarization_receipt" "$STAGING_ROOT"
 assert_descendant_path "$dmg" "$RELEASE_ROOT"
 assert_descendant_path "$manifest" "$RELEASE_ROOT"
 assert_descendant_path "$installed_root" "$STAGING_ROOT"
@@ -90,6 +92,11 @@ cleanup_initial_plan() {
 trap cleanup_initial_plan EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
+if [[ "$NOTARIZED" == 'true' ]]; then
+  steps='notarization-receipt-verify,signing-receipt-verify,codesign-verify,ditto,Applications-symlink,window-layout,hdiutil-create,hdiutil-verify,readonly-mount,exact-volume-inventory,ditto-installed-copy,bundle-verify,codesign-verify,notarization-receipt-verify-installed,signer-verify,relocatable-verify,tree-digest,exact-device-detach,receipt,transactional-replace'
+else
+  steps='signing-receipt-verify,codesign-verify,ditto,Applications-symlink,window-layout,hdiutil-create,hdiutil-verify,readonly-mount,exact-volume-inventory,ditto-installed-copy,bundle-verify,codesign-verify,signer-verify,relocatable-verify,tree-digest,exact-device-detach,receipt,transactional-replace'
+fi
 cat > "$temporary_plan" <<EOF
 schemaVersion=1
 product=Sage
@@ -97,7 +104,7 @@ source=${app#$REPO_ROOT/}
 output=packaging-sage/release/$DMG_FILE
 format=$FORMAT
 volumeName=$VOLUME_NAME
-steps=signing-receipt-verify,codesign-verify,ditto,Applications-symlink,window-layout,hdiutil-create,hdiutil-verify,readonly-mount,exact-volume-inventory,ditto-installed-copy,bundle-verify,codesign-verify,signer-verify,relocatable-verify,tree-digest,exact-device-detach,receipt,transactional-replace
+steps=$steps
 notarized=$NOTARIZED
 EOF
 mv -f "$temporary_plan" "$plan"
@@ -115,7 +122,14 @@ require_command diskutil
 require_command plutil
 [[ -f "$signing_receipt" && ! -L "$signing_receipt" ]] \
   || die 'Sage.app.signing-receipt.json is required; run the explicit signing step first'
-node "$PACKAGING_SAGE_ROOT/scripts/verify-signing-receipt.mjs" "$app" "$signing_receipt"
+if [[ "$NOTARIZED" == 'true' ]]; then
+  [[ -f "$notarization_receipt" && ! -L "$notarization_receipt" ]] \
+    || die 'Sage.app.notarization-receipt.json is required for a notarized batch; run notarize.sh --app first'
+  node "$PACKAGING_SAGE_ROOT/scripts/verify-signing-receipt.mjs" \
+    "$app" "$signing_receipt" "$notarization_receipt"
+else
+  node "$PACKAGING_SAGE_ROOT/scripts/verify-signing-receipt.mjs" "$app" "$signing_receipt"
+fi
 codesign --verify --deep --strict "$app" || die 'Sage.app seal is invalid; run the explicit signing step first'
 
 if [[ -e "$dmg" || -L "$dmg" || -e "$manifest" || -L "$manifest" \
@@ -143,6 +157,7 @@ candidate_installed_root="$work/installed-copy"
 installed_copy="$candidate_installed_root/Sage.app"
 installed_manifest="$candidate_installed_root/Sage.app.manifest.json"
 installed_signing_receipt="$candidate_installed_root/Sage.app.signing-receipt.json"
+installed_notarization_receipt="$candidate_installed_root/Sage.app.notarization-receipt.json"
 installed_volume_inventory="$candidate_installed_root/volume-inventory.json"
 previous_dmg="$work/previous-$DMG_FILE"
 previous_manifest="$work/previous-$DMG_FILE.manifest.json"
@@ -231,8 +246,14 @@ ditto "$mountpoint/Sage.app" "$installed_copy"
 node "$PACKAGING_SAGE_ROOT/scripts/verify-bundle.mjs" "$installed_copy"
 codesign --verify --deep --strict "$installed_copy"
 ditto "$signing_receipt" "$installed_signing_receipt"
-node "$PACKAGING_SAGE_ROOT/scripts/verify-signing-receipt.mjs" \
-  "$installed_copy" "$installed_signing_receipt"
+if [[ "$NOTARIZED" == 'true' ]]; then
+  ditto "$notarization_receipt" "$installed_notarization_receipt"
+  node "$PACKAGING_SAGE_ROOT/scripts/verify-signing-receipt.mjs" \
+    "$installed_copy" "$installed_signing_receipt" "$installed_notarization_receipt"
+else
+  node "$PACKAGING_SAGE_ROOT/scripts/verify-signing-receipt.mjs" \
+    "$installed_copy" "$installed_signing_receipt"
+fi
 node "$PACKAGING_SAGE_ROOT/scripts/assert-relocatable.mjs" "$installed_copy" --forbid "$REPO_ROOT"
 node "$PACKAGING_SAGE_ROOT/scripts/write-manifest.mjs" "$app" "$source_manifest" signed
 node "$PACKAGING_SAGE_ROOT/scripts/write-manifest.mjs" "$installed_copy" "$installed_manifest" installed-copy
@@ -240,13 +261,18 @@ ditto "$volume_inventory" "$installed_volume_inventory"
 
 hdiutil detach "$mounted_device"
 mounted=0
-node "$PACKAGING_SAGE_ROOT/scripts/write-dmg-receipt.mjs" \
-  "$temporary_dmg" \
-  "$source_manifest" \
-  "$installed_manifest" \
-  "$installed_signing_receipt" \
-  "$installed_volume_inventory" \
+receipt_args=(
+  "$temporary_dmg"
+  "$source_manifest"
+  "$installed_manifest"
+  "$installed_signing_receipt"
+  "$installed_volume_inventory"
   "$temporary_manifest"
+)
+if [[ "$NOTARIZED" == 'true' ]]; then
+  receipt_args+=("$installed_notarization_receipt")
+fi
+node "$PACKAGING_SAGE_ROOT/scripts/write-dmg-receipt.mjs" ${receipt_args[@]+"${receipt_args[@]}"}
 
 transaction_started=1
 if [[ -e "$dmg" || -L "$dmg" ]]; then previous_dmg_saved=1; mv "$dmg" "$previous_dmg"; fi

@@ -7,16 +7,17 @@ copy, or reinterpret the legacy `packaging/` chain.
 
 - product: `Sage`
 - bundle identifier: `com.lute.sage`
-- product version: `0.1.0`
-- build number: `1`
+- product version / build: read from `product.json` (currently `0.2.1` / `1`)
 - architecture: `arm64`
-- distribution: internal only
-- signing: Sage-specific local self-signed identity
-- notarization: disabled
+- distribution: `release` for the notarized batch; `internal` remains valid for self-signed batches
+- signing: `developer-id` mode with secure timestamp and hardened runtime (ADR-0538)
+- notarization: enabled via `notarytool` + `stapler` for `signing.notarized: true` batches (ADR-0539)
 
 The single machine-readable source is [`product.json`](product.json). Changing identity, version,
 architecture, signing mode, or distribution target is a separate product decision, not a command-line
-override.
+override. `loadConfig` enforces the consistency rules: `notarized: true` requires `developer-id` mode
+with `hardenedRuntime: true`, and `distribution: "release"` requires `trialBuild: false` with
+notarization configured.
 
 ## Current scope and honest boundary
 
@@ -69,9 +70,13 @@ exactly `template-manifest.json` and `profile/`. Packaging verifies the template
 receipt rows, attestation shape and digest bindings before copying it. It does not accept a current
 user data root or `profile-current.json`.
 
-This internal self-signed configuration deliberately disables hardened runtime and App Sandbox, so
-no entitlements file is applied. Enabling hardened runtime, sandboxing, Developer ID distribution,
-or notarization requires a separate reviewed configuration and matching entitlements.
+Signing posture is mode-dependent (ADR-0538/0539). `local-self-signed` deliberately disables
+hardened runtime and App Sandbox, so no entitlements file is applied; `developer-id` signs every
+target with `--timestamp` (Apple secure timestamp), `--options runtime`, and
+`entitlements.plist` (Electron hardened-runtime allowances). `signing.notarized: true` additionally
+requires the `notarization.keychainProfile` contract and the `notarize.sh` staple step before DMG
+assembly — stapling rewrites bundle bytes, so all post-signature tree digests are computed after
+staple and recorded in `sage.notarization-receipt.v1` receipts, one per target (`app`, `dmg`).
 
 The runtime stays unpacked at `Contents/Resources/app`; this foundation does not introduce ASAR.
 Native `.node`, `.dylib`, and executable Mach-O files remain individually visible to the architecture
@@ -92,11 +97,11 @@ Run the default quick packaging contracts:
 pnpm run test:packaging-sage
 ```
 
-This command first proves that all 12 filesystem test entrypoints are registered, then runs only the
-7 `pure` entries. It does not run the producer, assembler, signing, DMG, packaged acceptance, or read
-`packaging-sage/staging/input`. The other registered layers are `platform` (4), `input` (1), and
-`live` (0); they require an explicit command and are not part of the default quick gate. The manifest
-and its fail-closed discovery self-test can be checked directly with:
+This command first proves that all registered filesystem test entrypoints match the manifest, then
+runs only the `pure` entries. It does not run the producer, assembler, signing, notarization, DMG,
+packaged acceptance, or read `packaging-sage/staging/input`. The other registered layers are
+`platform`, `input`, and `live`; they require an explicit command and are not part of the default
+quick gate. The manifest and its fail-closed discovery self-test can be checked directly with:
 
 ```bash
 node --test scripts/gates/sage-packaging-contracts.test.mjs
@@ -153,10 +158,12 @@ bash packaging-sage/sign-local.sh \
 ```
 
 `sign.sh` itself never creates a certificate, changes trust, or deletes a keychain. Execute mode
-requires an already resolved exact identity/fingerprint and one explicit regular non-symlink
-`--keychain`; there is no default-search-list signing fallback. `codesign --keychain` restricts
-signer-identity lookup, while the single self-signed certificate plus the post-sign SHA-256/SHA-1/CN
-checks bind every signed target.
+requires an already resolved exact identity/fingerprint; for `local-self-signed` it additionally
+requires one explicit regular non-symlink `--keychain` (no default-search-list fallback), while
+`developer-id` resolves the identity from the standard search list. The certificate policy is
+mode-dispatched: self-signed certificates must satisfy the three local assertions, Developer ID
+certificates must match the `Developer ID Application: <name> (<TEAMID>)` CN pattern and verify
+through `security verify-cert -p codeSign` to an Apple-trusted root.
 
 If trust cleanup cannot be proven, recovery destroys the private key, P12, and temporary keychain
 first, then retains only the public certificate and durable journal needed for exact user-domain
@@ -183,11 +190,41 @@ Inspect the DMG operation without creating one:
 bash packaging-sage/dmg.sh --app packaging-sage/staging/Sage.app --plan
 ```
 
-Creating the internal DMG requires an already valid app seal and explicit `--execute`:
+For a notarized batch the app must be notarized and stapled **before** `dmg.sh --execute`: the
+script refuses to assemble a DMG whose installed-copy evidence lacks
+`Sage.app.notarization-receipt.json`, and `write-dmg-receipt` binds the post-staple app tree
+digest. Notarize the staged app first:
+
+```bash
+bash packaging-sage/notarize.sh --app packaging-sage/staging/Sage.app --plan
+bash packaging-sage/notarize.sh --app packaging-sage/staging/Sage.app --execute
+```
+
+`notarize.sh` submits `ditto -c -k --keepParent` output to `notarytool submit --wait` under the
+`sage-notary` keychain profile, staples on `Accepted`, validates with `stapler validate`, then
+writes and verifies `Sage.app.notarization-receipt.json` (`sage.notarization-receipt.v1`). A
+submission watchdog bounds the wait; a non-Accepted status fetches `notarytool log` into the
+retained submit log before failing.
+
+Creating the DMG requires an already valid app seal and explicit `--execute`:
 
 ```bash
 bash packaging-sage/dmg.sh --app packaging-sage/staging/Sage.app --execute
 ```
+
+After the DMG exists, notarize and staple it, then rewrite its manifest against the stapled bytes:
+
+```bash
+bash packaging-sage/notarize.sh --dmg packaging-sage/release/Sage-0.2.1-arm64.dmg \
+  --app packaging-sage/staging/Sage.app --plan
+bash packaging-sage/notarize.sh --dmg packaging-sage/release/Sage-0.2.1-arm64.dmg \
+  --app packaging-sage/staging/Sage.app --execute
+```
+
+The DMG leg re-verifies the installed-copy app notarization receipt, submits the DMG itself,
+staples it, regenerates the source app manifest from the already-stapled staged app, re-issues
+`<dmg>.manifest.json` with `write-dmg-receipt.mjs` (7th arg: the app notarization receipt), and
+writes `<dmg>.notarization-receipt.json`.
 
 ### DMG window layout
 
@@ -216,10 +253,17 @@ Run real DMG-06 acceptance into a brand-new evidence directory:
 
 ```bash
 node packaging-sage/scripts/accept-dmg.mjs \
-  --dmg packaging-sage/release/Sage-0.1.0-internal-arm64.dmg \
+  --dmg packaging-sage/release/Sage-0.2.1-arm64.dmg \
   --evidence packaging-sage/staging/dmg-06-acceptance-<unique-run> \
   --expect-source-commit <full-40-character-frozen-commit>
 ```
+
+For `signing.notarized: true` batches the harness additionally requires the DMG notarization
+receipt next to the DMG, runs `stapler validate` on the installed app and the DMG,
+asserts `spctl -a -vv` reports `accepted` with source `Notarized Developer ID`, and performs a
+Gatekeeper-path launch through `open` (LaunchServices — the same assessment a double-click
+triggers) into a fresh user state, screenshotting the product page before cleaning up by the
+unique debug-port pid.
 
 Omitting `--expect-source-commit` binds acceptance to repository HEAD at invocation.
 The installed `sage-build.json` must name that exact commit after its tree matches the
@@ -236,12 +280,15 @@ Promote a completed acceptance only after selecting its exact DMG:
 
 ```bash
 node packaging-sage/scripts/promote-evidence.mjs \
-  --dmg packaging-sage/release/Sage-0.1.0-internal-arm64.dmg \
+  --dmg packaging-sage/release/Sage-0.2.1-arm64.dmg \
   --acceptance packaging-sage/staging/dmg-06-acceptance-<unique-run>/acceptance-result.json
 ```
 
 Promotion rechecks the three DMG hashes, installed tree, source ancestry, four phase
-results, twelve screenshot files and cleanup. It copies allowlisted JSON summaries and
+results, twelve screenshot files and cleanup. For notarized batches it additionally validates
+the DMG notarization receipt against the stapled bytes and promotes it as
+`dmg-notarization-receipt.json` plus the `gatekeeper/first-launch.png` screenshot; the manifest
+then carries `notarizationRef`. It copies allowlisted JSON summaries and
 unchanged screenshots into a content-addressed evidence directory, then atomically writes
 `docs/notes/implemented/packaging/evidence/current-release-manifest.json`.
 The previous evidence directory remains. An existing pointer requires explicit

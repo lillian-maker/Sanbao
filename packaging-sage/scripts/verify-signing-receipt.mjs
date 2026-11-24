@@ -5,11 +5,12 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { loadConfig, packagingRoot, sha256File, signingReceiptSchemaFor, signingTimestampFor } from './lib.mjs'
 import { artifactTreeDigest, designatedRequirement } from './signing-evidence.mjs'
+import { assertNotarizationReceipt } from './notarization-evidence.mjs'
 import { assertDeveloperIdApplicationCertificate, assertLocalSelfSignedCodeSigningCertificate } from './certificate-policy.mjs'
 
-const [app, receiptPath] = process.argv.slice(2)
+const [app, receiptPath, notarizationReceiptPath] = process.argv.slice(2)
 if (app === undefined || receiptPath === undefined) {
-  process.stderr.write('usage: node verify-signing-receipt.mjs <Sage.app> <signing-receipt.json>\n')
+  process.stderr.write('usage: node verify-signing-receipt.mjs <Sage.app> <signing-receipt.json> [notarization-receipt.json]\n')
   process.exit(2)
 }
 
@@ -196,8 +197,22 @@ try {
   } else {
     assertDeveloperIdApplicationCertificate(certificate, receipt.identityCommonName)
   }
-  if (artifactTreeDigest(app) !== receipt.signedAppTreeSha256) {
-    throw new Error('signed app tree does not match the signing receipt')
+  // A stapled app no longer matches signedAppTreeSha256 — stapling rewrites bytes inside the
+  // signature. The notarization receipt carries the post-staple digest and becomes the tree
+  // reference; every other signing fact (certificate, plan, requirement, entitlements) is
+  // still verified unchanged.
+  let notarization = null
+  if (notarizationReceiptPath !== undefined) {
+    notarization = JSON.parse(readFileSync(notarizationReceiptPath, 'utf8'))
+    assertNotarizationReceipt(notarization, config, { targetKind: 'app', targetName: 'Sage.app' })
+  }
+  const observedTree = artifactTreeDigest(app)
+  if (notarization === null) {
+    if (observedTree !== receipt.signedAppTreeSha256) {
+      throw new Error('signed app tree does not match the signing receipt')
+    }
+  } else if (observedTree !== notarization.targetSha256) {
+    throw new Error('stapled app tree does not match the notarization receipt')
   }
   const planPath = join(temporary, 'signing-plan.tsv')
   const generator = fileURLToPath(new URL('./signing-plan.mjs', import.meta.url))

@@ -82,5 +82,5 @@
 
 ## Legacy 发布与 SOP（仅显式旧 DMG 任务适用）
 
-- Sage.app 已有独立的本机自签内测链与 Developer ID 签名链（[ADR-0538](docs/adr/ADR-0538.md)，仅签名不公证，仍属受控内测）；公证、自动更新与公开发布链尚未建立；不得把内测 DMG 或旧 DMG 通过当作公开发布证据。
+- Sage.app 已有独立的本机自签内测链、Developer ID 签名链（[ADR-0538](docs/adr/ADR-0538.md)）与公证链（[ADR-0539](docs/adr/ADR-0539.md)，0.2.1 起 `distribution: release` + `signing.notarized: true` 批次）；公证批次仍非公开发布证据——自动更新、分发渠道与上架不在其列；不得把内测 DMG、未公证 DMG 或旧 DMG 通过当作公开发布证据。
 - **旧 DMG 打包发布链已退役**：`packaging/` 与 `docs/sop/dmg-release.md` 仅作历史记录保留，不可执行；关键红线（原子就位、清单入库、同号归档、机器路径只减不增）来自 [ADR-0056](docs/adr/ADR-0056.md) / [ADR-0057](docs/adr/ADR-0057.md) / [ADR-0058](docs/adr/ADR-0058.md)。

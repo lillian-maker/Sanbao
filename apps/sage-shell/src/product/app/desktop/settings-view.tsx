@@ -594,7 +594,7 @@ function DiagnosticsPane({ diagnostics }: {
 
 /** B5: the product's own identity pane. Every row is a fact main can prove — the shell version,
  *  the packaged build stamp (or an honest "开发构建" when no stamp exists), and the data root.
- *  The signing lines say exactly what the artifact is: internal, self-signed, unnotarized. */
+ *  The signing lines say exactly what the artifact is: channel, mode, notarization. */
 function AboutPane({ diagnostics }: {
   readonly diagnostics?: DesktopReadoutDiagnostics
 }): ReactNode {
@@ -603,11 +603,13 @@ function AboutPane({ diagnostics }: {
     ? (diagnostics === undefined ? '未读到' : '开发构建')
     : build.distribution === 'internal'
       ? (build.trialBuild ? '内测试用版' : PRODUCT_CLAIMS.internalChannel)
-      : build.distribution
+      : build.distribution === 'release'
+        ? PRODUCT_CLAIMS.releaseChannel
+        : build.distribution
   const signingLabel = build === null
     ? null
     : build.notarized
-      ? '已公证'
+      ? (build.signingMode === 'developer-id' ? PRODUCT_CLAIMS.notarizedDisclosure : '已公证')
       : build.signingMode === 'local-self-signed'
         ? PRODUCT_CLAIMS.signingDisclosure
         : build.signingMode === 'developer-id'
@@ -625,7 +627,9 @@ function AboutPane({ diagnostics }: {
       <li className="matter-row partition-row"><div className="partition-row-main"><strong>数据位置</strong><small>{diagnostics?.dataRoot || '未读到'}</small></div></li>
     </ul>
     {build !== null && !build.notarized ? (
-      <p className="page-note">{`这是内测构建：${PRODUCT_CLAIMS.gatekeeperWarning}按 DMG 窗口里的说明操作即可。`}</p>
+      <p className="page-note">{build.distribution === 'internal'
+        ? `这是内测构建：${PRODUCT_CLAIMS.gatekeeperWarning}按 DMG 窗口里的说明操作即可。`
+        : `${PRODUCT_CLAIMS.gatekeeperWarning}${PRODUCT_CLAIMS.gatekeeperReason}`}</p>
     ) : null}
   </section>
 }

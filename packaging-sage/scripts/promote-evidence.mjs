@@ -6,6 +6,7 @@ import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:pat
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { assertDmgReceipt, readInstalledSourceCommit, treeDigest } from './accept-dmg.mjs'
 import { assertDirectory, assertInside, assertRegularFile, loadConfig, safeOutputPath, sha256Bytes, sha256File } from './lib.mjs'
+import { assertNotarizationReceipt } from './notarization-evidence.mjs'
 
 export const RELEASE_MANIFEST_PATH = 'docs/notes/implemented/packaging/evidence/current-release-manifest.json'
 const PHASES = { firstLaunch: 'first-save', restart: 'restart', knowledge: 'knowledge' }
@@ -145,12 +146,41 @@ export function promoteEvidence({ repoRoot, dmg, acceptance, replace = false }) 
   const receiptRef = put('dmg-receipt.json', jsonBytes(receipt))
   const metadataRef = put('sage-build.json', jsonBytes({ schemaVersion: metadata.schemaVersion,
     product, source: { commit, relevantTrackedWorktreeClean: true } }))
+  let notarizationRef
+  let acceptanceNotarization
+  let acceptanceGatekeeper
+  if (config.signing.notarized) {
+    const notarizationFile = inputFile(root, `${file}.notarization-receipt.json`, 'DMG notarization receipt')
+    const notarization = JSON.parse(readFileSync(notarizationFile, 'utf8'))
+    assertNotarizationReceipt(notarization, config, { targetKind: 'dmg', targetName: config.dmg.fileName })
+    assert.equal(notarization.targetSha256, artifact.sha256, 'notarization receipt must bind the DMG bytes')
+    notarizationRef = put('dmg-notarization-receipt.json', readFileSync(notarizationFile))
+    acceptanceNotarization = {
+      submissionId: notarization.submissionId,
+      status: notarization.status,
+      keychainProfile: notarization.keychainProfile,
+    }
+    const gatekeeper = result.gatekeeper
+    assert.ok(gatekeeper !== null && typeof gatekeeper === 'object' && !Array.isArray(gatekeeper),
+      'notarized acceptance requires the gatekeeper launch record')
+    assert.equal(gatekeeper.launchedVia, 'open', 'gatekeeper launch must go through LaunchServices')
+    assert.equal(gatekeeper.ready?.productUrl, 'dsh-app://app/index.html', 'gatekeeper launch must reach the product page')
+    assert.equal(gatekeeper.quit?.processesGone, true, 'gatekeeper launch must clean up its processes')
+    assert.equal(gatekeeper.quit?.cdpPortClosed, true, 'gatekeeper launch must close its CDP port')
+    const shotFile = inputFile(evidenceRoot, evidencePath(evidenceRoot, gatekeeper.screenshot), 'gatekeeper screenshot evidence')
+    const shotBytes = readFileSync(shotFile)
+    assert.ok(shotBytes.length >= 24 && shotBytes.subarray(0, 8).equals(PNG_SIGNATURE), 'gatekeeper screenshot must be PNG')
+    acceptanceGatekeeper = { launchedVia: 'open', screenshot: put('gatekeeper/first-launch.png', shotBytes) }
+  }
   const acceptanceRef = put('acceptance-result.json', jsonBytes({
     schemaVersion: 1, kind: result.kind, passed: true, expectedSourceCommit: commit,
     startedAt: result.startedAt, finishedAt: result.finishedAt,
     sourceEvidenceSha256: sha256Bytes(rawAcceptance),
     artifact: { dmg: relative(root, file), sha256: artifact.sha256, sourceCommit: commit,
-      mountedTreeSha256: receipt.app.treeSha256, installedTreeSha256: receipt.app.treeSha256 },
+      mountedTreeSha256: receipt.app.treeSha256, installedTreeSha256: receipt.app.treeSha256,
+      ...(acceptanceNotarization === undefined
+        ? {}
+        : { notarization: acceptanceNotarization, gatekeeper: acceptanceGatekeeper }) },
     ...phaseRecords, cleanup,
   }))
   const manifest = {
@@ -160,6 +190,7 @@ export function promoteEvidence({ repoRoot, dmg, acceptance, replace = false }) 
     source: { commit, relevantTrackedWorktreeClean: true }, product,
     signing: receipt.signing, appTreeSha256: receipt.app.treeSha256,
     receiptRef, acceptanceRef, metadataRef,
+    ...(notarizationRef === undefined ? {} : { notarizationRef }),
     files: [...bytesByRef].map(([path, bytes]) => ({ path, bytes: bytes.length, sha256: sha256Bytes(bytes) })),
   }
   const manifestPath = safeOutputPath(join(root, RELEASE_MANIFEST_PATH), [root])

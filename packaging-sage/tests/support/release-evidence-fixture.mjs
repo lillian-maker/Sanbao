@@ -54,6 +54,21 @@ export async function withEvidence(callback) {
         treeSha256: createHash('sha256').update(JSON.stringify(entries)).digest('hex') },
     }
     writeJson(`${dmg}.manifest.json`, receipt)
+    let notarization = null
+    if (config.signing.notarized) {
+      notarization = {
+        schemaVersion: 'sage.notarization-receipt.v1',
+        product: config.productName, bundleId: config.bundleId,
+        version: config.version, build: config.build,
+        targetKind: 'dmg', targetName: config.dmg.fileName,
+        targetSha256: sha256File(dmg),
+        submissionId: '12345678-1234-4234-8234-123456789abc',
+        status: 'Accepted',
+        keychainProfile: config.notarization.keychainProfile,
+        stapledAt: '2026-11-24T00:00:00.000Z',
+      }
+      writeJson(`${dmg}.notarization-receipt.json`, notarization)
+    }
     const acceptance = {
       schemaVersion: 1, kind: 'sage.packaged-acceptance.v1', passed: true,
       expectedSourceCommit: commit, startedAt: '2026-11-05T00:00:00.000Z', finishedAt: '2026-11-05T00:01:00.000Z',
@@ -64,11 +79,24 @@ export async function withEvidence(callback) {
           certificateSha1: receipt.signing.certificateSha1,
           identityCommonName: receipt.signing.identityCommonName,
         }, dmgDetached: true, codesignVerified: true, bundleVerified: true, relocatable: true, architecture: config.arch },
+      ...(notarization === null ? {} : {
+        gatekeeper: {
+          launchedVia: 'open',
+          cdpPort: 51234,
+          ready: { cdpPort: 51234, productUrl: 'dsh-app://app/index.html' },
+          screenshot: 'gatekeeper/first-launch.png',
+          quit: { termSent: true, sigkillSent: false, processesGone: true, cdpPortClosed: true },
+        },
+      }),
       root: { path: '/Users/fixture/private-root', freshBeforeFirstLaunch: true, sameRootUsedForRestart: true },
       cleanup: { dmgDetached: true },
     }
     const phases = { firstLaunch: 'first-save', restart: 'restart', knowledge: 'knowledge' }
     const png = Buffer.from('89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c489', 'hex')
+    if (notarization !== null) {
+      mkdirSync(join(root, 'gatekeeper'), { recursive: true })
+      writeFileSync(join(root, 'gatekeeper/first-launch.png'), png)
+    }
     for (const [key, phase] of Object.entries(phases)) {
       const result = `${key}/result.json`
       writeJson(join(root, result), { phase, passed: true, exceptions: [], consoleErrors: [], privatePath: '/Users/fixture/private-data' })

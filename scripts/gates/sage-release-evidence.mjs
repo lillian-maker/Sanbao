@@ -5,6 +5,7 @@ import { basename, dirname, isAbsolute, join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { RELEASE_MANIFEST_PATH } from '../../packaging-sage/scripts/promote-evidence.mjs'
 import { assertDmgReceipt } from '../../packaging-sage/scripts/accept-dmg.mjs'
+import { assertNotarizationReceipt } from '../../packaging-sage/scripts/notarization-evidence.mjs'
 import { assertDirectory, assertInside, assertRegularFile, loadConfig, sha256Bytes } from '../../packaging-sage/scripts/lib.mjs'
 
 const EVIDENCE_ROOT = dirname(RELEASE_MANIFEST_PATH)
@@ -123,6 +124,27 @@ export function checkSageReleaseEvidence(repoRoot) {
         const bytes = bytesFor(ref)
         assert.ok(bytes.length >= 24 && bytes.subarray(0, 8).equals(PNG_SIGNATURE), 'screenshot must be PNG')
       }
+    }
+    if (config.signing.notarized) {
+      const notarizationRef = manifest.notarizationRef
+      assert.equal(notarizationRef, `${bundle}/dmg-notarization-receipt.json`, 'notarization evidence path')
+      const notarization = jsonFor(notarizationRef)
+      assertNotarizationReceipt(notarization, config, { targetKind: 'dmg', targetName: config.dmg.fileName })
+      assert.equal(notarization.targetSha256, artifact.sha256, 'notarization receipt must bind the DMG bytes')
+      assert.deepEqual(acceptance.artifact.notarization, {
+        submissionId: notarization.submissionId,
+        status: notarization.status,
+        keychainProfile: notarization.keychainProfile,
+      }, 'acceptance notarization summary')
+      const gatekeeper = acceptance.artifact.gatekeeper
+      assert.ok(gatekeeper !== null && typeof gatekeeper === 'object', 'notarized acceptance requires the gatekeeper launch record')
+      assert.equal(gatekeeper.launchedVia, 'open', 'gatekeeper launch must go through LaunchServices')
+      assert.equal(gatekeeper.screenshot, `${bundle}/gatekeeper/first-launch.png`, 'gatekeeper screenshot path')
+      const shotBytes = bytesFor(gatekeeper.screenshot)
+      assert.ok(shotBytes.length >= 24 && shotBytes.subarray(0, 8).equals(PNG_SIGNATURE), 'gatekeeper screenshot must be PNG')
+    } else {
+      assert.equal(manifest.notarizationRef, undefined, 'non-notarized release must not carry a notarization receipt')
+      assert.equal(acceptance.artifact.notarization, undefined, 'non-notarized acceptance must not carry notarization evidence')
     }
     assert.equal(files.size, required.size, 'unexpected evidence records')
     execFileSync('git', ['-C', root, 'ls-files', '--error-unmatch', '--', RELEASE_MANIFEST_PATH, ...required], {
