@@ -11,7 +11,7 @@
   "icon": "assets/sage/Sage.icns",
   "signing": {
     "mode": "developer-id",
-    "identityCommonName": "Developer ID Application: Pending Enrollment (0000000000)",
+    "identityCommonName": "Developer ID Application: Shenzhen Zhongmiao Zhimen Technology Co., Ltd. (KUCMBTLGS8)",
     "hardenedRuntime": true,
     "appSandbox": false,
     "notarized": false
