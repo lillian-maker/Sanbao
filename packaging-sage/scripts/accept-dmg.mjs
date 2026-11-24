@@ -686,7 +686,14 @@ async function acceptGatekeeperLaunch(app, sageRoot, options) {
   const port = await allocatePort()
   const stdoutPath = join(phaseRoot, 'stdout.log')
   const stderrPath = join(phaseRoot, 'stderr.log')
-  run('/usr/bin/open', [
+  // `open` propagates the caller's environment to the launched app, so a polluted parent env
+  // (e.g. ELECTRON_RUN_AS_NODE=1 from a hosting terminal) makes the GUI binary boot as Node and
+  // reject --remote-debugging-port as a "bad option". Scrub the Electron/Node levers; the
+  // direct-exec launches above already run under a restricted {PATH, SAGE_ROOT} env.
+  run('/usr/bin/env', [
+    '-u', 'ELECTRON_RUN_AS_NODE',
+    '-u', 'NODE_OPTIONS',
+    '/usr/bin/open',
     '-n',
     '--env', `SAGE_ROOT=${sageRoot}`,
     '--stdout', stdoutPath,

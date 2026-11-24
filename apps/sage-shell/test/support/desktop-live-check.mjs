@@ -455,6 +455,17 @@ try {
   await send('Page.enable')
   await send('Network.enable')
   await waitFor("document.querySelector('#sage-desktop-root')?.dataset.sageDesktopMounted === 'true'")
+  // S001 (Figma 01 登录): a packaged non-trial root boots signed-out, so the login surface
+  // replaces the whole shell and neither S002 nor [data-desktop-read] can mount — the wait
+  // below would time out on a correct release build. 「以本机试用身份进入」 is a session-local
+  // dismiss (page.tsx trialEntry), not an identity mint: the shell then renders its honest
+  // signed-out state, which the bootstrap branch below already asserts. Packaged trialBuild
+  // auto-signs-in and never shows S001, so this branch is a no-op for trial batches.
+  await waitFor(`['S001', 'S002'].some(screen => document.querySelector('[data-sage-screen="' + screen + '"]') !== null) || ['blocked', 'read'].includes(document.querySelector('[data-desktop-read]')?.dataset.desktopRead)`)
+  if (await evaluate(`document.querySelector('[data-sage-screen="S001"]') !== null`)) {
+    await click('button.login-trial')
+    await waitFor(`document.querySelector('[data-sage-screen="S001"]') === null`)
+  }
   // S002 (Figma 02 首次引导, 83c82346): a fresh root lands on the three-step wizard once the
   // state poll resolves, and the wizard has no [data-desktop-read] node. The gate renders the
   // shell while 'loading', so a one-shot S002 probe races the swap — wait for either terminal

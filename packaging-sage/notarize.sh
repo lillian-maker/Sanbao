@@ -73,7 +73,10 @@ assert_descendant_path "$app" "$STAGING_ROOT"
 [[ "$(basename "$app")" == 'Sage.app' ]] || die 'notarization app source must be named Sage.app'
 
 UUID_PATTERN='[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}'
-SUBMIT_TIMEOUT_SECONDS=1800
+# Observed 2026-11-25: a 467 MB app zip sat In Progress for ~2h50m on Apple's side before
+# Accepted — the submission outlives the local --wait client, so the watchdog must cover
+# realistic queue depth, not a fast-path guess. 6h still bounds a genuinely stuck submit.
+SUBMIT_TIMEOUT_SECONDS=21600
 
 # Everything this function prints on stdout is captured as the submission id, so diagnostics
 # go to stderr and tool output is appended to the retained submit log. The submit target and
