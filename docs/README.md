@@ -33,6 +33,7 @@
 | [plans/2026-10-14-sage-ai-session-and-rea-p0-plan.md](plans/2026-10-14-sage-ai-session-and-rea-p0-plan.md) | **当前 P0 主线**：首条 AI 会话垂直闭环、REA-informed UI assembly 与新 Sage 内测 DMG；完成度以同版本真实证据为准 |
 | [plans/2026-10-14-sage-ai-session-and-rea-p0-tickets.md](plans/2026-10-14-sage-ai-session-and-rea-p0-tickets.md) | P0-0～P0-8 owner、依赖、允许文件、Red/Green、Electron 验收与停止条件 |
 | [plans/2026-10-16-sage-p0-residual-defect-tickets.md](plans/2026-10-16-sage-p0-residual-defect-tickets.md) | P0 遗留缺陷四票（RD-1 grant 计数 / RD-2 固定版 lib 证据 / RD-3 API 面表述 / RD-4 gate 负载读数）：均为「已声明机制与实测不符」，每条带第一手核实 |
+| [plans/2026-11-24-notarization-chain.md](plans/2026-11-24-notarization-chain.md) | **公证链路立项（draft）**：notarytool + staple 全链改动面、App Store Connect 凭据前置、D1–D5 裁决点与 N1–N4 批次；上游 ADR-0538 显式推迟项 |
 | [notes/implemented/process/2026-10-14-sage-p0-first-vertical-audit.md](notes/implemented/process/2026-10-14-sage-p0-first-vertical-audit.md) | 当前产品形态、证据边界、P0 根因与 REA 来源消歧审计 |
 | [notes/implemented/process/2026-10-06-portable-cleanup-and-handoff.md](notes/implemented/process/2026-10-06-portable-cleanup-and-handoff.md) | **异机交接与清理记录**：保全 / 收纳 / 删除边界、恢复步骤与下一台电脑 Codex 的续作清单（[ADR-0272](adr/ADR-0272.md)） |
 | [design-loop/](design-loop/README.md) | 设计回路输入快照（工单 / 规格 / 判者）；历史读数不得冒充现行验收，判者在 `scripts/design-loop/` |
