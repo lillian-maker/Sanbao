@@ -103,7 +103,7 @@ Wave 5: A26 ─> F04                                │                         
 
 ---
 
-## 2. Track A2 · AI Agent 核心组成模块二期票据（A18–A29）
+## 2. Track A2 · AI Agent 核心组成模块二期票据（A18–A30）
 
 ### Ticket A18 · KV Cache 前缀稳定化、尾部上下文栏、防注入隔离与图片省略可见性（P1，Module 02）
 
@@ -188,7 +188,7 @@ Wave 5: A26 ─> F04                                │                         
 - **验收判据**：至少一个专家 preset 在真实运行时 enabled 且可发起会话；`preset-failed-to-activate` 计数归零或每条有具名根因记录；dev/packaged 形态结论写入治理 Note。
 - **实施记录（2026-11-23 修复 / 2026-11-24 packaged 实证 / 2026-11-24 composer 冒烟收口）**：根因为生成器逐字复制的上游 `standard.patch.yml` 残留 `tool-subagent-list-agents` 行——`0.2.2-rc.5` 已将 `list-agents` 并入 `dsh-tool-subagent-control` 主入口并移除 `./list-agents` 子路径导出，53 个专家 preset 共享该插件块故全灭。修复在 `scripts/experts/build-expert-presets.mjs` 增加 `RETIRED_PLUGIN_ROWS` 剔除（行缺失时抛错防漂移）并重新生成（`f507f6f6`）；dev 物化 host 探针 `enabled=57 broken=0`。新 DMG `Sage-0.1.16-internal-arm64.dmg`（sha256 `f27bd2a3…f169`）`accept-dmg` `passed=true` 绑定 `f507f6f6`，验收安装根 host 直读 roster 同为 `enabled=57 broken=0`——dev/packaged 同病同愈。治理 Note：[专家 preset 陈旧插件行剔除](../notes/implemented/process/2026-11-23-expert-preset-stale-plugin-row.md)。
 - **实施记录（2026-11-24 composer 专家真实消息冒烟，dev 形态）**：凭证经 `/.sage` 真实凭证路由写入克隆根（`state:saved`，describe 回 `configured:true, source:file`），模型目录默认 `deepseek-official/deepseek-flash`。CDP 实测：composer 专家菜单 53 项全部「可运行」，选中「衡远」chip 显示 `主责：衡远`，提交时草稿注入 `[@preset:agt-001]`。经 `/.sage/session/send`（与 `submitDesktopSession` 同形同路由）发送 → `accepted`（`session-bd1b3ddd` / `req-sage.084abece`）→ attempt `succeeded`；会话日志含 `【岗位专家 Preset：agt-001 · 核心技能组…】` 上下文条，助手回复自述「衡远 / Preset agt-001」，audit `session.effective_context.evaluated` 记 `sources:[expert:agt-001]`，telemetry `endKind:completed`。同根同 boot 的温会话二轮发送（standard 与 agt-001 各一）均 `accepted` 且 turn 执行完毕（`session-d8518c23` 两个 `turn/end`、agt-001 上下文条 ×5）。UI 点击发送的真实尝试到达同一路由并获真实拒绝——拒绝根因为新发现的冷启动会话发送缺陷（票据 A29），与专家链路无关。证据：`tmp/a28-send-shots/`、`tmp/a28-ui-shots2/report.json`、`tmp/a28-two-turn-shots/report.json`、`tmp/a28-cold-shots/report.json`；治理 Note：[专家 composer 冒烟与冷启动发送缺陷](../notes/implemented/process/2026-11-24-expert-composer-smoke-and-cold-send-defect.md)。
-- **排期**：已实施并 packaged 实证；composer 专家真实消息冒烟通过（会话创建→专家上下文注入→真实模型回合→助手自述专家身份，dev 形态）。遗留：A29 修复后需在温会话上补一次 UI 点击发送的端到端复验。
+- **排期**：已实施并 packaged 实证；composer 专家真实消息冒烟通过（会话创建→专家上下文注入→真实模型回合→助手自述专家身份）。packaged 0.2.1 终验通过：公证 DMG 安装后登录态下既有会话 UI 点击发送，专家 preset `agt-001`（衡远）真实回合 3s 完成，`上下文来源 expert:agt-001`、`模型：deepseek-flash`、缓存 73%（证据 `tmp/pkg-smoke/expert-turn-done.png`；A29 packaged 同证）。
 
 ---
 
@@ -200,7 +200,19 @@ Wave 5: A26 ─> F04                                │                         
 - **实施方案**：① 判定基座契约：冷会话的 inbox 投影缺失是「队列确空」（agent 未启动则不可能有队列项）还是「投影仅在 agent attach 后发布」——若后者，发送准入前需先 attach/resume 会话使投影可读（找基座既有 attach/follow 语义，不自造唤醒）；② `session-channel.ts:750` 的 `unavailable` 槽位按 contracts.ts 已有 `reason` 字段回填 `queueSnapshot.code`（`queue-snapshot-absent`/`bridge-host-not-ready`/桥 answer code），让具名原因能到达路由与 UI；③ 复核 `retryable` 分级——确定性缺投影不应标 retryable；④ 回归：同 boot 两回合后重启进程，续发被 accepted 且 turn 完成。
 - **验收判据**：重启后既有会话 `session/send` accepted 并完成真实回合；队列不可读时拒绝携带具名非重试语义；dev 形态 CDP 复验通过。
 - **实施记录（2026-11-24 修复完成，dev 形态实证）**：① 契约判定——`session/control` 基线 `queues` 只含 live/attached 会话；基座 `SessionController.projections` 提供 sequenced/cached-hints/null 三级精确投影读，`observeSession` 冷路径全量日志 + `preparedProjections` 重建 inbox（`agent/inbox/spliced` durable），即「投影未发布」而非「队列不可知」，存在无激活读法。② 实施——新只读桥端点 `session/projections`（`{sessionId}` → `sessionController.projections`）；`readQueue` 在基线无 inbox/legacy 行时回退该读，仅 `kind:'sequenced'` 权威（migration-required 与 null 保持不可读不猜空）；inbox 折叠抽为 `occurrencesFromInbox` 与 live 路径共享；`queue.reason` 回填具名 code；`readProjectedInbox` 桥失败透传具名 code；`notIdle` 顶层 code 缺席时回落 `queue.reason`，具名原因不再坍缩为 `protected-effect-unavailable`。③ retryable 复核——根因消除后冷会话不再触发该拒绝；残余 unavailable 维持 `retryable:true`（仅 4 个 matrix 静态码非重试），具名 code 随行可归因。④ 验证——触达 spec 111/111（含冷会话回退、reason 透传新用例）；typecheck/build 绿；全量 vitest 3963 过、3 红为 `watch-source`/`domain-e2e` fs.watch 环境抖动（与本变更无导入交集）；dev CDP 两轮冷启动复验：新世代 `2d4cc4eb` 物化激活后重启，既有会话 `session/send` 首次 `accepted` → attempt `succeeded`（`req-sage.68701d7a`、`req-sage.86133fd9`）。治理 Note：[冷启动会话发送 projections 回退](../notes/implemented/process/2026-11-24-cold-session-send-projections-fallback.md)；证据 `tmp/a29-cold-shots/report.json`。边界：packaged 形态需新 DMG 生效。
-- **排期**：已修复（dev 形态实证）；packaged 终验随下一内测 DMG。
+- **排期**：已修复并 packaged 实证——0.2.1 公证 DMG 冷启动（全新 boot）后既有会话 UI 发送首次即完成真实回合（2026-11-25 冒烟，证据 `tmp/pkg-smoke/expert-turn-done.png`）。
+
+---
+
+### Ticket A30 · packaged 首启新建事项 quick-start `/.sage/draft/create` 恒 `unavailable`（P0，Module 09 × draft-custody，缺陷票）
+
+- **依赖**：无（0.2.1 公证 DMG 真实用户路径冒烟暴露）
+- **问题与证据**：2026-11-25 packaged 冒烟（`Sage-0.2.1-arm64.dmg` → `/Applications/Sage.app`，LaunchServices 启动，登录态 `PrayChow`，模型 `deepseek-official/deepseek-flash` 已配）：首页 composer 走 `prepareQuickStart`（`product/app/desktop/quick-start.ts:53`）链 `/.sage/draft/create` → `/.sage/draft/update` → `/.sage/draft/prepare-confirm`，第一步即失败——CDP 直发 `POST /.sage/draft/create` 恒返回 `{"state":"unavailable","drafts":[]}`（含登录后数分钟、跨多次重试），UI 呈现「未能生成开工确认卡：服务暂时不可用，请稍后重试。草稿已保留。」既有会话发送不受影响（同会话 UI 发送真实回合成功，见 A28/A29 packaged 实证）。
+- **机理线索**：`createDraft`（`appservice/composition.ts:1290`）走 `admitDraftCustodyProtectedEffect` → `draft-custody-admission.ts` 管线（verifyCaller → resolveDeviceDraftContext → matchDeviceDraftCandidate → resolveIdentityPolicy → resolveFrame → dispatch）。device-draft 准入端口在 `main/app-service-effects.ts:300-342`：`deviceDraftContextPort` 要求 `callerBinding` 匹配 + `vault.identitySession()` 非空 + `framePolicySnapshot()` 存在；`deviceDraftFramePort` 要求 `frame.ready && !frame.contaminated`；`draft.create` 的 candidate 匹配本身恒 allowed。实测 `/.sage/state`：auth `signed-in`、`activeContext.state=inactive`/`contextGeneration=0`、service `status=unavailable`/`reason=authenticated`。拒绝码被 `refusalStatus`（composition.ts:665）剥掉 `protected-effect-*` 前缀，具名阶段不可见——需先定位失败 stage。
+- **影响面**：新建事项主路径全灭——试用/登录用户均无法从首页 composer 创建新任务（开工确认卡永远不可用）；packaged 已实证，dev 形态待复现判定是否同病。
+- **实施方案**：① 复现定位失败 stage：在 dev 形态重放 `draft/create`，或给 admission 各端口加具名 refusal 暴露（`refusalStatus` 剥码前的原始 code 落 audit/telemetry）；重点核查 `framePolicySnapshot` 的 ready/contaminated 状态在登录迁移与首启后的取值、`identitySession()` closure 是否随登录建立；② 按根因修复，不放宽 device-draft 准入语义；③ 回归：冷启动登录后首页 composer 完整走通 create→update→prepare-confirm→确认建事项。
+- **验收判据**：packaged/dev 形态首页 composer 新建事项成功生成开工确认卡并建事项；失败时 UI 呈现具名原因而非笼统「服务暂时不可用」。
+- **排期**：已立案（2026-11-25 packaged 实证）；待根因定位。
 
 ---
 
