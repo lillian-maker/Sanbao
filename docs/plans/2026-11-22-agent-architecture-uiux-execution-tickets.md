@@ -103,7 +103,7 @@ Wave 5: A26 ─> F04                                │                         
 
 ---
 
-## 2. Track A2 · AI Agent 核心组成模块二期票据（A18–A28）
+## 2. Track A2 · AI Agent 核心组成模块二期票据（A18–A29）
 
 ### Ticket A18 · KV Cache 前缀稳定化、尾部上下文栏、防注入隔离与图片省略可见性（P1，Module 02）
 
@@ -186,8 +186,20 @@ Wave 5: A26 ─> F04                                │                         
 - **问题与证据**：2026-11-23 dev 运行时 CDP 走查实测（`tmp/a09-cdp-shots/report.json`，治理 Note [runtime-capabilities 回执诚实性](../notes/implemented/architecture/2026-11-23-runtime-capabilities-receipt-honesty.md)）：`/.sage/state` 的 `capability.agentPresets` 显示 4 个内置 preset（`standard`/`ptc`/`minimal`/`cordis`）enabled，**53 个专家 preset（`mgt-001..003`、`agt-*`）全部 `configured-not-enabled` / `preset-failed-to-activate`**。插件包在世代 `node_modules` 中齐全，内置 preset 正常——失败是专家 preset 特有而非环境性。`broken` 具体原因按设计脱敏，需 cordis warn 日志级取证。A09 D20 物化 smoke 只验证 roster 可读（57 preset），未验证激活态；缺陷可能自物化起存在，或随 `0.2.2-rc.5` 基座升级（Wave 7）引入。
 - **实施方案**：① dev 与 packaged 双形态复现，抓 cordis `agent preset <id>: <broken>` warn 行定位首个失败原因（preset schema 漂移 / peer 解析 / 激活依赖缺失三类假设）；② 判定 dev-only 还是 packaged 同病——若 packaged 同病则升级为内测阻断；③ 按根因修复，不放宽 `runtime-effective` 诚实投影与「预设未启用」徽标语义；④ 回归：roster 出现 enabled 专家 preset，composer 可选中发起会话。
 - **验收判据**：至少一个专家 preset 在真实运行时 enabled 且可发起会话；`preset-failed-to-activate` 计数归零或每条有具名根因记录；dev/packaged 形态结论写入治理 Note。
-- **实施记录（2026-11-23 修复 / 2026-11-24 packaged 实证）**：根因为生成器逐字复制的上游 `standard.patch.yml` 残留 `tool-subagent-list-agents` 行——`0.2.2-rc.5` 已将 `list-agents` 并入 `dsh-tool-subagent-control` 主入口并移除 `./list-agents` 子路径导出，53 个专家 preset 共享该插件块故全灭。修复在 `scripts/experts/build-expert-presets.mjs` 增加 `RETIRED_PLUGIN_ROWS` 剔除（行缺失时抛错防漂移）并重新生成（`f507f6f6`）；dev 物化 host 探针 `enabled=57 broken=0`。新 DMG `Sage-0.1.16-internal-arm64.dmg`（sha256 `f27bd2a3…f169`）`accept-dmg` `passed=true` 绑定 `f507f6f6`，验收安装根 host 直读 roster 同为 `enabled=57 broken=0`——dev/packaged 同病同愈。治理 Note：[专家 preset 陈旧插件行剔除](../notes/implemented/process/2026-11-23-expert-preset-stale-plugin-row.md)。
-- **排期**：已实施并 packaged 实证，验收判据满足（roster enabled + packaged 同愈；composer 真实发消息未走查，需模型凭证，留作后续冒烟）。
+- **实施记录（2026-11-23 修复 / 2026-11-24 packaged 实证 / 2026-11-24 composer 冒烟收口）**：根因为生成器逐字复制的上游 `standard.patch.yml` 残留 `tool-subagent-list-agents` 行——`0.2.2-rc.5` 已将 `list-agents` 并入 `dsh-tool-subagent-control` 主入口并移除 `./list-agents` 子路径导出，53 个专家 preset 共享该插件块故全灭。修复在 `scripts/experts/build-expert-presets.mjs` 增加 `RETIRED_PLUGIN_ROWS` 剔除（行缺失时抛错防漂移）并重新生成（`f507f6f6`）；dev 物化 host 探针 `enabled=57 broken=0`。新 DMG `Sage-0.1.16-internal-arm64.dmg`（sha256 `f27bd2a3…f169`）`accept-dmg` `passed=true` 绑定 `f507f6f6`，验收安装根 host 直读 roster 同为 `enabled=57 broken=0`——dev/packaged 同病同愈。治理 Note：[专家 preset 陈旧插件行剔除](../notes/implemented/process/2026-11-23-expert-preset-stale-plugin-row.md)。
+- **实施记录（2026-11-24 composer 专家真实消息冒烟，dev 形态）**：凭证经 `/.sage` 真实凭证路由写入克隆根（`state:saved`，describe 回 `configured:true, source:file`），模型目录默认 `deepseek-official/deepseek-flash`。CDP 实测：composer 专家菜单 53 项全部「可运行」，选中「衡远」chip 显示 `主责：衡远`，提交时草稿注入 `[@preset:agt-001]`。经 `/.sage/session/send`（与 `submitDesktopSession` 同形同路由）发送 → `accepted`（`session-bd1b3ddd` / `req-sage.084abece`）→ attempt `succeeded`；会话日志含 `【岗位专家 Preset：agt-001 · 核心技能组…】` 上下文条，助手回复自述「衡远 / Preset agt-001」，audit `session.effective_context.evaluated` 记 `sources:[expert:agt-001]`，telemetry `endKind:completed`。同根同 boot 的温会话二轮发送（standard 与 agt-001 各一）均 `accepted` 且 turn 执行完毕（`session-d8518c23` 两个 `turn/end`、agt-001 上下文条 ×5）。UI 点击发送的真实尝试到达同一路由并获真实拒绝——拒绝根因为新发现的冷启动会话发送缺陷（票据 A29），与专家链路无关。证据：`tmp/a28-send-shots/`、`tmp/a28-ui-shots2/report.json`、`tmp/a28-two-turn-shots/report.json`、`tmp/a28-cold-shots/report.json`；治理 Note：[专家 composer 冒烟与冷启动发送缺陷](../notes/implemented/process/2026-11-24-expert-composer-smoke-and-cold-send-defect.md)。
+- **排期**：已实施并 packaged 实证；composer 专家真实消息冒烟通过（会话创建→专家上下文注入→真实模型回合→助手自述专家身份，dev 形态）。遗留：A29 修复后需在温会话上补一次 UI 点击发送的端到端复验。
+
+---
+
+### Ticket A29 · 冷启动后既有会话 `session/send` 永久拒绝 `protected-effect-unavailable`（P0，Module 09 × session-channel/runtime，缺陷票）
+
+- **依赖**：无（A28 冒烟暴露；缺陷独立于专家 preset，standard 与专家会话同病）
+- **问题与证据**：2026-11-24 dev 运行时实测（`tmp/a28-cold-shots/report.json`、`tmp/a28-resend-shots/report.json`）：应用重启后，对任何已有 `sessions/bindings.json` 绑定的会话，`/.sage/session/send` 一律 `{"state":"refused","code":"protected-effect-unavailable"}`。同一会话在同一 boot 内刚完成两轮真实回合（attempt `succeeded`），重启后 16 次重试跨约 4.5 分钟全部拒绝——`retryable:true` 为假信号，内部无任何自愈路径。`SAGE_DISPATCH_PROBE=1` 定位：`PERSISTENCE-PROBE {"branch":"send-not-idle","state":"read","execution":"idle","paused":false,"code":null,"pending":0,"queue":0}` → `ADMISSION-PROBE stage:persistence`。机理：`isIdleFirstSend` 要求 `queue.state==='read'`，而 `readQueue`（`main/session-channel.ts:113-168`）在 `session/control` 基线帧中找不到冷会话的 `projections[sessionId].values.inbox`（也无 legacy `queues[sessionId]`）→ 返回 `queue-snapshot-absent` → `queue.state='unavailable'`（`session-channel.ts:750`）。无 session 绑定的新事项不受影响（`no-session` 分支不查 queue）——用户能开新会话但永远无法续聊旧会话。
+- **影响面**：所有形态（dev/packaged 同代码路径）、所有 preset、所有既有会话；内测阻断级——每次重启应用后历史会话全部失能。
+- **实施方案**：① 判定基座契约：冷会话的 inbox 投影缺失是「队列确空」（agent 未启动则不可能有队列项）还是「投影仅在 agent attach 后发布」——若后者，发送准入前需先 attach/resume 会话使投影可读（找基座既有 attach/follow 语义，不自造唤醒）；② `session-channel.ts:750` 的 `unavailable` 槽位按 contracts.ts 已有 `reason` 字段回填 `queueSnapshot.code`（`queue-snapshot-absent`/`bridge-host-not-ready`/桥 answer code），让具名原因能到达路由与 UI；③ 复核 `retryable` 分级——确定性缺投影不应标 retryable；④ 回归：同 boot 两回合后重启进程，续发被 accepted 且 turn 完成。
+- **验收判据**：重启后既有会话 `session/send` accepted 并完成真实回合；队列不可读时拒绝携带具名非重试语义；dev 形态 CDP 复验通过。
+- **排期**：未排期，建议 P0 优先——内测期每次重启即触发。
 
 ---
 
