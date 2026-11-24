@@ -109,8 +109,51 @@ function queuePreviewFact(message: unknown): { readonly preview: string, readonl
   return { preview: '', truncated: false }
 }
 
+/** One inbox projection value (`{'next-turn': [...], 'next-step': [...]}`) folded into queue
+ *  occurrences. Live control frames and the durable `session/projections` read carry the same
+ *  shape — the base's inbox projection folds `agent/inbox/spliced` either way. */
+function occurrencesFromInbox(inbox: unknown): readonly QueueOccurrence[] | undefined {
+  if (!isRecord(inbox) || !Array.isArray(inbox['next-turn']) || !Array.isArray(inbox['next-step'])) return undefined
+  const occurrences: QueueOccurrence[] = []
+  for (const target of ['next-turn', 'next-step'] as const) {
+    for (const item of inbox[target] as readonly unknown[]) {
+      if (!isRecord(item) || typeof item.id !== 'string' || item.id === '') continue
+      const source = isRecord(item.source) ? item.source : undefined
+      const position = target === 'next-turn' ? 'queued' as const : source?.kind === 'user' ? 'steering' as const : 'context' as const
+      occurrences.push({
+        queueItemId: item.id,
+        position,
+        ...(source?.kind === 'user' && typeof source.rpcId === 'string' && source.rpcId !== '' ? { requestId: source.rpcId } : {}),
+        ...queuePreviewFact(item),
+      })
+    }
+  }
+  return occurrences
+}
+
+/** A29: the cold-session queue source. `session/control` only projects LIVE sessions, so a
+ *  session whose agent is not attached has no baseline entry at all — but `agent/inbox/spliced`
+ *  is durable, and the base's `session/projections` read reconstructs the exact same inbox
+ *  value without activating the Session. Only a `sequenced` answer is authoritative: the
+ *  `migration-required` kind carries cached hints, and `null` means the Session is gone — both
+ *  stay unreadable rather than guessed. */
+async function readProjectedInbox(callBridge: BridgeCaller, sessionId: string): Promise<{ readonly ok: true, readonly occurrences: readonly QueueOccurrence[] } | { readonly ok: false, readonly code: string }> {
+  let answer: { readonly ok: true, readonly result: unknown } | { readonly ok: false, readonly code: string }
+  try {
+    answer = asAnswer(await callBridge('session/projections', [{ sessionId }]))
+  } catch (error) {
+    return { ok: false, code: error !== null && typeof error === 'object' && typeof (error as { code?: unknown }).code === 'string' ? (error as { code: string }).code : 'bridge-host-not-ready' }
+  }
+  if (!answer.ok) return { ok: false, code: answer.code }
+  if (!isRecord(answer.result) || answer.result.kind !== 'sequenced' || !isRecord(answer.result.values)) {
+    return { ok: false, code: 'queue-snapshot-absent' }
+  }
+  const occurrences = occurrencesFromInbox(answer.result.values.inbox)
+  return occurrences === undefined ? { ok: false, code: 'queue-snapshot-absent' } : { ok: true, occurrences }
+}
+
 /** Read the authoritative queue snapshot for one session (control stream, bounded window). */
-async function readQueue(deps: SessionChannelDeps, sessionId: string): Promise<{ readonly ok: boolean, readonly occurrences: readonly QueueOccurrence[], readonly code: string | null }> {
+async function readQueue(deps: SessionChannelDeps, callBridge: BridgeCaller, sessionId: string): Promise<{ readonly ok: boolean, readonly occurrences: readonly QueueOccurrence[], readonly code: string | null }> {
   const frames: unknown[] = []
   try {
     const answer = asAnswer(await deps.streamCall('session/control', [], (frame) => { frames.push(frame); return frames.length < 256 }))
@@ -136,22 +179,10 @@ async function readQueue(deps: SessionChannelDeps, sessionId: string): Promise<{
       legacyItems = undefined
     }
   }
-  const occurrences: QueueOccurrence[] = []
-  if (isRecord(inbox) && Array.isArray(inbox['next-turn']) && Array.isArray(inbox['next-step'])) {
-    for (const target of ['next-turn', 'next-step'] as const) {
-      for (const item of inbox[target] as readonly unknown[]) {
-        if (!isRecord(item) || typeof item.id !== 'string' || item.id === '') continue
-        const source = isRecord(item.source) ? item.source : undefined
-        const position = target === 'next-turn' ? 'queued' as const : source?.kind === 'user' ? 'steering' as const : 'context' as const
-        occurrences.push({
-          queueItemId: item.id,
-          position,
-          ...(source?.kind === 'user' && typeof source.rpcId === 'string' && source.rpcId !== '' ? { requestId: source.rpcId } : {}),
-          ...queuePreviewFact(item),
-        })
-      }
-    }
-  } else if (legacyItems !== undefined) {
+  const liveOccurrences = occurrencesFromInbox(inbox)
+  if (liveOccurrences !== undefined) return { ok: true, occurrences: liveOccurrences, code: null }
+  if (legacyItems !== undefined) {
+    const occurrences: QueueOccurrence[] = []
     for (const item of legacyItems) {
       if (!isRecord(item) || typeof item.id !== 'string' || item.id === '') continue
       const position = item.placement === 'steering' ? 'steering' as const : item.placement === 'context' ? 'context' as const : 'queued' as const
@@ -162,10 +193,14 @@ async function readQueue(deps: SessionChannelDeps, sessionId: string): Promise<{
         ...queuePreviewFact(item.message),
       })
     }
-  } else {
-    return { ok: false, occurrences: [], code: 'queue-snapshot-absent' }
+    return { ok: true, occurrences, code: null }
   }
-  return { ok: true, occurrences, code: null }
+  // No live projection AND no legacy row: the session's agent is not attached (cold). The
+  // durable projection read is the same fact without the activation — absent everywhere is
+  // still `queue-snapshot-absent`, never an assumed-empty queue.
+  const projected = await readProjectedInbox(callBridge, sessionId)
+  if (projected.ok) return { ok: true, occurrences: projected.occurrences, code: null }
+  return { ok: false, occurrences: [], code: projected.code }
 }
 
 export interface SessionChannel {
@@ -635,7 +670,7 @@ const ROUTE_UNUSABLE_CODES = new Set([
       const pendingSnapshot = deps.pending?.snapshot(input.matterRef);
       // Ticket 008 (US-028): the queue panel reads the base's authoritative snapshot — bounded
       // stream read, placements and text previews included; a broken stream says unavailable.
-      const queueSnapshot = await readQueue(deps, sessionId)
+      const queueSnapshot = await readQueue(deps, callBridge, sessionId)
       // Batch C / T12: the live agent's command catalog (for the `/` palette) and goal snapshot
       // (for the goal bar) ride the same read refresh. Both are best-effort reads: an
       // unavailable service or not-live agent yields empty/null, never a fabricated roster.
@@ -747,7 +782,7 @@ const ROUTE_UNUSABLE_CODES = new Set([
                 preview: occurrence.preview,
               })),
             }
-          : { state: 'unavailable' as const, occurrences: [] },
+          : { state: 'unavailable' as const, occurrences: [], reason: queueSnapshot.code },
       }
     },
     async queueItem(input) {
@@ -844,7 +879,7 @@ const ROUTE_UNUSABLE_CODES = new Set([
       // 3) Drain still-pending occurrences that belong to our submitted items. The race this closes:
       //    between cancel and this read the loop may already have consumed one — the snapshot says
       //    which. Consumed ones are frozen as such; the rest go back to 待继续.
-      const queue = await readQueue(deps, sessionId)
+      const queue = await readQueue(deps, callBridge, sessionId)
       if (queue.ok) {
         const before = pending.snapshot(input.matterRef).items
         pending.foldQueue(input.matterRef, queue.occurrences)
@@ -900,7 +935,7 @@ const ROUTE_UNUSABLE_CODES = new Set([
       const unresolved = pending.snapshot(input.matterRef).items.filter((item) => item.state === 'dispatching')
       if (unresolved.length > 0) {
         const unkeyed = unresolved.some((item) => (item.dispatchRequestId ?? item.requestId) === undefined)
-        const queue = unkeyed ? undefined : await readQueue(deps, target)
+        const queue = unkeyed ? undefined : await readQueue(deps, callBridge, target)
         if (queue === undefined || !queue.ok) {
           const snapshot = pending.snapshot(input.matterRef)
           return { state: 'refused', code: 'session-resume-reconcile-unavailable', paused: snapshot.paused, drained: [], consumed: [], dispatched: [], revision: snapshot.revision }
@@ -979,7 +1014,7 @@ const ROUTE_UNUSABLE_CODES = new Set([
       // 队列版本对账（US-021）：dispatch 收束后按权威队列快照折叠一次 —— occurrence 在=记下
       // queueItemId（有据在队）；不在=已被取走，如实标 consumed-by-race。快照拿不到就带 code 说明，
       // 不假装对过账。
-      const queue = await readQueue(deps, target)
+      const queue = await readQueue(deps, callBridge, target)
       if (queue.ok) pending.foldQueue(input.matterRef, queue.occurrences, undefined, { absent: 'keep' })
       const snapshot = pending.snapshot(input.matterRef)
       return { state: interrupted ? 'interrupted' : 'resumed', paused: snapshot.paused, drained: [], consumed: [], dispatched, revision: snapshot.revision, code: queue.ok ? null : queue.code }

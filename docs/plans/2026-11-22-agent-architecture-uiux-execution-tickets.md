@@ -199,7 +199,8 @@ Wave 5: A26 ─> F04                                │                         
 - **影响面**：所有形态（dev/packaged 同代码路径）、所有 preset、所有既有会话；内测阻断级——每次重启应用后历史会话全部失能。
 - **实施方案**：① 判定基座契约：冷会话的 inbox 投影缺失是「队列确空」（agent 未启动则不可能有队列项）还是「投影仅在 agent attach 后发布」——若后者，发送准入前需先 attach/resume 会话使投影可读（找基座既有 attach/follow 语义，不自造唤醒）；② `session-channel.ts:750` 的 `unavailable` 槽位按 contracts.ts 已有 `reason` 字段回填 `queueSnapshot.code`（`queue-snapshot-absent`/`bridge-host-not-ready`/桥 answer code），让具名原因能到达路由与 UI；③ 复核 `retryable` 分级——确定性缺投影不应标 retryable；④ 回归：同 boot 两回合后重启进程，续发被 accepted 且 turn 完成。
 - **验收判据**：重启后既有会话 `session/send` accepted 并完成真实回合；队列不可读时拒绝携带具名非重试语义；dev 形态 CDP 复验通过。
-- **排期**：未排期，建议 P0 优先——内测期每次重启即触发。
+- **实施记录（2026-11-24 修复完成，dev 形态实证）**：① 契约判定——`session/control` 基线 `queues` 只含 live/attached 会话；基座 `SessionController.projections` 提供 sequenced/cached-hints/null 三级精确投影读，`observeSession` 冷路径全量日志 + `preparedProjections` 重建 inbox（`agent/inbox/spliced` durable），即「投影未发布」而非「队列不可知」，存在无激活读法。② 实施——新只读桥端点 `session/projections`（`{sessionId}` → `sessionController.projections`）；`readQueue` 在基线无 inbox/legacy 行时回退该读，仅 `kind:'sequenced'` 权威（migration-required 与 null 保持不可读不猜空）；inbox 折叠抽为 `occurrencesFromInbox` 与 live 路径共享；`queue.reason` 回填具名 code；`readProjectedInbox` 桥失败透传具名 code；`notIdle` 顶层 code 缺席时回落 `queue.reason`，具名原因不再坍缩为 `protected-effect-unavailable`。③ retryable 复核——根因消除后冷会话不再触发该拒绝；残余 unavailable 维持 `retryable:true`（仅 4 个 matrix 静态码非重试），具名 code 随行可归因。④ 验证——触达 spec 111/111（含冷会话回退、reason 透传新用例）；typecheck/build 绿；全量 vitest 3963 过、3 红为 `watch-source`/`domain-e2e` fs.watch 环境抖动（与本变更无导入交集）；dev CDP 两轮冷启动复验：新世代 `2d4cc4eb` 物化激活后重启，既有会话 `session/send` 首次 `accepted` → attempt `succeeded`（`req-sage.68701d7a`、`req-sage.86133fd9`）。治理 Note：[冷启动会话发送 projections 回退](../notes/implemented/process/2026-11-24-cold-session-send-projections-fallback.md)；证据 `tmp/a29-cold-shots/report.json`。边界：packaged 形态需新 DMG 生效。
+- **排期**：已修复（dev 形态实证）；packaged 终验随下一内测 DMG。
 
 ---
 

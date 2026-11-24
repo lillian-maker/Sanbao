@@ -55,6 +55,7 @@ describe('host-side read-only bridge', () => {
       ['session/select-model', 'write'],
       ['session/prompt', 'write'],
       ['session/page', 'read'],
+      ['session/projections', 'read'],
       ['session/durable-end', 'read'],
       ['session/follow', 'stream'],
       ['session/cancel', 'write'],
@@ -1453,6 +1454,38 @@ describe('the current pin session/page cursor', () => {
       expect(await resolveBridgeCall(ctx, 'session/page', [request])).toEqual({ ok: false, code: 'bridge-payload-invalid' })
     }
     expect(page).not.toHaveBeenCalled()
+  })
+})
+
+describe('the session/projections endpoint (A29)', () => {
+  it('forwards the session id and crosses the exact baseline verbatim', async () => {
+    const projections = vi.fn(async () => ({ kind: 'sequenced', asOfSeq: 12, values: { inbox: { 'next-turn': [], 'next-step': [] } } }))
+    const ctx = { get: (name: string) => (name === 'sessionController' ? { projections } : undefined) }
+    expect(await resolveBridgeCall(ctx, 'session/projections', [{ sessionId: 'session-1' }]))
+      .toEqual({ ok: true, result: { kind: 'sequenced', asOfSeq: 12, values: { inbox: { 'next-turn': [], 'next-step': [] } } } })
+    expect(projections).toHaveBeenCalledWith({ sessionId: 'session-1' }, expect.any(AbortSignal))
+  })
+
+  it('crosses a null not-found answer and refuses malformed payloads before the provider', async () => {
+    const projections = vi.fn(async () => null)
+    const ctx = { get: (name: string) => (name === 'sessionController' ? { projections } : undefined) }
+    expect(await resolveBridgeCall(ctx, 'session/projections', [{ sessionId: 'session-gone' }]))
+      .toEqual({ ok: true, result: null })
+    for (const request of [
+      { sessionId: 'session-1', extra: true },
+      { sessionId: '' },
+      { sessionId: 42 },
+      {},
+    ]) {
+      expect(await resolveBridgeCall(ctx, 'session/projections', [request])).toEqual({ ok: false, code: expect.stringMatching(/^bridge-/u) })
+    }
+    expect(projections).toHaveBeenCalledTimes(1)
+  })
+
+  it('answers provider-unavailable when the controller lacks the method', async () => {
+    const ctx = { get: (name: string) => (name === 'sessionController' ? {} : undefined) }
+    expect(await resolveBridgeCall(ctx, 'session/projections', [{ sessionId: 'session-1' }]))
+      .toEqual({ ok: false, code: 'bridge-provider-unavailable' })
   })
 })
 

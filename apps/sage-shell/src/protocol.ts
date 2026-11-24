@@ -286,6 +286,9 @@ export const BRIDGE_ENDPOINTS: Readonly<Record<string, 'read' | 'interactive' | 
   'session/select-model': 'write',
   'session/prompt': 'write',
   'session/page': 'read',
+  /** A29: exact projection read that reconstructs durable state WITHOUT activating the
+   *  Session — the cold-session queue source `session/control` cannot carry. */
+  'session/projections': 'read',
   /** Exact persisted turn-end proof; no session content crosses this bridge reply. */
   'session/durable-end': 'read',
   'session/follow': 'stream',

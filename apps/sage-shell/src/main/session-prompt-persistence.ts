@@ -56,7 +56,10 @@ export interface SessionPromptPersistenceOptions extends SessionPromptReverifyRe
  * bindings table, which no retry can repair.
  */
 function notIdle(sendState: SessionSendState | undefined): { readonly state: 'unavailable', readonly code?: string } {
-  const code = typeof sendState?.code === 'string' && sendState.code !== '' ? sendState.code : undefined
+  const named = (value: unknown): string | undefined => typeof value === 'string' && value !== '' ? value : undefined
+  // A29: the queue slot's own `reason` is the named cause when the top-level read succeeded —
+  // without it a cold-session queue miss collapsed into the generic `protected-effect-unavailable`.
+  const code = named(sendState?.code) ?? (sendState?.queue?.state === 'unavailable' ? named(sendState.queue.reason) : undefined)
   return code === undefined ? { state: 'unavailable' } : { state: 'unavailable', code }
 }
 

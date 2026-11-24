@@ -80,6 +80,9 @@ interface SessionControllerProvider {
     )[]
   }, signal: AbortSignal): unknown
   page(input: { readonly address: { readonly kind: 'session', readonly sessionId: string }, readonly throughSeq: number, readonly beforeSeq?: number, readonly maxMessages?: number }, signal: AbortSignal): unknown
+  /** A29: exact projection baseline — live snapshot or durable reconstruction, never an
+   *  activation. `null` means the Session does not exist. */
+  projections?(input: { readonly sessionId: string }, signal: AbortSignal): unknown
   /** Ticket 021: bounded full-text search over the live-preferred session corpus. */
   search(input: { readonly query: string }, signal: AbortSignal): unknown
   /** Ticket 024: fork one completed-turn prefix of a session into a child session. */
@@ -1936,6 +1939,23 @@ export async function resolveBridgeCall(ctx: BridgeContext, endpoint: string, pa
       return outcome.ok ? crossable(outcome.result) : outcome
     } catch {
       return { ok: false, code: 'bridge-provider-failed' }
+    } finally {
+      cancellation.abort()
+    }
+  }
+
+  if (endpoint === 'session/projections') {
+    const record = readWorkspaceRequest(payload, ['sessionId'])
+    if (record === undefined) return { ok: false, code: 'bridge-payload-invalid' }
+    if (!isWorkspaceRef(record.sessionId)) return { ok: false, code: 'bridge-workspace-ref-invalid' }
+    const sessions = ctx.get('sessionController') as Partial<SessionControllerProvider> | undefined
+    if (typeof sessions?.projections !== 'function') return { ok: false, code: 'bridge-provider-unavailable' }
+    const cancellation = new AbortController()
+    try {
+      const projections = await sessions.projections({ sessionId: record.sessionId as string }, cancellation.signal)
+      return crossable(projections)
+    } catch (error) {
+      return { ok: false, code: classifyProviderFailure(error) }
     } finally {
       cancellation.abort()
     }

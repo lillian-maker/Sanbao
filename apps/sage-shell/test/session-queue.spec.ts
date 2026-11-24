@@ -45,6 +45,8 @@ function channelWith(store: Awaited<ReturnType<typeof fresh>>['store'], dir: str
   readonly answers?: Record<string, unknown>
   readonly queue?: unknown[]
   readonly queueFails?: boolean
+  /** A29: baseline carries no row for the session at all — the cold-agent shape. */
+  readonly coldQueue?: boolean
 } = {}) {
   const calls: Array<{ endpoint: string, payload: unknown }> = []
   let ids = 0
@@ -66,7 +68,9 @@ function channelWith(store: Awaited<ReturnType<typeof fresh>>['store'], dir: str
         calls.push({ endpoint, payload: [] })
         if (endpoint === 'session/control') {
           if (options.queueFails === true) return { ok: false, code: 'bridge-stream-closed' }
-          onFrame({ type: 'baseline', value: { queues: { 'session-1': options.queue ?? [] }, jobs: {}, projections: {} } })
+          onFrame(options.coldQueue === true
+            ? { type: 'baseline', value: { queues: {}, jobs: {}, projections: {} } }
+            : { type: 'baseline', value: { queues: { 'session-1': options.queue ?? [] }, jobs: {}, projections: {} } })
           return { ok: true, result: { frames: 1 } }
         }
         return { ok: false, code: 'bridge-stream-closed' }
@@ -120,7 +124,61 @@ describe('the authoritative queue projection (US-028)', () => {
 
     const broken = channelWith(store, dir, { queueFails: true })
     const readBroken = await broken.channel.read({ matterRef: 'm' })
-    expect(readBroken.queue).toEqual({ state: 'unavailable', occurrences: [] })
+    expect(readBroken.queue).toEqual({ state: 'unavailable', occurrences: [], reason: 'bridge-stream-closed' })
+  })
+})
+
+describe('the cold-session queue read (A29)', () => {
+  const sequencedInbox = (inbox: unknown) => ({
+    ok: true,
+    result: { kind: 'sequenced', asOfSeq: 9, values: { inbox } },
+  })
+
+  it('reconstructs the queue from session/projections when the control baseline has no live row', async () => {
+    const { store, dir } = await fresh()
+    const { channel, calls } = channelWith(store, dir, {
+      coldQueue: true,
+      answers: {
+        'session/projections': sequencedInbox({
+          'next-turn': [{ id: 'q-9', source: { kind: 'user', rpcId: 'req-9' }, content: [{ type: 'text', text: '冷会话里的队列项' }] }],
+          'next-step': [{ id: 'q-10', source: { kind: 'context' }, content: [{ type: 'text', text: '上下文' }] }],
+        }),
+      },
+    })
+    await channel.send({ matterRef: 'm', workspaceRoot: '/w', text: '先建会话' })
+    const read = await channel.read({ matterRef: 'm' })
+    expect(read.queue.state).toBe('read')
+    expect(read.queue.occurrences.map((entry) => entry.position)).toEqual(['queued', 'context'])
+    expect(read.queue.occurrences[0]).toMatchObject({ queueItemId: 'q-9', requestId: 'req-9', preview: '冷会话里的队列项' })
+    expect(calls.some((call) => call.endpoint === 'session/projections'
+      && JSON.stringify(call.payload) === JSON.stringify([{ sessionId: 'session-1' }]))).toBe(true)
+  })
+
+  it('an empty durable inbox proves the queue empty — the cold send gate can pass', async () => {
+    const { store, dir } = await fresh()
+    const { channel } = channelWith(store, dir, {
+      coldQueue: true,
+      answers: { 'session/projections': sequencedInbox({ 'next-turn': [], 'next-step': [] }) },
+    })
+    await channel.send({ matterRef: 'm', workspaceRoot: '/w', text: '先建会话' })
+    const read = await channel.read({ matterRef: 'm' })
+    expect(read.queue).toEqual({ state: 'read', occurrences: [] })
+  })
+
+  it('migration hints, a missing session and a missing inbox all stay unavailable; a bridge failure keeps its own name', async () => {
+    const { store, dir } = await fresh()
+    await channelWith(store, dir).channel.send({ matterRef: 'm', workspaceRoot: '/w', text: 'x' })
+    for (const [answer, reason] of [
+      [{ ok: true, result: { kind: 'migration-required', values: { inbox: { 'next-turn': [], 'next-step': [] } } } }, 'queue-snapshot-absent'],
+      [{ ok: true, result: null }, 'queue-snapshot-absent'],
+      [{ ok: true, result: { kind: 'sequenced', asOfSeq: 3, values: {} } }, 'queue-snapshot-absent'],
+      [{ ok: false, code: 'bridge-provider-unavailable' }, 'bridge-provider-unavailable'],
+    ] as const) {
+      const { channel } = channelWith(store, dir, { coldQueue: true, answers: { 'session/projections': answer } })
+      const read = await channel.read({ matterRef: 'm' })
+      expect(read.queue.state).toBe('unavailable')
+      expect(read.queue.reason).toBe(reason)
+    }
   })
 })
 

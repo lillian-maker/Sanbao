@@ -510,6 +510,13 @@ describe('the real persistence step (ADR-0288)', () => {
       readSendState: () => ({ state: 'read', execution: 'idle', paused: false, pending: [], queue: { state: 'read', occurrences: [] }, code: 'pending-store-schema-invalid' }),
     })(requestWith(harness.evidence)))
       .toEqual({ state: 'unavailable', code: 'pending-store-schema-invalid' })
+    // A29: the queue slot's named reason survives when the top-level read succeeded — the
+    // cold-session queue miss must not collapse into the generic protected-effect-unavailable.
+    expect(await assemblePort({
+      ...base,
+      readSendState: () => ({ state: 'read', execution: 'idle', paused: false, pending: [], queue: { state: 'unavailable', occurrences: [], reason: 'queue-snapshot-absent' } }),
+    })(requestWith(harness.evidence)))
+      .toEqual({ state: 'unavailable', code: 'queue-snapshot-absent' })
     const steer = requestWith(harness.evidence)
     steer.intent.payload = { text: 'run', mode: 'steer' }
     expect(await assemblePort(base)(steer)).toEqual({ state: 'unavailable' })
