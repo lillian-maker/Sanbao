@@ -7,8 +7,9 @@
 export const PRODUCT_CLAIMS = {
   internalChannel: '内测版',
   signingDisclosure: '本机自签名，未公证',
+  developerIdDisclosure: 'Developer ID 签名，未公证',
   gatekeeperWarning: 'macOS 可能提示「无法验证开发者」或「已损坏」。',
-  gatekeeperReason: '这是因为当前构建是本机自签名、未经过 Apple 公证的内测版本，不是公开发布版。',
+  gatekeeperReason: '这是因为当前构建未经过 Apple 公证，不是公开发布版。',
   dataLocality: '数据只保存在这台电脑上，不会上传。',
   diagnosticsEntry: '设置 › 帮助与诊断',
   diagnosticsAction: '导出诊断包',

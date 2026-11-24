@@ -1,12 +1,13 @@
 import { execFileSync } from 'node:child_process'
 import { X509Certificate } from 'node:crypto'
 import { lstatSync, realpathSync } from 'node:fs'
-import { assertLocalSelfSignedCodeSigningCertificate } from './certificate-policy.mjs'
+import { assertDeveloperIdApplicationCertificate, assertLocalSelfSignedCodeSigningCertificate } from './certificate-policy.mjs'
 
-const [commonName, fingerprintInput, keychainInput] = process.argv.slice(2)
+const [commonName, fingerprintInput, mode, keychainInput] = process.argv.slice(2)
 const fingerprint = fingerprintInput?.replaceAll(':', '').toUpperCase()
-if (commonName === undefined || fingerprint === undefined || !/^[A-F0-9]{64}$/u.test(fingerprint)) {
-  process.stderr.write('usage: node resolve-signing-identity.mjs <common-name> <certificate-sha256> [keychain]\n')
+if (commonName === undefined || fingerprint === undefined || !/^[A-F0-9]{64}$/u.test(fingerprint)
+  || (mode !== 'local-self-signed' && mode !== 'developer-id')) {
+  process.stderr.write('usage: node resolve-signing-identity.mjs <common-name> <certificate-sha256> <signing-mode> [keychain]\n')
   process.exit(2)
 }
 
@@ -39,7 +40,11 @@ try {
   if (matches.length !== 1) {
     throw new Error(`expected exactly one ${commonName} certificate with SHA-256 ${fingerprint}; observed ${String(matches.length)}`)
   }
-  assertLocalSelfSignedCodeSigningCertificate(matches[0], commonName)
+  if (mode === 'local-self-signed') {
+    assertLocalSelfSignedCodeSigningCertificate(matches[0], commonName)
+  } else {
+    assertDeveloperIdApplicationCertificate(matches[0], commonName)
+  }
   const sha1 = matches[0].fingerprint.replaceAll(':', '').toUpperCase()
   const identityArgs = ['find-identity', '-v', '-p', 'codesigning']
   if (keychain !== undefined) identityArgs.push(keychain)

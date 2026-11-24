@@ -1,9 +1,9 @@
 import { X509Certificate } from 'node:crypto'
 import { lstatSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
-import { loadConfig, ownedPackagingRoots, safeOutputPath, packagingRoot, sha256File } from './lib.mjs'
+import { loadConfig, ownedPackagingRoots, safeOutputPath, packagingRoot, sha256File, signingReceiptSchemaFor, signingTimestampFor } from './lib.mjs'
 import { artifactTreeDigest, designatedRequirement } from './signing-evidence.mjs'
-import { assertLocalSelfSignedCodeSigningCertificate } from './certificate-policy.mjs'
+import { assertDeveloperIdApplicationCertificate, assertLocalSelfSignedCodeSigningCertificate } from './certificate-policy.mjs'
 
 const [app, certificatePath, fingerprintInput, signingPlanPath, output] = process.argv.slice(2)
 const fingerprint = fingerprintInput?.replaceAll(':', '').toLowerCase()
@@ -20,12 +20,16 @@ try {
   const certificateSha256 = certificate.fingerprint256.replaceAll(':', '').toLowerCase()
   const certificateSha1 = certificate.fingerprint.replaceAll(':', '').toLowerCase()
   if (certificateSha256 !== fingerprint) throw new Error('embedded leaf certificate does not match the selected SHA-256 fingerprint')
-  assertLocalSelfSignedCodeSigningCertificate(certificate, config.signing.identityCommonName)
+  if (config.signing.mode === 'local-self-signed') {
+    assertLocalSelfSignedCodeSigningCertificate(certificate, config.signing.identityCommonName)
+  } else {
+    assertDeveloperIdApplicationCertificate(certificate, config.signing.identityCommonName)
+  }
   const resolvedOutput = safeOutputPath(output, ownedPackagingRoots(packagingRoot))
   const planEntry = lstatSync(signingPlanPath)
   if (!planEntry.isFile() || planEntry.isSymbolicLink()) throw new Error('signing plan must be a regular file')
   const receipt = {
-    schemaVersion: 'sage.local-signing-receipt.v2',
+    schemaVersion: signingReceiptSchemaFor(config.signing.mode),
     product: config.productName,
     bundleId: config.bundleId,
     version: config.version,
@@ -37,7 +41,7 @@ try {
     signedAppTreeSha256: artifactTreeDigest(app),
     signingPlanSha256: sha256File(signingPlanPath),
     designatedRequirement: designatedRequirement(app),
-    timestamp: 'none',
+    timestamp: signingTimestampFor(config.signing.mode),
     hardenedRuntime: config.signing.hardenedRuntime,
     appSandbox: config.signing.appSandbox,
     notarized: config.signing.notarized,

@@ -3,9 +3,9 @@ import { X509Certificate } from 'node:crypto'
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { loadConfig, packagingRoot, sha256File } from './lib.mjs'
+import { loadConfig, packagingRoot, sha256File, signingReceiptSchemaFor, signingTimestampFor } from './lib.mjs'
 import { artifactTreeDigest, designatedRequirement } from './signing-evidence.mjs'
-import { assertLocalSelfSignedCodeSigningCertificate } from './certificate-policy.mjs'
+import { assertDeveloperIdApplicationCertificate, assertLocalSelfSignedCodeSigningCertificate } from './certificate-policy.mjs'
 
 const [app, receiptPath] = process.argv.slice(2)
 if (app === undefined || receiptPath === undefined) {
@@ -17,7 +17,7 @@ function exactKeys(value, expected) {
   return JSON.stringify(Object.keys(value).sort()) === JSON.stringify([...expected].sort())
 }
 
-function inspectSignedTarget(target, index, receipt, temporary) {
+function inspectSignedTarget(target, index, receipt, temporary, signing) {
   const prefix = join(temporary, `target-${String(index)}-certificate`)
   execFileSync('/usr/bin/codesign', ['-d', `--extract-certificates=${prefix}`, target], {
     stdio: 'pipe', timeout: 30_000, killSignal: 'SIGKILL', maxBuffer: 4 * 1024 * 1024,
@@ -42,11 +42,14 @@ function inspectSignedTarget(target, index, receipt, temporary) {
     throw new Error(`could not inspect signed target ${String(index)}`)
   }
   const observed = `${detail.stdout}\n${detail.stderr}`
-  if (/flags=.*\bruntime\b/iu.test(observed)) {
-    throw new Error(`signed target ${String(index)} unexpectedly enables hardened runtime`)
+  const hardenedRuntime = /flags=.*\bruntime\b/iu.test(observed)
+  if (hardenedRuntime !== signing.hardenedRuntime) {
+    throw new Error(`signed target ${String(index)} hardened-runtime flag does not match the signing contract`)
   }
-  if (/^Timestamp=/mu.test(observed)) {
-    throw new Error(`signed target ${String(index)} unexpectedly carries a secure timestamp`)
+  const timestamped = /^Timestamp=/mu.test(observed)
+  const expectTimestamp = signing.mode === 'developer-id'
+  if (timestamped !== expectTimestamp) {
+    throw new Error(`signed target ${String(index)} secure-timestamp presence does not match the signing contract`)
   }
   const entitlements = spawnSync('/usr/bin/codesign', ['-d', '--entitlements', ':-', target], {
     encoding: 'utf8',
@@ -58,8 +61,20 @@ function inspectSignedTarget(target, index, receipt, temporary) {
   if (entitlements.error !== undefined || entitlements.status !== 0) {
     throw new Error(`could not inspect entitlements for signed target ${String(index)}`)
   }
-  if (`${entitlements.stdout}\n${entitlements.stderr}`.includes('com.apple.security.app-sandbox')) {
+  const entitlementText = `${entitlements.stdout}\n${entitlements.stderr}`
+  if (entitlementText.includes('com.apple.security.app-sandbox')) {
     throw new Error(`signed target ${String(index)} unexpectedly enables App Sandbox`)
+  }
+  if (signing.hardenedRuntime) {
+    for (const key of [
+      'com.apple.security.cs.allow-jit',
+      'com.apple.security.cs.allow-unsigned-executable-memory',
+      'com.apple.security.cs.disable-library-validation',
+    ]) {
+      if (!entitlementText.includes(`<key>${key}</key>`)) {
+        throw new Error(`signed target ${String(index)} is missing hardened-runtime entitlement ${key}`)
+      }
+    }
   }
 }
 
@@ -92,13 +107,14 @@ try {
     ])) {
     throw new Error('signing receipt has an unsupported shape')
   }
-  if (receipt.schemaVersion !== 'sage.local-signing-receipt.v2'
+  if (receipt.schemaVersion !== signingReceiptSchemaFor(config.signing.mode)
     || receipt.product !== config.productName || receipt.bundleId !== config.bundleId
     || receipt.version !== config.version || receipt.build !== config.build
     || receipt.mode !== config.signing.mode
     || receipt.identityCommonName !== config.signing.identityCommonName
-    || receipt.timestamp !== 'none'
-    || receipt.hardenedRuntime !== false || receipt.appSandbox !== false || receipt.notarized !== false
+    || receipt.timestamp !== signingTimestampFor(config.signing.mode)
+    || receipt.hardenedRuntime !== config.signing.hardenedRuntime
+    || receipt.appSandbox !== config.signing.appSandbox || receipt.notarized !== config.signing.notarized
     || typeof receipt.certificateSha256 !== 'string' || !/^[a-f0-9]{64}$/u.test(receipt.certificateSha256)
     || typeof receipt.certificateSha1 !== 'string' || !/^[a-f0-9]{40}$/u.test(receipt.certificateSha1)
     || typeof receipt.signedAppTreeSha256 !== 'string' || !/^[a-f0-9]{64}$/u.test(receipt.signedAppTreeSha256)
@@ -122,7 +138,11 @@ try {
     || certificate.toLegacyObject().subject?.CN !== receipt.identityCommonName) {
     throw new Error('embedded signer does not match the signing receipt')
   }
-  assertLocalSelfSignedCodeSigningCertificate(certificate, receipt.identityCommonName)
+  if (config.signing.mode === 'local-self-signed') {
+    assertLocalSelfSignedCodeSigningCertificate(certificate, receipt.identityCommonName)
+  } else {
+    assertDeveloperIdApplicationCertificate(certificate, receipt.identityCommonName)
+  }
   if (artifactTreeDigest(app) !== receipt.signedAppTreeSha256) {
     throw new Error('signed app tree does not match the signing receipt')
   }
@@ -147,7 +167,7 @@ try {
       throw new Error(`invalid signed code inventory row ${String(index)}`)
     }
     const target = relativePath === '.' ? app : join(app, relativePath)
-    inspectSignedTarget(target, index, receipt, temporary)
+    inspectSignedTarget(target, index, receipt, temporary, config.signing)
   }
   if (designatedRequirement(app) !== receipt.designatedRequirement) {
     throw new Error('designated requirement does not match the signing receipt')

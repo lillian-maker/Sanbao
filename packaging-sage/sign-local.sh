@@ -193,7 +193,7 @@ fi
 
 node "$RECOVERY_HELPER" assert-code-signing-trust "$work" "$$"
 node "$PACKAGING_SAGE_ROOT/scripts/resolve-signing-identity.mjs" \
-  "$identity" "$certificate_sha256" "$keychain" >/dev/null
+  "$identity" "$certificate_sha256" local-self-signed "$keychain" >/dev/null
 
 # Re-unlock immediately before the transaction so a sleep/lock between trust and signing cannot
 # strand codesign with an inaccessible private key.

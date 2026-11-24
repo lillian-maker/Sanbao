@@ -18,7 +18,7 @@ import {
   parseProcessRows,
   waitForOwnedProcessGroup,
 } from './accept-dmg.mjs'
-import { loadConfig } from './lib.mjs'
+import { loadConfig, signingTimestampFor } from './lib.mjs'
 import { withMutationFixture } from '../../scripts/lib/mutation-fixture.mjs'
 
 const scriptsRoot = fileURLToPath(new URL('.', import.meta.url))
@@ -127,7 +127,7 @@ test('validates the exact DMG receipt including signing and volume closure', () 
       identityCommonName: config.signing.identityCommonName,
       certificateSha256: 'a'.repeat(64),
       certificateSha1: 'b'.repeat(40),
-      timestamp: 'none',
+      timestamp: signingTimestampFor(config.signing.mode),
       hardenedRuntime: config.signing.hardenedRuntime,
       appSandbox: config.signing.appSandbox,
       notarized: config.signing.notarized,

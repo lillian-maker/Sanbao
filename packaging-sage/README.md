@@ -166,12 +166,16 @@ non-interactive password channel. The `0700` work root, early deletion, and shor
 do not eliminate same-user process observation; removing that residual hardening gap requires a
 separately reviewed native Security.framework helper.
 
-The `sage.local-signing-receipt.v2` signing receipt is artifact-specific. It binds the product facts,
-signed app raw tree, executed signing-plan digest, embedded leaf certificate SHA-256/SHA-1/CN, outer
-designated requirement, no timestamp, and the disabled hardened-runtime/App-Sandbox/notarization
-facts. Verification regenerates the plan and checks every Mach-O, framework, helper, and outer app
-for the same signer and prohibited runtime/timestamp/entitlement state. A receipt from a different
-Sage build cannot be reused for DMG creation.
+The signing receipt is artifact-specific; its schema, timestamp semantics, and hardened-runtime
+expectations derive from `product.json` `signing.mode` via `scripts/lib.mjs`
+(`sage.local-signing-receipt.v2` + `timestamp:"none"` for `local-self-signed`,
+`sage.developer-id-signing-receipt.v1` + `timestamp:"secure"` for `developer-id`). It binds the
+product facts, signed app raw tree, executed signing-plan digest, embedded leaf certificate
+SHA-256/SHA-1/CN, outer designated requirement, and the configured
+hardened-runtime/App-Sandbox/notarization facts. Verification regenerates the plan and checks every
+Mach-O, framework, helper, and outer app for the same signer and the mode-expected
+runtime/timestamp/entitlement state. A receipt from a different Sage build cannot be reused for DMG
+creation.
 
 Inspect the DMG operation without creating one:
 

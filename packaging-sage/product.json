@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "productName": "Sage",
   "bundleId": "com.lute.sage",
-  "version": "0.1.16",
+  "version": "0.2.0",
   "build": "1",
   "arch": "arm64",
   "distribution": "internal",
@@ -10,15 +10,15 @@
   "electronVersion": "43.3.0",
   "icon": "assets/sage/Sage.icns",
   "signing": {
-    "mode": "local-self-signed",
-    "identityCommonName": "Sage Local Code Signing",
-    "hardenedRuntime": false,
+    "mode": "developer-id",
+    "identityCommonName": "Developer ID Application: Pending Enrollment (0000000000)",
+    "hardenedRuntime": true,
     "appSandbox": false,
     "notarized": false
   },
   "dmg": {
     "format": "UDZO",
-    "volumeName": "Sage 0.1.16 Internal",
-    "fileName": "Sage-0.1.16-internal-arm64.dmg"
+    "volumeName": "Sage 0.2.0 Internal",
+    "fileName": "Sage-0.2.0-internal-arm64.dmg"
   }
 }

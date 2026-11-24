@@ -610,7 +610,9 @@ function AboutPane({ diagnostics }: {
       ? '已公证'
       : build.signingMode === 'local-self-signed'
         ? PRODUCT_CLAIMS.signingDisclosure
-        : build.signingMode
+        : build.signingMode === 'developer-id'
+          ? PRODUCT_CLAIMS.developerIdDisclosure
+          : build.signingMode
   return <section className="settings-pane" aria-label="关于 Sage">
     <h1>关于 Sage</h1>
     <p className="page-note">Sage 是面向跨境电商经营的桌面工作台。你的数据保存在这台电脑上。</p>

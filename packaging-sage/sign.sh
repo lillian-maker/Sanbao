@@ -12,7 +12,7 @@ usage: bash packaging-sage/sign.sh --app <staging/Sage.app> <--plan|--execute> \
   [--identity-sha256 <64-hex-certificate-fingerprint>] [--keychain <path>]
 
 --plan writes the deterministic leaf-to-root signing list and does not invoke codesign.
---execute requires the exact Sage local identity plus its certificate SHA-256 and modifies the staged app.
+--execute requires the exact configured signing identity plus its certificate SHA-256 and modifies the staged app.
 --execute for local-self-signed signing requires one explicit regular non-symlink keychain.
 --keychain restricts signer identity lookup to that keychain and is valid only with --execute.
 EOF
@@ -64,8 +64,12 @@ done
 [[ -n "$mode" ]] || die 'choose exactly one of --plan or --execute'
 if [[ "$mode" == 'execute' ]]; then
   [[ "$identity_sha256" =~ ^[A-Fa-f0-9]{64}$ ]] || die '--identity-sha256 must be exactly 64 hexadecimal characters'
-  [[ -n "$keychain" ]] || die '--keychain is required with --execute for local-self-signed signing'
-  [[ -f "$keychain" && ! -L "$keychain" ]] || die 'explicit signing keychain must be a regular non-symlink file'
+  if [[ "$SIGNING_MODE" == 'local-self-signed' ]]; then
+    [[ -n "$keychain" ]] || die '--keychain is required with --execute for local-self-signed signing'
+    [[ -f "$keychain" && ! -L "$keychain" ]] || die 'explicit signing keychain must be a regular non-symlink file'
+  elif [[ -n "$keychain" ]]; then
+    [[ -f "$keychain" && ! -L "$keychain" ]] || die 'explicit signing keychain must be a regular non-symlink file'
+  fi
 fi
 prepare_output_roots
 [[ -d "$app" ]] || die "Sage.app is missing: $app"
@@ -82,6 +86,7 @@ for sidecar in "$app.manifest.json" "$app.signing-receipt.json" "$plan"; do
 done
 
 IDENTITY="$(config_value signing.identityCommonName)"
+SIGNING_MODE="$(config_value signing.mode)"
 if [[ "$mode" == 'plan' ]]; then
   [[ -z "$keychain" ]] || die '--keychain is valid only with --execute'
   [[ ! -L "$plan" ]] || die 'signing plan output must not be a symlink'
@@ -110,9 +115,20 @@ require_command codesign
 require_command security
 require_command ditto
 require_command cmp
-keychain="$(canonical_existing_path "$keychain")"
-identity_sha1="$(node "$PACKAGING_SAGE_ROOT/scripts/resolve-signing-identity.mjs" "$IDENTITY" "$identity_sha256" "$keychain")"
-codesign_keychain_args=(--keychain "$keychain")
+codesign_keychain_args=()
+if [[ -n "$keychain" ]]; then
+  keychain="$(canonical_existing_path "$keychain")"
+  codesign_keychain_args=(--keychain "$keychain")
+fi
+identity_sha1="$(node "$PACKAGING_SAGE_ROOT/scripts/resolve-signing-identity.mjs" "$IDENTITY" "$identity_sha256" "$SIGNING_MODE" ${keychain:+"$keychain"})"
+codesign_mode_args=()
+if [[ "$SIGNING_MODE" == 'developer-id' ]]; then
+  entitlements="$PACKAGING_SAGE_ROOT/entitlements.plist"
+  [[ -f "$entitlements" && ! -L "$entitlements" ]] || die "developer-id entitlements file missing: $entitlements"
+  codesign_mode_args=(--timestamp --options runtime --entitlements "$entitlements")
+else
+  codesign_mode_args=(--timestamp=none)
+fi
 
 work="$(mktemp -d "$STAGING_ROOT/.sign.XXXXXX")"
 chmod 700 "$work"
@@ -199,19 +215,19 @@ while IFS=$'\t' read -r kind relative_path extra; do
       [[ "$relative_path" != '.' && -f "$target" && ! -L "$target" ]] \
         || die "invalid Mach-O signing target: $relative_path"
       assert_descendant_path "$(canonical_existing_path "$target")" "$candidate_app"
-      codesign --force --sign "$identity_sha1" --timestamp=none ${codesign_keychain_args[@]+"${codesign_keychain_args[@]}"} "$target"
+      codesign --force --sign "$identity_sha1" ${codesign_mode_args[@]+"${codesign_mode_args[@]}"} ${codesign_keychain_args[@]+"${codesign_keychain_args[@]}"} "$target"
       ;;
     framework)
       [[ "$relative_path" == *.framework && -d "$target" && ! -L "$target" ]] \
         || die "invalid framework signing target: $relative_path"
       assert_descendant_path "$(canonical_existing_path "$target")" "$candidate_app"
-      codesign --force --sign "$identity_sha1" --timestamp=none ${codesign_keychain_args[@]+"${codesign_keychain_args[@]}"} "$target"
+      codesign --force --sign "$identity_sha1" ${codesign_mode_args[@]+"${codesign_mode_args[@]}"} ${codesign_keychain_args[@]+"${codesign_keychain_args[@]}"} "$target"
       ;;
     helper)
       [[ "$relative_path" == *.app && -d "$target" && ! -L "$target" ]] \
         || die "invalid helper signing target: $relative_path"
       assert_descendant_path "$(canonical_existing_path "$target")" "$candidate_app"
-      codesign --force --sign "$identity_sha1" --timestamp=none ${codesign_keychain_args[@]+"${codesign_keychain_args[@]}"} "$target"
+      codesign --force --sign "$identity_sha1" ${codesign_mode_args[@]+"${codesign_mode_args[@]}"} ${codesign_keychain_args[@]+"${codesign_keychain_args[@]}"} "$target"
       ;;
     app)
       [[ "$relative_path" == '.' && "$target" == "$candidate_app" ]] \
@@ -220,7 +236,7 @@ while IFS=$'\t' read -r kind relative_path extra; do
       # self-signed identity (identifier + certificate leaf hash), and the receipt step reads that
       # DR from STDOUT. An explicit requirement chased a phantom for three runs (2026-10-10; see
       # the seventh addendum of the DMG-chain note).
-      codesign --force --sign "$identity_sha1" --timestamp=none ${codesign_keychain_args[@]+"${codesign_keychain_args[@]}"} "$target"
+      codesign --force --sign "$identity_sha1" ${codesign_mode_args[@]+"${codesign_mode_args[@]}"} ${codesign_keychain_args[@]+"${codesign_keychain_args[@]}"} "$target"
       ;;
     *)
       die "unsupported signing plan kind: $kind"
@@ -259,4 +275,4 @@ new_plan_installed=1
 transaction_committed=1
 trap 'exit 130' INT
 trap 'exit 143' TERM
-say "signed and verified ${app#$REPO_ROOT/} with the fingerprint-bound Sage local identity"
+say "signed and verified ${app#$REPO_ROOT/} with the fingerprint-bound ${SIGNING_MODE} identity"

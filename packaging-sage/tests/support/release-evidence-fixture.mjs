@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { withMutationFixture } from '../../../scripts/lib/mutation-fixture.mjs'
-import { loadConfig, sha256File } from '../../scripts/lib.mjs'
+import { loadConfig, sha256File, signingTimestampFor } from '../../scripts/lib.mjs'
 import { treeDigest } from '../../scripts/accept-dmg.mjs'
 
 export function git(repo, args) {
@@ -49,7 +49,7 @@ export async function withEvidence(callback) {
       architecture: config.arch, distribution: config.distribution,
       artifact: { type: 'file', name: config.dmg.fileName, bytes: readFileSync(dmg).length, sha256: sha256File(dmg) },
       app: { name: 'Sage.app', treeSha256: tree },
-      signing: { ...config.signing, certificateSha256: 'a'.repeat(64), certificateSha1: 'b'.repeat(40), timestamp: 'none' },
+      signing: { ...config.signing, certificateSha256: 'a'.repeat(64), certificateSha1: 'b'.repeat(40), timestamp: signingTimestampFor(config.signing.mode) },
       volume: { format: config.dmg.format, name: config.dmg.volumeName, readOnly: true, entries,
         treeSha256: createHash('sha256').update(JSON.stringify(entries)).digest('hex') },
     }

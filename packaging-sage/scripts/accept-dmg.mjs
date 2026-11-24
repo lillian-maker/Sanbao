@@ -27,6 +27,7 @@ import {
   ownedPackagingRoots,
   safeOutputPath,
   sha256File,
+  signingTimestampFor,
   walkTree,
 } from './lib.mjs'
 
@@ -167,7 +168,7 @@ export function assertDmgReceipt(value, config, artifact) {
   assert.equal(value.signing.identityCommonName, config.signing.identityCommonName, 'DMG receipt signing identity')
   assert.match(value.signing.certificateSha256, /^[a-f0-9]{64}$/u, 'DMG receipt signing certificate SHA-256')
   assert.match(value.signing.certificateSha1, /^[a-f0-9]{40}$/u, 'DMG receipt signing certificate SHA-1')
-  assert.equal(value.signing.timestamp, 'none', 'DMG receipt signing timestamp')
+  assert.equal(value.signing.timestamp, signingTimestampFor(config.signing.mode), 'DMG receipt signing timestamp')
   assert.equal(value.signing.hardenedRuntime, config.signing.hardenedRuntime, 'DMG receipt hardened runtime')
   assert.equal(value.signing.appSandbox, config.signing.appSandbox, 'DMG receipt app sandbox')
   assert.equal(value.signing.notarized, config.signing.notarized, 'DMG receipt notarization')

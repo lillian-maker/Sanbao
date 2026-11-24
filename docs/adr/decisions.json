@@ -20924,6 +20924,13 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0538",
+      "title": "ADR-0538 · Developer ID 签名模式进入 packaging-sage",
+      "status": "accepted（2026-11-24）",
+      "date": "2026-11-24",
+      "decisions": []
     }
   ]
 }

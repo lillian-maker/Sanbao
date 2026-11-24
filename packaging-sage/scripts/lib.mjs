@@ -97,13 +97,16 @@ export function loadConfig() {
   if (typeof value.trialBuild !== 'boolean') throw new Error('trialBuild must be a boolean')
   if (value.productName !== 'Sage') throw new Error('productName is fixed to Sage for this packaging namespace')
   if (value.bundleId !== 'com.lute.sage') throw new Error('bundleId is fixed to com.lute.sage')
-  if (value.version !== '0.1.16' || value.build !== '1') throw new Error('version/build are fixed to 0.1.16/1')
+  if (value.version !== '0.2.0' || value.build !== '1') throw new Error('version/build are fixed to 0.2.0/1')
   if (value.arch !== 'arm64' || value.distribution !== 'internal') throw new Error('this batch is arm64 internal only')
-  if (signing.mode !== 'local-self-signed' || signing.identityCommonName !== 'Sage Local Code Signing') {
-    throw new Error('this batch requires the Sage-specific local self-signed identity')
+  if (signing.mode !== 'developer-id') {
+    throw new Error('this batch requires the Developer ID signing mode')
   }
-  if (signing.hardenedRuntime !== false || signing.appSandbox !== false || signing.notarized !== false) {
-    throw new Error('internal batch must keep hardened runtime, app sandbox, and notarization disabled')
+  if (!/^Developer ID Application: .+ \([A-Z0-9]{10}\)$/u.test(signing.identityCommonName)) {
+    throw new Error('developer-id identityCommonName must be the Apple-issued Developer ID Application common name')
+  }
+  if (signing.hardenedRuntime !== true || signing.appSandbox !== false || signing.notarized !== false) {
+    throw new Error('developer-id batch keeps app sandbox and notarization disabled, hardened runtime enabled')
   }
   if (dmg.format !== 'UDZO') throw new Error('internal DMG format is fixed to UDZO')
   if (!/^[A-Za-z0-9][A-Za-z0-9._-]*\.dmg$/u.test(dmg.fileName) || dmg.fileName.includes('..')) {
@@ -327,4 +330,18 @@ export function safeOutputPath(output, allowedRoots) {
     }
   }
   throw new Error(`output must be a strict descendant of an owned packaging root: ${output}`)
+}
+
+// 签名模式派生事实的唯一出口：receipt schema、timestamp 语义、证书策略都由 mode 决定，
+// 各脚本不得各自硬编码，避免 mode 化时多处漂移。
+export function signingReceiptSchemaFor(mode) {
+  if (mode === 'local-self-signed') return 'sage.local-signing-receipt.v2'
+  if (mode === 'developer-id') return 'sage.developer-id-signing-receipt.v1'
+  throw new Error(`unsupported signing mode: ${mode}`)
+}
+
+export function signingTimestampFor(mode) {
+  if (mode === 'local-self-signed') return 'none'
+  if (mode === 'developer-id') return 'secure'
+  throw new Error(`unsupported signing mode: ${mode}`)
 }

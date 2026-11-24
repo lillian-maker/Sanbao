@@ -62,6 +62,7 @@ node "$PACKAGING_SAGE_ROOT/scripts/verify-bundle.mjs" "$app"
 FORMAT="$(config_value dmg.format)"
 VOLUME_NAME="$(config_value dmg.volumeName)"
 DMG_FILE="$(config_value dmg.fileName)"
+NOTARIZED="$(config_value signing.notarized)"
 [[ "$DMG_FILE" == "$(basename "$DMG_FILE")" && "$DMG_FILE" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*\.dmg$ ]] \
   || die 'configured DMG filename must be a safe .dmg basename'
 [[ "$VOLUME_NAME" != *$'\n'* && "$VOLUME_NAME" != *$'\r'* ]] || die 'configured DMG volume name must be a single line'
@@ -97,7 +98,7 @@ output=packaging-sage/release/$DMG_FILE
 format=$FORMAT
 volumeName=$VOLUME_NAME
 steps=signing-receipt-verify,codesign-verify,ditto,Applications-symlink,window-layout,hdiutil-create,hdiutil-verify,readonly-mount,exact-volume-inventory,ditto-installed-copy,bundle-verify,codesign-verify,signer-verify,relocatable-verify,tree-digest,exact-device-detach,receipt,transactional-replace
-notarized=false
+notarized=$NOTARIZED
 EOF
 mv -f "$temporary_plan" "$plan"
 trap - EXIT INT TERM

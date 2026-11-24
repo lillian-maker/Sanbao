@@ -13,7 +13,7 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { buildDmgWindowStore, writeDmgWindowLayout } from '../scripts/dmg-window-layout.mjs'
-import { ownedPackagingRoots, safeOutputPath } from '../scripts/lib.mjs'
+import { ownedPackagingRoots, safeOutputPath, signingReceiptSchemaFor, signingTimestampFor } from '../scripts/lib.mjs'
 import { inspectVolumeRoot, validateMountEvidence } from '../scripts/verify-dmg-volume.mjs'
 import { writeDmgReceipt } from '../scripts/write-dmg-receipt.mjs'
 
@@ -155,7 +155,7 @@ try {
   writeJson(sourceManifestPath, manifest('signed', appTreeSha256))
   writeJson(installedManifestPath, manifest('installed-copy', appTreeSha256))
   writeJson(signingReceiptPath, {
-    schemaVersion: 'sage.local-signing-receipt.v2',
+    schemaVersion: signingReceiptSchemaFor(config.signing.mode),
     product: config.productName,
     bundleId: config.bundleId,
     version: config.version,
@@ -167,7 +167,7 @@ try {
     signedAppTreeSha256: appTreeSha256,
     signingPlanSha256: 'd'.repeat(64),
     designatedRequirement: 'identifier "com.lute.sage" and anchor cdhash H"fixture"',
-    timestamp: 'none',
+    timestamp: signingTimestampFor(config.signing.mode),
     hardenedRuntime: config.signing.hardenedRuntime,
     appSandbox: config.signing.appSandbox,
     notarized: config.signing.notarized,

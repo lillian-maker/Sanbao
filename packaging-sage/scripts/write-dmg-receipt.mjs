@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 import { lstatSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { basename, dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { loadConfig, ownedPackagingRoots, packagingRoot, safeOutputPath, sha256File } from './lib.mjs'
+import { loadConfig, ownedPackagingRoots, packagingRoot, safeOutputPath, sha256File, signingReceiptSchemaFor, signingTimestampFor } from './lib.mjs'
 import { DMG_WINDOW_GUIDE_FILE } from './dmg-window-layout.mjs'
 
 function readJson(path, label) {
@@ -47,7 +47,7 @@ function assertSigningReceipt(value, config) {
     'signedAppTreeSha256', 'signingPlanSha256', 'designatedRequirement',
     'hardenedRuntime', 'appSandbox', 'notarized',
   ])
-    || value.schemaVersion !== 'sage.local-signing-receipt.v2'
+    || value.schemaVersion !== signingReceiptSchemaFor(config.signing.mode)
     || value.product !== config.productName || value.bundleId !== config.bundleId
     || value.version !== config.version || value.build !== config.build
     || value.mode !== config.signing.mode
@@ -57,7 +57,7 @@ function assertSigningReceipt(value, config) {
     || typeof value.signedAppTreeSha256 !== 'string' || !/^[a-f0-9]{64}$/u.test(value.signedAppTreeSha256)
     || typeof value.signingPlanSha256 !== 'string' || !/^[a-f0-9]{64}$/u.test(value.signingPlanSha256)
     || typeof value.designatedRequirement !== 'string' || value.designatedRequirement === ''
-    || value.timestamp !== 'none'
+    || value.timestamp !== signingTimestampFor(config.signing.mode)
     || value.hardenedRuntime !== config.signing.hardenedRuntime
     || value.appSandbox !== config.signing.appSandbox
     || value.notarized !== config.signing.notarized) {
