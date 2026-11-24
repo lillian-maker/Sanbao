@@ -15,13 +15,13 @@ import { nodeCommand } from '../lib/real-node.mjs'
 
 const repoRoot = join(dirname(new URL(import.meta.url).pathname), '..', '..')
 
-test('filesystem packaging test manifest covers exactly eighteen layered entrypoints', () => {
+test('filesystem packaging test manifest covers exactly nineteen layered entrypoints', () => {
   const result = checkSagePackagingContractManifest(repoRoot)
   assert.equal(result.status, 'pass', result.violations.join('\n'))
   assert.equal(result.expected, SAGE_PACKAGING_EXPECTED_TEST_COUNT)
   assert.equal(result.discovered, SAGE_PACKAGING_EXPECTED_TEST_COUNT)
   assert.deepEqual(inspectSagePackagingTestManifest(repoRoot).layers, {
-    pure: 13,
+    pure: 14,
     platform: 4,
     input: 1,
     live: 0,
@@ -94,7 +94,7 @@ test('quick runner lists only pure tests and never selects input, platform or li
   assert.equal(result.status, 0, result.stderr)
   const report = JSON.parse(result.stdout)
   assert.equal(report.registered, SAGE_PACKAGING_EXPECTED_TEST_COUNT)
-  assert.deepEqual(report.layers, { pure: 13, platform: 4, input: 1, live: 0 })
+  assert.deepEqual(report.layers, { pure: 14, platform: 4, input: 1, live: 0 })
   assert.deepEqual(report.selected, [
     'packaging-sage/scripts/accept-dmg.test.mjs',
     'packaging-sage/scripts/verify-candidate.test.mjs',
@@ -103,6 +103,7 @@ test('quick runner lists only pure tests and never selects input, platform or li
     'packaging-sage/tests/input-lock-contract-test.mjs',
     'packaging-sage/tests/local-signing-recovery-test.mjs',
     'packaging-sage/tests/native-inventory-test.mjs',
+    'packaging-sage/tests/notarization-evidence-test.mjs',
     'packaging-sage/tests/pnpm-install-artifacts-test.mjs',
     'packaging-sage/tests/promote-evidence-test.mjs',
     'packaging-sage/tests/runtime-graph-builtins-test.mjs',
