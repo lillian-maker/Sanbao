@@ -48,6 +48,7 @@ tool-subagent-list-agents (@deepseek-ai/dsh-tool-subagent-control/list-agents): 
 ## Consequences
 
 - 修复后物化 host 探针实测：`enabled=57 broken=0`，53 个专家 preset 全部激活；`list_agents` 等工具仍由控制插件主入口注册，能力零损失。
-- 修复随下一次世代物化生效；既有世代保留旧 patch（它们本来就全灭，无回归）。打包态需新 DMG 才携带。
+- 修复随下一次世代物化生效；既有世代保留旧 patch（它们本来就全灭，无回归）。
+- **packaged 形态实证（2026-11-24）**：`Sage-0.1.16-internal-arm64.dmg`（sha256 `f27bd2a3…f169`，627,432,548 B，绑定 `f507f6f6`）经 `accept-dmg.mjs` `passed=true`；对验收安装根的物化 host 直读 `runtimeEffective`：`kind=observed total=57 enabled=57 broken=0`。dev 与 packaged 同病同愈，A28 packaged 结论闭合。
 - `sage-expert-presets.patch.yml` 净减 106 行（53×2）；`build-expert-presets.mjs` +16 行。
 - A28 票据已回填实施记录；UI 侧无需改动——`runtime-effective` 投影与「预设未启用」徽标语义保持诚实。
