@@ -1,6 +1,6 @@
 import { execFileSync, spawnSync } from 'node:child_process'
 import { X509Certificate } from 'node:crypto'
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { closeSync, existsSync, mkdtempSync, openSync, readFileSync, readSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { loadConfig, packagingRoot, sha256File, signingReceiptSchemaFor, signingTimestampFor } from './lib.mjs'
@@ -17,7 +17,60 @@ function exactKeys(value, expected) {
   return JSON.stringify(Object.keys(value).sort()) === JSON.stringify([...expected].sort())
 }
 
-function inspectSignedTarget(target, index, receipt, temporary, signing) {
+// codesign embeds --entitlements only into MH_EXECUTE Mach-O files and into
+// app/helper bundle main executables; MH_DYLIB and MH_BUNDLE targets accept the
+// flag but carry no entitlement blob. Verified empirically against rg (EXECUTE),
+// Electron Framework (DYLIB) and system.node (BUNDLE).
+const MH_EXECUTE = 2
+const CPU_TYPE_ARM64 = 0x0100000c
+
+function machOFiletype(target) {
+  const buffer = Buffer.alloc(4096)
+  const fd = openSync(target, 'r')
+  let length
+  try {
+    length = readSync(fd, buffer, 0, buffer.length, 0)
+  } finally {
+    closeSync(fd)
+  }
+  if (length < 16) throw new Error(`signed target is too small to be Mach-O: ${target}`)
+  const view = buffer.subarray(0, length)
+  const magic = view.readUInt32BE(0)
+  const leMagic = view.readUInt32LE(0)
+  if (leMagic === 0xfeedfacf || leMagic === 0xfeedface) {
+    return view.readUInt32LE(12)
+  }
+  if (magic === 0xcafebabe || magic === 0xcafebabf) {
+    const is64 = magic === 0xcafebabf
+    const count = view.readUInt32BE(4)
+    const entrySize = is64 ? 32 : 20
+    for (let index = 0; index < count && 8 + (index + 1) * entrySize <= length; index += 1) {
+      const base = 8 + index * entrySize
+      const cputype = view.readUInt32BE(base)
+      const offset = is64 ? Number(view.readBigUInt64BE(base + 8)) : view.readUInt32BE(base + 8)
+      if (cputype === CPU_TYPE_ARM64) {
+        const slice = Buffer.alloc(16)
+        const sliceFd = openSync(target, 'r')
+        try {
+          readSync(sliceFd, slice, 0, 16, offset)
+        } finally {
+          closeSync(sliceFd)
+        }
+        return slice.readUInt32LE(12)
+      }
+    }
+    throw new Error(`signed target has no arm64 slice: ${target}`)
+  }
+  throw new Error(`signed target is not a Mach-O file: ${target}`)
+}
+
+function requiresHardenedEntitlements(kind, target) {
+  if (kind === 'app' || kind === 'helper') return true
+  if (kind !== 'mach-o') return false
+  return machOFiletype(target) === MH_EXECUTE
+}
+
+function inspectSignedTarget(target, index, receipt, temporary, signing, kind) {
   const prefix = join(temporary, `target-${String(index)}-certificate`)
   execFileSync('/usr/bin/codesign', ['-d', `--extract-certificates=${prefix}`, target], {
     stdio: 'pipe', timeout: 30_000, killSignal: 'SIGKILL', maxBuffer: 4 * 1024 * 1024,
@@ -65,7 +118,7 @@ function inspectSignedTarget(target, index, receipt, temporary, signing) {
   if (entitlementText.includes('com.apple.security.app-sandbox')) {
     throw new Error(`signed target ${String(index)} unexpectedly enables App Sandbox`)
   }
-  if (signing.hardenedRuntime) {
+  if (signing.hardenedRuntime && requiresHardenedEntitlements(kind, target)) {
     for (const key of [
       'com.apple.security.cs.allow-jit',
       'com.apple.security.cs.allow-unsigned-executable-memory',
@@ -167,7 +220,7 @@ try {
       throw new Error(`invalid signed code inventory row ${String(index)}`)
     }
     const target = relativePath === '.' ? app : join(app, relativePath)
-    inspectSignedTarget(target, index, receipt, temporary, config.signing)
+    inspectSignedTarget(target, index, receipt, temporary, config.signing, kind)
   }
   if (designatedRequirement(app) !== receipt.designatedRequirement) {
     throw new Error('designated requirement does not match the signing receipt')

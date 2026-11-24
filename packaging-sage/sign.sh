@@ -62,6 +62,7 @@ done
 
 [[ -n "$app" ]] || die '--app is required'
 [[ -n "$mode" ]] || die 'choose exactly one of --plan or --execute'
+SIGNING_MODE="$(config_value signing.mode)"
 if [[ "$mode" == 'execute' ]]; then
   [[ "$identity_sha256" =~ ^[A-Fa-f0-9]{64}$ ]] || die '--identity-sha256 must be exactly 64 hexadecimal characters'
   if [[ "$SIGNING_MODE" == 'local-self-signed' ]]; then
@@ -86,7 +87,6 @@ for sidecar in "$app.manifest.json" "$app.signing-receipt.json" "$plan"; do
 done
 
 IDENTITY="$(config_value signing.identityCommonName)"
-SIGNING_MODE="$(config_value signing.mode)"
 if [[ "$mode" == 'plan' ]]; then
   [[ -z "$keychain" ]] || die '--keychain is valid only with --execute'
   [[ ! -L "$plan" ]] || die 'signing plan output must not be a symlink'

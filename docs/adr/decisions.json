@@ -20930,7 +20930,50 @@
       "title": "ADR-0538 · Developer ID 签名模式进入 packaging-sage",
       "status": "accepted（2026-11-24）",
       "date": "2026-11-24",
-      "decisions": []
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "signing.mode 新增 developer-id 取值；product.json 切到 0.2.0 build 1、hardenedRuntime true、appSandbox/notarized false、distribution 保持 internal；identityCommonName 必须匹配 Developer ID Application CN 模式。",
+          "constraints": [
+            "不公证；distribution/trialBuild 不变；仅签名不改变内测边界"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "签名回执 schema 与 timestamp 断言按 mode 派生：lib.mjs 的 signingReceiptSchemaFor/signingTimestampFor 为唯一出口，developer-id → sage.developer-id-signing-receipt.v1 + secure，local-self-signed → v2 + none；write/verify/dmg-receipt/accept-dmg 全链统一取值。",
+          "constraints": [
+            "禁止硬编码单一 mode 语义；历史回执不向后兼容属预期"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "证书策略分家：assertDeveloperIdApplicationCertificate 校验 CN 模式、非自签、有效期、EKU、security verify-cert -p codeSign 链到 Apple 根；resolve-signing-identity 与 receipt 脚本按 mode 分派。",
+          "constraints": [
+            "Developer ID 必须 CA 签发，自签断言不得复用"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "sign.sh developer-id 分支统一使用 --timestamp + --options runtime + entitlements.plist 三件套；--keychain 对 developer-id 可选、对 local-self-signed 必填；sign-local.sh 自签路径不变。",
+          "constraints": [
+            "entitlements 不按 target 分化；signing plan 四种 kind 同参"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "verify-signing-receipt 断言按 mode 期望反转：developer-id 要求 runtime flag、Timestamp=、App Sandbox 禁止；hardened-runtime entitlement 三元组仅在 codesign 实际嵌入处断言（app/helper 目录与 mach-o 的 MH_EXECUTE 必查，MH_DYLIB/MH_BUNDLE 不查）。",
+          "constraints": [
+            "验收必须与 codesign 真实嵌入行为一致，不得断言不存在的 entitlement blob"
+          ]
+        },
+        {
+          "id": "D6",
+          "text": "产品文案 mode 化：PRODUCT_CLAIMS.developerIdDisclosure 标注「Developer ID 签名，未公证」，关于页与 DMG 指南按 signingMode 分派并如实标注 Gatekeeper 状态。",
+          "constraints": [
+            "未公证事实必须在用户可见面如实呈现"
+          ]
+        }
+      ]
     }
   ]
 }
