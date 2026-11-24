@@ -27,6 +27,14 @@ date: 2026-11-25
 ## Consequences
 
 - A28/A29 的 packaged 终验关闭：两票排期行已回填 0.2.1 实证。
-- 新增票据 **A30**（P0）：packaged 首启 quick-start `draft/create` 恒 unavailable，新建事项主路径阻断；待根因定位（疑似 frame policy ready/contaminated 或 identity session closure）。
+- 新增票据 **A30**（P0）：packaged 首启 quick-start `draft/create` 恒 unavailable，新建事项主路径阻断；根因与处置见下方 Follow-up。
 - 凭证卫生：DeepSeek key 与 p12 导出密码 `456258` 均曾出现在会话记录中，仍建议吊销轮换；本次冒烟临时密件已删除。
 - 遗留边界不变：x64 DMG、自动更新 feed、分发渠道为独立批次。
+
+## Follow-up（2026-11-25 根因定位与修复）
+
+**真实根因不是 frame/identity-session，而是组织策略授权漂移。** dev 对照实验证伪前两者假设：dev trial 策略下 `draft/create`→`update`→`prepare-confirm` 全链通过；真根 `organization-policy.json`（10-15 前后按 [fresh-root provisioning 样例](../security/2026-10-15-fresh-root-provisioning-p0-5-t3.md) 手工供给的旧快照）仅 35 条 grant，缺 `draft.*` 全家及 `create-matter`/`plan.*`/`session.stop`/`side-chat.*`/`preferences.save` 等 48/63 个 `ACTION_AUTHORITY_TABLE` 表内操作。`session-core-identity.ts` 对未授权 operation 返回裸 `denied` → `protected-effect-denied` → `refusalStatus` 剥码 → `{state:'unavailable'}`。
+
+**处置**：真根 policy `grants` 重建为 86 条（63 表项字段照抄 + 21 读取 grant + 2 表外惰性），org/issuer/有效期/membership 不变，备份 `.bak-a30`。packaged 重登后实测全链通过，UI composer 生成完整开工确认卡（证据 `tmp/pkg-smoke/kickoff-card-fixed.png`）。
+
+**产品面遗留**：漂移随每次操作注册复发，所有已供给旧 policy 的安装静默拒绝新操作。候选方向（boot reconcile / 版本化检测 / 重新供给 runbook）需 ADR 裁决，见票据 A30。
