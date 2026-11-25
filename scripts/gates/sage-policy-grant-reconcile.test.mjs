@@ -3,13 +3,14 @@ import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { join } from 'node:path'
 import { execFileSync } from 'node:child_process'
-import { NOTE_REL_PATH, READ_OPERATIONS_REL_PATH, TABLE_REL_PATH, TRIAL_TEMPLATE_REL_PATH, reconcile } from './sage-policy-grant-reconcile.mjs'
+import { NOTE_REL_PATH, READ_OPERATIONS_REL_PATH, RECONCILE_MODULE_REL_PATH, TABLE_REL_PATH, TRIAL_TEMPLATE_REL_PATH, reconcile } from './sage-policy-grant-reconcile.mjs'
 
 const repoRoot = execFileSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim()
 const tableText = readFileSync(join(repoRoot, TABLE_REL_PATH), 'utf8')
 const noteText = readFileSync(join(repoRoot, NOTE_REL_PATH), 'utf8')
 const readOperationsText = readFileSync(join(repoRoot, READ_OPERATIONS_REL_PATH), 'utf8')
 const trialTemplateText = readFileSync(join(repoRoot, TRIAL_TEMPLATE_REL_PATH), 'utf8')
+const reconcileModuleText = readFileSync(join(repoRoot, RECONCILE_MODULE_REL_PATH), 'utf8')
 
 /**
  * Negatives mutate the SAMPLE STRUCTURALLY, not by string surgery.
@@ -158,4 +159,21 @@ test('the shipped trial template reconciles and catches missing or forbidden gra
   const failWithheld = reconcile({ tableText, noteText, readOperationsText, trialTemplateText: JSON.stringify(withWithheld) })
   assert.equal(failWithheld.passed, false)
   assert.ok(failWithheld.violations.some((v) => v.includes('start-attempt')))
+})
+
+/** (10) ADR-0540: the reconcile module's inert grant list must equal the sample's
+ *  out-of-table set — a rename on either side must fail, not drift silently. */
+test('the boot reconcile inert grants match the sample out-of-table set', () => {
+  const pass = reconcile({ tableText, noteText, readOperationsText, reconcileModuleText })
+  assert.equal(pass.passed, true, JSON.stringify(pass.violations))
+
+  const missing = reconcileModuleText.replace(/operation: 'generic-action',/, "operation: 'generic-action-renamed',")
+  assert.notEqual(missing, reconcileModuleText)
+  const failMissing = reconcile({ tableText, noteText, readOperationsText, reconcileModuleText: missing })
+  assert.equal(failMissing.passed, false)
+  assert.ok(failMissing.violations.some((v) => v.includes('generic-action')), JSON.stringify(failMissing.violations))
+
+  const unparsable = reconcile({ tableText, noteText, readOperationsText, reconcileModuleText: '// empty' })
+  assert.equal(unparsable.passed, false)
+  assert.ok(unparsable.violations.some((v) => v.includes('INERT_GRANT_SHAPES')))
 })

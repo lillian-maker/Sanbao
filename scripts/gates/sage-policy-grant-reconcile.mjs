@@ -27,6 +27,7 @@ export const TABLE_REL_PATH = 'apps/sage-shell/src/main/action-authority-table.t
 export const NOTE_REL_PATH = 'docs/notes/implemented/security/2026-10-15-fresh-root-provisioning-p0-5-t3.md'
 export const READ_OPERATIONS_REL_PATH = 'apps/sage-shell/src/appservice/projection-read-admission.ts'
 export const TRIAL_TEMPLATE_REL_PATH = 'apps/sage-shell/config/trial-organization-policy.template.json'
+export const RECONCILE_MODULE_REL_PATH = 'apps/sage-shell/src/main/organization-policy-reconcile.ts'
 export const TRIAL_WITHHELD_OPERATIONS = Object.freeze(['start-attempt'])
 
 const selfPath = fileURLToPath(import.meta.url)
@@ -75,6 +76,17 @@ export function noteGrants(text) {
 }
 
 
+/** The inert grant shapes the boot reconcile (ADR-0540) appends for out-of-table operations.
+ *  Parses the const block in `organization-policy-reconcile.ts`; the operation names are the
+ *  contract — dimensions are never evaluated, so only names are extracted. */
+export function inertGrantOperations(text) {
+  const block = /ORGANIZATION_POLICY_INERT_GRANT_SHAPES[^=]*=\s*Object\.freeze\(\[([\s\S]*?)\]\)/.exec(text)
+  if (block === null) return null
+  const names = []
+  for (const match of block[1].matchAll(/operation:\s*'([^']+)'/g)) names.push(match[1])
+  return names.length === 0 ? null : new Set(names)
+}
+
 export function trialGrants(text) {
   if (typeof text !== 'string' || text.trim() === '') return null
   let parsed
@@ -93,7 +105,7 @@ export function trialGrants(text) {
 
 const sorted = (values) => [...values].sort()
 
-export function reconcile({ tableText, noteText, readOperationsText, trialTemplateText }) {
+export function reconcile({ tableText, noteText, readOperationsText, trialTemplateText, reconcileModuleText }) {
   const violations = []
   const table = tableOperations(tableText)
   if (table.size === 0) violations.push(`no operations parsed from ${TABLE_REL_PATH}`)
@@ -155,6 +167,25 @@ export function reconcile({ tableText, noteText, readOperationsText, trialTempla
   }
   if (inTable.size + outOfTable.size + read.size !== grants.length) {
     violations.push(`grant total ${grants.length} != in-table ${inTable.size} + out-of-table ${outOfTable.size} + read ${read.size}`)
+  }
+
+  // (4) ADR-0540: the boot reconcile's inert grant list must equal the sample's out-of-table
+  //     set exactly. Before this assertion the out-of-table names lived only in the note —
+  //     a fact with no code home — so a rename on either side drifted silently.
+  if (reconcileModuleText !== undefined) {
+    const inert = inertGrantOperations(reconcileModuleText)
+    if (inert === null) {
+      violations.push(`no ORGANIZATION_POLICY_INERT_GRANT_SHAPES parsed from ${RECONCILE_MODULE_REL_PATH}`)
+    } else {
+      const inertMissing = [...outOfTable].filter((operation) => !inert.has(operation))
+      const inertExtra = [...inert].filter((operation) => !outOfTable.has(operation))
+      if (inertMissing.length > 0) {
+        violations.push(`reconcile inert grants missing out-of-table operation(s): ${sorted(inertMissing).join(', ')}`)
+      }
+      if (inertExtra.length > 0) {
+        violations.push(`reconcile inert grants name operation(s) not out-of-table in the sample: ${sorted(inertExtra).join(', ')}`)
+      }
+    }
   }
 
   if (trialTemplateText !== undefined) {
@@ -228,6 +259,7 @@ export function checkPolicyGrantReconcile(root = repoRoot) {
     noteText: readFileSync(join(root, NOTE_REL_PATH), 'utf8'),
     readOperationsText: readFileSync(join(root, READ_OPERATIONS_REL_PATH), 'utf8'),
     trialTemplateText: readFileSync(join(root, TRIAL_TEMPLATE_REL_PATH), 'utf8'),
+    reconcileModuleText: readFileSync(join(root, RECONCILE_MODULE_REL_PATH), 'utf8'),
   })
 }
 
@@ -240,6 +272,8 @@ function main() {
   const tablePath = tableArg >= 0 ? resolve(args[tableArg + 1]) : join(root, TABLE_REL_PATH)
   const notePath = noteArg >= 0 ? resolve(args[noteArg + 1]) : join(root, NOTE_REL_PATH)
   const readOpsPath = readOpsArg >= 0 ? resolve(args[readOpsArg + 1]) : join(root, READ_OPERATIONS_REL_PATH)
+  const reconcileModuleArg = args.indexOf('--reconcile-module')
+  const reconcileModulePath = reconcileModuleArg >= 0 ? resolve(args[reconcileModuleArg + 1]) : join(root, RECONCILE_MODULE_REL_PATH)
 
   // Every input the gate passes must also be passed here. An earlier version omitted the
   // read-operation list from this path only, so `node <script>` failed while the gate was
@@ -250,6 +284,7 @@ function main() {
     noteText: readFileSync(notePath, 'utf8'),
     readOperationsText: readFileSync(readOpsPath, 'utf8'),
     trialTemplateText: readFileSync(trialPath, 'utf8'),
+    reconcileModuleText: readFileSync(reconcileModulePath, 'utf8'),
   })
 
   process.stdout.write(`table operations:    ${result.counts.table}\n`)

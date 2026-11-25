@@ -46,6 +46,7 @@ import { createWorkspaceAdoption, pickUnassignedWorkspace } from './workspace-ad
 import { createSageAuthorityRuntime } from './authority-runtime.js'
 import { assembleSessionCoreAuthorizationRequest } from './authorization-assembly.js'
 import { loadOrganizationPolicy } from './organization-policy.js'
+import { reconcileOrganizationPolicyGrants } from './organization-policy-reconcile.js'
 import { ACTION_AUTHORITY_TABLE } from './action-authority-table.js'
 import { createWorkspaceMetaWiring, createWorkspaceMutations } from './workspace-mutations.js'
 import { createFileCandidates, createFileReferences } from './workspace-files.js'
@@ -168,6 +169,14 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
   const trialStartedAt = new Date()
   if (trialScope.mode === 'active') {
     claimAndProvisionTrialRootSync(paths, trialStartedAt)
+  } else {
+    // ADR-0540: heal grant drift in the operator-provisioned policy before any protected
+    // effect can resolve. Add-only; absent/invalid files are left for the kernel's named codes.
+    const policyReconcile = reconcileOrganizationPolicyGrants({ policyPath: paths.organizationPolicyFile })
+    const reconcileDetail = policyReconcile.state === 'reconciled'
+      ? `+${policyReconcile.added?.length ?? 0} grants`
+      : 'reason' in policyReconcile ? policyReconcile.reason : ''
+    process.stdout.write(`sage shell: organization policy reconcile ${policyReconcile.state}${reconcileDetail === '' ? '' : ` (${reconcileDetail})`}\n`)
   }
   const activeProfile = await readActiveProfile(paths)
   if (activeProfile === null) {

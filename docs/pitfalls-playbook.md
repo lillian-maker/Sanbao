@@ -1832,3 +1832,20 @@
   **第一行**就 `Array.from`/`[...files]` 快照，再清 `value`。禁止把 `FileList` 引用跨越
   任何会改 `value`/`files` 的语句存活。jsdom 全绿不构成该路径的证据，须有真机或
   显式模拟活引用的 spec。
+
+## P-83 · 供给一次的状态文件追不上增长的代码目录：静默拒绝直到人工重建
+
+- **症状**：A30（2026-11-25）——`organization-policy.json` 是 10-15 手工供给的旧快照
+  （35 条 grant），`ACTION_AUTHORITY_TABLE` 已长到 63 条；`draft/create` 恒 `unavailable`，
+  UI 只见「服务暂时不可用」。48 个表内操作全部静默拒绝——不是 bug，是目录漂移。
+- **根因类**：P-08（用纪律守只有机制能守住的东西）的部署态变体——「供给一次」的文件与
+  「持续增长」的注册表之间没有机制跟上；文档化「升级后重新供给」拦不住按构造复发的漂移。
+- **已落地机制**：`gate:sage-policy-grant-reconcile`（授权表↔样例↔读取集↔trial 模板↔
+  reconcile inert 名单五方对账）；`gate:sage-shell-quality`（test 段跑
+  `organization-policy-reconcile.spec.ts`，钉住 add-only/幂等/不写穿符号链接语义）；
+  运行时机制 `reconcileOrganizationPolicyGrants`（[ADR-0540](adr/ADR-0540.md)）每次非
+  trial 启动补齐缺失 grant。
+- **下一版默认动作**：凡「供给一次、之后由代码目录定义其内容」的状态文件，登记时必须回答
+  「目录增长时谁负责跟上」——答案只能是机制（启动 reconcile / 版本化拒绝 / 模板重写），
+  不能是文档。新增 operation 注册时先想清楚它落在哪个 grant 集合；被
+  `sage-policy-grant-reconcile` 覆盖的集合改动会自动判红。

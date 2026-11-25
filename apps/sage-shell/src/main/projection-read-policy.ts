@@ -21,10 +21,13 @@ import type { LocalOrganizationPolicyProviderInput } from './organization-policy
 import type { VaultIdentitySession } from './token-vault.js'
 import { isProjectionReadOperation, type ProjectionReadOperation } from '../appservice/projection-read-admission.js'
 
-/** Selection-time read authority: one operation/scope pair the policy file must grant. */
-const SELECTION_READ = { operation: 'matter.read', actionScope: 'matter.read' } as const
-/** Every projection read rides one canonical action scope; the operation stays the file's word. */
-const PROJECTION_ACTION_SCOPE = 'projection.read' as const
+/** Selection-time read authority: one operation/scope pair the policy file must grant.
+ *  Exported (ADR-0540): the boot-time grant reconcile generates provisioned grants from the
+ *  same constants this evaluator matches, so the two can never drift apart. */
+export const SELECTION_READ = { operation: 'matter.read', actionScope: 'matter.read' } as const
+/** Every projection read rides one canonical action scope; the operation stays the file's word.
+ *  Exported for the same reconcile generator (ADR-0540). */
+export const PROJECTION_ACTION_SCOPE = 'projection.read' as const
 
 export interface ProjectionReadPolicyPorts {
   readonly vault: { readonly identitySession: () => VaultIdentitySession | null }

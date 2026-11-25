@@ -620,6 +620,7 @@
 | ADR-0537 | A09 D21 收口：`expertRoster` 派生槽自 `capability.agentPresets` 投影，`expertRuntimeState` 四态分类器（可运行/预设未启用/仅目录/未核验）供目录、资料页与 composer 三面共用；presetId 去掉 `roleKind==='AGT'` 门控，MGT 与 AGT 同权。 | accepted（2026-11-23） | [Note](../notes/implemented/architecture/2026-11-23-a09-expert-runtime-marker.md) |
 | ADR-0538 | 内测 DMG 切换 Developer ID 签名（0.2.0 批次）：`signing.mode` mode 化、receipt schema/timestamp/证书策略分家、sign.sh secure timestamp + hardened runtime 三件套、entitlement 断言按 codesign 实际嵌入面分级；仅签名不公证，distribution 保持 internal。 | accepted（2026-11-24） | [Note](../notes/implemented/packaging/2026-11-24-developer-id-signing-mode.md) |
 | ADR-0539 | 公证链路进入 packaging-sage（0.2.1 release 批次）：App Store Connect API key → keychain profile `sage-notary`，app+DMG 双提交，`sage.notarization-receipt.v1` 承载 post-staple 摘要，accept-dmg 追加 stapler/spctl/Gatekeeper 启动判据，distribution 升 release 且 lib.mjs 锁死 release⇒公证。 | accepted（2026-11-24） | [Note](../notes/implemented/packaging/2026-11-24-notarization-chain.md) |
+| ADR-0540 | 装机 `organization-policy.json` 授权漂移由启动时 add-only reconcile 治理（A30 防复发）：非 trial 启动按 `(roleRef, operation, actionScope)` 三元组补齐当前二进制注册目录的缺失 grant，只增不删、维度不符只上报、absent/invalid/符号链接不写、失败 fail-soft；期望集合单一代码家，`sage-policy-grant-reconcile` 门禁钉死 inert 名单。 | accepted（2026-11-25） | [Note](../notes/implemented/security/2026-11-25-organization-policy-grant-reconcile.md) |
 - 日期：YYYY-MM-DD
 - 决策者：<人/角色>
 - 决策记录：[Note](../notes/{lifecycle}/{class}/YYYY-MM-DD-topic.md)

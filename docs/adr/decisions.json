@@ -21017,6 +21017,61 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0540",
+      "title": "ADR-0540 · 启动时对 instance-operator 策略做 add-only 授权补齐",
+      "status": "accepted（2026-11-25）",
+      "date": "2026-11-25",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "装机 organization-policy.json 的授权漂移由启动时 reconcile 治理：main() 内 trial 分支之外对 paths.organizationPolicyFile 执行一次 add-only 补齐，早于 readActiveProfile 与任何受保护效果 resolve，结果写一行启动日志。",
+          "constraints": [
+            "只在非 trial 启动执行；trial-organization-policy.json 每次启动由模板重写，不在射程内",
+            "reconcile 早于首个 protected-effect resolve"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "只增不删：缺失 grant 按 (roleRef, operation, actionScope) 三元组追加；三元组已存在但 effectClass/requiresDecision 与 canonical 不符的记 diverged 上报不改写；文件缺席/非法/非普通文件（含符号链接）一律不写。",
+          "constraints": [
+            "不得删除或改写任何已存在 grant",
+            "absent/invalid/refused 三态不得创建或修改文件"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "期望 grant 集只由代码常量生成：ACTION_AUTHORITY_TABLE 全条目 + PROJECTION_READ_OPERATIONS + SELECTION_READ/PROJECTION_ACTION_SCOPE + ADR-0352 D2 两条惰性形状，按 membership.roleRefs 逐角色展开；文件仍是真相，二进制只追加自己注册的目录。",
+          "constraints": [
+            "grant 字段值只取自所属常量，不在 reconcile 模块重复声明",
+            "写回文件保持 loadOrganizationPolicy 的 canonical 排序与 schema"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "漂移检测用计算 grant 集差分，不用 policy.version 字段——version 是操作员自由文本、没有注册表语义，无法判定旧；真正会咬人的漂移只有 grant 集合差。",
+          "constraints": [
+            "不得以 version 字符串做新旧判定"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "写安全与失败语义：lstat 判 plain file、O_NOFOLLOW 读、wx 临时文件 + renameSync 原子落盘、0o600；reconcile 失败 fail-soft（启动日志记 refused reason 后继续），授权内核具名拒绝码仍是唯一执法面。",
+          "constraints": [
+            "不得穿符号链接写；不得因 reconcile 失败阻塞启动或改变 resolve 行为",
+            "reconcile 是修复不是门禁，不新增拒绝路径"
+          ]
+        },
+        {
+          "id": "D6",
+          "text": "门禁钉死：sage-policy-grant-reconcile 断言 reconcile 模块 ORGANIZATION_POLICY_INERT_GRANT_SHAPES 的 operation 集合等于供给样例 out-of-table 集合，CLI 与 gate 传同一组输入。",
+          "constraints": [
+            "inert grant 的 operation 名单以 reconcile 模块为唯一代码家",
+            "CLI 与 gate 输入集必须一致（历史上 CLI 漏参导致假绿）"
+          ]
+        }
+      ]
     }
   ]
 }
