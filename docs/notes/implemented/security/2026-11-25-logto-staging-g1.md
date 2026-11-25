@@ -42,7 +42,7 @@ G1 需要一台可用的自建 Logto staging：独立数据库、公网 TLS、We
 | --- | --- |
 | Issuer | `https://auth.staging.sagegogo.com/oidc` |
 | Web client | `sage-web-staging`，`qm3ykssujwpv0jvt14abv`，Traditional Web |
-| Web redirect | `https://staging.sagegogo.com/api/auth/oidc/callback` |
+| Web redirect | `https://voc.sagegogo.com/api/auth/oidc/callback`（staging 官网，2026-11-26 部署） |
 | Desktop client | `sage-desktop-staging`，`h3z9wxgeo56lpp5wz389l`，Native + PKCE |
 | Desktop redirect | `http://127.0.0.1:3000/callback` |
 | API resource | `https://api.staging.sagegogo.com` |

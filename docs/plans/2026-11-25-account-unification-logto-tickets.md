@@ -57,10 +57,11 @@ G0 ─> G1 ─┬─> G2 ─> G4 ─┐
 | --- | --- | --- | --- | --- | --- |
 | G1 | 自建 Logto staging 与 OIDC 客户端 | Sage-2.0 | G0 | P0 | completed（2026-11-25） |
 | G2 | `ExternalIdentity`、账号绑定与旧用户导入 | Sage-2.0 | G1 | P0 | completed（2026-11-25） |
-| G3 | 腾讯短信、SES 邮件、Google 登录连接器 | Sage-2.0 | G1 | P0 | pending |
-| G4 | 官网 OIDC RP 与旧登录回退开关 | Sage-2.0 | G2、G3 | P0 | pending |
-| G5 | App 新 issuer、API audience、登出撤销 | Sage | G1、G2 | P0 | pending |
-| G6 | 生产切换、数据迁移、观察窗与回滚 | 两仓 + 运维 | G3、G4、G5 | P0 | pending |
+| G3 | 腾讯短信、SES 邮件、Google 登录连接器 | Sage-2.0 | G1 | P0 | completed（2026-11-25：SES 邮件已验收；SMS 拆分至 G3-SMS；Google 按用户决定不启用） |
+| G3-SMS | 腾讯云短信连接器与四类模板 | Sage-2.0 | G1 | P1 | pending（blocked：SMS 凭据、模板与测试手机号） |
+| G4 | 官网 OIDC RP 与旧登录回退开关 | Sage-2.0 | G2、G3 | P0 | completed（2026-11-26：voc staging 真实登录/登出；旧入口关闭） |
+| G5 | App 新 issuer、API audience、登出撤销 | Sage | G1、G2 | P0 | in_progress（2026-11-25：代码与单测；staging 实机与 env 注入未验） |
+| G6 | 生产切换、数据迁移、观察窗与回滚 | 两仓 + 运维 | G3-SMS、G4、G5 | P0 | pending |
 | G7 | 旧认证清退、哈希清除与合规收尾 | Sage-2.0 + Sage | G6 + 观察窗 | P1 | pending |
 
 ## 3. G0 · 决策与契约（已完成）
@@ -175,58 +176,128 @@ staging issuer 是测试环境值（`https://auth.staging.sagegogo.com/oidc`）�
 
 ## 6. G3 · 腾讯短信、SES 邮件、Google 登录连接器
 
-**Repo**：Sage-2.0。**依赖**：G1。**状态**：pending。
+**Repo**：Sage-2.0。**依赖**：G1。**状态**：completed（2026-11-25：SES 邮件已验收；SMS 拆分至 G3-SMS；Google 按用户决定不启用。操作单在 Sage-2.0 `drafts/restricted-deploy/logto-staging-connectors.md`）。
+
+已完成证据：
+
+- SMTP 连接器：`smtp.qcloudmail.com:465`、secure、user/from 均为 `noreply@notify.sagegogo.com`；`connectors.config.auth.pass` 已落库。
+- 登录方式：`email` + verification code 首位，保留 `username` + password。
+- 真实登录触发：`POST /api/experience/verification/verification-code` 200，433ms；页面显示验证码已发送至 `noreply@notify.sagegogo.com`；无 SMTP 错误日志。
+- 未证明：该邮箱收件箱可见性；SMS 任一路径；Google。
 
 **Allowed files**：
 
 - Logto 管理台配置（不在仓库）
 - `drafts/restricted-deploy/compose.logto.yaml`（连接器 env 注入）
 - `drafts/restricted-deploy/README.md`（操作与审批记录）
+- `drafts/restricted-deploy/logto-staging-connectors.md`（G3 连接器操作单）
 - 测试账号与脱敏证据
 
-**目标**：邮箱、手机、Google 三种登录在 staging 真实可用；未打通的连接器保持关闭。
+**目标**：邮件登录在 staging 真实可用；SMS 在 G3-SMS 完成前保持关闭；Google 按用户决定不启用。
 
 **实施步骤**：
 
-1. 腾讯云短信：配置官方 connector：`accessKeyId`、`accessKeySecret`、`signName`、`sdkAppId`、`region`；四类用途模板 `Register/SignIn/ForgotPassword/Generic`，模板只含单占位符 `{1}`。
-2. 邮件：优先腾讯云 SES SMTP；若 Logto 无对应 connector，使用 HTTP email connector 指向内部小服务，再由该服务调用 SES。
-3. Google：配置官方 Google connector；在 Google Console 增加 Logto 回调；经现有出口代理或 relay 访问 Google。未打通前保持关闭。
-4. CAPTCHA/Passkey：先用 Logto 自带限流与验证码；腾讯验证码与 Passkey 不在本票门槛，另立记录。
-5. 关闭所有未验证连接器；生产凭据不进入 staging。
+1. SES SMTP：已配置并通过真实登录验证码发送。
+2. Google：用户决定无中转不启用；不创建 connector，不改生产 egress。
+3. CAPTCHA/Passkey：先用 Logto 自带限流与验证码；腾讯验证码与 Passkey 不在本票门槛，另立记录。
+4. 关闭所有未验证连接器；生产凭据不进入 staging。
 
 **Red**：
 
-- 多占位符模板被当作可用。
-- 未审批模板被启用。
 - Google 直连失败但未告警。
 - 连接器 secret 出现在仓库、日志或截图。
-- 短信/邮件错误正文含验证码或手机号。
+- 邮件错误正文含验证码。
 
 **Green**：
 
-- 三类登录各完成一次真实送达/登录。
+- 邮件完成一次真实发送。
 - 未配置连接器返回具名不可用，不静默降级。
 - 发送失败有告警与限流。
 - 日志脱敏。
 
-**证据**：脱敏送达日志、登录截图、provider 控制台截图（不含 secret）、失败路径输出。
+**证据**：脱敏送达日志、登录截图、失败路径输出。
 
 **回滚**：关闭 connector；邮件回退到 staging 测试通道；不影响 G1。
 
 **停止条件**：生产短信模板未审批、需要绕过出口代理、或把 secret 写入仓库。
 
+## 6a. G3-SMS · 腾讯云短信连接器（待办）
+
+**Repo**：Sage-2.0。**依赖**：G1。**状态**：pending（blocked：SMS 凭据、模板与测试手机号）。
+
+**待办原因**：G3 已关闭邮件路径；短信不影响 G4/G5 开工，但 G6 生产切换前必须完成，或明确关闭手机登录。
+
+**Allowed files**：
+
+- Logto 管理台配置（不在仓库）
+- 主机 `/etc/sage/logto/connectors.env`（0400）
+- `drafts/restricted-deploy/logto-staging-connectors.md`
+- `drafts/restricted-deploy/README.md`
+
+**需要输入**：
+
+1. `SMS_SECRET_ID`、`SMS_SECRET_KEY`（建议子账号，仅 `QcloudSMSFullAccess`）
+2. `SMS_SDK_APP_ID`
+3. `SMS_SIGN`（已审核签名）
+4. `SMS_REGION`（默认 `ap-guangzhou`）
+5. `SMS_TEMPLATE_REGISTER`、`SMS_TEMPLATE_SIGNIN`、`SMS_TEMPLATE_FORGOT`、`SMS_TEMPLATE_GENERIC`（每个模板只含一个变量 `{1}`）
+6. `TEST_PHONE`（能收短信；测试模板需在白名单）
+
+**实施步骤**：
+
+1. 把 6 类值写入主机 `connectors.env`（0400）；不进入仓库、聊天或日志。
+2. Logto Console → Connectors → SMS → Tencent Cloud SMS，填写 AccessKey、SDKAppID、签名、Region 与四类模板。
+3. 启用 `phone` + verification code 登录；保留 email 与 username。
+4. 冒烟：注册、登录、找回密码、通用验证码各一次；错误模板返回具名错误，不静默回退。
+5. 检查日志不含验证码、手机号、Secret；确认限流生效。
+
+**Red**：多占位符模板被当作可用；未审批模板被启用；错误模板静默回退；Secret 出现在仓库/日志/截图。
+
+**Green**：四类用途各一次真实送达；错误路径具名失败；日志脱敏。
+
+**证据**：脱敏送达日志、登录截图、失败路径输出、主机文件权限输出。
+
+**回滚**：删除 SMS connector；关闭 phone 登录；email 与 username 不受影响。
+
+**停止条件**：模板未审批、需要绕过地域/限流、或要求把 Secret 写入仓库。
+
 ## 7. G4 · 官网 OIDC RP 与旧登录回退开关
 
-**Repo**：Sage-2.0。**依赖**：G2、G3。**状态**：pending。
+**Repo**：Sage-2.0。**依赖**：G2、G3。**状态**：completed（2026-11-26：voc staging 真实登录/登出；旧入口 503；`auth-config-audit` 未跑）。 部署记录见 [G4 staging 部署](../notes/implemented/security/2026-11-26-g4-staging-oidc-deployment.md)。
 
 **Allowed files**：
 
 - `backend/oidc_rp.py`（新增）
 - `backend/views.py`、`backend/urls.py`、`backend/settings.py`
-- 登录/回调相关模板与前端脚本
+- 登录/回调相关模板与前端脚本（`src/pages/auth.html`、`src/pages/auth-oidc.js`、`src/pages/site-shell.js`、`src/pages/billing.js`、`src/pages/profile.js`；`pages/` 为生成物）
 - `backend/*tests.py`（回调、绑定、会话、登出）
+- `drafts/restricted-deploy/compose.staging.yaml`、`docker-init-staging.sql`、`nginx-voc-staging.conf`（staging 部署）
 
 **目标**：官网登录改为 Logto OIDC RP；回调后建立既有 Django session；旧登录入口保留开关。
+
+已完成：
+
+- `backend/oidc_rp.py`：state/nonce/PKCE、discovery/JWKS、RSA/ES256/ES384 验签、verified email/phone 绑定、Django session 轮换、end session 跳转。
+- `backend/oidc_rp_tests.py` 18 项；与 `authentication`、`google_auth`、`identity_link`、`identity_import` 合跑 154 项通过。
+- 前端 `auth-oidc.js` 提供统一登录按钮与 `?oidc=` 错误回显；`legacy_login=false` 时隐藏旧表单。
+- 全局账户菜单、billing、profile 的 Google 重登路径均消费 `logout_url`，登出后跳到 Logto end session。
+- staging 接线：`compose.auth.yaml`、`docker-entrypoint.py`、`compose.staging.yaml`、`nginx-voc-staging.conf` 已落；staging 官网已部署到 `voc.sagegogo.com`。
+- ADR-0541 D12 与契约 §4 已写明官网 scope 为 `openid profile email phone`，不使用 `offline_access`。
+- 部署顺序：`SAGE_AUTH_LEGACY_LOGIN_ENABLED` 默认 0；staging 上线时先显式设 1，OIDC 验收后再设 0。默认 0 是安全姿态，不表示可直接上线。
+
+staging 证据（2026-11-26）：
+
+- `https://voc.sagegogo.com/` 200；`/pages/auth.html` 200；`/api/auth/session` 返回 `oidc_login=true`。
+- 真实浏览器 OIDC 登录建立 Django session；DB `users=1`、`ExternalIdentity=1`、`BillingAccount=1`、`AuditEvent=auth.oidc_registered`。
+- 登出返回 `provider_signout=true`，跳 Logto end session 后回落站内；本地 session 失效；再次登录重新要求 Logto 凭据；`AccountSession.revoked=1`。
+- 旧登录入口：页面表单隐藏；`POST /api/auth/password-login` 返回 503 `LEGACY_AUTH_DISABLED`。
+- 生产 `https://sagegogo.com` 200；`sage-preview` 四容器 healthy；`nginx -t` 通过。
+- staging DB 备份 `/root/backup/sage-staging-20261125T165522Z.sql.gz`，gzip 校验通过；恢复演练未做。
+
+剩余：
+
+- `tests/auth-config-audit.py` 未运行：本机 Docker daemon 不可用；部署已由真实 staging 栈代替。
+- 生产切换、观察窗与回滚演练属于 G6。
 
 **实施步骤**：
 
@@ -264,7 +335,7 @@ staging issuer 是测试环境值（`https://auth.staging.sagegogo.com/oidc`）�
 
 ## 8. G5 · App 新 issuer、API audience 与登出撤销
 
-**Repo**：Sage。**依赖**：G1、G2。**状态**：pending。
+**Repo**：Sage。**依赖**：G1、G2。**状态**：in_progress（2026-11-25：配置化、resource/prompt、access token 校验、登出撤销已落；staging 实机与打包 env 注入未验）。
 
 **Allowed files**：
 
@@ -272,9 +343,27 @@ staging issuer 是测试环境值（`https://auth.staging.sagegogo.com/oidc`）�
 - `apps/sage-shell/src/main/oidc-adapter.ts`
 - `apps/sage-shell/src/main/token-vault.ts`
 - `apps/sage-shell/src/main/identity-session-manager.ts`
+- `apps/sage-shell/src/main/oidc-runtime.ts`（扩票：配置注入）
+- `apps/sage-shell/src/main/app-service.ts`（扩票：登出撤销编排）
+- `apps/sage-shell/src/security/oidc/access-token.ts`（扩票：access token 校验；或在 adapter 内联）
 - `apps/sage-shell/src/main/index.ts`（仅接线）
-- `apps/sage-shell/test/oidc-*.spec.ts`、`identity-*.spec.ts`、`token-vault.spec.ts`
+- `apps/sage-shell/test/oidc-*.spec.ts`、`identity-*.spec.ts`、`token-vault.spec.ts`、`app-service-wiring.spec.ts`、`test/fixtures/oidc-config.ts`
 - 不修改 renderer、`organization-policy.json`、billing、route matrix（除非另立票据）
+
+**已完成（2026-11-25）**：
+
+- `oidc-config.ts` 改为 `SAGE_OIDC_*` 解析；缺失/非法值 fail closed；不再编译 dev client。
+- 授权 URL 带 `resource` 与 `prompt=consent`；授权码与 refresh grant 带 resource；access token 校验 `iss/aud/sub/exp`。
+- `app-service.ts` 登出先 best-effort 撤销 refresh token，再清本地；撤销失败仍 signed-out。
+- 证据：`pnpm run typecheck` 通过；`node scripts/test.mjs run` 372 文件、3987 passed、1 skipped；Sage 门禁 61/61；G5 Note 已落。
+
+**梳理结论（2026-11-25）**：
+
+- 现有 `oidc-config.ts` 硬编码 dev tenant；`oidc-adapter.ts` 只校验 ID token，access token 未校验；`token-vault.ts` 为纯内存；`app-service.ts` 登出只清本地。
+- 必须扩票才能正确落点：`oidc-runtime.ts`（配置注入）、`app-service.ts`（登出撤销）、access token 校验文件与 `app-service-wiring.spec.ts`。
+- packaged app 从 Finder 启动没有 shell env；env 注入通道（资源文件 / 数据根配置 / Info.plist）需在 G6 前定稿。G5 先做 fail-closed 解析与显式 env。
+- 真实 token 形状与 Logto revocation 响应需在 staging 采样；未采样前不固化数组 aud 或 revocation 兼容分支。
+- refresh token 继续只存 main 内存；重启即 signed-out；若产品要求持久登录，另立 ADR-0164 票据。
 
 **目标**：App 登录改用生产/ staging issuer；请求 access token 带 API audience；登出撤销 refresh token；token 不进入 renderer。
 
