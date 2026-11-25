@@ -60,7 +60,7 @@ G0 ─> G1 ─┬─> G2 ─> G4 ─┐
 | G3 | 腾讯短信、SES 邮件、Google 登录连接器 | Sage-2.0 | G1 | P0 | completed（2026-11-25：SES 邮件已验收；SMS 拆分至 G3-SMS；Google 按用户决定不启用） |
 | G3-SMS | 腾讯云短信连接器与四类模板 | Sage-2.0 | G1 | P1 | pending（blocked：SMS 凭据、模板与测试手机号） |
 | G4 | 官网 OIDC RP 与旧登录回退开关 | Sage-2.0 | G2、G3 | P0 | completed（2026-11-26：voc staging 真实登录/登出；旧入口关闭） |
-| G5 | App 新 issuer、API audience、登出撤销 | Sage | G1、G2 | P0 | in_progress（2026-11-25：代码与单测；staging 实机与 env 注入未验） |
+| G5 | App 新 issuer、API audience、登出撤销 | Sage | G1、G2 | P0 | completed（2026-11-26：staging 实机登录/刷新/撤销；打包 env 留 G6） |
 | G6 | 生产切换、数据迁移、观察窗与回滚 | 两仓 + 运维 | G3-SMS、G4、G5 | P0 | pending |
 | G7 | 旧认证清退、哈希清除与合规收尾 | Sage-2.0 + Sage | G6 + 观察窗 | P1 | pending |
 
@@ -335,7 +335,14 @@ staging 证据（2026-11-26）：
 
 ## 8. G5 · App 新 issuer、API audience 与登出撤销
 
-**Repo**：Sage。**依赖**：G1、G2。**状态**：in_progress（2026-11-25：配置化、resource/prompt、access token 校验、登出撤销已落；staging 实机与打包 env 注入未验）。
+**Repo**：Sage。**依赖**：G1、G2。**状态**：completed（2026-11-26：staging Electron 登录/登出、access token aud、refresh rotation 与 revocation 已验证；打包 env 注入留 G6）。
+
+staging 证据：
+
+- Electron dev 真窗以 staging env 启动；系统浏览器登录后 App 显示“登录成功”“已登录”。
+- App 登出显示“已退出登录”；Logto `POST /oidc/token/revocation` 200。
+- 适配器探针：access token `aud=https://api.staging.sagegogo.com`、`iss=https://auth.staging.sagegogo.com/oidc`、`sub` 存在；refresh `ok` 且 rotated；revoke `ok`。
+- 未验证：打包 app 的 env 注入、生产 issuer/client；属于 G6。
 
 **Allowed files**：
 

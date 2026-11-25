@@ -5,7 +5,7 @@ module: security
 topic: app-oidc-audience-logout-g5
 status: implemented
 created: 2026-11-25
-updated: 2026-11-25
+updated: 2026-11-26
 owner: self
 source: human+ai
 ---
@@ -13,7 +13,7 @@ source: human+ai
 # G5 App OIDC 配置化、API audience 与登出撤销
 
 - 日期：2026-11-25
-- 状态：implemented（代码与单测；staging 实机未验）
+- 状态：implemented（代码、单测与 staging 实机；打包 env 注入留 G6）
 - 决策：[ADR-0541](../../../adr/ADR-0541.md)
 - 契约：[账号与身份契约](../../../specs/2026-11-25-account-identity-contract.md)
 - 票据：[G5](../../../plans/2026-11-25-account-unification-logto-tickets.md)
@@ -43,4 +43,8 @@ App 的 OIDC 配置硬编码在开发 tenant；access token 未校验；登出�
 
 - 单测：`node scripts/test.mjs run` 372 文件、3987 通过、1 skipped；`pnpm run typecheck` 通过；Sage 门禁 61/61。首次并发全量运行时曾出现 1 个瞬时失败，复跑与门禁重跑均绿。
 - 新增 `oidc-config.ts`、`oidc-revocation.spec.ts`、`oidc-config.spec.ts`；更新 adapter、runtime、index、app-service、登录 fixture 与相关 spec。
-- 未运行：Electron 真窗 staging 登录/刷新/登出；Logto 1.46 revocation 真实响应；打包 app 的 env 注入。不得当作 G5 完成或 G6 已就绪。
+- staging 实机（2026-11-26，`voc` 同租户）：
+  - Electron dev 真窗以 `SAGE_OIDC_*` 启动；系统浏览器完成 Logto 登录，App 显示“登录成功”“已登录”。
+  - App 退出登录显示“已退出登录”；Logto `POST /oidc/token/revocation` 返回 200。
+  - 适配器探针：登录 `ok`；access token `aud=https://api.staging.sagegogo.com`、`iss=https://auth.staging.sagegogo.com/oidc`、`sub` 存在；refresh token 存在；refresh `ok` 且 rotation；撤销 `ok`。
+- 未运行：打包 app 的 env 注入；生产 issuer/client；生产切换。不得当作 G6 已就绪。
