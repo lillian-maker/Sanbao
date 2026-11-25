@@ -48,7 +48,7 @@
 | --- | --- |
 | UI/UX 主权威与界面契约 | [Figma 壳层界面契约](docs/specs/2026-11-09-figma-final-surface-contract.json)（锚定 Figma `8LZxd2KgLGVNfBwlmjCzMr`）、[二期架构规格](docs/specs/2026-11-22-agent-architecture-uiux-baseline-upgrade-spec.md)；早期 [Sanbao 一致性合同](docs/specs/2026-09-27-sanbao-to-sage-ui-consistency-contract.md) 仅作历史兼容背景 |
 | Sage theme、density 与可访问性只有一个产品事实家 | [Batch 10 记录](docs/notes/implemented/surface/2026-10-04-semantic-theme-accessibility-batch-10.md) |
-| 身份、授权与数据治理工作先读安全边界 | [Identity / Policy Resolver 架构记录](docs/notes/proposed/architecture/2026-09-28-identity-policy-resolver.md) |
+| 身份、授权与数据治理工作先读安全边界 | [Identity / Policy Resolver 架构记录](docs/notes/proposed/architecture/2026-09-28-identity-policy-resolver.md)；账号统一（自建 Logto、账号/计费/组织分权）见 [ADR-0541](docs/adr/ADR-0541.md) 与 [跨仓契约](docs/specs/2026-11-25-account-identity-contract.md) |
 | 真实身份接入默认最小化并 fail closed | [真实身份与 Authority 数据治理记录](docs/notes/proposed/architecture/2026-09-28-real-identity-and-authority-data-governance.md)、[ADR-0164](docs/adr/ADR-0164.md) |
 | 兼容性与插件融合先读 Compatibility Authority | [Compatibility Authority 架构记录](docs/notes/proposed/architecture/2026-09-28-compatibility-authority.md) |
 | Runtime artifact attestation 只证明安装时内容 | [Runtime Artifact Attestation 架构记录](docs/notes/proposed/architecture/2026-09-28-runtime-artifact-attestation.md) |

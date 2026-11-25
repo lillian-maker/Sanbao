@@ -29,6 +29,7 @@
 | [plans/2026-09-24-sage-self-owned-desktop-execution-plan.md](plans/2026-09-24-sage-self-owned-desktop-execution-plan.md) | Sage 自有桌面端的阶段边界与验收出口；accepted 不等于全部已实现 |
 | [plans/2026-10-05-sanbao-in-sage-integration-tickets.md](plans/2026-10-05-sanbao-in-sage-integration-tickets.md) | **当前任务入口**：T01–T14 与 DMG-INTERNAL 的范围 / 依赖 / 验收；进度只读 [tracked 矩阵](specs/2026-09-27-sanbao-to-sage-ui-state-map.json) 逐行事实，票据文字不承载状态 |
 | [specs/2026-11-22-agent-architecture-uiux-baseline-upgrade-spec.md](specs/2026-11-22-agent-architecture-uiux-baseline-upgrade-spec.md) | **AI Agent 全模块、Figma 主权威 UI/UX 接线与基座升级架构规格**（以 Figma `8LZxd2KgLGVNfBwlmjCzMr` 为唯一 UI 权威，对照 `any2skill/sources`、`dsh-desktop v0.14.0` 与 `DSH NEXT 2.0.24-next`） |
+| [specs/2026-11-25-account-identity-contract.md](specs/2026-11-25-account-identity-contract.md) | **账号与身份跨仓契约**：自建 Logto 单一 IdP、Django 保留账号与计费数据权威、`ExternalIdentity(issuer, subject)` 绑定、G0–G7 迁移与验证门禁（[ADR-0541](adr/ADR-0541.md)） |
 | [plans/2026-11-22-agent-architecture-uiux-execution-tickets.md](plans/2026-11-22-agent-architecture-uiux-execution-tickets.md) | **二期执行计划与票据基线**：7 波次路线图与 26 张票据（`S01`–`S05`、`A18`–`A27`、`F01`–`F08`、`B01`–`B03`） |
 | [plans/2026-10-14-sage-ai-session-and-rea-p0-plan.md](plans/2026-10-14-sage-ai-session-and-rea-p0-plan.md) | **当前 P0 主线**：首条 AI 会话垂直闭环、REA-informed UI assembly 与新 Sage 内测 DMG；完成度以同版本真实证据为准 |
 | [plans/2026-10-14-sage-ai-session-and-rea-p0-tickets.md](plans/2026-10-14-sage-ai-session-and-rea-p0-tickets.md) | P0-0～P0-8 owner、依赖、允许文件、Red/Green、Electron 验收与停止条件 |

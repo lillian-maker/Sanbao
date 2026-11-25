@@ -621,6 +621,7 @@
 | ADR-0538 | 内测 DMG 切换 Developer ID 签名（0.2.0 批次）：`signing.mode` mode 化、receipt schema/timestamp/证书策略分家、sign.sh secure timestamp + hardened runtime 三件套、entitlement 断言按 codesign 实际嵌入面分级；仅签名不公证，distribution 保持 internal。 | accepted（2026-11-24） | [Note](../notes/implemented/packaging/2026-11-24-developer-id-signing-mode.md) |
 | ADR-0539 | 公证链路进入 packaging-sage（0.2.1 release 批次）：App Store Connect API key → keychain profile `sage-notary`，app+DMG 双提交，`sage.notarization-receipt.v1` 承载 post-staple 摘要，accept-dmg 追加 stapler/spctl/Gatekeeper 启动判据，distribution 升 release 且 lib.mjs 锁死 release⇒公证。 | accepted（2026-11-24） | [Note](../notes/implemented/packaging/2026-11-24-notarization-chain.md) |
 | ADR-0540 | 装机 `organization-policy.json` 授权漂移由启动时 add-only reconcile 治理（A30 防复发）：非 trial 启动按 `(roleRef, operation, actionScope)` 三元组补齐当前二进制注册目录的缺失 grant，只增不删、维度不符只上报、absent/invalid/符号链接不写、失败 fail-soft；期望集合单一代码家，`sage-policy-grant-reconcile` 门禁钉死 inert 名单。 | accepted（2026-11-25） | [Note](../notes/implemented/security/2026-11-25-organization-policy-grant-reconcile.md) |
+| ADR-0541 | 账号统一：自建 Logto 单一 IdP；官网与 App 共用 issuer，Django 保留 `BillingAccount`/`Membership` 数据权威，新增 `ExternalIdentity(issuer, subject)` 唯一映射；官网 OIDC RP、App Native client，组织授权不统一；跨仓契约单一事实家 `docs/specs/2026-11-25-account-identity-contract.md`。 | accepted（2026-11-25） | [Note](../notes/proposed/architecture/2026-11-25-account-unification-logto.md) |
 - 日期：YYYY-MM-DD
 - 决策者：<人/角色>
 - 决策记录：[Note](../notes/{lifecycle}/{class}/YYYY-MM-DD-topic.md)
