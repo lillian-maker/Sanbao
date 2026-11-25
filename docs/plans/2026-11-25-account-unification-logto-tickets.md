@@ -1,0 +1,410 @@
+---
+title: 账号统一 G1–G7 实施票据（自建 Logto）
+doc_type: workflow
+module: security
+topic: account-unification-logto-tickets
+status: draft
+created: 2026-11-25
+updated: 2026-11-25
+owner: self
+source: human+ai
+---
+
+# 账号统一 G1–G7 实施票据（自建 Logto）
+
+- 日期：2026-11-25
+- 状态：`draft`。G0 已完成；G1–G7 未开始。
+- 决策：[ADR-0541](../adr/ADR-0541.md)
+- 跨仓契约：[账号与身份契约](../specs/2026-11-25-account-identity-contract.md)
+- 决策记录：[ADR-0541 Note](../notes/proposed/architecture/2026-11-25-account-unification-logto.md)
+- 执行仓：Sage 产品仓（本仓）与 Sage-2.0 官网/账号后端仓
+- G0 证据：提交 `711b2086`（ADR、Note、契约、索引、账本）；提交前 `pnpm run gate` 61/61。
+
+## 0. 执行规则
+
+1. **契约是唯一规范面。** 本票据只安排实施，不重述契约。Issuer、client、redirect、audience、绑定规则、授权边界或删除传播发生变化，先修订 ADR-0541 或新增 ADR。
+2. **一个共享文件只有一个 writer。** 跨票据触碰同一文件时串行。开工前核对 `git status`、diff、owner 与在途变更。
+3. **每票必须给 Red 与 Green。** Red 是可复现的失败证据；Green 是真实命令输出、退出码与日期。未跑写「未运行」。
+4. **凭证不落仓库、日志、模型上下文或工单。** Logto 管理凭据、`SECRET_VAULT_KEK`、数据库口令、SMS/SES/Google secret 只经 Docker secrets 或仓外 env 文件。
+5. **staging 不用生产数据。** G6 前只允许测试账号与脱敏样本。生产用户导入单独在 G6 执行。
+6. **失败即拒绝。** IdP、JWKS、连接器、Django 映射、账号状态任一不可用，登录与受保护 API fail closed。不得用 fixture、假 provider、缓存 assertion 或本地试用身份冒充。
+7. **旧认证保留到 G7。** G7 前不得删除旧登录入口、`LoginIdentity` 或密码哈希。
+8. **不改计费与组织授权。** 套餐、Credits、发票、多用户、Organization Policy Provider 不在本票据射程。App 仍以本地 `organization-policy.json` 为唯一授权权威。
+9. **门禁。** Sage 仓提交前 `pnpm run gate`，推送前 `gate:full`。Sage-2.0 仓按自身测试与审计约定执行；不把 Sage gate 结果当该仓证据。跨仓契约检查在 G4/G5 落地前为人工核对。
+10. **证据脱敏。** 截图、日志与命令输出不得含 token、cookie、验证码、手机号、邮箱、密钥或完整 claims。
+
+## 1. 串行锁点与依赖
+
+| 锁点 | 内容 | 约束 |
+| --- | --- | --- |
+| L1 | Logto 实例、issuer、client、API resource | G1 独占；G2–G5 只读 |
+| L2 | Django 身份 schema、迁移、绑定服务 | G2 独占；G4 只消费 |
+| L3 | 官网登录路由与会话 | G4 独占 |
+| L4 | App OIDC 配置、token vault、登出撤销 | G5 独占 |
+| L5 | 生产部署、DNS/TLS、数据导入 | G6 独占；G7 只清退 |
+
+```text
+G0 ─> G1 ─┬─> G2 ─> G4 ─┐
+          ├─> G3 ──────┤
+          └─> G5 ──────┤
+                       ▼
+                      G6 ─> G7
+```
+
+## 2. 票据总表
+
+| ID | 阶段 | 仓 | 依赖 | 优先级 | 状态 |
+| --- | --- | --- | --- | --- | --- |
+| G1 | 自建 Logto staging 与 OIDC 客户端 | Sage-2.0 | G0 | P0 | pending |
+| G2 | `ExternalIdentity`、账号绑定与旧用户导入 | Sage-2.0 | G1 | P0 | pending |
+| G3 | 腾讯短信、SES 邮件、Google 登录连接器 | Sage-2.0 | G1 | P0 | pending |
+| G4 | 官网 OIDC RP 与旧登录回退开关 | Sage-2.0 | G2、G3 | P0 | pending |
+| G5 | App 新 issuer、API audience、登出撤销 | Sage | G1、G2 | P0 | pending |
+| G6 | 生产切换、数据迁移、观察窗与回滚 | 两仓 + 运维 | G3、G4、G5 | P0 | pending |
+| G7 | 旧认证清退、哈希清除与合规收尾 | Sage-2.0 + Sage | G6 + 观察窗 | P1 | pending |
+
+## 3. G0 · 决策与契约（已完成）
+
+- **证据**：`711b2086`。ADR-0541、Note、契约、ADR 索引、`decisions.json`、`docs/README.md`、`AGENTS.md` 已提交。
+- **门禁**：提交前 `pnpm run gate` 61/61。
+- **未做**：代码、Logto、连接器、OIDC 回调、App 联调均未开始。
+
+## 4. G1 · 自建 Logto staging 与 OIDC 客户端
+
+**Repo**：Sage-2.0。**依赖**：G0。**状态**：pending。
+
+staging issuer 是测试环境值（`https://auth.staging.sagegogo.com/oidc`），不是生产契约 issuer；生产 issuer 固定 `https://auth.sagegogo.com/oidc`。
+
+**Allowed files**：
+
+- `drafts/restricted-deploy/compose.logto.yaml`（新增 staging overlay）
+- `drafts/restricted-deploy/docker-nginx.conf`（仅 staging vhost）
+- `drafts/restricted-deploy/README.md`（操作说明）
+- `backend/settings.py`（仅 staging 环境变量读取；不得写入 secret）
+- test/fixture 与 staging 证据目录（仓外或 `tmp/`）
+
+**目标**：在 staging 起一个自建 Logto，issuer 固定 `https://auth.staging.sagegogo.com/oidc`；管理台不公开；客户端与 API resource 可被官网与 App 使用。
+
+**实施步骤**：
+
+1. 新建 `compose.logto.yaml`：固定镜像 digest；PostgreSQL 16 独立数据库 `logto` 与独立 role；只接 `backend`/`frontend`；不接 `edge`；资源上限与日志轮转。
+2. 配置 `ENDPOINT`、`ADMIN_ENDPOINT`、`TRUST_PROXY_HEADER=1`、`DB_URL`、`SECRET_VAULT_KEK`、`NODE_ENV=production`。密钥只经 Docker secrets 或仓外 env。
+3. 执行 `logto db seed`（离线环境按 Logto CLI 关闭 HIBP 检查）；备份数据库与 KEK。
+4. nginx 增加 `auth.staging.sagegogo.com`；管理台只经 SSH 隧道访问，不发布公网 vhost。
+5. 创建 client：`sage-web-staging`（Traditional Web, confidential）、`sage-desktop-staging`（Native, public + PKCE）；创建 API resource `https://api.staging.sagegogo.com`。
+6. 验证 discovery、JWKS、登录页、回调、登出端点；记录 issuer、client ID、redirect、scope。
+
+**Red**：
+
+- 管理台可从公网访问。
+- 镜像使用 `latest` 或未固定 digest。
+- `SECRET_VAULT_KEK` 缺失、写入仓库或日志。
+- Logto 使用 `sage_preview` 数据库或共享 role。
+- discovery 的 issuer 与配置不一致。
+- TLS 证书不覆盖 staging 域名。
+
+**Green**：
+
+- `curl` discovery 返回精确 issuer；JWKS 可取。
+- 登录页可打开；测试用户可完成一次登录。
+- 管理台只在回环/SSH 隧道可达。
+- 数据库与 KEK 备份成功，恢复演练成功。
+- `docker compose config` 无语法错误；资源与网络符合基线。
+
+**证据**：discovery/JWKS 输出、登录截图、`docker compose config`、备份与恢复日志（脱敏）。
+
+**回滚**：销毁 staging 栈；不改生产 compose 与 DNS。
+
+**停止条件**：需要改生产主机、公开管理台、或把 secret 写入仓库。
+
+## 5. G2 · `ExternalIdentity`、账号绑定与旧用户导入
+
+**Repo**：Sage-2.0。**依赖**：G1。**状态**：pending。
+
+**Allowed files**：
+
+- `backend/models.py`、`backend/migrations/*`
+- `backend/identity_link.py`（新增；绑定、查找、删除传播）
+- `backend/account.py`（个人账号供给与注销传播）
+- `backend/management/commands/import_logto_users.py`（新增）
+- `backend/*tests.py`（绑定、导入、删除）
+
+**目标**：实现契约第 3 与第 6 节。一个 `(issuer, subject)` 只映射一个 Django user；绑定只认已验证标识；旧 Django 用户可用原password登录 Logto。
+
+**实施步骤**：
+
+1. 新增 `ExternalIdentity(issuer, subject, user, linked_at)`；唯一约束 `(issuer, subject)`；索引 `user`；迁移可回滚。
+2. 新增绑定服务：
+   - 先按 `(issuer, subject)` 查。
+   - 未命中时只允许已验证邮箱/手机匹配；唯一匹配才绑定；多重匹配/未验证/已删除 fail closed。
+   - 无匹配创建 Django user 与个人 `BillingAccount`。
+   - 绑定后不再按邮箱重绑。
+3. 条款同意：新增记录（模型或现有 profile 字段），保存版本、时间与来源；正文仍指向官网法律页。
+4. 导入命令：读取 Django 用户与 `LoginIdentity`；用 Django user UUID 作为 Logto 自定义 user ID；PBKDF2 哈希转 Logto `Legacy` 格式（base64 → hex，salt/iterations/keylen/digest 对齐）；逐条限速；输出成功/失败/跳过计数。
+5. 删除传播：注销账号时删除 Logto user、`ExternalIdentity`、Django session；计费数据按法务保留规则处理。
+6. 测试：新用户、存量用户、歧义用户、未验证邮箱、错误password、重复 subject、注销、迁移往返。
+
+**Red**：
+
+- 未验证邮箱可绑定。
+- 多重匹配自动选一个。
+- 同一 subject 绑定两个 user。
+- 绑定后按邮箱重新绑定。
+- 用户没有个人 `BillingAccount`。
+- 原始 subject 进入审计、日志或 artifact。
+- 密码哈希或明文进入日志。
+
+**Green**：
+
+- 四种登录路径有测试。
+- 测试用户用原密码登录成功；错误密码被拒。
+- 迁移 forward/backward 通过。
+- 删除传播后无孤儿映射。
+- 日志只含计数与脱敏 ID。
+
+**证据**：Django 测试输出、迁移往返、测试用户登录截图、导入计数、脱敏日志。
+
+**回滚**：回滚迁移；保留旧 `LoginIdentity` 与密码哈希；不导入生产数据。
+
+**停止条件**：需要导入生产用户、删除旧哈希、或改计费模型。
+
+## 6. G3 · 腾讯短信、SES 邮件、Google 登录连接器
+
+**Repo**：Sage-2.0。**依赖**：G1。**状态**：pending。
+
+**Allowed files**：
+
+- Logto 管理台配置（不在仓库）
+- `drafts/restricted-deploy/compose.logto.yaml`（连接器 env 注入）
+- `drafts/restricted-deploy/README.md`（操作与审批记录）
+- 测试账号与脱敏证据
+
+**目标**：邮箱、手机、Google 三种登录在 staging 真实可用；未打通的连接器保持关闭。
+
+**实施步骤**：
+
+1. 腾讯云短信：配置官方 connector：`accessKeyId`、`accessKeySecret`、`signName`、`sdkAppId`、`region`；四类用途模板 `Register/SignIn/ForgotPassword/Generic`，模板只含单占位符 `{1}`。
+2. 邮件：优先腾讯云 SES SMTP；若 Logto 无对应 connector，使用 HTTP email connector 指向内部小服务，再由该服务调用 SES。
+3. Google：配置官方 Google connector；在 Google Console 增加 Logto 回调；经现有出口代理或 relay 访问 Google。未打通前保持关闭。
+4. CAPTCHA/Passkey：先用 Logto 自带限流与验证码；腾讯验证码与 Passkey 不在本票门槛，另立记录。
+5. 关闭所有未验证连接器；生产凭据不进入 staging。
+
+**Red**：
+
+- 多占位符模板被当作可用。
+- 未审批模板被启用。
+- Google 直连失败但未告警。
+- 连接器 secret 出现在仓库、日志或截图。
+- 短信/邮件错误正文含验证码或手机号。
+
+**Green**：
+
+- 三类登录各完成一次真实送达/登录。
+- 未配置连接器返回具名不可用，不静默降级。
+- 发送失败有告警与限流。
+- 日志脱敏。
+
+**证据**：脱敏送达日志、登录截图、provider 控制台截图（不含 secret）、失败路径输出。
+
+**回滚**：关闭 connector；邮件回退到 staging 测试通道；不影响 G1。
+
+**停止条件**：生产短信模板未审批、需要绕过出口代理、或把 secret 写入仓库。
+
+## 7. G4 · 官网 OIDC RP 与旧登录回退开关
+
+**Repo**：Sage-2.0。**依赖**：G2、G3。**状态**：pending。
+
+**Allowed files**：
+
+- `backend/oidc_rp.py`（新增）
+- `backend/views.py`、`backend/urls.py`、`backend/settings.py`
+- 登录/回调相关模板与前端脚本
+- `backend/*tests.py`（回调、绑定、会话、登出）
+
+**目标**：官网登录改为 Logto OIDC RP；回调后建立既有 Django session；旧登录入口保留开关。
+
+**实施步骤**：
+
+1. 新增 `/api/auth/oidc/start`、`/api/auth/oidc/callback`、`/api/auth/oidc/logout`。
+2. start：生成 state、nonce、PKCE；存入 Django session；跳转 Logto。
+3. callback：一次性消费 state；校验 nonce、PKCE、ID token；按 `(iss, sub)` 绑定或创建账号；调用 Django `login()`；记录条款同意。
+4. logout：清 Django session；调用 Logto end session / revocation；设置回跳。
+5. 旧邮箱/手机/Google 登录入口加开关，默认关闭；保留回退。
+6. 防开放重定向：return_to 只允许站内相对路径。
+7. 测试：新用户、存量用户、歧义用户、未验证邮箱、session fixation、CSRF、登出、旧入口回退。
+
+**Red**：
+
+- 回调缺 state/nonce/PKCE 仍成功。
+- 未验证邮箱自动绑定。
+- 开放重定向。
+- 登录后未轮换 session ID。
+- 旧登录入口仍可绕过开关。
+- 登出不撤销 Logto 会话。
+- 错误页泄露 token 或 claims。
+
+**Green**：
+
+- 四条用户路径有测试。
+- session cookie 为 HttpOnly/Secure/SameSite=Lax。
+- 登出后旧 session 失效。
+- 旧入口开关可回退。
+- 日志脱敏。
+
+**证据**：浏览器 E2E、Django 测试、cookie 标志截图、登出前后会话输出。
+
+**回滚**：打开旧登录开关；保留旧路由与哈希。
+
+**停止条件**：删除旧认证、改计费、或把 Logto 会话当 Django session。
+
+## 8. G5 · App 新 issuer、API audience 与登出撤销
+
+**Repo**：Sage。**依赖**：G1、G2。**状态**：pending。
+
+**Allowed files**：
+
+- `apps/sage-shell/src/main/oidc-config.ts`
+- `apps/sage-shell/src/main/oidc-adapter.ts`
+- `apps/sage-shell/src/main/token-vault.ts`
+- `apps/sage-shell/src/main/identity-session-manager.ts`
+- `apps/sage-shell/src/main/index.ts`（仅接线）
+- `apps/sage-shell/test/oidc-*.spec.ts`、`identity-*.spec.ts`、`token-vault.spec.ts`
+- 不修改 renderer、`organization-policy.json`、billing、route matrix（除非另立票据）
+
+**目标**：App 登录改用生产/ staging issuer；请求 access token 带 API audience；登出撤销 refresh token；token 不进入 renderer。
+
+**实施步骤**：
+
+1. `oidc-config.ts` 改为环境化配置：issuer、client ID、redirect、scopes、API resource。生产与 staging 分开；不把测试 client 带入生产。
+2. 授权请求增加 `resource=https://api.sagegogo.com`；access token 的 `aud` 必须等于该 resource。
+3. 登录/刷新保持现有 main 内存 vault 与 CAS；验证 issuer、audience、nonce、exp、identity 连续性。
+4. 登出：调用 Logto revocation/end session；撤销失败仍清空本地并显示 signed-out。
+5. 账号删除/refresh 拒绝/issuer 或 audience 不匹配：清会话、废弃运行时授权与投影读账本。
+6. 评估 refresh token 持久化：若产品要求重启后仍登录，按 ADR-0164 落 OS-backed vault；否则明确每次重启重新登录。
+7. 是否增加账号/权益读取 API：本票只做身份；如需 API，另立桌面 API 票据，audience 与 scope 单独验收。
+
+**Red**：
+
+- token 出现在 renderer、日志、artifact 或错误响应。
+- 接受错误 audience 或 issuer。
+- 登出不撤销 refresh token。
+- refresh 后 identityHandle 改变仍继续。
+- 账号删除后仍能执行受保护效果。
+- 用本地试用身份降级执行受保护效果。
+
+**Green**：
+
+- 登录、刷新、登出、过期、错误 audience、错误 issuer 全绿。
+- 登出后 refresh token 失效。
+- renderer 无 token 访问路径。
+- 本地试用身份行为不变。
+
+**证据**：spec 输出、Electron 真窗登录/登出截图、脱敏网络记录、token vault 测试。
+
+**回滚**：恢复旧 issuer/client 配置；保留旧 token vault；用户迁移开始后不能简单回退，需 G6 回滚方案。
+
+**停止条件**：需要 renderer token、Django session、或开启计费/权益。
+
+## 9. G6 · 生产切换、数据迁移、观察窗与回滚
+
+**Repo**：Sage-2.0 + Sage + 运维。**依赖**：G3、G4、G5。**状态**：pending。
+
+**Allowed files**：生产 compose、env、DNS/TLS、Django 数据迁移命令、App 发布配置；不改产品逻辑。
+
+**目标**：生产 Logto 上线；官网与 App 切到同一 issuer；旧账号迁移；观察窗内可回滚。
+
+**实施步骤**：
+
+1. 生产 Logto：独立实例/数据库/role；`auth.sagegogo.com`；证书与 ICP；管理台不公开；备份与 KEK 托管。
+2. 迁移预演：在 staging 用生产数据副本跑导入；统计成功/失败/重复/未验证。
+3. 生产切换：备份 Django 与 Logto；导入用户；官网打开 OIDC RP；App 发布新 issuer 配置；旧登录开关保留。App 新包必须走 `packaging-sage` 的 `produce-inputs → assemble → sign → dmg → accept-dmg → promote-evidence` 链；不新开发布链。
+4. 观察窗：长度按未决输入 9 确定；未定前不短于 7 天。监控登录成功率、失败码、回调错误、撤销失败、账号删除。
+5. 回滚演练：在切换前验证旧登录开关与旧 issuer 配置可恢复；记录恢复时间。
+6. 不把 0.2.2 internal DMG 当公开发布；下载页仍按公开发布裁决。
+7. 若本批产生新的 packaged 证据，`promote-evidence` 后必须重指状态矩阵的 27 处 `acceptance-result.json` 引用，并让 `sage-sanbao-state-matrix` 与生成器检查 PASS。不得让旧证据目录继续被引用。
+
+**Red**：
+
+- 无备份或未验证恢复。
+- 管理台公网可达。
+- 旧登录在切换当天删除。
+- 未统计迁移失败/重复。
+- 无回滚演练。
+- 把内测 DMG 当公开下载。
+
+**Green**：
+
+- 官网与 App 生产登录成功；同一 subject 得到同一账号。
+- 账号删除、登出撤销、 refresh 失效端到端通过。
+- 观察窗指标在阈值内。
+- 回滚演练成功。
+- 备份与 KEK 可恢复。
+
+**证据**：切换记录、迁移计数、登录/删除/撤销输出、监控截图、回滚演练记录。
+
+**回滚**：打开旧登录开关；App 恢复旧 issuer；保留新映射与 Logto 数据，不删除。
+
+**停止条件**：未获书面切换批准、数据丢失、或无法回滚。
+
+## 10. G7 · 旧认证清退、哈希清除与合规收尾
+
+**Repo**：Sage-2.0 + Sage。**依赖**：G6 + 观察窗。**状态**：pending。
+
+**Allowed files**：旧认证路由、`LoginIdentity` 清理命令、隐私/条款文档、ADR/契约状态更新。
+
+**目标**：旧登录下线；密码哈希与旧会话清除；隐私政策与删除传播收尾。
+
+**实施步骤**：
+
+1. 关闭旧邮箱/手机/Google 登录端点；确认无流量。
+2. 导出旧身份映射与审计；备份后删除旧密码哈希与旧 session。
+3. 清理 Logto 测试用户、staging 数据与旧 client。
+4. 更新隐私政策、处理者清单、账号删除说明与条款版本。
+5. 更新 ADR-0541/契约的实施状态；归档本票据。
+
+**Red**：
+
+- 观察窗未满即删除。
+- 无导出/备份。
+- 删除后仍有旧 session 可用。
+- 隐私政策未更新。
+- 删除传播未覆盖映射与缓存。
+
+**Green**：
+
+- 旧端点返回 404/410。
+- 哈希与旧 session 清零；备份有批准记录。
+- 删除传播 e2e 通过。
+- 文档与契约状态一致。
+
+**证据**：端点探测、计数 before/after、删除日志、法务/合规批准记录。
+
+**停止条件**：未获删除批准、或删除会破坏计费保留义务。
+
+## 11. 未决输入
+
+以下输入未定，相关票据不得自行填值：
+
+1. 生产域名、DNS、TLS 与 ICP 覆盖范围。
+2. Logto 镜像版本与 digest；升级节奏。
+3. 腾讯短信四类用途模板的审批与单占位符改写。
+4. 腾讯云 SES SMTP/HTTP 接入方式与发件人。
+5. Google OAuth client、回调地址与大陆出口代理验证。
+6. 存量 Django 用户数量、重复邮箱/手机、未验证账号清单。
+7. 隐私政策的数据处理者、保留期与账号删除文案。
+8. 管理台访问方式（SSH 隧道或 IP 白名单）。
+9. 观察窗长度与监控阈值。
+10. App 是否需要重启后保持登录（refresh 持久化）。
+11. App 是否在本阶段增加账号/权益 API；若增加，另立票据。
+
+## 12. 完成出口
+
+账号统一只有在以下全部成立后才可称为完成：
+
+1. 官网与 App 使用同一 issuer、同一用户池；同一 subject 得到同一 `BillingAccount`。
+2. 绑定只认已验证标识；歧义 fail closed；删除、撤销、登出三处传播通过。
+3. 旧认证已清退；旧哈希与旧 session 已按批准流程清除。
+4. 隐私政策、条款、处理者清单与数据驻留表述一致。
+5. Sage 仓 `pnpm run gate` 与 `gate:full` 有真实输出；Sage-2.0 仓自身测试有真实输出。
+6. 组织授权仍未统一；App 仍以本地 `organization-policy.json` 为唯一授权权威。
+7. 计费现状未变；未借账号统一开启套餐、Credits、发票或多用户。
