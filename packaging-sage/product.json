@@ -2,10 +2,10 @@
   "schemaVersion": 1,
   "productName": "Sage",
   "bundleId": "com.lute.sage",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "build": "1",
   "arch": "arm64",
-  "distribution": "release",
+  "distribution": "internal",
   "trialBuild": false,
   "electronVersion": "43.3.0",
   "icon": "assets/sage/Sage.icns",
@@ -14,14 +14,11 @@
     "identityCommonName": "Developer ID Application: Shenzhen Zhongmiao Zhimen Technology Co., Ltd. (KUCMBTLGS8)",
     "hardenedRuntime": true,
     "appSandbox": false,
-    "notarized": true
-  },
-  "notarization": {
-    "keychainProfile": "sage-notary"
+    "notarized": false
   },
   "dmg": {
     "format": "UDZO",
-    "volumeName": "Sage 0.2.1",
-    "fileName": "Sage-0.2.1-arm64.dmg"
+    "volumeName": "Sage 0.2.2 Internal",
+    "fileName": "Sage-0.2.2-internal-arm64.dmg"
   }
 }

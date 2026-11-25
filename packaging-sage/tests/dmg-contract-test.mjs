@@ -174,21 +174,25 @@ try {
     notarized: config.signing.notarized,
   })
   // ADR-0539: a notarized batch freezes the post-staple tree digest in the app notarization
-  // receipt; the DMG receipt binds that digest, not the pre-staple signedAppTreeSha256.
-  writeJson(appNotarizationReceiptPath, {
-    schemaVersion: 'sage.notarization-receipt.v1',
-    product: config.productName,
-    bundleId: config.bundleId,
-    version: config.version,
-    build: config.build,
-    targetKind: 'app',
-    targetName: 'Sage.app',
-    targetSha256: appTreeSha256,
-    submissionId: '12345678-1234-4234-8234-123456789abc',
-    status: 'Accepted',
-    keychainProfile: config.notarization.keychainProfile,
-    stapledAt: '2026-11-24T00:00:00.000Z',
-  })
+  // receipt; the DMG receipt binds that digest, not the pre-staple signedAppTreeSha256. An
+  // internal (non-notarized) batch carries no receipt and the contract refuses one outright.
+  const notarized = config.signing.notarized === true
+  if (notarized) {
+    writeJson(appNotarizationReceiptPath, {
+      schemaVersion: 'sage.notarization-receipt.v1',
+      product: config.productName,
+      bundleId: config.bundleId,
+      version: config.version,
+      build: config.build,
+      targetKind: 'app',
+      targetName: 'Sage.app',
+      targetSha256: appTreeSha256,
+      submissionId: '12345678-1234-4234-8234-123456789abc',
+      status: 'Accepted',
+      keychainProfile: config.notarization.keychainProfile,
+      stapledAt: '2026-11-24T00:00:00.000Z',
+    })
+  }
   writeJson(volumeInventoryPath, inventory)
 
   const receipt = writeDmgReceipt({
@@ -198,7 +202,7 @@ try {
     signingReceiptPath,
     volumeInventoryPath,
     output,
-    notarizationReceiptPath: appNotarizationReceiptPath,
+    ...(notarized ? { notarizationReceiptPath: appNotarizationReceiptPath } : {}),
   })
   assert.equal(receipt.artifact.sha256, createHash('sha256').update('fixture DMG bytes').digest('hex'))
   assert.equal(receipt.app.treeSha256, appTreeSha256)
@@ -219,42 +223,59 @@ try {
       signingReceiptPath,
       volumeInventoryPath,
       output: rejectedOutput,
-      notarizationReceiptPath: appNotarizationReceiptPath,
+      ...(notarized ? { notarizationReceiptPath: appNotarizationReceiptPath } : {}),
     }),
     /do not carry the same app tree digest/u,
   )
   assert.equal(existsSync(rejectedOutput), false)
 
-  // The notarized contract fails closed without the app receipt, and a receipt bound to a
-  // different post-staple digest is rejected the same way.
-  assert.throws(
-    () => writeDmgReceipt({
-      dmg,
-      sourceManifestPath,
-      installedManifestPath,
-      signingReceiptPath,
-      volumeInventoryPath,
-      output: rejectedOutput,
-    }),
-    /requires the app notarization receipt/u,
-  )
-  const staleNotarizationPath = join(temporaryRoot, 'stale-notarization-receipt.json')
-  writeJson(staleNotarizationPath, {
-    ...JSON.parse(readFileSync(appNotarizationReceiptPath, 'utf8')),
-    targetSha256: 'e'.repeat(64),
-  })
-  assert.throws(
-    () => writeDmgReceipt({
-      dmg,
-      sourceManifestPath,
-      installedManifestPath,
-      signingReceiptPath,
-      volumeInventoryPath,
-      output: rejectedOutput,
-      notarizationReceiptPath: staleNotarizationPath,
-    }),
-    /do not carry the same app tree digest/u,
-  )
+  if (notarized) {
+    // The notarized contract fails closed without the app receipt, and a receipt bound to a
+    // different post-staple digest is rejected the same way.
+    assert.throws(
+      () => writeDmgReceipt({
+        dmg,
+        sourceManifestPath,
+        installedManifestPath,
+        signingReceiptPath,
+        volumeInventoryPath,
+        output: rejectedOutput,
+      }),
+      /requires the app notarization receipt/u,
+    )
+    const staleNotarizationPath = join(temporaryRoot, 'stale-notarization-receipt.json')
+    writeJson(staleNotarizationPath, {
+      ...JSON.parse(readFileSync(appNotarizationReceiptPath, 'utf8')),
+      targetSha256: 'e'.repeat(64),
+    })
+    assert.throws(
+      () => writeDmgReceipt({
+        dmg,
+        sourceManifestPath,
+        installedManifestPath,
+        signingReceiptPath,
+        volumeInventoryPath,
+        output: rejectedOutput,
+        notarizationReceiptPath: staleNotarizationPath,
+      }),
+      /do not carry the same app tree digest/u,
+    )
+  } else {
+    // Non-notarized: carrying an app notarization receipt is itself a contract violation.
+    writeJson(appNotarizationReceiptPath, { schemaVersion: 'sage.notarization-receipt.v1' })
+    assert.throws(
+      () => writeDmgReceipt({
+        dmg,
+        sourceManifestPath,
+        installedManifestPath,
+        signingReceiptPath,
+        volumeInventoryPath,
+        output: rejectedOutput,
+        notarizationReceiptPath: appNotarizationReceiptPath,
+      }),
+      /must not carry an app notarization receipt/u,
+    )
+  }
 
   // ADR-0364 D3/D5: packaging roots and outputs must never target, descend into, or enclose
   // /Applications, /System/Applications, or ~/Applications — including via symlinks.

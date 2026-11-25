@@ -4,8 +4,11 @@ import { join } from 'node:path'
 import test from 'node:test'
 import { withMutationFixture } from '../../scripts/lib/mutation-fixture.mjs'
 import { RELEASE_MANIFEST_PATH, promoteEvidence } from '../scripts/promote-evidence.mjs'
-import { sha256File } from '../scripts/lib.mjs'
+import { loadConfig, sha256File } from '../scripts/lib.mjs'
 import { git, withEvidence, writeJson } from './support/release-evidence-fixture.mjs'
+
+const productConfig = loadConfig()
+const BATCH_NOTARIZED = productConfig.signing.notarized === true
 
 test('missing evidence fails without writing a release manifest', async () => {
   await withMutationFixture({ prefix: 'sage-promote-missing' }, ({ repo }) => {
@@ -20,12 +23,16 @@ test('promotes allowlisted JSON summaries and unchanged screenshots without runt
     assert.equal(manifest.kind, 'sage.release-manifest.v1')
     assert.equal(manifest.source.commit, commit)
     assert.equal(manifest.artifact.sha256, sha256File(dmg))
-    assert.equal(manifest.product.distribution, 'release')
-    assert.equal(manifest.product.trialBuild, false)
-    assert.equal(manifest.notarizationRef, manifest.receiptRef.replace('dmg-receipt.json', 'dmg-notarization-receipt.json'))
-    const notarization = JSON.parse(readFileSync(join(repo, manifest.notarizationRef), 'utf8'))
-    assert.equal(notarization.status, 'Accepted')
-    assert.equal(notarization.targetKind, 'dmg')
+    assert.equal(manifest.product.distribution, productConfig.distribution)
+    assert.equal(manifest.product.trialBuild, productConfig.trialBuild)
+    if (BATCH_NOTARIZED) {
+      assert.equal(manifest.notarizationRef, manifest.receiptRef.replace('dmg-receipt.json', 'dmg-notarization-receipt.json'))
+      const notarization = JSON.parse(readFileSync(join(repo, manifest.notarizationRef), 'utf8'))
+      assert.equal(notarization.status, 'Accepted')
+      assert.equal(notarization.targetKind, 'dmg')
+    } else {
+      assert.equal(manifest.notarizationRef, undefined)
+    }
     assert.equal(manifest.publicReleaseApproved, undefined)
     assert.deepEqual(manifest.evidenceScope, { artifact: 'digest-recorded-at-promotion', screenshots: 'unredacted' })
     assert.equal(existsSync(join(repo, RELEASE_MANIFEST_PATH)), true)
@@ -49,9 +56,11 @@ const invalidEvidence = [
   ['incomplete cleanup', ({ acceptance }) => { acceptance.cleanup.firstProcessGroupEmpty = false }, /cleanup firstProcessGroupEmpty/u],
   ['failed phase', ({ root }) => writeJson(join(root, 'knowledge/result.json'), { phase: 'knowledge', passed: false }), /phase evidence knowledge must pass/u],
   ['traversing phase reference', ({ acceptance }) => { acceptance.firstLaunch.desktopLiveResult = '../outside.json' }, /reference must be relative/u],
-  ['missing notarization receipt', ({ dmg }) => unlinkSync(`${dmg}.notarization-receipt.json`), /notarization receipt|ENOENT|regular file/u],
-  ['missing gatekeeper record', ({ acceptance }) => { delete acceptance.gatekeeper }, /gatekeeper launch record/u],
-  ['gatekeeper launch not via open', ({ acceptance }) => { acceptance.gatekeeper.launchedVia = 'spawn' }, /LaunchServices/u],
+  ...(BATCH_NOTARIZED ? [
+    ['missing notarization receipt', ({ dmg }) => unlinkSync(`${dmg}.notarization-receipt.json`), /notarization receipt|ENOENT|regular file/u],
+    ['missing gatekeeper record', ({ acceptance }) => { delete acceptance.gatekeeper }, /gatekeeper launch record/u],
+    ['gatekeeper launch not via open', ({ acceptance }) => { acceptance.gatekeeper.launchedVia = 'spawn' }, /LaunchServices/u],
+  ] : []),
 ]
 for (const [name, corrupt, error] of invalidEvidence) {
   test(`rejects ${name} before writing the current manifest`, async () => {

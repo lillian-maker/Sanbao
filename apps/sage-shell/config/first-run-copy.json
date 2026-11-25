@@ -14,21 +14,33 @@
     "diagnosticsAction": "导出诊断包"
   },
   "dmgGuide": {
-    "title": "Sage {{claims.releaseChannel}} · 首次打开说明",
+    "title": "Sage {{claims.internalChannel}} · 首次打开说明",
     "blocks": [
       {
         "type": "paragraph",
-        "text": "Sage 已通过 Apple 公证，可以直接打开。按以下步骤安装："
+        "text": "{{claims.gatekeeperWarning}}{{claims.gatekeeperReason}}按以下步骤打开："
       },
       {
         "type": "heading",
-        "text": "安装"
+        "text": "方法一（推荐）"
       },
       {
         "type": "steps",
         "items": [
           "先把 Sage.app 拖进右侧的 Applications 文件夹。",
-          "打开「应用程序」文件夹，双击 Sage。"
+          "在「应用程序」文件夹里按住 Control 点按 Sage（或右键 Sage），选择「打开」。",
+          "在弹出窗口里再点「打开」。此后启动不再提示。"
+        ]
+      },
+      {
+        "type": "heading",
+        "text": "方法二"
+      },
+      {
+        "type": "steps",
+        "items": [
+          "双击 Sage 时如果被拦截，打开「系统设置 → 隐私与安全性」。",
+          "拉到最下方「安全性」一栏，点「仍要打开」并确认。"
         ]
       },
       {
