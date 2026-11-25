@@ -884,16 +884,26 @@ function applyEvent(fold: Fold, event: Record<string, unknown>): Fold {
       ? source.rpcId
       : null
     const text = textOf(data.content) ?? ''
-    // W8-A: EVERY user message is buffered for the next turn's stream — including text-only
-    // rows the flat transcript keeps hidden. The buffer is bounded; unclaimed messages drop.
-    const pending = [...fold.pendingUserParts, { requestId, text, files, seq }]
-    const bounded = pending.length > MAX_PENDING_USER_PARTS ? pending.slice(pending.length - MAX_PENDING_USER_PARTS) : pending
-    let next: Fold = { ...fold, cursor: seq, pendingUserParts: bounded }
+    // W8-A: the runtime appends the prompt INSIDE its turn — `turn/start` → `step/start` →
+    // `user/message` (agent-loop `step()`). A user-sourced message arriving while a turn is
+    // open belongs to THAT turn's stream; buffering it for the next `turn/start` shifted every
+    // prompt one turn late and dropped the newest turn's prompt entirely. Injected context
+    // (runtime-context / skill-catalog / time-context / …) shares the event type but is model
+    // input, never user speech — it must not become a 'user' part anywhere.
+    const isUserSpeech = isRecord(source) && source.kind === 'user'
+    let next: Fold = { ...fold, cursor: seq }
     if (files.length > 0) {
       const folded: FoldedUserMessage = { requestId, text, files }
       next = { ...next, userMessages: [...next.userMessages, folded] }
     }
-    return next
+    if (!isUserSpeech) return next
+    const part: FoldStreamPart = { kind: 'user', requestId, text, files, seq }
+    if (openStreamTurn(next) !== undefined) return appendStreamParts(next, [part])
+    // No open turn (pre-window history or an idle gap): buffer for the next `turn/start`,
+    // bounded; unclaimed messages drop rather than pin to a guessed position.
+    const pending = [...next.pendingUserParts, { requestId, text, files, seq }]
+    const bounded = pending.length > MAX_PENDING_USER_PARTS ? pending.slice(pending.length - MAX_PENDING_USER_PARTS) : pending
+    return { ...next, pendingUserParts: bounded }
   }
   if (event.type === 'session/title') {
     // Batch C / T11: the title service's durable event — provider, fallback, or user rename all

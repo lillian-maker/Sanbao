@@ -264,6 +264,32 @@ describe('W8-A: the turn/part stream fold', () => {
     expect(fold.assistantText).toBe('after end')
   })
 
+  it('anchors an in-turn user message to its own turn — the runtime logs prompts after turn/start', () => {
+    // Measured durable order (session.v4): turn/start → step/start → user/message →
+    // assistant/message → turn/end. Injected context rides the same event type with a
+    // non-user source and must never become a transcript user part.
+    const fold = foldSessionFrames([
+      { type: 'event', event: { type: 'turn/start', seq: 1, time: 1000, data: { turn: 1 } } },
+      { type: 'event', event: { type: 'step/start', seq: 2, time: 1100, data: { turn: 1, step: 1 } } },
+      { type: 'event', event: { type: 'user/message', seq: 3, time: 1200, data: { role: 'user', content: [{ type: 'text', text: '你好呀' }], source: { kind: 'user', rpcId: 'req-1' } } } },
+      { type: 'event', event: { type: 'user/message', seq: 4, time: 1210, data: { role: 'user', content: [{ type: 'text', text: '<system-reminder>ctx</system-reminder>' }], source: { kind: 'runtime-context', form: 'snapshot' } } } },
+      { type: 'event', event: { type: 'user/message', seq: 5, time: 1220, data: { role: 'user', content: [{ type: 'text', text: '<system-reminder>skill</system-reminder>' }], source: { kind: 'skill-catalog', form: 'catalog' } } } },
+      { type: 'event', event: { type: 'assistant/message', seq: 6, time: 1300, data: { turn: 1, step: 1, message: { content: [{ type: 'text', text: '你好！' }] } } } },
+      { type: 'event', event: { type: 'turn/end', seq: 7, time: 1400, data: { turn: 1, reason: 'completed' } } },
+      { type: 'event', event: { type: 'turn/start', seq: 8, time: 2000, data: { turn: 2 } } },
+      { type: 'event', event: { type: 'user/message', seq: 9, time: 2100, data: { role: 'user', content: [{ type: 'text', text: '再问' }], source: { kind: 'user', rpcId: 'req-2' } } } },
+      { type: 'event', event: { type: 'assistant/message', seq: 10, time: 2200, data: { turn: 2, step: 1, message: { content: [{ type: 'text', text: '答' }] } } } },
+      { type: 'event', event: { type: 'turn/end', seq: 11, time: 2300, data: { turn: 2, reason: 'completed' } } },
+    ])
+    expect(fold.turns).toHaveLength(2)
+    expect(fold.turns[0]!.parts.map((part) => part.kind)).toEqual(['user', 'text'])
+    expect(fold.turns[0]!.parts[0]).toMatchObject({ kind: 'user', requestId: 'req-1', text: '你好呀' })
+    expect(fold.turns[1]!.parts[0]).toMatchObject({ kind: 'user', requestId: 'req-2', text: '再问' })
+    // Injected context is model input, not user speech — nothing pending, nothing claimed.
+    expect(fold.pendingUserParts).toEqual([])
+    expect(JSON.stringify(turnStreamsView(fold.turns))).not.toContain('system-reminder')
+  })
+
   it('claims buffered user messages into the next turn and bounds pending overflow', () => {
     const events = [
       ...Array.from({ length: 6 }, (_, index) => ({

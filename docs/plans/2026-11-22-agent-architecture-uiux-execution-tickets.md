@@ -221,7 +221,20 @@ Wave 5: A26 ─> F04                                │                         
 - **影响面**：不只 Enter——进页后直接打字也无效（无可编辑焦点）；草稿残留会放大困惑（看起来输入了内容但发不出去）。绕行：手动点击输入框。
 - **修复方向（实施时裁决）**：进入「新任务」任务面时 composer 应获得焦点——候选：Composer 挂载时在 `composerSurface && !hasSession`（或 composing）条件下 `focusInput()`；或 page 层在导航意图（`setComposeNew`/`navigate('新任务')`）后聚焦。须处理：状态轮询重渲染不得反复抢焦点（只在挂载/导航沿触发）、会话列 `sessionColumn` 形态是否同样适用、与 IME composition、弹层焦点归还（`opener.current?.focus()`）的优先级。
 - **验收判据**：⌘N 或点击侧栏「新任务」进入任务面后 `document.activeElement` 为任务输入 textarea；打字 + Enter 直接走 quick-start；从会话页返回任务面不残留错位焦点；sessionColumn 形态行为有明确契约。
-- **排期**：待排期。
+- **实施记录（2026-11-25 修复）**：`desktop-composer.tsx` 新增 `useEffect(() => { if (!hasSession) focusInput() }, [hasSession])`——挂载沿与 session→compose 边沿（⌘N/新任务，`hasSession` true→false）聚焦；deps 仅 `[hasSession]`，状态轮询重渲染不重触发；`hasSession` 保持 false 时用户主动转移焦点不被抢回；`hasSession` false→true（quick-start 建会话）不触发，不抢占发送后焦点。sessionColumn 契约：`sessionColumn` 形态 composer 绑定既有会话（`hasSession=true`），不在本票射程——其挂载不聚焦维持原状。
+- **排期**：已修复（2026-11-25）——typecheck 绿；packaged 0.2.1 不含本修复，生效于下个 DMG 批次，与 A32 packaged 复验一并进行（验收判据中的 CDP `activeElement` 实测待 packaged）。
+
+---
+
+### Ticket A32 · 会话页转录顺序错乱：助手回复聚合顶部、用户消息全部堆叠其后（P0，Module 09 × session-channel-fold × session-view，缺陷票）
+
+- **依赖**：无（用户报告「用户的会话对应的回答不在紧跟那句话的下方，而是全部置顶堆到顶部」）
+- **问题与证据**：2026-11-25 packaged 0.2.1 CDP 实证：会话页 DOM 仅 1 个 `.turn-stream`（含唯一 assistant 正文卡片）+ 3 个扁平 `.user-message` echo（`req-sage.791f0803…`、`req-sage.3f3e8a9b…`、`req-sage.d61bdd33…`）——所有用户气泡堆在回答之后。durable 日志（`session.v4.jsonl.zstd`）与 vendor `agent-loop/src/agent.ts` 证明真实事件序为 `turn/start(seq4) → step/start(seq8) → user/message(seq10) → turn/end(seq25)`：prompt 落在自己 turn 窗口内。
+- **机理（三层结构性缺陷叠加）**：① `session-channel-fold.ts` 假设 `user/message` 先于 `turn/start`（缓冲 `pendingUserParts` 等下个 turn 认领）——真实序下 prompt 错挂到下一 turn 或末位 turn 丢弃；注入的 `runtime-context`/`skill-catalog`/`time-context` user/message 也变成伪用户气泡。② `bridge-endpoints.ts` `turnWindow:{minMessages:1,minTurns:1}`（TB-03 最小修复遗留）→ 快照只含最新 1 个 turn，更早 turn 的 prompt 永远无法被 part 覆盖。③ `session-view.tsx` 把未被覆盖的 user echo 一律渲染在所有 turn 之后——旧 echo 永远 uncovered → 全部堆叠。
+- **实施方案（2026-11-25 修复）**：① fold `user/message` 处理器——turn 打开期间 `source.kind==='user'` 消息直接追加为当前 turn 的 `user` part（`requestId=source.rpcId` 与 echo `messageRef` 对齐）；非 user 来源不再进入 user part 通道。② `turnWindow` → `{minMessages:1,minTurns:12}`，与 `MAX_STREAM_TURNS` 及历史 banner 阈值对齐。③ transcript `at` 透传至 `DesktopSession.messages`；uncovered user 行按 `at` 与窗口首 turn `startedAt` 分置——早于窗口的 echo 渲染在 turn stream 之前，其余保持在后。
+- **验收判据**：多 turn 会话渲染序为 `[u1,a1,u2,a2,…]` 逐对相邻；注入上下文不产生用户气泡；窗口外旧 echo 置于 turn stream 前；turn 执行中 steering 消息落在对应 turn 内正确位置。spec：`session-channel.spec.ts` 真实序用例、`desktop-session-turn-stream.spec.tsx` 窗口前 echo 用例、`host-bridge-endpoints.spec.ts` turnWindow 断言。
+- **治理记录**：[转录顺序修复 Note](../notes/implemented/process/2026-11-25-session-transcript-turn-ordering.md)。
+- **排期**：已修复（2026-11-25）——typecheck 绿、相关 spec 全绿；packaged 0.2.1 不含本修复，生效于下个 DMG 批次，与 A31 packaged 复验一并进行。
 
 ---
 

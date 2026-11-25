@@ -1611,7 +1611,7 @@ describe('the session fork endpoint (ticket 024)', () => {
     expect(await resolveBridgeCall(noTurn, 'session/fork', [{ sessionId: 'session-main' }])).toEqual({ ok: false, code: 'bridge-fork-unavailable' })
   })
 
-  it('passes turnWindow: { minMessages: 1, minTurns: 1 } to session/follow so long turns retain turn/start (TB-03)', async () => {
+  it('passes turnWindow covering the newest 12 turns to session/follow so the transcript orders recent history (TB-03)', async () => {
     const seen: unknown[] = []
     const follow = (input: unknown) => {
       seen.push(input)
@@ -1629,7 +1629,7 @@ describe('the session fork endpoint (ticket 024)', () => {
     expect(seen).toEqual([{
       address: { kind: 'session', sessionId: 'session-1' },
       assistantStream: true,
-      turnWindow: { minMessages: 1, minTurns: 1 },
+      turnWindow: { minMessages: 1, minTurns: 12 },
     }])
   })
 })

@@ -53,7 +53,7 @@ export const SUBMIT_GATE_LABEL: Readonly<Record<DesktopSubmitGate, string>> = {
 export interface DesktopSession {
   readonly context: DesktopSessionContext
   readonly title: string
-  readonly messages: readonly { readonly role: 'user' | 'assistant'; readonly text: string }[]
+  readonly messages: readonly { readonly role: 'user' | 'assistant'; readonly text: string, readonly at?: string | null }[]
   readonly messageEditableRefs?: readonly (string | null)[]
   /** W8-A: bounded per-turn part streams; empty = degraded view, flat transcript stays complete. */
   readonly turns: readonly DesktopTurnStream[]
@@ -708,13 +708,13 @@ export function parseDesktopSession(input: unknown, matterList: DesktopMatterLis
   if (channel.state === 'read' ? !reference(channel.sessionId)
     : channel.sessionId !== null || channel.transcript.length !== 0 || channel.execution !== 'idle' || channel.lastTurnEnd !== null) return null
 
-  const messages: Array<{ role: 'user' | 'assistant'; text: string }> = []
+  const messages: Array<{ role: 'user' | 'assistant'; text: string, at?: string | null }> = []
   const messageEditableRefs: Array<string | null> = []
   for (const entry of channel.transcript as unknown[]) {
     if (!isRecord(entry) || (entry.role !== 'user' && entry.role !== 'assistant') || typeof entry.text !== 'string'
       || (entry.source !== 'echo' && entry.source !== 'history')
       || (entry.at !== null && typeof entry.at !== 'string') || !Array.isArray(entry.attachments)) return null
-    messages.push({ role: entry.role, text: entry.text })
+    messages.push({ role: entry.role, text: entry.text, at: entry.at })
     messageEditableRefs.push(entry.role === 'user' && reference(entry.messageRef) ? entry.messageRef : null)
   }
   const rosterItem = matter === null && matterList?.state === 'read'

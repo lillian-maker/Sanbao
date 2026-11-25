@@ -146,6 +146,27 @@ describe('W8-B turn stream transcript', () => {
     expect(stream!.compareDocumentPosition(lastBubble!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
+  it('prepends an uncovered echo the log clock proves older than the turn window', () => {
+    const node = renderSession({
+      turns: TURNS,
+      messages: [
+        { role: 'user' as const, text: '窗口之前的提问', at: '1970-01-01T00:00:00.000Z' },
+        { role: 'user' as const, text: '查一下库存' },
+        { role: 'assistant' as const, text: '库存充足' },
+        { role: 'user' as const, text: '再查一下领英' },
+      ],
+      messageEditableRefs: ['req-old', 'req-1', null, 'req-2'],
+    })
+    const stream = node.querySelector('.turn-stream')!
+    const bubbles = [...node.querySelectorAll('.user-message')]
+    expect(bubbles).toHaveLength(3)
+    // Older-than-window echo precedes the stream; the rest keep flat order after it.
+    expect(bubbles[0]!.textContent).toContain('窗口之前的提问')
+    expect(stream.compareDocumentPosition(bubbles[0]!) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy()
+    expect(bubbles[2]!.textContent).toContain('再查一下领英')
+    expect(stream.compareDocumentPosition(bubbles[2]!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
   it('falls back to the flat transcript when turns are absent or empty', () => {
     const absent = renderSession()
     expect(absent.querySelector('.turn-stream')).toBeNull()

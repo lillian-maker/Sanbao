@@ -3,6 +3,7 @@ import { distanceFromTranscriptEnd, followDecision, followTargetScrollTop, isAnc
 export { TurnProcessFooter }
 import { ApprovalsSection, ClarificationsSection, ControlItemList, ModelQueueCard, clarificationsSectionHasContent, modelQueueHasContent } from './session-control-sections.js'
 import { SessionTurnStream } from './session-turn-stream.js'
+import { uncoveredUserRowSplit } from './session-transcript-coverage.js'
 import { SessionReplyActions } from './session-reply-actions.js'
 import type { DesktopStreamPart, DesktopTurnStream } from './session-turns.js'
 import { collectProcessSources, groupResultsByTurn, ProcessResults, ProcessTrajectory, ProcessTurnDetails, processTurnStatsOf } from './session-process.js'
@@ -47,7 +48,7 @@ export interface DesktopSessionViewProps {
   readonly lastTurnEnd: string | null
   readonly paused: boolean
   readonly streamBroken: boolean
-  readonly messages: readonly { role: 'user' | 'assistant'; text: string }[]
+  readonly messages: readonly { role: 'user' | 'assistant'; text: string, at?: string | null }[]
   /** W8-B: bounded per-turn ordered part streams — the durable sequence facts. Present and
    *  non-empty, they are the transcript's ordering view; absent/empty, `messages` is the
    *  degraded echo-model view (older backends, broken streams). */
@@ -442,41 +443,24 @@ export function DesktopSessionView({
 
   // W8-B: with durable turn streams present they are the transcript's ordering view. A flat
   // row renders only when no turn part can be proven to cover it — echoes whose durable
-  // user/message has not landed yet, and unclaimed history rows — and they keep their flat
-  // order after the turns (the newest unplaced facts, never reordered into a guess).
+  // user/message has not landed yet, and unclaimed history rows. Rows the log's own clock
+  // proves OLDER than the window's first turn prepend the streams (they are earlier facts,
+  // not newest unplaced ones); the rest keep their flat order after the turns.
   const turnStreams = turns ?? []
   const useTurnStream = turnStreams.length > 0
-  const coveredUserRefs = new Set<string>()
-  const unclaimedUserTexts = new Map<string, number>()
   const streamCallIds = new Set<string>()
   const streamRunSeqs = new Set<number>()
   if (useTurnStream) {
     for (const turn of turnStreams) {
       streamRunSeqs.add(turn.runSeq)
       for (const part of turn.parts) {
-        if (part.kind === 'user') {
-          if (part.requestId !== null) coveredUserRefs.add(part.requestId)
-          else unclaimedUserTexts.set(part.text, (unclaimedUserTexts.get(part.text) ?? 0) + 1)
-        } else if (part.kind === 'tool') {
-          streamCallIds.add(part.callId)
-        }
+        if (part.kind === 'tool') streamCallIds.add(part.callId)
       }
     }
   }
-  const uncoveredUserIndexes: number[] = []
-  if (useTurnStream) {
-    messages.forEach((message, index) => {
-      if (message.role !== 'user') return
-      const ref = messageEditableRefs?.[index] ?? null
-      if (ref !== null) {
-        if (!coveredUserRefs.has(ref)) uncoveredUserIndexes.push(index)
-        return
-      }
-      const remaining = unclaimedUserTexts.get(message.text) ?? 0
-      if (remaining > 0) unclaimedUserTexts.set(message.text, remaining - 1)
-      else uncoveredUserIndexes.push(index)
-    })
-  }
+  const uncoveredRows = uncoveredUserRowSplit(messages, messageEditableRefs, turnStreams)
+  const uncoveredBeforeTurns: readonly number[] = uncoveredRows.before
+  const uncoveredAfterTurns: readonly number[] = uncoveredRows.after
   // Pending waits anchor inline only on facts the stream proves: an approval by the tool
   // callId it guards, a clarification by its run's runSeq. Anything else stays in the strip.
   const anchoredApprovalCards = new Map<string, DesktopApprovals['pending'][number]>()
@@ -632,6 +616,7 @@ export function DesktopSessionView({
             : null}
           {useTurnStream
             ? <>
+              {uncoveredBeforeTurns.map((index) => renderUserRow(index))}
               <SessionTurnStream
                 turns={turnStreams}
                 approvalCards={anchoredApprovalCards}
@@ -644,7 +629,7 @@ export function DesktopSessionView({
                 renderLastTurnTail={renderLastTurnTail}
                 flaggedTurn={assistantFlagged ? assistantTurn : null}
                 {...(onOpenExternal === undefined ? {} : { onOpenExternal })} />
-              {uncoveredUserIndexes.map((index) => renderUserRow(index))}
+              {uncoveredAfterTurns.map((index) => renderUserRow(index))}
             </>
             : messages.length === 0 && lastTurnEnd !== 'error' ? <p className="session-empty">当前会话尚无可读消息</p>
               : messages.map((message, index) => message.role === 'user'

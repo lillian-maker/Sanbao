@@ -125,6 +125,7 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
     setLocalAttachments([])
     setPickNote('')
   }, [matterRef])
+  useEffect(() => { if (!hasSession) focusInput() }, [hasSession]) // A31: fresh-composer mount/edge claims focus; deps stop poll re-fires
   const pickMode = (picked: 'goal' | 'plan') => {
     setMode(picked)
     focusInput()

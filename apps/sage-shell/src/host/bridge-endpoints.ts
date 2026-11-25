@@ -2491,7 +2491,10 @@ export async function resolveBridgeStreamCall(
       const iterator = (sessions.follow({
         address: { kind: 'session', sessionId: record.sessionId as string },
         assistantStream: true,
-        turnWindow: { minMessages: 1, minTurns: 1 },
+        // TB-03 keeps turn/start inside the window; 12 turns is the transcript's ordering
+        // horizon — the fold retains MAX_STREAM_TURNS and the history banner arms at the same
+        // count, so the snapshot and both consumers agree on one window.
+        turnWindow: { minMessages: 1, minTurns: 12 },
       }, cancellation.signal) as AsyncIterable<unknown>)[Symbol.asyncIterator]()
       for (;;) {
         const next = await nextFrameOrQuiet(iterator, quietMs)

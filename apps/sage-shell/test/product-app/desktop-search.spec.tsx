@@ -320,7 +320,9 @@ describe('T03-D search page consumes the real search route', () => {
     expect(requests).toHaveBeenCalledTimes(1)
 
     click(button(container, '返回任务输入'))
-    expect(document.activeElement).toBe(button(container, '搜索'))
+    // A31: the task surface autofocuses its composer on entry — 「返回任务输入」 lands focus
+    // in the task input itself, not back on the sidebar opener.
+    expect(document.activeElement).toBe(node<HTMLTextAreaElement>(container, 'textarea[aria-label="任务输入"]'))
   })
 })
 

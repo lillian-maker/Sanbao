@@ -1849,3 +1849,22 @@
   「目录增长时谁负责跟上」——答案只能是机制（启动 reconcile / 版本化拒绝 / 模板重写），
   不能是文档。新增 operation 注册时先想清楚它落在哪个 grant 集合；被
   `sage-policy-grant-reconcile` 覆盖的集合改动会自动判红。
+
+## P-84 · 事件序按直觉建模：fold 假设的 durable 序与 runtime 真实序相反
+
+- **症状**：A32（2026-11-25）——会话页所有助手回复聚合顶部、用户消息全部堆叠其后。
+  根因是 `session-channel-fold` 假设 `user/message` 先于 `turn/start`（缓冲等下一
+  turn 认领），而 runtime 真实序是 `turn/start → step/start → user/message`——prompt
+  落在自己 turn 窗口内。叠加 follow 窗口 `minTurns:1` 与「uncovered echo 全部排在
+  turns 之后」的视图约定，三层各自「合理」合成一个结构性错序。
+- **根因类**：P-52 同族——按代码读起来的「合理顺序」建模，没有对 durable 日志
+  （`session.v4.jsonl.zstd` 的 seq 序）与 vendor runtime 源（`agent-loop/agent.ts`）
+  核对真实事件序；注入的 runtime-context/skill-catalog/time-context 与用户消息同型
+  不同源，顺带产出伪用户气泡。
+- **已落地机制**：`gate:sage-shell-quality`（test 段跑 `session-channel.spec.ts`
+  真实序用例、`desktop-session-turn-stream.spec.tsx` 窗口前 echo 用例与
+  `host-bridge-endpoints.spec.ts` turnWindow 断言）；`paper-tiger-census` 的 <800 行
+  纪律逼出 `session-transcript-coverage.ts` 抽取（覆盖判定与时序分置只有一个家）。
+- **下一版默认动作**：凡「把 durable 事件折叠成有序视图」的代码，上线前必须拿一份
+  真实会话日志按 seq 手工走一遍，确认每个事件落在声称的位置；wire 上同型事件
+  （user/message）必须按 `source.kind` 区分用户发言与注入上下文，不得靠类型合并。
