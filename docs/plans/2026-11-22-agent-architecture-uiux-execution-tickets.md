@@ -103,7 +103,7 @@ Wave 5: A26 ─> F04                                │                         
 
 ---
 
-## 2. Track A2 · AI Agent 核心组成模块二期票据（A18–A30）
+## 2. Track A2 · AI Agent 核心组成模块二期票据（A18–A31）
 
 ### Ticket A18 · KV Cache 前缀稳定化、尾部上下文栏、防注入隔离与图片省略可见性（P1，Module 02）
 
@@ -212,6 +212,16 @@ Wave 5: A26 ─> F04                                │                         
 - **处置（2026-11-25 本机修复 + packaged 实证）**：真根 `organization-policy.json` 的 `grants` 重建为 86 条（63 `ACTION_AUTHORITY_TABLE` 表项字段逐项照抄 + 21 读取 grant（`PROJECTION_READ_OPERATIONS` 20 条 + `matter.read`，actionScope 按约定 `projection.read`/`matter.read`）+ 2 表外惰性 grant），org id/issuer/有效期/membership 原样保留，备份 `organization-policy.json.bak-a30`。packaged 0.2.1 重登后实测：`draft/create` → `unlocked`（`draft-7f7f278c`）、`draft/update` → `unlocked`、`draft/prepare-confirm` → 具名 `draft-incomplete`（预期）；UI composer 发送后生成完整开工确认卡（目标/范围/交付物/约束/验收清单/能力缺口/十步执行计划），「服务暂时不可用」消除。证据 `tmp/pkg-smoke/kickoff-card-fixed.png`。
 - **产品面处置（2026-11-25，ADR-0540）**：漂移防护裁决为启动时 add-only reconcile——非 trial 启动对 `organization-policy.json` 按当前二进制注册目录补齐缺失 grant（只增不删、维度不符只上报、absent/invalid/符号链接不写、失败 fail-soft）。实现 `src/main/organization-policy-reconcile.ts` + `index.ts` 接线 + `organization-policy-reconcile.spec.ts`；`sage-policy-grant-reconcile` 门禁补 inert 名单断言。见 [ADR-0540](../adr/ADR-0540.md) 与 [reconcile 记录](../notes/implemented/security/2026-11-25-organization-policy-grant-reconcile.md)。packaged 复验待含本改动的下个 DMG 批次。
 - **排期**：已关闭（2026-11-25）——本机实例修复 + packaged 实证 + 产品面 ADR-0540 落地。
+
+### Ticket A31 · 「新任务」页 composer 不自动聚焦：焦点滞留侧栏按钮，Enter 空转（P1，Module 09 × composer，缺陷票）
+
+- **依赖**：无（0.2.1 packaged 实测暴露，用户报告「对话框输入 你好呀 无法使用 Enter 快捷键提交」）
+- **问题与证据**：2026-11-25 packaged 0.2.1（`/Applications/Sage.app`，CDP 9777）实测：页面停留在「新任务」composer，textarea 含草稿「你好呀」（草稿跨导航持久化，页面有「草稿已保留」提示），发送按钮可用、无执行中标记，但 `document.activeElement` 是侧栏「新任务」按钮（`sidebar-row new-task`，⌘N 同路径），不是 textarea。按 Enter 触发按钮原生 click → `navigate('新任务')` 重复导航到同页 → 无任何可见变化，用户视角即「Enter 无法提交」。全局快捷键处理器（`page.tsx` `onGlobalKey`）对无修饰键 Enter 不拦截；`readPreferredSendShortcut()` 默认 `'Enter'`（`window.name` 为空），plain Enter 提交链路本身完好。
+- **机理**：`Composer`（`desktop-composer.tsx`）的 `focusInput` 只在用户交互（发送、斜杠命令、chip 增删、弹层选取）后调用，**挂载时不抢焦点**；`composerSurface`（`page.tsx:470`，`新任务` 或 `工作区` 页）渲染 `<Composer>` 时焦点停留在触发源——点侧栏「新任务」则焦点在该按钮，⌘N 则焦点停在原处甚至 `body`。键盘流（⌘N → 打字 → Enter）在进入任务面后第一步就断：打字无输入目标，Enter 触发按钮或落空。
+- **影响面**：不只 Enter——进页后直接打字也无效（无可编辑焦点）；草稿残留会放大困惑（看起来输入了内容但发不出去）。绕行：手动点击输入框。
+- **修复方向（实施时裁决）**：进入「新任务」任务面时 composer 应获得焦点——候选：Composer 挂载时在 `composerSurface && !hasSession`（或 composing）条件下 `focusInput()`；或 page 层在导航意图（`setComposeNew`/`navigate('新任务')`）后聚焦。须处理：状态轮询重渲染不得反复抢焦点（只在挂载/导航沿触发）、会话列 `sessionColumn` 形态是否同样适用、与 IME composition、弹层焦点归还（`opener.current?.focus()`）的优先级。
+- **验收判据**：⌘N 或点击侧栏「新任务」进入任务面后 `document.activeElement` 为任务输入 textarea；打字 + Enter 直接走 quick-start；从会话页返回任务面不残留错位焦点；sessionColumn 形态行为有明确契约。
+- **排期**：待排期。
 
 ---
 
