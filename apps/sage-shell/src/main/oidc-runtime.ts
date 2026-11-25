@@ -6,6 +6,7 @@
 import { randomBytes as nodeRandomBytes } from 'node:crypto'
 import { createServer, type IncomingMessage, type Server } from 'node:http'
 import type { OidcAdapterDeps } from './oidc-adapter.js'
+import type { OidcConfig } from './oidc-config.js'
 import { createOidcAdapter } from './oidc-adapter.js'
 import type { TokenVault } from './token-vault.js'
 
@@ -82,6 +83,8 @@ export function guardOpenExternalCloseListen(
 }
 
 export interface ProductionAdapterOptions {
+  /** Resolved at bootstrap; null keeps login fail-closed instead of using a compiled default. */
+  readonly config: OidcConfig | null
   /** Real system-browser open — the main wiring passes Electron's shell.openExternal. */
   readonly openExternal: (url: string) => Promise<void>
   /** WT-02B.2C: identity-handle resolver (main-owned in-memory registry).
@@ -98,6 +101,7 @@ export interface ProductionAdapterOptions {
 export function createProductionAdapter(vault: TokenVault, options: ProductionAdapterOptions) {
   const loopback = createLoopbackTransport()
   const deps: OidcAdapterDeps = {
+    config: options.config,
     fetchImpl: fetch,
     openExternal: guardOpenExternalCloseListen(options.openExternal, () => loopback.closeListen()),
     now: () => Math.floor(Date.now() / 1000),

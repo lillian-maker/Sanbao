@@ -1,8 +1,86 @@
-/** Real Logto deployment inputs (non-secret, spec §1). Public client + PKCE only — no secret by architecture. */
-export const OIDC_ISSUER = 'https://dk7z03.logto.app/oidc'
-export const OIDC_CLIENT_ID = 'cmg2ty121m1tlsd0fgiuv'
-export const OIDC_REDIRECT_URI = 'http://127.0.0.1:3000/callback'
-export const OIDC_SCOPES = 'openid profile offline_access urn:logto:scope:organizations'
-export const OIDC_DISCOVERY_URL = `${OIDC_ISSUER}/.well-known/openid-configuration`
-export const OIDC_LOOPBACK_PORT = 3000
-export const OIDC_LOGIN_TIMEOUT_MS = 5 * 60_000
+/** Environment-owned OIDC deployment inputs. No development client is compiled into the app:
+ * a missing or malformed value resolves to a named failure and login stays unavailable. */
+export interface OidcConfig {
+  readonly issuer: string
+  readonly clientId: string
+  readonly redirectUri: string
+  readonly scopes: string
+  readonly resource: string
+  readonly discoveryUrl: string
+  readonly authorizationEndpoint: string
+  readonly tokenEndpoint: string
+  readonly jwksUri: string
+  readonly revocationEndpoint: string
+  readonly loopbackPort: number
+  readonly loginTimeoutMs: number
+}
+
+export type OidcConfigResult =
+  | { readonly ok: true; readonly config: OidcConfig }
+  | { readonly ok: false; readonly missing: readonly string[] }
+
+const DEFAULT_LOGIN_TIMEOUT_MS = 5 * 60_000
+
+function absoluteHttps(value: string | undefined): string | null {
+  if (typeof value !== 'string' || value.length === 0) return null
+  try {
+    if (value.endsWith('/')) return null
+    const url = new URL(value)
+    if (url.protocol !== 'https:' || url.username || url.password || url.search || url.hash) return null
+    if (url.pathname !== '/' && url.pathname.endsWith('/')) return null
+    return url.toString().replace(/\/$/, '')
+  } catch {
+    return null
+  }
+}
+
+function loopbackRedirect(value: string | undefined): { readonly uri: string; readonly port: number } | null {
+  if (typeof value !== 'string' || value.length === 0) return null
+  try {
+    const url = new URL(value)
+    if (url.protocol !== 'http:' || url.hostname !== '127.0.0.1' || url.pathname !== '/callback') return null
+    if (url.username || url.password || url.search || url.hash) return null
+    const port = Number(url.port)
+    if (!Number.isSafeInteger(port) || port < 1 || port > 65535) return null
+    return { uri: url.toString(), port }
+  } catch {
+    return null
+  }
+}
+
+export function resolveOidcConfig(env: Record<string, string | undefined>): OidcConfigResult {
+  const missing: string[] = []
+  const issuer = absoluteHttps(env.SAGE_OIDC_ISSUER)
+  if (issuer === null) missing.push('SAGE_OIDC_ISSUER')
+  const resource = absoluteHttps(env.SAGE_OIDC_RESOURCE)
+  if (resource === null) missing.push('SAGE_OIDC_RESOURCE')
+  const redirect = loopbackRedirect(env.SAGE_OIDC_REDIRECT_URI)
+  if (redirect === null) missing.push('SAGE_OIDC_REDIRECT_URI')
+  const clientId = env.SAGE_OIDC_CLIENT_ID?.trim()
+  if (!clientId) missing.push('SAGE_OIDC_CLIENT_ID')
+  const scopes = (env.SAGE_OIDC_SCOPES?.trim() || 'openid profile offline_access urn:logto:scope:organizations')
+  if (!scopes.split(/\s+/).includes('openid')) missing.push('SAGE_OIDC_SCOPES')
+  const timeout = Number(env.SAGE_OIDC_LOGIN_TIMEOUT_MS ?? DEFAULT_LOGIN_TIMEOUT_MS)
+  if (!Number.isSafeInteger(timeout) || timeout <= 0) missing.push('SAGE_OIDC_LOGIN_TIMEOUT_MS')
+
+  if (issuer === null || resource === null || redirect === null || !clientId || missing.length > 0) {
+    return { ok: false, missing }
+  }
+  return {
+    ok: true,
+    config: {
+      issuer,
+      clientId,
+      redirectUri: redirect.uri,
+      scopes,
+      resource,
+      discoveryUrl: issuer + '/.well-known/openid-configuration',
+      authorizationEndpoint: issuer + '/auth',
+      tokenEndpoint: issuer + '/token',
+      jwksUri: issuer + '/jwks',
+      revocationEndpoint: issuer + '/token/revocation',
+      loopbackPort: redirect.port,
+      loginTimeoutMs: timeout,
+    },
+  }
+}

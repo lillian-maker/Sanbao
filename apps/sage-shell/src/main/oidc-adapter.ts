@@ -4,14 +4,11 @@
  * by the main wiring task, keeping this module testable without a running Electron app. */
 import { createHash } from 'node:crypto'
 import type { IncomingMessage } from 'node:http'
-import { verifyAuthorizationCallback, verifyIdToken, verifyProviderMetadata, verifyRefreshedIdToken } from '../security/oidc/index.js'
-import { OIDC_CLIENT_ID, OIDC_DISCOVERY_URL, OIDC_ISSUER, OIDC_LOGIN_TIMEOUT_MS, OIDC_LOOPBACK_PORT, OIDC_REDIRECT_URI, OIDC_SCOPES } from './oidc-config.js'
+import { verifyAuthorizationCallback, verifyCompactJws, verifyIdToken, verifyProviderMetadata, verifyRefreshedIdToken } from '../security/oidc/index.js'
+import type { OidcConfig } from './oidc-config.js'
 import type { TokenVault, VaultRefreshMaterial } from './token-vault.js'
 
-/** Deployment inputs re-exported for Task 5 consumers (canonical home: oidc-config.ts). */
-export { OIDC_ISSUER, OIDC_CLIENT_ID, OIDC_REDIRECT_URI, OIDC_SCOPES } from './oidc-config.js'
-
-export type LoginErrorCode = 'idp-unreachable' | 'callback-invalid' | 'token-verification-failed' | 'login-timeout' | 'login-in-progress' | 'login-superseded'
+export type LoginErrorCode = 'idp-unreachable' | 'callback-invalid' | 'token-verification-failed' | 'login-timeout' | 'login-in-progress' | 'login-superseded' | 'login-unconfigured'
 export type LoginOutcome = { readonly ok: true; readonly displayName: string | null } | { readonly ok: false; readonly code: LoginErrorCode }
 
 /** A3: a refresh either yields the replacement tokens or names why it did not. The manager turns
@@ -31,7 +28,13 @@ export type RefreshOutcome =
     }
   | { readonly ok: false; readonly code: 'identity-refresh-unavailable' | 'identity-refresh-rejected' }
 
+export type RevocationOutcome =
+  | { readonly ok: true }
+  | { readonly ok: false; readonly code: 'revocation-unavailable' | 'revocation-failed' }
+
 export interface OidcAdapterDeps {
+  /** Deployment inputs resolved once at bootstrap; null keeps login fail-closed. */
+  readonly config: OidcConfig | null
   readonly fetchImpl: typeof fetch
   readonly openExternal: (url: string) => Promise<void>
   readonly now: () => number
@@ -84,6 +87,26 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
 }
 
+function verifyAccessToken(input: {
+  readonly token: unknown
+  readonly jwks: unknown
+  readonly config: OidcConfig
+  readonly expectedSubject: string
+  readonly now: number
+}): boolean {
+  if (typeof input.token !== 'string' || input.token === '' || input.token.length > MAX_TOKEN_RESPONSE_BYTES) return false
+  const jws = verifyCompactJws({ untrustedToken: input.token, jwks: input.jwks, acceptedAlgs: ['RS256', 'ES256', 'ES384'] })
+  if (!jws.ok || !isRecord(jws.payload)) return false
+  const payload = jws.payload
+  if (payload.iss !== input.config.issuer) return false
+  const audience = payload.aud
+  const audienceOk = typeof audience === 'string'
+    ? audience === input.config.resource
+    : Array.isArray(audience) && audience.includes(input.config.resource)
+  if (!audienceOk || payload.sub !== input.expectedSubject) return false
+  return typeof payload.exp === 'number' && Number.isFinite(payload.exp) && payload.exp > input.now - 60
+}
+
 async function fetchJsonWithLimit(fetchImpl: typeof fetch, url: string, limit: number): Promise<unknown | undefined> {
   const response = await fetchImpl(url)
   if (!response.ok) return undefined
@@ -96,6 +119,8 @@ export function createOidcAdapter(deps: OidcAdapterDeps) {
   const consumedStates = new Set<string>()
   return {
     async startLogin(vault: TokenVault): Promise<LoginOutcome> {
+      const config = deps.config
+      if (config === null) return { ok: false, code: 'login-unconfigured' }
       const flow = vault.beginPending()
       if (flow === null) return { ok: false, code: 'login-in-progress' }
       try {
@@ -105,41 +130,43 @@ export function createOidcAdapter(deps: OidcAdapterDeps) {
         const challenge = createHash('sha256').update(verifier).digest('base64url')
         consumedStates.add(state)
 
-        const discovery = await fetchJsonWithLimit(deps.fetchImpl, OIDC_DISCOVERY_URL, MAX_DISCOVERY_BYTES)
+        const discovery = await fetchJsonWithLimit(deps.fetchImpl, config.discoveryUrl, MAX_DISCOVERY_BYTES)
         if (discovery === undefined) return { ok: false, code: 'idp-unreachable' }
         const metadataOk = verifyProviderMetadata({
           untrusted: discovery,
           expected: {
-            issuer: OIDC_ISSUER,
-            authorizationEndpoint: `${OIDC_ISSUER}/auth`,
-            tokenEndpoint: `${OIDC_ISSUER}/token`,
-            jwksUri: `${OIDC_ISSUER}/jwks`,
+            issuer: config.issuer,
+            authorizationEndpoint: config.authorizationEndpoint,
+            tokenEndpoint: config.tokenEndpoint,
+            jwksUri: config.jwksUri,
           },
         })
         if (!metadataOk.ok) return { ok: false, code: 'idp-unreachable' }
 
         let callbackResolve: (query: Record<string, string> | null) => void
         const callbackPromise = new Promise<Record<string, string> | null>((resolve) => { callbackResolve = resolve })
-        const timeoutMs = deps.loginTimeoutMs ?? OIDC_LOGIN_TIMEOUT_MS
+        const timeoutMs = deps.loginTimeoutMs ?? config.loginTimeoutMs
         const timer = setTimeout(() => callbackResolve(null), timeoutMs)
         timer.unref?.()
 
-        await deps.listen(OIDC_LOOPBACK_PORT, (req: IncomingMessage) => {
-          const url = new URL(req.url ?? '/callback', `http://127.0.0.1:${OIDC_LOOPBACK_PORT}`)
+        await deps.listen(config.loopbackPort, (req: IncomingMessage) => {
+          const url = new URL(req.url ?? '/callback', `http://127.0.0.1:${config.loopbackPort}`)
           const query: Record<string, string> = {}
           for (const [k, v] of url.searchParams) query[k] = v
           callbackResolve(query)
         })
 
-        const authUrl = new URL(`${OIDC_ISSUER}/auth`)
-        authUrl.searchParams.set('client_id', OIDC_CLIENT_ID)
-        authUrl.searchParams.set('redirect_uri', OIDC_REDIRECT_URI)
+        const authUrl = new URL(config.authorizationEndpoint)
+        authUrl.searchParams.set('client_id', config.clientId)
+        authUrl.searchParams.set('redirect_uri', config.redirectUri)
         authUrl.searchParams.set('response_type', 'code')
-        authUrl.searchParams.set('scope', OIDC_SCOPES)
+        authUrl.searchParams.set('scope', config.scopes)
         authUrl.searchParams.set('state', state)
         authUrl.searchParams.set('nonce', nonce)
         authUrl.searchParams.set('code_challenge', challenge)
         authUrl.searchParams.set('code_challenge_method', 'S256')
+        authUrl.searchParams.set('resource', config.resource)
+        authUrl.searchParams.set('prompt', 'consent')
         await deps.openExternal(authUrl.toString())
 
         const query = await callbackPromise
@@ -154,15 +181,16 @@ export function createOidcAdapter(deps: OidcAdapterDeps) {
         })
         if (!callback.ok) return { ok: false, code: query === null ? 'login-timeout' : 'callback-invalid' }
 
-        const tokenResponse = await deps.fetchImpl(`${OIDC_ISSUER}/token`, {
+        const tokenResponse = await deps.fetchImpl(config.tokenEndpoint, {
           method: 'POST',
           headers: { 'content-type': 'application/x-www-form-urlencoded' },
           body: new URLSearchParams({
             grant_type: 'authorization_code',
             code: callback.authorizationCode,
-            redirect_uri: OIDC_REDIRECT_URI,
-            client_id: OIDC_CLIENT_ID,
+            redirect_uri: config.redirectUri,
+            client_id: config.clientId,
             code_verifier: verifier,
+            resource: config.resource,
           }).toString(),
         })
         if (!tokenResponse.ok) return { ok: false, code: 'token-verification-failed' }
@@ -173,7 +201,7 @@ export function createOidcAdapter(deps: OidcAdapterDeps) {
         const record = tokenJson as Record<string, unknown>
         if (typeof record.id_token !== 'string') return { ok: false, code: 'token-verification-failed' }
 
-        const jwks = await fetchJsonWithLimit(deps.fetchImpl, `${OIDC_ISSUER}/jwks`, MAX_JWKS_BYTES)
+        const jwks = await fetchJsonWithLimit(deps.fetchImpl, config.jwksUri, MAX_JWKS_BYTES)
         if (jwks === undefined) return { ok: false, code: 'idp-unreachable' }
         const keys = (jwks as { keys?: unknown[] }).keys
         if (!Array.isArray(keys) || keys.length > MAX_JWKS_KEYS) return { ok: false, code: 'idp-unreachable' }
@@ -181,8 +209,8 @@ export function createOidcAdapter(deps: OidcAdapterDeps) {
         const verified = verifyIdToken({
           untrustedToken: record.id_token,
           jwks,
-          expectedIssuer: OIDC_ISSUER,
-          clientId: OIDC_CLIENT_ID,
+          expectedIssuer: config.issuer,
+          clientId: config.clientId,
           expectedNonce: nonce,
           now: deps.now(),
           clockSkewSeconds: 60,
@@ -194,6 +222,11 @@ export function createOidcAdapter(deps: OidcAdapterDeps) {
         // forces `iss`, so `sub` is guarded here — a token without both cannot mint a handle.
         // WT-02B.2E: `exp` passed the kernel's finite-number guard; re-narrowed here for the session record.
         if (typeof claims.iss !== 'string' || typeof claims.sub !== 'string' || typeof claims.exp !== 'number') {
+          return { ok: false, code: 'token-verification-failed' }
+        }
+        const accessToken = record.access_token
+        if (typeof accessToken !== 'string' ||
+            !verifyAccessToken({ token: accessToken, jwks, config, expectedSubject: claims.sub, now: deps.now() })) {
           return { ok: false, code: 'token-verification-failed' }
         }
         const displayName = typeof claims.name === 'string' ? claims.name
@@ -217,7 +250,7 @@ export function createOidcAdapter(deps: OidcAdapterDeps) {
           ? record.refresh_token : undefined
         const { identityHandle } = deps.resolveIdentity({ issuer: claims.iss, subject: claims.sub, candidateOrgRefs })
         const applied = vault.signIn(flow, {
-          accessToken: typeof record.access_token === 'string' ? record.access_token : '',
+          accessToken,
           idToken: record.id_token,
           displayName,
           identityHandle,
@@ -239,6 +272,8 @@ export function createOidcAdapter(deps: OidcAdapterDeps) {
     /** A3: one refresh-token grant. No background timer, no retry: the manager owns single-flight
      *  and invalidation; this method only performs the protocol against the verified endpoint. */
     async refreshSession(material: VaultRefreshMaterial): Promise<RefreshOutcome> {
+      const config = deps.config
+      if (config === null) return { ok: false, code: 'identity-refresh-unavailable' }
       // No local refresh token means this session cannot auto-recover at all.
       if (material.refreshToken === null || material.refreshToken === '') {
         return { ok: false, code: 'identity-refresh-unavailable' }
@@ -246,26 +281,27 @@ export function createOidcAdapter(deps: OidcAdapterDeps) {
       // Continuity cannot be checked without the original verified claims.
       if (material.verifiedClaims === null) return { ok: false, code: 'identity-refresh-rejected' }
       try {
-        const discovery = await fetchJsonWithLimit(deps.fetchImpl, OIDC_DISCOVERY_URL, MAX_DISCOVERY_BYTES)
+        const discovery = await fetchJsonWithLimit(deps.fetchImpl, config.discoveryUrl, MAX_DISCOVERY_BYTES)
         if (discovery === undefined) return { ok: false, code: 'identity-refresh-unavailable' }
         const metadataOk = verifyProviderMetadata({
           untrusted: discovery,
           expected: {
-            issuer: OIDC_ISSUER,
-            authorizationEndpoint: `${OIDC_ISSUER}/auth`,
-            tokenEndpoint: `${OIDC_ISSUER}/token`,
-            jwksUri: `${OIDC_ISSUER}/jwks`,
+            issuer: config.issuer,
+            authorizationEndpoint: config.authorizationEndpoint,
+            tokenEndpoint: config.tokenEndpoint,
+            jwksUri: config.jwksUri,
           },
         })
         if (!metadataOk.ok) return { ok: false, code: 'identity-refresh-unavailable' }
 
-        const response = await deps.fetchImpl(`${OIDC_ISSUER}/token`, {
+        const response = await deps.fetchImpl(config.tokenEndpoint, {
           method: 'POST',
           headers: { 'content-type': 'application/x-www-form-urlencoded' },
           body: new URLSearchParams({
             grant_type: 'refresh_token',
             refresh_token: material.refreshToken,
-            client_id: OIDC_CLIENT_ID,
+            client_id: config.clientId,
+            resource: config.resource,
           }).toString(),
         })
         if (!response.ok) return { ok: false, code: 'identity-refresh-rejected' }
@@ -279,6 +315,15 @@ export function createOidcAdapter(deps: OidcAdapterDeps) {
         }
         const expiresIn = record.expires_in
         if (typeof expiresIn !== 'number' || !Number.isSafeInteger(expiresIn) || expiresIn <= 0) {
+          return { ok: false, code: 'identity-refresh-rejected' }
+        }
+        const jwks = await fetchJsonWithLimit(deps.fetchImpl, config.jwksUri, MAX_JWKS_BYTES)
+        if (jwks === undefined) return { ok: false, code: 'identity-refresh-unavailable' }
+        const keys = (jwks as { keys?: unknown[] }).keys
+        if (!Array.isArray(keys) || keys.length > MAX_JWKS_KEYS) return { ok: false, code: 'identity-refresh-unavailable' }
+        if (!material.verifiedClaims ||
+            !verifyAccessToken({ token: record.access_token, jwks, config,
+              expectedSubject: material.verifiedClaims.subject, now: deps.now() })) {
           return { ok: false, code: 'identity-refresh-rejected' }
         }
 
@@ -296,15 +341,11 @@ export function createOidcAdapter(deps: OidcAdapterDeps) {
         let claims: Record<string, unknown> | undefined
         if (record.id_token !== undefined) {
           if (typeof record.id_token !== 'string') return { ok: false, code: 'identity-refresh-rejected' }
-          const jwks = await fetchJsonWithLimit(deps.fetchImpl, `${OIDC_ISSUER}/jwks`, MAX_JWKS_BYTES)
-          if (jwks === undefined) return { ok: false, code: 'identity-refresh-unavailable' }
-          const keys = (jwks as { keys?: unknown[] }).keys
-          if (!Array.isArray(keys) || keys.length > MAX_JWKS_KEYS) return { ok: false, code: 'identity-refresh-unavailable' }
           const verified = verifyRefreshedIdToken({
             untrustedToken: record.id_token,
             jwks,
-            expectedIssuer: OIDC_ISSUER,
-            clientId: OIDC_CLIENT_ID,
+            expectedIssuer: config.issuer,
+            clientId: config.clientId,
             now: deps.now(),
             clockSkewSeconds: 60,
             previous: material.verifiedClaims,
@@ -329,6 +370,28 @@ export function createOidcAdapter(deps: OidcAdapterDeps) {
         }
       } catch {
         return { ok: false, code: 'identity-refresh-unavailable' }
+      }
+    },
+
+    /** Best-effort refresh-token revocation; never throws and never blocks logout for long. */
+    async revokeRefreshToken(refreshToken: string): Promise<RevocationOutcome> {
+      const config = deps.config
+      if (config === null) return { ok: false, code: 'revocation-unavailable' }
+      if (typeof refreshToken !== 'string' || refreshToken === '') return { ok: true }
+      try {
+        const response = await deps.fetchImpl(config.revocationEndpoint, {
+          method: 'POST',
+          headers: { 'content-type': 'application/x-www-form-urlencoded' },
+          body: new URLSearchParams({
+            token: refreshToken,
+            token_type_hint: 'refresh_token',
+            client_id: config.clientId,
+          }).toString(),
+          signal: AbortSignal.timeout(5000),
+        })
+        return response.ok ? { ok: true } : { ok: false, code: 'revocation-failed' }
+      } catch {
+        return { ok: false, code: 'revocation-unavailable' }
       }
     },
   }

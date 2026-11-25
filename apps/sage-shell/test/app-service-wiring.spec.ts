@@ -23,7 +23,7 @@ import { createMatterLinkStore } from '../src/main/matter-workspace-links.js'
  * these assertions go red — 知道 ⇒ 拦住.
  */
 
-const vault = { status: () => 'signed-out', snapshot: () => ({ status: 'signed-out', displayName: null }), signOut: () => undefined, identitySession: () => null }
+const vault = { status: () => 'signed-out', snapshot: () => ({ status: 'signed-out', displayName: null }), signOut: () => undefined, identitySession: () => null, refreshMaterial: () => null }
 const adapter = { startLogin: async () => ({ ok: false as const, code: 'probe' }) }
 
 function assemble(overrides: Record<string, unknown>) {
@@ -89,6 +89,19 @@ describe('the production assembly forwards every wired family (ticket 033 repair
     expect(signOut).toHaveBeenCalledTimes(1)
     expect(context.snapshot()).toBeNull()
     expect(context.contextGeneration()).toBe(2)
+  })
+
+  it('revokes the refresh token on logout and still signs out when revocation is refused', async () => {
+    const signOut = vi.fn()
+    const revokeRefreshToken = vi.fn(async () => ({ ok: false as const, code: 'revocation-unavailable' as const }))
+    const service = assemble({
+      vault: { ...vault, signOut, refreshMaterial: () => ({ refreshToken: 'rt-logout' }) },
+      adapter: { ...adapter, revokeRefreshToken },
+    })
+    const response = await service.logout()
+    expect(revokeRefreshToken).toHaveBeenCalledWith('rt-logout')
+    expect(signOut).toHaveBeenCalledTimes(1)
+    expect(await response.json()).toMatchObject({ auth: 'signed-out' })
   })
 
   it('artifacts: status, observe, open, close, retry and fullscreen reach their ports', async () => {

@@ -1,6 +1,7 @@
 import { createSign, generateKeyPairSync } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
-import { createOidcAdapter, extractCandidateOrgRefs, OIDC_CLIENT_ID, OIDC_ISSUER, OIDC_REDIRECT_URI } from '../src/main/oidc-adapter.js'
+import { createOidcAdapter, extractCandidateOrgRefs } from '../src/main/oidc-adapter.js'
+import { OIDC_CLIENT_ID, OIDC_ISSUER, OIDC_REDIRECT_URI, OIDC_RESOURCE, TEST_OIDC_CONFIG } from './fixtures/oidc-config.js'
 import type { OidcAdapterDeps } from '../src/main/oidc-adapter.js'
 import { createTokenVault } from '../src/main/token-vault.js'
 
@@ -27,13 +28,19 @@ async function fakeIdp() {
     jwks_uri: `${OIDC_ISSUER}/jwks`,
   }
   const b64u = (b: Buffer) => b.toString('base64url')
+  function accessToken(claims: Record<string, unknown>): string {
+    const header = b64u(Buffer.from(JSON.stringify({ alg: 'ES384', kid })))
+    const payload = b64u(Buffer.from(JSON.stringify({ aud: OIDC_RESOURCE, iss: OIDC_ISSUER, exp: NOW + 3600, iat: NOW, ...claims })))
+    const sig = createSign('SHA384').update(Buffer.from(`${header}.${payload}`)).sign({ key: privateKey, dsaEncoding: 'ieee-p1363' })
+    return `${header}.${payload}.${b64u(sig)}`
+  }
   function idToken(claims: Record<string, unknown>): string {
     const header = b64u(Buffer.from(JSON.stringify({ alg: 'ES384', kid })))
     const payload = b64u(Buffer.from(JSON.stringify({ aud: OIDC_CLIENT_ID, iss: OIDC_ISSUER, nonce: NONCE, exp: NOW + 3600, iat: NOW, ...claims })))
     const sig = createSign('SHA384').update(Buffer.from(`${header}.${payload}`)).sign({ key: privateKey, dsaEncoding: 'ieee-p1363' })
     return `${header}.${payload}.${b64u(sig)}`
   }
-  return { jwks: { keys: [{ ...jwk, kid, use: 'sig' }] }, discovery, idToken }
+  return { jwks: { keys: [{ ...jwk, kid, use: 'sig' }] }, discovery, idToken, accessToken }
 }
 
 interface DrivableDeps extends OidcAdapterDeps {
@@ -47,6 +54,7 @@ function makeDeps(idp: Awaited<ReturnType<typeof fakeIdp>>, overrides: Partial<O
   let tokenResponse: object | undefined = { access_token: 'at', id_token: null as unknown as string }
   let drawn = 0
   const deps: DrivableDeps = {
+    config: TEST_OIDC_CONFIG,
     fetchImpl: (async (url: string | URL | Request) => {
       const u = String(url)
       if (u.includes('.well-known/openid-configuration')) return Response.json(idp.discovery)
@@ -106,7 +114,7 @@ describe('oidc-adapter happy path', () => {
   it('signs in end-to-end with real ES384 crypto and fake network', async () => {
     const idp = await fakeIdp()
     const deps = makeDeps(idp)
-    deps.setTokenResponse({ access_token: 'at', id_token: idp.idToken({ name: 'Alice', sub: 'user-1' }) })
+    deps.setTokenResponse({ access_token: idp.accessToken({ sub: 'user-1' }), id_token: idp.idToken({ name: 'Alice', sub: 'user-1' }) })
     const { result, vault } = await driveLogin(deps)
     expect(result).toEqual({ ok: true, displayName: 'Alice' })
     expect(vault.snapshot()).toEqual({ status: 'signed-in', displayName: 'Alice' })
@@ -123,7 +131,7 @@ describe('oidc-adapter happy path', () => {
   it('falls back to username when name claim is absent', async () => {
     const idp = await fakeIdp()
     const deps = makeDeps(idp)
-    deps.setTokenResponse({ access_token: 'at', id_token: idp.idToken({ username: 'bob', sub: 'user-2' }) })
+    deps.setTokenResponse({ access_token: idp.accessToken({ sub: 'user-2' }), id_token: idp.idToken({ username: 'bob', sub: 'user-2' }) })
     const { result } = await driveLogin(deps)
     expect(result).toEqual({ ok: true, displayName: 'bob' })
   })
@@ -134,7 +142,7 @@ describe('oidc-adapter happy path', () => {
     const deps = makeDeps(idp, {
       resolveIdentity: (input) => { calls.push(input); return { identityHandle: 'h-verified' } },
     })
-    deps.setTokenResponse({ access_token: 'at', id_token: idp.idToken({ name: 'Alice', sub: 'user-1' }) })
+    deps.setTokenResponse({ access_token: idp.accessToken({ sub: 'user-1' }), id_token: idp.idToken({ name: 'Alice', sub: 'user-1' }) })
     const { result, vault } = await driveLogin(deps)
     expect(result).toEqual({ ok: true, displayName: 'Alice' })
     expect(calls).toEqual([{ issuer: OIDC_ISSUER, subject: 'user-1', candidateOrgRefs: [] }])
@@ -148,7 +156,7 @@ describe('oidc-adapter happy path', () => {
       resolveIdentity: (input) => { calls.push(input); return { identityHandle: 'h-verified' } },
     })
     deps.setTokenResponse({
-      access_token: 'at',
+      access_token: idp.accessToken({ sub: 'user-1' }),
       id_token: idp.idToken({
         name: 'Alice',
         sub: 'user-1',
@@ -167,12 +175,42 @@ describe('oidc-adapter happy path', () => {
       resolveIdentity: (input) => { calls.push(input); return { identityHandle: 'h-verified' } },
     })
     deps.setTokenResponse({
-      access_token: 'at',
+      access_token: idp.accessToken({ sub: 'user-1' }),
       id_token: idp.idToken({ name: 'Alice', sub: 'user-1', organization_data: 'not-an-array' }),
     })
     const { result } = await driveLogin(deps)
     expect(result).toEqual({ ok: true, displayName: 'Alice' })
     expect(calls).toEqual([{ issuer: OIDC_ISSUER, subject: 'user-1', candidateOrgRefs: [] }])
+  })
+
+  it('requests the API resource with prompt=consent and PKCE', async () => {
+    const idp = await fakeIdp()
+    let authorization = ''
+    const deps = makeDeps(idp, { openExternal: async (url) => { authorization = url } })
+    deps.setTokenResponse({ access_token: idp.accessToken({ sub: 'user-1' }), id_token: idp.idToken({ name: 'Alice', sub: 'user-1' }) })
+    await driveLogin(deps)
+    const url = new URL(authorization)
+    expect(url.searchParams.get('resource')).toBe(OIDC_RESOURCE)
+    expect(url.searchParams.get('prompt')).toBe('consent')
+    expect(url.searchParams.get('code_challenge_method')).toBe('S256')
+    expect(url.searchParams.get('client_id')).toBe(OIDC_CLIENT_ID)
+  })
+
+  it('rejects an access token with wrong audience, issuer, subject, expiry or format', async () => {
+    for (const token of [
+      (idp: Awaited<ReturnType<typeof fakeIdp>>) => idp.accessToken({ sub: 'user-1', aud: 'https://other.test' }),
+      (idp: Awaited<ReturnType<typeof fakeIdp>>) => idp.accessToken({ sub: 'user-1', iss: 'https://other.test/oidc' }),
+      (idp: Awaited<ReturnType<typeof fakeIdp>>) => idp.accessToken({ sub: 'user-2' }),
+      (idp: Awaited<ReturnType<typeof fakeIdp>>) => idp.accessToken({ sub: 'user-1', exp: NOW - 100 }),
+      () => 'opaque-token',
+    ]) {
+      const idp = await fakeIdp()
+      const deps = makeDeps(idp)
+      deps.setTokenResponse({ access_token: token(idp), id_token: idp.idToken({ name: 'Alice', sub: 'user-1' }) })
+      const { result, vault } = await driveLogin(deps)
+      expect(result).toEqual({ ok: false, code: 'token-verification-failed' })
+      expect(vault.snapshot()).toEqual({ status: 'signed-out', displayName: null })
+    }
   })
 
   it('rejects a verified token without a subject id before any identity mapping', async () => {
@@ -312,7 +350,7 @@ describe('oidc-adapter error matrix (one negative per LoginErrorCode)', () => {
   it('login-superseded when a logout lands while the flow is still pending', async () => {
     const idp = await fakeIdp()
     const deps = makeDeps(idp)
-    deps.setTokenResponse({ access_token: 'at', id_token: idp.idToken({ name: 'Alice', sub: 'user-1' }) })
+    deps.setTokenResponse({ access_token: idp.accessToken({ sub: 'user-1' }), id_token: idp.idToken({ name: 'Alice', sub: 'user-1' }) })
     const vault = makeVault()
     const adapter = createOidcAdapter(deps)
     const login = adapter.startLogin(vault)

@@ -1529,13 +1529,17 @@ export function createSageAppServiceProviders(options: SageAppServiceOptions): S
           : {
               code: outcome.code,
               stage: 'login',
-              retryable: outcome.code !== 'login-in-progress',
+              retryable: outcome.code !== 'login-in-progress' && outcome.code !== 'login-unconfigured',
               correlation: randomUUID(),
             },
         outcome.ok ? 202 : 200,
       )
     },
     logout: async () => {
+      const material = vault.refreshMaterial()
+      if (material !== null && material.refreshToken !== null) {
+        await adapter.revokeRefreshToken(material.refreshToken)
+      }
       const active = options.activeMatterContext
       const snapshot = active?.snapshot()
       if (active !== undefined && snapshot !== undefined && snapshot !== null) {

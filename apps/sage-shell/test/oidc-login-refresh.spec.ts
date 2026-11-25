@@ -1,7 +1,8 @@
 import { createSign, generateKeyPairSync } from 'node:crypto'
 import { describe, expect, it, vi } from 'vitest'
 import { createIdentitySessionManager } from '../src/main/identity-session-manager.js'
-import { createOidcAdapter, OIDC_CLIENT_ID, OIDC_ISSUER, type OidcAdapterDeps } from '../src/main/oidc-adapter.js'
+import { createOidcAdapter, type OidcAdapterDeps } from '../src/main/oidc-adapter.js'
+import { OIDC_CLIENT_ID, OIDC_ISSUER, OIDC_RESOURCE, TEST_OIDC_CONFIG } from './fixtures/oidc-config.js'
 import { createTokenVault } from '../src/main/token-vault.js'
 
 const NOW = 1_800_000_000
@@ -21,6 +22,12 @@ function makeIdp() {
       jwks_uri: `${OIDC_ISSUER}/jwks`,
     },
     jwks: { keys: [{ ...jwk, kid, use: 'sig' }] },
+    accessToken(claims: Record<string, unknown>): string {
+      const header = b64u(Buffer.from(JSON.stringify({ alg: 'ES384', kid })))
+      const payload = b64u(Buffer.from(JSON.stringify({ aud: OIDC_RESOURCE, iss: OIDC_ISSUER, exp: NOW + 3600, iat: NOW, ...claims })))
+      const sig = createSign('SHA384').update(Buffer.from(`${header}.${payload}`)).sign({ key: privateKey, dsaEncoding: 'ieee-p1363' })
+      return `${header}.${payload}.${b64u(sig)}`
+    },
     idToken(claims: Record<string, unknown>): string {
       const header = b64u(Buffer.from(JSON.stringify({ alg: 'ES384', kid })))
       const payload = b64u(
@@ -50,10 +57,12 @@ describe('OIDC login -> expiry -> ensureFresh end-to-end (B3-7 / B3-8)', () => {
     let refs = 0
     let drawn = 0
     let pendingCallback: (() => void) | undefined
+    let refreshedAccessToken = ''
     const grants: Array<{ grantType: string | null; refreshToken: string | null }> = []
 
     const vault = createTokenVault({ mintSessionRef: () => `session-ref-${String(++refs)}` })
     const deps: OidcAdapterDeps = {
+      config: TEST_OIDC_CONFIG,
       fetchImpl: (async (url: string | URL | Request, init?: RequestInit) => {
         const u = String(url)
         if (u.includes('.well-known/openid-configuration')) return Response.json(idp.discovery)
@@ -64,7 +73,7 @@ describe('OIDC login -> expiry -> ensureFresh end-to-end (B3-7 / B3-8)', () => {
           grants.push({ grantType, refreshToken: body.get('refresh_token') })
           if (grantType === 'authorization_code') {
             return Response.json({
-              access_token: 'at-1',
+              access_token: idp.accessToken({ sub: 'user-e2e-1', iat: currentNow, exp: currentNow + 3600 }),
               refresh_token: 'rt-1',
               id_token: idp.idToken({
                 sub: 'user-e2e-1',
@@ -74,8 +83,9 @@ describe('OIDC login -> expiry -> ensureFresh end-to-end (B3-7 / B3-8)', () => {
             })
           }
           if (grantType === 'refresh_token') {
+            refreshedAccessToken = idp.accessToken({ sub: 'user-e2e-1', iat: currentNow, exp: currentNow + 3600 })
             return Response.json({
-              access_token: 'at-2',
+              access_token: refreshedAccessToken,
               refresh_token: 'rt-2',
               expires_in: 3600,
               id_token: idp.idToken({
@@ -153,7 +163,7 @@ describe('OIDC login -> expiry -> ensureFresh end-to-end (B3-7 / B3-8)', () => {
       { grantType: 'refresh_token', refreshToken: 'rt-1' },
     ])
     expect(vault.refreshMaterial()).toMatchObject({
-      accessToken: 'at-2',
+      accessToken: refreshedAccessToken,
       refreshToken: 'rt-2',
     })
     expect(vault.sessionLease()?.sessionRef).toBe('session-ref-2')

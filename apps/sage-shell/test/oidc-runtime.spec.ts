@@ -1,6 +1,7 @@
 import type { IncomingMessage, Server } from 'node:http'
 import { afterEach, describe, expect, it } from 'vitest'
 import { createLoopbackTransport, createProductionAdapter, guardOpenExternalCloseListen } from '../src/main/oidc-runtime.js'
+import { TEST_OIDC_CONFIG } from './fixtures/oidc-config.js'
 import { createTokenVault } from '../src/main/token-vault.js'
 
 /**
@@ -90,6 +91,7 @@ describe('createProductionAdapter (assembly smoke, no login round-trip)', () => 
   it('assembles an adapter and a loopback around the in-memory vault', () => {
     const vault = createTokenVault({ mintSessionRef: () => 'session-ref-asm' })
     const { adapter, loopback } = createProductionAdapter(vault, {
+      config: TEST_OIDC_CONFIG,
       openExternal: async () => undefined,
       resolveIdentity: () => ({ identityHandle: 'h-asm' }),
     })

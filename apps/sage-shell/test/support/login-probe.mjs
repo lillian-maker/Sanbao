@@ -8,6 +8,7 @@ import { execFile } from 'node:child_process'
 import { randomBytes as nodeRandomBytes } from 'node:crypto'
 import { createServer } from 'node:http'
 import { createOidcAdapter } from '../../lib/main/oidc-adapter.js'
+import { resolveOidcConfig } from '../../lib/main/oidc-config.js'
 import { createIdentityRegistry } from '../../lib/main/identity-registry.js'
 import { createTokenVault } from '../../lib/main/token-vault.js'
 
@@ -34,7 +35,9 @@ async function closeListen() {
 const registry = createIdentityRegistry({ randomHandle: () => nodeRandomBytes(32).toString('base64url') })
 let capturedCandidateCount
 let handleMinted = false
+const resolvedConfig = resolveOidcConfig(process.env)
 const adapter = createOidcAdapter({
+  config: resolvedConfig.ok ? resolvedConfig.config : null,
   fetchImpl: fetch,
   openExternal: (url) => new Promise((resolve, reject) => {
     execFile('open', [url], (error) => (error ? reject(error) : resolve()))
