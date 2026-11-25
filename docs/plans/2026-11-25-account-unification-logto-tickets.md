@@ -56,7 +56,7 @@ G0 ─> G1 ─┬─> G2 ─> G4 ─┐
 | ID | 阶段 | 仓 | 依赖 | 优先级 | 状态 |
 | --- | --- | --- | --- | --- | --- |
 | G1 | 自建 Logto staging 与 OIDC 客户端 | Sage-2.0 | G0 | P0 | completed（2026-11-25） |
-| G2 | `ExternalIdentity`、账号绑定与旧用户导入 | Sage-2.0 | G1 | P0 | pending |
+| G2 | `ExternalIdentity`、账号绑定与旧用户导入 | Sage-2.0 | G1 | P0 | completed（2026-11-25） |
 | G3 | 腾讯短信、SES 邮件、Google 登录连接器 | Sage-2.0 | G1 | P0 | pending |
 | G4 | 官网 OIDC RP 与旧登录回退开关 | Sage-2.0 | G2、G3 | P0 | pending |
 | G5 | App 新 issuer、API audience、登出撤销 | Sage | G1、G2 | P0 | pending |
@@ -122,7 +122,9 @@ staging issuer 是测试环境值（`https://auth.staging.sagegogo.com/oidc`）�
 
 ## 5. G2 · `ExternalIdentity`、账号绑定与旧用户导入
 
-**Repo**：Sage-2.0。**依赖**：G1。**状态**：pending。
+**Repo**：Sage-2.0。**依赖**：G1。**状态**：completed（2026-11-25）。
+
+证据：G2 新增 21 项测试（绑定 12、导入 9）；相关既有 authentication/google/deletion 132 项、account/invitation/auth-readiness/security 121 项通过；`makemigrations --check` 无变化。导入命令默认 dry-run，实际导入留 G6。
 
 **Allowed files**：
 
