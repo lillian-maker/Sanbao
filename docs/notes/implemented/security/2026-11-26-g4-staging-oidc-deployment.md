@@ -41,7 +41,8 @@ G4 代码与配置需要真实 staging 站点验证：Django OIDC RP、Logto web
 - 登出后 `AccountSession.revoked=1`；旧登录 `POST /api/auth/password-login` 返回 503 `LEGACY_AUTH_DISABLED`；旧表单隐藏。
 - 修复：Logto staging ID token 使用 **ES384**，`oidc_rp` 已支持 RSA/ES256/ES384 JWK 验签。
 - 生产：`https://sagegogo.com` 200；`sage-preview` 四个容器仍 healthy；`nginx -t` 通过。
-- 备份：`/root/backup/sage-staging-20261125T165522Z.sql.gz`，gzip 校验通过；恢复演练未做。
+- 备份：`/root/backup/sage-staging-20261125T165522Z.sql.gz`，gzip 校验通过。
+- 恢复演练：在独立 `sage_staging_restore` 库导入备份，72 张表、1 用户、1 ExternalIdentity、4 会话、4 审计、69 条迁移；`migrate --check` 退出 0；scratch 已删除；原 staging `/health/ready` 仍 200。
 - 未跑：`tests/auth-config-audit.py`（本机 Docker daemon 未运行）；生产切换与 G6 观察窗。
 
 ## Alternatives considered
@@ -56,4 +57,4 @@ G4 代码与配置需要真实 staging 站点验证：Django OIDC RP、Logto web
 - staging 官网与 Logto staging 已连通；G4 后端、前端、真实登录/登出与旧入口关闭有证据。
 - 新增独立 staging 容器、卷、nginx vhost 与证书；生产栈未改。
 - 回滚：`docker compose -f /opt/sage-staging/compose.staging.yaml down`（保留卷）；删除 `/etc/nginx/conf.d/voc.sagegogo.com.conf` 并 reload；把 Logto 回调恢复为上一地址。不得 `down -v`，除非明确放弃 staging 数据。
-- 未完成：staging 恢复演练、认证配置审计、生产切换；不得把本记录当作 G6 完成。
+- 未完成：认证配置审计、生产切换；不得把本记录当作 G6 完成。

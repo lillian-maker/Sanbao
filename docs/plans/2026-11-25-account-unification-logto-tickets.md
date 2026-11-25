@@ -292,7 +292,7 @@ staging 证据（2026-11-26）：
 - 登出返回 `provider_signout=true`，跳 Logto end session 后回落站内；本地 session 失效；再次登录重新要求 Logto 凭据；`AccountSession.revoked=1`。
 - 旧登录入口：页面表单隐藏；`POST /api/auth/password-login` 返回 503 `LEGACY_AUTH_DISABLED`。
 - 生产 `https://sagegogo.com` 200；`sage-preview` 四容器 healthy；`nginx -t` 通过。
-- staging DB 备份 `/root/backup/sage-staging-20261125T165522Z.sql.gz`，gzip 校验通过；恢复演练未做。
+- staging DB 备份 `/root/backup/sage-staging-20261125T165522Z.sql.gz`，gzip 校验通过；恢复演练已通过（scratch 72 表、1 用户、69 迁移，migrate --check=0，scratch 已删除）。
 
 剩余：
 
