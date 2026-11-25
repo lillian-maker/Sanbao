@@ -107,6 +107,7 @@ source: human+ai
 - App 不得持有 client secret，不得使用 embedded WebView。
 - 官网 secret 只存在于 Django 服务端，不进入浏览器、日志或仓库。
 - 授权请求必须带 `state`、`nonce` 与 PKCE S256（App）；官网按 confidential client 规则执行，仍建议 PKCE。
+- 需要 refresh token 的授权请求必须同时带 `prompt=consent` 与 `offline_access`。只带 `offline_access` 不会签发 refresh token（Logto 1.46 实测）。
 - 回调必须逐项校验 `iss`、`aud`、签名、`exp`、`nonce`、`state` 与一次性消费。
 - 发现文档、JWKS、token 响应必须有大小上限与超时；未知 key、近似 issuer、宽松 redirect 一律 fail closed。
 

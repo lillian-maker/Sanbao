@@ -55,7 +55,7 @@ G0 ─> G1 ─┬─> G2 ─> G4 ─┐
 
 | ID | 阶段 | 仓 | 依赖 | 优先级 | 状态 |
 | --- | --- | --- | --- | --- | --- |
-| G1 | 自建 Logto staging 与 OIDC 客户端 | Sage-2.0 | G0 | P0 | pending |
+| G1 | 自建 Logto staging 与 OIDC 客户端 | Sage-2.0 | G0 | P0 | completed（2026-11-25） |
 | G2 | `ExternalIdentity`、账号绑定与旧用户导入 | Sage-2.0 | G1 | P0 | pending |
 | G3 | 腾讯短信、SES 邮件、Google 登录连接器 | Sage-2.0 | G1 | P0 | pending |
 | G4 | 官网 OIDC RP 与旧登录回退开关 | Sage-2.0 | G2、G3 | P0 | pending |
@@ -71,23 +71,26 @@ G0 ─> G1 ─┬─> G2 ─> G4 ─┐
 
 ## 4. G1 · 自建 Logto staging 与 OIDC 客户端
 
-**Repo**：Sage-2.0。**依赖**：G0。**状态**：pending。
+**Repo**：Sage-2.0。**依赖**：G0。**状态**：completed（2026-11-25；部署记录见 [G1 Note](../notes/implemented/security/2026-11-25-logto-staging-g1.md)）。
+
+部署主机：生产主机 `81.68.192.59` 混部，用户已明确接受风险；独立 stack、独立库、独立卷与回环端口。
 
 staging issuer 是测试环境值（`https://auth.staging.sagegogo.com/oidc`），不是生产契约 issuer；生产 issuer 固定 `https://auth.sagegogo.com/oidc`。
 
 **Allowed files**：
 
-- `drafts/restricted-deploy/compose.logto.yaml`（新增 staging overlay）
-- `drafts/restricted-deploy/docker-nginx.conf`（仅 staging vhost）
-- `drafts/restricted-deploy/README.md`（操作说明）
-- `backend/settings.py`（仅 staging 环境变量读取；不得写入 secret）
-- test/fixture 与 staging 证据目录（仓外或 `tmp/`）
+- `drafts/restricted-deploy/compose.logto.yaml`（独立 staging stack）
+- `drafts/restricted-deploy/logto-staging-nginx.conf`（宿主 nginx vhost 片段）
+- `drafts/restricted-deploy/staging-logto.env.example`（env 模板，不含 secret）
+- `drafts/restricted-deploy/logto-staging-runbook.md`（操作单）
+- `drafts/restricted-deploy/README.md`（文件集与入口）
+- staging 证据目录（仓外或 `tmp/`）
 
 **目标**：在 staging 起一个自建 Logto，issuer 固定 `https://auth.staging.sagegogo.com/oidc`；管理台不公开；客户端与 API resource 可被官网与 App 使用。
 
 **实施步骤**：
 
-1. 新建 `compose.logto.yaml`：固定镜像 digest；PostgreSQL 16 独立数据库 `logto` 与独立 role；只接 `backend`/`frontend`；不接 `edge`；资源上限与日志轮转。
+1. 新建 `compose.logto.yaml`：固定 Logto 镜像 digest；独立 PostgreSQL 16 容器与卷；`logto_backend` internal 与 `logto_edge` 仅回环发布；不复用生产 `backend`/`frontend`/`edge`；资源上限与日志轮转。
 2. 配置 `ENDPOINT`、`ADMIN_ENDPOINT`、`TRUST_PROXY_HEADER=1`、`DB_URL`、`SECRET_VAULT_KEK`、`NODE_ENV=production`。密钥只经 Docker secrets 或仓外 env。
 3. 执行 `logto db seed`（离线环境按 Logto CLI 关闭 HIBP 检查）；备份数据库与 KEK。
 4. nginx 增加 `auth.staging.sagegogo.com`；管理台只经 SSH 隧道访问，不发布公网 vhost。
@@ -276,7 +279,7 @@ staging issuer 是测试环境值（`https://auth.staging.sagegogo.com/oidc`）�
 **实施步骤**：
 
 1. `oidc-config.ts` 改为环境化配置：issuer、client ID、redirect、scopes、API resource。生产与 staging 分开；不把测试 client 带入生产。
-2. 授权请求增加 `resource=https://api.sagegogo.com`；access token 的 `aud` 必须等于该 resource。
+2. 授权请求增加 `resource=https://api.sagegogo.com` 与 `prompt=consent`；access token 的 `aud` 必须等于该 resource。Logto 1.46 实测：只有 `offline_access` 而无 `prompt=consent` 时不签发 refresh token。
 3. 登录/刷新保持现有 main 内存 vault 与 CAS；验证 issuer、audience、nonce、exp、identity 连续性。
 4. 登出：调用 Logto revocation/end session；撤销失败仍清空本地并显示 signed-out。
 5. 账号删除/refresh 拒绝/issuer 或 audience 不匹配：清会话、废弃运行时授权与投影读账本。
