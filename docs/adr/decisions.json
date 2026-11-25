@@ -21177,6 +21177,15 @@
             "契约字段变更必须先改 ADR",
             "门禁必须校验契约链接可达"
           ]
+        },
+        {
+          "id": "D12",
+          "text": "官网 OIDC 授权请求使用 openid profile email phone，不使用 offline_access；只有 email_verified=true 的 email 与 phone_number_verified=true 的 phone 可作为绑定键。App 继续按 D4 使用 API resource 与 refresh token。",
+          "constraints": [
+            "官网不得请求 offline_access 或把 refresh token 带入 Django session",
+            "未验证 email/phone 不得作为绑定键",
+            "App scope 变更不得由本条推导"
+          ]
         }
       ]
     }

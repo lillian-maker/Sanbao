@@ -99,11 +99,14 @@ source: human+ai
 | App client | `sage-desktop`，Native，public + PKCE |
 | App 回调 | `http://127.0.0.1:3000/callback` |
 | API resource | `https://api.sagegogo.com` |
-| Scopes | `openid profile offline_access`；organization scope 可选，且只作提示 |
+| 官网 Scopes | `openid profile email phone`；不使用 `offline_access` |
+| App Scopes | `openid profile offline_access`；organization scope 可选，且只作提示 |
 
 规则：
 
 - 官网与 App 是两个 client，共用一个 tenant 与用户池。
+- 官网只把 `email_verified=true` 的 email 与 `phone_number_verified=true` 的 phone 作为绑定键；未验证标识不能绑定。
+- 官网不请求 refresh token；App 的 refresh token 规则见下。
 - App 不得持有 client secret，不得使用 embedded WebView。
 - 官网 secret 只存在于 Django 服务端，不进入浏览器、日志或仓库。
 - 授权请求必须带 `state`、`nonce` 与 PKCE S256（App）；官网按 confidential client 规则执行，仍建议 PKCE。
