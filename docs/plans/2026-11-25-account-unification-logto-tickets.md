@@ -61,7 +61,7 @@ G0 ─> G1 ─┬─> G2 ─> G4 ─┐
 | G3-SMS | 腾讯云短信连接器与四类模板 | Sage-2.0 | G1 | P1 | pending（blocked：SMS 凭据、模板与测试手机号） |
 | G4 | 官网 OIDC RP 与旧登录回退开关 | Sage-2.0 | G2、G3 | P0 | completed（2026-11-26：voc staging 真实登录/登出；旧入口关闭） |
 | G5 | App 新 issuer、API audience、登出撤销 | Sage | G1、G2 | P0 | completed（2026-11-26：staging 实机登录/刷新/撤销；打包 env 留 G6） |
-| G6 | 生产切换、数据迁移、观察窗与回滚 | 两仓 + 运维 | G3-SMS、G4、G5 | P0 | in_progress（2026-11-26：生产 Logto 核心/clients/API resource；未切流量） |
+| G6 | 生产切换、数据迁移、观察窗与回滚 | 两仓 + 运维 | G3-SMS、G4、G5 | P0 | in_progress（2026-11-26：生产 Logto/邮件 connector；v2 官网 + OIDC 已开，legacy 保留） |
 | G7 | 旧认证清退、哈希清除与合规收尾 | Sage-2.0 + Sage | G6 + 观察窗 | P1 | pending |
 
 ## 3. G0 · 决策与契约（已完成）
@@ -408,20 +408,28 @@ staging 证据：
 
 ## 9. G6 · 生产切换、数据迁移、观察窗与回滚
 
-**Repo**：Sage-2.0 + Sage + 运维。**依赖**：G3、G4、G5。**状态**：in_progress（2026-11-26：生产 Logto 核心、clients、API resource 已部署；未切流量）。部署记录见 [G6 生产 Logto 核心](../notes/implemented/security/2026-11-26-g6-production-logto-core.md)。
+**Repo**：Sage-2.0 + Sage + 运维。**依赖**：G3、G4、G5。**状态**：in_progress（2026-11-26：生产 Logto、clients、API resource、SMTP connector 已部署；官网 v2 已部署，OIDC 已开启且 legacy=1；测试用户冒烟通过；观察窗与书面切换批准未定）。部署记录见 [G6 生产 Logto 核心](../notes/implemented/security/2026-11-26-g6-production-logto-core.md)。
 
 **Allowed files**：生产 compose、env、DNS/TLS、Django 数据迁移命令、App 发布配置；不改产品逻辑。
 
 - `drafts/restricted-deploy/compose.logto.prod.yaml`、`prod-logto.env.example`、`logto-prod-nginx.conf`（生产 Logto）
 - `drafts/restricted-deploy/logto-staging-nginx.conf`（仅补公网 `/console` 阻断与证书路径）
+- `drafts/restricted-deploy/compose.yaml`、`compose.egress.yaml`（生产 OIDC 开关与 egress 白名单）
+- `packaging-sage/scripts/write-oidc-config.mjs`、`packaging-sage/assemble.sh`（打包注入）
+- `apps/sage-shell/src/main/oidc-config.ts`、`src/main/index.ts`、`test/oidc-config.spec.ts`（打包读取与测试）
 
 已完成（2026-11-26）：
 
 - `auth.sagegogo.com` DNS 与 Let's Encrypt 证书；独立 `sage-logto-production` stack，DB/卷/网络独立；3201/3202 仅回环。
 - 公网 `/console` 404；`sage-web`/`sage-desktop` client 与 `https://api.sagegogo.com` resource 已创建。
-- 生产 DB 备份与 KEK 备份；生产 Django 0 用户，无存量迁移。
+- 生产 DB 备份与 KEK 备份；执行生产 OIDC 登录前 Django 0 用户，无存量迁移。
 - 生产 SMTP connector `sage-production` 已保存 SES 凭据；配置测试 204；真实邮箱验证码发送 200；email + username 登录方式已启用。
-- 未切换：生产官网仍旧镜像，App 未打包新 issuer；SMTP 邮件 connector 已配并验证，SMS connector 未配；G3-SMS 未完成（生产电话登录已关闭）。
+- staging 回滚开关演练通过：legacy=1 时旧入口恢复，legacy=0 后 OIDC 保持可用。
+- App 打包配置：`Resources/oidc-config.json` 注入与 fail-closed 读取已实现；全量单测 3989 passed；候选在无 env 下打开生产 Logto。
+- 候选已用 Developer ID 签名并生成 internal DMG；`accept-dmg` passed=true。未 promote、未发布。
+- v2 生产候选 `sage-app:g6-candidate-20261126-v2`、`sage-web:g6-candidate-20261126-v2` 已从 6130 重建并部署到 `sage-preview`；保留 payments/wechat/billing 哈希，G2/G4 文件存在；站点 200，`legacy_login=true, oidc_login=true`。
+- 生产 OIDC 按钮已进入 `auth.sagegogo.com/sign-in`；egress 白名单补 `auth.sagegogo.com`；测试用户 `g6_smoke` 首次/二次登录均映射 Django user 1，登出 provider_signout=true；观察窗未完成。
+- **v1 候选部署已回滚**：v1 app 覆盖了 6130 backend，含 alipay/wechat/billing 回退；已恢复 `6130` app/web/egress，生产站 200、0 用户未受影响。迁移 0016 已应用但旧镜像不使用；v1 镜像已删除。v2 已从 6130+G2/G4 重建并部署，生产站 200、legacy=1/OIDC=1；App 未安装；SMTP connector 已配，SMS 未配。
 
 **目标**：生产 Logto 上线；官网与 App 切到同一 issuer；旧账号迁移；观察窗内可回滚。
 
