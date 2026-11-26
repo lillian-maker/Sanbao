@@ -48,7 +48,7 @@
 | --- | --- |
 | UI/UX 主权威与界面契约 | [桌面复用升级规格](docs/specs/2026-11-26-billing-accounts-desktop-reuse-spec.md)（[ADR-0542](docs/adr/ADR-0542.md)，目标采用 billing-accounts）；[现行出货壳层契约](docs/specs/2026-11-09-figma-final-surface-contract.json) 随对应实现切片升级；[二期架构规格](docs/specs/2026-11-22-agent-architecture-uiux-baseline-upgrade-spec.md) 与早期 [Sanbao 合同](docs/specs/2026-09-27-sanbao-to-sage-ui-consistency-contract.md) 保留历史边界 |
 | Sage theme、density 与可访问性只有一个产品事实家 | [Batch 10 记录](docs/notes/implemented/surface/2026-10-04-semantic-theme-accessibility-batch-10.md) |
-| 身份、授权与数据治理工作先读安全边界 | [Identity / Policy Resolver 架构记录](docs/notes/proposed/architecture/2026-09-28-identity-policy-resolver.md)；账号统一（自建 Logto、账号/计费/组织分权）见 [ADR-0541](docs/adr/ADR-0541.md) 与 [跨仓契约](docs/specs/2026-11-25-account-identity-contract.md) |
+| 身份、授权与数据治理工作先读安全边界 | [Identity / Policy Resolver 架构记录](docs/notes/proposed/architecture/2026-09-28-identity-policy-resolver.md)；账号统一见 [ADR-0541](docs/adr/ADR-0541.md) 与 [跨仓契约](docs/specs/2026-11-25-account-identity-contract.md)；本地数据根归属见 [ADR-0543](docs/adr/ADR-0543.md) 与 [已签认设计](docs/specs/2026-11-26-sage-root-ownership-spec.md)（设计已定，守卫未实现） |
 | 真实身份接入默认最小化并 fail closed | [真实身份与 Authority 数据治理记录](docs/notes/proposed/architecture/2026-09-28-real-identity-and-authority-data-governance.md)、[ADR-0164](docs/adr/ADR-0164.md) |
 | 兼容性与插件融合先读 Compatibility Authority | [Compatibility Authority 架构记录](docs/notes/proposed/architecture/2026-09-28-compatibility-authority.md) |
 | Runtime artifact attestation 只证明安装时内容 | [Runtime Artifact Attestation 架构记录](docs/notes/proposed/architecture/2026-09-28-runtime-artifact-attestation.md) |
