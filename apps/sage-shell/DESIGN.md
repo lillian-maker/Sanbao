@@ -5,14 +5,16 @@ module: sage-shell
 topic: design-system
 status: stable
 created: 2026-11-16
-updated: 2026-11-16
+updated: 2026-11-26
 owner: self
 source: human+ai
 ---
 
 # Sage 桌面端设计规则
 
-规则、数值和理由写在同一处。决策来源：[ADR-0491](../../docs/adr/ADR-0491.md)。
+规则、数值和理由写在同一处。现行实现基线来源：[ADR-0491](../../docs/adr/ADR-0491.md)。
+
+本次升级的目标参照与复用边界见[ADR-0542](../../docs/adr/ADR-0542.md)及[桌面复用规格](../../docs/specs/2026-11-26-billing-accounts-desktop-reuse-spec.md)。以下数值继续约束未迁移实现；各切片与代码、UI契约、测试同批更新，不提前宣称已对齐新原型。
 
 ## 定位
 

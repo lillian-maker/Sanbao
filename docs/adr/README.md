@@ -4,6 +4,7 @@
 
 | 编号 | 标题 | 状态 | 决策记录 |
 | --- | --- | --- | --- |
+| ADR-0542 | billing-accounts 桌面复用升级；目标参照、本地业务与云商务、跨主体禁止接管及分批验收边界。 | accepted（2026-11-26；未实施） | [Note](../notes/proposed/architecture/2026-11-26-billing-accounts-desktop-reuse.md) |
 | ADR-0001 | GitHub monorepo 管理：单仓库发布 DSH 二开平台 | accepted（2026-09-06） | — |
 | ADR-0002 | DMG 发布：GitHub Releases 附件 + release/ 哈希清单 | accepted（2026-09-06） | — |
 | ADR-0003 | 版本策略：单平台版本 vX.Y.Z + 插件 package.json 对齐 | accepted（2026-09-06） | — |

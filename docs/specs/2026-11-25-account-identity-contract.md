@@ -5,7 +5,7 @@ module: security
 topic: account-identity-contract
 status: stable
 created: 2026-11-25
-updated: 2026-11-25
+updated: 2026-11-26
 owner: self
 source: human+ai
 ---
@@ -41,6 +41,8 @@ source: human+ai
 上述事项各自需要 ADR。不得借本契约把它们一并上线。
 
 ## 2. 权威矩阵
+
+后续桌面复用升级见[ADR-0542](../adr/ADR-0542.md)及[规格](2026-11-26-billing-accounts-desktop-reuse-spec.md)：新增个人商务适配与跨主体禁止自动接管的目标边界；不改变本契约的IdP、Token和本地授权权威。完整多账号分区、云业务同步和售卖批准仍不在账号统一范围。
 
 | 事实 | 唯一权威 | 明确不拥有 |
 | --- | --- | --- |
