@@ -12,17 +12,17 @@ source: human+ai
 
 # billing-accounts 桌面复用升级执行票据
 
-- 方案已批准；**53张票据均未开始实施**。`stable`是文档状态，不是实现状态。
+- 方案已批准；53张票据中BR-01准入台账与判据已完成，BR-02及其余票据未实施。BR-02需完成设计签认才可收口，不得自动进入BR-03。`stable`是文档状态，不是实现状态。
 - 决策：[ADR-0542](../adr/ADR-0542.md)；规范：[复用规格](../specs/2026-11-26-billing-accounts-desktop-reuse-spec.md)。
 - 页面／画板唯一清单：[surface-map](../specs/2026-11-26-billing-accounts-desktop-surface-map.json)。
 - 原型冻结：`lillian-maker/Sage-2.0@aecc23cbe39d7fb6e8e64454ac7a3592fa9e93f7`。只读源，不整分支覆盖当前账号分支或生产镜像。
 - Sage基线：`6a519dc3add990429eda88844a3f0303611a0ed9`；账号分支基线：Sage-2.0 `ce7bc0ceed944b324e962bce80c6085f5ab0b6db`。开票时重新核对，不依赖旧dirty候选。
-- 本次授权只形成文档。执行、删除、真实付费调用、生产迁移、发布、提交与推送仍按各自授权边界处理。
+- 初次授权只形成文档。2026-11-26用户追加授权仅执行BR-01～02，边界见[R0受控loop](2026-11-26-billing-accounts-r0-loop.md)。不得进入BR-03；删除、真实付费调用、生产迁移、发布、提交与推送均不在本轮授权内。
 
 ## 0. 每票通用合同
 
 1. 每票 `executionFit: fits-one-run`：只适配一个有界接缝或用户结果；若缺少领域能力、需新架构或超过5–7个实施任务，停票拆分，不能靠扩大allowlist继续。
-2. `pending`表示未实施；`blocked`表示缺少具名前置；`decision-blocked`表示需后续业务裁决。本文Red/Green全部是**待执行判据**，不是既有通过证据。
+2. `pending`表示未实施；`blocked`表示缺少具名前置；`decision-blocked`表示需后续业务裁决；`awaiting-signoff`表示设计已复核但未获用户签认，不是completed。本文Red/Green全部是**待执行判据**，不是既有通过证据。
 3. `P`是60条审计编号的唯一主责。`S`是横切／二次验证，不重复算页面。5条暂缓、1条设计展示板由BR-01负责处置登记，不是补实现。
 4. 先查实际源码、依赖、测试和文档，再复用。原型静态按钮、演示adapter、ORM running、安装登记不能替代真实能力。禁止新建平行任务库、知识库、执行器、身份或账本。
 5. 允许文件缩写：`P/`＝`apps/sage-shell/src/product/app/desktop/`；`M/`＝`apps/sage-shell/src/main/`；`AS/`＝`apps/sage-shell/src/appservice/`；`T/`＝`apps/sage-shell/test/`；`S2/`＝Sage-2.0仓根。各票同名/同域测试与一篇Note/ADR留痕可随票修改。具体新增文件先在票中登记，不把目录通配符当全目录重构授权。
@@ -45,7 +45,7 @@ source: human+ai
 
 | 阶段 | 票据 | 交付结果 | 前置／出口 |
 | --- | --- | --- | --- |
-| R0 准入 | BR-01–02 | 来源、暂缓处置、数据根归属设计 | BR-01可先认领；BR-02方案需审查签认 |
+| R0 准入 | BR-01–02 | 来源、暂缓处置、数据根归属设计 | BR-01通过；BR-02仍需设计与签认 |
 | R1 本地核心 | BR-03–17 | 首次进入到真实交办、决定、成果验收 | BR-16冷启动闭环＋BR-17带数据回退 |
 | R2 个人商务 | BR-18–26、BR-52–53 | bearer资源接口、scope配置、首登建档、main客户端和个人商务页面 | BR-26须先通过BR-17本地验收，再完成跨仓隔离联调；不新增订阅锁或扣费 |
 | R3 资源 | BR-27–36、BR-50 | 专家、知识、图谱、扩展和收件来源 | BR-50独立验收，不等待R2或R4 |
@@ -58,11 +58,16 @@ source: human+ai
 ## 2. R0 · 准入与数据归属
 
 ### BR-01 · 来源准入与页面处置台账
-- **仓／状态／依赖／P**：Sage；pending；无；08、43、56–59。S＝全部60路由及4组全局面。
+- **仓／状态／依赖／P**：Sage；completed；无；08、43、56–59。S＝全部60路由及4组全局面。
 - **允许／复用**：surface-map、现有页面总账、UI契约、`DESIGN.md`、相关门禁与selftest；原型route/source清单。只为本升级治理，不改变当前导航期望。
 - **任务**：核验冻结blob与60/229分母；逐frame登记实现／测试／暂缓／不适用及理由；登记素材来源与保留能力；把5个暂缓页、展示板及demo纳入禁止误开放的准入判据。
 - **Red → Green**：遗漏或重复一条route/frame必须红；60条唯一主责、229帧具名归属、无临时路径依赖后绿；未验收状态仍pending。
 - **停止／回退**：无法取得来源或授权、需推定第三方权利、计划删除未裁决能力时停；恢复本票文档与判据，不降低旧门禁。
+- **首轮Red（2026-11-26）**：冻结源blob与60路由/229帧逐字段核对通过；准入Red为229/229帧缺独立implementation/verification记录及继承处置计划，且专用准入判据不存在，检查退出1。该Red只表示准入未就绪，不表示229个产品状态均未实现。随后素材取证曾触发硬停点；该停点经下述用户补证解除。
+- **权利前置核查**：固定ref的tree为 `6297d09b453fc4e76bb290de77c40669e386f36c`。字体127个WOFF2属于6个家族，六族均有OFL 1.1正文。`app/src/assets/manifest.json`（blob `ef6ece106d7b04dee83ccc106f2b46e2b782a6a8`）的672条记录对应538个唯一文件且均存在；实际PNG/SVG共539个，`app/src/assets/icons/grid--639-238.svg`未登记。该manifest有node/名称/颜色等来源映射，无作者或许可字段。
+- **补证结果（2026-11-26）**：用户已确认上述图标、PNG、头像与品牌素材“全部自有原创”；依据和范围只存[Note的素材归属补证](../notes/proposed/architecture/2026-11-26-billing-accounts-desktop-reuse.md#素材归属补证2026-11-26)。六族字体仍按OFL处理。该权利前置已解除；遗漏SVG在本仓来源清单登记，不改合作仓。准入Red后续修复与复验见下条记录，不能把声明当作逐帧实现或测试通过。
+- **续作文件登记**：除既有surface-map外，新增 `docs/specs/2026-11-26-billing-accounts-asset-admission.json`（路径/摘要/权利依据，不复制二进制）、`scripts/gates/billing-desktop-reuse-admission.mjs`及`.test.mjs`；挂入 `scripts/gate.mjs` 的Sage准入检查和自测，连带更新scope自测的真实分母。只修改准入判据，不改变现行UI契约或产品代码。
+- **实现与定向复验**：935个素材路径及6份OFL摘要与冻结源核对一致；229帧显式implementation/verification为pending，责任和处置按所属计划继承。专用CLI退出0，60 routes/229 frames、verified=0。独立复核发现权利scope可扩张、顶层status可假完成；补5个负例后先得到34 pass/5 fail（退出1），修复后专用39项＋现行Figma14项共53/53通过（退出0）。完整quick门禁旧回合因代码修订主动停止，不计通过；修复后的独立复核39/39通过，并用撤除约束的5个失败负例确认两处遗漏已闭合。`pnpm run gate`完整quick于2026-11-26退出0：63/63，objects 1250/1250，skipped=0；仅full/strict的工作树干净与空闲渲染2项未覆盖。BR-01完成只表示离线准入台账合格；229帧迁移验收仍pending，未证明产品运行或发布。
 
 ### BR-02 · 数据根归属设计与迁移合同
 - **仓／状态／依赖／P**：Sage；pending；BR-01；无，S＝01、48、55。
@@ -455,4 +460,4 @@ source: human+ai
 
 认领前记录当前两仓commit、status、文件owner、依赖证据及测试环境。共享文件的在途变更不明就停。每票完成后在本票追加实际命令和输出摘要、Note/ADR链接、截图／日志位置、未覆盖项及回退结果；未运行的判据不能填Green。正式证据不得依赖临时副本或用户机器绝对路径。
 
-建议首个认领：BR-01。它只补齐可移植准入与未误开放判据；本轮已形成的ADR、规格和清单不能直接把BR-01记为完成。
+BR-01准入已通过。下一票BR-02只形成待签认设计；未经用户签认不得收口或进入BR-03。

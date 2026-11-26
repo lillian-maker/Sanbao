@@ -18,7 +18,7 @@
 import { existsSync, readFileSync, readdirSync, rmSync } from 'node:fs'
 import { execFileSync, execSync } from 'node:child_process'
 
-import { dirname, join, relative, sep } from 'node:path'
+import { dirname, join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { checkAdrIndex, checkAdrNoteLinks, checkGitignoreWhitelist, checkPinConsistency } from './gates/checks.mjs'
 import { checkSageShellPin } from './gates/sage-shell-pin.mjs'
@@ -58,6 +58,7 @@ import { checkSageIdleRender } from './gates/sage-idle-render.mjs'
 import { checkNodeInterpreter } from './gates/node-interpreter.mjs'
 
 import { checkFigmaSurfaceAlignment } from './gates/figma-surface-alignment.mjs'
+import { checkBillingDesktopReuseAdmission } from './gates/billing-desktop-reuse-admission.mjs'
 import {
   checkPitfallsPlaybook,
   PLAYBOOK_BACKLINK_PATHS,
@@ -873,6 +874,20 @@ const CHECKS = [
     },
   },
   {
+    name: 'billing-desktop-reuse-admission',
+    remediation: '核对 BR-01 冻结来源、60/229 分母、逐帧责任与状态、素材路径和权利依据；不得用 demo、暂缓页或设计板冒充产品就绪。准入通过不证明产品运行。',
+    run() {
+      return checkBillingDesktopReuseAdmission({ repoRoot })
+    },
+  },
+  {
+    name: 'billing-desktop-reuse-admission-selftest',
+    remediation: '跑 node --test scripts/gates/billing-desktop-reuse-admission.test.mjs；遗漏、重复、分母伪缩、假验收与许可缺失必须判红。',
+    run() {
+      return runNodeTestFile('scripts/gates/billing-desktop-reuse-admission.test.mjs', 'BR-01 离线准入反向自测失败')
+    },
+  },
+  {
     name: 'figma-surface-alignment',
     remediation:
       '桌面壳层（desktop-sidebar-shell / desktop-home-content / desktop-composer / page）必须与 '
@@ -962,11 +977,13 @@ const SAGE_CHECK_NAMES = Object.freeze([
   'expert-registry-bundles-selftest',
   'plugin-market-registry',
   'plugin-market-registry-selftest',
+  'billing-desktop-reuse-admission',
+  'billing-desktop-reuse-admission-selftest',
   'figma-surface-alignment',
   'figma-surface-alignment-selftest',
 ])
 
-function checksForScope(scope) {
+export function checksForScope(scope) {
   const byName = new Map(CHECKS.map((check) => [check.name, check]))
   const missing = SAGE_CHECK_NAMES.filter((name) => !byName.has(name))
   if (missing.length > 0) {
@@ -1435,7 +1452,7 @@ async function main() {
     }
 
     // 汇总行（含「未核对 N 项（不是通过）」的独立句）由 `gate-result.mjs` 渲染：
-    // 写在本文件里的逻辑**没有任何门禁测得到**（导入即执行 `main()`），P-17 的
+    // CLI 摘要不会由注册回调自测覆盖，P-17 的
     // 修复必须由 `gate-result-selftest` 守着，否则下一次被顺手删掉时不会有红灯。
     // 分母的另一半（本模式没跑到的项）用 `MODES` 的反集算，而不是写死「full」——
     // 射程随模式集合变化，写死会在加第三个模式时静默说谎（P-06）。
@@ -1450,7 +1467,7 @@ async function main() {
   process.exitCode = report.exitCode
 }
 
-main().catch((failure) => {
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main().catch((failure) => {
   // An awaited check can reject outside the per-check try/catch (e.g. the runner itself throws).
   // Exit non-zero: a gate that could not run must never read as a pass (P-01).
   process.stderr.write(`门禁运行失败：${failure?.message ?? String(failure)}\n`)
