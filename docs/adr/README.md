@@ -622,6 +622,7 @@
 | ADR-0539 | 公证链路进入 packaging-sage（0.2.1 release 批次）：App Store Connect API key → keychain profile `sage-notary`，app+DMG 双提交，`sage.notarization-receipt.v1` 承载 post-staple 摘要，accept-dmg 追加 stapler/spctl/Gatekeeper 启动判据，distribution 升 release 且 lib.mjs 锁死 release⇒公证。 | accepted（2026-11-24） | [Note](../notes/implemented/packaging/2026-11-24-notarization-chain.md) |
 | ADR-0540 | 装机 `organization-policy.json` 授权漂移由启动时 add-only reconcile 治理（A30 防复发）：非 trial 启动按 `(roleRef, operation, actionScope)` 三元组补齐当前二进制注册目录的缺失 grant，只增不删、维度不符只上报、absent/invalid/符号链接不写、失败 fail-soft；期望集合单一代码家，`sage-policy-grant-reconcile` 门禁钉死 inert 名单。 | accepted（2026-11-25） | [Note](../notes/implemented/security/2026-11-25-organization-policy-grant-reconcile.md) |
 | ADR-0541 | 账号统一：自建 Logto 单一 IdP；官网与 App 共用 issuer，Django 保留 `BillingAccount`/`Membership` 数据权威，新增 `ExternalIdentity(issuer, subject)` 唯一映射；官网 OIDC RP、App Native client，组织授权不统一；跨仓契约单一事实家 `docs/specs/2026-11-25-account-identity-contract.md`。 | accepted（2026-11-25） | [Note](../notes/proposed/architecture/2026-11-25-account-unification-logto.md) |
+| ADR-0542 | 会话层业务化改版：自研会话装配层（统一节点模型 + 卡片注册表，借 assistant-ui 契约与 Orca 交互，不引依赖）；过程一句话 + 点开看步骤；审批/澄清替换输入框并留回执；主列成果卡 + 右栏自动预览；模型生成后续建议默认开启；右栏 4 标签；侧栏等你处理；main 层小幅扩展不动 pin；W1 降噪 → W2 重构 → W3 增强；规范面 `docs/specs/2026-11-26-chat-ui-business-ux-spec.md`。 | accepted（2026-11-26） | [Note](../notes/proposed/surface/2026-11-26-chat-ui-business-ux.md) |
 - 日期：YYYY-MM-DD
 - 决策者：<人/角色>
 - 决策记录：[Note](../notes/{lifecycle}/{class}/YYYY-MM-DD-topic.md)
