@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url'
 export const MAP_PATH = 'docs/specs/2026-11-26-billing-accounts-desktop-surface-map.json'
 export const ASSETS_PATH = 'docs/specs/2026-11-26-billing-accounts-asset-admission.json'
 const TICKETS = 'docs/plans/2026-11-26-billing-accounts-desktop-reuse-tickets.md'
+const ROOT_TICKETS = 'docs/plans/2026-11-26-sage-root-ownership-tickets.md'
 const NOTE = 'docs/notes/proposed/architecture/2026-11-26-billing-accounts-desktop-reuse.md'
 const BASIS = `${NOTE}#素材归属补证2026-11-26`
 const RIGHTS_SCOPE = '仅本项目 Sage 产品复用；不推导为通用开源授权、外部权属审计或公开发布批准。'
@@ -74,11 +75,117 @@ export function checkBillingDesktopReuseAdmission({ repoRoot, readFile } = {}) {
     require(map.admissionPolicy?.demo === 'forbidden', 'demo 默认禁止')
     require(map.tickets === TICKETS, 'ticket 权威路径不符')
     require(safePath(map.spec) && text(read(map.spec)), '规格引用不可达')
-    const ticketsText = read(TICKETS)
-    const ticketIds = [...ticketsText.matchAll(/^### (BR-\d{2}) ·/gmu)].map((m) => m[1])
-    require(ticketIds.length === 53 && new Set(ticketIds).size === 53, 'ticket 清单不完整或重复')
+    const mainTicketsText = read(TICKETS)
+    const rootTicketsText = read(ROOT_TICKETS)
+    require(mainTicketsText.includes(`(${ROOT_TICKETS.split('/').at(-1)})`), 'ticket 总表缺根归属子票入口')
+    const ticketsText = `${mainTicketsText}\n${rootTicketsText}`
+    const blocks = [...ticketsText.matchAll(/^### (BR-\d{2}) ·[^\n]*\n([\s\S]*?)(?=^### |$(?![\s\S]))/gmu)]
+    const ticketIds = blocks.map((m) => m[1])
+    const sequence = (prefix, start, end) => Array.from({ length: end - start + 1 }, (_, i) => `${prefix}${String(start + i).padStart(2, '0')}`)
+    require(JSON.stringify(ticketIds) === JSON.stringify(sequence('BR-', 1, 61)), 'ticket 清单必须保持 BR-01–61 连续唯一')
+    for (const [body, start, end] of [[mainTicketsText, 1, 53], [rootTicketsText, 54, 61]]) {
+      require(JSON.stringify([...body.matchAll(/^### (BR-\d{2}) ·/gmu)].map((m) => m[1])) === JSON.stringify(sequence('BR-', start, end)), 'ticket 必须在唯一所属文件登记')
+    }
+    const expandDependencies = (raw, label) => {
+      if (raw === '无') return []
+      const ids = []
+      for (const part of raw.split('、')) {
+        const match = part.match(/^BR-(\d{2})(?:[–—-](?:BR-)?(\d{2}))?$/u)
+        if (!match) { require(false, `ticket ${label} 依赖形状无效`); continue }
+        const end = Number(match[2] ?? match[1])
+        require(end >= Number(match[1]), `ticket ${label} 依赖范围倒置`)
+        ids.push(...sequence('BR-', Number(match[1]), end))
+      }
+      require(new Set(ids).size === ids.length, `ticket ${label} 重复依赖`)
+      return ids
+    }
+    const tickets = new Map()
+    for (const [_, id, body] of blocks) {
+      const header = body.match(/^- \*\*仓／状态／依赖／P\*\*：[^；\n]+；([^；\n]+)；([^；\n]+)；([^。\n]+)/mu)
+      if (!header) { require(false, `ticket ${id} 缺完整合同`); continue }
+      const primary = header[3].split(/，S＝/u)[0]
+      const type = body.match(/^- \*\*类型／规模\*\*：([a-z-]+)；/mu)?.[1]
+      require(['pending', 'blocked', 'decision-blocked', 'awaiting-signoff', 'completed'].includes(header[1]), `ticket ${id} 状态无效`)
+      require(['允许／复用', '任务', 'Red → Green', '停止／回退'].every((field) => body.includes(`**${field}**`)), `ticket ${id} 合同字段缺失`)
+      tickets.set(id, { status: header[1], dependencies: expandDependencies(header[2], id), primary, type })
+      if (Number(id.slice(3)) >= 54) {
+        require(primary === '无', `ticket ${id} 不得新增页面 P 主责`)
+        const expectedType = Number(id.slice(3)) <= 58 ? 'experiment' : Number(id.slice(3)) <= 60 ? 'contract' : 'planning'
+        require(type === expectedType, `ticket ${id} 前置类型不得冒充实施`)
+      }
+    }
+    const visited = new Set()
+    const active = new Set()
+    function visit(id) {
+      if (active.has(id)) { require(false, `ticket 依赖环 ${id}`); return }
+      if (visited.has(id)) return
+      active.add(id)
+      for (const dependency of tickets.get(id)?.dependencies ?? []) {
+        require(tickets.has(dependency), `ticket ${id} 未知依赖 ${dependency}`)
+        if (tickets.has(dependency)) visit(dependency)
+      }
+      active.delete(id); visited.add(id)
+    }
+    for (const id of tickets.keys()) visit(id)
+    const requiredDependencies = new Map([
+      ...sequence('BR-', 54, 58).map((id) => [id, ['BR-02']]),
+      ['BR-59', sequence('BR-', 54, 57)], ['BR-60', ['BR-58']], ['BR-61', sequence('BR-', 54, 60)],
+      ...['BR-06', 'BR-10', 'BR-11', 'BR-21', 'BR-27', 'BR-31', 'BR-34', 'BR-44', 'BR-45'].map((id) => [id, ['BR-03']]),
+    ])
+    for (const [id, required] of requiredDependencies) {
+      require(required.every((dependency) => tickets.get(id)?.dependencies.includes(dependency)), `ticket ${id} 缺必需前置`)
+    }
+    for (const [id, ticket] of tickets) {
+      if (ticket.status === 'completed') require(ticket.dependencies.every((dependency) => tickets.get(dependency)?.status === 'completed'), `ticket ${id} 不能早于依赖完成`)
+    }
+    const summary = tickets.get('BR-03')
+    require(summary?.type === 'summary', 'BR-03 必须是汇总验收票')
+    require(['BR-02', ...sequence('BR-', 54, 61)].every((id) => summary?.dependencies.includes(id)), 'BR-03 缺必需前置依赖')
+    const obligations = [...rootTicketsText.matchAll(/^\| (RG\d{2}) \| ([^|\n]+) \| ([^|\n]+) \| ([^|\n]+) \| ([^|\n]+) \|$/gmu)]
+    require(JSON.stringify(obligations.map((row) => row[1])) === JSON.stringify(sequence('RG', 1, 16)), 'RG 必须保持 16 项连续唯一义务')
+    // Implementation IDs are admitted with their actual tickets, never by a document's self-declared type.
+    const rootImplementationTickets = new Set([])
+    let allVerified = obligations.length === 16
+    for (const [_, id, title, owners, mapped, state] of obligations) {
+      require(text(title), `RG ${id} 缺义务`)
+      const expanders = expandDependencies(owners, id)
+      require(expanders.length > 0 && expanders.every((owner) => tickets.has(owner)), `RG ${id} 展开责任无效`)
+      require(['unexpanded', 'mapped', 'verified'].includes(state), `RG ${id} 状态无效`)
+      if (state !== 'verified') allVerified = false
+      if (state === 'unexpanded') require(mapped === '未展开', `RG ${id} 未展开状态不应带实施票`)
+      else {
+        const implementations = expandDependencies(mapped, id)
+        require(implementations.length > 0, `RG ${id} 缺具名实施票`)
+        for (const implementation of implementations) {
+          const ticket = tickets.get(implementation)
+          require(rootImplementationTickets.has(implementation) && ticket?.type === 'implementation', `RG ${id} 缺独立登记的根守卫实施票，不得由正文自报类型放行`)
+          require(summary?.dependencies.includes(implementation), `BR-03 未直接依赖 RG ${id} 实施票`)
+          if (state === 'verified') require(ticket?.status === 'completed', `RG ${id} verified 缺已完成实施票`)
+        }
+      }
+    }
+    const scenarioMinimum = {
+      O01: ['RG09', 'RG16'], O02: ['RG07', 'RG08', 'RG16'],
+      O03: ['RG07', 'RG08'], O04: ['RG07', 'RG08'], O05: ['RG08', 'RG09', 'RG16'],
+      O06: ['RG08', 'RG10'], O07: ['RG08', 'RG14', 'RG16'], O08: ['RG14'],
+      O09: ['RG08', 'RG16'], O10: ['RG09', 'RG11', 'RG12', 'RG16'],
+      O11: ['RG10', 'RG11', 'RG12', 'RG13'], O12: ['RG10', 'RG13'],
+      O13: ['RG11', 'RG12', 'RG13'], O14: ['RG08', 'RG10', 'RG13'], O15: ['RG08'],
+      O16: ['RG08', 'RG10', 'RG14'], O17: ['RG14'], O18: ['RG15'],
+      O19: ['RG09', 'RG16'], O20: ['RG10', 'RG16'], O21: ['RG07', 'RG11', 'RG12', 'RG13'],
+      O22: ['RG01', 'RG02', 'RG03', 'RG04', 'RG05', 'RG06'],
+    }
+    const scenarios = [...rootTicketsText.matchAll(/^\| (O\d{2}) \| ([^|\n]+) \| ([^|\n]+) \|$/gmu)]
+    require(JSON.stringify(scenarios.map((row) => row[1])) === JSON.stringify(sequence('O', 1, 22)), 'O判据 必须保持 22 项连续唯一')
+    for (const [_, id, mapped, owner] of scenarios) {
+      const ids = mapped.split('、')
+      require(ids.every((item) => obligations.some((row) => row[1] === item)) && owner === 'BR-03', `O判据 ${id} 义务/验收归属无效`)
+      require(scenarioMinimum[id]?.every((item) => ids.includes(item)), `O判据 ${id} 缺最低必需义务关联`)
+    }
+    if (obligations.some((row) => row[5] === 'unexpanded')) require(tickets.get('BR-61')?.status === 'blocked', 'ticket BR-61 必需义务未展开前必须保持 blocked')
+    if (!allVerified) require(summary?.status === 'blocked', 'BR-03 必需实施未 verified 前必须保持 blocked')
     const primaryOwners = new Map()
-    for (const match of ticketsText.matchAll(/^### (BR-\d{2}) ·[^\n]*\n([\s\S]*?)(?=^### |$(?![\s\S]))/gmu)) {
+    for (const match of blocks) {
       const primary = /\*\*仓／状态／依赖／P\*\*：[^；\n]*；[^；\n]*；[^；\n]*；([^。\n]+)/u.exec(match[2])?.[1].split(/，S＝/u)[0]
       if (primary === '无') continue
       if (!text(primary)) { require(false, `ticket ${match[1]} 缺 P 声明`); continue }

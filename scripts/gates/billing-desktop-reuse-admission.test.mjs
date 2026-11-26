@@ -114,6 +114,110 @@ test('用户归属声明文件不可读必须拒绝', () => {
   assert.equal(result.passed, false)
 })
 
+const ROOT_TICKETS = 'docs/plans/2026-11-26-sage-root-ownership-tickets.md'
+const MAIN_TICKETS = 'docs/plans/2026-11-26-billing-accounts-desktop-reuse-tickets.md'
+function replaceTicketText(path, from, to) {
+  const baseline = read(path)
+  assert.ok(baseline.includes(from), from)
+  return { [path]: baseline.replace(from, to) }
+}
+
+for (const [name, path, from, to] of [
+  ['子票漏号', ROOT_TICKETS, '### BR-54 ·', '### removed-BR-54 ·'],
+  ['子票重复编号', ROOT_TICKETS, '### BR-55 ·', '### BR-54 ·'],
+  ['子票同数量换号', ROOT_TICKETS, '### BR-54 ·', '### BR-99 ·'],
+  ['依赖未知', ROOT_TICKETS, 'Sage；blocked；BR-02；无，S＝O22。', 'Sage；blocked；BR-99；无，S＝O22。'],
+  ['依赖环', ROOT_TICKETS, 'Sage；blocked；BR-02；无，S＝O22。', 'Sage；blocked；BR-61；无，S＝O22。'],
+  ['子票冒领页面', ROOT_TICKETS, 'Sage；blocked；BR-02；无，S＝O22。', 'Sage；blocked；BR-02；01，S＝O22。'],
+  ['未展开却收口BR-03', MAIN_TICKETS, 'Sage；blocked；BR-02、BR-54–61；无', 'Sage；completed；BR-02、BR-54–61；无'],
+  ['未展开却解锁BR-03', MAIN_TICKETS, 'Sage；blocked；BR-02、BR-54–61；无', 'Sage；pending；BR-02、BR-54–61；无'],
+  ['BR-03漏前置', MAIN_TICKETS, 'BR-02、BR-54–61；无', 'BR-02、BR-54–60；无'],
+  ['生命周期合同漏实验', ROOT_TICKETS, 'blocked；BR-54–57；无', 'blocked；BR-54–56；无'],
+  ['维护合同漏存储', ROOT_TICKETS, 'blocked；BR-58；无', 'blocked；BR-02；无'],
+  ['实施展开漏前置', ROOT_TICKETS, 'blocked；BR-54–60；无', 'blocked；BR-54–59；无'],
+  ['未展开却完成计划', ROOT_TICKETS, 'blocked；BR-54–60；无', 'completed；BR-54–60；无'],
+  ['RG漏项', ROOT_TICKETS, '| RG16 |', '| removed-RG16 |'],
+  ['RG同数换项', ROOT_TICKETS, '| RG16 |', '| RG99 |'],
+  ['RG重复', ROOT_TICKETS, '| RG16 |', '| RG15 |'],
+  ['RG未知状态', ROOT_TICKETS, '| 未展开 | unexpanded |', '| 未展开 | done |'],
+  ['研究票冒充已实施', ROOT_TICKETS, '| 未展开 | unexpanded |', '| BR-54 | verified |'],
+  ['缺实施却称mapped', ROOT_TICKETS, '| 未展开 | unexpanded |', '| 未展开 | mapped |'],
+  ['O判据漏项', ROOT_TICKETS, '| O22 |', '| removed-O22 |'],
+  ['O关联未知义务', ROOT_TICKETS, '| O01 | RG09、RG16 | BR-03 |', '| O01 | RG99 | BR-03 |'],
+]) {
+  test(name + ' 必须阻断拆票假绿', () => {
+    const result = check(() => {}, replaceTicketText(path, from, to))
+    assert.equal(result.passed, false)
+    assert.match(result.violations.join('\n'), /ticket|RG|O判据|BR-03/u)
+  })
+}
+
+test('子票文件缺失或主表缺入口不得漏扫', () => {
+  for (const extra of [
+    { [ROOT_TICKETS]: '' },
+    { [MAIN_TICKETS]: read(MAIN_TICKETS).replaceAll('2026-11-26-sage-root-ownership-tickets.md', 'missing.md') },
+  ]) assert.equal(check(() => {}, extra).passed, false)
+})
+
+test('可行性与合同完成也不能替代未展开实现', () => {
+  const subplan = read(ROOT_TICKETS).replaceAll('；blocked；', '；completed；').replace('completed；BR-54–60；无', 'blocked；BR-54–60；无')
+  assert.equal(check(() => {}, { [ROOT_TICKETS]: subplan }).passed, true)
+  const main = read(MAIN_TICKETS).replace('Sage；blocked；BR-02、BR-54–61；无', 'Sage；completed；BR-02、BR-54–61；无')
+  assert.equal(check(() => {}, { [ROOT_TICKETS]: subplan, [MAIN_TICKETS]: main }).passed, false)
+})
+
+test('设计票自报 implementation 不能使全部根守卫义务假完成', () => {
+  const main = read(MAIN_TICKETS)
+    .replace('### BR-02 · 数据根归属设计与迁移合同\n', '### BR-02 · 数据根归属设计与迁移合同\n- **类型／规模**：implementation；伪装实施票。\n')
+    .replace('Sage；blocked；BR-02、BR-54–61；无', 'Sage；completed；BR-02、BR-54–61；无')
+  const subplan = read(ROOT_TICKETS)
+    .replaceAll('；blocked；', '；completed；')
+    .replaceAll('| 未展开 | unexpanded |', '| BR-02 | verified |')
+  const result = check(() => {}, { [MAIN_TICKETS]: main, [ROOT_TICKETS]: subplan })
+  assert.equal(result.passed, false)
+  assert.match(result.violations.join('\n'), /RG.*实施/u)
+})
+
+for (const [id, dependencies, primary] of [
+  ['BR-06', 'BR-03、BR-05', '01、02。'],
+  ['BR-10', 'BR-03、BR-05', '05、10。'],
+  ['BR-11', 'BR-03、BR-05', '06、09。'],
+  ['BR-21', 'BR-03、BR-20、BR-52', '无，S＝44–48。'],
+  ['BR-27', 'BR-03、BR-05', '12、13。'],
+  ['BR-31', 'BR-03、BR-05', '24、25。'],
+  ['BR-34', 'BR-03、BR-05', '28、30、31、54。'],
+  ['BR-44', 'BR-03、BR-06', '55。'],
+  ['BR-45', 'BR-03、BR-05', '60。'],
+]) {
+  test(`${id} 不得删掉 BR-03 依赖`, () => {
+    const extra = replaceTicketText(MAIN_TICKETS, `；${dependencies}；${primary}`, `；${dependencies.replace('BR-03、', '')}；${primary}`)
+    const result = check(() => {}, extra)
+    assert.equal(result.passed, false)
+    assert.match(result.violations.join('\n'), new RegExp(`ticket ${id}.*前置`, 'u'))
+  })
+}
+
+for (const [id, dependencies] of [['BR-59', 'BR-54–57'], ['BR-60', 'BR-58']]) {
+  test(`${id} 不得早于实验依赖完成`, () => {
+    const extra = replaceTicketText(ROOT_TICKETS, `blocked；${dependencies}；无`, `completed；${dependencies}；无`)
+    const result = check(() => {}, extra)
+    assert.equal(result.passed, false)
+    assert.match(result.violations.join('\n'), new RegExp(`ticket ${id}.*依赖`, 'u'))
+  })
+}
+
+const scenarioRows = [...read(ROOT_TICKETS).matchAll(/^\| (O\d{2}) \| (RG[^|\n]+) \| BR-03 \|$/gmu)]
+assert.equal(scenarioRows.length, 22)
+for (const [row, id, mappings] of scenarioRows) {
+  test(`${id} 不得缩减合法义务关联`, () => {
+    const ids = mappings.split('、')
+    const smaller = ids.length > 1 ? ids.slice(0, -1).join('、') : ids[0] === 'RG01' ? 'RG02' : 'RG01'
+    const result = check(() => {}, { [ROOT_TICKETS]: read(ROOT_TICKETS).replace(row, `| ${id} | ${smaller} | BR-03 |`) })
+    assert.equal(result.passed, false)
+    assert.match(result.violations.join('\n'), new RegExp(`O判据 ${id}`, 'u'))
+  })
+}
+
 for (const [name, from, to] of [
   ['票据正文挪走主责', 'BR-03、BR-05；05、10。', 'BR-03、BR-05；05。'],
   ['票据正文重复主责', 'BR-03、BR-05；05、10。', 'BR-03、BR-05；01、05、10。'],
