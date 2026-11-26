@@ -255,6 +255,12 @@ ditto "$profile_template" "$resources/sage-profile-template"
 ditto "$PACKAGING_SAGE_ROOT/../apps/sage-shell/config/trial-organization-policy.template.json" \
   "$resources/trial-organization-policy.template.json"
 
+# G6: package the non-secret OIDC deployment document. No env means no file; the app
+# then fails closed with login-unconfigured instead of using a compiled test client.
+if [[ -n "${SAGE_OIDC_ISSUER:-}" ]]; then
+  node "$PACKAGING_SAGE_ROOT/scripts/write-oidc-config.mjs" "$resources/oidc-config.json"
+fi
+
 # Validate the copied profile tree, not only the source argument. The verifier recomputes the
 # runtime artifact attestation from the bytes now embedded in Sage.app.
 node "$PACKAGING_SAGE_ROOT/scripts/validate-inputs.mjs" profile "$resources/sage-profile-template"

@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+
 /** Environment-owned OIDC deployment inputs. No development client is compiled into the app:
  * a missing or malformed value resolves to a named failure and login stays unavailable. */
 export interface OidcConfig {
@@ -46,6 +49,43 @@ function loopbackRedirect(value: string | undefined): { readonly uri: string; re
   } catch {
     return null
   }
+}
+
+const OIDC_ENV_KEYS = new Set([
+  'SAGE_OIDC_ISSUER', 'SAGE_OIDC_CLIENT_ID', 'SAGE_OIDC_REDIRECT_URI',
+  'SAGE_OIDC_RESOURCE', 'SAGE_OIDC_SCOPES', 'SAGE_OIDC_LOGIN_TIMEOUT_MS',
+])
+
+/** Packaged builds read one non-secret JSON document from Contents/Resources.
+ * Only the known SAGE_OIDC_* keys are accepted; a missing or malformed file fails closed. */
+export function resolveOidcConfigFile(path: string): OidcConfigResult {
+  try {
+    const raw = readFileSync(path, 'utf8')
+    if (raw.length > 8192) return { ok: false, missing: ['oidc-config.json'] }
+    const parsed: unknown = JSON.parse(raw)
+    if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return { ok: false, missing: ['oidc-config.json'] }
+    }
+    const env: Record<string, string> = {}
+    for (const [key, value] of Object.entries(parsed)) {
+      if (OIDC_ENV_KEYS.has(key) && typeof value === 'string') env[key] = value
+    }
+    return resolveOidcConfig(env)
+  } catch {
+    return { ok: false, missing: ['oidc-config.json'] }
+  }
+}
+
+/** One launch-time decision: packaged builds read the resource document; development
+ * builds keep reading the injected SAGE_OIDC_* environment. */
+export function resolveOidcConfigForLaunch(input: {
+  readonly isPackaged: boolean
+  readonly resourcesPath: string
+  readonly env: Record<string, string | undefined>
+}): OidcConfigResult {
+  return input.isPackaged
+    ? resolveOidcConfigFile(join(input.resourcesPath, 'oidc-config.json'))
+    : resolveOidcConfig(input.env)
 }
 
 export function resolveOidcConfig(env: Record<string, string | undefined>): OidcConfigResult {

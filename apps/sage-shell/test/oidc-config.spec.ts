@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { resolveOidcConfig } from '../src/main/oidc-config.js'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { tmpdir } from 'node:os'
+import { resolveOidcConfig, resolveOidcConfigFile, resolveOidcConfigForLaunch } from '../src/main/oidc-config.js'
 
 const ENV = {
   SAGE_OIDC_ISSUER: 'https://auth.example.test/oidc',
@@ -23,6 +26,37 @@ describe('OIDC deployment config', () => {
       discoveryUrl: 'https://auth.example.test/oidc/.well-known/openid-configuration',
       revocationEndpoint: 'https://auth.example.test/oidc/token/revocation',
     })
+  })
+
+  it('reads the packaged config document and ignores unknown keys', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'sage-oidc-config-'))
+    try {
+      const file = join(dir, 'oidc-config.json')
+      writeFileSync(file, JSON.stringify({ ...ENV, UNTRUSTED: 'value' }))
+      const result = resolveOidcConfigFile(file)
+      expect(result.ok).toBe(true)
+      if (result.ok) expect(result.config.clientId).toBe(ENV.SAGE_OIDC_CLIENT_ID)
+      writeFileSync(file, '{not-json')
+      expect(resolveOidcConfigFile(file).ok).toBe(false)
+      expect(resolveOidcConfigFile(join(dir, 'missing.json')).ok).toBe(false)
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('uses the packaged document when packaged and env otherwise', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'sage-oidc-launch-'))
+    try {
+      writeFileSync(join(dir, 'oidc-config.json'), JSON.stringify({ ...ENV, SAGE_OIDC_CLIENT_ID: 'packaged-client' }))
+      const packaged = resolveOidcConfigForLaunch({ isPackaged: true, resourcesPath: dir, env: {} })
+      expect(packaged.ok).toBe(true)
+      if (packaged.ok) expect(packaged.config.clientId).toBe('packaged-client')
+      const dev = resolveOidcConfigForLaunch({ isPackaged: false, resourcesPath: dir, env: ENV })
+      expect(dev.ok).toBe(true)
+      if (dev.ok) expect(dev.config.clientId).toBe(ENV.SAGE_OIDC_CLIENT_ID)
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
   })
 
   it('fails closed when any required value is missing or malformed', () => {

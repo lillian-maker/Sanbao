@@ -96,7 +96,7 @@ import { verifySageServiceCaller } from './appservice-binding.js'
 import { createSageWindow, loadTrustedUrl } from './window.js'
 import { randomBytes, randomUUID } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
-import { resolveOidcConfig } from './oidc-config.js'
+import { resolveOidcConfigForLaunch } from './oidc-config.js'
 import { createProductionAdapter } from './oidc-runtime.js'
 import { createTokenVault } from './token-vault.js'
 import { createIdentitySessionManager } from './identity-session-manager.js'
@@ -1163,7 +1163,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     return readPolicy
   }
   const identityRegistry = createIdentityRegistry({ randomHandle: () => randomBytes(32).toString('base64url') })
-  const resolvedOidcConfig = resolveOidcConfig(process.env)
+  const resolvedOidcConfig = resolveOidcConfigForLaunch({ isPackaged: app.isPackaged, resourcesPath: process.resourcesPath, env: process.env })
   if (!resolvedOidcConfig.ok) {
     console.error('oidc config missing: ' + resolvedOidcConfig.missing.join(','))
   }
