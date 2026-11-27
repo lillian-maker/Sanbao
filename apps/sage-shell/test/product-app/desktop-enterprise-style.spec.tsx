@@ -73,8 +73,10 @@ describe('style matrix note (frames 80-81)', () => {
     await click(button(container, '设置项 外观与显示'))
     const note = container.querySelector('[aria-label="风格矩阵说明"]')
     expect(note).not.toBeNull()
-    // ADR-0440 landed the named styles; the note must not contradict the live style select.
-    expect(note?.textContent).toContain('已通过「风格」偏好落地')
+    // BR-40: the note names the five cards and the separate appearance mode; it must not
+    // contradict the live card selector.
+    expect(note?.textContent).toContain('五种预置风格')
+    expect(note?.textContent).toContain('明暗由「外观模式」独立控制')
     expect(note?.textContent).toContain('参数组合继续独立可调')
     expect(note?.textContent).not.toContain('尚未接入')
     expect(note?.textContent).not.toContain('本轮不实现')

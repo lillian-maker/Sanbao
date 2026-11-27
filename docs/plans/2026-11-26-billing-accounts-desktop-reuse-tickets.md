@@ -12,7 +12,7 @@ source: human+ai
 
 # billing-accounts 桌面复用升级执行票据
 
-- 方案已批准；总表53票与[根归属子票据](2026-11-26-sage-root-ownership-tickets.md)8票共61票。BR-01准入、BR-02设计、BR-04组件基座、BR-05导航／搜索与BR-52隔离IdP商务scope已完成；BR-03因必需实施片未展开而blocked，其余未实施。loop保持停止。`stable`是文档状态，不是实现状态。
+- 方案已批准；总表53票与[根归属子票据](2026-11-26-sage-root-ownership-tickets.md)8票共61票。BR-01准入、BR-02设计、BR-04组件基座、BR-05导航／搜索、BR-40外观设备偏好与BR-52隔离IdP商务scope已完成；BR-03因必需实施片未展开而blocked，其余未实施。loop保持停止。`stable`是文档状态，不是实现状态。
 - 决策：[ADR-0542](../adr/ADR-0542.md)；规范：[复用规格](../specs/2026-11-26-billing-accounts-desktop-reuse-spec.md)。
 - 页面／画板唯一清单：[surface-map](../specs/2026-11-26-billing-accounts-desktop-surface-map.json)。
 - 原型冻结：`lillian-maker/Sage-2.0@aecc23cbe39d7fb6e8e64454ac7a3592fa9e93f7`。只读源，不整分支覆盖当前账号分支或生产镜像。
@@ -361,11 +361,13 @@ source: human+ai
 - **停止／回退**：不新建通知权威；已有事件无唯一ID需先建立受控映射，不能猜去重。
 
 ### BR-40 · 外观设备偏好
-- **仓／状态／依赖／P**：Sage；pending；BR-04、BR-05；49。
-- **允许／复用**：当前preferences/display-theme和外观设置；原型风格卡，不新增主题存储。
+- **仓／状态／依赖／P**：Sage；completed；BR-04、BR-05；49。
+- **允许／复用**：`P/settings-view.tsx`、`P/styles.ts`、`P/styles-lifecycle.ts`、`scripts/build-renderer.mjs`、`DESIGN.md`及同名测试；原型风格卡，不新增主题存储。
 - **任务**：明确旧style与新五风格/明暗/density映射；预览和保存分开；保留高级字体/宽度；窄窗换列与冷启动水合。
 - **Red → Green**：点击已选卡强制离开设置、旧偏好丢失为Red；保存后重启一致、取消不保存、880宽无碎列与200%缩放可操作。
 - **停止／回退**：映射不可逆需兼容字段或迁移，不默改旧风格；不云同步设备偏好。
+- **实现与证据（2026-11-27）**：外观页改为五张原型风格卡（商务·稳重／新锐·电光／时尚·编辑／舒适·易读／极简·专注）＋三档外观模式＋密度分段；点击卡片只预览，不离开设置；新增「取消预览」还原权威快照且不发POST；旧`style=dark`按标准风格＋深色模式显示，保存前不改写存储值。保留语言、字体、宽度、终端、文件图标与图标外观六个原生select。880宽两列、无横向溢出；440宽（200%等效）单列、设置导航改为静态、无溢出。预算按[ADR-0545](../adr/ADR-0545.md)上调至5,420,000字节；BR-40提交树实际5,413,180，余量6,820，含未提交BR-41的工作树读数5,415,444、余量4,556。定向18/18、页面与外观110/110；含BR-41的工作树全量非Electron 4030通过／1跳过、`tsc --noEmit`通过、quick gate 63/63（objects 1256/1256）；BR-40提交树另跑typecheck、构建与143项定向测试。证据：[BR-40记录](../evidence/2026-11-27-br40-appearance.json)。
+- **边界**：窗口检查使用开发态Electron，不是签名打包App；打包首启探针已同步新控件但本票未运行；密度保留既有舒适／紧凑，未新增跟随风格值；保存／重启一致由controller单测与权威回读覆盖。
 
 ### BR-41 · 快捷键显示与编辑
 - **仓／状态／依赖／P**：Sage；pending；BR-05；52。

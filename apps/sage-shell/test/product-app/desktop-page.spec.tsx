@@ -405,8 +405,8 @@ describe('T01 composer has no business write authority', () => {
     click(button(container, '账号与设置'))
     click(button(container, '账号与设置页'))
     expect(node(container, '.settings-appearance h2').textContent).toBe('外观与显示')
-    expect(container.querySelectorAll('.settings-appearance select')).toHaveLength(9)
-    expect(node(container, '.settings-appearance').textContent).toContain('其余六项仅保存')
+    expect(container.querySelectorAll('.settings-appearance select')).toHaveLength(6)
+    expect(node(container, '.settings-appearance').textContent).toContain('主题风格、外观模式与密度在保存并完成权威回读后立即生效')
     click(button(container, '新任务'))
     expect(node<HTMLTextAreaElement>(container, 'textarea').value).toBe('未提交的原文')
     expect(requests).not.toHaveBeenCalled()
@@ -676,11 +676,11 @@ describe('T02 account entry reads the local-system bootstrap', () => {
     click(button(container, '账号与设置'))
     click(button(container, '账号与设置页'))
     await act(async () => {
-      await vi.waitFor(() => expect(container.querySelectorAll('.settings-appearance select')).toHaveLength(9))
+      await vi.waitFor(() => expect(container.querySelectorAll('.settings-appearance select')).toHaveLength(6))
     })
-    expect(node<HTMLSelectElement>(container, 'select[name="theme"]').value).toBe('dark')
-    expect(node<HTMLSelectElement>(container, 'select[name="density"]').value).toBe('compact')
-    expect(container.textContent).toContain('其余六项仅保存，尚未接入产品显示')
+    expect(container.querySelector('[aria-label="外观模式"] [role="radio"][aria-checked="true"]')?.textContent).toBe('深色')
+    expect(container.querySelector('[aria-label="界面密度"] [role="radio"][aria-checked="true"]')?.textContent).toBe('紧凑')
+    expect(container.textContent).toContain('主题风格、外观模式与密度在保存并完成权威回读后立即生效')
 
     // Figma final pins sidebar rows to fixed 34px/10px geometry, so nav-item-padding stays
     // declared in the density contract but is intentionally not consumed by the stylesheet.

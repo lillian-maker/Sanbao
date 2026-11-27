@@ -4,6 +4,8 @@ import { RecentRefusalsSection } from './recent-refusals-section.js'
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 
 import { Icon } from './icons.js'
+import { ChoiceChip } from './field-controls.js'
+import { SegmentedControl } from './choice-controls.js'
 import type { DesktopReadoutDiagnostics, DesktopSettingsLeaf } from './client.js'
 import { EnterprisePane } from './enterprise-pane.js'
 import {
@@ -100,26 +102,45 @@ const FIELD_IDS: Readonly<Record<DevicePreferenceKey, string>> = {
 }
 
 /**
- * ADR-0440: the style option labels are a separate table on purpose.
- *
- * `OPTION_LABELS` is keyed by bare value and shared by every preference, so `dark` already means
- * 「深色」 for the theme. The style value `dark` means 「深色模式」 — the whole dark surface family
- * from frames 96-98. One flat table would make one of the two silently wrong, so the ambiguity is
- * removed by key rather than papered over with a duplicate entry.
+ * BR-40 / frame 730:2: the five prototype style cards. The stored `dark` style is a legacy
+ * composite; it maps to the standard card plus the dark appearance mode on read, without
+ * rewriting the stored value until the user saves.
  */
-const STYLE_OPTION_LABELS: Readonly<Record<string, string>> = {
-  sage: '标准（Sage）',
-  'sharp-electric': '新锐 · 电光',
-  'fashion-editorial': '时尚 · 编辑',
-  'comfortable-legible': '舒适 · 易读',
-  'minimal-focus': '极简 · 专注',
-  dark: '深色模式',
-}
+const APPEARANCE_STYLE_CARDS = [
+  { value: 'sage', label: '商务 · 稳重', description: 'Sage 蓝 · 统一标准组件' },
+  { value: 'sharp-electric', label: '新锐 · 电光', description: '电光紫 + 青柠 · 等距体块头像' },
+  { value: 'fashion-editorial', label: '时尚 · 编辑', description: '墨黑 + 骨白 + 朱砂 · 编辑拼贴头像' },
+  { value: 'comfortable-legible', label: '舒适 · 易读', description: '深海青 + 暖纸 · 易读字体' },
+  { value: 'minimal-focus', label: '极简 · 专注', description: '黑白 + 电光橙 · 线性符号头像' },
+] as const satisfies ReadonlyArray<{ readonly value: Exclude<DevicePreferenceValues['style'], 'dark'>; readonly label: string; readonly description: string }>
+
+const APPEARANCE_THEME_OPTIONS = [
+  { value: 'system', label: '跟随系统' },
+  { value: 'light', label: '浅色' },
+  { value: 'dark', label: '深色' },
+] as const
+
+const APPEARANCE_DENSITY_OPTIONS = [
+  { value: 'comfortable', label: '舒适' },
+  { value: 'compact', label: '紧凑' },
+] as const
+
+const ADVANCED_PREFERENCE_KEYS = DEVICE_PREFERENCE_KEYS.filter(
+  (key) => key !== 'theme' && key !== 'density' && key !== 'style',
+)
 
 const OPTION_LABELS = DEVICE_PREFERENCE_OPTION_LABELS
 
 function draftFrom(snapshot: DevicePreferencesControllerSnapshot): DevicePreferenceValues | null {
-  return snapshot.read.kind === 'read' ? { ...snapshot.read.value.requested } : null
+  if (snapshot.read.kind !== 'read') return null
+  const requested = snapshot.read.value.requested
+  // Legacy `dark` was a whole-surface composite; keep its visual result without mutating the
+  // stored value until the user saves the new model.
+  return requested.style === 'dark' ? { ...requested, style: 'sage', theme: 'dark' } : { ...requested }
+}
+
+function isLegacyDark(snapshot: DevicePreferencesControllerSnapshot): boolean {
+  return snapshot.read.kind === 'read' && snapshot.read.value.requested.style === 'dark'
 }
 
 function statusText(snapshot: DevicePreferencesControllerSnapshot): string {
@@ -153,11 +174,16 @@ function AppearancePane({ controller: suppliedController, leaves }: {
   // draft is only re-adopted from a snapshot while it is clean; a submit re-arms the adoption so
   // the read-back (saved or refused) still restores the authoritative values.
   const dirty = useRef(false)
+  const [dirtyState, setDirtyState] = useState(false)
 
   useEffect(() => {
     const unsubscribe = controller.subscribe((next) => {
       setSnapshot(next)
-      setDraft(current => (current !== null && dirty.current) ? current : draftFrom(next))
+      if (dirty.current) return
+      const nextDraft = draftFrom(next)
+      setDraft(nextDraft)
+      setDirtyState(false)
+      if (nextDraft !== null) applyDraftPreview(nextDraft)
     })
     void controller.refresh()
     return unsubscribe
@@ -187,17 +213,21 @@ function AppearancePane({ controller: suppliedController, leaves }: {
   const update = (key: DevicePreferenceKey, value: string): void => {
     if (!isDevicePreferenceValue(key, value)) return
     dirty.current = true
+    setDirtyState(true)
     setDraft(current => {
       if (current === null) return null
-      const next = {
-        ...current,
-        [key]: value,
-        ...(key === 'style' && value === 'dark' ? { theme: 'dark' as const } : {}),
-        ...(key === 'theme' && value === 'light' && current.style === 'dark' ? { style: 'sage' as const } : {}),
-      } as DevicePreferenceValues
+      const next = { ...current, [key]: value } as DevicePreferenceValues
       applyDraftPreview(next)
       return next
     })
+  }
+
+  const resetPreview = (): void => {
+    const authoritative = draftFrom(snapshot)
+    dirty.current = false
+    setDirtyState(false)
+    setDraft(authoritative)
+    if (authoritative !== null) applyDraftPreview(authoritative)
   }
 
   const save = (event: FormEvent<HTMLFormElement>): void => {
@@ -206,6 +236,7 @@ function AppearancePane({ controller: suppliedController, leaves }: {
     // The submitted values are now the candidate authority: re-arm adoption so the read-back
     // (saved → the sent values; refused → the previous authority) lands on the form.
     dirty.current = false
+    setDirtyState(false)
     void controller.save(draft)
   }
 
@@ -214,13 +245,41 @@ function AppearancePane({ controller: suppliedController, leaves }: {
   return <section className="settings-appearance" aria-labelledby="device-preferences-title">
     <header>
       <h2 id="device-preferences-title">外观与显示</h2>
-      <p>主题、密度与视觉风格在保存并完成权威回读后立即生效；其余六项仅保存，尚未接入产品显示。</p>
+      <p>主题风格、外观模式与密度在保存并完成权威回读后立即生效；字体、宽度、终端、图标与语言继续独立可调。选择风格只预览，保存或取消后回到权威值。</p>
       {snapshot.read.kind === 'read' ? <small className="settings-language-note" data-sage-language={snapshot.read.value.requested.language}>{snapshot.read.value.requested.language === 'en' ? 'Active locale: English (UI bilingual hints enabled)' : '当前界面语言：简体中文（zh-CN）'}</small> : null}
+      {isLegacyDark(snapshot) ? <p className="settings-observed-note" role="status">当前保存的是旧版深色组合；按标准风格 + 深色模式显示，保存后会写入新模型。</p> : null}
     </header>
     <form onSubmit={save} aria-busy={snapshot.saving}>
       <fieldset disabled={unavailable || snapshot.saving}>
         <legend>本设备设置</legend>
-        {DEVICE_PREFERENCE_KEYS.map((key) => {
+        <div className="appearance-style-block">
+          <span className="appearance-field-label">主题风格</span>
+          <div className="style-card-grid" role="radiogroup" aria-label="主题风格">
+            {APPEARANCE_STYLE_CARDS.map((card) => <button key={card.value} type="button" role="radio"
+              aria-checked={draft?.style === card.value} className={`style-card${draft?.style === card.value ? ' is-selected' : ''}`}
+              disabled={unavailable || snapshot.saving}
+              onClick={() => update('style', card.value)}>
+              <span className="style-card-preview" data-preview-style={card.value} aria-hidden="true" />
+              <span className="style-card-name">{card.label}</span>
+              <span className="style-card-description">{card.description}</span>
+            </button>)}
+          </div>
+        </div>
+        <div className="appearance-inline-row">
+          <span className="appearance-field-label">外观模式</span>
+          <div className="appearance-choice-row" role="radiogroup" aria-label="外观模式">
+            {APPEARANCE_THEME_OPTIONS.map((option) => <ChoiceChip key={option.value} role="radio"
+              label={option.label} selected={draft?.theme === option.value}
+              disabled={unavailable || snapshot.saving}
+              onToggle={() => update('theme', option.value)} />)}
+          </div>
+        </div>
+        <div className="appearance-inline-row">
+          <span className="appearance-field-label">界面密度</span>
+          <SegmentedControl options={APPEARANCE_DENSITY_OPTIONS} value={draft?.density ?? 'comfortable'}
+            onChange={(value) => update('density', value)} label="界面密度" />
+        </div>
+        {ADVANCED_PREFERENCE_KEYS.map((key) => {
           const id = `device-preferences-${FIELD_IDS[key]}`
           return <label key={key} htmlFor={id}>
             <span>{FIELD_LABELS[key]}</span>
@@ -233,36 +292,26 @@ function AppearancePane({ controller: suppliedController, leaves }: {
             >
               {unavailable ? <option value="">未核验</option> : null}
               {DEVICE_PREFERENCE_OPTIONS[key].map(value => <option key={value} value={value}>
-                {(key === 'style' ? STYLE_OPTION_LABELS[value] : OPTION_LABELS[value]) ?? value}
+                {OPTION_LABELS[value] ?? value}
               </option>)}
             </select>
           </label>
         })}
-        <button type="submit" disabled={unavailable || snapshot.saving}>保存到本设备</button>
+        <div className="appearance-actions">
+          <button type="button" className="text-button" onClick={resetPreview}
+            disabled={unavailable || snapshot.saving || !dirtyState}>取消预览</button>
+          <button type="submit" disabled={unavailable || snapshot.saving}>保存到本设备</button>
+        </div>
       </fieldset>
     </form>
     <p role="status" aria-live="polite">{statusText(snapshot)}</p>
-    {/* Frame 80/81 is a design reference sheet, not an App control (its own note says
-        「设计说明（不在 App 中）」). ADR-0440 landed the named styles as the `style`
-        device preference (six options, token CSS injected), so this note explains how the
-        Figma matrix maps onto the shipped parameter model instead of claiming it is absent. */}
-    <div className="workspace-chips" role="group" aria-label="视觉风格快选卡片">
-      {DEVICE_PREFERENCE_OPTIONS.style.map((styleVal) => <button key={styleVal} type="button"
-        className="workspace-chip"
-        aria-pressed={draft?.style === styleVal}
-        aria-current={draft?.style === styleVal ? 'true' : undefined}
-        disabled={unavailable || snapshot.saving}
-        onClick={() => update('style', styleVal)}>
-        {STYLE_OPTION_LABELS[styleVal] ?? styleVal}
-      </button>)}
-    </div>
     <section className="style-matrix" aria-label="风格矩阵说明">
       <details className="matter-admin-details">
         <summary>风格矩阵（设计参考）</summary>
         <ul className="style-matrix-list">
-          <li>设计稿的预置风格已通过「风格」偏好落地：标准（Sage）/ 新锐 · 电光 / 时尚 · 编辑 / 舒适 · 易读 / 极简 · 专注 / 深色模式。</li>
+          <li>五种预置风格：商务 · 稳重 / 新锐 · 电光 / 时尚 · 编辑 / 舒适 · 易读 / 极简 · 专注；明暗由「外观模式」独立控制。</li>
+          <li>旧版「深色模式」风格按标准风格 + 深色模式显示，保存后写入新模型，不静默改写旧值。</li>
           <li>颜色模式、密度、字体风格、内容宽度等参数组合继续独立可调，与风格偏好叠加生效。</li>
-          <li>设计稿帧 80/81 的完整矩阵（配色 × 字体 × 头像联动、共 10 套）超出本轮范围，仅作设计参考。</li>
         </ul>
       </details>
     </section>

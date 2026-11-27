@@ -4,6 +4,7 @@
 
 | 编号 | 标题 | 状态 | 决策记录 |
 | --- | --- | --- | --- |
+| ADR-0545 | BR-40 外观页使渲染包预算上调至 5,420,000 字节，构建期硬校验保留。 | accepted（2026-11-27） | [Note](../notes/implemented/architecture/2026-11-27-desktop-bundle-budget-br40.md) |
 | ADR-0544 | 桌面渲染包体预算上调至 5,410,000 字节，并由构建脚本硬校验。 | accepted（2026-11-27） | [Note](../notes/implemented/architecture/2026-11-27-desktop-bundle-budget.md) |
 | ADR-0543 | 单数据根归属设计签认：加密映射、业务激活前核验、运行期独占、登出/drain与受控恢复边界。 | accepted（2026-11-26；设计签认，未实现） | [Note](../notes/proposed/architecture/2026-11-26-sage-root-ownership.md) |
 | ADR-0542 | billing-accounts 桌面复用升级；目标参照、本地业务与云商务、跨主体禁止接管及分批验收边界。 | accepted（2026-11-26；未实施） | [Note](../notes/proposed/architecture/2026-11-26-billing-accounts-desktop-reuse.md) |

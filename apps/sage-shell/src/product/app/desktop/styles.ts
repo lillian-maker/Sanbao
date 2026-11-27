@@ -202,6 +202,25 @@ body:has(#sage-trial-banner) .sage-desktop.product-window { padding-top: 34px; }
 .sage-desktop .settings-appearance label + label { border-top: 1px solid var(--sage-divider-hairline); }
 .sage-desktop .settings-appearance select { min-width: 0; min-height: 38px; border: 1px solid var(--sage-border-tertiary); border-radius: 6px; padding: 6px 10px; background: var(--sage-surface); font-size: 13px; }
 .sage-desktop .settings-appearance button[type="submit"] { justify-self: end; min-height: 40px; margin-top: 14px; padding: 8px 20px; border: 0; border-radius: 999px; background: var(--sage-action); color: var(--sage-action-text); font-weight: 500; }
+.sage-desktop .settings-appearance .appearance-style-block { display: grid; gap: 10px; padding: 12px 0; border-bottom: 1px solid var(--sage-divider-hairline); }
+.sage-desktop .settings-appearance .appearance-field-label { font-size: 13px; font-weight: 600; color: var(--sage-ink); }
+.sage-desktop .settings-appearance .style-card-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; min-width: 0; }
+.sage-desktop .settings-appearance .style-card { display: grid; gap: 6px; min-width: 0; padding: 12px; border: 1px solid var(--sage-border); border-radius: 10px; background: var(--sage-surface); text-align: left; }
+.sage-desktop .settings-appearance .style-card.is-selected { border-color: var(--sage-action); box-shadow: inset 0 0 0 1px var(--sage-action); }
+.sage-desktop .settings-appearance .style-card-preview { height: 36px; border-radius: 6px; border-top: 3px solid var(--sage-action); background: var(--sage-raised); }
+.sage-desktop .settings-appearance .style-card-name { font-size: 14px; font-weight: 600; color: var(--sage-ink); }
+.sage-desktop .settings-appearance .style-card-description { font-size: 12px; color: var(--sage-muted); overflow-wrap: anywhere; }
+.sage-desktop .settings-appearance .appearance-inline-row { display: grid; grid-template-columns: minmax(110px, 1fr) minmax(0, 1fr); align-items: center; gap: var(--sage-density-row-gap); padding: 12px 0; border-bottom: 1px solid var(--sage-divider-hairline); font-size: 14px; }
+.sage-desktop .settings-appearance .appearance-choice-row { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
+.sage-desktop .settings-appearance .appearance-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+.sage-desktop .settings-appearance .appearance-actions button[type="submit"] { justify-self: auto; margin-top: 0; }
+@media (max-width: 920px) {
+  .sage-desktop .settings-appearance label, .sage-desktop .settings-appearance .appearance-inline-row { grid-template-columns: 1fr; }
+  .sage-desktop .settings-appearance .style-card-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 620px) {
+  .sage-desktop .settings-appearance .style-card-grid { grid-template-columns: 1fr; }
+}
 .sage-desktop .settings-shell { min-width: 0; display: grid; grid-template-columns: minmax(160px, 210px) minmax(0, 1fr); gap: 24px; width: min(1360px, calc(100% - 56px)); margin: 0 auto 28px; padding: var(--sage-density-main-padding) 0; }
 .sage-desktop .settings-nav { min-width: 0; display: flex; flex-direction: column; gap: 10px; align-self: start; padding: 14px; border: 1px solid var(--sage-border); border-radius: 14px; background: var(--sage-sidebar); box-shadow: none; }
 .sage-desktop .settings-nav > .text-button { justify-content: flex-start; font-weight: 600; color: var(--sage-brand); background: var(--sage-surface); border: 1px solid var(--sage-border-tertiary); border-radius: 10px; padding: 8px 12px; }

@@ -214,6 +214,7 @@ body:has(#sage-trial-banner) .sage-desktop.product-window { padding-top: 0; }
 /* Settings nav: sticky + independently scrollable so clicking a lower nav item never scrolls
    the right-hand pane out of the viewport. */
 .sage-desktop .settings-nav { position: sticky; top: 16px; max-height: calc(100dvh - 48px); overflow-y: auto; }
+@media (max-width: 700px) { .sage-desktop .settings-nav { position: static; max-height: none; } }
 
 @media (max-width: 860px) {
   /* The 52px icon rail has no room for a shortcut hint; the row title carries the tooltip. */

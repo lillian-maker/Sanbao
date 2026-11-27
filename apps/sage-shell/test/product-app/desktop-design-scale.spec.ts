@@ -38,4 +38,14 @@ describe('desktop design scale (DESIGN.md)', () => {
     }
     expect(over, 'use a value from the DESIGN.md scale').toEqual([])
   })
+
+  it('keeps the appearance style cards responsive at narrow windows', () => {
+    const source = readFileSync(join(desktopDir, 'styles.ts'), 'utf8')
+    expect(source).toContain('.settings-appearance .style-card-grid')
+    expect(source).toContain('grid-template-columns: repeat(auto-fit, minmax(160px, 1fr))')
+    expect(source).toContain('@media (max-width: 920px)')
+    expect(source).toContain('@media (max-width: 620px)')
+    const lifecycle = readFileSync(join(desktopDir, 'styles-lifecycle.ts'), 'utf8')
+    expect(lifecycle).toContain('@media (max-width: 700px) { .sage-desktop .settings-nav { position: static; max-height: none; } }')
+  })
 })
