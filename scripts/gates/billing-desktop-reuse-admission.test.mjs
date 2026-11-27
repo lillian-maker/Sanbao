@@ -129,9 +129,9 @@ for (const [name, path, from, to] of [
   ['依赖未知', ROOT_TICKETS, 'Sage；blocked；BR-02；无，S＝O22。', 'Sage；blocked；BR-99；无，S＝O22。'],
   ['依赖环', ROOT_TICKETS, 'Sage；blocked；BR-02；无，S＝O22。', 'Sage；blocked；BR-61；无，S＝O22。'],
   ['子票冒领页面', ROOT_TICKETS, 'Sage；blocked；BR-02；无，S＝O22。', 'Sage；blocked；BR-02；01，S＝O22。'],
-  ['未展开却收口BR-03', MAIN_TICKETS, 'Sage；blocked；BR-02、BR-54–62；无', 'Sage；completed；BR-02、BR-54–62；无'],
-  ['未展开却解锁BR-03', MAIN_TICKETS, 'Sage；blocked；BR-02、BR-54–62；无', 'Sage；pending；BR-02、BR-54–62；无'],
-  ['BR-03漏前置', MAIN_TICKETS, 'BR-02、BR-54–62；无', 'BR-02、BR-54–61；无'],
+  ['未展开却收口BR-03', MAIN_TICKETS, 'Sage；blocked；BR-02、BR-54–64；无', 'Sage；completed；BR-02、BR-54–64；无'],
+  ['未展开却解锁BR-03', MAIN_TICKETS, 'Sage；blocked；BR-02、BR-54–64；无', 'Sage；pending；BR-02、BR-54–64；无'],
+  ['BR-03漏前置', MAIN_TICKETS, 'BR-02、BR-54–64；无', 'BR-02、BR-54–61；无'],
   ['生命周期合同漏实验', ROOT_TICKETS, 'blocked；BR-54–57、BR-62；无', 'blocked；BR-54–56、BR-62；无'],
   ['维护合同漏存储', ROOT_TICKETS, 'blocked；BR-58；无', 'blocked；BR-02；无'],
   ['实施展开漏前置', ROOT_TICKETS, 'blocked；BR-54–60、BR-62；无', 'blocked；BR-54–59、BR-62；无'],
@@ -162,14 +162,14 @@ test('子票文件缺失或主表缺入口不得漏扫', () => {
 test('可行性与合同完成也不能替代未展开实现', () => {
   const subplan = read(ROOT_TICKETS).replaceAll('；blocked；', '；completed；').replace('completed；BR-54–60、BR-62；无', 'blocked；BR-54–60、BR-62；无')
   assert.equal(check(() => {}, { [ROOT_TICKETS]: subplan }).passed, true)
-  const main = read(MAIN_TICKETS).replace('Sage；blocked；BR-02、BR-54–62；无', 'Sage；completed；BR-02、BR-54–62；无')
+  const main = read(MAIN_TICKETS).replace('Sage；blocked；BR-02、BR-54–64；无', 'Sage；completed；BR-02、BR-54–64；无')
   assert.equal(check(() => {}, { [ROOT_TICKETS]: subplan, [MAIN_TICKETS]: main }).passed, false)
 })
 
 test('设计票自报 implementation 不能使全部根守卫义务假完成', () => {
   const main = read(MAIN_TICKETS)
     .replace('### BR-02 · 数据根归属设计与迁移合同\n', '### BR-02 · 数据根归属设计与迁移合同\n- **类型／规模**：implementation；伪装实施票。\n')
-    .replace('Sage；blocked；BR-02、BR-54–62；无', 'Sage；completed；BR-02、BR-54–62；无')
+    .replace('Sage；blocked；BR-02、BR-54–64；无', 'Sage；completed；BR-02、BR-54–64；无')
   const subplan = read(ROOT_TICKETS)
     .replaceAll('；blocked；', '；completed；')
     .replaceAll('| 未展开 | unexpanded |', '| BR-02 | verified |')
@@ -207,6 +207,23 @@ for (const [id, from, to] of [
     const result = check(() => {}, extra)
     assert.equal(result.passed, false)
     assert.match(result.violations.join('\n'), new RegExp(`ticket ${id}.*依赖`, 'u'))
+  })
+}
+
+for (const [name, from, to, pattern] of [
+  ['实施票类型伪装planning', 'implementation；executionFit: fits-one-run。provider替换与profile生成为单一结果', 'planning；executionFit: fits-one-run。provider替换与profile生成为单一结果', /ticket BR-63.*前置类型/u],
+  ['实施票类型伪装experiment', 'implementation；executionFit: fits-one-run。mcp.ts保存期包装为单一结果', 'experiment；executionFit: fits-one-run。mcp.ts保存期包装为单一结果', /ticket BR-64.*前置类型/u],
+  ['实施票漏实验前置', 'blocked；BR-02、BR-55–56；无，S＝O22及O21的进程约束。', 'blocked；BR-02；无，S＝O22及O21的进程约束。', /ticket BR-63.*前置/u],
+  ['实施票漏共享载体前置', 'blocked；BR-02、BR-55–56、BR-63；无，S＝O22及受管理执行范围。', 'blocked；BR-02、BR-55–56；无，S＝O22及受管理执行范围。', /ticket BR-64.*前置/u],
+  ['实施票早于依赖完成', 'blocked；BR-02、BR-55–56；无，S＝O22及O21的进程约束。', 'completed；BR-02、BR-55–56；无，S＝O22及O21的进程约束。', /ticket BR-63.*依赖/u],
+  ['RG映射未登记实施票', '| RG05 | 动态shell、PTY及其派生进程约束 | BR-55 | BR-63 | mapped |', '| RG05 | 动态shell、PTY及其派生进程约束 | BR-55 | BR-99 | mapped |', /RG05.*实施票/u],
+  ['RG映射verified但实施票未完成', '| RG06 | MCP SDK spawn与hooks的进程边界（插件直接I/O已按BR-62裁决属宿主信任域、不设进程内边界） | BR-56、BR-62 | BR-63、BR-64 | mapped |', '| RG06 | MCP SDK spawn与hooks的进程边界（插件直接I/O已按BR-62裁决属宿主信任域、不设进程内边界） | BR-56、BR-62 | BR-63、BR-64 | verified |', /RG06.*verified/u],
+]) {
+  test(name + ' 必须阻断', () => {
+    const extra = replaceTicketText(ROOT_TICKETS, from, to)
+    const result = check(() => {}, extra)
+    assert.equal(result.passed, false)
+    assert.match(result.violations.join('\n'), pattern)
   })
 }
 

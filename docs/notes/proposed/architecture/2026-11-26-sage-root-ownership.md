@@ -216,3 +216,33 @@ BR-62进程内fs拦截候选两次运行被反驳（`getBuiltinModule`/`worker_t
 ### Verification
 
 证据[`2026-11-27-br56-production-seam.json`](../../../evidence/2026-11-27-br56-production-seam.json)：两次运行均退出0，14例全过；真实provider对照泄漏证明链上缺口属实。门禁与票据测试以提交前实测为准。未运行组合应用、真实插件、非darwin平台。
+
+## Sage侧实施票登记（2026-11-27）
+
+### Problem
+
+BR-55 E6与BR-56两轮生产接缝实验候选均未被反驳，两条生产注入点已在真实pin模块上证实（hooks腿＝组合期替换`ctx.sandbox` provider；MCP腿＝`mcp.ts`保存期command/args改写），但Sage侧实现代码不存在。按用户指示把两条注入点登记为实施票。
+
+### Decision
+
+- 新增BR-63（Sage-owned `ctx.sandbox` provider替换＋单profile生成器）与BR-64（`mcp.ts`保存期stdio command/args包装），均为type `implementation`、status `blocked`；依赖BR-02、BR-55–56，BR-64另依赖BR-63复用profile生成器。
+- PTY覆盖已核实：`dsh-terminal-bash`同样路由`sandbox.confine`→`spawnTerminal`（`lib/index.js:975,1046-1060`），BR-63的provider替换覆盖shell/PTY/hooks三类消费者，RG05可整体映射至BR-63。
+- RG表更新：RG05→BR-63 mapped；RG06义务文本按BR-62裁决修订（插件直接I/O属宿主信任域、不设进程内边界）→BR-63、BR-64 mapped。其余RG保持unexpanded，正式展开仍归BR-61（其类型行已注明纳入既有映射）。
+- 门禁同步：票据序列BR-01–64、根票据范围BR-54–64、BR-63/64类型规则显式列为implementation、必需依赖表新增两票、BR-03必需依赖扩至BR-54–64、`rootImplementationTickets`登记集合改为{BR-63,BR-64}、负例同步新增7例。
+- BR-61保持blocked且依赖不变：其任务②的剩余展开范围相应缩小为RG01–04、07–16。
+
+### Alternatives considered
+
+- **单票合并BR-63/64**：两条注入点、两个消费者腿，实验票本就分票（BR-55/56），实施票保持同粒度；合并会让Red→Green混合两个接缝。拒绝。
+- **RG保持unexpanded待BR-61统一映射**：会让已登记实施票与义务表失真（义务明明已有具名实施票却标无），BR-61复核时还需返工修正。映射现在做、BR-61复核时确认，状态更诚实。
+- **BR-63/64依赖BR-61**：BR-61是展开/复核计划票，实施票依赖它会造成「等计划完成才可实施」的串行化，且BR-61自身在等前置实证；依赖证据票（55/56）已足够。拒绝。
+
+### Consequences
+
+- O22消费边界链首次出现具名实施票：RG05/RG06从unexpanded转mapped，verified仍需代码落地＋同版本运行证据。
+- BR-03依赖闭包扩至BR-54–64；BR-61剩余展开范围缩小。
+- 插件I/O信任边界裁决传导至RG06义务文本——「插件进程内边界」义务不再存在。
+
+### Verification
+
+门禁`billing-desktop-reuse-admission.mjs`本体与测试套件通过为准；本票登记不含产品代码施工，未运行产品验证。

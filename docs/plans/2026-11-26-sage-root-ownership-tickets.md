@@ -125,7 +125,7 @@ source: human+ai
 
 ### BR-61 · 具名实施票展开与准入复核
 - **仓／状态／依赖／P**：Sage；blocked；BR-54–60、BR-62；无，S＝O01–O22。
-- **类型／规模**：planning；executionFit: fits-one-run。当前阻塞为前置实证/合同未完成；本票只有计划产物，不包含产品实施。
+- **类型／规模**：planning；executionFit: fits-one-run。当前阻塞为前置实证/合同未完成；本票只有计划产物，不包含产品实施。BR-63/BR-64已于2026-11-27由用户授权预登记为RG05/RG06实施票，本票复核时纳入既有映射而非重复展开。
 - **允许／复用**：本子票据、BR-03汇总入口、ADR/Note和必要台账校验。不改产品、pin、页面主责或设计判据。
 - **任务**：①核对54–58、62的实证及59–60的已确认合同，发现证据缺口退回所属票；②将RG义务逐项展开为新编号的单结果实施票，每票具名文件、最多5–7项实际任务及Red/Green；③固定无环依赖，共同前置覆盖54–60、62，禁止只通过一条路径提前接入业务；④将O01–O22分配到实现/负例/集成证据，并独立复核退出总装配、文件来源和维护机制没有遗漏；⑤更新BR-03直接依赖全部必需实施票，同步准入门禁并获用户确认计划后才完成。
 - **Red → Green**：RG空悬、未知方案假标fits-one-run、C/D/M伪编号依赖、仅研究完成便解锁BR-03均Red；所有义务有真实实施票和有界验收、BR-03不能越过任何必需票才Green。RG映射完成不等于实施verified。
@@ -145,9 +145,29 @@ source: human+ai
 - **Red → Green**：插件可绕过任何Sage接缝直读A根为Red；真实插件加载路径受约束、普通插件能力保留才Green。进程内拦截不可证即blocked，不以禁用插件体系求绿。
 - **停止／回退**：需改pin loader、信任边界不可证或必须新建第二文件服务即停并裁决；不连接真实账号、远程插件或凭据。
 
-## 3. 必须展开的实施义务
+## 3. 已登记根守卫实施票
 
-本表固定未完成义务，不是另一套可执行票。每项最终可对应多张实施票，但每个实际消费者/写入者只能有一个实现主责。`unexpanded`表示没有实施票；`mapped`表示已具名映射；`verified`要求所有对应实施票完成且有同版本运行证据。当前全部`unexpanded`。不能删行缩分母。
+以下两票由用户授权于2026-11-27预登记：对应机制已经BR-55 E6与BR-56两轮生产接缝实验在真实pin模块上证实（候选均未被反驳），此处只登记实施范围，不含运行许可。其余RG义务的正式展开仍归BR-61。
+
+### BR-63 · Sage-owned沙箱provider实施（ctx.sandbox替换）
+- **仓／状态／依赖／P**：Sage；blocked；BR-02、BR-55–56；无，S＝O22及O21的进程约束。
+- **类型／规模**：implementation；executionFit: fits-one-run。provider替换与profile生成为单一结果；MCP腿归BR-64。本票是RG05与RG06 hooks腿的具名实施票。
+- **允许／复用**：同pin `dsh-sandbox`的`writableRoots(policy)`、`dsh-sandbox-local`的confine/enforcement/denial签名契约、`dsh-bash-sandbox`/`dsh-terminal-bash`/`dsh-hook-protocol`的`ctx.sandbox.confine`调用面；BR-55 E6与BR-56生产接缝证据；Sage组合装配点。pin零改动。
+- **任务**：①实现SBPL profile生成器——单份`(allow default)`＋`(deny file-read* (subpath <受保护根>...))`＋写约束复刻provider语义（`(deny file-write*)`＋`(allow file-write* /dev/null＋可写根)`），可写根由同pin`writableRoots(policy)`逐项计算；②实现Sage-owned sandbox provider：`confine(argv,policy)`返回`[sandbox-exec,-p,<profile>,--,...argv]`并提供seatbelt enforcement/denial签名元数据，`danger-full-access`保持显式绕过语义不变；③在Sage组合装配点替换`ctx.sandbox` provider，不改pin executor；④核对消费者覆盖——`SandboxBashExecutor`（shell工具）、`dsh-terminal-bash`（PTY，已核实同样路由`sandbox.confine`→`spawnTerminal`）、command hook（`ctx.shell`→`bash.execute`链）均被同一provider覆盖，未覆盖消费者如实登记；⑤受保护根集合变更时的profile重建/缓存失效；⑥正负例测试：合成A/B根下读拒/读写/写拒矩阵与`denied`分类。
+- **Red → Green**：provider未替换时A可读为现状Red基线；替换后真实消费者链（非探针直接spawn `sandbox-exec`）下shell/PTY/hook读A均拒、B读写正常、根外写拒、pin denial签名机制正确标`denied:true`才Green。仅profile生成器单测通过但真实消费者未约束为Red。
+- **停止／回退**：需改pin、`sandbox-exec`在目标平台不可用且无已验证替代载体、PTY腿实际不经`ctx.sandbox.confine`且无法另行约束、或provider替换破坏同会话非agent消费者即停并裁决；不以禁用shell/PTY/工具求绿。回退＝恢复原provider装配，不改已发生的执行结果。
+
+### BR-64 · MCP stdio保存期command/args包装实施
+- **仓／状态／依赖／P**：Sage；blocked；BR-02、BR-55–56、BR-63；无，S＝O22及受管理执行范围。
+- **类型／规模**：implementation；executionFit: fits-one-run。mcp.ts保存期包装为单一结果；provider归BR-63。本票是RG06 MCP腿的具名实施票。
+- **允许／复用**：`M/mcp.ts`的server注册/config层、`dsh-mcp-client`的`probeServer`/`StdioClientTransport`参数面、BR-63的profile生成器与`sandbox-exec`载体；合成stdio MCP server fixture。pin零改动，不连接真实MCP server。
+- **任务**：①在`M/mcp.ts`保存期对stdio server的`command`/`args`施加同一`sandbox-exec -p <sageProfile>`单层包装（直spawn不经provider，不构成嵌套），profile复用BR-63生成器与受保护根集合；②核对`probeServer`全路径（template resolve→createTransport→StdioClientTransport→Client握手→tools/list）在包装下的兼容；③MCP进程重启/失效/关闭回执在包装下保持；④SSE/HTTP等非stdio传输如实登记为不覆盖项，不扩大包装面；⑤正负例：未包装泄漏标记工具在列、包装后`callTool(A)`拒、`callTool(B)`/握手/重连正常。
+- **Red → Green**：只包装command不改args、或包装后握手/工具列表失败、或`callTool`仍可读A为Red；真实`probeServer`路径下stdio MCP server读A拒、普通MCP能力保留才Green。
+- **停止／回退**：`mcp.ts`无保存期command/args接缝、需改pin `dsh-mcp-client`、或无法排除非stdio传输的同等暴露面即停并登记缺口；不连接真实账号、远程MCP或凭据。回退＝恢复未包装的server config。
+
+## 4. 必须展开的实施义务
+
+本表固定未完成义务，不是另一套可执行票。每项最终可对应多张实施票，但每个实际消费者/写入者只能有一个实现主责。`unexpanded`表示没有实施票；`mapped`表示已具名映射；`verified`要求所有对应实施票完成且有同版本运行证据。当前RG05、RG06已mapped至BR-63/BR-64，其余`unexpanded`。不能删行缩分母。
 
 | ID | 必须展开的实施义务 | 展开输入责任 | 实施票 | 结论 |
 | --- | --- | --- | --- | --- |
@@ -155,8 +175,8 @@ source: human+ai
 | RG02 | main与文件桥的实际读写消费，包括workspace、preview/Office、成果/恢复、inbox文件投递 | BR-54 | 未展开 | unexpanded |
 | RG03 | 附件、文件型拖放、知识与技能导入的main-owned来源准入 | BR-57 | 未展开 | unexpanded |
 | RG04 | Host文件工具与直接搜索子进程拒绝受保护根 | BR-54 | 未展开 | unexpanded |
-| RG05 | 动态shell、PTY及其派生进程约束 | BR-55 | 未展开 | unexpanded |
-| RG06 | MCP SDK spawn与hooks的进程边界、插件直接I/O的进程内边界（原共同边界前提已被BR-56清点反驳） | BR-56、BR-62 | 未展开 | unexpanded |
+| RG05 | 动态shell、PTY及其派生进程约束 | BR-55 | BR-63 | mapped |
+| RG06 | MCP SDK spawn与hooks的进程边界（插件直接I/O已按BR-62裁决属宿主信任域、不设进程内边界） | BR-56、BR-62 | BR-63、BR-64 | mapped |
 | RG07 | canonical根独占、首次绑定竞争、运行期持有与崩溃恢复 | BR-59 | 未展开 | unexpanded |
 | RG08 | owner分类、OS密文原子事务、失败残留及trial混合状态拒绝 | BR-58、BR-59 | 未展开 | unexpanded |
 | RG09 | 设备认证门面与业务路径/初始化分离 | BR-59 | 未展开 | unexpanded |
@@ -175,7 +195,7 @@ source: human+ai
 - 根锁模块的unit测试不等于整根独占验收。RG07的最终运行证据须与RG11–13真实drain/退出协调集成验证。
 - RG16仅总装已完成的组件；不得包办其他义务的隐藏实现。任何未完成消费者都阻断激活交付，不增加临时放行开关或回退到旧无守卫路径。
 
-## 4. O判据覆盖与BR-03出口
+## 5. O判据覆盖与BR-03出口
 
 场景正文只在规范维护。下表是实现义务关联，不是通过记录。最终验收唯一归BR-03；同版本unit、故障注入、跨进程和冻结签名App证据分别登记。实际新操作须另行授权，未运行不填Green。
 
@@ -206,11 +226,11 @@ source: human+ai
 
 BR-03完成条件同时包括：本批前置通过；BR-61完成实施展开；RG全部对应具名实施票且verified；BR-03直接依赖这些实施票；O01–O22的最终证据完整；不回退清单通过。只有前置/合同/计划完成时，BR-03必须保持blocked。
 
-## 5. 台账与授权验证
+## 6. 台账与授权验证
 
-- 准入门禁固定总表53票与本表9票的唯一集合。校验依赖有效且无环、子票P为空、16项RG及22项O完整、BR-03不能从研究票直接变completed。
+- 准入门禁固定总表53票与本表11票的唯一集合。校验依赖有效且无环、子票P为空、16项RG及22项O完整、BR-03不能从研究票直接变completed。
 - 最低必需依赖保留原9张BR-03直接下游；completed票必须等待直接依赖completed。每个O判据保留最低RG关联，不允许只保留合法编号而缩减覆盖。
-- RG仅能映射门禁独立登记的根守卫实施票；当前登记集合为空。BR-02或研究票自报implementation不能放行。真正展开时同步更新编号集合、义务映射与负例。
+- RG仅能映射门禁独立登记的根守卫实施票；当前登记集合为BR-63、BR-64（2026-11-27用户授权预登记）。BR-02或研究票自报implementation不能放行。后续展开时同步更新编号集合、义务映射与负例。
 - 该门禁只验证计划结构和状态引用，不鉴定运行证据真假；实际完成仍需独立验收。不将文档校验称为产品测试。
 - 增加真正实施票时必须同批更新门禁期望集合与负例，不能让正文自报票数决定分母。
 - 现有61项身份/路径回归只是拆票前基线，不计BR-03验收。2026-11-26拆票回合未执行实验；后续具名执行与未运行范围只在各票记录。
