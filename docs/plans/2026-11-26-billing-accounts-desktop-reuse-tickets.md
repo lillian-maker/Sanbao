@@ -5,14 +5,14 @@ module: sage-shell
 topic: billing-accounts-desktop-reuse-tickets
 status: stable
 created: 2026-11-26
-updated: 2026-11-26
+updated: 2026-11-27
 owner: self
 source: human+ai
 ---
 
 # billing-accounts 桌面复用升级执行票据
 
-- 方案已批准；总表53票与[根归属子票据](2026-11-26-sage-root-ownership-tickets.md)8票共61票。BR-01准入与BR-02设计已完成；BR-03因必需实施片未展开而blocked，其余未实施。loop保持停止。`stable`是文档状态，不是实现状态。
+- 方案已批准；总表53票与[根归属子票据](2026-11-26-sage-root-ownership-tickets.md)8票共61票。BR-01准入、BR-02设计与BR-52隔离IdP商务scope已完成；BR-03因必需实施片未展开而blocked，其余未实施。loop保持停止。`stable`是文档状态，不是实现状态。
 - 决策：[ADR-0542](../adr/ADR-0542.md)；规范：[复用规格](../specs/2026-11-26-billing-accounts-desktop-reuse-spec.md)。
 - 页面／画板唯一清单：[surface-map](../specs/2026-11-26-billing-accounts-desktop-surface-map.json)。
 - 原型冻结：`lillian-maker/Sage-2.0@aecc23cbe39d7fb6e8e64454ac7a3592fa9e93f7`。只读源，不整分支覆盖当前账号分支或生产镜像。
@@ -438,11 +438,13 @@ source: human+ai
 ## 9. R2补充前置（保留既有票号与页面主责）
 
 ### BR-52 · 隔离 IdP 商务scope签发与Native配置交付
-- **仓／状态／依赖／P**：两仓＋隔离IdP运维；pending；BR-19；无，S＝全部desktop商务请求。
-- **允许／复用**：BR-19的scope/资源/client合同、已有Logto配置机制、`SAGE_OIDC_SCOPES`、`M/oidc-config.ts`与既有打包注入链及测试；仅获授权的隔离tenant配置与非敏感模板，不改生产配置。
+- **仓／状态／依赖／P**：两仓＋隔离IdP运维；completed；BR-19；无，S＝全部desktop商务请求。
+- **允许／复用**：BR-19的scope/资源/client合同、`M/oidc-adapter.ts`的token校验、已有Logto配置机制、`SAGE_OIDC_SCOPES`、`M/oidc-config.ts`与既有打包注入链及测试；仅获授权的隔离tenant配置与非敏感模板，不改生产配置。
 - **任务**：在隔离IdP登记最小商务权限及测试用户的显式授权，不批量扩大现有用户权限；更新对应Native授权请求和packaged配置，区分隔离issuer/resource/client；保留现有OIDC和refresh scope，对旧token缺权限提示重新授权而非假补scope；冻结App通过系统浏览器登录，main验签后核对资源aud与实际商务scope，再验证refresh后的权限。
 - **Red → Green**：只有服务端scope校验、只改env未进包、缺权限旧token仍当可用、用伪造token替代签发均为Red；已获授权和未获授权测试用户的真实Native签发正反例及refresh均符合最小权限合同，非敏感配置可重建，凭据不出main才Green。完整资源调用由BR-26验证。
 - **停止／回退**：隔离IdP或打包配置修改未获授权、权限模型未定即blocked；不删除scope校验求绿，不启用Google或修改生产Logto；回退精确配置并撤销本票测试授权/会话，不牵连既有用户。
+- **实现与证据（2026-11-27）**：隔离staging tenant登记`desktop.commerce.read`，创建`Sage desktop commerce reader`角色并只分配给staging测试用户；测试用户真实Native授权码＋PKCE正例签发`aud=https://api.staging.sagegogo.com`、`scope=desktop.commerce.read`，refresh grant同样携带；撤销角色后同一冻结App登录被拒，界面显示「登录未受理：需要先登录」，本地状态不变。`M/oidc-adapter.ts`补齐access token的非OIDC scope全量校验：缺scope登录返回`login-scope-missing`，refresh缺scope返回`identity-refresh-rejected`；定向30/30、OIDC与身份全量122/122通过，`tsc --noEmit`通过。冻结App `packaging-sage/staging/br52b/Sage.app`（0.2.2/1 arm64，Developer ID，internal，未公证，source 8a4fbf09＋dirty）通过系统浏览器登录并显示已登录。角色、API resource token TTL（临时60s，已恢复3600）与App会话已回收。证据：[BR-52记录](../evidence/2026-11-27-br52-isolated-idp-native-scope.json)。
+- **边界**：App级刷新计时器未走到——vault会话过期以ID token 1h为锚，短access token TTL只用于协议探针；refresh权限由真实IdP refresh grant与adapter单测覆盖，不宣称App UI过期演练。冻结App为脏工作树构建、internal签名，不是公开发布证据。
 
 ### BR-53 · App首登商务建档与返回恢复
 - **仓／状态／依赖／P**：两仓；pending；BR-06、BR-20、BR-21；无，S＝01、44–48，资料页主责仍为BR-24。

@@ -8,7 +8,7 @@ import { verifyAuthorizationCallback, verifyCompactJws, verifyIdToken, verifyPro
 import type { OidcConfig } from './oidc-config.js'
 import type { TokenVault, VaultRefreshMaterial } from './token-vault.js'
 
-export type LoginErrorCode = 'idp-unreachable' | 'callback-invalid' | 'token-verification-failed' | 'login-timeout' | 'login-in-progress' | 'login-superseded' | 'login-unconfigured'
+export type LoginErrorCode = 'idp-unreachable' | 'callback-invalid' | 'token-verification-failed' | 'login-scope-missing' | 'login-timeout' | 'login-in-progress' | 'login-superseded' | 'login-unconfigured'
 export type LoginOutcome = { readonly ok: true; readonly displayName: string | null } | { readonly ok: false; readonly code: LoginErrorCode }
 
 /** A3: a refresh either yields the replacement tokens or names why it did not. The manager turns
@@ -87,24 +87,36 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
 }
 
+/** OIDC protocol scopes are not resource permissions; every other requested scope must appear
+ * in the access token, or the token cannot authorize the commerce resource it names. */
+const OIDC_PROTOCOL_SCOPES = new Set(['openid', 'profile', 'email', 'phone', 'offline_access', 'urn:logto:scope:organizations'])
+
+function requiredResourceScopes(config: OidcConfig): readonly string[] {
+  return config.scopes.split(/\s+/).filter((scope) => scope !== '' && !OIDC_PROTOCOL_SCOPES.has(scope))
+}
+
+type AccessTokenCheck = 'ok' | 'invalid' | 'scope-missing'
+
 function verifyAccessToken(input: {
   readonly token: unknown
   readonly jwks: unknown
   readonly config: OidcConfig
   readonly expectedSubject: string
   readonly now: number
-}): boolean {
-  if (typeof input.token !== 'string' || input.token === '' || input.token.length > MAX_TOKEN_RESPONSE_BYTES) return false
+}): AccessTokenCheck {
+  if (typeof input.token !== 'string' || input.token === '' || input.token.length > MAX_TOKEN_RESPONSE_BYTES) return 'invalid'
   const jws = verifyCompactJws({ untrustedToken: input.token, jwks: input.jwks, acceptedAlgs: ['RS256', 'ES256', 'ES384'] })
-  if (!jws.ok || !isRecord(jws.payload)) return false
+  if (!jws.ok || !isRecord(jws.payload)) return 'invalid'
   const payload = jws.payload
-  if (payload.iss !== input.config.issuer) return false
+  if (payload.iss !== input.config.issuer) return 'invalid'
   const audience = payload.aud
   const audienceOk = typeof audience === 'string'
     ? audience === input.config.resource
     : Array.isArray(audience) && audience.includes(input.config.resource)
-  if (!audienceOk || payload.sub !== input.expectedSubject) return false
-  return typeof payload.exp === 'number' && Number.isFinite(payload.exp) && payload.exp > input.now - 60
+  if (!audienceOk || payload.sub !== input.expectedSubject) return 'invalid'
+  if (typeof payload.exp !== 'number' || !Number.isFinite(payload.exp) || payload.exp <= input.now - 60) return 'invalid'
+  const granted = typeof payload.scope === 'string' ? payload.scope.split(/\s+/).filter((scope) => scope !== '') : []
+  return requiredResourceScopes(input.config).every((scope) => granted.includes(scope)) ? 'ok' : 'scope-missing'
 }
 
 async function fetchJsonWithLimit(fetchImpl: typeof fetch, url: string, limit: number): Promise<unknown | undefined> {
@@ -225,9 +237,10 @@ export function createOidcAdapter(deps: OidcAdapterDeps) {
           return { ok: false, code: 'token-verification-failed' }
         }
         const accessToken = record.access_token
-        if (typeof accessToken !== 'string' ||
-            !verifyAccessToken({ token: accessToken, jwks, config, expectedSubject: claims.sub, now: deps.now() })) {
-          return { ok: false, code: 'token-verification-failed' }
+        if (typeof accessToken !== 'string') return { ok: false, code: 'token-verification-failed' }
+        const accessCheck = verifyAccessToken({ token: accessToken, jwks, config, expectedSubject: claims.sub, now: deps.now() })
+        if (accessCheck !== 'ok') {
+          return { ok: false, code: accessCheck === 'scope-missing' ? 'login-scope-missing' : 'token-verification-failed' }
         }
         const displayName = typeof claims.name === 'string' ? claims.name
           : typeof claims.username === 'string' ? claims.username : null
@@ -322,8 +335,8 @@ export function createOidcAdapter(deps: OidcAdapterDeps) {
         const keys = (jwks as { keys?: unknown[] }).keys
         if (!Array.isArray(keys) || keys.length > MAX_JWKS_KEYS) return { ok: false, code: 'identity-refresh-unavailable' }
         if (!material.verifiedClaims ||
-            !verifyAccessToken({ token: record.access_token, jwks, config,
-              expectedSubject: material.verifiedClaims.subject, now: deps.now() })) {
+            verifyAccessToken({ token: record.access_token, jwks, config,
+              expectedSubject: material.verifiedClaims.subject, now: deps.now() }) !== 'ok') {
           return { ok: false, code: 'identity-refresh-rejected' }
         }
 

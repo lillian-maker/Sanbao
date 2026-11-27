@@ -128,6 +128,32 @@ describe('oidc-adapter happy path', () => {
     })
   })
 
+  it('rejects an access token missing a requested resource scope and names re-authorization', async () => {
+    const idp = await fakeIdp()
+    const deps = makeDeps(idp, {
+      config: { ...TEST_OIDC_CONFIG, scopes: 'openid profile offline_access desktop.commerce.read' },
+    })
+    deps.setTokenResponse({
+      access_token: idp.accessToken({ sub: 'user-1', scope: 'openid profile offline_access' }),
+      id_token: idp.idToken({ name: 'Alice', sub: 'user-1' }),
+    })
+    const { result } = await driveLogin(deps)
+    expect(result).toEqual({ ok: false, code: 'login-scope-missing' })
+  })
+
+  it('accepts an access token that carries the requested resource scope', async () => {
+    const idp = await fakeIdp()
+    const deps = makeDeps(idp, {
+      config: { ...TEST_OIDC_CONFIG, scopes: 'openid profile offline_access desktop.commerce.read' },
+    })
+    deps.setTokenResponse({
+      access_token: idp.accessToken({ sub: 'user-1', scope: 'openid profile offline_access desktop.commerce.read' }),
+      id_token: idp.idToken({ name: 'Alice', sub: 'user-1' }),
+    })
+    const { result } = await driveLogin(deps)
+    expect(result).toEqual({ ok: true, displayName: 'Alice' })
+  })
+
   it('falls back to username when name claim is absent', async () => {
     const idp = await fakeIdp()
     const deps = makeDeps(idp)
