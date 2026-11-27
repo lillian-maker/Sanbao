@@ -64,6 +64,18 @@ interface SessionsProvider {
   list(): unknown
 }
 /** The base's workspace-file service: positional methods, scope first (ADR-0207). */
+interface RemoteAccessProvider {
+  allows(input: { readonly kind: 'session', readonly id: string }): boolean
+}
+interface SessionQuerySearchProvider {
+  searchSessions(input: {
+    readonly query: string
+    readonly eventFilters?: readonly unknown[]
+    readonly limit?: number
+    readonly cursor?: string
+  }, exec?: { readonly signal?: AbortSignal }): Promise<unknown>
+  listSessions(signal?: AbortSignal): Promise<unknown>
+}
 interface SessionControllerProvider {
   create(input: { readonly cwd: string, readonly agentPreset?: string }): unknown
   /** A17: install one Session-local model selection. */
@@ -1812,22 +1824,70 @@ export async function resolveBridgeCall(ctx: BridgeContext, endpoint: string, pa
   }
 
   if (endpoint === 'session/search') {
-    const record = readWorkspaceRequest(payload, ['query'])
-    if (record === undefined) return { ok: false, code: 'bridge-payload-invalid' }
-    if (typeof record.query !== 'string') return { ok: false, code: 'bridge-payload-invalid' }
+    const record = readRequestWithOptional(payload, ['query'], ['cursor', 'limit'])
+    if (record === undefined || typeof record.query !== 'string') return { ok: false, code: 'bridge-payload-invalid' }
     const query = record.query.trim()
     // The base's own bounds: non-empty, at most 500 UTF-16 code units, no NUL.
     if (query === '' || query.length > 500 || query.includes('\u0000')) return { ok: false, code: 'bridge-search-query-rejected' }
+    const cursor = record.cursor
+    if (cursor !== undefined && (typeof cursor !== 'string' || cursor === '' || cursor.length > 4096)) {
+      return { ok: false, code: 'bridge-payload-invalid' }
+    }
+    const limit = record.limit === undefined ? 20 : record.limit
+    if (typeof limit !== 'number' || !Number.isSafeInteger(limit) || limit < 1 || limit > 50) {
+      return { ok: false, code: 'bridge-payload-invalid' }
+    }
     // US-087: the absence of the query engine is a named state, checked before the call (the
     // controller's own first act) — never folded into "no results".
-    if (ctx.get('sessionQuery') === undefined) return { ok: false, code: 'bridge-search-unavailable' }
-    const sessions = ctx.get('sessionController') as Partial<SessionControllerProvider> | undefined
-    if (typeof sessions?.search !== 'function') return { ok: false, code: 'bridge-provider-unavailable' }
+    const engine = ctx.get('sessionQuery') as Partial<SessionQuerySearchProvider> | undefined
+    if (engine === undefined) return { ok: false, code: 'bridge-search-unavailable' }
+    if (typeof engine.searchSessions !== 'function' || typeof engine.listSessions !== 'function') {
+      return { ok: false, code: 'bridge-provider-unavailable' }
+    }
+    // Ticket 021's authorization face: only visible, remotely allowed sessions may cross.
+    const access = ctx.get('remoteAccess') as Partial<RemoteAccessProvider> | undefined
+    if (typeof access?.allows !== 'function') return { ok: false, code: 'bridge-provider-unavailable' }
     const cancellation = new AbortController()
     try {
-      const page = await sessions.search({ query }, cancellation.signal)
-      return crossable(page)
+      const visible = await engine.listSessions(cancellation.signal)
+      if (!Array.isArray(visible)) return { ok: false, code: 'bridge-search-failed' }
+      const visibleIds = new Set<string>()
+      for (const entry of visible) {
+        if (isRecord(entry) && isRecord(entry.header) && typeof entry.header.id === 'string'
+          && typeof entry.header.cwd === 'string') visibleIds.add(entry.header.id)
+      }
+      const page = await engine.searchSessions({
+        query,
+        eventFilters: [
+          { kind: 'type', values: ['user/message', 'assistant/message'] },
+          { kind: 'surface', values: ['current'] },
+        ],
+        limit,
+        ...(cursor === undefined ? {} : { cursor }),
+      }, { signal: cancellation.signal })
+      if (!isRecord(page) || !Array.isArray(page.items)
+        || (page.nextCursor !== undefined && typeof page.nextCursor !== 'string')) {
+        return { ok: false, code: 'bridge-search-failed' }
+      }
+      const items: Array<{ readonly sessionId: string, readonly snippet: string }> = []
+      const seen = new Set<string>()
+      for (const hit of page.items) {
+        if (!isRecord(hit) || !isRecord(hit.header) || typeof hit.header.id !== 'string' || !isRecord(hit.bestMatch)) continue
+        const sessionId = hit.header.id
+        const best = hit.bestMatch
+        if (!visibleIds.has(sessionId) || !access.allows({ kind: 'session', id: sessionId }) || seen.has(sessionId)) continue
+        if (best.sessionId !== sessionId || best.surface !== 'current' || typeof best.snippet !== 'string'
+          || (best.type !== 'user/message' && best.type !== 'assistant/message')) continue
+        seen.add(sessionId)
+        items.push({ sessionId, snippet: Array.from(best.snippet).slice(0, 240).join('') })
+        if (items.length >= limit) break
+      }
+      const nextCursor = page.nextCursor
+      return { ok: true, result: { items, hasMore: nextCursor !== undefined, ...(nextCursor === undefined ? {} : { nextCursor }) } }
     } catch (error) {
+      if (error !== null && typeof error === 'object' && (error as { code?: unknown }).code === 'SESSION_QUERY_STALE_CURSOR') {
+        return { ok: false, code: 'bridge-search-cursor-stale' }
+      }
       return { ok: false, code: classifyProviderFailure(error) }
     } finally {
       cancellation.abort()

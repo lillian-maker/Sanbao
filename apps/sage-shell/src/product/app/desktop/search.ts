@@ -21,7 +21,7 @@ export interface DesktopSearchSessionHit {
 /** The base's bounded session search. An unmounted query engine is `unavailable`, a failed call is
  *  `failed` — neither may be shown as "no hits" (contracts.ts `SearchSessionsSection`). */
 export type DesktopSearchSessions =
-  | { readonly state: 'available'; readonly items: readonly DesktopSearchSessionHit[]; readonly hasMore: boolean }
+  | { readonly state: 'available'; readonly items: readonly DesktopSearchSessionHit[]; readonly hasMore: boolean; readonly nextCursor?: string }
   | { readonly state: 'unavailable'; readonly code: string }
   | { readonly state: 'failed'; readonly code: string }
 
@@ -86,7 +86,8 @@ function parseSessions(value: unknown): DesktopSearchSessions | null {
       if (!isRecord(candidate) || !nonEmpty(candidate.sessionId) || typeof candidate.snippet !== 'string') return null
       items.push({ sessionId: candidate.sessionId, snippet: candidate.snippet })
     }
-    return { state: 'available', items, hasMore: value.hasMore }
+    const nextCursor = typeof value.nextCursor === 'string' && value.nextCursor !== '' ? value.nextCursor : undefined
+    return { state: 'available', items, hasMore: value.hasMore, ...(nextCursor === undefined ? {} : { nextCursor }) }
   }
   if ((value.state === 'unavailable' || value.state === 'failed') && nonEmpty(value.code)) {
     return { state: value.state, code: value.code }
@@ -122,7 +123,7 @@ export function classifySearchOutcome(input: unknown): DesktopSearchOutcome {
 
 /** POST one bounded query to the search route. A locally invalid query is refused before any
  *  request; transport failures and malformed outcomes never become a synthesized result. */
-export async function searchDesktop(query: string): Promise<DesktopSearchOutcome> {
+export async function searchDesktop(query: string, cursor?: string): Promise<DesktopSearchOutcome> {
   const trimmed = query.trim()
   if (trimmed === '' || trimmed.length > SEARCH_QUERY_MAX_LENGTH) {
     return { kind: 'refused', code: 'invalid-search-request' }
@@ -131,7 +132,7 @@ export async function searchDesktop(query: string): Promise<DesktopSearchOutcome
     const response = await fetch(SAGE_SEARCH_PATH, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ query: trimmed }),
+      body: JSON.stringify(cursor === undefined ? { query: trimmed } : { query: trimmed, cursor }),
       cache: 'no-store',
       signal: AbortSignal.timeout(SAGE_REQUEST_TIMEOUT_MS),
     })

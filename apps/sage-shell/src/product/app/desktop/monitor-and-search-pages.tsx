@@ -18,6 +18,14 @@ import {
 import { readDesktopMcpServers, type DesktopMcpCatalog } from './lifecycle-actions.js'
 import { readSessionWindowBag, writeSessionWindowBag } from './settings-view.js'
 import { searchDesktop, SEARCH_MATCHED_FIELD_LABELS, type DesktopSearchOutcome, type DesktopSearchSessions } from './search.js'
+import { Modal } from './dialog.js'
+
+/** BR-05: global search is an overlay over the current page, not a page replacement. */
+export function SearchOverlay({ onClose, ...search }: { readonly onClose: () => void } & Parameters<typeof SearchPage>[0]): ReactNode {
+  return <Modal role="dialog" label="搜索" className="search-dialog" initialFocus="textarea[aria-label='搜索查询']" restoreFocus={false} onClose={onClose}>
+    <SearchPage {...search} onClose={onClose} />
+  </Modal>
+}
 import { SEARCH_FILTERS, computeFederatedHits, FederatedSectionView, type FederatedSearchInputs, type SearchFilter } from './search-federated.js'
 import { readCommandRecents, recordCommandPick } from './command-recents.js'
 import { explainRefusal } from './reason-copy.js'
@@ -523,17 +531,22 @@ export function ExtensionsPage({ controller, onUseSkill, onCreateViaChat }: { re
  * would be a second place to type the same word. What the page channel adds is the thing typing
  * cannot do — reaching a page whose name you cannot remember, by pinyin initials.
  */
-export function SearchPage({ navigate, restoreFocus, onOpenMatter, federated }: { readonly navigate: (page: any) => void; readonly restoreFocus?: () => void; readonly onOpenMatter?: (matterRef: string) => void; readonly federated?: FederatedSearchInputs }): ReactNode {
+export function SearchPage({ navigate, restoreFocus, onOpenMatter, federated, onClose, onReturnToTask }: { readonly navigate: (page: any) => void; readonly restoreFocus?: () => void; readonly onOpenMatter?: (matterRef: string) => void; readonly federated?: FederatedSearchInputs; readonly onClose?: () => void; readonly onReturnToTask?: () => void }): ReactNode {
   const [query, setQuery] = useState('')
   const [outcome, setOutcome] = useState<DesktopSearchOutcome | undefined>(undefined)
   const [notice, setNotice] = useState('')
   const [busy, setBusy] = useState(false)
+  const [loadingMore, setLoadingMore] = useState(false)
   const [activeIndex, setActiveIndex] = useState(0)
   const [filter, setFilter] = useState<SearchFilter>('all')
   const composing = useRef(false)
   const queryRef = useRef<HTMLTextAreaElement>(null)
   const resultsRef = useRef<HTMLDivElement>(null)
   const readOutcome = outcome?.kind === 'read' ? outcome : null
+  const closeSearch = () => {
+    if (onClose !== undefined) onClose(); else navigate('新任务')
+    restoreFocus?.()
+  }
   const matterCount = readOutcome === null ? null : readOutcome.matters.length
   const sessionCount = readOutcome !== null && readOutcome.sessions.state === 'available' ? readOutcome.sessions.items.length : null
   const fedHits = computeFederatedHits(query, federated ?? {})
@@ -573,6 +586,22 @@ export function SearchPage({ navigate, restoreFocus, onOpenMatter, federated }: 
     navigate(candidate.page)
     restoreFocus?.()
   }
+  const loadMoreSessions = () => {
+    if (loadingMore || readOutcome === null || readOutcome.sessions.state !== 'available' || readOutcome.sessions.nextCursor === undefined) return
+    const cursor = readOutcome.sessions.nextCursor
+    setLoadingMore(true)
+    void searchDesktop(readOutcome.query, cursor).then(next => {
+      setLoadingMore(false)
+      if (next.kind !== 'read' || next.sessions.state !== 'available') { setNotice('加载更多未完成，请重试。'); return }
+      const nextSessions = next.sessions
+      setOutcome(previous => {
+        if (previous === undefined || previous.kind !== 'read' || previous.sessions.state !== 'available') return next
+        const previousItems = previous.sessions.items
+        const seen = new Set(previousItems.map(item => item.sessionId))
+        return { ...next, matters: previous.matters, sessions: { ...nextSessions, items: [...previousItems, ...nextSessions.items.filter(item => !seen.has(item.sessionId))] } }
+      })
+    })
+  }
   const submit = () => {
     if (busy) return
     if (query.trim() === '') { setOutcome(undefined); setNotice('请输入查询内容。'); return }
@@ -598,11 +627,12 @@ export function SearchPage({ navigate, restoreFocus, onOpenMatter, federated }: 
     if (event.nativeEvent.isComposing || composing.current || event.keyCode === 229) return
     if (event.key === 'Escape') {
       event.preventDefault()
-      navigate('新任务')
-      restoreFocus?.()
+      closeSearch()
     }
   }}>
-    <h1>搜索</h1>
+    <div className="search-head"><h1>搜索</h1>
+      <button type="button" className="text-button" aria-label="关闭搜索" onClick={closeSearch}>返回</button>
+    </div>
     <div className="search-form">
       <textarea ref={queryRef} aria-label="搜索查询" placeholder="输入查询内容…" rows={2} value={query}
         onChange={event => { setQuery(event.target.value); setActiveIndex(0) }}
@@ -685,8 +715,11 @@ export function SearchPage({ navigate, restoreFocus, onOpenMatter, federated }: 
           }
           setNotice(`已选中会话命中记录（${shortSessionId(sid)}）。`)
         }} />
+      {readOutcome?.sessions.state === 'available' && readOutcome.sessions.nextCursor !== undefined
+        ? <button type="button" className="text-button" aria-label="加载更多会话结果" disabled={loadingMore} onClick={loadMoreSessions}>{loadingMore ? '加载中…' : '加载更多会话结果'}</button>
+        : null}
     </div>}
-    <button className="text-button" onClick={() => { navigate('新任务'); restoreFocus?.() }}>返回任务输入</button>
+    <button className="text-button" onClick={() => { if (onReturnToTask !== undefined) onReturnToTask(); else { navigate('新任务'); restoreFocus?.() } }}>返回任务输入</button>
   </section>
 }
 

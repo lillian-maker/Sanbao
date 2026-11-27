@@ -16,16 +16,14 @@ import { workspaceGlyph, workspaceTone } from './workspace-appearance.js'
 // needs me → to accept); 「资源」 is what a task draws on. 新任务 lives under the logo, outside
 // this list. The figma-surface-alignment gate reads this array's order.
 const navigation = [
-  { label: '搜索', icon: 'search', group: 'top' },
-  { label: '进行中', icon: 'progress', group: 'work' },
-  { label: '收件', icon: 'bell', group: 'work' },
-  { label: '成果', icon: 'check', group: 'work' },
-  { label: '专家', icon: 'expert', group: 'resource' },
-  { label: '知识中心', icon: 'book', group: 'resource' },
-  { label: '扩展', icon: 'puzzle', group: 'resource' },
-  { label: '自动化', icon: 'clock', group: 'resource' },
+  { label: '搜索', icon: 'search' },
+  { label: '专家', icon: 'expert' },
+  { label: '知识中心', icon: 'book' },
+  { label: '扩展', icon: 'puzzle' },
+  { label: '收件', icon: 'bell' },
+  { label: '成果', icon: 'check' },
+  { label: '自动化', icon: 'clock' },
 ] as const
-const NAV_GROUPS = [{ id: 'top', title: null }, { id: 'work', title: '工作' }, { id: 'resource', title: '资源' }] as const
 
 export function ReadStatus({ state, retry, busy }: { readonly state: DesktopReadState; readonly retry: () => void; readonly busy: boolean }): ReactNode {
   let content: ReactNode
@@ -564,12 +562,12 @@ export function Sidebar({ page, navigate, account, preferences, workspaceTitle, 
       </div>
       <div className="sidebar-primary">
         <button className={`sidebar-row new-task ${page === '新任务' ? 'active' : ''}`} aria-label="新任务" title="新任务" aria-current={page === '新任务' ? 'page' : undefined} onClick={() => navigate('新任务')}><Icon name="compose" />新任务<kbd className="sidebar-kbd">⌘N</kbd></button>
-        {NAV_GROUPS.map(group => <div key={group.id} className="sidebar-group" role="group" {...(group.title === null ? {} : { 'aria-label': group.title })}>
-          {group.title === null ? null : <div className="sidebar-group-label" aria-hidden="true">{group.title}</div>}
-          {navigation.filter(item => item.group === group.id).map(item => <div key={item.label}>{row(item.label, item.icon,
+        <div className="sidebar-group" role="group">
+          {navigation.map(item => <div key={item.label}>{row(item.label, item.icon,
             navBadge(item.label), item.label === '搜索' ? searchTrigger : undefined)}</div>)}
-        </div>)}
+        </div>
         <div className="sidebar-divider" />
+        {row('进行中', 'progress', navBadge('进行中'))}
         <div className="sidebar-label"><button type="button" className="sidebar-label-link" aria-label="工作区" title="工作区" aria-current={page === '工作区' ? 'page' : undefined} onClick={() => navigate('工作区')}>工作区</button><span className="sidebar-label-actions">
           <button type="button" className="sidebar-label-link" aria-label="全部任务" onClick={() => navigate('全部任务')}>全部任务</button>
         </span></div>

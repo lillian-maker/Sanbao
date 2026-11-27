@@ -426,3 +426,25 @@ describe('T03-E the search page navigates to a page by pinyin initials', () => {
   })
 
 })
+
+describe('BR-05 session search pagination', () => {
+  it('loads the next page with the cursor and appends without duplicates', async () => {
+    const container = await openSearch()
+    requests.mockResolvedValueOnce(json({
+      state: 'read', query: '订单', matters: [],
+      sessions: { state: 'available', items: [{ sessionId: 's-1', snippet: '第一段' }], hasMore: true, nextCursor: 'c-1' },
+    }))
+    await runSearch(container, '订单')
+    expect(container.querySelectorAll('.search-session')).toHaveLength(1)
+
+    requests.mockResolvedValueOnce(json({
+      state: 'read', query: '订单', matters: [],
+      sessions: { state: 'available', items: [{ sessionId: 's-1', snippet: '第一段' }, { sessionId: 's-2', snippet: '第二段' }], hasMore: false },
+    }))
+    click(button(container, '加载更多会话结果'))
+    await settle()
+    expect(container.querySelectorAll('.search-session')).toHaveLength(2)
+    expect(container.querySelector('[aria-label="加载更多会话结果"]')).toBeNull()
+    expect(JSON.parse(String(requests.mock.calls[1]?.[1]?.body))).toEqual({ query: '订单', cursor: 'c-1' })
+  })
+})

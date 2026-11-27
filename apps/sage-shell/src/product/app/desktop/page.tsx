@@ -3,7 +3,7 @@ import { homeMatterSections } from './home-matter-sections.js'
 export { MatterSection, WorkspacePage } from './workspace-and-matter-pages.js'
 import { WorkspacePage } from './workspace-and-matter-pages.js'
 export { ExtensionsPage, SearchPage } from './monitor-and-search-pages.js'
-import { ExtensionsPage, SearchPage } from './monitor-and-search-pages.js'
+import { ExtensionsPage, SearchOverlay } from './monitor-and-search-pages.js'
 import { ReadStatus, Sidebar, sidebarMatterGroups, workspaceSummaryOf, type DesktopAccountState } from './desktop-sidebar-shell.js'
 export type { DesktopAccountState }
 import { HomeContent } from './desktop-home-content.js'
@@ -11,7 +11,6 @@ import { useQuickStart } from './use-quick-start.js'
 import { useComposerWorkspacePick } from './composer-workspace-pick.js'
 import { createSidebarMatterAction, createSidebarMatterBatch } from './sidebar-matter-actions.js'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-
 import { SAGE_LOGIN_PATH, SAGE_LOGOUT_PATH, SAGE_REQUEST_TIMEOUT_MS, type SageRuntimeStatus } from '../../contracts.js'
 import { readDesktopBootstrapState, readDesktopState, type DesktopBootstrapRead, type DesktopRead } from './client.js'
 import { selectDesktopMatter } from './matter-selection.js'
@@ -69,7 +68,6 @@ import {
 // reads bootstrap, never fires login (ADR-0266 D4).
 const ACCOUNT_CONVERGENCE_INTERVAL_MS = 2_000
 const ACCOUNT_CONVERGENCE_MAX_ATTEMPTS = 150
-
 // W2c (2026-11-20): the topline status chip's short labels. `runtime.message` stays the long
 // form for state panels; a 11px chip needs the three-word answer, same terms.
 const SHELL_RUNTIME_LABEL: Record<SageRuntimeStatus, string> = {
@@ -88,7 +86,9 @@ export function DesktopPage({
   readonly readBootstrap?: () => Promise<DesktopBootstrapRead>
   readonly preferencesController?: DevicePreferencesController
 }): ReactNode {
-  const [page, setPage] = useState<Page>('新任务')
+  const [page, setPage] = useState<Page>('新任务'); const [searchOpen, setSearchOpen] = useState(false); const [focusTaskInput, setFocusTaskInput] = useState(0)
+  useEffect(() => { setSearchOpen(false) }, [page])
+  useEffect(() => { if (focusTaskInput > 0) document.querySelector<HTMLTextAreaElement>('textarea[aria-label="任务输入"]')?.focus({ preventScroll: true }) }, [focusTaskInput])
   const [activeExpert, setActiveExpert] = useState<ExpertRecord | null>(null)
   const [preferencesController] = useState(() => suppliedPreferencesController ?? createDevicePreferencesController())
   const [preferencesSnapshot, setPreferencesSnapshot] = useState(() => preferencesController.snapshot())
@@ -306,7 +306,7 @@ export function DesktopPage({
         setPage('账号与设置')
       } else if (ev.key.toLowerCase() === 'k') {
         ev.preventDefault()
-        setPage('搜索')
+        setSearchOpen(true)
       } else if (ev.key === ',') {
         ev.preventDefault()
         setSettingsInitialPane('appearance')
@@ -408,7 +408,8 @@ export function DesktopPage({
     if (next === '新任务' && draft.length > 0) setNotice('草稿已保留；返回输入不会创建任务，也不会清空已有内容。')
     if (next === '新任务') setComposeNew(true)
     setSettingsInitialPane(settingsPane)
-    setPage(next)
+    if (next === '搜索') { setSearchOpen(true); return }
+    setSearchOpen(false); setPage(next)
     if (typeof document !== 'undefined') {
       const surface = document.querySelector<HTMLElement>('.product-surface')
       if (surface !== null) surface.scrollTop = 0
@@ -758,9 +759,7 @@ export function DesktopPage({
               } })} />
           : page === '工作区'
             ? <WorkspacePage state={state} retry={retry} refreshNow={refreshNow} navigate={navigate} />
-            : page === '搜索'
-              ? <SearchPage navigate={navigate} restoreFocus={() => searchTrigger.current?.focus()} onOpenMatter={(targetMatterRef) => openMatterFromRoster(targetMatterRef)} federated={{ ...(state.kind === 'read' && state.readoutKnowledge !== undefined ? { readoutKnowledge: state.readoutKnowledge } : {}), ...(state.kind === 'read' && state.artifacts !== undefined ? { artifacts: state.artifacts } : {}), ...(state.kind === 'read' && state.matterList !== undefined ? { matterList: state.matterList } : {}), onRetrySource: () => refreshNow() }} />
-              : page === '账号与设置'
+            : page === '账号与设置'
                 ? <DesktopSettingsView controller={preferencesController} credential={credentialController} modelRoutes={modelRoutesController} settings={settingsController} routeMetrics={state.kind === 'read' ? state.modelConfig?.routeMetrics ?? null : null} {...(state.kind === 'read' && state.modelConfig?.routing !== undefined ? { routing: state.modelConfig.routing } : {})}
                   initialPane={settingsInitialPane}
                   {...(state.kind === 'read' && state.toolsCatalog !== undefined ? { toolsCatalog: state.toolsCatalog } : {})}
@@ -793,6 +792,7 @@ export function DesktopPage({
           onClearExpert={() => setActiveExpert(null)} onPickExpert={(expert) => setActiveExpert(expert)}
           onRefreshState={() => refreshNow()} /> : null}
       </div>
+      {searchOpen ? <SearchOverlay navigate={(next) => { setSearchOpen(false); navigate(next) }} onClose={() => { setSearchOpen(false); searchTrigger.current?.focus() }} onReturnToTask={() => { setSearchOpen(false); setPage('新任务'); setComposeNew(true); setFocusTaskInput(n => n + 1) }} restoreFocus={() => searchTrigger.current?.focus()} onOpenMatter={(targetMatterRef) => { setSearchOpen(false); openMatterFromRoster(targetMatterRef) }} federated={{ ...(state.kind === 'read' && state.readoutKnowledge !== undefined ? { readoutKnowledge: state.readoutKnowledge } : {}), ...(state.kind === 'read' && state.artifacts !== undefined ? { artifacts: state.artifacts } : {}), ...(state.kind === 'read' && state.matterList !== undefined ? { matterList: state.matterList } : {}), onRetrySource: () => refreshNow() }} /> : null}
     </main>
   </div>
 }

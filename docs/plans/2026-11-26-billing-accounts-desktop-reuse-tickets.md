@@ -12,7 +12,7 @@ source: human+ai
 
 # billing-accounts 桌面复用升级执行票据
 
-- 方案已批准；总表53票与[根归属子票据](2026-11-26-sage-root-ownership-tickets.md)8票共61票。BR-01准入、BR-02设计、BR-04组件基座与BR-52隔离IdP商务scope已完成；BR-03因必需实施片未展开而blocked，其余未实施。loop保持停止。`stable`是文档状态，不是实现状态。
+- 方案已批准；总表53票与[根归属子票据](2026-11-26-sage-root-ownership-tickets.md)8票共61票。BR-01准入、BR-02设计、BR-04组件基座、BR-05导航／搜索与BR-52隔离IdP商务scope已完成；BR-03因必需实施片未展开而blocked，其余未实施。loop保持停止。`stable`是文档状态，不是实现状态。
 - 决策：[ADR-0542](../adr/ADR-0542.md)；规范：[复用规格](../specs/2026-11-26-billing-accounts-desktop-reuse-spec.md)。
 - 页面／画板唯一清单：[surface-map](../specs/2026-11-26-billing-accounts-desktop-surface-map.json)。
 - 原型冻结：`lillian-maker/Sage-2.0@aecc23cbe39d7fb6e8e64454ac7a3592fa9e93f7`。只读源，不整分支覆盖当前账号分支或生产镜像。
@@ -104,11 +104,17 @@ source: human+ai
 - **预算裁决（2026-11-27）**：用户回复“放宽预算”。按[ADR-0544](../adr/ADR-0544.md)将DESIGN.md包体预算由5,400,000上调至5,410,000字节，并新增`build-renderer.mjs`构建期硬校验。实际产物5,404,302字节，余量5,698；去掉新样式表的同批基线为5,395,864，新增净增8,438。超限不再依赖人工读数；后续上调须新增ADR。BR-04按新预算完成。
 
 ### BR-05 · 壳导航与全局搜索
-- **仓／状态／依赖／P**：Sage；pending；BR-04；无，S＝侧栏／菜单／搜索全局面。
+- **仓／状态／依赖／P**：Sage；completed；BR-04；无，S＝侧栏／菜单／搜索全局面。
 - **允许／复用**：`P/desktop-sidebar-shell.tsx`、`page.tsx`、搜索/命令控件、styles；当前UI契约与其门禁同票；保留main原生窗口控制。
 - **任务**：把原型route语义映射既有页面与对象上下文；接可逆展开、任务树及返回位置；复用全局搜索查询／命令导航；同票同步目标导航期望与反向测试，保持暂缓入口不可达。
 - **Red → Green**：收起后无展开、搜索后丢来源上下文、放宽FramePolicy才通均红；鼠标和键盘可返回，分页搜索无漏项，窗口控件可用，原有高级入口保留。
 - **停止／回退**：不创建第二运行壳、不复制原型模拟交通灯；依赖新URL信任范围则停；回退本票契约与UI须同版本。
+- **首片实现（2026-11-27）**：侧栏导航按新主参照定序为搜索→专家→知识中心→扩展→收件→成果→自动化，进行中移到分隔线后；移除「工作／资源」分组标题。`docs/specs/2026-11-09-figma-final-surface-contract.json`的`navigation`与`belowDivider`同步，门禁文案改引ADR-0542 D1/BR-05，旧顺序断言同步更新。搜索用页内`searchOpen`状态保留来源页：⌘K 与侧栏搜索只打开浮层；Esc与新增「返回」按钮回到来源页，不再固定落「新任务」。`page.tsx`保持798行，未触800行上限。
+- **首片证据**：定向`node scripts/test.mjs run test/product-app/desktop-page.spec.tsx test/product-app/desktop-p2-gaps.spec.tsx test/product-app/desktop-lifecycle-pages.spec.tsx test/paper-tiger-census.spec.ts --maxWorkers=3`为211/211；导航契约自测14/14；`pnpm run gate`为63/63、objects 1256/1256、退出0。三次门禁失败均已定位并修复：旧顺序断言两处、`page.tsx`超800行。
+- **搜索浮层（2026-11-27）**：新增`SearchOverlay`，复用BR-04的Modal与`.search-dialog`样式；`navigate('搜索')`只打开浮层，源页保持挂载；Esc、背景点击与「返回」按钮关闭；选择页面命令或事项时先关浮层再导航；模态关闭不抢焦点，返回任务输入时显式聚焦输入框。旧内联搜索页分支已移除，`page.tsx`保持798行。浮层位于`main.product-surface`内，Electron全页扫描可读到「执行搜索」锚点。
+- **浮层证据**：定向单元204/204（搜索、页面、行数上限）；Electron `all-pages-sweep` 1/1、62秒；完整quick门禁63/63、objects 1256/1256、退出0。
+- **分页实现（2026-11-27）**：Host`session/search`改走`sessionQuery.searchSessions`，接受`limit`（1–50，默认20）与`cursor`并返回`nextCursor`；保留可见会话（cwd已解析）与`remoteAccess.allows`过滤，snippet仍截断240码点。main透传cursor与`nextCursor`，本地事项匹配移除20条静默上限。客户端`searchDesktop(query,cursor)`；浮层新增「加载更多会话结果」，按sessionId去重合并，末页移除按钮。`remoteAccess`已登记到`sage-service-consumption.json`（26条字面量服务）。
+- **分页证据**：定向`test/host-bridge-endpoints.spec.ts test/search.spec.ts test/product-app/desktop-search.spec.tsx test/paper-tiger-census.spec.ts`为196/196；`pnpm run typecheck`退出0；完整quick门禁63/63、objects 1256/1256、退出0。游标传递、可见性/授权过滤、snippet上限、去重合并与末页隐藏均有正反例。侧栏与浮层未单独截图，Electron全页扫描已覆盖搜索锚点。
 
 ### BR-06 · 登录与首次引导
 - **仓／状态／依赖／P**：Sage；pending；BR-03、BR-05；01、02。

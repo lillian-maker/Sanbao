@@ -1561,38 +1561,67 @@ describe('the current pin session/durable-end checkpoint', () => {
   })
 })
 
-describe('the session search endpoint (ticket 021)', () => {
-  it('checks the query engine first, forwards a bounded query, and keeps the missing engine named', async () => {
-    const seen: Array<{ readonly query: string }> = []
-    const withEngine = {
-      get: (name: string) => (name === 'sessionQuery'
-        ? { searchSessions: async () => ({ items: [], hasMore: false }) }
-        : name === 'sessionController'
-          ? { search: async (input: { readonly query: string }) => { seen.push(input); return { items: [{ sessionId: 's-1', snippet: 'x' }], hasMore: false } } }
-          : undefined),
+describe('the session search endpoint (ticket 021 / BR-05 pagination)', () => {
+  const searchHit = (id: string, snippet: string) => ({ header: { id, cwd: '/work' }, bestMatch: { sessionId: id, surface: 'current', type: 'assistant/message', snippet } })
+  function harness(options: { readonly nextCursor?: string, readonly fail?: Error } = {}) {
+    const seen: Array<Record<string, unknown>> = []
+    const engine = {
+      listSessions: async () => [
+        { header: { id: 's-1', cwd: '/work' } },
+        { header: { id: 's-hidden' } },
+        { header: { id: 's-denied', cwd: '/work' } },
+      ],
+      searchSessions: async (input: Record<string, unknown>) => {
+        seen.push(input)
+        if (options.fail !== undefined) throw options.fail
+        return { items: [searchHit('s-1', 'x'.repeat(300)), searchHit('s-hidden', 'hidden'), searchHit('s-denied', 'denied')],
+          ...(options.nextCursor === undefined ? {} : { nextCursor: options.nextCursor }) }
+      },
     }
-    expect(await resolveBridgeCall(withEngine, 'session/search', [{ query: '  订单 ' }]))
-      .toEqual({ ok: true, result: { items: [{ sessionId: 's-1', snippet: 'x' }], hasMore: false } })
-    expect(seen).toEqual([{ query: '订单' }])
+    const access = { allows: (input: { readonly id: string }) => input.id !== 's-denied' }
+    const ctx = { get: (name: string) => name === 'sessionQuery' ? engine : name === 'remoteAccess' ? access : undefined }
+    return { ctx, seen }
+  }
 
-    // US-087: no engine mounted is the controller's own first check — a named state, not an empty page.
-    const noEngine = { get: (name: string) => (name === 'sessionController' ? { search: async () => { throw new Error('must not be reached') } } : undefined) }
-    expect(await resolveBridgeCall(noEngine, 'session/search', [{ query: '订单' }]))
-      .toEqual({ ok: false, code: 'bridge-search-unavailable' })
+  it('pages by the provider cursor and keeps visibility, access and snippet bounds', async () => {
+    const { ctx, seen } = harness({ nextCursor: 'c-next' })
+    expect(await resolveBridgeCall(ctx, 'session/search', [{ query: '  订单 ', limit: 5, cursor: 'c-1' }]))
+      .toEqual({ ok: true, result: { items: [{ sessionId: 's-1', snippet: 'x'.repeat(240) }], hasMore: true, nextCursor: 'c-next' } })
+    expect(seen[0]).toMatchObject({ query: '订单', limit: 5, cursor: 'c-1' })
+    expect(seen[0]?.eventFilters).toEqual([
+      { kind: 'type', values: ['user/message', 'assistant/message'] },
+      { kind: 'surface', values: ['current'] },
+    ])
+    const first = harness()
+    expect(await resolveBridgeCall(first.ctx, 'session/search', [{ query: '订单' }]))
+      .toEqual({ ok: true, result: { items: [{ sessionId: 's-1', snippet: 'x'.repeat(240) }], hasMore: false } })
+    expect(first.seen[0]).toMatchObject({ query: '订单', limit: 20 })
+    expect(first.seen[0]).not.toHaveProperty('cursor')
+  })
 
-    // The query bounds are enforced before any provider call.
-    for (const query of ['', '   ', 'x'.repeat(501), 'a\u0000b']) {
-      expect(await resolveBridgeCall(withEngine, 'session/search', [{ query }]), JSON.stringify(query).slice(0, 20))
-        .toEqual({ ok: false, code: 'bridge-search-query-rejected' })
-    }
-    expect(seen).toHaveLength(1)
-    expect(await resolveBridgeCall(withEngine, 'session/search', [{ query: '订单', extra: 1 }]))
-      .toMatchObject({ ok: false, code: 'bridge-payload-invalid' })
+  it('keeps the missing engine and missing access named, and reports a stale cursor', async () => {
     expect(await resolveBridgeCall({ get: () => undefined }, 'session/search', [{ query: '订单' }]))
-      .toMatchObject({ ok: false, code: 'bridge-search-unavailable' })
-    const noController = { get: (name: string) => (name === 'sessionQuery' ? {} : undefined) }
-    expect(await resolveBridgeCall(noController, 'session/search', [{ query: '订单' }]))
-      .toMatchObject({ ok: false, code: 'bridge-provider-unavailable' })
+      .toEqual({ ok: false, code: 'bridge-search-unavailable' })
+    const noAccess = { get: (name: string) => name === 'sessionQuery' ? { listSessions: async () => [], searchSessions: async () => ({ items: [] }) } : undefined }
+    expect(await resolveBridgeCall(noAccess, 'session/search', [{ query: '订单' }]))
+      .toEqual({ ok: false, code: 'bridge-provider-unavailable' })
+    const stale = harness({ fail: Object.assign(new Error('stale'), { code: 'SESSION_QUERY_STALE_CURSOR' }) })
+    expect(await resolveBridgeCall(stale.ctx, 'session/search', [{ query: '订单', cursor: 'old' }]))
+      .toEqual({ ok: false, code: 'bridge-search-cursor-stale' })
+  })
+
+  it('enforces query and pagination bounds before any provider call', async () => {
+    const { ctx, seen } = harness()
+    for (const query of ['', '   ', 'x'.repeat(501), 'a\u0000b']) {
+      expect(await resolveBridgeCall(ctx, 'session/search', [{ query }])).toEqual({ ok: false, code: 'bridge-search-query-rejected' })
+    }
+    for (const candidate of [
+      { query: '订单', extra: 1 }, { query: '订单', cursor: '' }, { query: '订单', cursor: 7 },
+      { query: '订单', limit: 0 }, { query: '订单', limit: 51 }, { query: '订单', limit: 1.5 },
+    ]) {
+      expect(await resolveBridgeCall(ctx, 'session/search', [candidate])).toEqual({ ok: false, code: 'bridge-payload-invalid' })
+    }
+    expect(seen).toHaveLength(0)
   })
 })
 

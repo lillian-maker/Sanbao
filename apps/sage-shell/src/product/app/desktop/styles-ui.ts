@@ -70,4 +70,6 @@ export const SAGE_DESKTOP_UI_CSS: string = `
 .sage-desktop .sg-count-badge-accent { background: var(--sage-brand); color: var(--sage-action-text); }
 .sage-desktop .sg-kbd-group { display: inline-flex; align-items: center; gap: 4px; flex: none; }
 .sage-desktop .sg-kbd { display: inline-flex; align-items: center; justify-content: center; flex: none; min-width: 22px; height: 22px; padding: 0 5px; border: 1px solid var(--sage-border); border-bottom-width: 2px; border-radius: 6px; background: var(--sage-surface); color: var(--sage-ink); font-size: 12px; }
+.sage-desktop .search-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.sage-desktop .search-dialog { width: min(760px, calc(100vw - 32px)); max-height: calc(100dvh - 48px); overflow: auto; padding: 20px; }
 `

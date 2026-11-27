@@ -3185,7 +3185,7 @@ export type ToolResultsStatus =
   | { readonly state: 'unavailable', readonly reason: string }
 
 /** Ticket 021 (US-085~089): one query, two sections. Matters match locally over Sage's own
- *  records; sessions come from the base's bounded search — and the two sections never borrow each
+ *  records; sessions come from the base's cursor-paginated search — and the two sections never borrow each
  *  other's words: an unmounted query engine is `unavailable`, not "no hits". */
 export interface SearchMatterHit {
   readonly matterRef: string
@@ -3194,7 +3194,7 @@ export interface SearchMatterHit {
 }
 
 export type SearchSessionsSection =
-  | { readonly state: 'available', readonly items: readonly { readonly sessionId: string, readonly snippet: string }[], readonly hasMore: boolean }
+  | { readonly state: 'available', readonly items: readonly { readonly sessionId: string, readonly snippet: string }[], readonly hasMore: boolean, readonly nextCursor?: string }
   /** The deployment does not mount `dsh-session-query`: its own state, never an empty result. */
   | { readonly state: 'unavailable', readonly code: string }
   | { readonly state: 'failed', readonly code: string }

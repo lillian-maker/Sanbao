@@ -165,6 +165,43 @@ describe('T01 complete desktop visual structure and honest read states', () => {
     expect(input.value).toBe('折叠侧栏时保留')
   })
 
+  it('returns search to the page it was opened from (BR-05)', async () => {
+    const { container } = mount(async () => blocked)
+    await settle()
+    click(button(container, '知识中心'))
+    click(button(container, '搜索'))
+    await settle()
+    // The overlay keeps the source page mounted underneath.
+    expect(button(container, '知识中心').getAttribute('aria-current')).toBe('page')
+    expect(container.querySelector('[role="dialog"][aria-label="搜索"]')).not.toBeNull()
+    act(() => { node(container, '.search-page').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })) })
+    expect(button(container, '知识中心').getAttribute('aria-current')).toBe('page')
+
+    // The ⌘K route records the same return page as the sidebar row.
+    click(button(container, '专家'))
+    act(() => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', metaKey: true, bubbles: true })) })
+    await settle()
+    act(() => { node(container, '.search-page').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })) })
+    expect(button(container, '专家').getAttribute('aria-current')).toBe('page')
+
+    // Mouse users get the same return path through the visible 返回 button.
+    click(button(container, '知识中心'))
+    click(button(container, '搜索'))
+    await settle()
+    click(button(container, '关闭搜索'))
+    expect(button(container, '知识中心').getAttribute('aria-current')).toBe('page')
+  })
+
+
+  it('orders the sidebar by the billing-accounts reference, with 进行中 below the divider (BR-05)', async () => {
+    const { container } = mount(async () => blocked)
+    await settle()
+    const labels = Array.from(container.querySelectorAll('.sidebar-content .sidebar-row')).map(item => item.getAttribute('aria-label'))
+    expect(labels.slice(0, 8)).toEqual(['新任务', '搜索', '专家', '知识中心', '扩展', '收件', '成果', '自动化'])
+    expect(labels.indexOf('进行中')).toBeGreaterThan(labels.indexOf('自动化'))
+  })
+
+
   it('keeps suggestions local and does not replace a nonempty draft', async () => {
     const { container } = mount(async () => blocked)
     await settle()

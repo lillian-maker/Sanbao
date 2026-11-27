@@ -4,10 +4,9 @@
  *
  * - **Matters** match locally over the records Sage already holds (converted drafts: the goal as
  *   the title plus its key attributes). No store is added, no projection is activated.
- * - **Sessions** go to the base's own `sessionController.search` — bounded (a cursor loop with a
- *   100-call work budget that returns at most 20 current-surface message hits and truncates each
- *   snippet at 240 code points) and visible-only (its corpus listing filters to sessions with a
- *   resolved cwd). The bridge reaches it only through the allowlisted `session/search` read.
+ * - **Sessions** go to the base's own `sessionQuery` search through the Host: one page of at
+ *   most 50 hits with an opaque continuation cursor, filtered to visible and remotely allowed
+ *   sessions. Main passes the cursor through and never synthesizes a page.
  * - **The engine's absence is its own state**: the controller's first act is `ctx.get('sessionQuery')`
  *   — when that is missing the answer is `unavailable` with its code, and this module keeps it
  *   apart from an empty result list, in both directions (US-087).
@@ -18,7 +17,6 @@ import type { SearchMatterHit, SearchOutcome, SearchSessionsSection } from '../a
 import type { BridgeCaller } from './workspace-adoption.js'
 
 const MAX_QUERY_CHARS = 500
-const MAX_MATTER_HITS = 20
 
 export interface MatterSearchFact {
   readonly matterRef: string
@@ -67,7 +65,6 @@ export function matchMatters(facts: readonly MatterSearchFact[], query: string):
         break
       }
     }
-    if (hits.length >= MAX_MATTER_HITS) break
   }
   return hits
 }
@@ -81,7 +78,8 @@ function sessionsFrom(answer: { readonly ok: true, readonly result: unknown } | 
       : { state: 'failed', code: answer.code }
   }
   const result = answer.result
-  if (!isRecord(result) || !Array.isArray(result.items) || typeof result.hasMore !== 'boolean') {
+  if (!isRecord(result) || !Array.isArray(result.items) || typeof result.hasMore !== 'boolean'
+    || (result.nextCursor !== undefined && typeof result.nextCursor !== 'string')) {
     return { state: 'failed', code: 'bridge-answer-unrecognised' }
   }
   const items: Array<{ sessionId: string, snippet: string }> = []
@@ -91,16 +89,16 @@ function sessionsFrom(answer: { readonly ok: true, readonly result: unknown } | 
     }
     items.push({ sessionId: item.sessionId, snippet: item.snippet })
   }
-  return { state: 'available', items, hasMore: result.hasMore }
+  return { state: 'available', items, hasMore: result.hasMore, ...(result.nextCursor === undefined ? {} : { nextCursor: result.nextCursor }) }
 }
 
 export interface Searcher {
-  readonly search: (query: string) => Promise<SearchOutcome>
+  readonly search: (query: string, cursor?: string) => Promise<SearchOutcome>
 }
 
 export function createSearch(deps: SearchDeps): Searcher {
   return {
-    async search(query) {
+    async search(query, cursor) {
       const trimmed = query.trim()
       // The base refuses these too; refusing them here keeps main from spending a bridge call.
       if (trimmed === '' || trimmed.length > MAX_QUERY_CHARS || trimmed.includes('\u0000')) {
@@ -108,7 +106,7 @@ export function createSearch(deps: SearchDeps): Searcher {
       }
       let sessions: SearchSessionsSection
       try {
-        sessions = sessionsFrom(asAnswer(await deps.callBridge('session/search', [{ query: trimmed }])))
+        sessions = sessionsFrom(asAnswer(await deps.callBridge('session/search', [cursor === undefined ? { query: trimmed } : { query: trimmed, cursor }])))
       } catch (error) {
         const code = isRecord(error) && typeof error.code === 'string' ? error.code : 'bridge-host-not-ready'
         sessions = { state: 'failed', code }
