@@ -11,6 +11,8 @@ import { assertFontContractCurrent, loadFontRendererAssets } from '../../../scri
 import { cssCommentStripPlugin } from './css-comment-strip.mjs'
 
 const shellRoot = fileURLToPath(new URL('..', import.meta.url))
+/** ADR-0544: the shipped renderer budget; raising it requires a new ADR. */
+const BUNDLE_BUDGET_BYTES = 5_410_000
 
 async function bundleRenderer(entry, output, exportName, assets, fontAssets) {
   const outFile = join(shellRoot, output)
@@ -45,12 +47,17 @@ async function bundleRenderer(entry, output, exportName, assets, fontAssets) {
   const payload = `export const ${exportName} = ${JSON.stringify(js)}\n`
     + (assets === undefined ? '' : `export const SAGE_EXPERT_AVATARS = Object.freeze(${JSON.stringify(assets)})\n`)
     + (fontAssets === undefined ? '' : `export const SAGE_FONT_FILES = Object.freeze(${JSON.stringify(fontAssets)})\n`)
+  const payloadBytes = Buffer.byteLength(payload)
+  if (payloadBytes > BUNDLE_BUDGET_BYTES) {
+    throw new Error(`build-renderer: shipped bundle ${payloadBytes} bytes exceeds the ${BUNDLE_BUDGET_BYTES}-byte budget `
+      + `(over by ${payloadBytes - BUNDLE_BUDGET_BYTES}); reduce output or record a budget ADR`)
+  }
   mkdirSync(dirname(outFile), { recursive: true })
   // Parallel window probes build the same output; each needs its own atomic write.
   const tmpFile = `${outFile}.${process.pid}.${Date.now().toString(36)}.tmp`
   writeFileSync(tmpFile, payload)
   renameSync(tmpFile, outFile)
-  process.stdout.write(`build-renderer: wrote ${outFile} (bundle ${Buffer.byteLength(js)} bytes)\n`)
+  process.stdout.write(`build-renderer: wrote ${outFile} (bundle ${Buffer.byteLength(js)} bytes, file ${payloadBytes} bytes)\n`)
 }
 
 /** `lib/main/desktop-bundle.js` is statically imported by the main process. A tree whose

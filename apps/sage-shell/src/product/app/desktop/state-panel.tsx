@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { Button } from './button.js'
 import { Icon, type DesktopIconName } from './icons.js'
 
 export interface StatePanelAction {
@@ -21,16 +22,16 @@ export function StatePanel({ tone, icon, title, detail, reason, primary, seconda
   readonly primary?: StatePanelAction
   readonly secondary?: StatePanelAction
 }): ReactNode {
-  const action = (item: StatePanelAction, className: string): ReactNode => <button type="button" className={className}
-    {...(item.ariaLabel === undefined ? {} : { 'aria-label': item.ariaLabel })} onClick={item.onClick}>{item.label}</button>
+  const action = (item: StatePanelAction, variant: 'primary' | 'secondary'): ReactNode => <Button variant={variant}
+    {...(item.ariaLabel === undefined ? {} : { 'aria-label': item.ariaLabel })} onClick={item.onClick}>{item.label}</Button>
   return <div className="state-panel" role="status" data-tone={tone} {...(reason === undefined ? {} : { 'data-reason': reason })}>
     <span className="state-panel-icon" aria-hidden="true"><Icon name={icon} size={20} /></span>
     <h3>{title}</h3>
     {detail === undefined ? null : <p>{detail}</p>}
     {primary === undefined && secondary === undefined ? null
       : <div className="state-panel-actions">
-        {primary === undefined ? null : action(primary, 'sg-button')}
-        {secondary === undefined ? null : action(secondary, 'sg-button sg-button-secondary')}
+        {primary === undefined ? null : action(primary, 'primary')}
+        {secondary === undefined ? null : action(secondary, 'secondary')}
       </div>}
   </div>
 }

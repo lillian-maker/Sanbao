@@ -12,7 +12,7 @@ source: human+ai
 
 # billing-accounts 桌面复用升级执行票据
 
-- 方案已批准；总表53票与[根归属子票据](2026-11-26-sage-root-ownership-tickets.md)8票共61票。BR-01准入、BR-02设计与BR-52隔离IdP商务scope已完成；BR-03因必需实施片未展开而blocked，其余未实施。loop保持停止。`stable`是文档状态，不是实现状态。
+- 方案已批准；总表53票与[根归属子票据](2026-11-26-sage-root-ownership-tickets.md)8票共61票。BR-01准入、BR-02设计、BR-04组件基座与BR-52隔离IdP商务scope已完成；BR-03因必需实施片未展开而blocked，其余未实施。loop保持停止。`stable`是文档状态，不是实现状态。
 - 决策：[ADR-0542](../adr/ADR-0542.md)；规范：[复用规格](../specs/2026-11-26-billing-accounts-desktop-reuse-spec.md)。
 - 页面／画板唯一清单：[surface-map](../specs/2026-11-26-billing-accounts-desktop-surface-map.json)。
 - 原型冻结：`lillian-maker/Sage-2.0@aecc23cbe39d7fb6e8e64454ac7a3592fa9e93f7`。只读源，不整分支覆盖当前账号分支或生产镜像。
@@ -90,11 +90,18 @@ source: human+ai
 - **停止／回退**：覆盖、平台或停止证明不足即停；发现缺陷回所属实施票，不扩大本票allowlist。不得用不安全旧版本回退、清空数据或放宽已签认判据解除阻塞。
 
 ### BR-04 · 可复用基础组件与主题适配
-- **仓／状态／依赖／P**：Sage；pending；BR-01；无，S＝所有页面、确认／撤销及基础异常态。
+- **仓／状态／依赖／P**：Sage；completed；BR-01；无，S＝所有页面、确认／撤销及基础异常态。
 - **允许／复用**：既有主题tokens、字体／头像／图标资产、`P/`共享组件与styles、`DESIGN.md`及设计尺度测试；冻结原型34个组件目录按实际依赖择取。
 - **任务**：清点同源组件和资产并去重映射；复用Button/Modal/States/输入选择等而不引入第二ThemeProvider；保留语义tokens与高级偏好；验证focus/Esc/reduced-motion、长内容与部署字节预算。
 - **Red → Green**：重复主题权威、焦点逃逸、空闲无限动画须红；已选组件在light/dark及880/1024/1280/1440样本可用；原始生成输入缺失不得称已可再生。
 - **停止／回退**：素材授权不明或需整包迁入无用字体时停；组件按小批原子迁入，不删除旧消费者仍使用的实现。
+- **首片实现（2026-11-27）**：冻结原型`app/src/components/`清点为34个目录。现有Sage已有`sg-button`/`sg-button-secondary`/`text-button`/`danger-button`、`icon-button`、`sg-dialog-backdrop`/`sg-dialog`、`FormField`和`StatePanel`；首片只补缺口，不迁入原型CSS或第二主题。新增`P/button.tsx`（Button、IconButton）、`P/dialog.tsx`（Modal、ConfirmDialog）、`P/choice-controls.tsx`（Checkbox、SegmentedControl）、`P/styles-ui.ts`；`state-panel.tsx`改用共享Button且保持原类名；`styles.ts`接入新样式表；`desktop-design-scale.spec.ts`与`theme-tokens.spec.ts`把新样式表纳入既有尺度/单一token owner判据。组件测试在`test/product-app/desktop-ui-primitives.spec.tsx`。
+- **第二批（输入族，2026-11-27）**：新增`P/field-controls.tsx`（TextField、TextArea、Select、Switch、ChoiceChip）及对应样式。Select保留原生菜单与键盘模型，`label`映射为`aria-label`；Switch用`role="switch"`；ChoiceChip由调用方声明radio/checkbox。测试发现并修正了Select把`label`透传成未知属性的契约缺口。
+- **第三批（展示族，2026-11-27）**：新增`P/display.tsx`（Card、CardHeader、PageHeader、InlineNotice、CountBadge、Kbd）。Card复用现有`.sg-card`，`flush`供带CardHeader的卡片贴边；PageHeader标题用DESIGN.md的20px页标题级；通知error为alert、其余为status。
+- **合并证据**：定向`node scripts/test.mjs run test/product-app/desktop-ui-primitives.spec.tsx test/product-app/desktop-design-scale.spec.ts test/theme-tokens.spec.ts --maxWorkers=3`为33/33通过；三轮`pnpm run gate`均退出0，最终为63/63、objects 1256/1256、skipped=0（仅full/strict的`sage-release-worktree-clean`、`sage-idle-render`未覆盖）。这些是组件级证据，不是BR-04完成证据。
+- **未完成**：Avatar、BackLink、IconTile、Menu、PersonRow、SearchField、StatusDot、StepMarker、Tabs、Tag、ActionBar及AppSidebar/Composer等页面专属组件尚未映射迁入；light/dark×880/1024/1280/1440浏览器样本已完成。未迁入组件由后续消费票按实际依赖择取，不再计入本票分母。
+- **验收结果（2026-11-27）**：[组件样本证据](../evidence/2026-11-27-br04-component-gallery.json)。同一Electron 43.3.0渲染真实组件与CSS：light/dark×880/1024/1280/1440共8组，`scrollWidth`等于视口宽、零越界元素、组件计数一致、双主题背景分别为`rgb(255,255,255)`与`rgb(15,21,28)`；880与1440双主题已目视检查，动作按钮换行缺陷已修正。定向测试33/33，完整quick门禁63/63。截图与可重放HTML保存在`assets/sage-reference/screenshots/2026-11-27-br04-component-gallery/`。
+- **预算裁决（2026-11-27）**：用户回复“放宽预算”。按[ADR-0544](../adr/ADR-0544.md)将DESIGN.md包体预算由5,400,000上调至5,410,000字节，并新增`build-renderer.mjs`构建期硬校验。实际产物5,404,302字节，余量5,698；去掉新样式表的同批基线为5,395,864，新增净增8,438。超限不再依赖人工读数；后续上调须新增ADR。BR-04按新预算完成。
 
 ### BR-05 · 壳导航与全局搜索
 - **仓／状态／依赖／P**：Sage；pending；BR-04；无，S＝侧栏／菜单／搜索全局面。

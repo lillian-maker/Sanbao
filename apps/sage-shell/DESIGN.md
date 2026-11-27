@@ -90,4 +90,4 @@ Sage 是任务型产品界面。界面服务于「交办一件事并看到结果
 
 - `test/product-app/desktop-copy-voice.spec.ts`：原因码插值的逐文件上限，只减不增。
 - `test/product-app/desktop-design-scale.spec.ts`：字号与圆角的逐文件上限，只减不增。
-- `scripts/css-comment-strip.mjs`：样式表注释不随包发出；包体预算 5,400,000 字节。
+- `scripts/css-comment-strip.mjs`：样式表注释不随包发出；包体预算 5,410,000 字节，由 `scripts/build-renderer.mjs` 构建期硬校验（[ADR-0544](../../docs/adr/ADR-0544.md)）。
