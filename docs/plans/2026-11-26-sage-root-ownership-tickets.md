@@ -48,8 +48,9 @@ source: human+ai
 
 ### BR-55 · shell与PTY进程读隔离可行性
 - **仓／状态／依赖／P**：Sage；blocked；BR-02；无，S＝O22及O21的进程约束。
-- **类型／规模**：experiment；executionFit: fits-one-run。当前阻塞为受控进程实验未授权、候选未验证。
+- **类型／规模**：experiment；executionFit: fits-one-run。当前阻塞为复用 provider 的读拒绝缺口已证实、下一候选未定且未获运行许可。
 - **允许／复用**：只读Sage Host启动和同pinshell/PTY/sandbox/subprocess接口；隔离进程探针。只验证一类共同进程边界，不实现每个工具专用解析器。
+- **复用进程沙箱缺口实验（2026-11-27）**：用户授权后，同pin`dsh-sandbox-local`的Seatbelt provider＋bash/rg/PTY合成根实验退出20：`read-only`与`workspace-write`下直接读A、动态变量路径、父目录遍历与rg均返回A哨兵；A写被拒；`danger-full-access`按文档绕过；PTY未观察到输出，不能记拒绝。证据：[BR-55缺口证据](../evidence/2026-11-27-br55-seatbelt-read-gap.json)。结论：现有provider只治理写，不能作为读边界；BR-55保持blocked，下一候选必须新增独立读拒绝载体，不得以禁用shell/工具求绿。
 - **任务**：①冻结一种可由Sage控制的候选及其真实执行入口；②用合成根验证脚本、变量、解释器动态生成路径的读取；③验证父目录遍历、持久PTY及派生进程仍继承拒绝，普通工作区命令仍可用；④核对模式切换/审批allow不能覆盖硬拒绝，失败默认不开执行；⑤交付RG05与根停止合同所需的进程范围证据。
 - **Red → Green**：cwd或命令字面量检查通过但动态读取成功为Red；真实shell/PTY消费者被约束、普通命令成功、拒绝不依赖禁用能力才Green。记录不能控制的脱离进程范围，不宣称全OS进程隔离。
 - **停止／回退**：候选需修改pin、未知OS权限或不可控常驻进程即停。不测试真实用户目录，不联网、不调用模型。恢复实验入口，不杀其他会话进程。

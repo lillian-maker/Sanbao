@@ -103,6 +103,7 @@ source: human+ai
 | API resource | `https://api.sagegogo.com` |
 | 官网 Scopes | `openid profile email phone`；不使用 `offline_access` |
 | App Scopes | `openid profile offline_access`；organization scope 可选，且只作提示 |
+| Desktop resource scope | `desktop.commerce.read`（BR-52 在 API resource 登记并授权给 `sage-desktop`；BR-19 资源服务器只接受该 scope） |
 
 规则：
 
@@ -142,6 +143,9 @@ source: human+ai
 - 不得接受 cookie、session、query token 或 body token。
 - 不得把原始 token 写入日志、审计或响应。
 - 无有效 token、账号 disabled、subject 无映射、映射歧义时一律 fail closed。
+- BR-19 的资源服务器实现读取 `SAGE_DESKTOP_OIDC_ISSUER`、`SAGE_DESKTOP_OIDC_JWKS_URI`、`SAGE_DESKTOP_OIDC_AUDIENCE`（默认 `https://api.sagegogo.com`）、`SAGE_DESKTOP_OIDC_CLIENT_ID`（默认 `sage-desktop`）与 `SAGE_DESKTOP_OIDC_SCOPE`（默认 `desktop.commerce.read`）。issuer/JWKS 的实际登记与测试用户授权由 BR-52 在隔离 IdP 完成；本契约不授权修改生产 Logto。
+- 最小账户读取为 `GET /api/desktop/account`，只返回 Django 用户 id、displayName 与 email；余额、订阅、订单与用量读取归 BR-20。
+- BR-20 只读资源：`GET /api/desktop/billing`、`/orders`、`/orders/<id>`、`/subscriptions`、`/usage`。订单与用量用 `offset`/`next_offset` 分页；金额为整数最小货币单位并带 `CNY`；来源标 `django-commerce`。任何请求参数都不能替代身份选择账户；空列表与未建档拒绝分开。
 
 ## 6. 绑定与生命周期
 

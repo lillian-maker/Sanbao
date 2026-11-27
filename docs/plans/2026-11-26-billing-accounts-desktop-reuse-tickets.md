@@ -12,7 +12,7 @@ source: human+ai
 
 # billing-accounts 桌面复用升级执行票据
 
-- 方案已批准；总表53票与[根归属子票据](2026-11-26-sage-root-ownership-tickets.md)8票共61票。BR-01准入、BR-02设计、BR-04组件基座、BR-05导航／搜索、BR-40外观设备偏好、BR-41快捷键同源与BR-52隔离IdP商务scope已完成；BR-03因必需实施片未展开而blocked，其余未实施。loop保持停止。`stable`是文档状态，不是实现状态。
+- 方案已批准；总表53票与[根归属子票据](2026-11-26-sage-root-ownership-tickets.md)8票共61票。BR-01准入、BR-02设计、BR-04组件基座、BR-05导航／搜索、BR-40外观设备偏好、BR-41快捷键同源、BR-18后端最小闭包、BR-19 Native bearer鉴权、BR-20个人商务DTO与BR-52隔离IdP商务scope已完成；BR-03因必需实施片未展开而blocked；其余未实施。loop保持停止。`stable`是文档状态，不是实现状态。
 - 决策：[ADR-0542](../adr/ADR-0542.md)；规范：[复用规格](../specs/2026-11-26-billing-accounts-desktop-reuse-spec.md)。
 - 页面／画板唯一清单：[surface-map](../specs/2026-11-26-billing-accounts-desktop-surface-map.json)。
 - 原型冻结：`lillian-maker/Sage-2.0@aecc23cbe39d7fb6e8e64454ac7a3592fa9e93f7`。只读源，不整分支覆盖当前账号分支或生产镜像。
@@ -203,25 +203,32 @@ source: human+ai
 ## 4. R2 · 个人商务接线（不新增计费策略）
 
 ### BR-18 · 最小服务集成与迁移图
-- **仓／状态／依赖／P**：S2；pending；BR-01；无，S＝个人商务页。
+- **仓／状态／依赖／P**：S2；completed；BR-01；无，S＝个人商务页。
 - **允许／复用**：`S2/backend/models.py`、两条0016及必要后续迁移、account/commerce实际依赖与tests；不整包导入workbench Task/知识执行面。
 - **任务**：核对当前基线与原型差异，选最小所需字段/服务；若两条0016均纳入则保留原文件并合法merge依赖；登记未纳入的工作台能力；在两种起点隔离库前迁/回退验证。
 - **Red → Green**：覆盖任一0016或连带回退payments/wechat为Red；原有身份及商务模型不丢，PostgreSQL迁移与回退数据一致才Green。
 - **停止／回退**：最小闭包仍需云业务全量引入时停并裁决；无生产迁移授权；不能靠删旧迁移解决双叶。
+- **最小闭包（2026-11-27）**：只纳入S2现有账户/商务模型与`backend/migrations/0016_external_identity.py`（S2）。原型分支的`0016_app_profile_session_audit`只增加应用偏好、会话审计与成员管理字段，属于本地设备偏好、安全页和后续组织管理，不进入个人商务闭包，故不导入、不新建merge迁移；迁移图保持单叶`0016_external_identity`。复用服务：`backend/account.py`资料、`backend/billing.py`、`backend/commerce/{models,billing,subscriptions,refunds,payments}.py`及现有Order/Subscription/Credit/Invoice服务。未纳入：原型工作台Task/知识/执行面、app profile外观与会话审计字段、企业成员管理扩展。
+- **证据**：`manage.py check`为0问题；`makemigrations --check --dry-run`输出`No changes detected`。SQLite隔离库：72表→回滚`backend 0015`后71表（只移除`backend_externalidentity`）→再前滚72表；BillingAccount/Membership/AccountProfile/ProductVersion各1行前后不变。PostgreSQL隔离库`sage_br18_<timestamp>`同样72→71→72且行数不变，验证后删除该库。`manage.py test backend.identity_link_tests backend.commerce.tests`为142项通过、12跳过、退出0。未修改S2源码、未提交、未迁移生产。
 
 ### BR-19 · Django Native bearer 鉴权
-- **仓／状态／依赖／P**：S2；pending；BR-18；无，S＝全部desktop商务请求。
+- **仓／状态／依赖／P**：S2；completed；BR-18；无，S＝全部desktop商务请求。
 - **允许／复用**：现有OIDC/JWKS依赖、ExternalIdentity和账号校验；`backend/urls.py`、拟议desktop鉴权模块与隔离测试；身份契约补充精确scope。
 - **任务**：定资源scope和最小账户DTO，向BR-52交付精确权限/资源/client配置合同；验证issuer/aud/签名/exp/nbf/scope及缓存JWKS；按subject映射并区分未建档与disabled/歧义；拒绝cookie/query/body token。
 - **Red → Green**：错误aud/issuer、未知kid、过期、越scope、会话cookie误放行为Red；合法token最小读成功，异常全部fail closed且无token日志。未建档返回具名拒绝，不在资源读取路径自动创建身份映射。
 - **停止／回退**：不得重写IdP或放宽主体绑定；scope未配置不得绕过校验，签发与Native配置由BR-52完成；本票不改生产Logto。
+- **实现（2026-11-27）**：新增`backend/desktop_auth.py`与`GET /api/desktop/account`（`backend/urls.py`登记在通用`api/<path>`之前）。只接受`Authorization: Bearer`；拒绝cookie、session、query token与body token。JWKS按URI缓存300秒，未知kid只强制刷新一次；支持RS256/384/512与ES256/384/512；逐项校验iss、aud、client_id、scope、exp、nbf（60秒skew）。按`(issuer, subject)`精确查`ExternalIdentity`：无映射返回`desktop-account-not-linked`且不创建映射，disabled/歧义分别拒绝；响应与日志不含原始token。最小DTO只含Django用户id、displayName、email。
+- **BR-52合同**：API resource `https://api.sagegogo.com`；client `sage-desktop`；scope `desktop.commerce.read`；资源服务器读取`SAGE_DESKTOP_OIDC_ISSUER`、`SAGE_DESKTOP_OIDC_JWKS_URI`、`SAGE_DESKTOP_OIDC_AUDIENCE`、`SAGE_DESKTOP_OIDC_CLIENT_ID`、`SAGE_DESKTOP_OIDC_SCOPE`。契约已补该行与最小读取说明；issuer/JWKS登记和测试用户授权仍归BR-52，本票未改生产Logto。
+- **证据**：`manage.py test backend.desktop_auth_tests`为12/12；合并`backend.desktop_auth_tests backend.identity_link_tests backend.commerce.tests`为154项通过、12跳过、退出0；`manage.py check`0问题。覆盖合法RS/ES token、错误iss/aud/client、过期/未生效、越scope、未知kid刷新一次、篡改签名、cookie/query/body、未映射、disabled、未配置/不可用JWKS与缓存命中。S2改动仅`backend/urls.py`、`backend/desktop_auth.py`、`backend/desktop_auth_tests.py`，未提交。
 
 ### BR-20 · 个人商务资源DTO
-- **仓／状态／依赖／P**：S2；pending；BR-19；无，S＝44–48。
+- **仓／状态／依赖／P**：S2；completed；BR-19；无，S＝44–48。
 - **允许／复用**：拟议`/api/desktop/*`路由/序列化、account/profile、commerce余额/订阅/订单及发票状态服务、对应tests。
 - **任务**：从身份导出个人账户范围；最小读取余额/订阅/订单/已结算用量；保留分页、金额单位和来源；资料编辑若沿用现有字段则显式PATCH校验，不授权扣费写口。
 - **Red → Green**：替换account ID可读他人账本、普通PDF冒充税票为Red；个人范围封闭、空/未知分明、金额与已有服务一致，分页完整。
 - **停止／回退**：需重建账本、企业管理或新开票即停；现有网页session API不受影响，可撤下新路由而不改账本事实。
+- **实现（2026-11-27）**：新增`backend/desktop_billing.py`与五条只读路由：`/api/desktop/billing`、`/orders`、`/orders/<id>`、`/subscriptions`、`/usage`，在`backend/urls.py`登记于通用`api/<path>`之前。账户一律由已认证身份推导（`kind=personal`且`personal_owner=user`），查询参数出现`account_id`或其他未知键即400。复用`account_summary`（credits/capabilities）、`orders_page`、`order_detail`、`list_subscriptions`、`credit_transactions_page`；订单与用量按`offset`/`next_offset`分页，金额为整数最小单位并带`CNY`，响应标`source=django-commerce`。订单详情附`InvoiceRequest.status`，不返回任何PDF或税票文件。未建档身份返回`desktop-account-not-provisioned`；空列表与拒绝分开。资料编辑不在本票，归BR-24。
+- **证据**：`manage.py test backend.desktop_billing_tests`为8/8；合并`desktop_billing_tests desktop_auth_tests identity_link_tests commerce.tests`为162项通过、12跳过、退出0；`manage.py check`0问题。覆盖个人账户范围、55单分页50+5、他人订单404、发票状态读数、用量分页、账户参数拒绝、未建档与无token。S2未提交；未改生产账本或Logto。
 
 ### BR-21 · main-owned 商务客户端
 - **仓／状态／依赖／P**：Sage；pending；BR-03、BR-20、BR-52；无，S＝44–48。
