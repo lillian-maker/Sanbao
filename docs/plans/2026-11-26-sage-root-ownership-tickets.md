@@ -12,7 +12,7 @@ source: human+ai
 
 # BR-03 数据根身份守卫前置与展开票据
 
-- 主入口：[桌面复用总票据](2026-11-26-billing-accounts-desktop-reuse-tickets.md)。BR-54–62的正文只在本文件维护；BR-03仍在总表维护。
+- 主入口：[桌面复用总票据](2026-11-26-billing-accounts-desktop-reuse-tickets.md)。BR-54–65的正文只在本文件维护；BR-03仍在总表维护。
 - 规范：[已签认归属设计](../specs/2026-11-26-sage-root-ownership-spec.md)。决策与理由：[ADR-0543](../adr/ADR-0543.md)、[Note](../notes/proposed/architecture/2026-11-26-sage-root-ownership.md#br-03拆票2026-11-26)。不改变四类根、retention或O01–O22。
 - 核对基线：Sage `8bf9134820843c786d43cf9c511e781c0b6decb3`。开工时重新核对源码、pin、分支、status及文件owner。
 - 拆票时仅获计划授权；其后用户明确要求“推送这个分支，然后继续执行未完成的票据”，并于2026-11-27要求恢复断点。本轮按既有边界执行BR-54单候选合成根反例，结果见本票；不自动扩大候选、修改产品或恢复loop。签名/Keychain、真实迁移、付费、生产、发布及后续提交/推送仍须独立授权。
@@ -125,7 +125,7 @@ source: human+ai
 
 ### BR-61 · 具名实施票展开与准入复核
 - **仓／状态／依赖／P**：Sage；blocked；BR-54–60、BR-62；无，S＝O01–O22。
-- **类型／规模**：planning；executionFit: fits-one-run。当前阻塞为前置实证/合同未完成；本票只有计划产物，不包含产品实施。BR-63/BR-64已于2026-11-27由用户授权预登记为RG05/RG06实施票，本票复核时纳入既有映射而非重复展开。
+- **类型／规模**：planning；executionFit: fits-one-run。当前阻塞为前置实证/合同未完成；本票只有计划产物，不包含产品实施。BR-63/BR-64已于2026-11-27由用户授权预登记为RG05/RG06实施票、BR-65为RG03实施票，本票复核时纳入既有映射而非重复展开。
 - **允许／复用**：本子票据、BR-03汇总入口、ADR/Note和必要台账校验。不改产品、pin、页面主责或设计判据。
 - **任务**：①核对54–58、62的实证及59–60的已确认合同，发现证据缺口退回所属票；②将RG义务逐项展开为新编号的单结果实施票，每票具名文件、最多5–7项实际任务及Red/Green；③固定无环依赖，共同前置覆盖54–60、62，禁止只通过一条路径提前接入业务；④将O01–O22分配到实现/负例/集成证据，并独立复核退出总装配、文件来源和维护机制没有遗漏；⑤更新BR-03直接依赖全部必需实施票，同步准入门禁并获用户确认计划后才完成。
 - **Red → Green**：RG空悬、未知方案假标fits-one-run、C/D/M伪编号依赖、仅研究完成便解锁BR-03均Red；所有义务有真实实施票和有界验收、BR-03不能越过任何必需票才Green。RG映射完成不等于实施verified。
@@ -167,15 +167,23 @@ source: human+ai
 - **停止／回退**：`mcp.ts`无保存期command/args接缝、需改pin `dsh-mcp-client`、或无法排除非stdio传输的同等暴露面即停并登记缺口；不连接真实账号、远程MCP或凭据。回退＝恢复未包装的server config。
 - **实施结果（2026-11-27，同BR-63探针两轮，candidate-not-refuted）**：已落地——`mcp.ts`新增`wrapStdioConfig`：`buildConfig`校验后的stdio config在`saveImpl`内改写为`command=/usr/bin/sandbox-exec`、`args=[-p,<profile>,'--',<origCommand>,...origArgs]`，profile复用BR-63共享生成器，`readDenyRoots=[canonical(sageRoot)]`；可写根取config `cwd`（存在且为目录时）＋`/tmp`＋`os.tmpdir()`，落在受保护根内的授权被剔除，无cwd时仅临时目录可写——如实登记为本票自选策略（pin从未约束MCP，无对等语义可循）。证据同`docs/evidence/2026-11-27-br63-64-implementation.json`：真实`createMcpStore.save`把包装后config写入`cordis.local.patch.yml`，读回的持久化行喂给真实`probeServer`全路径（template resolve→createTransport→StdioClientTransport→Client握手→tools/list）——未包装对照`toolNames`含`protected_read_ok`泄漏标记，包装后两次会话`ok=true`、工具列表干净、握手正常；`test/mcp.spec.ts`断言持久化行形状。**状态保持blocked**：组合应用E2E、真实MCP server、SSE/HTTP传输（不覆盖项，如实登记）、非darwin、stdio server自身位于受保护根内的边界情形均未验。RG06 verified条件不满足。
 
+### BR-65 · document-import与技能files[]的main-owned来源准入实施
+- **仓／状态／依赖／P**：Sage；blocked；BR-02、BR-57；无，S＝O22。
+- **类型／规模**：implementation；executionFit: fits-one-run。两个byte-only消费者的来源准入为单一结果；picker/附件/adoptTempDir既有准入不重复施工。本票是RG03的具名实施票。
+- **允许／复用**：BR-57来源准入候选机制与证据（`docs/evidence/2026-11-27-br57-source-admission.json`：canonical解析→受保护根拒绝→有界walk→digest绑定token→提交重算比对，真实编译产物14例通过）；`M/attachments.ts`既有picker/adoptTempDir准入模式；`appservice/contracts.ts`请求形状（`document-import`{fileName,text}、`install-extension`{files[][{path,content}]}）；`appservice/route-skeleton.ts`校验、`main/knowledge-store.ts`、`main/main-collaboration-knowledge-wiring.ts`写路径、`product/app/desktop/local-skill-import.ts`的`readPickedSkillBundle`。pin零改动。
+- **任务**：①落地main-owned来源准入token模块（签发/提交重验，语义复用BR-57候选）；②`document-import`接入——现为byte-only{text,fileName}，改为携带main签发来源token或由main自读已准入源，main在知识写入前完成来源重验，受保护根内容不得以renderer文本冒充；③`install-extension`的`files[]`接入——技能bundle目录经准入签发覆盖`entries[{rel,sha256,size,mtimeNs}]`的token，提交时逐文件重算digest比对，漂移/伪造/过期拒绝；④字段兼容——request shape新增可选admission字段，旧byte-only请求按策略拒绝或降级并如实登记，不静默放行；⑤正负例测试：受保护根来源、symlink改向、授权后源变更、伪造/篡改/过期token、普通文件与技能bundle阳性对照。
+- **Red → Green**：document-import/install-extension接受无来源证明的受保护根字节、token缺失重验、普通导入能力退化均Red；受保护根字节读取0次、普通导入成功、漂移源被拒才Green。
+- **停止／回退**：需改pin preload权限扩大renderer能力、File.path在目标Electron不可用且无替代来源引用接缝、或token机制无法覆盖多文件bundle即停裁决；不关闭既有导入/安装能力求绿。回退＝恢复byte-only请求形状。
+
 ## 4. 必须展开的实施义务
 
-本表固定未完成义务，不是另一套可执行票。每项最终可对应多张实施票，但每个实际消费者/写入者只能有一个实现主责。`unexpanded`表示没有实施票；`mapped`表示已具名映射；`verified`要求所有对应实施票完成且有同版本运行证据。当前RG05、RG06已mapped至BR-63/BR-64，其余`unexpanded`。不能删行缩分母。
+本表固定未完成义务，不是另一套可执行票。每项最终可对应多张实施票，但每个实际消费者/写入者只能有一个实现主责。`unexpanded`表示没有实施票；`mapped`表示已具名映射；`verified`要求所有对应实施票完成且有同版本运行证据。当前RG03、RG05、RG06已mapped至BR-65、BR-63/BR-64，其余`unexpanded`。不能删行缩分母。
 
 | ID | 必须展开的实施义务 | 展开输入责任 | 实施票 | 结论 |
 | --- | --- | --- | --- | --- |
 | RG01 | 跨正式/trial/旧未绑定根的canonical识别与祖先/子树边界 | BR-54 | 未展开 | unexpanded |
 | RG02 | main与文件桥的实际读写消费，包括workspace、preview/Office、成果/恢复、inbox文件投递 | BR-54 | 未展开 | unexpanded |
-| RG03 | 附件、文件型拖放、知识与技能导入的main-owned来源准入 | BR-57 | 未展开 | unexpanded |
+| RG03 | 附件、文件型拖放、知识与技能导入的main-owned来源准入 | BR-57 | BR-65 | mapped |
 | RG04 | Host文件工具与直接搜索子进程拒绝受保护根 | BR-54 | 未展开 | unexpanded |
 | RG05 | 动态shell、PTY及其派生进程约束 | BR-55 | BR-63 | mapped |
 | RG06 | MCP SDK spawn与hooks的进程边界（插件直接I/O已按BR-62裁决属宿主信任域、不设进程内边界） | BR-56、BR-62 | BR-63、BR-64 | mapped |

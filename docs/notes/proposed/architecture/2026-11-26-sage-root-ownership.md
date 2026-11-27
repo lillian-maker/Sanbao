@@ -281,3 +281,30 @@ BR-55 E6与BR-56两轮生产接缝实验候选均未被反驳，两条生产注�
 - 证据`docs/evidence/2026-11-27-br63-64-implementation.json`；探针报告`tmp/outputs/br63-64-implementation{,-r2}-20261127.json`。
 - 门禁`billing-desktop-reuse-admission.mjs`本体与测试套件通过为准。
 - 未运行：组合应用E2E、真实boot、会话mode解析、materialization实跑、非darwin——故不宣称verified。
+
+## BR-65登记（2026-11-27，RG03实施票）
+
+### Problem
+
+RG03（附件、文件型拖放、知识与技能导入的main-owned来源准入）在BR-57候选实验通过后仍无具名实施票。`document-import`{fileName,text}与技能`install-extension`的`files[]`[{path,content}]`均为byte-only、无路径/来源证明（BR-57已确认Red基线）。
+
+### Decision
+
+登记BR-65为RG03唯一具名实施票（implementation，blocked，依赖BR-02、BR-57）：落地main-owned来源准入token模块（语义复用BR-57候选：canonical解析→受保护根拒绝→有界walk→digest绑定→提交重算比对），接入两个byte-only消费者；picker/附件/adoptTempDir既有准入不重复施工；旧byte-only请求按策略拒绝或降级并如实登记，不静默放行。门禁同步：票据序列BR-01–65、根票据BR-54–65、BR-03依赖扩展、类型规则与`rootImplementationTickets`登记BR-65、RG03转mapped。
+
+### Alternatives considered
+
+- **由renderer继续自读字节、main只验token不重读**：无法证明renderer文本与已准入源一致，受保护根内容仍可经renderer文本冒充进入知识库——拒绝。
+- **document-import改由main自读源**：最强边界但改变既有数据流（main成为字节读取者），实现期按消费者分别裁决，票内如实登记两种接缝。
+- **并入BR-61统一展开**：用户已授权预登记先例（BR-63/64），RG03射程已由BR-57收敛清楚，具名登记不重复占用BR-61。
+
+### Consequences
+
+- RG03转mapped；O22射程内RG01–06全部有具名实施票或证据票，剩余unexpanded为RG07–16（依赖BR-59/60合同）。
+- BR-65施工须先界定document-import的字节绑定方式（token+digest比对 vs main自读）与install-extension多文件bundle的entries覆盖，属实施期裁决。
+- 旧byte-only协议的兼容策略（拒绝/降级）是Green前必须显式回答的问题，不留默认。
+
+### Verification
+
+- 门禁`billing-desktop-reuse-admission.mjs`本体exit 0；测试104/104通过（含BR-65类型伪装与依赖缺口负例由既有用例结构覆盖）。
+- 未运行：任何实现代码——本票仅登记。
