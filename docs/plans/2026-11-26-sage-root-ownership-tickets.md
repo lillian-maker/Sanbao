@@ -114,6 +114,7 @@ source: human+ai
 - **任务**：①把module/bootstrap/factory/恢复旁路分为设备安全初始化与业务激活后；②逐项登记timer、SSE、inbox、automation/domain、Playbook、移动审批、plugin安装、Host/子任务及收口写入者；③确定canonical-root加锁、持有者校验、残留保留及崩溃重获条件；④统一同步失效、同主体refresh、禁止新派发、取消/drain、必要attempt收口、关闭store的顺序与可等待结果；⑤登记正常退出、logout、身份失效、启动失败的总协调责任和RG07、RG09–13、RG16展开输入。
 - **Red → Green**：遗漏一个真实写入者、timer停止冒充drain、直接child退出冒充整根静止、finally无条件释放均Red；每项有具名owner/Promise或停止证据来源、失败/未知保锁、各退出分支汇入同一合同才Green。合同通过不算O21运行通过。
 - **停止／回退**：无法证明后代范围就保持blocked；不凭PID消失或stale超时抢锁。已有tools.guard、CAS、teardown保留，不重建执行器。
+- **清点登记（2026-11-27第一轮，只读）**：启动副作用按`bootstrap()`（`main/index.ts:1607-1667`）与`main()`分层——①设备级/路径事实：`resolveSagePaths`（只读）、`ensureSageDirectoriesSync`（建目录，触根）、`recordBootAttempt`（写boot记录）、`configureElectronPaths`、`assertDesktopBundleAvailable`、`requestSingleInstanceLock`（**app级非root级**，不满足canonical-root独占，BR-59③须新增）、`reconcileProfileState`/`assertBundledProfileAdmissibleSync`/`claimAndProvisionTrialRootSync`/`reconcileGenerationPairingAtBoot`（profile/trial/generation写，均在owner核验前）；②业务激活后（`main()`内全部wiring）：host、sessionPromptAttempts、runtimeInventory(+readiness)、drafts、matterLinks、playbookWiring、knowledge/collaboration/expertDirectory/memory/review/graph/inbox/billing/workspaceRules＋`bindMobileApprovalPorts`/`revokeMobileBridge`、knowledgeRead/acceptance、notificationRuntime（delivery+badge）、automationWiring（domain automation+playbook executor）、commerceToolResults、approvalGrants+approvalGrantHooks、sessionSatellites（approvals/modelQueue/terminal/capabilityWiring/searchWiring/sideChatWiring等）、workspaceMeta、authorityRuntime、actionConfirmation、fileReference、inboxPoller（`:1137`start）、matterRehydrate/matterCustody/revisionDigestStore。③停止面现状：`inboxPoller.stop`与`automationWiring.stop`仅挂`will-quit`（`:490`/`:1138`），store close同；`before-quit`（`:1562-1603`）只await`revokeMobileBridge()`+`host.stop()`后`app.exit(0)`——**`app.exit()`不发will-quit，正常退出路径上所有will-quit注册的stop/close均不执行**，drain集实际只有mobile bridge与host两项，无聚合停止结果。此发现直接输入任务④⑤：统一停止合同须定义真实drain集合与逐owner可等待结果，不能沿用will-quit注册面。任务②逐项登记、③锁语义、④⑤合同条文未完成。
 
 ### BR-60 · 归属维护与官方降级入口合同
 - **仓／状态／依赖／P**：Sage；blocked；BR-58；无，S＝O08、O16–18。
@@ -122,6 +123,7 @@ source: human+ai
 - **任务**：①明确旧根归属迁移的批准载体、目录/主体/备份核对与取消；②定义先锁定后删除映射的幂等事务及失败残留；③定义受控恢复不信备份owner的独立核验及拒绝流程；④具名官方回退的消费者和目标版本/根守卫兼容判据；⑤交付RG14–15的精确责任、fixture批准方式与回退方案。
 - **Red → Green**：首次登录/普通勾选代替归属证明、备份owner直接解锁、版本marker冒充约束旧二进制为Red；四条维护流程的授权、失败和实际入口明确且可拆成单结果实施票才Green。没有现成入口时只提出最小候选，未获批准不记已接通。
 - **停止／回退**：真实旧根迁移、删除和恢复逐次另授权；隔离fixture证明机制不代签真实保管权。不扩大外部整根回滚保证，不改变retention期限，不自动解除其他票阻塞。
+- **清点登记（2026-11-27第一轮，只读）**：规格§6已签认retention（根绑定存续期）、受控恢复（锁定维护态＋根独占＋备份owner仅历史输入）与官方回退（只回理解owner记录的版本、版本marker不约束旧二进制）边界。现有入口核对：`safe-mode.ts`（降级入口存在）、`trial-mode.ts`、`plugin-install.ts`、`matter-admin-dispatch.ts`；**无备份/恢复/迁移专用模块**——四条维护流程（旧根迁移批准、映射删除幂等事务、受控恢复独立核验、官方回退兼容判据）均无现成实现入口，按任务⑤只能提出最小候选，未获批准不记已接通。任务①–⑤合同条文未完成。
 
 ### BR-61 · 具名实施票展开与准入复核
 - **仓／状态／依赖／P**：Sage；blocked；BR-54–60、BR-62；无，S＝O01–O22。
