@@ -60,7 +60,8 @@ function flushToWindowName(): void {
 
 export function readPreferredSendShortcut(): 'Enter' | '⌘ Enter' {
   syncFromWindowName()
-  return shortcutSessionCustom['发送消息'] === '⌘ Enter' ? '⌘ Enter' : 'Enter'
+  const preferred = shortcutSessionCustom['发送任务'] ?? shortcutSessionCustom['发送消息']
+  return preferred === '⌘ Enter' ? '⌘ Enter' : 'Enter'
 }
 
 export const GENERAL_TOGGLE_DEFAULTS: Readonly<Record<string, boolean>> = {

@@ -12,7 +12,7 @@ source: human+ai
 
 # billing-accounts 桌面复用升级执行票据
 
-- 方案已批准；总表53票与[根归属子票据](2026-11-26-sage-root-ownership-tickets.md)8票共61票。BR-01准入、BR-02设计、BR-04组件基座、BR-05导航／搜索、BR-40外观设备偏好与BR-52隔离IdP商务scope已完成；BR-03因必需实施片未展开而blocked，其余未实施。loop保持停止。`stable`是文档状态，不是实现状态。
+- 方案已批准；总表53票与[根归属子票据](2026-11-26-sage-root-ownership-tickets.md)8票共61票。BR-01准入、BR-02设计、BR-04组件基座、BR-05导航／搜索、BR-40外观设备偏好、BR-41快捷键同源与BR-52隔离IdP商务scope已完成；BR-03因必需实施片未展开而blocked，其余未实施。loop保持停止。`stable`是文档状态，不是实现状态。
 - 决策：[ADR-0542](../adr/ADR-0542.md)；规范：[复用规格](../specs/2026-11-26-billing-accounts-desktop-reuse-spec.md)。
 - 页面／画板唯一清单：[surface-map](../specs/2026-11-26-billing-accounts-desktop-surface-map.json)。
 - 原型冻结：`lillian-maker/Sage-2.0@aecc23cbe39d7fb6e8e64454ac7a3592fa9e93f7`。只读源，不整分支覆盖当前账号分支或生产镜像。
@@ -370,11 +370,13 @@ source: human+ai
 - **边界**：窗口检查使用开发态Electron，不是签名打包App；打包首启探针已同步新控件但本票未运行；密度保留既有舒适／紧凑，未新增跟随风格值；保存／重启一致由controller单测与权威回读覆盖。
 
 ### BR-41 · 快捷键显示与编辑
-- **仓／状态／依赖／P**：Sage；pending；BR-05；52。
-- **允许／复用**：当前命令注册、快捷键设置/派发与录制；原型Kbd与分组。
+- **仓／状态／依赖／P**：Sage；completed；BR-05；52。
+- **允许／复用**：`P/settings-observed.ts`的命令行表、`P/settings-shortcuts.tsx`的显示/录制、`P/page.tsx`的全局派发、`P/session-window-bag.ts`的发送键兼容及同名测试；原型Kbd与四组15行结构。
 - **任务**：显示/编辑/派发同源；保留冲突检查和恢复；测试IME组字、输入焦点和平台修饰键。
 - **Red → Green**：保存成功实际不生效为Red；修改后实际键盘动作匹配，冲突被拒，IME不误发送。
 - **停止／回退**：不复制静态禁用清单；未知原生快捷键不凭记忆登记。
+- **实现与证据（2026-11-27）**：快捷键页按frame 675:2重建为全局／输入框／任务／收件四组15行，默认键用BR-04 `Kbd`。`P/settings-observed.ts`的同一行`command`表同时供显示与`P/page.tsx`派发；只有真实派发命令（新任务／搜索／显示隐藏侧栏／打开设置／查看快捷键／切换编排视图／发送任务）可录制，其余只读显示「内置」。冲突保存不再先写本地；`恢复默认`走`saveShortcuts([])`；录制器与全局派发都跳过IME组字；`发送任务`沿用composer偏好并兼容旧`发送消息`标签。定向101/101、设置族348/348、全量非Electron 4027通过／1跳过、`tsc --noEmit`通过、quick gate 63/63（objects 1256/1256）。证据：[BR-41记录](../evidence/2026-11-27-br41-shortcuts-single-source.json)。
+- **边界**：未跑Electron原生键盘；IME、修饰键、冲突与恢复由jsdom覆盖。页面不在启动时预取设置；保存后同一controller立即可派发，冷启动首次打开快捷键页前不加载自定义绑定。原型原文标注「自定义快捷键暂未开放」；本票按票据要求仅对真实派发命令开放编辑。
 
 ### BR-42 · 记忆治理呈现
 - **仓／状态／依赖／P**：Sage；pending；BR-31；51。

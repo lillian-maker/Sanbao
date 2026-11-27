@@ -44,6 +44,7 @@ import { OnboardingPage } from './onboarding-page.js'
 import { UsageBillingPage } from './usage-billing-page.js'
 import { DesktopSessionView } from './session-view.js'
 import { stripInjectedUserContext } from './session-message-items.js'
+import { handleShortcutKey } from './settings-observed.js'
 import { closeDesktopArtifact, openDesktopArtifact, retryDesktopArtifact, setDesktopArtifactFullscreen, setDesktopArtifactWindow } from './artifacts.js'
 import { answerDesktopApproval, answerDesktopClarification, editPendingInput, editQueueItem, removePendingInput, removeQueueItem, revokeDesktopApprovalGrant, withdrawDesktopApproval, type SessionControlResult } from './session-controls.js'
 import { readDesktopJobOutput } from './jobs.js'
@@ -261,20 +262,17 @@ export function DesktopPage({
       && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.isContentEditable)
     let gPressedAt = 0
     const onGlobalKey = (ev: globalThis.KeyboardEvent) => {
+      if (ev.isComposing) return
       const snap = settingsController.snapshot()
       const customBindings = snap.read.kind === 'read' ? snap.read.value.shortcuts.bindings : []
-      if (customBindings.length > 0 && !['Meta', 'Control', 'Alt', 'Shift'].includes(ev.key)) {
-        const parts = [...(ev.metaKey ? ['⌘'] : []), ...(ev.ctrlKey ? ['Ctrl'] : []), ...(ev.altKey ? ['Option'] : []), ...(ev.shiftKey ? ['Shift'] : [])]
-        const combo = parts.length > 0 ? [...parts, ev.key.length === 1 ? ev.key.toUpperCase() : ev.key].join(' + ') : null
-        const matched = combo === null ? undefined : customBindings.find((b) => b.keys === combo)
-        if (matched !== undefined) {
-          if (matched.command === '设置') { ev.preventDefault(); setSettingsInitialPane('appearance'); setPage('账号与设置'); return }
-          if (matched.command === '新任务') { ev.preventDefault(); setComposeNew(true); setPage('新任务'); return }
-          if (matched.command === '切换任务' || matched.command === '搜索当前任务') { ev.preventDefault(); setPage('搜索'); return }
-          if (matched.command === '打开或关闭左侧栏') { ev.preventDefault(); document.querySelector<HTMLButtonElement>('[aria-label="展开侧栏"], [aria-label="收起侧栏"]')?.click(); return }
-          if (matched.command === '打开或关闭右侧栏') { ev.preventDefault(); document.querySelector<HTMLButtonElement>('button[aria-label="侧面板"]')?.click(); return }
-        }
-      }
+      if (customBindings.length > 0 && handleShortcutKey(ev, customBindings, {
+        openSettings: () => { setSettingsInitialPane('appearance'); setPage('账号与设置') },
+        openShortcuts: () => { setSettingsInitialPane('shortcuts'); setPage('账号与设置') },
+        newTask: () => { setComposeNew(true); setPage('新任务') },
+        search: () => setSearchOpen(true),
+        toggleLeftRail: () => document.querySelector<HTMLButtonElement>('[aria-label="展开侧栏"], [aria-label="收起侧栏"]')?.click(),
+        toggleOrchestration: () => setPage('编排视图'),
+      })) return
       const meta = ev.metaKey || ev.ctrlKey
       if (!meta && !ev.altKey) {
         if (isEditable(ev.target)) { gPressedAt = 0; return }

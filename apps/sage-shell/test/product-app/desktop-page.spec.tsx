@@ -193,6 +193,46 @@ describe('T01 complete desktop visual structure and honest read states', () => {
   })
 
 
+  it('dispatches a saved shortcut after the settings read and ignores IME composition (BR-41)', async () => {
+    const fetcher = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url === '/.sage/settings' && (init?.method ?? 'GET') === 'GET') {
+        return Response.json({
+          state: 'read',
+          savedAt: '2026-11-27T00:00:00.000Z',
+          families: {
+            general: {},
+            shortcuts: { bindings: [{ command: '搜索', keys: '⌘ + Shift + K' }] },
+            usage: {},
+            onboarding: { completed: true, step: 3, markets: [], channels: [], categories: [] },
+          },
+        })
+      }
+      return Response.json({ code: 'unexpected-request' }, { status: 404 })
+    })
+    vi.stubGlobal('fetch', fetcher)
+    const { container } = mount(async () => classifyDesktopState(workspacePayload(['workspace:one'])))
+    await settle()
+    click(button(container, '账号与设置'))
+    click(button(container, '账号与设置页'))
+    await settle()
+    click(button(container, '设置项 快捷键'))
+    await settle()
+    expect(fetcher.mock.calls.some(([url, init]) => url === '/.sage/settings' && (init?.method ?? 'GET') === 'GET')).toBe(true)
+    click(button(container, '返回应用'))
+    await settle()
+
+    act(() => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', metaKey: true, shiftKey: true, bubbles: true })) })
+    await settle()
+    expect(container.querySelector('[role="dialog"][aria-label="搜索"]')).not.toBeNull()
+    act(() => { node(container, '.search-page').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })) })
+    await settle()
+
+    act(() => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', metaKey: true, shiftKey: true, isComposing: true, bubbles: true })) })
+    await settle()
+    expect(container.querySelector('[role="dialog"][aria-label="搜索"]')).toBeNull()
+  })
+
+
   it('orders the sidebar by the billing-accounts reference, with 进行中 below the divider (BR-05)', async () => {
     const { container } = mount(async () => blocked)
     await settle()
