@@ -51,14 +51,26 @@ source: human+ai
 - **类型／规模**：experiment；executionFit: fits-one-run。当前阻塞为复用 provider 的读拒绝缺口已证实、下一候选未定且未获运行许可。
 - **允许／复用**：只读Sage Host启动和同pinshell/PTY/sandbox/subprocess接口；隔离进程探针。只验证一类共同进程边界，不实现每个工具专用解析器。
 - **复用进程沙箱缺口实验（2026-11-27）**：用户授权后，同pin`dsh-sandbox-local`的Seatbelt provider＋bash/rg/PTY合成根实验退出20：`read-only`与`workspace-write`下直接读A、动态变量路径、父目录遍历与rg均返回A哨兵；A写被拒；`danger-full-access`按文档绕过；PTY未观察到输出，不能记拒绝。证据：[BR-55缺口证据](../evidence/2026-11-27-br55-seatbelt-read-gap.json)。结论：现有provider只治理写，不能作为读边界；BR-55保持blocked，下一候选必须新增独立读拒绝载体，不得以禁用shell/工具求绿。
+- **下一候选设计登记（2026-11-27，用户授权设计登记；不含运行许可）**：已核对同pin`dsh-sandbox-local@0.2.2-rc.5`的`seatbeltProfileArgs`——SBPL仅含`(allow default)`＋`(deny file-write*)`＋workspace可写根，无任何`file-read*`规则；`dsh-fs-sandbox`的`read-only`模式同样只拒写不拒读。pin不可改且无profile-fragment挂点，故读拒绝必须由Sage-owned外层载体提供。候选清单：
+  - **E1（唯一进入实验设计的候选）Sage-owned外层`sandbox-exec`读拒绝包装**：在Sage控制的spawn接缝（subprocess/PTY）将命令包为`sandbox-exec -p <readProfile> <provider已包装argv>`，profile按受保护根集合生成`(deny file-read* (subpath ...))`。依赖的未验证前提：嵌套Seatbelt的deny交集语义（外层deny是否压过内层`(allow default)`）必须先实证；provider的`fatalSignatures`/enforcement分类在双包装下是否仍正确；PTY接缝是否接受argv包装；受保护根集合变更时的profile缓存失效；`sandbox-exec`已弃用的替换成本（载体必须抽象）。
+  - **E2 provider profile扩展**：设计期否决——`seatbeltProfileArgs`为vendored内部函数，无注入点，改pin违反基座红线。
+  - **E3 FD-broker/辅助进程中介**：设计期否决——rg/编译器/交互工具需要真实路径，broker须自实现文件系统，超出fits-one-run。
+  - **E4 Node `--experimental-permission`**：设计期否决——只覆盖Node fs API，不约束bash/cat/rg等子进程读取，正是本票射程。
+  - **E5 Endpoint Security/系统扩展**：设计期否决——需Apple entitlement与系统扩展生命周期，不fits-one-run。
+  E1的运行许可须另行取得；登记不解除blocked状态。
 - **任务**：①冻结一种可由Sage控制的候选及其真实执行入口；②用合成根验证脚本、变量、解释器动态生成路径的读取；③验证父目录遍历、持久PTY及派生进程仍继承拒绝，普通工作区命令仍可用；④核对模式切换/审批allow不能覆盖硬拒绝，失败默认不开执行；⑤交付RG05与根停止合同所需的进程范围证据。
 - **Red → Green**：cwd或命令字面量检查通过但动态读取成功为Red；真实shell/PTY消费者被约束、普通命令成功、拒绝不依赖禁用能力才Green。记录不能控制的脱离进程范围，不宣称全OS进程隔离。
 - **停止／回退**：候选需修改pin、未知OS权限或不可控常驻进程即停。不测试真实用户目录，不联网、不调用模型。恢复实验入口，不杀其他会话进程。
 
 ### BR-56 · MCP与扩展进程边界可行性
 - **仓／状态／依赖／P**：Sage；blocked；BR-02；无，S＝O22及受管理执行范围。
-- **类型／规模**：experiment；executionFit: fits-one-run。当前阻塞为实验授权和统一边界证据缺失。
+- **类型／规模**：experiment；executionFit: fits-one-run。用户已授权实验；清点阶段得出结构性结论：三类消费路径不存在单一共同边界，按停止规则拆票前置。
 - **允许／复用**：只读同pinMCP SDK spawn、hooks及插件直接I/O，`H/index.ts`、`M/mcp.ts`的现有接缝；一套合成消费者fixture。不得连接用户MCP、运行用户hook或安装外部包。
+- **消费路径清点（2026-11-27，只读核对同pin源码）**：
+  - **MCP stdio**：`dsh-mcp-client@0.2.2-rc.5`经`@modelcontextprotocol/client/stdio`的`StdioClientTransport`直接spawn子进程（`lib/index.js:115-116,310,378`），不经过`ctx.subprocess`；Sage侧接缝在`M/mcp.ts`的server注册/config层，可对`command`做argv包装。
+  - **hooks**：`dsh-hook-protocol`的命令hook经`ctx.shell`执行（`lib/index.js:172,202,210`→`bash.execute(bash.resolve(request))`），已在subprocess/sandbox链内，与BR-55的shell/PTY同接缝。
+  - **插件直接I/O**：`cordis-plugin-loader`以`await import(name)`把插件加载为宿主同进程ES module（`lib/index.js:165,338-349,583`），插件可直接`import node:fs`读任意路径；不存在进程边界可言。
+- **边界选择结论（2026-11-27）**：不存在覆盖三类路径的单一Sage-owned共同边界。MCP stdio与hooks属进程边界子集，可由同一spawn包装承载（与BR-55 E1同族）；插件同进程I/O只能由进程内fs拦截或插件移出进程约束，属另一类机制。按本票Red→Green「若必须使用多个独立实现，停止并先拆本票」与「信任边界无法证明时blocked」规则：本票停止在清点/必要条件阶段，不记Green；任务③④⑤未运行（notRun）。进程边界子集与插件边界需拆为独立票据后分别授权实验。
 - **任务**：①清点不经过AS/ctx.fs/ctx.subprocess的三类消费路径；②只选择一种覆盖这些路径的Sage-owned共同边界；③用合成stdio MCP、hook和插件读取合成A根，保留普通工作区成功对照；④核对进程重启、失效与关闭回执；⑤交付RG06的精确接缝及无法覆盖项。
 - **Red → Green**：只拦tools.execute却可从SDK spawn或插件直接读盘为Red；三个真实消费者均受共同边界约束且正常能力保留才Green。若必须使用多个独立实现，停止并先拆本票，不以五个流程阶段掩盖多个工程项目。
 - **停止／回退**：信任边界或平台机制无法证明时blocked，不把Sage管理的进程豁免成“用户自行读盘”。不连接真实账号、远程MCP或凭据。
