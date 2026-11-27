@@ -458,7 +458,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
         : { state: 'read' as const, completed: snapshot.families.onboarding.completed }
     },
   }
-  const { knowledgeWiring, collaborationWiring, expertDirectoryWiring, memoryWiring, reviewWiring, graphWiring, inboxWiring, billingWiring, workspaceRulesWiring, bindMobileApprovalPorts, revokeMobileBridge } = createKnowledgeAndCollaborationWiring(paths)
+  const { knowledgeWiring, collaborationWiring, expertDirectoryWiring, memoryWiring, reviewWiring, graphWiring, inboxWiring, billingWiring, workspaceRulesWiring, sourcePickWiring, bindMobileApprovalPorts, revokeMobileBridge } = createKnowledgeAndCollaborationWiring(paths)
   const knowledgeReadWiring = createKnowledgeReadWiring(paths); const acceptanceWiring = createAcceptanceWiring(paths)
   const { wiring: notificationWiring, delivery: notificationDelivery } = createNotificationRuntime({
     paths,
@@ -1403,7 +1403,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
         ...playbookWiring,
         ...settingsWiring,
         ...knowledgeWiring, knowledgeCreate: (req) => req.kind === 'artifact-restore-version' ? (() => { const r = artifacts.restoreVersion?.(req.artifactId, req.targetVersion); return r?.state === 'restored' ? { state: 'saved' as const, baseId: r.version, savedAt: new Date().toISOString() } : { state: 'unavailable' as const, reason: 'knowledge-store-unavailable' as const } })() : knowledgeWiring.knowledgeCreate(req),
-        ...knowledgeReadWiring,
+        ...sourcePickWiring, ...knowledgeReadWiring,
         sessionSubRuns: async () => { const matterRef = selectedMatterRef(); if (matterRef === undefined) return Response.json({ state: 'unavailable', code: 'session-sub-runs-no-matter' }); const sessionId = (await sessionChannel.read({ matterRef })).sessionId; return Response.json(sessionId === null ? { state: 'unavailable', code: 'session-sub-runs-no-session' } : await readSubRuns((endpoint, payload) => host.bridgeCall(endpoint, payload), sessionId)) },
         acceptance: acceptanceWiring.acceptance, acceptanceDecide: acceptanceWiring.acceptanceDecide,
         ...notificationWiring,

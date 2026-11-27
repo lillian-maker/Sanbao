@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "sourceCommit": "eeff8967190815c7b5018f7d11b748818d487d37",
   "denominator": {
-    "expected": 91,
+    "expected": 93,
     "sourcePath": "apps/sage-shell/src/appservice/route-skeleton.ts",
     "constantPattern": "^const SAGE_.*_PATH"
   },
@@ -316,6 +316,36 @@
       ],
       "persistence": "appends one base to the Sage-owned index knowledge/bases/index.json under the data root; the id is minted by the store, never accepted from the caller",
       "runtimeLevel": "L4 device-local knowledge store behind local-system admission; unavailable-first without its own main-owned runner",
+      "runCommand": {
+        "required": false,
+        "actual": false
+      },
+      "localSystemAdmission": {
+        "required": true,
+        "actual": true
+      },
+      "unsupportedOperations": [],
+      "currentAuthority": {
+        "status": "compliant",
+        "mode": "local-system-admission-unavailable-first"
+      }
+    },
+    {
+      "sourceConstant": "SAGE_IMPORT_SOURCE_PICK_PATH",
+      "path": "/.sage/knowledge/import-source-pick",
+      "method": "POST",
+      "classification": "local-system",
+      "policyProfile": "local-system",
+      "operations": [
+        "pick"
+      ],
+      "callerBinding": "CB1",
+      "activeContext": "device-local document-import source pick; no matter, session, workspace or business object",
+      "providers": [
+        "importSourcePick"
+      ],
+      "persistence": "none durable; the pick reads one user-selected file in main, fingerprints it, and holds a single-use in-memory token (10-minute TTL, sha256+size+mtimeMs re-verified at submit) that the document-import write echoes back",
+      "runtimeLevel": "L3 Electron dialog seam plus L4 device-local token store behind local-system admission; unavailable-first without its own main-owned runner",
       "runCommand": {
         "required": false,
         "actual": false
@@ -678,6 +708,36 @@
       ],
       "persistence": "rewrites the mcp-client rows inside cordis.local.patch.yml under the Sage root; other plugin declarations in the same file are preserved verbatim",
       "runtimeLevel": "L4 device-local extensions projection behind local-system admission; unavailable-first without its own main-owned runner",
+      "runCommand": {
+        "required": false,
+        "actual": false
+      },
+      "localSystemAdmission": {
+        "required": true,
+        "actual": true
+      },
+      "unsupportedOperations": [],
+      "currentAuthority": {
+        "status": "compliant",
+        "mode": "local-system-admission-unavailable-first"
+      }
+    },
+    {
+      "sourceConstant": "SAGE_SKILL_SOURCE_PICK_PATH",
+      "path": "/.sage/extensions/skill-source-pick",
+      "method": "POST",
+      "classification": "local-system",
+      "policyProfile": "local-system",
+      "operations": [
+        "pick"
+      ],
+      "callerBinding": "CB1",
+      "activeContext": "device-local skill-bundle source pick; no matter, session, workspace or business object",
+      "providers": [
+        "skillSourcePick"
+      ],
+      "persistence": "none durable; the pick scans one user-selected directory in main against the SKILL_INSTALL_PATH grammar, fingerprints every admitted file, and holds a single-use in-memory token (10-minute TTL) that the install-extension write echoes back",
+      "runtimeLevel": "L3 Electron dialog seam plus L4 device-local token store behind local-system admission; unavailable-first without its own main-owned runner",
       "runCommand": {
         "required": false,
         "actual": false

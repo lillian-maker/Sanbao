@@ -308,3 +308,42 @@ RG03（附件、文件型拖放、知识与技能导入的main-owned来源准入
 
 - 门禁`billing-desktop-reuse-admission.mjs`本体exit 0；测试104/104通过（含BR-65类型伪装与依赖缺口负例由既有用例结构覆盖）。
 - 未运行：任何实现代码——本票仅登记。
+
+## BR-65实施（2026-11-27，main-owned dialog+token方案）
+
+### Problem
+
+BR-65施工中发现结构性约束：Electron 43 移除 `File.path`（Electron 32 起），本窗口 `sandbox+contextIsolation` 且无 preload，`webUtils.getPathForFile` 仅能在 preload 调用——renderer 无法取得所选文件的真实路径，byte-only 请求形状（`sources` map / `sourcePath`）在生产环境必坏。票内停止规则预设的替代接缝成立：附件链已有 `POST /.sage/attachments/pick` 先例——main 侧 `dialog.showOpenDialog` 选文件、main 自读、回主签发引用。
+
+### Decision
+
+采用 main-owned dialog+token 方案（票内「由main自读已准入源」接缝的正式化）：
+
+- 新增两个 POST pick 路由（空 `{}` body）：`/.sage/knowledge/import-source-pick` 与 `/.sage/extensions/skill-source-pick`，归 local-system admission 族（`admitLocalSystemRead`：caller binding＋ready 未污染 frame＋读后代次复检）。
+- `main/source-admission.ts`：canonical realpath 解析→受保护根拒绝（realpath 后前缀判定）→4MB 上限→sha256/size/mtimeMs 指纹。
+- `main/source-token-store.ts`：内存单次性 token，kind 分 `document-import`/`skill-bundle`，10 分钟 TTL，上限 64 条；拒绝码 `source-token-unknown|expired|kind`、`source-protected-root`、`source-unreadable`、`source-drifted`。
+- `main/skill-bundle-scan.ts`：main 侧 bundle walk，执行 SKILL_INSTALL_PATH 语法、SKILL.md 必需、单文件/总字符上限；受保护根命中整体拒绝。
+- `main/source-pick.ts`＋`main/source-pick-wiring.ts`：pick 组合 dialog→admission→scan→签发；wiring 归入 `main-collaboration-knowledge-wiring.ts` 返回值（token 签发与 `knowledgeCreate` 内 `verifySourceToken` 重验同单元、同一 `protectedRoots`）。
+- 提交侧重验：`document-import` 必须携带 `sourceToken`，main 重读绑定文件比对指纹后使用**自己读到的文本**（renderer `text` 仅回显）；`install-extension` 的 `files`/`sourceToken`/`catalogRef` 三者互斥，`files` 单独出现按 byte-only 拒绝；`catalogRef` 经 `product/market-install-payloads.ts` 共享载荷解析。
+- renderer：`client-source-picks.ts`（从 client.ts 抽出，守 <800 行 census）发起 pick 并回显 token；隐藏 file input 移除；`local-skill-import.ts` 及其 spec 删除（`File.path` 路径整体退役）。
+- 路由权威矩阵：93 路径/105 method 记录，local-system 40→42；`sage-route-authority.mjs` 增 `sourcePickAdmissionViolations` 精确源事实钉（provider、unavailable code、admission kernel、frame 复检）。
+
+### Alternatives considered
+
+- **维持 renderer 供 bytes/paths**：Electron 43 下 `File.path` 不存在且无 preload 接缝，生产必坏——否决。
+- **preload + webUtils**：需新增 preload 并重开 contextBridge 面，扩大 renderer 能力，与最小改动原则相悖——否决。
+- **token 不带指纹、提交时仅查存在性**：源在 pick 后被改写即可冒充——否决，指纹重验是 BR-57 语义核心。
+
+### Consequences
+
+- renderer 对来源内容零信任：字节、路径、文本回显均不作权威；token 为唯一 provenance。
+- pick 是设备本地读+能力签发行为，归 local-system admission 而非 protected-effect（无业务对象、无持久写——token 仅内存）。
+- `files[]` byte-only 安装路径正式关闭；市场目录安装走 `catalogRef`，本地目录安装走 `sourceToken`。
+- census 钉（index.ts<1680、desktop/<800）迫使接线抽取为独立模块——`source-pick-wiring.ts`、`client-source-picks.ts`。
+- 状态保持 blocked：真实 dialog E2E、组合应用实证、非 darwin 未验；verified 条件不满足。
+
+### Verification
+
+- `tsc --noEmit` clean；vitest 受影响 7 文件 91/91 通过（新增 `source-admission.spec.ts`、`source-token-store.spec.ts`；重写 `skill-install.spec.ts`、`skill-uninstall.spec.ts`、`knowledge-bases-routes.spec.ts` document-import 用例、`desktop-extensions.spec.tsx` pick/token 流）。
+- `sage-route-authority` 门禁 93/93 通过；`sage-route-authority.test.mjs` 69/69；`paper-tiger-census.spec.ts` 全过；`sage-product-boundary` 本体 passed。
+- 未运行：真实 Electron dialog、组合应用 boot、非 darwin——故不宣称 verified。

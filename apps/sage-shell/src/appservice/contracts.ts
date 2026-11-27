@@ -659,11 +659,16 @@ export type KnowledgeBaseCreateRequest =
     readonly sourceRef?: string
   }
   | {
-    /** A06: one picked file, chunked by main into one knowledge entry per chunk. */
+    /** A06: one picked file, chunked by main into one knowledge entry per chunk.
+     *  BR-65: `sourceToken` is the opaque nonce main issued at pick time
+     *  (`/.sage/knowledge/import-source-pick`); main re-reads the bound file,
+     *  compares the fingerprint and uses its own read text — the submitted
+     *  `text` is the preview echo, never the content authority. */
     readonly kind: 'document-import'
     readonly baseId: string
     readonly fileName: string
     readonly text: string
+    readonly sourceToken: string
   }
   | {
     readonly kind: 'install-extension'
@@ -673,8 +678,14 @@ export type KnowledgeBaseCreateRequest =
     readonly version?: string
     /** ADR-0517 D2 / W9-B-2: skill bundle payload — accepted only for category 'skills'.
      *  Main materializes the files under <harnessHome>/skills/<id>/ so skill-filesystem
-     *  discovers them; without files the write remains a declaration receipt only. */
+     *  discovers them; without files the write remains a declaration receipt only.
+     *  BR-65 provenance: `files` alone is byte-only and refused; a bundle must carry
+     *  either `sourceToken` (main-issued at `/.sage/extensions/skill-source-pick`,
+     *  re-verified per file at submit) or `catalogRef` (first-party curated bundle
+     *  resolved by main). */
     readonly files?: readonly { readonly path: string, readonly content: string }[]
+    readonly sourceToken?: string
+    readonly catalogRef?: string
   }
   | {
     readonly kind: 'uninstall-extension'
@@ -3028,6 +3039,27 @@ export type AttachmentControlOutcome =
   | { readonly state: 'cancelled', readonly itemId: string }
   | { readonly state: 'refused', readonly code: string }
 
+/** BR-65: main-owned source picks. `picked` carries the main-read preview plus the
+ *  opaque single-use token the matching write must echo back; `cancelled` is the
+ *  dialog's own answer; `refused` names the admission/scan failure. */
+export type ImportSourcePickOutcome =
+  | { readonly state: 'picked', readonly fileName: string, readonly text: string, readonly token: string }
+  | { readonly state: 'cancelled' }
+  | { readonly state: 'refused', readonly code: string }
+
+export type SkillSourcePickOutcome =
+  | {
+    readonly state: 'picked'
+    readonly dirName: string
+    readonly id: string | null
+    readonly version: string
+    readonly fileCount: number
+    readonly skipped: readonly string[]
+    readonly token: string
+  }
+  | { readonly state: 'cancelled' }
+  | { readonly state: 'refused', readonly code: string }
+
 /** Renderer-bytes adopt (composer drop/paste): `open` reserves a main-owned temp file,
  *  `chunk` appends one ordered base64 piece, `abort` discards the session. The final chunk
  *  seals the bytes into the same candidate stage `pick` produces — nothing uploads until the
@@ -3780,6 +3812,10 @@ export interface ServiceProviders {
   /** R8: the detail half of the same family — open one base and read its entries. The list half
    *  stays on the state readout; this port only answers a named base. */
   readonly knowledgeRead: (request: { readonly baseId: string }) => Promise<Response>
+  /** BR-65: main-owned source picks for the two byte-carrying knowledge writes. The pick
+   *  opens the native dialog in main, admits the source and issues the submit token. */
+  readonly importSourcePick: () => Promise<Response>
+  readonly skillSourcePick: () => Promise<Response>
   /** R5: the acceptance write half. The read half rides `/.sage/state`'s `acceptance` slot. */
   readonly acceptanceDecide: (request: AcceptanceDecisionRequest) => Promise<Response>
   /** R10: the notification write half. The read half rides `/.sage/state`'s `notifications` slot. */

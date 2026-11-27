@@ -826,7 +826,7 @@ describe('market detail install receipts (W4 / ADR-0509)', () => {
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)) })
   }
 
-  it('installs the deep-research bundle through the governed write — files payload on the wire', async () => {
+  it('installs the deep-research bundle through the governed write — catalogRef on the wire, no bytes', async () => {
     const bodies: unknown[] = []
     vi.stubGlobal('fetch', extensionsFetch((init) => {
       bodies.push(JSON.parse(String(init?.body)))
@@ -838,12 +838,10 @@ describe('market detail install receipts (W4 / ADR-0509)', () => {
     await flushKnowledgeWrite()
     expect(bodies).toHaveLength(1)
     const body = bodies[0] as Record<string, unknown>
-    expect(body).toMatchObject({ kind: 'install-extension', category: 'skills', id: 'deep-research', displayName: '深入研究' })
-    const files = body.files as { path: string, content: string }[]
-    expect(files).toHaveLength(1)
-    expect(files[0]!.path).toBe('SKILL.md')
-    expect(files[0]!.content).toContain('name: deep-research')
-    expect(files[0]!.content).toContain('## Decision Tree')
+    expect(body).toMatchObject({ kind: 'install-extension', category: 'skills', id: 'deep-research', displayName: '深入研究', catalogRef: 'deep-research' })
+    // BR-65: first-party market payloads resolve in main — the wire carries no file bytes.
+    expect(body.files).toBeUndefined()
+    expect(body.sources).toBeUndefined()
     const note = detail.querySelector('[role="status"]')!
     expect(note.textContent).toContain('已安装深入研究')
     expect(note.textContent).toContain('运行时技能根')
@@ -1013,7 +1011,7 @@ describe('market catalog payload discipline (W9-B-3 / ADR-0517 D5)', () => {
   })
 })
 
-describe('local skill folder import (W9-B-3 follow-up / ADR-0517)', () => {
+describe('local skill folder import — main-owned pick + token (BR-65)', () => {
   const extensionsWire = {
     state: 'read',
     capturedAt: '2026-11-21T00:00:00.000Z',
@@ -1025,18 +1023,27 @@ describe('local skill folder import (W9-B-3 follow-up / ADR-0517)', () => {
       agents: { state: 'unavailable', code: 'extensions-home-absent' },
     },
   }
-  const knowledgeFetch = () => {
+  const PICKED = {
+    state: 'picked', dirName: 'weekly-report', id: 'weekly-report', version: '2.1.0',
+    fileCount: 2, skipped: ['说明.md'], token: 'nonce-abc',
+  }
+  const knowledgeFetch = (pick: unknown = PICKED) => {
     const bodies: Record<string, unknown>[] = []
+    const pickCalls: unknown[] = []
     const fetcher = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input)
       if (url === '/.sage/knowledge/bases' && init?.method === 'POST') {
         bodies.push(JSON.parse(String(init.body)) as Record<string, unknown>)
         return Response.json({ state: 'saved', baseId: 'ext-declaration' })
       }
+      if (url === '/.sage/extensions/skill-source-pick' && init?.method === 'POST') {
+        pickCalls.push(JSON.parse(String(init.body)))
+        return Response.json(pick)
+      }
       if (url === '/.sage/extensions') return Response.json(extensionsWire)
       return Response.json({ state: 'unavailable', code: 'not-found' }, { status: 404 })
     })
-    return { bodies, fetcher }
+    return { bodies, pickCalls, fetcher }
   }
   const mountPage = async () => {
     const container = await mount(createElement(ExtensionsPage, { onUseSkill: () => {} }))
@@ -1049,38 +1056,18 @@ describe('local skill folder import (W9-B-3 follow-up / ADR-0517)', () => {
     await click(container.querySelector('[role="menuitem"][aria-label="技能添加 上传 Skill"]') as HTMLElement)
     return container.querySelector('section[aria-label="登记本机技能"]') as HTMLElement
   }
-  const pickFiles = async (form: HTMLElement, files: File[]) => {
-    const input = form.querySelector<HTMLInputElement>('input[aria-label="技能文件夹选择"]')!
-    Object.defineProperty(input, 'files', { value: files, configurable: true })
-    await act(async () => { input.dispatchEvent(new Event('change', { bubbles: true })) })
-    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)) })
-  }
-  const bundleFile = (relativePath: string, content: string, name = relativePath.split('/').at(-1)!): File => {
-    const file = new File([content], name)
-    Object.defineProperty(file, 'webkitRelativePath', { value: relativePath })
-    return file
-  }
 
-  it('installs a picked skill folder through install-extension — files payload stripped to bundle root', async () => {
-    const { bodies, fetcher } = knowledgeFetch()
+  it('installs a picked skill folder through install-extension — sourceToken on the wire, no bytes or paths', async () => {
+    const { bodies, pickCalls, fetcher } = knowledgeFetch()
     vi.stubGlobal('fetch', fetcher)
     const container = await mountPage()
     const form = await openSkillForm(container)
-    const skillMd = [
-      '---',
-      'name: weekly-report',
-      'version: 2.1.0',
-      'description: 周报写作技能',
-      '---',
-      '',
-      '# Weekly Report',
-      '',
-    ].join('\n')
-    await pickFiles(form, [
-      bundleFile('weekly-report/SKILL.md', skillMd),
-      bundleFile('weekly-report/references/guide.md', '# Guide\n'),
-      bundleFile('weekly-report/说明.md', '# 中文名\n'),
-    ])
+    // BR-65: Electron ≥32 removed File.path and the window has no preload — the
+    // renderer cannot read the folder, so there is no file input at all.
+    expect(form.querySelector('input[type="file"]')).toBeNull()
+    await click(control(form, '选择技能文件夹'))
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)) })
+    expect(pickCalls).toEqual([{}])
     const note = form.querySelector('[role="status"]')!
     expect(note.textContent).toContain('已读取「weekly-report」')
     expect(note.textContent).toContain('2 个文件')
@@ -1091,55 +1078,41 @@ describe('local skill folder import (W9-B-3 follow-up / ADR-0517)', () => {
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)) })
     expect(bodies).toHaveLength(1)
     const body = bodies[0]!
-    expect(body).toMatchObject({ kind: 'install-extension', category: 'skills', id: 'weekly-report', displayName: 'weekly-report', version: '2.1.0' })
-    const files = body.files as { path: string, content: string }[]
-    expect(files.map((file) => file.path).sort()).toEqual(['SKILL.md', 'references/guide.md'])
-    expect(files.find((file) => file.path === 'SKILL.md')!.content).toContain('name: weekly-report')
+    expect(body).toMatchObject({
+      kind: 'install-extension', category: 'skills', id: 'weekly-report',
+      displayName: 'weekly-report', version: '2.1.0', sourceToken: 'nonce-abc',
+    })
+    // The wire carries only the opaque nonce — main re-reads and re-admits the bundle.
+    expect(body.files).toBeUndefined()
+    expect(body.sources).toBeUndefined()
+    expect(body.catalogRef).toBeUndefined()
   })
 
-  it('refuses a folder without a root SKILL.md — named reason, save stays disabled, no write', async () => {
-    const { bodies, fetcher } = knowledgeFetch()
+  it('surfaces the pick refusal under its named reason and keeps save disabled', async () => {
+    const { bodies, fetcher } = knowledgeFetch({ state: 'refused', code: 'skill-manifest-missing' })
     vi.stubGlobal('fetch', fetcher)
     const container = await mountPage()
     const form = await openSkillForm(container)
-    await pickFiles(form, [bundleFile('plain-notes/README.md', '# Notes\n')])
+    await click(control(form, '选择技能文件夹'))
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)) })
     const note = form.querySelector('[role="status"]')!
-    expect(note.textContent).toContain('根目录没有 SKILL.md')
+    expect(note.textContent).toContain('技能文件夹未生效')
     expect(control(form, '保存到本机').disabled).toBe(true)
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)) })
     expect(bodies).toHaveLength(0)
   })
 
-  it('picker button forwards the click to the hidden directory input', async () => {
-    const { fetcher } = knowledgeFetch()
+  it('a cancelled pick writes no note and no write', async () => {
+    const { bodies, fetcher } = knowledgeFetch({ state: 'cancelled' })
     vi.stubGlobal('fetch', fetcher)
     const container = await mountPage()
     const form = await openSkillForm(container)
-    const input = form.querySelector<HTMLInputElement>('input[aria-label="技能文件夹选择"]')!
-    const spy = vi.spyOn(input, 'click')
     await click(control(form, '选择技能文件夹'))
-    expect(spy).toHaveBeenCalledTimes(1)
-  })
-
-  it('snapshots picked files before clearing the input — Chromium FileList clears in place', async () => {
-    const { fetcher } = knowledgeFetch()
-    vi.stubGlobal('fetch', fetcher)
-    const container = await mountPage()
-    const form = await openSkillForm(container)
-    const input = form.querySelector<HTMLInputElement>('input[aria-label="技能文件夹选择"]')!
-    // Emulate the real platform contract: `input.files` is a live list that
-    // `value = ''` empties in place — a captured reference must not be reused.
-    const live = [bundleFile('snap-skill/SKILL.md', '---\nname: snap-skill\n---\n# Snap\n')]
-    Object.defineProperty(input, 'files', { get: () => live, configurable: true })
-    let storedValue = ''
-    Object.defineProperty(input, 'value', {
-      get: () => storedValue,
-      set: (next: string) => { storedValue = next; if (next === '') live.length = 0 },
-      configurable: true,
-    })
-    await act(async () => { input.dispatchEvent(new Event('change', { bubbles: true })) })
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)) })
-    expect(form.querySelector('[role="status"]')?.textContent).toContain('已读取「snap-skill」')
+    expect(form.querySelector('[role="status"]')?.textContent ?? '').not.toContain('已读取')
+    expect(control(form, '保存到本机').disabled).toBe(true)
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)) })
+    expect(bodies).toHaveLength(0)
   })
 
   it('keeps the plugin form unchanged — no folder picker on non-skill kinds', async () => {
@@ -1149,7 +1122,7 @@ describe('local skill folder import (W9-B-3 follow-up / ADR-0517)', () => {
     await click(control(container, '添加插件'))
     await click(container.querySelector('[role="menuitem"][aria-label="插件添加 上传 Plugin"]') as HTMLElement)
     const form = container.querySelector('section[aria-label="登记本机插件"]') as HTMLElement
-    expect(form.querySelector('input[aria-label="技能文件夹选择"]')).toBeNull()
+    expect(form.querySelector('button[aria-label="选择技能文件夹"]')).toBeNull()
     expect(control(form, '保存到本机').disabled).toBe(true)
   })
 })

@@ -10,7 +10,7 @@ import { submitDesktopFeedback } from './governance.js'
 import { useRef, useState, type ReactNode } from 'react'
 
 import { Icon } from './icons.js'
-import { createDesktopKnowledgeBase, type DesktopPlaybookRun, type DesktopReadoutKnowledge } from './client.js'
+import { createDesktopKnowledgeBase, pickDesktopImportSource, type DesktopPlaybookRun, type DesktopReadoutKnowledge } from './client.js'
 import type { DesktopKnowledgeBase } from './client-readout-parsers.js'
 import { readDesktopKnowledgeBase, type DesktopAutomation, type DesktopDomain, type DesktopKnowledgeBaseDetail, type DesktopKnowledgeEntry, type DesktopScheduleCatalog } from './lifecycle-actions.js'
 import { AutomationRunsPanel } from './automation-runs-panel.js'
@@ -152,7 +152,6 @@ function KnowledgeBaseDetail({ base, detail, onBack, onUseKnowledgeBase, onAppen
   const [detailEntryId, setDetailEntryId] = useState<string | null>(null)
   const [importing, setImporting] = useState(false)
   const [importNote, setImportNote] = useState('')
-  const fileInputRef = useRef<HTMLInputElement>(null)
   const resolvedBase = detail !== null && detail.state === 'read' ? detail.base : base
   const baseCitationEnabled = resolvedBase?.citationEnabled !== false
   const name = base?.name ?? (detail !== null && detail.state === 'read' ? detail.base.name : '')
@@ -174,17 +173,22 @@ function KnowledgeBaseDetail({ base, detail, onBack, onUseKnowledgeBase, onAppen
     base.path,
     `更新于 ${base.updatedAt}`,
   ].filter((part): part is string => part !== null).join(' · ')
-  // A06: the renderer only picks and reads the file; main hashes, chunks and writes. The receipt
-  // is not the projection — a success re-reads the base's own detail.
-  const runImport = async (file: File): Promise<void> => {
+  // A06 + BR-65: the renderer asks main to pick; main owns the dialog, reads the
+  // file itself and issues the submit token. The receipt is not the projection —
+  // a success re-reads the base's own detail.
+  const runImport = async (): Promise<void> => {
     if (base === null) return
     setImporting(true)
     setImportNote('')
     try {
-      const text = await file.text()
-      const outcome = await createDesktopKnowledgeBase({ kind: 'document-import', baseId: base.baseId, fileName: file.name, text })
+      const pick = await pickDesktopImportSource()
+      if (!pick.ok) {
+        if (!pick.cancelled) setImportNote(explainRefusal('导入未生效', pick.code ?? 'source-pick-unavailable', '没有写入任何内容。'))
+        return
+      }
+      const outcome = await createDesktopKnowledgeBase({ kind: 'document-import', baseId: base.baseId, fileName: pick.fileName, text: pick.text, sourceToken: pick.token })
       if (outcome.ok) {
-        setImportNote(`已导入「${file.name}」。条目数已更新。`)
+        setImportNote(`已导入「${pick.fileName}」。条目数已更新。`)
         onImported?.()
       } else {
         setImportNote(explainRefusal('导入未生效', outcome.code ?? 'knowledge-store-unavailable', '没有写入任何内容。'))
@@ -200,15 +204,9 @@ function KnowledgeBaseDetail({ base, detail, onBack, onUseKnowledgeBase, onAppen
     {base !== null
       ? <div className="knowledge-detail-actions">
         <button type="button" className="text-button" aria-label={`导入文件到 ${name}`}
-          disabled={importing} onClick={() => fileInputRef.current?.click()}>
+          disabled={importing} onClick={() => void runImport()}>
           {importing ? '正在导入…' : '导入文件'}
         </button>
-        <input ref={fileInputRef} type="file" accept=".md,.markdown,.txt,.csv" hidden aria-label={`选择要导入的文件 ${name}`}
-          onChange={(event) => {
-            const file = event.currentTarget.files?.[0]
-            event.currentTarget.value = ''
-            if (file !== undefined) void runImport(file)
-          }} />
         {onAppendCard !== undefined
           ? <button type="button" className="text-button" aria-label={`沉淀知识卡片 ${name}`}
             onClick={() => onAppendCard(base.baseId, name)}>沉淀卡片</button>

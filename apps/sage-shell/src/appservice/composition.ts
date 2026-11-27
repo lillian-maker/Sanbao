@@ -74,6 +74,9 @@ export interface ServiceOptions {
   readonly knowledgeWrite?: (request: KnowledgeBaseCreateRequest) => Promise<Response>
   /** R8: the knowledge detail read; absent keeps the same named denial as its write half. */
   readonly knowledgeRead?: (request: { readonly baseId: string }) => Promise<Response>
+  /** BR-65: main-owned source picks; absent keeps the named pick denial. */
+  readonly importSourcePick?: () => Promise<Response>
+  readonly skillSourcePick?: () => Promise<Response>
   /** R5: the acceptance write half; absent keeps the named store denial. */
   readonly acceptanceDecide?: (request: AcceptanceDecisionRequest) => Promise<Response>
   /** R10: the notification write half; absent keeps the named store denial. */
@@ -822,6 +825,8 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
       retryable: true,
       correlation: randomUUID(),
     }, 200)),
+    importSourcePick: options.importSourcePick ?? (async (): Promise<Response> => serviceJson({ state: 'refused', code: 'source-pick-unavailable' }, 200)),
+    skillSourcePick: options.skillSourcePick ?? (async (): Promise<Response> => serviceJson({ state: 'refused', code: 'source-pick-unavailable' }, 200)),
     acceptanceDecide: options.acceptanceDecide ?? (async (): Promise<Response> => serviceJson({
       code: 'acceptance-store-unavailable',
       stage: 'local-system',

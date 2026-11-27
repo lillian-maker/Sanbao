@@ -180,6 +180,10 @@ export type KnowledgeBaseCreate =
     readonly state: 'unavailable'
     readonly reason: 'knowledge-store-unavailable'
       | 'skill-id-refused' | 'skill-path-refused' | 'skill-files-refused'
+      // BR-65 source admission refusals (see main/source-admission.ts)
+      | 'source-admission-required' | 'source-path-invalid' | 'source-protected-root'
+      | 'source-unreadable' | 'source-not-file' | 'source-too-large' | 'catalog-ref-unknown'
+      | 'source-token-unknown' | 'source-token-expired' | 'source-token-kind' | 'source-drifted'
   }
 
 /**

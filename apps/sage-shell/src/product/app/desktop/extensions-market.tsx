@@ -47,6 +47,8 @@ type InstallExtensionEntry = {
   readonly version: string
   readonly origin: 'user'
   readonly files?: readonly { readonly path: string, readonly content: string }[]
+  readonly sourceToken?: string
+  readonly catalogRef?: string
 }
 
 type OnInstallExtension = (kind: MarketKind, entry: InstallExtensionEntry, onRecorded?: (ok: boolean, code: string | null) => void) => void
@@ -75,7 +77,7 @@ function MarketDetailView({ entry, onBackToMarket, onInstallExtension }: {
         displayName: payload.displayName,
         version: payload.version,
         origin: 'user',
-        files: payload.files,
+        catalogRef: payload.id,
       }, (ok, code) => {
         setDetailNote(ok
           ? `已安装${payload.displayName}：技能文件已写入运行时技能根，技能快照刷新后即可在选择器调用；声明回执已登记。`

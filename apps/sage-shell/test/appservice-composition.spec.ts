@@ -205,6 +205,8 @@ describe('matter projection slot (WT-02D.1)', () => {
       'feedbackSubmit',
       'feedbackVerify',
       'fullscreenArtifact',
+      // BR-65: the two main-owned source picks (document-import + skill bundle).
+      'importSourcePick',
       // Figma inbox domain (S048–S053): channel configuration and the inbound message ledger.
       'inboxChannelsRead',
       'inboxChannelsWrite',
@@ -285,6 +287,8 @@ describe('matter projection slot (WT-02D.1)', () => {
       'sessionSubRuns',
       'settingsRead',
       'settingsWrite',
+      // BR-65: the skill-bundle pick rides the same source-token contract.
+      'skillSourcePick',
       'stopSession',
       'teamsRead',
       'teamsWrite',

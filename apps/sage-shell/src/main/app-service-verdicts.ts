@@ -100,11 +100,26 @@ export type KnowledgeWriteOutcome =
   | { readonly state: 'rejected', readonly code: string, readonly message: string }
 
 type SkillInstallRejectCode = 'skill-id-refused' | 'skill-path-refused' | 'skill-files-refused'
+  // BR-65: source-admission refusals shared by document-import and skill bundles.
+  | 'source-admission-required' | 'source-path-invalid' | 'source-protected-root'
+  | 'source-unreadable' | 'source-not-file' | 'source-too-large' | 'catalog-ref-unknown'
+  | 'source-token-unknown' | 'source-token-expired' | 'source-token-kind' | 'source-drifted'
 
 const SKILL_INSTALL_REJECT_MESSAGES: Readonly<Record<SkillInstallRejectCode, string>> = {
   'skill-id-refused': '技能标识不是合法的包目录名',
   'skill-path-refused': '技能包内文件路径越出包根',
   'skill-files-refused': '技能包文件数或单文件体积超出上限',
+  'source-admission-required': '缺少文件来源证明——内容必须来自经主进程核验的文件',
+  'source-path-invalid': '文件来源路径无效',
+  'source-protected-root': '所选文件位于受保护的数据目录内',
+  'source-unreadable': '无法读取所选文件',
+  'source-not-file': '所选来源不是普通文件',
+  'source-too-large': '所选文件超出大小上限',
+  'catalog-ref-unknown': '官方技能包引用无效',
+  'source-token-unknown': '文件来源凭据无效或已使用——请重新选择文件',
+  'source-token-expired': '文件来源凭据已过期——请重新选择文件',
+  'source-token-kind': '文件来源凭据类型不匹配',
+  'source-drifted': '所选文件在选择后发生了变化——请重新选择',
 }
 
 export function skillInstallRejection(code: SkillInstallRejectCode): { readonly state: 'rejected', readonly code: string, readonly message: string } {

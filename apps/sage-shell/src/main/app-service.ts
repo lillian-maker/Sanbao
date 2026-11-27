@@ -612,6 +612,63 @@ function createKnowledgeWriteRunner(options: SageAppServiceOptions): (request: K
 }
 
 
+/** BR-65: a source pick is a device-local read+token act — same local-system admission
+ *  family as the extensions read (caller binding, ready uncontaminated frame, post-read
+ *  freshness). The pick's own outcome — picked/cancelled/refused — is the read value;
+ *  an absent provider or a thrown pick collapses to the admission's named denial. */
+function isSourcePickOutcome(value: unknown): value is import('../appservice/contracts.js').ImportSourcePickOutcome | import('../appservice/contracts.js').SkillSourcePickOutcome {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
+  const record = value as Record<string, unknown>
+  if (record.state === 'cancelled') return true
+  if (record.state === 'refused') return typeof record.code === 'string' && record.code !== ''
+  if (record.state !== 'picked') return false
+  return typeof record.token === 'string' && record.token !== ''
+}
+
+function createSourcePickRunner(
+  options: SageAppServiceOptions,
+  pick: (() => Promise<import('../appservice/contracts.js').ImportSourcePickOutcome | import('../appservice/contracts.js').SkillSourcePickOutcome>) | undefined,
+  unavailableCode: 'import-source-pick-unavailable' | 'skill-source-pick-unavailable',
+): () => Promise<Response> {
+  return async () => {
+    const correlation = options.callerBinding?.correlation ?? randomUUID()
+    const result = await admitLocalSystemRead<import('../appservice/contracts.js').ImportSourcePickOutcome | import('../appservice/contracts.js').SkillSourcePickOutcome>({
+      correlation,
+      unavailableCode,
+      validatesReadValue: isSourcePickOutcome,
+      ports: {
+        verifyCaller: async () => {
+          const binding = options.callerBinding
+          return binding === undefined || binding === null
+            ? { state: 'unavailable' as const }
+            : { state: 'allowed' as const, value: { bindingRef: binding.correlation } }
+        },
+        verifyFrame: async () => {
+          const frame = options.framePolicySnapshot?.()
+          return frame === undefined || !frame.ready || frame.contaminated
+            ? { state: 'unavailable' as const }
+            : { state: 'allowed' as const, value: { frameGeneration: frame.generation } }
+        },
+        read: async () => {
+          if (pick === undefined) return { state: 'unavailable' as const }
+          const outcome = await pick().catch(() => undefined)
+          return outcome === undefined
+            ? { state: 'unavailable' as const }
+            : { state: 'allowed' as const, value: outcome }
+        },
+        checkPostReadFreshness: async (frameGeneration) => {
+          const frame = options.framePolicySnapshot?.()
+          if (frame === undefined || !frame.ready || frame.contaminated) return { state: 'unavailable' as const }
+          return frame.generation === frameGeneration ? { state: 'allowed' as const } : { state: 'stale' as const }
+        },
+      },
+    })
+    return result.state === 'read'
+      ? serviceJson(result.value, 200)
+      : serviceJson({ code: result.code, stage: result.stage, retryable: result.retryable, correlation: result.correlation }, 200)
+  }
+}
+
 function isDevicePreferencesState(value: unknown): value is DevicePreferencesState {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
   const record = value as Record<string, unknown>
@@ -1275,6 +1332,8 @@ export function createSageAppServiceProviders(options: SageAppServiceOptions): S
     settingsWrite: createSettingsWriteRunner(options),
     knowledgeWrite: createKnowledgeWriteRunner(options),
     knowledgeRead: createKnowledgeReadRunner(options),
+    importSourcePick: createSourcePickRunner(options, options.importSourcePick, 'import-source-pick-unavailable'),
+    skillSourcePick: createSourcePickRunner(options, options.skillSourcePick, 'skill-source-pick-unavailable'),
     acceptanceDecide: createAcceptanceDecideRunner(options),
     notificationWrite: createNotificationWriteRunner(options),
     approvalGrantRevoke: createApprovalGrantRevokeRunner(options),

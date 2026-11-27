@@ -1,4 +1,7 @@
+import { canonicalProtectedRoots } from './source-admission.js'
+import { verifySourceToken } from './source-token-store.js'
 import type { CollaborationWriteRequest, ExpertDirectoryWriteRequest, GraphWriteRequest, BillingWriteRequest, InboxChannelWriteRequest, KnowledgeBaseCreateRequest, MemoryWriteRequest, ReviewWriteRequest, WorkspaceRuleWriteRequest } from '../appservice/contracts.js'
+import { MARKET_SKILL_INSTALL_PAYLOADS } from '../product/market-install-payloads.js'
 import { EXPERT_REGISTRY } from '../product/expert-registry.generated.js'
 import { addDiscussion, addIssue, addProject, addWorkItem, moveDiscussion, moveIssue, moveProject } from '../persistence/collaboration-store.js'
 import type { SagePaths } from '../profile/paths.js'
@@ -16,10 +19,17 @@ import { inboxDropDir } from './inbox-provider-file.js'
 import { mutateBillingStore, readBillingStore } from './billing-store.js'
 import { mutateWorkspaceRules, readWorkspaceRules } from './workspace-rules-store.js'
 import { createKnowledgeBase } from './knowledge-store.js'
+import { createSourcePickWiring } from './source-pick-wiring.js'
 import { createMobileApprovalBridge, type MobileApprovalBridgeDeps } from './mobile-approval-bridge.js'
 import { applyRuntimeCapabilitiesSync } from './runtime-capabilities-store.js'
 
 export function createKnowledgeAndCollaborationWiring(paths: SagePaths) {
+  // BR-65: canonical protected root for source admission — same root the sandbox
+  // profile denies reads on.
+  const protectedRoots: readonly string[] = canonicalProtectedRoots(paths.root)
+  // BR-65: the pick providers issue the tokens knowledgeCreate verifies below —
+  // issuer and verifier share this wiring unit and the same protectedRoots.
+  const sourcePickWiring = createSourcePickWiring(paths)
   let approvalPorts: Pick<MobileApprovalBridgeDeps, 'listPendingApprovals' | 'answerApproval'> = {
     listPendingApprovals: () => [],
     answerApproval: () => ({ ok: false, code: 'no-active-approval-session' }),
@@ -41,13 +51,38 @@ export function createKnowledgeAndCollaborationWiring(paths: SagePaths) {
         }
         // ADR-0517 D2 / W9-B-2: a skills payload materializes the bundle into the
         // runtime-discovered root first; the declaration row below stays a receipt.
-        if (request.category === 'skills' && request.files !== undefined) {
-          const installed = installSkillFiles(paths.harnessHome, request.id, request.files)
-          if (installed.state === 'refused') {
-            return { state: 'unavailable' as const, reason: installed.code }
+        // BR-65: bytes must carry provenance — `catalogRef` resolves the first-party
+        // payload here, `sourceToken` re-verifies the main-issued pick (per-file
+        // digest/stat compare, single-use); bare `files` is byte-only and refused.
+        // Provenance fields are skills-only.
+        if ((request.catalogRef !== undefined || request.sourceToken !== undefined) && request.category !== 'skills') {
+          return { state: 'unavailable' as const, reason: 'source-admission-required' as const }
+        }
+        if (request.category === 'skills') {
+          let effectiveFiles: readonly { readonly path: string, readonly content: string }[] | undefined
+          if (request.catalogRef !== undefined) {
+            const payload = MARKET_SKILL_INSTALL_PAYLOADS[request.catalogRef]
+            if (payload === undefined || payload.id !== request.id) {
+              return { state: 'unavailable' as const, reason: 'catalog-ref-unknown' as const }
+            }
+            effectiveFiles = payload.files
+          } else if (request.sourceToken !== undefined) {
+            const verified = verifySourceToken(request.sourceToken, 'skill-bundle', protectedRoots)
+            if (verified.state === 'refused') {
+              return { state: 'unavailable' as const, reason: verified.code }
+            }
+            effectiveFiles = verified.files
+          } else if (request.files !== undefined) {
+            return { state: 'unavailable' as const, reason: 'source-admission-required' as const }
           }
-          if (installed.state === 'unavailable') {
-            return { state: 'unavailable' as const, reason: 'knowledge-store-unavailable' as const }
+          if (effectiveFiles !== undefined) {
+            const installed = installSkillFiles(paths.harnessHome, request.id, effectiveFiles)
+            if (installed.state === 'refused') {
+              return { state: 'unavailable' as const, reason: installed.code }
+            }
+            if (installed.state === 'unavailable') {
+              return { state: 'unavailable' as const, reason: 'knowledge-store-unavailable' as const }
+            }
           }
         }
         const cat = request.category
@@ -83,6 +118,20 @@ export function createKnowledgeAndCollaborationWiring(paths: SagePaths) {
           ? `PAIR:${applied.config.mobilePairing.pairingCode}`
           : 'runtime-capabilities'
         return { state: 'saved' as const, baseId, savedAt: applied.config.updatedAt }
+      }
+      // BR-65: document-import must carry a main-issued source token; main re-reads
+      // the bound file, compares the pick-time fingerprint and uses its own text —
+      // the renderer's `text` echo is never the content authority.
+      if (request.kind === 'document-import') {
+        const verified = verifySourceToken(request.sourceToken, 'document-import', protectedRoots)
+        if (verified.state === 'refused') {
+          return { state: 'unavailable' as const, reason: verified.code }
+        }
+        const admittedText = verified.files[0]?.content
+        if (admittedText === undefined) {
+          return { state: 'unavailable' as const, reason: 'source-token-unknown' as const }
+        }
+        return createKnowledgeBase(paths.root, { ...request, text: admittedText })
       }
       // note-append and document-import both live in the store (A06): one write面 for entries.
       return createKnowledgeBase(paths.root, request)
@@ -297,7 +346,7 @@ export function createKnowledgeAndCollaborationWiring(paths: SagePaths) {
     },
   }
 
-  return { knowledgeWiring, collaborationWiring, expertDirectoryWiring, memoryWiring, reviewWiring, graphWiring, inboxWiring, billingWiring, workspaceRulesWiring, bindMobileApprovalPorts, revokeMobileBridge }
+  return { knowledgeWiring, collaborationWiring, expertDirectoryWiring, memoryWiring, reviewWiring, graphWiring, inboxWiring, billingWiring, workspaceRulesWiring, sourcePickWiring, bindMobileApprovalPorts, revokeMobileBridge }
 }
 
 export function buildLocalSkillsRoster(paths: SagePaths) {

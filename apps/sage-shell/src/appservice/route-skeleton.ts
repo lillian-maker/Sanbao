@@ -40,6 +40,9 @@ const SAGE_EXTENSIONS_MCP_PATH = '/.sage/extensions/mcp'
 const SAGE_EXTENSIONS_INSTALL_PATH = '/.sage/extensions/install'
 /** T12: the local knowledge-base write half. The read half rides `/.sage/state`'s readout. */
 const SAGE_KNOWLEDGE_BASES_PATH = '/.sage/knowledge/bases'
+/** BR-65: main-owned source picks — the only provenance seam for byte-carrying writes. */
+const SAGE_IMPORT_SOURCE_PICK_PATH = '/.sage/knowledge/import-source-pick'
+const SAGE_SKILL_SOURCE_PICK_PATH = '/.sage/extensions/skill-source-pick'
 /** R8: the detail half of the knowledge family — open one named base. The list half rides
  *  `/.sage/state`'s readout, and the write half is `/.sage/knowledge/bases`. */
 const SAGE_KNOWLEDGE_DETAIL_PATH = '/.sage/knowledge/detail'
@@ -315,6 +318,24 @@ export async function handleSageServiceRequest(request: Request, deps: ServiceDe
       return serviceJson({ code: 'invalid-knowledge-write', stage: 'intent', retryable: false, correlation: deps.callerBinding.correlation }, 400)
     }
     return deps.providers.knowledgeWrite(parsed)
+  }
+
+  if (url.pathname === SAGE_IMPORT_SOURCE_PICK_PATH || url.pathname === SAGE_SKILL_SOURCE_PICK_PATH) {
+    // BR-65: pick takes `{}` — main owns the dialog, the admission and the token.
+    if (request.method !== 'POST') return transportDenial(405, { allow: 'POST' })
+    const contentType = request.headers.get('content-type')?.split(';', 1)[0]?.trim().toLowerCase()
+    if (contentType !== 'application/json') return transportDenial(415)
+    const body = await readActionBodyWithinLimit(request)
+    if (body === undefined) return transportDenial(413)
+    let pickBody: unknown
+    try { pickBody = JSON.parse(body) } catch { pickBody = undefined }
+    if (pickBody === null || typeof pickBody !== 'object' || Array.isArray(pickBody)
+      || Object.keys(pickBody as Record<string, unknown>).length !== 0) {
+      return serviceJson({ code: 'invalid-source-pick', stage: 'intent', retryable: false, correlation: deps.callerBinding.correlation }, 400)
+    }
+    return url.pathname === SAGE_IMPORT_SOURCE_PICK_PATH
+      ? deps.providers.importSourcePick()
+      : deps.providers.skillSourcePick()
   }
 
   if (url.pathname === SAGE_KNOWLEDGE_DETAIL_PATH) {
@@ -1660,19 +1681,25 @@ function parseKnowledgeWrite(body: string): KnowledgeBaseCreateRequest | undefin
     }
   }
   if (record.kind === 'document-import') {
-    if (keys !== 'baseId,fileName,kind,text') return undefined
-    const { baseId, fileName, text } = record
+    // BR-65: sourceToken is required — a byte-only import has no provenance.
+    if (keys !== 'baseId,fileName,kind,sourceToken,text') return undefined
+    const { baseId, fileName, text, sourceToken } = record
     if (typeof baseId !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/u.test(baseId.trim())) return undefined
     if (typeof fileName !== 'string' || fileName.trim() === '' || fileName.trim().length > 256) return undefined
     if (typeof text !== 'string' || text.trim() === '' || text.length > MAX_KNOWLEDGE_IMPORT_CHARS) return undefined
-    return { kind: 'document-import', baseId: baseId.trim(), fileName: fileName.trim(), text }
+    if (typeof sourceToken !== 'string' || sourceToken.trim() === '' || sourceToken.trim().length > 128) return undefined
+    return { kind: 'document-import', baseId: baseId.trim(), fileName: fileName.trim(), text, sourceToken: sourceToken.trim() }
   }
   if (record.kind === 'install-extension') {
     const hasFiles = 'files' in record
-    const allowedKeys = hasFiles
-      ? (keys === 'category,displayName,files,id,kind' || keys === 'category,displayName,files,id,kind,version')
-      : (keys === 'category,displayName,id,kind' || keys === 'category,displayName,id,kind,version')
-    if (!allowedKeys) return undefined
+    const hasSourceToken = 'sourceToken' in record
+    const hasCatalogRef = 'catalogRef' in record
+    if (Number(hasFiles) + Number(hasSourceToken) + Number(hasCatalogRef) > 1) return undefined
+    const payloadKeys = hasFiles ? 'category,displayName,files,id,kind'
+      : hasSourceToken ? 'category,displayName,id,kind,sourceToken'
+      : hasCatalogRef ? 'catalogRef,category,displayName,id,kind'
+      : 'category,displayName,id,kind'
+    if (keys !== payloadKeys && keys !== `${payloadKeys},version`) return undefined
     const { category, id, displayName, version } = record
     if (category !== 'plugins' && category !== 'skills' && category !== 'connectors' && category !== 'agents') return undefined
     if (typeof id !== 'string' || id.trim() === '' || id.trim().length > 128) return undefined
@@ -1695,6 +1722,15 @@ function parseKnowledgeWrite(body: string): KnowledgeBaseCreateRequest | undefin
         parsedFiles.push({ path, content })
       }
     }
+    if (hasSourceToken) {
+      if (category !== 'skills') return undefined
+      const sourceToken = record.sourceToken
+      if (typeof sourceToken !== 'string' || sourceToken.trim() === '' || sourceToken.trim().length > 128) return undefined
+    }
+    if (hasCatalogRef) {
+      const catalogRef = record.catalogRef
+      if (typeof catalogRef !== 'string' || catalogRef.trim() === '' || catalogRef.trim().length > 128) return undefined
+    }
     return {
       kind: 'install-extension',
       category,
@@ -1702,6 +1738,8 @@ function parseKnowledgeWrite(body: string): KnowledgeBaseCreateRequest | undefin
       displayName: displayName.trim(),
       ...(typeof version === 'string' ? { version: version.trim() } : {}),
       ...(parsedFiles.length > 0 ? { files: parsedFiles } : {}),
+      ...(hasSourceToken ? { sourceToken: (record.sourceToken as string).trim() } : {}),
+      ...(hasCatalogRef ? { catalogRef: (record.catalogRef as string).trim() } : {}),
     }
   }
   if (record.kind === 'uninstall-extension') {

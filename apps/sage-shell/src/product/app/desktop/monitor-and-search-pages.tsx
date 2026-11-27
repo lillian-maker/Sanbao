@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { COMMAND_CANDIDATES, rankCommands, type CommandCandidate } from './command-score.js'
-import { createDesktopKnowledgeBase } from './client.js'
+import { createDesktopKnowledgeBase, pickDesktopSkillSource } from './client.js'
 import { readPluginInstallStatus, type ExtensionsController, type ExtensionsControllerSnapshot, type PluginInstallStatusRead } from './extensions-controller.js'
 import { ExtensionsMarketView } from './extensions-market.js'
 import { buildPluginInventoryProjection, type InstalledPluginView } from '../../plugin-inventory-projection.js'
@@ -29,7 +29,16 @@ export function SearchOverlay({ onClose, ...search }: { readonly onClose: () => 
 import { SEARCH_FILTERS, computeFederatedHits, FederatedSectionView, type FederatedSearchInputs, type SearchFilter } from './search-federated.js'
 import { readCommandRecents, recordCommandPick } from './command-recents.js'
 import { explainRefusal } from './reason-copy.js'
-import { readPickedSkillBundle, type PickedFileLike, type SkillSourceBundle } from './local-skill-import.js'
+/** BR-65: a picked skill bundle is a main-issued token plus display metadata —
+ *  the renderer never holds bundle bytes or machine paths. */
+interface LocalSkillPick {
+  readonly dirName: string
+  readonly id: string | null
+  readonly version: string
+  readonly fileCount: number
+  readonly skipped: readonly string[]
+  readonly token: string
+}
 
 /** T03-D: an opaque base session id shown as a short, bounds-safe摘录 — never a substitute for the
  *  real snippet beside it. */
@@ -188,9 +197,8 @@ export function ExtensionsPage({ controller, onUseSkill, onCreateViaChat }: { re
   const [localFormOpen, setLocalFormOpen] = useState(false)
   const [localName, setLocalName] = useState('')
   const [localId, setLocalId] = useState('')
-  const [localSkillBundle, setLocalSkillBundle] = useState<SkillSourceBundle | null>(null)
+  const [localSkillPick, setLocalSkillPick] = useState<LocalSkillPick | null>(null)
   const [localSkillNote, setLocalSkillNote] = useState('')
-  const skillDirInputRef = useRef<HTMLInputElement>(null)
   const [localItems, setLocalItems] = useState<Readonly<Record<ExtensionKind, readonly { readonly id: string; readonly displayName: string; readonly version: string; readonly origin: 'user' }[]>>>(() => {
     const p = readSessionWindowBag() as { sageLocalExtensions?: Record<string, unknown> }
     if (p.sageLocalExtensions && typeof p.sageLocalExtensions === "object") {
@@ -198,7 +206,7 @@ export function ExtensionsPage({ controller, onUseSkill, onCreateViaChat }: { re
     }
     return { 插件: [], 技能: [], 连接器: [], 智能体: [] }
   })
-  const addLocalItem = (targetKind: ExtensionKind, entry: { readonly id: string; readonly displayName: string; readonly version: string; readonly origin: 'user', readonly files?: readonly { readonly path: string, readonly content: string }[] }, onRecorded?: (ok: boolean, code: string | null) => void) => {
+  const addLocalItem = (targetKind: ExtensionKind, entry: { readonly id: string; readonly displayName: string; readonly version: string; readonly origin: 'user', readonly files?: readonly { readonly path: string, readonly content: string }[], readonly sourceToken?: string, readonly catalogRef?: string }, onRecorded?: (ok: boolean, code: string | null) => void) => {
     // The session bag keeps identity fields only — file payloads are install input,
     // not roster state (ADR-0517 D2).
     const bagEntry = { id: entry.id, displayName: entry.displayName, version: entry.version, origin: entry.origin }
@@ -216,6 +224,8 @@ export function ExtensionsPage({ controller, onUseSkill, onCreateViaChat }: { re
         displayName: entry.displayName,
         version: entry.version,
         ...(entry.files === undefined ? {} : { files: entry.files }),
+        ...(entry.sourceToken === undefined ? {} : { sourceToken: entry.sourceToken }),
+        ...(entry.catalogRef === undefined ? {} : { catalogRef: entry.catalogRef }),
       }).then((outcome) => {
         if (!outcome.ok) {
           setAddNote(explainRefusal('扩展声明未写入', outcome.code ?? 'knowledge-store-unavailable'))
@@ -227,19 +237,21 @@ export function ExtensionsPage({ controller, onUseSkill, onCreateViaChat }: { re
       void controller?.refresh()
     }
   }
-  const pickSkillFolder = async (files: readonly PickedFileLike[]) => {
-    if (files.length === 0) return
-    setLocalSkillNote('正在读取技能文件夹…')
-    const outcome = await readPickedSkillBundle(files)
+  const pickSkillFolder = async () => {
+    setLocalSkillNote('正在选择技能文件夹…')
+    const outcome = await pickDesktopSkillSource()
     if (!outcome.ok) {
-      setLocalSkillBundle(null)
-      setLocalSkillNote(outcome.message)
+      setLocalSkillPick(null)
+      setLocalSkillNote(outcome.cancelled ? '' : explainRefusal('技能文件夹未生效', outcome.code ?? 'source-pick-unavailable'))
       return
     }
-    setLocalSkillBundle(outcome)
-    setLocalName(outcome.displayName)
+    setLocalSkillPick({
+      dirName: outcome.dirName, id: outcome.id, version: outcome.version,
+      fileCount: outcome.fileCount, skipped: outcome.skipped, token: outcome.token,
+    })
+    setLocalName(outcome.dirName)
     setLocalId(outcome.id ?? '')
-    setLocalSkillNote(`已读取「${outcome.dirName}」：${String(outcome.files.length)} 个文件${outcome.skipped.length > 0 ? `，跳过 ${String(outcome.skipped.length)} 个不符合安装约束的文件` : ''}。`)
+    setLocalSkillNote(`已读取「${outcome.dirName}」：${String(outcome.fileCount)} 个文件${outcome.skipped.length > 0 ? `，跳过 ${String(outcome.skipped.length)} 个不符合安装约束的文件` : ''}。`)
   }
   const removeLocalItem = (targetKind: ExtensionKind, id: string) => {
     setLocalItems((prev) => {
@@ -412,7 +424,7 @@ export function ExtensionsPage({ controller, onUseSkill, onCreateViaChat }: { re
                       onCreateViaChat(kind)
                     } else if (onUseSkill !== undefined) {
                       setLocalFormOpen(true)
-                      setLocalSkillBundle(null)
+                      setLocalSkillPick(null)
                       setLocalSkillNote('')
                       setAddNote('')
                     } else {
@@ -434,22 +446,11 @@ export function ExtensionsPage({ controller, onUseSkill, onCreateViaChat }: { re
       <h2>{`添加本机${kind}`}</h2>
       {kind === '技能' ? <div className="page-tools">
         <button type="button" className="text-button" aria-label="选择技能文件夹"
-          onClick={() => skillDirInputRef.current?.click()}>选择技能文件夹</button>
-        <input ref={(element) => {
-          skillDirInputRef.current = element
-          if (element !== null) element.setAttribute('webkitdirectory', '')
-        }} type="file" hidden
-          aria-label="技能文件夹选择" onChange={(event) => {
-            // Chromium's FileList is live: clearing `value` empties it, so snapshot the
-            // picked files before the reset that lets the same folder fire `change` again.
-            const files = Array.from(event.currentTarget.files ?? [])
-            event.currentTarget.value = ''
-            void pickSkillFolder(files)
-          }} />
-        {localSkillBundle !== null ? <span className="page-note">{`已选「${localSkillBundle.dirName}」`}</span> : null}
+          onClick={() => void pickSkillFolder()}>选择技能文件夹</button>
+        {localSkillPick !== null ? <span className="page-note">{`已选「${localSkillPick.dirName}」`}</span> : null}
       </div> : null}
       {kind === '技能' && localSkillNote !== '' ? <p className="page-note" role="status">{localSkillNote}</p> : null}
-      {kind === '技能' && localSkillBundle === null
+      {kind === '技能' && localSkillPick === null
         ? <p className="page-note">安装技能需要文件夹——请选择包含 SKILL.md 的目录。</p>
         : null}
       <div className="page-tools">
@@ -458,25 +459,25 @@ export function ExtensionsPage({ controller, onUseSkill, onCreateViaChat }: { re
         <input aria-label={`本机${kind}标识`} placeholder="唯一标识 ID（如：custom-weekly-report）" value={localId}
           onChange={(e) => setLocalId(e.currentTarget.value)} />
         <button type="button" className="primary-button" aria-label="保存到本机"
-          disabled={localName.trim() === '' || (kind === '技能' && localSkillBundle === null)}
+          disabled={localName.trim() === '' || (kind === '技能' && localSkillPick === null)}
           onClick={() => {
             const idVal = (localId.trim()
-              || (kind === '技能' ? localSkillBundle?.id ?? '' : '')
+              || (kind === '技能' ? localSkillPick?.id ?? '' : '')
               || localName.trim().toLowerCase().replace(/\s+/gu, '-')).slice(0, 64)
             addLocalItem(kind, {
               id: idVal, displayName: localName.trim(),
-              version: kind === '技能' ? localSkillBundle?.version ?? '1.0.0' : '1.0.0',
+              version: kind === '技能' ? localSkillPick?.version ?? '1.0.0' : '1.0.0',
               origin: 'user',
-              ...(kind === '技能' && localSkillBundle !== null ? { files: localSkillBundle.files } : {}),
+              ...(kind === '技能' && localSkillPick !== null ? { sourceToken: localSkillPick.token } : {}),
             })
             setLocalName('')
             setLocalId('')
-            setLocalSkillBundle(null)
+            setLocalSkillPick(null)
             setLocalSkillNote('')
             setLocalFormOpen(false)
             setAddNote(`已添加本机${kind}「${localName.trim()}」。`)
           }}>保存到本机</button>
-        <button type="button" className="text-button" onClick={() => { setLocalFormOpen(false); setLocalSkillBundle(null); setLocalSkillNote('') }}>取消</button>
+        <button type="button" className="text-button" onClick={() => { setLocalFormOpen(false); setLocalSkillPick(null); setLocalSkillNote('') }}>取消</button>
       </div>
     </section>}
     {kind === '技能' ? <PresetSkillGroups query={query} onOpen={(skill) => setDetail({ kind: 'skill', skill })} {...(onUseSkill === undefined ? {} : { onUseSkill })} /> : null}
