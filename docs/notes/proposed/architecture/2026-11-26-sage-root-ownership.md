@@ -160,3 +160,32 @@ BR-54需要消费端的真实隔离证据。首个候选在识别trial元数据�
 用户随后授权`sandbox-exec`合成根实验，并进一步授权完整矩阵。必要条件实验两次退出0；完整合成矩阵覆盖formal/trial/legacy三类受保护根与普通B根，39个案例、32项必需拒绝、11条基线，两次退出0，独立只读校验65/65。结果唯一保存在[必要条件证据](../../../evidence/2026-11-27-br54-candidate-b-sandbox.json)与[完整矩阵证据](../../../evidence/2026-11-27-br54-candidate-b-matrix.json)。
 
 该结果只证明OS沙箱载体在合成形状与显式路径拒绝下未被反驳，不证明真实owner解密、未知根自动发现、Host/App接缝或O22完整验收；`sandbox-exec`已弃用，仍仅为实验载体。BR-54/03保持blocked。
+
+## BR-56拆票（2026-11-27）
+
+### Problem
+
+BR-56清点结论为三类消费路径不存在单一共同边界，按其自身Red→Green「若必须使用多个独立实现，停止并先拆本票」规则必须拆票。用户在2026-11-27确认拆票。
+
+### Decision
+
+- BR-56收窄为进程边界子集：MCP stdio（`StdioClientTransport`直spawn，不经provider沙箱）与command hook（`ctx.shell`→provider-confine argv）。两者包装约束不同：MCP可单层`sandbox-exec`包装，hooks须与BR-55共用读拒绝载体结论（E1嵌套组合已于同日被反驳），故BR-56依赖补BR-55。
+- 新增BR-62承接插件同进程I/O：`cordis-plugin-loader`以`await import(name)`加载同进程ES module，插件可直接`import node:fs`，无进程边界可言；候选限进程内fs拦截或插件移出进程二选一。
+- 门禁同步：票据序列BR-01–62、根票据范围BR-54–62、BR-62类型规则显式列为experiment（编号62超出原<=60 contract段）、BR-56必需依赖补BR-55、BR-59/BR-61/BR-03必需依赖补BR-62、RG06义务文本改写并扩为BR-56、BR-62、RG12展开责任补BR-62、总表票数8→9、共61→62票。
+- BR-56与BR-62均保持blocked：实验设计未冻结、运行许可未取得。拆票不改变O01–O22与四类根边界。
+
+### Alternatives considered
+
+- **56a/56b子编号**：门禁要求`BR-\d{2}`连续编号，子编号非法。拒绝。
+- **BR-56标记completed作拆票记录**：54–58的Green必须是实证通过，清点结论不等于Green。拒绝，保持blocked。
+- **插件票并入BR-59合同**：插件I/O约束是实证问题而非合同问题，先例54–58均为experiment。拒绝。
+
+### Consequences
+
+- BR-55 E1反驳（macOS禁嵌套Seatbelt，`sandbox_apply` EPERM）直接影响BR-56 hooks腿：外层包装provider argv不可行，BR-56实验须等BR-55下一候选（单profile合成）落地。
+- MCP stdio腿不受E1结论约束，可独立验证单层包装；但BR-56 Green要求两消费者同一边界，载体未定前不运行。
+- BR-62的进程内fs拦截若不可证，插件体系可能整体出局——这是O22射程内的真实风险，已在票内登记。
+
+### Verification
+
+本轮仅落档与门禁契约同步，未运行新实验。门禁`billing-desktop-reuse-admission`期望集合与测试变异已同步扩展；`pnpm`门禁结果以提交前实测为准。

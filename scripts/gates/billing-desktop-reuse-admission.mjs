@@ -82,8 +82,8 @@ export function checkBillingDesktopReuseAdmission({ repoRoot, readFile } = {}) {
     const blocks = [...ticketsText.matchAll(/^### (BR-\d{2}) ·[^\n]*\n([\s\S]*?)(?=^### |$(?![\s\S]))/gmu)]
     const ticketIds = blocks.map((m) => m[1])
     const sequence = (prefix, start, end) => Array.from({ length: end - start + 1 }, (_, i) => `${prefix}${String(start + i).padStart(2, '0')}`)
-    require(JSON.stringify(ticketIds) === JSON.stringify(sequence('BR-', 1, 61)), 'ticket 清单必须保持 BR-01–61 连续唯一')
-    for (const [body, start, end] of [[mainTicketsText, 1, 53], [rootTicketsText, 54, 61]]) {
+    require(JSON.stringify(ticketIds) === JSON.stringify(sequence('BR-', 1, 62)), 'ticket 清单必须保持 BR-01–62 连续唯一')
+    for (const [body, start, end] of [[mainTicketsText, 1, 53], [rootTicketsText, 54, 62]]) {
       require(JSON.stringify([...body.matchAll(/^### (BR-\d{2}) ·/gmu)].map((m) => m[1])) === JSON.stringify(sequence('BR-', start, end)), 'ticket 必须在唯一所属文件登记')
     }
     const expandDependencies = (raw, label) => {
@@ -110,7 +110,7 @@ export function checkBillingDesktopReuseAdmission({ repoRoot, readFile } = {}) {
       tickets.set(id, { status: header[1], dependencies: expandDependencies(header[2], id), primary, type })
       if (Number(id.slice(3)) >= 54) {
         require(primary === '无', `ticket ${id} 不得新增页面 P 主责`)
-        const expectedType = Number(id.slice(3)) <= 58 ? 'experiment' : Number(id.slice(3)) <= 60 ? 'contract' : 'planning'
+        const expectedType = Number(id.slice(3)) <= 58 || id === 'BR-62' ? 'experiment' : Number(id.slice(3)) <= 60 ? 'contract' : 'planning'
         require(type === expectedType, `ticket ${id} 前置类型不得冒充实施`)
       }
     }
@@ -128,8 +128,8 @@ export function checkBillingDesktopReuseAdmission({ repoRoot, readFile } = {}) {
     }
     for (const id of tickets.keys()) visit(id)
     const requiredDependencies = new Map([
-      ...sequence('BR-', 54, 58).map((id) => [id, ['BR-02']]),
-      ['BR-59', sequence('BR-', 54, 57)], ['BR-60', ['BR-58']], ['BR-61', sequence('BR-', 54, 60)],
+      ...sequence('BR-', 54, 58).map((id) => [id, id === 'BR-56' ? ['BR-02', 'BR-55'] : ['BR-02']]),
+      ['BR-59', [...sequence('BR-', 54, 57), 'BR-62']], ['BR-60', ['BR-58']], ['BR-61', [...sequence('BR-', 54, 60), 'BR-62']], ['BR-62', ['BR-02']],
       ...['BR-06', 'BR-10', 'BR-11', 'BR-21', 'BR-27', 'BR-31', 'BR-34', 'BR-44', 'BR-45'].map((id) => [id, ['BR-03']]),
     ])
     for (const [id, required] of requiredDependencies) {
@@ -140,7 +140,7 @@ export function checkBillingDesktopReuseAdmission({ repoRoot, readFile } = {}) {
     }
     const summary = tickets.get('BR-03')
     require(summary?.type === 'summary', 'BR-03 必须是汇总验收票')
-    require(['BR-02', ...sequence('BR-', 54, 61)].every((id) => summary?.dependencies.includes(id)), 'BR-03 缺必需前置依赖')
+    require(['BR-02', ...sequence('BR-', 54, 62)].every((id) => summary?.dependencies.includes(id)), 'BR-03 缺必需前置依赖')
     const obligations = [...rootTicketsText.matchAll(/^\| (RG\d{2}) \| ([^|\n]+) \| ([^|\n]+) \| ([^|\n]+) \| ([^|\n]+) \|$/gmu)]
     require(JSON.stringify(obligations.map((row) => row[1])) === JSON.stringify(sequence('RG', 1, 16)), 'RG 必须保持 16 项连续唯一义务')
     // Implementation IDs are admitted with their actual tickets, never by a document's self-declared type.

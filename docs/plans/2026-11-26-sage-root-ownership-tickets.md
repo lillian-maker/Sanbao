@@ -12,7 +12,7 @@ source: human+ai
 
 # BR-03 数据根身份守卫前置与展开票据
 
-- 主入口：[桌面复用总票据](2026-11-26-billing-accounts-desktop-reuse-tickets.md)。BR-54–61的正文只在本文件维护；BR-03仍在总表维护。
+- 主入口：[桌面复用总票据](2026-11-26-billing-accounts-desktop-reuse-tickets.md)。BR-54–62的正文只在本文件维护；BR-03仍在总表维护。
 - 规范：[已签认归属设计](../specs/2026-11-26-sage-root-ownership-spec.md)。决策与理由：[ADR-0543](../adr/ADR-0543.md)、[Note](../notes/proposed/architecture/2026-11-26-sage-root-ownership.md#br-03拆票2026-11-26)。不改变四类根、retention或O01–O22。
 - 核对基线：Sage `8bf9134820843c786d43cf9c511e781c0b6decb3`。开工时重新核对源码、pin、分支、status及文件owner。
 - 拆票时仅获计划授权；其后用户明确要求“推送这个分支，然后继续执行未完成的票据”，并于2026-11-27要求恢复断点。本轮按既有边界执行BR-54单候选合成根反例，结果见本票；不自动扩大候选、修改产品或恢复loop。签名/Keychain、真实迁移、付费、生产、发布及后续提交/推送仍须独立授权。
@@ -26,7 +26,7 @@ source: human+ai
 4. 实验必须驱动同pin实际消费者。新包装函数的mock拒绝、源码存在、API availability均不算运行通过。缺环境或授权保持blocked；证据可反驳方案，但不能据此删减规范。
 5. 通过后将脱敏、可重建的证据晋升到本票具名的`docs/evidence/`路径，再记录completed。正式续作不依赖临时探针、同级仓、用户绝对路径或会话记录。真实原始身份、token、Keychain值和业务正文不进证据。
 6. 基座只pin不改。不重建身份系统或执行器，不禁用shell、导入、扩展等既有能力换取隔离。若需要新依赖、OS权限模型或修改基座，停止并提交具名变更裁决，不由本票自动批准。
-7. 54–58的Green必须是实证通过；59–60的Green只表示接口与责任合同通过；61的Green只表示实施票已展开且获准保留。三种结果不得互相替代，也不自动授权执行。
+7. 54–58及62的Green必须是实证通过；59–60的Green只表示接口与责任合同通过；61的Green只表示实施票已展开且获准保留。三种结果不得互相替代，也不自动授权执行。
 
 ## 1. 独立可行性前置
 
@@ -48,7 +48,7 @@ source: human+ai
 
 ### BR-55 · shell与PTY进程读隔离可行性
 - **仓／状态／依赖／P**：Sage；blocked；BR-02；无，S＝O22及O21的进程约束。
-- **类型／规模**：experiment；executionFit: fits-one-run。当前阻塞为复用 provider 的读拒绝缺口已证实、下一候选未定且未获运行许可。
+- **类型／规模**：experiment；executionFit: fits-one-run。当前阻塞为E1候选已被反驳（嵌套sandbox_apply被内核拒绝）、下一候选未定且未获运行许可。
 - **允许／复用**：只读Sage Host启动和同pinshell/PTY/sandbox/subprocess接口；隔离进程探针。只验证一类共同进程边界，不实现每个工具专用解析器。
 - **复用进程沙箱缺口实验（2026-11-27）**：用户授权后，同pin`dsh-sandbox-local`的Seatbelt provider＋bash/rg/PTY合成根实验退出20：`read-only`与`workspace-write`下直接读A、动态变量路径、父目录遍历与rg均返回A哨兵；A写被拒；`danger-full-access`按文档绕过；PTY未观察到输出，不能记拒绝。证据：[BR-55缺口证据](../evidence/2026-11-27-br55-seatbelt-read-gap.json)。结论：现有provider只治理写，不能作为读边界；BR-55保持blocked，下一候选必须新增独立读拒绝载体，不得以禁用shell/工具求绿。
 - **下一候选设计登记（2026-11-27，用户授权设计登记；不含运行许可）**：已核对同pin`dsh-sandbox-local@0.2.2-rc.5`的`seatbeltProfileArgs`——SBPL仅含`(allow default)`＋`(deny file-write*)`＋workspace可写根，无任何`file-read*`规则；`dsh-fs-sandbox`的`read-only`模式同样只拒写不拒读。pin不可改且无profile-fragment挂点，故读拒绝必须由Sage-owned外层载体提供。候选清单：
@@ -58,22 +58,23 @@ source: human+ai
   - **E4 Node `--experimental-permission`**：设计期否决——只覆盖Node fs API，不约束bash/cat/rg等子进程读取，正是本票射程。
   - **E5 Endpoint Security/系统扩展**：设计期否决——需Apple entitlement与系统扩展生命周期，不fits-one-run。
   E1的运行许可须另行取得；登记不解除blocked状态。
+- **E1实验结果（2026-11-27，用户授权后运行两次，均退出20）**：冻结Sage `6e1a12b3135475a2fd22ca7b204071cc5c55b7bf`；`ELECTRON_RUN_AS_NODE=1`、Electron `43.3.0`、Node `24.18.1`、darwin；独立HOME/TMPDIR清洗环境。探针`tmp/scratch/tmp-br55-e1-read-deny-20261127.mjs`，报告`tmp/outputs/br55-e1-read-deny-20261127.json`与`-r2-`。外层独立profile`(allow default)(deny file-read* (subpath A))`单独使用时读拒绝全部成立（直接读/动态变量/父目录遍历/B内symlink→A/rg均拒，B阳性通过，A摘要不变）；但把provider已confine的argv（其本身即`sandbox-exec`）再包一层外层`sandbox-exec`时，内层`sandbox_apply`被内核拒绝、退出71，连B普通读也无法启动——嵌套Seatbelt在本pin/平台不存在。PTY例同样未能应用内层沙箱，只记未观察不记通过。结论：E1按登记设计被反驳；读拒绝profile本身可用，但「外层包装provider argv」的组合接缝不存在。单profile合成读+写规则（不嵌套）属新候选，须另行登记与授权；`sandbox-exec`已弃用、替换成本不变。证据：[BR-55 E1证据](../evidence/2026-11-27-br55-e1-read-deny.json)。BR-55保持blocked。
 - **任务**：①冻结一种可由Sage控制的候选及其真实执行入口；②用合成根验证脚本、变量、解释器动态生成路径的读取；③验证父目录遍历、持久PTY及派生进程仍继承拒绝，普通工作区命令仍可用；④核对模式切换/审批allow不能覆盖硬拒绝，失败默认不开执行；⑤交付RG05与根停止合同所需的进程范围证据。
 - **Red → Green**：cwd或命令字面量检查通过但动态读取成功为Red；真实shell/PTY消费者被约束、普通命令成功、拒绝不依赖禁用能力才Green。记录不能控制的脱离进程范围，不宣称全OS进程隔离。
 - **停止／回退**：候选需修改pin、未知OS权限或不可控常驻进程即停。不测试真实用户目录，不联网、不调用模型。恢复实验入口，不杀其他会话进程。
 
-### BR-56 · MCP与扩展进程边界可行性
-- **仓／状态／依赖／P**：Sage；blocked；BR-02；无，S＝O22及受管理执行范围。
-- **类型／规模**：experiment；executionFit: fits-one-run。用户已授权实验；清点阶段得出结构性结论：三类消费路径不存在单一共同边界，按停止规则拆票前置。
-- **允许／复用**：只读同pinMCP SDK spawn、hooks及插件直接I/O，`H/index.ts`、`M/mcp.ts`的现有接缝；一套合成消费者fixture。不得连接用户MCP、运行用户hook或安装外部包。
+### BR-56 · MCP与hooks进程边界可行性
+- **仓／状态／依赖／P**：Sage；blocked；BR-02、BR-55；无，S＝O22及受管理执行范围。
+- **类型／规模**：experiment；executionFit: fits-one-run。清点已完成并按停止规则拆票（2026-11-27用户确认）：本票收窄为进程边界子集（MCP stdio＋command hook），插件同进程I/O移交BR-62。当前阻塞为读拒绝载体未定（BR-55 E1嵌套组合已反驳）且本票实验未获运行许可；hooks腿与BR-55同接缝、共用载体结论，故依赖BR-55。
+- **允许／复用**：只读同pinMCP SDK spawn与hooks的`ctx.shell`接缝、`H/index.ts`、`M/mcp.ts`的现有接缝；一套合成消费者fixture。不得连接用户MCP、运行用户hook或安装外部包。
 - **消费路径清点（2026-11-27，只读核对同pin源码）**：
-  - **MCP stdio**：`dsh-mcp-client@0.2.2-rc.5`经`@modelcontextprotocol/client/stdio`的`StdioClientTransport`直接spawn子进程（`lib/index.js:115-116,310,378`），不经过`ctx.subprocess`；Sage侧接缝在`M/mcp.ts`的server注册/config层，可对`command`做argv包装。
-  - **hooks**：`dsh-hook-protocol`的命令hook经`ctx.shell`执行（`lib/index.js:172,202,210`→`bash.execute(bash.resolve(request))`），已在subprocess/sandbox链内，与BR-55的shell/PTY同接缝。
-  - **插件直接I/O**：`cordis-plugin-loader`以`await import(name)`把插件加载为宿主同进程ES module（`lib/index.js:165,338-349,583`），插件可直接`import node:fs`读任意路径；不存在进程边界可言。
-- **边界选择结论（2026-11-27）**：不存在覆盖三类路径的单一Sage-owned共同边界。MCP stdio与hooks属进程边界子集，可由同一spawn包装承载（与BR-55 E1同族）；插件同进程I/O只能由进程内fs拦截或插件移出进程约束，属另一类机制。按本票Red→Green「若必须使用多个独立实现，停止并先拆本票」与「信任边界无法证明时blocked」规则：本票停止在清点/必要条件阶段，不记Green；任务③④⑤未运行（notRun）。进程边界子集与插件边界需拆为独立票据后分别授权实验。
-- **任务**：①清点不经过AS/ctx.fs/ctx.subprocess的三类消费路径；②只选择一种覆盖这些路径的Sage-owned共同边界；③用合成stdio MCP、hook和插件读取合成A根，保留普通工作区成功对照；④核对进程重启、失效与关闭回执；⑤交付RG06的精确接缝及无法覆盖项。
-- **Red → Green**：只拦tools.execute却可从SDK spawn或插件直接读盘为Red；三个真实消费者均受共同边界约束且正常能力保留才Green。若必须使用多个独立实现，停止并先拆本票，不以五个流程阶段掩盖多个工程项目。
-- **停止／回退**：信任边界或平台机制无法证明时blocked，不把Sage管理的进程豁免成“用户自行读盘”。不连接真实账号、远程MCP或凭据。
+  - **MCP stdio**：`dsh-mcp-client@0.2.2-rc.5`经`@modelcontextprotocol/client/stdio`的`StdioClientTransport`直接spawn子进程（`lib/index.js:115-116,310,378`），不经过`ctx.subprocess`亦不经provider沙箱；Sage侧接缝在`M/mcp.ts`的server注册/config层，可对`command`做argv包装。单层`sandbox-exec`包装不构成嵌套，E1结论不直接适用。
+  - **hooks**：`dsh-hook-protocol`的命令hook经`ctx.shell`执行（`lib/index.js:172,202,210`→`bash.execute(bash.resolve(request))`），已在subprocess/sandbox链内、argv本身即provider-confine，与BR-55的shell/PTY同接缝；E1已反驳「外层包装provider argv」的嵌套组合，本腿只能用BR-55下一候选的单profile合成方案。
+  - **插件直接I/O**：`cordis-plugin-loader`以`await import(name)`把插件加载为宿主同进程ES module（`lib/index.js:165,338-349,583`），插件可直接`import node:fs`读任意路径；不存在进程边界可言。已移交BR-62。
+- **边界选择结论（2026-11-27）**：不存在覆盖三类路径的单一Sage-owned共同边界。MCP stdio与hooks属进程边界子集但包装约束不同（MCP直spawn可单层包装，hooks须与provider合成单profile），插件同进程I/O属另一类机制。按本票Red→Green「若必须使用多个独立实现，停止并先拆本票」与「信任边界无法证明时blocked」规则：本票停止在清点/必要条件阶段，不记Green；任务③④⑤未运行（notRun）。拆票已执行：本票＝进程边界子集，BR-62＝插件边界。
+- **任务**：①冻结一种覆盖MCP stdio与command hook的Sage-owned进程边界候选（受BR-55读拒绝载体结论约束，两个消费者的包装约束不同须如实登记）；②用合成stdio MCP server与command hook读取合成A根，保留普通工作区成功对照；③核对MCP进程重启、失效与关闭回执及hook执行边界；④验证普通MCP/hook能力不退化；⑤交付RG06进程子集与RG12所需的精确接缝及无法覆盖项。
+- **Red → Green**：只拦tools.execute却可从SDK spawn或hook读盘为Red；两个真实消费者均受同一进程边界约束且正常能力保留才Green。若必须使用多个独立实现，停止并先拆本票，不以流程阶段掩盖多个工程项目。
+- **停止／回退**：信任边界或平台机制无法证明时blocked，不把Sage管理的进程豁免成“用户自行读盘”。不得以E1已反驳的嵌套`sandbox-exec`组合求绿；hooks腿载体未定前不运行。不连接真实账号、远程MCP或凭据。
 
 ### BR-57 · main-owned文件来源准入可行性
 - **仓／状态／依赖／P**：Sage；blocked；BR-02；无，S＝O22。
@@ -94,10 +95,10 @@ source: human+ai
 - **Red → Green**：只隔离SAGE_ROOT、仅mock、仅availability、开发态成功冒充签名身份连续性均Red；实际签名身份的正反例完成、无明文/basic_text降级、无密文或原始主体泄露才Green。每项授权不足均保持blocked。
 - **停止／回退**：不更换pin或新增加密库求绿。Keychain命名可能共享app name，环境不能隔离即停；任何测试项删除/恢复均须精确清单与另行确认。
 
-## 2. 契约与实施展开
+## 2. 契约、实施展开与追加前置实证
 
 ### BR-59 · 根独占与统一停止结果合同
-- **仓／状态／依赖／P**：Sage；blocked；BR-54–57；无，S＝O03、O10–14、O21。
+- **仓／状态／依赖／P**：Sage；blocked；BR-54–57、BR-62；无，S＝O03、O10–14、O21。
 - **类型／规模**：contract；executionFit: fits-one-run。当前阻塞为真实消费范围尚未由前置实验固定。本票不实现root lock或drain。
 - **允许／复用**：归属设计的实现附录、既有启动副作用清单、Host/subprocess/MCP teardown、packaging锁协议；只读现有代码。产品语义变更须另行签认，不能在附录中静默修改规范。
 - **任务**：①把module/bootstrap/factory/恢复旁路分为设备安全初始化与业务激活后；②逐项登记timer、SSE、inbox、automation/domain、Playbook、移动审批、plugin安装、Host/子任务及收口写入者；③确定canonical-root加锁、持有者校验、残留保留及崩溃重获条件；④统一同步失效、同主体refresh、禁止新派发、取消/drain、必要attempt收口、关闭store的顺序与可等待结果；⑤登记正常退出、logout、身份失效、启动失败的总协调责任和RG07、RG09–13、RG16展开输入。
@@ -113,12 +114,21 @@ source: human+ai
 - **停止／回退**：真实旧根迁移、删除和恢复逐次另授权；隔离fixture证明机制不代签真实保管权。不扩大外部整根回滚保证，不改变retention期限，不自动解除其他票阻塞。
 
 ### BR-61 · 具名实施票展开与准入复核
-- **仓／状态／依赖／P**：Sage；blocked；BR-54–60；无，S＝O01–O22。
+- **仓／状态／依赖／P**：Sage；blocked；BR-54–60、BR-62；无，S＝O01–O22。
 - **类型／规模**：planning；executionFit: fits-one-run。当前阻塞为前置实证/合同未完成；本票只有计划产物，不包含产品实施。
 - **允许／复用**：本子票据、BR-03汇总入口、ADR/Note和必要台账校验。不改产品、pin、页面主责或设计判据。
-- **任务**：①核对54–58的实证及59–60的已确认合同，发现证据缺口退回所属票；②将RG义务逐项展开为新编号的单结果实施票，每票具名文件、最多5–7项实际任务及Red/Green；③固定无环依赖，共同前置覆盖54–60，禁止只通过一条路径提前接入业务；④将O01–O22分配到实现/负例/集成证据，并独立复核退出总装配、文件来源和维护机制没有遗漏；⑤更新BR-03直接依赖全部必需实施票，同步准入门禁并获用户确认计划后才完成。
+- **任务**：①核对54–58、62的实证及59–60的已确认合同，发现证据缺口退回所属票；②将RG义务逐项展开为新编号的单结果实施票，每票具名文件、最多5–7项实际任务及Red/Green；③固定无环依赖，共同前置覆盖54–60、62，禁止只通过一条路径提前接入业务；④将O01–O22分配到实现/负例/集成证据，并独立复核退出总装配、文件来源和维护机制没有遗漏；⑤更新BR-03直接依赖全部必需实施票，同步准入门禁并获用户确认计划后才完成。
 - **Red → Green**：RG空悬、未知方案假标fits-one-run、C/D/M伪编号依赖、仅研究完成便解锁BR-03均Red；所有义务有真实实施票和有界验收、BR-03不能越过任何必需票才Green。RG映射完成不等于实施verified。
 - **停止／回退**：任何实施片仍超一轮就继续拆票；不得扩大目录allowlist掩盖规模。新票默认未实施，依赖满足仍须另行执行授权。不把执行记录标completed来推动计划。
+
+### BR-62 · 插件进程内I/O边界可行性
+- **仓／状态／依赖／P**：Sage；blocked；BR-02；无，S＝O22及受管理执行范围。
+- **类型／规模**：experiment；executionFit: fits-one-run。由BR-56按停止规则拆出（2026-11-27用户确认）；当前阻塞为进程内边界机制未定且未获运行许可。
+- **允许／复用**：只读同pin `cordis-plugin-loader`的`import()`接缝与插件`node:fs`直接I/O；一套合成插件fixture。不运行用户插件、不安装外部包。
+- **清点继承（2026-11-27，源自BR-56同pin源码核对）**：`cordis-plugin-loader`以`await import(name)`把插件加载为宿主同进程ES module（`lib/index.js:165,338-349,583`），插件可直接`import node:fs`读任意路径；不存在进程边界，OS沙箱无法约束同进程I/O。候选机制只有两族：进程内fs拦截（module loader/fs钩子）或插件移出进程（out-of-process plugin host），实验必须二选一具名，不得两个都试。
+- **任务**：①冻结一种Sage-owned进程内边界候选（进程内fs拦截或插件移出进程，二选一具名）；②合成插件经真实loader路径读合成A根与B根，保留普通插件能力对照；③覆盖绝对/相对路径、symlink改向、动态`import()`与`worker_threads`逃逸；④核对插件禁用/卸载/加载失败后边界仍成立；⑤交付RG06插件子集与RG12所需的精确接缝及无法覆盖项。
+- **Red → Green**：插件可绕过任何Sage接缝直读A根为Red；真实插件加载路径受约束、普通插件能力保留才Green。进程内拦截不可证即blocked，不以禁用插件体系求绿。
+- **停止／回退**：需改pin loader、信任边界不可证或必须新建第二文件服务即停并裁决；不连接真实账号、远程插件或凭据。
 
 ## 3. 必须展开的实施义务
 
@@ -131,13 +141,13 @@ source: human+ai
 | RG03 | 附件、文件型拖放、知识与技能导入的main-owned来源准入 | BR-57 | 未展开 | unexpanded |
 | RG04 | Host文件工具与直接搜索子进程拒绝受保护根 | BR-54 | 未展开 | unexpanded |
 | RG05 | 动态shell、PTY及其派生进程约束 | BR-55 | 未展开 | unexpanded |
-| RG06 | MCP SDK spawn、hooks、插件直接I/O的共同边界 | BR-56 | 未展开 | unexpanded |
+| RG06 | MCP SDK spawn与hooks的进程边界、插件直接I/O的进程内边界（原共同边界前提已被BR-56清点反驳） | BR-56、BR-62 | 未展开 | unexpanded |
 | RG07 | canonical根独占、首次绑定竞争、运行期持有与崩溃恢复 | BR-59 | 未展开 | unexpanded |
 | RG08 | owner分类、OS密文原子事务、失败残留及trial混合状态拒绝 | BR-58、BR-59 | 未展开 | unexpanded |
 | RG09 | 设备认证门面与业务路径/初始化分离 | BR-59 | 未展开 | unexpanded |
 | RG10 | AS所有业务入口的root资格、代次、投影/SSE/缓存失效及原policy共判 | BR-59 | 未展开 | unexpanded |
 | RG11 | main-owned后台与长任务的可等待drain，逐类展开不得只写stop总称 | BR-59 | 未展开 | unexpanded |
-| RG12 | Host及受管理子任务的停止结果与失败/未知保锁 | BR-55、BR-56、BR-59 | 未展开 | unexpanded |
+| RG12 | Host及受管理子任务的停止结果与失败/未知保锁 | BR-55、BR-56、BR-59、BR-62 | 未展开 | unexpanded |
 | RG13 | logout/失效/退出/启动失败总协调及旧attempt必要收口，不依赖will-quit漏跑 | BR-59 | 未展开 | unexpanded |
 | RG14 | 映射删除、受控恢复与旧根迁移维护机制，真实操作批准独立 | BR-60 | 未展开 | unexpanded |
 | RG15 | 官方回退入口的目标根守卫兼容检查 | BR-60 | 未展开 | unexpanded |
@@ -145,7 +155,7 @@ source: human+ai
 
 未来实施依赖的硬边界：
 
-- 所有产品接入票都须在依赖闭包中包含54–60的通过证据，不能从某个已完成研究票旁路开工。
+- 所有产品接入票都须在依赖闭包中包含54–60、62的通过证据，不能从某个已完成研究票旁路开工。
 - owner纯事务可先用合成身份/根验证；真实持久绑定和业务激活必须等待RG14的删除/受控恢复机制及RG15的回退检查完成。维护票不得反依赖BR-03或BR-17。
 - 根锁模块的unit测试不等于整根独占验收。RG07的最终运行证据须与RG11–13真实drain/退出协调集成验证。
 - RG16仅总装已完成的组件；不得包办其他义务的隐藏实现。任何未完成消费者都阻断激活交付，不增加临时放行开关或回退到旧无守卫路径。
@@ -183,7 +193,7 @@ BR-03完成条件同时包括：本批前置通过；BR-61完成实施展开；R
 
 ## 5. 台账与授权验证
 
-- 准入门禁固定总表53票与本表8票的唯一集合。校验依赖有效且无环、子票P为空、16项RG及22项O完整、BR-03不能从研究票直接变completed。
+- 准入门禁固定总表53票与本表9票的唯一集合。校验依赖有效且无环、子票P为空、16项RG及22项O完整、BR-03不能从研究票直接变completed。
 - 最低必需依赖保留原9张BR-03直接下游；completed票必须等待直接依赖completed。每个O判据保留最低RG关联，不允许只保留合法编号而缩减覆盖。
 - RG仅能映射门禁独立登记的根守卫实施票；当前登记集合为空。BR-02或研究票自报implementation不能放行。真正展开时同步更新编号集合、义务映射与负例。
 - 该门禁只验证计划结构和状态引用，不鉴定运行证据真假；实际完成仍需独立验收。不将文档校验称为产品测试。
