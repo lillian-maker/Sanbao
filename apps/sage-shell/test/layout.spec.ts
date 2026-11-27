@@ -159,6 +159,7 @@ describe('layout', () => {
     const builtHostScope = new Set<string>()
     for (const entry of walkJs(libRoot)) builtHostScope.add(entry)
     builtHostScope.add('profile/paths.js')
+    builtHostScope.add('profile/sage-seatbelt.js')
     builtHostScope.add('protocol.js')
     const registered = new Set(HOST_LIB_FILES)
     expect([...builtHostScope].filter((name) => !registered.has(name))).toEqual([])
@@ -182,6 +183,6 @@ function walkJs(libRoot: string): string[] {
   }
   // WT-02D.1: the Host no longer carries product routes (`adapter/` retired); host-scope output is host/ + product/.
   visit(join(libRoot, 'host'))
-  // B5-A2: host-scope output is strictly host/ (+ profile/paths.js and protocol.js); legacy product/* files are no longer copied into host profiles.
+  // B5-A2: host-scope output is strictly host/ (+ profile/paths.js, profile/sage-seatbelt.js and protocol.js); legacy product/* files are no longer copied into host profiles.
   return out
 }

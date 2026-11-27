@@ -246,3 +246,38 @@ BR-55 E6与BR-56两轮生产接缝实验候选均未被反驳，两条生产注�
 ### Verification
 
 门禁`billing-desktop-reuse-admission.mjs`本体与测试套件通过为准；本票登记不含产品代码施工，未运行产品验证。
+
+## BR-63/64施工与模块级实证（2026-11-27）
+
+### Problem
+
+用户授权BR-63/64施工。需把已证实的两条生产注入点落成Sage侧代码，并用真实pin消费者链实证，且不破坏pin零改动约束。
+
+### Decision
+
+- **BR-63**：新增`src/profile/sage-seatbelt.ts`（共享SBPL生成器＋`sandbox-exec` argv包装＋`writableRoots` pin语义镜像，main/host两侧复用、零pin依赖）与`src/host/sage-sandbox.ts`（`SageSeatbeltSandbox extends Service`，`confine()`返回seatbelt enforcement/denial签名元数据；非darwin或`sandbox-exec`探针失败时抛`SageSandboxUnavailableError`，fail closed）。`host/index.ts`新增`input.sageRoot`，`runShellHost` boot回调在插件树挂载前`provideSageSandbox(hostCtx,...)`，以`realpathSync(paths.root)`为受保护读拒根。`config/shell.cordis.patch.yml`禁用bundle `sandbox`行（`dsh-app-boot`的`applyPatches`不允许patch改`name`，禁用原行＋程序化provide是唯一替换路径）。`layout.ts` HOST_LIB_FILES携带两个新模块进materialized profile。
+- **BR-64**：`mcp.ts`新增`wrapStdioConfig`——`buildConfig`校验后的stdio config在`saveImpl`内改写为`command=/usr/bin/sandbox-exec`、`args=[-p,<profile>,'--',<origCommand>,...origArgs]`；profile复用BR-63生成器，可写根取config `cwd`（存在且为目录时）＋`/tmp`＋`os.tmpdir()`，落在受保护根内的授权被剔除。SSE/HTTP传输不覆盖，如实登记。
+- **实证**：`tmp/scratch/tmp-br63-64-implementation-20261127.mjs`两次运行均candidate-not-refuted（17例），全部走真实pin消费者链——真实`SandboxBashExecutor`+`LocalSubprocessRuntime`（hooks腿）、provider `confine()` argv经node-pty（PTY腿）、真实`createMcpStore.save`→持久化config→真实`probeServer`（MCP腿）。真实`LocalSandboxProvider`对照泄漏A，shipped provider下全部读向量拒绝、pin denial签名机制正确标`denied:true`；MCP腿包装后握手/tools-list/重连正常、泄漏标记工具消失。`test/sage-seatbelt.spec.ts`将`sageWritableRoots`与真实pin `writableRoots`逐例对等。
+- **状态**：BR-63/64、BR-55/56、BR-54保持blocked——组合应用E2E（真实boot、`dsh-sandbox-policy`会话mode解析、profile materialization实跑、真实agent命令）未运行；RG05/06保持mapped不升verified。
+
+### Alternatives considered
+
+- **patch行改name替换provider**：`dsh-app-boot`的`applyPatches`显式跳过name不匹配，patch不能改服务名。禁用原行＋boot回调程序化provide是唯一不改pin的替换路径。
+- **argv改写executor调用面**：BR-56生产接缝实验已证executor把每个confined调用路由到`ctx.sandbox.confine()`，provider替换即完成约束、pin零改动；argv改写会引入第二接缝且破坏enforcement语义。
+- **`sandbox-exec -f`文件profile**：`-p`内联profile免去临时文件生命周期管理；profile含受保护根绝对路径，每次confine现算，天然跟随根集合变化。
+- **BR-64复用provider writableRoots语义**：pin从未约束MCP server（直spawn），无对等语义可循；选cwd＋临时目录为最小可写面，已如实登记为自选策略。
+
+### Consequences
+
+- O22消费边界链首次有落地代码：shell/PTY/hooks经`ctx.sandbox` provider、stdio MCP经保存期包装，均获单profile读拒＋写约束。
+- `danger-full-access`显式绕过语义保持不变（设计内逃逸，非缺陷）。
+- 剩余缺口收敛为组合应用E2E与非darwin验证；`sandbox-exec`弃用、替换成本不变（BR-55既定登记）。
+- BR-55/56/54的blocked理由同步收窄：实现代码已存在，缺口只剩组合应用实证。
+- overlay patch字节变更触发兼容矩阵级联：`harness.behaviorConfigurationDigest`/`overlayPolicyDigest`→新runtimeDescriptorDigest→shipped矩阵无配对。按既有重发布链处理：隔离SAGE_ROOT materialize→`inventory-probe.mjs`重录`reobs-runtime-inventory.json`（真实host启动成功，顺带实证了provideSageSandbox在真实boot下不崩）→`refresh-session-matrix.mjs --write`重配对四条规则。`layout.spec.ts`/`composition.spec.ts`期望值同步。
+
+### Verification
+
+- `tsc --noEmit` clean；vitest 29/29（`sage-seatbelt.spec.ts`新增、`mcp.spec.ts`/`host-entry.spec.ts`更新）。
+- 证据`docs/evidence/2026-11-27-br63-64-implementation.json`；探针报告`tmp/outputs/br63-64-implementation{,-r2}-20261127.json`。
+- 门禁`billing-desktop-reuse-admission.mjs`本体与测试套件通过为准。
+- 未运行：组合应用E2E、真实boot、会话mode解析、materialization实跑、非darwin——故不宣称verified。

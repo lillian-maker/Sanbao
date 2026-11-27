@@ -23,12 +23,14 @@
  * MCP grant exists.
  */
 import { randomUUID } from 'node:crypto'
-import { existsSync, readFileSync, renameSync, rmSync, writeFileSync, mkdirSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { existsSync, readFileSync, renameSync, rmSync, statSync, writeFileSync, mkdirSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join, sep } from 'node:path'
 
 import type { BridgeCaller } from './workspace-adoption.js'
 import { LOCAL_PATCH_FILE, type SagePaths } from '../profile/paths.js'
 import { applyLocalPatchRemint, type LocalPatchWriteOutcome } from './generation-remint.js'
+import { buildSageSeatbeltProfile, canonicalSandboxPath, seatbeltConfinedArgv } from '../profile/sage-seatbelt.js'
 
 export const MCP_CLIENT_PACKAGE = '@deepseek-ai/dsh-mcp-client'
 const SERVER_NAME_PATTERN = /^[A-Za-z0-9_-]{1,32}$/
@@ -162,6 +164,42 @@ function buildConfig(request: McpSaveRequest): Record<string, unknown> | undefin
   return undefined
 }
 
+function isDirectory(path: string): boolean {
+  try {
+    return statSync(path).isDirectory()
+  } catch {
+    return false
+  }
+}
+
+/**
+ * BR-64: wrap a validated stdio config's `command`/`args` in the single Seatbelt
+ * layer (`sandbox-exec -p <profile> -- …`). The MCP stdio transport spawns the
+ * command directly — it never passes through `ctx.sandbox.confine` — so the same
+ * BR-63 profile is applied here at save time instead. The profile reuses the
+ * shared generator and the same protected-root set (the canonical Sage data
+ * root). Writable grants mirror `workspace-write` semantics with the server's
+ * configured `cwd` as the workspace root; an absent or non-directory cwd, and any
+ * grant landing inside a protected root, degrades to the temp dirs only.
+ * Non-stdio transports are out of scope and pass through untouched.
+ */
+function wrapStdioConfig(config: Record<string, unknown>, sageRoot: string): Record<string, unknown> {
+  const command = config.command as string
+  const args = config.args as readonly string[]
+  const cwd = typeof config.cwd === 'string' ? config.cwd : ''
+  const readDenyRoots = [canonicalSandboxPath(sageRoot)]
+  const insideProtected = (path: string): boolean =>
+    readDenyRoots.some((root) => path === root || path.startsWith(root + sep))
+  const writableRoots = [...new Set([
+    ...(cwd !== '' && isDirectory(cwd) ? [canonicalSandboxPath(cwd)] : []),
+    canonicalSandboxPath('/tmp'),
+    canonicalSandboxPath(tmpdir()),
+  ])].filter((root) => !insideProtected(root))
+  const profile = buildSageSeatbeltProfile({ writableRoots, readDenyRoots })
+  const wrapped = seatbeltConfinedArgv([command, ...args], profile)
+  return { ...config, command: wrapped[0], args: wrapped.slice(1) }
+}
+
 export function createMcpStore(deps: McpStoreDeps) {
   const file = join(deps.sageRoot, LOCAL_PATCH_FILE)
   const remint = deps.remintLocalPatch
@@ -209,8 +247,9 @@ export function createMcpStore(deps: McpStoreDeps) {
   }
 
   const saveImpl = async (request: McpSaveRequest): Promise<McpWriteOutcome> => {
-    const config = buildConfig(request)
-    if (config === undefined) return { state: 'refused', code: 'mcp-input-invalid' }
+    const built = buildConfig(request)
+    if (built === undefined) return { state: 'refused', code: 'mcp-input-invalid' }
+    const config = built.transport === 'stdio' ? wrapStdioConfig(built, deps.sageRoot) : built
     const rows = readRows()
     if (!rows.ok) return { state: 'unavailable', code: rows.code }
     const id = `mcp-client-${config.serverName as string}`

@@ -38,7 +38,7 @@ import type { RuntimeEffectiveObservation } from '../src/protocol.js'
 
 const APP_ROOT = fileURLToPath(new URL('..', import.meta.url))
 const MATTER_ID = 'matter:sage.ensure-1'
-const TARGET_SEMANTIC_DIGEST = 'urn:sage:target-semantic:sha256:4c3ed55f80c1c70d6fd428689a3ac4136d70c70ea58bbc0ca461108148bfcb81'
+const TARGET_SEMANTIC_DIGEST = 'urn:sage:target-semantic:sha256:3b64cf90a69fb12d432078c2cfd09a5347ac2f10931a62fd2bd78a1403a6c9bc'
 
 const reobs = JSON.parse(readFileSync(join(APP_ROOT, 'test/support/reobs-runtime-inventory.json'), 'utf8')) as {
   kind: string

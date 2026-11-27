@@ -25,6 +25,8 @@ export const HOST_LIB_FILES = [
   'host/composition.js',
   'host/handler.js',
   'host/runtime-effective.js',
+  'host/sage-sandbox.js',
+  'profile/sage-seatbelt.js',
 ] as const
 
 /** Overlay source relative to the shell package root. */

@@ -44,6 +44,7 @@ import { createSessionPageSource } from './session-page.js'
 import { createUserQuestionsRelay, installUserQuestionsRelay } from './user-questions-relay.js'
 import { createApprovalRelay, installApprovalRelay } from './approval-relay.js'
 import { LOCAL_PATCH_FILE, SETTINGS_PATCH_FILE, assertActiveProfile, resolveSagePaths } from '../profile/paths.js'
+import { provideSageSandbox } from './sage-sandbox.js'
 import { ROOT_CONFIG_CONTENT, SHELL_LABEL, composeShellPatches, rootConfigPath } from './composition.js'
 import { observeRuntimeEffective } from './runtime-effective.js'
 import type { FetchHandler } from './handler.js'
@@ -127,6 +128,8 @@ export async function runShellHost(input: {
   settingsPatchPath: string
   /** $DSH_HOME; its cordis.patch.yml is the home patch layer of the composition equation. */
   home: string
+  /** BR-63: the Sage data root; its canonical form becomes the sandbox provider's read-deny set. */
+  sageRoot: string
   writeResponse: (frame: Buffer) => Promise<void>
   onRuntimeInvalidated?: () => void
 }): Promise<HostController> {
@@ -151,6 +154,9 @@ export async function runShellHost(input: {
     }
   }
   const environment = loadLayeredEnv(SHELL_LABEL)
+  // BR-63: canonicalize once — Seatbelt matches physical paths, and a root that cannot
+  // be resolved fails the boot rather than silently narrowing the read-deny set.
+  const sandboxProtectedRoots = [realpathSync(input.sageRoot)]
   let current: Context | undefined
   let loaderSettled = false
   let runtimeInvalidationArmed = false
@@ -169,6 +175,9 @@ export async function runShellHost(input: {
     // patches above, so a config-editor recomputation is equal to this boot by construction.
     hostCtx.provide('profileContext', composition.profileContext)
     provideCmdline(hostCtx, { args: [], exit: () => {} })
+    // BR-63: the Sage-owned ctx.sandbox provider registers here, before the plugin
+    // tree mounts; the bundle's dsh-sandbox-local row stays disabled in the overlay.
+    provideSageSandbox(hostCtx, { protectedRoots: sandboxProtectedRoots })
     // The root fiber is the whole composed runtime; a SCOPED child fiber disposing at a turn
     // or session end is routine life, not invalidation (ADR-0329).
     const rootFiber = (hostCtx as unknown as { readonly fiber?: unknown }).fiber
@@ -361,6 +370,7 @@ export async function startHostProcess(argv: readonly string[]): Promise<void> {
     localPatchPath,
     settingsPatchPath: join(paths.root, SETTINGS_PATCH_FILE),
     home: paths.harnessHome,
+    sageRoot: paths.root,
     writeResponse,
     onRuntimeInvalidated: () => { send({ type: 'runtime-invalidated' }) },
   })

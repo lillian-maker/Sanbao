@@ -45,6 +45,13 @@
   config:
     enabled: false
 
+# BR-63（根归属 O22）：`ctx.sandbox` provider 由 Sage 自有实现提供——
+# `sage-host/host/sage-sandbox.js` 在 boot 回调中、插件树挂载前注册；其单份
+# SBPL profile 在 provider 等价写约束之上追加受保护根 file-read* 拒绝。
+# bundle 的 dsh-sandbox-local 行必须保持禁用，否则它会重复注册 'sandbox'。
+- id: sandbox
+  disabled: true
+
 - insert:
     - id: shell-directory-picker
       name: '@deepseek-ai/dsh-host-directory-picker-browse'

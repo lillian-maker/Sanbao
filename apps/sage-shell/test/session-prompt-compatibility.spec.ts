@@ -35,10 +35,10 @@ import {
 } from '../src/security/compatibility-matrix-provider.js'
 
 const APP_ROOT = fileURLToPath(new URL('..', import.meta.url))
-const MATRIX_ID = 'urn:sage:compatibility-matrix:sha256:fdf14954c302b492ba340f1618079306cf514ced841231eaab9c7a167c299105'
-const BUNDLE_ID = 'urn:sage:compatibility-matrix-bundle:sha256:5f4563da6805fed4787377fbf0c165ea6bd00a044883c288482c2e1e9f20a31e'
+const MATRIX_ID = 'urn:sage:compatibility-matrix:sha256:84fabfb24d6e252f8fc7aa225dcf99c2121843339e98959065c5529f263ecd48'
+const BUNDLE_ID = 'urn:sage:compatibility-matrix-bundle:sha256:6a8d2f7e26d2e6f67aa81fb9064c7f41bd4cd33558545323c6d49ab13fcef73b'
 const REVOCATION_SOURCE_ID = 'urn:sage:compatibility-matrix-revocation-source:sha256:9837c233d165e19c205a31c80962917102b16768475ecef3e03bd5806ae2d5a1'
-const TARGET_SEMANTIC_DIGEST = 'urn:sage:target-semantic:sha256:4c3ed55f80c1c70d6fd428689a3ac4136d70c70ea58bbc0ca461108148bfcb81'
+const TARGET_SEMANTIC_DIGEST = 'urn:sage:target-semantic:sha256:3b64cf90a69fb12d432078c2cfd09a5347ac2f10931a62fd2bd78a1403a6c9bc'
 
 const reobs = JSON.parse(readFileSync(new URL('./support/reobs-runtime-inventory.json', import.meta.url), 'utf8')) as {
   kind: string
