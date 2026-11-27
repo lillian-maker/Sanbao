@@ -189,3 +189,30 @@ BR-56清点结论为三类消费路径不存在单一共同边界，按其自身
 ### Verification
 
 本轮仅落档与门禁契约同步，未运行新实验。门禁`billing-desktop-reuse-admission`期望集合与测试变异已同步扩展；`pnpm`门禁结果以提交前实测为准。
+
+## BR-62裁决与BR-55/56生产接缝实证（2026-11-27）
+
+### Problem
+
+BR-62进程内fs拦截候选两次运行被反驳（`getBuiltinModule`/`worker_threads`/`child_process`三类逃逸），剩余出路「插件出进程」命中pin loader停止规则，按票内规则升级裁决。BR-55 E6与BR-56 spawn边界两轮实验候选均未被反驳，但生产注入点此前只经代码核对。
+
+### Decision
+
+- **BR-62裁决**：用户选择「接受插件信任边界不可证」。插件按宿主同信任运行，O22射程内不再寻求插件I/O边界；后续票据按「插件I/O无边界、属宿主信任域」假设设计。票据置completed仅表实验与裁决闭环，不代表边界成立。
+- **BR-56生产接缝实验**：授权后两次运行均退出0。探针以真实pin模块验证两条注入点：hooks腿用真实`SandboxBashExecutor`+`LocalSubprocessRuntime`，`ctx.sandbox`对照组用真实`LocalSandboxProvider`（同链泄漏A、`denied:false`——读缺口在真实链上属实），候选组用Sage-owned confine provider返回单profile argv（全读向量拒绝、pin自身denial机制标`denied:true`、B阳性过、`danger-full-access`显式绕过不变）；MCP腿走真实`dsh-mcp-client probeServer()`全路径，未包装泄漏标记工具在列、包装后两次会话干净。profile可写根由真实`dsh-sandbox writableRoots()`计算。
+- **注入点结论**：hooks腿注入点是组合期替换`ctx.sandbox` provider（executor把每个confined调用路由到`ctx.sandbox.confine()`，pin零改动，无需argv改写）；MCP腿注入点是`mcp.ts`保存期command/args改写。两腿共用同一profile与同一`sandbox-exec`载体。
+
+### Alternatives considered
+
+- **hooks腿在spawn/executor层改写argv**：需要区分confined与unconfined spawn（`SubprocessSpawnSpec`无policy字段），会误包非agent调用或与provider confine嵌套（E1已证嵌套不可行）。provider替换方案由pin既有路由天然隔离confined调用，拒绝。
+- **BR-62标blocked保留**：票内停止规则「信任边界不可证即停并裁决」的裁决已下达，无遗留实验路径；completed仅为闭环记账，依赖方按裁决文本设计。备选blocked会让BR-59/61/03的依赖检查永远无法满足。
+
+### Consequences
+
+- 插件I/O信任边界正式出局：插件与宿主同信任，受保护根对插件不设防——这是已签认的产品边界决定，后续根归属设计不得假定插件文件隔离存在。
+- BR-55/BR-56的Green路径收敛为：Sage侧实现`ctx.sandbox` provider替换与`mcp.ts`保存期改写代码→组合应用E2E实证。`danger-full-access`保留为显式用户逃逸。
+- `sandbox-exec`弃用替换成本不变；非darwin平台、PTY腿（BR-55射程，E6已证载体成立）、会话mode解析、真实MCP server均未验。
+
+### Verification
+
+证据[`2026-11-27-br56-production-seam.json`](../../../evidence/2026-11-27-br56-production-seam.json)：两次运行均退出0，14例全过；真实provider对照泄漏证明链上缺口属实。门禁与票据测试以提交前实测为准。未运行组合应用、真实插件、非darwin平台。
