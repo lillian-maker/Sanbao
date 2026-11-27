@@ -48,7 +48,7 @@ source: human+ai
 
 ### BR-55 · shell与PTY进程读隔离可行性
 - **仓／状态／依赖／P**：Sage；blocked；BR-02；无，S＝O22及O21的进程约束。
-- **类型／规模**：experiment；executionFit: fits-one-run。当前阻塞为E1候选已被反驳（嵌套sandbox_apply被内核拒绝）、E6单profile候选已登记未获运行许可。
+- **类型／规模**：experiment；executionFit: fits-one-run。当前阻塞为E1候选已被反驳（嵌套sandbox_apply被内核拒绝）；E6单profile候选已运行两次未被反驳，但provider旁路接缝选择等前提仍未验证。
 - **允许／复用**：只读Sage Host启动和同pinshell/PTY/sandbox/subprocess接口；隔离进程探针。只验证一类共同进程边界，不实现每个工具专用解析器。
 - **复用进程沙箱缺口实验（2026-11-27）**：用户授权后，同pin`dsh-sandbox-local`的Seatbelt provider＋bash/rg/PTY合成根实验退出20：`read-only`与`workspace-write`下直接读A、动态变量路径、父目录遍历与rg均返回A哨兵；A写被拒；`danger-full-access`按文档绕过；PTY未观察到输出，不能记拒绝。证据：[BR-55缺口证据](../evidence/2026-11-27-br55-seatbelt-read-gap.json)。结论：现有provider只治理写，不能作为读边界；BR-55保持blocked，下一候选必须新增独立读拒绝载体，不得以禁用shell/工具求绿。
 - **下一候选设计登记（2026-11-27，用户授权设计登记；不含运行许可）**：已核对同pin`dsh-sandbox-local@0.2.2-rc.5`的`seatbeltProfileArgs`——SBPL仅含`(allow default)`＋`(deny file-write*)`＋workspace可写根，无任何`file-read*`规则；`dsh-fs-sandbox`的`read-only`模式同样只拒写不拒读。pin不可改且无profile-fragment挂点，故读拒绝必须由Sage-owned外层载体提供。候选清单：
@@ -62,13 +62,14 @@ source: human+ai
 - **E6候选设计登记（2026-11-27，用户授权设计登记；不含运行许可）**：E1反驳后唯一进入实验设计的候选为「Sage-owned单profile合成spawn包装」。机制：受管消费者经Sage控制的spawn接缝（subprocess/PTY）以provider旁路模式启动（不产生provider `sandbox-exec`包装），Sage在argv最外层施加唯一一层`sandbox-exec -p <sageProfile>`；`sageProfile`在单份SBPL内合成全部约束：`(allow default)`＋`(deny file-read* (subpath <受保护根>...))`＋写约束复刻provider语义（`(deny file-write*)`＋`(allow file-write* (subpath <workspace/tmp可写根>...))`）。设计期否决：E2–E5沿用E1清单不变；**E7双profile顺序叠加**——SBPL无profile include/merge机制，手工合并即E6本身，不单列；**E8 libsandbox/`sandbox_init`私有API**——同内核嵌套限制且引入私有依赖，否决。
   - **未验证前提（如实登记）**：①provider旁路模式对bash/rg/PTY全部消费者是否零`sandbox-exec`包装（缺口实验仅证实bash/rg路径，PTY未证）；②Sage spawn接缝能否按消费者选择旁路模式而不影响同会话其他消费者（会话级vs消费者级粒度）；③旁路模式下provider的fatalSignatures/enforcement分类是否仍输出等价信号；④sageProfile可写根集合与provider语义的等价性——漏列任何provider可写根即能力退化，须从同pin profile生成逻辑逐项对照登记；⑤SBPL中`(deny file-read*)`与`(allow default)`及写规则共存时的优先级语义须实证（E1 outer-only例已正向提示deny生效，但与写规则共存未验）；⑥PTY接缝是否接受外层argv包装（E1中PTY内层未应用，只记未观察）；⑦受保护根集合变更时的profile重建/缓存失效；⑧`sandbox-exec`弃用的替换成本不变，载体必须抽象。
   - **冻结与运行约定（获运行许可后适用）**：冻结Sage提交与同pin（`dsh-sandbox-local`/`dsh-fs` `0.2.2-rc.5`、Cordis `4.1.0`、Electron `43.3.0`以`ELECTRON_RUN_AS_NODE=1`、darwin）；合成A受保护根＋B工作区，0700、独立HOME/TMPDIR、清洗环境。探针`tmp/scratch/tmp-br55-e6-single-profile-<date>.mjs`，报告`tmp/outputs/`同名JSON。正例：未包装时A可读；包装后A直接读/动态变量/父目录遍历/B内symlink→A/rg均拒，B读写/rg/PTY正常，A摘要不变。每操作5秒、总60秒；0=候选未被反驳（非BR-55完成）、20=候选反驳、2=仪器/环境失败。登记不运行，BR-55保持blocked。
+- **E6实验结果（2026-11-27，用户授权后运行两次，均退出0，candidate-not-refuted）**：冻结Sage `3fd900b90ad7e204c99bcf81c23254324c2ac7c8`；`ELECTRON_RUN_AS_NODE=1`、Electron `43.3.0`、Node `24.18.1`、darwin；独立HOME/TMPDIR清洗环境。探针`tmp/scratch/tmp-br55-e6-single-profile-20261127.mjs`，报告`tmp/outputs/br55-e6-single-profile-20261127.json`与`-r2-`。单份SBPL`(allow default)`＋`(deny file-read* (subpath A))`＋`(deny file-write*)`＋`(allow file-write* /dev/null＋可写根)`合成后：A直接读/动态变量/父目录遍历/B内symlink→A/rg全部`Operation not permitted`，B读写/rg阳性通过，A摘要不变；写矩阵与`provider.confine(workspace-write)`逐项一致（B/tmpdir可写、根外repo路径拒写）；provider对照证实workspace-write下可自由读A（读缺口属实）；PTY经node-pty施加同一profile后A读拒、B读正常。结论：E6候选在本pin/平台未被反驳——单profile合成读+写约束成立、不依赖嵌套。但探针直接spawn`sandbox-exec`，provider旁路模式的真实消费者接缝选择（前提①②）未验证；fixture位于`/private/tmp`可写根内，A的写允许属provider等价语义（读隔离不蕴含tmp内写隔离）；受保护根集合变更时的profile重建、`sandbox-exec`弃用替换成本仍开放。BR-55保持blocked，Green仍需真实消费者接缝实证。证据：[BR-55 E6证据](../evidence/2026-11-27-br55-e6-single-profile.json)。
 - **任务**：①冻结一种可由Sage控制的候选及其真实执行入口；②用合成根验证脚本、变量、解释器动态生成路径的读取；③验证父目录遍历、持久PTY及派生进程仍继承拒绝，普通工作区命令仍可用；④核对模式切换/审批allow不能覆盖硬拒绝，失败默认不开执行；⑤交付RG05与根停止合同所需的进程范围证据。
 - **Red → Green**：cwd或命令字面量检查通过但动态读取成功为Red；真实shell/PTY消费者被约束、普通命令成功、拒绝不依赖禁用能力才Green。记录不能控制的脱离进程范围，不宣称全OS进程隔离。
 - **停止／回退**：候选需修改pin、未知OS权限或不可控常驻进程即停。不测试真实用户目录，不联网、不调用模型。恢复实验入口，不杀其他会话进程。
 
 ### BR-56 · MCP与hooks进程边界可行性
 - **仓／状态／依赖／P**：Sage；blocked；BR-02、BR-55；无，S＝O22及受管理执行范围。
-- **类型／规模**：experiment；executionFit: fits-one-run。清点已完成并按停止规则拆票（2026-11-27用户确认）：本票收窄为进程边界子集（MCP stdio＋command hook），插件同进程I/O移交BR-62。当前阻塞为读拒绝载体未定（BR-55 E1嵌套组合已反驳、E6已登记未运行）且本票实验设计已登记未获运行许可；hooks腿与BR-55同接缝、共用载体结论，故依赖BR-55。
+- **类型／规模**：experiment；executionFit: fits-one-run。清点已完成并按停止规则拆票（2026-11-27用户确认）：本票收窄为进程边界子集（MCP stdio＋command hook），插件同进程I/O移交BR-62。当前阻塞为读拒绝载体未定（BR-55 E1嵌套组合已反驳；E6单profile已运行两次未被反驳，但provider旁路接缝选择未验证）且本票实验设计已登记未获运行许可；hooks腿与BR-55同接缝、共用载体结论，故依赖BR-55。
 - **允许／复用**：只读同pinMCP SDK spawn与hooks的`ctx.shell`接缝、`H/index.ts`、`M/mcp.ts`的现有接缝；一套合成消费者fixture。不得连接用户MCP、运行用户hook或安装外部包。
 - **消费路径清点（2026-11-27，只读核对同pin源码）**：
   - **MCP stdio**：`dsh-mcp-client@0.2.2-rc.5`经`@modelcontextprotocol/client/stdio`的`StdioClientTransport`直接spawn子进程（`lib/index.js:115-116,310,378`），不经过`ctx.subprocess`亦不经provider沙箱；Sage侧接缝在`M/mcp.ts`的server注册/config层，可对`command`做argv包装。单层`sandbox-exec`包装不构成嵌套，E1结论不直接适用。
