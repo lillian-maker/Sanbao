@@ -397,3 +397,26 @@ openDirectory对话框用「Go-to sheet导航＋AXPress打开按钮」两段式�
 - agent-desktop可稳定驱动Electron原生NSOpenPanel（AXPress按钮＋Go-to sheet AXTextField），后续E2E取证不再需要用户手动点选。
 
 证据：`docs/evidence/2026-11-27-br54-55-56-composed-e2e.json` legs[5][6]。
+
+## 写隔离矩阵与escalation审批楔死复现（2026-11-27续2）
+
+### Problem
+
+上一节两腿取证后，剩余缺口为：受保护根写拒（fixture根嵌套在/private/tmp可写根内）、escalation审批应答通道活性（首见于turn楔死后，需确认是否复现于全新pending approval）。
+
+### Decision
+
+经`/.sage/draft/*`全产品流（create→update→kickoff-plan→prepare-confirm→convert→matter/link→context/select→session/send）重建agent会话`session-1763a23c`，不经UI点击驱动真实agent执行写探针与escalation探针。
+
+### 结果
+
+- **写矩阵实跑**：受保护根读EPERM保持；agent向受保护根写入成功（fixture伪影——SAGE_ROOT在/private/tmp可写根内，provider等价workspace-write语义，非沙箱缺陷）；向可写根外`/Users/pray`写入被拒EPERM exit 1——写拒机制实跑成立。读隔离不蕴含写隔离（当受保护根嵌套于可写根时）。
+- **escalation审批楔死复现**：全新会话turn2的pending approval `aa4c4602`经`/.sage/session/approval-answer`应答返回`protected-effect-unavailable`——非turn楔死后伪影，属组合级缺陷。代码定位：`session.approval.answer`是唯一`requiresDecision:true`＋`external-write`的session-core操作（action-authority-table.ts:173）；publication与dispatch port均在位，嫌疑收敛于trial身份的`requiresDecision:true`授权未物化。`session/stop`同法清楔。
+- **影响**：本组合中approval应答API与UI按钮（同一路由）对任何pending approval均不可用——escalation/审批提示当前无法应答，仅能stop清楔。建议单独立缺陷票。
+
+### Consequences
+
+- BR-55写侧实证补全为「机制成立＋fixture布局限制如实登记」；生产布局（SAGE_ROOT不在tmp可写根内）下受保护根写拒预期成立但未实跑。
+- approval应答缺陷与BR-55/56验收无关，登记为独立缺陷输入。
+
+证据：`docs/evidence/2026-11-27-br54-55-56-composed-e2e.json` legs[7][8]。
