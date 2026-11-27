@@ -347,3 +347,53 @@ BR-65施工中发现结构性约束：Electron 43 移除 `File.path`（Electron 
 - `tsc --noEmit` clean；vitest 受影响 7 文件 91/91 通过（新增 `source-admission.spec.ts`、`source-token-store.spec.ts`；重写 `skill-install.spec.ts`、`skill-uninstall.spec.ts`、`knowledge-bases-routes.spec.ts` document-import 用例、`desktop-extensions.spec.tsx` pick/token 流）。
 - `sage-route-authority` 门禁 93/93 通过；`sage-route-authority.test.mjs` 69/69；`paper-tiger-census.spec.ts` 全过；`sage-product-boundary` 本体 passed。
 - 未运行：真实 Electron dialog、组合应用 boot、非 darwin——故不宣称 verified。
+
+## 组合应用E2E实证记录（2026-11-27，BR-54/55/56/64）
+
+### Problem
+
+BR-63/64实施与BR-55/56机制实验均止步于真实pin模块级；「组合应用E2E」是各票转Green前的共同缺口。
+
+### Decision
+
+以真实GUI dev-debug组合应用（trial模式，隔离SAGE_ROOT=/private/tmp/sage-e2e-root）驱动真实agent会话与真实`/.sage/*`路由取证，不改任何产品代码。
+
+### 结果
+
+- **shell腿（BR-55/56共享接缝）实证成立**：agent `bash`工具`cat`受保护根被seatbelt拒（EPERM＋escalation审批卡真实弹出）；Sage-owned `ctx.sandbox` provider确为`SandboxBashExecutor`实际调用方。
+- **MCP腿（BR-64）全链实证成立**：保存期包装持久化→重启挂载→`sandbox-exec`下server受保护根读EPERM、普通读正常、工具注册可见。
+- **新发现（BR-54输入）**：agent进程内`read`文件工具对受保护根与任意用户文件无审批直读——进程内文件工具不在子进程沙箱射程，消费者清单须登记此类别；是否入O22边界待裁决。
+- **周边缺陷登记**：escalation审批turn楔死后应答通道失效（`protected-effect-unavailable`，UI拒绝点击无效），`session/stop`可清——疑似活性缺陷。
+- **未跑如实登记**：PTY腿（组合无terminal bridge）、字面command-hook执行（无用户hook配置）、受保护根写拒（fixture根在/private/tmp可写根内）、MCP工具逐次调用审批、BR-65 token消费链。
+
+### Consequences
+
+- BR-55/56/63/64保持blocked：实证面收窄为PTY腿、会话mode解析、字面hook执行、非darwin。
+- BR-54新增Red输入：进程内文件工具类别未被候选B覆盖，需先裁决该类别归属再谈Green。
+- BR-65 pick路由实跑至原生dialog，token签发应答待用户交互完成取证。
+
+证据：`docs/evidence/2026-11-27-br54-55-56-composed-e2e.json`。
+
+## BR-65 pick链补全（2026-11-27续，agent-desktop驱动原生dialog）
+
+### Problem
+
+上一节登记「token签发应答待用户交互完成取证」；本轮以 agent-desktop（AX语义＋坐标物理输入）自行驱动原生dialog完成取证，不再要求用户手动操作。
+
+### Decision
+
+openDirectory对话框用「Go-to sheet导航＋AXPress打开按钮」两段式驱动；document-import腿同法（Cmd+Shift+G→路径→Return×2）。
+
+### 结果
+
+- **document-import腿**（前轮已录）：pick→token→import→notebook落盘逐字一致。
+- **skill-source-pick文件夹腿**（本轮新增）：`/private/tmp/e2e-skill-fixture`经真实openDirectory dialog选定→main扫描签发token（`id=e2e-fixture-skill,version=1.0.0,fileCount=2`）→`install-extension{sourceToken}`→`harness/skills/e2e-fixture-skill/`落盘逐字节一致（700/600权限）。
+- **token负例实机**：同token重放→`source-token-unknown`拒；误选父目录`/private/tmp`→`skill-source-too-large`拒（pick阶段即拦）。
+- **dialog驱动要点**：openDirectory的Go-to Return会把按键传播给对话框默认按钮——可靠配方是Go-to导航后单独AXPress「打开」；无AX曝光的Go-to浮层（w-165651类）只能截图＋坐标。
+
+### Consequences
+
+- BR-65两条pick腿组合应用E2E全部实证；剩余verified缺口收窄为token漂移/过期负例实机与非darwin。
+- agent-desktop可稳定驱动Electron原生NSOpenPanel（AXPress按钮＋Go-to sheet AXTextField），后续E2E取证不再需要用户手动点选。
+
+证据：`docs/evidence/2026-11-27-br54-55-56-composed-e2e.json` legs[5][6]。
