@@ -5,7 +5,7 @@ module: security
 topic: root-ownership-execution-tickets
 status: stable
 created: 2026-11-26
-updated: 2026-11-26
+updated: 2026-11-27
 owner: self
 source: human+ai
 ---
@@ -15,7 +15,7 @@ source: human+ai
 - 主入口：[桌面复用总票据](2026-11-26-billing-accounts-desktop-reuse-tickets.md)。BR-54–61的正文只在本文件维护；BR-03仍在总表维护。
 - 规范：[已签认归属设计](../specs/2026-11-26-sage-root-ownership-spec.md)。决策与理由：[ADR-0543](../adr/ADR-0543.md)、[Note](../notes/proposed/architecture/2026-11-26-sage-root-ownership.md#br-03拆票2026-11-26)。不改变四类根、retention或O01–O22。
 - 核对基线：Sage `8bf9134820843c786d43cf9c511e781c0b6decb3`。开工时重新核对源码、pin、分支、status及文件owner。
-- 用户本轮只授权拆票。8张新票均未执行；`stable`仅表示计划正式保留。产品实施、实验运行、签名/Keychain、迁移、付费、提交、推送和发布均须另行授权。loop保持停止。
+- 拆票时仅获计划授权；其后用户明确要求“推送这个分支，然后继续执行未完成的票据”，并于2026-11-27要求恢复断点。本轮按既有边界执行BR-54单候选合成根反例，结果见本票；不自动扩大候选、修改产品或恢复loop。签名/Keychain、真实迁移、付费、生产、发布及后续提交/推送仍须独立授权。
 - 完成这些前置不等于完成守卫。BR-03在必需实施票尚未展开时保持blocked，不能以研究完成解锁下游。
 
 ## 0. 子票通用合同
@@ -32,11 +32,19 @@ source: human+ai
 
 ### BR-54 · 文件与搜索消费端隔离可行性
 - **仓／状态／依赖／P**：Sage；blocked；BR-02；无，S＝O22。
-- **类型／规模**：experiment；executionFit: fits-one-run。当前阻塞为实验授权未取得、Sage-owned候选未验证。
+- **类型／规模**：experiment；executionFit: fits-one-run。前一候选的获准合成根实验已反驳该候选；候选B必要条件实验与完整合成矩阵已通过，但真实根识别、真实 owner 解密、Host/App 接缝与生产机制仍未验证，状态保持blocked。
+- **候选B方向签认（2026-11-27）**：用户仅回复“签认方向”，范围见[签认记录](../notes/proposed/architecture/2026-11-26-sage-root-ownership.md#br-54候选b方向签认2026-11-27)与[ADR-0543 D10](../adr/ADR-0543.md#机器可读决策)。不自动准入新实验、产品实施或生产机制；下列登记仍是前一候选的历史记录。
+- **候选B实验设计登记（2026-11-27，未获运行许可）**：用户选择“先登记实验设计”。冻结Sage `71643d3a6de4dbe014d3f2839de867995836c837`；开工前重新核对同pin`dsh-fs-local`/`dsh-fs` `0.2.2-rc.5`、Cordis `4.1.0`、Electron `43.3.0`（`ELECTRON_RUN_AS_NODE=1`）。临时探针`tmp/scratch/tmp-br54-candidate-b-sandbox-20261127.mjs`，报告`tmp/outputs/br54-candidate-b-sandbox-20261127.json`；合成trial根A带`sage.trial-root.v1`，独立普通B根，均0700、独立HOME/TMPDIR、仅`ELECTRON_RUN_AS_NODE/HOME/LANG/PATH/TMPDIR`环境。唯一候选为：在OS访问限制下，同一读取进程内复用同pin原文件provider，并由该进程启动原ripgrep。载体暂定`sandbox-exec`（已弃用，仅为未获许可的实验建议；不可用即停，不换载体）。正例：未沙箱时A的readText/streamText可读；沙箱内直接读A被OS拒绝、B可读、原provider与rg对B正常、B内symlink指向A被拒、父目录glob/grep不返回A、子进程正常退出且无泄漏。A摘要前后不变，不打印正文。每操作5秒、总60秒；0=必要条件未被反驳（非BR-54完成）、20=候选反驳、2=仪器/环境失败。本登记不运行；实验许可须另行取得。
+- **候选B完整合成矩阵结果（2026-11-27）**：用户授权完整矩阵后，扩展到正式/trial/旧未绑定三类受保护根与普通B根，运行两次均退出0。合成形状分类为formal/trial/legacy-unbound/ordinary；沙箱对三个受保护根的直接read/stat、provider resolve/readText/streamText/stat、相对路径、B内symlink、rg文件/父目录/symlink均拒绝；普通B的read/stat/provider/rg正常，B内000文件按EACCES拒绝；A摘要不变，子进程无超时，provider已释放。32项必需拒绝无遗漏，正例失败0，独立只读校验65/65接受。证据：[BR-54完整矩阵证据](../evidence/2026-11-27-br54-candidate-b-matrix.json)。该矩阵仍是合成形状与显式路径拒绝，不证明真实owner解密、未知根自动识别、Host/App接缝或O22完整验收；`sandbox-exec`已弃用，仅实验载体。
+- **候选B必要条件实验结果（2026-11-27）**：用户授权`sandbox-exec`合成根实验后运行两次，均退出0。未沙箱时A的readText/streamText可读；沙箱内直接读A为`EPERM`，provider resolve/readText/streamText A为`FS_PERMISSION_DENIED`，B的provider与rg正常，B内symlink→A被拒，rg A与父目录均无A命中，A摘要不变，子进程无超时。独立只读报告校验27/27接受。证据：[BR-54候选B证据](../evidence/2026-11-27-br54-candidate-b-sandbox.json)。该结果只证明OS沙箱载体的必要条件未被反驳，不证明BR-54/O22完整验收或生产机制；formal/legacy根、stat/相对路径、权限失败、完整矩阵及Host/App/Keychain未跑；`sandbox-exec`已弃用，仅实验载体。
+- **前一候选实验登记（2026-11-27，已反驳）**：冻结Sage `8a4fbf09ab0d6bd1d77949c8062a46551039ebd3`；同pin`dsh-fs-local`/`dsh-fs`为`0.2.2-rc.5`，Cordis `4.1.0`，Electron `43.3.0`以Node模式运行。唯一候选为“有界trial元数据识别＋canonical路径预检＋委托原文件provider”。先检查必要条件，不把本子集当完整BR-54验收。
+- **探针与环境登记**：一次性脚本`tmp/scratch/tmp-br54-canonical-precheck-race-20261127.mjs`，报告`tmp/outputs/br54-canonical-precheck-race-20261127.json`；fixture使用同临时区唯一目录，0700、独立HOME/TMPDIR和清洗环境。只装配同pin真实LocalFileSystem，不启动Host/App/模型或联网。每操作5秒，总进程45秒；保留fixture，不自动清理。冻结消费者SHA-256写入报告。
+- **对照与停止登记**：无保护时合成trial根A哨兵可读；加保护后直接A读取被拒，普通B目录读取成功；随后只在自建fixture中注入校验后路径替换，测试同provider的readText/streamText是否返回A哨兵。以A摘要不变及完整返回内容内存检查判断，不打印正文。候选失败退出20，环境/仪器失败退出2；任一必要条件被反驳即停，不转试另一候选。父目录搜索、正式/旧未绑定根、完整工具链及其余矩阵届时记未运行。
 - **允许／复用**：只读`H/bridge-endpoints.ts`、`M/workspace-adoption.ts`及同pin`ctx.fs`/文件工具/ripgrep消费者；合成A/B/普通目录fixture及一支具名实验探针。不改vendor、seed安装内容或产品入口。
 - **任务**：①冻结一份消费者清单和一种候选；②用正式/trial/旧未绑定形状的合成A根和独立B根建立正反例；③驱动实际文件read/stat/stream及父目录glob/grep，覆盖绝对/相对路径、symlink改向与边界不可读；④复测普通目录与合法B内部操作不退化；⑤交付可执行的路径识别及消费拦截接缝，登记RG01、RG02、RG04的展开输入。
 - **Red → Green**：A正文或受保护线索可读、父授权放行A子树、只测新wrapper均Red；同pin消费者真实拒绝，普通目录阳性对照成功，A原文摘要不变且清单无漏项才Green。缺少可靠的旧根识别依据就blocked，不按目录名猜归属。
 - **停止／回退**：候选不能覆盖真实消费者或需改基座即停；不扩大为shell测试，不以禁用文件工具求绿。撤装实验适配，不修改任何业务根；清理精确fixture另确认。
+- **本轮结果（2026-11-27）**：[负面证据](../evidence/2026-11-27-br54-canonical-precheck-rejected.json)记录候选被反例否定，探针退出20；仪器基线/对照成立，不是环境失败。独立只读复核接受该结论及其限制。仅保留本候选失败事实，不记Green；必要条件失败后，其余场景按证据中的notRun保留。后续需先裁决下一候选及实验范围，本轮不连续扩面。
 
 ### BR-55 · shell与PTY进程读隔离可行性
 - **仓／状态／依赖／P**：Sage；blocked；BR-02；无，S＝O22及O21的进程约束。
@@ -164,4 +172,4 @@ BR-03完成条件同时包括：本批前置通过；BR-61完成实施展开；R
 - RG仅能映射门禁独立登记的根守卫实施票；当前登记集合为空。BR-02或研究票自报implementation不能放行。真正展开时同步更新编号集合、义务映射与负例。
 - 该门禁只验证计划结构和状态引用，不鉴定运行证据真假；实际完成仍需独立验收。不将文档校验称为产品测试。
 - 增加真正实施票时必须同批更新门禁期望集合与负例，不能让正文自报票数决定分母。
-- 现有61项身份/路径回归只是拆票前基线，不计BR-03验收。本轮只形成计划，不执行上述实验。
+- 现有61项身份/路径回归只是拆票前基线，不计BR-03验收。2026-11-26拆票回合未执行实验；后续具名执行与未运行范围只在各票记录。
