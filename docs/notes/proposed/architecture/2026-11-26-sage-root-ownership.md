@@ -443,3 +443,27 @@ BR-65两条pick腿已实证签发侧；token消费（提交重验→落盘）与
 - approval应答缺陷与BR-55/56验收无关，登记为独立缺陷输入。
 
 证据：`docs/evidence/2026-11-27-br54-55-56-composed-e2e.json` legs[7][8]。
+
+## 2026-11-28 · BR-58 收口批：异步API、截断/部分写、生产包身份
+
+### Problem
+
+BR-58 剩余缺口：Electron 43 异步 safeStorage API 未实证、密文截断/部分写未覆盖、生产 `com.lute.sage` 包身份未验证、Keychain 残留项删除待逐项确认。
+
+### Decision
+
+同票据既有探针链扩展：新 `br58-safestorage-probe2/main.js` 增 async/seal/open 变体模式；新 harness `tmp-br58-safestorage-closure-20261128.mjs` 构建三份签名 app——probe 身份（`com.lute.sage.br58-probe`/productName `SageBR58Probe`）与生产身份（`com.lute.sage`/`sage-shell-runtime`/productName `Sage`/`Sage` 可执行名，v0.2.2→v0.2.3）。两次运行 24/24 例全过，exit 0。
+
+### 结果
+
+- 异步 API：`encryptStringAsync`/`decryptStringAsync`/`isAsyncEncryptionAvailable` 在 Electron 43.3.0 实有；双向跨 API 解密互通（同后端同密钥）；`shouldReEncrypt=false`；异步密文冷重启与升级回读通过。
+- 截断/部分写：五种变体全部 `decrypt-failed` 且 availability 保持 true；**空密文不抛异常**——`decryptString` 返回非 payload 值，失败语义必须按内容比对而非仅靠 throw（O15 输入）。
+- 生产身份：`com.lute.sage`+`sage-shell-runtime`+`Sage`可执行名+同签名者全链通过，即 `/Applications/Sage.app` 实际 Keychain 命名空间；命名规则实测＝`<app.getName()> Safe Storage`/`Key`，productName优先于package.json name、与bundleId无关；跨身份互解密双向失败，命名空间隔离成立。
+- Keychain 删除（2026-11-28 用户逐项确认）：`br58-safestorage-probe Safe Storage`（昨日测试项）与`Sage Safe Storage`（生产命名空间 item）均已删除；`SageBR58Probe Safe Storage` 为探针身份新增残留，删除待确认。
+
+### Consequences
+
+- BR-58 剩余缺口收敛为：`SageBR58Probe` 项删除确认＋O05/O15 整体验收；状态保持 blocked 直至完成。
+- root owner 模块失败语义输入更新：availability≠可解密（原结论保持）＋空输入不抛异常须内容比对。
+
+证据：`docs/evidence/2026-11-28-br58-safestorage-closure.json`；报告 `tmp/outputs/br58-safestorage-closure-20261128-r2.json`。
