@@ -22,7 +22,7 @@ import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync 
 import { dirname, join } from 'node:path'
 
 import { REGRESSION_EVIDENCE_REF, type MemoryCategory, type MemorySource, type MemoryWriteRequest } from '../appservice/contracts.js'
-import { readMemoryCandidates, writeMemoryCandidates } from './memory-candidates.js'
+import { readMemoryCandidates, writeMemoryCandidates } from './memory-candidate-store.js'
 import { verifyImmutableEvolutionTarget } from './evolution-verifier.js'
 import { createProposal, discardProposal, markProposalPromoted, readProposals } from './proposal-store.js'
 
