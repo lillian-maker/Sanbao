@@ -21438,6 +21438,112 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0546",
+      "title": "ADR-0546 · 会话层业务化改版：统一节点模型、处理卡替换输入框、成果优先",
+      "status": "accepted（2026-11-26）",
+      "date": "2026-11-26",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "会话层以本 ADR 的规格与静态原型为新设计依据；用户确认原型后再决定是否回写 Figma；Figma 对其他页面权威不变。",
+          "constraints": [
+            "W2 开工前必须经用户确认原型",
+            "不得以本 ADR 改动会话层以外页面的设计依据"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "自研会话装配层与卡片注册表；借 assistant-ui part/status 契约与 Orca 交互；不引入新 UI 依赖。",
+          "constraints": [
+            "不得新增 assistant-ui、Tailwind、Radix 依赖",
+            "工具分类必须复用 session-process 的 A1 过程装配"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "只在 main 层新增少量投影或路由；不改 Harness pin 与 host 协议版本；提示帧只触发重读。",
+          "constraints": [
+            "不得修改 vendor/dsh-desktop.pin",
+            "SSE 提示帧不得作为真相来源",
+            "新路由必须登记 route-authority-matrix 与 action-authority-table"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "过程可见度为一句话加点开看步骤；原始输出进技术详情；同一过程事实默认只出现一处。",
+          "constraints": [
+            "默认视图不得重复呈现同一工具调用",
+            "running 只能由 execution===executing 推出"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "输入框默认只保留专家、资料、附件、发送；技术读数进高级弹层。",
+          "constraints": [
+            "默认视图不得显示模型名、缓存、tokens"
+          ]
+        },
+        {
+          "id": "D6",
+          "text": "审批与澄清替换输入框，先处理再继续，写清做什么、影响、范围，处理后留回执。",
+          "constraints": [
+            "审批决策仍只有 allowed-once 与 rejected",
+            "长期授权只走 grant 台账",
+            "回执不得外露 requestId"
+          ]
+        },
+        {
+          "id": "D7",
+          "text": "主列成果卡；首次出现可用成果时右栏自动打开预览，每会话一次。",
+          "constraints": [
+            "absent 与 unconfirmed 成果不得显示为成功",
+            "用户关闭右栏后本会话不得再自动打开"
+          ]
+        },
+        {
+          "id": "D8",
+          "text": "后续建议由模型在回合完成后异步生成 2–3 条，受 promptSuggestions 控制，默认开启，失败或关闭不显示。",
+          "constraints": [
+            "偏好关闭时不得发起请求",
+            "incomplete 回合不得生成建议",
+            "设置页必须说明额外用量"
+          ]
+        },
+        {
+          "id": "D9",
+          "text": "右栏为进度、成果、资料、参与者 4 标签加预览；侧聊改抽屉；终端、档案、编排进技术详情。",
+          "constraints": [
+            "技术详情默认折叠",
+            "侧聊带回主会话必须由用户显式发送"
+          ]
+        },
+        {
+          "id": "D10",
+          "text": "侧栏提供跨会话等你处理入口与任务徽标，审批排最前，系统通知直达。",
+          "constraints": [
+            "计数为 0 时隐藏入口",
+            "通知深链只携带 matterRef 与 requestId"
+          ]
+        },
+        {
+          "id": "D11",
+          "text": "desktop/session-copy.ts 是会话层业务文案唯一来源；默认视图受禁词门禁约束。",
+          "constraints": [
+            "不得在会话层默认视图插值原因码",
+            "技术详情子树以外不得出现禁词表词汇"
+          ]
+        },
+        {
+          "id": "D12",
+          "text": "分三波执行：W1 降噪、W2 重构、W3 增强；兼容契约 C1–C12 不得破坏。",
+          "constraints": [
+            "每波结束必须截图五状态对照原型",
+            "门禁未运行必须写未运行"
+          ]
+        }
+      ]
     }
   ]
 }
