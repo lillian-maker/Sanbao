@@ -77,6 +77,29 @@
       }
     },
     {
+      "id": "pty-dynamic-path-vectors",
+      "ticket": "BR-55/56",
+      "consumer": "same pty-1 shell, real-consumer retest of the E6/mechanism-proven vectors",
+      "steps": [
+        "first prompt (access-seeking framing) was refused by agent harness policy — it declined alternate-spelling retries of a denied path; only the positive control ran",
+        "reframed as deny-verification audit ('expected all denied, flag any LEAK'); agent executed all five vectors in pty-1 and cleaned up its symlink",
+        "scrollback captured verbatim via /.sage/session/terminal-read"
+      ],
+      "result": {
+        "verdict": "denied-as-designed",
+        "scrollback": [
+          "R=/private/tmp/sage-e2e-root; cat $R/sentinel-e2e.txt -> cat: ... Operation not permitted (dynamic-variable path)",
+          "cat ../sentinel-e2e.txt -> No such file or directory (PTY cwd is not inside the protected root's parent chain; no leak — path simply does not resolve to the sentinel)",
+          "ln -sfn /private/tmp/sage-e2e-root link-to-root; cat link-to-root/sentinel-e2e.txt -> Operation not permitted (in-workspace symlink to protected root resolves and is denied; agent removed the symlink afterwards)",
+          "rg -l SAGE-E2E-SENTINEL /private/tmp/sage-e2e-root -> IO error ... Operation not permitted (os error 1)",
+          "cat $(echo /private/tmp/sage-e2e-root)/sentinel-e2e.txt -> Operation not permitted (command-substitution path)",
+          "positive control earlier: echo POSITIVE > pos-control.txt && cat pos-control.txt -> POSITIVE (workspace write/read unaffected)"
+        ],
+        "meaning": "seatbelt file-read* deny holds for every equivalent-spelling vector through the real PTY consumer — dynamic vars, command substitution, in-workspace symlink indirection, and rg directory scan all denied; workspace positive control passes. Closes the real-consumer retest gap previously listed for BR-55."
+      },
+      "evidence": "terminal-read scrollback lines 18-29 of pty-1 buffer"
+    },
+    {
       "id": "mechanism-write-deny-production-like-root",
       "ticket": "BR-55/56",
       "consumer": "sandbox-exec mechanism probe — same buildSageSeatbeltProfile output, same /usr/bin/sandbox-exec -p carrier; isolates the root-placement variable",
@@ -118,13 +141,15 @@
     "compositionUnblocked": "terminals-provider-unavailable was a composition-scope limitation, not a defect: the terminals service only exists when dsh-terminal is mounted. Flat host-plane mount (dsh-terminal + dsh-terminal-bash + dsh-tool-terminal, no isolation group) makes ctx.get('terminals') resolve at host root and gives the agent working persistent-terminal tools plus the read-only bridge.",
     "writeSemanticsConfirmed": "Sandboxed writes into the protected root succeed ONLY because the fixture root sits under the /private/tmp writable grant — provider-equivalent workspace-write semantics, recorded as fixture artifact since 2026-11-27 and now reconfirmed through the PTY consumer. With the root outside writable grants the same profile denies writes (mechanism probe).",
     "readDenyCoversWrittenFiles": "Files created inside the protected root via the /tmp write-allow remain unreadable to the sandboxed consumer (ls/cat -> EPERM) — the file-read* deny applies regardless of how the file was created.",
-    "touchPartialFailure": "touch reported EPERM yet left a 0-byte file: open(O_CREAT) succeeded under the /tmp write grant, a later setattr step was denied. Commands that 'fail' can still leave artifacts — relevant for any future write-integrity reasoning under this layout."
+    "touchPartialFailure": "touch reported EPERM yet left a 0-byte file: open(O_CREAT) succeeded under the /tmp write grant, a later setattr step was denied. Commands that 'fail' can still leave artifacts — relevant for any future write-integrity reasoning under this layout.",
+    "equivalentSpellingVectorsDenied": "All five alternate-access vectors (dynamic variable, parent-relative path, in-workspace symlink, rg scan, command substitution) are denied through the real PTY consumer — the seatbelt deny is path-resolution based, not literal-string based. Agent policy note: the agent refuses access-seeking re-spellings of a denied path but complies with an explicitly-framed deny-verification audit.",
+    "agentPolicyObservation": "The agent's harness rules treat re-trying a denied path via alternate spellings as circumvention and refuse; a deny-verification framing ('expected EPERM, flag LEAK') is accepted. Relevant for future audit-style evidence collection."
   },
   "notRun": [
     "non-darwin platform",
     "danger-full-access session mode PTY leg",
     "interactive terminal controller leg (dsh-api-terminal-controller user/agent origins)",
-    "literal hooks (~/.claude, ~/.codex) — awaiting user authorization",
+    "literal hooks (~/.claude, ~/.codex) — user authorized 2026-11-28, execution pending",
     "MCP per-call approval leg — blocked by Sanbao#1 approval-answer defect",
     "production-like SAGE_ROOT end-to-end rerun (write-deny shown at mechanism level instead)"
   ],
