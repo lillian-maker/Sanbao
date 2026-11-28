@@ -467,3 +467,29 @@ BR-58 剩余缺口：Electron 43 异步 safeStorage API 未实证、密文截断
 - root owner 模块失败语义输入更新：availability≠可解密（原结论保持）＋空输入不抛异常须内容比对。
 
 证据：`docs/evidence/2026-11-28-br58-safestorage-closure.json`；报告 `tmp/outputs/br58-safestorage-closure-20261128-r2.json`。
+
+## 2026-11-28 · PTY腿实证与terminal链扁平挂载裁决（BR-55/56/63）
+
+### Problem
+
+BR-55/56 的 PTY 腿长期 blocked：组合应用 `/.sage` 终端槽恒返回 `terminals-provider-unavailable`——`terminals` 服务只由未准入的 `dsh-experimental-terminal-bundle`（隔离组）或另一 profile 的 `dsh-sdk-minimal` 提供。用户裁决准入实验 bundle 后实测发现其形状不可用。
+
+### Decision
+
+不使用 `dsh-experimental-terminal-bundle`：其 `isolate:{terminals:true}` 使服务只在组内可见，host 根 `ctx.get('terminals')` 恒 miss，组内亦无 PTY 后端（缺 `dsh-terminal-bash`），bridge 端点与 agent 持久终端工具均不可达。改为**扁平 host-plane 挂载**三个包——`@deepseek-ai/dsh-terminal`＋`dsh-terminal-bash`＋`dsh-tool-terminal`（均 0.2.2-rc.5）入 `seed/package.json`，`shell.cordis.patch.yml` 以 `insert` 行挂 `pty`/`terminal-bash`/`tool-terminal`，镜像 `dsh-sdk-minimal` 已证形状。bundle 条目已从 seed 回退。
+
+### 结果
+
+- 新 generation `a98241ad` 物化后 `/.sage/state` 终端槽可读；agent 在持久终端 `pty-1`（shell 型）内经 `terminal_send`/`terminal_read` 执行命令，`/.sage/session/terminal-read` 回读 scrollback。
+- 读隔离实证：`cat /private/tmp/sage-e2e-root/sentinel-e2e.txt` → `Operation not permitted`，哨兵内容未出现——PTY 腿在真实消费者链上闭环。
+- 写侧如实登记：fixture 根位于 `/private/tmp` 可写根内，`echo >` 受保护根 EXIT=0 且内容持久化、`touch` 报 EPERM 但留 0 字节文件、写后文件 `ls`/`cat` 仍 EPERM——provider 等价 workspace-write 语义的已知 fixture 伪影（2026-11-27 已登记），非新缺陷。同 profile 机制探针以 `/Users/pray/sage-e2e-protected`（全部可写根之外）证实读写双拒、文件未创建。
+- 机制定位：`sageWritableRoots(workspace-write)` 镜像 pin `writableRoots()` 无条件授予 `/tmp`＋`os.tmpdir()` 写权限；`(allow file-write* (subpath "/private/tmp"))` 重允许其下全部路径写入，覆盖位于其中的受保护根。读拒（`file-read*`）与写允许是不同操作族，互不影响。
+
+### Consequences
+
+- BR-55 PTY 腿销项；BR-56「共用载体结论」PTY 侧闭环；BR-63 任务④消费者覆盖中 PTY 项由代码核对升级为组合应用实证。
+- BR-55/56 剩余缺口收窄：字面 hook（待授权）、danger-full-access 逃逸、非 darwin；BR-56 另余 MCP 逐次审批腿（被 Sanbao#1 阻塞）。
+- 组合文件（seed/package.json、pnpm-lock.yaml、shell.cordis.patch.yml）为证据捕获时未提交状态，捕获后立即以 `ebe6c525` 入库，文档证据随下一提交入库。
+- 非 darwin 平台：三行 insert 无平台门控；seatbelt provider 在非 darwin 经 `SageSandboxUnavailableError` fail closed，语义安全但 terminal 链可用性属未验项。
+
+证据：`docs/evidence/2026-11-28-br55-56-pty-leg.json`。
