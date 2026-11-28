@@ -12,7 +12,7 @@ source: human+ai
 
 # BR-03 数据根身份守卫前置与展开票据
 
-- 主入口：[桌面复用总票据](2026-11-26-billing-accounts-desktop-reuse-tickets.md)。BR-54–65的正文只在本文件维护；BR-03仍在总表维护。
+- 主入口：[桌面复用总票据](2026-11-26-billing-accounts-desktop-reuse-tickets.md)。BR-54–66的正文只在本文件维护；BR-03仍在总表维护。
 - 规范：[已签认归属设计](../specs/2026-11-26-sage-root-ownership-spec.md)。决策与理由：[ADR-0543](../adr/ADR-0543.md)、[Note](../notes/proposed/architecture/2026-11-26-sage-root-ownership.md#br-03拆票2026-11-26)。不改变四类根、retention或O01–O22。
 - 核对基线：Sage `8bf9134820843c786d43cf9c511e781c0b6decb3`。开工时重新核对源码、pin、分支、status及文件owner。
 - 拆票时仅获计划授权；其后用户明确要求“推送这个分支，然后继续执行未完成的票据”，并于2026-11-27要求恢复断点。本轮按既有边界执行BR-54单候选合成根反例，结果见本票；不自动扩大候选、修改产品或恢复loop。签名/Keychain、真实迁移、付费、生产、发布及后续提交/推送仍须独立授权。
@@ -46,7 +46,7 @@ source: human+ai
 - **停止／回退**：候选不能覆盖真实消费者或需改基座即停；不扩大为shell测试，不以禁用文件工具求绿。撤装实验适配，不修改任何业务根；清理精确fixture另确认。
 - **本轮结果（2026-11-27）**：[负面证据](../evidence/2026-11-27-br54-canonical-precheck-rejected.json)记录候选被反例否定，探针退出20；仪器基线/对照成立，不是环境失败。独立只读复核接受该结论及其限制。仅保留本候选失败事实，不记Green；必要条件失败后，其余场景按证据中的notRun保留。后续需先裁决下一候选及实验范围，本轮不连续扩面。
 - **组合应用E2E消费端发现（2026-11-27，真实GUI运行）**：dev-debug真实组合应用（trial模式，SAGE_ROOT=/private/tmp/sage-e2e-root）中，agent会话的`bash`工具对同一受保护根`cat`被seatbelt拒（EPERM＋escalation审批卡），而agent进程内`read`文件工具对**同一路径**与任意用户文件（`~/.zshrc`）均**无审批直接读成功**——进程内文件工具不经`ctx.sandbox`、不在候选B的OS沙箱射程内，属本票任务①「消费者清单」必须登记的消费端类别。该发现不裁决该类别是否应入O22边界（与BR-62「进程内I/O属宿主信任域」裁决的适用范围需一并裁决），但如实构成候选B覆盖面的Red输入：若消费者清单含agent文件工具，单进程OS沙箱方案不覆盖。BR-54保持blocked，状态不变。证据：[组合应用E2E证据](../evidence/2026-11-27-br54-55-56-composed-e2e.json)。
-- **进程内文件工具类别归属建议（2026-11-28，按产品实际架构，待用户裁决）**：pin代码核对确认缺口精确收敛为**读**——组合内fs服务实现`SandboxedFileSystem`（`dsh-fs-sandbox`，替代`dsh-fs-local`挂载）只对写系方法（`writeText`/`editText`/`patchText`/`deleteFile`/`moveFile`）经`checkedTarget`按`writableRoots(policy)`做containment拒绝，读方法全部继承本地fs无策略检查；写侧对SAGE_ROOT已被upstream fence覆盖（非writable root→`FS_SANDBOX_DENIED`）。**信任类别判定**：agent内置`read`/`write`/`edit`/`patch`/`search`/`str-replace-editor`工具作用于**模型输出**（prompt-injection可达的产品主攻击面），与BR-62裁决的「插件同进程I/O＝宿主信任域」（用户安装代码）不同类——BR-62裁决不当然覆盖本类别；若裁决不入O22边界，须作显式风险接受另行登记，不得由BR-62隐含导出。**机制建议（BR-63同构）**：Sage-owned `ctx.fs`读守卫——组合期提供包装fs服务（与`provideSageSandbox`同provider模式），在`resolve`/`stat`/`readText`/`streamText`/`list`等读族方法上canonicalize后拒绝受保护根；写侧沿用upstream `checkedTarget`仅需等价性核对；pin零改动、单接缝覆盖全部进程内fs消费者、`danger-full-access`按显式逃逸语义不设防（与子进程腿一致）。**备选否决**：逐工具补丁（多接缝易漏）、改pin加读fence（ADR-0008 pin只读）、援引BR-62裁决不设防（信任类别错配）。落地为BR-61展开时的新实施票（建议BR-66）；本票维持blocked待裁决。
+- **进程内文件工具类别归属建议（2026-11-28，按产品实际架构，待用户裁决）**：pin代码核对确认缺口精确收敛为**读**——组合内fs服务实现`SandboxedFileSystem`（`dsh-fs-sandbox`，替代`dsh-fs-local`挂载）只对写系方法（`writeText`/`editText`/`patchText`/`deleteFile`/`moveFile`）经`checkedTarget`按`writableRoots(policy)`做containment拒绝，读方法全部继承本地fs无策略检查；写侧对SAGE_ROOT已被upstream fence覆盖（非writable root→`FS_SANDBOX_DENIED`）。**信任类别判定**：agent内置`read`/`write`/`edit`/`patch`/`search`/`str-replace-editor`工具作用于**模型输出**（prompt-injection可达的产品主攻击面），与BR-62裁决的「插件同进程I/O＝宿主信任域」（用户安装代码）不同类——BR-62裁决不当然覆盖本类别；若裁决不入O22边界，须作显式风险接受另行登记，不得由BR-62隐含导出。**机制建议（BR-63同构）**：Sage-owned `ctx.fs`读守卫——组合期提供包装fs服务（与`provideSageSandbox`同provider模式），在`resolve`/`stat`/`readText`/`streamText`/`list`等读族方法上canonicalize后拒绝受保护根；写侧沿用upstream `checkedTarget`仅需等价性核对；pin零改动、单接缝覆盖全部进程内fs消费者、`danger-full-access`按显式逃逸语义不设防（与子进程腿一致）。**备选否决**：逐工具补丁（多接缝易漏）、改pin加读fence（ADR-0008 pin只读）、援引BR-62裁决不设防（信任类别错配）。**2026-11-28用户确认立项**：按本建议落地为BR-66（RG04具名实施票，见下方票据正文）；本票维持blocked待BR-66实施闭环与其余消费者实证。
 
 ### BR-55 · shell与PTY进程读隔离可行性
 - **仓／状态／依赖／P**：Sage；blocked；BR-02；无，S＝O22及O21的进程约束。
@@ -153,15 +153,15 @@ source: human+ai
 
 ### BR-61 · 具名实施票展开与准入复核
 - **仓／状态／依赖／P**：Sage；blocked；BR-54–60、BR-62；无，S＝O01–O22。
-- **类型／规模**：planning；executionFit: fits-one-run。当前阻塞为前置实证/合同未完成；本票只有计划产物，不包含产品实施。BR-63/BR-64已于2026-11-27由用户授权预登记为RG05/RG06实施票、BR-65为RG03实施票，本票复核时纳入既有映射而非重复展开。
+- **类型／规模**：planning；executionFit: fits-one-run。当前阻塞为前置实证/合同未完成；本票只有计划产物，不包含产品实施。BR-63/BR-64已于2026-11-27由用户授权预登记为RG05/RG06实施票、BR-65为RG03实施票、BR-66为RG04实施票（2026-11-28用户确认BR-54类别归属建议后立项），本票复核时纳入既有映射而非重复展开。
 - **允许／复用**：本子票据、BR-03汇总入口、ADR/Note和必要台账校验。不改产品、pin、页面主责或设计判据。
 - **任务**：①核对54–58、62的实证及59–60的已确认合同，发现证据缺口退回所属票；②将RG义务逐项展开为新编号的单结果实施票，每票具名文件、最多5–7项实际任务及Red/Green；③固定无环依赖，共同前置覆盖54–60、62，禁止只通过一条路径提前接入业务；④将O01–O22分配到实现/负例/集成证据，并独立复核退出总装配、文件来源和维护机制没有遗漏；⑤更新BR-03直接依赖全部必需实施票，同步准入门禁并获用户确认计划后才完成。
 - **Red → Green**：RG空悬、未知方案假标fits-one-run、C/D/M伪编号依赖、仅研究完成便解锁BR-03均Red；所有义务有真实实施票和有界验收、BR-03不能越过任何必需票才Green。RG映射完成不等于实施verified。
 - **停止／回退**：任何实施片仍超一轮就继续拆票；不得扩大目录allowlist掩盖规模。新票默认未实施，依赖满足仍须另行执行授权。不把执行记录标completed来推动计划。
 - **任务①证据复核记录（2026-11-27，用户授权执行）**：逐票核对实证面与各自Red→Green/verified门槛，缺口归属如下——
-  - **BR-54**（blocked）：候选B矩阵已过；组合E2E新增Red输入——agent进程内`read`工具对受保护根与任意用户文件无审批直读（`UNCONFINED-READ-CONFIRMED`），消费者清单须登记此类别；**2026-11-28类别归属建议已出**（入O22边界＋Sage-owned `ctx.fs`读守卫，BR-63同构，详见本票建议条，待用户裁决；与BR-62「进程内I/O属宿主信任域」裁决的适用范围已在建议中界定——插件I/O与agent内置工具分属不同信任类别）。缺口：真实根识别、真实owner解密、Host/App接缝、PTY腿、字面hooks（codex方言已销项，claude-code同缝残留）、preview/Office/artifacts/inbox/search等其余消费者、非darwin。
-  - **BR-55**（blocked）：E6候选两轮not-refuted＋生产接缝＋BR-63实施两轮not-refuted＋组合E2E shell腿EPERM/escalation卡/写矩阵实跑。缺口：组合内PTY腿（terminal bridge `bridge-provider-unavailable`，无PTY消费者可驱动）、`dsh-sandbox-policy`会话mode解析生产路径、字面command-hook执行、非darwin。**2026-11-28更新**：PTY腿与mode解析均已销项——扁平host-plane挂载terminal链后`pty-1`读受保护根EPERM实证（[PTY腿证据](../evidence/2026-11-28-br55-56-pty-leg.json)）、`/.sage/state`实读`workspace-write`；剩余缺口收窄为danger-full-access真实会话逃逸、非darwin；字面command-hook执行已于同日销项（codex方言真实用户配置PostToolUse探针实证seatbelt拒绝，claude-code方言同缝残留，见[字面hooks腿证据](../evidence/2026-11-28-br55-56-literal-hooks.json)；等价路径向量真实消费者复测已补齐，见PTY腿证据legs[4]）。
-  - **BR-56**（blocked）：两轮候选not-refuted＋组合E2E MCP腿全链（保存期包装持久化→重启mounted→sandbox-exec下server受保护根EPERM）。缺口：字面hook执行（共享接缝已由shell腿实证，字面事件未跑）、MCP逐次调用审批瀑布——**新增外部阻塞[Sanbao#1](https://github.com/zjgulai/Sanbao/issues/1)**（approval-answer组合级缺陷，审批提示当前不可应答）、会话mode解析、非darwin。**2026-11-28更新**：mode解析销项、PTY腿闭环（见BR-55同日PTY腿证据）；字面hook腿codex方言实证销项（真实`~/.codex/hooks.json`探针，hook派生进程seatbelt拒绝受保护根读取，[字面hooks腿证据](../evidence/2026-11-28-br55-56-literal-hooks.json)）；剩余缺口收窄为MCP逐次审批腿（被#1阻塞）、claude-code方言同缝残留、非darwin。
+  - **BR-54**（blocked）：候选B矩阵已过；组合E2E新增Red输入——agent进程内`read`工具对受保护根与任意用户文件无审批直读（`UNCONFINED-READ-CONFIRMED`），消费者清单须登记此类别；**2026-11-28类别归属已裁决**：用户确认入O22边界＋Sage-owned `ctx.fs`读守卫方案，立项BR-66（RG04实施票）；与BR-62「进程内I/O属宿主信任域」裁决的适用范围界定成立——插件I/O与agent内置工具分属不同信任类别。缺口：真实根识别、真实owner解密、Host/App接缝、PTY腿、字面hooks（codex方言已销项，claude-code同缝等价2026-11-28获用户接受不单独实跑）、preview/Office/artifacts/inbox/search等其余消费者、BR-66实施闭环、非darwin。
+  - **BR-55**（blocked）：E6候选两轮not-refuted＋生产接缝＋BR-63实施两轮not-refuted＋组合E2E shell腿EPERM/escalation卡/写矩阵实跑。缺口：组合内PTY腿（terminal bridge `bridge-provider-unavailable`，无PTY消费者可驱动）、`dsh-sandbox-policy`会话mode解析生产路径、字面command-hook执行、非darwin。**2026-11-28更新**：PTY腿与mode解析均已销项——扁平host-plane挂载terminal链后`pty-1`读受保护根EPERM实证（[PTY腿证据](../evidence/2026-11-28-br55-56-pty-leg.json)）、`/.sage/state`实读`workspace-write`；剩余缺口收窄为danger-full-access真实会话逃逸、非darwin；字面command-hook执行已于同日销项（codex方言真实用户配置PostToolUse探针实证seatbelt拒绝，claude-code方言同缝代码级等价2026-11-28获用户接受不单独实跑，见[字面hooks腿证据](../evidence/2026-11-28-br55-56-literal-hooks.json)；等价路径向量真实消费者复测已补齐，见PTY腿证据legs[4]）。
+  - **BR-56**（blocked）：两轮候选not-refuted＋组合E2E MCP腿全链（保存期包装持久化→重启mounted→sandbox-exec下server受保护根EPERM）。缺口：字面hook执行（共享接缝已由shell腿实证，字面事件未跑）、MCP逐次调用审批瀑布——**新增外部阻塞[Sanbao#1](https://github.com/zjgulai/Sanbao/issues/1)**（approval-answer组合级缺陷，审批提示当前不可应答）、会话mode解析、非darwin。**2026-11-28更新**：mode解析销项、PTY腿闭环（见BR-55同日PTY腿证据）；字面hook腿codex方言实证销项（真实`~/.codex/hooks.json`探针，hook派生进程seatbelt拒绝受保护根读取，[字面hooks腿证据](../evidence/2026-11-28-br55-56-literal-hooks.json)）；剩余缺口收窄为MCP逐次审批腿（被#1阻塞）、非darwin；claude-code方言字面hook同缝代码级等价2026-11-28获用户接受，不再列为缺口。
   - **BR-57**（blocked）：来源准入候选14例两轮通过。缺口经BR-65部分消化：File.path在Electron 43不可用已由BR-65裁决走main dialog替代接缝并实机验证；真实受保护根集合与pick路由已在组合E2E实跑。剩余：真实renderer IPC字节级细节、Host/App接缝、RG03实施票（BR-65）verified。
   - **BR-58**（blocked）：同签名身份safeStorage必要条件实验通过（签名探针、冷重启、同signer升级、篡改拒绝、availability≠可解密）；2026-11-28收口批补齐异步API、密文截断/部分写、生产`com.lute.sage`身份（24/24例两轮一致）。剩余缺口：Keychain残留项删除（`br58-safestorage-probe Safe Storage`与`sage-shell-runtime Safe Storage`两项待逐项确认）、O05/O15整体验收。
   - **BR-62**（completed）：实验与裁决闭环——fs拦截候选两轮反驳（4逃逸向量）、插件信任边界不可证经用户裁决接受。射程内无遗留缺口；后续票据按「插件I/O无边界、属宿主信任域」假设设计。
@@ -215,16 +215,24 @@ source: human+ai
 - **停止／回退**：需改pin preload权限扩大renderer能力、File.path在目标Electron不可用且无替代来源引用接缝、或token机制无法覆盖多文件bundle即停裁决；不关闭既有导入/安装能力求绿。回退＝恢复byte-only请求形状。
 - **实施结果（2026-11-27，main-owned dialog+token方案）**：`File.path`在Electron 43（sandbox+contextIsolation、无preload）确认不可用，按票内替代接缝落地——新增`/.sage/knowledge/import-source-pick`与`/.sage/extensions/skill-source-pick`两个POST pick路由（空`{}` body，local-system admission族）；`main/source-admission.ts`（realpath受保护根拒绝＋4MB上限＋sha256/size/mtimeMs指纹）、`main/source-token-store.ts`（单次性token、kind分离、10分钟TTL、上限64）、`main/skill-bundle-scan.ts`（SKILL_INSTALL_PATH语法＋SKILL.md必需＋受保护根整体拒绝）、`main/source-pick.ts`+`source-pick-wiring.ts`（wiring归`main-collaboration-knowledge-wiring.ts`，签发与`knowledgeCreate`内`verifySourceToken`重验同单元同`protectedRoots`）。提交侧：`document-import`必须携带`sourceToken`，main重读绑定文件比对指纹后使用自读文本；`install-extension`的`files`/`sourceToken`/`catalogRef`互斥，`files`单独出现按byte-only拒绝；`catalogRef`经`product/market-install-payloads.ts`共享载荷解析。renderer新增`client-source-picks.ts`（census抽取），file input移除，`local-skill-import.ts`退役。矩阵93路径/105记录、local-system 42，`sage-route-authority.mjs`增`sourcePickAdmissionViolations`精确钉。测试：`source-admission.spec.ts`/`source-token-store.spec.ts`新增，`skill-install`/`skill-uninstall`/`knowledge-bases-routes`/`desktop-extensions`重写至token合同，91/91通过；路由权威93/93、census、product-boundary通过。**状态保持blocked**：组合应用E2E两腿均已实证（2026-11-27：document-import腿——真实dialog选定→main自读签发token→提交重验→notebook落盘逐字一致；skill-source-pick文件夹腿——真实openDirectory dialog导航选定→main扫描签发token→install-extension提交→`harness/skills/e2e-fixture-skill/`落盘逐字节一致＋token重放被拒`source-token-unknown`＋父目录过大被拒`skill-source-too-large`，证据`docs/evidence/2026-11-27-br54-55-56-composed-e2e.json`）；token消费与实机负例续验（2026-11-27续3）：xlsx实选→token→document-import saved→notebook 56条分块落盘sourceRef逐条来自main自读；漂移（pick后改文件）→`source-drifted`拒、重放→`source-token-unknown`、伪造UUID→`source-token-unknown`、过期（>10min TTL）→`source-token-expired`拒——实机负例矩阵完整；非darwin未验，verified条件不满足。决策记录见`docs/notes/proposed/architecture/2026-11-26-sage-root-ownership.md`「BR-65实施」与「BR-65 token消费与实机负例补全」节。
 
+### BR-66 · agent进程内文件工具的ctx.fs读守卫实施
+- **仓／状态／依赖／P**：Sage；blocked；BR-02、BR-54；无，S＝O22。
+- **类型／规模**：implementation；executionFit: fits-one-run。单一provider接缝覆盖全部进程内fs读消费者；写侧沿用upstream fence仅做等价性核对。本票是RG04的具名实施票。
+- **允许／复用**：BR-54类别归属裁决（2026-11-28用户确认：agent内置`read`/`write`/`edit`/`patch`/`search`/`str-replace-editor`工具作用于模型输出、prompt-injection可达，属O22边界内消费者类别，与BR-62「插件同进程I/O＝宿主信任域」裁决不同类）；`host/index.ts`的`provideSageSandbox`/`SageSeatbeltSandbox`组合期provider模式；pin内`dsh-fs-sandbox`的`SandboxedFileSystem`读族方法面（`resolve`/`stat`/`readText`/`streamText`/`list`等）；BR-54组合E2E实证的`UNCONFINED-READ-CONFIRMED`Red输入。pin零改动。
+- **任务**：①实现Sage-owned `ctx.fs`读守卫——组合期以包装fs服务替代或包覆`dsh-fs-sandbox`挂载，读族方法canonicalize目标路径后对受保护根拒绝，拒绝语义与upstream `FS_SANDBOX_DENIED`对齐；②写族等价性核对——确认upstream `checkedTarget`/`writableRoots(policy)`对写系方法（`writeText`/`editText`/`patchText`/`deleteFile`/`moveFile`）的containment拒绝不被削弱或重复，`danger-full-access`按显式逃逸语义不设防（与子进程腿一致）；③正负例测试——受保护根各读方法拒绝、symlink/`..`遍历改向拒绝、非保护根正常读、写侧行为不变、`danger-full-access`逃逸语义；④组合E2E——agent `read`/`search`类工具直读受保护根被拒（对照BR-54已实证的`UNCONFINED-READ-CONFIRMED`转为拒绝）。
+- **Red → Green**：进程内fs读方法对受保护根返回内容（已实证`UNCONFINED-READ-CONFIRMED`）即Red；全部读族方法拒绝、写侧语义不变、普通读不受影响才Green。
+- **停止／回退**：需改pin fs服务实现、守卫无法覆盖某读消费者且无替代接缝、或`danger-full-access`逃逸语义与产品裁决冲突即停裁决；不关闭既有文件能力求绿。回退＝组合期不挂载守卫provider恢复上游行为。
+
 ## 4. 必须展开的实施义务
 
-本表固定未完成义务，不是另一套可执行票。每项最终可对应多张实施票，但每个实际消费者/写入者只能有一个实现主责。`unexpanded`表示没有实施票；`mapped`表示已具名映射；`verified`要求所有对应实施票完成且有同版本运行证据。当前RG03、RG05、RG06已mapped至BR-65、BR-63/BR-64，其余`unexpanded`。不能删行缩分母。
+本表固定未完成义务，不是另一套可执行票。每项最终可对应多张实施票，但每个实际消费者/写入者只能有一个实现主责。`unexpanded`表示没有实施票；`mapped`表示已具名映射；`verified`要求所有对应实施票完成且有同版本运行证据。当前RG03、RG04、RG05、RG06已mapped至BR-65、BR-66、BR-63/BR-64，其余`unexpanded`。不能删行缩分母。
 
 | ID | 必须展开的实施义务 | 展开输入责任 | 实施票 | 结论 |
 | --- | --- | --- | --- | --- |
 | RG01 | 跨正式/trial/旧未绑定根的canonical识别与祖先/子树边界 | BR-54 | 未展开 | unexpanded |
 | RG02 | main与文件桥的实际读写消费，包括workspace、preview/Office、成果/恢复、inbox文件投递 | BR-54 | 未展开 | unexpanded |
 | RG03 | 附件、文件型拖放、知识与技能导入的main-owned来源准入 | BR-57 | BR-65 | mapped |
-| RG04 | Host文件工具与直接搜索子进程拒绝受保护根 | BR-54 | 未展开 | unexpanded |
+| RG04 | Host文件工具与直接搜索子进程拒绝受保护根 | BR-54 | BR-66 | mapped |
 | RG05 | 动态shell、PTY及其派生进程约束 | BR-55 | BR-63 | mapped |
 | RG06 | MCP SDK spawn与hooks的进程边界（插件直接I/O已按BR-62裁决属宿主信任域、不设进程内边界） | BR-56、BR-62 | BR-63、BR-64 | mapped |
 | RG07 | canonical根独占、首次绑定竞争、运行期持有与崩溃恢复 | BR-59 | 未展开 | unexpanded |
@@ -278,9 +286,9 @@ BR-03完成条件同时包括：本批前置通过；BR-61完成实施展开；R
 
 ## 6. 台账与授权验证
 
-- 准入门禁固定总表53票与本表11票的唯一集合。校验依赖有效且无环、子票P为空、16项RG及22项O完整、BR-03不能从研究票直接变completed。
+- 准入门禁固定总表53票与本表13票的唯一集合。校验依赖有效且无环、子票P为空、16项RG及22项O完整、BR-03不能从研究票直接变completed。
 - 最低必需依赖保留原9张BR-03直接下游；completed票必须等待直接依赖completed。每个O判据保留最低RG关联，不允许只保留合法编号而缩减覆盖。
-- RG仅能映射门禁独立登记的根守卫实施票；当前登记集合为BR-63、BR-64（2026-11-27用户授权预登记）。BR-02或研究票自报implementation不能放行。后续展开时同步更新编号集合、义务映射与负例。
+- RG仅能映射门禁独立登记的根守卫实施票；当前登记集合为BR-63、BR-64、BR-65、BR-66（BR-63/BR-64于2026-11-27、BR-65于2026-11-27、BR-66于2026-11-28经用户授权预登记）。BR-02或研究票自报implementation不能放行。后续展开时同步更新编号集合、义务映射与负例。
 - 该门禁只验证计划结构和状态引用，不鉴定运行证据真假；实际完成仍需独立验收。不将文档校验称为产品测试。
 - 增加真正实施票时必须同批更新门禁期望集合与负例，不能让正文自报票数决定分母。
 - 现有61项身份/路径回归只是拆票前基线，不计BR-03验收。2026-11-26拆票回合未执行实验；后续具名执行与未运行范围只在各票记录。
