@@ -435,7 +435,7 @@ BR-65两条pick腿已实证签发侧；token消费（提交重验→落盘）与
 
 - **写矩阵实跑**：受保护根读EPERM保持；agent向受保护根写入成功（fixture伪影——SAGE_ROOT在/private/tmp可写根内，provider等价workspace-write语义，非沙箱缺陷）；向可写根外`/Users/pray`写入被拒EPERM exit 1——写拒机制实跑成立。读隔离不蕴含写隔离（当受保护根嵌套于可写根时）。
 - **escalation审批楔死复现**：全新会话turn2的pending approval `aa4c4602`经`/.sage/session/approval-answer`应答返回`protected-effect-unavailable`——非turn楔死后伪影，属组合级缺陷。代码定位：`session.approval.answer`是唯一`requiresDecision:true`＋`external-write`的session-core操作（action-authority-table.ts:173）；publication与dispatch port均在位，嫌疑收敛于trial身份的`requiresDecision:true`授权未物化。`session/stop`同法清楔。
-- **影响**：本组合中approval应答API与UI按钮（同一路由）对任何pending approval均不可用——escalation/审批提示当前无法应答，仅能stop清楔。建议单独立缺陷票。
+- **影响**：本组合中approval应答API与UI按钮（同一路由）对任何pending approval均不可用——escalation/审批提示当前无法应答，仅能stop清楔。已立缺陷票：[Sanbao#1](https://github.com/zjgulai/Sanbao/issues/1)。
 
 ### Consequences
 
