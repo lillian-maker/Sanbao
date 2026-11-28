@@ -38,7 +38,7 @@ import { resolveSagePaths } from '../src/profile/paths.js'
 import { MATTER_ID, OBSERVED, REVISION_ID } from './support/session-prompt-dispatch-fixtures.js'
 
 const APP_ROOT = fileURLToPath(new URL('..', import.meta.url))
-const TARGET_SEMANTIC_DIGEST = 'urn:sage:target-semantic:sha256:3b64cf90a69fb12d432078c2cfd09a5347ac2f10931a62fd2bd78a1403a6c9bc'
+const TARGET_SEMANTIC_DIGEST = 'urn:sage:target-semantic:sha256:ac056f91d756aa547b9b0ae947765d9b3edad9b812269167f91b02316c72bfaa'
 
 const reobs = JSON.parse(readFileSync(join(APP_ROOT, 'test/support/reobs-runtime-inventory.json'), 'utf8')) as {
   kind: string
@@ -82,7 +82,7 @@ describe('the ten-step chain answers real operations end to end', () => {
         // The three control scopes (ADR-0317 stage 2): same pairing, their own shipped semantics.
         {
           ruleId: 'rule:sage-session-approval-v1',
-          targetSemanticDigest: 'urn:sage:target-semantic:sha256:f5e566a11db54388923adffa794a82599da68b5dc1d365657c2f7fae2562529e',
+          targetSemanticDigest: 'urn:sage:target-semantic:sha256:6369099caff1229dab7775d500ae0bb6faf0ab04d1cd7de947ddf5c9f9ca3158',
           runtimeDescriptorDigest: reobs.descriptor.runtimeDescriptorDigest,
           outcome: 'equivalent',
           reasonCode: 'owner-approved-exact-pair',
@@ -90,7 +90,7 @@ describe('the ten-step chain answers real operations end to end', () => {
         },
         {
           ruleId: 'rule:sage-session-pending-v1',
-          targetSemanticDigest: 'urn:sage:target-semantic:sha256:bf162cbf59339873bc1942bee2fd60c47d92934884a8940645ce8ad4ff3604cf',
+          targetSemanticDigest: 'urn:sage:target-semantic:sha256:9a5822dfa72b1d7d2328b767e70e531fcbeec9c6b500df1098212c1c14808f74',
           runtimeDescriptorDigest: reobs.descriptor.runtimeDescriptorDigest,
           outcome: 'equivalent',
           reasonCode: 'owner-approved-exact-pair',
@@ -98,7 +98,7 @@ describe('the ten-step chain answers real operations end to end', () => {
         },
         {
           ruleId: 'rule:sage-session-queue-v1',
-          targetSemanticDigest: 'urn:sage:target-semantic:sha256:2f526929fbfce381261984d926e1e3ced9cd2922151bad9a374a37999439cd18',
+          targetSemanticDigest: 'urn:sage:target-semantic:sha256:05876ce9f21b45893a718a385a7e0c1af58f21ebca411c3fcde727eb86d6084e',
           runtimeDescriptorDigest: reobs.descriptor.runtimeDescriptorDigest,
           outcome: 'equivalent',
           reasonCode: 'owner-approved-exact-pair',
