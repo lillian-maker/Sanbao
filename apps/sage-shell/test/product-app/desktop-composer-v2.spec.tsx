@@ -73,7 +73,10 @@ describe('composer v2 bindings row', () => {
     const bindings = container.querySelector('.composer-bindings')
     expect(bindings).not.toBeNull()
     expect(bindings!.textContent).toContain('主责：Sage 助手（自动）')
-    expect(bindings!.textContent).toContain('模型：')
+    // X-C03 (ADR-0546 D5): model lives in the 高级 popover — default view speaks no model name.
+    expect(bindings!.textContent).not.toContain('模型：')
+    await click(control(container, '高级设置：模型与上下文读数'))
+    expect(container.querySelector('.composer-advanced-popover')!.textContent).toContain('模型：')
     // The binding is a real control: it reopens the same expert roster.
     expect(control(container, '主责：Sage 助手（自动）').getAttribute('aria-haspopup')).toBe('menu')
     // C1: the binding row is the card's bottom row — inside .composer, last element.
@@ -94,6 +97,7 @@ describe('composer v2 bindings row', () => {
       const container = await mountOverFetch(payloadWith({
         contextUsage: { pressureTokens, contextWindow, readAt: '2026-11-12T00:00:00Z' },
       }))
+      await click(control(container, '高级设置：模型与上下文读数'))
       const ring = container.querySelector<HTMLElement>('.context-ring')
       expect(ring, `ring at ${String(pressureTokens)}/${String(contextWindow)}`).not.toBeNull()
       expect(ring!.getAttribute('data-tone')).toBe(tone)
@@ -113,7 +117,8 @@ describe('composer v2 bindings row', () => {
         },
       },
     }))
-    const note = container.querySelector('.composer-compaction-note')
+    await click(control(container, '高级设置：模型与上下文读数'))
+    const note = container.querySelector('.composer-advanced-popover .composer-compaction-note')
     expect(note).not.toBeNull()
     expect(note!.textContent).toContain('上次压缩')
     expect(note!.textContent).toContain('自动')
@@ -133,7 +138,8 @@ describe('composer v2 bindings row', () => {
         },
       },
     }))
-    const failedNote = failed.querySelector('.composer-compaction-note')
+    await click(control(failed, '高级设置：模型与上下文读数'))
+    const failedNote = failed.querySelector('.composer-advanced-popover .composer-compaction-note')
     expect(failedNote?.textContent).toBe('上次压缩失败')
     expect(failedNote?.getAttribute('data-state')).toBe('failed')
     expect(failed.querySelector('.context-ring')).toBeNull()

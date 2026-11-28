@@ -2171,7 +2171,12 @@ describe('P7-O4 model label pre-read and P1 workspace deep links', () => {
     expect(calls).toHaveLength(1)
     expect(JSON.parse(String(calls[0]?.[1]?.body))).toEqual({ action: 'catalog' })
     // The first-screen label carries the resolved route name before the menu is ever opened.
-    // C1: the binding variant's accessible name is 模型：{route}, located via .model-binding.
+    // C1: the binding variant's accessible name is 模型：{route} — it lives in the 高级
+    // popover now (X-C03, ADR-0546 D5); open it before locating .model-binding.
+    const advancedToggle = container.querySelector<HTMLButtonElement>('button[aria-label="高级设置：模型与上下文读数"]')
+    expect(advancedToggle).not.toBeNull()
+    await act(async () => { advancedToggle!.click() })
+    await settle()
     expect(container.querySelector('.model-binding button')?.textContent).toContain('Flash')
   })
 
@@ -2187,6 +2192,10 @@ describe('P7-O4 model label pre-read and P1 workspace deep links', () => {
     // on signed-in, so the model label renders without a 'Flash' pre-read.
     await enterTrialEntry(container)
     expect(fetcher).not.toHaveBeenCalled()
+    const signedOutToggle = container.querySelector<HTMLButtonElement>('button[aria-label="高级设置：模型与上下文读数"]')
+    expect(signedOutToggle).not.toBeNull()
+    await act(async () => { signedOutToggle!.click() })
+    await settle()
     expect(container.querySelector('.model-binding button')?.textContent).not.toContain('Flash')
   })
 
@@ -2198,6 +2207,10 @@ describe('P7-O4 model label pre-read and P1 workspace deep links', () => {
     })
     vi.stubGlobal('fetch', fetcher)
     const { container } = mount(async () => blocked, signedInBootstrap)
+    await settle()
+    const advanced = container.querySelector<HTMLButtonElement>('button[aria-label="高级设置：模型与上下文读数"]')
+    expect(advanced).not.toBeNull()
+    await act(async () => { advanced!.click() })
     await settle()
     const modelTrigger = container.querySelector<HTMLButtonElement>('.model-binding button')
     expect(modelTrigger).not.toBeNull()

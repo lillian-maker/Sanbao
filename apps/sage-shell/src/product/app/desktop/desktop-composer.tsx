@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { adoptDesktopAttachmentBlob, cancelDesktopAttachment, pickDesktopAttachments, uploadDesktopAttachment, type DesktopAttachmentItem, type DesktopAttachmentStatus } from './attachments.js'
 import type { DesktopInputPlugin, DesktopInputSelections, DesktopInputSkill, DesktopSessionPlanMode } from './client.js'
 import { ComposerBindingsRow } from './composer-bindings-row.js'
+import { ComposerHints } from './composer-hints.js'
 import type { DesktopContextUsage } from './session-compaction.js'
 import { ComposerExpertChip, ComposerModeChip, ComposerPluginChip, ComposerSkillChip } from './composer-context-extras.js'
 import { ComposerExpertEntry } from './composer-expert-picker.js'
@@ -13,10 +14,10 @@ import type { Page } from './desktop-home-content.js'
 import type { ExpertRecord } from '../../expert-registry.generated.js'
 import { EXPERT_PRESET_BUNDLES } from './expert-skill-bundles.js'
 import { expertRuntimeState, type DesktopExpertRoster } from './expert-runtime-state.js'
-import { createDesktopFileReference, listDesktopFileCandidates, useDesktopFileReference } from './files.js'
+import { makeWorkspaceRulesInjector } from './composer-workspace-rules.js'
 import { Icon } from './icons.js'
 import type { ModelRoutesController } from './model-routes.js'
-import { ALL_CROSS_BORDER_RELAY_STORIES, buildCrossBorderGoalConvergence, buildCrossBorderLoopSchedule, buildCrossBorderSpecContract, buildCrossBorderWakerFlow, buildWorkspaceRulesGuardrailBlock, CROSS_BORDER_RELAY_STORIES, computeCrossBorderMargin, computeVolumetricShipping, deriveExpertDeliverableWorkflow, distillCrossBorderMemoryDream, evaluateBetterHarnessAudit, evaluateCrossBorderTeamInsights, evaluateMatterOutcomeRubric, evaluateUltraReviewTriad, filterWorkspaceRuleCandidates, formatSlashCommandHelpMarkdown, generateTieredQuotationCsv, optimizeCrossBorderPrompt, scanListingCompliance, SLASH_COMMAND_REGISTRY, type ExtendedRelayStoryId } from './overseas-commerce-engine.js'
+import { ALL_CROSS_BORDER_RELAY_STORIES, buildCrossBorderGoalConvergence, buildCrossBorderLoopSchedule, buildCrossBorderSpecContract, buildCrossBorderWakerFlow, CROSS_BORDER_RELAY_STORIES, computeCrossBorderMargin, computeVolumetricShipping, deriveExpertDeliverableWorkflow, distillCrossBorderMemoryDream, evaluateBetterHarnessAudit, evaluateCrossBorderTeamInsights, evaluateMatterOutcomeRubric, evaluateUltraReviewTriad, formatSlashCommandHelpMarkdown, generateTieredQuotationCsv, optimizeCrossBorderPrompt, scanListingCompliance, SLASH_COMMAND_REGISTRY, type ExtendedRelayStoryId } from './overseas-commerce-engine.js'
 import { switchDesktopPlanMode } from './plan-mode.js'
 import { createDesktopPlan } from './plans.js'
 import { estimateSessionUsageLedger, evaluateModelRoutingMatrix } from './relay-hub-engine.js'
@@ -295,47 +296,9 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
     setPickNote(`${parts.join('，')}；附件将随下一条非空消息一同发送。`)
     onRefreshState?.()
   }
-  const probeAndInjectWorkspaceRules = async () => {
-    if (workspaceRoot === undefined || workspaceRoot === '') {
-      const fallbackBlock = buildWorkspaceRulesGuardrailBlock()
-      changeDraft(draft.trim() === '' ? fallbackBlock : `${draft}\n\n${fallbackBlock}`)
-      setNotice('已注入内置《跨境电商四层红线规则（cross-border-guardrails.md）》。')
-      return
-    }
-    const listing = await listDesktopFileCandidates(workspaceRoot, '')
-    if (listing.state !== 'read') {
-      const fallbackBlock = buildWorkspaceRulesGuardrailBlock({ workspaceRoot })
-      changeDraft(draft.trim() === '' ? fallbackBlock : `${draft}\n\n${fallbackBlock}`)
-      setNotice(explainRefusal('工作区候选文件未就绪', listing.code, '已注入内置跨境四层红线规则。'))
-      return
-    }
-    const ruleCandidates = filterWorkspaceRuleCandidates(listing.entries)
-    const matchedFiles: { path: string; version?: string; excerpt?: string }[] = []
-    if (ruleCandidates.length > 0 && matterRef !== undefined) {
-      const primary = ruleCandidates[0]!
-      const refOut = await createDesktopFileReference(workspaceRoot, primary.path)
-      if (refOut.kind === 'created') {
-        const useOut = await useDesktopFileReference(refOut.reference.referenceId)
-        if (useOut.kind === 'live') {
-          matchedFiles.push({
-            path: primary.path,
-            version: useOut.reference.version,
-            ...(useOut.text !== null ? { excerpt: useOut.text } : {}),
-          })
-        } else {
-          matchedFiles.push({ path: primary.path, version: refOut.reference.version })
-        }
-      }
-      for (const extra of ruleCandidates.slice(1, 4)) {
-        matchedFiles.push({ path: extra.path })
-      }
-    }
-    const block = buildWorkspaceRulesGuardrailBlock({ workspaceRoot, matchedFiles })
-    changeDraft(draft.trim() === '' ? block : `${draft}\n\n${block}`)
-    setNotice(matchedFiles.length > 0
-      ? `已探测并注入工作区规则文件（${matchedFiles.map((f) => f.path).join(', ')}）。`
-      : '已扫描工作区并注入内置《跨境电商四层红线规则》。')
-  }
+  // X-C03: the /rules flow moved to composer-workspace-rules.ts (composer under the line gate);
+  // the closure binds the exact same composer facts, no behavior change.
+  const probeAndInjectWorkspaceRules = makeWorkspaceRulesInjector({ workspaceRoot, draft, matterRef, changeDraft, setNotice })
   const expandSlashCommand = (raw: string): boolean => {
     const trimmed = raw.trim()
     if (trimmed === '/help') {
@@ -785,6 +748,7 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
       {pickNote !== '' && pickNote !== 'picking' && !notice && <p className="composer-local-note" role="status">{pickNote}</p>}
       {notice && <p className="composer-local-note" role="status">{notice}</p>}
       <ComposerPreSendPreviewBar expertAlias={activeExpert?.alias ?? null} skillNames={[...(skill !== null ? [skill.name] : []), ...(inputSelections?.state === 'read' ? inputSelections.selected.filter((s) => s.kind === 'skill' && s.ref !== skill?.name).map((s) => s.ref) : [])]} attachmentCount={visibleAttachments.length} mode={mode} hasDraft={draft.trim() !== ''} />
+      <ComposerHints contextUsage={contextUsage} />
       <ComposerBindingsRow activeExpert={activeExpert}
         {...(onPickExpert === undefined ? {} : { onPickExpert })}
         {...(expertRoster === undefined ? {} : { presetRoster: expertRoster })}

@@ -689,6 +689,13 @@ export const SAGE_DESKTOP_OVERHAUL_CSS: string = `
 .sage-desktop .composer-bindings .model-selector .text-button { display: inline-flex; align-items: center; gap: 4px; padding: 3px 6px; border-radius: 6px; color: var(--sage-muted); font-size: 12px; }
 .sage-desktop .composer-bindings .model-selector .text-button:hover { background: var(--sage-overlay); color: var(--sage-ink); }
 .sage-desktop .composer-bindings-right { margin-left: auto; display: inline-flex; align-items: center; }
+.sage-desktop .composer-advanced { position: relative; display: inline-flex; }
+.sage-desktop .composer-advanced-toggle { display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border: none; border-radius: 6px; background: none; color: var(--sage-muted); font-size: 12px; cursor: pointer; }
+.sage-desktop .composer-advanced-toggle:hover, .sage-desktop .composer-advanced-toggle[data-advanced-open="true"] { background: var(--sage-overlay); color: var(--sage-ink); }
+.sage-desktop .composer-advanced-popover { position: absolute; right: 0; bottom: calc(100% + 6px); z-index: 30; display: flex; flex-direction: column; gap: 6px; min-width: 260px; max-width: 340px; padding: 10px 12px; border: 1px solid var(--sage-divider); border-radius: 10px; background: var(--sage-surface); box-shadow: var(--sage-shadow); }
+.sage-desktop .composer-advanced-row { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--sage-muted); flex-wrap: wrap; }
+.sage-desktop .composer-advanced-readout { color: var(--sage-muted); font-size: 11px; }
+.sage-desktop .composer-hint-strip { margin: 6px 4px 0; padding: 6px 10px; border-radius: 10px; background: var(--sage-overlay); color: var(--sage-ink); font-size: 12px; line-height: 1.5; }
 .sage-desktop .composer-compaction-note { margin-right: 10px; color: var(--sage-muted); font-size: 11px; line-height: 16px; white-space: nowrap; }
 .sage-desktop .composer-compaction-note[data-state="failed"] { color: var(--sage-danger); }
 .sage-desktop .composer-status-line { margin: 6px 0 0; font-size: 12px; line-height: 1.6; color: var(--sage-muted); text-align: center; }

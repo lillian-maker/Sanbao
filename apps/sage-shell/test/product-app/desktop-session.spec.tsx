@@ -516,6 +516,11 @@ describe('default desktop session submission lifecycle', () => {
       sessionChannel: { ...payload.sessionChannel, contextUsage: { pressureTokens: 12000, contextWindow: 80000 } },
     })
     const { container } = await mount(async () => withUsage)
+    // X-C03 (ADR-0546 D5): the ring lives in the 高级 popover; open it before asserting.
+    const toggle = container.querySelector<HTMLButtonElement>('button[aria-label="高级设置：模型与上下文读数"]')
+    expect(toggle).not.toBeNull()
+    toggle!.click()
+    await act(async () => { await Promise.resolve() })
     expect(container.querySelector('.context-ring')?.getAttribute('aria-label')).toBe('上下文用量 15%')
 
     // A context without the projection renders no ring (absent, never an invented number).
