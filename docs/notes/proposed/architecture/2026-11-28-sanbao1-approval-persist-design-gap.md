@@ -50,3 +50,15 @@ persist 需按操作分流：attempt 创建类保留 `startAttempt`；决定/控
 
 - 修复前：组合应用内审批流不可用；BR-56 MCP 逐次审批腿被本缺陷外部阻塞。
 - 修复后：审批瀑布恢复；同类 ops（队列/pending 编辑）若一并修复，mid-turn 管理面恢复。
+
+## 2026-11-28 追加：第二表现（slash-command 路径）
+
+同一域机制的第二触发面，确定性复现两次（attempt `sage.cf86a207`、`sage.497191f9`）：
+
+- `/permission <preset>` 经 composer→`session/send` 提交被 dsh 解析为 slash command，命令执行成功（`sessionChannel.lastCommand`＝preset success、durable `permission/preset`/`sandbox/mode`/`approval/policy` 事件）但**不产生模型 turn**，attempt 永远停在 `awaiting-evidence`。
+- 其后所有 protected-effect 持久化追加被域层 `active-attempt` 拒 → `protected-effect-unavailable`（stage=persistence，PERSISTENCE-PROBE 分支 `send-not-idle`/`queue`）。
+- 每次 preset 切换还入队一条 context 位 queue notice（「approval policy changed」），`occurrences.length=1` 使 `isIdleFirstSend` 拒 send。
+- `session/stop`＋`session/resume` 均不清；**应用重启后 reconcile 将孤儿 attempt 标 `failed`、queue 排空、preset 保持**。
+- 证据：`docs/evidence/2026-11-28-br55-danger-full-access-escape.json` 的 `sanbao1SecondManifestation` 段。
+
+含义：R1 修复若只覆盖 approval ops，slash-command attempt 泄漏仍在；**非 attempt ops 全集修复（pending/queue/preferences/feedback/artifact/plan＋command 类）是更稳的射程**，与 Decision 末「待裁决：覆盖范围」直接相关。
