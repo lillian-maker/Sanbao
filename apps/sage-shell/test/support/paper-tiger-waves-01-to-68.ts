@@ -466,7 +466,7 @@ export function registerPaperTigerWaves01To68(desktopDir: string, cleanups: Arra
 
     const svSrc = (readFileSync(join(desktopDir, 'session-view.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'session-message-items.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'session-control-sections.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'session-artifact-rail.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'session-turn-stream.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'session-reply-actions.tsx'), 'utf8'))
     expect(svSrc).toContain('aria-label="引用此回复追问"')
-    expect(svSrc).toContain('aria-label="提炼回复为知识卡片"')
+    expect(svSrc).toContain('aria-label="存为知识卡"')
 
     const obsSrc = readFileSync(join(desktopDir, 'observed-pages.tsx'), 'utf8')
     // B4-03 (ADR-0442 Q3-09): 沉淀项目知识卡片至知识库 lived in the Repo Wiki tab, which is gone
