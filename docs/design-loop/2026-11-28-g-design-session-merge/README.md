@@ -3,7 +3,7 @@ title: G-Design 关口 · 会话页壳/里合并设计拍板材料
 doc_type: architecture
 module: sage-shell
 topic: g-design-session-merge
-status: review
+status: stable
 created: 2026-11-28
 updated: 2026-11-29
 owner: self
@@ -55,8 +55,7 @@ source: ai
 
 原型冻结提交仍是 UI/UX 主参照（ADR-0542 D1）。本次合并产生的会话页新设计（轮次状态条/处理卡/失败卡为原型未覆盖面）**建议不回写** Figma：留作 Sage 侧增量，Figma 其余页面权威不变；待 M1 验收后由用户决定是否在 Figma 增补三张卡。
 
-## 5. 待用户拍板
+## 5. 用户拍板记录
 
-1. §3 四条真冲突的建议裁决是否通过（或逐条改）？
-2. §4 不回写 Figma 是否同意？
-3. 通过后 M1 合并票按此决议落票面（等 BR-03 + 本拍板双解锁）。
+- **2026-11-29 用户签认**：§3 四条裁决全部按建议通过（处理卡替换输入框 / 轮次状态条 / chips 归 M1 原型输入舱 / 右栏 6 tabs 上限 + 每会话一次自动预览）；§4 不回写 Figma 同意。执行面：M1 合并票按本决议落票面（[协调票据 §2](../../plans/2026-11-28-chat-ux-coordination-tickets.md)）。
+- 本拍板为 G-Design 关口的完成记录；M1 仍需 BR-03 解锁方可开工。

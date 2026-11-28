@@ -43,14 +43,23 @@ G-Design 关口（合并段前置）与立即段并行推进：向用户并排�
 
 ## 2. 合并段（等 BR-03 解锁；与 BR-08 合并为一张合并票 M1）
 
-**M1 · 会话页主列重构（C07+BR-08 同批文件单程序）**
-- 允许文件：`P/session-view.tsx`、session 子组件、`session-transport.ts`、`session-main-column.tsx`(新)、`session-card-registry.tsx`(新，来自 X-C06)、inbox 来源卡。
-- 结构目标：壳 = 冻结原型 05 帧（主列/右栏/验收卡层级），里 = ADR-0546 装配层 + 处理卡重排（修订 2）。
-- chips/composer 结构在此票落地（BR-07 目标形态 + C03 弹层成果合并）。
-- 验收：BR-08 Red/Green 全套（failed→waiting、skipped→done、10s 轮询替代 SSE 为 Red；长会话逐页可读）+ ADR-0546 S1/S2/S3/S5 + 五状态截图对照（D-d 拍板稿）。审批应答真机路径按修订 3 处理。
-- 停止条件：BR-03 未解锁；对端会话在途同文件；Sanbao#1 修复 ADR 未立且票面未登记补验条款。
+**G-Design 拍板已签认（2026-11-29）**：四条裁决与 Figma 不回写按建议通过，决议记录见[拍板材料](../design-loop/2026-11-28-g-design-session-merge/README.md) §5。以下票面按该决议落定。
 
-M1 之后按底稿依赖展开 C08–C11（C08 处理卡、C09 成果卡、C10 右栏、C11 空态长会话），每张票叠加本票 §0 修订。
+**M1 · 会话页主列重构（C07+BR-08 同批文件单程序）**
+- 允许文件：`P/session-view.tsx`、session 子组件、`session-transport.ts`、`session-main-column.tsx`(新)、`session-card-registry.tsx`(来自 X-C06)、`session-turn-status.tsx`(来自 X-C06)、`session-failure-card.tsx`(来自 X-C06)、inbox 来源卡、`styles-*.ts`(新增类)。
+- 结构目标（G-Design 签认稿）：
+  1. **壳** = 冻结原型 05 帧：主列/右栏两层、右栏 6 tabs 上限（进度/成果/资料+3）、侧聊 panel 形态、验收 8 态/估算 9 态/Playbook/审核卡走原型帧。
+  2. **里** = ADR-0546 装配层：主列只经 `renderNode` 注册表渲染（X-C06）；轮次状态条替换原型过程摘要卡（裁决 2）；处理卡替换输入框，作用域选项内嵌处理卡展开区（裁决 1）；失败卡为原型缺口面的 Sage 增量（不回写 Figma）。
+  3. **右栏行为叠加**（裁决 4）：原型 6 tabs 上限为壳，首个可用成果每会话一次自动打开预览（D7，用户关闭后不再自动）。
+  4. **chips 让位**（裁决 3 + 修订 4）：composer 落原型输入舱形态（输入框+chips 收进弹层与人话提示条，BR-07 既有 draft→prepare-confirm→convert→context→send 控制器承载；C03 弹层成果合并进来）。
+- 验收：
+  - BR-08 Red/Green 全套：failed→waiting、skipped→done、10s 轮询替代 SSE 为 Red；长会话逐页可读；来源与任务入口同对象；终态/队列/控制回执正确。
+  - ADR-0546 S1（默认视图 ≤5 类块）/S2（禁词门禁五状态）/S3（过程事实单处）/S5（成果自动预览每会话一次）。
+  - 45 帧归属帧的逐帧验收沿 surface-map 分母登记（audit 04），验收 8 态与估算 9 态不得删帧降分母。
+  - 五状态深浅色截图对照拍板稿；审批应答真机路径按修订 3 登记 Sanbao#1 补验条款。
+- 停止条件：BR-03 未解锁；对端会话在途同文件；Sanbao#1 修复 ADR 未立且补验条款未登记。
+
+M1 之后按底稿依赖展开 C08–C11（C08 处理卡、C09 成果卡、C10 右栏、C11 空态长会话），每张票叠加本票 §0 修订与 G-Design 签认稿对应裁决。
 
 ## 3. main 段（等 BR-54–65 收口 + 路由矩阵协调）
 
@@ -69,7 +78,7 @@ C12–C18 按底稿执行，叠加：新路由（C14 title、C15 suggestions、C
 | 阶段 | 范围 | 出口验收 | 前置 |
 | --- | --- | --- | --- |
 | Phase-1 立即段 | X-C01→C02/C03/C04 并行 + X-C05→X-C06 | 6 票验收全绿 + 会话既有 spec 全绿 + gate quick 退出 0 | 无（已就绪） |
-| G-Design 关口 | 设计拍板（D-d） | 用户确认合并设计稿；记录回写 Figma 与否 | 与 Phase-1 并行 |
+| G-Design 关口 | 设计拍板（D-d） | **已签认（2026-11-29）**：四条裁决通过、不回写 Figma；记录见[拍板材料 §5](../design-loop/2026-11-28-g-design-session-merge/README.md) | 已完成 |
 | Phase-2 合并段 | M1 + C08–C11 | BR-08 + ADR-0546 S1–S5 验收；五状态截图 | BR-03 解锁 + G-Design 拍板 |
 | Phase-3 main 段 | C12–C18 + A12 捎带 | 底稿各票验收 + L2 登记 + 五状态截图 | BR-54–65 收口 + 路由矩阵协调 |
 | 迭代二登记 | 飞书 A01/A10 更新 + 后续波次登记 | 飞书表与 [二次分析记录](../notes/proposed/process/2026-11-28-two-iteration-second-analysis.md) D-f/D-g 一致 | 用户执行或授权代更新 |
