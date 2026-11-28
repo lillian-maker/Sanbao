@@ -10,6 +10,8 @@ export const SAGE_DESKTOP_OVERHAUL_CSS: string = `
 .sage-desktop .session-command-result-failed > strong { color: var(--sage-warning); }
 .sage-desktop .home-top-actions { display: inline-flex; align-items: center; gap: 10px; }
 .sage-desktop .reply-actions { display: inline-flex; align-items: center; gap: 8px; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--sage-divider-hairline); }
+.sage-desktop .reply-actions .icon-button { width: auto; padding: 4px 8px; gap: 4px; }
+.sage-desktop .icon-button-text { font-size: 12px; line-height: 16px; }
 .sage-desktop .reply-more-wrap { position: relative; display: inline-flex; }
 .sage-desktop .small-menu.reply-more-menu { position: absolute; left: 0; bottom: calc(100% + 8px); min-width: 148px; z-index: 26; }
 .sage-desktop .message-flag-badge { display: inline-flex; align-items: center; margin-left: 8px; padding: 1px 8px; border: 1px solid var(--sage-warning); border-radius: 999px; font-size: 11px; font-weight: 500; color: var(--sage-warning); vertical-align: middle; }

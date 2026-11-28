@@ -148,8 +148,11 @@ export function SessionTurnStream({
         {turn.partsTruncated
           ? <p className="control-note" data-turn-parts-truncated="true">本回合内容较长，早期过程已折叠（显示最近部分）。</p>
           : null}
+        {/* X-C04 (ADR-0546 §6.4): one failure home per turn — the named failure card at the
+            transcript tail speaks for the whole turn; the raw message drops to data-*
+            (tech-detail path), never rendered twice in the default view. */}
         {turn.endKind === 'error' && turn.endError !== null
-          ? <p className="control-note" data-turn-error={turn.endError.code}>{turn.endError.message}</p>
+          ? <p className="control-note" data-turn-error={turn.endError.code} data-turn-error-message={turn.endError.message} role="status">这一步没有完成，处理办法见下方失败说明。</p>
           : null}
       </div>
     })}

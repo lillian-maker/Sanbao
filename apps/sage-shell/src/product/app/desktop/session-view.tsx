@@ -631,7 +631,7 @@ export function DesktopSessionView({
                 {...(onOpenExternal === undefined ? {} : { onOpenExternal })} />
               {uncoveredAfterTurns.map((index) => renderUserRow(index))}
             </>
-            : messages.length === 0 && lastTurnEnd !== 'error' ? <p className="session-empty">当前会话尚无可读消息</p>
+            : messages.length === 0 && lastTurnEnd !== 'error' ? <p className="session-empty">你好，把要交办的事写在这里——进展、需要你拍板的点和成果都会出现在这条会话里。</p>
               : messages.map((message, index) => message.role === 'user'
                 ? renderUserRow(index)
                 : <div className="assistant-message" key={index}>

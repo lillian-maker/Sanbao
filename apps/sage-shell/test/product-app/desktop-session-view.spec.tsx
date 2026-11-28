@@ -521,7 +521,7 @@ describe('desktop session reads source projections instead of prototype observat
     await openRail(node)
     expect(node.querySelector('.assistant-message')).toBeNull()
     expect(node.querySelector('.user-message')).toBeNull()
-    expect(node.textContent).toContain('当前会话尚无可读消息')
+    expect(node.textContent).toContain('把要交办的事写在这里')
     // The ordinary side-panel entry exists on this page (observed); nothing else is synthesized.
     expect(node.querySelector('textarea, input')).toBeNull()
     // An empty live transcript must not grow a send control or a fabricated action. The cold

@@ -46,7 +46,7 @@ export function SessionReplyActions({
           } else {
             onNote('回复复制入口已记录；本环境未提供系统剪贴板写入接口。')
           }
-        }}><Icon name="copy" size={14} /></button>
+        }}><Icon name="copy" size={14} /><span className="icon-button-text">复制</span></button>
       <button type="button" className="icon-button" aria-label="评价回复"
         onClick={() => {
           void submitDesktopFeedback({ text: `评价回复：${text.slice(0, 120) || '空回复'}` }).then((outcome) => {
@@ -57,7 +57,7 @@ export function SessionReplyActions({
               onNote('评价回复尚未接通服务写路径。')
             }
           })
-        }}><Icon name="chat" size={14} /></button>
+        }}><Icon name="chat" size={14} /><span className="icon-button-text">评价</span></button>
       <button type="button" className="icon-button" aria-label="从回复新建侧聊"
         onClick={() => {
           if (matterRef === undefined || matterRef.trim() === '') {
@@ -78,7 +78,7 @@ export function SessionReplyActions({
       <div className="reply-more-wrap">
         <button type="button" className="icon-button" aria-label="更多回复操作"
           aria-expanded={menuOpen}
-          onClick={() => onMenuOpenChange(!menuOpen)}>⋯</button>
+          onClick={() => onMenuOpenChange(!menuOpen)}><span className="icon-button-text">更多</span>⋯</button>
         {menuOpen
           ? <div className="small-menu reply-more-menu" role="menu" aria-label="更多回复操作菜单">
             <button type="button" role="menuitem" onClick={() => {
@@ -103,12 +103,12 @@ export function SessionReplyActions({
               if (onSuggest !== undefined) onSuggest(quoteText, true)
               onNote('已将该条回复作为引用上下文填入输入框。')
             }}>引用此回复追问</button>
-            <button type="button" role="menuitem" aria-label="提炼回复为知识卡片" onClick={() => {
+            <button type="button" role="menuitem" aria-label="存为知识卡" onClick={() => {
               onMenuOpenChange(false)
               const dreamCmd = `/dream ${text.slice(0, 120)}`
               if (onSuggest !== undefined) onSuggest(dreamCmd, true)
-              onNote('已将该条回复带入 /dream 记忆蒸馏草稿。')
-            }}>提炼为知识卡片</button>
+              onNote('已把这条回复带入知识卡整理草稿。')
+            }}>存为知识卡</button>
             <MessageFlagMenuItem visible={flagControls && assistantTurn !== null} flagged={assistantFlagged} onSelect={() => {
               onMenuOpenChange(false)
               onToggleAssistantFlag()
