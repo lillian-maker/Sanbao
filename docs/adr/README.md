@@ -4,6 +4,7 @@
 
 | 编号 | 标题 | 状态 | 决策记录 |
 | --- | --- | --- | --- |
+| ADR-0547 | X-C04–X-C06 使渲染包预算上调至 5,430,000 字节，构建期硬校验保留。 | accepted（2026-11-28） | [Note](../notes/implemented/architecture/2026-11-28-desktop-bundle-budget-xc04.md) |
 | ADR-0545 | BR-40 外观页使渲染包预算上调至 5,420,000 字节，构建期硬校验保留。 | accepted（2026-11-27） | [Note](../notes/implemented/architecture/2026-11-27-desktop-bundle-budget-br40.md) |
 | ADR-0546 | 会话层业务化改版：自研会话装配层（统一节点模型 + 卡片注册表，借 assistant-ui 契约与 Orca 交互，不引依赖）；过程一句话 + 点开看步骤；审批/澄清替换输入框并留回执；主列成果卡 + 右栏自动预览；模型生成后续建议默认开启；右栏 4 标签；侧栏等你处理；main 层小幅扩展不动 pin；W1 降噪 → W2 重构 → W3 增强；规范面 `docs/specs/2026-11-26-chat-ui-business-ux-spec.md`。异机交接（原编号 0542，2026-11-28 重编号迁入本仓）。 | accepted（2026-11-26；未实施） | [Note](../notes/proposed/surface/2026-11-26-chat-ui-business-ux.md) |
 | ADR-0544 | 桌面渲染包体预算上调至 5,410,000 字节，并由构建脚本硬校验。 | accepted（2026-11-27） | [Note](../notes/implemented/architecture/2026-11-27-desktop-bundle-budget.md) |
