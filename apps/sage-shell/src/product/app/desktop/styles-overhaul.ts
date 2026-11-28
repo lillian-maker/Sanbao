@@ -12,6 +12,19 @@ export const SAGE_DESKTOP_OVERHAUL_CSS: string = `
 .sage-desktop .reply-actions { display: inline-flex; align-items: center; gap: 8px; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--sage-divider-hairline); }
 .sage-desktop .reply-actions .icon-button { width: auto; padding: 4px 8px; gap: 4px; }
 .sage-desktop .icon-button-text { font-size: 12px; line-height: 16px; }
+.sage-desktop .session-turn-status { margin: 10px 0; padding: 8px 12px; border: 1px solid var(--sage-border-tertiary); border-radius: 10px; background: var(--sage-raised); }
+.sage-desktop .session-turn-headline { margin: 0; font-size: 12px; color: var(--sage-muted); }
+.sage-desktop .session-turn-status[data-status="running"] .session-turn-headline { color: var(--sage-ink); }
+.sage-desktop .session-turn-steps summary { cursor: pointer; font-size: 12px; color: var(--sage-muted); }
+.sage-desktop .session-step-list { margin: 6px 0 0; padding: 0 0 0 4px; list-style: none; }
+.sage-desktop .session-step-row { display: flex; align-items: center; gap: 6px; padding: 3px 0; font-size: 12px; color: var(--sage-muted); }
+.sage-desktop .session-step-row[data-step-state="running"] { color: var(--sage-ink); }
+.sage-desktop .session-step-row[data-step-state="failed"] { color: var(--sage-danger); }
+.sage-desktop .session-receipt-line { margin: 8px 0; font-size: 12px; color: var(--sage-muted); }
+.sage-desktop .session-failure-card { margin: 10px 0; padding: 10px 12px; border: 1px solid var(--sage-border-tertiary); border-radius: 10px; background: var(--sage-raised); }
+.sage-desktop .session-failure-title { margin: 0; font-size: 13px; color: var(--sage-danger); }
+.sage-desktop .session-failure-body { margin: 4px 0 0; font-size: 12px; color: var(--sage-muted); }
+.sage-desktop .session-failure-actions { display: flex; gap: 8px; margin-top: 8px; }
 .sage-desktop .reply-more-wrap { position: relative; display: inline-flex; }
 .sage-desktop .small-menu.reply-more-menu { position: absolute; left: 0; bottom: calc(100% + 8px); min-width: 148px; z-index: 26; }
 .sage-desktop .message-flag-badge { display: inline-flex; align-items: center; margin-left: 8px; padding: 1px 8px; border: 1px solid var(--sage-warning); border-radius: 999px; font-size: 11px; font-weight: 500; color: var(--sage-warning); vertical-align: middle; }
