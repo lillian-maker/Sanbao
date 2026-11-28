@@ -303,9 +303,13 @@ export function createSessionPromptPrepareEnsure(
   const bundleOk = options.requirementBundle.ok
   return async ({ matterId }) => {
     if (!bundleOk || !options.requirementBundle.ok) {
+      if (process.env.SAGE_PREPARE_DEBUG === '1') console.error('[prepare-bundle-refused]')
       return { state: 'refused', code: FAILURE_CODES.unavailable }
     }
     const decision = decideRunRevision(options, matterId)
+    if (decision.state === 'refused' && process.env.SAGE_PREPARE_DEBUG === '1') {
+      console.error('[prepare-decision-refused]', JSON.stringify({ code: decision.code }))
+    }
     if (decision.state === 'not-needed') return { state: 'not-needed' }
     if (decision.state === 'refused') return decision
     const intent = {
@@ -321,9 +325,21 @@ export function createSessionPromptPrepareEnsure(
     } catch {
       return { state: 'refused', code: FAILURE_CODES.unavailable }
     }
-    if (step.state !== 'allowed') return { state: 'refused', code: FAILURE_CODES[step.state] }
+    if (step.state !== 'allowed') {
+      if (process.env.SAGE_PREPARE_DEBUG === '1') console.error('[prepare-identity-step]', JSON.stringify({ state: step.state, code: 'code' in step ? step.code : null }))
+      return { state: 'refused', code: FAILURE_CODES[step.state] }
+    }
     // The witness is the user's explicit selection of this matter (adjudicated 2026-10-11).
-    const outcome = await writeRunRevision(options, matterId, decision, { source: 'user-selection' })
+    let outcome: SessionPrepareResult
+    try {
+      outcome = await writeRunRevision(options, matterId, decision, { source: 'user-selection' })
+    } catch (error) {
+      if (process.env.SAGE_PREPARE_DEBUG === '1') console.error('[prepare-ensure-threw]', error)
+      return { state: 'refused', code: FAILURE_CODES.unavailable }
+    }
+    if (outcome.state === 'refused' && process.env.SAGE_PREPARE_DEBUG === '1') {
+      console.error('[prepare-write-refused]', JSON.stringify({ code: outcome.code }))
+    }
     return outcome.state === 'prepared'
       ? { state: 'ready' }
       : outcome.state === 'not-needed'
