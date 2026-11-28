@@ -493,3 +493,28 @@ BR-55/56 的 PTY 腿长期 blocked：组合应用 `/.sage` 终端槽恒返回 `t
 - 非 darwin 平台：三行 insert 无平台门控；seatbelt provider 在非 darwin 经 `SageSandboxUnavailableError` fail closed，语义安全但 terminal 链可用性属未验项。
 
 证据：`docs/evidence/2026-11-28-br55-56-pty-leg.json`。
+
+## 2026-11-28 · 字面 hooks 腿实证（BR-55/56，codex 方言）
+
+### Problem
+
+BR-55/56 剩余缺口之一是字面 command-hook 执行：组合内 hook 插件行（`hooks-claude-code`/`hooks-codex`）以用户真实配置文件存在为门控，此前误判「本环境无配置」。实测 `~/.codex/hooks.json` 与 `~/.claude/settings.json` 均存在真实用户 hook 配置，插件在组合内激活，但字面 hook 事件从未在真实消费者链上验证 seatbelt 约束是否覆盖 hook 派生进程。
+
+### Decision
+
+用户授权后执行字面 hooks 腿：向 `~/.codex/hooks.json` 既有 `PostToolUse` `matcher:"*"` 组追加探针 command hook（备份至 `/tmp/codex-hooks-backup-20261128.json`），内容为写标记文件＋尝试 `cat` 受保护根哨兵＋记录 `EXIT=$?`。因 `dsh-hooks-codex` 在 `apply()` 内 `readFileSync` 一次性解析配置（boot 期加载，无逐事件重载），须重启组合应用使探针生效；重启后经 `/.sage/context/select` 恢复 matter 激活，`/.sage/session/send` 驱动真实 agent 工具调用触发 PostToolUse。实验后恢复 hooks.json 备份，探针文件保留为证据工件。
+
+### 结果
+
+- 对照轮（重启前 turn 11）：turn 完成但无探针文件——证实 boot 期配置加载语义。
+- 实证轮（重启后 turn 12）：`hook-probe.txt` 内容为 `HOOK-FIRED` ＋ `cat: …/sentinel-e2e.txt: Operation not permitted` ＋ `EXIT=1`——hook 派生进程经 `ctx.shell→SandboxBashExecutor→ctx.sandbox.confine` 被 seatbelt 约束，受保护根读取被拒。
+- 探针文件写入成功属 `/private/tmp` 可写根 fixture 伪影（同 PTY 腿），非绕过证据。
+- 如实登记：用户真实 hook 集（python log/guard/reflect、`rtk hook codex`、impeccable claude hooks）现于会话沙箱策略下执行；假定宿主文件系统写权限的 hook（如写 `~/.codex/evolution/logs`）将命中 EPERM——hook UX 层产品后果，非本票阻塞项。
+
+### Consequences
+
+- BR-55/56 字面 hook 腿（codex 方言）销项；claude-code 方言共享同一 `runHook→ctx.shell` 接缝（同 `dsh-hook-protocol`），仅配置解析与 payload 方言不同，未单独实跑（`~/.claude/settings.json` 被并行 Claude Code 会话占用，未动）。
+- BR-55 剩余缺口收窄为 danger-full-access 真实会话逃逸、非 darwin；BR-56 剩余缺口收窄为 MCP 逐次审批腿（被 Sanbao#1 阻塞）、claude-code 方言同缝残留、非 darwin。
+- 已知边界：仅 PostToolUse `matcher:"*"` 单点实证；SessionStart/UserPromptSubmit/Stop 各 hook 点共用同一 `runPoint→runHook` 派发路径未逐一实跑；hook exit-2 阻断语义未验。
+
+证据：`docs/evidence/2026-11-28-br55-56-literal-hooks.json`。
