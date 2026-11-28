@@ -398,6 +398,29 @@ openDirectory对话框用「Go-to sheet导航＋AXPress打开按钮」两段式�
 
 证据：`docs/evidence/2026-11-27-br54-55-56-composed-e2e.json` legs[5][6]。
 
+## BR-65 token消费与实机负例补全（2026-11-27续3）
+
+### Problem
+
+BR-65两条pick腿已实证签发侧；token消费（提交重验→落盘）与实机负例（漂移/重放/伪造/过期）仍缺实跑记录。
+
+### Decision
+
+应用重启后经`setAlwaysOnTop`+合成点击恢复前台（macOS拒绝程序化激活CLI启动的Electron实例），以System Events AX驱动openFile dialog：AXRaise→Cmd+Shift+G sheet→AXTextField写路径→Return导航→AXPress「打开」。
+
+### 结果
+
+- **token消费实跑**：用户实选xlsx（双11后置备货采购订单审批提交包.xlsx，58KB文本）→token→document-import `{state:'saved'}`→notebook落盘56条分块、sourceRef `file:145876a73f6c#N`逐字节来自main自读。
+- **实机负例矩阵完整**：同文件提交saved（指纹匹配、token耗用）；pick后篡改文件→`source-drifted`拒；同token重放→`source-token-unknown`；伪造UUID→`source-token-unknown`；>10min TTL→`source-token-expired`拒。
+- **dialog驱动要点补充**：单脚本内sheet Return会传播到对话框默认按钮造成两次误取消——可靠配方是导航与AXPress「打开」分两次调用、中间delay。
+
+### Consequences
+
+- BR-65实机负例矩阵完整（漂移/重放/伪造/过期四拒全实跑）；verified仅剩非darwin缺口。
+- macOS对CLI子进程启动的Electron拒绝程序化前台激活——E2E驱动原生dialog的前置条件是`setAlwaysOnTop`+合成点击或用户单击；已登记为取证环境事实。
+
+证据：`docs/evidence/2026-11-27-br54-55-56-composed-e2e.json` legs[7][8]。
+
 ## 写隔离矩阵与escalation审批楔死复现（2026-11-27续2）
 
 ### Problem

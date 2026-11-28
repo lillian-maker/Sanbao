@@ -134,6 +134,40 @@
    }
   },
   {
+   "id": "br65-document-import-token-consumption",
+   "ticket": "BR-65",
+   "consumer": "POST /.sage/knowledge/import-source-pick -> token -> POST /.sage/knowledge/bases document-import -> main re-verify + persist",
+   "result": {
+    "verdict": "token-consumption-verified",
+    "steps": [
+     "app relaunched (same SAGE_ROOT fixture, trial identity persisted); window re-activated via setAlwaysOnTop+synthetic click after macOS refused programmatic activation",
+     "armed import-source-pick; native dialog '选择要导入的文档' appeared as Electron window w-165864; user completed pick with real file 双11后置备货采购订单审批提交包.xlsx",
+     "pick response {state:'picked',fileName:'双11后置备货采购订单审批提交包.xlsx',text:58270 chars,token:'68e2ac37-0d44-4f74-b4cc-f31809e3affc'}",
+     "base-create -> baseId kb-a2eed015-3366-4268-94a9-c75b640012f4",
+     "POST document-import {baseId,fileName,text,sourceToken} -> {state:'saved'}",
+     "persisted /knowledge/bases/kb-a2eed015-*/notebook.json: 56 chunked entries, titles '双11后置备货采购订单审批提交包.xlsx · N', sourceRef 'file:145876a73f6c#N' — main used its own admitted read, xlsx chunked per MAX_KNOWLEDGE_IMPORT_CHARS"
+    ],
+    "meaning": "token consumption path verified end-to-end in real app: main re-verified fingerprint at submit and persisted its own read text (not renderer-supplied)."
+   }
+  },
+  {
+   "id": "br65-source-token-negatives-live",
+   "ticket": "BR-65",
+   "consumer": "POST /.sage/knowledge/bases document-import with manipulated/forged/replayed/expired sourceToken",
+   "result": {
+    "verdict": "negatives-verified",
+    "steps": [
+     "drove openFile dialog via AXRaise+Cmd+Shift+G sheet+AXTextField path+/private/tmp/e2e-drift-target.txt+AXPress '打开' (two-phase: navigate then press Open; single-script Return propagation caused two cancellations before the working recipe)",
+     "pick -> token for e2e-drift-target.txt (text 'SAGE-E2E-DRIFT-V1\\n', 18 chars); same-file submit -> {state:'saved'} (token consumed, fingerprint match)",
+     "DRIFT: overwrote file to 'SAGE-E2E-DRIFT-V2-TAMPERED' after pick; fresh pick -> new token; submit -> {state:'rejected',code:'source-drifted',message:'所选文件在选择后发生了变化——请重新选择'}",
+     "REPLAY: same drifted token second submit -> {state:'rejected',code:'source-token-unknown'}",
+     "FORGED: sourceToken '00000000-0000-4000-8000-000000000000' -> {state:'rejected',code:'source-token-unknown'}",
+     "EXPIRY: token picked 2026-11-27T23:45:11.766Z (TTL 10min, source-token-store.ts TOKEN_TTL_MS=600000); submit at 23:55:19Z (>TTL) -> {state:'rejected',code:'source-token-expired',message:'文件来源凭据已过期——请重新选择文件'}"
+    ],
+    "meaning": "real-app negative matrix COMPLETE: drift rejected by fingerprint re-verify (source-drifted), replay+forgery rejected by token store (source-token-unknown), expiry rejected at TTL (source-token-expired), single-use enforced. Only non-darwin remains unverified."
+   }
+  },
+  {
    "id": "write-denial-matrix-live",
    "ticket": "BR-55",
    "consumer": "agent bash tool -> SandboxBashExecutor -> Sage-owned provider -> sandbox-exec (session-1763a23c, matter:9c68c2a1, workspace 未关联工作区)",
@@ -182,7 +216,7 @@
   "literal command-hook execution (no user hook config; shared seam argued)",
   "BR-54 remaining consumers: preview/Office/artifacts/inbox file delivery, search/ripgrep consumers in composition",
   "approval allowed-once/rejected grant path (answer API refuses protected-effect-unavailable — see escalation-approval-wedge-reproduced leg; grant resolution never reached)",
-  "BR-65 token drift/expiry negatives in real app (unit-tested); document-import cancel path observed once",
+  "BR-65 token drift/expiry negatives in real app — RESOLVED 2026-11-27 (see br65-source-token-negatives-live leg: source-drifted/source-token-unknown/source-token-expired all verified); document-import cancel path observed once; non-darwin unverified",
   "protected-root write-denial in non-tmp fixture layout (current fixture root nests inside writable /private/tmp; production layout would deny)"
  ]
 }
