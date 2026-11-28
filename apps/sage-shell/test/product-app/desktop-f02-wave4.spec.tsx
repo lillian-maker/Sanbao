@@ -106,7 +106,7 @@ describe('Wave 4 F02: Task Detail 69-Frame Full State Closure', () => {
     }))
     expect(approvalDom.querySelector('button')).toBeNull()
     expect(approvalDom.querySelector('summary[aria-label^="查看执行范围与消耗估算 "]')).not.toBeNull()
-    expect(approvalDom.textContent).toContain('预计消耗与范围')
+    expect(approvalDom.textContent).toContain('预计影响与范围')
     expect(approvalDom.textContent).toContain('/work/de-shop')
 
     // ⌘⇧F shortcut triggers forkDesktopDraft on active session

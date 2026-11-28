@@ -238,7 +238,8 @@ describe('desktop session reads source projections instead of prototype observat
     })
     const section = node.querySelector('.approvals-section')
     expect(section).not.toBeNull()
-    expect(section?.textContent).toContain('run_shell')
+    expect(section?.querySelector('.approval-card')?.getAttribute('data-approval-tool')).toBe('run_shell')
+    expect(section?.textContent).toContain('执行步骤')
     expect(section?.querySelector('button')).toBeNull()
   })
 

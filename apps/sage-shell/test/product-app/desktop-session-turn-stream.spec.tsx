@@ -77,7 +77,8 @@ describe('W8-B turn stream transcript', () => {
     expect(stream.querySelectorAll('.assistant-message')).toHaveLength(1)
     expect(stream.querySelector('.reply-body')?.textContent).toBe('库存充足')
     expect(stream.querySelectorAll('.stream-tool')).toHaveLength(2)
-    expect(stream.querySelector('[data-tool-call="call-1"] .stream-tool-name')?.textContent).toBe('read')
+    expect(stream.querySelector('[data-tool-call="call-1"] .stream-tool-name')?.textContent).toBe('查看资料')
+    expect(stream.querySelector('[data-tool-call="call-1"] .stream-tool')?.getAttribute('data-tool-name')).toBe('read')
     // Reasoning rides its own disclosure, not the reply body.
     expect(stream.querySelector('.reasoning-block')?.textContent).toContain('需要先读表')
     // The flat assistant blob must not appear a second time outside the stream.
@@ -88,7 +89,8 @@ describe('W8-B turn stream transcript', () => {
     const node = renderSession({ turns: TURNS, approvals: PENDING_APPROVAL })
     const card = node.querySelector('.turn-stream .approval-card')
     expect(card).not.toBeNull()
-    expect(card?.textContent).toContain('write')
+    expect(card?.getAttribute('data-approval-tool')).toBe('write')
+    expect(card?.textContent).toContain('生成文件')
     // The card sits inside the same part slot as its tool row.
     const slot = card?.closest('.turn-stream-part')
     expect(slot?.querySelector('[data-tool-call="call-1"]')).not.toBeNull()
@@ -102,7 +104,9 @@ describe('W8-B turn stream transcript', () => {
       approvals: { ...PENDING_APPROVAL, pending: [{ requestId: 'ap-2', toolName: 'exec', callId: null, reason: null, withdrawable: false }] },
     })
     expect(node.querySelector('.turn-stream .approval-card')).toBeNull()
-    expect(node.querySelector('.session-pending .approval-card')?.textContent).toContain('exec')
+    const pendingCard = node.querySelector('.session-pending .approval-card')
+    expect(pendingCard?.getAttribute('data-approval-tool')).toBe('exec')
+    expect(pendingCard?.textContent).toContain('处理数据')
   })
 
   it('anchors a pending clarification at the run\'s ask_user_question call', () => {
@@ -189,5 +193,37 @@ describe('W8-B turn stream transcript', () => {
     // Settled facts are not duplicated into the strip — they live in the conversation tail.
     expect(node.querySelector('.session-pending .approval-card')).toBeNull()
     expect(node.textContent).toContain('已失效')
+  })
+
+  it('keeps engineering names and diff counts out of the default DOM (X-C02, ADR-0546 §6.3)', () => {
+    const engineeringTurns: readonly DesktopTurnStream[] = [{
+      runSeq: 20, turn: 2, startedAt: 300, endedAt: 400, endKind: 'completed', endError: null,
+      partsTruncated: false,
+      parts: [
+        { kind: 'user', requestId: 'req-2', text: '改一下标题', files: [], seq: 19 },
+        { kind: 'tool', callId: 'call-3', name: 'bash', file: 'run.sh', turn: 2, step: 1,
+          state: 'running', startedAt: 310, endedAt: null, added: null, removed: null, hunks: [],
+          resultType: null, resultText: null, seq: 20 },
+        { kind: 'tool', callId: 'call-4', name: 'apply_patch', file: 'listing.csv', turn: 2, step: 2,
+          state: 'done', startedAt: 320, endedAt: 330, added: 12, removed: 4, hunks: [],
+          resultType: null, resultText: null, seq: 21 },
+      ],
+    }]
+    const node = renderSession({ turns: engineeringTurns })
+    const streamText = node.querySelector('.turn-stream')?.textContent ?? ''
+    // §6.3 banned words never reach the default view.
+    expect(streamText).not.toContain('bash')
+    expect(streamText).not.toContain('apply_patch')
+    expect(streamText).not.toContain('+12')
+    expect(streamText).not.toContain('−4')
+    expect(streamText).not.toContain('tokens')
+    // The verbs replace them.
+    expect(streamText).toContain('处理数据')
+    expect(streamText).toContain('修改文件')
+    expect(streamText).toContain('进行中')
+    expect(streamText).toContain('完成')
+    // Raw facts survive on data-* attributes for the tech-detail path.
+    expect(node.querySelector('[data-tool-call="call-3"] .stream-tool')?.getAttribute('data-tool-name')).toBe('bash')
+    expect(node.querySelector('[data-tool-call="call-4"] .stream-tool')?.getAttribute('data-diff')).toContain('+12')
   })
 })

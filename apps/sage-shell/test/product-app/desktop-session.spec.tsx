@@ -613,7 +613,7 @@ describe('default desktop session submission lifecycle', () => {
       },
     })
     const { container } = await mount(async () => withApprovals)
-    expect(container.querySelector('.approvals-section')?.textContent).toContain('run_shell')
+    expect(container.querySelector('.approvals-section .approval-card')?.getAttribute('data-approval-tool')).toBe('run_shell')
     expect(container.textContent).toContain('需要读取工作区')
     await click(control(container, '允许一次 run_shell'))
     const answer = fetcher.mock.calls.find(([url]) => url === '/.sage/session/approval-answer')
@@ -1576,7 +1576,7 @@ describe('the review summary through the real state read (QDR.P16.review.summary
       },
     })
     const mLegacy = await mount(async () => legacy)
-    expect(mLegacy.container.querySelector('.session-pending .approvals-section')?.textContent).toContain('run_shell')
+    expect(mLegacy.container.querySelector('.session-pending .approvals-section .approval-card')?.getAttribute('data-approval-tool')).toBe('run_shell')
 
     // 2. Malformed receipts/lapsed alongside valid pending card keeps pending card and shows partial warning
     const malformed = classifyDesktopState({
@@ -1590,7 +1590,7 @@ describe('the review summary through the real state read (QDR.P16.review.summary
     })
     const mMalformed = await mount(async () => malformed)
     const pendingBox = mMalformed.container.querySelector('.session-pending .approvals-section')
-    expect(pendingBox?.textContent).toContain('write_file')
+    expect(pendingBox?.querySelector('.approval-card')?.getAttribute('data-approval-tool')).toBe('write_file')
     expect(pendingBox?.querySelector('[data-approval-warning]')?.textContent).toContain('部分回执或失效记录格式异常')
 
     // 3. Once pending is empty and only receipts/lapsed remain, the card moves out of .session-pending into .conversation as read-only (no decision buttons)

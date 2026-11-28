@@ -1,6 +1,7 @@
 import { Fragment, type ReactNode } from 'react'
 import { MarkdownText } from '../markdown.js'
 import { Icon } from './icons.js'
+import { toolStateLabel, toolVerb } from './session-copy.js'
 import { ReasoningDisclosure } from './session-message-items.js'
 import { MessageFlagBadge } from './session-message-flag.js'
 import { ApprovalPendingCard, ClarificationPendingCard } from './session-control-sections.js'
@@ -13,26 +14,26 @@ import type {
 import type { SessionControlResult } from './session-controls.js'
 import type { DesktopStreamPart, DesktopTurnStream } from './session-turns.js'
 
-const TOOL_STATE_LABEL: Readonly<Record<'running' | 'done' | 'failed', string>> = {
-  running: '运行中', done: '完成', failed: '失败',
-}
+// ADR-0546 D11 (X-C02): the default view speaks business copy from session-copy.ts.
+// The raw tool name, diff counts and the old labels stay on data-* attributes and the
+// tech-detail subtree — banned-word gate covers everything outside it.
 const TOOL_STATE_ICON: Readonly<Record<'running' | 'done' | 'failed', 'progress' | 'check' | 'close'>> = {
   running: 'progress', done: 'check', failed: 'close',
 }
 
-/** W8-B: one tool call as a compact in-flow row. Facts are the durable call/result pair —
- *  name, basename, state, bounded diff counts; the typed result body stays in the tool-results
- *  section (this row is the position marker, not a second result home). */
+/** W8-B (now X-C02): one tool call as a compact in-flow row. The default view names the
+ *  business verb (「处理数据」), never the raw tool name or diff counts; both survive on
+ *  data-tool-name / data-diff for the tech-detail subtree, which is exempt from the gate. */
 function StreamToolRow({ part }: { readonly part: Extract<DesktopStreamPart, { readonly kind: 'tool' }> }): ReactNode {
-  const counts = part.added !== null || part.removed !== null
+  const diff = part.added !== null || part.removed !== null
     ? ` +${String(part.added ?? 0)} −${String(part.removed ?? 0)}`
     : ''
   return <div className="stream-tool-slot" data-tool-call={part.callId}>
-    <div className="stream-tool" data-tool-state={part.state}>
+    <div className="stream-tool" data-tool-state={part.state} data-tool-name={part.name} {...(diff === '' ? {} : { 'data-diff': diff })}>
       <Icon name={TOOL_STATE_ICON[part.state]} size={13} />
-      <span className="stream-tool-name">{part.name}</span>
+      <span className="stream-tool-name">{toolVerb(part.name)}</span>
       {part.file !== null ? <span className="stream-tool-file">{part.file}</span> : null}
-      <span className="stream-tool-state">{TOOL_STATE_LABEL[part.state]}{counts}</span>
+      <span className="stream-tool-state">{toolStateLabel(part.state)}</span>
     </div>
     {part.resultText !== null && part.resultText !== ''
       ? <details className="stream-tool-result">

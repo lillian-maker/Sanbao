@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { Icon } from './icons.js'
+import { toolVerb } from './session-copy.js'
 import { describeControlRefusal, type SessionControlResult } from './session-controls.js'
 import type { DesktopApprovalGrantScope, DesktopApprovals, DesktopClarificationAnswer, DesktopClarifications, DesktopModelQueue, DesktopToolResultField, DesktopToolResults } from './session.js'
 import { describeReasonFamily, explainRefusal } from './reason-copy.js'
@@ -72,17 +73,22 @@ export function ApprovalPendingCard({ card, onAnswer, onWithdraw, matterRef, wor
     })
   }
   const risk = summarizeApprovalRisk(card.toolName, card.reason)
+  // X-C02 (ADR-0546 D11): the card head speaks the business verb; the raw tool name moves to
+  // data-approval-tool for the tech-detail path. Cost estimates speak usage ranges, not tokens.
+  // The policy summary's 「工具 X」 prefix is a raw-name carrier — strip it here (the policy
+  // file is outside this ticket's allowlist); the verb line replaces it in the default view.
+  const summaryBody = risk.targetSummary.replace(/^工具 \S+\s*/u, '')
   const estimateCopy = risk.riskLevel === 'high'
-    ? '预计消耗与范围：可能涉及外部写操作或本机命令 · 预计附加约 1,500–4,000 tokens'
+    ? '预计影响与范围：可能修改店铺数据或运行本机操作 · 用量较大'
     : risk.riskLevel === 'medium'
-      ? '预计消耗与范围：单次工作区文件或连接器交互 · 预计附加约 600–1,800 tokens'
-      : '预计消耗与范围：只读查询或局部检索 · 预计附加约 300–800 tokens'
-  return <div className="approval-card" data-risk-level={risk.riskLevel}>
+      ? '预计影响与范围：单次文件或连接器操作 · 用量中等'
+      : '预计影响与范围：只读查看或检索 · 用量较小'
+  return <div className="approval-card" data-risk-level={risk.riskLevel} data-approval-tool={card.toolName}>
     <div className="approval-card-head">
-      <span className="approval-tool">{card.toolName}</span>
+      <span className="approval-tool">{toolVerb(card.toolName)}</span>
       <span className="control-item-badge" data-risk={risk.riskLevel}>{risk.badgeLabel}</span>
     </div>
-    <p className="page-note approval-risk-summary">{risk.targetSummary}</p>
+    <p className="page-note approval-risk-summary">{summaryBody === '' ? `${toolVerb(card.toolName)} · 需要你确认` : summaryBody}</p>
     <details className="approval-estimate-details">
       <summary aria-label={`查看执行范围与消耗估算 ${card.toolName}`}>范围与估算</summary>
       <div className="approval-estimate-box" role="region" aria-label="授权范围与消耗估算详情">
