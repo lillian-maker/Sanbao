@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 
 import { Icon, type DesktopIconName } from './icons.js'
 import { formatDuration } from './session-artifact-rail.js'
+import { processToolAction } from './session-copy.js'
 import type { DesktopToolResult, DesktopToolResults, DesktopTurnProcess } from './session.js'
 import { ToolResultFieldView } from './session-control-sections.js'
 
@@ -25,10 +26,10 @@ interface ProcessToolMeta {
 }
 
 const PROCESS_TOOL_META: Readonly<Record<ProcessToolClass, ProcessToolMeta>> = {
-  shell: { cls: 'shell', label: '命令', icon: 'code', action: '运行命令' },
+  shell: { cls: 'shell', label: '处理数据', icon: 'code', action: '处理数据' },
   search: { cls: 'search', label: '检索', icon: 'search', action: '检索网页' },
-  question: { cls: 'question', label: '提问', icon: 'chat', action: '提问' },
-  file: { cls: 'file', label: '文件', icon: 'file', action: '查看文件' },
+  question: { cls: 'question', label: '提问', icon: 'chat', action: '向你提问' },
+  file: { cls: 'file', label: '资料', icon: 'file', action: '查看资料' },
   other: { cls: 'other', label: '其他', icon: 'bolt', action: '其他工具' },
 }
 
@@ -77,21 +78,10 @@ export function groupProcessResults(results: readonly DesktopToolResult[]): read
     .filter((group): group is ProcessGroup => group !== null)
 }
 
-/** B2: per-tool action verbs for item heads — the same names the class actions use, so a
- *  `web_search` row reads 「检索网页」 rather than its raw tool name. Unknown tools return
- *  null and keep their raw name: no action is invented for a tool the map does not know. */
-const PROCESS_TOOL_ACTION: Readonly<Record<string, string>> = {
-  bash: '运行命令', shell: '运行命令', exec: '运行命令', run_command: '运行命令', terminal: '运行命令',
-  web_search: '检索网页', WebSearch: '检索网页', search: '检索网页',
-  web_fetch: '读取网页', WebFetch: '读取网页', fetch: '读取网页',
-  ask_user_question: '提问', ask_user: '提问', question: '提问',
-  read: '查看文件', glob: '查看文件', grep: '查看文件', ls: '查看文件', list: '查看文件', file_read: '查看文件',
-  write: '写入文件', edit: '编辑文件', apply_patch: '编辑文件',
-}
-
-export function processToolAction(tool: string): string | null {
-  return PROCESS_TOOL_ACTION[tool] ?? null
-}
+/** B2 (now ADR-0546 D11): per-tool action verbs moved to `session-copy.ts` — the single
+ *  copy home. This re-export keeps existing call-site signatures; the bash family now
+ *  speaks 「处理数据」 per the business copy table (raw name stays in data-process-tool). */
+export { processToolAction } from './session-copy.js'
 
 /** The turn-process facts the group label may quote — the same projection the footer reads.
  *  Only the turn the process window belongs to gets stats; every other turn shows counts only. */

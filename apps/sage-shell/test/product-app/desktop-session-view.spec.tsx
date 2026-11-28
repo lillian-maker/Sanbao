@@ -319,7 +319,7 @@ describe('desktop session reads source projections instead of prototype observat
     expect(terminal?.querySelector('button')).toBeNull()
     const results = node.querySelector('[aria-label="工具结果"]')
     // B2: the row names the action in user terms, not the raw tool id.
-    expect(results?.textContent).toContain('运行命令')
+    expect(results?.textContent).toContain('处理数据')
     expect(results?.textContent).not.toContain('bash')
     expect(results?.textContent).toContain('退出码：0')
   })
@@ -342,7 +342,7 @@ describe('desktop session reads source projections instead of prototype observat
     const trajectory = node.querySelector('.rail-thread .process-trajectory')
     expect(trajectory).not.toBeNull()
     expect(trajectory?.querySelectorAll('li.tool-result-row')).toHaveLength(2)
-    expect(trajectory?.textContent).toContain('第 1 回合 · 处理了 1 项 · 运行命令×1')
+    expect(trajectory?.textContent).toContain('第 1 回合 · 处理了 1 项 · 处理数据×1')
     expect(trajectory?.textContent).toContain('第 2 回合 · 处理了 1 项 · 检索网页×1')
   })
 
