@@ -14,9 +14,9 @@ source: ai
 
 - 日期：2026-11-28
 - 需求源：`/Users/pray/project/Sage_hub/pr-opt/`（迭代一交接包 + 迭代二规划 v5 HTML + 飞书 51 条任务表）
-- 决策记录：[ADR-0546](../adr/ADR-0546.md)（会话层改版，异机交接重编号入仓）
-- 规范面：[会话层改版规格](../specs/2026-11-26-chat-ui-business-ux-spec.md)、[优化后执行票据](../plans/2026-11-28-chat-ux-coordination-tickets.md)
-- 现行并行程序：[billing-accounts 复用升级 BR-01–53](../plans/2026-11-26-billing-accounts-desktop-reuse-tickets.md)（ADR-0542）、[根归属 BR-54–65](../plans/2026-11-26-sage-root-ownership-tickets.md)（ADR-0543）
+- 决策记录：[ADR-0546](../../../adr/ADR-0546.md)（会话层改版，异机交接重编号入仓）
+- 规范面：[会话层改版规格](../../../specs/2026-11-26-chat-ui-business-ux-spec.md)、[优化后执行票据](../../../plans/2026-11-28-chat-ux-coordination-tickets.md)
+- 现行并行程序：[billing-accounts 复用升级 BR-01–53](../../../plans/2026-11-26-billing-accounts-desktop-reuse-tickets.md)（ADR-0542）、[根归属 BR-54–65](../../../plans/2026-11-26-sage-root-ownership-tickets.md)（ADR-0543）
 
 ## Problem
 

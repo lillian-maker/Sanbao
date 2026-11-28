@@ -164,6 +164,7 @@ source: human+ai
   - **BR-59**（blocked，contract）：任务②–⑤条文已签认（2026-11-27），合同面完整；阻塞＝依赖票BR-54–57未闭环＋本票展开。
   - **BR-60**（blocked，contract）：任务①–⑤条文已签认（2026-11-27），合同面完整；阻塞＝依赖票BR-58未闭环＋候选入口批准＋本票展开。
   - **复核结论**：54–58、62实证缺口均已在各票登记且归属明确；本次复核新增归属项仅两条——BR-56的MCP逐次审批腿被Sanbao#1外部阻塞、BR-54的agent文件工具类别归属待裁决（含与BR-62裁决适用范围的一并裁决）。59–60合同签认无缺口。任务①完成，任务②–⑤待依赖收口后展开。
+  - **Sanbao#1根因已定位（2026-11-28，SAGE_DISPATCH_PROBE实证）**：非授权物化问题——`createSessionPromptPersistencePort`对全部session-core操作无条件`startAttempt`，`activeAttemptId`单例使审批应答（pending⟺父attempt必active）结构性100%撞`active-attempt`→`protected-effect-unavailable`；同类缺陷波及pending/queue/preferences/feedback/artifact/plan等一切非attempt类保护效应。修复属ADR级设计决策，候选与证据见[缺陷分析note](../notes/proposed/architecture/2026-11-28-sanbao1-approval-persist-design-gap.md)与[Sanbao#1](https://github.com/zjgulai/Sanbao/issues/1)。
 
 ### BR-62 · 插件进程内I/O边界可行性
 - **仓／状态／依赖／P**：Sage；completed；BR-02；无，S＝O22及受管理执行范围。completed表示实验与裁决闭环（候选反驳＋信任边界不可证经用户裁决接受），不代表插件I/O边界存在。
