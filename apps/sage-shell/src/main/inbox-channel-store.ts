@@ -16,10 +16,10 @@
  * `unavailable`, never an empty list.
  */
 import { randomUUID } from 'node:crypto'
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { join } from 'node:path'
 
 import type { InboxChannelSource, InboxChannelStatus, InboxChannelType, InboxChannelWriteRequest, InboxDeliveryMode } from '../appservice/contracts.js'
+import { readEnvelope, writeEnvelope } from './atomic-json-store.js'
 import { isRecord } from '../base/record.js'
 
 export type { InboxChannelSource, InboxChannelStatus, InboxChannelType, InboxDeliveryMode } from '../appservice/contracts.js'
@@ -137,36 +137,15 @@ function parseChannel(value: unknown): InboxChannelRecord | null {
 
 export function readInboxChannels(root: string): InboxChannelRead {
   const filePath = inboxChannelsPath(root)
-  if (!existsSync(filePath)) return { state: 'read', channels: [], capturedAt: new Date().toISOString() }
-  try {
-    const parsed: unknown = JSON.parse(readFileSync(filePath, 'utf8'))
-    if (!isRecord(parsed) || parsed.schemaVersion !== INBOX_CHANNELS_SCHEMA || !Array.isArray(parsed.entries)) {
-      return { state: 'unavailable' }
-    }
-    const channels: InboxChannelRecord[] = []
-    for (const item of parsed.entries) {
-      const record = parseChannel(item)
-      if (record === null) return { state: 'unavailable' }
-      channels.push(record)
-    }
-    return { state: 'read', channels, capturedAt: new Date().toISOString() }
-  } catch {
-    return { state: 'unavailable' }
-  }
+  const channels = readEnvelope(filePath, INBOX_CHANNELS_SCHEMA, parseChannel)
+  if (channels === 'absent') return { state: 'read', channels: [], capturedAt: new Date().toISOString() }
+  if (channels === 'invalid') return { state: 'unavailable' }
+  return { state: 'read', channels, capturedAt: new Date().toISOString() }
 }
 
 function writeChannels(root: string, channels: readonly InboxChannelRecord[]): boolean {
   const filePath = inboxChannelsPath(root)
-  const tmp = `${filePath}.${randomUUID()}.tmp`
-  try {
-    mkdirSync(dirname(filePath), { recursive: true, mode: 0o700 })
-    writeFileSync(tmp, `${JSON.stringify({ schemaVersion: INBOX_CHANNELS_SCHEMA, entries: channels }, null, 2)}\n`, { encoding: 'utf8', mode: 0o600, flag: 'wx' })
-    renameSync(tmp, filePath)
-    return true
-  } catch {
-    try { rmSync(tmp, { force: true }) } catch {}
-    return false
-  }
+  return writeEnvelope(filePath, INBOX_CHANNELS_SCHEMA, channels)
 }
 
 const reject = (code: string, message: string): InboxChannelWriteOutcome => ({ state: 'rejected', code, message })

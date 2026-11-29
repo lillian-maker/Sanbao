@@ -6,11 +6,10 @@
  * distillation path also reads the store. Keeping the IO here makes the runtime
  * module graph a DAG: memory-candidates -> memory-store -> this module.
  */
-import { randomUUID } from 'node:crypto'
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { join } from 'node:path'
 
 import type { MemoryCategory, MemorySource } from '../appservice/contracts.js'
+import { readEnvelope, writeEnvelope } from './atomic-json-store.js'
 import { isRecord } from '../base/record.js'
 
 export const MEMORY_CANDIDATES_SCHEMA = 'sage.memory.candidates.v1'
@@ -58,38 +57,13 @@ function parseCandidate(value: unknown): MemoryCandidateRecord | null {
 
 export function readMemoryCandidates(root: string): MemoryCandidatesRead {
   const filePath = memoryCandidatesPath(root)
-  if (!existsSync(filePath)) return { state: 'read', candidates: [] }
-  try {
-    const parsed: unknown = JSON.parse(readFileSync(filePath, 'utf8'))
-    if (!isRecord(parsed) || parsed.schemaVersion !== MEMORY_CANDIDATES_SCHEMA || !Array.isArray(parsed.entries)) {
-      return { state: 'unavailable' }
-    }
-    const candidates: MemoryCandidateRecord[] = []
-    for (const raw of parsed.entries) {
-      const rec = parseCandidate(raw)
-      if (rec === null) return { state: 'unavailable' }
-      candidates.push(rec)
-    }
-    return { state: 'read', candidates }
-  } catch {
-    return { state: 'unavailable' }
-  }
+  const candidates = readEnvelope(filePath, MEMORY_CANDIDATES_SCHEMA, parseCandidate)
+  if (candidates === 'absent') return { state: 'read', candidates: [] }
+  if (candidates === 'invalid') return { state: 'unavailable' }
+  return { state: 'read', candidates }
 }
 
 export function writeMemoryCandidates(root: string, entries: readonly MemoryCandidateRecord[]): boolean {
   const filePath = memoryCandidatesPath(root)
-  const tmp = `${filePath}.${randomUUID()}.tmp`
-  try {
-    mkdirSync(dirname(filePath), { recursive: true, mode: 0o700 })
-    writeFileSync(
-      tmp,
-      `${JSON.stringify({ schemaVersion: MEMORY_CANDIDATES_SCHEMA, entries }, null, 2)}\n`,
-      { encoding: 'utf8', mode: 0o600, flag: 'wx' },
-    )
-    renameSync(tmp, filePath)
-    return true
-  } catch {
-    try { rmSync(tmp, { force: true }) } catch { /* best-effort */ }
-    return false
-  }
+  return writeEnvelope(filePath, MEMORY_CANDIDATES_SCHEMA, entries)
 }

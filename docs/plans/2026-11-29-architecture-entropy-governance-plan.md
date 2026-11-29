@@ -90,13 +90,13 @@ source: human+ai
 | --- | --- | --- | --- | --- |
 | G-01 | 分层依赖方向 | 门禁执行层归属、方向、指名接缝与值导入环；消除 `profile → main` | 低：2 个文件迁移，11 处 import | 已完成：[ADR-0548](../adr/ADR-0548.md) |
 | G-02 | `isRecord` 规范实现 | `base/record.ts` 单一定义；114 处定义改为 import；门禁禁止重复定义 | 中：113 个文件各改 2 处 | 已完成：[ADR-0549](../adr/ADR-0549.md) |
-| G-03 | 密封账本读写 | `readEnvelope` / `writeEnvelope` 三份相同实现归一；评估 47 个手写原子写是否可收敛到一个模块 | 中：store 文件是活跃开发面 | 未开始 |
+| G-03 | 密封账本读写 | 8 个信封 store 的读写归一到 `main/atomic-json-store.ts`；其余 39 个手写原子写并入 G-09 逐个比对 | 中：store 文件是活跃开发面 | 已完成：[ADR-0550](../adr/ADR-0550.md) |
 | G-04 | security 内核编解码原语 | 逐个比对 9 个内核文件的 `freezeDeep`、`exact*`、`inspectPlainRecord`、`canonicalJson`；相同语义归一 | 低：security 目录近期改动少 | 未开始 |
 | G-05 | 哈希原语 | `sha256` / `sha256Hex` / `hashUrn` 归一 | 低 | 未开始 |
 | G-06 | renderer 请求原语 | `post`、`timeoutSignal`、`identityRefusal` 归一为一个 client 原语模块 | 高：renderer 是会话改版的活跃面，包体预算余量小 | 未开始 |
 | G-07 | 桥应答归一 | main 的 12 份 `asAnswer` 与 `callBridgeAnswer` 归一 | 中 | 未开始 |
 | G-08 | 基座版本单一来源 | 一个常量源；文案插值；生成链与门禁对齐 | 中：触及生成文件与 `plugin-market-registry` 门禁 | 未开始 |
-| G-09 | 数据文件路径单一来源 | 多模块共享的数据文件名收敛到一个路径模块，并登记每个文件的唯一写者 | 中 | 未开始 |
+| G-09 | 数据文件路径与原子写单一来源 | 多模块共享的数据文件名收敛到一个路径模块，并登记每个文件的唯一写者；其余 39 个手写原子写逐个比对后并入 `writeAtomicJson0600` | 中 | 未开始 |
 | G-10 | 业务逻辑迁出界面目录 | `expert-skill-bundles`、`overseas-commerce-engine`、`relay-hub-engine` 迁出 `product/app/desktop/` | 高：大文件移动，与会话改版并行 | 待确认 |
 | G-11 | `main/` 与 `desktop/` 按模块分目录 | 按 §1 的产品模块建子目录 | 高：近 400 个文件移动 | 待确认 |
 | G-12 | 环境变量与日志的统一入口 | 一个读取模块；一个日志接口 | 低 | 未开始 |
@@ -109,6 +109,7 @@ source: human+ai
 | 2026-11-29 | 基线 | worktree 首次 `pnpm run gate`：62/63；失败项为 `sage-shell-quality` 的 `test:electron` 段 1 个用例（`result.fatal` 非空）。`test/desktop-first-run.spec.ts` 与 `test/desktop-send.spec.ts` 单独运行各 1/1 通过。失败与机器负载相关，原因未确认 | 运行时负载读数 10.85/14.58/14.71（8 核） |
 | 2026-11-29 | G-01 | `profile → main` 反向依赖 2 → 0；门禁 `sage-architecture-rules` 上线；`pnpm run gate` 65/65，退出码 0 | [ADR-0548](../adr/ADR-0548.md)、[Note](../notes/implemented/architecture/2026-11-29-sage-shell-layer-rules.md) |
 | 2026-11-29 | G-02 | 记录守卫定义 114 → 1；renderer bundle 减少 2,783 字节；首次 gate 64/65（Host 运行时清单缺 `base/record.js`，`session-control-real` 失败），补清单并新增 Host 运行时闭包规则后 `pnpm run gate` 65/65，退出码 0 | [ADR-0549](../adr/ADR-0549.md)、[Note](../notes/implemented/architecture/2026-11-29-canonical-record-guard.md) |
+| 2026-11-29 | G-03 | 信封读写实现 8 → 1；9 个文件净减 182 行；`pnpm run gate` 65/65，退出码 0 | [ADR-0550](../adr/ADR-0550.md)、[Note](../notes/implemented/architecture/2026-11-29-sealed-envelope-store.md) |
 
 ## 5. 待确认
 

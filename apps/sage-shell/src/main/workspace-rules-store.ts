@@ -17,10 +17,10 @@
  * An absent file is an honest empty read; a malformed file is `unavailable`.
  */
 import { randomUUID } from 'node:crypto'
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { join } from 'node:path'
 
 import type { WorkspaceRuleRecord, WorkspaceRuleVersion, WorkspaceRuleWriteRequest, WorkspaceRuleWriteOutcome } from '../appservice/contracts.js'
+import { readEnvelope, writeEnvelope } from './atomic-json-store.js'
 import { isRecord } from '../base/record.js'
 
 export type { WorkspaceRuleRecord, WorkspaceRuleVersion, WorkspaceRuleWriteOutcome } from '../appservice/contracts.js'
@@ -67,42 +67,12 @@ export function workspaceRulesPath(root: string): string {
   return join(root, 'workspace-rules', 'rules.json')
 }
 
-function readRules(filePath: string): readonly WorkspaceRuleRecord[] | 'absent' | 'invalid' {
-  if (!existsSync(filePath)) return 'absent'
-  try {
-    const parsed: unknown = JSON.parse(readFileSync(filePath, 'utf8'))
-    if (!isRecord(parsed) || parsed.schemaVersion !== WORKSPACE_RULES_SCHEMA || !Array.isArray(parsed.entries)) return 'invalid'
-    const entries: WorkspaceRuleRecord[] = []
-    for (const item of parsed.entries) {
-      const record = parseRule(item)
-      if (record === null) return 'invalid'
-      entries.push(record)
-    }
-    return entries
-  } catch {
-    return 'invalid'
-  }
-}
-
-function writeRules(filePath: string, entries: readonly WorkspaceRuleRecord[]): boolean {
-  const tmp = `${filePath}.${randomUUID()}.tmp`
-  try {
-    mkdirSync(dirname(filePath), { recursive: true, mode: 0o700 })
-    writeFileSync(tmp, `${JSON.stringify({ schemaVersion: WORKSPACE_RULES_SCHEMA, entries }, null, 2)}\n`, { encoding: 'utf8', mode: 0o600, flag: 'wx' })
-    renameSync(tmp, filePath)
-    return true
-  } catch {
-    try { rmSync(tmp, { force: true }) } catch {}
-    return false
-  }
-}
-
 export type WorkspaceRulesStoreRead =
   | { readonly state: 'read'; readonly rules: readonly WorkspaceRuleRecord[]; readonly capturedAt: string }
   | { readonly state: 'unavailable' }
 
 export function readWorkspaceRules(root: string): WorkspaceRulesStoreRead {
-  const rules = readRules(workspaceRulesPath(root))
+  const rules = readEnvelope(workspaceRulesPath(root), WORKSPACE_RULES_SCHEMA, parseRule)
   if (rules === 'invalid') return { state: 'unavailable' }
   return { state: 'read', rules: rules === 'absent' ? [] : rules, capturedAt: new Date().toISOString() }
 }
@@ -120,7 +90,7 @@ const bounded = (value: unknown, max: number): value is string =>
 
 export function mutateWorkspaceRules(root: string, request: WorkspaceRuleWriteRequest): WorkspaceRuleWriteOutcome {
   const filePath = workspaceRulesPath(root)
-  const current = readRules(filePath)
+  const current = readEnvelope(filePath, WORKSPACE_RULES_SCHEMA, parseRule)
   if (current === 'invalid') return { state: 'unavailable' }
   const rules = current === 'absent' ? [] : [...current]
   const now = new Date().toISOString()
@@ -138,7 +108,7 @@ export function mutateWorkspaceRules(root: string, request: WorkspaceRuleWriteRe
       ruleId, workspaceRef: request.workspaceRef, title: request.title.trim(), body: request.body,
       status: 'active', createdAt: now, updatedAt: now, versions,
     }
-    if (!writeRules(filePath, [...rules, record])) return { state: 'unavailable' }
+    if (!writeEnvelope(filePath, WORKSPACE_RULES_SCHEMA, [...rules, record])) return { state: 'unavailable' }
     return { state: 'saved', entity: 'rule', id: ruleId, savedAt: now }
   }
 
@@ -148,7 +118,7 @@ export function mutateWorkspaceRules(root: string, request: WorkspaceRuleWriteRe
 
   if (request.kind === 'rule-remove') {
     const next = [...rules.slice(0, index), ...rules.slice(index + 1)]
-    if (!writeRules(filePath, next)) return { state: 'unavailable' }
+    if (!writeEnvelope(filePath, WORKSPACE_RULES_SCHEMA, next)) return { state: 'unavailable' }
     return { state: 'saved', entity: 'rule', id: existing.ruleId, savedAt: now }
   }
 
@@ -158,7 +128,7 @@ export function mutateWorkspaceRules(root: string, request: WorkspaceRuleWriteRe
     const versions = appendVersionSnapshot(existing.versions, target.body, now)
     const record: WorkspaceRuleRecord = { ...existing, body: target.body, updatedAt: now, versions }
     const next = [...rules.slice(0, index), record, ...rules.slice(index + 1)]
-    if (!writeRules(filePath, next)) return { state: 'unavailable' }
+    if (!writeEnvelope(filePath, WORKSPACE_RULES_SCHEMA, next)) return { state: 'unavailable' }
     return { state: 'saved', entity: 'rule', id: existing.ruleId, savedAt: now }
   }
 
@@ -171,7 +141,7 @@ export function mutateWorkspaceRules(root: string, request: WorkspaceRuleWriteRe
   const versions = nextBody === existing.body ? existing.versions : appendVersionSnapshot(existing.versions, nextBody, now)
   const record: WorkspaceRuleRecord = { ...existing, title: nextTitle, body: nextBody, updatedAt: now, versions }
   const next = [...rules.slice(0, index), record, ...rules.slice(index + 1)]
-  if (!writeRules(filePath, next)) return { state: 'unavailable' }
+  if (!writeEnvelope(filePath, WORKSPACE_RULES_SCHEMA, next)) return { state: 'unavailable' }
   return { state: 'saved', entity: 'rule', id: existing.ruleId, savedAt: now }
 }
 

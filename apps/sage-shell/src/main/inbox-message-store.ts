@@ -19,11 +19,11 @@
  * empty list. Same atomic-write discipline as every domain store.
  */
 import { randomUUID } from 'node:crypto'
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { join } from 'node:path'
 
 import type { InboxMessageWriteRequest } from '../appservice/contracts.js'
 import type { InboxChannelType } from './inbox-channel-store.js'
+import { readEnvelope, writeEnvelope } from './atomic-json-store.js'
 import { isRecord } from '../base/record.js'
 
 export const INBOX_MESSAGES_SCHEMA = 'sage.inbox.messages.v1'
@@ -103,36 +103,15 @@ function parseMessage(value: unknown): InboxMessageRecord | null {
 
 export function readInboxMessages(root: string): InboxMessageRead {
   const filePath = inboxMessagesPath(root)
-  if (!existsSync(filePath)) return { state: 'read', messages: [], capturedAt: new Date().toISOString() }
-  try {
-    const parsed: unknown = JSON.parse(readFileSync(filePath, 'utf8'))
-    if (!isRecord(parsed) || parsed.schemaVersion !== INBOX_MESSAGES_SCHEMA || !Array.isArray(parsed.entries)) {
-      return { state: 'unavailable' }
-    }
-    const messages: InboxMessageRecord[] = []
-    for (const item of parsed.entries) {
-      const record = parseMessage(item)
-      if (record === null) return { state: 'unavailable' }
-      messages.push(record)
-    }
-    return { state: 'read', messages, capturedAt: new Date().toISOString() }
-  } catch {
-    return { state: 'unavailable' }
-  }
+  const messages = readEnvelope(filePath, INBOX_MESSAGES_SCHEMA, parseMessage)
+  if (messages === 'absent') return { state: 'read', messages: [], capturedAt: new Date().toISOString() }
+  if (messages === 'invalid') return { state: 'unavailable' }
+  return { state: 'read', messages, capturedAt: new Date().toISOString() }
 }
 
 function writeMessages(root: string, messages: readonly InboxMessageRecord[]): boolean {
   const filePath = inboxMessagesPath(root)
-  const tmp = `${filePath}.${randomUUID()}.tmp`
-  try {
-    mkdirSync(dirname(filePath), { recursive: true, mode: 0o700 })
-    writeFileSync(tmp, `${JSON.stringify({ schemaVersion: INBOX_MESSAGES_SCHEMA, entries: messages }, null, 2)}\n`, { encoding: 'utf8', mode: 0o600, flag: 'wx' })
-    renameSync(tmp, filePath)
-    return true
-  } catch {
-    try { rmSync(tmp, { force: true }) } catch {}
-    return false
-  }
+  return writeEnvelope(filePath, INBOX_MESSAGES_SCHEMA, messages)
 }
 
 const reject = (code: string, message: string): InboxMessageWriteOutcome => ({ state: 'rejected', code, message })

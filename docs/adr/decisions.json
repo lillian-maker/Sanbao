@@ -21647,6 +21647,38 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0550",
+      "title": "ADR-0550 · 密封账本信封的读写只有一份实现：main/atomic-json-store.ts",
+      "status": "accepted（2026-11-29）",
+      "date": "2026-11-29",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "密封账本信封 { schemaVersion, entries } 的读写只有一份实现：apps/sage-shell/src/main/atomic-json-store.ts 的 readEnvelope 与 writeEnvelope。",
+          "constraints": [
+            "读取全有或全无：schema 不符或任一条目被拒即 invalid",
+            "absent 与空账本是不同答案",
+            "写入委托 writeAtomicJson0600，落盘字节不变"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "8 个信封 store 全部改用规范实现；各 store 只保留路径、schema、条目解析器与业务答案。",
+          "constraints": [
+            "不得保留同义别名",
+            "不改信封格式、权限位与对外类型"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "sage-architecture-rules 登记 readEnvelope 与 writeEnvelope 为规范原语，重复定义判红。",
+          "constraints": [
+            "其余手写原子写未逐个比对前不得并入"
+          ]
+        }
+      ]
     }
   ]
 }

@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
+import { isRecord } from '../base/record.js'
 
 export type WriteResult =
   | { readonly ok: true }
@@ -74,4 +75,31 @@ export function loadPersistedArray<T>(filePath: string | undefined, key: string)
 export function savePersistedArray(filePath: string | undefined, key: string, rows: readonly unknown[]): WriteResult {
   if (filePath === undefined) return { ok: true }
   return writeAtomicJson0600(filePath, { schemaVersion: 1, [key]: rows })
+}
+
+/**
+ * Sealed-ledger envelope `{ schemaVersion, entries }`. A read is all-or-nothing: a wrong schema
+ * or one entry the parser refuses makes the whole file `invalid`, so no caller ever works from
+ * a partial ledger. `absent` (no file yet) is a distinct answer, never folded into empty.
+ */
+export function readEnvelope<T>(filePath: string, schema: string, parse: (value: unknown) => T | null): readonly T[] | 'absent' | 'invalid' {
+  if (!existsSync(filePath)) return 'absent'
+  try {
+    const parsed: unknown = JSON.parse(readFileSync(filePath, 'utf8'))
+    if (!isRecord(parsed) || parsed.schemaVersion !== schema || !Array.isArray(parsed.entries)) return 'invalid'
+    const entries: T[] = []
+    for (const item of parsed.entries) {
+      const record = parse(item)
+      if (record === null) return 'invalid'
+      entries.push(record)
+    }
+    return entries
+  } catch {
+    return 'invalid'
+  }
+}
+
+/** Atomic 0600 write of one sealed-ledger envelope; false when the root is not writable. */
+export function writeEnvelope(filePath: string, schema: string, entries: readonly unknown[]): boolean {
+  return writeAtomicJson0600(filePath, { schemaVersion: schema, entries }).ok
 }

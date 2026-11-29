@@ -11,11 +11,11 @@
  * Fail closed: an unreadable file reads as `unavailable`, never as an empty ledger.
  */
 import { randomUUID } from 'node:crypto'
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { join } from 'node:path'
 
 import { REGRESSION_EVIDENCE_REF, type EvolutionProposalCarrier, type MemoryProposalView } from '../appservice/contracts.js'
 import { verifyImmutableEvolutionTarget } from './evolution-verifier.js'
+import { readEnvelope, writeEnvelope } from './atomic-json-store.js'
 import { isRecord } from '../base/record.js'
 
 const CARRIERS = new Set<EvolutionProposalCarrier>(['memory', 'workspace-rule', 'skill-md', 'model-routing'])
@@ -76,38 +76,15 @@ function parseProposal(value: unknown): MemoryProposalView | null {
 
 export function readProposals(root: string): ProposalRead {
   const filePath = proposalsPath(root)
-  if (!existsSync(filePath)) return { state: 'read', proposals: [] }
-  try {
-    const parsed: unknown = JSON.parse(readFileSync(filePath, 'utf8'))
-    if (!isRecord(parsed) || parsed.schemaVersion !== PROPOSALS_SCHEMA || !Array.isArray(parsed.entries)) {
-      return { state: 'unavailable' }
-    }
-    const proposals: MemoryProposalView[] = []
-    for (const entry of parsed.entries) {
-      const record = parseProposal(entry)
-      if (record === null) return { state: 'unavailable' }
-      proposals.push(record)
-    }
-    return { state: 'read', proposals }
-  } catch {
-    return { state: 'unavailable' }
-  }
+  const proposals = readEnvelope(filePath, PROPOSALS_SCHEMA, parseProposal)
+  if (proposals === 'absent') return { state: 'read', proposals: [] }
+  if (proposals === 'invalid') return { state: 'unavailable' }
+  return { state: 'read', proposals }
 }
 
 function writeProposals(root: string, proposals: readonly MemoryProposalView[]): boolean {
   const filePath = proposalsPath(root)
-  const tmp = `${filePath}.${randomUUID()}.tmp`
-  try {
-    mkdirSync(dirname(filePath), { recursive: true, mode: 0o700 })
-    writeFileSync(tmp, `${JSON.stringify({ schemaVersion: PROPOSALS_SCHEMA, entries: proposals }, null, 2)}\n`, {
-      encoding: 'utf8', mode: 0o600, flag: 'wx',
-    })
-    renameSync(tmp, filePath)
-    return true
-  } catch {
-    try { rmSync(tmp, { force: true }) } catch {}
-    return false
-  }
+  return writeEnvelope(filePath, PROPOSALS_SCHEMA, proposals)
 }
 
 export function createProposal(

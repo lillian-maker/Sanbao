@@ -22,10 +22,10 @@
  * empty list — same contract as the expert directory.
  */
 import { randomUUID } from 'node:crypto'
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { join } from 'node:path'
 
 import type { ReviewWriteRequest } from '../appservice/contracts.js'
+import { readEnvelope, writeEnvelope } from './atomic-json-store.js'
 import { isRecord } from '../base/record.js'
 
 export const REVIEW_REPORTS_SCHEMA = 'sage.reviews.reports.v1'
@@ -136,36 +136,6 @@ function parseFinding(value: unknown): ReviewFindingRecord | null {
     status: status as ReviewFindingStatus,
     appliedAt: appliedAt as string | null, dismissedAt: dismissedAt as string | null,
     createdAt, updatedAt,
-  }
-}
-
-function readEnvelope<T>(filePath: string, schema: string, parse: (value: unknown) => T | null): readonly T[] | 'absent' | 'invalid' {
-  if (!existsSync(filePath)) return 'absent'
-  try {
-    const parsed: unknown = JSON.parse(readFileSync(filePath, 'utf8'))
-    if (!isRecord(parsed) || parsed.schemaVersion !== schema || !Array.isArray(parsed.entries)) return 'invalid'
-    const entries: T[] = []
-    for (const item of parsed.entries) {
-      const record = parse(item)
-      if (record === null) return 'invalid'
-      entries.push(record)
-    }
-    return entries
-  } catch {
-    return 'invalid'
-  }
-}
-
-function writeEnvelope(filePath: string, schema: string, entries: readonly unknown[]): boolean {
-  const tmp = `${filePath}.${randomUUID()}.tmp`
-  try {
-    mkdirSync(dirname(filePath), { recursive: true, mode: 0o700 })
-    writeFileSync(tmp, `${JSON.stringify({ schemaVersion: schema, entries }, null, 2)}\n`, { encoding: 'utf8', mode: 0o600, flag: 'wx' })
-    renameSync(tmp, filePath)
-    return true
-  } catch {
-    try { rmSync(tmp, { force: true }) } catch {}
-    return false
   }
 }
 

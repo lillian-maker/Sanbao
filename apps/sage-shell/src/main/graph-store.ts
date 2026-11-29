@@ -20,8 +20,8 @@
  * empty list — same contract as the review and expert-directory stores.
  */
 import { randomUUID } from 'node:crypto'
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { existsSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
 
 import { EXPERT_REGISTRY } from '../product/expert-registry.generated.js'
 import type { GraphComputedEdgeKind, GraphEdgeKind, GraphEntityFactDraft, GraphEntityStatus, GraphEntityType, GraphWriteRequest } from '../appservice/contracts.js'
@@ -30,6 +30,7 @@ export type { GraphComputedEdgeKind, GraphEdgeKind, GraphEntityStatus, GraphEnti
 import { readExpertDirectory } from './expert-directory-store.js'
 import { readReviewStore } from './review-store.js'
 import type { MatterFlowRunRecord } from './qoder-domain-stores.js'
+import { readEnvelope, writeEnvelope } from './atomic-json-store.js'
 import { isRecord } from '../base/record.js'
 
 export const GRAPH_ENTITIES_SCHEMA = 'sage.graph.entities.v1'
@@ -168,36 +169,6 @@ function parseEdge(value: unknown): GraphEdgeRecord | null {
   if (typeof kind !== 'string' || !EDGE_KINDS.includes(kind as GraphEdgeKind)) return null
   if (!isIso(createdAt)) return null
   return { edgeId, fromId, toId, kind: kind as GraphEdgeKind, createdAt }
-}
-
-function readEnvelope<T>(filePath: string, schema: string, parse: (value: unknown) => T | null): readonly T[] | 'absent' | 'invalid' {
-  if (!existsSync(filePath)) return 'absent'
-  try {
-    const parsed: unknown = JSON.parse(readFileSync(filePath, 'utf8'))
-    if (!isRecord(parsed) || parsed.schemaVersion !== schema || !Array.isArray(parsed.entries)) return 'invalid'
-    const entries: T[] = []
-    for (const item of parsed.entries) {
-      const record = parse(item)
-      if (record === null) return 'invalid'
-      entries.push(record)
-    }
-    return entries
-  } catch {
-    return 'invalid'
-  }
-}
-
-function writeEnvelope(filePath: string, schema: string, entries: readonly unknown[]): boolean {
-  const tmp = `${filePath}.${randomUUID()}.tmp`
-  try {
-    mkdirSync(dirname(filePath), { recursive: true, mode: 0o700 })
-    writeFileSync(tmp, `${JSON.stringify({ schemaVersion: schema, entries }, null, 2)}\n`, { encoding: 'utf8', mode: 0o600, flag: 'wx' })
-    renameSync(tmp, filePath)
-    return true
-  } catch {
-    try { rmSync(tmp, { force: true }) } catch {}
-    return false
-  }
 }
 
 export function readGraphStore(root: string): GraphStoreRead {
