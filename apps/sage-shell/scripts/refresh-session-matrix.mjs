@@ -21,7 +21,7 @@ import { fileURLToPath } from 'node:url'
 const shellRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const lib = (relative) => import(`file://${join(shellRoot, 'lib', relative)}`)
 
-const { capabilityFaceOf } = await lib('main/session-controls-publication.js')
+const { capabilityFaceOf } = await lib('main/session/session-controls-publication.js')
 const {
   loadSessionPromptRequirementBundle,
   loadSessionPromptCapabilityRegistry,
@@ -29,8 +29,8 @@ const {
   SESSION_PROMPT_MATRIX_BUNDLE_REL_PATH,
 } = await lib('main/publication-bundle.js')
 const { computeTargetSemanticFromRequirement } = await lib('main/target-requirement-candidate.js')
-const { createSessionPromptTargetPort } = await lib('main/session-prompt-target.js')
-const { createSessionPromptRegistryPort } = await lib('main/session-prompt-registry.js')
+const { createSessionPromptTargetPort } = await lib('main/session/session-prompt-target.js')
+const { createSessionPromptRegistryPort } = await lib('main/session/session-prompt-registry.js')
 const { contentDigestOf } = await lib('main/capability-entry-derivation.js')
 const { parseCapabilityRegistrySnapshot } = await lib('security/capability-registry.js')
 const {

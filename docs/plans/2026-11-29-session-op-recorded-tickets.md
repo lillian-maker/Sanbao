@@ -23,7 +23,7 @@ source: human+ai
 | --- | --- | --- |
 | S1 | 已完成 | 域函数名为 `recordSessionDecision`；载荷为扁平形状，身份字段是 `requestId`（票面写 `decisionId`）；投影进 `sessionOps[]`。 |
 | S2 | 已完成 | requirement 声明门对所有操作保留（票面 S2-2 写「包进 `if (createsAttempt)`」，与 ADR-0548 D6 冲突）；另删除 dispatch 内的控制操作同步闭合（票面未列）。 |
-| S3 | 未开始 | 前置条件是用户签认 publication requirement 快照的扩充。 |
+| S3 | 关闭，不执行 | 用户已签认。执行前逐项核实：票面点名的操作不经 persist 步，扩充快照不解锁任何操作。见 [ADR-0559](../adr/ADR-0559.md)。 |
 | S4 | 部分完成 | S4-1 词表 pin 已为 14 型。S4-2 实机验证、S4-3 `gate:full`、S4-4 根因 Note 转 implemented 的状态见实施记录。 |
 
 ## S1 · 域内核事件 + codec + projector（一票，fits-one-run）

@@ -4,6 +4,7 @@
 
 | 编号 | 标题 | 状态 | 决策记录 |
 | --- | --- | --- | --- |
+| ADR-0559 | ADR-0548 的 S3 不执行：逐项核实后，非 session 家族操作经前置准入与 main 侧 runner 生效，不经 persist 步；dispatch 步只能执行 9 个操作且其 actionScope 全部已声明；扩充 requirement 快照不解锁任何操作。不变量「dispatch 步能执行的操作必须已声明 actionScope」由用例执行。 | accepted（2026-11-29） | [Note](../notes/implemented/architecture/2026-11-29-session-op-s3-closure.md) |
 | ADR-0558 | `freezeDeep` 只有一个定义：`base/freeze.ts`，采用不执行访问器的描述符版（14 处 → 1；原有 10 处描述符版与 4 处取值版对纯数据对象同义）；`sage-architecture-rules` 登记规范原语；`external-capability.ts` 的 import 允许列表加 `../base/freeze.js`。 | accepted（2026-11-29） | [Note](../notes/implemented/architecture/2026-11-29-canonical-deep-freeze.md) |
 | ADR-0557 | `src/main/` 与 `src/product/app/desktop/` 的同前缀模块族（成员不少于 4 个）进同名子目录，文件名不变：main 7 族 56 个文件、desktop 8 族 87 个文件；组合根、打包固定路径文件、样式表与不成族的文件留在顶层；枚举源文件的用例必须递归并断言数量下限。 | accepted（2026-11-29） | [Note](../notes/implemented/architecture/2026-11-29-module-family-subdirectories.md) |
 | ADR-0556 | 主进程与界面共用的业务逻辑（电商规则引擎、模型路由引擎、专家技能包与工具策略，共 9 个模块）迁出界面目录，住进 `src/product/experts/`、`commerce/`、`models/`；转发模块 `commerce-runtime-contracts.ts` 删除；main 层不再允许 import `product/app/`（收窄 ADR-0549 D2）；行数普查同时覆盖新目录。 | accepted（2026-11-29） | [Note](../notes/implemented/architecture/2026-11-29-shared-product-logic-out-of-ui.md) |

@@ -42,6 +42,7 @@ source: human+ai
 - 人工处理的 9 处：一条普查用拼接字符串读取 store 文件；五条普查用 `[…].join('-')` 拼文件名；一条 spec 的目录变量不叫 `desktopDir`；一条普查按精确文件名豁免 `session-window-bag.ts`；一条门禁按源码文本断言相对 import。
 - 构建产物目录 `lib/` 不会自动删除旧位置的产物。本批验证前删除了 459 个旧位置的产物文件；否则探针脚本会加载到旧文件，掩盖路径没有改对的情况。
 - `src/main/` 余下 137 个与 `desktop/` 余下 104 个顶层文件没有归类，列入任务池 G-11b。
+- 提交后发现一处遗漏：三个 publication 维护脚本经本地 helper 以 `lib('main/<文件>.js')` 的形式加载构建产物，脚本没有识别这种写法，9 处路径仍指向旧位置。没有门禁运行这些脚本。已修正路径，并新增 `test/scripts-lib-imports.spec.ts`：`scripts/*.mjs` 里每个 `lib(...)` 与 `../lib/...` 路径必须有对应的源文件。
 
 ## Verification
 

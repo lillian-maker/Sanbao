@@ -21566,7 +21566,7 @@
     {
       "id": "ADR-0548",
       "title": "ADR-0548 · session-core 保护效应 persist 分流：决定/控制类操作不铸 attempt",
-      "status": "accepted（2026-11-29 用户签认；S1–S2 已实施，实施裁决见 [ADR-0555](ADR-0555.md)；S3 待签认）",
+      "status": "accepted（2026-11-29 用户签认；S1–S2 已实施，实施裁决见 [ADR-0555](ADR-0555.md)；S3 经核实不执行，见 [ADR-0559](ADR-0559.md)）",
       "date": "2026-11-29",
       "decisions": [
         {
@@ -21615,7 +21615,7 @@
         },
         {
           "id": "D6",
-          "text": "射程两段：第一段 session.send + approval/pending/queue/schedule 全部非 attempt ops；第二段非 session 家族 op 走独立治理票扩 publication requirement 快照。",
+          "text": "射程两段：第一段 session.send + approval/pending/queue/schedule 全部非 attempt ops；第二段非 session 家族 op 走独立治理票扩 publication requirement 快照。〔第二段的前提经核实不成立，不执行，见 ADR-0559〕",
           "constraints": [
             "本 ADR 代码改动不得夹带 publication governance 数据变更",
             "第二段完成前非 session 家族 op 维持 requirement 死点现状，不得以放宽准入绕过"
@@ -21968,6 +21968,30 @@
           "text": "security 内核文件新增对 base 层的 import 时，对应 spec 的允许列表同步加一项并保持逐项相等。",
           "constraints": [
             "本批只涉及 external-capability.ts 的 ../base/freeze.js"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0559",
+      "title": "ADR-0559 · ADR-0548 的 S3 不执行",
+      "status": "accepted（2026-11-29；用户已签认 S3，本 ADR 记录执行前核实出的事实与「不执行」的处置，由用户复核）",
+      "date": "2026-11-29",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "ADR-0548 的 S3 不执行：非 session 家族操作经前置准入与 main 侧 runner 生效，不经 persist 步；扩充 requirement 快照不解锁任何操作。",
+          "constraints": [
+            "不得为没有 dispatch handler 的操作编写 requirement 条目",
+            "出货的 publication 三件套保持原样"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "dispatch 步能执行的每个操作，其 actionScope 必须已在出货的 requirement 快照里声明；由 session-prompt-persistence.spec 的用例逐个核对。",
+          "constraints": [
+            "给 dispatch 步新增操作且其 actionScope 未声明时，走 publication 封印流程并由用户签认 owner decision",
+            "该用例同时钉住 dispatch 步的操作清单，清单变化必须显式修改用例"
           ]
         }
       ]

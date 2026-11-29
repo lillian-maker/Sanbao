@@ -17,6 +17,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createSageAppServiceProviders } from '../src/main/app-service.js'
 import { createActiveMatterContext } from '../src/main/active-matter-context.js'
 import { createSessionPromptPersistencePort } from '../src/main/session/session-prompt-persistence.js'
+import { ACTION_AUTHORITY_TABLE } from '../src/main/action-authority-table.js'
 import { createSessionPromptAttemptStore } from '../src/main/session/session-prompt-attempt-store.js'
 import { buildSessionPromptEvaluationEvidence } from '../src/main/session/session-prompt-evaluation-evidence.js'
 import { loadSessionPromptRequirementBundle } from '../src/main/publication-bundle.js'
@@ -753,6 +754,31 @@ describe('the persist fork (ADR-0548)', () => {
     const { reopened, projection } = loadProjection(harness)
     expect(projection.sessionOps).toEqual([])
     expect(reopened.compatibilityEvaluationEvidence.load('evaluation:sage.fork-pref').kind).toBe('not-found')
+  })
+
+  it('declares a requirement scope for every operation the dispatch step can execute (D6)', () => {
+    // The declaration gate refuses an undeclared scope for every operation. That is only safe
+    // while each operation with a real dispatch handler has its scope in the shipped snapshot:
+    // a new handler without a declared scope would be dead on arrival. Operations that have no
+    // dispatch handler never depend on this step — they run through the precheck and a
+    // main-owned runner — so an undeclared scope costs them nothing.
+    const dispatchSource = readFileSync(join(APP_ROOT, 'src/main/session/session-prompt-dispatch.ts'), 'utf8')
+    const start = dispatchSource.indexOf('function prepareDispatch(')
+    const prepare = dispatchSource.slice(start, dispatchSource.indexOf('\nexport function createSessionPromptDispatchPort('))
+    const executable = [...new Set([...prepare.matchAll(/case '([a-z][a-z0-9.-]+)'/gu)].map((match) => match[1]!))].sort()
+    expect(executable).toEqual([
+      'schedule.create', 'schedule.delete',
+      'session.approval.answer', 'session.approval.withdraw',
+      'session.pending.edit', 'session.pending.remove',
+      'session.queue.edit', 'session.queue.remove',
+      'session.send',
+    ])
+
+    const bundle = loadSessionPromptRequirementBundle()
+    if (!bundle.ok) throw new Error(bundle.reason)
+    const declared = new Set(bundle.snapshot.entries.flatMap((entry) => entry.actionRequirements.map((action) => action.actionScope)))
+    expect([...declared].sort()).toEqual(['session.approval', 'session.pending', 'session.prompt', 'session.queue'])
+    expect(executable.filter((operation) => !declared.has(ACTION_AUTHORITY_TABLE[operation]?.actionScope ?? ''))).toEqual([])
   })
 
   it('fails closed on an answer outside the vocabulary and on evidence minted for another request', async () => {

@@ -125,6 +125,8 @@ source: human+ai
 | 2026-11-29 | G-11 | 15 个模块族、143 个文件进子目录；12 处顶层枚举改为递归。`pnpm run gate` 64/65：单测段 1 项在负载 19 时失败，其余（含 `test:electron`）通过；该 spec 单独执行与整段 `pnpm run test` 重跑均通过（4124 项） | [ADR-0557](../adr/ADR-0557.md)、[Note](../notes/implemented/architecture/2026-11-29-module-family-subdirectories.md) |
 | 2026-11-29 | G-10、G-11 复验 | 在 `754a44ef` 上重跑 `pnpm run gate`：65/65，objects 1283/1283，退出码 0。随后 fast-forward 活跃分支 | `ok 65/65 项通过（mode=quick…failed=0）` |
 | 2026-11-29 | G-04（第一片） | `freezeDeep` 定义 14 → 1；`pnpm run gate` 65/65，退出码 0 | [ADR-0558](../adr/ADR-0558.md)、[Note](../notes/implemented/architecture/2026-11-29-canonical-deep-freeze.md) |
+| 2026-11-29 | Sanbao#1 S3 | 用户签认后逐项核实：dispatch 步只能执行 9 个操作，其作用域全部已声明；S3 点名的操作不经 persist 步。S3 关闭，不执行；不变量写成用例 | [ADR-0559](../adr/ADR-0559.md) |
+| 2026-11-29 | G-11 补漏 | 三个 publication 脚本的 9 处 `lib('main/…')` 路径随迁移修正；新增用例核对 `scripts/*.mjs` 引用的构建产物都有源文件 | `test/scripts-lib-imports.spec.ts` |
 
 ## 5. 待确认
 
