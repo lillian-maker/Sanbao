@@ -12,7 +12,7 @@ source: human+ai
 
 # isIso 与 mintId 规范实现归一记录
 
-- 决策：[ADR-0551](../../../adr/ADR-0551.md)
+- 决策：[ADR-0552](../../../adr/ADR-0552.md)
 - 治理计划：[架构降熵治理计划](../../../plans/2026-11-29-architecture-entropy-governance-plan.md)
 
 ## Problem

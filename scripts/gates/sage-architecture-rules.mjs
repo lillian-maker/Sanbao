@@ -1,5 +1,5 @@
 /**
- * Sage Shell architecture rules gate (ADR-0548).
+ * Sage Shell architecture rules gate (ADR-0549).
  *
  * One static scan over `apps/sage-shell/src`, four rules:
  *

@@ -33,7 +33,7 @@
 | `sage-product-boundary` | 是 | Sage renderer 只消费固定 `/.sage/*` 合同；Capability Adapter 是唯一允许访问 host connection 的产品接缝（[ADR-0159](adr/ADR-0159.md)） |
 | `sage-data-isolation` | 是 | Sage 资料根、Electron 数据目录、host `DSH_HOME` 与 active profile generation 必须与旧 DSH 数据隔离（[ADR-0159](adr/ADR-0159.md)） |
 | `sage-appservice-import-firewall` | 是 | Application Service 编排面的导入防火墙 |
-| `sage-architecture-rules` | 是 | `apps/sage-shell/src` 的层归属、依赖方向（含 type-only 与指名接缝）、文件级值导入环、规范原语唯一定义、Host 运行时闭包与 `HOST_LIB_FILES` 对账；既有违规为只减不增的豁免（[ADR-0548](adr/ADR-0548.md)、[ADR-0549](adr/ADR-0549.md)） |
+| `sage-architecture-rules` | 是 | `apps/sage-shell/src` 的层归属、依赖方向（含 type-only 与指名接缝）、文件级值导入环、规范原语唯一定义、Host 运行时闭包与 `HOST_LIB_FILES` 对账；既有违规为只减不增的豁免（[ADR-0549](adr/ADR-0549.md)、[ADR-0550](adr/ADR-0550.md)） |
 | `sage-route-authority` | 是 | 91 条 `/.sage/*` route 与 checked-in authority matrix 对钉；method/classification/provider/准入 source fact 和 mutation 负控防止 read/effect 或 local-system route 协调漂移（[ADR-0270](adr/ADR-0270.md)） |
 | `sage-sanbao-state-matrix` | 是 | Sanbao pin 下 59 组/237 状态逐行校验 UI、Application Service、Host、Electron、视觉五维；Pages、prototype observation、fixture、ignored candidate 与 DMG 都不能把行伪升为 integrated（[ADR-0269](adr/ADR-0269.md)） |
 | `sage-progress-taxonomy` | 是 | 产品进度分类台账 `docs/specs/sage-product-progress-taxonomy.json` 逐行对钉 |
@@ -127,7 +127,7 @@ Tier E 于 2026-11-14 删除，本节原模块地图整体退役；决策与形�
 
 ### 3.1 `apps/sage-shell/src` 分层
 
-依赖方向的唯一事实源是 `scripts/gates/sage-architecture-rules.mjs` 的 `LAYER_RULES`（[ADR-0548](adr/ADR-0548.md)）；本表只写职责与运行位置，不复述方向表。主链路：renderer → `/.sage/*` 合同 → appservice → main 的 provider → host 桥 / 本地数据根。
+依赖方向的唯一事实源是 `scripts/gates/sage-architecture-rules.mjs` 的 `LAYER_RULES`（[ADR-0549](adr/ADR-0549.md)）；本表只写职责与运行位置，不复述方向表。主链路：renderer → `/.sage/*` 合同 → appservice → main 的 provider → host 桥 / 本地数据根。
 
 | 层 | 路径 | 职责 | 运行位置 |
 | --- | --- | --- | --- |

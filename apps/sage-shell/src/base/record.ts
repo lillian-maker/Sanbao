@@ -1,5 +1,5 @@
 /**
- * The one record guard of the shell (ADR-0549): a non-null object that is not an array.
+ * The one record guard of the shell (ADR-0550): a non-null object that is not an array.
  *
  * `base/` holds zero-import, platform-neutral primitives, so the renderer bundle, the main
  * process and the host child process all share this definition. Stricter questions — own
