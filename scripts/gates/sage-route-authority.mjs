@@ -225,6 +225,9 @@ const PROTECTED_ADMISSION_PATHS = new Set([
   '/.sage/session/send',
   '/.sage/session/stop',
   '/.sage/session/resume',
+  // C14 (ADR-0546 B3): the session-title rename — the precheck slice of the same family
+  // (plan-mode/pending precedent): front chain admits, provider executes, no persistence step.
+  '/.sage/session/title',
   '/.sage/session/pending',
   '/.sage/session/queue',
   '/.sage/session/clarification-answer',
@@ -507,6 +510,24 @@ function providerUsesProtectedAdmission(compositionText, providers) {
     if (draftConversionPrecheckBound && block.includes('precheckDraftConversion(')) return true
     return false
   })
+}
+
+/** C14 (ADR-0546 B3): the exact source facts of the session-title rename — the provider block
+ *  must run the front chain through admitSessionCorePrecheck (the plan-mode slice's shape),
+ *  gate the port on the verdict, and never touch the full persistence step (Sanbao#1 wedge). */
+function sessionTitleAdmissionViolations(compositionText) {
+  const violations = []
+  const block = extractMethodBlock(compositionText, 'renameSession')
+  if (block === null) {
+    violations.push('renameSession block not found')
+    return violations
+  }
+  if (!block.includes('admitSessionCorePrecheck({')) violations.push('renameSession must call admitSessionCorePrecheck')
+  if (!block.includes("operation: 'session.title.rename'")) violations.push('renameSession precheck operation must be session.title.rename')
+  if (!block.includes("candidate: { kind: 'matter', matterRef: request.matterRef }")) violations.push('renameSession candidate must pair the request matterRef')
+  if (!block.includes('options.sessionTitle')) violations.push('renameSession must dispatch options.sessionTitle after the precheck')
+  if (block.includes('admitSessionCoreProtectedEffect(')) violations.push('renameSession must not run the full persistence chain (Sanbao#1 wedge)')
+  return violations
 }
 
 /** P1-T4 (ADR-0370): the exact source facts that make stop/resume admitted without a published
@@ -3643,11 +3664,13 @@ export function checkSageRouteAuthority(input) {
                   mainIndexText: input.mainIndexText ?? null,
                   path,
                 })
+            : path === '/.sage/session/title'
+              ? sessionTitleAdmissionViolations(input.compositionText)
               : []
         for (const violation of exactAdmissionViolations) failRoute(path, violation)
         const sourceActual = path === MATTER_LINK_PATH || SESSION_CONTROL_ADMISSION_PATHS.has(path)
           || path === ATTACHMENT_UPLOAD_PATH || path === ATTACHMENT_CANCEL_PATH
-          || path === SIDE_CHAT_PATH
+          || path === SIDE_CHAT_PATH || path === '/.sage/session/title'
           ? exactAdmissionViolations.length === 0
           : Array.isArray(rawRoute.providers)
             && providerUsesProtectedAdmission(input.compositionText, rawRoute.providers)
@@ -3948,8 +3971,9 @@ export function checkSageRouteAuthority(input) {
     && route.protectedAdmission.actual === true
     && isRecord(route.currentAuthority)
     && route.currentAuthority.status === 'compliant')
-  if (admittedProtectedRoutes.length !== 37) {
-    failGlobal(`expected 37 protected-effect admitted routes, registered ${admittedProtectedRoutes.length}`)
+  // C14 (ADR-0546 B3): the session-title rename joins the admitted slice (38th member).
+  if (admittedProtectedRoutes.length !== 38) {
+    failGlobal(`expected 38 protected-effect admitted routes, registered ${admittedProtectedRoutes.length}`)
   }
 
   const custodyViolations = matterCustodyViolations(input)

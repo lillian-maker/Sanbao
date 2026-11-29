@@ -434,6 +434,13 @@
     },
     {
       "roleRef": "role:owner",
+      "operation": "session.title.rename",
+      "actionScope": "session.title",
+      "effectClass": "local-write",
+      "requiresDecision": false
+    },
+    {
+      "roleRef": "role:owner",
       "operation": "schedule.create",
       "actionScope": "session.queue",
       "effectClass": "external-write",
