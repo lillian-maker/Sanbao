@@ -85,8 +85,10 @@ export const LAYER_EXCEPTIONS = Object.freeze([
 /** Primitive name → the one module allowed to define it. */
 export const CANONICAL_PRIMITIVES = Object.freeze({
   isRecord: 'base/record.ts',
+  isIso: 'base/time.ts',
   readEnvelope: 'main/atomic-json-store.ts',
   writeEnvelope: 'main/atomic-json-store.ts',
+  mintId: 'main/atomic-json-store.ts',
 })
 
 /** Rule 5 inputs: the Host child-process entry and the file that owns the copy list. */

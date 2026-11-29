@@ -21680,6 +21680,31 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0551",
+      "title": "ADR-0551 · isIso 与 mintId 各只有一个定义",
+      "status": "accepted（2026-11-29）",
+      "date": "2026-11-29",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "isIso 的唯一定义在 apps/sage-shell/src/base/time.ts：字符串且 Date.parse 结果不是 NaN。",
+          "constraints": [
+            "isCanonicalIsoTimestamp 保持独立，不并入",
+            "其他源文件不得定义同名函数或常量"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "mintId(prefix, taken) 的唯一定义在 apps/sage-shell/src/main/atomic-json-store.ts。",
+          "constraints": [
+            "id 格式为 <前缀>-<8 位大写十六进制>",
+            "最多 8 次取号，耗尽抛 id-mint-exhausted",
+            "前缀由调用点传入"
+          ]
+        }
+      ]
     }
   ]
 }

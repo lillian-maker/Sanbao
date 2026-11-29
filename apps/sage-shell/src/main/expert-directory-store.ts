@@ -15,11 +15,10 @@
  * An absent file is an honest empty read. A malformed file is `unavailable`, never an
  * empty list — same contract as the knowledge-base index.
  */
-import { randomUUID } from 'node:crypto'
 import { join } from 'node:path'
 
 import type { ExpertDirectoryWriteRequest } from '../appservice/contracts.js'
-import { readEnvelope, writeEnvelope } from './atomic-json-store.js'
+import { mintId, readEnvelope, writeEnvelope } from './atomic-json-store.js'
 import { isRecord } from '../base/record.js'
 
 export const CUSTOM_EXPERTS_SCHEMA = 'sage.experts.custom.v1'
@@ -119,14 +118,6 @@ export function readExpertDirectory(root: string): ExpertDirectoryRead {
 /** Built-in registry ids the directory may reference. Injected by the wiring layer so the
  *  store stays free of the generated registry import (renderer artifact boundary). */
 export type BuiltinExpertIdSource = (ref: string) => boolean
-
-function mintId(prefix: 'USR' | 'TEAM', taken: ReadonlySet<string>): string {
-  for (let attempt = 0; attempt < 8; attempt += 1) {
-    const id = `${prefix}-${randomUUID().replaceAll('-', '').slice(0, 8).toUpperCase()}`
-    if (!taken.has(id)) return id
-  }
-  throw new Error('id-mint-exhausted')
-}
 
 export function mutateExpertDirectory(
   root: string,

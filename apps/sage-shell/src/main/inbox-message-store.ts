@@ -25,6 +25,7 @@ import type { InboxMessageWriteRequest } from '../appservice/contracts.js'
 import type { InboxChannelType } from './inbox-channel-store.js'
 import { readEnvelope, writeEnvelope } from './atomic-json-store.js'
 import { isRecord } from '../base/record.js'
+import { isIso } from '../base/time.js'
 
 export const INBOX_MESSAGES_SCHEMA = 'sage.inbox.messages.v1'
 
@@ -74,10 +75,6 @@ const MAX_MESSAGES = 500
 const MAX_TEXT = 2000
 const MAX_NAME = 120
 const MAX_NOTE = 300
-
-function isIso(value: unknown): value is string {
-  return typeof value === 'string' && !Number.isNaN(Date.parse(value))
-}
 
 function parseMessage(value: unknown): InboxMessageRecord | null {
   if (!isRecord(value)) return null

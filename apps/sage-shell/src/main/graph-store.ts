@@ -19,7 +19,6 @@
  * An absent file is an honest empty read. A malformed file is `unavailable`, never an
  * empty list — same contract as the review and expert-directory stores.
  */
-import { randomUUID } from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
@@ -30,8 +29,9 @@ export type { GraphComputedEdgeKind, GraphEdgeKind, GraphEntityStatus, GraphEnti
 import { readExpertDirectory } from './expert-directory-store.js'
 import { readReviewStore } from './review-store.js'
 import type { MatterFlowRunRecord } from './qoder-domain-stores.js'
-import { readEnvelope, writeEnvelope } from './atomic-json-store.js'
+import { mintId, readEnvelope, writeEnvelope } from './atomic-json-store.js'
 import { isRecord } from '../base/record.js'
+import { isIso } from '../base/time.js'
 
 export const GRAPH_ENTITIES_SCHEMA = 'sage.graph.entities.v1'
 export const GRAPH_EDGES_SCHEMA = 'sage.graph.edges.v1'
@@ -122,10 +122,6 @@ const MAX_EDGES = 2000
 const MAX_FACTS = 50
 const COLLABORATION_WINDOW_MS = 90 * 24 * 60 * 60 * 1000
 
-function isIso(value: unknown): value is string {
-  return typeof value === 'string' && !Number.isNaN(Date.parse(value))
-}
-
 function parseFact(value: unknown): GraphFactRecord | null {
   if (!isRecord(value)) return null
   const { text, source, at, status } = value
@@ -181,14 +177,6 @@ export function readGraphStore(root: string): GraphStoreRead {
     edges: edges === 'absent' ? [] : edges,
     capturedAt: new Date().toISOString(),
   }
-}
-
-function mintId(prefix: 'GENT' | 'GEDG', taken: ReadonlySet<string>): string {
-  for (let attempt = 0; attempt < 8; attempt += 1) {
-    const id = `${prefix}-${randomUUID().replaceAll('-', '').slice(0, 8).toUpperCase()}`
-    if (!taken.has(id)) return id
-  }
-  throw new Error('id-mint-exhausted')
 }
 
 const reject = (code: string, message: string): GraphWriteOutcome => ({ state: 'rejected', code, message })

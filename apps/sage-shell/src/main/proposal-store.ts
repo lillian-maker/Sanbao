@@ -17,6 +17,7 @@ import { REGRESSION_EVIDENCE_REF, type EvolutionProposalCarrier, type MemoryProp
 import { verifyImmutableEvolutionTarget } from './evolution-verifier.js'
 import { readEnvelope, writeEnvelope } from './atomic-json-store.js'
 import { isRecord } from '../base/record.js'
+import { isIso } from '../base/time.js'
 
 const CARRIERS = new Set<EvolutionProposalCarrier>(['memory', 'workspace-rule', 'skill-md', 'model-routing'])
 
@@ -30,8 +31,6 @@ const SAFE_PROPOSAL_ID = /^PROP-[A-Za-z0-9]{8}$/u
 
 const bounded = (value: unknown, max: number): value is string =>
   typeof value === 'string' && value.trim() !== '' && value.length <= max
-
-const isIso = (value: unknown): value is string => typeof value === 'string' && !Number.isNaN(Date.parse(value))
 
 export function proposalsPath(root: string): string {
   return join(root, 'memory', 'proposals.json')

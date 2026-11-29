@@ -4,6 +4,7 @@
 
 | 编号 | 标题 | 状态 | 决策记录 |
 | --- | --- | --- | --- |
+| ADR-0551 | `isIso` 与 `mintId` 各只有一个定义：`isIso` 在 `base/time.ts`（7 处 → 1，`appservice/` 与 `main/` 共用），`mintId(prefix, taken)` 在 `main/atomic-json-store.ts`（5 处 → 1，前缀由调用点传入）；`isCanonicalIsoTimestamp` 保持独立；`sage-architecture-rules` 登记两个名字。 | accepted（2026-11-29） | [Note](../notes/implemented/architecture/2026-11-29-canonical-store-primitives.md) |
 | ADR-0550 | 密封账本信封 `{ schemaVersion, entries }` 的读写只有一份实现：`main/atomic-json-store.ts` 的 `readEnvelope` / `writeEnvelope`（写入委托 `writeAtomicJson0600`，落盘字节不变）；8 个信封 store 全部改用，`workspace-rules-store` 的同义别名删除；`sage-architecture-rules` 登记为规范原语；其余手写原子写未逐个比对前不并入。 | accepted（2026-11-29） | [Note](../notes/implemented/architecture/2026-11-29-sealed-envelope-store.md) |
 | ADR-0549 | `isRecord` 只有一个定义：`apps/sage-shell/src/base/record.ts`（非 null、object、非数组）；113 个文件的 114 处本地定义（含 `isRecordValue`）删除并改为 import；`protocol.ts` 改用同一定义且接受集合不变；`sage-architecture-rules` 登记规范原语，重复定义判红；`base/` 层落地且不得有任何 import；更严格的记录判定保持独立。 | accepted（2026-11-29） | [Note](../notes/implemented/architecture/2026-11-29-canonical-record-guard.md) |
 | ADR-0548 | Sage Shell 分层依赖方向由门禁执行：`apps/sage-shell/src` 每个源文件归属一个已登记的层，方向表以 `sage-architecture-rules` 的 `LAYER_RULES` 为唯一事实源（含 type-only）；renderer → appservice、main → renderer 只经指名接缝；`trial-root-marker` 与 `dsh-peer-compat` 由 `main/` 迁至 `profile/`，消除 profile → main 反向依赖；文件级值导入环判红；既有违规登记为只减不增的豁免；同时建立规范原语唯一定义机制与 `base` 层。 | accepted（2026-11-29） | [Note](../notes/implemented/architecture/2026-11-29-sage-shell-layer-rules.md) |

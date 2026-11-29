@@ -21,12 +21,12 @@
  * An absent file is an honest empty read. A malformed file is `unavailable`, never an
  * empty list — same contract as the expert directory.
  */
-import { randomUUID } from 'node:crypto'
 import { join } from 'node:path'
 
 import type { ReviewWriteRequest } from '../appservice/contracts.js'
-import { readEnvelope, writeEnvelope } from './atomic-json-store.js'
+import { mintId, readEnvelope, writeEnvelope } from './atomic-json-store.js'
 import { isRecord } from '../base/record.js'
+import { isIso } from '../base/time.js'
 
 export const REVIEW_REPORTS_SCHEMA = 'sage.reviews.reports.v1'
 export const REVIEW_FINDINGS_SCHEMA = 'sage.reviews.findings.v1'
@@ -94,10 +94,6 @@ const SAFE_REF = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,119}$/u
 const SEVERITIES: readonly ReviewFindingRecord['severity'][] = ['high', 'medium', 'low']
 const STATUSES: readonly ReviewFindingStatus[] = ['pending', 'applied', 'dismissed']
 
-function isIso(value: unknown): value is string {
-  return typeof value === 'string' && !Number.isNaN(Date.parse(value))
-}
-
 function parseReport(value: unknown): ReviewReportRecord | null {
   if (!isRecord(value)) return null
   const { reportId, matterId, artifactId, verdict, expertIds, createdAt, updatedAt } = value
@@ -149,14 +145,6 @@ export function readReviewStore(root: string): ReviewStoreRead {
     findings: findings === 'absent' ? [] : findings,
     capturedAt: new Date().toISOString(),
   }
-}
-
-function mintId(prefix: 'RPT' | 'FND', taken: ReadonlySet<string>): string {
-  for (let attempt = 0; attempt < 8; attempt += 1) {
-    const id = `${prefix}-${randomUUID().replaceAll('-', '').slice(0, 8).toUpperCase()}`
-    if (!taken.has(id)) return id
-  }
-  throw new Error('id-mint-exhausted')
 }
 
 const reject = (code: string, message: string): ReviewWriteOutcome => ({ state: 'rejected', code, message })

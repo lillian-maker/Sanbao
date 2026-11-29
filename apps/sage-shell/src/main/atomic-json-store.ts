@@ -103,3 +103,15 @@ export function readEnvelope<T>(filePath: string, schema: string, parse: (value:
 export function writeEnvelope(filePath: string, schema: string, entries: readonly unknown[]): boolean {
   return writeAtomicJson0600(filePath, { schemaVersion: schema, entries }).ok
 }
+
+/**
+ * Mint one ledger record id `<PREFIX>-<8 uppercase hex>` that is not in `taken`. Eight draws
+ * from a 32-bit space collide only if the ledger is corrupt, so exhaustion throws.
+ */
+export function mintId(prefix: string, taken: ReadonlySet<string>): string {
+  for (let attempt = 0; attempt < 8; attempt += 1) {
+    const id = `${prefix}-${randomUUID().replaceAll('-', '').slice(0, 8).toUpperCase()}`
+    if (!taken.has(id)) return id
+  }
+  throw new Error('id-mint-exhausted')
+}

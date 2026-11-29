@@ -16,11 +16,10 @@
  * entries; older snapshots are dropped, which the UI states rather than hides.
  * An absent file is an honest empty read; a malformed file is `unavailable`.
  */
-import { randomUUID } from 'node:crypto'
 import { join } from 'node:path'
 
 import type { WorkspaceRuleRecord, WorkspaceRuleVersion, WorkspaceRuleWriteRequest, WorkspaceRuleWriteOutcome } from '../appservice/contracts.js'
-import { readEnvelope, writeEnvelope } from './atomic-json-store.js'
+import { mintId, readEnvelope, writeEnvelope } from './atomic-json-store.js'
 import { isRecord } from '../base/record.js'
 
 export type { WorkspaceRuleRecord, WorkspaceRuleVersion, WorkspaceRuleWriteOutcome } from '../appservice/contracts.js'
@@ -77,14 +76,6 @@ export function readWorkspaceRules(root: string): WorkspaceRulesStoreRead {
   return { state: 'read', rules: rules === 'absent' ? [] : rules, capturedAt: new Date().toISOString() }
 }
 
-function mintId(taken: ReadonlySet<string>): string {
-  for (let attempt = 0; attempt < 8; attempt += 1) {
-    const id = `WR-${randomUUID().replaceAll('-', '').slice(0, 8).toUpperCase()}`
-    if (!taken.has(id)) return id
-  }
-  throw new Error('id-mint-exhausted')
-}
-
 const bounded = (value: unknown, max: number): value is string =>
   typeof value === 'string' && value.trim() !== '' && value.length <= max
 
@@ -102,7 +93,7 @@ export function mutateWorkspaceRules(root: string, request: WorkspaceRuleWriteRe
     if (rules.length >= MAX_WORKSPACE_RULES) {
       return { state: 'rejected', code: 'rule-capacity-exceeded', message: '规则数量超出上限。' }
     }
-    const ruleId = mintId(new Set(rules.map((rule) => rule.ruleId)))
+    const ruleId = mintId('WR', new Set(rules.map((rule) => rule.ruleId)))
     const versions = appendVersionSnapshot([], request.body, now)
     const record: WorkspaceRuleRecord = {
       ruleId, workspaceRef: request.workspaceRef, title: request.title.trim(), body: request.body,

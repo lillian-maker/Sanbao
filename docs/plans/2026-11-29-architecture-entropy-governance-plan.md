@@ -102,7 +102,7 @@ source: human+ai
 | G-12 | 环境变量与日志的统一入口 | 一个读取模块；一个日志接口 | 低 | 未开始 |
 | G-13 | 干净检出可验证 | 列出并消除未跟踪的构建与测试输入 | 低 | 待确认 |
 | G-14 | 码元序比较原语 | `compareCodeUnits`（security 7 份）与 `compareStrings`（main、profile、security 共 8 份）是同一个函数；归一到 `base/` | 低 | 待确认：见 §5 第 5 条 |
-| G-15 | main store 的小原语 | `isIso`（6 份，1 种语义）、`mintId`（5 份，只差前缀）、`nullableString` 与 `adoptablePath`（各 3 份）归一到 `main/dto-validation.ts` | 中 | 未开始 |
+| G-15 | store 的小原语 | `isIso`（7 份）归一到 `base/time.ts`；`mintId`（5 份）归一到 `main/atomic-json-store.ts`。`nullableString` 与 `adoptablePath`（`main/domain/` 各 3 份）未做 | 中 | 部分完成：[ADR-0551](../adr/ADR-0551.md) |
 
 ## 4. 进度
 
@@ -114,6 +114,7 @@ source: human+ai
 | 2026-11-29 | G-03 | 信封读写实现 8 → 1；9 个文件净减 182 行；`pnpm run gate` 65/65，退出码 0 | [ADR-0550](../adr/ADR-0550.md)、[Note](../notes/implemented/architecture/2026-11-29-sealed-envelope-store.md) |
 | 2026-11-29 | G-14 | 已回退，未提交。迁移后 3 项单测失败：`compatibility.spec.ts`、`compatibility-v2.spec.ts`、`external-capability.spec.ts` 断言 security 内核文件的 import 列表逐项相等，新增 `../base/ordering.js` 即判红。该断言是既有合同，本轮不改 | 失败读数：`expected [ 'node:crypto', 'node:util', …(2) ] to deeply equal [ 'node:crypto', 'node:util', …(1) ]` |
 | 2026-11-29 | G-02 补充 | 门禁新增「已退役同义名」规则：`isRecordValue` 再次定义时判红 | `scripts/gates/sage-architecture-rules.mjs` 的 `RETIRED_SYNONYMS` |
+| 2026-11-29 | G-15 | `isIso` 7 → 1，`mintId` 5 → 1。第一次 `pnpm run gate` 64/65：单测段 `bundled-profile.spec.ts` 1 项失败（负载 24.68/12.84/11.12）；该 spec 单独运行 11/11 通过，原因未确认。负载回落后重跑 65/65，退出码 0 | [ADR-0551](../adr/ADR-0551.md)、[Note](../notes/implemented/architecture/2026-11-29-canonical-store-primitives.md) |
 
 ## 5. 待确认
 

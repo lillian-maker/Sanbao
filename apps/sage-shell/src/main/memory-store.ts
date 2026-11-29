@@ -26,6 +26,7 @@ import { readMemoryCandidates, writeMemoryCandidates } from './memory-candidate-
 import { verifyImmutableEvolutionTarget } from './evolution-verifier.js'
 import { createProposal, discardProposal, markProposalPromoted, readProposals } from './proposal-store.js'
 import { isRecord } from '../base/record.js'
+import { mintId } from './atomic-json-store.js'
 
 export type { MemoryCategory, MemorySource } from '../appservice/contracts.js'
 
@@ -174,14 +175,6 @@ export function readMemoryStore(root: string): MemoryStoreRead {
   }
 }
 
-function mintId(taken: ReadonlySet<string>): string {
-  for (let attempt = 0; attempt < 8; attempt += 1) {
-    const id = `MEM-${randomUUID().replaceAll('-', '').slice(0, 8).toUpperCase()}`
-    if (!taken.has(id)) return id
-  }
-  throw new Error('id-mint-exhausted')
-}
-
 const isCategory = (value: unknown): value is MemoryCategory =>
   typeof value === 'string' && (MEMORY_CATEGORIES as readonly string[]).includes(value)
 
@@ -243,7 +236,7 @@ export function mutateMemoryStore(root: string, request: MemoryWriteRequest): Me
     if (current.items.length >= MAX_MEMORY_ITEMS) {
       return { state: 'rejected', code: 'memory-capacity-exceeded', message: '记忆条目数量超出上限。' }
     }
-    const memoryId = mintId(new Set(current.items.map((item) => item.memoryId)))
+    const memoryId = mintId('MEM', new Set(current.items.map((item) => item.memoryId)))
     const record: MemoryItemRecord = {
       memoryId,
       category: 'lessons',
@@ -307,7 +300,7 @@ export function mutateMemoryStore(root: string, request: MemoryWriteRequest): Me
       if (current.items.length >= MAX_MEMORY_ITEMS) {
         return { state: 'rejected', code: 'memory-capacity-exceeded', message: '记忆条目数量超出上限。' }
       }
-      targetMemoryId = mintId(new Set(current.items.map((i) => i.memoryId)))
+      targetMemoryId = mintId('MEM', new Set(current.items.map((i) => i.memoryId)))
       nextItems = [...current.items, {
         memoryId: targetMemoryId,
         category: target.category,
@@ -335,7 +328,7 @@ export function mutateMemoryStore(root: string, request: MemoryWriteRequest): Me
       return { state: 'rejected', code: 'memory-capacity-exceeded', message: '记忆条目数量超出上限。' }
     }
     const source = parseSource(request.source) ?? { kind: 'manual', refId: '', label: '手动' }
-    const memoryId = mintId(new Set(current.items.map((item) => item.memoryId)))
+    const memoryId = mintId('MEM', new Set(current.items.map((item) => item.memoryId)))
     const record: MemoryItemRecord = {
       memoryId, category: request.category, content, source, status: 'active', createdAt: now, updatedAt: now,
     }

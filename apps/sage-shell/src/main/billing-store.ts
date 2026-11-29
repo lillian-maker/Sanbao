@@ -26,6 +26,7 @@ import { dirname, join } from 'node:path'
 
 import { BILLING_UNIT_LABELS, type BillingBreakdownLine, type BillingPriceBook, type BillingPriceBookUnit, type BillingUnit, type BillingWriteRequest } from '../appservice/contracts.js'
 import { isRecord } from '../base/record.js'
+import { isIso } from '../base/time.js'
 
 export type { BillingBreakdownLine, BillingPriceBook, BillingPriceBookUnit, BillingUnit } from '../appservice/contracts.js'
 export { BILLING_UNIT_LABELS } from '../appservice/contracts.js'
@@ -65,8 +66,6 @@ export function billingPriceBookPath(root: string): string {
   return join(root, 'billing', 'price-book.json')
 }
 
-const isIso = (value: unknown): value is string =>
-  typeof value === 'string' && !Number.isNaN(Date.parse(value))
 const SAFE_RECORD_ID = /^BILL-[A-Za-z0-9]{8}$/u
 const PERIOD = /^\d{4}-(0[1-9]|1[0-2])$/u
 const MAX_RECORDS = 120

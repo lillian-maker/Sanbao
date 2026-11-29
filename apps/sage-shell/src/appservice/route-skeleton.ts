@@ -23,6 +23,7 @@ import { isDeviceDraftId } from './draft-custody-admission.js'
 import type { SageActionIntentV2, SageDispatchIntent } from './command-contracts.js'
 import { MAX_SAGE_ACTION_BYTES, serviceJson } from './errors.js'
 import type { ProjectionReadOperation, ProjectionReadScope } from './projection-read-admission.js'
+import { isIso } from '../base/time.js'
 
 const SAGE_STATE_PATH = '/.sage/state'
 const SAGE_BOOTSTRAP_PATH = '/.sage/bootstrap'
@@ -3677,8 +3678,6 @@ function parseInboxMessageWriteRequest(body: string): InboxMessageWriteRequest |
     typeof candidate === 'string' && /^INB-[A-Za-z0-9]{8}$/u.test(candidate)
   const isExternalId = (candidate: unknown): candidate is string =>
     typeof candidate === 'string' && /^[A-Za-z0-9][A-Za-z0-9:._/-]{0,255}$/u.test(candidate)
-  const isIso = (candidate: unknown): candidate is string =>
-    typeof candidate === 'string' && !Number.isNaN(Date.parse(candidate))
   if (record.action === 'message-record') {
     if (!keys.every((key) => ['action', 'channelId', 'channelType', 'externalId', 'senderName', 'text', 'receivedAt'].includes(key))) return undefined
     if (!isChannelId(record.channelId)) return undefined

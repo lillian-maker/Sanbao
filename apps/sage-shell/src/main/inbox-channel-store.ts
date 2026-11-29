@@ -21,6 +21,7 @@ import { join } from 'node:path'
 import type { InboxChannelSource, InboxChannelStatus, InboxChannelType, InboxChannelWriteRequest, InboxDeliveryMode } from '../appservice/contracts.js'
 import { readEnvelope, writeEnvelope } from './atomic-json-store.js'
 import { isRecord } from '../base/record.js'
+import { isIso } from '../base/time.js'
 
 export type { InboxChannelSource, InboxChannelStatus, InboxChannelType, InboxDeliveryMode } from '../appservice/contracts.js'
 
@@ -87,10 +88,6 @@ const SOURCES: readonly InboxChannelSource[] = ['file', 'platform']
 const MAX_CHANNELS = 16
 const MIN_INTERVAL_SEC = 30
 const MAX_INTERVAL_SEC = 3600
-
-function isIso(value: unknown): value is string {
-  return typeof value === 'string' && !Number.isNaN(Date.parse(value))
-}
 
 function parseWakePolicy(value: unknown): InboxWakePolicy | null {
   if (!isRecord(value)) return null
