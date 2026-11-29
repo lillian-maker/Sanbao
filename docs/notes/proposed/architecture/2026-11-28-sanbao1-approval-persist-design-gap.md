@@ -1,6 +1,6 @@
 # Sanbao#1：session approval-answer 恒 `protected-effect-unavailable` —— 根因与修复选项
 
-- 状态：根因已证实（SAGE_DISPATCH_PROBE 实证），修复方案待裁决
+- 状态：根因已证实（SAGE_DISPATCH_PROBE 实证）；修复方案已裁决为 R1，见 [ADR-0548](../../../adr/ADR-0548.md)；第一段（S1–S2）的实施见 [ADR-0555](../../../adr/ADR-0555.md) 与[实施记录](../../implemented/architecture/2026-11-29-session-op-recorded-implementation.md)；第二段（S3）未做
 - 上游缺陷票：https://github.com/zjgulai/Sanbao/issues/1
 - 发现日期：2026-11-28（组合应用 E2E，SAGE_ROOT=/private/tmp/sage-e2e-root，trial 身份）
 

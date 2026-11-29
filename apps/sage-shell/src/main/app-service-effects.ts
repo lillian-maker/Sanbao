@@ -14,7 +14,6 @@ import { createDraftCustodyDispatchPort } from './draft-custody-dispatch.js'
 import { createMatterAdminDispatchPort } from './matter-admin-dispatch.js'
 import { createSessionPromptDispatchPort } from './session-prompt-dispatch.js'
 import { createSessionPromptPersistencePort } from './session-prompt-persistence.js'
-import { createSessionControlCloseRecorder } from './session-control-close.js'
 import { createSessionDispatchUnknownRecorder } from './session-dispatch-unknown.js'
 import { createSessionPromptPrepareRunner, SessionPrepareRunner } from './session-prompt-prepare.js'
 import { createSessionPromptPreflightPort } from './session-prompt-preflight.js'
@@ -475,10 +474,6 @@ export function createSessionCoreProtectedEffectPorts(
             ...(options.readSendState === undefined ? {} : { readSendState: options.readSendState }),
             now: options.authority.now,
             recordDispatchUnknown: createSessionDispatchUnknownRecorder({
-              attempts: options.sessionPromptAttempts,
-              now: options.authority.now,
-            }),
-            recordControlClosed: createSessionControlCloseRecorder({
               attempts: options.sessionPromptAttempts,
               now: options.authority.now,
             }),

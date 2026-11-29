@@ -10721,7 +10721,7 @@
         },
         {
           "id": "D4",
-          "text": "阶段二 publications 再封印（owner decision=需用户裁定）；三至七按序 dispatch/persistence/composition/gate/文案。",
+          "text": "阶段二 publications 再封印（owner decision=需用户裁定）；三至七按序 dispatch/persistence/composition/gate/文案。〔阶段四的控制操作同步闭合已被 ADR-0555 D6 取代〕",
           "constraints": [
             "no fabricated owner decisions"
           ]
@@ -21566,7 +21566,7 @@
     {
       "id": "ADR-0548",
       "title": "ADR-0548 · session-core 保护效应 persist 分流：决定/控制类操作不铸 attempt",
-      "status": "accepted（2026-11-29 用户签认；实施随 S1–S2 票推进）",
+      "status": "accepted（2026-11-29 用户签认；S1–S2 已实施，实施裁决见 [ADR-0555](ADR-0555.md)；S3 待签认）",
       "date": "2026-11-29",
       "decisions": [
         {
@@ -21819,6 +21819,69 @@
           "text": "正式区 Note 不得用 Markdown 链接指向未入库的草稿；引用草稿时用行内代码路径并标明未入库。",
           "constraints": [
             "草稿文件不因被引用而入库"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0555",
+      "title": "ADR-0555 · ADR-0548 实施裁决：session-op-recorded 的载荷与投影、声明门保留、控制操作同步闭合退役",
+      "status": "accepted（2026-11-29）",
+      "date": "2026-11-29",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "session-op-recorded 的载荷为扁平形状：信封 + revisionId/op/requestId/outcome + 可选 parentAttemptId/actor；requestId 取 intent.requestId，重复守卫落在 requestId 上。",
+          "constraints": [
+            "outcome 闭合词表只有域内 SESSION_OP_OUTCOMES 一个定义，codec 枚举读同一元组",
+            "eventSchemaVersion 保持 1"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "session-op-recorded 投影进独立的 sessionOps[]，不进 decisions[]。",
+          "constraints": [
+            "sessionOps 的记录不得满足任何 requiresDecision 的动作",
+            "不得改 stage、activeAttemptId、pendingClarification"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "requirement 声明门对所有操作保留；决定分支只跳过声明条目的载荷。",
+          "constraints": [
+            "未在出货 requirement 快照声明的 actionScope 维持拒绝",
+            "扩充快照属于 ADR-0548 的 S3 治理票，不在 persist 代码内放宽"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "决定分支要求封存证据属于同一请求（evidence.attemptId === attempt:sage.<requestId>）；eventId 与 appendId 均为 session-op:<requestId>。",
+          "constraints": [
+            "不得与 attempt 类共用 appendId 前缀",
+            "身份不一致时拒绝，不写入"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "parentAttemptId 只给 session.approval 作用域的操作，取 persist 时的 activeAttemptId；域内核校验其指向本事项内已存在的 attempt。",
+          "constraints": [
+            "无活跃 attempt 时为 undefined"
+          ]
+        },
+        {
+          "id": "D6",
+          "text": "控制操作的同步闭合退役，取代 ADR-0317 阶段四：dispatch 对非 session.send 的操作不闭合 attempt，也不写 dispatch-unknown 标记。",
+          "constraints": [
+            "dispatch 与 app-service 装配不得再出现 recordControlClosed",
+            "session-control-close.ts 只服务发送路径的孤儿 attempt 对账",
+            "控制操作的生效事实以 handler receipt 为准，不在事项事件流内"
+          ]
+        },
+        {
+          "id": "D7",
+          "text": "域事件词表 pin 为 14 型，由 rehydration spec 内的独立清单与载荷突变夹具逐项对账。",
+          "constraints": [
+            "新增事件类型必须同时补 round-trip 历史与突变夹具"
           ]
         }
       ]

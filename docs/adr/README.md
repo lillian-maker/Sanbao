@@ -4,6 +4,7 @@
 
 | 编号 | 标题 | 状态 | 决策记录 |
 | --- | --- | --- | --- |
+| ADR-0555 | ADR-0548 实施裁决：`session-op-recorded` 用扁平载荷（`requestId` 取每请求身份，重复守卫落在其上）并投影进独立的 `sessionOps[]`，不进 `decisions[]`；requirement 声明门对所有操作保留，只跳过载荷；决定分支把封存证据绑定到同一请求，`eventId`/`appendId` 为 `session-op:<requestId>`；`parentAttemptId` 只给 `session.approval`；控制操作的同步闭合退役（取代 ADR-0317 阶段四）；事件词表 pin 为 14 型。 | accepted（2026-11-29） | [Note](../notes/implemented/architecture/2026-11-29-session-op-recorded-implementation.md) |
 | ADR-0554 | 构建输入 `assets/fonts/` 入库（两个 woff2 与各自的 OFL 许可证，白名单加 `!assets/fonts/**`）；正式区 Note 不得用 Markdown 链接指向未入库草稿，改用行内代码路径并标明未入库。 | accepted（2026-11-29） | [Note](../notes/implemented/process/2026-11-29-clean-checkout-build-inputs.md) |
 | ADR-0553 | 码元序比较只有一个定义：`compareCodeUnits` 在 `base/ordering.ts`（15 处 → 1，`compareStrings` 并入并登记为已退役同义名）；用户决定 security 内核允许 import `base/` 层，三个内核 spec 的 import 允许列表各加一项且仍逐项相等。 | accepted（2026-11-29） | [Note](../notes/implemented/architecture/2026-11-29-canonical-code-unit-ordering.md) |
 | ADR-0552 | `isIso` 与 `mintId` 各只有一个定义：`isIso` 在 `base/time.ts`（7 处 → 1，`appservice/` 与 `main/` 共用），`mintId(prefix, taken)` 在 `main/atomic-json-store.ts`（5 处 → 1，前缀由调用点传入）；`isCanonicalIsoTimestamp` 保持独立；`sage-architecture-rules` 登记两个名字。 | accepted（2026-11-29） | [Note](../notes/implemented/architecture/2026-11-29-canonical-store-primitives.md) |

@@ -1522,6 +1522,56 @@ test('the closure baseline cannot drift (ADR-0296)', () => {
   assert.notEqual(equalityDrop, baseline.sessionTurnCloseText)
   expectNamedFailure(check({ sessionTurnCloseText: equalityDrop }), 'the closure must bind a newer edge to the durable request, turn and assistant reply')
 
+  // ADR-0548: the persist fork and its three guards.
+  const forkDrop = baseline.sessionPromptPersistenceText.replace(
+    ': recordSessionDecision(reverified.matter, {',
+    ': startAttempt(reverified.matter, {',
+  )
+  assert.notEqual(forkDrop, baseline.sessionPromptPersistenceText)
+  expectNamedFailure(check({ sessionPromptPersistenceText: forkDrop }), 'only session.send may mint an attempt; every other operation must record session-op-recorded through the domain kernel (ADR-0548)')
+
+  const namespaceShare = baseline.sessionPromptPersistenceText.replace(
+    ': `session-op:${intent.requestId}`,',
+    ': `session-prompt-attempt:${evidence.attemptId}`,',
+  )
+  assert.notEqual(namespaceShare, baseline.sessionPromptPersistenceText)
+  expectNamedFailure(check({ sessionPromptPersistenceText: namespaceShare }), 'a decision-class write must use the session-op namespace and bind the sealed evidence to the request identity (ADR-0548 D5)')
+
+  const identityUnbound = baseline.sessionPromptPersistenceText.replace(
+    ' || evidence.attemptId !== `attempt:sage.${intent.requestId}`',
+    '',
+  )
+  assert.notEqual(identityUnbound, baseline.sessionPromptPersistenceText)
+  expectNamedFailure(check({ sessionPromptPersistenceText: identityUnbound }), 'a decision-class write must use the session-op namespace and bind the sealed evidence to the request identity (ADR-0548 D5)')
+
+  const declarationSendOnly = baseline.sessionPromptPersistenceText.replace(
+    'const requirement = declaring.length === 1 ? declaring[0] : undefined\n    if (requirement === undefined) {',
+    'const requirement = declaring.length === 1 ? declaring[0] : undefined\n    if (createsAttempt && requirement === undefined) {',
+  )
+  assert.notEqual(declarationSendOnly, baseline.sessionPromptPersistenceText)
+  expectNamedFailure(check({ sessionPromptPersistenceText: declarationSendOnly }), 'the requirement declaration gate must stay for every operation (ADR-0548 D6)')
+
+  const baselineForEveryOp = baseline.sessionPromptPersistenceText.replace(
+    'const observedTurnEndEdge = createsAttempt\n      ? await options.readObservedTurnEndEdge(context.matterRef)\n      : null',
+    'const observedTurnEndEdge = await options.readObservedTurnEndEdge(context.matterRef)',
+  )
+  assert.notEqual(baselineForEveryOp, baseline.sessionPromptPersistenceText)
+  expectNamedFailure(check({ sessionPromptPersistenceText: baselineForEveryOp }), 'the persistence step must record the fold edge baseline or fail closed')
+
+  const controlClosureBack = baseline.sessionPromptDispatchText.replace(
+    "        return {\n          state: 'receipt',\n          receiptRef: `receipt:session-approval-answer:${prepared.requestId}`,",
+    "        await closeControl({ state: 'succeeded' })\n        return {\n          state: 'receipt',\n          receiptRef: `receipt:session-approval-answer:${prepared.requestId}`,",
+  )
+  assert.notEqual(controlClosureBack, baseline.sessionPromptDispatchText)
+  expectNamedFailure(check({ sessionPromptDispatchText: controlClosureBack }), 'a control operation owns no attempt; dispatch must not carry a control closure (ADR-0548)')
+
+  const unknownMarkerForControl = baseline.sessionPromptDispatchText.replace(
+    "      : Promise.resolve({ state: 'outcome-unknown' })",
+    '      : answerUnknown(context.matterRef, evidence.attemptId)',
+  )
+  assert.notEqual(unknownMarkerForControl, baseline.sessionPromptDispatchText)
+  expectNamedFailure(check({ sessionPromptDispatchText: unknownMarkerForControl }), 'only session.send may write the dispatch-unknown attempt marker (ADR-0548)')
+
   const failClosedDrop = baseline.sessionPromptPersistenceText.replace(
     "if (observedTurnEndEdge === undefined) return { state: 'unavailable' }",
     '',

@@ -15,6 +15,17 @@ source: human+ai
 上游：[ADR-0548 草稿](../adr/ADR-0548.md)、[根因 Note](../notes/proposed/architecture/2026-11-28-sanbao1-approval-persist-design-gap.md)。
 执行纪律：S1 与 S2 触及单 writer 锁点文件，串行执行，一次一个 writer；S3/S4 可并行。每票独立 Red/Green，红灯须按 mtime 归因后再修。
 
+## 执行状态（2026-11-29）
+
+实施裁决与验证读数的唯一记录是 [ADR-0555](../adr/ADR-0555.md) 及其[实施记录](../notes/implemented/architecture/2026-11-29-session-op-recorded-implementation.md)。下方票面保留原文；与 ADR-0555 不一致处以 ADR-0555 为准。
+
+| 票 | 状态 | 说明 |
+| --- | --- | --- |
+| S1 | 已完成 | 域函数名为 `recordSessionDecision`；载荷为扁平形状，身份字段是 `requestId`（票面写 `decisionId`）；投影进 `sessionOps[]`。 |
+| S2 | 已完成 | requirement 声明门对所有操作保留（票面 S2-2 写「包进 `if (createsAttempt)`」，与 ADR-0548 D6 冲突）；另删除 dispatch 内的控制操作同步闭合（票面未列）。 |
+| S3 | 未开始 | 前置条件是用户签认 publication requirement 快照的扩充。 |
+| S4 | 部分完成 | S4-1 词表 pin 已为 14 型。S4-2 实机验证、S4-3 `gate:full`、S4-4 根因 Note 转 implemented 的状态见实施记录。 |
+
 ## S1 · 域内核事件 + codec + projector（一票，fits-one-run）
 
 - 触及文件（均为 domain 单 writer 锁点，S1 期间独占）：

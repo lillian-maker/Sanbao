@@ -10,7 +10,8 @@ import {
   recordArtifact,
   recordDecision,
   recordReceipt,
-  recordSessionOp,
+  recordSessionDecision,
+  SESSION_OP_OUTCOMES,
   requestClarification,
   revokeDecision,
   startAttempt,
@@ -241,31 +242,6 @@ function assertHumanRole(
   const role = exactPayloadRecord(value, field, ['kind', 'roleRef'], [], context)
   payloadEnum(role.kind, `${field}.kind`, ['human'] as const, context)
   payloadString(role.roleRef, `${field}.roleRef`, context)
-}
-
-/** ADR-0548 D4: the zero-state op marker's payload grammar — required keys exactly, the
- *  admission-owned outcome is a non-blank token (not an enum), and the optional parent
- *  attempt id must be an ISO-blank-safe string when present. */
-function assertSessionOp(
-  value: unknown,
-  field: string,
-  context: BusinessMatterCodecErrorContext,
-): void {
-  const op = exactPayloadRecord(
-    value,
-    field,
-    ['decisionId', 'revisionId', 'operation', 'actionScope', 'outcome', 'reason', 'recordedAt'],
-    ['parentAttemptId', 'actor'],
-    context,
-  )
-  for (const key of ['decisionId', 'revisionId', 'operation', 'actionScope', 'outcome', 'reason'] as const) {
-    payloadString(op[key], `${field}.${key}`, context)
-  }
-  assertOptionalString(op, 'parentAttemptId', `${field}.parentAttemptId`, context)
-  if (Object.hasOwn(op, 'actor')) {
-    assertHumanRole(op.actor, `${field}.actor`, context)
-  }
-  payloadIsoTimestamp(op.recordedAt, `${field}.recordedAt`, context)
 }
 
 function assertEvidence(
@@ -597,7 +573,9 @@ function assertEventRuntimeShape(
       required.push('decision')
       break
     case 'session-op-recorded':
-      required.push('op')
+      // ADR-0548 D4: required = envelope + revisionId/op/requestId/outcome.
+      required.push('revisionId', 'op', 'requestId', 'outcome')
+      optional.push('parentAttemptId', 'actor')
       break
     case 'decision-revoked':
       required.push('decisionId', 'reason')
@@ -651,7 +629,12 @@ function assertEventRuntimeShape(
       assertDecision(value.decision, 'payload.decision', context)
       break
     case 'session-op-recorded':
-      assertSessionOp(value.op, 'payload.op', context)
+      payloadString(value.revisionId, 'payload.revisionId', context)
+      payloadString(value.op, 'payload.op', context)
+      payloadString(value.requestId, 'payload.requestId', context)
+      payloadEnum(value.outcome, 'payload.outcome', SESSION_OP_OUTCOMES, context)
+      assertOptionalString(value, 'parentAttemptId', 'payload.parentAttemptId', context)
+      if (Object.hasOwn(value, 'actor')) assertHumanRole(value.actor, 'payload.actor', context)
       break
     case 'decision-revoked':
       payloadString(value.decisionId, 'payload.decisionId', context)
@@ -1039,17 +1022,15 @@ function replayEvent(
         expiresAt: event.decision.expiresAt,
       })
     case 'session-op-recorded':
-      return recordSessionOp(matter, {
+      return recordSessionDecision(matter, {
         eventId: event.eventId,
         occurredAt: event.occurredAt,
-        decisionId: event.op.decisionId,
-        revisionId: event.op.revisionId,
-        operation: event.op.operation,
-        actionScope: event.op.actionScope,
-        outcome: event.op.outcome,
-        parentAttemptId: event.op.parentAttemptId,
-        actor: event.op.actor,
-        reason: event.op.reason,
+        revisionId: event.revisionId,
+        op: event.op,
+        requestId: event.requestId,
+        outcome: event.outcome,
+        parentAttemptId: event.parentAttemptId,
+        actor: event.actor,
       })
     case 'decision-revoked':
       return revokeDecision(matter, {

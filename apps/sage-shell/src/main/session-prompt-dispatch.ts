@@ -17,8 +17,10 @@
  *     handler's own code, and everything uncertain -> outcome-unknown. No retry happens here;
  *     the renderer's no-retry rule for protected-effect-outcome-unknown stays intact.
  *
- *  A deterministic refusal after persistence records an `attempt-failed` event for the same
- *  attempt. An uncertain channel outcome keeps it open and never replays the dispatch.
+ *  For `session.send`, a deterministic refusal after persistence records an `attempt-failed`
+ *  event for the same attempt; an uncertain channel outcome keeps it open and never replays the
+ *  dispatch. Every other operation owns no attempt (ADR-0548): its persisted record is the
+ *  `session-op-recorded` marker, and dispatch writes nothing to the matter stream for it.
  */
 import type { ProtectedEffectAdmissionPorts } from '../appservice/protected-effect-admission.js'
 import { failAttempt } from '../domain/business-matter.js'
@@ -27,7 +29,6 @@ import type { ApprovalAnswerOutcome, ApprovalGrantScope, ApprovalWithdrawOutcome
 import { ACTION_AUTHORITY_TABLE } from './action-authority-table.js'
 import { PROVABLY_NOT_SENT_BRIDGE_CODES } from './session-channel.js'
 import type { SessionPromptAttemptStorePort } from './session-prompt-attempt-store.js'
-import type { SessionControlCloseOutcome, SessionControlCloseRecorder } from './session-control-close.js'
 import { verifyAdmittedFactsStillHold, type SessionPromptReverifyReads } from './session-prompt-reverify.js'
 
 export type SessionSendPort = (
@@ -117,8 +118,6 @@ export interface SessionPromptDispatchOptions extends SessionPromptReverifyReads
     readonly matterRef: string
     readonly attemptId: string
   }) => Promise<void>
-  /** Existing control operations' synchronous closure. */
-  readonly recordControlClosed?: SessionControlCloseRecorder
   /** Main-owned channel state read immediately before sending; absent fails closed. */
   readonly readSendState?: (matterRef: string) => Promise<SessionSendState | undefined>
   /** Trusted time for a deterministic pre-dispatch failure event. */
@@ -134,8 +133,8 @@ export interface SessionPromptDispatchOptions extends SessionPromptReverifyReads
   readonly approvalWithdraw?: ApprovalWithdrawPort
   readonly pendingUpdate?: PendingUpdatePort
   readonly queueItemUpdate?: QueueItemUpdatePort
-  /** T18: the schedule management writes — they conclude inside their own request, so their
-   *  attempt closure rides `recordControlClosed` exactly like the queue/pending siblings. */
+  /** T18: the schedule management writes — they conclude inside their own request, like the
+   *  queue/pending siblings. */
   readonly scheduleCreate?: ScheduleCreatePort
   readonly scheduleDelete?: ScheduleDeletePort
 }
@@ -300,7 +299,11 @@ export function createSessionPromptDispatchPort(
     if (typeof evidence.attemptId !== 'string' || evidence.attemptId === '') return { state: 'not-dispatched' }
 
     const prepared = prepareDispatch(intent.operation, intent.payload)
-    const answerUnknownForRequest = () => answerUnknown(context.matterRef, evidence.attemptId)
+    // ADR-0548: only `session.send` owns an attempt. A control operation has no attempt to mark,
+    // so its unknown outcome is answered as unknown and nothing is written.
+    const answerUnknownForRequest = (): Promise<{ state: 'outcome-unknown' }> => intent.operation === 'session.send'
+      ? answerUnknown(context.matterRef, evidence.attemptId)
+      : Promise.resolve({ state: 'outcome-unknown' })
     const failSendForRequest = (code: string) => failSend(context.matterRef, evidence.attemptId, code)
     if (intent.operation === 'session.send') {
       if (intent.payload.mode === 'steer') return failSendForRequest('session-send-not-idle')
@@ -338,15 +341,9 @@ export function createSessionPromptDispatchPort(
       return intent.operation === 'session.send' ? failSendForRequest('session-send-stale') : { state: 'not-dispatched' }
     }
 
-    // ADR-0296 D4: unknown keeps the Attempt open; control operations keep their own closure.
-    const closeControl = async (closeOutcome: SessionControlCloseOutcome): Promise<void> => {
-      await options.recordControlClosed?.({ matterRef: context.matterRef, attemptId: evidence.attemptId, outcome: closeOutcome })
-    }
-
     // T18: the schedule writes conclude inside their own request like the queue/pending
-    // siblings — a determinate store answer settles the attempt synchronously, an uncertain
-    // bridge outcome keeps it open (never replayed). The route maps the detail 1:1 and never
-    // re-invokes the provider (the approval stage-3 pattern).
+    // siblings. An uncertain bridge outcome is answered as unknown and never replayed. The
+    // route maps the detail 1:1 and never re-invokes the provider (the approval stage-3 pattern).
     if (prepared.op === 'schedule.create' || prepared.op === 'schedule.delete') {
       const outcome: ScheduleWriteOutcome | undefined = await (async () => {
         try {
@@ -359,7 +356,6 @@ export function createSessionPromptDispatchPort(
       })()
       if (outcome === undefined) return answerUnknownForRequest()
       if (outcome.state === 'created') {
-        await closeControl({ state: 'succeeded' })
         return {
           state: 'receipt',
           receiptRef: `receipt:schedule-create:${outcome.record.id}`,
@@ -367,7 +363,6 @@ export function createSessionPromptDispatchPort(
         }
       }
       if (outcome.state === 'deleted') {
-        await closeControl({ state: 'succeeded' })
         return {
           state: 'receipt',
           receiptRef: `receipt:schedule-delete:${outcome.id}`,
@@ -378,9 +373,8 @@ export function createSessionPromptDispatchPort(
       // (validation / not-listed / service codes — the write provably did not land), while
       // `unavailable` names an answer the provider could not give — for every code except the
       // provably pre-call `session-bindings-unreadable`, the upstream row may or may not
-      // exist, so the honest verdict is outcome-unknown and the attempt stays open.
+      // exist, so the honest verdict is outcome-unknown.
       if (outcome.state === 'refused' || outcome.code === 'session-bindings-unreadable') {
-        await closeControl({ state: 'failed', code: outcome.code })
         return { state: 'refused', code: outcome.code }
       }
       return answerUnknownForRequest()
@@ -462,14 +456,12 @@ export function createSessionPromptDispatchPort(
         return answerUnknownForRequest()
       }
       if (outcome.state === 'recorded') {
-        await closeControl({ state: 'succeeded' })
         return {
           state: 'receipt',
           receiptRef: `receipt:session-approval-answer:${prepared.requestId}`,
           detail: { kind: 'approval-answer-recorded', requestId: prepared.requestId, receipt: outcome.receipt },
         }
       }
-      await closeControl({ state: 'failed', code: outcome.code })
       return { state: 'refused', code: outcome.code }
     }
 
@@ -483,14 +475,12 @@ export function createSessionPromptDispatchPort(
         return answerUnknownForRequest()
       }
       if (outcome.state === 'recorded') {
-        await closeControl({ state: 'succeeded' })
         return {
           state: 'receipt',
           receiptRef: `receipt:session-approval-withdraw:${prepared.requestId}`,
           detail: { kind: 'approval-withdraw-recorded', requestId: prepared.requestId, receipt: outcome.receipt },
         }
       }
-      await closeControl({ state: 'failed', code: outcome.code })
       return { state: 'refused', code: outcome.code }
     }
 
@@ -509,7 +499,6 @@ export function createSessionPromptDispatchPort(
         return answerUnknownForRequest()
       }
       if (result.ok) {
-        await closeControl({ state: 'succeeded' })
         return {
           state: 'receipt',
           receiptRef: `receipt:${prepared.op === 'session.pending.edit' ? 'session-pending-edit' : 'session-pending-remove'}:${prepared.itemId}`,
@@ -520,7 +509,6 @@ export function createSessionPromptDispatchPort(
       }
       // The store answered a determinate refusal; a code-less refusal keeps its own stable name.
       const code = result.code ?? 'session-pending-update-refused'
-      await closeControl({ state: 'failed', code })
       return { state: 'refused', code }
     }
 
@@ -538,7 +526,6 @@ export function createSessionPromptDispatchPort(
       return answerUnknownForRequest()
     }
     if (outcome.state === 'ok') {
-      await closeControl({ state: 'succeeded' })
       return {
         state: 'receipt',
         receiptRef: `receipt:${prepared.op === 'session.queue.edit' ? 'session-queue-edit' : 'session-queue-remove'}:${prepared.itemId}`,
@@ -547,7 +534,6 @@ export function createSessionPromptDispatchPort(
           : { kind: 'queue-removed', itemId: prepared.itemId },
       }
     }
-    await closeControl({ state: 'failed', code: outcome.code })
     return { state: 'refused', code: outcome.code }
   }
 }

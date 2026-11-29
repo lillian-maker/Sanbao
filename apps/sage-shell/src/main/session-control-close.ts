@@ -1,21 +1,20 @@
-/** B batch stage 4 (ADR-0317 D4): the synchronous closure for a control-scope attempt.
+/** The closure recorder for an attempt that no turn end can adjudicate.
  *
- *  Control operations (approval answer/withdraw, pending edit/remove, queue edit/remove)
- *  conclude inside their own request — no turn runs afterwards, so the turn-end closure
- *  (ADR-0293) can never adjudicate their attempt. Without a closure the attempt would stay
- *  open forever and the one-open-attempt domain invariant would lock the matter for every
- *  later attempt. This recorder appends the closure the dispatch outcome proves:
+ *  Its one caller is the send-path reconcile (`session-send-reconcile.ts`, TODO-D01): an
+ *  attempt left open by a previous process, or marked dispatch-unknown, is closed with the
+ *  outcome the reconcile proves.
  *
- *  - a dispatched receipt -> `attempt-succeeded` (the light closure shape turn-close uses);
- *  - a determinate handler refusal -> `attempt-failed` (the effect provably did not run);
- *  - outcome-unknown writes nothing here — it keeps the existing dispatch-unknown marker
- *    (ADR-0296 D4) and the attempt stays open, fail-closed, until the per-op reconcile
- *    (registered follow-up) adjudicates it.
+ *  History: ADR-0317 D4 also used it to close a control operation's own attempt inside its
+ *  request. ADR-0548 removed that use — a control operation (approval answer/withdraw, pending,
+ *  queue, schedule) no longer mints an attempt, so it has nothing to close.
  *
- *  Best-effort by design, mirroring the unknown marker: a failed closure write leaves the
- *  attempt open (fail-closed) — never a fabricated state. Idempotent per attempt: the event
- *  ids are the same `attempt-succeeded:<attemptId>` / `attempt-failed:<attemptId>` the
- *  turn-end closure uses, so a duplicate writer can never double-close.
+ *  - `succeeded` -> `attempt-succeeded` (the light closure shape turn-close uses);
+ *  - `failed` -> `attempt-failed` (the effect provably did not run).
+ *
+ *  Best-effort by design: a failed closure write leaves the attempt open (fail-closed) — never
+ *  a fabricated state. Idempotent per attempt: the event ids are the same
+ *  `attempt-succeeded:<attemptId>` / `attempt-failed:<attemptId>` the turn-end closure uses, so
+ *  a duplicate writer can never double-close.
  */
 import { failAttempt, succeedAttempt } from '../domain/business-matter.js'
 import { encodeBusinessMatterEvents } from '../domain/business-matter-codec.js'

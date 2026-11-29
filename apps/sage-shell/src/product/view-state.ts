@@ -449,6 +449,7 @@ function fixtureProjection(stage: SageFixtureStage): BusinessMatterProjection {
       : undefined,
     revisions: hasRevision ? [fixtureRevision(stage)] : [],
     decisions: hasDecision ? [fixtureDecision()] : [],
+    sessionOps: [],
     attempts,
     artifacts: stage === 'artifact-receipt'
       ? [{

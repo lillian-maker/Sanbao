@@ -159,6 +159,23 @@ export interface ArtifactProjection {
   readonly recordedAt: string
 }
 
+/** ADR-0548 D2: the closed outcome vocabulary of `session-op-recorded` (one home; the codec
+ *  enum reads this tuple). */
+export const SESSION_OP_OUTCOMES = ['allowed-once', 'rejected', 'withdrawn', 'recorded'] as const
+export type SessionOpOutcome = typeof SESSION_OP_OUTCOMES[number]
+
+/** ADR-0548 D2: one recorded non-attempt session operation. It is an audit row only — it is
+ *  not a DecisionProjection and can never satisfy a decision-gated action. */
+export interface SessionOpProjection {
+  readonly requestId: string
+  readonly revisionId: string
+  readonly op: string
+  readonly outcome: SessionOpOutcome
+  readonly parentAttemptId: string | undefined
+  readonly actor: HumanRoleRef | undefined
+  readonly recordedAt: string
+}
+
 export interface ReceiptProjection {
   readonly receiptId: string
   readonly revisionId: string
@@ -220,27 +237,26 @@ interface DecisionRecordedEvent {
   }
 }
 
-/** ADR-0548 D2: the zero-state marker for non-attempt session-core persist (C14/Sanbao#1).
- *  Records that a decision/control operation was admitted and durably noted — it mints NO
- *  attempt, touches no stage and never clears activeAttemptId. Rejected outcomes are not
- *  persisted here (the persist port only writes after the dispatch port answers), so the
- *  outcome vocabulary mirrors the admitted actions. */
+/** ADR-0548 D2: the zero-state marker for a non-attempt session-core persist (Sanbao#1).
+ *  It records that one decision/control operation passed the full admission chain and was
+ *  durably noted. It mints no attempt and never touches stage, activeAttemptId,
+ *  pendingClarification or decisions[]. `outcome` is the operation's own semantic result (the
+ *  user's approval answer, a withdrawal, or a plain record) — an admission refusal is never
+ *  written. The shape follows `attempt-dispatch-unknown` (ADR-0296 D4): flat, facts only. */
 interface SessionOpRecordedEvent {
   readonly type: 'session-op-recorded'
   readonly eventId: string
   readonly matterId: string
   readonly occurredAt: string
-  readonly op: {
-    readonly decisionId: string
-    readonly revisionId: string
-    readonly operation: string
-    readonly actionScope: string
-    readonly outcome: 'recorded'
-    readonly parentAttemptId: string | undefined
-    readonly actor: HumanRoleRef
-    readonly reason: string
-    readonly recordedAt: string
-  }
+  readonly revisionId: string
+  /** The full operation name — the first audit index. */
+  readonly op: string
+  /** The service-issued per-request identity (ADR-0288 D4). */
+  readonly requestId: string
+  readonly outcome: SessionOpOutcome
+  /** The in-flight attempt an approval answer belongs to; undefined for parentless operations. */
+  readonly parentAttemptId: string | undefined
+  readonly actor: HumanRoleRef | undefined
 }
 
 interface DecisionRevokedEvent {
@@ -371,6 +387,7 @@ export interface BusinessMatterProjection {
   readonly pendingClarification: ClarificationProjection | undefined
   readonly revisions: readonly RevisionSnapshot[]
   readonly decisions: readonly DecisionProjection[]
+  readonly sessionOps: readonly SessionOpProjection[]
   readonly attempts: readonly AttemptProjection[]
   readonly artifacts: readonly ArtifactProjection[]
   readonly receipts: readonly ReceiptProjection[]
@@ -408,19 +425,16 @@ export interface RequestClarificationInput {
   readonly reason: string
 }
 
-/** ADR-0548 D3: the non-attempt persist input. Outcome is the admission's own fact —
- *  the caller decides the vocabulary; the kernel only demands a non-blank token. */
-export interface RecordSessionOpInput {
+/** ADR-0548 D3: the non-attempt persist input. */
+export interface RecordSessionDecisionInput {
   readonly eventId: string
   readonly occurredAt: string
-  readonly decisionId: string
   readonly revisionId: string
-  readonly operation: string
-  readonly actionScope: string
-  readonly outcome: string
+  readonly op: string
+  readonly requestId: string
+  readonly outcome: SessionOpOutcome
   readonly parentAttemptId: string | undefined
-  readonly actor: HumanRoleRef
-  readonly reason: string
+  readonly actor: HumanRoleRef | undefined
 }
 
 export interface RecordDecisionInput {
@@ -833,6 +847,7 @@ export function projectBusinessMatter(
   let pendingClarification: ClarificationProjection | undefined
   const revisions: RevisionSnapshot[] = []
   const decisions: DecisionProjection[] = []
+  const sessionOps: SessionOpProjection[] = []
   const attempts: AttemptProjection[] = []
   const artifacts: ArtifactProjection[] = []
   const receipts: ReceiptProjection[] = []
@@ -899,18 +914,16 @@ export function projectBusinessMatter(
         }
         break
       case 'session-op-recorded':
-        // ADR-0548 D2: pure append — no stage change, no attempt lifecycle touch.
-        decisions.push({
-          decisionId: event.op.decisionId,
-          revisionId: event.op.revisionId,
-          actionScope: event.op.actionScope,
-          status: 'approved',
-          actor: event.op.actor,
-          reason: event.op.reason,
-          expiresAt: undefined,
-          recordedAt: event.op.recordedAt,
-          revokedAt: undefined,
-          revocationReason: undefined,
+        // ADR-0548 D2: a durable note only — stage, the active attempt, the pending
+        // clarification and decisions[] all stay.
+        sessionOps.push({
+          requestId: event.requestId,
+          revisionId: event.revisionId,
+          op: event.op,
+          outcome: event.outcome,
+          parentAttemptId: event.parentAttemptId,
+          actor: event.actor,
+          recordedAt: event.occurredAt,
         })
         break
       case 'decision-revoked':
@@ -1020,6 +1033,7 @@ export function projectBusinessMatter(
     pendingClarification,
     revisions,
     decisions,
+    sessionOps,
     attempts,
     artifacts,
     receipts,
@@ -1276,50 +1290,45 @@ export function recordDecision(
 }
 
 /** ADR-0548 D3: record one non-attempt session-core persist as a zero-state marker.
- *  Guards are the recordDecision SUBSET — no stage gate (decisions land while the parent
- *  attempt runs), no activeAttemptId check (that singleton is exactly what the old path
- *  collided with), no policy.requiresDecision gate (the outcome vocabulary belongs to the
- *  admission, not to revision policies). Deterministic derived fields satisfy the codec's
- *  byte-equality rehydrate double check. */
-export function recordSessionOp(
+ *  The guards are the recordDecision subset. There is no stage gate (the operation lands while
+ *  the parent attempt runs), no activeAttemptId check (that singleton is what the old path
+ *  collided with), no policy.requiresDecision gate and no expiry semantics. Every stored field
+ *  comes from the input, so a replay regenerates the event byte for byte. */
+export function recordSessionDecision(
   matter: BusinessMatter,
-  input: RecordSessionOpInput,
+  input: RecordSessionDecisionInput,
 ): BusinessMatter {
   const state = projectBusinessMatter(matter)
   assertNoConclusion(state)
-  const revision = assertCurrentRevision(state, input.revisionId)
-  void revision
+  assertCurrentRevision(state, input.revisionId)
   assertNonBlank(input.eventId, 'eventId')
   assertIsoTimestamp(input.occurredAt, 'occurredAt')
-  assertNonBlank(input.decisionId, 'decisionId')
-  assertNonBlank(input.revisionId, 'revisionId')
-  assertNonBlank(input.operation, 'operation')
-  assertNonBlank(input.actionScope, 'actionScope')
-  assertNonBlank(input.outcome, 'outcome')
-  assertNonBlank(input.reason, 'reason')
-  assertHumanRole(input.actor, 'actor')
-  if (state.decisions.some((item) => item.decisionId === input.decisionId)) {
-    error('duplicate-id', `Decision ${input.decisionId} already exists.`)
+  assertNonBlank(input.op, 'op')
+  assertNonBlank(input.requestId, 'requestId')
+  if (!SESSION_OP_OUTCOMES.includes(input.outcome)) {
+    error('invalid-input', `Session operation outcome must be one of ${SESSION_OP_OUTCOMES.join(', ')}.`)
+  }
+  if (input.actor !== undefined) assertHumanRole(input.actor, 'actor')
+  if (state.sessionOps.some((item) => item.requestId === input.requestId)) {
+    error('duplicate-id', `Session operation ${input.requestId} already exists.`)
   }
   if (input.parentAttemptId !== undefined) {
     assertNonBlank(input.parentAttemptId, 'parentAttemptId')
+    if (!state.attempts.some((item) => item.attemptId === input.parentAttemptId)) {
+      error('reference-mismatch', `Attempt ${input.parentAttemptId} is not in this matter.`)
+    }
   }
   return appendEvents(matter, {
     type: 'session-op-recorded',
     eventId: input.eventId,
     matterId: state.matterId,
     occurredAt: input.occurredAt,
-    op: {
-      decisionId: input.decisionId,
-      revisionId: input.revisionId,
-      operation: input.operation,
-      actionScope: input.actionScope,
-      outcome: 'recorded',
-      parentAttemptId: input.parentAttemptId,
-      actor: input.actor,
-      reason: input.reason,
-      recordedAt: input.occurredAt,
-    },
+    revisionId: input.revisionId,
+    op: input.op,
+    requestId: input.requestId,
+    outcome: input.outcome,
+    parentAttemptId: input.parentAttemptId,
+    actor: input.actor === undefined ? undefined : cloneHumanRole(input.actor),
   })
 }
 

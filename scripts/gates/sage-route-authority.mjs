@@ -1235,12 +1235,15 @@ function sessionPromptDispatchViolations(input) {
   if (!dispatchText.includes("if (prepared.op === 'session.approval.answer' && options.approvalAnswer === undefined) return { state: 'not-dispatched' }")) {
     violations.push('an unwired control handler must keep its own operation not-dispatched')
   }
-  // B batch stage 4 (ADR-0317 D4): a control operation's attempt closes synchronously with the
-  // proven outcome through the main-owned recorder — never a fabricated closure, and the
-  // recorders (not dispatch) author the domain events.
-  if (!appServiceText.includes('recordControlClosed: createSessionControlCloseRecorder({')
-    || !dispatchText.includes('options.recordControlClosed?.({ matterRef: context.matterRef, attemptId: evidence.attemptId, outcome: closeOutcome })')) {
-    violations.push('the control closure recorder must be wired and invoked with the proven outcome')
+  // ADR-0548 (retires ADR-0317 D4 stage 4): a control operation mints no attempt, so dispatch
+  // has no control attempt to close and none to mark unknown. Only `session.send` reaches the
+  // attempt recorders.
+  if (appServiceText.includes('recordControlClosed') || dispatchText.includes('recordControlClosed')
+    || dispatchText.includes('closeControl(')) {
+    violations.push('a control operation owns no attempt; dispatch must not carry a control closure (ADR-0548)')
+  }
+  if (!dispatchText.includes("const answerUnknownForRequest = (): Promise<{ state: 'outcome-unknown' }> => intent.operation === 'session.send'\n      ? answerUnknown(context.matterRef, evidence.attemptId)\n      : Promise.resolve({ state: 'outcome-unknown' })")) {
+    violations.push('only session.send may write the dispatch-unknown attempt marker (ADR-0548)')
   }
   if (!closeText.includes('succeedAttempt(readMatter.matter,')
     || !closeText.includes('failAttempt(readMatter.matter,')) {
@@ -1822,10 +1825,29 @@ function sessionPromptPersistenceViolations(input) {
   }
   // ADR-0296: the closure baseline is observed before the attempt event is authored; an
   // unreadable fold fails the step closed instead of recording an unadjudicable attempt.
-  if (!persistText.includes('const observedTurnEndEdge = await options.readObservedTurnEndEdge(context.matterRef)')
+  // ADR-0548 D1: only the attempt branch has a baseline to observe.
+  if (!persistText.includes('const observedTurnEndEdge = createsAttempt\n      ? await options.readObservedTurnEndEdge(context.matterRef)\n      : null')
     || !persistText.includes("if (observedTurnEndEdge === undefined) return { state: 'unavailable' }")
     || !persistText.includes('observedTurnEndEdge,')) {
     violations.push('the persistence step must record the fold edge baseline or fail closed')
+  }
+  // ADR-0548: `session.send` is the only attempt owner. Every other operation records the
+  // zero-state `session-op-recorded` marker through the domain kernel, keyed by the
+  // service-issued request identity, in its own appendId namespace.
+  if (!persistText.includes("const createsAttempt = intent.operation === 'session.send'")
+    || !persistText.includes('next = createsAttempt\n        ? startAttempt(reverified.matter, {')
+    || !persistText.includes(': recordSessionDecision(reverified.matter, {')) {
+    violations.push('only session.send may mint an attempt; every other operation must record session-op-recorded through the domain kernel (ADR-0548)')
+  }
+  if (!persistText.includes('eventId: `session-op:${intent.requestId}`')
+    || !persistText.includes(': `session-op:${intent.requestId}`,')
+    || !persistText.includes('evidence.attemptId !== `attempt:sage.${intent.requestId}`')) {
+    violations.push('a decision-class write must use the session-op namespace and bind the sealed evidence to the request identity (ADR-0548 D5)')
+  }
+  // ADR-0548 D6: an action scope the shipped requirement snapshot does not declare stays
+  // refused for every operation; the fork must not turn the gate into a send-only check.
+  if (!persistText.includes('const requirement = declaring.length === 1 ? declaring[0] : undefined\n    if (requirement === undefined) {')) {
+    violations.push('the requirement declaration gate must stay for every operation (ADR-0548 D6)')
   }
   if (!indexText.includes('readObservedTurnEndEdge: async (matterRef: string) => {')
     || !indexText.includes("status.state === 'read' || status.state === 'no-session' ? status.lastTurnEndEdge : undefined")) {

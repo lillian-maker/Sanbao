@@ -23,9 +23,20 @@
  *  dispatchRef are that same identity re-namespaced, so every ref in the chain traces to one
  *  attempt. Replays of the same appendId answer allowed (idempotent retry); everything else
  *  fails closed.
+ *
+ *  ADR-0548: only `session.send` mints an attempt. Every other operation passes the same
+ *  checks and the same sealed-evidence append, but records the zero-state
+ *  `session-op-recorded` marker instead — an approval answer lands while its parent attempt is
+ *  still active, so it must not open a second attempt.
  */
-import type { ProtectedEffectAdmissionPorts } from '../appservice/protected-effect-admission.js'
-import { recordSessionOp, startAttempt, type BusinessMatter } from '../domain/business-matter.js'
+import type { ProtectedEffectAdmissionPorts, SessionCoreProtectedEffectIntent } from '../appservice/protected-effect-admission.js'
+import {
+  projectBusinessMatter,
+  recordSessionDecision,
+  startAttempt,
+  type BusinessMatter,
+  type SessionOpOutcome,
+} from '../domain/business-matter.js'
 import { encodeBusinessMatterEvents } from '../domain/business-matter-codec.js'
 import { ACTION_AUTHORITY_TABLE } from './action-authority-table.js'
 import { isIdleFirstSend, type SessionSendState } from './session-prompt-dispatch.js'
@@ -71,6 +82,17 @@ function storeUnavailable(
   return typeof cause === 'string' && cause !== '' ? { state: 'unavailable', code: cause } : { state: 'unavailable' }
 }
 
+/**
+ * ADR-0548 D2: the operation's own semantic result. An approval answer carries the user's
+ * choice in its payload; a payload outside the closed vocabulary is not recorded.
+ */
+function sessionOpOutcome(intent: SessionCoreProtectedEffectIntent): SessionOpOutcome | undefined {
+  if (intent.operation === 'session.approval.withdraw') return 'withdrawn'
+  if (intent.operation !== 'session.approval.answer') return 'recorded'
+  const answer = intent.payload.outcome
+  return answer === 'allowed-once' || answer === 'rejected' ? answer : undefined
+}
+
 export function createSessionPromptPersistencePort(
   options: SessionPromptPersistenceOptions,
 ): NonNullable<ProtectedEffectAdmissionPorts['persist']> {
@@ -108,11 +130,9 @@ export function createSessionPromptPersistencePort(
       probeBranch('authority-entry', { operation: intent.operation })
       return { state: 'unavailable' }
     }
-    // ADR-0548 D1: the persist fork. `session.send` is the only legitimate attempt owner —
-    // every other session-core operation (approval answers, pending/queue edits, schedule
-    // writes) is a decision ABOUT an attempt or a metadata write, and the old unconditional
-    // startAttempt here made approval answers structurally collide with the active parent
-    // attempt (Sanbao#1: 100% of approval answers refused with active-attempt).
+    // ADR-0548 D1: the persist fork. `session.send` is the only attempt owner. Every other
+    // operation is a decision about an in-flight attempt or a control write; minting an
+    // attempt for it collided with the active parent attempt (Sanbao#1).
     const createsAttempt = intent.operation === 'session.send'
     if (intent.operation === 'session.send') {
       if (intent.payload.mode !== undefined && intent.payload.mode !== 'queue') {
@@ -131,22 +151,14 @@ export function createSessionPromptPersistencePort(
         return notIdle(sendState)
       }
     }
-    // ADR-0548 D1: the requirement declaration (provider/model/agent/preset payload) is an
-    // attempt-owned fact — decision/control branches carry no executionSnapshot. The
-    // requirement gate stays send-only; non-session-family scopes keep their separate
-    // governance path (S3 ticket) instead of silently passing here.
-    const requirement = createsAttempt
-      ? (() => {
-        const declaring = bundle.snapshot.entries.filter((candidate) => candidate.actionRequirements
-          .some((action) => action.actionScope === table.actionScope))
-        if (declaring.length !== 1) {
-          probeBranch('requirement-declaration', { declaring: declaring.length })
-          return undefined
-        }
-        return declaring[0]
-      })()
-      : undefined
-    if (createsAttempt && requirement === undefined) {
+    // ADR-0548 D6: the declaration gate stays for EVERY operation. An action scope the shipped
+    // requirement snapshot does not declare still stops here; only the declared entry's payload
+    // (the execution snapshot) is attempt-owned and unused by the decision branch.
+    const declaring = bundle.snapshot.entries.filter((candidate) => candidate.actionRequirements
+      .some((action) => action.actionScope === table.actionScope))
+    const requirement = declaring.length === 1 ? declaring[0] : undefined
+    if (requirement === undefined) {
+      probeBranch('requirement-declaration', { declaring: declaring.length })
       return { state: 'unavailable' }
     }
 
@@ -191,12 +203,11 @@ export function createSessionPromptPersistencePort(
     // ADR-0296: the closure baseline is observed BEFORE the event is authored — a turn-end edge
     // may later close this attempt only when it differs from this reading. An unreadable fold
     // cannot yield a baseline; recording the attempt anyway would leave it unadjudicable.
-    // ADR-0548 D1: decision/control branches never mint attempts — no closure baseline to
-    // observe, and reading it here would be one more needless fail-closed surface.
+    // ADR-0548 D1: the decision branch mints no attempt, so it has no baseline to observe.
     const observedTurnEndEdge = createsAttempt
       ? await options.readObservedTurnEndEdge(context.matterRef)
       : null
-    if (createsAttempt && observedTurnEndEdge === null) return { state: 'unavailable' }
+    if (observedTurnEndEdge === undefined) return { state: 'unavailable' }
     if (intent.operation === 'session.send') {
       let sendState: SessionSendState | undefined
       try {
@@ -211,9 +222,16 @@ export function createSessionPromptPersistencePort(
       }
     }
 
+    // ADR-0548 D2/D5: the decision branch is keyed by the service-issued request identity. The
+    // sealed evidence must belong to that same request, or the event and its evidence row
+    // could not be cross-checked.
+    const outcome = sessionOpOutcome(intent)
+    if (!createsAttempt && (outcome === undefined || evidence.attemptId !== `attempt:sage.${intent.requestId}`)) {
+      probeBranch('session-op-identity', { operation: intent.operation })
+      return { state: 'unavailable' }
+    }
+
     // The domain kernel authors the event payload; anything it refuses stays unwritten.
-    // ADR-0548 D1: send mints the attempt; every other operation records a zero-state
-    // decision marker instead — no activeAttemptId collision, no pseudo attempt-started.
     let next: BusinessMatter
     try {
       next = createsAttempt
@@ -221,32 +239,32 @@ export function createSessionPromptPersistencePort(
           eventId: `attempt-started:${evidence.attemptId}`,
           occurredAt: options.now(),
           attemptId: evidence.attemptId,
-          observedTurnEndEdge: observedTurnEndEdge as string | null,
+          observedTurnEndEdge,
           revisionId: context.revisionRef,
           actionScopes: [table.actionScope],
           decisionIds: [],
           executionSnapshot: {
             provider: {
-              identity: requirement!.provider.identity,
-              version: requirement!.provider.version,
-              digest: requirement!.provider.artifactDigest,
+              identity: requirement.provider.identity,
+              version: requirement.provider.version,
+              digest: requirement.provider.artifactDigest,
             },
             model: {
-              identity: requirement!.model.identity,
-              version: requirement!.model.version,
-              digest: requirement!.model.artifactDigest,
+              identity: requirement.model.identity,
+              version: requirement.model.version,
+              digest: requirement.model.artifactDigest,
             },
             agent: {
-              identity: requirement!.agent.identity,
-              version: requirement!.agent.version,
-              digest: requirement!.agent.artifactDigest,
+              identity: requirement.agent.identity,
+              version: requirement.agent.version,
+              digest: requirement.agent.artifactDigest,
             },
             preset: {
-              identity: requirement!.preset.identity,
-              version: requirement!.preset.version,
-              digest: requirement!.preset.artifactDigest,
+              identity: requirement.preset.identity,
+              version: requirement.preset.version,
+              digest: requirement.preset.artifactDigest,
             },
-            capabilities: requirement!.capabilities.map((capability) => ({
+            capabilities: requirement.capabilities.map((capability) => ({
               identity: capability.identity,
               version: capability.version,
               digest: capability.artifactDigest,
@@ -258,22 +276,18 @@ export function createSessionPromptPersistencePort(
             reason: evidence.reason,
           },
         })
-        : recordSessionOp(reverified.matter, {
-          // ADR-0548 D5: the decision branch's own appendId namespace lives in the appendId
-          // (below), not in the eventId; the eventId mirrors the attempt form so the store's
-          // event-id uniqueness stays uniform across both branches.
-          eventId: `session-op:${evidence.attemptId}`,
+        : recordSessionDecision(reverified.matter, {
+          eventId: `session-op:${intent.requestId}`,
           occurredAt: options.now(),
-          decisionId: evidence.evaluationId,
           revisionId: context.revisionRef,
-          operation: intent.operation,
-          actionScope: table.actionScope,
-          outcome: 'recorded',
-          // ADR-0548 D2: the parent attempt id rides the compatibility evidence's attempt
-          // identity — it names WHICH attempt this decision belongs to, without minting one.
-          parentAttemptId: evidence.attemptId,
-          actor: { kind: 'human', roleRef: 'role:owner' },
-          reason: evidence.reason,
+          op: intent.operation,
+          requestId: intent.requestId,
+          outcome: outcome as SessionOpOutcome,
+          // An approval answer or withdrawal belongs to the attempt that raised the approval.
+          parentAttemptId: table.actionScope === 'session.approval'
+            ? projectBusinessMatter(reverified.matter).activeAttemptId
+            : undefined,
+          actor: { kind: 'human', roleRef: table.requiredRoleRef },
         })
     } catch (error) {
       probeBranch('domain-refusal', {
@@ -301,11 +315,11 @@ export function createSessionPromptPersistencePort(
       result = options.attempts.appendAttempt({
         matterId: context.matterRef,
         expectedVersion: { kind: 'exact', value: reverified.version },
-        // ADR-0548 D5: attempt-class and decision-class writes live in separate appendId
-        // namespaces — a decision replay can never collide with an attempt replay.
+        // ADR-0548 D5: attempt-class and decision-class writes use separate appendId
+        // namespaces, so a decision replay can never collide with an attempt replay.
         appendId: createsAttempt
           ? `session-prompt-attempt:${evidence.attemptId}`
-          : `session-op:${evidence.evaluationId}`,
+          : `session-op:${intent.requestId}`,
         events,
         evidence: { evidence, historicalMatrix },
       })
