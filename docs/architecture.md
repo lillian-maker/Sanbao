@@ -33,6 +33,7 @@
 | `sage-product-boundary` | 是 | Sage renderer 只消费固定 `/.sage/*` 合同；Capability Adapter 是唯一允许访问 host connection 的产品接缝（[ADR-0159](adr/ADR-0159.md)） |
 | `sage-data-isolation` | 是 | Sage 资料根、Electron 数据目录、host `DSH_HOME` 与 active profile generation 必须与旧 DSH 数据隔离（[ADR-0159](adr/ADR-0159.md)） |
 | `sage-appservice-import-firewall` | 是 | Application Service 编排面的导入防火墙 |
+| `sage-architecture-rules` | 是 | `apps/sage-shell/src` 的层归属、依赖方向（含 type-only 与指名接缝）、文件级值导入环与规范原语唯一定义；既有违规为只减不增的豁免（[ADR-0548](adr/ADR-0548.md)） |
 | `sage-route-authority` | 是 | 91 条 `/.sage/*` route 与 checked-in authority matrix 对钉；method/classification/provider/准入 source fact 和 mutation 负控防止 read/effect 或 local-system route 协调漂移（[ADR-0270](adr/ADR-0270.md)） |
 | `sage-sanbao-state-matrix` | 是 | Sanbao pin 下 59 组/237 状态逐行校验 UI、Application Service、Host、Electron、视觉五维；Pages、prototype observation、fixture、ignored candidate 与 DMG 都不能把行伪升为 integrated（[ADR-0269](adr/ADR-0269.md)） |
 | `sage-progress-taxonomy` | 是 | 产品进度分类台账 `docs/specs/sage-product-progress-taxonomy.json` 逐行对钉 |
@@ -118,8 +119,26 @@ Tier E 于 2026-11-14 删除，本节原模块地图整体退役；决策与形�
 
 当前活动面：
 
-- 产品壳与宿主：`apps/sage-shell/`（Electron 主进程、Capability Adapter、profile 装配）
+- 产品壳与宿主：`apps/sage-shell/`（Electron 主进程、Capability Adapter、profile 装配；分层见下表）
 - 内测打包：`packaging-sage/`（produce-inputs → assemble → sign-local → dmg → verify）
 - 门禁与脚本：`scripts/gate.mjs` + `scripts/gates/`（Sage-only 注册表）
 - 治理资产：`assets/`（figma 参照、experts 源数据）、`docs/`（ADR/notes/specs/plans）
 - vendor 参照：`vendor/dsh-desktop/`（只读基座）、`vendor/sanbao-prototype/`（Sanbao 矩阵来源）
+
+### 3.1 `apps/sage-shell/src` 分层
+
+依赖方向的唯一事实源是 `scripts/gates/sage-architecture-rules.mjs` 的 `LAYER_RULES`（[ADR-0548](adr/ADR-0548.md)）；本表只写职责与运行位置，不复述方向表。主链路：renderer → `/.sage/*` 合同 → appservice → main 的 provider → host 桥 / 本地数据根。
+
+| 层 | 路径 | 职责 | 运行位置 |
+| --- | --- | --- | --- |
+| base | `src/base/` | 零 import 的语言级原语 | 全部 |
+| protocol | `src/protocol.ts` | 壳与 Host 子进程之间的版本化控制消息与帧协议 | main、host |
+| domain | `src/domain/` | 经营事项状态机与编解码、协作对象、上游包身份常量 | 全部 |
+| security | `src/security/` | 身份策略、Capability Registry、兼容矩阵、外部能力证据的判定内核；OIDC 协议原语 | main |
+| profile | `src/profile/` | Sage 数据根路径、profile 物化与代际、运行时制品 attestation、沙箱 profile 生成、基座 pin 兼容判定、trial 根标记 | main、host、打包脚本 |
+| persistence | `src/persistence/` | 事项事件库、协作库、兼容评估证据库 | main |
+| host | `src/host/` | Cordis Host 子进程：启动 profile、受控方法桥端点、审批与澄清中继、沙箱 provider；唯一允许读 Cordis 服务的源码树（[ADR-0198](adr/ADR-0198.md)） | host 子进程 |
+| product | `src/product/` 顶层文件 | renderer 与 main 共用的产品合同：`/.sage/*` 路径常量、视图状态 schema、主题 token、品牌与字体、生成的专家与市场注册表 | main、renderer |
+| appservice | `src/appservice/` | Application Service：`/.sage/*` 路由骨架、DTO 合同、准入内核、命令管线、unavailable-first 组合 | main |
+| renderer | `src/product/app/` | Sage 自有 React 界面与随 bundle 出货的产品逻辑；只经 `/.sage/*` 合同取数 | Electron renderer |
+| main | `src/main/` | Electron 主进程：窗口与启动、Host 进程管理、Application Service 的 provider 接线、本地 store、会话通道与各产品能力 | Electron main |

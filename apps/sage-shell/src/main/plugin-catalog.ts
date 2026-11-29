@@ -4,7 +4,7 @@
 // computed against the pinned Harness peer. The catalog is a discovery source — never an
 // install source — so remote rows never reach the renderer unvalidated.
 import type { PluginCatalogItem, PluginCatalogReadValue } from '../appservice/contracts.js'
-import { dshPeerOk } from './dsh-peer-compat.js'
+import { dshPeerOk } from '../profile/dsh-peer-compat.js'
 
 export const PLUGIN_CATALOG_INDEX_URL = 'https://cdn.jsdelivr.net/npm/dsh-plugin-catalog/index.json'
 const MAX_REMOTE_ENTRIES = 20000

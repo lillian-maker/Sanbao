@@ -43,7 +43,7 @@ Q12已决定：退出A后登录B，B不能通过Sage读取或执行A数据根中
 | vault仅内存；登录、刷新会替换sessionRef和epoch | [token-vault.ts](../../apps/sage-shell/src/main/token-vault.ts) `94–169` | sessionRef/lease只能用于运行代次，不保存成root owner |
 | policy的instance-operator将文件声明角色赋给当前已验证identityHandle | [organization-policy.ts](../../apps/sage-shell/src/main/organization-policy.ts) `251–274` | 保留policy求值，但在它前面加owner检查；仅policy存在不证明A/B归属 |
 | logout等待撤销后才清活动上下文和vault；撤销实现有5秒超时并捕获错误 | [app-service.ts](../../apps/sage-shell/src/main/app-service.ts) `1538–1559`；[oidc-adapter.ts](../../apps/sage-shell/src/main/oidc-adapter.ts) `377–395` | 不是无限挂起缺陷；目标是先失效本地访问，再等待有界远端撤销 |
-| trial依赖marker、构建开关和独立trial policy，不自动选择另一根 | [trial-root-marker.ts](../../apps/sage-shell/src/main/trial-root-marker.ts)、[trial-mode.ts](../../apps/sage-shell/src/main/trial-mode.ts) `160–166`、`420–514` | 保留受支持trial；绝不以试用身份接管正式根 |
+| trial依赖marker、构建开关和独立trial policy，不自动选择另一根 | [trial-root-marker.ts](../../apps/sage-shell/src/profile/trial-root-marker.ts)、[trial-mode.ts](../../apps/sage-shell/src/main/trial-mode.ts) `160–166`、`420–514` | 保留受支持trial；绝不以试用身份接管正式根 |
 
 所查启动、登录链和现有registry未提供可复用的持久root-owner映射。它是BR-03必须新增的最小本地记录，不是已有能力。现有identity/session失效检查提供部分隔离，应继续复用，不能拆掉重写。
 

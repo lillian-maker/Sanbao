@@ -15,7 +15,7 @@ import {
   type SagePaths,
 } from './paths.js'
 import { verifyRuntimeArtifactAttestation } from './runtime-artifact-attestation.js'
-import { readTrialRootMarker, TRIAL_ROOT_MARKER_FILE } from '../main/trial-root-marker.js'
+import { readTrialRootMarker, TRIAL_ROOT_MARKER_FILE } from './trial-root-marker.js'
 
 export const BUNDLED_PROFILE_TEMPLATE_MANIFEST = 'template-manifest.json'
 export const BUNDLED_PROFILE_TEMPLATE_PROFILE_DIR = 'profile'

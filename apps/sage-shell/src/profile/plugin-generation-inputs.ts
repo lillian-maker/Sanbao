@@ -24,7 +24,7 @@ import { existsSync } from 'node:fs'
 import { mkdir, open, readFile, rename, rm } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 
-import { dshPeerOk, SAGE_DSH_PEER_VERSION } from '../main/dsh-peer-compat.js'
+import { dshPeerOk, SAGE_DSH_PEER_VERSION } from './dsh-peer-compat.js'
 import { PLUGIN_INSTALLS_FILE } from './paths.js'
 
 export const PLUGIN_INSTALLS_SCHEMA = 'sage.plugin-installs.v1'

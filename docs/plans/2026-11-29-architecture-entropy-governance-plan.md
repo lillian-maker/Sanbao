@@ -88,7 +88,7 @@ source: human+ai
 
 | 编号 | 主题 | 要做 | 冲突面 | 状态 |
 | --- | --- | --- | --- | --- |
-| G-01 | 分层依赖方向 | 门禁执行层归属、方向、指名接缝与值导入环；消除 `profile → main` | 低：2 个文件迁移，12 处 import | 进行中 |
+| G-01 | 分层依赖方向 | 门禁执行层归属、方向、指名接缝与值导入环；消除 `profile → main` | 低：2 个文件迁移，11 处 import | 已完成：[ADR-0548](../adr/ADR-0548.md) |
 | G-02 | `isRecord` 规范实现 | `base/record.ts` 单一定义；113 处定义改为 import；门禁禁止重复定义 | 中：110 个文件各改 2 处 | 未开始 |
 | G-03 | 密封账本读写 | `readEnvelope` / `writeEnvelope` 三份相同实现归一；评估 47 个手写原子写是否可收敛到一个模块 | 中：store 文件是活跃开发面 | 未开始 |
 | G-04 | security 内核编解码原语 | 逐个比对 9 个内核文件的 `freezeDeep`、`exact*`、`inspectPlainRecord`、`canonicalJson`；相同语义归一 | 低：security 目录近期改动少 | 未开始 |
@@ -107,6 +107,7 @@ source: human+ai
 | 日期 | 批次 | 结果 | 证据 |
 | --- | --- | --- | --- |
 | 2026-11-29 | 基线 | worktree 首次 `pnpm run gate`：62/63；失败项为 `sage-shell-quality` 的 `test:electron` 段 1 个用例（`result.fatal` 非空）。`test/desktop-first-run.spec.ts` 与 `test/desktop-send.spec.ts` 单独运行各 1/1 通过。失败与机器负载相关，原因未确认 | 运行时负载读数 10.85/14.58/14.71（8 核） |
+| 2026-11-29 | G-01 | `profile → main` 反向依赖 2 → 0；门禁 `sage-architecture-rules` 上线；`pnpm run gate` 65/65，退出码 0 | [ADR-0548](../adr/ADR-0548.md)、[Note](../notes/implemented/architecture/2026-11-29-sage-shell-layer-rules.md) |
 
 ## 5. 待确认
 

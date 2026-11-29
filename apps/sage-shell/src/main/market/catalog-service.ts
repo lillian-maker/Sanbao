@@ -13,7 +13,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { dshPeerOk, type DshPeerStatus } from '../dsh-peer-compat.js'
+import { dshPeerOk, type DshPeerStatus } from '../../profile/dsh-peer-compat.js'
 import { PLUGIN_MARKET_REGISTRY } from '../../product/plugin-market-registry.generated.js'
 import { CURATED_MARKET_SKILLS } from './curated-skills.js'
 import {

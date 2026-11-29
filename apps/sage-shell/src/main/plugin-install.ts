@@ -26,7 +26,7 @@ import { appendFile, mkdir, open, readFile, rename, rm, stat, writeFile } from '
 import { dirname, join } from 'node:path'
 
 import { writeExtensionsCategoryLayer } from './extensions.js'
-import { dshPeerOk } from './dsh-peer-compat.js'
+import { dshPeerOk } from '../profile/dsh-peer-compat.js'
 import { applyLocalPatchRemint } from './generation-remint.js'
 import { GENERATION_MATRIX_OVERLAY_FILE } from './generation-matrix-overlay.js'
 import {

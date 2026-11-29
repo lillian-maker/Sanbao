@@ -16,7 +16,7 @@ import { join } from 'node:path'
 import type { SagePaths } from '../profile/paths.js'
 
 const { O_RDONLY, O_WRONLY, O_CREAT, O_TRUNC, O_NOFOLLOW } = constants
-import { readTrialRootMarker, writeTrialRootMarker, type TrialRootMarker } from './trial-root-marker.js'
+import { readTrialRootMarker, writeTrialRootMarker, type TrialRootMarker } from '../profile/trial-root-marker.js'
 
 export const TRIAL_MODE_ENV = 'SAGE_TRIAL_MODE'
 export const TRIAL_WORKSPACE_ENV = 'SAGE_TRIAL_WORKSPACE'

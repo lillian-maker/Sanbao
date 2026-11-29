@@ -5,7 +5,7 @@
  *  packaged desired-dependency set looks like, and how a registry `latest`
  *  document becomes an update verdict. Everything here is electron-free. */
 
-import { dshPeerOk, SAGE_DSH_PEER_VERSION } from './dsh-peer-compat.js'
+import { dshPeerOk, SAGE_DSH_PEER_VERSION } from '../profile/dsh-peer-compat.js'
 import { safeFetchJson, type MarketFetchImpl } from './market/safe-fetch.js'
 
 /** Packages a user must never toggle, update or uninstall through the market:

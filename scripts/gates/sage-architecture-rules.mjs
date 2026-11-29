@@ -1,0 +1,300 @@
+/**
+ * Sage Shell architecture rules gate (ADR-0548).
+ *
+ * One static scan over `apps/sage-shell/src`, four rules:
+ *
+ *  1. Every source file belongs to exactly one declared layer.
+ *  2. A relative import may only cross layers along LAYER_RULES (type-only imports included:
+ *     a compile-time dependency is still a dependency an agent has to load to change the file).
+ *  3. No file-level cycle through value imports.
+ *  4. A canonical primitive has one definition, in its home module.
+ *
+ * The scan is pure: it takes `{path, text}` records, so the self-test feeds it mutations
+ * without touching the working tree.
+ */
+import { existsSync, readFileSync, readdirSync } from 'node:fs'
+import { join, posix, relative } from 'node:path'
+import { stripCommentsPreservingStrings } from './sage-product-boundary.mjs'
+
+const SOURCE_ROOT = 'apps/sage-shell/src'
+
+/** Path prefix → layer. Order matters: the first match wins (`product/app/` before `product/`). */
+export const LAYER_PREFIXES = Object.freeze([
+  ['base/', 'base'],
+  ['protocol.ts', 'protocol'],
+  ['domain/', 'domain'],
+  ['security/', 'security'],
+  ['profile/', 'profile'],
+  ['persistence/', 'persistence'],
+  ['host/', 'host'],
+  ['appservice/', 'appservice'],
+  ['product/app/', 'renderer'],
+  ['product/', 'product'],
+  ['main/', 'main'],
+])
+
+/**
+ * Layer → layers it may import. A string allows the whole layer; `{layer, only}` allows the
+ * listed modules of that layer and nothing else (a named seam, not a blanket permission).
+ */
+export const LAYER_RULES = Object.freeze({
+  base: [],
+  protocol: ['base'],
+  domain: ['base'],
+  security: ['base', 'domain'],
+  profile: ['base'],
+  persistence: ['base', 'domain', 'security', 'profile'],
+  host: ['base', 'protocol', 'profile'],
+  product: ['base', 'domain'],
+  appservice: ['base', 'protocol', 'domain', 'security', 'product'],
+  renderer: [
+    'base',
+    'domain',
+    'product',
+    { layer: 'appservice', only: ['appservice/contracts', 'appservice/action-confirmations'] },
+  ],
+  main: [
+    'base',
+    'protocol',
+    'domain',
+    'security',
+    'profile',
+    'persistence',
+    'product',
+    'appservice',
+    { layer: 'renderer', only: ['product/app/commerce-runtime-contracts', 'product/app/expert-tool-policy'] },
+  ],
+})
+
+/**
+ * Known rule-2 debt: `from → to` pairs that violate LAYER_RULES today. Shrink-only — an entry
+ * whose import is gone must be deleted (a stale entry is a violation), and a new entry needs
+ * its own decision record.
+ */
+export const LAYER_EXCEPTIONS = Object.freeze([
+  {
+    from: 'product/plugin-inventory-projection.ts',
+    to: 'product/app/desktop/extensions-controller',
+    reason: 'type-only import of the renderer read models; the projection types predate the layer rule',
+  },
+])
+
+/** Primitive name → the one module allowed to define it. */
+export const CANONICAL_PRIMITIVES = Object.freeze({})
+
+const SOURCE_FILE = /\.(?:ts|tsx|cts)$/u
+const DECLARATION_FILE = /\.d\.ts$/u
+
+export function layerOf(sourcePath) {
+  for (const [prefix, layer] of LAYER_PREFIXES) {
+    if (prefix.endsWith('/') ? sourcePath.startsWith(prefix) : sourcePath === prefix) return layer
+  }
+  return null
+}
+
+const STATEMENT_PATTERNS = [
+  // import/export ... from 'x' — group 1 is `type` for a type-only statement.
+  /\b(?:import|export)\s+(type\s+)?[^'";]*?\bfrom\s*['"]([^'"]+)['"]/gu,
+]
+const BARE_PATTERNS = [
+  /(?:^|[;\s])import\s*['"]([^'"]+)['"]/gu,
+  /\bimport\s*\(\s*['"]([^'"]+)['"]\s*\)/gu,
+  /\brequire\s*\(\s*['"]([^'"]+)['"]\s*\)/gu,
+]
+
+/** @returns {Array<{specifier: string, typeOnly: boolean}>} */
+export function extractImports(cleanText) {
+  const imports = []
+  for (const re of STATEMENT_PATTERNS) {
+    for (const m of cleanText.matchAll(re)) imports.push({ specifier: m[2], typeOnly: m[1] !== undefined })
+  }
+  for (const re of BARE_PATTERNS) {
+    for (const m of cleanText.matchAll(re)) imports.push({ specifier: m[1], typeOnly: false })
+  }
+  return imports
+}
+
+/** Resolve a relative specifier to a source-root-relative module id (no extension). */
+function resolveModule(fromPath, specifier) {
+  const joined = posix.normalize(posix.join(posix.dirname(fromPath), specifier))
+  return joined.replace(/\.(?:js|jsx|cjs|mjs|ts|tsx|cts)$/u, '')
+}
+
+function moduleIdOf(sourcePath) {
+  return sourcePath.replace(SOURCE_FILE, '')
+}
+
+function allows(rule, targetLayer, targetModule) {
+  for (const entry of rule) {
+    if (typeof entry === 'string') {
+      if (entry === targetLayer) return true
+    } else if (entry.layer === targetLayer && entry.only.includes(targetModule)) {
+      return true
+    }
+  }
+  return false
+}
+
+/** Value-import cycles via Tarjan SCC; returns each cycle as a sorted module list. */
+function findCycles(graph) {
+  const index = new Map()
+  const low = new Map()
+  const onStack = new Set()
+  const stack = []
+  const cycles = []
+  let counter = 0
+  const visit = (root) => {
+    // Iterative Tarjan: a deep import chain must not overflow the JS stack.
+    const work = [{ node: root, edges: [...(graph.get(root) ?? [])], cursor: 0 }]
+    index.set(root, counter); low.set(root, counter); counter += 1
+    stack.push(root); onStack.add(root)
+    while (work.length > 0) {
+      const frame = work[work.length - 1]
+      if (frame.cursor < frame.edges.length) {
+        const next = frame.edges[frame.cursor]
+        frame.cursor += 1
+        if (!graph.has(next)) continue
+        if (!index.has(next)) {
+          index.set(next, counter); low.set(next, counter); counter += 1
+          stack.push(next); onStack.add(next)
+          work.push({ node: next, edges: [...(graph.get(next) ?? [])], cursor: 0 })
+        } else if (onStack.has(next)) {
+          low.set(frame.node, Math.min(low.get(frame.node), index.get(next)))
+        }
+        continue
+      }
+      work.pop()
+      const parent = work[work.length - 1]
+      if (parent !== undefined) low.set(parent.node, Math.min(low.get(parent.node), low.get(frame.node)))
+      if (low.get(frame.node) === index.get(frame.node)) {
+        const component = []
+        let member
+        do {
+          member = stack.pop()
+          onStack.delete(member)
+          component.push(member)
+        } while (member !== frame.node)
+        if (component.length > 1 || (graph.get(frame.node) ?? new Set()).has(frame.node)) cycles.push(component.sort())
+      }
+    }
+  }
+  for (const node of graph.keys()) if (!index.has(node)) visit(node)
+  return cycles
+}
+
+function declaresPrimitive(cleanText, name) {
+  const declaration = new RegExp(
+    `^[ \\t]*(?:export\\s+)?(?:(?:async\\s+)?function\\s+${name}\\b|(?:const|let|var)\\s+${name}\\s*[=:])`,
+    'mu',
+  )
+  return declaration.test(cleanText)
+}
+
+/**
+ * Read the current source tree, including files not yet staged for a commit.
+ * @param {string} repoRoot
+ * @returns {Array<{path: string, text: string}>} paths are relative to `apps/sage-shell/src`
+ */
+export function collectSageArchitectureFiles(repoRoot) {
+  const root = join(repoRoot, SOURCE_ROOT)
+  if (!existsSync(root)) return []
+  return readdirSync(root, { recursive: true })
+    .filter((entry) => SOURCE_FILE.test(entry) && !DECLARATION_FILE.test(entry))
+    .map((entry) => {
+      const absolute = join(root, entry)
+      return { path: relative(root, absolute).split('\\').join('/'), text: readFileSync(absolute, 'utf8') }
+    })
+    .sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0))
+}
+
+/**
+ * @param {{
+ *   files: Array<{path: string, text: string}>,
+ *   rules?: typeof LAYER_RULES,
+ *   exceptions?: ReadonlyArray<{from: string, to: string, reason: string}>,
+ *   primitives?: Readonly<Record<string, string>>,
+ * }} input
+ * @returns {{passed: boolean, violations: string[], note: string}}
+ */
+export function checkSageArchitectureRules({
+  files,
+  rules = LAYER_RULES,
+  exceptions = LAYER_EXCEPTIONS,
+  primitives = CANONICAL_PRIMITIVES,
+}) {
+  if (!Array.isArray(files) || files.length === 0) {
+    return {
+      passed: false,
+      violations: [`${SOURCE_ROOT} 没有可读源文件——架构规则没有可检查的对象（空射程判红，P-02）`],
+      note: 'scanned 0 Sage source files',
+    }
+  }
+
+  const violations = []
+  const modules = new Set(files.map((file) => moduleIdOf(file.path)))
+  const valueGraph = new Map([...modules].map((id) => [id, new Set()]))
+  const usedExceptions = new Set()
+  let crossLayerImports = 0
+
+  for (const file of files) {
+    const layer = layerOf(file.path)
+    if (layer === null) {
+      violations.push(`${file.path} 不属于任何已声明的层——新增顶层目录前先在 LAYER_PREFIXES 与 LAYER_RULES 登记它的依赖方向`)
+      continue
+    }
+    const clean = stripCommentsPreservingStrings(file.text)
+    const rule = rules[layer]
+    for (const { specifier, typeOnly } of extractImports(clean)) {
+      if (layer === 'base') {
+        violations.push(`${file.path} 导入了 ${JSON.stringify(specifier)}——base 层是零依赖的语言级原语，不得有任何 import`)
+        continue
+      }
+      if (!specifier.startsWith('.')) continue
+      const target = resolveModule(file.path, specifier)
+      if (target.startsWith('..')) {
+        violations.push(`${file.path} 的 import ${JSON.stringify(specifier)} 越出 ${SOURCE_ROOT}`)
+        continue
+      }
+      if (!typeOnly && modules.has(target)) valueGraph.get(moduleIdOf(file.path)).add(target)
+      const targetLayer = layerOf(`${target}.ts`)
+      if (targetLayer === null || targetLayer === layer) continue
+      crossLayerImports += 1
+      if (allows(rule, targetLayer, target)) continue
+      const exception = exceptions.find((entry) => entry.from === file.path && entry.to === target)
+      if (exception !== undefined) {
+        usedExceptions.add(exception)
+        continue
+      }
+      violations.push(
+        `${file.path} → ${target}：${layer} 层不得依赖 ${targetLayer} 层`
+        + `（允许：${rule.map((entry) => (typeof entry === 'string' ? entry : `${entry.layer}[${entry.only.join(', ')}]`)).join('、') || '无'}）`,
+      )
+    }
+    for (const [name, home] of Object.entries(primitives)) {
+      if (file.path !== home && declaresPrimitive(clean, name)) {
+        violations.push(`${file.path} 自行定义了 ${name}——它的唯一实现在 ${home}，请改为 import`)
+      }
+    }
+  }
+
+  for (const [name, home] of Object.entries(primitives)) {
+    const homeFile = files.find((file) => file.path === home)
+    if (homeFile === undefined || !declaresPrimitive(stripCommentsPreservingStrings(homeFile.text), name)) {
+      violations.push(`规范原语 ${name} 的归属模块 ${home} 不存在或未定义它`)
+    }
+  }
+  for (const exception of exceptions) {
+    if (!usedExceptions.has(exception)) {
+      violations.push(`LAYER_EXCEPTIONS 条目 ${exception.from} → ${exception.to} 已无对应 import——删除该条目（豁免只减不增）`)
+    }
+  }
+  for (const cycle of findCycles(valueGraph)) {
+    violations.push(`值导入环：${cycle.join(' ↔ ')}`)
+  }
+
+  return {
+    passed: violations.length === 0,
+    violations,
+    note: `scanned ${files.length} Sage source files; ${crossLayerImports} cross-layer imports checked against ${Object.keys(rules).length} layers`,
+  }
+}

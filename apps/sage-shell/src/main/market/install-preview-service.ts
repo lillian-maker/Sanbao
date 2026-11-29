@@ -12,7 +12,7 @@
  */
 import { randomBytes } from 'node:crypto'
 
-import { dshPeerOk, type DshPeerStatus } from '../dsh-peer-compat.js'
+import { dshPeerOk, type DshPeerStatus } from '../../profile/dsh-peer-compat.js'
 import { SAGE_PLUGIN_BLACKLIST, type MarketCatalogItem } from './catalog-service.js'
 import { safeFetchJson, safeFetchText, type MarketFetchImpl } from './safe-fetch.js'
 

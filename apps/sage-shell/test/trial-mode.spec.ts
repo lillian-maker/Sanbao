@@ -34,7 +34,7 @@ import {
   TRIAL_ROOT_MARKER_SCHEMA,
   readTrialRootMarker,
   writeTrialRootMarker,
-} from '../src/main/trial-root-marker.js'
+} from '../src/profile/trial-root-marker.js'
 
 const created: string[] = []
 
