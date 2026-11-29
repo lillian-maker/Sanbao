@@ -34,11 +34,11 @@ import type {
   ApprovalWithdrawOutcome,
 } from '../../appservice/contracts.js'
 import type { ApprovalGrantStore } from '../authority/approval-grants.js'
-import type { BridgeCaller } from '../workspace/workspace-adoption.js'
 import { readSessionPages, type SessionPageChainEvent } from './session-page-chain.js'
 import { runWindows } from './session-run-window.js'
 import { readSessionBindings } from './session-bindings.js'
 import { isRecord } from '../../base/record.js'
+import type { BridgeCaller } from '../runtime/bridge-answer.js'
 
 const PAGE_MESSAGES = 200
 const MAX_CARDS = 8

@@ -20,9 +20,9 @@
  */
 
 import type { JobOutputOutcome, JobView, JobsStatus } from '../../appservice/contracts.js'
-import type { BridgeCaller } from '../workspace/workspace-adoption.js'
 import { readSessionBindings } from './session-bindings.js'
 import { isRecord } from '../../base/record.js'
+import type { BridgeCaller } from '../runtime/bridge-answer.js'
 
 const MAX_JOBS = 64
 const MAX_OFFSET = 16_777_216

@@ -30,8 +30,8 @@ import type { DomainTrigger } from './types.js'
 import { adoptablePath, nullableString } from './declaration-fields.js'
 
 import { createDeviceSealer } from '../matter/draft-store.js'
-import type { BridgeCaller } from '../workspace/workspace-adoption.js'
 import { isRecord } from '../../base/record.js'
+import type { BridgeCaller } from '../runtime/bridge-answer.js'
 
 const BINDINGS_VERSION = 'sage.domain.schedule-binding.v1'
 const STATE_VERSION = 'sage.domain.schedule-state.v1'

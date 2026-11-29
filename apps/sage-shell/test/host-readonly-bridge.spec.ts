@@ -117,7 +117,7 @@ describe('main-side read-only bridge', () => {
     expect(isHostEvent(answer)).toBe(true)
     child.emit('message', answer)
     // ADR-0325: the client resolves the declared ANSWER shape every consumer parses via its
-    // own asAnswer — a bare `message.result` resolved every request-path reader as
+    // `asBridgeAnswer` — a bare `message.result` resolved every request-path reader as
     // 'bridge-answer-unrecognised'.
     await expect(call).resolves.toEqual({ ok: true, result: { namespaces: [] } })
     expect(bridgeFrames(child)).toHaveLength(1)

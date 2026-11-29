@@ -1,4 +1,5 @@
 import { loadPersistedArray, savePersistedArray, type WriteResult } from '../atomic-json-store.js'
+import { asBridgeAnswer, type BridgeCaller } from '../runtime/bridge-answer.js'
 /** Ticket 013: local file references — candidates, one stat at creation, live reads at use.
  *
  * Three rules carry the ticket's acceptance:
@@ -20,23 +21,11 @@ import type {
   FileReferenceRecord,
   FileReferenceUse,
 } from '../../appservice/contracts.js'
-import type { BridgeCaller } from './workspace-adoption.js'
 
 interface BridgeAnswer {
   readonly ok: boolean
   readonly result?: unknown
   readonly code?: string
-}
-
-export function asAnswer(value: unknown): BridgeAnswer {
-  if (value !== null && typeof value === 'object' && (value as { ok?: unknown }).ok === true) {
-    return { ok: true, result: (value as { result?: unknown }).result }
-  }
-  if (value !== null && typeof value === 'object' && (value as { ok?: unknown }).ok === false
-    && typeof (value as { code?: unknown }).code === 'string') {
-    return { ok: false, code: (value as { code: string }).code }
-  }
-  return { ok: false, code: 'bridge-answer-unrecognised' }
 }
 
 export async function callBridgeAnswer(
@@ -45,7 +34,7 @@ export async function callBridgeAnswer(
   payload?: readonly unknown[],
 ): Promise<BridgeAnswer> {
   try {
-    return asAnswer(await callBridge(endpoint, payload))
+    return asBridgeAnswer(await callBridge(endpoint, payload))
   } catch (error) {
     const code = error !== null && typeof error === 'object' && typeof (error as { code?: unknown }).code === 'string' && (error as { code: string }).code !== ''
       ? (error as { code: string }).code

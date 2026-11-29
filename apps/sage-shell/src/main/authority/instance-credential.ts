@@ -9,9 +9,7 @@
  */
 import type { CredentialEntryView, CredentialOutcome } from '../../appservice/contracts.js'
 import { admitDeviceInstanceConfig } from '../../appservice/device-instance-config-admission.js'
-
-import type { BridgeCaller } from '../workspace/workspace-adoption.js'
-export type { BridgeCaller }
+import { asBridgeAnswer, type BridgeAnswer, type BridgeCaller } from '../runtime/bridge-answer.js'
 
 /** The names this product addresses. Mirrors the host handler's allowlist deliberately: the
  *  describe loop and the write guard must agree, and the spec pins the agreement. */
@@ -22,29 +20,16 @@ export const APP_CREDENTIAL_NAMES: readonly string[] = ['DEEPSEEK_API_KEY', 'FEI
  *  (the inbox platform provider); this module never logs, caches, or persists it. */
 export const PLATFORM_CREDENTIAL_NAMES: readonly string[] = ['FEISHU_APP_CREDENTIAL', 'WECOM_APP_CREDENTIAL']
 
-type Answer = { readonly ok: true, readonly result: unknown } | { readonly ok: false, readonly code: string }
-
-function asAnswer(value: unknown): Answer {
-  if (value !== null && typeof value === 'object' && (value as { ok?: unknown }).ok === true) {
-    return { ok: true, result: (value as { result?: unknown }).result }
-  }
-  if (value !== null && typeof value === 'object' && (value as { ok?: unknown }).ok === false
-    && typeof (value as { code?: unknown }).code === 'string') {
-    return { ok: false, code: (value as { code: string }).code }
-  }
-  return { ok: false, code: 'bridge-answer-unrecognised' }
-}
-
 async function callBridgeAnswer(
   callBridge: BridgeCaller,
   endpoint: string,
   payload: readonly unknown[],
-): Promise<Answer> {
+): Promise<BridgeAnswer> {
   // A refusal arrives two ways across the seam: a resolved {ok:false, code} answer, or a
   // rejected promise carrying {code} (the host-process bridge rejects failed calls). Both are
   // the honest named cause; collapsing the rejection into a blanket failure would hide it.
   try {
-    return asAnswer(await callBridge(endpoint, payload))
+    return asBridgeAnswer(await callBridge(endpoint, payload))
   } catch (error) {
     const code = error !== null && typeof error === 'object' && typeof (error as { code?: unknown }).code === 'string'
       ? (error as { code: string }).code

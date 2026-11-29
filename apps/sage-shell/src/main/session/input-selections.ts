@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto"
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs"
 import { dirname } from "node:path"
+import type { BridgeCaller } from '../runtime/bridge-answer.js'
 /** Ticket 038 (US-189~191): the input-area skill & plugin selectors.
  *
  * The rules the ticket names:
@@ -24,7 +25,6 @@ import type {
   InputSelectionsStatus,
   InputSkillView,
 } from '../../appservice/contracts.js'
-import type { BridgeCaller } from '../workspace/workspace-adoption.js'
 import { isRecord } from '../../base/record.js'
 
 const MAX_SKILLS = 100

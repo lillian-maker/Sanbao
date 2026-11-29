@@ -14,8 +14,8 @@
  *   text a surface may show; opening a session is never this act (US-088).
  */
 import type { SearchMatterHit, SearchOutcome, SearchSessionsSection } from '../../appservice/contracts.js'
-import type { BridgeCaller } from '../workspace/workspace-adoption.js'
 import { isRecord } from '../../base/record.js'
+import { asBridgeAnswer, type BridgeCaller } from '../runtime/bridge-answer.js'
 
 const MAX_QUERY_CHARS = 500
 
@@ -30,17 +30,6 @@ export interface SearchDeps {
   readonly callBridge: BridgeCaller
   /** The local records one query may match: converted-draft facts, newest first. */
   readonly listMatterFacts: () => readonly MatterSearchFact[]
-}
-
-function asAnswer(value: unknown): { readonly ok: true, readonly result: unknown } | { readonly ok: false, readonly code: string } {
-  if (value !== null && typeof value === 'object' && (value as { ok?: unknown }).ok === true) {
-    return { ok: true, result: (value as { result?: unknown }).result }
-  }
-  if (value !== null && typeof value === 'object' && (value as { ok?: unknown }).ok === false
-    && typeof (value as { code?: unknown }).code === 'string') {
-    return { ok: false, code: (value as { code: string }).code }
-  }
-  return { ok: false, code: 'bridge-answer-unrecognised' }
 }
 
 /** Matter hits: case-insensitive substring over the titled fields, one hit per matter, capped. */
@@ -103,7 +92,7 @@ export function createSearch(deps: SearchDeps): Searcher {
       }
       let sessions: SearchSessionsSection
       try {
-        sessions = sessionsFrom(asAnswer(await deps.callBridge('session/search', [cursor === undefined ? { query: trimmed } : { query: trimmed, cursor }])))
+        sessions = sessionsFrom(asBridgeAnswer(await deps.callBridge('session/search', [cursor === undefined ? { query: trimmed } : { query: trimmed, cursor }])))
       } catch (error) {
         const code = isRecord(error) && typeof error.code === 'string' ? error.code : 'bridge-host-not-ready'
         sessions = { state: 'failed', code }

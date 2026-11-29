@@ -22060,6 +22060,30 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0562",
+      "title": "ADR-0562 · Host 桥应答的类型与解析只有一个家",
+      "status": "accepted（2026-11-29）",
+      "date": "2026-11-29",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "BridgeCaller、BridgeAnswer 与 asBridgeAnswer 的唯一定义在 apps/sage-shell/src/main/runtime/bridge-answer.ts；名字 asAnswer 退役。",
+          "constraints": [
+            "该模块不得有 import",
+            "其他源文件不得定义 asBridgeAnswer 或 asAnswer",
+            "不得经其他模块再导出这两个类型"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "callBridgeAnswer 的三份定义保留：它们的兜底拒绝码不同，属于各调用面的对外行为。",
+          "constraints": [
+            "合并前必须先有一项决定统一拒绝码"
+          ]
+        }
+      ]
     }
   ]
 }

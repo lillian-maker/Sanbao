@@ -27,11 +27,11 @@ import { existsSync, readFileSync, renameSync, rmSync, statSync, writeFileSync, 
 import { tmpdir } from 'node:os'
 import { dirname, join, sep } from 'node:path'
 
-import type { BridgeCaller } from '../workspace/workspace-adoption.js'
 import { LOCAL_PATCH_FILE, type SagePaths } from '../../profile/paths.js'
 import { applyLocalPatchRemint, type LocalPatchWriteOutcome } from '../runtime/generation-remint.js'
 import { buildSageSeatbeltProfile, canonicalSandboxPath, seatbeltConfinedArgv } from '../../profile/sage-seatbelt.js'
 import { isRecord } from '../../base/record.js'
+import type { BridgeCaller } from '../runtime/bridge-answer.js'
 
 export const MCP_CLIENT_PACKAGE = '@deepseek-ai/dsh-mcp-client'
 const SERVER_NAME_PATTERN = /^[A-Za-z0-9_-]{1,32}$/

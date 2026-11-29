@@ -7,7 +7,7 @@
  */
 import type { RunLogLine, RunLogOutcome } from '../../appservice/contracts.js'
 import { callBridgeAnswer, isWorkspaceRelativePath, readString } from '../workspace/workspace-files.js'
-import type { BridgeCaller } from '../workspace/workspace-adoption.js'
+import type { BridgeCaller } from '../runtime/bridge-answer.js'
 
 /** One page per read; the caller continues with the returned cursor. */
 const RUN_LOG_PAGE_LINES = 200

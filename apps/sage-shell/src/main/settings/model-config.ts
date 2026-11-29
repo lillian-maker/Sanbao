@@ -8,26 +8,11 @@
  */
 import type { ModelCatalogRead, ModelConfigOutcome, ModelConfigRouteRead, ModelProviderView, ModelTestView } from '../../appservice/contracts.js'
 import { admitDeviceInstanceConfig } from '../../appservice/device-instance-config-admission.js'
+import { asBridgeAnswer, type BridgeAnswer, type BridgeCaller } from '../runtime/bridge-answer.js'
 
-import type { BridgeCaller } from '../workspace/workspace-adoption.js'
-export type { BridgeCaller }
-
-type Answer = { readonly ok: true, readonly result: unknown } | { readonly ok: false, readonly code: string }
-
-function asAnswer(value: unknown): Answer {
-  if (value !== null && typeof value === 'object' && (value as { ok?: unknown }).ok === true) {
-    return { ok: true, result: (value as { result?: unknown }).result }
-  }
-  if (value !== null && typeof value === 'object' && (value as { ok?: unknown }).ok === false
-    && typeof (value as { code?: unknown }).code === 'string') {
-    return { ok: false, code: (value as { code: string }).code }
-  }
-  return { ok: false, code: 'bridge-answer-unrecognised' }
-}
-
-async function callBridgeAnswer(callBridge: BridgeCaller, endpoint: string, payload: readonly unknown[]): Promise<Answer> {
+async function callBridgeAnswer(callBridge: BridgeCaller, endpoint: string, payload: readonly unknown[]): Promise<BridgeAnswer> {
   try {
-    return asAnswer(await callBridge(endpoint, payload))
+    return asBridgeAnswer(await callBridge(endpoint, payload))
   } catch (error) {
     const code = error !== null && typeof error === 'object' && typeof (error as { code?: unknown }).code === 'string'
       ? (error as { code: string }).code
@@ -260,7 +245,6 @@ export function createModelConfig(
       results.delete(removed)
       return { state: 'removed', route: removed }
     }
-
 
     if (request.action === 'routing-save') {
       if (routing === undefined) return { state: 'refused', code: 'model-config-unavailable', retryable: false }

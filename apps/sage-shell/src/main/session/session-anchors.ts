@@ -17,10 +17,10 @@ import type {
   SessionAnchorView,
   SessionAnchorsStatus,
 } from '../../appservice/contracts.js'
-import type { BridgeCaller } from '../workspace/workspace-adoption.js'
 import { runsOfRecords } from './session-history.js'
 import { readRunList, readTargetRun, type RunWindow } from './session-run-window.js'
 import { readSessionBindings } from './session-bindings.js'
+import type { BridgeCaller } from '../runtime/bridge-answer.js'
 
 const PAGE_MESSAGES = 400
 const MAX_ANCHORS = 50

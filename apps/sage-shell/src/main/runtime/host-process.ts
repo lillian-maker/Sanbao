@@ -469,7 +469,7 @@ export class ShellHostProcess {
         if (pending === undefined) return
         this.bridgePending.delete(message.callId)
         // Every consumer parses the bridge ANSWER (`{ok:true, result}` / `{ok:false, code}` via
-        // its own asAnswer): resolving `message.result` alone handed them a bare payload that
+        // `asBridgeAnswer`): resolving `message.result` alone handed them a bare payload that
         // every reader classified as 'bridge-answer-unrecognised' — the fold, the adoption pick
         // and the whole request surface answered unavailable. Resolve the declared answer shape.
         if (message.ok === true) pending.resolve({ ok: true, result: message.result })

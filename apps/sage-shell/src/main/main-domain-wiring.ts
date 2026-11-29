@@ -18,7 +18,7 @@ import { isRuntimeEffectiveObservation, type RuntimeEffectiveObservation } from 
 import type { ShellHostProcess } from './runtime/host-process.js'
 import type { SagePaths } from '../profile/paths.js'
 import type { SessionChannel } from './session/session-channel.js'
-import type { BridgeCaller } from './workspace/workspace-adoption.js'
+import type { BridgeCaller } from './runtime/bridge-answer.js'
 
 export interface DomainAutomationDeps {
   readonly paths: SagePaths

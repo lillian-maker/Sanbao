@@ -3885,7 +3885,7 @@ export function checkSageRouteAuthority(input) {
   }
 
   // ADR-0325: the bridge terminal resolves the declared ANSWER ({ok:true, result}) — every
-  // consumer parses that shape via its own asAnswer; resolving message.result alone handed them
+  // consumer parses that shape via asBridgeAnswer; resolving message.result alone handed them
   // a bare payload that every reader classified as 'bridge-answer-unrecognised'.
   const bridgeResultContractMatches = input.hostProcessText.includes('pending.resolve({ ok: true, result: message.result })')
     && !input.hostProcessText.includes('pending.resolve(message.result)')

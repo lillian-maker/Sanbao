@@ -31,7 +31,7 @@ import type {
   AttachmentUploadOutcome,
 } from '../../appservice/contracts.js'
 import { MAX_ATTACHMENT_BYTES, MAX_ATTACHMENT_CHUNK_BYTES } from '../../protocol.js'
-import type { BridgeCaller } from '../workspace/workspace-adoption.js'
+import { asBridgeAnswer, type BridgeCaller } from '../runtime/bridge-answer.js'
 
 const MAX_ITEMS = 16
 const MAX_PICKED_PER_DIALOG = 8
@@ -111,17 +111,6 @@ export interface AttachmentStoreDeps {
   /** Dedicated temp dir for adopt chunks; absent keeps adopt unavailable-first. Contents are
    *  swept once at construction — records are run-local, so anything present is stale. */
   readonly adoptTempDir?: string
-}
-
-function asAnswer(value: unknown): { readonly ok: true, readonly result: unknown } | { readonly ok: false, readonly code: string } {
-  if (value !== null && typeof value === 'object' && (value as { ok?: unknown }).ok === true) {
-    return { ok: true, result: (value as { result?: unknown }).result }
-  }
-  if (value !== null && typeof value === 'object' && (value as { ok?: unknown }).ok === false
-    && typeof (value as { code?: unknown }).code === 'string') {
-    return { ok: false, code: (value as { code: string }).code }
-  }
-  return { ok: false, code: 'bridge-answer-unrecognised' }
 }
 
 function readString(value: unknown, key: string): string | undefined {
@@ -373,7 +362,7 @@ export function createAttachments(deps: AttachmentStoreDeps): AttachmentsStore {
 
       const session = await deps.ensureSession(input.matterRef, input.workspaceRoot)
       if (!session.ok) return { state: 'refused', code: session.code }
-      const begun = asAnswer(await deps.callBridge('attachment/upload-begin', [{
+      const begun = asBridgeAnswer(await deps.callBridge('attachment/upload-begin', [{
         sessionId: session.sessionId,
         name: record.name,
         bytes: record.bytes,
@@ -400,7 +389,7 @@ export function createAttachments(deps: AttachmentStoreDeps): AttachmentsStore {
       // enqueued while `uploadStream` pulls, and the queue never holds more than the piece in flight.
       const commitAnswer = deps
         .callBridge('attachment/upload-commit', [{ uploadId }])
-        .then(asAnswer, () => ({ ok: false as const, code: 'bridge-host-not-ready' }))
+        .then(asBridgeAnswer, () => ({ ok: false as const, code: 'bridge-host-not-ready' }))
       // `cancel()` may flip the stage while the loop runs; read it through a call so the compiler
       // does not assume the assignment above is the final word.
       const stageNow = (): AttachmentStage => record.stage
@@ -421,7 +410,7 @@ export function createAttachments(deps: AttachmentStoreDeps): AttachmentsStore {
             await commitAnswer
             return failRecord('source-changed', 'attachment-source-changed')
           }
-          const pushed = asAnswer(await deps.callBridge('attachment/upload-chunk', [{
+          const pushed = asBridgeAnswer(await deps.callBridge('attachment/upload-chunk', [{
             uploadId,
             seq,
             data: piece.toString('base64'),

@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto"
 import { existsSync, lstatSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs"
 import { dirname } from "node:path"
+import { asBridgeAnswer, type BridgeCaller } from '../runtime/bridge-answer.js'
 /** Ticket 015 (US-031~038/040/042): artifact cards from the session's own observation feed.
  *
  * FW-004's chain, as evidenced by the base:
@@ -17,7 +18,6 @@ import { dirname } from "node:path"
 import type { ArtifactCard, ArtifactKind, ArtifactObserveOutcome, ArtifactStatus } from '../../appservice/contracts.js'
 import { inspectArtifactPreflight, type ArtifactPreflightSummary } from './artifact-preflight.js'
 import { callBridgeAnswer } from '../workspace/workspace-files.js'
-import type { BridgeCaller } from '../workspace/workspace-adoption.js'
 import { isRecord } from '../../base/record.js'
 
 const MAX_OBSERVED = 32
@@ -67,17 +67,6 @@ export interface ArtifactsStoreDeps {
   readonly streamCall: (endpoint: string, payload: readonly unknown[], onFrame: (frame: unknown) => boolean) => Promise<unknown>
   readonly now: () => string
   readonly nextId: () => string
-}
-
-function asAnswer(value: unknown): { readonly ok: true, readonly result: unknown } | { readonly ok: false, readonly code: string } {
-  if (value !== null && typeof value === 'object' && (value as { ok?: unknown }).ok === true) {
-    return { ok: true, result: (value as { result?: unknown }).result }
-  }
-  if (value !== null && typeof value === 'object' && (value as { ok?: unknown }).ok === false
-    && typeof (value as { code?: unknown }).code === 'string') {
-    return { ok: false, code: (value as { code: string }).code }
-  }
-  return { ok: false, code: 'bridge-answer-unrecognised' }
 }
 
 const CODE_EXTENSIONS = new Set(['ts', 'tsx', 'js', 'jsx', 'mjs', 'cjs', 'py', 'rb', 'go', 'rs', 'java', 'kt', 'c', 'h', 'cc', 'cpp', 'hpp', 'cs', 'swift', 'json', 'yaml', 'yml', 'toml', 'ini', 'sh', 'bash', 'zsh', 'css', 'scss', 'sql', 'xml'])
@@ -171,7 +160,7 @@ export function createArtifacts(deps: ArtifactsStoreDeps): ArtifactsStore {
     async observe(input) {
       const frames: unknown[] = []
       try {
-        const answer = asAnswer(await deps.streamCall('workspaceFiles/changes', [{ workspaceRoot: input.workspaceRoot }], (frame) => {
+        const answer = asBridgeAnswer(await deps.streamCall('workspaceFiles/changes', [{ workspaceRoot: input.workspaceRoot }], (frame) => {
           frames.push(frame)
           return frames.length < 256
         }))

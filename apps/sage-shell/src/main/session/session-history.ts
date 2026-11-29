@@ -17,10 +17,10 @@
  */
 import type { RunClarificationView, RunToolAuditEntry, SessionHistoryRunView, SessionHistoryStatus, SessionRunDetailOutcome, SessionRunListOutcome } from '../../appservice/contracts.js'
 import { turnEndError, turnEndKind } from './session-channel.js'
-import type { BridgeCaller } from '../workspace/workspace-adoption.js'
 import { readRunList, readTargetRun } from './session-run-window.js'
 import { readSessionBindings } from './session-bindings.js'
 import { isRecord } from '../../base/record.js'
+import type { BridgeCaller } from '../runtime/bridge-answer.js'
 
 const PAGE_MESSAGES = 400
 const MAX_OUTPUT_CHARS = 2000

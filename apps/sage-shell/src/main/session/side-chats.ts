@@ -29,22 +29,11 @@ import type {
   SideChatsStatus,
 } from '../../appservice/contracts.js'
 import { foldSessionFrames, turnProcessView, turnStreamsView } from './session-channel.js'
-import type { BridgeCaller } from '../workspace/workspace-adoption.js'
 import { isRecord } from '../../base/record.js'
+import { asBridgeAnswer, type BridgeCaller } from '../runtime/bridge-answer.js'
 
 const MAX_TEXT = 16_384
 const MAX_SIDE_CHATS = 16
-
-function asAnswer(value: unknown): { readonly ok: true, readonly result: unknown } | { readonly ok: false, readonly code: string } {
-  if (value !== null && typeof value === 'object' && (value as { ok?: unknown }).ok === true) {
-    return { ok: true, result: (value as { result?: unknown }).result }
-  }
-  if (value !== null && typeof value === 'object' && (value as { ok?: unknown }).ok === false
-    && typeof (value as { code?: unknown }).code === 'string') {
-    return { ok: false, code: (value as { code: string }).code }
-  }
-  return { ok: false, code: 'bridge-answer-unrecognised' }
-}
 
 interface PersistedSideChat {
   readonly sideChatId: string
@@ -197,7 +186,7 @@ export function createSideChats(deps: SideChatsDeps): SideChats {
     let streamBroken = false
     let code: string | null = null
     try {
-      const answer = asAnswer(await deps.streamCall('session/follow', [{ sessionId: record.sessionId }], (frame) => { frames.push(frame); return frames.length < 512 }))
+      const answer = asBridgeAnswer(await deps.streamCall('session/follow', [{ sessionId: record.sessionId }], (frame) => { frames.push(frame); return frames.length < 512 }))
       if (!answer.ok) {
         streamBroken = true
         code = answer.code
@@ -213,7 +202,7 @@ export function createSideChats(deps: SideChatsDeps): SideChats {
       // (omitting throughSeq) instead of clamping to 0, which returns the empty prefix.
       let page: { readonly ok: true, readonly result: unknown } | { readonly ok: false, readonly code: string }
       try {
-        page = asAnswer(await deps.callBridge('session/page', [{
+        page = asBridgeAnswer(await deps.callBridge('session/page', [{
           sessionId: record.sessionId,
           ...(fold.cursor < 0 ? {} : { throughSeq: fold.cursor }),
           maxMessages: 200,
@@ -304,7 +293,7 @@ export function createSideChats(deps: SideChatsDeps): SideChats {
       }
       const main = await deps.ensureMainSession(matterRef)
       if (!main.ok) return { state: 'refused', code: main.code }
-      const forked = asAnswer(await deps.callBridge('session/fork', [{ sessionId: main.sessionId }]))
+      const forked = asBridgeAnswer(await deps.callBridge('session/fork', [{ sessionId: main.sessionId }]))
       if (!forked.ok) return { state: 'refused', code: forked.code }
       const childId = isRecord(forked.result) && typeof forked.result.sessionId === 'string' && forked.result.sessionId !== ''
         ? forked.result.sessionId
@@ -338,7 +327,7 @@ export function createSideChats(deps: SideChatsDeps): SideChats {
       const text = input.text.trim()
       if (text === '' || text.length > MAX_TEXT) return { state: 'refused', code: 'side-chat-text-invalid' }
       const requestId = `side-${deps.nextId()}`
-      const answer = asAnswer(await deps.callBridge('session/prompt', [{
+      const answer = asBridgeAnswer(await deps.callBridge('session/prompt', [{
         requestId,
         sessionId: record.sessionId,
         mode: 'queue',

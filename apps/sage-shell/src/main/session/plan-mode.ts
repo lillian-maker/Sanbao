@@ -18,9 +18,9 @@
  */
 
 import type { PlanModeSwitchReceipt, SessionPlanModeStatus } from '../../appservice/contracts.js'
-import type { BridgeCaller } from '../workspace/workspace-adoption.js'
 import { readSessionBindings } from './session-bindings.js'
 import { isRecord } from '../../base/record.js'
+import type { BridgeCaller } from '../runtime/bridge-answer.js'
 
 export interface PlanModeDeps {
   readonly callBridge: BridgeCaller

@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto"
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs"
 import { dirname } from "node:path"
+import type { BridgeCaller } from '../runtime/bridge-answer.js'
 /** Ticket 036 (US-185~187): editing a sent message and resending the edited content.
  *
  * The rules the ticket names, and the base facts they stand on:
@@ -31,7 +32,6 @@ import type {
   SessionEditVersionView,
   SessionEditsStatus,
 } from '../../appservice/contracts.js'
-import type { BridgeCaller } from '../workspace/workspace-adoption.js'
 import { readSessionPages } from './session-page-chain.js'
 import { readSessionBindings } from './session-bindings.js'
 import { isRecord } from '../../base/record.js'

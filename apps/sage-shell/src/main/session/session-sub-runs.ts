@@ -10,9 +10,9 @@
  * The read is bounded: at most `MAX_PAGES` pages per session and at most `MAX_SUBRUNS` children,
  * because a single delegation-heavy turn can name many.
  */
-import type { BridgeCaller } from '../workspace/workspace-adoption.js'
 import { foldSessionRecords } from './session-channel-fold.js'
 import { isRecord } from '../../base/record.js'
+import type { BridgeCaller } from '../runtime/bridge-answer.js'
 
 export const MAX_SUBRUNS = 20
 const MAX_PAGES = 3

@@ -94,7 +94,7 @@ source: human+ai
 | G-04 | security 内核编解码原语 | `freezeDeep` 14 处已归一到 `base/freeze.ts`。`exactRecord`（12 处、9 种变体）、`exactString`（10、9）、`exactArray`（7、6）、`exactTimestamp`（6、4）、`inspectPlainRecord`（9、8）、`canonicalJson`（8、6）、`hashUrn` / `digest`（9）未做：需要逐个比对报错文本与字段路径 | 低 | 部分完成：[ADR-0558](../adr/ADR-0558.md) |
 | G-05 | 哈希原语 | 命名的十六进制 SHA-256 定义 11 → 1（`profile/digest.ts`）。约 37 处内联调用未做：`security/` 不能依赖 `profile`，需要先定归属层 | 低 | 部分完成：[ADR-0561](../adr/ADR-0561.md) |
 | G-06 | renderer 请求原语 | `post`、`timeoutSignal`、`identityRefusal` 归一为一个 client 原语模块 | 高：renderer 是会话改版的活跃面，包体预算余量小 | 未开始 |
-| G-07 | 桥应答归一 | main 的 12 份 `asAnswer` 与 `callBridgeAnswer` 归一 | 中 | 未开始 |
+| G-07 | 桥应答归一 | 12 份 `asAnswer` 归一为 `main/runtime/bridge-answer.ts` 的 `asBridgeAnswer`；桥的类型离开 `workspace-adoption`。`callBridgeAnswer` 三份保留：兜底拒绝码不同 | 中 | 已完成：[ADR-0562](../adr/ADR-0562.md) |
 | G-08 | 基座版本单一来源 | 一个常量源；文案插值；生成链与门禁对齐 | 中：触及生成文件与 `plugin-market-registry` 门禁 | 未开始 |
 | G-09 | 数据文件路径与原子写单一来源 | 多模块共享的数据文件名收敛到一个路径模块，并登记每个文件的唯一写者；其余 39 个手写原子写逐个比对后并入 `writeAtomicJson0600` | 中 | 未开始 |
 | G-10 | 业务逻辑迁出界面目录 | 9 个共用模块迁到 `product/experts/`、`commerce/`、`models/`；转发模块删除；main → renderer 接缝取消 | 高：大文件移动 | 已完成：[ADR-0556](../adr/ADR-0556.md) |
@@ -131,6 +131,7 @@ source: human+ai
 | 2026-11-29 | G-11b | 用户确认归属表后迁移 206 个文件；顶层源文件 `main/` 19、`desktop/` 14；`MODULE_ROSTERS` 进门禁并验证判红；脚本路径用例扩到探针与打包脚本；`pnpm run gate` 65/65，退出码 0 | [ADR-0560](../adr/ADR-0560.md)、[Note](../notes/implemented/architecture/2026-11-29-module-directories-and-roster.md) |
 | 2026-11-29 | 外部资料读取 | 读取飞书根文档列出的六个本机目录；产出匹配方案、规格与 11 张票（draft，决策 D1–D8 待用户确认） | [匹配方案](2026-11-29-external-assets-integration-plan.md) |
 | 2026-11-29 | G-05、G-15 | `sha256Hex` 命名定义 11 → 1；两个声明字段谓词 6 → 2；`pnpm run gate` 65/65，退出码 0 | [ADR-0561](../adr/ADR-0561.md) |
+| 2026-11-29 | G-07 | `asAnswer` 12 → 1（`asBridgeAnswer`）；桥的类型离开 `workspace-adoption`；`pnpm run gate` 65/65，退出码 0 | [ADR-0562](../adr/ADR-0562.md) |
 
 ## 5. 待确认
 

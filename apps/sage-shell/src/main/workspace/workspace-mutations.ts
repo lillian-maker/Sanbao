@@ -23,28 +23,17 @@ import type {
 } from '../../appservice/contracts.js'
 
 import { createDeviceSealer } from '../matter/draft-store.js'
-import type { BridgeCaller } from './workspace-adoption.js'
+import { asBridgeAnswer, type BridgeCaller } from '../runtime/bridge-answer.js'
 
 async function safeCallBridge(callBridge: BridgeCaller, endpoint: string, payload: readonly unknown[]): Promise<{ readonly ok: true, readonly result: unknown } | { readonly ok: false, readonly code: string }> {
   try {
-    return asAnswer(await callBridge(endpoint, payload))
+    return asBridgeAnswer(await callBridge(endpoint, payload))
   } catch (error) {
     if (error !== null && typeof error === 'object' && typeof (error as { code?: unknown }).code === 'string' && (error as { code: string }).code !== '') {
       return { ok: false, code: (error as { code: string }).code }
     }
     throw error
   }
-}
-
-function asAnswer(value: unknown): { readonly ok: true, readonly result: unknown } | { readonly ok: false, readonly code: string } {
-  if (value !== null && typeof value === 'object' && (value as { ok?: unknown }).ok === true) {
-    return { ok: true, result: (value as { result?: unknown }).result }
-  }
-  if (value !== null && typeof value === 'object' && (value as { ok?: unknown }).ok === false
-    && typeof (value as { code?: unknown }).code === 'string') {
-    return { ok: false, code: (value as { code: string }).code }
-  }
-  return { ok: false, code: 'bridge-answer-unrecognised' }
 }
 
 function readString(value: unknown, key: string): string | undefined {

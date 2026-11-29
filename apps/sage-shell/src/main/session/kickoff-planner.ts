@@ -20,6 +20,7 @@ import type { DraftGate } from '../matter/draft-store.js'
 import { foldSessionFrames } from './session-channel.js'
 import { readSessionPages } from './session-page-chain.js'
 import { isRecord } from '../../base/record.js'
+import { asBridgeAnswer } from '../runtime/bridge-answer.js'
 
 export interface KickoffPlannerDeps {
   /** Raw host bridge — same seam session-channel uses (`host.bridgeCall`). */
@@ -42,17 +43,9 @@ const DEFAULT_TIMEOUT_MS = 90_000
 const DEFAULT_POLL_MS = 1_500
 const MAX_PAGE_FAILURES = 3
 
-function asAnswer(value: unknown): { readonly ok: true, readonly result: unknown } | { readonly ok: false, readonly code: string } {
-  if (isRecord(value) && value.ok === true) return { ok: true, result: value.result }
-  if (isRecord(value) && value.ok === false) {
-    return { ok: false, code: typeof value.code === 'string' && value.code !== '' ? value.code : 'bridge-answer-unrecognised' }
-  }
-  return { ok: false, code: 'bridge-answer-unrecognised' }
-}
-
 async function bridgeCall(deps: KickoffPlannerDeps, endpoint: string, payload: readonly unknown[]): Promise<{ readonly ok: true, readonly result: unknown } | { readonly ok: false, readonly code: string }> {
   try {
-    return asAnswer(await deps.callBridge(endpoint, payload))
+    return asBridgeAnswer(await deps.callBridge(endpoint, payload))
   } catch (error) {
     return {
       ok: false,

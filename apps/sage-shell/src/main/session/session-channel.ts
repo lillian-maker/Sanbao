@@ -1,5 +1,6 @@
 import { EMPTY_TURN_PROCESS, appendUserMessages, eventOf, foldSessionFrames, foldSessionRecords, liveChunkDeltaOf, turnEndError, turnEndKind, turnProcessView, turnStreamsView } from './session-channel-fold.js'
 import { isRecord } from '../../base/record.js'
+import { asBridgeAnswer, type BridgeCaller } from '../runtime/bridge-answer.js'
 export { foldSessionFrames, turnEndError, turnEndKind, turnProcessView, turnStreamsView }
 /** Ticket 005 (US-012/013): the narrowest execution path — send, ack, stream, reconcile.
  *
@@ -24,7 +25,6 @@ import type { QueueItemOutcome, SessionChannelEntry, SessionChannelStatus, Sessi
 import { PendingStoreUnreadableError, type PendingInput, type PendingInputsStore } from './pending-inputs.js'
 import type { RuntimeEffectiveObservation } from '../../protocol.js'
 import { readSessionBindings } from './session-bindings.js'
-import type { BridgeCaller } from '../workspace/workspace-adoption.js'
 
 const MAX_TEXT = 16_384
 const MAX_ENTRIES = 64
@@ -37,17 +37,6 @@ export interface SessionAttachmentInput {
   readonly attachmentId: string
   readonly name: string
   readonly bytes: number
-}
-
-function asAnswer(value: unknown): { readonly ok: true, readonly result: unknown } | { readonly ok: false, readonly code: string } {
-  if (value !== null && typeof value === 'object' && (value as { ok?: unknown }).ok === true) {
-    return { ok: true, result: (value as { result?: unknown }).result }
-  }
-  if (value !== null && typeof value === 'object' && (value as { ok?: unknown }).ok === false
-    && typeof (value as { code?: unknown }).code === 'string') {
-    return { ok: false, code: (value as { code: string }).code }
-  }
-  return { ok: false, code: 'bridge-answer-unrecognised' }
 }
 
 /** P1-T8: a thrown bridge error may carry our own named code. The code decides the resume
@@ -144,7 +133,7 @@ function occurrencesFromInbox(inbox: unknown): readonly QueueOccurrence[] | unde
 async function readProjectedInbox(callBridge: BridgeCaller, sessionId: string): Promise<{ readonly ok: true, readonly occurrences: readonly QueueOccurrence[] } | { readonly ok: false, readonly code: string }> {
   let answer: { readonly ok: true, readonly result: unknown } | { readonly ok: false, readonly code: string }
   try {
-    answer = asAnswer(await callBridge('session/projections', [{ sessionId }]))
+    answer = asBridgeAnswer(await callBridge('session/projections', [{ sessionId }]))
   } catch (error) {
     return { ok: false, code: error !== null && typeof error === 'object' && typeof (error as { code?: unknown }).code === 'string' ? (error as { code: string }).code : 'bridge-host-not-ready' }
   }
@@ -160,7 +149,7 @@ async function readProjectedInbox(callBridge: BridgeCaller, sessionId: string): 
 async function readQueue(deps: SessionChannelDeps, callBridge: BridgeCaller, sessionId: string): Promise<{ readonly ok: boolean, readonly occurrences: readonly QueueOccurrence[], readonly code: string | null }> {
   const frames: unknown[] = []
   try {
-    const answer = asAnswer(await deps.streamCall('session/control', [], (frame) => { frames.push(frame); return frames.length < 256 }))
+    const answer = asBridgeAnswer(await deps.streamCall('session/control', [], (frame) => { frames.push(frame); return frames.length < 256 }))
     if (!answer.ok) return { ok: false, occurrences: [], code: answer.code }
   } catch (error) {
     return { ok: false, occurrences: [], code: error !== null && typeof error === 'object' && typeof (error as { code?: unknown }).code === 'string' ? (error as { code: string }).code : 'bridge-host-not-ready' }
@@ -267,7 +256,7 @@ export function createSessionChannel(callBridge: BridgeCaller, deps: SessionChan
     const chain = deps.routingChain?.(preset) ?? []
     if (chain.length === 0) return
     for (const choice of chain) {
-      const answer = asAnswer(await callBridge('session/select-model', [{ sessionId, ...choice }]))
+      const answer = asBridgeAnswer(await callBridge('session/select-model', [{ sessionId, ...choice }]))
       if (answer.ok) { routedSessions.add(sessionId); return }
       if (!ROUTE_UNUSABLE_CODES.has(answer.code)) return
     }
@@ -394,7 +383,7 @@ const ROUTE_UNUSABLE_CODES = new Set([
     const bound = read.bindings[matterRef]
     if (bound !== undefined) return { ok: true, sessionId: bound }
     // "Create or idempotently adopt one ordinary Session": the base owns session identity.
-    const answer = asAnswer(await callBridge('session/create', [{ cwd: workspaceRoot, ...(agentPreset === undefined ? {} : { agentPreset }) }]))
+    const answer = asBridgeAnswer(await callBridge('session/create', [{ cwd: workspaceRoot, ...(agentPreset === undefined ? {} : { agentPreset }) }]))
     if (!answer.ok) return { ok: false, code: answer.code }
     const sessionId = isRecord(answer.result) && typeof answer.result.sessionId === 'string' && answer.result.sessionId !== ''
       ? answer.result.sessionId
@@ -478,7 +467,7 @@ const ROUTE_UNUSABLE_CODES = new Set([
       // durable outcome the readout surfaces). Unknown names refuse by name, never fall through
       // to the model pretending the command ran.
       if (cleanText.startsWith('/')) {
-        const commandAnswer = asAnswer(await callBridge('commands/execute', [{ sessionId: session.sessionId, line: cleanText }]))
+        const commandAnswer = asBridgeAnswer(await callBridge('commands/execute', [{ sessionId: session.sessionId, line: cleanText }]))
         if (!commandAnswer.ok) return { state: 'refused', code: commandAnswer.code }
         const commandResult = isRecord(commandAnswer.result) ? commandAnswer.result : null
         if (commandResult === null) return { state: 'refused', code: 'bridge-answer-unrecognised' }
@@ -486,7 +475,7 @@ const ROUTE_UNUSABLE_CODES = new Set([
         if (echoes.length > MAX_ENTRIES) echoes.splice(0, echoes.length - MAX_ENTRIES)
         return { state: 'accepted', sessionId: session.sessionId, requestId, mode }
       }
-      const answer = asAnswer(await callBridge('session/prompt', [{
+      const answer = asBridgeAnswer(await callBridge('session/prompt', [{
         requestId,
         sessionId: session.sessionId,
         mode,
@@ -570,7 +559,7 @@ const ROUTE_UNUSABLE_CODES = new Set([
       let streamBroken = false
       let code: string | null = null
       try {
-        const answer = asAnswer(await deps.streamCall('session/follow', [{ sessionId }], (frame) => { frames.push(frame); return frames.length < 512 }))
+        const answer = asBridgeAnswer(await deps.streamCall('session/follow', [{ sessionId }], (frame) => { frames.push(frame); return frames.length < 512 }))
         if (!answer.ok) {
           streamBroken = true
           code = answer.code
@@ -593,7 +582,7 @@ const ROUTE_UNUSABLE_CODES = new Set([
         for (let index = 0; index < MAX_HISTORY_PAGES; index++) {
           let page: { readonly ok: true, readonly result: unknown } | { readonly ok: false, readonly code: string }
           try {
-            page = asAnswer(await callBridge('session/page', [{
+            page = asBridgeAnswer(await callBridge('session/page', [{
               sessionId,
               throughSeq: fold.cursor,
               maxMessages: 200,
@@ -684,8 +673,8 @@ const ROUTE_UNUSABLE_CODES = new Set([
       // (for the goal bar) ride the same read refresh. Both are best-effort reads: an
       // unavailable service or not-live agent yields empty/null, never a fabricated roster.
       const [commandsAnswer, goalAnswer] = await Promise.all([
-        callBridge('commands/catalog', [{ sessionId }]).then(asAnswer).catch(() => null),
-        callBridge('goals/get', [{ sessionId }]).then(asAnswer).catch(() => null),
+        callBridge('commands/catalog', [{ sessionId }]).then(asBridgeAnswer).catch(() => null),
+        callBridge('goals/get', [{ sessionId }]).then(asBridgeAnswer).catch(() => null),
       ])
       const commands = commandsAnswer !== null && commandsAnswer.ok && isRecord(commandsAnswer.result) && Array.isArray(commandsAnswer.result.entries)
         ? commandsAnswer.result.entries.filter((entry): entry is { readonly name: string, readonly description: string, readonly hint?: string } =>
@@ -804,8 +793,8 @@ const ROUTE_UNUSABLE_CODES = new Set([
       const text = input.action === 'edit' ? (input.text ?? '').trim() : ''
       if (input.action === 'edit' && (text === '' || text.length > MAX_TEXT)) return { state: 'refused', code: 'queue-edit-invalid' }
       const answer = input.action === 'edit'
-        ? asAnswer(await callBridge('session/queue-edit', [{ sessionId, itemId: input.itemId, text }]))
-        : asAnswer(await callBridge('session/queue-remove', [{ sessionId, itemId: input.itemId }]))
+        ? asBridgeAnswer(await callBridge('session/queue-edit', [{ sessionId, itemId: input.itemId, text }]))
+        : asBridgeAnswer(await callBridge('session/queue-remove', [{ sessionId, itemId: input.itemId }]))
       if (!answer.ok) return { state: 'refused', code: answer.code === 'bridge-queue-item-not-found' ? 'queue-item-not-found' : answer.code }
       return { state: 'ok' }
     },
@@ -883,7 +872,7 @@ const ROUTE_UNUSABLE_CODES = new Set([
       }
       if (sessionId === undefined) return { state: 'stopped', paused: true, drained: [], consumed: [], dispatched: [], code: null }
       // 2) Cancel the active turn. The base keeps its pending inbox, which is exactly why step 3 exists.
-      const cancelled = asAnswer(await callBridge('session/cancel', [{ sessionId }]))
+      const cancelled = asBridgeAnswer(await callBridge('session/cancel', [{ sessionId }]))
       if (!cancelled.ok) return { state: 'refused', code: cancelled.code, paused: true, drained: [], consumed: [], dispatched: [] }
       // 3) Drain still-pending occurrences that belong to our submitted items. The race this closes:
       //    between cancel and this read the loop may already have consumed one — the snapshot says
@@ -901,7 +890,7 @@ const ROUTE_UNUSABLE_CODES = new Set([
             consumed.push(item.itemId)
             continue
           }
-          const removed = asAnswer(await callBridge('session/queue-remove', [{ sessionId, itemId: occurrence.queueItemId }]))
+          const removed = asBridgeAnswer(await callBridge('session/queue-remove', [{ sessionId, itemId: occurrence.queueItemId }]))
           if (removed.ok) {
             pending.returnToPending(input.matterRef, item.itemId, 'drained-at-stop')
             drained.push(item.itemId)
@@ -928,7 +917,7 @@ const ROUTE_UNUSABLE_CODES = new Set([
       if (sessionId === undefined) return { state: 'refused', code: 'session-binding-outcome-unknown' }
       const title = input.title.trim()
       if (title.length < 1 || title.length > 60) return { state: 'refused', code: 'session/title-invalid' }
-      const answer = asAnswer(await callBridge('session/rename', [{ sessionId, title }]))
+      const answer = asBridgeAnswer(await callBridge('session/rename', [{ sessionId, title }]))
       if (!answer.ok) return { state: 'refused', code: answer.code }
       return { state: 'renamed', code: null }
     },
@@ -1024,7 +1013,7 @@ const ROUTE_UNUSABLE_CODES = new Set([
             revision: snapshot.revision,
           }
         }
-        const answer = asAnswer(rawAnswer)
+        const answer = asBridgeAnswer(rawAnswer)
         if (!answer.ok || !(isRecord(answer.result) && answer.result.accepted === true)) {
           // The prompt never left: back to 待继续 so a later resume can try again.
           pending.revertDispatch(input.matterRef, next.itemId)

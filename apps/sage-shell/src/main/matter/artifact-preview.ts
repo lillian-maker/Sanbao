@@ -18,8 +18,8 @@
 import type { ArtifactFullscreenOutcome, ArtifactKind, ArtifactOpenOutcome, ArtifactPreviewState, ArtifactWindowOutcome } from '../../appservice/contracts.js'
 import type { ArtifactRecord } from './artifacts.js'
 import { buildCsvDocument, buildCsvEmptyDocument, CSV_PREVIEW_CAPS, parseCsv } from '../commerce/csv.js'
-import type { BridgeCaller } from '../workspace/workspace-adoption.js'
 import { isRecord } from '../../base/record.js'
+import { asBridgeAnswer, type BridgeCaller } from '../runtime/bridge-answer.js'
 
 /** What the container is asked to show. `artifact-html` is the artifact's own offline page. */
 export type PreviewLoad =
@@ -73,24 +73,13 @@ async function callAnswer(
   call: () => Promise<unknown>,
 ): Promise<{ readonly ok: true, readonly result: unknown } | { readonly ok: false, readonly code: string }> {
   try {
-    return asAnswer(await call())
+    return asBridgeAnswer(await call())
   } catch (error) {
     const code = error !== null && typeof error === 'object' && typeof (error as { code?: unknown }).code === 'string'
       ? (error as { code: string }).code
       : 'bridge-host-not-ready'
     return { ok: false, code }
   }
-}
-
-function asAnswer(value: unknown): { readonly ok: true, readonly result: unknown } | { readonly ok: false, readonly code: string } {
-  if (value !== null && typeof value === 'object' && (value as { ok?: unknown }).ok === true) {
-    return { ok: true, result: (value as { result?: unknown }).result }
-  }
-  if (value !== null && typeof value === 'object' && (value as { ok?: unknown }).ok === false
-    && typeof (value as { code?: unknown }).code === 'string') {
-    return { ok: false, code: (value as { code: string }).code }
-  }
-  return { ok: false, code: 'bridge-answer-unrecognised' }
 }
 
 function escapeHtml(text: string): string {

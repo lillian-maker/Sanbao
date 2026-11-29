@@ -5,11 +5,10 @@ import { isAbsolute, join } from 'node:path'
 
 import type { WorkspaceAdoptOutcome, WorkspaceListStatus } from '../../appservice/contracts.js'
 import { overlapsDataRoot } from '../authority/trial-mode.js'
+import { asBridgeAnswer, type BridgeCaller } from '../runtime/bridge-answer.js'
 
 /** The bridge's answer shape, as far as this module is concerned. */
-export type BridgeAnswer = { readonly ok: true; readonly result: unknown } | { readonly ok: false; readonly code: string }
 
-export type BridgeCaller = (endpoint: string, payload?: readonly unknown[]) => Promise<unknown>
 
 /**
  * A picker source either yields a path (or null for "cancelled") or refuses with its own named
@@ -48,18 +47,6 @@ export interface WorkspaceAdoptionPorts {
    *  resolution — the trial picker checked the raw candidate, and a symlink can be re-pointed
    *  between the two resolutions. Injected, never read from the environment. */
   readonly sageRoot: string
-}
-
-function asAnswer(value: unknown): BridgeAnswer {
-  if (value !== null && typeof value === 'object' && (value as { ok?: unknown }).ok === true) {
-    return { ok: true, result: (value as { result?: unknown }).result }
-  }
-  if (value !== null && typeof value === 'object' && (value as { ok?: unknown }).ok === false
-    && typeof (value as { code?: unknown }).code === 'string') {
-    return { ok: false, code: (value as { code: string }).code }
-  }
-  // An unreadable answer is a refusal with its own code: it is never treated as a path.
-  return { ok: false, code: 'bridge-answer-unrecognised' }
 }
 
 function readString(value: unknown, key: string): string | undefined {
@@ -139,7 +126,7 @@ export function createWorkspaceAdoption(
       if (fresh.state !== 'allowed' || fresh.binding !== checked.binding) {
         return { state: 'refused', code: fresh.state === 'refused' ? fresh.code : 'workspace-authority-stale' }
       }
-      const created = await callBridge('workspace/create', [{ path: canonical }]).then(asAnswer, (error: unknown) => ({
+      const created = await callBridge('workspace/create', [{ path: canonical }]).then(asBridgeAnswer, (error: unknown) => ({
         ok: false as const,
         code: error !== null && typeof error === 'object' && typeof (error as { code?: unknown }).code === 'string' && (error as { code: string }).code !== ''
           ? (error as { code: string }).code

@@ -87,6 +87,7 @@ export const CANONICAL_PRIMITIVES = Object.freeze({
   isIso: 'base/time.ts',
   freezeDeep: 'base/freeze.ts',
   sha256Hex: 'profile/digest.ts',
+  asBridgeAnswer: 'main/runtime/bridge-answer.ts',
   nullableString: 'main/domain/declaration-fields.ts',
   adoptablePath: 'main/domain/declaration-fields.ts',
   compareCodeUnits: 'base/ordering.ts',
@@ -105,6 +106,7 @@ export const RETIRED_SYNONYMS = Object.freeze({
   isRecordValue: 'isRecord',
   compareStrings: 'compareCodeUnits',
   sha256: 'sha256Hex',
+  asAnswer: 'asBridgeAnswer',
 })
 
 /**
