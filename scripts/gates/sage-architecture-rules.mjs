@@ -95,6 +95,7 @@ export const CANONICAL_PRIMITIVES = Object.freeze({
   exactTimestamp: 'base/exact-timestamp.ts',
   parseExactTimestamp: 'base/exact-timestamp.ts',
   inspectPlainRecord: 'security/inspect-plain-record.ts',
+  exactArray: 'security/exact-array.ts',
   sha256Hex: 'profile/digest.ts',
   asBridgeAnswer: 'main/runtime/bridge-answer.ts',
   nullableString: 'main/domain/declaration-fields.ts',
@@ -467,6 +468,11 @@ export function checkSageArchitectureRules({
   for (const exception of exceptions) {
     if (!usedExceptions.has(exception)) {
       violations.push(`LAYER_EXCEPTIONS 条目 ${exception.from} → ${exception.to} 已无对应 import——删除该条目（豁免只减不增）`)
+    }
+  }
+  for (const exception of primitiveExceptions) {
+    if (!usedPrimitiveExceptions.has(exception)) {
+      violations.push(`PRIMITIVE_EXCEPTIONS 条目 ${exception.file} 的 ${exception.name} 已无对应定义——删除该条目（豁免只减不增）`)
     }
   }
   for (const cycle of findCycles(valueGraph)) {

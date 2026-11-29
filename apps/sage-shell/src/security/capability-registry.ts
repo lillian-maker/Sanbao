@@ -1,5 +1,3 @@
-import { types as utilTypes } from 'node:util'
-
 import type { EffectClass } from '../domain/business-matter.js'
 import { compareCodeUnits } from '../base/ordering.js'
 import { freezeDeep } from '../base/freeze.js'
@@ -8,6 +6,7 @@ import { exactString } from '../base/exact-string.js'
 import { exactTimestamp } from '../base/exact-timestamp.js'
 import { hashUrn } from './hash-urn.js'
 import { inspectPlainRecord } from './inspect-plain-record.js'
+import { exactArray } from './exact-array.js'
 
 export type CapabilityRegistryStateV1 =
   | 'candidate'
@@ -204,41 +203,6 @@ function exactRecord(
     snapshot.keys.some((key) => !allowed.has(key))
   ) return undefined
   return snapshot.values
-}
-
-function exactArray(value: unknown): readonly unknown[] | undefined {
-  try {
-    if (!Array.isArray(value) || utilTypes.isProxy(value)) return undefined
-    if (Object.getPrototypeOf(value) !== Array.prototype) return undefined
-    const descriptors = Object.getOwnPropertyDescriptors(value) as unknown as Record<
-      PropertyKey,
-      PropertyDescriptor
-    >
-    const ownKeys = Reflect.ownKeys(descriptors)
-    if (ownKeys.some((key) => typeof key !== 'string')) return undefined
-    const lengthDescriptor = descriptors.length
-    if (
-      lengthDescriptor === undefined ||
-      !Object.hasOwn(lengthDescriptor, 'value') ||
-      typeof lengthDescriptor.value !== 'number' ||
-      !Number.isSafeInteger(lengthDescriptor.value) ||
-      lengthDescriptor.value < 0 ||
-      ownKeys.length !== lengthDescriptor.value + 1
-    ) return undefined
-    const values: unknown[] = []
-    for (let index = 0; index < lengthDescriptor.value; index += 1) {
-      const descriptor = descriptors[String(index)]
-      if (
-        descriptor === undefined ||
-        !Object.hasOwn(descriptor, 'value') ||
-        descriptor.enumerable !== true
-      ) return undefined
-      values.push(descriptor.value)
-    }
-    return values
-  } catch {
-    return undefined
-  }
 }
 
 function exactVersion(value: unknown): string | undefined {

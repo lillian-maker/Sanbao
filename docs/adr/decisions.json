@@ -22225,6 +22225,31 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0569",
+      "title": "ADR-0569 · exactArray 只有一个定义（含一处登记的例外）",
+      "status": "accepted（2026-11-29）",
+      "date": "2026-11-29",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "exactArray 的唯一定义在 apps/sage-shell/src/security/exact-array.ts，maxLength 为可选显式参数。",
+          "constraints": [
+            "除登记例外外其他源文件不得定义 exactArray",
+            "不得放宽 proxy/原型/空洞/accessor/额外键任何一项拒绝",
+            "返回值为新快照"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "profile/runtime-artifact-attestation.ts 的 exactArray 副本是登记例外，理由是层规则下 canonical 不可达；PRIMITIVE_EXCEPTIONS 只减不增。",
+          "constraints": [
+            "例外条目失效即删除",
+            "新增例外须有自己的决策记录"
+          ]
+        }
+      ]
     }
   ]
 }

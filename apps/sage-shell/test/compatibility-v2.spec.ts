@@ -1395,6 +1395,7 @@ describe('WT-02C.1B compatibility resolver v2', () => {
       '../base/ordering.js',
       '../base/exact-string.js',
       '../base/exact-timestamp.js',
+      './exact-array.js',
       './hash-urn.js',
     ])
     expect(source).not.toMatch(

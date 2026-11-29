@@ -8,6 +8,7 @@ import type {
 import { compareCodeUnits } from '../base/ordering.js'
 import { exactString } from '../base/exact-string.js'
 import { exactTimestamp } from '../base/exact-timestamp.js'
+import { exactArray } from './exact-array.js'
 import { hashUrn } from './hash-urn.js'
 
 export type CompatibilityUnknownCode =
@@ -243,48 +244,6 @@ function exactRecord(
         return undefined
       }
       snapshot[key] = descriptor.value
-    }
-    return snapshot
-  } catch {
-    return undefined
-  }
-}
-
-function exactArray(value: unknown): readonly unknown[] | undefined {
-  try {
-    if (!Array.isArray(value) || utilTypes.isProxy(value)) return undefined
-    if (Object.getPrototypeOf(value) !== Array.prototype) return undefined
-
-    const descriptors = Object.getOwnPropertyDescriptors(value) as unknown as Record<
-      PropertyKey,
-      PropertyDescriptor
-    >
-    const lengthDescriptor = descriptors.length
-    if (
-      lengthDescriptor === undefined ||
-      !Object.hasOwn(lengthDescriptor, 'value') ||
-      typeof lengthDescriptor.value !== 'number' ||
-      !Number.isSafeInteger(lengthDescriptor.value) ||
-      lengthDescriptor.value < 0
-    ) {
-      return undefined
-    }
-
-    const length = lengthDescriptor.value
-    const keys = Reflect.ownKeys(descriptors)
-    if (keys.length !== length + 1) return undefined
-
-    const snapshot: unknown[] = []
-    for (let index = 0; index < length; index += 1) {
-      const descriptor = descriptors[String(index)]
-      if (
-        descriptor === undefined ||
-        !Object.hasOwn(descriptor, 'value') ||
-        descriptor.enumerable !== true
-      ) {
-        return undefined
-      }
-      snapshot.push(descriptor.value)
     }
     return snapshot
   } catch {

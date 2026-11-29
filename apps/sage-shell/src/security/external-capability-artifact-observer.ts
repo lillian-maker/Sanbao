@@ -2,8 +2,6 @@ import { constants, type BigIntStats } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { lstat, open, readdir, readlink, realpath } from 'node:fs/promises'
 import { isAbsolute, join, relative, resolve } from 'node:path'
-import { types as utilTypes } from 'node:util'
-
 import {
   sealExternalCapabilityArtifactSubject,
   type ExternalCapabilityArtifactSubjectV1,
@@ -14,6 +12,7 @@ import { canonicalJson } from '../base/canonical-json.js'
 import { exactString } from '../base/exact-string.js'
 import { hashUrn } from './hash-urn.js'
 import { inspectPlainRecord } from './inspect-plain-record.js'
+import { exactArray } from './exact-array.js'
 
 export type ExternalCapabilityArtifactObserverFailureCode =
   | 'artifact-manifest-invalid'
@@ -193,31 +192,6 @@ function exactRecord(
   if (requiredKeys.some(key => !inspected.keys.includes(key))
     || inspected.keys.some(key => !allowed.has(key))) return undefined
   return inspected.values
-}
-
-function exactArray(value: unknown): readonly unknown[] | undefined {
-  try {
-    if (!Array.isArray(value) || utilTypes.isProxy(value)
-      || Object.getPrototypeOf(value) !== Array.prototype) return undefined
-    const descriptors = Object.getOwnPropertyDescriptors(value) as unknown as Record<string, PropertyDescriptor>
-    const lengthDescriptor = descriptors.length
-    if (lengthDescriptor === undefined || !Object.hasOwn(lengthDescriptor, 'value')
-      || typeof lengthDescriptor.value !== 'number' || !Number.isSafeInteger(lengthDescriptor.value)
-      || lengthDescriptor.value < 0 || Reflect.ownKeys(descriptors).length !== lengthDescriptor.value + 1) {
-      return undefined
-    }
-    const result: unknown[] = []
-    for (let index = 0; index < lengthDescriptor.value; index += 1) {
-      const descriptor = descriptors[String(index)]
-      if (descriptor === undefined || !Object.hasOwn(descriptor, 'value') || descriptor.enumerable !== true) {
-        return undefined
-      }
-      result.push(descriptor.value)
-    }
-    return result
-  } catch {
-    return undefined
-  }
 }
 
 function literalRelativePath(value: unknown): string | undefined {

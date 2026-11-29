@@ -36,12 +36,13 @@ function legalTree() {
 }
 
 const NO_EXCEPTIONS = []
+const NO_PRIMITIVE_EXCEPTIONS = []
 const ONE_PRIMITIVE = { isRecord: 'base/record.ts' }
 
 const NO_ROSTERS = {}
 
 function check(files, overrides = {}) {
-  return checkSageArchitectureRules({ files, exceptions: NO_EXCEPTIONS, primitives: ONE_PRIMITIVE, rosters: NO_ROSTERS, ...overrides })
+  return checkSageArchitectureRules({ files, exceptions: NO_EXCEPTIONS, primitives: ONE_PRIMITIVE, primitiveExceptions: NO_PRIMITIVE_EXCEPTIONS, rosters: NO_ROSTERS, ...overrides })
 }
 
 function withFile(files, path, text) {
@@ -52,6 +53,47 @@ test('合法分层树判绿', () => {
   const result = check(legalTree())
   assert.deepEqual(result.violations, [])
   assert.equal(result.passed, true)
+})
+
+test('登记的 exactArray 例外在使用中判绿', () => {
+  const files = withFile(
+    withFile(
+      legalTree(),
+      'security/exact-array.ts',
+      'export function exactArray(value: unknown): readonly unknown[] | undefined { return value as readonly unknown[] }\n',
+    ),
+    'profile/runtime-artifact-attestation.ts',
+    'export function exactArray(value: unknown): readonly unknown[] | undefined { return value as readonly unknown[] }\n',
+  )
+  const result = check(files, {
+    primitives: { exactArray: 'security/exact-array.ts' },
+    primitiveExceptions: [{ file: 'profile/runtime-artifact-attestation.ts', name: 'exactArray', reason: 'fixture' }],
+  })
+  assert.deepEqual(result.violations, [])
+})
+
+test('例外失效判红：文件不再定义该原语时条目必须删除', () => {
+  const result = check(legalTree(), {
+    primitives: { exactArray: 'security/exact-array.ts' },
+    primitiveExceptions: [{ file: 'profile/runtime-artifact-attestation.ts', name: 'exactArray', reason: 'fixture' }],
+  })
+  assert.ok(result.violations.some((v) => v.includes('PRIMITIVE_EXCEPTIONS 条目')))
+  assert.equal(result.passed, false)
+})
+
+test('未登记的 exactArray 副本判红', () => {
+  const files = withFile(
+    withFile(
+      legalTree(),
+      'security/exact-array.ts',
+      'export function exactArray(value: unknown): readonly unknown[] | undefined { return value as readonly unknown[] }\n',
+    ),
+    'security/other.ts',
+    'export function exactArray(value: unknown): readonly unknown[] | undefined { return value as readonly unknown[] }\n',
+  )
+  const result = check(files, { primitives: { exactArray: 'security/exact-array.ts' } })
+  assert.ok(result.violations.some((v) => v.includes('security/other.ts 自行定义了 exactArray')))
+  assert.equal(result.passed, false)
 })
 
 test('空射程判红（分母 0 不是绿，P-02）', () => {

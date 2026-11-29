@@ -1,5 +1,3 @@
-import { types as utilTypes } from 'node:util'
-
 import {
   canonicalizeCompatibilityMatrixV2,
   computeCompatibilityMatrixIdV2,
@@ -13,6 +11,7 @@ import { hashUrn } from './hash-urn.js'
 import { exactString } from '../base/exact-string.js'
 import { exactTimestamp } from '../base/exact-timestamp.js'
 import { inspectPlainRecord } from './inspect-plain-record.js'
+import { exactArray } from './exact-array.js'
 
 export interface CompatibilityMatrixBundleArtifactV2 {
   readonly matrixId: string
@@ -198,46 +197,6 @@ function exactRecord(
     return undefined
   }
   return inspected.values
-}
-
-function exactArray(value: unknown, maxLength: number): readonly unknown[] | undefined {
-  try {
-    if (!Array.isArray(value) || utilTypes.isProxy(value)) return undefined
-    if (Object.getPrototypeOf(value) !== Array.prototype) return undefined
-    const descriptors = Object.getOwnPropertyDescriptors(value) as unknown as Record<
-      PropertyKey,
-      PropertyDescriptor
-    >
-    const keys = Reflect.ownKeys(descriptors)
-    const lengthDescriptor = descriptors.length
-    if (
-      lengthDescriptor === undefined ||
-      !Object.hasOwn(lengthDescriptor, 'value') ||
-      typeof lengthDescriptor.value !== 'number' ||
-      !Number.isSafeInteger(lengthDescriptor.value) ||
-      lengthDescriptor.value < 0 ||
-      lengthDescriptor.value > maxLength ||
-      keys.length !== lengthDescriptor.value + 1 ||
-      keys.some((key) => key !== 'length' && !/^\d+$/u.test(String(key)))
-    ) {
-      return undefined
-    }
-    const result: unknown[] = []
-    for (let index = 0; index < lengthDescriptor.value; index += 1) {
-      const descriptor = descriptors[index]
-      if (
-        descriptor === undefined ||
-        !Object.hasOwn(descriptor, 'value') ||
-        descriptor.enumerable !== true
-      ) {
-        return undefined
-      }
-      result.push(descriptor.value)
-    }
-    return result
-  } catch {
-    return undefined
-  }
 }
 
 function exactDigest(value: unknown): string | undefined {
