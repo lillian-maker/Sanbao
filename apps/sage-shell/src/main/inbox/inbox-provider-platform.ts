@@ -19,7 +19,7 @@
  * their own code; nothing degrades to a silent empty fetch.
  */
 import type { InboxChannelRecord } from './inbox-channel-store.js'
-import type { CredentialResolveOutcome } from '../instance-credential.js'
+import type { CredentialResolveOutcome } from '../authority/instance-credential.js'
 import type { InboxInboundMessage, InboxPollFetch, InboxPollProvider } from './inbox-poller.js'
 import { isRecord } from '../../base/record.js'
 

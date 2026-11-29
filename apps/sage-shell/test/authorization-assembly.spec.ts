@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { SageActionIntentV2 } from '../src/appservice/command-contracts.js'
-import { ACTION_AUTHORITY_TABLE } from '../src/main/action-authority-table.js'
-import { assembleAuthorizationRequest } from '../src/main/authorization-assembly.js'
+import { ACTION_AUTHORITY_TABLE } from '../src/main/authority/action-authority-table.js'
+import { assembleAuthorizationRequest } from '../src/main/authority/authorization-assembly.js'
 
 const INTENT: SageActionIntentV2 = {
   matterId: 'matter:demo',

@@ -15,7 +15,7 @@ import {
   executeCommerceOperatorCall,
   type CommerceOperatorCall,
   type CommerceOperatorName,
-} from './commerce-operator-service.js'
+} from './commerce/commerce-operator-service.js'
 import { isRecord } from '../base/record.js'
 
 export const COMMERCE_MCP_SERVER_NAME = 'sage-commerce-operators'

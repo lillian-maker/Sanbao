@@ -44,7 +44,7 @@ import {
   capabilityRegistryDescriptorDigest,
   contentDigestOf,
   sha256ContentDigest,
-} from '../capability-entry-derivation.js'
+} from '../runtime/capability-entry-derivation.js'
 import {
   sealCapabilityRegistrySnapshot,
   type CapabilityRegistryEntryBodyV1,
@@ -61,7 +61,7 @@ import {
   type OwnerDecisionInput,
   type ProposedMatrixRuleV1,
   type TargetRequirementCandidateV1,
-} from '../target-requirement-candidate.js'
+} from '../runtime/target-requirement-candidate.js'
 
 /** The governance act instant (single constant — every new sealed byte binds it). */
 export const SESSION_CONTROLS_DECIDED_AT = '2026-10-11T12:00:00Z'

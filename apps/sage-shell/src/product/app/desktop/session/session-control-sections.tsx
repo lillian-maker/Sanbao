@@ -1,9 +1,9 @@
 import { useState, type ReactNode } from 'react'
-import { Icon } from '../icons.js'
+import { Icon } from '../ui/icons.js'
 import { toolVerb } from './session-copy.js'
 import { describeControlRefusal, type SessionControlResult } from './session-controls.js'
 import type { DesktopApprovalGrantScope, DesktopApprovals, DesktopClarificationAnswer, DesktopClarifications, DesktopModelQueue, DesktopToolResultField, DesktopToolResults } from './session.js'
-import { describeReasonFamily, explainRefusal } from '../reason-copy.js'
+import { describeReasonFamily, explainRefusal } from '../ui/reason-copy.js'
 import { summarizeApprovalRisk } from '../../../experts/expert-tool-policy.js'
 
 function formatDelayMs(ms: number): string {

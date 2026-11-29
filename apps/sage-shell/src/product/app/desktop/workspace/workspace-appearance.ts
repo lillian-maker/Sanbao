@@ -1,4 +1,4 @@
-import type { DesktopIconName } from '../icons.js'
+import type { DesktopIconName } from '../ui/icons.js'
 
 // ADR-0491 D5 follow-up (2026-11-16): the saved icon/colour labels and their glyph/tone maps
 // have one home. The workspace page rows and the sidebar workspace tree both read them; a

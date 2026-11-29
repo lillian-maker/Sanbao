@@ -29,12 +29,12 @@ import type {
   WorkspaceRuleWriteOutcome,
   WorkspaceRuleWriteRequest,
 } from '../appservice/contracts.js'
-import { isArtifactDiff, isArtifactVersionList } from './artifact-versions.js'
-import { isDiagnosticBundle } from './diagnostics-bundle.js'
-import type { FramePolicyState } from './frame-policy.js'
+import { isArtifactDiff, isArtifactVersionList } from './matter/artifact-versions.js'
+import { isDiagnosticBundle } from './settings/diagnostics-bundle.js'
+import type { FramePolicyState } from './shell/frame-policy.js'
 import type { McpRouteWriteRequest, PluginInstallRouteRequest } from '../appservice/contracts.js'
-import type { McpSaveRequest, McpServersStatus, McpWriteOutcome } from './mcp.js'
-import type { PluginInstallStatus, PluginInstallWriteOutcome } from './plugin-install.js'
+import type { McpSaveRequest, McpServersStatus, McpWriteOutcome } from './extensions/mcp.js'
+import type { PluginInstallStatus, PluginInstallWriteOutcome } from './extensions/plugin-install.js'
 import { hasExactKeys, isCanonicalIsoTimestamp } from './dto-validation.js'
 import { isRecord } from '../base/record.js'
 

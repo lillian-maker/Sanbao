@@ -15,7 +15,7 @@ import { createInboxArrivalDelivery } from './inbox/inbox-delivery.js'
 import { mutateInboxMessages } from './inbox/inbox-message-store.js'
 import { createInboxFileDropProvider } from './inbox/inbox-provider-file.js'
 import { createInboxPlatformProvider } from './inbox/inbox-provider-platform.js'
-import type { CredentialResolveOutcome } from './instance-credential.js'
+import type { CredentialResolveOutcome } from './authority/instance-credential.js'
 import {
   createInboxPoller,
   type InboxCredentialPresence,

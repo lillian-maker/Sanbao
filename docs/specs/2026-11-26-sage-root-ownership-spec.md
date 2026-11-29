@@ -39,11 +39,11 @@ Q12已决定：退出A后登录B，B不能通过Sage读取或执行A数据根中
 | --- | --- | --- |
 | `SAGE_ROOT`或设备默认路径决定根，和登录人无关；Electron sessionData/logs也在该根 | [paths.ts](../../apps/sage-shell/src/profile/paths.ts) `resolveSagePaths:160–188` | 不能用“目录不变”推定同一用户；锁定态不能加载旧Chromium缓存 |
 | Host先于vault和登录窗口启动；启动阶段还有profile协调、policy协调和后台组装 | [index.ts](../../apps/sage-shell/src/main/index.ts) `main:168–194`、`1096`、`1126–1138`、`bootstrap:1621–1666` | owner检查必须前置，不能只放到登录后的页面查询 |
-| registry在内存Map中把精确issuer+subject映射为随机handle，重启无持久映射 | [identity-registry.ts](../../apps/sage-shell/src/main/identity-registry.ts) `26–47` | identityHandle不是持久owner键 |
-| vault仅内存；登录、刷新会替换sessionRef和epoch | [token-vault.ts](../../apps/sage-shell/src/main/token-vault.ts) `94–169` | sessionRef/lease只能用于运行代次，不保存成root owner |
-| policy的instance-operator将文件声明角色赋给当前已验证identityHandle | [organization-policy.ts](../../apps/sage-shell/src/main/organization-policy.ts) `251–274` | 保留policy求值，但在它前面加owner检查；仅policy存在不证明A/B归属 |
-| logout等待撤销后才清活动上下文和vault；撤销实现有5秒超时并捕获错误 | [app-service.ts](../../apps/sage-shell/src/main/app-service.ts) `1538–1559`；[oidc-adapter.ts](../../apps/sage-shell/src/main/oidc-adapter.ts) `377–395` | 不是无限挂起缺陷；目标是先失效本地访问，再等待有界远端撤销 |
-| trial依赖marker、构建开关和独立trial policy，不自动选择另一根 | [trial-root-marker.ts](../../apps/sage-shell/src/profile/trial-root-marker.ts)、[trial-mode.ts](../../apps/sage-shell/src/main/trial-mode.ts) `160–166`、`420–514` | 保留受支持trial；绝不以试用身份接管正式根 |
+| registry在内存Map中把精确issuer+subject映射为随机handle，重启无持久映射 | [identity-registry.ts](../../apps/sage-shell/src/main/authority/identity-registry.ts) `26–47` | identityHandle不是持久owner键 |
+| vault仅内存；登录、刷新会替换sessionRef和epoch | [token-vault.ts](../../apps/sage-shell/src/main/authority/token-vault.ts) `94–169` | sessionRef/lease只能用于运行代次，不保存成root owner |
+| policy的instance-operator将文件声明角色赋给当前已验证identityHandle | [organization-policy.ts](../../apps/sage-shell/src/main/authority/organization-policy.ts) `251–274` | 保留policy求值，但在它前面加owner检查；仅policy存在不证明A/B归属 |
+| logout等待撤销后才清活动上下文和vault；撤销实现有5秒超时并捕获错误 | [app-service.ts](../../apps/sage-shell/src/main/app-service.ts) `1538–1559`；[oidc-adapter.ts](../../apps/sage-shell/src/main/authority/oidc-adapter.ts) `377–395` | 不是无限挂起缺陷；目标是先失效本地访问，再等待有界远端撤销 |
+| trial依赖marker、构建开关和独立trial policy，不自动选择另一根 | [trial-root-marker.ts](../../apps/sage-shell/src/profile/trial-root-marker.ts)、[trial-mode.ts](../../apps/sage-shell/src/main/authority/trial-mode.ts) `160–166`、`420–514` | 保留受支持trial；绝不以试用身份接管正式根 |
 
 所查启动、登录链和现有registry未提供可复用的持久root-owner映射。它是BR-03必须新增的最小本地记录，不是已有能力。现有identity/session失效检查提供部分隔离，应继续复用，不能拆掉重写。
 

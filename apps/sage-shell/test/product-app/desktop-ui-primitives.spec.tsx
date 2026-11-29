@@ -10,11 +10,11 @@ import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { Button, IconButton } from '../../src/product/app/desktop/button.js'
-import { ConfirmDialog, Modal } from '../../src/product/app/desktop/dialog.js'
-import { Checkbox, SegmentedControl } from '../../src/product/app/desktop/choice-controls.js'
-import { ChoiceChip, Select, Switch, TextArea, TextField } from '../../src/product/app/desktop/field-controls.js'
-import { Card, CardHeader, CountBadge, InlineNotice, Kbd, PageHeader } from '../../src/product/app/desktop/display.js'
+import { Button, IconButton } from '../../src/product/app/desktop/ui/button.js'
+import { ConfirmDialog, Modal } from '../../src/product/app/desktop/ui/dialog.js'
+import { Checkbox, SegmentedControl } from '../../src/product/app/desktop/ui/choice-controls.js'
+import { ChoiceChip, Select, Switch, TextArea, TextField } from '../../src/product/app/desktop/ui/field-controls.js'
+import { Card, CardHeader, CountBadge, InlineNotice, Kbd, PageHeader } from '../../src/product/app/desktop/settings/display.js'
 
 beforeEach(() => { vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true) })
 const cleanups: Array<() => void> = []

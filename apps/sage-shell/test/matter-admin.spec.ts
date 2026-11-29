@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
-import { createDraftStore } from '../src/main/draft-store.js'
+import { createDraftStore } from '../src/main/matter/draft-store.js'
 import { createMatterAdmin } from '../src/main/matter/matter-admin.js'
 
 /**

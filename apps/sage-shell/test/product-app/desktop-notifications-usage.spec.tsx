@@ -4,8 +4,8 @@ import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DesktopPage } from '../../src/product/app/desktop/page.js'
 import { classifyDesktopState, type DesktopBootstrapRead, type DesktopRead } from '../../src/product/app/desktop/client/client.js'
-import type { DevicePreferencesController } from '../../src/product/app/desktop/device-preferences.js'
-import { formatRelativeTime } from '../../src/product/app/desktop/relative-time.js'
+import type { DevicePreferencesController } from '../../src/product/app/desktop/settings/device-preferences.js'
+import { formatRelativeTime } from '../../src/product/app/desktop/ui/relative-time.js'
 import { desktopSessionPayload } from '../support/desktop-session-fixture.js'
 
 /** B2 (ADR-0438) + R10: the notification centre reads the device ledger, and the usage page.

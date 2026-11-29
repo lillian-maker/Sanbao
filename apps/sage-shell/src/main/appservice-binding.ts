@@ -2,7 +2,7 @@
 import { randomUUID } from 'node:crypto'
 import { SAGE_APP_ORIGIN } from '../product/contracts.js'
 import { isSageServiceUrl } from '../appservice/route-skeleton.js'
-import type { FramePolicyState } from './frame-policy.js'
+import type { FramePolicyState } from './shell/frame-policy.js'
 import type { CallerBinding } from '../appservice/contracts.js'
 
 type FramePolicyLike = { snapshot(): FramePolicyState }

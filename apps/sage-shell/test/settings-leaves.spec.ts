@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { listSettingsLeaves, SETTINGS_LEAF_IDS } from '../src/main/settings-leaves.js'
+import { listSettingsLeaves, SETTINGS_LEAF_IDS } from '../src/main/settings/settings-leaves.js'
 
 /**
  * Ticket 046 (US-209~219): eleven read-only leaf pages.
@@ -78,7 +78,7 @@ describe('the leaf registry', () => {
 describe('the workspace-index page reads an observation, never a scan (US-219)', () => {
   it('names no file-surface call in its source or its wiring', async () => {
     const { readFile } = await import('node:fs/promises')
-    const source = await readFile(new URL('../src/main/settings-leaves.ts', import.meta.url), 'utf8')
+    const source = await readFile(new URL('../src/main/settings/settings-leaves.ts', import.meta.url), 'utf8')
     const wiring = await readFile(new URL('../src/main/index.ts', import.meta.url), 'utf8')
     const start = wiring.indexOf('settingsLeaves: () =>')
     const end = wiring.indexOf('...preferenceWiring,', start)

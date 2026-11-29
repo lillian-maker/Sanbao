@@ -1,7 +1,7 @@
 import { useState } from 'react'
 
-import { adoptDesktopWorkspace } from '../adopt.js'
-import { explainRefusal } from '../reason-copy.js'
+import { adoptDesktopWorkspace } from '../matter/adopt.js'
+import { explainRefusal } from '../ui/reason-copy.js'
 
 export type ComposerWorkspacePick = {
   readonly workspaceId: string

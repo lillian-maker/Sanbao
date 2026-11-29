@@ -10,9 +10,9 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 
-import { createMcpStore, MCP_CLIENT_PACKAGE, type McpStoreDeps } from '../src/main/mcp.js'
+import { createMcpStore, MCP_CLIENT_PACKAGE, type McpStoreDeps } from '../src/main/extensions/mcp.js'
 import { resolveSagePaths } from '../src/profile/paths.js'
-import type { LocalPatchWriteOutcome } from '../src/main/generation-remint.js'
+import type { LocalPatchWriteOutcome } from '../src/main/runtime/generation-remint.js'
 import { readDesktopMcpServers, writeDesktopMcp } from '../src/product/app/desktop/lifecycle-actions.js'
 
 /** Passthrough remint port: performs the write and reports applied — the generation

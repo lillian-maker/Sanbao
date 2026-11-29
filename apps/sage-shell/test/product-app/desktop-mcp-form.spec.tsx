@@ -8,7 +8,7 @@ import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ExtensionsPage } from '../../src/product/app/desktop/page.js'
-import { McpForm } from '../../src/product/app/desktop/mcp-form.js'
+import { McpForm } from '../../src/product/app/desktop/extensions/mcp-form.js'
 
 beforeEach(() => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)

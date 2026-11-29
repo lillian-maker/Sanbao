@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react'
 
-import { Icon } from '../icons.js'
+import { Icon } from '../ui/icons.js'
 import type { DesktopInputPlugin, DesktopInputSkill, DesktopSessionPlanMode } from '../client/client.js'
-import { EXPERT_RUNTIME_LABEL, type ExpertRuntimeState } from '../expert-runtime-state.js'
+import { EXPERT_RUNTIME_LABEL, type ExpertRuntimeState } from '../experts/expert-runtime-state.js'
 
 /**
  * W5 O02 composer context extras (QDR.O02.goal.mode.active / plan.mode.active):

@@ -2,17 +2,17 @@
 /** ADR-0340: the composer model selector over the live catalog — documented honestly against a
  *  static-only Qoder observation: groups, current marker, failures strip, named refusals, and
  *  the explicit note about what switching does (and does not) change. */
-import { recentRefusals } from '../../src/product/app/desktop/reason-copy.js'
+import { recentRefusals } from '../../src/product/app/desktop/ui/reason-copy.js'
 import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { ModelSelector } from '../../src/product/app/desktop/model-selector.js'
+import { ModelSelector } from '../../src/product/app/desktop/composer/model-selector.js'
 import {
   type ModelCatalogOutcome,
   type ModelDefaultOutcome,
   type ModelRoutesController,
-} from '../../src/product/app/desktop/model-routes.js'
+} from '../../src/product/app/desktop/settings/model-routes.js'
 
 const originalActEnvironment = (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT
 const cleanups: Array<() => void> = []

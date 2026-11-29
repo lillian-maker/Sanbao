@@ -3,7 +3,7 @@
  *  controller is supplied (same narrow seam as the preferences controller); a save clears the
  *  draft and re-reads, a refusal keeps the draft and names the cause, and no state ever
  *  renders the value back. */
-import { recentRefusals } from '../../src/product/app/desktop/reason-copy.js'
+import { recentRefusals } from '../../src/product/app/desktop/ui/reason-copy.js'
 import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -17,8 +17,8 @@ import {
   type InstanceCredentialController,
   type InstanceCredentialRead,
   type InstanceCredentialSaveOutcome,
-} from '../../src/product/app/desktop/instance-credential.js'
-import type { DevicePreferencesController } from '../../src/product/app/desktop/device-preferences.js'
+} from '../../src/product/app/desktop/settings/instance-credential.js'
+import type { DevicePreferencesController } from '../../src/product/app/desktop/settings/device-preferences.js'
 
 const originalActEnvironment = (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT
 const cleanups: Array<() => void> = []

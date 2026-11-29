@@ -7,8 +7,8 @@ import {
   type MemoryCategory,
   type MemoryItemEntry,
   type MemoryReadResult,
-} from '../memory-directory.js'
-import { explainRefusal } from '../reason-copy.js'
+} from './memory-directory.js'
+import { explainRefusal } from '../ui/reason-copy.js'
 
 /** S070 (Figma 设置 › 记忆): the personal-memory pane over `/.sage/memory`.
  *  Every row is a real store record — items grouped by the three Figma categories with

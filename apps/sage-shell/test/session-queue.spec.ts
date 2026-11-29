@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 
 import { createUnavailableFirstService } from '../src/appservice/composition.js'
 import { handleSageServiceRequest } from '../src/appservice/route-skeleton.js'
-import { createPendingInputs } from '../src/main/pending-inputs.js'
+import { createPendingInputs } from '../src/main/session/pending-inputs.js'
 import { createSessionChannel } from '../src/main/session/session-channel.js'
 
 /**

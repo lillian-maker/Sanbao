@@ -678,7 +678,7 @@ export async function writeDesktopMcp(request: DesktopMcpWriteRequest): Promise<
 
 // T9 domain Ticket family lives in domain-actions.ts (800-line contract);
 // re-exported here so client.ts's star export keeps one import surface.
-export * from './domain-actions.js'
+export * from './matter/domain-actions.js'
 
 /** A10: the active session's subagent children. Reads `/.sage/session/history`'s third action —
  *  the active matter is bound by that route's admission, so nothing is passed besides the action. */

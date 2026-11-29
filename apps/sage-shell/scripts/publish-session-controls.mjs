@@ -27,11 +27,11 @@ const {
   SESSION_PROMPT_REQUIREMENT_BUNDLE_REL_PATH,
   SESSION_PROMPT_MATRIX_BUNDLE_REL_PATH,
   SESSION_PROMPT_CAPABILITY_REGISTRY_REL_PATH,
-} = await lib('main/publication-bundle.js')
-const { computeTargetSemanticFromRequirement } = await lib('main/target-requirement-candidate.js')
+} = await lib('main/runtime/publication-bundle.js')
+const { computeTargetSemanticFromRequirement } = await lib('main/runtime/target-requirement-candidate.js')
 const { createSessionPromptTargetPort } = await lib('main/session/session-prompt-target.js')
 const { createSessionPromptRegistryPort } = await lib('main/session/session-prompt-registry.js')
-const { contentDigestOf } = await lib('main/capability-entry-derivation.js')
+const { contentDigestOf } = await lib('main/runtime/capability-entry-derivation.js')
 const { parseCapabilityRegistrySnapshot } = await lib('security/capability-registry.js')
 const { parseCompatibilityTargetRequirementSnapshot } = await lib('security/compatibility-target-requirement.js')
 const { parseCompatibilityMatrixBundleV2 } = await lib('security/compatibility-matrix-provider.js')

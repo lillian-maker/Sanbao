@@ -7,7 +7,7 @@ import {
   createDevicePreferencesController,
   type DevicePreferenceValues,
   type DevicePreferencesState,
-} from '../../src/product/app/desktop/device-preferences.js'
+} from '../../src/product/app/desktop/settings/device-preferences.js'
 import { DesktopSettingsView } from '../../src/product/app/desktop/settings/settings-view.js'
 import { classifyDesktopState, type DesktopSettingsLeaf } from '../../src/product/app/desktop/client/client.js'
 import { desktopSessionPayload } from '../support/desktop-session-fixture.js'

@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 
 import { createUnavailableFirstService } from '../src/appservice/composition.js'
 import { handleSageServiceRequest } from '../src/appservice/route-skeleton.js'
-import { createApprovals } from '../src/main/approvals.js'
+import { createApprovals } from '../src/main/session/approvals.js'
 
 /**
  * Ticket 041 (US-197~199) at the module and route seams.
@@ -27,7 +27,7 @@ afterEach(async () => {
   }
 })
 
-async function harness(options: { readonly sessions?: Record<string, string>, readonly paused?: boolean, readonly corruptBindings?: boolean, readonly onNewPending?: (event: { readonly matterRef: string, readonly requestId: string, readonly toolName: string, readonly reason: string | null }) => void, readonly onGrantScopes?: (input: { readonly scopes: readonly { readonly scope: string, readonly ref: string, readonly allowedOnce: boolean, readonly expiresAt: string | null }[], readonly matterRef: string, readonly requestId: string, readonly toolName: string }) => void, readonly grants?: import('../src/main/approval-grants.js').ApprovalGrantStore, readonly workspaceRootOf?: (matterRef: string) => string | undefined } = {}) {
+async function harness(options: { readonly sessions?: Record<string, string>, readonly paused?: boolean, readonly corruptBindings?: boolean, readonly onNewPending?: (event: { readonly matterRef: string, readonly requestId: string, readonly toolName: string, readonly reason: string | null }) => void, readonly onGrantScopes?: (input: { readonly scopes: readonly { readonly scope: string, readonly ref: string, readonly allowedOnce: boolean, readonly expiresAt: string | null }[], readonly matterRef: string, readonly requestId: string, readonly toolName: string }) => void, readonly grants?: import('../src/main/authority/approval-grants.js').ApprovalGrantStore, readonly workspaceRootOf?: (matterRef: string) => string | undefined } = {}) {
   const dir = await mkdtemp(join(tmpdir(), 'sage-approvals-'))
   cleanups.push(() => rm(dir, { recursive: true, force: true }))
   const bindingsFile = join(dir, 'sessions', 'bindings.json')

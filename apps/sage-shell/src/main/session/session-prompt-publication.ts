@@ -26,7 +26,7 @@ import {
   type OwnerDecisionInput,
   type ProposedMatrixRuleV1,
   type TargetRequirementCandidateV1,
-} from '../target-requirement-candidate.js'
+} from '../runtime/target-requirement-candidate.js'
 
 export interface TargetPolicyDocumentV1 {
   readonly schemaVersion: 'sage.target-policy-document.v1'

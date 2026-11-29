@@ -1,10 +1,10 @@
 import { useState, type ReactNode } from 'react'
-import { Icon } from './icons.js'
-import type { InstanceCredentialSaveOutcome } from './instance-credential.js'
-import { describeCredentialSaveFailure, describeKickoffPlanUnavailable } from './reason-copy.js'
-import { formatRelativeTime } from './relative-time.js'
+import { Icon } from './ui/icons.js'
+import type { InstanceCredentialSaveOutcome } from './settings/instance-credential.js'
+import { describeCredentialSaveFailure, describeKickoffPlanUnavailable } from './ui/reason-copy.js'
+import { formatRelativeTime } from './ui/relative-time.js'
 import type { KickoffPlan } from '../../../appservice/contracts.js'
-import type { KickoffPlanState } from './quick-start.js'
+import type { KickoffPlanState } from './composer/quick-start.js'
 
 /** ADR-0438 D7: the single home of the product page union. It used to be written here *and* in
  *  `page.tsx`; the copies stayed equal only by luck. Chosen here rather than `page.tsx` because

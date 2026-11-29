@@ -3,11 +3,11 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { buildMinimalCarrierDiff, verifyImmutableEvolutionTarget, verifySignedEvalReport } from '../src/main/evolution-verifier.js'
-import { resolveModalityAwareRoute, type RoutingRule } from '../src/main/model-routing.js'
-import { createProposal, readProposals } from '../src/main/proposal-store.js'
-import { exportScrubbedTrajectoryJsonl } from '../src/main/trajectory-export.js'
-import { clusterMultiSourceEvolutionSignals } from '../src/product/app/desktop/evolution-clusters.js'
+import { buildMinimalCarrierDiff, verifyImmutableEvolutionTarget, verifySignedEvalReport } from '../src/main/knowledge/evolution-verifier.js'
+import { resolveModalityAwareRoute, type RoutingRule } from '../src/main/settings/model-routing.js'
+import { createProposal, readProposals } from '../src/main/knowledge/proposal-store.js'
+import { exportScrubbedTrajectoryJsonl } from '../src/main/session/trajectory-export.js'
+import { clusterMultiSourceEvolutionSignals } from '../src/product/app/desktop/experts/evolution-clusters.js'
 
 const tempDirs: string[] = []
 afterEach(() => {

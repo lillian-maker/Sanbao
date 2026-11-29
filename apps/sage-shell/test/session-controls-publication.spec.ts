@@ -9,12 +9,12 @@ import {
   capabilityRegistryDescriptorDigest,
   contentDigestOf,
   sha256ContentDigest,
-} from '../src/main/capability-entry-derivation.js'
+} from '../src/main/runtime/capability-entry-derivation.js'
 import {
   loadSessionPromptCapabilityRegistry,
   loadSessionPromptCompatibilityPublication,
   loadSessionPromptRequirementBundle,
-} from '../src/main/publication-bundle.js'
+} from '../src/main/runtime/publication-bundle.js'
 import { capabilityFaceOf } from '../src/main/session/session-controls-publication.js'
 
 /**

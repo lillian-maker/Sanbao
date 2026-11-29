@@ -6,7 +6,7 @@ import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { DesktopReviews } from '../../src/product/app/desktop/client/client.js'
-import { ReviewReportsSection } from '../../src/product/app/desktop/review-reports-section.js'
+import { ReviewReportsSection } from '../../src/product/app/desktop/session/review-reports-section.js'
 
 const originalActEnvironment = (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT
 const cleanups: Array<() => void> = []

@@ -51,7 +51,7 @@
   "shellFiles": [
     "apps/sage-shell/src/product/app/desktop/desktop-sidebar-shell.tsx",
     "apps/sage-shell/src/product/app/desktop/desktop-home-content.tsx",
-    "apps/sage-shell/src/product/app/desktop/desktop-composer.tsx",
+    "apps/sage-shell/src/product/app/desktop/composer/desktop-composer.tsx",
     "apps/sage-shell/src/product/app/desktop/page.tsx"
   ],
   "pageUnionFile": "apps/sage-shell/src/product/app/desktop/desktop-home-content.tsx",

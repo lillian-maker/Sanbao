@@ -3,9 +3,9 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { app, protocol } from 'electron'
 import { exitProbe } from './probe-exit.mjs'
-import { FramePolicy } from '../../lib/main/frame-policy.js'
-import { createSageWindow, loadTrustedUrl } from '../../lib/main/window.js'
-import { serveDesktopDocument } from '../../lib/main/desktop-document.js'
+import { FramePolicy } from '../../lib/main/shell/frame-policy.js'
+import { createSageWindow, loadTrustedUrl } from '../../lib/main/shell/window.js'
+import { serveDesktopDocument } from '../../lib/main/shell/desktop-document.js'
 import { SAGE_APP_ORIGIN } from '../../lib/product/contracts.js'
 
 const root = process.env.SAGE_EXPERTS_PROBE_ROOT

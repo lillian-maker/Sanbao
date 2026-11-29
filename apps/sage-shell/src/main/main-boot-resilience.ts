@@ -2,13 +2,13 @@
  * S01 + S04 satellite wiring for main/index.ts (keeps main/index.ts under the 1680-line census cap).
  */
 import { app, dialog, session, type BrowserWindow } from 'electron'
-import type { FramePolicy } from './frame-policy.js'
-import { resolveLoginShellPath } from './login-shell-env.js'
-import { resolveHostRuntime, type HostRuntime } from './runtime.js'
-import { activateSafeModeFallback, canOfferSafeMode, recordBootAttempt, recordBootHealthy } from './safe-mode.js'
-import { resolveSystemProxyEnv } from './system-proxy.js'
-import { loadTrustedUrl } from './window.js'
-import { attachMainWindowRecovery } from './window-recovery.js'
+import type { FramePolicy } from './shell/frame-policy.js'
+import { resolveLoginShellPath } from './shell/login-shell-env.js'
+import { resolveHostRuntime, type HostRuntime } from './runtime/runtime.js'
+import { activateSafeModeFallback, canOfferSafeMode, recordBootAttempt, recordBootHealthy } from './shell/safe-mode.js'
+import { resolveSystemProxyEnv } from './shell/system-proxy.js'
+import { loadTrustedUrl } from './shell/window.js'
+import { attachMainWindowRecovery } from './shell/window-recovery.js'
 import type { ActiveProfile, SagePaths } from '../profile/paths.js'
 
 export async function prepareResilientHostRuntime(input: {

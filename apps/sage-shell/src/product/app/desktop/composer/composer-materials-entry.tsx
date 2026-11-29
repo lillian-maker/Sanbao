@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
-import { createDesktopEditDraft } from '../edit-drafts.js'
-import { createDesktopFileReference, listDesktopFileCandidates, useDesktopFileReference, type DesktopFileCandidate } from '../files.js'
-import { Icon } from '../icons.js'
-import { explainRefusal } from '../reason-copy.js'
+import { createDesktopEditDraft } from './edit-drafts.js'
+import { createDesktopFileReference, listDesktopFileCandidates, useDesktopFileReference, type DesktopFileCandidate } from './files.js'
+import { Icon } from '../ui/icons.js'
+import { explainRefusal } from '../ui/reason-copy.js'
 
 /** ADR-0311: the observed file-candidates submenu state (O02.files.menu.open). */
 type FilesMenuState =

@@ -11,8 +11,8 @@ import { afterEach, describe, expect, it } from 'vitest'
 
 import type { SessionChannelStatus } from '../src/appservice/contracts.js'
 import { contextBreakdownOf, tokenUsageOf } from '../src/main/session/session-channel-fold.js'
-import { shapeRunMonitor } from '../src/main/run-monitor.js'
-import { createRunTelemetry, readRouteMetrics } from '../src/main/run-telemetry.js'
+import { shapeRunMonitor } from '../src/main/observability/run-monitor.js'
+import { createRunTelemetry, readRouteMetrics } from '../src/main/observability/run-telemetry.js'
 
 const roots: string[] = []
 afterEach(() => { for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true }) })

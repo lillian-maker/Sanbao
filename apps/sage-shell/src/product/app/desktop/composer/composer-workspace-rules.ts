@@ -1,6 +1,6 @@
 import { buildWorkspaceRulesGuardrailBlock, filterWorkspaceRuleCandidates } from '../../../commerce/overseas-commerce-engine.js'
-import { explainRefusal } from '../reason-copy.js'
-import { createDesktopFileReference, listDesktopFileCandidates, useDesktopFileReference } from '../files.js'
+import { explainRefusal } from '../ui/reason-copy.js'
+import { createDesktopFileReference, listDesktopFileCandidates, useDesktopFileReference } from './files.js'
 
 /**
  * X-C03: the /rules probe-and-inject flow, moved out of `desktop-composer.tsx` so the

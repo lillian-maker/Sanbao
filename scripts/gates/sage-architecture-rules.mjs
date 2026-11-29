@@ -76,7 +76,7 @@ export const LAYER_RULES = Object.freeze({
 export const LAYER_EXCEPTIONS = Object.freeze([
   {
     from: 'product/plugin-inventory-projection.ts',
-    to: 'product/app/desktop/extensions-controller',
+    to: 'product/app/desktop/extensions/extensions-controller',
     reason: 'type-only import of the renderer read models; the projection types predate the layer rule',
   },
 ])
@@ -101,6 +101,58 @@ const HOST_LIB_LIST = /export const HOST_LIB_FILES = \[([\s\S]*?)\] as const/u
 export const RETIRED_SYNONYMS = Object.freeze({
   isRecordValue: 'isRecord',
   compareStrings: 'compareCodeUnits',
+})
+
+/**
+ * ADR-0560: the two directories that used to be flat. A source file directly inside one of
+ * them must be on its roster; every other file lives in a registered module subdirectory.
+ * The roster only shrinks: a new file goes into a module, and a composition root or entry
+ * point that truly belongs at the top is added here by a recorded decision.
+ */
+export const MODULE_ROSTERS = Object.freeze({
+  main: Object.freeze({
+    topLevel: Object.freeze([
+      'app-service-effects.ts',
+      'app-service-inbox-runners.ts',
+      'app-service-options.ts',
+      'app-service-verdicts.ts',
+      'app-service.ts',
+      'appservice-binding.ts',
+      'atomic-json-store.ts',
+      'commerce-mcp-server.ts',
+      'dto-validation.ts',
+      'index.ts',
+      'local-system-runners.ts',
+      'main-boot-resilience.ts',
+      'main-collaboration-knowledge-wiring.ts',
+      'main-domain-wiring.ts',
+      'main-inbox-wiring.ts',
+      'main-playbook-wiring.ts',
+      'main-session-satellites.ts',
+      'route.ts',
+      'sanbao-host-preload.cts',
+    ]),
+    modules: Object.freeze(['authority', 'commerce', 'domain', 'extensions', 'inbox', 'knowledge', 'market', 'matter', 'memory', 'notification', 'observability', 'runtime', 'session', 'settings', 'shell', 'source', 'workspace']),
+  }),
+  'product/app/desktop': Object.freeze({
+    topLevel: Object.freeze([
+      'desktop-home-content.tsx',
+      'desktop-sidebar-shell.tsx',
+      'first-run-frame.tsx',
+      'lifecycle-actions.ts',
+      'login-page.tsx',
+      'main.tsx',
+      'page.tsx',
+      'product-claims.ts',
+      'styles-lifecycle.ts',
+      'styles-overhaul.ts',
+      'styles-shell.ts',
+      'styles-sidebar.ts',
+      'styles-ui.ts',
+      'styles.ts',
+    ]),
+    modules: Object.freeze(['automation', 'client', 'composer', 'experts', 'extensions', 'inbox', 'knowledge', 'market', 'matter', 'session', 'settings', 'ui', 'workspace']),
+  }),
 })
 
 const SOURCE_FILE = /\.(?:ts|tsx|cts)$/u
@@ -241,6 +293,32 @@ function hostRuntimeViolations(files, valueGraph) {
   return violations
 }
 
+/** ADR-0560: top-level files match the roster; module subdirectories are registered and non-empty. */
+function rosterViolations(files, rosters) {
+  const violations = []
+  for (const [directory, roster] of Object.entries(rosters)) {
+    const prefix = `${directory}/`
+    const inside = files.map((file) => file.path).filter((path) => path.startsWith(prefix)).map((path) => path.slice(prefix.length))
+    const topLevel = new Set(inside.filter((rest) => !rest.includes('/')))
+    const modules = new Set(inside.filter((rest) => rest.includes('/')).map((rest) => rest.slice(0, rest.indexOf('/'))))
+    for (const name of [...topLevel].sort()) {
+      if (!roster.topLevel.includes(name)) {
+        violations.push(`${prefix}${name} 是 ${directory}/ 的新顶层文件——放进它所属的模块子目录（${roster.modules.join('、')}）；只有组合根与入口留在顶层，并须在 MODULE_ROSTERS 登记（ADR-0560）`)
+      }
+    }
+    for (const name of roster.topLevel) {
+      if (!topLevel.has(name)) violations.push(`MODULE_ROSTERS 的顶层条目 ${prefix}${name} 已无对应文件——删除该条目（名单只减不增）`)
+    }
+    for (const name of [...modules].sort()) {
+      if (!roster.modules.includes(name)) violations.push(`${prefix}${name}/ 是未登记的模块目录——新增模块先在 MODULE_ROSTERS 登记它的名字（ADR-0560）`)
+    }
+    for (const name of roster.modules) {
+      if (!modules.has(name)) violations.push(`MODULE_ROSTERS 的模块 ${prefix}${name}/ 没有源文件——删除该条目`)
+    }
+  }
+  return violations
+}
+
 function declaresPrimitive(cleanText, name) {
   const declaration = new RegExp(
     `^[ \\t]*(?:export\\s+)?(?:(?:async\\s+)?function\\s+${name}\\b|(?:const|let|var)\\s+${name}\\s*[=:])`,
@@ -273,6 +351,7 @@ export function collectSageArchitectureFiles(repoRoot) {
  *   exceptions?: ReadonlyArray<{from: string, to: string, reason: string}>,
  *   primitives?: Readonly<Record<string, string>>,
  *   retired?: Readonly<Record<string, string>>,
+ *   rosters?: Readonly<Record<string, {topLevel: ReadonlyArray<string>, modules: ReadonlyArray<string>}>>,
  * }} input
  * @returns {{passed: boolean, violations: string[], note: string}}
  */
@@ -282,6 +361,7 @@ export function checkSageArchitectureRules({
   exceptions = LAYER_EXCEPTIONS,
   primitives = CANONICAL_PRIMITIVES,
   retired = RETIRED_SYNONYMS,
+  rosters = MODULE_ROSTERS,
 }) {
   if (!Array.isArray(files) || files.length === 0) {
     return {
@@ -358,6 +438,7 @@ export function checkSageArchitectureRules({
     violations.push(`值导入环：${cycle.join(' ↔ ')}`)
   }
   violations.push(...hostRuntimeViolations(files, valueGraph))
+  violations.push(...rosterViolations(files, rosters))
 
   return {
     passed: violations.length === 0,

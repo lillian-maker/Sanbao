@@ -8,7 +8,7 @@ import {
   type DesktopSessionEditSubmission,
   type DesktopSessionEditVersion,
 } from './session-edits.js'
-import { explainRefusal, recordRefusal } from '../reason-copy.js'
+import { explainRefusal, recordRefusal } from '../ui/reason-copy.js'
 import { MessageFlagBadge } from './session-message-flag.js'
 
 const SUBMISSION_LABEL: Readonly<Record<DesktopSessionEditSubmission, string>> = {

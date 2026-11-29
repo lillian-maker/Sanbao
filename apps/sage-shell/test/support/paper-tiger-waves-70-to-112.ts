@@ -1,4 +1,4 @@
-import { recentRefusals } from '../../src/product/app/desktop/reason-copy.js'
+import { recentRefusals } from '../../src/product/app/desktop/ui/reason-copy.js'
 import { chmodSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -11,22 +11,22 @@ import { createBusinessMatter, enterEvidence, markDispatchUnknown, projectBusine
 import { admitSessionCorePrecheck } from '../../src/appservice/protected-effect-admission.js'
 import { createSessionSendReconcile } from '../../src/main/session/session-send-reconcile.js'
 import { encodeBusinessMatterEvents, rehydrateBusinessMatter } from '../../src/domain/business-matter-codec.js'
-import { readExtensionsUserLayer, writeExtensionsCategoryLayer } from '../../src/main/extensions.js'
-import { appendKnowledgeEntry, createKnowledgeBase, readKnowledgeBases, readKnowledgeEntries } from '../../src/main/knowledge-store.js'
-import { loadSessionPromptRequirementBundle } from '../../src/main/publication-bundle.js'
+import { readExtensionsUserLayer, writeExtensionsCategoryLayer } from '../../src/main/extensions/extensions.js'
+import { appendKnowledgeEntry, createKnowledgeBase, readKnowledgeBases, readKnowledgeEntries } from '../../src/main/knowledge/knowledge-store.js'
+import { loadSessionPromptRequirementBundle } from '../../src/main/runtime/publication-bundle.js'
 import { createSessionPromptPrepareEnsure } from '../../src/main/session/session-prompt-prepare.js'
 import { ensureSageDirectoriesSync, resolveSagePaths } from '../../src/profile/paths.js'
 import { createAttachmentUploads } from '../../src/host/attachment-uploads.js'
 import { createSessionEdits } from '../../src/main/session/session-edits.js'
 import { createWorkspaceMutations } from '../../src/main/workspace/workspace-mutations.js'
-import { buildCommercePromptEnrichment, createCommerceToolResultsStore, executeGovernedEditDraftWriteback, readListingReworkLedger, readQoderDomainStoreCounts, readZeroContentAuditLog, resolveEffectiveContext } from '../../src/main/commerce-session-bridge.js'
-import { createToolResults } from '../../src/main/tool-results.js'
+import { buildCommercePromptEnrichment, createCommerceToolResultsStore, executeGovernedEditDraftWriteback, readListingReworkLedger, readQoderDomainStoreCounts, readZeroContentAuditLog, resolveEffectiveContext } from '../../src/main/commerce/commerce-session-bridge.js'
+import { createToolResults } from '../../src/main/session/tool-results.js'
 import { EXPERT_REGISTRY } from '../../src/product/expert-registry.generated.js'
-import { buildExpertAssignmentPrompt } from '../../src/product/app/desktop/experts.js'
+import { buildExpertAssignmentPrompt } from '../../src/product/app/desktop/experts/experts.js'
 import { EXPERT_PRESET_BUNDLES, SKILL_SOP_BRIEFS } from '../../src/product/experts/expert-skill-bundles.js'
 import { ALL_CROSS_BORDER_RELAY_STORIES, buildCrossBorderGoalConvergence, buildCrossBorderLoopSchedule, buildCrossBorderSpecContract, buildCrossBorderWakerFlow, buildWorkspaceRulesGuardrailBlock, BUILTIN_MCP_TOOL_SCHEMAS, CROSS_BORDER_RELAY_STORIES, computeCrossBorderMargin, computeVolumetricShipping, deriveExpertDeliverableWorkflow, distillCrossBorderMemoryDream, evaluateBetterHarnessAudit, evaluateCommercePromptTools, evaluateCrossBorderTeamInsights, evaluateListingWritebackGuard, evaluateMatterOutcomeRubric, evaluateUltraReviewTriad, filterWorkspaceRuleCandidates, formatSlashCommandHelpMarkdown, generateTieredQuotationCsv, optimizeCrossBorderPrompt, sanitizeListingCompliance, scanListingCompliance, SLASH_COMMAND_REGISTRY, summarizeListingRework } from '../../src/product/commerce/overseas-commerce-engine.js'
 import { buildMagpieExportLink, classifyModelTier, clearRelayCooldowns, deriveCrossRelayModelPool, estimateSessionUsageLedger, evaluateModelRoutingMatrix, isRelayInCooldown, parseBatchModelInput, parseMagpieImportPayload, pickSmartTierSelection, recordRelayFailure, redactOutboundSecrets, RELAY_HUB_PRESETS } from '../../src/product/models/relay-hub-engine.js'
-import { writebackRefusalNote } from '../../src/product/app/desktop/edit-drafts-view.js'
+import { writebackRefusalNote } from '../../src/product/app/desktop/composer/edit-drafts-view.js'
 import { parseSessionEditRecord } from '../../src/product/app/desktop/session/session-edits.js'
 import { hydrateSessionWindowBagFromGeneral, readGeneralToggle, writeLocalJsonMap } from '../../src/product/app/desktop/session/session-window-bag.js'
 import { SAGE_DESKTOP_CSS } from '../../src/product/app/desktop/styles.js'
@@ -149,7 +149,7 @@ export function registerPaperTigerWaves70To112(desktopDir: string, cleanups: Arr
   })
 
   it('Wave 78 (Listing v1.1 Writeback Refusal Card Cleanup & 4-Step Remediation Guidance): clears consumed card and explains remediation order', () => {
-    const edvSrc = readFileSync(join(desktopDir, 'edit-drafts-view.tsx'), 'utf8')
+    const edvSrc = readFileSync(join(desktopDir, 'composer/edit-drafts-view.tsx'), 'utf8')
     expect(edvSrc).toContain('setCard(null)')
     expect(edvSrc).toContain('setNote(writebackRefusalNote(outcome.code))')
     const note = writebackRefusalNote('listing-compliance-blocked')
@@ -372,7 +372,7 @@ export function registerPaperTigerWaves70To112(desktopDir: string, cleanups: Arr
   it('Wave 101-102 (BUG-LIVE-03 Magpie Real Model IDs, BUG-LIVE-04 Auto-Collapse Templates on Submit & BUG-LIVE-13 Auto-Close Context Submenu): verifies live session interaction fixes', () => {
     const magpiePreset = RELAY_HUB_PRESETS.find((p) => p.presetId === 'magpie-local')
     expect(magpiePreset?.models[0]).toBe('gemini-3.8-flash')
-    const pageSrc = (readFileSync(join(desktopDir, 'page.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer/composer-materials-entry.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer/composer-inputs-entry.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer/composer-expert-picker.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer/composer-bindings-row.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer/composer-context-ring.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-home-content.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-sidebar-shell.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-composer.tsx'), 'utf8'))
+    const pageSrc = (readFileSync(join(desktopDir, 'page.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer/composer-materials-entry.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer/composer-inputs-entry.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer/composer-expert-picker.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer/composer-bindings-row.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer/composer-context-ring.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-home-content.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-sidebar-shell.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer/desktop-composer.tsx'), 'utf8'))
     expect(pageSrc).toContain('if (expandSlashCommand(draft)) { return }')
     // 2026-11-12 composer 重构：文件引用流需要子菜单保持打开（读取/修改稿是后续动作），
     // 自动关闭收敛到终态动作——生成修改稿成功后 close() 整个入口菜单。
@@ -387,7 +387,7 @@ export function registerPaperTigerWaves70To112(desktopDir: string, cleanups: Arr
   })
 
   it('Wave 107-108 (BUG-LIVE-15 SubmitAdd ExpectedRevision & Slash Popover Keyboard Navigation, BUG-LIVE-16 ScrollTop Reset & BUG-LIVE-17 ToolResults Flex-Shrink Guard): verifies interaction and layout fixes', () => {
-    const pageSrc = (readFileSync(join(desktopDir, 'page.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer/composer-materials-entry.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer/composer-inputs-entry.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer/composer-expert-picker.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer/composer-bindings-row.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer/composer-context-ring.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-home-content.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-sidebar-shell.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-composer.tsx'), 'utf8'))
+    const pageSrc = (readFileSync(join(desktopDir, 'page.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer/composer-materials-entry.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer/composer-inputs-entry.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer/composer-expert-picker.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer/composer-bindings-row.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer/composer-context-ring.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-home-content.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-sidebar-shell.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer/desktop-composer.tsx'), 'utf8'))
     expect(pageSrc).toContain('slashSuggestions.length > 0')
     expect(pageSrc).toContain("if (event.key === 'ArrowDown')")
     expect(pageSrc).toContain('if (surface !== null) surface.scrollTop = 0')

@@ -19,9 +19,9 @@ import { randomUUID } from 'node:crypto'
 import type { ProtectedEffectAdmissionPorts } from '../../appservice/protected-effect-admission.js'
 import { enterEvidence, projectBusinessMatter, type BusinessMatter } from '../../domain/business-matter.js'
 import { encodeBusinessMatterEvents } from '../../domain/business-matter-codec.js'
-import { ACTION_AUTHORITY_TABLE } from '../action-authority-table.js'
+import { ACTION_AUTHORITY_TABLE } from '../authority/action-authority-table.js'
 import type { CompatibilityTargetRequirementSnapshotV1 } from '../../security/compatibility-target-requirement.js'
-import type { RequirementBundleLoad } from '../publication-bundle.js'
+import type { RequirementBundleLoad } from '../runtime/publication-bundle.js'
 import { matterStoreFailureOf, type SessionPromptAttemptStorePort } from './session-prompt-attempt-store.js'
 
 export type SessionPrepareResult =

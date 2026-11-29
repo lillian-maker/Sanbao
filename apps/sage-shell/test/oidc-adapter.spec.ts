@@ -1,9 +1,9 @@
 import { createSign, generateKeyPairSync } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
-import { createOidcAdapter, extractCandidateOrgRefs } from '../src/main/oidc-adapter.js'
+import { createOidcAdapter, extractCandidateOrgRefs } from '../src/main/authority/oidc-adapter.js'
 import { OIDC_CLIENT_ID, OIDC_ISSUER, OIDC_REDIRECT_URI, OIDC_RESOURCE, TEST_OIDC_CONFIG } from './fixtures/oidc-config.js'
-import type { OidcAdapterDeps } from '../src/main/oidc-adapter.js'
-import { createTokenVault } from '../src/main/token-vault.js'
+import type { OidcAdapterDeps } from '../src/main/authority/oidc-adapter.js'
+import { createTokenVault } from '../src/main/authority/token-vault.js'
 
 // Real crypto, fake network: the mock IdP signs real ES384 tokens with a real P-384 key.
 const NOW = 1_800_000_000

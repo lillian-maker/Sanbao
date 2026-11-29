@@ -32,7 +32,7 @@ import { join, resolve } from 'node:path'
 
 import type { DomainTrigger } from './types.js'
 
-import { createDeviceSealer } from '../draft-store.js'
+import { createDeviceSealer } from '../matter/draft-store.js'
 import { isRecord } from '../../base/record.js'
 
 const RULES_VERSION = 'sage.domain.watch.v1'

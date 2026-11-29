@@ -17,7 +17,7 @@ import {
 
 const SIDEBAR = 'apps/sage-shell/src/product/app/desktop/desktop-sidebar-shell.tsx'
 const HOME = 'apps/sage-shell/src/product/app/desktop/desktop-home-content.tsx'
-const COMPOSER = 'apps/sage-shell/src/product/app/desktop/desktop-composer.tsx'
+const COMPOSER = 'apps/sage-shell/src/product/app/desktop/composer/desktop-composer.tsx'
 const PAGE = 'apps/sage-shell/src/product/app/desktop/page.tsx'
 
 function contract(overrides = {}) {

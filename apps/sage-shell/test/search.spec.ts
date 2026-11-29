@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { createSearch, matchMatters, type MatterSearchFact } from '../src/main/search.js'
+import { createSearch, matchMatters, type MatterSearchFact } from '../src/main/settings/search.js'
 
 /**
  * Ticket 021 (US-085~089): one query, two sections — local matters and the base's session search.

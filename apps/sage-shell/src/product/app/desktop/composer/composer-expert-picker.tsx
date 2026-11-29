@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { EXPERT_REGISTRY, type ExpertRecord } from '../../../expert-registry.generated.js'
-import { fetchCustomExperts, fetchExpertTeams, type CustomExpertEntry, type ExpertTeamEntry } from '../expert-directory.js'
-import { EXPERT_RUNTIME_LABEL, expertRuntimeState, type DesktopExpertRoster, type ExpertRuntimeState } from '../expert-runtime-state.js'
-import { Icon } from '../icons.js'
+import { fetchCustomExperts, fetchExpertTeams, type CustomExpertEntry, type ExpertTeamEntry } from '../experts/expert-directory.js'
+import { EXPERT_RUNTIME_LABEL, expertRuntimeState, type DesktopExpertRoster, type ExpertRuntimeState } from '../experts/expert-runtime-state.js'
+import { Icon } from '../ui/icons.js'
 
 function customToRecord(entry: CustomExpertEntry): ExpertRecord {
   return {

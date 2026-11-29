@@ -5,7 +5,7 @@ import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { OrchestrationEvolutionSection } from '../../src/product/app/desktop/orchestration-evolution-section.js'
+import { OrchestrationEvolutionSection } from '../../src/product/app/desktop/experts/orchestration-evolution-section.js'
 import { MemoryPane } from '../../src/product/app/desktop/settings/settings-memory-pane.js'
 import type { DesktopPlaybookRun } from '../../src/product/app/desktop/client/client.js'
 

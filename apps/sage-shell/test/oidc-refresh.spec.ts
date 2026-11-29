@@ -1,7 +1,7 @@
 import { createSign, generateKeyPairSync, type KeyObject } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
 
-import { createOidcAdapter } from '../src/main/oidc-adapter.js'
+import { createOidcAdapter } from '../src/main/authority/oidc-adapter.js'
 import { OIDC_CLIENT_ID, OIDC_ISSUER, OIDC_RESOURCE, TEST_OIDC_CONFIG } from './fixtures/oidc-config.js'
 
 const NOW = 1_800_000_000

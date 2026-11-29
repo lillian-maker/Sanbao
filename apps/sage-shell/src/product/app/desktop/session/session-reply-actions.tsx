@@ -1,10 +1,10 @@
 import type { ReactNode } from 'react'
-import { Icon } from '../icons.js'
+import { Icon } from '../ui/icons.js'
 import { SessionForkMenuItem } from './session-fork-menu-item.js'
 import { MessageFlagMenuItem } from './session-message-flag.js'
-import { submitDesktopFeedback, verifyDesktopFeedback } from '../governance.js'
-import { createDesktopSideChat } from '../side-chats.js'
-import { explainRefusal, recordRefusal } from '../reason-copy.js'
+import { submitDesktopFeedback, verifyDesktopFeedback } from './governance.js'
+import { createDesktopSideChat } from './side-chats.js'
+import { explainRefusal, recordRefusal } from '../ui/reason-copy.js'
 
 /** W8-B: the settled reply's action row — copy / feedback / side-chat / more-menu — extracted
  *  so the flat transcript path and the turn-stream path render ONE implementation. Menu-open,

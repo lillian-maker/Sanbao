@@ -3,7 +3,7 @@ import { basename } from 'node:path'
 import { MAX_KNOWLEDGE_IMPORT_CHARS, type ImportSourcePickOutcome, type SkillSourcePickOutcome } from '../../appservice/contracts.js'
 import { admitSourceFile } from './source-admission.js'
 import { issueSourceToken } from './source-token-store.js'
-import { scanSkillBundleDir } from '../skill-bundle-scan.js'
+import { scanSkillBundleDir } from '../extensions/skill-bundle-scan.js'
 
 /**
  * BR-65 / RG03: main-owned source picks. The renderer asks for a pick; main

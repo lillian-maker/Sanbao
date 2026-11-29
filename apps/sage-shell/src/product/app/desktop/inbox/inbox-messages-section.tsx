@@ -7,8 +7,8 @@ import {
   type InboxMessageEntry,
   type InboxMessagesReadResult,
 } from './inbox-messages.js'
-import { formatRelativeTime } from '../relative-time.js'
-import { explainRefusal } from '../reason-copy.js'
+import { formatRelativeTime } from '../ui/relative-time.js'
+import { explainRefusal } from '../ui/reason-copy.js'
 import { InboxMessageTriageBar, InboxWakeFunnelCard } from './inbox-triage-and-funnel.js'
 
 /** S047–S053 (Figma 收件 › 消息列表, DB-7): the inbound-message ledger over

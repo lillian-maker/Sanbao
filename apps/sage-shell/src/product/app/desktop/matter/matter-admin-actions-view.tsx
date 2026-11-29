@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { archiveDesktopMatter, renameDesktopMatter, restoreDesktopMatter, type MatterAdminActionResult } from './matter-admin-actions.js'
 import { describeControlRefusal } from '../session/session-controls.js'
-import { explainRefusal } from '../reason-copy.js'
+import { explainRefusal } from '../ui/reason-copy.js'
 
 /** L1-A.2 (ADR-0320): the real action entries — rename / archive / restore for the CURRENT
  *  matter (the active context's matterRef), all riding the admitted route. The read-backs below

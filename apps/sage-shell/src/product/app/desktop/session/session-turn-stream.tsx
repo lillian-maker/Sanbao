@@ -1,6 +1,6 @@
 import { Fragment, type ReactNode } from 'react'
 import { MarkdownText } from '../../markdown.js'
-import { Icon } from '../icons.js'
+import { Icon } from '../ui/icons.js'
 import { toolStateLabel, toolVerb } from './session-copy.js'
 import { ReasoningDisclosure } from './session-message-items.js'
 import { MessageFlagBadge } from './session-message-flag.js'

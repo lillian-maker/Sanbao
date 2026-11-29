@@ -21,7 +21,7 @@ const baseline = Object.freeze({
   ].map(read).join('\n'),
   localSystemRunnersText: read('apps/sage-shell/src/main/local-system-runners.ts'),
   projectionReadAdmissionText: read('apps/sage-shell/src/appservice/projection-read-admission.ts'),
-  hostProcessText: read('apps/sage-shell/src/main/host-process.ts'),
+  hostProcessText: read('apps/sage-shell/src/main/runtime/host-process.ts'),
   hostEntryText: read('apps/sage-shell/src/host/index.ts'),
   mainIndexText: [
     'apps/sage-shell/src/main/index.ts',
@@ -29,15 +29,15 @@ const baseline = Object.freeze({
   ].map(read).join('\n'),
   matterCustodyText: read('apps/sage-shell/src/main/matter/matter-custody.ts'),
   sessionCoreIdentityText: read('apps/sage-shell/src/main/session/session-core-identity.ts'),
-  actionAuthorityTableText: read('apps/sage-shell/src/main/action-authority-table.ts'),
+  actionAuthorityTableText: read('apps/sage-shell/src/main/authority/action-authority-table.ts'),
   capabilityRegistryProviderText: read('apps/sage-shell/src/security/capability-registry-provider.ts'),
   sessionPromptPublicationText: read('apps/sage-shell/src/main/session/session-prompt-publication.ts'),
   sessionPromptTargetText: read('apps/sage-shell/src/main/session/session-prompt-target.ts'),
-  publicationBundleText: read('apps/sage-shell/src/main/publication-bundle.ts'),
+  publicationBundleText: read('apps/sage-shell/src/main/runtime/publication-bundle.ts'),
   sessionPromptCompatibilityText: read('apps/sage-shell/src/main/session/session-prompt-compatibility.ts'),
   sessionPromptRegistryText: read('apps/sage-shell/src/main/session/session-prompt-registry.ts'),
-  capabilityEntryDerivationText: read('apps/sage-shell/src/main/capability-entry-derivation.ts'),
-  runtimeInventoryProviderText: read('apps/sage-shell/src/main/runtime-inventory-provider.ts'),
+  capabilityEntryDerivationText: read('apps/sage-shell/src/main/runtime/capability-entry-derivation.ts'),
+  runtimeInventoryProviderText: read('apps/sage-shell/src/main/runtime/runtime-inventory-provider.ts'),
   sessionPromptPreflightText: read('apps/sage-shell/src/main/session/session-prompt-preflight.ts'),
   sessionPromptPersistenceText: read('apps/sage-shell/src/main/session/session-prompt-persistence.ts'),
   sessionPromptAttemptStoreText: read('apps/sage-shell/src/main/session/session-prompt-attempt-store.ts'),
@@ -46,7 +46,7 @@ const baseline = Object.freeze({
   sessionPromptDispatchText: read('apps/sage-shell/src/main/session/session-prompt-dispatch.ts'),
   protectedEffectAdmissionText: read('apps/sage-shell/src/appservice/protected-effect-admission.ts'),
   sessionPromptPrepareText: read('apps/sage-shell/src/main/session/session-prompt-prepare.ts'),
-  activeMatterSelectionText: read('apps/sage-shell/src/main/active-matter-selection.ts'),
+  activeMatterSelectionText: read('apps/sage-shell/src/main/matter/active-matter-selection.ts'),
   sessionTurnCloseText: read('apps/sage-shell/src/main/session/session-turn-close.ts'),
   sessionChannelText: read('apps/sage-shell/src/main/session/session-channel.ts'),
   sessionChannelFoldText: read('apps/sage-shell/src/main/session/session-channel-fold.ts'),
@@ -56,11 +56,11 @@ const baseline = Object.freeze({
   sessionDispatchUnknownText: read('apps/sage-shell/src/main/session/session-dispatch-unknown.ts'),
   sessionControlCloseText: read('apps/sage-shell/src/main/session/session-control-close.ts'),
   matterGovernanceAdmissionText: read('apps/sage-shell/src/appservice/matter-governance-admission.ts'),
-  runtimeInventoryCurrencyText: read('apps/sage-shell/src/main/runtime-inventory-currency.ts'),
-  sageReadoutText: read('apps/sage-shell/src/main/sage-readout.ts'),
+  runtimeInventoryCurrencyText: read('apps/sage-shell/src/main/runtime/runtime-inventory-currency.ts'),
+  sageReadoutText: read('apps/sage-shell/src/main/settings/sage-readout.ts'),
   deviceInstanceConfigAdmissionText: read('apps/sage-shell/src/appservice/device-instance-config-admission.ts'),
-  instanceCredentialText: read('apps/sage-shell/src/main/instance-credential.ts'),
-  modelConfigText: read('apps/sage-shell/src/main/model-config.ts'),
+  instanceCredentialText: read('apps/sage-shell/src/main/authority/instance-credential.ts'),
+  modelConfigText: read('apps/sage-shell/src/main/settings/model-config.ts'),
 })
 
 const check = (patch = {}) => checkSageRouteAuthority({ ...baseline, ...patch })
@@ -663,7 +663,7 @@ test('the projection-read owner cannot drift from the authorised read-policy wir
   expectNamedFailure(check({ mainIndexText: unwiredMatterRead }), 'production read-policy wiring drifted')
 
   const droppedImport = baseline.mainIndexText.replace(
-    "import { createProjectionReadPolicy, type ProjectionReadPolicy } from './projection-read-policy.js'",
+    "import { createProjectionReadPolicy, type ProjectionReadPolicy } from './authority/projection-read-policy.js'",
     "import { createProjectionReadPolicy } from './somewhere-else.js'",
   )
   assert.notEqual(droppedImport, baseline.mainIndexText)

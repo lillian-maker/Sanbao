@@ -2,8 +2,8 @@ import { join } from 'node:path'
 import type { SagePaths } from '../profile/paths.js'
 import type { SessionChannelStatus } from '../appservice/contracts.js'
 import { EXPERT_REGISTRY } from '../product/expert-registry.generated.js'
-import { readExpertDirectory } from './expert-directory-store.js'
-import { createPlaybookStore } from './playbook-store.js'
+import { readExpertDirectory } from './extensions/expert-directory-store.js'
+import { createPlaybookStore } from './knowledge/playbook-store.js'
 import type { SessionChannel } from './session/session-channel.js'
 
 export interface PlaybookRuntimeWiringDeps {

@@ -5,7 +5,7 @@ import { submitDesktopSession } from '../src/product/app/desktop/session/session
 import { createUnavailableFirstService } from '../src/appservice/composition.js'
 import { handleSageServiceRequest } from '../src/appservice/route-skeleton.js'
 import { createMatterList, type MatterListDraftFact } from '../src/main/matter/matter-list.js'
-import { createDraftStore } from '../src/main/draft-store.js'
+import { createDraftStore } from '../src/main/matter/draft-store.js'
 import type { DraftStatus, MatterAdminStatus } from '../src/appservice/contracts.js'
 import { desktopSessionPayload } from './support/desktop-session-fixture.js'
 

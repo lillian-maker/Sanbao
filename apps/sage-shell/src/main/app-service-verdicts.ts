@@ -3,14 +3,14 @@
  *  same order, relocated so the service assembly stays under its pinned line budget. */
 import { SAGE_RUNTIME_STATUSES, SageRuntimeStatus } from '../product/contracts.js'
 import type { ExtensionsEntries, ExtensionsRuntimeState, LocalSystemBootstrapState, CollaborationWriteReceipt, PluginCatalogReadValue } from '../appservice/contracts.js'
-import type { CustomExpertRecord, ExpertDirectoryWriteOutcome, ExpertTeamRecord } from './expert-directory-store.js'
+import type { CustomExpertRecord, ExpertDirectoryWriteOutcome, ExpertTeamRecord } from './extensions/expert-directory-store.js'
 import type { MemoryItemRecord, MemorySettingsRecord, MemoryWriteOutcome } from './memory/memory-store.js'
 import type { MemoryProposalView } from '../appservice/contracts.js'
-import type { ReviewFindingRecord, ReviewReportRecord, ReviewWriteOutcome } from './review-store.js'
-import type { GraphWriteOutcome, KnowledgeGraphProjection } from './graph-store.js'
+import type { ReviewFindingRecord, ReviewReportRecord, ReviewWriteOutcome } from './matter/review-store.js'
+import type { GraphWriteOutcome, KnowledgeGraphProjection } from './knowledge/graph-store.js'
 import type { InboxChannelWriteOutcome } from './inbox/inbox-channel-store.js'
 import type { InboxMessageWriteOutcome } from './inbox/inbox-message-store.js'
-import type { BillingWriteOutcome } from './billing-store.js'
+import type { BillingWriteOutcome } from './commerce/billing-store.js'
 import { hasExactKeys, isCanonicalIsoTimestamp } from './dto-validation.js'
 
 export type CollaborationWriteOutcome =

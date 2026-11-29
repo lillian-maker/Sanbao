@@ -22,7 +22,7 @@ import type {
   WorkspaceMutationRequest,
 } from '../../appservice/contracts.js'
 
-import { createDeviceSealer } from '../draft-store.js'
+import { createDeviceSealer } from '../matter/draft-store.js'
 import type { BridgeCaller } from './workspace-adoption.js'
 
 async function safeCallBridge(callBridge: BridgeCaller, endpoint: string, payload: readonly unknown[]): Promise<{ readonly ok: true, readonly result: unknown } | { readonly ok: false, readonly code: string }> {

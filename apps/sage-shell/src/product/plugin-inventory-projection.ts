@@ -23,7 +23,7 @@ import type {
   ExtensionsRuntimeRead,
   PluginInstallStatusRead,
   PluginRuntimeEntryView,
-} from './app/desktop/extensions-controller.js'
+} from './app/desktop/extensions/extensions-controller.js'
 
 export type PluginInventoryTier = 'preinstalled' | 'community'
 

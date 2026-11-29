@@ -3,10 +3,10 @@ import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { AutomationForm } from '../src/product/app/desktop/automation-form.js'
-import { DeliveryAcceptanceCard } from '../src/product/app/desktop/delivery-acceptance-card.js'
+import { AutomationForm } from '../src/product/app/desktop/automation/automation-form.js'
+import { DeliveryAcceptanceCard } from '../src/product/app/desktop/session/delivery-acceptance-card.js'
 import { InboxWakeFunnelCard, deriveInboxMessageTriage } from '../src/product/app/desktop/inbox/inbox-triage-and-funnel.js'
-import { NewExpertWizardPage, generateExpertDraftFromSentence } from '../src/product/app/desktop/new-expert-wizard-page.js'
+import { NewExpertWizardPage, generateExpertDraftFromSentence } from '../src/product/app/desktop/experts/new-expert-wizard-page.js'
 
 const cleanups: Array<() => void> = []
 const fetchMock = vi.fn()

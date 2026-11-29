@@ -9,7 +9,7 @@
  */
 import { useState, type ReactNode } from 'react'
 import { createDesktopKnowledgeBase } from '../client/client.js'
-import { explainRefusal } from '../reason-copy.js'
+import { explainRefusal } from '../ui/reason-copy.js'
 
 export interface SandboxCapabilitiesViewState {
   readonly sandboxMode: 'workspace-write' | 'read-only'

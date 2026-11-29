@@ -12,8 +12,8 @@
  */
 import type { ProtectedEffectAdmissionPorts } from '../../appservice/protected-effect-admission.js'
 import { createBundledCompatibilityTargetProvider } from '../../security/compatibility-target-requirement.js'
-import { ACTION_AUTHORITY_TABLE } from '../action-authority-table.js'
-import type { RequirementBundleLoad } from '../publication-bundle.js'
+import { ACTION_AUTHORITY_TABLE } from '../authority/action-authority-table.js'
+import type { RequirementBundleLoad } from '../runtime/publication-bundle.js'
 
 export interface SessionPromptTargetOptions {
   readonly bundle: RequirementBundleLoad

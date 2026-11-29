@@ -28,14 +28,14 @@ import {
   type RuntimeInventoryEvidenceV2,
 } from '../../security/compatibility.js'
 import { toCompatibilityMatrixV2ProviderResult } from '../../security/compatibility-matrix-provider.js'
-import { ACTION_AUTHORITY_TABLE } from '../action-authority-table.js'
-import type { GenerationMatrixOverlayLoad } from '../generation-matrix-overlay.js'
-import { loadOrganizationPolicy } from '../organization-policy.js'
-import type { CompatibilityMatrixPublicationLoad, RequirementBundleLoad } from '../publication-bundle.js'
-import type { RuntimeInventoryReadinessPort } from '../runtime-inventory-readiness.js'
+import { ACTION_AUTHORITY_TABLE } from '../authority/action-authority-table.js'
+import type { GenerationMatrixOverlayLoad } from '../runtime/generation-matrix-overlay.js'
+import { loadOrganizationPolicy } from '../authority/organization-policy.js'
+import type { CompatibilityMatrixPublicationLoad, RequirementBundleLoad } from '../runtime/publication-bundle.js'
+import type { RuntimeInventoryReadinessPort } from '../runtime/runtime-inventory-readiness.js'
 import { matterStoreFailureOf } from './session-prompt-attempt-store.js'
 import { buildSessionPromptEvaluationEvidence } from './session-prompt-evaluation-evidence.js'
-import { computeTargetSemanticFromRequirement } from '../target-requirement-candidate.js'
+import { computeTargetSemanticFromRequirement } from '../runtime/target-requirement-candidate.js'
 
 export interface RuntimeInventoryObservation {
   readonly descriptor: RuntimeDescriptorV2

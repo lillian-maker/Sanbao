@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { Icon } from '../icons.js'
+import { Icon } from '../ui/icons.js'
 import { readLocalJsonMap, writeLocalJsonMap } from '../session/session-window-bag.js'
 import type { SettingsController } from './settings-controller.js'
 import { SHORTCUT_GROUPS, shortcutCommandFor } from './settings-observed.js'
-import { Kbd } from '../display.js'
+import { Kbd } from './display.js'
 import type { ShortcutBinding } from '../../../../appservice/contracts.js'
 
 function formatKeyCombo(event: React.KeyboardEvent): string | null {

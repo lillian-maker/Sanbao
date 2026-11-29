@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { createPendingInputs } from '../src/main/pending-inputs.js'
+import { createPendingInputs } from '../src/main/session/pending-inputs.js'
 import { createSessionChannel } from '../src/main/session/session-channel.js'
 
 /**

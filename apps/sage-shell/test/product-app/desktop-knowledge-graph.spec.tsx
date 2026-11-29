@@ -6,8 +6,8 @@ import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { KnowledgeGraphView } from '../../src/product/app/desktop/knowledge-graph-view.js'
-import { parseKnowledgeGraph } from '../../src/product/app/desktop/graph-directory.js'
+import { KnowledgeGraphView } from '../../src/product/app/desktop/knowledge/knowledge-graph-view.js'
+import { parseKnowledgeGraph } from '../../src/product/app/desktop/knowledge/graph-directory.js'
 
 const cleanups: Array<() => void> = []
 afterEach(() => {

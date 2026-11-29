@@ -19,8 +19,8 @@ import {
   saveFeishuAppCredential,
   type PlatformCredentialRead,
 } from './inbox-platform-credential.js'
-import { formatRelativeTime } from '../relative-time.js'
-import { explainRefusal } from '../reason-copy.js'
+import { formatRelativeTime } from '../ui/relative-time.js'
+import { explainRefusal } from '../ui/reason-copy.js'
 
 /** S047/S051/S052 (Figma 收件 › 消息渠道): the channel-configuration section over
  *  `/.sage/inbox/channels`. Every card is a real store record — feishu/wecom type,

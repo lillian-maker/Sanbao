@@ -408,7 +408,8 @@ const CHECKS = [
       '按违规行改正 apps/sage-shell/src 的依赖方向：低层不得 import 高层（层表与指名接缝在 scripts/gates/sage-architecture-rules.mjs 的 LAYER_RULES）；'
       + '新增顶层目录先在 LAYER_PREFIXES 登记；值导入环拆成单向；规范原语只在归属模块定义、其余位置改为 import。'
       + 'Host 入口值导入闭包里的模块必须列入 apps/sage-shell/src/profile/layout.ts 的 HOST_LIB_FILES，否则物化后的 profile 缺件、Host 子进程启动即崩（ADR-0550）。'
-      + 'LAYER_EXCEPTIONS 只减不增：import 消失后删除条目，新增条目必须另有决策记录（ADR-0549）。',
+      + 'LAYER_EXCEPTIONS 只减不增：import 消失后删除条目，新增条目必须另有决策记录（ADR-0549）。'
+      + 'src/main 与 src/product/app/desktop 的新文件放进模块子目录；顶层名单与模块目录名在 MODULE_ROSTERS，只减不增（ADR-0560）。',
     run() {
       return checkSageArchitectureRules({ files: collectSageArchitectureFiles(repoRoot) })
     },
@@ -444,7 +445,7 @@ const CHECKS = [
         ].map(readRepoText).join('\n'),
         localSystemRunnersText: readRepoText('apps/sage-shell/src/main/local-system-runners.ts'),
         projectionReadAdmissionText: readRepoText('apps/sage-shell/src/appservice/projection-read-admission.ts'),
-        hostProcessText: readRepoText('apps/sage-shell/src/main/host-process.ts'),
+        hostProcessText: readRepoText('apps/sage-shell/src/main/runtime/host-process.ts'),
         hostEntryText: readRepoText('apps/sage-shell/src/host/index.ts'),
         // index.ts session-satellite wiring was extracted to main-session-satellites.ts
         // for the same line-count contract; the gate sees the assembled main() surface.
@@ -454,7 +455,7 @@ const CHECKS = [
         ].map(readRepoText).join('\n'),
         matterCustodyText: readRepoText('apps/sage-shell/src/main/matter/matter-custody.ts'),
         sessionCoreIdentityText: readRepoText('apps/sage-shell/src/main/session/session-core-identity.ts'),
-        actionAuthorityTableText: readRepoText('apps/sage-shell/src/main/action-authority-table.ts'),
+        actionAuthorityTableText: readRepoText('apps/sage-shell/src/main/authority/action-authority-table.ts'),
         capabilityRegistryProviderText: readRepoText('apps/sage-shell/src/security/capability-registry-provider.ts'),
         sessionPromptPublicationText: readRepoText('apps/sage-shell/src/main/session/session-prompt-publication.ts'),
         sessionPromptTargetText: readRepoText('apps/sage-shell/src/main/session/session-prompt-target.ts'),
@@ -468,7 +469,7 @@ const CHECKS = [
         sessionPromptDispatchText: readRepoText('apps/sage-shell/src/main/session/session-prompt-dispatch.ts'),
         protectedEffectAdmissionText: readRepoText('apps/sage-shell/src/appservice/protected-effect-admission.ts'),
         sessionPromptPrepareText: readRepoText('apps/sage-shell/src/main/session/session-prompt-prepare.ts'),
-        activeMatterSelectionText: readRepoText('apps/sage-shell/src/main/active-matter-selection.ts'),
+        activeMatterSelectionText: readRepoText('apps/sage-shell/src/main/matter/active-matter-selection.ts'),
         sessionTurnCloseText: readRepoText('apps/sage-shell/src/main/session/session-turn-close.ts'),
         sessionSendReconcileText: readRepoText('apps/sage-shell/src/main/session/session-send-reconcile.ts'),
         matterLinkAdmissionText: readRepoText('apps/sage-shell/src/main/matter/matter-link-admission.ts'),
@@ -476,13 +477,13 @@ const CHECKS = [
         sessionDispatchUnknownText: readRepoText('apps/sage-shell/src/main/session/session-dispatch-unknown.ts'),
         sessionControlCloseText: readRepoText('apps/sage-shell/src/main/session/session-control-close.ts'),
         matterGovernanceAdmissionText: readRepoText('apps/sage-shell/src/appservice/matter-governance-admission.ts'),
-        runtimeInventoryCurrencyText: readRepoText('apps/sage-shell/src/main/runtime-inventory-currency.ts'),
-        sageReadoutText: readRepoText('apps/sage-shell/src/main/sage-readout.ts'),
+        runtimeInventoryCurrencyText: readRepoText('apps/sage-shell/src/main/runtime/runtime-inventory-currency.ts'),
+        sageReadoutText: readRepoText('apps/sage-shell/src/main/settings/sage-readout.ts'),
         sessionChannelText: readRepoText('apps/sage-shell/src/main/session/session-channel.ts'),
         sessionChannelFoldText: readRepoText('apps/sage-shell/src/main/session/session-channel-fold.ts'),
-        capabilityEntryDerivationText: readRepoText('apps/sage-shell/src/main/capability-entry-derivation.ts'),
-        runtimeInventoryProviderText: readRepoText('apps/sage-shell/src/main/runtime-inventory-provider.ts'),
-        publicationBundleText: readRepoText('apps/sage-shell/src/main/publication-bundle.ts'),
+        capabilityEntryDerivationText: readRepoText('apps/sage-shell/src/main/runtime/capability-entry-derivation.ts'),
+        runtimeInventoryProviderText: readRepoText('apps/sage-shell/src/main/runtime/runtime-inventory-provider.ts'),
+        publicationBundleText: readRepoText('apps/sage-shell/src/main/runtime/publication-bundle.ts'),
       })
     },
   },

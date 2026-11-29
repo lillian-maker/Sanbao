@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { createToolsCatalogReader } from '../src/main/tool-catalog.js'
+import { createToolsCatalogReader } from '../src/main/session/tool-catalog.js'
 
 const grants = (rows: readonly unknown[] | null) => ({ list: () => rows as never })
 

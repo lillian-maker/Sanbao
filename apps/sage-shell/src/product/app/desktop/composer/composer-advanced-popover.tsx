@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 
 import { ComposerContextRing } from './composer-context-ring.js'
-import { ModelSelector } from '../model-selector.js'
-import type { ModelRoutesController } from '../model-routes.js'
+import { ModelSelector } from './model-selector.js'
+import type { ModelRoutesController } from '../settings/model-routes.js'
 import type { DesktopCompactionView, DesktopContextUsage } from '../session/session-compaction.js'
-import { Icon } from '../icons.js'
+import { Icon } from '../ui/icons.js'
 
 /**
  * X-C03 (ADR-0546 D5): the 高级 popover — the engineering readouts the default binding

@@ -8,6 +8,7 @@ import {
   RETIRED_SYNONYMS,
   LAYER_PREFIXES,
   LAYER_RULES,
+  MODULE_ROSTERS,
   checkSageArchitectureRules,
   collectSageArchitectureFiles,
   extractImports,
@@ -37,8 +38,10 @@ function legalTree() {
 const NO_EXCEPTIONS = []
 const ONE_PRIMITIVE = { isRecord: 'base/record.ts' }
 
+const NO_ROSTERS = {}
+
 function check(files, overrides = {}) {
-  return checkSageArchitectureRules({ files, exceptions: NO_EXCEPTIONS, primitives: ONE_PRIMITIVE, ...overrides })
+  return checkSageArchitectureRules({ files, exceptions: NO_EXCEPTIONS, primitives: ONE_PRIMITIVE, rosters: NO_ROSTERS, ...overrides })
 }
 
 function withFile(files, path, text) {
@@ -168,6 +171,37 @@ test('Host 运行时闭包：被 Host 入口值导入却不在 HOST_LIB_FILES �
 
   const unparseable = check(withFile(tree(complete), 'profile/layout.ts', 'export const OTHER = []\n'))
   assert.ok(unparseable.violations.some((v) => v.includes('没有可解析的 HOST_LIB_FILES 清单')), JSON.stringify(unparseable.violations))
+})
+
+test('模块名单：新顶层文件、未登记模块目录、过期条目都判红（ADR-0560）', () => {
+  const rosters = { main: { topLevel: ['index.ts'], modules: ['session'] } }
+  const tree = [...legalTree(), { path: 'main/session/send.ts', text: 'export const send = 1\n' }]
+  assert.deepEqual(check(tree, { rosters }).violations, [])
+
+  const newTopLevel = check([...tree, { path: 'main/helper.ts', text: 'export const helper = 1\n' }], { rosters })
+  assert.ok(newTopLevel.violations.some((v) => v.includes('main/helper.ts 是 main/ 的新顶层文件')), JSON.stringify(newTopLevel.violations))
+
+  const newModule = check([...tree, { path: 'main/billing/store.ts', text: 'export const store = 1\n' }], { rosters })
+  assert.ok(newModule.violations.some((v) => v.includes('main/billing/ 是未登记的模块目录')), JSON.stringify(newModule.violations))
+
+  const staleFile = check(tree, { rosters: { main: { topLevel: ['index.ts', 'gone.ts'], modules: ['session'] } } })
+  assert.ok(staleFile.violations.some((v) => v.includes('main/gone.ts 已无对应文件')), JSON.stringify(staleFile.violations))
+
+  const emptyModule = check(tree, { rosters: { main: { topLevel: ['index.ts'], modules: ['session', 'ghost'] } } })
+  assert.ok(emptyModule.violations.some((v) => v.includes('main/ghost/ 没有源文件')), JSON.stringify(emptyModule.violations))
+
+  // A file two levels down still belongs to its first-level module.
+  const nested = check([...tree, { path: 'main/session/prompt/send.ts', text: 'export const deep = 1\n' }], { rosters })
+  assert.deepEqual(nested.violations, [])
+})
+
+test('模块名单自洽：条目无重复，名单覆盖 main 与 desktop', () => {
+  assert.deepEqual(Object.keys(MODULE_ROSTERS).sort(), ['main', 'product/app/desktop'])
+  for (const roster of Object.values(MODULE_ROSTERS)) {
+    assert.equal(new Set(roster.topLevel).size, roster.topLevel.length)
+    assert.equal(new Set(roster.modules).size, roster.modules.length)
+    assert.ok(roster.topLevel.length > 0 && roster.modules.length > 0)
+  }
 })
 
 test('import 提取覆盖 from / 副作用 / 动态 / require，并识别 type-only', () => {

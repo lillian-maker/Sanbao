@@ -2,8 +2,8 @@
 import { act, createElement, type ReactElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { DiagnosticsExportSection } from '../../src/product/app/desktop/diagnostics-export-section.js'
-import { MonitorPage } from '../../src/product/app/desktop/monitor-and-search-pages.js'
+import { DiagnosticsExportSection } from '../../src/product/app/desktop/settings/diagnostics-export-section.js'
+import { MonitorPage } from '../../src/product/app/desktop/knowledge/monitor-and-search-pages.js'
 
 /** R12: the 导出诊断包 half. The bundle is a closed document; the view renders check names and
  *  their three states only. `detail` is the one field that could carry a machine path, so these

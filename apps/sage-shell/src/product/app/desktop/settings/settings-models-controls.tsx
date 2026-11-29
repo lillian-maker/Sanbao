@@ -1,8 +1,8 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { INSTANCE_CREDENTIAL_NAME, type InstanceCredentialController, type InstanceCredentialRead, type InstanceCredentialSaveOutcome } from '../instance-credential.js'
-import type { ModelRouteDraftProfile, ModelRouteRead } from '../model-routes.js'
+import { INSTANCE_CREDENTIAL_NAME, type InstanceCredentialController, type InstanceCredentialRead, type InstanceCredentialSaveOutcome } from './instance-credential.js'
+import type { ModelRouteDraftProfile, ModelRouteRead } from './model-routes.js'
 import type { ModelProviderId } from './settings-models.js'
-import { explainRefusal } from '../reason-copy.js'
+import { explainRefusal } from '../ui/reason-copy.js'
 
 export type ModelsPanel = 'provider' | 'type' | 'models' | 'api-type'
 

@@ -75,7 +75,7 @@ for (const [name, readFile] of [
 
 const hash = (text) => createHash('sha256').update(text).digest('hex')
 function completion(mutateProof = () => {}, mutateMigration = () => {}) {
-  const sourcePath = 'apps/sage-shell/src/product/app/desktop/desktop-composer.tsx'
+  const sourcePath = 'apps/sage-shell/src/product/app/desktop/composer/desktop-composer.tsx'
   const proofPath = 'docs/evidence/br01-test-completion.json'
   const proof = { schemaVersion: 1, sourceRef: 'aecc23cbe39d7fb6e8e64454ac7a3592fa9e93f7', frameId: '663:2', ticket: 'BR-06',
     implementationFiles: [{ path: sourcePath, sha256: hash(read(sourcePath)) }],

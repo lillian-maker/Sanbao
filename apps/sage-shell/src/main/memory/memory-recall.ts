@@ -17,14 +17,14 @@ import { dirname, join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 
 import { MEMORY_CATEGORY_LABELS } from '../../appservice/contracts.js'
-import { readKnowledgeGraphProjection } from '../graph-store.js'
+import { readKnowledgeGraphProjection } from '../knowledge/graph-store.js'
 import {
   incrementKnowledgeCitationCounts,
   knowledgeBasesIndexPath,
   knowledgeNotebookPath,
   readKnowledgeBases,
   readKnowledgeEntries,
-} from '../knowledge-store.js'
+} from '../knowledge/knowledge-store.js'
 import { memoryItemsPath, readMemoryStore } from './memory-store.js'
 
 export const RECALL_TOP_K = 5

@@ -4,8 +4,8 @@ import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 
 import type { SagePaths } from '../src/profile/paths.js'
-import { buildCommercePromptEnrichment } from '../src/main/commerce-session-bridge.js'
-import { appendKnowledgeEntry, createKnowledgeBase, importKnowledgeDocument } from '../src/main/knowledge-store.js'
+import { buildCommercePromptEnrichment } from '../src/main/commerce/commerce-session-bridge.js'
+import { appendKnowledgeEntry, createKnowledgeBase, importKnowledgeDocument } from '../src/main/knowledge/knowledge-store.js'
 import { mutateMemoryStore } from '../src/main/memory/memory-store.js'
 import { recallIndexPath, recallMemory, recallPromptLines } from '../src/main/memory/memory-recall.js'
 

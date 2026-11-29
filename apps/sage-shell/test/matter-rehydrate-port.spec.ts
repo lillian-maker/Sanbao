@@ -14,7 +14,7 @@ import { runCommand } from '../src/appservice/command-pipeline.js'
 import { createMatterRehydratePort } from '../src/main/matter/matter-rehydrate-port.js'
 import type { SageIntentV2 } from '../src/appservice/command-contracts.js'
 import { createSageAppServiceProviders } from '../src/main/app-service.js'
-import { createTokenVault } from '../src/main/token-vault.js'
+import { createTokenVault } from '../src/main/authority/token-vault.js'
 import { handleSageServiceRequest } from '../src/appservice/route-skeleton.js'
 
 /**

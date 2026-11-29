@@ -9,7 +9,7 @@ import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { DevicePreferencesController } from '../../src/product/app/desktop/device-preferences.js'
+import type { DevicePreferencesController } from '../../src/product/app/desktop/settings/device-preferences.js'
 import { DesktopSettingsView } from '../../src/product/app/desktop/settings/settings-view.js'
 import { createSettingsController } from '../../src/product/app/desktop/settings/settings-controller.js'
 import { NOTIFICATION_DEFAULTS } from '../../src/appservice/contracts.js'

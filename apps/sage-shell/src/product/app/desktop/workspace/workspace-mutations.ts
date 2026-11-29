@@ -9,7 +9,7 @@ import { isRecord } from '../../../../base/record.js'
  * Route: `route-skeleton.ts:35` (path), `:297-308` (dispatch) and `:1600-1622`
  * (`parseWorkspaceMutation`, whose exact-member grammar this file mirrors locally). The answer
  * is `WorkspaceMutationOutcome` (`contracts.ts:143-158`), produced by the provider in
- * `main/workspace-mutations.ts` and folded by `composition.ts:759-772`.
+ * `main/workspace/workspace-mutations.ts` and folded by `composition.ts:759-772`.
  *
  * Three honest ends, and only `settled` may change a row:
  *
@@ -35,7 +35,7 @@ import { isRecord } from '../../../../base/record.js'
  * One service code is deliberately not taken at face value. `workspace-mutation-failed` is
  * emitted by `composition.ts:767` from *any* throw of the provider, and the provider's bridge can
  * throw `bridge-result-unknown` after the write frame already left Electron
- * (`main/host-process.ts:605-614`): it sends the frame, then rejects when no answer arrives in
+ * (`main/runtime/host-process.ts:605-614`): it sends the frame, then rejects when no answer arrives in
  * 10 s. The response cannot distinguish that timeout from a pre-dispatch failure, so the code is
  * folded to `unknown` — with the code kept for diagnostics — instead of being shown as "nothing
  * happened". `WorkspaceMutationOutcome` itself has no unknown state (`contracts.ts:154-158`), so

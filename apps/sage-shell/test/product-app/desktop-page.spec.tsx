@@ -1,5 +1,5 @@
 /** @vitest-environment jsdom */
-import { recentRefusals } from '../../src/product/app/desktop/reason-copy.js'
+import { recentRefusals } from '../../src/product/app/desktop/ui/reason-copy.js'
 import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -11,7 +11,7 @@ vi.mock('react-dom/client', async importOriginal => {
 })
 
 import { classifyDesktopState, type DesktopBootstrapRead, type DesktopRead, type DesktopWorkspaceList } from '../../src/product/app/desktop/client/client.js'
-import { createDevicePreferencesController, type DevicePreferencesController, type DevicePreferencesState } from '../../src/product/app/desktop/device-preferences.js'
+import { createDevicePreferencesController, type DevicePreferencesController, type DevicePreferencesState } from '../../src/product/app/desktop/settings/device-preferences.js'
 import { DesktopPage, MatterSection } from '../../src/product/app/desktop/page.js'
 import type { DesktopReadState } from '../../src/product/app/desktop/session/session-controller.js'
 import { SAGE_DESKTOP_CSS } from '../../src/product/app/desktop/styles.js'

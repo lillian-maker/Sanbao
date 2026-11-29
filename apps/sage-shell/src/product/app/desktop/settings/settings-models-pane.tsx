@@ -3,8 +3,8 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { RouteMetricsSection } from './settings-route-metrics.js'; import { RoutingSection } from './settings-routing-pane.js'
 import { buildMagpieExportLink, parseBatchModelInput, parseMagpieImportPayload, RELAY_HUB_PRESETS, type RelayHubPreset , recordRelayFailure } from '../../../models/relay-hub-engine.js'
 
-import { Icon } from '../icons.js'
-import { INSTANCE_CREDENTIAL_NAME, type InstanceCredentialController } from '../instance-credential.js'
+import { Icon } from '../ui/icons.js'
+import { INSTANCE_CREDENTIAL_NAME, type InstanceCredentialController } from './instance-credential.js'
 import {
   DEEPSEEK_OFFICIAL_PROVIDER,
   catalogApiKeyEnv,
@@ -13,7 +13,7 @@ import {
   type ModelRoutesController,
   type ModelRoutesListRead,
   type ModelRouteRead,
-} from '../model-routes.js'
+} from './model-routes.js'
 import {
   DEEPSEEK_MODEL_OPTIONS,
   DEEPSEEK_TYPE_OPTIONS,
@@ -23,14 +23,14 @@ import {
   PROVIDER_NAMES,
   type ModelProviderId,
 } from './settings-models.js'
-import { explainRefusal } from '../reason-copy.js'
+import { explainRefusal } from '../ui/reason-copy.js'
 
 export function ModelsPane({ credential, modelRoutes, routeMetrics, routing }: {
   readonly credential?: InstanceCredentialController
   readonly modelRoutes?: ModelRoutesController
   /** A17: the per-route aggregate; absent keeps the pane without that section. */
-  readonly routeMetrics?: import('../route-metrics-parsers.js').DesktopRouteMetrics | null
-  readonly routing?: import('../route-metrics-parsers.js').DesktopRoutingPolicy
+  readonly routeMetrics?: import('./route-metrics-parsers.js').DesktopRouteMetrics | null
+  readonly routing?: import('./route-metrics-parsers.js').DesktopRoutingPolicy
 }): ReactNode {
   // Q3-20: 阿里云百炼 has no writable route, so it is no longer in the menu; the default form
   // must not open on a provider the list cannot show. DeepSeek is the one real route whose card

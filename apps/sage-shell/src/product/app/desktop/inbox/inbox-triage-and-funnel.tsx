@@ -9,7 +9,7 @@
 import { useState, type ReactNode } from 'react'
 import type { InboxChannelEntry } from './inbox-directory.js'
 import type { InboxMessageEntry } from './inbox-messages.js'
-import { explainRefusal } from '../reason-copy.js'
+import { explainRefusal } from '../ui/reason-copy.js'
 
 export interface InboxTriageSuggestion {
   readonly priority: 'high' | 'medium' | 'low'

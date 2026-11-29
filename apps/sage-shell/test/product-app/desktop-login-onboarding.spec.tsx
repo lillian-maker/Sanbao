@@ -3,7 +3,7 @@ import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { LoginPage } from '../../src/product/app/desktop/login-page.js'
-import { OnboardingPage } from '../../src/product/app/desktop/onboarding-page.js'
+import { OnboardingPage } from '../../src/product/app/desktop/settings/onboarding-page.js'
 import { DesktopPage } from '../../src/product/app/desktop/page.js'
 import {
   GENERAL_SETTINGS_DEFAULTS,
@@ -18,8 +18,8 @@ import {
   type DesktopOnboarding,
   type DesktopRead,
 } from '../../src/product/app/desktop/client/client.js'
-import type { DevicePreferencesController } from '../../src/product/app/desktop/device-preferences.js'
-import type { InstanceCredentialController } from '../../src/product/app/desktop/instance-credential.js'
+import type { DevicePreferencesController } from '../../src/product/app/desktop/settings/device-preferences.js'
+import type { InstanceCredentialController } from '../../src/product/app/desktop/settings/instance-credential.js'
 import type {
   SettingsController,
   SettingsRead,

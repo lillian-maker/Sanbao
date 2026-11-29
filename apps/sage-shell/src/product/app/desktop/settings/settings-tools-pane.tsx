@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
 
-import type { DesktopToolCatalogEntry, DesktopToolsCatalog } from '../tools-catalog-parser.js'
+import type { DesktopToolCatalogEntry, DesktopToolsCatalog } from './tools-catalog-parser.js'
 
 /** A11: the read-only tool catalog. It shows exactly what the host registry proves — the
  *  global layer's model-visible tools, the `mcp__` name convention as the only source split,

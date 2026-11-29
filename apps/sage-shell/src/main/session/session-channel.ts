@@ -21,7 +21,7 @@ import { mkdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 
 import type { QueueItemOutcome, SessionChannelEntry, SessionChannelStatus, SessionControlOutcome, SessionReplyView, SessionSendOutcome } from '../../appservice/contracts.js'
-import { PendingStoreUnreadableError, type PendingInput, type PendingInputsStore } from '../pending-inputs.js'
+import { PendingStoreUnreadableError, type PendingInput, type PendingInputsStore } from './pending-inputs.js'
 import type { RuntimeEffectiveObservation } from '../../protocol.js'
 import { readSessionBindings } from './session-bindings.js'
 import type { BridgeCaller } from '../workspace/workspace-adoption.js'

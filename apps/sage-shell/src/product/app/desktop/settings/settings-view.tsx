@@ -1,13 +1,13 @@
 import { ShortcutsPane } from './settings-shortcuts.js'
-import { DiagnosticsExportSection } from '../diagnostics-export-section.js'
-import { RecentRefusalsSection } from '../recent-refusals-section.js'
+import { DiagnosticsExportSection } from './diagnostics-export-section.js'
+import { RecentRefusalsSection } from './recent-refusals-section.js'
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 
-import { Icon } from '../icons.js'
-import { ChoiceChip } from '../field-controls.js'
-import { SegmentedControl } from '../choice-controls.js'
+import { Icon } from '../ui/icons.js'
+import { ChoiceChip } from '../ui/field-controls.js'
+import { SegmentedControl } from '../ui/choice-controls.js'
 import type { DesktopReadoutDiagnostics, DesktopSettingsLeaf } from '../client/client.js'
-import { EnterprisePane } from '../enterprise-pane.js'
+import { EnterprisePane } from './enterprise-pane.js'
 import {
   DEVICE_PREFERENCE_KEYS,
   DEVICE_PREFERENCE_OPTIONS,
@@ -16,11 +16,11 @@ import {
   type DevicePreferenceKey,
   type DevicePreferenceValues,
   type DevicePreferencesController,
-  type DevicePreferencesControllerSnapshot, DEVICE_PREFERENCE_OPTION_LABELS } from '../device-preferences.js'
+  type DevicePreferencesControllerSnapshot, DEVICE_PREFERENCE_OPTION_LABELS } from './device-preferences.js'
 import type { SettingsController } from './settings-controller.js'
-import type { InstanceCredentialController } from '../instance-credential.js'
+import type { InstanceCredentialController } from './instance-credential.js'
 import { PRODUCT_CLAIMS } from '../product-claims.js'
-import type { ModelRoutesController } from '../model-routes.js'
+import type { ModelRoutesController } from './model-routes.js'
 import {
   SETTINGS_MISSING_PAGES,
   type SettingsObservedGroup,
@@ -28,7 +28,7 @@ import {
 import { ModelsPane } from './settings-models-pane.js'
 import { MemoryPane } from './settings-memory-pane.js'
 import { ToolsCatalogPane } from './settings-tools-pane.js'
-import type { DesktopToolsCatalog } from '../tools-catalog-parser.js'
+import type { DesktopToolsCatalog } from './tools-catalog-parser.js'
 import { NotificationsPane } from './settings-notifications-pane.js'
 import { SettingsSandboxCompanionsSection } from './settings-sandbox-companions-pane.js'
 
@@ -45,9 +45,9 @@ export interface DesktopSettingsViewProps {
    *  flow real (record/save/test/list); absent keeps the pane shell only. */
   readonly modelRoutes?: ModelRoutesController
   /** A17: the per-route telemetry aggregate; absent keeps the pane without that section. */
-  readonly routeMetrics?: import('../route-metrics-parsers.js').DesktopRouteMetrics | null
+  readonly routeMetrics?: import('./route-metrics-parsers.js').DesktopRouteMetrics | null
   /** A17 ①: the per-preset routing rules. */
-  readonly routing?: import('../route-metrics-parsers.js').DesktopRoutingPolicy
+  readonly routing?: import('./route-metrics-parsers.js').DesktopRoutingPolicy
   /** A11: the global tool catalog. Absent keeps the pane's honest "not read" shell. */
   readonly toolsCatalog?: DesktopToolsCatalog | null
   /** The local settings controller. Supplying it makes the settings panes' saves real

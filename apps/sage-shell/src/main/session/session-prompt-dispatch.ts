@@ -26,7 +26,7 @@ import type { ProtectedEffectAdmissionPorts } from '../../appservice/protected-e
 import { failAttempt } from '../../domain/business-matter.js'
 import { encodeBusinessMatterEvents } from '../../domain/business-matter-codec.js'
 import type { ApprovalAnswerOutcome, ApprovalGrantScope, ApprovalWithdrawOutcome, QueueItemOutcome, ScheduleWriteOutcome, SessionChannelStatus, SessionSendOutcome } from '../../appservice/contracts.js'
-import { ACTION_AUTHORITY_TABLE } from '../action-authority-table.js'
+import { ACTION_AUTHORITY_TABLE } from '../authority/action-authority-table.js'
 import { PROVABLY_NOT_SENT_BRIDGE_CODES } from './session-channel.js'
 import type { SessionPromptAttemptStorePort } from './session-prompt-attempt-store.js'
 import { verifyAdmittedFactsStillHold, type SessionPromptReverifyReads } from './session-prompt-reverify.js'

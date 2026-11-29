@@ -2,9 +2,9 @@ import type { ReactNode } from 'react'
 import type { ExpertRecord } from '../../../expert-registry.generated.js'
 import { ComposerAdvancedPopover } from './composer-advanced-popover.js'
 import { ComposerExpertBinding } from './composer-expert-picker.js'
-import type { ModelRoutesController } from '../model-routes.js'
+import type { ModelRoutesController } from '../settings/model-routes.js'
 import type { DesktopContextUsage } from '../session/session-compaction.js'
-import type { DesktopExpertRoster } from '../expert-runtime-state.js'
+import type { DesktopExpertRoster } from '../experts/expert-runtime-state.js'
 
 /**
  * X-C03 (ADR-0546 D5): the default binding row shows only the expert binding; model,

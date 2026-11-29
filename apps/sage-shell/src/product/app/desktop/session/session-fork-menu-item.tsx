@@ -1,7 +1,7 @@
 import { type ReactNode } from 'react'
 
 import { forkDesktopDraft } from '../lifecycle-actions.js'
-import { explainRefusal } from '../reason-copy.js'
+import { explainRefusal } from '../ui/reason-copy.js'
 
 /** R7: 「从这条消息新建任务」——the reply menu's fork entry.
  *

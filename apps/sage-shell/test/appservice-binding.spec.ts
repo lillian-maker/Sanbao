@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { FramePolicy } from '../src/main/frame-policy.js'
+import { FramePolicy } from '../src/main/shell/frame-policy.js'
 import { verifySageServiceCaller } from '../src/main/appservice-binding.js'
 
 const good = new URL('dsh-app://app/.sage/state')

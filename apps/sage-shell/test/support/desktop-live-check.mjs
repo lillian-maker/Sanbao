@@ -413,7 +413,7 @@ async function captureSettingsVisual(prefix, spec, rows) {
     accessibility,
     screenshots,
     reducedMotion: { reduce: root.reducedMotion, noPreference: root.noPreference },
-    viewportNote: 'The real window minWidth is 880 (main/window.ts:81); widths below 880 are synthetic viewports',
+    viewportNote: 'The real window minWidth is 880 (main/shell/window.ts:81); widths below 880 are synthetic viewports',
     stateFallback: {
       stateDependent: false,
       label: null,

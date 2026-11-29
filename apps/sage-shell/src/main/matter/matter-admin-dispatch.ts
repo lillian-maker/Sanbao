@@ -11,7 +11,7 @@
  */
 import type { MatterAdminOutcome, MatterBatchResult, MatterRenameResult } from '../../appservice/contracts.js'
 import type { MatterGovernanceAdmissionPorts } from '../../appservice/matter-governance-admission.js'
-import { ACTION_AUTHORITY_TABLE } from '../action-authority-table.js'
+import { ACTION_AUTHORITY_TABLE } from '../authority/action-authority-table.js'
 
 export interface MatterAdminDispatchOptions {
   readonly archive: (request: { readonly matterRef: string, readonly ground: 'completed' | 'stopped' }) => MatterAdminOutcome

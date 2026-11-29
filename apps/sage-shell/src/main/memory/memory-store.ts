@@ -23,8 +23,8 @@ import { dirname, join } from 'node:path'
 
 import { REGRESSION_EVIDENCE_REF, type MemoryCategory, type MemorySource, type MemoryWriteRequest } from '../../appservice/contracts.js'
 import { readMemoryCandidates, writeMemoryCandidates } from './memory-candidate-store.js'
-import { verifyImmutableEvolutionTarget } from '../evolution-verifier.js'
-import { createProposal, discardProposal, markProposalPromoted, readProposals } from '../proposal-store.js'
+import { verifyImmutableEvolutionTarget } from '../knowledge/evolution-verifier.js'
+import { createProposal, discardProposal, markProposalPromoted, readProposals } from '../knowledge/proposal-store.js'
 import { isRecord } from '../../base/record.js'
 import { mintId } from '../atomic-json-store.js'
 

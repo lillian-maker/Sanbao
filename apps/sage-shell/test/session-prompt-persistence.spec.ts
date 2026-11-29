@@ -15,12 +15,12 @@ import { fileURLToPath } from 'node:url'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { createSageAppServiceProviders } from '../src/main/app-service.js'
-import { createActiveMatterContext } from '../src/main/active-matter-context.js'
+import { createActiveMatterContext } from '../src/main/matter/active-matter-context.js'
 import { createSessionPromptPersistencePort } from '../src/main/session/session-prompt-persistence.js'
-import { ACTION_AUTHORITY_TABLE } from '../src/main/action-authority-table.js'
+import { ACTION_AUTHORITY_TABLE } from '../src/main/authority/action-authority-table.js'
 import { createSessionPromptAttemptStore } from '../src/main/session/session-prompt-attempt-store.js'
 import { buildSessionPromptEvaluationEvidence } from '../src/main/session/session-prompt-evaluation-evidence.js'
-import { loadSessionPromptRequirementBundle } from '../src/main/publication-bundle.js'
+import { loadSessionPromptRequirementBundle } from '../src/main/runtime/publication-bundle.js'
 import {
   createBusinessMatter,
   enterEvidence,

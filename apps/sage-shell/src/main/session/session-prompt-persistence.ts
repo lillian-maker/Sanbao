@@ -38,10 +38,10 @@ import {
   type SessionOpOutcome,
 } from '../../domain/business-matter.js'
 import { encodeBusinessMatterEvents } from '../../domain/business-matter-codec.js'
-import { ACTION_AUTHORITY_TABLE } from '../action-authority-table.js'
+import { ACTION_AUTHORITY_TABLE } from '../authority/action-authority-table.js'
 import { isIdleFirstSend, type SessionSendState } from './session-prompt-dispatch.js'
 import type { CompatibilityEvaluationHistoricalMatrixV1 } from '../../security/compatibility-evaluation-evidence.js'
-import type { CompatibilityMatrixPublicationLoad, RequirementBundleLoad } from '../publication-bundle.js'
+import type { CompatibilityMatrixPublicationLoad, RequirementBundleLoad } from '../runtime/publication-bundle.js'
 import { matrixBytesReference } from './session-prompt-evaluation-evidence.js'
 import { matterStoreFailureOf, type SessionPromptAttemptStorePort } from './session-prompt-attempt-store.js'
 import { verifyAdmittedFactsStillHold, type SessionPromptReverifyReads } from './session-prompt-reverify.js'

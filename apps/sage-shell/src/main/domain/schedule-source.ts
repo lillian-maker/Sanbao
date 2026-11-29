@@ -28,7 +28,7 @@ import { join } from 'node:path'
 
 import type { DomainTrigger } from './types.js'
 
-import { createDeviceSealer } from '../draft-store.js'
+import { createDeviceSealer } from '../matter/draft-store.js'
 import type { BridgeCaller } from '../workspace/workspace-adoption.js'
 import { isRecord } from '../../base/record.js'
 

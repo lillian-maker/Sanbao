@@ -6,10 +6,10 @@ import { app, Notification } from 'electron'
 import type { BillingWriteRequest } from '../../appservice/contracts.js'
 import type { SagePaths } from '../../profile/paths.js'
 
-import type { BillingRead, BillingWriteOutcome } from '../billing-store.js'
+import type { BillingRead, BillingWriteOutcome } from '../commerce/billing-store.js'
 import { createNotificationDelivery, type NotificationDelivery } from './notification-delivery.js'
 import { createNotificationWiring } from './notification-wiring.js'
-import type { SettingsSnapshot } from '../settings.js'
+import type { SettingsSnapshot } from '../settings/settings.js'
 
 export interface NotificationRuntimeBillingWiring {
   billingStoreRead: () => BillingRead | undefined

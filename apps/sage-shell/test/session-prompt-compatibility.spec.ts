@@ -18,8 +18,8 @@ import {
   SESSION_PROMPT_MATRIX_REVOCATION_REL_PATH,
   loadSessionPromptCompatibilityPublication,
   loadSessionPromptRequirementBundle,
-} from '../src/main/publication-bundle.js'
-import { computeTargetSemanticFromRequirement } from '../src/main/target-requirement-candidate.js'
+} from '../src/main/runtime/publication-bundle.js'
+import { computeTargetSemanticFromRequirement } from '../src/main/runtime/target-requirement-candidate.js'
 import { createSessionPromptCompatibilityPort } from '../src/main/session/session-prompt-compatibility.js'
 import {
   canonicalizeCompatibilityMatrixV2,

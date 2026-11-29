@@ -192,7 +192,7 @@ const INTEGRATED_BASELINE = [
   'QDR.O04.admin.rename',
   // 2026-10-28: owner signed the 7 re-armed leaves (S05×3, M05×1, S12×3) after ADR-0409 fixed
   // the consumer-side filters (float delayMs in model-queue.ts, hardcoded 'text' in
-  // session-channel.ts, and canonical base error codes QUOTA/RATE_LIMIT/AUTH in desktop/session-view.tsx)
+  // session-channel.ts, and canonical base error codes QUOTA/RATE_LIMIT/AUTH in desktop/session/session-view.tsx)
   // and captured live Electron readings + 7 screenshots
   // (docs/notes/implemented/surface/evidence/2026-10-28-s05-m05-s12-readings.json).
   'QDR.S05.queue.pending',

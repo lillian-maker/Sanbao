@@ -9,7 +9,7 @@ import { isRecord } from '../../../../base/record.js'
  * the active-matter projection read. What was missing was the renderer half: the desktop bundle
  * consumed none of them, so the archive rail had no way to ask.
  *
- * Shape discipline follows `desktop/search.ts`:
+ * Shape discipline follows `desktop/knowledge/search.ts`:
  *   - a locally invalid request never leaves the process
  *   - a projection refusal keeps the service's own code, never becomes an empty list
  *   - an unrecognised 200 body is a named refusal, not a silent success

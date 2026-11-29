@@ -4,7 +4,7 @@
 import { isAbsolute, join } from 'node:path'
 
 import type { WorkspaceAdoptOutcome, WorkspaceListStatus } from '../../appservice/contracts.js'
-import { overlapsDataRoot } from '../trial-mode.js'
+import { overlapsDataRoot } from '../authority/trial-mode.js'
 
 /** The bridge's answer shape, as far as this module is concerned. */
 export type BridgeAnswer = { readonly ok: true; readonly result: unknown } | { readonly ok: false; readonly code: string }

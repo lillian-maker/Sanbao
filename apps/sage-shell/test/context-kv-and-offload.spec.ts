@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { resolveEffectiveContext, sanitizeUntrustedReference } from '../src/main/commerce-session-bridge.js'
+import { resolveEffectiveContext, sanitizeUntrustedReference } from '../src/main/commerce/commerce-session-bridge.js'
 import { mutateMemoryStore } from '../src/main/memory/memory-store.js'
 import { foldSessionRecords } from '../src/main/session/session-channel-fold.js'
 import { stripInjectedUserContext } from '../src/product/app/desktop/session/session-message-items.js'

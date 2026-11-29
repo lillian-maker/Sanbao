@@ -7,7 +7,7 @@ import { describe, expect, it, vi } from 'vitest'
 import type { InboxChannelRecord } from '../src/main/inbox/inbox-channel-store.js'
 import { createInboxPlatformProvider } from '../src/main/inbox/inbox-provider-platform.js'
 import type { InboxPlatformFetch, InboxPlatformFetchResponse } from '../src/main/inbox/inbox-provider-platform.js'
-import type { CredentialResolveOutcome } from '../src/main/instance-credential.js'
+import type { CredentialResolveOutcome } from '../src/main/authority/instance-credential.js'
 
 const SECRET_JSON = JSON.stringify({ appId: 'cli_testapp', appSecret: 'sec_retSECRET' })
 

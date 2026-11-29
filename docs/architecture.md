@@ -140,5 +140,32 @@ Tier E 于 2026-11-14 删除，本节原模块地图整体退役；决策与形�
 | host | `src/host/` | Cordis Host 子进程：启动 profile、受控方法桥端点、审批与澄清中继、沙箱 provider；唯一允许读 Cordis 服务的源码树（[ADR-0198](adr/ADR-0198.md)） | host 子进程 |
 | product | `src/product/`（不含 `app/`） | renderer 与 main 共用的产品合同与业务逻辑：`/.sage/*` 路径常量、视图状态 schema、主题 token、品牌与字体、生成的专家与市场注册表；`experts/`（技能包、SOP 目录、工具策略）、`commerce/`（跨境电商规则引擎）、`models/`（中转站与模型路由引擎） | main、renderer |
 | appservice | `src/appservice/` | Application Service：`/.sage/*` 路由骨架、DTO 合同、准入内核、命令管线、unavailable-first 组合 | main |
-| renderer | `src/product/app/` | Sage 自有 React 界面；只经 `/.sage/*` 合同取数；不被 main 依赖（[ADR-0556](adr/ADR-0556.md)） | Electron renderer |
-| main | `src/main/` | Electron 主进程：窗口与启动、Host 进程管理、Application Service 的 provider 接线、本地 store、会话通道与各产品能力；成族的模块住同名子目录（`session/`、`matter/`、`inbox/`、`workspace/`、`memory/`、`notification/`、`source/`、`market/`、`domain/`，[ADR-0557](adr/ADR-0557.md)） | Electron main |
+| renderer | `src/product/app/` | Sage 自有 React 界面；只经 `/.sage/*` 合同取数；不被 main 依赖（[ADR-0556](adr/ADR-0556.md)）；`desktop/` 的业务文件住模块子目录，见 3.1.1 | Electron renderer |
+| main | `src/main/` | Electron 主进程：窗口与启动、Host 进程管理、Application Service 的 provider 接线、本地 store、会话通道与各产品能力；业务文件住模块子目录，见 3.1.1 | Electron main |
+
+### 3.1.1 `main/` 与 `desktop/` 的模块目录
+
+模块目录名与允许留在顶层的文件名单的唯一事实源是 `scripts/gates/sage-architecture-rules.mjs` 的 `MODULE_ROSTERS`（[ADR-0560](adr/ADR-0560.md)）；本表只写职责。新文件必须放进一个模块目录；顶层只留组合根、接线、入口与跨模块共用件。
+
+| 模块 | `src/main/` 里的职责 | `src/product/app/desktop/` 里的职责 |
+| --- | --- | --- |
+| （顶层） | `index.ts` 组合根、`app-service*` 与 `main-*` 接线、本地系统 runner、进程入口（MCP server、preload）、共用存储原语 | `main.tsx` 入口、`page.tsx` 页面壳、首页与侧栏壳、样式表、跨模块动作 |
+| `shell/` | 窗口、启动序、进程环境、Sanbao surface | — |
+| `runtime/` | Host 运行时与进程、运行时清单、代际、兼容 publication | — |
+| `authority/` | 身份、授权、组织策略、OIDC、trial、凭证 | — |
+| `session/` | 会话通道、提示准入链、审批、澄清、计划、排程、队列与会话旁的 store | 会话视图、任务、计划、运行记录、产物与验收 |
+| `matter/` | 活跃事项、草稿托管、验收、产物、复核 | 事项页、事项动作、新建事项 |
+| `workspace/` | 工作区采纳、文件、变更、规则 | 工作区页与规则 |
+| `inbox/`、`notification/` | 消息渠道、投递、通知 | 消息与通知页 |
+| `memory/`、`knowledge/` | 记忆、知识库、图谱、进化提案、Playbook | 协作、知识、图谱、搜索、监测 |
+| `extensions/`、`market/` | 插件、技能、MCP、专家目录、市场 | 扩展目录、插件、MCP、预设技能、市场 |
+| `commerce/` | 电商算子、计费、领域数据 | — |
+| `domain/` | 自动化与领域能力的来源与引擎 | — |
+| `source/` | 来源准入与选取 | — |
+| `settings/` | 设备设置、模型配置、读数、诊断 | 设置各页、模型路由、用量与计费、引导 |
+| `observability/` | 运行日志、监控、遥测、路由指标 | — |
+| `composer/` | — | 输入区、附件、编辑草稿、参数、快速开始 |
+| `experts/` | — | 专家、团队、编排 |
+| `automation/` | — | 自动化表单与运行面板 |
+| `client/` | — | `/.sage/*` 请求客户端与读数解析 |
+| `ui/` | — | 跨模块的界面原语与文案工具 |

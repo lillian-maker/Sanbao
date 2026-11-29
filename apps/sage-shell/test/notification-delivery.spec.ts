@@ -13,7 +13,7 @@ import {
   type NotificationWriteRequest,
 } from '../src/appservice/contracts.js'
 import { createNotificationDelivery } from '../src/main/notification/notification-delivery.js'
-import type { SettingsSnapshot } from '../src/main/settings.js'
+import type { SettingsSnapshot } from '../src/main/settings/settings.js'
 
 const families = (notifications: Partial<NotificationSettingsValues>) => ({
   general: readGeneralSettingsValues(null),

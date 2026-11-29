@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import { DesktopSettingsView } from '../../src/product/app/desktop/settings/settings-view.js'
 import { ToolsCatalogPane } from '../../src/product/app/desktop/settings/settings-tools-pane.js'
-import type { DesktopToolsCatalog } from '../../src/product/app/desktop/tools-catalog-parser.js'
+import type { DesktopToolsCatalog } from '../../src/product/app/desktop/settings/tools-catalog-parser.js'
 
 const originalActEnvironment = (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT
 const cleanups: Array<() => void> = []

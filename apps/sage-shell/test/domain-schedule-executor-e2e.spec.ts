@@ -11,7 +11,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { createSchedule } from '../src/main/schedule.js'
+import { createSchedule } from '../src/main/session/schedule.js'
 import { saveDomainScheduleBinding, seedDomainSchedulePosition } from '../src/main/domain/schedule-source.js'
 import { createDomainAutomationWiring } from '../src/main/main-domain-wiring.js'
 import { createNotificationDelivery } from '../src/main/notification/notification-delivery.js'
@@ -25,7 +25,7 @@ import {
   readUsageThresholdValues,
   type NotificationSettingsValues,
 } from '../src/appservice/contracts.js'
-import type { SettingsSnapshot } from '../src/main/settings.js'
+import type { SettingsSnapshot } from '../src/main/settings/settings.js'
 
 const roots: string[] = []
 afterEach(() => { for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true }) })

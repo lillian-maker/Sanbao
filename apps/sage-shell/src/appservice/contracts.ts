@@ -1052,7 +1052,7 @@ export type BillingWriteRequest =
     readonly units: readonly { readonly unit: 'flow-run' | 'review-report' | 'outcome-evaluation' | 'playbook-run', readonly unitPrice: number }[]
   }
 /** Figma review domain (S023): the wire record shapes the state slot carries. They mirror
- *  `main/review-store.ts` records; main owns persistence, the view only reads them. */
+ *  `main/matter/review-store.ts` records; main owns persistence, the view only reads them. */
 export interface ReviewReportView {
   readonly reportId: string
   readonly matterId: string

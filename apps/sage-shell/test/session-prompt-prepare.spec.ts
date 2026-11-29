@@ -5,7 +5,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { createSessionPromptPrepareRunner } from '../src/main/session/session-prompt-prepare.js'
-import { loadSessionPromptRequirementBundle } from '../src/main/publication-bundle.js'
+import { loadSessionPromptRequirementBundle } from '../src/main/runtime/publication-bundle.js'
 import {
   createBusinessMatter,
   enterEvidence,

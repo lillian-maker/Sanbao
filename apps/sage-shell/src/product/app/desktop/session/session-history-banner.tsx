@@ -6,7 +6,7 @@
  */
 import { useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { MarkdownText } from '../../markdown.js'
-import { explainRefusal } from '../reason-copy.js'
+import { explainRefusal } from '../ui/reason-copy.js'
 import { readDesktopRunDetail, readDesktopRuns } from './session-family.js'
 
 interface PrependedHistoricalRun {

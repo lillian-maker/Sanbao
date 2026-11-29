@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import type { DesktopAttachmentStatus, DesktopAttachmentStage } from '../attachments.js'
-import { fetchDesktopAttachmentThumbnail } from '../attachments.js'
+import type { DesktopAttachmentStatus, DesktopAttachmentStage } from '../composer/attachments.js'
+import { fetchDesktopAttachmentThumbnail } from '../composer/attachments.js'
 import type { DesktopJobs, DesktopSideChats, DesktopTerminal } from './session.js'
 import type {
   DesktopRunDetail,
@@ -8,16 +8,16 @@ import type {
   DesktopSelectedRef,
   DesktopSelectionOutcome,
 } from './session-family.js'
-import type { DesktopJobRead } from '../jobs.js'
-import type { DesktopTerminalRead } from '../terminal.js'
+import type { DesktopJobRead } from './jobs.js'
+import type { DesktopTerminalRead } from './terminal.js'
 import {
   createDesktopSideChat,
   readDesktopSideChat,
   returnDesktopSideChat,
   sendDesktopSideChat,
   type DesktopSideChatMessage,
-} from '../side-chats.js'
-import { describeReasonFamily, explainRefusal, recordRefusal } from '../reason-copy.js'
+} from './side-chats.js'
+import { describeReasonFamily, explainRefusal, recordRefusal } from '../ui/reason-copy.js'
 
 /** ADR-0314 (M03): the read-only terminal roster and bounded output pages (the Ticket 043 route).
  *  Opening/closing the output never touches the run, and nothing here writes. */

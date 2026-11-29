@@ -1,6 +1,6 @@
 /** BR-63/BR-64: the single SBPL Seatbelt profile generator and `sandbox-exec` argv
  *  wrapper shared by the Sage-owned `ctx.sandbox` provider (host/sage-sandbox.ts)
- *  and the MCP stdio save-time wrap (main/mcp.ts).
+ *  and the MCP stdio save-time wrap (main/extensions/mcp.ts).
  *
  *  Writable-root derivation mirrors `@deepseek-ai/dsh-sandbox` `writableRoots()`
  *  semantics exactly — canonical workspace root plus explicit grants plus the host

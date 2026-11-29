@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 
 import { SAGE_REQUEST_TIMEOUT_MS } from '../../../contracts.js'
-import { Icon } from '../icons.js'
+import { Icon } from '../ui/icons.js'
 
 /**
  * X-C14 (ADR-0546 B3): the session header's editable title — click to edit, Enter saves,

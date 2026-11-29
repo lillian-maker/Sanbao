@@ -21,8 +21,8 @@ import { createHash } from 'node:crypto'
 
 import type { ProtectedEffectAdmissionPorts } from '../../appservice/protected-effect-admission.js'
 import { isRuntimeEffectiveObservation, type RuntimeEffectiveObservation } from '../../protocol.js'
-import { ACTION_AUTHORITY_TABLE } from '../action-authority-table.js'
-import type { RequirementBundleLoad } from '../publication-bundle.js'
+import { ACTION_AUTHORITY_TABLE } from '../authority/action-authority-table.js'
+import type { RequirementBundleLoad } from '../runtime/publication-bundle.js'
 
 export interface SessionPromptPreflightOptions {
   readonly requirementBundle: RequirementBundleLoad

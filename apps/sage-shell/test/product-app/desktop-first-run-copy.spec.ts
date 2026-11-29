@@ -25,7 +25,7 @@ describe('first-run copy source (W6)', () => {
     const dir = join(repoRoot, 'apps', 'sage-shell', 'src', 'product', 'app', 'desktop')
     const settings = readFileSync(join(dir, 'settings', 'settings-view.tsx'), 'utf8')
     const login = readFileSync(join(dir, 'login-page.tsx'), 'utf8')
-    const reasonCopy = readFileSync(join(dir, 'reason-copy.ts'), 'utf8')
+    const reasonCopy = readFileSync(join(dir, 'ui', 'reason-copy.ts'), 'utf8')
     const workspacePages = readFileSync(join(dir, 'workspace', 'workspace-and-matter-pages.tsx'), 'utf8')
     for (const source of [settings, login, reasonCopy, workspacePages]) {
       expect(source).toContain('PRODUCT_CLAIMS')

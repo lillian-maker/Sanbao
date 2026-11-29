@@ -4,20 +4,20 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createActionConfirmationStore } from '../src/appservice/action-confirmations.js'
-import { createArtifacts } from '../src/main/artifacts.js'
+import { createArtifacts } from '../src/main/matter/artifacts.js'
 import {
   appendBoundedJsonArray0600,
   readJsonArrayWithCorruptBackup,
   savePersistedArray,
   writeAtomicJson0600,
 } from '../src/main/atomic-json-store.js'
-import { createCommerceToolResultsStore } from '../src/main/commerce-session-bridge.js'
-import { createEditDrafts } from '../src/main/edit-drafts.js'
-import { createFeedback } from '../src/main/feedback.js'
-import { createInputSelections } from '../src/main/input-selections.js'
+import { createCommerceToolResultsStore } from '../src/main/commerce/commerce-session-bridge.js'
+import { createEditDrafts } from '../src/main/session/edit-drafts.js'
+import { createFeedback } from '../src/main/session/feedback.js'
+import { createInputSelections } from '../src/main/session/input-selections.js'
 import { createMatterAdmin } from '../src/main/matter/matter-admin.js'
-import { createPlans } from '../src/main/plans.js'
-import { persistQoderDomainArtifacts } from '../src/main/qoder-domain-stores.js'
+import { createPlans } from '../src/main/session/plans.js'
+import { persistQoderDomainArtifacts } from '../src/main/commerce/qoder-domain-stores.js'
 import { createSessionEdits } from '../src/main/session/session-edits.js'
 import { createFileReferences } from '../src/main/workspace/workspace-files.js'
 import { resolveSagePaths } from '../src/profile/paths.js'

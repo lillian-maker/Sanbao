@@ -6,12 +6,12 @@ import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { resolveHostRuntime } from '../src/main/runtime.js'
+import { resolveHostRuntime } from '../src/main/runtime/runtime.js'
 import {
   applyRuntimeCapabilitiesSync,
   readRuntimeCapabilities,
   updateRuntimeCapabilities,
-} from '../src/main/runtime-capabilities-store.js'
+} from '../src/main/runtime/runtime-capabilities-store.js'
 import { SettingsSandboxCompanionsSection } from '../src/product/app/desktop/settings/settings-sandbox-companions-pane.js'
 import { LOCAL_PATCH_FILE, ensureSageDirectoriesSync, resolveSagePaths } from '../src/profile/paths.js'
 

@@ -10,7 +10,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
-import { createPluginInstallStore } from '../src/main/plugin-install.js'
+import { createPluginInstallStore } from '../src/main/extensions/plugin-install.js'
 import type { MaterializedProfile, MaterializeProfileInput } from '../src/profile/materialize.js'
 import { PluginInstallError, readPluginInstallLedger } from '../src/profile/plugin-generation-inputs.js'
 import { resolveSagePaths } from '../src/profile/paths.js'

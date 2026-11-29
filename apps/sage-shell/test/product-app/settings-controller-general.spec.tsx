@@ -16,7 +16,7 @@ import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { DevicePreferencesController } from '../../src/product/app/desktop/device-preferences.js'
+import type { DevicePreferencesController } from '../../src/product/app/desktop/settings/device-preferences.js'
 import { DesktopSettingsView } from '../../src/product/app/desktop/settings/settings-view.js'
 import { createSettingsController } from '../../src/product/app/desktop/settings/settings-controller.js'
 
@@ -56,8 +56,8 @@ afterEach(() => { cleanups.splice(0).reverse().forEach(dispose => dispose()); vi
  * entry-level test that drives a real route. This one clicks the entry with a REAL
  * device-preferences controller and asserts the pane's status line follows the route answer.
  */
-import type { DevicePreferencesController as DevicePreferencesControllerType } from '../../src/product/app/desktop/device-preferences.js'
-import { createDevicePreferencesController } from '../../src/product/app/desktop/device-preferences.js'
+import type { DevicePreferencesController as DevicePreferencesControllerType } from '../../src/product/app/desktop/settings/device-preferences.js'
+import { createDevicePreferencesController } from '../../src/product/app/desktop/settings/device-preferences.js'
 
 // The closed DTO: eight requested values, all of them required. A short set is a refusal.
 const PREFS_READ = {

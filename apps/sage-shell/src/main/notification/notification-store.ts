@@ -19,7 +19,7 @@ import {
   type NotificationWriteRequest,
 } from '../../appservice/contracts.js'
 
-import { createDeviceSealer } from '../draft-store.js'
+import { createDeviceSealer } from '../matter/draft-store.js'
 import { isRecord } from '../../base/record.js'
 
 const FILE_VERSION = 'sage.notifications.v1'

@@ -1,5 +1,5 @@
 /** Renderer-side contract for the inbox-channel route (`/.sage/inbox/channels`,
- *  Figma S051/S052, DB-5). The wire shapes mirror `src/main/inbox-channel-store.ts`
+ *  Figma S051/S052, DB-5). The wire shapes mirror `src/main/inbox/inbox-channel-store.ts`
  *  records; main owns persistence, this module owns only the read/write side the
  *  收件 page consumes. credentialsRef is a credential NAME — values never cross. */
 

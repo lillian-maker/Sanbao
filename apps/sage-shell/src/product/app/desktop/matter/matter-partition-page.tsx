@@ -1,17 +1,17 @@
 import { useState, type ReactNode } from 'react'
 import type { DesktopArtifacts, DesktopMatterList, DesktopMatterListItem } from '../client/client.js'
-import { DeliverablesAssetLibrarySection } from '../deliverables-asset-library.js'
+import { DeliverablesAssetLibrarySection } from '../session/deliverables-asset-library.js'
 import type { Page } from '../desktop-home-content.js'
 import { InboxChannelsSection } from '../inbox/inbox-channels-section.js'
 import { InboxMessagesSection, type InboxMatterOption } from '../inbox/inbox-messages-section.js'
-import { describeRosterUnavailable } from '../reason-copy.js'
+import { describeRosterUnavailable } from '../ui/reason-copy.js'
 import { MATTER_TRIGGER_LABEL } from './matter-trigger-copy.js'
-import { formatRelativeTime } from '../relative-time.js'
-import { StatePanel } from '../state-panel.js'
+import { formatRelativeTime } from '../ui/relative-time.js'
+import { StatePanel } from '../ui/state-panel.js'
 
 /** 收件 / 进行中 / 成果 三页的单一实现家（ADR-0438 D1）。
  *
- *  三页是同一个 `matterList` 投影的三个分区视图，不是三套数据通道：`main/matter-list.ts` 的
+ *  三页是同一个 `matterList` 投影的三个分区视图，不是三套数据通道：`main/matter/matter-list.ts` 的
  *  `partitionOf()` 已把每个事项判成 `action`（待我处理）、`in-progress`（进行中）、
  *  `acceptance`（待验收）。三页只做筛选与呈现，计数直接取自同一 `counts`，因此侧栏角标、
  *  页面标题、工作区页分区数不会出现第二个来源（总账 P-07）。

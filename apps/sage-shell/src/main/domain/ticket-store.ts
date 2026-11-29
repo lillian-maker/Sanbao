@@ -20,7 +20,7 @@ import { join } from 'node:path'
 
 import type { DomainTicket } from './types.js'
 
-import { createDeviceSealer } from '../draft-store.js'
+import { createDeviceSealer } from '../matter/draft-store.js'
 import { isRecord } from '../../base/record.js'
 
 const STORE_VERSION = 'sage.domain.tickets.v1'

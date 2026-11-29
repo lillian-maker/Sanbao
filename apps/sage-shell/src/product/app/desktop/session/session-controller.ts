@@ -1,5 +1,5 @@
 import { describeControlRefusal } from './session-controls.js'
-import { explainRefusal } from '../reason-copy.js'
+import { explainRefusal } from '../ui/reason-copy.js'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { DesktopRead } from '../client/client.js'
 import { SUBMIT_GATE_SENTENCE, type DesktopSessionContext, type DesktopSessionAction } from './session.js'

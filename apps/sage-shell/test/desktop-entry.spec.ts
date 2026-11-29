@@ -7,7 +7,7 @@ vi.mock('../src/main/desktop-bundle.js', () => ({
   get SAGE_DESKTOP_BUNDLE() { return bundle.script },
   get SAGE_EXPERT_AVATARS() { return bundle.avatars },
 }))
-import { assertDesktopBundleAvailable, serveDesktopDocument } from '../src/main/desktop-document.js'
+import { assertDesktopBundleAvailable, serveDesktopDocument } from '../src/main/shell/desktop-document.js'
 
 const request = (path: string, method = 'GET') => new Request(`dsh-app://app${path}`, { method })
 
@@ -114,7 +114,7 @@ describe('default desktop document', () => {
     const guard = bootstrap.indexOf('assertDesktopBundleAvailable()')
     const configure = bootstrap.indexOf('configureElectronPaths(paths)')
     // ADR-0518: the bundled-profile install moved inside reconcileGenerationPairingAtBoot
-    // (main/generation-remint.ts); the call site is the ordering marker now.
+    // (main/runtime/generation-remint.ts); the call site is the ordering marker now.
     const generationReconcile = bootstrap.indexOf('await reconcileGenerationPairingAtBoot({')
     const ready = bootstrap.indexOf('await app.whenReady()')
     expect(guard).toBeGreaterThan(-1)
@@ -133,7 +133,7 @@ describe('default desktop document', () => {
     expect(generationReconcile).toBeLessThan(ready)
     // The callee must still own both facts the old inline block guaranteed: the install is
     // packaged-gated and actually calls installBundledProfileTemplate.
-    const remintEntry = readFileSync(new URL('../src/main/generation-remint.ts', import.meta.url), 'utf8')
+    const remintEntry = readFileSync(new URL('../src/main/runtime/generation-remint.ts', import.meta.url), 'utf8')
     const reconcileFn = remintEntry.slice(remintEntry.indexOf('export async function reconcileGenerationPairingAtBoot'))
     expect(reconcileFn).toContain('if (input.packaged)')
     expect(reconcileFn.indexOf('await installBundledProfileTemplate({')).toBeGreaterThan(-1)

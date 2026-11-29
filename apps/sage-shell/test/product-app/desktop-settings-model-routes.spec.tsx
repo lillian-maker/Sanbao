@@ -16,9 +16,9 @@ import {
   type ModelRoutesListRead,
   type ModelRouteSaveOutcome,
   type ModelRouteTestOutcome,
-} from '../../src/product/app/desktop/model-routes.js'
-import type { DevicePreferencesController } from '../../src/product/app/desktop/device-preferences.js'
-import type { InstanceCredentialController } from '../../src/product/app/desktop/instance-credential.js'
+} from '../../src/product/app/desktop/settings/model-routes.js'
+import type { DevicePreferencesController } from '../../src/product/app/desktop/settings/device-preferences.js'
+import type { InstanceCredentialController } from '../../src/product/app/desktop/settings/instance-credential.js'
 
 const originalActEnvironment = (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT
 const cleanups: Array<() => void> = []
@@ -648,7 +648,7 @@ describe('ADR-0339: route derivation', () => {
  * refusal classification all execute as they do in the product.
  */
 describe('QDR.P06.settings.models: the real controller drives the real routes', () => {
-  const realRoutesDriver = () => import('../../src/product/app/desktop/model-routes.js')
+  const realRoutesDriver = () => import('../../src/product/app/desktop/settings/model-routes.js')
 
   afterEach(() => { vi.unstubAllGlobals() })
 

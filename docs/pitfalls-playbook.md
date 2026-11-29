@@ -1868,3 +1868,23 @@
 - **下一版默认动作**：凡「把 durable 事件折叠成有序视图」的代码，上线前必须拿一份
   真实会话日志按 seq 手工走一遍，确认每个事件落在声称的位置；wire 上同型事件
   （user/message）必须按 `source.kind` 区分用户发言与注入上下文，不得靠类型合并。
+
+## P-85 · 移动源文件后，相对 import 之外的位置依赖没有编译器替你找
+
+- **症状**：一批文件换目录后类型检查与大部分单测通过，但维护脚本、打包脚本或探针指向不存在的
+  构建产物；以目录为基准的 `import.meta.url` 路径少算一层；门禁里拼接出来的源码路径读不到文件；
+  「不得 import 某相对路径」的文本断言因相对层数变化而恒真；只读目录顶层的枚举继续通过却不再
+  检查被移走的文件。同一根因在两批迁移里各出现一次（[第一批记录](notes/implemented/architecture/2026-11-29-module-family-subdirectories.md)、
+  [第二批记录](notes/implemented/architecture/2026-11-29-module-directories-and-roster.md)）。
+- **根因类**：P-02 与 P-04 同族——把「编译通过」当成「引用都改对了」。编译器只解析 import 说明符；
+  经 helper 拼出的路径、指向目录的路径、字符串拼接、被钉住的源码文本与目录枚举都在它的视野之外，
+  而且这些位置大多不在任何门禁的执行路径上。旧位置的构建产物不会自动删除，还会让探针继续
+  加载到旧文件，把没改对的路径掩盖掉。
+- **已落地机制**：`gate:sage-shell-quality`（test 段跑 `scripts-lib-imports.spec.ts`：脚本、探针与
+  打包脚本里每条构建产物路径都必须有源文件；`test:electron` 段在真实进程里走被移动的启动路径）；
+  `gate:sage-architecture-rules`（`MODULE_ROSTERS`：顶层名单与模块目录名）；
+  `gate:sage-route-authority-selftest` 与 `gate:sage-data-isolation-selftest`（被钉的源码路径与
+  import 文本失配即判红）。
+- **下一版默认动作**：移动源文件前先列出五类位置依赖并逐类核对——helper 或拼接出来的构建产物
+  路径、`import.meta.url` 的目录基准、门禁里的源码路径常量、钉住 import 文本的断言（含否定断言）、
+  按目录顶层的枚举；验证前删除旧位置的构建产物再重建；带摘要封印的追踪文件不改写。

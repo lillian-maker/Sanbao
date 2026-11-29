@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
-import { ArtifactVersionBrowser } from '../artifact-version-browser.js'
+import { ArtifactVersionBrowser } from './artifact-version-browser.js'
 import type { DesktopArtifacts } from '../client/client.js'
-import { Icon } from '../icons.js'
-import type { DesktopObserveOutcome } from '../run-log.js'
+import { Icon } from '../ui/icons.js'
+import type { DesktopObserveOutcome } from './run-log.js'
 import type { DesktopTurnProcess } from './session.js'
 import { readGeneralToggle } from '../settings/settings-view.js'
 

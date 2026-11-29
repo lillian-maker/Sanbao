@@ -200,7 +200,7 @@ async function runModelTask(promptText, systemText, route, options) {
 }
 
 async function loadHarnessModules() {
-  const bridgeUrl = pathToFileURL(resolve(repoRoot, 'apps/sage-shell/lib/main/commerce-session-bridge.js')).href
+  const bridgeUrl = pathToFileURL(resolve(repoRoot, 'apps/sage-shell/lib/main/commerce/commerce-session-bridge.js')).href
   const pathsUrl = pathToFileURL(resolve(repoRoot, 'apps/sage-shell/lib/profile/paths.js')).href
   const [bridgeMod, pathsMod] = await Promise.all([import(bridgeUrl), import(pathsUrl)])
   return { resolveEffectiveContext: bridgeMod.resolveEffectiveContext, resolveSagePaths: pathsMod.resolveSagePaths, ensureSageDirectoriesSync: pathsMod.ensureSageDirectoriesSync }

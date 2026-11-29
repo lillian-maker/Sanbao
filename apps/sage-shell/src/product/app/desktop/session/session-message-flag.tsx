@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import type { ReactNode } from 'react'
 import { setDesktopMessageFlag } from './session-message-flags.js'
-import { explainRefusal } from '../reason-copy.js'
+import { explainRefusal } from '../ui/reason-copy.js'
 
 /**
  * A2-5 标为重要: the matter's flag projection is the only truth. Controls render only when the

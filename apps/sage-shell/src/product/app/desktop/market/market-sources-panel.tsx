@@ -5,7 +5,7 @@
  */
 import { useState, type ReactNode } from 'react'
 
-import { explainRefusal } from '../reason-copy.js'
+import { explainRefusal } from '../ui/reason-copy.js'
 import {
   postMarketV2Action,
   type MarketV2AssetKind,

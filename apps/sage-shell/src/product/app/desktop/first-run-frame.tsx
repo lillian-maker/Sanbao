@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { Icon, SageBrandLogo, type DesktopIconName } from './icons.js'
+import { Icon, SageBrandLogo, type DesktopIconName } from './ui/icons.js'
 
 /** What Sage does, in the user's words. Each line is backed by a shipped capability: the
  *  kickoff confirmation card, the 53-seat expert catalogue (a catalogue, not a multi-expert

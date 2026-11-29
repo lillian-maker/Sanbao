@@ -5,7 +5,7 @@ import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
-import type { DesktopRouteMetrics } from '../../src/product/app/desktop/route-metrics-parsers.js'
+import type { DesktopRouteMetrics } from '../../src/product/app/desktop/settings/route-metrics-parsers.js'
 import { RouteMetricsSection } from '../../src/product/app/desktop/settings/settings-route-metrics.js'
 
 const originalActEnvironment = (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT

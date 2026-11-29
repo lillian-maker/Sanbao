@@ -18,11 +18,11 @@
  */
 import type { ProtectedEffectAdmissionPorts } from '../../appservice/protected-effect-admission.js'
 import { parseCapabilityRegistrySnapshot } from '../../security/capability-registry.js'
-import { ACTION_AUTHORITY_TABLE } from '../action-authority-table.js'
-import { capabilityAdapterMappingDigest, capabilityRegistryDescriptorDigest, contentDigestOf } from '../capability-entry-derivation.js'
-import type { RequirementBundleLoad } from '../publication-bundle.js'
+import { ACTION_AUTHORITY_TABLE } from '../authority/action-authority-table.js'
+import { capabilityAdapterMappingDigest, capabilityRegistryDescriptorDigest, contentDigestOf } from '../runtime/capability-entry-derivation.js'
+import type { RequirementBundleLoad } from '../runtime/publication-bundle.js'
 import type { RuntimeInventoryObservation } from './session-prompt-compatibility.js'
-import type { RegistrySnapshotPort } from '../runtime-inventory-provider.js'
+import type { RegistrySnapshotPort } from '../runtime/runtime-inventory-provider.js'
 
 export interface SessionPromptRegistryOptions {
   readonly requirementBundle: RequirementBundleLoad

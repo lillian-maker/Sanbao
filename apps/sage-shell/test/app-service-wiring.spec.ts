@@ -9,7 +9,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { resolveSagePaths } from '../src/profile/paths.js'
 
 import { createSageAppServiceProviders } from '../src/main/app-service.js'
-import { createActiveMatterContext } from '../src/main/active-matter-context.js'
+import { createActiveMatterContext } from '../src/main/matter/active-matter-context.js'
 import { createMatterLinkStore } from '../src/main/matter/matter-workspace-links.js'
 
 /**

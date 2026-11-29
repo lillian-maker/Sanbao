@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import type { DesktopInputPlugin, DesktopInputSelections, DesktopInputSkill } from '../client/client.js'
 import type { Page } from '../desktop-home-content.js'
-import { Icon } from '../icons.js'
+import { Icon } from '../ui/icons.js'
 import { readSessionWindowBag } from '../settings/settings-view.js'
 
 /**

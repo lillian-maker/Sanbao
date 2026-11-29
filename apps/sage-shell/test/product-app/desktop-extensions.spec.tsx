@@ -7,10 +7,10 @@ import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { presetSkillCatalog } from '../../src/product/app/desktop/preset-skills.js'
+import { presetSkillCatalog } from '../../src/product/app/desktop/extensions/preset-skills.js'
 import { ExtensionsPage } from '../../src/product/app/desktop/page.js'
-import { createExtensionsController, classifyExtensionsRead } from '../../src/product/app/desktop/extensions-controller.js'
-import type { ExtensionsController, ExtensionsRead } from '../../src/product/app/desktop/extensions-controller.js'
+import { createExtensionsController, classifyExtensionsRead } from '../../src/product/app/desktop/extensions/extensions-controller.js'
+import type { ExtensionsController, ExtensionsRead } from '../../src/product/app/desktop/extensions/extensions-controller.js'
 
 beforeEach(() => { vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true) })
 const cleanups: Array<() => void> = []
@@ -333,7 +333,7 @@ describe('the extensions store wiring (P04 wave: installed.plugins.empty)', () =
   })
 
   it('speaks each wire code on its own tab: a broken declaration file is a file to fix, not a feature to wait for', async () => {
-    // The codes are exactly the set main can produce (main/extensions.ts + the local-system
+    // The codes are exactly the set main can produce (main/extensions/extensions.ts + the local-system
     // admission). The generic line read every one of them as "未接通" — the user waited for an
     // update that could never fix a corrupt file. B3: the sentence speaks the cause in words and
     // the code rides data-reason — never echoed into copy, never manufactured.

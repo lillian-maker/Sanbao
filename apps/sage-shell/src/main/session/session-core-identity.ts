@@ -16,11 +16,11 @@ import { createHash } from 'node:crypto'
 import type { FreshIdentityPolicyFact, ProtectedEffectStepResult } from '../../appservice/protected-effect-admission.js'
 import type { ProtectedEffectAdmissionPorts } from '../../appservice/protected-effect-admission.js'
 import type { AuthorizedIdentityPolicyResolution } from '../../security/identity-policy.js'
-import { ACTION_AUTHORITY_TABLE } from '../action-authority-table.js'
-import { assembleSessionCoreAuthorizationRequest } from '../authorization-assembly.js'
-import { createSageAuthorityRuntime } from '../authority-runtime.js'
-import { loadOrganizationPolicy } from '../organization-policy.js'
-import type { TokenVault } from '../token-vault.js'
+import { ACTION_AUTHORITY_TABLE } from '../authority/action-authority-table.js'
+import { assembleSessionCoreAuthorizationRequest } from '../authority/authorization-assembly.js'
+import { createSageAuthorityRuntime } from '../authority/authority-runtime.js'
+import { loadOrganizationPolicy } from '../authority/organization-policy.js'
+import type { TokenVault } from '../authority/token-vault.js'
 
 export interface SessionCoreIdentityOptions {
   readonly vault: TokenVault

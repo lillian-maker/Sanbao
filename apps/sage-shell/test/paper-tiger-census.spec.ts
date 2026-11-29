@@ -12,22 +12,22 @@ import { createBusinessMatter, enterEvidence, markDispatchUnknown, projectBusine
 import { admitSessionCorePrecheck } from '../src/appservice/protected-effect-admission.js'
 import { createSessionSendReconcile } from '../src/main/session/session-send-reconcile.js'
 import { encodeBusinessMatterEvents, rehydrateBusinessMatter } from '../src/domain/business-matter-codec.js'
-import { readExtensionsUserLayer, writeExtensionsCategoryLayer } from '../src/main/extensions.js'
-import { appendKnowledgeEntry, createKnowledgeBase, readKnowledgeBases, readKnowledgeEntries } from '../src/main/knowledge-store.js'
-import { loadSessionPromptRequirementBundle } from '../src/main/publication-bundle.js'
+import { readExtensionsUserLayer, writeExtensionsCategoryLayer } from '../src/main/extensions/extensions.js'
+import { appendKnowledgeEntry, createKnowledgeBase, readKnowledgeBases, readKnowledgeEntries } from '../src/main/knowledge/knowledge-store.js'
+import { loadSessionPromptRequirementBundle } from '../src/main/runtime/publication-bundle.js'
 import { createSessionPromptPrepareEnsure } from '../src/main/session/session-prompt-prepare.js'
 import { ensureSageDirectoriesSync, resolveSagePaths } from '../src/profile/paths.js'
 import { createAttachmentUploads } from '../src/host/attachment-uploads.js'
 import { createSessionEdits } from '../src/main/session/session-edits.js'
 import { createWorkspaceMutations } from '../src/main/workspace/workspace-mutations.js'
-import { buildCommercePromptEnrichment, createCommerceToolResultsStore, executeGovernedEditDraftWriteback, readListingReworkLedger, readQoderDomainStoreCounts, readZeroContentAuditLog, resolveEffectiveContext } from '../src/main/commerce-session-bridge.js'
-import { createToolResults } from '../src/main/tool-results.js'
+import { buildCommercePromptEnrichment, createCommerceToolResultsStore, executeGovernedEditDraftWriteback, readListingReworkLedger, readQoderDomainStoreCounts, readZeroContentAuditLog, resolveEffectiveContext } from '../src/main/commerce/commerce-session-bridge.js'
+import { createToolResults } from '../src/main/session/tool-results.js'
 import { EXPERT_REGISTRY } from '../src/product/expert-registry.generated.js'
-import { buildExpertAssignmentPrompt } from '../src/product/app/desktop/experts.js'
+import { buildExpertAssignmentPrompt } from '../src/product/app/desktop/experts/experts.js'
 import { EXPERT_PRESET_BUNDLES, SKILL_SOP_BRIEFS } from '../src/product/experts/expert-skill-bundles.js'
 import { ALL_CROSS_BORDER_RELAY_STORIES, buildCrossBorderGoalConvergence, buildCrossBorderLoopSchedule, buildCrossBorderSpecContract, buildCrossBorderWakerFlow, buildWorkspaceRulesGuardrailBlock, BUILTIN_MCP_TOOL_SCHEMAS, CROSS_BORDER_RELAY_STORIES, computeCrossBorderMargin, computeVolumetricShipping, deriveExpertDeliverableWorkflow, distillCrossBorderMemoryDream, evaluateBetterHarnessAudit, evaluateCommercePromptTools, evaluateCrossBorderTeamInsights, evaluateListingWritebackGuard, evaluateMatterOutcomeRubric, evaluateUltraReviewTriad, filterWorkspaceRuleCandidates, formatSlashCommandHelpMarkdown, generateTieredQuotationCsv, optimizeCrossBorderPrompt, sanitizeListingCompliance, scanListingCompliance, SLASH_COMMAND_REGISTRY, summarizeListingRework } from '../src/product/commerce/overseas-commerce-engine.js'
 import { buildMagpieExportLink, classifyModelTier, clearRelayCooldowns, deriveCrossRelayModelPool, estimateSessionUsageLedger, evaluateModelRoutingMatrix, isRelayInCooldown, parseBatchModelInput, parseMagpieImportPayload, pickSmartTierSelection, recordRelayFailure, redactOutboundSecrets, RELAY_HUB_PRESETS } from '../src/product/models/relay-hub-engine.js'
-import { writebackRefusalNote } from '../src/product/app/desktop/edit-drafts-view.js'
+import { writebackRefusalNote } from '../src/product/app/desktop/composer/edit-drafts-view.js'
 import { parseSessionEditRecord } from '../src/product/app/desktop/session/session-edits.js'
 import { hydrateSessionWindowBagFromGeneral, readGeneralToggle, writeLocalJsonMap } from '../src/product/app/desktop/session/session-window-bag.js'
 import { SAGE_DESKTOP_CSS } from '../src/product/app/desktop/styles.js'
@@ -57,11 +57,11 @@ describe('AST paper-tiger census and four-stage closure guard (ADR-0429 D21)', (
 
     // ADR-0474 deleted ledger-pane.tsx with the 审计与账本 settings pane; the diagnostics
     // readout itself survives through client.ts / the diagnostics pane.
-    const modelSelectorSrc = readFileSync(join(desktopDir, 'model-selector.tsx'), 'utf8')
+    const modelSelectorSrc = readFileSync(join(desktopDir, 'composer/model-selector.tsx'), 'utf8')
     expect(modelSelectorSrc).toContain('clearRelayCooldowns()')
     expect(modelSelectorSrc).toContain('aria-label="清除路由冷却"')
 
-    const collabPageSrc = readFileSync(join(desktopDir, 'collaboration-page.tsx'), 'utf8')
+    const collabPageSrc = readFileSync(join(desktopDir, 'knowledge/collaboration-page.tsx'), 'utf8')
     expect(collabPageSrc).toContain('filterProjects(readout.projects, filter, query)')
     expect(collabPageSrc).toContain('filterIssues(readout.issues, filter, query)')
     expect(collabPageSrc).toContain('filterDiscussions(readout.discussions, filter, query)')
@@ -102,14 +102,14 @@ describe('AST paper-tiger census and four-stage closure guard (ADR-0429 D21)', (
   })
 
   it('Wave 115 (MERGE-03 Stop Automation-to-Knowledge Pollution, AUD-07 mtimeMs:size Cache & C-Class Dead Export Excision): verifies storage isolation and dead code removal', () => {
-    const obsSrc = readFileSync(join(desktopDir, 'observed-pages.tsx'), 'utf8')
+    const obsSrc = readFileSync(join(desktopDir, 'knowledge/observed-pages.tsx'), 'utf8')
     expect(obsSrc).not.toContain('`AUTO:')
 
     const smSrc = readFileSync(join(desktopDir, 'settings/settings-models.ts'), 'utf8')
     expect(smSrc).not.toContain('export function providerForVariant')
 
     const repoRoot = join(desktopDir, '../../../../../..')
-    const qdsSrc = readFileSync(join(repoRoot, 'apps/sage-shell/src/main/qoder-domain-stores.ts'), 'utf8')
+    const qdsSrc = readFileSync(join(repoRoot, 'apps/sage-shell/src/main/commerce/qoder-domain-stores.ts'), 'utf8')
     expect(qdsSrc).toContain('const domainStoreCountsCache = new Map')
   })
 
@@ -117,9 +117,9 @@ describe('AST paper-tiger census and four-stage closure guard (ADR-0429 D21)', (
     const repoRoot = join(desktopDir, '../../../../../..')
     const { checkManualStorageClaims } = await import('../../../scripts/gates/sage-manual-storage-claims.mjs')
     const manualText = readFileSync(join(repoRoot, 'docs/product/product-manual-sage-user-guide-and-closure-roadmap-stable.md'), 'utf8')
-    const qdsSrc = readFileSync(join(repoRoot, 'apps/sage-shell/src/main/qoder-domain-stores.ts'), 'utf8')
+    const qdsSrc = readFileSync(join(repoRoot, 'apps/sage-shell/src/main/commerce/qoder-domain-stores.ts'), 'utf8')
     const mainIdxSrc = (readFileSync(join(repoRoot, 'apps/sage-shell/src/main/index.ts'), 'utf8') + '\n' + readFileSync(join(repoRoot, 'apps/sage-shell/src/main/main-collaboration-knowledge-wiring.ts'), 'utf8') + '\n' + readFileSync(join(repoRoot, 'apps/sage-shell/src/main/main-session-satellites.ts'), 'utf8'))
-    const csbSrc = readFileSync(join(repoRoot, 'apps/sage-shell/src/main/commerce-session-bridge.ts'), 'utf8')
+    const csbSrc = readFileSync(join(repoRoot, 'apps/sage-shell/src/main/commerce/commerce-session-bridge.ts'), 'utf8')
     const verdict = checkManualStorageClaims({ manualText, sourceText: [qdsSrc, mainIdxSrc, csbSrc].join('\n') })
     expect(verdict.ok, verdict.violations.join('; ')).toBe(true)
 
@@ -128,7 +128,7 @@ describe('AST paper-tiger census and four-stage closure guard (ADR-0429 D21)', (
   })
 
   it('Wave 117 (AUD-28 About Sage Real Diagnostics & AUD-06 Insights Domain Store Counts): verifies About modal diagnostics binding and live Insights M4 ledger count', () => {
-    const pageSrc = (readFileSync(join(desktopDir, 'page.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer/composer-materials-entry.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer/composer-inputs-entry.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer/composer-expert-picker.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer/composer-bindings-row.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer/composer-context-ring.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-home-content.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-sidebar-shell.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-composer.tsx'), 'utf8'))
+    const pageSrc = (readFileSync(join(desktopDir, 'page.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer/composer-materials-entry.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer/composer-inputs-entry.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer/composer-expert-picker.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer/composer-bindings-row.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer/composer-context-ring.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-home-content.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-sidebar-shell.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer/desktop-composer.tsx'), 'utf8'))
     expect(pageSrc).toContain("{diagnostics?.harnessVersion ?? '—'}")
     expect(pageSrc).toContain("{diagnostics?.profileGeneration ?? '—'}")
 
@@ -145,7 +145,7 @@ describe('AST paper-tiger census and four-stage closure guard (ADR-0429 D21)', (
     const mainIdxSrc = (readFileSync(join(repoRoot, 'apps/sage-shell/src/main/index.ts'), 'utf8') + '\n' + readFileSync(join(repoRoot, 'apps/sage-shell/src/main/main-collaboration-knowledge-wiring.ts'), 'utf8'))
     expect(mainIdxSrc).toContain('writeExtensionsCategoryLayer(paths, cat,')
 
-    const mcpFormSrc = readFileSync(join(desktopDir, 'mcp-form.tsx'), 'utf8')
+    const mcpFormSrc = readFileSync(join(desktopDir, 'extensions/mcp-form.tsx'), 'utf8')
     expect(mcpFormSrc).toContain('JSON 语法解析失败；本次修改不会保存或导入。')
   })
 
@@ -188,16 +188,16 @@ describe('AST paper-tiger census and four-stage closure guard (ADR-0429 D21)', (
   it('Wave 123 (AUD-12 Extension Market Category & Sort Filtering for Plugins and Connectors): verifies category maps for plugins and connectors', () => {
     // The plugin market moved to the real curated registry (plugin-market.tsx): category
     // filtering rides `registryEntryMatches`, so the closed plugin map's home is there now.
-    const pluginSrc = readFileSync(join(desktopDir, 'plugin-market.tsx'), 'utf8')
+    const pluginSrc = readFileSync(join(desktopDir, 'extensions/plugin-market.tsx'), 'utf8')
     expect(pluginSrc).toContain('PLUGIN_MARKET_REGISTRY')
     expect(pluginSrc).toContain('registryEntryMatches')
-    const mktSrc = readFileSync(join(desktopDir, 'extensions-market.tsx'), 'utf8')
+    const mktSrc = readFileSync(join(desktopDir, 'extensions/extensions-market.tsx'), 'utf8')
     expect(mktSrc).toContain('const CONNECTOR_CATEGORY_MAP: Readonly<Record<string, readonly string[]>>')
   })
 
   it('Wave 124 (70th Milestone — AUD-25 ListingReworkLedger Atomic Store Reuse & AUD-31 Cross-Matter Tool Results Isolation): verifies zero cross-matter leakage and shared atomic store', async () => {
     const repoRoot = join(desktopDir, '../../../../../..')
-    const csbSrc = readFileSync(join(repoRoot, 'apps/sage-shell/src/main/commerce-session-bridge.ts'), 'utf8')
+    const csbSrc = readFileSync(join(repoRoot, 'apps/sage-shell/src/main/commerce/commerce-session-bridge.ts'), 'utf8')
     expect(csbSrc).toContain('readJsonArrayWithCorruptBackup<ListingReworkLedgerEntry>')
     expect(csbSrc).toContain('appendBoundedJsonArray0600<ListingReworkLedgerEntry>')
 
@@ -315,7 +315,7 @@ describe('AST paper-tiger census and four-stage closure guard (ADR-0429 D21)', (
 
   it('Wave 137 (AUD-24 Sub-800 Line Threshold for page.tsx via desktop-composer.tsx): verifies page.tsx is under 800 lines', () => {
     const pgLines = readFileSync(join(desktopDir, ['page', 'tsx'].join('.')), 'utf8').split('\n').length
-    const compLines = readFileSync(join(desktopDir, 'desktop-composer.tsx'), 'utf8').split('\n').length
+    const compLines = readFileSync(join(desktopDir, 'composer/desktop-composer.tsx'), 'utf8').split('\n').length
     expect(pgLines).toBeLessThan(800)
     expect(compLines).toBeGreaterThan(500)
   })

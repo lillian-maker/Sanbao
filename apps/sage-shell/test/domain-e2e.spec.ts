@@ -27,7 +27,7 @@ import {
   readUsageThresholdValues,
   type NotificationSettingsValues,
 } from '../src/appservice/contracts.js'
-import type { SettingsSnapshot } from '../src/main/settings.js'
+import type { SettingsSnapshot } from '../src/main/settings/settings.js'
 
 const roots: string[] = []
 afterEach(() => { for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true }) })

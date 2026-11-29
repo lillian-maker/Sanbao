@@ -4,7 +4,7 @@ import { resolve } from 'node:path'
 import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { OrchestrationPage } from '../../src/product/app/desktop/orchestration-page.js'
+import { OrchestrationPage } from '../../src/product/app/desktop/experts/orchestration-page.js'
 
 /** B6/B7 (ADR-0438 D9): the orchestration page's honest skeleton and the two pinned breakpoints.
  *

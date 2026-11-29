@@ -9,7 +9,7 @@
 import type { ReactNode } from 'react'
 import { FirstRunFrame } from './first-run-frame.js'
 import { PRODUCT_CLAIMS } from './product-claims.js'
-import { Icon } from './icons.js'
+import { Icon } from './ui/icons.js'
 
 export function LoginPage({ busy, notice, onLogin, onTrial }: {
   readonly busy: boolean

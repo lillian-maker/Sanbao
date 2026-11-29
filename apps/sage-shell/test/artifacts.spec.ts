@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { createArtifacts, kindOf } from '../src/main/artifacts.js'
+import { createArtifacts, kindOf } from '../src/main/matter/artifacts.js'
 
 /**
  * Ticket 015 (US-031~038/040/042): cards from the session's own observation feed.

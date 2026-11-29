@@ -989,7 +989,7 @@ describe('attachments ride the one send path (014)', () => {
     const bindingsFile = join(dir, 'sessions', 'bindings.json')
     await mkdir(join(dir, 'sessions'), { recursive: true })
     await writeFile(bindingsFile, '{corrupt-bindings', 'utf8')
-    const { createPendingInputs } = await import('../src/main/pending-inputs.js')
+    const { createPendingInputs } = await import('../src/main/session/pending-inputs.js')
     const { randomBytes } = await import('node:crypto')
     const pending = createPendingInputs({
       pendingDir: join(dir, 'pending'),

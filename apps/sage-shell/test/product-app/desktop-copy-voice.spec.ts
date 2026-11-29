@@ -3,7 +3,7 @@ import { basename, dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 
-import { describeReasonFamily, explainRefusal, recentRefusals } from '../../src/product/app/desktop/reason-copy.js'
+import { describeReasonFamily, explainRefusal, recentRefusals } from '../../src/product/app/desktop/ui/reason-copy.js'
 
 /** B3 (2026-11-15): page copy speaks the user's language. A machine reason code must not be
  *  interpolated into a visible sentence (`…（${x.code}）`); it goes through `explainRefusal`

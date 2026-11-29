@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 
-import type { DesktopRouteMetrics } from '../route-metrics-parsers.js'
+import type { DesktopRouteMetrics } from './route-metrics-parsers.js'
 
 /** A17: the models pane's per-route usage section. Extracted so the pane stays under the 800-line
  *  census cap; it renders only what the reader produced, and says so when nothing is attributed. */

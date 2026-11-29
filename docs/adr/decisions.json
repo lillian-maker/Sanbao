@@ -21936,7 +21936,7 @@
           "id": "D2",
           "text": "本批迁移 src/main 的 session/matter/inbox/workspace/memory/notification/source 与 desktop 的 session/settings/composer/inbox/workspace/client/matter/market，共 143 个文件。",
           "constraints": [
-            "main 的 app-*、main-*、runtime-*、sanbao-* 与 desktop 的 styles* 留在顶层",
+            "main 的 app-*、main-*、runtime-*、sanbao-* 与 desktop 的 styles* 留在顶层〔runtime-*、sanbao-* 已由 ADR-0560 迁入模块目录〕",
             "打包脚本按固定路径加载的文件不得移动，除非同一提交改打包输入"
           ]
         },
@@ -21992,6 +21992,46 @@
           "constraints": [
             "给 dispatch 步新增操作且其 actionScope 未声明时，走 publication 封印流程并由用户签认 owner decision",
             "该用例同时钉住 dispatch 步的操作清单，清单变化必须显式修改用例"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0560",
+      "title": "ADR-0560 · main/ 与 desktop/ 的全部业务文件进模块子目录，顶层名单由门禁执行",
+      "status": "accepted（2026-11-29）",
+      "date": "2026-11-29",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "src/main 与 src/product/app/desktop 的业务文件全部住在模块子目录；顶层只留组合根、接线、入口与跨模块共用件。",
+          "constraints": [
+            "只改位置与路径，不改行为、文件名与导出",
+            "子目录属于原来的层"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "顶层文件名单与模块目录名登记在 sage-architecture-rules 的 MODULE_ROSTERS，由门禁执行。",
+          "constraints": [
+            "名单之外的顶层源文件判红",
+            "名单条目无对应文件判红，名单只减不增",
+            "未登记的模块子目录判红",
+            "新增顶层条目或模块目录须有决策记录"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "移动被打包脚本、探针或维护脚本按路径加载的文件时，同一提交改这些脚本；scripts-lib-imports 用例核对每条构建产物路径都有源文件。",
+          "constraints": [
+            "覆盖 apps/sage-shell/scripts、apps/sage-shell/test/support 与 packaging-sage/scripts"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "逐文件归属表不保留；目录树是文件归属的唯一事实，模块职责写在 docs/architecture.md。",
+          "constraints": [
+            "不得另建逐文件清单"
           ]
         }
       ]

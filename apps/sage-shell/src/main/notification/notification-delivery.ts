@@ -34,7 +34,7 @@ import {
   type NotificationWriteRequest,
 } from '../../appservice/contracts.js'
 
-import type { SettingsSnapshot } from '../settings.js'
+import type { SettingsSnapshot } from '../settings/settings.js'
 
 export interface NotificationDeliveryDeps {
   /** The ledger write — the caller passes the raw store write. */

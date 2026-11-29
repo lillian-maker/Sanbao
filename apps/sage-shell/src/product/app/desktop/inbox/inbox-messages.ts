@@ -1,5 +1,5 @@
 /** Renderer-side contract for the inbox-message route (`/.sage/inbox/messages`,
- *  Figma S047–S053, DB-7). The wire shapes mirror `src/main/inbox-message-store.ts`
+ *  Figma S047–S053, DB-7). The wire shapes mirror `src/main/inbox/inbox-message-store.ts`
  *  records; main owns persistence, this module owns only the read/write side the
  *  收件 page consumes. `message-record` is the poller's act — the renderer never
  *  fabricates inbound items; it only reads the ledger and triages it

@@ -4,14 +4,14 @@ export * from '../lifecycle-actions.js'
 export * from './client-bootstrap.js'
 export * from './client-drafts-parser.js'
 import { parseAcceptance, parseAutomation, parseDomain, parseNotifications, parseScheduleCatalog, type DesktopAcceptance, type DesktopAutomation, type DesktopDomain, type DesktopNotifications, type DesktopScheduleCatalog } from '../lifecycle-actions.js'
-import { parseModelConfigRouteMetrics, parseRoutingPolicy } from '../route-metrics-parsers.js'
-import { parseToolsCatalog, type DesktopToolsCatalog } from '../tools-catalog-parser.js'
+import { parseModelConfigRouteMetrics, parseRoutingPolicy } from '../settings/route-metrics-parsers.js'
+import { parseToolsCatalog, type DesktopToolsCatalog } from '../settings/tools-catalog-parser.js'
 import { parseArtifacts, parseMatterAdmin, parseMatterList, parseMonitor, parseOnboarding, parsePlaybookRuns, parsePlaybooks, parseReviews, parseUsage, parseUsageTokens, parseReadoutCollaboration, parseReadoutDiagnostics, parseReadoutKnowledge, parseSettingsLeaves, type DesktopReadoutCollaboration, type DesktopReadoutDiagnostics, type DesktopReadoutKnowledge } from './client-readout-parsers.js'
 import { SAGE_REQUEST_TIMEOUT_MS, SAGE_STATE_PATH, type SageViewState } from '../../../contracts.js'
 import { parseDesktopSession, type DesktopSession } from '../session/session.js'
-import type { DesktopExpertRoster } from '../expert-runtime-state.js'
-import { parseEditDraftSlot, type DesktopEditDraftSlot } from '../edit-drafts.js'
-import { parseDesktopAttachmentStatus, type DesktopAttachmentStatus } from '../attachments.js'
+import type { DesktopExpertRoster } from '../experts/expert-runtime-state.js'
+import { parseEditDraftSlot, type DesktopEditDraftSlot } from '../composer/edit-drafts.js'
+import { parseDesktopAttachmentStatus, type DesktopAttachmentStatus } from '../composer/attachments.js'
 import { isRecord } from '../../../../base/record.js'
 
 export type DesktopRead =
@@ -27,7 +27,7 @@ export type DesktopRead =
       readonly matterLinks?: DesktopMatterLinks
       readonly activeContext?: DesktopActiveContext
       /** A17: the per-route telemetry aggregate; absent when the producer predates it. */
-      readonly modelConfig?: { readonly routeMetrics?: import('../route-metrics-parsers.js').DesktopRouteMetrics, readonly routing?: import('../route-metrics-parsers.js').DesktopRoutingPolicy }
+      readonly modelConfig?: { readonly routeMetrics?: import('../settings/route-metrics-parsers.js').DesktopRouteMetrics, readonly routing?: import('../settings/route-metrics-parsers.js').DesktopRoutingPolicy }
       /** A11: the global tool catalog; absent when the producer predates it. */
       readonly toolsCatalog?: DesktopToolsCatalog
       /** ADR-0300: the artifact slot (cards + the one side-preview state). */

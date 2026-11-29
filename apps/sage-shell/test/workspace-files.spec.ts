@@ -137,7 +137,7 @@ describe('using a reference re-checks the version before reading', () => {
   })
 
   it('turns thrown BridgeCallError into named refusals across file references, candidates, and run logs (ADR-0426 D8)', async () => {
-    const { createRunLogs } = await import('../src/main/run-logs.js')
+    const { createRunLogs } = await import('../src/main/observability/run-logs.js')
     let shouldThrow = false
     const throwingBridge = async () => {
       if (shouldThrow) {

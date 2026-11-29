@@ -1384,10 +1384,10 @@ function deviceInstanceConfigAdmissionViolations(input) {
     : readDefaultRepoText('apps/sage-shell/src/appservice/device-instance-config-admission.ts')
   const credentialText = typeof input?.instanceCredentialText === 'string'
     ? input.instanceCredentialText
-    : readDefaultRepoText('apps/sage-shell/src/main/instance-credential.ts')
+    : readDefaultRepoText('apps/sage-shell/src/main/authority/instance-credential.ts')
   const modelConfigText = typeof input?.modelConfigText === 'string'
     ? input.modelConfigText
-    : readDefaultRepoText('apps/sage-shell/src/main/model-config.ts')
+    : readDefaultRepoText('apps/sage-shell/src/main/settings/model-config.ts')
 
   if (
     !admissionText.includes('export function admitDeviceInstanceConfig(')
@@ -1962,7 +1962,7 @@ function sessionPromptRegistryViolations(input) {
   if (!derivationText.includes('export function capabilityAdapterMappingDigest')
     || !derivationText.includes('export function capabilityRegistryDescriptorDigest')
     || !inventoryText.includes("from './capability-entry-derivation.js'")
-    || !registryText.includes("from '../capability-entry-derivation.js'")) {
+    || !registryText.includes("from '../runtime/capability-entry-derivation.js'")) {
     violations.push('the derivation forma must stay single-sourced across the inventory producer and the registry step')
   }
   return violations
@@ -3939,13 +3939,13 @@ export function checkSageRouteAuthority(input) {
     failGlobal('the saved-model-routes surface (ADR-0339) lost its grammar, single call site or unavailable-first default')
   }
 
-  const projectionReadOwnerMatches = input.mainIndexText.includes("import { projectionReadScope } from './projection-read-scope.js'")
+  const projectionReadOwnerMatches = input.mainIndexText.includes("import { projectionReadScope } from './authority/projection-read-scope.js'")
     && input.mainIndexText.includes('const scope = projectionReadScope.current()')
     // T03 (authorised wiring): the read-policy ports are bound to one memoised main-owned policy —
     // selection-time matter.read grants and per-operation projection.read grants over the
     // instance-local organization policy (local-read only). The previous explicit-absent pins
     // must not return, and the per-request rebuild (which would drop the bound-scope ledger) is a drift.
-    && input.mainIndexText.includes("import { createProjectionReadPolicy, type ProjectionReadPolicy } from './projection-read-policy.js'")
+    && input.mainIndexText.includes("import { createProjectionReadPolicy, type ProjectionReadPolicy } from './authority/projection-read-policy.js'")
     && input.mainIndexText.includes('let readPolicy: ProjectionReadPolicy | null = null')
     && input.mainIndexText.includes('authorizeMatterRead: (request) => readPolicyFor().authorizeMatterRead(request)')
     && input.mainIndexText.includes('authorizeProjectionRead: (request) => readPolicyFor().authorizeProjectionRead(request)')

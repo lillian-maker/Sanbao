@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 
-import { Icon, type DesktopIconName } from '../icons.js'
+import { Icon, type DesktopIconName } from '../ui/icons.js'
 import { formatDuration } from './session-artifact-rail.js'
 import { processToolAction } from './session-copy.js'
 import type { DesktopToolResult, DesktopToolResults, DesktopTurnProcess } from './session.js'

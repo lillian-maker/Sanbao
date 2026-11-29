@@ -1,9 +1,9 @@
 /** @vitest-environment jsdom */
-import { recentRefusals } from '../../src/product/app/desktop/reason-copy.js'
+import { recentRefusals } from '../../src/product/app/desktop/ui/reason-copy.js'
 import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { AutomationPage } from '../../src/product/app/desktop/observed-pages.js'
+import { AutomationPage } from '../../src/product/app/desktop/knowledge/observed-pages.js'
 import type { DesktopAutomation } from '../../src/product/app/desktop/lifecycle-actions.js'
 
 /** R11 UI half: the ledger is main's real state, and no word here may upgrade a skip into a
