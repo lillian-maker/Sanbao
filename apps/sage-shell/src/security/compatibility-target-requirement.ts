@@ -6,6 +6,7 @@ import { compareCodeUnits } from '../base/ordering.js'
 import { freezeDeep } from '../base/freeze.js'
 import { canonicalJson } from '../base/canonical-json.js'
 import { exactString } from '../base/exact-string.js'
+import { exactTimestamp } from '../base/exact-timestamp.js'
 
 export type CompatibilityTargetRequirementStateV1 = 'active' | 'revoked'
 
@@ -184,7 +185,6 @@ const POLICY_IDENTITY = /^[a-z][a-z0-9._-]{0,31}:sage(?:[._-][a-z0-9][a-z0-9._-]
 const ACTION_SCOPE = /^[a-z][a-z0-9._:-]{0,127}$/u
 const DECISION_ID = /^decision:sage(?:[._-][a-z0-9][a-z0-9._-]*)?$/u
 const OWNER_ID = /^owner:sage(?:[._-][a-z0-9][a-z0-9._-]*)?$/u
-const ISO_UTC_TIMESTAMP = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d{3})?Z$/u
 const EXACT_SEMVER =
   /^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/u
 const EXACT_CALENDAR_VERSION = /^(\d{4})-(\d{2})-(\d{2})$/u
@@ -332,31 +332,6 @@ function exactArray(value: unknown): readonly unknown[] | undefined {
 
 function exactBoolean(value: unknown): boolean | undefined {
   return typeof value === 'boolean' ? value : undefined
-}
-
-function exactTimestamp(value: unknown): string | undefined {
-  const timestamp = exactString(value, ISO_UTC_TIMESTAMP, 24)
-  if (timestamp === undefined) return undefined
-  const match = ISO_UTC_TIMESTAMP.exec(timestamp)
-  if (match === null) return undefined
-  const year = Number(match[1])
-  const month = Number(match[2])
-  const day = Number(match[3])
-  const hour = Number(match[4])
-  const minute = Number(match[5])
-  const second = Number(match[6])
-  const leapYear = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0)
-  const daysInMonth = [31, leapYear ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
-  if (
-    month < 1 ||
-    month > 12 ||
-    day < 1 ||
-    day > daysInMonth[month - 1]! ||
-    hour > 23 ||
-    minute > 59 ||
-    second > 59
-  ) return undefined
-  return timestamp
 }
 
 function exactVersion(value: unknown): string | undefined {

@@ -4,6 +4,7 @@
 
 | 编号 | 标题 | 状态 | 决策记录 |
 | --- | --- | --- | --- |
+| ADR-0567 | `exactTimestamp`/`parseExactTimestamp` 只有一个定义：`base/exact-timestamp.ts`（结构化校验，等价性经 3,569 输入属性测试先行证明）；URN 铸造异名副本 6 份归一到 `hashUrn`。 | accepted（2026-11-29） | [Note](../notes/implemented/architecture/2026-11-29-canonical-exact-timestamp.md) |
 | ADR-0566 | `exactString` 只有一个定义：`base/exact-string.ts`（10 → 1）；canonical 无默认长度上限，14 处依赖默认 256 的调用补显式上限，其余调用不变。 | accepted（2026-11-29） | [Note](../notes/implemented/architecture/2026-11-29-canonical-exact-string.md) |
 | ADR-0565 | `nonEmpty` 只有一个定义：`base/non-empty.ts`（9 → 1）；`hashUrn` 只有一个定义：`security/hash-urn.ts`（3 → 1，URN 格式封存不变；`security` 不得依赖 `profile/digest.ts`，故不进 `base/` 也不复用 `sha256Hex`）。 | accepted（2026-11-29） | [Note](../notes/implemented/architecture/2026-11-29-canonical-nonempty-and-hashurn.md) |
 | ADR-0564 | 桌面请求原语 `timeoutSignal` 与 `identityRefusal` 只有一个定义：`desktop/client/client-request.ts`（3 → 1、7 → 1）；`post` 与内联 `fetch` 不归一——各调用面的应答契约不同。 | accepted（2026-11-29） | [Note](../notes/implemented/architecture/2026-11-29-canonical-desktop-request-primitives.md) |

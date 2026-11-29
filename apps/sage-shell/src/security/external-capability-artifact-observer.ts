@@ -12,6 +12,7 @@ import { compareCodeUnits } from '../base/ordering.js'
 import { freezeDeep } from '../base/freeze.js'
 import { canonicalJson } from '../base/canonical-json.js'
 import { exactString } from '../base/exact-string.js'
+import { hashUrn } from './hash-urn.js'
 
 export type ExternalCapabilityArtifactObserverFailureCode =
   | 'artifact-manifest-invalid'
@@ -183,10 +184,6 @@ function hash(value: string): string {
 
 function contentDigest(value: string): string {
   return `sha256:${hash(value)}`
-}
-
-function urnDigest(namespace: string, value: string): string {
-  return `urn:sage:${namespace}:sha256:${hash(value)}`
 }
 
 function inspectPlainRecord(value: unknown): PlainRecord | undefined {
@@ -556,7 +553,7 @@ async function observe(input: ObserveExternalCapabilityArtifactInputV1, manifest
     }))
     componentObservations.push({ component, entries, artifactDigest })
   }
-  const manifestDigest = urnDigest('external-capability-execution-manifest', canonicalJson(manifest))
+  const manifestDigest = hashUrn('external-capability-execution-manifest', canonicalJson(manifest))
   if (!MANIFEST_DIGEST.test(manifestDigest)) throw new ObserverError('artifact-observation-invalid')
   const components = componentObservations.map(({ component, artifactDigest }) => ({
     logicalRole: component.logicalRole,
@@ -583,7 +580,7 @@ async function observe(input: ObserveExternalCapabilityArtifactInputV1, manifest
     executablePolicyDigest,
     linkTopologyDigest,
   })
-  const launchEvidenceDigest = urnDigest('external-capability-launch-evidence', canonicalJson({
+  const launchEvidenceDigest = hashUrn('external-capability-launch-evidence', canonicalJson({
     executionManifestDigest: manifestDigest,
     launch: manifest.launch,
   }))
@@ -595,7 +592,7 @@ async function observe(input: ObserveExternalCapabilityArtifactInputV1, manifest
     launchEvidenceDigest,
     artifactSubject,
   }
-  const artifactEvidenceDigest = urnDigest('external-capability-artifact-evidence', canonicalJson(body))
+  const artifactEvidenceDigest = hashUrn('external-capability-artifact-evidence', canonicalJson(body))
   if (!ARTIFACT_EVIDENCE_DIGEST.test(artifactEvidenceDigest)) throw new ObserverError('artifact-observation-invalid')
   return {
     ...body,
@@ -624,7 +621,7 @@ export function canonicalizeExternalCapabilityExecutionManifest(value: unknown):
 }
 
 export function computeExternalCapabilityExecutionManifestDigest(value: unknown): string {
-  return urnDigest('external-capability-execution-manifest', canonicalizeExternalCapabilityExecutionManifest(value))
+  return hashUrn('external-capability-execution-manifest', canonicalizeExternalCapabilityExecutionManifest(value))
 }
 
 export function createExternalCapabilityArtifactObserver(): Readonly<{

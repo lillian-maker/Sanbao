@@ -22175,6 +22175,39 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0567",
+      "title": "ADR-0567 · exactTimestamp 与 URN 铸造各只有一个定义",
+      "status": "accepted（2026-11-29）",
+      "date": "2026-11-29",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "exactTimestamp 与 parseExactTimestamp 的唯一定义在 apps/sage-shell/src/base/exact-timestamp.ts，采用结构化校验。",
+          "constraints": [
+            "其他源文件不得定义 exactTimestamp/parseTimestamp/parseExactTimestamp",
+            "接受集与归一前逐点相同",
+            "不依赖 Date.parse 的日历校验行为"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "urn:sage:<namespace>:sha256:<hex> 的铸造只有 security/hash-urn.ts 的 hashUrn；异名副本（digest/urn/urnDigest）同样禁止。",
+          "constraints": [
+            "命名空间必须由调用点显式给出",
+            "裸 sha256 hex（无 urn 前缀）不是同一函数",
+            "不得改变任何封存摘要的输出"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "parseExactTimestamp 的 milliseconds 保留 Date.UTC 的 year 0–99 映射怪癖原样；修复须独立决策。",
+          "constraints": [
+            "归一批不得夹带行为修复"
+          ]
+        }
+      ]
     }
   ]
 }

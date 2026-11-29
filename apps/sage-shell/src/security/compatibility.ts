@@ -7,6 +7,7 @@ import type {
 } from '../domain/business-matter.js'
 import { compareCodeUnits } from '../base/ordering.js'
 import { exactString } from '../base/exact-string.js'
+import { exactTimestamp } from '../base/exact-timestamp.js'
 import { hashUrn } from './hash-urn.js'
 
 export type CompatibilityUnknownCode =
@@ -194,7 +195,6 @@ const MATRIX_SCHEMA_VERSION = 'sage.compatibility-matrix.v1'
 const CANONICALIZATION_VERSION = 'sage.compatibility-canonical-json.v1'
 const MATRIX_SEMANTIC_VERSION = '1.0.0'
 const MATRIX_AUTHORITY_IDENTITY = 'authority:sage-compatibility'
-const ISO_UTC_TIMESTAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{3})?Z$/u
 const TARGET_DIGEST = /^urn:sage:compatibility-target:sha256:[0-9a-f]{64}$/u
 const INVENTORY_DIGEST = /^urn:sage:runtime-inventory:sha256:[0-9a-f]{64}$/u
 const MATRIX_ID = /^urn:sage:compatibility-matrix:sha256:[0-9a-f]{64}$/u
@@ -290,17 +290,6 @@ function exactArray(value: unknown): readonly unknown[] | undefined {
   } catch {
     return undefined
   }
-}
-
-function exactTimestamp(value: unknown): string | undefined {
-  const timestamp = exactString(value)
-  if (timestamp === undefined || !ISO_UTC_TIMESTAMP.test(timestamp)) return undefined
-  const milliseconds = Date.parse(timestamp)
-  if (Number.isNaN(milliseconds)) return undefined
-  const normalized = timestamp.includes('.')
-    ? timestamp
-    : timestamp.replace(/Z$/u, '.000Z')
-  return new Date(milliseconds).toISOString() === normalized ? timestamp : undefined
 }
 
 function exactNonNegativeInteger(value: unknown): number | undefined {

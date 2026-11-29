@@ -1,8 +1,9 @@
-import { createHash } from 'node:crypto'
 import { types as utilTypes } from 'node:util'
 import { freezeDeep } from '../base/freeze.js'
 import { canonicalJson } from '../base/canonical-json.js'
 import { exactString } from '../base/exact-string.js'
+import { parseExactTimestamp } from '../base/exact-timestamp.js'
+import { hashUrn } from './hash-urn.js'
 
 export type ExternalCapabilityAvailabilityFailureCode =
   | 'availability-invalid'
@@ -114,8 +115,6 @@ const GENERATION = /^[a-z0-9][a-z0-9-]{0,63}$/u
 const CONNECTION_GENERATION = /^connection:sage\.[a-z0-9][a-z0-9._-]{0,127}$/u
 const BOOT_ID = /^sage-host:[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u
 const OPERATION_ID = /^[a-z][a-z0-9._-]{0,127}$/u
-const ISO_UTC_TIMESTAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{3})?Z$/u
-
 const TRANSPORT_STATES: readonly ExternalCapabilityTransportStateV1[] = [
   'connected',
   'disconnected',
@@ -164,15 +163,6 @@ interface PlainRecordSnapshot {
 type ParseResult<T> =
   | Readonly<{ readonly ok: true; readonly value: T }>
   | Readonly<{ readonly ok: false; readonly code: ExternalCapabilityAvailabilityFailureCode }>
-
-interface ParsedTimestamp {
-  readonly text: string
-  readonly milliseconds: number
-}
-
-function digest(value: string): string {
-  return `urn:sage:external-capability-availability:sha256:${createHash('sha256').update(value, 'utf8').digest('hex')}`
-}
 
 function success<T>(value: T): ExternalCapabilityAvailabilityResult<T> {
   return Object.freeze({ ok: true as const, value: freezeDeep(value) })
@@ -225,26 +215,6 @@ function exactRecord(
   if (requiredKeys.some((key) => !inspected.keys.includes(key))
     || inspected.keys.some((key) => !allowed.has(key))) return undefined
   return inspected.values
-}
-
-function parseTimestamp(value: unknown): ParsedTimestamp | undefined {
-  const text = exactString(value, ISO_UTC_TIMESTAMP, 24)
-  if (text === undefined) return undefined
-  const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.(\d{3}))?Z$/u.exec(text)
-  if (match === null) return undefined
-  const year = Number(match[1])
-  const month = Number(match[2])
-  const day = Number(match[3])
-  const hour = Number(match[4])
-  const minute = Number(match[5])
-  const second = Number(match[6])
-  const milliseconds = Number(match[7] ?? '0')
-  const leap = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0)
-  const daysInMonth = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][month - 1]
-  if (daysInMonth === undefined || month < 1 || month > 12 || day < 1 || day > daysInMonth
-    || hour > 23 || minute > 59 || second > 59) return undefined
-  const utcMilliseconds = Date.UTC(year, month - 1, day, hour, minute, second, milliseconds)
-  return Number.isFinite(utcMilliseconds) ? { text, milliseconds: utcMilliseconds } : undefined
 }
 
 function parseHostBinding(value: unknown): ParseResult<ExternalCapabilityAvailabilityHostBindingV1> {
@@ -359,8 +329,8 @@ function parseBody(value: unknown): ParseResult<ExternalCapabilityAvailabilityBo
       return rejected('availability-preflight-invalid')
     }
   }
-  const observedAt = parseTimestamp(record.observedAt)
-  const expiresAt = parseTimestamp(record.expiresAt)
+  const observedAt = parseExactTimestamp(record.observedAt)
+  const expiresAt = parseExactTimestamp(record.expiresAt)
   if (observedAt === undefined || expiresAt === undefined || expiresAt.milliseconds <= observedAt.milliseconds) {
     return rejected('availability-invalid')
   }
@@ -464,7 +434,7 @@ function parseSealed(value: unknown): ParseResult<ExternalCapabilityAvailability
     actionability: 'blocked' as const,
     availabilityDigest,
   }
-  if (availabilityDigest !== digest(canonicalJson(canonicalSealed(sealed)))) {
+  if (availabilityDigest !== hashUrn('external-capability-availability', canonicalJson(canonicalSealed(sealed)))) {
     return rejected('availability-digest-mismatch')
   }
   return parsed(sealed)
@@ -482,7 +452,7 @@ export function canonicalizeExternalCapabilityAvailability(value: unknown): stri
 }
 
 export function computeExternalCapabilityAvailabilityDigest(value: unknown): string {
-  return digest(canonicalizeExternalCapabilityAvailability(value))
+  return hashUrn('external-capability-availability', canonicalizeExternalCapabilityAvailability(value))
 }
 
 export function sealExternalCapabilityAvailability(
@@ -497,7 +467,7 @@ export function sealExternalCapabilityAvailability(
   }
   return success({
     ...sealedWithoutDigest,
-    availabilityDigest: digest(canonicalJson(canonicalSealed(sealedWithoutDigest))),
+    availabilityDigest: hashUrn('external-capability-availability', canonicalJson(canonicalSealed(sealedWithoutDigest))),
   })
 }
 
@@ -513,9 +483,9 @@ export function verifyExternalCapabilityAvailabilityFreshness(
 ): ExternalCapabilityAvailabilityResult<ExternalCapabilityAvailabilityV1> {
   const availability = parseSealed(input.availability)
   if (!availability.ok) return failure(availability.code)
-  const evaluatedAt = parseTimestamp(input.evaluatedAt)
-  const observedAt = parseTimestamp(availability.value.observedAt)
-  const expiresAt = parseTimestamp(availability.value.expiresAt)
+  const evaluatedAt = parseExactTimestamp(input.evaluatedAt)
+  const observedAt = parseExactTimestamp(availability.value.observedAt)
+  const expiresAt = parseExactTimestamp(availability.value.expiresAt)
   if (evaluatedAt === undefined || observedAt === undefined || expiresAt === undefined) {
     return failure('availability-invalid')
   }

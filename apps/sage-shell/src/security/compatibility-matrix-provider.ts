@@ -11,6 +11,7 @@ import { compareCodeUnits } from '../base/ordering.js'
 import { freezeDeep } from '../base/freeze.js'
 import { hashUrn } from './hash-urn.js'
 import { exactString } from '../base/exact-string.js'
+import { exactTimestamp } from '../base/exact-timestamp.js'
 
 export interface CompatibilityMatrixBundleArtifactV2 {
   readonly matrixId: string
@@ -114,7 +115,6 @@ const REVOCATION_SOURCE_ID =
   /^urn:sage:compatibility-matrix-revocation-source:sha256:[0-9a-f]{64}$/u
 const TARGET_SEMANTIC_DIGEST = /^urn:sage:target-semantic:sha256:[0-9a-f]{64}$/u
 const RUNTIME_DESCRIPTOR_DIGEST = /^urn:sage:runtime-descriptor:sha256:[0-9a-f]{64}$/u
-const ISO_UTC_TIMESTAMP = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d{3})?Z$/u
 const MAX_MATRIX_BYTES = 4_000_000
 const MAX_ARTIFACTS = 256
 const MAX_REVOCATIONS = 1_024
@@ -280,30 +280,6 @@ function exactArray(value: unknown, maxLength: number): readonly unknown[] | und
   } catch {
     return undefined
   }
-}
-
-function exactTimestamp(value: unknown): string | undefined {
-  const timestamp = exactString(value, ISO_UTC_TIMESTAMP, 24)
-  if (timestamp === undefined) return undefined
-  const match = ISO_UTC_TIMESTAMP.exec(timestamp)
-  if (match === null) return undefined
-  const year = Number(match[1])
-  const month = Number(match[2])
-  const day = Number(match[3])
-  const hour = Number(match[4])
-  const minute = Number(match[5])
-  const second = Number(match[6])
-  const leapYear = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0)
-  const daysInMonth = [31, leapYear ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
-  return month >= 1 &&
-    month <= 12 &&
-    day >= 1 &&
-    day <= daysInMonth[month - 1]! &&
-    hour <= 23 &&
-    minute <= 59 &&
-    second <= 59
-    ? timestamp
-    : undefined
 }
 
 function exactDigest(value: unknown): string | undefined {

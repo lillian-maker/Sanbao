@@ -8,6 +8,7 @@ import type {
 } from '../domain/business-matter.js'
 import { freezeDeep } from '../base/freeze.js'
 import { exactString } from '../base/exact-string.js'
+import { exactTimestamp } from '../base/exact-timestamp.js'
 
 export type IdentityPolicyDenialCode =
   | 'invalid-request'
@@ -157,8 +158,6 @@ const DENIAL_REASONS: Readonly<Record<IdentityPolicyDenialCode, string>> = {
   'policy-decision-requirement-denied': 'The organization policy does not match the declared decision requirement.',
 }
 
-const ISO_UTC_TIMESTAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{3})?Z$/u
-
 function denied(code: IdentityPolicyDenialCode): DeniedIdentityPolicyResolution {
   return Object.freeze({
     kind: 'denied' as const,
@@ -250,17 +249,6 @@ function exactArray(value: unknown): readonly unknown[] | undefined {
   } catch {
     return undefined
   }
-}
-
-function exactTimestamp(value: unknown): string | undefined {
-  const timestamp = exactString(value)
-  if (timestamp === undefined || !ISO_UTC_TIMESTAMP.test(timestamp)) return undefined
-  const milliseconds = Date.parse(timestamp)
-  if (Number.isNaN(milliseconds)) return undefined
-  const normalized = timestamp.includes('.')
-    ? timestamp
-    : timestamp.replace(/Z$/u, '.000Z')
-  return new Date(milliseconds).toISOString() === normalized ? timestamp : undefined
 }
 
 function parseVersionedIdentity(value: unknown): VersionedIdentity | undefined {

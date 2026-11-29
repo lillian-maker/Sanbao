@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto'
 import { types as utilTypes } from 'node:util'
 
 import type {
@@ -8,6 +7,7 @@ import type {
 } from './external-capability.js'
 import { compareCodeUnits } from '../base/ordering.js'
 import { freezeDeep } from '../base/freeze.js'
+import { hashUrn } from './hash-urn.js'
 
 /**
  * Contract-only invalidation signals. A future bridge-owned adapter may map
@@ -360,10 +360,6 @@ function canonicalBody(
   return body
 }
 
-function digest(canonical: string): string {
-  return `urn:sage:${OBSERVATION_DIGEST_NAMESPACE}:sha256:${createHash('sha256').update(canonical, 'utf8').digest('hex')}`
-}
-
 function deadlineReached(now: () => number, deadlineAt: number): boolean {
   try {
     const reading = now()
@@ -456,7 +452,7 @@ export async function collectExternalCapabilityObservation(
     return success({
       ...snapshot,
       canonicalBytes,
-      observationDigest: digest(canonical),
+      observationDigest: hashUrn(OBSERVATION_DIGEST_NAMESPACE, canonical),
     })
   } finally {
     try {

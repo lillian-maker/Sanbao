@@ -12,6 +12,7 @@ import type {
   PolicyProviderRequest,
 } from '../../security/identity-policy.js'
 import { exactString } from '../../base/exact-string.js'
+import { exactTimestamp } from '../../base/exact-timestamp.js'
 
 export const ORGANIZATION_POLICY_SCHEMA = 'sage.organization-policy.v1' as const
 
@@ -24,8 +25,6 @@ const EFFECT_CLASSES: readonly EffectClass[] = [
   'external-write',
   'privileged',
 ]
-const ISO_UTC_TIMESTAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{3})?Z$/u
-
 const TOP_KEYS = ['schemaVersion', 'organizationId', 'policy', 'validFrom', 'expiresAt', 'membership', 'grants'] as const
 const POLICY_KEYS = ['identity', 'version'] as const
 const MEMBERSHIP_KEYS = ['mode', 'roleRefs'] as const
@@ -74,15 +73,6 @@ interface ParsedPolicy {
 function exactKeys(record: Record<string, unknown>, keys: readonly string[]): boolean {
   const own = Object.keys(record)
   return own.length === keys.length && keys.every((key) => own.includes(key))
-}
-
-function exactTimestamp(value: unknown): string | undefined {
-  const timestamp = exactString(value)
-  if (timestamp === undefined || !ISO_UTC_TIMESTAMP.test(timestamp)) return undefined
-  const milliseconds = Date.parse(timestamp)
-  if (Number.isNaN(milliseconds)) return undefined
-  const normalized = timestamp.includes('.') ? timestamp : timestamp.replace(/Z$/u, '.000Z')
-  return new Date(milliseconds).toISOString() === normalized ? timestamp : undefined
 }
 
 function asRecord(value: unknown): Record<string, unknown> | undefined {

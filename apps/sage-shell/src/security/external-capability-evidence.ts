@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto'
 import { types as utilTypes } from 'node:util'
 
 import {
@@ -9,6 +8,8 @@ import {
 import { freezeDeep } from '../base/freeze.js'
 import { canonicalJson } from '../base/canonical-json.js'
 import { exactString } from '../base/exact-string.js'
+import { parseExactTimestamp } from '../base/exact-timestamp.js'
+import { hashUrn } from './hash-urn.js'
 
 export type ExternalCapabilityEvidenceFailureCode =
   | 'evidence-invalid'
@@ -98,7 +99,6 @@ const TOOL_EVIDENCE_DIGEST = /^urn:sage:external-capability-tool-evidence:sha256
 const BOOT_ID = /^sage-host:[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u
 const GENERATION = /^[a-z0-9][a-z0-9-]{0,63}$/u
 const CONNECTION_GENERATION = /^connection:sage\.[a-z0-9][a-z0-9._-]{0,127}$/u
-const ISO_UTC_TIMESTAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{3})?Z$/u
 const PROTOCOL_REVISIONS: readonly ExternalCapabilityProtocolRevision[] = [
   '2025-11-25',
   '2025-06-18',
@@ -128,11 +128,6 @@ interface PlainRecordSnapshot {
 type ParseResult<T> =
   | Readonly<{ readonly ok: true; readonly value: T }>
   | Readonly<{ readonly ok: false; readonly code: ExternalCapabilityEvidenceFailureCode }>
-
-interface ParsedTimestamp {
-  readonly text: string
-  readonly milliseconds: number
-}
 
 function success<T>(value: T): ExternalCapabilityEvidenceKernelResult<T> {
   return Object.freeze({ ok: true as const, value: freezeDeep(value) })
@@ -192,39 +187,6 @@ function exactRecord(
     snapshot.keys.some((key) => !allowed.has(key))
   ) return undefined
   return snapshot.values
-}
-
-function isLeapYear(year: number): boolean {
-  return year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0)
-}
-
-function parseTimestamp(value: unknown): ParsedTimestamp | undefined {
-  const text = exactString(value, ISO_UTC_TIMESTAMP, 24)
-  if (text === undefined) return undefined
-  const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.(\d{3}))?Z$/u.exec(text)
-  if (match === null) return undefined
-  const year = Number(match[1])
-  const month = Number(match[2])
-  const day = Number(match[3])
-  const hour = Number(match[4])
-  const minute = Number(match[5])
-  const second = Number(match[6])
-  const milliseconds = Number(match[7] ?? '0')
-  const daysInMonth = [31, isLeapYear(year) ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][month - 1]
-  if (
-    daysInMonth === undefined ||
-    month < 1 || month > 12 ||
-    day < 1 || day > daysInMonth ||
-    hour < 0 || hour > 23 ||
-    minute < 0 || minute > 59 ||
-    second < 0 || second > 59
-  ) return undefined
-  const utcMilliseconds = Date.UTC(year, month - 1, day, hour, minute, second, milliseconds)
-  return Number.isFinite(utcMilliseconds) ? { text, milliseconds: utcMilliseconds } : undefined
-}
-
-function digest(namespace: string, value: string): string {
-  return `urn:sage:${namespace}:sha256:${createHash('sha256').update(value, 'utf8').digest('hex')}`
 }
 
 function parseHostBinding(value: unknown): ParseResult<ExternalCapabilityEvidenceHostBindingV1> {
@@ -350,8 +312,8 @@ function parseBody(value: unknown): ParseResult<ExternalCapabilityEvidenceBodyV1
   if (!host.ok) return host
   const connection = parseConnectionBinding(record.connection)
   if (!connection.ok) return connection
-  const observedAt = parseTimestamp(record.observedAt)
-  const expiresAt = parseTimestamp(record.expiresAt)
+  const observedAt = parseExactTimestamp(record.observedAt)
+  const expiresAt = parseExactTimestamp(record.expiresAt)
   if (observedAt === undefined || expiresAt === undefined || expiresAt.milliseconds <= observedAt.milliseconds) {
     return rejected('evidence-invalid')
   }
@@ -412,7 +374,7 @@ function parseSealed(value: unknown): ParseResult<ExternalCapabilityEvidenceV1> 
   if (!body.ok) return body
   const evidenceDigest = exactString(record.evidenceDigest, EVIDENCE_DIGEST, 160)
   if (evidenceDigest === undefined) return rejected('evidence-invalid')
-  const expected = digest('external-capability-evidence', canonicalJson(canonicalBody(body.value)))
+  const expected = hashUrn('external-capability-evidence', canonicalJson(canonicalBody(body.value)))
   if (evidenceDigest !== expected) return rejected('evidence-digest-mismatch')
   return parsed({ ...body.value, evidenceDigest })
 }
@@ -424,7 +386,7 @@ export function canonicalizeExternalCapabilityEvidence(value: unknown): string {
 }
 
 export function computeExternalCapabilityEvidenceDigest(value: unknown): string {
-  return digest('external-capability-evidence', canonicalizeExternalCapabilityEvidence(value))
+  return hashUrn('external-capability-evidence', canonicalizeExternalCapabilityEvidence(value))
 }
 
 export function sealExternalCapabilityEvidence(
@@ -434,7 +396,7 @@ export function sealExternalCapabilityEvidence(
   if (!body.ok) return failure(body.code)
   return success({
     ...body.value,
-    evidenceDigest: digest('external-capability-evidence', canonicalJson(canonicalBody(body.value))),
+    evidenceDigest: hashUrn('external-capability-evidence', canonicalJson(canonicalBody(body.value))),
   })
 }
 
@@ -450,9 +412,9 @@ export function verifyExternalCapabilityEvidenceFreshness(
 ): ExternalCapabilityEvidenceKernelResult<ExternalCapabilityEvidenceV1> {
   const evidence = parseSealed(input.evidence)
   if (!evidence.ok) return failure(evidence.code)
-  const evaluatedAt = parseTimestamp(input.evaluatedAt)
-  const observedAt = parseTimestamp(evidence.value.observedAt)
-  const expiresAt = parseTimestamp(evidence.value.expiresAt)
+  const evaluatedAt = parseExactTimestamp(input.evaluatedAt)
+  const observedAt = parseExactTimestamp(evidence.value.observedAt)
+  const expiresAt = parseExactTimestamp(evidence.value.expiresAt)
   if (evaluatedAt === undefined || observedAt === undefined || expiresAt === undefined) {
     return failure('evidence-invalid')
   }

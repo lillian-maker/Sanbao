@@ -1,8 +1,8 @@
-import { createHash } from 'node:crypto'
 import { types as utilTypes } from 'node:util'
 import { compareCodeUnits } from '../base/ordering.js'
 import { freezeDeep } from '../base/freeze.js'
 import { canonicalJson } from '../base/canonical-json.js'
+import { hashUrn } from './hash-urn.js'
 
 export type ExternalCapabilityKernelFailureCode =
   | 'capability-artifact-unclassifiable'
@@ -456,12 +456,6 @@ function detachJsonObject(value: unknown): ExternalCapabilityJsonObject | undefi
     return undefined
   }
   return detached as ExternalCapabilityJsonObject
-}
-
-function digest(namespace: string, canonical: string): string {
-  return `urn:sage:${namespace}:sha256:${createHash('sha256')
-    .update(canonical, 'utf8')
-    .digest('hex')}`
 }
 
 function hasOwn(record: Readonly<Record<string, unknown>>, key: string): boolean {
@@ -1380,7 +1374,7 @@ export function canonicalizeExternalCapabilityArtifactSubject(
 export function computeExternalCapabilityArtifactSubjectDigest(
   value: unknown,
 ): string {
-  return digest(
+  return hashUrn(
     ARTIFACT_DIGEST_NAMESPACE,
     canonicalizeExternalCapabilityArtifactSubject(value),
   )
@@ -1412,7 +1406,7 @@ export function canonicalizeExternalCapabilityLaunchContract(
 export function computeExternalCapabilityLaunchContractDigest(
   value: unknown,
 ): string {
-  return digest(
+  return hashUrn(
     LAUNCH_DIGEST_NAMESPACE,
     canonicalizeExternalCapabilityLaunchContract(value),
   )
@@ -1444,7 +1438,7 @@ export function canonicalizeExternalCapabilityBridgeContract(
 export function computeExternalCapabilityBridgeContractDigest(
   value: unknown,
 ): string {
-  return digest(
+  return hashUrn(
     BRIDGE_DIGEST_NAMESPACE,
     canonicalizeExternalCapabilityBridgeContract(value),
   )
@@ -1476,7 +1470,7 @@ export function canonicalizeExternalCapabilityToolContract(
 export function computeExternalCapabilityToolContractDigest(
   value: unknown,
 ): string {
-  return digest(
+  return hashUrn(
     TOOL_DIGEST_NAMESPACE,
     canonicalizeExternalCapabilityToolContract(value),
   )
@@ -1562,7 +1556,7 @@ export function canonicalizeExternalCapabilityDescriptor(value: unknown): string
 }
 
 export function computeExternalCapabilityDescriptorDigest(value: unknown): string {
-  return digest(
+  return hashUrn(
     DESCRIPTOR_DIGEST_NAMESPACE,
     canonicalizeExternalCapabilityDescriptor(value),
   )

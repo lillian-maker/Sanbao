@@ -14,6 +14,7 @@ import { freezeDeep } from '../base/freeze.js'
 import { canonicalJson } from '../base/canonical-json.js'
 import { hashUrn } from './hash-urn.js'
 import { exactString } from '../base/exact-string.js'
+import { parseExactTimestamp } from '../base/exact-timestamp.js'
 
 export type CompatibilityEvaluationEvidenceOutcomeV1 =
   | 'equivalent'
@@ -164,7 +165,6 @@ const ACTION_SCOPE = /^[a-z][a-z0-9._:-]{0,127}$/u
 const RULE_ID = /^[a-z][a-z0-9._:-]{0,127}$/u
 const REASON_CODE = /^[a-z][a-z0-9._-]{0,63}$/u
 const IDENTIFIER = /^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,255}$/u
-const ISO_UTC_TIMESTAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{3})?Z$/u
 const MAX_REASON_LENGTH = 1_024
 const MAX_MATRIX_BYTES = 4_000_000
 const LIFECYCLE_STATES: readonly CompatibilityEvaluationEvidenceLifecycleStateV1[] = [
@@ -202,11 +202,6 @@ interface PlainRecordSnapshot {
 type ParseResult<T> =
   | Readonly<{ readonly ok: true; readonly value: T }>
   | Readonly<{ readonly ok: false; readonly code: CompatibilityEvaluationEvidenceFailureCodeV1 }>
-
-interface ParsedTimestamp {
-  readonly text: string
-  readonly milliseconds: number
-}
 
 function contentDigest(value: string): string {
   return `sha256:${createHash('sha256').update(value, 'utf8').digest('hex')}`
@@ -270,33 +265,6 @@ function exactRecord(
     snapshot.keys.some((key) => !allowed.has(key))
   ) return undefined
   return snapshot.values
-}
-
-function isLeapYear(year: number): boolean {
-  return year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0)
-}
-
-function parseTimestamp(value: unknown): ParsedTimestamp | undefined {
-  const text = exactString(value, ISO_UTC_TIMESTAMP, 24)
-  if (text === undefined) return undefined
-  const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.(\d{3}))?Z$/u.exec(text)
-  if (match === null) return undefined
-  const year = Number(match[1])
-  const month = Number(match[2])
-  const day = Number(match[3])
-  const hour = Number(match[4])
-  const minute = Number(match[5])
-  const second = Number(match[6])
-  const milliseconds = Number(match[7] ?? '0')
-  const daysInMonth = [31, isLeapYear(year) ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][month - 1]
-  if (
-    daysInMonth === undefined ||
-    month < 1 || month > 12 ||
-    day < 1 || day > daysInMonth ||
-    hour > 23 || minute > 59 || second > 59
-  ) return undefined
-  const utcMilliseconds = Date.UTC(year, month - 1, day, hour, minute, second, milliseconds)
-  return Number.isFinite(utcMilliseconds) ? { text, milliseconds: utcMilliseconds } : undefined
 }
 
 function parseContentDigest(value: unknown): string | undefined {
@@ -432,7 +400,7 @@ function parseBody(value: unknown): ParseResult<CompatibilityEvaluationEvidenceB
   const matchedRuleId = exactString(record.matchedRuleId, RULE_ID, 256)
   const reasonCode = exactString(record.reasonCode, REASON_CODE, 256)
   const reason = exactString(record.reason, undefined, MAX_REASON_LENGTH)
-  const evaluatedAt = parseTimestamp(record.evaluatedAt)
+  const evaluatedAt = parseExactTimestamp(record.evaluatedAt)
   const matrixArtifact = parseMatrixArtifactReference(record.matrixArtifact)
   const providerProvenance = parseProviderProvenance(record.providerProvenance)
   const revocationSource = parseRevocationSourceReference(record.revocationSource)
@@ -638,7 +606,7 @@ function replayInternal(value: unknown): ParseResult<CompatibilityEvaluationStri
     sourceLineageDigest(historicalMatrix.value.revocationSource) !== evidence.value.revocationSource.sourceLineageDigest) {
     return rejected('evaluation-revocation-reference-invalid')
   }
-  const evaluatedAt = parseTimestamp(evidence.value.evaluatedAt)
+  const evaluatedAt = parseExactTimestamp(evidence.value.evaluatedAt)
   if (evaluatedAt === undefined || evaluatedAt.milliseconds < Date.parse(matrix.validFrom) || evaluatedAt.milliseconds >= Date.parse(matrix.expiresAt)) {
     return rejected('evaluation-matrix-not-active')
   }

@@ -12,6 +12,7 @@ import { join, relative } from 'node:path'
 import { overlayPath } from '../../profile/layout.js'
 import { freezeDeep } from '../../base/freeze.js'
 import { sha256Hex } from '../../profile/digest.js'
+import { hashUrn } from '../../security/hash-urn.js'
 
 export const PMAP_EVIDENCE_SCHEMA = 'sage.pmap-component-evidence.v1' as const
 export const PMAP_OBSERVATION_SCOPE = 'materialized-static' as const
@@ -83,10 +84,6 @@ const REASON = {
 } as const
 
 
-function urn(namespace: string, canonical: string): string {
-  return `urn:sage:${namespace}:sha256:${sha256Hex(Buffer.from(canonical, 'utf8'))}`
-}
-
 function buildEvidence(input: {
   readonly component: PmapComponent
   readonly state: PmapEvidenceState
@@ -113,7 +110,7 @@ function buildEvidence(input: {
     provenance: { source: input.source, observedAt: input.observedAt },
     ...(input.reason === undefined ? {} : { reason: input.reason }),
   }
-  const evidenceDigest = urn('pmap-evidence', JSON.stringify(body))
+  const evidenceDigest = hashUrn('pmap-evidence', JSON.stringify(body))
   return freezeDeep({ ...body, evidenceDigest })
 }
 
@@ -416,10 +413,10 @@ function collectPresetEvidenceFromLayers(layers: readonly PmapLayer[], observedA
       }
       seen.add(presetId)
       const bytes = blockBytes(block)
-      const contractDigest = urn('pmap-preset-contract', bytes.toString('base64'))
+      const contractDigest = hashUrn('pmap-preset-contract', bytes.toString('base64'))
       out.push(buildEvidence({
         component: 'preset', state: 'observed', identity, source: layer.label, observedAt,
-        artifactDigest: urn('pmap-preset-artifact', JSON.stringify([
+        artifactDigest: hashUrn('pmap-preset-artifact', JSON.stringify([
           { path: `${layer.label}#${block.rowId}`, sha256: sha256Hex(bytes) },
         ])),
         contractDigest,
@@ -523,8 +520,8 @@ async function collectSelectionEvidence(
             component: 'provider', state: 'observed', identity, source, observedAt,
             version: manifest.version,
             artifactDigest,
-            contractDigest: urn('pmap-package-contract', manifest.exportsCanonical),
-            behaviorConfigurationDigest: urn('pmap-provider-selection', JSON.stringify({ provider: merged.provider, source })),
+            contractDigest: hashUrn('pmap-package-contract', manifest.exportsCanonical),
+            behaviorConfigurationDigest: hashUrn('pmap-provider-selection', JSON.stringify({ provider: merged.provider, source })),
           }))
         }
       }
@@ -540,7 +537,7 @@ async function collectSelectionEvidence(
     const source = merged.modelSource ?? merged.lastSource
     out.push(buildEvidence({
       component: 'model', state: 'observed', identity: `model:${merged.provider}/${merged.model}`, source, observedAt,
-      behaviorConfigurationDigest: urn('pmap-model-selection', JSON.stringify({
+      behaviorConfigurationDigest: hashUrn('pmap-model-selection', JSON.stringify({
         model: merged.model,
         ...(merged.reasoningEffort === undefined ? {} : { reasoningEffort: merged.reasoningEffort }),
         source,
@@ -583,7 +580,7 @@ async function digestPackageTree(fs: PmapFsPorts, profileRealRoot: string, packa
   }
   if (!(await visit(packageDir, ''))) return undefined
   const canonical = JSON.stringify(files.map(([path, digest]) => ({ path, sha256: digest })))
-  return urn('pmap-package-artifact', canonical)
+  return hashUrn('pmap-package-artifact', canonical)
 }
 
 async function readPackageManifest(fs: PmapFsPorts, packageJsonPath: string): Promise<{ name: string; version: string; exportsCanonical: string } | undefined> {
@@ -639,7 +636,7 @@ export async function collectPmapEvidence(options: PmapObservationOptions): Prom
         source: agentSource, observedAt,
         version: agentManifest.version,
         artifactDigest,
-        contractDigest: urn('pmap-package-contract', agentManifest.exportsCanonical),
+        contractDigest: hashUrn('pmap-package-contract', agentManifest.exportsCanonical),
       }))
     }
   }
