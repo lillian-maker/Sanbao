@@ -95,6 +95,9 @@ const SAGE_SESSION_QUEUE_PATH = '/.sage/session/queue'
 const SAGE_SESSION_HISTORY_PATH = '/.sage/session/history'
 /** ADR-0297: the read-only attempt-status entry (reconciliation for an unknown send). */
 const SAGE_SESSION_ATTEMPT_STATUS_PATH = '/.sage/session/attempt-status'
+/** C14 (ADR-0546 B3): rename one matter's bound session — metadata write over the session's
+ *  own durable title fact (the base's `session/title` event; never a second title home). */
+const SAGE_SESSION_TITLE_PATH = '/.sage/session/title'
 /** ADR-0298: the live session stream (SSE) — assistant chunks while a turn runs. */
 const SAGE_SESSION_STREAM_PATH = '/.sage/session/stream'
 /** Ticket 034: the clarification loop's one named write (the read rides the state poll). */
@@ -762,6 +765,19 @@ export async function handleSageServiceRequest(request: Request, deps: ServiceDe
     if (url.pathname === SAGE_SESSION_RESUME_PATH) return deps.providers.resumeSession(parsed as { matterRef: string, workspaceRoot: string })
     if (url.pathname === SAGE_SESSION_QUEUE_PATH) return deps.providers.updateQueueItem(parsed as never)
     return deps.providers.updatePendingInput(parsed as never)
+  }
+
+  if (url.pathname === SAGE_SESSION_TITLE_PATH) {
+    if (request.method !== 'POST') return transportDenial(405, { allow: 'POST' })
+    const contentType = request.headers.get('content-type')?.split(';', 1)[0]?.trim().toLowerCase()
+    if (contentType !== 'application/json') return transportDenial(415)
+    const body = await readActionBodyWithinLimit(request)
+    if (body === undefined) return transportDenial(413)
+    const parsed = parseSessionTitleRequest(body)
+    if (parsed === undefined) {
+      return serviceJson({ code: 'invalid-session-request', stage: 'intent', retryable: false, correlation: deps.callerBinding.correlation }, 400)
+    }
+    return deps.providers.renameSession(parsed)
   }
 
   if (url.pathname === SAGE_SESSION_HISTORY_PATH) {
@@ -2115,8 +2131,22 @@ function parseModelConfigRequest(body: string): {
   return { action, route, profile: fields, ...(revision === undefined ? {} : { expectedRevision: revision }) }
 }
 
-function parseSessionControlRequest(body: string, pathname: string): unknown {
+/** C14 (ADR-0546 B3): `{matterRef, title}` — exactly two keys, title 1–60 visible chars. */
+function parseSessionTitleRequest(body: string): { readonly matterRef: string, readonly title: string } | undefined {
   let value: unknown
+  try { value = JSON.parse(body) } catch { return undefined }
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return undefined
+  const record = value as Record<string, unknown>
+  if (Object.keys(record).length !== 2) return undefined
+  const isRef = (candidate: unknown): candidate is string => typeof candidate === 'string' && candidate !== '' && candidate.length <= 256
+  if (!isRef(record.matterRef)) return undefined
+  if (typeof record.title !== 'string') return undefined
+  const title = record.title.trim()
+  if (title.length < 1 || title.length > 60) return undefined
+  return { matterRef: record.matterRef, title: record.title }
+}
+
+function parseSessionControlRequest(body: string, pathname: string): unknown {  let value: unknown
   try { value = JSON.parse(body) } catch { return undefined }
   if (value === null || typeof value !== 'object' || Array.isArray(value)) return undefined
   const record = value as Record<string, unknown>

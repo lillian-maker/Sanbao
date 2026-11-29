@@ -9,6 +9,7 @@ import type { BillingRead, BillingWriteOutcome } from './billing-store.js'
 import type { CollaborationWriteOutcome } from './app-service-verdicts.js'
 import type { CommandPipelinePorts, SageDispatchIntent } from '../appservice/command-contracts.js'
 import type { CompatibilityMatrixPublicationLoad, RequirementBundleLoad } from './publication-bundle.js'
+import type { SessionRenameOutcome } from './session-channel.js'
 import type { SagePaths } from '../profile/paths.js'
 import type { CustomExpertRecord, ExpertDirectoryWriteOutcome, ExpertTeamRecord } from './expert-directory-store.js'
 import type { FramePolicyState } from './frame-policy.js'
@@ -322,6 +323,8 @@ export interface SageAppServiceOptions {
   /** Ticket 006: stop/resume and the pending-item edits. */
   readonly sessionStop?: (request: { readonly matterRef: string }) => Promise<SessionControlOutcome>
   readonly sessionResume?: (request: { readonly matterRef: string, readonly workspaceRoot: string }) => Promise<SessionControlOutcome>
+  /** C14 (ADR-0546 B3): the session-title rename act — wired to `sessionChannel.rename`. */
+  readonly sessionTitle?: (request: { readonly matterRef: string, readonly title: string }) => Promise<SessionRenameOutcome>
   readonly pendingUpdate?: (request: { readonly action: 'edit', readonly itemId: string, readonly text: string } | { readonly action: 'remove', readonly itemId: string }, matterRef: string) => { readonly ok: boolean, readonly code?: string }
   readonly queueItemUpdate?: (request: { readonly action: 'edit', readonly itemId: string, readonly text: string } | { readonly action: 'remove', readonly itemId: string }, matterRef: string) => QueueItemOutcome | Promise<QueueItemOutcome>
   readonly sessionHistory?: () => SessionHistoryStatus

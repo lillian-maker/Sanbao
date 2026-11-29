@@ -205,6 +205,15 @@ export const ACTION_AUTHORITY_TABLE: Readonly<Record<string, ActionAuthorityEntr
     effectClass: 'external-write',
     requiresDecision: false,
   } satisfies ActionAuthorityEntry),
+  // C14 (ADR-0546 B3): the session-title rename — local metadata over the session's own
+  // durable `session/title` fact (the base writes it; Sage never keeps a second title home).
+  'session.title.rename': Object.freeze({
+    requiredRoleRef: 'role:owner',
+    operation: 'session.title.rename',
+    actionScope: 'session.title',
+    effectClass: 'local-write',
+    requiresDecision: false,
+  } satisfies ActionAuthorityEntry),
   'session.queue.remove': Object.freeze({
     requiredRoleRef: 'role:owner',
     operation: 'session.queue.remove',

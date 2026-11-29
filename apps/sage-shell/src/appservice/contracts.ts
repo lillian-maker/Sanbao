@@ -3927,6 +3927,9 @@ export interface ServiceProviders {
   /** Ticket 006: stop (cancel + drain into 待继续) and resume (dispatch in order). */
   readonly stopSession: (request: { readonly matterRef: string }) => Promise<Response>
   readonly resumeSession: (request: { readonly matterRef: string, readonly workspaceRoot: string }) => Promise<Response>
+  /** C14 (ADR-0546 B3): rename one matter's bound session — a metadata write; the durable
+   *  `session/title` event the base writes is the single title fact. */
+  readonly renameSession: (request: { readonly matterRef: string, readonly title: string }) => Promise<Response>
   /** Ticket 020/047: save one patch of the NINE display preferences (ADR-0440 added `style`). */
   readonly savePreferences: (request: Partial<DisplayPreferenceValues>) => Promise<Response>
   /** ADR-0441 / B6: save a Playbook (frame 22). */

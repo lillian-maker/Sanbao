@@ -244,15 +244,15 @@ describe('local organization policy provider (WT-02B.2E)', () => {
           readonly requiresDecision: boolean
         }>
       }
-      expect(parsed.grants).toHaveLength(86)
+      expect(parsed.grants).toHaveLength(87)
 
       const tableEntries = Object.entries(ACTION_AUTHORITY_TABLE)
-      expect(tableEntries).toHaveLength(63)
+      expect(tableEntries).toHaveLength(64)
 
       const readGrants = parsed.grants.filter((grant) => grant.effectClass === 'local-read')
       const nonReadGrants = parsed.grants.filter((grant) => grant.effectClass !== 'local-read')
       expect(readGrants).toHaveLength(21)
-      expect(nonReadGrants).toHaveLength(65)
+      expect(nonReadGrants).toHaveLength(66)
 
       const expectedReadOps = new Set(['matter.read', ...PROJECTION_READ_OPERATIONS])
       const actualReadOps = new Set(readGrants.map((grant) => grant.operation))
@@ -265,7 +265,7 @@ describe('local organization policy provider (WT-02B.2E)', () => {
       const outOfTableGrants = nonReadGrants.filter((grant) => !tableOps.has(grant.operation))
       const missingTableOps = [...tableOps].filter((op) => !nonReadGrants.some((grant) => grant.operation === op))
       expect(missingTableOps).toEqual([])
-      expect(inTableGrants).toHaveLength(63)
+      expect(inTableGrants).toHaveLength(64)
 
       // Every in-table grant must match all 4 dimensions of ACTION_AUTHORITY_TABLE.
       for (const grant of inTableGrants) {

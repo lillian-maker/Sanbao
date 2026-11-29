@@ -74,6 +74,13 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
 }
 
+/** C14 (ADR-0546 B3): the session-title rename outcome. A metadata write with its own named
+ *  refusals — never reuses the session-control states, which mean stop/resume facts. */
+export interface SessionRenameOutcome {
+  readonly state: 'renamed' | 'refused'
+  readonly code: string | null
+}
+
 export interface SessionChannelDeps {
   readonly bindingsFile: string
   readonly now: () => string
@@ -247,6 +254,11 @@ export interface SessionChannel {
    *  on purpose: the edit store resolves a message's original text from what the log last said,
    *  never from a client-supplied claim. Empty until the first read. */
   readonly transcriptOf: (matterRef: string) => readonly SessionChannelEntry[]
+  /** C14 (ADR-0546 B3): rename this matter's bound session — the base writes the durable
+   *  `session/title` event; the next read's `sessionTitle` carries the new title. Refuses
+   *  with the binding's own code when the matter has no session yet (nothing to rename).
+   *  A metadata write, not a session control — its own outcome shape (`renamed | refused`). */
+  readonly rename: (input: { readonly matterRef: string, readonly title: string }) => Promise<SessionRenameOutcome>
 }
 
 export function createSessionChannel(callBridge: BridgeCaller, deps: SessionChannelDeps): SessionChannel {
@@ -906,6 +918,22 @@ const ROUTE_UNUSABLE_CODES = new Set([
       }
       // No queue snapshot: nothing could be drained, and we say so instead of pretending otherwise.
       return { state: 'stopped', paused: true, drained: [], consumed: [], dispatched: [], code: queue.code }
+    },
+
+    async rename(input) {
+      // C14 (ADR-0546 B3): local metadata write over the session's own title fact — the base
+      // writes the durable `session/title` event; the fold's `sessionTitle` projection carries
+      // it to the renderer on the next state read. Same binding discipline as stop: the
+      // matter's bound session is the only one this act can name.
+      const binding = readBindings()
+      if (!binding.ok) return { state: 'refused', code: binding.code }
+      const sessionId = binding.bindings[input.matterRef]
+      if (sessionId === undefined) return { state: 'refused', code: 'session-binding-outcome-unknown' }
+      const title = input.title.trim()
+      if (title.length < 1 || title.length > 60) return { state: 'refused', code: 'session/title-invalid' }
+      const answer = asAnswer(await callBridge('session/rename', [{ sessionId, title }]))
+      if (!answer.ok) return { state: 'refused', code: answer.code }
+      return { state: 'renamed', code: null }
     },
     async resume(input) {
       const pending = deps.pending

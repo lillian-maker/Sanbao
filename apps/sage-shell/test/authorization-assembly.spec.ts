@@ -29,7 +29,9 @@ describe('action authority table (WT-02D.2A)', () => {
       'session.prepare',
       'session.approval.answer', 'session.approval.withdraw',
       'session.pending.edit', 'session.pending.remove',
-      'session.queue.edit', 'session.queue.remove',
+      'session.queue.edit',
+      // C14 (ADR-0546 B3): the session-title rename (local metadata, owner-only).
+      'session.title.rename', 'session.queue.remove',
       'schedule.create', 'schedule.delete',
       'matter.admin.archive', 'matter.admin.restore', 'matter.admin.batch', 'matter.admin.rename',
       'draft.create', 'draft.update', 'draft.reconcile',
@@ -86,6 +88,8 @@ describe('action authority table (WT-02D.2A)', () => {
     })
     for (const [operation, actionScope, effectClass, requiresDecision] of [
       ['session.approval.answer', 'session.approval', 'external-write', true],
+      // C14: local metadata over the base's own durable title event — owner-only, no decision.
+      ['session.title.rename', 'session.title', 'local-write', false],
       ['session.approval.withdraw', 'session.approval', 'external-write', false],
       ['session.pending.edit', 'session.pending', 'local-write', false],
       ['session.pending.remove', 'session.pending', 'local-write', false],

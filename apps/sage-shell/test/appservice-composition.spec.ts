@@ -255,6 +255,9 @@ describe('matter projection slot (WT-02D.1)', () => {
       'readState',
       'reconcileDraft',
       'renameMatter',
+      // C14 (ADR-0546 B3): the session-title rename (a metadata write over the base's
+      // durable session/title fact).
+      'renameSession',
       'restoreMatter',
       'resumeSession',
       'retryArtifact',

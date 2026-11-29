@@ -3,6 +3,7 @@ import { distanceFromTranscriptEnd, followDecision, followTargetScrollTop, isAnc
 export { TurnProcessFooter }
 import { ApprovalsSection, ClarificationsSection, ControlItemList, ModelQueueCard, clarificationsSectionHasContent, modelQueueHasContent } from './session-control-sections.js'
 import { SessionTurnStream } from './session-turn-stream.js'
+import { SessionTitleEdit } from './session-title-edit.js'
 import { uncoveredUserRowSplit } from './session-transcript-coverage.js'
 import { SessionReplyActions } from './session-reply-actions.js'
 import type { DesktopStreamPart, DesktopTurnStream } from './session-turns.js'
@@ -87,6 +88,9 @@ export interface DesktopSessionViewProps {
   /** ADR-0316 / ADR-0428: the side-chat roster and its active matter ref for create/send/read/return. */
   readonly sideChats?: DesktopSideChats | null
   readonly matterRef?: string
+  /** X-C14 (ADR-0546 B3): the header title's save port — page.tsx wires `commitSessionTitle`
+   *  plus a state refresh, so the sidebar and the header read the same projection again. */
+  readonly onTitleCommit?: (title: string) => Promise<{ readonly ok: boolean, readonly code: string | null }>
   readonly sessionId?: string | null // R7: fork source — a matter ref must never stand in for it
   readonly onSideChatChanged?: () => void
   /** Figma review domain (S023): the state-poll review projection for this matter. */
@@ -230,7 +234,7 @@ export function DesktopSessionView({
   title, execution, lastTurnEnd, paused, streamBroken, messages, turns, messageEditableRefs, sessionEdits, messageFlags, onMessageFlagsChanged, replyError, lastCommand = null, streaming = null, streamingReasoning = [],
   turnProcess, artifacts, acceptance, onAcceptanceChanged, attachments, participants, companionBrowserEnabled, workspace, onArtifactOpen, onArtifactRetry, onArtifactClose, onArtifactFullscreen, onArtifactWindow,
   approvals = null, clarifications = null, modelQueue = null, pending = [], queue = { state: 'read', occurrences: [], reason: null },
-  terminal = null, jobs = null, toolResults = null, sideChats = null, matterRef, sessionId = null, onSideChatChanged, reviews, onReviewsChanged,
+  terminal = null, jobs = null, toolResults = null, sideChats = null, matterRef, sessionId = null, onSideChatChanged, reviews, onReviewsChanged, onTitleCommit,
   onApprovalAnswer, onApprovalWithdraw, onGrantRevoke, workspaceRoot, onClarificationAnswer, onPendingChange, onQueueChange, onVerifyQueue, onTerminalRead, onJobRead,
   runs = null, selectedInputs = [], onReadRuns, onMoreRuns, onReadRunDetail,
   onSelectInput, onClearInput, onObserve, observeBusy, observeNote, onOpenExternal, onSuggest, onRetryTurn, onConfigureModels, onOpenOrchestration,
@@ -554,7 +558,10 @@ export function DesktopSessionView({
 
   return <section className="session-page" aria-label="当前会话" data-rail={railVisible ? 'open' : 'closed'}>
     <header className="session-header">
-      <strong>{title}</strong>
+      {/* X-C14 (ADR-0546 B3): the header title is editable in place; the commit goes through
+          the caller-supplied port (page wires commitSessionTitle + onRefreshState) so this
+          view keeps no fetch of its own. Absent port ⇒ the plain title, no dead control. */}
+      <SessionTitleEdit title={title} {...(matterRef === undefined ? {} : { matterRef })} {...(onTitleCommit === undefined ? {} : { onCommit: onTitleCommit })} {...(onSuggest === undefined ? {} : { onNote: (text: string) => setReplyNote(text) })} />
       <SessionStageRail execution={execution} lastTurnEnd={lastTurnEnd} paused={paused} streamBroken={streamBroken}
         approvals={approvals} clarifications={clarifications} toolResults={toolResults}
         {...(artifacts === undefined ? {} : { artifacts })}

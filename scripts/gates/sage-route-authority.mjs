@@ -22,12 +22,12 @@ const readDefaultRepoText = (relPath) => {
 // Unique route paths / source constants. A path may register one record per method — the
 // settings route carries GET (read) and POST (save) records — so `routes.length` may exceed
 // this denominator while the unique-path count must match it exactly.
-const EXPECTED_ROUTES = 93
+const EXPECTED_ROUTES = 94
 const CLASSIFICATION_COUNTS = Object.freeze({
   'read-only': 16,
   'local-preference': 0,
   'local-system': 42,
-  'protected-effect': 47,
+  'protected-effect': 48,
   unsupported: 0,
 })
 

@@ -289,6 +289,9 @@ export const BRIDGE_ENDPOINTS: Readonly<Record<string, 'read' | 'interactive' | 
   /** A29: exact projection read that reconstructs durable state WITHOUT activating the
    *  Session — the cold-session queue source `session/control` cannot carry. */
   'session/projections': 'read',
+  /** C14 (ADR-0546 B3): rename one bound session — the base writes the durable `session/title`
+   *  event; Sage only forwards the admitted ask. A metadata write, never a prompt. */
+  'session/rename': 'write',
   /** Exact persisted turn-end proof; no session content crosses this bridge reply. */
   'session/durable-end': 'read',
   'session/follow': 'stream',

@@ -99,6 +99,10 @@ interface SessionControllerProvider {
   search(input: { readonly query: string }, signal: AbortSignal): unknown
   /** Ticket 024: fork one completed-turn prefix of a session into a child session. */
   fork(input: { readonly sessionId: string, readonly atSeq?: number }): unknown
+  /** C14 (ADR-0546 B3): rename one session — the base writes the durable `session/title`
+   *  event; the fold already consumes it, so the renderer's sessionTitle projection picks
+   *  the new title up on the next state read. */
+  rename?(input: { readonly sessionId: string, readonly title: string }, signal: AbortSignal): unknown
 }
 interface SessionControllerStreamProvider {
   follow(input: {
@@ -2014,6 +2018,28 @@ export async function resolveBridgeCall(ctx: BridgeContext, endpoint: string, pa
     try {
       const projections = await sessions.projections({ sessionId: record.sessionId as string }, cancellation.signal)
       return crossable(projections)
+    } catch (error) {
+      return { ok: false, code: classifyProviderFailure(error) }
+    } finally {
+      cancellation.abort()
+    }
+  }
+
+  if (endpoint === 'session/rename') {
+    // C14 (ADR-0546 B3): one named rename act — the base validates and writes the durable
+    // event; Sage only forwards. Title grammar (1–60) is checked here so a malformed ask
+    // never reaches the provider; the provider's own rejection stays named (`session/title-invalid`).
+    const record = readWorkspaceRequest(payload, ['sessionId', 'title'])
+    if (record === undefined) return { ok: false, code: 'bridge-payload-invalid' }
+    if (!isWorkspaceRef(record.sessionId)) return { ok: false, code: 'bridge-workspace-ref-invalid' }
+    const title = typeof record.title === 'string' ? record.title.trim() : ''
+    if (title.length < 1 || title.length > 60) return { ok: false, code: 'session/title-invalid' }
+    const sessions = ctx.get('sessionController') as Partial<SessionControllerProvider> | undefined
+    if (typeof sessions?.rename !== 'function') return { ok: false, code: 'bridge-provider-unavailable' }
+    const cancellation = new AbortController()
+    try {
+      const renamed = await sessions.rename({ sessionId: record.sessionId as string, title }, cancellation.signal)
+      return crossable(renamed)
     } catch (error) {
       return { ok: false, code: classifyProviderFailure(error) }
     } finally {

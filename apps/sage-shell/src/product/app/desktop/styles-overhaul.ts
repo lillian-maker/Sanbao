@@ -25,6 +25,13 @@ export const SAGE_DESKTOP_OVERHAUL_CSS: string = `
 .sage-desktop .session-failure-title { margin: 0; font-size: 13px; color: var(--sage-danger); }
 .sage-desktop .session-failure-body { margin: 4px 0 0; font-size: 12px; color: var(--sage-muted); }
 .sage-desktop .session-failure-actions { display: flex; gap: 8px; margin-top: 8px; }
+.sage-desktop .session-title-edit { display: inline-flex; align-items: center; gap: 6px; background: none; border: none; padding: 0; cursor: pointer; color: inherit; font: inherit; }
+.sage-desktop .session-title-edit:hover .session-title-edit-hint { opacity: 1; }
+.sage-desktop .session-title-edit-hint { opacity: 0; font-size: 12px; color: var(--sage-muted); transition: opacity 120ms ease; }
+.sage-desktop .session-title-editing { display: inline-flex; align-items: center; gap: 8px; flex: 1; min-width: 0; }
+.sage-desktop .session-title-input { flex: 1; min-width: 0; max-width: 480px; padding: 4px 8px; border: 1px solid var(--sage-border-tertiary); border-radius: 6px; background: var(--sage-surface); color: var(--sage-ink); font-size: 14px; font-weight: 600; }
+.sage-desktop .session-title-input:focus { outline: 2px solid var(--sage-accent); outline-offset: 1px; }
+.sage-desktop .session-title-edit-meta { font-size: 11px; color: var(--sage-muted); white-space: nowrap; }
 .sage-desktop .reply-more-wrap { position: relative; display: inline-flex; }
 .sage-desktop .small-menu.reply-more-menu { position: absolute; left: 0; bottom: calc(100% + 8px); min-width: 148px; z-index: 26; }
 .sage-desktop .message-flag-badge { display: inline-flex; align-items: center; margin-left: 8px; padding: 1px 8px; border: 1px solid var(--sage-warning); border-radius: 999px; font-size: 11px; font-weight: 500; color: var(--sage-warning); vertical-align: middle; }

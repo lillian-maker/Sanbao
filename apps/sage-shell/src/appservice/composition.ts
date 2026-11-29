@@ -364,6 +364,12 @@ export interface ServiceOptions {
   /** Ticket 020/047: the device preferences read + save halves (eight items, one record). */
   readonly preferences?: () => PreferencesStatus
   readonly preferencesSave?: (request: Partial<PreferencesStatus['requested']>) => PreferencesStatus | undefined
+  /** C14 (ADR-0546 B3): the session-title rename act — main forwards the admitted ask over its
+   *  bridge to the base's own `session/title` durable event. A metadata write; absent ⇒ the
+   *  route answers its own unavailable code. */
+  readonly sessionTitle?: (request: { readonly matterRef: string, readonly title: string }) =>
+    | { readonly state: 'renamed' | 'refused', readonly code: string | null }
+    | Promise<{ readonly state: 'renamed' | 'refused', readonly code: string | null }>
   /** ADR-0334: the instance credential surface. Both directions are main-owned: describe never
    *  carries a value, set is write-only, and the assembly refuses while no identity session
    *  exists (a signed-out app must not accept secrets). Absent ⇒ the route answers its own
@@ -478,6 +484,10 @@ type SessionCoreProtectedEffectOperation =
   | 'session.edits.save'
   | 'session.edits.resend'
   | 'session.edits.verify'
+  // C14 (ADR-0546 B3): the session-title rename — a session-core effect because the title is
+  // Session-bound Host state written through the base's own durable event, same family as the
+  // pending/queue edits (never a second title home beside the matter goal).
+  | 'session.title.rename'
   | 'session.message-flags.flag'
   | 'session.message-flags.unflag'
   | 'session.plan-mode.switch'
@@ -1752,6 +1762,40 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
           unknown: 'protected-effect-outcome-unknown',
         },
       )
+      return serviceJson(outcome, 200)
+    },
+    async renameSession(request: { readonly matterRef: string, readonly title: string }): Promise<Response> {
+      // C14 (ADR-0546 B3): the rename rides the session-core FRONT chain (precheck) like its
+      // sibling metadata writes (plan-mode switch, pending/queue edits): caller → context →
+      // candidate → identity-policy, then the provider executes. Deliberately NOT the full
+      // protected-effect chain — the title is a metadata write, and the full chain's persistence
+      // step carries the known approval-answer wedge (Sanbao#1, activeAttemptId
+      // singleton) that would wedge every rename behind an open send attempt. The precheck
+      // pattern is the family precedent (ADR-0351 ordering note).
+      const rename = options.sessionTitle
+      if (rename === undefined) {
+        return serviceJson({ state: 'refused', code: 'session-title-unavailable', retryable: true }, 200)
+      }
+      const precheck = await admitSessionCorePrecheck({
+        intent: {
+          family: 'session-core',
+          requestId: randomUUID(),
+          operation: 'session.title.rename',
+          candidate: { kind: 'matter', matterRef: request.matterRef },
+          payload: { title: request.title },
+        },
+        correlation: options.protectedEffectCorrelation?.() ?? randomUUID(),
+        ports: options.protectedEffectPorts ?? {},
+      })
+      if (precheck.state !== 'allowed') {
+        return serviceJson({ state: 'refused', code: protectedEffectFailureCode(precheck), retryable: true }, 200)
+      }
+      let outcome: { readonly state: 'refused' | 'renamed', readonly code: string | null }
+      try {
+        outcome = await rename({ matterRef: request.matterRef, title: request.title })
+      } catch {
+        outcome = { state: 'refused', code: 'session-title-failed' }
+      }
       return serviceJson(outcome, 200)
     },
     async updatePendingInput(request): Promise<Response> {

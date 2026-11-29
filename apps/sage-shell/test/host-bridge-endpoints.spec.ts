@@ -56,6 +56,9 @@ describe('host-side read-only bridge', () => {
       ['session/prompt', 'write'],
       ['session/page', 'read'],
       ['session/projections', 'read'],
+      // C14 (ADR-0546 B3): the session-title rename (metadata write; the base's own
+      // durable session/title event is the single title fact).
+      ['session/rename', 'write'],
       ['session/durable-end', 'read'],
       ['session/follow', 'stream'],
       ['session/cancel', 'write'],

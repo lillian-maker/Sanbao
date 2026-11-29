@@ -1,4 +1,5 @@
 import { Composer, receiptCode } from './desktop-composer.js'
+import { commitSessionTitle } from './session-title-edit.js'
 import { homeMatterSections } from './home-matter-sections.js'
 export { MatterSection, WorkspacePage } from './workspace-and-matter-pages.js'
 import { WorkspacePage } from './workspace-and-matter-pages.js'
@@ -566,6 +567,7 @@ export function DesktopPage({
               sideChats={session.sideChats}
               matterRef={session.context.matterRef}
               sessionId={session.context.sessionId}
+              onTitleCommit={async (nextTitle) => { const outcome = await commitSessionTitle(session.context.matterRef, nextTitle); if (outcome.ok) refreshNow(); return outcome }}
               onSideChatChanged={() => refreshNow()}
               {...(state.kind === 'read' && state.reviews !== undefined ? { reviews: state.reviews, onReviewsChanged: () => refreshNow() } : {})}
               {...(boundWorkspace.bound ? { workspace: { title: boundWorkspace.title, path: boundWorkspace.path } } : {})}

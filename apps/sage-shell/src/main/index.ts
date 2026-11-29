@@ -1,5 +1,4 @@
-import { createKnowledgeAndCollaborationWiring } from './main-collaboration-knowledge-wiring.js'
-import { readRuntimeCapabilities } from './runtime-capabilities-store.js'
+import { createKnowledgeAndCollaborationWiring } from './main-collaboration-knowledge-wiring.js'; import { readRuntimeCapabilities } from './runtime-capabilities-store.js'
 import { createSessionSatellitesWiring, createSessionPersistedTurnEndRead } from './main-session-satellites.js'
 /** Sage Electron shell: custom protocol, one window, host child lifecycle. */
 
@@ -790,6 +789,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     },
     sessionStop: (request: { readonly matterRef: string }) => sessionChannel.stop(request),
     sessionResume: (request: { readonly matterRef: string, readonly workspaceRoot: string }) => sessionChannel.resume(request),
+    sessionTitle: (request: { readonly matterRef: string, readonly title: string }) => sessionChannel.rename(request),
     sessionHistory: () => sessionHistory.status(scopedMatterRef()),
     sessionHistoryList: (request: { readonly beforeSeq?: number }) => sessionHistory.list({ matterRef: scopedMatterRef(), ...request }),
     sessionHistoryDetail: (request: { readonly runSeq: number }) => sessionHistory.detail({ matterRef: scopedMatterRef(), runSeq: request.runSeq }),
