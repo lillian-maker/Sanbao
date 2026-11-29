@@ -4,6 +4,7 @@
 
 | 编号 | 标题 | 状态 | 决策记录 |
 | --- | --- | --- | --- |
+| ADR-0554 | 构建输入 `assets/fonts/` 入库（两个 woff2 与各自的 OFL 许可证，白名单加 `!assets/fonts/**`）；正式区 Note 不得用 Markdown 链接指向未入库草稿，改用行内代码路径并标明未入库。 | accepted（2026-11-29） | [Note](../notes/implemented/process/2026-11-29-clean-checkout-build-inputs.md) |
 | ADR-0553 | 码元序比较只有一个定义：`compareCodeUnits` 在 `base/ordering.ts`（15 处 → 1，`compareStrings` 并入并登记为已退役同义名）；用户决定 security 内核允许 import `base/` 层，三个内核 spec 的 import 允许列表各加一项且仍逐项相等。 | accepted（2026-11-29） | [Note](../notes/implemented/architecture/2026-11-29-canonical-code-unit-ordering.md) |
 | ADR-0552 | `isIso` 与 `mintId` 各只有一个定义：`isIso` 在 `base/time.ts`（7 处 → 1，`appservice/` 与 `main/` 共用），`mintId(prefix, taken)` 在 `main/atomic-json-store.ts`（5 处 → 1，前缀由调用点传入）；`isCanonicalIsoTimestamp` 保持独立；`sage-architecture-rules` 登记两个名字。 | accepted（2026-11-29） | [Note](../notes/implemented/architecture/2026-11-29-canonical-store-primitives.md) |
 | ADR-0551 | 密封账本信封 `{ schemaVersion, entries }` 的读写只有一份实现：`main/atomic-json-store.ts` 的 `readEnvelope` / `writeEnvelope`（写入委托 `writeAtomicJson0600`，落盘字节不变）；8 个信封 store 全部改用，`workspace-rules-store` 的同义别名删除；`sage-architecture-rules` 登记为规范原语；其余手写原子写未逐个比对前不并入。 | accepted（2026-11-29） | [Note](../notes/implemented/architecture/2026-11-29-sealed-envelope-store.md) |

@@ -100,7 +100,7 @@ source: human+ai
 | G-10 | 业务逻辑迁出界面目录 | `expert-skill-bundles`、`overseas-commerce-engine`、`relay-hub-engine` 迁出 `product/app/desktop/` | 高：大文件移动，与会话改版并行 | 阻塞：用户决定等并行会话任务完成后再做 |
 | G-11 | `main/` 与 `desktop/` 按模块分目录 | 按 §1 的产品模块建子目录 | 高：近 400 个文件移动 | 阻塞：用户决定等并行会话任务完成后再做 |
 | G-12 | 环境变量与日志的统一入口 | 一个读取模块；一个日志接口 | 低 | 未开始 |
-| G-13 | 干净检出可验证 | 列出并消除未跟踪的构建与测试输入 | 低 | 待确认 |
+| G-13 | 干净检出可验证 | `assets/fonts/` 入库；Note 的草稿链接改为行内代码路径。`vendor/`、依赖安装与 Electron 二进制仍是本机步骤 | 低 | 已完成：[ADR-0554](../adr/ADR-0554.md) |
 | G-14 | 码元序比较原语 | `compareCodeUnits` 与 `compareStrings` 共 15 份归一到 `base/ordering.ts` | 低 | 已完成：[ADR-0553](../adr/ADR-0553.md) |
 | G-15 | store 的小原语 | `isIso`（7 份）归一到 `base/time.ts`；`mintId`（5 份）归一到 `main/atomic-json-store.ts`。`nullableString` 与 `adoptablePath`（`main/domain/` 各 3 份）未做 | 中 | 部分完成：[ADR-0552](../adr/ADR-0552.md) |
 
@@ -117,6 +117,7 @@ source: human+ai
 | 2026-11-29 | G-15 | `isIso` 7 → 1，`mintId` 5 → 1。第一次 `pnpm run gate` 64/65：单测段 `bundled-profile.spec.ts` 1 项失败（负载 24.68/12.84/11.12）；该 spec 单独运行 11/11 通过，原因未确认。负载回落后重跑 65/65，退出码 0 | [ADR-0552](../adr/ADR-0552.md)、[Note](../notes/implemented/architecture/2026-11-29-canonical-store-primitives.md) |
 | 2026-11-29 | 合入活跃分支 | 合入 `1a3c6bb1` 后 `pnpm run gate` 64/65：`adr-note-links` 判红，原因是该提交的 ADR-0548 指向的 Note `2026-11-28-sanbao1-approval-persist-design-gap.md` 正文未回引 ADR-0548。该文件不属于本轮改动，本轮不修。其余 64 项通过 | 失败读数：`正文未引用 ADR-0548（由 docs/adr/ADR-0548.md 指向）` |
 | 2026-11-29 | G-14 | 用户放开 security 内核对 `base/` 的 import 后重做：比较函数定义 15 → 1；单测 4111 项通过；`pnpm run gate` 64/65，唯一失败项是合入 `1a3c6bb1` 带来的 `adr-note-links`（同上一行） | [ADR-0553](../adr/ADR-0553.md)、[Note](../notes/implemented/architecture/2026-11-29-canonical-code-unit-ordering.md) |
+| 2026-11-29 | G-13 | `assets/fonts/` 4 个文件入库；Note 的草稿链接改为行内代码。删除 worktree 里的草稿副本后 `docs-link-integrity` 通过；`pnpm run gate` 64/65，唯一失败项仍是 `1a3c6bb1` 带来的 `adr-note-links` | [ADR-0554](../adr/ADR-0554.md)、[Note](../notes/implemented/process/2026-11-29-clean-checkout-build-inputs.md) |
 
 ## 5. 待确认
 

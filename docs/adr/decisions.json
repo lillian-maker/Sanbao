@@ -21799,6 +21799,29 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0554",
+      "title": "ADR-0554 · 构建输入 assets/fonts 入库，正式 Note 不链接未入库草稿",
+      "status": "accepted（2026-11-29）",
+      "date": "2026-11-29",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "构建输入 assets/fonts 入库，.gitignore 白名单加 !assets/fonts/**。",
+          "constraints": [
+            "字体与其 OFL 许可证文本一并入库",
+            "新增字体文件必须带许可证文本"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "正式区 Note 不得用 Markdown 链接指向未入库的草稿；引用草稿时用行内代码路径并标明未入库。",
+          "constraints": [
+            "草稿文件不因被引用而入库"
+          ]
+        }
+      ]
     }
   ]
 }
