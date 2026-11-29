@@ -1398,6 +1398,7 @@ describe('WT-02C.2C.1 external capability descriptor kernel', () => {
       '../base/ordering.js',
       '../base/freeze.js',
       '../base/canonical-json.js',
+      './exact-record.js',
       './hash-urn.js',
       './inspect-plain-record.js',
     ])

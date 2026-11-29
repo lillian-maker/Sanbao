@@ -11,8 +11,8 @@ import { freezeDeep } from '../base/freeze.js'
 import { canonicalJson } from '../base/canonical-json.js'
 import { exactString } from '../base/exact-string.js'
 import { hashUrn } from './hash-urn.js'
-import { inspectPlainRecord } from './inspect-plain-record.js'
 import { exactArray } from './exact-array.js'
+import { exactRecord } from './exact-record.js'
 
 export type ExternalCapabilityArtifactObserverFailureCode =
   | 'artifact-manifest-invalid'
@@ -179,19 +179,6 @@ function hash(value: string): string {
 
 function contentDigest(value: string): string {
   return `sha256:${hash(value)}`
-}
-
-function exactRecord(
-  value: unknown,
-  requiredKeys: readonly string[],
-  optionalKeys: readonly string[] = [],
-): Readonly<Record<string, unknown>> | undefined {
-  const inspected = inspectPlainRecord(value)
-  if (inspected === undefined) return undefined
-  const allowed = new Set([...requiredKeys, ...optionalKeys])
-  if (requiredKeys.some(key => !inspected.keys.includes(key))
-    || inspected.keys.some(key => !allowed.has(key))) return undefined
-  return inspected.values
 }
 
 function literalRelativePath(value: unknown): string | undefined {

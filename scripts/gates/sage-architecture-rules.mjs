@@ -96,6 +96,8 @@ export const CANONICAL_PRIMITIVES = Object.freeze({
   parseExactTimestamp: 'base/exact-timestamp.ts',
   inspectPlainRecord: 'security/inspect-plain-record.ts',
   exactArray: 'security/exact-array.ts',
+  exactRecord: 'security/exact-record.ts',
+  exactKeyRecord: 'security/exact-key-record.ts',
   sha256Hex: 'profile/digest.ts',
   asBridgeAnswer: 'main/runtime/bridge-answer.ts',
   nullableString: 'main/domain/declaration-fields.ts',
@@ -121,6 +123,25 @@ export const PRIMITIVE_EXCEPTIONS = Object.freeze([
     file: 'profile/runtime-artifact-attestation.ts',
     name: 'exactArray',
     reason: 'profile may only import base (layer rule) and exactArray needs node:util isProxy, so the security-home canonical is unreachable; duplication recorded in ADR-0569',
+  },
+  {
+    file: 'profile/runtime-artifact-attestation.ts',
+    name: 'exactKeyRecord',
+    reason: 'same layer-rule constraint as exactArray: the canonical in security/ is unreachable from profile; duplication recorded in ADR-0570',
+  },
+])
+
+/**
+ * Semantic homomorph scan (ADR-0570): the digest-URN template shape is forbidden outside its
+ * canonical home no matter what the surrounding function is named — name-based primitive rules
+ * cannot catch a copy declared under a fresh name.
+ */
+export const FORBIDDEN_HOMOMORPHS = Object.freeze([
+  {
+    pattern: /urn:sage:\$\{[^}\n]+\}:sha256:\$\{/u,
+    home: 'security/hash-urn.ts',
+    label: 'urn:sage:<namespace>:sha256:<hex> 铸造模板',
+    canonical: 'hashUrn',
   },
 ])
 
@@ -390,6 +411,7 @@ export function checkSageArchitectureRules({
   exceptions = LAYER_EXCEPTIONS,
   primitives = CANONICAL_PRIMITIVES,
   primitiveExceptions = PRIMITIVE_EXCEPTIONS,
+  homomorphs = FORBIDDEN_HOMOMORPHS,
   retired = RETIRED_SYNONYMS,
   rosters = MODULE_ROSTERS,
 }) {
@@ -450,6 +472,11 @@ export function checkSageArchitectureRules({
           continue
         }
         violations.push(`${file.path} 自行定义了 ${name}——它的唯一实现在 ${home}，请改为 import`)
+      }
+    }
+    for (const { pattern, home, label, canonical } of homomorphs) {
+      if (file.path !== home && pattern.test(clean)) {
+        violations.push(`${file.path} 出现了${label}——唯一实现是 ${home} 的 ${canonical}（异名副本同样禁止，ADR-0570）`)
       }
     }
     for (const [name, canonical] of Object.entries(retired)) {

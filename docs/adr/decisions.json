@@ -22250,6 +22250,37 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0570",
+      "title": "ADR-0570 · exactRecord 两族分置归一，G-04 收官",
+      "status": "accepted（2026-11-30）",
+      "date": "2026-11-30",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "exactRecord 的唯一定义在 security/exact-record.ts：(value, requiredKeys, optionalKeys=[]),严格 Object.prototype,快照保留插入序。",
+          "constraints": [
+            "不得接受 null 原型对象",
+            "不得改变 required/optional 键集语义"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "exactKeyRecord 的唯一定义在 security/exact-key-record.ts：(value, expectedKeys) 精确键集,接受 null 原型,快照按 expectedKeys 键序重建;它与 exactRecord 是不同的函数,禁止合并或参数化。",
+          "constraints": [
+            "两族不得合并",
+            "profile/runtime-artifact-attestation.ts 副本为登记例外"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "封存格式类原语用语义同形扫描防回退,不只查同名定义。",
+          "constraints": [
+            "urn:sage 铸造模板只允许出现在 security/hash-urn.ts"
+          ]
+        }
+      ]
     }
   ]
 }

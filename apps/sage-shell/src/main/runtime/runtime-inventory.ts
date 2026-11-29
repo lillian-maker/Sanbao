@@ -3,7 +3,6 @@
 import { createHash } from 'node:crypto'
 import { lstat, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { types as utilTypes } from 'node:util'
 import {
   readActiveProfile,
   type ActiveProfile,
@@ -13,6 +12,7 @@ import {
   RUNTIME_ARTIFACT_ATTESTATION_FILE,
   verifyRuntimeArtifactAttestation,
 } from '../../profile/runtime-artifact-attestation.js'
+import { exactKeyRecord } from '../../security/exact-key-record.js'
 
 const PROJECTION_SCHEMA = 'sage.host-live-inventory-projection.v1'
 const CANONICALIZATION_VERSION = 'sage.host-live-inventory-projection-canonical-json.v1'
@@ -176,29 +176,6 @@ function unavailable(code: HostLiveInventoryUnavailableCode): HostLiveInventoryP
   return Object.freeze({ kind: 'unavailable', code, reason: UNAVAILABLE_REASONS[code] })
 }
 
-function exactRecord(value: unknown, expectedKeys: readonly string[]): Readonly<Record<string, unknown>> | undefined {
-  try {
-    if (typeof value !== 'object' || value === null || Array.isArray(value) || utilTypes.isProxy(value)) return undefined
-    const prototype = Object.getPrototypeOf(value)
-    if (prototype !== Object.prototype && prototype !== null) return undefined
-    const descriptors = Object.getOwnPropertyDescriptors(value)
-    const keys = Reflect.ownKeys(descriptors)
-    if (keys.length !== expectedKeys.length
-      || keys.some(key => typeof key !== 'string' || !expectedKeys.includes(key))) return undefined
-    const snapshot: Record<string, unknown> = Object.create(null)
-    for (const key of expectedKeys) {
-      const descriptor = descriptors[key]
-      if (descriptor === undefined || !Object.hasOwn(descriptor, 'value') || descriptor.enumerable !== true) {
-        return undefined
-      }
-      snapshot[key] = descriptor.value
-    }
-    return snapshot
-  } catch {
-    return undefined
-  }
-}
-
 function isNonemptyLiteral(value: unknown): value is string {
   return typeof value === 'string' && value !== '' && value === value.trim() && !value.includes('\u0000')
 }
@@ -208,7 +185,7 @@ function isPositiveSafeInteger(value: unknown): value is number {
 }
 
 function parseHostSnapshot(value: unknown): HostLiveInventorySnapshot | undefined {
-  const active = exactRecord(value, ACTIVE_SNAPSHOT_KEYS)
+  const active = exactKeyRecord(value, ACTIVE_SNAPSHOT_KEYS)
   if (active !== undefined && active.kind === 'active'
     && typeof active.bootId === 'string' && BOOT_ID.test(active.bootId)
     && isPositiveSafeInteger(active.runtimeGeneration)
@@ -228,7 +205,7 @@ function parseHostSnapshot(value: unknown): HostLiveInventorySnapshot | undefine
       harnessVersion: active.harnessVersion,
     })
   }
-  const unavailableSnapshot = exactRecord(value, UNAVAILABLE_SNAPSHOT_KEYS)
+  const unavailableSnapshot = exactKeyRecord(value, UNAVAILABLE_SNAPSHOT_KEYS)
   if (unavailableSnapshot !== undefined && unavailableSnapshot.kind === 'unavailable'
     && typeof unavailableSnapshot.bootId === 'string' && BOOT_ID.test(unavailableSnapshot.bootId)
     && isPositiveSafeInteger(unavailableSnapshot.runtimeGeneration)
@@ -278,7 +255,7 @@ function parseCanonicalTimestamp(value: unknown): { readonly text: string; reado
 }
 
 function parseProjectionBody(value: unknown): HostLiveInventoryProjectionBodyV1 | undefined {
-  const record = exactRecord(value, PROJECTION_BODY_KEYS)
+  const record = exactKeyRecord(value, PROJECTION_BODY_KEYS)
   if (record === undefined || record.schemaVersion !== PROJECTION_SCHEMA
     || record.canonicalizationVersion !== CANONICALIZATION_VERSION
     || typeof record.bootId !== 'string' || !BOOT_ID.test(record.bootId)
@@ -346,7 +323,7 @@ async function readSealedAttestationCandidate(profile: ActiveProfile): Promise<{
     } catch {
       throw new TypeError('invalid attestation candidate')
     }
-    const record = exactRecord(value, ATTESTATION_KEYS)
+    const record = exactKeyRecord(value, ATTESTATION_KEYS)
     if (record === undefined
       || typeof record.ownedProfileDigest !== 'string' || !SHA256_DIGEST.test(record.ownedProfileDigest)
       || typeof record.artifactAttestationDigest !== 'string' || !SHA256_DIGEST.test(record.artifactAttestationDigest)) {

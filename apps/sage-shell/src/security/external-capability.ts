@@ -2,6 +2,7 @@ import { types as utilTypes } from 'node:util'
 import { compareCodeUnits } from '../base/ordering.js'
 import { freezeDeep } from '../base/freeze.js'
 import { canonicalJson } from '../base/canonical-json.js'
+import { exactRecord } from './exact-record.js'
 import { hashUrn } from './hash-urn.js'
 import { inspectPlainRecord } from './inspect-plain-record.js'
 
@@ -281,23 +282,6 @@ function failure<T>(
     code,
     reason: FAILURE_REASONS[code],
   })
-}
-
-function exactRecord(
-  value: unknown,
-  requiredKeys: readonly string[],
-  optionalKeys: readonly string[] = [],
-): Readonly<Record<string, unknown>> | undefined {
-  const snapshot = inspectPlainRecord(value)
-  if (snapshot === undefined) return undefined
-  const allowed = new Set([...requiredKeys, ...optionalKeys])
-  if (
-    requiredKeys.some((key) => !snapshot.keys.includes(key)) ||
-    snapshot.keys.some((key) => !allowed.has(key))
-  ) {
-    return undefined
-  }
-  return snapshot.values
 }
 
 function inspectExactArray(value: unknown): readonly unknown[] | undefined {

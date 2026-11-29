@@ -4,6 +4,7 @@
 
 | 编号 | 标题 | 状态 | 决策记录 |
 | --- | --- | --- | --- |
+| ADR-0570 | `exactRecord` 两族分置：族 A 归一 `security/exact-record.ts`（8 → 1）；族 B/C 改名 `exactKeyRecord` 归一 `security/exact-key-record.ts`（4 → 2，含第二条登记例外）；两族接受集不同禁止合并；新增语义同形扫描防异名副本；G-04 收官。 | accepted（2026-11-30） | [Note](../notes/implemented/architecture/2026-11-30-canonical-exact-record.md) |
 | ADR-0569 | `exactArray` 只有一个定义：`security/exact-array.ts`（7 → 2；`maxLength` 可选显式参数；`profile/` 副本为登记例外——层规则下 canonical 不可达；新增 `PRIMITIVE_EXCEPTIONS` 只减不增机制）。 | accepted（2026-11-29） | [Note](../notes/implemented/architecture/2026-11-29-canonical-exact-array.md) |
 | ADR-0568 | `inspectPlainRecord` 只有一个定义：`security/inspect-plain-record.ts`（9 → 1；特征位比对证明 9 份全同，`PlainRecord` 为异名同形接口）；依赖 `node:util` 故不进 `base/`。 | accepted（2026-11-29） | [Note](../notes/implemented/architecture/2026-11-29-canonical-inspect-plain-record.md) |
 | ADR-0567 | `exactTimestamp`/`parseExactTimestamp` 只有一个定义：`base/exact-timestamp.ts`（结构化校验，等价性经 3,569 输入属性测试先行证明）；URN 铸造异名副本 6 份归一到 `hashUrn`。 | accepted（2026-11-29） | [Note](../notes/implemented/architecture/2026-11-29-canonical-exact-timestamp.md) |

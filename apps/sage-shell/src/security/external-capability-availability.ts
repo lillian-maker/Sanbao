@@ -3,7 +3,7 @@ import { canonicalJson } from '../base/canonical-json.js'
 import { exactString } from '../base/exact-string.js'
 import { parseExactTimestamp } from '../base/exact-timestamp.js'
 import { hashUrn } from './hash-urn.js'
-import { inspectPlainRecord } from './inspect-plain-record.js'
+import { exactRecord } from './exact-record.js'
 
 export type ExternalCapabilityAvailabilityFailureCode =
   | 'availability-invalid'
@@ -173,19 +173,6 @@ function parsed<T>(value: T): ParseResult<T> {
 
 function rejected<T>(code: ExternalCapabilityAvailabilityFailureCode): ParseResult<T> {
   return { ok: false, code }
-}
-
-function exactRecord(
-  value: unknown,
-  requiredKeys: readonly string[],
-  optionalKeys: readonly string[] = [],
-): Readonly<Record<string, unknown>> | undefined {
-  const inspected = inspectPlainRecord(value)
-  if (inspected === undefined) return undefined
-  const allowed = new Set([...requiredKeys, ...optionalKeys])
-  if (requiredKeys.some((key) => !inspected.keys.includes(key))
-    || inspected.keys.some((key) => !allowed.has(key))) return undefined
-  return inspected.values
 }
 
 function parseHostBinding(value: unknown): ParseResult<ExternalCapabilityAvailabilityHostBindingV1> {

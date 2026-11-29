@@ -137,7 +137,7 @@ function digestBytes(content: Uint8Array | string): string {
   return `sha256:${createHash('sha256').update(content).digest('hex')}`
 }
 
-function exactRecord(
+function exactKeyRecord(
   value: unknown,
   expectedKeys: readonly string[],
 ): Readonly<Record<string, unknown>> | undefined {
@@ -201,7 +201,7 @@ function isLiteralRelativePath(value: string): boolean {
 }
 
 function parseDigestRef(value: unknown, expectedPath: string): InstalledArtifactDigestRefV1 | undefined {
-  const record = exactRecord(value, ['path', 'sha256'])
+  const record = exactKeyRecord(value, ['path', 'sha256'])
   if (record === undefined || record.path !== expectedPath || typeof record.sha256 !== 'string'
     || !SHA256_DIGEST.test(record.sha256)) {
     return undefined
@@ -210,7 +210,7 @@ function parseDigestRef(value: unknown, expectedPath: string): InstalledArtifact
 }
 
 function parseInstalledArtifactEntry(value: unknown): InstalledArtifactEntryV1 | undefined {
-  const kindRecord = exactRecord(value, ['kind', 'path', 'sha256', 'executable'])
+  const kindRecord = exactKeyRecord(value, ['kind', 'path', 'sha256', 'executable'])
   if (kindRecord !== undefined && kindRecord.kind === 'file'
     && typeof kindRecord.path === 'string' && kindRecord.path.startsWith('node_modules/')
     && isLiteralRelativePath(kindRecord.path)
@@ -223,7 +223,7 @@ function parseInstalledArtifactEntry(value: unknown): InstalledArtifactEntryV1 |
       executable: kindRecord.executable,
     }
   }
-  const linkRecord = exactRecord(value, ['kind', 'path', 'target'])
+  const linkRecord = exactKeyRecord(value, ['kind', 'path', 'target'])
   if (linkRecord !== undefined && linkRecord.kind === 'symlink'
     && typeof linkRecord.path === 'string' && linkRecord.path.startsWith('node_modules/')
     && isLiteralRelativePath(linkRecord.path)
@@ -236,7 +236,7 @@ function parseInstalledArtifactEntry(value: unknown): InstalledArtifactEntryV1 |
 }
 
 function parseInstalledArtifactSet(value: unknown): InstalledArtifactSetV1 | undefined {
-  const record = exactRecord(value, [
+  const record = exactKeyRecord(value, [
     'schemaVersion',
     'canonicalizationVersion',
     'rootPackage',
@@ -292,7 +292,7 @@ export function computeInstalledArtifactSetDigest(value: InstalledArtifactSetV1)
 }
 
 function parseAttestationBody(value: unknown): RuntimeArtifactAttestationBodyV1 | undefined {
-  const record = exactRecord(value, [
+  const record = exactKeyRecord(value, [
     'schemaVersion',
     'canonicalizationVersion',
     'producerContractVersion',
@@ -333,7 +333,7 @@ export function computeRuntimeArtifactAttestationDigest(value: RuntimeArtifactAt
 }
 
 function parseAttestation(value: unknown): RuntimeArtifactAttestationV1 | undefined {
-  const record = exactRecord(value, [
+  const record = exactKeyRecord(value, [
     'schemaVersion',
     'canonicalizationVersion',
     'producerContractVersion',

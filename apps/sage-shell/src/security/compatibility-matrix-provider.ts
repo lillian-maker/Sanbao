@@ -10,8 +10,8 @@ import { freezeDeep } from '../base/freeze.js'
 import { hashUrn } from './hash-urn.js'
 import { exactString } from '../base/exact-string.js'
 import { exactTimestamp } from '../base/exact-timestamp.js'
-import { inspectPlainRecord } from './inspect-plain-record.js'
 import { exactArray } from './exact-array.js'
+import { exactRecord } from './exact-record.js'
 
 export interface CompatibilityMatrixBundleArtifactV2 {
   readonly matrixId: string
@@ -180,23 +180,6 @@ function providerFailure(
     code,
     reason: PROVIDER_FAILURE_REASONS[code],
   })
-}
-
-function exactRecord(
-  value: unknown,
-  requiredKeys: readonly string[],
-  optionalKeys: readonly string[] = [],
-): Readonly<Record<string, unknown>> | undefined {
-  const inspected = inspectPlainRecord(value)
-  if (inspected === undefined) return undefined
-  const allowed = new Set([...requiredKeys, ...optionalKeys])
-  if (
-    requiredKeys.some((key) => !inspected.keys.includes(key)) ||
-    inspected.keys.some((key) => !allowed.has(key))
-  ) {
-    return undefined
-  }
-  return inspected.values
 }
 
 function exactDigest(value: unknown): string | undefined {
