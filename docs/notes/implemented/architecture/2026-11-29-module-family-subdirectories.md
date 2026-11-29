@@ -51,3 +51,4 @@ source: human+ai
 - `pnpm run test:gate`：460 通过，2 跳过，0 失败。
 - `node scripts/gates/docs-links.mjs`：退出码 0。
 - `pnpm run gate`（quick）：64/65。失败项是 `sage-shell-quality` 的单测段 1 项（`desktop-client.spec.ts` 的「500-record cap」用例），负载读数 19.21/12.33/11.54（8 核）；同一次运行里 `typecheck`、`build`、`test:electron` 与其余 64 项通过。该 spec 单独执行 72/72 通过；随后整段 `pnpm run test` 再次执行，4124 项通过。失败原因未确认。
+- 提交后在 `754a44ef` 上重跑 `pnpm run gate`（quick）：65/65 项通过，objects 1283/1283，退出码 0。

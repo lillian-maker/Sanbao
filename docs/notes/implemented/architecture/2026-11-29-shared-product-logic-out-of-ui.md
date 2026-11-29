@@ -51,4 +51,5 @@ source: human+ai
 - `apps/sage-shell` 执行 `pnpm run test`：381 个文件、4124 项通过，1 项跳过。
 - `apps/sage-shell` 执行 `pnpm run test:electron`：11 个文件、47 项通过，1 项跳过。
 - `node scripts/gates/docs-links.mjs`：退出码 0。第一次 `pnpm run gate` 读出一篇历史 Note 链接到 `skill-sop-catalog-c.ts` 的旧路径，已改到新路径。
-- `pnpm run gate`（quick）：两次运行都只有 `sage-shell-quality` 失败，其余 64 项通过。两次失败落在不同的 spec（`sanbao-surface-window`、`desktop-send`、一条元数据时序用例），当时负载读数为 23.88 与 34.15（8 核）。负载回落后单独执行上面的 `test` 与 `test:electron` 两段，全部通过。失败原因未确认；整门禁的干净通过读数由下一批提供。
+- `pnpm run gate`（quick）：两次运行都只有 `sage-shell-quality` 失败，其余 64 项通过。两次失败落在不同的 spec（`sanbao-surface-window`、`desktop-send`、一条元数据时序用例），当时负载读数为 23.88 与 34.15（8 核）。负载回落后单独执行上面的 `test` 与 `test:electron` 两段，全部通过。失败原因未确认。
+- 含本批的 `754a44ef` 上 `pnpm run gate`（quick）：65/65 项通过，退出码 0。

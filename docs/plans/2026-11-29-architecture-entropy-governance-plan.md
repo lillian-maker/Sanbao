@@ -123,6 +123,7 @@ source: human+ai
 | 2026-11-29 | 合入 | 治理分支在 `2a2cf347` fast-forward 合入活跃分支 `docs/billing-accounts-reuse-tickets-20261126`。此后每批在隔离 worktree 验证通过后再 fast-forward | `git merge --ff-only` |
 | 2026-11-29 | G-10 | 9 个共用模块迁出界面目录，转发模块删除，main → renderer 的 import 为 0。`pnpm run gate` 两次均 64/65：`sage-shell-quality` 在负载 23.88 与 34.15 时各有不同 spec 失败；负载回落后 `test`（4124 项）与 `test:electron`（47 项）单独执行通过 | [ADR-0556](../adr/ADR-0556.md)、[Note](../notes/implemented/architecture/2026-11-29-shared-product-logic-out-of-ui.md) |
 | 2026-11-29 | G-11 | 15 个模块族、143 个文件进子目录；12 处顶层枚举改为递归。`pnpm run gate` 64/65：单测段 1 项在负载 19 时失败，其余（含 `test:electron`）通过；该 spec 单独执行与整段 `pnpm run test` 重跑均通过（4124 项） | [ADR-0557](../adr/ADR-0557.md)、[Note](../notes/implemented/architecture/2026-11-29-module-family-subdirectories.md) |
+| 2026-11-29 | G-10、G-11 复验 | 在 `754a44ef` 上重跑 `pnpm run gate`：65/65，objects 1283/1283，退出码 0。随后 fast-forward 活跃分支 | `ok 65/65 项通过（mode=quick…failed=0）` |
 
 ## 5. 待确认
 
