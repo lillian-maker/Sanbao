@@ -1,0 +1,120 @@
+---
+title: Sage 架构降熵治理计划、任务池与进度
+doc_type: workflow
+module: sage-shell
+topic: architecture-entropy-governance
+status: review
+created: 2026-11-29
+updated: 2026-11-29
+owner: self
+source: human+ai
+---
+
+# Sage 架构降熵治理计划、任务池与进度
+
+本文件是本轮治理的唯一任务池与进度记录。决策理由在各批次的 ADR 与 Note 里，本文件只留链接。
+
+- 工作位置：隔离 worktree，分支 `devin/arch-entropy-governance-20261129`，基线提交 `79f839a7`。
+- 范围：`apps/sage-shell/src`（480 个源文件，136,607 行）与 `scripts/gates/`。不改 `vendor/` pin，不改产品行为，不改对外合同。
+- 每批闭环：读数 → 迁移全部调用方 → 删除旧实现 → 门禁防回归 → ADR 与 Note → 独立提交。
+
+## 1. 产品骨架与代码落点
+
+来源：飞书 wiki《Sage.app harness》及其链接的 W48 周报、三份会议纪要、「Sage-2.0 待办规划清单」（51 条）与「Sage 产品进度」（237 行事项、31 条迭代、122 条台账），2026-11-29 读取。
+
+主链路：用户 → 桌面壳（renderer）→ Application Service → Host 运行时 → 本地数据根。云端只有两个端点：Logto 管身份，Django 管账号与商务。
+
+| 产品模块 | 用户可见能力 | 代码落点（`apps/sage-shell/src`） | 新能力的接入位 |
+| --- | --- | --- | --- |
+| 桌面主壳 | 导航、搜索、外观、快捷键、共享组件 | `product/app/desktop/` 的 `desktop-*`、`settings-*`、`styles*`、`search-*`；`product/theme-tokens.ts` | 新页面进 `product/app/desktop/`，只经 `/.sage/*` 合同取数 |
+| 会话与任务 | 会话流、任务详情、收件箱、自动化 | renderer 的 `session-*`、`composer-*`、`inbox-*`、`automation-*`；main 的 `session-*`、`inbox-*`、`automation-*`、`matter-*`；`domain/business-matter*`；`persistence/business-matter-event-store.ts` | 执行器管线（待办 A02）、多岗位交接（A07）、独立复核（A08）接在 main 的会话通道与 `appservice` 准入之后 |
+| 扩展生态 | 市场、插件、技能、连接器（MCP）、专家 | main 的 `market/`、`plugin-*`、`skill-*`、`mcp.ts`、`extensions.ts`、`expert-directory-store.ts`；`product/*.generated.ts` | 连接器（C01–C06）与知识库 MCP 走 `main/mcp.ts` 的保存期包装与 `host/` 桥；市场条目走 `scripts/plugin-market/` 生成链 |
+| 账号与商业 | Logto 登录、用量与账单 | `security/oidc/`、main 的 `oidc-*`、`identity-*`、`billing-store.ts`；renderer 的 `billing-*`、`usage-*` | 云商务只经 main 的 provider；renderer 不直连云端 |
+| 安全与数据归属 | 数据根守卫、沙箱、来源准入、审批 | `profile/paths.ts`、`profile/sage-seatbelt.ts`、`host/sage-sandbox.ts`、`appservice/*-admission.ts`、main 的 `approvals.ts`、`source-*` | 根归属守卫（BR-03）落在 `profile/` 与 main 启动序；新效应类别先进 `appservice` 准入族 |
+| 发布与运行时 | 0.2.2-rc.5 基座、首启、签名、公证 | `profile/`、`apps/sage-shell/seed/`、`packaging-sage/` | pin 升级只改 seed 与壳 devDeps，并与行为改动分开提交 |
+| 工程质量 | 门禁、预算、证据 | `scripts/gate.mjs`、`scripts/gates/` | 新架构规则进 `sage-architecture-rules`，不新开门禁 |
+
+新增一条 `/.sage/*` 路由的固定触点：`appservice/contracts.ts`（DTO）→ `appservice/route-skeleton.ts`（路由）→ `appservice/composition.ts` 与 `main/app-service.ts`（provider）→ `route-authority-matrix.json` 与授权表（门禁 `sage-route-authority`、`sage-policy-grant-reconcile`）→ renderer 的 client。
+
+## 2. 现状读数（2026-11-29，基线 `79f839a7`）
+
+### 2.1 依赖图
+
+- 跨层 import 463 条；文件级值导入环 0 个。
+- 反向依赖 2 条：`profile/bundled-profile.ts` → `main/trial-root-marker`；`profile/plugin-generation-inputs.ts` → `main/dsh-peer-compat`。
+- main 经 `product/app/commerce-runtime-contracts` 值导入 renderer 目录下的 `desktop/expert-skill-bundles`、`desktop/overseas-commerce-engine`、`desktop/relay-hub-engine`。业务逻辑住在界面目录。
+- `main/` 平铺 195 个文件，`product/app/desktop/` 平铺 199 个文件。模块边界只由文件名前缀表达。
+- 6 个文件超过 2,500 行：`appservice/contracts.ts`（4,131）、`appservice/route-skeleton.ts`（3,829）、`persistence/business-matter-event-store.ts`（3,557）、`appservice/composition.ts`（2,968）、`security/compatibility.ts`（2,675）、`host/bridge-endpoints.ts`（2,652）。
+
+### 2.2 重复实现
+
+| 名字 | 定义数 | 语义变体 | 分布 |
+| --- | --- | --- | --- |
+| `isRecord` | 111 | 2（110 处排除数组；`protocol.ts` 1 处接受数组） | main 60、renderer 39、host 5、其余 7 |
+| `isRecordValue` | 3 | 1（与 `isRecord` 相同） | main 2、profile 1 |
+| `freezeDeep` | 14 | 6 | security 10、main 2、domain 1、renderer 1 |
+| `exactRecord` / `exactString` / `exactArray` / `exactTimestamp` / `inspectPlainRecord` / `canonicalJson` / `compareCodeUnits` / `digest` | 6–12 | 待逐个比对 | security 的 9 个内核文件各带一份 |
+| `asAnswer` | 12 | 4 | main |
+| `bounded` / `boundedText` | 22 | 10 | main、host |
+| `sha256` / `sha256Hex` / `hashUrn` | 14 | 待比对 | profile、main、security |
+| `hasExactKeys` | 8 | 5（含 `protocol.ts` 不排序的 1 种） | renderer、main、`protocol.ts` |
+| `readEnvelope` / `writeEnvelope` | 各 3 | 1 | main |
+| `post`（renderer 请求） | 9 | 9 | renderer |
+| `identityRefusal` | 7 | 3 | renderer |
+| `timeoutSignal` | 3 | 1 | renderer |
+
+### 2.3 状态所有权
+
+- 手写 `tmp + rename` 原子写的文件 47 个；使用 `main/atomic-json-store.ts` 的文件 5 个。
+- 同一数据文件名出现在多个模块：`flow-runs.json`（`graph-store`、`qoder-domain-stores`、`billing-store`）、`matters/outcomes.json`（`billing-store`、`qoder-domain-stores`）、`graph-entities.json`（`graph-store`、`memory-recall`）、`runs.json`（`graph-store`、`main-playbook-wiring`）、`bindings.json` 与 `schedule-bindings.json`（`index`、`main-session-satellites`、`main-domain-wiring`）、`listing-rework.json`（`commerce-session-bridge`、`qoder-domain-stores`）。
+- 数据根路径的权威模块是 `profile/paths.ts`，但多数业务数据文件名在各 store 内自行拼接。
+
+### 2.4 技术方案
+
+- 本地持久化：JSON 文件（主体）、JSONL（3 处）、`node:sqlite`（`persistence/business-matter-event-store.ts`、`main/memory-recall.ts`）。
+- renderer 状态：React hooks 加自写 controller，没有状态库；请求走 `fetch`，80 个调用点分布在 46 个文件。
+- 环境变量：25 个名字，分布在 16 个文件，没有统一读取模块。
+- 日志：`console.*` 18 处；没有统一日志接口。
+
+### 2.5 规范偏离
+
+- 基座版本字面量 `0.2.2-rc.5` 有两个导出常量（`profile/dsh-peer-compat.ts` 与 `product/plugin-market-registry.generated.ts` 的 `SAGE_DSH_PEER_VERSION`），另有 6 处用户可见文案硬编码同一版本。
+- 干净检出不能直接通过 `pnpm run gate`：构建读取未跟踪的 `assets/fonts/`；`test/sage-seatbelt.spec.ts` 读取 `seed/node_modules`；Electron 二进制需要联网安装；`docs/notes/implemented/surface/2026-11-20-session-page-w1-redesign.md` 链接到未跟踪的 `drafts/design/session-directions-2026-11-20.html`。
+- [ADR-0160](../adr/ADR-0160.md) D1 的约束写「不创建 worktree」。本轮按用户指令在隔离 worktree 执行。
+
+## 3. 任务池
+
+状态词：未开始、进行中、已完成、阻塞、待确认。
+
+| 编号 | 主题 | 要做 | 冲突面 | 状态 |
+| --- | --- | --- | --- | --- |
+| G-01 | 分层依赖方向 | 门禁执行层归属、方向、指名接缝与值导入环；消除 `profile → main` | 低：2 个文件迁移，12 处 import | 进行中 |
+| G-02 | `isRecord` 规范实现 | `base/record.ts` 单一定义；113 处定义改为 import；门禁禁止重复定义 | 中：110 个文件各改 2 处 | 未开始 |
+| G-03 | 密封账本读写 | `readEnvelope` / `writeEnvelope` 三份相同实现归一；评估 47 个手写原子写是否可收敛到一个模块 | 中：store 文件是活跃开发面 | 未开始 |
+| G-04 | security 内核编解码原语 | 逐个比对 9 个内核文件的 `freezeDeep`、`exact*`、`inspectPlainRecord`、`canonicalJson`；相同语义归一 | 低：security 目录近期改动少 | 未开始 |
+| G-05 | 哈希原语 | `sha256` / `sha256Hex` / `hashUrn` 归一 | 低 | 未开始 |
+| G-06 | renderer 请求原语 | `post`、`timeoutSignal`、`identityRefusal` 归一为一个 client 原语模块 | 高：renderer 是会话改版的活跃面，包体预算余量小 | 未开始 |
+| G-07 | 桥应答归一 | main 的 12 份 `asAnswer` 与 `callBridgeAnswer` 归一 | 中 | 未开始 |
+| G-08 | 基座版本单一来源 | 一个常量源；文案插值；生成链与门禁对齐 | 中：触及生成文件与 `plugin-market-registry` 门禁 | 未开始 |
+| G-09 | 数据文件路径单一来源 | 多模块共享的数据文件名收敛到一个路径模块，并登记每个文件的唯一写者 | 中 | 未开始 |
+| G-10 | 业务逻辑迁出界面目录 | `expert-skill-bundles`、`overseas-commerce-engine`、`relay-hub-engine` 迁出 `product/app/desktop/` | 高：大文件移动，与会话改版并行 | 待确认 |
+| G-11 | `main/` 与 `desktop/` 按模块分目录 | 按 §1 的产品模块建子目录 | 高：近 400 个文件移动 | 待确认 |
+| G-12 | 环境变量与日志的统一入口 | 一个读取模块；一个日志接口 | 低 | 未开始 |
+| G-13 | 干净检出可验证 | 列出并消除未跟踪的构建与测试输入 | 低 | 待确认 |
+
+## 4. 进度
+
+| 日期 | 批次 | 结果 | 证据 |
+| --- | --- | --- | --- |
+| 2026-11-29 | 基线 | worktree 首次 `pnpm run gate`：62/63；失败项为 `sage-shell-quality` 的 `test:electron` 段 1 个用例（`result.fatal` 非空）。`test/desktop-first-run.spec.ts` 与 `test/desktop-send.spec.ts` 单独运行各 1/1 通过。失败与机器负载相关，原因未确认 | 运行时负载读数 10.85/14.58/14.71（8 核） |
+
+## 5. 待确认
+
+- G-10、G-11 属于大范围移动。它们与当前活跃分支的会话改版冲突面大。需要用户指定窗口期。
+- G-13：`assets/fonts/` 是否入库；Note 对未跟踪草稿的链接改为入库副本还是删除链接。
+- ADR 编号：本轮从 ADR-0548 起编。活跃分支如果并行占用同号，合并时需要重编号。
+- [ADR-0160](../adr/ADR-0160.md) D1「不创建 worktree」是否仅限 BASE 重建批次。
+
+## 6. 执行环境说明
+
+隔离 worktree 需要的本机输入均未入库，且不随提交：`vendor/dsh-desktop`、`vendor/sanbao-prototype`（符号链接到主检出）、`assets/fonts/`、`drafts/design/session-directions-2026-11-20.html`、`apps/sage-shell/node_modules`、`apps/sage-shell/seed/node_modules`、Electron 二进制。
