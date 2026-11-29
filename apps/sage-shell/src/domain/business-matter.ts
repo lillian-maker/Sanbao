@@ -1,3 +1,5 @@
+import { freezeDeep } from '../base/freeze.js'
+
 export type BusinessMatterErrorCode =
   | 'active-attempt'
   | 'compatibility-blocked'
@@ -738,18 +740,6 @@ function cloneCompatibility(value: CompatibilityDecision): CompatibilityDecision
     matrixId: value.matrixId,
     reason: value.reason,
   }
-}
-
-function freezeDeep<T>(value: T): T {
-  if (typeof value !== 'object' || value === null || Object.isFrozen(value)) {
-    return value
-  }
-
-  for (const key of Reflect.ownKeys(value)) {
-    freezeDeep(Reflect.get(value, key))
-  }
-
-  return Object.freeze(value)
 }
 
 function makeBusinessMatter(

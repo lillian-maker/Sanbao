@@ -9,6 +9,7 @@ import {
   type CompatibilityMatrixV2Revocation,
 } from './compatibility.js'
 import { compareCodeUnits } from '../base/ordering.js'
+import { freezeDeep } from '../base/freeze.js'
 
 export interface CompatibilityMatrixBundleArtifactV2 {
   readonly matrixId: string
@@ -170,17 +171,6 @@ type ParsedResult<T> = CompatibilityMatrixProviderParseResultV2<T>
 function hashUrn(namespace: string, canonical: string): string {
   const digest = createHash('sha256').update(canonical, 'utf8').digest('hex')
   return `urn:sage:${namespace}:sha256:${digest}`
-}
-
-function freezeDeep<T>(value: T): T {
-  if (typeof value !== 'object' || value === null || Object.isFrozen(value)) return value
-  for (const key of Reflect.ownKeys(value)) {
-    const descriptor = Object.getOwnPropertyDescriptor(value, key)
-    if (descriptor !== undefined && Object.hasOwn(descriptor, 'value')) {
-      freezeDeep(descriptor.value)
-    }
-  }
-  return Object.freeze(value)
 }
 
 function success<T>(value: T): ParsedResult<T> {

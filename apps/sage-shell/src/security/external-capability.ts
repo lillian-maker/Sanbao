@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import { types as utilTypes } from 'node:util'
 import { compareCodeUnits } from '../base/ordering.js'
+import { freezeDeep } from '../base/freeze.js'
 
 export type ExternalCapabilityKernelFailureCode =
   | 'capability-artifact-unclassifiable'
@@ -270,19 +271,6 @@ type ToolParseIssue = 'invalid' | 'extension'
 type ToolParseResult<T> =
   | Readonly<{ readonly ok: true; readonly value: T }>
   | Readonly<{ readonly ok: false; readonly issue: ToolParseIssue }>
-
-function freezeDeep<T>(value: T): T {
-  if (typeof value !== 'object' || value === null || Object.isFrozen(value)) {
-    return value
-  }
-  for (const key of Reflect.ownKeys(value)) {
-    const descriptor = Object.getOwnPropertyDescriptor(value, key)
-    if (descriptor !== undefined && Object.hasOwn(descriptor, 'value')) {
-      freezeDeep(descriptor.value)
-    }
-  }
-  return Object.freeze(value)
-}
 
 function success<T>(value: T): ExternalCapabilityKernelResult<T> {
   return Object.freeze({ ok: true as const, value: freezeDeep(value) })

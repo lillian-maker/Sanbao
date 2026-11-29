@@ -55,6 +55,7 @@ import {
   type RuntimeInventoryEvidenceV2,
 } from '../security/compatibility.js'
 import { compareCodeUnits } from '../base/ordering.js'
+import { freezeDeep } from '../base/freeze.js'
 
 export type RuntimeInventoryUnavailableCode =
   | 'host-projection-unavailable'
@@ -141,17 +142,6 @@ function unavailable(code: RuntimeInventoryUnavailableCode, reason?: string): Ru
     code,
     reason: reason ?? UNAVAILABLE_REASONS[code],
   })
-}
-
-function freezeDeep<T>(value: T): T {
-  if (typeof value !== 'object' || value === null || Object.isFrozen(value)) return value
-  for (const key of Reflect.ownKeys(value)) {
-    const descriptor = Object.getOwnPropertyDescriptor(value, key)
-    if (descriptor !== undefined && Object.hasOwn(descriptor, 'value')) {
-      freezeDeep(descriptor.value)
-    }
-  }
-  return Object.freeze(value)
 }
 
 // The four top-level policy documents are defined by WT-02C.2E.2; their canonical key

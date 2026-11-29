@@ -91,7 +91,7 @@ source: human+ai
 | G-01 | 分层依赖方向 | 门禁执行层归属、方向、指名接缝与值导入环；消除 `profile → main` | 低：2 个文件迁移，11 处 import | 已完成：[ADR-0549](../adr/ADR-0549.md) |
 | G-02 | `isRecord` 规范实现 | `base/record.ts` 单一定义；114 处定义改为 import；门禁禁止重复定义 | 中：113 个文件各改 2 处 | 已完成：[ADR-0550](../adr/ADR-0550.md) |
 | G-03 | 密封账本读写 | 8 个信封 store 的读写归一到 `main/atomic-json-store.ts`；其余 39 个手写原子写并入 G-09 逐个比对 | 中：store 文件是活跃开发面 | 已完成：[ADR-0551](../adr/ADR-0551.md) |
-| G-04 | security 内核编解码原语 | 逐个比对 9 个内核文件的 `freezeDeep`、`exact*`、`inspectPlainRecord`、`canonicalJson`；相同语义归一；每次同步对应 spec 的 import 允许列表 | 低：security 目录近期改动少 | 未开始（用户已放开 import 防火墙，见 [ADR-0553](../adr/ADR-0553.md)） |
+| G-04 | security 内核编解码原语 | `freezeDeep` 14 处已归一到 `base/freeze.ts`。`exactRecord`（12 处、9 种变体）、`exactString`（10、9）、`exactArray`（7、6）、`exactTimestamp`（6、4）、`inspectPlainRecord`（9、8）、`canonicalJson`（8、6）、`hashUrn` / `digest`（9）未做：需要逐个比对报错文本与字段路径 | 低 | 部分完成：[ADR-0558](../adr/ADR-0558.md) |
 | G-05 | 哈希原语 | `sha256`（profile 6 份，1 种写法）与 `sha256Hex`（5 份）归一；需要先定一个可依赖 `node:crypto` 的归属层 | 低 | 未开始 |
 | G-06 | renderer 请求原语 | `post`、`timeoutSignal`、`identityRefusal` 归一为一个 client 原语模块 | 高：renderer 是会话改版的活跃面，包体预算余量小 | 未开始 |
 | G-07 | 桥应答归一 | main 的 12 份 `asAnswer` 与 `callBridgeAnswer` 归一 | 中 | 未开始 |
@@ -124,6 +124,7 @@ source: human+ai
 | 2026-11-29 | G-10 | 9 个共用模块迁出界面目录，转发模块删除，main → renderer 的 import 为 0。`pnpm run gate` 两次均 64/65：`sage-shell-quality` 在负载 23.88 与 34.15 时各有不同 spec 失败；负载回落后 `test`（4124 项）与 `test:electron`（47 项）单独执行通过 | [ADR-0556](../adr/ADR-0556.md)、[Note](../notes/implemented/architecture/2026-11-29-shared-product-logic-out-of-ui.md) |
 | 2026-11-29 | G-11 | 15 个模块族、143 个文件进子目录；12 处顶层枚举改为递归。`pnpm run gate` 64/65：单测段 1 项在负载 19 时失败，其余（含 `test:electron`）通过；该 spec 单独执行与整段 `pnpm run test` 重跑均通过（4124 项） | [ADR-0557](../adr/ADR-0557.md)、[Note](../notes/implemented/architecture/2026-11-29-module-family-subdirectories.md) |
 | 2026-11-29 | G-10、G-11 复验 | 在 `754a44ef` 上重跑 `pnpm run gate`：65/65，objects 1283/1283，退出码 0。随后 fast-forward 活跃分支 | `ok 65/65 项通过（mode=quick…failed=0）` |
+| 2026-11-29 | G-04（第一片） | `freezeDeep` 定义 14 → 1；`pnpm run gate` 65/65，退出码 0 | [ADR-0558](../adr/ADR-0558.md)、[Note](../notes/implemented/architecture/2026-11-29-canonical-deep-freeze.md) |
 
 ## 5. 待确认
 

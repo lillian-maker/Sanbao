@@ -6,6 +6,7 @@ import type {
   HumanRoleRef,
   VersionedIdentity,
 } from '../domain/business-matter.js'
+import { freezeDeep } from '../base/freeze.js'
 
 export type IdentityPolicyDenialCode =
   | 'invalid-request'
@@ -156,16 +157,6 @@ const DENIAL_REASONS: Readonly<Record<IdentityPolicyDenialCode, string>> = {
 }
 
 const ISO_UTC_TIMESTAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{3})?Z$/u
-
-function freezeDeep<T>(value: T): T {
-  if (typeof value !== 'object' || value === null || Object.isFrozen(value)) {
-    return value
-  }
-  for (const key of Reflect.ownKeys(value)) {
-    freezeDeep(Reflect.get(value, key))
-  }
-  return Object.freeze(value)
-}
 
 function denied(code: IdentityPolicyDenialCode): DeniedIdentityPolicyResolution {
   return Object.freeze({

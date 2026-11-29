@@ -11,6 +11,7 @@
 import { createHash } from 'node:crypto'
 import { join, relative } from 'node:path'
 import { overlayPath } from '../profile/layout.js'
+import { freezeDeep } from '../base/freeze.js'
 
 export const PMAP_EVIDENCE_SCHEMA = 'sage.pmap-component-evidence.v1' as const
 export const PMAP_OBSERVATION_SCOPE = 'materialized-static' as const
@@ -87,12 +88,6 @@ function sha256Hex(bytes: Buffer): string {
 
 function urn(namespace: string, canonical: string): string {
   return `urn:sage:${namespace}:sha256:${sha256Hex(Buffer.from(canonical, 'utf8'))}`
-}
-
-function freezeDeep<T>(value: T): T {
-  if (typeof value !== 'object' || value === null || Object.isFrozen(value)) return value
-  for (const key of Reflect.ownKeys(value)) freezeDeep(Reflect.get(value, key))
-  return Object.freeze(value)
 }
 
 function buildEvidence(input: {

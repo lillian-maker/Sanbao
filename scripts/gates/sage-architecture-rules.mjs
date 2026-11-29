@@ -85,6 +85,7 @@ export const LAYER_EXCEPTIONS = Object.freeze([
 export const CANONICAL_PRIMITIVES = Object.freeze({
   isRecord: 'base/record.ts',
   isIso: 'base/time.ts',
+  freezeDeep: 'base/freeze.ts',
   compareCodeUnits: 'base/ordering.ts',
   readEnvelope: 'main/atomic-json-store.ts',
   writeEnvelope: 'main/atomic-json-store.ts',

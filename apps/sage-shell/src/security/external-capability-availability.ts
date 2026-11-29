@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import { types as utilTypes } from 'node:util'
 import { compareCodeUnits } from '../base/ordering.js'
+import { freezeDeep } from '../base/freeze.js'
 
 export type ExternalCapabilityAvailabilityFailureCode =
   | 'availability-invalid'
@@ -182,15 +183,6 @@ function canonicalJson(value: unknown): string {
 
 function digest(value: string): string {
   return `urn:sage:external-capability-availability:sha256:${createHash('sha256').update(value, 'utf8').digest('hex')}`
-}
-
-function freezeDeep<T>(value: T): T {
-  if (typeof value !== 'object' || value === null || Object.isFrozen(value)) return value
-  for (const key of Reflect.ownKeys(value)) {
-    const descriptor = Object.getOwnPropertyDescriptor(value, key)
-    if (descriptor !== undefined && Object.hasOwn(descriptor, 'value')) freezeDeep(descriptor.value)
-  }
-  return Object.freeze(value)
 }
 
 function success<T>(value: T): ExternalCapabilityAvailabilityResult<T> {

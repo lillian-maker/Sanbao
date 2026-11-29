@@ -21948,6 +21948,29 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0558",
+      "title": "ADR-0558 · freezeDeep 只有一个定义：base/freeze.ts",
+      "status": "accepted（2026-11-29）",
+      "date": "2026-11-29",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "freezeDeep 的唯一定义在 apps/sage-shell/src/base/freeze.ts：只沿自有数据属性递归，不执行访问器。",
+          "constraints": [
+            "其他源文件不得定义同名函数或常量",
+            "不得改为会执行访问器的取值写法"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "security 内核文件新增对 base 层的 import 时，对应 spec 的允许列表同步加一项并保持逐项相等。",
+          "constraints": [
+            "本批只涉及 external-capability.ts 的 ../base/freeze.js"
+          ]
+        }
+      ]
     }
   ]
 }

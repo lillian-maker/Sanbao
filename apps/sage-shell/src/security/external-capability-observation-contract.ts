@@ -7,6 +7,7 @@ import type {
   ExternalCapabilityProtocolRevision,
 } from './external-capability.js'
 import { compareCodeUnits } from '../base/ordering.js'
+import { freezeDeep } from '../base/freeze.js'
 
 /**
  * Contract-only invalidation signals. A future bridge-owned adapter may map
@@ -141,19 +142,6 @@ interface ObservationFacts {
   readonly connectionGeneration: string
   readonly negotiatedProtocolRevision: ExternalCapabilityProtocolRevision
   readonly serverInfo?: ExternalCapabilityJsonObject
-}
-
-function freezeDeep<T>(value: T): T {
-  if (typeof value !== 'object' || value === null || Object.isFrozen(value)) {
-    return value
-  }
-  for (const key of Reflect.ownKeys(value)) {
-    const descriptor = Object.getOwnPropertyDescriptor(value, key)
-    if (descriptor !== undefined && Object.hasOwn(descriptor, 'value')) {
-      freezeDeep(descriptor.value)
-    }
-  }
-  return Object.freeze(value)
 }
 
 function success<T>(value: T): ExternalCapabilityObservationResult<T> {

@@ -9,6 +9,7 @@ import {
   type ExternalCapabilityArtifactSubjectV1,
 } from './external-capability.js'
 import { compareCodeUnits } from '../base/ordering.js'
+import { freezeDeep } from '../base/freeze.js'
 
 export type ExternalCapabilityArtifactObserverFailureCode =
   | 'artifact-manifest-invalid'
@@ -375,15 +376,6 @@ function success<T>(value: T): ExternalCapabilityArtifactObserverResult<T> {
 
 function failure<T>(code: ExternalCapabilityArtifactObserverFailureCode): ExternalCapabilityArtifactObserverResult<T> {
   return Object.freeze({ ok: false as const, code, reason: FAILURE_REASONS[code] })
-}
-
-function freezeDeep<T>(value: T): T {
-  if (typeof value !== 'object' || value === null || Object.isFrozen(value)) return value
-  for (const key of Reflect.ownKeys(value)) {
-    const descriptor = Object.getOwnPropertyDescriptor(value, key)
-    if (descriptor !== undefined && Object.hasOwn(descriptor, 'value')) freezeDeep(descriptor.value)
-  }
-  return Object.freeze(value)
 }
 
 function fingerprint(stat: BigIntStats): FileFingerprint {

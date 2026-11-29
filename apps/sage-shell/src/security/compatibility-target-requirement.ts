@@ -3,6 +3,7 @@ import { types as utilTypes } from 'node:util'
 
 import type { EffectClass } from '../domain/business-matter.js'
 import { compareCodeUnits } from '../base/ordering.js'
+import { freezeDeep } from '../base/freeze.js'
 
 export type CompatibilityTargetRequirementStateV1 = 'active' | 'revoked'
 
@@ -241,15 +242,6 @@ function canonicalJson(value: unknown): string {
 
 function digest(value: string): string {
   return createHash('sha256').update(value, 'utf8').digest('hex')
-}
-
-function freezeDeep<T>(value: T): T {
-  if (typeof value !== 'object' || value === null || Object.isFrozen(value)) return value
-  for (const key of Reflect.ownKeys(value)) {
-    const descriptor = Object.getOwnPropertyDescriptor(value, key)
-    if (descriptor !== undefined && Object.hasOwn(descriptor, 'value')) freezeDeep(descriptor.value)
-  }
-  return Object.freeze(value)
 }
 
 function success<T>(value: T): CompatibilityTargetRequirementResultV1<T> {
