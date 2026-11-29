@@ -1393,6 +1393,7 @@ describe('WT-02C.1B compatibility resolver v2', () => {
       'node:util',
       '../domain/business-matter.js',
       '../base/ordering.js',
+      '../base/exact-string.js',
       './hash-urn.js',
     ])
     expect(source).not.toMatch(

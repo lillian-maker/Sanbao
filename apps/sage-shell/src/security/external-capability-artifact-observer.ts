@@ -11,6 +11,7 @@ import {
 import { compareCodeUnits } from '../base/ordering.js'
 import { freezeDeep } from '../base/freeze.js'
 import { canonicalJson } from '../base/canonical-json.js'
+import { exactString } from '../base/exact-string.js'
 
 export type ExternalCapabilityArtifactObserverFailureCode =
   | 'artifact-manifest-invalid'
@@ -251,12 +252,6 @@ function exactArray(value: unknown): readonly unknown[] | undefined {
   } catch {
     return undefined
   }
-}
-
-function exactString(value: unknown, pattern: RegExp, maxLength = 512): string | undefined {
-  if (typeof value !== 'string' || value.length === 0 || value.length > maxLength
-    || value.trim() !== value || !pattern.test(value)) return undefined
-  return value
 }
 
 function literalRelativePath(value: unknown): string | undefined {

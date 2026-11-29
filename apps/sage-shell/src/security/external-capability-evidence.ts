@@ -8,6 +8,7 @@ import {
 } from './external-capability.js'
 import { freezeDeep } from '../base/freeze.js'
 import { canonicalJson } from '../base/canonical-json.js'
+import { exactString } from '../base/exact-string.js'
 
 export type ExternalCapabilityEvidenceFailureCode =
   | 'evidence-invalid'
@@ -191,13 +192,6 @@ function exactRecord(
     snapshot.keys.some((key) => !allowed.has(key))
   ) return undefined
   return snapshot.values
-}
-
-function exactString(value: unknown, pattern?: RegExp, maxLength = 256): string | undefined {
-  if (typeof value !== 'string' || value.length === 0 || value.length > maxLength || value.trim() !== value) {
-    return undefined
-  }
-  return pattern !== undefined && !pattern.test(value) ? undefined : value
 }
 
 function isLeapYear(year: number): boolean {

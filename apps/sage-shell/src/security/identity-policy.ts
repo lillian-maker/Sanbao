@@ -7,6 +7,7 @@ import type {
   VersionedIdentity,
 } from '../domain/business-matter.js'
 import { freezeDeep } from '../base/freeze.js'
+import { exactString } from '../base/exact-string.js'
 
 export type IdentityPolicyDenialCode =
   | 'invalid-request'
@@ -249,17 +250,6 @@ function exactArray(value: unknown): readonly unknown[] | undefined {
   } catch {
     return undefined
   }
-}
-
-function exactString(value: unknown): string | undefined {
-  if (
-    typeof value !== 'string' ||
-    value.length === 0 ||
-    value !== value.trim()
-  ) {
-    return undefined
-  }
-  return value
 }
 
 function exactTimestamp(value: unknown): string | undefined {

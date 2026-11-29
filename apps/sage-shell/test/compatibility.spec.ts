@@ -748,6 +748,7 @@ describe('WT-02C.1 compatibility resolver kernel', () => {
       'node:util',
       '../domain/business-matter.js',
       '../base/ordering.js',
+      '../base/exact-string.js',
       './hash-urn.js',
     ])
     expect(source).toMatch(/import type \{[\s\S]*?from '\.\.\/domain\/business-matter\.js'/u)

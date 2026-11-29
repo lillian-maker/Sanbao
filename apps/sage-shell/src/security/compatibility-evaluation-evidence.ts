@@ -13,6 +13,7 @@ import {
 import { freezeDeep } from '../base/freeze.js'
 import { canonicalJson } from '../base/canonical-json.js'
 import { hashUrn } from './hash-urn.js'
+import { exactString } from '../base/exact-string.js'
 
 export type CompatibilityEvaluationEvidenceOutcomeV1 =
   | 'equivalent'
@@ -271,13 +272,6 @@ function exactRecord(
   return snapshot.values
 }
 
-function exactString(value: unknown, pattern?: RegExp, maxLength = 256): string | undefined {
-  if (typeof value !== 'string' || value.length === 0 || value.length > maxLength || value.trim() !== value) {
-    return undefined
-  }
-  return pattern !== undefined && !pattern.test(value) ? undefined : value
-}
-
 function isLeapYear(year: number): boolean {
   return year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0)
 }
@@ -424,25 +418,25 @@ function parseBody(value: unknown): ParseResult<CompatibilityEvaluationEvidenceB
     record.schemaVersion !== EVIDENCE_SCHEMA_VERSION ||
     record.canonicalizationVersion !== CANONICALIZATION_VERSION
   ) return rejected('evaluation-schema-unsupported')
-  const evaluationId = exactString(record.evaluationId, EVALUATION_ID)
-  const attemptId = exactString(record.attemptId, ATTEMPT_ID)
-  const matterId = exactString(record.matterId, IDENTIFIER)
-  const revisionId = exactString(record.revisionId, IDENTIFIER)
+  const evaluationId = exactString(record.evaluationId, EVALUATION_ID, 256)
+  const attemptId = exactString(record.attemptId, ATTEMPT_ID, 256)
+  const matterId = exactString(record.matterId, IDENTIFIER, 256)
+  const revisionId = exactString(record.revisionId, IDENTIFIER, 256)
   const revisionDigest = parseContentDigest(record.revisionDigest)
-  const actionScope = exactString(record.actionScope, ACTION_SCOPE)
+  const actionScope = exactString(record.actionScope, ACTION_SCOPE, 256)
   const actionIntentDigest = parseContentDigest(record.actionIntentDigest)
   const targetSemanticDigest = parseUrn(record.targetSemanticDigest, TARGET_SEMANTIC_DIGEST)
   const targetEvidenceDigest = parseUrn(record.targetEvidenceDigest, TARGET_EVIDENCE_DIGEST)
   const runtimeDescriptorDigest = parseUrn(record.runtimeDescriptorDigest, RUNTIME_DESCRIPTOR_DIGEST)
   const inventoryEvidenceDigest = parseUrn(record.inventoryEvidenceDigest, INVENTORY_EVIDENCE_DIGEST)
-  const matchedRuleId = exactString(record.matchedRuleId, RULE_ID)
-  const reasonCode = exactString(record.reasonCode, REASON_CODE)
+  const matchedRuleId = exactString(record.matchedRuleId, RULE_ID, 256)
+  const reasonCode = exactString(record.reasonCode, REASON_CODE, 256)
   const reason = exactString(record.reason, undefined, MAX_REASON_LENGTH)
   const evaluatedAt = parseTimestamp(record.evaluatedAt)
   const matrixArtifact = parseMatrixArtifactReference(record.matrixArtifact)
   const providerProvenance = parseProviderProvenance(record.providerProvenance)
   const revocationSource = parseRevocationSourceReference(record.revocationSource)
-  const lifecycleState = exactString(record.lifecycleState)
+  const lifecycleState = exactString(record.lifecycleState, undefined, 256)
   if (
     evaluationId === undefined || attemptId === undefined || matterId === undefined || revisionId === undefined ||
     revisionDigest === undefined || actionScope === undefined || actionIntentDigest === undefined ||

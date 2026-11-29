@@ -11,6 +11,7 @@ import type {
   OrganizationPolicySnapshot,
   PolicyProviderRequest,
 } from '../../security/identity-policy.js'
+import { exactString } from '../../base/exact-string.js'
 
 export const ORGANIZATION_POLICY_SCHEMA = 'sage.organization-policy.v1' as const
 
@@ -73,11 +74,6 @@ interface ParsedPolicy {
 function exactKeys(record: Record<string, unknown>, keys: readonly string[]): boolean {
   const own = Object.keys(record)
   return own.length === keys.length && keys.every((key) => own.includes(key))
-}
-
-function exactString(value: unknown): string | undefined {
-  if (typeof value !== 'string' || value.length === 0 || value !== value.trim()) return undefined
-  return value
 }
 
 function exactTimestamp(value: unknown): string | undefined {

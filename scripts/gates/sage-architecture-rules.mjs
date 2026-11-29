@@ -91,6 +91,7 @@ export const CANONICAL_PRIMITIVES = Object.freeze({
   identityRefusal: 'product/app/desktop/client/client-request.ts',
   nonEmpty: 'base/non-empty.ts',
   hashUrn: 'security/hash-urn.ts',
+  exactString: 'base/exact-string.ts',
   sha256Hex: 'profile/digest.ts',
   asBridgeAnswer: 'main/runtime/bridge-answer.ts',
   nullableString: 'main/domain/declaration-fields.ts',

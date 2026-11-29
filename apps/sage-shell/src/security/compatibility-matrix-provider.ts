@@ -10,6 +10,7 @@ import {
 import { compareCodeUnits } from '../base/ordering.js'
 import { freezeDeep } from '../base/freeze.js'
 import { hashUrn } from './hash-urn.js'
+import { exactString } from '../base/exact-string.js'
 
 export interface CompatibilityMatrixBundleArtifactV2 {
   readonly matrixId: string
@@ -281,19 +282,6 @@ function exactArray(value: unknown, maxLength: number): readonly unknown[] | und
   }
 }
 
-function exactString(value: unknown, pattern?: RegExp, maxLength = 256): string | undefined {
-  if (
-    typeof value !== 'string' ||
-    value.length === 0 ||
-    value.length > maxLength ||
-    value.trim() !== value
-  ) {
-    return undefined
-  }
-  if (pattern !== undefined && !pattern.test(value)) return undefined
-  return value
-}
-
 function exactTimestamp(value: unknown): string | undefined {
   const timestamp = exactString(value, ISO_UTC_TIMESTAMP, 24)
   if (timestamp === undefined) return undefined
@@ -359,7 +347,7 @@ function parseMatrixArtifact(
 ): CompatibilityMatrixProviderParseResultV2<ParsedMatrixArtifact> {
   const record = exactRecord(value, ['matrixId', 'canonicalMatrix'])
   if (record === undefined) return failure('matrix-bundle-artifact-invalid')
-  const matrixId = exactString(record.matrixId, MATRIX_ID)
+  const matrixId = exactString(record.matrixId, MATRIX_ID, 256)
   const canonicalMatrix = exactString(record.canonicalMatrix, undefined, MAX_MATRIX_BYTES)
   if (matrixId === undefined || canonicalMatrix === undefined) {
     return failure('matrix-bundle-artifact-invalid')
@@ -439,9 +427,9 @@ function parseRevocationEntry(
 ): CompatibilityMatrixProviderParseResultV2<CompatibilityMatrixV2Revocation> {
   const record = exactRecord(value, ['matrixId', 'revokedAt', 'reasonCode', 'provenanceDigest'])
   if (record === undefined) return failure('matrix-revocation-source-invalid')
-  const matrixId = exactString(record.matrixId, MATRIX_ID)
+  const matrixId = exactString(record.matrixId, MATRIX_ID, 256)
   const revokedAt = exactTimestamp(record.revokedAt)
-  const reasonCode = exactString(record.reasonCode)
+  const reasonCode = exactString(record.reasonCode, undefined, 256)
   const provenanceDigest = exactDigest(record.provenanceDigest)
   if (
     matrixId === undefined ||
@@ -477,7 +465,7 @@ function normalizeRevocationSourceBody(
   const supersedesSourceId =
     record.supersedesSourceId === undefined
       ? undefined
-      : exactString(record.supersedesSourceId, REVOCATION_SOURCE_ID)
+      : exactString(record.supersedesSourceId, REVOCATION_SOURCE_ID, 256)
   if (
     createdAt === undefined ||
     sourceProvenanceDigest === undefined ||
@@ -531,14 +519,14 @@ function parseProviderRequest(
   if (record === undefined || record.schemaVersion !== PROVIDER_REQUEST_SCHEMA_VERSION) {
     return undefined
   }
-  const targetSemanticDigest = exactString(record.targetSemanticDigest, TARGET_SEMANTIC_DIGEST)
+  const targetSemanticDigest = exactString(record.targetSemanticDigest, TARGET_SEMANTIC_DIGEST, 256)
   const runtimeDescriptorDigest = exactString(
     record.runtimeDescriptorDigest,
     RUNTIME_DESCRIPTOR_DIGEST,
   )
   const evaluatedAt = exactTimestamp(record.evaluatedAt)
   const matrixId =
-    record.matrixId === undefined ? undefined : exactString(record.matrixId, MATRIX_ID)
+    record.matrixId === undefined ? undefined : exactString(record.matrixId, MATRIX_ID, 256)
   if (
     targetSemanticDigest === undefined ||
     runtimeDescriptorDigest === undefined ||

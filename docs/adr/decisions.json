@@ -22158,6 +22158,23 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0566",
+      "title": "ADR-0566 · exactString 只有一个定义",
+      "status": "accepted（2026-11-29）",
+      "date": "2026-11-29",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "exactString 的唯一定义在 apps/sage-shell/src/base/exact-string.ts，无默认长度上限。",
+          "constraints": [
+            "其他源文件不得定义 exactString",
+            "长度上限必须由调用方显式给出",
+            "不得改变任何既有调用点的接受集"
+          ]
+        }
+      ]
     }
   ]
 }
