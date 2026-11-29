@@ -17,14 +17,14 @@ import {
   type DesktopBootstrapRead,
   type DesktopOnboarding,
   type DesktopRead,
-} from '../../src/product/app/desktop/client.js'
+} from '../../src/product/app/desktop/client/client.js'
 import type { DevicePreferencesController } from '../../src/product/app/desktop/device-preferences.js'
 import type { InstanceCredentialController } from '../../src/product/app/desktop/instance-credential.js'
 import type {
   SettingsController,
   SettingsRead,
   SettingsState,
-} from '../../src/product/app/desktop/settings-controller.js'
+} from '../../src/product/app/desktop/settings/settings-controller.js'
 import { desktopSessionPayload } from '../support/desktop-session-fixture.js'
 
 /** S001 登录 + S002 首次引导 + 侧栏「检查更新」。These specs pin the lifecycle surfaces the

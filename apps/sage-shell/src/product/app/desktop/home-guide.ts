@@ -15,7 +15,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { InstanceCredentialController, InstanceCredentialRead, InstanceCredentialSaveOutcome } from './instance-credential.js'
 import { DEEPSEEK_OFFICIAL_PROVIDER, type ModelCatalogOutcome, type ModelRoutesController } from './model-routes.js'
 import { selectionLabel } from './model-selector.js'
-import type { SettingsController } from './settings-controller.js'
+import type { SettingsController } from './settings/settings-controller.js'
 
 export interface HomeCredentialGuide {
   readonly onConfigure: () => void

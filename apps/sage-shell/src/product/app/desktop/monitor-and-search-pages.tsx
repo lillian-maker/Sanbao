@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { COMMAND_CANDIDATES, rankCommands, type CommandCandidate } from './command-score.js'
-import { createDesktopKnowledgeBase, pickDesktopSkillSource } from './client.js'
+import { createDesktopKnowledgeBase, pickDesktopSkillSource } from './client/client.js'
 import { readPluginInstallStatus, type ExtensionsController, type ExtensionsControllerSnapshot, type PluginInstallStatusRead } from './extensions-controller.js'
 import { ExtensionsMarketView } from './extensions-market.js'
 import { buildPluginInventoryProjection, type InstalledPluginView } from '../../plugin-inventory-projection.js'
 import { InstalledPluginDetail, InstalledPluginsSection, type PluginLifecycleAction } from './installed-plugins-section.js'
-import { postMarketV2Action } from './market-v2-client.js'
+import { postMarketV2Action } from './market/market-v2-client.js'
 import { McpForm } from './mcp-form.js'
 import { presetSkillCatalog, type PresetSkill } from './preset-skills.js'
 import { PresetSkillDetail, PresetSkillGroups } from './preset-skills-view.js'
@@ -16,7 +16,7 @@ import {
   type InstalledExtensionDetail,
 } from './extension-items.js'
 import { readDesktopMcpServers, type DesktopMcpCatalog } from './lifecycle-actions.js'
-import { readSessionWindowBag, writeSessionWindowBag } from './settings-view.js'
+import { readSessionWindowBag, writeSessionWindowBag } from './settings/settings-view.js'
 import { searchDesktop, SEARCH_MATCHED_FIELD_LABELS, type DesktopSearchOutcome, type DesktopSearchSessions } from './search.js'
 import { Modal } from './dialog.js'
 

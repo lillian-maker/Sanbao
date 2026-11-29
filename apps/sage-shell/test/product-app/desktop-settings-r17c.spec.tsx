@@ -8,9 +8,9 @@ import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { GENERAL_SETTINGS_DEFAULTS } from '../../src/appservice/contracts.js'
-import { DesktopSettingsView } from '../../src/product/app/desktop/settings-view.js'
+import { DesktopSettingsView } from '../../src/product/app/desktop/settings/settings-view.js'
 import type { DevicePreferencesController } from '../../src/product/app/desktop/device-preferences.js'
-import type { SettingsController, SettingsRead } from '../../src/product/app/desktop/settings-controller.js'
+import type { SettingsController, SettingsRead } from '../../src/product/app/desktop/settings/settings-controller.js'
 
 const originalActEnvironment = (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT
 const cleanups: Array<() => void> = []

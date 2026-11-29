@@ -10,10 +10,10 @@ vi.mock('react-dom/client', async importOriginal => {
   return { ...actual, createRoot: vi.fn(actual.createRoot) }
 })
 
-import { classifyDesktopState, type DesktopBootstrapRead, type DesktopRead, type DesktopWorkspaceList } from '../../src/product/app/desktop/client.js'
+import { classifyDesktopState, type DesktopBootstrapRead, type DesktopRead, type DesktopWorkspaceList } from '../../src/product/app/desktop/client/client.js'
 import { createDevicePreferencesController, type DevicePreferencesController, type DevicePreferencesState } from '../../src/product/app/desktop/device-preferences.js'
 import { DesktopPage, MatterSection } from '../../src/product/app/desktop/page.js'
-import type { DesktopReadState } from '../../src/product/app/desktop/session-controller.js'
+import type { DesktopReadState } from '../../src/product/app/desktop/session/session-controller.js'
 import { SAGE_DESKTOP_CSS } from '../../src/product/app/desktop/styles.js'
 import { desktopSessionPayload } from '../support/desktop-session-fixture.js'
 

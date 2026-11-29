@@ -20,8 +20,8 @@
 
 import type { ScheduleCatalogStatus, ScheduleEntryView, ScheduleWriteOutcome } from '../appservice/contracts.js'
 import type { RuntimeEffectiveObservation } from '../protocol.js'
-import type { BridgeCaller } from './workspace-adoption.js'
-import { readSessionBindings } from './session-bindings.js'
+import type { BridgeCaller } from './workspace/workspace-adoption.js'
+import { readSessionBindings } from './session/session-bindings.js'
 import { deleteDomainScheduleBinding, domainScheduleBindingsReadable, saveDomainScheduleBinding, seedDomainSchedulePosition } from './domain/schedule-source.js'
 import { isRecord } from '../base/record.js'
 

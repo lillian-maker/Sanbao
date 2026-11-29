@@ -9,7 +9,7 @@ vi.mock('react-dom/client', async importOriginal => {
   return { ...actual, createRoot: vi.fn(actual.createRoot) }
 })
 
-import type { DesktopBootstrapRead, DesktopRead } from '../../src/product/app/desktop/client.js'
+import type { DesktopBootstrapRead, DesktopRead } from '../../src/product/app/desktop/client/client.js'
 import type { DevicePreferencesController } from '../../src/product/app/desktop/device-preferences.js'
 import { DesktopPage } from '../../src/product/app/desktop/page.js'
 

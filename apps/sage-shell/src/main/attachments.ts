@@ -31,7 +31,7 @@ import type {
   AttachmentUploadOutcome,
 } from '../appservice/contracts.js'
 import { MAX_ATTACHMENT_BYTES, MAX_ATTACHMENT_CHUNK_BYTES } from '../protocol.js'
-import type { BridgeCaller } from './workspace-adoption.js'
+import type { BridgeCaller } from './workspace/workspace-adoption.js'
 
 const MAX_ITEMS = 16
 const MAX_PICKED_PER_DIALOG = 8

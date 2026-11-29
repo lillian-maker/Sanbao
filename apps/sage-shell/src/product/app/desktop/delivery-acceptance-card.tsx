@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
 
-import type { DesktopArtifactCard, DesktopArtifacts } from './client.js'
+import type { DesktopArtifactCard, DesktopArtifacts } from './client/client.js'
 import { decideDesktopAcceptance, type DesktopAcceptance, type DesktopAcceptanceDecideOutcome } from './lifecycle-actions.js'
 import { explainRefusal } from './reason-copy.js'
 

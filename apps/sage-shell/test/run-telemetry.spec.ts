@@ -10,7 +10,7 @@ import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 
 import type { SessionChannelStatus } from '../src/appservice/contracts.js'
-import { contextBreakdownOf, tokenUsageOf } from '../src/main/session-channel-fold.js'
+import { contextBreakdownOf, tokenUsageOf } from '../src/main/session/session-channel-fold.js'
 import { shapeRunMonitor } from '../src/main/run-monitor.js'
 import { createRunTelemetry, readRouteMetrics } from '../src/main/run-telemetry.js'
 

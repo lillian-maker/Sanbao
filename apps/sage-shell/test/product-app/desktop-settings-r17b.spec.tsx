@@ -9,7 +9,7 @@ import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
-import { DesktopSettingsView } from '../../src/product/app/desktop/settings-view.js'
+import { DesktopSettingsView } from '../../src/product/app/desktop/settings/settings-view.js'
 import type { DevicePreferencesController } from '../../src/product/app/desktop/device-preferences.js'
 
 const originalActEnvironment = (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT

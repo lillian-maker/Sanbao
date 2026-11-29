@@ -8,8 +8,8 @@ import { createSageAppServiceProviders } from '../src/main/app-service.js'
 import { readExtensionsUserLayer } from '../src/main/extensions.js'
 import { createKnowledgeAndCollaborationWiring, buildLocalSkillsRoster } from '../src/main/main-collaboration-knowledge-wiring.js'
 import { installSkillFiles, skillBodyExists, uninstallSkillFiles } from '../src/main/skill-install.js'
-import { canonicalProtectedRoots } from '../src/main/source-admission.js'
-import { pickSkillSource } from '../src/main/source-pick.js'
+import { canonicalProtectedRoots } from '../src/main/source/source-admission.js'
+import { pickSkillSource } from '../src/main/source/source-pick.js'
 import { ensureSageDirectoriesSync, resolveSagePaths } from '../src/profile/paths.js'
 
 const tempDirs: string[] = []

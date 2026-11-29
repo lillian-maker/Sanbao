@@ -2,9 +2,9 @@
 import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { DesktopSessionView, type DesktopSessionViewProps } from '../../src/product/app/desktop/session-view.js'
-import type { DesktopTurnStream } from '../../src/product/app/desktop/session-turns.js'
-import type { DesktopApprovals, DesktopClarifications } from '../../src/product/app/desktop/session.js'
+import { DesktopSessionView, type DesktopSessionViewProps } from '../../src/product/app/desktop/session/session-view.js'
+import type { DesktopTurnStream } from '../../src/product/app/desktop/session/session-turns.js'
+import type { DesktopApprovals, DesktopClarifications } from '../../src/product/app/desktop/session/session.js'
 
 const mounted: Array<() => void> = []
 afterEach(() => { mounted.splice(0).forEach(dispose => dispose()); vi.unstubAllGlobals() })

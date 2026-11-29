@@ -2,8 +2,8 @@
 import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { DesktopSessionView, TerminalSection, type DesktopSessionViewProps } from '../../src/product/app/desktop/session-view.js'
-import type { DesktopTerminal } from '../../src/product/app/desktop/session.js'
+import { DesktopSessionView, TerminalSection, type DesktopSessionViewProps } from '../../src/product/app/desktop/session/session-view.js'
+import type { DesktopTerminal } from '../../src/product/app/desktop/session/session.js'
 import { SAGE_DESKTOP_CSS } from '../../src/product/app/desktop/styles.js'
 import { renderSageThemeTokenCss } from '../../src/product/theme-tokens.js'
 

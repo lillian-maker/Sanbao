@@ -9,18 +9,18 @@
  *
  * Scheduling, backoff, the message ledger and arrival delivery are the same for both.
  */
-import type { InboxChannelType } from './inbox-channel-store.js'
-import { mutateInboxChannels, readInboxChannels } from './inbox-channel-store.js'
-import { createInboxArrivalDelivery } from './inbox-delivery.js'
-import { mutateInboxMessages } from './inbox-message-store.js'
-import { createInboxFileDropProvider } from './inbox-provider-file.js'
-import { createInboxPlatformProvider } from './inbox-provider-platform.js'
+import type { InboxChannelType } from './inbox/inbox-channel-store.js'
+import { mutateInboxChannels, readInboxChannels } from './inbox/inbox-channel-store.js'
+import { createInboxArrivalDelivery } from './inbox/inbox-delivery.js'
+import { mutateInboxMessages } from './inbox/inbox-message-store.js'
+import { createInboxFileDropProvider } from './inbox/inbox-provider-file.js'
+import { createInboxPlatformProvider } from './inbox/inbox-provider-platform.js'
 import type { CredentialResolveOutcome } from './instance-credential.js'
 import {
   createInboxPoller,
   type InboxCredentialPresence,
   type InboxPollProvider,
-} from './inbox-poller.js'
+} from './inbox/inbox-poller.js'
 
 export interface InboxWiringDeps {
   readonly root: string

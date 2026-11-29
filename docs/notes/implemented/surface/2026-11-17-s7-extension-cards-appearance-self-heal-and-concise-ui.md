@@ -38,9 +38,9 @@ source: human+ai
    - 在 [preferences.ts](../../../../apps/sage-shell/src/main/preferences.ts) 中，当收到完整 9 项配置提交且原记录 `unreadable` 时，自动将损坏文件重命名备份为 `.corrupt-*` 并写入新配置。
    - 在 [composition.ts](../../../../apps/sage-shell/src/appservice/composition.ts) 中，`savePreferences` 在 `precheck.state === 'stale'` 时仍允许写入本机显示偏好。
    - 在 [theme-tokens.ts](../../../../apps/sage-shell/src/product/theme-tokens.ts) 中新增 `html[data-sage-theme-effective="dark"][data-sage-style="..."]` 深色画布合成规则，使 4 套命名视觉风格在深色模式下保持深色底色与各自品牌强调色。
-   - 在 [settings-view.tsx](../../../../apps/sage-shell/src/product/app/desktop/settings-view.tsx) 新增「视觉风格快选」芯片组与 `applyDraftPreview` 下拉实时预览；在 [styles-overhaul.ts](../../../../apps/sage-shell/src/product/app/desktop/styles-overhaul.ts) 补齐 `data-content-width="standard" | "wide"` 对全站所有页面容器的宽度控制与 `serif` 衬线字体全局覆盖。
+   - 在 [settings-view.tsx](../../../../apps/sage-shell/src/product/app/desktop/settings/settings-view.tsx) 新增「视觉风格快选」芯片组与 `applyDraftPreview` 下拉实时预览；在 [styles-overhaul.ts](../../../../apps/sage-shell/src/product/app/desktop/styles-overhaul.ts) 补齐 `data-content-width="standard" | "wide"` 对全站所有页面容器的宽度控制与 `serif` 衬线字体全局覆盖。
 3. **全站冗余文案折叠精简与安全面板开关接线**：
-   - 在 [settings-view.tsx](../../../../apps/sage-shell/src/product/app/desktop/settings-view.tsx)、[orchestration-page.tsx](../../../../apps/sage-shell/src/product/app/desktop/orchestration-page.tsx) 与 [page.tsx](../../../../apps/sage-shell/src/product/app/desktop/page.tsx) 将参考性长说明收进默认折叠的 `<details>`，精简分区页副标题，并为「设置 › 安全」三层扫描行接入本机持久化开关。
+   - 在 [settings-view.tsx](../../../../apps/sage-shell/src/product/app/desktop/settings/settings-view.tsx)、[orchestration-page.tsx](../../../../apps/sage-shell/src/product/app/desktop/orchestration-page.tsx) 与 [page.tsx](../../../../apps/sage-shell/src/product/app/desktop/page.tsx) 将参考性长说明收进默认折叠的 `<details>`，精简分区页副标题，并为「设置 › 安全」三层扫描行接入本机持久化开关。
 
 ## Alternatives considered
 

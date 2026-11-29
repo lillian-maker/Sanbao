@@ -24,7 +24,7 @@ import type {
   InputSelectionsStatus,
   InputSkillView,
 } from '../appservice/contracts.js'
-import type { BridgeCaller } from './workspace-adoption.js'
+import type { BridgeCaller } from './workspace/workspace-adoption.js'
 import { isRecord } from '../base/record.js'
 
 const MAX_SKILLS = 100

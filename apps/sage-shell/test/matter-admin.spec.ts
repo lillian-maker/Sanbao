@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 import { createDraftStore } from '../src/main/draft-store.js'
-import { createMatterAdmin } from '../src/main/matter-admin.js'
+import { createMatterAdmin } from '../src/main/matter/matter-admin.js'
 
 /**
  * Ticket 029, the matter administration (US-150~154).

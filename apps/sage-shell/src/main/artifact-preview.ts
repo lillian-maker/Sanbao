@@ -18,7 +18,7 @@
 import type { ArtifactFullscreenOutcome, ArtifactKind, ArtifactOpenOutcome, ArtifactPreviewState, ArtifactWindowOutcome } from '../appservice/contracts.js'
 import type { ArtifactRecord } from './artifacts.js'
 import { buildCsvDocument, buildCsvEmptyDocument, CSV_PREVIEW_CAPS, parseCsv } from './csv.js'
-import type { BridgeCaller } from './workspace-adoption.js'
+import type { BridgeCaller } from './workspace/workspace-adoption.js'
 import { isRecord } from '../base/record.js'
 
 /** What the container is asked to show. `artifact-html` is the artifact's own offline page. */

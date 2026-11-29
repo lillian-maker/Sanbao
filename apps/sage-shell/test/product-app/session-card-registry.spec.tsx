@@ -6,11 +6,11 @@ import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { assembleConversation } from '../../src/product/app/desktop/session-assembly.js'
-import { renderNode, type RenderNodeContext } from '../../src/product/app/desktop/session-card-registry.js'
-import { SessionTurnStatus } from '../../src/product/app/desktop/session-turn-status.js'
-import { SessionReceiptLine } from '../../src/product/app/desktop/session-receipt-line.js'
-import { SessionFailureCard } from '../../src/product/app/desktop/session-failure-card.js'
+import { assembleConversation } from '../../src/product/app/desktop/session/session-assembly.js'
+import { renderNode, type RenderNodeContext } from '../../src/product/app/desktop/session/session-card-registry.js'
+import { SessionTurnStatus } from '../../src/product/app/desktop/session/session-turn-status.js'
+import { SessionReceiptLine } from '../../src/product/app/desktop/session/session-receipt-line.js'
+import { SessionFailureCard } from '../../src/product/app/desktop/session/session-failure-card.js'
 
 const mounted: Array<() => void> = []
 afterEach(() => { mounted.splice(0).forEach(dispose => dispose()); vi.unstubAllGlobals() })

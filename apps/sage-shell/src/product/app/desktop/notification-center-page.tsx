@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { readDesktopState, type DesktopMatterList } from './client.js'
+import { readDesktopState, type DesktopMatterList } from './client/client.js'
 import type { Page } from './desktop-home-content.js'
 import { Icon, type DesktopIconName } from './icons.js'
 import { writeDesktopDomainTicket, writeDesktopNotification, type DesktopNotification } from './lifecycle-actions.js'

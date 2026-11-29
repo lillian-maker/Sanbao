@@ -3,7 +3,7 @@
  *  to boost a `recent` id list — this module only owns the bounded read/write of that list.
  *  Session scope is deliberate: Blender's recents are per-workspace-session, and a page you
  *  jumped to yesterday is not evidence you want it first today. */
-import { readSessionWindowBag, writeSessionWindowBag } from './session-window-bag.js'
+import { readSessionWindowBag, writeSessionWindowBag } from './session/session-window-bag.js'
 
 const BAG_KEY = 'sageCommandRecents'
 const MAX_RECENTS = 8

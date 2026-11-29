@@ -7,7 +7,7 @@ import {
   MAX_SKILL_INSTALL_TOTAL_CHARS,
   SKILL_INSTALL_PATH,
 } from '../appservice/contracts.js'
-import type { SourceAdmission, SourceAdmissionRefusal } from './source-admission.js'
+import type { SourceAdmission, SourceAdmissionRefusal } from './source/source-admission.js'
 
 /**
  * BR-65 / RG03: main-side skill bundle scan. The renderer can no longer read

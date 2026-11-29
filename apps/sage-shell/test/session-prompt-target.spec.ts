@@ -15,7 +15,7 @@ import {
   SESSION_PROMPT_REQUIREMENT_BUNDLE_REL_PATH,
   loadSessionPromptRequirementBundle,
 } from '../src/main/publication-bundle.js'
-import { createSessionPromptTargetPort } from '../src/main/session-prompt-target.js'
+import { createSessionPromptTargetPort } from '../src/main/session/session-prompt-target.js'
 import { resolveSagePaths } from '../src/profile/paths.js'
 import type { ServiceProviders } from '../src/appservice/contracts.js'
 

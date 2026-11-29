@@ -8,8 +8,8 @@ import {
   type DevicePreferenceValues,
   type DevicePreferencesState,
 } from '../../src/product/app/desktop/device-preferences.js'
-import { DesktopSettingsView } from '../../src/product/app/desktop/settings-view.js'
-import { classifyDesktopState, type DesktopSettingsLeaf } from '../../src/product/app/desktop/client.js'
+import { DesktopSettingsView } from '../../src/product/app/desktop/settings/settings-view.js'
+import { classifyDesktopState, type DesktopSettingsLeaf } from '../../src/product/app/desktop/client/client.js'
 import { desktopSessionPayload } from '../support/desktop-session-fixture.js'
 
 const stored: DevicePreferenceValues = {

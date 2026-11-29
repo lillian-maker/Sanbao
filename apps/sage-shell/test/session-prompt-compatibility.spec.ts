@@ -20,7 +20,7 @@ import {
   loadSessionPromptRequirementBundle,
 } from '../src/main/publication-bundle.js'
 import { computeTargetSemanticFromRequirement } from '../src/main/target-requirement-candidate.js'
-import { createSessionPromptCompatibilityPort } from '../src/main/session-prompt-compatibility.js'
+import { createSessionPromptCompatibilityPort } from '../src/main/session/session-prompt-compatibility.js'
 import {
   canonicalizeCompatibilityMatrixV2,
   computeCompatibilityMatrixIdV2,

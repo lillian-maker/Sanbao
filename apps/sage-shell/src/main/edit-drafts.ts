@@ -36,8 +36,8 @@ import type {
   EditDraftWritebackState,
   FileReferenceRecord,
 } from '../appservice/contracts.js'
-import { callBridgeAnswer, readString } from './workspace-files.js'
-import type { BridgeCaller } from './workspace-adoption.js'
+import { callBridgeAnswer, readString } from './workspace/workspace-files.js'
+import type { BridgeCaller } from './workspace/workspace-adoption.js'
 
 /** One bounded page per draft: a file the read cannot finish is refused, never half-drafted. */
 const EDIT_DRAFT_MAX_LINES = 400

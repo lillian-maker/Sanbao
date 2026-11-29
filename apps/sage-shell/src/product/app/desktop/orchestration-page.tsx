@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import type { Page } from './desktop-home-content.js'
-import type { DesktopPlaybook, DesktopPlaybookRun, DesktopPlaybookRunStep } from './client.js'
+import type { DesktopPlaybook, DesktopPlaybookRun, DesktopPlaybookRunStep } from './client/client.js'
 import { EXPERT_REGISTRY } from '../../expert-registry.generated.js'
 import { explainRefusal } from './reason-copy.js'
 import { fetchSessionSubRuns, type DesktopSubRuns } from './lifecycle-actions.js'

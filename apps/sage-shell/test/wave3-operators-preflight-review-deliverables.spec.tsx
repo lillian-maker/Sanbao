@@ -14,7 +14,7 @@ import { mutateReviewStore, readReviewStore } from '../src/main/review-store.js'
 import { DeliverablesAssetLibrarySection, classifyDeliverableCategory } from '../src/product/app/desktop/deliverables-asset-library.js'
 import { ExtensionsMarketView } from '../src/product/app/desktop/extensions-market.js'
 import { ReviewReportsSection } from '../src/product/app/desktop/review-reports-section.js'
-import { ApprovalPendingCard } from '../src/product/app/desktop/session-control-sections.js'
+import { ApprovalPendingCard } from '../src/product/app/desktop/session/session-control-sections.js'
 import { resolveExpertToolPolicy, summarizeApprovalRisk } from '../src/product/experts/expert-tool-policy.js'
 
 const tempDirs: string[] = []

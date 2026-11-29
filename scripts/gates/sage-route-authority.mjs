@@ -1962,7 +1962,7 @@ function sessionPromptRegistryViolations(input) {
   if (!derivationText.includes('export function capabilityAdapterMappingDigest')
     || !derivationText.includes('export function capabilityRegistryDescriptorDigest')
     || !inventoryText.includes("from './capability-entry-derivation.js'")
-    || !registryText.includes("from './capability-entry-derivation.js'")) {
+    || !registryText.includes("from '../capability-entry-derivation.js'")) {
     violations.push('the derivation forma must stay single-sourced across the inventory producer and the registry step')
   }
   return violations

@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { admitSourceFile, admitSourceFiles } from '../src/main/source-admission.js'
+import { admitSourceFile, admitSourceFiles } from '../src/main/source/source-admission.js'
 
 const cleanups: Array<() => void> = []
 afterEach(() => {

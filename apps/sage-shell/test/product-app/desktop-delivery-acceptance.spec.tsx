@@ -3,8 +3,8 @@ import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DeliveryAcceptanceCard } from '../../src/product/app/desktop/delivery-acceptance-card.js'
-import { DesktopSessionView } from '../../src/product/app/desktop/session-view.js'
-import type { DesktopArtifacts } from '../../src/product/app/desktop/client.js'
+import { DesktopSessionView } from '../../src/product/app/desktop/session/session-view.js'
+import type { DesktopArtifacts } from '../../src/product/app/desktop/client/client.js'
 
 /** R5 (ADR-0438 frame 08): the delivery-acceptance card is the only place an acceptance is written.
  *

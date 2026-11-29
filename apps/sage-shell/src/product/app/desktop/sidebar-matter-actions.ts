@@ -1,5 +1,5 @@
-import { archiveDesktopMatter, batchDesktopMatters, renameDesktopMatter, type MatterAdminActionResult } from './matter-admin-actions.js'
-import { postDesktopMatterLink } from './client.js'
+import { archiveDesktopMatter, batchDesktopMatters, renameDesktopMatter, type MatterAdminActionResult } from './matter/matter-admin-actions.js'
+import { postDesktopMatterLink } from './client/client.js'
 import type { SidebarMatterAction } from './desktop-sidebar-shell.js'
 
 /** S2-6/S2-7 (Figma 备注帧 25): the sidebar task-row write path. Admin verbs ride

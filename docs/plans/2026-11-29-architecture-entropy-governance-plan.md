@@ -43,7 +43,7 @@ source: human+ai
 - 跨层 import 463 条；文件级值导入环 0 个。
 - 反向依赖 2 条：`profile/bundled-profile.ts` → `main/trial-root-marker`；`profile/plugin-generation-inputs.ts` → `main/dsh-peer-compat`。
 - main 经 `product/app/commerce-runtime-contracts` 值导入 renderer 目录下的 `desktop/expert-skill-bundles`、`desktop/overseas-commerce-engine`、`desktop/relay-hub-engine`。业务逻辑住在界面目录。
-- `main/` 平铺 195 个文件，`product/app/desktop/` 平铺 199 个文件。模块边界只由文件名前缀表达。
+- `main/` 平铺 195 个文件，`product/app/desktop/` 平铺 199 个文件。模块边界只由文件名前缀表达。（G-11 后：顶层 137 与 104 个，见 [ADR-0557](../adr/ADR-0557.md)。）
 - 6 个文件超过 2,500 行：`appservice/contracts.ts`（4,131）、`appservice/route-skeleton.ts`（3,829）、`persistence/business-matter-event-store.ts`（3,557）、`appservice/composition.ts`（2,968）、`security/compatibility.ts`（2,675）、`host/bridge-endpoints.ts`（2,652）。
 
 ### 2.2 重复实现
@@ -98,7 +98,8 @@ source: human+ai
 | G-08 | 基座版本单一来源 | 一个常量源；文案插值；生成链与门禁对齐 | 中：触及生成文件与 `plugin-market-registry` 门禁 | 未开始 |
 | G-09 | 数据文件路径与原子写单一来源 | 多模块共享的数据文件名收敛到一个路径模块，并登记每个文件的唯一写者；其余 39 个手写原子写逐个比对后并入 `writeAtomicJson0600` | 中 | 未开始 |
 | G-10 | 业务逻辑迁出界面目录 | 9 个共用模块迁到 `product/experts/`、`commerce/`、`models/`；转发模块删除；main → renderer 接缝取消 | 高：大文件移动 | 已完成：[ADR-0556](../adr/ADR-0556.md) |
-| G-11 | `main/` 与 `desktop/` 按模块分目录 | 按 §1 的产品模块建子目录 | 高：近 400 个文件移动 | 阻塞：用户决定等并行会话任务完成后再做 |
+| G-11 | `main/` 与 `desktop/` 的同前缀模块族进子目录 | 成员不少于 4 个的 15 个族、143 个文件进同名子目录 | 高：路径改写面大 | 已完成：[ADR-0557](../adr/ADR-0557.md) |
+| G-11b | 余下顶层文件的归类 | `main/` 余 137 个、`desktop/` 余 104 个顶层文件不成族；需要先定每个文件的模块归属，再迁移。`runtime-*` 迁移需同步改打包输入脚本 | 高 | 待确认 |
 | G-12 | 环境变量与日志的统一入口 | 一个读取模块；一个日志接口 | 低 | 未开始 |
 | G-13 | 干净检出可验证 | `assets/fonts/` 入库；Note 的草稿链接改为行内代码路径。`vendor/`、依赖安装与 Electron 二进制仍是本机步骤 | 低 | 已完成：[ADR-0554](../adr/ADR-0554.md) |
 | G-14 | 码元序比较原语 | `compareCodeUnits` 与 `compareStrings` 共 15 份归一到 `base/ordering.ts` | 低 | 已完成：[ADR-0553](../adr/ADR-0553.md) |
@@ -121,6 +122,7 @@ source: human+ai
 | 2026-11-29 | Sanbao#1（用户指令接管） | 合入活跃分支的暂停点 `61b5a1d4`，完成 ADR-0548 S1–S2：审批应答在父 attempt 活跃时可落盘；路由级复现由 `protected-effect-unavailable` 转为 `recorded`；`pnpm run gate` 65/65，退出码 0。S3 待用户签认；实机验证与 `gate:full` 未运行 | [ADR-0555](../adr/ADR-0555.md)、[实施记录](../notes/implemented/architecture/2026-11-29-session-op-recorded-implementation.md) |
 | 2026-11-29 | 合入 | 治理分支在 `2a2cf347` fast-forward 合入活跃分支 `docs/billing-accounts-reuse-tickets-20261126`。此后每批在隔离 worktree 验证通过后再 fast-forward | `git merge --ff-only` |
 | 2026-11-29 | G-10 | 9 个共用模块迁出界面目录，转发模块删除，main → renderer 的 import 为 0。`pnpm run gate` 两次均 64/65：`sage-shell-quality` 在负载 23.88 与 34.15 时各有不同 spec 失败；负载回落后 `test`（4124 项）与 `test:electron`（47 项）单独执行通过 | [ADR-0556](../adr/ADR-0556.md)、[Note](../notes/implemented/architecture/2026-11-29-shared-product-logic-out-of-ui.md) |
+| 2026-11-29 | G-11 | 15 个模块族、143 个文件进子目录；12 处顶层枚举改为递归。`pnpm run gate` 64/65：单测段 1 项在负载 19 时失败，其余（含 `test:electron`）通过；该 spec 单独执行与整段 `pnpm run test` 重跑均通过（4124 项） | [ADR-0557](../adr/ADR-0557.md)、[Note](../notes/implemented/architecture/2026-11-29-module-family-subdirectories.md) |
 
 ## 5. 待确认
 

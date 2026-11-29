@@ -1,6 +1,6 @@
 import { useMemo, useState, type ReactNode } from 'react'
 
-import type { DesktopPlaybookRun } from './client.js'
+import type { DesktopPlaybookRun } from './client/client.js'
 import { clusterPlaybookFailures } from './evolution-clusters.js'
 import { postMemory } from './memory-directory.js'
 import { explainRefusal } from './reason-copy.js'

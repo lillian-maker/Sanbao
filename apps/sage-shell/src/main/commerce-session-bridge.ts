@@ -18,9 +18,9 @@ import { EXPERT_REGISTRY } from '../product/expert-registry.generated.js'
 import { appendZeroContentAuditLog, persistQoderDomainArtifacts, readQoderDomainStoreCounts, readZeroContentAuditLog } from './qoder-domain-stores.js'
 export { persistQoderDomainArtifacts, readQoderDomainStoreCounts, readZeroContentAuditLog }
 import { readKnowledgeBases, readKnowledgeEntries } from './knowledge-store.js'
-import { forgetRecallIndex, recallMemory, recallPromptLines } from './memory-recall.js'
-import { readMemoryStore } from './memory-store.js'
-import { readWorkspaceRules } from './workspace-rules-store.js'
+import { forgetRecallIndex, recallMemory, recallPromptLines } from './memory/memory-recall.js'
+import { readMemoryStore } from './memory/memory-store.js'
+import { readWorkspaceRules } from './workspace/workspace-rules-store.js'
 import type { SagePaths } from '../profile/paths.js'
 import {
   BUILTIN_MCP_TOOL_SCHEMAS,

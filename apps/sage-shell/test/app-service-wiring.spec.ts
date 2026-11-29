@@ -10,7 +10,7 @@ import { resolveSagePaths } from '../src/profile/paths.js'
 
 import { createSageAppServiceProviders } from '../src/main/app-service.js'
 import { createActiveMatterContext } from '../src/main/active-matter-context.js'
-import { createMatterLinkStore } from '../src/main/matter-workspace-links.js'
+import { createMatterLinkStore } from '../src/main/matter/matter-workspace-links.js'
 
 /**
  * Loop repair (ticket 033): the assembly point in `main/app-service.ts` was silently dropping

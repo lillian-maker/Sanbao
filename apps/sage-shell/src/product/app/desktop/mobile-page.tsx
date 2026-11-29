@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import type { SettingsController } from './settings-controller.js'
+import type { SettingsController } from './settings/settings-controller.js'
 
 /** Qoder 0.4.4 观测结构：移动端页面本体（assets/qoder-reference/screenshots/base-20261013/settings-mobile-mint-light-1270x919.png）。
  *  同时服务首页右上「下载移动端」入口与设置侧栏「移动端」子页（单一实现家）。

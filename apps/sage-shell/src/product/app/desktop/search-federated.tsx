@@ -3,7 +3,7 @@
  */
 import type { ReactNode } from 'react'
 import { EXPERT_REGISTRY } from '../../expert-registry.generated.js'
-import type { DesktopArtifacts, DesktopMatterList, DesktopReadoutKnowledge } from './client.js'
+import type { DesktopArtifacts, DesktopMatterList, DesktopReadoutKnowledge } from './client/client.js'
 import { presetSkillCatalog } from './preset-skills.js'
 
 export type SearchFilter =

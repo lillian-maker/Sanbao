@@ -5,7 +5,7 @@ import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { classifyDesktopState, type DesktopBootstrapRead, type DesktopRead } from '../../src/product/app/desktop/client.js'
+import { classifyDesktopState, type DesktopBootstrapRead, type DesktopRead } from '../../src/product/app/desktop/client/client.js'
 import { recentRefusals } from '../../src/product/app/desktop/reason-copy.js'
 import type { DevicePreferencesController } from '../../src/product/app/desktop/device-preferences.js'
 import { DesktopPage } from '../../src/product/app/desktop/page.js'

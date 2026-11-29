@@ -3,13 +3,13 @@ import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { ArtifactRail } from '../../src/product/app/desktop/session-artifact-rail.js'
+import { ArtifactRail } from '../../src/product/app/desktop/session/session-artifact-rail.js'
 import {
   SessionCompanionBrowserPanel,
   fenceCompanionExcerpt,
   validateCompanionBrowserUrl,
-} from '../../src/product/app/desktop/session-companion-browser.js'
-import { SettingsSandboxCompanionsSection } from '../../src/product/app/desktop/settings-sandbox-companions-pane.js'
+} from '../../src/product/app/desktop/session/session-companion-browser.js'
+import { SettingsSandboxCompanionsSection } from '../../src/product/app/desktop/settings/settings-sandbox-companions-pane.js'
 
 const cleanups: Array<() => void> = []
 const fetchMock = vi.fn()

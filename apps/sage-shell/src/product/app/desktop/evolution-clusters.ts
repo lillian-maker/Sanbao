@@ -5,7 +5,7 @@
  *  count is "within the retained window", never "all time". Failed steps without a recorded
  *  reason still cluster (under one honest key) instead of disappearing.
  */
-import type { DesktopPlaybookRun } from './client.js'
+import type { DesktopPlaybookRun } from './client/client.js'
 
 export interface EvolutionClusterSample {
   readonly runRef: string

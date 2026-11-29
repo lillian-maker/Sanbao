@@ -4,7 +4,7 @@ import type { SessionChannelStatus } from '../appservice/contracts.js'
 import { EXPERT_REGISTRY } from '../product/expert-registry.generated.js'
 import { readExpertDirectory } from './expert-directory-store.js'
 import { createPlaybookStore } from './playbook-store.js'
-import type { SessionChannel } from './session-channel.js'
+import type { SessionChannel } from './session/session-channel.js'
 
 export interface PlaybookRuntimeWiringDeps {
   readonly send?: SessionChannel['send']

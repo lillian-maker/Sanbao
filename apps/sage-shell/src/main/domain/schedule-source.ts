@@ -29,7 +29,7 @@ import { join } from 'node:path'
 import type { DomainTrigger } from './types.js'
 
 import { createDeviceSealer } from '../draft-store.js'
-import type { BridgeCaller } from '../workspace-adoption.js'
+import type { BridgeCaller } from '../workspace/workspace-adoption.js'
 import { isRecord } from '../../base/record.js'
 
 const BINDINGS_VERSION = 'sage.domain.schedule-binding.v1'

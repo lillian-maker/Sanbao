@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 
 import { PluginMarketBoard } from './plugin-market.js'
 import { UnifiedMarketBoard } from './unified-market-board.js'
-import { fetchMarketV2Sources } from './market-v2-client.js'
+import { fetchMarketV2Sources } from './market/market-v2-client.js'
 import type { PluginInventoryProjection } from '../../plugin-inventory-projection.js'
 import type { ExtensionEntryView, ExtensionsRuntimeRead } from './extensions-controller.js'
 import { writeDesktopMcp } from './lifecycle-actions.js'
@@ -14,9 +14,9 @@ import {
   SKILLS_LATEST,
   type MarketEntry,
   type MarketInstallPayload,
-} from './market-catalog.js'
+} from './market/market-catalog.js'
 
-export type { MarketDetailId } from './market-catalog.js'
+export type { MarketDetailId } from './market/market-catalog.js'
 
 /** Loop-Q R11 line A + MECE P3 + P04 market details wave + T16 (ADR-0477): the extension
  *  market shell. The 插件 tab is the real Sage plugin market — curated cards projected

@@ -9,7 +9,7 @@ import {
   SKILLS_FEATURED,
   SKILLS_LATEST,
   type MarketEntry,
-} from '../src/product/app/desktop/market-catalog.js'
+} from '../src/product/app/desktop/market/market-catalog.js'
 
 const ALL_SKILL_ENTRIES: readonly MarketEntry[] = [...SKILLS_DEFAULT, ...SKILLS_FEATURED, ...SKILLS_LATEST]
 const ALL_ENTRIES: readonly MarketEntry[] = [...ALL_SKILL_ENTRIES, ...CONNECTOR_ENTRIES]

@@ -5,7 +5,7 @@
  *  the state read — take an acceptance decision, open one knowledge base, fork a draft from a
  *  message. Types and parsers stay next to their calls so a wire change cannot update one half. */
 import { SAGE_REQUEST_TIMEOUT_MS } from '../../contracts.js'
-import { parseKnowledgeBase, type DesktopKnowledgeBase } from './client-readout-parsers.js'
+import { parseKnowledgeBase, type DesktopKnowledgeBase } from './client/client-readout-parsers.js'
 import { isRecord } from '../../../base/record.js'
 
 /** R5: one stored acceptance decision. `reason` is the user's own words (empty only on an

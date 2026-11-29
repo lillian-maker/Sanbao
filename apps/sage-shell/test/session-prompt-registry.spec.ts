@@ -12,7 +12,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { createSageAppServiceProviders } from '../src/main/app-service.js'
 import { createActiveMatterContext } from '../src/main/active-matter-context.js'
-import { createSessionPromptRegistryPort } from '../src/main/session-prompt-registry.js'
+import { createSessionPromptRegistryPort } from '../src/main/session/session-prompt-registry.js'
 import {
   capabilityAdapterMappingDigest,
   capabilityRegistryDescriptorDigest,

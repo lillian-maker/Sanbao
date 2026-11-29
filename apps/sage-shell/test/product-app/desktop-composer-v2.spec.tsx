@@ -9,7 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DesktopPage } from '../../src/product/app/desktop/page.js'
 import type { DevicePreferencesController } from '../../src/product/app/desktop/device-preferences.js'
 import { desktopSessionPayload } from '../support/desktop-session-fixture.js'
-import { composerStateOf } from '../../src/product/app/desktop/composer-state.js'
+import { composerStateOf } from '../../src/product/app/desktop/composer/composer-state.js'
 
 const cleanups: Array<() => void> = []
 const unavailableBootstrap = async () => ({ kind: 'unavailable' as const, code: null })

@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { createSageAppServiceProviders } from '../src/main/app-service.js'
 import { createActiveMatterContext } from '../src/main/active-matter-context.js'
-import { createSessionPromptPreflightPort } from '../src/main/session-prompt-preflight.js'
+import { createSessionPromptPreflightPort } from '../src/main/session/session-prompt-preflight.js'
 import { loadSessionPromptRequirementBundle } from '../src/main/publication-bundle.js'
 import type { RuntimeEffectiveObservation } from '../src/protocol.js'
 

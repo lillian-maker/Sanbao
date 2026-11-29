@@ -34,10 +34,10 @@ import type {
   ApprovalWithdrawOutcome,
 } from '../appservice/contracts.js'
 import type { ApprovalGrantStore } from './approval-grants.js'
-import type { BridgeCaller } from './workspace-adoption.js'
-import { readSessionPages, type SessionPageChainEvent } from './session-page-chain.js'
-import { runWindows } from './session-run-window.js'
-import { readSessionBindings } from './session-bindings.js'
+import type { BridgeCaller } from './workspace/workspace-adoption.js'
+import { readSessionPages, type SessionPageChainEvent } from './session/session-page-chain.js'
+import { runWindows } from './session/session-run-window.js'
+import { readSessionBindings } from './session/session-bindings.js'
 import { isRecord } from '../base/record.js'
 
 const PAGE_MESSAGES = 200

@@ -17,7 +17,7 @@ import {
   type DevicePreferenceValues,
   type DevicePreferencesState,
 } from '../../src/product/app/desktop/device-preferences.js'
-import { DesktopSettingsView } from '../../src/product/app/desktop/settings-view.js'
+import { DesktopSettingsView } from '../../src/product/app/desktop/settings/settings-view.js'
 
 const initial: DevicePreferencesState = {
   requested: {

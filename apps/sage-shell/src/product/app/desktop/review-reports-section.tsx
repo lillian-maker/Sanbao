@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react'
 
 import { EXPERT_REGISTRY } from '../../expert-registry.generated.js'
-import type { DesktopReviewFinding, DesktopReviewReport, DesktopReviews } from './client.js'
+import type { DesktopReviewFinding, DesktopReviewReport, DesktopReviews } from './client/client.js'
 import { postReview } from './review-directory.js'
 import { explainRefusal } from './reason-copy.js'
 

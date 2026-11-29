@@ -5,7 +5,7 @@ import { join } from 'node:path'
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { createSessionCoreIdentityPort } from '../src/main/session-core-identity.js'
+import { createSessionCoreIdentityPort } from '../src/main/session/session-core-identity.js'
 import { ACTION_AUTHORITY_TABLE } from '../src/main/action-authority-table.js'
 import { createTokenVault } from '../src/main/token-vault.js'
 import type { TokenVault, VaultSession } from '../src/main/token-vault.js'

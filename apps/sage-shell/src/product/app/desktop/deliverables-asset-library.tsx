@@ -4,7 +4,7 @@
  */
 import { useState, type ReactNode } from 'react'
 import { ArtifactVersionBrowser } from './artifact-version-browser.js'
-import type { DesktopArtifactCard, DesktopArtifacts } from './client.js'
+import type { DesktopArtifactCard, DesktopArtifacts } from './client/client.js'
 
 export const DELIVERABLE_CATEGORIES = ['全部', '报告', '表格', '简报', '其他'] as const
 export type DeliverableCategory = (typeof DELIVERABLE_CATEGORIES)[number]

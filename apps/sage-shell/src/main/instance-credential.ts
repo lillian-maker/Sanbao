@@ -10,7 +10,7 @@
 import type { CredentialEntryView, CredentialOutcome } from '../appservice/contracts.js'
 import { admitDeviceInstanceConfig } from '../appservice/device-instance-config-admission.js'
 
-import type { BridgeCaller } from './workspace-adoption.js'
+import type { BridgeCaller } from './workspace/workspace-adoption.js'
 export type { BridgeCaller }
 
 /** The names this product addresses. Mirrors the host handler's allowlist deliberately: the

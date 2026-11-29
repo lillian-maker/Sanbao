@@ -1,4 +1,4 @@
-import { describeControlRefusal } from '../src/product/app/desktop/session-controls.js'
+import { describeControlRefusal } from '../src/product/app/desktop/session/session-controls.js'
 import { mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -15,11 +15,11 @@ import { createCommerceToolResultsStore } from '../src/main/commerce-session-bri
 import { createEditDrafts } from '../src/main/edit-drafts.js'
 import { createFeedback } from '../src/main/feedback.js'
 import { createInputSelections } from '../src/main/input-selections.js'
-import { createMatterAdmin } from '../src/main/matter-admin.js'
+import { createMatterAdmin } from '../src/main/matter/matter-admin.js'
 import { createPlans } from '../src/main/plans.js'
 import { persistQoderDomainArtifacts } from '../src/main/qoder-domain-stores.js'
-import { createSessionEdits } from '../src/main/session-edits.js'
-import { createFileReferences } from '../src/main/workspace-files.js'
+import { createSessionEdits } from '../src/main/session/session-edits.js'
+import { createFileReferences } from '../src/main/workspace/workspace-files.js'
 import { resolveSagePaths } from '../src/profile/paths.js'
 
 const tempDirs: string[] = []

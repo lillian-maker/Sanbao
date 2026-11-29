@@ -8,7 +8,7 @@ import {
   SESSION_PROMPT_PUBLICATION_DECISION,
   buildSessionPromptPublication,
   canonicalTargetPolicyDocument,
-} from '../src/main/session-prompt-publication.js'
+} from '../src/main/session/session-prompt-publication.js'
 import {
   computeRuntimeDescriptorDigestV2,
   type RuntimeDescriptorBodyV2,

@@ -24,7 +24,7 @@ source: human+ai
 ## Decision
 
 1. **步骤前置依赖声明（`dependsOn?: readonly number[]`）**：
-   - 在 [contracts.ts](../../../../apps/sage-shell/src/appservice/contracts.ts) 的 `PlaybookStep` 与 `PlaybookRunStepRecord`、以及 [client.ts](../../../../apps/sage-shell/src/product/app/desktop/client.ts) / [client-readout-parsers.ts](../../../../apps/sage-shell/src/product/app/desktop/client-readout-parsers.ts) 中扩展可选字段 `dependsOn?: readonly number[]`。
+   - 在 [contracts.ts](../../../../apps/sage-shell/src/appservice/contracts.ts) 的 `PlaybookStep` 与 `PlaybookRunStepRecord`、以及 [client.ts](../../../../apps/sage-shell/src/product/app/desktop/client/client.ts) / [client-readout-parsers.ts](../../../../apps/sage-shell/src/product/app/desktop/client/client-readout-parsers.ts) 中扩展可选字段 `dependsOn?: readonly number[]`。
    - 向后兼容语义：未声明 `dependsOn` 时默认依赖前一步 `[ordinal - 1]`（保持 `P2` 顺序语义）；声明 `dependsOn: []` 表示无前置依赖（从第 1 波次并行启动）；声明 `dependsOn: [1, 2]` 表示等待步骤 1 和步骤 2 均 `succeeded` 后启动。
    - 在 [playbook-store.ts](../../../../apps/sage-shell/src/main/playbook-store.ts) 的 `parseSteps` 中执行严格 DAG 拓扑校验：每个依赖编号必须是严格小于当前 `ordinal` 的正整数（`1 <= dep < ordinal`），从保存入口根除自环、环路与越界引用（违者返回 `invalid-playbook-steps`）。
 2. **多专家拓扑波次并行调度器（`runWave`）**：

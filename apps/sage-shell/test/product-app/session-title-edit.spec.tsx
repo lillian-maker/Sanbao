@@ -6,7 +6,7 @@ import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { SessionTitleEdit, commitSessionTitle } from '../../src/product/app/desktop/session-title-edit.js'
+import { SessionTitleEdit, commitSessionTitle } from '../../src/product/app/desktop/session/session-title-edit.js'
 
 const mounted: Array<() => void> = []
 afterEach(() => { mounted.splice(0).forEach(dispose => dispose()); vi.unstubAllGlobals() })

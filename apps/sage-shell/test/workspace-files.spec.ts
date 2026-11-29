@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { createFileCandidates, createFileReferences, isWorkspaceRelativePath } from '../src/main/workspace-files.js'
+import { createFileCandidates, createFileReferences, isWorkspaceRelativePath } from '../src/main/workspace/workspace-files.js'
 import { createUnavailableFirstService } from '../src/appservice/composition.js'
 import { handleSageServiceRequest } from '../src/appservice/route-skeleton.js'
 import { withProjectionReadTestAdmission } from './support/projection-read-test-runner.js'

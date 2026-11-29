@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 
 import { createUnavailableFirstService } from '../src/appservice/composition.js'
 import { handleSageServiceRequest } from '../src/appservice/route-skeleton.js'
-import { createWorkspaceAdoption, type WorkspaceAdoptionPorts } from '../src/main/workspace-adoption.js'
+import { createWorkspaceAdoption, type WorkspaceAdoptionPorts } from '../src/main/workspace/workspace-adoption.js'
 import { decideTrialWorkspace } from '../src/main/trial-mode.js'
 import { withProjectionReadTestAdmission } from './support/projection-read-test-runner.js'
 

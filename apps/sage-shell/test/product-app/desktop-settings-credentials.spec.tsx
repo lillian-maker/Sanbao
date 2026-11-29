@@ -8,7 +8,7 @@ import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { DesktopSettingsView } from '../../src/product/app/desktop/settings-view.js'
+import { DesktopSettingsView } from '../../src/product/app/desktop/settings/settings-view.js'
 import {
   INSTANCE_CREDENTIAL_NAME,
   classifyCredentialDescribe,

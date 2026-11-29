@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { AutomationForm } from '../src/product/app/desktop/automation-form.js'
 import { DeliveryAcceptanceCard } from '../src/product/app/desktop/delivery-acceptance-card.js'
-import { InboxWakeFunnelCard, deriveInboxMessageTriage } from '../src/product/app/desktop/inbox-triage-and-funnel.js'
+import { InboxWakeFunnelCard, deriveInboxMessageTriage } from '../src/product/app/desktop/inbox/inbox-triage-and-funnel.js'
 import { NewExpertWizardPage, generateExpertDraftFromSentence } from '../src/product/app/desktop/new-expert-wizard-page.js'
 
 const cleanups: Array<() => void> = []

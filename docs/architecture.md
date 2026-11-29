@@ -141,4 +141,4 @@ Tier E 于 2026-11-14 删除，本节原模块地图整体退役；决策与形�
 | product | `src/product/`（不含 `app/`） | renderer 与 main 共用的产品合同与业务逻辑：`/.sage/*` 路径常量、视图状态 schema、主题 token、品牌与字体、生成的专家与市场注册表；`experts/`（技能包、SOP 目录、工具策略）、`commerce/`（跨境电商规则引擎）、`models/`（中转站与模型路由引擎） | main、renderer |
 | appservice | `src/appservice/` | Application Service：`/.sage/*` 路由骨架、DTO 合同、准入内核、命令管线、unavailable-first 组合 | main |
 | renderer | `src/product/app/` | Sage 自有 React 界面；只经 `/.sage/*` 合同取数；不被 main 依赖（[ADR-0556](adr/ADR-0556.md)） | Electron renderer |
-| main | `src/main/` | Electron 主进程：窗口与启动、Host 进程管理、Application Service 的 provider 接线、本地 store、会话通道与各产品能力 | Electron main |
+| main | `src/main/` | Electron 主进程：窗口与启动、Host 进程管理、Application Service 的 provider 接线、本地 store、会话通道与各产品能力；成族的模块住同名子目录（`session/`、`matter/`、`inbox/`、`workspace/`、`memory/`、`notification/`、`source/`、`market/`、`domain/`，[ADR-0557](adr/ADR-0557.md)） | Electron main |

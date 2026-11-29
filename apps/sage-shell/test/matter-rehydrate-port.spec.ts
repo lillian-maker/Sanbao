@@ -11,7 +11,7 @@ import { openBusinessMatterEventStore } from '../src/persistence/business-matter
 import { resolveSagePaths, type SagePaths } from '../src/profile/paths.js'
 import { PRODUCTION_FAIL_CLOSED_PORTS } from '../src/appservice/composition.js'
 import { runCommand } from '../src/appservice/command-pipeline.js'
-import { createMatterRehydratePort } from '../src/main/matter-rehydrate-port.js'
+import { createMatterRehydratePort } from '../src/main/matter/matter-rehydrate-port.js'
 import type { SageIntentV2 } from '../src/appservice/command-contracts.js'
 import { createSageAppServiceProviders } from '../src/main/app-service.js'
 import { createTokenVault } from '../src/main/token-vault.js'

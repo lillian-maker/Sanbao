@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { createSessionChannel, foldSessionFrames, turnEndError, turnProcessView, turnStreamsView } from '../src/main/session-channel.js'
+import { createSessionChannel, foldSessionFrames, turnEndError, turnProcessView, turnStreamsView } from '../src/main/session/session-channel.js'
 import { createUnavailableFirstService } from '../src/appservice/composition.js'
 import { handleSageServiceRequest } from '../src/appservice/route-skeleton.js'
 

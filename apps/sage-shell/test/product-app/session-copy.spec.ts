@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import {
   approvalOutcomeLabel, artifactKindLabel, failureCopy, grantScopeLabel, outcomeLabel,
   processToolAction, toolStateLabel, toolTarget, toolVerb,
-} from '../../src/product/app/desktop/session-copy.js'
+} from '../../src/product/app/desktop/session/session-copy.js'
 
 // ADR-0546 D11: session-copy.ts is the single copy home. These tests pin the whole
 // §6 table (verbs, states, scopes, artifact kinds, failure fallback) so later waves

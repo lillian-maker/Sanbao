@@ -17,8 +17,8 @@ import { join } from 'node:path'
 
 import type { KickoffPlan, KickoffPlanOutcome } from '../appservice/contracts.js'
 import type { DraftGate } from './draft-store.js'
-import { foldSessionFrames } from './session-channel.js'
-import { readSessionPages } from './session-page-chain.js'
+import { foldSessionFrames } from './session/session-channel.js'
+import { readSessionPages } from './session/session-page-chain.js'
 import { isRecord } from '../base/record.js'
 
 export interface KickoffPlannerDeps {

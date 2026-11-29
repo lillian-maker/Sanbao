@@ -3,7 +3,7 @@ import { recentRefusals } from '../../src/product/app/desktop/reason-copy.js'
 import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { SessionForkMenuItem } from '../../src/product/app/desktop/session-fork-menu-item.js'
+import { SessionForkMenuItem } from '../../src/product/app/desktop/session/session-fork-menu-item.js'
 
 /** R7 (ADR-0442): 「从这条消息新建任务」 carries the fork source on the draft creation itself.
  *

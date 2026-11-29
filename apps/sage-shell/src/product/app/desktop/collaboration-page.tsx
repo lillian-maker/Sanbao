@@ -33,7 +33,7 @@ import {
   type DesktopCollaborationIssue,
   type DesktopCollaborationWorkItem,
   type DesktopReadoutCollaboration,
-} from './client.js'
+} from './client/client.js'
 import { explainRefusal } from './reason-copy.js'
 
 const DISCUSSION_STATUS_LABEL: Record<'open' | 'waiting' | 'resolved', string> = {

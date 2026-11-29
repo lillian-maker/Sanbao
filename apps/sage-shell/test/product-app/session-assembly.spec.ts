@@ -4,8 +4,8 @@
  *  here is a drift everywhere. */
 import { describe, expect, it } from 'vitest'
 
-import { assembleConversation, type AssemblyInput } from '../../src/product/app/desktop/session-assembly.js'
-import type { DesktopTurnStream } from '../../src/product/app/desktop/session-turns.js'
+import { assembleConversation, type AssemblyInput } from '../../src/product/app/desktop/session/session-assembly.js'
+import type { DesktopTurnStream } from '../../src/product/app/desktop/session/session-turns.js'
 
 function turn(overrides: Partial<DesktopTurnStream> = {}): DesktopTurnStream {
   return {

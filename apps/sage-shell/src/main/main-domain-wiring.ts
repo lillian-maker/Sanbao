@@ -17,8 +17,8 @@ import type { DomainStatus, DomainTicketRecord, DomainTicketWriteRequest, Domain
 import { isRuntimeEffectiveObservation, type RuntimeEffectiveObservation } from '../protocol.js'
 import type { ShellHostProcess } from './host-process.js'
 import type { SagePaths } from '../profile/paths.js'
-import type { SessionChannel } from './session-channel.js'
-import type { BridgeCaller } from './workspace-adoption.js'
+import type { SessionChannel } from './session/session-channel.js'
+import type { BridgeCaller } from './workspace/workspace-adoption.js'
 
 export interface DomainAutomationDeps {
   readonly paths: SagePaths

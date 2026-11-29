@@ -205,7 +205,7 @@ async function adoptViaProduct() {
 }
 
 /** Mirror of the renderer's own submit gate (`parseDesktopSession` in
- *  src/product/app/desktop/session.ts): an absent slot is not a claim, only an explicit
+ *  src/product/app/desktop/session/session.ts): an absent slot is not a claim, only an explicit
  *  unverified/not-ready claim blocks, and the precedence is stream-broken -> capability ->
  *  runtime -> matter. Mirroring the old `matter === null -> true` rule would stop this probe
  *  from testing what the product actually does (the renderer blocks the send locally under an

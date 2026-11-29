@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import type { DesktopPlaybookRun } from '../src/product/app/desktop/client.js'
+import type { DesktopPlaybookRun } from '../src/product/app/desktop/client/client.js'
 import { clusterPlaybookFailures } from '../src/product/app/desktop/evolution-clusters.js'
 
 const run = (runRef: string, startedAt: string, steps: Array<{ ordinal: number, status: 'succeeded' | 'failed' | 'skipped' | 'unrun' | 'running', reason: string | null, endedAt?: string | null, expertRef?: string | null }>): DesktopPlaybookRun => ({

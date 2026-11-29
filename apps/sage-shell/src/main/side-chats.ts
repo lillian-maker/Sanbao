@@ -28,8 +28,8 @@ import type {
   SideChatSendOutcome,
   SideChatsStatus,
 } from '../appservice/contracts.js'
-import { foldSessionFrames, turnProcessView, turnStreamsView } from './session-channel.js'
-import type { BridgeCaller } from './workspace-adoption.js'
+import { foldSessionFrames, turnProcessView, turnStreamsView } from './session/session-channel.js'
+import type { BridgeCaller } from './workspace/workspace-adoption.js'
 import { isRecord } from '../base/record.js'
 
 const MAX_TEXT = 16_384

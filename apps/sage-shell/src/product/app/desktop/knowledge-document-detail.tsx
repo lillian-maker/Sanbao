@@ -2,7 +2,7 @@
  * F05 (Figma 帧 41 · 638:2 / 2724:651): `资料详情` Document Detail view & `引用关闭态` switch.
  */
 import { useState, type ReactNode } from 'react'
-import { createDesktopKnowledgeBase } from './client.js'
+import { createDesktopKnowledgeBase } from './client/client.js'
 import { ExtensionDetailShell } from './extension-items.js'
 import type { DesktopKnowledgeEntry } from './lifecycle-actions.js'
 import { explainRefusal } from './reason-copy.js'

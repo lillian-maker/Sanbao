@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import type { DesktopReadState } from './session-controller.js'
+import type { DesktopReadState } from './session/session-controller.js'
 import type { Page } from './desktop-home-content.js'
 import { AllTasksPage } from './all-tasks-page.js'
 

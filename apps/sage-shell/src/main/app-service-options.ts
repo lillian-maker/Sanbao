@@ -9,17 +9,17 @@ import type { BillingRead, BillingWriteOutcome } from './billing-store.js'
 import type { CollaborationWriteOutcome } from './app-service-verdicts.js'
 import type { CommandPipelinePorts, SageDispatchIntent } from '../appservice/command-contracts.js'
 import type { CompatibilityMatrixPublicationLoad, RequirementBundleLoad } from './publication-bundle.js'
-import type { SessionRenameOutcome } from './session-channel.js'
+import type { SessionRenameOutcome } from './session/session-channel.js'
 import type { SagePaths } from '../profile/paths.js'
 import type { CustomExpertRecord, ExpertDirectoryWriteOutcome, ExpertTeamRecord } from './expert-directory-store.js'
 import type { FramePolicyState } from './frame-policy.js'
 import type { GraphWriteOutcome, KnowledgeGraphProjection } from './graph-store.js'
-import type { InboxChannelRecord, InboxChannelWriteOutcome } from './inbox-channel-store.js'
-import type { InboxMessageRead, InboxMessageWriteOutcome } from './inbox-message-store.js'
+import type { InboxChannelRecord, InboxChannelWriteOutcome } from './inbox/inbox-channel-store.js'
+import type { InboxMessageRead, InboxMessageWriteOutcome } from './inbox/inbox-message-store.js'
 import type { KnowledgeBaseCreate } from './knowledge-store.js'
-import type { MatterLinkAdmissionPorts } from './matter-link-admission.js'
+import type { MatterLinkAdmissionPorts } from './matter/matter-link-admission.js'
 import type { McpSaveRequest, McpServersStatus, McpWriteOutcome } from './mcp.js'
-import type { MemoryItemRecord, MemorySettingsRecord, MemoryWriteOutcome } from './memory-store.js'
+import type { MemoryItemRecord, MemorySettingsRecord, MemoryWriteOutcome } from './memory/memory-store.js'
 import type { OidcAdapter } from './oidc-adapter.js'
 import type { PluginCatalogRead } from './plugin-catalog.js'
 import type { PluginInstallStatus, PluginInstallWriteOutcome } from './plugin-install.js'
@@ -27,16 +27,16 @@ import type { ProjectionReadOperation } from '../appservice/projection-read-admi
 import type { RegistrySnapshotPort, RuntimeInventoryProvider } from './runtime-inventory-provider.js'
 import type { ReviewFindingRecord, ReviewReportRecord, ReviewWriteOutcome } from './review-store.js'
 import type { RuntimeEffectiveObservation } from '../protocol.js'
-import type { RuntimeInventoryObservation } from './session-prompt-compatibility.js'
+import type { RuntimeInventoryObservation } from './session/session-prompt-compatibility.js'
 import type { RuntimeInventoryReadinessPort } from './runtime-inventory-readiness.js'
 import type { SageMatterViewState } from '../product/view-state.js'
 import type { SageViewState } from '../product/contracts.js'
-import type { SessionPromptAttemptStorePort } from './session-prompt-attempt-store.js'
-import type { SessionSendReconcile } from './session-send-reconcile.js'
-import type { SessionSendState } from './session-prompt-dispatch.js'
-import type { StrictRehydratePort } from './matter-rehydrate-port.js'
+import type { SessionPromptAttemptStorePort } from './session/session-prompt-attempt-store.js'
+import type { SessionSendReconcile } from './session/session-send-reconcile.js'
+import type { SessionSendState } from './session/session-prompt-dispatch.js'
+import type { StrictRehydratePort } from './matter/matter-rehydrate-port.js'
 import type { TokenVault } from './token-vault.js'
-import type { WorkspaceRuleRecord, WorkspaceRuleWriteOutcome } from './workspace-rules-store.js'
+import type { WorkspaceRuleRecord, WorkspaceRuleWriteOutcome } from './workspace/workspace-rules-store.js'
 
 /** QDR.P07: what the collaboration store port hands back.
  *
@@ -262,7 +262,7 @@ export interface SageAppServiceOptions {
     /** A16: the proposal ledger, or null when its file is unreadable. */
     readonly proposals: readonly import('../appservice/contracts.js').MemoryProposalView[] | null
     /** A19: auto-distilled memory candidates awaiting human confirmation. */
-    readonly candidates?: readonly import('./memory-candidates.js').MemoryCandidateRecord[] | null
+    readonly candidates?: readonly import('./memory/memory-candidates.js').MemoryCandidateRecord[] | null
     readonly capturedAt: string
   } | undefined
   readonly memoryStoreWrite?: (request: MemoryWriteRequest) => MemoryWriteOutcome | undefined

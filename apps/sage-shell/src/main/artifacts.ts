@@ -16,8 +16,8 @@ import { dirname } from "node:path"
  */
 import type { ArtifactCard, ArtifactKind, ArtifactObserveOutcome, ArtifactStatus } from '../appservice/contracts.js'
 import { inspectArtifactPreflight, type ArtifactPreflightSummary } from './artifact-preflight.js'
-import { callBridgeAnswer } from './workspace-files.js'
-import type { BridgeCaller } from './workspace-adoption.js'
+import { callBridgeAnswer } from './workspace/workspace-files.js'
+import type { BridgeCaller } from './workspace/workspace-adoption.js'
 import { isRecord } from '../base/record.js'
 
 const MAX_OBSERVED = 32

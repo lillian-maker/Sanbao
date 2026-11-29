@@ -8,16 +8,16 @@ import { expect, it } from 'vitest'
 
 import { createBusinessMatter, enterEvidence, markDispatchUnknown, projectBusinessMatter, startAttempt } from '../../src/domain/business-matter.js'
 import { admitSessionCorePrecheck } from '../../src/appservice/protected-effect-admission.js'
-import { createSessionSendReconcile } from '../../src/main/session-send-reconcile.js'
+import { createSessionSendReconcile } from '../../src/main/session/session-send-reconcile.js'
 import { encodeBusinessMatterEvents, rehydrateBusinessMatter } from '../../src/domain/business-matter-codec.js'
 import { readExtensionsUserLayer, writeExtensionsCategoryLayer } from '../../src/main/extensions.js'
 import { appendKnowledgeEntry, createKnowledgeBase, readKnowledgeBases, readKnowledgeEntries } from '../../src/main/knowledge-store.js'
 import { loadSessionPromptRequirementBundle } from '../../src/main/publication-bundle.js'
-import { createSessionPromptPrepareEnsure } from '../../src/main/session-prompt-prepare.js'
+import { createSessionPromptPrepareEnsure } from '../../src/main/session/session-prompt-prepare.js'
 import { ensureSageDirectoriesSync, resolveSagePaths } from '../../src/profile/paths.js'
 import { createAttachmentUploads } from '../../src/host/attachment-uploads.js'
-import { createSessionEdits } from '../../src/main/session-edits.js'
-import { createWorkspaceMutations } from '../../src/main/workspace-mutations.js'
+import { createSessionEdits } from '../../src/main/session/session-edits.js'
+import { createWorkspaceMutations } from '../../src/main/workspace/workspace-mutations.js'
 import { buildCommercePromptEnrichment, createCommerceToolResultsStore, executeGovernedEditDraftWriteback, readListingReworkLedger, readQoderDomainStoreCounts, readZeroContentAuditLog, resolveEffectiveContext } from '../../src/main/commerce-session-bridge.js'
 import { createToolResults } from '../../src/main/tool-results.js'
 import { EXPERT_REGISTRY } from '../../src/product/expert-registry.generated.js'
@@ -26,15 +26,15 @@ import { EXPERT_PRESET_BUNDLES } from '../../src/product/experts/expert-skill-bu
 import { ALL_CROSS_BORDER_RELAY_STORIES, buildCrossBorderGoalConvergence, buildCrossBorderLoopSchedule, buildCrossBorderSpecContract, buildCrossBorderWakerFlow, buildWorkspaceRulesGuardrailBlock, BUILTIN_MCP_TOOL_SCHEMAS, CROSS_BORDER_RELAY_STORIES, computeCrossBorderMargin, computeVolumetricShipping, deriveExpertDeliverableWorkflow, distillCrossBorderMemoryDream, evaluateBetterHarnessAudit, evaluateCommercePromptTools, evaluateCrossBorderTeamInsights, evaluateListingWritebackGuard, evaluateMatterOutcomeRubric, evaluateUltraReviewTriad, filterWorkspaceRuleCandidates, formatSlashCommandHelpMarkdown, generateTieredQuotationCsv, optimizeCrossBorderPrompt, sanitizeListingCompliance, scanListingCompliance, SLASH_COMMAND_REGISTRY, summarizeListingRework } from '../../src/product/commerce/overseas-commerce-engine.js'
 import { buildMagpieExportLink, classifyModelTier, clearRelayCooldowns, deriveCrossRelayModelPool, estimateSessionUsageLedger, evaluateModelRoutingMatrix, isRelayInCooldown, parseBatchModelInput, parseMagpieImportPayload, pickSmartTierSelection, recordRelayFailure, redactOutboundSecrets, RELAY_HUB_PRESETS } from '../../src/product/models/relay-hub-engine.js'
 import { writebackRefusalNote } from '../../src/product/app/desktop/edit-drafts-view.js'
-import { parseSessionEditRecord } from '../../src/product/app/desktop/session-edits.js'
-import { hydrateSessionWindowBagFromGeneral, readGeneralToggle, writeLocalJsonMap } from '../../src/product/app/desktop/session-window-bag.js'
+import { parseSessionEditRecord } from '../../src/product/app/desktop/session/session-edits.js'
+import { hydrateSessionWindowBagFromGeneral, readGeneralToggle, writeLocalJsonMap } from '../../src/product/app/desktop/session/session-window-bag.js'
 import { SAGE_DESKTOP_CSS } from '../../src/product/app/desktop/styles.js'
 
 
 export function registerPaperTigerWaves01To68(desktopDir: string, cleanups: Array<() => Promise<void>>): void {
   it('ensures every role="option" across all 20 desktop TSX files has an explicit click handler', () => {
-    const files = readdirSync(desktopDir).filter((f) => f.endsWith('.tsx')).sort()
-    expect(files.length).toBeGreaterThanOrEqual(20)
+    const files = (readdirSync(desktopDir, { recursive: true }) as string[]).filter((f) => f.endsWith('.tsx')).sort()
+    expect(files.length).toBeGreaterThanOrEqual(100)
 
     const optionWithoutClick: string[] = []
     for (const file of files) {
@@ -62,10 +62,11 @@ export function registerPaperTigerWaves01To68(desktopDir: string, cleanups: Arra
   })
 
   it('forbids raw JSON.parse(window.name) outside the unified readSessionWindowBag/writeSessionWindowBag container', () => {
-    const files = readdirSync(desktopDir).filter((f) => f.endsWith('.tsx') || f.endsWith('.ts')).sort()
+    const files = (readdirSync(desktopDir, { recursive: true }) as string[]).filter((f) => f.endsWith('.tsx') || f.endsWith('.ts')).sort()
+    expect(files.length).toBeGreaterThan(150)
     const offenders: string[] = []
     for (const file of files) {
-      if (file === 'session-window-bag.ts') continue
+      if (file === 'session/session-window-bag.ts') continue
       const src = readFileSync(join(desktopDir, file), 'utf8')
       if (src.includes('window.name') || src.includes('window?.name')) {
         offenders.push(file)
@@ -96,7 +97,8 @@ export function registerPaperTigerWaves01To68(desktopDir: string, cleanups: Arra
   })
 
   it('forbids feedback-channel overloading (sage-persist:) and empty-matter selection calls across all desktop TSX files', () => {
-    const files = readdirSync(desktopDir).filter((f) => f.endsWith('.tsx')).sort()
+    const files = (readdirSync(desktopDir, { recursive: true }) as string[]).filter((f) => f.endsWith('.tsx')).sort()
+    expect(files.length).toBeGreaterThanOrEqual(100)
     const violations: string[] = []
     for (const file of files) {
       const src = readFileSync(join(desktopDir, file), 'utf8')
@@ -244,7 +246,7 @@ export function registerPaperTigerWaves01To68(desktopDir: string, cleanups: Arra
   it('verifies Sprint 1-3 documentation-driven closures: wide/serif CSS rules, mid-turn queue button, and slash command expansion', () => {
     expect(SAGE_DESKTOP_CSS).toContain('.sage-desktop[data-content-width="wide"]')
     expect(SAGE_DESKTOP_CSS).toContain('.sage-desktop[data-font-style="serif"]')
-    const pageSrc = (readFileSync(join(desktopDir, 'page.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer-materials-entry.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer-inputs-entry.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer-expert-picker.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer-bindings-row.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer-context-ring.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-home-content.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-sidebar-shell.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-composer.tsx'), 'utf8'))
+    const pageSrc = (readFileSync(join(desktopDir, 'page.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer/composer-materials-entry.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer/composer-inputs-entry.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer/composer-expert-picker.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer/composer-bindings-row.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer/composer-context-ring.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-home-content.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-sidebar-shell.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-composer.tsx'), 'utf8'))
     expect(pageSrc).toContain('aria-label="追加到队列"')
     expect(pageSrc).toContain('expandSlashCommand')
     expect(pageSrc).toContain('data-content-width=')
@@ -280,7 +282,7 @@ export function registerPaperTigerWaves01To68(desktopDir: string, cleanups: Arra
     expect(optimized).toContain('【结构化跨境任务指令 · 角色：Amazon业务经营专家】')
     expect(optimized).toContain('【Outcome 5 类确定性交付验收】')
 
-    const pageSrc = (readFileSync(join(desktopDir, 'page.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer-materials-entry.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer-inputs-entry.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer-expert-picker.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer-bindings-row.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer-context-ring.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-home-content.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-sidebar-shell.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-composer.tsx'), 'utf8'))
+    const pageSrc = (readFileSync(join(desktopDir, 'page.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer/composer-materials-entry.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer/composer-inputs-entry.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer/composer-expert-picker.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer/composer-bindings-row.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer/composer-context-ring.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-home-content.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-sidebar-shell.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-composer.tsx'), 'utf8'))
     expect(pageSrc).toContain("trimmed.startsWith('/relay')")
     expect(pageSrc).toContain("trimmed.startsWith('/outcome')")
     expect(pageSrc).toContain("trimmed.startsWith('/optimize')")
@@ -309,7 +311,7 @@ export function registerPaperTigerWaves01To68(desktopDir: string, cleanups: Arra
     const fallbackBlock = buildWorkspaceRulesGuardrailBlock()
     expect(fallbackBlock).toContain('cross-border-guardrails.md')
 
-    const pageSrc = (readFileSync(join(desktopDir, 'page.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer-materials-entry.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer-inputs-entry.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer-expert-picker.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer-bindings-row.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer-context-ring.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-home-content.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-sidebar-shell.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-composer.tsx'), 'utf8'))
+    const pageSrc = (readFileSync(join(desktopDir, 'page.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer/composer-materials-entry.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer/composer-inputs-entry.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer/composer-expert-picker.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer/composer-bindings-row.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer/composer-context-ring.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-home-content.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-sidebar-shell.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-composer.tsx'), 'utf8'))
     expect(pageSrc).toContain("trimmed.startsWith('/rules')")
     expect(pageSrc).toContain('probeAndInjectWorkspaceRules')
   })
@@ -343,7 +345,7 @@ export function registerPaperTigerWaves01To68(desktopDir: string, cleanups: Arra
     expect(helpMd).toContain('/spec')
     expect(helpMd).toContain('/harness')
 
-    const pageSrc = (readFileSync(join(desktopDir, 'page.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer-materials-entry.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer-inputs-entry.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer-expert-picker.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer-bindings-row.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer-context-ring.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-home-content.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-sidebar-shell.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-composer.tsx'), 'utf8'))
+    const pageSrc = (readFileSync(join(desktopDir, 'page.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer/composer-materials-entry.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer/composer-inputs-entry.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer/composer-expert-picker.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer/composer-bindings-row.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer/composer-context-ring.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-home-content.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-sidebar-shell.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-composer.tsx'), 'utf8'))
     expect(pageSrc).toContain("trimmed === '/help'")
     expect(pageSrc).toContain("trimmed.startsWith('/spec')")
     expect(pageSrc).toContain("trimmed.startsWith('/harness')")
@@ -425,7 +427,7 @@ export function registerPaperTigerWaves01To68(desktopDir: string, cleanups: Arra
     expect(evaluated.declarations.some((d) => d.tool === 'sage.commerce.waker_flow')).toBe(true)
     expect(evaluated.declarations.some((d) => d.tool === 'sage.commerce.team_insights')).toBe(true)
 
-    const pageSrc = (readFileSync(join(desktopDir, 'page.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer-materials-entry.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer-inputs-entry.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer-expert-picker.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer-bindings-row.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer-context-ring.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-home-content.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-sidebar-shell.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-composer.tsx'), 'utf8'))
+    const pageSrc = (readFileSync(join(desktopDir, 'page.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer/composer-materials-entry.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer/composer-inputs-entry.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer/composer-expert-picker.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer/composer-bindings-row.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer/composer-context-ring.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-home-content.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-sidebar-shell.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-composer.tsx'), 'utf8'))
     expect(pageSrc).toContain("trimmed.startsWith('/goal')")
     expect(pageSrc).toContain("trimmed.startsWith('/loop')")
     expect(pageSrc).toContain("trimmed.startsWith('/flow')")
@@ -460,11 +462,11 @@ export function registerPaperTigerWaves01To68(desktopDir: string, cleanups: Arra
   })
 
   it('Wave 28-30 (Slash Autocomplete Bar, Reply Quote & Dream Distillation, RepoWiki Card Persist & Automation /loop Contract): verifies listbox autocomplete, reply actions, and automation loop contract wiring', () => {
-    const pageSrc = (readFileSync(join(desktopDir, 'page.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer-materials-entry.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer-inputs-entry.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer-expert-picker.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer-bindings-row.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer-context-ring.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-home-content.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-sidebar-shell.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-composer.tsx'), 'utf8'))
+    const pageSrc = (readFileSync(join(desktopDir, 'page.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer/composer-materials-entry.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer/composer-inputs-entry.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer/composer-expert-picker.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer/composer-bindings-row.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer/composer-context-ring.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-home-content.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-sidebar-shell.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-composer.tsx'), 'utf8'))
     expect(pageSrc).toContain('aria-label="斜杠指令候选列表"')
     expect(pageSrc).toContain('SLASH_COMMAND_REGISTRY.filter')
 
-    const svSrc = (readFileSync(join(desktopDir, 'session-view.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'session-message-items.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'session-control-sections.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'session-artifact-rail.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'session-turn-stream.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'session-reply-actions.tsx'), 'utf8'))
+    const svSrc = (readFileSync(join(desktopDir, 'session/session-view.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'session/session-message-items.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'session/session-control-sections.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'session/session-artifact-rail.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'session/session-turn-stream.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'session/session-reply-actions.tsx'), 'utf8'))
     expect(svSrc).toContain('aria-label="引用此回复追问"')
     expect(svSrc).toContain('aria-label="存为知识卡"')
 
@@ -483,13 +485,13 @@ export function registerPaperTigerWaves01To68(desktopDir: string, cleanups: Arra
     expect(mainSrc).not.toContain('if (request.mode === undefined) return sessionChannel.send(request)')
     expect(mainSrc).toContain('buildCommercePromptEnrichment(paths, `请执行已确认计划步骤：${title}`')
 
-    const svSrc = (readFileSync(join(desktopDir, 'session-view.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'session-message-items.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'session-control-sections.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'session-artifact-rail.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'session-turn-stream.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'session-reply-actions.tsx'), 'utf8'))
+    const svSrc = (readFileSync(join(desktopDir, 'session/session-view.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'session/session-message-items.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'session/session-control-sections.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'session/session-artifact-rail.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'session/session-turn-stream.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'session/session-reply-actions.tsx'), 'utf8'))
     expect(svSrc).toContain('aria-label="将表格带入输入框"')
     expect(svSrc).toContain('aria-label="将表格提炼为知识卡"')
   })
 
   it('Wave 34-36 (Stuck-Attempt Pre-Turn Scan Root-Cause Guard & Zero Window Bag in observed-pages.tsx): verifies session-turn-close skips historical chunks/starts after turnOpen and observed-pages.tsx has zero readSessionWindowBag/writeSessionWindowBag', () => {
-    const stcPath = fileURLToPath(new URL('../../src/main/session-turn-close.ts', import.meta.url))
+    const stcPath = fileURLToPath(new URL('../../src/main/session/session-turn-close.ts', import.meta.url))
     const stcSrc = readFileSync(stcPath, 'utf8')
     expect(stcSrc).toContain('(!turnOpen && range.chunkTurn !== turn)')
     expect(stcSrc).toContain('if (!turnOpen && !sameTurn) return undefined')
@@ -549,7 +551,7 @@ export function registerPaperTigerWaves01To68(desktopDir: string, cleanups: Arra
 
     // 5. UI & Main wiring checks
     expect(RELAY_HUB_PRESETS.some((p) => p.presetId === 'magpie-local')).toBe(true)
-    const smpSrc = readFileSync(join(desktopDir, 'settings-models-pane.tsx'), 'utf8')
+    const smpSrc = readFileSync(join(desktopDir, 'settings/settings-models-pane.tsx'), 'utf8')
     expect(smpSrc).toContain('aria-label="中转站与多模型批量预设"')
     expect(smpSrc).toContain('aria-label="导入Magpie或中转站配置"')
     expect(smpSrc).toContain('同步探测模型')
@@ -584,9 +586,9 @@ export function registerPaperTigerWaves01To68(desktopDir: string, cleanups: Arra
       expect(roundTrip.models).toEqual(['gpt-6-sol', 'claude-opus-5-5', 'gemini-4-argon'])
     }
 
-    const svSrc = (readFileSync(join(desktopDir, 'session-view.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'session-message-items.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'session-control-sections.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'session-artifact-rail.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'session-turn-stream.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'session-reply-actions.tsx'), 'utf8'))
+    const svSrc = (readFileSync(join(desktopDir, 'session/session-view.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'session/session-message-items.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'session/session-control-sections.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'session/session-artifact-rail.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'session/session-turn-stream.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'session/session-reply-actions.tsx'), 'utf8'))
     expect(svSrc).toContain('aria-label="恢复失败回合指令至输入框"')
-    const smpSrc = readFileSync(join(desktopDir, 'settings-models-pane.tsx'), 'utf8')
+    const smpSrc = readFileSync(join(desktopDir, 'settings/settings-models-pane.tsx'), 'utf8')
     expect(smpSrc).toContain('复制 Magpie 导入链接')
     expect(smpSrc).toContain('设首模型为默认')
   })
@@ -601,10 +603,10 @@ export function registerPaperTigerWaves01To68(desktopDir: string, cleanups: Arra
     const evaluated = evaluateCommercePromptTools('【Magpie 跨中转站模型路由与三档分流矩阵】')
     expect(evaluated.declarations.some((d) => d.tool === 'sage.commerce.model_routing')).toBe(true)
 
-    const smpSrc = readFileSync(join(desktopDir, 'settings-models-pane.tsx'), 'utf8')
+    const smpSrc = readFileSync(join(desktopDir, 'settings/settings-models-pane.tsx'), 'utf8')
     expect(smpSrc).toContain('aria-label="国内外中转站与厂商一键配置"')
     expect(smpSrc).toContain('设为默认模型 ${row.route}/${mId}')
-    const pageSrc = (readFileSync(join(desktopDir, 'page.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer-materials-entry.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer-inputs-entry.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer-expert-picker.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer-bindings-row.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer-context-ring.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-home-content.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-sidebar-shell.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-composer.tsx'), 'utf8'))
+    const pageSrc = (readFileSync(join(desktopDir, 'page.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer/composer-materials-entry.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer/composer-inputs-entry.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer/composer-expert-picker.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer/composer-bindings-row.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer/composer-context-ring.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-home-content.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-sidebar-shell.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-composer.tsx'), 'utf8'))
     expect(pageSrc).toContain("trimmed.startsWith('/model')")
   })
 
@@ -648,8 +650,8 @@ export function registerPaperTigerWaves01To68(desktopDir: string, cleanups: Arra
 
   it('Wave 51-54 (Incremental Self-Revolution: Zero Self-Passing Fallback Strings, Knowledge Notebook Card Injection, Host Composition Decoupling & Desktop Bundle < 2.2MB Budget): verifies end-to-end honesty and bundle slimming', async () => {
     // 1. Zero self-passing fallback strings in page.tsx and composer-context-extras.tsx
-    const pageSrc = (readFileSync(join(desktopDir, 'page.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer-materials-entry.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer-inputs-entry.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer-expert-picker.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer-bindings-row.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer-context-ring.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-home-content.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-sidebar-shell.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-composer.tsx'), 'utf8'))
-    const extrasSrc = readFileSync(join(desktopDir, 'composer-context-extras.tsx'), 'utf8')
+    const pageSrc = (readFileSync(join(desktopDir, 'page.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer/composer-materials-entry.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer/composer-inputs-entry.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer/composer-expert-picker.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer/composer-bindings-row.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer/composer-context-ring.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-home-content.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-sidebar-shell.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-composer.tsx'), 'utf8'))
+    const extrasSrc = readFileSync(join(desktopDir, 'composer/composer-context-extras.tsx'), 'utf8')
     expect(pageSrc).not.toContain('售价 $29.99 / 采购 ¥45 -> 第 1 步产出 agt-006-voc-product-spec.md（人工闸口 1）')
     expect(extrasSrc).not.toContain('售价 $29.99 / 采购 ¥45 -> 第 1 步产出 agt-006-voc-product-spec.md（人工闸口 1）')
 
@@ -883,10 +885,10 @@ export function registerPaperTigerWaves01To68(desktopDir: string, cleanups: Arra
     expect(tsconfig.compilerOptions.noUnusedLocals).toBe(true)
     for (const storeFile of [
       'plans.ts',
-      'matter-admin.ts',
+      'matter/matter-admin.ts',
       'artifacts.ts',
       'feedback.ts',
-      'session-edits.ts',
+      'session/session-edits.ts',
       'input-selections.ts',
       'commerce-session-bridge.ts',
     ]) {
@@ -916,7 +918,7 @@ export function registerPaperTigerWaves01To68(desktopDir: string, cleanups: Arra
     expect(scanListingCompliance('304 Stainless steel insulated travel mug 500ml').riskLevel).toBe('pass')
 
     // Case D: All 20 slash commands are handled in page.tsx expandSlashCommand
-    const pageSrc = (readFileSync(join(desktopDir, 'page.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer-materials-entry.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer-inputs-entry.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer-expert-picker.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer-bindings-row.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer-context-ring.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-home-content.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-sidebar-shell.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-composer.tsx'), 'utf8'))
+    const pageSrc = (readFileSync(join(desktopDir, 'page.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer/composer-materials-entry.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer/composer-inputs-entry.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer/composer-expert-picker.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer/composer-bindings-row.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer/composer-context-ring.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-home-content.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-sidebar-shell.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-composer.tsx'), 'utf8'))
     expect(SLASH_COMMAND_REGISTRY.length).toBe(20)
     for (const spec of SLASH_COMMAND_REGISTRY) {
       expect(pageSrc, 'Missing handler for ' + spec.command).toContain("'" + spec.command + "'")
@@ -925,7 +927,7 @@ export function registerPaperTigerWaves01To68(desktopDir: string, cleanups: Arra
 
   it('Wave 65-68 (Zero Runtime Import Cycles in Desktop Layer, Listing v1.1 Pre-Writeback Sanitizer, Input-Selection Refusal Rollback & Honest Monitor Unavailable State): verifies 30th milestone invariants', () => {
     // 1. Wave 65 (AUD-37): session-edits.ts no longer imports from ./session.js (zero runtime cycle between session.ts and session-edits.ts)
-    const seSrc = readFileSync(join(desktopDir, 'session-edits.ts'), 'utf8')
+    const seSrc = readFileSync(join(desktopDir, 'session/session-edits.ts'), 'utf8')
     expect(seSrc).not.toContain("from './session.js'")
 
     // 2. Wave 66 (Listing v1.1 Pre-Writeback Sanitizer & AUD-26 Refusal Rollback): sanitizeListingCompliance replaces high/medium risk terms into PASS
@@ -937,7 +939,7 @@ export function registerPaperTigerWaves01To68(desktopDir: string, cleanups: Arra
 
     const edvSrc = readFileSync(join(desktopDir, 'edit-drafts-view.tsx'), 'utf8')
     expect(edvSrc).toContain('aria-label="一键替换为合规词"')
-    const pageSrc = (readFileSync(join(desktopDir, 'page.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer-materials-entry.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer-inputs-entry.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer-expert-picker.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer-bindings-row.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer-context-ring.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-home-content.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-sidebar-shell.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-composer.tsx'), 'utf8'))
+    const pageSrc = (readFileSync(join(desktopDir, 'page.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer/composer-materials-entry.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer/composer-inputs-entry.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer/composer-expert-picker.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer/composer-bindings-row.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer/composer-context-ring.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-home-content.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-sidebar-shell.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-composer.tsx'), 'utf8'))
     expect(pageSrc).toContain('技能挂载未生效')
     expect(pageSrc).toContain('插件挂载未生效')
 

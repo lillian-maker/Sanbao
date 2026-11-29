@@ -4,6 +4,7 @@
 
 | 编号 | 标题 | 状态 | 决策记录 |
 | --- | --- | --- | --- |
+| ADR-0557 | `src/main/` 与 `src/product/app/desktop/` 的同前缀模块族（成员不少于 4 个）进同名子目录，文件名不变：main 7 族 56 个文件、desktop 8 族 87 个文件；组合根、打包固定路径文件、样式表与不成族的文件留在顶层；枚举源文件的用例必须递归并断言数量下限。 | accepted（2026-11-29） | [Note](../notes/implemented/architecture/2026-11-29-module-family-subdirectories.md) |
 | ADR-0556 | 主进程与界面共用的业务逻辑（电商规则引擎、模型路由引擎、专家技能包与工具策略，共 9 个模块）迁出界面目录，住进 `src/product/experts/`、`commerce/`、`models/`；转发模块 `commerce-runtime-contracts.ts` 删除；main 层不再允许 import `product/app/`（收窄 ADR-0549 D2）；行数普查同时覆盖新目录。 | accepted（2026-11-29） | [Note](../notes/implemented/architecture/2026-11-29-shared-product-logic-out-of-ui.md) |
 | ADR-0555 | ADR-0548 实施裁决：`session-op-recorded` 用扁平载荷（`requestId` 取每请求身份，重复守卫落在其上）并投影进独立的 `sessionOps[]`，不进 `decisions[]`；requirement 声明门对所有操作保留，只跳过载荷；决定分支把封存证据绑定到同一请求，`eventId`/`appendId` 为 `session-op:<requestId>`；`parentAttemptId` 只给 `session.approval`；控制操作的同步闭合退役（取代 ADR-0317 阶段四）；事件词表 pin 为 14 型。 | accepted（2026-11-29） | [Note](../notes/implemented/architecture/2026-11-29-session-op-recorded-implementation.md) |
 | ADR-0554 | 构建输入 `assets/fonts/` 入库（两个 woff2 与各自的 OFL 许可证，白名单加 `!assets/fonts/**`）；正式区 Note 不得用 Markdown 链接指向未入库草稿，改用行内代码路径并标明未入库。 | accepted（2026-11-29） | [Note](../notes/implemented/process/2026-11-29-clean-checkout-build-inputs.md) |

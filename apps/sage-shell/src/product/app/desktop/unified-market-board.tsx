@@ -8,8 +8,8 @@ import { useEffect, useState, type ReactNode } from 'react'
 import type { InstalledPluginView, PluginInventoryProjection } from '../../plugin-inventory-projection.js'
 import type { ExtensionEntryView } from './extensions-controller.js'
 import { InstalledPluginDetail, InstalledPluginsSection, type PluginLifecycleAction } from './installed-plugins-section.js'
-import { MarketInstallConfirmDialog } from './market-install-confirm-dialog.js'
-import { MarketSourcesPanel } from './market-sources-panel.js'
+import { MarketInstallConfirmDialog } from './market/market-install-confirm-dialog.js'
+import { MarketSourcesPanel } from './market/market-sources-panel.js'
 import { explainRefusal } from './reason-copy.js'
 import {
   fetchMarketV2Page,
@@ -21,7 +21,7 @@ import {
   type MarketV2Preview,
   type MarketV2SourcesConfig,
   type MarketV2View,
-} from './market-v2-client.js'
+} from './market/market-v2-client.js'
 
 const VIEWS: ReadonlyArray<readonly [MarketV2View, string]> = [
   ['discover', '发现'],

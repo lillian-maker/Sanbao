@@ -2,8 +2,8 @@
 import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { sessionStages, SessionStageRail, type SessionStageRailInput } from '../../src/product/app/desktop/session-stage-rail.js'
-import { DesktopSessionView, type DesktopSessionViewProps } from '../../src/product/app/desktop/session-view.js'
+import { sessionStages, SessionStageRail, type SessionStageRailInput } from '../../src/product/app/desktop/session/session-stage-rail.js'
+import { DesktopSessionView, type DesktopSessionViewProps } from '../../src/product/app/desktop/session/session-view.js'
 
 const mounted: Array<() => void> = []
 afterEach(() => { mounted.splice(0).forEach(dispose => dispose()); vi.unstubAllGlobals() })

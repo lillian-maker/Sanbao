@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { createMatterList, type MatterListDeps, type MatterListDraftFact } from '../src/main/matter-list.js'
+import { createMatterList, type MatterListDeps, type MatterListDraftFact } from '../src/main/matter/matter-list.js'
 import { createActiveMatterContext, type ActiveMatterContextInput } from '../src/main/active-matter-context.js'
 
 /**

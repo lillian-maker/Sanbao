@@ -18,8 +18,8 @@
  */
 
 import type { TerminalReadOutcome, TerminalSessionView, TerminalStatus } from '../appservice/contracts.js'
-import type { BridgeCaller } from './workspace-adoption.js'
-import { readSessionBindings } from './session-bindings.js'
+import type { BridgeCaller } from './workspace/workspace-adoption.js'
+import { readSessionBindings } from './session/session-bindings.js'
 import { isRecord } from '../base/record.js'
 
 const MAX_TERMINALS = 16

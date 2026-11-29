@@ -28,8 +28,8 @@ import { SAGE_THEME_TOKENS } from '../../theme-tokens.js'
 import type { DevicePreferencesController } from './device-preferences.js'
 import { FirstRunFrame } from './first-run-frame.js'
 import type { InstanceCredentialController } from './instance-credential.js'
-import type { SettingsController } from './settings-controller.js'
-import { InstanceCredentialCard } from './settings-models-controls.js'
+import type { SettingsController } from './settings/settings-controller.js'
+import { InstanceCredentialCard } from './settings/settings-models-controls.js'
 
 const TOTAL_STEPS = 3
 

@@ -7,7 +7,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { admitProtectedEffect } from '../src/appservice/protected-effect-admission.js'
-import { createSessionPromptDispatchPort } from '../src/main/session-prompt-dispatch.js'
+import { createSessionPromptDispatchPort } from '../src/main/session/session-prompt-dispatch.js'
 import { createBusinessMatter, enterEvidence, startAttempt } from '../src/domain/business-matter.js'
 import { MATTER_ID, OBSERVED, REVISION_ID } from './support/session-prompt-dispatch-fixtures.js'
 

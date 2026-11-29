@@ -14,7 +14,7 @@
  *   text a surface may show; opening a session is never this act (US-088).
  */
 import type { SearchMatterHit, SearchOutcome, SearchSessionsSection } from '../appservice/contracts.js'
-import type { BridgeCaller } from './workspace-adoption.js'
+import type { BridgeCaller } from './workspace/workspace-adoption.js'
 import { isRecord } from '../base/record.js'
 
 const MAX_QUERY_CHARS = 500

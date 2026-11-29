@@ -1,15 +1,15 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react'
-import type { DesktopBootstrapRead, DesktopMatterListItem, DesktopWorkspaceEntry } from './client.js'
-import type { MatterAdminActionResult } from './matter-admin-actions.js'
+import type { DesktopBootstrapRead, DesktopMatterListItem, DesktopWorkspaceEntry } from './client/client.js'
+import type { MatterAdminActionResult } from './matter/matter-admin-actions.js'
 import { formatRelativeTime } from './relative-time.js'
 import type { WorkspaceMutationRequest } from '../../../appservice/contracts.js'
-import type { DesktopWorkspaceMutationOutcome } from './workspace-mutations.js'
+import type { DesktopWorkspaceMutationOutcome } from './workspace/workspace-mutations.js'
 import type { Page } from './desktop-home-content.js'
 import { DEVICE_PREFERENCE_OPTIONS, DEVICE_PREFERENCE_OPTION_LABELS, type DevicePreferencePatch, type DevicePreferencesController } from './device-preferences.js'
 import { Icon, SageBrandLogo, SageBrandMark, type DesktopIconName } from './icons.js'
-import type { DesktopReadState } from './session-controller.js'
+import type { DesktopReadState } from './session/session-controller.js'
 import { explainRefusal } from './reason-copy.js'
-import { workspaceGlyph, workspaceTone } from './workspace-appearance.js'
+import { workspaceGlyph, workspaceTone } from './workspace/workspace-appearance.js'
 
 // ADR-0491 D4 (supersedes ADR-0438 D8): the sidebar is grouped by what the user is doing, not by
 // frame order. 搜索 stays directly under 新任务; 「工作」 is the task lifecycle (in progress →

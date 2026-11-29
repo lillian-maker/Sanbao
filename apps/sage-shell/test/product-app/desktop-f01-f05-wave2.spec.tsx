@@ -10,7 +10,7 @@ import { SearchPage } from '../../src/product/app/desktop/monitor-and-search-pag
 import { KnowledgePage } from '../../src/product/app/desktop/observed-pages.js'
 import { OnboardingPage } from '../../src/product/app/desktop/onboarding-page.js'
 import { SEARCH_FILTERS } from '../../src/product/app/desktop/search-federated.js'
-import type { SettingsController, SettingsRead } from '../../src/product/app/desktop/settings-controller.js'
+import type { SettingsController, SettingsRead } from '../../src/product/app/desktop/settings/settings-controller.js'
 
 const cleanups: Array<() => void> = []
 const fetchMock = vi.fn()

@@ -10,16 +10,16 @@ import { afterEach, describe, expect, it } from 'vitest'
 
 import { createBusinessMatter, enterEvidence, markDispatchUnknown, projectBusinessMatter, startAttempt } from '../src/domain/business-matter.js'
 import { admitSessionCorePrecheck } from '../src/appservice/protected-effect-admission.js'
-import { createSessionSendReconcile } from '../src/main/session-send-reconcile.js'
+import { createSessionSendReconcile } from '../src/main/session/session-send-reconcile.js'
 import { encodeBusinessMatterEvents, rehydrateBusinessMatter } from '../src/domain/business-matter-codec.js'
 import { readExtensionsUserLayer, writeExtensionsCategoryLayer } from '../src/main/extensions.js'
 import { appendKnowledgeEntry, createKnowledgeBase, readKnowledgeBases, readKnowledgeEntries } from '../src/main/knowledge-store.js'
 import { loadSessionPromptRequirementBundle } from '../src/main/publication-bundle.js'
-import { createSessionPromptPrepareEnsure } from '../src/main/session-prompt-prepare.js'
+import { createSessionPromptPrepareEnsure } from '../src/main/session/session-prompt-prepare.js'
 import { ensureSageDirectoriesSync, resolveSagePaths } from '../src/profile/paths.js'
 import { createAttachmentUploads } from '../src/host/attachment-uploads.js'
-import { createSessionEdits } from '../src/main/session-edits.js'
-import { createWorkspaceMutations } from '../src/main/workspace-mutations.js'
+import { createSessionEdits } from '../src/main/session/session-edits.js'
+import { createWorkspaceMutations } from '../src/main/workspace/workspace-mutations.js'
 import { buildCommercePromptEnrichment, createCommerceToolResultsStore, executeGovernedEditDraftWriteback, readListingReworkLedger, readQoderDomainStoreCounts, readZeroContentAuditLog, resolveEffectiveContext } from '../src/main/commerce-session-bridge.js'
 import { createToolResults } from '../src/main/tool-results.js'
 import { EXPERT_REGISTRY } from '../src/product/expert-registry.generated.js'
@@ -28,8 +28,8 @@ import { EXPERT_PRESET_BUNDLES, SKILL_SOP_BRIEFS } from '../src/product/experts/
 import { ALL_CROSS_BORDER_RELAY_STORIES, buildCrossBorderGoalConvergence, buildCrossBorderLoopSchedule, buildCrossBorderSpecContract, buildCrossBorderWakerFlow, buildWorkspaceRulesGuardrailBlock, BUILTIN_MCP_TOOL_SCHEMAS, CROSS_BORDER_RELAY_STORIES, computeCrossBorderMargin, computeVolumetricShipping, deriveExpertDeliverableWorkflow, distillCrossBorderMemoryDream, evaluateBetterHarnessAudit, evaluateCommercePromptTools, evaluateCrossBorderTeamInsights, evaluateListingWritebackGuard, evaluateMatterOutcomeRubric, evaluateUltraReviewTriad, filterWorkspaceRuleCandidates, formatSlashCommandHelpMarkdown, generateTieredQuotationCsv, optimizeCrossBorderPrompt, sanitizeListingCompliance, scanListingCompliance, SLASH_COMMAND_REGISTRY, summarizeListingRework } from '../src/product/commerce/overseas-commerce-engine.js'
 import { buildMagpieExportLink, classifyModelTier, clearRelayCooldowns, deriveCrossRelayModelPool, estimateSessionUsageLedger, evaluateModelRoutingMatrix, isRelayInCooldown, parseBatchModelInput, parseMagpieImportPayload, pickSmartTierSelection, recordRelayFailure, redactOutboundSecrets, RELAY_HUB_PRESETS } from '../src/product/models/relay-hub-engine.js'
 import { writebackRefusalNote } from '../src/product/app/desktop/edit-drafts-view.js'
-import { parseSessionEditRecord } from '../src/product/app/desktop/session-edits.js'
-import { hydrateSessionWindowBagFromGeneral, readGeneralToggle, writeLocalJsonMap } from '../src/product/app/desktop/session-window-bag.js'
+import { parseSessionEditRecord } from '../src/product/app/desktop/session/session-edits.js'
+import { hydrateSessionWindowBagFromGeneral, readGeneralToggle, writeLocalJsonMap } from '../src/product/app/desktop/session/session-window-bag.js'
 import { SAGE_DESKTOP_CSS } from '../src/product/app/desktop/styles.js'
 
 const desktopDir = fileURLToPath(new URL('../src/product/app/desktop', import.meta.url))
@@ -51,7 +51,7 @@ describe('AST paper-tiger census and four-stage closure guard (ADR-0429 D21)', (
   registerPaperTigerWaves70To112(desktopDir, cleanups)
 
   it('Wave 113 (WAKE-01 Diagnostics Readout, WAKE-03 Relay Cooldown Clear Button & WAKE-04 Collaboration Domain Pure Functions): verifies dormant code awakening', () => {
-    const clientSrc = (readFileSync(join(desktopDir, 'client.ts'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'client-readout-parsers.ts'), 'utf8'))
+    const clientSrc = (readFileSync(join(desktopDir, 'client/client.ts'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'client/client-readout-parsers.ts'), 'utf8'))
     expect(clientSrc).toContain('export interface DesktopReadoutDiagnostics')
     expect(clientSrc).toContain('parseReadoutDiagnostics')
 
@@ -105,7 +105,7 @@ describe('AST paper-tiger census and four-stage closure guard (ADR-0429 D21)', (
     const obsSrc = readFileSync(join(desktopDir, 'observed-pages.tsx'), 'utf8')
     expect(obsSrc).not.toContain('`AUTO:')
 
-    const smSrc = readFileSync(join(desktopDir, 'settings-models.ts'), 'utf8')
+    const smSrc = readFileSync(join(desktopDir, 'settings/settings-models.ts'), 'utf8')
     expect(smSrc).not.toContain('export function providerForVariant')
 
     const repoRoot = join(desktopDir, '../../../../../..')
@@ -128,7 +128,7 @@ describe('AST paper-tiger census and four-stage closure guard (ADR-0429 D21)', (
   })
 
   it('Wave 117 (AUD-28 About Sage Real Diagnostics & AUD-06 Insights Domain Store Counts): verifies About modal diagnostics binding and live Insights M4 ledger count', () => {
-    const pageSrc = (readFileSync(join(desktopDir, 'page.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer-materials-entry.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer-inputs-entry.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer-expert-picker.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer-bindings-row.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer-context-ring.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-home-content.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-sidebar-shell.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-composer.tsx'), 'utf8'))
+    const pageSrc = (readFileSync(join(desktopDir, 'page.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer/composer-materials-entry.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer/composer-inputs-entry.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer/composer-expert-picker.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer/composer-bindings-row.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer/composer-context-ring.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-home-content.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-sidebar-shell.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-composer.tsx'), 'utf8'))
     expect(pageSrc).toContain("{diagnostics?.harnessVersion ?? '—'}")
     expect(pageSrc).toContain("{diagnostics?.profileGeneration ?? '—'}")
 
@@ -150,13 +150,13 @@ describe('AST paper-tiger census and four-stage closure guard (ADR-0429 D21)', (
   })
 
   it('Wave 119 (AUD-20 Approval Button Hierarchy & AUD-21 Settings Keyword Search Index): verifies primary/danger approval buttons and PANE_KEYWORDS search', () => {
-    const sessionViewSrc = (readFileSync(join(desktopDir, 'session-view.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'session-message-items.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'session-control-sections.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'session-artifact-rail.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'session-turn-stream.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'session-reply-actions.tsx'), 'utf8'))
+    const sessionViewSrc = (readFileSync(join(desktopDir, 'session/session-view.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'session/session-message-items.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'session/session-control-sections.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'session/session-artifact-rail.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'session/session-turn-stream.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'session/session-reply-actions.tsx'), 'utf8'))
     // B03: the allow button's label is tier-dependent — '允许一次' by default, '允许并总是允许'
     // once a grant scope is selected. The primary/danger hierarchy is unchanged.
     expect(sessionViewSrc).toContain('className="primary-button" aria-label={`${draft.tier === \'once\' ? \'允许一次\' : \'允许并总是允许\'} ${card.toolName}`}')
     expect(sessionViewSrc).toContain('className="text-button danger-button" aria-label={`拒绝 ${card.toolName}`}')
 
-    const settingsViewSrc = readFileSync(join(desktopDir, 'settings-view.tsx'), 'utf8')
+    const settingsViewSrc = readFileSync(join(desktopDir, 'settings/settings-view.tsx'), 'utf8')
     expect(settingsViewSrc).toContain('const PANE_KEYWORDS: Partial<Record<SettingsPane, string>>')
   })
 
@@ -180,7 +180,7 @@ describe('AST paper-tiger census and four-stage closure guard (ADR-0429 D21)', (
   })
 
   it('Wave 122 (AUD-15 Right-Rail Standalone Window Auto-Open Chain): verifies standalone window button is not locked by preview.state !== ready', () => {
-    const sessionViewSrc = (readFileSync(join(desktopDir, 'session-view.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'session-message-items.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'session-control-sections.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'session-artifact-rail.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'session-turn-stream.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'session-reply-actions.tsx'), 'utf8'))
+    const sessionViewSrc = (readFileSync(join(desktopDir, 'session/session-view.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'session/session-message-items.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'session/session-control-sections.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'session/session-artifact-rail.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'session/session-turn-stream.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'session/session-reply-actions.tsx'), 'utf8'))
     expect(sessionViewSrc).toContain("disabled={preview.state === 'opening'}")
     expect(sessionViewSrc).toContain("if ((preview.state !== 'ready' || preview.artifactId !== card.artifactId) && onArtifactOpen !== undefined)")
   })
@@ -226,7 +226,7 @@ describe('AST paper-tiger census and four-stage closure guard (ADR-0429 D21)', (
     const rawPageLines = readFileSync(join(desktopDir, 'page.tsx'), 'utf8').split('\n').length
     // 2026-11-12 Figma composer 重构：desktop-context-menu.tsx 拆为三个入口组件 + 绑定行 + 环形读数。
     const entryLines = ['composer-materials-entry.tsx', 'composer-inputs-entry.tsx', 'composer-expert-picker.tsx', 'composer-bindings-row.tsx', 'composer-context-ring.tsx']
-      .reduce((acc, file) => acc + readFileSync(join(desktopDir, file), 'utf8').split('\n').length, 0)
+      .reduce((acc, file) => acc + readFileSync(join(desktopDir, 'composer', file), 'utf8').split('\n').length, 0)
     const homeLines = readFileSync(join(desktopDir, 'desktop-home-content.tsx'), 'utf8').split('\n').length
     expect(rawPageLines).toBeLessThan(1500)
     expect(entryLines).toBeGreaterThan(350)
@@ -235,8 +235,8 @@ describe('AST paper-tiger census and four-stage closure guard (ADR-0429 D21)', (
   })
 
   it('Wave 127 (AUD-24 Session View Modular Split — session-control-sections.tsx): verifies session-view.tsx line count reduction by >350 lines', () => {
-    const rawSvLines = readFileSync(join(desktopDir, 'session-view.tsx'), 'utf8').split('\n').length
-    const ctrlLines = readFileSync(join(desktopDir, 'session-control-sections.tsx'), 'utf8').split('\n').length
+    const rawSvLines = readFileSync(join(desktopDir, 'session/session-view.tsx'), 'utf8').split('\n').length
+    const ctrlLines = readFileSync(join(desktopDir, 'session/session-control-sections.tsx'), 'utf8').split('\n').length
     expect(rawSvLines).toBeLessThan(970)
     expect(ctrlLines).toBeGreaterThan(350)
   })
@@ -244,7 +244,8 @@ describe('AST paper-tiger census and four-stage closure guard (ADR-0429 D21)', (
   it('Wave 128 (74th Milestone — LEGACY-01 Production Isolation Guard & Incremental Legacy App-Bundle Cache): verifies zero production imports of legacy renderer and incremental build skip', () => {
     const repoRoot = join(desktopDir, '../../../../../..')
     const mainDir = join(repoRoot, 'apps/sage-shell/src/main')
-    const mainFiles = readdirSync(mainDir).filter((f) => f.endsWith('.ts'))
+    const mainFiles = (readdirSync(mainDir, { recursive: true }) as string[]).filter((f) => f.endsWith('.ts'))
+    expect(mainFiles.length).toBeGreaterThan(150)
     for (const file of mainFiles) {
       const src = readFileSync(join(mainDir, file), 'utf8')
       expect(src, file).not.toContain('product/renderer')
@@ -257,7 +258,7 @@ describe('AST paper-tiger census and four-stage closure guard (ADR-0429 D21)', (
 
   it('Wave 129 (AUD-24 Sub-800 Line Threshold for overseas-commerce-engine.ts & workspace-and-matter-pages.tsx): verifies both files are under 800 lines', () => {
     const oceLines = readFileSync(join(productDir, 'commerce', 'overseas-commerce-engine.ts'), 'utf8').split('\n').length
-    const wmpLines = readFileSync(join(desktopDir, 'workspace-and-matter-pages.tsx'), 'utf8').split('\n').length
+    const wmpLines = readFileSync(join(desktopDir, 'workspace/workspace-and-matter-pages.tsx'), 'utf8').split('\n').length
     expect(oceLines).toBeLessThan(800)
     expect(wmpLines).toBeLessThan(800)
   })
@@ -282,24 +283,24 @@ describe('AST paper-tiger census and four-stage closure guard (ADR-0429 D21)', (
   })
 
   it('Wave 133 (AUD-24 Sub-800 Line Threshold for session-view.tsx via session-artifact-rail.tsx): verifies session-view.tsx is under 800 lines', () => {
-    const svLines = readFileSync(join(desktopDir, ['session', 'view.tsx'].join('-')), 'utf8').split('\n').length
-    const railLines = readFileSync(join(desktopDir, 'session-artifact-rail.tsx'), 'utf8').split('\n').length
+    const svLines = readFileSync(join(desktopDir, 'session', ['session', 'view.tsx'].join('-')), 'utf8').split('\n').length
+    const railLines = readFileSync(join(desktopDir, 'session/session-artifact-rail.tsx'), 'utf8').split('\n').length
     expect(svLines).toBeLessThan(800)
     expect(railLines).toBeGreaterThan(220)
   })
 
   it('Wave 134 (AUD-24 Sub-800 Line Threshold for settings-models-pane.tsx via settings-models-controls.tsx): verifies settings-models-pane.tsx is under 800 lines', () => {
-    const smpLines = readFileSync(join(desktopDir, ['settings-models', 'pane.tsx'].join('-')), 'utf8').split('\n').length
-    const ctrlLines = readFileSync(join(desktopDir, 'settings-models-controls.tsx'), 'utf8').split('\n').length
+    const smpLines = readFileSync(join(desktopDir, 'settings', ['settings-models', 'pane.tsx'].join('-')), 'utf8').split('\n').length
+    const ctrlLines = readFileSync(join(desktopDir, 'settings/settings-models-controls.tsx'), 'utf8').split('\n').length
     expect(smpLines).toBeLessThan(800)
     expect(ctrlLines).toBeGreaterThan(150)
   })
 
   it('Wave 135 (AUD-24 Sub-800 Line Threshold for settings-view.tsx via settings-shortcuts.tsx): verifies settings-view.tsx is under 800 lines', () => {
-    const stvLines = readFileSync(join(desktopDir, ['settings', 'view.tsx'].join('-')), 'utf8').split('\n').length
+    const stvLines = readFileSync(join(desktopDir, 'settings', ['settings', 'view.tsx'].join('-')), 'utf8').split('\n').length
     // ADR-0474 renamed the module to settings-shortcuts.tsx and removed the voice pane; the
     // shortcuts pane + modal still carry the file well past a trivial stub.
-    const vsLines = readFileSync(join(desktopDir, 'settings-shortcuts.tsx'), 'utf8').split('\n').length
+    const vsLines = readFileSync(join(desktopDir, 'settings/settings-shortcuts.tsx'), 'utf8').split('\n').length
     expect(stvLines).toBeLessThan(800)
     expect(vsLines).toBeGreaterThan(150)
   })
@@ -320,8 +321,8 @@ describe('AST paper-tiger census and four-stage closure guard (ADR-0429 D21)', (
   })
 
   it('Wave 138 (AUD-24 Sub-800 Line Threshold for client.ts via client-readout-parsers.ts): verifies client.ts is under 800 lines', () => {
-    const clLines = readFileSync(join(desktopDir, ['client', 'ts'].join('.')), 'utf8').split('\n').length
-    const parserLines = readFileSync(join(desktopDir, 'client-readout-parsers.ts'), 'utf8').split('\n').length
+    const clLines = readFileSync(join(desktopDir, 'client', ['client', 'ts'].join('.')), 'utf8').split('\n').length
+    const parserLines = readFileSync(join(desktopDir, 'client/client-readout-parsers.ts'), 'utf8').split('\n').length
     expect(clLines).toBeLessThan(800)
     expect(parserLines).toBeGreaterThan(550)
   })
@@ -338,7 +339,7 @@ describe('AST paper-tiger census and four-stage closure guard (ADR-0429 D21)', (
     // follows the files, so both locations are enumerated and neither may be empty.
     const offenders: string[] = []
     for (const dir of [desktopDir, ...productLogicDirs]) {
-      const files = readdirSync(dir).filter((f) => f.endsWith('.ts') || f.endsWith('.tsx'))
+      const files = (readdirSync(dir, { recursive: true }) as string[]).filter((f) => f.endsWith('.ts') || f.endsWith('.tsx'))
       expect(files.length, dir).toBeGreaterThan(0)
       offenders.push(...files.filter((f) => readFileSync(join(dir, f), 'utf8').split('\n').length >= 800))
     }
@@ -372,16 +373,16 @@ describe('AST paper-tiger census and four-stage closure guard (ADR-0429 D21)', (
   })
 
   it('Wave 144 (90th Milestone — ADR-0429 D69 100% Zero-Exception <800-Line Desktop Directory): verifies every single .ts and .tsx file in desktop/ is strictly under 800 lines', () => {
-    const files = readdirSync(desktopDir).filter((f) => f.endsWith('.ts') || f.endsWith('.tsx'))
-    expect(files.length).toBeGreaterThanOrEqual(45)
+    const files = (readdirSync(desktopDir, { recursive: true }) as string[]).filter((f) => f.endsWith('.ts') || f.endsWith('.tsx'))
+    expect(files.length).toBeGreaterThanOrEqual(150)
     const offenders = files.filter((f) => readFileSync(join(desktopDir, f), 'utf8').split('\n').length >= 800)
     expect(offenders).toEqual([])
   })
 
   it('Wave 145 (AUD-24 SessionChannel Pure Event Fold Extraction — session-channel.ts < 1060 lines): verifies session-channel-fold.ts extraction', () => {
     const repoRoot = join(desktopDir, '../../../../../..')
-    const scLines = readFileSync(join(repoRoot, 'apps/sage-shell/src/main/session-channel.ts'), 'utf8').split('\n').length
-    const foldLines = readFileSync(join(repoRoot, 'apps/sage-shell/src/main/session-channel-fold.ts'), 'utf8').split('\n').length
+    const scLines = readFileSync(join(repoRoot, 'apps/sage-shell/src/main/session/session-channel.ts'), 'utf8').split('\n').length
+    const foldLines = readFileSync(join(repoRoot, 'apps/sage-shell/src/main/session/session-channel-fold.ts'), 'utf8').split('\n').length
     expect(scLines).toBeLessThan(1060)
     expect(foldLines).toBeGreaterThan(330)
   })

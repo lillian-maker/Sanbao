@@ -12,7 +12,7 @@ import {
   readRuntimeCapabilities,
   updateRuntimeCapabilities,
 } from '../src/main/runtime-capabilities-store.js'
-import { SettingsSandboxCompanionsSection } from '../src/product/app/desktop/settings-sandbox-companions-pane.js'
+import { SettingsSandboxCompanionsSection } from '../src/product/app/desktop/settings/settings-sandbox-companions-pane.js'
 import { LOCAL_PATCH_FILE, ensureSageDirectoriesSync, resolveSagePaths } from '../src/profile/paths.js'
 
 const tempDirs: string[] = []

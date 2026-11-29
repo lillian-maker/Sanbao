@@ -21916,6 +21916,38 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0557",
+      "title": "ADR-0557 · main/ 与 desktop/ 的同前缀模块族进子目录",
+      "status": "accepted（2026-11-29）",
+      "date": "2026-11-29",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "同一目录下文件名前缀相同且成员不少于 4 个的一族文件，进以该前缀命名的子目录；文件名不变。",
+          "constraints": [
+            "只改位置与路径，不改行为与导出",
+            "不得为不成族的文件发明归类目录",
+            "子目录属于原来的层"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "本批迁移 src/main 的 session/matter/inbox/workspace/memory/notification/source 与 desktop 的 session/settings/composer/inbox/workspace/client/matter/market，共 143 个文件。",
+          "constraints": [
+            "main 的 app-*、main-*、runtime-*、sanbao-* 与 desktop 的 styles* 留在顶层",
+            "打包脚本按固定路径加载的文件不得移动，除非同一提交改打包输入"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "枚举 src/main 或 desktop 源文件的用例与门禁必须递归枚举，并断言枚举数量的下限。",
+          "constraints": [
+            "不得用只读目录顶层的枚举充当全量检查"
+          ]
+        }
+      ]
     }
   ]
 }

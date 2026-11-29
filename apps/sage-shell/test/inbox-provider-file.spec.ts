@@ -3,8 +3,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 
-import type { InboxChannelRecord } from '../src/main/inbox-channel-store.js'
-import { createInboxFileDropProvider, inboxDropDir } from '../src/main/inbox-provider-file.js'
+import type { InboxChannelRecord } from '../src/main/inbox/inbox-channel-store.js'
+import { createInboxFileDropProvider, inboxDropDir } from '../src/main/inbox/inbox-provider-file.js'
 
 const roots: string[] = []
 const root = (): string => {

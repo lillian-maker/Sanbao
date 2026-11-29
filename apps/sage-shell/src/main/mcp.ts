@@ -27,7 +27,7 @@ import { existsSync, readFileSync, renameSync, rmSync, statSync, writeFileSync, 
 import { tmpdir } from 'node:os'
 import { dirname, join, sep } from 'node:path'
 
-import type { BridgeCaller } from './workspace-adoption.js'
+import type { BridgeCaller } from './workspace/workspace-adoption.js'
 import { LOCAL_PATCH_FILE, type SagePaths } from '../profile/paths.js'
 import { applyLocalPatchRemint, type LocalPatchWriteOutcome } from './generation-remint.js'
 import { buildSageSeatbeltProfile, canonicalSandboxPath, seatbeltConfinedArgv } from '../profile/sage-seatbelt.js'

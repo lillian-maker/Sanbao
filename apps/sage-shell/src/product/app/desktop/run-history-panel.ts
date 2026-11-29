@@ -18,7 +18,7 @@ import {
   readDesktopRuns,
   type DesktopRunDetail,
   type DesktopRunOutcome,
-} from './session-family.js'
+} from './session/session-family.js'
 
 /** 一次读取的结论。四种「空」各有各的说法，不能合并。 */
 export type RunHistoryRead =

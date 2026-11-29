@@ -3,7 +3,7 @@ import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { WorkspaceRulesSection } from '../../src/product/app/desktop/workspace-rules-section.js'
+import { WorkspaceRulesSection } from '../../src/product/app/desktop/workspace/workspace-rules-section.js'
 
 /** Figma 帧 17: the per-workspace rules section renders only real ledger reads — an
  *  unavailable store names itself, and every mutation round-trips through the route. */

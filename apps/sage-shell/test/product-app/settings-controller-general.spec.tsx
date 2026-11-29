@@ -17,8 +17,8 @@ import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { DevicePreferencesController } from '../../src/product/app/desktop/device-preferences.js'
-import { DesktopSettingsView } from '../../src/product/app/desktop/settings-view.js'
-import { createSettingsController } from '../../src/product/app/desktop/settings-controller.js'
+import { DesktopSettingsView } from '../../src/product/app/desktop/settings/settings-view.js'
+import { createSettingsController } from '../../src/product/app/desktop/settings/settings-controller.js'
 
 const cleanups: Array<() => void> = []
 const unavailablePreferences = { kind: 'unavailable' as const, code: null }

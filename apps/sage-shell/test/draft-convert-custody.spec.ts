@@ -13,7 +13,7 @@ import { handleSageServiceRequest } from '../src/appservice/route-skeleton.js'
 import { projectBusinessMatter } from '../src/domain/business-matter.js'
 import { createDraftStore, type DraftRecord } from '../src/main/draft-store.js'
 import { draftCustodyTestPorts } from './support/draft-custody-ports.js'
-import { createMatterCustody } from '../src/main/matter-custody.js'
+import { createMatterCustody } from '../src/main/matter/matter-custody.js'
 import { openBusinessMatterEventStore } from '../src/persistence/business-matter-event-store.js'
 import { resolveSagePaths, type SagePaths } from '../src/profile/paths.js'
 

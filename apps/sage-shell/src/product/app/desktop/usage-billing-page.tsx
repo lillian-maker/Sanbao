@@ -1,9 +1,9 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { BillingEstimateSection } from './billing-estimate-section.js'
-import type { DesktopUsage, DesktopUsageTokens } from './client.js'
+import type { DesktopUsage, DesktopUsageTokens } from './client/client.js'
 import type { Page } from './desktop-home-content.js'
 import { ParameterField } from './parameter-field.js'
-import type { SettingsController, SettingsControllerSnapshot } from './settings-controller.js'
+import type { SettingsController, SettingsControllerSnapshot } from './settings/settings-controller.js'
 import { decideUsageAlert, usageAlertSentence } from './usage-alert.js'
 
 /** 用量与账单（帧 62/63）。

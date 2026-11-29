@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { issueSourceToken, verifySourceToken, type SourceTokenEntry } from '../src/main/source-token-store.js'
+import { issueSourceToken, verifySourceToken, type SourceTokenEntry } from '../src/main/source/source-token-store.js'
 
 const cleanups: Array<() => void> = []
 afterEach(() => {

@@ -4,7 +4,7 @@
  *  renders as an empty history or an empty diff. */
 import { useCallback, useEffect, useState } from 'react'
 import type { ArtifactDiff, ArtifactVersionList } from '../../../appservice/contracts.js'
-import { createDesktopKnowledgeBase } from './client.js'
+import { createDesktopKnowledgeBase } from './client/client.js'
 import { fetchArtifactDiff, fetchArtifactVersions } from './artifact-versions.js'
 import { explainRefusal } from './reason-copy.js'
 

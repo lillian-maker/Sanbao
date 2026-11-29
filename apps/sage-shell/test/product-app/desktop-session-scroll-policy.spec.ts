@@ -12,7 +12,7 @@ import {
   followTargetScrollTop,
   isAnchoredToEnd,
   isExplicitSend,
-} from '../../src/product/app/desktop/session-scroll.js'
+} from '../../src/product/app/desktop/session/session-scroll.js'
 
 describe('the transcript follow judgments (ADR-0437 D6)', () => {
   it('measures the distance in ONE coordinate system', () => {

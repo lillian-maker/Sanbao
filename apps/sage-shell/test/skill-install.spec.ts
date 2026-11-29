@@ -15,9 +15,9 @@ import type { SagePaths } from '../src/profile/paths.js'
 import { installSkillFiles, skillBodyExists } from '../src/main/skill-install.js'
 import { writeExtensionsCategoryLayer } from '../src/main/extensions.js'
 import { buildLocalSkillsRoster, createKnowledgeAndCollaborationWiring } from '../src/main/main-collaboration-knowledge-wiring.js'
-import { canonicalProtectedRoots } from '../src/main/source-admission.js'
-import { pickSkillSource } from '../src/main/source-pick.js'
-import { issueSourceToken, type SourceTokenEntry } from '../src/main/source-token-store.js'
+import { canonicalProtectedRoots } from '../src/main/source/source-admission.js'
+import { pickSkillSource } from '../src/main/source/source-pick.js'
+import { issueSourceToken, type SourceTokenEntry } from '../src/main/source/source-token-store.js'
 
 const cleanups: Array<() => void> = []
 afterEach(() => {

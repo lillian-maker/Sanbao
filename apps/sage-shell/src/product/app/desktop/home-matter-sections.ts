@@ -3,8 +3,8 @@
  *  projection (P-07: the badge, the partition page and this section cannot disagree).
  *  Extracted from page.tsx when the sub-800 census (paper-tiger Wave 137/140/144) left no
  *  headroom; the page keeps only the spread, the filtering and row mapping live here. */
-import { matterTriggerText } from './matter-trigger-copy.js'
-import type { DesktopReadState } from './session-controller.js'
+import { matterTriggerText } from './matter/matter-trigger-copy.js'
+import type { DesktopReadState } from './session/session-controller.js'
 
 export function homeMatterSections(
   state: DesktopReadState,

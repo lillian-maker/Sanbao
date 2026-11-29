@@ -4,9 +4,9 @@ import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 
 import { resolveEffectiveContext, sanitizeUntrustedReference } from '../src/main/commerce-session-bridge.js'
-import { mutateMemoryStore } from '../src/main/memory-store.js'
-import { foldSessionRecords } from '../src/main/session-channel-fold.js'
-import { stripInjectedUserContext } from '../src/product/app/desktop/session-message-items.js'
+import { mutateMemoryStore } from '../src/main/memory/memory-store.js'
+import { foldSessionRecords } from '../src/main/session/session-channel-fold.js'
+import { stripInjectedUserContext } from '../src/product/app/desktop/session/session-message-items.js'
 import { ensureSageDirectoriesSync, resolveSagePaths } from '../src/profile/paths.js'
 
 const tempDirs: string[] = []

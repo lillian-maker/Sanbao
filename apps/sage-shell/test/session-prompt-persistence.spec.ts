@@ -16,9 +16,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { createSageAppServiceProviders } from '../src/main/app-service.js'
 import { createActiveMatterContext } from '../src/main/active-matter-context.js'
-import { createSessionPromptPersistencePort } from '../src/main/session-prompt-persistence.js'
-import { createSessionPromptAttemptStore } from '../src/main/session-prompt-attempt-store.js'
-import { buildSessionPromptEvaluationEvidence } from '../src/main/session-prompt-evaluation-evidence.js'
+import { createSessionPromptPersistencePort } from '../src/main/session/session-prompt-persistence.js'
+import { createSessionPromptAttemptStore } from '../src/main/session/session-prompt-attempt-store.js'
+import { buildSessionPromptEvaluationEvidence } from '../src/main/session/session-prompt-evaluation-evidence.js'
 import { loadSessionPromptRequirementBundle } from '../src/main/publication-bundle.js'
 import {
   createBusinessMatter,

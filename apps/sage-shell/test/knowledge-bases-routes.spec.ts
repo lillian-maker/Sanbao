@@ -17,8 +17,8 @@ import { createSageAppServiceProviders } from '../src/main/app-service.js'
 import { readExtensionsUserLayer } from '../src/main/extensions.js'
 import { createKnowledgeBase, knowledgeBasesIndexPath, readKnowledgeBases, readKnowledgeEntries } from '../src/main/knowledge-store.js'
 import { createKnowledgeAndCollaborationWiring } from '../src/main/main-collaboration-knowledge-wiring.js'
-import { canonicalProtectedRoots } from '../src/main/source-admission.js'
-import { pickImportSource } from '../src/main/source-pick.js'
+import { canonicalProtectedRoots } from '../src/main/source/source-admission.js'
+import { pickImportSource } from '../src/main/source/source-pick.js'
 
 const caller = { correlation: 'knowledge:one' } as const
 

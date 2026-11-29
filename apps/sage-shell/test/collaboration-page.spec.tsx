@@ -14,7 +14,7 @@ import type {
   DesktopCollaborationProject,
   DesktopCollaborationWorkItem,
   DesktopReadoutCollaboration,
-} from '../src/product/app/desktop/client.js'
+} from '../src/product/app/desktop/client/client.js'
 import { CollaborationPage } from '../src/product/app/desktop/collaboration-page.js'
 
 const cleanups: Array<() => void> = []

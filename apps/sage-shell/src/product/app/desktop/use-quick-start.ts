@@ -4,9 +4,9 @@
  *  交付物/责任方 are user-editable declarations — edited values re-fingerprint the confirmation
  *  before convert, so what the card showed is what the matter records. */
 import { useEffect, useRef, useState } from 'react'
-import type { DesktopReadState } from './session-controller.js'
-import type { DesktopSession, DesktopSessionAction } from './session.js'
-import type { ComposerWorkspacePick } from './composer-workspace-pick.js'
+import type { DesktopReadState } from './session/session-controller.js'
+import type { DesktopSession, DesktopSessionAction } from './session/session.js'
+import type { ComposerWorkspacePick } from './composer/composer-workspace-pick.js'
 import type { QuickStartView } from './desktop-home-content.js'
 import { prepareQuickStart, startQuickMatter, fetchKickoffPlan, QUICK_START_FIELDS, type KickoffPlanState, type QuickStartPrepared } from './quick-start.js'
 import { describeReasonFamily, recordRefusal } from './reason-copy.js'
