@@ -1,5 +1,6 @@
 import { SAGE_REQUEST_TIMEOUT_MS } from '../../../contracts.js'
 import { isRecord } from '../../../../base/record.js'
+import { nonEmpty } from '../../../../base/non-empty.js'
 
 /**
  * Two read-only surfaces with the same shape discipline but different failure meanings.
@@ -53,10 +54,6 @@ export type DesktopObserveOutcome =
   | { readonly kind: 'observed'; readonly observed: number; readonly cards: number }
   | { readonly kind: 'refused'; readonly code: string }
   | { readonly kind: 'unknown' }
-
-function nonEmpty(value: unknown): value is string {
-  return typeof value === 'string' && value.length > 0
-}
 
 function count(value: unknown): number | null {
   return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? value : null

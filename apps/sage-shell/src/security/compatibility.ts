@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto'
 import { types as utilTypes } from 'node:util'
 
 import type {
@@ -7,6 +6,7 @@ import type {
   VersionedIdentity,
 } from '../domain/business-matter.js'
 import { compareCodeUnits } from '../base/ordering.js'
+import { hashUrn } from './hash-urn.js'
 
 export type CompatibilityUnknownCode =
   | 'invalid-request'
@@ -848,11 +848,6 @@ function canonicalMatrixBody(matrix: CompatibilityMatrix): CompatibilityMatrix {
       reason: candidate.reason,
     })),
   }
-}
-
-function hashUrn(namespace: string, canonical: string): string {
-  const digest = createHash('sha256').update(canonical, 'utf8').digest('hex')
-  return `urn:sage:${namespace}:sha256:${digest}`
 }
 
 export function computeCompatibilityTargetDigest(target: CompatibilityTargetBody): string {

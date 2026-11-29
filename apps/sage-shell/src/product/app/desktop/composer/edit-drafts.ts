@@ -1,6 +1,7 @@
 import { SAGE_REQUEST_TIMEOUT_MS } from '../../../contracts.js'
 import { isRecord } from '../../../../base/record.js'
 import { identityRefusal } from '../client/client-request.js'
+import { nonEmpty } from '../../../../base/non-empty.js'
 
 /**
  * Ticket 027, desktop half: one matter edit draft — create / update / diff / prepare-writeback.
@@ -150,10 +151,6 @@ export type DesktopPrepareWritebackOutcome =
   | { readonly kind: 'prepared'; readonly draftId: string; readonly card: DesktopWritebackCard }
   | { readonly kind: 'refused'; readonly code: string }
   | { readonly kind: 'unknown' }
-
-function nonEmpty(value: unknown): value is string {
-  return typeof value === 'string' && value.length > 0
-}
 
 /** A wire count: a non-negative safe integer, or null when the value is not one. */
 function count(value: unknown): number | null {

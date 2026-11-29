@@ -1,5 +1,6 @@
 import { SAGE_REQUEST_TIMEOUT_MS } from '../../../contracts.js'
 import { isRecord } from '../../../../base/record.js'
+import { nonEmpty } from '../../../../base/non-empty.js'
 
 /**
  * The plan deliverable family: `POST /.sage/plans` with three write acts — create / accept /
@@ -88,10 +89,6 @@ export type DesktopPlanStepOutcome =
   | { readonly kind: 'prepared'; readonly planId: string; readonly stepNo: number; readonly card: DesktopPlanStepCard }
   | { readonly kind: 'refused'; readonly planId: string; readonly stepNo: number; readonly code: string }
   | { readonly kind: 'unknown' }
-
-function nonEmpty(value: unknown): value is string {
-  return typeof value === 'string' && value.length > 0
-}
 
 function isPlanRef(value: unknown): value is string {
   return nonEmpty(value) && value.length <= PLAN_REF_MAX_LENGTH

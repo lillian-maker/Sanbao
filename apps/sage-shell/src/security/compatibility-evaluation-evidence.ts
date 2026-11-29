@@ -12,6 +12,7 @@ import {
 } from './compatibility.js'
 import { freezeDeep } from '../base/freeze.js'
 import { canonicalJson } from '../base/canonical-json.js'
+import { hashUrn } from './hash-urn.js'
 
 export type CompatibilityEvaluationEvidenceOutcomeV1 =
   | 'equivalent'
@@ -204,10 +205,6 @@ type ParseResult<T> =
 interface ParsedTimestamp {
   readonly text: string
   readonly milliseconds: number
-}
-
-function hashUrn(namespace: string, canonical: string): string {
-  return `urn:sage:${namespace}:sha256:${createHash('sha256').update(canonical, 'utf8').digest('hex')}`
 }
 
 function contentDigest(value: string): string {

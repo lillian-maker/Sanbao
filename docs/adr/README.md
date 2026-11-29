@@ -4,6 +4,7 @@
 
 | 编号 | 标题 | 状态 | 决策记录 |
 | --- | --- | --- | --- |
+| ADR-0565 | `nonEmpty` 只有一个定义：`base/non-empty.ts`（9 → 1）；`hashUrn` 只有一个定义：`security/hash-urn.ts`（3 → 1，URN 格式封存不变；`security` 不得依赖 `profile/digest.ts`，故不进 `base/` 也不复用 `sha256Hex`）。 | accepted（2026-11-29） | [Note](../notes/implemented/architecture/2026-11-29-canonical-nonempty-and-hashurn.md) |
 | ADR-0564 | 桌面请求原语 `timeoutSignal` 与 `identityRefusal` 只有一个定义：`desktop/client/client-request.ts`（3 → 1、7 → 1）；`post` 与内联 `fetch` 不归一——各调用面的应答契约不同。 | accepted（2026-11-29） | [Note](../notes/implemented/architecture/2026-11-29-canonical-desktop-request-primitives.md) |
 | ADR-0563 | `canonicalJson` 只有一个定义：`base/canonical-json.ts`（8 → 1；输出是被摘要封存的数据格式；带输入检查的变体改名 `canonicalPlainJson`）；`base/` 层规则由「零 import」收窄为「只可 import `base/` 层」（收窄 ADR-0550）。 | accepted（2026-11-29） | [Note](../notes/implemented/architecture/2026-11-29-canonical-json.md) |
 | ADR-0562 | Host 桥应答只有一个家：`main/runtime/bridge-answer.ts` 持有 `BridgeCaller`、`BridgeAnswer` 与 `asBridgeAnswer`（12 份 `asAnswer` → 1，名字退役；27 处类型 import 离开 `workspace-adoption`）；`callBridgeAnswer` 的三份定义保留，因为兜底拒绝码不同。 | accepted（2026-11-29） | [Note](../notes/implemented/architecture/2026-11-29-canonical-bridge-answer.md) |

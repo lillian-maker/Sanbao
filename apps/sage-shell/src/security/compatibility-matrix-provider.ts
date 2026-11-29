@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto'
 import { types as utilTypes } from 'node:util'
 
 import {
@@ -10,6 +9,7 @@ import {
 } from './compatibility.js'
 import { compareCodeUnits } from '../base/ordering.js'
 import { freezeDeep } from '../base/freeze.js'
+import { hashUrn } from './hash-urn.js'
 
 export interface CompatibilityMatrixBundleArtifactV2 {
   readonly matrixId: string
@@ -167,11 +167,6 @@ interface ParsedBundleState {
 }
 
 type ParsedResult<T> = CompatibilityMatrixProviderParseResultV2<T>
-
-function hashUrn(namespace: string, canonical: string): string {
-  const digest = createHash('sha256').update(canonical, 'utf8').digest('hex')
-  return `urn:sage:${namespace}:sha256:${digest}`
-}
 
 function success<T>(value: T): ParsedResult<T> {
   return Object.freeze({ ok: true as const, value: freezeDeep(value) })

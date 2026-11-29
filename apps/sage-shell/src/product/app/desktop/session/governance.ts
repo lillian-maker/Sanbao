@@ -1,6 +1,7 @@
 import { SAGE_REQUEST_TIMEOUT_MS } from '../../../contracts.js'
 import { isRecord } from '../../../../base/record.js'
 import { identityRefusal } from '../client/client-request.js'
+import { nonEmpty } from '../../../../base/non-empty.js'
 
 /**
  * Ticket 033: the governance family's desktop client — the one controlled external-link entry
@@ -46,10 +47,6 @@ export type DesktopExternalLinkOutcome =
   | { readonly kind: 'opened'; readonly target: { readonly scheme: 'http' | 'https'; readonly host: string } }
   | { readonly kind: 'refused'; readonly code: string }
   | { readonly kind: 'unknown' }
-
-function nonEmpty(value: unknown): value is string {
-  return typeof value === 'string' && value.length > 0
-}
 
 /**
  * The identity freshness gate answers before the route handler runs, with a body that has no

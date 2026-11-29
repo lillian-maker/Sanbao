@@ -1,6 +1,7 @@
 import { SAGE_REQUEST_TIMEOUT_MS } from '../../../contracts.js'
 import { isRecord } from '../../../../base/record.js'
 import { identityRefusal } from '../client/client-request.js'
+import { nonEmpty } from '../../../../base/non-empty.js'
 
 /**
  * The session archive family: cold history, message anchors and input selections.
@@ -150,10 +151,6 @@ const UNRECOGNISED = 'session-result-unrecognised'
  * written. Mapping it to `unknown` would tell the user their action may have happened when it
  * provably did not.
  */
-function nonEmpty(value: unknown): value is string {
-  return typeof value === 'string' && value.length > 0
-}
-
 function intOrNull(value: unknown): number | null | undefined {
   if (value === null) return null
   if (typeof value === 'number' && Number.isSafeInteger(value) && value >= 0) return value

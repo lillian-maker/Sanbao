@@ -22133,6 +22133,31 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0565",
+      "title": "ADR-0565 · nonEmpty 与 hashUrn 各只有一个定义",
+      "status": "accepted（2026-11-29）",
+      "date": "2026-11-29",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "nonEmpty 的唯一定义在 apps/sage-shell/src/base/non-empty.ts。",
+          "constraints": [
+            "其他源文件不得定义 nonEmpty",
+            "内联同形检查不要求转换"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "hashUrn 的唯一定义在 apps/sage-shell/src/security/hash-urn.ts；URN 格式 urn:sage:<namespace>:sha256:<hex> 是被摘要封存的标识格式。",
+          "constraints": [
+            "其他源文件不得定义 hashUrn",
+            "不得改变输出格式",
+            "security 不得依赖 profile/digest.ts"
+          ]
+        }
+      ]
     }
   ]
 }

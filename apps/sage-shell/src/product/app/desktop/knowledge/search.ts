@@ -1,5 +1,6 @@
 import { SAGE_REQUEST_TIMEOUT_MS } from '../../../contracts.js'
 import { isRecord } from '../../../../base/record.js'
+import { nonEmpty } from '../../../../base/non-empty.js'
 
 /** T03-D: the default desktop's search page consumes the real read-only search route
  *  (`POST /.sage/search`, route-skeleton.ts `parseSearchRequest`) instead of an outstanding
@@ -61,10 +62,6 @@ const TRANSPORT_REFUSALS: Readonly<Record<number, string>> = {
 }
 
 const MATCHED_FIELDS: readonly string[] = ['goal', 'deliverable', 'responsibility']
-
-function nonEmpty(value: unknown): value is string {
-  return typeof value === 'string' && value.length > 0
-}
 
 function parseMatterHit(value: unknown): DesktopSearchMatterHit | null {
   if (!isRecord(value)) return null

@@ -1390,10 +1390,10 @@ describe('WT-02C.1B compatibility resolver v2', () => {
       /(?:from\s+|import\s*)['"]([^'"]+)['"]/gu,
     )].map((match) => match[1])
     expect(importSpecifiers).toEqual([
-      'node:crypto',
       'node:util',
       '../domain/business-matter.js',
       '../base/ordering.js',
+      './hash-urn.js',
     ])
     expect(source).not.toMatch(
       /\bimport\s*\(|\brequire\s*\(|process\.env|Date\.now|\bfetch\s*\(/u,

@@ -1,5 +1,6 @@
 import { SAGE_REQUEST_TIMEOUT_MS } from '../../../contracts.js'
 import { isRecord } from '../../../../base/record.js'
+import { nonEmpty } from '../../../../base/non-empty.js'
 
 /** T03-C: the three honest ends of one adopt attempt, mirroring the service's
  *  `WorkspaceAdoptOutcome` (appservice/contracts.ts). The client never invents a fourth state. */
@@ -15,10 +16,6 @@ const UNRECOGNISED = 'adopt-result-unrecognised'
 
 const TRANSPORT_REFUSALS: Readonly<Record<number, string>> = {
   403: 'caller-denied', 405: 'method-not-allowed', 413: 'request-too-large', 415: 'content-type-rejected',
-}
-
-function nonEmpty(value: unknown): value is string {
-  return typeof value === 'string' && value.length > 0
 }
 
 /** Validate the response field by field against the three outcome states; any deviation resolves
