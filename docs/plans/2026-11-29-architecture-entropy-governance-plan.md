@@ -129,6 +129,7 @@ source: human+ai
 | 2026-11-29 | G-11 补漏 | 三个 publication 脚本的 9 处 `lib('main/…')` 路径随迁移修正；新增用例核对 `scripts/*.mjs` 引用的构建产物都有源文件 | `test/scripts-lib-imports.spec.ts` |
 | 2026-11-29 | Sanbao#1 实机验证 | 真实回合里审批 pending 时应答返回 `recorded`，被批准的命令执行完成；事项事件流为 `attempt-started` → `session-op-recorded` → `attempt-succeeded` | [实施记录](../notes/implemented/architecture/2026-11-29-session-op-recorded-implementation.md) |
 | 2026-11-29 | G-11b | 用户确认归属表后迁移 206 个文件；顶层源文件 `main/` 19、`desktop/` 14；`MODULE_ROSTERS` 进门禁并验证判红；脚本路径用例扩到探针与打包脚本；`pnpm run gate` 65/65，退出码 0 | [ADR-0560](../adr/ADR-0560.md)、[Note](../notes/implemented/architecture/2026-11-29-module-directories-and-roster.md) |
+| 2026-11-29 | 外部资料读取 | 读取飞书根文档列出的六个本机目录；产出匹配方案、规格与 11 张票（draft，决策 D1–D8 待用户确认） | [匹配方案](2026-11-29-external-assets-integration-plan.md) |
 
 ## 5. 待确认
 
