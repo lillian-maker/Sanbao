@@ -87,6 +87,8 @@ export const CANONICAL_PRIMITIVES = Object.freeze({
   isIso: 'base/time.ts',
   freezeDeep: 'base/freeze.ts',
   canonicalJson: 'base/canonical-json.ts',
+  timeoutSignal: 'product/app/desktop/client/client-request.ts',
+  identityRefusal: 'product/app/desktop/client/client-request.ts',
   sha256Hex: 'profile/digest.ts',
   asBridgeAnswer: 'main/runtime/bridge-answer.ts',
   nullableString: 'main/domain/declaration-fields.ts',

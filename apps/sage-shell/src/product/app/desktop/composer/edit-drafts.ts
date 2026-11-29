@@ -1,5 +1,6 @@
 import { SAGE_REQUEST_TIMEOUT_MS } from '../../../contracts.js'
 import { isRecord } from '../../../../base/record.js'
+import { identityRefusal } from '../client/client-request.js'
 
 /**
  * Ticket 027, desktop half: one matter edit draft — create / update / diff / prepare-writeback.
@@ -175,11 +176,6 @@ function utf8Length(value: string): number {
 
 /** The identity freshness gate answers before dispatch with no `state` field at all. The handler
  *  provably never ran, so this is a determinate refusal even on a write route. */
-function identityRefusal(value: Record<string, unknown>): string | null {
-  if (value.stage !== 'identity') return null
-  return nonEmpty(value.code) ? value.code : 'identity-refresh-unavailable'
-}
-
 /** The projection-read admission's own envelope (`projection-read-admission.ts` `failure()`).
  *  It is emitted only before the provider runs, so it is determinate on write routes too. */
 function projectionReadRefusal(value: Record<string, unknown>): string | null {

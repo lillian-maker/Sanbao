@@ -93,7 +93,7 @@ source: human+ai
 | G-03 | 密封账本读写 | 8 个信封 store 的读写归一到 `main/atomic-json-store.ts`；其余 39 个手写原子写并入 G-09 逐个比对 | 中：store 文件是活跃开发面 | 已完成：[ADR-0551](../adr/ADR-0551.md) |
 | G-04 | security 内核编解码原语 | `freezeDeep`（[ADR-0558](../adr/ADR-0558.md)）与 `canonicalJson`（[ADR-0563](../adr/ADR-0563.md)）已归一。`exactRecord`（12 处、9 种变体）、`exactString`（10、9）、`exactArray`（7、6）、`exactTimestamp`（6、4）、`inspectPlainRecord`（9、8）、`hashUrn`（3、2）未做：各内核抛自己的错误类型与字段路径，合并需要把错误构造参数化 | 低 | 部分完成 |
 | G-05 | 哈希原语 | 命名的十六进制 SHA-256 定义 11 → 1（`profile/digest.ts`）。约 37 处内联调用未做：`security/` 不能依赖 `profile`，需要先定归属层 | 低 | 部分完成：[ADR-0561](../adr/ADR-0561.md) |
-| G-06 | renderer 请求原语 | `post`、`timeoutSignal`、`identityRefusal` 归一为一个 client 原语模块 | 高：renderer 是会话改版的活跃面，包体预算余量小 | 未开始 |
+| G-06 | renderer 请求原语 | `timeoutSignal`（3 → 1）与 `identityRefusal`（7 → 1）归一到 `desktop/client/client-request.ts`。`post`（9 份、9 种写法）与约 80 处内联 `fetch(` 未做：各调用面的应答契约不同；`nonEmpty`（9 份命名定义、约 43 处内联同形）是另一家族 | 高：renderer 是会话改版的活跃面，包体预算余量小 | 部分完成：[ADR-0564](../adr/ADR-0564.md) |
 | G-07 | 桥应答归一 | 12 份 `asAnswer` 归一为 `main/runtime/bridge-answer.ts` 的 `asBridgeAnswer`；桥的类型离开 `workspace-adoption`。`callBridgeAnswer` 三份保留：兜底拒绝码不同 | 中 | 已完成：[ADR-0562](../adr/ADR-0562.md) |
 | G-08 | 基座版本单一来源 | 一个常量源；文案插值；生成链与门禁对齐 | 中：触及生成文件与 `plugin-market-registry` 门禁 | 未开始 |
 | G-09 | 数据文件路径与原子写单一来源 | 多模块共享的数据文件名收敛到一个路径模块，并登记每个文件的唯一写者；其余 39 个手写原子写逐个比对后并入 `writeAtomicJson0600` | 中 | 未开始 |
@@ -133,6 +133,7 @@ source: human+ai
 | 2026-11-29 | G-05、G-15 | `sha256Hex` 命名定义 11 → 1；两个声明字段谓词 6 → 2；`pnpm run gate` 65/65，退出码 0 | [ADR-0561](../adr/ADR-0561.md) |
 | 2026-11-29 | G-07 | `asAnswer` 12 → 1（`asBridgeAnswer`）；桥的类型离开 `workspace-adoption`；`pnpm run gate` 65/65，退出码 0 | [ADR-0562](../adr/ADR-0562.md) |
 | 2026-11-29 | G-04 第二片 | `canonicalJson` 8 → 1（`base/canonical-json.ts`）；`base/` 规则收窄为只可 import 本层；`pnpm run gate` 65/65，退出码 0 | [ADR-0563](../adr/ADR-0563.md) |
+| 2026-11-29 | G-06 第一片 | `timeoutSignal` 3 → 1、`identityRefusal` 7 → 1（`desktop/client/client-request.ts`）；`pnpm run gate` 65/65，退出码 0 | [ADR-0564](../adr/ADR-0564.md) |
 
 ## 5. 待确认
 

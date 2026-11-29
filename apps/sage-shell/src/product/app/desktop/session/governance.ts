@@ -1,5 +1,6 @@
 import { SAGE_REQUEST_TIMEOUT_MS } from '../../../contracts.js'
 import { isRecord } from '../../../../base/record.js'
+import { identityRefusal } from '../client/client-request.js'
 
 /**
  * Ticket 033: the governance family's desktop client — the one controlled external-link entry
@@ -55,11 +56,6 @@ function nonEmpty(value: unknown): value is string {
  * `state` field (`main/index.ts` 1616–1624). The handler provably did not run, so this is a
  * determinate refusal — mapping it to `unknown` would claim a write may have happened.
  */
-function identityRefusal(value: Record<string, unknown>): string | null {
-  if (value.stage !== 'identity') return null
-  return nonEmpty(value.code) ? value.code : 'identity-refresh-unavailable'
-}
-
 /** Validate one `/.sage/external-link` 200 body (contracts.ts:1767). The projection echoes
  *  scheme + host only; the full URL never comes back. */
 export function classifyExternalLinkOutcome(input: unknown): DesktopExternalLinkOutcome {

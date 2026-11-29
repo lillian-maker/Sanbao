@@ -20,10 +20,10 @@ import {
   type OnboardingSettingsValues,
   type SettingsFamily,
   type ShortcutSettingsValues,
-  type UsageThresholdValues,
-} from '../../../../appservice/contracts.js'
-import { SAGE_REQUEST_TIMEOUT_MS, SAGE_SETTINGS_PATH } from '../../../contracts.js'
+  type UsageThresholdValues } from '../../../../appservice/contracts.js'
+import { SAGE_SETTINGS_PATH } from '../../../contracts.js'
 import { isRecord } from '../../../../base/record.js'
+import { timeoutSignal } from '../client/client-request.js'
 
 export interface SettingsState {
   readonly general: GeneralSettingsValues
@@ -74,10 +74,6 @@ function hasExactKeys(value: Record<string, unknown>, expected: readonly string[
   return actual.length === wanted.length && actual.every((key, index) => key === wanted[index])
 }
 
-function timeoutSignal(): AbortSignal {
-  return AbortSignal.timeout(SAGE_REQUEST_TIMEOUT_MS)
-}
-
 /** Parse the closed GET DTO. Each family is read through its own shared reader, so a payload
  *  from before a family existed falls back to that family's defaults instead of failing the
  *  whole read. The families record itself must be present. */
@@ -105,10 +101,8 @@ export function classifySettingsRead(input: unknown): SettingsRead {
       shortcuts: readShortcutSettingsValues(families.shortcuts),
       usage: readUsageThresholdValues(families.usage),
       onboarding: readOnboardingSettingsValues(families.onboarding),
-      notifications: readNotificationSettingsValues(families.notifications),
-    },
-    savedAt,
-  }
+      notifications: readNotificationSettingsValues(families.notifications) },
+    savedAt }
 }
 
 export async function readSettings(
@@ -119,8 +113,7 @@ export async function readSettings(
     const response = await fetcher(SAGE_SETTINGS_PATH, {
       method: 'GET',
       cache: 'no-store',
-      signal: createSignal(),
-    })
+      signal: createSignal() })
     if (!response.ok) return { kind: 'unavailable', code: null }
     return classifySettingsRead(await response.json())
   } catch {
@@ -140,8 +133,7 @@ async function postSettingsPatch(
       cache: 'no-store',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ family, patch }),
-      signal: createSignal(),
-    })
+      signal: createSignal() })
     if (!response.ok) return false
     const receipt: unknown = await response.json()
     return isRecord(receipt) && receipt.state === 'saved'
@@ -160,8 +152,7 @@ export function createSettingsController(options: {
   let current: SettingsControllerSnapshot = {
     read: { kind: 'unavailable', code: null },
     saving: false,
-    lastSave: 'idle',
-  }
+    lastSave: 'idle' }
   let tail: Promise<void> = Promise.resolve()
 
   const publish = (snapshot: SettingsControllerSnapshot): void => {
@@ -231,6 +222,5 @@ export function createSettingsController(options: {
       const outcome = confirmed && read.kind === 'read' ? 'saved' as const : 'refused' as const
       publish({ read, saving: false, lastSave: outcome })
       return { outcome, read }
-    }),
-  }
+    }) }
 }

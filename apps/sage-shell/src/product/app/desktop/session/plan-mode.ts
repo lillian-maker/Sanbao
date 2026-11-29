@@ -1,5 +1,6 @@
 import { SAGE_REQUEST_TIMEOUT_MS } from '../../../contracts.js'
 import { isRecord } from '../../../../base/record.js'
+import { identityRefusal } from '../client/client-request.js'
 
 const PLAN_MODE_PATH = '/.sage/session/plan-mode'
 const UNRECOGNISED = 'plan-mode-result-unrecognised'
@@ -23,11 +24,6 @@ export type DesktopPlanModeOutcome =
   }
   | { readonly kind: 'refused'; readonly code: string }
   | { readonly kind: 'unknown' }
-
-function identityRefusal(value: Record<string, unknown>): string | null {
-  if (value.stage !== 'identity') return null
-  return typeof value.code === 'string' && value.code.length > 0 ? value.code : 'identity-refresh-unavailable'
-}
 
 export function classifyPlanModeSwitch(input: unknown): DesktopPlanModeOutcome {
   if (!isRecord(input)) return { kind: 'refused', code: UNRECOGNISED }

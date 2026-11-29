@@ -4,8 +4,9 @@
  * per-category state survives classification — "read: 0 installed" and "home absent" must
  * stay distinguishable all the way to the pane.
  */
-import { SAGE_EXTENSIONS_CATALOG_PATH, SAGE_EXTENSIONS_INSTALL_PATH, SAGE_EXTENSIONS_PATH, SAGE_REQUEST_TIMEOUT_MS, type PluginCatalogItemView } from '../../../contracts.js'
+import { SAGE_EXTENSIONS_CATALOG_PATH, SAGE_EXTENSIONS_INSTALL_PATH, SAGE_EXTENSIONS_PATH, type PluginCatalogItemView } from '../../../contracts.js'
 import { isRecord } from '../../../../base/record.js'
+import { timeoutSignal } from '../client/client-request.js'
 
 export type ExtensionsKind = 'plugins' | 'skills' | 'connectors' | 'agents'
 
@@ -69,10 +70,6 @@ function hasExactKeys(value: Record<string, unknown>, expected: readonly string[
   return actual.length === wanted.length && actual.every((key, index) => key === wanted[index])
 }
 
-function timeoutSignal(): AbortSignal {
-  return AbortSignal.timeout(SAGE_REQUEST_TIMEOUT_MS)
-}
-
 function classifyCategory(input: unknown): ExtensionsCategoryRead | null {
   if (!isRecord(input)) return null
   if (input.state === 'read') {
@@ -120,8 +117,7 @@ function classifyRuntimeFold(input: unknown): ExtensionsRuntimeRead | null {
       enabled: raw.enabled,
       fiberPhase: raw.fiberPhase,
       patchId: raw.patchId,
-      readOnlyReason: raw.readOnlyReason,
-    })
+      readOnlyReason: raw.readOnlyReason })
   }
   return { state: 'read', entries }
 }
@@ -164,8 +160,7 @@ export async function readExtensions(
     const response = await fetcher(SAGE_EXTENSIONS_PATH, {
       method: 'GET',
       cache: 'no-store',
-      signal: createSignal(),
-    })
+      signal: createSignal() })
     if (!response.ok) return { kind: 'unavailable', code: null }
     return classifyExtensionsRead(await response.json())
   } catch {
@@ -206,8 +201,7 @@ function classifyCatalogItem(raw: unknown): PluginCatalogItemView | null {
     peerStatus: raw.peerStatus,
     publishedAt: raw.publishedAt,
     homepage: raw.homepage,
-    repository: raw.repository,
-  }
+    repository: raw.repository }
 }
 
 /** Parse the closed catalog DTO: a read stays a read, every denial keeps its code. */
@@ -250,8 +244,7 @@ export async function readPluginCatalog(
     const response = await fetcher(`${SAGE_EXTENSIONS_CATALOG_PATH}?${params.toString()}`, {
       method: 'GET',
       cache: 'no-store',
-      signal: createSignal(),
-    })
+      signal: createSignal() })
     if (!response.ok) return { kind: 'unavailable', code: null }
     return classifyPluginCatalogRead(await response.json())
   } catch {
@@ -291,8 +284,7 @@ function classifyInstallJob(raw: unknown): PluginInstallJobView | null {
     id: raw.id, name: raw.name, spec: raw.spec, mountId: raw.mountId,
     phase: raw.phase, startedAt: raw.startedAt, finishedAt: raw.finishedAt,
     generation: raw.generation, code: raw.code, detail: raw.detail,
-    artifactSetDigest: raw.artifactSetDigest, pairDrift: raw.pairDrift,
-  }
+    artifactSetDigest: raw.artifactSetDigest, pairDrift: raw.pairDrift }
 }
 
 function classifyInstallEntry(raw: unknown): PluginInstallEntryView | null {
@@ -304,8 +296,7 @@ function classifyInstallEntry(raw: unknown): PluginInstallEntryView | null {
     || typeof raw.mountDeclared !== 'boolean') return null
   return {
     name: raw.name, spec: raw.spec, mountId: raw.mountId,
-    requestedAt: raw.requestedAt, state: raw.state, mountDeclared: raw.mountDeclared,
-  }
+    requestedAt: raw.requestedAt, state: raw.state, mountDeclared: raw.mountDeclared }
 }
 
 /** Parse the closed GET DTO: a read keeps job + installs verbatim, every denial keeps its code. */
@@ -347,8 +338,7 @@ export async function readPluginInstallStatus(
     const response = await fetcher(SAGE_EXTENSIONS_INSTALL_PATH, {
       method: 'GET',
       cache: 'no-store',
-      signal: createSignal(),
-    })
+      signal: createSignal() })
     if (!response.ok) return { kind: 'unavailable', code: null }
     return classifyPluginInstallStatus(await response.json())
   } catch {
@@ -394,9 +384,7 @@ export async function requestPluginInstall(
         name: request.name,
         spec: request.spec,
         mountId: request.mountId,
-        ...(request.peerRange === undefined ? {} : { peerRange: request.peerRange }),
-      }),
-    })
+        ...(request.peerRange === undefined ? {} : { peerRange: request.peerRange }) }) })
     if (!response.ok) return { kind: 'unavailable', code: null }
     return classifyPluginInstallWrite(await response.json())
   } catch {
@@ -434,6 +422,5 @@ export function createExtensionsController(options: {
       const read = await readExtensions(fetcher, createSignal)
       publish({ read })
       return read
-    }),
-  }
+    }) }
 }

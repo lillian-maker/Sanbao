@@ -22109,6 +22109,30 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0564",
+      "title": "ADR-0564 · 桌面请求原语 timeoutSignal 与 identityRefusal 各只有一个定义",
+      "status": "accepted（2026-11-29）",
+      "date": "2026-11-29",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "timeoutSignal 与 identityRefusal 的唯一定义在 apps/sage-shell/src/product/app/desktop/client/client-request.ts。",
+          "constraints": [
+            "其他源文件不得定义这两个函数",
+            "identityRefusal 缺错误码时恒返回 identity-refresh-unavailable",
+            "规范实现不得依赖调用面的本地助手"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "post 与内联 fetch 调用不归一：各调用面对应答的读取契约不同。",
+          "constraints": [
+            "未来归一传输层时必须逐处保留各面的应答契约"
+          ]
+        }
+      ]
     }
   ]
 }

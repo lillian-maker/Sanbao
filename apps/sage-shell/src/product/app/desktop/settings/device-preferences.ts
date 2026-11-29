@@ -1,8 +1,6 @@
 import {
   SAGE_DEVICE_PREFERENCES_PATH,
-  SAGE_PREFERENCES_PATH,
-  SAGE_REQUEST_TIMEOUT_MS,
-} from '../../../contracts.js'
+  SAGE_PREFERENCES_PATH } from '../../../contracts.js'
 import { isRecord } from '../../../../base/record.js'
 
 export interface DevicePreferenceValues {
@@ -22,6 +20,7 @@ export type DevicePreferenceKey = keyof DevicePreferenceValues
 export type DevicePreferencePatch = Partial<DevicePreferenceValues>
 
 import type { DevicePreferencesState } from '../../../../appservice/contracts.js'
+import { timeoutSignal } from '../client/client-request.js'
 export type { DevicePreferencesState }
 
 export type DevicePreferencesRead =
@@ -72,8 +71,7 @@ export const DEVICE_PREFERENCE_OPTIONS = {
   fileIcons: ['product', 'material'],
   iconAppearance: ['system', 'light', 'dark'],
   // ADR-0440 / B7-3: the five frames-84..98 styles plus the pinned standard kit.
-  style: ['sage', 'sharp-electric', 'fashion-editorial', 'comfortable-legible', 'minimal-focus', 'dark'],
-} as const satisfies { readonly [Key in DevicePreferenceKey]: readonly DevicePreferenceValues[Key][] }
+  style: ['sage', 'sharp-electric', 'fashion-editorial', 'comfortable-legible', 'minimal-focus', 'dark'] } as const satisfies { readonly [Key in DevicePreferenceKey]: readonly DevicePreferenceValues[Key][] }
 
 function hasExactKeys(value: Record<string, unknown>, expected: readonly string[]): boolean {
   const actual = Object.keys(value).sort()
@@ -133,10 +131,6 @@ export function classifyDevicePreferences(input: unknown): DevicePreferencesRead
 
 type DevicePreferencesFetch = (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>
 
-function timeoutSignal(): AbortSignal {
-  return AbortSignal.timeout(SAGE_REQUEST_TIMEOUT_MS)
-}
-
 export async function readDevicePreferences(
   fetcher: DevicePreferencesFetch = fetch,
   createSignal: () => AbortSignal = timeoutSignal,
@@ -145,8 +139,7 @@ export async function readDevicePreferences(
     const response = await fetcher(SAGE_DEVICE_PREFERENCES_PATH, {
       method: 'GET',
       cache: 'no-store',
-      signal: createSignal(),
-    })
+      signal: createSignal() })
     if (!response.ok) return { kind: 'unavailable', code: null }
     return classifyDevicePreferences(await response.json())
   } catch {
@@ -200,8 +193,7 @@ async function postDevicePreferences(
       cache: 'no-store',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify(normalized),
-      signal: createSignal(),
-    })
+      signal: createSignal() })
     if (!response.ok) return false
     const receipt: unknown = await response.json()
     return isRecord(receipt) && receipt.state === 'saved'
@@ -229,8 +221,7 @@ export function createDevicePreferencesController(options: {
   let current: DevicePreferencesControllerSnapshot = {
     read: { kind: 'unavailable', code: null },
     saving: false,
-    lastSave: 'idle',
-  }
+    lastSave: 'idle' }
   let tail: Promise<void> = Promise.resolve()
   let saveInFlight: Promise<DevicePreferencesSaveResult> | null = null
 
@@ -275,8 +266,7 @@ export function createDevicePreferencesController(options: {
       }
       void operation.then(clear, clear)
       return operation
-    },
-  }
+    } }
 }
 
 /** 原生 select 的中文选项文案——一个家（F-004：侧栏快捷设置曾直接渲染 light/dark/system 原值）。 */
@@ -295,5 +285,4 @@ export const DEVICE_PREFERENCE_OPTION_LABELS: Readonly<Record<string, string>> =
   follow: '跟随应用',
   manual: '手动',
   product: 'Sage',
-  material: 'Material',
-}
+  material: 'Material' }

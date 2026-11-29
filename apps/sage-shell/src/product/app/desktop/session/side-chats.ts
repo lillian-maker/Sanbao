@@ -1,6 +1,7 @@
 import { SAGE_REQUEST_TIMEOUT_MS } from '../../../contracts.js'
 import { reference, type DesktopSideChat } from './session.js'
 import { isRecord } from '../../../../base/record.js'
+import { identityRefusal } from '../client/client-request.js'
 
 const SIDE_CHAT_PATH = '/.sage/side-chats'
 const UNRECOGNISED = 'side-chat-result-unrecognised'
@@ -42,11 +43,6 @@ export type DesktopSideChatReturnOutcome =
   | { readonly kind: 'accepted'; readonly mainRequestId: string }
   | { readonly kind: 'unknown'; readonly code: string }
   | { readonly kind: 'refused'; readonly code: string }
-
-function identityRefusal(value: Record<string, unknown>): string | null {
-  if (value.stage !== 'identity') return null
-  return typeof value.code === 'string' && value.code.length > 0 ? value.code : 'identity-refresh-unavailable'
-}
 
 function parseSideChatItem(item: unknown): DesktopSideChat | null {
   if (!isRecord(item) || !reference(item.sideChatId) || !reference(item.sessionId)

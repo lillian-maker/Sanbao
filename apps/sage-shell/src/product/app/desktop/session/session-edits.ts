@@ -1,5 +1,6 @@
 import { SAGE_REQUEST_TIMEOUT_MS } from '../../../contracts.js'
 import { isRecord } from '../../../../base/record.js'
+import { identityRefusal } from '../client/client-request.js'
 
 function reference(value: unknown): value is string {
   return typeof value === 'string' && value.trim().length > 0 && value.length <= 256
@@ -57,11 +58,6 @@ export type DesktopSessionEditVerifyOutcome =
   | { readonly kind: 'unknown' }
 
 const SUBMISSIONS: readonly string[] = ['unsent', 'accepted', 'effective', 'not-delivered', 'unknown']
-
-function identityRefusal(value: Record<string, unknown>): string | null {
-  if (value.stage !== 'identity') return null
-  return typeof value.code === 'string' && value.code.length > 0 ? value.code : 'identity-refresh-unavailable'
-}
 
 function parseVersion(value: unknown): DesktopSessionEditVersion | null {
   if (!isRecord(value)) return null

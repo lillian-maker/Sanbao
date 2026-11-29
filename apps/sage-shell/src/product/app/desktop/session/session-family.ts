@@ -1,5 +1,6 @@
 import { SAGE_REQUEST_TIMEOUT_MS } from '../../../contracts.js'
 import { isRecord } from '../../../../base/record.js'
+import { identityRefusal } from '../client/client-request.js'
 
 /**
  * The session archive family: cold history, message anchors and input selections.
@@ -149,11 +150,6 @@ const UNRECOGNISED = 'session-result-unrecognised'
  * written. Mapping it to `unknown` would tell the user their action may have happened when it
  * provably did not.
  */
-function identityRefusal(value: Record<string, unknown>): string | null {
-  if (value.stage !== 'identity') return null
-  return typeof value.code === 'string' && value.code.length > 0 ? value.code : 'identity-refresh-unavailable'
-}
-
 function nonEmpty(value: unknown): value is string {
   return typeof value === 'string' && value.length > 0
 }

@@ -4,6 +4,7 @@
 
 | 编号 | 标题 | 状态 | 决策记录 |
 | --- | --- | --- | --- |
+| ADR-0564 | 桌面请求原语 `timeoutSignal` 与 `identityRefusal` 只有一个定义：`desktop/client/client-request.ts`（3 → 1、7 → 1）；`post` 与内联 `fetch` 不归一——各调用面的应答契约不同。 | accepted（2026-11-29） | [Note](../notes/implemented/architecture/2026-11-29-canonical-desktop-request-primitives.md) |
 | ADR-0563 | `canonicalJson` 只有一个定义：`base/canonical-json.ts`（8 → 1；输出是被摘要封存的数据格式；带输入检查的变体改名 `canonicalPlainJson`）；`base/` 层规则由「零 import」收窄为「只可 import `base/` 层」（收窄 ADR-0550）。 | accepted（2026-11-29） | [Note](../notes/implemented/architecture/2026-11-29-canonical-json.md) |
 | ADR-0562 | Host 桥应答只有一个家：`main/runtime/bridge-answer.ts` 持有 `BridgeCaller`、`BridgeAnswer` 与 `asBridgeAnswer`（12 份 `asAnswer` → 1，名字退役；27 处类型 import 离开 `workspace-adoption`）；`callBridgeAnswer` 的三份定义保留，因为兜底拒绝码不同。 | accepted（2026-11-29） | [Note](../notes/implemented/architecture/2026-11-29-canonical-bridge-answer.md) |
 | ADR-0561 | `sha256Hex` 只有一个定义：`profile/digest.ts`（11 份命名定义 → 1，名字 `sha256` 退役；`base/` 仍零 import，内联调用不在范围）；Source 声明字段谓词 `nullableString` 与 `adoptablePath` 只在 `main/domain/declaration-fields.ts` 定义（6 → 2）；三个名字进 `CANONICAL_PRIMITIVES`，`profile/digest.js` 进 `HOST_LIB_FILES`。 | accepted（2026-11-29） | [Note](../notes/implemented/architecture/2026-11-29-canonical-digest-and-declaration-fields.md) |

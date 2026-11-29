@@ -1,5 +1,6 @@
 import { SAGE_REQUEST_TIMEOUT_MS } from '../../../contracts.js'
 import { isRecord } from '../../../../base/record.js'
+import { identityRefusal } from '../client/client-request.js'
 /**
  * The attachment family's pick act: `POST /.sage/attachments/pick`.
  *
@@ -93,7 +94,6 @@ const PATHS = {
 } as const
 
 const INVALID_REQUEST = 'invalid-attachment-request'
-const IDENTITY_UNAVAILABLE = 'identity-refresh-unavailable'
 /** Only used when a `{state:'refused'}` body carries no code at all; the service's code wins. */
 const UNRECOGNISED = 'attachment-pick-result-unrecognised'
 
@@ -148,11 +148,6 @@ function strOrNull(value: unknown): string | null | undefined {
  * nothing was picked. Mapping it to `unknown` would tell the user the dialog may have opened when
  * it provably did not.
  */
-function identityRefusal(value: Record<string, unknown>): string | null {
-  if (value.stage !== 'identity') return null
-  return nonEmpty(value.code) ? value.code : IDENTITY_UNAVAILABLE
-}
-
 function projectionRefusal(value: Record<string, unknown>): string | null {
   const expected = typeof value.state === 'string' ? PROJECTION_REFUSAL_CODES[value.state] : undefined
   if (expected === undefined || value.code !== expected) return null
