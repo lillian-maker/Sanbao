@@ -9,6 +9,7 @@ import {
   recordArtifact,
   recordDecision,
   recordReceipt,
+  recordSessionOp,
   requestClarification,
   revokeDecision,
   startAttempt,
@@ -109,7 +110,14 @@ function allEventHistories(): readonly BusinessMatter[] {
   const lightDone = succeedAttempt(lightRun, { eventId: 'light:succeeded-1', occurredAt: '2026-09-27T00:03:00Z', attemptId: 'attempt:1' })
   const lightRun2 = startAttempt(lightDone, { eventId: 'light:attempt-2', occurredAt: '2026-09-27T00:04:00Z', attemptId: 'attempt:2', revisionId: 'revision:1', actionScopes: ['draft.prepare'], decisionIds: [], executionSnapshot: snapshot, compatibility: equivalent })
   const lightDone2 = succeedAttempt(lightRun2, { eventId: 'light:succeeded-2', occurredAt: '2026-09-27T00:05:00Z', attemptId: 'attempt:2' })
-  return [completed, stopped, lightDone2]
+  // ADR-0548: the zero-state op marker rides DURING an active attempt — the whole point.
+  const withOp = recordSessionOp(lightDone2, {
+    eventId: 'light:op-1', occurredAt: '2026-09-27T00:06:00Z', decisionId: 'op:1',
+    revisionId: 'revision:1', operation: 'session.approval.answer', actionScope: 'session.approval',
+    outcome: 'recorded', parentAttemptId: 'attempt:2', actor: { kind: 'human', roleRef: 'role:owner' },
+    reason: 'Admitted persist while the attempt runs.',
+  })
+  return [completed, stopped, withOp]
 }
 
 function expectCodecError(
@@ -199,12 +207,12 @@ describe('BusinessMatter WT-02A.1 codec and strict rehydration', () => {
     expect(projectBusinessMatter(restored)).toEqual(projectBusinessMatter(original))
   })
 
-  it('round-trips three histories whose independent expected set covers all 12 event types', () => {
+  it('round-trips three histories whose independent expected set covers all 13 event types', () => {
     const expected = new Set([
       'matter-created', 'revision-entered', 'clarification-requested',
-      'decision-recorded', 'decision-revoked', 'attempt-started', 'attempt-failed',
-      'attempt-succeeded', 'revision-reconfirmed', 'artifact-recorded', 'receipt-recorded',
-      'matter-stopped',
+      'decision-recorded', 'session-op-recorded', 'decision-revoked', 'attempt-started',
+      'attempt-failed', 'attempt-succeeded', 'revision-reconfirmed', 'artifact-recorded',
+      'receipt-recorded', 'matter-stopped',
     ])
     const actual = new Set<string>()
     for (const history of allEventHistories()) {
@@ -643,5 +651,67 @@ describe('BusinessMatter WT-02A.1 codec and strict rehydration', () => {
       )
       expect(error.domainCode).toBe('invalid-input')
     })
+  })
+
+  it('round-trips a session-op-recorded event byte-for-byte while leaving the state machine untouched (ADR-0548 S1)', () => {
+    const base = matter()
+    const withOp = recordSessionOp(base, {
+      eventId: 'event:session-op',
+      occurredAt: '2026-09-27T00:03:00Z',
+      decisionId: 'op:approval-answer:d3258d31',
+      revisionId: 'revision:1',
+      operation: 'session.approval.answer',
+      actionScope: 'session.approval',
+      outcome: 'recorded',
+      parentAttemptId: 'attempt:sage.409aca20',
+      actor: { kind: 'human', roleRef: 'role:owner' },
+      reason: 'Admitted persist of the approval answer while the parent attempt runs.',
+    })
+    // Zero-state: stage and activeAttemptId untouched; the decision list grows by one.
+    const before = projectBusinessMatter(base)
+    const after = projectBusinessMatter(withOp)
+    expect(after.stage).toBe(before.stage)
+    expect(after.activeAttemptId).toBe(before.activeAttemptId)
+    expect(after.decisions).toHaveLength(before.decisions.length + 1)
+    expect(after.decisions.at(-1)?.decisionId).toBe('op:approval-answer:d3258d31')
+
+    // Round-trip with byte equality both ways.
+    const envelopes = encodeBusinessMatterEvents(withOp)
+    const restored = rehydrateBusinessMatter(envelopes)
+    expect(restored.events).toEqual(withOp.events)
+    expect(projectBusinessMatter(restored)).toEqual(projectBusinessMatter(withOp))
+
+    // The event type is in the codec's accepted set — rehydration never says unsupported.
+    expect(envelopes.some((envelope) => envelope.eventType === 'session-op-recorded')).toBe(true)
+  })
+
+  it('rejects a session-op-recorded payload with an unknown extra key (ADR-0548 grammar)', () => {
+    const base = recordSessionOp(matter(), {
+      eventId: 'event:session-op-bad',
+      occurredAt: '2026-09-27T00:03:00Z',
+      decisionId: 'op:bad',
+      revisionId: 'revision:1',
+      operation: 'session.queue.edit',
+      actionScope: 'session.queue',
+      outcome: 'recorded',
+      parentAttemptId: undefined,
+      actor: { kind: 'human', roleRef: 'role:owner' },
+      reason: 'fixture',
+    })
+    const envelopes = encodeBusinessMatterEvents(base)
+    const target = envelopes.find((envelope) => envelope.eventType === 'session-op-recorded')
+    expect(target).toBeDefined()
+    const payload = JSON.parse(new TextDecoder().decode(target!.payloadBytes))
+    payload.op.expiresAt = '2026-09-27T00:04:00Z'
+    const forged = { ...target!, payloadBytes: new TextEncoder().encode(JSON.stringify(payload)) }
+    // The forged envelope rides after its full history — an isolated single envelope would
+    // trip stream-version-gap before the payload grammar ever runs.
+    let code: string | undefined
+    try {
+      rehydrateBusinessMatter([...envelopes.slice(0, envelopes.indexOf(target!)), forged, ...envelopes.slice(envelopes.indexOf(target!) + 1)])
+    } catch (error) {
+      code = error instanceof BusinessMatterCodecError ? error.code : undefined
+    }
+    expect(code).toBe('invalid-payload')
   })
 })

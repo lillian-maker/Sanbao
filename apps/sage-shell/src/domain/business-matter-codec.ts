@@ -10,6 +10,7 @@ import {
   recordArtifact,
   recordDecision,
   recordReceipt,
+  recordSessionOp,
   requestClarification,
   revokeDecision,
   startAttempt,
@@ -76,6 +77,7 @@ const EVENT_TYPES = new Set<BusinessMatterEvent['type']>([
   'revision-entered',
   'clarification-requested',
   'decision-recorded',
+  'session-op-recorded',
   'decision-revoked',
   'attempt-started',
   'attempt-failed',
@@ -242,6 +244,31 @@ function assertHumanRole(
   const role = exactPayloadRecord(value, field, ['kind', 'roleRef'], [], context)
   payloadEnum(role.kind, `${field}.kind`, ['human'] as const, context)
   payloadString(role.roleRef, `${field}.roleRef`, context)
+}
+
+/** ADR-0548 D4: the zero-state op marker's payload grammar — required keys exactly, the
+ *  admission-owned outcome is a non-blank token (not an enum), and the optional parent
+ *  attempt id must be an ISO-blank-safe string when present. */
+function assertSessionOp(
+  value: unknown,
+  field: string,
+  context: BusinessMatterCodecErrorContext,
+): void {
+  const op = exactPayloadRecord(
+    value,
+    field,
+    ['decisionId', 'revisionId', 'operation', 'actionScope', 'outcome', 'reason', 'recordedAt'],
+    ['parentAttemptId', 'actor'],
+    context,
+  )
+  for (const key of ['decisionId', 'revisionId', 'operation', 'actionScope', 'outcome', 'reason'] as const) {
+    payloadString(op[key], `${field}.${key}`, context)
+  }
+  assertOptionalString(op, 'parentAttemptId', `${field}.parentAttemptId`, context)
+  if (Object.hasOwn(op, 'actor')) {
+    assertHumanRole(op.actor, `${field}.actor`, context)
+  }
+  payloadIsoTimestamp(op.recordedAt, `${field}.recordedAt`, context)
 }
 
 function assertEvidence(
@@ -572,6 +599,9 @@ function assertEventRuntimeShape(
     case 'decision-recorded':
       required.push('decision')
       break
+    case 'session-op-recorded':
+      required.push('op')
+      break
     case 'decision-revoked':
       required.push('decisionId', 'reason')
       break
@@ -622,6 +652,9 @@ function assertEventRuntimeShape(
       break
     case 'decision-recorded':
       assertDecision(value.decision, 'payload.decision', context)
+      break
+    case 'session-op-recorded':
+      assertSessionOp(value.op, 'payload.op', context)
       break
     case 'decision-revoked':
       payloadString(value.decisionId, 'payload.decisionId', context)
@@ -1007,6 +1040,19 @@ function replayEvent(
         actor: event.decision.actor,
         reason: event.decision.reason,
         expiresAt: event.decision.expiresAt,
+      })
+    case 'session-op-recorded':
+      return recordSessionOp(matter, {
+        eventId: event.eventId,
+        occurredAt: event.occurredAt,
+        decisionId: event.op.decisionId,
+        revisionId: event.op.revisionId,
+        operation: event.op.operation,
+        actionScope: event.op.actionScope,
+        outcome: event.op.outcome,
+        parentAttemptId: event.op.parentAttemptId,
+        actor: event.op.actor,
+        reason: event.op.reason,
       })
     case 'decision-revoked':
       return revokeDecision(matter, {
