@@ -40,7 +40,7 @@ import type { SessionControlResult } from './session-controls.js'
 import type { DesktopSessionEditRecord } from './session-edits.js'
 import { MessageFlagBadge, useSessionMessageFlags } from './session-message-flag.js'
 import { explainTurnFailure } from '../turn-failure.js'
-import { recordRelayFailure } from './relay-hub-engine.js'
+import { recordRelayFailure } from '../../models/relay-hub-engine.js'
 import { readGeneralToggle } from './settings-view.js'
 
 export interface DesktopSessionViewProps {

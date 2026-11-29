@@ -21648,7 +21648,7 @@
         },
         {
           "id": "D2",
-          "text": "renderer 进入 appservice、main 进入 renderer 只允许经 LAYER_RULES 指名的接缝模块。",
+          "text": "renderer 进入 appservice、main 进入 renderer 只允许经 LAYER_RULES 指名的接缝模块。〔main → renderer 的接缝已被 ADR-0556 D2 取消：main 不得 import product/app/〕",
           "constraints": [
             "renderer → appservice 仅 appservice/contracts 与 appservice/action-confirmations",
             "main → renderer 仅 product/app/commerce-runtime-contracts 与 product/app/expert-tool-policy",
@@ -21882,6 +21882,37 @@
           "text": "域事件词表 pin 为 14 型，由 rehydration spec 内的独立清单与载荷突变夹具逐项对账。",
           "constraints": [
             "新增事件类型必须同时补 round-trip 历史与突变夹具"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0556",
+      "title": "ADR-0556 · 主进程与界面共用的业务逻辑迁出界面目录，main 不再依赖 renderer",
+      "status": "accepted（2026-11-29）",
+      "date": "2026-11-29",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "主进程与界面共用、且不含界面代码的业务逻辑住在 src/product/ 的主题目录（experts/、commerce/、models/），不住界面目录。",
+          "constraints": [
+            "这些目录属于 product 层，只可依赖 base 与 domain",
+            "只迁位置与 import 路径，不改行为"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "main 层不得 import product/app/ 下的任何模块；ADR-0549 D2 的 main → renderer 指名接缝取消，转发模块 commerce-runtime-contracts.ts 删除。",
+          "constraints": [
+            "不得为跨层 import 新增只做转发的模块",
+            "renderer → appservice 的两个指名接缝不变"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "单文件少于 800 行的普查同时覆盖界面目录与 product 的三个主题目录。",
+          "constraints": [
+            "被枚举的目录为空时用例失败"
           ]
         }
       ]

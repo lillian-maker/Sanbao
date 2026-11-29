@@ -31,7 +31,7 @@ source: human+ai
 ## Decision
 
 1. **251 项预置技能 100% 补齐功能简介与 SOP 详情 + 等高三段式矩阵卡片**：
-   - 新增 [skill-sop-catalog-c.ts](../../../../apps/sage-shell/src/product/app/desktop/skill-sop-catalog-c.ts) 从 `paper2skills.json`、`skill-evidence-corpus.json` 与 `role-assignments.json` 补齐全部 159 项缺失技能的中文职责摘要，在 [preset-skills.ts](../../../../apps/sage-shell/src/product/app/desktop/preset-skills.ts) 与 [preset-skills-view.tsx](../../../../apps/sage-shell/src/product/app/desktop/preset-skills-view.tsx) 中实现 251/251（100%）覆盖；[build-renderer.mjs](../../../../apps/sage-shell/scripts/build-renderer.mjs) 开启 `charset: 'utf8'` 使渲染包体积降至 1.69 MB。
+   - 新增 [skill-sop-catalog-c.ts](../../../../apps/sage-shell/src/product/experts/skill-sop-catalog-c.ts) 从 `paper2skills.json`、`skill-evidence-corpus.json` 与 `role-assignments.json` 补齐全部 159 项缺失技能的中文职责摘要，在 [preset-skills.ts](../../../../apps/sage-shell/src/product/app/desktop/preset-skills.ts) 与 [preset-skills-view.tsx](../../../../apps/sage-shell/src/product/app/desktop/preset-skills-view.tsx) 中实现 251/251（100%）覆盖；[build-renderer.mjs](../../../../apps/sage-shell/scripts/build-renderer.mjs) 开启 `charset: 'utf8'` 使渲染包体积降至 1.69 MB。
    - 在 [extension-items.tsx](../../../../apps/sage-shell/src/product/app/desktop/extension-items.tsx) 与 [styles-overhaul.ts](../../../../apps/sage-shell/src/product/app/desktop/styles-overhaul.ts) 重构 `.market-snapshot-card.extension-card`：统一 `min-height: 152px; height: 100%` 三段式布局（单行标题+右侧紧凑徽标、固定两行 `.extension-card-desc` 功能简介、贴底对齐 `.market-card-actions`），内置连接器卡片同步展示工具契约简介。
    - 在技能卡片与详情页新增「使用技能 / 在对话中使用此技能」按钮（调用 `selectDesktopInput` 并填入会话草稿），在扩展页添加菜单接入本机扩展登记表单。
 2. **外观与显示实时生效、深色风格正交叠加与损坏自愈**：

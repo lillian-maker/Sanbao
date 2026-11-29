@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react'
 
 import type { DesktopRoutingPolicy, DesktopRoutingRule } from './route-metrics-parsers.js'
 import type { ModelRoutesController } from './model-routes.js'
-import { EXPERT_PRESET_BUNDLES } from './expert-skill-bundles.js'
+import { EXPERT_PRESET_BUNDLES } from '../../experts/expert-skill-bundles.js'
 
 /** A17 ①: per-preset model routing. Rules are keyed by the same preset a session already carries,
  *  so the editor never invents a task taxonomy. Extracted from the models pane to stay under the

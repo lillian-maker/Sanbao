@@ -6,7 +6,7 @@
  * note about what switching does (and does not) change.
  */
 import { useState, type ReactNode } from 'react'
-import { clearRelayCooldowns, deriveCrossRelayModelPool, isRelayInCooldown, pickSmartTierSelection, type ModelRoutingTier } from './relay-hub-engine.js'
+import { clearRelayCooldowns, deriveCrossRelayModelPool, isRelayInCooldown, pickSmartTierSelection, type ModelRoutingTier } from '../../models/relay-hub-engine.js'
 
 import { Icon } from './icons.js'
 import {

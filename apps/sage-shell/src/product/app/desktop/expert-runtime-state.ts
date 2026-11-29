@@ -1,4 +1,4 @@
-import { EXPERT_PRESET_BUNDLES } from './expert-skill-bundles.js'
+import { EXPERT_PRESET_BUNDLES } from '../../experts/expert-skill-bundles.js'
 
 /** A09 D21: the runtime half of the expert catalogue. `designStatus` stays the design-time
  *  fact; this roster is projected from `/.sage/state` → `capability.agentPresets`, the

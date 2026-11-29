@@ -4,7 +4,7 @@ import { toolVerb } from './session-copy.js'
 import { describeControlRefusal, type SessionControlResult } from './session-controls.js'
 import type { DesktopApprovalGrantScope, DesktopApprovals, DesktopClarificationAnswer, DesktopClarifications, DesktopModelQueue, DesktopToolResultField, DesktopToolResults } from './session.js'
 import { describeReasonFamily, explainRefusal } from './reason-copy.js'
-import { summarizeApprovalRisk } from '../expert-tool-policy.js'
+import { summarizeApprovalRisk } from '../../experts/expert-tool-policy.js'
 
 function formatDelayMs(ms: number): string {
   return ms % 1000 === 0 ? `${ms / 1000}s` : `${(ms / 1000).toFixed(1)}s`

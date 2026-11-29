@@ -9,7 +9,7 @@ import { postMarketV2Action } from './market-v2-client.js'
 import { McpForm } from './mcp-form.js'
 import { presetSkillCatalog, type PresetSkill } from './preset-skills.js'
 import { PresetSkillDetail, PresetSkillGroups } from './preset-skills-view.js'
-import { BUILTIN_MCP_TOOL_SCHEMAS } from './overseas-commerce-engine.js'
+import { BUILTIN_MCP_TOOL_SCHEMAS } from '../../commerce/overseas-commerce-engine.js'
 import {
   BuiltinConnectorDetail, BuiltinConnectorGrid, InstalledEntriesGrid, InstalledEntryDetail,
   McpServerDetail, McpServerGrid,

@@ -13,7 +13,7 @@
 import { randomUUID } from 'node:crypto'
 
 import type { MemoryCategory } from '../appservice/contracts.js'
-import { redactOutboundSecrets } from '../product/app/commerce-runtime-contracts.js'
+import { redactOutboundSecrets } from '../product/models/relay-hub-engine.js'
 import {
   MAX_MEMORY_CANDIDATES,
   readMemoryCandidates,

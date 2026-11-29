@@ -1,6 +1,6 @@
 /** Wave 125 (ADR-0429 D65): Static Cross-Border Commerce Catalogs, Relay Stories, and Deliverable Workflows. */
-import { EXPERT_PRESET_BUNDLES } from './expert-skill-bundles.js'
-import type { ExpertRecord } from '../../expert-registry.generated.js'
+import { EXPERT_PRESET_BUNDLES } from '../experts/expert-skill-bundles.js'
+import type { ExpertRecord } from '../expert-registry.generated.js'
 
 export interface McpConnectorToolSpec {
   readonly name: string

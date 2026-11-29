@@ -5,7 +5,7 @@
  *  placeholdered (ADR-0448 D6). */
 import type { ReactNode } from 'react'
 import { presetSkillCatalog, type PresetSkill } from './preset-skills.js'
-import { SKILL_SOP_BRIEFS } from './expert-skill-bundles.js'
+import { SKILL_SOP_BRIEFS } from '../../experts/expert-skill-bundles.js'
 import { ExtensionCard, ExtensionDetailShell } from './extension-items.js'
 
 export function presetSkillMatchesQuery(skill: PresetSkill, q: string): boolean {

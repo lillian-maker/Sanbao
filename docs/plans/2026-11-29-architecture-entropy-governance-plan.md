@@ -97,7 +97,7 @@ source: human+ai
 | G-07 | 桥应答归一 | main 的 12 份 `asAnswer` 与 `callBridgeAnswer` 归一 | 中 | 未开始 |
 | G-08 | 基座版本单一来源 | 一个常量源；文案插值；生成链与门禁对齐 | 中：触及生成文件与 `plugin-market-registry` 门禁 | 未开始 |
 | G-09 | 数据文件路径与原子写单一来源 | 多模块共享的数据文件名收敛到一个路径模块，并登记每个文件的唯一写者；其余 39 个手写原子写逐个比对后并入 `writeAtomicJson0600` | 中 | 未开始 |
-| G-10 | 业务逻辑迁出界面目录 | `expert-skill-bundles`、`overseas-commerce-engine`、`relay-hub-engine` 迁出 `product/app/desktop/` | 高：大文件移动，与会话改版并行 | 阻塞：用户决定等并行会话任务完成后再做 |
+| G-10 | 业务逻辑迁出界面目录 | 9 个共用模块迁到 `product/experts/`、`commerce/`、`models/`；转发模块删除；main → renderer 接缝取消 | 高：大文件移动 | 已完成：[ADR-0556](../adr/ADR-0556.md) |
 | G-11 | `main/` 与 `desktop/` 按模块分目录 | 按 §1 的产品模块建子目录 | 高：近 400 个文件移动 | 阻塞：用户决定等并行会话任务完成后再做 |
 | G-12 | 环境变量与日志的统一入口 | 一个读取模块；一个日志接口 | 低 | 未开始 |
 | G-13 | 干净检出可验证 | `assets/fonts/` 入库；Note 的草稿链接改为行内代码路径。`vendor/`、依赖安装与 Electron 二进制仍是本机步骤 | 低 | 已完成：[ADR-0554](../adr/ADR-0554.md) |
@@ -118,6 +118,9 @@ source: human+ai
 | 2026-11-29 | 合入活跃分支 | 合入 `1a3c6bb1` 后 `pnpm run gate` 64/65：`adr-note-links` 判红，原因是该提交的 ADR-0548 指向的 Note `2026-11-28-sanbao1-approval-persist-design-gap.md` 正文未回引 ADR-0548。该文件不属于本轮改动，本轮不修。其余 64 项通过 | 失败读数：`正文未引用 ADR-0548（由 docs/adr/ADR-0548.md 指向）` |
 | 2026-11-29 | G-14 | 用户放开 security 内核对 `base/` 的 import 后重做：比较函数定义 15 → 1；单测 4111 项通过；`pnpm run gate` 64/65，唯一失败项是合入 `1a3c6bb1` 带来的 `adr-note-links`（同上一行） | [ADR-0553](../adr/ADR-0553.md)、[Note](../notes/implemented/architecture/2026-11-29-canonical-code-unit-ordering.md) |
 | 2026-11-29 | G-13 | `assets/fonts/` 4 个文件入库；Note 的草稿链接改为行内代码。删除 worktree 里的草稿副本后 `docs-link-integrity` 通过；`pnpm run gate` 64/65，唯一失败项仍是 `1a3c6bb1` 带来的 `adr-note-links` | [ADR-0554](../adr/ADR-0554.md)、[Note](../notes/implemented/process/2026-11-29-clean-checkout-build-inputs.md) |
+| 2026-11-29 | Sanbao#1（用户指令接管） | 合入活跃分支的暂停点 `61b5a1d4`，完成 ADR-0548 S1–S2：审批应答在父 attempt 活跃时可落盘；路由级复现由 `protected-effect-unavailable` 转为 `recorded`；`pnpm run gate` 65/65，退出码 0。S3 待用户签认；实机验证与 `gate:full` 未运行 | [ADR-0555](../adr/ADR-0555.md)、[实施记录](../notes/implemented/architecture/2026-11-29-session-op-recorded-implementation.md) |
+| 2026-11-29 | 合入 | 治理分支在 `2a2cf347` fast-forward 合入活跃分支 `docs/billing-accounts-reuse-tickets-20261126`。此后每批在隔离 worktree 验证通过后再 fast-forward | `git merge --ff-only` |
+| 2026-11-29 | G-10 | 9 个共用模块迁出界面目录，转发模块删除，main → renderer 的 import 为 0。`pnpm run gate` 两次均 64/65：`sage-shell-quality` 在负载 23.88 与 34.15 时各有不同 spec 失败；负载回落后 `test`（4124 项）与 `test:electron`（47 项）单独执行通过 | [ADR-0556](../adr/ADR-0556.md)、[Note](../notes/implemented/architecture/2026-11-29-shared-product-logic-out-of-ui.md) |
 
 ## 5. 待确认
 
@@ -128,6 +131,7 @@ source: human+ai
 - security 内核允许 import `../base/*.js`。G-04 与 G-14 继续（[ADR-0553](../adr/ADR-0553.md)）。
 - G-10、G-11 等并行会话任务执行完成后再做。
 - 治理分支等并行会话执行完成后再合入活跃分支。在那之前不推送、不合入。
+- 并行会话已暂停，全权移交（同日稍后）：接管并完成 Sanbao#1；治理分支合入活跃分支；合入后立即执行 G-10 与 G-11。
 - `assets/fonts/` 入库；指向未跟踪草稿的 Note 链接由本轮按推荐方案处置（G-13）。
 
 ### 合入时的固定动作

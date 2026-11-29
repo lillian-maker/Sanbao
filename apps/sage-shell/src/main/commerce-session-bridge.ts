@@ -24,14 +24,13 @@ import { readWorkspaceRules } from './workspace-rules-store.js'
 import type { SagePaths } from '../profile/paths.js'
 import {
   BUILTIN_MCP_TOOL_SCHEMAS,
-  EXPERT_PRESET_BUNDLES,
-  SKILL_SOP_BRIEFS,
   evaluateCommercePromptTools,
   evaluateListingWritebackGuard,
   summarizeListingRework,
-  redactOutboundSecrets,
-} from '../product/app/commerce-runtime-contracts.js'
-import { resolveExpertToolPolicy } from '../product/app/expert-tool-policy.js'
+} from '../product/commerce/overseas-commerce-engine.js'
+import { EXPERT_PRESET_BUNDLES, SKILL_SOP_BRIEFS } from '../product/experts/expert-skill-bundles.js'
+import { redactOutboundSecrets } from '../product/models/relay-hub-engine.js'
+import { resolveExpertToolPolicy } from '../product/experts/expert-tool-policy.js'
 import { executeCommerceOperatorCall } from './commerce-operator-service.js'
 
 export interface CommerceToolResultsStore {

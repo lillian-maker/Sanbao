@@ -1,5 +1,5 @@
-import { EXPERT_PRESET_BUNDLES } from './expert-skill-bundles.js'
-import { deriveExpertDeliverableWorkflow, type ExpertDeliverableWorkflow } from './overseas-commerce-engine.js'
+import { EXPERT_PRESET_BUNDLES } from '../../experts/expert-skill-bundles.js'
+import { deriveExpertDeliverableWorkflow, type ExpertDeliverableWorkflow } from '../../commerce/overseas-commerce-engine.js'
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 
 import { EXPERT_REGISTRY, type ExpertRecord } from '../../expert-registry.generated.js'

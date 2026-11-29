@@ -5,7 +5,7 @@
 import type { ReactNode } from 'react'
 
 import type { ExtensionEntryView } from './extensions-controller.js'
-import { BUILTIN_MCP_TOOL_SCHEMAS, type McpConnectorToolSpec } from './overseas-commerce-engine.js'
+import { BUILTIN_MCP_TOOL_SCHEMAS, type McpConnectorToolSpec } from '../../commerce/overseas-commerce-engine.js'
 import type { DesktopMcpCatalog, DesktopMcpServer } from './lifecycle-actions.js'
 
 export type InstalledExtensionDetail =

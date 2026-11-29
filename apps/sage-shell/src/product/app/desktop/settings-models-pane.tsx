@@ -1,7 +1,7 @@
 import { InstanceCredentialCard, ModelSelectMenu, routeApiFor, routeKindLabel, routeSaveNotice, routeTestLabel, type DeepseekModelsRead, type ModelsPanel } from './settings-models-controls.js'
 import { useEffect, useState, type ReactNode } from 'react'
 import { RouteMetricsSection } from './settings-route-metrics.js'; import { RoutingSection } from './settings-routing-pane.js'
-import { buildMagpieExportLink, parseBatchModelInput, parseMagpieImportPayload, RELAY_HUB_PRESETS, type RelayHubPreset , recordRelayFailure } from './relay-hub-engine.js'
+import { buildMagpieExportLink, parseBatchModelInput, parseMagpieImportPayload, RELAY_HUB_PRESETS, type RelayHubPreset , recordRelayFailure } from '../../models/relay-hub-engine.js'
 
 import { Icon } from './icons.js'
 import { INSTANCE_CREDENTIAL_NAME, type InstanceCredentialController } from './instance-credential.js'

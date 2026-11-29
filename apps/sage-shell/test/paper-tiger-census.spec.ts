@@ -24,15 +24,18 @@ import { buildCommercePromptEnrichment, createCommerceToolResultsStore, executeG
 import { createToolResults } from '../src/main/tool-results.js'
 import { EXPERT_REGISTRY } from '../src/product/expert-registry.generated.js'
 import { buildExpertAssignmentPrompt } from '../src/product/app/desktop/experts.js'
-import { EXPERT_PRESET_BUNDLES, SKILL_SOP_BRIEFS } from '../src/product/app/desktop/expert-skill-bundles.js'
-import { ALL_CROSS_BORDER_RELAY_STORIES, buildCrossBorderGoalConvergence, buildCrossBorderLoopSchedule, buildCrossBorderSpecContract, buildCrossBorderWakerFlow, buildWorkspaceRulesGuardrailBlock, BUILTIN_MCP_TOOL_SCHEMAS, CROSS_BORDER_RELAY_STORIES, computeCrossBorderMargin, computeVolumetricShipping, deriveExpertDeliverableWorkflow, distillCrossBorderMemoryDream, evaluateBetterHarnessAudit, evaluateCommercePromptTools, evaluateCrossBorderTeamInsights, evaluateListingWritebackGuard, evaluateMatterOutcomeRubric, evaluateUltraReviewTriad, filterWorkspaceRuleCandidates, formatSlashCommandHelpMarkdown, generateTieredQuotationCsv, optimizeCrossBorderPrompt, sanitizeListingCompliance, scanListingCompliance, SLASH_COMMAND_REGISTRY, summarizeListingRework } from '../src/product/app/desktop/overseas-commerce-engine.js'
-import { buildMagpieExportLink, classifyModelTier, clearRelayCooldowns, deriveCrossRelayModelPool, estimateSessionUsageLedger, evaluateModelRoutingMatrix, isRelayInCooldown, parseBatchModelInput, parseMagpieImportPayload, pickSmartTierSelection, recordRelayFailure, redactOutboundSecrets, RELAY_HUB_PRESETS } from '../src/product/app/desktop/relay-hub-engine.js'
+import { EXPERT_PRESET_BUNDLES, SKILL_SOP_BRIEFS } from '../src/product/experts/expert-skill-bundles.js'
+import { ALL_CROSS_BORDER_RELAY_STORIES, buildCrossBorderGoalConvergence, buildCrossBorderLoopSchedule, buildCrossBorderSpecContract, buildCrossBorderWakerFlow, buildWorkspaceRulesGuardrailBlock, BUILTIN_MCP_TOOL_SCHEMAS, CROSS_BORDER_RELAY_STORIES, computeCrossBorderMargin, computeVolumetricShipping, deriveExpertDeliverableWorkflow, distillCrossBorderMemoryDream, evaluateBetterHarnessAudit, evaluateCommercePromptTools, evaluateCrossBorderTeamInsights, evaluateListingWritebackGuard, evaluateMatterOutcomeRubric, evaluateUltraReviewTriad, filterWorkspaceRuleCandidates, formatSlashCommandHelpMarkdown, generateTieredQuotationCsv, optimizeCrossBorderPrompt, sanitizeListingCompliance, scanListingCompliance, SLASH_COMMAND_REGISTRY, summarizeListingRework } from '../src/product/commerce/overseas-commerce-engine.js'
+import { buildMagpieExportLink, classifyModelTier, clearRelayCooldowns, deriveCrossRelayModelPool, estimateSessionUsageLedger, evaluateModelRoutingMatrix, isRelayInCooldown, parseBatchModelInput, parseMagpieImportPayload, pickSmartTierSelection, recordRelayFailure, redactOutboundSecrets, RELAY_HUB_PRESETS } from '../src/product/models/relay-hub-engine.js'
 import { writebackRefusalNote } from '../src/product/app/desktop/edit-drafts-view.js'
 import { parseSessionEditRecord } from '../src/product/app/desktop/session-edits.js'
 import { hydrateSessionWindowBagFromGeneral, readGeneralToggle, writeLocalJsonMap } from '../src/product/app/desktop/session-window-bag.js'
 import { SAGE_DESKTOP_CSS } from '../src/product/app/desktop/styles.js'
 
 const desktopDir = fileURLToPath(new URL('../src/product/app/desktop', import.meta.url))
+/** Shared product logic that main and the renderer both use (ADR-0556): outside the UI directory. */
+const productDir = fileURLToPath(new URL('../src/product', import.meta.url))
+const productLogicDirs = ['experts', 'commerce', 'models'].map((name) => join(productDir, name))
 
 const cleanups: Array<() => Promise<void>> = []
 afterEach(async () => {
@@ -213,8 +216,8 @@ describe('AST paper-tiger census and four-stage closure guard (ADR-0429 D21)', (
   })
 
   it('Wave 125 (AUD-24 Overseas Commerce Engine Modular Split): verifies overseas-commerce-catalogs.ts extraction and line count reduction', () => {
-    const oceLines = readFileSync(join(desktopDir, 'overseas-commerce-engine.ts'), 'utf8').split('\n').length
-    const catLines = readFileSync(join(desktopDir, 'overseas-commerce-catalogs.ts'), 'utf8').split('\n').length
+    const oceLines = readFileSync(join(productDir, 'commerce', 'overseas-commerce-engine.ts'), 'utf8').split('\n').length
+    const catLines = readFileSync(join(productDir, 'commerce', 'overseas-commerce-catalogs.ts'), 'utf8').split('\n').length
     expect(oceLines).toBeLessThan(860)
     expect(catLines).toBeGreaterThan(280)
   })
@@ -253,7 +256,7 @@ describe('AST paper-tiger census and four-stage closure guard (ADR-0429 D21)', (
   })
 
   it('Wave 129 (AUD-24 Sub-800 Line Threshold for overseas-commerce-engine.ts & workspace-and-matter-pages.tsx): verifies both files are under 800 lines', () => {
-    const oceLines = readFileSync(join(desktopDir, 'overseas-commerce-engine.ts'), 'utf8').split('\n').length
+    const oceLines = readFileSync(join(productDir, 'commerce', 'overseas-commerce-engine.ts'), 'utf8').split('\n').length
     const wmpLines = readFileSync(join(desktopDir, 'workspace-and-matter-pages.tsx'), 'utf8').split('\n').length
     expect(oceLines).toBeLessThan(800)
     expect(wmpLines).toBeLessThan(800)
@@ -330,17 +333,23 @@ describe('AST paper-tiger census and four-stage closure guard (ADR-0429 D21)', (
     expect(ovLines).toBeGreaterThan(450)
   })
 
-  it('Wave 140 (86th Milestone — ADR-0429 D68 Zero >800-Line Desktop Logic or Style Files): verifies every desktop file except static expert-skill-bundles.ts is under 800 lines', () => {
-    const files = readdirSync(desktopDir).filter((f) => (f.endsWith('.ts') || f.endsWith('.tsx')) && f !== 'expert-skill-bundles.ts')
-    const offenders = files.filter((f) => readFileSync(join(desktopDir, f), 'utf8').split('\n').length >= 800)
+  it('Wave 140 (86th Milestone — ADR-0429 D68 Zero >800-Line Desktop Logic or Style Files): verifies every desktop file and every shared product-logic file is under 800 lines', () => {
+    // ADR-0556 moved the commerce, routing and expert logic out of the UI directory; the cap
+    // follows the files, so both locations are enumerated and neither may be empty.
+    const offenders: string[] = []
+    for (const dir of [desktopDir, ...productLogicDirs]) {
+      const files = readdirSync(dir).filter((f) => f.endsWith('.ts') || f.endsWith('.tsx'))
+      expect(files.length, dir).toBeGreaterThan(0)
+      offenders.push(...files.filter((f) => readFileSync(join(dir, f), 'utf8').split('\n').length >= 800))
+    }
     expect(offenders).toEqual([])
   })
 
   it('Wave 141 (AUD-24 Sub-800 Line Threshold for expert-skill-bundles.ts via skill-sop-catalog-a/b.ts): verifies all 202 skill SOPs and <800 line files', () => {
     expect(Object.keys(SKILL_SOP_BRIEFS).length).toBeGreaterThanOrEqual(202)
-    const esbLines = readFileSync(join(desktopDir, 'expert-skill-bundles.ts'), 'utf8').split('\n').length
-    const sopALines = readFileSync(join(desktopDir, 'skill-sop-catalog-a.ts'), 'utf8').split('\n').length
-    const sopBLines = readFileSync(join(desktopDir, 'skill-sop-catalog-b.ts'), 'utf8').split('\n').length
+    const esbLines = readFileSync(join(productDir, 'experts', 'expert-skill-bundles.ts'), 'utf8').split('\n').length
+    const sopALines = readFileSync(join(productDir, 'experts', 'skill-sop-catalog-a.ts'), 'utf8').split('\n').length
+    const sopBLines = readFileSync(join(productDir, 'experts', 'skill-sop-catalog-b.ts'), 'utf8').split('\n').length
     expect(esbLines).toBeLessThan(800)
     expect(sopALines).toBeLessThan(800)
     expect(sopBLines).toBeLessThan(800)

@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react'
-import { sanitizeListingCompliance, scanListingCompliance } from './overseas-commerce-engine.js'
+import { sanitizeListingCompliance, scanListingCompliance } from '../../commerce/overseas-commerce-engine.js'
 
 import {
   prepareDesktopWriteback,

@@ -3,7 +3,7 @@ import type { DesktopDomain, DesktopDomainTicket } from './lifecycle-actions.js'
 import { writeDesktopDomainTicket } from './lifecycle-actions.js'
 import { explainRefusal } from './reason-copy.js'
 import { EXPERT_REGISTRY } from '../../expert-registry.generated.js'
-import { EXPERT_PRESET_BUNDLES } from './expert-skill-bundles.js'
+import { EXPERT_PRESET_BUNDLES } from '../../experts/expert-skill-bundles.js'
 import { formatRelativeTime } from './relative-time.js'
 
 /** T9: the domain Ticket list + minimal detail, living inside the Automation

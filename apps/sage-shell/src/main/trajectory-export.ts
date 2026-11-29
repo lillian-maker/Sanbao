@@ -4,7 +4,7 @@
  * Exports only completed/accepted high-signal turns as OpenAI-compatible `.jsonl` lines while
  * scrubbing home paths, API keys, Bearer tokens, email addresses, and phone numbers.
  */
-import { redactOutboundSecrets } from '../product/app/commerce-runtime-contracts.js'
+import { redactOutboundSecrets } from '../product/models/relay-hub-engine.js'
 import { scrubMachinePath } from './diagnostics-bundle.js'
 
 export interface ExportableTrajectoryMessage {

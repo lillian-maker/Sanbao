@@ -9,7 +9,7 @@
 import { useState, type ReactNode } from 'react'
 
 import { EXPERT_REGISTRY } from '../../expert-registry.generated.js'
-import { EXPERT_PRESET_BUNDLES } from './expert-skill-bundles.js'
+import { EXPERT_PRESET_BUNDLES } from '../../experts/expert-skill-bundles.js'
 import { explainRefusal } from './reason-copy.js'
 import {
   writeDesktopSchedule,

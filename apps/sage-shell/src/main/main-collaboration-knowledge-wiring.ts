@@ -5,7 +5,7 @@ import { MARKET_SKILL_INSTALL_PAYLOADS } from '../product/market-install-payload
 import { EXPERT_REGISTRY } from '../product/expert-registry.generated.js'
 import { addDiscussion, addIssue, addProject, addWorkItem, moveDiscussion, moveIssue, moveProject } from '../persistence/collaboration-store.js'
 import type { SagePaths } from '../profile/paths.js'
-import { EXPERT_PRESET_BUNDLES, SKILL_SOP_BRIEFS } from '../product/app/commerce-runtime-contracts.js'
+import { EXPERT_PRESET_BUNDLES, SKILL_SOP_BRIEFS } from '../product/experts/expert-skill-bundles.js'
 import { readExtensionsUserLayer, removeExtensionsCategoryEntry, writeExtensionsCategoryLayer } from './extensions.js'
 import { readExpertDirectory, mutateExpertDirectory } from './expert-directory-store.js'
 import { mutateMemoryStore, readMemoryStore } from './memory-store.js'

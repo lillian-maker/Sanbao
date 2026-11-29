@@ -1,4 +1,4 @@
-import { buildWorkspaceRulesGuardrailBlock, filterWorkspaceRuleCandidates } from './overseas-commerce-engine.js'
+import { buildWorkspaceRulesGuardrailBlock, filterWorkspaceRuleCandidates } from '../../commerce/overseas-commerce-engine.js'
 import { explainRefusal } from './reason-copy.js'
 import { createDesktopFileReference, listDesktopFileCandidates, useDesktopFileReference } from './files.js'
 

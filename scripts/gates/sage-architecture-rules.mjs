@@ -65,7 +65,6 @@ export const LAYER_RULES = Object.freeze({
     'persistence',
     'product',
     'appservice',
-    { layer: 'renderer', only: ['product/app/commerce-runtime-contracts', 'product/app/expert-tool-policy'] },
   ],
 })
 
