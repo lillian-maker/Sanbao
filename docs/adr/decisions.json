@@ -21627,7 +21627,8 @@
           "text": "sage-architecture-rules 的 CANONICAL_PRIMITIVES 登记 isRecord → base/record.ts，重复定义判红。",
           "constraints": [
             "base 层文件不得有任何 import",
-            "新增规范原语必须先迁移全部既有定义再登记"
+            "新增规范原语必须先迁移全部既有定义再登记",
+            "已退役同义名（RETIRED_SYNONYMS，首条为 isRecordValue）再次定义时判红"
           ]
         },
         {

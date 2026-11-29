@@ -91,8 +91,8 @@ source: human+ai
 | G-01 | 分层依赖方向 | 门禁执行层归属、方向、指名接缝与值导入环；消除 `profile → main` | 低：2 个文件迁移，11 处 import | 已完成：[ADR-0548](../adr/ADR-0548.md) |
 | G-02 | `isRecord` 规范实现 | `base/record.ts` 单一定义；114 处定义改为 import；门禁禁止重复定义 | 中：113 个文件各改 2 处 | 已完成：[ADR-0549](../adr/ADR-0549.md) |
 | G-03 | 密封账本读写 | 8 个信封 store 的读写归一到 `main/atomic-json-store.ts`；其余 39 个手写原子写并入 G-09 逐个比对 | 中：store 文件是活跃开发面 | 已完成：[ADR-0550](../adr/ADR-0550.md) |
-| G-04 | security 内核编解码原语 | 逐个比对 9 个内核文件的 `freezeDeep`、`exact*`、`inspectPlainRecord`、`canonicalJson`；相同语义归一 | 低：security 目录近期改动少 | 未开始 |
-| G-05 | 哈希原语 | `sha256` / `sha256Hex` / `hashUrn` 归一 | 低 | 未开始 |
+| G-04 | security 内核编解码原语 | 逐个比对 9 个内核文件的 `freezeDeep`、`exact*`、`inspectPlainRecord`、`canonicalJson`；相同语义归一 | 低：security 目录近期改动少 | 待确认：见 §5 第 5 条 |
+| G-05 | 哈希原语 | `sha256`（profile 6 份，1 种写法）与 `sha256Hex`（5 份）归一；需要先定一个可依赖 `node:crypto` 的归属层 | 低 | 未开始 |
 | G-06 | renderer 请求原语 | `post`、`timeoutSignal`、`identityRefusal` 归一为一个 client 原语模块 | 高：renderer 是会话改版的活跃面，包体预算余量小 | 未开始 |
 | G-07 | 桥应答归一 | main 的 12 份 `asAnswer` 与 `callBridgeAnswer` 归一 | 中 | 未开始 |
 | G-08 | 基座版本单一来源 | 一个常量源；文案插值；生成链与门禁对齐 | 中：触及生成文件与 `plugin-market-registry` 门禁 | 未开始 |
@@ -101,6 +101,8 @@ source: human+ai
 | G-11 | `main/` 与 `desktop/` 按模块分目录 | 按 §1 的产品模块建子目录 | 高：近 400 个文件移动 | 待确认 |
 | G-12 | 环境变量与日志的统一入口 | 一个读取模块；一个日志接口 | 低 | 未开始 |
 | G-13 | 干净检出可验证 | 列出并消除未跟踪的构建与测试输入 | 低 | 待确认 |
+| G-14 | 码元序比较原语 | `compareCodeUnits`（security 7 份）与 `compareStrings`（main、profile、security 共 8 份）是同一个函数；归一到 `base/` | 低 | 待确认：见 §5 第 5 条 |
+| G-15 | main store 的小原语 | `isIso`（6 份，1 种语义）、`mintId`（5 份，只差前缀）、`nullableString` 与 `adoptablePath`（各 3 份）归一到 `main/dto-validation.ts` | 中 | 未开始 |
 
 ## 4. 进度
 
@@ -110,6 +112,8 @@ source: human+ai
 | 2026-11-29 | G-01 | `profile → main` 反向依赖 2 → 0；门禁 `sage-architecture-rules` 上线；`pnpm run gate` 65/65，退出码 0 | [ADR-0548](../adr/ADR-0548.md)、[Note](../notes/implemented/architecture/2026-11-29-sage-shell-layer-rules.md) |
 | 2026-11-29 | G-02 | 记录守卫定义 114 → 1；renderer bundle 减少 2,783 字节；首次 gate 64/65（Host 运行时清单缺 `base/record.js`，`session-control-real` 失败），补清单并新增 Host 运行时闭包规则后 `pnpm run gate` 65/65，退出码 0 | [ADR-0549](../adr/ADR-0549.md)、[Note](../notes/implemented/architecture/2026-11-29-canonical-record-guard.md) |
 | 2026-11-29 | G-03 | 信封读写实现 8 → 1；9 个文件净减 182 行；`pnpm run gate` 65/65，退出码 0 | [ADR-0550](../adr/ADR-0550.md)、[Note](../notes/implemented/architecture/2026-11-29-sealed-envelope-store.md) |
+| 2026-11-29 | G-14 | 已回退，未提交。迁移后 3 项单测失败：`compatibility.spec.ts`、`compatibility-v2.spec.ts`、`external-capability.spec.ts` 断言 security 内核文件的 import 列表逐项相等，新增 `../base/ordering.js` 即判红。该断言是既有合同，本轮不改 | 失败读数：`expected [ 'node:crypto', 'node:util', …(2) ] to deeply equal [ 'node:crypto', 'node:util', …(1) ]` |
+| 2026-11-29 | G-02 补充 | 门禁新增「已退役同义名」规则：`isRecordValue` 再次定义时判红 | `scripts/gates/sage-architecture-rules.mjs` 的 `RETIRED_SYNONYMS` |
 
 ## 5. 待确认
 
@@ -117,6 +121,7 @@ source: human+ai
 - G-13：`assets/fonts/` 是否入库；Note 对未跟踪草稿的链接改为入库副本还是删除链接。
 - ADR 编号：本轮从 ADR-0548 起编。活跃分支如果并行占用同号，合并时需要重编号。
 - [ADR-0160](../adr/ADR-0160.md) D1「不创建 worktree」是否仅限 BASE 重建批次。
+- security 内核的 import 防火墙：3 个 spec 把内核文件的 import 列表钉成逐项相等。G-04 与 G-14 需要内核 import `base/` 的零依赖模块。需要用户决定：把 `../base/*.js` 加入允许列表，或保持内核单文件自包含并接受内核内的重复定义。
 
 ## 6. 执行环境说明
 

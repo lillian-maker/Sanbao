@@ -94,6 +94,11 @@ const HOST_ENTRY_MODULE = 'host/index'
 const HOST_LIB_LIST_FILE = 'profile/layout.ts'
 const HOST_LIB_LIST = /export const HOST_LIB_FILES = \[([\s\S]*?)\] as const/u
 
+/** Retired synonym → the canonical primitive that replaced it. Declaring a retired name is a violation. */
+export const RETIRED_SYNONYMS = Object.freeze({
+  isRecordValue: 'isRecord',
+})
+
 const SOURCE_FILE = /\.(?:ts|tsx|cts)$/u
 const DECLARATION_FILE = /\.d\.ts$/u
 
@@ -263,6 +268,7 @@ export function collectSageArchitectureFiles(repoRoot) {
  *   rules?: typeof LAYER_RULES,
  *   exceptions?: ReadonlyArray<{from: string, to: string, reason: string}>,
  *   primitives?: Readonly<Record<string, string>>,
+ *   retired?: Readonly<Record<string, string>>,
  * }} input
  * @returns {{passed: boolean, violations: string[], note: string}}
  */
@@ -271,6 +277,7 @@ export function checkSageArchitectureRules({
   rules = LAYER_RULES,
   exceptions = LAYER_EXCEPTIONS,
   primitives = CANONICAL_PRIMITIVES,
+  retired = RETIRED_SYNONYMS,
 }) {
   if (!Array.isArray(files) || files.length === 0) {
     return {
@@ -323,6 +330,11 @@ export function checkSageArchitectureRules({
     for (const [name, home] of Object.entries(primitives)) {
       if (file.path !== home && declaresPrimitive(clean, name)) {
         violations.push(`${file.path} 自行定义了 ${name}——它的唯一实现在 ${home}，请改为 import`)
+      }
+    }
+    for (const [name, canonical] of Object.entries(retired)) {
+      if (declaresPrimitive(clean, name)) {
+        violations.push(`${file.path} 定义了已退役的同义名 ${name}——改用规范原语 ${canonical}（归属 ${primitives[canonical] ?? '未登记'}）`)
       }
     }
   }

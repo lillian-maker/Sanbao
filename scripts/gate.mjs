@@ -417,7 +417,7 @@ const CHECKS = [
     name: 'sage-architecture-rules-selftest',
     remediation:
       '跑 node --test scripts/gates/sage-architecture-rules.test.mjs；反向依赖、type-only 跨层、越过指名接缝、未登记目录、base 层 import、'
-      + '值导入环、规范原语重复定义、Host 运行时闭包缺件、过期豁免与空射程都必须判红，注释与字符串不得误报。',
+      + '值导入环、规范原语重复定义、已退役同义名、Host 运行时闭包缺件、过期豁免与空射程都必须判红，注释与字符串不得误报。',
     run() {
       return runNodeTestFile('scripts/gates/sage-architecture-rules.test.mjs', '架构规则判据的反向自测失败')
     },

@@ -28,6 +28,7 @@ source: human+ai
 4. `protocol.ts` 改用同一定义；`host/session-page.ts` 的两处 symbol 索引改为 `Reflect.get`。
 5. 门禁登记 `isRecord → base/record.ts`。
 6. `HOST_LIB_FILES` 加入 `base/record.js`；门禁新增 Host 运行时闭包规则。
+7. 门禁新增已退役同义名规则，`isRecordValue` 为首条；没有这条规则时，并入的同义名可以无读数地回来。
 
 ## Alternatives considered
 

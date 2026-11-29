@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url'
 import {
   CANONICAL_PRIMITIVES,
   LAYER_EXCEPTIONS,
+  RETIRED_SYNONYMS,
   LAYER_PREFIXES,
   LAYER_RULES,
   checkSageArchitectureRules,
@@ -113,6 +114,13 @@ test('规范原语在归属模块外重复定义判红（function 与 const 两�
   }
 })
 
+test('已退役的同义名再次出现判红，并指向规范原语', () => {
+  const files = withFile(legalTree(), 'main/index.ts', "import { route } from '../appservice/contracts.js'\nfunction isRecordValue(value: unknown): boolean { return value !== null }\nexport const main = [route, isRecordValue]\n")
+  const result = check(files, { retired: { isRecordValue: 'isRecord' } })
+  assert.ok(result.violations.some((v) => v.includes('main/index.ts 定义了已退役的同义名 isRecordValue') && v.includes('isRecord')), JSON.stringify(result.violations))
+  assert.deepEqual(check(legalTree(), { retired: { isRecordValue: 'isRecord' } }).violations, [])
+})
+
 test('规范原语的归属模块缺失或未定义它判红', () => {
   const missing = check(legalTree().filter((file) => !['base/record.ts', 'protocol.ts', 'host/index.ts', 'profile/layout.ts'].includes(file.path)))
   assert.ok(missing.violations.some((v) => v.includes('归属模块 base/record.ts 不存在或未定义它')), JSON.stringify(missing.violations))
@@ -211,4 +219,5 @@ test('当前仓库源码树满足全部架构规则（真实射程非空）', ()
   assert.deepEqual(result.violations, [])
   for (const exception of LAYER_EXCEPTIONS) assert.ok(exception.reason.length > 0)
   for (const home of Object.values(CANONICAL_PRIMITIVES)) assert.ok(files.some((file) => file.path === home), home)
+  for (const canonical of Object.values(RETIRED_SYNONYMS)) assert.ok(canonical in CANONICAL_PRIMITIVES, canonical)
 })
