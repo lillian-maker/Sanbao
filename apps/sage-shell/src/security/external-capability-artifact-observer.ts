@@ -10,6 +10,7 @@ import {
 } from './external-capability.js'
 import { compareCodeUnits } from '../base/ordering.js'
 import { freezeDeep } from '../base/freeze.js'
+import { canonicalJson } from '../base/canonical-json.js'
 
 export type ExternalCapabilityArtifactObserverFailureCode =
   | 'artifact-manifest-invalid'
@@ -173,18 +174,6 @@ interface ComponentObservation {
   readonly component: ExternalCapabilityExecutionComponentV1
   readonly entries: readonly InternalEntry[]
   readonly artifactDigest: string
-}
-
-function canonicalJson(value: unknown): string {
-  if (Array.isArray(value)) return `[${value.map(member => canonicalJson(member)).join(',')}]`
-  if (typeof value !== 'object' || value === null) {
-    const encoded = JSON.stringify(value)
-    if (encoded === undefined) throw new TypeError('Canonical value is invalid.')
-    return encoded
-  }
-  const record = value as Record<string, unknown>
-  return `{${Object.keys(record).sort(compareCodeUnits)
-    .map(key => `${JSON.stringify(key)}:${canonicalJson(record[key])}`).join(',')}}`
 }
 
 function hash(value: string): string {

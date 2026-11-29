@@ -4,6 +4,7 @@ import { types as utilTypes } from 'node:util'
 import type { EffectClass } from '../domain/business-matter.js'
 import { compareCodeUnits } from '../base/ordering.js'
 import { freezeDeep } from '../base/freeze.js'
+import { canonicalJson } from '../base/canonical-json.js'
 
 export type CompatibilityTargetRequirementStateV1 = 'active' | 'revoked'
 
@@ -225,20 +226,6 @@ interface PlainRecordSnapshot {
 type ParseResult<T> =
   | Readonly<{ readonly ok: true; readonly value: T }>
   | Readonly<{ readonly ok: false; readonly code: CompatibilityTargetRequirementFailureCodeV1 }>
-
-function canonicalJson(value: unknown): string {
-  if (Array.isArray(value)) return `[${value.map((item) => canonicalJson(item)).join(',')}]`
-  if (typeof value !== 'object' || value === null) {
-    const encoded = JSON.stringify(value)
-    if (encoded === undefined) throw new TypeError('Canonical value is invalid.')
-    return encoded
-  }
-  const record = value as Record<string, unknown>
-  return `{${Object.keys(record)
-    .sort(compareCodeUnits)
-    .map((key) => `${JSON.stringify(key)}:${canonicalJson(record[key])}`)
-    .join(',')}}`
-}
 
 function digest(value: string): string {
   return createHash('sha256').update(value, 'utf8').digest('hex')

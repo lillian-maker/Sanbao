@@ -4,6 +4,7 @@
 
 | 编号 | 标题 | 状态 | 决策记录 |
 | --- | --- | --- | --- |
+| ADR-0563 | `canonicalJson` 只有一个定义：`base/canonical-json.ts`（8 → 1；输出是被摘要封存的数据格式；带输入检查的变体改名 `canonicalPlainJson`）；`base/` 层规则由「零 import」收窄为「只可 import `base/` 层」（收窄 ADR-0550）。 | accepted（2026-11-29） | [Note](../notes/implemented/architecture/2026-11-29-canonical-json.md) |
 | ADR-0562 | Host 桥应答只有一个家：`main/runtime/bridge-answer.ts` 持有 `BridgeCaller`、`BridgeAnswer` 与 `asBridgeAnswer`（12 份 `asAnswer` → 1，名字退役；27 处类型 import 离开 `workspace-adoption`）；`callBridgeAnswer` 的三份定义保留，因为兜底拒绝码不同。 | accepted（2026-11-29） | [Note](../notes/implemented/architecture/2026-11-29-canonical-bridge-answer.md) |
 | ADR-0561 | `sha256Hex` 只有一个定义：`profile/digest.ts`（11 份命名定义 → 1，名字 `sha256` 退役；`base/` 仍零 import，内联调用不在范围）；Source 声明字段谓词 `nullableString` 与 `adoptablePath` 只在 `main/domain/declaration-fields.ts` 定义（6 → 2）；三个名字进 `CANONICAL_PRIMITIVES`，`profile/digest.js` 进 `HOST_LIB_FILES`。 | accepted（2026-11-29） | [Note](../notes/implemented/architecture/2026-11-29-canonical-digest-and-declaration-fields.md) |
 | ADR-0560 | `src/main/` 与 `src/product/app/desktop/` 的业务文件全部进模块子目录（按用户确认的归属表再迁 206 个文件；顶层只留 19 与 14 个组合根、入口与共用件）；顶层名单与模块目录名登记在 `sage-architecture-rules` 的 `MODULE_ROSTERS` 并由门禁执行（名单外的顶层文件、过期条目、未登记或空的模块目录都判红）；`runtime/` 迁移与打包输入脚本同一提交；逐文件归属表不保留。 | accepted（2026-11-29） | [Note](../notes/implemented/architecture/2026-11-29-module-directories-and-roster.md) |

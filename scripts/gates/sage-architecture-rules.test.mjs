@@ -93,6 +93,19 @@ test('base 层出现任何 import 判红（含 node 内置）', () => {
   assert.ok(result.violations.some((v) => v.includes('base/record.ts 导入了') && v.includes('node:path')), JSON.stringify(result.violations))
 })
 
+test('base 层只可 import base 层内的模块（ADR-0563）', () => {
+  const inside = [
+    ...legalTree(),
+    { path: 'base/ordering.ts', text: 'export const compareCodeUnits = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0)\n' },
+    { path: 'base/canonical-json.ts', text: "import { compareCodeUnits } from './ordering.js'\nexport const canonical = compareCodeUnits\n" },
+  ]
+  assert.deepEqual(check(inside).violations, [])
+
+  const outward = withFile(legalTree(), 'base/record.ts', "import { matter } from '../domain/matter.js'\nexport function isRecord(value: unknown): boolean { return matter !== value }\n")
+  const result = check(outward)
+  assert.ok(result.violations.some((v) => v.includes('base/record.ts 导入了') && v.includes('../domain/matter.js')), JSON.stringify(result.violations))
+})
+
 test('值导入环判红；type-only 回边不成环', () => {
   const cyclic = [
     ...legalTree(),

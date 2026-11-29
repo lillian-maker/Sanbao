@@ -86,6 +86,7 @@ export const CANONICAL_PRIMITIVES = Object.freeze({
   isRecord: 'base/record.ts',
   isIso: 'base/time.ts',
   freezeDeep: 'base/freeze.ts',
+  canonicalJson: 'base/canonical-json.ts',
   sha256Hex: 'profile/digest.ts',
   asBridgeAnswer: 'main/runtime/bridge-answer.ts',
   nullableString: 'main/domain/declaration-fields.ts',
@@ -392,8 +393,8 @@ export function checkSageArchitectureRules({
     const clean = stripCommentsPreservingStrings(file.text)
     const rule = rules[layer]
     for (const { specifier, typeOnly } of extractImports(clean)) {
-      if (layer === 'base') {
-        violations.push(`${file.path} 导入了 ${JSON.stringify(specifier)}——base 层是零依赖的语言级原语，不得有任何 import`)
+      if (layer === 'base' && !(specifier.startsWith('./') && layerOf(resolveModule(file.path, specifier)) === 'base')) {
+        violations.push(`${file.path} 导入了 ${JSON.stringify(specifier)}——base 层是零外部依赖的语言级原语，只可 import base 层内的模块`)
         continue
       }
       if (!specifier.startsWith('.')) continue

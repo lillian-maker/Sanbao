@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 import { types as utilTypes } from 'node:util'
 import { compareCodeUnits } from '../base/ordering.js'
 import { freezeDeep } from '../base/freeze.js'
+import { canonicalJson } from '../base/canonical-json.js'
 
 export type ExternalCapabilityKernelFailureCode =
   | 'capability-artifact-unclassifiable'
@@ -455,23 +456,6 @@ function detachJsonObject(value: unknown): ExternalCapabilityJsonObject | undefi
     return undefined
   }
   return detached as ExternalCapabilityJsonObject
-}
-
-function canonicalJson(value: ExternalCapabilityJsonValue): string {
-  if (Array.isArray(value)) {
-    return `[${value.map((member) => canonicalJson(member)).join(',')}]`
-  }
-  if (typeof value !== 'object' || value === null) return JSON.stringify(value)
-
-  const record = value as ExternalCapabilityJsonObject
-  return `{${Object.keys(record)
-    .sort(compareCodeUnits)
-    .map((key) => {
-      const member = record[key]
-      if (member === undefined) throw new TypeError('Canonical value is invalid.')
-      return `${JSON.stringify(key)}:${canonicalJson(member)}`
-    })
-    .join(',')}}`
 }
 
 function digest(namespace: string, canonical: string): string {

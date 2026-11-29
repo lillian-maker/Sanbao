@@ -131,7 +131,7 @@ Tier E 于 2026-11-14 删除，本节原模块地图整体退役；决策与形�
 
 | 层 | 路径 | 职责 | 运行位置 |
 | --- | --- | --- | --- |
-| base | `src/base/` | 零 import 的语言级原语 | 全部 |
+| base | `src/base/` | 零外部依赖的语言级原语；只可 import 本层（[ADR-0563](adr/ADR-0563.md)） | 全部 |
 | protocol | `src/protocol.ts` | 壳与 Host 子进程之间的版本化控制消息与帧协议 | main、host |
 | domain | `src/domain/` | 经营事项状态机与编解码、协作对象、上游包身份常量 | 全部 |
 | security | `src/security/` | 身份策略、Capability Registry、兼容矩阵、外部能力证据的判定内核；OIDC 协议原语 | main |

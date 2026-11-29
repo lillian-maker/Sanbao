@@ -10,8 +10,8 @@ import {
   computeCompatibilityMatrixIdV2,
   type CompatibilityMatrixV2,
 } from './compatibility.js'
-import { compareCodeUnits } from '../base/ordering.js'
 import { freezeDeep } from '../base/freeze.js'
+import { canonicalJson } from '../base/canonical-json.js'
 
 export type CompatibilityEvaluationEvidenceOutcomeV1 =
   | 'equivalent'
@@ -306,20 +306,6 @@ function parseTimestamp(value: unknown): ParsedTimestamp | undefined {
   ) return undefined
   const utcMilliseconds = Date.UTC(year, month - 1, day, hour, minute, second, milliseconds)
   return Number.isFinite(utcMilliseconds) ? { text, milliseconds: utcMilliseconds } : undefined
-}
-
-function canonicalJson(value: unknown): string {
-  if (Array.isArray(value)) return `[${value.map((member) => canonicalJson(member)).join(',')}]`
-  if (typeof value !== 'object' || value === null) {
-    const encoded = JSON.stringify(value)
-    if (encoded === undefined) throw new TypeError('Canonical value is invalid.')
-    return encoded
-  }
-  const record = value as Record<string, unknown>
-  return `{${Object.keys(record)
-    .sort(compareCodeUnits)
-    .map((key) => `${JSON.stringify(key)}:${canonicalJson(record[key])}`)
-    .join(',')}}`
 }
 
 function parseContentDigest(value: unknown): string | undefined {

@@ -4,6 +4,7 @@ import { types as utilTypes } from 'node:util'
 import type { EffectClass } from '../domain/business-matter.js'
 import { compareCodeUnits } from '../base/ordering.js'
 import { freezeDeep } from '../base/freeze.js'
+import { canonicalJson } from '../base/canonical-json.js'
 
 export type CapabilityRegistryStateV1 =
   | 'candidate'
@@ -329,20 +330,6 @@ function parseEffectClass(value: unknown): EffectClass | undefined {
   return typeof value === 'string' && EFFECT_CLASSES.includes(value as EffectClass)
     ? (value as EffectClass)
     : undefined
-}
-
-function canonicalJson(value: unknown): string {
-  if (Array.isArray(value)) return `[${value.map((member) => canonicalJson(member)).join(',')}]`
-  if (typeof value !== 'object' || value === null) {
-    const encoded = JSON.stringify(value)
-    if (encoded === undefined) throw new TypeError('Canonical value is invalid.')
-    return encoded
-  }
-  const record = value as Record<string, unknown>
-  return `{${Object.keys(record)
-    .sort(compareCodeUnits)
-    .map((key) => `${JSON.stringify(key)}:${canonicalJson(record[key])}`)
-    .join(',')}}`
 }
 
 function digest(namespace: string, canonical: string): string {

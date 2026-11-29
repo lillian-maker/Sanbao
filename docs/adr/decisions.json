@@ -21694,7 +21694,7 @@
           "id": "D2",
           "text": "sage-architecture-rules 的 CANONICAL_PRIMITIVES 登记 isRecord → base/record.ts，重复定义判红。",
           "constraints": [
-            "base 层文件不得有任何 import",
+            "base 层文件不得有任何 import〔已由 ADR-0563 D2 收窄：只可 import base 层内的模块〕",
             "新增规范原语必须先迁移全部既有定义再登记",
             "已退役同义名（RETIRED_SYNONYMS，首条为 isRecordValue）再次定义时判红"
           ]
@@ -22081,6 +22081,31 @@
           "text": "callBridgeAnswer 的三份定义保留：它们的兜底拒绝码不同，属于各调用面的对外行为。",
           "constraints": [
             "合并前必须先有一项决定统一拒绝码"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0563",
+      "title": "ADR-0563 · canonicalJson 只有一个定义；base 层可 import base 层",
+      "status": "accepted（2026-11-29）",
+      "date": "2026-11-29",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "canonicalJson 的唯一定义在 apps/sage-shell/src/base/canonical-json.ts；它的输出是被摘要封存的数据格式。",
+          "constraints": [
+            "其他源文件不得定义 canonicalJson",
+            "不得改变任一输入的输出文本",
+            "拒绝非纯数据记录的变体使用另一个名字 canonicalPlainJson"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "base 层只可 import base 层内的模块；Node 内置模块与其他层仍然禁止。",
+          "constraints": [
+            "收窄 ADR-0550 的「base 层零 import」",
+            "base 层内的值导入环仍判红"
           ]
         }
       ]

@@ -215,9 +215,9 @@ function isJsonValue(value: unknown, seen = new WeakSet<object>()): value is Ext
   }
 }
 
-function canonicalJson(value: ExternalCapabilityJsonValue): string {
+function canonicalPlainJson(value: ExternalCapabilityJsonValue): string {
   if (Array.isArray(value)) {
-    return `[${value.map((member) => canonicalJson(member)).join(',')}]`
+    return `[${value.map((member) => canonicalPlainJson(member)).join(',')}]`
   }
   if (typeof value !== 'object' || value === null) {
     const encoded = JSON.stringify(value)
@@ -228,7 +228,7 @@ function canonicalJson(value: ExternalCapabilityJsonValue): string {
   if (record === undefined) throw new TypeError('Canonical JSON record is invalid.')
   return `{${[...record.keys]
     .sort(compareCodeUnits)
-    .map((key) => `${JSON.stringify(key)}:${canonicalJson(record.values[key] as ExternalCapabilityJsonValue)}`)
+    .map((key) => `${JSON.stringify(key)}:${canonicalPlainJson(record.values[key] as ExternalCapabilityJsonValue)}`)
     .join(',')}}`
 }
 
@@ -328,7 +328,7 @@ function readObservationFacts(
     negotiatedProtocolRevision: connection.negotiatedProtocolRevision,
   }
   if (connection.serverInfo !== undefined) {
-    facts.serverInfo = JSON.parse(canonicalJson(connection.serverInfo)) as ExternalCapabilityJsonObject
+    facts.serverInfo = JSON.parse(canonicalPlainJson(connection.serverInfo)) as ExternalCapabilityJsonObject
   }
   return facts
 }
@@ -436,7 +436,7 @@ export async function collectExternalCapabilityObservation(
       }
       if (tools.length > limits.maxTools) return failure('observation-tool-limit-exceeded')
 
-      const partialCanonical = canonicalJson(canonicalBody(facts, tools, pageCount))
+      const partialCanonical = canonicalPlainJson(canonicalBody(facts, tools, pageCount))
       if (Buffer.byteLength(partialCanonical, 'utf8') > limits.maxCanonicalBytes) {
         return failure('observation-byte-limit-exceeded')
       }
@@ -450,7 +450,7 @@ export async function collectExternalCapabilityObservation(
 
     if (invalidated) return failure('observation-invalidated')
     if (connectionFactsDrifted(connection, facts)) return failure('observation-invalidated')
-    const canonical = canonicalJson(canonicalBody(facts, tools, pageCount))
+    const canonical = canonicalPlainJson(canonicalBody(facts, tools, pageCount))
     const canonicalBytes = Buffer.byteLength(canonical, 'utf8')
     const snapshot = JSON.parse(canonical) as Omit<ExternalCapabilityObservationSnapshotV1, 'observationDigest' | 'canonicalBytes'>
     return success({
