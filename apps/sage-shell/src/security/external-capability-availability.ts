@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
 import { types as utilTypes } from 'node:util'
+import { compareCodeUnits } from '../base/ordering.js'
 
 export type ExternalCapabilityAvailabilityFailureCode =
   | 'availability-invalid'
@@ -165,10 +166,6 @@ type ParseResult<T> =
 interface ParsedTimestamp {
   readonly text: string
   readonly milliseconds: number
-}
-
-function compareCodeUnits(left: string, right: string): number {
-  return left < right ? -1 : left > right ? 1 : 0
 }
 
 function canonicalJson(value: unknown): string {

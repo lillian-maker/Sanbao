@@ -54,6 +54,7 @@ import {
   type RuntimeInventoryEvidenceBodyV2,
   type RuntimeInventoryEvidenceV2,
 } from '../security/compatibility.js'
+import { compareCodeUnits } from '../base/ordering.js'
 
 export type RuntimeInventoryUnavailableCode =
   | 'host-projection-unavailable'
@@ -140,10 +141,6 @@ function unavailable(code: RuntimeInventoryUnavailableCode, reason?: string): Ru
     code,
     reason: reason ?? UNAVAILABLE_REASONS[code],
   })
-}
-
-function compareStrings(left: string, right: string): number {
-  return left < right ? -1 : left > right ? 1 : 0
 }
 
 function freezeDeep<T>(value: T): T {
@@ -280,7 +277,7 @@ export function presetMembers(rows: readonly PmapComponentEvidence[]): readonly 
       contractHex: contentDigestOf(row.contractDigest).slice('sha256:'.length),
     })
   }
-  members.sort((left, right) => compareStrings(left.id, right.id) || compareStrings(left.trust, right.trust))
+  members.sort((left, right) => compareCodeUnits(left.id, right.id) || compareCodeUnits(left.trust, right.trust))
   return members
 }
 
@@ -376,7 +373,7 @@ export function buildCapabilityDescriptors(
     .filter((entry) => entry.state === 'approved'
       && Date.parse(entry.effectiveAt) <= evaluated
       && (entry.expiresAt === undefined || evaluated < Date.parse(entry.expiresAt)))
-    .sort((left, right) => compareStrings(left.capabilityId, right.capabilityId))
+    .sort((left, right) => compareCodeUnits(left.capabilityId, right.capabilityId))
   return entries.map((entry) => {
     const source = entry.descriptor.source
     if (!isImmutableVersionV2(entry.capabilityVersion)
@@ -405,10 +402,10 @@ export function buildCapabilityDescriptors(
 }
 
 function comparePmapRows(left: PmapComponentEvidence, right: PmapComponentEvidence): number {
-  const byComponent = compareStrings(left.component, right.component)
+  const byComponent = compareCodeUnits(left.component, right.component)
   if (byComponent !== 0) return byComponent
-  const byIdentity = compareStrings(left.identity ?? '', right.identity ?? '')
-  return byIdentity !== 0 ? byIdentity : compareStrings(left.provenance.source, right.provenance.source)
+  const byIdentity = compareCodeUnits(left.identity ?? '', right.identity ?? '')
+  return byIdentity !== 0 ? byIdentity : compareCodeUnits(left.provenance.source, right.provenance.source)
 }
 
 interface AssembledInventory {

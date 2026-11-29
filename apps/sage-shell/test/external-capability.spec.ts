@@ -1396,6 +1396,7 @@ describe('WT-02C.2C.1 external capability descriptor kernel', () => {
     expect(importSpecifiers).toEqual([
       'node:crypto',
       'node:util',
+      '../base/ordering.js',
     ])
     expect(source).not.toMatch(
       /\bimport\s*\(|\brequire\s*\(|\bexport\s+(?:type\s+)?(?:\*|\{[^}]*\})\s+from\s*['"]|process\.(?:env|cwd)\b|Date\.now|new Date|\bglobalThis\b|performance\.now|\bfetch\s*\(|\bset(?:Timeout|Interval)\s*\(|node:fs|node:path|host-process|runtime-inventory|capability-registry/iu,

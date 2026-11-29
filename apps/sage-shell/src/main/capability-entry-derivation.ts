@@ -9,10 +9,7 @@
 import { createHash } from 'node:crypto'
 
 import type { CapabilityRegistryEntryBodyV1 } from '../security/capability-registry.js'
-
-function compareStrings(left: string, right: string): number {
-  return left < right ? -1 : left > right ? 1 : 0
-}
+import { compareCodeUnits } from '../base/ordering.js'
 
 export function sha256ContentDigest(content: Uint8Array | string): string {
   return `sha256:${createHash('sha256').update(content).digest('hex')}`
@@ -31,7 +28,7 @@ export function capabilityOperationsProjection(
   entry: CapabilityRegistryEntryBodyV1,
 ): readonly Record<string, unknown>[] {
   return [...entry.operations]
-    .sort((left, right) => compareStrings(left.operationId, right.operationId))
+    .sort((left, right) => compareCodeUnits(left.operationId, right.operationId))
     .map((operation) => ({
       operationId: operation.operationId,
       adapter: {

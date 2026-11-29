@@ -8,6 +8,7 @@ import {
   sealExternalCapabilityArtifactSubject,
   type ExternalCapabilityArtifactSubjectV1,
 } from './external-capability.js'
+import { compareCodeUnits } from '../base/ordering.js'
 
 export type ExternalCapabilityArtifactObserverFailureCode =
   | 'artifact-manifest-invalid'
@@ -171,10 +172,6 @@ interface ComponentObservation {
   readonly component: ExternalCapabilityExecutionComponentV1
   readonly entries: readonly InternalEntry[]
   readonly artifactDigest: string
-}
-
-function compareCodeUnits(left: string, right: string): number {
-  return left < right ? -1 : left > right ? 1 : 0
 }
 
 function canonicalJson(value: unknown): string {

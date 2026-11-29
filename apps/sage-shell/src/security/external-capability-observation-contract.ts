@@ -6,6 +6,7 @@ import type {
   ExternalCapabilityJsonValue,
   ExternalCapabilityProtocolRevision,
 } from './external-capability.js'
+import { compareCodeUnits } from '../base/ordering.js'
 
 /**
  * Contract-only invalidation signals. A future bridge-owned adapter may map
@@ -140,10 +141,6 @@ interface ObservationFacts {
   readonly connectionGeneration: string
   readonly negotiatedProtocolRevision: ExternalCapabilityProtocolRevision
   readonly serverInfo?: ExternalCapabilityJsonObject
-}
-
-function compareCodeUnits(left: string, right: string): number {
-  return left < right ? -1 : left > right ? 1 : 0
 }
 
 function freezeDeep<T>(value: T): T {

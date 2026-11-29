@@ -86,6 +86,7 @@ export const LAYER_EXCEPTIONS = Object.freeze([
 export const CANONICAL_PRIMITIVES = Object.freeze({
   isRecord: 'base/record.ts',
   isIso: 'base/time.ts',
+  compareCodeUnits: 'base/ordering.ts',
   readEnvelope: 'main/atomic-json-store.ts',
   writeEnvelope: 'main/atomic-json-store.ts',
   mintId: 'main/atomic-json-store.ts',
@@ -99,6 +100,7 @@ const HOST_LIB_LIST = /export const HOST_LIB_FILES = \[([\s\S]*?)\] as const/u
 /** Retired synonym → the canonical primitive that replaced it. Declaring a retired name is a violation. */
 export const RETIRED_SYNONYMS = Object.freeze({
   isRecordValue: 'isRecord',
+  compareStrings: 'compareCodeUnits',
 })
 
 const SOURCE_FILE = /\.(?:ts|tsx|cts)$/u

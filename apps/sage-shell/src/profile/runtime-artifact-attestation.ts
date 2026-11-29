@@ -21,6 +21,7 @@ import { spawnSync } from 'node:child_process'
 import { tmpdir } from 'node:os'
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { types as utilTypes } from 'node:util'
+import { compareCodeUnits } from '../base/ordering.js'
 
 export const RUNTIME_ARTIFACT_ATTESTATION_FILE = 'runtime-artifact-attestation.json'
 
@@ -130,10 +131,6 @@ interface ScanResult {
   readonly artifactSetDigest: string
   readonly installerMetadata: readonly InstallerMetadataFileV1[]
   readonly installerMetadataDigest: string
-}
-
-function compareStrings(left: string, right: string): number {
-  return left < right ? -1 : left > right ? 1 : 0
 }
 
 function digestBytes(content: Uint8Array | string): string {
@@ -264,7 +261,7 @@ function parseInstalledArtifactSet(value: unknown): InstalledArtifactSetV1 | und
     paths.add(entry.path)
     entries.push(entry)
   }
-  entries.sort((left, right) => compareStrings(left.path, right.path))
+  entries.sort((left, right) => compareCodeUnits(left.path, right.path))
   return {
     schemaVersion: INSTALLED_ARTIFACT_SET_SCHEMA,
     canonicalizationVersion: CANONICALIZATION_VERSION,
@@ -674,7 +671,7 @@ async function scanPaths(profileDir: string, normalizeRoot: string): Promise<Sca
         `sage shell: installed artifact directory changed type: ${directory}`,
       )
     }
-    const namesBefore = (await readdir(directory)).sort(compareStrings)
+    const namesBefore = (await readdir(directory)).sort(compareCodeUnits)
     const subjectNamesBefore = namesBefore.filter((name) => !AMBIENT_METADATA_NAMES.has(name))
     // ADR-0167 D8 (2026-10-17): dropping the directory stat comparison removes the only signal
     // that noticed a *persistent* same-name replacement of an already-hashed entry. The directory
@@ -727,7 +724,7 @@ async function scanPaths(profileDir: string, normalizeRoot: string): Promise<Sca
         )
       }
     }
-    const namesAfter = (await readdir(directory)).sort(compareStrings)
+    const namesAfter = (await readdir(directory)).sort(compareCodeUnits)
     const subjectNamesAfter = namesAfter.filter((name) => !AMBIENT_METADATA_NAMES.has(name))
     const after = await lstat(directory, { bigint: true })
     if (!sameDirectoryIdentity(before, after)
@@ -759,8 +756,8 @@ async function scanPaths(profileDir: string, normalizeRoot: string): Promise<Sca
       `sage shell: installed artifact root has no portable runtime entries: ${nodeModulesRoot}`,
     )
   }
-  entries.sort((left, right) => compareStrings(left.path, right.path))
-  installerMetadata.sort((left, right) => compareStrings(left.path, right.path))
+  entries.sort((left, right) => compareCodeUnits(left.path, right.path))
+  installerMetadata.sort((left, right) => compareCodeUnits(left.path, right.path))
   const artifactSet: InstalledArtifactSetV1 = {
     schemaVersion: INSTALLED_ARTIFACT_SET_SCHEMA,
     canonicalizationVersion: CANONICALIZATION_VERSION,

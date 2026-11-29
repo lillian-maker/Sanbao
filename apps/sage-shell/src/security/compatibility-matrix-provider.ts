@@ -8,6 +8,7 @@ import {
   type CompatibilityMatrixV2ProviderResult,
   type CompatibilityMatrixV2Revocation,
 } from './compatibility.js'
+import { compareCodeUnits } from '../base/ordering.js'
 
 export interface CompatibilityMatrixBundleArtifactV2 {
   readonly matrixId: string
@@ -165,10 +166,6 @@ interface ParsedBundleState {
 }
 
 type ParsedResult<T> = CompatibilityMatrixProviderParseResultV2<T>
-
-function compareStrings(left: string, right: string): number {
-  return left < right ? -1 : left > right ? 1 : 0
-}
 
 function hashUrn(namespace: string, canonical: string): string {
   const digest = createHash('sha256').update(canonical, 'utf8').digest('hex')
@@ -435,7 +432,7 @@ function normalizeBundleBody(
     matrixIds.add(parsed.value.matrixId)
     artifacts.push(parsed.value)
   }
-  artifacts.sort((left, right) => compareStrings(left.matrixId, right.matrixId))
+  artifacts.sort((left, right) => compareCodeUnits(left.matrixId, right.matrixId))
   const body: CompatibilityMatrixBundleBodyV2 = {
     schemaVersion: BUNDLE_SCHEMA_VERSION,
     canonicalizationVersion: BUNDLE_CANONICALIZATION_VERSION,
@@ -515,7 +512,7 @@ function normalizeRevocationSourceBody(
     matrixIds.add(parsed.value.matrixId)
     entries.push(parsed.value)
   }
-  entries.sort((left, right) => compareStrings(left.matrixId, right.matrixId))
+  entries.sort((left, right) => compareCodeUnits(left.matrixId, right.matrixId))
   const body: CompatibilityMatrixRevocationSourceBodyV2 = {
     schemaVersion: REVOCATION_SOURCE_SCHEMA_VERSION,
     canonicalizationVersion: REVOCATION_SOURCE_CANONICALIZATION_VERSION,

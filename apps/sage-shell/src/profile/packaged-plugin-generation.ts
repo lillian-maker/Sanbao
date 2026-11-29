@@ -45,13 +45,10 @@ import {
   type ProfileReceiptFile,
 } from './materialize.js'
 import { normalizeInstalledProfile } from './installed-profile-normalization.js'
+import { compareCodeUnits } from '../base/ordering.js'
 
 function sha256(content: Uint8Array): string {
   return createHash('sha256').update(content).digest('hex')
-}
-
-function compareStrings(left: string, right: string): number {
-  return left < right ? -1 : left > right ? 1 : 0
 }
 
 function isLiteralRelativePath(value: string): boolean {
@@ -97,7 +94,7 @@ async function readOwnedReceiptPaths(profileDir: string, resealed: ReadonlySet<s
     const path = (row as { path?: unknown }).path
     if (typeof path === 'string' && isLiteralRelativePath(path) && !resealed.has(path)) paths.push(path)
   }
-  return paths.sort(compareStrings)
+  return paths.sort(compareCodeUnits)
 }
 
 export interface PackagedGenerationMaterializeInput {
@@ -206,7 +203,7 @@ export async function materializePackagedPluginGeneration(
       ...expectedFiles,
       { path: RUNTIME_ARTIFACT_ATTESTATION_FILE, sha256: sha256(await readFile(attestationPath)) },
       ...overlayFiles,
-    ].sort((left, right) => compareStrings(left.path, right.path))
+    ].sort((left, right) => compareCodeUnits(left.path, right.path))
     const manifestSha256 = await writeProfileReceipt(stage, generation, receiptFiles)
     const verifiedManifestSha256 = await validateSealedProfileReceipt(stage, generation, receiptFiles)
     if (manifestSha256 !== verifiedManifestSha256) {

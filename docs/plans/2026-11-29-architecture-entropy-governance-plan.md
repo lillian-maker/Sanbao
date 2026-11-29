@@ -91,17 +91,17 @@ source: human+ai
 | G-01 | 分层依赖方向 | 门禁执行层归属、方向、指名接缝与值导入环；消除 `profile → main` | 低：2 个文件迁移，11 处 import | 已完成：[ADR-0549](../adr/ADR-0549.md) |
 | G-02 | `isRecord` 规范实现 | `base/record.ts` 单一定义；114 处定义改为 import；门禁禁止重复定义 | 中：113 个文件各改 2 处 | 已完成：[ADR-0550](../adr/ADR-0550.md) |
 | G-03 | 密封账本读写 | 8 个信封 store 的读写归一到 `main/atomic-json-store.ts`；其余 39 个手写原子写并入 G-09 逐个比对 | 中：store 文件是活跃开发面 | 已完成：[ADR-0551](../adr/ADR-0551.md) |
-| G-04 | security 内核编解码原语 | 逐个比对 9 个内核文件的 `freezeDeep`、`exact*`、`inspectPlainRecord`、`canonicalJson`；相同语义归一 | 低：security 目录近期改动少 | 待确认：见 §5 第 5 条 |
+| G-04 | security 内核编解码原语 | 逐个比对 9 个内核文件的 `freezeDeep`、`exact*`、`inspectPlainRecord`、`canonicalJson`；相同语义归一；每次同步对应 spec 的 import 允许列表 | 低：security 目录近期改动少 | 未开始（用户已放开 import 防火墙，见 [ADR-0553](../adr/ADR-0553.md)） |
 | G-05 | 哈希原语 | `sha256`（profile 6 份，1 种写法）与 `sha256Hex`（5 份）归一；需要先定一个可依赖 `node:crypto` 的归属层 | 低 | 未开始 |
 | G-06 | renderer 请求原语 | `post`、`timeoutSignal`、`identityRefusal` 归一为一个 client 原语模块 | 高：renderer 是会话改版的活跃面，包体预算余量小 | 未开始 |
 | G-07 | 桥应答归一 | main 的 12 份 `asAnswer` 与 `callBridgeAnswer` 归一 | 中 | 未开始 |
 | G-08 | 基座版本单一来源 | 一个常量源；文案插值；生成链与门禁对齐 | 中：触及生成文件与 `plugin-market-registry` 门禁 | 未开始 |
 | G-09 | 数据文件路径与原子写单一来源 | 多模块共享的数据文件名收敛到一个路径模块，并登记每个文件的唯一写者；其余 39 个手写原子写逐个比对后并入 `writeAtomicJson0600` | 中 | 未开始 |
-| G-10 | 业务逻辑迁出界面目录 | `expert-skill-bundles`、`overseas-commerce-engine`、`relay-hub-engine` 迁出 `product/app/desktop/` | 高：大文件移动，与会话改版并行 | 待确认 |
-| G-11 | `main/` 与 `desktop/` 按模块分目录 | 按 §1 的产品模块建子目录 | 高：近 400 个文件移动 | 待确认 |
+| G-10 | 业务逻辑迁出界面目录 | `expert-skill-bundles`、`overseas-commerce-engine`、`relay-hub-engine` 迁出 `product/app/desktop/` | 高：大文件移动，与会话改版并行 | 阻塞：用户决定等并行会话任务完成后再做 |
+| G-11 | `main/` 与 `desktop/` 按模块分目录 | 按 §1 的产品模块建子目录 | 高：近 400 个文件移动 | 阻塞：用户决定等并行会话任务完成后再做 |
 | G-12 | 环境变量与日志的统一入口 | 一个读取模块；一个日志接口 | 低 | 未开始 |
 | G-13 | 干净检出可验证 | 列出并消除未跟踪的构建与测试输入 | 低 | 待确认 |
-| G-14 | 码元序比较原语 | `compareCodeUnits`（security 7 份）与 `compareStrings`（main、profile、security 共 8 份）是同一个函数；归一到 `base/` | 低 | 待确认：见 §5 第 5 条 |
+| G-14 | 码元序比较原语 | `compareCodeUnits` 与 `compareStrings` 共 15 份归一到 `base/ordering.ts` | 低 | 已完成：[ADR-0553](../adr/ADR-0553.md) |
 | G-15 | store 的小原语 | `isIso`（7 份）归一到 `base/time.ts`；`mintId`（5 份）归一到 `main/atomic-json-store.ts`。`nullableString` 与 `adoptablePath`（`main/domain/` 各 3 份）未做 | 中 | 部分完成：[ADR-0552](../adr/ADR-0552.md) |
 
 ## 4. 进度
@@ -116,14 +116,23 @@ source: human+ai
 | 2026-11-29 | G-02 补充 | 门禁新增「已退役同义名」规则：`isRecordValue` 再次定义时判红 | `scripts/gates/sage-architecture-rules.mjs` 的 `RETIRED_SYNONYMS` |
 | 2026-11-29 | G-15 | `isIso` 7 → 1，`mintId` 5 → 1。第一次 `pnpm run gate` 64/65：单测段 `bundled-profile.spec.ts` 1 项失败（负载 24.68/12.84/11.12）；该 spec 单独运行 11/11 通过，原因未确认。负载回落后重跑 65/65，退出码 0 | [ADR-0552](../adr/ADR-0552.md)、[Note](../notes/implemented/architecture/2026-11-29-canonical-store-primitives.md) |
 | 2026-11-29 | 合入活跃分支 | 合入 `1a3c6bb1` 后 `pnpm run gate` 64/65：`adr-note-links` 判红，原因是该提交的 ADR-0548 指向的 Note `2026-11-28-sanbao1-approval-persist-design-gap.md` 正文未回引 ADR-0548。该文件不属于本轮改动，本轮不修。其余 64 项通过 | 失败读数：`正文未引用 ADR-0548（由 docs/adr/ADR-0548.md 指向）` |
+| 2026-11-29 | G-14 | 用户放开 security 内核对 `base/` 的 import 后重做：比较函数定义 15 → 1；单测 4111 项通过；`pnpm run gate` 64/65，唯一失败项是合入 `1a3c6bb1` 带来的 `adr-note-links`（同上一行） | [ADR-0553](../adr/ADR-0553.md)、[Note](../notes/implemented/architecture/2026-11-29-canonical-code-unit-ordering.md) |
 
 ## 5. 待确认
 
-- G-10、G-11 属于大范围移动。它们与当前活跃分支的会话改版冲突面大。需要用户指定窗口期。
-- G-13：`assets/fonts/` 是否入库；Note 对未跟踪草稿的链接改为入库副本还是删除链接。
-- ADR 编号：本轮最初用 ADR-0548–0551。活跃分支在 `1a3c6bb1` 占用了 ADR-0548，本轮已整体顺延为 ADR-0549–0552，并合入该提交。活跃分支再新增 ADR 时，合并前需要再次顺延；涉及文件为 4 篇 ADR、4 篇 Note、`docs/adr/README.md`、`docs/architecture.md`、`ADR-0477` 的指针、`scripts/gate.mjs`、`scripts/gates/sage-architecture-rules.mjs`、`src/base/record.ts`、`src/base/time.ts`，`decisions.json` 用脚本重新生成。
-- [ADR-0160](../adr/ADR-0160.md) D1「不创建 worktree」是否仅限 BASE 重建批次。
-- security 内核的 import 防火墙：3 个 spec 把内核文件的 import 列表钉成逐项相等。G-04 与 G-14 需要内核 import `base/` 的零依赖模块。需要用户决定：把 `../base/*.js` 加入允许列表，或保持内核单文件自包含并接受内核内的重复定义。
+当前没有待用户决定的事项。
+
+### 已决定（用户，2026-11-29）
+
+- security 内核允许 import `../base/*.js`。G-04 与 G-14 继续（[ADR-0553](../adr/ADR-0553.md)）。
+- G-10、G-11 等并行会话任务执行完成后再做。
+- 治理分支等并行会话执行完成后再合入活跃分支。在那之前不推送、不合入。
+- `assets/fonts/` 入库；指向未跟踪草稿的 Note 链接由本轮按推荐方案处置（G-13）。
+
+### 合入时的固定动作
+
+- ADR 编号：本轮最初用 ADR-0548–0551。活跃分支在 `1a3c6bb1` 占用了 ADR-0548，本轮已顺延并合入该提交。活跃分支再新增 ADR 时，合并前需要再次顺延本轮的 ADR；涉及文件为各篇 ADR 与 Note、`docs/adr/README.md`、`docs/architecture.md`、`ADR-0477` 的指针、`scripts/gate.mjs`、`scripts/gates/sage-architecture-rules.mjs`、`src/base/*.ts` 的注释，`decisions.json` 用脚本重新生成。
+- [ADR-0160](../adr/ADR-0160.md) D1 的约束写「不创建 worktree」。本轮按用户指令在隔离 worktree 执行；该约束是否仅限 BASE 重建批次，未确认。
 
 ## 6. 执行环境说明
 

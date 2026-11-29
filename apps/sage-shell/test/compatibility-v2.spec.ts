@@ -1393,6 +1393,7 @@ describe('WT-02C.1B compatibility resolver v2', () => {
       'node:crypto',
       'node:util',
       '../domain/business-matter.js',
+      '../base/ordering.js',
     ])
     expect(source).not.toMatch(
       /\bimport\s*\(|\brequire\s*\(|process\.env|Date\.now|\bfetch\s*\(/u,

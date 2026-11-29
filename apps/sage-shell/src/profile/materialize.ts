@@ -28,6 +28,7 @@ import {
   createRuntimeArtifactAttestation,
   verifyRuntimeArtifactAttestation,
 } from './runtime-artifact-attestation.js'
+import { compareCodeUnits } from '../base/ordering.js'
 
 export const PROFILE_MANIFEST_SCHEMA_VERSION = 1
 const GENERATION_NAME = /^[a-z0-9][a-z0-9-]{0,63}$/u
@@ -96,15 +97,11 @@ function sha256(content: Uint8Array): string {
   return createHash('sha256').update(content).digest('hex')
 }
 
-function compareStrings(left: string, right: string): number {
-  return left < right ? -1 : left > right ? 1 : 0
-}
-
 export function computeOwnedProfileDigest(files: readonly ProfileReceiptFile[]): string {
   const canonical = JSON.stringify({
     schemaVersion: 'sage.owned-profile-file-set.v1',
     files: [...files]
-      .sort((left, right) => compareStrings(left.path, right.path))
+      .sort((left, right) => compareCodeUnits(left.path, right.path))
       .map(file => ({ path: file.path, sha256: file.sha256 })),
   })
   return `sha256:${sha256(Buffer.from(canonical, 'utf8'))}`
@@ -517,7 +514,7 @@ export async function materializeProfile(input: MaterializeProfileInput): Promis
       ...expectedFiles,
       { path: RUNTIME_ARTIFACT_ATTESTATION_FILE, sha256: sha256(await readFile(attestationPath)) },
       ...overlayFiles,
-    ].sort((left, right) => compareStrings(left.path, right.path))
+    ].sort((left, right) => compareCodeUnits(left.path, right.path))
     const manifestSha256 = await writeProfileReceipt(stage, generation, receiptFiles)
     const verifiedManifestSha256 = await validateProfileReceipt(stage, generation, plan, receiptFiles)
     if (manifestSha256 !== verifiedManifestSha256) {

@@ -6,6 +6,7 @@ import type {
   EffectClass,
   VersionedIdentity,
 } from '../domain/business-matter.js'
+import { compareCodeUnits } from '../base/ordering.js'
 
 export type CompatibilityUnknownCode =
   | 'invalid-request'
@@ -205,10 +206,6 @@ interface ParsedRequest {
   readonly matrix: unknown
 }
 
-function compareStrings(left: string, right: string): number {
-  return left < right ? -1 : left > right ? 1 : 0
-}
-
 function exactRecord(
   value: unknown,
   expectedKeys: readonly string[],
@@ -361,9 +358,9 @@ function parseActionPolicies(value: unknown): readonly ActionPolicy[] | undefine
     policies.push(policy)
   }
   return policies.sort((left, right) => {
-    const byScope = compareStrings(left.actionScope, right.actionScope)
+    const byScope = compareCodeUnits(left.actionScope, right.actionScope)
     if (byScope !== 0) return byScope
-    const byEffect = compareStrings(left.effectClass, right.effectClass)
+    const byEffect = compareCodeUnits(left.effectClass, right.effectClass)
     if (byEffect !== 0) return byEffect
     return Number(left.requiresDecision) - Number(right.requiresDecision)
   })
@@ -402,7 +399,7 @@ function parseTargetCapabilities(
     identities.add(capability.identity)
     capabilities.push(capability)
   }
-  return capabilities.sort((left, right) => compareStrings(left.identity, right.identity))
+  return capabilities.sort((left, right) => compareCodeUnits(left.identity, right.identity))
 }
 
 function parseRuntimeCapability(value: unknown): RuntimeCapabilityIdentity | undefined {
@@ -444,7 +441,7 @@ function parseRuntimeCapabilities(
     identities.add(capability.identity)
     capabilities.push(capability)
   }
-  return capabilities.sort((left, right) => compareStrings(left.identity, right.identity))
+  return capabilities.sort((left, right) => compareCodeUnits(left.identity, right.identity))
 }
 
 function parseTargetBody(value: unknown): CompatibilityTargetBody | undefined {
@@ -712,7 +709,7 @@ function compareRules(left: CompatibilityMatrixRule, right: CompatibilityMatrixR
     'reasonCode',
     'reason',
   ] as const) {
-    const compared = compareStrings(left[key], right[key])
+    const compared = compareCodeUnits(left[key], right[key])
     if (compared !== 0) return compared
   }
   return 0
@@ -939,7 +936,7 @@ function parseRevocations(
     matrixIds.add(matrixId)
     revocations.push({ matrixId, revokedAt, reasonCode })
   }
-  return revocations.sort((left, right) => compareStrings(left.matrixId, right.matrixId))
+  return revocations.sort((left, right) => compareCodeUnits(left.matrixId, right.matrixId))
 }
 
 function parseProviderResult(value: unknown): CompatibilityMatrixProviderResult | undefined {
@@ -1545,7 +1542,7 @@ function parseCapabilityRequirementsV2(
     identities.add(capability.identity)
     capabilities.push(capability)
   }
-  return capabilities.sort((left, right) => compareStrings(left.identity, right.identity))
+  return capabilities.sort((left, right) => compareCodeUnits(left.identity, right.identity))
 }
 
 function parseRuntimeCapabilitiesV2(
@@ -1561,7 +1558,7 @@ function parseRuntimeCapabilitiesV2(
     identities.add(capability.identity)
     capabilities.push(capability)
   }
-  return capabilities.sort((left, right) => compareStrings(left.identity, right.identity))
+  return capabilities.sort((left, right) => compareCodeUnits(left.identity, right.identity))
 }
 
 function parseTargetSemanticBodyV2(
@@ -2087,7 +2084,7 @@ function compareMatrixRulesV2(
     'reasonCode',
     'reason',
   ] as const) {
-    const compared = compareStrings(left[key], right[key])
+    const compared = compareCodeUnits(left[key], right[key])
     if (compared !== 0) return compared
   }
   return 0
@@ -2176,7 +2173,7 @@ function parseMatrixRevocationsV2(
     matrixIds.add(matrixId)
     revocations.push({ matrixId, revokedAt, reasonCode, provenanceDigest })
   }
-  return revocations.sort((left, right) => compareStrings(left.matrixId, right.matrixId))
+  return revocations.sort((left, right) => compareCodeUnits(left.matrixId, right.matrixId))
 }
 
 function parseMatrixProviderResultV2(

@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 import { types as utilTypes } from 'node:util'
 
 import type { EffectClass } from '../domain/business-matter.js'
+import { compareCodeUnits } from '../base/ordering.js'
 
 export type CompatibilityTargetRequirementStateV1 = 'active' | 'revoked'
 
@@ -224,10 +225,6 @@ type ParseResult<T> =
   | Readonly<{ readonly ok: true; readonly value: T }>
   | Readonly<{ readonly ok: false; readonly code: CompatibilityTargetRequirementFailureCodeV1 }>
 
-function compareStrings(left: string, right: string): number {
-  return left < right ? -1 : left > right ? 1 : 0
-}
-
 function canonicalJson(value: unknown): string {
   if (Array.isArray(value)) return `[${value.map((item) => canonicalJson(item)).join(',')}]`
   if (typeof value !== 'object' || value === null) {
@@ -237,7 +234,7 @@ function canonicalJson(value: unknown): string {
   }
   const record = value as Record<string, unknown>
   return `{${Object.keys(record)
-    .sort(compareStrings)
+    .sort(compareCodeUnits)
     .map((key) => `${JSON.stringify(key)}:${canonicalJson(record[key])}`)
     .join(',')}}`
 }
@@ -433,7 +430,7 @@ function parseActionRequirements(value: unknown): ParseResult<readonly Compatibi
     seen.add(actionScope)
     actions.push({ actionScope, effectClass: effectClass as EffectClass, requiresDecision })
   }
-  actions.sort((left, right) => compareStrings(left.actionScope, right.actionScope))
+  actions.sort((left, right) => compareCodeUnits(left.actionScope, right.actionScope))
   return { ok: true, value: actions }
 }
 
@@ -456,7 +453,7 @@ function parsePolicyRequirements(
     seen.add(identity)
     policies.push({ identity, version, digest: digestValue })
   }
-  policies.sort((left, right) => compareStrings(left.identity, right.identity))
+  policies.sort((left, right) => compareCodeUnits(left.identity, right.identity))
   return { ok: true, value: policies }
 }
 
@@ -633,7 +630,7 @@ function parseRequirementBody(value: unknown): ParseResult<CompatibilityTargetRe
   if (revokedAt !== undefined && Date.parse(revokedAt) < effectiveMillis) {
     return { ok: false, code: 'requirement-entry-invalid' }
   }
-  capabilities.sort((left, right) => compareStrings(left.identity, right.identity))
+  capabilities.sort((left, right) => compareCodeUnits(left.identity, right.identity))
   return {
     ok: true,
     value: {
@@ -762,7 +759,7 @@ function parseSnapshotBody(
   if (Date.parse(publicationDecision.decidedAt) > Date.parse(createdAt)) {
     return { ok: false, code: 'requirement-snapshot-lineage-invalid' }
   }
-  entries.sort((left, right) => compareStrings(left.requirementId, right.requirementId))
+  entries.sort((left, right) => compareCodeUnits(left.requirementId, right.requirementId))
   return {
     ok: true,
     value: {

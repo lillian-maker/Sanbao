@@ -10,6 +10,7 @@ import {
   computeCompatibilityMatrixIdV2,
   type CompatibilityMatrixV2,
 } from './compatibility.js'
+import { compareCodeUnits } from '../base/ordering.js'
 
 export type CompatibilityEvaluationEvidenceOutcomeV1 =
   | 'equivalent'
@@ -202,10 +203,6 @@ type ParseResult<T> =
 interface ParsedTimestamp {
   readonly text: string
   readonly milliseconds: number
-}
-
-function compareCodeUnits(left: string, right: string): number {
-  return left < right ? -1 : left > right ? 1 : 0
 }
 
 function hashUrn(namespace: string, canonical: string): string {

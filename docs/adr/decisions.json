@@ -21773,6 +21773,32 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0553",
+      "title": "ADR-0553 · 码元序比较只有一个定义，security 内核允许 import base 层",
+      "status": "accepted（2026-11-29）",
+      "date": "2026-11-29",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "security 内核文件允许 import base 层模块；对应 spec 的 import 允许列表保持逐项相等，每新增一项都要同步修改 spec。",
+          "constraints": [
+            "base 层零 import 是放开的前提",
+            "不得把逐项相等放宽为模式匹配",
+            "内核不得 import base 之外的新模块"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "compareCodeUnits 的唯一定义在 apps/sage-shell/src/base/ordering.ts：UTF-16 码元序。",
+          "constraints": [
+            "不得改用 localeCompare 或 Intl.Collator",
+            "compareStrings 是已退役同义名，再次定义判红",
+            "其他源文件不得定义同名函数或常量"
+          ]
+        }
+      ]
     }
   ]
 }
