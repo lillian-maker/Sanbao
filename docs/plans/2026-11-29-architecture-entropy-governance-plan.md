@@ -115,6 +115,7 @@ source: human+ai
 | 2026-11-29 | G-14 | 已回退，未提交。迁移后 3 项单测失败：`compatibility.spec.ts`、`compatibility-v2.spec.ts`、`external-capability.spec.ts` 断言 security 内核文件的 import 列表逐项相等，新增 `../base/ordering.js` 即判红。该断言是既有合同，本轮不改 | 失败读数：`expected [ 'node:crypto', 'node:util', …(2) ] to deeply equal [ 'node:crypto', 'node:util', …(1) ]` |
 | 2026-11-29 | G-02 补充 | 门禁新增「已退役同义名」规则：`isRecordValue` 再次定义时判红 | `scripts/gates/sage-architecture-rules.mjs` 的 `RETIRED_SYNONYMS` |
 | 2026-11-29 | G-15 | `isIso` 7 → 1，`mintId` 5 → 1。第一次 `pnpm run gate` 64/65：单测段 `bundled-profile.spec.ts` 1 项失败（负载 24.68/12.84/11.12）；该 spec 单独运行 11/11 通过，原因未确认。负载回落后重跑 65/65，退出码 0 | [ADR-0552](../adr/ADR-0552.md)、[Note](../notes/implemented/architecture/2026-11-29-canonical-store-primitives.md) |
+| 2026-11-29 | 合入活跃分支 | 合入 `1a3c6bb1` 后 `pnpm run gate` 64/65：`adr-note-links` 判红，原因是该提交的 ADR-0548 指向的 Note `2026-11-28-sanbao1-approval-persist-design-gap.md` 正文未回引 ADR-0548。该文件不属于本轮改动，本轮不修。其余 64 项通过 | 失败读数：`正文未引用 ADR-0548（由 docs/adr/ADR-0548.md 指向）` |
 
 ## 5. 待确认
 

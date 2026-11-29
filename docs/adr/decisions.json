@@ -21564,6 +21564,74 @@
       ]
     },
     {
+      "id": "ADR-0548",
+      "title": "ADR-0548 · session-core 保护效应 persist 分流：决定/控制类操作不铸 attempt",
+      "status": "draft（2026-11-29；用户已授权推进修复 ADR，待用户签认后转 accepted）",
+      "date": "2026-11-29",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "persist 按 createsAttempt = (operation === 'session.send') 分流：send 走 startAttempt 铸 attempt-started，其余走 recordSessionDecision 铸 session-op-recorded，不铸 attempt。",
+          "constraints": [
+            "分流点必须在 authority-entry 检查之后、requirement 声明之前",
+            "决定/控制分支必须保留 evidence 检查、reverify、historicalMatrix 派生、encode、appendAttempt 封印与 fail-closed 结果映射",
+            "决定/控制分支必须跳过 observedTurnEndEdge 与 requirement 载荷",
+            "不得触碰 send 专属 mode/idle 检查的 gating"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "新域事件 session-op-recorded 为零状态变动标记事件，载荷含 op/requestId/outcome/parentAttemptId?/actor 及信封标准字段。",
+          "constraints": [
+            "projector case 只纯追加投影，不得改 stage、不得动 activeAttemptId、pendingClarification、decisions[]",
+            "outcome 与持久化 append 结果严格分列，refusal 永不落盘",
+            "不得复用 decision-recorded 的 rejected→failed-retry 副作用"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "recordSessionDecision 守卫为 recordDecision 子集：assertNoConclusion、assertCurrentRevision、字段校验、duplicate decisionId/eventId。",
+          "constraints": [
+            "不得含 stage 门、activeAttemptId 检查、policy.requiresDecision 门、expiresAt 审批语义",
+            "派生字段必须确定性，满足 rehydrate 字节全等双检"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "codec 三处准入 EVENT_TYPES、assertEventRuntimeShape 两 switch、replayEvent；eventSchemaVersion 保持 1。",
+          "constraints": [
+            "旧版本二进制对新事件 fail-closed（unsupported-event-type）为可接受演化",
+            "新事件类型测试必须覆盖 round-trip、字节全等、projector 三用例"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "决定/控制分支 appendId 用独立命名空间 session-op:<requestId>；evidence 封印通道零 store 改动；evidence.attemptId 语义钉死为每请求操作身份。",
+          "constraints": [
+            "不得与 attempt 类共用 appendId 前缀",
+            "不得改 evidence schema 或 canonical bytes",
+            "新 append 路径必须落进 ADR-0288 D5 失败映射族"
+          ]
+        },
+        {
+          "id": "D6",
+          "text": "射程两段：第一段 session.send + approval/pending/queue/schedule 全部非 attempt ops；第二段非 session 家族 op 走独立治理票扩 publication requirement 快照。",
+          "constraints": [
+            "本 ADR 代码改动不得夹带 publication governance 数据变更",
+            "第二段完成前非 session 家族 op 维持 requirement 死点现状，不得以放宽准入绕过"
+          ]
+        },
+        {
+          "id": "D7",
+          "text": "ADR 关系：修订 ADR-0288 D2、扩展 ADR-0293 D5 pin（12→14 型）、扩展 ADR-0296（模式先例，无需修订）。",
+          "constraints": [
+            "ADR-0293 词汇表 pin 必须随实施更新计数",
+            "ADR-0288 D1/D3/D4/D5 纪律全部保留"
+          ]
+        }
+      ]
+    },
+    {
       "id": "ADR-0549",
       "title": "ADR-0549 · Sage Shell 分层依赖方向由门禁执行，并修复 profile → main 反向依赖",
       "status": "accepted（2026-11-29）",
