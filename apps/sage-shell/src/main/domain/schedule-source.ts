@@ -27,6 +27,7 @@ import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writ
 import { join } from 'node:path'
 
 import type { DomainTrigger } from './types.js'
+import { adoptablePath, nullableString } from './declaration-fields.js'
 
 import { createDeviceSealer } from '../matter/draft-store.js'
 import type { BridgeCaller } from '../workspace/workspace-adoption.js'
@@ -73,12 +74,6 @@ export interface DomainScheduleSourceDeps {
 
 const bounded = (value: unknown, max = 512): value is string =>
   typeof value === 'string' && value !== '' && value.length <= max
-
-const nullableString = (value: unknown, max = 512): value is string | null =>
-  value === null || (typeof value === 'string' && value.length <= max)
-
-const adoptablePath = (value: unknown): value is string =>
-  typeof value === 'string' && value.startsWith('/') && !value.includes('\u0000') && value.length <= 4096
 
 type ScheduleBindingsDocumentRead =
   | { readonly state: 'absent' | 'unreadable' }

@@ -29,7 +29,6 @@
  *    never a guessed pair.
  *  - Overlay bytes are immutable with the generation; a new generation mints anew.
  */
-import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { readFile, readdir, realpath, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -78,6 +77,7 @@ import {
   presetMembers,
   readPresetsManifest,
 } from './runtime-inventory-provider.js'
+import { sha256Hex } from '../../profile/digest.js'
 import { computeTargetSemanticFromRequirement } from './target-requirement-candidate.js'
 import { isRecord } from '../../base/record.js'
 
@@ -87,9 +87,6 @@ export const GENERATION_MATRIX_OVERLAY_FILE = 'compatibility-matrix-overlay.json
 /** The harness home patch layer's fixed name (upstream `join(context.home, 'cordis.patch.yml')`). */
 const HOME_PATCH_FILE = 'cordis.patch.yml'
 
-function sha256Hex(content: Uint8Array | string): string {
-  return createHash('sha256').update(content).digest('hex')
-}
 
 /* -------------------------------------------------------------------------- */
 /*  Admission-side: receipt-bound overlay load                                 */

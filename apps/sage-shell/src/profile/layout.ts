@@ -16,6 +16,7 @@ export const SEED_FILES = ['package.json', 'pnpm-workspace.yaml', 'pnpm-lock.yam
 export const HOST_LIB_FILES = [
   'base/record.js',
   'profile/paths.js',
+  'profile/digest.js',
   'protocol.js',
   'host/index.js',
   'host/bridge-endpoints.js',

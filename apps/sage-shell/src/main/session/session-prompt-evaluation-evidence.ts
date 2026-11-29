@@ -18,7 +18,6 @@
  *  The builder seals through the codec; anything malformed stays unbuilt (persist then answers
  *  unavailable). It performs no I/O and reads no clock.
  */
-import { createHash } from 'node:crypto'
 
 import {
   sealCompatibilityEvaluationEvidence,
@@ -30,6 +29,7 @@ import {
   type CompatibilityMatrixProviderAvailableV2,
   type CompatibilityMatrixRevocationSourceV2,
 } from '../../security/compatibility-matrix-provider.js'
+import { sha256Hex } from '../../profile/digest.js'
 
 export interface SessionPromptEvaluationEvidenceInput {
   readonly evaluationId: string
@@ -60,9 +60,6 @@ export type SessionPromptEvaluationEvidenceBuild =
     }
   | { readonly ok: false; readonly reason: string }
 
-function sha256Hex(value: string): string {
-  return createHash('sha256').update(value, 'utf8').digest('hex')
-}
 
 /** The canonical-matrix artifact forma: one hash, two namespaces. Single home — the evidence
  *  builder and the persist step's historical-matrix assembly must never disagree. */

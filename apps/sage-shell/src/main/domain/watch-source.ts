@@ -31,6 +31,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, s
 import { join, resolve } from 'node:path'
 
 import type { DomainTrigger } from './types.js'
+import { adoptablePath, nullableString } from './declaration-fields.js'
 
 import { createDeviceSealer } from '../matter/draft-store.js'
 import { isRecord } from '../../base/record.js'
@@ -82,12 +83,6 @@ export interface DomainWatchSourceDeps {
 
 const bounded = (value: unknown, max = 512): value is string =>
   typeof value === 'string' && value !== '' && value.length <= max
-
-const nullableString = (value: unknown, max = 512): value is string | null =>
-  value === null || (typeof value === 'string' && value.length <= max)
-
-const adoptablePath = (value: unknown): value is string =>
-  typeof value === 'string' && value.startsWith('/') && !value.includes('\u0000') && value.length <= 4096
 
 /** Rules are a device-local config: plain JSON, never minted by the app. An
  *  unreadable or invalid document is an empty rule set — the Source reports it

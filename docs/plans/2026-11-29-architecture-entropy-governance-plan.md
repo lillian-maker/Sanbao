@@ -92,7 +92,7 @@ source: human+ai
 | G-02 | `isRecord` 规范实现 | `base/record.ts` 单一定义；114 处定义改为 import；门禁禁止重复定义 | 中：113 个文件各改 2 处 | 已完成：[ADR-0550](../adr/ADR-0550.md) |
 | G-03 | 密封账本读写 | 8 个信封 store 的读写归一到 `main/atomic-json-store.ts`；其余 39 个手写原子写并入 G-09 逐个比对 | 中：store 文件是活跃开发面 | 已完成：[ADR-0551](../adr/ADR-0551.md) |
 | G-04 | security 内核编解码原语 | `freezeDeep` 14 处已归一到 `base/freeze.ts`。`exactRecord`（12 处、9 种变体）、`exactString`（10、9）、`exactArray`（7、6）、`exactTimestamp`（6、4）、`inspectPlainRecord`（9、8）、`canonicalJson`（8、6）、`hashUrn` / `digest`（9）未做：需要逐个比对报错文本与字段路径 | 低 | 部分完成：[ADR-0558](../adr/ADR-0558.md) |
-| G-05 | 哈希原语 | `sha256`（profile 6 份，1 种写法）与 `sha256Hex`（5 份）归一；需要先定一个可依赖 `node:crypto` 的归属层 | 低 | 未开始 |
+| G-05 | 哈希原语 | 命名的十六进制 SHA-256 定义 11 → 1（`profile/digest.ts`）。约 37 处内联调用未做：`security/` 不能依赖 `profile`，需要先定归属层 | 低 | 部分完成：[ADR-0561](../adr/ADR-0561.md) |
 | G-06 | renderer 请求原语 | `post`、`timeoutSignal`、`identityRefusal` 归一为一个 client 原语模块 | 高：renderer 是会话改版的活跃面，包体预算余量小 | 未开始 |
 | G-07 | 桥应答归一 | main 的 12 份 `asAnswer` 与 `callBridgeAnswer` 归一 | 中 | 未开始 |
 | G-08 | 基座版本单一来源 | 一个常量源；文案插值；生成链与门禁对齐 | 中：触及生成文件与 `plugin-market-registry` 门禁 | 未开始 |
@@ -103,7 +103,7 @@ source: human+ai
 | G-12 | 环境变量与日志的统一入口 | 一个读取模块；一个日志接口 | 低 | 未开始 |
 | G-13 | 干净检出可验证 | `assets/fonts/` 入库；Note 的草稿链接改为行内代码路径。`vendor/`、依赖安装与 Electron 二进制仍是本机步骤 | 低 | 已完成：[ADR-0554](../adr/ADR-0554.md) |
 | G-14 | 码元序比较原语 | `compareCodeUnits` 与 `compareStrings` 共 15 份归一到 `base/ordering.ts` | 低 | 已完成：[ADR-0553](../adr/ADR-0553.md) |
-| G-15 | store 的小原语 | `isIso`（7 份）归一到 `base/time.ts`；`mintId`（5 份）归一到 `main/atomic-json-store.ts`。`nullableString` 与 `adoptablePath`（`main/domain/` 各 3 份）未做 | 中 | 部分完成：[ADR-0552](../adr/ADR-0552.md) |
+| G-15 | store 的小原语 | `isIso`、`mintId` 已归一（[ADR-0552](../adr/ADR-0552.md)）；`nullableString` 与 `adoptablePath` 归一到 `main/domain/declaration-fields.ts` | 中 | 已完成：[ADR-0561](../adr/ADR-0561.md) |
 
 ## 4. 进度
 
@@ -130,6 +130,7 @@ source: human+ai
 | 2026-11-29 | Sanbao#1 实机验证 | 真实回合里审批 pending 时应答返回 `recorded`，被批准的命令执行完成；事项事件流为 `attempt-started` → `session-op-recorded` → `attempt-succeeded` | [实施记录](../notes/implemented/architecture/2026-11-29-session-op-recorded-implementation.md) |
 | 2026-11-29 | G-11b | 用户确认归属表后迁移 206 个文件；顶层源文件 `main/` 19、`desktop/` 14；`MODULE_ROSTERS` 进门禁并验证判红；脚本路径用例扩到探针与打包脚本；`pnpm run gate` 65/65，退出码 0 | [ADR-0560](../adr/ADR-0560.md)、[Note](../notes/implemented/architecture/2026-11-29-module-directories-and-roster.md) |
 | 2026-11-29 | 外部资料读取 | 读取飞书根文档列出的六个本机目录；产出匹配方案、规格与 11 张票（draft，决策 D1–D8 待用户确认） | [匹配方案](2026-11-29-external-assets-integration-plan.md) |
+| 2026-11-29 | G-05、G-15 | `sha256Hex` 命名定义 11 → 1；两个声明字段谓词 6 → 2；`pnpm run gate` 65/65，退出码 0 | [ADR-0561](../adr/ADR-0561.md) |
 
 ## 5. 待确认
 

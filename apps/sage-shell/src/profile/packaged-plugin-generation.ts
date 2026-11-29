@@ -14,7 +14,7 @@
  *  generation overlay row) are deleted before mutation and re-minted from the staged
  *  bytes — a packaged generation is never patched in place, exactly like the dev one. */
 
-import { createHash, randomUUID } from 'node:crypto'
+import { randomUUID } from 'node:crypto'
 import { existsSync, lstatSync, readFileSync } from 'node:fs'
 import { mkdir, readFile, rename, rm } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -46,10 +46,8 @@ import {
 } from './materialize.js'
 import { normalizeInstalledProfile } from './installed-profile-normalization.js'
 import { compareCodeUnits } from '../base/ordering.js'
+import { sha256Hex } from './digest.js'
 
-function sha256(content: Uint8Array): string {
-  return createHash('sha256').update(content).digest('hex')
-}
 
 function isLiteralRelativePath(value: string): boolean {
   return value.trim() === value && value !== '' && !value.includes('\\') && !value.includes('\u0000')
@@ -71,7 +69,7 @@ async function snapshotOwnedPaths(profileDir: string, paths: readonly string[]):
   return Promise.all(paths.map(async (path) => {
     const absolute = join(profileDir, path)
     assertRegularFile(absolute)
-    return { path, sha256: sha256(await readFile(absolute)) }
+    return { path, sha256: sha256Hex(await readFile(absolute)) }
   }))
 }
 
@@ -197,11 +195,11 @@ export async function materializePackagedPluginGeneration(
       }
       const absolute = join(stage, file.path)
       assertRegularFile(absolute)
-      return { path: file.path, sha256: sha256(readFileSync(absolute)) }
+      return { path: file.path, sha256: sha256Hex(readFileSync(absolute)) }
     })
     const receiptFiles = [
       ...expectedFiles,
-      { path: RUNTIME_ARTIFACT_ATTESTATION_FILE, sha256: sha256(await readFile(attestationPath)) },
+      { path: RUNTIME_ARTIFACT_ATTESTATION_FILE, sha256: sha256Hex(await readFile(attestationPath)) },
       ...overlayFiles,
     ].sort((left, right) => compareCodeUnits(left.path, right.path))
     const manifestSha256 = await writeProfileReceipt(stage, generation, receiptFiles)

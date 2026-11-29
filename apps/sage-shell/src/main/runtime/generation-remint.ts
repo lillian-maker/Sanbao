@@ -16,7 +16,7 @@
  *  activation are the only mutations, and a crash between them is healed by the next boot's
  *  `inspectGenerationPairing` → `ensureGenerationPairing` pass.
  */
-import { createHash, randomUUID } from 'node:crypto'
+import { randomUUID } from 'node:crypto'
 import { constants as fsConstants } from 'node:fs'
 import { cp, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { existsSync, readFileSync } from 'node:fs'
@@ -48,13 +48,11 @@ import {
   type GenerationMatrixOverlayMintResult,
 } from './generation-matrix-overlay.js'
 import { isRecord } from '../../base/record.js'
+import { sha256Hex } from '../../profile/digest.js'
 
 export { REMINT_CONTEXT_FILE, readRemintContext } from '../../profile/remint-context.js'
 export type { RemintContext, RemintContextRead } from '../../profile/remint-context.js'
 
-function sha256Hex(content: Uint8Array | string): string {
-  return createHash('sha256').update(content).digest('hex')
-}
 
 /** The patch digest the descriptor sees: absent file and present-but-empty are NOT the same —
  *  `computeOverlayPolicyDigest` maps undefined → null and any bytes → sha256. */

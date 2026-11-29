@@ -22035,6 +22035,31 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0561",
+      "title": "ADR-0561 · sha256Hex 与 Source 声明字段谓词各只有一个定义",
+      "status": "accepted（2026-11-29）",
+      "date": "2026-11-29",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "sha256Hex 的唯一定义在 apps/sage-shell/src/profile/digest.ts；名字 sha256 退役。",
+          "constraints": [
+            "其他源文件不得定义 sha256Hex 或 sha256",
+            "profile/digest.js 必须列在 HOST_LIB_FILES",
+            "base 层仍然零 import"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "nullableString 与 adoptablePath 的唯一定义在 apps/sage-shell/src/main/domain/declaration-fields.ts。",
+          "constraints": [
+            "只服务 Source 声明文件的字段校验",
+            "不得提升到 base 层"
+          ]
+        }
+      ]
     }
   ]
 }

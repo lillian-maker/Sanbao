@@ -27,6 +27,7 @@ import { existsSync, readFileSync, statSync } from 'node:fs'
 import { createServer, type Server } from 'node:http'
 
 import type { DomainTrigger } from './types.js'
+import { adoptablePath, nullableString } from './declaration-fields.js'
 import { isRecord } from '../../base/record.js'
 
 const SOURCES_VERSION = 'sage.domain.webhook.v1'
@@ -70,12 +71,6 @@ export interface DomainWebhookSourceDeps {
 
 const bounded = (value: unknown, max = 512): value is string =>
   typeof value === 'string' && value !== '' && value.length <= max
-
-const nullableString = (value: unknown, max = 512): value is string | null =>
-  value === null || (typeof value === 'string' && value.length <= max)
-
-const adoptablePath = (value: unknown): value is string =>
-  typeof value === 'string' && value.startsWith('/') && !value.includes('\u0000') && value.length <= 4096
 
 /** Same discipline as the other Source declaration files: plain JSON, device-
  *  local, never minted by the app. Invalid document = zero sources = no

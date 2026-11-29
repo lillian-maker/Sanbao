@@ -86,6 +86,9 @@ export const CANONICAL_PRIMITIVES = Object.freeze({
   isRecord: 'base/record.ts',
   isIso: 'base/time.ts',
   freezeDeep: 'base/freeze.ts',
+  sha256Hex: 'profile/digest.ts',
+  nullableString: 'main/domain/declaration-fields.ts',
+  adoptablePath: 'main/domain/declaration-fields.ts',
   compareCodeUnits: 'base/ordering.ts',
   readEnvelope: 'main/atomic-json-store.ts',
   writeEnvelope: 'main/atomic-json-store.ts',
@@ -101,6 +104,7 @@ const HOST_LIB_LIST = /export const HOST_LIB_FILES = \[([\s\S]*?)\] as const/u
 export const RETIRED_SYNONYMS = Object.freeze({
   isRecordValue: 'isRecord',
   compareStrings: 'compareCodeUnits',
+  sha256: 'sha256Hex',
 })
 
 /**

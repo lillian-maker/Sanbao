@@ -8,10 +8,10 @@
  * selection is the layered `config` of the `agent-default-model` row. Layers are resolved in
  * composition order — each bundle's `dsh.bundle.patch` files, the profile `cordis.patch.yml`,
  * then the shell overlay — and sliced as text blocks: no YAML engine, no `!!js` evaluation. */
-import { createHash } from 'node:crypto'
 import { join, relative } from 'node:path'
 import { overlayPath } from '../../profile/layout.js'
 import { freezeDeep } from '../../base/freeze.js'
+import { sha256Hex } from '../../profile/digest.js'
 
 export const PMAP_EVIDENCE_SCHEMA = 'sage.pmap-component-evidence.v1' as const
 export const PMAP_OBSERVATION_SCOPE = 'materialized-static' as const
@@ -82,9 +82,6 @@ const REASON = {
   packageEscapesProfile: 'package-tree-escapes-profile',
 } as const
 
-function sha256Hex(bytes: Buffer): string {
-  return createHash('sha256').update(bytes).digest('hex')
-}
 
 function urn(namespace: string, canonical: string): string {
   return `urn:sage:${namespace}:sha256:${sha256Hex(Buffer.from(canonical, 'utf8'))}`

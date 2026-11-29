@@ -4,6 +4,7 @@
 
 | 编号 | 标题 | 状态 | 决策记录 |
 | --- | --- | --- | --- |
+| ADR-0561 | `sha256Hex` 只有一个定义：`profile/digest.ts`（11 份命名定义 → 1，名字 `sha256` 退役；`base/` 仍零 import，内联调用不在范围）；Source 声明字段谓词 `nullableString` 与 `adoptablePath` 只在 `main/domain/declaration-fields.ts` 定义（6 → 2）；三个名字进 `CANONICAL_PRIMITIVES`，`profile/digest.js` 进 `HOST_LIB_FILES`。 | accepted（2026-11-29） | [Note](../notes/implemented/architecture/2026-11-29-canonical-digest-and-declaration-fields.md) |
 | ADR-0560 | `src/main/` 与 `src/product/app/desktop/` 的业务文件全部进模块子目录（按用户确认的归属表再迁 206 个文件；顶层只留 19 与 14 个组合根、入口与共用件）；顶层名单与模块目录名登记在 `sage-architecture-rules` 的 `MODULE_ROSTERS` 并由门禁执行（名单外的顶层文件、过期条目、未登记或空的模块目录都判红）；`runtime/` 迁移与打包输入脚本同一提交；逐文件归属表不保留。 | accepted（2026-11-29） | [Note](../notes/implemented/architecture/2026-11-29-module-directories-and-roster.md) |
 | ADR-0559 | ADR-0548 的 S3 不执行：逐项核实后，非 session 家族操作经前置准入与 main 侧 runner 生效，不经 persist 步；dispatch 步只能执行 9 个操作且其 actionScope 全部已声明；扩充 requirement 快照不解锁任何操作。不变量「dispatch 步能执行的操作必须已声明 actionScope」由用例执行。 | accepted（2026-11-29） | [Note](../notes/implemented/architecture/2026-11-29-session-op-s3-closure.md) |
 | ADR-0558 | `freezeDeep` 只有一个定义：`base/freeze.ts`，采用不执行访问器的描述符版（14 处 → 1；原有 10 处描述符版与 4 处取值版对纯数据对象同义）；`sage-architecture-rules` 登记规范原语；`external-capability.ts` 的 import 允许列表加 `../base/freeze.js`。 | accepted（2026-11-29） | [Note](../notes/implemented/architecture/2026-11-29-canonical-deep-freeze.md) |
