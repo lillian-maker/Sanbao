@@ -94,6 +94,7 @@ export const CANONICAL_PRIMITIVES = Object.freeze({
   exactString: 'base/exact-string.ts',
   exactTimestamp: 'base/exact-timestamp.ts',
   parseExactTimestamp: 'base/exact-timestamp.ts',
+  inspectPlainRecord: 'security/inspect-plain-record.ts',
   sha256Hex: 'profile/digest.ts',
   asBridgeAnswer: 'main/runtime/bridge-answer.ts',
   nullableString: 'main/domain/declaration-fields.ts',
@@ -108,6 +109,19 @@ export const CANONICAL_PRIMITIVES = Object.freeze({
 const HOST_ENTRY_MODULE = 'host/index'
 const HOST_LIB_LIST_FILE = 'profile/layout.ts'
 const HOST_LIB_LIST = /export const HOST_LIB_FILES = \[([\s\S]*?)\] as const/u
+
+/**
+ * Documented duplicate of a canonical primitive: `file` may define `name` even though its home is
+ * elsewhere. Shrink-only — an entry whose definition is gone must be deleted (a stale entry is a
+ * violation), and a new entry needs its own decision record.
+ */
+export const PRIMITIVE_EXCEPTIONS = Object.freeze([
+  {
+    file: 'profile/runtime-artifact-attestation.ts',
+    name: 'exactArray',
+    reason: 'profile may only import base (layer rule) and exactArray needs node:util isProxy, so the security-home canonical is unreachable; duplication recorded in ADR-0569',
+  },
+])
 
 /** Retired synonym → the canonical primitive that replaced it. Declaring a retired name is a violation. */
 export const RETIRED_SYNONYMS = Object.freeze({
@@ -374,6 +388,7 @@ export function checkSageArchitectureRules({
   rules = LAYER_RULES,
   exceptions = LAYER_EXCEPTIONS,
   primitives = CANONICAL_PRIMITIVES,
+  primitiveExceptions = PRIMITIVE_EXCEPTIONS,
   retired = RETIRED_SYNONYMS,
   rosters = MODULE_ROSTERS,
 }) {
@@ -389,6 +404,7 @@ export function checkSageArchitectureRules({
   const modules = new Set(files.map((file) => moduleIdOf(file.path)))
   const valueGraph = new Map([...modules].map((id) => [id, new Set()]))
   const usedExceptions = new Set()
+  const usedPrimitiveExceptions = new Set()
   let crossLayerImports = 0
 
   for (const file of files) {
@@ -427,6 +443,11 @@ export function checkSageArchitectureRules({
     }
     for (const [name, home] of Object.entries(primitives)) {
       if (file.path !== home && declaresPrimitive(clean, name)) {
+        const exception = primitiveExceptions.find((entry) => entry.file === file.path && entry.name === name)
+        if (exception !== undefined) {
+          usedPrimitiveExceptions.add(exception)
+          continue
+        }
         violations.push(`${file.path} 自行定义了 ${name}——它的唯一实现在 ${home}，请改为 import`)
       }
     }

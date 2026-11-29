@@ -12,6 +12,7 @@ import { freezeDeep } from '../base/freeze.js'
 import { hashUrn } from './hash-urn.js'
 import { exactString } from '../base/exact-string.js'
 import { exactTimestamp } from '../base/exact-timestamp.js'
+import { inspectPlainRecord } from './inspect-plain-record.js'
 
 export interface CompatibilityMatrixBundleArtifactV2 {
   readonly matrixId: string
@@ -153,11 +154,6 @@ const PROVIDER_FAILURE_REASONS: Readonly<
     'The requested matrix does not declare the requested stable digest pair.',
 }
 
-interface PlainRecordSnapshot {
-  readonly values: Readonly<Record<string, unknown>>
-  readonly keys: readonly string[]
-}
-
 interface ParsedMatrixArtifact extends CompatibilityMatrixBundleArtifactV2 {
   readonly matrix: CompatibilityMatrixV2
 }
@@ -185,44 +181,6 @@ function providerFailure(
     code,
     reason: PROVIDER_FAILURE_REASONS[code],
   })
-}
-
-function inspectPlainRecord(value: unknown): PlainRecordSnapshot | undefined {
-  try {
-    if (
-      typeof value !== 'object' ||
-      value === null ||
-      Array.isArray(value) ||
-      utilTypes.isProxy(value) ||
-      Object.getPrototypeOf(value) !== Object.prototype
-    ) {
-      return undefined
-    }
-    const descriptors = Object.getOwnPropertyDescriptors(value) as unknown as Record<
-      PropertyKey,
-      PropertyDescriptor
-    >
-    const keys = Reflect.ownKeys(descriptors)
-    if (keys.some((key) => typeof key !== 'string')) return undefined
-    const values: Record<string, unknown> = Object.create(null)
-    const names: string[] = []
-    for (const key of keys) {
-      if (typeof key !== 'string') return undefined
-      const descriptor = descriptors[key]
-      if (
-        descriptor === undefined ||
-        !Object.hasOwn(descriptor, 'value') ||
-        descriptor.enumerable !== true
-      ) {
-        return undefined
-      }
-      values[key] = descriptor.value
-      names.push(key)
-    }
-    return { values, keys: names }
-  } catch {
-    return undefined
-  }
 }
 
 function exactRecord(

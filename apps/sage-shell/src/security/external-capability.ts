@@ -3,6 +3,7 @@ import { compareCodeUnits } from '../base/ordering.js'
 import { freezeDeep } from '../base/freeze.js'
 import { canonicalJson } from '../base/canonical-json.js'
 import { hashUrn } from './hash-urn.js'
+import { inspectPlainRecord } from './inspect-plain-record.js'
 
 export type ExternalCapabilityKernelFailureCode =
   | 'capability-artifact-unclassifiable'
@@ -262,11 +263,6 @@ const FAILURE_REASONS: Readonly<
     'The external capability descriptor is invalid.',
 }
 
-interface PlainRecordSnapshot {
-  readonly values: Readonly<Record<string, unknown>>
-  readonly keys: readonly string[]
-}
-
 type ToolParseIssue = 'invalid' | 'extension'
 
 type ToolParseResult<T> =
@@ -285,46 +281,6 @@ function failure<T>(
     code,
     reason: FAILURE_REASONS[code],
   })
-}
-
-function inspectPlainRecord(value: unknown): PlainRecordSnapshot | undefined {
-  try {
-    if (
-      typeof value !== 'object' ||
-      value === null ||
-      Array.isArray(value) ||
-      utilTypes.isProxy(value) ||
-      Object.getPrototypeOf(value) !== Object.prototype
-    ) {
-      return undefined
-    }
-
-    const descriptors = Object.getOwnPropertyDescriptors(value) as unknown as Record<
-      PropertyKey,
-      PropertyDescriptor
-    >
-    const ownKeys = Reflect.ownKeys(descriptors)
-    if (ownKeys.some((key) => typeof key !== 'string')) return undefined
-
-    const values: Record<string, unknown> = Object.create(null)
-    const keys: string[] = []
-    for (const key of ownKeys) {
-      if (typeof key !== 'string') return undefined
-      const descriptor = descriptors[key]
-      if (
-        descriptor === undefined ||
-        !Object.hasOwn(descriptor, 'value') ||
-        descriptor.enumerable !== true
-      ) {
-        return undefined
-      }
-      keys.push(key)
-      values[key] = descriptor.value
-    }
-    return { values, keys }
-  } catch {
-    return undefined
-  }
 }
 
 function exactRecord(

@@ -8,6 +8,7 @@ import type {
 import { compareCodeUnits } from '../base/ordering.js'
 import { freezeDeep } from '../base/freeze.js'
 import { hashUrn } from './hash-urn.js'
+import { inspectPlainRecord } from './inspect-plain-record.js'
 
 /**
  * Contract-only invalidation signals. A future bridge-owned adapter may map
@@ -126,11 +127,6 @@ const FAILURE_REASONS: Readonly<
   'observation-invalidated': 'The observation was invalidated before completion.',
 }
 
-interface PlainRecordSnapshot {
-  readonly values: Readonly<Record<string, unknown>>
-  readonly keys: readonly string[]
-}
-
 type PageParseResult =
   | Readonly<{ readonly ok: true; readonly value: ExternalCapabilityObservationPageV1 }>
   | Readonly<{
@@ -156,44 +152,6 @@ function failure<T>(
     code,
     reason: FAILURE_REASONS[code],
   })
-}
-
-function inspectPlainRecord(value: unknown): PlainRecordSnapshot | undefined {
-  try {
-    if (
-      typeof value !== 'object' ||
-      value === null ||
-      Array.isArray(value) ||
-      utilTypes.isProxy(value) ||
-      Object.getPrototypeOf(value) !== Object.prototype
-    ) {
-      return undefined
-    }
-    const descriptors = Object.getOwnPropertyDescriptors(value) as unknown as Record<
-      PropertyKey,
-      PropertyDescriptor
-    >
-    const keys = Reflect.ownKeys(descriptors)
-    if (keys.some((key) => typeof key !== 'string')) return undefined
-    const values: Record<string, unknown> = Object.create(null)
-    const names: string[] = []
-    for (const key of keys) {
-      if (typeof key !== 'string') return undefined
-      const descriptor = descriptors[key]
-      if (
-        descriptor === undefined ||
-        !Object.hasOwn(descriptor, 'value') ||
-        descriptor.enumerable !== true
-      ) {
-        return undefined
-      }
-      names.push(key)
-      values[key] = descriptor.value
-    }
-    return { values, keys: names }
-  } catch {
-    return undefined
-  }
 }
 
 function isJsonValue(value: unknown, seen = new WeakSet<object>()): value is ExternalCapabilityJsonValue {

@@ -22208,6 +22208,23 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0568",
+      "title": "ADR-0568 · inspectPlainRecord 只有一个定义",
+      "status": "accepted（2026-11-29）",
+      "date": "2026-11-29",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "inspectPlainRecord 与 PlainRecordSnapshot 的唯一定义在 apps/sage-shell/src/security/inspect-plain-record.ts。",
+          "constraints": [
+            "其他源文件不得定义 inspectPlainRecord",
+            "键序保持插入序",
+            "不得放宽 proxy/原型/symbol/accessor 任何一项拒绝"
+          ]
+        }
+      ]
     }
   ]
 }

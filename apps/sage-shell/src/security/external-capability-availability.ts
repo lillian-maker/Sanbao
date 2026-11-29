@@ -1,9 +1,9 @@
-import { types as utilTypes } from 'node:util'
 import { freezeDeep } from '../base/freeze.js'
 import { canonicalJson } from '../base/canonical-json.js'
 import { exactString } from '../base/exact-string.js'
 import { parseExactTimestamp } from '../base/exact-timestamp.js'
 import { hashUrn } from './hash-urn.js'
+import { inspectPlainRecord } from './inspect-plain-record.js'
 
 export type ExternalCapabilityAvailabilityFailureCode =
   | 'availability-invalid'
@@ -155,11 +155,6 @@ const FAILURE_REASONS: Readonly<Record<ExternalCapabilityAvailabilityFailureCode
   'availability-digest-mismatch': 'The external capability availability digest does not match its content.',
 }
 
-interface PlainRecordSnapshot {
-  readonly values: Readonly<Record<string, unknown>>
-  readonly keys: readonly string[]
-}
-
 type ParseResult<T> =
   | Readonly<{ readonly ok: true; readonly value: T }>
   | Readonly<{ readonly ok: false; readonly code: ExternalCapabilityAvailabilityFailureCode }>
@@ -178,30 +173,6 @@ function parsed<T>(value: T): ParseResult<T> {
 
 function rejected<T>(code: ExternalCapabilityAvailabilityFailureCode): ParseResult<T> {
   return { ok: false, code }
-}
-
-function inspectPlainRecord(value: unknown): PlainRecordSnapshot | undefined {
-  try {
-    if (typeof value !== 'object' || value === null || Array.isArray(value)
-      || utilTypes.isProxy(value) || Object.getPrototypeOf(value) !== Object.prototype) return undefined
-    const descriptors = Object.getOwnPropertyDescriptors(value) as unknown as Record<PropertyKey, PropertyDescriptor>
-    const keys = Reflect.ownKeys(descriptors)
-    if (keys.some((key) => typeof key !== 'string')) return undefined
-    const values: Record<string, unknown> = Object.create(null)
-    const names: string[] = []
-    for (const key of keys) {
-      if (typeof key !== 'string') return undefined
-      const descriptor = descriptors[key]
-      if (descriptor === undefined || !Object.hasOwn(descriptor, 'value') || descriptor.enumerable !== true) {
-        return undefined
-      }
-      values[key] = descriptor.value
-      names.push(key)
-    }
-    return { values, keys: names }
-  } catch {
-    return undefined
-  }
 }
 
 function exactRecord(

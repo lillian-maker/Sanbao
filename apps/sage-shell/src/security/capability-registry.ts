@@ -7,6 +7,7 @@ import { canonicalJson } from '../base/canonical-json.js'
 import { exactString } from '../base/exact-string.js'
 import { exactTimestamp } from '../base/exact-timestamp.js'
 import { hashUrn } from './hash-urn.js'
+import { inspectPlainRecord } from './inspect-plain-record.js'
 
 export type CapabilityRegistryStateV1 =
   | 'candidate'
@@ -170,11 +171,6 @@ const FAILURE_REASONS: Readonly<Record<CapabilityRegistryFailureCode, string>> =
   'registry-revoked': 'A revoked capability registry entry cannot be reactivated.',
 }
 
-interface PlainRecordSnapshot {
-  readonly values: Readonly<Record<string, unknown>>
-  readonly keys: readonly string[]
-}
-
 type ParseResult<T> =
   | Readonly<{ readonly ok: true; readonly value: T }>
   | Readonly<{ readonly ok: false; readonly code: CapabilityRegistryFailureCode }>
@@ -193,41 +189,6 @@ function parsed<T>(value: T): ParseResult<T> {
 
 function rejected<T>(code: CapabilityRegistryFailureCode): ParseResult<T> {
   return { ok: false, code }
-}
-
-function inspectPlainRecord(value: unknown): PlainRecordSnapshot | undefined {
-  try {
-    if (
-      typeof value !== 'object' ||
-      value === null ||
-      Array.isArray(value) ||
-      utilTypes.isProxy(value) ||
-      Object.getPrototypeOf(value) !== Object.prototype
-    ) return undefined
-
-    const descriptors = Object.getOwnPropertyDescriptors(value) as unknown as Record<
-      PropertyKey,
-      PropertyDescriptor
-    >
-    const ownKeys = Reflect.ownKeys(descriptors)
-    if (ownKeys.some((key) => typeof key !== 'string')) return undefined
-    const values: Record<string, unknown> = Object.create(null)
-    const keys: string[] = []
-    for (const key of ownKeys) {
-      if (typeof key !== 'string') return undefined
-      const descriptor = descriptors[key]
-      if (
-        descriptor === undefined ||
-        !Object.hasOwn(descriptor, 'value') ||
-        descriptor.enumerable !== true
-      ) return undefined
-      keys.push(key)
-      values[key] = descriptor.value
-    }
-    return { values, keys }
-  } catch {
-    return undefined
-  }
 }
 
 function exactRecord(
