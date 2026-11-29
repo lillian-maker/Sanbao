@@ -127,6 +127,7 @@ source: human+ai
 | 2026-11-29 | G-04（第一片） | `freezeDeep` 定义 14 → 1；`pnpm run gate` 65/65，退出码 0 | [ADR-0558](../adr/ADR-0558.md)、[Note](../notes/implemented/architecture/2026-11-29-canonical-deep-freeze.md) |
 | 2026-11-29 | Sanbao#1 S3 | 用户签认后逐项核实：dispatch 步只能执行 9 个操作，其作用域全部已声明；S3 点名的操作不经 persist 步。S3 关闭，不执行；不变量写成用例 | [ADR-0559](../adr/ADR-0559.md) |
 | 2026-11-29 | G-11 补漏 | 三个 publication 脚本的 9 处 `lib('main/…')` 路径随迁移修正；新增用例核对 `scripts/*.mjs` 引用的构建产物都有源文件 | `test/scripts-lib-imports.spec.ts` |
+| 2026-11-29 | Sanbao#1 实机验证 | 真实回合里审批 pending 时应答返回 `recorded`，被批准的命令执行完成；事项事件流为 `attempt-started` → `session-op-recorded` → `attempt-succeeded` | [实施记录](../notes/implemented/architecture/2026-11-29-session-op-recorded-implementation.md) |
 
 ## 5. 待确认
 

@@ -68,5 +68,11 @@ Red 的基准有两个：暂停点源码（`61b5a1d4`），以及分流前的 pe
 - `apps/sage-shell` 执行 `pnpm run typecheck`：通过。
 - `apps/sage-shell` 执行 `pnpm run test`：381 个文件、4124 项通过，1 项跳过。
 - `pnpm run gate`（quick）：65/65 项通过，objects 1284/1284，退出码 0。上一提交因根因 Note 未回引 ADR-0548 而失败的 `adr-note-links` 同时转绿。
-- 实机验证（票据 S4-2，`SAGE_DISPATCH_PROBE=1` 下的真实审批回合）：未运行。
+- 实机验证（票据 S4-2）：已验证（2026-11-29，用户许可后执行）。
+  - 启动：在 `12ddcba8` 上执行 `SAGE_DISPATCH_PROBE=1 SAGE_PREPARE_DEBUG=1 SAGE_TRIAL_MODE=1 node scripts/dev-debug.mjs --root /private/tmp/sage-e2e-root`；经 CDP 在 renderer 页面里调用 `/.sage/*` 路由。
+  - 步骤：选中事项 → `POST /.sage/session/send`（请求提权读取工作区外文件）→ 回合执行中出现 1 条 pending 审批（`toolName: bash`，`reason: escalate sandbox to danger-full-access …`）→ `POST /.sage/session/approval-answer`，`outcome: allowed-once`。
+  - 应答的响应：`{"state":"recorded","receipt":{"requestId":"b364a56d-95ec-44bf-b008-deb0dc13bf99","state":"accepted","outcome":"allowed-once",…}}`。修复前同一场景返回 `protected-effect-unavailable`。
+  - 回合随后以 `completed` 结束，回复为被批准命令的输出 `SAGE-E2E-SENTINEL-PTY-1795875660`。
+  - 事项事件流的最后三条：`attempt-started`（send）→ `session-op-recorded`（`op: session.approval.answer`）→ `attempt-succeeded`。
+  - 验证后已停止该 dev 应用。
 - `pnpm run gate:full`（票据 S4-3）：未运行。
