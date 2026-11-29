@@ -1,6 +1,7 @@
 /** Versioned control messages and framed request/response bytes for the Sage shell host transport. */
 
 import { types as utilTypes } from 'node:util'
+import { isRecord } from './base/record.js'
 
 /** Protocol version shared with the Electron shell. */
 export const SHELL_HOST_PROTOCOL_VERSION = 5 as const
@@ -410,10 +411,6 @@ const BRIDGE_CALL_ID = /^[A-Za-z0-9_-]{1,64}$/u
 // artifact observation rides `workspaceFiles/changes`) drew a `fatal` and killed the whole
 // bridge. The pattern and the table must accept the same names; the spec pins the agreement.
 const BRIDGE_ENDPOINT = /^[a-z][a-zA-Z0-9-]*\/[a-z][a-zA-Z0-9-]*$/u
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null
-}
 
 function isHeaders(value: unknown): value is readonly [string, string][] {
   return Array.isArray(value) && value.every(header => Array.isArray(header) && header.length === 2

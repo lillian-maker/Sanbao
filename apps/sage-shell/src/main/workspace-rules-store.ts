@@ -21,6 +21,7 @@ import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync 
 import { dirname, join } from 'node:path'
 
 import type { WorkspaceRuleRecord, WorkspaceRuleVersion, WorkspaceRuleWriteRequest, WorkspaceRuleWriteOutcome } from '../appservice/contracts.js'
+import { isRecord } from '../base/record.js'
 
 export type { WorkspaceRuleRecord, WorkspaceRuleVersion, WorkspaceRuleWriteOutcome } from '../appservice/contracts.js'
 
@@ -32,9 +33,6 @@ export const MAX_RULE_BODY = 16_384
 
 const SAFE_RULE_ID = /^WR-[A-Za-z0-9]{8}$/u
 const SAFE_WORKSPACE_REF = /^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/u
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
 
 function parseVersion(value: unknown): WorkspaceRuleVersion | null {
   if (!isRecord(value)) return null

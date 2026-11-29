@@ -33,6 +33,7 @@ import { join, resolve } from 'node:path'
 import type { DomainTrigger } from './types.js'
 
 import { createDeviceSealer } from '../draft-store.js'
+import { isRecord } from '../../base/record.js'
 
 const RULES_VERSION = 'sage.domain.watch.v1'
 const STATE_VERSION = 'sage.domain.watch-state.v1'
@@ -78,9 +79,6 @@ export interface DomainWatchSourceDeps {
   readonly now: () => string
   readonly randomKey: () => Buffer
 }
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
 
 const bounded = (value: unknown, max = 512): value is string =>
   typeof value === 'string' && value !== '' && value.length <= max

@@ -22,6 +22,7 @@ import {
   type MarketSourceRecord,
 } from './market-sources-store.js'
 import { safeFetchJson, validateMarketHttpsUrl, type MarketFetchImpl } from './safe-fetch.js'
+import { isRecord } from '../../base/record.js'
 
 const VALID_NPM_PACKAGE = /^(?:@[a-z0-9][a-z0-9._-]*\/)?[a-z0-9][a-z0-9._-]{0,213}$/u
 const STRICT_1024_ADD_CMD = /^dsh\s+plugin(?:\s+--profile\s+[A-Za-z0-9._-]+)?\s+add\s+((?:@[a-z0-9][a-z0-9._-]*\/)?[a-z0-9][a-z0-9._-]{0,213})$/u
@@ -98,10 +99,6 @@ export type MarketCatalogPageResult =
 
 function asText(v: unknown, max = 300): string | null {
   return typeof v === 'string' && v.trim() !== '' ? v.trim().slice(0, max) : null
-}
-
-function isRecord(v: unknown): v is Record<string, unknown> {
-  return typeof v === 'object' && v !== null && !Array.isArray(v)
 }
 
 /** Strictly extract an npm package name from a benign `dsh plugin [--profile X] add <pkg>` command string. */

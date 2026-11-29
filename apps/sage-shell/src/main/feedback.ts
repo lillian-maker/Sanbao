@@ -18,6 +18,7 @@ import { dirname } from "node:path"
  * - No log upload, no crash auto-report, no ticket-system integration (ticket boundary).
  */
 import type { FeedbackReceiptView, FeedbackStatus } from '../appservice/contracts.js'
+import { isRecord } from '../base/record.js'
 
 /** The sink port: a Sage-side dependency (the future feedback destination), never a bridge call. */
 export type FeedbackSink = (payload: FeedbackPayload) => unknown | Promise<unknown>
@@ -52,10 +53,6 @@ export interface FeedbackStore {
 const MAX_TEXT = 4000
 const MAX_FIELD = 128
 const MAX_RECEIPTS = 16
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
-}
 
 function bounded(value: unknown, max: number): string | null {
   return typeof value === 'string' && value !== '' && value === value.trim() && value.length <= max && !value.includes('\u0000')

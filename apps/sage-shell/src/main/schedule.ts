@@ -23,6 +23,7 @@ import type { RuntimeEffectiveObservation } from '../protocol.js'
 import type { BridgeCaller } from './workspace-adoption.js'
 import { readSessionBindings } from './session-bindings.js'
 import { deleteDomainScheduleBinding, domainScheduleBindingsReadable, saveDomainScheduleBinding, seedDomainSchedulePosition } from './domain/schedule-source.js'
+import { isRecord } from '../base/record.js'
 
 const MAX_ENTRIES = 256
 const MAX_TITLE = 120
@@ -71,10 +72,6 @@ export interface ScheduleStore {
     readonly executorRef?: string
   }) => Promise<ScheduleWriteOutcome>
   readonly remove: (input: { readonly sessionId: string, readonly id: string }) => Promise<ScheduleWriteOutcome>
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
 }
 
 function bounded(value: unknown, max: number): string | null {

@@ -1,4 +1,5 @@
 import { SAGE_REQUEST_TIMEOUT_MS } from '../../contracts.js'
+import { isRecord } from '../../../base/record.js'
 
 /** Ticket T3 (jobs 可视面): the background-job output read — read-only, same shape as the
  *  terminal page read. The body carries exactly the listed jobId and an optional absolute ring
@@ -14,10 +15,6 @@ export type DesktopJobRead =
     readonly lossy: boolean
   }
   | { readonly state: 'refused'; readonly code: string }
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
-}
 
 export async function readDesktopJobOutput(jobId: string, range?: { readonly offset?: number }): Promise<DesktopJobRead> {
   try {

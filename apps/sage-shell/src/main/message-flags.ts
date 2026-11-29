@@ -13,6 +13,7 @@ import type {
   SessionMessageFlagOutcome,
   SessionMessageFlagsStatus,
 } from '../appservice/contracts.js'
+import { isRecord } from '../base/record.js'
 
 const MAX_FLAGS_PER_MATTER = 64
 const MAX_REF_CHARS = 200
@@ -32,10 +33,6 @@ export interface MessageFlagsStore {
     readonly ref: string
     readonly flagged: boolean
   }) => SessionMessageFlagOutcome
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
 }
 
 /** The one place a flag key is minted: `u:` user rows carry the durable requestId, `a:` replies

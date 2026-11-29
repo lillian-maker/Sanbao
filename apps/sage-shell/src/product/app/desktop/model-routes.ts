@@ -5,6 +5,7 @@
  * configuration and credential facts (it demotes to 仅历史 when they move).
  */
 import { SAGE_CREDENTIALS_PATH, SAGE_MODEL_CONFIG_PATH, SAGE_REQUEST_TIMEOUT_MS } from '../../contracts.js'
+import { isRecord } from '../../../base/record.js'
 
 /** A connectivity test may block on a 20s host clock; give the renderer headroom past it. */
 export const SAGE_MODEL_TEST_TIMEOUT_MS = 30_000
@@ -115,10 +116,6 @@ export interface ModelRouteCatalogDraftProfile {
 }
 
 type ModelRoutesFetch = (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
-}
 
 function postJson(path: string, body: unknown, fetcher: ModelRoutesFetch, timeoutMs: number): Promise<unknown | undefined> {
   return fetcher(path, {

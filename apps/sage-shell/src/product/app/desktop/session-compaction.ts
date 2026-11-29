@@ -1,6 +1,7 @@
 /** A07: the renderer side of the compaction read. Display-only and tolerant (the session.ts
  *  convention): a malformed compaction is omitted, never guessed. Absence means "this read
  *  window carried none", never "never compacted" — the read window is bounded. */
+import { isRecord } from '../../../base/record.js'
 
 export interface DesktopCompactionView {
   readonly at: number | null
@@ -21,9 +22,6 @@ export interface DesktopContextUsage {
   readonly imageOffloadCount?: number
   readonly cacheHitPercent?: number
 }
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
 
 const countOrNull = (value: unknown): number | null =>
   typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? value : null

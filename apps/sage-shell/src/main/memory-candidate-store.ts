@@ -11,6 +11,7 @@ import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync 
 import { dirname, join } from 'node:path'
 
 import type { MemoryCategory, MemorySource } from '../appservice/contracts.js'
+import { isRecord } from '../base/record.js'
 
 export const MEMORY_CANDIDATES_SCHEMA = 'sage.memory.candidates.v1'
 export const MAX_MEMORY_CANDIDATES = 100
@@ -33,9 +34,6 @@ export type MemoryCandidatesRead =
 export function memoryCandidatesPath(root: string): string {
   return join(root, 'memory', 'candidates.json')
 }
-
-const isRecord = (v: unknown): v is Record<string, unknown> =>
-  typeof v === 'object' && v !== null && !Array.isArray(v)
 
 function parseCandidate(value: unknown): MemoryCandidateRecord | null {
   if (!isRecord(value)) return null

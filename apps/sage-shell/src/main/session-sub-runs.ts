@@ -12,6 +12,7 @@
  */
 import type { BridgeCaller } from './workspace-adoption.js'
 import { foldSessionRecords } from './session-channel-fold.js'
+import { isRecord } from '../base/record.js'
 
 export const MAX_SUBRUNS = 20
 const MAX_PAGES = 3
@@ -30,9 +31,6 @@ export interface SubRunSummary {
 export type SubRunsRead =
   | { readonly state: 'read'; readonly parentSessionId: string; readonly subRuns: readonly SubRunSummary[] }
   | { readonly state: 'unavailable'; readonly code: string }
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
 
 const answerOf = (value: unknown): { readonly ok: true, readonly result: unknown } | { readonly ok: false, readonly code: string } => {
   if (!isRecord(value) || typeof value.ok !== 'boolean') return { ok: false, code: 'bridge-answer-unrecognised' }

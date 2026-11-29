@@ -407,6 +407,7 @@ const CHECKS = [
     remediation:
       '按违规行改正 apps/sage-shell/src 的依赖方向：低层不得 import 高层（层表与指名接缝在 scripts/gates/sage-architecture-rules.mjs 的 LAYER_RULES）；'
       + '新增顶层目录先在 LAYER_PREFIXES 登记；值导入环拆成单向；规范原语只在归属模块定义、其余位置改为 import。'
+      + 'Host 入口值导入闭包里的模块必须列入 apps/sage-shell/src/profile/layout.ts 的 HOST_LIB_FILES，否则物化后的 profile 缺件、Host 子进程启动即崩（ADR-0549）。'
       + 'LAYER_EXCEPTIONS 只减不增：import 消失后删除条目，新增条目必须另有决策记录（ADR-0548）。',
     run() {
       return checkSageArchitectureRules({ files: collectSageArchitectureFiles(repoRoot) })
@@ -416,7 +417,7 @@ const CHECKS = [
     name: 'sage-architecture-rules-selftest',
     remediation:
       '跑 node --test scripts/gates/sage-architecture-rules.test.mjs；反向依赖、type-only 跨层、越过指名接缝、未登记目录、base 层 import、'
-      + '值导入环、规范原语重复定义、过期豁免与空射程都必须判红，注释与字符串不得误报。',
+      + '值导入环、规范原语重复定义、Host 运行时闭包缺件、过期豁免与空射程都必须判红，注释与字符串不得误报。',
     run() {
       return runNodeTestFile('scripts/gates/sage-architecture-rules.test.mjs', '架构规则判据的反向自测失败')
     },

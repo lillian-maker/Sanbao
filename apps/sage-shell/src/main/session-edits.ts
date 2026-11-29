@@ -34,6 +34,7 @@ import type {
 import type { BridgeCaller } from './workspace-adoption.js'
 import { readSessionPages } from './session-page-chain.js'
 import { readSessionBindings } from './session-bindings.js'
+import { isRecord } from '../base/record.js'
 
 const MAX_EDIT_TEXT = 16_384
 const MAX_TEXT_CHARS = 16_384
@@ -94,10 +95,6 @@ interface EditRecord {
   readonly originalText: string
   activeVersion: number
   readonly versions: VersionRecord[]
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
 }
 
 export function createSessionEdits(deps: SessionEditsDeps): SessionEditsStore {

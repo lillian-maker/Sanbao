@@ -12,6 +12,7 @@ import { parseDesktopSession, type DesktopSession } from './session.js'
 import type { DesktopExpertRoster } from './expert-runtime-state.js'
 import { parseEditDraftSlot, type DesktopEditDraftSlot } from './edit-drafts.js'
 import { parseDesktopAttachmentStatus, type DesktopAttachmentStatus } from './attachments.js'
+import { isRecord } from '../../../base/record.js'
 
 export type DesktopRead =
   | { readonly kind: 'blocked'; readonly code: string }
@@ -407,10 +408,6 @@ const RUNTIME_MESSAGES = {
   recovering: '运行时正在恢复。',
   unavailable: '运行时不可用。',
 } as const
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
-}
 
 function safeCount(value: unknown): value is number {
   return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0

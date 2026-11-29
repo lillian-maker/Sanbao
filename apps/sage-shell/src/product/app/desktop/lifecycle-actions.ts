@@ -6,10 +6,7 @@
  *  message. Types and parsers stay next to their calls so a wire change cannot update one half. */
 import { SAGE_REQUEST_TIMEOUT_MS } from '../../contracts.js'
 import { parseKnowledgeBase, type DesktopKnowledgeBase } from './client-readout-parsers.js'
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
-}
+import { isRecord } from '../../../base/record.js'
 
 /** R5: one stored acceptance decision. `reason` is the user's own words (empty only on an
  *  acceptance), and `artifactVersion` is null when the decision named no version. */

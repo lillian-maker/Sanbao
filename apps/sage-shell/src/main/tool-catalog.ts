@@ -17,9 +17,7 @@
 import type { ApprovalGrantView, ToolCatalogEntry, ToolsCatalogStatus } from '../appservice/contracts.js'
 
 import { approvalConnectorId } from './approval-grants.js'
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
+import { isRecord } from '../base/record.js'
 
 const stringList = (value: unknown): readonly string[] =>
   Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : []

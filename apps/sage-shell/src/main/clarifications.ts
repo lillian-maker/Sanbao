@@ -35,6 +35,7 @@ import type { BridgeCaller } from './workspace-adoption.js'
 import { readSessionPages } from './session-page-chain.js'
 import { runWindows } from './session-run-window.js'
 import { readSessionBindings } from './session-bindings.js'
+import { isRecord } from '../base/record.js'
 
 const PAGE_MESSAGES = 200
 const MAX_CARDS = 8
@@ -100,10 +101,6 @@ interface MatterState {
   readonly deferred: ClarificationDeferredView[]
   readonly receipts: ReceiptRecord[]
   lastPending: readonly CardRecord[]
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
 }
 
 function boundedText(value: unknown, max: number): string | null {

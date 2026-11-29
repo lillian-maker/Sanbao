@@ -30,6 +30,7 @@ export type { GraphComputedEdgeKind, GraphEdgeKind, GraphEntityStatus, GraphEnti
 import { readExpertDirectory } from './expert-directory-store.js'
 import { readReviewStore } from './review-store.js'
 import type { MatterFlowRunRecord } from './qoder-domain-stores.js'
+import { isRecord } from '../base/record.js'
 
 export const GRAPH_ENTITIES_SCHEMA = 'sage.graph.entities.v1'
 export const GRAPH_EDGES_SCHEMA = 'sage.graph.edges.v1'
@@ -106,9 +107,6 @@ export function graphEntitiesPath(root: string): string {
 export function graphEdgesPath(root: string): string {
   return join(root, 'knowledge', 'graph-edges.json')
 }
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
 
 const boundedText = (value: unknown, max: number): value is string =>
   typeof value === 'string' && value.trim() !== '' && value.length <= max

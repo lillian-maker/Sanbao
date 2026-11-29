@@ -1,5 +1,6 @@
 import { SAGE_REQUEST_TIMEOUT_MS } from '../../contracts.js'
-import { isRecord, reference, type DesktopSideChat } from './session.js'
+import { reference, type DesktopSideChat } from './session.js'
+import { isRecord } from '../../../base/record.js'
 
 const SIDE_CHAT_PATH = '/.sage/side-chats'
 const UNRECOGNISED = 'side-chat-result-unrecognised'

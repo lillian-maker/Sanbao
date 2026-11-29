@@ -30,6 +30,7 @@ import type {
 } from '../appservice/contracts.js'
 import { foldSessionFrames, turnProcessView, turnStreamsView } from './session-channel.js'
 import type { BridgeCaller } from './workspace-adoption.js'
+import { isRecord } from '../base/record.js'
 
 const MAX_TEXT = 16_384
 const MAX_SIDE_CHATS = 16
@@ -43,10 +44,6 @@ function asAnswer(value: unknown): { readonly ok: true, readonly result: unknown
     return { ok: false, code: (value as { code: string }).code }
   }
   return { ok: false, code: 'bridge-answer-unrecognised' }
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
 }
 
 interface PersistedSideChat {

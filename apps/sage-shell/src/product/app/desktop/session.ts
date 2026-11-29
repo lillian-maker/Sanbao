@@ -1,12 +1,13 @@
 import { parseSessionEditRecord, type DesktopSessionEditRecord } from './session-edits.js'
 import type { DesktopMatterList } from './client.js'
-import { generation, isRecord, parseReplyError, reference } from './session-parse.js'
+import { generation, parseReplyError, reference } from './session-parse.js'
+import { isRecord } from '../../../base/record.js'
 import { parseApprovals } from './session-approvals.js'
 import type { DesktopApprovals } from './session-approvals.js'
 import { parseContextUsage, type DesktopContextUsage } from './session-compaction.js'
 import { parseDesktopTurns, type DesktopTurnStream } from './session-turns.js'
 
-export { generation, isRecord, reference } from './session-parse.js'
+export { generation, reference } from './session-parse.js'
 export type {
   DesktopApprovalCard,
   DesktopApprovalGrant,

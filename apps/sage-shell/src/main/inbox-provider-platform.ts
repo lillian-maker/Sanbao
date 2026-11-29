@@ -21,6 +21,7 @@
 import type { InboxChannelRecord } from './inbox-channel-store.js'
 import type { CredentialResolveOutcome } from './instance-credential.js'
 import type { InboxInboundMessage, InboxPollFetch, InboxPollProvider } from './inbox-poller.js'
+import { isRecord } from '../base/record.js'
 
 const FEISHU_BASE = 'https://open.feishu.cn/open-apis'
 const TOKEN_SKEW_MS = 60_000
@@ -28,9 +29,6 @@ const REQUEST_TIMEOUT_MS = 15_000
 const MAX_TEXT = 2000
 const MAX_NAME = 120
 const MAX_ITEMS = 50
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
 
 /** The narrow fetch shape this provider needs — the global fetch satisfies it, and tests
  *  inject a stub without casts. */

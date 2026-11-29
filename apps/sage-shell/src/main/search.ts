@@ -15,6 +15,7 @@
  */
 import type { SearchMatterHit, SearchOutcome, SearchSessionsSection } from '../appservice/contracts.js'
 import type { BridgeCaller } from './workspace-adoption.js'
+import { isRecord } from '../base/record.js'
 
 const MAX_QUERY_CHARS = 500
 
@@ -40,10 +41,6 @@ function asAnswer(value: unknown): { readonly ok: true, readonly result: unknown
     return { ok: false, code: (value as { code: string }).code }
   }
   return { ok: false, code: 'bridge-answer-unrecognised' }
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
 }
 
 /** Matter hits: case-insensitive substring over the titled fields, one hit per matter, capped. */

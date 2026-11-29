@@ -25,6 +25,7 @@ import type {
   InputSkillView,
 } from '../appservice/contracts.js'
 import type { BridgeCaller } from './workspace-adoption.js'
+import { isRecord } from '../base/record.js'
 
 const MAX_SKILLS = 100
 const MAX_PLUGINS = 32
@@ -49,10 +50,6 @@ export interface InputSelectionsStore {
   /** The request consumed the selections (accepted/deferred); a refused send keeps them. */
   readonly consume: (matterRef: string) => void
   readonly selectedOf: (matterRef: string) => readonly InputSelectedView[]
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
 }
 
 function boundedText(value: unknown, max: number): string | null {

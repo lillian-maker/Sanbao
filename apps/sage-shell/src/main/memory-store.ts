@@ -25,6 +25,7 @@ import { REGRESSION_EVIDENCE_REF, type MemoryCategory, type MemorySource, type M
 import { readMemoryCandidates, writeMemoryCandidates } from './memory-candidate-store.js'
 import { verifyImmutableEvolutionTarget } from './evolution-verifier.js'
 import { createProposal, discardProposal, markProposalPromoted, readProposals } from './proposal-store.js'
+import { isRecord } from '../base/record.js'
 
 export type { MemoryCategory, MemorySource } from '../appservice/contracts.js'
 
@@ -69,9 +70,6 @@ export function memoryItemsPath(root: string): string {
 export function memorySettingsPath(root: string): string {
   return join(root, 'memory', 'settings.json')
 }
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
 
 const SAFE_MEMORY_ID = /^MEM-[A-Za-z0-9]{8}$/u
 

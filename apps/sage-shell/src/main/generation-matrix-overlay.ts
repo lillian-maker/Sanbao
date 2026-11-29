@@ -79,6 +79,7 @@ import {
   readPresetsManifest,
 } from './runtime-inventory-provider.js'
 import { computeTargetSemanticFromRequirement } from './target-requirement-candidate.js'
+import { isRecord } from '../base/record.js'
 
 /** The receipt-listed overlay artifact — one sealed matrix bundle per generation. */
 export const GENERATION_MATRIX_OVERLAY_FILE = 'compatibility-matrix-overlay.json'
@@ -88,10 +89,6 @@ const HOME_PATCH_FILE = 'cordis.patch.yml'
 
 function sha256Hex(content: Uint8Array | string): string {
   return createHash('sha256').update(content).digest('hex')
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
 }
 
 /* -------------------------------------------------------------------------- */

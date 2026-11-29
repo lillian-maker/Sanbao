@@ -17,6 +17,7 @@ import {
   type BusinessMatter,
   type BusinessMatterErrorCode,
   type BusinessMatterEvent,} from './business-matter.js'
+import { isRecord } from '../base/record.js'
 
 export type BusinessMatterCodecErrorCode =
   | 'duplicate-event-id'
@@ -93,10 +94,6 @@ function codecError(
   context: BusinessMatterCodecErrorContext = {},
 ): never {
   throw new BusinessMatterCodecError(code, message, context)
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
 function stableValue(value: unknown): unknown {

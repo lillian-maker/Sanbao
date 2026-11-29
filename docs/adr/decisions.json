@@ -21606,6 +21606,47 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0549",
+      "title": "ADR-0549 · isRecord 只有一个定义：base/record.ts，重复定义由门禁拒绝",
+      "status": "accepted（2026-11-29）",
+      "date": "2026-11-29",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "isRecord 的唯一定义在 apps/sage-shell/src/base/record.ts：非 null、typeof 为 object、不是数组；返回类型 Record<string, unknown>。",
+          "constraints": [
+            "其他源文件不得定义同名函数或常量",
+            "isRecordValue 并入 isRecord",
+            "不为个别调用方放宽规范返回类型"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "sage-architecture-rules 的 CANONICAL_PRIMITIVES 登记 isRecord → base/record.ts，重复定义判红。",
+          "constraints": [
+            "base 层文件不得有任何 import",
+            "新增规范原语必须先迁移全部既有定义再登记"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "更严格的记录判定不属于 isRecord；security 内核的 inspectPlainRecord 与 main 的 Proxy 检查版 isPlainRecord 保持独立。",
+          "constraints": [
+            "不得把语义不同的守卫合并进 isRecord"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "Host 入口 host/index.ts 的值导入闭包必须全部列在 profile/layout.ts 的 HOST_LIB_FILES 内，由 sage-architecture-rules 静态核对。",
+          "constraints": [
+            "host 作用域新增跨目录 import 时同一提交更新 HOST_LIB_FILES",
+            "host/ 之外的清单条目必须在闭包内",
+            "HOST_LIB_FILES 含 base/record.js"
+          ]
+        }
+      ]
     }
   ]
 }

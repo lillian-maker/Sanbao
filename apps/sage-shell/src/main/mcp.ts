@@ -31,6 +31,7 @@ import type { BridgeCaller } from './workspace-adoption.js'
 import { LOCAL_PATCH_FILE, type SagePaths } from '../profile/paths.js'
 import { applyLocalPatchRemint, type LocalPatchWriteOutcome } from './generation-remint.js'
 import { buildSageSeatbeltProfile, canonicalSandboxPath, seatbeltConfinedArgv } from '../profile/sage-seatbelt.js'
+import { isRecord } from '../base/record.js'
 
 export const MCP_CLIENT_PACKAGE = '@deepseek-ai/dsh-mcp-client'
 const SERVER_NAME_PATTERN = /^[A-Za-z0-9_-]{1,32}$/
@@ -80,10 +81,6 @@ export interface McpSaveRequest {
   readonly cwd?: string
   readonly url?: string
   readonly headers?: Record<string, string>
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
 }
 
 const NUL = String.fromCharCode(0)

@@ -28,6 +28,7 @@ import type { AttachmentUploads } from './attachment-uploads.js'
 import type { SessionPageSource, SessionQueryProviderLike } from './session-page.js'
 import type { UserQuestionsRelay } from './user-questions-relay.js'
 import type { ApprovalRelay } from './approval-relay.js'
+import { isRecord } from '../base/record.js'
 
 export { BRIDGE_ENDPOINTS }
 
@@ -284,10 +285,6 @@ function crossable(value: unknown): { readonly ok: true; readonly result: unknow
 function isAdoptablePath(value: unknown): value is string {
   return typeof value === 'string' && value !== '' && value === value.trim()
     && value.startsWith('/') && !value.includes('\u0000') && value.length <= 4096
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
 }
 
 /** One bounded display string from a catalog entry; blank becomes null, overlong is clipped. */

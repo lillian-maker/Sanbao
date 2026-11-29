@@ -18,6 +18,7 @@ import type { ArtifactCard, ArtifactKind, ArtifactObserveOutcome, ArtifactStatus
 import { inspectArtifactPreflight, type ArtifactPreflightSummary } from './artifact-preflight.js'
 import { callBridgeAnswer } from './workspace-files.js'
 import type { BridgeCaller } from './workspace-adoption.js'
+import { isRecord } from '../base/record.js'
 
 const MAX_OBSERVED = 32
 const MAX_VERSION_HISTORY = 16
@@ -77,10 +78,6 @@ function asAnswer(value: unknown): { readonly ok: true, readonly result: unknown
     return { ok: false, code: (value as { code: string }).code }
   }
   return { ok: false, code: 'bridge-answer-unrecognised' }
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
 }
 
 const CODE_EXTENSIONS = new Set(['ts', 'tsx', 'js', 'jsx', 'mjs', 'cjs', 'py', 'rb', 'go', 'rs', 'java', 'kt', 'c', 'h', 'cc', 'cpp', 'hpp', 'cs', 'swift', 'json', 'yaml', 'yml', 'toml', 'ini', 'sh', 'bash', 'zsh', 'css', 'scss', 'sql', 'xml'])

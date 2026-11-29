@@ -19,6 +19,7 @@ import type { KickoffPlan, KickoffPlanOutcome } from '../appservice/contracts.js
 import type { DraftGate } from './draft-store.js'
 import { foldSessionFrames } from './session-channel.js'
 import { readSessionPages } from './session-page-chain.js'
+import { isRecord } from '../base/record.js'
 
 export interface KickoffPlannerDeps {
   /** Raw host bridge — same seam session-channel uses (`host.bridgeCall`). */
@@ -40,10 +41,6 @@ const MAX_TOTAL_CHARS = 24_000
 const DEFAULT_TIMEOUT_MS = 90_000
 const DEFAULT_POLL_MS = 1_500
 const MAX_PAGE_FAILURES = 3
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
-}
 
 function asAnswer(value: unknown): { readonly ok: true, readonly result: unknown } | { readonly ok: false, readonly code: string } {
   if (isRecord(value) && value.ok === true) return { ok: true, result: value.result }

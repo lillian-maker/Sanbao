@@ -18,6 +18,7 @@ import type { SessionChannelStatus } from '../appservice/contracts.js'
 import type { RunTelemetryFacts } from './run-monitor.js'
 
 import { aggregateRouteMetrics, type RouteMetricsReport } from './route-metrics.js'
+import { isRecord } from '../base/record.js'
 
 const SCHEMA = 'sage.run-telemetry.v1'
 const MAX_BYTES = 8 * 1024 * 1024
@@ -44,9 +45,6 @@ export interface RunTelemetry {
   readonly factsFor: (matterRef: string, status: SessionChannelStatus) => RunTelemetryFacts | undefined
   readonly filePath: string
 }
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
 
 function parseRecord(value: unknown): RunTelemetryRecord | undefined {
   if (!isRecord(value) || value.schema !== SCHEMA) return undefined

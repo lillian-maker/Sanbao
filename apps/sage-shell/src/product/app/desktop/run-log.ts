@@ -1,4 +1,5 @@
 import { SAGE_REQUEST_TIMEOUT_MS } from '../../contracts.js'
+import { isRecord } from '../../../base/record.js'
 
 /**
  * Two read-only surfaces with the same shape discipline but different failure meanings.
@@ -52,10 +53,6 @@ export type DesktopObserveOutcome =
   | { readonly kind: 'observed'; readonly observed: number; readonly cards: number }
   | { readonly kind: 'refused'; readonly code: string }
   | { readonly kind: 'unknown' }
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
-}
 
 function nonEmpty(value: unknown): value is string {
   return typeof value === 'string' && value.length > 0

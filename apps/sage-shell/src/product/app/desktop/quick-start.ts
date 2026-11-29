@@ -10,6 +10,7 @@
 import type { ActionConfirmationCard } from '../../../appservice/action-confirmations.js'
 import type { KickoffPlan } from '../../../appservice/contracts.js'
 import { SAGE_REQUEST_TIMEOUT_MS } from '../../contracts.js'
+import { isRecord } from '../../../base/record.js'
 
 export const QUICK_START_FIELDS = {
   deliverable: '会话产出',
@@ -29,10 +30,6 @@ export type KickoffPlanState =
 /** The planner turn is a bounded agent run (main-side budget 90s); the generic 5s request
  *  timeout would cut every real plan off mid-turn, so this call carries its own ceiling. */
 const KICKOFF_PLAN_TIMEOUT_MS = 100_000
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
-}
 
 async function post(path: string, body: Record<string, unknown>, timeoutMs = SAGE_REQUEST_TIMEOUT_MS): Promise<unknown> {
   try {

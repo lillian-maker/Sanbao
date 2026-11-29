@@ -18,6 +18,7 @@ import { dirname, join } from 'node:path'
 
 import type { KnowledgeBaseSummary } from '../appservice/contracts.js'
 import { chunkCsvKnowledgeText, chunkKnowledgeText } from './knowledge-chunk.js'
+import { isRecord } from '../base/record.js'
 
 const { O_WRONLY, O_CREAT, O_EXCL, O_NOFOLLOW, O_RDONLY } = constants
 
@@ -43,9 +44,6 @@ export function knowledgeBasesIndexPath(root: string): string {
 }
 
 const SAFE_BASE_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/u
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
 
 function parseRecord(value: unknown): KnowledgeBaseRecord | null {
   if (!isRecord(value)) return null

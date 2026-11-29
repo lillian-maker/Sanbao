@@ -47,16 +47,13 @@ import {
   type GenerationMatrixOverlayMintRequest,
   type GenerationMatrixOverlayMintResult,
 } from './generation-matrix-overlay.js'
+import { isRecord } from '../base/record.js'
 
 export { REMINT_CONTEXT_FILE, readRemintContext } from '../profile/remint-context.js'
 export type { RemintContext, RemintContextRead } from '../profile/remint-context.js'
 
 function sha256Hex(content: Uint8Array | string): string {
   return createHash('sha256').update(content).digest('hex')
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
 }
 
 /** The patch digest the descriptor sees: absent file and present-but-empty are NOT the same —

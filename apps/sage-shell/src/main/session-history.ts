@@ -20,6 +20,7 @@ import { turnEndError, turnEndKind } from './session-channel.js'
 import type { BridgeCaller } from './workspace-adoption.js'
 import { readRunList, readTargetRun } from './session-run-window.js'
 import { readSessionBindings } from './session-bindings.js'
+import { isRecord } from '../base/record.js'
 
 const PAGE_MESSAGES = 400
 const MAX_OUTPUT_CHARS = 2000
@@ -61,10 +62,6 @@ interface RunAccumulator {
   /** ADR-0378: the run's `llm/retry` count — the same per-turn figure the live fold carries,
    *  so a reopened run and a live turn answer "did this one retry a lot" the same way. */
   retries: number
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
 }
 
 function eventOf(record: unknown): Record<string, unknown> | undefined {

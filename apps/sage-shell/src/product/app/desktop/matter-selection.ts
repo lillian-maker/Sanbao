@@ -1,10 +1,7 @@
 import { SAGE_REQUEST_TIMEOUT_MS } from '../../contracts.js'
+import { isRecord } from '../../../base/record.js'
 
 type SelectionOutcome = { readonly state: 'selected' } | { readonly state: 'refused'; readonly code: string }
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
-}
 
 export async function selectDesktopMatter(matterId: string, expectedContextGeneration: number): Promise<SelectionOutcome> {
   try {

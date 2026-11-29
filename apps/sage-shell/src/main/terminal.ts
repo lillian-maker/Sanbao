@@ -20,6 +20,7 @@
 import type { TerminalReadOutcome, TerminalSessionView, TerminalStatus } from '../appservice/contracts.js'
 import type { BridgeCaller } from './workspace-adoption.js'
 import { readSessionBindings } from './session-bindings.js'
+import { isRecord } from '../base/record.js'
 
 const MAX_TERMINALS = 16
 const MAX_OFFSET = 1_000_000
@@ -34,10 +35,6 @@ export interface TerminalDeps {
 export interface TerminalStore {
   readonly status: (input: { readonly matterRef: string }) => Promise<TerminalStatus>
   readonly read: (input: { readonly matterRef: string, readonly terminalId: string, readonly offset?: number, readonly lines?: number }) => Promise<TerminalReadOutcome>
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
 }
 
 function bounded(value: unknown, max: number): string | null {

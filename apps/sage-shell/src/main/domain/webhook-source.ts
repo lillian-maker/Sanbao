@@ -27,6 +27,7 @@ import { existsSync, readFileSync, statSync } from 'node:fs'
 import { createServer, type Server } from 'node:http'
 
 import type { DomainTrigger } from './types.js'
+import { isRecord } from '../../base/record.js'
 
 const SOURCES_VERSION = 'sage.domain.webhook.v1'
 const MAX_FILE_BYTES = 256 * 1024
@@ -66,9 +67,6 @@ export interface DomainWebhookSourceDeps {
   readonly now: () => string
   readonly port?: number
 }
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
 
 const bounded = (value: unknown, max = 512): value is string =>
   typeof value === 'string' && value !== '' && value.length <= max

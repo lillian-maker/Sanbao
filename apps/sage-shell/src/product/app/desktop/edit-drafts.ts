@@ -1,4 +1,5 @@
 import { SAGE_REQUEST_TIMEOUT_MS } from '../../contracts.js'
+import { isRecord } from '../../../base/record.js'
 
 /**
  * Ticket 027, desktop half: one matter edit draft — create / update / diff / prepare-writeback.
@@ -148,10 +149,6 @@ export type DesktopPrepareWritebackOutcome =
   | { readonly kind: 'prepared'; readonly draftId: string; readonly card: DesktopWritebackCard }
   | { readonly kind: 'refused'; readonly code: string }
   | { readonly kind: 'unknown' }
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
-}
 
 function nonEmpty(value: unknown): value is string {
   return typeof value === 'string' && value.length > 0

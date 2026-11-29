@@ -1,9 +1,6 @@
 /** Wave 145 (ADR-0429 D70): Pure Event Frame & Turn Process Folding Helpers for SessionChannel. */
 import type { SessionCompactionView, SessionTurnStreamView } from '../appservice/contracts.js'
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
-}
+import { isRecord } from '../base/record.js'
 
 /** One durable event envelope (`{type:'event', event:{type,seq,...}}`). */
 export function eventOf(record: unknown): Record<string, unknown> | undefined {

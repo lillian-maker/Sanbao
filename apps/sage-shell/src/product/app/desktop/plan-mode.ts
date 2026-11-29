@@ -1,5 +1,5 @@
 import { SAGE_REQUEST_TIMEOUT_MS } from '../../contracts.js'
-import { isRecord } from './session.js'
+import { isRecord } from '../../../base/record.js'
 
 const PLAN_MODE_PATH = '/.sage/session/plan-mode'
 const UNRECOGNISED = 'plan-mode-result-unrecognised'

@@ -21,6 +21,7 @@ import { join } from 'node:path'
 import type { ApprovalGrantScope, ApprovalGrantView } from '../appservice/contracts.js'
 
 import { createDeviceSealer } from './draft-store.js'
+import { isRecord } from '../base/record.js'
 
 const FILE_VERSION = 'sage.approval-grants.v1'
 const MAX_GRANTS = 64
@@ -70,9 +71,6 @@ export interface ApprovalGrantStore {
   }) => ApprovalGrant | null
   readonly revoke: (grantId: string) => boolean
 }
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
 
 const SCOPES: readonly ApprovalGrantScopeKind[] = ['matter', 'workspace', 'connector']
 

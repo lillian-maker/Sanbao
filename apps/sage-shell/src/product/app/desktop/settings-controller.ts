@@ -23,6 +23,7 @@ import {
   type UsageThresholdValues,
 } from '../../../appservice/contracts.js'
 import { SAGE_REQUEST_TIMEOUT_MS, SAGE_SETTINGS_PATH } from '../../contracts.js'
+import { isRecord } from '../../../base/record.js'
 
 export interface SettingsState {
   readonly general: GeneralSettingsValues
@@ -66,10 +67,6 @@ export interface SettingsController {
 }
 
 type SettingsFetch = (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
-}
 
 function hasExactKeys(value: Record<string, unknown>, expected: readonly string[]): boolean {
   const actual = Object.keys(value).sort()

@@ -15,6 +15,7 @@ import { fileURLToPath } from 'node:url'
 
 import { LOCAL_PATCH_FILE, type SagePaths } from '../profile/paths.js'
 import { applyLocalPatchRemint, type LocalPatchWriteOutcome } from './generation-remint.js'
+import { isRecord } from '../base/record.js'
 
 export const RUNTIME_CAPABILITIES_SCHEMA = 'sage.runtime-capabilities.v1'
 
@@ -67,10 +68,6 @@ const OWNED_CAPABILITY_ROW_IDS = new Set([
   'tool-worktree',
   'mcp-client-sage-commerce-operators',
 ])
-
-function isRecord(v: unknown): v is Record<string, unknown> {
-  return typeof v === 'object' && v !== null && !Array.isArray(v)
-}
 
 export function capabilitiesFilePath(sageRoot: string): string {
   return join(sageRoot, 'preferences', 'runtime-capabilities.json')

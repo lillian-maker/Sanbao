@@ -36,9 +36,7 @@ import type { McpRouteWriteRequest, PluginInstallRouteRequest } from '../appserv
 import type { McpSaveRequest, McpServersStatus, McpWriteOutcome } from './mcp.js'
 import type { PluginInstallStatus, PluginInstallWriteOutcome } from './plugin-install.js'
 import { hasExactKeys, isCanonicalIsoTimestamp } from './dto-validation.js'
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  value !== null && typeof value === 'object' && !Array.isArray(value)
+import { isRecord } from '../base/record.js'
 
 /** The narrow option surface these runners read; `SageAppServiceOptions` satisfies it. */
 export interface LocalSystemRunnerOptions {

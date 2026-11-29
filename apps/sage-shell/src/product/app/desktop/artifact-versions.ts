@@ -4,6 +4,7 @@
  *  Wire types come from appservice/contracts.ts — the renderer never re-declares them. */
 import { SAGE_REQUEST_TIMEOUT_MS } from '../../contracts.js'
 import type { ArtifactDiff, ArtifactVersionList } from '../../../appservice/contracts.js'
+import { isRecord } from '../../../base/record.js'
 
 async function getJson(url: string): Promise<unknown> {
   try {
@@ -12,10 +13,6 @@ async function getJson(url: string): Promise<unknown> {
   } catch {
     return undefined
   }
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
 }
 
 export async function fetchArtifactVersions(artifactId: string): Promise<ArtifactVersionList> {

@@ -26,6 +26,7 @@ import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync 
 import { dirname, join } from 'node:path'
 
 import type { ReviewWriteRequest } from '../appservice/contracts.js'
+import { isRecord } from '../base/record.js'
 
 export const REVIEW_REPORTS_SCHEMA = 'sage.reviews.reports.v1'
 export const REVIEW_FINDINGS_SCHEMA = 'sage.reviews.findings.v1'
@@ -83,9 +84,6 @@ export function reviewReportsPath(root: string): string {
 export function reviewFindingsPath(root: string): string {
   return join(root, 'matters', 'review-findings.json')
 }
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
 
 const boundedText = (value: unknown, max: number): value is string =>
   typeof value === 'string' && value.trim() !== '' && value.length <= max

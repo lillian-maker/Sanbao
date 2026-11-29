@@ -26,6 +26,7 @@ import { dirname, join } from 'node:path'
 
 import { dshPeerOk, SAGE_DSH_PEER_VERSION } from './dsh-peer-compat.js'
 import { PLUGIN_INSTALLS_FILE } from './paths.js'
+import { isRecord } from '../base/record.js'
 
 export const PLUGIN_INSTALLS_SCHEMA = 'sage.plugin-installs.v1'
 
@@ -46,10 +47,6 @@ export type PluginInstallLedgerRead =
 
 export function pluginInstallLedgerPath(root: string): string {
   return join(root, PLUGIN_INSTALLS_FILE)
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
 }
 
 function isPluginInstallEntry(value: unknown): value is PluginInstallEntry {
@@ -113,10 +110,6 @@ export class PluginInstallError extends Error {
   }
 }
 
-function isRecordValue(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
-}
-
 /**
  * The pinned runtime's requirement semantics on one resolved plugin manifest:
  * `engines.dsh` decides alone; otherwise every `@deepseek-ai/dsh` or
@@ -129,18 +122,18 @@ export function unmetDshRequirements(
   manifest: unknown,
   runtimeVersion: string = SAGE_DSH_PEER_VERSION,
 ): Record<string, string> {
-  if (!isRecordValue(manifest)) {
+  if (!isRecord(manifest)) {
     throw new PluginInstallError('plugin-manifest-unreadable', 'resolved plugin manifest is not an object')
   }
   const fields = manifest
-  if (isRecordValue(fields.engines) && Object.hasOwn(fields.engines, 'dsh')) {
+  if (isRecord(fields.engines) && Object.hasOwn(fields.engines, 'dsh')) {
     const range = fields.engines.dsh
     if (typeof range !== 'string') {
       throw new PluginInstallError('plugin-manifest-unreadable', 'plugin manifest engines.dsh must be a string')
     }
     return range.trim() !== '' && dshPeerOk(range) === 'ok' ? {} : { 'engines.dsh': range }
   }
-  if (!isRecordValue(fields.peerDependencies)) return {}
+  if (!isRecord(fields.peerDependencies)) return {}
   const unmet: Record<string, string> = {}
   for (const [name, range] of Object.entries(fields.peerDependencies)) {
     if (name !== '@deepseek-ai/dsh' && !name.startsWith('@deepseek-ai/dsh-')) continue
@@ -217,10 +210,10 @@ export function createPluginApplyInputs(
     } catch {
       throw new PluginInstallError('plugin-manifest-unreadable', 'staged profile manifest is not readable')
     }
-    if (!isRecordValue(manifest)) {
+    if (!isRecord(manifest)) {
       throw new PluginInstallError('plugin-manifest-unreadable', 'staged profile manifest is not an object')
     }
-    const existing = isRecordValue(manifest.dependencies) ? manifest.dependencies : {}
+    const existing = isRecord(manifest.dependencies) ? manifest.dependencies : {}
     for (const [name, spec] of additions) {
       const held = existing[name]
       if (typeof held === 'string' && held !== spec) {
@@ -273,7 +266,7 @@ export function createDesiredSetPluginApplyInputs(
     } catch {
       throw new PluginInstallError('plugin-manifest-unreadable', 'staged profile manifest is not readable')
     }
-    if (!isRecordValue(manifest)) {
+    if (!isRecord(manifest)) {
       throw new PluginInstallError('plugin-manifest-unreadable', 'staged profile manifest is not an object')
     }
     manifest.dependencies = desired

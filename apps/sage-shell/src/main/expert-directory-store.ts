@@ -20,6 +20,7 @@ import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync 
 import { dirname, join } from 'node:path'
 
 import type { ExpertDirectoryWriteRequest } from '../appservice/contracts.js'
+import { isRecord } from '../base/record.js'
 
 export const CUSTOM_EXPERTS_SCHEMA = 'sage.experts.custom.v1'
 export const EXPERT_TEAMS_SCHEMA = 'sage.experts.teams.v1'
@@ -62,9 +63,6 @@ export function customExpertsPath(root: string): string {
 export function expertTeamsPath(root: string): string {
   return join(root, 'experts', 'teams.json')
 }
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
 
 const boundedText = (value: unknown, max: number): value is string =>
   typeof value === 'string' && value.trim() !== '' && value.length <= max

@@ -1,8 +1,6 @@
 /** A17: the model-config slot's per-route aggregate — extracted from client-readout-parsers so
  *  that file stays under the 800-line census cap. */
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
+import { isRecord } from '../../../base/record.js'
 
 export interface DesktopRouteMetrics {
   readonly routes: readonly {

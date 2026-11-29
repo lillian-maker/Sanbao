@@ -23,6 +23,7 @@ import type {
 } from '../appservice/contracts.js'
 
 import { createDeviceSealer } from './draft-store.js'
+import { isRecord } from '../base/record.js'
 
 const FILE_VERSION = 'sage.acceptance.v1'
 // shortcut: the ledger keeps every decision and refuses to read past 256 KiB (one sealed document,
@@ -46,9 +47,6 @@ export interface AcceptanceStore {
   readonly snapshot: () => AcceptanceStatus
   readonly decide: (request: AcceptanceDecisionRequest) => AcceptanceDecideOutcome
 }
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
 
 function parseDecision(value: unknown): AcceptanceDecision | null {
   if (!isRecord(value)) return null

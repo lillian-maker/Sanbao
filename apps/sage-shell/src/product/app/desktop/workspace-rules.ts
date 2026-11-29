@@ -4,6 +4,7 @@
  *  and version numbers. */
 import { SAGE_REQUEST_TIMEOUT_MS } from '../../contracts.js'
 import type { WorkspaceRuleWriteOutcome, WorkspaceRulesRead } from '../../../appservice/contracts.js'
+import { isRecord } from '../../../base/record.js'
 
 export type { WorkspaceRuleRecord, WorkspaceRuleVersion, WorkspaceRuleWriteOutcome, WorkspaceRulesRead } from '../../../appservice/contracts.js'
 
@@ -12,10 +13,6 @@ type WorkspaceRulePostBody =
   | { readonly action: 'rule-update'; readonly ruleId: string; readonly title?: string; readonly body?: string }
   | { readonly action: 'rule-remove'; readonly ruleId: string }
   | { readonly action: 'rule-rollback'; readonly ruleId: string; readonly version: number }
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
-}
 
 export async function fetchWorkspaceRules(): Promise<WorkspaceRulesRead> {
   try {

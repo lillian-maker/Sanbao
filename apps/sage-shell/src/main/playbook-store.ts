@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { randomUUID } from 'node:crypto'
 import { writeAtomicJson0600, type WriteResult } from './atomic-json-store.js'
 import type { PlaybookOutcome, PlaybookRecord, PlaybookRunRecord, PlaybookRunStepRecord, PlaybookRunStepStatus, PlaybookStep } from '../appservice/contracts.js'
+import { isRecord } from '../base/record.js'
 
 /**
  * ADR-0441 / B6: the Playbook store (frames 22 and 59).
@@ -57,10 +58,6 @@ export interface PlaybookStore {
   readonly runs: () => readonly PlaybookRunRecord[]
   readonly save: (request: unknown) => PlaybookOutcome
   readonly run: (request: unknown) => PlaybookOutcome | Promise<PlaybookOutcome>
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
 }
 
 /** Read steps strictly: a malformed step is a malformed Playbook, never a silently shorter one. */

@@ -8,6 +8,7 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { randomUUID } from 'node:crypto'
 import { dirname, join } from 'node:path'
+import { isRecord } from '../base/record.js'
 
 export const ROUTING_POLICY_SCHEMA = 'sage.model-routing.v1'
 export const MAX_ROUTING_RULES = 64
@@ -31,9 +32,6 @@ export type RoutingPolicy = { readonly state: 'read'; readonly rules: readonly R
 export function routingPolicyPath(root: string): string {
   return join(root, 'model-routing', 'policy.json')
 }
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
 
 const SAFE_PRESET = /^[a-z][a-z0-9-]{0,63}$/u
 const SAFE_ID = /^[A-Za-z0-9][A-Za-z0-9._/-]{0,127}$/u

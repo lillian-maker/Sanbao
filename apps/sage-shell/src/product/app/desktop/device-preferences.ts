@@ -3,6 +3,7 @@ import {
   SAGE_PREFERENCES_PATH,
   SAGE_REQUEST_TIMEOUT_MS,
 } from '../../contracts.js'
+import { isRecord } from '../../../base/record.js'
 
 export interface DevicePreferenceValues {
   readonly theme: 'light' | 'dark' | 'system'
@@ -73,10 +74,6 @@ export const DEVICE_PREFERENCE_OPTIONS = {
   // ADR-0440 / B7-3: the five frames-84..98 styles plus the pinned standard kit.
   style: ['sage', 'sharp-electric', 'fashion-editorial', 'comfortable-legible', 'minimal-focus', 'dark'],
 } as const satisfies { readonly [Key in DevicePreferenceKey]: readonly DevicePreferenceValues[Key][] }
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
-}
 
 function hasExactKeys(value: Record<string, unknown>, expected: readonly string[]): boolean {
   const actual = Object.keys(value).sort()

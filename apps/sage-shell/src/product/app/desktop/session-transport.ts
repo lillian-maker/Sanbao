@@ -8,13 +8,13 @@
 import { SAGE_REQUEST_TIMEOUT_MS } from '../../contracts.js'
 import {
   generation,
-  isRecord,
   reference,
   type DesktopAttemptStatus,
   type DesktopSession,
   type DesktopSessionAction,
   type DesktopSessionOutcome,
 } from './session.js'
+import { isRecord } from '../../../base/record.js'
 
 // A refused receipt is the service asserting "not accepted" — a determinate verdict the caller may
 // retry safely, whatever the specific code says. Only one code is genuinely indeterminate: when the

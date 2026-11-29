@@ -12,6 +12,7 @@ import type { ActionConfirmationCard } from '../../../appservice/action-confirma
 import { SAGE_REQUEST_TIMEOUT_MS } from '../../contracts.js'
 import { describeReasonFamily, explainRefusal, recordRefusal } from './reason-copy.js'
 import { FormField } from './form-field.js'
+import { isRecord } from '../../../base/record.js'
 
 const PATHS = {
   create: '/.sage/draft/create',
@@ -30,10 +31,6 @@ interface Fields {
 }
 
 const EMPTY_FIELDS: Fields = { goal: '', deliverable: '', responsibility: '', clarification: '' }
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
-}
 
 async function post(path: string, body: Record<string, unknown>): Promise<unknown> {
   try {

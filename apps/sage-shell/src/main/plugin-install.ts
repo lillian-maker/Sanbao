@@ -51,6 +51,7 @@ import {
   writePluginInstallLedger,
   type PluginInstallEntry,
 } from '../profile/plugin-generation-inputs.js'
+import { isRecord } from '../base/record.js'
 
 export const PLUGIN_MOUNT_ID_PATTERN = /^[a-z0-9][a-z0-9-]{0,63}$/u
 /** Mount-row namespaces owned by other writers in the same patch file. */
@@ -117,10 +118,6 @@ const NAME_PATTERN = /^(?:@[a-z0-9][a-z0-9._-]*\/)?[a-z0-9][a-z0-9._-]{0,213}$/u
 const SPEC_PATTERN = /^[A-Za-z0-9._~^<>=*@/+:#|-]{1,512}$/u
 const NUL = String.fromCharCode(0)
 
-function isRecordValue(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
-}
-
 /** A card sends the registry `installSpec` verbatim; a bare name is the `latest` tag. */
 function normalizeSpec(name: string, spec: string): string | null {
   if (typeof spec !== 'string' || spec.trim() !== spec || spec === '' || spec.length > 512 || spec.includes(NUL)) return null
@@ -157,11 +154,11 @@ async function readLocalPatchRows(root: string): Promise<readonly unknown[] | nu
 }
 
 function declaredIdsOf(element: unknown): readonly string[] {
-  const candidates = isRecordValue(element) && Object.hasOwn(element, 'insert') && Array.isArray(element.insert)
+  const candidates = isRecord(element) && Object.hasOwn(element, 'insert') && Array.isArray(element.insert)
     ? element.insert : [element]
   const ids: string[] = []
   for (const candidate of candidates) {
-    if (!isRecordValue(candidate) || typeof candidate.id !== 'string') return []
+    if (!isRecord(candidate) || typeof candidate.id !== 'string') return []
     ids.push(candidate.id)
   }
   return ids
@@ -200,9 +197,9 @@ async function removePluginMountRow(root: string, mountId: string, name: string)
 /** True when the patch element is exactly the mount row this store writes:
  *  `{ insert: [{ id: mountId, name }] }` with no extra member keys. */
 function mountRowMatches(element: unknown, mountId: string, name: string): boolean {
-  if (!isRecordValue(element) || !Array.isArray(element.insert) || element.insert.length !== 1) return false
+  if (!isRecord(element) || !Array.isArray(element.insert) || element.insert.length !== 1) return false
   const row = element.insert[0]
-  return isRecordValue(row) && row.id === mountId && row.name === name
+  return isRecord(row) && row.id === mountId && row.name === name
     && Object.keys(row).every((key) => ['id', 'name'].includes(key))
 }
 
@@ -229,7 +226,7 @@ async function readInstalledPluginVersion(paths: SagePaths, name: string): Promi
     const active = await readActiveProfile(paths)
     if (active === null) return null
     const manifest: unknown = JSON.parse(readFileSync(join(active.profileDir, 'node_modules', name, 'package.json'), 'utf8'))
-    if (!isRecordValue(manifest) || typeof manifest.version !== 'string') return null
+    if (!isRecord(manifest) || typeof manifest.version !== 'string') return null
     return manifest.version
   } catch {
     return null
@@ -239,7 +236,7 @@ async function readInstalledPluginVersion(paths: SagePaths, name: string): Promi
 async function readSeedDependencyNames(seedDir: string): Promise<ReadonlySet<string> | null> {
   try {
     const manifest: unknown = JSON.parse(await readFile(join(seedDir, 'package.json'), 'utf8'))
-    if (!isRecordValue(manifest) || !isRecordValue(manifest.dependencies)) return null
+    if (!isRecord(manifest) || !isRecord(manifest.dependencies)) return null
     return new Set(Object.keys(manifest.dependencies))
   } catch {
     return null
@@ -254,7 +251,7 @@ async function readActiveDependencySpecs(paths: SagePaths): Promise<Readonly<Rec
     const active = await readActiveProfile(paths)
     if (active === null) return null
     const manifest: unknown = JSON.parse(await readFile(join(active.profileDir, 'package.json'), 'utf8'))
-    if (!isRecordValue(manifest) || !isRecordValue(manifest.dependencies)) return null
+    if (!isRecord(manifest) || !isRecord(manifest.dependencies)) return null
     const specs: Record<string, string> = {}
     for (const [name, spec] of Object.entries(manifest.dependencies)) {
       if (typeof spec === 'string') specs[name] = spec

@@ -1,9 +1,7 @@
 import { SAGE_REQUEST_TIMEOUT_MS } from '../../contracts.js'
 import type { DesktopArtifactCard, DesktopArtifactPreview, DesktopArtifacts, DesktopMatterAdmin, DesktopMatterList, DesktopMatterListItem, DesktopMatterTrigger, DesktopOnboarding, DesktopPlaybookRun, DesktopPlaybookRunStep, DesktopPlaybooks, DesktopReviewFinding, DesktopReviewReport, DesktopReviews, DesktopRunMonitor, DesktopSettingsLeaf, DesktopUsage, DesktopUsageTokens } from './client.js'
+import { isRecord } from '../../../base/record.js'
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
-}
 function safeCount(value: unknown): value is number {
   return typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= Number.MAX_SAFE_INTEGER
 }

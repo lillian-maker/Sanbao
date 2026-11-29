@@ -20,6 +20,7 @@
 import type { PlanModeSwitchReceipt, SessionPlanModeStatus } from '../appservice/contracts.js'
 import type { BridgeCaller } from './workspace-adoption.js'
 import { readSessionBindings } from './session-bindings.js'
+import { isRecord } from '../base/record.js'
 
 export interface PlanModeDeps {
   readonly callBridge: BridgeCaller
@@ -40,10 +41,6 @@ const FAMILIES: Readonly<Record<PlanModeOutcome, 'applied' | 'pending' | 'unchan
   queued: 'pending',
   cancelled: 'unchanged',
   noop: 'unchanged',
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
 }
 
 function unwrap(value: unknown): { readonly ok: true, readonly result: unknown } | { readonly ok: false, readonly code: string } {

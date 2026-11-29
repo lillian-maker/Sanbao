@@ -5,6 +5,7 @@
  * stay distinguishable all the way to the pane.
  */
 import { SAGE_EXTENSIONS_CATALOG_PATH, SAGE_EXTENSIONS_INSTALL_PATH, SAGE_EXTENSIONS_PATH, SAGE_REQUEST_TIMEOUT_MS, type PluginCatalogItemView } from '../../contracts.js'
+import { isRecord } from '../../../base/record.js'
 
 export type ExtensionsKind = 'plugins' | 'skills' | 'connectors' | 'agents'
 
@@ -61,10 +62,6 @@ export interface ExtensionsController {
 type ExtensionsFetch = (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>
 
 const EXTENSION_KINDS: readonly ExtensionsKind[] = ['plugins', 'skills', 'connectors', 'agents']
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
-}
 
 function hasExactKeys(value: Record<string, unknown>, expected: readonly string[]): boolean {
   const actual = Object.keys(value).sort()

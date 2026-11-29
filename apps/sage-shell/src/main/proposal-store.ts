@@ -16,6 +16,7 @@ import { dirname, join } from 'node:path'
 
 import { REGRESSION_EVIDENCE_REF, type EvolutionProposalCarrier, type MemoryProposalView } from '../appservice/contracts.js'
 import { verifyImmutableEvolutionTarget } from './evolution-verifier.js'
+import { isRecord } from '../base/record.js'
 
 const CARRIERS = new Set<EvolutionProposalCarrier>(['memory', 'workspace-rule', 'skill-md', 'model-routing'])
 
@@ -26,8 +27,6 @@ const MAX_CONTENT = 500
 const MAX_SAMPLE_REFS = 5
 const MAX_SAMPLE_REF = 120
 const SAFE_PROPOSAL_ID = /^PROP-[A-Za-z0-9]{8}$/u
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
 
 const bounded = (value: unknown, max: number): value is string =>
   typeof value === 'string' && value.trim() !== '' && value.length <= max

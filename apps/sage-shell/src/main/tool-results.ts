@@ -18,6 +18,7 @@ import type {
 } from '../appservice/contracts.js'
 import { readExternalUrl } from './external-links.js'
 import type { ArtifactRecord } from './artifacts.js'
+import { isRecord } from '../base/record.js'
 
 const MAX_RESULTS = 32
 const MAX_TITLE = 200
@@ -40,10 +41,6 @@ export interface ToolResultsDeps {
 
 export interface ToolResultsStore {
   readonly list: () => ToolResultsStatus
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
 }
 
 function boundedString(value: unknown, max: number): string | null {

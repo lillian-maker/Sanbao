@@ -1,7 +1,8 @@
 /** B03 extraction: the approval-domain wire types and their tolerant parser, split out of
  *  session.ts (800-line ceiling). Same degrade-don't-fail contract as the sibling parsers —
  *  a malformed lapsed/receipt/grant item lands in `partialWarning`, never fails the read. */
-import { isRecord, reference } from './session-parse.js'
+import { reference } from './session-parse.js'
+import { isRecord } from '../../../base/record.js'
 
 export interface DesktopApprovalCard {
   readonly requestId: string

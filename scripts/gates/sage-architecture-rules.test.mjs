@@ -23,6 +23,7 @@ function legalTree() {
     { path: 'domain/matter.ts', text: 'export const matter = 1\n' },
     { path: 'security/policy.ts', text: "import type { matter } from '../domain/matter.js'\nexport type P = typeof matter\n" },
     { path: 'profile/paths.ts', text: 'export const root = "/"\n' },
+    { path: 'profile/layout.ts', text: "export const HOST_LIB_FILES = [\n  'host/index.js',\n  'protocol.js',\n  'base/record.js',\n] as const\n" },
     { path: 'persistence/store.ts', text: "import { root } from '../profile/paths.js'\nexport const store = root\n" },
     { path: 'host/index.ts', text: "import { frame } from '../protocol.js'\nexport const host = frame\n" },
     { path: 'product/contracts.ts', text: 'export const PATH = "/.sage/state"\n' },
@@ -113,7 +114,7 @@ test('规范原语在归属模块外重复定义判红（function 与 const 两�
 })
 
 test('规范原语的归属模块缺失或未定义它判红', () => {
-  const missing = check(legalTree().filter((file) => file.path !== 'base/record.ts' && file.path !== 'protocol.ts'))
+  const missing = check(legalTree().filter((file) => !['base/record.ts', 'protocol.ts', 'host/index.ts', 'profile/layout.ts'].includes(file.path)))
   assert.ok(missing.violations.some((v) => v.includes('归属模块 base/record.ts 不存在或未定义它')), JSON.stringify(missing.violations))
 })
 
@@ -137,6 +138,28 @@ test('豁免条目命中时放行，过期条目判红（只减不增）', () =>
 
   const stale = check(legalTree(), { exceptions: [exception] })
   assert.ok(stale.violations.some((v) => v.includes('已无对应 import')), JSON.stringify(stale.violations))
+})
+
+test('Host 运行时闭包：被 Host 入口值导入却不在 HOST_LIB_FILES 的模块判红', () => {
+  const layout = (names) => `export const HOST_LIB_FILES = [\n${names.map((name) => `  '${name}',`).join('\n')}\n] as const\n`
+  const tree = (names) => [
+    ...legalTree().filter((file) => file.path !== 'host/index.ts' && file.path !== 'profile/layout.ts'),
+    { path: 'host/index.ts', text: "import { frame } from '../protocol.js'\nimport { root } from '../profile/paths.js'\nimport type { H } from './handler.js'\nexport const host: H | unknown = [frame, root]\n" },
+    { path: 'host/handler.ts', text: 'export interface H { readonly ok: true }\n' },
+    { path: 'profile/layout.ts', text: layout(names) },
+  ]
+  const complete = ['host/index.js', 'host/handler.js', 'protocol.js', 'profile/paths.js', 'base/record.js']
+  assert.deepEqual(check(tree(complete)).violations, [])
+
+  // base/record.js is reached only transitively (host → protocol → base): the list must still carry it.
+  const missing = check(tree(complete.filter((name) => name !== 'base/record.js')))
+  assert.ok(missing.violations.some((v) => v.includes('base/record.js 在 Host 入口的值导入闭包里')), JSON.stringify(missing.violations))
+
+  const stale = check(tree([...complete, 'profile/unused.js']))
+  assert.ok(stale.violations.some((v) => v.includes('HOST_LIB_FILES 条目 profile/unused.js 不在')), JSON.stringify(stale.violations))
+
+  const unparseable = check(withFile(tree(complete), 'profile/layout.ts', 'export const OTHER = []\n'))
+  assert.ok(unparseable.violations.some((v) => v.includes('没有可解析的 HOST_LIB_FILES 清单')), JSON.stringify(unparseable.violations))
 })
 
 test('import 提取覆盖 from / 副作用 / 动态 / require，并识别 type-only', () => {

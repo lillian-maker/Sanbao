@@ -1,4 +1,5 @@
 import { SAGE_REQUEST_TIMEOUT_MS } from '../../contracts.js'
+import { isRecord } from '../../../base/record.js'
 
 /**
  * The session archive family: cold history, message anchors and input selections.
@@ -151,10 +152,6 @@ const UNRECOGNISED = 'session-result-unrecognised'
 function identityRefusal(value: Record<string, unknown>): string | null {
   if (value.stage !== 'identity') return null
   return typeof value.code === 'string' && value.code.length > 0 ? value.code : 'identity-refresh-unavailable'
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
 }
 
 function nonEmpty(value: unknown): value is string {

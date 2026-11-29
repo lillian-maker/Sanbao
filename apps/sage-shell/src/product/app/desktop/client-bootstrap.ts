@@ -1,8 +1,5 @@
 import { SAGE_BOOTSTRAP_PATH, SAGE_REQUEST_TIMEOUT_MS } from '../../contracts.js'
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
-}
+import { isRecord } from '../../../base/record.js'
 
 function exactKeys(value: Record<string, unknown>, expected: readonly string[]): boolean {
   const keys = Object.keys(value).sort()

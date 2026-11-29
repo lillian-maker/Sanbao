@@ -16,6 +16,7 @@ import {
   type CommerceOperatorCall,
   type CommerceOperatorName,
 } from './commerce-operator-service.js'
+import { isRecord } from '../base/record.js'
 
 export const COMMERCE_MCP_SERVER_NAME = 'sage-commerce-operators'
 export const COMMERCE_MCP_SERVER_VERSION = '1.0.0'
@@ -93,10 +94,6 @@ const VALID_OPERATORS = new Set<CommerceOperatorName>([
   'commerce_1688_sourcing_calc',
   'commerce_compliance_check',
 ])
-
-function isRecord(v: unknown): v is Record<string, unknown> {
-  return typeof v === 'object' && v !== null && !Array.isArray(v)
-}
 
 export interface JsonRpcResponse {
   readonly jsonrpc: '2.0'

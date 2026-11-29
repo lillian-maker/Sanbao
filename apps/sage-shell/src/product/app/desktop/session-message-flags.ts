@@ -1,4 +1,5 @@
 import { SAGE_REQUEST_TIMEOUT_MS } from '../../contracts.js'
+import { isRecord } from '../../../base/record.js'
 
 /** A2-5 (Figma 回复菜单「标为重要」): the renderer half of `/.sage/session/message-flags`.
  *  The target is typed — a user row's durable requestId or the assistant reply's turn number —
@@ -21,10 +22,6 @@ export type DesktopMessageFlagOutcome =
   | { readonly kind: 'settled'; readonly state: 'flagged' | 'unflagged' | 'unchanged'; readonly flags: readonly string[] }
   | { readonly kind: 'refused'; readonly code: string }
   | { readonly kind: 'unknown' }
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
-}
 
 function classify(input: unknown): DesktopMessageFlagOutcome {
   if (!isRecord(input)) return { kind: 'refused', code: UNRECOGNISED }

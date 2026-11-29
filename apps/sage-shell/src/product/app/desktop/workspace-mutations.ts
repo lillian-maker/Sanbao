@@ -1,5 +1,6 @@
 import { SAGE_REQUEST_TIMEOUT_MS } from '../../contracts.js'
 import type { WorkspaceMeta, WorkspaceMutationRequest } from '../../../appservice/contracts.js'
+import { isRecord } from '../../../base/record.js'
 
 /**
  * Ticket 012 (write half): the desktop client for `POST /.sage/workspace/mutate` — rename,
@@ -88,10 +89,6 @@ export type DesktopWorkspaceMutationOutcome =
   | { readonly state: 'settled'; readonly mutation: DesktopWorkspaceMutationSettled }
   | { readonly state: 'refused'; readonly code: string }
   | { readonly state: 'unknown'; readonly code: string | null }
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
-}
 
 function nonEmpty(value: unknown): value is string {
   return typeof value === 'string' && value.length > 0

@@ -30,6 +30,7 @@ import type { DomainTrigger } from './types.js'
 
 import { createDeviceSealer } from '../draft-store.js'
 import type { BridgeCaller } from '../workspace-adoption.js'
+import { isRecord } from '../../base/record.js'
 
 const BINDINGS_VERSION = 'sage.domain.schedule-binding.v1'
 const STATE_VERSION = 'sage.domain.schedule-state.v1'
@@ -69,9 +70,6 @@ export interface DomainScheduleSourceDeps {
   readonly randomKey: () => Buffer
   readonly pollMs?: number
 }
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
 
 const bounded = (value: unknown, max = 512): value is string =>
   typeof value === 'string' && value !== '' && value.length <= max

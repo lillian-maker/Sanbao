@@ -3,10 +3,7 @@
  *  module boundary only relocates the family. `lifecycle-actions.ts` re-exports
  *  this file so existing `client.ts` star-export consumers keep working. */
 import { SAGE_REQUEST_TIMEOUT_MS } from '../../contracts.js'
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
-}
+import { isRecord } from '../../../base/record.js'
 
 /** T9: one domain Ticket as the Panel reads it — the sealed ledger row's own shape. */
 export interface DesktopDomainTicket {

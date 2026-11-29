@@ -20,6 +20,7 @@ import { dirname, join } from 'node:path'
 import type { ExtensionEntry, ExtensionsCategoryState, ExtensionsStoreStatus } from '../appservice/contracts.js'
 
 import { LOCAL_PATCH_FILE, type SagePaths } from '../profile/paths.js'
+import { isRecord } from '../base/record.js'
 
 const CATEGORY_EMPTY: ExtensionsCategoryState = { state: 'read', items: [] }
 const PLUGINS_EMPTY: ExtensionsCategoryState = { state: 'read', items: [] }
@@ -38,21 +39,17 @@ export function isReservedSystemPatchId(id: string): boolean {
   return id.startsWith('mcp-client-') || RESERVED_SYSTEM_PATCH_IDS.has(id)
 }
 
-function isRecordValue(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
-}
-
 /** Extract the declared plugins of one patch element: a bare `{id, …}` entry, or the
  *  `insert:`-wrapped list ADR-0162 D4 requires (a wrapper-less entry is treated as an override
  *  by the host and silently dropped, so the declared shape is exactly these two). Returns
  *  undefined when the element does not carry readable declarations at all. */
 function declaredEntries(element: unknown): ExtensionEntry[] | undefined {
-  if (!isRecordValue(element)) return undefined
+  if (!isRecord(element)) return undefined
   const candidates = Object.hasOwn(element, 'insert') ? element.insert : [element]
   if (!Array.isArray(candidates)) return undefined
   const items: ExtensionEntry[] = []
   for (const candidate of candidates) {
-    if (!isRecordValue(candidate) || typeof candidate.id !== 'string' || candidate.id === '') return undefined
+    if (!isRecord(candidate) || typeof candidate.id !== 'string' || candidate.id === '') return undefined
     items.push({
       id: candidate.id,
       displayName: typeof candidate.name === 'string' && candidate.name !== '' ? candidate.name : candidate.id,

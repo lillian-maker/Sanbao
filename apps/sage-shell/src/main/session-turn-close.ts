@@ -5,6 +5,7 @@ import { failAttempt, projectBusinessMatter, succeedAttempt } from '../domain/bu
 import { encodeBusinessMatterEvents } from '../domain/business-matter-codec.js'
 import type { SessionPromptAttemptStorePort } from './session-prompt-attempt-store.js'
 import { sessionRequestIdForAttempt } from './session-prompt-dispatch.js'
+import { isRecord } from '../base/record.js'
 
 /** The existing session/page bridge response for a bound matter's session. */
 export interface SessionTurnPage {
@@ -52,10 +53,6 @@ const MAX_PAGES = 8
 const MAX_MESSAGES = 200
 const SUCCESS_KINDS = new Set(['completed'])
 const FAILURE_KINDS = new Set(['error', 'max-tokens', 'aborted', 'interrupted'])
-
-function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
-}
 
 function turnOf(value: unknown): number | undefined {
   return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? value : undefined

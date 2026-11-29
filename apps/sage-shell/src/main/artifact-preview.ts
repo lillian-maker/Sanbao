@@ -19,6 +19,7 @@ import type { ArtifactFullscreenOutcome, ArtifactKind, ArtifactOpenOutcome, Arti
 import type { ArtifactRecord } from './artifacts.js'
 import { buildCsvDocument, buildCsvEmptyDocument, CSV_PREVIEW_CAPS, parseCsv } from './csv.js'
 import type { BridgeCaller } from './workspace-adoption.js'
+import { isRecord } from '../base/record.js'
 
 /** What the container is asked to show. `artifact-html` is the artifact's own offline page. */
 export type PreviewLoad =
@@ -90,10 +91,6 @@ function asAnswer(value: unknown): { readonly ok: true, readonly result: unknown
     return { ok: false, code: (value as { code: string }).code }
   }
   return { ok: false, code: 'bridge-answer-unrecognised' }
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
 }
 
 function escapeHtml(text: string): string {

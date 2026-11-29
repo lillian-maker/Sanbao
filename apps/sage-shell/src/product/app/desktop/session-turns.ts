@@ -1,4 +1,4 @@
-import { isRecord } from './session-parse.js'
+import { isRecord } from '../../../base/record.js'
 
 /** W8-A: one ordered part inside a turn's stream, as the renderer sees it. Mirrors the wire
  *  `SessionTurnStreamView` — every field is a fact the durable event carried (seq is the log

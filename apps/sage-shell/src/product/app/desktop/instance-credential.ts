@@ -8,6 +8,7 @@
  * no local cache, no log.
  */
 import { SAGE_CREDENTIALS_PATH, SAGE_REQUEST_TIMEOUT_MS } from '../../contracts.js'
+import { isRecord } from '../../../base/record.js'
 
 export const INSTANCE_CREDENTIAL_NAME = 'DEEPSEEK_API_KEY' as const
 
@@ -34,10 +35,6 @@ export interface InstanceCredentialController {
 }
 
 type InstanceCredentialFetch = (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
-}
 
 function postCredential(
   body: { readonly action: 'describe' | 'set', readonly name: string, readonly value?: string },

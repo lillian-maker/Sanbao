@@ -7,6 +7,7 @@ import type { IncomingMessage } from 'node:http'
 import { verifyAuthorizationCallback, verifyCompactJws, verifyIdToken, verifyProviderMetadata, verifyRefreshedIdToken } from '../security/oidc/index.js'
 import type { OidcConfig } from './oidc-config.js'
 import type { TokenVault, VaultRefreshMaterial } from './token-vault.js'
+import { isRecord } from '../base/record.js'
 
 export type LoginErrorCode = 'idp-unreachable' | 'callback-invalid' | 'token-verification-failed' | 'login-scope-missing' | 'login-timeout' | 'login-in-progress' | 'login-superseded' | 'login-unconfigured'
 export type LoginOutcome = { readonly ok: true; readonly displayName: string | null } | { readonly ok: false; readonly code: LoginErrorCode }
@@ -81,10 +82,6 @@ export function extractCandidateOrgRefs(claims: Record<string, unknown>): readon
     if (!refs.includes(id)) refs.push(id)
   }
   return refs
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
 }
 
 /** OIDC protocol scopes are not resource permissions; every other requested scope must appear

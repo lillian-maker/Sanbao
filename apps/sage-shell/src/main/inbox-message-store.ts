@@ -24,6 +24,7 @@ import { dirname, join } from 'node:path'
 
 import type { InboxMessageWriteRequest } from '../appservice/contracts.js'
 import type { InboxChannelType } from './inbox-channel-store.js'
+import { isRecord } from '../base/record.js'
 
 export const INBOX_MESSAGES_SCHEMA = 'sage.inbox.messages.v1'
 
@@ -61,8 +62,6 @@ export function inboxMessagesPath(root: string): string {
   return join(root, 'inbox', 'messages.json')
 }
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
 const boundedText = (value: unknown, max: number): value is string =>
   typeof value === 'string' && value.trim() !== '' && value.length <= max
 const nullableText = (value: unknown, max: number): value is string | null =>

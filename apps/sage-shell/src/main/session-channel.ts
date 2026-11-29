@@ -1,4 +1,5 @@
 import { EMPTY_TURN_PROCESS, appendUserMessages, eventOf, foldSessionFrames, foldSessionRecords, liveChunkDeltaOf, turnEndError, turnEndKind, turnProcessView, turnStreamsView } from './session-channel-fold.js'
+import { isRecord } from '../base/record.js'
 export { foldSessionFrames, turnEndError, turnEndKind, turnProcessView, turnStreamsView }
 /** Ticket 005 (US-012/013): the narrowest execution path — send, ack, stream, reconcile.
  *
@@ -69,10 +70,6 @@ export const PROVABLY_NOT_SENT_BRIDGE_CODES = new Set([
   'bridge-endpoint-unsupported',
   'bridge-stream-requires-consumer',
 ])
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
-}
 
 /** C14 (ADR-0546 B3): the session-title rename outcome. A metadata write with its own named
  *  refusals — never reuses the session-control states, which mean stop/resume facts. */

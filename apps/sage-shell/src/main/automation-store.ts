@@ -23,6 +23,7 @@ import type {
 } from '../appservice/contracts.js'
 
 import { createDeviceSealer } from './draft-store.js'
+import { isRecord } from '../base/record.js'
 
 const DEFINITIONS_VERSION = 'sage.automation.definitions.v1'
 const RUNS_VERSION = 'sage.automation.runs.v1'
@@ -53,9 +54,6 @@ export interface AutomationStore {
   readonly snapshot: (schedulerState: AutomationSchedulerState) => AutomationStatus
   readonly writeRequest: (request: AutomationWriteRequest) => AutomationWriteOutcome
 }
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
 
 const isOutcome = (value: unknown): value is AutomationRunOutcome =>
   value === 'running' || value === 'succeeded' || value === 'failed' || value === 'skipped'

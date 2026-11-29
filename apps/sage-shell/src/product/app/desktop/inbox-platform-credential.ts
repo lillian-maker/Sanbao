@@ -7,6 +7,7 @@
  * once. No value is ever read back, cached, logged, or echoed — same contract as the
  * model credential card, addressed by name. */
 import { SAGE_CREDENTIALS_PATH, SAGE_REQUEST_TIMEOUT_MS } from '../../contracts.js'
+import { isRecord } from '../../../base/record.js'
 
 export const FEISHU_PLATFORM_CREDENTIAL = 'FEISHU_APP_CREDENTIAL' as const
 export const WECOM_PLATFORM_CREDENTIAL = 'WECOM_APP_CREDENTIAL' as const
@@ -32,10 +33,6 @@ export type PlatformCredentialSave =
   | { readonly kind: 'unreachable' }
 
 type CredentialFetch = (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
-}
 
 function postCredential(
   body: Record<string, unknown>,

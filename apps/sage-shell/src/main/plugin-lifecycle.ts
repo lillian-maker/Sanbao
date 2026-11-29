@@ -7,6 +7,7 @@
 
 import { dshPeerOk, SAGE_DSH_PEER_VERSION } from '../profile/dsh-peer-compat.js'
 import { safeFetchJson, type MarketFetchImpl } from './market/safe-fetch.js'
+import { isRecord } from '../base/record.js'
 
 /** Packages a user must never toggle, update or uninstall through the market:
  *  the Tier-0 preinstalled set (their absence would silently downgrade the
@@ -21,10 +22,6 @@ export const PLUGIN_READONLY_NAMES: ReadonlySet<string> = new Set([
 
 const NPM_NAME = /^(?:@[a-z0-9][a-z0-9._-]*\/)?[a-z0-9][a-z0-9._-]{0,213}$/u
 const EXACT_STABLE = /^\d+\.\d+\.\d+$/u
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
-}
 
 /** Only bare registry specs may be re-resolved against npm `latest`; git/file/
  *  tarball/github specs have no registry truth to compare against. */

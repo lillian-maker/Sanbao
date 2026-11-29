@@ -1,4 +1,5 @@
 import { SAGE_REQUEST_TIMEOUT_MS } from '../../contracts.js'
+import { isRecord } from '../../../base/record.js'
 
 /** L1-A.2 (ADR-0320): the matter-admin action posts — thin wrappers over the admitted
  *  `/.sage/matter-admin` route. The route maps the admitted receipt 1:1; the wrappers pass the
@@ -8,10 +9,6 @@ const MATTER_ADMIN_PATH = '/.sage/matter-admin'
 export interface MatterAdminActionResult {
   readonly ok: boolean
   readonly code: string | null
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
 }
 
 const TRANSPORT_REFUSALS: Readonly<Record<number, string>> = {

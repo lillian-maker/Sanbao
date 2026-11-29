@@ -34,6 +34,7 @@ import {
   type ProjectRecord,
   type ProjectStatus,
 } from '../domain/collaboration.js'
+import { isRecord } from '../base/record.js'
 
 const { O_WRONLY, O_CREAT, O_EXCL, O_NOFOLLOW, O_RDONLY } = constants
 
@@ -60,9 +61,6 @@ export type CollaborationRead =
 export function collaborationIndexPath(root: string): string {
   return join(root, 'collaboration', 'index.json')
 }
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
 
 function readIndexFile(path: string): CollaborationRead {
   let stat

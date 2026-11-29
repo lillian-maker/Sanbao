@@ -1,4 +1,5 @@
 import { SAGE_REQUEST_TIMEOUT_MS } from '../../contracts.js'
+import { isRecord } from '../../../base/record.js'
 
 /** ADR-0311: the workspace file-candidate read — the real T03 chain (projection-read admitted;
  *  the same route the walkthrough policy already grants). Display facts only; refusals stay named. */
@@ -12,10 +13,6 @@ export interface DesktopFileCandidate {
 export type DesktopFileCandidates =
   | { readonly state: 'read'; readonly entries: readonly DesktopFileCandidate[]; readonly truncated: boolean }
   | { readonly state: 'refused'; readonly code: string }
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
-}
 
 const refused = (code: string): DesktopFileCandidates => ({ state: 'refused', code })
 

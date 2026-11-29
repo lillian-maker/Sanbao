@@ -1,5 +1,6 @@
 import { SAGE_REQUEST_TIMEOUT_MS, SAGE_STATIC_REFUSAL_CODES } from '../../contracts.js'
 import type { DesktopApprovalGrantScope, DesktopClarificationAnswer } from './session.js'
+import { isRecord } from '../../../base/record.js'
 
 /** ADR-0313: the session-control action posts — thin wrappers over the existing compliant
  *  routes (approval answer/withdraw, clarification answer, pending-input, queue-item). The approval routes are
@@ -20,10 +21,6 @@ export interface SessionControlResult {
   /** The recorded receipt's own state when the route answered one ('accepted' | 'effective' |
    *  'lapsed' | 'unknown'), null otherwise — 'unknown' means recorded-but-unconfirmed. */
   readonly receiptState?: string | null
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
 }
 
 // Transport refusals keep their named code (the same map the session submit uses) — a 400 from

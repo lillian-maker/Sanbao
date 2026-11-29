@@ -21,6 +21,7 @@ import { join } from 'node:path'
 import type { DomainTicket } from './types.js'
 
 import { createDeviceSealer } from '../draft-store.js'
+import { isRecord } from '../../base/record.js'
 
 const STORE_VERSION = 'sage.domain.tickets.v1'
 const MAX_FILE_BYTES = 512 * 1024
@@ -47,9 +48,6 @@ export interface DomainTicketStore {
   readonly seen: (key: string, ledger: DomainTicketLedger) => boolean
   readonly remember: (keys: readonly string[], ledger: DomainTicketLedger) => DomainTicketLedger
 }
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
 
 const BOUNDED = 512
 

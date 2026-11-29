@@ -20,6 +20,7 @@ import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync 
 import { dirname, join } from 'node:path'
 
 import type { InboxChannelSource, InboxChannelStatus, InboxChannelType, InboxChannelWriteRequest, InboxDeliveryMode } from '../appservice/contracts.js'
+import { isRecord } from '../base/record.js'
 
 export type { InboxChannelSource, InboxChannelStatus, InboxChannelType, InboxDeliveryMode } from '../appservice/contracts.js'
 
@@ -68,8 +69,6 @@ export function inboxChannelsPath(root: string): string {
   return join(root, 'inbox', 'channels.json')
 }
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
 const boundedText = (value: unknown, max: number): value is string =>
   typeof value === 'string' && value.trim() !== '' && value.length <= max
 const SAFE_CHANNEL_ID = /^INB-[A-Za-z0-9]{8}$/u

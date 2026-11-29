@@ -5,6 +5,7 @@
  *  to draw a negative conclusion from an incomplete walk: budget exhaustion, no progress, source
  *  drift and conflicting duplicates are named refusals, never a partial result.
  */
+import { isRecord } from '../base/record.js'
 
 const DEFAULT_MAX_PAGES = 8
 const MAX_PAGE_RECORDS = 4096
@@ -42,10 +43,6 @@ export type SessionPageChainOutcome =
       readonly hasMore: boolean
     }
   | { readonly ok: false; readonly code: string }
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
-}
 
 function isSeq(value: unknown): value is number {
   return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 && !Object.is(value, -0)

@@ -8,6 +8,9 @@
  *     a compile-time dependency is still a dependency an agent has to load to change the file).
  *  3. No file-level cycle through value imports.
  *  4. A canonical primitive has one definition, in its home module.
+ *  5. The Host runtime file list (`HOST_LIB_FILES`) covers the value-import closure of the Host
+ *     entry: the materializer copies exactly that list into the profile, so a module the Host
+ *     imports but the list omits is a child process that dies at import time.
  *
  * The scan is pure: it takes `{path, text}` records, so the self-test feeds it mutations
  * without touching the working tree.
@@ -80,7 +83,14 @@ export const LAYER_EXCEPTIONS = Object.freeze([
 ])
 
 /** Primitive name → the one module allowed to define it. */
-export const CANONICAL_PRIMITIVES = Object.freeze({})
+export const CANONICAL_PRIMITIVES = Object.freeze({
+  isRecord: 'base/record.ts',
+})
+
+/** Rule 5 inputs: the Host child-process entry and the file that owns the copy list. */
+const HOST_ENTRY_MODULE = 'host/index'
+const HOST_LIB_LIST_FILE = 'profile/layout.ts'
+const HOST_LIB_LIST = /export const HOST_LIB_FILES = \[([\s\S]*?)\] as const/u
 
 const SOURCE_FILE = /\.(?:ts|tsx|cts)$/u
 const DECLARATION_FILE = /\.d\.ts$/u
@@ -180,6 +190,44 @@ function findCycles(graph) {
   }
   for (const node of graph.keys()) if (!index.has(node)) visit(node)
   return cycles
+}
+
+/**
+ * Rule 5. Over-approximation is the safe side: an import TypeScript would elide still counts,
+ * so the list can only be asked to carry one file too many, never one too few.
+ */
+function hostRuntimeViolations(files, valueGraph) {
+  if (!valueGraph.has(HOST_ENTRY_MODULE)) return []
+  const owner = files.find((file) => file.path === HOST_LIB_LIST_FILE)
+  const declared = owner === undefined ? null : HOST_LIB_LIST.exec(stripCommentsPreservingStrings(owner.text))
+  if (declared === null) {
+    return [`${HOST_LIB_LIST_FILE} 没有可解析的 HOST_LIB_FILES 清单——Host 运行时闭包无从核对`]
+  }
+  const listed = new Set([...declared[1].matchAll(/['"]([^'"]+)['"]/gu)].map((match) => match[1]))
+  const closure = new Set([HOST_ENTRY_MODULE])
+  const queue = [HOST_ENTRY_MODULE]
+  while (queue.length > 0) {
+    for (const next of valueGraph.get(queue.pop()) ?? []) {
+      if (!closure.has(next)) { closure.add(next); queue.push(next) }
+    }
+  }
+  const violations = []
+  for (const module of [...closure].sort()) {
+    if (!listed.has(`${module}.js`)) {
+      violations.push(
+        `${module}.js 在 Host 入口的值导入闭包里，但不在 ${HOST_LIB_LIST_FILE} 的 HOST_LIB_FILES——`
+        + '物化后的 profile 会缺这个文件，Host 子进程在 import 时崩溃',
+      )
+    }
+  }
+  // Files under host/ are held to "every built host file is listed" by test/layout.spec.ts;
+  // anything listed from another layer must be there because the closure reaches it.
+  for (const name of [...listed].sort()) {
+    if (!name.startsWith('host/') && !closure.has(name.replace(/\.js$/u, ''))) {
+      violations.push(`HOST_LIB_FILES 条目 ${name} 不在 Host 入口的值导入闭包里——删除该条目`)
+    }
+  }
+  return violations
 }
 
 function declaresPrimitive(cleanText, name) {
@@ -291,6 +339,7 @@ export function checkSageArchitectureRules({
   for (const cycle of findCycles(valueGraph)) {
     violations.push(`值导入环：${cycle.join(' ↔ ')}`)
   }
+  violations.push(...hostRuntimeViolations(files, valueGraph))
 
   return {
     passed: violations.length === 0,

@@ -24,15 +24,13 @@ import { join } from 'node:path'
 
 import type { InboxChannelRecord } from './inbox-channel-store.js'
 import type { InboxInboundMessage, InboxPollFetch, InboxPollProvider } from './inbox-poller.js'
+import { isRecord } from '../base/record.js'
 
 export const INBOX_DROP_DIRNAME = 'drop'
 
 const SAFE_EXTERNAL_ID = /^[A-Za-z0-9][A-Za-z0-9:._/-]{0,255}$/u
 const MAX_NAME = 120
 const MAX_TEXT = 2000
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
 
 function parseDropFile(raw: string): InboxInboundMessage | null {
   let parsed: unknown

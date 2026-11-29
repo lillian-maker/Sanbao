@@ -1,6 +1,7 @@
 /** A11: the renderer side of the tool catalog slot. Strict per-field validation: a malformed
  *  slot is the named unavailable, never a partially rendered list. An absent slot stays
  *  `undefined` so the pane can tell "producer predates this read" from "read failed". */
+import { isRecord } from '../../../base/record.js'
 
 export interface DesktopToolCatalogEntry {
   readonly name: string
@@ -19,9 +20,6 @@ export type DesktopToolsCatalog =
       readonly entries: readonly DesktopToolCatalogEntry[]
     }
   | { readonly state: 'unavailable', readonly code: string }
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
 
 const isCount = (value: unknown): value is number =>
   typeof value === 'number' && Number.isSafeInteger(value) && value >= 0

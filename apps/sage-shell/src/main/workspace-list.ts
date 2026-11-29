@@ -13,6 +13,7 @@
  * that does not parse is counted rather than applied (a silent skip would read as "no change").
  */
 import type { WorkspaceListStatus } from '../appservice/contracts.js'
+import { isRecord } from '../base/record.js'
 
 export interface WorkspaceEntry {
   readonly workspaceId: string
@@ -30,10 +31,6 @@ interface FoldState {
 }
 
 const EMPTY: FoldState = { entries: [], order: [], archivedSessions: 0 }
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
-}
 
 function readString(value: unknown): string | undefined {
   return typeof value === 'string' && value !== '' ? value : undefined

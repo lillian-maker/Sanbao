@@ -12,6 +12,7 @@ import type {
   CompatibilityEvaluationEvidenceV1,
   CompatibilityEvaluationHistoricalMatrixV1,
 } from '../security/compatibility-evaluation-evidence.js'
+import { isRecord } from '../base/record.js'
 
 export interface SessionCoreProtectedEffectIntent {
   readonly family: 'session-core'
@@ -301,10 +302,6 @@ type CheckedStep<T> =
   /** P0-5-T2a: `code` carries a step's own named cause through to the failure constructor.
    *  Absent = the generic `protected-effect-*` code for that state. */
   | { readonly ok: false; readonly state: PreDispatchFailureState; readonly code?: string }
-
-export function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
-}
 
 export function isRef(value: unknown): value is string {
   return typeof value === 'string' && value.length > 0

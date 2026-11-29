@@ -20,6 +20,7 @@ import {
 } from '../appservice/contracts.js'
 
 import { createDeviceSealer } from './draft-store.js'
+import { isRecord } from '../base/record.js'
 
 const FILE_VERSION = 'sage.notifications.v1'
 // Hard cap from the R10 ticket: 500 records. When the ledger overflows, the oldest entries by
@@ -43,9 +44,6 @@ export interface NotificationStore {
   readonly snapshot: () => NotificationStatus
   readonly write: (request: NotificationWriteRequest) => NotificationWriteOutcome
 }
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
 
 const isKind = (value: unknown): value is NotificationRecord['kind'] =>
   value === 'task' || value === 'service' || value === 'system'

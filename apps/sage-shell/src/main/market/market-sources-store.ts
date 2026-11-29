@@ -12,6 +12,7 @@ import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync 
 import { dirname, join } from 'node:path'
 
 import { validateMarketHttpsUrl } from './safe-fetch.js'
+import { isRecord } from '../../base/record.js'
 
 export type MarketAssetKind = 'plugin' | 'skill'
 
@@ -129,10 +130,6 @@ export function defaultMarketSourcesConfig(nowIso = new Date().toISOString()): M
     sources: [...BUILTIN_MARKET_SOURCES],
     updatedAt: nowIso,
   }
-}
-
-function isRecord(v: unknown): v is Record<string, unknown> {
-  return typeof v === 'object' && v !== null && !Array.isArray(v)
 }
 
 function mergeWithBuiltins(rawSources: readonly MarketSourceRecord[]): MarketSourceRecord[] {

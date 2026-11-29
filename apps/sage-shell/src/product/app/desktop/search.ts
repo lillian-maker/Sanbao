@@ -1,4 +1,5 @@
 import { SAGE_REQUEST_TIMEOUT_MS } from '../../contracts.js'
+import { isRecord } from '../../../base/record.js'
 
 /** T03-D: the default desktop's search page consumes the real read-only search route
  *  (`POST /.sage/search`, route-skeleton.ts `parseSearchRequest`) instead of an outstanding
@@ -60,10 +61,6 @@ const TRANSPORT_REFUSALS: Readonly<Record<number, string>> = {
 }
 
 const MATCHED_FIELDS: readonly string[] = ['goal', 'deliverable', 'responsibility']
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
-}
 
 function nonEmpty(value: unknown): value is string {
   return typeof value === 'string' && value.length > 0

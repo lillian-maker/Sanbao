@@ -22,6 +22,7 @@
 import type { JobOutputOutcome, JobView, JobsStatus } from '../appservice/contracts.js'
 import type { BridgeCaller } from './workspace-adoption.js'
 import { readSessionBindings } from './session-bindings.js'
+import { isRecord } from '../base/record.js'
 
 const MAX_JOBS = 64
 const MAX_OFFSET = 16_777_216
@@ -34,10 +35,6 @@ export interface JobsDeps {
 export interface JobsStore {
   readonly status: (input: { readonly matterRef: string }) => Promise<JobsStatus>
   readonly read: (input: { readonly matterRef: string, readonly jobId: string, readonly offset?: number }) => Promise<JobOutputOutcome>
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
 }
 
 function bounded(value: unknown, max: number): string | null {

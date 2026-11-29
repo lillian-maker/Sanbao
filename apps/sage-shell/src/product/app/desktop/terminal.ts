@@ -1,4 +1,5 @@
 import { SAGE_REQUEST_TIMEOUT_MS } from '../../contracts.js'
+import { isRecord } from '../../../base/record.js'
 
 /** ADR-0314 (M03): the terminal page read — the existing compliant route (Ticket 043). Read-only:
  *  the body carries exactly the listed terminalId; nothing here writes, and the page never enters
@@ -15,10 +16,6 @@ export type DesktopTerminalRead =
     readonly truncated: boolean
   }
   | { readonly state: 'refused'; readonly code: string }
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
-}
 
 function safeCount(value: unknown): number {
   return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? value : 0

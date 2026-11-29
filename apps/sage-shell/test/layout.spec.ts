@@ -158,6 +158,7 @@ describe('layout', () => {
     const libRoot = join(realShellRoot(), 'lib')
     const builtHostScope = new Set<string>()
     for (const entry of walkJs(libRoot)) builtHostScope.add(entry)
+    builtHostScope.add('base/record.js')
     builtHostScope.add('profile/paths.js')
     builtHostScope.add('profile/sage-seatbelt.js')
     builtHostScope.add('protocol.js')

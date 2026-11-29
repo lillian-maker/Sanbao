@@ -5,6 +5,7 @@
  *  is the ONLY place the wire shape is parsed; views consume `DesktopKnowledgeGraph`. */
 
 import type { GraphComputedEdgeKind, GraphEdgeKind, GraphEntityStatus, GraphEntityType } from '../../../appservice/contracts.js'
+import { isRecord } from '../../../base/record.js'
 
 export type { GraphComputedEdgeKind, GraphEdgeKind, GraphEntityStatus, GraphEntityType } from '../../../appservice/contracts.js'
 
@@ -65,8 +66,6 @@ const STATUSES: readonly GraphEntityStatus[] = ['current', 'superseded']
 const EDGE_KINDS: readonly GraphEdgeKind[] = ['belongs-to', 'requires', 'plans-enter', 'channel', 'references']
 const COMPUTED_KINDS: readonly GraphComputedEdgeKind[] = ['collaborates', 'handoff', 'executed-collaborates', 'executed-handoff']
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
 const isOneOf = <T extends string>(value: unknown, allowed: readonly T[]): value is T =>
   typeof value === 'string' && (allowed as readonly string[]).includes(value)
 

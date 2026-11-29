@@ -1,4 +1,5 @@
 import { SAGE_REQUEST_TIMEOUT_MS } from '../../contracts.js'
+import { isRecord } from '../../../base/record.js'
 /**
  * The attachment family's pick act: `POST /.sage/attachments/pick`.
  *
@@ -121,10 +122,6 @@ const PROJECTION_REFUSAL_CODES: Readonly<Record<string, string>> = {
   unavailable: 'projection-read-unavailable',
   denied: 'projection-read-denied',
   stale: 'projection-read-stale',
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
 }
 
 function nonEmpty(value: unknown): value is string {
