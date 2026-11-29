@@ -21566,7 +21566,7 @@
     {
       "id": "ADR-0548",
       "title": "ADR-0548 · session-core 保护效应 persist 分流：决定/控制类操作不铸 attempt",
-      "status": "draft（2026-11-29；用户已授权推进修复 ADR，待用户签认后转 accepted）",
+      "status": "accepted（2026-11-29 用户签认；实施随 S1–S2 票推进）",
       "date": "2026-11-29",
       "decisions": [
         {
