@@ -99,7 +99,7 @@ source: human+ai
 | G-09 | 数据文件路径与原子写单一来源 | 多模块共享的数据文件名收敛到一个路径模块，并登记每个文件的唯一写者；其余 39 个手写原子写逐个比对后并入 `writeAtomicJson0600` | 中 | 未开始 |
 | G-10 | 业务逻辑迁出界面目录 | 9 个共用模块迁到 `product/experts/`、`commerce/`、`models/`；转发模块删除；main → renderer 接缝取消 | 高：大文件移动 | 已完成：[ADR-0556](../adr/ADR-0556.md) |
 | G-11 | `main/` 与 `desktop/` 的同前缀模块族进子目录 | 成员不少于 4 个的 15 个族、143 个文件进同名子目录 | 高：路径改写面大 | 已完成：[ADR-0557](../adr/ADR-0557.md) |
-| G-11b | 余下顶层文件的归类 | `main/` 余 137 个、`desktop/` 余 104 个顶层文件不成族；需要先定每个文件的模块归属，再迁移。`runtime-*` 迁移需同步改打包输入脚本 | 高 | 待确认 |
+| G-11b | 余下顶层文件的归类 | 第一步（归属表）已提交，见 §5a；第二步（迁移 205 个文件）等用户复核归属表 | 高 | 部分完成：归属表待复核 |
 | G-12 | 环境变量与日志的统一入口 | 一个读取模块；一个日志接口 | 低 | 未开始 |
 | G-13 | 干净检出可验证 | `assets/fonts/` 入库；Note 的草稿链接改为行内代码路径。`vendor/`、依赖安装与 Electron 二进制仍是本机步骤 | 低 | 已完成：[ADR-0554](../adr/ADR-0554.md) |
 | G-14 | 码元序比较原语 | `compareCodeUnits` 与 `compareStrings` 共 15 份归一到 `base/ordering.ts` | 低 | 已完成：[ADR-0553](../adr/ADR-0553.md) |
@@ -144,6 +144,52 @@ source: human+ai
 
 - ADR 编号：本轮最初用 ADR-0548–0551。活跃分支在 `1a3c6bb1` 占用了 ADR-0548，本轮已顺延并合入该提交。活跃分支再新增 ADR 时，合并前需要再次顺延本轮的 ADR；涉及文件为各篇 ADR 与 Note、`docs/adr/README.md`、`docs/architecture.md`、`ADR-0477` 的指针、`scripts/gate.mjs`、`scripts/gates/sage-architecture-rules.mjs`、`src/base/*.ts` 的注释，`decisions.json` 用脚本重新生成。
 - [ADR-0160](../adr/ADR-0160.md) D1 的约束写「不创建 worktree」。本轮按用户指令在隔离 worktree 执行；该约束是否仅限 BASE 重建批次，未确认。
+
+## 5a. G-11b 第一步：余下顶层文件的模块归属（提案，待用户复核）
+
+用户决定（2026-11-29）：先定每个文件的模块归属，再迁移。逐文件的归属表是 [模块归属表](../specs/2026-11-29-sage-shell-module-ownership-map.json)；本节只写每个目标目录的规则与文件数。归属表覆盖 `src/main/` 的 135 个与 `desktop/` 的 104 个顶层源文件，每个文件恰好出现一次（由生成脚本断言）。
+
+**`src/main/`**
+
+| 目标 | 文件数 | 归属规则 |
+| --- | --- | --- |
+| （顶层） | 19 | 组合根、接线、进程入口与共用存储原语；留在顶层 |
+| `shell/` | 20 | 窗口、启动序、进程环境、Sanbao surface |
+| `runtime/` | 15 | Host 运行时、代际、兼容 publication；打包脚本按固定路径加载其中 8 个文件，迁移时同一提交改打包输入 |
+| `authority/` | 16 | 身份、授权、组织策略、OIDC、trial |
+| `session/` | 19 | 并入既有 `session/`：会话旁的 store 与 handler |
+| `matter/` | 12 | 并入既有 `matter/`：活跃事项、草稿托管、验收、产物、复核 |
+| `extensions/` | 8 | 插件、技能、MCP、专家目录；既有 `market/` 不动 |
+| `knowledge/` | 6 | 知识库、图谱、进化提案、Playbook；既有 `memory/` 不动 |
+| `commerce/` | 5 | 电商算子、计费、领域数据 |
+| `domain/` | 2 | 并入既有 `domain/`（自动化来源与引擎） |
+| `settings/` | 9 | 设备设置、模型配置、读数、诊断 |
+| `observability/` | 4 | 运行日志、监控、遥测、路由指标 |
+
+**`src/product/app/desktop/`**
+
+| 目标 | 文件数 | 归属规则 |
+| --- | --- | --- |
+| （顶层） | 14 | 入口、页面壳、样式表与跨模块动作；留在顶层 |
+| `ui/` | 9 | 跨模块的界面原语与文案工具 |
+| `composer/` | 12 | 并入既有 `composer/` |
+| `session/` | 18 | 并入既有 `session/`：任务、计划、运行记录、产物与验收 |
+| `matter/` | 6 | 并入既有 `matter/` |
+| `settings/` | 17 | 并入既有 `settings/`：设备偏好、模型路由、用量与计费、引导 |
+| `extensions/` | 9 | 扩展目录、插件、MCP、预设技能；既有 `market/` 不动 |
+| `experts/` | 8 | 专家、团队、编排 |
+| `knowledge/` | 8 | 协作、知识、图谱、搜索、监测 |
+| `automation/` | 2 | 自动化表单与运行面板 |
+| `inbox/` | 1 | 并入既有 `inbox/` |
+
+判断依据有三条，按先后使用：文件名里的业务名词；与既有子目录之间的 import 边数；治理计划 §1 的产品模块。
+
+归属把握较低、需要你指认的 9 个文件：
+
+- `main/`：`mobile-approval-bridge.ts`（提案 `session/`，也可归 `authority/`）、`instance-credential.ts`（提案 `authority/`，也可归 `settings/`）、`search.ts`（提案 `settings/`）、`csv.ts`（提案 `commerce/`，打包脚本按固定路径加载）、`qoder-domain-stores.ts`（提案 `commerce/`）、`trajectory-export.ts`（提案 `session/`）。
+- `desktop/`：`governance.ts`（提案 `session/`）、`lifecycle-actions.ts`（提案留顶层；18 个文件引用它）、`monitor-and-search-pages.tsx` 与 `observed-pages.tsx`（提案 `knowledge/`）。
+
+迁移未开始。迁移时沿用 [ADR-0557](../adr/ADR-0557.md) 的脚本与三步核对，并处理 `runtime/` 涉及的打包输入脚本。
 
 ## 6. 执行环境说明
 
