@@ -17,7 +17,8 @@ import {
   DSH_SKILL_OFFICE,
   DSH_TOOL_OFFICE,
 } from '../domain/dsh-package-identities.js'
-import { PLUGIN_MARKET_REGISTRY, SAGE_DSH_PEER_VERSION } from './plugin-market-registry.generated.js'
+import { SAGE_DSH_PEER_VERSION } from '../base/dsh-peer-version.js'
+import { PLUGIN_MARKET_REGISTRY } from './plugin-market-registry.generated.js'
 import type {
   ExtensionEntryView,
   ExtensionsRuntimeRead,

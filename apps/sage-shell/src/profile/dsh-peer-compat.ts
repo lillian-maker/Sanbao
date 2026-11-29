@@ -11,9 +11,11 @@
 // `0.2.1-rc.5` while `~0.1.0`/`^0.1.5` still reject it on the `<0.2.0` bound, and
 // `<0.3.0` still admits `0.3.0-rc.x`.
 
+import { SAGE_DSH_PEER_VERSION } from '../base/dsh-peer-version.js'
+
 export type DshPeerStatus = 'ok' | 'incompatible' | 'unknown'
 
-export const SAGE_DSH_PEER_VERSION = '0.2.2-rc.5'
+export { SAGE_DSH_PEER_VERSION }
 
 interface SemverLike {
   readonly major: number

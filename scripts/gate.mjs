@@ -29,6 +29,7 @@ import { checkSageAppServiceImportFirewall, collectSageAppServiceFiles } from '.
 import { checkSageArchitectureRules, collectSageArchitectureFiles } from './gates/sage-architecture-rules.mjs'
 import { checkSageRouteAuthority } from './gates/sage-route-authority.mjs'
 import { checkPluginMarketRegistry } from './gates/plugin-market-registry.mjs'
+import { checkBaseVersionSingleSource } from './gates/base-version-single-source.mjs'
 import { checkSageHookOrder } from './gates/sage-hook-order.mjs'
 import { checkPolicyGrantReconcile } from './gates/sage-policy-grant-reconcile.mjs'
 import { MATRIX_REL_PATH as SAGE_SANBAO_MATRIX_PATH, checkMatrixFile as checkSageSanbaoStateMatrix } from './gates/sage-sanbao-state-matrix.mjs'
@@ -782,6 +783,14 @@ const CHECKS = [
     },
   },
   {
+    name: 'base-version-single-source',
+    remediation:
+      '基座版本只有一个家：apps/sage-shell/package.json 的 @deepseek-ai/dsh-* pin。同步编辑 src/base/dsh-peer-version.ts 镜像与 assets/plugin-market/plugin-market-registry.json 的 harnessPeerVersion；代码内一律 import SAGE_DSH_PEER_VERSION 并插值（ADR-0571）',
+    run() {
+      return checkBaseVersionSingleSource()
+    },
+  },
+  {
     name: 'plugin-market-registry',
     remediation:
       '运行 node scripts/plugin-market/build-plugin-market-registry.mjs --check；修复 plugin-market-registry.json（schema/pinned peer/枚举/installSpec allowlist/peerNote/官方 experimental spec）或重跑 --write 同步 plugin-market-registry.generated.ts；卡片内容只能由 registry 驱动（ADR-0477）',
@@ -999,6 +1008,7 @@ const SAGE_CHECK_NAMES = Object.freeze([
   'sage-manual-storage-claims',
   'expert-registry-bundles',
   'expert-registry-bundles-selftest',
+  'base-version-single-source',
   'plugin-market-registry',
   'plugin-market-registry-selftest',
   'billing-desktop-reuse-admission',
@@ -1012,6 +1022,13 @@ export function checksForScope(scope) {
   const missing = SAGE_CHECK_NAMES.filter((name) => !byName.has(name))
   if (missing.length > 0) {
     throw new Error(`Sage gate allowlist 指向不存在的检查：${missing.join('、')}`)
+  }
+  // 反方向同样响亮（ADR-0571 旁证）：注册了对象却没进 allowlist 时它永远跑不到——
+  // 「写了但从没跑到」正是总账 P-02。base-version-single-source 引入当天即实例：
+  // 对象在册、allowlist 漏登，完整门禁 65/65 绿而该对象缺席。
+  const unlisted = CHECKS.map((check) => check.name).filter((name) => !SAGE_CHECK_NAMES.includes(name))
+  if (unlisted.length > 0) {
+    throw new Error(`已注册的检查不在 Sage gate allowlist 里（永远不会运行）：${unlisted.join('、')}——登记进 SAGE_CHECK_NAMES 或删除注册`)
   }
   return SAGE_CHECK_NAMES.map((name) => byName.get(name))
 }

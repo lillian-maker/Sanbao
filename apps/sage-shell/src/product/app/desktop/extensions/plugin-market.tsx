@@ -1,9 +1,9 @@
 import { useEffect, useState, type ReactNode } from 'react'
 
+import { SAGE_DSH_PEER_VERSION } from '../../../../base/dsh-peer-version.js'
 import {
   PLUGIN_MARKET_CATALOG_SOURCE,
   PLUGIN_MARKET_REGISTRY,
-  SAGE_DSH_PEER_VERSION,
   type PluginMarketEntry,
   type PluginPeerStatus,
 } from '../../../plugin-market-registry.generated.js'

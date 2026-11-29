@@ -22281,6 +22281,40 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0571",
+      "title": "ADR-0571 · 基座版本单一来源：package.json pin 为正本，运行时镜像经门禁核验",
+      "status": "accepted（2026-11-30）",
+      "date": "2026-11-30",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "基座 dsh peer 版本的唯一人工编辑家是 apps/sage-shell/package.json 的 @deepseek-ai/dsh-* 精确 pin,全部 pin 必须同值。",
+          "constraints": [
+            "scripts/base-version.mjs 在 pin 分歧时 throw",
+            "禁止在 scripts 中再定义同名版本常量"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "src/base/dsh-peer-version.ts 的 SAGE_DSH_PEER_VERSION 是编译期镜像,运行时代码一律 import 并插值,禁止在 src 代码中写字面值。",
+          "constraints": [
+            "base-version-single-source 门禁核验镜像一致",
+            "白名单仅:base 镜像、per-package 制品事实、生成镜像"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "SOURCE_DSH_VERSION_021(出处)、per-package 制品版本、registry 条目策展记录是与基座版本不同的实事,禁止合并。",
+          "constraints": []
+        },
+        {
+          "id": "D4",
+          "text": "registry 的 harnessPeerVersion 是策展元数据,必须与当前基座一致但不自动跟随;基座升级时先重审条目再改字段。",
+          "constraints": []
+        }
+      ]
     }
   ]
 }

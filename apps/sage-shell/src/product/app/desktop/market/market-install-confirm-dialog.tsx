@@ -6,6 +6,7 @@
 import type { ReactNode } from 'react'
 
 import type { MarketV2Preview } from './market-v2-client.js'
+import { SAGE_DSH_PEER_VERSION } from '../../../../base/dsh-peer-version.js'
 
 export function MarketInstallConfirmDialog({
   preview,
@@ -24,7 +25,7 @@ export function MarketInstallConfirmDialog({
       <div><dt>类型</dt><dd>{preview.kind === 'plugin' ? '插件' : '技能'}</dd></div>
       <div><dt>精确目标</dt><dd>{`${preview.packageName}@${preview.resolvedVersion}`}</dd></div>
       {preview.bundlePatchPath !== null ? <div><dt>挂载补丁</dt><dd>{preview.bundlePatchPath}</dd></div> : null}
-      <div><dt>基座兼容</dt><dd>{preview.peerStatus === 'ok' ? '兼容 0.2.2-rc.5' : '未声明引擎范围（待运行核验）'}</dd></div>
+      <div><dt>基座兼容</dt><dd>{preview.peerStatus === 'ok' ? `兼容 ${SAGE_DSH_PEER_VERSION}` : '未声明引擎范围（待运行核验）'}</dd></div>
       <div><dt>权限说明</dt><dd>{preview.permissions}</dd></div>
       <div><dt>生效方式</dt><dd>{preview.kind === 'plugin' ? '构建新世代并在重启应用后激活' : '写入运行时技能根后即时生效'}</dd></div>
     </dl>

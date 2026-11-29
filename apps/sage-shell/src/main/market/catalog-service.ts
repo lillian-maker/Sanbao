@@ -13,6 +13,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 
+import { SAGE_DSH_PEER_VERSION } from '../../base/dsh-peer-version.js'
 import { dshPeerOk, type DshPeerStatus } from '../../profile/dsh-peer-compat.js'
 import { PLUGIN_MARKET_REGISTRY } from '../../product/plugin-market-registry.generated.js'
 import { CURATED_MARKET_SKILLS } from './curated-skills.js'
@@ -176,7 +177,7 @@ function normalizeRemotePluginRecord(
     nonInstallableReason = '该条目未提供唯一合法 npm 包名（仅 GitHub 仓库或非标准格式），仅支持浏览。'
   } else if (peerStatus === 'incompatible') {
     installable = false
-    nonInstallableReason = `声明的引擎范围（${enginesDsh ?? '未知'}）与当前基座 0.2.2-rc.5 不兼容。`
+    nonInstallableReason = `声明的引擎范围（${enginesDsh ?? '未知'}）与当前基座 ${SAGE_DSH_PEER_VERSION} 不兼容。`
   }
 
   return {
@@ -295,7 +296,7 @@ export function createUnifiedMarketCatalogService(deps: {
           peerStatus: entry.peerOk,
           installable: blacklistedReason === null && entry.peerOk !== 'incompatible',
           installSpec: entry.installSpec,
-          nonInstallableReason: blacklistedReason ?? (entry.peerOk === 'incompatible' ? '与当前基座 0.2.2-rc.5 不兼容。' : null),
+          nonInstallableReason: blacklistedReason ?? (entry.peerOk === 'incompatible' ? `与当前基座 ${SAGE_DSH_PEER_VERSION} 不兼容。` : null),
           blacklistedReason,
           exclusiveOwnerWarning: lookupExclusiveWarning(entry.name),
           permissions: entry.permissions,

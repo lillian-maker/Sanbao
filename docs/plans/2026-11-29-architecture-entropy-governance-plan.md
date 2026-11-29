@@ -95,7 +95,7 @@ source: human+ai
 | G-05 | 哈希原语 | 命名的十六进制 SHA-256 定义 11 → 1（`profile/digest.ts`）。约 37 处内联调用未做：`security/` 不能依赖 `profile`，需要先定归属层 | 低 | 部分完成：[ADR-0561](../adr/ADR-0561.md) |
 | G-06 | renderer 请求原语 | `timeoutSignal`（3 → 1）与 `identityRefusal`（7 → 1）归一到 `desktop/client/client-request.ts`。`post`（9 份、9 种写法）与约 80 处内联 `fetch(` 未做：各调用面的应答契约不同；`nonEmpty` 已归一（[ADR-0565](../adr/ADR-0565.md)） | 高：renderer 是会话改版的活跃面，包体预算余量小 | 部分完成：[ADR-0564](../adr/ADR-0564.md) |
 | G-07 | 桥应答归一 | 12 份 `asAnswer` 归一为 `main/runtime/bridge-answer.ts` 的 `asBridgeAnswer`；桥的类型离开 `workspace-adoption`。`callBridgeAnswer` 三份保留：兜底拒绝码不同 | 中 | 已完成：[ADR-0562](../adr/ADR-0562.md) |
-| G-08 | 基座版本单一来源 | 一个常量源；文案插值；生成链与门禁对齐 | 中：触及生成文件与 `plugin-market-registry` 门禁 | 未开始 |
+| G-08 | 基座版本单一来源 | 一个常量源；文案插值；生成链与门禁对齐 | 中：触及生成文件与 `plugin-market-registry` 门禁 | **已完成**（2026-11-30，[ADR-0571](../adr/ADR-0571.md)） |
 | G-09 | 数据文件路径与原子写单一来源 | 多模块共享的数据文件名收敛到一个路径模块，并登记每个文件的唯一写者；其余 39 个手写原子写逐个比对后并入 `writeAtomicJson0600` | 中 | 未开始 |
 | G-10 | 业务逻辑迁出界面目录 | 9 个共用模块迁到 `product/experts/`、`commerce/`、`models/`；转发模块删除；main → renderer 接缝取消 | 高：大文件移动 | 已完成：[ADR-0556](../adr/ADR-0556.md) |
 | G-11 | `main/` 与 `desktop/` 的同前缀模块族进子目录 | 成员不少于 4 个的 15 个族、143 个文件进同名子目录 | 高：路径改写面大 | 已完成：[ADR-0557](../adr/ADR-0557.md) |
@@ -135,6 +135,14 @@ source: human+ai
 | 2026-11-29 | G-04 第二片 | `canonicalJson` 8 → 1（`base/canonical-json.ts`）；`base/` 规则收窄为只可 import 本层；`pnpm run gate` 65/65，退出码 0 | [ADR-0563](../adr/ADR-0563.md) |
 | 2026-11-29 | G-06 第一片 | `timeoutSignal` 3 → 1、`identityRefusal` 7 → 1（`desktop/client/client-request.ts`）；`pnpm run gate` 65/65，退出码 0 | [ADR-0564](../adr/ADR-0564.md) |
 
+| 2026-11-29 | G-06 余下 + G-04 片 | `nonEmpty` 9 → 1（`base/non-empty.ts`）；`hashUrn` 3 → 1（`security/hash-urn.ts`）；`pnpm run gate` 65/65，退出码 0 | [ADR-0565](../adr/ADR-0565.md) |
+| 2026-11-29 | G-04 片 | `exactString` 10 → 1（`base/exact-string.ts`）；canonical 无默认长度上限，14 处调用补显式上限；`pnpm run gate` 65/65，退出码 0 | [ADR-0566](../adr/ADR-0566.md) |
+| 2026-11-29 | G-04 片 | `exactTimestamp` 6 → 1、`parseTimestamp` 3 → 0（`base/exact-timestamp.ts`）；`digest`/`urn`/`urnDigest` 6 份异名副本归一到 `hashUrn`；等价性属性测试先行（3,569 条输入零分歧）；`pnpm run gate` 65/65，退出码 0 | [ADR-0567](../adr/ADR-0567.md) |
+| 2026-11-29 | G-04 片 | `inspectPlainRecord` 9 → 1（`security/inspect-plain-record.ts`）；`pnpm run gate` 65/65，退出码 0 | [ADR-0568](../adr/ADR-0568.md) |
+| 2026-11-29 | G-04 片 | `exactArray` 7 → 2（`security/exact-array.ts`；profile 副本为首条 `PRIMITIVE_EXCEPTIONS` 登记例外）；`pnpm run gate` 65/65，退出码 0 | [ADR-0569](../adr/ADR-0569.md) |
+| 2026-11-30 | G-04 收官 | `exactRecord` 两族分置：族 A 8 → 1（`security/exact-record.ts`）；族 B/C 改名 `exactKeyRecord` 4 → 2（`security/exact-key-record.ts`，第二条登记例外）；新增 URN 语义同形扫描；`pnpm run gate` 65/65，objects 1297/1297，退出码 0 | [ADR-0570](../adr/ADR-0570.md) |
+| 2026-11-30 | G-08 | 基座版本单一来源：package.json pin 为正本；`src/base/dsh-peer-version.ts` 镜像；copy 插值 6 处；生成器私有常量与生成文件再导出删除；新门禁 `base-version-single-source`（引入即抓 3 处真实违规，修复后转绿） | [ADR-0571](../adr/ADR-0571.md)、[Note](../notes/implemented/architecture/2026-11-30-base-version-single-source.md) |
+
 ## 5. 待确认
 
 当前没有待用户决定的事项。
@@ -155,6 +163,22 @@ source: human+ai
 ## 5a. G-11b 结果
 
 用户确认归属表后，迁移已完成（[ADR-0560](../adr/ADR-0560.md)）。逐文件归属表已删除：目录树是文件归属的唯一事实。模块职责见 [架构地图](../architecture.md) 第 3.1.1 节；顶层名单与模块目录名见 `scripts/gates/sage-architecture-rules.mjs` 的 `MODULE_ROSTERS`。
+
+## 5b. G-09 变体扫描移交分析（2026-11-30）
+
+任务两截：(1) 数据文件路径收敛到一个路径模块并登记唯一写者；(2) 39 个手写原子写并入 canonical。以下为第 (2) 截的扫描结论。
+
+canonical 语义（`main/atomic-json-store.ts` 的 `writeAtomicJson0600`）：`${path}.${randomUUID()}.tmp`；mkdir 0700 递归；`JSON.stringify(value, null, 2) + '\n'`、utf8、0600、`flag: 'wx'`；rename 就位；失败清理 tmp 并返回 `persistence-unavailable`。**无 fsync**。
+
+39 个含 `renameSync` 的文件（`canon=0`，无一使用 canonical）按特征粗分：
+
+- 约 28 个：uuid tmp + 0600 + wx——与 canonical 同形，疑似逐字复制后的各自漂移。须逐文件比对：错误处理、mkdir 模式、尾换行、pretty/compact、多处写点。
+- `persistence/collaboration-store.ts`：**写后 fsync 再 rename**，注释明示该耐久等级（QDR.P07-P09）——与 canonical 是不同的耐久语义，禁止无决策合并；canonical 是否需要 fsync 变体是本批关键决策点。
+- `main/authority/trial-mode.ts`、`main/observability/run-telemetry.ts`、`main/extensions/skill-install.ts`：固定 tmp 名（无 uuid）——崩溃残留语义不同。
+- `main/knowledge/knowledge-store.ts` 等：无 wx 标志变体；`main/commerce/commerce-session-bridge.ts` 含 other-mode 写点。
+- 部分文件写非 JSON（raw）——不属于本原语射程，须逐处确认后排除。
+
+第 (1) 截（路径模块）未扫描。建议切批：先做 fsync 决策与同形族迁移，再处理固定 tmp 与 raw 变体。
 
 ## 6. 执行环境说明
 

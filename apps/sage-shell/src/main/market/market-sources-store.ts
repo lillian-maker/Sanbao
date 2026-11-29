@@ -13,6 +13,7 @@ import { dirname, join } from 'node:path'
 
 import { validateMarketHttpsUrl } from './safe-fetch.js'
 import { isRecord } from '../../base/record.js'
+import { SAGE_DSH_PEER_VERSION } from '../../base/dsh-peer-version.js'
 
 export type MarketAssetKind = 'plugin' | 'skill'
 
@@ -60,7 +61,7 @@ export const BUILTIN_MARKET_SOURCES: readonly MarketSourceRecord[] = Object.free
     adapter: 'sage-curated-plugins',
     url: null,
     builtin: true,
-    description: '内置零延迟跨境预装与精选插件目录（含 0.2.2-rc.5 兼容预审与权限提示）。',
+    description: `内置零延迟跨境预装与精选插件目录（含 ${SAGE_DSH_PEER_VERSION} 兼容预审与权限提示）。`,
   },
   {
     id: 'dsh-1024store',
@@ -78,7 +79,7 @@ export const BUILTIN_MARKET_SOURCES: readonly MarketSourceRecord[] = Object.free
     adapter: 'dsh-plugin-catalog',
     url: 'https://cdn.jsdelivr.net/npm/dsh-plugin-catalog/index.json',
     builtin: true,
-    description: 'CC0 社区插件 CDN 索引（按 0.2.2-rc.5 计算兼容性）。',
+    description: `CC0 社区插件 CDN 索引（按 ${SAGE_DSH_PEER_VERSION} 计算兼容性）。`,
   },
   {
     id: 'dshfind',

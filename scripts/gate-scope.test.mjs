@@ -74,6 +74,7 @@ const REQUIRED_SAGE_CHECKS = [
   'sage-manual-storage-claims',
   'expert-registry-bundles',
   'expert-registry-bundles-selftest',
+  'base-version-single-source',
   'plugin-market-registry',
   'plugin-market-registry-selftest',
   'billing-desktop-reuse-admission',
