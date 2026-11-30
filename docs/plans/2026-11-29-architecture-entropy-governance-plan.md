@@ -100,7 +100,7 @@ source: human+ai
 | G-10 | 业务逻辑迁出界面目录 | 9 个共用模块迁到 `product/experts/`、`commerce/`、`models/`；转发模块删除；main → renderer 接缝取消 | 高：大文件移动 | 已完成：[ADR-0556](../adr/ADR-0556.md) |
 | G-11 | `main/` 与 `desktop/` 的同前缀模块族进子目录 | 成员不少于 4 个的 15 个族、143 个文件进同名子目录 | 高：路径改写面大 | 已完成：[ADR-0557](../adr/ADR-0557.md) |
 | G-11b | 余下顶层文件的归类 | 按用户确认的归属表迁移 206 个文件；顶层只留 19 与 14 个；顶层名单由门禁执行 | 高 | 已完成：[ADR-0560](../adr/ADR-0560.md) |
-| G-12 | 环境变量与日志的统一入口 | 一个读取模块；一个日志接口 | 低 | 未开始 |
+| G-12 | 环境变量与日志的统一入口 | 一个读取模块；一个日志接口。初扫完成：运行面 env 分为直接读、注入读、整表传递/复制、子进程环境构造与 scrub 五类；日志分为 probe、启动/运行操作员消息、注入 writeLog、renderer console、协议/CLI stdout 五类 | 低 | 已扫描，待切批 |
 | G-13 | 干净检出可验证 | `assets/fonts/` 入库；Note 的草稿链接改为行内代码路径。`vendor/`、依赖安装与 Electron 二进制仍是本机步骤 | 低 | 已完成：[ADR-0554](../adr/ADR-0554.md) |
 | G-14 | 码元序比较原语 | `compareCodeUnits` 与 `compareStrings` 共 15 份归一到 `base/ordering.ts` | 低 | 已完成：[ADR-0553](../adr/ADR-0553.md) |
 | G-15 | store 的小原语 | `isIso`、`mintId` 已归一（[ADR-0552](../adr/ADR-0552.md)）；`nullableString` 与 `adoptablePath` 归一到 `main/domain/declaration-fields.ts` | 中 | 已完成：[ADR-0561](../adr/ADR-0561.md) |
@@ -143,6 +143,7 @@ source: human+ai
 | 2026-11-30 | G-04 收官 | `exactRecord` 两族分置：族 A 8 → 1（`security/exact-record.ts`）；族 B/C 改名 `exactKeyRecord` 4 → 2（`security/exact-key-record.ts`，第二条登记例外）；新增 URN 语义同形扫描；`pnpm run gate` 65/65，objects 1297/1297，退出码 0 | [ADR-0570](../adr/ADR-0570.md) |
 | 2026-11-30 | G-08 | 基座版本单一来源：package.json pin 为正本；`src/base/dsh-peer-version.ts` 镜像；copy 插值 6 处；生成器私有常量与生成文件再导出删除；新门禁 `base-version-single-source`（引入即抓 3 处真实违规，修复后转绿） | [ADR-0571](../adr/ADR-0571.md)、[Note](../notes/implemented/architecture/2026-11-30-base-version-single-source.md) |
 | 2026-11-30 | G-09 第一子批 | canonical 迁到 `persistence/atomic-json-store.ts`；新增 `writeAtomicJson0600Fsync`；7 个文件、8 个写点迁移；粗特征手写原子写 35 → 28；`ATOMIC_WRITE_DEBT` 28 条进门禁。第一次 `pnpm run gate` 65/66（load 29.28 下 `business-matter-event-store-process` readiness 断言失败，因果未证实）；第二次 `pnpm run gate` 66/66，objects 1301/1301，退出码 0 | [ADR-0572](../adr/ADR-0572.md)、[Note](../notes/implemented/architecture/2026-11-30-atomic-json-write-single-source.md) |
+| 2026-11-30 | G-12 初扫 | 完成环境变量与日志 30 分钟级变体扫描；扫描结果写入 §5c；未做迁移决策，未跑门禁 | 本文件 §5c |
 
 ## 5. 待确认
 
@@ -188,6 +189,40 @@ source: human+ai
 - `main/authority/trial-mode.ts`、`main/extensions/skill-install.ts`、`main/observability/run-telemetry.ts`、`main/matter/matter-workspace-links.ts` 涉及固定/注入临时名、追加、轮转、backup 或 raw 文件语义；raw 与非 JSON 写不属于 `writeAtomicJson0600` 射程。
 
 建议下批先处理债务名单中的纯 JSON 同构小组，再逐族处理预序列化、无尾换行、`O_NOFOLLOW` 与 raw/轮转变体。每批独立 ADR。
+
+## 5c. G-12 环境变量与日志变体初扫（2026-11-30）
+
+扫描面：`apps/sage-shell/src` 的 `.ts/.tsx/.cts` 与 `scripts/` 的 `.js/.mjs/.ts`。扫描剥掉行注释与块注释后按词法计数。结果是变体地图，不是语义证明；数组 key、动态 key 与测试 fixture 会低估或放大计数。
+
+### 环境变量读数
+
+- 运行面直接 `process.env`：16 个文件、33 处。11 处是整表传递、复制或动态使用；22 处是命名读取。
+- 运行面直接命名读取只有 9 个名字：`SAGE_DISPATCH_PROBE` ×7、`SAGE_PREPARE_DEBUG` ×6、`CREDENTIAL_SEAM_PROBE` ×2、`SAGE_ROOT` ×2，`SAGE_CREDENTIAL_PROBE`、`SAGE_DEVTOOLS`、`SAGE_TURN_CLOSE_DEBUG`、`DSH_TELEMETRY_DISABLED`、`NODE_ENV` 各 ×1。
+- 运行面注入 env 读取至少覆盖 7 个文件、19 个实际名字：OIDC 6 个 `SAGE_OIDC_*`；trial 的 `SAGE_TRIAL_MODE`/`SAGE_TRIAL_WORKSPACE`；fixture 的 `SAGE_FIXTURE_PROJECTION`/`SAGE_FIXTURE_STAGE`；`SAGE_SANBAO_SURFACE`/`SAGE_SANBAO_SURFACE_ROOT`；`SAGE_SKIP_LOGIN_SHELL`；`SAGE_NODE_BINARY`；`PATH`/`SHELL`；`DSH_HOME`/`DSH_PERMISSION_MODE`/`ELECTRON_RUN_AS_NODE`。
+- `main/shell/system-proxy.ts` 还读取 6 个 proxy key（大小写两族 `HTTP_PROXY`/`HTTPS_PROXY`/`ALL_PROXY`）。数组查表形式不在上一条计数内。
+- `main/runtime/runtime.ts` 是安全边界，不是普通读取点：它复制 ambient env 时剔除 `NODE_OPTIONS`、`LUTE_SHELL_*`、`SAGE_*` 与 ambient `DSH_HOME`，再写入 Host 子进程专用的 `PATH`、`ELECTRON_RUN_AS_NODE`、可选 `DSH_PERMISSION_MODE` 与 Sage-owned `DSH_HOME`。G-12 不得把这个 scrub 契约合并成普通“读取模块”。
+- `scripts/` 是独立面：非测试脚本 16 个文件、31 处 `process.env`；测试与 fixture 另有 8 个文件、28 处。Feishu 同步、acceptance、脚本运行器、witness/attestation 与可视化比对的配置语义不同，不能和运行面共用一个未经切分的读取模块。
+
+### 日志读数
+
+- 运行面 `console.*`：10 个文件、18 处（`error` 15、`log` 2、`warn` 1）。
+- 运行面 `process.stdout/stderr.write`：8 个文件、26 处（stdout 17、stderr 9）。
+- `scripts/` 非测试文件：`console.*` 10 个文件、31 处；`process.stdout/stderr.write` 22 个文件、108 处。许多 stdout 是 CLI 正输出，不是日志。
+- 运行面形态分五类：
+  1. probe/debug：`SAGE_DISPATCH_PROBE`、`SAGE_PREPARE_DEBUG`、credential probe、`SAGE_TURN_CLOSE_DEBUG` 背后的 `console.error/log`。
+  2. 启动/运行操作员消息：`main/index.ts`、`host/index.ts`、`main-boot-resilience.ts`、`main-session-satellites.ts`、`profile/bundled-profile.ts` 的 stdout/stderr。
+  3. 已注入的 `writeLog` 接缝：`main/shell/window-recovery.ts` 与 `main/shell/startup-failure.ts`，由 `main/index.ts`/`main-boot-resilience.ts` 接到 stderr。
+  4. renderer 单点 `console.warn`：`session-card-registry.tsx`。
+  5. 非日志 stdout：`main/commerce-mcp-server.ts` 的 stdout 是 JSON-RPC 协议帧；scripts 的 stdout 多数是 CLI 输出。两者禁止并入“日志接口”。
+
+### 建议切批
+
+1. 先做 env 账本：登记每个 key 的读取层、默认值、解析器、是否秘密、是否传入 Host、是否被 scrub。此批只建账本和门禁，不改行为。
+2. 再迁运行面命名配置读取：probe/debug、`SAGE_ROOT`、`SAGE_DEVTOOLS`、fixture、trial、OIDC 分组处理；整表传递与 Host 环境构造单独决策。
+3. 再迁 probe/debug 日志：统一 probe 命名、输出流与开关读取，不碰启动操作员消息。
+4. 最后评估操作员消息接口：区分 stdout 正输出、stderr 诊断、GUI 应用日志与 JSON-RPC 协议帧。scripts 是否纳入同一接口在此批单独决策。
+
+G-12 当前只完成扫描。没有迁移决策。没有 ADR。
 
 ## 6. 执行环境说明
 
