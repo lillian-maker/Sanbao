@@ -22948,6 +22948,369 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0585",
+      "title": "ADR-0585: 会话层 Chat-UI/UX 与动态执行面全维度优化",
+      "status": "accepted（2026-11-30）",
+      "date": "2026-11-30",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "以 ADR-0546 与 G-Design（BR-08 45 帧为壳 + ADR-0546 装配为里）融合 ADR-0575 静态视觉语言与流式/动态卡规范，由 ADR-0585 承接增量权威。",
+          "constraints": [
+            "保留已合入的 X-C01–X-C06 与 X-C14 代码成果不重写",
+            "BR-08 45 帧分母仍以 2026-11-26-billing-accounts-desktop-surface-map.json 为准",
+            "不修改 vendor/dsh-desktop.pin 与 @deepseek-ai/dsh-*@0.2.2-rc.5 基座"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "确立 Editorial Task Canvas 视觉体系：用户气泡改用 --sage-bubble + --sage-ink 轻底，动态卡片按 Level 0/1/2 分级，全量替换为 1.5px 线性 <Icon>。",
+          "constraints": [
+            "不新增任何 theme-tokens.ts token，兼容既有 35 主题与 6 套视觉风格",
+            "Level 2 仅用单边框 + 3px 语义左色条 + color-mix 浅顶带，仅 Action Dock 保留阴影",
+            "深色模式下卡片正文与徽标文字必须消费 --sage-ink 或 --sage-muted，禁直接用 --sage-warning/--sage-success 作深底小字",
+            "全会话遵循 4px 栅格、7 级字号、4 级圆角、box-shadow 焦环与 scale(0.96) 按压，.reply-body code 垂直内距为 0"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "建立 Settling Bridge（idle/thinking/streaming/settling/durable）与 rAF 帧合并实现零闪烁流式闭环，Phase C 在 main 层增发 SSE tool/attention 提示帧。",
+          "constraints": [
+            "SSE 结束进入 settling 保持展示并立即 refresh('background')，收到耐久 turns 或 4,000ms/切任务兜底后释放缓冲（严守 C2）",
+            "非执行态禁止挂载 animation 与 requestAnimationFrame，确保 sage-idle-render 60 秒 productFrames <= 2",
+            "MarkdownText 补齐代码块 language-* 语言头、表格 tabular-nums 稳态与行高修正",
+            "Phase C SSE 提示帧仅做 250ms 节流加速重读 /.sage/state，不充当状态真相"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "实施三层空间收口：底部 Action Dock 独占审批/澄清拍板、主列经 session-card-registry.tsx 统一渲染 13 类 ConversationNode、过程详情收进 turn-status 与右栏进度。",
+          "constraints": [
+            "pending 审批/澄清时 Action Dock 替换输入框并保留草稿与光标，审批永排澄清前，Esc 不关闭 Dock",
+            "同一 callId 在默认主列 DOM 最多渲染 1 次，[data-tech-detail] 外默认视图零工程禁词",
+            "保持兼容契约 C1–C12，预留交付物契约齐备度、MGT-001–003 顾问标与本机 token 上限告警槽"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "侧聊转为右栏覆层抽屉严守 6-Tab 上限，新增会话样式落入 session/styles-session.ts，包体采用 Phase B 先删旧块瘦身再评估预算策略。",
+          "constraints": [
+            "严守 ARTIFACT_RAIL_TAB_LIMIT = 6 与 C6 用户显式带回主会话",
+            "新增文件只入 MODULE_ROSTERS 已登记目录，styles.ts/session-view.tsx/desktop-composer.tsx/page.tsx < 800 行，main/index.ts < 1680 行",
+            "仅当 Phase B 删旧 4 处过程块后实测仍超 5,430,000 字节时，才按 ADR-0547 先例独立立 ADR 上调至 5,460,000 字节"
+          ]
+        },
+        {
+          "id": "D6",
+          "text": "按 Phase A（CUX-01–07 零冲突预制）→ Phase B（CUX-08–11 待 BR-03 解锁并含 45 帧验收）→ Phase C（CUX-12–17 待 main/L2 收口）三阶段推进。",
+          "constraints": [
+            "Phase A 严禁触碰 session-view.tsx、page.tsx、main/ 与 appservice/，与 BR-54–78 / AW-06b / NA-00–11 零交集",
+            "CUX-08–11 实施前必须确认 BR-03 解锁并按 Sanbao#1 条款如实登记真机审批补验边界",
+            "Phase C 触碰 L2 路由授权矩阵的票据（CUX-13→CUX-16）严格串行合入"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0586",
+      "title": "ADR-0586: Native Agent 缺口治理与基座兼容架构裁决",
+      "status": "accepted（2026-11-30）",
+      "date": "2026-11-30",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "NA-01/03 采用分层本机 token 拦截（无人值守强拦并启用 step 级 stop，用户当场只告警入 ADR-0585 槽）、v1 遥测补全后台全入口与 Playbook 运行级累计；NA-02 可选排最后。",
+          "constraints": [
+            "runs.jsonl 维持 sage.run-telemetry.v1（追加 agentPreset，优先读 header.agentPreset），下沉 recordTurnEnd 覆盖 UI、Playbook 与 Automation/Domain 后台",
+            "Playbook 按 playbook:<playbookRef>:<runRef>: 前缀合并统计单次运行 token，domainEngine.dispatch 纳入无人值守边界拦截",
+            "不内置默认上限数值，unavailable 不拦截，不读云端 Credits，新增数据路径入 DATA_FILES 并走 writeAtomicJson0600"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "保留 MGT-001–003 为顾问会话（修订 ADR-0432 D3 放行 Host 桥 mgt-001..003），并在 Playbook、Automation 与 domainEngine.dispatch 三处具名拒绝 mgt-*。",
+          "constraints": [
+            "Host session/create 仅放行 mgt-001..003，未知 preset 仍报 bridge-agent-preset-unknown",
+            "MGT 技能包保持为空、preset 工具清单不变，UI 对接 ADR-0585 预留「顾问 · 决策由您本人作出」标注",
+            "严格遵循 L1 串行锁点并显式改写 host-bridge-endpoints.spec.ts 原断言"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "NA-05 采用独立行正则严格 fail-closed 并补齐 [VERIFIER_PASS] 指令；NA-04 确认 7 级尾部降级顺序且预算含头行与包装标签。",
+          "constraints": [
+            "NA-05 仅当出现独立行 [VERIFIER_PASS] 且无独立行 [VERIFIER_REJECT] 时判 succeeded",
+            "NA-04 先丢序为 电商评估→插件→记忆→知识卡→SOP→工作区规则→专家，极限连头行超限时整条 contexts 归空",
+            "不改变用户原文 16384 边界与 commerce-session-bridge.ts 用户文件写回例外"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "NA-06 新建 main-logger.ts 复用 writeLog 接缝对齐 G-12，启用 uploadToServer=false 本地崩溃转储（上限 10 份），保持 DiagnosticBundle 四键封闭经 checks 输出清单。",
+          "constraints": [
+            "严禁将 commerce-mcp-server.ts stdout 协议帧或 runtime.ts env scrub 并入日志模块",
+            "遵循 sage-data-isolation.mjs crashDumps 路径门禁，导出结果绝不含转储内容，UI 文案入 ui/copy-catalog.ts"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "沿用四席试点评测与 role-records.json 编译 suffix（禁 {{}}），将 docs/eval/ 纳入 evolution-verifier 保护，NA-10 stdio MCP 强锁 global 作用域。",
+          "constraints": [
+            "evolution-verifier.ts 增补 docs/eval/ 不可变规则",
+            "NA-09 试点 suffix <=400 字符且禁止 {{ 与 }}，prefix 与非试点 49 席逐字节不变",
+            "NA-10 只读 stdio MCP 强锁 activeWorkspaceRef=null 仅查 global，杜绝模型入参工作区越权"
+          ]
+        },
+        {
+          "id": "D6",
+          "text": "将本轮核清的 6 项上游 0.2.2-rc.5 实码证据写入规格 §2 与 Note，取消 NA-00 并闭合 NA-D1，登记 ADR-0586 解除虚设阻塞。",
+          "constraints": [
+            "禁止修改任何 @deepseek-ai/* 上游包或 vendor/dsh-desktop.pin",
+            "后续每张实施票仍须遵循 MODULE_ROSTERS、L1/L2 串行锁与 ADR-0015 独立实施 ADR/Note 留痕"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0587",
+      "title": "ADR-0587: 桌面端「工作区」页面双视图架构重构与基座兼容升级",
+      "status": "accepted（2026-11-30）",
+      "date": "2026-11-30",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "将工作区页重构为「工作区总览矩阵 + 单工作区详情工作台（任务/规则/文件与草稿三 Tab）」双视图，隐藏未接入的成员共享入口。",
+          "constraints": [
+            "总览页仅服务本机目录列表展示、筛选与接入入口，不渲染成员共享（audit 08 保持 BR-01 deferred）",
+            "点击工作区卡片或侧栏具体工作区均直接进入对应单工作区详情工作台",
+            "严格保留 Host workspace/* 桥协议与 vendor/dsh-desktop.pin 只读边界（L1 零改动）"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "删除底部常驻外观大表单，统一为「先选目录预览 → 点确认再登记」弹层，由 Main 侧只读 POST /.sage/workspace/pick 铸造一次性内存 candidateToken。",
+          "constraints": [
+            "取消选文件夹或关闭接入弹层时 workspace/create 调用次数必须为 0",
+            "前端不得直传磁盘路径创建工作区，commit 时必须消耗并重验 candidateToken、授权指纹与 overlapsDataRoot",
+            "POST /.sage/workspace/adopt 必须 100% 向后兼容空参与 mode: 'unassigned' 调用"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "按三段式规范卡片与独立 styles-workspace.ts 收敛视觉与无障碍，消除 li 嵌套交互、事件冒泡误触与四层阴影套娃。",
+          "constraints": [
+            "零新增 theme-tokens.ts token，普通卡片零 box-shadow（仅弹窗留 var(--sage-shadow)），遵循 4px 栅格与焦环规范",
+            "外层卡片为非交互容器，编辑/移除/规则/排序通过独立按钮或「⋯」菜单与 ui/dialog.tsx 承载，移除弹窗声明保留磁盘文件",
+            "styles.ts < 800、page.tsx < 800、workspace-and-matter-pages.tsx 精简至 < 300，新文件仅入 MODULE_ROSTERS 已登记模块目录"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "移出总览页底部 Composer、无关会话错误条、全局归档批处理与全局 EditDraftsSection；单工作区「任务」Tab 保活 .matter-roster 与「新建事项」探针契约。",
+          "constraints": [
+            "page.tsx 移除工作区页常驻 composerSurface，改为详情顶栏「在此工作区新建任务」跳转到会话页",
+            "adopt 确认后落地该工作区「任务」Tab，保证 desktop-first-run-probe.mjs 可达 .matter-roster 与 button[aria-label=\"新建事项\"]",
+            "本区文件夹只读列举（workspaceFiles/list）与本区 EditDraftsSection 收纳至「文件与草稿」Tab"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "在单工作区独立「规则」Tab 建设左清单右编辑的双栏工作台（BR-12），完整保留 16,384 字正文与 50 版 append-only 非破坏回滚。",
+          "constraints": [
+            "严禁按原型 200 字限制截断既有或新建长规则，回滚必须追加新版本",
+            "显式提示规则随本工作区任务自动注入及超长时的 ADR-0586 NA-04 保留优先级"
+          ]
+        },
+        {
+          "id": "D6",
+          "text": "整合升版 BR-11 与 BR-12 为 Phase A（WSX-01–04 零冲突预制）→ Phase B（WSX-05–09 待 BR-03 解锁并含 10 帧验收）两阶段排期。",
+          "constraints": [
+            "Phase A 禁止触碰 page.tsx、desktop-sidebar-shell.tsx、main/ 与 appservice/",
+            "WSX-06 须占用 L2 串行窗口；WSX-08/09 完成单测迁移与 10 帧×6 风格×亮暗×800/1024/1440px 全量核验"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0588",
+      "title": "ADR-0588: 外部 MCP 知识库接入、专家专属知识库绑定与分层审批架构",
+      "status": "accepted（2026-12-01）",
+      "date": "2026-12-01",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "外部 MCP 鉴权走 Host MCP_* write-only 凭据库与上游 ${credential:*} 模板展开，补齐 JSON 完整导入、mcp/probe 连通探测、中文别名与受控重启。",
+          "constraints": [
+            "credentials/describe|set|unset 仅放行 /^MCP_[A-Z0-9_]{2,60}$/u，禁止加入 PLATFORM_CREDENTIAL_NAMES 或 credentials/resolve",
+            "cordis.local.patch.yml 保持 ADR-0518 世代封口且仅保存 ${credential:*} 引用符，expandTemplates 自动设 true",
+            "bridge-endpoints.ts 新增只读 mcp/probe 调用 dsh-mcp-client probeServer，所有诊断文本自动脱敏"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "stdio MCP 默认保持 cwd + /tmp 严格只读，通过显式 additionalWritableRoots 白名单按需放行 staging 等目录，并将原配置独立存盘解耦。",
+          "constraints": [
+            "additionalWritableRoots 上限 4 项、校验物理存在非符号链接目录并硬拒绝 $SAGE_ROOT 及系统根目录",
+            "extensions/mcp-metadata.json 保留未施加 sandbox-exec 包装的原始配置供无损二次编辑",
+            "wrapStdioConfig 仅在写 cordis.local.patch.yml 与执行 mcp/probe 时动态包装"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "扩展 knowledge-store.ts 为 local/mcp 双形态并在知识中心与 Composer 资料菜单统一展示与勾选，连接参数仍单一归口扩展页。",
+          "constraints": [
+            "sage.knowledge.bases.v1 新增可选 kind?: 'local' | 'mcp' 与 mcpBinding，旧本地知识库记录 100% 兼容",
+            "严格遵循 P-07 单一事实家，知识中心不存储 MCP 命令/URL/Header 副本",
+            "Composer 选用知识库通过持久化选区 Pill 展示并兼容旧 【关联知识库：...】 文本格式"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "建立 53 位内置专家与自建 USR-* 专家的个人岗位知识库映射机制，并预置广告投放与 NativeAgent 双库默认推荐绑定。",
+          "constraints": [
+            "kb-agent-qa 默认主绑定 AGT-032 并协同绑定 MGT-002/AGT-021/022/023/030/031/035",
+            "kb-nativo 默认主绑定 AGT-002/047/048/049/050 并协同绑定 MGT-001/003/AGT-004/005/009/045/046",
+            "用户可在专家资料页与知识库详情页自由增删覆盖且绑定表存于 DATA_FILES.knowledgeExpertBindings"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "保持上游全局 MCP 注册，通过会话绑定持久化 activePresetId 与已选知识库并在 <sage_context_bar> 按 NA-04 第 4 级注入精简使用规程与降级声明。",
+          "constraints": [
+            "不改变 session-bindings.ts { matterRef: sessionId } 既有单射表，新增 DATA_FILES.sessionsContextBindings",
+            "单库规程 <= 1600 字、总计 <= 3200 字，归入 ADR-0586 NA-04 第 4 级有序降级并保留前置 KV Cache 稳定",
+            "未挂载/无工具时必须基于 mcp/tools 实证注入不可用降级声明，并修正 expert-tool-policy.ts 纳入 mcp 类别"
+          ]
+        },
+        {
+          "id": "D6",
+          "text": "审批授权账本扩展 toolClass（readonly/feedback/write）三分层且对未知工具 fail-closed 判 write，按 Phase A/B 两阶段执行 MKB-01–MKB-10。",
+          "constraints": [
+            "approval-grants.ts 向后兼容扩展 toolClass，仅允许 readonly（及显式允许的 feedback）颁发连接器长效放行，禁止 write 长效免审",
+            "classifyMcpToolClass 对 kb_ingest_propose 及所有未识别工具名严格归入 write 触发高风险逐次确认",
+            "Phase A（MKB-01–04）不碰 page.tsx/main/appservice/DATA_FILES/L2；Phase B（MKB-05–10）待并行会话收口后串行接线"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0589",
+      "title": "ADR-0589: Sage.app 静态页面 UI/UX 全域 MECE 优化与左侧栏两分类恢复",
+      "status": "accepted（2026-12-01）",
+      "date": "2026-12-01",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "恢复左侧导航栏「工作（进行中/收件/成果）+ 资源（专家/知识中心/扩展/自动化）」两分类并同批原子升级出货契约与门禁，同时隐藏就绪态 ReadStatus 与重复套餐占位。",
+          "constraints": [
+            "figma-final-surface-contract.json 与 figma-surface-alignment.mjs 严禁在 SUI-05 代码落地前提前修改，必须同提交升级并校验 navigation 顺序与 group 归属",
+            "分隔线下方仅保留 工作区 与 全部任务，移除孤立的 进行中 行",
+            "UsageEntry 与 AccountEntry 不得重复渲染未开通的套餐额度占位卡，ReadStatus 仅在 loading/blocked/unavailable 异常态显示"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "实施三级海拔体系、统一 20px 功能页 PageHeader、补齐全集内容列宽并收敛 sageDialogEnter 动效。",
+          "constraints": [
+            "普通静态卡片/表单/表格执行 Level 1 零 box-shadow，仅浮层与聚焦 Composer 留 var(--sage-shadow)",
+            "仅首页问候与登录/首启保持 28px 标题，其余功能页通过 desktop/ui/page-header.tsx 统一 20px H1",
+            "不新增 theme-tokens.ts token，全部新建文件只入 MODULE_ROSTERS 已登记子目录且单文件严格小于 800 行"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "首页静息态锁定 780px 居中聚焦舱，合并恢复芯片与双事项区为「待关注事项」，开工确认卡默认折叠 7 段草稿并去掉 5 个一级页冗余返回钮。",
+          "constraints": [
+            "保留 requiredHomeTokens（试试这些）与 2x2 建议卡布局",
+            "KickoffPlanSections 7 段计划以默认折叠 details 留在 DOM 中且键盘可达",
+            "收件/进行中/成果/通知中心/用量与账单移除冗余返回任务输入按钮"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "重构工作流清单：收件首屏直出待办并将渠道接入收进右上角抽屉，成果拆双 Tab，全部任务新增「项目与工单」Tab 收编孤儿协作页并统一 TaskRow。",
+          "constraints": [
+            "本批零触碰 workspace-and-matter-pages.tsx（工作区归属 ADR-0587）",
+            "收编协作页后必须保持 navigate('协作') 与 ⌘K 搜索向后兼容直达项目与工单 Tab",
+            "InboxChannelsDrawer 复用既有 InboxChannelsSection 与凭据桥逻辑，焦点关闭必返回触发按钮"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "清理专家页不可点击助手死卡片与二次新建气泡，设置导航收敛为 3 组卖家语义+折叠企业管理，用量页突出本地真实读数与单行占位条。",
+          "constraints": [
+            "settings-view.tsx 新 3+1 分组必须 100% 覆盖既有 15 个 SettingsPane 且不破坏 initialPane 深链与关键词检索",
+            "usage-billing-page.tsx 移除空 4 列按任务明细表格，顶部仅展示有真实数据源的本地指标与阈值",
+            "experts.tsx 与 observed-pages.tsx 中为 ADR-0588 个人知识库与 MCP 组件保留干净插槽边界"
+          ]
+        },
+        {
+          "id": "D6",
+          "text": "执行严格 MECE 分域边界与 Phase A（SUI-01–04 零冲突预制）→ Phase B（SUI-05 首切片起串行接线与 6 风格总验）两阶段路线。",
+          "constraints": [
+            "Phase A 严禁修改 desktop-sidebar-shell.tsx、page.tsx、styles.ts、styles-overhaul.ts 与契约 JSON",
+            "Phase B SUI-10 必须通过 pnpm run gate:full 及 6 风格 x 亮暗 x 800/1024/1440px x 双密度全量回归"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0590",
+      "title": "ADR-0590: Sage.app 全页面待接线与未闭环功能 MECE 审计及端到端闭环架构",
+      "status": "accepted（2026-12-01）",
+      "date": "2026-12-01",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "完整闭环 Bucket A 全部 14 项本机可执行能力（8 P0 + 6 P1），打通自动化 run-now 与全量 CRUD、领域监听源、收件箱转待办、知识图谱与知识库/Playbook 删改、扩展市场及快捷键实装。",
+          "constraints": [
+            "automation-store run-now 严禁继续写入 skipped/executor-not-wired，必须复用 createAutomationPlaybookExecutor 执行并闭合 running 状态",
+            "新增持久化文件必须先登记 apps/sage-shell/src/persistence/data-files.ts（DATA_FILES）并遵守 writeAtomicJson0600 原子写"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "废除 main/index.ts 中 repoWiki 空数组硬编码，实施按需触发扫描的 POST /.sage/knowledge/wiki/generate 与本地持久索引。",
+          "constraints": [
+            "严禁在 /.sage/state 读路径触发目录扫描，必须由显式 generate 动作驱动",
+            "扫描必须遵守 lstatSync + O_NOFOLLOW 拒绝符号链接逃逸，且受单仓文件数与字节上限保护"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "企业微信改用复用 ADR-0485 的本地 Webhook 回调接入，局域网手机审批桥补齐 opt-in LAN 绑定、真实 URL 与纯 TS 标准 QR SVG 并统一入口。",
+          "constraints": [
+            "mobile-approval-bridge 默认必须保持 127.0.0.1 不变，仅在用户显式启用 LAN 授权后开放局域网绑定",
+            "企业微信凭据与验签 token 必须走凭据库，严禁明文落盘或回显"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "将自建专家 USR-* 全部声明字段（skills/tools/knowledge）接入运行时上下文，并打通自建团队 TEAM-* 会话联动与一键转 Playbook。",
+          "constraints": [
+            "USR-* 工具声明必须经过 resolveExpertToolPolicy 校验，knowledge 文本必须裹入 untrusted_reference 护栏",
+            "编排视图步骤专家下拉必须合并内置专家与 USR-* 自建专家"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "执行 Bucket E 5 项精准清理：下线无消费 settingsLeaves 轮询、移除孤儿 mobile-page、修正安全页 2 行与源码 2 处过时注释、移除 MCP SSE 与僵尸节点，并将无词典英文开关收敛入 FeatureGate。",
+          "constraints": [
+            "清理不得破坏 settings-view 15 个面板的既有深链跳转与关键词检索（ADR-0589）",
+            "Bucket E 执行前须先确认 ADR-0588 与 ADR-0589 对应热文件锁窗已释放"
+          ]
+        },
+        {
+          "id": "D6",
+          "text": "建立集中 FeatureGate 真相表（product/feature-gate.ts）统筹 Bucket B（衔接 ADR-0541/0542/0543）与 Bucket D 诚实降级，并清零 route-authority-matrix.json 6 条 violation 路由与 CB1 4 项绑定缺失。",
+          "constraints": [
+            "FeatureGate 稳定后禁止渲染层在注册表外散落硬编码 即将推出",
+            "E2E-14 验收后 route-authority-matrix.json violation 必须归零且 CB1 四项缺失校验全部补全"
+          ]
+        }
+      ]
     }
   ]
 }

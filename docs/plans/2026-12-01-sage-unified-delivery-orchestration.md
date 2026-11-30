@@ -1,0 +1,111 @@
+---
+title: Sage 全仓方案盘点、冲突消解与统一交付统筹路线图
+doc_type: workflow
+module: sage-shell
+topic: sage-unified-delivery-orchestration
+status: active
+created: 2026-12-01
+updated: 2026-12-01
+owner: self
+source: human+ai
+---
+
+# Sage 全仓方案盘点、冲突消解与统一交付统筹路线图
+
+本文是 Sage 桌面端在完成架构降熵治理收官（`AW-06c` + `N8`）之后，统筹全仓现行方案、规格、执行票据与 ADR 冲突消解后的单一执行总览（Wave 2A–2F）。各领域细节仍在各自 ADR、规格与执行票据维护，本文只保留状态索引、依赖 DAG、热文件串行锁与波次编排。
+
+---
+
+## 1. 全仓方案 / 规格 / 票据 / ADR 盘点分类（MECE）
+
+### 1.1 已收官治理与安全基座（Completed Foundation · `ADR-0549`–`ADR-0584`）
+
+| 范围 | 权威 ADR / 计划 | 状态 | 核心约束与产出 |
+| --- | --- | --- | --- |
+| 分层方向、原语归一、目录花名册 | [ADR-0549](../adr/ADR-0549.md)–[ADR-0571](../adr/ADR-0571.md) · [治理总纲](2026-11-29-architecture-entropy-governance-plan.md) | **已完成** | 11 层有向无环图、`base/` 零外部依赖、`HOST_LIB_FILES` 闭包、`MODULE_ROSTERS`、`dsh-peer-version` 唯一源（`0.2.2-rc.5`） |
+| 桌面端静态卖家语文案与九轮视觉改造 | [ADR-0575](../adr/ADR-0575.md) | **已完成** | `ui/copy-catalog.ts`、`theme-tokens.ts` 语义变量、`4px` 栅格与 `DESIGN.md` 尺度门禁 |
+| slash 命令 attempt 闭合与 `G-16` 余量 | [ADR-0576](../adr/ADR-0576.md) | **已完成** | `session/durable-command`、`main/index.ts` 收敛至 `1,616 / 1,680` 行 |
+| 原子写债务清空（`AW-01`–`AW-05`） | [ADR-0572](../adr/ADR-0572.md)–[ADR-0579](../adr/ADR-0579.md) · [原子写票据](2026-11-30-atomic-write-debt-tickets.md) | **已完成** | 统一 `persistence/atomic-json-store.ts`（`writeAtomicJson0600`/`Fsync`/`writeAtomicBytes0600`），`ATOMIC_WRITE_DEBT` 清零 |
+| 数据文件路径与唯一写者封闭集（`AW-06a/b/c`） | [ADR-0580](../adr/ADR-0580.md)–[ADR-0582](../adr/ADR-0582.md) | **已完成** | `64` 键 `DATA_FILES`、`DATA_FILE_WRITERS`、`SHARED_ROOT_FILE_WRITERS`、`DYNAMIC_OR_NON_DATA_ROOT_WRITERS`；`UNENUMERATED_DATA_FILE_WRITERS` 清零 |
+| 环境变量账本与探针日志归一（`N8`：`G-12A` + `G-12B`） | [ADR-0583](../adr/ADR-0583.md) · [ADR-0584](../adr/ADR-0584.md) | **已完成** | 零依赖 `base/env-registry.ts`（37 键 + 门禁）、零值导入 `base/probe-log.ts`（入 `HOST_LIB_FILES` + 8 模块归一）；`gate:full` 67/67 通过 |
+
+### 1.2 现行 6 套产品交付套组（Active Product Delivery Suites · `ADR-0585`–`ADR-0590`）
+
+| 顺位 | 套组主题 | ADR | 规格（Spec） | 执行票据（Tickets） | 票数概览 | 当前阶段 |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | Chat-UI/UX 动态执行面 | [ADR-0585](../adr/ADR-0585.md) | [chat-ui-ux-spec](../specs/2026-11-30-chat-ui-ux-dynamic-surface-spec.md) | [chat-ui-ux-tickets](2026-11-30-chat-ui-ux-dynamic-surface-tickets.md)（`CUX-01`–`CUX-17`） | 17 票 | 待执行（Phase A 无冲突） |
+| 2 | Native Agent 缺口治理 | [ADR-0586](../adr/ADR-0586.md) | [native-agent-spec](../specs/2026-11-30-native-agent-gap-spec.md) | [native-agent-tickets](2026-11-30-native-agent-gap-tickets.md)（`NA-01`–`NA-11`） | 10 实施/评测（`NA-00`/`D1` 已闭合） | **Wave 2A 启动 `NA-05`** |
+| 3 | 桌面端「工作区」双视图重构 | [ADR-0587](../adr/ADR-0587.md) | [workspace-ux-spec](../specs/2026-11-30-workspace-page-ux-redesign-spec.md) | [workspace-ux-tickets](2026-11-30-workspace-page-ux-redesign-tickets.md)（`WSX-01`–`WSX-09`） | 9 票 | 待执行（Phase A 无冲突） |
+| 4 | 外部 MCP 知识库与专家绑定 | [ADR-0588](../adr/ADR-0588.md) | [mcp-kb-spec](../specs/2026-12-01-mcp-external-kb-expert-binding-spec.md) | [mcp-kb-tickets](2026-12-01-mcp-external-kb-expert-binding-tickets.md)（`MKB-01`–`MKB-10`） | 10 票 | 待执行（Phase A 无冲突） |
+| 5 | 静态页面 UI/UX 全域 MECE 优化 | [ADR-0589](../adr/ADR-0589.md) | [static-shell-spec](../specs/2026-12-01-static-shell-uiux-mece-upgrade-spec.md) | [static-shell-tickets](2026-12-01-static-shell-uiux-mece-upgrade-tickets.md)（`SUI-01`–`SUI-10`） | 10 票 | 待执行（Phase A 无冲突） |
+| 6 | 全页面待接线与未闭环功能收口 | [ADR-0590](../adr/ADR-0590.md) | [unwired-e2e-spec](../specs/2026-12-01-unwired-features-e2e-closure-spec.md) | [unwired-e2e-tickets](2026-12-01-unwired-features-e2e-closure-tickets.md)（`E2E-01`–`E2E-14`） | 14 票 | **Wave 2A 启动 `E2E-01`** |
+
+### 1.3 既有长线基线与受控挂起项（Baselines & Deliberately Blocked）
+
+| 范围 | 文档入口 | 状态 | 边界说明 |
+| --- | --- | --- | --- |
+| 桌面复用总表（`BR-01`–`53`） | [ADR-0542](../adr/ADR-0542.md) · [复用票据](2026-11-26-billing-accounts-desktop-reuse-tickets.md) | **部分完成 / 权威基线** | `BR-01`/`02`/`04`/`05`/`18`/`19`/`20`/`40`/`41`/`52` 已完成；`BR-11`/`12` 由 `ADR-0587` 承接，`BR-08` 45 帧由 `ADR-0585` `CUX-08`/`11` 承接，Bucket B/D 商务项由 `ADR-0590` `FeatureGate` 诚实纳管 |
+| 账号统一与云端 OIDC | [ADR-0541](../adr/ADR-0541.md) · [account-unification](2026-11-25-account-unification-logto-tickets.md) | **云端前置待接入** | 对应 `FeatureGate` `'auth.oidc-cloud'` |
+| 数据根身份守卫（`BR-03` / `BR-54`–`78`） | [ADR-0543](../adr/ADR-0543.md) · [root-ownership](2026-11-26-sage-root-ownership-tickets.md) | **`BR-66` 阻塞 / `BR-61` 待签认** | `BR-66`（RG04）因 `test:electron` 探针超时保留 deliberate blocked；`BR-67`–`78` 处于 `awaiting-signoff`，不在 Wave 2A–2F 范围内 |
+| 签名与公证、外资产与历史合同 | [ADR-0538](../adr/ADR-0538.md)/[0539](../adr/ADR-0539.md)、[Sanbao 集成](2026-10-05-sanbao-in-sage-integration-tickets.md)、[外部资产](2026-11-29-external-assets-integration-plan.md) | **独立历史/打包轨** | 默认隔离，不与桌面/运行时波次混改 |
+
+---
+
+## 2. 跨文档冲突消解台账（2026-12-01 已落盘修复）
+
+1. **`ADR-0581` 编号冲突**：远程与治理链已占用 `ADR-0581`（`AW-06b`）、`ADR-0582`（`AW-06c`）、`ADR-0583`（`G-12A`）、`ADR-0584`（`G-12B`）；6 套产品设计套组统一顺延定号为 `ADR-0585`–`ADR-0590`，全仓 `decisions.json` 590 篇连续无断号。
+2. **`DATA_FILE_WRITERS` 封闭写者集（[ADR-0581](../adr/ADR-0581.md)/[ADR-0582](../adr/ADR-0582.md)）**：`ADR-0586`（`NA-02`/`03`）、`ADR-0588`（`extensionsMcpMetadata`/`knowledgeExpertBindings`/`sessionsContextBindings`）、`ADR-0590`（`E2E-04`/`E2E-12`）新增任何 `DATA_FILES` 键时必须同步登记 `DATA_FILE_WRITERS`；`E2E-04` 启用 webhook CRUD 写盘时必须把 `DATA_FILE_WRITERS.domainWebhookSources` 由 `'read-only'` 改写为 `'main/domain/webhook-source.ts'`。
+3. **`G-12`（[ADR-0583](../adr/ADR-0583.md)/[ADR-0584](../adr/ADR-0584.md)）与 `NA-06`（[ADR-0586](../adr/ADR-0586.md)）分层边界**：`base/env-registry.ts`（37 键 env）与 `base/probe-log.ts`（8 模块探针控制台日志）已收口；`NA-06` 仅负责 `main/observability/main-logger.ts` 持久化 `0600` 轮转日志与 `crashReporter`，禁止触碰 `probe-log.ts`、JSON-RPC stdout 与 `runtime.ts` scrub。
+4. **MCP `SSE` 退役单一负责人**：`MKB-07`（[ADR-0588](../adr/ADR-0588.md)）独占 `mcp-form.tsx` `SSE` 移除改动；`E2E-11` E01 仅保留回归验证。
+5. **收件箱布局与热点文件串行约束**：`E2E-07` 须协同 `SUI-07` / `SUI-08` 先完成 `inbox-channels-drawer.tsx` 与 `matter-partition-page.tsx` 布局重整后再接入漏斗与企微回调。
+
+---
+
+## 3. 热文件串行锁与行数红线
+
+| 关键资源 | 当前状态 / 约束 | 串行持有顺序 |
+| --- | --- | --- |
+| `apps/sage-shell/src/product/app/desktop/page.tsx` | **795 / 800 行**（余量 5 行） | 严禁直接增量追加！任何接入前必须先拆出子视图/路由装配辅助模块：`SUI-05/07/08` → `WSX-07` → `CUX-08` → `E2E-09/11` |
+| `apps/sage-shell/src/main/index.ts` | **1,616 / 1,680 行**（余量 64 行） | `NA-06` 净增 ≤ 3 行；`E2E-11/12`、`WSX-02` 新增路由装配一律先抽 `main/main-*-wiring.ts`（同 `G-16` 先例） |
+| `apps/sage-shell/src/product/app/desktop/styles.ts` | **793 / 800 行**（余量 7 行） | 分拆专用样式片段（`styles-static-surface.ts`、`styles-workspace.ts`、`styles-mcp.ts`、`styles-ui.ts`）或先删旧规则 |
+| `apps/sage-shell/src/product/app/desktop/session/session-view.tsx` | **790 / 800 行**（余量 10 行） | 归属 `CUX-08/09`（先抽子组件后再替换过程块） |
+| `apps/sage-shell/src/product/app/desktop/composer/desktop-composer.tsx` | **762 / 800 行**（余量 38 行） | 串行序：`CUX-06/08` → `MKB-09` → `E2E-13` |
+| `apps/sage-shell/src/appservice/route-authority-matrix.json` + `route-skeleton.ts`（`L2`） | `route-authority` + `policy-grant-reconcile` 强门禁 | 严格串行：`WSX-02` → `MKB-05/06` → `CUX-13–16` / `NA-01/03/06` → `E2E-12` → `E2E-14`（全仓 6 violation 清零） |
+| `apps/sage-shell/src/host/bridge-endpoints.ts` + `protocol.ts`（`L1`） | Host 运行时闭包 + `HOST_LIB_FILES` 校验 | 严格串行：`NA-11` → `MKB-04/05` → `CUX-15` |
+
+---
+
+## 4. 统一交付依赖 DAG 与分波执行路线（Wave 2A–2F）
+
+```text
+Wave 2A（立即开工 · 零锁冲突基础件）
+  ├── E2E-01（ADR-0590 · FeatureGate 单一真相表 + FeatureGateNotice）  [本轮启动]
+  ├── NA-05 （ADR-0586 · Playbook Verifier 严格 fail-closed）        [本轮启动]
+  └── 并行无冲突队列（Wave 2B 前续预制）：NA-04, NA-07, CUX-01..07, WSX-01..04, MKB-01..03, SUI-01..04
+
+Wave 2B（主进程运维/可观测/存储底座 · 不碰 L1/L2）
+  └── NA-06（日志+崩溃转储）→ NA-01（遥测 v1）→ E2E-02/03/04/05（CRUD 存储与 QR）→ MKB-04（MCP 写透传）
+
+Wave 2C（L1 / L2 路由与 Host 桥串行窗口）
+  └── WSX-02（目录预检+规则）→ MKB-05/06（KB/上下文绑定路由）→ NA-11（MGT 顾问桥）→ NA-03（本机 token 上限）
+
+Wave 2D（桌面壳静态页与双视图重整 · 先拆后合）
+  └── SUI-05/06/07/08（左侧栏两分类+首页 780px+收件抽屉）→ WSX-05..09（工作区双视图）→ MKB-07..10 → E2E-07
+
+Wave 2E（Chat 动态面切换 + 全页面业务闭环）
+  └── CUX-08..17（执行流+Action Dock+rAF/Settling）→ SUI-09 → E2E-06/08/09/10/11/12/13
+
+Wave 2F（全量安全准入与多维回归封口）
+  └── NA-08/09/10（试点评测+suffix+global 召回）→ E2E-14（6 violation 清零 + 30 未建词清零）→ SUI-10 & `pnpm run gate:full`
+```
+
+---
+
+## 5. 执行进度追踪表
+
+| 波次 | 纳入票据 | 状态 | 实证提交与门禁读数 |
+| --- | --- | --- | --- |
+| **Phase 0** | `AW-06c`（[ADR-0582](../adr/ADR-0582.md)）、`N8 / G-12A`（[ADR-0583](../adr/ADR-0583.md)）、`N8 / G-12B`（[ADR-0584](../adr/ADR-0584.md)） | **已完成** | `d9b6ad20c`、`53b92073b`、`1103135e4`；`pnpm run gate:full` 67/67 通过（`sage-idle-render` `productFrames=0`） |
+| **Phase 1** | 主检出合入 + `ADR-0585`–`0590` 改号 + 5 项跨文档修补 + 统一路线图 | **已完成** | 本文件；`adr-agent-records`（590 篇 ADR / 2310 决策）、`adr-index`、`adr-note-links` 与 `docs-link-integrity` 全部通过（全仓 `pnpm run gate` 随 Wave 2A 总验执行） |
+| **Wave 2A** | `E2E-01`（[ADR-0590](../adr/ADR-0590.md)）、`NA-05`（[ADR-0586](../adr/ADR-0586.md)） | **进行中** | — |
+| **Wave 2B–2F** | 其余产品与端到端闭环票据 | **待执行** | 按 §4 DAG 顺序推进 |
