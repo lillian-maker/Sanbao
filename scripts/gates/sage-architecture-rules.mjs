@@ -176,7 +176,6 @@ export const ATOMIC_WRITE_DEBT = Object.freeze([
   'main/matter/draft-store.ts',
   'main/notification/notification-store.ts',
   'main/session/pending-inputs.ts',
-  'main/session/session-channel.ts',
   'main/settings/preferences.ts',
   'main/settings/settings.ts',
   'main/workspace/workspace-mutations.ts',

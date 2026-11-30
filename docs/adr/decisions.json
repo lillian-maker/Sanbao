@@ -22427,6 +22427,56 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0574",
+      "title": "ADR-0574 · session bindings 原子写并入 canonical：throw 控制流证实为内部不可观察",
+      "status": "accepted（2026-11-30）",
+      "date": "2026-11-30",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "main/session/session-channel.ts 的 session bindings 写点使用 writeAtomicJson0600。",
+          "constraints": [
+            "uuid 临时名",
+            "0600",
+            "排他创建",
+            "rename 就位",
+            "失败清理临时文件"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "sessions/bindings.json 的字节形状收敛为两格缩进 JSON 加末尾一个换行。",
+          "constraints": [
+            "JSON.parse 语义不变",
+            "精确字节变化是有意收敛"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "不为 session bindings 新增 throwing canonical 变体；原 throw 错误对象已证实只在内部控制流出现。",
+          "constraints": [
+            "writeBinding 不是导出函数",
+            "两个调用点都折叠为 session-binding-outcome-unknown"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "canonical 写失败不得直接把 persistence-unavailable 作为公开 session 结果；公开形状继续保持 session-binding-outcome-unknown。",
+          "constraints": [
+            "Host session 已创建而本地绑定不确定的事实不得改写"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "ATOMIC_WRITE_DEBT 因 AW-02B 从 19 个收缩到 18 个。",
+          "constraints": [
+            "只减不增",
+            "剩余文件进入 AW-03-AW-06"
+          ]
+        }
+      ]
     }
   ]
 }

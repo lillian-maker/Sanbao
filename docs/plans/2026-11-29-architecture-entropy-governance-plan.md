@@ -147,6 +147,7 @@ source: human+ai
 | 2026-11-30 | G-12 初扫 | 完成环境变量与日志 30 分钟级变体扫描；扫描结果写入 §5c；未做迁移决策，未跑门禁 | 本文件 §5c |
 | 2026-11-30 | G-09 AW-01 | 原子写债务方案、规格与票据落盘；28 个债务文件逐写点台账完成。读数：AW-02A 完整文件候选 9 个，plain JSON throw 1 个，sealed/pre-serialized/compact 混合 13 个，硬化写 2 个，raw/fsync/轮转混合 3 个。未改生产代码，未跑门禁 | §5b、[方案](2026-11-30-atomic-write-debt-plan.md)、[票据](2026-11-30-atomic-write-debt-tickets.md) |
 | 2026-11-30 | G-09 AW-02A | plain JSON boolean-failure 族迁移完成：9 个文件、10 个写点并入 canonical；无尾换行收敛为 canonical 字节形状；`ATOMIC_WRITE_DEBT` 28→19；`pnpm run gate` 66/66、objects 1301/1301、退出码 0 | [ADR-0573](../adr/ADR-0573.md)、[Note](../notes/implemented/architecture/2026-11-30-atomic-write-plain-json-family.md) |
+| 2026-11-30 | G-09 AW-02B | `session-channel.ts` session bindings 写点并入 canonical；原 throw 错误对象证实只在内部控制流出现；公开失败形状保持 `session-binding-outcome-unknown`；`ATOMIC_WRITE_DEBT` 19→18。第一次 `pnpm run gate` 65/66（高负载 readiness 抖动，因果未证实）；第二次 66/66、objects 1301/1301、退出码 0 | [ADR-0574](../adr/ADR-0574.md)、[Note](../notes/implemented/architecture/2026-11-30-atomic-write-session-bindings.md) |
 
 ## 5. 待确认
 
@@ -219,7 +220,7 @@ source: human+ai
 | `main/session/message-flags.ts` | 1×pretty JSON，无尾换行 | false；wx/uuid；corrupt backup | 迁移后无 | AW-02A |
 | `main/session/pending-inputs.ts` | 1×sealed Buffer，compact，无尾换行 | throw；wx/uuid | 迁移后无 | AW-03；需错误对象决策 |
 | `main/session/plans.ts` | 1×pretty JSON，无尾换行 | false；wx/uuid；corrupt backup | 迁移后无 | AW-02A |
-| `main/session/session-channel.ts` | 1×pretty JSON，无尾换行，默认 utf8 | throw 原错误；wx/uuid | 迁移后无 | AW-02B；需错误对象保持或不可观察证明 |
+| `main/session/session-channel.ts` | 1×pretty JSON，无尾换行，默认 utf8 | throw 原错误；wx/uuid | 迁移后无 | AW-02B completed（ADR-0574）：原错误对象只在内部控制流出现 |
 | `main/session/session-edits.ts` | 1×pretty JSON，无尾换行 | false；wx/uuid；corrupt backup | 迁移后无 | AW-02A |
 | `main/session/side-chats.ts` | 1×pretty JSON，无尾换行，默认 utf8 | false；wx/uuid | 迁移后无 | AW-02A |
 | `main/settings/preferences.ts` | 1×sealed Buffer，compact，无尾换行 | undefined；wx/uuid；corrupt backup | 迁移后无 | AW-03 |
@@ -244,6 +245,15 @@ source: human+ai
 - `mcp.ts` 的 no-op 比较与 generation remint `patchBytes` 现在使用同一 canonical 字节形状。
 - `ATOMIC_WRITE_DEBT` 当前 19 个文件；名单外同形副本 0 个。
 - `session-channel.ts` 留在 AW-02B；`artifacts.ts`、`plugin-install.ts`、`schedule-source.ts` 不做部分迁移。
+
+### AW-02B 结果（2026-11-30，ADR-0574）
+
+- `main/session/session-channel.ts` 的 session bindings 写点已迁移到 `writeAtomicJson0600`。
+- 原 throw 错误对象只在本地 `writeBinding` 的内部控制流出现；两个调用点都折叠为 `session-binding-outcome-unknown`。
+- 公开 send/read/stop/resume/queue 错误形状不变。
+- `sessions/bindings.json` 在下一次写入时获得 canonical 末尾换行；JSON.parse 语义不变。
+- `ATOMIC_WRITE_DEBT` 当前 18 个文件；名单外同形副本 0 个。
+- AW-02 系列闭合；AW-03–AW-06 未完成。
 
 ## 5c. G-12 环境变量与日志变体初扫（2026-11-30）
 

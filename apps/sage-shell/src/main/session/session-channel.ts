@@ -17,9 +17,7 @@ export { foldSessionFrames, turnEndError, turnEndKind, turnProcessView, turnStre
  * - **Reopening never re-sends.** The matter's session binding is persisted; a read reuses the
  *   session and only reads. Sending is a separate, explicit act with its own client-minted id.
  */
-import { randomUUID } from 'node:crypto'
-import { mkdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
-import { dirname } from 'node:path'
+import { writeAtomicJson0600 } from '../../persistence/atomic-json-store.js'
 
 import type { QueueItemOutcome, SessionChannelEntry, SessionChannelStatus, SessionControlOutcome, SessionReplyView, SessionSendOutcome } from '../../appservice/contracts.js'
 import { PendingStoreUnreadableError, type PendingInput, type PendingInputsStore } from './pending-inputs.js'
@@ -293,7 +291,7 @@ const ROUTE_UNUSABLE_CODES = new Set([
     sessionId: string,
     options?: { readonly requireExistingFile?: boolean },
   ): { readonly ok: true, readonly bindings: Record<string, string>, readonly sessionId: string }
-    | { readonly ok: false, readonly code: 'session-bindings-unreadable' | 'session-bindings-archive-failed' } => {
+    | { readonly ok: false, readonly code: 'session-bindings-unreadable' | 'session-bindings-archive-failed' | 'persistence-unavailable' } => {
     const result = readBindings()
     if (!result.ok) return result
     if (options?.requireExistingFile === true && !result.hadFile) {
@@ -304,15 +302,9 @@ const ROUTE_UNUSABLE_CODES = new Set([
       return { ok: true, bindings: result.bindings, sessionId: existing }
     }
     const bindings = { ...result.bindings, [matterRef]: sessionId }
-    mkdirSync(dirname(deps.bindingsFile), { recursive: true, mode: 0o700 })
-    const temporary = `${deps.bindingsFile}.${randomUUID()}.tmp`
-    try {
-      writeFileSync(temporary, JSON.stringify(bindings, null, 2), { mode: 0o600, flag: 'wx' })
-      renameSync(temporary, deps.bindingsFile)
-      return { ok: true, bindings, sessionId }
-    } finally {
-      rmSync(temporary, { force: true })
-    }
+    const written = writeAtomicJson0600(deps.bindingsFile, bindings)
+    if (!written.ok) return written
+    return { ok: true, bindings, sessionId }
   }
   /** The local echo of what this device sent, so the transcript shows the user's own prompt even
    *  when the session was created before this run. */

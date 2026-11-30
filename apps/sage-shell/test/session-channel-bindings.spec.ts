@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto'
-import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { mkdtemp, realpath, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -243,6 +243,18 @@ describe('corrupt session bindings fail closed without replacing another matter 
       'matter:second': 'session:two',
       'matter:third': 'session:new',
     })
+  })
+
+  it('writes session bindings in the canonical JSON byte shape', async () => {
+    const { root, file, channel } = await fixture()
+
+    expect(await channel.ensureSession('matter:third', '/workspace')).toEqual({ ok: true, sessionId: 'session:new' })
+
+    const text = readFileSync(file, 'utf8')
+    expect(text.endsWith('\n')).toBe(true)
+    expect(JSON.parse(text)).toEqual({ 'matter:third': 'session:new' })
+    expect(statSync(file).mode & 0o777).toBe(0o600)
+    expect(readdirSync(join(root, 'sessions')).filter((entry) => entry.endsWith('.tmp'))).toEqual([])
   })
 
   it('refuses invalid UTF-8 instead of replacing another matter binding', async () => {
