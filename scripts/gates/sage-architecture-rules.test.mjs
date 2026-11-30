@@ -43,7 +43,7 @@ const ONE_PRIMITIVE = { isRecord: 'base/record.ts' }
 const NO_ROSTERS = {}
 
 function check(files, overrides = {}) {
-  return checkSageArchitectureRules({ files, exceptions: NO_EXCEPTIONS, primitives: ONE_PRIMITIVE, primitiveExceptions: NO_PRIMITIVE_EXCEPTIONS, rosters: NO_ROSTERS, atomicWriteDebt: [], ...overrides })
+  return checkSageArchitectureRules({ files, exceptions: NO_EXCEPTIONS, primitives: ONE_PRIMITIVE, primitiveExceptions: NO_PRIMITIVE_EXCEPTIONS, rosters: NO_ROSTERS, atomicWriteDebt: [], atomicWriteExceptions: [], ...overrides })
 }
 
 function withFile(files, path, text) {
@@ -188,6 +188,12 @@ test('手写 uuid-tmp 原子写在债务名单外判红；登记与过期条目�
   assert.deepEqual(check(files, { atomicWriteDebt: ['main/index.ts'] }).violations, [])
   const stale = check(legalTree(), { atomicWriteDebt: ['main/index.ts'] })
   assert.ok(stale.violations.some((v) => v.includes('ATOMIC_WRITE_DEBT 条目 main/index.ts 已无手写原子写')), JSON.stringify(stale.violations))
+  const exception = { file: 'main/index.ts', reason: 'test exception' }
+  assert.deepEqual(check(files, { atomicWriteExceptions: [exception] }).violations, [])
+  const staleException = check(legalTree(), { atomicWriteExceptions: [exception] })
+  assert.ok(staleException.violations.some((v) => v.includes('ATOMIC_WRITE_EXCEPTIONS 条目 main/index.ts 已无手写原子写')), JSON.stringify(staleException.violations))
+  const doubleRegistered = check(files, { atomicWriteDebt: ['main/index.ts'], atomicWriteExceptions: [exception] })
+  assert.ok(doubleRegistered.violations.some((v) => v.includes('同时登记在 ATOMIC_WRITE_DEBT 与 ATOMIC_WRITE_EXCEPTIONS')), JSON.stringify(doubleRegistered.violations))
 })
 
 test('原子写债务名单自洽：无重复且按路径排序', () => {

@@ -12,15 +12,16 @@
  * Encryption at rest is a pending product decision. This store writes 0600 plaintext inside
  * the 0700 Sage root. Do not add encryption here without that decision.
  */
-import { closeSync, constants, lstatSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, writeSync } from 'node:fs'
+import { closeSync, constants, lstatSync, mkdirSync, openSync, readFileSync, rmSync } from 'node:fs'
+import { writeAtomicJson0600 } from '../../persistence/atomic-json-store.js'
 import { createHash, randomUUID } from 'node:crypto'
-import { dirname, join } from 'node:path'
+import { join } from 'node:path'
 
 import type { KnowledgeBaseSummary } from '../../appservice/contracts.js'
 import { chunkCsvKnowledgeText, chunkKnowledgeText } from './knowledge-chunk.js'
 import { isRecord } from '../../base/record.js'
 
-const { O_WRONLY, O_CREAT, O_EXCL, O_NOFOLLOW, O_RDONLY } = constants
+const { O_NOFOLLOW, O_RDONLY } = constants
 
 export const KNOWLEDGE_BASES_SCHEMA = 'sage.knowledge.bases.v1'
 
@@ -151,25 +152,15 @@ export function writeKnowledgeBases(root: string, bases: readonly KnowledgeBaseR
     validated.push(parsed)
   }
   const file = knowledgeBasesIndexPath(root)
-  mkdirSync(dirname(file), { recursive: true, mode: 0o700 })
-  const body = `${JSON.stringify({
+  // ADR-0578: canonical atomic write — byte-identical (same pretty JSON + trailing newline) and
+  // the O_NOFOLLOW hardening is now uniform in the primitive. Every caller folds any throw to
+  // knowledge-store-unavailable, so the raw fs error object was never observable.
+  const written = writeAtomicJson0600(file, {
     schemaVersion: KNOWLEDGE_BASES_SCHEMA,
     updatedAt: new Date().toISOString(),
     entries: validated,
-  }, null, 2)}\n`
-  const temporary = `${file}.${randomUUID()}.tmp`
-  const handle = openSync(temporary, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW, 0o600)
-  try {
-    writeSync(handle, body)
-  } finally {
-    closeSync(handle)
-  }
-  try {
-    renameSync(temporary, file)
-  } catch (error) {
-    try { rmSync(temporary, { force: true }) } catch { /* the temp is best-effort cleanup */ }
-    throw error
-  }
+  })
+  if (!written.ok) throw new Error(`sage shell: knowledge bases write failed: ${written.code}`)
 }
 
 export type KnowledgeBaseCreate =
@@ -345,16 +336,8 @@ export function appendKnowledgeEntries(root: string, baseId: string, pending: re
   const nextEntries = [...existingEntries, ...added]
   const file = knowledgeNotebookPath(root, baseId)
   try {
-    mkdirSync(dirname(file), { recursive: true, mode: 0o700 })
-    const body = `${JSON.stringify({ schemaVersion: KNOWLEDGE_NOTEBOOK_SCHEMA, updatedAt: now, entries: nextEntries }, null, 2)}\n`
-    const temporary = `${file}.${randomUUID()}.tmp`
-    const handle = openSync(temporary, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW, 0o600)
-    try {
-      writeSync(handle, body)
-    } finally {
-      closeSync(handle)
-    }
-    renameSync(temporary, file)
+    const written = writeAtomicJson0600(file, { schemaVersion: KNOWLEDGE_NOTEBOOK_SCHEMA, updatedAt: now, entries: nextEntries })
+    if (!written.ok) throw new Error(`sage shell: knowledge notebook write failed: ${written.code}`)
     const updatedBases = bases.map((b) => b.baseId === baseId ? { ...b, documentCount: nextEntries.length, updatedAt: now } : b)
     writeKnowledgeBases(root, updatedBases)
     return { state: 'saved', added, documentCount: nextEntries.length }
@@ -441,22 +424,7 @@ export function setKnowledgeCitationEnabled(root: string, input: {
 
 function writeNotebookEntriesAtomically(root: string, baseId: string, entries: readonly KnowledgeNotebookEntry[], updatedAt: string): boolean {
   const file = knowledgeNotebookPath(root, baseId)
-  const temporary = `${file}.${randomUUID()}.tmp`
-  try {
-    mkdirSync(dirname(file), { recursive: true, mode: 0o700 })
-    const body = `${JSON.stringify({ schemaVersion: KNOWLEDGE_NOTEBOOK_SCHEMA, updatedAt, entries }, null, 2)}\n`
-    const handle = openSync(temporary, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW, 0o600)
-    try {
-      writeSync(handle, body)
-    } finally {
-      closeSync(handle)
-    }
-    renameSync(temporary, file)
-    return true
-  } catch {
-    try { rmSync(temporary, { force: true }) } catch { /* best-effort */ }
-    return false
-  }
+  return writeAtomicJson0600(file, { schemaVersion: KNOWLEDGE_NOTEBOOK_SCHEMA, updatedAt, entries }).ok
 }
 
 /** A20 / F05 (Figma 帧 41 被引用 N 次): increment citationCount for recalled knowledge entries. */

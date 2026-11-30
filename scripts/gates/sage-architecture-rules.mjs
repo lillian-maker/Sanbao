@@ -165,9 +165,19 @@ export const ATOMIC_WRITE_HOME = 'persistence/atomic-json-store.ts'
 export const ATOMIC_WRITE_DEBT = Object.freeze([
   'main/commerce/commerce-session-bridge.ts',
   'main/extensions/plugin-install.ts',
-  'main/knowledge/knowledge-store.ts',
   'main/matter/artifacts.ts',
-  'profile/trial-root-marker.ts',
+])
+
+/**
+ * Permanent handwritten-atomic-write exceptions (ADR-0578): files whose migration to the
+ * canonical home is rejected by a recorded decision. Same discipline as the debt list —
+ * an entry whose file no longer handwrites the pattern is stale and must be removed.
+ */
+export const ATOMIC_WRITE_EXCEPTIONS = Object.freeze([
+  {
+    file: 'profile/trial-root-marker.ts',
+    reason: 'ADR-0578: profile may only import base and persistence already sits above profile in the layer rules — the canonical home is unreachable without a layer cycle; the marker write is deliberately tiny, exact, and pinned by symlink tests',
+  },
 ])
 
 /**
@@ -439,6 +449,7 @@ export function checkSageArchitectureRules({
   retired = RETIRED_SYNONYMS,
   rosters = MODULE_ROSTERS,
   atomicWriteDebt = ATOMIC_WRITE_DEBT,
+  atomicWriteExceptions = ATOMIC_WRITE_EXCEPTIONS,
 }) {
   if (!Array.isArray(files) || files.length === 0) {
     return {
@@ -455,6 +466,8 @@ export function checkSageArchitectureRules({
   const usedPrimitiveExceptions = new Set()
   const usedAtomicWriteDebt = new Set()
   const atomicWriteDebtSet = new Set(atomicWriteDebt)
+  const usedAtomicWriteExceptions = new Set()
+  const atomicWriteExceptionFiles = new Map(atomicWriteExceptions.map((entry) => [entry.file, entry]))
   let crossLayerImports = 0
 
   for (const file of files) {
@@ -504,8 +517,10 @@ export function checkSageArchitectureRules({
     if (file.path !== ATOMIC_WRITE_HOME && hasHandwrittenAtomicWrite(clean)) {
       if (atomicWriteDebtSet.has(file.path)) {
         usedAtomicWriteDebt.add(file.path)
+      } else if (atomicWriteExceptionFiles.has(file.path)) {
+        usedAtomicWriteExceptions.add(file.path)
       } else {
-        violations.push(`${file.path} 手写 uuid-tmp/0600/wx/rename 原子写——唯一实现是 ${ATOMIC_WRITE_HOME} 的 writeAtomicJson0600/writeAtomicJson0600Fsync；未迁移债务须登记 ATOMIC_WRITE_DEBT（ADR-0572）`)
+        violations.push(`${file.path} 手写 uuid-tmp/0600/wx/rename 原子写——唯一实现是 ${ATOMIC_WRITE_HOME} 的 writeAtomicJson0600/writeAtomicJson0600Fsync/writeAtomicBytes0600；未迁移债务须登记 ATOMIC_WRITE_DEBT（ADR-0572），永久例外须登记 ATOMIC_WRITE_EXCEPTIONS（ADR-0578）`)
       }
     }
     for (const { pattern, home, label, canonical } of homomorphs) {
@@ -539,6 +554,14 @@ export function checkSageArchitectureRules({
   for (const file of atomicWriteDebt) {
     if (!usedAtomicWriteDebt.has(file)) {
       violations.push(`ATOMIC_WRITE_DEBT 条目 ${file} 已无手写原子写——删除该条目（债务只减不增，ADR-0572）`)
+    }
+  }
+  for (const entry of atomicWriteExceptions) {
+    if (!usedAtomicWriteExceptions.has(entry.file)) {
+      violations.push(`ATOMIC_WRITE_EXCEPTIONS 条目 ${entry.file} 已无手写原子写——删除该条目（ADR-0578）`)
+    }
+    if (atomicWriteDebtSet.has(entry.file)) {
+      violations.push(`${entry.file} 同时登记在 ATOMIC_WRITE_DEBT 与 ATOMIC_WRITE_EXCEPTIONS——一个文件只有一个处置`)
     }
   }
   for (const cycle of findCycles(valueGraph)) {

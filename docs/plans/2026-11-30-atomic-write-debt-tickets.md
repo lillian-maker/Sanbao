@@ -12,7 +12,7 @@ source: human+ai
 
 # G-09 原子写债务执行票据
 
-- 状态：review。AW-01、AW-02、AW-02B 与 AW-03 已完成；AW-04–AW-06 仍受前置与各自 ADR 约束。
+- 状态：review。AW-01–AW-04 已完成；AW-05 与 AW-06 仍受前置与各自 ADR 约束。
 - 方案：[原子写债务治理方案](2026-11-30-atomic-write-debt-plan.md)
 - 规格：[原子写债务规格](../specs/2026-11-30-atomic-write-debt-spec.md)
 - 上游：[架构降熵治理计划](2026-11-29-architecture-entropy-governance-plan.md) §5b；[ADR-0572](../adr/ADR-0572.md)
@@ -38,7 +38,7 @@ source: human+ai
 | AW-02 | pretty JSON / boolean-failure 族迁移 | 迁移 | AW-01 | completed |
 | AW-02B | plain JSON throw 错误形状决策 | 决策+迁移/例外 | AW-01 | completed |
 | AW-03 | sealer / 预序列化族处置 | 决策+迁移 | AW-01 | completed |
-| AW-04 | `O_NOFOLLOW` 硬化族与 `profile/` 层规则 | 决策+迁移 | AW-01 | blocked |
+| AW-04 | `O_NOFOLLOW` 硬化族与 `profile/` 层规则 | 决策+迁移 | AW-01 | completed |
 | AW-05 | fixed-tmp、raw、append、轮转、backup 处置 | 决策+迁移 | AW-01 | blocked |
 | AW-06 | 路径收敛、唯一写者与债务收口 | 扫描+迁移 | AW-02–AW-05 | blocked |
 
@@ -123,14 +123,14 @@ AW-01 ─┬─> AW-02 ─┐
 
 **类型：** 决策+迁移。
 
-**状态：** blocked（前置 AW-01）。
+**状态：** completed（ADR-0578）。
 
 **做什么：** 决定硬化写点的归属，并处理 `profile/trial-root-marker.ts` 的层规则冲突。
 
-- [ ] ADR 明确 `O_NOFOLLOW` 是 canonical 硬化变体、独立 primitive 还是登记例外。
-- [ ] 不得删除现有符号链接防护而无替代机制。
-- [ ] `profile/trial-root-marker.ts` 的 import 方向有显式决策。
-- [ ] 单测覆盖 symlink 拒绝路径。
+- [x] ADR 明确 `O_NOFOLLOW` 是 canonical 硬化变体、独立 primitive 还是登记例外。
+- [x] 不得删除现有符号链接防护而无替代机制。
+- [x] `profile/trial-root-marker.ts` 的 import 方向有显式决策。
+- [x] 单测覆盖 symlink 拒绝路径。
 - [x] `pnpm run gate` 退出码 0。
 
 ## AW-05 — fixed-tmp、raw、append、轮转、backup 处置

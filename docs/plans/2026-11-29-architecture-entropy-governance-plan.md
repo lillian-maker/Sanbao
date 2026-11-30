@@ -154,6 +154,7 @@ source: human+ai
 | 2026-11-30 | BR-66（根守卫 RG04） | 实施尝试未提交并已回退：守卫子类单测通过、Host 直接启动成功，但 `pnpm run gate` 65/66——`test:electron` 的 `desktop-experts-window.spec.ts` 探针超时；回退后同一 spec 通过。按票据停止条件停票，待裁决受保护集合是否排除 profile 等运行时自读路径。用户已裁决的全模式拒读语义保留在票据中 | [根归属票据 BR-66](2026-11-26-sage-root-ownership-tickets.md) |
 | 2026-11-30 | BR-61 展开 | RG01、RG02、RG07–RG16 展开为 BR-67–BR-78（各票具名文件、最多 5 项任务、Red/Green、停止条件；依赖无环）；16 项 RG 全部 mapped，均未 verified；BR-03 直接依赖扩为 BR-54–78；BR-61 转 awaiting-signoff；准入门禁期望集合与 6 条负例锚点同批更新，自测 104/104，台账检查通过。三项裁决登记：Keychain 两项核对不存在（未删除）、维护入口 `root-migration.ts`、范围限定 macOS | [根归属票据 §3b](2026-11-26-sage-root-ownership-tickets.md) |
 | 2026-11-30 | G-09 AW-03 | sealed/预序列化族归一完成（ADR-0577）：新增 `writeAtomicBytes0600` 逐字节 primitive；13 个文件迁移（false 族 6、undefined 族 3、throw 族 3、schedule-source 整文件 3 写点）；封缄求值保留在写失败折叠边界内（preferences blocker-file 用例证实的可观察行为）；schedule bindings 收敛 canonical 字节形状；`ATOMIC_WRITE_DEBT` 18→5。Red（迁移前字节形状失败）→ Green 106 项测试；tsc 退出码 0；架构自测 25/25 | [ADR-0577](../adr/ADR-0577.md)、[Note](../notes/implemented/architecture/2026-11-30-atomic-write-bytes-family.md) |
+| 2026-11-30 | G-09 AW-04 | O_NOFOLLOW 硬化归一完成（ADR-0578）：canonical 统一 openSync O_NOFOLLOW；knowledge-store 3 写点字节逐字节相同迁移；trial-root-marker 登记永久例外（层规则成环风险 + base 零 IO 性质）；门禁新增 ATOMIC_WRITE_EXCEPTIONS；`ATOMIC_WRITE_DEBT` 5→3。tsc 退出码 0；53 项 knowledge 测试通过；架构自测 25/25；真实源树 0 违规 | [ADR-0578](../adr/ADR-0578.md)、[Note](../notes/implemented/architecture/2026-11-30-atomic-write-nofollow-hardening.md) |
 
 ## 5. 待确认
 
@@ -269,6 +270,13 @@ source: human+ai
 - schedule-source bindings 收敛 canonical 字节形状（pretty + 末尾换行）；sealed 写字节不变。
 - `ATOMIC_WRITE_DEBT` 当前 5 个文件：commerce-session-bridge、plugin-install、artifacts（AW-05），knowledge-store、trial-root-marker（AW-04）。
 - draft-store 的 device-key 直接写不是原子写点，留 AW-05/AW-06 登记处置。
+
+### AW-04 结果（2026-11-30，ADR-0578）
+
+- canonical 统一 O_NOFOLLOW 硬化：两条耐久路径均经 `openSync(O_NOFOLLOW)` 建临时文件，字节与失败语义不变。
+- knowledge-store 3 写点迁入 `writeAtomicJson0600`，字节逐字节相同；手写实现 writeSync 失败不清理 tmp 的隐性缺陷随之消失。
+- trial-root-marker 登记永久例外（`ATOMIC_WRITE_EXCEPTIONS`）：层规则下 canonical 不可达，marker 是安全关键启动工件。
+- `ATOMIC_WRITE_DEBT` 当前 3 个文件：commerce-session-bridge、plugin-install、artifacts，全部归 AW-05。
 
 ## 5c. G-12 环境变量与日志变体初扫（2026-11-30）
 

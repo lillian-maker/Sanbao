@@ -32,16 +32,15 @@ function writeAtomic0600WithSemantics(filePath: string, payload: string | Buffer
   const tmp = `${filePath}.${randomUUID()}.tmp`
   try {
     mkdirSync(dirname(filePath), { recursive: true, mode: 0o700 })
-    if (fsyncBeforeRename) {
-      const handle = openSync(tmp, constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | constants.O_NOFOLLOW, 0o600)
-      try {
-        writeFileSync(handle, payload, { encoding: 'utf8' })
-        fsyncSync(handle)
-      } finally {
-        closeSync(handle)
-      }
-    } else {
-      writeFileSync(tmp, payload, { encoding: 'utf8', mode: 0o600, flag: 'wx' })
+    // ADR-0578: both durability paths open the tmp through the same hardened fd — O_EXCL
+    // guarantees a fresh creation and O_NOFOLLOW refuses a planted link. Before this
+    // unification only the fsync path carried O_NOFOLLOW; the hardening is now uniform.
+    const handle = openSync(tmp, constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | constants.O_NOFOLLOW, 0o600)
+    try {
+      writeFileSync(handle, payload, { encoding: 'utf8' })
+      if (fsyncBeforeRename) fsyncSync(handle)
+    } finally {
+      closeSync(handle)
     }
     renameSync(tmp, filePath)
     return { ok: true }

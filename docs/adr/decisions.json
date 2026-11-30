@@ -22635,6 +22635,49 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0578",
+      "title": "ADR-0578 O_NOFOLLOW 硬化归一与 trial-root-marker 永久例外",
+      "status": "",
+      "date": "",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "canonical 两条耐久路径统一经 openSync O_NOFOLLOW 建临时文件。",
+          "constraints": [
+            "字节形状不变",
+            "失败语义不变",
+            "O_EXCL 保证全新创建"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "knowledge-store 三个写点迁入 writeAtomicJson0600，字节逐字节相同。",
+          "constraints": [
+            "writeKnowledgeBases 维持抛出契约",
+            "appendKnowledgeEntries 折叠结构不变",
+            "writeNotebookEntriesAtomically 保持 boolean"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "profile/trial-root-marker.ts 登记为永久例外，不迁移。",
+          "constraints": [
+            "层规则成环风险",
+            "base 层零 IO 性质不变",
+            "marker 是安全关键启动工件"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "门禁新增 ATOMIC_WRITE_EXCEPTIONS 登记面，与债务名单同一纪律。",
+          "constraints": [
+            "文件不再手写时条目过期判红",
+            "一个文件不得同时登记债务与例外"
+          ]
+        }
+      ]
     }
   ]
 }
