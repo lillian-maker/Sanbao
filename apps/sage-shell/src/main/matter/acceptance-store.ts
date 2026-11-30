@@ -10,8 +10,9 @@
  * written only when the user took it; a lock is written only from an `accepted` decision that
  * named a version; and once a matter is locked, every later decision for it is refused by name.
  */
-import { randomUUID } from 'node:crypto'
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import {  } from 'node:crypto'
+import { existsSync, readFileSync, statSync } from 'node:fs'
+import { writeAtomicBytes0600 } from '../../persistence/atomic-json-store.js'
 import { join } from 'node:path'
 
 import type {
@@ -103,16 +104,10 @@ export function createAcceptanceStore(deps: AcceptanceStoreDeps): AcceptanceStor
   }
 
   const write = (ledger: AcceptanceLedger): boolean => {
-    const temporary = `${deps.file}.${randomUUID()}.tmp`
     try {
-      mkdirSync(directory, { recursive: true, mode: 0o700 })
-      writeFileSync(temporary, sealer.seal({ schemaVersion: FILE_VERSION, decisions: ledger.decisions, locks: ledger.locks }), { mode: 0o600, flag: 'wx' })
-      renameSync(temporary, deps.file)
-      return true
+      return writeAtomicBytes0600(deps.file, sealer.seal({ schemaVersion: FILE_VERSION, decisions: ledger.decisions, locks: ledger.locks })).ok
     } catch {
       return false
-    } finally {
-      try { rmSync(temporary, { force: true }) } catch {}
     }
   }
 

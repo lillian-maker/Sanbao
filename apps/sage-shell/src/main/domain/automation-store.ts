@@ -7,8 +7,9 @@
  * the schedule at save/enable time and the scheduler advances it, so no caller can display a
  * scheduled time the timer does not actually honour.
  */
-import { randomUUID } from 'node:crypto'
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import {  } from 'node:crypto'
+import { existsSync, readFileSync, statSync } from 'node:fs'
+import { writeAtomicBytes0600 } from '../../persistence/atomic-json-store.js'
 import { join } from 'node:path'
 
 import type {
@@ -151,16 +152,10 @@ export function createAutomationStore(deps: AutomationStoreDeps): AutomationStor
   }
 
   const writeDocument = (file: string, version: string, body: Record<string, unknown>): boolean => {
-    const temporary = `${file}.${randomUUID()}.tmp`
     try {
-      mkdirSync(directory, { recursive: true, mode: 0o700 })
-      writeFileSync(temporary, sealer.seal({ schemaVersion: version, ...body }), { mode: 0o600, flag: 'wx' })
-      renameSync(temporary, file)
-      return true
+      return writeAtomicBytes0600(file, sealer.seal({ schemaVersion: version, ...body })).ok
     } catch {
       return false
-    } finally {
-      try { rmSync(temporary, { force: true }) } catch {}
     }
   }
 

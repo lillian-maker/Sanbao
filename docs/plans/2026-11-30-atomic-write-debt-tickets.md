@@ -12,7 +12,7 @@ source: human+ai
 
 # G-09 原子写债务执行票据
 
-- 状态：review。AW-01、AW-02 与 AW-02B 已完成；AW-03–AW-06 仍受前置与各自 ADR 约束。
+- 状态：review。AW-01、AW-02、AW-02B 与 AW-03 已完成；AW-04–AW-06 仍受前置与各自 ADR 约束。
 - 方案：[原子写债务治理方案](2026-11-30-atomic-write-debt-plan.md)
 - 规格：[原子写债务规格](../specs/2026-11-30-atomic-write-debt-spec.md)
 - 上游：[架构降熵治理计划](2026-11-29-architecture-entropy-governance-plan.md) §5b；[ADR-0572](../adr/ADR-0572.md)
@@ -37,7 +37,7 @@ source: human+ai
 | AW-01 | 28 文件逐写点台账 | 扫描/文档 | 无 | completed |
 | AW-02 | pretty JSON / boolean-failure 族迁移 | 迁移 | AW-01 | completed |
 | AW-02B | plain JSON throw 错误形状决策 | 决策+迁移/例外 | AW-01 | completed |
-| AW-03 | sealer / 预序列化族处置 | 决策+迁移 | AW-01 | blocked |
+| AW-03 | sealer / 预序列化族处置 | 决策+迁移 | AW-01 | completed |
 | AW-04 | `O_NOFOLLOW` 硬化族与 `profile/` 层规则 | 决策+迁移 | AW-01 | blocked |
 | AW-05 | fixed-tmp、raw、append、轮转、backup 处置 | 决策+迁移 | AW-01 | blocked |
 | AW-06 | 路径收敛、唯一写者与债务收口 | 扫描+迁移 | AW-02–AW-05 | blocked |
@@ -109,14 +109,14 @@ AW-01 ─┬─> AW-02 ─┐
 
 **类型：** 决策+迁移。
 
-**状态：** blocked（前置 AW-01）。
+**状态：** completed（ADR-0577）。
 
 **做什么：** 决定预序列化文本与 Buffer 写点的 canonical 归属，并迁移已证明同族的写点。
 
-- [ ] ADR 明确是否新增 text/bytes 原子写 primitive。
-- [ ] 不得把 `sealer.seal(...)` 输出二次序列化。
-- [ ] 若改变密封字节形状，写明兼容与迁移策略。
-- [ ] 单测覆盖正常写、失败清理、权限与字节形状。
+- [x] ADR 明确是否新增 text/bytes 原子写 primitive。
+- [x] 不得把 `sealer.seal(...)` 输出二次序列化。
+- [x] 若改变密封字节形状，写明兼容与迁移策略。
+- [x] 单测覆盖正常写、失败清理、权限与字节形状。
 - [x] `pnpm run gate` 退出码 0。
 
 ## AW-04 — `O_NOFOLLOW` 硬化族与 `profile/` 层规则

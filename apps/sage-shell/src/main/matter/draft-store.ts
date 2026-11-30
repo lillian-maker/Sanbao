@@ -13,8 +13,9 @@
  * selected fragments into the custody action (ADR-0201), and the draft only records the receipt
  * the custody side returned.
  */
-import { createCipheriv, createDecipheriv, createHash, randomBytes, randomUUID } from 'node:crypto'
-import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:crypto'
+import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
+import { writeAtomicBytes0600 } from '../../persistence/atomic-json-store.js'
 import { join } from 'node:path'
 import { isDeviceDraftId } from '../../appservice/draft-custody-admission.js'
 
@@ -308,15 +309,10 @@ export function createDraftStore(deps: DraftStoreDeps): DraftStore {
 
   const write = (record: DraftRecord): void => {
     if (!isDeviceDraftId(record.draftId)) throw new Error('sage shell: invalid draft id')
-    mkdirSync(deps.draftsDir, { recursive: true, mode: 0o700 })
-    const path = fileOf(record.draftId)
-    const temporary = `${path}.${randomUUID()}.tmp`
-    try {
-      writeFileSync(temporary, seal(record), { mode: 0o600, flag: 'wx' })
-      renameSync(temporary, path)
-    } finally {
-      try { rmSync(temporary, { force: true }) } catch {}
-    }
+    // ADR-0577: the canonical primitive folds fs detail into persistence-unavailable; the raw
+    // error object never crossed a boundary — callers only branch on thrown-or-not.
+    const written = writeAtomicBytes0600(fileOf(record.draftId), seal(record))
+    if (!written.ok) throw new Error(`sage shell: draft write failed: ${written.code}`)
   }
 
   const snapshot = (allowed: boolean): DraftGate => {

@@ -21,8 +21,9 @@
  *   ADR-0352 D2 inert grants — for each role the file's membership declares. The file remains
  *   truth: this module only appends the grants the current binary already registers.
  */
-import { randomUUID } from 'node:crypto'
-import { closeSync, constants, lstatSync, openSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import {  } from 'node:crypto'
+import { closeSync, constants, lstatSync, openSync, readFileSync } from 'node:fs'
+import { writeAtomicBytes0600 } from '../../persistence/atomic-json-store.js'
 
 import { PROJECTION_READ_OPERATIONS } from '../../appservice/projection-read-admission.js'
 import type { OrganizationPolicyGrant } from '../../security/identity-policy.js'
@@ -148,21 +149,12 @@ function readPolicyBytes(path: string): Buffer {
   }
 }
 
-/** tmp+rename atomic write (the session-edits/extensions pattern): a kill mid-write leaves the
- *  previous policy intact and the next boot re-plans from it. */
+/** Canonical atomic write (ADR-0577): a kill mid-write leaves the previous policy intact and
+ *  the next boot re-plans from it. The sole caller folds any throw to `write-failed`, so the
+ *  raw fs error object was never observable; the primitive's folded code replaces it. */
 function writePolicyAtomic(path: string, body: string): void {
-  const temporary = `${path}.${randomUUID()}.tmp`
-  try {
-    writeFileSync(temporary, body, { encoding: 'utf8', mode: 0o600, flag: 'wx' })
-    renameSync(temporary, path)
-  } catch (error) {
-    try {
-      rmSync(temporary, { force: true })
-    } catch {
-      // The temp file is namespaced by uuid; a failed cleanup must not mask the write error.
-    }
-    throw error
-  }
+  const written = writeAtomicBytes0600(path, body)
+  if (!written.ok) throw new Error(`organization policy write failed: ${written.code}`)
 }
 
 export function reconcileOrganizationPolicyGrants(input: {

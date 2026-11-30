@@ -13,8 +13,9 @@
  * Records are sealed with the same device sealer drafts use (0600 key file), so this family cannot
  * silently get a weaker at-rest scheme.
  */
-import { randomUUID } from 'node:crypto'
-import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import {  } from 'node:crypto'
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
+import { writeAtomicBytes0600 } from '../../persistence/atomic-json-store.js'
 import { join } from 'node:path'
 
 import { createDeviceSealer } from '../matter/draft-store.js'
@@ -229,15 +230,9 @@ export function createPendingInputs(deps: PendingInputsDeps): PendingInputsStore
   }
 
   const write = (matterRef: string, record: RecordShape): void => {
-    mkdirSync(deps.pendingDir, { recursive: true, mode: 0o700 })
-    const path = fileOf(matterRef)
-    const temporary = `${path}.${randomUUID()}.tmp`
-    try {
-      writeFileSync(temporary, sealer.seal(record), { mode: 0o600, flag: 'wx' })
-      renameSync(temporary, path)
-    } finally {
-      try { rmSync(temporary, { force: true }) } catch {}
-    }
+    // ADR-0577: same throw contract, canonical bytes — the raw fs error object never crossed a boundary.
+    const written = writeAtomicBytes0600(fileOf(matterRef), sealer.seal(record))
+    if (!written.ok) throw new Error(`sage shell: pending-input write failed: ${written.code}`)
   }
 
   const snapshotOf = (record: RecordShape): PendingInputsSnapshot => ({

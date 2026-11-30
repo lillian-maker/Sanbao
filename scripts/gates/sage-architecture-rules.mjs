@@ -103,6 +103,7 @@ export const CANONICAL_PRIMITIVES = Object.freeze({
   nullableString: 'main/domain/declaration-fields.ts',
   adoptablePath: 'main/domain/declaration-fields.ts',
   compareCodeUnits: 'base/ordering.ts',
+  writeAtomicBytes0600: 'persistence/atomic-json-store.ts',
   writeAtomicJson0600: 'persistence/atomic-json-store.ts',
   writeAtomicJson0600Fsync: 'persistence/atomic-json-store.ts',
   readEnvelope: 'persistence/atomic-json-store.ts',
@@ -162,23 +163,10 @@ export const RETIRED_SYNONYMS = Object.freeze({
  */
 export const ATOMIC_WRITE_HOME = 'persistence/atomic-json-store.ts'
 export const ATOMIC_WRITE_DEBT = Object.freeze([
-  'main/authority/approval-grants.ts',
-  'main/authority/organization-policy-reconcile.ts',
   'main/commerce/commerce-session-bridge.ts',
-  'main/domain/automation-store.ts',
-  'main/domain/schedule-source.ts',
-  'main/domain/ticket-store.ts',
-  'main/domain/watch-source.ts',
   'main/extensions/plugin-install.ts',
   'main/knowledge/knowledge-store.ts',
-  'main/matter/acceptance-store.ts',
   'main/matter/artifacts.ts',
-  'main/matter/draft-store.ts',
-  'main/notification/notification-store.ts',
-  'main/session/pending-inputs.ts',
-  'main/settings/preferences.ts',
-  'main/settings/settings.ts',
-  'main/workspace/workspace-mutations.ts',
   'profile/trial-root-marker.ts',
 ])
 

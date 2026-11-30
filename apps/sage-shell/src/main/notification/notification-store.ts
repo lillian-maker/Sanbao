@@ -6,8 +6,9 @@
  * ledger holds records only; the unread count is computed from `readAt` on every read, so a
  * stored counter can never drift from the list the user sees.
  */
-import { randomUUID } from 'node:crypto'
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import {  } from 'node:crypto'
+import { existsSync, readFileSync, statSync } from 'node:fs'
+import { writeAtomicBytes0600 } from '../../persistence/atomic-json-store.js'
 import { join } from 'node:path'
 
 import {
@@ -102,16 +103,10 @@ export function createNotificationStore(deps: NotificationStoreDeps): Notificati
   }
 
   const write = (items: readonly NotificationRecord[]): boolean => {
-    const temporary = `${deps.file}.${randomUUID()}.tmp`
     try {
-      mkdirSync(directory, { recursive: true, mode: 0o700 })
-      writeFileSync(temporary, sealer.seal({ schemaVersion: FILE_VERSION, items }), { mode: 0o600, flag: 'wx' })
-      renameSync(temporary, deps.file)
-      return true
+      return writeAtomicBytes0600(deps.file, sealer.seal({ schemaVersion: FILE_VERSION, items })).ok
     } catch {
       return false
-    } finally {
-      try { rmSync(temporary, { force: true }) } catch {}
     }
   }
 

@@ -6,8 +6,9 @@
  * what the file stores can never drift apart. A save failure is a refusal (undefined), never a
  * silent keep — the surface reverts to the stored value on its next read.
  */
-import { randomUUID } from 'node:crypto'
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import {  } from 'node:crypto'
+import { existsSync, readFileSync, statSync } from 'node:fs'
+import { writeAtomicBytes0600 } from '../../persistence/atomic-json-store.js'
 import { join } from 'node:path'
 
 import {
@@ -144,19 +145,14 @@ export function createSettings(deps: SettingsStoreDeps): SettingsStore {
           : current.families.notifications,
       }
       const savedAt = deps.now()
-      const temporary = `${deps.file}.${randomUUID()}.tmp`
       try {
-        mkdirSync(join(deps.file, '..'), { recursive: true, mode: 0o700 })
-        writeFileSync(temporary, sealer.seal({
+        if (!writeAtomicBytes0600(deps.file, sealer.seal({
           schemaVersion: FILE_VERSION,
           families,
           savedAt,
-        }), { mode: 0o600, flag: 'wx' })
-        renameSync(temporary, deps.file)
+        })).ok) return undefined
       } catch {
         return undefined
-      } finally {
-        try { rmSync(temporary, { force: true }) } catch { /* best-effort cleanup */ }
       }
       return { families, savedAt, readState: 'read', code: null }
     },

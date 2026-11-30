@@ -26,8 +26,9 @@
  * `<root>/domain/watch-sources.json` (plain JSON, `sage.domain.watch.v1`) and
  * are read at arm time; editing them needs a restart — the honest MVP limit.
  */
-import { randomUUID } from 'node:crypto'
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, watch, writeFileSync, type FSWatcher } from 'node:fs'
+import {  } from 'node:crypto'
+import { existsSync, readdirSync, readFileSync, statSync, watch, type FSWatcher } from 'node:fs'
+import { writeAtomicBytes0600 } from '../../persistence/atomic-json-store.js'
 import { join, resolve } from 'node:path'
 
 import type { DomainTrigger } from './types.js'
@@ -192,16 +193,10 @@ export function createDomainWatchSource(deps: DomainWatchSourceDeps): DomainWatc
   }
 
   const writeState = (document: WatchStateDocument): boolean => {
-    const temporary = `${deps.stateFile}.${randomUUID()}.tmp`
     try {
-      mkdirSync(stateDirectory, { recursive: true, mode: 0o700 })
-      writeFileSync(temporary, sealer.seal({ schemaVersion: STATE_VERSION, ...document }), { mode: 0o600, flag: 'wx' })
-      renameSync(temporary, deps.stateFile)
-      return true
+      return writeAtomicBytes0600(deps.stateFile, sealer.seal({ schemaVersion: STATE_VERSION, ...document })).ok
     } catch {
       return false
-    } finally {
-      try { rmSync(temporary, { force: true }) } catch {}
     }
   }
 

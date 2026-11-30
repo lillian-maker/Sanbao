@@ -14,8 +14,9 @@
  * `allowedOnce` grants are single-use: the first covering wait consumes them. `expiresAt`
  * is an ISO instant or null. Revoked and expired grants never cover.
  */
-import { randomUUID } from 'node:crypto'
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import {  } from 'node:crypto'
+import { existsSync, readFileSync, statSync } from 'node:fs'
+import { writeAtomicBytes0600 } from '../../persistence/atomic-json-store.js'
 import { join } from 'node:path'
 
 import type { ApprovalGrantScope, ApprovalGrantView } from '../../appservice/contracts.js'
@@ -136,16 +137,10 @@ export function createApprovalGrantStore(deps: ApprovalGrantStoreDeps): Approval
   }
 
   const write = (items: readonly ApprovalGrant[]): boolean => {
-    const temporary = `${deps.file}.${randomUUID()}.tmp`
     try {
-      mkdirSync(directory, { recursive: true, mode: 0o700 })
-      writeFileSync(temporary, sealer.seal({ schemaVersion: FILE_VERSION, items }), { mode: 0o600, flag: 'wx' })
-      renameSync(temporary, deps.file)
-      return true
+      return writeAtomicBytes0600(deps.file, sealer.seal({ schemaVersion: FILE_VERSION, items })).ok
     } catch {
       return false
-    } finally {
-      try { rmSync(temporary, { force: true }) } catch {}
     }
   }
 

@@ -22588,6 +22588,53 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0577",
+      "title": "ADR-0577 原子写 bytes primitive 与 sealed/预序列化族归一",
+      "status": "",
+      "date": "",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "writeAtomicBytes0600 逐字节写入调用方 payload，与 JSON 变体共用同一原子机械（父目录 0700、uuid tmp、0600、wx 排他、rename、失败尽力清理）。",
+          "constraints": [
+            "不重序列化",
+            "不加末尾换行",
+            "密封字节形状不变"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "sealer.seal(...) 的求值保留在各写点的写失败折叠边界内；封缄失败与写失败折叠为同一结果。",
+          "constraints": [
+            "false/undefined/swallow 族外层保留 try/catch",
+            "throw 族维持抛出契约"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "throw 族写失败抛 synthetic Error；原 fs 错误对象不可观察——draft-store 与 pending-inputs 的 write 无 catch，调用方只分支抛否；org-policy 唯一调用点折叠为 write-failed。",
+          "constraints": [
+            "不新增 throwing canonical 变体"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "schedule-source bindings 是普通 JSON value 写，收敛到 canonical 字节形状（两格缩进加末尾换行）。",
+          "constraints": [
+            "该文档只被 JSON.parse 消费",
+            "无字节级比较"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "ATOMIC_WRITE_DEBT 收缩到 5 个文件：commerce-session-bridge、plugin-install、artifacts 归 AW-05，knowledge-store 与 trial-root-marker 归 AW-04。",
+          "constraints": [
+            "draft-store 的 device-key 直接写不是原子写点，留 AW-05/AW-06 登记"
+          ]
+        }
+      ]
     }
   ]
 }

@@ -28,11 +28,10 @@ export function readJsonArrayWithCorruptBackup<T>(filePath: string): readonly T[
   }
 }
 
-function writeAtomicJson0600WithSemantics(filePath: string, value: unknown, fsyncBeforeRename: boolean): WriteResult {
+function writeAtomic0600WithSemantics(filePath: string, payload: string | Buffer, fsyncBeforeRename: boolean): WriteResult {
   const tmp = `${filePath}.${randomUUID()}.tmp`
   try {
     mkdirSync(dirname(filePath), { recursive: true, mode: 0o700 })
-    const payload = `${JSON.stringify(value, null, 2)}\n`
     if (fsyncBeforeRename) {
       const handle = openSync(tmp, constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | constants.O_NOFOLLOW, 0o600)
       try {
@@ -53,12 +52,19 @@ function writeAtomicJson0600WithSemantics(filePath: string, value: unknown, fsyn
 }
 
 export function writeAtomicJson0600(filePath: string, value: unknown): WriteResult {
-  return writeAtomicJson0600WithSemantics(filePath, value, false)
+  return writeAtomic0600WithSemantics(filePath, `${JSON.stringify(value, null, 2)}\n`, false)
+}
+
+/** ADR-0577: verbatim bytes with the same atomic shape — for already-serialized payloads
+ *  (device-sealer envelopes, pre-serialized policy text). Never re-serializes, never appends
+ *  a newline: the caller's bytes are the file's bytes. */
+export function writeAtomicBytes0600(filePath: string, bytes: string | Buffer): WriteResult {
+  return writeAtomic0600WithSemantics(filePath, bytes, false)
 }
 
 /** Same atomic write, plus one fsync of the temporary file before rename. The parent directory is not fsynced. */
 export function writeAtomicJson0600Fsync(filePath: string, value: unknown): WriteResult {
-  return writeAtomicJson0600WithSemantics(filePath, value, true)
+  return writeAtomic0600WithSemantics(filePath, `${JSON.stringify(value, null, 2)}\n`, true)
 }
 
 export function appendBoundedJsonArray0600<T>(

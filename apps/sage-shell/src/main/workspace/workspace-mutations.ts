@@ -11,8 +11,9 @@
  * - **Nothing is inferred from a claim.** A rename is `settled` only when the base's answer names
  *   the same workspace back; a reorder only when its order is a list of ids.
  */
-import { randomBytes, randomUUID } from 'node:crypto'
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { randomBytes } from 'node:crypto'
+import { existsSync, readFileSync, statSync } from 'node:fs'
+import { writeAtomicBytes0600 } from '../../persistence/atomic-json-store.js'
 import { join } from 'node:path'
 
 import type {
@@ -196,15 +197,10 @@ export function createWorkspaceMetaStore(deps: {
       const records = current.records.some((entry) => entry.workspaceId === workspaceId)
         ? current.records.map((entry) => entry.workspaceId === workspaceId ? next : entry)
         : [...current.records, next]
-      const temporary = `${deps.file}.${randomUUID()}.tmp`
       try {
-        mkdirSync(join(deps.file, '..'), { recursive: true, mode: 0o700 })
-        writeFileSync(temporary, sealer.seal({ schemaVersion: META_FILE_VERSION, records }), { mode: 0o600, flag: 'wx' })
-        renameSync(temporary, deps.file)
+        if (!writeAtomicBytes0600(deps.file, sealer.seal({ schemaVersion: META_FILE_VERSION, records })).ok) return undefined
       } catch {
         return undefined
-      } finally {
-        try { rmSync(temporary, { force: true }) } catch { /* best-effort cleanup */ }
       }
       return records
     },

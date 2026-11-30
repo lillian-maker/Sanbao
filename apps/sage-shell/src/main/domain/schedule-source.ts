@@ -22,8 +22,9 @@
  * page uses). Poll cadence is minutes-scale; idempotence carries correctness,
  * not the interval.
  */
-import { randomUUID } from 'node:crypto'
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import {  } from 'node:crypto'
+import { existsSync, readFileSync, statSync } from 'node:fs'
+import { writeAtomicBytes0600, writeAtomicJson0600 } from '../../persistence/atomic-json-store.js'
 import { join } from 'node:path'
 
 import type { DomainTrigger } from './types.js'
@@ -135,18 +136,9 @@ function bindingWritable(entry: DomainScheduleBinding): boolean {
 }
 
 function writeScheduleBindings(bindingsFile: string, bindings: readonly DomainScheduleBinding[]): boolean {
-  const directory = join(bindingsFile, '..')
-  const temporary = `${bindingsFile}.${randomUUID()}.tmp`
-  try {
-    mkdirSync(directory, { recursive: true, mode: 0o700 })
-    writeFileSync(temporary, JSON.stringify({ version: BINDINGS_VERSION, bindings }), { mode: 0o600, flag: 'wx' })
-    renameSync(temporary, bindingsFile)
-    return true
-  } catch {
-    return false
-  } finally {
-    try { rmSync(temporary, { force: true }) } catch {}
-  }
+  // ADR-0577: a plain JSON value write converges to the canonical byte shape (pretty + newline);
+  // JSON.parse semantics are unchanged and nothing byte-compares this document.
+  return writeAtomicJson0600(bindingsFile, { version: BINDINGS_VERSION, bindings }).ok
 }
 
 /** T15b write half: the schedule `create` route lands a declared Executor binding
@@ -198,16 +190,10 @@ export function seedDomainSchedulePosition(stateFile: string, randomKey: () => B
     deliveries = {}
   }
   if (deliveries[scheduleId] !== undefined) return true
-  const temporary = `${stateFile}.${randomUUID()}.tmp`
   try {
-    mkdirSync(stateDirectory, { recursive: true, mode: 0o700 })
-    writeFileSync(temporary, sealer.seal({ schemaVersion: STATE_VERSION, deliveries: { ...deliveries, [scheduleId]: '' } }), { mode: 0o600, flag: 'wx' })
-    renameSync(temporary, stateFile)
-    return true
+    return writeAtomicBytes0600(stateFile, sealer.seal({ schemaVersion: STATE_VERSION, deliveries: { ...deliveries, [scheduleId]: '' } })).ok
   } catch {
     return false
-  } finally {
-    try { rmSync(temporary, { force: true }) } catch {}
   }
 }
 
@@ -263,16 +249,12 @@ export function createDomainScheduleSource(deps: DomainScheduleSourceDeps): Doma
   }
 
   const writeState = (deliveries: Record<string, string>): void => {
-    const temporary = `${deps.stateFile}.${randomUUID()}.tmp`
+    // A failed position commit means the next poll re-offers the same
+    // deliveries — the engine's processedKeys dedupe absorbs them.
     try {
-      mkdirSync(stateDirectory, { recursive: true, mode: 0o700 })
-      writeFileSync(temporary, sealer.seal({ schemaVersion: STATE_VERSION, deliveries }), { mode: 0o600, flag: 'wx' })
-      renameSync(temporary, deps.stateFile)
+      void writeAtomicBytes0600(deps.stateFile, sealer.seal({ schemaVersion: STATE_VERSION, deliveries }))
     } catch {
-      // A failed position commit means the next poll re-offers the same
-      // deliveries — the engine's processedKeys dedupe absorbs them.
-    } finally {
-      try { rmSync(temporary, { force: true }) } catch {}
+      // The dedupe comment above covers seal failures the same way.
     }
   }
 
