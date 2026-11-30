@@ -22917,6 +22917,37 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0584",
+      "title": "ADR-0584: 运行面 probe/debug 日志原语归一与防回归门禁（N8 / G-12B）",
+      "status": "accepted（2026-12-01）",
+      "date": "",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "新建零值导入的 apps/sage-shell/src/base/probe-log.ts 并将其纳入 HOST_LIB_FILES 闭包。",
+          "constraints": [
+            "仅允许 type-only import ./env-registry.js（ADR-0563）",
+            "每次读取动态检查 globalThis.process?.env 以兼容测试期开关切换"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "迁移 8 个运行面模块使用统一探针原语并保留原 tag、惰性求值与 stdout/stderr 分流；禁止吸收 JSON-RPC stdout、env scrub 与 writeLog。",
+          "constraints": [
+            "commerce-mcp-server.ts 与 main/runtime/runtime.ts 严禁修改",
+            "持久化文件日志与 crashReporter 留待 NA-06 票据在 main/observability/ 实施"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "在 sage-architecture-rules 登记探针规范原语并阻断门禁外直读 5 个 probe 开关及裸调探针 console 输出。",
+          "constraints": [
+            "直读 probe 开关或裸输出 *-PROBE / [prepare-*] / [turn-close] 均须判红"
+          ]
+        }
+      ]
     }
   ]
 }

@@ -8,6 +8,8 @@
  */
 import { isAbsolute } from 'node:path'
 
+import { isProbeEnabled, writeProbeStderr } from '../../base/probe-log.js'
+
 import {
   projectActiveMatterContext,
   type ActiveMatterContext,
@@ -254,7 +256,7 @@ async function readPort<T>(read: () => MaybePromise<T>): Promise<{ readonly ok: 
 // refusal names its code on stderr so a live `active-context-unavailable` can be attributed
 // to the port that produced it; the returned result is never altered.
 const refused = (code: ActiveMatterSelectionRefusalCode): ActiveMatterSelectionResult => {
-  if (process.env.SAGE_DISPATCH_PROBE === '1') console.error('SELECT-PROBE', JSON.stringify({ code }))
+  if (isProbeEnabled('SAGE_DISPATCH_PROBE')) writeProbeStderr('SELECT-PROBE', JSON.stringify({ code }))
   return Object.freeze({ ok: false, code })
 }
 

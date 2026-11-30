@@ -1,5 +1,6 @@
 /** Unavailable-first composition: no provider assembled, stable denials (spec §3.2). */
 import { randomUUID } from 'node:crypto'
+import { isProbeEnabled, writeProbeStderr } from '../base/probe-log.js'
 import type { SageViewState } from '../product/contracts.js'
 import type { SageMatterViewState } from '../product/view-state.js'
 import type { AcceptanceDecisionRequest, AcceptanceStatus, ActionConfirmationPrepareOutcome, ApprovalAnswerOutcome, ApprovalGrantRevokeRequest, ApprovalGrantScope, ApprovalStatus, ApprovalWithdrawOutcome, ArtifactCloseOutcome, ArtifactFullscreenOutcome, ArtifactObserveOutcome, ArtifactOpenOutcome, ArtifactStatus, ArtifactWindowOutcome, AttachmentAdoptOutcome, AttachmentAdoptRequest, AttachmentControlOutcome, AttachmentPickOutcome, AttachmentStatus, AttachmentUploadOutcome, AutomationStatus, AutomationWriteRequest, DomainStatus, DomainTicketWriteRequest, CapabilityStatus, ClarificationAnswerOutcome, ClarificationStatus, CredentialEntryView, CredentialOutcome, DraftConfirmationOutcome, DraftCallerScope, KickoffPlanOutcome, DraftConversionRequest, DraftConvertOutcome, DraftReconcileOutcome, DraftStatus, EditDraftDiffOutcome, EditDraftPrepareWritebackOutcome, EditDraftStatus, EditDraftUpdateOutcome, EditDraftWritebackOutcome, ExternalLinkOutcome, FeedbackReceiptView, FeedbackStatus, FileCandidateStatus, FileReferenceOutcome, FileReferenceRecord, FileReferenceUse, InputSelectionOutcome, InputSelectionsStatus, JobOutputOutcome, JobsStatus, ScheduleCatalogStatus, ScheduleWriteOutcome, McpRouteWriteRequest, PluginInstallRouteRequest, CollaborationWriteRequest, KnowledgeBaseCreateRequest, ExpertWriteRequest, MemoryWriteRequest, WorkspaceRuleWriteRequest, GraphWriteRequest, InboxChannelWriteRequest, InboxMessageWriteRequest, BillingWriteRequest, ReviewStatus, ReviewWriteRequest, TeamWriteRequest, MatterAdminOutcome, MatterAdminStatus, MatterBatchResult, MatterLinkState, MatterListState, MatterRenameResult, ModelConfigOutcome, OnboardingGateStatus, ModelConfigStatus, ModelQueueStatus, NotificationStatus, NotificationWriteRequest, PlanModeSwitchReceipt, PlanOutcome, PlanStepExecuteOutcome, PlanStepOutcome, PlansStatus, PreferencesSaveOutcome, PreferencesStatus, QueueItemOutcome, ReadoutProvider, ReadoutState, RunLogOutcome, RunMonitorView, RuntimeCapabilitiesStatus, SageServiceState, SearchOutcome, ServiceCommandOutcome, ServiceCommandStatus, ServiceProviders, SessionAnchorListOutcome, SessionAnchorLocateOutcome, SessionAnchorsStatus, SessionAttemptStatus, SessionChannelStatus, SessionControlOutcome, SessionEditResendOutcome, SessionEditSaveOutcome, SessionEditVerifyOutcome, SessionEditsStatus, SessionHistoryStatus, SessionMessageFlagOutcome, SessionMessageFlagsStatus, SessionPlanModeStatus, SessionRunDetailOutcome, SessionRunListOutcome, SessionSendOutcome, SettingsLeaf, SideChatCreateOutcome, SideChatReadOutcome, SideChatReturnOutcome, SideChatSendOutcome, SideChatsStatus, TerminalReadOutcome, TerminalStatus, ToolResultsStatus, UsageStatus, SettingsWriteRequest, UsageTokensStatus, WorkspaceAdoptOutcome, WorkspaceListStatus, WorkspaceMutationOutcome, WorkspaceMutationRequest } from './contracts.js'
@@ -1583,8 +1584,8 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
           } catch (error) {
             // The channel outcome is uncertain: the base may or may not have admitted the text.
             // ADR-0401 D5 keeps that its own named answer rather than a generic collapse.
-            if (process.env.SAGE_DISPATCH_PROBE === '1') {
-              console.error('FOLLOWUP-PROBE', error instanceof Error ? `${error.name}: ${error.message}` : String(error))
+            if (isProbeEnabled('SAGE_DISPATCH_PROBE')) {
+              writeProbeStderr('FOLLOWUP-PROBE', error instanceof Error ? `${error.name}: ${error.message}` : String(error))
             }
             return serviceJson({ state: 'unknown', code: 'session-followup-outcome-unknown' } satisfies SessionSendOutcome, 200)
           }
@@ -1614,8 +1615,8 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
           // 2026-10-28 a second send on a prepared matter was refused with exactly that code and
           // the real reason was unreadable. Keep the refusal (the send must still fail closed) but
           // make the cause retrievable under the same probe switch the admission probe uses.
-          if (process.env.SAGE_DISPATCH_PROBE === '1') {
-            console.error('PREPARE-PROBE', error instanceof Error ? `${error.name}: ${error.message}` : String(error))
+          if (isProbeEnabled('SAGE_DISPATCH_PROBE')) {
+            writeProbeStderr('PREPARE-PROBE', error instanceof Error ? `${error.name}: ${error.message}` : String(error))
           }
           prepared = { state: 'refused' as const, code: 'protected-effect-unavailable' }
         }
@@ -1632,7 +1633,7 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
       // ADR-0289: a dispatched receipt speaks with the channel's own outcome detail. A receipt
       // without detail (or any pre-dispatch failure) stays on the conservative refusal path; the
       // renderer's no-retry rule for protected-effect-outcome-unknown remains the last resort.
-      if (process.env.SAGE_DISPATCH_PROBE === '1') console.error('ADMISSION-PROBE', JSON.stringify(admission))
+      if (isProbeEnabled('SAGE_DISPATCH_PROBE')) writeProbeStderr('ADMISSION-PROBE', JSON.stringify(admission))
       const outcome: SessionSendOutcome = admission.state === 'dispatched'
         ? admission.detail?.kind === 'session-send-accepted'
           ? {

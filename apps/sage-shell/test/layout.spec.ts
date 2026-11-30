@@ -159,6 +159,7 @@ describe('layout', () => {
     const builtHostScope = new Set<string>()
     for (const entry of walkJs(libRoot)) builtHostScope.add(entry)
     builtHostScope.add('base/record.js')
+    builtHostScope.add('base/probe-log.js')
     builtHostScope.add('profile/paths.js')
     builtHostScope.add('profile/digest.js')
     builtHostScope.add('profile/sage-seatbelt.js')

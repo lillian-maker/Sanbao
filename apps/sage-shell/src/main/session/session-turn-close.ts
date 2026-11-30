@@ -5,6 +5,7 @@ import { failAttempt, projectBusinessMatter, succeedAttempt } from '../../domain
 import { encodeBusinessMatterEvents } from '../../domain/business-matter-codec.js'
 import type { SessionPromptAttemptStorePort } from './session-prompt-attempt-store.js'
 import { sessionRequestIdForAttempt } from './session-prompt-dispatch.js'
+import { isProbeEnabled, writeProbeStderr } from '../../base/probe-log.js'
 import { isRecord } from '../../base/record.js'
 
 /** The existing session/page bridge response for a bound matter's session. */
@@ -184,9 +185,9 @@ async function hasMatchingTurn(
 }
 
 export function createSessionTurnClose(options: SessionTurnCloseOptions): SessionTurnClose {
-  const debug = process.env.SAGE_TURN_CLOSE_DEBUG === '1'
+  const debug = isProbeEnabled('SAGE_TURN_CLOSE_DEBUG')
     ? (matterRef: string, gate: string, detail: string) => {
-      console.error(`[turn-close] ${gate} matter=${matterRef} ${detail}`)
+      writeProbeStderr(`[turn-close] ${gate} matter=${matterRef} ${detail}`)
     }
     : () => undefined
   return async ({ matterRef, endKind, edge }) => {

@@ -473,3 +473,35 @@ test('未登记的运行面环境变量判红，登记后判绿，缺 SAGE_ENV_R
   )
   assert.deepEqual(check(registered).violations, [])
 })
+
+test('probe/debug 开关直读与裸 console 输出判红，走 base/probe-log.ts 判绿（ADR-0584）', () => {
+  const baseWithEnv = withFile(
+    legalTree(),
+    'base/env-registry.ts',
+    "export const SAGE_ENV_REGISTRY = Object.freeze({\n  SAGE_ROOT: { layer: 'main' },\n  SAGE_DISPATCH_PROBE: { layer: 'cross-layer' },\n} as const)\n",
+  )
+  const rawEnv = withFile(
+    baseWithEnv,
+    'main/session/raw-probe-env.ts',
+    "export const p = process.env.SAGE_DISPATCH_PROBE === '1'\n",
+  )
+  assert.ok(check(rawEnv).violations.some((v) => v.includes('base/probe-log.ts') && v.includes('isProbeEnabled')), 'raw probe env read must be rejected')
+
+  const rawConsole = withFile(
+    baseWithEnv,
+    'main/session/raw-probe-log.ts',
+    "export function log() { console.error('[turn-close] bad'); console.log('DESCRIBE-PROBE', '{}') }\n",
+  )
+  assert.ok(check(rawConsole).violations.some((v) => v.includes('base/probe-log.ts') && v.includes('writeProbeStderr')), 'raw probe console log must be rejected')
+
+  const viaProbeLog = withFile(
+    withFile(
+      baseWithEnv,
+      'base/probe-log.ts',
+      "export const isProbeEnabled = () => false\nexport const writeProbeStderr = () => undefined\n",
+    ),
+    'main/session/clean-probe.ts',
+    "import { isProbeEnabled, writeProbeStderr } from '../../base/probe-log.js'\nexport function run() { if (isProbeEnabled('SAGE_DISPATCH_PROBE')) writeProbeStderr('SELECT-PROBE', '{}') }\n",
+  )
+  assert.deepEqual(check(viaProbeLog).violations, [])
+})

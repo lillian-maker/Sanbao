@@ -30,6 +30,7 @@
  *  still active, so it must not open a second attempt.
  */
 import type { ProtectedEffectAdmissionPorts, SessionCoreProtectedEffectIntent } from '../../appservice/protected-effect-admission.js'
+import { isProbeEnabled, writeProbeStderr } from '../../base/probe-log.js'
 import {
   projectBusinessMatter,
   recordSessionDecision,
@@ -101,9 +102,9 @@ export function createSessionPromptPersistencePort(
   // Same SAGE_DISPATCH_PROBE convention as the compatibility step (P1-T25): one line per
   // refusal branch so a live `protected-effect-unavailable` can be attributed; the returned
   // admission result is never altered by the probe.
-  const probe = process.env.SAGE_DISPATCH_PROBE === '1'
+  const probe = isProbeEnabled('SAGE_DISPATCH_PROBE')
   const probeBranch = (branch: string, detail: Readonly<Record<string, unknown>> = {}): void => {
-    if (probe) console.error('PERSISTENCE-PROBE', JSON.stringify({ branch, ...detail }))
+    if (probe) writeProbeStderr('PERSISTENCE-PROBE', JSON.stringify({ branch, ...detail }))
   }
   const sendSummary = (sendState: SessionSendState | undefined): Readonly<Record<string, unknown>> => ({
     state: sendState?.state, execution: sendState?.execution, paused: sendState?.paused,

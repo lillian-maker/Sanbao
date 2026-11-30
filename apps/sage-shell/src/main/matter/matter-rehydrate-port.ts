@@ -8,6 +8,7 @@
  * already maps to a retryable denial at the rehydrate stage.
  */
 import type { MatterStoreFailureCode } from '../../appservice/command-contracts.js'
+import { isProbeEnabled, writeProbeStderr } from '../../base/probe-log.js'
 import { projectBusinessMatter, type BusinessMatter } from '../../domain/business-matter.js'
 import {
   BusinessMatterEventStoreError,
@@ -137,8 +138,8 @@ export function createMatterRehydratePort(options: MatterRehydratePortOptions): 
       return { matter: loaded.matter, current: currentRevisionId === request.revisionId }
     },
     resolveCurrent: (matterId) => {
-      const probe = process.env.SAGE_DISPATCH_PROBE === '1'
-        ? (detail: Readonly<Record<string, unknown>>) => console.error('REHYDRATE-PROBE', JSON.stringify(detail))
+      const probe = isProbeEnabled('SAGE_DISPATCH_PROBE')
+        ? (detail: Readonly<Record<string, unknown>>) => writeProbeStderr('REHYDRATE-PROBE', JSON.stringify(detail))
         : undefined
       const database = opened()
       if (database === undefined) {

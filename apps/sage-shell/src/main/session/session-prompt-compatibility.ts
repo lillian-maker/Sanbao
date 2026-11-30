@@ -19,6 +19,8 @@
  */
 import { createHash } from 'node:crypto'
 
+import { isProbeEnabled, writeProbeStderr } from '../../base/probe-log.js'
+
 import type { ProtectedEffectAdmissionPorts } from '../../appservice/protected-effect-admission.js'
 import {
   computeTargetEvidenceDigestV2,
@@ -83,9 +85,9 @@ export function createSessionPromptCompatibilityPort(
   const publicationOk = options.matrixPublication.ok
   // P1-T25: branch-level diagnosis behind the existing SAGE_DISPATCH_PROBE switch. It prints one
   // line per unavailable branch and never changes the returned admission result.
-  const probe = process.env.SAGE_DISPATCH_PROBE === '1'
+  const probe = isProbeEnabled('SAGE_DISPATCH_PROBE')
   const probeBranch = (branch: string, detail: Readonly<Record<string, unknown>> = {}): void => {
-    if (probe) console.error('COMPATIBILITY-PROBE', JSON.stringify({ branch, ...detail }))
+    if (probe) writeProbeStderr('COMPATIBILITY-PROBE', JSON.stringify({ branch, ...detail }))
   }
   return async ({ intent, context, identityPolicy }) => {
     const bundle = options.requirementBundle

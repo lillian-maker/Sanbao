@@ -109,6 +109,12 @@ export const CANONICAL_PRIMITIVES = Object.freeze({
   readEnvelope: 'persistence/atomic-json-store.ts',
   writeEnvelope: 'persistence/atomic-json-store.ts',
   mintId: 'persistence/atomic-json-store.ts',
+  isProbeEnabled: 'base/probe-log.ts',
+  isAnyProbeEnabled: 'base/probe-log.ts',
+  writeProbeStderr: 'base/probe-log.ts',
+  writeProbeStdout: 'base/probe-log.ts',
+  emitProbeStderr: 'base/probe-log.ts',
+  emitProbeStdout: 'base/probe-log.ts',
 })
 
 /** Rule 5 inputs: the Host child-process entry and the file that owns the copy list. */
@@ -263,6 +269,15 @@ function extractEnvReads(cleanText) {
   }
   return names
 }
+
+/**
+ * G-12B (ADR-0584): Runtime probe/debug flag reads and probe console lines share one primitive
+ * module in `base/probe-log.ts`. Operator startup errors, `writeLog` injection seams, and JSON-RPC
+ * stdout frames stay intentionally separate.
+ */
+export const PROBE_LOG_HOME = 'base/probe-log.ts'
+const RAW_PROBE_ENV = /\bprocess\.env\.(?:SAGE_DISPATCH_PROBE|SAGE_PREPARE_DEBUG|CREDENTIAL_SEAM_PROBE|SAGE_CREDENTIAL_PROBE|SAGE_TURN_CLOSE_DEBUG)\b|\bprocess\.env\[\s*['"](?:SAGE_DISPATCH_PROBE|SAGE_PREPARE_DEBUG|CREDENTIAL_SEAM_PROBE|SAGE_CREDENTIAL_PROBE|SAGE_TURN_CLOSE_DEBUG)['"]\s*\]/u
+const RAW_PROBE_CONSOLE = /\bconsole\.(?:error|log)\(\s*['"`](?:[A-Z]+-PROBE\b|\[prepare-|\[turn-close\])/u
 
 /**
  * ADR-0560: the two directories that used to be flat. A source file directly inside one of
@@ -638,6 +653,12 @@ export function checkSageArchitectureRules({
           violations.push(`${file.path} 读取了未在 ${ENV_REGISTRY_HOME} 的 SAGE_ENV_REGISTRY 登记的环境变量 ${envName}——所有运行面环境变量须先入账（ADR-0583）`)
         }
       }
+    }
+    if (file.path !== PROBE_LOG_HOME && RAW_PROBE_ENV.test(clean)) {
+      violations.push(`${file.path} 直接读取 probe/debug 环境变量——改用 ${PROBE_LOG_HOME} 的 isProbeEnabled / isAnyProbeEnabled（ADR-0584）`)
+    }
+    if (file.path !== PROBE_LOG_HOME && RAW_PROBE_CONSOLE.test(clean)) {
+      violations.push(`${file.path} 直接调用 console 输出 probe/debug 日志——改用 ${PROBE_LOG_HOME} 的 writeProbeStderr / writeProbeStdout / emitProbeStderr / emitProbeStdout（ADR-0584）`)
     }
     for (const { pattern, home, label, canonical } of homomorphs) {
       if (file.path !== home && pattern.test(clean)) {

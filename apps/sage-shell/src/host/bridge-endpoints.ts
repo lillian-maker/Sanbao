@@ -23,6 +23,7 @@
 import { credentialRef } from '@deepseek-ai/dsh-credentials'
 import { types as utilTypes } from 'node:util'
 
+import { isAnyProbeEnabled, isProbeEnabled, writeProbeStdout } from '../base/probe-log.js'
 import { BRIDGE_ENDPOINTS, BRIDGE_STREAM_QUIET_MS, MAX_ATTACHMENT_CHUNK_BYTES, MAX_BRIDGE_STREAM_FRAMES } from '../protocol.js'
 import type { AttachmentUploads } from './attachment-uploads.js'
 import type { SessionPageSource, SessionQueryProviderLike } from './session-page.js'
@@ -842,7 +843,7 @@ export async function resolveBridgeCall(ctx: BridgeContext, endpoint: string, pa
     } catch {
       return { ok: false, code: 'bridge-provider-failed' }
     }
-    if (process.env.CREDENTIAL_SEAM_PROBE === '1') {
+    if (isProbeEnabled('CREDENTIAL_SEAM_PROBE')) {
       try {
         const record = value as { readonly namespaces?: readonly Record<string, unknown>[] }
         const namespaces = Array.isArray(record.namespaces) ? record.namespaces : []
@@ -852,7 +853,7 @@ export async function resolveBridgeCall(ctx: BridgeContext, endpoint: string, pa
           const providers = record2 !== null && record2 !== undefined && typeof record2.providers === 'object' && record2.providers !== null ? record2.providers as Record<string, unknown> : undefined
           return providers === undefined ? null : Object.keys(providers)
         }
-        console.log('DESCRIBE-PROBE', JSON.stringify({
+        writeProbeStdout('DESCRIBE-PROBE', JSON.stringify({
           n: namespaces.length,
           ns: ns?.ns,
           revision: ns?.revision,
@@ -2226,10 +2227,10 @@ export async function resolveBridgeCall(ctx: BridgeContext, endpoint: string, pa
       // sees one, and the store's own write errors quote the reference name only.
       // Gate name deliberately NOT SAGE_-prefixed: resolveHostRuntime scrubs every SAGE_* var
       // from the host child env, so a SAGE_-gated probe is unreachable inside the host.
-      if (process.env.SAGE_CREDENTIAL_PROBE === '1' || process.env.CREDENTIAL_SEAM_PROBE === '1') {
+      if (isAnyProbeEnabled(['SAGE_CREDENTIAL_PROBE', 'CREDENTIAL_SEAM_PROBE'])) {
         // stdout: the host child's stderr is buffered for fatal messages only, so a probe there
         // never surfaces while the host is alive.
-        console.log('CREDENTIAL-PROBE', (error as { code?: unknown } | null)?.code ?? '', error instanceof Error ? error.message : String(error))
+        writeProbeStdout('CREDENTIAL-PROBE', (error as { code?: unknown } | null)?.code ?? '', error instanceof Error ? error.message : String(error))
       }
       return { ok: false, code: classifyProviderFailure(error) }
     }

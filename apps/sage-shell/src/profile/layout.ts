@@ -15,6 +15,7 @@ export const SEED_FILES = ['package.json', 'pnpm-workspace.yaml', 'pnpm-lock.yam
 /** Built host modules relative to `lib/`; relative imports survive the copy because the layout is preserved. */
 export const HOST_LIB_FILES = [
   'base/record.js',
+  'base/probe-log.js',
   'profile/paths.js',
   'profile/digest.js',
   'protocol.js',

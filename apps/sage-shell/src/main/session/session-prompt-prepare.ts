@@ -16,6 +16,8 @@
  */
 import { randomUUID } from 'node:crypto'
 
+import { emitProbeStderr, isProbeEnabled, writeProbeStderr } from '../../base/probe-log.js'
+
 import type { ProtectedEffectAdmissionPorts } from '../../appservice/protected-effect-admission.js'
 import { enterEvidence, projectBusinessMatter, type BusinessMatter } from '../../domain/business-matter.js'
 import { encodeBusinessMatterEvents } from '../../domain/business-matter-codec.js'
@@ -198,7 +200,7 @@ async function writeRunRevision(
     })
   } catch (error) {
     // The domain kernel refused (a running attempt, a pending receipt, a malformed history).
-    if (process.env.SAGE_PREPARE_DEBUG === '1') console.error('[prepare-declined]', error)
+    emitProbeStderr('SAGE_PREPARE_DEBUG', '[prepare-declined]', error)
     return { state: 'refused', code: 'session-prepare-declined' }
   }
 
@@ -303,12 +305,12 @@ export function createSessionPromptPrepareEnsure(
   const bundleOk = options.requirementBundle.ok
   return async ({ matterId }) => {
     if (!bundleOk || !options.requirementBundle.ok) {
-      if (process.env.SAGE_PREPARE_DEBUG === '1') console.error('[prepare-bundle-refused]')
+      emitProbeStderr('SAGE_PREPARE_DEBUG', '[prepare-bundle-refused]')
       return { state: 'refused', code: FAILURE_CODES.unavailable }
     }
     const decision = decideRunRevision(options, matterId)
-    if (decision.state === 'refused' && process.env.SAGE_PREPARE_DEBUG === '1') {
-      console.error('[prepare-decision-refused]', JSON.stringify({ code: decision.code }))
+    if (decision.state === 'refused' && isProbeEnabled('SAGE_PREPARE_DEBUG')) {
+      writeProbeStderr('[prepare-decision-refused]', JSON.stringify({ code: decision.code }))
     }
     if (decision.state === 'not-needed') return { state: 'not-needed' }
     if (decision.state === 'refused') return decision
@@ -326,7 +328,9 @@ export function createSessionPromptPrepareEnsure(
       return { state: 'refused', code: FAILURE_CODES.unavailable }
     }
     if (step.state !== 'allowed') {
-      if (process.env.SAGE_PREPARE_DEBUG === '1') console.error('[prepare-identity-step]', JSON.stringify({ state: step.state, code: 'code' in step ? step.code : null }))
+      if (isProbeEnabled('SAGE_PREPARE_DEBUG')) {
+        writeProbeStderr('[prepare-identity-step]', JSON.stringify({ state: step.state, code: 'code' in step ? step.code : null }))
+      }
       return { state: 'refused', code: FAILURE_CODES[step.state] }
     }
     // The witness is the user's explicit selection of this matter (adjudicated 2026-10-11).
@@ -334,11 +338,11 @@ export function createSessionPromptPrepareEnsure(
     try {
       outcome = await writeRunRevision(options, matterId, decision, { source: 'user-selection' })
     } catch (error) {
-      if (process.env.SAGE_PREPARE_DEBUG === '1') console.error('[prepare-ensure-threw]', error)
+      emitProbeStderr('SAGE_PREPARE_DEBUG', '[prepare-ensure-threw]', error)
       return { state: 'refused', code: FAILURE_CODES.unavailable }
     }
-    if (outcome.state === 'refused' && process.env.SAGE_PREPARE_DEBUG === '1') {
-      console.error('[prepare-write-refused]', JSON.stringify({ code: outcome.code }))
+    if (outcome.state === 'refused' && isProbeEnabled('SAGE_PREPARE_DEBUG')) {
+      writeProbeStderr('[prepare-write-refused]', JSON.stringify({ code: outcome.code }))
     }
     return outcome.state === 'prepared'
       ? { state: 'ready' }
