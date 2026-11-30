@@ -84,7 +84,7 @@ import type { MatterLinkAdmissionPorts } from './matter/matter-link-admission.js
 import { classifyDiagnostics, classifyPlugins, classifyVisibility } from './settings/sage-readout.js'
 import { readWorkspaceList } from './workspace/workspace-list.js'
 import { resolveSageElectronPaths } from './runtime/runtime.js'
-import { activateSafeModeFallback, bindMainWindowResilience, canOfferSafeMode, prepareResilientHostRuntime, recordBootAttempt } from './main-boot-resilience.js'
+import { activateSafeModeFallback, bindMainWindowResilience, canOfferSafeMode, createDiagnosticsWiring, initMainObservability, prepareResilientHostRuntime, recordBootAttempt, writeMainBootLog } from './main-boot-resilience.js'
 import { routeSchemeRequest } from './route.js'
 import { FramePolicy } from './shell/frame-policy.js'
 import { verifySageServiceCaller } from './appservice-binding.js'
@@ -112,7 +112,6 @@ import { assertDesktopBundleAvailable, serveDesktopDocument } from './shell/desk
 import { readKnowledgeBases } from './knowledge/knowledge-store.js'
 import { createAcceptanceWiring, createKnowledgeReadWiring } from './matter/acceptance-wiring.js'
 import { createArtifactVersions } from './matter/artifact-versions.js'
-import { createDiagnosticBundle } from './settings/diagnostics-bundle.js'
 import { createAutomationPlaybookExecutor, createDomainAutomationWiring, runtimeEffectiveReader } from './main-domain-wiring.js'
 import { createNotificationRuntime } from './notification/notification-runtime.js'
 import { createApprovalGrantHooks, createApprovalGrantStore } from './authority/approval-grants.js'
@@ -688,9 +687,8 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     artifactFullscreen: (request: { readonly on: boolean }) => artifactPreview.setExpanded(request.on),
   }
   const artifactVersionPorts = createArtifactVersions((artifactId) => artifacts.recordFor(artifactId))
-  // R12: the bundle is built per request from the same snapshot facts the readout serves; the
-  // raw data root is scrubbed inside the builder, never exported as-is.
-  const diagnosticsExport = () => createDiagnosticBundle({ generatedAt: new Date().toISOString(), appVersion: app.getVersion(), platform: process.platform, snapshot: host.readSnapshot(), dataRoot: paths.root })
+  // R12 / NA-06: the bundle is built per request and paths stay scrubbed; opening crash-dumps dir delegates to shell.openPath.
+  const diagnosticsWiring = createDiagnosticsWiring({ appVersion: () => app.getVersion(), platform: process.platform, readSnapshot: () => host.readSnapshot(), paths, openPath: (dir) => shell.openPath(dir) })
   const toolResults = createToolResults({
     declarations: () => {
       const mRef = scopedMatterRef()
@@ -1347,7 +1345,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
         ...notificationWiring,
         ...automationWiring.providers,
         ...artifactVersionPorts,
-        diagnosticsExport,
+        ...diagnosticsWiring,
         ...collaborationWiring,
         ...expertDirectoryWiring,
         ...memoryWiring,
@@ -1571,6 +1569,7 @@ async function bootstrap(): Promise<void> {
   ensureSageDirectoriesSync(paths)
   sageBootPaths = paths; recordBootAttempt(paths)
   configureElectronPaths(paths)
+  initMainObservability(paths)
   assertDesktopBundleAvailable()
   if (app.isPackaged && !app.requestSingleInstanceLock()) {
     process.stdout.write('sage shell: second instance refused\n')
@@ -1606,7 +1605,7 @@ async function bootstrap(): Promise<void> {
 
 void bootstrap().catch(async (error: unknown) => {
   await surfaceStartupFailure(error, {
-    writeLog: (line) => { process.stderr.write(line) },
+    writeLog: writeMainBootLog,
     whenReady: () => app.whenReady(),
     showMessageBox: (options) => dialog.showMessageBox(options),
     revealDataRoot: revealSageDataRoot,

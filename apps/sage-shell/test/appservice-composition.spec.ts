@@ -36,6 +36,8 @@ describe('unavailable-first composition', () => {
     const providers = createUnavailableFirstService(null)
     expect(await (await providers.diagnosticsExport()).json())
       .toMatchObject({ code: 'diagnostics-unavailable', stage: 'local-system', retryable: true })
+    expect(await (await providers.diagnosticsOpenCrashDumps()).json())
+      .toMatchObject({ code: 'diagnostics-unavailable', stage: 'local-system', retryable: true })
     expect(await (await providers.artifactVersions({ artifactId: 'a' })).json())
       .toMatchObject({ code: 'artifact-versions-unavailable', stage: 'local-system' })
     expect(await (await providers.artifactDiff({ artifactId: 'a', fromVersion: 'v1', toVersion: 'v1' })).json())
@@ -193,6 +195,7 @@ describe('matter projection slot (WT-02D.1)', () => {
       'devicePreferencesRead',
       // R12: the exportable diagnostics bundle (versions, platform, check tri-states only).
       'diagnosticsExport',
+      'diagnosticsOpenCrashDumps',
       'diffEditDraft',
       'dispatch',
       // T9: the domain Ticket decide write (the read half rides the `domain` state slot).

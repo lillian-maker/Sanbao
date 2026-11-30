@@ -20,6 +20,7 @@ import type {
   AutomationWriteOutcome,
   AutomationWriteRequest,
   DiagnosticBundle,
+  DiagnosticsOpenCrashDumpsOutcome,
   DomainTicketWriteOutcome,
   DomainTicketWriteRequest,
   KnowledgeBaseDetail,
@@ -50,6 +51,7 @@ export interface LocalSystemRunnerOptions {
   /** T9: the domain Ticket decide port; async because confirm runs the Assignment dispatch. */
   readonly domainDecide?: (request: DomainTicketWriteRequest) => Promise<DomainTicketWriteOutcome>
   readonly diagnosticsExport?: () => DiagnosticBundle | undefined
+  readonly diagnosticsOpenCrashDumps?: () => Promise<DiagnosticsOpenCrashDumpsOutcome>
   readonly artifactVersions?: (request: { readonly artifactId: string }) => ArtifactVersionList | undefined
   readonly artifactDiff?: (request: {
     readonly artifactId: string
@@ -542,6 +544,57 @@ export function createDiagnosticsExportRunner(options: LocalSystemRunnerOptions)
           const bundle = options.diagnosticsExport?.()
           if (bundle === undefined) return { state: 'unavailable' as const }
           return { state: 'allowed' as const, value: bundle }
+        },
+        checkPostReadFreshness: async (frameGeneration) => {
+          const frame = options.framePolicySnapshot?.()
+          if (frame === undefined || !frame.ready || frame.contaminated) return { state: 'unavailable' as const }
+          return frame.generation === frameGeneration ? { state: 'allowed' as const } : { state: 'stale' as const }
+        },
+      },
+    })
+    return result.state === 'read'
+      ? serviceJson(result.value, 200)
+      : serviceJson({ code: result.code, stage: result.stage, retryable: result.retryable, correlation: result.correlation }, 200)
+  }
+}
+
+function isDiagnosticsOpenCrashDumpsOutcome(value: unknown): value is DiagnosticsOpenCrashDumpsOutcome {
+  if (!isRecord(value)) return false
+  if (value.state === 'opened') return hasExactKeys(value, ['state'])
+  if (value.state === 'refused') {
+    return hasExactKeys(value, ['code', 'state']) && typeof value.code === 'string' && value.code !== ''
+  }
+  return false
+}
+
+/** NA-06: reveal the main-owned crash-dumps directory behind the same local-system read admission. */
+export function createDiagnosticsOpenCrashDumpsRunner(options: LocalSystemRunnerOptions): () => Promise<Response> {
+  return async () => {
+    const correlation = options.callerBinding?.correlation ?? randomUUID()
+    const result = await admitLocalSystemRead<DiagnosticsOpenCrashDumpsOutcome>({
+      correlation,
+      unavailableCode: 'diagnostics-unavailable',
+      validatesReadValue: isDiagnosticsOpenCrashDumpsOutcome,
+      ports: {
+        verifyCaller: async () => {
+          const binding = options.callerBinding
+          return binding === undefined || binding === null
+            ? { state: 'unavailable' as const }
+            : { state: 'allowed' as const, value: { bindingRef: binding.correlation } }
+        },
+        verifyFrame: async () => {
+          const frame = options.framePolicySnapshot?.()
+          return frame === undefined || !frame.ready || frame.contaminated
+            ? { state: 'unavailable' as const }
+            : { state: 'allowed' as const, value: { frameGeneration: frame.generation } }
+        },
+        read: async () => {
+          const open = options.diagnosticsOpenCrashDumps
+          if (open === undefined) return { state: 'unavailable' as const }
+          const outcome = await open().catch(() => undefined)
+          return outcome === undefined
+            ? { state: 'unavailable' as const }
+            : { state: 'allowed' as const, value: outcome }
         },
         checkPostReadFreshness: async (frameGeneration) => {
           const frame = options.framePolicySnapshot?.()

@@ -34,7 +34,7 @@ source: human+ai
 | 顺位 | 套组主题 | ADR | 规格（Spec） | 执行票据（Tickets） | 票数概览 | 当前阶段 |
 | --- | --- | --- | --- | --- | --- | --- |
 | 1 | Chat-UI/UX 动态执行面 | [ADR-0585](../adr/ADR-0585.md) | [chat-ui-ux-spec](../specs/2026-11-30-chat-ui-ux-dynamic-surface-spec.md) | [chat-ui-ux-tickets](2026-11-30-chat-ui-ux-dynamic-surface-tickets.md)（`CUX-01`–`CUX-17`） | 17 票 | 待执行（Phase A 无冲突） |
-| 2 | Native Agent 缺口治理 | [ADR-0586](../adr/ADR-0586.md) | [native-agent-spec](../specs/2026-11-30-native-agent-gap-spec.md) | [native-agent-tickets](2026-11-30-native-agent-gap-tickets.md)（`NA-01`–`NA-11`） | 10 实施/评测（`NA-00`/`D1` 已闭合） | **Wave 2A 启动 `NA-05`** |
+| 2 | Native Agent 缺口治理 | [ADR-0586](../adr/ADR-0586.md) | [native-agent-spec](../specs/2026-11-30-native-agent-gap-spec.md) | [native-agent-tickets](2026-11-30-native-agent-gap-tickets.md)（`NA-01`–`NA-11`） | 10 实施/评测（`NA-00`/`D1` 已闭合） | **Wave 2A/2B 完成 `NA-05`/`04`/`07`/`06`** |
 | 3 | 桌面端「工作区」双视图重构 | [ADR-0587](../adr/ADR-0587.md) | [workspace-ux-spec](../specs/2026-11-30-workspace-page-ux-redesign-spec.md) | [workspace-ux-tickets](2026-11-30-workspace-page-ux-redesign-tickets.md)（`WSX-01`–`WSX-09`） | 9 票 | 待执行（Phase A 无冲突） |
 | 4 | 外部 MCP 知识库与专家绑定 | [ADR-0588](../adr/ADR-0588.md) | [mcp-kb-spec](../specs/2026-12-01-mcp-external-kb-expert-binding-spec.md) | [mcp-kb-tickets](2026-12-01-mcp-external-kb-expert-binding-tickets.md)（`MKB-01`–`MKB-10`） | 10 票 | 待执行（Phase A 无冲突） |
 | 5 | 静态页面 UI/UX 全域 MECE 优化 | [ADR-0589](../adr/ADR-0589.md) | [static-shell-spec](../specs/2026-12-01-static-shell-uiux-mece-upgrade-spec.md) | [static-shell-tickets](2026-12-01-static-shell-uiux-mece-upgrade-tickets.md)（`SUI-01`–`SUI-10`） | 10 票 | 待执行（Phase A 无冲突） |
@@ -107,5 +107,6 @@ Wave 2F（全量安全准入与多维回归封口）
 | --- | --- | --- | --- |
 | **Phase 0** | `AW-06c`（[ADR-0582](../adr/ADR-0582.md)）、`N8 / G-12A`（[ADR-0583](../adr/ADR-0583.md)）、`N8 / G-12B`（[ADR-0584](../adr/ADR-0584.md)） | **已完成** | `d9b6ad20c`、`53b92073b`、`1103135e4`；`pnpm run gate:full` 67/67 通过（`sage-idle-render` `productFrames=0`） |
 | **Phase 1** | 主检出合入 + `ADR-0585`–`0590` 改号 + 5 项跨文档修补 + 统一路线图 | **已完成** | 本文件；`adr-agent-records`（590 篇 ADR / 2310 决策）、`adr-index`、`adr-note-links` 与 `docs-link-integrity` 全部通过（全仓 `pnpm run gate` 随 Wave 2A 总验执行） |
-| **Wave 2A** | `E2E-01`（[ADR-0590](../adr/ADR-0590.md)）、`NA-05`（[ADR-0586](../adr/ADR-0586.md)） | **已完成** | `tsc`、5 套件单测（37/37）、架构规则自测（34/34）与主检出 `pnpm run gate` 66/66（objects=1308/1308）通过（见当批本地提交） |
-| **Wave 2B–2F** | 其余产品与端到端闭环票据 | **待执行** | 按 §4 DAG 顺序推进 |
+| **Wave 2A** | `E2E-01`（[ADR-0590](../adr/ADR-0590.md)）、`NA-05`（[ADR-0586](../adr/ADR-0586.md)） | **已完成（已推远程）** | `66e7f5350`；`tsc`、5 套件单测（37/37）、架构规则自测（34/34）与主检出 `pnpm run gate` 66/66（objects=1308/1308）通过 |
+| **Wave 2B（第一批）** | `NA-04`、`NA-07`、`NA-06`（[ADR-0586](../adr/ADR-0586.md)） | **已完成** | 7 级上下文降级、`docs/eval/` 防作弊守卫、25 题召回基线（`precision@5=0.24`、`recall@5=0.9667`、`MRR=1`、工作区隔离泄漏 `0/5`、噪声误报 `1/5`）、`0600` 轮转主日志、`crashReporter({ uploadToServer: false })` 与 `POST /.sage/diagnostics/open-crash-dumps`（待合入本地提交；打包态实机崩溃转储未运行） |
+| **Wave 2B 续作–2F** | `NA-01`、`E2E-02..05`、`MKB-04` 及后续波次 | **待执行** | 按 §4 DAG 顺序推进（`NA-10` 前置已解锁，仍按 DAG 排在 Wave 2F 统一收口） |

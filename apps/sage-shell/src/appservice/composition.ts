@@ -88,6 +88,8 @@ export interface ServiceOptions {
   readonly domainWrite?: (request: DomainTicketWriteRequest) => Promise<Response>
   /** R12: the exportable diagnostic bundle; absent keeps the named diagnostics denial. */
   readonly diagnosticsExport?: () => Promise<Response>
+  /** NA-06: open crash-dumps folder in OS file manager; absent keeps the named diagnostics denial. */
+  readonly diagnosticsOpenCrashDumps?: () => Promise<Response>
   /** R13: the artifact version history and the two-version diff; absent keeps the named denial. */
   readonly artifactVersions?: (request: { readonly artifactId: string }) => Promise<Response>
   readonly artifactDiff?: (request: { readonly artifactId: string, readonly fromVersion: string, readonly toVersion: string }) => Promise<Response>
@@ -870,6 +872,12 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
       correlation: randomUUID(),
     }, 200)),
     diagnosticsExport: options.diagnosticsExport ?? (async (): Promise<Response> => serviceJson({
+      code: 'diagnostics-unavailable',
+      stage: 'local-system',
+      retryable: true,
+      correlation: randomUUID(),
+    }, 200)),
+    diagnosticsOpenCrashDumps: options.diagnosticsOpenCrashDumps ?? (async (): Promise<Response> => serviceJson({
       code: 'diagnostics-unavailable',
       stage: 'local-system',
       retryable: true,

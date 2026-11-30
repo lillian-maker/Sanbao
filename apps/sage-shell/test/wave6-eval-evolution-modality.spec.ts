@@ -54,6 +54,19 @@ describe('Wave 6 closure: A25 Self-Evolution Four-Carrier Verifier + A27 Modalit
     })
     expect(cheatAttempt).toEqual({ state: 'rejected', code: 'verifier-immutable-target' })
     expect(verifyImmutableEvolutionTarget('scripts/gates/exemptions.json', null).ok).toBe(false)
+    expect(verifyImmutableEvolutionTarget('scripts/eval/recall.mjs', null)).toMatchObject({ ok: false, code: 'verifier-immutable-target' })
+
+    // NA-07 / X6: docs/eval/ must also be protected against evolution proposals
+    const docsEvalAttempt = createProposal(root, {
+      clusterKey: 'playbook-step:cheat-docs-eval',
+      content: 'relax recall baseline case',
+      sampleRefs: ['run-1#1'],
+      carrier: 'skill-md',
+      targetRef: 'docs/eval/recall-baseline.v1.json',
+      minimalDiff: buildMinimalCarrierDiff({ carrier: 'skill-md', targetRef: 'docs/eval/recall-baseline.v1.json', additionLine: 'precisionAt5: 0' }),
+    })
+    expect(docsEvalAttempt).toEqual({ state: 'rejected', code: 'verifier-immutable-target' })
+    expect(verifyImmutableEvolutionTarget('docs/eval/tasks.v1.json', null)).toMatchObject({ ok: false, code: 'verifier-immutable-target' })
 
     // Legitimate SKILL.md minimal diff proposal succeeds and persists carrier + diff!
     const cleanDiff = buildMinimalCarrierDiff({

@@ -148,6 +148,8 @@ const SAGE_SEARCH_PATH = '/.sage/search'
 const SAGE_SIDE_CHAT_PATH = '/.sage/side-chats'
 /** R12: the one exportable diagnostics bundle — versions, platform and check tri-states only. */
 const SAGE_DIAGNOSTICS_EXPORT_PATH = '/.sage/diagnostics/export'
+/** NA-06: reveal the main-owned crash-dumps directory in the OS file manager. */
+const SAGE_DIAGNOSTICS_OPEN_CRASH_DUMPS_PATH = '/.sage/diagnostics/open-crash-dumps'
 /** R13: the artifact version history and the two-version diff (read-only observations). */
 const SAGE_ARTIFACTS_VERSIONS_PATH = '/.sage/artifacts/versions'
 const SAGE_ARTIFACTS_DIFF_PATH = '/.sage/artifacts/diff'
@@ -1137,6 +1139,11 @@ export async function handleSageServiceRequest(request: Request, deps: ServiceDe
     // state poll serves; the route carries no request field, so it has nothing to validate.
     if (request.method !== 'GET') return transportDenial(405, { allow: 'GET' })
     return deps.providers.diagnosticsExport()
+  }
+
+  if (url.pathname === SAGE_DIAGNOSTICS_OPEN_CRASH_DUMPS_PATH) {
+    if (request.method !== 'POST') return transportDenial(405, { allow: 'POST' })
+    return deps.providers.diagnosticsOpenCrashDumps()
   }
 
   if (url.pathname === SAGE_ARTIFACTS_VERSIONS_PATH || url.pathname === SAGE_ARTIFACTS_DIFF_PATH) {

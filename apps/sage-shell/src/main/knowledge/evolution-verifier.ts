@@ -1,7 +1,7 @@
 /**
  * A25 (any2skill Ch8 Self-Evolution Loop):
  * 1. Read-Only Immutable Verifier Guard (`verifyImmutableEvolutionTarget`): evolving proposals
- *    must NEVER modify the evaluation ruler (`scripts/eval/`, `scripts/gates/`, `test/`, `exemptions.json`).
+ *    must NEVER modify the evaluation ruler (`scripts/eval/`, `docs/eval/`, `scripts/gates/`, `test/`, `exemptions.json`).
  * 2. Cryptographic Regression Report Verifier (`verifySignedEvalReport`): recomputes `sha256`
  *    `reportDigest` over `tasks` and requires zero baseline regressions (`regressions.length === 0`).
  * 3. Four-Carrier Minimal Diff Formatter (`buildMinimalCarrierDiff`): produces bounded, reviewable
@@ -12,6 +12,7 @@ import type { EvolutionProposalCarrier } from '../../appservice/contracts.js'
 
 const IMMUTABLE_RULER_PATTERNS: readonly RegExp[] = [
   /(?:^|\/)scripts\/eval\//iu,
+  /(?:^|\/)docs\/eval\//iu,
   /(?:^|\/)scripts\/gates\//iu,
   /(?:^|\/)test\//iu,
   /(?:^|\/)exemptions\.json\b/iu,

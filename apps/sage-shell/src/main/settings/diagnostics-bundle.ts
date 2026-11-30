@@ -3,9 +3,11 @@
  *  platform and one three-state verdict per check. The raw data root never travels; the home
  *  prefix shrinks to `~` so an export cannot leak an account name or an absolute location. */
 import { existsSync } from 'node:fs'
+import { join } from 'node:path'
 
 import type { DiagnosticBundle, DiagnosticCheck } from '../../appservice/contracts.js'
 
+import { listCrashDumpInventory, listMainLogInventory, type DiagnosticsFileEntry } from '../observability/main-logger.js'
 import { classifyDiagnostics } from './sage-readout.js'
 
 export interface DiagnosticExportInput {
@@ -22,6 +24,15 @@ export interface DiagnosticExportInput {
     readonly runtimeGeneration?: number
   }
   readonly dataRoot: string
+  readonly logsDir?: string
+  readonly crashDumpsDir?: string
+}
+
+function formatInventoryDetail(dir: string, entries: readonly DiagnosticsFileEntry[]): string {
+  const prefix = scrubMachinePath(dir)
+  if (entries.length === 0) return `${prefix} (0 files)`
+  const summary = entries.map((e) => `${e.name}@${e.mtimeIso}/${String(e.bytes)}B`).join('; ')
+  return `${prefix} (${String(entries.length)} files: ${summary})`
 }
 
 const CANONICAL_ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/u
@@ -42,6 +53,10 @@ export function createDiagnosticBundle(input: DiagnosticExportInput): Diagnostic
     dataRoot: input.dataRoot,
     lastCommand: null,
   })
+  const logsDir = input.logsDir ?? join(input.dataRoot, 'electron', 'logs')
+  const crashDumpsDir = input.crashDumpsDir ?? join(input.dataRoot, 'electron', 'crash-dumps')
+  const logInv = listMainLogInventory(logsDir)
+  const dumpInv = listCrashDumpInventory(crashDumpsDir)
   const checks: DiagnosticCheck[] = [
     {
       checkId: 'harness-version',
@@ -66,6 +81,18 @@ export function createDiagnosticBundle(input: DiagnosticExportInput): Diagnostic
       label: '数据根可读',
       state: existsSync(diagnostics.dataRoot) ? 'pass' : 'fail',
       detail: scrubMachinePath(diagnostics.dataRoot),
+    },
+    {
+      checkId: 'main-log-files',
+      label: '主进程日志清单',
+      state: logInv.exists ? 'pass' : 'unknown',
+      detail: formatInventoryDetail(logsDir, logInv.entries),
+    },
+    {
+      checkId: 'crash-dump-inventory',
+      label: '崩溃转储清单',
+      state: dumpInv.exists ? 'pass' : 'unknown',
+      detail: formatInventoryDetail(crashDumpsDir, dumpInv.entries),
     },
   ]
   return {

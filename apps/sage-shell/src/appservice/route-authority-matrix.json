@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "sourceCommit": "eeff8967190815c7b5018f7d11b748818d487d37",
   "denominator": {
-    "expected": 94,
+    "expected": 95,
     "sourcePath": "apps/sage-shell/src/appservice/route-skeleton.ts",
     "constantPattern": "^const SAGE_.*_PATH"
   },
@@ -406,6 +406,36 @@
       ],
       "persistence": "reads no store; the bundle is assembled per request from the Host snapshot, the app version and a data-root existence check",
       "runtimeLevel": "L4 device-local diagnostics read behind the local-system read admission; the bundle carries versions, platform and three-state checks only, never credentials, tokens, log text, session bodies or unscrubbed machine paths",
+      "runCommand": {
+        "required": false,
+        "actual": false
+      },
+      "localSystemAdmission": {
+        "required": true,
+        "actual": true
+      },
+      "unsupportedOperations": [],
+      "currentAuthority": {
+        "status": "compliant",
+        "mode": "local-system-admission-unavailable-first"
+      }
+    },
+    {
+      "sourceConstant": "SAGE_DIAGNOSTICS_OPEN_CRASH_DUMPS_PATH",
+      "path": "/.sage/diagnostics/open-crash-dumps",
+      "method": "POST",
+      "classification": "local-system",
+      "policyProfile": "local-system",
+      "operations": [
+        "open"
+      ],
+      "callerBinding": "CB1",
+      "activeContext": "device-local crash dumps directory opener; the route accepts no request field and never exposes a machine path",
+      "providers": [
+        "diagnosticsOpenCrashDumps"
+      ],
+      "persistence": "reads no store; opens the main-owned crash-dumps directory in the OS file manager",
+      "runtimeLevel": "L3 Electron shell.openPath behind local-system read admission; unavailable-first without its main-owned runner",
       "runCommand": {
         "required": false,
         "actual": false

@@ -1437,6 +1437,10 @@ export interface DiagnosticBundle {
   readonly checks: readonly DiagnosticCheck[]
 }
 
+export type DiagnosticsOpenCrashDumpsOutcome =
+  | { readonly state: 'opened' }
+  | { readonly state: 'refused'; readonly code: string }
+
 /** R13: one version of one artifact as main observed it. `size` is null when the observation read
  *  no byte count; zero would be a claim nobody made. */
 export interface ArtifactVersionRecord {
@@ -3826,6 +3830,8 @@ export interface ServiceProviders {
   readonly domainWrite: (request: DomainTicketWriteRequest) => Promise<Response>
   /** R12: the exportable diagnostic bundle — versions, platform and check tri-states only. */
   readonly diagnosticsExport: () => Promise<Response>
+  /** NA-06: reveal the main-owned crash-dumps directory in OS file manager without leaking path. */
+  readonly diagnosticsOpenCrashDumps: () => Promise<Response>
   /** R13: the artifact version history and the two-version diff, both over the one confirmed
    *  version the artifact store observed. */
   readonly artifactVersions: (request: { readonly artifactId: string }) => Promise<Response>

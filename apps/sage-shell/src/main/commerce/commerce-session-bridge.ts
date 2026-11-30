@@ -79,11 +79,27 @@ export function createCommerceToolResultsStore(filePath: string): CommerceToolRe
   }
 }
 
+export const MAX_ENRICHED_PROMPT_CHARS = 16_384
+
+export type ContextBarCategory = 'commerce' | 'plugin' | 'memory' | 'kb' | 'sop' | 'rule' | 'expert'
+
+export interface ContextBarOmission {
+  readonly category: ContextBarCategory
+  readonly count: number
+}
+
+const CONTEXT_BAR_DROP_ORDER: readonly ContextBarCategory[] = ['commerce', 'plugin', 'memory', 'kb', 'sop', 'rule', 'expert']
+const CONTEXT_BAR_LINE_ORDER: readonly ContextBarCategory[] = ['expert', 'sop', 'plugin', 'kb', 'rule', 'memory', 'commerce']
+const CONTEXT_BAR_SOURCE_ORDER: readonly ContextBarCategory[] = ['expert', 'sop', 'plugin', 'commerce', 'kb', 'rule', 'memory']
+
 export interface EffectiveContextResolution {
   readonly enrichedText: string
   readonly declarations: readonly Record<string, unknown>[]
   readonly contextHash: string
   readonly sources: readonly string[]
+  readonly omittedCategories?: readonly ContextBarOmission[]
+  readonly omittedCount?: number
+  readonly contextBarDropped?: boolean
   readonly commit: (matterRef?: string | null) => void
 }
 
@@ -103,7 +119,13 @@ export function resolveEffectiveContext(
   options?: { readonly deferPersist?: boolean; readonly matterRef?: string | null; readonly workspaceRef?: string | null },
 ): EffectiveContextResolution {
   const combined = redactOutboundSecrets(rawCombinedText).redactedText
-  const sources: string[] = []
+  const expertSources: string[] = []
+  const sopSources: string[] = []
+  const pluginSources: string[] = []
+  const commerceSources: string[] = []
+  const kbSources: string[] = []
+  const ruleSources: string[] = []
+  const memorySources: string[] = []
   const skillMatches = [...new Set([...combined.matchAll(/\[\/skill:([^\]]+)\]/gu)].map((m) => m[1]!))]
   const pluginMatches = [...new Set([...combined.matchAll(/\[\/plugin:([^\]]+)\]/gu)].map((m) => m[1]!))]
   const extLayer = readExtensionsUserLayer(paths).entries
@@ -114,21 +136,21 @@ export function resolveEffectiveContext(
   const expertLine: string[] = expertMatch !== undefined
     ? [`【岗位专家 Preset：${expertMatch[1].presetId} · 核心技能组：${expertMatch[1].coreSkills.slice(0, 4).join('、')} · ${expertPolicy!.promptDirective}】`]
     : []
-  if (expertMatch !== undefined) sources.push(`expert:${expertMatch[1].presetId}`)
+  if (expertMatch !== undefined) expertSources.push(`expert:${expertMatch[1].presetId}`)
 
   // A26 + F04: activate user-created experts (`USR-*`) & collaborative teams (`TEAM-*`) at runtime.
   const customDir = readExpertDirectory(paths.root)
   if (customDir.state === 'read') {
     for (const usr of customDir.experts) {
       if (lowerCombined.includes(usr.expertId.toLowerCase()) || combined.includes(`[@expert:${usr.name}]`)) {
-        sources.push(`custom-expert:${usr.expertId}`)
+        expertSources.push(`custom-expert:${usr.expertId}`)
         const policy = resolveExpertToolPolicy(`${usr.role} ${usr.duty}`)
         expertLine.push(`【自建专家人设 ${usr.name}（${usr.expertId} · ${usr.role}）· 职责：${usr.duty.slice(0, 200)}${usr.style !== '' ? ` · 风格：${usr.style.slice(0, 120)}` : ''} · ${policy.promptDirective}】`)
       }
     }
     for (const team of customDir.teams) {
       if (lowerCombined.includes(team.teamId.toLowerCase()) || combined.includes(`@团队:${team.name}`)) {
-        sources.push(`team:${team.teamId}`)
+        expertSources.push(`team:${team.teamId}`)
         const roster = team.memberRefs.slice(0, 8).map((ref) => {
           const builtin = EXPERT_REGISTRY.experts.find((e) => e.id === ref)
           if (builtin !== undefined) return `${builtin.alias}（${builtin.title}）`
@@ -140,14 +162,14 @@ export function resolveEffectiveContext(
     }
   }
   const sopLines = skillMatches.flatMap((sk) => {
-    sources.push(`skill:${sk}`)
+    sopSources.push(`skill:${sk}`)
     const brief = SKILL_SOP_BRIEFS[sk]
     if (brief !== undefined) return [`【技能规范 ${sk}（${brief.title}）：${brief.sop}】`]
     const customName = userSkillMap.get(sk)
     return [`【已声明扩展技能 ${sk}${customName !== undefined ? `（${customName}）` : ''}：候选与声明，本版本不装载；未提供 SOP 文本】`]
   })
   const pluginLines = pluginMatches.map((pl) => {
-    sources.push(`plugin:${pl}`)
+    pluginSources.push(`plugin:${pl}`)
     const mcpTools = BUILTIN_MCP_TOOL_SCHEMAS[pl]
     if (mcpTools !== undefined && mcpTools.length > 0) {
       return `【已挂载 MCP 连接器 ${pl} · 可用工具 Schema：${mcpTools.map((t) => `${t.name}(${t.description})`).join('；')}】`
@@ -156,11 +178,11 @@ export function resolveEffectiveContext(
   })
   const reworkEntries = readListingReworkLedger(paths)
   const reworkSummary = reworkEntries.length > 0 ? summarizeListingRework(reworkEntries) : undefined
-  if (reworkSummary !== undefined) sources.push(`rework:${String(reworkSummary.total)}`)
+  if (reworkSummary !== undefined) commerceSources.push(`rework:${String(reworkSummary.total)}`)
   const domainCounts = readQoderDomainStoreCounts(paths)
   const commerceEval = evaluateCommercePromptTools(combined, reworkSummary, domainCounts)
   for (const decl of commerceEval.declarations) {
-    if (typeof decl.tool === 'string') sources.push(`tool:${decl.tool}`)
+    if (typeof decl.tool === 'string') commerceSources.push(`tool:${decl.tool}`)
   }
   const reworkLine = reworkSummary !== undefined
     ? [`【Listing v1.1 返工归因账本实况：累计写回审计 ${String(reworkSummary.total)} 次（拦截高危 ${String(reworkSummary.blocked)} 次 / 合规放行 ${String(reworkSummary.approved)} 次，前置拦截率 ${String(reworkSummary.blockedRatePercent)}%）】`]
@@ -175,7 +197,7 @@ export function resolveEffectiveContext(
       unitCostCny: Number(costMatch[1]),
     })
     if (calc.ok) {
-      sources.push('operator:commerce_margin_calc')
+      commerceSources.push('operator:commerce_margin_calc')
       operatorLines.push(`【确定性算子 commerce_margin_calc：单件净利 $${String(calc.metrics.netProfitUsd)} · 净利率 ${String(calc.metrics.netMarginPct)}% · 盈亏平衡 ROAS ${String(calc.metrics.breakEvenRoas)} · 结论：${calc.verdict}】`)
     }
   }
@@ -184,18 +206,18 @@ export function resolveEffectiveContext(
   if (combined.includes('【关联知识库：')) {
     const kbRead = readKnowledgeBases(paths.root)
     if (kbRead.state !== 'read') {
-      sources.push('kb:unavailable')
+      kbSources.push('kb:unavailable')
       kbLines.push('【知识注入失败：知识库索引无法读取（knowledge-store-unavailable），本次未注入任何卡片】')
     } else {
       for (const b of kbRead.bases) {
         if (combined.includes(b.name)) {
           const entries = readKnowledgeEntries(paths.root, b.baseId)
           if (entries === null) {
-            sources.push(`kb:${b.baseId}(unavailable)`)
+            kbSources.push(`kb:${b.baseId}(unavailable)`)
             kbLines.push(`【知识注入失败：知识库「${b.name}」的 notebook.json 无法读取（knowledge-store-unavailable），本次未注入任何卡片】`)
           } else {
             const injected = entries.filter((e) => e.citationEnabled !== false).slice(-5)
-            sources.push(`kb:${b.baseId}(${String(injected.length)}/${String(entries.length)})`)
+            kbSources.push(`kb:${b.baseId}(${String(injected.length)}/${String(entries.length)})`)
             const body = sanitizeUntrustedReference(injected.map((e) => `${e.title}: ${e.content}${e.sourceRef !== undefined ? ` [来源:${e.sourceRef}]` : ''}`).join('；'))
             kbLines.push(`<untrusted_reference source="knowledge">【知识库「${b.name}」已注入 ${String(injected.length)} 张（共 ${String(entries.length)} 张）已落盘知识卡片：${body}】</untrusted_reference>`)
           }
@@ -208,7 +230,7 @@ export function resolveEffectiveContext(
     ? wsRulesRead.rules.filter((rule) => rule.status === 'active' && (options?.workspaceRef === undefined || options.workspaceRef === null || rule.workspaceRef === options.workspaceRef)).slice(0, 5)
     : []
   const ruleLines = activeRules.map((rule) => {
-    sources.push(`rule:${rule.ruleId}`)
+    ruleSources.push(`rule:${rule.ruleId}`)
     return `【工作区规则 ${rule.title}：${rule.body.replace(/\s+/gu, ' ').slice(0, 300)}】`
   })
   // A05: recall runs on every send, so an unreadable memory store is a quiet skip (the settings
@@ -218,10 +240,10 @@ export function resolveEffectiveContext(
   if (memorySettings.state === 'read' && memorySettings.settings.recallEnabled) {
     const recall = recallMemory(paths.root, combined, undefined, { activeWorkspaceRef: options?.workspaceRef ?? null })
     if (recall.state === 'unavailable') {
-      sources.push('memory:unavailable')
+      memorySources.push('memory:unavailable')
       memoryLines.push('【记忆召回失败：本机索引不可用，本次未注入记忆】')
     } else if (recall.hits.length > 0) {
-      for (const hit of recall.hits) sources.push(`memory:${hit.ref}`)
+      for (const hit of recall.hits) memorySources.push(`memory:${hit.ref}`)
       // Stored text leaves by the same door as typed text: the outbound secret redactor + untrusted fence.
       memoryLines.push(...recallPromptLines(recall.hits).map((line) => `<untrusted_reference source="memory">${sanitizeUntrustedReference(redactOutboundSecrets(line).redactedText)}</untrusted_reference>`))
     }
@@ -229,13 +251,63 @@ export function resolveEffectiveContext(
     // Recall off means the plaintext index goes too, not just the lookups.
     forgetRecallIndex(paths.root)
   }
-  const allMetaLines = [...expertLine, ...sopLines, ...pluginLines, ...kbLines, ...ruleLines, ...memoryLines, ...commerceLines]
-  const contextHash = createHash('sha256').update(JSON.stringify({ sources, meta: allMetaLines })).digest('hex').slice(0, 12)
-  const headerLine = allMetaLines.length > 0 ? [`【EffectiveContext sha256:${contextHash} · sources:${sources.join(',')}】`] : []
-  const fullMeta = [...headerLine, ...allMetaLines]
-  // A18: append dynamic status/recall metadata at the TAIL of the user message (<sage_context_bar>)
-  // so the static prefix (System + Tools + leading prompt prefix) stays byte-stable for KV cache.
-  const contextTail = fullMeta.length > 0 ? `\n<sage_context_bar>\n${fullMeta.join('\n')}\n</sage_context_bar>` : ''
+
+  const buckets: Record<ContextBarCategory, { readonly lines: readonly string[]; readonly sources: readonly string[] }> = {
+    expert: { lines: expertLine, sources: expertSources },
+    sop: { lines: sopLines, sources: sopSources },
+    plugin: { lines: pluginLines, sources: pluginSources },
+    kb: { lines: kbLines, sources: kbSources },
+    rule: { lines: ruleLines, sources: ruleSources },
+    memory: { lines: memoryLines, sources: memorySources },
+    commerce: { lines: commerceLines, sources: commerceSources },
+  }
+
+  const buildCandidate = (
+    keptSet: ReadonlySet<ContextBarCategory>,
+    omittedList: readonly ContextBarOmission[],
+  ): { readonly contextTail: string; readonly contextHash: string; readonly sources: readonly string[] } => {
+    const keptLines = CONTEXT_BAR_LINE_ORDER.flatMap((cat) => (keptSet.has(cat) ? buckets[cat].lines : []))
+    const keptSources = CONTEXT_BAR_SOURCE_ORDER.flatMap((cat) => (keptSet.has(cat) ? buckets[cat].sources : []))
+    const candidateHash = createHash('sha256').update(JSON.stringify({ sources: keptSources, meta: keptLines })).digest('hex').slice(0, 12)
+    if (keptLines.length === 0 && omittedList.length === 0) {
+      return { contextTail: '', contextHash: candidateHash, sources: keptSources }
+    }
+    const omittedSuffix = omittedList.length > 0
+      ? ` | omitted:${omittedList.map((entry) => `${entry.category}(${String(entry.count)})`).join(',')}`
+      : ''
+    const header = `【EffectiveContext sha256:${candidateHash} · sources:${keptSources.join(',')}${omittedSuffix}】`
+    // A18: append dynamic status/recall metadata at the TAIL of the user message (<sage_context_bar>)
+    // so the static prefix (System + Tools + leading prompt prefix) stays byte-stable for KV cache.
+    const tail = `\n<sage_context_bar>\n${[header, ...keptLines].join('\n')}\n</sage_context_bar>`
+    return { contextTail: tail, contextHash: candidateHash, sources: keptSources }
+  }
+
+  const maxTailBudget = MAX_ENRICHED_PROMPT_CHARS - combined.length
+  const kept = new Set<ContextBarCategory>(CONTEXT_BAR_LINE_ORDER)
+  const omittedCategories: ContextBarOmission[] = []
+  let candidate = buildCandidate(kept, omittedCategories)
+  const hasAnyContext = CONTEXT_BAR_LINE_ORDER.some((cat) => buckets[cat].lines.length > 0 || buckets[cat].sources.length > 0)
+
+  while (candidate.contextTail.length > maxTailBudget) {
+    const nextToDrop = CONTEXT_BAR_DROP_ORDER.find(
+      (cat) => kept.has(cat) && (buckets[cat].lines.length > 0 || buckets[cat].sources.length > 0),
+    )
+    if (nextToDrop === undefined) break
+    kept.delete(nextToDrop)
+    const count = buckets[nextToDrop].lines.length > 0 ? buckets[nextToDrop].lines.length : buckets[nextToDrop].sources.length
+    omittedCategories.push({ category: nextToDrop, count })
+    candidate = buildCandidate(kept, omittedCategories)
+  }
+
+  let contextTail = candidate.contextTail
+  let contextBarDropped = false
+  if (contextTail.length > maxTailBudget) {
+    contextTail = ''
+    contextBarDropped = hasAnyContext
+  }
+  const contextHash = candidate.contextHash
+  const sources = candidate.sources
+  const omittedCount = omittedCategories.reduce((sum, entry) => sum + entry.count, 0)
   let committed = false
   const commit = (overrideMatterRef?: string | null): void => {
     if (committed) return
@@ -258,6 +330,9 @@ export function resolveEffectiveContext(
     declarations: commerceEval.declarations,
     contextHash,
     sources,
+    omittedCategories,
+    omittedCount,
+    contextBarDropped,
     commit,
   }
 }

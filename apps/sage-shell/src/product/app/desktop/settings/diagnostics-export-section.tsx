@@ -48,6 +48,8 @@ function parseDiagnosticBundle(value: unknown): DiagnosticBundle | null {
 export function DiagnosticsExportSection(): ReactNode {
   const [outcome, setOutcome] = useState<DiagnosticExportOutcome>({ state: 'idle' })
   const [busy, setBusy] = useState(false)
+  const [openingCrashDumps, setOpeningCrashDumps] = useState(false)
+  const [crashDumpNote, setCrashDumpNote] = useState<string | null>(null)
   const [copiedNote, setCopiedNote] = useState<string | null>(null)
   const run = async (): Promise<void> => {
     if (busy) return
@@ -69,6 +71,32 @@ export function DiagnosticsExportSection(): ReactNode {
       setOutcome({ state: 'failed', reason: 'diagnostics-export-request-failed' })
     } finally {
       setBusy(false)
+    }
+  }
+  const openCrashDumps = async (): Promise<void> => {
+    if (openingCrashDumps) return
+    setOpeningCrashDumps(true)
+    setCrashDumpNote(null)
+    try {
+      const response = await fetch('/.sage/diagnostics/open-crash-dumps', {
+        method: 'POST',
+        cache: 'no-store',
+        headers: { 'content-type': 'application/json' },
+        body: '{}',
+        signal: AbortSignal.timeout(SAGE_REQUEST_TIMEOUT_MS),
+      })
+      const body: unknown = await response.json().catch(() => undefined)
+      if (response.ok && isPlainRecord(body) && body.state === 'opened') {
+        setCrashDumpNote(DESKTOP_COPY.settings.diagnosticsOpenCrashDumpsOpened)
+        return
+      }
+      const code = isPlainRecord(body) && typeof body.code === 'string' && body.code !== '' ? body.code : null
+      const reason = code ?? (response.ok ? 'crash-dumps-open-failed' : `crash-dumps-open-http-${String(response.status)}`)
+      setCrashDumpNote(explainRefusal(DESKTOP_COPY.settings.diagnosticsOpenCrashDumpsFailedPrefix, reason))
+    } catch {
+      setCrashDumpNote(explainRefusal(DESKTOP_COPY.settings.diagnosticsOpenCrashDumpsFailedPrefix, 'crash-dumps-open-request-failed'))
+    } finally {
+      setOpeningCrashDumps(false)
     }
   }
   const copySummary = (): void => {
@@ -93,6 +121,8 @@ export function DiagnosticsExportSection(): ReactNode {
     <h2>诊断包</h2>
     <p className="page-note">{DESKTOP_COPY.settings.diagnosticsNote}</p>
     <button type="button" className="text-button" aria-label="导出诊断包" disabled={busy} onClick={() => { void run() }}>导出诊断包</button>
+    <button type="button" className="text-button" aria-label={DESKTOP_COPY.settings.diagnosticsOpenCrashDumps} disabled={openingCrashDumps} onClick={() => { void openCrashDumps() }}>{DESKTOP_COPY.settings.diagnosticsOpenCrashDumps}</button>
+    {crashDumpNote !== null ? <p className="page-note" role="status">{crashDumpNote}</p> : null}
     {outcome.state === 'failed'
       ? <p className="workspace-note" role="status" data-reason={outcome.reason}>{explainRefusal('诊断包导出失败', outcome.reason)}</p>
       : null}
