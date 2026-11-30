@@ -12,7 +12,7 @@ source: human+ai
 
 # billing-accounts 桌面复用升级执行票据
 
-- 方案已批准；总表53票与[根归属子票据](2026-11-26-sage-root-ownership-tickets.md)11票共64票。BR-01准入、BR-02设计、BR-04组件基座、BR-05导航／搜索、BR-40外观设备偏好、BR-41快捷键同源、BR-18后端最小闭包、BR-19 Native bearer鉴权、BR-20个人商务DTO与BR-52隔离IdP商务scope已完成；BR-03因必需实施片未展开而blocked；其余未实施。loop保持停止。`stable`是文档状态，不是实现状态。
+- 方案已批准；总表53票与[根归属子票据](2026-11-26-sage-root-ownership-tickets.md)25票共78票。BR-01准入、BR-02设计、BR-04组件基座、BR-05导航／搜索、BR-40外观设备偏好、BR-41快捷键同源、BR-18后端最小闭包、BR-19 Native bearer鉴权、BR-20个人商务DTO与BR-52隔离IdP商务scope已完成；BR-03因必需实施片未展开而blocked；其余未实施。loop保持停止。`stable`是文档状态，不是实现状态。
 - 决策：[ADR-0542](../adr/ADR-0542.md)；规范：[复用规格](../specs/2026-11-26-billing-accounts-desktop-reuse-spec.md)。
 - 页面／画板唯一清单：[surface-map](../specs/2026-11-26-billing-accounts-desktop-surface-map.json)。
 - 原型冻结：`lillian-maker/Sage-2.0@aecc23cbe39d7fb6e8e64454ac7a3592fa9e93f7`。只读源，不整分支覆盖当前账号分支或生产镜像。
@@ -82,7 +82,7 @@ source: human+ai
 ## 3. R1 · 本地核心垂直切片
 
 ### BR-03 · 数据根身份守卫
-- **仓／状态／依赖／P**：Sage；blocked；BR-02、BR-54–66；无，S＝01、48、55。
+- **仓／状态／依赖／P**：Sage；blocked；BR-02、BR-54–78；无，S＝01、48、55。
 - **类型／规模**：summary；仅汇总验收，不承担产品实现。子票完成不自动解除未展开实施义务。
 - **允许／复用**：[根归属子票据](2026-11-26-sage-root-ownership-tickets.md)、已签认设计O01–O22、具名实施票证据与既有验收支撑；不在本票捎带修产品。
 - **任务**：核对前置实证与实施展开；将全部必需实施票纳入直接依赖；逐项核对同版本unit负例、故障注入、跨进程和冻结签名App证据；验证不回退清单；仅在全部义务verified和最终判据完成后收口。
