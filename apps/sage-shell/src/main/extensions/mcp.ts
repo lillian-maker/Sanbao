@@ -22,10 +22,10 @@
  * waterfall (policy `ask`) — the catalog says so verbatim rather than implying a separate
  * MCP grant exists.
  */
-import { randomUUID } from 'node:crypto'
-import { existsSync, readFileSync, renameSync, rmSync, statSync, writeFileSync, mkdirSync } from 'node:fs'
+import { existsSync, readFileSync, rmSync, statSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { dirname, join, sep } from 'node:path'
+import { join, sep } from 'node:path'
+import { writeAtomicJson0600 } from '../../persistence/atomic-json-store.js'
 
 import { LOCAL_PATCH_FILE, type SagePaths } from '../../profile/paths.js'
 import { applyLocalPatchRemint, type LocalPatchWriteOutcome } from '../runtime/generation-remint.js'
@@ -124,16 +124,7 @@ function readLayer(file: string): LayerRead {
 }
 
 function writeLayer(file: string, rows: readonly unknown[]): boolean {
-  const tmp = `${file}.${randomUUID()}.tmp`
-  try {
-    mkdirSync(dirname(file), { recursive: true, mode: 0o700 })
-    writeFileSync(tmp, JSON.stringify(rows, null, 2), { encoding: 'utf8', mode: 0o600, flag: 'wx' })
-    renameSync(tmp, file)
-    return true
-  } catch {
-    try { rmSync(tmp, { force: true }) } catch {}
-    return false
-  }
+  return writeAtomicJson0600(file, rows).ok
 }
 
 /** The exact config the plugin's Schemastery schema consumes — nothing else crosses. */
@@ -261,7 +252,7 @@ export function createMcpStore(deps: McpStoreDeps) {
     const next = rows.rows.filter((row) => mcpRow(row)?.id !== id)
     next.push({ insert: [{ id, name: MCP_CLIENT_PACKAGE, config }] })
     const fallback = { id, serverName: config.serverName as string, transport: config.transport as 'stdio', state: 'saved' as const, tools: [] }
-    const serialized = JSON.stringify(next, null, 2)
+    const serialized = `${JSON.stringify(next, null, 2)}\n`
     // Identical bytes already durable: no write, no generation churn.
     if (existsSync(file) && readFileSync(file, 'utf8') === serialized) {
       const live = await liveTools()
@@ -293,7 +284,7 @@ export function createMcpStore(deps: McpStoreDeps) {
       }
       return { state: 'deleted', id: wanted }
     }
-    const serialized = JSON.stringify(next, null, 2)
+    const serialized = `${JSON.stringify(next, null, 2)}\n`
     const outcome = await remint({
       patchBytes: Buffer.from(serialized, 'utf8'),
       writePatch: () => writeLayer(file, next),

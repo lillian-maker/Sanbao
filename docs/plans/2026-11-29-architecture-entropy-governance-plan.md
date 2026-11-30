@@ -146,6 +146,7 @@ source: human+ai
 | 2026-11-30 | G-09 第一子批 | canonical 迁到 `persistence/atomic-json-store.ts`；新增 `writeAtomicJson0600Fsync`；7 个文件、8 个写点迁移；粗特征手写原子写 35 → 28；`ATOMIC_WRITE_DEBT` 28 条进门禁。第一次 `pnpm run gate` 65/66（load 29.28 下 `business-matter-event-store-process` readiness 断言失败，因果未证实）；第二次 `pnpm run gate` 66/66，objects 1301/1301，退出码 0 | [ADR-0572](../adr/ADR-0572.md)、[Note](../notes/implemented/architecture/2026-11-30-atomic-json-write-single-source.md) |
 | 2026-11-30 | G-12 初扫 | 完成环境变量与日志 30 分钟级变体扫描；扫描结果写入 §5c；未做迁移决策，未跑门禁 | 本文件 §5c |
 | 2026-11-30 | G-09 AW-01 | 原子写债务方案、规格与票据落盘；28 个债务文件逐写点台账完成。读数：AW-02A 完整文件候选 9 个，plain JSON throw 1 个，sealed/pre-serialized/compact 混合 13 个，硬化写 2 个，raw/fsync/轮转混合 3 个。未改生产代码，未跑门禁 | §5b、[方案](2026-11-30-atomic-write-debt-plan.md)、[票据](2026-11-30-atomic-write-debt-tickets.md) |
+| 2026-11-30 | G-09 AW-02A | plain JSON boolean-failure 族迁移完成：9 个文件、10 个写点并入 canonical；无尾换行收敛为 canonical 字节形状；`ATOMIC_WRITE_DEBT` 28→19；`pnpm run gate` 66/66、objects 1301/1301、退出码 0 | [ADR-0573](../adr/ADR-0573.md)、[Note](../notes/implemented/architecture/2026-11-30-atomic-write-plain-json-family.md) |
 
 ## 5. 待确认
 
@@ -235,6 +236,14 @@ source: human+ai
 5. `createDeviceSealer` 输出是 compact JSON envelope bytes。AW-03 的自然候选是 bytes/text 级原子写 primitive，而不是把 sealed bytes 当 JSON value。
 6. `plugin-install.ts` 同一 patch 文件同时存在 async fsync 写与 sync 非 fsync 写。AW-05 必须先决定这是有意双耐久还是漂移。
 7. `commerce-session-bridge.ts` 的 raw writeback 保留目标文件 mode。它不是 0600 JSON store，不能并入现行 canonical。
+
+### AW-02A 结果（2026-11-30，ADR-0573）
+
+- 已迁移 9 个文件、10 个写点：`extensions.ts`（2）、`mcp.ts`、`matter-admin.ts`、`feedback.ts`、`input-selections.ts`、`message-flags.ts`、`plans.ts`、`session-edits.ts`、`side-chats.ts`。
+- canonical 末尾换行是本族唯一字节形状；下一次写入的精确文件字节有意改变，JSON.parse 语义不变。
+- `mcp.ts` 的 no-op 比较与 generation remint `patchBytes` 现在使用同一 canonical 字节形状。
+- `ATOMIC_WRITE_DEBT` 当前 19 个文件；名单外同形副本 0 个。
+- `session-channel.ts` 留在 AW-02B；`artifacts.ts`、`plugin-install.ts`、`schedule-source.ts` 不做部分迁移。
 
 ## 5c. G-12 环境变量与日志变体初扫（2026-11-30）
 

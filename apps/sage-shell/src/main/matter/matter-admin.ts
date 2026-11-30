@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto"
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs"
-import { dirname } from "node:path"
+import { existsSync, readFileSync, renameSync } from "node:fs"
+import { writeAtomicJson0600 } from '../../persistence/atomic-json-store.js'
 /** Ticket 029 (FW-030, US-150~154): matter administration — recoverable archive, service-
  *  adjudicated rename, per-target batch.
  *
@@ -110,22 +110,13 @@ export function createMatterAdmin(deps: MatterAdminDeps): MatterAdminStore {
   }
   const persist = (): boolean => {
     if (deps.filePath === undefined) return true
-    const tmp = `${deps.filePath}.${randomUUID()}.tmp`
-    try {
-      mkdirSync(dirname(deps.filePath), { recursive: true, mode: 0o700 })
-      writeFileSync(tmp, JSON.stringify({
-        schemaVersion: 1,
-        entries: [...entries.values()],
-        trail,
-        pinned: [...pinned],
-        readAt: Object.fromEntries(readAt),
-      }, null, 2), { encoding: 'utf8', mode: 0o600, flag: 'wx' })
-      renameSync(tmp, deps.filePath)
-      return true
-    } catch {
-      try { rmSync(tmp, { force: true }) } catch {}
-      return false
-    }
+    return writeAtomicJson0600(deps.filePath, {
+      schemaVersion: 1,
+      entries: [...entries.values()],
+      trail,
+      pinned: [...pinned],
+      readAt: Object.fromEntries(readAt),
+    }).ok
   }
 
   const note = (record: MatterAdminTrailRecord): void => {

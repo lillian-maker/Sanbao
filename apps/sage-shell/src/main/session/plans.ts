@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
-import { dirname } from 'node:path'
+import { existsSync, readFileSync, renameSync } from 'node:fs'
+import { writeAtomicJson0600 } from '../../persistence/atomic-json-store.js'
 /** Ticket 032 (US-165~167): the plan as a deliverable — the Sage-owned plan record, its step
  *  readiness, and the two-stage step dispatch that rides the shared confirmation store.
  *
@@ -109,16 +109,7 @@ export function createPlans(deps: PlansDeps): PlansStore {
   }
   const persist = (): boolean => {
     if (deps.filePath === undefined) return true
-    const tmp = `${deps.filePath}.${randomUUID()}.tmp`
-    try {
-      mkdirSync(dirname(deps.filePath), { recursive: true, mode: 0o700 })
-      writeFileSync(tmp, JSON.stringify({ schemaVersion: 1, plans }, null, 2), { encoding: 'utf8', mode: 0o600, flag: 'wx' })
-      renameSync(tmp, deps.filePath)
-      return true
-    } catch {
-      try { rmSync(tmp, { force: true }) } catch {}
-      return false
-    }
+    return writeAtomicJson0600(deps.filePath, { schemaVersion: 1, plans }).ok
   }
   const pending = new Map<string, PendingStepRecord>()
   let lastStepRun: PlanStepRunView | null = null

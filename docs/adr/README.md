@@ -4,6 +4,7 @@
 
 | 编号 | 标题 | 状态 | 决策记录 |
 | --- | --- | --- | --- |
+| ADR-0573 | plain JSON boolean-failure 原子写族并入 canonical：9 个完整文件、10 个写点迁移；无尾换行收敛为 canonical 末尾换行；mcp no-op 与 remint patchBytes 对齐真实落盘字节；`ATOMIC_WRITE_DEBT` 28→19，throw 与混合文件继续留债。 | accepted（2026-11-30） | [Note](../notes/implemented/architecture/2026-11-30-atomic-write-plain-json-family.md) |
 | ADR-0572 | JSON 原子写唯一实现迁到 `persistence/atomic-json-store.ts`；`writeAtomicJson0600` 保持非 fsync，`writeAtomicJson0600Fsync` 为显式 fsync 变体；首批迁移 7 个文件、8 个写点；`ATOMIC_WRITE_DEBT` 登记 28 个未迁移文件且只减不增；取代 ADR-0551/0552 的旧归属路径表述。 | accepted（2026-11-30） | [Note](../notes/implemented/architecture/2026-11-30-atomic-json-write-single-source.md) |
 | ADR-0571 | 基座版本单一来源：`package.json` 的 `@deepseek-ai/dsh-*` pin 为唯一人工编辑的家；`src/base/dsh-peer-version.ts` 为编译期镜像（放 base 层使每层可达）；copy 字面值 6 处改插值；生成器私有常量与生成文件再导出删除；新门禁 `base-version-single-source` 核验三方一致并禁字面值回流；emitter 出处、per-package 制品、registry 策展记录证实为异义事实保持独立。 | accepted（2026-11-30） | [Note](../notes/implemented/architecture/2026-11-30-base-version-single-source.md) |
 | ADR-0570 | `exactRecord` 两族分置：族 A 归一 `security/exact-record.ts`（8 → 1）；族 B/C 改名 `exactKeyRecord` 归一 `security/exact-key-record.ts`（4 → 2，含第二条登记例外）；两族接受集不同禁止合并；新增语义同形扫描防异名副本；G-04 收官。 | accepted（2026-11-30） | [Note](../notes/implemented/architecture/2026-11-30-canonical-exact-record.md) |

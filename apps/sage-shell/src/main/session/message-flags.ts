@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto"
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs"
-import { dirname } from "node:path"
+import { existsSync, readFileSync, renameSync } from "node:fs"
+import { writeAtomicJson0600 } from '../../persistence/atomic-json-store.js'
 /** A2-5 (Figma 回复菜单「标为重要」): a per-matter set of flagged message keys.
  *
  * The flag is a durable user annotation, not a message rewrite: keys are composed here from a
@@ -72,16 +72,11 @@ export function createMessageFlags(deps: MessageFlagsDeps): MessageFlagsStore {
   }
   const persist = (): boolean => {
     if (deps.filePath === undefined) return true
-    const tmp = `${deps.filePath}.${randomUUID()}.tmp`
     try {
-      mkdirSync(dirname(deps.filePath), { recursive: true, mode: 0o700 })
       const obj: Record<string, string[]> = {}
       for (const [k, v] of flags.entries()) obj[k] = v
-      writeFileSync(tmp, JSON.stringify({ schemaVersion: 1, flags: obj }, null, 2), { encoding: 'utf8', mode: 0o600, flag: 'wx' })
-      renameSync(tmp, deps.filePath)
-      return true
+      return writeAtomicJson0600(deps.filePath, { schemaVersion: 1, flags: obj }).ok
     } catch {
-      try { rmSync(tmp, { force: true }) } catch {}
       return false
     }
   }

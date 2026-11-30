@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto"
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs"
-import { dirname } from "node:path"
+import { existsSync, readFileSync, renameSync } from "node:fs"
+import { writeAtomicJson0600 } from '../../persistence/atomic-json-store.js'
 /** Ticket 048 (US-223/224): the feedback entry — user text + structured diagnostics only.
  *
  * The rules the ticket names:
@@ -88,16 +88,7 @@ export function createFeedback(deps: FeedbackDeps): FeedbackStore {
   }
   const persist = (): boolean => {
     if (deps.filePath === undefined) return true
-    const tmp = `${deps.filePath}.${randomUUID()}.tmp`
-    try {
-      mkdirSync(dirname(deps.filePath), { recursive: true, mode: 0o700 })
-      writeFileSync(tmp, JSON.stringify({ schemaVersion: 1, receipts, submissions }, null, 2), { encoding: 'utf8', mode: 0o600, flag: 'wx' })
-      renameSync(tmp, deps.filePath)
-      return true
-    } catch {
-      try { rmSync(tmp, { force: true }) } catch {}
-      return false
-    }
+    return writeAtomicJson0600(deps.filePath, { schemaVersion: 1, receipts, submissions }).ok
   }
   const effectiveSink: FeedbackSink | undefined = deps.sink ?? (deps.filePath === undefined ? undefined : (payload: FeedbackPayload) => {
     submissions.push(payload)

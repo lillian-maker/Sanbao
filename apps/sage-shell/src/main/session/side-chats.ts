@@ -14,9 +14,8 @@
  * - bringing text back to the main chat is an explicit act that rides the ONE main send path
  *   (ack ≠ execution and all) — there is no automatic merge anywhere (US-105).
  */
-import { randomUUID } from 'node:crypto'
-import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { readFileSync } from 'node:fs'
+import { writeAtomicJson0600 } from '../../persistence/atomic-json-store.js'
 
 import type {
   SessionChannelEntry,
@@ -148,26 +147,16 @@ export function createSideChats(deps: SideChatsDeps): SideChats {
         records.push({ ...entry, execution: 'not-read', lastTurnEnd: null })
       }
     }
-    const temporary = `${deps.file}.${randomUUID()}.tmp`
-    try {
-      const grouped: Record<string, PersistedSideChat[]> = {}
-      for (const record of records) {
-        ;(grouped[record.matterRef] ??= []).push({
-          sideChatId: record.sideChatId,
-          sessionId: record.sessionId,
-          atSeq: record.atSeq,
-          createdAt: record.createdAt,
-        })
-      }
-      mkdirSync(join(deps.file, '..'), { recursive: true, mode: 0o700 })
-      writeFileSync(temporary, JSON.stringify(grouped, null, 2), { mode: 0o600, flag: 'wx' })
-      renameSync(temporary, deps.file)
-      return true
-    } catch {
-      return false
-    } finally {
-      try { rmSync(temporary, { force: true }) } catch { /* best-effort cleanup */ }
+    const grouped: Record<string, PersistedSideChat[]> = {}
+    for (const record of records) {
+      ;(grouped[record.matterRef] ??= []).push({
+        sideChatId: record.sideChatId,
+        sessionId: record.sessionId,
+        atSeq: record.atSeq,
+        createdAt: record.createdAt,
+      })
     }
+    return writeAtomicJson0600(deps.file, grouped).ok
   }
 
   const find = (sideChatId: string): LiveRecord | undefined => records.find((record) => record.sideChatId === sideChatId)

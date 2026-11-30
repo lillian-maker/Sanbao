@@ -13,9 +13,9 @@
  *   optionally `insert:`-wrapped) -> read with those items;
  * - anything else fails closed under a code that names the exact shape it did not understand.
  */
-import { randomUUID } from 'node:crypto'
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { existsSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { writeAtomicJson0600 } from '../../persistence/atomic-json-store.js'
 
 import type { ExtensionEntry, ExtensionsCategoryState, ExtensionsStoreStatus } from '../../appservice/contracts.js'
 
@@ -148,9 +148,7 @@ export function writeExtensionsCategoryLayer(
   const target = category === 'plugins'
     ? join(paths.root, LOCAL_PATCH_FILE)
     : join(paths.root, 'extensions', `${category}.json`)
-  const tmp = `${target}.${randomUUID()}.tmp`
   try {
-    mkdirSync(dirname(target), { recursive: true, mode: 0o700 })
     const incomingIds = new Set(items.map((item) => item.id.trim()))
     let preserved: unknown[] = []
     if (existsSync(target)) {
@@ -178,11 +176,8 @@ export function writeExtensionsCategoryLayer(
         }],
       })),
     ]
-    writeFileSync(tmp, JSON.stringify(payload, null, 2), { encoding: 'utf8', mode: 0o600, flag: 'wx' })
-    renameSync(tmp, target)
-    return true
+    return writeAtomicJson0600(target, payload).ok
   } catch {
-    try { rmSync(tmp, { force: true }) } catch {}
     return false
   }
 }
@@ -196,7 +191,6 @@ export function removeExtensionsCategoryEntry(
   if (trimmed === '' || trimmed.length > 128) return false
   const target = join(paths.root, 'extensions', `${category}.json`)
   if (!existsSync(target)) return true
-  const tmp = `${target}.${randomUUID()}.tmp`
   try {
     const raw = readFileSync(target, 'utf8').trim()
     if (raw === '' || raw === '[]') return true
@@ -206,11 +200,8 @@ export function removeExtensionsCategoryEntry(
       const dec = declaredEntries(el)
       return dec === undefined || !dec.some((d) => d.id === trimmed)
     })
-    writeFileSync(tmp, JSON.stringify(remaining, null, 2), { encoding: 'utf8', mode: 0o600, flag: 'wx' })
-    renameSync(tmp, target)
-    return true
+    return writeAtomicJson0600(target, remaining).ok
   } catch {
-    try { rmSync(tmp, { force: true }) } catch {}
     return false
   }
 }

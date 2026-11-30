@@ -21,6 +21,7 @@ import { createPlans } from '../src/main/session/plans.js'
 import { persistQoderDomainArtifacts } from '../src/main/commerce/qoder-domain-stores.js'
 import { createSessionEdits } from '../src/main/session/session-edits.js'
 import { createFileReferences } from '../src/main/workspace/workspace-files.js'
+import { writeExtensionsCategoryLayer } from '../src/main/extensions/extensions.js'
 import { resolveSagePaths } from '../src/profile/paths.js'
 
 const tempDirs: string[] = []
@@ -100,6 +101,17 @@ describe('B3-4 / B3-5 / B3-6: structured write failure across all 10 stores and 
       expect(statSync(target).mode & 0o777).toBe(0o600)
     }
     expect(readdirSync(dir).filter((name) => name.includes('.tmp'))).toEqual([])
+  })
+
+  it('writes an extensions category layer in the canonical JSON byte shape', () => {
+    const dir = makeTempDir()
+    expect(writeExtensionsCategoryLayer({ root: dir } as never, 'skills', [{ id: 'skill-one', name: 'One' }])).toBe(true)
+    const target = join(dir, 'extensions', 'skills.json')
+    const text = readFileSync(target, 'utf8')
+    expect(text.endsWith('\n')).toBe(true)
+    expect(JSON.parse(text)).toEqual([{ insert: [{ id: 'skill-one', name: 'One' }] }])
+    expect(statSync(target).mode & 0o777).toBe(0o600)
+    expect(readdirSync(join(dir, 'extensions')).filter((name) => name.includes('.tmp'))).toEqual([])
   })
 
   it('returns persistence-unavailable and rolls back memory across all 10 stores when persistence fails', async () => {

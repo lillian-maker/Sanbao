@@ -22378,6 +22378,55 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0573",
+      "title": "ADR-0573 · plain JSON boolean-failure 原子写族并入 canonical，九文件毕业",
+      "status": "accepted（2026-11-30）",
+      "date": "2026-11-30",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "plain JSON 原子写族的唯一字节形状是 canonical 的两格缩进 JSON 加末尾一个换行；从无尾换行到该形状的精确字节变化是有意收敛。",
+          "constraints": [
+            "JSON.parse 语义不变",
+            "不新增 newline 配置开关"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "AW-02A 只迁移 AW-01 台账确认的 9 个完整文件候选共 10 个写点。",
+          "constraints": [
+            "extensions.ts 两个写点",
+            "其余 8 个文件各一个写点",
+            "混合文件不做部分迁移"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "AW-02A 保持 boolean 写失败形状；调用方只读取 writeAtomicJson0600 的 ok 字段。",
+          "constraints": [
+            "原实现也不向调用方暴露文件系统错误对象",
+            "不得把 false 改成 throw"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "main/extensions/mcp.ts 的 serialized no-op 比较与 generation remint patchBytes 必须使用 canonical 实际落盘字节。",
+          "constraints": [
+            "包含末尾换行",
+            "patchBytes 与写后文件字节一致"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "ATOMIC_WRITE_DEBT 因 AW-02A 从 28 个收缩到 19 个；session-channel.ts 与混合文件继续留债。",
+          "constraints": [
+            "只减不增",
+            "throw 错误形状与混合文件另行决策"
+          ]
+        }
+      ]
     }
   ]
 }

@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto"
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs"
-import { dirname } from "node:path"
+import { existsSync, readFileSync, renameSync } from "node:fs"
+import { writeAtomicJson0600 } from '../../persistence/atomic-json-store.js'
 import type { BridgeCaller } from '../runtime/bridge-answer.js'
 /** Ticket 036 (US-185~187): editing a sent message and resending the edited content.
  *
@@ -123,16 +123,11 @@ export function createSessionEdits(deps: SessionEditsDeps): SessionEditsStore {
   }
   const persist = (): boolean => {
     if (deps.filePath === undefined) return true
-    const tmp = `${deps.filePath}.${randomUUID()}.tmp`
     try {
-      mkdirSync(dirname(deps.filePath), { recursive: true, mode: 0o700 })
       const obj: Record<string, EditRecord[]> = {}
       for (const [k, v] of matters.entries()) obj[k] = v
-      writeFileSync(tmp, JSON.stringify({ schemaVersion: 1, matters: obj }, null, 2), { encoding: 'utf8', mode: 0o600, flag: 'wx' })
-      renameSync(tmp, deps.filePath)
-      return true
+      return writeAtomicJson0600(deps.filePath, { schemaVersion: 1, matters: obj }).ok
     } catch {
-      try { rmSync(tmp, { force: true }) } catch {}
       return false
     }
   }
