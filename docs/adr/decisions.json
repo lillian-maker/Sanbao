@@ -22533,6 +22533,61 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0576",
+      "title": "ADR-0576 · slash 命令 attempt 由自身 command/done 闭合；context 位通知不阻塞首发",
+      "status": "accepted（2026-11-30）",
+      "date": "2026-11-30",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "slash 命令发送继续开 attempt，并由该命令自身持久化的 command/done 闭合。",
+          "constraints": [
+            "不以 commands/execute 的应答直接闭合",
+            "success 记 attempt-succeeded",
+            "error 记 runtime 来源的 attempt-failed"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "Host commands/execute 原样回传执行器 commandId；不合格的标识不回传，不截断。",
+          "constraints": [
+            "非空",
+            "不超过 200 字符",
+            "无首尾空白与控制字符"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "会话通道按派生请求 id 在进程内保存 commandId，最多 64 条；重启后由 orphan-process-restart 裁决负责。",
+          "constraints": [
+            "不按最新命令推断配对"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "session/durable-command 是只读 Host 端点，只证明 seq 处存在同一 commandId 的 command/done 并返回 kind。",
+          "constraints": [
+            "不返回命令正文",
+            "provider 缺失回答 bridge-provider-unavailable"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "send reconcile 在回合执行检查之后调用命令闭合器；reconcile 自身不写闭合事件。",
+          "constraints": [
+            "执行中的回合不被打断"
+          ]
+        },
+        {
+          "id": "D6",
+          "text": "isIdleFirstSend 只把 queued 与 steering 占位视为阻塞，context 占位不阻塞首发。",
+          "constraints": [
+            "待继续项与 pending-store 读失败仍阻塞"
+          ]
+        }
+      ]
     }
   ]
 }

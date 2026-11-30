@@ -21,6 +21,7 @@ import { readSessionBindings } from './session/session-bindings.js'
 import { createSessionTurnClose } from './session/session-turn-close.js'
 import { createSessionControlCloseRecorder } from './session/session-control-close.js'
 import { createSessionSendReconcile } from './session/session-send-reconcile.js'
+import { createSessionCommandClose } from './session/session-command-close.js'
 import type { SessionSendState } from './session/session-prompt-dispatch.js'
 import type { SessionPromptAttemptStorePort } from './session/session-prompt-attempt-store.js'
 import { createInputSelections } from './session/input-selections.js'
@@ -150,8 +151,36 @@ export function createSessionAttemptAdjudication(deps: {
     readPersistedTurnEnd,
     onAdjudicated: deps.onTurnAdjudicated,
   })
+  // ADR-0576: the `/`-command attempt closes on its own durable command/done.
+  const latestPage = async (matterRef: string): Promise<{ readonly sessionId: string, readonly records: readonly unknown[] } | undefined> => {
+    const sessionId = readSessionId(matterRef)
+    if (sessionId === undefined) return undefined
+    try {
+      const answer = await deps.host.bridgeCall('session/page', [{ sessionId, maxMessages: 200 }]) as { ok?: unknown, result?: { records?: unknown } }
+      return answer?.ok === true && Array.isArray(answer.result?.records) ? { sessionId, records: answer.result.records } : undefined
+    } catch {
+      return undefined
+    }
+  }
+  const closeCommand = createSessionCommandClose({
+    attempts: deps.attempts,
+    now: () => new Date().toISOString(),
+    commandOf: (requestId) => deps.sessionChannel().commandOf?.(requestId),
+    readLatestPage: latestPage,
+    readPersistedCommandDone: async ({ matterRef, sessionId, seq, commandId }) => {
+      if (readSessionId(matterRef) !== sessionId) return undefined
+      try {
+        const answer = await deps.host.bridgeCall('session/durable-command', [{ sessionId, seq, commandId }]) as { ok?: unknown, result?: { persisted?: unknown, kind?: unknown } }
+        const kind = answer?.ok === true && answer.result?.persisted === true ? answer.result.kind : undefined
+        return kind === 'success' || kind === 'error' ? kind : undefined
+      } catch {
+        return undefined
+      }
+    },
+  })
   const sessionSendReconcile = createSessionSendReconcile({
     attempts: deps.attempts,
+    closeCommand,
     readChannel: (matterRef: string) => deps.sessionChannel().read({ matterRef }),
     close: sessionTurnClose,
     closeOrphanUnknown: createSessionControlCloseRecorder({ attempts: deps.attempts, now: () => new Date().toISOString() }),

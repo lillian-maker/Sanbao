@@ -287,6 +287,12 @@ function isAdoptablePath(value: unknown): value is string {
     && value.startsWith('/') && !value.includes('\u0000') && value.length <= 4096
 }
 
+/** ADR-0576: a command lifecycle pairing id is an identity — exact or absent, never clipped. */
+function exactCommandId(value: unknown): string | null {
+  return typeof value === 'string' && value !== '' && value.length <= 200 && value === value.trim()
+    && !/[\u0000-\u001f\u007f]/u.test(value) ? value : null
+}
+
 /** One bounded display string from a catalog entry; blank becomes null, overlong is clipped. */
 function boundedLabel(value: unknown, max: number): string | null {
   if (typeof value !== 'string') return null
@@ -1271,7 +1277,10 @@ export async function resolveBridgeCall(ctx: BridgeContext, endpoint: string, pa
       if (!isRecord(value) || !isRecord(value.result)) return { ok: false, code: 'bridge-command-unreadable' }
       const result = value.result
       if (result.kind !== 'success' && result.kind !== 'error') return { ok: false, code: 'bridge-command-unreadable' }
-      return crossable({ kind: result.kind, text: boundedLabel(result.text, 16000) })
+      // ADR-0576: the lifecycle pairing id crosses verbatim, so main can bind the durable
+      // `command/done` to the send that ran it. An identity is never clipped.
+      const commandId = exactCommandId(value.commandId)
+      return crossable({ kind: result.kind, text: boundedLabel(result.text, 16000), ...(commandId === null ? {} : { commandId }) })
     } catch {
       return { ok: false, code: 'bridge-provider-failed' }
     } finally {
@@ -1934,6 +1943,42 @@ export async function resolveBridgeCall(ctx: BridgeContext, endpoint: string, pa
       cancellation.abort()
       // A read handle owns local resources; close is idempotent and must run even on refusal. A
       // close failure never flips the already-decided answer.
+      if (handle !== undefined) await handle.close().catch(() => undefined)
+    }
+  }
+
+  if (endpoint === 'session/durable-command') {
+    const record = readWorkspaceRequest(payload, ['sessionId', 'seq', 'commandId'])
+    if (record === undefined) return { ok: false, code: 'bridge-payload-invalid' }
+    if (!isWorkspaceRef(record.sessionId)) return { ok: false, code: 'bridge-workspace-ref-invalid' }
+    const commandId = exactCommandId(record.commandId)
+    if (typeof record.seq !== 'number' || !Number.isSafeInteger(record.seq) || record.seq < 0
+      || Object.is(record.seq, -0) || commandId === null) return { ok: false, code: 'bridge-payload-invalid' }
+    const persistence = ctx.get('sessionPersistence') as Partial<SessionPersistenceProvider> | undefined
+    if (typeof persistence?.open !== 'function') return { ok: false, code: 'bridge-provider-unavailable' }
+    const cancellation = new AbortController()
+    let handle: SessionPersistenceReadHandle | undefined
+    try {
+      // Same read face as session/durable-end: one stored event at `seq`, or nothing yet.
+      const opened = await persistence.open(record.sessionId as string, 'read', { signal: cancellation.signal })
+      if (!isRecord(opened) || opened.id !== record.sessionId
+        || typeof opened.read !== 'function' || typeof opened.close !== 'function') {
+        return { ok: false, code: 'bridge-session-not-durable' }
+      }
+      handle = opened as unknown as SessionPersistenceReadHandle
+      const slice = await handle.read(record.seq, 1, { signal: cancellation.signal })
+      const events = isRecord(slice) && Array.isArray(slice.events) ? slice.events : undefined
+      const done = events?.[0]
+      const data = isRecord(done) && isRecord(done.data) ? done.data : undefined
+      if (!isRecord(done) || done.type !== 'command/done' || done.seq !== record.seq
+        || data?.commandId !== commandId || (data.kind !== 'success' && data.kind !== 'error')) {
+        return { ok: false, code: 'bridge-session-not-durable' }
+      }
+      return { ok: true, result: { persisted: true, kind: data.kind } }
+    } catch {
+      return { ok: false, code: 'bridge-session-not-durable' }
+    } finally {
+      cancellation.abort()
       if (handle !== undefined) await handle.close().catch(() => undefined)
     }
   }

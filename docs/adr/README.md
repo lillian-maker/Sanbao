@@ -4,6 +4,7 @@
 
 | 编号 | 标题 | 状态 | 决策记录 |
 | --- | --- | --- | --- |
+| ADR-0576 | slash 命令 attempt 由自身持久化的 `command/done` 闭合（方案 b）：Host `commands/execute` 回传精确 `commandId`，新增只读端点 `session/durable-command`，`session-command-close.ts` 页面与存储两次核对后写闭合事件，send reconcile 在回合执行检查后调用；`isIdleFirstSend` 不再把 `context` 占位当阻塞。 | accepted（2026-11-30） | [Note](../notes/implemented/architecture/2026-11-30-slash-command-attempt-closure.md) |
 | ADR-0575 | 桌面端全应用卖家语文案统一与九轮视觉改造：新建 `ui/copy-catalog.ts` 重构 12 域卖家文案（可见字数净减 3,278）；6 样式表 4px 栅格统一、系统字体优先栈、`box-shadow` 焦环、按压 `scale(0.96)`、弹窗 `0.8→1` 入场、图标 `1.5px` 与去卡片嵌套；保持与 `ADR-0546` `M1` 及 `G-09`/`G-12` 并行零冲突。 | accepted（2026-11-30） | [Note](../notes/implemented/surface/2026-11-30-desktop-seller-copy-and-visual-overhaul.md) |
 | ADR-0574 | session bindings 原子写并入 canonical：plain JSON throw 写点的原错误对象证实只在内部控制流出现；写失败公开形状保持 `session-binding-outcome-unknown`；`ATOMIC_WRITE_DEBT` 19→18，AW-02 系列闭合。 | accepted（2026-11-30） | [Note](../notes/implemented/architecture/2026-11-30-atomic-write-session-bindings.md) |
 | ADR-0573 | plain JSON boolean-failure 原子写族并入 canonical：9 个完整文件、10 个写点迁移；无尾换行收敛为 canonical 末尾换行；mcp no-op 与 remint patchBytes 对齐真实落盘字节；`ATOMIC_WRITE_DEBT` 28→19，throw 与混合文件继续留债。 | accepted（2026-11-30） | [Note](../notes/implemented/architecture/2026-11-30-atomic-write-plain-json-family.md) |
@@ -34,7 +35,7 @@
 | ADR-0547 | X-C04–X-C06 使渲染包预算上调至 5,430,000 字节，构建期硬校验保留。 | accepted（2026-11-28） | [Note](../notes/implemented/architecture/2026-11-28-desktop-bundle-budget-xc04.md) |
 | ADR-0545 | BR-40 外观页使渲染包预算上调至 5,420,000 字节，构建期硬校验保留。 | accepted（2026-11-27） | [Note](../notes/implemented/architecture/2026-11-27-desktop-bundle-budget-br40.md) |
 | ADR-0546 | 会话层业务化改版：自研会话装配层（统一节点模型 + 卡片注册表，借 assistant-ui 契约与 Orca 交互，不引依赖）；过程一句话 + 点开看步骤；审批/澄清替换输入框并留回执；主列成果卡 + 右栏自动预览；模型生成后续建议默认开启；右栏 4 标签；侧栏等你处理；main 层小幅扩展不动 pin；W1 降噪 → W2 重构 → W3 增强；规范面 `docs/specs/2026-11-26-chat-ui-business-ux-spec.md`。异机交接（原编号 0542，2026-11-28 重编号迁入本仓）。 | accepted（2026-11-26；未实施） | [Note](../notes/proposed/surface/2026-11-26-chat-ui-business-ux.md) |
-| ADR-0548 | session-core 保护效应 persist 分流：决定/控制类操作不铸 attempt（session-op-recorded 事件）；persist 按 createsAttempt=send 分流，evidence 封印保留，射程两段（session 家族先修、非 session 家族走独立治理票）；修订 ADR-0288 D2、扩展 ADR-0293 D5 pin。上游缺陷票 Sanbao#1。 | accepted（2026-11-29 用户签认） | [Note](../notes/proposed/architecture/2026-11-28-sanbao1-approval-persist-design-gap.md) |
+| ADR-0548 | session-core 保护效应 persist 分流：决定/控制类操作不铸 attempt（session-op-recorded 事件）；persist 按 createsAttempt=send 分流，evidence 封印保留，射程两段（session 家族先修、非 session 家族走独立治理票）；修订 ADR-0288 D2、扩展 ADR-0293 D5 pin。上游缺陷票 Sanbao#1。 | accepted（2026-11-29 用户签认） | [Note](../notes/implemented/architecture/2026-11-28-sanbao1-approval-persist-design-gap.md) |
 | ADR-0544 | 桌面渲染包体预算上调至 5,410,000 字节，并由构建脚本硬校验。 | accepted（2026-11-27） | [Note](../notes/implemented/architecture/2026-11-27-desktop-bundle-budget.md) |
 | ADR-0543 | 单数据根归属设计签认：加密映射、业务激活前核验、运行期独占、登出/drain与受控恢复边界。 | accepted（2026-11-26；设计签认，未实现） | [Note](../notes/proposed/architecture/2026-11-26-sage-root-ownership.md) |
 | ADR-0542 | billing-accounts 桌面复用升级；目标参照、本地业务与云商务、跨主体禁止接管及分批验收边界。 | accepted（2026-11-26；未实施） | [Note](../notes/proposed/architecture/2026-11-26-billing-accounts-desktop-reuse.md) |

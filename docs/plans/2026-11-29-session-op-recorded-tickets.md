@@ -12,7 +12,7 @@ source: human+ai
 
 # ADR-0548 执行票据
 
-上游：[ADR-0548 草稿](../adr/ADR-0548.md)、[根因 Note](../notes/proposed/architecture/2026-11-28-sanbao1-approval-persist-design-gap.md)。
+上游：[ADR-0548 草稿](../adr/ADR-0548.md)、[根因 Note](../notes/implemented/architecture/2026-11-28-sanbao1-approval-persist-design-gap.md)。
 执行纪律：S1 与 S2 触及单 writer 锁点文件，串行执行，一次一个 writer；S3/S4 可并行。每票独立 Red/Green，红灯须按 mtime 归因后再修。
 
 ## 执行状态（2026-11-29）
@@ -24,7 +24,7 @@ source: human+ai
 | S1 | 已完成 | 域函数名为 `recordSessionDecision`；载荷为扁平形状，身份字段是 `requestId`（票面写 `decisionId`）；投影进 `sessionOps[]`。 |
 | S2 | 已完成 | requirement 声明门对所有操作保留（票面 S2-2 写「包进 `if (createsAttempt)`」，与 ADR-0548 D6 冲突）；另删除 dispatch 内的控制操作同步闭合（票面未列）。 |
 | S3 | 关闭，不执行 | 用户已签认。执行前逐项核实：票面点名的操作不经 persist 步，扩充快照不解锁任何操作。见 [ADR-0559](../adr/ADR-0559.md)。 |
-| S4 | 部分完成 | S4-1 词表 pin 已为 14 型。S4-2 实机验证已通过（读数见实施记录）。S4-3 `gate:full` 未运行。S4-4 根因 Note 仍在 `proposed/`。 |
+| S4 | 已完成 | S4-1 词表 pin 已为 14 型。S4-2 实机验证已通过（读数见实施记录）。S4-3 `gate:full` 于 2026-11-30 在 `51c1a9f2e` 运行：67/67，objects 1303/1303，退出码 0。S4-4 根因 Note 已移入 `implemented/`；第二表现由 [ADR-0576](../adr/ADR-0576.md) 处置。 |
 
 ## S1 · 域内核事件 + codec + projector（一票，fits-one-run）
 

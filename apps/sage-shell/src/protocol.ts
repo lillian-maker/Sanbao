@@ -295,6 +295,8 @@ export const BRIDGE_ENDPOINTS: Readonly<Record<string, 'read' | 'interactive' | 
   'session/rename': 'write',
   /** Exact persisted turn-end proof; no session content crosses this bridge reply. */
   'session/durable-end': 'read',
+  /** ADR-0576: exact persisted `command/done` proof for one commandId; returns only its kind. */
+  'session/durable-command': 'read',
   'session/follow': 'stream',
   // Ticket 006: stop cancels the active turn; the queue drain removes still-pending occurrences
   // so a paused Sage leaves nothing in the inbox that a later kick could consume; `control`

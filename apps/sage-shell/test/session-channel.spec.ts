@@ -1193,6 +1193,17 @@ describe('batch C: session title, command outcomes and the web_fetch link card',
     expect(calls.filter((call) => call.endpoint === 'commands/execute')).toHaveLength(1)
   })
 
+  it('keeps the command pairing id for the send request id that ran it (ADR-0576)', async () => {
+    const { channel: instance } = await channel({
+      'session/create': { ok: true, result: { sessionId: 'session-1' } },
+      'commands/execute': { ok: true, result: { kind: 'success', text: 'done', commandId: 'cmd-7' } },
+    })
+    const outcome = await instance.send({ matterRef: 'receipt:1', workspaceRoot: '/a', text: '/permission read-only', requestId: 'req-sage.x' })
+    expect(outcome).toMatchObject({ state: 'accepted', requestId: 'req-sage.x' })
+    expect(instance.commandOf?.('req-sage.x')).toBe('cmd-7')
+    expect(instance.commandOf?.('req-other')).toBeUndefined()
+  })
+
   it('refuses an unresolved command by name without sending anything to the model', async () => {
     const { channel: instance, calls } = await channel({
       'session/create': { ok: true, result: { sessionId: 'session-1' } },

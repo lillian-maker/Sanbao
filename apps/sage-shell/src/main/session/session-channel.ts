@@ -238,6 +238,9 @@ export interface SessionChannel {
    *  on purpose: the edit store resolves a message's original text from what the log last said,
    *  never from a client-supplied claim. Empty until the first read. */
   readonly transcriptOf: (matterRef: string) => readonly SessionChannelEntry[]
+  /** ADR-0576: the command pairing id a `/`-send ran under, keyed by that send's request id.
+   *  In-process only; after a restart the pre-boot orphan adjudication owns the attempt. */
+  readonly commandOf?: (requestId: string) => string | undefined
   /** C14 (ADR-0546 B3): rename this matter's bound session — the base writes the durable
    *  `session/title` event; the next read's `sessionTitle` carries the new title. Refuses
    *  with the binding's own code when the matter has no session yet (nothing to rename).
@@ -398,8 +401,10 @@ const ROUTE_UNUSABLE_CODES = new Set([
     }
   }
 
+  const commandRuns = new Map<string, string>()
   return {
     ensureSession,
+    commandOf: (requestId) => commandRuns.get(requestId),
     transcriptOf: (matterRef) => lastTranscript !== null && lastTranscript.matterRef === matterRef ? lastTranscript.rows : [],
     async send(input) {
       const attachments = input.attachments ?? []
@@ -465,6 +470,10 @@ const ROUTE_UNUSABLE_CODES = new Set([
         if (commandResult === null) return { state: 'refused', code: 'bridge-answer-unrecognised' }
         echoes.push({ matterRef: input.matterRef, requestId, text: input.text, at: deps.now(), accepted: true, attachments: [] })
         if (echoes.length > MAX_ENTRIES) echoes.splice(0, echoes.length - MAX_ENTRIES)
+        if (typeof commandResult.commandId === 'string' && commandResult.commandId !== '') {
+          commandRuns.set(requestId, commandResult.commandId)
+          if (commandRuns.size > MAX_ENTRIES) commandRuns.delete(commandRuns.keys().next().value as string)
+        }
         return { state: 'accepted', sessionId: session.sessionId, requestId, mode }
       }
       const answer = asBridgeAnswer(await callBridge('session/prompt', [{

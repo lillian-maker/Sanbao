@@ -60,6 +60,7 @@ describe('host-side read-only bridge', () => {
       // durable session/title event is the single title fact).
       ['session/rename', 'write'],
       ['session/durable-end', 'read'],
+      ['session/durable-command', 'read'],
       ['session/follow', 'stream'],
       ['session/cancel', 'write'],
       ['session/queue-remove', 'write'],
@@ -1560,6 +1561,49 @@ describe('the current pin session/durable-end checkpoint', () => {
       { ...payload, extra: 'moved' },
     ]) {
       expect(await resolveBridgeCall(ctx, 'session/durable-end', [candidate])).toEqual({ ok: false, code: 'bridge-payload-invalid' })
+    }
+  })
+})
+
+describe('the command pairing id and its durable command/done proof (ADR-0576)', () => {
+  const doneAt = (seq: number, commandId: string, kind = 'success') =>
+    ({ type: 'command/done', seq, data: { commandId, kind, text: 'ok' } })
+  const handleWith = (event: unknown, id = 'session-1') => ({
+    id,
+    read: vi.fn(async () => ({ events: event === undefined ? [] : [event] })),
+    close: vi.fn(async () => undefined),
+  })
+  const persistenceCtx = (provider: unknown) => ({ get: (name: string) => name === 'sessionPersistence' ? provider : undefined })
+  const payload = { sessionId: 'session-1', seq: 7, commandId: 'cmd-1' }
+
+  it('carries the executor pairing id on commands/execute and never clips it', async () => {
+    const execute = vi.fn(async () => ({ commandId: 'cmd-1', result: { kind: 'success', text: 'switched' } }))
+    const ctx = { get: (name: string) => name === 'commands' ? { execute } : name === 'agents' ? { get: () => ({ id: 'agent' }) } : undefined }
+    expect(await resolveBridgeCall(ctx, 'commands/execute', [{ sessionId: 'session-1', line: '/permission read-only' }]))
+      .toEqual({ ok: true, result: { kind: 'success', text: 'switched', commandId: 'cmd-1' } })
+    execute.mockResolvedValueOnce({ commandId: ` ${'x'.repeat(300)}`, result: { kind: 'success', text: 'switched' } })
+    expect(await resolveBridgeCall(ctx, 'commands/execute', [{ sessionId: 'session-1', line: '/permission read-only' }]))
+      .toEqual({ ok: true, result: { kind: 'success', text: 'switched' } })
+  })
+
+  it('credits only the stored command/done with the same seq and pairing id', async () => {
+    const stored = handleWith(doneAt(7, 'cmd-1', 'error'))
+    expect(await resolveBridgeCall(persistenceCtx({ open: vi.fn(async () => stored) }), 'session/durable-command', [payload]))
+      .toEqual({ ok: true, result: { persisted: true, kind: 'error' } })
+    expect(stored.read).toHaveBeenCalledWith(7, 1, { signal: expect.any(AbortSignal) })
+    expect(stored.close).toHaveBeenCalledTimes(1)
+  })
+
+  it('refuses a live-only record, another pairing id, another event type, a foreign handle and malformed input', async () => {
+    for (const handle of [handleWith(undefined), handleWith(doneAt(7, 'cmd-2')), handleWith({ type: 'turn/end', seq: 7, data: { commandId: 'cmd-1', kind: 'success' } }), handleWith(doneAt(7, 'cmd-1'), 'session-2'), handleWith(doneAt(7, 'cmd-1', 'pending'))]) {
+      expect(await resolveBridgeCall(persistenceCtx({ open: vi.fn(async () => handle) }), 'session/durable-command', [payload]))
+        .toEqual({ ok: false, code: 'bridge-session-not-durable' })
+    }
+    expect(await resolveBridgeCall({ get: () => undefined }, 'session/durable-command', [payload]))
+      .toEqual({ ok: false, code: 'bridge-provider-unavailable' })
+    for (const candidate of [{ ...payload, seq: -1 }, { ...payload, seq: 1.5 }, { ...payload, commandId: '' }, { ...payload, extra: 1 }]) {
+      expect(await resolveBridgeCall(persistenceCtx({ open: vi.fn() }), 'session/durable-command', [candidate]))
+        .toEqual({ ok: false, code: 'bridge-payload-invalid' })
     }
   })
 })

@@ -60,7 +60,10 @@ export function isIdleFirstSend(status: SessionSendState | undefined): boolean {
   return status?.state === 'read' && status.execution === 'idle' && status.paused === false
     && Array.isArray(status.pending) && status.pending.length === 0
     && status.queue?.state === 'read' && Array.isArray(status.queue.occurrences)
-    && status.queue.occurrences.length === 0
+    // ADR-0576: a `context` occurrence is a runtime notice (for example the policy change a
+    // `/permission` command enqueues). The next turn consumes it; it never blocks the send
+    // that would start that turn. Queued and steering user inputs still do.
+    && status.queue.occurrences.every((item) => item.position === 'context')
 }
 
 /** ADR-0296 D5: the channel request id is DERIVED from the attempt identity (service-issued,

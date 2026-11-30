@@ -23,6 +23,7 @@ import { projectBusinessMatter } from '../../domain/business-matter.js'
 import type { SessionPromptAttemptStorePort } from './session-prompt-attempt-store.js'
 import type { SessionControlCloseRecorder } from './session-control-close.js'
 import type { SessionTurnClose } from './session-turn-close.js'
+import type { SessionCommandClose } from './session-command-close.js'
 
 export type SessionSendReconcile = (request: { readonly matterRef: string }) => Promise<void>
 
@@ -40,6 +41,8 @@ export interface SessionSendReconcileOptions {
   readonly readChannel: (matterRef: string) => Promise<SessionSendReconcileFold>
   readonly close: SessionTurnClose
   readonly closeOrphanUnknown?: SessionControlCloseRecorder
+  /** ADR-0576: closes a `/`-command attempt on its own durable `command/done`. */
+  readonly closeCommand?: SessionCommandClose
   /** ISO instant this process began dispatching. An attempt that started before it cannot have
    *  a live dispatch — whatever its outcome was died with the previous process, so the same
    *  orphan adjudication as a recorded dispatch-unknown applies (TODO-D01). */
@@ -68,6 +71,9 @@ export function createSessionSendReconcile(options: SessionSendReconcileOptions)
       const fold = await options.readChannel(matterRef)
       // A still-running turn owns the open attempt; closing it here would be an interruption.
       if (fold.execution === 'executing') return
+      // ADR-0576: a `/`-command send owns an attempt no turn end will ever close. Its own
+      // closure runner adjudicates it from the durable command/done; nothing else is written here.
+      if (options.closeCommand !== undefined && await options.closeCommand({ matterRef })) return
       if (fold.state !== 'read' || fold.lastTurnEnd === null || fold.lastTurnEndEdge === null) {
         if (dispatchUnknown && (fold.state === 'read' || fold.state === 'no-session')) {
           await options.closeOrphanUnknown?.({ matterRef, attemptId: activeAttemptId, outcome: { state: 'failed', code: 'orphan-dispatch-unknown' } })
