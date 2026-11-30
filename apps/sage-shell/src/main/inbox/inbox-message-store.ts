@@ -26,6 +26,7 @@ import type { InboxChannelType } from './inbox-channel-store.js'
 import { readEnvelope, writeEnvelope } from '../../persistence/atomic-json-store.js'
 import { isRecord } from '../../base/record.js'
 import { isIso } from '../../base/time.js'
+import { DATA_FILES } from '../../persistence/data-files.js'
 
 export const INBOX_MESSAGES_SCHEMA = 'sage.inbox.messages.v1'
 
@@ -60,7 +61,7 @@ export type InboxMessageWriteOutcome =
   | { readonly state: 'unavailable' }
 
 export function inboxMessagesPath(root: string): string {
-  return join(root, 'inbox', 'messages.json')
+  return join(root, DATA_FILES.inboxMessages)
 }
 
 const boundedText = (value: unknown, max: number): value is string =>

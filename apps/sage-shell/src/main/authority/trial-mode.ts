@@ -17,6 +17,7 @@ import type { SagePaths } from '../../profile/paths.js'
 
 const { O_RDONLY, O_WRONLY, O_CREAT, O_TRUNC, O_NOFOLLOW } = constants
 import { readTrialRootMarker, writeTrialRootMarker, type TrialRootMarker } from '../../profile/trial-root-marker.js'
+import { DATA_FILES } from '../../persistence/data-files.js'
 
 export const TRIAL_MODE_ENV = 'SAGE_TRIAL_MODE'
 export const TRIAL_WORKSPACE_ENV = 'SAGE_TRIAL_WORKSPACE'
@@ -363,7 +364,7 @@ export function trialPolicyTemplatePath(options: {
 }): string {
   return options.isPackaged
     ? join(options.resourcesPath, 'trial-organization-policy.template.json')
-    : join(options.shellRoot, 'config', 'trial-organization-policy.template.json')
+    : join(options.shellRoot, DATA_FILES.configTrialOrganizationPolicyTemplate)
 }
 
 /**

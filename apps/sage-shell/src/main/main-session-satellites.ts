@@ -54,6 +54,7 @@ import { isExtensionsRuntimeState } from './app-service-verdicts.js'
 import type { ExtensionsRuntimeState } from '../appservice/contracts.js'
 import type { SagePaths } from '../profile/paths.js'
 import type { createRuntimeInventoryReadiness } from './runtime/runtime-inventory-readiness.js'
+import { DATA_FILES } from '../persistence/data-files.js'
 
 export interface SessionSatellitesDeps {
   readonly paths: SagePaths
@@ -225,7 +226,7 @@ export function createSessionPersistedTurnEndRead(
 export function createSessionSatellitesWiring(deps: SessionSatellitesDeps) {
   const { paths, host, runtimeInventoryReadiness, pendingInputs, sessionChannel, trustedDefaultWorkspaceRoot, drafts, signedIn, scopedMatterRef, commerceToolResultsByMatter } = deps
   const inputSelections = createInputSelections({
-    filePath: join(paths.root, 'sessions', 'input-selections.json'),
+    filePath: join(paths.root, DATA_FILES.sessionsInputSelections),
     callBridge: (endpoint, payload) => host.bridgeCall(endpoint, payload),
     now: () => new Date().toISOString(),
     plugins: () => {
@@ -256,12 +257,12 @@ export function createSessionSatellitesWiring(deps: SessionSatellitesDeps) {
   }
   const planMode = createPlanMode({
     callBridge: (endpoint, payload) => host.bridgeCall(endpoint, payload),
-    bindingsFile: join(paths.root, 'sessions', 'bindings.json'),
+    bindingsFile: join(paths.root, DATA_FILES.sessionsBindings),
     now: () => new Date().toISOString(),
   })
   const approvals = createApprovals({
     callBridge: (endpoint, payload) => host.bridgeCall(endpoint, payload),
-    bindingsFile: join(paths.root, 'sessions', 'bindings.json'),
+    bindingsFile: join(paths.root, DATA_FILES.sessionsBindings),
     now: () => new Date().toISOString(),
     pending: pendingInputs,
     ...(deps.onApprovalPending === undefined ? {} : { onNewPending: deps.onApprovalPending }),
@@ -271,27 +272,27 @@ export function createSessionSatellitesWiring(deps: SessionSatellitesDeps) {
   })
   const modelQueue = createModelQueue({
     callBridge: (endpoint, payload) => host.bridgeCall(endpoint, payload),
-    bindingsFile: join(paths.root, 'sessions', 'bindings.json'),
+    bindingsFile: join(paths.root, DATA_FILES.sessionsBindings),
     now: () => new Date().toISOString(),
   })
   const terminal = createTerminal({
     callBridge: (endpoint, payload) => host.bridgeCall(endpoint, payload),
-    bindingsFile: join(paths.root, 'sessions', 'bindings.json'),
+    bindingsFile: join(paths.root, DATA_FILES.sessionsBindings),
     now: () => new Date().toISOString(),
   })
   const jobs = createJobs({
     callBridge: (endpoint, payload) => host.bridgeCall(endpoint, payload),
-    bindingsFile: join(paths.root, 'sessions', 'bindings.json'),
+    bindingsFile: join(paths.root, DATA_FILES.sessionsBindings),
   })
   const schedule = createSchedule({
     callBridge: (endpoint, payload) => host.bridgeCall(endpoint, payload),
-    bindingsFile: join(paths.root, 'sessions', 'bindings.json'),
+    bindingsFile: join(paths.root, DATA_FILES.sessionsBindings),
     // T15: the Executor-binding write path — the same schedule-bindings document
     // the domain Source polls, the matter's trusted default workspace, and the
     // live preset roster for honest ref-validation.
     executor: {
-      bindingsFile: join(paths.root, 'domain', 'schedule-bindings.json'),
-      stateFile: join(paths.root, 'domain', 'schedule-state.v1'),
+      bindingsFile: join(paths.root, DATA_FILES.domainScheduleBindings),
+      stateFile: join(paths.root, DATA_FILES.domainScheduleState),
       workspaceRootOf: trustedDefaultWorkspaceRoot,
       runtimeEffective: () => {
         const observation = host.readRuntimeEffective()
@@ -301,7 +302,7 @@ export function createSessionSatellitesWiring(deps: SessionSatellitesDeps) {
     },
   })
   const feedback = createFeedback({
-    filePath: join(paths.root, 'feedback', 'feedback.json'),
+    filePath: join(paths.root, DATA_FILES.feedbackFeedback),
     now: () => new Date().toISOString(),
     nextId: () => randomUUID(),
   })
@@ -349,7 +350,7 @@ export function createSessionSatellitesWiring(deps: SessionSatellitesDeps) {
     isPaused: (matterRef) => pendingInputs.isPaused(matterRef),
     now: () => new Date().toISOString(),
     nextId: () => randomUUID(),
-    file: join(paths.root, 'sessions', 'side-chats.json'),
+    file: join(paths.root, DATA_FILES.sessionsSideChats),
   })
   const sideChatWiring = {
     sideChats: () => sideChats.list(scopedMatterRef()),

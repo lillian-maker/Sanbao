@@ -5,6 +5,7 @@ import { EXPERT_REGISTRY } from '../product/expert-registry.generated.js'
 import { readExpertDirectory } from './extensions/expert-directory-store.js'
 import { createPlaybookStore } from './knowledge/playbook-store.js'
 import type { SessionChannel } from './session/session-channel.js'
+import { DATA_FILES } from '../persistence/data-files.js'
 
 export interface PlaybookRuntimeWiringDeps {
   readonly send?: SessionChannel['send']
@@ -69,8 +70,8 @@ export function createPlaybookWiring(paths: SagePaths, runtime?: PlaybookRuntime
   }
 
   const playbooks = createPlaybookStore({
-    filePath: join(paths.root, 'playbooks', 'playbooks.json'),
-    runsFilePath: join(paths.root, 'playbooks', 'runs.json'),
+    filePath: join(paths.root, DATA_FILES.playbooksPlaybooks),
+    runsFilePath: join(paths.root, DATA_FILES.playbooksRuns),
     now: () => new Date().toISOString(),
     validateExpertRef,
     ...(runtime?.send === undefined

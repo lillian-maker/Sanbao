@@ -22,6 +22,7 @@ import type { InboxChannelSource, InboxChannelStatus, InboxChannelType, InboxCha
 import { readEnvelope, writeEnvelope } from '../../persistence/atomic-json-store.js'
 import { isRecord } from '../../base/record.js'
 import { isIso } from '../../base/time.js'
+import { DATA_FILES } from '../../persistence/data-files.js'
 
 export type { InboxChannelSource, InboxChannelStatus, InboxChannelType, InboxDeliveryMode } from '../../appservice/contracts.js'
 
@@ -67,7 +68,7 @@ export type InboxChannelWriteOutcome =
   | { readonly state: 'unavailable' }
 
 export function inboxChannelsPath(root: string): string {
-  return join(root, 'inbox', 'channels.json')
+  return join(root, DATA_FILES.inboxChannels)
 }
 
 const boundedText = (value: unknown, max: number): value is string =>

@@ -32,6 +32,7 @@ import { EXPERT_PRESET_BUNDLES, SKILL_SOP_BRIEFS } from '../../product/experts/e
 import { redactOutboundSecrets } from '../../product/models/relay-hub-engine.js'
 import { resolveExpertToolPolicy } from '../../product/experts/expert-tool-policy.js'
 import { executeCommerceOperatorCall } from './commerce-operator-service.js'
+import { DATA_FILES } from '../../persistence/data-files.js'
 
 export interface CommerceToolResultsStore {
   readonly get: (matterRef: string) => readonly Record<string, unknown>[]
@@ -281,11 +282,11 @@ export interface ListingReworkLedgerEntry {
 }
 
 export function readListingReworkLedger(paths: SagePaths): readonly ListingReworkLedgerEntry[] {
-  return readJsonArrayWithCorruptBackup<ListingReworkLedgerEntry>(join(paths.root, 'matters', 'listing-rework.json'))
+  return readJsonArrayWithCorruptBackup<ListingReworkLedgerEntry>(join(paths.root, DATA_FILES.mattersListingRework))
 }
 
 function appendListingReworkLedger(paths: SagePaths, entry: ListingReworkLedgerEntry): void {
-  appendBoundedJsonArray0600<ListingReworkLedgerEntry>(join(paths.root, 'matters', 'listing-rework.json'), entry, 500)
+  appendBoundedJsonArray0600<ListingReworkLedgerEntry>(join(paths.root, DATA_FILES.mattersListingRework), entry, 500)
 }
 
 export async function executeGovernedEditDraftWriteback(

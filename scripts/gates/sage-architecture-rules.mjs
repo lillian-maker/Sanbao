@@ -182,6 +182,14 @@ export const ATOMIC_WRITE_EXCEPTIONS = Object.freeze([
 ])
 
 /**
+ * ADR-0580: every `dir/file` data-root relative path has exactly one literal home in
+ * persistence/data-files.ts. An inline `join(root, 'dir', 'file')` pair anywhere else is a
+ * second home for that fact and is forbidden — construct it through DATA_FILES.
+ */
+export const DATA_FILES_HOME = 'persistence/data-files.ts'
+const INLINE_DATA_FILE = /join\([\w.]+, '[a-z0-9._-]+', '[a-z0-9._-]+\.(?:json|yml|log|md|v1)'\)/
+
+/**
  * ADR-0560: the two directories that used to be flat. A source file directly inside one of
  * them must be on its roster; every other file lives in a registered module subdirectory.
  * The roster only shrinks: a new file goes into a module, and a composition root or entry
@@ -523,6 +531,9 @@ export function checkSageArchitectureRules({
       } else {
         violations.push(`${file.path} 手写 uuid-tmp/0600/wx/rename 原子写——唯一实现是 ${ATOMIC_WRITE_HOME} 的 writeAtomicJson0600/writeAtomicJson0600Fsync/writeAtomicBytes0600；未迁移债务须登记 ATOMIC_WRITE_DEBT（ADR-0572），永久例外须登记 ATOMIC_WRITE_EXCEPTIONS（ADR-0578）`)
       }
+    }
+    if (file.path !== DATA_FILES_HOME && INLINE_DATA_FILE.test(clean)) {
+      violations.push(`${file.path} 内联构造了数据文件相对路径（join(root, 'dir', 'file')）——每个路径的唯一字面量家在 ${DATA_FILES_HOME} 的 DATA_FILES，请改为引用（ADR-0580）`)
     }
     for (const { pattern, home, label, canonical } of homomorphs) {
       if (file.path !== home && pattern.test(clean)) {

@@ -22735,6 +22735,64 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0580",
+      "title": "ADR-0580 数据文件路径收敛与 detector 盲点处置（AW-06a）",
+      "status": "",
+      "date": "",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "新建 persistence/data-files.ts 作为 56 个数据文件路径的唯一字面量家。",
+          "constraints": [
+            "frozen DATA_FILES",
+            "机械 camelCase 键零冲突",
+            "模块零 import"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "94 处内联构造点全部迁移为 DATA_FILES 引用，行为零变化。",
+          "constraints": [
+            "纯字面量替换",
+            "读侧构造点同样收敛",
+            "残留扫描为零"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "门禁禁止 data-files.ts 外的内联数据文件字面量对。",
+          "constraints": [
+            "不设例外机制",
+            "未来真实非数据根用例按证据加指名例外"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "workspace-links 迁 canonical，generation-inputs 就地修 randomUUID tmp，detector 射程维持现状。",
+          "constraints": [
+            "写失败形状不变",
+            "层规则冲突族不写 canonical",
+            "补偿控制是路径规则与写者登记"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "schedule-bindings/schedule-state/sessions-bindings 的多写者候选事实转 AW-06b，本批不下结论。",
+          "constraints": [
+            "T15 有意共享注释在案",
+            "读写性质需逐个读码判定"
+          ]
+        },
+        {
+          "id": "D6",
+          "text": "AW-06 拆分为 AW-06a 与 AW-06b，票据结构同步修订。",
+          "constraints": [
+            "AW-02A/AW-02B 拆分先例"
+          ]
+        }
+      ]
     }
   ]
 }

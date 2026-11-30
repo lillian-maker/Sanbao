@@ -11,6 +11,7 @@ import { join } from 'node:path'
 import type { MemoryCategory, MemorySource } from '../../appservice/contracts.js'
 import { readEnvelope, writeEnvelope } from '../../persistence/atomic-json-store.js'
 import { isRecord } from '../../base/record.js'
+import { DATA_FILES } from '../../persistence/data-files.js'
 
 export const MEMORY_CANDIDATES_SCHEMA = 'sage.memory.candidates.v1'
 export const MAX_MEMORY_CANDIDATES = 100
@@ -31,7 +32,7 @@ export type MemoryCandidatesRead =
   | { readonly state: 'unavailable' }
 
 export function memoryCandidatesPath(root: string): string {
-  return join(root, 'memory', 'candidates.json')
+  return join(root, DATA_FILES.memoryCandidates)
 }
 
 function parseCandidate(value: unknown): MemoryCandidateRecord | null {

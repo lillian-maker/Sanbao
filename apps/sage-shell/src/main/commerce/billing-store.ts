@@ -28,6 +28,7 @@ import { BILLING_UNIT_LABELS, type BillingBreakdownLine, type BillingPriceBook, 
 import { isRecord } from '../../base/record.js'
 import { isIso } from '../../base/time.js'
 import { writeAtomicJson0600 } from '../../persistence/atomic-json-store.js'
+import { DATA_FILES } from '../../persistence/data-files.js'
 
 export type { BillingBreakdownLine, BillingPriceBook, BillingPriceBookUnit, BillingUnit } from '../../appservice/contracts.js'
 export { BILLING_UNIT_LABELS } from '../../appservice/contracts.js'
@@ -60,11 +61,11 @@ export type BillingWriteOutcome =
   | { readonly state: 'unavailable' }
 
 export function billingRecordsPath(root: string): string {
-  return join(root, 'billing', 'records.json')
+  return join(root, DATA_FILES.billingRecords)
 }
 
 export function billingPriceBookPath(root: string): string {
-  return join(root, 'billing', 'price-book.json')
+  return join(root, DATA_FILES.billingPriceBook)
 }
 
 const SAFE_RECORD_ID = /^BILL-[A-Za-z0-9]{8}$/u

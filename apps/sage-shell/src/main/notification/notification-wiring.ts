@@ -7,10 +7,11 @@ import type { NotificationWriteRequest } from '../../appservice/contracts.js'
 import type { SagePaths } from '../../profile/paths.js'
 
 import { createNotificationStore } from './notification-store.js'
+import { DATA_FILES } from '../../persistence/data-files.js'
 
 export function createNotificationWiring(paths: SagePaths) {
   const notifications = createNotificationStore({
-    file: join(paths.root, 'notifications', 'records.v1'),
+    file: join(paths.root, DATA_FILES.notificationsRecords),
     now: () => new Date().toISOString(),
     nextId: () => randomUUID(),
     randomKey: () => randomBytes(32),

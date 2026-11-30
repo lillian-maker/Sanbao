@@ -33,6 +33,7 @@ import type { SagePaths } from '../../profile/paths.js'
 import type { DomainTrigger } from './types.js'
 
 import { computeNextRunAt, createAutomationStore, type AutomationStore } from './automation-store.js'
+import { DATA_FILES } from '../../persistence/data-files.js'
 
 /** Production tick cadence. Minute schedules are the finest grain this batch admits. */
 const DEFAULT_INTERVAL_MS = 30_000
@@ -292,8 +293,8 @@ export function createAutomationWiring(
   execute?: (playbookRef: string) => Promise<AutomationExecutionResult>,
 ) {
   const store = createAutomationStore({
-    definitionsFile: join(paths.root, 'automation', 'definitions.v1'),
-    runsFile: join(paths.root, 'automation', 'runs.v1'),
+    definitionsFile: join(paths.root, DATA_FILES.automationDefinitions),
+    runsFile: join(paths.root, DATA_FILES.automationRuns),
     now: () => new Date().toISOString(),
     nextId: () => randomUUID(),
     randomKey: () => randomBytes(32),

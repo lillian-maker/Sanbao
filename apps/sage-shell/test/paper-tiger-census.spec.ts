@@ -115,12 +115,14 @@ describe('AST paper-tiger census and four-stage closure guard (ADR-0429 D21)', (
 
   it('Wave 116 (62nd Milestone — WAKE-07 Manual Storage Claims Gate & Tracked 25 Walkthrough Screenshots): verifies manual storage claims and gitignore whitelist', async () => {
     const repoRoot = join(desktopDir, '../../../../../..')
-    const { checkManualStorageClaims } = await import('../../../scripts/gates/sage-manual-storage-claims.mjs')
+    const { checkManualStorageClaims, collectSourceText } = await import('../../../scripts/gates/sage-manual-storage-claims.mjs')
     const manualText = readFileSync(join(repoRoot, 'docs/product/product-manual-sage-user-guide-and-closure-roadmap-stable.md'), 'utf8')
-    const qdsSrc = readFileSync(join(repoRoot, 'apps/sage-shell/src/main/commerce/qoder-domain-stores.ts'), 'utf8')
-    const mainIdxSrc = (readFileSync(join(repoRoot, 'apps/sage-shell/src/main/index.ts'), 'utf8') + '\n' + readFileSync(join(repoRoot, 'apps/sage-shell/src/main/main-collaboration-knowledge-wiring.ts'), 'utf8') + '\n' + readFileSync(join(repoRoot, 'apps/sage-shell/src/main/main-session-satellites.ts'), 'utf8'))
-    const csbSrc = readFileSync(join(repoRoot, 'apps/sage-shell/src/main/commerce/commerce-session-bridge.ts'), 'utf8')
-    const verdict = checkManualStorageClaims({ manualText, sourceText: [qdsSrc, mainIdxSrc, csbSrc].join('\n') })
+    // ADR-0580: path literals now live in persistence/data-files.ts. Evidence uses the same
+    // full-tree collection as the standalone gate — strictly stronger than the former three-file
+    // snapshot, which was a second home for the evidence-input fact and drifted the moment paths
+    // converged into one module.
+    const sourceText = collectSourceText(join(repoRoot, 'apps/sage-shell/src'))
+    const verdict = checkManualStorageClaims({ manualText, sourceText })
     expect(verdict.ok, verdict.violations.join('; ')).toBe(true)
 
     const gitignoreSrc = readFileSync(join(repoRoot, '.gitignore'), 'utf8')

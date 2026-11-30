@@ -9,6 +9,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { isRecord } from '../../base/record.js'
 import { writeAtomicJson0600 } from '../../persistence/atomic-json-store.js'
+import { DATA_FILES } from '../../persistence/data-files.js'
 
 export const ROUTING_POLICY_SCHEMA = 'sage.model-routing.v1'
 export const MAX_ROUTING_RULES = 64
@@ -30,7 +31,7 @@ export interface RoutingRule {
 export type RoutingPolicy = { readonly state: 'read'; readonly rules: readonly RoutingRule[] } | { readonly state: 'unavailable' }
 
 export function routingPolicyPath(root: string): string {
-  return join(root, 'model-routing', 'policy.json')
+  return join(root, DATA_FILES.modelRoutingPolicy)
 }
 
 const SAFE_PRESET = /^[a-z][a-z0-9-]{0,63}$/u

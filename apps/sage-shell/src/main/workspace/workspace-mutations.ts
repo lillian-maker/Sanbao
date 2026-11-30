@@ -25,6 +25,7 @@ import type {
 
 import { createDeviceSealer } from '../matter/draft-store.js'
 import { asBridgeAnswer, type BridgeCaller } from '../runtime/bridge-answer.js'
+import { DATA_FILES } from '../../persistence/data-files.js'
 
 async function safeCallBridge(callBridge: BridgeCaller, endpoint: string, payload: readonly unknown[]): Promise<{ readonly ok: true, readonly result: unknown } | { readonly ok: false, readonly code: string }> {
   try {
@@ -233,7 +234,7 @@ export function createWorkspaceMetaWiring(root: string): {
   readonly decorate: (status: WorkspaceListStatus) => WorkspaceListStatus
 } {
   const store = createWorkspaceMetaStore({
-    file: join(root, 'preferences', 'workspace-meta.v1'),
+    file: join(root, DATA_FILES.preferencesWorkspaceMeta),
     now: () => new Date().toISOString(),
     randomKey: () => randomBytes(32),
   })

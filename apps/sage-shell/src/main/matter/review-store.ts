@@ -27,6 +27,7 @@ import type { ReviewWriteRequest } from '../../appservice/contracts.js'
 import { mintId, readEnvelope, writeEnvelope } from '../../persistence/atomic-json-store.js'
 import { isRecord } from '../../base/record.js'
 import { isIso } from '../../base/time.js'
+import { DATA_FILES } from '../../persistence/data-files.js'
 
 export const REVIEW_REPORTS_SCHEMA = 'sage.reviews.reports.v1'
 export const REVIEW_FINDINGS_SCHEMA = 'sage.reviews.findings.v1'
@@ -78,11 +79,11 @@ export type ReviewWriteOutcome =
   | { readonly state: 'unavailable' }
 
 export function reviewReportsPath(root: string): string {
-  return join(root, 'matters', 'review-reports.json')
+  return join(root, DATA_FILES.mattersReviewReports)
 }
 
 export function reviewFindingsPath(root: string): string {
-  return join(root, 'matters', 'review-findings.json')
+  return join(root, DATA_FILES.mattersReviewFindings)
 }
 
 const boundedText = (value: unknown, max: number): value is string =>

@@ -17,6 +17,7 @@ import { LOCAL_PATCH_FILE, type SagePaths } from '../../profile/paths.js'
 import { applyLocalPatchRemint, type LocalPatchWriteOutcome } from './generation-remint.js'
 import { isRecord } from '../../base/record.js'
 import { writeAtomicJson0600 } from '../../persistence/atomic-json-store.js'
+import { DATA_FILES } from '../../persistence/data-files.js'
 
 export const RUNTIME_CAPABILITIES_SCHEMA = 'sage.runtime-capabilities.v1'
 
@@ -71,7 +72,7 @@ const OWNED_CAPABILITY_ROW_IDS = new Set([
 ])
 
 export function capabilitiesFilePath(sageRoot: string): string {
-  return join(sageRoot, 'preferences', 'runtime-capabilities.json')
+  return join(sageRoot, DATA_FILES.preferencesRuntimeCapabilities)
 }
 
 export function readRuntimeCapabilities(sageRoot: string): RuntimeCapabilitiesConfig {

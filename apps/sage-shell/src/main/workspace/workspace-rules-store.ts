@@ -21,6 +21,7 @@ import { join } from 'node:path'
 import type { WorkspaceRuleRecord, WorkspaceRuleVersion, WorkspaceRuleWriteRequest, WorkspaceRuleWriteOutcome } from '../../appservice/contracts.js'
 import { mintId, readEnvelope, writeEnvelope } from '../../persistence/atomic-json-store.js'
 import { isRecord } from '../../base/record.js'
+import { DATA_FILES } from '../../persistence/data-files.js'
 
 export type { WorkspaceRuleRecord, WorkspaceRuleVersion, WorkspaceRuleWriteOutcome } from '../../appservice/contracts.js'
 
@@ -63,7 +64,7 @@ function parseRule(value: unknown): WorkspaceRuleRecord | null {
 }
 
 export function workspaceRulesPath(root: string): string {
-  return join(root, 'workspace-rules', 'rules.json')
+  return join(root, DATA_FILES.workspaceRulesRules)
 }
 
 export type WorkspaceRulesStoreRead =

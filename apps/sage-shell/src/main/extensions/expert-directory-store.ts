@@ -20,6 +20,7 @@ import { join } from 'node:path'
 import type { ExpertDirectoryWriteRequest } from '../../appservice/contracts.js'
 import { mintId, readEnvelope, writeEnvelope } from '../../persistence/atomic-json-store.js'
 import { isRecord } from '../../base/record.js'
+import { DATA_FILES } from '../../persistence/data-files.js'
 
 export const CUSTOM_EXPERTS_SCHEMA = 'sage.experts.custom.v1'
 export const EXPERT_TEAMS_SCHEMA = 'sage.experts.teams.v1'
@@ -56,11 +57,11 @@ export type ExpertDirectoryWriteOutcome =
   | { readonly state: 'unavailable' }
 
 export function customExpertsPath(root: string): string {
-  return join(root, 'experts', 'custom-experts.json')
+  return join(root, DATA_FILES.expertsCustomExperts)
 }
 
 export function expertTeamsPath(root: string): string {
-  return join(root, 'experts', 'teams.json')
+  return join(root, DATA_FILES.expertsTeams)
 }
 
 const boundedText = (value: unknown, max: number): value is string =>

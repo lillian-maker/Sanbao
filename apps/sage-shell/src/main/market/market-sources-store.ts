@@ -15,6 +15,7 @@ import { validateMarketHttpsUrl } from './safe-fetch.js'
 import { isRecord } from '../../base/record.js'
 import { SAGE_DSH_PEER_VERSION } from '../../base/dsh-peer-version.js'
 import { writeAtomicJson0600 } from '../../persistence/atomic-json-store.js'
+import { DATA_FILES } from '../../persistence/data-files.js'
 
 export type MarketAssetKind = 'plugin' | 'skill'
 
@@ -121,7 +122,7 @@ export const BUILTIN_MARKET_SOURCES: readonly MarketSourceRecord[] = Object.free
 ])
 
 export function marketSourcesFilePath(root: string): string {
-  return join(root, 'extensions', 'market-sources.json')
+  return join(root, DATA_FILES.extensionsMarketSources)
 }
 
 export function defaultMarketSourcesConfig(nowIso = new Date().toISOString()): MarketSourcesConfig {

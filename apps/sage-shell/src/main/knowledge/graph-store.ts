@@ -32,6 +32,7 @@ import type { MatterFlowRunRecord } from '../commerce/qoder-domain-stores.js'
 import { mintId, readEnvelope, writeEnvelope } from '../../persistence/atomic-json-store.js'
 import { isRecord } from '../../base/record.js'
 import { isIso } from '../../base/time.js'
+import { DATA_FILES } from '../../persistence/data-files.js'
 
 export const GRAPH_ENTITIES_SCHEMA = 'sage.graph.entities.v1'
 export const GRAPH_EDGES_SCHEMA = 'sage.graph.edges.v1'
@@ -102,11 +103,11 @@ export type GraphWriteOutcome =
   | { readonly state: 'unavailable' }
 
 export function graphEntitiesPath(root: string): string {
-  return join(root, 'knowledge', 'graph-entities.json')
+  return join(root, DATA_FILES.knowledgeGraphEntities)
 }
 
 export function graphEdgesPath(root: string): string {
-  return join(root, 'knowledge', 'graph-edges.json')
+  return join(root, DATA_FILES.knowledgeGraphEdges)
 }
 
 const boundedText = (value: unknown, max: number): value is string =>
@@ -267,7 +268,7 @@ export function mutateGraphStore(root: string, request: GraphWriteRequest): Grap
 }
 
 function readFlowRuns(root: string): readonly MatterFlowRunRecord[] {
-  const filePath = join(root, 'matters', 'flow-runs.json')
+  const filePath = join(root, DATA_FILES.mattersFlowRuns)
   if (!existsSync(filePath)) return []
   try {
     const parsed: unknown = JSON.parse(readFileSync(filePath, 'utf8'))
@@ -296,7 +297,7 @@ interface StoredPlaybookRun {
 }
 
 function readPlaybookRuns(root: string): readonly StoredPlaybookRun[] {
-  const filePath = join(root, 'playbooks', 'runs.json')
+  const filePath = join(root, DATA_FILES.playbooksRuns)
   if (!existsSync(filePath)) return []
   try {
     const parsed: unknown = JSON.parse(readFileSync(filePath, 'utf8'))

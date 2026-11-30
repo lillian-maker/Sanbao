@@ -15,6 +15,7 @@ import { dirname, join } from 'node:path'
 import type { SagePaths } from '../../profile/paths.js'
 
 import { appendBoundedJsonArray0600 as appendBoundedJsonArray, readJsonArrayWithCorruptBackup, writeAtomicJson0600 as writeAtomicJson, type WriteResult } from '../../persistence/atomic-json-store.js'
+import { DATA_FILES } from '../../persistence/data-files.js'
 
 export interface SessionBriefRecord {
   readonly briefId: string
@@ -167,7 +168,7 @@ export function persistQoderDomainArtifacts(
 
   // Wave 85: sessions/briefs.json (EX-02)
   if (input.sources.length > 0 || text.length >= 20) {
-    check(appendBoundedJsonArray<SessionBriefRecord>(join(paths.root, 'sessions', 'briefs.json'), {
+    check(appendBoundedJsonArray<SessionBriefRecord>(join(paths.root, DATA_FILES.sessionsBriefs), {
       briefId: `brf-${randomUUID()}`,
       goal: text.slice(0, 80),
       constraints: '0700/0600 原子落盘 · 零明文凭证',
@@ -184,8 +185,8 @@ export function persistQoderDomainArtifacts(
 
     // Wave 85: matters/specs.json (UG-03)
     if (tool === 'sage.commerce.spec_contract') {
-      const existingSpecs = readJsonArrayWithCorruptBackup<MatterSpecRecord>(join(paths.root, 'matters', 'specs.json'))
-      check(appendBoundedJsonArray<MatterSpecRecord>(join(paths.root, 'matters', 'specs.json'), {
+      const existingSpecs = readJsonArrayWithCorruptBackup<MatterSpecRecord>(join(paths.root, DATA_FILES.mattersSpecs))
+      check(appendBoundedJsonArray<MatterSpecRecord>(join(paths.root, DATA_FILES.mattersSpecs), {
         specId: `spc-${randomUUID()}`,
         title,
         version: existingSpecs.length + 1,
@@ -196,7 +197,7 @@ export function persistQoderDomainArtifacts(
 
     // Wave 86: matters/outcomes.json (CA-05)
     if (tool === 'sage.commerce.outcome_rubric') {
-      check(appendBoundedJsonArray<MatterOutcomeRecord>(join(paths.root, 'matters', 'outcomes.json'), {
+      check(appendBoundedJsonArray<MatterOutcomeRecord>(join(paths.root, DATA_FILES.mattersOutcomes), {
         outcomeId: `out-${randomUUID()}`,
         verdict: title,
         maxIterations: 1,
@@ -206,7 +207,7 @@ export function persistQoderDomainArtifacts(
 
     // Wave 86: matters/goals.json (EX-05 / UG-04)
     if (tool === 'sage.commerce.goal_convergence') {
-      check(appendBoundedJsonArray<MatterGoalRecord>(join(paths.root, 'matters', 'goals.json'), {
+      check(appendBoundedJsonArray<MatterGoalRecord>(join(paths.root, DATA_FILES.mattersGoals), {
         goalId: `gol-${randomUUID()}`,
         goalTitle: title,
         convergenceStatus: title.includes('CONVERGED') ? 'CONVERGED' : 'ITERATING',
@@ -219,7 +220,7 @@ export function persistQoderDomainArtifacts(
 
     // Wave 87: matters/flow-runs.json (QW-03)
     if (tool === 'sage.commerce.waker_flow') {
-      check(appendBoundedJsonArray<MatterFlowRunRecord>(join(paths.root, 'matters', 'flow-runs.json'), {
+      check(appendBoundedJsonArray<MatterFlowRunRecord>(join(paths.root, DATA_FILES.mattersFlowRuns), {
         runId: `flr-${randomUUID()}`,
         flowId: 'wf-cross-border-launch-v1',
         ownerExpertIds: ['AGT-015', 'AGT-019', 'AGT-044'],
@@ -231,7 +232,7 @@ export function persistQoderDomainArtifacts(
 
     // Wave 87: matters/reviews.json (UG-07)
     if (tool === 'sage.commerce.ultra_review') {
-      check(appendBoundedJsonArray<MatterReviewRecord>(join(paths.root, 'matters', 'reviews.json'), {
+      check(appendBoundedJsonArray<MatterReviewRecord>(join(paths.root, DATA_FILES.mattersReviews), {
         reviewId: `rev-${randomUUID()}`,
         verdict: title,
         stale: false,
@@ -253,8 +254,8 @@ export function persistQoderDomainArtifacts(
 
   // Wave 85: matters/specs.json (UG-03) when triggered by /spec or Spec header
   if (/【Spec\s*跨境|\/spec/iu.test(text) && !input.declarations.some((d) => d.tool === 'sage.commerce.spec_contract')) {
-    const existingSpecs = readJsonArrayWithCorruptBackup<MatterSpecRecord>(join(paths.root, 'matters', 'specs.json'))
-    check(appendBoundedJsonArray<MatterSpecRecord>(join(paths.root, 'matters', 'specs.json'), {
+    const existingSpecs = readJsonArrayWithCorruptBackup<MatterSpecRecord>(join(paths.root, DATA_FILES.mattersSpecs))
+    check(appendBoundedJsonArray<MatterSpecRecord>(join(paths.root, DATA_FILES.mattersSpecs), {
       specId: `spc-${randomUUID()}`,
       title: text.slice(0, 60),
       version: existingSpecs.length + 1,
@@ -266,7 +267,7 @@ export function persistQoderDomainArtifacts(
   // Wave 86: automations/schedules.json (EX-07 / CA-04)
   if (/【Loop\s*错峰定时巡检契约】|\/loop/iu.test(text)) {
     const cronMatch = text.match(/`([^`]+\*[^`]+)`/u)
-    check(appendBoundedJsonArray<AutomationScheduleRecord>(join(paths.root, 'automations', 'schedules.json'), {
+    check(appendBoundedJsonArray<AutomationScheduleRecord>(join(paths.root, DATA_FILES.automationsSchedules), {
       scheduleId: `sch-${randomUUID()}`,
       cronExpr: cronMatch?.[1] ?? '7 */2 * * *',
       expiresInDays: 7,
@@ -284,8 +285,8 @@ export function persistQoderDomainArtifacts(
       sources: input.sources,
       ...(input.matterRef !== undefined ? { matterRef: input.matterRef } : {}),
     })
-    const outcomes = readJsonArrayWithCorruptBackup<MatterOutcomeRecord>(join(paths.root, 'matters', 'outcomes.json'))
-    const flows = readJsonArrayWithCorruptBackup<MatterFlowRunRecord>(join(paths.root, 'matters', 'flow-runs.json'))
+    const outcomes = readJsonArrayWithCorruptBackup<MatterOutcomeRecord>(join(paths.root, DATA_FILES.mattersOutcomes))
+    const flows = readJsonArrayWithCorruptBackup<MatterFlowRunRecord>(join(paths.root, DATA_FILES.mattersFlowRuns))
     const rwTotal = input.reworkStats?.total ?? 0
     const rwBlocked = input.reworkStats?.blocked ?? 0
     const rwApproved = input.reworkStats?.approved ?? 0
@@ -333,7 +334,7 @@ export function persistQoderDomainArtifacts(
         },
       ],
     }
-    check(writeAtomicJson(join(paths.root, 'analytics', 'metrics.json'), metricsSnapshot))
+    check(writeAtomicJson(join(paths.root, DATA_FILES.analyticsMetrics), metricsSnapshot))
   }
   return allOk ? { ok: true } : { ok: false, code: 'persistence-unavailable' }
 }
@@ -351,21 +352,21 @@ function fileSig(filePath: string): string {
 
 export function readQoderDomainStoreCounts(paths: SagePaths): Readonly<Record<string, number>> {
   const trackedFiles = [
-    join(paths.root, 'sessions', 'briefs.json'),
-    join(paths.root, 'matters', 'specs.json'),
-    join(paths.root, 'matters', 'outcomes.json'),
-    join(paths.root, 'matters', 'goals.json'),
-    join(paths.root, 'automations', 'schedules.json'),
-    join(paths.root, 'matters', 'flow-runs.json'),
-    join(paths.root, 'matters', 'reviews.json'),
+    join(paths.root, DATA_FILES.sessionsBriefs),
+    join(paths.root, DATA_FILES.mattersSpecs),
+    join(paths.root, DATA_FILES.mattersOutcomes),
+    join(paths.root, DATA_FILES.mattersGoals),
+    join(paths.root, DATA_FILES.automationsSchedules),
+    join(paths.root, DATA_FILES.mattersFlowRuns),
+    join(paths.root, DATA_FILES.mattersReviews),
     join(paths.root, 'knowledge', 'dreams', 'dreams.json'),
     join(paths.root, 'audit', 'audit-log.jsonl'),
-    join(paths.root, 'analytics', 'metrics.json'),
+    join(paths.root, DATA_FILES.analyticsMetrics),
   ]
   const sig = trackedFiles.map(fileSig).join('|')
   const cached = domainStoreCountsCache.get(paths.root)
   if (cached !== undefined && cached.sig === sig) return cached.counts
-  const metricsPath = join(paths.root, 'analytics', 'metrics.json')
+  const metricsPath = join(paths.root, DATA_FILES.analyticsMetrics)
   let metricsIndicators = 0
   if (existsSync(metricsPath)) {
     try {
@@ -374,13 +375,13 @@ export function readQoderDomainStoreCounts(paths: SagePaths): Readonly<Record<st
     } catch {}
   }
   const result: Readonly<Record<string, number>> = {
-    briefs: readJsonArrayWithCorruptBackup(join(paths.root, 'sessions', 'briefs.json')).length,
-    specs: readJsonArrayWithCorruptBackup(join(paths.root, 'matters', 'specs.json')).length,
-    outcomes: readJsonArrayWithCorruptBackup(join(paths.root, 'matters', 'outcomes.json')).length,
-    goals: readJsonArrayWithCorruptBackup(join(paths.root, 'matters', 'goals.json')).length,
-    schedules: readJsonArrayWithCorruptBackup(join(paths.root, 'automations', 'schedules.json')).length,
-    flowRuns: readJsonArrayWithCorruptBackup(join(paths.root, 'matters', 'flow-runs.json')).length,
-    reviews: readJsonArrayWithCorruptBackup(join(paths.root, 'matters', 'reviews.json')).length,
+    briefs: readJsonArrayWithCorruptBackup(join(paths.root, DATA_FILES.sessionsBriefs)).length,
+    specs: readJsonArrayWithCorruptBackup(join(paths.root, DATA_FILES.mattersSpecs)).length,
+    outcomes: readJsonArrayWithCorruptBackup(join(paths.root, DATA_FILES.mattersOutcomes)).length,
+    goals: readJsonArrayWithCorruptBackup(join(paths.root, DATA_FILES.mattersGoals)).length,
+    schedules: readJsonArrayWithCorruptBackup(join(paths.root, DATA_FILES.automationsSchedules)).length,
+    flowRuns: readJsonArrayWithCorruptBackup(join(paths.root, DATA_FILES.mattersFlowRuns)).length,
+    reviews: readJsonArrayWithCorruptBackup(join(paths.root, DATA_FILES.mattersReviews)).length,
     dreams: readJsonArrayWithCorruptBackup(join(paths.root, 'knowledge', 'dreams', 'dreams.json')).length,
     auditEvents: readZeroContentAuditLog(paths).length,
     metricsIndicators,

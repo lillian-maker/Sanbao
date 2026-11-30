@@ -147,17 +147,31 @@ AW-01 ─┬─> AW-02 ─┐
 - [x] 每个保留变体写明原因。（ADR-0579 D3 例外理由 + D4 盲点转入 AW-06）
 - [x] `pnpm run gate` 退出码 0。
 
-## AW-06 — 路径收敛、唯一写者与债务收口
+## AW-06a — 路径收敛与 detector 盲点处置
 
 **类型：** 扫描+迁移。
 
-**状态：** blocked（前置 AW-02–AW-05）。
+**状态：** implemented（ADR-0580；56 个数据文件路径收敛 persistence/data-files.ts，94 处内联构造点迁移，门禁禁内联字面量，两盲点文件处置）。
 
-**做什么：** 扫描共享数据文件路径；收敛到一个路径模块；登记每个文件的唯一写者；完成 `ATOMIC_WRITE_DEBT` 收口。输入含 ADR-0579 D4 两个 detector 盲点文件（`profile/plugin-generation-inputs.ts`、`main/matter/matter-workspace-links.ts`），枚举写者时必须覆盖它们并复核 detector 签名盲点。
+**做什么：** 扫描共享数据文件路径；收敛到一个路径模块。按 ADR-0579 D4 处置两个 detector 盲点文件。
 
-- [ ] 数据文件路径清单完整。
-- [ ] 每个数据文件只有一个写者。
+- [x] 数据文件路径清单完整（56 个文件、94 处构造点）。
+- [x] 路径收敛到 `persistence/data-files.ts` 唯一字面量家。
+- [x] 残留内联字面量扫描为 0，门禁禁新增。
+- [x] `matter-workspace-links` 迁 canonical；`plugin-generation-inputs` 修 randomUUID tmp。
+- [x] `pnpm run gate` 退出码 0。
+
+## AW-06b — 唯一写者登记、多写者冲突处置与债务收口
+
+**类型：** 扫描+登记。
+
+**状态：** pending（前置 AW-06a 已完成）。
+
+**做什么：** 枚举全部数据文件写者并登记唯一写者；复核 detector 签名盲点收口；完成 `ATOMIC_WRITE_DEBT` 收口验收。输入：ADR-0580 D5 多写者候选（`domain/schedule-bindings.json`、`domain/schedule-state.v1` 为 T15 有意共享；`sessions/bindings.json` 多 store 接收需逐个判定读写性质）、/tmp 扫描台账方法（56 文件归属）。
+
+- [ ] 每个数据文件只有一个写者（或具名登记多写者理由）。
 - [ ] 多写者冲突有显式处置。
 - [ ] `ATOMIC_WRITE_DEBT` 为空或只剩显式例外。
 - [ ] 例外不得是未分类手写写点。
-- [x] `pnpm run gate` 退出码 0。
+- [ ] `pnpm run gate` 退出码 0。
+

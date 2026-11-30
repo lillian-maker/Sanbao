@@ -26,6 +26,7 @@ import { verifyImmutableEvolutionTarget } from '../knowledge/evolution-verifier.
 import { createProposal, discardProposal, markProposalPromoted, readProposals } from '../knowledge/proposal-store.js'
 import { isRecord } from '../../base/record.js'
 import { mintId, writeAtomicJson0600 } from '../../persistence/atomic-json-store.js'
+import { DATA_FILES } from '../../persistence/data-files.js'
 
 export type { MemoryCategory, MemorySource } from '../../appservice/contracts.js'
 
@@ -64,11 +65,11 @@ export type MemoryWriteOutcome =
   | { readonly state: 'unavailable' }
 
 export function memoryItemsPath(root: string): string {
-  return join(root, 'memory', 'items.json')
+  return join(root, DATA_FILES.memoryItems)
 }
 
 export function memorySettingsPath(root: string): string {
-  return join(root, 'memory', 'settings.json')
+  return join(root, DATA_FILES.memorySettings)
 }
 
 const SAFE_MEMORY_ID = /^MEM-[A-Za-z0-9]{8}$/u

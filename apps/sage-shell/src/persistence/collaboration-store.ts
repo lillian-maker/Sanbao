@@ -35,6 +35,7 @@ import {
 } from '../domain/collaboration.js'
 import { isRecord } from '../base/record.js'
 import { writeAtomicJson0600Fsync } from './atomic-json-store.js'
+import { DATA_FILES } from './data-files.js'
 
 const { O_NOFOLLOW, O_RDONLY } = constants
 
@@ -59,7 +60,7 @@ export type CollaborationRead =
   | { readonly state: 'unavailable'; readonly reason: 'collaboration-store-unavailable' }
 
 export function collaborationIndexPath(root: string): string {
-  return join(root, 'collaboration', 'index.json')
+  return join(root, DATA_FILES.collaborationIndex)
 }
 
 function readIndexFile(path: string): CollaborationRead {

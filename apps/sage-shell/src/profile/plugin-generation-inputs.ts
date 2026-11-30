@@ -19,6 +19,7 @@
  * identical ledger through the identical code path the app route uses.
  */
 
+import { randomUUID } from 'node:crypto'
 import { spawn } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { mkdir, open, readFile, rename, rm } from 'node:fs/promises'
@@ -81,7 +82,7 @@ export async function writePluginInstallLedger(
   entries: readonly PluginInstallEntry[],
 ): Promise<boolean> {
   const file = pluginInstallLedgerPath(root)
-  const temporary = join(dirname(file), `.plugin-installs-${Date.now()}.tmp`)
+  const temporary = join(dirname(file), `.plugin-installs-${randomUUID()}.tmp`)
   let handle: Awaited<ReturnType<typeof open>> | undefined
   try {
     await mkdir(dirname(file), { recursive: true, mode: 0o700 })

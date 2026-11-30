@@ -13,10 +13,11 @@ import { readRoutingPolicy } from '../settings/model-routing.js'
 
 import { createAcceptanceStore } from './acceptance-store.js'
 import { readKnowledgeBases, readKnowledgeEntries } from '../knowledge/knowledge-store.js'
+import { DATA_FILES } from '../../persistence/data-files.js'
 
 export function createAcceptanceWiring(paths: SagePaths) {
   const acceptance = createAcceptanceStore({
-    file: join(paths.root, 'acceptance', 'decisions.v1'),
+    file: join(paths.root, DATA_FILES.acceptanceDecisions),
     now: () => new Date().toISOString(),
     nextId: () => randomUUID(),
     randomKey: () => randomBytes(32),

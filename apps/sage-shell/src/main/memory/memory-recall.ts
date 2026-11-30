@@ -26,6 +26,7 @@ import {
   readKnowledgeEntries,
 } from '../knowledge/knowledge-store.js'
 import { memoryItemsPath, readMemoryStore } from './memory-store.js'
+import { DATA_FILES } from '../../persistence/data-files.js'
 
 export const RECALL_TOP_K = 5
 export const RECALL_BODY_LIMIT = 160
@@ -95,7 +96,7 @@ function computeCorpusStatSignature(root: string): string {
   const parts = [
     statPart(memoryItemsPath(root)),
     statPart(knowledgeBasesIndexPath(root)),
-    statPart(join(root, 'knowledge', 'graph-entities.json')),
+    statPart(join(root, DATA_FILES.knowledgeGraphEntities)),
   ]
   const bases = readKnowledgeBases(root)
   if (bases.state === 'read') {

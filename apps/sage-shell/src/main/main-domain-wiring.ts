@@ -19,6 +19,7 @@ import type { ShellHostProcess } from './runtime/host-process.js'
 import type { SagePaths } from '../profile/paths.js'
 import type { SessionChannel } from './session/session-channel.js'
 import type { BridgeCaller } from './runtime/bridge-answer.js'
+import { DATA_FILES } from '../persistence/data-files.js'
 
 export interface DomainAutomationDeps {
   readonly paths: SagePaths
@@ -100,7 +101,7 @@ export function createDomainAutomationWiring(deps: DomainAutomationDeps) {
   // Mandate, and the NotificationCenter carries the 待确认 card.
   const domainEngine = createDomainEngine({
     store: createDomainTicketStore({
-      file: join(deps.paths.root, 'domain', 'tickets.v1'),
+      file: join(deps.paths.root, DATA_FILES.domainTickets),
       now: () => new Date().toISOString(),
       nextId: () => randomUUID(),
       randomKey: () => randomBytes(32),
@@ -142,8 +143,8 @@ export function createDomainAutomationWiring(deps: DomainAutomationDeps) {
   // `domain/watch-sources.json`; the Source holds its read position in the
   // sealed `domain/watch-state.v1` so a restart never replays seen files.
   const watchSource = createDomainWatchSource({
-    rulesFile: join(deps.paths.root, 'domain', 'watch-sources.json'),
-    stateFile: join(deps.paths.root, 'domain', 'watch-state.v1'),
+    rulesFile: join(deps.paths.root, DATA_FILES.domainWatchSources),
+    stateFile: join(deps.paths.root, DATA_FILES.domainWatchState),
     ingest: (trigger) => { domainEngine.ingest(trigger) },
     now: () => new Date().toISOString(),
     randomKey: () => randomBytes(32),
@@ -153,8 +154,8 @@ export function createDomainAutomationWiring(deps: DomainAutomationDeps) {
   // live in `domain/schedule-bindings.json`; the read position (each bound
   // schedule's last observed delivery) sits in sealed `domain/schedule-state.v1`.
   const scheduleSource = createDomainScheduleSource({
-    bindingsFile: join(deps.paths.root, 'domain', 'schedule-bindings.json'),
-    stateFile: join(deps.paths.root, 'domain', 'schedule-state.v1'),
+    bindingsFile: join(deps.paths.root, DATA_FILES.domainScheduleBindings),
+    stateFile: join(deps.paths.root, DATA_FILES.domainScheduleState),
     callBridge: deps.callBridge,
     ingest: (trigger) => { domainEngine.ingest(trigger) },
     now: () => new Date().toISOString(),
@@ -164,7 +165,7 @@ export function createDomainAutomationWiring(deps: DomainAutomationDeps) {
   // T15b fourth Source: declared webhook ingresses. Zero declared sources means
   // no listener exists at all — the HTTP edge is strictly opt-in.
   const webhookSource = createDomainWebhookSource({
-    sourcesFile: join(deps.paths.root, 'domain', 'webhook-sources.json'),
+    sourcesFile: join(deps.paths.root, DATA_FILES.domainWebhookSources),
     ingest: (trigger) => { domainEngine.ingest(trigger) },
     now: () => new Date().toISOString(),
   })

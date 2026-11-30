@@ -18,6 +18,7 @@ import { verifyImmutableEvolutionTarget } from './evolution-verifier.js'
 import { readEnvelope, writeEnvelope } from '../../persistence/atomic-json-store.js'
 import { isRecord } from '../../base/record.js'
 import { isIso } from '../../base/time.js'
+import { DATA_FILES } from '../../persistence/data-files.js'
 
 const CARRIERS = new Set<EvolutionProposalCarrier>(['memory', 'workspace-rule', 'skill-md', 'model-routing'])
 
@@ -33,7 +34,7 @@ const bounded = (value: unknown, max: number): value is string =>
   typeof value === 'string' && value.trim() !== '' && value.length <= max
 
 export function proposalsPath(root: string): string {
-  return join(root, 'memory', 'proposals.json')
+  return join(root, DATA_FILES.memoryProposals)
 }
 
 export type ProposalRead =

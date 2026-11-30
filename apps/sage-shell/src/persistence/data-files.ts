@@ -1,0 +1,68 @@
+/**
+ * ADR-0580: one literal home per data-file path. Every `dir/file` relative path under the Sage
+ * data root is registered here exactly once; construction sites import the constant instead of
+ * repeating the literal. The registry is append-mostly: renaming a path is a data-migration
+ * decision, never a casual edit. The writer-per-file registry is AW-06b scope; this module is
+ * the path convergence half.
+ */
+
+export const DATA_FILES = Object.freeze({
+  acceptanceDecisions: 'acceptance/decisions.v1',
+  analyticsMetrics: 'analytics/metrics.json',
+  approvalsGrants: 'approvals/grants.v1',
+  automationDefinitions: 'automation/definitions.v1',
+  automationRuns: 'automation/runs.v1',
+  automationsSchedules: 'automations/schedules.json',
+  billingPriceBook: 'billing/price-book.json',
+  billingRecords: 'billing/records.json',
+  collaborationIndex: 'collaboration/index.json',
+  configTrialOrganizationPolicyTemplate: 'config/trial-organization-policy.template.json',
+  domainScheduleBindings: 'domain/schedule-bindings.json',
+  domainScheduleState: 'domain/schedule-state.v1',
+  domainTickets: 'domain/tickets.v1',
+  domainWatchSources: 'domain/watch-sources.json',
+  domainWatchState: 'domain/watch-state.v1',
+  domainWebhookSources: 'domain/webhook-sources.json',
+  expertsCustomExperts: 'experts/custom-experts.json',
+  expertsTeams: 'experts/teams.json',
+  extensionsMarketSources: 'extensions/market-sources.json',
+  feedbackFeedback: 'feedback/feedback.json',
+  inboxChannels: 'inbox/channels.json',
+  inboxMessages: 'inbox/messages.json',
+  knowledgeGraphEdges: 'knowledge/graph-edges.json',
+  knowledgeGraphEntities: 'knowledge/graph-entities.json',
+  mattersAdmin: 'matters/admin.json',
+  mattersArtifacts: 'matters/artifacts.json',
+  mattersCommerceToolResults: 'matters/commerce-tool-results.json',
+  mattersEditDrafts: 'matters/edit-drafts.json',
+  mattersFileReferences: 'matters/file-references.json',
+  mattersFlowRuns: 'matters/flow-runs.json',
+  mattersGoals: 'matters/goals.json',
+  mattersListingRework: 'matters/listing-rework.json',
+  mattersOutcomes: 'matters/outcomes.json',
+  mattersPlans: 'matters/plans.json',
+  mattersReviewFindings: 'matters/review-findings.json',
+  mattersReviewReports: 'matters/review-reports.json',
+  mattersReviews: 'matters/reviews.json',
+  mattersSpecs: 'matters/specs.json',
+  memoryCandidates: 'memory/candidates.json',
+  memoryItems: 'memory/items.json',
+  memoryProposals: 'memory/proposals.json',
+  memorySettings: 'memory/settings.json',
+  modelRoutingPolicy: 'model-routing/policy.json',
+  notificationsRecords: 'notifications/records.v1',
+  playbooksPlaybooks: 'playbooks/playbooks.json',
+  playbooksRuns: 'playbooks/runs.json',
+  preferencesRuntimeCapabilities: 'preferences/runtime-capabilities.json',
+  preferencesSettings: 'preferences/settings.v1',
+  preferencesWorkspaceMeta: 'preferences/workspace-meta.v1',
+  sessionsBindings: 'sessions/bindings.json',
+  sessionsBriefs: 'sessions/briefs.json',
+  sessionsEdits: 'sessions/edits.json',
+  sessionsInputSelections: 'sessions/input-selections.json',
+  sessionsMessageFlags: 'sessions/message-flags.json',
+  sessionsSideChats: 'sessions/side-chats.json',
+  workspaceRulesRules: 'workspace-rules/rules.json',
+} as const)
+
+export type DataFileKey = keyof typeof DATA_FILES

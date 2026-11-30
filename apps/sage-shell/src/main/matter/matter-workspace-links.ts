@@ -9,8 +9,9 @@
  * Preferences and links share this file because they are the same fact family (which environments
  * this matter runs in); a second store would be a second home for it.
  */
-import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
+import { writeAtomicJson0600 } from '../../persistence/atomic-json-store.js'
 
 const MAX_TRAIL_BYTES = 4 * 1024 * 1024
 
@@ -186,16 +187,10 @@ export function createMatterLinkStore(deps: MatterLinkStoreDeps): MatterLinkStor
     const paths = { ...read.paths }
     if (paths[workspaceRef] === workspacePath) return { ok: true }
     paths[workspaceRef] = workspacePath
-    const temporary = `${pathsFile}.${deps.nextId()}.tmp`
-    try {
-      writeFileSync(temporary, JSON.stringify(paths, null, 2), { mode: 0o600, flag: 'wx' })
-      renameSync(temporary, pathsFile)
-      return { ok: true }
-    } catch {
-      return { ok: false, code: 'workspace-paths-write-failed' }
-    } finally {
-      rmSync(temporary, { force: true })
-    }
+    // ADR-0580: canonical write (byte shape gains the trailing newline; readPaths JSON.parse
+    // is byte-tolerant). The failure keeps the workspace-paths-write-failed shape.
+    if (!writeAtomicJson0600(pathsFile, paths).ok) return { ok: false, code: 'workspace-paths-write-failed' }
+    return { ok: true }
   }
 
   const append = (record: MatterLinkRecord): void => {

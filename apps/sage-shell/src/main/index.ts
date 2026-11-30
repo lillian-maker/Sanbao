@@ -117,6 +117,7 @@ import { createAutomationPlaybookExecutor, createDomainAutomationWiring, runtime
 import { createNotificationRuntime } from './notification/notification-runtime.js'
 import { createApprovalGrantHooks, createApprovalGrantStore } from './authority/approval-grants.js'
 import { readCollaboration } from '../persistence/collaboration-store.js'
+import { DATA_FILES } from '../persistence/data-files.js'
 
 const SCHEME = 'dsh-app'
 
@@ -196,7 +197,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
   // resolves it lazily so a proven adjudication can still notify without reordering wiring.
   let deliverTurnAdjudicated: ((event: { matterRef: string; endKind: string; goal: string; attemptId: string }) => void) | undefined
   const { readSendState, sessionTurnClose, sessionSendReconcile } = createSessionAttemptAdjudication({
-    host, attempts: sessionPromptAttempts, sessionBindingsFile: join(paths.root, 'sessions', 'bindings.json'),
+    host, attempts: sessionPromptAttempts, sessionBindingsFile: join(paths.root, DATA_FILES.sessionsBindings),
     sessionChannel: () => sessionChannel, onTurnAdjudicated: (event) => deliverTurnAdjudicated?.(event),
   })
   app.on('will-quit', () => { matterRehydrate.close(); matterCustody.close(); sessionPromptAttempts.close(); revisionDigestStore?.close() })
@@ -378,7 +379,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
   const playbookWiring = createPlaybookWiring(paths, { send: (req) => sessionChannel.send(req), readStatus: (req) => sessionChannel.read(req), resolveWorkspaceRoot: () => (selectedMatterRef() !== undefined ? trustedDefaultWorkspaceRoot(selectedMatterRef()!) : undefined) ?? (lastWorkspaceFold?.state === 'read' ? lastWorkspaceFold.entries[0]?.path : undefined) })
 
   const settings = createSettings({
-    file: join(paths.root, 'preferences', 'settings.v1'),
+    file: join(paths.root, DATA_FILES.preferencesSettings),
     now: () => new Date().toISOString(),
     randomKey: () => randomBytes(32),
   })
@@ -433,7 +434,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
   const sessionChannel = createSessionChannel(
     (endpoint, payload) => host.bridgeCall(endpoint, payload),
     {
-      bindingsFile: join(paths.root, 'sessions', 'bindings.json'),
+      bindingsFile: join(paths.root, DATA_FILES.sessionsBindings),
       now: () => new Date().toISOString(),
       nextId: () => randomUUID(),
       streamCall: (endpoint, payload, onFrame) => host.bridgeStream(endpoint, payload, onFrame),
@@ -465,12 +466,12 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
   })
   const sessionHistory = createSessionHistory({
     callBridge: (endpoint, payload) => host.bridgeCall(endpoint, payload),
-    bindingsFile: join(paths.root, 'sessions', 'bindings.json'),
+    bindingsFile: join(paths.root, DATA_FILES.sessionsBindings),
     now: () => new Date().toISOString(),
   })
   const clarifications = createClarifications({
     callBridge: (endpoint, payload) => host.bridgeCall(endpoint, payload),
-    bindingsFile: join(paths.root, 'sessions', 'bindings.json'),
+    bindingsFile: join(paths.root, DATA_FILES.sessionsBindings),
     now: () => new Date().toISOString(),
     pending: pendingInputs,
     onNewPending: (event) => {
@@ -479,15 +480,15 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
   })
   const sessionAnchors = createSessionAnchors({
     callBridge: (endpoint, payload) => host.bridgeCall(endpoint, payload),
-    bindingsFile: join(paths.root, 'sessions', 'bindings.json'),
+    bindingsFile: join(paths.root, DATA_FILES.sessionsBindings),
     now: () => new Date().toISOString(),
   })
   const messageFlags = createMessageFlags({
-    filePath: join(paths.root, 'sessions', 'message-flags.json'),
+    filePath: join(paths.root, DATA_FILES.sessionsMessageFlags),
     now: () => new Date().toISOString(),
   })
   const sessionEdits = createSessionEdits({
-    filePath: join(paths.root, 'sessions', 'edits.json'),
+    filePath: join(paths.root, DATA_FILES.sessionsEdits),
     now: () => new Date().toISOString(),
     nextId: () => randomUUID(),
     transcriptOf: (matterRef: string) => sessionChannel.transcriptOf(matterRef),
@@ -501,13 +502,13 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
       return outcome
     },
     callBridge: (endpoint, payload) => host.bridgeCall(endpoint, payload),
-    bindingsFile: join(paths.root, 'sessions', 'bindings.json'),
+    bindingsFile: join(paths.root, DATA_FILES.sessionsBindings),
   })
-  const commerceToolResultsByMatter = createCommerceToolResultsStore(join(paths.root, 'matters', 'commerce-tool-results.json'))
+  const commerceToolResultsByMatter = createCommerceToolResultsStore(join(paths.root, DATA_FILES.mattersCommerceToolResults))
   // B03: the device-local grant ledger — sealed, bounded, fail-closed (an unreadable ledger
   // covers nothing and lists nothing rather than asserting "no grants").
   const approvalGrants = createApprovalGrantStore({
-    file: join(paths.root, 'approvals', 'grants.v1'),
+    file: join(paths.root, DATA_FILES.approvalsGrants),
     now: () => new Date().toISOString(),
     nextId: () => randomUUID(),
     randomKey: () => randomBytes(32),
@@ -538,7 +539,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
   })
   bindMobileApprovalPorts({ listPendingApprovals: async () => { const m = selectedMatterRef(); if (m === undefined) return []; const s = await approvals.read({ matterRef: m }); return s.state === 'read' ? s.pending.map((p) => ({ requestId: p.requestId, toolName: p.toolName, reason: p.reason })) : [] }, answerApproval: async ({ requestId, outcome }) => { const m = selectedMatterRef(); if (m === undefined) return { ok: false, code: 'no-active-matter' }; const r = await approvals.answer({ matterRef: m, requestId, outcome }); return r.state === 'recorded' ? { ok: true } : { ok: false, code: r.code } } })
   const matterAdmin = createMatterAdmin({
-    filePath: join(paths.root, 'matters', 'admin.json'),
+    filePath: join(paths.root, DATA_FILES.mattersAdmin),
     now: () => new Date().toISOString(),
     knownMatter: (matterRef) => matterList.derive().items.some((item) => item.matterRef === matterRef),
     renameMatter: ({ matterRef, title }) => drafts.renameConvertedMatter(matterRef, title, signedIn()),
@@ -635,7 +636,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
   }
   let sageWindow: BrowserWindow | null = null
   const artifacts = createArtifacts({
-    filePath: join(paths.root, 'matters', 'artifacts.json'),
+    filePath: join(paths.root, DATA_FILES.mattersArtifacts),
     callBridge: (endpoint, payload) => host.bridgeCall(endpoint, payload),
     streamCall: (endpoint, payload, onFrame) => host.bridgeStream(endpoint, payload, onFrame),
     now: () => new Date().toISOString(),
@@ -936,7 +937,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
 
   // Ticket 013: one in-process reference store
   const fileReferences = createFileReferences((endpoint, payload) => host.bridgeCall(endpoint, payload), {
-    filePath: join(paths.root, 'matters', 'file-references.json'),
+    filePath: join(paths.root, DATA_FILES.mattersFileReferences),
     now: () => new Date().toISOString(),
     nextId: () => randomUUID(),
   })
@@ -957,7 +958,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
   }
 
   const editDrafts = createEditDrafts((endpoint, payload) => host.bridgeCall(endpoint, payload), {
-    filePath: join(paths.root, 'matters', 'edit-drafts.json'),
+    filePath: join(paths.root, DATA_FILES.mattersEditDrafts),
     now: () => new Date().toISOString(),
     nextId: () => randomUUID(),
     references: fileReferences.list,
@@ -976,7 +977,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
 
   const runLogs = createRunLogs((endpoint, payload) => host.bridgeCall(endpoint, payload)), telemetry = createRunTelemetry(paths.root)
   const plans = createPlans({
-    filePath: join(paths.root, 'matters', 'plans.json'),
+    filePath: join(paths.root, DATA_FILES.mattersPlans),
     now: () => new Date().toISOString(),
     nextId: () => randomUUID(),
     premises: (matterRef) => {

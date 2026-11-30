@@ -50,6 +50,14 @@ function withFile(files, path, text) {
   return [...files.filter((file) => file.path !== path), { path, text }]
 }
 
+test('内联数据文件字面量判红，DATA_FILES 引用判绿（ADR-0580）', () => {
+  const bad = withFile(legalTree(), 'main/session/example-store.ts', "import { join } from 'node:path'\nexport const f = (root) => join(root, 'sessions', 'bindings.json')\n")
+  const badResult = check(bad)
+  assert.ok(badResult.violations.some((v) => v.includes('内联构造了数据文件相对路径')), JSON.stringify(badResult.violations))
+  const good = withFile(legalTree(), 'main/session/example-store.ts', "import { join } from 'node:path'\nimport { DATA_FILES } from '../../persistence/data-files.js'\nexport const f = (root) => join(root, DATA_FILES.sessionsBindings)\n")
+  assert.deepEqual(check(good).violations, [])
+})
+
 test('合法分层树判绿', () => {
   const result = check(legalTree())
   assert.deepEqual(result.violations, [])
