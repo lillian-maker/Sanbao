@@ -21,9 +21,10 @@
  *  rollback-friendly write, while the activated generation is the point of no return. */
 
 import { randomUUID } from 'node:crypto'
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
-import { appendFile, mkdir, open, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
-import { dirname, join } from 'node:path'
+import { writeAtomicBytes0600, writeAtomicJson0600Fsync } from '../../persistence/atomic-json-store.js'
+import { existsSync, readFileSync } from 'node:fs'
+import { appendFile, mkdir, readFile, stat } from 'node:fs/promises'
+import { join } from 'node:path'
 
 import { writeExtensionsCategoryLayer } from './extensions.js'
 import { dshPeerOk } from '../../profile/dsh-peer-compat.js'
@@ -164,25 +165,13 @@ function declaredIdsOf(element: unknown): readonly string[] {
   return ids
 }
 
+/** ADR-0579: the async twin now rides the canonical fsync variant. The write stays synchronous
+ *  underneath — every store in this process already writes synchronously and the file is small;
+ *  the async signature is kept only because callers await it. Byte shape gains the canonical
+ *  trailing newline; JSON.parse semantics are unchanged. */
 async function writeLocalPatchRows(root: string, rows: readonly unknown[]): Promise<boolean> {
   const file = join(root, LOCAL_PATCH_FILE)
-  const temporary = `${file}.${randomUUID()}.tmp`
-  let handle: Awaited<ReturnType<typeof open>> | undefined
-  try {
-    await mkdir(dirname(file), { recursive: true, mode: 0o700 })
-    handle = await open(temporary, 'wx', 0o600)
-    await handle.writeFile(JSON.stringify(rows, null, 2))
-    await handle.sync()
-    await handle.close()
-    handle = undefined
-    await rename(temporary, file)
-    return true
-  } catch {
-    return false
-  } finally {
-    await handle?.close()
-    await rm(temporary, { force: true })
-  }
+  return writeAtomicJson0600Fsync(file, rows).ok
 }
 
 /** Drop exactly the row this store wrote — one `insert` row whose only declared member
@@ -207,16 +196,9 @@ function mountRowMatches(element: unknown, mountId: string, name: string): boole
  *  synchronous seam, so the toggle path cannot await inside it. */
 function writeLocalPatchRowsSync(root: string, rows: readonly unknown[]): boolean {
   const file = join(root, LOCAL_PATCH_FILE)
-  const temporary = `${file}.${randomUUID()}.tmp`
-  try {
-    mkdirSync(dirname(file), { recursive: true, mode: 0o700 })
-    writeFileSync(temporary, JSON.stringify(rows, null, 2), { encoding: 'utf8', mode: 0o600, flag: 'wx' })
-    renameSync(temporary, file)
-    return true
-  } catch {
-    rmSync(temporary, { force: true })
-    return false
-  }
+  // ADR-0579: the sync seam reaches the same fsync durability through fsyncSync — the former
+  // non-fsync twin was drift, not an intentional weaker contract.
+  return writeAtomicJson0600Fsync(file, rows).ok
 }
 
 /** The version the ACTIVE generation actually carries for a ledger package — read from
@@ -275,9 +257,8 @@ async function appendPluginInstallLog(paths: SagePaths, message: string): Promis
     if (info !== null && info.size > PLUGIN_INSTALL_LOG_LIMIT) {
       const content = await readFile(file, 'utf8')
       const tail = content.slice(-Math.floor(PLUGIN_INSTALL_LOG_LIMIT / 2))
-      const temporary = `${file}.${randomUUID()}.tmp`
-      await writeFile(temporary, tail, { mode: 0o600 })
-      await rename(temporary, file)
+      // ADR-0579: verbatim bytes rotation; a failed rotation skips the append exactly as before.
+      if (!writeAtomicBytes0600(file, tail).ok) return
     }
     await appendFile(file, line, { mode: 0o600 })
   } catch { /* diagnostics are best-effort by contract */ }

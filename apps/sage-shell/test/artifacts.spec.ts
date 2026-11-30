@@ -1,3 +1,6 @@
+import { mkdtempSync, mkdirSync, readFileSync, symlinkSync, writeFileSync, lstatSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 import { createArtifacts, kindOf } from '../src/main/matter/artifacts.js'
@@ -190,5 +193,49 @@ describe('kind selection is explicit and extension-based (US-038/040)', () => {
     expect(kindOf('a.csv')).toBe('csv')
     expect(kindOf('a.docx')).toBe('office')
     expect(kindOf('archive.zip')).toBe('binary')
+  })
+})
+
+describe('artifact restore symlink refusal (AW-05 regression)', () => {
+  it('refuses to write through a symlinked artifact path and leaves the link untouched', async () => {
+    const base = mkdtempSync(join(tmpdir(), 'sage-art-symlink-'))
+    try {
+      const ws = join(base, 'ws')
+      mkdirSync(ws, { recursive: true })
+      const storeFile = join(base, 'artifacts.json')
+      const docPath = join(ws, 'report.md')
+      let currentVersion = 'v1'
+      writeFileSync(docPath, '# v1\n', 'utf8')
+      const instance = createArtifacts({
+        filePath: storeFile,
+        callBridge: async () => ({ ok: true, result: { version: currentVersion, bytes: 5 } }),
+        streamCall: async (_ep, _payload, onFrame) => {
+          onFrame({ kind: 'change', change: { absolutePath: docPath, version: currentVersion } })
+          onFrame({ kind: 'ready' })
+          return { ok: true, result: {} }
+        },
+        now: () => '2026-11-30T12:00:00.000Z',
+        nextId: () => '001',
+      })
+      await instance.observe({ matterRef: 'm', workspaceRoot: ws })
+      currentVersion = 'v2'
+      writeFileSync(docPath, '# v2\n', 'utf8')
+      await instance.observe({ matterRef: 'm', workspaceRoot: ws })
+      const artId = instance.cardsFor('m')[0]!.artifactId
+
+      // Replace the artifact path with a symlink to an outside victim file.
+      const victim = join(base, 'victim.md')
+      writeFileSync(victim, 'victim-content\n', 'utf8')
+      rmSync(docPath)
+      symlinkSync(victim, docPath)
+
+      const restored = instance.restoreVersion!(artId, 'v1')
+      expect(restored).toEqual({ state: 'unavailable', reason: 'artifact-symlink-refused' })
+      // The link itself is untouched — no bytes were written through it.
+      expect(lstatSync(docPath).isSymbolicLink()).toBe(true)
+      expect(readFileSync(victim, 'utf8')).toBe('victim-content\n')
+    } finally {
+      rmSync(base, { recursive: true, force: true })
+    }
   })
 })

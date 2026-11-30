@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto"
-import { existsSync, lstatSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs"
-import { dirname } from "node:path"
+import { existsSync, lstatSync, readFileSync, renameSync } from "node:fs"
+import { writeAtomicBytes0600, writeAtomicJson0600 } from '../../persistence/atomic-json-store.js'
 import { asBridgeAnswer, type BridgeCaller } from '../runtime/bridge-answer.js'
 /** Ticket 015 (US-031~038/040/042): artifact cards from the session's own observation feed.
  *
@@ -144,16 +144,8 @@ export function createArtifacts(deps: ArtifactsStoreDeps): ArtifactsStore {
   }
   const persist = (): boolean => {
     if (deps.filePath === undefined) return true
-    const tmp = `${deps.filePath}.${randomUUID()}.tmp`
-    try {
-      mkdirSync(dirname(deps.filePath), { recursive: true, mode: 0o700 })
-      writeFileSync(tmp, JSON.stringify({ schemaVersion: 1, records }, null, 2), { encoding: 'utf8', mode: 0o600, flag: 'wx' })
-      renameSync(tmp, deps.filePath)
-      return true
-    } catch {
-      try { rmSync(tmp, { force: true }) } catch {}
-      return false
-    }
+    // ADR-0579: canonical byte shape gains the trailing newline; JSON.parse semantics unchanged.
+    return writeAtomicJson0600(deps.filePath, { schemaVersion: 1, records }).ok
   }
 
   return {
@@ -326,16 +318,15 @@ export function createArtifacts(deps: ArtifactsStoreDeps): ArtifactsStore {
       if (target === undefined || target.snapshotText === undefined) {
         return { state: 'unavailable', reason: 'artifact-version-snapshot-unavailable' }
       }
-      const tmp = `${record.path}.${randomUUID()}.tmp`
       try {
         if (existsSync(record.path)) {
           const st = lstatSync(record.path)
           if (st.isSymbolicLink()) return { state: 'unavailable', reason: 'artifact-symlink-refused' }
         }
-        mkdirSync(dirname(record.path), { recursive: true, mode: 0o700 })
         const buf = Buffer.from(target.snapshotText, 'utf8')
-        writeFileSync(tmp, buf, { mode: 0o600, flag: 'wx' })
-        renameSync(tmp, record.path)
+        // ADR-0579: canonical write self-cleans and creates the parent; a failure folds into
+        // the same artifact-restore-failed outcome through the catch below.
+        if (!writeAtomicBytes0600(record.path, buf).ok) throw new Error('artifact write failed: persistence-unavailable')
         const taken = new Set(history.map((h) => h.version))
         let seq = history.length + 1
         let minted = `v${String(seq)}`
@@ -353,7 +344,6 @@ export function createArtifacts(deps: ArtifactsStoreDeps): ArtifactsStore {
         if (!persist()) return { state: 'unavailable', reason: 'persistence-unavailable' }
         return { state: 'restored', artifactId: record.artifactId, version: minted, fromVersion: targetVersion }
       } catch {
-        try { rmSync(tmp, { force: true }) } catch { /* best-effort */ }
         return { state: 'unavailable', reason: 'artifact-restore-failed' }
       }
     },

@@ -22678,6 +22678,63 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0579",
+      "title": "ADR-0579 原子写债务清空——raw/轮转写点归一与用户文件写回例外登记（AW-05）",
+      "status": "",
+      "date": "",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "artifacts.ts 两个写点迁入 canonical，符号链接拒绝原样保留。",
+          "constraints": [
+            "lstat 判定在写之前执行",
+            "写失败仍折叠为 artifact-restore-failed",
+            "注册表字节增加末尾换行"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "plugin-install.ts 三个写点迁入 canonical，同步孪生升到 fsync 耐久。",
+          "constraints": [
+            "异步签名保留仅为 await 兼容",
+            "轮转失败仍跳过 append",
+            "appendFile 与 corrupt backup 不动"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "commerce-session-bridge.ts 登记永久例外，不迁移。",
+          "constraints": [
+            "写回保留用户文件既有 mode",
+            "不创建缺失父目录",
+            "目标是用户文件不是应用状态"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "两个 detector 盲点文件转入 AW-06 输入。",
+          "constraints": [
+            "plugin-generation-inputs 受层规则阻挡",
+            "detector 签名盲点需复核"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "全仓无生产固定 tmp 写点。",
+          "constraints": [
+            "Date.now tmp 随 D4 转 AW-06"
+          ]
+        },
+        {
+          "id": "D6",
+          "text": "ATOMIC_WRITE_DEBT 清空，例外两项。",
+          "constraints": [
+            "例外 stale 判红纪律不变"
+          ]
+        }
+      ]
     }
   ]
 }

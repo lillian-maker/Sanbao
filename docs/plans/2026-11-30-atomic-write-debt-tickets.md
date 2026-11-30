@@ -137,14 +137,14 @@ AW-01 ─┬─> AW-02 ─┐
 
 **类型：** 决策+迁移。
 
-**状态：** blocked（前置 AW-01）。
+**状态：** implemented（ADR-0579；artifacts/plugin-install 全写点迁 canonical，commerce-session-bridge 登记永久例外，债务名单清空）。
 
 **做什么：** 逐处处理不属于 JSON primitive 自动射程的写点。
 
-- [ ] 固定 tmp 写点逐个决定保留、改 uuid tmp 或登记例外。
-- [ ] raw text 与 Buffer 写点逐个决定归属或 out-of-scope。
-- [ ] append、轮转与 corrupt backup rename 不并入 `writeAtomicJson0600`。
-- [ ] 每个保留变体写明原因。
+- [x] 固定 tmp 写点逐个决定保留、改 uuid tmp 或登记例外。（结论：全仓无生产固定 tmp；Date.now 半可预测 tmp 转 AW-06）
+- [x] raw text 与 Buffer 写点逐个决定归属或 out-of-scope。（artifacts 产物写/日志轮转迁 bytes primitive；用户文件写回登记例外）
+- [x] append、轮转与 corrupt backup rename 不并入 `writeAtomicJson0600`。（appendFile 与 backup rename 保持原样；轮转迁 writeAtomicBytes0600）
+- [x] 每个保留变体写明原因。（ADR-0579 D3 例外理由 + D4 盲点转入 AW-06）
 - [x] `pnpm run gate` 退出码 0。
 
 ## AW-06 — 路径收敛、唯一写者与债务收口
@@ -153,7 +153,7 @@ AW-01 ─┬─> AW-02 ─┐
 
 **状态：** blocked（前置 AW-02–AW-05）。
 
-**做什么：** 扫描共享数据文件路径；收敛到一个路径模块；登记每个文件的唯一写者；完成 `ATOMIC_WRITE_DEBT` 收口。
+**做什么：** 扫描共享数据文件路径；收敛到一个路径模块；登记每个文件的唯一写者；完成 `ATOMIC_WRITE_DEBT` 收口。输入含 ADR-0579 D4 两个 detector 盲点文件（`profile/plugin-generation-inputs.ts`、`main/matter/matter-workspace-links.ts`），枚举写者时必须覆盖它们并复核 detector 签名盲点。
 
 - [ ] 数据文件路径清单完整。
 - [ ] 每个数据文件只有一个写者。

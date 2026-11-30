@@ -163,9 +163,6 @@ export const RETIRED_SYNONYMS = Object.freeze({
  */
 export const ATOMIC_WRITE_HOME = 'persistence/atomic-json-store.ts'
 export const ATOMIC_WRITE_DEBT = Object.freeze([
-  'main/commerce/commerce-session-bridge.ts',
-  'main/extensions/plugin-install.ts',
-  'main/matter/artifacts.ts',
 ])
 
 /**
@@ -177,6 +174,10 @@ export const ATOMIC_WRITE_EXCEPTIONS = Object.freeze([
   {
     file: 'profile/trial-root-marker.ts',
     reason: 'ADR-0578: profile may only import base and persistence already sits above profile in the layer rules — the canonical home is unreachable without a layer cycle; the marker write is deliberately tiny, exact, and pinned by symlink tests',
+  },
+  {
+    file: 'main/commerce/commerce-session-bridge.ts',
+    reason: 'ADR-0579: the listing writeback writes user-owned files, not app-store state — it preserves the existing file mode instead of forcing 0600 and must not create missing parent directories; both semantics contradict the canonical app-store primitive',
   },
 ])
 
