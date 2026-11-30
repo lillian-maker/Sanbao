@@ -22477,6 +22477,62 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0575",
+      "title": "ADR-0575 · 桌面端全应用卖家语文案统一与九轮视觉改造",
+      "status": "accepted（2026-11-30）",
+      "date": "2026-11-30",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "在 desktop/ui/copy-catalog.ts 建立集中卖家文案字典 DESKTOP_COPY 并重构 12 域界面文案，技术码保留在 data-reason 与帮助与诊断折叠区。",
+          "constraints": [
+            "遵守 MODULE_ROSTERS 不在 desktop 顶层新增目录",
+            "不修改 session-assembly.ts 与 session-card-registry.tsx 的 M1 接线"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "保持 theme-tokens.ts 的 35 个主题 token 与 5 个密度 token 不变，在样式表中直接将全部非 4px 间距收敛为 4px 倍数。",
+          "constraints": [
+            "非 4px 间距残余为 0",
+            "字号与圆角严格保持 DESIGN.md 阶梯",
+            "单文件行数严格小于 800"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "正文、控件与表单切回系统字体优先栈，保留 Manrope 与 Noto Sans SC 的 @font-face 资产并专用于品牌位。",
+          "constraints": [
+            "font-assets.mjs --check 必须保持通过",
+            "bundle 体积不超过 5,430,000 字节"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "全应用圆角控件焦环统一为 box-shadow: 0 0 0 2px var(--sage-focus)，按钮按压统一 scale(0.96)，弹窗启用一次性 0.8 到 1 入场动画并走 var(--sage-motion)。",
+          "constraints": [
+            "样式表禁止残留 focus outline",
+            "prefers-reduced-motion 下动画时长归 0.01ms",
+            "空闲 60 秒零产品帧"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "ui/icons.tsx 统一 strokeWidth=1.5 与 16/18px 尺寸，全应用文本 ✓/✕ 替换为线性 Icon；消除卡片嵌套与列表双层阴影，未开放企业管理页合并为即将推出说明。",
+          "constraints": [
+            "不得伪造空状态数据或同比指标"
+          ]
+        },
+        {
+          "id": "D6",
+          "text": "本批占用 ADR-0575 并保持与 ADR-0546 Phase-2 M1 及 G-09/G-12 并行零冲突。",
+          "constraints": [
+            "后续并行批次 ADR 从 ADR-0576 起编号"
+          ]
+        }
+      ]
     }
   ]
 }

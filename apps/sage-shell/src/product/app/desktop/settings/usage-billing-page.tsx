@@ -4,6 +4,7 @@ import type { DesktopUsage, DesktopUsageTokens } from '../client/client.js'
 import type { Page } from '../desktop-home-content.js'
 import { ParameterField } from '../composer/parameter-field.js'
 import type { SettingsController, SettingsControllerSnapshot } from './settings-controller.js'
+import { DESKTOP_COPY } from '../ui/copy-catalog.js'
 import { decideUsageAlert, usageAlertSentence } from './usage-alert.js'
 
 /** 用量与账单（帧 62/63）。
@@ -70,8 +71,8 @@ function UsageThresholds({ settings, usage }: { readonly settings?: SettingsCont
       onChange={(next) => { void settings.saveUsageThresholds?.({ resourcesRemainingPercent: next }) }} />
     <p className="workspace-note" role="status">
       {save === undefined
-        ? '阈值只能读取：本页没有保存端口，编辑不会落盘。'
-        : '清空该字段表示暂不告警，与把它设为 0 不是同一件事。'}
+        ? '当前页面仅支持查看阈值，修改不会保存。'
+        : '清空表示不设告警，不同于设为零。'}
     </p>
     <UsageAlertVerdict usage={usage} thresholds={{
       state: 'read',
@@ -128,6 +129,7 @@ function QuotaCard({ title, quota }: { readonly title: string, readonly quota: {
       <strong>{String(quota.remaining)}</strong>
       <span>{` / ${String(quota.total)}`}</span>
     </p>
+    <small className="page-note">当前周期剩余额度</small>
     {percent === null ? null : <div className="usage-bar" role="img" aria-label={`剩余 ${String(percent)}%`}>
       <span style={{ width: `${String(percent)}%` }} />
     </div>}
@@ -135,40 +137,40 @@ function QuotaCard({ title, quota }: { readonly title: string, readonly quota: {
 }
 
 export function UsageBillingPage({ usage, tokens, navigate, settings }: { readonly usage: DesktopUsage | undefined, readonly tokens?: DesktopUsageTokens, readonly navigate: (page: Page) => void, readonly settings?: SettingsController }): ReactNode {
-  return <section className="welcome-content partition-page" aria-label="用量与账单">
+  return <section className="welcome-content partition-page" aria-label={DESKTOP_COPY.settings.usageTitle}>
     <header className="partition-header">
       <div>
-        <h1>用量与账单</h1>
-        <p className="page-note">查看套餐额度与资源包的用量；账单明细本版本暂未开放。</p>
+        <h1>{DESKTOP_COPY.settings.usageTitle}</h1>
+        <p className="page-note">{DESKTOP_COPY.settings.usageSubtitle}</p>
       </div>
-      <button type="button" className="text-button" aria-label="返回任务输入" onClick={() => navigate('新任务')}>返回任务输入</button>
+      <button type="button" className="text-button" aria-label={DESKTOP_COPY.common.backHome} onClick={() => navigate('新任务')}>{DESKTOP_COPY.common.backHome}</button>
     </header>
     <div className="usage-cards">
       <section className="usage-card" aria-label="本期额度">
         <h2>本期额度</h2>
         {usage === undefined
-          ? <p className="workspace-note" role="status">还没有读到用量。</p>
+          ? <p className="workspace-note" role="status">还没加载到额度信息。</p>
           : usage.state === 'unavailable'
-            ? <p className="workspace-note" role="status" data-reason={usage.reason}>{'用量暂时读不出来，这不代表额度充足或已用完。'}</p>
+            ? <p className="workspace-note" role="status" data-reason={usage.reason}>{'额度信息没加载出来，请重试。'}</p>
             : <>
               <QuotaCard title="套餐额度" quota={usage.plan} />
               <QuotaCard title="资源包" quota={usage.resources} />
-              <p className="workspace-note" role="status">{`读取时间：${usage.readAt}`}</p>
+              <p className="workspace-note" role="status">{`更新时间：${usage.readAt}`}</p>
             </>}
       </section>
-      <section className="usage-card" aria-label="本回合消耗">
-        <h2>本回合用量</h2>
+      <section className="usage-card" aria-label="本轮对话用量">
+        <h2>本轮对话用量</h2>
         {tokens === undefined
-          ? <p className="workspace-note" role="status">还没有读到本回合消耗。</p>
+          ? <p className="workspace-note" role="status">还没加载到本轮用量。</p>
           : tokens.state === 'unavailable'
-            ? <p className="workspace-note" role="status" data-reason={tokens.reason}>{'本回合消耗暂时读不出来，这不代表没有消耗。'}</p>
+            ? <p className="workspace-note" role="status" data-reason={tokens.reason}>{'本轮用量没加载出来，请重试。'}</p>
             : <>
               <p className="usage-figure">
-                <strong>{tokens.pressureTokens === null ? '未提供' : String(tokens.pressureTokens)}</strong>
-                {tokens.contextWindow === null ? null : <span>{` / ${String(tokens.contextWindow)} tokens（上下文窗口）`}</span>}
+                <strong>{tokens.pressureTokens === null ? '—' : String(tokens.pressureTokens)}</strong>
+                {tokens.contextWindow === null ? null : <span>{` / ${String(tokens.contextWindow)}（上下文窗口）`}</span>}
               </p>
               <p className="workspace-note" role="status">
-                这是模型上下文占用量，来自本机回合投影；它不等于套餐额度，也不代表账单金额。
+                当前对话窗口的实时占用量，不计入套餐扣费。
               </p>
             </>}
       </section>
@@ -179,13 +181,13 @@ export function UsageBillingPage({ usage, tokens, navigate, settings }: { readon
       <section className="usage-card" aria-label="账单与发票">
         <h2>账单与发票</h2>
         <p className="workspace-note" role="status">
-          第三方账单、发票申请与官网加购未接入：本版本不跳转外部支付页，也不显示任何占位金额；本机估算记录见下方「本地用量估算」。
+          在线账单、发票申请和充值即将推出；可先看下方的本地花费预估。
         </p>
       </section>
     </div>
     <BillingEstimateSection />
     <section className="usage-card" aria-label="本期消耗明细">
-      <h2>本期消耗明细</h2>
+      <h2>按任务明细（{DESKTOP_COPY.common.comingSoon}）</h2>
       <table>
         <thead>
           <tr>
@@ -197,7 +199,7 @@ export function UsageBillingPage({ usage, tokens, navigate, settings }: { readon
         </thead>
         <tbody>
           <tr>
-            <td colSpan={4}>按任务的消耗明细暂无数据源：本机台账只按事件类型汇总（见上方「本地用量估算」的账期明细），不按任务拆分，不显示任何金额。</td>
+            <td colSpan={4}>按单条任务的明细统计即将推出，目前可在上方「本地用量预估」按月查看汇总。</td>
           </tr>
         </tbody>
       </table>

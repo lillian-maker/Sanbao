@@ -268,19 +268,15 @@ describe('the workspace matter section (ADR-0316 R16/O04; L1-A.2 ADR-0320)', () 
     expect(section?.textContent).toContain('走查事项')
     expect(section?.textContent).toContain('触发：待继续输入×2')
     expect(section?.textContent).toContain('已归档')
-    expect(section?.textContent).toContain('已完成归档')
-    expect(section?.textContent).toContain('最近重命名：旧名 → 走查事项（以服务回读为准）')
-    expect(section?.textContent).toContain('最近批量（归档）：共 1 · 受理 1 / 拒绝 0')
-    // 桌面审计 F-007：卡片文案面向用户，接线事实不再出现在界面上。
+    expect(section?.textContent).toContain('已完成')
+    expect(section?.textContent).toContain('最近改名：旧名 → 走查事项')
+    expect(section?.textContent).toContain('最近批量（归档）：共 1 项 · 成功 1 / 未成功 0')
     expect(section?.textContent).toContain('归档后的事项可以在这里恢复')
     expect(section?.textContent).not.toContain('均已接通')
-    // L1-A.2: the current matter (fixture session context = matter:one) carries the real entries —
-    // rename + the two archive grounds; matter:two is archived but NOT current, so no restore here.
-    expect(section?.querySelector('button[aria-label="重命名当前事项"]')).not.toBeNull()
-    // 桌面审计 F-007：一个归档主操作 + 归档依据字段，不再是两个同权重按钮。
-    expect(section?.querySelector('button[aria-label="归档当前事项"]')).not.toBeNull()
-    expect(section?.querySelector('select[aria-label="归档依据"]')).not.toBeNull()
-    expect(section?.querySelector('button[aria-label="恢复当前事项"]')).toBeNull()
+    expect(section?.querySelector('button[aria-label="重命名当前任务"]')).not.toBeNull()
+    expect(section?.querySelector('button[aria-label="归档当前任务"]')).not.toBeNull()
+    expect(section?.querySelector('select[aria-label="归档原因"]')).not.toBeNull()
+    expect(section?.querySelector('button[aria-label="恢复当前任务"]')).toBeNull()
   })
 
   it('posts the admitted actions with the current matter ref and re-reads the read-backs', async () => {
@@ -298,19 +294,19 @@ describe('the workspace matter section (ADR-0316 R16/O04; L1-A.2 ADR-0320)', () 
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, '  新名称  ')
     await act(async () => { input.dispatchEvent(new Event('input', { bubbles: true })) })
     const clicksBefore = readState.mock.calls.length
-    await click(control(container, '重命名当前事项'))
+    await click(control(container, '重命名当前任务'))
     const rename = fetcher.mock.calls.find(([url]) => url === '/.sage/matter-admin')
     expect(JSON.parse(String(rename?.[1]?.body))).toEqual({ action: 'rename', matterRef: 'matter:one', title: '新名称' })
-    expect(container.textContent).toContain('重命名已提交（以服务回读为准）。')
+    expect(container.textContent).toContain('已提交改名。')
     expect(readState.mock.calls.length).toBeGreaterThan(clicksBefore)
 
     await act(async () => {
-      const select = container.querySelector<HTMLSelectElement>('select[aria-label="归档依据"]')!
+      const select = container.querySelector<HTMLSelectElement>('select[aria-label="归档原因"]')!
       const setter = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')?.set
       setter?.call(select, 'stopped')
       select.dispatchEvent(new Event('change', { bubbles: true }))
     })
-    await click(control(container, '归档当前事项'))
+    await click(control(container, '归档当前任务'))
     const archive = fetcher.mock.calls.filter(([url]) => url === '/.sage/matter-admin').at(-1)
     expect(JSON.parse(String(archive?.[1]?.body))).toEqual({ action: 'archive', matterRef: 'matter:one', ground: 'stopped' })
   })
@@ -336,9 +332,9 @@ describe('the workspace matter section (ADR-0316 R16/O04; L1-A.2 ADR-0320)', () 
     await click(control(container, '工作区'))
 
     // The current matter is archived: the restore entry replaces the archive pair.
-    expect(container.querySelector('button[aria-label="恢复当前事项"]')).not.toBeNull()
-    expect(container.querySelector('button[aria-label="归档当前事项"]')).toBeNull()
-    await click(control(container, '恢复当前事项'))
+    expect(container.querySelector('button[aria-label="恢复当前任务"]')).not.toBeNull()
+    expect(container.querySelector('button[aria-label="归档当前任务"]')).toBeNull()
+    await click(control(container, '恢复当前任务'))
     const restore = fetcher.mock.calls.find(([url]) => url === '/.sage/matter-admin')
     expect(JSON.parse(String(restore?.[1]?.body))).toEqual({ action: 'restore', matterRef: 'matter:one' })
     expect(container.textContent).toContain('当前没有执行该操作的授权；未记录任何改动。')
@@ -375,7 +371,7 @@ describe('the workspace matter section (ADR-0316 R16/O04; L1-A.2 ADR-0320)', () 
 // projection that drops the active row fails closed here: no candidate, never a bare matterRef
 // title. matter-selection.ts accepts `selected` only when the generation strictly advances.
 describe('the matter send-candidate boundary (P0-1/P0-2 negative cases)', () => {
-  const NO_CONTEXT_REFUSAL = '发送尚未接通：当前没有可用会话上下文（会话投影不可读或格式不合法），本次未发送，草稿已保留。'
+  const NO_CONTEXT_REFUSAL = '当前对话还没有准备好，本次没发出去，草稿已保留。'
   const rosterRow = (matterRef: string, title: string, updatedAt: string) => ({
     itemId: matterRef, matterRef, title, partition: 'in-progress', triggers: [], acceptanceCandidateCount: 0, lifecycle: 'active', updatedAt,
   })
@@ -565,16 +561,16 @@ describe('the matter send-candidate boundary (P0-1/P0-2 negative cases)', () => 
     })
     const cInactive = await mount(async () => inactive)
     await sendDraft(cInactive, '无活动事项草稿')
-    expect(cInactive.textContent).toContain('发送尚未接通：当前没有活动事项。先接入工作区并创建事项，本次未发送，草稿已保留。')
+    expect(cInactive.textContent).toContain('请先选一个工作区并创建任务后再发送，草稿已保留。')
 
     const cBlocked = await mount(async () => ({ kind: 'blocked', code: 'projection-read-unavailable' }))
     await sendDraft(cBlocked, '阻断态草稿')
     // 桌面审计 F-014：拒绝文案不直出原始码，给出查看路径。
-    expect(cBlocked.textContent).toContain('发送尚未接通：状态读取被拒绝，本次未发送，草稿已保留。可在「帮助与诊断」查看原因。')
+    expect(cBlocked.textContent).toContain('连接异常，本次没发出去，草稿已保留。可在「帮助与诊断」导出排查包。')
     expect(cBlocked.textContent).not.toContain('状态读取被拒绝（projection-read-unavailable）')
     const cSignedOut = await mount(async () => ({ kind: 'blocked', code: 'identity-refresh-unavailable' }))
     await sendDraft(cSignedOut, '签出态草稿')
-    expect(cSignedOut.textContent).toContain('发送尚未接通：尚未登录或登录状态未就绪，打开「账号与设置」完成登录后重新发送')
+    expect(cSignedOut.textContent).toContain('请先登录后再发送：在左下角「账号与设置」登录')
   })
 
   it('refuses a selected receipt that does not advance the generation without switching locally', async () => {

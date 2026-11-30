@@ -78,8 +78,8 @@ function ExpertMenu({ current, experts, teams = [], loading, error, onRetry, que
       }} />
     <button type="button" role="menuitem" aria-label="主责：Sage 助手（自动）" aria-checked={current === null || current === undefined}
       onClick={() => pick(null)}>
-      <span className="composer-context-item"><Icon name="expert" size={14} />Sage 助手（自动）</span>
-      {current === null || current === undefined ? <span aria-hidden="true">✓</span> : null}
+      <span className="composer-context-item"><Icon name="expert" size={16} />Sage 助手（自动）</span>
+      {current === null || current === undefined ? <Icon name="check" size={16} /> : null}
     </button>
     {loading ? <p className="context-files-note" role="status">正在读取自建专家……</p> : null}
     {error === true
@@ -94,7 +94,7 @@ function ExpertMenu({ current, experts, teams = [], loading, error, onRetry, que
           {matchedTeams.map((team) => <button type="button" role="menuitem" key={team.teamId}
             aria-label={`选择团队 ${team.name}`}
             onClick={() => { onPickTeam(team); onClose() }}>
-            <span className="composer-context-item"><Icon name="expert" size={14} />{`@团队 · ${team.name}`}
+            <span className="composer-context-item"><Icon name="expert" size={16} />{`@团队 · ${team.name}`}
               <small className="composer-expert-title">{`${String(team.memberRefs.length)} 位专家`}</small></span>
           </button>)}
         </div>
@@ -108,9 +108,9 @@ function ExpertMenu({ current, experts, teams = [], loading, error, onRetry, que
             aria-label={`选择专家 ${expert.alias}`}
             aria-checked={current?.id === expert.id}
             onClick={() => pick(expert)}>
-            <span className="composer-context-item"><Icon name="expert" size={14} />{expert.alias}
+            <span className="composer-context-item"><Icon name="expert" size={16} />{expert.alias}
               <small className="composer-expert-title">{`${expert.title} · ${EXPERT_RUNTIME_LABEL[runtimeState]}`}</small></span>
-            {current?.id === expert.id ? <span aria-hidden="true">✓</span> : null}
+            {current?.id === expert.id ? <Icon name="check" size={16} /> : null}
           </button>
         })}
       </div>}
@@ -167,7 +167,7 @@ export function ComposerExpertEntry({ current, onPick, onPickTeam, open, onOpenC
     <button type="button" className="composer-entry" aria-label="专家" aria-haspopup="menu" aria-expanded={open}
       aria-controls={open ? 'composer-expert-menu' : undefined} ref={opener}
       onClick={() => { if (open) close(); else { setQuery(''); onOpenChange(true) } }}>
-      <Icon name="expert" size={14} />专家
+      <Icon name="expert" size={16} />专家
     </button>
     {open && <div id="composer-expert-menu"><ExpertMenu current={current} experts={experts} teams={teams} loading={loading} error={error} onRetry={retry}
       query={query} setQuery={setQuery} onPick={onPick} onPickTeam={onPickTeam} onClose={close} menuRef={menu} presetRoster={presetRoster} /></div>}
@@ -194,7 +194,7 @@ export function ComposerExpertBinding({ current, onPick, presetRoster }: {
     <button type="button" className="composer-binding" aria-label={`主责：${label}`} aria-haspopup="menu" aria-expanded={open}
       aria-controls={open ? 'composer-expert-binding-menu' : undefined} ref={opener}
       onClick={() => { if (open) close(); else { setQuery(''); setOpen(true) } }}>
-      主责：{label}<Icon name="down" size={11} />
+      主责：{label}<Icon name="down" size={16} />
     </button>
     {open && <div id="composer-expert-binding-menu"><ExpertMenu current={current} experts={experts} loading={loading} error={error} onRetry={retry}
       query={query} setQuery={setQuery} onPick={onPick} onClose={close} menuRef={menu} presetRoster={presetRoster} /></div>}

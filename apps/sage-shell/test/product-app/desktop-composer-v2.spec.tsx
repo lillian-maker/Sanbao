@@ -427,6 +427,6 @@ describe('composer six-state presentation (W8-C)', () => {
     const line = container.querySelector<HTMLElement>('.composer-status-line')
     expect(line?.getAttribute('data-composer-status')).toBe('blocked')
     expect(line?.textContent).toContain('暂不可发送')
-    expect(line?.textContent).toContain('会话流中断')
+    expect(line?.textContent).toContain('连接断开')
   })
 })

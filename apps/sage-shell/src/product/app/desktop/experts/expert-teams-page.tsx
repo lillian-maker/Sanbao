@@ -243,12 +243,12 @@ export function ExpertNetworkPage({ onOpenExpert, onBack }: { readonly onOpenExp
       {onBack === undefined ? null : <button type="button" className="text-button" aria-label="返回专家目录" onClick={onBack}>返回专家目录</button>}
     </header>
     <p className="workspace-note" role="status">
-      下方经营域分组关系来自注册表的分组字段：同一经营域互为同事，管理身份不属于单一经营域。这不是运行时协作记录；真实发生的运行时与事项协作边在「运行时与事项协作记录」区块单独列出。
+      下方按店铺经营领域列出专家分工；多人协作流程跑通后，真实交接记录会显示在这里。
     </p>
-    <section className="usage-card" aria-label="运行时与事项协作记录">
-      <h2>运行时与事项协作记录</h2>
+    <section className="usage-card" aria-label="真实协作记录">
+      <h2>真实协作记录</h2>
       {collabEdges.length === 0
-        ? <p className="partition-row-note">暂无已记录的运行时或事项协作边。当 Playbook 多专家步骤执行成功或产生多专家评审后，这里会列出真实的交接与协作关系。</p>
+        ? <p className="partition-row-note">还没有协作交接记录。运行多专家协作流程后，这里会记录专家之间的配合情况。</p>
         : <ul className="workspace-list" aria-label="协作边记录列表">
           {collabEdges.map((edge) => <li key={`${edge.fromId}-${edge.toId}-${edge.kind}`} className="matter-row partition-row">
             <div className="partition-row-main">
@@ -279,7 +279,7 @@ export function ExpertNetworkPage({ onOpenExpert, onBack }: { readonly onOpenExp
             <strong>{group.name}</strong>
             <small>{group.members.map(member => member.alias).join(' · ')}</small>
           </div>
-          <Icon name="expert" size={14} />
+          <Icon name="expert" size={16} />
         </li>)}
       </ul>
     </section>

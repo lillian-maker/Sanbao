@@ -138,7 +138,7 @@ describe('desktop session reads source projections instead of prototype observat
     // Sage-owned panels (编排/档案/侧聊/终端) are session tools, not context tabs — they render
     // as collapsible sections inside 进度.
     expect([...node.querySelectorAll('[role="tablist"][aria-label="会话侧栏视图"] [role="tab"]')].map((tab) => tab.textContent)).toEqual(['进度', '成果', '资料'])
-    expect([...node.querySelectorAll('.rail-thread-tool > summary')].map((el) => el.textContent)).toEqual(['档案', '编排'])
+    expect([...node.querySelectorAll('.rail-thread-tool > summary')].map((el) => el.textContent)).toEqual(['档案', '协作流程'])
     expect(node.querySelector('section[aria-label="环境信息"], section[aria-label="来源"]')).toBeNull()
     // No `artifacts` prop means the state slot was never read. The rail used to fabricate an
     // empty `read` here and say 尚无观察到产出物, which claims "there are none" from "we did not
@@ -403,7 +403,7 @@ describe('desktop session reads source projections instead of prototype observat
     // Figma 05/13: the strip holds only the context tabs; the 侧聊 count moved into its
     // collapsible section label inside 进度.
     expect(tabs).toEqual(['进度', '成果', '资料'])
-    expect([...rail!.querySelectorAll('.rail-thread-tool > summary')].map((el) => el.textContent)).toEqual(['侧聊 1', '终端', '档案', '编排'])
+    expect([...rail!.querySelectorAll('.rail-thread-tool > summary')].map((el) => el.textContent)).toEqual(['侧聊 1', '终端', '档案', '协作流程'])
     // The follow sentinel marks the real bottom of the conversation column, after the tail.
     const tail = conversation?.querySelector('.conversation-tail')
     expect(tail?.lastElementChild?.hasAttribute('data-transcript-end')).toBe(true)
@@ -412,7 +412,7 @@ describe('desktop session reads source projections instead of prototype observat
     await openRail(bare)
     const bareTabs = [...(bare.querySelectorAll('.artifact-rail [role="tab"]') ?? [])].map((tab) => tab.textContent)
     expect(bareTabs).toEqual(['进度', '成果', '资料'])
-    expect([...bare.querySelectorAll('.rail-thread-tool > summary')].map((el) => el.textContent)).toEqual(['档案', '编排'])
+    expect([...bare.querySelectorAll('.rail-thread-tool > summary')].map((el) => el.textContent)).toEqual(['档案', '协作流程'])
   })
 
   it('renders the 资料 tab with honest attachment states and the 编排 entry (ADR-0459)', async () => {
@@ -436,7 +436,7 @@ describe('desktop session reads source projections instead of prototype observat
     expect(materials?.textContent).toContain('2 KB')
     expect(materials?.textContent).toContain('已发送')
     expect(materials?.textContent).toContain('截图.png')
-    expect(materials?.textContent).toContain('失败：提交的内容不符合要求')
+    expect(materials?.textContent).toContain('失败：填写内容不符合格式要求，请检查后再试')
     // Unread / unavailable / confirmed-empty stay three different facts — and the count
     // appears only for a real read (「资料 0」 is a fact; bare 「资料」 means never read).
     const findTab = (root: ParentNode, label: string) => [...root.querySelectorAll<HTMLElement>('.artifact-rail [role="tab"]')]
@@ -463,18 +463,18 @@ describe('desktop session reads source projections instead of prototype observat
     const openTool = async (root: ParentNode, label: string) => {
       const summary = [...root.querySelectorAll<HTMLElement>('.rail-thread-tool > summary')].find((el) => el.textContent === label)!
       await act(async () => { summary.click() })
-      return root.querySelector('section[aria-label="编排"]')
+      return root.querySelector('section[aria-label="协作流程"]')
     }
-    const orchestration = await openTool(rail, '编排')
-    expect(orchestration?.textContent).toContain('编排视图是独立页面')
-    const open = [...(orchestration?.querySelectorAll('button') ?? [])].find((b) => b.textContent === '打开编排视图')!
+    const orchestration = await openTool(rail, '协作流程')
+    expect(orchestration?.textContent).toContain('在独立页面查看和编辑多专家协作步骤')
+    const open = [...(orchestration?.querySelectorAll('button') ?? [])].find((b) => b.textContent === '打开协作流程')!
     await act(async () => { open.click() })
     expect(opened).toEqual(['orchestration'])
     // Without the callback the card still names the destination but offers no dead control.
     const headless = renderSession({ execution: 'idle' })
     await openRail(headless)
     await act(async () => { findTab(headless, '进度').click() })
-    const headlessSection = await openTool(headless, '编排')
+    const headlessSection = await openTool(headless, '协作流程')
     expect(headlessSection?.querySelector('button')).toBeNull()
   })
 

@@ -11,6 +11,7 @@ import {
   type DesktopEditDraftSlot,
   type DesktopWritebackCard,
 } from './edit-drafts.js'
+import { DESKTOP_COPY } from '../ui/copy-catalog.js'
 import { explainRefusal } from '../ui/reason-copy.js'
 
 /**
@@ -49,15 +50,15 @@ export function EditDraftsSection({ slot, onChanged, matterSelected = true }: {
   const [card, setCard] = useState<DesktopWritebackCard | null>(null)
 
   if (slot === undefined) {
-    return <section className="edit-drafts-section" aria-label="事项修改稿">
-      <h2>事项修改稿</h2>
-      <p className="workspace-note" role="status">还没有读到修改稿。</p>
+    return <section className="edit-drafts-section" aria-label="文件修改草稿">
+      <h2>文件修改草稿</h2>
+      <p className="workspace-note" role="status">还没有修改草稿。</p>
     </section>
   }
   if (slot.state !== 'read') {
-    return <section className="edit-drafts-section" aria-label="事项修改稿">
-      <h2>事项修改稿</h2>
-      <p className="workspace-note" role="status">{matterSelected ? '修改稿暂时读不出来，可以稍后重试。' : '选择一个事项后，这里显示它的修改稿。'}</p>
+    return <section className="edit-drafts-section" aria-label="文件修改草稿">
+      <h2>文件修改草稿</h2>
+      <p className="workspace-note" role="status">{matterSelected ? DESKTOP_COPY.common.unavailableFallback : DESKTOP_COPY.composer.draftEmptyNoSelection}</p>
     </section>
   }
 
@@ -70,14 +71,14 @@ export function EditDraftsSection({ slot, onChanged, matterSelected = true }: {
     try {
       const outcome = await updateDesktopEditDraft(draft.draftId, text)
       if (outcome.kind === 'updated') {
-        setNote('已保存修改稿；共享文件没有变化——回写是另一个动作。')
+        setNote('草稿已保存，原文件还没改动。')
         // Any prepared card belonged to the old bytes.
         setCard(null); setDiff(null)
         onChanged?.()
       } else if (outcome.kind === 'unknown') {
-        setNote('保存未完成（网络或超时）——不要重复提交，先重新读取。')
+        setNote('保存超时了，先刷新核对再试，不要重复点。')
       } else {
-        setNote(explainRefusal('保存被拒绝', outcome.code, '——修改稿内容保持原样。'))
+        setNote(explainRefusal('保存草稿没成功', outcome.code, '草稿内容保持原样。'))
       }
     } finally { setBusy(null) }
   }
@@ -90,12 +91,12 @@ export function EditDraftsSection({ slot, onChanged, matterSelected = true }: {
       if (outcome.kind === 'read') {
         setDiff(outcome.diff)
         setNote(outcome.diff.sourceChanged
-          ? '源文件相对所依据版本已变化——这份 Diff 比较的仍是所依据版本，不是当前文件。'
+          ? '原文件又有了新变化，下面的对比仍是按生成草稿时的旧版本算的。'
           : '')
       } else if (outcome.kind === 'unknown') {
-        setNote('Diff 未完成（网络或超时）——没有可显示的差异。')
+        setNote('对比超时了，没有生成对比结果。')
       } else {
-        setNote(explainRefusal('Diff 被拒绝', outcome.code, '——不据此断言没有差异。'))
+        setNote(explainRefusal('读取对比没成功', outcome.code, '暂时无法对比差异。'))
         setDiff(null)
       }
     } finally { setBusy(null) }
@@ -108,12 +109,12 @@ export function EditDraftsSection({ slot, onChanged, matterSelected = true }: {
       const outcome = await writebackDesktopEditDraft(draftId, confirmationId)
       if (outcome.kind === 'written') {
         setCard(null)
-        setNote(`已回写源文件（回执 ${outcome.receiptRef}）。`)
+        setNote(`已写回原文件（记录 ${outcome.receiptRef}）。`)
         onChanged?.()
       } else if (outcome.kind === 'not-ready') {
-        setNote(explainRefusal('回写端口未就绪', outcome.code, '——未改动共享文件。'))
+        setNote(explainRefusal('暂时写不回原文件', outcome.code, '原文件没有改动。'))
       } else if (outcome.kind === 'unknown') {
-        setNote('回写结果未知（网络或超时）——请先重新读取核对源文件。')
+        setNote('写回超时了，请先刷新查看原文件是否已更新。')
       } else {
         setCard(null)
         setNote(writebackRefusalNote(outcome.code))
@@ -128,21 +129,21 @@ export function EditDraftsSection({ slot, onChanged, matterSelected = true }: {
       const outcome = await prepareDesktopWriteback(draft.draftId)
       if (outcome.kind === 'prepared') {
         setCard(outcome.card)
-        setNote('已生成回写确认卡：这只表示「尚未发生」。')
+        setNote('已备好写回确认卡，点确认后才会真正修改原文件。')
       } else if (outcome.kind === 'unknown') {
-        setNote('准备回写未完成（网络或超时）——没有确认卡。')
+        setNote('准备写回超时了，请重试。')
       } else {
-        setNote(explainRefusal('准备回写被拒绝', outcome.code, '——没有确认卡。'))
+        setNote(explainRefusal('准备写回没成功', outcome.code, '没有生成确认卡。'))
         setCard(null)
       }
     } finally { setBusy(null) }
   }
 
-  return <section className="edit-drafts-section" aria-label="事项修改稿">
-    <h2>事项修改稿</h2>
-    <p className="workspace-note">修改稿基于工作区文件的<b>某一版本</b>生成：生成只读不改。Diff 由 Sage 按所依据版本逐行比较，不依赖 Git。</p>
+  return <section className="edit-drafts-section" aria-label="文件修改草稿">
+    <h2>文件修改草稿</h2>
+    <p className="workspace-note">{DESKTOP_COPY.composer.draftIntro}</p>
     {slot.drafts.length === 0
-      ? <p className="workspace-note" role="status">当前事项没有修改稿。在输入区的「工作区文件」里先建立引用，再生成修改稿。</p>
+      ? <p className="workspace-note" role="status">还没有修改草稿。先从输入区「资料 › 文件夹文件」里引用文件再生成。</p>
       : <ul className="edit-drafts-list" aria-label="修改稿列表">
         {slot.drafts.map((draft) => <li key={draft.draftId} className="edit-draft-row" data-source-state={draft.sourceState}>
           <button type="button" className="text-button" aria-label={`展开修改稿 ${draft.name}`}
@@ -162,9 +163,9 @@ export function EditDraftsSection({ slot, onChanged, matterSelected = true }: {
       </ul>}
 
     {selected !== null
-      ? <div className="edit-draft-detail" aria-label="修改稿详情">
-        <p className="workspace-note">基于版本 <code>{selected.basedVersion.slice(0, 12)}</code>（不透明令牌，只比较不解析）</p>
-        <label className="edit-draft-field">修改稿内容
+      ? <div className="edit-draft-detail" aria-label="草稿详情">
+        <p className="workspace-note">依据版本 <code>{selected.basedVersion.slice(0, 12)}</code></p>
+        <label className="edit-draft-field">草稿内容
           <textarea aria-label="修改稿内容" rows={8}
             value={draftText[selected.draftId] ?? selected.proposedText}
             disabled={busy !== null}
@@ -173,15 +174,15 @@ export function EditDraftsSection({ slot, onChanged, matterSelected = true }: {
         <div className="edit-draft-actions">
           <button type="button" className="text-button" aria-label="保存修改稿" disabled={busy !== null}
             onClick={() => { void save(selected) }}>
-            {busy === `save:${selected.draftId}` ? '保存中…' : '保存修改稿'}
+            {busy === `save:${selected.draftId}` ? '保存中…' : '保存草稿'}
           </button>
-          <button type="button" className="text-button" aria-label="查看 Diff" disabled={busy !== null}
+          <button type="button" className="text-button" aria-label="查看对比" disabled={busy !== null}
             onClick={() => { void showDiff(selected) }}>
-            {busy === `diff:${selected.draftId}` ? '比较中…' : '查看 Diff（按所依据版本）'}
+            {busy === `diff:${selected.draftId}` ? '对比中…' : '查看改动对比'}
           </button>
-          <button type="button" className="text-button" aria-label="准备回写" disabled={busy !== null}
+          <button type="button" className="text-button" aria-label="准备写回" disabled={busy !== null}
             onClick={() => { void prepare(selected) }}>
-            {busy === `prepare:${selected.draftId}` ? '准备中…' : '准备回写'}
+            {busy === `prepare:${selected.draftId}` ? '准备中…' : '准备写回'}
           </button>
         </div>
         <div className="edit-draft-compliance-slot">
@@ -190,13 +191,13 @@ export function EditDraftsSection({ slot, onChanged, matterSelected = true }: {
           const scan = scanListingCompliance(curText)
           return (scan.riskLevel === 'high' || scan.riskLevel === 'medium')
             ? <div className="workspace-note compliance-warning" data-risk={scan.riskLevel} aria-label="修改稿合规红线预警">
-              <span>合规红线预警：{scan.summary}</span>
-              <button type="button" className="text-button" aria-label="一键替换为合规词"
+              <span>合规风险提醒：{scan.summary}</span>
+              <button type="button" className="text-button" aria-label={DESKTOP_COPY.composer.draftReplaceAction}
                 onClick={() => {
                   const cleaned = sanitizeListingCompliance(curText)
                   setDraftText((prev) => ({ ...prev, [selected.draftId]: cleaned.sanitizedText }))
-                  setNote(`已执行 Listing v1.1 合规准入净化：替换 ${String(cleaned.replacedCount)} 处违规词，当前风险等级为 ${cleaned.afterRiskLevel.toUpperCase()}。`)
-                }}>一键替换为合规词</button>
+                  setNote(`已替换 ${String(cleaned.replacedCount)} 处违规词，当前风险等级：${cleaned.afterRiskLevel.toUpperCase()}。`)
+                }}>{DESKTOP_COPY.composer.draftReplaceAction}</button>
             </div>
             : null
         })()}
@@ -247,7 +248,7 @@ export function EditDraftsSection({ slot, onChanged, matterSelected = true }: {
 
 export function writebackRefusalNote(code: string): string {
   if (code === 'listing-compliance-blocked') {
-    return '回写已被 Listing v1.1 合规硬闸门拦截（未改动源文件，已记入返工归因账本）：请依次点击 ① 一键替换为合规词 → ② 保存修改稿 → ③ 准备回写 → ④ 确认回写。'
+    return DESKTOP_COPY.composer.draftComplianceBlocked
   }
-  return explainRefusal('回写被拒绝', code, '——未改动共享文件。')
+  return explainRefusal('写回原文件没成功', code, '原文件没有改动。')
 }

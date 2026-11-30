@@ -23,7 +23,7 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 export function Button({ variant = 'primary', icon, busy = false, className, type = 'button', disabled, children, ...rest }: ButtonProps): ReactNode {
   return <button type={type} className={`${VARIANT_CLASS[variant]}${className === undefined ? '' : ` ${className}`}`}
     disabled={disabled === true || busy} aria-busy={busy || undefined} {...rest}>
-    {icon === undefined ? null : <Icon name={icon} size={14} />}
+    {icon === undefined ? null : <Icon name={icon} size={16} />}
     {children}
   </button>
 }

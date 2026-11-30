@@ -42,28 +42,28 @@ export function ModelSelectMenu({ panel, label, value, open, onOpen, onClose, ch
 }
 
 function credentialReadLabel(read: InstanceCredentialRead): string {
-  if (read.kind === 'loading') return '正在读取凭据状态…'
+  if (read.kind === 'loading') return '正在读取密钥状态…'
   if (read.kind === 'unavailable') {
     return read.code === 'credential-identity-unavailable'
       ? '未登录：登录后可查看与保存。'
-      : explainRefusal('凭据状态读取失败', read.code)
+      : explainRefusal('密钥状态没读到', read.code)
   }
-  if (!read.configured) return '未配置：真实模型回合需要实例 API Key。'
-  if (read.source === 'env') return '已配置（来源：启动环境变量；只读，界面保存不改变生效值）。'
-  if (read.source === 'file') return '已配置（来源：本机凭据文件）。'
-  return `已配置（来源：${read.source ?? '未知层'}）。`
+  if (!read.configured) return '未设置：填入 API Key 后才能调用模型。'
+  if (read.source === 'env') return '已设置（来自系统环境变量；需在终端修改）。'
+  if (read.source === 'file') return '已设置（保存在本机）。'
+  return '已设置。'
 }
 
 function credentialSaveLabel(outcome: InstanceCredentialSaveOutcome): string {
-  if (outcome.kind === 'saved') return '已保存；值不回显。新值对下一次模型请求生效。'
-  if (outcome.kind === 'unreachable') return '请求未能送达服务，值未保存。'
+  if (outcome.kind === 'saved') return '已保存，新密钥下次对话生效，界面不显示明文。'
+  if (outcome.kind === 'unreachable') return '暂时连不上密钥服务，没保存成功。'
   switch (outcome.code) {
-    case 'credential-identity-unavailable': return '需要先登录；登录后可保存实例 API Key。'
-    case 'credentials-unavailable': return '本机凭据服务未接线，暂不能保存。'
-    case 'bridge-credential-readonly-source': return '当前值由启动环境变量提供（只读）；从环境移除后重试。'
-    case 'bridge-credential-value-refused': return '值不合法：需为 8–512 字符，且不含首尾空白或控制字符。'
-    case 'bridge-provider-unavailable': return '宿主凭据服务不可用，值未保存。'
-    default: return explainRefusal('保存未完成', outcome.code)
+    case 'credential-identity-unavailable': return '请先登录，登录后再保存 API Key。'
+    case 'credentials-unavailable': return '密钥服务暂不可用，没保存成功。'
+    case 'bridge-credential-readonly-source': return '当前密钥来自系统环境变量，请先从环境变量移除后再保存。'
+    case 'bridge-credential-value-refused': return '密钥格式不对：需 8–512 个字符，不能有首尾空格。'
+    case 'bridge-provider-unavailable': return '密钥服务暂不可用，没保存成功。'
+    default: return explainRefusal('保存没完成', outcome.code)
   }
 }
 
@@ -129,40 +129,40 @@ export function routeKindLabel(api: string): string {
 
 export function routeSaveNotice(what: string, outcome: { readonly kind: string, readonly code?: string }): string {
   if (outcome.kind === 'saved') return `${what}已保存。`
-  if (outcome.kind === 'unreachable') return `${what}未能送达服务，未保存。`
+  if (outcome.kind === 'unreachable') return `暂时连不上服务，${what}没保存成功。`
   switch (outcome.code) {
-    case 'bridge-settings-conflict': return `${what}版本冲突：其他人或窗口刚改过配置，请重试。`
-    case 'bridge-model-profile-invalid': return `${what}不符合本机文法（协议/地址/模型名），未保存。`
-    case 'bridge-model-route-invalid': return '路由名不合法，未保存。'
-    case 'bridge-credential-value-refused': return '凭据值不合法：需为 8–512 字符，且不含首尾空白或控制字符。'
-    case 'bridge-credential-name-refused': return '凭据名未被已保存配置声明，宿主拒绝写入。'
-    case 'bridge-model-catalog-unknown': return `${what}未保存：该名称不在本机内置目录。`
-    case 'bridge-model-provider-unknown': return `${what}未保存：该供应商不在本机注册表。`
-    case 'bridge-model-entry-unresolved': return `${what}未保存：所选模型在目录中无法解析。`
+    case 'bridge-settings-conflict': return `${what}刚在其他地方改过，请刷新后再试。`
+    case 'bridge-model-profile-invalid': return `${what}格式不对，请检查接口地址和模型名。`
+    case 'bridge-model-route-invalid': return '服务商名称格式不对，没保存成功。'
+    case 'bridge-credential-value-refused': return '密钥格式不对：需 8–512 个字符，不能有首尾空格。'
+    case 'bridge-credential-name-refused': return '密钥名称未登记，没保存成功。'
+    case 'bridge-model-catalog-unknown': return `${what}没保存：内置目录里没有这个服务商。`
+    case 'bridge-model-provider-unknown': return `${what}没保存：暂不认识这个服务商。`
+    case 'bridge-model-entry-unresolved': return `${what}没保存：找不到选中的模型。`
     case 'credential-identity-unavailable':
-    case 'model-config-identity-unavailable': return '需要先登录；登录后可保存模型配置与凭据。'
-    case 'model-config-unavailable': return '本机模型配置服务未接线，未保存。'
-    case 'credentials-unavailable': return '本机凭据服务未接线，凭据未保存。'
-    default: return explainRefusal(`${what}保存未完成`, outcome.code ?? 'unrecognised')
+    case 'model-config-identity-unavailable': return '请先登录，登录后再保存模型和密钥。'
+    case 'model-config-unavailable': return '模型设置服务暂不可用，没保存成功。'
+    case 'credentials-unavailable': return '密钥服务暂不可用，密钥没保存成功。'
+    default: return explainRefusal(`${what}没保存成功`, outcome.code ?? 'unrecognised')
   }
 }
 
 /** 测试结果行：成功只说本次所测能力；绑定不再成立的成功降为「仅历史」。 */
 export function routeTestLabel(test: ModelRouteRead['test'], configured: boolean): { readonly label: string, readonly tone: string } {
-  if (!configured) return { label: '凭据未设置', tone: 'warn' }
+  if (!configured) return { label: '未填密钥', tone: 'warn' }
   if (test === null) return { label: '已保存、未测试', tone: 'warn' }
   switch (test.state) {
     case 'ok':
       return test.current
-        ? { label: `测试通过 · ${String(test.latencyMs ?? '?')}ms · ${test.host ?? ''}`, tone: 'ok' }
-        : { label: '仅历史（配置或凭据已变）', tone: 'warn' }
-    case 'failed': return { label: '测试失败：供应商未接受请求', tone: 'bad' }
-    case 'unknown': return { label: '测试未确认（超时待核对）', tone: 'warn' }
-    case 'credential-missing': return { label: '测试失败：缺凭据', tone: 'bad' }
-    case 'unsupported': return { label: '该协议不支持列目录测试', tone: 'warn' }
+        ? { label: `连接正常 · ${String(test.latencyMs ?? '?')}ms · ${test.host ?? ''}`, tone: 'ok' }
+        : { label: '上次测试已过期（配置已改）', tone: 'warn' }
+    case 'failed': return { label: '连接失败：服务商未接受请求', tone: 'bad' }
+    case 'unknown': return { label: '连接超时，没拿到结果', tone: 'warn' }
+    case 'credential-missing': return { label: '连接失败：缺少密钥', tone: 'bad' }
+    case 'unsupported': return { label: '该接口暂不查模型列表', tone: 'warn' }
     case 'builtin': {
-      const core = `内置目录${test.modelIds === undefined ? '' : `（${test.modelIds.length} 个模型）`} · 未做网络探测`
-      return test.current ? { label: core, tone: 'warn' } : { label: '仅历史（配置或凭据已变）', tone: 'warn' }
+      const core = `内置目录${test.modelIds === undefined ? '' : `（${test.modelIds.length} 个模型）`} · 未测试网络`
+      return test.current ? { label: core, tone: 'warn' } : { label: '上次测试已过期（配置已改）', tone: 'warn' }
     }
     default: return { label: '已保存、未测试', tone: 'warn' }
   }

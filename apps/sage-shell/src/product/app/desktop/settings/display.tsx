@@ -66,7 +66,7 @@ export interface InlineNoticeProps {
  *  text button, never a second primary action. */
 export function InlineNotice({ icon, text, tone, action, onAction }: InlineNoticeProps): ReactNode {
   return <div className={`sg-inline-notice sg-inline-notice-${tone}`} role={tone === 'error' ? 'alert' : 'status'}>
-    <Icon name={icon} size={14} />
+    <Icon name={icon} size={16} />
     <span className="sg-inline-notice-text">{text}</span>
     {action === undefined ? null : <button type="button" className="sg-inline-notice-action" onClick={onAction}>{action}</button>}
   </div>

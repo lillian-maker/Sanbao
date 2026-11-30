@@ -75,14 +75,14 @@ export function ComposerInputsEntry({ open, onOpenChange, inputSelections, navig
     <button type="button" className="composer-entry" aria-label="技能" aria-haspopup="menu" aria-expanded={open}
       aria-controls={open ? 'composer-inputs-menu' : undefined} ref={opener}
       onClick={() => { if (open) close(); else { resetSubmenu(); onOpenChange(true) } }}>
-      <Icon name="bolt" size={14} />技能
+      <Icon name="bolt" size={16} />技能
     </button>
     {open && <div className={`small-menu context-menu composer-entry-menu${skillsOpen || pluginsOpen ? ' submenu-open' : ''}`} id="composer-inputs-menu" ref={menu} role="menu" aria-label="技能与插件">
       <div className="context-files">
         <button type="button" role="menuitem" ref={skillsItem} aria-label="技能" aria-haspopup="menu"
           aria-expanded={skillsOpen} className={skillsOpen ? 'active' : ''}
           onClick={() => { if (skillsOpen) backToRoot(); else { setSkillsOpen(true); setPluginsOpen(false); setSkillsQuery('') } }}>
-          <span className="composer-context-item"><Icon name="bolt" size={14} />技能</span>
+          <span className="composer-context-item"><Icon name="bolt" size={16} />技能</span>
         </button>
         {skillsOpen && <div className="small-menu context-submenu" role="menu" aria-label="技能选择">
           <input ref={skillsInput} className="context-files-search" aria-label="搜索技能" placeholder="搜索技能"
@@ -112,7 +112,7 @@ export function ComposerInputsEntry({ open, onOpenChange, inputSelections, navig
               : rows.map((entry) => <button type="button" role="menuitem" key={entry.name} aria-label={`选择技能 ${entry.name}`}
                 disabled={!entry.userInvocable}
                 onClick={() => { close(); onPickSkill(entry) }}>
-                <span className="composer-context-item"><Icon name="bolt" size={14} />{entry.name}</span>
+                <span className="composer-context-item"><Icon name="bolt" size={16} />{entry.name}</span>
                 {entry.userInvocable ? null : <small>仅模型可调用</small>}
               </button>)
           })() : null}
@@ -127,7 +127,7 @@ export function ComposerInputsEntry({ open, onOpenChange, inputSelections, navig
         <button type="button" role="menuitem" ref={pluginsItem} aria-label="插件" aria-haspopup="menu"
           aria-expanded={pluginsOpen} className={pluginsOpen ? 'active' : ''}
           onClick={() => { if (pluginsOpen) backToRoot(); else { setPluginsOpen(true); setSkillsOpen(false); setPluginsQuery('') } }}>
-          <span className="composer-context-item"><Icon name="grid" size={14} />插件</span>
+          <span className="composer-context-item"><Icon name="grid" size={16} />插件</span>
         </button>
         {pluginsOpen && <div className="small-menu context-submenu" role="menu" aria-label="插件选择">
           <input ref={pluginsInput} className="context-files-search" aria-label="搜索插件" placeholder="搜索插件"
@@ -154,7 +154,7 @@ export function ComposerInputsEntry({ open, onOpenChange, inputSelections, navig
               ? <button type="button" role="menuitem" disabled>未找到匹配的插件</button>
               : rows.map((entry) => <div key={entry.identity} className="context-plugin-row">
                 <button type="button" role="menuitem" aria-label={`插件 ${entry.identity}`} disabled>
-                  <span className="composer-context-item"><Icon name="grid" size={14} />{entry.identity}</span>
+                  <span className="composer-context-item"><Icon name="grid" size={16} />{entry.identity}</span>
                   {entry.version !== null ? <small>{entry.version}</small> : null}
                 </button>
                 {onPickPlugin !== undefined

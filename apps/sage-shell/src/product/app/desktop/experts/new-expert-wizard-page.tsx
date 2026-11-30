@@ -81,7 +81,7 @@ function StepFields({ step, draft, patch }: {
           <div className="settings-observed-row">
             <input aria-label="一句话描述想创建的专家" placeholder="例如：帮我建一位熟悉德国包装法与欧站申诉的合规专家"
               value={oneLinePrompt} onChange={(e) => setOneLinePrompt(e.currentTarget.value)} />
-            <button type="button" className="text-button" aria-label="一键生成专家草稿"
+            <button type="button" className="text-button" aria-label="生成专家草稿"
               disabled={oneLinePrompt.trim() === ''}
               onClick={() => patch(generateExpertDraftFromSentence(oneLinePrompt))}>生成草稿</button>
           </div>

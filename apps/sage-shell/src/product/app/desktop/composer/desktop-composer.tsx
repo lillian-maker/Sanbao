@@ -185,15 +185,15 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
         })
         const refused = outcome.refused.length
         setPickNote(outcome.items.length === 0 && refused === 0
-          ? '没有选中任何文件；草稿已保留。'
-          : `已选择 ${String(outcome.items.length)} 个文件${refused === 0 ? '' : `，${String(refused)} 个被拒绝`}；这些只是候选，尚未上传。`)
+          ? '没有选中任何文件，草稿已保留。'
+          : `已选 ${String(outcome.items.length)} 个文件${refused === 0 ? '' : `（${String(refused)} 个不符合要求）`}，点「上传」发送。`)
         onRefreshState?.()
       } else if (outcome.kind === 'cancelled') {
-        setPickNote('已取消选择；没有附加任何内容，草稿已保留。')
+        setPickNote('已取消选文件，草稿已保留。')
       } else if (outcome.kind === 'unknown') {
-        setPickNote('选择未完成（网络或超时）——候选未核验，请重新读取状态。')
+        setPickNote('选文件超时了，请刷新状态再试。')
       } else {
-        setPickNote(explainRefusal('选择被拒绝', outcome.code, '没有附加任何内容。'))
+        setPickNote(explainRefusal('选文件没成功', outcome.code, '没有添加附件。'))
       }
     } finally {
       setPickBusy(false)
@@ -210,12 +210,12 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
           map.set(itemId, outcome.item)
           return [...map.values()]
         })
-        setNotice(`附件「${outcome.item.name}」已上传就绪，将随下一条非空消息一同发送。`)
+        setNotice(`附件「${outcome.item.name}」已准备好，会随下一条消息发出。`)
         onRefreshState?.()
       } else if (outcome.kind === 'unknown') {
-        setNotice('附件上传结果未知（网络或超时）——请刷新状态核对。')
+        setNotice('上传超时了，请刷新核对。')
       } else {
-        setNotice(explainRefusal('附件上传被拒绝', outcome.code))
+        setNotice(explainRefusal('上传附件没成功', outcome.code))
       }
     } finally {
       setAttBusyId(null)
@@ -234,12 +234,12 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
           map.set(itemId, { ...existing, stage: 'cancelled' as const })
           return [...map.values()]
         })
-        setNotice(`已取消附件「${name}」。`)
+        setNotice(`已移出附件「${name}」。`)
         onRefreshState?.()
       } else if (outcome.kind === 'unknown') {
-        setNotice('取消附件结果未知（网络或超时）。')
+        setNotice('取消附件超时了，请再试一次。')
       } else {
-        setNotice(explainRefusal('取消附件被拒绝', outcome.code))
+        setNotice(explainRefusal('移出附件没成功', outcome.code))
       }
     } finally {
       setAttBusyId(null)
@@ -287,12 +287,12 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
     } finally {
       setPickBusy(false)
     }
-    const parts = [`已处理 ${String(batch.length)} 个文件`]
+    const parts = [`共选 ${String(batch.length)} 个文件`]
     if (storedCount > 0) parts.push(`${String(storedCount)} 个已上传`)
     if (candidateCount - storedCount > 0) parts.push(`${String(candidateCount - storedCount)} 个待上传`)
-    if (refusedCount > 0) parts.push(`${String(refusedCount)} 个被拒绝`)
-    if (unknownCount > 0) parts.push(`${String(unknownCount)} 个结果未知`)
-    if (overflow > 0) parts.push(`${String(overflow)} 个超出单次上限未处理`)
+    if (refusedCount > 0) parts.push(`${String(refusedCount)} 个未通过`)
+    if (unknownCount > 0) parts.push(`${String(unknownCount)} 个超时`)
+    if (overflow > 0) parts.push(`${String(overflow)} 个超出单次上限`)
     setPickNote(`${parts.join('，')}；附件将随下一条非空消息一同发送。`)
     onRefreshState?.()
   }
@@ -321,19 +321,19 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
             onRefreshState?.()
           } else {
             setNotice(res.kind === 'refused'
-              ? `已生成 Spec 规格契约草稿，${explainRefusal('计划写入未生效', res.code)}`
-              : '已生成 Spec 规格契约草稿，计划写入结果未知——请在编排页核对。')
+              ? `已生成执行方案草稿，${explainRefusal('保存计划没成功', res.code)}`
+              : '已生成执行方案草稿，请在「协作流程」页确认是否保存成功。')
           }
         })
       }
       return true
     }
     if (trimmed.startsWith('/harness')) {
-      const payload = trimmed.slice('/harness'.length).trim() || '（当前未提供任务与核算参数，请补充后再执行五维自检）'
+      const payload = trimmed.slice('/harness'.length).trim() || '（先写下商品与成本数据，再做检查）'
       const realArtifactCount = observedArtifactCount > 0 ? observedArtifactCount : visibleAttachments.length
       const realPlanSteps = acceptedPlanStepCount > 0 ? acceptedPlanStepCount : (mode !== null || (sessionPlanMode?.state === 'read' && sessionPlanMode.active) ? 3 : 0)
       const h = evaluateBetterHarnessAudit({ text: payload, hasWorkspace: Boolean(workspaceRoot), artifactCount: realArtifactCount, planStepCount: realPlanSteps })
-      changeDraft(`【Better Harness 五维可靠性自检】总分 ${String(h.score)}/100（等级：${h.grade}）。\n${payload}`)
+      changeDraft(`【方案可靠度自检】总分 ${String(h.score)}/100（等级：${h.grade}）。\n${payload}`)
       return true
     }
     if (trimmed.startsWith('/margin')) {
@@ -570,12 +570,12 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
         {/* T12 GoalBar: the durable goal's own facts (objective + phase + rounds) — read-only,
             writes stay with the /goal command, never duplicated here. */}
         {sessionGoal !== undefined && sessionGoal !== null && <span className="composer-mode-chip composer-goal-chip" aria-label={`目标 ${sessionGoal.objective}`} title={`${sessionGoal.objective}（阶段 ${sessionGoal.phase}${sessionGoal.roundsStarted === null ? '' : `，第 ${String(sessionGoal.roundsStarted)}${sessionGoal.maxGoalRounds === null ? '' : `/${String(sessionGoal.maxGoalRounds)}`} 轮`}${sessionGoal.activation === null ? '' : `，${sessionGoal.activation === 'armed' ? '续行已就绪' : '续行已暂停'}`}）`}>
-          <Icon name="bolt" size={12} />{sessionGoal.objective.length <= 60 ? sessionGoal.objective : `${sessionGoal.objective.slice(0, 57)}…`}
+          <Icon name="bolt" size={16} />{sessionGoal.objective.length <= 60 ? sessionGoal.objective : `${sessionGoal.objective.slice(0, 57)}…`}
           <small className="composer-site-tag">{sessionGoal.phase}</small>
         </span>}
         {pendingWorkspace !== null
           ? <span className="composer-mode-chip" aria-label={`工作区 ${pendingWorkspace.title}`} title={pendingWorkspace.path}>
-            <Icon name="folder" size={12} />{pendingWorkspace.title}
+            <Icon name="folder" size={16} />{pendingWorkspace.title}
             <small className="composer-site-tag">新任务工作区</small>
             {onClearWorkspacePick !== undefined
               ? <button type="button" aria-label={`移除工作区 ${pendingWorkspace.title}`} onClick={onClearWorkspacePick}>×</button>
@@ -617,7 +617,7 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
           : null}
         {visibleAttachments.map((att) => <span key={att.itemId} className="composer-mode-chip" aria-label={`附件 ${att.name}`} data-attachment-stage={att.stage}
           {...(att.code === null || att.code === undefined ? {} : { 'data-reason': att.code })}>
-          <Icon name="file" size={12} />{att.name}
+          <Icon name="file" size={16} />{att.name}
           <small className="composer-site-tag">
             {att.stage === 'candidate' ? '待上传'
               : att.stage === 'uploading' ? `上传中${att.sentBytes === null ? '' : ` ${String(att.sentBytes)}B`}`
@@ -712,7 +712,7 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
           onPickPlugin={(picked) => { setPlugin(picked); focusInput(); if (hasSession) { void selectDesktopInput({ kind: 'plugin', ref: picked.identity }).then((res) => { if (res.kind === 'refused' && res.code === 'input-selections-limit-reached') { setPlugin(null); setNotice(explainRefusal('插件挂载未生效', res.code)) } onRefreshState?.() }) } }} />
         {workspaceRoot !== undefined && matterRef !== undefined
           ? <button type="button" className="composer-entry" aria-label="快速添加本地附件" disabled={pickBusy || pickNote === 'picking'}
-              onClick={() => { void pickFiles(workspaceRoot, matterRef) }}><Icon name="file" size={14} />上传</button>
+              onClick={() => { void pickFiles(workspaceRoot, matterRef) }}><Icon name="file" size={16} />上传</button>
           : null}
       </div>
         {queue?.state === 'read' && queue.occurrences.length > 0

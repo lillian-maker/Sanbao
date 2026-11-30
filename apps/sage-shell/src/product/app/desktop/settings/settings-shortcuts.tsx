@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Icon } from '../ui/icons.js'
 import { readLocalJsonMap, writeLocalJsonMap } from '../session/session-window-bag.js'
 import type { SettingsController } from './settings-controller.js'
+import { DESKTOP_COPY } from '../ui/copy-catalog.js'
 import { SHORTCUT_GROUPS, shortcutCommandFor } from './settings-observed.js'
 import { Kbd } from './display.js'
 import type { ShortcutBinding } from '../../../../appservice/contracts.js'
@@ -54,8 +55,8 @@ function ShortcutEditModal({ title, onClose, writable = false, initialShortcut =
       </button>
       <p className="settings-observed-note">
         {writable
-          ? (draft !== '' ? `待保存组合键：${draft}` : '点击上方按钮或直接按下包含修饰键的组合键即可录制。')
-          : '录制与保存未接线：本机不录制、不保存任何快捷键。'}
+          ? (draft !== '' ? `新快捷键：${draft}` : '点上方按钮后，按下包含修饰键的组合键即可。')
+          : '当前为只读模式，不能录制或修改快捷键。'}
       </p>
       <div className="settings-modal-actions">
         <button type="button" className="text-button" aria-label="取消修改" onClick={onClose}>取消</button>
@@ -113,14 +114,14 @@ function SendShortcutSelect({ value = 'Enter', onChange }: {
         if (open && event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); close(true); return }
         if (['ArrowDown', 'ArrowUp'].includes(event.key)) { event.preventDefault(); setOpen(true) }
       }}>
-      <span>{current}</span><Icon name="down" size={12} />
+      <span>{current}</span><Icon name="down" size={16} />
     </button>
     {open ? <div ref={list} id="settings-shortcuts-send-options" role="listbox" aria-label="发送任务快捷键"
       data-focus-return="settings-shortcuts-send-trigger" className="settings-shortcuts-send-menu" onKeyDown={keys}>
       {SEND_SHORTCUT_OPTIONS.map((option) => <button type="button" role="option"
         aria-selected={option === current} tabIndex={option === current ? 0 : -1} key={option}
         onClick={() => { onChange?.(option); close(true) }}>
-        <span>{option}</span>{option === current ? <span aria-hidden="true">✓</span> : null}
+        <span>{option}</span>{option === current ? <Icon name="check" size={16} /> : null}
       </button>)}
     </div> : null}
   </div>
@@ -172,7 +173,7 @@ export function ShortcutsPane({ settings }: { readonly settings?: SettingsContro
     if (settings === undefined) return
     if (settings.saveShortcuts === undefined) {
       // No persistence seam: do not stage a local value that looks saved.
-      setSaveNotice('这个构建没有接线快捷键保存；本次改动不会保存。')
+      setSaveNotice('当前为只读模式，修改不会保存。')
       return
     }
     const bindings: ShortcutBinding[] = Object.entries(next)
@@ -182,17 +183,17 @@ export function ShortcutsPane({ settings }: { readonly settings?: SettingsContro
       if (result.outcome === 'saved') {
         setCustomShortcuts(next)
         writeLocalJsonMap('shortcuts', next)
-        setSaveNotice('已保存到本机设置')
+        setSaveNotice('已保存')
       } else {
         // The wire parser refused a duplicate combination; keep the previous device value.
-        setSaveNotice('保存未生效：同一按键不能绑定两个命令')
+        setSaveNotice('没保存成功：这个按键已经绑给别的命令了')
       }
     })
   }
   const resetShortcuts = (): void => {
     if (settings === undefined) return
     if (settings.saveShortcuts === undefined) {
-      setSaveNotice('这个构建没有接线快捷键保存；本次改动不会保存。')
+      setSaveNotice('当前为只读模式，修改不会保存。')
       return
     }
     void settings.saveShortcuts([]).then((result) => {
@@ -201,17 +202,17 @@ export function ShortcutsPane({ settings }: { readonly settings?: SettingsContro
         writeLocalJsonMap('shortcuts', {})
         setSaveNotice('已恢复默认快捷键')
       } else {
-        setSaveNotice('恢复未生效：本机设置拒绝了这次保存')
+        setSaveNotice('恢复默认没成功，请重试')
       }
     })
   }
   const headerNote = settings === undefined
-    ? '搜索并查看内置命令的快捷键。本机尚未接入录制与保存。'
+    ? `${DESKTOP_COPY.settings.shortcutsSubtitle}（当前只读）`
     : readKind === 'pending'
-      ? '搜索并查看内置命令的快捷键。正在读取本机设置…'
+      ? `${DESKTOP_COPY.settings.shortcutsSubtitle}（正在加载…）`
       : readKind === 'read'
-        ? '搜索并查看内置命令的快捷键。本机设置已读取，修改后保存在本设备。'
-        : '搜索并查看内置命令的快捷键。本机设置读取不可用。'
+        ? DESKTOP_COPY.settings.shortcutsSubtitle
+        : `${DESKTOP_COPY.settings.shortcutsSubtitle}（设置没加载出来）`
   const q = query.trim()
   const total = SHORTCUT_GROUPS.reduce((count, group) => count + group.rows.length, 0)
   const customCount = Object.keys(customShortcuts).filter((k) => customShortcuts[k]).length
@@ -220,18 +221,18 @@ export function ShortcutsPane({ settings }: { readonly settings?: SettingsContro
     .filter((group) => group.rows.length > 0)
   const defaultCombo = (label: string): string =>
     SHORTCUT_GROUPS.flatMap((group) => group.rows).find((row) => row.label === label)?.keys?.join(' + ') ?? ''
-  return <section className="settings-observed" aria-label="快捷键">
+  return <section className="settings-observed" aria-label={DESKTOP_COPY.settings.shortcutsTitle}>
     <header>
-      <h2>快捷键</h2>
-      <p>{headerNote} 悬停一行可以修改快捷键；与系统或其他快捷键冲突时会提示，不会覆盖。输入法组字过程中，@ # / 与 Enter 不会触发。</p>
+      <h2>{DESKTOP_COPY.settings.shortcutsTitle}</h2>
+      <p>{headerNote} 冲突时会提示不会覆盖；中文输入法打字时不会误触发。</p>
       {saveNotice !== null ? <p className="settings-observed-note" role="status">{saveNotice}</p> : null}
     </header>
     <section className="settings-observed-group" aria-label="应用快捷键">
       <h3>应用快捷键</h3>
       <p className="settings-observed-note">
         {settings === undefined
-          ? `共 ${total} 条内置命令，0 个已自定义（本机未接线）。`
-          : `共 ${total} 条内置命令，${customCount} 个已自定义（本机保存）。`}
+          ? `共 ${total} 条常用操作（只读）。`
+          : `共 ${total} 条常用操作，已自定义 ${customCount} 条。`}
       </p>
       <label className="settings-search">
         <span>搜索快捷键</span>
@@ -252,7 +253,7 @@ export function ShortcutsPane({ settings }: { readonly settings?: SettingsContro
           const editable = command !== undefined && command !== 'send-message'
           const shownKeys = custom !== undefined ? custom.split(' + ') : (row.keys ?? [])
           return <li className="settings-observed-row" key={row.label}>
-            <span className="settings-row-tile" aria-hidden="true"><Icon name={group.icon} size={14} /></span>
+            <span className="settings-row-tile" aria-hidden="true"><Icon name={group.icon} size={16} /></span>
             <span className="settings-row-text">
               <strong>{row.label}</strong>
               <small>{row.note}</small>
@@ -266,7 +267,7 @@ export function ShortcutsPane({ settings }: { readonly settings?: SettingsContro
                   onClick={() => setEditing(row.label)}><Kbd keys={shownKeys} /></button>
                 : <span className="settings-shortcuts-keys"><Kbd keys={shownKeys} /></span>}
             <span className="settings-observed-state">
-              {command === undefined ? '内置' : settings === undefined ? '未接线' : '本机保存'}
+              {command === undefined ? '默认' : settings === undefined ? '只读' : '可改'}
             </span>
           </li>
         })}

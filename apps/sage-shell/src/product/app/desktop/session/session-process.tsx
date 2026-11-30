@@ -177,7 +177,7 @@ function ProcessTurnBody({ group, handlers }: {
 }): ReactNode {
   return <div className="process-turn-body">
     {group.classes.map((cls) => <div className="process-class-block" data-process-class={cls.cls} key={cls.cls}>
-      <p className="process-group-label"><Icon name={cls.icon} size={13} /><span>{cls.label} · {cls.items.length}</span></p>
+      <p className="process-group-label"><Icon name={cls.icon} size={16} /><span>{cls.label} · {cls.items.length}</span></p>
       <ul className="process-group-list">{cls.items.map((result) => <ProcessResultItem result={result} handlers={handlers} key={result.resultId} />)}</ul>
     </div>)}
   </div>
@@ -249,7 +249,7 @@ export function ProcessTrajectory({ toolResults, turnProcess, ...handlers }: {
   const groups = groupResultsByTurn(toolResults.results, processTurnStatsOf(turnProcess))
   return <div className="process-trajectory">
     {groups.map((group) => <div className="process-trajectory-turn" data-process-turn={group.turn ?? 'untracked'} key={group.turn ?? 'untracked'}>
-      <p className="process-turn-label"><Icon name="clock" size={13} /><span>{turnGroupSummary(group)}</span></p>
+      <p className="process-turn-label"><Icon name="clock" size={16} /><span>{turnGroupSummary(group)}</span></p>
       <ProcessTurnBody group={group} handlers={handlers} />
     </div>)}
   </div>
@@ -267,7 +267,7 @@ export function ProcessTurnDetails({ group, live = false, compact = false, sourc
   return <details className={compact ? 'process-turn process-turn-inline' : 'process-turn'}
     data-process-turn={group.turn ?? 'untracked'} open={live}>
     <summary className="process-turn-summary">
-      <Icon name="clock" size={13} />
+      <Icon name="clock" size={16} />
       <span>{turnGroupSummary(group, compact)}</span>
     </summary>
     <ProcessTurnBody group={group} handlers={handlers} />

@@ -9,6 +9,7 @@
  */
 import { useState, type ReactNode } from 'react'
 import { createDesktopKnowledgeBase } from '../client/client.js'
+import { DESKTOP_COPY } from '../ui/copy-catalog.js'
 import { explainRefusal } from '../ui/reason-copy.js'
 
 export interface SandboxCapabilitiesViewState {
@@ -94,91 +95,91 @@ export function SettingsSandboxCompanionsSection({
   }
 
   return (
-    <section className="settings-observed-group" aria-label="沙盒档位与 0.2.2 原生能力控制">
-      <h3>进程沙盒与 0.2.2 基座能力（重启宿主生效）</h3>
+    <section className="settings-observed-group" aria-label="文件与工具安全权限">
+      <h3>{DESKTOP_COPY.settings.sandboxTitle}</h3>
       <ul>
         <li className="settings-observed-row">
           <span className="settings-row-text">
-            <strong>进程沙盒默认档位</strong>
-            <small>控制本机文件与命令默认边界；切换为严格只读将同步写入 sandbox-policy 与 DSH_PERMISSION_MODE。</small>
+            <strong>文件与命令读写权限</strong>
+            <small>默认只允许读写已授权的工作区文件夹；切到「只读保护」后只查看不改文件。</small>
           </span>
-          <div className="page-tabs" role="group" aria-label="进程沙盒档位选择">
+          <div className="page-tabs" role="group" aria-label="文件权限模式选择">
             <button type="button" aria-pressed={state.sandboxMode === 'workspace-write'} disabled={busy}
               className={state.sandboxMode === 'workspace-write' ? 'active' : ''}
-              onClick={() => applyPatch({ sandboxMode: 'workspace-write' }, '已切换为「工作区受控读写」，下次启动自动生效。')}>
+              onClick={() => applyPatch({ sandboxMode: 'workspace-write' }, '已切到「工作区读写」，重启应用后生效。')}>
               工作区读写
             </button>
             <button type="button" aria-pressed={state.sandboxMode === 'read-only'} disabled={busy}
               className={state.sandboxMode === 'read-only' ? 'active' : ''}
-              onClick={() => applyPatch({ sandboxMode: 'read-only' }, '已切换为「严格只读沙盒」，本机代际已重封。')}>
-              严格只读
+              onClick={() => applyPatch({ sandboxMode: 'read-only' }, '已切到「只读保护」，重启应用后生效。')}>
+              只读保护
             </button>
           </div>
         </li>
         <li className="settings-observed-row">
           <span className="settings-row-text">
-            <strong>多专家共享任务板（Agent Team）</strong>
-            <small>0.2.2 基座内置 dsh-agent-team 共享任务协调服务。</small>
+            <strong>多专家共同处理同一任务</strong>
+            <small>允许多个岗位专家共享任务进度并协同推进。</small>
           </span>
           <input type="checkbox" aria-label="启用多专家共享任务板" checked={state.agentTeamEnabled} disabled={busy}
-            onChange={(e) => applyPatch({ agentTeamEnabled: e.currentTarget.checked }, e.currentTarget.checked ? '已启用多专家共享任务板。' : '已停用多专家共享任务板。')} />
+            onChange={(e) => applyPatch({ agentTeamEnabled: e.currentTarget.checked }, e.currentTarget.checked ? '已开启多专家协同。' : '已关闭多专家协同。')} />
         </li>
         <li className="settings-observed-row">
           <span className="settings-row-text">
-            <strong>Git Worktree 并行写隔离</strong>
-            <small>按需挂载 dsh-experimental-tool-worktree，为多专家并行修改创建独立工作树。</small>
+            <strong>多任务并行改文件隔离</strong>
+            <small>多位专家同时修改文件时各自建副本，互不覆盖原文件。</small>
           </span>
-          <input type="checkbox" aria-label="启用 Git Worktree 并行写隔离" checked={state.worktreeIsolationEnabled} disabled={busy}
-            onChange={(e) => applyPatch({ worktreeIsolationEnabled: e.currentTarget.checked }, e.currentTarget.checked ? '已准入 Git Worktree 并行写隔离并重封代际。' : '已关闭 Git Worktree 并行写隔离。')} />
+          <input type="checkbox" aria-label="启用并行改文件隔离" checked={state.worktreeIsolationEnabled} disabled={busy}
+            onChange={(e) => applyPatch({ worktreeIsolationEnabled: e.currentTarget.checked }, e.currentTarget.checked ? '已开启并行改文件隔离，重启后生效。' : '已关闭并行改文件隔离。')} />
         </li>
         <li className="settings-observed-row">
           <span className="settings-row-text">
-            <strong>会话全文检索加速（SQLite FTS）</strong>
-            <small>首次搜索时按需激活 session-query-sqlite 内存全文索引。</small>
+            <strong>历史对话全文快搜</strong>
+            <small>首次搜索时建立本地索引，加快翻查过往任务记录。</small>
           </span>
-          <input type="checkbox" aria-label="启用会话全文检索加速" checked={state.sessionSearchEnabled} disabled={busy}
-            onChange={(e) => applyPatch({ sessionSearchEnabled: e.currentTarget.checked }, e.currentTarget.checked ? '已开启会话全文检索加速。' : '已关闭会话全文检索加速。')} />
+          <input type="checkbox" aria-label="启用历史对话全文快搜" checked={state.sessionSearchEnabled} disabled={busy}
+            onChange={(e) => applyPatch({ sessionSearchEnabled: e.currentTarget.checked }, e.currentTarget.checked ? '已开启历史对话快搜。' : '已关闭历史对话快搜。')} />
         </li>
         <li className="settings-observed-row">
           <span className="settings-row-text">
-            <strong>跨境确定性核算算子 MCP（stdio）</strong>
-            <small>向模型暴露只读 stdio MCP 工具（毛利、材积重、1688 到仓成本与站点合规检查）。</small>
+            <strong>跨境电商利润与运费计算工具</strong>
+            <small>提供毛利、材积重、1688 到仓成本和站点合规检查计算工具。</small>
           </span>
-          <input type="checkbox" aria-label="启用跨境确定性核算算子 MCP" checked={state.commerceOperatorsMcpEnabled} disabled={busy}
-            onChange={(e) => applyPatch({ commerceOperatorsMcpEnabled: e.currentTarget.checked }, e.currentTarget.checked ? '已挂载跨境确定性核算算子 MCP 并重封代际。' : '已停用跨境确定性核算算子 MCP。')} />
+          <input type="checkbox" aria-label="启用跨境电商计算工具" checked={state.commerceOperatorsMcpEnabled} disabled={busy}
+            onChange={(e) => applyPatch({ commerceOperatorsMcpEnabled: e.currentTarget.checked }, e.currentTarget.checked ? '已开启跨境计算工具，重启后生效。' : '已停用跨境计算工具。')} />
         </li>
         <li className="settings-observed-row">
           <span className="settings-row-text">
-            <strong>侧栏受控沙盒浏览器</strong>
-            <small>默认关闭；开启后允许在独立隔离会话中伴随查看店铺后台页面。</small>
+            <strong>对话内受控网页浏览</strong>
+            <small>开启后可在任务旁打开隔离网页窗口查看店铺或竞品页面。</small>
           </span>
-          <input type="checkbox" aria-label="启用侧栏受控沙盒浏览器" checked={state.companionBrowserEnabled} disabled={busy}
-            onChange={(e) => applyPatch({ companionBrowserEnabled: e.currentTarget.checked }, e.currentTarget.checked ? '已允许侧栏受控沙盒浏览器。' : '已关闭侧栏受控沙盒浏览器。')} />
+          <input type="checkbox" aria-label="启用受控网页浏览" checked={state.companionBrowserEnabled} disabled={busy}
+            onChange={(e) => applyPatch({ companionBrowserEnabled: e.currentTarget.checked }, e.currentTarget.checked ? '已开启受控网页浏览。' : '已关闭受控网页浏览。')} />
         </li>
         <li className="settings-observed-row">
           <span className="settings-row-text">
-            <strong>局域网移动审批一次性配对码</strong>
-            <small>{state.pairingCode !== null ? `当前有效 6 位配对码：${state.pairingCode}（本机随机端口审批桥已就绪 · 10 分钟过期）` : '默认关闭；点击签发 10 分钟有效的一次性 6 位配对码并启动本机审批桥。'}</small>
+            <strong>局域网手机审批一次性配对码</strong>
+            <small>{state.pairingCode !== null ? `当前 6 位配对码：${state.pairingCode}（10 分钟内有效）` : '默认关闭；点击生成 10 分钟有效的一次性 6 位配对码。'}</small>
           </span>
           {state.pairingCode !== null ? <PairingCodeVisual code={state.pairingCode} /> : null}
           {state.pairingCode === null ? (
             <button type="button" className="text-button" disabled={busy} aria-label="生成手机配对码"
-              onClick={() => applyPatch({ mobilePairingAction: 'mint' }, '已签发一次性 6 位移动审批配对码（10 分钟内有效）。')}>
+              onClick={() => applyPatch({ mobilePairingAction: 'mint' }, '已生成 6 位配对码（10 分钟内有效）。')}>
               生成配对码
             </button>
           ) : (
-            <button type="button" className="text-button" disabled={busy} aria-label="吊销手机配对码"
-              onClick={() => applyPatch({ mobilePairingAction: 'revoke' }, '已立即吊销移动审批配对码。')}>
-              吊销配对
+            <button type="button" className="text-button" disabled={busy} aria-label="停用手机配对码"
+              onClick={() => applyPatch({ mobilePairingAction: 'revoke' }, '已停用当前配对码。')}>
+              停用配对
             </button>
           )}
         </li>
         <li className="settings-observed-row">
           <span className="settings-row-text">
-            <strong>桌面屏幕自动化（Computer Use）</strong>
-            <small>涉及系统辅助功能与屏幕录制高敏权限，按 ADR-0500 默认强制锁定关闭。</small>
+            <strong>桌面自动点击控制</strong>
+            <small>涉及系统辅助功能与录屏高权限，当前默认锁定关闭。</small>
           </span>
-          <span className="settings-observed-state">已锁定（需 ADR-0500 授权）</span>
+          <span className="settings-observed-state">默认锁定</span>
         </li>
       </ul>
       {note !== '' ? <p className="page-note" role="status">{note}</p> : null}

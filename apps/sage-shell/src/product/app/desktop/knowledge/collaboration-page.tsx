@@ -585,19 +585,19 @@ export function CollaborationPage({ readoutCollaboration, onChanged, onCarryToSe
         {section === 'my-work'
           ? <button type="button" className="primary-button" aria-label="新建工作项"
             onClick={() => { setDraftTitle(''); setDraftSummary(''); setDraftKind('needs'); setDraftMeta(''); setView('draft'); setSubmit({ kind: 'idle' }) }}>
-            <Icon name="plus" size={13} />新建工作项
+            <Icon name="plus" size={16} />新建工作项
           </button>
           : null}
         {section === 'discussions'
           ? <button type="button" className="primary-button" aria-label="新建讨论"
             onClick={() => { setDraftTitle(''); setDraftSummary(''); setView('draft'); setSubmit({ kind: 'idle' }) }}>
-            <Icon name="plus" size={13} />新建讨论
+            <Icon name="plus" size={16} />新建讨论
           </button>
           : null}
         {section === 'projects'
           ? <button type="button" className="primary-button" aria-label="新建项目"
             onClick={() => { setDraftProject(null); setDraftTitle(''); setDraftSummary(''); setView('draft'); setSubmit({ kind: 'idle' }) }}>
-            <Icon name="plus" size={13} />新建项目
+            <Icon name="plus" size={16} />新建项目
           </button>
           : null}
         {section === 'projects' && projects.length > 0

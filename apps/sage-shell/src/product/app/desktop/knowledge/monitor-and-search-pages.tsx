@@ -94,20 +94,20 @@ function SearchResult({ outcome, activeIndex, onSelect, onOpenMatter, onOpenSess
   readonly showSessions?: boolean
 }): ReactNode {
   if (outcome.kind === 'unknown') {
-    return <p className="search-note" role="status">结果未知：未能确认搜索是否执行，可以重新尝试；没有显示任何结果。</p>
+    return <p className="search-note" role="status">搜索超时了，没有拿到结果，点「重试」再搜一次。</p>
   }
   if (outcome.kind === 'refused') {
-    return <p className="search-note" role="status" data-reason={outcome.code}>搜索暂不可用，请稍后重试；没有返回任何结果。</p>
+    return <p className="search-note" role="status" data-reason={outcome.code}>搜索暂时没成功，请重试。</p>
   }
   // Frame 26 category pills hide one section at a time; the offset follows the visible rows so
   // the roving option indices stay contiguous.
   const offset = showMatters ? outcome.matters.length : 0
   return <>
     {showMatters
-      ? <section className="search-section" aria-label="事项命中">
-        <h2>事项命中</h2>
+      ? <section className="search-section" aria-label="相关任务">
+        <h2>相关任务</h2>
         {outcome.matters.length === 0
-          ? <p className="search-note" role="status">没有事项命中。</p>
+          ? <p className="search-note" role="status">没有找到匹配的任务。</p>
           : <ul className="search-hits" role="listbox" aria-label="事项命中列表">
             {outcome.matters.map((hit, index) => {
               const selected = index === activeIndex
@@ -160,7 +160,7 @@ const EXTENSION_ADD_MENUS: Partial<Record<ExtensionKind, { readonly trigger: str
     ],
   },
 }
-const EXTENSION_ADD_NOTE = '创建/上传尚未接通：扩展安装治理链未建立；不会创建或安装。'
+const EXTENSION_ADD_NOTE = '导入和创建即将推出，目前可直接在代码文件夹管理本地扩展。'
 /** The pane tab → the wire's category key, so the unavailable line can speak the code the
  *  category actually carried (extensions-controller keeps each category's code verbatim). */
 const EXTENSION_CATEGORY_KEY: Record<ExtensionKind, 'plugins' | 'skills' | 'connectors' | 'agents'> = {
@@ -171,16 +171,16 @@ const EXTENSION_CATEGORY_KEY: Record<ExtensionKind, 'plugins' | 'skills' | 'conn
  *  wait for an update that would never come. Unknown codes keep the generic sentence with the
  *  actual code echoed — never a manufactured one. */
 const EXTENSIONS_UNAVAILABLE_TEXT: Readonly<Record<string, string>> = {
-  'extensions-home-absent': '这一类扩展还没有本地存储——本版本未接通，不是读取失败',
-  'extensions-plugins-unreadable': '插件声明文件不可读——请检查文件权限后重试',
-  'extensions-plugins-unparseable': '插件声明文件解析失败——请修复或移除后重试',
-  'extensions-plugins-unsupported-shape': '插件声明结构不支持——按声明形状修正文件',
-  'extensions-store-unavailable': '扩展服务暂时不可用，请稍后重试',
+  'extensions-home-absent': '还没有安装这一类扩展，可以从市场或本地文件夹导入',
+  'extensions-plugins-unreadable': '扩展配置文件打不开，请检查文件夹权限后再试',
+  'extensions-plugins-unparseable': '扩展配置文件格式有误，请检查修改后再试',
+  'extensions-plugins-unsupported-shape': '扩展配置格式不匹配，请对照模板修正后再试',
+  'extensions-store-unavailable': '扩展列表暂时没加载出来，请点「刷新」再试',
 }
 
 function extensionsUnavailableText(code: string | null): string {
   if (code !== null && EXTENSIONS_UNAVAILABLE_TEXT[code] !== undefined) return EXTENSIONS_UNAVAILABLE_TEXT[code]!
-  return '扩展服务暂时不可用，请稍后重试'
+  return '扩展列表暂时没加载出来，请点「刷新」再试'
 }
 
 /** ADR-0306 + Loop-Q R11 line A: the extension-management page. ADR-0306's add-custom-MCP entry
@@ -408,7 +408,7 @@ export function ExtensionsPage({ controller, onUseSkill, onCreateViaChat }: { re
       </div>
       <div className="extensions-install-tools">
         <button type="button" className="text-button" aria-label="刷新已安装项"
-          onClick={() => { if (controller === undefined) setAddNote('刷新尚未接通；暂时没有可显示的读数。'); else { void controller.refresh(); if (runtimeAvailable) void readPluginInstallStatus().then(setPluginInstallStatus) } }}>刷新</button>
+          onClick={() => { if (controller === undefined) setAddNote('暂不能刷新，请稍后再试。'); else { void controller.refresh(); if (runtimeAvailable) void readPluginInstallStatus().then(setPluginInstallStatus) } }}>刷新</button>
         <input aria-label="搜索已安装项" placeholder="搜索已安装项" value={query}
           onChange={(event) => setQuery(event.target.value)} />
         {(EXTENSION_ADD_MENUS[kind] !== undefined) && <div className="page-tools" aria-label={`${kind}添加工具`}>

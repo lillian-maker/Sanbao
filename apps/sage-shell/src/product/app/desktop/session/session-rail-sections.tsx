@@ -189,7 +189,7 @@ export function SideChatsSection({
   if (sideChats.state !== 'read') {
     return <section className="side-chats-section" aria-label="侧聊">
       <div className="session-drawer-body">
-        <p className="control-note" role="status" data-reason={sideChats.code ?? 'side-chats-unavailable'}>侧聊暂时读不出来——不据此断言无侧聊。</p>
+        <p className="control-note" role="status" data-reason={sideChats.code ?? 'side-chats-unavailable'}>侧聊列表暂时没加载出来。</p>
       </div>
     </section>
   }
@@ -197,19 +197,19 @@ export function SideChatsSection({
   const runCreate = async () => {
     if (busyKey !== null) return
     if (matterRef === undefined || matterRef.trim() === '') {
-      setNote('当前事项尚未激活，无法新建侧聊。')
+      setNote('先选定或创建任务，再开侧聊。')
       return
     }
     setBusyKey('create')
     try {
       const outcome = await createDesktopSideChat(matterRef)
       if (outcome.kind === 'created') {
-        setNote(`已新建侧聊 ${outcome.item.sideChatId}（派生自 ${outcome.item.sessionId}）。`)
+        setNote(`已开侧聊 ${outcome.item.sideChatId}。`)
         onChanged?.()
       } else if (outcome.kind === 'unknown') {
-        setNote('新建侧聊未完成（网络或超时）——请刷新核对。')
+        setNote('开侧聊超时了，请刷新核对。')
       } else {
-        setNote(explainRefusal('新建侧聊被拒绝', outcome.code))
+        setNote(explainRefusal('开侧聊没成功', outcome.code))
       }
     } finally {
       setBusyKey(null)
@@ -220,7 +220,7 @@ export function SideChatsSection({
     if (busyKey !== null) return
     const text = (drafts[sideChatId] ?? '').trim()
     if (text === '') {
-      setNote(`请先输入要发送到侧聊 ${sideChatId} 的内容。`)
+      setNote(`请先输入要发到侧聊 ${sideChatId} 的内容。`)
       return
     }
     setBusyKey(`send:${sideChatId}`)
@@ -228,7 +228,7 @@ export function SideChatsSection({
       const outcome = await sendDesktopSideChat(sideChatId, text)
       if (outcome.kind === 'accepted') {
         setDrafts((prev) => ({ ...prev, [sideChatId]: '' }))
-        setNote(`已发送到侧聊 ${sideChatId}（回执 ${outcome.requestId}）。`)
+        setNote(`已发到侧聊 ${sideChatId}（回执 ${outcome.requestId}）。`)
         if (viewed?.sideChatId === sideChatId) {
           void readDesktopSideChat(sideChatId).then((r) => {
             if (r.kind === 'read') setViewed({ sideChatId, execution: r.execution, messages: r.messages })
@@ -236,9 +236,9 @@ export function SideChatsSection({
         }
         onChanged?.()
       } else if (outcome.kind === 'unknown') {
-        setNote(`发送到侧聊 ${sideChatId} 结果未知（网络或超时）——请先单独回看核对，勿直接重发。`)
+        setNote(`发往侧聊 ${sideChatId} 超时了，先点「单独回看」确认，别重复发。`)
       } else {
-        setNote(explainRefusal(`发送到侧聊 ${sideChatId} 被拒绝`, outcome.code))
+        setNote(explainRefusal(`发往侧聊 ${sideChatId} 没成功`, outcome.code))
       }
     } finally {
       setBusyKey(null)
@@ -252,11 +252,11 @@ export function SideChatsSection({
       const outcome = await readDesktopSideChat(sideChatId)
       if (outcome.kind === 'read') {
         setViewed({ sideChatId, execution: outcome.execution, messages: outcome.messages })
-        setNote(`已读取侧聊 ${sideChatId}（共 ${String(outcome.messages.length)} 条消息）。`)
+        setNote(`已打开侧聊 ${sideChatId}（共 ${String(outcome.messages.length)} 条消息）。`)
       } else if (outcome.kind === 'unknown') {
-        setNote(`回看侧聊 ${sideChatId} 未完成（网络或超时）。`)
+        setNote(`读取侧聊 ${sideChatId} 超时了。`)
       } else {
-        setNote(explainRefusal(`回看侧聊 ${sideChatId} 被拒绝`, outcome.code))
+        setNote(explainRefusal(`读取侧聊 ${sideChatId} 没成功`, outcome.code))
       }
     } finally {
       setBusyKey(null)
@@ -270,7 +270,7 @@ export function SideChatsSection({
       : ''
     const text = ((drafts[sideChatId] ?? '').trim() || lastViewedAssistant.trim())
     if (text === '') {
-      setNote(`请先在侧聊 ${sideChatId} 输入框填写要带回主对话的结论，或先点击「单独回看」读取侧聊回复。`)
+      setNote(`请先在侧聊 ${sideChatId} 输入框填好要带回主对话的结论，或先点「单独回看」。`)
       return
     }
     setBusyKey(`return:${sideChatId}`)
@@ -278,13 +278,13 @@ export function SideChatsSection({
       const outcome = await returnDesktopSideChat(sideChatId, text)
       if (outcome.kind === 'accepted') {
         setDrafts((prev) => ({ ...prev, [sideChatId]: '' }))
-        setNote(`已从侧聊 ${sideChatId} 带回主对话（主会话回执 ${outcome.mainRequestId}）。`)
+        setNote(`已从侧聊 ${sideChatId} 带回主对话（记录 ${outcome.mainRequestId}）。`)
         onChanged?.()
       } else if (outcome.kind === 'unknown') {
-        recordRefusal('带回主对话结果未确认', outcome.code)
-        setNote('带回主对话结果未确认——主对话可能已收到，请核对主会话消息，切勿直接重发。')
+        recordRefusal('带回主对话未确认', outcome.code)
+        setNote('带回主对话超时了，先检查主对话消息，别重复发。')
       } else {
-        setNote(explainRefusal('带回主对话被拒绝', outcome.code))
+        setNote(explainRefusal('带回主对话没成功', outcome.code))
       }
     } finally {
       setBusyKey(null)
@@ -405,8 +405,8 @@ export function SessionArchiveSection({
       ? await onClear?.(kind, ref)
       : await onSelect?.(kind, ref)
     if (outcome === undefined) return
-    if (outcome.kind === 'unknown') setNote('选择未确认（网络或超时）——以服务快照为准。')
-    else if (outcome.kind === 'refused') setNote(explainRefusal('选择被拒绝', outcome.code))
+    if (outcome.kind === 'unknown') setNote('选择超时了，请刷新核对。')
+    else if (outcome.kind === 'refused') setNote(explainRefusal('选择没成功', outcome.code))
   })
 
   return <section className="session-archive-section" aria-label="会话档案">
@@ -442,8 +442,8 @@ export function SessionArchiveSection({
             : runState.kind === 'no-session'
               ? <p className="control-note" role="status">当前事项还没有会话。</p>
               : runState.kind === 'unknown'
-                ? <p className="control-note" role="status">读取未完成——历史未核验。</p>
-                : <p className="control-note" role="status" data-reason={runState.code}>历史暂时读不出来——不据此断言没有历史。</p>}
+                ? <p className="control-note" role="status">读取超时了，请重试。</p>
+                : <p className="control-note" role="status" data-reason={runState.code}>历史运行没加载出来，请重试。</p>}
       </div>
 
       {detail !== null
@@ -529,8 +529,8 @@ function RunDetailBody({ detail }: { readonly detail: DesktopRunDetail }): React
   }
   if (detail.kind === 'missing') return <p className="control-note" role="status" data-reason={detail.code}>该运行读不到。</p>
   if (detail.kind === 'no-session') return <p className="control-note" role="status">当前事项还没有会话。</p>
-  if (detail.kind === 'unknown') return <p className="control-note" role="status">读取未完成——详情未核验。</p>
-  return <p className="control-note" role="status" data-reason={detail.code}>详情暂时读不出来。</p>
+  if (detail.kind === 'unknown') return <p className="control-note" role="status">读取超时了，请重试。</p>
+  return <p className="control-note" role="status" data-reason={detail.code}>详情没加载出来。</p>
 }
 
 
@@ -602,11 +602,11 @@ export function MaterialsSection({ attachments }: {
 export function OrchestrationSection({ onOpen }: {
   readonly onOpen?: () => void
 }): ReactNode {
-  return <section className="orchestration-section" aria-label="编排">
+  return <section className="orchestration-section" aria-label="协作流程">
     <div className="session-drawer-body">
-      <p className="control-note">编排视图是独立页面：查看运行中的编排、授权请求、验收条件与运行日志。</p>
+      <p className="control-note">在独立页面查看和编辑多专家协作步骤、运行记录和权限确认。</p>
       {onOpen !== undefined
-        ? <button type="button" className="text-button" onClick={onOpen}>打开编排视图</button>
+        ? <button type="button" className="text-button" onClick={onOpen}>打开协作流程</button>
         : null}
     </div>
   </section>

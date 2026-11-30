@@ -61,7 +61,7 @@ export function ComposerAdvancedPopover({ contextUsage, modelRoutesController, c
       aria-expanded={open} aria-label="高级设置：模型与上下文读数"
       data-advanced-open={open ? 'true' : undefined}
       onClick={() => { setOpen(!open) }}>
-      <Icon name="settings" size={13} />
+      <Icon name="settings" size={16} />
       <span aria-hidden="true">高级</span>
     </button>
     {open

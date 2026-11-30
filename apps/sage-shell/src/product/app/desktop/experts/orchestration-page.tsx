@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react'
 import type { Page } from '../desktop-home-content.js'
 import type { DesktopPlaybook, DesktopPlaybookRun, DesktopPlaybookRunStep } from '../client/client.js'
 import { EXPERT_REGISTRY } from '../../../expert-registry.generated.js'
+import { DESKTOP_COPY } from '../ui/copy-catalog.js'
 import { explainRefusal } from '../ui/reason-copy.js'
 import { fetchSessionSubRuns, type DesktopSubRuns } from '../lifecycle-actions.js'
 import { OrchestrationEvolutionSection } from './orchestration-evolution-section.js'
@@ -152,30 +153,30 @@ export function OrchestrationPage({ navigate, playbooks, playbookRuns, onSaved, 
     return ` [依赖#${dependsOn.join(',#')}]`
   }
   const canSave = onSaved !== undefined && name.trim() !== '' && parsedSteps.length > 0 && !busy
-  return <section className="welcome-content partition-page" aria-label="编排视图">
+  return <section className="welcome-content partition-page" aria-label={DESKTOP_COPY.experts.workflowTitle}>
     <header className="partition-header">
       <div>
-        <h1>编排视图</h1>
-        <p className="page-note">多位专家如何协作推进同一件事。</p>
+        <h1>{DESKTOP_COPY.experts.workflowTitle}</h1>
+        <p className="page-note">{DESKTOP_COPY.experts.workflowSubtitle}</p>
       </div>
       {navigate === undefined
         ? null
-        : <button type="button" className="text-button" aria-label="返回任务输入" onClick={() => navigate('新任务')}>返回任务输入</button>}
+        : <button type="button" className="text-button" aria-label={DESKTOP_COPY.common.backHome} onClick={() => navigate('新任务')}>{DESKTOP_COPY.common.backHome}</button>}
     </header>
     <p className="workspace-note" role="status">
       {(playbookRuns ?? []).length > 0
-        ? `已读取 ${String(playbookRuns!.length)} 条 Playbook 运行记录：下方展示各步执行状态、产出回执与专家泳道拓扑（DAG）。`
-        : '编排视图尚未接通实时流式画布：本机没有多专家并行执行的运行时记录。Playbook 可以保存、配置步骤依赖（DAG）与运行，见下方。'}
+        ? `共 ${String(playbookRuns!.length)} 条运行记录，下方可看每一步进展与分工图。`
+        : '配置好专家顺序和分工后，可随时运行或加入定时任务。'}
     </p>
-    <section className="usage-card" aria-label="存为 Playbook">
-      <h2>存为 Playbook</h2>
-      <p className="page-note">把一段编排存下来，之后在自动化编辑里选中并运行。</p>
-      <label className="workspace-create-field">名称
-        <input aria-label="Playbook 名称" value={name} disabled={onSaved === undefined || busy}
+    <section className="usage-card" aria-label={DESKTOP_COPY.experts.workflowSaveTitle}>
+      <h2>{DESKTOP_COPY.experts.workflowSaveTitle}</h2>
+      <p className="page-note">{DESKTOP_COPY.experts.workflowSaveHint}</p>
+      <label className="workspace-create-field">流程名称
+        <input aria-label="流程名称" value={name} disabled={onSaved === undefined || busy}
           placeholder="例如：每晚上架前检查" onChange={event => setName(event.currentTarget.value)} />
       </label>
-      <label className="workspace-create-field">步骤（每行一步，支持 @专家别名 指定或下方选择）
-        <textarea aria-label="Playbook 步骤" rows={4} value={steps} disabled={onSaved === undefined || busy}
+      <label className="workspace-create-field">步骤（每行一步，可写 @专家名 或在下方选择）
+        <textarea aria-label="流程步骤" rows={4} value={steps} disabled={onSaved === undefined || busy}
           placeholder={'核对库存与价格\n生成上架文案\n交付前复核资质'} onChange={event => setSteps(event.currentTarget.value)} />
       </label>
       {parsedSteps.length > 0 && onSaved !== undefined
@@ -185,22 +186,22 @@ export function OrchestrationPage({ navigate, playbooks, playbookRuns, onSaved, 
             <small className="partition-row-note">{stepText}</small>
             <select aria-label={`步骤 ${String(idx + 1)} 负责专家`} value={stepExperts[idx] ?? ''} disabled={busy}
               onChange={(event) => { const val = event.currentTarget.value; setStepExperts((prev) => ({ ...prev, [idx]: val })) }}>
-              <option value="">默认通道（自动分派）</option>
+              <option value="">自动安排</option>
               {EXPERT_REGISTRY.experts.map((expert) => <option key={expert.id} value={expert.id}>{`${expert.alias} · ${expert.title}`}</option>)}
             </select>
             {idx > 0
-              ? <select aria-label={`步骤 ${String(idx + 1)} 依赖关系`} value={stepDeps[idx] ?? ''} disabled={busy}
+              ? <select aria-label={`步骤 ${String(idx + 1)} 执行顺序`} value={stepDeps[idx] ?? ''} disabled={busy}
                 onChange={(event) => { const val = event.currentTarget.value; setStepDeps((prev) => ({ ...prev, [idx]: val })) }}>
-                <option value="">{`顺承步骤 ${String(idx)}`}</option>
-                <option value="parallel">无前置依赖（并行启动）</option>
-                {idx >= 2 ? <option value="all-prev">{`汇聚全部前序（步骤 1–${String(idx)}）`}</option> : null}
-                {Array.from({ length: idx }, (_, depIdx) => <option key={depIdx + 1} value={`dep:${String(depIdx + 1)}`}>{`仅依赖步骤 ${String(depIdx + 1)}`}</option>)}
+                <option value="">{`接在步骤 ${String(idx)} 后面`}</option>
+                <option value="parallel">和前面一起并行</option>
+                {idx >= 2 ? <option value="all-prev">{`等前 ${String(idx)} 步全做完再开始`}</option> : null}
+                {Array.from({ length: idx }, (_, depIdx) => <option key={depIdx + 1} value={`dep:${String(depIdx + 1)}`}>{`等步骤 ${String(depIdx + 1)} 做完`}</option>)}
               </select>
               : null}
           </li>)}
         </ul>
         : null}
-      <button type="button" className="primary-button" aria-label="存为 Playbook"
+      <button type="button" className="primary-button" aria-label={DESKTOP_COPY.experts.workflowSaveTitle}
         disabled={!canSave}
         onClick={() => {
           if (onSaved === undefined) return
@@ -210,23 +211,23 @@ export function OrchestrationPage({ navigate, playbooks, playbookRuns, onSaved, 
             steps: parsedSteps.map((instruction, idx) => resolveStepExpert(instruction, idx)),
           }).then((code) => {
             setBusy(false)
-            if (code === null) { setNote('已保存。可以在自动化编辑里选中它。'); setName(''); setSteps(''); setStepExperts({}); setStepDeps({}) }
-            else setNote(explainRefusal('保存被拒绝', code))
+            if (code === null) { setNote('已保存。可以在「自动化」里选中它定时运行。'); setName(''); setSteps(''); setStepExperts({}); setStepDeps({}) }
+            else setNote(explainRefusal('保存流程没成功', code))
           })
-        }}>存为 Playbook</button>
+        }}>{DESKTOP_COPY.experts.workflowSaveTitle}</button>
       {onSaved === undefined
-        ? <p className="workspace-note" role="status">Playbook 存储不可用，因此不能保存。</p>
+        ? <p className="workspace-note" role="status">暂不能保存流程。</p>
         : null}
       {note !== '' ? <p className="workspace-note" role="status">{note}</p> : null}
       <p className="page-note">
         {playbooks === undefined
-          ? '已保存的 Playbook 尚未读取。'
+          ? DESKTOP_COPY.common.loading
           : playbooks.length === 0
-            ? '还没有保存过 Playbook。'
-            : `已有 ${String(playbooks.length)} 个 Playbook：${playbooks.map(book => book.name).join('、')}。`}
+            ? DESKTOP_COPY.experts.workflowEmpty
+            : `已有 ${String(playbooks.length)} 个协作流程：${playbooks.map(book => book.name).join('、')}。`}
       </p>
       {playbooks !== undefined && playbooks.length > 0
-        ? <ul className="workspace-list" aria-label="已保存 Playbook 列表">
+        ? <ul className="workspace-list" aria-label="已保存协作流程列表">
           {playbooks.map((book) => <li key={book.playbookRef} className="matter-row partition-row">
             <div className="partition-row-main">
               <strong>{book.name}</strong>
@@ -237,12 +238,12 @@ export function OrchestrationPage({ navigate, playbooks, playbookRuns, onSaved, 
             </div>
             <span className="control-item-badge">{`${String(book.steps.length)} 步`}</span>
             {onRunPlaybook !== undefined
-              ? <button type="button" className="text-button" aria-label={`运行 Playbook ${book.name}`} disabled={busy}
+              ? <button type="button" className="text-button" aria-label={`运行流程 ${book.name}`} disabled={busy}
                 onClick={() => {
                   setBusy(true); setNote('')
                   void onRunPlaybook(book.playbookRef).then((code) => {
                     setBusy(false)
-                    setNote(code === null ? `已按顺序执行「${book.name}」并记录各步结果。` : explainRefusal('运行被拒绝', code))
+                    setNote(code === null ? `已开始运行「${book.name}」，结果会记在下方。` : explainRefusal('运行流程没成功', code))
                   })
                 }}>立即运行</button>
               : null}
@@ -250,9 +251,9 @@ export function OrchestrationPage({ navigate, playbooks, playbookRuns, onSaved, 
         </ul>
         : null}
       {playbookRuns !== undefined && playbookRuns.length > 0
-        ? <div aria-label="Playbook 运行记录与步级状态">
-          <h3>最近运行记录（步级状态）</h3>
-          <ul className="workspace-list" aria-label="Playbook 运行记录列表">
+        ? <div aria-label="运行记录">
+          <h3>最近运行记录</h3>
+          <ul className="workspace-list" aria-label="流程运行记录列表">
             {playbookRuns.map((run) => <li key={run.runRef} className="matter-row partition-row">
               <div className="partition-row-main">
                 <strong>{`${run.playbookName} · ${run.startedAt}`}</strong>
@@ -298,7 +299,7 @@ export function OrchestrationPage({ navigate, playbooks, playbookRuns, onSaved, 
           })),
           ...(playbooks ?? []).map((b) => ({
             id: `book:${b.playbookRef}`,
-            label: `Playbook 定义：${b.name}`,
+            label: `协作流程：${b.name}`,
             steps: b.steps.map((st) => ({
               ordinal: st.ordinal,
               instruction: st.instruction,
@@ -313,18 +314,18 @@ export function OrchestrationPage({ navigate, playbooks, playbookRuns, onSaved, 
         if (targetOptions.length === 0) return null
         const activeOption = targetOptions.find((o) => o.id === selectedCanvasTarget) ?? targetOptions[0]!
         const swimlane = buildSwimlaneLayout(activeOption.steps)
-        return <div aria-label="编排泳道画布">
+        return <div aria-label="协作流程图">
           <div className="partition-header">
-            <h3>专家泳道与依赖拓扑（DAG）</h3>
+            <h3>专家分工与步骤关系</h3>
             {targetOptions.length > 1
-              ? <select aria-label="切换泳道视图对象" value={activeOption.id}
+              ? <select aria-label="切换流程图" value={activeOption.id}
                 onChange={(event) => setSelectedCanvasTarget(event.currentTarget.value)}>
                 {targetOptions.map((opt) => <option key={opt.id} value={opt.id}>{opt.label}</option>)}
               </select>
               : null}
           </div>
           <svg viewBox={`0 0 ${String(swimlane.width)} ${String(swimlane.height)}`} role="img"
-            aria-label={`编排泳道拓扑图：${String(swimlane.lanes.length)} 条专家泳道，${String(swimlane.nodes.length)} 个步骤`}>
+            aria-label={`分工流程图：${String(swimlane.lanes.length)} 位专家，${String(swimlane.nodes.length)} 个步骤`}>
             {swimlane.lanes.map((lane, idx) => {
               const y = idx * 76 + 12
               return <g key={lane.key} data-lane-key={lane.key}>
@@ -361,22 +362,13 @@ export function OrchestrationPage({ navigate, playbooks, playbookRuns, onSaved, 
       })()}
     </section>
     <details className="matter-admin-details">
-      <summary>编排说明与边界</summary>
-      <section className="usage-card" aria-label="现在可以做什么">
-        <h2>现在可以做什么</h2>
+      <summary>协作流程使用说明</summary>
+      <section className="usage-card" aria-label="使用说明">
+        <h2>如何使用协作流程</h2>
         <ul className="style-matrix-list">
-          <li>在新建任务里用 @ 指定一位专家，交办目标会带入该专家的技能与工作方式。</li>
-          <li>在上方「存为 Playbook」中按步绑定负责专家与前置依赖（顺承 / 并行启动 / 汇聚前序），一键发起波次执行并查看专家泳道拓扑图。</li>
-          <li>在输入区「编排」菜单里生成编排草稿：那是一段提示词文本，不是可保存的编排对象。</li>
-          <li>做好的编排草稿文本如果想留用，目前只能复制文本自行保存，或粘贴到上方步骤框存为 Playbook。</li>
-        </ul>
-      </section>
-      <section className="usage-card" aria-label="还需要什么">
-        <h2>编排视图与 Playbook 还需要什么</h2>
-        <ul className="style-matrix-list">
-          <li>泳道编排：画布内直接拖拽改写专家步骤与连线（当前泳道画布为基于真实定义的只读拓扑视图）。</li>
-          <li>步骤执行：单步失败后的原地重试与断点续跑（当前前置步骤失败会将下游依赖步骤标记为已跳过）。</li>
-          <li>运行结果：定时调度器到期后的无人值守自动编排执行与分支条件路由。</li>
+          <li>在新建任务里输入 @ 选定专家，可按该岗位方式开展分析。</li>
+          <li>在上方把常用步骤存成协作流程，指定每位专家的先后或并行关系，随时运行并查看进展图。</li>
+          <li>在「自动化」里选中保存好的协作流程，即可按小时或天自动定时运行。</li>
         </ul>
       </section>
     </details>

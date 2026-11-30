@@ -91,7 +91,7 @@ describe('Wave 3 closure: A21 + F06 + A22 + F03 + F07', () => {
     })
     // Secret input scrubbed immediately after submission!
     expect(tokenInput.value).toBe('')
-    expect(marketDom.textContent).toContain('已保存并绑定访问凭据')
+    expect(marketDom.textContent).toContain('已保存并绑定密钥')
   })
 
   it('A22: executes deterministic cross-border financial/compliance operators and catches broken/ragged artifacts in preflight', () => {

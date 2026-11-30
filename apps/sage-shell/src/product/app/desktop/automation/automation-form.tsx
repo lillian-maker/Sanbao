@@ -1,8 +1,10 @@
 import { useState, type ReactNode } from 'react'
 
 import { writeDesktopAutomation, type DesktopAutomationDefinition } from '../lifecycle-actions.js'
+import { DESKTOP_COPY } from '../ui/copy-catalog.js'
 import { explainRefusal } from '../ui/reason-copy.js'
 import { FormField } from '../ui/form-field.js'
+import { Icon } from '../ui/icons.js'
 
 export const BUILTIN_AUTOMATION_TEMPLATES: readonly {
   readonly id: string
@@ -69,30 +71,30 @@ export function AutomationForm({ onClose, playbooks, initialName, onSaved }: {
   const scheduleValid = scheduleKind === 'manual' || (Number.isSafeInteger(minutes) && minutes >= 1 && minutes <= 10080)
   const playbookReady = playbooks !== undefined && playbooks.length > 0
   const blocked = busy
-    ? '正在保存，请等待本次结果。'
+    ? DESKTOP_COPY.common.saving
     : name.trim() === ''
-      ? '填写自动化名称后可保存。'
+      ? '先填写自动化名称。'
       : contentMode === 'playbook'
         ? (!playbookReady
             ? (playbooks === undefined
-                ? 'Playbook 清单尚未读取，暂时不能保存。'
-                : '还没有保存过 Playbook：可切换到「运行一段指令」，或先在编排视图存为 Playbook。')
+                ? DESKTOP_COPY.common.loading
+                : DESKTOP_COPY.automation.noWorkflows)
             : playbookRef === ''
-              ? '选择要定时运行的 Playbook。'
+              ? '请选择要定时运行的协作流程。'
               : !scheduleValid
-                ? '间隔分钟数需为 1–10080 的整数。'
+                ? '间隔分钟数需填写 1 到 10080 的整数。'
                 : null)
         : instructionText.trim() === ''
-          ? '填写要定时运行的指令内容。'
+          ? '请填写到点要执行的指令内容。'
           : !scheduleValid
-            ? '间隔分钟数需为 1–10080 的整数。'
+            ? '间隔分钟数需填写 1 到 10080 的整数。'
             : null
   const canSave = blocked === null
 
   return <div className="automation-dialog" role="dialog" aria-label="新建自动化">
     <header className="knowledge-dialog-header">
       <strong>新建自动化</strong>
-      <button type="button" className="icon-button" aria-label="关闭" onClick={requestClose}>✕</button>
+      <button type="button" className="icon-button" aria-label="关闭" onClick={requestClose}><Icon name="close" size={16} /></button>
     </header>
     <FormField label="名称" variant="mcp">
       <input aria-label="自动化名称" placeholder="例如：每日依赖检查" value={name} disabled={busy}
@@ -100,15 +102,15 @@ export function AutomationForm({ onClose, playbooks, initialName, onSaved }: {
     </FormField>
     <fieldset className="page-tools" aria-label="运行内容模式">
       <button type="button" aria-pressed={contentMode === 'playbook'} className={contentMode === 'playbook' ? 'active' : ''}
-        disabled={busy} onClick={() => setContentMode('playbook')}>运行 Playbook</button>
+        disabled={busy} onClick={() => setContentMode('playbook')}>{DESKTOP_COPY.automation.modeWorkflow}</button>
       <button type="button" aria-pressed={contentMode === 'instruction'} className={contentMode === 'instruction' ? 'active' : ''}
-        disabled={busy} onClick={() => setContentMode('instruction')}>运行一段指令</button>
+        disabled={busy} onClick={() => setContentMode('instruction')}>{DESKTOP_COPY.automation.modePrompt}</button>
     </fieldset>
     {contentMode === 'playbook'
-      ? <FormField label="运行内容 · Playbook" variant="mcp">
-          <select aria-label="运行内容 Playbook" value={playbookRef} disabled={busy || !playbookReady}
+      ? <FormField label="协作流程" variant="mcp">
+          <select aria-label="选择协作流程" value={playbookRef} disabled={busy || !playbookReady}
             onChange={(event) => setPlaybookRef(event.target.value)}>
-            <option value="">{playbooks === undefined ? 'Playbook 清单尚未读取' : '选择 Playbook'}</option>
+            <option value="">{playbooks === undefined ? DESKTOP_COPY.common.loading : '选择协作流程'}</option>
             {(playbooks ?? []).map((book) => <option key={book.playbookRef} value={book.playbookRef}>{book.name}</option>)}
           </select>
         </FormField>

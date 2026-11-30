@@ -287,7 +287,7 @@ export function PluginMarketBoard({ query, category, catalogReader, pluginRuntim
   return <section aria-label="插件市场">
     <section aria-label="预装插件">
       <h2>预装 <span>{preinstalled.length}</span></h2>
-      <p className="page-note">随 Sage 出货的首批预装清单。「运行时」一栏来自宿主 pluginManager 实测清单；安装走新世代物化管线，装好后将于重载后生效。</p>
+      <p className="page-note">随 Sage 自带的预装插件；安装新插件后重启应用生效。</p>
       {preinstalled.length === 0
         ? <p className="page-note" role="status">没有匹配的预装插件</p>
         : <div className="market-snapshot-grid" role="region" aria-label="预装插件清单">
@@ -302,7 +302,7 @@ export function PluginMarketBoard({ query, category, catalogReader, pluginRuntim
     </section>
     <section aria-label="推荐插件">
       <h2>推荐 <span>{recommended.length}</span></h2>
-      <p className="page-note">策展候选，带推荐徽标；第三方包安装前请阅读卡片上的权限与凭据说明。</p>
+      <p className="page-note">精选推荐插件；安装第三方插件前请先查看所需权限和密钥说明。</p>
       {recommended.length === 0
         ? <p className="page-note" role="status">没有匹配的推荐插件</p>
         : <div className="market-snapshot-grid" role="region" aria-label="推荐插件清单">

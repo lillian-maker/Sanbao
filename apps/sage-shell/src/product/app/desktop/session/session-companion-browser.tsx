@@ -93,7 +93,6 @@ export function SessionCompanionBrowserPanel({
           sandbox="allow-scripts allow-forms allow-same-origin"
           referrerPolicy="no-referrer"
           className="companion-browser-frame"
-          style={{ width: '100%', height: '320px', border: '1px solid var(--border-subtle, #e2e8f0)', borderRadius: '8px' }}
         />
       ) : (
         <p className="page-note" role="status">点击「前往」在受控沙盒视图中加载网页；仅允许 https:// 与本机调试地址。</p>

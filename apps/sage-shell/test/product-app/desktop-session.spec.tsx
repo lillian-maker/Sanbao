@@ -229,7 +229,7 @@ describe('default desktop session submission lifecycle', () => {
     await click(control(container, '发送任务'))
     expect(container.textContent).toContain('结果未知')
     expect(control(container, '发送任务').disabled).toBe(true)
-    await click(control(container, '重新读取状态'))
+    await click(control(container, '重试连接'))
     await click(control(container, '发送任务'))
     expect(input.value).toBe('不能重复的请求')
     expect(fetcher.mock.calls.filter(([url]) => url === '/.sage/session/send')).toHaveLength(1)
@@ -865,7 +865,7 @@ describe('default desktop session submission lifecycle', () => {
     const readsAfterEdit = read.mock.calls.length
     expect(readsAfterEdit).toBeGreaterThan(reads)
     await click(control(container, '移除项 排队消息'))
-    expect(container.textContent).toContain('这一项已开始处理（不在队列里了）——以服务快照为准。')
+    expect(container.textContent).toContain('这一条已经开始处理，不在排队里了。')
     expect(read.mock.calls.length).toBeGreaterThan(readsAfterEdit)
   })
 
@@ -906,7 +906,7 @@ describe('default desktop session submission lifecycle', () => {
     const first = await mount(async () => withMixed)
     expect(first.container.querySelector('button[aria-label="编辑项 插队消息"]')).toBeNull()
     expect(first.container.querySelector('button[aria-label="移除项 插队消息"]')).toBeNull()
-    expect(first.container.textContent).toContain('已进入处理，不可修改——以服务快照为准。')
+    expect(first.container.textContent).toContain('已经开始处理，不能修改。')
     expect(first.container.querySelector('button[aria-label="编辑项 排队消息"]')).not.toBeNull()
     const unavailableQueue = classifyDesktopState({
       ...payload,
@@ -916,8 +916,8 @@ describe('default desktop session submission lifecycle', () => {
       },
     })
     const second = await mount(async () => unavailableQueue)
-    expect(second.container.textContent).toContain('排队信息暂时读不出来')
-    expect(second.container.textContent).toContain('这不代表没有排队项')
+    expect(second.container.textContent).toContain('排队信息没加载出来')
+    expect(second.container.textContent).toContain('请刷新再看')
   })
 
   it('keeps a truncated queue row removable while editing stays locked (ADR-0437 D3)', async () => {
@@ -957,7 +957,7 @@ describe('default desktop session submission lifecycle', () => {
     const { container } = await mount(async () => legacy)
     expect(container.querySelector('button[aria-label="编辑项 旧版载荷"]')).toBeNull()
     expect(container.querySelector('button[aria-label="移除项 旧版载荷"]')).not.toBeNull()
-    expect(container.textContent).toContain('无法确认文本是否完整')
+    expect(container.textContent).toContain('这条历史排队内容无法编辑')
   })
 
   it('does not claim a failed queue snapshot for a matter that was never sent (ADR-0437 D2)', async () => {
@@ -1366,7 +1366,7 @@ describe('the review summary through the real state read (QDR.P16.review.summary
     expect(menuEl?.textContent).toContain('反馈此回复')
     const feedbackItem = Array.from(menuEl?.querySelectorAll<HTMLButtonElement>('button[role="menuitem"]') ?? []).find((b) => b.textContent?.includes('反馈此回复'))!
     await click(feedbackItem)
-    expect(completed.textContent).toContain('反馈未提交：这项能力尚未开放。')
+    expect(completed.textContent).toContain('反馈未提交：这项功能即将推出。')
 
     // 伪建议 chip 已按 Figma 对齐删除（2026-11-12 composer 重构）；回复操作菜单保留为真实后续动作入口。
     expect(completed.querySelector('.suggestion-chips')).toBeNull()

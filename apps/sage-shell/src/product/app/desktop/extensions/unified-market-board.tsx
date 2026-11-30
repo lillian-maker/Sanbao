@@ -217,7 +217,7 @@ export function UnifiedMarketBoard({
         : <section className="preset-skills" aria-label="已安装技能列表">
             <p className="page-note">{`已安装本机技能 · ${String(installedSkills?.length ?? 0)} 项`}</p>
             {(installedSkills?.length ?? 0) === 0
-              ? <p className="page-note">尚未从市场安装自定义技能；切换至「发现」或「可安装」一键获取。</p>
+              ? <p className="page-note">还没有安装技能，切到「发现」或「可安装」挑选安装。</p>
               : <div className="market-snapshot-grid">
                 {installedSkills!.map((s) => <article key={s.id} className="market-snapshot-card" data-extension-id={s.id}>
                   <strong>{s.displayName}</strong>

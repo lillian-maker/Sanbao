@@ -14,6 +14,7 @@ import { createDesktopKnowledgeBase, pickDesktopImportSource, type DesktopPlaybo
 import type { DesktopKnowledgeBase } from '../client/client-readout-parsers.js'
 import { readDesktopKnowledgeBase, type DesktopAutomation, type DesktopDomain, type DesktopKnowledgeBaseDetail, type DesktopKnowledgeEntry, type DesktopScheduleCatalog } from '../lifecycle-actions.js'
 import { AutomationRunsPanel } from '../automation/automation-runs-panel.js'
+import { DESKTOP_COPY } from '../ui/copy-catalog.js'
 import { explainRefusal } from '../ui/reason-copy.js'
 import { StatePanel } from '../ui/state-panel.js'
 import { DomainTicketsPanel } from '../matter/domain-tickets-panel.js'
@@ -309,7 +310,7 @@ function CreateKnowledgeDialog({ workspaces, onClose, onCreated }: {
   return <div className="knowledge-dialog" role="dialog" aria-label="创建知识库">
     <header className="knowledge-dialog-header">
       <strong>创建知识库</strong>
-      <button type="button" className="icon-button" aria-label="关闭" onClick={onClose}>✕</button>
+      <button type="button" className="icon-button" aria-label="关闭" onClick={onClose}><Icon name="close" size={16} /></button>
     </header>
     <label className="mcp-field">名称
       <input aria-label="知识库名称" placeholder="例如：工程手册" maxLength={50} value={name}
@@ -481,22 +482,22 @@ export function KnowledgePage({ readoutKnowledge, workspaces = [], onKnowledgeCh
               onKnowledgeChanged()
               // The open detail is its own read; a state refresh alone would leave it stale.
               if (openedBaseId !== null) openBase(openedBaseId)
-              setTopNote('已触发知识库状态刷新。')
+              setTopNote('已刷新资料库列表。')
             } else {
-              setTopNote('知识库刷新尚未开放。')
+              setTopNote('暂不能在这里刷新。')
             }
           }}>刷新</button>
         <button type="button" className="text-button" aria-label="问题反馈"
           onClick={() => {
             void submitDesktopFeedback({ text: '知识中心页面问题反馈' }).then((outcome) => {
               if (outcome.kind === 'accepted') {
-                setTopNote(`问题反馈已提交（回执 ${outcome.requestId}；仅保存在本机，遥测未启用）。`)
+                setTopNote(`反馈已保存（记录号 ${outcome.requestId}）。`)
               } else if (outcome.kind === 'unavailable') {
-                setTopNote(explainRefusal('问题反馈尚未接通', outcome.code, '不会提交任何内容。'))
+                setTopNote(explainRefusal('反馈没发出去', outcome.code, '内容未保存。'))
               } else if (outcome.kind === 'unknown') {
-                setTopNote('问题反馈提交结果未知；本次内容仅保存在本机，遥测未启用。')
+                setTopNote('反馈超时了，请稍后重试。')
               } else {
-                setTopNote(explainRefusal('问题反馈被拒绝', outcome.code))
+                setTopNote(explainRefusal('反馈没成功', outcome.code))
               }
             })
           }}>问题反馈</button>
@@ -538,7 +539,7 @@ export function KnowledgePage({ readoutKnowledge, workspaces = [], onKnowledgeCh
               </div>
               : null}
           </div>
-          <button type="button" className="primary-button" aria-label="创建知识库" onClick={() => setCreating(true)}><Icon name="plus" size={13} />创建知识库</button>
+          <button type="button" className="primary-button" aria-label="创建知识库" onClick={() => setCreating(true)}><Icon name="plus" size={16} />创建知识库</button>
         </div>
         {knowledgeBasesView(readoutKnowledge, {
           query: kbQuery,
@@ -600,9 +601,9 @@ export function AutomationPage({ onBack, onOpenOrchestration, workspaces, playbo
       </div>
       <div className="page-tools">
         <button type="button" className="primary-button" aria-label="新建自动化"
-          onClick={() => { setPrefillName(null); setCreating(true) }}><Icon name="plus" size={13} />新建自动化</button>
-        {onOpenOrchestration === undefined ? null : <button type="button" className="text-button" aria-label="前往编排视图" onClick={onOpenOrchestration}>前往编排视图</button>}
-        <button type="button" className="text-button" onClick={onBack}>返回任务输入</button>
+          onClick={() => { setPrefillName(null); setCreating(true) }}><Icon name="plus" size={16} />新建自动化</button>
+        {onOpenOrchestration === undefined ? null : <button type="button" className="text-button" aria-label="管理协作流程" onClick={onOpenOrchestration}>管理协作流程</button>}
+        <button type="button" className="text-button" onClick={onBack}>{DESKTOP_COPY.common.backHome}</button>
       </div>
     </header>
     <div className="market-filter-row">
@@ -615,10 +616,8 @@ export function AutomationPage({ onBack, onOpenOrchestration, workspaces, playbo
     {panelView === null || automation === undefined
       ? <section className="empty-card outstanding-feature" role="status">
         <p>{tab === '模板'
-          ? '云端自动化模板同步尚未接通；下方提供本机跨境巡检起步模板。'
-          : tab === '运行记录'
-            ? '自动调度运行记录服务尚未接通。'
-            : '自动化尚未接通。暂时不能安排任务或启动定时运行。'}</p>
+          ? '先选用下面的跨境常用模板，快速建立定时巡检。'
+          : DESKTOP_COPY.common.unavailableFallback}</p>
       </section>
       : null}
     {panelView !== null && automation !== undefined
@@ -637,31 +636,31 @@ export function AutomationPage({ onBack, onOpenOrchestration, workspaces, playbo
       </ul>
       : null}
     <section className="usage-card" aria-label="运行内容">
-      <h2>运行内容 › Playbook</h2>
+      <h2>按协作流程运行</h2>
       {playbooks === undefined
-        ? <p className="page-note" role="status">Playbook 清单尚未读取，因此不能从这里选。</p>
+        ? <p className="page-note" role="status">{DESKTOP_COPY.common.loading}</p>
         : playbooks.length === 0
-          ? <p className="page-note" role="status">还没有保存过 Playbook：先到编排视图「存为 Playbook」。</p>
+          ? <p className="page-note" role="status">{DESKTOP_COPY.automation.noWorkflows}</p>
           : <>
-            <label className="workspace-create-field">Playbook
-              <select aria-label="运行内容 Playbook" value={playbookRef} onChange={(event) => setPlaybookRef(event.currentTarget.value)}>
-                <option value="">选择 Playbook</option>
+            <label className="workspace-create-field">协作流程
+              <select aria-label="选择协作流程" value={playbookRef} onChange={(event) => setPlaybookRef(event.currentTarget.value)}>
+                <option value="">选择协作流程</option>
                 {playbooks.map(book => <option key={book.playbookRef} value={book.playbookRef}>{book.name}</option>)}
               </select>
             </label>
-            <button type="button" className="text-button" aria-label="运行 Playbook"
+            <button type="button" className="text-button" aria-label="立即运行流程"
               disabled={playbookRef === '' || onRunPlaybook === undefined}
               onClick={() => {
                 if (onRunPlaybook === undefined) return
                 setRunNote('')
                 void onRunPlaybook(playbookRef).then((code) => {
-                  setRunNote(code === null ? '已启动一次运行，并记入运行记录。' : explainRefusal('运行被拒绝', code))
+                  setRunNote(code === null ? '已启动一次运行，结果会记在下方。' : explainRefusal('运行流程没成功', code))
                 })
-              }}>运行 Playbook</button>
+              }}>立即运行流程</button>
             {runNote !== '' ? <p className="page-note" role="status">{runNote}</p> : null}
           </>}
       {playbookRuns !== undefined && playbookRuns.length > 0
-        ? <ul className="workspace-list" aria-label="自动化 Playbook 步级运行记录">
+        ? <ul className="workspace-list" aria-label="协作流程运行记录">
           {playbookRuns.map((run) => {
             const steps = run.steps ?? []
             const succeeded = steps.filter((s) => s.status === 'succeeded').length
@@ -670,10 +669,10 @@ export function AutomationPage({ onBack, onOpenOrchestration, workspaces, playbo
             return <li key={run.runRef} className="matter-row partition-row">
               <div className="partition-row-main">
                 <strong>{`${run.playbookName} · ${run.startedAt}`}</strong>
-                <small>{`共 ${String(run.stepCount)} 步 · 已完成 ${String(succeeded)} · 失败 ${String(failed)} · 跳过 ${String(skipped)}`}</small>
+                <small>{`共 ${String(run.stepCount)} 步 · 完成 ${String(succeeded)} · 失败 ${String(failed)} · 跳过 ${String(skipped)}`}</small>
               </div>
               {onOpenOrchestration !== undefined
-                ? <button type="button" className="text-button" aria-label={`在编排泳道查看 ${run.playbookName}`} onClick={onOpenOrchestration}>查看泳道</button>
+                ? <button type="button" className="text-button" aria-label={`查看 ${run.playbookName} 分工图`} onClick={onOpenOrchestration}>查看分工图</button>
                 : null}
             </li>
           })}

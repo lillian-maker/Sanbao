@@ -181,17 +181,17 @@ export function explainDesktopTurnFailure(error: { readonly code: string, readon
       return {
         kind: 'throttled',
         label: '请求受限',
-        summary: '模型服务触发请求频率限制，这一轮没有完成。',
-        nextStep: '稍后重新发送，或切换到其他模型路由。',
+        summary: '模型服务提示请求太频繁，这一轮没有完成。',
+        nextStep: '稍等几秒再发送，或在模型设置里换一个服务商。',
       }
     }
     if (error.code === 'AUTH') {
       if (DESKTOP_LICENSE_AUTH_PATTERN.test(error.message)) {
         return {
           kind: 'license',
-          label: '许可证不可用',
-          summary: '模型服务拒绝了当前账号或席位的访问权限（HTTP 403 / 权限受限），这一轮没有完成。',
-          nextStep: '在设置中核对当前账号授权，或切换到有权限的模型路由。',
+          label: '账号授权受限',
+          summary: '当前账号或套餐没有调用权限，这一轮没有完成。',
+          nextStep: '去「设置 › 模型」检查授权，或改用其他模型。',
         }
       }
       return {
@@ -738,9 +738,9 @@ export function DesktopSessionView({
                 ? truncated
                   ? { lockNote: '这条排队项的文本超过预览上限，预览不完整；已锁定编辑，需要修改请移除后重发。' }
                   : integrityUnknown
-                    ? { lockNote: '这条排队项来自旧版本快照，无法确认文本是否完整，已锁定编辑；可按需移除。' }
+                    ? { lockNote: '这条历史排队内容无法编辑，如需改动请先移除再重发。' }
                     : {}
-                : { lockNote: '已进入处理，不可修改——以服务快照为准。' }),
+                : { lockNote: '已经开始处理，不能修改。' }),
             }
           })}
           {...(onQueueChange === undefined ? {} : {
@@ -750,7 +750,7 @@ export function DesktopSessionView({
         />
         {queue.state === 'unavailable'
           ? <p className="control-note" role="status" {...(queue.reason === null ? {} : { 'data-reason': queue.reason })}>
-            排队信息暂时读不出来，这不代表没有排队项。
+            排队信息没加载出来，请刷新再看。
           </p>
           : null}
         <div ref={transcriptEnd} aria-hidden="true" data-transcript-end="true" />
@@ -781,7 +781,7 @@ export function DesktopSessionView({
               {...(onSelectInput === undefined ? {} : { onSelect: onSelectInput })}
               {...(onClearInput === undefined ? {} : { onClear: onClearInput })}
             /> },
-            { id: 'orchestration', label: '编排', content: <OrchestrationSection {...(onOpenOrchestration === undefined ? {} : { onOpen: onOpenOrchestration })} /> },
+            { id: 'orchestration', label: '协作流程', content: <OrchestrationSection {...(onOpenOrchestration === undefined ? {} : { onOpen: onOpenOrchestration })} /> },
           ]}
         />
         : null}

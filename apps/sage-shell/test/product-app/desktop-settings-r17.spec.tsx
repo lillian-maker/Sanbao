@@ -76,7 +76,7 @@ describe('R17-A: the settings shell (QDR.P06)', () => {
     expect(pane.querySelector('h2')?.textContent).toBe('扩展管理')
     expect(pane.querySelectorAll('.settings-observed-row')).toHaveLength(1)
     expect(pane.textContent).toContain('已安装扩展')
-    expect(pane.textContent).toContain('未接线')
+    expect(pane.textContent).toContain('去管理扩展')
     // No fabricated controls: the structure reproduces labels and descriptions only.
     expect(pane.querySelectorAll('select, input')).toHaveLength(0)
   })
@@ -97,8 +97,8 @@ describe('R17-A: the settings shell (QDR.P06)', () => {
     click(button(container, '设置项 个人资料'))
     const pane = container.querySelector('[aria-label="个人资料"]')!
     expect(pane.textContent).toContain('已登录')
-    expect(pane.textContent).toContain('不显示凭据')
-    expect(pane.textContent).toContain('用量与活跃统计未接线')
+    expect(pane.textContent).toContain('不会显示密码或密钥')
+    expect(pane.textContent).toContain('即将推出')
     click(button(container, '退出登录'))
     expect(onAction).toHaveBeenCalledWith('logout')
 
@@ -156,8 +156,8 @@ describe('R17-A: the settings shell (QDR.P06)', () => {
     click(button(container, '设置项 安全'))
     const security = container.querySelector('[aria-label="安全"]')!
     expect(security.querySelector('h2')?.textContent).toBe('安全')
-    expect(security.textContent).toContain('静态检查（免费）')
-    expect(security.textContent).toContain('未接线')
+    expect(security.textContent).toContain('敏感信息检查')
+    expect(security.textContent).toContain('即将推出')
 
     // B4-02 (ADR-0442 Q3-04): the 移动端 entry is gone with its page — the product has no
     // mobile client, so the pane had no fact to show. The navigation must not offer it.

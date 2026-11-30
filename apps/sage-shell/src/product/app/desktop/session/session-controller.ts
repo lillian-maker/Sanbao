@@ -187,12 +187,12 @@ export function useDesktopSession(readState: () => Promise<DesktopRead>) {
     if (current === undefined) {
       if (read.kind === 'blocked') {
         setNotice(read.code.startsWith('identity')
-          ? '发送尚未接通：尚未登录或登录状态未就绪，打开「账号与设置」完成登录后重新发送，草稿已保留。'
-          : '发送尚未接通：状态读取被拒绝，本次未发送，草稿已保留。可在「帮助与诊断」查看原因。')
+          ? '请先登录后再发送：在左下角「账号与设置」登录，草稿已为你保留。'
+          : '连接异常，本次没发出去，草稿已保留。可在「帮助与诊断」导出排查包。')
       } else if (read.kind === 'read' && read.activeContext?.state === 'active') {
-        setNotice('发送尚未接通：当前没有可用会话上下文（会话投影不可读或格式不合法），本次未发送，草稿已保留。')
+        setNotice('当前对话还没有准备好，本次没发出去，草稿已保留。')
       } else {
-        setNotice('发送尚未接通：当前没有活动事项。先接入工作区并创建事项，本次未发送，草稿已保留。')
+        setNotice('请先选一个工作区并创建任务后再发送，草稿已保留。')
       }
       return
     }

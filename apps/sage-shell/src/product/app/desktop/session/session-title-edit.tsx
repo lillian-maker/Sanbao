@@ -95,7 +95,7 @@ export function SessionTitleEdit({ title, matterRef, onCommit, onNote }: Session
       onClick={begin}
       disabled={saving}>
       <strong>{title}</strong>
-      <Icon name="settings" size={12} />
+      <Icon name="settings" size={16} />
     </button>
   }
 

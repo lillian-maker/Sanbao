@@ -8,6 +8,7 @@ import {
   type BillingRecordEntry,
   type BillingUnit,
 } from './billing-directory.js'
+import { DESKTOP_COPY } from '../ui/copy-catalog.js'
 import { formatRelativeTime } from '../ui/relative-time.js'
 import { explainRefusal } from '../ui/reason-copy.js'
 
@@ -51,7 +52,7 @@ function BreakdownDetails({ record }: { readonly record: BillingRecordEntry }): 
       </tbody>
     </table>
     <p className="workspace-note" role="status">
-      {`记录号 ${record.recordId} · 生成于 ${formatRelativeTime(record.generatedAt) ?? record.generatedAt}；估算快照，重算同一账期会替换此记录。`}
+      {`记录 ${record.recordId} · ${formatRelativeTime(record.generatedAt) ?? record.generatedAt}（重新生成同月记录会更新此条）`}
     </p>
   </details>
 }
@@ -105,11 +106,11 @@ export function BillingEstimateSection(): ReactNode {
     void write({ action: 'price-book-update', units })
   }
 
-  return <section className="usage-card billing-estimate" aria-label="本地用量估算">
+  return <section className="usage-card billing-estimate" aria-label="本地用量预估">
     <header className="billing-estimate-header">
       <div>
-        <h2>本地用量估算</h2>
-        <p className="page-note">按本机台账（流程运行 / 审核报告 / 成果评估 / 剧本运行）估算金额；不是厂商账单或发票，本版本无第三方支付。</p>
+        <h2>本地用量预估</h2>
+        <p className="page-note">{DESKTOP_COPY.settings.billingEstimateNote}</p>
       </div>
       <div className="billing-estimate-actions">
         <label className="inbox-field billing-period-field">
@@ -122,12 +123,12 @@ export function BillingEstimateSection(): ReactNode {
     </header>
 
     {snapshot === 'loading'
-      ? <p className="workspace-note" role="status">正在读取本地估算记录…</p>
+      ? <p className="workspace-note" role="status">正在加载估算记录…</p>
       : snapshot.state !== 'read'
-        ? <p className="workspace-note" role="status" data-reason={snapshot.code ?? 'billing-unavailable'}>估算记录暂时读不出来，这不代表本期没有消耗。</p>
+        ? <p className="workspace-note" role="status" data-reason={snapshot.code ?? 'billing-unavailable'}>估算记录没加载出来，请稍后重试。</p>
         : <>
           {records.length === 0
-            ? <p className="workspace-note" role="status">还没有估算记录。选择账期后点「生成估算」，Sage 会按本机台账汇总该月的流程运行、审核报告、成果评估与剧本运行。</p>
+            ? <p className="workspace-note" role="status">还没有估算记录。选好月份后点「生成估算」，Sage 会按本机运行记录汇总参考花费。</p>
             : <table className="billing-records-table">
               <thead>
                 <tr>
@@ -163,7 +164,7 @@ export function BillingEstimateSection(): ReactNode {
             <div className="billing-price-actions">
               <button type="button" className="sg-button sg-button-secondary" disabled={busy}
                 aria-label="保存估算单价" onClick={submitPriceBook}>保存单价</button>
-              <p className="page-note">单价只影响之后生成的估算；已生成的记录保留当时的单价快照。</p>
+              <p className="page-note">单价只用于之后新生成的估算，不会改写已经生成过的月份。</p>
             </div>
           </div>
         </>}

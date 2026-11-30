@@ -298,7 +298,7 @@ describe('knowledge-centre and sites page shells (Loop-Q R9)', () => {
     vi.stubGlobal('fetch', fetcher)
     await click(control(dialog, '创建'))
     // The named cause reaches the user in words, and the code lives in diagnostics.
-    expect(dialog.textContent).toContain('知识库创建未生效：服务暂时不可用')
+    expect(dialog.textContent).toContain('知识库创建未生效：服务暂时连不上')
     expect(recentRefusals().some((item) => item.code === 'knowledge-store-unavailable')).toBe(true) // B3: the code lives in diagnostics, not in page copy
     expect(dialog.textContent).not.toContain('已创建')
     expect(page.querySelector('[role="dialog"]')).not.toBeNull()
@@ -420,7 +420,7 @@ describe('the Repo Wiki ungenerated workspace (OBS02.repo-wiki.setup / knowledge
     // AUTO-IA: the form writes a real definition — name + Playbook + schedule; the fake
     // 工作区/任务内容 fields are gone rather than silently dropped.
     expect(autoDialog.querySelector('input[aria-label="自动化名称"]')).not.toBeNull()
-    expect(autoDialog.querySelector('select[aria-label="运行内容 Playbook"]')).not.toBeNull()
+    expect(autoDialog.querySelector('select[aria-label="选择协作流程"]')).not.toBeNull()
     expect(autoDialog.querySelector('input[aria-label="工作区"]')).toBeNull()
     await click(control(autoDialog as HTMLElement, '取消'))
 
@@ -437,7 +437,7 @@ describe('the Repo Wiki ungenerated workspace (OBS02.repo-wiki.setup / knowledge
     Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(searchArea, 'no-hit')
     await act(async () => { searchArea.dispatchEvent(new Event('input', { bubbles: true })) })
     await click(control(container, '执行搜索'))
-    expect(container.textContent).toContain('没有事项命中。')
+    expect(container.textContent).toContain('没有找到匹配的任务。')
     expect(container.textContent).toContain('没有会话命中。')
 
     // 6. QDR.P13.create.empty / create.ready

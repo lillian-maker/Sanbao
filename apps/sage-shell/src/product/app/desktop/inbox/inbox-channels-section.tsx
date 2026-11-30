@@ -51,14 +51,14 @@ function deliveryLabel(channel: InboxChannelEntry): string {
 }
 
 function credentialLabel(channel: InboxChannelEntry): string {
-  return channel.credentialsRef === null ? '未配置凭据' : `凭据 ${channel.credentialsRef}`
+  return channel.credentialsRef === null ? '未填授权密钥' : `密钥 ${channel.credentialsRef}`
 }
 
 function platformCredentialLabel(read: PlatformCredentialRead | 'loading'): string {
-  if (read === 'loading') return '正在读取凭据状态…'
-  if (read.kind === 'unavailable') return explainRefusal('凭据状态读取失败', read.code ?? 'unrecognised')
+  if (read === 'loading') return '正在读取授权状态…'
+  if (read.kind === 'unavailable') return explainRefusal('授权状态没读到', read.code ?? 'unrecognised')
   if (!read.configured) return '未配置'
-  return read.source === 'file' ? '已配置（来源：本机凭据文件）' : '已配置'
+  return '已配置（本机保存）'
 }
 
 function lastPollLabel(channel: InboxChannelEntry): string {
@@ -159,8 +159,8 @@ export function InboxChannelsSection(): ReactNode {
         return
       }
       setCredNotice(result.kind === 'refused'
-        ? explainRefusal('凭据未保存', result.code ?? 'unrecognised')
-        : '凭据服务暂时不可达，值未保存。')
+        ? explainRefusal('授权信息没保存', result.code ?? 'unrecognised')
+        : '暂时连不上密钥服务，没保存成功。')
     } finally {
       setCredBusy(false)
     }
@@ -172,7 +172,7 @@ export function InboxChannelsSection(): ReactNode {
     <header className="inbox-channels-header">
       <div>
         <h2>消息渠道</h2>
-        <p className="page-note">消息来源与唤醒配置：文件投放从本机投放目录读取，按本地优先轮询；平台接入中飞书可真实轮询，企业微信暂未开放。</p>
+        <p className="page-note">从本地文件夹或飞书群定时收消息并转成待办（企业微信即将推出）。</p>
       </div>
       <button type="button" className="sg-button sg-button-secondary" disabled={busy}
         aria-label="添加消息渠道" onClick={() => setAdding((open) => !open)}>
@@ -180,20 +180,20 @@ export function InboxChannelsSection(): ReactNode {
       </button>
     </header>
 
-    <div className="inbox-platform-credential" aria-label="平台凭据">
+    <div className="inbox-platform-credential" aria-label="平台授权">
       <div className="inbox-platform-credential-head">
-        <strong>平台凭据 · 飞书应用</strong>
+        <strong>飞书应用授权</strong>
         <span className="matter-partition-links">
           <span className="control-item-badge">{platformCredentialLabel(credential)}</span>
         </span>
         <button type="button" className="text-button" disabled={credBusy}
-          aria-label={credentialOpen ? '收起凭据配置' : '配置飞书应用凭据'}
+          aria-label={credentialOpen ? '收起授权配置' : '配置飞书应用授权'}
           onClick={() => setCredentialOpen((open) => !open)}>
           {credentialOpen ? '收起' : credential !== 'loading' && credential.kind === 'read' && credential.configured ? '更新' : '配置'}
         </button>
       </div>
       {credentialOpen
-        ? <div className="inbox-channel-form" role="form" aria-label="飞书应用凭据">
+        ? <div className="inbox-channel-form" role="form" aria-label="飞书应用授权">
           <label className="inbox-field">
             <span>App ID</span>
             <input type="text" value={credAppId} aria-label="飞书 App ID" placeholder="cli_xxxxxxxxxxxxxxxx"
@@ -201,16 +201,16 @@ export function InboxChannelsSection(): ReactNode {
           </label>
           <label className="inbox-field">
             <span>App Secret</span>
-            <input type="password" value={credAppSecret} aria-label="飞书 App Secret" placeholder="飞书应用凭据中的 App Secret"
+            <input type="password" value={credAppSecret} aria-label="飞书 App Secret" placeholder="输入飞书应用的 App Secret"
               onChange={(event) => setCredAppSecret(event.currentTarget.value)} />
           </label>
           <div className="inbox-channel-form-actions">
             <button type="button" className="sg-button sg-button-primary" disabled={credBusy || credAppId.trim() === '' || credAppSecret.trim() === ''}
-              aria-label="保存飞书应用凭据" onClick={() => { void submitCredential() }}>保存凭据</button>
+              aria-label="保存飞书授权" onClick={() => { void submitCredential() }}>保存授权</button>
             <button type="button" className="text-button" disabled={credBusy}
-              aria-label="取消凭据配置" onClick={() => setCredentialOpen(false)}>取消</button>
+              aria-label="取消授权配置" onClick={() => setCredentialOpen(false)}>取消</button>
           </div>
-          <p className="page-note">凭据名 {FEISHU_PLATFORM_CREDENTIAL}，值以 {`{"appId","appSecret"}`} 形式保存在系统凭据库；Sage 不回显、不记录密钥。所有飞书平台渠道共用此凭据。</p>
+          <p className="page-note">密钥只保存在系统加密库中，所有飞书渠道共用，不会明文显示。</p>
           {credNotice !== null ? <p className="workspace-note" role="alert">{credNotice}</p> : null}
         </div>
         : null}
@@ -275,15 +275,15 @@ export function InboxChannelsSection(): ReactNode {
             aria-label="取消新建渠道" onClick={() => setAdding(false)}>取消</button>
         </div>
         <p className="page-note">{draftSource === 'platform'
-          ? '平台接入按本地优先轮询从平台拉取消息；凭据只在主进程调用帧内使用，不回显、不落盘到渠道记录。'
-          : '文件投放来源：把每条消息写成一个 JSON 文件放进该渠道的投放目录，Sage 会按轮询间隔读取；不需要凭据。'}</p>
+          ? '授权信息只保存在系统密钥库里，不会出现在渠道列表里。'
+          : '把消息文件放进这个渠道对应的本地文件夹，Sage 会定时读取。'}</p>
       </div>
       : null}
 
     {snapshot === 'loading'
-      ? <p className="workspace-note" role="status">正在读取渠道配置…</p>
+      ? <p className="workspace-note" role="status">正在加载消息渠道…</p>
       : snapshot.state !== 'read'
-        ? <p className="workspace-note" role="status" data-reason={snapshot.code ?? 'inbox-channels-unavailable'}>渠道配置暂时读不出来，这不代表没有渠道。</p>
+        ? <p className="workspace-note" role="status" data-reason={snapshot.code ?? 'inbox-channels-unavailable'}>消息渠道没加载出来，请刷新再试。</p>
         : channels.length === 0
           ? <div className="sg-empty" role="status">
             <h3>还没有接入消息渠道。</h3>

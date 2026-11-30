@@ -30,7 +30,7 @@ function StreamToolRow({ part }: { readonly part: Extract<DesktopStreamPart, { r
     : ''
   return <div className="stream-tool-slot" data-tool-call={part.callId}>
     <div className="stream-tool" data-tool-state={part.state} data-tool-name={part.name} {...(diff === '' ? {} : { 'data-diff': diff })}>
-      <Icon name={TOOL_STATE_ICON[part.state]} size={13} />
+      <Icon name={TOOL_STATE_ICON[part.state]} size={16} />
       <span className="stream-tool-name">{toolVerb(part.name)}</span>
       {part.file !== null ? <span className="stream-tool-file">{part.file}</span> : null}
       <span className="stream-tool-state">{toolStateLabel(part.state)}</span>

@@ -28,21 +28,21 @@ export function MatterAdminActions({ matterRef, archived, refresh }: {
   return <div className="matter-admin-actions" aria-label="事项管理动作">
     <input type="text" aria-label="事项新名称" placeholder="新名称" value={title} disabled={busy}
       onChange={event => setTitle(event.currentTarget.value)} />
-    <button type="button" className="text-button" aria-label="重命名当前事项"
+    <button type="button" className="text-button" aria-label="重命名当前任务"
       disabled={busy || title.trim() === ''}
-      onClick={() => run(() => renameDesktopMatter(matterRef, title.trim()), '重命名已提交（以服务回读为准）。')}>重命名</button>
+      onClick={() => run(() => renameDesktopMatter(matterRef, title.trim()), '已提交改名。')}>重命名</button>
     {archived
-      ? <button type="button" className="text-button" aria-label="恢复当前事项" disabled={busy}
-        onClick={() => run(() => restoreDesktopMatter(matterRef), '恢复已提交（以服务回读为准）。')}>恢复</button>
+      ? <button type="button" className="text-button" aria-label="恢复当前任务" disabled={busy}
+        onClick={() => run(() => restoreDesktopMatter(matterRef), '已提交恢复。')}>恢复</button>
       : <>
-        <label className="control-note">归档依据
-          <select aria-label="归档依据" value={ground} disabled={busy} onChange={event => setGround(event.currentTarget.value === 'stopped' ? 'stopped' : 'completed')}>
+        <label className="control-note">归档原因
+          <select aria-label="归档原因" value={ground} disabled={busy} onChange={event => setGround(event.currentTarget.value === 'stopped' ? 'stopped' : 'completed')}>
             <option value="completed">已完成</option>
             <option value="stopped">已停止</option>
           </select>
         </label>
-        <button type="button" className="text-button" aria-label="归档当前事项" disabled={busy}
-          onClick={() => run(() => archiveDesktopMatter(matterRef, ground), '归档已提交（以服务回读为准）。')}>归档</button>
+        <button type="button" className="text-button" aria-label="归档当前任务" disabled={busy}
+          onClick={() => run(() => archiveDesktopMatter(matterRef, ground), '已提交归档。')}>归档</button>
       </>}
     {note !== '' && <p className="workspace-note" role="status">{note}</p>}
   </div>

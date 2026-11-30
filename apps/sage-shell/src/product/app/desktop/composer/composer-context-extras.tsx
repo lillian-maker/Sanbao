@@ -28,7 +28,7 @@ export function ComposerModeChip({ mode, planMode, onClose }: {
     : planMode.reason
   return <span className="composer-mode-chip" aria-label={`${label}模式已开启`}
     data-plan-mode-state={planMode?.state}>
-    <Icon name={icon} size={12} />{label}
+    <Icon name={icon} size={16} />{label}
     {statusNote !== null ? <small className="composer-site-tag">{statusNote}</small> : null}
     <button type="button" aria-label={mode === 'goal' ? '关闭目标模式' : '关闭计划模式'} onClick={onClose}>×</button>
   </span>
@@ -41,7 +41,7 @@ export function ComposerSkillChip({ skill, onRemove }: {
   readonly onRemove: () => void
 }): ReactNode {
   return <span className="composer-mode-chip" aria-label={`已选技能 ${skill.name}`}>
-    <Icon name="bolt" size={12} />{skill.name}
+    <Icon name="bolt" size={16} />{skill.name}
     <button type="button" aria-label={`移除技能 ${skill.name}`} onClick={onRemove}>×</button>
   </span>
 }
@@ -51,7 +51,7 @@ export function ComposerPluginChip({ plugin, onRemove }: {
   readonly onRemove: () => void
 }): ReactNode {
   return <span className="composer-mode-chip" aria-label={`已选插件 ${plugin.identity}`}>
-    <Icon name="grid" size={12} />{plugin.identity}
+    <Icon name="grid" size={16} />{plugin.identity}
     <button type="button" aria-label={`移除插件 ${plugin.identity}`} onClick={onRemove}>×</button>
   </span>
 }
@@ -64,7 +64,7 @@ export function ComposerExpertChip({ expert, presetId, runtimeState, onRemove, o
   readonly onCreatePlan?: () => void
 }): ReactNode {
   return <span className="composer-mode-chip" aria-label={`已选专家 ${expert.alias}`}>
-    <Icon name="bolt" size={12} />{expert.alias} · {expert.title}
+    <Icon name="bolt" size={16} />{expert.alias} · {expert.title}
     {presetId !== undefined ? <small className="composer-site-tag">{presetId}</small> : null}
     {runtimeState !== undefined && runtimeState !== 'runnable' ? <small className="composer-site-tag">{EXPERT_RUNTIME_LABEL[runtimeState]}</small> : null}
     {onCreatePlan !== undefined

@@ -80,18 +80,18 @@ function openPane(container: HTMLElement, label: string): HTMLElement {
  * sentence there would have forced the implementation to change its honest copy to match a test.
  */
 const PANES: ReadonlyArray<{ label: string, heading: string, honest: string | null }> = [
-  { label: '个人资料', heading: '个人资料', honest: '不显示凭据' },
+  { label: '个人资料', heading: '个人资料', honest: '不会显示密码或密钥' },
   { label: '快捷键', heading: '快捷键', honest: null },
   { label: '外观与显示', heading: '外观与显示', honest: null },
   { label: '记忆', heading: '记忆', honest: null },
-  { label: '扩展管理', heading: '扩展管理', honest: '此处只登记设置入口' },
+  { label: '扩展管理', heading: '扩展管理', honest: '侧栏「扩展」页管理' },
   { label: '安全', heading: '安全', honest: null },
   { label: '关于 Sage', heading: '关于 Sage', honest: '保存在这台电脑上' },
   { label: '帮助与诊断', heading: '帮助与诊断', honest: null },
-  { label: '成员与部门', heading: '成员与部门', honest: '本机没有组织域数据' },
-  { label: '企业额度', heading: '额度', honest: '本机没有组织域数据' },
-  { label: '策略与审计', heading: '策略与审计', honest: '本机没有组织域数据' },
-  { label: '办理离职', heading: '办理离职', honest: '本机没有组织域数据' },
+  { label: '成员与部门', heading: '成员与部门（即将推出）', honest: '即将推出' },
+  { label: '企业额度', heading: '额度（即将推出）', honest: '即将推出' },
+  { label: '策略与审计', heading: '策略与审计（即将推出）', honest: '即将推出' },
+  { label: '办理离职', heading: '办理离职（即将推出）', honest: '即将推出' },
 ]
 
 describe('every settings entry opens its own pane (QDR.P06.settings.*.entry)', () => {
@@ -123,7 +123,7 @@ describe('every settings entry opens its own pane (QDR.P06.settings.*.entry)', (
     expect(fold).not.toBeNull()
     expect(fold!.open).toBe(false)
     expect(fold!.querySelector('summary')?.textContent).toBe('技术详情：运行环境')
-    expect(readings?.textContent).toContain('Harness 版本')
+    expect(readings?.textContent).toContain('内核版本')
     const exportButton = region.querySelector('button[aria-label="导出诊断包"]')
     expect(exportButton).not.toBeNull()
     expect(exportButton!.closest('details')).toBeNull()

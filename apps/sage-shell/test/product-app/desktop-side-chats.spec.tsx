@@ -118,17 +118,17 @@ describe('the session side-chat roster and actions (ADR-0316 / ADR-0428)', () =>
       input!.dispatchEvent(new Event('input', { bubbles: true }))
     })
     await click(control(container, '发送到侧聊 side:1'))
-    expect(container.textContent).toContain('已发送到侧聊 side:1（回执 req:side-send-1）。')
+    expect(container.textContent).toContain('已发到侧聊 side:1（回执 req:side-send-1）。')
 
     await click(control(container, '单独回看 side:1'))
-    expect(container.textContent).toContain('已读取侧聊 side:1（共 2 条消息）。')
+    expect(container.textContent).toContain('已打开侧聊 side:1（共 2 条消息）。')
     expect(container.textContent).toContain('侧聊独立结论')
 
     await click(control(container, '带回主对话 side:1'))
-    expect(container.textContent).toContain('已从侧聊 side:1 带回主对话（主会话回执 req:main-return-1）。')
+    expect(container.textContent).toContain('已从侧聊 side:1 带回主对话（记录 req:main-return-1）。')
 
     await click(control(container, '新建侧聊'))
-    expect(container.textContent).toContain('已新建侧聊 side:2（派生自 session:two）。')
+    expect(container.textContent).toContain('已开侧聊 side:2。')
   })
 
   it('names an unavailable read and keeps an empty read distinct from it', async () => {
@@ -139,7 +139,7 @@ describe('the session side-chat roster and actions (ADR-0316 / ADR-0428)', () =>
     const first = await mount(async () => unavailable)
     await openRail(first)
     expect(first.querySelector('[aria-label="侧聊"]')?.textContent)
-      .toContain('侧聊暂时读不出来——不据此断言无侧聊。')
+      .toContain('侧聊列表暂时没加载出来。')
     const empty = classifyDesktopState({
       ...desktopSessionPayload(),
       sideChats: { state: 'read', code: null, items: [] },

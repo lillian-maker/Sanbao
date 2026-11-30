@@ -57,8 +57,8 @@ describe('automation run ledger (R11)', () => {
   it('shows the live scheduler state, definitions, and the four run outcomes without upgrading a skip', async () => {
     const container = await mount({ onBack: () => undefined, automation: READ })
 
-    expect(container.textContent).toContain('调度器：运行中')
-    expect(container.textContent).toContain('定时调度已开启')
+    expect(container.textContent).toContain('定时已开启')
+    expect(container.textContent).toContain('定时已开启，到点会自动运行规则')
 
     const bound = row(container, 'automation-1')
     expect(bound.textContent).toContain('每日巡检')
@@ -117,17 +117,17 @@ describe('automation run ledger (R11)', () => {
 
     await click(control(container, '暂停调度 每日巡检'))
     expect(calls[0]).toEqual({ operation: 'disable', definitionId: 'automation-1' })
-    expect(container.querySelector('.automation-runs-panel p[role="status"]')?.textContent).toBe('已暂停调度：每日巡检')
+    expect(container.querySelector('.automation-runs-panel p[role="status"]')?.textContent).toBe('已暂停定时：每日巡检')
 
     await click(control(container, '恢复调度 暂停巡检'))
     expect(calls[1]).toEqual({ operation: 'enable', definitionId: 'automation-3' })
-    expect(container.querySelector('.automation-runs-panel p[role="status"]')?.textContent).toBe('已恢复调度：暂停巡检')
+    expect(container.querySelector('.automation-runs-panel p[role="status"]')?.textContent).toBe('已开启定时：暂停巡检')
 
     await click(control(container, '立即运行 每日巡检'))
     expect(calls[2]).toEqual({ operation: 'run-now', definitionId: 'automation-1' })
     const ranNotice = container.querySelector('.automation-runs-panel p[role="status"]')?.textContent ?? ''
     // B3: the run reason is named in the user's words; the raw code stays in the run ledger rows.
-    expect(ranNotice).toBe('已记录一次运行：跳过，这项能力尚未开放')
+    expect(ranNotice).toBe('已记录一次运行：跳过，这项功能即将推出')
     expect(ranNotice).not.toContain('成功')
     expect(onAutomationChanged).toHaveBeenCalledTimes(3)
   })
@@ -137,15 +137,15 @@ describe('automation run ledger (R11)', () => {
     vi.stubGlobal('fetch', fetcher)
     const container = await mount({ onBack: () => undefined })
     expect(container.querySelector('.automation-page .outstanding-feature')?.textContent)
-      .toBe('自动化尚未接通。暂时不能安排任务或启动定时运行。')
+      .toBe('没加载出来，请重试。')
     expect(container.querySelector('.automation-runs-panel')).toBeNull()
     expect(fetcher).not.toHaveBeenCalled()
   })
 
   it('names the stopped timer from the state value instead of assuming it runs', async () => {
     const container = await mount({ onBack: () => undefined, automation: { ...READ, schedulerState: 'stopped' } })
-    expect(container.textContent).toContain('调度器：已停止')
-    expect(container.textContent).toContain('暂停期间不会触发任何规则')
+    expect(container.textContent).toContain('定时已暂停')
+    expect(container.textContent).toContain('暂停期间不会自动运行')
   })
 
   it('keeps the named store failure visible instead of rendering an empty ledger', async () => {
@@ -153,7 +153,7 @@ describe('automation run ledger (R11)', () => {
       onBack: () => undefined,
       automation: { state: 'unavailable', reason: 'automation-store-unavailable' },
     })
-    expect(container.textContent).toContain('自动化存储不可用：')
+    expect(container.textContent).toContain('自动化列表没加载出来：')
     expect(recentRefusals().some((item) => item.code === 'automation-store-unavailable')).toBe(true) // B3: the code lives in diagnostics, not in page copy
     expect(container.querySelector('.automation-definition-row')).toBeNull()
     expect(container.querySelector('.automation-run-row')).toBeNull()
@@ -242,7 +242,7 @@ describe('automation run ledger depth (AUTO-IA)', () => {
       nameInput.dispatchEvent(new Event('input', { bubbles: true }))
     })
     expect(save.disabled).toBe(true)
-    const select = form.querySelector<HTMLSelectElement>('select[aria-label="运行内容 Playbook"]')!
+    const select = form.querySelector<HTMLSelectElement>('select[aria-label="选择协作流程"]')!
     await act(async () => {
       Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')!.set!.call(select, 'pb-1')
       select.dispatchEvent(new Event('change', { bubbles: true }))
@@ -295,10 +295,10 @@ describe('automation run ledger depth (AUTO-IA)', () => {
     expect(runRefs).toEqual(['playbook-1'])
     expect(container.querySelector('.automation-runs-panel p[role="status"]')?.textContent).toBe('已触发流程模板执行：每日巡检')
 
-    const pbRunList = container.querySelector('[aria-label="自动化 Playbook 步级运行记录"]')
+    const pbRunList = container.querySelector('[aria-label="协作流程运行记录"]')
     expect(pbRunList).not.toBeNull()
-    expect(pbRunList?.textContent).toContain('共 2 步 · 已完成 2 · 失败 0 · 跳过 0')
-    await click(control(container, '在编排泳道查看 跨境上架巡检模板'))
+    expect(pbRunList?.textContent).toContain('共 2 步 · 完成 2 · 失败 0 · 跳过 0')
+    await click(control(container, '查看 跨境上架巡检模板 分工图'))
     expect(openedOrchestration).toBe(1)
   })
 })

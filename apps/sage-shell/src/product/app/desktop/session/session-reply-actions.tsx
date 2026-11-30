@@ -46,32 +46,32 @@ export function SessionReplyActions({
           } else {
             onNote('回复复制入口已记录；本环境未提供系统剪贴板写入接口。')
           }
-        }}><Icon name="copy" size={14} /><span className="icon-button-text">复制</span></button>
+        }}><Icon name="copy" size={16} /><span className="icon-button-text">复制</span></button>
       <button type="button" className="icon-button" aria-label="评价回复"
         onClick={() => {
           void submitDesktopFeedback({ text: `评价回复：${text.slice(0, 120) || '空回复'}` }).then((outcome) => {
             if (outcome.kind === 'accepted') {
               onFeedbackRequestId(outcome.requestId)
-              onNote(`已记录回复评价（回执 ${outcome.requestId}；仅保存在本机，遥测未启用）。`)
+              onNote(`已记录评价（记录号 ${outcome.requestId}，保存在本机）。`)
             } else {
-              onNote('评价回复尚未接通服务写路径。')
+              onNote('暂不能保存评价，请稍后重试。')
             }
           })
-        }}><Icon name="chat" size={14} /><span className="icon-button-text">评价</span></button>
+        }}><Icon name="chat" size={16} /><span className="icon-button-text">评价</span></button>
       <button type="button" className="icon-button" aria-label="从回复新建侧聊"
         onClick={() => {
           if (matterRef === undefined || matterRef.trim() === '') {
-            onNote('从回复新建侧聊尚未接通。')
+            onNote('请先选定一个任务，再新建侧聊。')
             return
           }
           void createDesktopSideChat(matterRef).then((outcome) => {
             if (outcome.kind === 'created') {
-              onNote(`已从当前回复新建侧聊 ${outcome.item.sideChatId}（派生自 ${outcome.item.sessionId}）。`)
+              onNote(`已从当前回复新建侧聊 ${outcome.item.sideChatId}。`)
               onSideChatChanged?.()
             } else if (outcome.kind === 'unknown') {
-              onNote('从回复新建侧聊结果未知（网络或超时）。')
+              onNote('新建侧聊超时了，请刷新核对。')
             } else {
-              onNote(explainRefusal('从回复新建侧聊未完成', outcome.code))
+              onNote(explainRefusal('新建侧聊没成功', outcome.code))
             }
           })
         }}>⑂</button>
@@ -93,7 +93,7 @@ export function SessionReplyActions({
                   onFeedbackRequestId(outcome.requestId)
                   recordRefusal('反馈提交结果未知', outcome.code); onNote('反馈提交结果未知，请核对回执，勿重复提交。')
                 } else {
-                  onNote(explainRefusal('反馈被拒绝', outcome.code))
+                  onNote(explainRefusal('提交反馈没成功', outcome.code))
                 }
               })
             }}>反馈此回复</button>
@@ -122,9 +122,9 @@ export function SessionReplyActions({
       {feedbackRequestId !== null
         ? <button type="button" className="text-button" aria-label="核对反馈回执" onClick={() => {
           void verifyDesktopFeedback(feedbackRequestId).then((v) => {
-            if (v.kind === 'accepted') onNote(`反馈回执已核实（${v.requestId}）。`)
-            else if (v.kind === 'refused') onNote(explainRefusal('反馈回执核对被拒绝', v.code))
-            else onNote(v.kind === 'unavailable' ? explainRefusal('反馈回执暂时核对不到', v.code) : '反馈回执状态未知，请稍后重试。')
+            if (v.kind === 'accepted') onNote(`反馈已保存（${v.requestId}）。`)
+            else if (v.kind === 'refused') onNote(explainRefusal('核对反馈没成功', v.code))
+            else onNote(v.kind === 'unavailable' ? explainRefusal('暂时查不到反馈记录', v.code) : '没查到反馈结果，请稍后重试。')
           })
         }}>核对反馈回执</button>
         : null}

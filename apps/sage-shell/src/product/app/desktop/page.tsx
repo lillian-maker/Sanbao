@@ -26,13 +26,14 @@ import { createExtensionsController } from './extensions/extensions-controller.j
 import { useHomeGuideFacts } from './settings/home-guide.js'
 import { DesktopSettingsView, type SettingsPane } from './settings/settings-view.js'
 import { useDesktopSession } from './session/session-controller.js'
-import { describeControlRefusal } from './session/session-controls.js'
+import { describeControlRefusal, answerDesktopApproval, answerDesktopClarification, editPendingInput, editQueueItem, removePendingInput, removeQueueItem, revokeDesktopApprovalGrant, withdrawDesktopApproval, type SessionControlResult } from './session/session-controls.js'
 import type { DesktopClarificationAnswer } from './session/session.js'
 import { EXPERT_PRESET_BUNDLES } from '../../experts/expert-skill-bundles.js'
 import { ExpertsPage, buildExpertAssignmentPrompt } from './experts/experts.js'
 import type { ExpertRecord } from '../../expert-registry.generated.js'
 import { AutomationPage, KnowledgePage } from './knowledge/observed-pages.js'
 import { explainRefusal } from './ui/reason-copy.js'
+import { DESKTOP_COPY } from './ui/copy-catalog.js'
 import { AllTasksEntry } from './session/all-tasks-entry.js'
 import { CollaborationPage } from './knowledge/collaboration-page.js'
 import { MatterPartitionPage } from './matter/matter-partition-page.js'
@@ -47,7 +48,6 @@ import { DesktopSessionView } from './session/session-view.js'
 import { stripInjectedUserContext } from './session/session-message-items.js'
 import { handleShortcutKey } from './settings/settings-observed.js'
 import { closeDesktopArtifact, openDesktopArtifact, retryDesktopArtifact, setDesktopArtifactFullscreen, setDesktopArtifactWindow } from './session/artifacts.js'
-import { answerDesktopApproval, answerDesktopClarification, editPendingInput, editQueueItem, removePendingInput, removeQueueItem, revokeDesktopApprovalGrant, withdrawDesktopApproval, type SessionControlResult } from './session/session-controls.js'
 import { readDesktopJobOutput } from './session/jobs.js'
 import { readDesktopTerminal } from './session/terminal.js'
 import { observeDesktopArtifacts, type DesktopObserveOutcome } from './session/run-log.js'
@@ -140,12 +140,12 @@ export function DesktopPage({
     try {
       const outcome = await observeDesktopArtifacts(matterRef, workspaceRoot)
       if (outcome.kind === 'observed') {
-        setObserveNote(`已观察 ${String(outcome.observed)} 条文件变化线索，核验后现有 ${String(outcome.cards)} 张产物卡。`)
+        setObserveNote(`发现 ${String(outcome.observed)} 处文件变化，已同步 ${String(outcome.cards)} 个产物。`)
         refreshNow()
       } else if (outcome.kind === 'unknown') {
-        setObserveNote('观察未完成（网络或超时）——产物未核验。')
+        setObserveNote('检查文件变化超时，请稍后重试。')
       } else {
-        setObserveNote(explainRefusal('观察被拒绝', outcome.code, '不据此断言没有产出物。'))
+        setObserveNote(explainRefusal('检查文件变化没成功', outcome.code, '当前产物列表未更新。'))
       }
       return outcome
     } finally {
@@ -187,8 +187,8 @@ export function DesktopPage({
     const gen = state.activeContext?.contextGeneration ?? null
     if (gen === null) return
     void selectDesktopMatter(matterRef, gen).then((outcome) => {
-      if (outcome.state === 'selected') { setComposeNew(false); setNotice(`已恢复事项「${matterRef}」会话上下文。`); refreshNow() }
-      else if (outcome.state === 'refused') setNotice(explainRefusal('恢复事项未受理', outcome.code))
+      if (outcome.state === 'selected') { setComposeNew(false); setNotice('已打开任务对话。'); refreshNow() }
+      else if (outcome.state === 'refused') setNotice(explainRefusal('打不开这个任务', outcome.code))
     })
   }
   /**
@@ -198,9 +198,9 @@ export function DesktopPage({
    */
   const runOpenExternal = (url: string) => {
     void openDesktopExternalLink(url).then((outcome) => {
-      if (outcome.kind === 'opened') setNotice(`已在系统浏览器打开 ${outcome.target.scheme}://${outcome.target.host}`)
-      else if (outcome.kind === 'unknown') setNotice('打开链接未完成（网络或超时）——未确认是否已打开。')
-      else setNotice(explainRefusal('打开链接被拒绝', outcome.code))
+      if (outcome.kind === 'opened') setNotice(`已在浏览器打开 ${outcome.target.host}`)
+      else if (outcome.kind === 'unknown') setNotice('没确认链接是否打开，请再试一次。')
+      else setNotice(explainRefusal('打不开这个链接', outcome.code))
     })
   }
   const [accountRead, setAccountRead] = useState<DesktopBootstrapRead | { readonly kind: 'loading' }>({ kind: 'loading' })
@@ -762,16 +762,13 @@ export function DesktopPage({
             : page === '账号与设置'
                 ? <DesktopSettingsView controller={preferencesController} credential={credentialController} modelRoutes={modelRoutesController} settings={settingsController} routeMetrics={state.kind === 'read' ? state.modelConfig?.routeMetrics ?? null : null} {...(state.kind === 'read' && state.modelConfig?.routing !== undefined ? { routing: state.modelConfig.routing } : {})}
                   initialPane={settingsInitialPane}
-                  {...(state.kind === 'read' && state.toolsCatalog !== undefined ? { toolsCatalog: state.toolsCatalog } : {})}
-                  {...(state.kind === 'read' && state.runtimeCapabilities !== undefined ? { runtimeCapabilities: state.runtimeCapabilities } : {})}
-                  {...(state.kind === 'read' && state.readoutDiagnostics !== undefined ? { diagnostics: state.readoutDiagnostics } : {})}
-                  onBack={() => navigate('新任务')}
-                  onNavigatePage={(target) => navigate(target)}
-                  {...(accountRead.kind === 'read'
-                    ? { account: { auth: accountRead.state.auth, busy: accountBusy, onAction: actOnAccount, onRefresh: refreshAccount } }
-                    : {})} />
-                : <section className="welcome-content outstanding-feature"><h1>{page}</h1><p>本页尚未接通。</p>
-                  <button className="text-button" onClick={() => navigate('新任务')}>返回任务输入</button></section>}
+            {...(state.kind === 'read' && state.toolsCatalog !== undefined ? { toolsCatalog: state.toolsCatalog } : {})}
+            {...(state.kind === 'read' && state.runtimeCapabilities !== undefined ? { runtimeCapabilities: state.runtimeCapabilities } : {})}
+            {...(state.kind === 'read' && state.readoutDiagnostics !== undefined ? { diagnostics: state.readoutDiagnostics } : {})}
+            onBack={() => navigate('新任务')} onNavigatePage={(target) => navigate(target)}
+            {...(accountRead.kind === 'read' ? { account: { auth: accountRead.state.auth, busy: accountBusy, onAction: actOnAccount, onRefresh: refreshAccount } } : {})} />
+                : <section className="welcome-content outstanding-feature"><h1>{page}</h1><p>{DESKTOP_COPY.common.comingSoon}</p>
+                  <button className="text-button" onClick={() => navigate('新任务')}>{DESKTOP_COPY.common.backHome}</button></section>}
         {composerSurface ? <Composer draft={draft} changeDraft={changeDraft} notice={notice} setNotice={setNotice} navigate={navigate}
           busy={busy} uncertain={uncertain} hasSession={session !== undefined && !composing}
           {...(session === undefined ? {} : { canSubmit: session.canSubmit, submitBlocked: session.submitBlocked ?? null })}

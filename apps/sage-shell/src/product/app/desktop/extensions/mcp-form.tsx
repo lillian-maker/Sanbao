@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { readDesktopMcpServers, writeDesktopMcp, type DesktopMcpServer } from '../lifecycle-actions.js'
 import { explainRefusal } from '../ui/reason-copy.js'
 import { FormField } from '../ui/form-field.js'
+import { Icon } from '../ui/icons.js'
 
 /** T6 (dsh-mcp-client 挂载): the add-custom-MCP form (O08) — now a REAL save + management face.
  *
@@ -84,7 +85,7 @@ export function McpForm({ onClose, initialName }: McpFormProps): ReactNode {
       setCatalogNote(catalog.mountNote)
     } else {
       setServers(null)
-      setCatalogNote(explainRefusal('MCP 服务不可用', catalog.code))
+      setCatalogNote(explainRefusal('工具连接服务暂时连不上', catalog.code))
     }
   }
 
@@ -108,7 +109,7 @@ export function McpForm({ onClose, initialName }: McpFormProps): ReactNode {
       return
     }
     if (transport === 'sse') {
-      setNotice('当前运行时只挂载 STDIO 与 Streamable HTTP 传输；SSE 不能保存。')
+      setNotice('仅可使用本地命令（STDIO）或 HTTP 连接，SSE 暂不可保存。')
       return
     }
     const rows = (list: readonly Row[]): Record<string, string> | undefined => {
@@ -142,19 +143,19 @@ export function McpForm({ onClose, initialName }: McpFormProps): ReactNode {
     const outcome = await writeDesktopMcp(request)
     setPending(null)
     if (outcome.kind === 'saved') {
-      setNotice(`已保存 ${outcome.server.serverName}；该服务器在下次启动时挂载。已保存的插件行可在「插件」分类查看。`)
+      setNotice(`已保存 ${outcome.server.serverName}，重启应用后生效。`)
       await refreshServers()
       return
     }
     if (outcome.kind === 'refused') {
-      setNotice(explainRefusal('保存被拒绝', outcome.code))
+      setNotice(explainRefusal('保存没成功', outcome.code))
       return
     }
     if (outcome.kind === 'unavailable') {
-      setNotice(explainRefusal('MCP 服务不可用', outcome.code, '本次没有生效。'))
+      setNotice(explainRefusal('工具连接服务暂时连不上', outcome.code, '本次没有保存。'))
       return
     }
-    setNotice('保存结果异常——请刷新列表核对后再试。')
+    setNotice('保存结果异常，请刷新列表后再试。')
   }
 
   const remove = async (server: DesktopMcpServer): Promise<void> => {
@@ -163,19 +164,19 @@ export function McpForm({ onClose, initialName }: McpFormProps): ReactNode {
     const outcome = await writeDesktopMcp({ action: 'delete', id: server.id })
     setPending(null)
     if (outcome.kind === 'deleted') {
-      setNotice(`已删除 ${server.serverName}；移除在下次启动时生效。`)
+      setNotice(`已删除 ${server.serverName}，重启应用后生效。`)
       await refreshServers()
       return
     }
     if (outcome.kind === 'refused') {
-      setNotice(explainRefusal('删除被拒绝', outcome.code))
+      setNotice(explainRefusal('删除没成功', outcome.code))
       return
     }
     if (outcome.kind === 'unavailable') {
-      setNotice(explainRefusal('MCP 服务不可用', outcome.code))
+      setNotice(explainRefusal('工具连接服务暂时连不上', outcome.code))
       return
     }
-    setNotice('删除结果异常——请刷新列表核对后再试。')
+    setNotice('删除结果异常，请刷新列表后再试。')
   }
 
   const previewJson = (): void => {
@@ -239,7 +240,7 @@ export function McpForm({ onClose, initialName }: McpFormProps): ReactNode {
         <button type="button" role="tab" aria-label="JSON" aria-selected={tab === 'json'} className={tab === 'json' ? 'active' : ''}
           onClick={() => setTab('json')}>JSON</button>
       </div>
-      <button type="button" className="icon-button" aria-label="关闭" onClick={requestClose}>✕</button>
+      <button type="button" className="icon-button" aria-label="关闭" onClick={requestClose}><Icon name="close" size={16} /></button>
     </header>
     <section className="mcp-servers" aria-label="已保存的 MCP 服务器">
       <p className="mcp-hint">{catalogNote === '' ? '正在读取已保存的 MCP 服务器…' : catalogNote}</p>
@@ -266,14 +267,14 @@ export function McpForm({ onClose, initialName }: McpFormProps): ReactNode {
           <input aria-label="名称" placeholder="例如 github-search" value={name}
             onChange={(event) => setName(event.target.value)} />
         </FormField>
-        {name !== '' ? <p className="mcp-name-preview">Agent 将看到 serverName：{serverNamePreview(name)}</p> : null}
-        <FormField label="传输类型" variant="mcp">
+        {name !== '' ? <p className="mcp-name-preview">工具标识：{serverNamePreview(name)}</p> : null}
+        <FormField label="连接方式" variant="mcp">
           <select aria-label="传输类型" value={transport}
             onChange={(event) => setTransport(event.target.value as McpTransport | '')}>
-            <option value="" disabled>传输类型</option>
-            <option value="stdio">STDIO</option>
-            <option value="http">HTTP</option>
-            <option value="sse">SSE</option>
+            <option value="" disabled>选择连接方式</option>
+            <option value="stdio">本地命令（STDIO）</option>
+            <option value="http">HTTP 地址</option>
+            <option value="sse">SSE（暂不保存）</option>
           </select>
         </FormField>
         {transport === 'http' || transport === 'sse'
@@ -282,7 +283,7 @@ export function McpForm({ onClose, initialName }: McpFormProps): ReactNode {
               <input aria-label="服务地址" placeholder="https://example.com/mcp" value={url}
                 onChange={(event) => setUrl(event.target.value)} />
             </FormField>
-            <p className="mcp-hint">支持 HTTP/HTTPS；不要在 URL 中放入 token 或密码。</p>
+            <p className="mcp-hint">请填 HTTPS 或 HTTP 地址，不要把密钥直接拼在网址里。</p>
             {transport === 'http'
               ? <div className="mcp-rows-section">
                 {rowList(headerRows, setHeaderRows, 'Header', '移除 Header', 'Header 名称', 'Header 值', addHeaderRef)}

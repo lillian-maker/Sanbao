@@ -275,6 +275,6 @@ describe('Loop-Q R12 line A: the create-workspace form on the workspace page', (
     await act(async () => { remove.click() })
     await act(async () => { control(container, '确认移除工作区 工作区A').click() })
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)) })
-    expect(container.textContent).toContain('已移除工作区「工作区A」；磁盘上的目录与其中的文件没有被删除')
+    expect(container.textContent).toContain('已移出工作区「工作区A」（本地文件夹和文件仍保留）')
   })
 })

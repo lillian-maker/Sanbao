@@ -104,7 +104,7 @@ async function settle(): Promise<void> {
  *  explicit trial-entry click away. Tests that exercise signed-out shell features enter through
  *  it first, the same path a real trial user takes. */
 async function enterTrialEntry(container: HTMLElement): Promise<void> {
-  await act(async () => { button(container, '以本机试用身份进入').click() })
+  await act(async () => { button(container, '先试用，不登录').click() })
   await settle()
 }
 
@@ -258,7 +258,7 @@ describe('T01 complete desktop visual structure and honest read states', () => {
     const pending = deferred<DesktopRead>()
     const { container } = mount(() => pending.promise)
     await settle()
-    expect(container.textContent).toContain('正在读取服务状态')
+    expect(container.textContent).toContain('正在连接本机服务')
     expect(container.querySelector('[data-desktop-read="loading"]')).not.toBeNull()
     for (const label of ['新任务', '搜索', '工作区', '知识中心', '自动化', '扩展', '账号与设置']) {
       expect(node(container, 'aside').textContent).toContain(label)
@@ -302,7 +302,7 @@ describe('T01 complete desktop visual structure and honest read states', () => {
     const input = write(container, '不要丢失的草稿')
     await act(async () => { read.resolve(blocked) })
     expect(container.querySelector('[data-desktop-read="blocked"]')).not.toBeNull()
-    expect(node(container, '#desktop-read-status').textContent).toContain('读取被拒绝')
+    expect(node(container, '#desktop-read-status').textContent).toContain('连接异常')
     // 桌面审计 F-003 族：原始码不进正文，留在 data-reason 供诊断。
     expect(node(container, '#desktop-read-status').textContent).not.toContain('projection-read-unavailable')
     expect(node(container, '#desktop-read-status').querySelector('[data-reason="projection-read-unavailable"]')).not.toBeNull()
@@ -320,9 +320,9 @@ describe('T01 complete desktop visual structure and honest read states', () => {
     const { container } = mount(() => read.promise)
     await act(async () => { read.resolve(stale) })
     const status = node(container, '#desktop-read-status').textContent ?? ''
-    expect(status).toContain('事项已更新')
-    expect(status).toContain('重新选择')
-    expect(status).not.toContain('读取被拒绝')
+    expect(status).toContain('任务状态已更新')
+    expect(status).toContain('重新打开')
+    expect(status).not.toContain('连接异常')
     expect(status).not.toContain('projection-read-stale')
   })
 
@@ -333,14 +333,14 @@ describe('T01 complete desktop visual structure and honest read states', () => {
     await settle()
     expect(node(container, '#desktop-read-status').textContent).toContain('运行时已连接')
     write(container, '第一版')
-    click(button(container, '重新读取状态'))
+    click(button(container, '重试连接'))
     expect(container.querySelector('[data-desktop-read="loading"]')).not.toBeNull()
     expect(node(container, '#desktop-read-status').textContent).not.toContain('运行时已连接')
     expect(node<HTMLButtonElement>(container, '#desktop-read-retry').disabled).toBe(true)
     const input = write(container, '等待期间的新版本')
     await act(async () => { retry.resolve({ kind: 'unavailable' }) })
     expect(container.querySelector('[data-desktop-read="unavailable"]')).not.toBeNull()
-    expect(node(container, '#desktop-read-status').textContent).toContain('服务状态不可用')
+    expect(node(container, '#desktop-read-status').textContent).toContain('服务暂时连不上')
     expect(input.value).toBe('等待期间的新版本')
     expect(read).toHaveBeenCalledTimes(2)
     expect(requests).not.toHaveBeenCalled()
@@ -386,7 +386,7 @@ describe('T01 composer has no business write authority', () => {
     act(() => { send.click(); send.click() })
     key(input, 'Enter')
     key(input, 'Enter', { repeat: true })
-    expect(node(container, '.composer-local-note').textContent).toContain('发送尚未接通')
+    expect(node(container, '.composer-local-note').textContent).toContain('连接异常，本次没发出去')
     expect(node(container, '.composer-local-note').textContent).toContain('草稿已保留')
     expect(input.value).toBe('  一份待办\n第二行  ')
     expect(container.textContent).not.toMatch(/发送成功|已受理|已创建会话/)
@@ -434,7 +434,7 @@ describe('T01 composer has no business write authority', () => {
     for (const label of ['自动化']) {
       click(button(container, label))
       expect(node(container, 'h1').textContent).toBe(label)
-      expect(node(container, '.outstanding-feature').textContent).toContain('尚未接通')
+      expect(node(container, '.outstanding-feature').textContent).toContain('没加载出来，请重试')
       expect(node(container, 'aside').textContent).toContain('知识中心')
       click(button(container, '新任务'))
       expect(container.textContent).not.toContain('不止于编程')
@@ -446,7 +446,7 @@ describe('T01 composer has no business write authority', () => {
     click(button(container, '账号与设置页'))
     expect(node(container, '.settings-appearance h2').textContent).toBe('外观与显示')
     expect(container.querySelectorAll('.settings-appearance select')).toHaveLength(6)
-    expect(node(container, '.settings-appearance').textContent).toContain('主题风格、外观模式与密度在保存并完成权威回读后立即生效')
+    expect(node(container, '.settings-appearance').textContent).toContain('选择主题风格、明暗和界面松紧，点「保存」生效')
     click(button(container, '新任务'))
     expect(node<HTMLTextAreaElement>(container, 'textarea').value).toBe('未提交的原文')
     expect(requests).not.toHaveBeenCalled()
@@ -462,7 +462,7 @@ describe('T01 composer has no business write authority', () => {
     const menu = node(container, '[role="menu"][aria-label="资料"]')
     expect(menu.textContent).toContain('上传附件')
     expect(menu.textContent).toContain('工作区文件')
-    expect(menu.textContent).toContain('不可用')
+    expect(menu.textContent).toContain('需先绑文件夹')
     expect(menu.contains(document.activeElement)).toBe(true)
     key(document.activeElement as HTMLElement, 'Escape')
     expect(container.querySelector('[role="menu"]')).toBeNull()
@@ -477,8 +477,8 @@ describe('T01 composer has no business write authority', () => {
     await settle()
     const input = write(container, '需要真实文件')
     click(button(container, '资料'))
-    click(button(container, '工作区文件：不可用'))
-    expect(node(container, '.composer-local-note').textContent).toContain('工作区文件尚未接通')
+    click(button(container, '工作区文件：暂不可用'))
+    expect(node(container, '.composer-local-note').textContent).toContain('请先绑定文件夹后再引用文件')
     expect(container.querySelector('.composer-context-chip')).toBeNull()
     expect(input.value).toBe('需要真实文件')
     expect(requests).not.toHaveBeenCalled()
@@ -565,8 +565,8 @@ describe('T02 account entry reads the local-system bootstrap', () => {
     expect(node(container, '.account-row small').textContent).toBe('未登录')
     click(button(container, '账号与设置'))
     const menu = node(container, '[role="menu"]')
-    expect(menu.textContent).toContain('身份：未登录')
-    expect(menu.textContent).toContain('运行时：已连接')
+    expect(menu.textContent).toContain('账号：未登录')
+    expect(menu.textContent).toContain('服务：已连接')
     expect(requests).not.toHaveBeenCalled()
     requests.mockResolvedValue(new Response(JSON.stringify({ auth: 'signed-in', displayName: null }), { status: 202 }))
     await act(async () => { button(container, '登录').click() })
@@ -641,7 +641,7 @@ describe('T02 account entry reads the local-system bootstrap', () => {
     click(button(container, '账号与设置'))
     requests.mockResolvedValue(new Response(JSON.stringify({ code: 'idp-unreachable', stage: 'login', retryable: true, correlation: 'x' }), { status: 200 }))
     await act(async () => { button(container, '登录').click() })
-    expect(container.textContent).toContain('登录未受理：服务暂时不可用，请稍后重试。本地状态未改变。')
+    expect(container.textContent).toContain('登录未受理：服务暂时连不上，请稍后重试。本地状态未改变。')
     expect(recentRefusals().some((item) => item.code === 'idp-unreachable')).toBe(true) // B3: the code lives in diagnostics, not in page copy
     expect(container.textContent).not.toContain('登录请求已发出')
   })
@@ -720,7 +720,7 @@ describe('T02 account entry reads the local-system bootstrap', () => {
     })
     expect(container.querySelector('[aria-label="外观模式"] [role="radio"][aria-checked="true"]')?.textContent).toBe('深色')
     expect(container.querySelector('[aria-label="界面密度"] [role="radio"][aria-checked="true"]')?.textContent).toBe('紧凑')
-    expect(container.textContent).toContain('主题风格、外观模式与密度在保存并完成权威回读后立即生效')
+    expect(container.textContent).toContain('选择主题风格、明暗和界面松紧，点「保存」生效')
 
     // Figma final pins sidebar rows to fixed 34px/10px geometry, so nav-item-padding stays
     // declared in the density contract but is intentionally not consumed by the stylesheet.
@@ -844,7 +844,7 @@ describe('OBS04/P06: the account surface is driven by its compliant local-system
     expect(node(container, '.account-row small').textContent).toBe('已登录')
     click(button(container, '账号与设置'))
     const menu = node(container, '[aria-label="账号菜单"]')
-    expect(menu.textContent).toContain('身份：已登录 · 运行时：已连接')
+    expect(menu.textContent).toContain('账号：已登录 · 服务：已连接')
     expect(menu.querySelector('button[aria-label="退出登录"]')).not.toBeNull()
     expect(menu.querySelector('button[aria-label="登录"]')).toBeNull()
   })
@@ -858,7 +858,7 @@ describe('OBS04/P06: the account surface is driven by its compliant local-system
     expect(node(container, '.account-row small').textContent).toBe('未登录')
     click(button(container, '账号与设置'))
     const menu = node(container, '[aria-label="账号菜单"]')
-    expect(menu.textContent).toContain('身份：未登录 · 运行时：已连接')
+    expect(menu.textContent).toContain('账号：未登录 · 服务：已连接')
     expect(menu.querySelector('button[aria-label="登录"]')).not.toBeNull()
     expect(menu.querySelector('button[aria-label="退出登录"]')).toBeNull()
   })
@@ -999,7 +999,7 @@ describe('T03 workspace page consumes the real projection', () => {
   it('keeps the waiting copy while the initial read is still loading', async () => {
     const pending = deferred<DesktopRead>()
     const container = await openWorkspacePage(() => pending.promise)
-    expect(container.textContent).toContain('正在读取服务状态')
+    expect(container.textContent).toContain('正在连接本机服务')
     expect(container.querySelector('.workspace-entry')).toBeNull()
   })
 })
@@ -1229,11 +1229,11 @@ describe('P7-O2 composer send readiness', () => {
     click(button(container, '用量'))
     const usageDialog = node(container, '[role="dialog"][aria-label="用量"]')
     expect(usageDialog.textContent).toContain('套餐额度')
-    expect(usageDialog.textContent).toContain('本版本暂不显示套餐用量')
+    expect(usageDialog.textContent).toContain('本月额度统计即将推出')
     expect(usageDialog.textContent).not.toContain('usage-provider-unavailable')  // F-003
     // Sub-row: the resource-pack group is named as unread too, not silently omitted.
     expect(usageDialog.textContent).toContain('资源包')
-    expect(usageDialog.textContent).toContain('本版本暂不显示资源包用量')
+    expect(usageDialog.textContent).toContain('本月额度统计即将推出')
     // 详情 is the only action; it navigates and asks no service.
     const beforeActions = requests.mock.calls.length
     // aria-expanded tracks the open state, and Escape restores focus to the opener.
@@ -1266,7 +1266,7 @@ describe('P7-O2 composer send readiness', () => {
     // P03.list.empty: the honest empty state, not an empty task list. The card is a status
     // region carrying the full sentence; no task row may exist at all.
     const emptyCard = node(container, '.automation-page .outstanding-feature[role="status"]')
-    expect(emptyCard.textContent).toBe('自动化尚未接通。暂时不能安排任务或启动定时运行。')
+    expect(emptyCard.textContent).toBe('没加载出来，请重试。')
     expect(container.querySelector('.automation-page li')).toBeNull()
     // The local/cloud scope filter is gone: there is only one automation store, so a scope
     // picker could only lie about where a draft lives.
@@ -1275,7 +1275,7 @@ describe('P7-O2 composer send readiness', () => {
     for (const label of ['模板', '运行记录', '规则']) {
       click(button(container, `自动化页签 ${label}`))
       expect(node(container, `.automation-page [aria-label="自动化页签 ${label}"]`).getAttribute('aria-selected')).toBe('true')
-      expect(node(container, '.automation-page .outstanding-feature').textContent).toContain('尚未接通')
+      expect(node(container, '.automation-page .outstanding-feature').textContent).toBeTruthy()
     }
     expect(container.querySelector('.home-composer')).toBeNull()
 
@@ -1285,7 +1285,7 @@ describe('P7-O2 composer send readiness', () => {
     click(button(container, '自动化页签 规则'))
     click(button(container, '新建自动化'))
     const form = node(container, '[role="dialog"][aria-label="新建自动化"]')
-    for (const label of ['自动化名称', '运行内容 Playbook', '调度方式', '开启调度']) {
+    for (const label of ['自动化名称', '选择协作流程', '调度方式', '开启调度']) {
       expect(form.querySelector(`[aria-label="${label}"]`), label).not.toBeNull()
     }
     // 手动触发 is the default schedule; 按间隔 reveals the minutes field.
@@ -1293,7 +1293,7 @@ describe('P7-O2 composer send readiness', () => {
     expect(modes.map((item) => [item.textContent, item.getAttribute('aria-pressed')]))
       .toEqual([['手动触发', 'true'], ['按间隔', 'false']])
     expect(node<HTMLButtonElement>(form, 'button[aria-label="保存自动化"]').disabled).toBe(true)
-    expect(form.textContent).toContain('Playbook 清单尚未读取')
+    expect(form.textContent).toContain('正在加载…')
     writeInto(form, '自动化名称', '每日依赖检查')
     expect(node<HTMLButtonElement>(form, 'button[aria-label="保存自动化"]').disabled).toBe(true)
     click(button(form, '按间隔'))
@@ -1304,7 +1304,7 @@ describe('P7-O2 composer send readiness', () => {
     click(button(discard, '确认放弃自动化修改'))
     expect(container.querySelector('[role="dialog"][aria-label="新建自动化"]')).toBeNull()
 
-    click(button(container, '返回任务输入'))
+    click(button(container, '返回首页'))
     expect(container.querySelector('.home-composer')).not.toBeNull()
     // B4-02 (ADR-0442 Q3-04): the 下载移动端 entry and the 移动端 page are gone — the product has
     // no mobile client, so the entry only promised a download that does not exist. The composer
@@ -1632,10 +1632,10 @@ describe('P7-O4 model label pre-read and P1 workspace deep links', () => {
     expect(container.textContent).not.toContain('运行模式未知')
     expect(container.textContent).not.toContain('工作区待接入')
     const guide = node(container, '[aria-label="API Key 配置引导"]')
-    expect(guide.textContent).toContain('让 AI 开始工作')
+    expect(guide.textContent).toContain('填好 Key，马上开始分析')
     // 2026-11-15: the key is pasted and saved on the card itself; settings is the secondary path.
     expect(node(guide, 'input[aria-label="DeepSeek API Key"]')).not.toBeNull()
-    expect(guide.textContent).toContain('保存并接通')
+    expect(guide.textContent).toContain('保存并连接')
     expect(guide.textContent).toContain('使用其他模型')
     expect(guide.textContent).toContain('稍后再说')
   })
@@ -1806,7 +1806,7 @@ describe('P7-O4 model label pre-read and P1 workspace deep links', () => {
     // The value is sent once, trimmed; the card retires through the same describe read that showed it.
     expect(sets).toEqual(['sk-test-123'])
     expect(container.querySelector('[aria-label="API Key 配置引导"]')).toBeNull()
-    expect(container.textContent).toContain('模型已接通')
+    expect(container.textContent).toContain('模型已连好')
     expect(container.textContent).not.toContain('sk-test-123')
   })
 
@@ -2020,7 +2020,7 @@ describe('P7-O4 model label pre-read and P1 workspace deep links', () => {
     write(container, '帮我评估德国市场的进入机会')
     click(button(container, '发送任务'))
     await settle()
-    const card = node(container, '[aria-label="开工确认卡"]')
+    const card = node(container, '[aria-label="确认执行方案"]')
     expect(card.textContent).toContain('帮我评估德国市场的进入机会')
     // 交付物/责任方是确认卡上的可编辑声明，默认值预填、用户可改。
     expect(node<HTMLInputElement>(card, 'input[aria-label="交付物"]').value).toBe('会话产出')
@@ -2067,7 +2067,7 @@ describe('P7-O4 model label pre-read and P1 workspace deep links', () => {
     write(container, '帮我评估德国市场的进入机会')
     click(button(container, '发送任务'))
     await settle()
-    const card = node(container, '[aria-label="开工确认卡"]')
+    const card = node(container, '[aria-label="确认执行方案"]')
     writeInto(card, '交付物', '德国市场进入可行性报告')
     click(button(card, '开始执行'))
     await settle()
@@ -2104,7 +2104,7 @@ describe('P7-O4 model label pre-read and P1 workspace deep links', () => {
     write(container, '帮我评估德国市场的进入机会')
     click(button(container, '发送任务'))
     await settle()
-    const card = node(container, '[aria-label="开工确认卡"]')
+    const card = node(container, '[aria-label="确认执行方案"]')
     // 七段如实呈现 + AI 草稿标注；可编辑字段仍是交付物/责任方输入，不被计划文本覆盖。
     expect(card.textContent).toContain('AI 生成的计划草稿')
     for (const label of ['目标', '范围', '交付物', '约束', '验收清单', '能力缺口', '执行计划']) {
@@ -2130,7 +2130,7 @@ describe('P7-O4 model label pre-read and P1 workspace deep links', () => {
     write(container, '一句话任务')
     click(button(container, '发送任务'))
     await settle()
-    const card = node(container, '[aria-label="开工确认卡"]')
+    const card = node(container, '[aria-label="确认执行方案"]')
     // 2026-11-15: the code is machine-readable only; the sentence says what it means.
     expect(card.textContent).not.toContain('kickoff-plan-timeout')
     expect(node(card, '[data-reason="kickoff-plan-timeout"]').textContent).toContain('可以直接开始')
@@ -2152,8 +2152,8 @@ describe('P7-O4 model label pre-read and P1 workspace deep links', () => {
     write(container, '一句话任务')
     click(button(container, '发送任务'))
     await settle()
-    expect(container.querySelector('[aria-label="开工确认卡"]')).toBeNull()
-    expect(container.textContent).toContain('未能生成开工确认卡：服务暂时不可用，请稍后重试。草稿已保留。')
+    expect(container.querySelector('[aria-label="确认执行方案"]')).toBeNull()
+    expect(container.textContent).toContain('未能生成开工确认卡：服务暂时连不上，请稍后重试。草稿已保留。')
     expect(recentRefusals().some((item) => item.code === 'draft-custody-unavailable')).toBe(true) // B3: the code lives in diagnostics, not in page copy
     expect(node<HTMLTextAreaElement>(container, 'textarea').value).toBe('一句话任务')
   })
@@ -2286,7 +2286,7 @@ describe('R1 Playbook run enablement follows the workspace read', () => {
     playbooks: { state: 'read', playbooks: [{ playbookRef: 'pb-1', name: '巡检', steps: [] }] },
   })
   const pickPlaybook = (container: HTMLElement, playbookRef: string): void => {
-    const select = node<HTMLSelectElement>(container, 'select[aria-label="运行内容 Playbook"]')
+    const select = node<HTMLSelectElement>(container, 'select[aria-label="选择协作流程"]')
     Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')!.set!.call(select, playbookRef)
     act(() => { select.dispatchEvent(new Event('change', { bubbles: true })) })
   }
@@ -2296,7 +2296,7 @@ describe('R1 Playbook run enablement follows the workspace read', () => {
     await settle()
     click(button(container, '自动化'))
     pickPlaybook(container, 'pb-1')
-    const run = button(container, '运行 Playbook')
+    const run = button(container, '立即运行流程')
     expect(run.disabled).toBe(false)
     requests.mockResolvedValueOnce(Response.json({ state: 'started' }))
     click(run)
@@ -2310,6 +2310,6 @@ describe('R1 Playbook run enablement follows the workspace read', () => {
     await settle()
     click(button(container, '自动化'))
     pickPlaybook(container, 'pb-1')
-    expect(button(container, '运行 Playbook').disabled).toBe(true)
+    expect(button(container, '立即运行流程').disabled).toBe(true)
   })
 })

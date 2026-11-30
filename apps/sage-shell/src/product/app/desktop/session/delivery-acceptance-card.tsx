@@ -127,7 +127,7 @@ export function DeliveryAcceptanceCard({ artifacts, matterRef, acceptance, onDec
     {accepted
       ? <div className="delivery-playbook-save" aria-label="存为可复用流程">
           {!playbookOpen
-            ? <button type="button" className="text-button" aria-label="存为 Playbook"
+            ? <button type="button" className="text-button" aria-label="存为协作流程"
                 onClick={() => { setPlaybookName(`${artifacts.cards[0]!.name} 标准流程`); setPlaybookNote(''); setPlaybookOpen(true) }}>
                 存为可复用流程
               </button>
@@ -152,12 +152,12 @@ export function DeliveryAcceptanceCard({ artifacts, matterRef, acceptance, onDec
                       setBusy(false)
                       if (out?.state === 'saved') {
                         setPlaybookOpen(false)
-                        setPlaybookNote(`已保存流程模板「${playbookName.trim()}」，可在编排视图或自动化中复用。`)
+                        setPlaybookNote(`已保存流程「${playbookName.trim()}」，可在协作流程或自动化里重复使用。`)
                         onDecided?.()
                       } else {
-                        setPlaybookNote(explainRefusal('保存流程模板未生效', out?.code ?? 'playbook-not-saved'))
+                        setPlaybookNote(explainRefusal('保存流程没成功', out?.code ?? 'playbook-not-saved'))
                       }
-                    }).catch(() => { setBusy(false); setPlaybookNote('保存流程模板失败，请稍后重试。') })
+                    }).catch(() => { setBusy(false); setPlaybookNote('保存流程失败，请稍后重试。') })
                   }}>确认保存</button>
                 <button type="button" className="text-button" aria-label="取消保存流程模板" onClick={() => setPlaybookOpen(false)}>取消</button>
               </div>}
@@ -165,7 +165,7 @@ export function DeliveryAcceptanceCard({ artifacts, matterRef, acceptance, onDec
         </div>
       : null}
     {unbound
-      ? <p className="control-note" role="status">当前会话未绑定事项：验收按钮已禁用，不会写入任何决定。</p>
+      ? <p className="control-note" role="status">先选定或创建一个任务，才能做验收决定。</p>
       : null}
   </section>
 }

@@ -9,7 +9,7 @@
  * this repo on 2026-10-21.
  *
  * The structures are read-only reproductions: a row with no Sage machinery renders its observed
- * label and description with an honest 未接线 state — no fabricated values, no action entry.
+ * label and description with an honest 即将推出 state — no fabricated values, no action entry.
  * Write paths land in their own named batches (T13 sub-batches).
  */
 
@@ -63,7 +63,7 @@ export const SHORTCUT_GROUPS: readonly SettingsObservedGroup[] = [
   {
     group: '任务', icon: 'file',
     rows: [
-      { label: '切换编排视图', note: '在任务页切换编排视图。', keys: ['⌘', '⇧', 'G'], command: 'toggle-orchestration' },
+      { label: '切换协作流程', note: '在任务页查看或切换协作流程。', keys: ['⌘', '⇧', 'G'], command: 'toggle-orchestration' },
       { label: '从当前消息分叉', note: '从当前会话消息创建分叉。', keys: ['⌘', '⇧', 'F'] },
       { label: '关闭浮层 / 抽屉', note: '关闭当前浮层或抽屉。', keys: ['Esc'] },
     ],
@@ -132,7 +132,7 @@ export const SETTINGS_MISSING_PAGES: readonly SettingsMissingPageSpec[] = [
   {
     pane: 'extensions',
     title: '扩展管理',
-    note: '已安装与市场管理位于侧栏「扩展」页；此处只登记设置入口，不重复管理面。',
+    note: '插件、技能与连接器统一在侧栏「扩展」页管理。',
     groups: [
       {
         group: '扩展与连接器', icon: 'grid',
@@ -145,14 +145,13 @@ export const SETTINGS_MISSING_PAGES: readonly SettingsMissingPageSpec[] = [
   {
     pane: 'security',
     title: '安全',
-    note: '将安全能力嵌入开发流程，通过三层渐进式扫描让每次代码提交更安全。',
+    note: '控制文件访问范围、工具授权和网页浏览权限。',
     groups: [
       {
-        group: '扫描层级', icon: 'bolt',
+        group: '默认安全策略', icon: 'bolt',
         rows: [
-          { label: '静态检查（免费）', note: '在提交前执行本地规则与敏感信息静态检查。' },
-          { label: '轻量扫描', note: '针对变更代码片段进行快速安全复核。' },
-          { label: '深度扫描', note: '结合调用链与数据流进行跨文件安全审计。' },
+          { label: '敏感信息检查', note: '外发或写回文件前自动排查密钥与隐私风险。' },
+          { label: '写操作确认', note: '修改关键文件或执行外部操作前需要你点击确认。' },
         ],
       },
     ],

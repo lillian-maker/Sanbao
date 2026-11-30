@@ -65,7 +65,7 @@ describe('gap 1 (D10): global shortcuts', () => {
     await key(window, 'T', { metaKey: true, shiftKey: true })
     expect(container.querySelector('section[aria-label="全部任务"]'), '全部任务').not.toBeNull()
     await key(window, 'G', { metaKey: true, shiftKey: true })
-    expect(container.querySelector('section[aria-label="编排视图"]'), '编排视图').not.toBeNull()
+    expect(container.querySelector('section[aria-label="协作流程"]'), '协作流程').not.toBeNull()
   })
 
   it('maps ⌘/ to the shortcuts pane of 账号与设置', async () => {

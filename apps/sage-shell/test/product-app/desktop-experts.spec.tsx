@@ -57,7 +57,7 @@ describe('EP-1 expert design catalogue (Sage 2.0 4-column UI Kit)', () => {
     expect(container.querySelectorAll('.expert-card[data-role-kind="MGT"]')).toHaveLength(3)
     expect(container.querySelectorAll('.expert-card[data-role-kind="AGT"]')).toHaveLength(50)
     expect(container.textContent).toContain('内置专家 53')
-    expect(container.textContent).toContain('设计目录')
+    expect(container.textContent).toContain('按经营岗位挑选专家')
     expect(container.textContent).toContain('天時')
     expect(container.textContent).toContain('管理身份 · 首席执行官 CEO')
     expect(container.textContent).toContain('衡远')
@@ -149,7 +149,7 @@ describe('EP-1 expert design catalogue (Sage 2.0 4-column UI Kit)', () => {
     expect(conversations).toHaveLength(53)
     expect(conversations.every(item => item.disabled)).toBe(true)
     const reason = container.querySelector('#expert-catalogue-note')
-    expect(reason?.textContent).toContain('暂不支持新建或对话')
+    expect(reason?.textContent).toContain('按经营岗位挑选专家')
     for (const control of conversations) {
       expect(control.getAttribute('aria-describedby')).toBe('expert-catalogue-note')
       click(control)

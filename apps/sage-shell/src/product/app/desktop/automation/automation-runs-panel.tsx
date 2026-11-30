@@ -109,8 +109,8 @@ export function AutomationRunsPanel({ automation, view = 'all', playbooks, onRun
   const [now] = useState(() => new Date())
 
   if (automation.state === 'unavailable') {
-    return <section className="usage-card automation-runs-panel" aria-label="自动化运行台账">
-      <p className="page-note" role="status">{explainRefusal('自动化存储不可用', automation.reason)}</p>
+    return <section className="usage-card automation-runs-panel" aria-label="自动化运行记录">
+      <p className="page-note" role="status">{explainRefusal('自动化列表没加载出来', automation.reason)}</p>
     </section>
   }
 
@@ -120,13 +120,13 @@ export function AutomationRunsPanel({ automation, view = 'all', playbooks, onRun
     const outcome = await writeDesktopAutomation(request)
     setPending(null)
     if (outcome.kind === 'saved') {
-      setNotice(`${outcome.definition.enabled ? '已恢复调度' : '已暂停调度'}：${outcome.definition.name}`)
+      setNotice(`${outcome.definition.enabled ? '已开启定时' : '已暂停定时'}：${outcome.definition.name}`)
     } else if (outcome.kind === 'ran') {
       setNotice(`已记录一次运行：${RUN_OUTCOME_TEXT[outcome.run.outcome]}${outcome.run.reason === null ? '' : `，${describeReasonFamily(outcome.run.reason)}`}`)
     } else if (outcome.kind === 'refused') {
-      setNotice(`操作被拒绝：${refusalText(outcome.code)}`)
+      setNotice(`操作没成功：${refusalText(outcome.code)}`)
     } else {
-      setNotice('自动化存储不可用；本次操作没有生效。')
+      setNotice('保存没成功，请稍后重试。')
     }
     await onRefresh?.()
   }
@@ -150,16 +150,16 @@ export function AutomationRunsPanel({ automation, view = 'all', playbooks, onRun
   const outcomeCounts: Record<DesktopAutomationRun['outcome'], number> = { running: 0, succeeded: 0, failed: 0, skipped: 0 }
   for (const run of runs) outcomeCounts[run.outcome] += 1
 
-  return <section className="usage-card automation-runs-panel" aria-label="自动化运行台账">
+  return <section className="usage-card automation-runs-panel" aria-label="自动化运行记录">
     <header className="automation-runs-head">
-      <h2>自动化调度</h2>
+      <h2>定时任务</h2>
       <span className="control-item-badge" data-scheduler-state={automation.schedulerState}>
-        {automation.schedulerState === 'running' ? '调度器：运行中' : '调度器：已停止'}
+        {automation.schedulerState === 'running' ? '定时已开启' : '定时已暂停'}
       </span>
     </header>
     <p className="page-note">{automation.schedulerState === 'running'
-      ? '定时调度已开启；到点的规则会记录一次运行。'
-      : '定时调度已暂停；暂停期间不会触发任何规则。'}</p>
+      ? '定时已开启，到点会自动运行规则。'
+      : '定时已暂停，暂停期间不会自动运行。'}</p>
     {notice !== '' ? <p className="page-note" role="status">{notice}</p> : null}
     {view === 'all'
       ? automation.definitions.length === 0
@@ -220,7 +220,7 @@ export function AutomationRunsPanel({ automation, view = 'all', playbooks, onRun
       : null}
     <h2>运行记录</h2>
     {runs.length === 0
-      ? <p className="page-note">还没有运行记录。绑定 Playbook 并开启调度后，到点或手动运行都会记在这里。</p>
+      ? <p className="page-note">还没有运行记录，绑定协作流程并运行后会记在这里。</p>
       : <>
         <p className="page-note automation-run-summary" data-run-count={String(runs.length)}>
           {`共 ${String(runs.length)} 次运行 · 成功 ${String(outcomeCounts.succeeded)} · 失败 ${String(outcomeCounts.failed)} · 跳过 ${String(outcomeCounts.skipped)} · 运行中 ${String(outcomeCounts.running)}`}

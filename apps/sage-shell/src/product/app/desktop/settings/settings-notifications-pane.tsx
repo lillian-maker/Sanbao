@@ -1,12 +1,8 @@
 import { useEffect, useState, type ReactNode } from 'react'
 
 import type { NotificationSettingsValues } from '../../../../appservice/contracts.js'
+import { DESKTOP_COPY } from '../ui/copy-catalog.js'
 import type { SettingsController, SettingsControllerSnapshot } from './settings-controller.js'
-
-/** S069 (Figma 设置·通知): the notification matrix, the do-not-disturb window and the dock badge.
- *  The notification center keeps every message — these controls only decide the extra reminders.
- *  Push and email columns persist as preferences; no delivery adapter is wired, so the pane says
- *  so instead of implying a message will actually leave the device. */
 
 const MATRIX_ROWS: readonly {
   readonly key: 'needsAction' | 'taskDone' | 'mention' | 'billing'
@@ -15,8 +11,8 @@ const MATRIX_ROWS: readonly {
 }[] = [
   { key: 'needsAction', label: '需要我处理', note: '审批、待补充、待验收、邀请' },
   { key: 'taskDone', label: '任务完成', note: '我负责或参与的任务完成时' },
-  { key: 'mention', label: '@ 与指派', note: '被 @ 或被指派时' },
-  { key: 'billing', label: '账务', note: 'Credits 偏低、续费、支付结果' },
+  { key: 'mention', label: '@ 与分配给我', note: '在对话里提到我或分配给我时' },
+  { key: 'billing', label: '账务', note: '额度偏低、续费、支付结果' },
 ]
 
 const CHANNELS = [
@@ -55,21 +51,21 @@ export function NotificationsPane({ settings }: { readonly settings?: SettingsCo
 
   const persist = (patch: Partial<NotificationSettingsValues>): void => {
     if (settings?.saveNotifications === undefined) {
-      setSaveNotice('这个构建没有接线通知设置保存；改动只在当前窗口内有效。')
+      setSaveNotice('当前仅展示，修改不会保存到本机。')
       return
     }
     void settings.saveNotifications(patch).then((result) => {
-      setSaveNotice(result.outcome === 'saved' ? '已保存到本机设置' : '保存未生效：通知设置未通过校验')
+      setSaveNotice(result.outcome === 'saved' ? '已保存' : '没保存成功，请检查填写内容')
     })
   }
 
   const headerNote = settings === undefined
-    ? '通知中心始终保留全部消息；这里只控制是否额外提醒你。本机尚未接入保存。'
+    ? `${DESKTOP_COPY.settings.notificationsSubtitle}（当前只读）`
     : readKind === 'pending'
-      ? '通知中心始终保留全部消息；这里只控制是否额外提醒你。正在读取本机设置…'
+      ? `${DESKTOP_COPY.settings.notificationsSubtitle}（正在加载…）`
       : readKind === 'read'
-        ? '通知中心始终保留全部消息；这里只控制是否额外提醒你。修改后保存在本设备。'
-        : '通知中心始终保留全部消息；这里只控制是否额外提醒你。本机设置读取不可用。'
+        ? DESKTOP_COPY.settings.notificationsSubtitle
+        : `${DESKTOP_COPY.settings.notificationsSubtitle}（设置没加载出来）`
 
   return <section className="settings-observed settings-notifications" aria-label="通知">
     <header>
@@ -110,7 +106,7 @@ export function NotificationsPane({ settings }: { readonly settings?: SettingsCo
           ))}
         </tbody>
       </table>
-      <p className="settings-observed-note">系统推送已接入本机通知；邮件投递尚未接入，开关仅保存偏好。</p>
+      <p className="settings-observed-note">系统弹窗提醒已可用；邮件提醒即将推出，目前只保存选项。</p>
     </section>
 
     <section className="settings-observed-group" aria-label="勿扰时段">

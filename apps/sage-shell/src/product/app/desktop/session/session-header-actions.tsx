@@ -19,7 +19,7 @@ export function SessionHeaderState({ state, label, onOpenOrchestration }: {
     <span className="session-state" data-session-state={state} role="status">{label}</span>
     {onOpenOrchestration === undefined
       ? null
-      : <button type="button" className="text-button" aria-label="编排" title="编排（⌘⇧G）"
-        onClick={onOpenOrchestration}>编排</button>}
+      : <button type="button" className="text-button" aria-label="协作流程" title="查看协作流程（⌘⇧G）"
+        onClick={onOpenOrchestration}>协作流程</button>}
   </>
 }

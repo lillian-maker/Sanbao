@@ -164,7 +164,7 @@ describe('delivery acceptance card (frame 08)', () => {
     const fetcher = vi.fn()
     vi.stubGlobal('fetch', fetcher)
     const container = mount({ artifacts: cards(1) })
-    expect(container.textContent).toContain('当前会话未绑定事项')
+    expect(container.textContent).toContain('先选定或创建一个任务，才能做验收决定')
     expect(button(container, '验收通过 产物-0.md').disabled).toBe(true)
     expect(button(container, '退回修改 产物-0.md').disabled).toBe(true)
     await click(button(container, '验收通过 产物-0.md'))

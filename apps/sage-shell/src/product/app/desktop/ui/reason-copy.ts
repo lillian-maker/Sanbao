@@ -65,23 +65,23 @@ export function subscribeRefusals(listener: () => void): () => void {
  *  (identity, credential, timeout) sit above the broad `unavailable` bucket. */
 const REASON_FAMILIES: readonly { readonly match: RegExp, readonly cause: string }[] = [
   { match: /identity|signed-out|login|session-expired/u, cause: '需要先登录' },
-  { match: /credential|api-key|missing-key/u, cause: '模型凭据不可用，请在模型设置中检查' },
+  { match: /credential|api-key|missing-key/u, cause: '模型密钥不可用，请在模型设置中检查' },
   { match: /timeout|timed-out/u, cause: '请求超时，请重试' },
-  { match: /stale|generation|conflict|changed|outdated/u, cause: '页面内容已过期，请重新读取后再试' },
-  { match: /duplicate|exists|taken/u, cause: '已存在相同的内容，请换一个名称或编号' },
-  { match: /not-found|absent|missing|no-such|unreadable|unknown-(?:matter|workspace|item|ref)/u, cause: '找不到或读不到对应的内容，可能已被移除' },
-  { match: /already|busy|running|in-progress|locked/u, cause: '上一个操作还在进行，请稍候再试' },
-  { match: /limit|exceed|quota|too-many/u, cause: '已达到数量上限，请减少后重试' },
-  { match: /invalid|grammar|too-long|too-large|empty|malformed|unsupported|unparseable/u, cause: '提交的内容不符合要求，请检查后重试' },
-  { match: /denied|forbidden|policy|not-allowed|unauthor|permission/u, cause: '当前账号没有这个操作的权限' },
-  { match: /not-wired|unwired|not-implemented/u, cause: '这项能力尚未开放' },
-  { match: /no-playbook/u, cause: '还没有绑定流程模板' },
-  { match: /expert-preset/u, cause: '这位专家的运行身份还没有就绪，暂时不能发起会话' },
-  { match: /unavailable|unreachable|offline|provider-failed|failed/u, cause: '服务暂时不可用，请稍后重试' },
+  { match: /stale|generation|conflict|changed|outdated/u, cause: '页面内容已过期，请刷新后再试' },
+  { match: /duplicate|exists|taken/u, cause: '已经存在相同内容，请换个名称或编号' },
+  { match: /not-found|absent|missing|no-such|unreadable|unknown-(?:matter|workspace|item|ref)/u, cause: '找不到对应内容，可能已经删掉' },
+  { match: /already|busy|running|in-progress|locked/u, cause: '上一项操作还在执行，请稍后再试' },
+  { match: /limit|exceed|quota|too-many/u, cause: '已经达到数量上限，请精简后再试' },
+  { match: /invalid|grammar|too-long|too-large|empty|malformed|unsupported|unparseable/u, cause: '填写内容不符合格式要求，请检查后再试' },
+  { match: /denied|forbidden|policy|not-allowed|unauthor|permission/u, cause: '当前账号没有操作权限' },
+  { match: /not-wired|unwired|not-implemented/u, cause: '这项功能即将推出' },
+  { match: /no-playbook/u, cause: '还没有绑定协作流程' },
+  { match: /expert-preset/u, cause: '这位专家尚未准备就绪，暂时无法对话' },
+  { match: /unavailable|unreachable|offline|provider-failed|failed/u, cause: '服务暂时连不上，请稍后重试' },
 ]
 
 export function describeReasonFamily(code: string): string {
-  return REASON_FAMILIES.find((family) => family.match.test(code))?.cause ?? '系统没有受理这次操作，请重试'
+  return REASON_FAMILIES.find((family) => family.match.test(code))?.cause ?? '这次操作没成功，请重试'
 }
 
 /** Record a code for diagnostics without building a sentence — for sites that already own a

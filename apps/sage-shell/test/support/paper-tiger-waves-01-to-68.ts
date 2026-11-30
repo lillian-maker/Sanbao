@@ -552,12 +552,12 @@ export function registerPaperTigerWaves01To68(desktopDir: string, cleanups: Arra
     // 5. UI & Main wiring checks
     expect(RELAY_HUB_PRESETS.some((p) => p.presetId === 'magpie-local')).toBe(true)
     const smpSrc = readFileSync(join(desktopDir, 'settings/settings-models-pane.tsx'), 'utf8')
-    expect(smpSrc).toContain('aria-label="中转站与多模型批量预设"')
-    expect(smpSrc).toContain('aria-label="导入Magpie或中转站配置"')
-    expect(smpSrc).toContain('同步探测模型')
+    expect(smpSrc).toContain('aria-label="常用服务商模板"')
+    expect(smpSrc).toContain('aria-label="导入配置链接或 JSON"')
+    expect(smpSrc).toContain('syncDiscoveredModels')
     const msSrc = readFileSync(join(desktopDir, 'composer/model-selector.tsx'), 'utf8')
-    expect(msSrc).toContain('aria-label="模型档位与跨中转站快切"')
-    expect(msSrc).toContain('aria-label="切换备选中转站路由"')
+    expect(msSrc).toContain('aria-label="模型档位与备用线路切换"')
+    expect(msSrc).toContain('aria-label="切到备用服务商"')
   })
 
   it('Wave 41-43 (Turn-Failure 1-Click Prompt Recovery, Magpie Usage Ledger /usage & Relay Station magpie://import Export): verifies turn-failure recovery button, estimateSessionUsageLedger, buildMagpieExportLink, and 19 slash commands', () => {
@@ -604,7 +604,7 @@ export function registerPaperTigerWaves01To68(desktopDir: string, cleanups: Arra
     expect(evaluated.declarations.some((d) => d.tool === 'sage.commerce.model_routing')).toBe(true)
 
     const smpSrc = readFileSync(join(desktopDir, 'settings/settings-models-pane.tsx'), 'utf8')
-    expect(smpSrc).toContain('aria-label="国内外中转站与厂商一键配置"')
+    expect(smpSrc).toContain('aria-label="常用模型服务商快速填入"')
     expect(smpSrc).toContain('设为默认模型 ${row.route}/${mId}')
     const pageSrc = (readFileSync(join(desktopDir, 'page.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer/composer-materials-entry.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer/composer-inputs-entry.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer/composer-expert-picker.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer/composer-bindings-row.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer/composer-context-ring.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-home-content.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-sidebar-shell.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer/desktop-composer.tsx'), 'utf8'))
     expect(pageSrc).toContain("trimmed.startsWith('/model')")
@@ -938,7 +938,7 @@ export function registerPaperTigerWaves01To68(desktopDir: string, cleanups: Arra
     expect(sanitized.afterRiskLevel).toBe('pass')
 
     const edvSrc = readFileSync(join(desktopDir, 'composer/edit-drafts-view.tsx'), 'utf8')
-    expect(edvSrc).toContain('aria-label="一键替换为合规词"')
+    expect(edvSrc).toContain('DESKTOP_COPY.composer.draftReplaceAction')
     const pageSrc = (readFileSync(join(desktopDir, 'page.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer/composer-materials-entry.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer/composer-inputs-entry.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer/composer-expert-picker.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer/composer-bindings-row.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer/composer-context-ring.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-home-content.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-sidebar-shell.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'composer/desktop-composer.tsx'), 'utf8'))
     expect(pageSrc).toContain('技能挂载未生效')
     expect(pageSrc).toContain('插件挂载未生效')

@@ -78,7 +78,7 @@ describe('R17-C: the shortcuts page (QDR.P06.settings.shortcuts)', () => {
       expect(pane.querySelector(`[aria-label="${group}"]`), group).not.toBeNull()
     }
     expect(pane.querySelectorAll('.settings-observed-row')).toHaveLength(15)
-    expect(pane.textContent).toContain('共 15 条内置命令，0 个已自定义')
+    expect(pane.textContent).toContain('共 15 条常用操作（只读）。')
     expect(pane.textContent).toContain('发送任务')
     expect(pane.querySelectorAll('.sg-kbd').length).toBeGreaterThan(15)
 
@@ -106,7 +106,7 @@ describe('R17-C: the shortcuts page (QDR.P06.settings.shortcuts)', () => {
     const modal = container.querySelector('[role="dialog"]')!
     expect(modal.getAttribute('aria-label')).toBe('修改“打开设置”快捷键')
     expect(modal.textContent).toContain('按下包含 ⌘/Ctrl、⌃ 或 Option/Alt 的新组合键。Escape 可取消修改。')
-    expect(modal.textContent).toContain('录制与保存未接线')
+    expect(modal.textContent).toContain('当前为只读模式，不能录制或修改快捷键')
     expect(button(modal as HTMLElement, '按下新快捷键').disabled).toBe(true)
     expect(button(modal as HTMLElement, '保存快捷键').disabled).toBe(true)
     click(button(modal as HTMLElement, '取消修改'))
@@ -152,7 +152,7 @@ describe('R17-C: the shortcuts page (QDR.P06.settings.shortcuts)', () => {
     const pane = container.querySelector('[aria-label="快捷键"]')!
     expect(Array.from(pane.querySelectorAll('button')).some(item => item.getAttribute('aria-label') === '修改 换行 快捷键')).toBe(false)
     expect(Array.from(pane.querySelectorAll('button')).some(item => item.getAttribute('aria-label') === '修改 从当前消息分叉 快捷键')).toBe(false)
-    expect(pane.textContent).toContain('内置')
+    expect(pane.textContent).toContain('默认')
   })
 
   it('keeps the previous binding when the save is refused as a conflict', async () => {
@@ -179,8 +179,8 @@ describe('R17-C: the shortcuts page (QDR.P06.settings.shortcuts)', () => {
     click(button(modal as HTMLElement, '保存快捷键'))
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)) })
     expect(saveShortcuts).toHaveBeenCalledTimes(1)
-    expect(pane.textContent).toContain('0 个已自定义')
-    expect(pane.textContent).toContain('保存未生效：同一按键不能绑定两个命令')
+    expect(pane.textContent).toContain('已自定义 0 条')
+    expect(pane.textContent).toContain('没保存成功：这个按键已经绑给别的命令了')
   })
 
   it('does not record a key while an IME composition is active', () => {
@@ -204,7 +204,7 @@ describe('R17-C: the shortcuts page (QDR.P06.settings.shortcuts)', () => {
       modal.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', metaKey: true, isComposing: true, bubbles: true }))
     })
     expect(modal.textContent).not.toContain('⌘ + K')
-    expect(modal.textContent).toContain('待保存组合键：⌘ + ,')
+    expect(modal.textContent).toContain('新快捷键：⌘ + ,')
   })
 
   it('restores defaults through saveShortcuts and clears the custom count', async () => {
@@ -224,11 +224,11 @@ describe('R17-C: the shortcuts page (QDR.P06.settings.shortcuts)', () => {
     click(button(container, '设置项 快捷键'))
     const pane = container.querySelector('[aria-label="快捷键"]')!
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)) })
-    expect(pane.textContent).toContain('1 个已自定义')
+    expect(pane.textContent).toContain('已自定义 1 条')
     click(button(pane as HTMLElement, '恢复默认'))
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)) })
     expect(saveShortcuts).toHaveBeenLastCalledWith([])
-    expect(pane.textContent).toContain('0 个已自定义')
+    expect(pane.textContent).toContain('已自定义 0 条')
     expect(pane.textContent).toContain('已恢复默认快捷键')
   })
 
@@ -263,11 +263,11 @@ describe('R17-C: the shortcuts page (QDR.P06.settings.shortcuts)', () => {
     expect(saveShortcuts).toHaveBeenCalledWith([
       expect.objectContaining({ command: '打开设置', keys: '⌘ + ,' }),
     ])
-    expect(pane.textContent).toContain('1 个已自定义（本机保存）')
+    expect(pane.textContent).toContain('已自定义 1 条')
 
     // The 扩展管理 observed pane keeps its single page jump.
     click(button(container, '设置项 扩展管理'))
-    click(button(container, '前往扩展页'))
+    click(button(container, '打开扩展页'))
     expect(onNavigatePage).toHaveBeenCalledWith('扩展')
   })
 })

@@ -9,6 +9,7 @@ import { useState, type ReactNode } from 'react'
 import { clearRelayCooldowns, deriveCrossRelayModelPool, isRelayInCooldown, pickSmartTierSelection, type ModelRoutingTier } from '../../../models/relay-hub-engine.js'
 
 import { Icon } from '../ui/icons.js'
+import { DESKTOP_COPY } from '../ui/copy-catalog.js'
 import {
   type ModelCatalogOutcome,
   type ModelRoutesController,
@@ -86,9 +87,9 @@ export function ModelSelector({ controller, initialDefault, onConfigureModels, b
       aria-haspopup="menu" aria-expanded={open}
       onClick={() => { setOpen(!open); setNotice(null); if (!open) void refresh() }}>
       {binding === true
-        ? <>模型：{bindingLabel} <Icon name="down" size={11} /></>
+        ? <>模型：{bindingLabel} <Icon name="down" size={16} /></>
         : <>{read === null ? (initialDefault !== undefined ? `默认模型 · ${initialDefault}` : '默认模型') : read.kind === 'loading' ? '默认模型读取中…' : catalog === null ? '默认模型未知' : `默认模型 · ${selectionLabel(catalog)}`}
-          {' '}<Icon name="down" size={12} /></>}
+          {' '}<Icon name="down" size={16} /></>}
     </button>
     {open
       ? <>
@@ -103,7 +104,7 @@ export function ModelSelector({ controller, initialDefault, onConfigureModels, b
               {catalog.groups.length === 0
                 ? <p className="settings-observed-note" role="status">目录中没有可用模型。</p>
                 : <>
-                  <div className="composer-chips" aria-label="模型档位与跨中转站快切">
+                  <div className="composer-chips" aria-label="模型档位与备用线路切换">
                     {([['fast', '快速档'], ['balanced', '均衡档'], ['deep', '深度档']] as const).map(([tier, label]) => (
                       <button key={tier} type="button" className="text-button" aria-label={`切换${label.slice(2)}模型`} disabled={busy}
                         onClick={() => {
@@ -118,12 +119,12 @@ export function ModelSelector({ controller, initialDefault, onConfigureModels, b
                       const anyCooling = catalog.groups.some((g) => isRelayInCooldown(g.id))
                       return <>
                         {fb !== null && (catalog.default === null || fb.provider !== catalog.default.provider || fb.model !== catalog.default.model)
-                          ? <button type="button" className="text-button" aria-label="切换备选中转站路由" disabled={busy}
-                            onClick={() => { void choose(fb.provider, fb.model) }}>备选路由({fb.provider})</button>
+                          ? <button type="button" className="text-button" aria-label="切到备用服务商" disabled={busy}
+                            onClick={() => { void choose(fb.provider, fb.model) }}>备用服务商({fb.provider})</button>
                           : null}
                         {anyCooling
-                          ? <button type="button" className="text-button" aria-label="清除路由冷却" disabled={busy}
-                            onClick={() => { clearRelayCooldowns(); setNotice('已清除全部中转站熔断冷却状态。') }}>清除路由冷却</button>
+                          ? <button type="button" className="text-button" aria-label="恢复服务商" disabled={busy}
+                            onClick={() => { clearRelayCooldowns(); setNotice('已恢复全部服务商可用状态。') }}>恢复服务商</button>
                           : null}
                       </>
                     })()}
@@ -138,7 +139,7 @@ export function ModelSelector({ controller, initialDefault, onConfigureModels, b
                     return <div className="composer-chips" aria-label="推理强度切换">
                       {efforts.map((ef) => <button key={ef.id} type="button" className="text-button"
                         aria-label={`切换推理强度 ${ef.id}`} aria-pressed={cur.reasoningEffort === ef.id} disabled={busy}
-                        onClick={() => { void choose(cur.provider, cur.model, ef.id) }}>推理:{ef.name ?? ef.id}{cur.reasoningEffort === ef.id ? ' ✓' : ''}</button>)}
+                        onClick={() => { void choose(cur.provider, cur.model, ef.id) }}>推理:{ef.name ?? ef.id}{cur.reasoningEffort === ef.id ? <Icon name="check" size={16} /> : null}</button>)}
                     </div>
                   })()}
                   {catalog.groups.map(group => <div role="group" aria-label={group.name} key={group.id}
@@ -156,7 +157,7 @@ export function ModelSelector({ controller, initialDefault, onConfigureModels, b
                       aria-label={`选择模型 ${model.name ?? model.id}`} tabIndex={selected ? 0 : -1}
                       disabled={busy} key={model.id}
                       onClick={() => { void choose(group.id, model.id, carryEffort) }}>
-                      <span>{model.name ?? model.id}</span>{selected ? <span aria-hidden="true">✓</span> : null}
+                      <span>{model.name ?? model.id}</span>{selected ? <Icon name="check" size={16} /> : null}
                     </button>
                   })}
                 </div>)}</>}
@@ -165,7 +166,7 @@ export function ModelSelector({ controller, initialDefault, onConfigureModels, b
                   {catalog.failures.map(failure => <p key={failure.id}>{failure.name}：{failure.message}</p>)}
                 </div>
                 : null}
-              <p className="settings-observed-note">这里切换本机默认模型，仅影响下一次请求；不更改当前事项或已有会话回合的模型。</p>
+              <p className="settings-observed-note">{DESKTOP_COPY.composer.modelDefaultHint}</p>
             </>}
           {notice !== null ? <p className="settings-observed-note" role="status">{notice}</p> : null}
           {onConfigureModels !== undefined

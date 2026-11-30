@@ -134,9 +134,9 @@ describe('the workspace-files context submenu (ADR-0311)', () => {
     await click(control(container, '资料'))
     await click(control(container, '工作区文件'))
     await click(control(container, '选择文件 demo.html'))
-    expect(container.textContent).toContain('引用被拒绝：')
+    expect(container.textContent).toContain('引用文件没成功：')
     expect(recentRefusals().some((item) => item.code === 'file-reference-unavailable')).toBe(true) // B3: the code lives in diagnostics, not in page copy
-    expect(container.textContent).toContain('未附加任何内容')
+    expect(container.textContent).toContain('草稿内容已保留')
   })
 
   it('returns to the context root on Left with an empty query', async () => {
@@ -229,9 +229,9 @@ describe('the workspace-files context submenu (ADR-0311)', () => {
     vi.stubGlobal('fetch', fetcher)
     const container = await mount(async () => ({ kind: 'blocked', code: 'projection-read-unavailable' }))
     await click(control(container, '资料'))
-    const legacy = control(container, '工作区文件：不可用')
+    const legacy = control(container, '工作区文件：暂不可用')
     await click(legacy)
-    expect(container.textContent).toContain('工作区文件尚未接通')
+    expect(container.textContent).toContain('请先绑定文件夹后再引用文件')
     expect(fetcher.mock.calls.some(([url]) => url === '/.sage/workspace/files/candidates')).toBe(false)
   })
 })

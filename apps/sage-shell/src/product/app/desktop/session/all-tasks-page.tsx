@@ -230,7 +230,7 @@ export function AllTasksPage({ list, admin, navigate, onOpenMatter, onRestoreMat
     <header className="partition-header">
       <div>
         <h1>全部任务{counts === null ? null : <span className="partition-count">{String(countOf(counts, 'all'))}</span>}</h1>
-        <p className="page-note">事项名册的全部入口：所属工作区、当前状态与最近更新时间。</p>
+        <p className="page-note">查看全部任务，按工作区、状态和更新时间筛选。</p>
       </div>
       {counts === null
         ? null

@@ -91,7 +91,7 @@ export function TurnProcessFooter({ lastTurnEnd, turnProcess, artifactCount, mat
       : null}
     {turnProcess.fileWrites.length > 0
       ? <div className="turn-process-files">
-        <button className="text-button turn-process-toggle" aria-label="执行过程" aria-expanded={open} onClick={() => setOpen((value) => !value)}><Icon name={open ? 'down' : 'chevron'} size={12} />执行过程（{turnProcess.fileWrites.length}）</button>
+        <button className="text-button turn-process-toggle" aria-label="执行过程" aria-expanded={open} onClick={() => setOpen((value) => !value)}><Icon name={open ? 'down' : 'chevron'} size={16} />执行过程（{turnProcess.fileWrites.length}）</button>
         {open
           ? <ul>
             {turnProcess.fileWrites.map((item, index) => <li key={index}>

@@ -55,9 +55,9 @@ const paths = {
 
 export type DesktopIconName = keyof typeof paths
 
-export function Icon({ name, size = 18 }: { readonly name: DesktopIconName; readonly size?: number }): ReactNode {
+export function Icon({ name, size = 16 }: { readonly name: DesktopIconName; readonly size?: number }): ReactNode {
   return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor"
-    strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+    strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
     {paths[name]}
   </svg>
 }

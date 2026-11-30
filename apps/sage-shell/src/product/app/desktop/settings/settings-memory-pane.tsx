@@ -8,6 +8,7 @@ import {
   type MemoryItemEntry,
   type MemoryReadResult,
 } from './memory-directory.js'
+import { DESKTOP_COPY } from '../ui/copy-catalog.js'
 import { explainRefusal } from '../ui/reason-copy.js'
 
 /** S070 (Figma 设置 › 记忆): the personal-memory pane over `/.sage/memory`.
@@ -72,9 +73,9 @@ export function MemoryPane(): ReactNode {
     </section>
   }
   if (snapshot.state !== 'read') {
-    return <section className="settings-observed settings-memory" aria-label="记忆">
-      <header><h2>记忆</h2></header>
-      <p className="settings-observed-note" data-reason={snapshot.code ?? snapshot.state}>本机记忆暂时读不出来；不显示估算内容。</p>
+    return <section className="settings-observed settings-memory" aria-label={DESKTOP_COPY.settings.memoryTitle}>
+      <header><h2>{DESKTOP_COPY.settings.memoryTitle}</h2></header>
+      <p className="settings-observed-note" data-reason={snapshot.code ?? snapshot.state}>{DESKTOP_COPY.common.unavailableFallback}</p>
     </section>
   }
 
@@ -95,7 +96,7 @@ export function MemoryPane(): ReactNode {
       <div className="settings-observed-row">
         <span className="settings-row-text">
           <strong>自动记忆</strong>
-          <small>任务完成后自动提炼稳定信息并经来源、时间、冲突与隐私四项检查进入下方待确认列表，确认后才加入记忆库</small>
+          <small>{DESKTOP_COPY.settings.memoryAutoNote}</small>
         </span>
         <button type="button" role="switch"
           className={`switch-pill${settings.autoMemory ? ' active' : ''}`}
@@ -117,7 +118,7 @@ export function MemoryPane(): ReactNode {
         ? <p className="settings-observed-note" role="status">待确认记忆列表暂时读不出来。</p>
         : snapshot.candidates.length === 0
           ? <p className="settings-observed-note">当前没有待确认的自动记忆候选。</p>
-          : snapshot.candidates.map((cand) => <div className="settings-observed-card settings-memory-item" key={cand.candidateId}>
+          : snapshot.candidates.map((cand) => <div className="settings-memory-item" key={cand.candidateId}>
             <p className="settings-memory-content">{cand.content}</p>
             <div className="settings-observed-row settings-memory-actions">
               <small>
@@ -141,8 +142,8 @@ export function MemoryPane(): ReactNode {
     <section className="settings-observed-group settings-observed-card" aria-label="对话时召回记忆">
       <div className="settings-observed-row">
         <span className="settings-row-text">
-          <strong>对话时召回记忆</strong>
-          <small>发送前从本机记忆与知识库检索相关条目，随消息一起交给模型；索引只在本机</small>
+          <strong>对话时参考记忆</strong>
+          <small>{DESKTOP_COPY.settings.memoryRecallNote}</small>
         </span>
         <button type="button" role="switch"
           className={`switch-pill${settings.recallEnabled ? ' active' : ''}`}
@@ -216,7 +217,7 @@ export function MemoryPane(): ReactNode {
           </button>
         </label>
         : null}
-      {group.rows.map((item) => <div className="settings-observed-card settings-memory-item" key={item.memoryId}>
+      {group.rows.map((item) => <div className="settings-memory-item" key={item.memoryId}>
         {editingId === item.memoryId
           ? <label className="settings-inline-input settings-memory-edit">
             <input type="text" value={editDraft} aria-label={`修改记忆 ${item.memoryId}`}
@@ -266,18 +267,18 @@ export function MemoryPane(): ReactNode {
         : null}
     </section>)}
 
-    {snapshot.proposals === undefined ? null : <section className="settings-observed-group settings-observed-card" aria-label="经验提案">
+    {snapshot.proposals === undefined ? null : <section className="settings-observed-group settings-observed-card" aria-label="经验建议">
       <div className="settings-observed-row">
         <span className="settings-row-text">
-          <strong>经验提案</strong>
-          <small>来自编排页的失败聚类草案；草案不参与对话召回，晋级需要 A03 回归证据引用。</small>
+          <strong>经验建议</strong>
+          <small>从失败步骤总结的改进建议，确认并补充验证记录后可加入长期记忆。</small>
         </span>
       </div>
       {snapshot.proposals === null
-        ? <p className="settings-observed-note" role="status">提案账本读不出来；这不代表没有提案。</p>
+        ? <p className="settings-observed-note" role="status">建议列表暂时没加载出来，请稍后重试。</p>
         : snapshot.proposals.length === 0
           ? <p className="settings-observed-note">还没有提案。</p>
-          : snapshot.proposals.map((proposal) => <div className="settings-observed-card settings-memory-item" key={proposal.proposalId}>
+          : snapshot.proposals.map((proposal) => <div className="settings-memory-item" key={proposal.proposalId}>
             <p className="settings-memory-content">{proposal.content}</p>
             <div className="settings-observed-row settings-memory-actions">
               <small>
@@ -318,6 +319,6 @@ export function MemoryPane(): ReactNode {
     </section>}
 
     {notice !== null ? <p className="settings-observed-note" role="alert">{notice}</p> : null}
-    <p className="settings-observed-note">工作区专属的约定写在工作区规则里，不进入个人记忆。企业账号下，个人记忆只有本人可见。对话中的「记住/忘掉」指令与提炼流程尚未接入；请在本页直接管理条目。</p>
+    <p className="settings-observed-note">每个工作区单独的规则请写在工作区设置里，个人记忆只有你自己可见。</p>
   </section>
 }

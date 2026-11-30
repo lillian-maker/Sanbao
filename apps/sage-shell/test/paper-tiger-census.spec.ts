@@ -59,7 +59,7 @@ describe('AST paper-tiger census and four-stage closure guard (ADR-0429 D21)', (
     // readout itself survives through client.ts / the diagnostics pane.
     const modelSelectorSrc = readFileSync(join(desktopDir, 'composer/model-selector.tsx'), 'utf8')
     expect(modelSelectorSrc).toContain('clearRelayCooldowns()')
-    expect(modelSelectorSrc).toContain('aria-label="清除路由冷却"')
+    expect(modelSelectorSrc).toContain('aria-label="恢复服务商"')
 
     const collabPageSrc = readFileSync(join(desktopDir, 'knowledge/collaboration-page.tsx'), 'utf8')
     expect(collabPageSrc).toContain('filterProjects(readout.projects, filter, query)')

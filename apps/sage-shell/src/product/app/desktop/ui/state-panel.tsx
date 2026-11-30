@@ -25,7 +25,7 @@ export function StatePanel({ tone, icon, title, detail, reason, primary, seconda
   const action = (item: StatePanelAction, variant: 'primary' | 'secondary'): ReactNode => <Button variant={variant}
     {...(item.ariaLabel === undefined ? {} : { 'aria-label': item.ariaLabel })} onClick={item.onClick}>{item.label}</Button>
   return <div className="state-panel" role="status" data-tone={tone} {...(reason === undefined ? {} : { 'data-reason': reason })}>
-    <span className="state-panel-icon" aria-hidden="true"><Icon name={icon} size={20} /></span>
+    <span className="state-panel-icon" aria-hidden="true"><Icon name={icon} size={18} /></span>
     <h3>{title}</h3>
     {detail === undefined ? null : <p>{detail}</p>}
     {primary === undefined && secondary === undefined ? null

@@ -163,7 +163,7 @@ source: human+ai
 
 ### 合入时的固定动作
 
-- ADR 编号：本轮最初用 ADR-0548–0551。活跃分支在 `1a3c6bb1` 占用了 ADR-0548，本轮已顺延并合入该提交。活跃分支再新增 ADR 时，合并前需要再次顺延本轮的 ADR；涉及文件为各篇 ADR 与 Note、`docs/adr/README.md`、`docs/architecture.md`、`ADR-0477` 的指针、`scripts/gate.mjs`、`scripts/gates/sage-architecture-rules.mjs`、`src/base/*.ts` 的注释，`decisions.json` 用脚本重新生成。
+- ADR 编号：本轮最初用 ADR-0548–0551。活跃分支在 `1a3c6bb1` 占用了 ADR-0548，本轮已顺延并合入该提交。**2026-11-30 协调告知**：桌面全应用卖家语文案与视觉改造批占用 [ADR-0575](../adr/ADR-0575.md)（在 `MODULE_ROSTERS` 许可的 `desktop/ui/` 下新增 `copy-catalog.ts`，未改动 `main/` 与 `persistence/`）。后续治理批次（`G-09 AW-03–AW-06`、`G-12`）请从 `ADR-0576` 起顺延编号，`decisions.json` 用脚本重新生成。
 - [ADR-0160](../adr/ADR-0160.md) D1 的约束写「不创建 worktree」。本轮按用户指令在隔离 worktree 执行；该约束是否仅限 BASE 重建批次，未确认。
 
 ## 5a. G-11b 结果

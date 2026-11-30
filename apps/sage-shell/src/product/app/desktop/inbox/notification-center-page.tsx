@@ -108,9 +108,9 @@ export function NotificationCenterPage({ list, navigate, onOpenMatter, onRefresh
         onRefresh?.()
         setNote('已标记为已读。')
       } else if (outcome.kind === 'refused') {
-        setNote(explainRefusal('标记已读被拒绝', outcome.code))
+        setNote(explainRefusal('标记已读没成功', outcome.code))
       } else {
-        setNote('标记已读未完成：通知写入不可用。')
+        setNote('标记已读没成功，请重试。')
       }
     } finally {
       setBusy(false)
@@ -126,11 +126,11 @@ export function NotificationCenterPage({ list, navigate, onOpenMatter, onRefresh
       if (outcome.kind === 'saved') {
         await load()
         onRefresh?.()
-        setNote(outcome.changed === 0 ? '没有可标记的通知。' : `已标记 ${String(outcome.changed)} 条为已读。`)
+        setNote(outcome.changed === 0 ? '没有可标记的提醒。' : `已把 ${String(outcome.changed)} 条提醒设为已读。`)
       } else if (outcome.kind === 'refused') {
-        setNote(explainRefusal('全部已读被拒绝', outcome.code))
+        setNote(explainRefusal('全部已读没成功', outcome.code))
       } else {
-        setNote('全部已读未完成：通知写入不可用。')
+        setNote('全部已读没成功，请重试。')
       }
     } finally {
       setBusy(false)
@@ -150,12 +150,12 @@ export function NotificationCenterPage({ list, navigate, onOpenMatter, onRefresh
         await load()
         onRefresh?.()
         setNote(action === 'confirm'
-          ? (outcome.ticket.endReason === 'succeeded' ? '工单已确认并派发。' : `工单已确认，执行结果：${outcome.ticket.endReason ?? outcome.ticket.state}。`)
-          : '工单已驳回。')
+          ? (outcome.ticket.endReason === 'succeeded' ? '已确认执行。' : `已确认，当前状态：${outcome.ticket.endReason ?? outcome.ticket.state}。`)
+          : '已驳回。')
       } else if (outcome.kind === 'refused') {
-        setNote(explainRefusal('工单操作被拒绝', outcome.code))
+        setNote(explainRefusal('处理没成功', outcome.code))
       } else {
-        setNote('工单操作未完成：域台账不可用。')
+        setNote('处理没成功，请重试。')
       }
     } finally {
       setBusy(false)
@@ -189,9 +189,9 @@ export function NotificationCenterPage({ list, navigate, onOpenMatter, onRefresh
     </div>
     {note === '' ? null : <p className="workspace-note" role="status">{note}</p>}
     {ledger.state === 'loading'
-      ? <p className="workspace-note" role="status">正在读取通知。</p>
+      ? <p className="workspace-note" role="status">正在加载通知…</p>
       : ledger.state === 'unavailable'
-        ? <p className="workspace-note" role="status" data-reason={ledger.reason}>{'通知读取不可用；不据此断言没有通知。'}</p>
+        ? <p className="workspace-note" role="status" data-reason={ledger.reason}>通知没加载出来，请重试。</p>
         : filtered.length === 0
           ? <p className="workspace-note" role="status">{emptyCopy(filter)}</p>
           : <ul className="workspace-list partition-list" aria-label="通知条目">

@@ -109,7 +109,7 @@ describe('desktop settings appearance view', () => {
     })
     const container = await mount(controller)
     expect(container.querySelectorAll('[aria-label="主题风格"] [role="radio"]')).toHaveLength(5)
-    expect(container.textContent).toContain('旧版深色组合')
+    expect(container.textContent).toContain('旧版深色外观')
     const dark = [...container.querySelectorAll<HTMLButtonElement>('[aria-label="外观模式"] [role="radio"]')]
       .find(item => item.textContent?.trim() === '深色')
     expect(dark?.getAttribute('aria-checked')).toBe('true')
@@ -144,8 +144,8 @@ describe('desktop settings appearance view', () => {
       fetcher: async () => Response.json(initial),
     })
     const container = await mount(controller)
-    expect(container.textContent).toContain('主题风格、外观模式与密度在保存并完成权威回读后立即生效')
-    expect(container.textContent).toContain('选择风格只预览，保存或取消后回到权威值')
+    expect(container.textContent).toContain('选择主题风格、明暗和界面松紧，点「保存」生效')
+    expect(container.textContent).toContain('保存前可先预览')
     expect(container.textContent).not.toContain('其余六项仅保存，尚未接入产品显示')
   })
 
@@ -170,7 +170,7 @@ describe('desktop settings appearance view', () => {
     expect(radio(container, '界面密度', '紧凑').getAttribute('aria-checked')).toBe('true')
     expect(document.documentElement.getAttribute('data-sage-style')).toBe('sage')
     expect(document.documentElement.getAttribute('data-sage-theme-requested')).toBe('dark')
-    expect(container.textContent).toContain('主题风格、外观模式与密度在保存并完成权威回读后立即生效')
+    expect(container.textContent).toContain('选择主题风格、明暗和界面松紧，点「保存」生效')
     expect(container.querySelector('[role="status"]')?.textContent).toContain(initial.savedAt)
   })
 
@@ -264,12 +264,12 @@ describe('desktop settings appearance view', () => {
     for (const select of container.querySelectorAll<HTMLSelectElement>('select')) {
       expect(select.disabled).toBe(true)
       expect(select.value).toBe('')
-      expect(select.selectedOptions[0]?.textContent).toBe('未核验')
+      expect(select.selectedOptions[0]?.textContent).toBe('暂不可选')
     }
     for (const card of container.querySelectorAll<HTMLButtonElement>('[aria-label="主题风格"] [role="radio"]')) {
       expect(card.disabled).toBe(true)
     }
-    expect(container.querySelector('[role="status"]')?.textContent).toContain('未核验')
+    expect(container.querySelector('[role="status"]')?.textContent).toContain('暂时没加载到本机显示设置')
     expect(container.textContent).not.toContain('已保存到本设备')
   })
 
@@ -307,7 +307,7 @@ describe('desktop settings appearance view', () => {
       await vi.waitFor(() => expect(controller.snapshot().lastSave).toBe('refused'))
     })
     expect(radio(container, '外观模式', '深色').getAttribute('aria-checked')).toBe('true')
-    expect(container.querySelector('[role="status"]')?.textContent).toContain('保存未确认')
+    expect(container.querySelector('[role="status"]')?.textContent).toContain('没保存成功')
   })
 })
 
@@ -344,7 +344,7 @@ describe('the settings deep-link pane', () => {
       },
     })
     const container = await mount(controller)
-    expect(container.querySelector('[data-sage-language="zh"]')?.textContent).toContain('当前界面语言：简体中文（zh-CN）')
+    expect(container.querySelector('[data-sage-language="zh"]')?.textContent).toContain('当前界面语言：简体中文')
     const select = container.querySelector<HTMLSelectElement>('#device-preferences-language')!
     await act(async () => {
       select.value = 'en'
@@ -373,15 +373,15 @@ describe('the settings leaf region (ADR-0312)', () => {  const LEAVES: readonly 
   it('renders every leaf row with its honest state, source and note', async () => {
     const controller = createDevicePreferencesController({ root: null, createSignal: signal, fetcher: async () => Response.json(initial) })
     const container = await mount(controller, LEAVES)
-    const region = container.querySelector('[aria-label="本机设置叶"]')
+    const region = container.querySelector('[aria-label="技术详情：设备配置状态"]')
     expect(region).not.toBeNull()
     const rows = container.querySelectorAll('.settings-leaf')
     expect(rows).toHaveLength(2)
     expect(rows[0]?.querySelector('strong')?.textContent).toBe('连接')
-    expect(rows[0]?.querySelector('.settings-leaf-state')?.textContent).toBe('已读')
+    expect(rows[0]?.querySelector('.settings-leaf-state')?.textContent).toBe('正常')
     expect(rows[0]?.textContent).toContain('来源：运行时启动观察')
     expect(rows[1]?.querySelector('strong')?.textContent).toBe('桌面宠物')
-    expect(rows[1]?.querySelector('.settings-leaf-state')?.textContent).toBe('未核验')
+    expect(rows[1]?.querySelector('.settings-leaf-state')?.textContent).toBe('待检查')
     expect(rows[1]?.textContent).toContain('provider-not-wired')
     expect(rows[1]?.getAttribute('data-leaf-state')).toBe('unavailable')
     // No write entry exists on any leaf row.
@@ -391,7 +391,7 @@ describe('the settings leaf region (ADR-0312)', () => {  const LEAVES: readonly 
   it('renders no leaf region when the slot is absent', async () => {
     const controller = createDevicePreferencesController({ root: null, createSignal: signal, fetcher: async () => Response.json(initial) })
     const container = await mount(controller)
-    expect(container.querySelector('[aria-label="本机设置叶"]')).toBeNull()
+    expect(container.querySelector('[aria-label="技术详情：设备配置状态"]')).toBeNull()
   })
 
   it('omits the whole slot when the envelope carries a malformed leaf list', () => {

@@ -63,15 +63,15 @@ function MarketDetailView({ entry, onBackToMarket, onInstallExtension }: {
 
   const runMarketInstall = (payload: MarketInstallPayload | undefined) => {
     if (payload === undefined) {
-      setDetailNote('该条目未提供安装载荷——安装通道未接通。')
+      setDetailNote('该扩展暂不支持在线下载，请先查看说明。')
       return
     }
     if (payload.kind === 'skill-files') {
       if (onInstallExtension === undefined) {
-        setDetailNote('安装通道未接通；当前仅展示观测详情结构。')
+        setDetailNote('暂不支持在线安装，请从本地导入技能文件夹。')
         return
       }
-      setDetailNote('技能包写入运行时技能根进行中。')
+      setDetailNote('正在安装技能…')
       onInstallExtension('技能', {
         id: payload.id,
         displayName: payload.displayName,
@@ -80,8 +80,8 @@ function MarketDetailView({ entry, onBackToMarket, onInstallExtension }: {
         catalogRef: payload.id,
       }, (ok, code) => {
         setDetailNote(ok
-          ? `已安装${payload.displayName}：技能文件已写入运行时技能根，技能快照刷新后即可在选择器调用；声明回执已登记。`
-          : `技能安装未生效：${explainRefusal('技能包未写入', code)}`)
+          ? `已安装「${payload.displayName}」，刷新后可在输入框选择使用。`
+          : `安装没成功：${explainRefusal('保存技能文件失败', code)}`)
       })
       return
     }
@@ -94,19 +94,19 @@ function MarketDetailView({ entry, onBackToMarket, onInstallExtension }: {
     void writeDesktopMcp(saveRequest).then((outcome) => {
       if (outcome.kind === 'saved') {
         setDetailNote(cleanToken !== ''
-          ? `已保存并绑定访问凭据（${outcome.server.serverName}）；本机已重封运行代际，下次启动时自动挂载。`
-          : `已保存 ${outcome.server.serverName}；下次启动时挂载。如需认证，可在上方凭据框填入访问密钥重新保存（自动附加 Authorization 请求头），或在「添加自定义 MCP」中补充。`)
+          ? `已保存并绑定密钥（${outcome.server.serverName}），重启应用后生效。`
+          : `已保存 ${outcome.server.serverName}，重启应用后生效。如需认证，可在上方填入访问密钥后重新保存。`)
         return
       }
       if (outcome.kind === 'refused') {
-        setDetailNote(explainRefusal('保存被拒绝', outcome.code))
+        setDetailNote(explainRefusal('保存没成功', outcome.code))
         return
       }
       if (outcome.kind === 'unavailable') {
-        setDetailNote(explainRefusal('MCP 服务不可用', outcome.code, '本次没有生效。'))
+        setDetailNote(explainRefusal('工具连接服务暂时连不上', outcome.code, '本次没有保存。'))
         return
       }
-      setDetailNote('保存结果异常——请在「添加自定义 MCP」中核对后再试。')
+      setDetailNote('保存结果异常，请在「自定义工具连接」里核对后再试。')
     })
   }
 
@@ -324,14 +324,14 @@ export function ExtensionsMarketView({ kind, onKind, onBack, onAddConnector, ins
       : kind === '插件'
       ? <PluginMarketBoard query={q} category={category} pluginRuntime={pluginRuntime} />
       : <>
-        <div className="extensions-empty" role="status" data-reason="market-provider-unavailable">市场服务未接通，本版本未开放。</div>
+        <div className="extensions-empty" role="status" data-reason="market-provider-unavailable">扩展市场即将开放，目前可从本地文件夹导入扩展。</div>
         {storeVerified
           ? (filteredCatalog.length === 0
             ? <div className="market-search-empty" role="region" aria-label="没有匹配的扩展">
               <h2>没有匹配的扩展</h2>
-              <p className="page-note">换个关键词，或切换 Skill、Plugin 与 Connector 查看。</p>
+              <p className="page-note">换个关键词，或切换插件、技能、连接器分类查看。</p>
             </div>
-            : <div className="market-snapshot-grid" role="region" aria-label={`${kind}观测目录快照`}>
+            : <div className="market-snapshot-grid" role="region" aria-label={`${kind}目录`}>
               {filteredCatalog.map((entry) => (
                 <article className="market-snapshot-card" key={entry.name} data-market-entry={entry.name}>
                   <strong>{entry.name}</strong>

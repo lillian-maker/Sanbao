@@ -12,7 +12,7 @@ import { explainRefusal } from '../ui/reason-copy.js'
 
 function proposalTemplate(reason: string, count: number, latestAt: string | null): string {
   const when = latestAt === null ? '时间未记录' : latestAt
-  return `失败「${reason}」在保留的运行记录里出现 ${String(count)} 次（最近 ${when}）。建议：核查相关步骤的指令、依赖与工作区配置后修订该 Playbook。`
+  return `问题「${reason}」出现 ${String(count)} 次（最近 ${when}），建议检查这一步的说明、顺序和文件夹设置。`
 }
 
 export function OrchestrationEvolutionSection({ runs }: { readonly runs: readonly DesktopPlaybookRun[] }): ReactNode {
@@ -23,9 +23,9 @@ export function OrchestrationEvolutionSection({ runs }: { readonly runs: readonl
   const [notice, setNotice] = useState<string | null>(null)
 
   if (report.failedSteps === 0) {
-    return <div aria-label="失败聚类与经验提案">
-      <h3>失败聚类与经验提案</h3>
-      <p className="workspace-note">保留的运行记录里没有失败步骤；这里只统计 Playbook 步级失败。</p>
+    return <div aria-label="失败汇总与改进建议">
+      <h3>失败汇总与改进建议</h3>
+      <p className="workspace-note">运行记录里没有失败的步骤。</p>
     </div>
   }
 
@@ -43,20 +43,20 @@ export function OrchestrationEvolutionSection({ runs }: { readonly runs: readonl
       if (result.state === 'saved') {
         setEditing(null)
         setDraft('')
-        setNotice('提案已保存为草案，未生效；请在 设置 › 记忆 里提交回归证据后批准晋级。')
+        setNotice('已存为改进建议，可在「设置 › 记忆」里确认并启用。')
       } else {
-        setNotice(result.message ?? explainRefusal('提案未保存', result.code ?? result.state))
+        setNotice(result.message ?? explainRefusal('保存建议没成功', result.code ?? result.state))
       }
     } finally {
       setBusy(false)
     }
   }
 
-  return <div aria-label="失败聚类与经验提案">
-    <h3>失败聚类与经验提案</h3>
+  return <div aria-label="失败汇总与改进建议">
+    <h3>失败汇总与改进建议</h3>
     <p className="workspace-note">
-      {`覆盖保留的最新 ${String(report.runsScanned)} 条运行记录（账本上限 512 条，更早的失败不在统计里）；共 ${String(report.failedSteps)} 个失败步骤。`}
-      {report.omittedClusters > 0 ? `另有 ${String(report.omittedClusters)} 类未显示。` : ''}
+      {`已检查最近 ${String(report.runsScanned)} 条记录，共有 ${String(report.failedSteps)} 个失败步骤。`}
+      {report.omittedClusters > 0 ? `另有 ${String(report.omittedClusters)} 类未展开。` : ''}
     </p>
     <ul className="workspace-list" aria-label="失败聚类列表">
       {report.clusters.map((cluster) => <li key={cluster.reason} className="matter-row partition-row">

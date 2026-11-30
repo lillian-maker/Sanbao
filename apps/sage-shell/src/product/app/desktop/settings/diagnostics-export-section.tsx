@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import type { DiagnosticBundle } from '../../../../appservice/contracts.js'
 import { SAGE_REQUEST_TIMEOUT_MS } from '../../../contracts.js'
+import { DESKTOP_COPY } from '../ui/copy-catalog.js'
 import { explainRefusal } from '../ui/reason-copy.js'
 
 /** R12: 诊断包导出。渲染面只取 `label` 与三态——`detail` 从不进入 DOM，因为它是唯一可能
@@ -90,7 +91,7 @@ export function DiagnosticsExportSection(): ReactNode {
   }
   return <section className="diagnostics-export" aria-label="诊断包导出">
     <h2>诊断包</h2>
-    <p className="page-note">诊断包只含版本、平台与检查项结论；不含凭证、机器路径与日志原文。</p>
+    <p className="page-note">{DESKTOP_COPY.settings.diagnosticsNote}</p>
     <button type="button" className="text-button" aria-label="导出诊断包" disabled={busy} onClick={() => { void run() }}>导出诊断包</button>
     {outcome.state === 'failed'
       ? <p className="workspace-note" role="status" data-reason={outcome.reason}>{explainRefusal('诊断包导出失败', outcome.reason)}</p>

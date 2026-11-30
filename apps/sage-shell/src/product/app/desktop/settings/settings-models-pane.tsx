@@ -23,6 +23,7 @@ import {
   PROVIDER_NAMES,
   type ModelProviderId,
 } from './settings-models.js'
+import { DESKTOP_COPY } from '../ui/copy-catalog.js'
 import { explainRefusal } from '../ui/reason-copy.js'
 
 export function ModelsPane({ credential, modelRoutes, routeMetrics, routing }: {
@@ -157,7 +158,7 @@ export function ModelsPane({ credential, modelRoutes, routeMetrics, routing }: {
         const stored = await modelRoutes.saveCredential({ name: apiKeyEnv, value: keyDraft })
         if (stored.kind !== 'saved') {
           setBusy(false)
-          setNotice(`配置已保存；${routeSaveNotice('凭据', stored)}`)
+          setNotice(`配置已保存；${routeSaveNotice('密钥', stored)}`)
           await refresh()
           return
         }
@@ -166,7 +167,7 @@ export function ModelsPane({ credential, modelRoutes, routeMetrics, routing }: {
       leaveForm()
       setEditRoute(null)
       await refresh()
-      setNotice(keyDraft === '' || editRoute.apiKeyEnv === undefined ? '配置已保存；凭据未改动。' : '配置与凭据已保存。')
+      setNotice(keyDraft === '' || editRoute.apiKeyEnv === undefined ? '配置已保存，密钥未改动。' : '配置和密钥已保存。')
       return
     }
     if (derived === undefined || modelIds.length === 0) return
@@ -193,7 +194,7 @@ export function ModelsPane({ credential, modelRoutes, routeMetrics, routing }: {
       const stored = await modelRoutes.saveCredential({ name: editRoute.apiKeyEnv, value: keyDraft })
       if (stored.kind !== 'saved') {
         setBusy(false)
-        setNotice(`配置已保存；${routeSaveNotice('凭据', stored)}`)
+        setNotice(`配置已保存；${routeSaveNotice('密钥', stored)}`)
         await refresh()
         return
       }
@@ -202,14 +203,14 @@ export function ModelsPane({ credential, modelRoutes, routeMetrics, routing }: {
     leaveForm()
     setEditRoute(null)
     await refresh()
-    setNotice(keyDraft === '' ? '配置已保存；凭据未改动。' : '配置与凭据已保存。')
+    setNotice(keyDraft === '' ? '配置已保存，密钥未改动。' : '配置和密钥已保存。')
   }
   const unsetCredential = async (row: ModelRouteRead): Promise<void> => {
     if (modelRoutes === undefined || row.apiKeyEnv === undefined) return
     setRowMenu(null)
     setNotice(null)
     const outcome = await modelRoutes.unsetCredential({ name: row.apiKeyEnv })
-    setNotice(outcome.kind === 'saved' ? `已清除凭据（${row.apiKeyEnv}）。` : routeSaveNotice('清除凭据', outcome))
+    setNotice(outcome.kind === 'saved' ? `已清除密钥（${row.apiKeyEnv}）。` : routeSaveNotice('清除密钥', outcome))
     await refresh()
   }
   const addModelId = (): void => {
@@ -225,12 +226,12 @@ export function ModelsPane({ credential, modelRoutes, routeMetrics, routing }: {
     setEndpoint(preset.endpoint)
     const nextModels = parseBatchModelInput(preset.models.join(','))
     setModelIds(nextModels)
-    setNotice(`已套用「${preset.label}」预设（共纳入 ${String(nextModels.length)} 个模型）。`)
+    setNotice(`已填入「${preset.label}」模板（共 ${String(nextModels.length)} 个模型）。`)
   }
   const applyMagpieImport = (): void => {
     const parsed = parseMagpieImportPayload(importDraft)
     if (!parsed.ok) {
-      setNotice(`导入解析未通过：${parsed.reason}`)
+      setNotice(`没能识别这段配置：${parsed.reason}`)
       return
     }
     setCatalogRoute(null)
@@ -241,7 +242,7 @@ export function ModelsPane({ credential, modelRoutes, routeMetrics, routing }: {
     setModelIds(nextModels)
     if (parsed.apiKey !== undefined && parsed.apiKey !== '') setKeyDraft(parsed.apiKey)
     setImportDraft('')
-    setNotice(`已解析并填入中转站「${parsed.displayName}」（端点 ${parsed.endpoint}，共 ${String(nextModels.length)} 个模型）。`)
+    setNotice(`已填入「${parsed.displayName}」（${parsed.endpoint}，共 ${String(nextModels.length)} 个模型）。`)
   }
   const syncDiscoveredModels = async (row: ModelRouteRead): Promise<void> => {
     if (busy || modelRoutes === undefined || row.baseURL === null) return
@@ -263,9 +264,9 @@ export function ModelsPane({ credential, modelRoutes, routeMetrics, routing }: {
     setBusy(false)
     if (saved.kind === 'saved') {
       await refresh()
-      setNotice(`已将远端探测到的模型批量同步至中转站「${row.route}」（当前共 ${String(merged.length)} 个模型）。`)
+      setNotice(`已导入「${row.route}」可用的 ${String(merged.length)} 个模型。`)
     } else {
-      setNotice(routeSaveNotice('同步探测模型', saved))
+      setNotice(routeSaveNotice('导入模型', saved))
     }
   }
   const submitAdd = async (): Promise<void> => {
@@ -285,13 +286,13 @@ export function ModelsPane({ credential, modelRoutes, routeMetrics, routing }: {
       const stored = await modelRoutes.saveCredential({ name: apiKeyEnv, value: keyDraft })
       setBusy(false)
       if (stored.kind !== 'saved') {
-        setNotice(`配置已保存；${routeSaveNotice('凭据', stored)}`)
+        setNotice(`配置已保存；${routeSaveNotice('密钥', stored)}`)
         await refresh()
         return
       }
       leaveForm()
       await refresh()
-      setNotice('已保存、未测试：保存不触发供应商请求；真实调用只在显式「测试连接」后发生。')
+      setNotice('已保存。需要验证通不通，请点「测试连接」。')
       return
     }
     if (!canSubmit || derived === undefined) return
@@ -314,8 +315,8 @@ export function ModelsPane({ credential, modelRoutes, routeMetrics, routing }: {
     const stored = await modelRoutes.saveCredential({ name: derived.apiKeyEnv, value: keyDraft })
     setBusy(false)
     if (stored.kind !== 'saved') {
-      // 部分失败不显示整项完成：配置已入档，凭据未保存按名回报，对话框保留。
-      setNotice(`配置已保存；${routeSaveNotice('凭据', stored)}`)
+      // 部分失败不显示整项完成：配置已入档，密钥未保存按名回报，对话框保留。
+      setNotice(`配置已保存；${routeSaveNotice('密钥', stored)}`)
       await refresh()
       return
     }
@@ -351,7 +352,7 @@ export function ModelsPane({ credential, modelRoutes, routeMetrics, routing }: {
       const stored = await modelRoutes.saveCredential({ name: INSTANCE_CREDENTIAL_NAME, value: keyDraft })
       if (stored.kind !== 'saved') {
         setBusy(false)
-        setNotice(`模型范围已保存；${routeSaveNotice('凭据', stored)}`)
+        setNotice(`模型范围已保存；${routeSaveNotice('密钥', stored)}`)
         return
       }
     }
@@ -378,7 +379,7 @@ export function ModelsPane({ credential, modelRoutes, routeMetrics, routing }: {
     const outcome = await modelRoutes.removeRoute({ route })
     if (outcome.kind === 'saved') {
       setLastDeletedRoute(snapshotRow !== undefined && snapshotRow.baseURL !== null ? snapshotRow : null)
-      setNotice(`已移除模型路由「${route}」。`)
+      setNotice(`已移除模型服务商「${route}」。`)
     } else {
       setNotice(routeSaveNotice('删除', outcome))
     }
@@ -401,23 +402,21 @@ export function ModelsPane({ credential, modelRoutes, routeMetrics, routing }: {
     })
     if (saved.kind === 'saved') {
       setLastDeletedRoute(null)
-      setNotice(`已撤销删除并恢复路由「${target.route}」（配置已恢复，凭据请按需核验）。`)
+      setNotice(`已恢复模型服务商「${target.route}」，请确认密钥是否仍有效。`)
       await refresh()
     } else {
       setNotice(routeSaveNotice('恢复配置', saved))
     }
   }
   const routes = listRead !== null && listRead.kind === 'read' ? listRead.routes : null
-  return <section className="settings-observed settings-models" aria-label="模型">
+  return <section className="settings-observed settings-models" aria-label={DESKTOP_COPY.settings.modelsTitle}>
     <header className="settings-models-heading">
       <div>
-        <h2>模型</h2>
-        {modelRoutes !== undefined
-          ? <p>使用自有 API Key 管理自定义模型。保存不会请求供应商；「测试连接」会显式发起一次请求。</p>
-          : <p>使用自有 API Key 管理自定义模型。自定义模型编辑器尚未接线：不录入、不校验、不保存。</p>}
+        <h2>{DESKTOP_COPY.settings.modelsTitle}</h2>
+        <p>{DESKTOP_COPY.settings.modelsSubtitle}</p>
       </div>
       <button type="button" className="primary-button" aria-label="添加模型"
-        onClick={() => { setProvider(defaultProvider); setPanel(null); setNotice(null); setFormOpen(true) }}><Icon name="plus" size={13} />添加模型</button>
+        onClick={() => { setProvider(defaultProvider); setPanel(null); setNotice(null); setFormOpen(true) }}><Icon name="plus" size={16} />添加模型</button>
     </header>
     {credential !== undefined ? <InstanceCredentialCard controller={credential} /> : null}
     {routes !== null && routes.length > 0
@@ -428,13 +427,13 @@ export function ModelsPane({ credential, modelRoutes, routeMetrics, routing }: {
             <div className="settings-models-row-main">
               <strong>{row.displayName ?? row.route}</strong>
               <span className="settings-models-row-sub">{row.catalog === true || row.baseURL === null
-                ? '内置目录 · 端点与模型来自已安装目录'
+                ? '内置目录 · 预设地址与模型'
                 : `${routeKindLabel(row.api ?? '')} · ${row.baseURL}`}</span>
-              <span className="settings-models-row-meta">模型 {row.modelCount} 个{row.apiKeyEnv === undefined ? '' : ` · 凭据 ${row.credential?.configured === true ? '已设置' : '未设置'}（${row.apiKeyEnv}）`}</span>
+              <span className="settings-models-row-meta">模型 {row.modelCount} 个{row.apiKeyEnv === undefined ? '' : ` · 密钥 ${row.credential?.configured === true ? '已设置' : '未设置'}（${row.apiKeyEnv}）`}</span>
               {row.baseURL !== null && (row.test?.modelIds?.length ?? 0) > 0
-                ? <button type="button" className="text-button" aria-label={`同步探测模型 ${row.route}`} disabled={busy}
+                ? <button type="button" className="text-button" aria-label={`导入模型 ${row.route}`} disabled={busy}
                   onClick={() => { void syncDiscoveredModels(row) }}>
-                  一键纳入远端探测的 {String(row.test!.modelIds!.length)} 个模型
+                  导入探测到的 {String(row.test!.modelIds!.length)} 个模型
                 </button>
                 : null}
             </div>
@@ -456,8 +455,8 @@ export function ModelsPane({ credential, modelRoutes, routeMetrics, routing }: {
                       {testingRoute === row.route ? '测试中…' : '测试连接'}
                     </button>
                     {row.apiKeyEnv !== undefined && row.credential?.configured === true
-                      ? <button type="button" role="menuitem" aria-label={`清除凭据 ${row.route}`}
-                        onClick={() => { void unsetCredential(row) }}>清除凭据</button>
+                      ? <button type="button" role="menuitem" aria-label={`清除密钥 ${row.route}`}
+                        onClick={() => { void unsetCredential(row) }}>清除密钥</button>
                       : null}
                     {row.baseURL !== null
                       ? <button type="button" role="menuitem" aria-label={`导出Magpie链接 ${row.route}`}
@@ -482,8 +481,8 @@ export function ModelsPane({ credential, modelRoutes, routeMetrics, routing }: {
                             setRowMenu(null)
                             const firstModel = row.modelIds![0]!
                             void modelRoutes?.setDefault({ provider: row.route, model: firstModel }).then((res) => {
-                              if (res?.kind === 'set') setNotice(`已将中转站「${row.route}」的首选模型 ${firstModel} 设为本机默认模型。`)
-                              else setNotice(explainRefusal('设为默认模型未完成', res?.kind === 'refused' ? res.code : 'unreachable'))
+                              if (res?.kind === 'set') setNotice(`已把「${row.route}」的首选模型 ${firstModel} 设为默认模型。`)
+                              else setNotice(explainRefusal('设为默认模型没成功', res?.kind === 'refused' ? res.code : 'unreachable'))
                             })
                           }}>设首模型为默认</button>
                         {(row.modelIds ?? []).slice(0, 8).map((mId) => (
@@ -508,13 +507,13 @@ export function ModelsPane({ credential, modelRoutes, routeMetrics, routing }: {
         })}
       </ul>
       : routes === null && listRead !== null && listRead.kind === 'unavailable'
-        ? <p className="settings-observed-note" role="status" data-reason={listRead.code}>模型列表暂时读不出来。</p>
-        : <p className="settings-models-empty">暂无自定义模型，点击添加模型开始使用</p>}
+        ? <p className="settings-observed-note" role="status" data-reason={listRead.code}>模型列表没加载出来，请重试。</p>
+        : <p className="settings-models-empty">{DESKTOP_COPY.settings.modelsEmpty}</p>}
     {notice !== null && !formOpen
       ? <div className="settings-observed-note-bar">
         <p className="settings-observed-note" role="status">{notice}</p>
         {lastDeletedRoute !== null
-          ? <button type="button" className="text-button" aria-label="撤销删除模型路由"
+          ? <button type="button" className="text-button" aria-label="恢复已删除的模型"
             onClick={() => { void restoreDeletedRoute() }}>
             撤销删除并恢复「{lastDeletedRoute.route}」
           </button>
@@ -573,7 +572,7 @@ export function ModelsPane({ credential, modelRoutes, routeMetrics, routing }: {
                           setCatalogRoute(null)
                           setPanel(null)
                         }}>
-                        <span>{name}</span>{selected ? <span aria-hidden="true">✓</span> : null}
+                        <span>{name}</span>{selected ? <Icon name="check" size={16} /> : null}
                       </button>
                     })}
                   </div>
@@ -586,7 +585,7 @@ export function ModelsPane({ credential, modelRoutes, routeMetrics, routing }: {
                       return <button type="button" role="option" aria-selected={selected}
                         tabIndex={selected ? 0 : -1} key={entry.provider}
                         onClick={() => { setCatalogRoute(entry.provider); setPanel(null) }}>
-                        <span>{entry.displayName}</span>{selected ? <span aria-hidden="true">✓</span> : null}
+                        <span>{entry.displayName}</span>{selected ? <Icon name="check" size={16} /> : null}
                       </button>
                     })}
                   </div>
@@ -594,14 +593,14 @@ export function ModelsPane({ credential, modelRoutes, routeMetrics, routing }: {
               </ModelSelectMenu>
             </div>
             {!catalogMode && !compatible && panel === null && modelRoutes !== undefined
-              ? <div className="composer-chips" aria-label="国内外中转站与厂商一键配置">
+              ? <div className="composer-chips" aria-label="常用模型服务商快速填入">
                 {RELAY_HUB_PRESETS.map((preset) => <button key={preset.presetId} type="button" className="text-button"
-                  aria-label={`一键配置 ${preset.presetId}`} onClick={() => applyRelayPreset(preset)}>{preset.label}</button>)}
+                  aria-label={`快速填入 ${preset.presetId}`} onClick={() => applyRelayPreset(preset)}>{preset.label}</button>)}
               </div>
               : null}
             {catalogMode
               ? <div className="settings-models-field">
-                <p className="settings-observed-note">这个供应商使用内置目录的端点和模型，只需要 API Key。</p>
+                <p className="settings-observed-note">这个服务商已预设接口地址和模型列表，填好 API Key 就能用。</p>
               </div>
               : compatible
               ? <>
@@ -616,7 +615,7 @@ export function ModelsPane({ credential, modelRoutes, routeMetrics, routing }: {
                         return <button type="button" role="option" aria-selected={selected}
                           tabIndex={selected ? 0 : -1} key={option}
                           onClick={() => { setApiType(option); setPanel(null) }}>
-                          <span>{option}</span>{selected ? <span aria-hidden="true">✓</span> : null}
+                          <span>{option}</span>{selected ? <Icon name="check" size={16} /> : null}
                         </button>
                       })}
                     </ModelSelectMenu>
@@ -646,20 +645,20 @@ export function ModelsPane({ credential, modelRoutes, routeMetrics, routing }: {
                         disabled={modelDraft.trim() === '' || modelIds.length >= 64}
                         onClick={addModelId}>添加 Model ID</button>
                     </div>
-                    <div className="composer-chips" aria-label="中转站与多模型批量预设">
+                    <div className="composer-chips" aria-label="常用服务商模板">
                       {RELAY_HUB_PRESETS.map((preset) => <button key={preset.presetId} type="button" className="text-button"
-                        aria-label={`套用中转站预设 ${preset.presetId}`} onClick={() => applyRelayPreset(preset)}>{preset.label}</button>)}
+                        aria-label={`填入服务商模板 ${preset.presetId}`} onClick={() => applyRelayPreset(preset)}>{preset.label}</button>)}
                       {modelIds.length > 0
                         ? <button type="button" className="text-button" aria-label="清空已录入模型" onClick={() => setModelIds([])}>清空({String(modelIds.length)})</button>
                         : null}
                     </div>
                     <div className="settings-models-modelid">
-                      <input type="text" className="settings-models-text" aria-label="导入Magpie或中转站配置"
-                        placeholder="粘贴 magpie://import?... 链接或中转站 JSON 一键填入端点与多模型"
+                      <input type="text" className="settings-models-text" aria-label="导入配置链接或 JSON"
+                        placeholder="粘贴服务商分享链接或配置 JSON，自动填入接口与模型"
                         value={importDraft} autoComplete="off" spellCheck={false}
                         onChange={(e) => setImportDraft(e.currentTarget.value)} />
-                      <button type="button" className="text-button" aria-label="解析并填入中转站配置"
-                        disabled={importDraft.trim() === ''} onClick={applyMagpieImport}>解析导入</button>
+                      <button type="button" className="text-button" aria-label="导入配置"
+                        disabled={importDraft.trim() === ''} onClick={applyMagpieImport}>导入配置</button>
                     </div>
                     {modelIds.length > 0
                       ? <ul className="settings-models-modelids" aria-label="已录入 Model ID">
@@ -683,7 +682,7 @@ export function ModelsPane({ credential, modelRoutes, routeMetrics, routing }: {
                     {(provider === 'deepseek' ? DEEPSEEK_TYPE_OPTIONS : ['套餐额度']).map(option =>
                       <button type="button" role="option" aria-selected="true" tabIndex={0} key={option}
                         onClick={() => setPanel(null)}>
-                        <span>{option}</span><span aria-hidden="true">✓</span>
+                        <span>{option}</span><Icon name="check" size={16} />
                       </button>)}
                   </ModelSelectMenu>
                 </div>
@@ -738,13 +737,13 @@ export function ModelsPane({ credential, modelRoutes, routeMetrics, routing }: {
                     placeholder="请输入 API Key" value={keyDraft} autoComplete="off" spellCheck={false}
                     onChange={event => setKeyDraft(event.currentTarget.value)} />
                   <p className="settings-observed-note">{editRoute === null && !(deepseekWired && credentialConfigured === true)
-                    ? '此值保存到本机凭据文件层，不回显；保存本身不触发任何供应商请求。'
-                    : '留空则保留现有凭据；填入新值则覆盖。此值不回显。'}</p>
+                    ? '密钥只保存在这台电脑上，保存后不显示明文，也不会立即发请求。'
+                    : '留空则保留现有密钥，输入新值会覆盖原密钥。'}</p>
                 </>
                 : <>
                   <input id="models-api-key-readonly" type="password" aria-label="API Key"
                     placeholder="请输入 API Key" value="" readOnly autoComplete="off" spellCheck={false} />
-                  <p className="settings-observed-note">API Key 未接线：不会录入或保存任何凭据。</p>
+                  <p className="settings-observed-note">此页面仅展示，当前不可录入或保存密钥。</p>
                 </>}
             </div>
             {notice !== null ? <p className="settings-observed-note" role="status">{notice}</p> : null}

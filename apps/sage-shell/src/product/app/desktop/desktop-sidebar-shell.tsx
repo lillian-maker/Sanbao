@@ -8,6 +8,7 @@ import type { Page } from './desktop-home-content.js'
 import { DEVICE_PREFERENCE_OPTIONS, DEVICE_PREFERENCE_OPTION_LABELS, type DevicePreferencePatch, type DevicePreferencesController } from './settings/device-preferences.js'
 import { Icon, SageBrandLogo, SageBrandMark, type DesktopIconName } from './ui/icons.js'
 import type { DesktopReadState } from './session/session-controller.js'
+import { DESKTOP_COPY } from './ui/copy-catalog.js'
 import { explainRefusal } from './ui/reason-copy.js'
 import { workspaceGlyph, workspaceTone } from './workspace/workspace-appearance.js'
 
@@ -28,23 +29,18 @@ const navigation = [
 export function ReadStatus({ state, retry, busy }: { readonly state: DesktopReadState; readonly retry: () => void; readonly busy: boolean }): ReactNode {
   let content: ReactNode
   switch (state.kind) {
-    case 'loading': content = <><strong>正在读取服务状态</strong><span>草稿可继续编辑。</span></>; break
-    // ADR-0401 exposed a state the generic wording made unusable: after a failed turn the matter
-    // gets a NEW revision, so the renderer's cached context generation no longer matches and every
-    // projection read answers `projection-read-stale`. "重新读取" cannot fix that — the generation
-    // is the stale part — so the honest instruction is to re-select the matter. Naming that action
-    // is the whole difference between a blocked screen and a recoverable one.
+    case 'loading': content = <><strong>{DESKTOP_COPY.shell.statusLoadingTitle}</strong><span>{DESKTOP_COPY.shell.statusLoadingHint}</span></>; break
     case 'blocked': content = state.code === 'projection-read-stale'
-      ? <><strong>事项已更新，需要重新选择</strong><span>本轮的修订已变化（失败后重新确认会产生新修订），当前页面持有的上下文已过期。请在「全部任务」中重新打开该事项，再继续操作。</span></>
+      ? <><strong>{DESKTOP_COPY.shell.statusStaleTitle}</strong><span>{DESKTOP_COPY.shell.statusStaleHint}</span></>
       : state.code.startsWith('identity')
-        ? <><strong>尚未登录</strong><span data-reason={state.code}>状态读取需要登录身份；打开「账号与设置」完成登录后重新读取。</span></>
-        : <><strong>读取被拒绝</strong><span data-reason={state.code}>服务未允许本次状态读取；原因可在「帮助与诊断」查看。</span></>; break
-    case 'unavailable': content = <><strong>服务状态不可用</strong><span>未能取得可用读数，可以重新读取。</span></>; break
-    case 'read': content = <><strong>运行时状态：{({ ready: '已连接', recovering: '恢复中', unavailable: '不可用' } as const)[state.runtime.status]}</strong><span>{state.runtime.message}</span></>; break
+        ? <><strong>{DESKTOP_COPY.shell.statusSignedOutTitle}</strong><span data-reason={state.code}>{DESKTOP_COPY.shell.statusSignedOutHint}</span></>
+        : <><strong>{DESKTOP_COPY.shell.statusBlockedTitle}</strong><span data-reason={state.code}>{DESKTOP_COPY.shell.statusBlockedHint}</span></>; break
+    case 'unavailable': content = <><strong>{DESKTOP_COPY.shell.statusUnavailableTitle}</strong><span>{DESKTOP_COPY.shell.statusUnavailableHint}</span></>; break
+    case 'read': content = <><strong>服务状态：{({ ready: '已连接', recovering: '恢复中', unavailable: '未连接' } as const)[state.runtime.status]}</strong><span>{state.runtime.message}</span></>; break
   }
   return <section className="desktop-read" data-desktop-read={state.kind} aria-label="服务状态">
     <div id="desktop-read-status" role="status" aria-live="polite">{content}</div>
-    <button id="desktop-read-retry" className="text-button" aria-label="重新读取状态" disabled={busy || state.kind === 'loading'} onClick={retry}>重新读取</button>
+    <button id="desktop-read-retry" className="text-button" aria-label="重试连接" disabled={busy || state.kind === 'loading'} onClick={retry}>{DESKTOP_COPY.common.retry}</button>
   </section>
 }
 
@@ -105,16 +101,16 @@ export function UsageEntry({ page, monitor, onOpenUsage }: { readonly page?: Pag
     {open ? <div className="small-menu usage-menu" ref={dialog} tabIndex={-1} role="dialog" aria-label="用量"
       data-usage-monitor={monitor?.state ?? 'unverified'}>
       <p className="usage-heading">套餐额度</p>
-      <p className="usage-row" role="status" data-reason="usage-provider-unavailable">本版本暂不显示套餐用量</p>
+      <p className="usage-row" role="status" data-reason="usage-provider-unavailable">{DESKTOP_COPY.shell.usageNotReady}</p>
       {monitorStatus !== null ? <p className="usage-row">{monitorStatus}</p> : null}
       {usageLine !== null ? <p className="usage-row" aria-label="本轮 tokens">{usageLine}</p> : null}
       {contextLine !== null ? <p className="usage-row" aria-label="上下文构成">{contextLine}</p> : null}
       <p className="usage-heading">资源包</p>
-      <p className="usage-row">本版本暂不显示资源包用量</p>
+      <p className="usage-row">{DESKTOP_COPY.shell.usageNotReady}</p>
       <div className="usage-actions">
         <button type="button" className="text-button" aria-label="用量详情"
           disabled={onOpenUsage === undefined}
-          onClick={() => { if (onOpenUsage === undefined) { setNote('用量详情暂时打不开。'); return } setOpen(false); onOpenUsage() }}>详情</button>
+          onClick={() => { if (onOpenUsage === undefined) { setNote(DESKTOP_COPY.shell.usageDetailUnavailable); return } setOpen(false); onOpenUsage() }}>查看详情</button>
       </div>
       {note !== '' ? <p className="usage-row" role="status">{note}</p> : null}
     </div> : null}
@@ -265,26 +261,26 @@ export function AccountEntry({ account, navigate, preferences, diagnostics }: { 
     ? ({ 'signed-in': '已登录', 'signed-out': '未登录', pending: '登录中' } as const)[account.read.state.auth]
     : '身份状态未知'
   const runtime = account.read.kind === 'read'
-    ? ({ ready: '已连接', recovering: '恢复中', unavailable: '不可用' } as const)[account.read.state.runtime]
+    ? ({ ready: '已连接', recovering: '恢复中', unavailable: '未连接' } as const)[account.read.state.runtime]
     : null
   return <div className="account-root" ref={root} onKeyDown={open ? keys : undefined}
     onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false) }}>
     <button className="account-row" ref={opener} aria-label="账号与设置" title="账号与设置" aria-haspopup="menu"
       aria-expanded={open} aria-controls={open ? 'sage-account-menu' : undefined}
       onClick={() => { if (open) close(); else setOpen(true) }}>
-      <span className="avatar" aria-hidden="true">S</span><span><strong>账号与设置</strong><small>{identity}</small></span><Icon name="down" size={14} />
+      <span className="avatar" aria-hidden="true">S</span><span><strong>账号与设置</strong><small>{identity}</small></span><Icon name="down" size={16} />
     </button>
     {open && <div className="small-menu account-menu sg-account-menu" id="sage-account-menu" ref={menu} role="menu" aria-label="账号菜单">
       <div className="sg-account-profile">
         <span className="avatar sg-account-avatar" aria-hidden="true">S</span>
         <div>
           <strong>Sage 桌面账号</strong>
-          <small className="account-menu-status">身份：{identity}{runtime === null ? '' : ` · 运行时：${runtime}`}</small>
+          <small className="account-menu-status">账号：{identity}{runtime === null ? '' : ` · 服务：${runtime}`}</small>
         </div>
       </div>
       <div className="sg-plan">
         <strong>套餐状态</strong>
-        <p>用量待同步</p>
+        <p>{DESKTOP_COPY.shell.usageNotReady}</p>
       </div>
       {account.read.kind === 'read' && (account.read.state.identityFailure === 'identity-refresh-unavailable'
         || account.read.state.identityFailure === 'identity-refresh-rejected')
@@ -299,7 +295,7 @@ export function AccountEntry({ account, navigate, preferences, diagnostics }: { 
       {account.read.kind === 'read' && account.read.state.auth === 'pending' && <button type="button" className="sg-menu-item" role="menuitem" aria-label="重新读取身份状态"
         disabled={account.busy} onClick={() => { void account.onRefresh() }}><Icon name="refresh" size={18} />重新读取身份状态</button>}
       <button type="button" className="sg-menu-item" role="menuitem" aria-label="外观" aria-haspopup="menu" aria-expanded={appearanceOpen}
-        onClick={() => setAppearanceOpen(value => !value)}><Icon name="theme" size={18} />外观<Icon name="right" size={14} /></button>
+        onClick={() => setAppearanceOpen(value => !value)}><Icon name="theme" size={18} />外观<Icon name="right" size={16} /></button>
       {appearanceOpen && <div className="small-menu appearance-menu" role="menu" aria-label="快捷外观">
         {preferenceState.read.kind !== 'read'
           ? <p className="appearance-note" data-reason={preferenceState.read.code ?? 'device-preferences-unavailable'}>偏好暂时读不出来。</p>
@@ -316,7 +312,7 @@ export function AccountEntry({ account, navigate, preferences, diagnostics }: { 
           </label>)}
       </div>}
       <button type="button" className="sg-menu-item" role="menuitem" aria-label="检查更新"
-        onClick={() => setUpdateNote('当前版本不包含应用内更新；新版本请通过分发渠道获取。')}><Icon name="refresh" size={18} />检查更新</button>
+        onClick={() => setUpdateNote(DESKTOP_COPY.shell.updateUnavailable)}><Icon name="refresh" size={18} />检查更新</button>
       {updateNote !== null && <p className="account-menu-status" role="status">{updateNote}</p>}
       <button type="button" className="sg-menu-item" role="menuitem" aria-label="关于 Sage"
         onClick={openAbout}><Icon name="info" size={18} />关于 Sage</button>
@@ -398,8 +394,8 @@ export function Sidebar({ page, navigate, account, preferences, workspaceTitle, 
     setWsDialogBusy(false)
     if (outcome.state === 'settled') { closeWsDialog(); return }
     setWsDialogNote(outcome.state === 'refused'
-      ? explainRefusal('操作被拒绝', outcome.code, '——工作区状态未改变。')
-      : '操作结果未知（网络或超时）——请重新读取侧栏确认工作区状态，勿重复提交。')
+      ? explainRefusal('无法修改工作区', outcome.code, '工作区没有改动。')
+      : '还没收到确认结果，请刷新侧栏后再试，不要重复操作。')
   }
   // Figma 25: the task-row context menu, its move-to-workspace expansion, and the
   // rename/archive dialog. Every item maps to a real write — nothing renders without
@@ -482,7 +478,7 @@ export function Sidebar({ page, navigate, account, preferences, workspaceTitle, 
       : { op: 'archive', matterRef: matterDialog.matterRef, ground: matterArchiveGround })
     setMatterDialogBusy(false)
     if (result.ok) { setMatterDialog(null); return }
-    setMatterDialogNote(explainRefusal('操作未受理', result.code ?? 'unknown', '——任务状态未改变，请重新读取侧栏确认。'))
+    setMatterDialogNote(explainRefusal('操作没成功', result.code ?? 'unknown', '任务没有改动，请刷新侧栏核对。'))
   }
   // Frame 102: below 860 the sidebar is an icon rail; ⌘\ must widen it back to 256px. The page's
   // own ⌘\ handler leaves the narrow case to this component (it only clicks when >=860).
@@ -540,7 +536,7 @@ export function Sidebar({ page, navigate, account, preferences, workspaceTitle, 
               setMatterArchiveGround('completed')
               setMatterDialog({ kind: 'archive', matterRef: item.matterRef as string, title: item.title })
               setMatterDialogNote('')
-            }}><Icon name="archive" size={13} /></span>
+            }}><Icon name="archive" size={16} /></span>
         : null}
     </button>
   }
@@ -617,15 +613,15 @@ export function Sidebar({ page, navigate, account, preferences, workspaceTitle, 
                       })
                     }}><span className="sidebar-tree-ws-glyph" aria-hidden="true"
                       {...(group.icon === undefined ? {} : { 'data-icon': group.icon })}
-                      {...(workspaceTone(group.color) === undefined ? {} : { 'data-tone': workspaceTone(group.color) })}><Icon name={workspaceGlyph(group.icon)} size={15} /></span><span>{group.label}</span></button>
+                      {...(workspaceTone(group.color) === undefined ? {} : { 'data-tone': workspaceTone(group.color) })}><Icon name={workspaceGlyph(group.icon)} size={16} /></span><span>{group.label}</span></button>
                   {group.key !== '__unassigned__' && onNewInWorkspace !== undefined
                     ? <button type="button" className="icon-button sidebar-tree-workspace-menu-btn" aria-label={`在 ${group.label} 新建任务`} title="在此工作区新建任务（⌘⇧N）"
-                      onClick={() => onNewInWorkspace(group.key, group.label)}><Icon name="compose" size={13} /></button>
+                      onClick={() => onNewInWorkspace(group.key, group.label)}><Icon name="compose" size={16} /></button>
                     : null}
                   {workspaceMutable
                     ? <button type="button" className="icon-button sidebar-tree-workspace-menu-btn" aria-label={`工作区 ${group.label} 操作`}
                       aria-haspopup="menu" aria-expanded={wsMenu === group.key}
-                      onClick={() => { setWsMenu((current) => current === group.key ? null : group.key); setWsDialogNote('') }}><Icon name="more" size={14} /></button>
+                      onClick={() => { setWsMenu((current) => current === group.key ? null : group.key); setWsDialogNote('') }}><Icon name="more" size={16} /></button>
                     : null}
                 </div>
                 {hoveredWs === group.key && wsMenu !== group.key
@@ -665,7 +661,7 @@ export function Sidebar({ page, navigate, account, preferences, workspaceTitle, 
           </>
           : workspaceTitle === undefined
             ? null
-            : <button className="sidebar-row workspace-row" aria-label={`工作区 ${workspaceTitle}`} title={workspaceTitle} onClick={() => navigate('工作区')}><span className="workspace-mark"><Icon name="folder" size={14} /></span><span>{workspaceTitle}</span><Icon name="down" size={12} /></button>}
+            : <button className="sidebar-row workspace-row" aria-label={`工作区 ${workspaceTitle}`} title={workspaceTitle} onClick={() => navigate('工作区')}><span className="workspace-mark"><Icon name="folder" size={16} /></span><span>{workspaceTitle}</span><Icon name="down" size={16} /></button>}
       </div>
       <div className="sidebar-bottom">
         <UsageEntry page={page} {...(monitor === undefined ? {} : { monitor })} {...(onOpenUsage === undefined ? {} : { onOpenUsage })} />

@@ -65,9 +65,9 @@ describe('the composer submit gate', () => {
     const parsed = parseDesktopSession({ ...desktopSessionPayload(), capability: capability(false) })
     expect(parsed?.canSubmit).toBe(false)
     expect(parsed?.submitBlocked).toBe('capability-unverified')
-    expect(SUBMIT_GATE_SENTENCE['capability-unverified']).toContain('未核验')
+    expect(SUBMIT_GATE_SENTENCE['capability-unverified']).toContain('服务还在准备中')
     expect(SUBMIT_GATE_SENTENCE['capability-unverified']).not.toContain('稍后重试')
-    expect(SUBMIT_GATE_LABEL['capability-unverified']).toBe('能力清单未核验')
+    expect(SUBMIT_GATE_LABEL['capability-unverified']).toBe('服务准备中')
   })
 
   it('blocks the submit while the runtime reports not-ready, and only for real statuses', () => {
@@ -153,7 +153,7 @@ describe('the gated composer in the mounted page', () => {
     const { container, input } = await mountGated(true)
     const send = container.querySelector<HTMLButtonElement>('button[aria-label="发送任务"]')!
     expect(send.disabled).toBe(true)
-    expect(send.getAttribute('data-send-readiness')).toBe('能力清单未核验')
+    expect(send.getAttribute('data-send-readiness')).toBe('服务准备中')
     await act(async () => { send.click() })
     expect(fetcher.mock.calls.filter(([url]) => url === '/.sage/session/send')).toHaveLength(0)
     // Enter still reaches the controller; the notice is the gate reason's own sentence.
@@ -161,7 +161,7 @@ describe('the gated composer in the mounted page', () => {
       input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
     })
     const note = container.querySelector('.composer-local-note')?.textContent ?? ''
-    expect(note).toContain('运行时能力清单未核验')
+    expect(note).toContain('服务还在准备中')
     expect(note).toContain('草稿已保留')
     expect(note).not.toContain('稍后重试')
     expect(fetcher.mock.calls.filter(([url]) => url === '/.sage/session/send')).toHaveLength(0)

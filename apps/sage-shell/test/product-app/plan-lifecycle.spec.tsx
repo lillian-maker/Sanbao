@@ -134,8 +134,8 @@ describe('DesktopPage plan accept, step confirmation card preparation, and batch
     const container = await mount(async () => read)
     await click(control(container, '工作区'))
 
-    await click(control(container, '恢复已归档事项 matter:two'))
-    expect(container.textContent).toContain('已提交恢复 matter:two（以服务回读为准）。')
+    await click(control(container, '恢复已归档任务 matter:two'))
+    expect(container.textContent).toContain('已提交恢复 matter:two。')
 
     await click(control(container, '勾选批量事项 matter:one'))
     await click(control(container, '批量归档所选事项'))
@@ -146,6 +146,6 @@ describe('DesktopPage plan accept, step confirmation card preparation, and batch
       targets: ['matter:one'],
       ground: 'completed',
     })
-    expect(container.textContent).toContain('批量归档（已完成）已提交。')
+    expect(container.textContent).toContain('已提交批量归档（完成）。')
   })
 })

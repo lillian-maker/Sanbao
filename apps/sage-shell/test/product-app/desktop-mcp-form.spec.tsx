@@ -52,7 +52,7 @@ describe('the add-custom-MCP form (ADR-0306)', () => {
     expect(name.placeholder).toBe('例如 github-search')
     const transport = container.querySelector<HTMLSelectElement>('select[aria-label="传输类型"]')!
     expect(transport.value).toBe('')
-    expect([...transport.options].map((option) => option.textContent)).toEqual(['传输类型', 'STDIO', 'HTTP', 'SSE'])
+    expect([...transport.options].map((option) => option.textContent)).toEqual(['选择连接方式', '本地命令（STDIO）', 'HTTP 地址', 'SSE（暂不保存）'])
     expect(control(container, '取消')).not.toBeNull()
     // T6: the save verb is real — 保存 MCP 服务器 posts to /.sage/extensions/mcp.
     expect(control(container, '保存 MCP 服务器')).not.toBeNull()
@@ -68,7 +68,7 @@ describe('the add-custom-MCP form (ADR-0306)', () => {
     await selectValue(transport, 'http')
     const url = container.querySelector<HTMLInputElement>('input[aria-label="服务地址"]')!
     expect(url.placeholder).toBe('https://example.com/mcp')
-    expect(container.textContent).toContain('不要在 URL 中放入 token 或密码')
+    expect(container.textContent).toContain('不要把密钥直接拼在网址里')
     const addHeader = control(container, '添加 Header')
     await click(addHeader)
     expect(container.querySelector('input[aria-label="Header 1 名称"]')).not.toBeNull()
@@ -107,7 +107,7 @@ describe('the add-custom-MCP form (ADR-0306)', () => {
   it('shows the JSON example and the serverName preview (O08.mcp.json.default / name.preview)', async () => {
     const container = await mount(createElement(McpForm, { onClose: vi.fn() }))
     await type(container.querySelector<HTMLInputElement>('input[aria-label="名称"]')!, 'sanbao-fixture')
-    expect(container.querySelector('.mcp-name-preview')?.textContent).toBe('Agent 将看到 serverName：sanbao_fixture')
+    expect(container.querySelector('.mcp-name-preview')?.textContent).toBe('工具标识：sanbao_fixture')
 
     await click(control(container, 'JSON'))
     const json = container.querySelector<HTMLTextAreaElement>('textarea[aria-label="MCP JSON"]')!
@@ -156,7 +156,7 @@ describe('the add-custom-MCP form (ADR-0306)', () => {
     expect(posted).toHaveLength(1)
     expect(posted[0]?.[0]).toBe('/.sage/extensions/mcp')
     expect(JSON.parse(String(posted[0]?.[1]?.body))).toMatchObject({ action: 'save', serverName: 'probe', transport: 'stdio', command: 'node' })
-    expect(container.querySelector('.mcp-notice')?.textContent).toContain('保存被拒绝：已存在相同的内容')
+    expect(container.querySelector('.mcp-notice')?.textContent).toContain('保存没成功：已经存在相同内容')
   })
 
   it('identifies JSON candidates without importing anything (O08.mcp.json.preview)', async () => {

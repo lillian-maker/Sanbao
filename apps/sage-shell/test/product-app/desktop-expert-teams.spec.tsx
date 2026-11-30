@@ -206,7 +206,7 @@ describe('expert network (frame 29)', () => {
     await click(button(container, '专家'))
     await click(button(container, '专家协作网络'))
     const text = section(container, '专家协作网络')?.textContent ?? ''
-    expect(text).toContain('这不是运行时协作记录')
+    expect(text).toContain('按店铺经营领域列出专家分工')
   })
 
   it('renders executed-handoff and executed-collaborates edges from /.sage/knowledge/graph (N3 / ADR-0493)', async () => {

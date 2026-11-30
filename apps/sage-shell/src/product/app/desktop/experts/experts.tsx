@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 
 import { EXPERT_REGISTRY, type ExpertRecord } from '../../../expert-registry.generated.js'
 import { fetchCustomExperts, postExpertDirectory, type CustomExpertEntry } from './expert-directory.js'
 import { EXPERT_RUNTIME_LABEL, expertRuntimeState, type DesktopExpertRoster } from './expert-runtime-state.js'
+import { DESKTOP_COPY } from '../ui/copy-catalog.js'
 import { Icon } from '../ui/icons.js'
 
 const KIND_LABEL: Record<ExpertRecord['roleKind'], string> = { MGT: '管理身份', AGT: '岗位专家' }
@@ -169,9 +170,9 @@ export function ExpertsPage({ onStartChat, onStartDeliverableWorkflow, onOpenTea
         <nav className="sg-breadcrumbs" aria-label="面包屑">
           <button type="button" className="text-button sg-breadcrumb-back" aria-label="返回专家目录"
             onClick={() => { setProfileTab('overview'); setSelectedExpertId(null) }}>
-            <Icon name="back" size={15} />专家
+            <Icon name="back" size={16} />专家
           </button>
-          <Icon name="right" size={13} />
+          <Icon name="right" size={16} />
           <span aria-current="page">员工资料</span>
         </nav>
       </header>
@@ -214,7 +215,7 @@ export function ExpertsPage({ onStartChat, onStartDeliverableWorkflow, onOpenTea
             aria-describedby="expert-catalogue-note"
             disabled={onStartChat === undefined}
             onClick={() => onStartChat?.(selectedExpert, promptText, EXPERT_PRESET_BUNDLES[selectedExpert.id]?.presetId)}>
-            <Icon name="chat" size={17} />对话
+            <Icon name="chat" size={18} />对话
           </button>
           {customIds.has(selectedExpert.id)
             ? <div className="page-tools">
@@ -345,7 +346,7 @@ export function ExpertsPage({ onStartChat, onStartDeliverableWorkflow, onOpenTea
               aria-label={`填入 ${selectedExpert.alias} 交办示例并对话`}
               disabled={onStartChat === undefined}
               onClick={() => onStartChat?.(selectedExpert, promptText, EXPERT_PRESET_BUNDLES[selectedExpert.id]?.presetId)}>
-              <Icon name="chat" size={17} />对话
+              <Icon name="chat" size={18} />对话
             </button>
             {(() => {
               const wf = deriveExpertDeliverableWorkflow(selectedExpert)
@@ -357,7 +358,7 @@ export function ExpertsPage({ onStartChat, onStartDeliverableWorkflow, onOpenTea
                   {wf.planSteps.map((st, idx) => <li key={idx}><span>{`0${String(idx + 1)}`}</span><div><p>{st}</p></div></li>)}
                 </ul>
                 <button type="button" className="text-button"
-                  aria-label={`一键生成 ${selectedExpert.alias} 三步计划与交付物模板`}
+                  aria-label={`生成 ${selectedExpert.alias} 计划与模板`}
                   disabled={onStartChat === undefined && onStartDeliverableWorkflow === undefined}
                   onClick={() => {
                     if (onStartDeliverableWorkflow !== undefined) {
@@ -366,7 +367,7 @@ export function ExpertsPage({ onStartChat, onStartDeliverableWorkflow, onOpenTea
                     }
                     onStartChat?.(selectedExpert, `${promptText}\n\n【标准三步计划：${wf.planTitle}】\n${wf.planSteps.join('\n')}\n\n【交付物模板：${wf.deliverableName}】\n${wf.deliverableTemplate}`)
                   }}>
-                  一键生成三步计划与交付物模板
+                  生成三步计划与模板
                 </button>
               </div>
             })()}
@@ -400,7 +401,7 @@ export function ExpertsPage({ onStartChat, onStartDeliverableWorkflow, onOpenTea
               setCreateNoticeOpen(false)
             }
           }}>
-          <Icon name="plus" size={17} />新建专家
+          <Icon name="plus" size={18} />新建专家
         </button>
         {createNoticeOpen
           ? <section className="sg-popover" id="expert-create-notice" role="status" aria-label="新建专家说明">
@@ -423,7 +424,7 @@ export function ExpertsPage({ onStartChat, onStartDeliverableWorkflow, onOpenTea
       <div className="experts-tools-side">
         <label className="experts-search sg-input-wrap">
         <span className="sg-sr-only">搜索专家</span>
-        <Icon name="search" size={17} />
+        <Icon name="search" size={18} />
         <input ref={searchInputRef} type="search" aria-label="搜索专家" placeholder="搜索名称、岗位或使命"
           value={query} onChange={event => setQuery(event.currentTarget.value)} />
         </label>
@@ -436,15 +437,13 @@ export function ExpertsPage({ onStartChat, onStartDeliverableWorkflow, onOpenTea
           </select>}
       </div>
     </div>
-    <section className="usage-card" aria-label="Sage 助手 · 默认主责兜底">
-      <h2>Sage 助手 · 默认主责兜底</h2>
-      <p>不确定找谁时交给我：理解需求、拆解任务，再邀请合适的专家</p>
+    <section className="usage-card" aria-label="Sage 助手">
+      <h2>不确定找谁？先找 Sage 助手</h2>
+      <p>写下目标，帮你拆解任务再找对应专家一起做。</p>
     </section>
     <p id="expert-catalogue-note" className="expert-catalogue-note sg-directory-note">
-      <Icon name="info" size={15} />
-      <span>{onStartChat === undefined
-        ? '设计目录 · 来源：AI 组织变革。徽标区分运行时身份：可运行＝已有激活预设，未核验＝名册暂不可读，预设未启用＝预设行存在但激活失败，仅目录＝只有目录登记、没有运行时身份（如自建专家）。自建专家保存在本机，暂不支持新建或对话。'
-        : '设计目录 · 来源：AI 组织变革。徽标区分运行时身份：可运行＝已有激活预设，未核验＝名册暂不可读，预设未启用＝预设行存在但激活失败，仅目录＝只有目录登记、没有运行时身份（如自建专家）。点击头像了解负责事项与工作方式，点击对话将交办目标填入新任务草稿；自建专家保存在本机专家目录。'}</span>
+      <Icon name="info" size={16} />
+      <span>{DESKTOP_COPY.experts.directorySubtitle}</span>
     </p>
     <p className="experts-result-count" role="status" aria-live="polite">显示 {experts.length} 位专家</p>
     {experts.length === 0
@@ -461,10 +460,10 @@ export function ExpertsPage({ onStartChat, onStartDeliverableWorkflow, onOpenTea
           <ul className="experts-grid sg-employee-grid" aria-label={`${section.label}专家`}>
         {sectionIndex === 0
           ? <li className="expert-create-card" hidden>
-            <button type="button" className="expert-create-button" disabled aria-label="新建专家占位" aria-describedby="expert-catalogue-note" tabIndex={-1}>
-              <span className="expert-create-icon" aria-hidden="true"><Icon name="plus" size={24} /></span>
+            <button type="button" className="expert-create-button" disabled aria-label="新建专家" aria-describedby="expert-catalogue-note" tabIndex={-1}>
+              <span className="expert-create-icon" aria-hidden="true"><Icon name="plus" size={18} /></span>
               <strong>新建专家</strong>
-              <span>尚未开放</span>
+              <span>{DESKTOP_COPY.common.comingSoon}</span>
             </button>
           </li>
           : null}
@@ -504,7 +503,7 @@ export function ExpertsPage({ onStartChat, onStartDeliverableWorkflow, onOpenTea
                 aria-label={`与 ${expert.alias} 对话`}
                 aria-describedby="expert-catalogue-note"
                 onClick={() => onStartChat?.(expert, buildExpertAssignmentPrompt(expert), EXPERT_PRESET_BUNDLES[expert.id]?.presetId)}>
-                <Icon name="chat" size={17} />对话
+                <Icon name="chat" size={18} />对话
               </button>
             </div>
           </li>

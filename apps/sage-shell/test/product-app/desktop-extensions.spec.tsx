@@ -74,12 +74,12 @@ describe('the extension-management page and market shell (Loop-Q R11 line A)', (
     expect(tab(container, '技能').textContent).toContain(String(catalog.total))
     expect(tab(container, '连接器').textContent).toContain('4')
     expect(tab(container, '插件').getAttribute('aria-selected')).toBe('true')
-    expect(statusNote(container).textContent).toBe('扩展服务暂时不可用，请稍后重试')
+    expect(statusNote(container).textContent).toBe('扩展列表暂时没加载出来，请点「刷新」再试')
     // Each tab keeps the same named not-wired area; counts never become numbers.
     for (const label of ['技能', '连接器', '智能体']) {
       await click(tab(container, label))
       expect(tab(container, label).getAttribute('aria-selected')).toBe('true')
-      expect(statusNote(container).textContent).toBe('扩展服务暂时不可用，请稍后重试')
+      expect(statusNote(container).textContent).toBe('扩展列表暂时没加载出来，请点「刷新」再试')
       expect(tab(container, '插件').textContent).toContain('—')
     }
     // "No provider" is never rendered as the observed store-empty wording.
@@ -97,14 +97,14 @@ describe('the extension-management page and market shell (Loop-Q R11 line A)', (
     for (const label of ['添加插件', '添加技能', '添加 MCP']) {
       expect(container.querySelector(`button[aria-label="${label}"]`)).toBeNull()
     }
-    expect(statusNote(container).textContent).toBe('扩展服务暂时不可用，请稍后重试')
+    expect(statusNote(container).textContent).toBe('扩展列表暂时没加载出来，请点「刷新」再试')
     await click(tab(container, '连接器'))
     expect(control(container, '添加 MCP')).not.toBeNull()
     await click(control(container, '添加 MCP'))
     expect(container.querySelector('[aria-label="添加自定义 MCP"]')).not.toBeNull()
     await click(control(container, '取消'))
     expect(container.querySelector('[aria-label="添加自定义 MCP"]')).toBeNull()
-    expect(statusNote(container).textContent).toBe('扩展服务暂时不可用，请稍后重试')
+    expect(statusNote(container).textContent).toBe('扩展列表暂时没加载出来，请点「刷新」再试')
   })
 
   it('opens the plugin add menu with the two observed entries and answers the named refusal (installed.plugins.add.open)', async () => {
@@ -119,7 +119,7 @@ describe('the extension-management page and market shell (Loop-Q R11 line A)', (
     expect(items[1]!.textContent).toContain('上传 Plugin')
     expect(items[1]!.textContent).toContain('导入 Plugin ZIP，仅安装到本机。')
     await click(items[0] as HTMLElement)
-    expect(statusNote(container).textContent).toBe('创建/上传尚未接通：扩展安装治理链未建立；不会创建或安装。')
+    expect(statusNote(container).textContent).toBe('导入和创建即将推出，目前可直接在代码文件夹管理本地扩展。')
   })
 
   it('opens the skill add menu with the observed skill wording and the same named refusal (installed.skills.add.open)', async () => {
@@ -135,7 +135,7 @@ describe('the extension-management page and market shell (Loop-Q R11 line A)', (
     expect(items[1]!.textContent).toContain('上传 Skill')
     expect(items[1]!.textContent).toContain('选择包含 SKILL.md 的技能文件夹，仅安装到本机。')
     await click(items[1] as HTMLElement)
-    expect(statusNote(container).textContent).toBe('创建/上传尚未接通：扩展安装治理链未建立；不会创建或安装。')
+    expect(statusNote(container).textContent).toBe('导入和创建即将推出，目前可直接在代码文件夹管理本地扩展。')
   })
 
   it('shows the skill market shell with sort pair, category row, search and the named not-wired data area, then returns to installed (market.skills.default)', async () => {
@@ -171,11 +171,9 @@ describe('the extension-management page and market shell (Loop-Q R11 line A)', (
     expect(market.querySelector('[aria-label="市场类别"] button')?.getAttribute('aria-pressed')).toBe('true')
     // Data area: the named not-wired reason — no entries, no recommendation slots, no install
     // buttons, no fake generate entries; refresh stays local and the note is unchanged.
-    expect(statusNote(container, market).textContent).toBe('市场服务未接通，本版本未开放。')
-    // B4-04 (ADR-0442 Q3-10): no refresh control, and no 「刷新尚未接通」 note either — the data
-    // area keeps its own named reason, which is the only honest statement the surface can make.
+    expect(statusNote(container, market).textContent).toBe('扩展市场即将开放，目前可从本地文件夹导入扩展。')
     expect(market.textContent).not.toContain('刷新尚未接通')
-    expect(market.querySelector('.extensions-empty')?.textContent).toBe('市场服务未接通，本版本未开放。')
+    expect(market.querySelector('.extensions-empty')?.textContent).toBe('扩展市场即将开放，目前可从本地文件夹导入扩展。')
     expect(market.querySelectorAll('li')).toHaveLength(0)
     expect(market.textContent).not.toContain('去生成')
     // No install buttons for market items — the only 安装 text is the 已安装 back entry.
@@ -184,7 +182,7 @@ describe('the extension-management page and market shell (Loop-Q R11 line A)', (
     // Back to the installed view.
     await click(control(market, '已安装'))
     expect(container.querySelector('h1')?.textContent).toBe('扩展管理')
-    expect(statusNote(container).textContent).toBe('扩展服务暂时不可用，请稍后重试')
+    expect(statusNote(container).textContent).toBe('扩展列表暂时没加载出来，请点「刷新」再试')
   })
 
   it('switches the market between plugins and connectors with their real headings (market.plugins.registry / market.connectors.default)', async () => {
@@ -205,7 +203,7 @@ describe('the extension-management page and market shell (Loop-Q R11 line A)', (
     await click(container.querySelector('[role="tab"][aria-label="连接器"]') as HTMLElement)
     expect(container.querySelector('h1')?.textContent).toBe('发现 Connectors')
     expect(container.textContent).toContain('聚焦 内容创作、知识研究。')
-    expect(statusNote(container).textContent).toBe('市场服务未接通，本版本未开放。')
+    expect(statusNote(container).textContent).toBe('扩展市场即将开放，目前可从本地文件夹导入扩展。')
     expect(container.textContent).not.toContain('暂无')
     expect([...container.querySelectorAll('button')].filter((button) => button.textContent?.includes('安装'))
       .map((button) => button.textContent)).toEqual(['已安装'])
@@ -317,7 +315,7 @@ describe('the extensions store wiring (P04 wave: installed.plugins.empty)', () =
     // each tab answers with its OWN category's state.
     await click(tab(container, '技能'))
     expect(container.textContent).not.toContain('暂无已安装扩展')
-    expect(statusNote(container).textContent).toBe('这一类扩展还没有本地存储——本版本未接通，不是读取失败')
+    expect(statusNote(container).textContent).toBe('还没有安装这一类扩展，可以从市场或本地文件夹导入')
   })
 
   it('never renders the observed empty copy while the store is unavailable', async () => {
@@ -326,17 +324,13 @@ describe('the extensions store wiring (P04 wave: installed.plugins.empty)', () =
     expect(tab(container, '插件').textContent).toContain('—')
     expect(container.textContent).not.toContain('暂无已安装扩展')
     expect(container.textContent).not.toContain('从市场安装或本地上传的扩展会显示在这里')
-    expect(statusNote(container).textContent).toBe('扩展服务暂时不可用，请稍后重试')
+    expect(statusNote(container).textContent).toBe('扩展列表暂时没加载出来，请点「刷新」再试')
     // A refused store read without its own code keeps the same generic sentence.
     const nullCode = await mount(createElement(ExtensionsPage, { controller: stubController({ kind: 'unavailable', code: null }).controller }))
-    expect(statusNote(nullCode).textContent).toBe('扩展服务暂时不可用，请稍后重试')
+    expect(statusNote(nullCode).textContent).toBe('扩展列表暂时没加载出来，请点「刷新」再试')
   })
 
   it('speaks each wire code on its own tab: a broken declaration file is a file to fix, not a feature to wait for', async () => {
-    // The codes are exactly the set main can produce (main/extensions/extensions.ts + the local-system
-    // admission). The generic line read every one of them as "未接通" — the user waited for an
-    // update that could never fix a corrupt file. B3: the sentence speaks the cause in words and
-    // the code rides data-reason — never echoed into copy, never manufactured.
     const readWith = (pluginsCode: string | null): ExtensionsRead => ({
       kind: 'read',
       capturedAt: '2026-10-21T00:00:00.000Z',
@@ -351,11 +345,11 @@ describe('the extensions store wiring (P04 wave: installed.plugins.empty)', () =
       },
     })
     const cases: ReadonlyArray<readonly [string, string]> = [
-      ['extensions-home-absent', '这一类扩展还没有本地存储——本版本未接通，不是读取失败'],
-      ['extensions-plugins-unreadable', '插件声明文件不可读——请检查文件权限后重试'],
-      ['extensions-plugins-unparseable', '插件声明文件解析失败——请修复或移除后重试'],
-      ['extensions-plugins-unsupported-shape', '插件声明结构不支持——按声明形状修正文件'],
-      ['future-unknown-code', '扩展服务暂时不可用，请稍后重试'],
+      ['extensions-home-absent', '还没有安装这一类扩展，可以从市场或本地文件夹导入'],
+      ['extensions-plugins-unreadable', '扩展配置文件打不开，请检查文件夹权限后再试'],
+      ['extensions-plugins-unparseable', '扩展配置文件格式有误，请检查修改后再试'],
+      ['extensions-plugins-unsupported-shape', '扩展配置格式不匹配，请对照模板修正后再试'],
+      ['future-unknown-code', '扩展列表暂时没加载出来，请点「刷新」再试'],
     ]
     for (const [code, text] of cases) {
       const container = await mount(createElement(ExtensionsPage, { controller: stubController(readWith(code)).controller }))
@@ -363,7 +357,7 @@ describe('the extensions store wiring (P04 wave: installed.plugins.empty)', () =
       expect(statusNote(container).dataset.reason, code).toBe(code)
       // The plugins tab's code never bleeds into another tab's own answer.
       await click(tab(container, '连接器'))
-      expect(statusNote(container).textContent, code).toBe('这一类扩展还没有本地存储——本版本未接通，不是读取失败')
+      expect(statusNote(container).textContent, code).toBe('还没有安装这一类扩展，可以从市场或本地文件夹导入')
     }
   })
 
@@ -416,7 +410,7 @@ describe('the extensions store wiring (P04 wave: installed.plugins.empty)', () =
     // the service sentence and the honest dash — never the plugins empty copy.
     wire = { code: 'extensions-store-unavailable', stage: 'local-system', retryable: true, correlation: 'corr:w1-as-reearn' }
     const refused = await mount(createElement(ExtensionsPage, { controller: createExtensionsController() }))
-    expect(statusNote(refused).textContent).toBe('扩展服务暂时不可用，请稍后重试')
+    expect(statusNote(refused).textContent).toBe('扩展列表暂时没加载出来，请点「刷新」再试')
     expect(refused.textContent).not.toContain('暂无已安装扩展')
     expect(tab(refused, '插件').textContent).toContain('—')
   })
@@ -457,7 +451,7 @@ describe('the extensions store wiring (P04 wave: installed.plugins.empty)', () =
     // GAP-01: authored CJK display titles replace raw skill ids on preset cards.
     expect(preset.textContent).toContain('双向错误预算')
     expect(preset.textContent).not.toContain('p2s-agent-error-budget')
-    expect(statusNote(container).textContent).toBe('这一类扩展还没有本地存储——本版本未接通，不是读取失败')
+    expect(statusNote(container).textContent).toBe('还没有安装这一类扩展，可以从市场或本地文件夹导入')
     await click(control(container, '添加技能'))
     const skillMenu = container.querySelector('[role="menu"][aria-label="技能添加菜单"]')
     expect(skillMenu).not.toBeNull()
@@ -467,19 +461,19 @@ describe('the extensions store wiring (P04 wave: installed.plugins.empty)', () =
     // 3. QDR.P04.installed.connectors.empty over real controller
     await click(tab(container, '连接器'))
     expect(tab(container, '连接器').textContent).toContain('4')
-    expect(statusNote(container).textContent).toBe('这一类扩展还没有本地存储——本版本未接通，不是读取失败')
+    expect(statusNote(container).textContent).toBe('还没有安装这一类扩展，可以从市场或本地文件夹导入')
 
     // 4. QDR.P04.installed.agents.empty over real controller
     await click(tab(container, '智能体'))
     expect(tab(container, '智能体').textContent).toContain('—')
-    expect(statusNote(container).textContent).toBe('这一类扩展还没有本地存储——本版本未接通，不是读取失败')
+    expect(statusNote(container).textContent).toBe('还没有安装这一类扩展，可以从市场或本地文件夹导入')
 
     // Negative control: when the store route refuses with extensions-store-unavailable, none of the tabs show extensions-home-absent
     wire = { code: 'extensions-store-unavailable', stage: 'local-system', retryable: true, correlation: 'corr:p04-neg' }
     const refused = await mount(createElement(ExtensionsPage, { controller: createExtensionsController() }))
     for (const label of ['技能', '连接器', '智能体']) {
       await click(tab(refused, label))
-      expect(statusNote(refused).textContent).toBe('扩展服务暂时不可用，请稍后重试')
+      expect(statusNote(refused).textContent).toBe('扩展列表暂时没加载出来，请点「刷新」再试')
       expect(statusNote(refused).textContent).not.toContain('extensions-home-absent')
     }
   })
@@ -843,8 +837,8 @@ describe('market detail install receipts (W4 / ADR-0509)', () => {
     expect(body.files).toBeUndefined()
     expect(body.sources).toBeUndefined()
     const note = detail.querySelector('[role="status"]')!
-    expect(note.textContent).toContain('已安装深入研究')
-    expect(note.textContent).toContain('运行时技能根')
+    expect(note.textContent).toContain('已安装「深入研究」')
+    expect(note.textContent).toContain('刷新后可在输入框选择使用')
     expect(note.textContent).not.toContain('能力本体不可用')
     expect(note.textContent).not.toContain('知识库登记进行中')
   })
@@ -857,8 +851,8 @@ describe('market detail install receipts (W4 / ADR-0509)', () => {
     await click(control(detail, '获取 深入研究'))
     await flushKnowledgeWrite()
     const note = detail.querySelector('[role="status"]')!
-    expect(note.textContent).toContain('技能安装未生效')
-    expect(note.textContent).not.toContain('已安装深入研究')
+    expect(note.textContent).toContain('安装没成功')
+    expect(note.textContent).not.toContain('已安装「深入研究」')
     expect(note.textContent).not.toContain('能力本体不可用')
   })
 })
@@ -925,8 +919,8 @@ describe('connector market install writes a real MCP row (W9-B-1 / ADR-0517)', (
     })
     const note = detail.querySelector('[role="status"]')!
     expect(note.textContent).toContain('已保存 github')
-    expect(note.textContent).toContain('下次启动时挂载')
-    expect(note.textContent).toContain('Authorization')
+    expect(note.textContent).toContain('重启应用后生效')
+    expect(note.textContent).toContain('访问密钥')
     expect(note.textContent).not.toContain('知识库')
     expect(note.textContent).not.toContain('能力本体不可用')
   })
@@ -941,8 +935,8 @@ describe('connector market install writes a real MCP row (W9-B-1 / ADR-0517)', (
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)) })
     expect(calls.filter((call) => call.method === 'POST')).toHaveLength(1)
     const note = detail.querySelector('[role="status"]')!
-    expect(note.textContent).toContain('保存被拒绝')
-    expect(note.textContent).toContain('已存在相同的内容')
+    expect(note.textContent).toContain('保存没成功')
+    expect(note.textContent).toContain('已经存在相同内容')
     expect(note.textContent).not.toContain('已保存 github')
   })
 
@@ -955,8 +949,8 @@ describe('connector market install writes a real MCP row (W9-B-1 / ADR-0517)', (
     await click(control(detail, '获取 GitHub'))
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)) })
     const note = detail.querySelector('[role="status"]')!
-    expect(note.textContent).toContain('MCP 服务不可用')
-    expect(note.textContent).toContain('本次没有生效')
+    expect(note.textContent).toContain('工具连接服务暂时连不上')
+    expect(note.textContent).toContain('本次没有保存')
   })
 })
 

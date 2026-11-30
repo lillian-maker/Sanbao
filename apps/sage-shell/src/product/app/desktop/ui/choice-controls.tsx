@@ -16,7 +16,7 @@ export function Checkbox({ checked, onChange, disabled = false, label, name }: C
   return <label className={`sg-checkbox${disabled ? ' is-disabled' : ''}`}>
     <input type="checkbox" name={name} checked={checked} disabled={disabled}
       onChange={(event) => onChange?.(event.target.checked)} />
-    <span className="sg-checkbox-box" aria-hidden="true">{checked ? <Icon name="check" size={11} /> : null}</span>
+    <span className="sg-checkbox-box" aria-hidden="true">{checked ? <Icon name="check" size={16} /> : null}</span>
     {label === undefined ? null : <span className="sg-checkbox-label">{label}</span>}
   </label>
 }

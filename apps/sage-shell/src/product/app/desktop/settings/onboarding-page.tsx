@@ -29,6 +29,7 @@ import type { DevicePreferencesController } from './device-preferences.js'
 import { FirstRunFrame } from '../first-run-frame.js'
 import type { InstanceCredentialController } from './instance-credential.js'
 import type { SettingsController } from './settings-controller.js'
+import { DESKTOP_COPY } from '../ui/copy-catalog.js'
 import { InstanceCredentialCard } from './settings-models-controls.js'
 
 const TOTAL_STEPS = 3
@@ -199,8 +200,8 @@ export function OnboardingPage({ controller, preferences, credential, onFinished
       </ol>
       <p className="onboarding-progress">第 {step} 步，共 {TOTAL_STEPS} 步</p>
       {step === 1 ? <section className="onboarding-step">
-        <h1 className="onboarding-title">欢迎使用 Sage</h1>
-        <p className="onboarding-lede">三步就好：先选个界面主题，接通模型，再说说你的业务。每一步都可以跳过，之后在设置里随时改。</p>
+        <h1 className="onboarding-title">{DESKTOP_COPY.firstRun.onboardingWelcomeTitle}</h1>
+        <p className="onboarding-lede">{DESKTOP_COPY.firstRun.onboardingWelcomeLead}</p>
         <div className="onboarding-themes" role="radiogroup" aria-label="主题风格">
           {THEME_OPTIONS.map((option) => <button key={option.value} type="button" role="radio"
             aria-checked={theme === option.value}
@@ -227,8 +228,8 @@ export function OnboardingPage({ controller, preferences, credential, onFinished
         </div>
       </section> : null}
       {step === 2 ? <section className="onboarding-step">
-        <h1 className="onboarding-title">接通模型</h1>
-        <p className="onboarding-lede">模型还没接通时，Sage 无法真正开始工作。填入 API Key 即可；也可以接入其他模型服务。</p>
+        <h1 className="onboarding-title">{DESKTOP_COPY.firstRun.onboardingModelsTitle}</h1>
+        <p className="onboarding-lede">{DESKTOP_COPY.firstRun.onboardingModelsLead}</p>
         <InstanceCredentialCard controller={credential} />
         <div className="onboarding-actions">
           <button type="button" className="sg-button sg-button-secondary onboarding-skip" onClick={() => { void goNext() }} disabled={saving}>稍后再说</button>
@@ -243,8 +244,8 @@ export function OnboardingPage({ controller, preferences, credential, onFinished
         )}
       </section> : null}
       {step === 3 ? <section className="onboarding-step">
-        <h1 className="onboarding-title">你的业务与第一个任务</h1>
-        <p className="onboarding-lede">可多选。选择会保存在这台电脑上，并让首页推荐更贴近你的起点；完成后回到首页，在输入框交办第一件事，Sage 会先和你确认计划。</p>
+        <h1 className="onboarding-title">{DESKTOP_COPY.firstRun.onboardingBusinessTitle}</h1>
+        <p className="onboarding-lede">{DESKTOP_COPY.firstRun.onboardingBusinessLead}</p>
         <fieldset className="onboarding-group onboarding-presets">
           <legend>常用起点</legend>
           <p className="page-note">点一项自动填入下方选项，之后仍可逐项调整。</p>

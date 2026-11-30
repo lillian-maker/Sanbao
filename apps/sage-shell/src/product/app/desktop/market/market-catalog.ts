@@ -82,7 +82,7 @@ export const SKILLS_DEFAULT: readonly MarketEntry[] = [
   makeCuratedSkill({
     id: 'tech-diagram',
     name: '技术图表生成',
-    summary: '将技术思路与业务链路整理为清晰的 Mermaid 或结构化架构图。',
+    summary: '把技术思路与业务流程整理成清晰的结构图。',
   }),
   makeCuratedSkill({
     id: 'data-analyst-q',
@@ -137,16 +137,16 @@ export const SKILLS_LATEST: readonly MarketEntry[] = [
   }),
   makeCuratedSkill({
     id: 'skill-audit',
-    name: 'SKILL 审查',
-    summary: '审查本地 SKILL.md 的触发描述、步骤闭环与越权指令风险。',
+    name: '技能检查',
+    summary: '检查本地技能说明是否完整，并排查越权风险。',
   }),
-  { name: '跨仓私有工作流（即将开放）', summary: '连接企业私有技能仓库同步团队规范，本版本尚未开放安装载荷。' },
+  { name: '跨仓私有工作流（即将开放）', summary: '连接企业私有技能仓库同步团队规范（即将开放）。' },
 ]
 
 export const CONNECTOR_ENTRIES: readonly MarketEntry[] = [
   {
     name: 'GitHub',
-    summary: '通过 MCP 获取仓库、议题、Pull Request 与研发上下文。',
+    summary: '连接 GitHub 仓库，查看代码、议题与变更。',
     detail: 'github',
     install: {
       kind: 'mcp-save',
@@ -176,5 +176,5 @@ export const CONNECTOR_ENTRIES: readonly MarketEntry[] = [
       },
     },
   },
-  { name: '企业网盘同步（即将开放）', summary: '同步企业共享云盘目录至工作区引用，本版本尚未开放安装载荷。' },
+  { name: '企业网盘同步（即将开放）', summary: '同步企业共享云盘目录到工作区（即将开放）。' },
 ]

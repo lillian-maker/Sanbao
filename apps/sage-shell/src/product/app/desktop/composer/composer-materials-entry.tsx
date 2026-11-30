@@ -81,9 +81,9 @@ export function ComposerMaterialsEntry({ open, onOpenChange, notice, workspaceRo
         setUseNote(null)
         setReferenceNote(`已引用：${entry.name}（引用只在本次运行有效，重启后失效）。`)
       } else if (outcome.kind === 'unknown') {
-        setReferenceNote('引用未完成（网络或超时）——未附加任何内容，草稿已保留。')
+        setReferenceNote('引用超时了，草稿内容已保留。')
       } else {
-        setReferenceNote(explainRefusal('引用被拒绝', outcome.code, '——未附加任何内容，草稿已保留。'))
+        setReferenceNote(explainRefusal('引用文件没成功', outcome.code, '草稿内容已保留。'))
       }
     } finally {
       setReferenceBusy(null)
@@ -100,15 +100,15 @@ export function ComposerMaterialsEntry({ open, onOpenChange, notice, workspaceRo
           onInsertFileText(reference.name, outcome.text)
         }
         setUseNote(outcome.text === null
-          ? '引用仍有效，但服务未返回文本内容（该文件不是文本）。'
+          ? '该文件不是纯文本，无法直接插入内容。'
           : `已读取 ${String(outcome.text.length)} 个字符。`)
       } else if (outcome.kind === 'stale') {
-        setUseNote(explainRefusal('源已变更', outcome.code, '——旧内容已作废，请重新引用后再读。'))
+        setUseNote(explainRefusal('原文件已变更', outcome.code, '旧引用已失效，请重新选择文件。'))
         setReference(null)
       } else if (outcome.kind === 'unknown') {
-        setUseNote('读取未完成（网络或超时）——内容未核验。')
+        setUseNote('读取文件超时了，请重试。')
       } else {
-        setUseNote(explainRefusal('读取被拒绝', outcome.code, '——引用可能已随重启失效。'))
+        setUseNote(explainRefusal('读取文件没成功', outcome.code, '引用可能已失效，请重新选择。'))
       }
     } finally {
       setUseBusy(false)
@@ -147,7 +147,7 @@ export function ComposerMaterialsEntry({ open, onOpenChange, notice, workspaceRo
     <button type="button" className="composer-entry" aria-label="资料" aria-haspopup="menu" aria-expanded={open}
       aria-controls={open ? 'composer-materials-menu' : undefined} ref={opener}
       onClick={() => { if (open) close(); else { resetSubmenu(); onOpenChange(true) } }}>
-      <Icon name="attachment" size={14} />资料
+      <Icon name="attachment" size={16} />资料
       {badgeCount !== undefined && badgeCount > 0
         ? <span className="composer-entry-badge" aria-hidden="true" title={`${String(badgeCount)} 项附件`}>{badgeCount > 99 ? '99+' : badgeCount}</span>
         : null}
@@ -156,11 +156,11 @@ export function ComposerMaterialsEntry({ open, onOpenChange, notice, workspaceRo
       <button type="button" role="menuitem" aria-label="上传附件"
         disabled={onPickAttachments === undefined || attachmentsBusy === true}
         onClick={() => {
-          if (onPickAttachments === undefined) { notice('附件通道未接通；未附加任何内容，草稿已保留。'); return }
+          if (onPickAttachments === undefined) { notice('暂不支持在这里上传附件，草稿已保留。'); return }
           close()
           onPickAttachments()
         }}>
-        <span className="composer-context-item"><Icon name="attachment" size={14} />上传附件</span>
+        <span className="composer-context-item"><Icon name="attachment" size={16} />上传附件</span>
         {attachmentsBusy === true ? <small>选择中…</small> : null}
       </button>
       <button type="button" role="menuitem" aria-label="添加文件夹"
@@ -171,7 +171,7 @@ export function ComposerMaterialsEntry({ open, onOpenChange, notice, workspaceRo
           close()
           onAddWorkspace()
         }}>
-        <span className="composer-context-item"><Icon name="folder" size={14} />添加文件夹…</span>
+        <span className="composer-context-item"><Icon name="folder" size={16} />添加文件夹…</span>
       </button>
       {addWorkspaceDisabledReason !== undefined
         ? <p className="composer-menu-note" role="status">{addWorkspaceDisabledReason}</p>
@@ -181,7 +181,7 @@ export function ComposerMaterialsEntry({ open, onOpenChange, notice, workspaceRo
           <button type="button" role="menuitem" ref={filesItem} aria-label="工作区文件" aria-haspopup="menu"
             aria-expanded={filesOpen} className={filesOpen ? 'active' : ''}
             onClick={() => { if (filesOpen) backToRoot(); else openFilesMenu() }}>
-            <span className="composer-context-item"><Icon name="folder" size={14} />工作区文件</span>
+            <span className="composer-context-item"><Icon name="folder" size={16} />工作区文件</span>
           </button>
           {filesOpen && <div className="small-menu context-files-menu" aria-label="工作区文件">
             <input ref={filesInput} className="context-files-search" aria-label="搜索工作区文件"
@@ -205,7 +205,7 @@ export function ComposerMaterialsEntry({ open, onOpenChange, notice, workspaceRo
                       {rows.map((entry) => <button type="button" role="menuitem" key={entry.path} aria-label={`选择文件 ${entry.name}`}
                         disabled={!filesReady || referenceBusy !== null}
                         onClick={() => { void takeReference(entry) }}>
-                        <span className="composer-context-item"><Icon name="file" size={14} />{entry.name}</span>
+                        <span className="composer-context-item"><Icon name="file" size={16} />{entry.name}</span>
                         {referenceBusy === entry.path ? <small>读取中…</small> : null}
                       </button>)}
                     </div>}
@@ -230,9 +230,9 @@ export function ComposerMaterialsEntry({ open, onOpenChange, notice, workspaceRo
                               onRefreshState?.()
                               setTimeout(() => { close() }, 500)
                             } else if (outcome.kind === 'unknown') {
-                              setUseNote('生成修改稿结果未知（网络或超时）。')
+                              setUseNote('生成修改草稿超时了，请重试。')
                             } else {
-                              setUseNote(explainRefusal('生成修改稿被拒绝', outcome.code))
+                              setUseNote(explainRefusal('生成修改草稿没成功', outcome.code))
                             }
                           })
                         }}>生成修改稿</button>
@@ -244,11 +244,11 @@ export function ComposerMaterialsEntry({ open, onOpenChange, notice, workspaceRo
               : null}
           </div>}
         </div>
-        : <button type="button" role="menuitem" aria-label="工作区文件：不可用"
-          onClick={() => { notice('工作区文件尚未接通，当前不可用；未添加上下文，草稿已保留。'); close() }}>
-          <span className="composer-context-item"><Icon name="folder" size={14} />工作区文件</span><small>不可用</small>
+        : <button type="button" role="menuitem" aria-label="工作区文件：暂不可用"
+          onClick={() => { notice('请先绑定文件夹后再引用文件，草稿已保留。'); close() }}>
+          <span className="composer-context-item"><Icon name="folder" size={16} />工作区文件</span><small>需先绑文件夹</small>
         </button>}
-      {!filesReady ? <p className="context-files-note" role="status">附件与引用需要先绑定事项；当前未绑定。</p> : null}
+      {!filesReady ? <p className="context-files-note" role="status">先开始或打开一个任务，才能附加文件。</p> : null}
     </div>}
   </div>
 }

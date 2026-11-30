@@ -38,17 +38,17 @@ export type DesktopSubmitGate =
   | 'matter-not-ready'
 
 export const SUBMIT_GATE_SENTENCE: Readonly<Record<DesktopSubmitGate, string>> = {
-  'stream-broken': '会话流已中断：本次未发送，草稿已保留；请重新读取会话状态。',
-  'capability-unverified': '运行时能力清单未核验：本次未发送，草稿已保留。',
-  'runtime-not-ready': '运行时未就绪：本次未发送，草稿已保留。',
-  'matter-not-ready': '当前事项不满足提交条件：本次未发送，草稿已保留。',
+  'stream-broken': '连接刚断开，本次没发出去，草稿已保留；点「重试」后再发。',
+  'capability-unverified': '服务还在准备中，本次没发出去，草稿已保留。',
+  'runtime-not-ready': '服务还在连接中，本次没发出去，草稿已保留。',
+  'matter-not-ready': '当前任务还没准备好，本次没发出去，草稿已保留。',
 }
 
 export const SUBMIT_GATE_LABEL: Readonly<Record<DesktopSubmitGate, string>> = {
-  'stream-broken': '会话流中断',
-  'capability-unverified': '能力清单未核验',
-  'runtime-not-ready': '运行时未就绪',
-  'matter-not-ready': '事项未就绪',
+  'stream-broken': '连接断开',
+  'capability-unverified': '服务准备中',
+  'runtime-not-ready': '服务未连接',
+  'matter-not-ready': '任务未就绪',
 }
 
 export interface DesktopSession {

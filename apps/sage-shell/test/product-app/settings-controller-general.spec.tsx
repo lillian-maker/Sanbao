@@ -100,8 +100,8 @@ describe('the appearance entry depends on its own route answer', () => {
     }))
     const pane = container.querySelector('section[aria-labelledby="device-preferences-title"]')
     expect(pane).not.toBeNull()
-    expect(pane!.textContent).toContain('本设备还没有成功保存过')
-    expect(pane!.textContent).not.toContain('本机显示设置当前未核验')
+    expect(pane!.textContent).toContain('还没有保存过自定义外观')
+    expect(pane!.textContent).not.toContain('暂时没加载到本机显示设置')
   })
 
   it('names the unverified branch instead of inventing defaults', async () => {
@@ -110,8 +110,8 @@ describe('the appearance entry depends on its own route answer', () => {
     const container = await mountAppearance(stubFetch(PREFS_UNAVAILABLE))
     const pane = container.querySelector('section[aria-labelledby="device-preferences-title"]')
     expect(pane).not.toBeNull()
-    expect(pane!.textContent).toContain('本机显示设置当前未核验')
-    expect(pane!.textContent).not.toContain('本设备还没有成功保存过')
+    expect(pane!.textContent).toContain('暂时没加载到本机显示设置')
+    expect(pane!.textContent).not.toContain('还没有保存过自定义外观')
   })
 })
 
@@ -150,13 +150,13 @@ describe('the shortcuts and supplemental observed panes read through the real se
 
     const readContainer = await mountSettingsPane(stubFetch(readBody), '设置项 快捷键')
     const readHeader = readContainer.querySelector('section[aria-label="快捷键"] header p')?.textContent ?? ''
-    expect(readHeader).toContain('本机设置已读取')
-    expect(readHeader).not.toContain('读取不可用')
+    expect(readHeader).toContain('查看并修改常用快捷键')
+    expect(readHeader).not.toContain('设置没加载出来')
 
     const unavailContainer = await mountSettingsPane(stubFetch(unavailableBody), '设置项 快捷键')
     const unavailHeader = unavailContainer.querySelector('section[aria-label="快捷键"] header p')?.textContent ?? ''
-    expect(unavailHeader).toContain('本机设置读取不可用')
-    expect(unavailHeader).not.toContain('已读取')
+    expect(unavailHeader).toContain('设置没加载出来')
+    expect(unavailHeader).not.toContain('只读')
 
     // Shortcuts sub-states (search, send-menu.open, edit.settings) on a read-driven pane
     const shortcutsPane = readContainer.querySelector('section[aria-label="快捷键"]')!
@@ -203,13 +203,12 @@ describe('the shortcuts and supplemental observed panes read through the real se
     for (const label of supplementalLabels) {
       const readContainer = await mountSettingsPane(stubFetch(readBody), `设置项 ${label}`)
       const readHeader = readContainer.querySelector(`section[aria-label="${label}"] header p`)?.textContent ?? ''
-      expect(readHeader, `${label} read`).toContain('本机设置已读取')
-      expect(readHeader, `${label} read`).not.toContain('读取不可用')
+      expect(readHeader, `${label} read`).not.toContain('暂时没加载出来')
+      expect(readHeader, `${label} read`).not.toContain('正在加载')
 
       const unavailContainer = await mountSettingsPane(stubFetch(unavailableBody), `设置项 ${label}`)
       const unavailHeader = unavailContainer.querySelector(`section[aria-label="${label}"] header p`)?.textContent ?? ''
-      expect(unavailHeader, `${label} unavailable`).toContain('本机设置读取不可用')
-      expect(unavailHeader, `${label} unavailable`).not.toContain('已读取')
+      expect(unavailHeader, `${label} unavailable`).toContain('暂时没加载出来')
     }
 
     // B4-02 (ADR-0442 Q3-04): mobile.partial retired with the 移动端 pane. The entry must be

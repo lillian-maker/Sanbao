@@ -343,7 +343,7 @@ export function ClarificationsSection({ clarifications, onAnswer }: {
     return <section className="clarifications-section" aria-label="等待澄清" data-clarifications-state="unavailable">
       <strong>等待澄清</strong>
       <p className="control-note" role="status" data-reason={clarifications.code ?? 'clarifications-unavailable'}>
-        澄清暂时读不出来——不据此断言没有待回答的问题。
+        待确认问题没加载出来，请重试。
       </p>
     </section>
   }
@@ -385,14 +385,14 @@ export function ModelQueueCard({ queue, onVerify }: {
   if (queue.state === 'unavailable') {
     return <section className="model-queue-card" aria-label="模型排队" data-queue-verdict="unavailable">
       <strong>模型排队状态不可用</strong>
-      <p className="queue-reason" data-reason={queue.reason ?? 'model-queue-unavailable'}>排队状态暂时读不出来——不据此断言没有排队或重试。</p>
+      <p className="queue-reason" data-reason={queue.reason ?? 'model-queue-unavailable'}>排队信息没加载出来，请核对后再试。</p>
       {onVerify !== undefined
         ? <button type="button" className="text-button" aria-label="核对排队状态" onClick={() => onVerify()}>核对</button>
         : null}
     </section>
   }
   if (!modelQueueHasContent(queue)) return null
-  const label = { waiting: '等待模型就绪', retrying: '正在重试', ready: '模型已就绪', unknown: '排队状态未核验' }[queue.verdict as 'waiting' | 'retrying' | 'ready' | 'unknown']
+  const label = { waiting: '等待模型响应', retrying: '正在重试', ready: '模型已就绪', unknown: '排队状态待确认' }[queue.verdict as 'waiting' | 'retrying' | 'ready' | 'unknown']
   return <section className="model-queue-card" aria-label="模型排队" data-queue-verdict={queue.verdict}>
     <strong>{label}</strong>
     {queue.retries.map((retry) => <p className="queue-retry" key={retry.retryId}>
@@ -410,11 +410,11 @@ export function ModelQueueCard({ queue, onVerify }: {
 // the editor stays open so the draft is not lost.
 function controlItemNote(result: SessionControlResult, kind: 'edit' | 'remove'): string {
   if (result.ok) return kind === 'edit'
-    ? '已提交修改（以权威快照为准，刷新后可见）。'
-    : '已提交移除（若已开始处理则改不动——以快照为准）。'
+    ? '已提交修改，刷新后生效。'
+    : '已提交移除；如果已经开始处理则改不动。'
   const family = describeControlRefusal(result.code)
   if (family !== null) return family
-  if (result.code === 'queue-item-not-found') return '这一项已开始处理（不在队列里了）——以服务快照为准。'
+  if (result.code === 'queue-item-not-found') return '这一条已经开始处理，不在排队里了。'
   if (result.code === 'queue-no-session') return '还没有会话：没有队列项可改。'
   if (result.code === 'queue-edit-invalid') return '修改内容为空或超长：没有提交。'
   return explainRefusal('未受理', result.code ?? 'unknown')

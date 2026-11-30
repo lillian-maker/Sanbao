@@ -40,16 +40,16 @@ export function RoutingSection({ routing, modelRoutes }: {
   const rules = drafts ?? (routing.state === 'read' ? routing.rules.map(draftOf) : [])
   const set = (next: readonly DraftRule[]): void => { setDrafts(next); setNotice('') }
   const save = async (): Promise<void> => {
-    if (modelRoutes === undefined) { setNotice('模型服务未接通，规则没有保存。'); return }
+    if (modelRoutes === undefined) { setNotice('模型服务暂不可用，规则没有保存。'); return }
     const parsed: { preset: string, primary: { provider: string, model: string }, fallbacks: { provider: string, model: string }[] }[] = []
     for (const draft of rules) {
       const primary = splitChoice(draft.primary)
-      if (primary === null) { setNotice(`「${draft.preset}」的主路由要写成 供应商/模型。`); return }
+      if (primary === null) { setNotice(`「${draft.preset}」的主用模型要写成 服务商/模型。`); return }
       const fallbacks: { provider: string, model: string }[] = []
       for (const text of draft.fallbacks) {
         if (text.trim() === '') continue
         const choice = splitChoice(text)
-        if (choice === null) { setNotice(`「${draft.preset}」的备用路由要写成 供应商/模型。`); return }
+        if (choice === null) { setNotice(`「${draft.preset}」的备用模型要写成 服务商/模型。`); return }
         fallbacks.push(choice)
       }
       parsed.push({ preset: draft.preset, primary, fallbacks })
@@ -57,36 +57,36 @@ export function RoutingSection({ routing, modelRoutes }: {
     setBusy(true)
     try {
       const outcome = await modelRoutes.saveRouting(parsed)
-      setNotice(outcome.kind === 'saved' ? '规则已保存。' : outcome.kind === 'unreachable' ? '没有送达模型服务，规则未保存。' : `保存被拒绝：${outcome.code}`)
+      setNotice(outcome.kind === 'saved' ? '规则已保存。' : outcome.kind === 'unreachable' ? '暂时连不上模型服务，规则没保存成功。' : '保存没成功，请检查填写内容。')
     } finally { setBusy(false) }
   }
 
-  return <section className="settings-observed-group settings-observed-card" aria-label="按任务选模型">
+  return <section className="settings-observed-group settings-observed-card" aria-label="按岗位指定模型">
     <div className="settings-observed-row">
-      <span className="settings-row-text"><strong>按任务选模型</strong>
-        <small>按专家预设指定主路由与备用顺序；主路由不可用时按顺序降级。写成 供应商/模型</small></span>
+      <span className="settings-row-text"><strong>按岗位指定模型</strong>
+        <small>为不同岗位专家指定主用和备用模型，主用连不上时自动切换。格式：服务商/模型</small></span>
     </div>
     {routing.state === 'unavailable'
-      ? <p className="settings-observed-note">路由规则读不出来；这不代表没有规则，保存会覆盖现有文件前请先修复。</p>
+      ? <p className="settings-observed-note">已有规则没加载出来，保存会覆盖原设置，建议刷新后再改。</p>
       : null}
-    <ul className="settings-observed-note" aria-label="路由规则列表">
+    <ul className="settings-observed-note" aria-label="模型分配规则列表">
       {rules.map((draft, index) => <li key={`${draft.preset}-${String(index)}`}>
-        <select aria-label={`预设 ${String(index + 1)}`} value={draft.preset} disabled={busy}
+        <select aria-label={`岗位 ${String(index + 1)}`} value={draft.preset} disabled={busy}
           onChange={(event) => set(rules.map((entry, at) => at === index ? { ...entry, preset: event.currentTarget.value } : entry))}>
           {PRESET_OPTIONS.map((option) => <option key={option.id} value={option.id}>{option.label}</option>)}
         </select>
-        <input aria-label={`主路由 ${String(index + 1)}`} value={draft.primary} disabled={busy} placeholder="deepseek/deepseek-chat"
+        <input aria-label={`主用模型 ${String(index + 1)}`} value={draft.primary} disabled={busy} placeholder="deepseek/deepseek-chat"
           onChange={(event) => set(rules.map((entry, at) => at === index ? { ...entry, primary: event.currentTarget.value } : entry))} />
-        <input aria-label={`备用路由 ${String(index + 1)}`} value={draft.fallbacks.join(',')} disabled={busy} placeholder="deepseek/deepseek-chat"
+        <input aria-label={`备用模型 ${String(index + 1)}`} value={draft.fallbacks.join(',')} disabled={busy} placeholder="deepseek/deepseek-chat"
           onChange={(event) => set(rules.map((entry, at) => at === index ? { ...entry, fallbacks: event.currentTarget.value.split(',').slice(0, 3) } : entry))} />
         <button type="button" className="text-button" aria-label={`删除规则 ${String(index + 1)}`} disabled={busy}
           onClick={() => set(rules.filter((_, at) => at !== index))}>删除</button>
       </li>)}
     </ul>
     <div className="settings-observed-row">
-      <button type="button" className="text-button" aria-label="添加路由规则" disabled={busy}
+      <button type="button" className="text-button" aria-label="添加模型规则" disabled={busy}
         onClick={() => set([...rules, { preset: PRESET_OPTIONS[0]?.id ?? 'standard', primary: '', fallbacks: [] }])}>添加规则</button>
-      <button type="button" className="primary-button" aria-label="保存路由规则" disabled={busy} onClick={() => { void save() }}>保存</button>
+      <button type="button" className="primary-button" aria-label="保存模型规则" disabled={busy} onClick={() => { void save() }}>保存</button>
     </div>
     {notice !== '' ? <p className="settings-observed-note" role="status">{notice}</p> : null}
   </section>

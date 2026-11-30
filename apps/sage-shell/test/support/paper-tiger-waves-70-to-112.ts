@@ -53,9 +53,9 @@ export function registerPaperTigerWaves70To112(desktopDir: string, cleanups: Arr
 
   it('Wave 71 (AUD-27 Model Route Delete Undo Recovery & AUD-30 Settings Corrupt Backup Hint): verifies settings safety rails', () => {
     const svSrc = readFileSync(join(desktopDir, 'settings/settings-view.tsx'), 'utf8')
-    expect(svSrc).toContain('本机显示设置当前未核验（若本地配置损坏已自动备份至 .corrupt-*）。')
+    expect(svSrc).toContain('暂时没加载到本机显示设置。')
     const smpSrc = readFileSync(join(desktopDir, 'settings/settings-models-pane.tsx'), 'utf8')
-    expect(smpSrc).toContain('aria-label="撤销删除模型路由"')
+    expect(smpSrc).toContain('aria-label="恢复已删除的模型"')
     expect(smpSrc).toContain('restoreDeletedRoute')
   })
 
@@ -153,11 +153,11 @@ export function registerPaperTigerWaves70To112(desktopDir: string, cleanups: Arr
     expect(edvSrc).toContain('setCard(null)')
     expect(edvSrc).toContain('setNote(writebackRefusalNote(outcome.code))')
     const note = writebackRefusalNote('listing-compliance-blocked')
-    expect(note).toContain('① 一键替换为合规词')
-    expect(note).toContain('② 保存修改稿')
-    expect(note).toContain('③ 准备回写')
-    expect(note).toContain('④ 确认回写')
-    expect(writebackRefusalNote('source-unreadable')).toContain('回写被拒绝：')
+    expect(note).toContain('① 替换为合规词')
+    expect(note).toContain('② 保存草稿')
+    expect(note).toContain('③ 准备写回')
+    expect(note).toContain('④ 确认写回')
+    expect(writebackRefusalNote('source-unreadable')).toContain('写回原文件没成功：')
     expect(recentRefusals().some((item) => item.code === 'source-unreadable')).toBe(true) // B3: the code lives in diagnostics, not in page copy
   })
 

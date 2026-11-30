@@ -205,15 +205,15 @@ export function BuiltinConnectorDetail({ id, onBack, onAddConnector }: {
   return <ExtensionDetailShell backLabel="连接器" title={name}
     meta={`${id} · 内置 · 未配置`}
     ariaLabel={`${name}连接器详情`} onBack={onBack}>
-    <section className="extension-detail-section" aria-label="MCP 工具">
-      <h2>MCP 工具 <span>{String(tools.length)}</span></h2>
-      {tools.length === 0 ? <p className="page-note">这个内置连接器没有预置工具契约。</p> : <McpToolRows tools={tools} />}
+    <section className="extension-detail-section" aria-label="工具列表">
+      <h2>包含的工具 <span>{String(tools.length)}</span></h2>
+      {tools.length === 0 ? <p className="page-note">这个内置连接器还没附带工具说明。</p> : <McpToolRows tools={tools} />}
     </section>
     <section className="extension-detail-section" aria-label="连接器说明">
       <h2>连接器说明</h2>
-      <p className="page-note">这是随产品预置的工具契约，不是已建立的服务连接。配置服务地址与认证后，对应工具才会出现在会话里。</p>
+      <p className="page-note">填好服务地址和密钥后，对应工具就可以在对话里直接调用。</p>
       {onAddConnector !== undefined
-        ? <button type="button" className="market-add" aria-label="配置此连接器" onClick={onAddConnector}>添加 MCP</button>
+        ? <button type="button" className="market-add" aria-label="配置此连接器" onClick={onAddConnector}>添加连接</button>
         : null}
     </section>
   </ExtensionDetailShell>

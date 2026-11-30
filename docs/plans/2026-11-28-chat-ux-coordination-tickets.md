@@ -82,3 +82,9 @@ C12–C18 按底稿执行，叠加：新路由（C14 title、C15 suggestions、C
 | Phase-2 合并段 | M1 + C08–C11 | BR-08 + ADR-0546 S1–S5 验收；五状态截图 | BR-03 解锁 + G-Design 拍板 |
 | Phase-3 main 段 | C12–C18 + A12 捎带 | 底稿各票验收 + L2 登记 + 五状态截图 | BR-54–65 收口 + 路由矩阵协调 |
 | 迭代二登记 | 飞书 A01/A10 更新 + 后续波次登记 | 飞书表与 [二次分析记录](../notes/proposed/process/2026-11-28-two-iteration-second-analysis.md) D-f/D-g 一致 | 用户执行或授权代更新 |
+
+## 6. 并行协调告知（2026-11-30 · ADR-0575）
+
+1. **已完成独立收口（不与 M1 撞车）**：[ADR-0575](../adr/ADR-0575.md) 已完成 12 域卖家文案统一（新增 `desktop/ui/copy-catalog.ts`）与九轮视觉改造（4px 栅格、`box-shadow` 焦环、`scale(0.96)` 按压、`sageDialogEnter`、`1.5px` 图标、系统字体优先栈）。
+2. **明确保留的未触碰面**：本批未修改 `session-assembly.ts`、`session-card-registry.tsx`、`session-view.tsx` 主列装配结构，也未触碰 `main/index.ts`、`route-authority-matrix.json` 与 `action-authority-table.ts`。
+3. **后续 M1 与 Phase-3 协同约定**：`M1`（`C07 + BR-08`）与 `C08–C18` 实施时，新增会话 UI 文案复用 `ui/copy-catalog.ts` 与 `session-copy.ts`，新增样式遵守 4px 栅格、`box-shadow` 焦环与 `styles.ts < 800` 红线；`ADR-0575` 已占用，后续 ADR 从 `ADR-0576` 起编号。

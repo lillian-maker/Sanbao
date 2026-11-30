@@ -110,8 +110,8 @@ describe('inbox channels section (S047/S051/S052)', () => {
     expect(region.textContent).toContain('本地轮询 · 每 600 秒')
     expect(region.textContent).toContain('新消息：实时通知')
     expect(region.textContent).toContain('新消息：静默')
-    expect(region.textContent).toContain('凭据 FEISHU_APP_CREDENTIAL')
-    expect(region.textContent).toContain('未配置凭据')
+    expect(region.textContent).toContain('密钥 FEISHU_APP_CREDENTIAL')
+    expect(region.textContent).toContain('未填授权密钥')
     expect(region.textContent).toContain('credentials-missing')
     // A13: the source badge and the drop directory the user has to put files into.
     expect(region.textContent).toContain('文件投放')
@@ -182,7 +182,7 @@ describe('inbox channels section (S047/S051/S052)', () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ code: 'inbox-channels-unavailable' }), { status: 200 })))
     const container = await mountSection()
     const region = container.querySelector('[aria-label="消息渠道"]') as HTMLElement
-    expect(region.textContent).toContain('渠道配置暂时读不出来')
+    expect(region.textContent).toContain('消息渠道没加载出来')
     // B3: the code is machine-readable only.
     expect(region.textContent).not.toContain('inbox-channels-unavailable')
     expect(region.querySelector('[data-reason="inbox-channels-unavailable"]')).not.toBeNull()
@@ -194,7 +194,7 @@ describe('inbox channels section (S047/S051/S052)', () => {
     const container = await mountSection()
     const region = container.querySelector('[aria-label="消息渠道"]') as HTMLElement
     expect(region.textContent).toContain('还没有接入消息渠道')
-    expect(region.textContent).toContain('本地优先轮询')
+    expect(region.textContent).toContain('JSON 文件')
   })
 
   it('re-reads on the poll cadence so poll outcomes surface without a remount', async () => {
@@ -306,10 +306,10 @@ describe('inbox channels section (S047/S051/S052)', () => {
     const calls = stubFetch()
     const container = await mountSection()
     const region = container.querySelector('[aria-label="消息渠道"]') as HTMLElement
-    const credRegion = container.querySelector('[aria-label="平台凭据"]') as HTMLElement
+    const credRegion = container.querySelector('[aria-label="平台授权"]') as HTMLElement
     await act(async () => {})
     expect(credRegion.textContent).toContain('未配置')
-    act(() => { button(credRegion, '配置飞书应用凭据').click() })
+    act(() => { button(credRegion, '配置飞书应用授权').click() })
     await act(async () => {})
     const appIdInput = credRegion.querySelector<HTMLInputElement>('input[aria-label="飞书 App ID"]')!
     const secretInput = credRegion.querySelector<HTMLInputElement>('input[aria-label="飞书 App Secret"]')!
@@ -320,7 +320,7 @@ describe('inbox channels section (S047/S051/S052)', () => {
       setter.call(secretInput, 'test-app-secret-0123456789')
       secretInput.dispatchEvent(new Event('input', { bubbles: true }))
     })
-    act(() => { button(credRegion, '保存飞书应用凭据').click() })
+    act(() => { button(credRegion, '保存飞书授权').click() })
     await act(async () => {})
     await act(async () => {})
     const credCalls = calls.filter((call) => call.url === '/.sage/credentials' && call.method === 'POST')

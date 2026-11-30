@@ -60,20 +60,20 @@ export function DomainTicketsPanel({ domain, onChanged }: {
       const outcome = await writeDesktopDomainTicket(ticket.ticketId, action)
       if (outcome.kind === 'saved') {
         await onChanged?.()
-        setNote(action === 'confirm' ? '工单已确认。' : '工单已驳回。')
+        setNote(action === 'confirm' ? '已确认执行。' : '已驳回。')
       } else if (outcome.kind === 'refused') {
-        setNote(explainRefusal('工单操作被拒绝', outcome.code))
+        setNote(explainRefusal('处理没成功', outcome.code))
       } else {
-        setNote('工单操作未完成：域台账不可用。')
+        setNote('处理没成功，请重试。')
       }
     } finally {
       setBusy(false)
     }
   }
-  return <section className="usage-card" aria-label="域工单">
-    <h2>域工单</h2>
+  return <section className="usage-card" aria-label="自动触发工单">
+    <h2>自动触发工单</h2>
     {domain.state === 'unavailable'
-      ? <p className="page-note" role="status" data-reason={domain.reason}>工单台账读取不可用；不据此断言没有工单。</p>
+      ? <p className="page-note" role="status" data-reason={domain.reason}>工单列表没加载出来，请重试。</p>
       : <>
         {domain.sources.length === 0 ? null
           : <ul className="workspace-list" aria-label="监听源">

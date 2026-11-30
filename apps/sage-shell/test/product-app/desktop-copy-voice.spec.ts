@@ -101,13 +101,13 @@ describe('desktop copy voice (B3)', () => {
 
   it('names the cause by family and never echoes the code', () => {
     expect(describeReasonFamily('identity-refresh-unavailable')).toBe('需要先登录')
-    expect(describeReasonFamily('matter-link-access-denied')).toBe('当前账号没有这个操作的权限')
-    expect(describeReasonFamily('active-context-stale')).toBe('页面内容已过期，请重新读取后再试')
-    expect(describeReasonFamily('duplicate-id')).toBe('已存在相同的内容，请换一个名称或编号')
-    expect(describeReasonFamily('input-selections-limit-reached')).toBe('已达到数量上限，请减少后重试')
-    expect(describeReasonFamily('something-never-seen')).toBe('系统没有受理这次操作，请重试')
-    const sentence = explainRefusal('保存被拒绝', 'collaboration-store-unavailable', '——列表未改变。')
-    expect(sentence).toBe('保存被拒绝：服务暂时不可用，请稍后重试。列表未改变。')
+    expect(describeReasonFamily('matter-link-access-denied')).toBe('当前账号没有操作权限')
+    expect(describeReasonFamily('active-context-stale')).toBe('页面内容已过期，请刷新后再试')
+    expect(describeReasonFamily('duplicate-id')).toBe('已经存在相同内容，请换个名称或编号')
+    expect(describeReasonFamily('input-selections-limit-reached')).toBe('已经达到数量上限，请精简后再试')
+    expect(describeReasonFamily('something-never-seen')).toBe('这次操作没成功，请重试')
+    const sentence = explainRefusal('保存没成功', 'collaboration-store-unavailable', '——列表未改变。')
+    expect(sentence).toBe('保存没成功：服务暂时连不上，请稍后重试。列表未改变。')
     expect(sentence).not.toContain('collaboration-store-unavailable')
   })
 

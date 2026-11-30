@@ -46,8 +46,8 @@ describe('enterprise panes (frames 75-78)', () => {
       await click(button(container, label))
       const pane = container.querySelector(`section[aria-label="${title}"]`)
       expect(pane, title).not.toBeNull()
-      expect(pane?.textContent).toContain('企业管理尚未接通')
-      expect(pane?.textContent).toContain('不显示任何成员、额度或离职记录')
+      expect(pane?.textContent).toContain('即将推出')
+      expect(pane?.textContent).toContain('即将支持')
     }
   })
 
@@ -55,7 +55,7 @@ describe('enterprise panes (frames 75-78)', () => {
     const container = mount()
     await click(button(container, '设置项 成员与部门'))
     const pane = container.querySelector('section[aria-label="成员与部门"]')!
-    expect(pane.textContent).toContain('组织成员名册')
+    expect(pane.textContent).toContain('管理团队成员')
     // No fabricated member rows: the only list is the "what this page needs" card.
     expect(pane.querySelectorAll('[aria-label="成员与部门 成员列表"]')).toHaveLength(0)
   })
@@ -63,7 +63,7 @@ describe('enterprise panes (frames 75-78)', () => {
   it('says the admin-only gate is also unbuilt instead of pretending to hide', async () => {
     const container = mount()
     await click(button(container, '设置项 企业额度'))
-    expect(container.querySelector('section[aria-label="额度"]')?.textContent).toContain('管理员可见性也未建立')
+    expect(container.querySelector('section[aria-label="额度"]')?.textContent).toContain('按部门或成员分配每月使用额度')
   })
 })
 

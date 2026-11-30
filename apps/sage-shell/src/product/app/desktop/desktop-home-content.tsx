@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react'
+import { DESKTOP_COPY } from './ui/copy-catalog.js'
 import { Icon } from './ui/icons.js'
 import type { InstanceCredentialSaveOutcome } from './settings/instance-credential.js'
 import { describeCredentialSaveFailure, describeKickoffPlanUnavailable } from './ui/reason-copy.js'
@@ -131,14 +132,14 @@ export function HomeContent({ suggest, resumableMatters = [], onResumeMatter, no
       {/* The greeting is the page's one display line. It stays a <p>, not an <h1>: the default
           desktop carries no display-level hero copy (P1-T7). */}
       <p className="home-hero-title">{greeting(now)}</p>
-      <p className="sg-task-kicker">今天先推进最重要的一件事。写下目标，Sage 先和你确认计划，再开工。</p>
+      <p className="sg-task-kicker">{DESKTOP_COPY.home.kicker}</p>
     </div>
     {credentialGuide === undefined
-      ? keySaved ? <p className="sg-home-saved" role="status">模型已接通，可以交办第一件事了。</p> : null
+      ? keySaved ? <p className="sg-home-saved" role="status">{DESKTOP_COPY.home.modelReadyNotice}</p> : null
       : <CredentialGuideCard guide={credentialGuide} onSaved={() => setKeySaved(true)} />}
     {quickStart === undefined ? null
-      : <section className="sg-kickoff-card" aria-label="开工确认卡" role="dialog" aria-busy={quickStart.phase !== 'confirm'}>
-        <h2>开工确认卡</h2>
+      : <section className="sg-kickoff-card" aria-label={DESKTOP_COPY.home.kickoffTitle} role="dialog" aria-busy={quickStart.phase !== 'confirm'}>
+        <h2>{DESKTOP_COPY.home.kickoffTitle}</h2>
         {quickStart.phase === 'confirm'
           ? <>
             <p className="sg-kickoff-goal">{quickStart.goal}</p>
@@ -152,16 +153,16 @@ export function HomeContent({ suggest, resumableMatters = [], onResumeMatter, no
                   onChange={event => quickStart.onResponsibilityChange(event.currentTarget.value)} />
               </label>
             </div>
-            <p className="sg-kickoff-meta">工作区：{quickStart.workspaceTitle ?? '未关联工作区'}</p>
+            <p className="sg-kickoff-meta">工作区：{quickStart.workspaceTitle ?? '未关联文件夹'}</p>
             {quickStart.plan.state === 'loading'
-              ? <p className="sg-kickoff-plan-note" role="status">正在生成计划草稿。不想等可以直接开始。</p>
+              ? <p className="sg-kickoff-plan-note" role="status">{DESKTOP_COPY.home.kickoffLoadingNote}</p>
               : quickStart.plan.state === 'unavailable'
                 // The code stays machine-readable; the sentence says what it means for the user.
                 ? <p className="sg-kickoff-plan-note" role="status" data-reason={quickStart.plan.code}>{describeKickoffPlanUnavailable(quickStart.plan.code)}</p>
                 : <KickoffPlanSections plan={quickStart.plan.plan} />}
             <div className="sg-kickoff-actions">
               <button type="button" className="text-button" onClick={quickStart.onCancel}>取消</button>
-              <button type="button" className="primary-button" aria-label="开始执行" onClick={quickStart.onStart}>开始执行</button>
+              <button type="button" className="primary-button" aria-label={DESKTOP_COPY.home.kickoffStart} onClick={quickStart.onStart}>{DESKTOP_COPY.home.kickoffStart}</button>
             </div>
           </>
           : <p className="sg-kickoff-plan-note" role="status">{quickStart.phase === 'preparing' ? '正在准备确认卡…' : '正在创建任务并开始对话…'}</p>}
@@ -170,7 +171,7 @@ export function HomeContent({ suggest, resumableMatters = [], onResumeMatter, no
       ? <div className="workspace-chips" aria-label="继续已有事项">
         {resumableMatters.map((item) => <button key={item.matterRef} type="button" className="workspace-chip"
           aria-label={`恢复事项 ${item.title}`}
-          onClick={() => onResumeMatter(item.matterRef)}><Icon name="chat" size={12} />继续：{item.title}</button>)}
+          onClick={() => onResumeMatter(item.matterRef)}><Icon name="chat" size={16} />继续：{item.title}</button>)}
       </div>
       : null}
     {/* The confirmation card is the one thing to act on while it is open; examples step aside. */}
@@ -248,14 +249,14 @@ function CredentialGuideCard({ guide, onSaved }: {
     setFailure({ text: describeCredentialSaveFailure(outcome.kind), reason: outcome.kind === 'refused' ? outcome.code : 'unreachable' })
   }
   return <section className="sg-credential-guide" aria-label="API Key 配置引导">
-    <h2>让 AI 开始工作</h2>
-    <p className="page-note">填入 DeepSeek API Key 就能开始。Key 只保存在这台电脑上，保存后不会再显示。</p>
+    <h2>{DESKTOP_COPY.home.credentialGuideTitle}</h2>
+    <p className="page-note">{DESKTOP_COPY.home.credentialGuideNote}</p>
     <div className="sg-credential-form">
       <input type="password" aria-label="DeepSeek API Key" placeholder="粘贴 API Key" autoComplete="off" spellCheck={false}
         value={value} disabled={busy} onChange={(event) => setValue(event.currentTarget.value)}
         onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); void save() } }} />
       <button type="button" className="primary-button" aria-label="保存 API Key" disabled={busy || value.trim() === ''}
-        onClick={() => { void save() }}>{busy ? '保存中…' : '保存并接通'}</button>
+        onClick={() => { void save() }}>{busy ? DESKTOP_COPY.common.saving : DESKTOP_COPY.home.credentialGuideSubmit}</button>
     </div>
     {failure === null ? null : <p className="sg-credential-status" role="alert" data-reason={failure.reason}>{failure.text}</p>}
     <div className="sg-credential-guide-actions">

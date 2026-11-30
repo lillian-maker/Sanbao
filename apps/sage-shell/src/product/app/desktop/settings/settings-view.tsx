@@ -19,6 +19,7 @@ import {
   type DevicePreferencesControllerSnapshot, DEVICE_PREFERENCE_OPTION_LABELS } from './device-preferences.js'
 import type { SettingsController } from './settings-controller.js'
 import type { InstanceCredentialController } from './instance-credential.js'
+import { DESKTOP_COPY } from '../ui/copy-catalog.js'
 import { PRODUCT_CLAIMS } from '../product-claims.js'
 import type { ModelRoutesController } from './model-routes.js'
 import {
@@ -144,19 +145,19 @@ function isLegacyDark(snapshot: DevicePreferencesControllerSnapshot): boolean {
 }
 
 function statusText(snapshot: DevicePreferencesControllerSnapshot): string {
-  if (snapshot.saving) return '正在保存；保存完成后才会生效。'
+  if (snapshot.saving) return '正在保存，完成后立即生效。'
   if (snapshot.lastSave === 'refused') {
     return snapshot.read.kind === 'read'
-      ? '保存未确认；已恢复为本机保存值。'
-      : '保存未确认；本机保存值当前未核验。'
+      ? '没保存成功，已恢复之前的设置。'
+      : '没保存成功，请重试。'
   }
-  if (snapshot.read.kind !== 'read') return '本机显示设置当前未核验（若本地配置损坏已自动备份至 .corrupt-*）。'
+  if (snapshot.read.kind !== 'read') return '暂时没加载到本机显示设置。'
   const saved = snapshot.read.value.savedAt === null
-    ? '本设备还没有成功保存过。'
-    : `已保存到本设备：${snapshot.read.value.savedAt}`
+    ? '还没有保存过自定义外观。'
+    : `上次保存：${snapshot.read.value.savedAt}`
   const effective = snapshot.read.value.effectiveTheme === null
-    ? '系统明暗当前未核验。'
-    : `当前实际主题：${OPTION_LABELS[snapshot.read.value.effectiveTheme] ?? snapshot.read.value.effectiveTheme}。`
+    ? '系统明暗模式待检查。'
+    : `当前明暗：${OPTION_LABELS[snapshot.read.value.effectiveTheme] ?? snapshot.read.value.effectiveTheme}。`
   return `${saved} ${effective}`
 }
 
@@ -244,10 +245,10 @@ function AppearancePane({ controller: suppliedController, leaves }: {
 
   return <section className="settings-appearance" aria-labelledby="device-preferences-title">
     <header>
-      <h2 id="device-preferences-title">外观与显示</h2>
-      <p>主题风格、外观模式与密度在保存并完成权威回读后立即生效；字体、宽度、终端、图标与语言继续独立可调。选择风格只预览，保存或取消后回到权威值。</p>
-      {snapshot.read.kind === 'read' ? <small className="settings-language-note" data-sage-language={snapshot.read.value.requested.language}>{snapshot.read.value.requested.language === 'en' ? 'Active locale: English (UI bilingual hints enabled)' : '当前界面语言：简体中文（zh-CN）'}</small> : null}
-      {isLegacyDark(snapshot) ? <p className="settings-observed-note" role="status">当前保存的是旧版深色组合；按标准风格 + 深色模式显示，保存后会写入新模型。</p> : null}
+      <h2 id="device-preferences-title">{DESKTOP_COPY.settings.appearanceTitle}</h2>
+      <p>{DESKTOP_COPY.settings.appearanceSubtitle}</p>
+      {snapshot.read.kind === 'read' ? <small className="settings-language-note" data-sage-language={snapshot.read.value.requested.language}>{snapshot.read.value.requested.language === 'en' ? 'Active locale: English (UI bilingual hints enabled)' : '当前界面语言：简体中文'}</small> : null}
+      {isLegacyDark(snapshot) ? <p className="settings-observed-note" role="status">当前使用的是旧版深色外观，保存后会自动切到新外观设置。</p> : null}
     </header>
     <form onSubmit={save} aria-busy={snapshot.saving}>
       <fieldset disabled={unavailable || snapshot.saving}>
@@ -290,7 +291,7 @@ function AppearancePane({ controller: suppliedController, leaves }: {
               disabled={unavailable || snapshot.saving}
               onChange={event => update(key, event.currentTarget.value)}
             >
-              {unavailable ? <option value="">未核验</option> : null}
+              {unavailable ? <option value="">暂不可选</option> : null}
               {DEVICE_PREFERENCE_OPTIONS[key].map(value => <option key={value} value={value}>
                 {OPTION_LABELS[value] ?? value}
               </option>)}
@@ -316,12 +317,12 @@ function AppearancePane({ controller: suppliedController, leaves }: {
       </details>
     </section>
     {leaves !== undefined
-      ? <details className="settings-leaves matter-admin-details" aria-label="本机设置叶">
-        <summary>本机设置叶</summary>
+      ? <details className="settings-leaves matter-admin-details" aria-label="技术详情：设备配置状态">
+        <summary>技术详情：设备配置状态</summary>
         <ul>
           {leaves.map((leaf) => <li key={leaf.leafId} className="settings-leaf" data-leaf-state={leaf.state}>
             <strong>{leaf.title}</strong>
-            <span className="settings-leaf-state">{leaf.state === 'read' ? '已读' : '未核验'}</span>
+            <span className="settings-leaf-state">{leaf.state === 'read' ? '正常' : '待检查'}</span>
             <small>来源：{leaf.source} · {leaf.note}</small>
           </li>)}
         </ul>
@@ -348,7 +349,7 @@ export {
 }
 
 /** R17-A (wave 1): one observed page reproduced as structure. Every row carries its observed
- *  label and description verbatim; a row with no wired control answers the honest 未接线 state.
+ *  label and description verbatim; a row with no wired control answers the honest 即将推出 state.
  *  ADR-0474 removed the 常规 toggles, so no row in this pane exposes a switch anymore; the only
  *  surviving action is the 扩展管理 → 前往扩展页 cross-page jump. */
 function ObservedGroupsPane({ heading, note, groups, settings, onNavigatePage, runtimeCapabilities }: {
@@ -371,10 +372,10 @@ function ObservedGroupsPane({ heading, note, groups, settings, onNavigatePage, r
   const copy = settings === undefined
     ? note
     : readKind === 'pending'
-      ? `${note}（正在读取本机设置…）`
+      ? `${note}（正在加载…）`
       : readKind === 'read'
-        ? `${note}（本机设置已读取）`
-        : `${note}（本机设置读取不可用）`
+        ? note
+        : `${note}（暂时没加载出来）`
   return <section className="settings-observed" aria-label={heading}>
     <header>
       <h2>{heading}</h2>
@@ -386,21 +387,21 @@ function ObservedGroupsPane({ heading, note, groups, settings, onNavigatePage, r
         {group.rows.map((row) => {
           const isJumpExtension = heading === '扩展管理' && row.label === '已安装扩展'
           return <li className="settings-observed-row" key={row.label}>
-            <span className="settings-row-tile" aria-hidden="true"><Icon name={group.icon} size={14} /></span>
+            <span className="settings-row-tile" aria-hidden="true"><Icon name={group.icon} size={16} /></span>
             <span className="settings-row-text">
               <strong>{row.label}</strong>
               <small>{row.note}</small>
             </span>
             {isJumpExtension && onNavigatePage !== undefined
-              ? <button type="button" className="text-button" aria-label="前往扩展页"
-                onClick={() => onNavigatePage('扩展')}>前往扩展页</button>
+              ? <button type="button" className="text-button" aria-label="打开扩展页"
+                onClick={() => onNavigatePage('扩展')}>去管理扩展</button>
               : null}
             <span className="settings-observed-state">
               {settings === undefined
-                ? '未接线'
+                ? DESKTOP_COPY.common.comingSoon
                 : isJumpExtension && onNavigatePage !== undefined
-                  ? '已接通'
-                  : '未接线'}
+                  ? '可用'
+                  : DESKTOP_COPY.common.comingSoon}
             </span>
           </li>
         })}
@@ -434,13 +435,13 @@ function ProfilePane({ account, settings }: {
   return <section className="settings-observed settings-profile" aria-label="个人资料">
     <header>
       <h2>个人资料</h2>
-      <p>这里只显示身份会话状态，不显示凭据、令牌或原始账号标识。</p>
+      <p>查看当前登录账号和经营范围，不会显示密码或密钥。</p>
     </header>
     <section className="settings-observed-group settings-observed-card" aria-label="身份">
-      <h3>身份</h3>
+      <h3>当前账号</h3>
       <div className="settings-profile-identity">
-        <span className="settings-profile-avatar" aria-hidden="true">?</span>
-        <span><strong>{authLabel}</strong><small>Sage 身份会话（本机）</small></span>
+        <span className="settings-profile-avatar" aria-hidden="true">S</span>
+        <span><strong>{authLabel}</strong><small>Sage 桌面账号</small></span>
       </div>
       {account !== undefined && account.auth !== 'pending'
         ? <button type="button" className={account.auth === 'signed-in' ? 'text-button danger-button' : 'text-button'} disabled={account.busy}
@@ -462,21 +463,16 @@ function ProfilePane({ account, settings }: {
         <p className="settings-observed-note">{scopeItems.join(' · ')}</p>
       </section>
       : null}
-    <section className="settings-observed-group settings-observed-card" aria-label="账户计量">
-      <h3>账户</h3>
-      <p className="settings-observed-note">用量与活跃统计未接线：没有真实计量服务，不显示估算数字。</p>
-    </section>
     <section className="settings-observed-group settings-observed-card" aria-label="订阅">
-      <h3>订阅</h3>
+      <h3>套餐与用量</h3>
       <div className="settings-observed-row">
-        <span className="settings-row-tile" aria-hidden="true"><Icon name="bolt" size={14} /></span>
+        <span className="settings-row-tile" aria-hidden="true"><Icon name="bolt" size={16} /></span>
         <span className="settings-row-text">
-          <strong>当前计划</strong>
-          <small>当前订阅套餐读数未接线；不显示估算套餐。</small>
+          <strong>当前套餐</strong>
+          <small>线上账号套餐和用量统计即将推出。</small>
         </span>
-        <span className="settings-observed-state">未接线</span>
+        <span className="settings-observed-state">{DESKTOP_COPY.common.comingSoon}</span>
       </div>
-      <p className="settings-observed-note">订阅与套餐尚未接入；编辑、分享与成就墙暂未采集。</p>
     </section>
   </section>
 }
@@ -614,7 +610,7 @@ export function DesktopSettingsView({ controller, credential, modelRoutes, route
                               {...(onNavigatePage === undefined ? {} : { onNavigatePage })}
                               {...(runtimeCapabilities === undefined ? {} : { runtimeCapabilities })}
                               note={extraPage.note} />
-                            : <section className="settings-pane" aria-label="未接通"><p>本页尚未接通。</p></section>}
+                            : <section className="settings-pane" aria-label={DESKTOP_COPY.common.comingSoon}><p>{DESKTOP_COPY.common.comingSoon}</p></section>}
     </div>
   </div>
 }
@@ -624,17 +620,17 @@ export function DesktopSettingsView({ controller, credential, modelRoutes, route
 function DiagnosticsPane({ diagnostics }: {
   readonly diagnostics?: DesktopReadoutDiagnostics
 }): ReactNode {
-  return <section className="settings-pane" aria-label="帮助与诊断">
-    <h1>帮助与诊断</h1>
-    <p className="page-note">遇到问题时，可以导出诊断包用于排查。</p>
+  return <section className="settings-pane" aria-label={DESKTOP_COPY.settings.diagnosticsTitle}>
+    <h1>{DESKTOP_COPY.settings.diagnosticsTitle}</h1>
+    <p className="page-note">{DESKTOP_COPY.settings.diagnosticsSubtitle}</p>
     <DiagnosticsExportSection />
     {/* ADR-0491 D5: runtime identifiers are support detail, not the first thing on the pane. */}
     <details className="settings-observed-group">
       <summary>技术详情：运行环境</summary>
       <ul className="workspace-list" aria-label="诊断读数">
-        <li className="matter-row partition-row"><div className="partition-row-main"><strong>Harness 版本</strong><small>{diagnostics?.harnessVersion ?? '未读到'}</small></div></li>
-        <li className="matter-row partition-row"><div className="partition-row-main"><strong>Profile 代次</strong><small>{diagnostics?.profileGeneration ?? '未读到'}</small></div></li>
-        <li className="matter-row partition-row"><div className="partition-row-main"><strong>清单摘要</strong><small>{diagnostics?.manifestSha256Short ?? '未读到'}</small></div></li>
+        <li className="matter-row partition-row"><div className="partition-row-main"><strong>内核版本</strong><small>{diagnostics?.harnessVersion ?? '未读到'}</small></div></li>
+        <li className="matter-row partition-row"><div className="partition-row-main"><strong>配置版本</strong><small>{diagnostics?.profileGeneration ?? '未读到'}</small></div></li>
+        <li className="matter-row partition-row"><div className="partition-row-main"><strong>清单校验</strong><small>{diagnostics?.manifestSha256Short ?? '未读到'}</small></div></li>
       </ul>
     </details>
     <RecentRefusalsSection />
@@ -664,9 +660,9 @@ function AboutPane({ diagnostics }: {
         : build.signingMode === 'developer-id'
           ? PRODUCT_CLAIMS.developerIdDisclosure
           : build.signingMode
-  return <section className="settings-pane" aria-label="关于 Sage">
-    <h1>关于 Sage</h1>
-    <p className="page-note">Sage 是面向跨境电商经营的桌面工作台。你的数据保存在这台电脑上。</p>
+  return <section className="settings-pane" aria-label={DESKTOP_COPY.settings.aboutTitle}>
+    <h1>{DESKTOP_COPY.settings.aboutTitle}</h1>
+    <p className="page-note">{DESKTOP_COPY.settings.aboutSubtitle}</p>
     <ul className="workspace-list" aria-label="版本信息">
       <li className="matter-row partition-row"><div className="partition-row-main"><strong>版本</strong><small>{diagnostics?.appVersion ?? '未读到'}</small></div></li>
       <li className="matter-row partition-row"><div className="partition-row-main"><strong>构建</strong><small>{buildLabel}</small></div></li>

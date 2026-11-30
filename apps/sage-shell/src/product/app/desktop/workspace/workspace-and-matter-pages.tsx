@@ -327,18 +327,18 @@ export function MatterSection({ state, currentMatterRef, refresh, prefillWorkspa
         onCancel={() => setNewMatterOpen(false)} />
       : null}
     {matterAdmin !== undefined && (matterAdmin.state !== 'read'
-      ? <p className="workspace-note" role="status">已归档的事项暂时读不出来，这不代表没有归档记录。</p>
+      ? <p className="workspace-note" role="status">归档记录暂时没加载出来，请稍后重试。</p>
       : <details className="matter-drawer matter-admin-drawer">
-        <summary>事项管理</summary>
-        <div className="matter-admin-card" aria-label="事项管理读回">
+        <summary>归档与批量管理</summary>
+        <div className="matter-admin-card" aria-label="任务管理">
           {matterAdmin.entries.length === 0 ? null : <ul className="workspace-list" aria-label="已归档事项">
             {matterAdmin.entries.map(entry => <li key={entry.matterRef} className="matter-row">
               <strong>{entry.matterRef}</strong>
-              <span className="control-item-badge">{entry.ground === 'completed' ? '已完成归档' : '已停止归档'}</span>
+              <span className="control-item-badge">{entry.ground === 'completed' ? '已完成' : '已停止'}</span>
               <small>{entry.archivedAt}</small>
               {refresh !== undefined
-                ? <button type="button" className="text-button" aria-label={`恢复已归档事项 ${entry.matterRef}`} disabled={batchBusy}
-                  onClick={() => runBatchAdmin(() => restoreDesktopMatter(entry.matterRef), `已提交恢复 ${entry.matterRef}（以服务回读为准）。`)}>恢复此项</button>
+                ? <button type="button" className="text-button" aria-label={`恢复已归档任务 ${entry.matterRef}`} disabled={batchBusy}
+                  onClick={() => runBatchAdmin(() => restoreDesktopMatter(entry.matterRef), `已提交恢复 ${entry.matterRef}。`)}>恢复此任务</button>
                 : null}
             </li>)}</ul>}
           {refresh !== undefined && (linkCandidates.length > 0 || matterAdmin.entries.length > 0)
@@ -365,17 +365,17 @@ export function MatterSection({ state, currentMatterRef, refresh, prefillWorkspa
               </label>
               <button type="button" className="text-button" aria-label="批量归档所选事项"
                 disabled={batchBusy || batchTargets.length === 0}
-                onClick={() => runBatchAdmin(() => batchDesktopMatters('archive', batchTargets, batchGround), `批量归档（${batchGround === 'completed' ? '已完成' : '已停止'}）已提交。`)}>归档所选</button>
+                onClick={() => runBatchAdmin(() => batchDesktopMatters('archive', batchTargets, batchGround), `已提交批量归档（${batchGround === 'completed' ? '完成' : '停止'}）。`)}>归档所选</button>
               <button type="button" className="text-button" aria-label="批量恢复所选事项"
                 disabled={batchBusy || batchTargets.length === 0}
-                onClick={() => runBatchAdmin(() => batchDesktopMatters('restore', batchTargets), '批量恢复已提交（以服务回读为准）。')}>恢复所选</button>
+                onClick={() => runBatchAdmin(() => batchDesktopMatters('restore', batchTargets), '已提交批量恢复。')}>恢复所选</button>
               {batchNote !== '' ? <p className="workspace-note" role="status">{batchNote}</p> : null}
             </div>
             : null}
           {matterAdmin.rename === null ? null
-            : <p className="control-note">{`最近重命名：${matterAdmin.rename.requested} → ${matterAdmin.rename.effective}（以服务回读为准）`}</p>}
+            : <p className="control-note">{`最近改名：${matterAdmin.rename.requested} → ${matterAdmin.rename.effective}`}</p>}
           {matterAdmin.batch === null ? null
-            : <p className="control-note">{`最近批量（${matterAdmin.batch.operation === 'archive' ? '归档' : '恢复'}）：共 ${String(matterAdmin.batch.rows.length)} · 受理 ${String(matterAdmin.batch.okCount)} / 拒绝 ${String(matterAdmin.batch.refusedCount)}`}</p>}
+            : <p className="control-note">{`最近批量（${matterAdmin.batch.operation === 'archive' ? '归档' : '恢复'}）：共 ${String(matterAdmin.batch.rows.length)} 项 · 成功 ${String(matterAdmin.batch.okCount)} / 未成功 ${String(matterAdmin.batch.refusedCount)}`}</p>}
           {matterAdmin.trail.length === 0 ? null : <ul className="workspace-list" aria-label="事项管理轨迹">
             {matterAdmin.trail.slice(-6).map((record, index) => <li key={index} className="matter-row">
               <small>{`${record.at} · ${record.action === 'archive' ? '归档' : '恢复'} ${record.matterRef}`}</small>
@@ -439,10 +439,10 @@ export function WorkspacePage({ state, retry, refreshNow, navigate, initialPrefi
         setMutateNote(`已重命名为「${title}」，列表以下一次读取为准。`)
         setRenaming(null); ;(refreshNow ?? retry)()
       } else if (outcome.state === 'unknown') {
-        setMutateNote('改名未完成（网络或超时）——列表保持原样，正在重新读取。')
+        setMutateNote('改名超时了，列表保持原样，正在刷新。')
         ;(refreshNow ?? retry)()
       } else {
-        setMutateNote(outcome.code === 'persistence-unavailable' ? (describeControlRefusal(outcome.code) ?? explainRefusal('改名被拒绝', outcome.code, '——列表未改变。')) : explainRefusal('改名被拒绝', outcome.code, '——列表未改变。'))
+        setMutateNote(outcome.code === 'persistence-unavailable' ? (describeControlRefusal(outcome.code) ?? explainRefusal('改名没成功', outcome.code, '列表未改动。')) : explainRefusal('改名没成功', outcome.code, '列表未改动。'))
       }
     } finally { setMutating(null) }
   }
@@ -456,13 +456,13 @@ export function WorkspacePage({ state, retry, refreshNow, navigate, initialPrefi
     try {
       const outcome = await mutateDesktopWorkspace({ kind: 'delete', workspaceId: entry.workspaceId })
       if (outcome.state === 'settled') {
-        setMutateNote(`已移除工作区「${entry.title}」；磁盘上的目录与其中的文件没有被删除，需要时可在本页重新接入同一目录。`)
+        setMutateNote(`已移出工作区「${entry.title}」（本地文件夹和文件仍保留）。`)
         retry()
       } else if (outcome.state === 'unknown') {
-        setMutateNote('移除工作区未完成（网络或超时）——列表保持原样，正在重新读取。')
+        setMutateNote('移出工作区超时了，列表保持原样，正在刷新。')
         ;(refreshNow ?? retry)()
       } else {
-        setMutateNote(outcome.code === 'persistence-unavailable' ? (describeControlRefusal(outcome.code) ?? explainRefusal('移除工作区被拒绝', outcome.code, '——列表未改变。')) : explainRefusal('移除工作区被拒绝', outcome.code, '——列表未改变。'))
+        setMutateNote(outcome.code === 'persistence-unavailable' ? (describeControlRefusal(outcome.code) ?? explainRefusal('移出工作区没成功', outcome.code, '列表未改动。')) : explainRefusal('移出工作区没成功', outcome.code, '列表未改动。'))
       }
     } finally { setMutating(null) }
   }
@@ -472,13 +472,13 @@ export function WorkspacePage({ state, retry, refreshNow, navigate, initialPrefi
     try {
       const outcome = await mutateDesktopWorkspace({ kind: 'reorder', workspaceId, beforeWorkspaceId })
       if (outcome.state === 'settled') {
-        setMutateNote('已调整工作区顺序；列表以下一次读取为准。')
+        setMutateNote('已调整工作区顺序。')
         retry()
       } else if (outcome.state === 'unknown') {
-        setMutateNote('排序未完成（网络或超时）——列表保持原样，正在重新读取。')
+        setMutateNote('排序超时了，列表保持原样，正在刷新。')
         ;(refreshNow ?? retry)()
       } else {
-        setMutateNote(outcome.code === 'persistence-unavailable' ? (describeControlRefusal(outcome.code) ?? explainRefusal('排序被拒绝', outcome.code, '——列表未改变。')) : explainRefusal('排序被拒绝', outcome.code, '——列表未改变。'))
+        setMutateNote(outcome.code === 'persistence-unavailable' ? (describeControlRefusal(outcome.code) ?? explainRefusal('调整顺序没成功', outcome.code, '列表未改动。')) : explainRefusal('调整顺序没成功', outcome.code, '列表未改动。'))
       }
     } finally { setMutating(null) }
   }
@@ -529,14 +529,14 @@ export function WorkspacePage({ state, retry, refreshNow, navigate, initialPrefi
         ;(refreshNow ?? retry)()
       } else if (outcome.state === 'refused') {
         setMetaNote(outcome.code === 'persistence-unavailable'
-          ? (describeControlRefusal(outcome.code) ?? explainRefusal('保存工作区信息被拒绝', outcome.code))
-          : explainRefusal('保存工作区信息被拒绝', outcome.code))
+          ? (describeControlRefusal(outcome.code) ?? explainRefusal('保存工作区信息没成功', outcome.code))
+          : explainRefusal('保存工作区信息没成功', outcome.code))
       } else if (outcome.state === 'unknown') {
-        setMetaNote('保存工作区信息未完成（网络或超时）——列表保持原样，正在重新读取。')
+        setMetaNote('保存工作区信息超时了，正在刷新。')
         ;(refreshNow ?? retry)()
       } else {
         // A settled answer about another verb is not a receipt for this call.
-        setMetaNote('保存工作区信息未获确认；正在重新读取。')
+        setMetaNote('保存未确认，正在刷新。')
         ;(refreshNow ?? retry)()
       }
     } finally { setMetaSaving(false) }
@@ -581,7 +581,7 @@ export function WorkspacePage({ state, retry, refreshNow, navigate, initialPrefi
             <span className="workspace-entry-mark" aria-hidden="true"
               {...(entry.icon === undefined ? {} : { 'data-icon': entry.icon })}
               {...(workspaceTone(entry.color) === undefined ? {} : { 'data-tone': workspaceTone(entry.color) })}>
-              <Icon name={workspaceGlyph(entry.icon)} size={15} /></span>
+              <Icon name={workspaceGlyph(entry.icon)} size={16} /></span>
             <strong title={entry.path}>{entry.title}</strong>
             <small>{[`会话数 ${entry.sessionCount}`, entry.description ?? ''].filter((part) => part !== '').join(' · ')}</small>
             {idx > 0
@@ -630,7 +630,7 @@ export function WorkspacePage({ state, retry, refreshNow, navigate, initialPrefi
         <h1>工作区</h1>
         <p className="page-note workspace-lede">工作区是你接入 Sage 的本机文件夹，任务可以读取其中的资料。移除工作区只取消登记，文件夹和文件保留在磁盘上。</p>
       </div>
-      <button className="primary-button" aria-label="接入工作区" disabled={adoptBusy} onClick={startAdopt}><Icon name="plus" size={13} />接入工作区</button>
+      <button className="primary-button" aria-label="接入工作区" disabled={adoptBusy} onClick={startAdopt}><Icon name="plus" size={16} />接入工作区</button>
     </div>
     {state.kind === 'read' && state.session !== undefined && state.session.lastTurnEnd === 'error'
       ? (() => {
