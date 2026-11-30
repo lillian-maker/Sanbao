@@ -1,0 +1,145 @@
+---
+title: G-09 原子写债务执行票据（AW-01–AW-06）
+doc_type: workflow
+module: sage-shell
+topic: atomic-write-debt-tickets
+status: review
+created: 2026-11-30
+updated: 2026-11-30
+owner: self
+source: human+ai
+---
+
+# G-09 原子写债务执行票据
+
+- 状态：review。AW-01 已完成；AW-02 已解除台账阻塞；AW-03–AW-06 仍受前置与各自 ADR 约束。
+- 方案：[原子写债务治理方案](2026-11-30-atomic-write-debt-plan.md)
+- 规格：[原子写债务规格](../specs/2026-11-30-atomic-write-debt-spec.md)
+- 上游：[架构降熵治理计划](2026-11-29-architecture-entropy-governance-plan.md) §5b；[ADR-0572](../adr/ADR-0572.md)
+
+## 0. 每票通用合同
+
+1. `pending` 表示未实施。
+2. `blocked` 表示缺少具名前置。
+3. `completed` 只表示该票验收完成，不表示整个 G-09 完成。
+4. 迁移批必须附独立 ADR 与 Note。
+5. 迁移批必须先保留 Red 证据，再保留 Green 证据。
+6. 迁移批必须运行 `tsc`、受影响 spec、架构规则自测与 `pnpm run gate`。
+7. 推送前必须运行 `pnpm run gate:full`。
+8. 禁止用放宽 detector、删除测试或改写期望换取绿灯。
+9. 禁止迁移一半写点后宣称混合文件完成。
+10. 禁止触碰外部资料接入冻结项。
+
+## 1. 阶段表
+
+| 票据 | 名称 | 类型 | 前置 | 状态 |
+| --- | --- | --- | --- | --- |
+| AW-01 | 28 文件逐写点台账 | 扫描/文档 | 无 | completed |
+| AW-02 | pretty JSON / boolean-failure 族迁移 | 迁移 | AW-01 | pending |
+| AW-03 | sealer / 预序列化族处置 | 决策+迁移 | AW-01 | blocked |
+| AW-04 | `O_NOFOLLOW` 硬化族与 `profile/` 层规则 | 决策+迁移 | AW-01 | blocked |
+| AW-05 | fixed-tmp、raw、append、轮转、backup 处置 | 决策+迁移 | AW-01 | blocked |
+| AW-06 | 路径收敛、唯一写者与债务收口 | 扫描+迁移 | AW-02–AW-05 | blocked |
+
+```text
+AW-01 ─┬─> AW-02 ─┐
+       ├─> AW-03 ─┤
+       ├─> AW-04 ─┼─> AW-06
+       └─> AW-05 ─┘
+```
+
+---
+
+## AW-01 — 28 文件逐写点台账
+
+**类型：** 扫描/文档。
+
+**状态：** completed。
+
+**做什么：** 对 `ATOMIC_WRITE_DEBT` 的 28 个文件逐写点分类，写回治理计划 §5b。
+
+**不做什么：** 不改生产代码；不写 ADR；不迁移任何写点。
+
+- [x] 28 个债务文件全部出现。
+- [x] 每个写点登记 payload、字节形状、错误形状、耐久形状、硬化形状、额外 rename、detector 残留与处置。
+- [x] 每个写点只有一个处置。
+- [x] 混合文件明确标出 detector 残留。
+- [x] 给出 AW-02 候选文件清单。
+- [x] 给出 AW-03、AW-04、AW-05 与 out-of-scope 清单。
+- [x] `git diff --check` 通过。
+- [x] docs-link 聚焦校验通过。
+
+## AW-02 — pretty JSON / boolean-failure 族迁移
+
+**类型：** 迁移。
+
+**状态：** pending。
+
+**做什么：** 迁移台账确认的 pretty JSON、无尾换行、boolean-failure 族写点。
+
+**候选范围：** AW-01 台账确认的 9 个完整文件候选：`main/extensions/extensions.ts`、`main/extensions/mcp.ts`、`main/matter/matter-admin.ts`、`main/session/feedback.ts`、`main/session/input-selections.ts`、`main/session/message-flags.ts`、`main/session/plans.ts`、`main/session/session-edits.ts`、`main/session/side-chats.ts`。`main/session/session-channel.ts` 不在本票；它是 AW-02B 的 throw 错误形状决策对象。
+
+- [ ] ADR 显式决定无尾换行写点是否收敛到 canonical 末尾换行字节形状。
+- [ ] 每文件验证 JSON.parse 等价。
+- [ ] 每文件验证 canonical 字节形状、0600、排他创建与无 tmp 残留。
+- [ ] 每文件验证错误形状。
+- [ ] 混合文件标出不能毕业的原因。
+- [ ] `ATOMIC_WRITE_DEBT` 只减少真实完成文件。
+- [ ] `pnpm run gate` 退出码 0。
+
+## AW-03 — sealer / 预序列化族处置
+
+**类型：** 决策+迁移。
+
+**状态：** blocked（前置 AW-01）。
+
+**做什么：** 决定预序列化文本与 Buffer 写点的 canonical 归属，并迁移已证明同族的写点。
+
+- [ ] ADR 明确是否新增 text/bytes 原子写 primitive。
+- [ ] 不得把 `sealer.seal(...)` 输出二次序列化。
+- [ ] 若改变密封字节形状，写明兼容与迁移策略。
+- [ ] 单测覆盖正常写、失败清理、权限与字节形状。
+- [ ] `pnpm run gate` 退出码 0。
+
+## AW-04 — `O_NOFOLLOW` 硬化族与 `profile/` 层规则
+
+**类型：** 决策+迁移。
+
+**状态：** blocked（前置 AW-01）。
+
+**做什么：** 决定硬化写点的归属，并处理 `profile/trial-root-marker.ts` 的层规则冲突。
+
+- [ ] ADR 明确 `O_NOFOLLOW` 是 canonical 硬化变体、独立 primitive 还是登记例外。
+- [ ] 不得删除现有符号链接防护而无替代机制。
+- [ ] `profile/trial-root-marker.ts` 的 import 方向有显式决策。
+- [ ] 单测覆盖 symlink 拒绝路径。
+- [ ] `pnpm run gate` 退出码 0。
+
+## AW-05 — fixed-tmp、raw、append、轮转、backup 处置
+
+**类型：** 决策+迁移。
+
+**状态：** blocked（前置 AW-01）。
+
+**做什么：** 逐处处理不属于 JSON primitive 自动射程的写点。
+
+- [ ] 固定 tmp 写点逐个决定保留、改 uuid tmp 或登记例外。
+- [ ] raw text 与 Buffer 写点逐个决定归属或 out-of-scope。
+- [ ] append、轮转与 corrupt backup rename 不并入 `writeAtomicJson0600`。
+- [ ] 每个保留变体写明原因。
+- [ ] `pnpm run gate` 退出码 0。
+
+## AW-06 — 路径收敛、唯一写者与债务收口
+
+**类型：** 扫描+迁移。
+
+**状态：** blocked（前置 AW-02–AW-05）。
+
+**做什么：** 扫描共享数据文件路径；收敛到一个路径模块；登记每个文件的唯一写者；完成 `ATOMIC_WRITE_DEBT` 收口。
+
+- [ ] 数据文件路径清单完整。
+- [ ] 每个数据文件只有一个写者。
+- [ ] 多写者冲突有显式处置。
+- [ ] `ATOMIC_WRITE_DEBT` 为空或只剩显式例外。
+- [ ] 例外不得是未分类手写写点。
+- [ ] `pnpm run gate` 退出码 0。

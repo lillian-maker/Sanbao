@@ -17,6 +17,7 @@ source: human+ai
 - 工作位置：隔离 worktree，分支 `devin/arch-entropy-governance-20261129`，基线提交 `79f839a7`。
 - 范围：`apps/sage-shell/src`（480 个源文件，136,607 行）与 `scripts/gates/`。不改 `vendor/` pin，不改产品行为，不改对外合同。
 - 每批闭环：读数 → 迁移全部调用方 → 删除旧实现 → 门禁防回归 → ADR 与 Note → 独立提交。
+- G-09 后续执行文档：[原子写债务治理方案](2026-11-30-atomic-write-debt-plan.md)、[规格](../specs/2026-11-30-atomic-write-debt-spec.md)、[票据](2026-11-30-atomic-write-debt-tickets.md)。
 
 ## 1. 产品骨架与代码落点
 
@@ -144,6 +145,7 @@ source: human+ai
 | 2026-11-30 | G-08 | 基座版本单一来源：package.json pin 为正本；`src/base/dsh-peer-version.ts` 镜像；copy 插值 6 处；生成器私有常量与生成文件再导出删除；新门禁 `base-version-single-source`（引入即抓 3 处真实违规，修复后转绿） | [ADR-0571](../adr/ADR-0571.md)、[Note](../notes/implemented/architecture/2026-11-30-base-version-single-source.md) |
 | 2026-11-30 | G-09 第一子批 | canonical 迁到 `persistence/atomic-json-store.ts`；新增 `writeAtomicJson0600Fsync`；7 个文件、8 个写点迁移；粗特征手写原子写 35 → 28；`ATOMIC_WRITE_DEBT` 28 条进门禁。第一次 `pnpm run gate` 65/66（load 29.28 下 `business-matter-event-store-process` readiness 断言失败，因果未证实）；第二次 `pnpm run gate` 66/66，objects 1301/1301，退出码 0 | [ADR-0572](../adr/ADR-0572.md)、[Note](../notes/implemented/architecture/2026-11-30-atomic-json-write-single-source.md) |
 | 2026-11-30 | G-12 初扫 | 完成环境变量与日志 30 分钟级变体扫描；扫描结果写入 §5c；未做迁移决策，未跑门禁 | 本文件 §5c |
+| 2026-11-30 | G-09 AW-01 | 原子写债务方案、规格与票据落盘；28 个债务文件逐写点台账完成。读数：AW-02A 完整文件候选 9 个，plain JSON throw 1 个，sealed/pre-serialized/compact 混合 13 个，硬化写 2 个，raw/fsync/轮转混合 3 个。未改生产代码，未跑门禁 | §5b、[方案](2026-11-30-atomic-write-debt-plan.md)、[票据](2026-11-30-atomic-write-debt-tickets.md) |
 
 ## 5. 待确认
 
@@ -178,17 +180,61 @@ source: human+ai
 - 第一子批迁移 7 个文件、8 个写点。当前粗特征匹配文件 28 个，全部登记在 `ATOMIC_WRITE_DEBT`；名单外同形副本 0 个。
 - `renameSync` 文件总数 40 → 34。余下 5 个非债务 rename 文件是 `main/authority/trial-mode.ts`、`main/extensions/skill-install.ts`、`main/matter/matter-workspace-links.ts`、`main/observability/run-telemetry.ts`、`main/shell/safe-mode.ts`；safe-mode 的残留 rename 是 backup，不是未迁移原子写。
 
-### 剩余变体地图
+### AW-01 逐写点台账（2026-11-30）
 
-- `ATOMIC_WRITE_DEBT` 的 28 个文件只表示 detector 粗特征仍匹配，不表示语义相同。须逐文件比对序列化、尾换行、错误形状、耐久、符号链接防护与写点数量。
-- 多份 session store 写 pretty JSON 但无 canonical 末尾换行。
-- 多份 domain/settings store 写 `sealer.seal(...)` 的预序列化输出，不能直接接受 canonical 的值序列化。
-- `main/authority/organization-policy-reconcile.ts` 写预序列化 policy body，mkdir 与错误形状也不同。
-- `main/knowledge/knowledge-store.ts` 与 `profile/trial-root-marker.ts` 使用 `openSync`/`O_NOFOLLOW` 硬化写。`profile/trial-root-marker.ts` 还受 `profile` 层只能 import `base` 的限制，最终处置需要单独层规则、例外或机制决策。
-- `main/commerce/commerce-session-bridge.ts` 含 raw proposed-text 写与 other-mode 写点。
-- `main/authority/trial-mode.ts`、`main/extensions/skill-install.ts`、`main/observability/run-telemetry.ts`、`main/matter/matter-workspace-links.ts` 涉及固定/注入临时名、追加、轮转、backup 或 raw 文件语义；raw 与非 JSON 写不属于 `writeAtomicJson0600` 射程。
+执行文档：[方案](2026-11-30-atomic-write-debt-plan.md)、[规格](../specs/2026-11-30-atomic-write-debt-spec.md)、[票据](2026-11-30-atomic-write-debt-tickets.md)。
 
-建议下批先处理债务名单中的纯 JSON 同构小组，再逐族处理预序列化、无尾换行、`O_NOFOLLOW` 与 raw/轮转变体。每批独立 ADR。
+术语缩写：`sealed Buffer` 指 `createDeviceSealer.seal(...)` 输出的 compact JSON envelope bytes；`pretty JSON` 指两格缩进且无末尾换行，除非另写；`wx/uuid` 指 uuid tmp、0600、排他创建；`false` / `undefined` / `throw` 指写失败形状。
+
+汇总读数：
+
+- AW-02A 完整文件候选 9 个：plain JSON、boolean-failure、迁移后无 detector 残留。
+- plain JSON throw 1 个：`main/session/session-channel.ts`。
+- sealed / pre-serialized / compact 混合 13 个。
+- `O_NOFOLLOW` 硬化写 2 个。
+- raw / fsync / 轮转混合 3 个。
+- 9 + 1 + 13 + 2 + 3 = 28，覆盖全部债务文件。
+
+| 文件 | 写点事实 | 错误、硬化与额外 rename | detector 残留 | 处置 |
+| --- | --- | --- | --- | --- |
+| `main/authority/approval-grants.ts` | 1×sealed Buffer，compact，无尾换行 | false；wx/uuid | 迁移后无 | AW-03 |
+| `main/authority/organization-policy-reconcile.ts` | 1×预序列化 pretty JSON text + `\n` | throw 原错误；wx/uuid；读路径 `O_NOFOLLOW`，写路径无 | 迁移后无 | AW-03；需 text primitive 与错误对象决策 |
+| `main/commerce/commerce-session-bridge.ts` | 1×raw utf8 proposedText；保留已有非零 mode，否则 0600；另有 canonical JSON store | 领域失败 `writeback-io-failed`；wx/uuid；corrupt backup 在 canonical store 读侧 | 是：raw 写仍在 | AW-05；raw/mode-preserving 变体，不归 JSON primitive |
+| `main/domain/automation-store.ts` | 1×sealed Buffer，compact，无尾换行 | false；wx/uuid | 迁移后无 | AW-03 |
+| `main/domain/schedule-source.ts` | 3 个写点：1×compact JSON bindings；2×sealed Buffer state | bindings false；state 一个 false、一个 void swallow；wx/uuid | 是：只迁 JSON 后 sealed 写仍在 | AW-03 整文件处置；不进 AW-02A |
+| `main/domain/ticket-store.ts` | 1×sealed Buffer，compact，无尾换行 | false；wx/uuid | 迁移后无 | AW-03 |
+| `main/domain/watch-source.ts` | 1×sealed Buffer，compact，无尾换行 | false；wx/uuid | 迁移后无 | AW-03 |
+| `main/extensions/extensions.ts` | 2×pretty JSON，无尾换行 | false；wx/uuid | 迁移后无 | AW-02A |
+| `main/extensions/mcp.ts` | 1×pretty JSON，无尾换行 | false；wx/uuid | 迁移后无 | AW-02A |
+| `main/extensions/plugin-install.ts` | 2×pretty JSON patch 写：async fsync、sync 非 fsync；另 1×log tail raw 轮转 + append | false；async 写 handle.sync；wx/uuid；log 轮转无 `wx` | 是：轮转写仍在 | AW-05 整文件处置；需先决定同一 patch 文件双耐久形状 |
+| `main/knowledge/knowledge-store.ts` | 3×pretty JSON + `\n`，`openSync`/`O_NOFOLLOW` | 三个写点分别为 throw、领域 unavailable、false；无 fsync | 迁移后无 | AW-04 |
+| `main/matter/acceptance-store.ts` | 1×sealed Buffer，compact，无尾换行 | false；wx/uuid | 迁移后无 | AW-03 |
+| `main/matter/artifacts.ts` | 1×registry pretty JSON；1×artifact raw utf8 Buffer | registry false；restore 领域失败；目标 symlink refusal；corrupt backup | 是：raw Buffer 写仍在 | AW-05 整文件处置；registry 是 AW-02 形状但不部分迁移 |
+| `main/matter/draft-store.ts` | 1×sealed Buffer draft 写；另有 device-key 直接写，无 tmp/rename | draft write throw；key write throw；wx/uuid | 原子写迁移后无；key 直接写不是 detector 写点 | AW-03；key 直接写在 AW-05/AW-06 登记为 out-of-scope 或单独处置 |
+| `main/matter/matter-admin.ts` | 1×pretty JSON，无尾换行 | false；wx/uuid；corrupt backup | 迁移后无 | AW-02A |
+| `main/notification/notification-store.ts` | 1×sealed Buffer，compact，无尾换行 | false；wx/uuid | 迁移后无 | AW-03 |
+| `main/session/feedback.ts` | 1×pretty JSON，无尾换行 | false；wx/uuid；corrupt backup | 迁移后无 | AW-02A |
+| `main/session/input-selections.ts` | 1×pretty JSON，无尾换行 | false；wx/uuid；corrupt backup | 迁移后无 | AW-02A |
+| `main/session/message-flags.ts` | 1×pretty JSON，无尾换行 | false；wx/uuid；corrupt backup | 迁移后无 | AW-02A |
+| `main/session/pending-inputs.ts` | 1×sealed Buffer，compact，无尾换行 | throw；wx/uuid | 迁移后无 | AW-03；需错误对象决策 |
+| `main/session/plans.ts` | 1×pretty JSON，无尾换行 | false；wx/uuid；corrupt backup | 迁移后无 | AW-02A |
+| `main/session/session-channel.ts` | 1×pretty JSON，无尾换行，默认 utf8 | throw 原错误；wx/uuid | 迁移后无 | AW-02B；需错误对象保持或不可观察证明 |
+| `main/session/session-edits.ts` | 1×pretty JSON，无尾换行 | false；wx/uuid；corrupt backup | 迁移后无 | AW-02A |
+| `main/session/side-chats.ts` | 1×pretty JSON，无尾换行，默认 utf8 | false；wx/uuid | 迁移后无 | AW-02A |
+| `main/settings/preferences.ts` | 1×sealed Buffer，compact，无尾换行 | undefined；wx/uuid；corrupt backup | 迁移后无 | AW-03 |
+| `main/settings/settings.ts` | 1×sealed Buffer，compact，无尾换行 | undefined；wx/uuid | 迁移后无 | AW-03 |
+| `main/workspace/workspace-mutations.ts` | 1×sealed Buffer，compact，无尾换行 | undefined；wx/uuid | 迁移后无 | AW-03 |
+| `profile/trial-root-marker.ts` | 1×pretty JSON + `\n`，`openSync`/`O_NOFOLLOW` | throw；无 fsync；受 `profile` 层 import 规则限制 | 迁移后无 | AW-04；需层规则或例外决策 |
+
+### AW-01 后的执行结论
+
+1. AW-02 先只做 9 个完整文件候选：`extensions.ts`、`mcp.ts`、`matter-admin.ts`、`feedback.ts`、`input-selections.ts`、`message-flags.ts`、`plans.ts`、`session-edits.ts`、`side-chats.ts`。
+2. `session-channel.ts` 不进 AW-02A。它是唯一的 plain JSON throw 写点。它进入 AW-02B 或保留手写，直到错误对象语义有证据。
+3. `artifacts.ts` 与 `plugin-install.ts` 不做部分迁移。它们由 AW-05 整文件收口。
+4. `schedule-source.ts` 不做部分迁移。它由 AW-03 整文件收口。
+5. `createDeviceSealer` 输出是 compact JSON envelope bytes。AW-03 的自然候选是 bytes/text 级原子写 primitive，而不是把 sealed bytes 当 JSON value。
+6. `plugin-install.ts` 同一 patch 文件同时存在 async fsync 写与 sync 非 fsync 写。AW-05 必须先决定这是有意双耐久还是漂移。
+7. `commerce-session-bridge.ts` 的 raw writeback 保留目标文件 mode。它不是 0600 JSON store，不能并入现行 canonical。
 
 ## 5c. G-12 环境变量与日志变体初扫（2026-11-30）
 
