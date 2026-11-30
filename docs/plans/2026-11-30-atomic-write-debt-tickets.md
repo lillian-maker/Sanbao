@@ -165,6 +165,32 @@ AW-01 ─┬─> AW-02 ─┐
 
 **类型：** 扫描+登记。
 
+**状态：** completed（ADR-0581；实施 Note `docs/notes/implemented/architecture/2026-11-30-data-file-writer-registry.md`）。
+
+**结果：**
+
+- [x] 每个数据文件只有一个写者（或具名登记多写者理由）——56 键全部登记入 DATA_FILE_WRITERS；五个疑似多写者候选逐一核查后全部消解为单写者模块（写者=写实现所在模块，装配/注入/读取不计）。
+- [x] 多写者冲突有显式处置——无真实冲突；两条调用路径同一写实现（schedule 族）记入 ADR-0581 D5。
+- [x] 写者集封闭——注册写者与 UNENUMERATED_DATA_FILE_WRITERS 之外不得使用 canonical 写 helper，门禁机械校验。
+- [x] 逐文件排他性的能力边界如实写入 ADR-0581 D1——deps 注入下为评审时属性，门禁不谎称静态证明。
+- [x] 架构自测 31/31、真实树 500 文件 0 violations。
+
+## AW-06c — 未枚举数据文件族收口
+
+**类型：** 扫描+登记。
+
+**状态：** pending（前置 AW-06b 已完成）。
+
+**做什么：** 枚举 UNENUMERATED_DATA_FILE_WRITERS 十个模块所写的数据文件（根级文件与 helper 计算路径，如 plugin install ledger、matter workspace links paths file、org policy、device preferences、safe-mode 标记等），决定迁入 DATA_FILES 注册表或具名登记为非数据根写点；清空未枚举清单。
+
+- [ ] UNENUMERATED_DATA_FILE_WRITERS 清空。
+- [ ] 每个原未枚举写点有显式归属（注册表键或非数据根具名登记）。
+- [ ] `pnpm run gate` 退出码 0。
+
+## AW-06b 原始定义（存档）
+
+**类型：** 扫描+登记。
+
 **状态：** pending（前置 AW-06a 已完成）。
 
 **做什么：** 枚举全部数据文件写者并登记唯一写者；复核 detector 签名盲点收口；完成 `ATOMIC_WRITE_DEBT` 收口验收。输入：ADR-0580 D5 多写者候选（`domain/schedule-bindings.json`、`domain/schedule-state.v1` 为 T15 有意共享；`sessions/bindings.json` 多 store 接收需逐个判定读写性质）、/tmp 扫描台账方法（56 文件归属）。

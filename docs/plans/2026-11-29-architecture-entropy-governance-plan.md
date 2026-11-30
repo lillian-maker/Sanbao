@@ -157,6 +157,7 @@ source: human+ai
 | 2026-11-30 | G-09 AW-04 | O_NOFOLLOW 硬化归一完成（ADR-0578）：canonical 统一 openSync O_NOFOLLOW；knowledge-store 3 写点字节逐字节相同迁移；trial-root-marker 登记永久例外（层规则成环风险 + base 零 IO 性质）；门禁新增 ATOMIC_WRITE_EXCEPTIONS；`ATOMIC_WRITE_DEBT` 5→3。tsc 退出码 0；53 项 knowledge 测试通过；架构自测 25/25；真实源树 0 违规 | [ADR-0578](../adr/ADR-0578.md)、[Note](../notes/implemented/architecture/2026-11-30-atomic-write-nofollow-hardening.md) |
 | 2026-11-30 | G-09 AW-05 | 原子写债务清空（ADR-0579）：artifacts 2 写点、plugin-install 3 写点迁 canonical（同步孪生升 fsync）；commerce-session-bridge 登记永久例外（用户文件 mode 保留+不建父目录）；`ATOMIC_WRITE_DEBT` 清空、例外 2 项；补 artifact-symlink-refused 回归测试（原零覆盖）；两个 detector 盲点文件转 AW-06 输入。tsc 退出码 0；受影响 4 套件 71 项测试通过；架构自测 25/25；真实源树 0 违规 | [ADR-0579](../adr/ADR-0579.md)、[Note](../notes/implemented/architecture/2026-11-30-atomic-write-debt-closure.md) |
 | 2026-11-30 | G-09 AW-06a | 数据文件路径收敛（ADR-0580）：56 个数据文件路径收敛 `persistence/data-files.ts`（94 处内联构造点迁移、残留 0）；门禁禁内联字面量（自测 26/26、真实树 500 文件 0 违规）；workspace-links 迁 canonical、generation-inputs 修 randomUUID tmp；AW-06 拆分 a/b，写者登记与冲突处置转 AW-06b。tsc 退出码 0；受影响 37 项测试通过 | [ADR-0580](../adr/ADR-0580.md)、[Note](../notes/implemented/architecture/2026-11-30-data-file-path-convergence.md) |
+| 2026-11-30 | G-09 AW-06b | 唯一写者登记（ADR-0581）：56 键 DATA_FILE_WRITERS 登记（写者=写实现模块，五疑似冲突全部消解）；写者集封闭+UNENUMERATED 清单（AW-06c 遗留 10 模块）；门禁自测 31/31、真实树 0 violations。 |
 
 ## 5. 待确认
 

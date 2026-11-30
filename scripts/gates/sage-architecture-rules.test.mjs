@@ -33,6 +33,7 @@ function legalTree() {
     { path: 'appservice/contracts.ts', text: "import { PATH } from '../product/contracts.js'\nexport const route = PATH\n" },
     { path: 'product/app/desktop/client.ts', text: "import { route } from '../../../appservice/contracts.js'\nexport const client = route\n" },
     { path: 'main/index.ts', text: "import { route } from '../appservice/contracts.js'\nimport { store } from '../persistence/store.js'\nexport const main = [route, store]\n" },
+    { path: 'persistence/data-files.ts', text: "export const DATA_FILES = Object.freeze({\n  exampleStore: 'example/store.json',\n} as const)\nexport const DATA_FILE_WRITERS = Object.freeze({\n  exampleStore: 'read-only',\n} as const)\nexport const UNENUMERATED_DATA_FILE_WRITERS = Object.freeze([\n])\n" },
   ]
 }
 
@@ -339,4 +340,81 @@ test('当前仓库源码树满足全部架构规则（真实射程非空）', ()
   for (const exception of LAYER_EXCEPTIONS) assert.ok(exception.reason.length > 0)
   for (const home of Object.values(CANONICAL_PRIMITIVES)) assert.ok(files.some((file) => file.path === home), home)
   for (const canonical of Object.values(RETIRED_SYNONYMS)) assert.ok(canonical in CANONICAL_PRIMITIVES, canonical)
+})
+
+test('DATA_FILES 键缺少写者登记判红（ADR-0581）', () => {
+  const files = withFile(
+    legalTree(),
+    'persistence/data-files.ts',
+    "export const DATA_FILES = Object.freeze({\n  exampleStore: 'example/store.json',\n  orphanFile: 'example/orphan.json',\n} as const)\nexport const DATA_FILE_WRITERS = Object.freeze({\n  exampleStore: 'read-only',\n} as const)\nexport const UNENUMERATED_DATA_FILE_WRITERS = Object.freeze([\n])\n",
+  )
+  const result = check(files)
+  assert.ok(result.violations.some((v) => v.includes('orphanFile') && v.includes('没有 DATA_FILE_WRITERS 写者登记')), JSON.stringify(result.violations))
+})
+
+test('写者登记的键不在 DATA_FILES 中判红（ADR-0581）', () => {
+  const files = withFile(
+    legalTree(),
+    'persistence/data-files.ts',
+    "export const DATA_FILES = Object.freeze({\n  exampleStore: 'example/store.json',\n} as const)\nexport const DATA_FILE_WRITERS = Object.freeze({\n  exampleStore: 'read-only',\n  staleKey: 'main/session/example-store.ts',\n} as const)\nexport const UNENUMERATED_DATA_FILE_WRITERS = Object.freeze([\n])\n",
+  )
+  const result = check(files)
+  assert.ok(result.violations.some((v) => v.includes('staleKey') && v.includes('不在 DATA_FILES 中')), JSON.stringify(result.violations))
+})
+
+test('登记的写者模块不存在或无写信号判红（ADR-0581）', () => {
+  const missing = withFile(
+    legalTree(),
+    'persistence/data-files.ts',
+    "export const DATA_FILES = Object.freeze({\n  exampleStore: 'example/store.json',\n} as const)\nexport const DATA_FILE_WRITERS = Object.freeze({\n  exampleStore: 'main/session/nonexistent-store.ts',\n} as const)\nexport const UNENUMERATED_DATA_FILE_WRITERS = Object.freeze([\n])\n",
+  )
+  const missingResult = check(missing)
+  assert.ok(missingResult.violations.some((v) => v.includes('nonexistent-store.ts') && v.includes('不存在')), JSON.stringify(missingResult.violations))
+
+  const noSignal = withFile(
+    withFile(
+      legalTree(),
+      'persistence/data-files.ts',
+      "export const DATA_FILES = Object.freeze({\n  exampleStore: 'example/store.json',\n} as const)\nexport const DATA_FILE_WRITERS = Object.freeze({\n  exampleStore: 'main/session/example-store.ts',\n} as const)\nexport const UNENUMERATED_DATA_FILE_WRITERS = Object.freeze([\n])\n",
+    ),
+    'main/session/example-store.ts',
+    'export const x = 1\n',
+  )
+  const noSignalResult = check(noSignal)
+  assert.ok(noSignalResult.violations.some((v) => v.includes('example-store.ts') && v.includes('写信号')), JSON.stringify(noSignalResult.violations))
+})
+
+test('封闭集外模块使用写 helper 判红，登记写者判绿（ADR-0581）', () => {
+  const registry = "export const DATA_FILES = Object.freeze({\n  exampleStore: 'example/store.json',\n} as const)\nexport const DATA_FILE_WRITERS = Object.freeze({\n  exampleStore: 'main/session/example-store.ts',\n} as const)\nexport const UNENUMERATED_DATA_FILE_WRITERS = Object.freeze([\n])\n"
+  const bad = withFile(
+    withFile(legalTree(), 'persistence/data-files.ts', registry),
+    'main/session/example-store.ts',
+    "import { writeAtomicJson0600 } from '../../persistence/atomic-json-store.js'\nexport const w = writeAtomicJson0600\n",
+  )
+  // example-store.ts IS the registered writer — green on the writer rule even though it uses helpers
+  const goodResult = check(bad)
+  assert.ok(!goodResult.violations.some((v) => v.includes('写者封闭集')), JSON.stringify(goodResult.violations))
+
+  const intruder = withFile(
+    bad,
+    'main/session/intruder.ts',
+    "import { writeAtomicJson0600 } from '../../persistence/atomic-json-store.js'\nexport const w = writeAtomicJson0600\n",
+  )
+  const badResult = check(intruder)
+  assert.ok(badResult.violations.some((v) => v.includes('intruder.ts') && v.includes('写者封闭集')), JSON.stringify(badResult.violations))
+})
+
+test('UNENUMERATED 条目腐烂判红，使用中判绿（ADR-0581）', () => {
+  const registry = "export const DATA_FILES = Object.freeze({\n  exampleStore: 'example/store.json',\n} as const)\nexport const DATA_FILE_WRITERS = Object.freeze({\n  exampleStore: 'read-only',\n} as const)\nexport const UNENUMERATED_DATA_FILE_WRITERS = Object.freeze([\n  'main/session/legacy-writer.ts',\n])\n"
+  const stale = withFile(legalTree(), 'persistence/data-files.ts', registry)
+  const staleResult = check(stale)
+  assert.ok(staleResult.violations.some((v) => v.includes('legacy-writer.ts') && v.includes('不存在')), JSON.stringify(staleResult.violations))
+
+  const active = withFile(
+    stale,
+    'main/session/legacy-writer.ts',
+    "import { writeEnvelope } from '../../persistence/atomic-json-store.js'\nexport const w = writeEnvelope\n",
+  )
+  const activeResult = check(active)
+  assert.ok(!activeResult.violations.some((v) => v.includes('legacy-writer.ts')), JSON.stringify(activeResult.violations))
 })

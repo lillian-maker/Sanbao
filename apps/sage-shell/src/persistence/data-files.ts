@@ -66,3 +66,95 @@ export const DATA_FILES = Object.freeze({
 } as const)
 
 export type DataFileKey = keyof typeof DATA_FILES
+
+/**
+ * ADR-0581: one writer per data file. The writer is the module that owns the write
+ * implementation — the file where the canonical-write call physically lives. A module that
+ * merely receives the path through deps, constructs it at a wiring site, or only reads the
+ * file is not the writer. The sentinel `'read-only'` marks files the application never
+ * writes: externally declared configuration and install-time templates.
+ *
+ * What this registry is: a declared, gate-checked attribution — the gate verifies coverage,
+ * staleness and that the writer module still carries a write signal, and the writer set as a
+ * whole is closed (no module outside it may use canonical-write helpers). What it is not:
+ * a static proof of per-file exclusivity — deps-injected paths make that a review-time
+ * property, and the gate says so honestly instead of pretending otherwise.
+ */
+export const DATA_FILE_WRITERS = Object.freeze({
+  acceptanceDecisions: 'main/matter/acceptance-store.ts',
+  analyticsMetrics: 'main/commerce/qoder-domain-stores.ts',
+  approvalsGrants: 'main/authority/approval-grants.ts',
+  automationDefinitions: 'main/domain/automation-store.ts',
+  automationRuns: 'main/domain/automation-store.ts',
+  automationsSchedules: 'main/commerce/qoder-domain-stores.ts',
+  billingPriceBook: 'main/commerce/billing-store.ts',
+  billingRecords: 'main/commerce/billing-store.ts',
+  collaborationIndex: 'persistence/collaboration-store.ts',
+  configTrialOrganizationPolicyTemplate: 'read-only',
+  domainScheduleBindings: 'main/domain/schedule-source.ts',
+  domainScheduleState: 'main/domain/schedule-source.ts',
+  domainTickets: 'main/domain/ticket-store.ts',
+  domainWatchSources: 'main/domain/watch-source.ts',
+  domainWatchState: 'main/domain/watch-source.ts',
+  domainWebhookSources: 'read-only',
+  expertsCustomExperts: 'main/extensions/expert-directory-store.ts',
+  expertsTeams: 'main/extensions/expert-directory-store.ts',
+  extensionsMarketSources: 'main/market/market-sources-store.ts',
+  feedbackFeedback: 'main/session/feedback.ts',
+  inboxChannels: 'main/inbox/inbox-channel-store.ts',
+  inboxMessages: 'main/inbox/inbox-message-store.ts',
+  knowledgeGraphEdges: 'main/knowledge/graph-store.ts',
+  knowledgeGraphEntities: 'main/knowledge/graph-store.ts',
+  mattersAdmin: 'main/matter/matter-admin.ts',
+  mattersArtifacts: 'main/matter/artifacts.ts',
+  mattersCommerceToolResults: 'main/commerce/commerce-session-bridge.ts',
+  mattersEditDrafts: 'main/session/edit-drafts.ts',
+  mattersFileReferences: 'main/workspace/workspace-files.ts',
+  mattersFlowRuns: 'main/commerce/qoder-domain-stores.ts',
+  mattersGoals: 'main/commerce/qoder-domain-stores.ts',
+  mattersListingRework: 'main/commerce/commerce-session-bridge.ts',
+  mattersOutcomes: 'main/commerce/qoder-domain-stores.ts',
+  mattersPlans: 'main/session/plans.ts',
+  mattersReviewFindings: 'main/matter/review-store.ts',
+  mattersReviewReports: 'main/matter/review-store.ts',
+  mattersReviews: 'main/commerce/qoder-domain-stores.ts',
+  mattersSpecs: 'main/commerce/qoder-domain-stores.ts',
+  memoryCandidates: 'main/memory/memory-candidate-store.ts',
+  memoryItems: 'main/memory/memory-store.ts',
+  memoryProposals: 'main/knowledge/proposal-store.ts',
+  memorySettings: 'main/memory/memory-store.ts',
+  modelRoutingPolicy: 'main/settings/model-routing.ts',
+  notificationsRecords: 'main/notification/notification-store.ts',
+  playbooksPlaybooks: 'main/knowledge/playbook-store.ts',
+  playbooksRuns: 'main/knowledge/playbook-store.ts',
+  preferencesRuntimeCapabilities: 'main/runtime/runtime-capabilities-store.ts',
+  preferencesSettings: 'main/settings/settings.ts',
+  preferencesWorkspaceMeta: 'main/workspace/workspace-mutations.ts',
+  sessionsBindings: 'main/session/session-channel.ts',
+  sessionsBriefs: 'main/commerce/qoder-domain-stores.ts',
+  sessionsEdits: 'main/session/session-edits.ts',
+  sessionsInputSelections: 'main/session/input-selections.ts',
+  sessionsMessageFlags: 'main/session/message-flags.ts',
+  sessionsSideChats: 'main/session/side-chats.ts',
+  workspaceRulesRules: 'main/workspace/workspace-rules-store.ts',
+} as const)
+
+/**
+ * ADR-0581: the closed writer set covers these modules too — they use canonical-write
+ * helpers on data files that are NOT in the DATA_FILES registry (root-level files and
+ * helper-computed paths). Enumerating those paths is AW-06c scope; until then this list
+ * is the honest registration of that remainder, and like every debt list it only shrinks:
+ * an entry whose file stops using write helpers is stale and must be removed.
+ */
+export const UNENUMERATED_DATA_FILE_WRITERS = Object.freeze([
+  'main/authority/organization-policy-reconcile.ts',
+  'main/extensions/extensions.ts',
+  'main/extensions/mcp.ts',
+  'main/extensions/plugin-install.ts',
+  'main/knowledge/knowledge-store.ts',
+  'main/matter/draft-store.ts',
+  'main/matter/matter-workspace-links.ts',
+  'main/session/pending-inputs.ts',
+  'main/settings/preferences.ts',
+  'main/shell/safe-mode.ts',
+])

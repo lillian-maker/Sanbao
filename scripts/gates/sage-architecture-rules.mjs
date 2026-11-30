@@ -190,6 +190,47 @@ export const DATA_FILES_HOME = 'persistence/data-files.ts'
 const INLINE_DATA_FILE = /join\([\w.]+, '[a-z0-9._-]+', '[a-z0-9._-]+\.(?:json|yml|log|md|v1)'\)/
 
 /**
+ * ADR-0581: one writer per data file, and a closed writer set. DATA_FILE_WRITERS in
+ * persistence/data-files.ts attributes every registered data file to the module owning its
+ * write implementation; UNENUMERATED_DATA_FILE_WRITERS registers the remainder that writes
+ * data files outside the path registry (AW-06c scope). No other module may use the
+ * canonical-write helpers. The gate verifies coverage, staleness, and that each writer
+ * still carries a write signal; per-file exclusivity through deps-injected paths stays a
+ * review-time property and is honestly not claimed.
+ */
+const WRITE_HELPER_USE = /\bwriteAtomicJson0600(?:Fsync)?\b|\bwriteAtomicBytes0600\b|\bsavePersistedArray\b|\bwriteEnvelope\b/
+const REGISTRY_ENTRY = /^\s{2}(\w+):\s*'([^']+)',?\s*$/u
+const UNENUMERATED_ENTRY = /^\s{2}'([^']+)',?\s*$/u
+
+function parseRegistryBlock(text, exportName) {
+  const start = text.indexOf(`export const ${exportName} = Object.freeze({`)
+  if (start === -1) return null
+  const rest = text.slice(start)
+  const end = rest.indexOf('} as const)')
+  if (end === -1) return null
+  const entries = new Map()
+  for (const line of rest.slice(0, end).split('\n')) {
+    const match = REGISTRY_ENTRY.exec(line)
+    if (match !== null) entries.set(match[1], match[2])
+  }
+  return entries
+}
+
+function parseUnenumeratedWriters(text) {
+  const start = text.indexOf('export const UNENUMERATED_DATA_FILE_WRITERS = Object.freeze([')
+  if (start === -1) return null
+  const rest = text.slice(start)
+  const end = rest.indexOf('])')
+  if (end === -1) return null
+  const entries = []
+  for (const line of rest.slice(0, end).split('\n')) {
+    const match = UNENUMERATED_ENTRY.exec(line)
+    if (match !== null) entries.push(match[1])
+  }
+  return entries
+}
+
+/**
  * ADR-0560: the two directories that used to be flat. A source file directly inside one of
  * them must be on its roster; every other file lives in a registered module subdirectory.
  * The roster only shrinks: a new file goes into a module, and a composition root or entry
@@ -477,6 +518,17 @@ export function checkSageArchitectureRules({
   const atomicWriteDebtSet = new Set(atomicWriteDebt)
   const usedAtomicWriteExceptions = new Set()
   const atomicWriteExceptionFiles = new Map(atomicWriteExceptions.map((entry) => [entry.file, entry]))
+
+  const writerSet = (() => {
+    const home = files.find((file) => file.path === DATA_FILES_HOME)
+    if (home === undefined) return new Set()
+    const entries = parseRegistryBlock(home.text, 'DATA_FILE_WRITERS')
+    const unenumerated = parseUnenumeratedWriters(home.text)
+    const set = new Set()
+    if (entries !== null) for (const writer of entries.values()) { if (writer !== 'read-only') set.add(writer) }
+    if (unenumerated !== null) for (const entry of unenumerated) set.add(entry)
+    return set
+  })()
   let crossLayerImports = 0
 
   for (const file of files) {
@@ -535,6 +587,9 @@ export function checkSageArchitectureRules({
     if (file.path !== DATA_FILES_HOME && INLINE_DATA_FILE.test(clean)) {
       violations.push(`${file.path} 内联构造了数据文件相对路径（join(root, 'dir', 'file')）——每个路径的唯一字面量家在 ${DATA_FILES_HOME} 的 DATA_FILES，请改为引用（ADR-0580）`)
     }
+    if (file.path !== ATOMIC_WRITE_HOME && WRITE_HELPER_USE.test(clean) && !writerSet.has(file.path)) {
+      violations.push(`${file.path} 使用了 canonical 写 helper 但不在写者封闭集内——DATA_FILE_WRITERS 登记的写者模块与 UNENUMERATED_DATA_FILE_WRITERS 之外不得写数据文件（ADR-0581）`)
+    }
     for (const { pattern, home, label, canonical } of homomorphs) {
       if (file.path !== home && pattern.test(clean)) {
         violations.push(`${file.path} 出现了${label}——唯一实现是 ${home} 的 ${canonical}（异名副本同样禁止，ADR-0570）`)
@@ -576,6 +631,36 @@ export function checkSageArchitectureRules({
       violations.push(`${entry.file} 同时登记在 ATOMIC_WRITE_DEBT 与 ATOMIC_WRITE_EXCEPTIONS——一个文件只有一个处置`)
     }
   }
+  const dataFilesHome = files.find((file) => file.path === DATA_FILES_HOME)
+  const registryEntries = dataFilesHome === undefined ? null : parseRegistryBlock(dataFilesHome.text, 'DATA_FILES')
+  const writerEntries = dataFilesHome === undefined ? null : parseRegistryBlock(dataFilesHome.text, 'DATA_FILE_WRITERS')
+  const unenumeratedEntries = dataFilesHome === undefined ? null : parseUnenumeratedWriters(dataFilesHome.text)
+  if (registryEntries === null || writerEntries === null || unenumeratedEntries === null) {
+    violations.push(`${DATA_FILES_HOME} 缺少 DATA_FILES/DATA_FILE_WRITERS/UNENUMERATED_DATA_FILE_WRITERS 注册表块——路径与写者归属只有一个家（ADR-0581）`)
+  } else {
+    for (const key of registryEntries.keys()) {
+      if (!writerEntries.has(key)) violations.push(`DATA_FILES.${key} 没有 DATA_FILE_WRITERS 写者登记——一个数据文件只有一个写者（ADR-0581）`)
+    }
+    for (const [key, writer] of writerEntries) {
+      if (!registryEntries.has(key)) violations.push(`DATA_FILE_WRITERS.${key} 登记的键不在 DATA_FILES 中——删除该条目（登记只随路径注册表漂移，ADR-0581）`)
+      if (writer === 'read-only') continue
+      const writerFile = files.find((file) => file.path === writer)
+      if (writerFile === undefined) {
+        violations.push(`DATA_FILE_WRITERS.${key} 登记的写者模块 ${writer} 不存在——登记必须指向真实模块（ADR-0581）`)
+      } else if (!WRITE_HELPER_USE.test(stripCommentsPreservingStrings(writerFile.text))) {
+        violations.push(`DATA_FILE_WRITERS.${key} 登记的写者模块 ${writer} 已无任何写信号——登记已腐烂，重新归属或删除（ADR-0581）`)
+      }
+    }
+    for (const entry of unenumeratedEntries) {
+      const entryFile = files.find((file) => file.path === entry)
+      if (entryFile === undefined) {
+        violations.push(`UNENUMERATED_DATA_FILE_WRITERS 条目 ${entry} 不存在——删除该条目（清单只减不增，ADR-0581）`)
+      } else if (!WRITE_HELPER_USE.test(stripCommentsPreservingStrings(entryFile.text))) {
+        violations.push(`UNENUMERATED_DATA_FILE_WRITERS 条目 ${entry} 已不使用写 helper——删除该条目（清单只减不增，ADR-0581）`)
+      }
+    }
+  }
+
   for (const cycle of findCycles(valueGraph)) {
     violations.push(`值导入环：${cycle.join(' ↔ ')}`)
   }

@@ -22793,6 +22793,62 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0581",
+      "title": "ADR-0581 数据文件唯一写者登记与封闭写者集（AW-06b）",
+      "status": "",
+      "date": "",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "DATA_FILE_WRITERS 逐键登记 56 个数据文件的唯一写者模块，写者=写实现所在模块。",
+          "constraints": [
+            "门禁校验键覆盖/stale/写者存在/写信号四族",
+            "writeEnvelope 与 savePersistedArray 计入写信号"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "写者集封闭：注册写者与 UNENUMERATED 清单外不得使用 canonical 写 helper。",
+          "constraints": [
+            "新写者必须显式登记",
+            "不设例外机制"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "read-only 哨兵标记应用从不写的文件。",
+          "constraints": [
+            "webhook-sources 外部声明",
+            "trial-org-policy 安装期模板"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "未枚举族登记 UNENUMERATED_DATA_FILE_WRITERS，AW-06c 收口。",
+          "constraints": [
+            "清单只减不增",
+            "腐烂条目判红"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "qoder-domain-stores 跨域直写如实登记为现状。",
+          "constraints": [
+            "不判违规",
+            "域对齐留后续评审"
+          ]
+        },
+        {
+          "id": "D6",
+          "text": "逐文件排他性为评审时属性，门禁不谎称静态证明。",
+          "constraints": [
+            "deps 注入写目标为运行时属性",
+            "能力边界写入决策块"
+          ]
+        }
+      ]
     }
   ]
 }
