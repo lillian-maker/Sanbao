@@ -12,7 +12,7 @@ source: human+ai
 
 # G-09 原子写债务执行票据
 
-- 状态：review。AW-01 与 AW-02 已完成；AW-03–AW-06 仍受前置与各自 ADR 约束。
+- 状态：review。AW-01 与 AW-02 已完成；AW-02B 待实施；AW-03–AW-06 仍受前置与各自 ADR 约束。
 - 方案：[原子写债务治理方案](2026-11-30-atomic-write-debt-plan.md)
 - 规格：[原子写债务规格](../specs/2026-11-30-atomic-write-debt-spec.md)
 - 上游：[架构降熵治理计划](2026-11-29-architecture-entropy-governance-plan.md) §5b；[ADR-0572](../adr/ADR-0572.md)
@@ -36,6 +36,7 @@ source: human+ai
 | --- | --- | --- | --- | --- |
 | AW-01 | 28 文件逐写点台账 | 扫描/文档 | 无 | completed |
 | AW-02 | pretty JSON / boolean-failure 族迁移 | 迁移 | AW-01 | completed |
+| AW-02B | plain JSON throw 错误形状决策 | 决策+迁移/例外 | AW-01 | pending |
 | AW-03 | sealer / 预序列化族处置 | 决策+迁移 | AW-01 | blocked |
 | AW-04 | `O_NOFOLLOW` 硬化族与 `profile/` 层规则 | 决策+迁移 | AW-01 | blocked |
 | AW-05 | fixed-tmp、raw、append、轮转、backup 处置 | 决策+迁移 | AW-01 | blocked |
@@ -43,6 +44,7 @@ source: human+ai
 
 ```text
 AW-01 ─┬─> AW-02 ─┐
+       ├─> AW-02B ┤
        ├─> AW-03 ─┤
        ├─> AW-04 ─┼─> AW-06
        └─> AW-05 ─┘
@@ -86,6 +88,22 @@ AW-01 ─┬─> AW-02 ─┐
 - [x] 混合文件标出不能毕业的原因。
 - [x] `ATOMIC_WRITE_DEBT` 只减少真实完成文件。
 - [x] `pnpm run gate` 退出码 0。
+
+## AW-02B — plain JSON throw 错误形状决策
+
+**类型：** 决策+迁移/例外。
+
+**状态：** pending。
+
+**做什么：** 单独处置 `main/session/session-channel.ts` 的 plain JSON 原子写。该写点与 AW-02A 的序列化族相近，但写失败向外抛出原错误对象。
+
+**不做什么：** 不把它并入 AW-02A 的 boolean-failure 适配；不在没有证据时把 throw 改成 `false` 或 `persistence-unavailable`。
+
+- [ ] ADR 明确原错误对象是否可观察。
+- [ ] 若可观察，选择保留手写、增加 throwing canonical 变体或登记例外。
+- [ ] 若不可观察，迁移到 canonical 并写明证据。
+- [ ] 单测覆盖写失败形状。
+- [ ] `pnpm run gate` 退出码 0。
 
 ## AW-03 — sealer / 预序列化族处置
 
