@@ -105,6 +105,7 @@ source: human+ai
 | G-13 | 干净检出可验证 | `assets/fonts/` 入库；Note 的草稿链接改为行内代码路径。`vendor/`、依赖安装与 Electron 二进制仍是本机步骤 | 低 | 已完成：[ADR-0554](../adr/ADR-0554.md) |
 | G-14 | 码元序比较原语 | `compareCodeUnits` 与 `compareStrings` 共 15 份归一到 `base/ordering.ts` | 低 | 已完成：[ADR-0553](../adr/ADR-0553.md) |
 | G-15 | store 的小原语 | `isIso`、`mintId` 已归一（[ADR-0552](../adr/ADR-0552.md)）；`nullableString` 与 `adoptablePath` 归一到 `main/domain/declaration-fields.ts` | 中 | 已完成：[ADR-0561](../adr/ADR-0561.md) |
+| G-16 | `main/index.ts` 装配余量 | attempt 裁决装配（binding 读、send-state 读、durable page、persisted-end、turn-close 与 send reconcile）整块迁入 `main-session-satellites.ts` 的 `createSessionAttemptAdjudication`；行数上限 1680 不变 | 低：机械迁移；门禁按 `index.ts + main-session-satellites.ts` 拼接读源码 | 已完成：1678 → 1615 行，余量 65 行 |
 
 ## 4. 进度
 
@@ -148,6 +149,7 @@ source: human+ai
 | 2026-11-30 | G-09 AW-01 | 原子写债务方案、规格与票据落盘；28 个债务文件逐写点台账完成。读数：AW-02A 完整文件候选 9 个，plain JSON throw 1 个，sealed/pre-serialized/compact 混合 13 个，硬化写 2 个，raw/fsync/轮转混合 3 个。未改生产代码，未跑门禁 | §5b、[方案](2026-11-30-atomic-write-debt-plan.md)、[票据](2026-11-30-atomic-write-debt-tickets.md) |
 | 2026-11-30 | G-09 AW-02A | plain JSON boolean-failure 族迁移完成：9 个文件、10 个写点并入 canonical；无尾换行收敛为 canonical 字节形状；`ATOMIC_WRITE_DEBT` 28→19；`pnpm run gate` 66/66、objects 1301/1301、退出码 0 | [ADR-0573](../adr/ADR-0573.md)、[Note](../notes/implemented/architecture/2026-11-30-atomic-write-plain-json-family.md) |
 | 2026-11-30 | G-09 AW-02B | `session-channel.ts` session bindings 写点并入 canonical；原 throw 错误对象证实只在内部控制流出现；公开失败形状保持 `session-binding-outcome-unknown`；`ATOMIC_WRITE_DEBT` 19→18。第一次 `pnpm run gate` 65/66（高负载 readiness 抖动，因果未证实）；第二次 66/66、objects 1301/1301、退出码 0 | [ADR-0574](../adr/ADR-0574.md)、[Note](../notes/implemented/architecture/2026-11-30-atomic-write-session-bindings.md) |
+| 2026-11-30 | G-16 | `main/index.ts` 1678 → 1615 行；attempt 裁决装配迁入 `createSessionAttemptAdjudication`；`app-service-wiring.spec.ts` 与 route-authority 自测的一处变异夹具改读迁移后的源码位置；机械迁移，未写 ADR。tsc 退出码 0；受影响 5 个 spec 155 项通过；route-authority 自测 69/69。`pnpm run gate` 65/66：`test:electron` 的 materialize 在外部 `du`/`bfs` 磁盘扫描（load 12.57）下超过 120 秒超时；同一 materialize 单独运行退出码 0、耗时 2 分 33 秒；与本批的因果未证实，整门禁复验见 G-09 后的 ADR-0576 行 | 本文件 §3 G-16 |
 
 ## 5. 待确认
 

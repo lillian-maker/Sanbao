@@ -17,6 +17,12 @@ import type { createDraftStore } from './matter/draft-store.js'
 import { readExtensionsUserLayer } from './extensions/extensions.js'
 import { createFeedback } from './session/feedback.js'
 import type { ShellHostProcess } from './runtime/host-process.js'
+import { readSessionBindings } from './session/session-bindings.js'
+import { createSessionTurnClose } from './session/session-turn-close.js'
+import { createSessionControlCloseRecorder } from './session/session-control-close.js'
+import { createSessionSendReconcile } from './session/session-send-reconcile.js'
+import type { SessionSendState } from './session/session-prompt-dispatch.js'
+import type { SessionPromptAttemptStorePort } from './session/session-prompt-attempt-store.js'
 import { createInputSelections } from './session/input-selections.js'
 import { buildLocalSkillsRoster } from './main-collaboration-knowledge-wiring.js'
 import { createApprovals } from './session/approvals.js'
@@ -78,6 +84,82 @@ export interface SessionSatellitesDeps {
   readonly approvalGrants?: import('./authority/approval-grants.js').ApprovalGrantStore
   readonly workspaceRootOf?: (matterRef: string) => string | undefined
   readonly workspaceRefOf?: (matterRef: string) => string | null
+}
+
+// Session attempt adjudication relocated from `index.ts` under the same line-count contract:
+// the matter → session binding read, the send-state read, the durable page and persisted-end
+// reads, the turn-close observer runner and the send-path reconcile that reuses it. The
+// channel is read lazily because `index.ts` declares it after this assembly.
+export function createSessionAttemptAdjudication(deps: {
+  readonly host: Pick<ShellHostProcess, 'bridgeCall'>
+  readonly attempts: SessionPromptAttemptStorePort
+  readonly sessionBindingsFile: string
+  readonly sessionChannel: () => SessionChannel
+  readonly onTurnAdjudicated: (event: { matterRef: string; endKind: string; goal: string; attemptId: string }) => void
+}) {
+  const readSessionId = (matterRef: string): string | undefined => {
+    const read = readSessionBindings({ bindingsFile: deps.sessionBindingsFile })
+    return read.state === 'read' ? read.bindings[matterRef] : undefined
+  }
+  const readSendState = async (matterRef: string): Promise<SessionSendState | undefined> => {
+    try {
+      const status = await deps.sessionChannel().read({ matterRef })
+      return {
+        state: status.state,
+        execution: status.execution,
+        paused: status.paused,
+        pending: status.pending,
+        queue: status.queue,
+        code: status.code,
+      }
+    } catch {
+      return undefined
+    }
+  }
+  const readDurablePage = async (request: {
+    readonly matterRef: string
+    readonly throughSeq: number
+    readonly beforeSeq?: number
+    readonly maxMessages: number
+  }): Promise<{ readonly sessionId: string; readonly records: readonly unknown[]; readonly hasMore: boolean } | undefined> => {
+    const sessionId = readSessionId(request.matterRef)
+    if (sessionId === undefined) return undefined
+    const payload: Record<string, unknown> = {
+      sessionId,
+      throughSeq: request.throughSeq,
+      maxMessages: request.maxMessages,
+    }
+    if (request.beforeSeq !== undefined) payload.beforeSeq = request.beforeSeq
+    try {
+      const answer = await deps.host.bridgeCall('session/page', [payload])
+      if (answer === null || typeof answer !== 'object' || (answer as { ok?: unknown }).ok !== true) return undefined
+      const result = (answer as { result?: unknown }).result
+      if (result === null || typeof result !== 'object' || Array.isArray(result)) return undefined
+      const records = (result as { records?: unknown }).records
+      const hasMore = (result as { hasMore?: unknown }).hasMore
+      return Array.isArray(records) && typeof hasMore === 'boolean' ? { sessionId, records, hasMore } : undefined
+    } catch {
+      return undefined
+    }
+  }
+  const readPersistedTurnEnd = createSessionPersistedTurnEndRead(deps.host, readSessionId)
+  const sessionTurnClose = createSessionTurnClose({
+    attempts: deps.attempts,
+    now: () => new Date().toISOString(),
+    readDurablePage: async (request) => readDurablePage(request),
+    readPersistedTurnEnd,
+    onAdjudicated: deps.onTurnAdjudicated,
+  })
+  const sessionSendReconcile = createSessionSendReconcile({
+    attempts: deps.attempts,
+    readChannel: (matterRef: string) => deps.sessionChannel().read({ matterRef }),
+    close: sessionTurnClose,
+    closeOrphanUnknown: createSessionControlCloseRecorder({ attempts: deps.attempts, now: () => new Date().toISOString() }),
+    // Captured once at wiring (bootstrap): any attempt older than this predates the process
+    // and cannot have a live dispatch — TODO-D01 crash-window orphan adjudication.
+    processStartedAt: new Date().toISOString(),
+  })
+  return { readSendState, sessionTurnClose, sessionSendReconcile }
 }
 
 // ADR-0296/0347: persisted-end proof for turn-close, relocated from `index.ts` under the

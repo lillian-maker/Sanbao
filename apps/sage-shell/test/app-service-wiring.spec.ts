@@ -648,9 +648,11 @@ describe('the production assembly forwards every wired family (ticket 033 repair
     expect(mainSource).not.toContain('ensureSession: (matterRef, workspaceRoot) => sessionChannel.ensureSession(matterRef, workspaceRoot)')
     expect(mainSource).not.toContain('send: (input) => sessionChannel.send(input)')
     expect(mainSource).not.toContain('workspaceRoot: request.workspaceRoot')
-    const readSendBlock = mainSource.slice(
-      mainSource.indexOf('const readSendState ='),
-      mainSource.indexOf('const readDurablePage ='),
+    // The attempt-adjudication reads moved to main-session-satellites.ts (line-count contract).
+    const satellitesSource = readFileSync(new URL('../src/main/main-session-satellites.ts', import.meta.url), 'utf8')
+    const readSendBlock = satellitesSource.slice(
+      satellitesSource.indexOf('const readSendState ='),
+      satellitesSource.indexOf('const readDurablePage ='),
     )
     expect(readSendBlock).toContain('code: status.code,')
     expect(readSendBlock).not.toContain("status.state !== 'read'")

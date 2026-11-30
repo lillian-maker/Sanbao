@@ -1847,8 +1847,8 @@ test('ADR-0422: current-artifact resolver and failedScope wiring cannot drift fr
 
 test('ADR-0423: readSendState unavailable forwarding, pending-store-* idle guard, and dispatch named-code forwarding are pinned', () => {
   const dropUnavailableForward = baseline.mainIndexText.replace(
-    '    try {\n      const status = await sessionChannel.read({ matterRef })\n      return {',
-    "    try {\n      const status = await sessionChannel.read({ matterRef })\n      if (status.state !== 'read' && status.state !== 'no-session') return undefined\n      return {",
+    '    try {\n      const status = await deps.sessionChannel().read({ matterRef })\n      return {',
+    "    try {\n      const status = await deps.sessionChannel().read({ matterRef })\n      if (status.state !== 'read' && status.state !== 'no-session') return undefined\n      return {",
   )
   assert.notEqual(dropUnavailableForward, baseline.mainIndexText)
   expectNamedFailure(

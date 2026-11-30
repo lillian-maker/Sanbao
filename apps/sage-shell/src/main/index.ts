@@ -1,10 +1,9 @@
 import { createKnowledgeAndCollaborationWiring } from './main-collaboration-knowledge-wiring.js'; import { readRuntimeCapabilities } from './runtime/runtime-capabilities-store.js'
-import { createSessionSatellitesWiring, createSessionPersistedTurnEndRead } from './main-session-satellites.js'
+import { createSessionAttemptAdjudication, createSessionSatellitesWiring } from './main-session-satellites.js'
 /** Sage Electron shell: custom protocol, one window, host child lifecycle. */
 
 import { existsSync, readFileSync } from 'node:fs'
 import { buildCommercePromptEnrichment, createCommerceToolResultsStore, executeGovernedEditDraftWriteback, readQoderDomainStoreCounts } from './commerce/commerce-session-bridge.js'
-import { readSessionBindings } from './session/session-bindings.js'
 import { createProjectionReadPolicy, type ProjectionReadPolicy } from './authority/projection-read-policy.js'
 import { readdir, realpath, readFile, stat, access, mkdir } from 'node:fs/promises'
 import { constants as fsConstants } from 'node:fs'
@@ -27,10 +26,7 @@ import { ShellHostProcess, type ShellHostRuntimeSnapshot } from './runtime/host-
 import { MATTER_STORE_BUSY_TIMEOUT_MS, MATTER_STORE_MAX_PAYLOAD_BYTES, MATTER_STORE_MAX_STREAM_EVENTS, createMatterRehydratePort } from './matter/matter-rehydrate-port.js'
 import { createSessionPromptAttemptStore } from './session/session-prompt-attempt-store.js'
 import { projectBusinessMatter } from '../domain/business-matter.js'
-import { createSessionTurnClose } from './session/session-turn-close.js'
-import { createSessionControlCloseRecorder } from './session/session-control-close.js'
-import { createSessionSendReconcile } from './session/session-send-reconcile.js'
-import { sessionRequestIdForAttempt, type SessionSendState } from './session/session-prompt-dispatch.js'
+import { sessionRequestIdForAttempt } from './session/session-prompt-dispatch.js'
 import type { SessionAttemptStatus } from '../appservice/contracts.js'
 import { isInventoryObservationCurrent } from './runtime/runtime-inventory-currency.js'
 import { createSessionPromptPrepareEnsure } from './session/session-prompt-prepare.js'
@@ -196,71 +192,12 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
   const matterRehydrate = createMatterRehydratePort({ sagePaths: paths })
   const matterCustody = createMatterCustody({ sagePaths: paths })
   const sessionPromptAttempts = createSessionPromptAttemptStore({ sagePaths: paths })
-  const sessionBindingsFile = join(paths.root, 'sessions', 'bindings.json')
-  const readSessionId = (matterRef: string): string | undefined => {
-    const read = readSessionBindings({ bindingsFile: sessionBindingsFile })
-    return read.state === 'read' ? read.bindings[matterRef] : undefined
-  }
-  const readSendState = async (matterRef: string): Promise<SessionSendState | undefined> => {
-    try {
-      const status = await sessionChannel.read({ matterRef })
-      return {
-        state: status.state,
-        execution: status.execution,
-        paused: status.paused,
-        pending: status.pending,
-        queue: status.queue,
-        code: status.code,
-      }
-    } catch {
-      return undefined
-    }
-  }
-  const readDurablePage = async (request: {
-    readonly matterRef: string
-    readonly throughSeq: number
-    readonly beforeSeq?: number
-    readonly maxMessages: number
-  }): Promise<{ readonly sessionId: string; readonly records: readonly unknown[]; readonly hasMore: boolean } | undefined> => {
-    const sessionId = readSessionId(request.matterRef)
-    if (sessionId === undefined) return undefined
-    const payload: Record<string, unknown> = {
-      sessionId,
-      throughSeq: request.throughSeq,
-      maxMessages: request.maxMessages,
-    }
-    if (request.beforeSeq !== undefined) payload.beforeSeq = request.beforeSeq
-    try {
-      const answer = await host.bridgeCall('session/page', [payload])
-      if (answer === null || typeof answer !== 'object' || (answer as { ok?: unknown }).ok !== true) return undefined
-      const result = (answer as { result?: unknown }).result
-      if (result === null || typeof result !== 'object' || Array.isArray(result)) return undefined
-      const records = (result as { records?: unknown }).records
-      const hasMore = (result as { hasMore?: unknown }).hasMore
-      return Array.isArray(records) && typeof hasMore === 'boolean' ? { sessionId, records, hasMore } : undefined
-    } catch {
-      return undefined
-    }
-  }
-  const readPersistedTurnEnd = createSessionPersistedTurnEndRead(host, readSessionId)
   // Notification delivery is composed below (notificationRuntime); the turn-close observer
   // resolves it lazily so a proven adjudication can still notify without reordering wiring.
   let deliverTurnAdjudicated: ((event: { matterRef: string; endKind: string; goal: string; attemptId: string }) => void) | undefined
-  const sessionTurnClose = createSessionTurnClose({
-    attempts: sessionPromptAttempts,
-    now: () => new Date().toISOString(),
-    readDurablePage: async (request) => readDurablePage(request),
-    readPersistedTurnEnd,
-    onAdjudicated: (event) => deliverTurnAdjudicated?.(event),
-  })
-  const sessionSendReconcile = createSessionSendReconcile({
-    attempts: sessionPromptAttempts,
-    readChannel: (matterRef: string) => sessionChannel.read({ matterRef }),
-    close: sessionTurnClose,
-    closeOrphanUnknown: createSessionControlCloseRecorder({ attempts: sessionPromptAttempts, now: () => new Date().toISOString() }),
-    // Captured once at wiring (bootstrap): any attempt older than this predates the process
-    // and cannot have a live dispatch — TODO-D01 crash-window orphan adjudication.
-    processStartedAt: new Date().toISOString(),
+  const { readSendState, sessionTurnClose, sessionSendReconcile } = createSessionAttemptAdjudication({
+    host, attempts: sessionPromptAttempts, sessionBindingsFile: join(paths.root, 'sessions', 'bindings.json'),
+    sessionChannel: () => sessionChannel, onTurnAdjudicated: (event) => deliverTurnAdjudicated?.(event),
   })
   app.on('will-quit', () => { matterRehydrate.close(); matterCustody.close(); sessionPromptAttempts.close(); revisionDigestStore?.close() })
 
