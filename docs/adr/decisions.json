@@ -22315,6 +22315,69 @@
           "constraints": []
         }
       ]
+    },
+    {
+      "id": "ADR-0572",
+      "title": "ADR-0572 · JSON 原子写唯一实现迁到 persistence 层：非 fsync 与 fsync 双变体，首批同形写迁移",
+      "status": "accepted（2026-11-30）",
+      "date": "2026-11-30",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "atomic-json-store.ts 的唯一家是 apps/sage-shell/src/persistence/atomic-json-store.ts；本路径决定取代 ADR-0551 D1 与 ADR-0552 D2 中关于 main/atomic-json-store.ts 归属的表述。",
+          "constraints": [
+            "信封格式不变",
+            "mintId 格式不变",
+            "落盘字节不因路径迁移改变"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "writeAtomicJson0600 保持非 fsync 耐久语义，禁止无单独决策把它升级为 fsync。",
+          "constraints": [
+            "uuid 临时名",
+            "父目录递归 mkdir 0700",
+            "两格缩进 JSON 加末尾换行",
+            "utf8 0600 flag wx",
+            "rename 就位",
+            "失败清理临时文件并返回 persistence-unavailable"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "writeAtomicJson0600Fsync 是显式耐久变体：写临时文件后 fsync，关闭后 rename；父目录不 fsync。",
+          "constraints": [
+            "与 writeAtomicJson0600 保持同一 JSON 字节形状",
+            "临时文件 open 使用 O_EXCL 与 O_NOFOLLOW",
+            "只有声明该耐久需求的调用方才使用"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "只有逐文件证明序列化、权限、临时名、错误形状与耐久语义相同的写点才允许并入 canonical；语义不同的写点必须分族处置。",
+          "constraints": [
+            "粗特征相同不等于语义相同",
+            "raw 或非 JSON 写不属于 writeAtomicJson0600 射程",
+            "固定临时名 追加 轮转 与 backup rename 不归本批"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "ATOMIC_WRITE_DEBT 是未迁移手写原子写债务的只减不增登记；名单外新增同形手写写点判红，迁移后保留过期条目也判红。",
+          "constraints": [
+            "sage-architecture-rules 执行",
+            "不新增顶层门禁对象",
+            "名单不是语义等价证明"
+          ]
+        },
+        {
+          "id": "D6",
+          "text": "profile/trial-root-marker.ts 的处置被显式推迟；现行 profile 层规则与 persistence 层 canonical 不兼容时，不得用静默削弱 O_NOFOLLOW 或绕层 import 解决。",
+          "constraints": [
+            "需要单独的层规则 例外 或机制决策"
+          ]
+        }
+      ]
     }
   ]
 }

@@ -19,7 +19,7 @@ import { randomUUID } from 'node:crypto'
 import { join } from 'node:path'
 
 import type { InboxChannelSource, InboxChannelStatus, InboxChannelType, InboxChannelWriteRequest, InboxDeliveryMode } from '../../appservice/contracts.js'
-import { readEnvelope, writeEnvelope } from '../atomic-json-store.js'
+import { readEnvelope, writeEnvelope } from '../../persistence/atomic-json-store.js'
 import { isRecord } from '../../base/record.js'
 import { isIso } from '../../base/time.js'
 

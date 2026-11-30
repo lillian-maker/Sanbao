@@ -5,7 +5,7 @@ module: sage-shell
 topic: architecture-entropy-governance
 status: review
 created: 2026-11-29
-updated: 2026-11-29
+updated: 2026-11-30
 owner: self
 source: human+ai
 ---
@@ -90,13 +90,13 @@ source: human+ai
 | --- | --- | --- | --- | --- |
 | G-01 | 分层依赖方向 | 门禁执行层归属、方向、指名接缝与值导入环；消除 `profile → main` | 低：2 个文件迁移，11 处 import | 已完成：[ADR-0549](../adr/ADR-0549.md) |
 | G-02 | `isRecord` 规范实现 | `base/record.ts` 单一定义；114 处定义改为 import；门禁禁止重复定义 | 中：113 个文件各改 2 处 | 已完成：[ADR-0550](../adr/ADR-0550.md) |
-| G-03 | 密封账本读写 | 8 个信封 store 的读写归一到 `main/atomic-json-store.ts`；其余 39 个手写原子写并入 G-09 逐个比对 | 中：store 文件是活跃开发面 | 已完成：[ADR-0551](../adr/ADR-0551.md) |
+| G-03 | 密封账本读写 | 8 个信封 store 的读写归一到 `atomic-json-store.ts`（现 `persistence/atomic-json-store.ts`，见 [ADR-0572](../adr/ADR-0572.md)）；其余手写原子写并入 G-09 逐个比对 | 中：store 文件是活跃开发面 | 已完成：[ADR-0551](../adr/ADR-0551.md) |
 | G-04 | security 内核编解码原语 | **已收口**（2026-11-30）：`freezeDeep`、`canonicalJson`、`hashUrn`、`exactString`、`exactTimestamp`、`inspectPlainRecord`、`exactArray`、`exactRecord`、`exactKeyRecord` 各有唯一定义（[ADR-0565](../adr/ADR-0565.md)–[ADR-0570](../adr/ADR-0570.md)）；两条例外登记在 `PRIMITIVE_EXCEPTIONS`；语义同形扫描防异名副本 | 低 | **完成** |
 | G-05 | 哈希原语 | 命名的十六进制 SHA-256 定义 11 → 1（`profile/digest.ts`）。约 37 处内联调用未做：`security/` 不能依赖 `profile`，需要先定归属层 | 低 | 部分完成：[ADR-0561](../adr/ADR-0561.md) |
 | G-06 | renderer 请求原语 | `timeoutSignal`（3 → 1）与 `identityRefusal`（7 → 1）归一到 `desktop/client/client-request.ts`。`post`（9 份、9 种写法）与约 80 处内联 `fetch(` 未做：各调用面的应答契约不同；`nonEmpty` 已归一（[ADR-0565](../adr/ADR-0565.md)） | 高：renderer 是会话改版的活跃面，包体预算余量小 | 部分完成：[ADR-0564](../adr/ADR-0564.md) |
 | G-07 | 桥应答归一 | 12 份 `asAnswer` 归一为 `main/runtime/bridge-answer.ts` 的 `asBridgeAnswer`；桥的类型离开 `workspace-adoption`。`callBridgeAnswer` 三份保留：兜底拒绝码不同 | 中 | 已完成：[ADR-0562](../adr/ADR-0562.md) |
 | G-08 | 基座版本单一来源 | 一个常量源；文案插值；生成链与门禁对齐 | 中：触及生成文件与 `plugin-market-registry` 门禁 | **已完成**（2026-11-30，[ADR-0571](../adr/ADR-0571.md)） |
-| G-09 | 数据文件路径与原子写单一来源 | 多模块共享的数据文件名收敛到一个路径模块，并登记每个文件的唯一写者；其余 39 个手写原子写逐个比对后并入 `writeAtomicJson0600` | 中 | 未开始 |
+| G-09 | 数据文件路径与原子写单一来源 | 多模块共享的数据文件名收敛到一个路径模块，并登记每个文件的唯一写者；手写原子写按语义分族并入 `writeAtomicJson0600` / `writeAtomicJson0600Fsync`；第一子批已迁 7 个文件、8 个写点，28 个债务文件登记只减不增 | 中 | 进行中：第一子批完成：[ADR-0572](../adr/ADR-0572.md) |
 | G-10 | 业务逻辑迁出界面目录 | 9 个共用模块迁到 `product/experts/`、`commerce/`、`models/`；转发模块删除；main → renderer 接缝取消 | 高：大文件移动 | 已完成：[ADR-0556](../adr/ADR-0556.md) |
 | G-11 | `main/` 与 `desktop/` 的同前缀模块族进子目录 | 成员不少于 4 个的 15 个族、143 个文件进同名子目录 | 高：路径改写面大 | 已完成：[ADR-0557](../adr/ADR-0557.md) |
 | G-11b | 余下顶层文件的归类 | 按用户确认的归属表迁移 206 个文件；顶层只留 19 与 14 个；顶层名单由门禁执行 | 高 | 已完成：[ADR-0560](../adr/ADR-0560.md) |
@@ -142,6 +142,7 @@ source: human+ai
 | 2026-11-29 | G-04 片 | `exactArray` 7 → 2（`security/exact-array.ts`；profile 副本为首条 `PRIMITIVE_EXCEPTIONS` 登记例外）；`pnpm run gate` 65/65，退出码 0 | [ADR-0569](../adr/ADR-0569.md) |
 | 2026-11-30 | G-04 收官 | `exactRecord` 两族分置：族 A 8 → 1（`security/exact-record.ts`）；族 B/C 改名 `exactKeyRecord` 4 → 2（`security/exact-key-record.ts`，第二条登记例外）；新增 URN 语义同形扫描；`pnpm run gate` 65/65，objects 1297/1297，退出码 0 | [ADR-0570](../adr/ADR-0570.md) |
 | 2026-11-30 | G-08 | 基座版本单一来源：package.json pin 为正本；`src/base/dsh-peer-version.ts` 镜像；copy 插值 6 处；生成器私有常量与生成文件再导出删除；新门禁 `base-version-single-source`（引入即抓 3 处真实违规，修复后转绿） | [ADR-0571](../adr/ADR-0571.md)、[Note](../notes/implemented/architecture/2026-11-30-base-version-single-source.md) |
+| 2026-11-30 | G-09 第一子批 | canonical 迁到 `persistence/atomic-json-store.ts`；新增 `writeAtomicJson0600Fsync`；7 个文件、8 个写点迁移；粗特征手写原子写 35 → 28；`ATOMIC_WRITE_DEBT` 28 条进门禁。第一次 `pnpm run gate` 65/66（load 29.28 下 `business-matter-event-store-process` readiness 断言失败，因果未证实）；第二次 `pnpm run gate` 66/66，objects 1301/1301，退出码 0 | [ADR-0572](../adr/ADR-0572.md)、[Note](../notes/implemented/architecture/2026-11-30-atomic-json-write-single-source.md) |
 
 ## 5. 待确认
 
@@ -164,21 +165,29 @@ source: human+ai
 
 用户确认归属表后，迁移已完成（[ADR-0560](../adr/ADR-0560.md)）。逐文件归属表已删除：目录树是文件归属的唯一事实。模块职责见 [架构地图](../architecture.md) 第 3.1.1 节；顶层名单与模块目录名见 `scripts/gates/sage-architecture-rules.mjs` 的 `MODULE_ROSTERS`。
 
-## 5b. G-09 变体扫描移交分析（2026-11-30）
+## 5b. G-09 变体扫描移交分析（2026-11-30，第一子批后更新）
 
-任务两截：(1) 数据文件路径收敛到一个路径模块并登记唯一写者；(2) 39 个手写原子写并入 canonical。以下为第 (2) 截的扫描结论。
+任务两截：(1) 数据文件路径收敛到一个路径模块并登记唯一写者；(2) 手写原子写按语义分族并入 canonical。第 (1) 截仍未扫描。
 
-canonical 语义（`main/atomic-json-store.ts` 的 `writeAtomicJson0600`）：`${path}.${randomUUID()}.tmp`；mkdir 0700 递归；`JSON.stringify(value, null, 2) + '\n'`、utf8、0600、`flag: 'wx'`；rename 就位；失败清理 tmp 并返回 `persistence-unavailable`。**无 fsync**。
+### 第一子批后的当前读数
 
-39 个含 `renameSync` 的文件（`canon=0`，无一使用 canonical）按特征粗分：
+- canonical 唯一家：`apps/sage-shell/src/persistence/atomic-json-store.ts`（[ADR-0572](../adr/ADR-0572.md)）。
+- `writeAtomicJson0600` 保持非 fsync；`writeAtomicJson0600Fsync` 是显式 fsync-before-rename 变体，父目录不 fsync。
+- 基线 `HEAD` 用当前 detector 复核：粗特征手写原子写文件 35 个，不是移交初稿估算的「约 28 个」。
+- 第一子批迁移 7 个文件、8 个写点。当前粗特征匹配文件 28 个，全部登记在 `ATOMIC_WRITE_DEBT`；名单外同形副本 0 个。
+- `renameSync` 文件总数 40 → 34。余下 5 个非债务 rename 文件是 `main/authority/trial-mode.ts`、`main/extensions/skill-install.ts`、`main/matter/matter-workspace-links.ts`、`main/observability/run-telemetry.ts`、`main/shell/safe-mode.ts`；safe-mode 的残留 rename 是 backup，不是未迁移原子写。
 
-- 约 28 个：uuid tmp + 0600 + wx——与 canonical 同形，疑似逐字复制后的各自漂移。须逐文件比对：错误处理、mkdir 模式、尾换行、pretty/compact、多处写点。
-- `persistence/collaboration-store.ts`：**写后 fsync 再 rename**，注释明示该耐久等级（QDR.P07-P09）——与 canonical 是不同的耐久语义，禁止无决策合并；canonical 是否需要 fsync 变体是本批关键决策点。
-- `main/authority/trial-mode.ts`、`main/observability/run-telemetry.ts`、`main/extensions/skill-install.ts`：固定 tmp 名（无 uuid）——崩溃残留语义不同。
-- `main/knowledge/knowledge-store.ts` 等：无 wx 标志变体；`main/commerce/commerce-session-bridge.ts` 含 other-mode 写点。
-- 部分文件写非 JSON（raw）——不属于本原语射程，须逐处确认后排除。
+### 剩余变体地图
 
-第 (1) 截（路径模块）未扫描。建议切批：先做 fsync 决策与同形族迁移，再处理固定 tmp 与 raw 变体。
+- `ATOMIC_WRITE_DEBT` 的 28 个文件只表示 detector 粗特征仍匹配，不表示语义相同。须逐文件比对序列化、尾换行、错误形状、耐久、符号链接防护与写点数量。
+- 多份 session store 写 pretty JSON 但无 canonical 末尾换行。
+- 多份 domain/settings store 写 `sealer.seal(...)` 的预序列化输出，不能直接接受 canonical 的值序列化。
+- `main/authority/organization-policy-reconcile.ts` 写预序列化 policy body，mkdir 与错误形状也不同。
+- `main/knowledge/knowledge-store.ts` 与 `profile/trial-root-marker.ts` 使用 `openSync`/`O_NOFOLLOW` 硬化写。`profile/trial-root-marker.ts` 还受 `profile` 层只能 import `base` 的限制，最终处置需要单独层规则、例外或机制决策。
+- `main/commerce/commerce-session-bridge.ts` 含 raw proposed-text 写与 other-mode 写点。
+- `main/authority/trial-mode.ts`、`main/extensions/skill-install.ts`、`main/observability/run-telemetry.ts`、`main/matter/matter-workspace-links.ts` 涉及固定/注入临时名、追加、轮转、backup 或 raw 文件语义；raw 与非 JSON 写不属于 `writeAtomicJson0600` 射程。
+
+建议下批先处理债务名单中的纯 JSON 同构小组，再逐族处理预序列化、无尾换行、`O_NOFOLLOW` 与 raw/轮转变体。每批独立 ADR。
 
 ## 6. 执行环境说明
 

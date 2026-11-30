@@ -103,9 +103,11 @@ export const CANONICAL_PRIMITIVES = Object.freeze({
   nullableString: 'main/domain/declaration-fields.ts',
   adoptablePath: 'main/domain/declaration-fields.ts',
   compareCodeUnits: 'base/ordering.ts',
-  readEnvelope: 'main/atomic-json-store.ts',
-  writeEnvelope: 'main/atomic-json-store.ts',
-  mintId: 'main/atomic-json-store.ts',
+  writeAtomicJson0600: 'persistence/atomic-json-store.ts',
+  writeAtomicJson0600Fsync: 'persistence/atomic-json-store.ts',
+  readEnvelope: 'persistence/atomic-json-store.ts',
+  writeEnvelope: 'persistence/atomic-json-store.ts',
+  mintId: 'persistence/atomic-json-store.ts',
 })
 
 /** Rule 5 inputs: the Host child-process entry and the file that owns the copy list. */
@@ -154,6 +156,43 @@ export const RETIRED_SYNONYMS = Object.freeze({
 })
 
 /**
+ * G-09 atomic-write debt (ADR-0572): files whose handwritten uuid-tmp/0600/wx/rename write is
+ * scanned but not yet migrated. Shrink-only — migration must delete the entry, and a new copy
+ * outside the canonical home is red even if it uses a fresh local helper name.
+ */
+export const ATOMIC_WRITE_HOME = 'persistence/atomic-json-store.ts'
+export const ATOMIC_WRITE_DEBT = Object.freeze([
+  'main/authority/approval-grants.ts',
+  'main/authority/organization-policy-reconcile.ts',
+  'main/commerce/commerce-session-bridge.ts',
+  'main/domain/automation-store.ts',
+  'main/domain/schedule-source.ts',
+  'main/domain/ticket-store.ts',
+  'main/domain/watch-source.ts',
+  'main/extensions/extensions.ts',
+  'main/extensions/mcp.ts',
+  'main/extensions/plugin-install.ts',
+  'main/knowledge/knowledge-store.ts',
+  'main/matter/acceptance-store.ts',
+  'main/matter/artifacts.ts',
+  'main/matter/draft-store.ts',
+  'main/matter/matter-admin.ts',
+  'main/notification/notification-store.ts',
+  'main/session/feedback.ts',
+  'main/session/input-selections.ts',
+  'main/session/message-flags.ts',
+  'main/session/pending-inputs.ts',
+  'main/session/plans.ts',
+  'main/session/session-channel.ts',
+  'main/session/session-edits.ts',
+  'main/session/side-chats.ts',
+  'main/settings/preferences.ts',
+  'main/settings/settings.ts',
+  'main/workspace/workspace-mutations.ts',
+  'profile/trial-root-marker.ts',
+])
+
+/**
  * ADR-0560: the two directories that used to be flat. A source file directly inside one of
  * them must be on its roster; every other file lives in a registered module subdirectory.
  * The roster only shrinks: a new file goes into a module, and a composition root or entry
@@ -168,7 +207,6 @@ export const MODULE_ROSTERS = Object.freeze({
       'app-service-verdicts.ts',
       'app-service.ts',
       'appservice-binding.ts',
-      'atomic-json-store.ts',
       'commerce-mcp-server.ts',
       'dto-validation.ts',
       'index.ts',
@@ -369,6 +407,14 @@ function rosterViolations(files, rosters) {
   return violations
 }
 
+function hasHandwrittenAtomicWrite(cleanText) {
+  return cleanText.includes('randomUUID()')
+    && cleanText.includes('.tmp')
+    && /\brenameSync\s*\(/u.test(cleanText)
+    && /0o600/u.test(cleanText)
+    && (/flag:\s*['"]wx['"]/u.test(cleanText) || /\bO_EXCL\b/u.test(cleanText))
+}
+
 function declaresPrimitive(cleanText, name) {
   const declaration = new RegExp(
     `^[ \\t]*(?:export\\s+)?(?:(?:async\\s+)?function\\s+${name}\\b|(?:const|let|var)\\s+${name}\\s*[=:])`,
@@ -414,6 +460,7 @@ export function checkSageArchitectureRules({
   homomorphs = FORBIDDEN_HOMOMORPHS,
   retired = RETIRED_SYNONYMS,
   rosters = MODULE_ROSTERS,
+  atomicWriteDebt = ATOMIC_WRITE_DEBT,
 }) {
   if (!Array.isArray(files) || files.length === 0) {
     return {
@@ -428,6 +475,8 @@ export function checkSageArchitectureRules({
   const valueGraph = new Map([...modules].map((id) => [id, new Set()]))
   const usedExceptions = new Set()
   const usedPrimitiveExceptions = new Set()
+  const usedAtomicWriteDebt = new Set()
+  const atomicWriteDebtSet = new Set(atomicWriteDebt)
   let crossLayerImports = 0
 
   for (const file of files) {
@@ -474,6 +523,13 @@ export function checkSageArchitectureRules({
         violations.push(`${file.path} 自行定义了 ${name}——它的唯一实现在 ${home}，请改为 import`)
       }
     }
+    if (file.path !== ATOMIC_WRITE_HOME && hasHandwrittenAtomicWrite(clean)) {
+      if (atomicWriteDebtSet.has(file.path)) {
+        usedAtomicWriteDebt.add(file.path)
+      } else {
+        violations.push(`${file.path} 手写 uuid-tmp/0600/wx/rename 原子写——唯一实现是 ${ATOMIC_WRITE_HOME} 的 writeAtomicJson0600/writeAtomicJson0600Fsync；未迁移债务须登记 ATOMIC_WRITE_DEBT（ADR-0572）`)
+      }
+    }
     for (const { pattern, home, label, canonical } of homomorphs) {
       if (file.path !== home && pattern.test(clean)) {
         violations.push(`${file.path} 出现了${label}——唯一实现是 ${home} 的 ${canonical}（异名副本同样禁止，ADR-0570）`)
@@ -500,6 +556,11 @@ export function checkSageArchitectureRules({
   for (const exception of primitiveExceptions) {
     if (!usedPrimitiveExceptions.has(exception)) {
       violations.push(`PRIMITIVE_EXCEPTIONS 条目 ${exception.file} 的 ${exception.name} 已无对应定义——删除该条目（豁免只减不增）`)
+    }
+  }
+  for (const file of atomicWriteDebt) {
+    if (!usedAtomicWriteDebt.has(file)) {
+      violations.push(`ATOMIC_WRITE_DEBT 条目 ${file} 已无手写原子写——删除该条目（债务只减不增，ADR-0572）`)
     }
   }
   for (const cycle of findCycles(valueGraph)) {

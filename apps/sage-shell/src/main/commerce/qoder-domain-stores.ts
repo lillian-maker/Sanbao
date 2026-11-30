@@ -14,7 +14,7 @@ import { dirname, join } from 'node:path'
 
 import type { SagePaths } from '../../profile/paths.js'
 
-import { appendBoundedJsonArray0600 as appendBoundedJsonArray, readJsonArrayWithCorruptBackup, writeAtomicJson0600 as writeAtomicJson, type WriteResult } from '../atomic-json-store.js'
+import { appendBoundedJsonArray0600 as appendBoundedJsonArray, readJsonArrayWithCorruptBackup, writeAtomicJson0600 as writeAtomicJson, type WriteResult } from '../../persistence/atomic-json-store.js'
 
 export interface SessionBriefRecord {
   readonly briefId: string

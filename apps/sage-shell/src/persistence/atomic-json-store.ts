@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { closeSync, constants, existsSync, fsyncSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { isRecord } from '../base/record.js'
 
@@ -28,17 +28,37 @@ export function readJsonArrayWithCorruptBackup<T>(filePath: string): readonly T[
   }
 }
 
-export function writeAtomicJson0600(filePath: string, value: unknown): WriteResult {
+function writeAtomicJson0600WithSemantics(filePath: string, value: unknown, fsyncBeforeRename: boolean): WriteResult {
   const tmp = `${filePath}.${randomUUID()}.tmp`
   try {
     mkdirSync(dirname(filePath), { recursive: true, mode: 0o700 })
-    writeFileSync(tmp, `${JSON.stringify(value, null, 2)}\n`, { encoding: 'utf8', mode: 0o600, flag: 'wx' })
+    const payload = `${JSON.stringify(value, null, 2)}\n`
+    if (fsyncBeforeRename) {
+      const handle = openSync(tmp, constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | constants.O_NOFOLLOW, 0o600)
+      try {
+        writeFileSync(handle, payload, { encoding: 'utf8' })
+        fsyncSync(handle)
+      } finally {
+        closeSync(handle)
+      }
+    } else {
+      writeFileSync(tmp, payload, { encoding: 'utf8', mode: 0o600, flag: 'wx' })
+    }
     renameSync(tmp, filePath)
     return { ok: true }
   } catch {
     try { rmSync(tmp, { force: true }) } catch {}
     return { ok: false, code: 'persistence-unavailable' }
   }
+}
+
+export function writeAtomicJson0600(filePath: string, value: unknown): WriteResult {
+  return writeAtomicJson0600WithSemantics(filePath, value, false)
+}
+
+/** Same atomic write, plus one fsync of the temporary file before rename. The parent directory is not fsynced. */
+export function writeAtomicJson0600Fsync(filePath: string, value: unknown): WriteResult {
+  return writeAtomicJson0600WithSemantics(filePath, value, true)
 }
 
 export function appendBoundedJsonArray0600<T>(

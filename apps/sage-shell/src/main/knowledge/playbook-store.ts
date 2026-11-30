@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { randomUUID } from 'node:crypto'
-import { writeAtomicJson0600, type WriteResult } from '../atomic-json-store.js'
+import { writeAtomicJson0600, type WriteResult } from '../../persistence/atomic-json-store.js'
 import type { PlaybookOutcome, PlaybookRecord, PlaybookRunRecord, PlaybookRunStepRecord, PlaybookRunStepStatus, PlaybookStep } from '../../appservice/contracts.js'
 import { isRecord } from '../../base/record.js'
 

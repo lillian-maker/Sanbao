@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
+  ATOMIC_WRITE_DEBT,
   CANONICAL_PRIMITIVES,
   LAYER_EXCEPTIONS,
   RETIRED_SYNONYMS,
@@ -42,7 +43,7 @@ const ONE_PRIMITIVE = { isRecord: 'base/record.ts' }
 const NO_ROSTERS = {}
 
 function check(files, overrides = {}) {
-  return checkSageArchitectureRules({ files, exceptions: NO_EXCEPTIONS, primitives: ONE_PRIMITIVE, primitiveExceptions: NO_PRIMITIVE_EXCEPTIONS, rosters: NO_ROSTERS, ...overrides })
+  return checkSageArchitectureRules({ files, exceptions: NO_EXCEPTIONS, primitives: ONE_PRIMITIVE, primitiveExceptions: NO_PRIMITIVE_EXCEPTIONS, rosters: NO_ROSTERS, atomicWriteDebt: [], ...overrides })
 }
 
 function withFile(files, path, text) {
@@ -177,6 +178,21 @@ test('已退役的同义名再次出现判红，并指向规范原语', () => {
   const result = check(files, { retired: { isRecordValue: 'isRecord' } })
   assert.ok(result.violations.some((v) => v.includes('main/index.ts 定义了已退役的同义名 isRecordValue') && v.includes('isRecord')), JSON.stringify(result.violations))
   assert.deepEqual(check(legalTree(), { retired: { isRecordValue: 'isRecord' } }).violations, [])
+})
+
+test('手写 uuid-tmp 原子写在债务名单外判红；登记与过期条目都受控', () => {
+  const copy = "import { randomUUID } from 'node:crypto'\nimport { renameSync, writeFileSync } from 'node:fs'\nconst tmp = `x.${randomUUID()}.tmp`\nwriteFileSync(tmp, '{}', { mode: 0o600, flag: 'wx' })\nrenameSync(tmp, 'x')\nexport const main = 1\n"
+  const files = withFile(legalTree(), 'main/index.ts', copy)
+  const red = check(files)
+  assert.ok(red.violations.some((v) => v.includes('main/index.ts 手写 uuid-tmp/0600/wx/rename 原子写')), JSON.stringify(red.violations))
+  assert.deepEqual(check(files, { atomicWriteDebt: ['main/index.ts'] }).violations, [])
+  const stale = check(legalTree(), { atomicWriteDebt: ['main/index.ts'] })
+  assert.ok(stale.violations.some((v) => v.includes('ATOMIC_WRITE_DEBT 条目 main/index.ts 已无手写原子写')), JSON.stringify(stale.violations))
+})
+
+test('原子写债务名单自洽：无重复且按路径排序', () => {
+  assert.equal(new Set(ATOMIC_WRITE_DEBT).size, ATOMIC_WRITE_DEBT.length)
+  assert.deepEqual([...ATOMIC_WRITE_DEBT].sort(), [...ATOMIC_WRITE_DEBT])
 })
 
 test('规范原语的归属模块缺失或未定义它判红', () => {

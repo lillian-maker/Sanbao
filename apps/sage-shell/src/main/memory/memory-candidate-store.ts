@@ -9,7 +9,7 @@
 import { join } from 'node:path'
 
 import type { MemoryCategory, MemorySource } from '../../appservice/contracts.js'
-import { readEnvelope, writeEnvelope } from '../atomic-json-store.js'
+import { readEnvelope, writeEnvelope } from '../../persistence/atomic-json-store.js'
 import { isRecord } from '../../base/record.js'
 
 export const MEMORY_CANDIDATES_SCHEMA = 'sage.memory.candidates.v1'

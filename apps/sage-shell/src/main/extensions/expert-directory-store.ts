@@ -18,7 +18,7 @@
 import { join } from 'node:path'
 
 import type { ExpertDirectoryWriteRequest } from '../../appservice/contracts.js'
-import { mintId, readEnvelope, writeEnvelope } from '../atomic-json-store.js'
+import { mintId, readEnvelope, writeEnvelope } from '../../persistence/atomic-json-store.js'
 import { isRecord } from '../../base/record.js'
 
 export const CUSTOM_EXPERTS_SCHEMA = 'sage.experts.custom.v1'

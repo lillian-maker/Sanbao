@@ -15,7 +15,7 @@ import { join } from 'node:path'
 
 import { REGRESSION_EVIDENCE_REF, type EvolutionProposalCarrier, type MemoryProposalView } from '../../appservice/contracts.js'
 import { verifyImmutableEvolutionTarget } from './evolution-verifier.js'
-import { readEnvelope, writeEnvelope } from '../atomic-json-store.js'
+import { readEnvelope, writeEnvelope } from '../../persistence/atomic-json-store.js'
 import { isRecord } from '../../base/record.js'
 import { isIso } from '../../base/time.js'
 

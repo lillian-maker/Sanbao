@@ -21,12 +21,13 @@
  * never an empty list and never a zero amount.
  */
 import { randomUUID } from 'node:crypto'
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { existsSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
 
 import { BILLING_UNIT_LABELS, type BillingBreakdownLine, type BillingPriceBook, type BillingPriceBookUnit, type BillingUnit, type BillingWriteRequest } from '../../appservice/contracts.js'
 import { isRecord } from '../../base/record.js'
 import { isIso } from '../../base/time.js'
+import { writeAtomicJson0600 } from '../../persistence/atomic-json-store.js'
 
 export type { BillingBreakdownLine, BillingPriceBook, BillingPriceBookUnit, BillingUnit } from '../../appservice/contracts.js'
 export { BILLING_UNIT_LABELS } from '../../appservice/contracts.js'
@@ -142,16 +143,7 @@ function readJsonFile<T>(filePath: string, parse: (value: unknown) => T | null, 
 }
 
 function writeJsonFile(filePath: string, payload: unknown): boolean {
-  const tmp = `${filePath}.${randomUUID()}.tmp`
-  try {
-    mkdirSync(dirname(filePath), { recursive: true, mode: 0o700 })
-    writeFileSync(tmp, `${JSON.stringify(payload, null, 2)}\n`, { encoding: 'utf8', mode: 0o600, flag: 'wx' })
-    renameSync(tmp, filePath)
-    return true
-  } catch {
-    try { rmSync(tmp, { force: true }) } catch {}
-    return false
-  }
+  return writeAtomicJson0600(filePath, payload).ok
 }
 
 function readPriceBook(root: string): BillingPriceBook | 'unavailable' {

@@ -17,16 +17,15 @@
  * An absent file is an honest empty read with product defaults; a malformed file
  * is `unavailable`, never an empty list — same contract as the expert directory.
  */
-import { randomUUID } from 'node:crypto'
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { existsSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
 
 import { REGRESSION_EVIDENCE_REF, type MemoryCategory, type MemorySource, type MemoryWriteRequest } from '../../appservice/contracts.js'
 import { readMemoryCandidates, writeMemoryCandidates } from './memory-candidate-store.js'
 import { verifyImmutableEvolutionTarget } from '../knowledge/evolution-verifier.js'
 import { createProposal, discardProposal, markProposalPromoted, readProposals } from '../knowledge/proposal-store.js'
 import { isRecord } from '../../base/record.js'
-import { mintId } from '../atomic-json-store.js'
+import { mintId, writeAtomicJson0600 } from '../../persistence/atomic-json-store.js'
 
 export type { MemoryCategory, MemorySource } from '../../appservice/contracts.js'
 
@@ -146,16 +145,7 @@ function readSettings(filePath: string): MemorySettingsRecord | 'absent' | 'inva
 }
 
 function writeJson(filePath: string, payload: unknown): boolean {
-  const tmp = `${filePath}.${randomUUID()}.tmp`
-  try {
-    mkdirSync(dirname(filePath), { recursive: true, mode: 0o700 })
-    writeFileSync(tmp, `${JSON.stringify(payload, null, 2)}\n`, { encoding: 'utf8', mode: 0o600, flag: 'wx' })
-    renameSync(tmp, filePath)
-    return true
-  } catch {
-    try { rmSync(tmp, { force: true }) } catch {}
-    return false
-  }
+  return writeAtomicJson0600(filePath, payload).ok
 }
 
 const writeItems = (filePath: string, entries: readonly MemoryItemRecord[]): boolean =>

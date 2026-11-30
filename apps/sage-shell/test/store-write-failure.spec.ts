@@ -1,5 +1,5 @@
 import { describeControlRefusal } from '../src/product/app/desktop/session/session-controls.js'
-import { mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -10,7 +10,8 @@ import {
   readJsonArrayWithCorruptBackup,
   savePersistedArray,
   writeAtomicJson0600,
-} from '../src/main/atomic-json-store.js'
+  writeAtomicJson0600Fsync,
+} from '../src/persistence/atomic-json-store.js'
 import { createCommerceToolResultsStore } from '../src/main/commerce/commerce-session-bridge.js'
 import { createEditDrafts } from '../src/main/session/edit-drafts.js'
 import { createFeedback } from '../src/main/session/feedback.js'
@@ -82,8 +83,23 @@ describe('B3-4 / B3-5 / B3-6: structured write failure across all 10 stores and 
     const dir = makeTempDir()
     const target = blockedStorePath(dir, 'atomic.json')
     expect(writeAtomicJson0600(target, { a: 1 })).toEqual({ ok: false, code: 'persistence-unavailable' })
+    expect(writeAtomicJson0600Fsync(target, { a: 1 })).toEqual({ ok: false, code: 'persistence-unavailable' })
     expect(appendBoundedJsonArray0600(target, { a: 1 })).toEqual({ ok: false, code: 'persistence-unavailable' })
     expect(savePersistedArray(target, 'rows', [{ a: 1 }])).toEqual({ ok: false, code: 'persistence-unavailable' })
+  })
+
+  it('writes identical canonical bytes at mode 0600 in both durability variants', () => {
+    const dir = makeTempDir()
+    for (const [name, write] of [
+      ['plain', writeAtomicJson0600],
+      ['fsync', writeAtomicJson0600Fsync],
+    ] as const) {
+      const target = join(dir, `${name}.json`)
+      expect(write(target, { a: 1 })).toEqual({ ok: true })
+      expect(readFileSync(target, 'utf8')).toBe('{\n  "a": 1\n}\n')
+      expect(statSync(target).mode & 0o777).toBe(0o600)
+    }
+    expect(readdirSync(dir).filter((name) => name.includes('.tmp'))).toEqual([])
   })
 
   it('returns persistence-unavailable and rolls back memory across all 10 stores when persistence fails', async () => {

@@ -19,7 +19,7 @@
 import { join } from 'node:path'
 
 import type { WorkspaceRuleRecord, WorkspaceRuleVersion, WorkspaceRuleWriteRequest, WorkspaceRuleWriteOutcome } from '../../appservice/contracts.js'
-import { mintId, readEnvelope, writeEnvelope } from '../atomic-json-store.js'
+import { mintId, readEnvelope, writeEnvelope } from '../../persistence/atomic-json-store.js'
 import { isRecord } from '../../base/record.js'
 
 export type { WorkspaceRuleRecord, WorkspaceRuleVersion, WorkspaceRuleWriteOutcome } from '../../appservice/contracts.js'

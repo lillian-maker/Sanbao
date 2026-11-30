@@ -15,7 +15,7 @@
  *   itself never writes the source file.
  */
 import { createHash } from 'node:crypto'
-import { loadPersistedArray, savePersistedArray, type WriteResult } from '../atomic-json-store.js'
+import { loadPersistedArray, savePersistedArray, type WriteResult } from '../../persistence/atomic-json-store.js'
 
 import type { ActionConfirmationFacts, ActionConfirmationStore } from '../../appservice/action-confirmations.js'
 import type { SageActionIntentV2 } from '../../appservice/command-contracts.js'

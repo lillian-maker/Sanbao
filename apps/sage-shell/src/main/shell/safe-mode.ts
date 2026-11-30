@@ -17,9 +17,9 @@
  * owned `electron/logs` directory and never adds a foreign entry to `paths.root`.
  */
 
-import { createHash, randomUUID } from 'node:crypto'
-import { existsSync, lstatSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { createHash } from 'node:crypto'
+import { existsSync, lstatSync, readFileSync, renameSync } from 'node:fs'
+import { join } from 'node:path'
 
 import { writeActivePointer } from '../../profile/materialize.js'
 import {
@@ -31,6 +31,7 @@ import {
   type SagePaths,
 } from '../../profile/paths.js'
 import { readRemintContext } from '../../profile/remint-context.js'
+import { writeAtomicJson0600 } from '../../persistence/atomic-json-store.js'
 
 export const SAFE_MODE_FAILURE_THRESHOLD = 2
 export const BOOT_HEALTH_SCHEMA = 'sage.boot-health.v1'
@@ -79,15 +80,7 @@ export function readBootHealth(paths: Pick<SagePaths, 'logsDir'>): BootHealthRec
 }
 
 function writeBootHealth(paths: Pick<SagePaths, 'logsDir'>, next: BootHealthRecord): void {
-  const file = bootHealthPath(paths)
-  const tmp = `${file}.${randomUUID()}.tmp`
-  try {
-    mkdirSync(dirname(file), { recursive: true, mode: 0o700 })
-    writeFileSync(tmp, `${JSON.stringify(next, null, 2)}\n`, { encoding: 'utf8', mode: 0o600, flag: 'wx' })
-    renameSync(tmp, file)
-  } catch {
-    try { rmSync(tmp, { force: true }) } catch { /* best-effort */ }
-  }
+  writeAtomicJson0600(bootHealthPath(paths), next)
 }
 
 /** Increment consecutive boot failures when a startup attempt starts; cleared by `recordBootHealthy`. */

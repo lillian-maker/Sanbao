@@ -1,4 +1,4 @@
-import { loadPersistedArray, savePersistedArray, type WriteResult } from '../atomic-json-store.js'
+import { loadPersistedArray, savePersistedArray, type WriteResult } from '../../persistence/atomic-json-store.js'
 import { asBridgeAnswer, type BridgeCaller } from '../runtime/bridge-answer.js'
 /** Ticket 013: local file references — candidates, one stat at creation, live reads at use.
  *

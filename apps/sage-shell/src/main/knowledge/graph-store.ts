@@ -29,7 +29,7 @@ export type { GraphComputedEdgeKind, GraphEdgeKind, GraphEntityStatus, GraphEnti
 import { readExpertDirectory } from '../extensions/expert-directory-store.js'
 import { readReviewStore } from '../matter/review-store.js'
 import type { MatterFlowRunRecord } from '../commerce/qoder-domain-stores.js'
-import { mintId, readEnvelope, writeEnvelope } from '../atomic-json-store.js'
+import { mintId, readEnvelope, writeEnvelope } from '../../persistence/atomic-json-store.js'
 import { isRecord } from '../../base/record.js'
 import { isIso } from '../../base/time.js'
 

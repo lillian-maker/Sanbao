@@ -8,14 +8,15 @@
  * rows (preserving every `mcp-client-*` row), re-sealing the active generation via `ADR-0518`
  * `applyLocalPatchRemint`.
  */
-import { randomInt, randomUUID } from 'node:crypto'
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { randomInt } from 'node:crypto'
+import { existsSync, readFileSync, rmSync } from 'node:fs'
+import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { LOCAL_PATCH_FILE, type SagePaths } from '../../profile/paths.js'
 import { applyLocalPatchRemint, type LocalPatchWriteOutcome } from './generation-remint.js'
 import { isRecord } from '../../base/record.js'
+import { writeAtomicJson0600 } from '../../persistence/atomic-json-store.js'
 
 export const RUNTIME_CAPABILITIES_SCHEMA = 'sage.runtime-capabilities.v1'
 
@@ -106,21 +107,7 @@ export function readRuntimeCapabilities(sageRoot: string): RuntimeCapabilitiesCo
 }
 
 function writeCapabilitiesFile(sageRoot: string, cfg: RuntimeCapabilitiesConfig): boolean {
-  const file = capabilitiesFilePath(sageRoot)
-  const tmp = `${file}.${randomUUID()}.tmp`
-  try {
-    mkdirSync(dirname(file), { recursive: true, mode: 0o700 })
-    writeFileSync(tmp, `${JSON.stringify({ schemaVersion: RUNTIME_CAPABILITIES_SCHEMA, ...cfg }, null, 2)}\n`, {
-      encoding: 'utf8',
-      mode: 0o600,
-      flag: 'wx',
-    })
-    renameSync(tmp, file)
-    return true
-  } catch {
-    try { rmSync(tmp, { force: true }) } catch { /* ignore */ }
-    return false
-  }
+  return writeAtomicJson0600(capabilitiesFilePath(sageRoot), { schemaVersion: RUNTIME_CAPABILITIES_SCHEMA, ...cfg }).ok
 }
 
 function isCapabilityOwnedRow(row: unknown): boolean {
@@ -192,16 +179,7 @@ function writeLocalPatchAtomic(patchFile: string, rows: readonly unknown[]): boo
   if (rows.length === 0) {
     try { rmSync(patchFile, { force: true }); return true } catch { return false }
   }
-  const tmp = `${patchFile}.${randomUUID()}.tmp`
-  try {
-    mkdirSync(dirname(patchFile), { recursive: true, mode: 0o700 })
-    writeFileSync(tmp, `${JSON.stringify(rows, null, 2)}\n`, { encoding: 'utf8', mode: 0o600, flag: 'wx' })
-    renameSync(tmp, patchFile)
-    return true
-  } catch {
-    try { rmSync(tmp, { force: true }) } catch { /* ignore */ }
-    return false
-  }
+  return writeAtomicJson0600(patchFile, rows).ok
 }
 
 export function applyRuntimeCapabilitiesSync(

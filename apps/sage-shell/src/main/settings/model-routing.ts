@@ -5,10 +5,10 @@
  * taxonomy of its own. The policy is device-local JSON; an absent file is an honest empty policy,
  * a malformed one is `unavailable` (never "no rules", which would read as "use the default").
  */
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
-import { randomUUID } from 'node:crypto'
-import { dirname, join } from 'node:path'
+import { existsSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { isRecord } from '../../base/record.js'
+import { writeAtomicJson0600 } from '../../persistence/atomic-json-store.js'
 
 export const ROUTING_POLICY_SCHEMA = 'sage.model-routing.v1'
 export const MAX_ROUTING_RULES = 64
@@ -147,15 +147,6 @@ export function writeRoutingPolicy(root: string, rules: readonly RoutingRule[]):
     seen.add(parsed.preset)
     validated.push(parsed)
   }
-  const file = routingPolicyPath(root)
-  const temporary = `${file}.${randomUUID()}.tmp`
-  try {
-    mkdirSync(join(dirname(file)), { recursive: true, mode: 0o700 })
-    writeFileSync(temporary, `${JSON.stringify({ schemaVersion: ROUTING_POLICY_SCHEMA, rules: validated }, null, 2)}\n`, { encoding: 'utf8', mode: 0o600, flag: 'wx' })
-    renameSync(temporary, file)
-    return { ok: true }
-  } catch {
-    try { rmSync(temporary, { force: true }) } catch { /* best-effort cleanup */ }
-    return { ok: false, code: 'routing-policy-write-failed' }
-  }
+  const written = writeAtomicJson0600(routingPolicyPath(root), { schemaVersion: ROUTING_POLICY_SCHEMA, rules: validated })
+  return written.ok ? { ok: true } : { ok: false, code: 'routing-policy-write-failed' }
 }

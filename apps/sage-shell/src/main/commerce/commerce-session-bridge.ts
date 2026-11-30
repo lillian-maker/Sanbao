@@ -8,10 +8,10 @@
  *    expert preset matching, and commerce tool evaluation out of `main/index.ts`.
  */
 import { createHash, randomUUID } from 'node:crypto'
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { existsSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
 
-import { appendBoundedJsonArray0600, readJsonArrayWithCorruptBackup, type WriteResult } from '../atomic-json-store.js'
+import { appendBoundedJsonArray0600, readJsonArrayWithCorruptBackup, writeAtomicJson0600, type WriteResult } from '../../persistence/atomic-json-store.js'
 import { readExtensionsUserLayer } from '../extensions/extensions.js'
 import { readExpertDirectory } from '../extensions/expert-directory-store.js'
 import { EXPERT_REGISTRY } from '../../product/expert-registry.generated.js'
@@ -57,18 +57,9 @@ export function createCommerceToolResultsStore(filePath: string): CommerceToolRe
   }
 
   const persist = (): WriteResult => {
-    const tmp = `${filePath}.${randomUUID()}.tmp`
-    try {
-      mkdirSync(dirname(filePath), { recursive: true, mode: 0o700 })
-      const entries: Record<string, readonly Record<string, unknown>[]> = {}
-      for (const [k, v] of map.entries()) entries[k] = v
-      writeFileSync(tmp, `${JSON.stringify({ schemaVersion: 'sage.commerce.tool-results.v1', entries }, null, 2)}\n`, { encoding: 'utf8', mode: 0o600, flag: 'wx' })
-      renameSync(tmp, filePath)
-      return { ok: true }
-    } catch {
-      try { rmSync(tmp, { force: true }) } catch {}
-      return { ok: false, code: 'persistence-unavailable' }
-    }
+    const entries: Record<string, readonly Record<string, unknown>[]> = {}
+    for (const [k, v] of map.entries()) entries[k] = v
+    return writeAtomicJson0600(filePath, { schemaVersion: 'sage.commerce.tool-results.v1', entries })
   }
 
   return {

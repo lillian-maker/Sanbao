@@ -8,12 +8,13 @@
  * - Atomic `0600` persistence; corrupt files fail closed (`unavailable`) without silent overwrite
  */
 import { randomUUID } from 'node:crypto'
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { existsSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
 
 import { validateMarketHttpsUrl } from './safe-fetch.js'
 import { isRecord } from '../../base/record.js'
 import { SAGE_DSH_PEER_VERSION } from '../../base/dsh-peer-version.js'
+import { writeAtomicJson0600 } from '../../persistence/atomic-json-store.js'
 
 export type MarketAssetKind = 'plugin' | 'skill'
 
@@ -207,17 +208,7 @@ export function readMarketSources(root: string): MarketSourcesRead {
 }
 
 function writeMarketSources(root: string, config: MarketSourcesConfig): boolean {
-  const file = marketSourcesFilePath(root)
-  const tmp = `${file}.${randomUUID()}.tmp`
-  try {
-    mkdirSync(dirname(file), { recursive: true, mode: 0o700 })
-    writeFileSync(tmp, `${JSON.stringify(config, null, 2)}\n`, { encoding: 'utf8', mode: 0o600, flag: 'wx' })
-    renameSync(tmp, file)
-    return true
-  } catch {
-    try { rmSync(tmp, { force: true }) } catch {}
-    return false
-  }
+  return writeAtomicJson0600(marketSourcesFilePath(root), config).ok
 }
 
 export function selectActiveMarketSource(root: string, kind: MarketAssetKind, sourceId: string): MarketSourcesWriteOutcome {

@@ -162,7 +162,7 @@ describe('AST paper-tiger census and four-stage closure guard (ADR-0429 D21)', (
 
   it('Wave 120 (66th Milestone — AUD-25 Shared atomic-json-store.ts & WAKE-07 Registered 52nd Gate): verifies shared atomic JSON store and 52nd gate registration', () => {
     const repoRoot = join(desktopDir, '../../../../../..')
-    const atomicSrc = readFileSync(join(repoRoot, 'apps/sage-shell/src/main/atomic-json-store.ts'), 'utf8')
+    const atomicSrc = readFileSync(join(repoRoot, 'apps/sage-shell/src/persistence/atomic-json-store.ts'), 'utf8')
     expect(atomicSrc).toContain('export function writeAtomicJson0600')
     expect(atomicSrc).toContain('export function appendBoundedJsonArray0600')
 
