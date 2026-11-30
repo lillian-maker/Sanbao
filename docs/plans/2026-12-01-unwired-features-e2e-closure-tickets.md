@@ -26,16 +26,18 @@ adr: ADR-0590
 
 ## Phase A · 零冲突基础引擎与真相表预制
 
-### E2E-01 · 集中 `FeatureGate` 真相表与诚实状态组件
+### E2E-01 · 集中 `FeatureGate` 真相表与诚实状态组件（`done` · Wave 2A 已落地）
+- **状态**：`done`（2026-12-01 Wave 2A 落地实现并通过组件单测、`desktop-design-scale` 与 `sage-architecture-rules`）
 - **映射条目**：Bucket B（B01–B06）· Bucket D（D01–D04）
 - **前置依赖**：无（Phase A）
 - **涉及文件**：
-  - 新建：`apps/sage-shell/src/product/feature-gate.ts`
-  - 新建：`apps/sage-shell/src/product/app/desktop/ui/feature-gate-banner.tsx`
-  - 新增单测：`apps/sage-shell/src/product/feature-gate.test.ts`
+  - 新建：[feature-gate.ts](../../apps/sage-shell/src/product/feature-gate.ts)
+  - 新建：[feature-gate-banner.tsx](../../apps/sage-shell/src/product/app/desktop/ui/feature-gate-banner.tsx)
+  - 修改：[styles-ui.ts](../../apps/sage-shell/src/product/app/desktop/styles-ui.ts)
+  - 新增单测：[feature-gate.spec.tsx](../../apps/sage-shell/test/product-app/feature-gate.spec.tsx)
 - **改动范围**：
-  1. 定义 10 项 `FeatureGateId` 唯一注册表、状态（`wired | cloud-pending | deferred | retired`）、`ownerAdr` 与诚实降级引导文案。
-  2. 提供 `<FeatureGateNotice>` 与 `isFeatureEnabled(id)` 辅助函数，严禁反向依赖 `product/app/`。
+  1. 定义 10 项 `FeatureGateId` 唯一注册表、状态（`wired | cloud-pending | deferred | retired`）、`ownerAdr`（已对齐 `ADR-0586`/`0587`/`0590`）与诚实降级引导文案。
+  2. 提供 `<FeatureGateNotice>` 与 `getFeatureGate`/`isFeatureWired`/`listFeatureGatesByState` 辅助函数，严禁反向依赖 `product/app/`。
 - **验收判据**：10 项门控全部覆盖且枚举完备；单测验证所有 `ownerAdr` 合法、`honestSummary` 非空、零新增视觉 Token。
 
 ### E2E-02 · `repoWiki` 按需扫描引擎与持久化存储

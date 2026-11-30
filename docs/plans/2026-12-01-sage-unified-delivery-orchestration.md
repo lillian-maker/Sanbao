@@ -107,5 +107,5 @@ Wave 2F（全量安全准入与多维回归封口）
 | --- | --- | --- | --- |
 | **Phase 0** | `AW-06c`（[ADR-0582](../adr/ADR-0582.md)）、`N8 / G-12A`（[ADR-0583](../adr/ADR-0583.md)）、`N8 / G-12B`（[ADR-0584](../adr/ADR-0584.md)） | **已完成** | `d9b6ad20c`、`53b92073b`、`1103135e4`；`pnpm run gate:full` 67/67 通过（`sage-idle-render` `productFrames=0`） |
 | **Phase 1** | 主检出合入 + `ADR-0585`–`0590` 改号 + 5 项跨文档修补 + 统一路线图 | **已完成** | 本文件；`adr-agent-records`（590 篇 ADR / 2310 决策）、`adr-index`、`adr-note-links` 与 `docs-link-integrity` 全部通过（全仓 `pnpm run gate` 随 Wave 2A 总验执行） |
-| **Wave 2A** | `E2E-01`（[ADR-0590](../adr/ADR-0590.md)）、`NA-05`（[ADR-0586](../adr/ADR-0586.md)） | **进行中** | — |
+| **Wave 2A** | `E2E-01`（[ADR-0590](../adr/ADR-0590.md)）、`NA-05`（[ADR-0586](../adr/ADR-0586.md)） | **已完成** | `tsc`、5 套件单测（37/37）、架构规则自测（34/34）与主检出 `pnpm run gate` 66/66（objects=1308/1308）通过（见当批本地提交） |
 | **Wave 2B–2F** | 其余产品与端到端闭环票据 | **待执行** | 按 §4 DAG 顺序推进 |

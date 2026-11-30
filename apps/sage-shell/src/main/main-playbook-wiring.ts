@@ -7,6 +7,49 @@ import { createPlaybookStore } from './knowledge/playbook-store.js'
 import type { SessionChannel } from './session/session-channel.js'
 import { DATA_FILES } from '../persistence/data-files.js'
 
+const VERIFIER_PASS_LINE = /^\s*\[VERIFIER_PASS\]\s*$/mu
+const VERIFIER_REJECT_LINE = /^\s*\[VERIFIER_REJECT\]\s*$/mu
+
+function stripMarkdownCodeFences(text: string): string {
+  const lines = text.split(/\r?\n/u)
+  const out: string[] = []
+  let activeFence: '`' | '~' | null = null
+  for (const line of lines) {
+    const fence = /^\s*(```+|~~~+)/u.exec(line)?.[1]?.[0] as '`' | '~' | undefined
+    if (fence !== undefined) {
+      if (activeFence === null) {
+        activeFence = fence
+        continue
+      }
+      if (activeFence === fence) {
+        activeFence = null
+        continue
+      }
+    }
+    if (activeFence === null) out.push(line)
+  }
+  return out.join('\n')
+}
+
+export type VerifierVerdict =
+  | { readonly ok: true }
+  | { readonly ok: false; readonly reason: 'verifier-rejected' | 'verifier-verdict-missing' }
+
+/**
+ * NA-05 (ADR-0586 §5.5): Strict fail-closed judgment for verifier steps.
+ *
+ * Ignores fenced code blocks and requires a standalone verdict line:
+ * - standalone `[VERIFIER_REJECT]` (with or without pass) -> failed (`verifier-rejected`)
+ * - standalone `[VERIFIER_PASS]` without reject -> ok (`true`)
+ * - missing standalone verdict line -> failed (`verifier-verdict-missing`)
+ */
+export function evaluateVerifierReply(replyText: string): VerifierVerdict {
+  const outsideFences = stripMarkdownCodeFences(replyText)
+  if (VERIFIER_REJECT_LINE.test(outsideFences)) return { ok: false, reason: 'verifier-rejected' }
+  if (VERIFIER_PASS_LINE.test(outsideFences)) return { ok: true }
+  return { ok: false, reason: 'verifier-verdict-missing' }
+}
+
 export interface PlaybookRuntimeWiringDeps {
   readonly send?: SessionChannel['send']
   /** ADR-0493 D12: completion is read from the session log, never inferred from the ack. */
@@ -90,7 +133,7 @@ export function createPlaybookWiring(paths: SagePaths, runtime?: PlaybookRuntime
             ? `\n<playbook_handoff_envelope>\n${handoffLines.join('\n')}\n</playbook_handoff_envelope>`
             : ''
           const verifierPrefix = step.role === 'verifier'
-            ? '【独立 Verifier 审校步：必须严格核查前序交接结论的事实、金额与完整性；若存在未闭合缺陷必须包含 [VERIFIER_REJECT]】'
+            ? '【独立 Verifier 审校步：必须严格核查前序交接结论的事实、金额与完整性；最终必须单独一行输出 [VERIFIER_PASS]（全部通过）或 [VERIFIER_REJECT]（存在未闭合缺陷），禁止省略判决标记】'
             : ''
           const text = `${expertTag}${verifierPrefix}【Playbook 步骤 ${String(step.ordinal)}】${step.instruction}${handoffBlock}`
           const matterRef = `playbook:${step.playbookRef}:${step.runRef}:step-${String(step.ordinal)}`
@@ -104,8 +147,9 @@ export function createPlaybookWiring(paths: SagePaths, runtime?: PlaybookRuntime
             const ackRef = outcome.requestId ?? outcome.sessionId
             const completion = await observeTurnEnd(matterRef, baseline)
             if (completion.state === 'completed') {
-              if (step.role === 'verifier' && completion.replyText.includes('[VERIFIER_REJECT]')) {
-                return { status: 'failed' as const, reason: 'verifier-rejected', ackRef }
+              if (step.role === 'verifier') {
+                const verdict = evaluateVerifierReply(completion.replyText)
+                if (!verdict.ok) return { status: 'failed' as const, reason: verdict.reason, ackRef }
               }
               return {
                 status: 'succeeded' as const,
