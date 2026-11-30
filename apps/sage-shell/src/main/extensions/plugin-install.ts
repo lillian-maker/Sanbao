@@ -22,9 +22,10 @@
 
 import { randomUUID } from 'node:crypto'
 import { writeAtomicBytes0600, writeAtomicJson0600Fsync } from '../../persistence/atomic-json-store.js'
+import { DATA_FILES } from '../../persistence/data-files.js'
 import { existsSync, readFileSync } from 'node:fs'
 import { appendFile, mkdir, readFile, stat } from 'node:fs/promises'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 
 import { writeExtensionsCategoryLayer } from './extensions.js'
 import { dshPeerOk } from '../../profile/dsh-peer-compat.js'
@@ -249,9 +250,8 @@ async function readActiveDependencySpecs(paths: SagePaths): Promise<Readonly<Rec
 const PLUGIN_INSTALL_LOG_LIMIT = 256 * 1024
 async function appendPluginInstallLog(paths: SagePaths, message: string): Promise<void> {
   try {
-    const dir = join(paths.root, 'logs')
-    await mkdir(dir, { recursive: true, mode: 0o700 })
-    const file = join(dir, 'plugin-install.log')
+    const file = join(paths.root, DATA_FILES.logsPluginInstall)
+    await mkdir(dirname(file), { recursive: true, mode: 0o700 })
     const line = `${new Date().toISOString()} ${message}\n`
     const info = await stat(file).catch(() => null)
     if (info !== null && info.size > PLUGIN_INSTALL_LOG_LIMIT) {

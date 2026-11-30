@@ -12,7 +12,7 @@ source: human+ai
 
 # G-09 原子写债务执行票据
 
-- 状态：review。AW-01–AW-04 已完成；AW-05 与 AW-06 仍受前置与各自 ADR 约束。
+- 状态：completed（AW-01–AW-06c 全部完成；`ATOMIC_WRITE_DEBT` 与 `UNENUMERATED_DATA_FILE_WRITERS` 均已清零）。
 - 方案：[原子写债务治理方案](2026-11-30-atomic-write-debt-plan.md)
 - 规格：[原子写债务规格](../specs/2026-11-30-atomic-write-debt-spec.md)
 - 上游：[架构降熵治理计划](2026-11-29-architecture-entropy-governance-plan.md) §5b；[ADR-0572](../adr/ADR-0572.md)
@@ -39,8 +39,8 @@ source: human+ai
 | AW-02B | plain JSON throw 错误形状决策 | 决策+迁移/例外 | AW-01 | completed |
 | AW-03 | sealer / 预序列化族处置 | 决策+迁移 | AW-01 | completed |
 | AW-04 | `O_NOFOLLOW` 硬化族与 `profile/` 层规则 | 决策+迁移 | AW-01 | completed |
-| AW-05 | fixed-tmp、raw、append、轮转、backup 处置 | 决策+迁移 | AW-01 | blocked |
-| AW-06 | 路径收敛、唯一写者与债务收口 | 扫描+迁移 | AW-02–AW-05 | blocked |
+| AW-05 | fixed-tmp、raw、append、轮转、backup 处置 | 决策+迁移 | AW-01 | completed |
+| AW-06 | 路径收敛、唯一写者与债务收口（a/b/c） | 扫描+迁移 | AW-02–AW-05 | completed |
 
 ```text
 AW-01 ─┬─> AW-02 ─┐
@@ -179,19 +179,19 @@ AW-01 ─┬─> AW-02 ─┐
 
 **类型：** 扫描+登记。
 
-**状态：** pending（前置 AW-06b 已完成）。
+**状态：** completed（ADR-0582；实施 Note [2026-12-01-unenumerated-data-file-writers-closure.md](../notes/implemented/architecture/2026-12-01-unenumerated-data-file-writers-closure.md)）。
 
-**做什么：** 枚举 UNENUMERATED_DATA_FILE_WRITERS 十个模块所写的数据文件（根级文件与 helper 计算路径，如 plugin install ledger、matter workspace links paths file、org policy、device preferences、safe-mode 标记等），决定迁入 DATA_FILES 注册表或具名登记为非数据根写点；清空未枚举清单。
+**做什么：** 枚举 UNENUMERATED_DATA_FILE_WRITERS 十个模块所写的数据文件（根级文件与 helper 计算路径），并完成具名归属；清空未枚举清单。
 
-- [ ] UNENUMERATED_DATA_FILE_WRITERS 清空。
-- [ ] 每个原未枚举写点有显式归属（注册表键或非数据根具名登记）。
-- [ ] `pnpm run gate` 退出码 0。
+- [x] `UNENUMERATED_DATA_FILE_WRITERS` 清空（10 → 0）。
+- [x] 每个原未枚举写点有显式归属：8 项入 `DATA_FILES`/`DATA_FILE_WRITERS`，其余入 `SHARED_ROOT_FILE_WRITERS` 与 `DYNAMIC_OR_NON_DATA_ROOT_WRITERS`。
+- [x] `pnpm run gate` 退出码 0。
 
 ## AW-06b 原始定义（存档）
 
 **类型：** 扫描+登记。
 
-**状态：** pending（前置 AW-06a 已完成）。
+**状态：** superseded by AW-06b（已于 ADR-0581 完成，此处仅作历史存档）。
 
 **做什么：** 枚举全部数据文件写者并登记唯一写者；复核 detector 签名盲点收口；完成 `ATOMIC_WRITE_DEBT` 收口验收。输入：ADR-0580 D5 多写者候选（`domain/schedule-bindings.json`、`domain/schedule-state.v1` 为 T15 有意共享；`sessions/bindings.json` 多 store 接收需逐个判定读写性质）、/tmp 扫描台账方法（56 文件归属）。
 

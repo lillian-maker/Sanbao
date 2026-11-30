@@ -523,9 +523,13 @@ export function checkSageArchitectureRules({
     const home = files.find((file) => file.path === DATA_FILES_HOME)
     if (home === undefined) return new Set()
     const entries = parseRegistryBlock(home.text, 'DATA_FILE_WRITERS')
+    const shared = parseRegistryBlock(home.text, 'SHARED_ROOT_FILE_WRITERS')
+    const dynamic = parseRegistryBlock(home.text, 'DYNAMIC_OR_NON_DATA_ROOT_WRITERS')
     const unenumerated = parseUnenumeratedWriters(home.text)
     const set = new Set()
     if (entries !== null) for (const writer of entries.values()) { if (writer !== 'read-only') set.add(writer) }
+    if (shared !== null) for (const writer of shared.values()) set.add(writer)
+    if (dynamic !== null) for (const writer of dynamic.values()) set.add(writer)
     if (unenumerated !== null) for (const entry of unenumerated) set.add(entry)
     return set
   })()
@@ -634,9 +638,17 @@ export function checkSageArchitectureRules({
   const dataFilesHome = files.find((file) => file.path === DATA_FILES_HOME)
   const registryEntries = dataFilesHome === undefined ? null : parseRegistryBlock(dataFilesHome.text, 'DATA_FILES')
   const writerEntries = dataFilesHome === undefined ? null : parseRegistryBlock(dataFilesHome.text, 'DATA_FILE_WRITERS')
+  const sharedRootWriters = dataFilesHome === undefined ? null : parseRegistryBlock(dataFilesHome.text, 'SHARED_ROOT_FILE_WRITERS')
+  const dynamicOrNonDataRootWriters = dataFilesHome === undefined ? null : parseRegistryBlock(dataFilesHome.text, 'DYNAMIC_OR_NON_DATA_ROOT_WRITERS')
   const unenumeratedEntries = dataFilesHome === undefined ? null : parseUnenumeratedWriters(dataFilesHome.text)
-  if (registryEntries === null || writerEntries === null || unenumeratedEntries === null) {
-    violations.push(`${DATA_FILES_HOME} 缺少 DATA_FILES/DATA_FILE_WRITERS/UNENUMERATED_DATA_FILE_WRITERS 注册表块——路径与写者归属只有一个家（ADR-0581）`)
+  if (
+    registryEntries === null
+    || writerEntries === null
+    || sharedRootWriters === null
+    || dynamicOrNonDataRootWriters === null
+    || unenumeratedEntries === null
+  ) {
+    violations.push(`${DATA_FILES_HOME} 缺少 DATA_FILES/DATA_FILE_WRITERS/SHARED_ROOT_FILE_WRITERS/DYNAMIC_OR_NON_DATA_ROOT_WRITERS/UNENUMERATED_DATA_FILE_WRITERS 注册表块——路径与写者归属只有一个家（ADR-0582）`)
   } else {
     for (const key of registryEntries.keys()) {
       if (!writerEntries.has(key)) violations.push(`DATA_FILES.${key} 没有 DATA_FILE_WRITERS 写者登记——一个数据文件只有一个写者（ADR-0581）`)
@@ -649,6 +661,19 @@ export function checkSageArchitectureRules({
         violations.push(`DATA_FILE_WRITERS.${key} 登记的写者模块 ${writer} 不存在——登记必须指向真实模块（ADR-0581）`)
       } else if (!WRITE_HELPER_USE.test(stripCommentsPreservingStrings(writerFile.text))) {
         violations.push(`DATA_FILE_WRITERS.${key} 登记的写者模块 ${writer} 已无任何写信号——登记已腐烂，重新归属或删除（ADR-0581）`)
+      }
+    }
+    for (const [blockName, extraMap] of [
+      ['SHARED_ROOT_FILE_WRITERS', sharedRootWriters],
+      ['DYNAMIC_OR_NON_DATA_ROOT_WRITERS', dynamicOrNonDataRootWriters],
+    ]) {
+      for (const [key, writer] of extraMap) {
+        const writerFile = files.find((file) => file.path === writer)
+        if (writerFile === undefined) {
+          violations.push(`${blockName}.${key} 登记的写者模块 ${writer} 不存在——登记必须指向真实模块（ADR-0582）`)
+        } else if (!WRITE_HELPER_USE.test(stripCommentsPreservingStrings(writerFile.text))) {
+          violations.push(`${blockName}.${key} 登记的写者模块 ${writer} 已无任何写信号——删除该条目（ADR-0582）`)
+        }
       }
     }
     for (const entry of unenumeratedEntries) {

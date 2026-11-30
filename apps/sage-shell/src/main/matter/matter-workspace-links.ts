@@ -12,6 +12,7 @@
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import { writeAtomicJson0600 } from '../../persistence/atomic-json-store.js'
+import { DATA_FILES } from '../../persistence/data-files.js'
 
 const MAX_TRAIL_BYTES = 4 * 1024 * 1024
 
@@ -100,7 +101,7 @@ export function foldLinks(trail: readonly MatterLinkRecord[]): { links: readonly
 export function createMatterLinkStore(deps: MatterLinkStoreDeps): MatterLinkStore {
   const trailFile = join(deps.linksDir, 'trail.jsonl')
   // Paths are presentation metadata for the fold; they live beside the trail, never inside it.
-  const pathsFile = join(deps.linksDir, 'workspace-paths.json')
+  const pathsFile = join(deps.linksDir, basename(DATA_FILES.matterLinksWorkspacePaths))
 
   const readTrail = (): MatterLinkRecord[] | undefined => {
     if (!existsSync(trailFile)) return []

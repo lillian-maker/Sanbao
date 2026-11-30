@@ -97,7 +97,7 @@ source: human+ai
 | G-06 | renderer 请求原语 | `timeoutSignal`（3 → 1）与 `identityRefusal`（7 → 1）归一到 `desktop/client/client-request.ts`。`post`（9 份、9 种写法）与约 80 处内联 `fetch(` 未做：各调用面的应答契约不同；`nonEmpty` 已归一（[ADR-0565](../adr/ADR-0565.md)） | 高：renderer 是会话改版的活跃面，包体预算余量小 | 部分完成：[ADR-0564](../adr/ADR-0564.md) |
 | G-07 | 桥应答归一 | 12 份 `asAnswer` 归一为 `main/runtime/bridge-answer.ts` 的 `asBridgeAnswer`；桥的类型离开 `workspace-adoption`。`callBridgeAnswer` 三份保留：兜底拒绝码不同 | 中 | 已完成：[ADR-0562](../adr/ADR-0562.md) |
 | G-08 | 基座版本单一来源 | 一个常量源；文案插值；生成链与门禁对齐 | 中：触及生成文件与 `plugin-market-registry` 门禁 | **已完成**（2026-11-30，[ADR-0571](../adr/ADR-0571.md)） |
-| G-09 | 数据文件路径与原子写单一来源 | 多模块共享的数据文件名收敛到一个路径模块，并登记每个文件的唯一写者；手写原子写按语义分族并入 `writeAtomicJson0600` / `writeAtomicJson0600Fsync`；第一子批已迁 7 个文件、8 个写点，28 个债务文件登记只减不增 | 中 | 进行中：第一子批完成：[ADR-0572](../adr/ADR-0572.md) |
+| G-09 | 数据文件路径与原子写单一来源 | 多模块共享的数据文件名收敛到一个路径模块，并登记每个文件的唯一写者；手写原子写按语义分族并入 `writeAtomicJson0600` / `writeAtomicJson0600Fsync` / `writeAtomicBytes0600`；债务与未枚举清单均清空 | 中 | **已完成**：[ADR-0572](../adr/ADR-0572.md)–[ADR-0582](../adr/ADR-0582.md) |
 | G-10 | 业务逻辑迁出界面目录 | 9 个共用模块迁到 `product/experts/`、`commerce/`、`models/`；转发模块删除；main → renderer 接缝取消 | 高：大文件移动 | 已完成：[ADR-0556](../adr/ADR-0556.md) |
 | G-11 | `main/` 与 `desktop/` 的同前缀模块族进子目录 | 成员不少于 4 个的 15 个族、143 个文件进同名子目录 | 高：路径改写面大 | 已完成：[ADR-0557](../adr/ADR-0557.md) |
 | G-11b | 余下顶层文件的归类 | 按用户确认的归属表迁移 206 个文件；顶层只留 19 与 14 个；顶层名单由门禁执行 | 高 | 已完成：[ADR-0560](../adr/ADR-0560.md) |
@@ -158,6 +158,7 @@ source: human+ai
 | 2026-11-30 | G-09 AW-05 | 原子写债务清空（ADR-0579）：artifacts 2 写点、plugin-install 3 写点迁 canonical（同步孪生升 fsync）；commerce-session-bridge 登记永久例外（用户文件 mode 保留+不建父目录）；`ATOMIC_WRITE_DEBT` 清空、例外 2 项；补 artifact-symlink-refused 回归测试（原零覆盖）；两个 detector 盲点文件转 AW-06 输入。tsc 退出码 0；受影响 4 套件 71 项测试通过；架构自测 25/25；真实源树 0 违规 | [ADR-0579](../adr/ADR-0579.md)、[Note](../notes/implemented/architecture/2026-11-30-atomic-write-debt-closure.md) |
 | 2026-11-30 | G-09 AW-06a | 数据文件路径收敛（ADR-0580）：56 个数据文件路径收敛 `persistence/data-files.ts`（94 处内联构造点迁移、残留 0）；门禁禁内联字面量（自测 26/26、真实树 500 文件 0 违规）；workspace-links 迁 canonical、generation-inputs 修 randomUUID tmp；AW-06 拆分 a/b，写者登记与冲突处置转 AW-06b。tsc 退出码 0；受影响 37 项测试通过 | [ADR-0580](../adr/ADR-0580.md)、[Note](../notes/implemented/architecture/2026-11-30-data-file-path-convergence.md) |
 | 2026-11-30 | G-09 AW-06b | 唯一写者登记（ADR-0581）：56 键 DATA_FILE_WRITERS 登记（写者=写实现模块，五疑似冲突全部消解）；写者集封闭+UNENUMERATED 清单（AW-06c 遗留 10 模块）；门禁自测 31/31、真实树 0 violations。 |
+| 2026-12-01 | G-09 AW-06c | 未枚举数据文件写者清零（[ADR-0582](../adr/ADR-0582.md)）：8 项静态路径入 `DATA_FILES`（56→64），新增 `SHARED_ROOT_FILE_WRITERS` 与 `DYNAMIC_OR_NON_DATA_ROOT_WRITERS`，清空 `UNENUMERATED_DATA_FILE_WRITERS`（10→0）。 | [ADR-0582](../adr/ADR-0582.md)、[Note](../notes/implemented/architecture/2026-12-01-unenumerated-data-file-writers-closure.md) |
 
 ## 5. 待确认
 

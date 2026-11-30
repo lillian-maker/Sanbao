@@ -8,7 +8,7 @@ import { createProjectionReadPolicy, type ProjectionReadPolicy } from './authori
 import { readdir, realpath, readFile, stat, access, mkdir } from 'node:fs/promises'
 import { constants as fsConstants } from 'node:fs'
 import { homedir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { app, BrowserWindow, dialog, nativeTheme, protocol, shell } from 'electron'
 import { INITIAL_QUIT_GUARD, classifyQuitMatter, decideQuit, quitPromptCopy, type QuitActivity, type QuitGuardState } from './shell/quit-guard.js'
 import { ensureSageDirectoriesSync, readActiveProfile, resolveSagePaths, type SagePaths } from '../profile/paths.js'
@@ -344,7 +344,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
   }
 
   const matterLinks = createMatterLinkStore({
-    linksDir: join(paths.root, 'matter-links'),
+    linksDir: dirname(join(paths.root, DATA_FILES.matterLinksWorkspacePaths)),
     now: () => new Date().toISOString(),
     nextId: () => randomUUID(),
   })
@@ -355,7 +355,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     return defaults.length === 1 ? defaults[0]?.workspacePath : undefined
   }
   const preferences = createPreferences({
-    file: join(paths.root, 'preferences', 'display.prefs'),
+    file: join(paths.root, DATA_FILES.preferencesDisplayPrefs),
     now: () => new Date().toISOString(),
     randomKey: () => randomBytes(32),
   })

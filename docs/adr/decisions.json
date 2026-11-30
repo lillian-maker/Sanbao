@@ -22849,6 +22849,43 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0582",
+      "title": "ADR-0582: 未枚举数据文件写者清零与共享根/动态路径归属（AW-06c）",
+      "status": "accepted（2026-12-01）",
+      "date": "",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "将 preferencesDisplayPrefs、matterLinksWorkspacePaths、knowledgeBasesIndex、extensionsSkills/Connectors/Agents、logsPluginInstall 与 organizationPolicy 并入 DATA_FILES 与 DATA_FILE_WRITERS 并迁移构造点。",
+          "constraints": [
+            "保持 linksDir 与 policyPath 的测试注入接口兼容性",
+            "组织策略 organizationPolicy 路径值与 profile/paths.ts ORGANIZATION_POLICY_FILE 严格一致"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "新增 SHARED_ROOT_FILE_WRITERS 登记 cordis.local.patch.yml 的四方互斥分区写者。",
+          "constraints": [
+            "每个共享写者条目必须对应真实存在且带写信号的模块"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "新增 DYNAMIC_OR_NON_DATA_ROOT_WRITERS 登记动态 id 存储与 electron logsDir boot-health 写者。",
+          "constraints": [
+            "禁止使用未登记模块执行 canonical 写 helper"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "清空 UNENUMERATED_DATA_FILE_WRITERS 为空数组并更新 sage-architecture-rules 校验全部五份注册表。",
+          "constraints": [
+            "UNENUMERATED_DATA_FILE_WRITERS 只减不增且当前为 0"
+          ]
+        }
+      ]
     }
   ]
 }

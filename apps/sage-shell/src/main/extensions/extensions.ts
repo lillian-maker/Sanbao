@@ -16,6 +16,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { writeAtomicJson0600 } from '../../persistence/atomic-json-store.js'
+import { DATA_FILES } from '../../persistence/data-files.js'
 
 import type { ExtensionEntry, ExtensionsCategoryState, ExtensionsStoreStatus } from '../../appservice/contracts.js'
 
@@ -99,8 +100,14 @@ function readPluginsLayer(root: string): ExtensionsCategoryState {
   return { state: 'read', items }
 }
 
+const CATEGORY_DATA_FILE = {
+  skills: DATA_FILES.extensionsSkills,
+  connectors: DATA_FILES.extensionsConnectors,
+  agents: DATA_FILES.extensionsAgents,
+} as const
+
 function readOptionalCategoryLayer(root: string, category: 'skills' | 'connectors' | 'agents'): ExtensionsCategoryState {
-  const file = join(root, 'extensions', `${category}.json`)
+  const file = join(root, CATEGORY_DATA_FILE[category])
   if (!existsSync(file)) return CATEGORY_EMPTY
   try {
     const bytes = readFileSync(file)
@@ -147,7 +154,7 @@ export function writeExtensionsCategoryLayer(
   }
   const target = category === 'plugins'
     ? join(paths.root, LOCAL_PATCH_FILE)
-    : join(paths.root, 'extensions', `${category}.json`)
+    : join(paths.root, CATEGORY_DATA_FILE[category])
   try {
     const incomingIds = new Set(items.map((item) => item.id.trim()))
     let preserved: unknown[] = []
@@ -189,7 +196,7 @@ export function removeExtensionsCategoryEntry(
 ): boolean {
   const trimmed = id.trim()
   if (trimmed === '' || trimmed.length > 128) return false
-  const target = join(paths.root, 'extensions', `${category}.json`)
+  const target = join(paths.root, CATEGORY_DATA_FILE[category])
   if (!existsSync(target)) return true
   try {
     const raw = readFileSync(target, 'utf8').trim()

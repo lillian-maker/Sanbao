@@ -25,12 +25,17 @@ export const DATA_FILES = Object.freeze({
   domainWebhookSources: 'domain/webhook-sources.json',
   expertsCustomExperts: 'experts/custom-experts.json',
   expertsTeams: 'experts/teams.json',
+  extensionsAgents: 'extensions/agents.json',
+  extensionsConnectors: 'extensions/connectors.json',
   extensionsMarketSources: 'extensions/market-sources.json',
+  extensionsSkills: 'extensions/skills.json',
   feedbackFeedback: 'feedback/feedback.json',
   inboxChannels: 'inbox/channels.json',
   inboxMessages: 'inbox/messages.json',
+  knowledgeBasesIndex: 'knowledge/bases/index.json',
   knowledgeGraphEdges: 'knowledge/graph-edges.json',
   knowledgeGraphEntities: 'knowledge/graph-entities.json',
+  logsPluginInstall: 'logs/plugin-install.log',
   mattersAdmin: 'matters/admin.json',
   mattersArtifacts: 'matters/artifacts.json',
   mattersCommerceToolResults: 'matters/commerce-tool-results.json',
@@ -45,14 +50,17 @@ export const DATA_FILES = Object.freeze({
   mattersReviewReports: 'matters/review-reports.json',
   mattersReviews: 'matters/reviews.json',
   mattersSpecs: 'matters/specs.json',
+  matterLinksWorkspacePaths: 'matter-links/workspace-paths.json',
   memoryCandidates: 'memory/candidates.json',
   memoryItems: 'memory/items.json',
   memoryProposals: 'memory/proposals.json',
   memorySettings: 'memory/settings.json',
   modelRoutingPolicy: 'model-routing/policy.json',
   notificationsRecords: 'notifications/records.v1',
+  organizationPolicy: 'organization-policy.json',
   playbooksPlaybooks: 'playbooks/playbooks.json',
   playbooksRuns: 'playbooks/runs.json',
+  preferencesDisplayPrefs: 'preferences/display.prefs',
   preferencesRuntimeCapabilities: 'preferences/runtime-capabilities.json',
   preferencesSettings: 'preferences/settings.v1',
   preferencesWorkspaceMeta: 'preferences/workspace-meta.v1',
@@ -99,12 +107,17 @@ export const DATA_FILE_WRITERS = Object.freeze({
   domainWebhookSources: 'read-only',
   expertsCustomExperts: 'main/extensions/expert-directory-store.ts',
   expertsTeams: 'main/extensions/expert-directory-store.ts',
+  extensionsAgents: 'main/extensions/extensions.ts',
+  extensionsConnectors: 'main/extensions/extensions.ts',
   extensionsMarketSources: 'main/market/market-sources-store.ts',
+  extensionsSkills: 'main/extensions/extensions.ts',
   feedbackFeedback: 'main/session/feedback.ts',
   inboxChannels: 'main/inbox/inbox-channel-store.ts',
   inboxMessages: 'main/inbox/inbox-message-store.ts',
+  knowledgeBasesIndex: 'main/knowledge/knowledge-store.ts',
   knowledgeGraphEdges: 'main/knowledge/graph-store.ts',
   knowledgeGraphEntities: 'main/knowledge/graph-store.ts',
+  logsPluginInstall: 'main/extensions/plugin-install.ts',
   mattersAdmin: 'main/matter/matter-admin.ts',
   mattersArtifacts: 'main/matter/artifacts.ts',
   mattersCommerceToolResults: 'main/commerce/commerce-session-bridge.ts',
@@ -119,14 +132,17 @@ export const DATA_FILE_WRITERS = Object.freeze({
   mattersReviewReports: 'main/matter/review-store.ts',
   mattersReviews: 'main/commerce/qoder-domain-stores.ts',
   mattersSpecs: 'main/commerce/qoder-domain-stores.ts',
+  matterLinksWorkspacePaths: 'main/matter/matter-workspace-links.ts',
   memoryCandidates: 'main/memory/memory-candidate-store.ts',
   memoryItems: 'main/memory/memory-store.ts',
   memoryProposals: 'main/knowledge/proposal-store.ts',
   memorySettings: 'main/memory/memory-store.ts',
   modelRoutingPolicy: 'main/settings/model-routing.ts',
   notificationsRecords: 'main/notification/notification-store.ts',
+  organizationPolicy: 'main/authority/organization-policy-reconcile.ts',
   playbooksPlaybooks: 'main/knowledge/playbook-store.ts',
   playbooksRuns: 'main/knowledge/playbook-store.ts',
+  preferencesDisplayPrefs: 'main/settings/preferences.ts',
   preferencesRuntimeCapabilities: 'main/runtime/runtime-capabilities-store.ts',
   preferencesSettings: 'main/settings/settings.ts',
   preferencesWorkspaceMeta: 'main/workspace/workspace-mutations.ts',
@@ -140,21 +156,31 @@ export const DATA_FILE_WRITERS = Object.freeze({
 } as const)
 
 /**
- * ADR-0581: the closed writer set covers these modules too — they use canonical-write
- * helpers on data files that are NOT in the DATA_FILES registry (root-level files and
- * helper-computed paths). Enumerating those paths is AW-06c scope; until then this list
- * is the honest registration of that remainder, and like every debt list it only shrinks:
- * an entry whose file stops using write helpers is stale and must be removed.
+ * ADR-0582 (AW-06c): shared root configuration layers written with mutually disjoint row partitions.
+ * Each row names `<writerModule>:<partition>` in `SHARED_ROOT_FILE_WRITERS` so shared YAML/JSON patch
+ * files never lose their closed writer attribution.
+ */
+export const SHARED_ROOT_FILE_WRITERS = Object.freeze({
+  localPatchExtensions: 'main/extensions/extensions.ts',
+  localPatchMcp: 'main/extensions/mcp.ts',
+  localPatchPluginInstall: 'main/extensions/plugin-install.ts',
+  localPatchRuntimeCapabilities: 'main/runtime/runtime-capabilities-store.ts',
+} as const)
+
+/**
+ * ADR-0582 (AW-06c): per-id dynamic stores and non-data-root locations (e.g. `electron/logs`) that
+ * still use canonical writes inside the closed writer set.
+ */
+export const DYNAMIC_OR_NON_DATA_ROOT_WRITERS = Object.freeze({
+  draftRecordsById: 'main/matter/draft-store.ts',
+  pendingInputsByMatter: 'main/session/pending-inputs.ts',
+  knowledgeNotebooksByBaseId: 'main/knowledge/knowledge-store.ts',
+  electronBootHealthLog: 'main/shell/safe-mode.ts',
+} as const)
+
+/**
+ * ADR-0581 -> ADR-0582: UNENUMERATED_DATA_FILE_WRITERS has been drained to zero in AW-06c.
+ * Kept as a shrink-only empty list for structural continuity with the gate invariant.
  */
 export const UNENUMERATED_DATA_FILE_WRITERS = Object.freeze([
-  'main/authority/organization-policy-reconcile.ts',
-  'main/extensions/extensions.ts',
-  'main/extensions/mcp.ts',
-  'main/extensions/plugin-install.ts',
-  'main/knowledge/knowledge-store.ts',
-  'main/matter/draft-store.ts',
-  'main/matter/matter-workspace-links.ts',
-  'main/session/pending-inputs.ts',
-  'main/settings/preferences.ts',
-  'main/shell/safe-mode.ts',
 ])

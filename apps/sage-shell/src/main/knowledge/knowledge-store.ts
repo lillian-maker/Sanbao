@@ -14,6 +14,7 @@
  */
 import { closeSync, constants, lstatSync, mkdirSync, openSync, readFileSync, rmSync } from 'node:fs'
 import { writeAtomicJson0600 } from '../../persistence/atomic-json-store.js'
+import { DATA_FILES } from '../../persistence/data-files.js'
 import { createHash, randomUUID } from 'node:crypto'
 import { join } from 'node:path'
 
@@ -41,7 +42,7 @@ export type KnowledgeBasesRead =
   | { readonly state: 'unavailable'; readonly reason: 'knowledge-store-unavailable' }
 
 export function knowledgeBasesIndexPath(root: string): string {
-  return join(root, 'knowledge', 'bases', 'index.json')
+  return join(root, DATA_FILES.knowledgeBasesIndex)
 }
 
 const SAFE_BASE_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/u
