@@ -101,7 +101,7 @@ source: human+ai
 | G-10 | 业务逻辑迁出界面目录 | 9 个共用模块迁到 `product/experts/`、`commerce/`、`models/`；转发模块删除；main → renderer 接缝取消 | 高：大文件移动 | 已完成：[ADR-0556](../adr/ADR-0556.md) |
 | G-11 | `main/` 与 `desktop/` 的同前缀模块族进子目录 | 成员不少于 4 个的 15 个族、143 个文件进同名子目录 | 高：路径改写面大 | 已完成：[ADR-0557](../adr/ADR-0557.md) |
 | G-11b | 余下顶层文件的归类 | 按用户确认的归属表迁移 206 个文件；顶层只留 19 与 14 个；顶层名单由门禁执行 | 高 | 已完成：[ADR-0560](../adr/ADR-0560.md) |
-| G-12 | 环境变量与日志的统一入口 | 一个读取模块；一个日志接口。初扫完成：运行面 env 分为直接读、注入读、整表传递/复制、子进程环境构造与 scrub 五类；日志分为 probe、启动/运行操作员消息、注入 writeLog、renderer console、协议/CLI stdout 五类 | 低 | 已扫描，待切批 |
+| G-12 | 环境变量与日志的统一入口 | 一个账本（G-12A `ADR-0583`）+ probe/debug 日志归一（G-12B，下一步）；持久运行日志/崩溃转储交接 `NA-06` | 低 | 进行中（G-12A 已完成：[ADR-0583](../adr/ADR-0583.md)；待 `G-12B`） |
 | G-13 | 干净检出可验证 | `assets/fonts/` 入库；Note 的草稿链接改为行内代码路径。`vendor/`、依赖安装与 Electron 二进制仍是本机步骤 | 低 | 已完成：[ADR-0554](../adr/ADR-0554.md) |
 | G-14 | 码元序比较原语 | `compareCodeUnits` 与 `compareStrings` 共 15 份归一到 `base/ordering.ts` | 低 | 已完成：[ADR-0553](../adr/ADR-0553.md) |
 | G-15 | store 的小原语 | `isIso`、`mintId` 已归一（[ADR-0552](../adr/ADR-0552.md)）；`nullableString` 与 `adoptablePath` 归一到 `main/domain/declaration-fields.ts` | 中 | 已完成：[ADR-0561](../adr/ADR-0561.md) |
@@ -159,6 +159,7 @@ source: human+ai
 | 2026-11-30 | G-09 AW-06a | 数据文件路径收敛（ADR-0580）：56 个数据文件路径收敛 `persistence/data-files.ts`（94 处内联构造点迁移、残留 0）；门禁禁内联字面量（自测 26/26、真实树 500 文件 0 违规）；workspace-links 迁 canonical、generation-inputs 修 randomUUID tmp；AW-06 拆分 a/b，写者登记与冲突处置转 AW-06b。tsc 退出码 0；受影响 37 项测试通过 | [ADR-0580](../adr/ADR-0580.md)、[Note](../notes/implemented/architecture/2026-11-30-data-file-path-convergence.md) |
 | 2026-11-30 | G-09 AW-06b | 唯一写者登记（ADR-0581）：56 键 DATA_FILE_WRITERS 登记（写者=写实现模块，五疑似冲突全部消解）；写者集封闭+UNENUMERATED 清单（AW-06c 遗留 10 模块）；门禁自测 31/31、真实树 0 violations。 |
 | 2026-12-01 | G-09 AW-06c | 未枚举数据文件写者清零（[ADR-0582](../adr/ADR-0582.md)）：8 项静态路径入 `DATA_FILES`（56→64），新增 `SHARED_ROOT_FILE_WRITERS` 与 `DYNAMIC_OR_NON_DATA_ROOT_WRITERS`，清空 `UNENUMERATED_DATA_FILE_WRITERS`（10→0）。 | [ADR-0582](../adr/ADR-0582.md)、[Note](../notes/implemented/architecture/2026-12-01-unenumerated-data-file-writers-closure.md) |
+| 2026-12-01 | N8 / G-12A | 运行面环境变量唯一账本 `base/env-registry.ts`（37 键）与门禁阻断未登记读取（零行为变化）；架构自测 33/33、tsc 与 quick gate 通过。 | [ADR-0583](../adr/ADR-0583.md)、[Note](../notes/implemented/architecture/2026-12-01-runtime-env-registry-gate.md) |
 
 ## 5. 待确认
 

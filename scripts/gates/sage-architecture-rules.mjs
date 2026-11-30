@@ -231,6 +231,40 @@ function parseUnenumeratedWriters(text) {
 }
 
 /**
+ * G-12A (ADR-0583): Single source of truth for runtime environment variable keys. Every named
+ * `process.env.<NAME>`, `process.env['<NAME>']`, or injected `env.<UPPER_NAME>` read in
+ * `apps/sage-shell/src` must be declared in `base/env-registry.ts` (`SAGE_ENV_REGISTRY`).
+ */
+export const ENV_REGISTRY_HOME = 'base/env-registry.ts'
+const DIRECT_ENV_DOT = /\bprocess\.env\.([A-Za-z_][A-Za-z0-9_]*)\b/gu
+const DIRECT_ENV_BRACKET = /\bprocess\.env\[\s*['"]([A-Za-z_][A-Za-z0-9_]*)['"]\s*\]/gu
+const INJECTED_ENV_DOT = /\benv\.([A-Z][A-Z0-9_]+)\b/gu
+const ENV_REGISTRY_ENTRY = /^\s{2}(?:['"]([A-Za-z_][A-Za-z0-9_]*)['"]|([A-Za-z_][A-Za-z0-9_]*)):\s*/u
+
+function parseEnvRegistryKeys(text) {
+  const start = text.indexOf('export const SAGE_ENV_REGISTRY = Object.freeze({')
+  if (start === -1) return null
+  const rest = text.slice(start)
+  const end = rest.indexOf('} as const')
+  if (end === -1) return null
+  const keys = new Set()
+  for (const line of rest.slice(0, end).split('\n')) {
+    const match = ENV_REGISTRY_ENTRY.exec(line)
+    if (match !== null) keys.add(match[1] ?? match[2])
+  }
+  return keys
+}
+
+function extractEnvReads(cleanText) {
+  const names = new Set()
+  for (const re of [DIRECT_ENV_DOT, DIRECT_ENV_BRACKET, INJECTED_ENV_DOT]) {
+    re.lastIndex = 0
+    for (const match of cleanText.matchAll(re)) names.add(match[1])
+  }
+  return names
+}
+
+/**
  * ADR-0560: the two directories that used to be flat. A source file directly inside one of
  * them must be on its roster; every other file lives in a registered module subdirectory.
  * The roster only shrinks: a new file goes into a module, and a composition root or entry
@@ -533,6 +567,10 @@ export function checkSageArchitectureRules({
     if (unenumerated !== null) for (const entry of unenumerated) set.add(entry)
     return set
   })()
+  const envRegistryFile = files.find((file) => file.path === ENV_REGISTRY_HOME)
+  const envRegistryKeys = envRegistryFile === undefined
+    ? null
+    : parseEnvRegistryKeys(stripCommentsPreservingStrings(envRegistryFile.text))
   let crossLayerImports = 0
 
   for (const file of files) {
@@ -593,6 +631,13 @@ export function checkSageArchitectureRules({
     }
     if (file.path !== ATOMIC_WRITE_HOME && WRITE_HELPER_USE.test(clean) && !writerSet.has(file.path)) {
       violations.push(`${file.path} 使用了 canonical 写 helper 但不在写者封闭集内——DATA_FILE_WRITERS 登记的写者模块与 UNENUMERATED_DATA_FILE_WRITERS 之外不得写数据文件（ADR-0581）`)
+    }
+    if (envRegistryKeys !== null && file.path !== ENV_REGISTRY_HOME) {
+      for (const envName of extractEnvReads(clean)) {
+        if (!envRegistryKeys.has(envName)) {
+          violations.push(`${file.path} 读取了未在 ${ENV_REGISTRY_HOME} 的 SAGE_ENV_REGISTRY 登记的环境变量 ${envName}——所有运行面环境变量须先入账（ADR-0583）`)
+        }
+      }
     }
     for (const { pattern, home, label, canonical } of homomorphs) {
       if (file.path !== home && pattern.test(clean)) {
@@ -684,6 +729,9 @@ export function checkSageArchitectureRules({
         violations.push(`UNENUMERATED_DATA_FILE_WRITERS 条目 ${entry} 已不使用写 helper——删除该条目（清单只减不增，ADR-0581）`)
       }
     }
+  }
+  if (envRegistryKeys === null) {
+    violations.push(`${ENV_REGISTRY_HOME} 缺失或不包含可解析的 SAGE_ENV_REGISTRY 注册表——运行面环境变量只有一个账本（ADR-0583）`)
   }
 
   for (const cycle of findCycles(valueGraph)) {

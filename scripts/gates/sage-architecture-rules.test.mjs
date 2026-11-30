@@ -22,6 +22,7 @@ const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
 function legalTree() {
   return [
     { path: 'base/record.ts', text: 'export function isRecord(value: unknown): boolean { return value !== null }\n' },
+    { path: 'base/env-registry.ts', text: "export const SAGE_ENV_REGISTRY = Object.freeze({\n  SAGE_ROOT: { layer: 'main' },\n} as const)\n" },
     { path: 'protocol.ts', text: "import { isRecord } from './base/record.js'\nexport const frame = isRecord\n" },
     { path: 'domain/matter.ts', text: 'export const matter = 1\n' },
     { path: 'security/policy.ts', text: "import type { matter } from '../domain/matter.js'\nexport type P = typeof matter\n" },
@@ -437,4 +438,38 @@ test('SHARED_ROOT_FILE_WRITERS 与 DYNAMIC_OR_NON_DATA_ROOT_WRITERS 合法判绿
   )
   const okRes = check(wired)
   assert.ok(!okRes.violations.some((v) => v.includes('SHARED_ROOT_FILE_WRITERS') || v.includes('DYNAMIC_OR_NON_DATA_ROOT_WRITERS') || v.includes('写者封闭集')), JSON.stringify(okRes.violations))
+})
+
+test('未登记的运行面环境变量判红，登记后判绿，缺 SAGE_ENV_REGISTRY 判红（ADR-0583）', () => {
+  const missingRegistry = check(legalTree().filter((f) => f.path !== 'base/env-registry.ts'))
+  assert.ok(missingRegistry.violations.some((v) => v.includes('base/env-registry.ts 缺失')), JSON.stringify(missingRegistry.violations))
+
+  const unregDirect = withFile(
+    legalTree(),
+    'main/session/probe-leak.ts',
+    'export const flag = process.env.SAGE_UNREGISTERED_FLAG === "1"\n',
+  )
+  const unregDirectRes = check(unregDirect)
+  assert.ok(unregDirectRes.violations.some((v) => v.includes('SAGE_UNREGISTERED_FLAG') && v.includes('SAGE_ENV_REGISTRY')), JSON.stringify(unregDirectRes.violations))
+
+  const unregBracket = withFile(
+    legalTree(),
+    'main/session/probe-bracket.ts',
+    "export const flag = process.env['SAGE_UNREGISTERED_BRACKET']\n",
+  )
+  assert.ok(check(unregBracket).violations.some((v) => v.includes('SAGE_UNREGISTERED_BRACKET')), 'bracket read must be flagged')
+
+  const unregInjected = withFile(
+    legalTree(),
+    'main/session/probe-injected.ts',
+    'export function read(env: Record<string, string | undefined>) { return env.SAGE_UNREGISTERED_INJECTED }\n',
+  )
+  assert.ok(check(unregInjected).violations.some((v) => v.includes('SAGE_UNREGISTERED_INJECTED')), 'injected read must be flagged')
+
+  const registered = withFile(
+    unregDirect,
+    'base/env-registry.ts',
+    "export const SAGE_ENV_REGISTRY = Object.freeze({\n  SAGE_ROOT: { layer: 'main' },\n  SAGE_UNREGISTERED_FLAG: { layer: 'main' },\n} as const)\n",
+  )
+  assert.deepEqual(check(registered).violations, [])
 })

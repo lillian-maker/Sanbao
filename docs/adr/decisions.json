@@ -22886,6 +22886,37 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0583",
+      "title": "ADR-0583: 运行面环境变量唯一账本与未登记读取阻断门禁（N8 / G-12A）",
+      "status": "accepted（2026-12-01）",
+      "date": "",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "在 apps/sage-shell/src/base/env-registry.ts 建立零外部依赖的 SAGE_ENV_REGISTRY 全量运行面环境变量账本（37 键）。",
+          "constraints": [
+            "base 层严禁新增任何外部或跨层 import（ADR-0563）",
+            "每个键必须声明 layer、category、defaultValue、parser、secret、passedToHost、scrubbed、owner"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "G-12A 维持严格零运行期行为变化，不修改 main/runtime/runtime.ts 的 scrub 边界与现有读取点。",
+          "constraints": [
+            "不得将 scripts/ 脚手架环境变量并入运行面 SAGE_ENV_REGISTRY",
+            "不得在 base/env-registry.ts 中引入违反 sage-data-isolation 门禁的遗留控制前缀字面量"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "在 sage-architecture-rules 门禁中扫描命名 process.env 与 injected env 读取，凡未在 SAGE_ENV_REGISTRY 登记者即判红。",
+          "constraints": [
+            "缺注册表或新增未登记 env 读取时必须输出 Red 违规"
+          ]
+        }
+      ]
     }
   ]
 }
