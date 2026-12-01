@@ -3,6 +3,7 @@ import { SAGE_DESKTOP_OVERHAUL_CSS } from './styles-overhaul.js'
 import { SAGE_DESKTOP_SIDEBAR_CSS } from './styles-sidebar.js'
 import { SAGE_DESKTOP_SHELL_CSS } from './styles-shell.js'
 import { SAGE_DESKTOP_UI_CSS } from './styles-ui.js'
+import { SAGE_DESKTOP_WORKSPACE_CSS } from './workspace/styles-workspace.js'
 import { SAGE_PREVIEW_PANEL_WIDTH } from '../../contracts.js'
 import { SAGE_FONT_FAMILY } from '../../fonts.js'
 
@@ -122,16 +123,7 @@ body:has(#sage-trial-banner) .sage-desktop.product-window { padding-top: 36px; }
 .sage-desktop .outstanding-feature h1 { font-size: 28px; line-height: 36px; font-weight: 600; }
 .sage-desktop .outstanding-feature p { margin: 12px 0; color: var(--sage-muted); font-size: 14px; }
 .sage-desktop .workspace-page { width: min(1360px, calc(100% - 56px)); margin: 0 auto 28px; padding: var(--sage-density-main-padding) 0; display: flex; flex-direction: column; gap: 16px; min-width: 0; }
-.sage-desktop .workspace-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-.sage-desktop .workspace-page h1 { margin: 0; font-size: 28px; line-height: 36px; font-weight: 600; }
 .sage-desktop .workspace-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sage-density-row-gap); }
-.sage-desktop .workspace-entry { min-width: 0; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px 16px; padding: var(--sage-density-card-padding); border: 1px solid var(--sage-border); border-radius: var(--sage-radius); background: var(--sage-surface); }
-.sage-desktop .workspace-entry[role="button"] { cursor: pointer; }
-.sage-desktop .workspace-entry[role="button"]:hover { background: var(--sage-bubble); }
-.sage-desktop .workspace-entry strong { min-width: 0; font-size: 14px; font-weight: 600; color: var(--sage-ink); overflow-wrap: anywhere; }
-.sage-desktop .workspace-entry span { min-width: 0; font-size: 13px; color: var(--sage-muted); overflow-wrap: anywhere; }
-.sage-desktop .workspace-entry small { font-size: 12px; color: var(--sage-faint); }
-.sage-desktop .workspace-entry > .text-button { justify-self: start; border: 1px solid var(--sage-border-tertiary); border-radius: 6px; padding: 4px 12px; margin-top: 4px; }
 .sage-desktop .workspace-note { margin: 8px 0 0; font-size: 13px; color: var(--sage-muted); overflow-wrap: anywhere; }
 .sage-desktop .workspace-rules { flex-basis: 100%; display: grid; gap: 8px; padding: 12px 12px; border: 1px solid var(--sage-border-tertiary); border-radius: var(--sage-radius); background: var(--sage-raised); }
 .sage-desktop .workspace-rules-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
@@ -149,12 +141,6 @@ body:has(#sage-trial-banner) .sage-desktop.product-window { padding-top: 36px; }
 .sage-desktop .workspace-create-field input { flex: 1; min-width: 140px; max-width: 240px; padding: 8px 12px; border: 1px solid var(--sage-border-tertiary); border-radius: 6px; background: var(--sage-surface); color: var(--sage-ink); font-size: 13px; }
 .sage-desktop .workspace-create-field [aria-pressed] { padding: 4px 12px; border: 1px solid var(--sage-border); border-radius: 999px; color: var(--sage-muted); font-size: 12px; }
 .sage-desktop .workspace-create-field [aria-pressed].active { color: var(--sage-ink); background: var(--sage-overlay); border-color: var(--sage-brand); font-weight: 600; }
-.sage-desktop .workspace-create-dir-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; margin: 0; font-size: 13px; }
-.sage-desktop .workspace-create-dir-row strong { min-width: 0; font-weight: 500; color: var(--sage-ink); overflow-wrap: anywhere; }
-.sage-desktop .workspace-create-primary { padding: 4px 8px; border: 1px solid var(--sage-border); border-radius: 999px; font-size: 11px; color: var(--sage-muted); flex-shrink: 0; }
-.sage-desktop .workspace-create-dir-row small { min-width: 0; font-size: 12px; color: var(--sage-faint); overflow-wrap: anywhere; }
-.sage-desktop .workspace-create > .text-button[aria-label="创建工作区"] { align-self: flex-start; min-height: var(--sage-density-control-min-height); border: 1px solid var(--sage-border); }
-.sage-desktop .workspace-create-note { margin: 0; font-size: 12px; color: var(--sage-muted); overflow-wrap: anywhere; }
 .sage-desktop .new-matter { display: flex; flex-direction: column; gap: 12px; margin-top: 12px; padding: 16px 20px; border: 1px solid var(--sage-border); border-radius: var(--sage-radius); background: var(--sage-surface); min-width: 0; }
 .sage-desktop .new-matter h2 { margin: 0; font-size: 16px; font-weight: 600; color: var(--sage-ink); }
 .sage-desktop .new-matter-field { display: flex; flex-direction: column; gap: 8px; min-width: 0; font-size: 13px; color: var(--sage-muted); }
@@ -784,4 +770,4 @@ body:has(#sage-trial-banner) .sage-desktop.product-window { padding-top: 36px; }
 .sage-desktop .stream-tool-result summary { cursor: pointer; font-size: 11px; color: var(--sage-faint); }
 .sage-desktop .stream-tool-result summary:hover { color: var(--sage-muted); }
 .sage-desktop .stream-tool-result pre { margin: 8px 0 0; padding: 8px 12px; max-height: 240px; overflow: auto; background: var(--sage-surface); border: 1px solid var(--sage-border-tertiary); border-radius: 6px; font-size: 11px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
-${SAGE_DESKTOP_OVERHAUL_CSS}${SAGE_DESKTOP_LIFECYCLE_CSS}${SAGE_DESKTOP_SIDEBAR_CSS}${SAGE_DESKTOP_SHELL_CSS}${SAGE_DESKTOP_UI_CSS}`
+${SAGE_DESKTOP_OVERHAUL_CSS}${SAGE_DESKTOP_LIFECYCLE_CSS}${SAGE_DESKTOP_SIDEBAR_CSS}${SAGE_DESKTOP_SHELL_CSS}${SAGE_DESKTOP_UI_CSS}${SAGE_DESKTOP_WORKSPACE_CSS}`

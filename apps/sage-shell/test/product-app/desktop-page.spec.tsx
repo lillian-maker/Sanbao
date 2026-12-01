@@ -996,18 +996,18 @@ describe('T03 workspace page consumes the real projection', () => {
 
   it('renders the real list following the service order and skips order ids without entries', async () => {
     const container = await openWorkspacePage(async () => readWith({ workspaces: list({ order: ['w2', 'ghost', 'w1'] }) }))
-    const rows = Array.from(container.querySelectorAll('.workspace-entry'))
-    expect(rows.map(row => row.querySelector('strong')?.textContent)).toEqual(['二号工作区', '一号工作区'])
-    expect(rows.map(row => row.querySelector('strong')?.getAttribute('title'))).toEqual(['/controlled/w2', '/controlled/w1'])
-    expect(container.textContent).toContain('会话数 2')
-    expect(container.textContent).toContain('会话数 0')
+    const cards = Array.from(container.querySelectorAll('article.ws-card'))
+    expect(cards.map(card => card.querySelector('.ws-card-identity strong')?.textContent)).toEqual(['二号工作区', '一号工作区'])
+    expect(cards.map(card => card.querySelector('.ws-card-path')?.getAttribute('title'))).toEqual(['/controlled/w2', '/controlled/w1'])
+    expect(container.textContent).toContain('任务 2 个')
+    expect(container.textContent).toContain('任务 0 个')
     expect(container.textContent).not.toContain('ghost')
   })
 
   it('shows the honest empty state when the service read succeeded with no workspaces', async () => {
     const container = await openWorkspacePage(async () => readWith({ workspaces: list({ entries: [], order: [] }) }))
-    expect(container.textContent).toContain('暂无已接入工作区')
-    expect(container.querySelector('.workspace-entry')).toBeNull()
+    expect(container.textContent).toContain('还没有接入工作区')
+    expect(container.querySelector('article.ws-card')).toBeNull()
   })
 
   it('shows the reason code when the workspace slot reports unavailable', async () => {
@@ -1017,7 +1017,7 @@ describe('T03 workspace page consumes the real projection', () => {
     expect(container.textContent).not.toContain('bridge-host-not-ready')
     expect(node(container, '.state-panel[data-tone="unavailable"]').getAttribute('data-reason')).toBe('bridge-host-not-ready')
     expect(container.querySelector('button[aria-label="重新读取工作区列表"]')).not.toBeNull()
-    expect(container.querySelector('.workspace-entry')).toBeNull()
+    expect(container.querySelector('article.ws-card')).toBeNull()
   })
 
   it('shows honest unavailability when the read carries no workspace slot', async () => {
@@ -1029,14 +1029,15 @@ describe('T03 workspace page consumes the real projection', () => {
   it('keeps the waiting copy while the read is blocked and never renders a list', async () => {
     const container = await openWorkspacePage(async () => blocked)
     expect(container.textContent).toContain('工作区列表暂不能显示')
-    expect(container.querySelector('.workspace-entry')).toBeNull()
+    expect(container.querySelector('article.ws-card')).toBeNull()
   })
 
   it('keeps the waiting copy while the initial read is still loading', async () => {
     const pending = deferred<DesktopRead>()
     const container = await openWorkspacePage(() => pending.promise)
-    expect(container.textContent).toContain('正在连接本机服务')
-    expect(container.querySelector('.workspace-entry')).toBeNull()
+    expect(container.textContent).toContain('正在读取工作区…')
+    expect(container.querySelector('article.ws-card')).toBeNull()
+    expect(container.querySelector('.home-composer')).toBeNull()
   })
 })
 
@@ -1143,33 +1144,46 @@ describe('T03-C workspace adopt entry consumes the adopt route', () => {
     const container = await openWithList()
     requests.mockResolvedValue(new Response(JSON.stringify({ state: 'refused', code: 'protected-effect-unavailable' }), { status: 200 }))
     await act(async () => { button(container, '接入工作区').click() })
+    await act(async () => { button(container, '选择本机文件夹').click() })
     const note = node(container, '.workspace-adopt-note')
     expect(note.textContent).toContain('本次未接入')
     expect(note.textContent).not.toContain('protected-effect-unavailable')
     expect(recentRefusals().some((item) => item.code === 'protected-effect-unavailable')).toBe(true) // B3: the code lives in diagnostics, not in page copy
     expect(container.textContent).not.toContain('已接入工作区')
-    expect(requests.mock.calls.some(call => call[0] === '/.sage/workspace/adopt' && call[1]?.method === 'POST')).toBe(true)
+    expect(requests.mock.calls.some(call => call[0] === '/.sage/workspace/pick' && call[1]?.method === 'POST')).toBe(true)
+    expect(requests.mock.calls.some(call => call[0] === '/.sage/workspace/adopt')).toBe(false)
   })
 
   it('reports a cancelled directory pick without creating or binding anything', async () => {
     const container = await openWithList()
     requests.mockResolvedValue(new Response(JSON.stringify({ state: 'cancelled' }), { status: 200 }))
     await act(async () => { button(container, '接入工作区').click() })
+    await act(async () => { button(container, '选择本机文件夹').click() })
     expect(node(container, '.workspace-adopt-note').textContent).toContain('已取消目录选择')
     expect(node(container, '.workspace-adopt-note').textContent).toContain('没有创建或绑定任何工作区')
     expect(container.textContent).not.toContain('已接入工作区')
+    expect(requests.mock.calls.some(call => call[0] === '/.sage/workspace/adopt')).toBe(false)
   })
 
   it('reports the adopted title without inserting a local list row', async () => {
     const container = await openWithList()
-    requests.mockResolvedValue(new Response(JSON.stringify(
-      { state: 'adopted', workspaceId: 'w9', path: '/controlled/w9', title: '新工作区' }, ), { status: 200 }))
+    requests.mockImplementation(async (url: string) => {
+      if (url === '/.sage/workspace/pick') {
+        return new Response(JSON.stringify({
+          state: 'picked', candidateToken: 'tok-w9', suggestedTitle: '新工作区', displayPath: '/controlled/w9', alreadyAdopted: false,
+        }), { status: 200 })
+      }
+      return new Response(JSON.stringify({ state: 'adopted', workspaceId: 'w9', path: '/controlled/w9', title: '新工作区' }), { status: 200 })
+    })
     await act(async () => { button(container, '接入工作区').click() })
+    await act(async () => { button(container, '选择本机文件夹').click() })
+    await act(async () => { button(container, '确认接入').click() })
     const note = node(container, '.workspace-adopt-note')
     expect(note.textContent).toContain('已接入工作区 新工作区')
     expect(note.textContent).not.toContain('以下一次读取为准')
-    expect(Array.from(container.querySelectorAll('.workspace-entry'))).toHaveLength(1)
-    expect(container.textContent).not.toContain('/controlled/w9')
+    expect(container.querySelector('.ws-detail[data-workspace-id="w9"]')).not.toBeNull()
+    await act(async () => { button(container, '返回工作区').click() })
+    expect(Array.from(container.querySelectorAll('article.ws-card'))).toHaveLength(1)
   })
 })
 
@@ -1220,6 +1234,7 @@ describe('P7-O2 composer send readiness', () => {
     const { container } = mount(async () => withBrokenLinks)
     await settle()
     click(button(container, '工作区'))
+    click(node<HTMLButtonElement>(container, 'article.ws-card button[aria-label^="进入工作区"]'))
     // B4: the failed link read is named in a sentence; the code is machine-readable only.
     expect(container.textContent).toContain('事项与工作区的关联暂时读不出来')
     expect(container.textContent).not.toContain('matter-link-trail-unreadable')
@@ -1418,9 +1433,7 @@ describe('first-matter execution-environment handoff (P1-T3)', () => {
     return calls
   }
 
-  async function createThroughUi(container: HTMLElement): Promise<void> {
-    await act(async () => { button(container, '工作区').click() })
-    await settle()
+  async function walkNewMatterWizard(container: HTMLElement): Promise<void> {
     await act(async () => { button(container, '新建事项').click() })
     const set = (label: string, text: string) => {
       const input = Array.from(container.querySelectorAll('label')).find(entry => entry.textContent?.includes(label))
@@ -1442,6 +1455,14 @@ describe('first-matter execution-environment handoff (P1-T3)', () => {
     await act(async () => { button(container, '确认创建事项').click() })
     await settle()
     await settle()
+  }
+
+  async function createThroughUi(container: HTMLElement): Promise<void> {
+    await act(async () => { button(container, '工作区').click() })
+    await settle()
+    await act(async () => { button(container, '进入工作区 工作区1').click() })
+    await settle()
+    await walkNewMatterWizard(container)
   }
 
   it('binds the single available workspace automatically after creation', async () => {
@@ -1482,6 +1503,8 @@ describe('first-matter execution-environment handoff (P1-T3)', () => {
     const { container } = mount(async () => classifyDesktopState(withRoster as never))
     await settle()
     await act(async () => { button(container, '工作区').click() })
+    await settle()
+    await act(async () => { button(container, '进入工作区 工作区1').click() })
     await settle()
     expect(container.textContent).toContain('已有事项')
     expect(button(container, '新建事项')).not.toBeNull()
@@ -1578,18 +1601,30 @@ describe('first-matter execution-environment handoff (P1-T3)', () => {
 
   it('does not bind when no workspace exists and says what to do next', async () => {
     const calls = chainFetch('workspace:one')
-    const { container } = mount(async () => classifyDesktopState(workspacePayload([])))
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root = createRoot(container)
+    cleanups.push(() => { act(() => root.unmount()); container.remove() })
+    await act(async () => {
+      root.render(createElement(MatterSection, { state: classifyDesktopState(workspacePayload([])), refresh: () => {} }))
+    })
     await settle()
-    await createThroughUi(container)
+    await walkNewMatterWizard(container)
     expect(calls.some(call => call.url === '/.sage/matter/link' || call.url === '/.sage/context/select')).toBe(false)
     expect(container.textContent).toContain('当前没有可用工作区')
   })
 
   it('leaves the workspace choice to the user when several exist', async () => {
     const calls = chainFetch('workspace:one')
-    const { container } = mount(async () => classifyDesktopState(workspacePayload(['workspace:one', 'workspace:two'])))
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root = createRoot(container)
+    cleanups.push(() => { act(() => root.unmount()); container.remove() })
+    await act(async () => {
+      root.render(createElement(MatterSection, { state: classifyDesktopState(workspacePayload(['workspace:one', 'workspace:two'])), refresh: () => {} }))
+    })
     await settle()
-    await createThroughUi(container)
+    await walkNewMatterWizard(container)
     expect(calls.some(call => call.url === '/.sage/matter/link' || call.url === '/.sage/context/select')).toBe(false)
     expect(container.textContent).toContain('选择一个工作区')
   })
@@ -2274,21 +2309,26 @@ describe('P7-O4 model label pre-read and P1 workspace deep links', () => {
   // ADR-0448 batch 1: the home workspace chips (可用工作区) are gone with the card; the link prefill
   // now only arrives through 接入工作区 (next test).
 
-  it('pre-selects the adopted workspace in the link select right after 接入工作区', async () => {
-    // The adopt outcome never inserts a local row; the prefill lands once the post-adopt
-    // read carries the new workspace, which is the production sequence (set → retry → read).
+  it('lands directly on the adopted workspace tasks tab right after 接入工作区', async () => {
     let adopted = false
     const { container } = mount(async () => homeRead(adopted ? ['workspace:one', 'w9'] : ['workspace:one']))
     await settle()
     click(button(container, '工作区'))
-    requests.mockImplementation(async () => {
+    requests.mockImplementation(async (url: string) => {
+      if (url === '/.sage/workspace/pick') {
+        return Response.json({
+          state: 'picked', candidateToken: 'tok-w9', suggestedTitle: '新工作区', displayPath: '/controlled/w9', alreadyAdopted: false,
+        })
+      }
       adopted = true
       return Response.json({ state: 'adopted', workspaceId: 'w9', path: '/controlled/w9', title: '新工作区' })
     })
     await act(async () => { button(container, '接入工作区').click() })
+    await act(async () => { button(container, '选择本机文件夹').click() })
+    await act(async () => { button(container, '确认接入').click() })
     await settle()
     expect(node(container, '.workspace-adopt-note').textContent).toContain('已接入工作区 新工作区')
-    expect(node<HTMLSelectElement>(container, 'select[aria-label="关联工作区"]').value).toBe('w9')
+    expect(container.querySelector('.ws-detail[data-workspace-id="w9"] .matter-roster button[aria-label="新建事项"]')).not.toBeNull()
   })
 })
 

@@ -100,11 +100,10 @@ describe('default desktop session submission lifecycle', () => {
     const cfgBtn = Array.from(alert.querySelectorAll('button')).find((b) => b.textContent?.includes('前往模型设置'))
     expect(cfgBtn).toBeDefined()
 
-    // Switch to 工作区 page and verify the turn failure is also visible there (not hidden behind inbox notice)
+    // Switch to 工作区 page and verify unrelated session failures no longer pollute the workspace overview (ADR-0587 D4).
     await click(control(container, '工作区'))
-    const wsFailure = container.querySelector('[data-workspace-turn-failure="named"]') as HTMLElement
-    expect(wsFailure).not.toBeNull()
-    expect(wsFailure.textContent).toContain('缺少凭证')
+    expect(container.querySelector('.ws-overview')).not.toBeNull()
+    expect(container.querySelector('[data-workspace-turn-failure="named"]')).toBeNull()
   })
 
   it('B08: a QUOTA turn failure offers 前往模型设置 like every model-service kind, while network failures do not', async () => {

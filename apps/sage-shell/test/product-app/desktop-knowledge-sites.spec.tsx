@@ -373,6 +373,15 @@ describe('the Repo Wiki ungenerated workspace (OBS02.repo-wiki.setup / knowledge
           sessions: { state: 'available', items: [], hasMore: false },
         })
       }
+      if (url === '/.sage/workspace/pick') {
+        return Response.json({
+          state: 'picked',
+          candidateToken: 'tok-ks-1',
+          suggestedTitle: '示例目录',
+          displayPath: '/tmp/example-dir',
+          alreadyAdopted: false,
+        })
+      }
       if (url === '/.sage/workspace/adopt') {
         return Response.json({ state: 'adopted', workspaceId: 'workspace:two', path: '/tmp/example-dir', title: '示例目录' })
       }
@@ -442,13 +451,18 @@ describe('the Repo Wiki ungenerated workspace (OBS02.repo-wiki.setup / knowledge
     expect(container.textContent).toContain('没有找到匹配的任务。')
     expect(container.textContent).toContain('没有会话命中。')
 
-    // 6. QDR.P13.create.empty / create.ready
+    // 6. QDR.P13.create.empty / create.ready + WSX-05/07 unified adopt dialog flow
     await click(control(container, '工作区'))
     const wsPage = section(container, '工作区')
-    expect(wsPage.textContent).toContain('未选择文件夹')
-    await click(control(wsPage, '选择文件夹'))
+    await click(control(wsPage, '接入工作区'))
+    const adoptDialog = container.querySelector<HTMLElement>('[role="dialog"][aria-label="接入工作区"]')!
+    expect(adoptDialog.textContent).toContain('先选择这台电脑上的目标文件夹')
+    await click(control(adoptDialog, '选择本机文件夹'))
+    expect(adoptDialog.textContent).toContain('示例目录')
+    expect(adoptDialog.textContent).toContain('已验证本机目录')
+    await click(control(adoptDialog, '确认接入'))
     expect(wsPage.textContent).toContain('示例目录')
-    expect(wsPage.querySelector('[aria-label="主要"]')?.textContent).toBe('主要')
+    expect(wsPage.querySelector('.ws-detail[data-workspace-id="workspace:two"]')).not.toBeNull()
 
     // Negative control: when state slots are unavailable, none of the read-only indicators appear
     wire = {

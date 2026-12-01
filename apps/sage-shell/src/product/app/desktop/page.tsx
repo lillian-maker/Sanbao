@@ -88,7 +88,7 @@ export function DesktopPage({
   readonly readBootstrap?: () => Promise<DesktopBootstrapRead>
   readonly preferencesController?: DevicePreferencesController
 }): ReactNode {
-  const [page, setPage] = useState<Page>('新任务'); const [searchOpen, setSearchOpen] = useState(false); const [focusTaskInput, setFocusTaskInput] = useState(0)
+  const [page, setPage] = useState<Page>('新任务'); const [selectedWorkspaceId, setSelectedWorkspaceId] = useState<string | null>(null); const [searchOpen, setSearchOpen] = useState(false); const [focusTaskInput, setFocusTaskInput] = useState(0)
   useEffect(() => { setSearchOpen(false) }, [page])
   useEffect(() => { if (focusTaskInput > 0) document.querySelector<HTMLTextAreaElement>('textarea[aria-label="任务输入"]')?.focus({ preventScroll: true }) }, [focusTaskInput])
   const [activeExpert, setActiveExpert] = useState<ExpertRecord | null>(null)
@@ -211,8 +211,6 @@ export function DesktopPage({
   const [composeNew, setComposeNew] = useState(false)
   const [pendingKbIds, setPendingKbIds] = useState<readonly string[]>([])
   const [extensionsInitialTab, setExtensionsInitialTab] = useState<'插件' | '技能' | '连接器' | '智能体'>('插件')
-  // The intent only means anything on the task surface; on every other page the composer keeps its
-  // pre-F-002 behaviour (2026-11-10 real-turn probe: a stray composeNew made the 工作区 composer create silent drafts).
   const composing = composeNew && page === '新任务'
   const canQuickStart = state.kind === 'read' && (state.activeContext?.state === 'inactive' || composing)
     && accountRead.kind === 'read' && accountRead.state.auth === 'signed-in'
@@ -409,6 +407,7 @@ export function DesktopPage({
     if (next === '新任务' && draft.length > 0) setNotice('草稿已保留；返回输入不会创建任务，也不会清空已有内容。')
     if (next === '新任务') setComposeNew(true)
     setSettingsInitialPane(settingsPane)
+    setSelectedWorkspaceId(null)
     if (next === '搜索') { setSearchOpen(true); return }
     setSearchOpen(false); setPage(next)
     if (typeof document !== 'undefined') {
@@ -469,7 +468,7 @@ export function DesktopPage({
     ? state.workspaces.entries.map((entry) => ({ workspaceId: entry.workspaceId, title: entry.title }))
     : []
   const taskSurface = page === '新任务'
-  const composerSurface = taskSurface || page === '工作区'
+  const composerSurface = taskSurface
   const prefVals = preferencesSnapshot.read.kind === 'read' ? preferencesSnapshot.read.value.requested : undefined
   // Frame 03 workspace tree: same matterList projection the roster pages read — one source.
   const sidebarGroups = state.kind === 'read' && state.matterList?.state === 'read'
@@ -504,7 +503,7 @@ export function DesktopPage({
       onFinished={() => { setOnboardingFinished(true); setOnboardingGate('hide') }} onConfigureModels={() => navigate('账号与设置', 'models')} />
   }
   return <div className="sage-desktop product-window" data-desktop-read={state.kind} data-content-width={prefVals?.contentWidth ?? 'standard'} data-font-style={prefVals?.fontStyle ?? 'sans'} data-terminal-theme={prefVals?.terminalTheme ?? 'follow'} data-icon-appearance={prefVals?.iconAppearance ?? 'system'} data-file-icons={prefVals?.fileIcons ?? 'product'} data-sage-language={prefVals?.language ?? 'zh'}>
-    <Sidebar page={page} navigate={navigate} account={{ read: accountRead, busy: accountBusy, onAction: actOnAccount, onRefresh: refreshAccount }} preferences={preferencesController} searchTrigger={searchTrigger} {...(boundWorkspaceTitle === undefined ? {} : { workspaceTitle: boundWorkspaceTitle })} {...(state.kind === 'read' && state.monitor !== undefined ? { monitor: state.monitor } : {})} {...(state.kind === 'read' && state.readoutDiagnostics !== undefined ? { diagnostics: state.readoutDiagnostics } : {})} onOpenUsage={() => navigate('用量与账单')} {...(state.kind === 'read' && state.matterList?.state === 'read' ? { inboxCount: state.matterList.counts.action, inProgressCount: state.matterList.counts.inProgress } : {})} {...(sidebarGroups === undefined ? {} : { matterGroups: sidebarGroups })} {...(sidebarOpenMatter === undefined ? {} : { onOpenMatter: sidebarOpenMatter })}
+    <Sidebar page={page} navigate={navigate} account={{ read: accountRead, busy: accountBusy, onAction: actOnAccount, onRefresh: refreshAccount }} preferences={preferencesController} searchTrigger={searchTrigger} {...(boundWorkspace.bound ? { workspaceId: boundWorkspace.workspaceId } : {})} {...(boundWorkspaceTitle === undefined ? {} : { workspaceTitle: boundWorkspaceTitle })} {...(state.kind === 'read' && state.monitor !== undefined ? { monitor: state.monitor } : {})} {...(state.kind === 'read' && state.readoutDiagnostics !== undefined ? { diagnostics: state.readoutDiagnostics } : {})} onOpenUsage={() => navigate('用量与账单')} {...(state.kind === 'read' && state.matterList?.state === 'read' ? { inboxCount: state.matterList.counts.action, inProgressCount: state.matterList.counts.inProgress } : {})} {...(sidebarGroups === undefined ? {} : { matterGroups: sidebarGroups })} {...(sidebarOpenMatter === undefined ? {} : { onOpenMatter: sidebarOpenMatter })} onOpenWorkspace={(workspaceId) => { setSelectedWorkspaceId(workspaceId); setSearchOpen(false); setPage('工作区') }}
       onWorkspaceMutate={async (request) => { const outcome = await mutateDesktopWorkspace(request); if (outcome.state === 'settled') refreshNow(); return outcome }}
       onNewInWorkspace={(_wsKey, label) => { setComposeNew(true); setNotice(`已定位工作区「${label}」，输入目标后即可开始。`); setPage('新任务') }}
       onMatterAction={createSidebarMatterAction(refreshNow)} onMatterBatch={createSidebarMatterBatch(refreshNow)} />
@@ -745,7 +744,7 @@ export function DesktopPage({
                 return null
               } })} />
           : page === '工作区'
-            ? <WorkspacePage state={state} retry={retry} refreshNow={refreshNow} navigate={navigate} />
+            ? <WorkspacePage state={state} retry={retry} refreshNow={refreshNow} navigate={navigate} selectedWorkspaceId={selectedWorkspaceId} onSelectWorkspace={setSelectedWorkspaceId} onOpenMatter={openMatterFromRoster} onEnterActiveSession={() => { setComposeNew(false); setPage('新任务') }} onNewTaskInWorkspace={(_wsKey, label) => { setComposeNew(true); setNotice(`已定位工作区「${label}」，输入目标后即可开始。`); setPage('新任务') }} />
             : page === '账号与设置'
                 ? <DesktopSettingsView controller={preferencesController} credential={credentialController} modelRoutes={modelRoutesController} settings={settingsController} routeMetrics={state.kind === 'read' ? state.modelConfig?.routeMetrics ?? null : null} {...(state.kind === 'read' && state.modelConfig?.routing !== undefined ? { routing: state.modelConfig.routing } : {})}
                   initialPane={settingsInitialPane}

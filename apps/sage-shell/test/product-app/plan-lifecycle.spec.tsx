@@ -2,27 +2,19 @@
 import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { DesktopPage } from '../../src/product/app/desktop/page.js'
-import { classifyDesktopState, type DesktopBootstrapRead, type DesktopRead } from '../../src/product/app/desktop/client/client.js'
-import type { DevicePreferencesController } from '../../src/product/app/desktop/settings/device-preferences.js'
+import { MatterSection } from '../../src/product/app/desktop/page.js'
+import { classifyDesktopState, type DesktopRead } from '../../src/product/app/desktop/client/client.js'
 import { desktopSessionPayload } from '../support/desktop-session-fixture.js'
 
 const cleanups: Array<() => void> = []
-const unavailableBootstrap = async (): Promise<DesktopBootstrapRead> => ({ kind: 'unavailable', code: null })
-const unavailablePreferences = { kind: 'unavailable' as const, code: null }
-const inertPreferencesController: DevicePreferencesController = {
-  snapshot: () => ({ read: unavailablePreferences, saving: false, lastSave: 'idle' }),
-  subscribe: () => () => undefined,
-  refresh: async () => unavailablePreferences,
-  save: async () => ({ outcome: 'refused', read: unavailablePreferences }),
-}
 
-async function mount(readState: () => Promise<DesktopRead>) {
+async function mountMatterSection(read: DesktopRead) {
   const container = document.createElement('div')
   document.body.append(container)
   const root = createRoot(container)
+  const currentMatterRef = read.kind === 'read' ? read.session?.context.matterRef : undefined
   await act(async () => {
-    root.render(createElement(DesktopPage, { readState, readBootstrap: unavailableBootstrap, preferencesController: inertPreferencesController }))
+    root.render(createElement(MatterSection, { state: read, currentMatterRef, refresh: () => {} }))
   })
   cleanups.push(() => { act(() => root.unmount()); container.remove() })
   return container
@@ -131,8 +123,9 @@ describe('DesktopPage plan accept, step confirmation card preparation, and batch
         batch: null,
       },
     })
-    const container = await mount(async () => read)
-    await click(control(container, '工作区'))
+    // ADR-0587 (WSX-07): global batch archive/restore moved to 全部任务 (desktop-all-tasks.spec.tsx);
+    // MatterSection preserves the direct archive/restore/batch admin drawer covered here.
+    const container = await mountMatterSection(read)
 
     await click(control(container, '恢复已归档任务 matter:two'))
     expect(container.textContent).toContain('已提交恢复 matter:two。')

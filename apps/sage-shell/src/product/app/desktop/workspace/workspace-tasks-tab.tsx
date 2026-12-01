@@ -15,8 +15,11 @@ export interface WorkspaceTasksTabProps {
   readonly matterList: DesktopMatterList | undefined
   readonly matterLinks?: DesktopMatterLinks
   readonly activeMatterRef?: string | null
+  readonly hasActiveContext?: boolean
+  readonly tasksNotice?: string
   readonly busy?: boolean
   readonly onOpenMatter: (matterRef: string) => void
+  readonly onEnterActiveSession?: () => void
   readonly onBindMatter?: (matterRef: string, workspaceId: string) => void
   readonly onMatterCreated?: (matterRef: string) => void
   readonly onRetry?: () => void
@@ -35,29 +38,48 @@ export function WorkspaceTasksTab({
   matterList,
   matterLinks,
   activeMatterRef = null,
+  hasActiveContext = false,
+  tasksNotice = '',
   busy = false,
   onOpenMatter,
+  onEnterActiveSession,
   onBindMatter,
   onMatterCreated,
   onRetry,
 }: WorkspaceTasksTabProps): ReactNode {
   const [creating, setCreating] = useState(false)
 
+  const linksUnavailable = matterLinks !== undefined && matterLinks.state !== 'read'
+    ? (
+      <p className="workspace-note" role="status" data-reason={matterLinks.code ?? 'matter-links-unavailable'}>
+        事项与工作区的关联暂时读不出来。
+      </p>
+    )
+    : null
+
   if (matterList === undefined) {
-    return <p className="workspace-note" role="status">正在读取本工作区事项…</p>
+    return (
+      <>
+        {linksUnavailable}
+        <p className="workspace-note" role="status">正在读取本工作区事项…</p>
+      </>
+    )
   }
 
   if (matterList.state !== 'read') {
     return (
-      <StatePanel
-        tone="unavailable"
-        icon="refresh"
-        reason={matterList.code ?? 'matter-list-unavailable'}
-        {...describeRosterUnavailable(matterList.code)}
-        {...(onRetry === undefined ? {} : {
-          primary: { label: DESKTOP_COPY.common.retry, ariaLabel: '重新读取事项列表', onClick: onRetry },
-        })}
-      />
+      <>
+        {linksUnavailable}
+        <StatePanel
+          tone="unavailable"
+          icon="refresh"
+          reason={matterList.code ?? 'matter-list-unavailable'}
+          {...describeRosterUnavailable(matterList.code)}
+          {...(onRetry === undefined ? {} : {
+            primary: { label: DESKTOP_COPY.common.retry, ariaLabel: '重新读取事项列表', onClick: onRetry },
+          })}
+        />
+      </>
     )
   }
 
@@ -80,18 +102,35 @@ export function WorkspaceTasksTab({
 
   return (
     <div className="matter-roster" aria-label={`工作区 ${workspaceTitle} 事项名册`}>
+      {linksUnavailable}
       <div className="ws-toolbar">
         <span className="page-note">{`当前工作区进行中与待处理事项 ${String(scopedItems.length)} 个`}</span>
-        <button
-          type="button"
-          className="text-button"
-          aria-label="新建事项"
-          disabled={busy}
-          onClick={() => setCreating((current) => !current)}
-        >
-          ＋ 新建事项
-        </button>
+        <div className="ws-detail-actions">
+          <button
+            type="button"
+            className="text-button"
+            aria-label="新建事项"
+            disabled={busy}
+            onClick={() => setCreating((current) => !current)}
+          >
+            ＋ 新建事项
+          </button>
+          {hasActiveContext && onEnterActiveSession !== undefined ? (
+            <button
+              type="button"
+              className="text-button"
+              aria-label="进入当前事项会话"
+              onClick={onEnterActiveSession}
+            >
+              进入当前事项会话
+            </button>
+          ) : null}
+        </div>
       </div>
+
+      {tasksNotice === '' ? null : (
+        <p className="workspace-note" role="status">{tasksNotice}</p>
+      )}
 
       {!creating ? null : (
         <NewMatterPanel

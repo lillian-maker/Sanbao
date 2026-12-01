@@ -23448,6 +23448,32 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0597",
+      "title": "ADR-0597 · WSX-05/07/08 桌面端工作区双视图切换、先选后确认弹层与探针对齐",
+      "status": "accepted（2026-12-02）",
+      "date": "2026-12-02",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "WSX-05基于ui/dialog Modal实现WorkspaceAdoptDialog：选择文件夹仅调用只读/.sage/workspace/pick preview并铸造一次性candidateToken，取消或关闭零adopt写入，确认后才消费candidateToken并按需串联rename/meta写回。",
+          "constraints": [
+            "取消选目录、关闭弹层或pick被拒绝时/.sage/workspace/adopt调用次数必须严格为0",
+            "workspace-pick-expired或workspace-authority-stale拒答后必须清理已失效candidateToken并经explainRefusal+data-reason提示重选",
+            "forbidden词（Host/Matter/Issue/Token/Qoder）与原始kebab原因码禁止进入任何可见文案"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "WSX-07/08将MatterSection迁入matter/matter-section.tsx（保留再导出），切换workspace-and-matter-pages.tsx（289行<300）为overview/detail双视图协调器，接入styles-workspace.ts至styles.ts（773行），在page.tsx（781行）移除工作区Composer并接线Sidebar具体工作区直达，同步迁移单测与first-run/send Electron探针。",
+          "constraints": [
+            "workspace-and-matter-pages.tsx必须<300行且page.tsx、styles.ts与全部desktop/**/*.ts*严格<800行",
+            "desktop/顶层白名单MODULE_ROSTERS不得新增文件，desktop-bundle.js保持<=5,495,000字节",
+            "adopt确认后必须落地该工作区tasks Tab并保留.matter-roster与新建事项按钮及自动link/set-default/select契约"
+          ]
+        }
+      ]
     }
   ]
 }

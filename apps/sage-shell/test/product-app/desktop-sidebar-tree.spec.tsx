@@ -137,14 +137,19 @@ describe('sidebar workspace tree', () => {
     expect(workspaceRow.getAttribute('aria-expanded')).toBe('false')
     await act(async () => { workspaceRow.click() })
     await settle()
-    // First click expands the task list past the three-row fold and navigates to 工作区.
+    // First click expands the task list past the three-row fold and opens that workspace's detail workbench.
     expect(tree?.querySelectorAll('.sidebar-tree-matter')).toHaveLength(5)
     expect(button(container, '工作区 工作区一')?.getAttribute('aria-expanded')).toBe('true')
+    expect(container.querySelector('.ws-detail[data-workspace-id="workspace:one"]')).not.toBeNull()
     await act(async () => { button(container, '工作区 工作区一')?.click() })
     await settle()
     // Second click only toggles the fold back — the same click contract, no other effect.
     expect(tree?.querySelectorAll('.sidebar-tree-matter')).toHaveLength(3)
     expect(button(container, '工作区 工作区一')?.getAttribute('aria-expanded')).toBe('false')
+    // Clicking the sidebar 工作区 heading returns to the overview grid.
+    await act(async () => { button(container, '工作区')?.click() })
+    await settle()
+    expect(container.querySelector('.ws-overview')).not.toBeNull()
   })
 
   it('opens the matter through context/select when a matter row is clicked', async () => {

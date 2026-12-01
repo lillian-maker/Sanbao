@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react'
 
 import type { DesktopWorkspaceEntry, DesktopWorkspaceList } from '../client/client.js'
+import { PRODUCT_CLAIMS } from '../product-claims.js'
 import { DESKTOP_COPY } from '../ui/copy-catalog.js'
 import { PageHeader } from '../ui/page-header.js'
 import { StatePanel } from '../ui/state-panel.js'
@@ -14,6 +15,7 @@ export interface WorkspaceOverviewProps {
   readonly mutatingWorkspaceId?: string | null
   readonly adoptBusy?: boolean
   readonly notice?: string
+  readonly unavailableDetail?: string
   readonly onStartAdopt: () => void
   readonly onRetry?: () => void
   readonly onEnterWorkspace: (workspaceId: string) => void
@@ -32,6 +34,7 @@ export function WorkspaceOverview({
   mutatingWorkspaceId = null,
   adoptBusy = false,
   notice = '',
+  unavailableDetail,
   onStartAdopt,
   onRetry,
   onEnterWorkspace,
@@ -59,14 +62,13 @@ export function WorkspaceOverview({
       ))
 
   const showUnavailable = readKind === 'unavailable'
-    || readKind === 'blocked'
-    || (readKind === 'read' && workspaces !== undefined && workspaces.state === 'unavailable')
+    || (readKind === 'read' && (workspaces === undefined || workspaces.state === 'unavailable'))
 
   return (
     <section className="ws-overview" data-view="overview" aria-label={DESKTOP_COPY.workspace.title}>
       <PageHeader
         title={DESKTOP_COPY.workspace.title}
-        count={workspaces?.state === 'read' ? `${String(ordered.length)} 个` : null}
+        count={readKind === 'read' && workspaces?.state === 'read' ? `${String(ordered.length)} 个` : null}
         subtitle={DESKTOP_COPY.workspace.subtitle}
         primaryAction={{
           label: DESKTOP_COPY.workspace.adoptButton,
@@ -76,17 +78,19 @@ export function WorkspaceOverview({
         }}
       />
 
-      {notice === '' ? null : <p className="workspace-note" role="status">{notice}</p>}
+      {notice === '' ? null : <p className="workspace-note workspace-adopt-note" role="status">{notice}</p>}
 
-      {readKind === 'loading' || (readKind === 'read' && workspaces === undefined) ? (
+      {readKind === 'loading' ? (
         <p className="workspace-note" role="status">正在读取工作区…</p>
+      ) : readKind === 'blocked' ? (
+        <p className="workspace-note" role="status">这次读取没有被受理，工作区列表暂不能显示。可以稍后重试。</p>
       ) : showUnavailable ? (
         <StatePanel
           tone="unavailable"
           icon="refresh"
           reason={workspaces?.reason ?? 'workspaces-unavailable'}
           title="工作区列表暂时读不出来"
-          detail="这不代表没有工作区，请稍后重试；如反复出现，请在设置导出诊断包排查。"
+          detail={unavailableDetail ?? `这不代表没有工作区，只是这次没读到。重试一次；如果一直这样，可以在「${PRODUCT_CLAIMS.diagnosticsEntry}」${PRODUCT_CLAIMS.diagnosticsAction}。`}
           {...(onRetry === undefined ? {} : {
             primary: { label: DESKTOP_COPY.common.retry, ariaLabel: '重新读取工作区列表', onClick: onRetry },
           })}

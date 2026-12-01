@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 
 import type { DesktopMatterLinks, DesktopMatterList, DesktopWorkspaceEntry } from '../client/client.js'
 import type { DesktopEditDraftSlot } from '../composer/edit-drafts.js'
@@ -28,6 +28,9 @@ export interface WorkspaceDetailViewProps {
   readonly onBindMatter?: (matterRef: string, workspaceId: string) => void
   readonly onMatterCreated?: (matterRef: string) => void
   readonly onRetryMatters?: () => void
+  readonly hasActiveContext?: boolean
+  readonly onEnterActiveSession?: () => void
+  readonly tasksNotice?: string
   readonly listFiles?: typeof listDesktopFileCandidates
   readonly editDrafts?: DesktopEditDraftSlot
   readonly matterSelected?: boolean
@@ -56,6 +59,9 @@ export function WorkspaceDetailView({
   onBindMatter,
   onMatterCreated,
   onRetryMatters,
+  hasActiveContext,
+  onEnterActiveSession,
+  tasksNotice,
   listFiles,
   editDrafts,
   matterSelected,
@@ -63,7 +69,26 @@ export function WorkspaceDetailView({
 }: WorkspaceDetailViewProps): ReactNode {
   const [copied, setCopied] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
+  const menuRef = useRef<HTMLDivElement | null>(null)
   const tone = workspaceTone(entry.color)
+
+  useEffect(() => {
+    if (!menuOpen) return undefined
+    const onPointerDown = (event: MouseEvent): void => {
+      if (menuRef.current !== null && !menuRef.current.contains(event.target as Node | null)) {
+        setMenuOpen(false)
+      }
+    }
+    const onKeyDown = (event: KeyboardEvent): void => {
+      if (event.key === 'Escape') setMenuOpen(false)
+    }
+    document.addEventListener('mousedown', onPointerDown)
+    document.addEventListener('keydown', onKeyDown)
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown)
+      document.removeEventListener('keydown', onKeyDown)
+    }
+  }, [menuOpen])
 
   const handleCopyPath = async (): Promise<void> => {
     try {
@@ -114,7 +139,7 @@ export function WorkspaceDetailView({
           </div>
         </div>
 
-        <div className="ws-detail-actions">
+        <div ref={menuRef} className="ws-detail-actions">
           <Button
             variant="primary"
             icon="plus"
@@ -179,6 +204,9 @@ export function WorkspaceDetailView({
             {...(onBindMatter === undefined ? {} : { onBindMatter })}
             {...(onMatterCreated === undefined ? {} : { onMatterCreated })}
             {...(onRetryMatters === undefined ? {} : { onRetry: onRetryMatters })}
+            {...(hasActiveContext === undefined ? {} : { hasActiveContext })}
+            {...(onEnterActiveSession === undefined ? {} : { onEnterActiveSession })}
+            {...(tasksNotice === undefined ? {} : { tasksNotice })}
           />
         ) : activeTab === 'rules' ? (
           <WorkspaceRulesSection workspaceRef={entry.workspaceId} workspaceTitle={entry.title} />

@@ -27,7 +27,8 @@ export const SAGE_DESKTOP_WORKSPACE_CSS: string = [
   `.sage-desktop .ws-detail { display: flex; flex-direction: column; gap: 16px; min-width: 0; }`,
   `.sage-desktop .ws-detail-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; min-width: 0; }`,
   `.sage-desktop .ws-detail-meta { display: flex; align-items: center; gap: 12px; min-width: 0; flex: 1; }`,
-  `.sage-desktop .ws-detail-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; flex-wrap: wrap; }`,
+  `.sage-desktop .ws-detail-head h1 { font-size: 20px; line-height: 28px; font-weight: 600; color: var(--sage-ink); }`,
+  `.sage-desktop .ws-detail-actions { position: relative; display: flex; align-items: center; gap: 8px; flex-shrink: 0; flex-wrap: wrap; }`,
   `.sage-desktop .ws-tabs { display: inline-flex; align-items: center; gap: 4px; padding: 4px; border: 1px solid var(--sage-border); border-radius: 10px; background: var(--sage-raised); align-self: flex-start; }`,
   `.sage-desktop .ws-tab { min-height: 30px; padding: 4px 12px; border-radius: 6px; font-size: 13px; color: var(--sage-muted); }`,
   `.sage-desktop .ws-tab[aria-selected="true"] { background: var(--sage-surface); color: var(--sage-ink); font-weight: 500; }`,
@@ -50,6 +51,8 @@ export const SAGE_DESKTOP_WORKSPACE_CSS: string = [
   `.sage-desktop .ws-color-dot[data-tone="brand"] { background: var(--sage-brand); }`,
   `.sage-desktop .ws-color-dot[data-tone="warning"] { background: var(--sage-warning); }`,
   `.sage-desktop .ws-appearance-desc { width: 100%; max-width: none; padding: 8px 12px; border: 1px solid var(--sage-border); border-radius: 6px; background: var(--sage-surface); font-size: 13px; line-height: 20px; }`,
+  `.sage-desktop .ws-adopt-card { display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 1px solid var(--sage-border); border-radius: var(--sage-radius); background: var(--sage-raised); }`,
+  `.sage-desktop .ws-adopt-verified { font-size: 12px; color: var(--sage-success); font-weight: 500; }`,
   `@media (max-width: 840px) { .sage-desktop .ws-rules-workbench { grid-template-columns: minmax(0, 1fr); } }`,
   `@media (max-width: 800px) { .sage-desktop .ws-grid { grid-template-columns: minmax(0, 1fr); } }`,
 ].join('\n')

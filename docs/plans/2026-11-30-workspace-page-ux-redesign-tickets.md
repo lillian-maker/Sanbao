@@ -117,8 +117,9 @@ Phase B（Seam、主壳切换与 10 帧总验）：
 
 > **停票门禁**：开工前须确认 `BR-03` 数据根守卫已解锁，并核对当时分支 `git status`。
 
-### WSX-05 · 「接入工作区」先选预览后确认统一弹层
+### WSX-05 · 「接入工作区」先选预览后确认统一弹层（`done`）
 
+- **状态**：`done`（2026-12-02 Wave 2D 第四批落地，[ADR-0597](../adr/ADR-0597.md)）。
 - **依赖**：`WSX-02`、`WSX-06`。
 - **对应**：规格 §2（W3）、§4.2；`BR-11`（09 `/workspaces/new` 帧）。
 - **允许文件**：`W/workspace-adopt-dialog.tsx`（新）、`T/product-app/desktop-workspace-adopt-dialog.spec.tsx`（新）。
@@ -137,35 +138,38 @@ Phase B（Seam、主壳切换与 10 帧总验）：
 - **Red → Green**：传伪造/过期 `candidateToken`、symlink 重指入 `SAGE_ROOT`、`pick` 阶段调用 `workspace/create` 均必红；通过后全部正反用例绿。
 - **锁点**：**L2**（严格串行）、**L3**（`main/index.ts < 1680`）。
 
-### WSX-07 · 工作区主入口切换、移除页底 `Composer` 与侧栏直达接线
+### WSX-07 · 工作区主入口切换、移除页底 `Composer` 与侧栏直达接线（`done`）
 
+- **状态**：`done`（2026-12-02 Wave 2D 第四批落地，[ADR-0597](../adr/ADR-0597.md)）。
 - **依赖**：`WSX-02`、`WSX-03`、`WSX-04`、`WSX-05`、`BR-03`。
 - **对应**：规格 §2（W1, W2, W8, W10）、§3。
-- **允许文件**：`W/workspace-and-matter-pages.tsx`（重构精简至 `< 300` 行，保留向后兼容导出若外部需要）、`P/page.tsx`（净增 `<= 0` 行：移除工作区 `composerSurface` 并传递 `selectedWorkspaceId` 路由状态）、`P/desktop-sidebar-shell.tsx`（点击具体工作区回调传 `workspaceId`）、`P/matter/`（确保全局归档管理可在任务总览/收件页 `BR-10` 可达，不丢能力）。
+- **允许文件**：`M/matter-section.tsx`（或 `P/matter/matter-section.tsx` 抽出原 `MatterSection`）、`W/workspace-and-matter-pages.tsx`（重构精简至 `< 300` 行，实测 `289` 行，保留向后兼容导出）、`P/styles.ts`（并入 `SAGE_DESKTOP_WORKSPACE_CSS` 并清理旧规则至 `773` 行）、`P/page.tsx`（`781` 行：移除工作区 `composerSurface` 并传递 `selectedWorkspaceId` 路由状态）、`P/desktop-sidebar-shell.tsx`（点击具体工作区回调传 `workspaceId`）。
 - **实施方案**：
   1. `workspace-and-matter-pages.tsx` 切换为双视图协调器：管理 `overview` ↔ `detail(workspaceId, tab)` 与三弹层（`adopt` / `edit` / `remove`）；清除原常驻大表单、顶部无关会话失败条、`EditDraftsSection` 全页挂件与全局批处理。
-  2. `page.tsx:470` 将工作区页从 `composerSurface` 剔除；详情页顶栏「在此工作区新任务」触发已有 `onNewInWorkspace`。
+  2. `page.tsx` 将工作区页从 `composerSurface` 剔除；详情页顶栏「在此工作区新建任务」触发已有 `onNewInWorkspace`。
   3. 接入 `desktop-sidebar-shell.tsx` 单击具体工作区直达对应 `detail(workspaceId, 'tasks')`；首页 `adopt` 确认后也直达该工作区「任务」Tab。
 - **Red → Green**：总览页无外观表单/无 `Composer`/无全局草稿；侧栏点工作区 X 直接打开 X 的工作台；`page.tsx < 800`、`workspace-and-matter-pages.tsx < 300`。
-- **锁点**：**L3**（`page.tsx` 现 795/800，只删或平替，禁止新增行数）。
+- **锁点**：**L3**（`page.tsx` 现 781/800，只删或平替，禁止新增行数）。
 
-### WSX-08 · 既有单测迁移与首启探针适配校验
+### WSX-08 · 既有单测迁移与首启探针适配校验（`done`）
 
+- **状态**：`done`（2026-12-02 Wave 2D 第四批落地，[ADR-0597](../adr/ADR-0597.md)）。
 - **依赖**：`WSX-07`。
 - **对应**：规格 §2（W8）、§6。
-- **允许文件**：`T/product-app/desktop-workspace-form.spec.tsx`、`T/product-app/desktop-page.spec.tsx`、`T/product-app/desktop-session.spec.tsx`、`T/support/desktop-first-run-probe.mjs`。
+- **允许文件**：`T/product-app/desktop-workspace-form.spec.tsx`、`T/product-app/desktop-page.spec.tsx`、`T/product-app/desktop-session.spec.tsx`、`T/product-app/desktop-sidebar-tree.spec.tsx`、`T/product-app/desktop-knowledge-sites.spec.tsx`、`T/product-app/desktop-matter-admin.spec.tsx`、`T/product-app/desktop-stage4-loops.spec.tsx`、`T/product-app/plan-lifecycle.spec.tsx`、`T/support/desktop-first-run-probe.mjs`、`T/support/desktop-send-probe.mjs`。
 - **实施方案**：
-  1. 迁移 `desktop-workspace-form.spec.tsx` 中针对旧底栏常驻表单的旧选择器断言至新 `WorkspaceAdoptDialog`、`WorkspaceEditDialog` 与 `WorkspaceCard`（保留并强化所有磁盘文件安全、取消零写入、拒绝码不泄漏原文断言）。
-  2. 核对并更新 `desktop-page.spec.tsx` / `desktop-session.spec.tsx`（将工作区页旧回合错误条断言迁移至任务/会话语义或详情路径），验证 `desktop-first-run-probe.mjs` 在 `adopt` 后直达单工作区任务 Tab 能顺利找到 `.matter-roster` 与 `button[aria-label="新建事项"]`。
-- **Red → Green**：全工作区相关单测套件 100% 绿。
+  1. 迁移 `desktop-workspace-form.spec.tsx`、`desktop-knowledge-sites.spec.tsx` 等中针对旧底栏常驻表单的旧选择器断言至新 `WorkspaceAdoptDialog`、`WorkspaceEditDialog` 与 `WorkspaceCard`（保留并强化所有磁盘文件安全、取消零写入、拒绝码不泄漏原文断言）。
+  2. 更新 `desktop-page.spec.tsx` / `desktop-session.spec.tsx` / `desktop-sidebar-tree.spec.tsx`，并更新 `desktop-first-run-probe.mjs` 与 `desktop-send-probe.mjs` 验证 `pick` → `确认接入` 直达单工作区任务 Tab（`.matter-roster` + `新建事项`）及「进入当前事项会话」衔接。
+- **Red → Green**：全工作区相关单测与实窗探针套件 100% 绿。
 
-### WSX-09 · 包体预算核验与 `BR-11`/`BR-12` 10 帧全量视觉验收
+### WSX-09 · 包体预算核验与 `BR-11`/`BR-12` 10 帧全量视觉验收（`partial / awaiting-visual-signoff`）
 
+- **状态**：`partial / awaiting-visual-signoff`（2026-12-02 已完成 `build` 包体预算 `5,493,737 <= 5,495,000` 字节、实窗 Electron 首启/全页探针与 `pnpm run gate:full` 收口，记录于 [ADR-0597](../adr/ADR-0597.md)；10 帧 × 6 风格 × 亮暗 × `800/1024/1440px` 手工视觉截图核验与 [2026-11-26-billing-accounts-desktop-surface-map.json](../specs/2026-11-26-billing-accounts-desktop-surface-map.json) 翻绿待视觉总验与 `BR-03` 解锁后进行）。
 - **依赖**：`WSX-07`、`WSX-08`。
 - **对应**：规格 §2（W5, W10）、§7。
-- **允许文件**：`docs/specs/2026-11-26-billing-accounts-desktop-surface-map.json`（仅更新 audit `06` 8 帧、`07` 1 帧、`09` 1 帧状态）、`docs/notes/implemented/surface/`（实施留痕 Note）。
+- **允许文件**：`docs/specs/2026-11-26-billing-accounts-desktop-surface-map.json`（仅在视觉截图验证与 `BR-03` 解锁后更新 audit `06` 8 帧、`07` 1 帧、`09` 1 帧状态）、`docs/notes/implemented/surface/`（实施留痕 Note）。
 - **实施方案**：
-  1. 实跑 `pnpm --dir apps/sage-shell build` 验证删掉旧常驻表单后的 `desktop-bundle.js` 体积 `<= 5,430,000` 字节（若超限遵循与 `ADR-0585` 共用的预算评估原则）。
+  1. 实跑 `pnpm --dir apps/sage-shell build` 验证删掉旧常驻表单后的 `desktop-bundle.js` 体积保持在 `<= 5,495,000`（`ADR-0592` 现行预算）字节内（已达 `5,493,737`）。
   2. 在隔离 Electron 实例对 `06`（8 帧：标准 / 5 风格 / 800 / 1024）、`07`（1 帧规则工作台）、`09`（1 帧先选后确认弹层）共 **10 帧 × 亮暗双模式** 逐帧截图与 DOM 核验（`scrollWidth === innerWidth`、零重阴影嵌套、零 nested interactive、08 成员共享严格隐藏）。
   3. 跑通 `pnpm run gate:full` 退出码 `0`。
 - **Red → Green**：全单测 + `gate:full` + 10 帧截图核验零阻塞通过。
