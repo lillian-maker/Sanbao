@@ -454,6 +454,10 @@ function isAutomationWriteOutcome(value: unknown): value is AutomationWriteOutco
   if (record.state === 'saved') {
     return hasExactKeys(record, ['definition', 'state']) && isAutomationDefinition(record.definition)
   }
+  if (record.state === 'deleted') {
+    return hasExactKeys(record, ['definitionId', 'state'])
+      && typeof record.definitionId === 'string' && record.definitionId !== ''
+  }
   return record.state === 'ran' && hasExactKeys(record, ['run', 'state']) && isAutomationRun(record.run)
 }
 

@@ -298,6 +298,7 @@ export function createAutomationWiring(
     now: () => new Date().toISOString(),
     nextId: () => randomUUID(),
     randomKey: () => randomBytes(32),
+    ...(execute === undefined ? {} : { execute }),
   })
   const ingestRun = (run: AutomationRun, known?: AutomationDefinition): void => {
     if (domain === undefined) return

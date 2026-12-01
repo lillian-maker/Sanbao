@@ -204,6 +204,10 @@ export function createKnowledgeBase(root: string, input: import('../../appservic
   }
   if (input.kind === 'document-import') return importKnowledgeDocument(root, input)
   if (input.kind === 'citation-toggle') return setKnowledgeCitationEnabled(root, input)
+  if (input.kind === 'base-rename') return renameKnowledgeBase(root, input)
+  if (input.kind === 'base-delete') return deleteKnowledgeBase(root, input)
+  if (input.kind === 'entry-update') return updateKnowledgeEntry(root, input)
+  if (input.kind === 'entry-remove') return removeKnowledgeEntry(root, input)
   const existing = readKnowledgeBaseRecords(root)
   // `null` means the index exists but cannot be read. Appending to it would replace every base the
   // user already has with just this one — a read failure turned into data loss.
@@ -455,5 +459,134 @@ export function incrementKnowledgeCitationCounts(
       return { ...e, citationCount: (e.citationCount ?? 0) + 1 }
     })
     if (changed) writeNotebookEntriesAtomically(root, baseId, next, now)
+  }
+}
+
+/** E2E-03: rename an existing knowledge base atomically. */
+export function renameKnowledgeBase(root: string, input: {
+  readonly baseId: string
+  readonly name: string
+}): KnowledgeBaseCreate {
+  const cleanName = input.name.trim()
+  if (!SAFE_BASE_ID.test(input.baseId) || cleanName === '') {
+    return { state: 'unavailable', reason: 'knowledge-store-unavailable' }
+  }
+  const bases = readKnowledgeBaseRecords(root)
+  if (bases === null || !bases.some((b) => b.baseId === input.baseId)) {
+    return { state: 'unavailable', reason: 'knowledge-store-unavailable' }
+  }
+  const savedAt = new Date().toISOString()
+  try {
+    const next = bases.map((b) => b.baseId === input.baseId ? { ...b, name: cleanName, updatedAt: savedAt } : b)
+    writeKnowledgeBases(root, next)
+    return { state: 'saved', baseId: input.baseId, savedAt }
+  } catch {
+    return { state: 'unavailable', reason: 'knowledge-store-unavailable' }
+  }
+}
+
+/** E2E-03: remove a base from the index atomically first, then clean its notebook directory. */
+export function deleteKnowledgeBase(root: string, input: {
+  readonly baseId: string
+}): KnowledgeBaseCreate {
+  if (!SAFE_BASE_ID.test(input.baseId)) {
+    return { state: 'unavailable', reason: 'knowledge-store-unavailable' }
+  }
+  const bases = readKnowledgeBaseRecords(root)
+  if (bases === null || !bases.some((b) => b.baseId === input.baseId)) {
+    return { state: 'unavailable', reason: 'knowledge-store-unavailable' }
+  }
+  const savedAt = new Date().toISOString()
+  try {
+    writeKnowledgeBases(root, bases.filter((b) => b.baseId !== input.baseId))
+  } catch {
+    return { state: 'unavailable', reason: 'knowledge-store-unavailable' }
+  }
+  try {
+    rmSync(join(root, 'knowledge', 'bases', input.baseId), { recursive: true, force: true })
+  } catch {
+    // Index removal is the authoritative delete point; directory sweep stays best-effort.
+  }
+  return { state: 'saved', baseId: input.baseId, savedAt }
+}
+
+/** E2E-03: edit title/content of one notebook entry and bump index `updatedAt`. */
+export function updateKnowledgeEntry(root: string, input: {
+  readonly baseId: string
+  readonly entryId: string
+  readonly title?: string
+  readonly content?: string
+}): KnowledgeBaseCreate {
+  if (!SAFE_BASE_ID.test(input.baseId) || input.entryId.trim() === '') {
+    return { state: 'unavailable', reason: 'knowledge-store-unavailable' }
+  }
+  const nextTitle = input.title === undefined ? undefined : input.title.trim()
+  const nextContent = input.content === undefined ? undefined : input.content.trim()
+  if ((nextTitle === undefined && nextContent === undefined) || nextTitle === '' || nextContent === '') {
+    return { state: 'unavailable', reason: 'knowledge-store-unavailable' }
+  }
+  const bases = readKnowledgeBaseRecords(root)
+  const entries = readKnowledgeEntries(root, input.baseId)
+  if (bases === null || entries === null || !bases.some((b) => b.baseId === input.baseId)) {
+    return { state: 'unavailable', reason: 'knowledge-store-unavailable' }
+  }
+  if (!entries.some((e) => e.entryId === input.entryId)) {
+    return { state: 'unavailable', reason: 'knowledge-store-unavailable' }
+  }
+  const savedAt = new Date().toISOString()
+  const nextEntries = entries.map((e) => (
+    e.entryId === input.entryId
+      ? {
+        ...e,
+        ...(nextTitle === undefined ? {} : { title: nextTitle }),
+        ...(nextContent === undefined ? {} : { content: nextContent }),
+      }
+      : e
+  ))
+  if (!writeNotebookEntriesAtomically(root, input.baseId, nextEntries, savedAt)) {
+    return { state: 'unavailable', reason: 'knowledge-store-unavailable' }
+  }
+  try {
+    const nextBases = bases.map((b) => b.baseId === input.baseId ? { ...b, updatedAt: savedAt } : b)
+    writeKnowledgeBases(root, nextBases)
+    return { state: 'saved', baseId: input.baseId, savedAt }
+  } catch {
+    writeNotebookEntriesAtomically(root, input.baseId, entries, savedAt)
+    return { state: 'unavailable', reason: 'knowledge-store-unavailable' }
+  }
+}
+
+/** E2E-03: remove one notebook entry and recalculate `documentCount` with rollback on index failure. */
+export function removeKnowledgeEntry(root: string, input: {
+  readonly baseId: string
+  readonly entryId: string
+}): KnowledgeBaseCreate {
+  if (!SAFE_BASE_ID.test(input.baseId) || input.entryId.trim() === '') {
+    return { state: 'unavailable', reason: 'knowledge-store-unavailable' }
+  }
+  const bases = readKnowledgeBaseRecords(root)
+  const entries = readKnowledgeEntries(root, input.baseId)
+  if (bases === null || entries === null || !bases.some((b) => b.baseId === input.baseId)) {
+    return { state: 'unavailable', reason: 'knowledge-store-unavailable' }
+  }
+  if (!entries.some((e) => e.entryId === input.entryId)) {
+    return { state: 'unavailable', reason: 'knowledge-store-unavailable' }
+  }
+  const savedAt = new Date().toISOString()
+  const nextEntries = entries.filter((e) => e.entryId !== input.entryId)
+  if (!writeNotebookEntriesAtomically(root, input.baseId, nextEntries, savedAt)) {
+    return { state: 'unavailable', reason: 'knowledge-store-unavailable' }
+  }
+  try {
+    const nextBases = bases.map((b) => (
+      b.baseId === input.baseId
+        ? { ...b, documentCount: nextEntries.length, updatedAt: savedAt }
+        : b
+    ))
+    writeKnowledgeBases(root, nextBases)
+    return { state: 'saved', baseId: input.baseId, savedAt }
+  } catch {
+    writeNotebookEntriesAtomically(root, input.baseId, entries, savedAt)
+    return { state: 'unavailable', reason: 'knowledge-store-unavailable' }
   }
 }

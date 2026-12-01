@@ -47,6 +47,11 @@ export interface AutomationStoreDeps {
   /** One definition or run id; injected so tests stay deterministic. */
   readonly nextId: () => string
   readonly randomKey: () => Buffer
+  /** E2E-03: optional async executor for `run-now`; absent preserves `executor-not-wired`. */
+  readonly execute?: (playbookRef: string) => Promise<
+    | { readonly ok: true; readonly runRef: string }
+    | { readonly ok: false; readonly reason: string; readonly runRef?: string }
+  >
 }
 
 export interface AutomationStore {
@@ -112,7 +117,18 @@ function parseRun(value: unknown): AutomationRun | null {
   if (outcome === 'running' && endedAt !== null) return null
   const playbookRunRef = value.playbookRunRef
   if (playbookRunRef !== undefined && playbookRunRef !== null && (typeof playbookRunRef !== 'string' || playbookRunRef.length > 128)) return null
-  return { runId, definitionId, startedAt, endedAt, outcome, reason, ...(playbookRunRef === undefined ? {} : { playbookRunRef }) }
+  const definitionDeleted = value.definitionDeleted
+  if (definitionDeleted !== undefined && typeof definitionDeleted !== 'boolean') return null
+  return {
+    runId,
+    definitionId,
+    startedAt,
+    endedAt,
+    outcome,
+    reason,
+    ...(playbookRunRef === undefined ? {} : { playbookRunRef }),
+    ...(definitionDeleted === undefined ? {} : { definitionDeleted }),
+  }
 }
 
 function parseArray<T>(value: unknown, parse: (entry: unknown) => T | null): readonly T[] | null {
@@ -262,6 +278,88 @@ export function createAutomationStore(deps: AutomationStoreDeps): AutomationStor
       : { state: 'unavailable', reason: 'automation-store-unavailable' }
   }
 
+  const remove = (
+    request: Extract<AutomationWriteRequest, { operation: 'delete' }>,
+    ledger: AutomationLedger,
+  ): AutomationWriteOutcome => {
+    if (typeof request.definitionId !== 'string' || request.definitionId === '') {
+      return { state: 'refused', code: 'automation-invalid' }
+    }
+    const existing = ledger.definitions.find((entry) => entry.definitionId === request.definitionId)
+    if (existing === undefined) return { state: 'refused', code: 'automation-not-found' }
+    const definitions = ledger.definitions.filter((entry) => entry.definitionId !== request.definitionId)
+    const runs = ledger.runs.map((run) => (
+      run.definitionId === request.definitionId
+        ? { ...run, definitionDeleted: true }
+        : run
+    ))
+    return commit({ definitions, runs })
+      ? { state: 'deleted', definitionId: request.definitionId }
+      : { state: 'unavailable', reason: 'automation-store-unavailable' }
+  }
+
+  const finishRunNow = async (runId: string, playbookRef: string): Promise<void> => {
+    const execute = deps.execute
+    if (execute === undefined) return
+    let result: { readonly ok: true; readonly runRef: string } | { readonly ok: false; readonly reason: string; readonly runRef?: string }
+    try {
+      result = await execute(playbookRef)
+    } catch {
+      result = { ok: false, reason: 'executor-failed' }
+    }
+    const latest = read()
+    if (latest === null) return
+    const runs = latest.runs.map((run) => run.runId === runId
+      ? {
+        ...run,
+        endedAt: deps.now(),
+        outcome: result.ok ? 'succeeded' as const : 'failed' as const,
+        reason: result.ok ? null : result.reason,
+        playbookRunRef: result.runRef ?? null,
+      }
+      : run)
+    commit({ definitions: latest.definitions, runs })
+  }
+
+  const runNow = (
+    request: Extract<AutomationWriteRequest, { operation: 'run-now' }>,
+    ledger: AutomationLedger,
+  ): AutomationWriteOutcome => {
+    if (typeof request.definitionId !== 'string' || request.definitionId === '') {
+      return { state: 'refused', code: 'automation-invalid' }
+    }
+    const definition = ledger.definitions.find((entry) => entry.definitionId === request.definitionId)
+    if (definition === undefined) return { state: 'refused', code: 'automation-not-found' }
+    if (deps.execute === undefined) {
+      const run = instantRun(`automation-run-${deps.nextId()}`, definition.definitionId, deps.now(), 'skipped', 'executor-not-wired')
+      return commit({ definitions: ledger.definitions, runs: [...ledger.runs, run] })
+        ? { state: 'ran', run }
+        : { state: 'unavailable', reason: 'automation-store-unavailable' }
+    }
+    if (definition.playbookRef === null) {
+      return { state: 'refused', code: 'automation-no-playbook' }
+    }
+    if (ledger.runs.some((r) => r.definitionId === definition.definitionId && r.outcome === 'running')) {
+      const skipped = instantRun(`automation-run-${deps.nextId()}`, definition.definitionId, deps.now(), 'skipped', 'previous-run-in-flight')
+      return commit({ definitions: ledger.definitions, runs: [...ledger.runs, skipped] })
+        ? { state: 'ran', run: skipped }
+        : { state: 'unavailable', reason: 'automation-store-unavailable' }
+    }
+    const runningRun: AutomationRun = {
+      runId: `automation-run-${deps.nextId()}`,
+      definitionId: definition.definitionId,
+      startedAt: deps.now(),
+      endedAt: null,
+      outcome: 'running',
+      reason: null,
+    }
+    if (!commit({ definitions: ledger.definitions, runs: [...ledger.runs, runningRun] })) {
+      return { state: 'unavailable', reason: 'automation-store-unavailable' }
+    }
+    void finishRunNow(runningRun.runId, definition.playbookRef)
+    return { state: 'ran', run: runningRun }
+  }
+
   return {
     read,
     commit,
@@ -276,14 +374,8 @@ export function createAutomationStore(deps: AutomationStoreDeps): AutomationStor
       if (ledger === null) return { state: 'unavailable', reason: 'automation-store-unavailable' }
       if (request.operation === 'save') return save(request, ledger)
       if (request.operation === 'enable' || request.operation === 'disable') return update(request, ledger)
-      const definition = ledger.definitions.find((entry) => entry.definitionId === request.definitionId)
-      if (definition === undefined) return { state: 'refused', code: 'automation-not-found' }
-      // Criterion 6 of R11: this batch wires the schedule and the run ledger, not an executor.
-      // A trigger is therefore recorded as a real, named skip — never as a success.
-      const run = instantRun(`automation-run-${deps.nextId()}`, definition.definitionId, deps.now(), 'skipped', 'executor-not-wired')
-      return commit({ definitions: ledger.definitions, runs: [...ledger.runs, run] })
-        ? { state: 'ran', run }
-        : { state: 'unavailable', reason: 'automation-store-unavailable' }
+      if (request.operation === 'delete') return remove(request, ledger)
+      return runNow(request, ledger)
     },
   }
 }

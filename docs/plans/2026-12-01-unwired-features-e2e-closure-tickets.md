@@ -40,9 +40,10 @@ adr: ADR-0590
   2. 提供 `<FeatureGateNotice>` 与 `getFeatureGate`/`isFeatureWired`/`listFeatureGatesByState` 辅助函数，严禁反向依赖 `product/app/`。
 - **验收判据**：10 项门控全部覆盖且枚举完备；单测验证所有 `ownerAdr` 合法、`honestSummary` 非空、零新增视觉 Token。
 
-### E2E-02 · `repoWiki` 按需扫描引擎与持久化存储
+### E2E-02 · `repoWiki` 按需扫描引擎与持久化存储（`done` · Wave 2B Part 3 已落地）
+- **状态**：`done`（2026-12-01 Wave 2B Part 3 落地：在 `data-files.ts` 登记 `repoWikiIndex` 与写者 `main/knowledge/repo-wiki-store.ts`，新建 `repo-wiki-store.ts` 实现受控扫描、`<= 256` 文件/`<= 64 KiB` 限额、`O_NOFOLLOW` 符号链接拒止与损坏索引备份恢复）
 - **映射条目**：A07
-- **前置依赖**：无（Phase A；`DATA_FILES` 注册留待 Phase B-2 合入或按锁位原子补加）
+- **前置依赖**：无（Phase A；`DATA_FILES.repoWikiIndex` 与 `DATA_FILE_WRITERS.repoWikiIndex` 已同步登记）
 - **涉及文件**：
   - 新建：`apps/sage-shell/src/main/knowledge/repo-wiki-store.ts`
   - 新增单测：`apps/sage-shell/src/main/knowledge/repo-wiki-store.test.ts`
@@ -51,7 +52,8 @@ adr: ADR-0590
   2. 生成结构化概览页与关键模块卡并按 `writeAtomicJson0600` 写入索引，失败写入 `status: 'failed'` + 具名原因码。
 - **验收判据**：测试覆盖正常仓库、含符号链接逃逸、超大规模仓库截断与损毁索引恢复。
 
-### E2E-03 · 自动化 / Playbook / 知识库 Store CRUD 扩展
+### E2E-03 · 自动化 / Playbook / 知识库 Store CRUD 扩展（`done` · Wave 2B Part 3 已落地）
+- **状态**：`done`（2026-12-01 Wave 2B Part 3 落地：`automation-store.ts` 新增 `delete` 保留运行审计标 `definitionDeleted` 与 `run-now` 异步执行接线、`playbook-store.ts` 新增 `update`/`delete` 运行态互斥与写入回滚、`knowledge-store.ts` 新增 `base-rename`/`base-delete`/`entry-update`/`entry-remove` 与计数重算）
 - **映射条目**：A01（存储半区）· A06 · A08
 - **前置依赖**：无（Phase A）
 - **涉及文件**：

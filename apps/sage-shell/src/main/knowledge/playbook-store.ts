@@ -57,6 +57,8 @@ export interface PlaybookStore {
   readonly list: () => { readonly state: 'read' | 'unavailable', readonly playbooks: readonly PlaybookRecord[], readonly reason: string | null }
   readonly runs: () => readonly PlaybookRunRecord[]
   readonly save: (request: unknown) => PlaybookOutcome
+  readonly update: (request: unknown) => PlaybookOutcome
+  readonly delete: (request: unknown) => PlaybookOutcome
   readonly run: (request: unknown) => PlaybookOutcome | Promise<PlaybookOutcome>
 }
 
@@ -257,6 +259,49 @@ export function createPlaybookStore(deps: PlaybookStoreDeps): PlaybookStore {
         return { state: 'refused', code: 'playbook-write-failed' }
       }
       return { state: 'saved', playbook: { ...playbook, steps: playbook.steps.map((step) => ({ ...step })) } }
+    },
+    update: (request) => {
+      if (booksCorrupt) return { state: 'refused', code: 'playbook-store-corrupt' }
+      if (!isRecord(request) || typeof request.playbookRef !== 'string' || request.playbookRef.trim() === '') {
+        return { state: 'refused', code: 'invalid-playbook' }
+      }
+      const idx = books.findIndex((b) => b.playbookRef === request.playbookRef)
+      if (idx === -1) return { state: 'refused', code: 'playbook-not-found' }
+      const name = typeof request.name === 'string' ? request.name.trim() : ''
+      if (name === '' || name.length > MAX_NAME) return { state: 'refused', code: 'invalid-playbook-name' }
+      const steps = parseSteps(request.steps)
+      if (steps === undefined) return { state: 'refused', code: 'invalid-playbook-steps' }
+      const previous = books[idx]!
+      const updated: PlaybookRecord = {
+        ...previous,
+        name,
+        steps,
+      }
+      books[idx] = updated
+      if (!persistBooks()) {
+        books[idx] = previous
+        return { state: 'refused', code: 'playbook-write-failed' }
+      }
+      return { state: 'saved', playbook: { ...updated, steps: updated.steps.map((step) => ({ ...step })) } }
+    },
+    delete: (request) => {
+      if (booksCorrupt) return { state: 'refused', code: 'playbook-store-corrupt' }
+      if (!isRecord(request) || typeof request.playbookRef !== 'string' || request.playbookRef.trim() === '') {
+        return { state: 'refused', code: 'invalid-playbook' }
+      }
+      const idx = books.findIndex((b) => b.playbookRef === request.playbookRef)
+      if (idx === -1) return { state: 'refused', code: 'playbook-not-found' }
+      const inProgress = runs.some((run) => (
+        run.playbookRef === request.playbookRef
+        && (run.steps ?? []).some((step) => step.status === 'running')
+      ))
+      if (inProgress) return { state: 'refused', code: 'playbook-run-in-progress' }
+      const [removed] = books.splice(idx, 1)
+      if (!persistBooks()) {
+        books.splice(idx, 0, removed!)
+        return { state: 'refused', code: 'playbook-write-failed' }
+      }
+      return { state: 'deleted', playbookRef: removed!.playbookRef }
     },
     run: (request) => {
       if (booksCorrupt) return { state: 'refused', code: 'playbook-store-corrupt' }

@@ -716,6 +716,27 @@ export type KnowledgeBaseCreateRequest =
     readonly companionBrowserEnabled?: boolean
     readonly mobilePairingAction?: 'mint' | 'revoke'
   }
+  | {
+    readonly kind: 'base-rename'
+    readonly baseId: string
+    readonly name: string
+  }
+  | {
+    readonly kind: 'base-delete'
+    readonly baseId: string
+  }
+  | {
+    readonly kind: 'entry-update'
+    readonly baseId: string
+    readonly entryId: string
+    readonly title?: string
+    readonly content?: string
+  }
+  | {
+    readonly kind: 'entry-remove'
+    readonly baseId: string
+    readonly entryId: string
+  }
 
 /** QDR.P07 (Collaboration business objects): the one named write.
  *
@@ -1307,6 +1328,8 @@ export interface AutomationRun {
   readonly reason: string | null
   /** A08: the Playbook run this firing started. Absent on rows written before the executor. */
   readonly playbookRunRef?: string | null
+  /** E2E-03: marked true when the parent automation definition was deleted while preserving run history. */
+  readonly definitionDeleted?: boolean
 }
 
 export type AutomationSchedulerState = 'running' | 'stopped'
@@ -1342,12 +1365,14 @@ export type AutomationWriteRequest =
   | { readonly operation: 'enable'; readonly definitionId: string }
   | { readonly operation: 'disable'; readonly definitionId: string }
   | { readonly operation: 'run-now'; readonly definitionId: string }
+  | { readonly operation: 'delete'; readonly definitionId: string }
 
 /** R11: the write receipt. A rule refusal is named (`automation-no-playbook` is the one that
  *  keeps an unwired definition from ever displaying as scheduled). */
 export type AutomationWriteOutcome =
   | { readonly state: 'saved'; readonly definition: AutomationDefinition }
   | { readonly state: 'ran'; readonly run: AutomationRun }
+  | { readonly state: 'deleted'; readonly definitionId: string }
   | { readonly state: 'refused'; readonly code: 'automation-not-found' | 'automation-no-playbook' | 'automation-invalid' }
   | { readonly state: 'unavailable'; readonly reason: 'automation-store-unavailable' }
 
@@ -3418,6 +3443,7 @@ export interface PlaybookRunRecord {
 export type PlaybookOutcome =
   | { readonly state: 'saved', readonly playbook: PlaybookRecord }
   | { readonly state: 'started', readonly run: PlaybookRunRecord }
+  | { readonly state: 'deleted', readonly playbookRef: string }
   | { readonly state: 'refused', readonly code: string }
 
 /** ADR-0438 / B2 + ADR-0439: the two usage readings, kept apart on purpose.

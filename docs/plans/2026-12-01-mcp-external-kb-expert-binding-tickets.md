@@ -25,7 +25,7 @@ source: human+ai
 
 | 票据 | 阶段 | 前置依赖 | 并行锁点 / 规避边界 | 改动范围（链接 = 既有文件；反引号 = 新建文件） | 核心验收方式 |
 | --- | --- | --- | --- | --- | --- |
-| `MKB-01` | Phase A | 无 | **无锁冲突**（纯函数新建模块，不碰 `page.tsx`/`main/index.ts`/`DATA_FILES`/`L2`） | `` `M/extensions/mcp-config-codec.ts` ``、`` `M/extensions/mcp-metadata-store.ts` ``、`` `T/mcp-config-codec.spec.ts` `` | 纯单测覆盖 JSON `cwd`/`env`/`headers` 解析、`${credential:MCP_*}` 脱敏、`additionalWritableRoots` 黑名单拒绝 |
+| `MKB-01` | Phase A（**`done`** · Wave 2B Part 3） | 无 | **无锁冲突**（纯函数新建模块，不碰 `page.tsx`/`main/index.ts`/`L2`；`DATA_FILES.extensionsMcpMetadata` 已登记） | `` `M/extensions/mcp-config-codec.ts` ``、`` `M/extensions/mcp-metadata-store.ts` ``、`` `T/mcp-config-codec.spec.ts` `` | 纯单测覆盖 JSON `cwd`/`env`/`headers` 解析、`${credential:MCP_*}` 脱敏、`additionalWritableRoots` 黑名单拒绝 |
 | `MKB-02` | Phase A（**`done`** · Wave 2B Part 2） | 无 | **无锁冲突** | `` `assets/experts/expert-kb-recommendations.json` ``、`` `PE/expert-kb-protocol.ts` ``、`` `PE/mcp-tool-classifier.ts` ``、`` `T/mcp-tool-classifier.spec.ts` `` | 单测覆盖 53 位映射校验、`kb_agent_qa` 10+1 分级、`kb_nativo` 4+1 分级、未知工具 fail-closed 为 `write` |
 | `MKB-03` | Phase A | `MKB-01`, `MKB-02` | **无锁冲突**（独立组件与独立样式 `styles-mcp.ts`，不改 `styles.ts`） | `` `D/extensions/mcp-form-v2.tsx` ``、`` `D/extensions/mcp-preset-templates.ts` ``、`` `D/extensions/styles-mcp.ts` ``、`` `T/desktop-mcp-form-v2.spec.tsx` `` | 组件单测覆盖双库一键模板、`cwd`/`headers` JSON 无损导入、密码掩码、`additionalWritableRoots` 与探测态 |
 | `MKB-04` | Phase A | `MKB-02` | **无锁冲突**（独立渲染子模块，暂不挂主壳） | `` `D/experts/expert-knowledge-panel.tsx` ``、`` `D/composer/composer-knowledge-submenu.tsx` ``、`` `T/desktop-expert-kb-ui.spec.tsx` `` | 组件单测覆盖专家绑定切换、Composer「资料 › 知识库」子菜单多选与状态徽章 |
@@ -40,8 +40,9 @@ source: human+ai
 
 ## 1. Phase A 票据详单（零冲突预制，可立即在隔离分支启动）
 
-### `MKB-01` · MCP JSON 导入、凭据引用抽出与 Seatbelt 白名单校验纯模块
+### `MKB-01` · MCP JSON 导入、凭据引用抽出与 Seatbelt 白名单校验纯模块（`done` · Wave 2B Part 3 已落地）
 
+- **状态**：`done`（2026-12-01 Wave 2B Part 3 落地实现 `mcp-config-codec.ts`、`mcp-metadata-store.ts` 并登记 `DATA_FILES.extensionsMcpMetadata` / `DATA_FILE_WRITERS.extensionsMcpMetadata`，单测 4/4 与 `mcp.spec.ts` 全过）。
 - **目标**：修复当前 JSON 导入漏 `cwd`/`env`/`headers`、HTTP Bearer 明文入配置及 `additionalWritableRoots` 缺少白名单校验的问题，以无副作用纯模块先立单测基线。
 - **文件范围**：
   - 新增 `apps/sage-shell/src/main/extensions/mcp-config-codec.ts`
