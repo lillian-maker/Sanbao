@@ -1,5 +1,5 @@
 /** @vitest-environment jsdom */
-import { act, createElement } from 'react'
+import { act, createElement, createRef } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -107,8 +107,9 @@ describe('SUI-01 unified static primitives', () => {
 
   it('renders SidebarNavGroups with ungrouped 搜索 then 工作 and 资源 groups and aria-current', async () => {
     const onSelect = vi.fn()
+    const searchRef = createRef<HTMLButtonElement>()
     const items: SidebarNavItemSpec[] = [
-      { label: '搜索', icon: 'search', group: null, shortcut: '⌘K' },
+      { label: '搜索', icon: 'search', group: null, shortcut: '⌘K', buttonRef: searchRef },
       { label: '进行中', icon: 'progress', group: 'work', badge: 2 },
       { label: '收件', icon: 'bell', group: 'work', badge: 3 },
       { label: '成果', icon: 'check', group: 'work' },
@@ -130,8 +131,12 @@ describe('SUI-01 unified static primitives', () => {
 
     const rows = Array.from(root.querySelectorAll<HTMLButtonElement>('button.sidebar-row'))
     expect(rows.map((row) => row.getAttribute('aria-label'))).toEqual(['搜索', '进行中', '收件', '成果', '专家', '知识中心', '扩展', '自动化'])
+    expect(searchRef.current).toBe(rows[0])
+    expect(rows[0]?.getAttribute('title')).toBe('搜索')
+    expect(rows[0]?.querySelector('kbd.sidebar-kbd')?.textContent).toBe('⌘K')
     expect(rows[2]?.getAttribute('aria-current')).toBe('page')
     expect(rows[2]?.querySelector('.sidebar-badge')?.textContent).toBe('3')
+    expect(rows[2]?.querySelector('.sidebar-badge')?.getAttribute('aria-label')).toBe('3 项')
 
     await act(async () => { rows[5]?.click() })
     expect(onSelect).toHaveBeenCalledWith('知识中心')

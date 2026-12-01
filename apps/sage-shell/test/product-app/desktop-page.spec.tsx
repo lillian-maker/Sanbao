@@ -233,12 +233,42 @@ describe('T01 complete desktop visual structure and honest read states', () => {
   })
 
 
-  it('orders the sidebar by the billing-accounts reference, with 进行中 below the divider (BR-05)', async () => {
+  it('orders the sidebar into 工作 and 资源 semantic groups without duplicating 进行中 below the divider (SUI-05)', async () => {
     const { container } = mount(async () => blocked)
     await settle()
     const labels = Array.from(container.querySelectorAll('.sidebar-content .sidebar-row')).map(item => item.getAttribute('aria-label'))
-    expect(labels.slice(0, 8)).toEqual(['新任务', '搜索', '专家', '知识中心', '扩展', '收件', '成果', '自动化'])
-    expect(labels.indexOf('进行中')).toBeGreaterThan(labels.indexOf('自动化'))
+    expect(labels.slice(0, 9)).toEqual(['新任务', '搜索', '进行中', '收件', '成果', '专家', '知识中心', '扩展', '自动化'])
+    expect(labels.filter(label => label === '进行中')).toHaveLength(1)
+    const groupLabels = Array.from(container.querySelectorAll('.sidebar-content .sidebar-group-label')).map(item => item.textContent)
+    expect(groupLabels).toEqual(['工作', '资源'])
+  })
+
+  it('restores focus to 搜索 button on close, toggles mobile-expanded on narrow ⌘\\, and compacts AccountEntry plan status (SUI-05)', async () => {
+    const { container } = mount(async () => blocked)
+    await settle()
+    const searchBtn = button(container, '搜索')
+    click(searchBtn)
+    await settle()
+    expect(container.querySelector('[role="dialog"][aria-label="搜索"]')).not.toBeNull()
+    click(button(container, '关闭搜索'))
+    expect(document.activeElement).toBe(searchBtn)
+
+    click(button(container, '账号与设置'))
+    const menu = node(container, '[role="menu"]')
+    expect(menu.querySelector('.sg-plan')).toBeNull()
+    expect(menu.textContent).toContain('套餐状态：账户服务即将支持')
+
+    const prevWidth = window.innerWidth
+    try {
+      Object.defineProperty(window, 'innerWidth', { configurable: true, value: 800 })
+      act(() => { window.dispatchEvent(new KeyboardEvent('keydown', { key: '\\', metaKey: true, bubbles: true })) })
+      expect(node(container, '.product-sidebar').classList.contains('mobile-expanded')).toBe(true)
+      expect(Array.from(container.querySelectorAll('.sidebar-content .sidebar-group-label')).map(n => n.textContent)).toEqual(['工作', '资源'])
+      act(() => { window.dispatchEvent(new KeyboardEvent('keydown', { key: '\\', metaKey: true, bubbles: true })) })
+      expect(node(container, '.product-sidebar').classList.contains('mobile-expanded')).toBe(false)
+    } finally {
+      Object.defineProperty(window, 'innerWidth', { configurable: true, value: prevWidth })
+    }
   })
 
 
@@ -327,15 +357,16 @@ describe('T01 complete desktop visual structure and honest read states', () => {
   })
 
   it('re-reads on retry, clears stale runtime facts and retains newer input through loading and unavailable', async () => {
+    const recovering: DesktopRead = { kind: 'read', runtime: { status: 'recovering', message: '运行时恢复中', retryable: true } }
     const retry = deferred<DesktopRead>()
-    const read = vi.fn<() => Promise<DesktopRead>>().mockResolvedValueOnce(ready).mockReturnValueOnce(retry.promise)
+    const read = vi.fn<() => Promise<DesktopRead>>().mockResolvedValueOnce(recovering).mockReturnValueOnce(retry.promise)
     const { container } = mount(read)
     await settle()
-    expect(node(container, '#desktop-read-status').textContent).toContain('运行时已连接')
+    expect(node(container, '#desktop-read-status').textContent).toContain('运行时恢复中')
     write(container, '第一版')
     click(button(container, '重试连接'))
     expect(container.querySelector('[data-desktop-read="loading"]')).not.toBeNull()
-    expect(node(container, '#desktop-read-status').textContent).not.toContain('运行时已连接')
+    expect(node(container, '#desktop-read-status').textContent).not.toContain('运行时恢复中')
     expect(node<HTMLButtonElement>(container, '#desktop-read-retry').disabled).toBe(true)
     const input = write(container, '等待期间的新版本')
     await act(async () => { retry.resolve({ kind: 'unavailable' }) })
@@ -346,11 +377,16 @@ describe('T01 complete desktop visual structure and honest read states', () => {
     expect(requests).not.toHaveBeenCalled()
   })
 
-  it.each(['ready', 'recovering', 'unavailable'] as const)('renders read runtime %s without claiming successful sending', async status => {
+  it.each(['ready', 'recovering', 'unavailable'] as const)('renders read runtime %s without claiming successful sending and hides banner on ready (SUI-05)', async status => {
     const { container } = mount(async () => ({ kind: 'read', runtime: { status, message: `安全状态：${status}`, retryable: true } }))
     await settle()
     expect(container.querySelector('[data-desktop-read="read"]')).not.toBeNull()
-    expect(node(container, '#desktop-read-status').textContent).toContain(`安全状态：${status}`)
+    if (status === 'ready') {
+      expect(container.querySelector('#desktop-read-status')).toBeNull()
+      expect(node(container, '.shell-status[data-runtime="ready"]').getAttribute('title')).toBe('安全状态：ready')
+    } else {
+      expect(node(container, '#desktop-read-status').textContent).toContain(`安全状态：${status}`)
+    }
     expect(container.textContent).not.toMatch(/发送成功|模型已就绪/)
   })
 
@@ -1228,12 +1264,11 @@ describe('P7-O2 composer send readiness', () => {
 
     click(button(container, '用量'))
     const usageDialog = node(container, '[role="dialog"][aria-label="用量"]')
-    expect(usageDialog.textContent).toContain('套餐额度')
-    expect(usageDialog.textContent).toContain('本月额度统计即将推出')
+    expect(usageDialog.textContent).toContain('暂无本轮实时用量 · 查看本地预估')
+    expect(usageDialog.textContent).not.toContain('套餐额度')
+    expect(usageDialog.textContent).not.toContain('资源包')
+    expect(usageDialog.textContent).not.toContain('本月额度统计即将推出')
     expect(usageDialog.textContent).not.toContain('usage-provider-unavailable')  // F-003
-    // Sub-row: the resource-pack group is named as unread too, not silently omitted.
-    expect(usageDialog.textContent).toContain('资源包')
-    expect(usageDialog.textContent).toContain('本月额度统计即将推出')
     // 详情 is the only action; it navigates and asks no service.
     const beforeActions = requests.mock.calls.length
     // aria-expanded tracks the open state, and Escape restores focus to the opener.
@@ -1422,6 +1457,7 @@ describe('first-matter execution-environment handoff (P1-T3)', () => {
     expect(calls[4]?.body).toEqual({ action: 'link', matterRef: 'matter-9', workspaceRef: 'workspace:one' })
     expect(calls[5]?.body).toEqual({ action: 'set-default', matterRef: 'matter-9', workspaceRef: 'workspace:one' })
     expect(calls[6]?.body).toEqual({ matterId: 'matter-9', expectedContextGeneration: 3 })
+    expect(container.querySelector('#desktop-read-status')).toBeNull()
     expect(container.textContent).toContain('执行环境已就绪')
   })
 

@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 
 import { SAGE_DENSITY_TOKEN_NAMES, SAGE_THEME_TOKEN_NAMES } from '../../src/product/theme-tokens.js'
+import { SAGE_DESKTOP_CSS } from '../../src/product/app/desktop/styles.js'
 import { SAGE_DESKTOP_STATIC_SURFACE_CSS } from '../../src/product/app/desktop/ui/styles-static-surface.js'
 
 const SHEET_PATH = join(
@@ -109,5 +110,13 @@ describe('SUI-02 static surface stylesheet scale & elevation guards', () => {
       expect(SAGE_DESKTOP_STATIC_SURFACE_CSS).toContain(`[data-content-width="wide"] ${selector}`)
     }
     expect(SAGE_DESKTOP_STATIC_SURFACE_CSS).toContain('translateY(4px) scale(0.97)')
+  })
+
+  it('wires SAGE_DESKTOP_STATIC_SURFACE_CSS into SAGE_DESKTOP_CSS and converges dialog motion + content widths (SUI-06)', () => {
+    expect(SAGE_DESKTOP_CSS).toContain(SAGE_DESKTOP_STATIC_SURFACE_CSS)
+    expect(SAGE_DESKTOP_CSS).not.toContain('transform: scale(0.8)')
+    expect(SAGE_DESKTOP_CSS).toContain('translateY(4px) scale(0.97)')
+    expect(SAGE_DESKTOP_CSS).toContain('[data-content-width="standard"] .experts-page')
+    expect(SAGE_DESKTOP_CSS).toContain('[data-content-width="wide"] .notifications-page')
   })
 })

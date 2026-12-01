@@ -1,5 +1,6 @@
 import { SAGE_BRAND_FONT_FAMILY } from '../../fonts.js'
 import { SAGE_DESKTOP_MCP_CSS } from './extensions/styles-mcp.js'
+import { SAGE_DESKTOP_STATIC_SURFACE_CSS } from './ui/styles-static-surface.js'
 
 /** Shell, first-run and state-panel styles (2026-11-15 overhaul, batch B1).
  *
@@ -72,7 +73,7 @@ export const SAGE_DESKTOP_SHELL_CSS: string = [
 .sage-desktop time, .sage-desktop table, .sage-desktop .sidebar-badge, .sage-desktop .partition-count, .sage-desktop kbd { font-variant-numeric: tabular-nums; }
 .sage-desktop .primary-button, .sage-desktop .sg-button, .sage-desktop .send-button, .sage-desktop .text-button, .sage-desktop .icon-button, .sage-desktop .login-primary, .sage-desktop .login-trial, .sage-desktop .suggestion-card { transition: transform var(--sage-motion), background-color var(--sage-motion), border-color var(--sage-motion), color var(--sage-motion), box-shadow var(--sage-motion); }
 .sage-desktop .primary-button:active:not(:disabled), .sage-desktop .sg-button:active:not(:disabled), .sage-desktop .send-button:active:not(:disabled), .sage-desktop .text-button:active:not(:disabled), .sage-desktop .icon-button:active:not(:disabled), .sage-desktop .suggestion-card:active:not(:disabled) { transform: scale(0.96); }
-@keyframes sageDialogEnter { from { opacity: 0; transform: scale(0.8); } to { opacity: 1; transform: scale(1); } }
+@keyframes sageDialogEnter { from { opacity: 0; transform: translateY(4px) scale(0.97); } to { opacity: 1; transform: translateY(0) scale(1); } }
 .sage-desktop .sg-dialog, .sage-desktop .automation-dialog, .sage-desktop .knowledge-dialog { animation: sageDialogEnter var(--sage-motion) both; }
 .sage-desktop .settings-memory-item { padding: 12px 16px; border: 1px solid var(--sage-border-tertiary); border-radius: 10px; background: var(--sage-surface); }
 .sage-desktop .expert-card p, .sage-desktop .market-snapshot-card .page-note, .sage-desktop .extension-card-desc { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
@@ -260,4 +261,5 @@ export const SAGE_DESKTOP_SHELL_CSS: string = [
 .sage-desktop .sidebar-ws-hovercard strong { font-size: 12px; color: var(--sage-ink); }
 .sage-desktop .sidebar-ws-hovercard small { font-size: 11px; color: var(--sage-muted); }`,
   SAGE_DESKTOP_MCP_CSS,
+  SAGE_DESKTOP_STATIC_SURFACE_CSS,
 ].join('\n')

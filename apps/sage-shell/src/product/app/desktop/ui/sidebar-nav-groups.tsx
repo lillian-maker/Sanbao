@@ -1,12 +1,13 @@
-import type { ReactNode } from 'react'
+import type { ReactNode, RefObject } from 'react'
 
+import { DESKTOP_COPY } from './copy-catalog.js'
 import { Icon, type DesktopIconName } from './icons.js'
 
 export type SidebarGroupId = 'work' | 'resources'
 
 export const SIDEBAR_GROUP_TITLES: Readonly<Record<SidebarGroupId, string>> = {
-  work: '工作',
-  resources: '资源',
+  work: DESKTOP_COPY.shell.sidebarGroupWork,
+  resources: DESKTOP_COPY.shell.sidebarGroupResources,
 }
 
 export interface SidebarNavItemSpec {
@@ -15,7 +16,9 @@ export interface SidebarNavItemSpec {
   readonly group: SidebarGroupId | null
   readonly badge?: number
   readonly shortcut?: string
+  readonly title?: string
   readonly ariaLabel?: string
+  readonly buttonRef?: RefObject<HTMLButtonElement | null>
 }
 
 export interface SidebarNavGroupsProps {
@@ -33,16 +36,20 @@ export function SidebarNavGroups({ items, activeLabel, onSelect }: SidebarNavGro
     return (
       <button
         key={item.label}
+        {...(item.buttonRef === undefined ? {} : { ref: item.buttonRef })}
         type="button"
         className={`sidebar-row${active ? ' active' : ''}`}
+        title={item.title ?? item.label}
         aria-current={active ? 'page' : undefined}
         aria-label={item.ariaLabel ?? item.label}
         onClick={() => onSelect(item.label)}
       >
         <Icon name={item.icon} size={16} />
         <span>{item.label}</span>
-        {item.badge !== undefined && item.badge > 0 ? <span className="sidebar-badge">{String(item.badge)}</span> : null}
-        {item.shortcut === undefined ? null : <kbd>{item.shortcut}</kbd>}
+        {item.badge !== undefined && item.badge > 0
+          ? <span className="sidebar-badge" aria-label={`${String(item.badge)} 项`}>{String(item.badge)}</span>
+          : null}
+        {item.shortcut === undefined ? null : <kbd className="sidebar-kbd">{item.shortcut}</kbd>}
       </button>
     )
   }

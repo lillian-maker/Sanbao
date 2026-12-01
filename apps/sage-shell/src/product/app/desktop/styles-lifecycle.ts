@@ -21,7 +21,7 @@ export const SAGE_DESKTOP_LIFECYCLE_CSS: string = `
 .sage-desktop .matter-row { display: flex; align-items: center; gap: 8px; }
 .sage-desktop .shell-topline { display: flex; justify-content: flex-end; padding: 12px 0 0; }
 .sage-desktop .usage-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
-.sage-desktop .usage-card { display: flex; flex-direction: column; gap: 8px; padding: var(--sage-density-card-padding); border: 1px solid var(--sage-border); border-radius: var(--sage-radius); background: var(--sage-surface); box-shadow: var(--sage-shadow); }
+.sage-desktop .usage-card { display: flex; flex-direction: column; gap: 8px; padding: var(--sage-density-card-padding); border: 1px solid var(--sage-border); border-radius: var(--sage-radius); background: var(--sage-surface); }
 .sage-desktop .usage-card h2 { margin: 0; font-size: 16px; font-weight: 600; }
 .sage-desktop .usage-figure { margin: 0; font-size: 14px; color: var(--sage-muted); }
 .sage-desktop .usage-figure strong { font-size: 28px; font-weight: 600; color: var(--sage-ink); }

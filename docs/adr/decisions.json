@@ -23371,6 +23371,32 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0594",
+      "title": "ADR-0594 · SUI-05 左侧栏两分类与门禁原子升级及 SUI-06 静态视觉收敛与构建期 CSS 压缩",
+      "status": "accepted（2026-12-01）",
+      "date": "2026-12-01",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "SUI-05落地ADR-0589 D1：左侧栏恢复「工作（进行中/收件/成果）」与「资源（专家/知识中心/扩展/自动化）」两分类并挂载SidebarNavGroups（删除分隔线下冗余进行中行），同提交原子升级figma-final-surface-contract.json与figma-surface-alignment.mjs组归属双向断言；ReadStatus在runtime=ready返回null并在.sage-desktop保留data-desktop-read探针锚点；UsageEntry迁出至ui/sidebar-usage-entry.tsx并与AccountEntry去重占位文案，使desktop-sidebar-shell.tsx维持于720行以内。",
+          "constraints": [
+            "desktop-sidebar-shell.tsx的const navigation顺序与group归属必须与figma-final-surface-contract.json完全一致",
+            "ReadStatus仅在state.kind==='read'&&state.runtime.status==='ready'返回null，非ready态必须保留#desktop-read-status与#desktop-read-retry",
+            "desktop-sidebar-shell.tsx保持<750行且顶层desktop/名单零新增"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "SUI-06落地ADR-0589 D2/D3：在styles-shell.ts末尾挂载SAGE_DESKTOP_STATIC_SURFACE_CSS并清除styles.ts/styles-overhaul.ts/styles-lifecycle.ts的Level 1静态卡片阴影与死样式.sg-plan，收敛sageDialogEnter为translateY(4px) scale(0.97)并对齐4页data-content-width宽度；同时在css-comment-strip.mjs扩展构建期esbuild CSS静态模板压缩（保持含${...}或反斜杠模板原样与5,495,000字节预算不变）。",
+          "constraints": [
+            "Level 2浮层（菜单/弹窗/抽屉/Composer）的var(--sage-shadow)不得被误删",
+            "apps/sage-shell/lib/main/desktop-bundle.js构建产物严格<=5,495,000字节且所有desktop样式源文件<800行",
+            "css-comment-strip.mjs仅压缩静态CSS模板字面量，禁止改写含${...}插值模板"
+          ]
+        }
+      ]
     }
   ]
 }

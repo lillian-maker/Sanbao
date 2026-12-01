@@ -6,27 +6,33 @@ import type { WorkspaceMutationRequest } from '../../../appservice/contracts.js'
 import type { DesktopWorkspaceMutationOutcome } from './workspace/workspace-mutations.js'
 import type { Page } from './desktop-home-content.js'
 import { DEVICE_PREFERENCE_OPTIONS, DEVICE_PREFERENCE_OPTION_LABELS, type DevicePreferencePatch, type DevicePreferencesController } from './settings/device-preferences.js'
-import { Icon, SageBrandLogo, SageBrandMark, type DesktopIconName } from './ui/icons.js'
+import { Icon, SageBrandLogo, SageBrandMark } from './ui/icons.js'
 import type { DesktopReadState } from './session/session-controller.js'
 import { DESKTOP_COPY } from './ui/copy-catalog.js'
 import { explainRefusal } from './ui/reason-copy.js'
+import { SidebarNavGroups, type SidebarNavItemSpec } from './ui/sidebar-nav-groups.js'
+import { UsageEntry, type DesktopMonitorSummary } from './ui/sidebar-usage-entry.js'
 import { workspaceGlyph, workspaceTone } from './workspace/workspace-appearance.js'
 
-// ADR-0491 D4 (supersedes ADR-0438 D8): the sidebar is grouped by what the user is doing, not by
-// frame order. 搜索 stays directly under 新任务; 「工作」 is the task lifecycle (in progress →
-// needs me → to accept); 「资源」 is what a task draws on. 新任务 lives under the logo, outside
-// this list. The figma-surface-alignment gate reads this array's order.
+export { UsageEntry, type DesktopMonitorSummary } from './ui/sidebar-usage-entry.js'
+
+// ADR-0589 D1 / SUI-05 (restoring ADR-0491 D4 two-group IA, superseding ADR-0542 BR-05 flat order):
+// 搜索 stays ungrouped under 新任务; 「工作」 is the matter lifecycle (进行中 / 收件 / 成果);
+// 「资源」 holds tools & assets (专家 / 知识中心 / 扩展 / 自动化). 新任务 lives above this list.
+// The figma-surface-alignment gate verifies both order and group membership from this array.
 const navigation = [
-  { label: '搜索', icon: 'search' },
-  { label: '专家', icon: 'expert' },
-  { label: '知识中心', icon: 'book' },
-  { label: '扩展', icon: 'puzzle' },
-  { label: '收件', icon: 'bell' },
-  { label: '成果', icon: 'check' },
-  { label: '自动化', icon: 'clock' },
+  { label: '搜索', icon: 'search', group: null },
+  { label: '进行中', icon: 'progress', group: 'work' },
+  { label: '收件', icon: 'bell', group: 'work' },
+  { label: '成果', icon: 'check', group: 'work' },
+  { label: '专家', icon: 'expert', group: 'resources' },
+  { label: '知识中心', icon: 'book', group: 'resources' },
+  { label: '扩展', icon: 'puzzle', group: 'resources' },
+  { label: '自动化', icon: 'clock', group: 'resources' },
 ] as const
 
 export function ReadStatus({ state, retry, busy }: { readonly state: DesktopReadState; readonly retry: () => void; readonly busy: boolean }): ReactNode {
+  if (state.kind === 'read' && state.runtime.status === 'ready') return null
   let content: ReactNode
   switch (state.kind) {
     case 'loading': content = <><strong>{DESKTOP_COPY.shell.statusLoadingTitle}</strong><span>{DESKTOP_COPY.shell.statusLoadingHint}</span></>; break
@@ -42,79 +48,6 @@ export function ReadStatus({ state, retry, busy }: { readonly state: DesktopRead
     <div id="desktop-read-status" role="status" aria-live="polite">{content}</div>
     <button id="desktop-read-retry" className="text-button" aria-label="重试连接" disabled={busy || state.kind === 'loading'} onClick={retry}>{DESKTOP_COPY.common.retry}</button>
   </section>
-}
-
-
-/** ADR-0493 D13 (A02): the monitor facts the sidebar renders — steps plus optional real usage. */
-interface DesktopMonitorSummary {
-  readonly state: 'read' | 'unavailable'
-  readonly steps: { readonly state: string; readonly observedRecords: number }
-  readonly usage?: {
-    readonly uncachedInputTokens: number
-    readonly outputTokens: number
-    readonly cacheReadTokens: number | null
-    readonly cacheWriteTokens: number | null
-    readonly at: string
-  } | null
-  readonly contextUsage?: {
-    readonly systemTokens: number
-    readonly toolsTokens: number
-    readonly messageTokens: number
-    readonly at: string
-  } | null
-}
-
-export function UsageEntry({ page, monitor, onOpenUsage }: { readonly page?: Page; readonly monitor?: DesktopMonitorSummary; readonly onOpenUsage?: () => void } = {}): ReactNode {
-  const [open, setOpen] = useState(false)
-  const [note, setNote] = useState('')
-  const root = useRef<HTMLDivElement>(null)
-  const dialog = useRef<HTMLDivElement>(null)
-  const opener = useRef<HTMLButtonElement>(null)
-  const close = () => { setOpen(false); setNote(''); opener.current?.focus() }
-  // Navigating away must never leave the popover stuck over the sidebar navigation.
-  useEffect(() => { setOpen(false); setNote('') }, [page])
-  useEffect(() => {
-    if (!open) return
-    dialog.current?.querySelector<HTMLButtonElement>('button')?.focus()
-    // Both pointerdown and click: synthetic clicks and pointer-only presses outside the
-    // popover must both land on the close path.
-    const outside = (event: Event) => {
-      if (event.target instanceof Node && !root.current?.contains(event.target)) { setOpen(false); setNote('') }
-    }
-    document.addEventListener('pointerdown', outside)
-    document.addEventListener('click', outside)
-    return () => {
-      document.removeEventListener('pointerdown', outside)
-      document.removeEventListener('click', outside)
-    }
-  }, [open])
-  const monitorStatus = monitor?.state === 'read' ? `运行监控已读（记录 ${String(monitor.steps.observedRecords)} 条）` : null
-  // ADR-0493 D13 (A02): real token counts and context composition, shown only when recorded.
-  const usageLine = monitor?.usage === undefined || monitor.usage === null ? null
-    : `本轮 tokens：输入 ${String(monitor.usage.uncachedInputTokens)} · 输出 ${String(monitor.usage.outputTokens)}${monitor.usage.cacheReadTokens === null ? '' : ` · 缓存读 ${String(monitor.usage.cacheReadTokens)}`}`
-  const contextLine = monitor?.contextUsage === undefined || monitor.contextUsage === null ? null
-    : `上下文构成：系统 ${String(monitor.contextUsage.systemTokens)} · 工具 ${String(monitor.contextUsage.toolsTokens)} · 消息 ${String(monitor.contextUsage.messageTokens)}`
-  return <div className="usage-root" ref={root}
-    onKeyDown={open ? (event) => { if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); close() } } : undefined}>
-    <button type="button" ref={opener} className="sidebar-row" aria-label="用量" title="用量" aria-haspopup="dialog" aria-expanded={open}
-      onClick={() => { if (open) close(); else setOpen(true) }}><Icon name="chart" />用量</button>
-    {open ? <div className="small-menu usage-menu" ref={dialog} tabIndex={-1} role="dialog" aria-label="用量"
-      data-usage-monitor={monitor?.state ?? 'unverified'}>
-      <p className="usage-heading">套餐额度</p>
-      <p className="usage-row" role="status" data-reason="usage-provider-unavailable">{DESKTOP_COPY.shell.usageNotReady}</p>
-      {monitorStatus !== null ? <p className="usage-row">{monitorStatus}</p> : null}
-      {usageLine !== null ? <p className="usage-row" aria-label="本轮 tokens">{usageLine}</p> : null}
-      {contextLine !== null ? <p className="usage-row" aria-label="上下文构成">{contextLine}</p> : null}
-      <p className="usage-heading">资源包</p>
-      <p className="usage-row">{DESKTOP_COPY.shell.usageNotReady}</p>
-      <div className="usage-actions">
-        <button type="button" className="text-button" aria-label="用量详情"
-          disabled={onOpenUsage === undefined}
-          onClick={() => { if (onOpenUsage === undefined) { setNote(DESKTOP_COPY.shell.usageDetailUnavailable); return } setOpen(false); onOpenUsage() }}>查看详情</button>
-      </div>
-      {note !== '' ? <p className="usage-row" role="status">{note}</p> : null}
-    </div> : null}
-  </div>
 }
 
 type WorkspaceSummaryCard = { readonly bound: true; readonly title: string; readonly path: string } | { readonly bound: false }
@@ -278,10 +211,7 @@ export function AccountEntry({ account, navigate, preferences, diagnostics }: { 
           <small className="account-menu-status">账号：{identity}{runtime === null ? '' : ` · 服务：${runtime}`}</small>
         </div>
       </div>
-      <div className="sg-plan">
-        <strong>套餐状态</strong>
-        <p>{DESKTOP_COPY.shell.usageNotReady}</p>
-      </div>
+      <small className="account-menu-status">套餐状态：{DESKTOP_COPY.shell.accountPlanHint}</small>
       {account.read.kind === 'read' && (account.read.state.identityFailure === 'identity-refresh-unavailable'
         || account.read.state.identityFailure === 'identity-refresh-rejected')
         ? <p className="account-menu-status" role="status">会话自动续期失败，请重新登录。</p>
@@ -495,12 +425,6 @@ export function Sidebar({ page, navigate, account, preferences, workspaceTitle, 
   }, [hoveredWs])
   const positive = (count: number | null | undefined): number | null => count !== undefined && count !== null && count > 0 ? count : null
   const navBadge = (label: string): number | null => label === '收件' ? positive(inboxCount) : label === '进行中' ? positive(inProgressCount) : null
-  const row = (label: Page, icon: DesktopIconName, badge: number | null = null, trigger?: RefObject<HTMLButtonElement | null>) => <button type="button"
-    {...(trigger === undefined ? {} : { ref: trigger })}
-    className={`sidebar-row ${page === label ? 'active' : ''}`} aria-label={label} title={label}
-    aria-current={page === label ? 'page' : undefined} onClick={() => navigate(label)}><Icon name={icon} />{label}
-    {label === '搜索' ? <kbd className="sidebar-kbd">⌘K</kbd> : null}
-    {badge === null ? null : <span className="sidebar-badge" aria-label={`${String(badge)} 项`}>{String(badge)}</span>}</button>
   // Figma 25: 单击打开并标为已读（仅当投影 unread）；双击标题开重命名；右键开菜单；
   // 悬停把状态点让位给真实 updatedAt 与归档钮。draft 行（matterRef=null）不可交互。
   const renderMatterRow = (item: DesktopMatterListItem, showWorkspace = false) => {
@@ -558,12 +482,23 @@ export function Sidebar({ page, navigate, account, preferences, workspaceTitle, 
       </div>
       <div className="sidebar-primary">
         <button className={`sidebar-row new-task ${page === '新任务' ? 'active' : ''}`} aria-label="新任务" title="新任务" aria-current={page === '新任务' ? 'page' : undefined} onClick={() => navigate('新任务')}><Icon name="compose" />新任务<kbd className="sidebar-kbd">⌘N</kbd></button>
-        <div className="sidebar-group" role="group">
-          {navigation.map(item => <div key={item.label}>{row(item.label, item.icon,
-            navBadge(item.label), item.label === '搜索' ? searchTrigger : undefined)}</div>)}
-        </div>
+        <SidebarNavGroups
+          items={navigation.map((item): SidebarNavItemSpec => {
+            const badge = navBadge(item.label)
+            return {
+              label: item.label,
+              icon: item.icon,
+              group: item.group,
+              ...(badge === null ? {} : { badge }),
+              ...(item.label === '搜索'
+                ? { shortcut: '⌘K', ...(searchTrigger === undefined ? {} : { buttonRef: searchTrigger }) }
+                : {}),
+            }
+          })}
+          activeLabel={page}
+          onSelect={(label) => navigate(label as Page)}
+        />
         <div className="sidebar-divider" />
-        {row('进行中', 'progress', navBadge('进行中'))}
         <div className="sidebar-label"><button type="button" className="sidebar-label-link" aria-label="工作区" title="工作区" aria-current={page === '工作区' ? 'page' : undefined} onClick={() => navigate('工作区')}>工作区</button><span className="sidebar-label-actions">
           <button type="button" className="sidebar-label-link" aria-label="全部任务" onClick={() => navigate('全部任务')}>全部任务</button>
         </span></div>
