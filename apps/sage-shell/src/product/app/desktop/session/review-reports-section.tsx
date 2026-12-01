@@ -3,6 +3,7 @@ import { useState, type ReactNode } from 'react'
 import { EXPERT_REGISTRY } from '../../../expert-registry.generated.js'
 import type { DesktopReviewFinding, DesktopReviewReport, DesktopReviews } from '../client/client.js'
 import { postReview } from './review-directory.js'
+import { Icon } from '../ui/icons.js'
 import { explainRefusal } from '../ui/reason-copy.js'
 
 /** S023 + Wave 3 F03 (Figma 帧 23 · 2294:757..2297:14 内容审核一键改写闭环):
@@ -154,15 +155,22 @@ function ReportCard({ report, findings, busy, generatingReportId, onWrite, onApp
   const categoryCounts = new Map<string, number>()
   for (const finding of findings) categoryCounts.set(finding.category, (categoryCounts.get(finding.category) ?? 0) + 1)
 
-  return <article className="review-report" data-report-id={report.reportId}
+  return <article className="review-report sage-chat-card-l2 sage-review-card"
+    data-tone="brand"
+    data-report-id={report.reportId}
     data-rewrite-phase={isGenerating ? 'generating' : hasRewrittenVersion ? 'ready' : 'idle'}>
-    <header className="review-report-head">
+    <header className="review-report-head sage-chat-card-head">
       <div>
-        <h3>内容审核报告</h3>
+        <h3><Icon name="eye" size={14} /> 内容审核报告</h3>
         <p className="review-report-meta">
           {report.verdict} · {reportTime(report.createdAt)}
-          {report.artifactId === null ? '' : ` · 成果 ${report.artifactId}`}
         </p>
+        {report.artifactId !== null
+          ? <details className="sage-tech-detail" data-tech-detail="true">
+            <summary>查看技术详情</summary>
+            <span>{`artifact:${report.artifactId}`}</span>
+          </details>
+          : null}
       </div>
       <div className="review-report-side">
         <span className="review-report-state">{pendingCount === 0 ? '全部处理' : `${String(pendingCount)} 条待处理`}</span>

@@ -81,8 +81,8 @@ describe('delivery acceptance card (frame 08)', () => {
     vi.stubGlobal('fetch', fetcher)
     const container = mount({ artifacts: cards(2), matterRef: 'matter:one' })
     const section = container.querySelector('[aria-label="交付验收"]')!
-    expect(section.textContent).toContain('2 个候选产物')
-    expect(section.querySelectorAll('[aria-label="候选产物"] li')).toHaveLength(2)
+    expect(section.textContent).toContain('2 份成果')
+    expect(section.querySelectorAll('[aria-label="待验收成果"] li')).toHaveLength(2)
     expect(section.querySelectorAll('button')).toHaveLength(4)
     // A rendered transcript is not an acceptance: only an explicit click may call the route.
     expect(fetcher).not.toHaveBeenCalled()

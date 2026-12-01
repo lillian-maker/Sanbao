@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react'
 
 import type { DesktopArtifactCard, DesktopArtifacts } from '../client/client.js'
 import { decideDesktopAcceptance, type DesktopAcceptance, type DesktopAcceptanceDecideOutcome } from '../lifecycle-actions.js'
+import { Icon } from '../ui/icons.js'
 import { explainRefusal } from '../ui/reason-copy.js'
 
 /** 交付验收（帧 08）。
@@ -38,10 +39,25 @@ function noteText(note: DecisionNote): string {
   }
 }
 
-export function DeliveryAcceptanceCard({ artifacts, matterRef, acceptance, onDecided }: {
+export interface DeliverableContractItem {
+  readonly label: string
+  readonly satisfied: boolean
+  readonly required: boolean
+}
+
+export interface DeliverableContractCheck {
+  readonly items: readonly DeliverableContractItem[]
+}
+
+function hasMissingRequiredDeliverable(contract?: DeliverableContractCheck): boolean {
+  return contract !== undefined && contract.items.some((item) => item.required && !item.satisfied)
+}
+
+export function DeliveryAcceptanceCard({ artifacts, matterRef, acceptance, deliverableContract, onDecided }: {
   readonly artifacts?: DesktopArtifacts
   readonly matterRef?: string
   readonly acceptance?: DesktopAcceptance
+  readonly deliverableContract?: DeliverableContractCheck
   readonly onDecided?: () => void
 }): ReactNode {
   const [returningFor, setReturningFor] = useState<string | null>(null)
@@ -90,16 +106,40 @@ export function DeliveryAcceptanceCard({ artifacts, matterRef, acceptance, onDec
     setBusy(false)
   }
 
-  return <section className="control-card delivery-card" aria-label="交付验收">
-    <h3>交付验收</h3>
-    <p className="control-note">{`本轮观测到 ${String(artifacts.cards.length)} 个候选产物。仅在点击验收动作后记录结论。`}</p>
-    <ul className="workspace-list" aria-label="候选产物">
+  return <section className="control-card delivery-card sage-chat-card-l2 sage-delivery-card"
+    data-tone={hasMissingRequiredDeliverable(deliverableContract) ? 'warning' : 'brand'}
+    aria-label="交付验收">
+    <div className="sage-chat-card-head">
+      <h3><Icon name="check" size={14} /> 交付验收</h3>
+      <span className="sage-tone-badge" data-tone={hasMissingRequiredDeliverable(deliverableContract) ? 'warning' : 'brand'}>
+        {hasMissingRequiredDeliverable(deliverableContract) ? '不完整' : '待您验收的成果'}
+      </span>
+    </div>
+    <p className="control-note">{`本轮共生成 ${String(artifacts.cards.length)} 份成果 · 仅在点击验收后记录结论。`}</p>
+    {deliverableContract !== undefined && deliverableContract.items.length > 0
+      ? <div className="delivery-contract-check"
+        data-deliverable-incomplete={hasMissingRequiredDeliverable(deliverableContract) ? 'true' : 'false'}>
+        {hasMissingRequiredDeliverable(deliverableContract)
+          ? <p className="control-note" role="status">交付清单不完整：请先补齐必填项后再验收通过，或退回修改。</p>
+          : null}
+        <ul className="workspace-list" aria-label="交付完整度核对">
+          {deliverableContract.items.map((item) => <li key={item.label} className="matter-row">
+            <span>{item.label}</span>
+            <span className="sage-tone-badge" data-tone={item.satisfied ? 'success' : item.required ? 'warning' : 'brand'}>
+              {item.satisfied ? '已齐备' : item.required ? '必填缺失' : '选填待补'}
+            </span>
+          </li>)}
+        </ul>
+      </div>
+      : null}
+    <ul className="workspace-list" aria-label="待验收成果">
       {artifacts.cards.map(card => <li key={card.artifactId} className="matter-row delivery-candidate">
         <span className="delivery-candidate-name">{card.name}</span>
-        <span className="control-item-badge">{card.state === 'ready' ? '可预览' : card.state === 'absent' ? '已不存在' : '未确认'}</span>
+        <span className="control-item-badge">{card.state === 'ready' ? '可预览' : card.state === 'absent' ? '已不在原位置' : '正在确认'}</span>
         <span className="delivery-card-actions">
-          <button type="button" className="text-button" aria-label={`验收通过 ${card.name}`}
-            disabled={disabled} onClick={() => { void decide(card, 'accepted', '') }}>验收通过</button>
+          <button type="button" className="primary-button" aria-label={`验收通过 ${card.name}`}
+            disabled={disabled || hasMissingRequiredDeliverable(deliverableContract)}
+            onClick={() => { void decide(card, 'accepted', '') }}>验收通过</button>
           <button type="button" className="text-button" aria-label={`退回修改 ${card.name}`}
             disabled={disabled} aria-expanded={returningFor === card.artifactId}
             onClick={() => {

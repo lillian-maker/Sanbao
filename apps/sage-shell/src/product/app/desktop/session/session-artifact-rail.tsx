@@ -3,6 +3,8 @@ import { ArtifactVersionBrowser } from './artifact-version-browser.js'
 import type { DesktopArtifacts } from '../client/client.js'
 import { Icon } from '../ui/icons.js'
 import type { DesktopObserveOutcome } from './run-log.js'
+import { SessionRailTechDetail } from './session-rail-tech-detail.js'
+import { SessionSideChatDrawer, type SessionSideChatDrawerProps } from './session-side-chat-drawer.js'
 import type { DesktopTurnProcess } from './session.js'
 import { readGeneralToggle } from '../settings/settings-view.js'
 
@@ -191,9 +193,11 @@ function ArtifactVersionsEntry({ artifactId, name }: { readonly artifactId: stri
 }
 
 /** ADR-0300 + WP-3e: the right rail — task thread, artifacts, materials, and caller-supplied panels. */
-export function ArtifactRail({ title, turnProcess, artifacts, materialsContent, materialsCount, participants, companionBrowser, threadSections, trajectory, onArtifactOpen, onArtifactRetry, onArtifactClose, onArtifactFullscreen, onArtifactWindow, onObserve, observeBusy, observeNote }: {
+export function ArtifactRail({ title, turnProcess, turnStatusSummary, artifacts, materialsContent, materialsCount, participants, companionBrowser, threadSections, techDetailSections, sideChatDrawer, trajectory, onArtifactOpen, onArtifactRetry, onArtifactClose, onArtifactFullscreen, onArtifactWindow, onObserve, observeBusy, observeNote }: {
   readonly title: string
   readonly turnProcess?: DesktopTurnProcess
+  /** CUX-07: cross-turn summary synced with main-column TurnStatus in the 进度 header. */
+  readonly turnStatusSummary?: string | null
   /** Absent means the state slot was never read — NOT that there are no artifacts. The two
    *  must never be drawn the same way: an empty list under `read` is a fact, an absent slot
    *  is an open question. */
@@ -208,6 +212,10 @@ export function ArtifactRail({ title, turnProcess, artifacts, materialsContent, 
   readonly companionBrowser?: ReactNode | undefined
   /** Session-owned panels rendered as collapsible sections inside 进度 (see the type's doc). */
   readonly threadSections?: readonly ArtifactRailThreadSection[]
+  /** CUX-07: engineering sections folded inside collapsed 技术详情 instead of default view. */
+  readonly techDetailSections?: readonly ArtifactRailThreadSection[]
+  /** CUX-07: overlay side-chat drawer (?panel=side-chat), never occupying a rail tab slot. */
+  readonly sideChatDrawer?: SessionSideChatDrawerProps | null
   /** A1 trajectory view: the folded process nodes rendered flat inside 进度, above the
    *  collapsible auxiliary sections. Absent = no process projection was supplied. */
   readonly trajectory?: ReactNode
@@ -273,14 +281,22 @@ export function ArtifactRail({ title, turnProcess, artifacts, materialsContent, 
       id="artifact-rail-panel-thread" aria-labelledby="artifact-rail-tab-thread" hidden={shownTab !== 'thread'}>
       <h2>进度</h2>
       <p className="rail-thread-title">{title}</p>
+      {turnStatusSummary !== undefined && turnStatusSummary !== null && turnStatusSummary.trim() !== ''
+        ? <p className="rail-thread-status control-note" data-rail-turn-summary="true">{turnStatusSummary}</p>
+        : null}
       <p className="rail-thread-updated">{turnProcess?.endedAt !== null && turnProcess?.endedAt !== undefined
         ? `更新于 ${new Date(turnProcess.endedAt).toLocaleString('zh-CN', { hour12: false })}`
         : '尚无已结束回合'}</p>
       {trajectory}
-      {(threadSections ?? []).map((section) => <details key={section.id} className="rail-thread-tool">
-        <summary>{section.label}</summary>
-        {section.content}
-      </details>)}
+      {(threadSections ?? [])
+        .filter((section) => sideChatDrawer === undefined || sideChatDrawer === null ? true : section.id !== 'side-chats')
+        .map((section) => <details key={section.id} className="rail-thread-tool">
+          <summary>{section.label}</summary>
+          {section.content}
+        </details>)}
+      {techDetailSections !== undefined && techDetailSections.length > 0
+        ? <SessionRailTechDetail sections={techDetailSections} />
+        : null}
     </section>
     <section className="rail-section rail-artifacts" aria-label="成果" role="region"
       id="artifact-rail-panel-artifacts" aria-labelledby="artifact-rail-tab-artifacts" hidden={shownTab !== 'artifacts'}>
@@ -382,6 +398,9 @@ export function ArtifactRail({ title, turnProcess, artifacts, materialsContent, 
             </div>
             : null}
       </section>
+      : null}
+    {sideChatDrawer !== undefined && sideChatDrawer !== null
+      ? <SessionSideChatDrawer {...sideChatDrawer} />
       : null}
   </aside>
 }

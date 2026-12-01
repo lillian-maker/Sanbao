@@ -133,11 +133,12 @@ Phase C（实时与跨会话波 · L2 串行合入）：
 - **锁点**：无（不动 `session-view.tsx`）。
 - **停止条件**：发现对未接线路由的硬依赖。
 
-### CUX-05 · `SessionActionDock` 决策舱预制（审批 + `#scope` + 估算 9 态 + 澄清 + 额度提示）
+### CUX-05 · `SessionActionDock` 决策舱预制（审批 + `#scope` + 估算 9 态 + 澄清 + 额度提示）（已完成 `done` · 2026-12-01）
 
 - **依赖**：CUX-01、CUX-03。
 - **对应**：规格 §6（#9）；原型帧 `672:2`、`2736:*`、`2777:*`、`3311:4118`、`761:2`、`2687:*`；原 `C08`。
 - **允许文件**：`S/session-action-dock.tsx`（新）、`S/session-estimate-panel.tsx`（新，承载 9 态估算子视图）、`T/product-app/session-action-dock.spec.tsx`（新）。
+- **交付证据**：新建 `S/session-estimate-panel.tsx`（9 态+`rejected-direct` 诚实态不以 0 充数、`761:2` 本月额度用完引导卡）与 `S/session-action-dock.tsx`（`quota -> approval -> clarification -> lapsed` 优先级、`第 i / n 项`、`formatApprovalSummary` 三行摘要、`#scope` 展开与 `[data-tech-detail]`、`Escape` 拦截、失效卡「这项请求已失效」+`知道了`、无 handler 不渲染死按钮），`T/product-app/session-action-dock.spec.tsx`（5/5）全绿。
 - **实施方案**：
   1. 编写 `SessionActionDock` 独立组件：支持审批优先于澄清排队、`第 i / n 项` 指示器、三行说明（将要做什么 / 会影响什么 / 有效范围）、主按钮 `允许这一次`、次按钮 `不允许`、撤回按钮、`更多选项 ▾`（展开 `#scope` 作用域选择器）、技术详情折叠（含原始 `toolName`、token 估算原文、参数摘要）。
   2. 编写 `SessionEstimatePanel` 支持 `2736:*` / `2777:*` / `3311:*` 估算 9 态（待估算、核对中、估算完成、已批准、已拒绝待/已估算、估算暂不可用、修改范围、直接拒绝）与 `761:2` 本月额度用完引导卡，全部遵循诚实态（读不到不填 0）。
@@ -146,11 +147,12 @@ Phase C（实时与跨会话波 · L2 串行合入）：
 - **锁点**：无（暂不挂载进 `desktop-composer.tsx`）。
 - **停止条件**：把估算额度与本机 token 上限混为同一数据模型。
 
-### CUX-06 · 交付验收 8 态 / Playbook 4 态 / 审核 5 态 / 建议 / 空态组件升级预制
+### CUX-06 · 交付验收 8 态 / Playbook 4 态 / 审核 5 态 / 建议 / 空态组件升级预制（已完成 `done` · 2026-12-01）
 
 - **依赖**：CUX-01、CUX-04。
 - **对应**：规格 §6（#7, #8, #12, #15）；原型帧 `714:2`、`2038:2`、`2089:*`、`2239:*`、`687:2`、`2039:2`、`679:2`、`2294:*`、`2297:14`。
 - **允许文件**：`S/delivery-acceptance-card.tsx`、`S/review-reports-section.tsx`、`S/session-suggestions.tsx`（新）、`S/session-empty-state.tsx`（新）、`T/product-app/session-business-cards.spec.tsx`（新）。
+- **交付证据**：升级 `S/delivery-acceptance-card.tsx`（Level 2、`待您验收的成果`、`.primary-button`、`DeliverableContractCheck` 缺必填标「不完整」并仅阻断通过，保持 Playbook 4 态与无契约 4 按钮兼容）、升级 `S/review-reports-section.tsx`（Level 2 + `eye` 图标 + `artifactId` 迁入 `[data-tech-detail]`）、新建 `S/session-suggestions.tsx`（≤3 条 ≤24 字胶囊、非空草稿保护、禁用/未完成/空列表静默）与 `S/session-empty-state.tsx`（去占位旧文案、无数据时不伪造模板），`T/product-app/session-business-cards.spec.tsx`（4/4）及既有回归全绿。
 - **实施方案**：
   1. 升级 `DeliveryAcceptanceCard` 对齐 Level 2 卡片规范、卖家语（「待您验收的成果」）、预留可选 `deliverableContract?: { items: readonly { label: string; satisfied: boolean; required: boolean }[] }` 展示槽（缺必填时禁止验收通过并标「不完整」）；保持存为 Playbook 4 态闭环。
   2. 升级 `ReviewReportsSection` 对齐 Level 2 视觉，移除 `artifactId` 外露，保持「应用全部改写 → 正在生成 → 已生成 → 核对对比 + 逐条撤销」5 态。
@@ -159,11 +161,12 @@ Phase C（实时与跨会话波 · L2 串行合入）：
 - **锁点**：无。
 - **停止条件**：验收动作产生任何自动 effect（必须纯用户点击触发）。
 
-### CUX-07 · 右栏 6-Tab 收敛、成果自动预览 Hook 与侧聊覆层抽屉预制
+### CUX-07 · 右栏 6-Tab 收敛、成果自动预览 Hook 与侧聊覆层抽屉预制（已完成 `done` · 2026-12-01）
 
 - **依赖**：CUX-01、CUX-04。
 - **对应**：规格 §6（#14）；原型帧 `683:2`、`653:2`；原 `C09` / `C10`。
 - **允许文件**：`S/use-artifact-autopen.ts`（新）、`S/session-rail-tech-detail.tsx`（新）、`S/session-side-chat-drawer.tsx`（新）、`S/session-artifact-rail.tsx`、`T/product-app/session-rail-and-sidechat.spec.tsx`（新）。
+- **交付证据**：新建 `S/use-artifact-autopen.ts`（按 `matterRef` 内存记录首次 `ready` 自动打开与手动关闭防复弹）、`S/session-rail-tech-detail.tsx`（`[data-tech-detail]` 默认折叠收纳工程项且无字符图标）、`S/session-side-chat-drawer.tsx`（`[data-panel="side-chat"]` 覆层复用 `SideChatsSection`）并扩展 `S/session-artifact-rail.tsx`（同步 `turnStatusSummary`、不占 `ARTIFACT_RAIL_TAB_LIMIT = 6`），`T/product-app/session-rail-and-sidechat.spec.tsx`（3/3）及 `desktop-p2-gaps` / `desktop-side-chats` 全绿。
 - **实施方案**：
   1. 新建 `use-artifact-autopen.ts`：按 `matterRef` 在内存中记录「本会话已自动预览」与「用户已手动关闭」，确保首次出现 `ready` 成果自动触发打开右栏一次，关闭后不再自动弹出。
   2. 拆分 `session-rail-tech-detail.tsx`：收纳终端、后台任务、运行档案与协作流程（默认折叠「技术详情 ▸」）。
