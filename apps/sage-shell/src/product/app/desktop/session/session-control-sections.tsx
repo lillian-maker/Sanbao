@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { Icon } from '../ui/icons.js'
-import { toolVerb } from './session-copy.js'
+import { formatModelQueueRetry, toolVerb } from './session-copy.js'
 import { describeControlRefusal, type SessionControlResult } from './session-controls.js'
 import type { DesktopApprovalGrantScope, DesktopApprovals, DesktopClarificationAnswer, DesktopClarifications, DesktopModelQueue, DesktopToolResultField, DesktopToolResults } from './session.js'
 import { describeReasonFamily, explainRefusal } from '../ui/reason-copy.js'
@@ -317,7 +317,7 @@ export function ClarificationPendingCard({ card, onAnswer }: {
     })}
     {onAnswer !== undefined
       ? <div className="clarification-footer">
-        <button type="button" className="text-button" aria-label={submitLabel}
+        <button type="button" className="primary-button" aria-label={submitLabel}
           disabled={!answeredAll || busy}
           onClick={submit}>{submitLabel}</button>
       </div>
@@ -395,11 +395,23 @@ export function ModelQueueCard({ queue, onVerify }: {
   const label = { waiting: '等待模型响应', retrying: '正在重试', ready: '模型已就绪', unknown: '排队状态待确认' }[queue.verdict as 'waiting' | 'retrying' | 'ready' | 'unknown']
   return <section className="model-queue-card" aria-label="模型排队" data-queue-verdict={queue.verdict}>
     <strong>{label}</strong>
-    {queue.retries.map((retry) => <p className="queue-retry" key={retry.retryId}>
-      {retry.provider} · 第 {retry.attempt}{retry.maxAttempts === null ? '' : `/${retry.maxAttempts}`} 次 · {retry.failureCode}
-      {retry.started ? '（已重启）' : `（服务计划 ${formatDelayMs(retry.delayMs)} 后重试）`}
-    </p>)}
-    {queue.reason !== null ? <p className="queue-reason">{queue.reason}</p> : null}
+    {queue.retries.map((retry) => {
+      const copy = formatModelQueueRetry(retry, formatDelayMs)
+      return <div className="queue-retry" key={retry.retryId}>
+        <p>{copy.summary}</p>
+        <details className="sage-tech-detail" data-tech-detail="true">
+          <summary>查看技术详情</summary>
+          <span>{copy.techDetail}</span>
+        </details>
+      </div>
+    })}
+    {queue.reason !== null ? <>
+      <p className="queue-reason">排队状态暂时无法完整确认，请点击核对刷新。</p>
+      <details className="sage-tech-detail" data-tech-detail="true">
+        <summary>查看技术详情</summary>
+        <span>{queue.reason}</span>
+      </details>
+    </> : null}
     {queue.verifyOnly || queue.verdict === 'unknown'
       ? <button type="button" className="text-button" aria-label="核对排队状态" onClick={() => onVerify?.()}>核对</button>
       : null}

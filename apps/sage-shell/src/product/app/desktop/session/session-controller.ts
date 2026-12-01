@@ -2,8 +2,13 @@ import { describeControlRefusal } from './session-controls.js'
 import { explainRefusal } from '../ui/reason-copy.js'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { DesktopRead } from '../client/client.js'
-import { SUBMIT_GATE_SENTENCE, type DesktopSessionContext, type DesktopSessionAction } from './session.js'
-import { consumeSessionStream, queryDesktopAttemptStatus, submitDesktopSession, type SessionStreamReasoningBlock } from './session-transport.js'
+import { SUBMIT_GATE_SENTENCE, type DesktopSession, type DesktopSessionContext, type DesktopSessionAction } from './session.js'
+import { consumeSessionStream, queryDesktopAttemptStatus, submitDesktopSession } from './session-transport.js'
+import {
+  createSessionStreamBuffer,
+  type SessionStreamBuffer,
+  type SessionStreamBufferSnapshot,
+} from './session-stream-buffer.js'
 
 export type DesktopReadState = DesktopRead | { readonly kind: 'loading' }
 
@@ -20,6 +25,54 @@ function sameContext(left: DesktopSessionContext, right: DesktopSessionContext):
     && left.workspaceRef === right.workspaceRef && left.workspaceRoot === right.workspaceRoot
     && left.contextGeneration === right.contextGeneration && left.frameGeneration === right.frameGeneration
     && left.sessionId === right.sessionId
+}
+
+interface DurableStreamBaseline {
+  readonly matterRef: string
+  readonly fingerprint: string
+  readonly lastTurnEnd: string | null
+}
+
+function lastAssistantTextOf(session: DesktopSession): string {
+  const messages = session.messages ?? []
+  for (let index = messages.length - 1; index >= 0; index -= 1) {
+    const entry = messages[index]
+    if (entry?.role === 'assistant') return entry.text
+  }
+  return ''
+}
+
+function durableFingerprint(session: DesktopSession): string {
+  const messages = session.messages ?? []
+  const turns = session.turns ?? []
+  const assistantLength = lastAssistantTextOf(session).length
+  const lastTurn = turns[turns.length - 1]
+  const lastTurnTextLength = lastTurn === undefined
+    ? 0
+    : (lastTurn.parts ?? []).reduce((sum, part) => sum + (part.kind === 'text' ? part.text.length : 0), 0)
+  return `${session.lastTurnEnd ?? 'null'}|m:${String(messages.length)}:${String(assistantLength)}|t:${String(turns.length)}:${String(lastTurn?.runSeq ?? 'n')}:${String(lastTurn?.endKind ?? 'n')}:${String(lastTurnTextLength)}`
+}
+
+function isTurnSettledInProjection(
+  session: DesktopSession,
+  baseline: DurableStreamBaseline | null,
+  bufferedText: string | null,
+): boolean {
+  if (session.execution === 'executing') return false
+  if (baseline === null || baseline.matterRef !== session.context.matterRef) {
+    return session.lastTurnEnd !== null
+  }
+  if (durableFingerprint(session) !== baseline.fingerprint) return true
+  if (baseline.lastTurnEnd === null && session.lastTurnEnd !== null) return true
+  if (bufferedText !== null && bufferedText !== '' && lastAssistantTextOf(session).includes(bufferedText)) return true
+  return false
+}
+
+const IDLE_STREAM_SNAPSHOT: SessionStreamBufferSnapshot = {
+  phase: 'idle',
+  text: null,
+  reasoning: [],
+  matterRef: null,
 }
 
 export function useDesktopSession(readState: () => Promise<DesktopRead>) {
@@ -124,14 +177,30 @@ export function useDesktopSession(readState: () => Promise<DesktopRead>) {
     return () => clearTimeout(timer)
   }, [state, busy, refresh])
 
-  // ADR-0298: the live stream follows the executing window only — the subscription starts when
-  // a read reports the turn executing and ends (aborted) the moment it reports idle, paused or a
-  // different matter. Presentation only: the durable read still renders the final reply.
-  const [streamingText, setStreamingText] = useState<string | null>(null)
-  // Reasoning deltas accumulate per model block index so each 思考过程 block renders on its own.
-  const [streamingReasoning, setStreamingReasoning] = useState<readonly SessionStreamReasoningBlock[]>([])
+  // ADR-0298 + ADR-0585 CUX-02: rAF-batched live stream with Settling Bridge so stream EOF
+  // never flashes blank before the durable projection arrives.
+  const [streamSnapshot, setStreamSnapshot] = useState<SessionStreamBufferSnapshot>(IDLE_STREAM_SNAPSHOT)
   const streamingAbort = useRef<AbortController | null>(null)
+  const streamBaseline = useRef<DurableStreamBaseline | null>(null)
   const liveSession = state.kind === 'read' ? state.session : undefined
+  const liveSessionRef = useRef<DesktopSession | undefined>(liveSession)
+  liveSessionRef.current = liveSession
+  const bufferRef = useRef<SessionStreamBuffer | null>(null)
+  const ensureBuffer = useCallback((): SessionStreamBuffer => {
+    if (bufferRef.current === null) {
+      bufferRef.current = createSessionStreamBuffer({
+        onChange: (next) => {
+          if (mounted.current) setStreamSnapshot(next)
+        },
+      })
+    }
+    return bufferRef.current
+  }, [])
+  useEffect(() => () => {
+    bufferRef.current?.dispose()
+    bufferRef.current = null
+  }, [])
+
   const streamKey = liveSession !== undefined && liveSession.execution === 'executing'
     ? liveSession.context.matterRef
     : null
@@ -139,38 +208,71 @@ export function useDesktopSession(readState: () => Promise<DesktopRead>) {
     if (streamKey === null) {
       streamingAbort.current?.abort()
       streamingAbort.current = null
-      setStreamingText(null)
-      setStreamingReasoning([])
       return
     }
     if (streamingAbort.current !== null) return
     const abort = new AbortController()
     streamingAbort.current = abort
-    setStreamingText('')
-    setStreamingReasoning([])
+    const snapshotSession = liveSessionRef.current
+    streamBaseline.current = snapshotSession === undefined
+      ? null
+      : {
+          matterRef: snapshotSession.context.matterRef,
+          fingerprint: durableFingerprint(snapshotSession),
+          lastTurnEnd: snapshotSession.lastTurnEnd,
+        }
+    const buffer = ensureBuffer()
+    buffer.start(streamKey)
     void consumeSessionStream(abort.signal, (text) => {
       if (!mounted.current) return
-      setStreamingText(previous => (previous ?? '') + text)
+      buffer.pushText(text)
     }, (text, blockIndex) => {
       if (!mounted.current) return
-      setStreamingReasoning(previous => {
-        const position = previous.findIndex((block) => block.index === blockIndex)
-        if (position < 0) return [...previous, { index: blockIndex, text }]
-        return previous.map((block, at) => at === position ? { index: block.index, text: block.text + text } : block)
-      })
+      buffer.pushReasoning(text, blockIndex)
     }).finally(() => {
       if (streamingAbort.current === abort) {
         streamingAbort.current = null
-        // Presentation only: the live text clears and the next poll renders the durable fold.
-        setStreamingText(null)
-        setStreamingReasoning([])
+        const enteredSettling = buffer.enterSettling(() => {
+          if (mounted.current) void refresh('background')
+        })
+        if (enteredSettling && mounted.current) void refresh('background')
       }
     })
     return () => {
       abort.abort()
       if (streamingAbort.current === abort) streamingAbort.current = null
     }
-  }, [streamKey, refresh])
+  }, [streamKey, refresh, ensureBuffer])
+
+  useEffect(() => {
+    if (state.kind === 'loading') return
+    const buffer = bufferRef.current
+    if (buffer === null) return
+    const session = state.kind === 'read' ? state.session : undefined
+    if (session === undefined) {
+      buffer.reconcileDurable({
+        matterRef: null,
+        execution: 'idle',
+        streamBroken: false,
+        paused: false,
+        hasSettledTurn: false,
+      })
+      return
+    }
+    const buffered = buffer.snapshot().text
+    const baseline = streamBaseline.current
+    const settled = isTurnSettledInProjection(session, baseline, buffered)
+    buffer.reconcileDurable({
+      matterRef: session.context.matterRef,
+      execution: session.execution,
+      streamBroken: session.streamBroken,
+      paused: session.paused,
+      hasSettledTurn: settled,
+    })
+    if (session.execution !== 'executing' && settled) {
+      streamBaseline.current = null
+    }
+  }, [state])
 
   const retry = () => {
     if (inFlight.current !== null || stateRef.current.kind === 'loading') return
@@ -280,10 +382,15 @@ export function useDesktopSession(readState: () => Promise<DesktopRead>) {
   // sequence bumps) and re-pull even while the surface is loading — the retry guard above must
   // not swallow the withdrawal.
   const withdraw = () => {
+    streamingAbort.current?.abort()
+    streamingAbort.current = null
+    streamBaseline.current = null
+    bufferRef.current?.clear('idle')
     epoch.current += 1
     sequence.current += 1
     void refresh('foreground')
   }
   return { state, session, draft, changeDraft, notice, setNotice, busy, uncertain,
-    streamingText, streamingReasoning, refreshNow, retry, withdraw, actOnSession }
+    streamingText: streamSnapshot.text, streamingReasoning: streamSnapshot.reasoning, streamPhase: streamSnapshot.phase,
+    refreshNow, retry, withdraw, actOnSession }
 }

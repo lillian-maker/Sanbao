@@ -8,6 +8,10 @@ import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { DesktopSessionView, type DesktopSessionViewProps } from '../../src/product/app/desktop/session/session-view.js'
+import { ClarificationPendingCard, ModelQueueCard } from '../../src/product/app/desktop/session/session-control-sections.js'
+import { UserMessageItem } from '../../src/product/app/desktop/session/session-message-items.js'
+import { SessionParallelSubRunsCard } from '../../src/product/app/desktop/session/session-parallel-subruns.js'
+import { SessionReplyActions } from '../../src/product/app/desktop/session/session-reply-actions.js'
 import type { DesktopTurnStream } from '../../src/product/app/desktop/session/session-turns.js'
 
 const mounted: Array<() => void> = []
@@ -39,7 +43,11 @@ const SESSION_BANNED = [
   /\bbash\b/u, /\bapply_patch\b/u, /\btool\b/u, /\btoken(s)?\b/u, /\bKV\b/u, /\bCache\b/u,
   /\bsessionId\b/u, /\bcallId\b/u, /\brunSeq\b/u, /遥测/u, /KV Cache/u, /缓存命中/u,
   /会话 ?ID/u, /\/dream/u,
+  /\brequestId\b/u, /有效上下文指纹/u, /候选产物/u, /\bunsent\b/u, /\btoolCallId\b/u, /\bprovider\b/u,
+  /回执\s+[a-z0-9:-]{6,}/iu, /记录号\s+[a-z0-9:-]{4,}/iu,
 ]
+
+const BANNED_CHAR_ICONS = /[⑂⋯▾▸‹›]/u
 
 function visibleText(node: ParentNode): string {
   const clone = node.cloneNode(true) as HTMLElement
@@ -141,5 +149,149 @@ describe('session default-view banned-word gate (X-C04, ADR-0546 §6.3)', () => 
       ],
     })
     expectNoBannedWords(node, 'stream-broken state')
+  })
+
+  it('CUX-03: hides ModelQueue provider/failureCode and preserves primary CTA in ClarificationPendingCard', () => {
+    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+    act(() => {
+      root.render(createElement('div', null,
+        createElement(ModelQueueCard, {
+          queue: {
+            state: 'read',
+            verdict: 'retrying',
+            verifyOnly: false,
+            reason: 'rate-limit-window',
+            retries: [{
+              retryId: 'r-1', provider: 'provider:local', failureCode: 'rate-limited',
+              attempt: 2, maxAttempts: 3, delayMs: 5000, started: false,
+            }],
+          },
+        }),
+        createElement(ClarificationPendingCard, {
+          card: {
+            requestId: 'clar-1',
+            raisedAt: '2026-12-01T00:00:00Z',
+            run: null,
+            questions: [{
+              questionId: 'q1',
+              question: '目标站点？',
+              header: null,
+              detail: null,
+              options: [{ label: '美国站', description: null }],
+              multiSelect: false,
+              intentKind: null,
+              approveLabel: null,
+            }],
+          },
+          onAnswer: async () => ({ ok: true, code: null, receiptState: 'accepted' }),
+        }),
+      ))
+    })
+    mounted.push(() => { act(() => root.unmount()); host.remove() })
+
+    expectNoBannedWords(host, 'model-queue & clarification cards')
+    const defaultText = visibleText(host)
+    expect(defaultText).toContain('模型响应较慢，正在自动重连')
+    expect(defaultText).not.toContain('provider:local')
+    expect(defaultText).not.toContain('rate-limited')
+    expect(defaultText).not.toContain('rate-limit-window')
+    expect(host.querySelector('[data-tech-detail]')?.textContent).toContain('provider:local')
+    expect(host.querySelector('[data-tech-detail]')?.textContent).toContain('rate-limited')
+    expect(host.querySelector('.clarification-footer button.primary-button')?.textContent).toBe('发送答案')
+  })
+
+  it('CUX-03: cleans UserMessageItem unsent/fingerprint leaks and SessionReplyActions char icons', async () => {
+    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      if (url.includes('side')) return Response.json({ state: 'created', item: { sideChatId: 'side-secret-9', sessionId: 'sess-9', atSeq: 1, createdAt: '2026-12-01T00:00:00Z', execution: 'idle', lastTurnEnd: null } })
+      return Response.json({ state: 'accepted', requestId: 'req-secret-999' })
+    }))
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+    let latestNote = ''
+    const renderActionsAndUser = (menuOpen: boolean) => {
+      root.render(createElement('div', null,
+        createElement(UserMessageItem, {
+          text: '请核对价格\n<sage_context_bar>\n【EffectiveContext sha256:abcdef012345 · sources:workspace,memory:m1】\n</sage_context_bar>',
+          messageRef: 'msg-1',
+          initialRecord: {
+            editId: 'edit-9',
+            messageRef: 'msg-1',
+            originalText: '请核对价格',
+            activeVersion: 1,
+            versions: [{ version: 1, text: '修订价格', savedAt: '2026-12-01T00:00:00Z', requestId: 'req-edit-9', submission: 'unsent', submittedAt: null, code: null }],
+          },
+        }),
+        createElement(SessionReplyActions, {
+          text: '建议先核对利润表。',
+          matterRef: 'matter:one',
+          sessionId: 'sess-1',
+          forkTurn: 0,
+          flagControls: false,
+          assistantTurn: 0,
+          assistantFlagged: false,
+          onToggleAssistantFlag: () => {},
+          menuOpen,
+          onMenuOpenChange: () => {},
+          note: latestNote,
+          onNote: (next) => {
+            latestNote = next
+            act(() => renderActionsAndUser(menuOpen))
+          },
+          feedbackRequestId: null,
+          onFeedbackRequestId: () => {},
+        }),
+      ))
+    }
+    act(() => { renderActionsAndUser(true) })
+    mounted.push(() => { act(() => root.unmount()); host.remove() })
+
+    expectNoBannedWords(host, 'user message & reply actions initial')
+    expect(visibleText(host)).toContain('未发送')
+    expect(visibleText(host)).not.toMatch(BANNED_CHAR_ICONS)
+    expect(host.querySelector('button[aria-label="从回复新建侧聊"] svg')).not.toBeNull()
+    expect(host.querySelector('button[aria-label="更多回复操作"] svg')).not.toBeNull()
+
+    await act(async () => {
+      host.querySelector<HTMLButtonElement>('button[aria-label="评价回复"]')?.click()
+    })
+    expectNoBannedWords(host, 'after feedback vote')
+    expect(latestNote).not.toContain('req-secret-999')
+
+    await act(async () => {
+      host.querySelector<HTMLButtonElement>('button[aria-label="从回复新建侧聊"]')?.click()
+    })
+    expectNoBannedWords(host, 'after side chat fork')
+    expect(latestNote).not.toContain('side-secret-9')
+  })
+
+  it('CUX-04: hides machine toolCallId and sessionId in SessionParallelSubRunsCard default view', () => {
+    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+    act(() => {
+      root.render(createElement(SessionParallelSubRunsCard, {
+        sessionId: 'sess-main',
+        executing: false,
+        initialSubRuns: {
+          state: 'read',
+          parentSessionId: 'sess-main',
+          subRuns: [{ sessionId: 'sub-secret-88', toolCallId: 'call_secret_77', state: 'running', excerpt: '正在检索欧洲站点法规' }],
+        },
+      }))
+    })
+    mounted.push(() => { act(() => root.unmount()); host.remove() })
+
+    expectNoBannedWords(host, 'parallel subruns default view')
+    const defaultText = visibleText(host)
+    expect(defaultText).toContain('并行子任务 #1')
+    expect(defaultText).not.toContain('call_secret_77')
+    expect(defaultText).not.toContain('sub-secret-88')
+    expect(host.querySelector('[data-tech-detail]')?.textContent).toContain('call_secret_77')
   })
 })

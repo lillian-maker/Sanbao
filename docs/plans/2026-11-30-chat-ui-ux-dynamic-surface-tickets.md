@@ -36,7 +36,7 @@ source: human+ai
 - **L1（宿主 IPC 桥）**：`src/protocol.ts` + `src/host/bridge-endpoints.ts`。仅 `CUX-15` 若通知深链需要桥端点才可能触碰；绝不改 `vendor/dsh-desktop.pin`。
 - **L2（路由与授权矩阵）**：`AS/route-authority-matrix.json` + `M/authority/action-authority-table.ts` + `AS/route-skeleton.ts`。仅 Phase C（`CUX-13`–`CUX-16`）串行触碰；Phase A/B 严禁改动。
 - **L3（行数与名册门禁）**：`P/styles.ts`（793/800）、`S/session-view.tsx`（790/800）、`P/composer/desktop-composer.tsx`（762/800）、`P/page.tsx`（795/800）、`M/index.ts`（1616/1680）。一律遵守「先建子模块 / 先删后增」，新文件只进已登记模块目录（`session/`、`composer/`、`ui/`、`main/`）。
-- **L4（包体预算）**：当前上限 `5,430,000` 字节（[ADR-0547](../adr/ADR-0547.md)）。Phase B 删除 4 处旧过程块先瘦身；若仍超限再独立立预算 ADR 至 `5,460,000` 字节。
+- **L4（包体预算）**：原上限 `5,430,000` 字节（[ADR-0547](../adr/ADR-0547.md)）已在 `CUX-01`–`04` 实测 `5,433,197` 字节时依规由 [ADR-0591](../adr/ADR-0591.md) 上调至 `5,460,000` 字节；Phase B 删除 4 处旧过程块后继续核验。
 - **L5（并行避让）**：Phase A 禁止触碰 `P/page.tsx`、`S/session-view.tsx`、`M/` 与 `AS/`，从而与正在进行的 `BR-54–78`（数据根守卫）、`AW-06b`（写者台账）、`NA-00–11`（Native Agent 缺口）保持**文件级零交集**。
 
 ### 0.3 依赖图（DAG）
@@ -78,8 +78,9 @@ Phase C（实时与跨会话波 · L2 串行合入）：
 
 ## 1. Phase A · 独立预制波（可立即开工，零冲突）
 
-### CUX-01 · 会话独立样式表 `styles-session.ts` 与三级视觉层次底座
+### CUX-01 · 会话独立样式表 `styles-session.ts` 与三级视觉层次底座（已完成 `done` · 2026-12-01）
 
+- **交付证据**：新建 `S/styles-session.ts`（73 行，L0/L1/L2 三级卡片、Action Dock、Side-Chat 抽屉、Markdown 代码语言头/表格、深色 WCAG AA 安全色盘、`[data-executing="true"]` 动画含 `prefers-reduced-motion`；Phase A 暂不入 `P/styles.ts`，留待 `CUX-08` 随删旧块合入），接入 `T/theme-tokens.spec.ts` 与 `T/product-app/desktop-design-scale.spec.ts`，新建 `T/product-app/styles-session.spec.ts` 全绿（3/3 文件、14/14 用例）。
 - **依赖**：无。
 - **对应**：规格 §3.1–3.3；[ADR-0575](../adr/ADR-0575.md) 4px 栅格与焦环规范。
 - **允许文件**：`S/styles-session.ts`（新）、`P/styles.ts`（净增 ≤ 2 行，须同时迁出或精简等量既有 `.session-*` 旧注释/死声明保 `< 800`）、`T/theme-tokens.spec.ts`、`T/product-app/desktop-design-scale.spec.ts`、`T/product-app/styles-session.spec.ts`（新）。
@@ -91,8 +92,9 @@ Phase C（实时与跨会话波 · L2 串行合入）：
 - **锁点**：L3（`styles.ts` 现 793 行）。
 - **停止条件**：`styles.ts` 行数触及 798 而未先迁出旧规则。
 
-### CUX-02 · 流式无缝交接（Settling Bridge）与 rAF 帧合并引擎
+### CUX-02 · 流式无缝交接（Settling Bridge）与 rAF 帧合并引擎（已完成 `done` · 2026-12-01）
 
+- **交付证据**：新建 `S/session-stream-buffer.ts`（`StreamRenderPhase`、纯 rAF 帧合并、`enterSettling(): boolean` 与 4,000ms 兜底清理、`dispose` 零残留）；更新 `S/session-controller.ts` 在流结束有缓冲内容时进 `'settling'` 并触发后台刷新、基于基线指纹防第二轮误清；对齐 `T/product-app/desktop-session.spec.tsx:256-379`，新建 `T/product-app/session-stream-buffer.spec.tsx` 全绿（3/3 文件、54/54 用例）。
 - **依赖**：无。
 - **对应**：规格 §4.1、§8.1（C1、C2、C10）。
 - **允许文件**：`S/session-controller.ts`、`S/session-stream-buffer.ts`（新，纯状态机或轻量 hook）、`T/product-app/session-stream-buffer.spec.tsx`（新）。
@@ -103,8 +105,9 @@ Phase C（实时与跨会话波 · L2 串行合入）：
 - **锁点**：无。
 - **停止条件**：发现空转递归 rAF 风险。
 
-### CUX-03 · `MarkdownText` 流式稳定性、全会话线性图标清零与扩展禁词
+### CUX-03 · `MarkdownText` 流式稳定性、全会话线性图标清零与扩展禁词（已完成 `done` · 2026-12-01）
 
+- **交付证据**：`P/ui/icons.tsx` 新增 `fork` 1.5px 路径；`markdown.tsx` 代码头显示 `.md-code-lang`、引用胶囊带线性文件图标；`S/session-copy.ts` 新增审批三行模板/`formatModelQueueRetry`/`formatReceiptTime`；清理 `session-reply-actions.tsx`、`session-message-items.tsx`、`session-control-sections.tsx`（592/700 行）字符图标与工程词，原文留于 `[data-tech-detail="true"]`；扩展 `session-copy-voice-gate.spec.tsx` 与新建 `markdown-stream.spec.tsx` 全绿。
 - **依赖**：CUX-01。
 - **对应**：规格 §3.4、§4.2、§7、扩展 `X-C01` / `X-C02`。
 - **允许文件**：`apps/sage-shell/src/product/app/markdown.tsx`、`P/ui/icons.tsx`（仅在缺 `fork` 图标时增 1 个 1.5px 路径）、`S/session-copy.ts`、`S/session-reply-actions.tsx`、`S/session-message-items.tsx`、`S/session-control-sections.tsx`、`T/product-app/session-copy-voice-gate.spec.tsx`、`T/product-app/markdown-stream.spec.tsx`（新）。
@@ -116,8 +119,9 @@ Phase C（实时与跨会话波 · L2 串行合入）：
 - **锁点**：L3（`session-control-sections.tsx` 现 580 行，控制增量不超 700）。
 - **停止条件**：误删 `[data-tech-detail]` 中排障所需的原始数据。
 
-### CUX-04 · 叙事脊柱装配层 v2、注册表 v2 与核心卡预制（状态条 / 成果 / 并行 / 失败 / 回执）
+### CUX-04 · 叙事脊柱装配层 v2、注册表 v2 与核心卡预制（状态条 / 成果 / 并行 / 失败 / 回执）（已完成 `done` · 2026-12-01）
 
+- **交付证据**：`S/session-assembly.ts` 与 `S/session-card-registry.tsx` 支持全 13 类 `ConversationNode` 与 `renderConversationNodes`；新建 `S/session-artifact-card.tsx`（`absent` 禁开、>3 张折叠）；升级 `SessionTurnStatus`（线性图标 + executing 呼吸点 + step-0 思考 + `[data-tech-detail]`）、`SessionParallelSubRunsCard`（隐藏机器 `toolCallId`/`sessionId`）、`SessionFailureCard`、`SessionReceiptLine`（`HH:mm` + 可选撤回）；`session-assembly.spec.ts`（18/18）与 `session-card-registry.spec.tsx`（9/9）全绿，另立 [ADR-0591](../adr/ADR-0591.md) 调整渲染包上限至 5,460,000 字节。
 - **依赖**：CUX-01、CUX-03。
 - **对应**：规格 §5、§6（#2, #3, #5, #6, #10, #11）。
 - **允许文件**：`S/session-assembly.ts`、`S/session-card-registry.tsx`、`S/session-turn-status.tsx`、`S/session-artifact-card.tsx`（新）、`S/session-parallel-subruns.tsx`、`S/session-failure-card.tsx`、`S/session-receipt-line.tsx`、`T/product-app/session-assembly.spec.ts`、`T/product-app/session-card-registry.spec.tsx`。

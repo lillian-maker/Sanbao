@@ -145,3 +145,63 @@ const FAILURE_FALLBACK: FailureCopy = {
 export function failureCopy(code: string): FailureCopy {
   return FAILURE_COPY[code] ?? FAILURE_FALLBACK
 }
+
+/** CUX-03 (ADR-0585 §6 #9): 3-line seller summary for approval cards / Action Dock. */
+export interface ApprovalSummaryCopy {
+  readonly action: string
+  readonly scope: string
+  readonly impact: string
+}
+
+export function formatApprovalSummary(
+  toolName: string,
+  riskLevel: 'high' | 'medium' | 'low',
+  summaryBody: string,
+  workspaceRoot?: string,
+): ApprovalSummaryCopy {
+  const verb = toolVerb(toolName)
+  const trimmedBody = summaryBody.trim()
+  const action = trimmedBody === '' ? `${verb} · 需要你确认` : `${verb} · ${trimmedBody}`
+  const folderName = workspaceRoot === undefined || workspaceRoot === ''
+    ? '当前任务范围内'
+    : `受控工作区「${workspaceRoot.split('/').filter((segment) => segment !== '').pop() ?? workspaceRoot}」`
+  const impact = riskLevel === 'high'
+    ? '可能修改业务数据或执行本机操作，用量较高'
+    : riskLevel === 'medium'
+      ? '涉及单次文件或连接器操作，用量适中'
+      : '仅限只读查看或检索，用量较小'
+  return { action, scope: folderName, impact }
+}
+
+/** CUX-03 (ADR-0585 §6 #11): seller-facing retry copy for ModelQueueCard (raw provider/code stay in tech detail). */
+export interface ModelQueueRetryCopy {
+  readonly summary: string
+  readonly techDetail: string
+}
+
+export function formatModelQueueRetry(
+  retry: {
+    readonly provider: string
+    readonly failureCode: string
+    readonly attempt: number
+    readonly maxAttempts: number | null
+    readonly delayMs: number
+    readonly started: boolean
+  },
+  formatDelayMs: (ms: number) => string,
+): ModelQueueRetryCopy {
+  const maxText = retry.maxAttempts === null ? '' : `/${String(retry.maxAttempts)}`
+  const tail = retry.started ? '（已重启）' : `（服务计划 ${formatDelayMs(retry.delayMs)} 后重试）`
+  return {
+    summary: `模型响应较慢，正在自动重连（第 ${String(retry.attempt)}${maxText} 次）${tail}`,
+    techDetail: `${retry.provider} · ${retry.failureCode}`,
+  }
+}
+
+/** CUX-03 (ADR-0585 §6 #10): HH:mm receipt timestamp without raw requestId leaks. */
+export function formatReceiptTime(iso?: string | null): string | null {
+  if (iso === undefined || iso === null || iso.trim() === '') return null
+  const parsed = new Date(iso)
+  if (Number.isNaN(parsed.getTime())) return null
+  return `${String(parsed.getHours()).padStart(2, '0')}:${String(parsed.getMinutes()).padStart(2, '0')}`
+}

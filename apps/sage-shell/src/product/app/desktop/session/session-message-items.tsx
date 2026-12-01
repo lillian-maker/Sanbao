@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react'
+import { Icon } from '../ui/icons.js'
 import type { SessionStreamReasoningBlock } from './session-transport.js'
 import {
   resendDesktopSessionEdit,
@@ -34,7 +35,7 @@ export function ReasoningDisclosure({ block, running }: {
       onClick={() => setExpanded((value) => !value)}>
       <span className="reasoning-label">思考过程</span>
       {firstLine !== '' ? <span className="reasoning-summary"> · {firstLine}</span> : null}
-      <span className="reasoning-chevron" aria-hidden>{expanded ? '▾' : '▸'}</span>
+      <span className="reasoning-chevron" aria-hidden="true"><Icon name={expanded ? 'down' : 'right'} size={14} /></span>
     </button>
     {expanded ? <div className="reasoning-body">{block.text}</div> : null}
   </div>
@@ -101,13 +102,14 @@ export function UserMessageItem({
   // (0 = the durable message, k = edit ledger version k). No kernel branching; the resend/verify
   // acts below still address the ledger's active version.
   const [viewPos, setViewPos] = useState(0)
-  const [note, setNote] = useState('')
+  const [note, setNote] = useState<{ readonly text: string; readonly receiptId?: string } | null>(null)
+  const showNote = (nextText: string, receiptId?: string) => setNote(receiptId === undefined ? { text: nextText } : { text: nextText, receiptId })
 
   const runSave = async () => {
     if (busy || messageRef === null) return
     const trimmed = draft.trim()
     if (trimmed === '') {
-      setNote('编辑内容不能为空。')
+      showNote('编辑内容不能为空。')
       return
     }
     setBusy(true)
@@ -118,12 +120,12 @@ export function UserMessageItem({
         const v = outcome.record.versions.find((x) => x.version === outcome.record.activeVersion) ?? outcome.record.versions[outcome.record.versions.length - 1] ?? null
         setLatestVersion(v)
         setEditing(false)
-        setNote(`已保存编辑版本 v${String(outcome.record.activeVersion)}（原消息保持不变）。`)
+        showNote(`已保存编辑版本 v${String(outcome.record.activeVersion)}（原消息保持不变）。`)
         onChanged?.()
       } else if (outcome.kind === 'unknown') {
-        setNote('保存编辑版本未完成（网络或超时）。')
+        showNote('保存编辑版本未完成（网络或超时）。')
       } else {
-        setNote(explainRefusal('保存编辑版本被拒绝', outcome.code))
+        showNote(explainRefusal('保存编辑版本被拒绝', outcome.code))
       }
     } finally {
       setBusy(false)
@@ -134,14 +136,14 @@ export function UserMessageItem({
     if (busy || messageRef === null) return
     const trimmed = draft.trim()
     if (trimmed === '') {
-      setNote('编辑内容不能为空。')
+      showNote('编辑内容不能为空。')
       return
     }
     setBusy(true)
     try {
       const saved = await saveDesktopSessionEdit(messageRef, trimmed)
       if (saved.kind !== 'saved') {
-        setNote(saved.kind === 'unknown' ? '保存编辑版本未完成（网络或超时）。' : explainRefusal('保存编辑版本被拒绝', saved.code))
+        showNote(saved.kind === 'unknown' ? '保存编辑版本未完成（网络或超时）。' : explainRefusal('保存编辑版本被拒绝', saved.code))
         return
       }
       setRecord(saved.record)
@@ -150,17 +152,17 @@ export function UserMessageItem({
       if (resent.kind === 'recorded') {
         setLatestVersion(resent.version)
         if (resent.version.submission === 'accepted' || resent.version.submission === 'effective') {
-          setNote(`编辑版本 v${String(resent.version.version)} 已保存并重发（回执 ${resent.version.requestId}）。`)
+          showNote(`编辑版本 v${String(resent.version.version)} 已保存并重发`, resent.version.requestId)
         } else if (resent.version.submission === 'unknown') {
           recordRefusal('编辑版本重发结果未知', resent.version.code)
-          setNote(`编辑版本 v${String(resent.version.version)} 重发结果未知——请先点击「核对重发状态」，切勿直接重发。`)
+          showNote(`编辑版本 v${String(resent.version.version)} 重发结果未知——请先点击「核对重发状态」，切勿直接重发。`)
         } else {
-          setNote(`编辑版本 v${String(resent.version.version)} 状态：${SUBMISSION_LABEL[resent.version.submission]}。`)
+          showNote(`编辑版本 v${String(resent.version.version)} 状态：${SUBMISSION_LABEL[resent.version.submission]}。`)
         }
       } else {
         const v = saved.record.versions.find((x) => x.version === saved.record.activeVersion) ?? saved.record.versions[saved.record.versions.length - 1] ?? null
         setLatestVersion(v)
-        setNote(resent.kind === 'unknown' ? '已保存版本，但重发请求结果未知——请先点击「核对重发状态」。' : explainRefusal('重发编辑版本被拒绝', resent.code))
+        showNote(resent.kind === 'unknown' ? '已保存版本，但重发请求结果未知——请先点击「核对重发状态」。' : explainRefusal('重发编辑版本被拒绝', resent.code))
       }
       onChanged?.()
     } finally {
@@ -176,18 +178,18 @@ export function UserMessageItem({
       if (outcome.kind === 'recorded') {
         setLatestVersion(outcome.version)
         if (outcome.version.submission === 'accepted' || outcome.version.submission === 'effective') {
-          setNote(`编辑版本 v${String(outcome.version.version)} 已重发（回执 ${outcome.version.requestId}）。`)
+          showNote(`编辑版本 v${String(outcome.version.version)} 已重发`, outcome.version.requestId)
         } else if (outcome.version.submission === 'unknown') {
           recordRefusal('编辑版本重发结果未知', outcome.version.code)
-          setNote(`编辑版本 v${String(outcome.version.version)} 重发结果未知——请先点击「核对重发状态」，切勿直接重发。`)
+          showNote(`编辑版本 v${String(outcome.version.version)} 重发结果未知——请先点击「核对重发状态」，切勿直接重发。`)
         } else {
-          setNote(`编辑版本 v${String(outcome.version.version)} 状态：${SUBMISSION_LABEL[outcome.version.submission]}。`)
+          showNote(`编辑版本 v${String(outcome.version.version)} 状态：${SUBMISSION_LABEL[outcome.version.submission]}。`)
         }
         onChanged?.()
       } else if (outcome.kind === 'unknown') {
-        setNote('重发请求结果未知（网络或超时）——请先点击「核对重发状态」。')
+        showNote('重发请求结果未知（网络或超时）——请先点击「核对重发状态」。')
       } else {
-        setNote(explainRefusal('重发编辑版本被拒绝', outcome.code))
+        showNote(explainRefusal('重发编辑版本被拒绝', outcome.code))
       }
     } finally {
       setBusy(false)
@@ -202,12 +204,12 @@ export function UserMessageItem({
       if (outcome.kind === 'checked') {
         setLatestVersion(outcome.version)
         if (outcome.code !== null) recordRefusal('核对编辑版本', outcome.code)
-        setNote(`核对完成：版本 v${String(outcome.version.version)} 状态为${SUBMISSION_LABEL[outcome.version.submission]}。`)
+        showNote(`核对完成：版本 v${String(outcome.version.version)} 状态为${SUBMISSION_LABEL[outcome.version.submission]}。`)
         onChanged?.()
       } else if (outcome.kind === 'unknown') {
-        setNote('核对未完成（网络或超时）。')
+        showNote('核对未完成（网络或超时）。')
       } else {
-        setNote(explainRefusal('核对被拒绝', outcome.code))
+        showNote(explainRefusal('核对被拒绝', outcome.code))
       }
     } finally {
       setBusy(false)
@@ -231,16 +233,19 @@ export function UserMessageItem({
     {record !== null && versionCount > 1
       ? <div className="user-message-version-nav" aria-label={`历史版本「${excerpt}」`}>
         <button type="button" className="text-button" aria-label={`上一个版本「${excerpt}」`} disabled={busy || position === 0}
-          onClick={() => setViewPos(position - 1)}>‹</button>
+          onClick={() => setViewPos(position - 1)}><Icon name="back" size={14} /></button>
         <span className="control-item-badge">{position === 0 ? '原文' : `v${String(viewingVersion?.version ?? '')}`} {String(position + 1)}/{String(versionCount)}</span>
         <button type="button" className="text-button" aria-label={`下一个版本「${excerpt}」`} disabled={busy || position >= versionCount - 1}
-          onClick={() => setViewPos(position + 1)}>›</button>
+          onClick={() => setViewPos(position + 1)}><Icon name="right" size={14} /></button>
       </div>
       : null}
     {ecHash !== null
-      ? <div className="effective-context-chip" aria-label={`有效上下文指纹 ${ecHash}`} data-context-hash={ecHash}>
-        上下文来源 {String(ecSources.length)} 项（{ecSources.slice(0, 3).join(', ')}{ecSources.length > 3 ? '…' : ''}）
-      </div>
+      ? <details className="effective-context-chip sage-tech-detail" aria-label="本次参考范围详情" data-context-hash={ecHash}>
+        <summary>已载入参考范围（{String(ecSources.length)} 项）</summary>
+        <span className="sage-tech-inline" data-tech-detail="true">
+          {`有效上下文指纹 ${ecHash}${ecSources.length > 0 ? ` · ${ecSources.slice(0, 3).join(', ')}${ecSources.length > 3 ? '…' : ''}` : ''}`}
+        </span>
+      </details>
       : null}
     {memoryRecallCount > 0 || memoryRecallFailed
       ? <div className="effective-context-chip" data-memory-recall={memoryRecallFailed ? 'failed' : String(memoryRecallCount)}>
@@ -256,7 +261,7 @@ export function UserMessageItem({
         disabled={busy}
         onClick={() => {
           setBusy(true)
-          void onToggleFlag().then((message) => { setNote(message); setBusy(false) }, () => { setNote('标记结果未知——请核对后重试。'); setBusy(false) })
+          void onToggleFlag().then((message) => { showNote(message); setBusy(false) }, () => { showNote('标记结果未知——请核对后重试。'); setBusy(false) })
         }}>{flagged ? '取消重要' : '标为重要'}</button>
       : null}
     {flagged ? <MessageFlagBadge /> : null}
@@ -275,13 +280,18 @@ export function UserMessageItem({
       : null}
     {record !== null
       ? <div className="user-message-versions" aria-label={`消息编辑版本 ${record.editId}`}>
-        <span className="control-item-badge">版本 v{String(latestVersion?.version ?? record.activeVersion)} · {latestVersion?.submission ?? 'unsent'}</span>
+        <span className="control-item-badge">版本 v{String(latestVersion?.version ?? record.activeVersion)} · {SUBMISSION_LABEL[latestVersion?.submission ?? 'unsent']}</span>
         {latestVersion?.submission !== 'unknown'
           ? <button type="button" className="text-button" aria-label={`重发编辑版本 v${String(record.activeVersion)}`} data-edit-id={record.editId} disabled={busy} onClick={() => { void runResend() }}>重发此版本</button>
           : null}
         <button type="button" className="text-button" aria-label={`核对编辑版本 ${record.editId}`} disabled={busy} onClick={() => { void runVerify() }}>核对重发状态</button>
       </div>
       : null}
-    {note !== '' ? <p className="control-note" role="status">{note}</p> : null}
+    {note !== null
+      ? <p className="control-note" role="status">
+        {note.text}
+        {note.receiptId !== undefined ? <><span className="sage-tech-inline" data-tech-detail="true">{`（回执 ${note.receiptId}）`}</span>。</> : null}
+      </p>
+      : null}
   </div>
 }

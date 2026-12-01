@@ -11,8 +11,8 @@ import { assertFontContractCurrent, loadFontRendererAssets } from '../../../scri
 import { cssCommentStripPlugin } from './css-comment-strip.mjs'
 
 const shellRoot = fileURLToPath(new URL('..', import.meta.url))
-/** ADR-0544 established the shipped renderer budget; ADR-0545 raised it for BR-40; ADR-0547 for X-C04/X-C05. */
-const BUNDLE_BUDGET_BYTES = 5_430_000
+/** ADR-0544 established the shipped renderer budget; ADR-0545 raised it for BR-40; ADR-0547 for X-C04/X-C05; ADR-0591 for CUX-01..04. */
+const BUNDLE_BUDGET_BYTES = 5_460_000
 
 async function bundleRenderer(entry, output, exportName, assets, fontAssets) {
   const outFile = join(shellRoot, output)

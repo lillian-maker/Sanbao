@@ -52,7 +52,7 @@ export function SessionReplyActions({
           void submitDesktopFeedback({ text: `评价回复：${text.slice(0, 120) || '空回复'}` }).then((outcome) => {
             if (outcome.kind === 'accepted') {
               onFeedbackRequestId(outcome.requestId)
-              onNote(`已记录评价（记录号 ${outcome.requestId}，保存在本机）。`)
+              onNote('已记录你的评价，保存在本机。')
             } else {
               onNote('暂不能保存评价，请稍后重试。')
             }
@@ -66,7 +66,7 @@ export function SessionReplyActions({
           }
           void createDesktopSideChat(matterRef).then((outcome) => {
             if (outcome.kind === 'created') {
-              onNote(`已从当前回复新建侧聊 ${outcome.item.sideChatId}。`)
+              onNote('已从当前回复新建侧聊。')
               onSideChatChanged?.()
             } else if (outcome.kind === 'unknown') {
               onNote('新建侧聊超时了，请刷新核对。')
@@ -74,11 +74,11 @@ export function SessionReplyActions({
               onNote(explainRefusal('新建侧聊没成功', outcome.code))
             }
           })
-        }}>⑂</button>
+        }}><Icon name="fork" size={16} /></button>
       <div className="reply-more-wrap">
         <button type="button" className="icon-button" aria-label="更多回复操作"
           aria-expanded={menuOpen}
-          onClick={() => onMenuOpenChange(!menuOpen)}><span className="icon-button-text">更多</span>⋯</button>
+          onClick={() => onMenuOpenChange(!menuOpen)}><span className="icon-button-text">更多</span><Icon name="more" size={16} /></button>
         {menuOpen
           ? <div className="small-menu reply-more-menu" role="menu" aria-label="更多回复操作菜单">
             <button type="button" role="menuitem" onClick={() => {
@@ -86,7 +86,7 @@ export function SessionReplyActions({
               void submitDesktopFeedback({ text: `反馈回复：${text.slice(0, 120) || '空回复'}` }).then((outcome) => {
                 if (outcome.kind === 'accepted') {
                   onFeedbackRequestId(outcome.requestId)
-                  onNote(`已提交回复反馈（回执 ${outcome.requestId}；仅保存在本机，遥测未启用）。`)
+                  onNote('已保存你的回复反馈，仅保存在本机。')
                 } else if (outcome.kind === 'unavailable') {
                   onNote(explainRefusal('反馈未提交', outcome.code, '未提交任何内容。'))
                 } else if (outcome.kind === 'unknown') {
@@ -122,7 +122,7 @@ export function SessionReplyActions({
       {feedbackRequestId !== null
         ? <button type="button" className="text-button" aria-label="核对反馈回执" onClick={() => {
           void verifyDesktopFeedback(feedbackRequestId).then((v) => {
-            if (v.kind === 'accepted') onNote(`反馈已保存（${v.requestId}）。`)
+            if (v.kind === 'accepted') onNote('反馈已保存，保存在本机。')
             else if (v.kind === 'refused') onNote(explainRefusal('核对反馈没成功', v.code))
             else onNote(v.kind === 'unavailable' ? explainRefusal('暂时查不到反馈记录', v.code) : '没查到反馈结果，请稍后重试。')
           })

@@ -204,4 +204,75 @@ describe('key stability (C05 acceptance)', () => {
     const suggestions = nodes.find((node) => node.kind === 'suggestions')
     expect(suggestions?.key).toBe('suggestions:1')
   })
+
+  it('CUX-04: assembles all 13 ConversationNode kinds deterministically and keeps reserved advisor/warning slots optional', () => {
+    const rich = turn({
+      parts: [
+        { kind: 'user', requestId: 'req-rich', text: '生成站点报告', files: [], seq: 0 },
+        { kind: 'reasoning', turn: 1, step: 0, text: '先查清各站点毛利。', interrupted: false, seq: 1 },
+        { kind: 'tool', callId: 'c-rich', name: 'bash', file: 'calc.sh', turn: 1, step: 1,
+          state: 'done', startedAt: 1_100, endedAt: 1_200, added: 4, removed: 2, hunks: [],
+          resultType: null, resultText: null, seq: 2 },
+        { kind: 'text', turn: 1, step: 2, text: '站点报告已生成。', interrupted: false, seq: 3 },
+      ],
+    })
+    const nodes = assembleConversation({
+      executing: false,
+      turns: [rich],
+      historyGap: { beforeSeq: 12, hiddenCount: 8 },
+      artifacts: [{ artifactId: 'art-1', name: '利润表.csv', kind: 'csv', bytes: 2048, state: 'ready' }],
+      parallelSubRuns: {
+        state: 'read',
+        parentSessionId: 'sess-main',
+        subRuns: [{ sessionId: 'sub-1', toolCallId: 'call_1', state: 'completed', excerpt: '已完成核对' }],
+      },
+      deliveryAcceptance: {
+        matterRef: 'matter-1',
+        summary: '1 份成果待确认',
+        verdict: 'pending',
+        items: [{ name: '利润表.csv', state: 'ready' }],
+      },
+      reviewReport: {
+        report: {
+          reportId: 'rep-1',
+          matterId: 'matter-1',
+          artifactId: 'art-1',
+          verdict: '待处理',
+          expertIds: [],
+          createdAt: '2026-12-01T00:00:00Z',
+          updatedAt: '2026-12-01T00:00:00Z',
+        },
+        findings: [],
+      },
+      modelQueue: { state: 'read', verdict: 'retrying', retries: [], verifyOnly: false, reason: 'rate-limit' },
+      commandResult: { command: '/help', title: '快捷指令清单', body: '可用指令已列出。', status: 'ok' },
+      approvalReceipts: [{ requestId: 'ap-10', outcome: 'allowed-once', submittedAt: '2026-12-01T08:15:00Z', verifyOnly: false, withdrawable: true }],
+      suggestions: ['继续看德国站'],
+      mgtAdvisor: true,
+      localTokenWarning: '本轮本地用量已接近上限',
+    })
+
+    const kinds = new Set(nodes.map((node) => node.kind))
+    expect(kinds).toEqual(new Set([
+      'history-gap', 'user', 'turn-status', 'answer', 'artifact',
+      'parallel-subruns', 'delivery-acceptance', 'review-report',
+      'model-queue', 'command-result', 'receipt', 'suggestions',
+    ]))
+    expect(new Set(nodes.map((node) => node.key)).size).toBe(nodes.length)
+
+    const turnStatus = nodes.find((node) => node.kind === 'turn-status')
+    expect(turnStatus?.reasoning).toHaveLength(1)
+    expect(turnStatus?.stats.artifactsMade).toBe(1)
+
+    const answer = nodes.find((node) => node.kind === 'answer')
+    expect(answer?.mgtAdvisor).toBe(true)
+    expect(answer?.localTokenWarning).toBe('本轮本地用量已接近上限')
+
+    const withFailure = assembleConversation({
+      executing: false,
+      turns: [turn({ endKind: 'error', endedAt: 2_000, endError: { code: 'TIMEOUT', message: 'raw upstream error' } })],
+    })
+    const failure = withFailure.find((node) => node.kind === 'failure')
+    expect(failure?.techDetail).toBe('raw upstream error')
+  })
 })

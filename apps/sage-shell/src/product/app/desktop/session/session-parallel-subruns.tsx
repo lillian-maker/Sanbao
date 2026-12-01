@@ -1,11 +1,10 @@
 /**
- * F02b (Figma 帧 06 · 680:2 并行工作卡): Inline parallel subagent child-runs card inside the session stream.
- *
- * Reads `fetchSessionSubRuns()` (`POST /.sage/session/history` `{ action: 'sub-runs' }`) when the
- * turn stream indicates subagent activity (`hasSubagentClue`) or when `initialSubRuns` is supplied,
- * avoiding unsolicited background fetches on plain single-agent turns.
+ * F02b + CUX-04 (Figma 帧 06 · 680:2 并行工作卡): Inline parallel subagent child-runs card.
+ * Keeps raw machine toolCallId / sessionId values inside `[data-tech-detail="true"]` while
+ * preserving readable Chinese task descriptions in default visible copy.
  */
 import { useEffect, useState, type ReactNode } from 'react'
+import { Icon } from '../ui/icons.js'
 import { fetchSessionSubRuns, type DesktopSubRun, type DesktopSubRuns } from '../lifecycle-actions.js'
 
 const SUBRUN_STATE_LABEL: Readonly<Record<DesktopSubRun['state'], string>> = {
@@ -15,16 +14,32 @@ const SUBRUN_STATE_LABEL: Readonly<Record<DesktopSubRun['state'], string>> = {
   unreadable: '未读出',
 }
 
+function isMachineIdentifier(value: string): boolean {
+  const trimmed = value.trim()
+  if (trimmed === '') return true
+  if (/^(?:call|tool|sub|tc|run|ses)[_:-][a-z0-9_-]+$/iu.test(trimmed)) return true
+  return /^[a-z0-9_.:-]+$/iu.test(trimmed) && !/\s/u.test(trimmed)
+}
+
+function subRunDisplayTitle(item: DesktopSubRun, index: number): string {
+  if (item.toolCallId !== '' && !isMachineIdentifier(item.toolCallId)) {
+    return `子任务 · ${item.toolCallId}`
+  }
+  return `并行子任务 #${String(index + 1)}`
+}
+
 export function SessionParallelSubRunsCard({
   sessionId,
   executing,
   hasSubagentClue = false,
   initialSubRuns,
+  onSelectSession,
 }: {
   readonly sessionId?: string | null | undefined
   readonly executing: boolean
   readonly hasSubagentClue?: boolean | undefined
   readonly initialSubRuns?: DesktopSubRuns | undefined
+  readonly onSelectSession?: (subSessionId: string) => void
 }): ReactNode {
   const [subRuns, setSubRuns] = useState<DesktopSubRuns | null>(initialSubRuns ?? null)
   const [expandedIds, setExpandedIds] = useState<ReadonlySet<string>>(new Set())
@@ -57,18 +72,21 @@ export function SessionParallelSubRunsCard({
   }
 
   return (
-    <section className="usage-card session-parallel-subruns" aria-label="并行工作卡">
-      <header className="settings-observed-row">
-        <strong>{`并行子任务 · ${String(subRuns.subRuns.length)}`}</strong>
+    <section className="usage-card session-parallel-subruns sage-chat-card-l2 sage-parallel-subruns"
+      data-node-kind="parallel-subruns"
+      data-tone="brand"
+      aria-label="并行工作卡">
+      <header className="settings-observed-row sage-chat-card-head">
+        <strong><Icon name="team" size={14} /> {`并行子任务 · ${String(subRuns.subRuns.length)}`}</strong>
         <small className="page-note">
           {runningCount > 0 ? `${String(runningCount)} 项正在并行执行` : '全部子任务已结束'}
         </small>
       </header>
       <ul className="workspace-list" aria-label="并行子任务列表">
-        {subRuns.subRuns.map((item: DesktopSubRun) => {
+        {subRuns.subRuns.map((item: DesktopSubRun, index: number) => {
           const open = expandedIds.has(item.sessionId)
           const statusLabel = SUBRUN_STATE_LABEL[item.state]
-          const title = item.toolCallId !== '' ? `子任务 · ${item.toolCallId}` : `子任务 ${item.sessionId.slice(0, 8)}`
+          const title = subRunDisplayTitle(item, index)
           return (
             <li key={item.sessionId} className="matter-row" data-subrun-id={item.sessionId} data-subrun-status={item.state}>
               <div className="settings-observed-row">
@@ -76,7 +94,14 @@ export function SessionParallelSubRunsCard({
                   <strong>{title}</strong>
                   {item.excerpt !== null && item.excerpt !== '' && !open ? <small>{item.excerpt}</small> : null}
                 </span>
-                <span className="control-item-badge">{statusLabel}</span>
+                <span className="control-item-badge sage-tone-badge"
+                  data-tone={item.state === 'completed' ? 'success' : item.state === 'failed' ? 'danger' : 'brand'}>
+                  {statusLabel}
+                </span>
+                {onSelectSession !== undefined
+                  ? <button type="button" className="text-button" aria-label={`定位参与者 ${title}`}
+                    onClick={() => onSelectSession(item.sessionId)}>跳转参与者</button>
+                  : null}
                 {item.excerpt !== null && item.excerpt !== '' ? (
                   <button
                     type="button"
@@ -91,6 +116,10 @@ export function SessionParallelSubRunsCard({
               {open && item.excerpt !== null ? (
                 <pre className="knowledge-entry-full">{item.excerpt}</pre>
               ) : null}
+              <details className="sage-tech-detail" data-tech-detail="true">
+                <summary>查看技术详情</summary>
+                <span>{item.toolCallId !== '' ? `${item.toolCallId} · ${item.sessionId}` : item.sessionId}</span>
+              </details>
             </li>
           )
         })}

@@ -253,9 +253,12 @@ describe('default desktop session submission lifecycle', () => {
     expect(input.value).toBe('不能重复的请求')
   })
 
-  it('renders the live stream while the turn executes and clears it when the stream closes (ADR-0298)', async () => {
+  it('renders the live stream while the turn executes and settles onto the durable projection when the stream closes (ADR-0298 / CUX-02)', async () => {
     const encoder = new TextEncoder()
     let streamBody!: ReadableStreamDefaultController<Uint8Array>
+    const flushFrame = () => act(async () => {
+      await new Promise<void>((resolve) => { requestAnimationFrame(() => resolve()) })
+    })
     const fetcher = vi.fn(async (url: string) => {
       if (url === '/.sage/session/stream') {
         return new Response(new ReadableStream<Uint8Array>({
@@ -270,18 +273,29 @@ describe('default desktop session submission lifecycle', () => {
       ...payload,
       sessionChannel: { ...payload.sessionChannel, execution: 'executing', lastTurnEnd: null },
     })
-    const { container } = await mount(async () => executing)
+    const settled = classifyDesktopState({
+      ...payload,
+      sessionChannel: { ...payload.sessionChannel, execution: 'idle', lastTurnEnd: 'completed' },
+    })
+    let current = executing
+    const { container, render } = await mount(async () => current)
     expect(fetcher.mock.calls.some(([url]) => url === '/.sage/session/stream')).toBe(true)
 
-    // ADR-0299: a heading arriving mid-stream renders as a heading, as the observed product does.
+    // ADR-0299 + CUX-02: rAF merges frame deltas and renders live headings immediately on frame tick.
     await act(async () => { streamBody.enqueue(encoder.encode('data: {"text":"## 半标题\\n- 一项"}\n\n')) })
+    await flushFrame()
     const live = container.querySelector('.streaming-message')
     expect(live?.textContent).toContain('半标题')
     expect(live?.querySelector('h2')?.textContent).toBe('半标题')
     expect(live?.querySelector('li')?.textContent).toBe('一项')
 
-    // The stream ends at the turn end: the live text is presentation only and clears at once.
+    // CUX-02 Settling Bridge: while durable poll still reports executing, live text stays visible (zero blank flash).
     await act(async () => { streamBody.close() })
+    expect(container.querySelector('.streaming-message')?.textContent).toContain('半标题')
+
+    // Once durable projection settles to idle, presentation-only stream buffer clears.
+    current = settled
+    await render(async () => current)
     expect(container.querySelector('.streaming-message')).toBeNull()
   })
 
@@ -292,6 +306,9 @@ describe('default desktop session submission lifecycle', () => {
     // Asserting only the success case would leave "we skip malformed frames" as a comment.
     const encoder = new TextEncoder()
     let streamBody!: ReadableStreamDefaultController<Uint8Array>
+    const flushFrame = () => act(async () => {
+      await new Promise<void>((resolve) => { requestAnimationFrame(() => resolve()) })
+    })
     const fetcher = vi.fn(async (url: string) => {
       if (url === '/.sage/session/stream') {
         return new Response(new ReadableStream<Uint8Array>({
@@ -306,10 +323,16 @@ describe('default desktop session submission lifecycle', () => {
       ...payload,
       sessionChannel: { ...payload.sessionChannel, execution: 'executing', lastTurnEnd: null },
     })
-    const { container } = await mount(async () => executing)
+    const settled = classifyDesktopState({
+      ...payload,
+      sessionChannel: { ...payload.sessionChannel, execution: 'idle', lastTurnEnd: 'completed' },
+    })
+    let current = executing
+    const { container } = await mount(async () => current)
 
     const push = async (raw: string) => {
       await act(async () => { streamBody.enqueue(encoder.encode(raw)) })
+      await flushFrame()
     }
 
     // 1. Unparseable JSON.
@@ -334,12 +357,16 @@ describe('default desktop session submission lifecycle', () => {
 
     // 5. A delta never arrives before its own frame: the region holds exactly the last good text.
     expect(live?.querySelector('h3')?.textContent).toBe('正常到达')
+    current = settled
     await act(async () => { streamBody.close() })
   })
 
   it('renders reasoning frames as a collapsed 思考过程 block, never as answer text (T7)', async () => {
     const encoder = new TextEncoder()
     let streamBody!: ReadableStreamDefaultController<Uint8Array>
+    const flushFrame = () => act(async () => {
+      await new Promise<void>((resolve) => { requestAnimationFrame(() => resolve()) })
+    })
     const fetcher = vi.fn(async (url: string) => {
       if (url === '/.sage/session/stream') {
         return new Response(new ReadableStream<Uint8Array>({
@@ -354,9 +381,15 @@ describe('default desktop session submission lifecycle', () => {
       ...payload,
       sessionChannel: { ...payload.sessionChannel, execution: 'executing', lastTurnEnd: null },
     })
-    const { container } = await mount(async () => executing)
+    const settled = classifyDesktopState({
+      ...payload,
+      sessionChannel: { ...payload.sessionChannel, execution: 'idle', lastTurnEnd: 'completed' },
+    })
+    let current = executing
+    const { container } = await mount(async () => current)
     const push = async (raw: string) => {
       await act(async () => { streamBody.enqueue(encoder.encode(raw)) })
+      await flushFrame()
     }
 
     // Reasoning frames accumulate per block index and stay out of the answer body.
@@ -372,7 +405,8 @@ describe('default desktop session submission lifecycle', () => {
     await push('data: {"text":"正文"}\n\n')
     expect(live?.querySelector('.reply-body')?.textContent).toContain('正文')
     expect(live?.querySelector('.reply-body')?.textContent).not.toContain('先分析')
-    // The whole live region clears at the turn end — reasoning included.
+    // When durable projection settles on stream close, the whole live region clears — reasoning included.
+    current = settled
     await act(async () => { streamBody.close() })
     expect(container.querySelector('.streaming-message')).toBeNull()
     expect(container.querySelector('.reasoning-block')).toBeNull()
