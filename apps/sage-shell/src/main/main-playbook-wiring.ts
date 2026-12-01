@@ -2,10 +2,13 @@ import { join } from 'node:path'
 import type { SagePaths } from '../profile/paths.js'
 import type { SessionChannelStatus } from '../appservice/contracts.js'
 import { EXPERT_REGISTRY } from '../product/expert-registry.generated.js'
+import { isMgtAdvisoryRef, MGT_ADVISORY_FORBIDDEN_CODE } from '../product/experts/mgt-advisory.js'
 import { readExpertDirectory } from './extensions/expert-directory-store.js'
 import { createPlaybookStore } from './knowledge/playbook-store.js'
 import type { SessionChannel } from './session/session-channel.js'
 import { DATA_FILES } from '../persistence/data-files.js'
+import { totalTokensOf } from './observability/run-telemetry.js'
+import { TOKEN_LIMIT_EXCEEDED_CODE, type TokenLimitStore } from './observability/token-limit-store.js'
 
 const VERIFIER_PASS_LINE = /^\s*\[VERIFIER_PASS\]\s*$/mu
 const VERIFIER_REJECT_LINE = /^\s*\[VERIFIER_REJECT\]\s*$/mu
@@ -52,11 +55,14 @@ export function evaluateVerifierReply(replyText: string): VerifierVerdict {
 
 export interface PlaybookRuntimeWiringDeps {
   readonly send?: SessionChannel['send']
+  readonly stop?: SessionChannel['stop']
   /** ADR-0493 D12: completion is read from the session log, never inferred from the ack. */
   readonly readStatus?: (request: { readonly matterRef: string }) => Promise<SessionChannelStatus>
   readonly resolveWorkspaceRoot?: () => string | undefined
   /** NA-01: records one telemetry v1 row when a Playbook step observes a new terminal turn edge. */
   readonly onTurnEnd?: (matterRef: string, status: SessionChannelStatus, meta?: { readonly agentPreset?: string | null }) => void
+  /** NA-03: run-level + daily local token limit evaluator & alert logger. */
+  readonly tokenLimits?: Pick<TokenLimitStore, 'evaluate' | 'recordAlert'>
   /** Bound for one step's turn; injected by tests. */
   readonly turnTimeoutMs?: number
   readonly pollIntervalMs?: number
@@ -80,6 +86,7 @@ export function createPlaybookWiring(paths: SagePaths, runtime?: PlaybookRuntime
     matterRef: string,
     baseline: string | null,
     fallbackAgentPreset: string | null,
+    beforeTokens = 0,
   ): Promise<{ readonly state: 'completed', readonly sessionId: string | null, readonly replyText: string } | { readonly state: 'failed', readonly reason: string }> => {
     if (readStatus === undefined) return { state: 'failed', reason: 'completion-unobservable' }
     const deadline = Date.now() + turnTimeoutMs
@@ -92,7 +99,21 @@ export function createPlaybookWiring(paths: SagePaths, runtime?: PlaybookRuntime
         continue
       }
       if (status.state !== 'read') continue
-      if (status.lastTurnEndEdge === null || status.lastTurnEndEdge === baseline) continue
+      if (status.lastTurnEndEdge === null || status.lastTurnEndEdge === baseline) {
+        if (runtime?.tokenLimits !== undefined) {
+          const liveTokens = totalTokensOf(status.tokenUsage)
+          const liveDelta = liveTokens === null ? 0 : Math.max(0, liveTokens - beforeTokens)
+          if (liveDelta > 0) {
+            const check = runtime.tokenLimits.evaluate({ matterRef, liveAdditionalTokens: liveDelta })
+            if (check.status === 'exceeded') {
+              runtime.tokenLimits.recordAlert({ matterRef, source: 'playbook', exceededKinds: check.exceededKinds })
+              await runtime.stop?.({ matterRef }).catch(() => undefined)
+              return { state: 'failed', reason: TOKEN_LIMIT_EXCEEDED_CODE }
+            }
+          }
+        }
+        continue
+      }
       try {
         runtime?.onTurnEnd?.(matterRef, status, { agentPreset: fallbackAgentPreset })
       } catch {
@@ -114,6 +135,7 @@ export function createPlaybookWiring(paths: SagePaths, runtime?: PlaybookRuntime
   const validateExpertRef = (expertRef: string): { readonly ok: true } | { readonly ok: false, readonly reason: string } => {
     const id = normalizeExpertId(expertRef.trim())
     if (id === '') return { ok: false, reason: 'expert-not-found' }
+    if (isMgtAdvisoryRef(id)) return { ok: false, reason: MGT_ADVISORY_FORBIDDEN_CODE }
     if (EXPERT_REGISTRY.experts.some((e) => e.id === id || e.alias === id)) return { ok: true }
     const custom = readExpertDirectory(paths.root)
     if (custom.state === 'read' && custom.experts.some((e) => e.expertId === id || e.name === id)) return { ok: true }
@@ -129,6 +151,9 @@ export function createPlaybookWiring(paths: SagePaths, runtime?: PlaybookRuntime
       ? {}
       : {
         executeStep: async (step) => {
+          if (step.expertRef !== null && isMgtAdvisoryRef(step.expertRef)) {
+            return { status: 'failed' as const, reason: MGT_ADVISORY_FORBIDDEN_CODE }
+          }
           const workspaceRoot = runtime.resolveWorkspaceRoot?.()
           if (workspaceRoot === undefined || workspaceRoot === '') {
             return { status: 'failed' as const, reason: 'session-workspace-unavailable' }
@@ -145,16 +170,26 @@ export function createPlaybookWiring(paths: SagePaths, runtime?: PlaybookRuntime
             : ''
           const text = `${expertTag}${verifierPrefix}【Playbook 步骤 ${String(step.ordinal)}】${step.instruction}${handoffBlock}`
           const matterRef = `playbook:${step.playbookRef}:${step.runRef}:step-${String(step.ordinal)}`
+          if (runtime.tokenLimits !== undefined) {
+            const preCheck = runtime.tokenLimits.evaluate({ matterRef })
+            if (preCheck.status === 'exceeded') {
+              runtime.tokenLimits.recordAlert({ matterRef, source: 'playbook', exceededKinds: preCheck.exceededKinds })
+              return { status: 'failed' as const, reason: TOKEN_LIMIT_EXCEEDED_CODE }
+            }
+          }
           // Baseline edge is read before the send: a new edge after it is this step's turn end.
           const before = readStatus === undefined
             ? undefined
             : await readStatus({ matterRef }).catch(() => undefined)
           const baseline = before !== undefined && before.state === 'read' ? before.lastTurnEndEdge : null
+          const beforeTokens = before !== undefined && before.state === 'read'
+            ? (totalTokensOf(before.tokenUsage) ?? 0)
+            : 0
           const outcome = await runtime.send!({ matterRef, workspaceRoot, text })
           const resolvedPreset = step.expertRef !== null ? normalizeExpertId(step.expertRef) : null
           if (outcome.state === 'accepted') {
             const ackRef = outcome.requestId ?? outcome.sessionId
-            const completion = await observeTurnEnd(matterRef, baseline, resolvedPreset)
+            const completion = await observeTurnEnd(matterRef, baseline, resolvedPreset, beforeTokens)
             if (completion.state === 'completed') {
               if (step.role === 'verifier') {
                 const verdict = evaluateVerifierReply(completion.replyText)

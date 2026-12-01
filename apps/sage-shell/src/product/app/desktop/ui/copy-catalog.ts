@@ -94,6 +94,7 @@ export const DESKTOP_COPY = {
     teamsTitle: '专家团队',
     networkTitle: '协作关系',
     networkEmpty: '跑通多专家流程后，这里会显示实际交接记录。',
+    mgtAdvisoryBadge: '顾问 · 决策由您本人作出',
   },
   knowledge: {
     unavailable: '资料库暂时没加载出来，请重试。',
@@ -178,6 +179,17 @@ export const DESKTOP_COPY = {
     usageTitle: '用量与账单',
     usageSubtitle: '查看套餐与资源包剩余额度，并按本机运行记录预估用量花费。',
     billingEstimateNote: '按本机记录（流程、审核、评估）估算参考金额，非官方扣费账单。',
+  },
+  localTokenLimits: {
+    cardTitle: '本机 token 上限',
+    dailyLabel: '单日本机 token 上限',
+    sessionLabel: '单任务 / 流程本机 token 上限',
+    unsetNote: '留空表示不设上限，不会内置默认数值。',
+    unavailableNote: '本机 token 上限读数不可用，当前不会拦截发送。',
+    bannerDailyExceeded: '已超出单日本机 token 上限（当前会话仍可继续发送，后台自动化与流程将按上限停机）。',
+    bannerSessionExceeded: '已超出单任务本机 token 上限（当前会话仍可继续发送，后台自动化与流程将按上限停机）。',
+    bannerBothExceeded: '已超出单日与单任务本机 token 上限（当前会话仍可继续发送，后台自动化与流程将按上限停机）。',
+    bannerUnavailable: '本机 token 上限读数不可用，当前不会拦截发送。',
   },
   workspace: {
     title: '工作区',

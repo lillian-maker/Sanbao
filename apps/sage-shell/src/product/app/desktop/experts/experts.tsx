@@ -10,6 +10,7 @@ import { fetchCustomExperts, postExpertDirectory, type CustomExpertEntry } from 
 import { buildExpertKnowledgePanelModel, resolveActiveExpertKnowledgeBaseIds } from './expert-kb-bridge.js'
 import { ExpertKnowledgePanel } from './expert-knowledge-panel.js'
 import { EXPERT_RUNTIME_LABEL, expertRuntimeState, type DesktopExpertRoster } from './expert-runtime-state.js'
+import { isMgtAdvisoryRef } from '../../../experts/mgt-advisory.js'
 import { DESKTOP_COPY } from '../ui/copy-catalog.js'
 import { Icon } from '../ui/icons.js'
 
@@ -226,6 +227,7 @@ export function ExpertsPage({ onStartChat, onStartDeliverableWorkflow, onOpenTea
           <div className="sg-profile-identity">
             <p className="sg-profile-kicker">{customIds.has(selectedExpert.id) ? '自建专家' : KIND_LABEL[selectedExpert.roleKind]}{selectedExpert.group === null || customIds.has(selectedExpert.id) ? '' : ` · ${selectedExpert.group}`}</p>
             <span className="sg-tag expert-runtime-tag" data-runtime-state={expertRuntimeState(selectedExpert.id, expertRoster)}>{EXPERT_RUNTIME_LABEL[expertRuntimeState(selectedExpert.id, expertRoster)]}</span>
+            {isMgtAdvisoryRef(selectedExpert.id) ? <span className="sg-tag" data-mgt-advisory="true">{DESKTOP_COPY.experts.mgtAdvisoryBadge}</span> : null}
             <h1>{selectedExpert.title}</h1>
             <p className="sg-profile-name">{selectedExpert.alias}</p>
             <div className="sg-traits" aria-label="工作风格">

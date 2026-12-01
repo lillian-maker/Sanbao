@@ -1466,7 +1466,7 @@ export type AutomationWriteOutcome =
   | { readonly state: 'saved'; readonly definition: AutomationDefinition }
   | { readonly state: 'ran'; readonly run: AutomationRun }
   | { readonly state: 'deleted'; readonly definitionId: string }
-  | { readonly state: 'refused'; readonly code: 'automation-not-found' | 'automation-no-playbook' | 'automation-invalid' }
+  | { readonly state: 'refused'; readonly code: 'automation-not-found' | 'automation-no-playbook' | 'automation-invalid' | 'mgt-advisory-only-unattended-forbidden' }
   | { readonly state: 'unavailable'; readonly reason: 'automation-store-unavailable' }
 
 /** T9 (Wave B / superagent domain): one Ticket as the Panel and the wire read it.
@@ -1979,6 +1979,70 @@ export function parseUsageThresholdPatch(value: unknown): Partial<UsageThreshold
   return record as Partial<UsageThresholdValues>
 }
 
+/** NA-03 (ADR-0586 D1 / ADR-0593): local device token limits & read-only alert readout.
+ *  Zero built-in default numeric limits (`null` = unset); physically isolated from cloud Credits. */
+export interface LocalTokenLimitValues {
+  readonly dailyTokenLimit: number | null
+  readonly sessionTokenLimit: number | null
+}
+
+export const LOCAL_TOKEN_LIMIT_KEYS = ['dailyTokenLimit', 'sessionTokenLimit'] as const
+
+export type LocalTokenLimitAlertKind = 'daily' | 'session'
+
+export type LocalTokenLimitAlertSource = 'user-send' | 'playbook' | 'automation' | 'domain'
+
+export interface LocalTokenLimitAlertEntry {
+  readonly at: string
+  readonly matterRef: string
+  readonly exceededKinds: readonly LocalTokenLimitAlertKind[]
+  readonly source: LocalTokenLimitAlertSource
+}
+
+export type LocalTokenLimitStatus =
+  | {
+    readonly state: 'read'
+    readonly status: 'unset' | 'ok' | 'exceeded'
+    readonly dailyTokenLimit: number | null
+    readonly sessionTokenLimit: number | null
+    readonly dailyTokens: number
+    readonly sessionTokens: number | null
+    readonly sessionScopeKey: string | null
+    readonly exceededKinds: readonly LocalTokenLimitAlertKind[]
+    readonly updatedAt: string | null
+    readonly alerts: readonly LocalTokenLimitAlertEntry[]
+  }
+  | {
+    readonly state: 'unavailable'
+    readonly status: 'unavailable'
+    readonly reason: string
+    readonly dailyTokenLimit: number | null
+    readonly sessionTokenLimit: number | null
+    readonly dailyTokens: null
+    readonly sessionTokens: null
+    readonly sessionScopeKey: string | null
+    readonly exceededKinds: readonly []
+    readonly updatedAt: string | null
+    readonly alerts: readonly LocalTokenLimitAlertEntry[]
+  }
+
+function isTokenLimitOrNull(value: unknown): value is number | null {
+  return value === null
+    || (typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= Number.MAX_SAFE_INTEGER)
+}
+
+/** Closed write grammar for `POST /.sage/settings` `{ family: 'tokenLimits', patch }`.
+ *  Only positive integers (or `null` to clear) for `dailyTokenLimit` / `sessionTokenLimit`. */
+export function parseTokenLimitPatch(value: unknown): Partial<LocalTokenLimitValues> | undefined {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return undefined
+  const record = value as Record<string, unknown>
+  const keys = Object.keys(record)
+  if (keys.length === 0 || keys.length > LOCAL_TOKEN_LIMIT_KEYS.length) return undefined
+  if (!keys.every((key) => (LOCAL_TOKEN_LIMIT_KEYS as readonly string[]).includes(key))) return undefined
+  if (!keys.every((key) => isTokenLimitOrNull(record[key]))) return undefined
+  return record as Partial<LocalTokenLimitValues>
+}
+
 /** First-run guide state (locked Figma S002): which step the wizard is on, whether it finished,
  *  and the user's market/channel/category picks. It lives in the settings document, not the
  *  display preferences, because the picks are profile data — they decide which experts and
@@ -2147,6 +2211,7 @@ export type SettingsWriteRequest =
   | { readonly family: 'usage', readonly patch: Partial<UsageThresholdValues> }
   | { readonly family: 'onboarding', readonly patch: Partial<OnboardingSettingsValues> }
   | { readonly family: 'notifications', readonly patch: Partial<NotificationSettingsValues> }
+  | { readonly family: 'tokenLimits', readonly patch: Partial<LocalTokenLimitValues> }
 
 /** Read side: per-key fallback to `null`, so a stale or hand-edited record never half-adopts. */
 export function readGeneralSettingsValues(value: unknown): GeneralSettingsValues {
@@ -3901,6 +3966,8 @@ export interface SageServiceState {
   /** ADR-0439: the tokens the local turns consumed, from the same `contextPressure` projection
    *  the session chip reads. Separate from `usage` because a token count is not a quota. */
   readonly usageTokens: UsageTokensStatus
+  /** NA-03 (ADR-0593): local device token limits & current consumption / alert state. */
+  readonly localTokenLimits?: LocalTokenLimitStatus
   /** ADR-0441 / B6: the saved Playbooks and the runs they produced. */
   readonly playbooks: PlaybookListStatus
   readonly playbookRuns: readonly PlaybookRunRecord[]

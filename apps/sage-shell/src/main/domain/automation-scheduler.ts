@@ -34,6 +34,8 @@ import type { DomainTrigger } from './types.js'
 
 import { computeNextRunAt, createAutomationStore, type AutomationStore } from './automation-store.js'
 import { DATA_FILES } from '../../persistence/data-files.js'
+import { isMgtAdvisoryRef, MGT_ADVISORY_FORBIDDEN_CODE } from '../../product/experts/mgt-advisory.js'
+import { TOKEN_LIMIT_EXCEEDED_CODE, type TokenLimitStore } from '../observability/token-limit-store.js'
 
 /** Production tick cadence. Minute schedules are the finest grain this batch admits. */
 const DEFAULT_INTERVAL_MS = 30_000
@@ -63,6 +65,8 @@ export interface AutomationTickOptions {
   readonly execute?: boolean
   /** Definition ids whose previous firing has not reached a terminal outcome. */
   readonly inFlight?: ReadonlySet<string>
+  /** NA-03: true when today's local token limit has been reached or exceeded. */
+  readonly dailyTokenLimitExceeded?: boolean
 }
 
 /** Pure tick planner: same inputs, same output; the clock is a parameter, never read here. */
@@ -87,12 +91,25 @@ export function planAutomationTick(
       next.push({ ...definition, enabled: false, nextRunAt: null })
       continue
     }
+    if (definition.executor != null && isMgtAdvisoryRef(definition.executor.expertRef)) {
+      runs.push({ runId: `automation-run-${runId()}`, definitionId: definition.definitionId, startedAt: now, endedAt: now, outcome: 'failed', reason: MGT_ADVISORY_FORBIDDEN_CODE })
+      next.push({
+        ...definition,
+        ...(definition.schedule.kind === 'minutes' ? { nextRunAt: computeNextRunAt(definition.schedule, now) } : {}),
+      })
+      continue
+    }
     if (definition.schedule.kind !== 'minutes' || definition.nextRunAt === null) {
       next.push(definition)
       continue
     }
     if (Date.parse(definition.nextRunAt) > Date.parse(now)) {
       next.push(definition)
+      continue
+    }
+    if (options.dailyTokenLimitExceeded === true) {
+      runs.push({ runId: `automation-run-${runId()}`, definitionId: definition.definitionId, startedAt: now, endedAt: now, outcome: 'failed', reason: TOKEN_LIMIT_EXCEEDED_CODE })
+      next.push({ ...definition, nextRunAt: computeNextRunAt(definition.schedule, now) })
       continue
     }
     // A08 concurrency: one firing per definition at a time. A run still in flight means this
@@ -130,6 +147,8 @@ export interface AutomationSchedulerDeps {
   readonly intervalMs?: number
   /** A08: runs one Playbook for a due firing. Absent keeps the honest `executor-not-wired` row. */
   readonly execute?: (playbookRef: string) => Promise<AutomationExecutionResult>
+  /** NA-03: returns true when today's local token limit has been reached or exceeded. */
+  readonly checkTokenLimit?: () => boolean
   /** T9: fired after a tick's run rows are durable. The definition is the
    *  PRE-tick row (its `nextRunAt` still names the slot that fired). */
   readonly onRun?: (run: AutomationRun, definition: AutomationDefinition | undefined) => void
@@ -188,6 +207,7 @@ export function createAutomationScheduler(deps: AutomationSchedulerDeps): Automa
     const inFlight = new Set(ledger.runs.filter((run) => run.outcome === 'running').map((run) => run.definitionId))
     const plan = planAutomationTick(deps.now(), ledger.definitions, deps.runId, {
       ...(deps.execute === undefined ? {} : { execute: true }),
+      ...(deps.checkTokenLimit?.() === true ? { dailyTokenLimitExceeded: true } : {}),
       inFlight,
     })
     if (plan.runs.length === 0) return
@@ -291,13 +311,23 @@ export function createAutomationWiring(
   paths: SagePaths,
   domain?: { readonly ingest: (trigger: DomainTrigger) => void },
   execute?: (playbookRef: string) => Promise<AutomationExecutionResult>,
+  tokenLimits?: Pick<TokenLimitStore, 'evaluate' | 'recordAlert'>,
 ) {
+  const checkDailyLimit = tokenLimits === undefined
+    ? undefined
+    : (ref = 'automation:scheduler'): boolean => {
+      const check = tokenLimits.evaluate()
+      if (check.status !== 'exceeded') return false
+      tokenLimits.recordAlert({ matterRef: ref, source: 'automation', exceededKinds: check.exceededKinds })
+      return true
+    }
   const store = createAutomationStore({
     definitionsFile: join(paths.root, DATA_FILES.automationDefinitions),
     runsFile: join(paths.root, DATA_FILES.automationRuns),
     now: () => new Date().toISOString(),
     nextId: () => randomUUID(),
     randomKey: () => randomBytes(32),
+    ...(checkDailyLimit === undefined ? {} : { checkTokenLimit: (definitionId) => checkDailyLimit(`automation:${definitionId}`) }),
     ...(execute === undefined ? {} : { execute }),
   })
   const ingestRun = (run: AutomationRun, known?: AutomationDefinition): void => {
@@ -317,6 +347,7 @@ export function createAutomationWiring(
     ledger: store,
     now: () => new Date().toISOString(),
     runId: () => randomUUID(),
+    ...(checkDailyLimit === undefined ? {} : { checkTokenLimit: () => checkDailyLimit('automation:scheduler') }),
     ...(execute === undefined ? {} : { execute }),
     ...(domain === undefined ? {} : { onRun: ingestRun }),
   })

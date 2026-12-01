@@ -1712,7 +1712,7 @@ describe('the session fork endpoint (ticket 024)', () => {
 })
 
 describe('CR-SB-002 session/create agentPreset binding', () => {
-  it('forwards valid AGT agentPreset (agt-001 / agt-008 / agt-005 / agt-045) to sessions.create and refuses MGT or unknown presets with named codes', async () => {
+  it('forwards valid AGT and MGT-001..003 agentPreset to sessions.create and refuses unknown presets with named codes (ADR-0586 D2)', async () => {
     const seen: unknown[] = []
     const ctx = {
       get: (name: string) =>
@@ -1726,12 +1726,13 @@ describe('CR-SB-002 session/create agentPreset binding', () => {
           : undefined,
     }
 
-    for (const preset of ['agt-001', 'agt-008', 'agt-005', 'agt-045']) {
+    for (const preset of ['agt-001', 'agt-008', 'agt-005', 'agt-045', 'mgt-001', 'mgt-002', 'mgt-003']) {
       const res = await resolveBridgeCall(ctx, 'session/create', [{ cwd: '/workspace/matter-1', agentPreset: preset }])
       expect(res).toEqual({ ok: true, result: { sessionId: 'session-agt-1', agentPreset: preset } })
     }
-    expect(seen).toHaveLength(4)
+    expect(seen).toHaveLength(7)
     expect(seen[0]).toEqual({ cwd: '/workspace/matter-1', agentPreset: 'agt-001' })
+    expect(seen[4]).toEqual({ cwd: '/workspace/matter-1', agentPreset: 'mgt-001' })
 
     // Without agentPreset: backward-compatible
     expect(await resolveBridgeCall(ctx, 'session/create', [{ cwd: '/workspace/matter-1' }])).toEqual({
@@ -1739,17 +1740,13 @@ describe('CR-SB-002 session/create agentPreset binding', () => {
       result: { sessionId: 'session-agt-1' },
     })
 
-    // MGT seats (session_allowed=false) -> named refusal
-    expect(await resolveBridgeCall(ctx, 'session/create', [{ cwd: '/workspace/matter-1', agentPreset: 'mgt-001' }])).toEqual({
-      ok: false,
-      code: 'bridge-agent-preset-not-session-allowed',
-    })
-
-    // Unknown preset -> named refusal, never silently falls back to standard
-    expect(await resolveBridgeCall(ctx, 'session/create', [{ cwd: '/workspace/matter-1', agentPreset: 'agt-999' }])).toEqual({
-      ok: false,
-      code: 'bridge-agent-preset-unknown',
-    })
+    // Unknown MGT or AGT preset -> named refusal, never silently falls back to standard
+    for (const unknownPreset of ['mgt-004', 'mgt-999', 'agt-999']) {
+      expect(await resolveBridgeCall(ctx, 'session/create', [{ cwd: '/workspace/matter-1', agentPreset: unknownPreset }])).toEqual({
+        ok: false,
+        code: 'bridge-agent-preset-unknown',
+      })
+    }
 
     // Invalid ref shape -> named refusal
     expect(await resolveBridgeCall(ctx, 'session/create', [{ cwd: '/workspace/matter-1', agentPreset: '' }])).toEqual({

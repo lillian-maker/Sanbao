@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { BillingEstimateSection } from './billing-estimate-section.js'
-import type { DesktopUsage, DesktopUsageTokens } from '../client/client.js'
+import type { DesktopLocalTokenLimits, DesktopUsage, DesktopUsageTokens } from '../client/client.js'
 import type { Page } from '../desktop-home-content.js'
 import { ParameterField } from '../composer/parameter-field.js'
 import type { SettingsController, SettingsControllerSnapshot } from './settings-controller.js'
@@ -136,7 +136,64 @@ function QuotaCard({ title, quota }: { readonly title: string, readonly quota: {
   </section>
 }
 
-export function UsageBillingPage({ usage, tokens, navigate, settings }: { readonly usage: DesktopUsage | undefined, readonly tokens?: DesktopUsageTokens, readonly navigate: (page: Page) => void, readonly settings?: SettingsController }): ReactNode {
+function parsePositiveLimitInput(raw: string): number | null | 'invalid' {
+  const trimmed = raw.trim()
+  if (trimmed === '') return null
+  if (!/^[1-9]\d*$/u.test(trimmed)) return 'invalid'
+  const num = Number(trimmed)
+  return Number.isSafeInteger(num) && num >= 1 ? num : 'invalid'
+}
+
+function LocalTokenLimitsCard({ localTokenLimits, settings, onRefreshState }: {
+  readonly localTokenLimits?: DesktopLocalTokenLimits
+  readonly settings?: SettingsController
+  readonly onRefreshState?: () => void
+}): ReactNode {
+  const copy = DESKTOP_COPY.localTokenLimits
+  const [dailyInput, setDailyInput] = useState(() => localTokenLimits?.dailyTokenLimit == null ? '' : String(localTokenLimits.dailyTokenLimit))
+  const [sessionInput, setSessionInput] = useState(() => localTokenLimits?.sessionTokenLimit == null ? '' : String(localTokenLimits.sessionTokenLimit))
+  const [note, setNote] = useState<string | null>(null)
+  const [saving, setSaving] = useState(false)
+  useEffect(() => {
+    setDailyInput(localTokenLimits?.dailyTokenLimit == null ? '' : String(localTokenLimits.dailyTokenLimit))
+    setSessionInput(localTokenLimits?.sessionTokenLimit == null ? '' : String(localTokenLimits.sessionTokenLimit))
+  }, [localTokenLimits?.dailyTokenLimit, localTokenLimits?.sessionTokenLimit])
+
+  const saveLimits = async (): Promise<void> => {
+    if (settings?.saveLocalTokenLimits === undefined) { setNote('当前页面仅支持查看上限，修改不会保存。'); return }
+    const daily = parsePositiveLimitInput(dailyInput)
+    const session = parsePositiveLimitInput(sessionInput)
+    if (daily === 'invalid' || session === 'invalid') { setNote('请输入大于 0 的整数，或留空。'); return }
+    setSaving(true)
+    setNote(null)
+    try {
+      const res = await settings.saveLocalTokenLimits({ dailyTokenLimit: daily, sessionTokenLimit: session })
+      setNote(res.outcome === 'saved' ? '已保存到本机。' : '保存未完成：本机未确认，仍显示上次保存的值。')
+      if (res.outcome === 'saved') onRefreshState?.()
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return <section className="usage-card" aria-label={copy.cardTitle} data-local-token-limits="true">
+    <h2>{copy.cardTitle}</h2>
+    <label className="sg-field"><span>{copy.dailyLabel}</span>
+      <input type="text" inputMode="numeric" aria-label={copy.dailyLabel} placeholder="未设置" value={dailyInput} disabled={saving} onChange={(e) => setDailyInput(e.target.value)} /></label>
+    <label className="sg-field"><span>{copy.sessionLabel}</span>
+      <input type="text" inputMode="numeric" aria-label={copy.sessionLabel} placeholder="未设置" value={sessionInput} disabled={saving} onChange={(e) => setSessionInput(e.target.value)} /></label>
+    <div><button type="button" className="text-button" disabled={saving || settings?.saveLocalTokenLimits === undefined} onClick={() => { void saveLimits() }}>保存上限</button></div>
+    {localTokenLimits === undefined
+      ? <p className="workspace-note" role="status">{copy.unsetNote}</p>
+      : localTokenLimits.state === 'unavailable'
+        ? <p className="workspace-note" role="status" data-reason={localTokenLimits.reason}>{copy.unavailableNote}</p>
+        : <p className="workspace-note" role="status" data-limit-status={localTokenLimits.status}>
+            {`今日已用 ${String(localTokenLimits.dailyTokens)} token${localTokenLimits.sessionTokens === null ? '' : ` · 当前任务已用 ${String(localTokenLimits.sessionTokens)} token`}。${localTokenLimits.status === 'unset' ? copy.unsetNote : localTokenLimits.status === 'exceeded' ? copy.bannerDailyExceeded : '当前未超出上限。'}`}
+          </p>}
+    {note === null ? null : <p className="workspace-note" role="status">{note}</p>}
+  </section>
+}
+
+export function UsageBillingPage({ usage, tokens, localTokenLimits, onRefreshState, navigate, settings }: { readonly usage: DesktopUsage | undefined, readonly tokens?: DesktopUsageTokens, readonly localTokenLimits?: DesktopLocalTokenLimits, readonly onRefreshState?: () => void, readonly navigate: (page: Page) => void, readonly settings?: SettingsController }): ReactNode {
   return <section className="welcome-content partition-page" aria-label={DESKTOP_COPY.settings.usageTitle}>
     <header className="partition-header">
       <div>
@@ -178,6 +235,7 @@ export function UsageBillingPage({ usage, tokens, navigate, settings }: { readon
         <h2>额度告警阈值</h2>
         <UsageThresholds {...(settings === undefined ? {} : { settings })} usage={usage} />
       </section>
+      <LocalTokenLimitsCard {...(localTokenLimits === undefined ? {} : { localTokenLimits })} {...(settings === undefined ? {} : { settings })} {...(onRefreshState === undefined ? {} : { onRefreshState })} />
       <section className="usage-card" aria-label="账单与发票">
         <h2>账单与发票</h2>
         <p className="workspace-note" role="status">

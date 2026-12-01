@@ -6,7 +6,7 @@ export * from './client-drafts-parser.js'
 import { parseAcceptance, parseAutomation, parseDomain, parseNotifications, parseScheduleCatalog, type DesktopAcceptance, type DesktopAutomation, type DesktopDomain, type DesktopNotifications, type DesktopScheduleCatalog } from '../lifecycle-actions.js'
 import { parseModelConfigRouteMetrics, parseRoutingPolicy } from '../settings/route-metrics-parsers.js'
 import { parseToolsCatalog, type DesktopToolsCatalog } from '../settings/tools-catalog-parser.js'
-import { parseArtifacts, parseMatterAdmin, parseMatterList, parseMonitor, parseOnboarding, parsePlaybookRuns, parsePlaybooks, parseReviews, parseUsage, parseUsageTokens, parseReadoutCollaboration, parseReadoutDiagnostics, parseReadoutKnowledge, parseSettingsLeaves, type DesktopReadoutCollaboration, type DesktopReadoutDiagnostics, type DesktopReadoutKnowledge } from './client-readout-parsers.js'
+import { parseArtifacts, parseLocalTokenLimits, parseMatterAdmin, parseMatterList, parseMonitor, parseOnboarding, parsePlaybookRuns, parsePlaybooks, parseReviews, parseUsage, parseUsageTokens, parseReadoutCollaboration, parseReadoutDiagnostics, parseReadoutKnowledge, parseSettingsLeaves, type DesktopLocalTokenLimits, type DesktopReadoutCollaboration, type DesktopReadoutDiagnostics, type DesktopReadoutKnowledge } from './client-readout-parsers.js'
 import { SAGE_REQUEST_TIMEOUT_MS, SAGE_STATE_PATH, type SageViewState } from '../../../contracts.js'
 import { parseDesktopSession, type DesktopSession } from '../session/session.js'
 import type { DesktopExpertRoster } from '../experts/expert-runtime-state.js'
@@ -52,6 +52,7 @@ export type DesktopRead =
       readonly usage?: DesktopUsage
       /** ADR-0439: tokens this device's turns consumed, from `contextPressure`. */
       readonly usageTokens?: DesktopUsageTokens
+      readonly localTokenLimits?: DesktopLocalTokenLimits
       /** R5: the acceptance decisions + locked versions, or the named store unavailable. */
       readonly acceptance?: DesktopAcceptance
       /** R10: notification records and the unread count derived from them. */
@@ -753,6 +754,7 @@ export function classifyDesktopState(input: unknown): DesktopRead {
     ...(onboarding === null ? {} : { onboarding }),
     ...(usage === null ? {} : { usage }),
     ...(usageTokens === null ? {} : { usageTokens }),
+    ...(() => { const v = parseLocalTokenLimits(input.localTokenLimits); return v === null ? {} : { localTokenLimits: v } })(),
     ...(acceptance === null ? {} : { acceptance }),
     ...(notifications === null ? {} : { notifications }),
     ...(automation === null ? {} : { automation }),

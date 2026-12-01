@@ -20,11 +20,15 @@ import type { SagePaths } from '../profile/paths.js'
 import type { SessionChannel } from './session/session-channel.js'
 import type { BridgeCaller } from './runtime/bridge-answer.js'
 import { DATA_FILES } from '../persistence/data-files.js'
+import { isMgtAdvisoryRef, MGT_ADVISORY_FORBIDDEN_CODE } from '../product/experts/mgt-advisory.js'
+import { totalTokensOf } from './observability/run-telemetry.js'
+import { TOKEN_LIMIT_EXCEEDED_CODE, type TokenLimitStore } from './observability/token-limit-store.js'
 
 export interface DomainAutomationDeps {
   readonly paths: SagePaths
   readonly notify: (input: DomainNotifyInput) => void
   readonly send: SessionChannel['send']
+  readonly stop?: SessionChannel['stop']
   /** T15a: the schedule bridge polls `schedule/catalog` through the same host
    *  bridge the Automation page's management read uses. */
   readonly callBridge: BridgeCaller
@@ -37,6 +41,8 @@ export interface DomainAutomationDeps {
   /** NA-01: background turn-end observation & telemetry recording for Domain dispatches. */
   readonly readStatus?: (request: { readonly matterRef: string }) => Promise<SessionChannelStatus>
   readonly onTurnEnd?: (matterRef: string, status: SessionChannelStatus, meta?: { readonly agentPreset?: string | null }) => void
+  /** NA-03: local token limit evaluator & alert logger. */
+  readonly tokenLimits?: Pick<TokenLimitStore, 'evaluate' | 'recordAlert'>
   readonly pollIntervalMs?: number
   readonly turnTimeoutMs?: number
 }
@@ -110,10 +116,11 @@ export function createDomainAutomationWiring(deps: DomainAutomationDeps) {
     readonly matterRef: string
     readonly baseline: string | null
     readonly agentPreset: string
+    readonly beforeTokens: number
   }): void => {
     const readStatus = deps.readStatus
     const onTurnEnd = deps.onTurnEnd
-    if (readStatus === undefined || onTurnEnd === undefined || stopped) return
+    if (readStatus === undefined || (onTurnEnd === undefined && deps.tokenLimits === undefined) || stopped) return
     const deadline = Date.now() + turnTimeoutMs
     const tick = (): void => {
       if (stopped || Date.now() >= deadline) return
@@ -125,11 +132,23 @@ export function createDomainAutomationWiring(deps: DomainAutomationDeps) {
             if (stopped) return
             if (status.state === 'read' && status.lastTurnEndEdge !== null && status.lastTurnEndEdge !== input.baseline) {
               try {
-                onTurnEnd(input.matterRef, status, { agentPreset: input.agentPreset })
+                onTurnEnd?.(input.matterRef, status, { agentPreset: input.agentPreset })
               } catch {
                 // Telemetry write errors must not affect domain scheduling.
               }
               return
+            }
+            if (status.state === 'read' && deps.tokenLimits !== undefined) {
+              const liveTokens = totalTokensOf(status.tokenUsage)
+              const liveDelta = liveTokens === null ? 0 : Math.max(0, liveTokens - input.beforeTokens)
+              if (liveDelta > 0) {
+                const check = deps.tokenLimits.evaluate({ matterRef: input.matterRef, liveAdditionalTokens: liveDelta })
+                if (check.status === 'exceeded') {
+                  deps.tokenLimits.recordAlert({ matterRef: input.matterRef, source: 'domain', exceededKinds: check.exceededKinds })
+                  void deps.stop?.({ matterRef: input.matterRef }).catch(() => undefined)
+                  return
+                }
+              }
             }
             if (!stopped && Date.now() < deadline) tick()
           })
@@ -170,16 +189,27 @@ export function createDomainAutomationWiring(deps: DomainAutomationDeps) {
         if (observed === undefined) return { ok: false, code: 'executor-preset-unavailable' }
         agentPreset = observed.defaultPresetId
       }
+      if (isMgtAdvisoryRef(agentPreset)) return { ok: false, code: MGT_ADVISORY_FORBIDDEN_CODE }
       if (observed !== undefined) {
         const row = observed.presets.find((preset) => preset.id === agentPreset)
         if (row === undefined) return { ok: false, code: 'executor-preset-unknown' }
         if (row.broken !== undefined) return { ok: false, code: 'executor-preset-broken' }
       }
       const matterRef = ticket.mandate.scope.matterRef ?? derivedMatterRef(ticket.mandate.scope)
+      if (deps.tokenLimits !== undefined) {
+        const preCheck = deps.tokenLimits.evaluate({ matterRef })
+        if (preCheck.status === 'exceeded') {
+          deps.tokenLimits.recordAlert({ matterRef, source: 'domain', exceededKinds: preCheck.exceededKinds })
+          return { ok: false, code: TOKEN_LIMIT_EXCEEDED_CODE }
+        }
+      }
       const before = deps.readStatus === undefined
         ? undefined
         : await deps.readStatus({ matterRef }).catch(() => undefined)
       const baseline = before !== undefined && before.state === 'read' ? before.lastTurnEndEdge : null
+      const beforeTokens = before !== undefined && before.state === 'read'
+        ? (totalTokensOf(before.tokenUsage) ?? 0)
+        : 0
       const outcome = await deps.send({
         matterRef,
         workspaceRoot,
@@ -187,7 +217,7 @@ export function createDomainAutomationWiring(deps: DomainAutomationDeps) {
         agentPreset,
       })
       if (outcome.state === 'accepted') {
-        scheduleTurnObservation({ matterRef, baseline, agentPreset })
+        scheduleTurnObservation({ matterRef, baseline, agentPreset, beforeTokens })
         return { ok: true, sessionId: outcome.sessionId }
       }
       if (outcome.state === 'deferred') return { ok: true }
@@ -225,7 +255,12 @@ export function createDomainAutomationWiring(deps: DomainAutomationDeps) {
     now: () => new Date().toISOString(),
   })
   webhookSource.start()
-  const automationWiring = createAutomationWiring(deps.paths, { ingest: (trigger) => { domainEngine.ingest(trigger) } }, deps.execute)
+  const automationWiring = createAutomationWiring(
+    deps.paths,
+    { ingest: (trigger) => { domainEngine.ingest(trigger) } },
+    deps.execute,
+    deps.tokenLimits,
+  )
   return {
     providers: {
       ...automationWiring.providers,

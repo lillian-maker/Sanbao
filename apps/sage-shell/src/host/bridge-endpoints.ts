@@ -1103,8 +1103,9 @@ export async function resolveBridgeCall(ctx: BridgeContext, endpoint: string, pa
     if (hasPreset) {
       if (!isWorkspaceRef(record.agentPreset)) return { ok: false, code: 'bridge-agent-preset-invalid' }
       const rawPreset = record.agentPreset as string
-      if (/^mgt-/iu.test(rawPreset)) return { ok: false, code: 'bridge-agent-preset-not-session-allowed' }
-      if (!/^(?:standard|agt-(?:00[1-9]|0[1-4][0-9]|050))$/u.test(rawPreset)) {
+      // NA-11 (ADR-0586 D2, revising ADR-0432 D3): allow MGT-001..003 interactive advisory sessions
+      // alongside AGT-001..050 and standard; unknown MGT/AGT presets remain refused by name.
+      if (!/^(?:standard|agt-(?:00[1-9]|0[1-4][0-9]|050)|mgt-00[1-3])$/u.test(rawPreset)) {
         return { ok: false, code: 'bridge-agent-preset-unknown' }
       }
       agentPreset = rawPreset

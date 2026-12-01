@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { adoptDesktopAttachmentBlob, cancelDesktopAttachment, pickDesktopAttachments, uploadDesktopAttachment, type DesktopAttachmentItem, type DesktopAttachmentStatus } from './attachments.js'
-import type { DesktopInputPlugin, DesktopInputSelections, DesktopInputSkill, DesktopReadoutKnowledge, DesktopSessionPlanMode } from '../client/client.js'
+import type { DesktopInputPlugin, DesktopInputSelections, DesktopInputSkill, DesktopLocalTokenLimits, DesktopReadoutKnowledge, DesktopSessionPlanMode } from '../client/client.js'
 import { ComposerBindingsRow } from './composer-bindings-row.js'
 import { ComposerHints } from './composer-hints.js'
 import type { DesktopContextUsage } from '../session/session-compaction.js'
@@ -34,12 +34,12 @@ export function receiptCode(value: unknown): string | null {
 }
 
 
-export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy, uncertain, hasSession, executing, paused, contextUsage, workspaceRoot, onAction, modelRoutesController, catalogDefault, onConfigureModels, matterRef, canSubmit, submitBlocked, inputSelections, sessionPlanMode, attachments, activeExpert, expertRoster, onClearExpert, onPickExpert, onRefreshState, observedArtifactCount = 0, acceptedPlanStepCount = 0, queue, onAddWorkspace, pendingWorkspace = null, onClearWorkspacePick, sessionCommands, sessionGoal, sessionColumn = false, readoutKnowledge, pendingKnowledgeBaseIds, onClearPendingKnowledgeBaseIds }: {
+export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy, uncertain, hasSession, executing, paused, contextUsage, localTokenLimits, workspaceRoot, onAction, modelRoutesController, catalogDefault, onConfigureModels, matterRef, canSubmit, submitBlocked, inputSelections, sessionPlanMode, attachments, activeExpert, expertRoster, onClearExpert, onPickExpert, onRefreshState, observedArtifactCount = 0, acceptedPlanStepCount = 0, queue, onAddWorkspace, pendingWorkspace = null, onClearWorkspacePick, sessionCommands, sessionGoal, sessionColumn = false, readoutKnowledge, pendingKnowledgeBaseIds, onClearPendingKnowledgeBaseIds }: {
   readonly draft: string; readonly changeDraft: (text: string) => void
   readonly notice: string; readonly setNotice: (text: string) => void; readonly navigate: (page: Page) => void
   readonly busy: boolean; readonly uncertain: boolean; readonly hasSession: boolean
   readonly executing: boolean; readonly paused: boolean
-  readonly contextUsage: DesktopContextUsage | null
+  readonly contextUsage: DesktopContextUsage | null; readonly localTokenLimits?: DesktopLocalTokenLimits | null
   readonly workspaceRoot: string | undefined
   /** P7-O3: real workspace title from the active context link; undefined = not yet bound. */
   /** P7-O3: real run-mode label from the active context; undefined = not yet read. */
@@ -764,7 +764,7 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
       {pickNote !== '' && pickNote !== 'picking' && !notice && <p className="composer-local-note" role="status">{pickNote}</p>}
       {notice && <p className="composer-local-note" role="status">{notice}</p>}
       <ComposerPreSendPreviewBar expertAlias={activeExpert?.alias ?? null} skillNames={[...(skill !== null ? [skill.name] : []), ...(inputSelections?.state === 'read' ? inputSelections.selected.filter((s) => s.kind === 'skill' && s.ref !== skill?.name).map((s) => s.ref) : [])]} attachmentCount={visibleAttachments.length} mode={mode} hasDraft={draft.trim() !== ''} />
-      <ComposerHints contextUsage={contextUsage} />
+      <ComposerHints contextUsage={contextUsage} localTokenLimits={localTokenLimits ?? null} />
       <ComposerBindingsRow activeExpert={activeExpert}
         {...(onPickExpert === undefined ? {} : { onPickExpert })}
         {...(expertRoster === undefined ? {} : { presetRoster: expertRoster })}

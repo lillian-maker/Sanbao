@@ -59,7 +59,7 @@ import { createActionConfirmationStore } from '../appservice/action-confirmation
 import { createEditDrafts } from './session/edit-drafts.js'
 import { createMatterAdmin } from './matter/matter-admin.js'
 import { shapeRunMonitor } from './observability/run-monitor.js'
-import { createRunLogs } from './observability/run-logs.js'; import { createRunTelemetry } from './observability/run-telemetry.js'
+import { createRunLogs } from './observability/run-logs.js'; import { createRunTelemetry } from './observability/run-telemetry.js'; import { createTokenLimitStore } from './observability/token-limit-store.js'
 import { createPlans } from './session/plans.js'
 import { createArtifactPreview } from './matter/artifact-preview.js'
 import { createPreviewContainer, createPreviewWindowContainer } from './shell/preview-window.js'
@@ -379,8 +379,8 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     },
   }
 
-  const telemetry = createRunTelemetry(paths.root)
-  const playbookWiring = createPlaybookWiring(paths, { send: (req) => sessionChannel.send(req), readStatus: (req) => sessionChannel.read(req), resolveWorkspaceRoot: () => (selectedMatterRef() !== undefined ? trustedDefaultWorkspaceRoot(selectedMatterRef()!) : undefined) ?? (lastWorkspaceFold?.state === 'read' ? lastWorkspaceFold.entries[0]?.path : undefined), onTurnEnd: (m, s, meta) => { telemetry.recordTurnEnd(m, s, meta) } })
+  const telemetry = createRunTelemetry(paths.root); const tokenLimits = createTokenLimitStore({ root: paths.root })
+  const playbookWiring = createPlaybookWiring(paths, { send: (req) => sessionChannel.send(req), stop: (req) => sessionChannel.stop(req), readStatus: (req) => sessionChannel.read(req), tokenLimits, resolveWorkspaceRoot: () => (selectedMatterRef() !== undefined ? trustedDefaultWorkspaceRoot(selectedMatterRef()!) : undefined) ?? (lastWorkspaceFold?.state === 'read' ? lastWorkspaceFold.entries[0]?.path : undefined), onTurnEnd: (m, s, meta) => { telemetry.recordTurnEnd(m, s, meta) } })
 
   const settings = createSettings({
     file: join(paths.root, DATA_FILES.preferencesSettings),
@@ -389,7 +389,11 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
   })
   const settingsWiring = {
     settings: () => settings.snapshot(),
-    settingsSave: (request: SettingsWriteRequest) => settings.save(request),
+    settingsSave: (request: SettingsWriteRequest) => {
+      if (request.family !== 'tokenLimits') return settings.save(request)
+      const saved = tokenLimits.saveConfig(request.patch)
+      return saved.state === 'saved' ? { ...settings.snapshot(), savedAt: saved.updatedAt } : undefined
+    },
     // S002: the state-poll gate fact. `absent` is a fresh install — defaults say not completed,
     // which is the truth; only `unreadable` may answer unavailable (never a half-read family).
     onboarding: () => {
@@ -424,7 +428,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
   // stays untouched so the next boot resumes from it.
   // T9: domain engine + automation scheduler live in main-domain-wiring.ts (line-count contract).
   const automationWiring = createDomainAutomationWiring({
-    paths, notify: (input) => notificationDelivery.deliver(input), send: (request) => sessionChannel.send(request),
+    paths, notify: (input) => notificationDelivery.deliver(input), send: (request) => sessionChannel.send(request), stop: (req) => sessionChannel.stop(req), tokenLimits,
     callBridge: (endpoint, payload) => host.bridgeCall(endpoint, payload), runtimeEffective: runtimeEffectiveReader(host),
     execute: createAutomationPlaybookExecutor((request) => Promise.resolve(playbookWiring.playbookRun(request))),
     readStatus: (req) => sessionChannel.read(req),
@@ -547,6 +551,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     signedIn,
     scopedMatterRef,
     commerceToolResultsByMatter,
+    tokenLimits,
     approvalGrants,
     sessionContextBindings,
     workspaceRootOf: trustedDefaultWorkspaceRoot,
@@ -1357,6 +1362,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
         ...preferenceWiring,
         ...playbookWiring,
         ...settingsWiring,
+        localTokenLimits: () => tokenLimits.evaluate({ matterRef: selectedMatterRef() ?? null }),
         ...knowledgeWiring, knowledgeCreate: (req) => req.kind === 'artifact-restore-version' ? (() => { const r = artifacts.restoreVersion?.(req.artifactId, req.targetVersion); return r?.state === 'restored' ? { state: 'saved' as const, baseId: r.version, savedAt: new Date().toISOString() } : { state: 'unavailable' as const, reason: 'knowledge-store-unavailable' as const } })() : knowledgeWiring.knowledgeCreate(req),
         ...sourcePickWiring, ...knowledgeReadWiring,
         sessionSubRuns: async () => { const matterRef = selectedMatterRef(); if (matterRef === undefined) return Response.json({ state: 'unavailable', code: 'session-sub-runs-no-matter' }); const sessionId = (await sessionChannel.read({ matterRef })).sessionId; return Response.json(sessionId === null ? { state: 'unavailable', code: 'session-sub-runs-no-session' } : await readSubRuns((endpoint, payload) => host.bridgeCall(endpoint, payload), sessionId)) },

@@ -104,6 +104,8 @@ export interface DesktopSession {
   /** The named reason `canSubmit` is false, for the surfaces that have to say why. Optional:
    *  session objects built by hand outside the projection carry no gate claim. */
   readonly submitBlocked?: DesktopSubmitGate | null
+  /** NA-11: persisted session preset for rendering MGT advisory indicator cleanly across reloads. */
+  readonly agentPreset?: string | null
 }
 
 /** ADR-0301: the last turn's process facts — durations from the log's own stamps when present,
@@ -780,6 +782,9 @@ export function parseDesktopSession(input: unknown, matterList: DesktopMatterLis
       ? { messageFlags: input.sessionMessageFlags.flags.filter((f): f is string => typeof f === 'string' && f.length <= 256) }
       : {}),
     paused: channel.paused, streamBroken: channel.streamBroken,
+    ...(typeof (channel as { readonly agentPreset?: unknown }).agentPreset === 'string' && (channel as { readonly agentPreset?: string }).agentPreset !== ''
+      ? { agentPreset: (channel as { readonly agentPreset: string }).agentPreset }
+      : {}),
     canSubmit: submitBlocked === null,
     submitBlocked,
   }

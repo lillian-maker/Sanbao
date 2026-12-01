@@ -52,8 +52,8 @@ source: human+ai
 | `NA-04` | 尾部上下文条 7 级有序降级 | 实施 | 第一批 | 无（降级序已由 ADR-0586 D3 签认） | — | `done` |
 | `NA-07` | 召回评测集与基线 + `docs/eval/` 防篡改保护 | 评测+守卫 | 第一批 | 无 | — | `done` |
 | `NA-01` | 遥测 v1 归因（持久化头优先）+ 全入口补写 | 实施 | 第二批 | 无（若增 UI 读取路由需等 L2 窗口） | `L2`（可选）、`L3` | `done` |
-| `NA-11` | MGT 顾问会话全栈对齐（Host + 3 入口禁入 + 顾问标） | 实施 | 第二批 | 无（ADR-0586 D2 已落盘） | `L1`、`ADR-0585` 槽 | `pending` |
-| `NA-03` | 本机 token 上限（Playbook 运行累计 + step 停机 + 告警） | 实施 | 第二批 | `NA-01`（已满足） | `L2`、`DATA_FILES`、`ADR-0585` 槽 | `pending` |
+| `NA-11` | MGT 顾问会话全栈对齐（Host + 3 入口禁入 + 顾问标） | 实施 | 第二批 | 无（ADR-0586 D2 已落盘） | `L1`、`ADR-0585` 槽 | `done` |
+| `NA-03` | 本机 token 上限（Playbook 运行累计 + step 停机 + 告警） | 实施 | 第二批 | `NA-01`（已满足） | `L2`、`DATA_FILES`、`ADR-0585` 槽 | `done` |
 | `NA-08` | 四席试点 20 题行为评测基线 | 评测 | 第三批 | 待 20 题测试集文案最终签认 | — | `pending` |
 | `NA-09` | 四席试点角色契约 `suffix` 编译（防 `{{}}`） | 实施 | 第三批 | `NA-08`、四席来源条目文字签认 | `ADR-0493 D20` 修订 | `blocked` |
 | `NA-10` | 只读知识检索工具（stdio MCP · 强锁 `global`） | 实施 | 第四批 | `NA-04`、`NA-07` | MCP `global` 安全锁 | `pending` |
@@ -120,6 +120,7 @@ source: human+ai
 
 ### NA-11 — MGT 顾问会话全栈对齐（解决 `X3` / `G19`）
 
+- **状态**：`done`（2026-12-01 Wave 2C Part 5 落地 [ADR-0593](../adr/ADR-0593.md) D1：Host 放行 `mgt-001`–`003`、三无人值守入口拒绝 `mgt-advisory-only-unattended-forbidden`、UI `顾问 · 决策由您本人作出`；真机实窗截图验收未运行）。
 - **规格**：§5.10（前置 [ADR-0586](../adr/ADR-0586.md) D2 已就绪）。
 - **锁点**：**L1**（`host/bridge-endpoints.ts`）、**L3**、`ADR-0585` 预留槽。
 - **允许文件**：`host/bridge-endpoints.ts`、`main/main-playbook-wiring.ts`、`main/domain/automation-store.ts` / `automation-scheduler.ts`、`main/main-domain-wiring.ts`、`assets/experts/pilot/seat-runtime-registry.json`（仅标注协同 owner 更新，或待签认同步）、UI 顾问标注对接文件（若未等 `CUX` 可先在相关组件/copy 挂预留标）、`test/` 对应 spec。
@@ -133,6 +134,7 @@ source: human+ai
 
 ### NA-03 — 本机 token 上限（解决 `G02` / `X5`；依 `NA-01`）
 
+- **状态**：`done`（2026-12-01 Wave 2C Part 5 落地 [ADR-0593](../adr/ADR-0593.md) D2：`DATA_FILES` 与 `0600` 原子存储、零默认上限、`playbook:<pb>:<run>:` 运行级聚合、回合内 `stop`、非阻塞用户发送告警与 `POST /.sage/settings` `tokenLimits` + UI 闭环）。
 - **规格**：§5.3（ADR-0586 D1 已签认分层策略）。
 - **允许文件**：`persistence/data-files.ts`、`main/observability/token-limit-store.ts`（新）、`main/observability/run-telemetry.ts`、`main/main-playbook-wiring.ts`、`main/main-domain-wiring.ts`、`main/session/session-channel.ts`、`appservice/contracts.ts` / `L2` 表、`ui/copy-catalog.ts`、`session/session-copy.ts`、对应 spec。
 - **步骤**：

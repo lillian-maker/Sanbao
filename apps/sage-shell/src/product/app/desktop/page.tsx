@@ -570,7 +570,7 @@ export function DesktopPage({
               toolResults={session.toolResults}
               sideChats={session.sideChats}
               matterRef={session.context.matterRef}
-              sessionId={session.context.sessionId}
+              sessionId={session.context.sessionId} agentPreset={session.agentPreset ?? (state.kind === 'read' ? state.inputSelections?.activePresetId ?? null : null) ?? activeExpert?.id ?? null}
               onTitleCommit={async (nextTitle) => { const outcome = await commitSessionTitle(session.context.matterRef, nextTitle); if (outcome.ok) refreshNow(); return outcome }}
               onSideChatChanged={() => refreshNow()}
               {...(state.kind === 'read' && state.reviews !== undefined ? { reviews: state.reviews, onReviewsChanged: () => refreshNow() } : {})}
@@ -723,7 +723,7 @@ export function DesktopPage({
                 ? { onOpenMatter: (matterRef: string) => openMatterFromRoster(matterRef) }
                 : {})} />
           : page === '用量与账单'
-            ? <UsageBillingPage usage={state.kind === 'read' ? state.usage : undefined} {...(state.kind === 'read' && state.usageTokens !== undefined ? { tokens: state.usageTokens } : {})} navigate={navigate} settings={settingsController} />
+            ? <UsageBillingPage usage={state.kind === 'read' ? state.usage : undefined} {...(state.kind === 'read' && state.usageTokens !== undefined ? { tokens: state.usageTokens } : {})} {...(state.kind === 'read' && state.localTokenLimits !== undefined ? { localTokenLimits: state.localTokenLimits } : {})} onRefreshState={() => { void refreshNow() }} navigate={navigate} settings={settingsController} />
           : page === '协作'
             ? <CollaborationPage
               onChanged={refreshNow}
@@ -768,7 +768,7 @@ export function DesktopPage({
         {composerSurface ? <Composer draft={draft} changeDraft={changeDraft} notice={notice} setNotice={setNotice} navigate={navigate}
           busy={busy} uncertain={uncertain} hasSession={session !== undefined && !composing}
           {...(session === undefined ? {} : { canSubmit: session.canSubmit, submitBlocked: session.submitBlocked ?? null })}
-          executing={session?.execution === 'executing'} paused={session?.paused === true} contextUsage={session?.contextUsage ?? null} workspaceRoot={session?.context.workspaceRoot}
+          executing={session?.execution === 'executing'} paused={session?.paused === true} contextUsage={session?.contextUsage ?? null} {...(state.kind === 'read' && state.localTokenLimits !== undefined ? { localTokenLimits: state.localTokenLimits } : {})} workspaceRoot={session?.context.workspaceRoot}
           onAction={(kind) => kind === 'send' && taskSurface && (session === undefined || composing) && canQuickStart ? beginQuickStart(draft) : actOnSession(kind)}
           modelRoutesController={modelRoutesController}
           onConfigureModels={() => navigate('账号与设置', 'models')}

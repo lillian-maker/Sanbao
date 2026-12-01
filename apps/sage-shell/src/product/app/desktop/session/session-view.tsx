@@ -91,7 +91,7 @@ export interface DesktopSessionViewProps {
   /** X-C14 (ADR-0546 B3): the header title's save port — page.tsx wires `commitSessionTitle`
    *  plus a state refresh, so the sidebar and the header read the same projection again. */
   readonly onTitleCommit?: (title: string) => Promise<{ readonly ok: boolean, readonly code: string | null }>
-  readonly sessionId?: string | null // R7: fork source — a matter ref must never stand in for it
+  readonly sessionId?: string | null, readonly agentPreset?: string | null // R7: fork source; NA-11: persisted preset
   readonly onSideChatChanged?: () => void
   /** Figma review domain (S023): the state-poll review projection for this matter. */
   readonly reviews?: DesktopReviews
@@ -234,7 +234,7 @@ export function DesktopSessionView({
   title, execution, lastTurnEnd, paused, streamBroken, messages, turns, messageEditableRefs, sessionEdits, messageFlags, onMessageFlagsChanged, replyError, lastCommand = null, streaming = null, streamingReasoning = [],
   turnProcess, artifacts, acceptance, onAcceptanceChanged, attachments, participants, companionBrowserEnabled, workspace, onArtifactOpen, onArtifactRetry, onArtifactClose, onArtifactFullscreen, onArtifactWindow,
   approvals = null, clarifications = null, modelQueue = null, pending = [], queue = { state: 'read', occurrences: [], reason: null },
-  terminal = null, jobs = null, toolResults = null, sideChats = null, matterRef, sessionId = null, onSideChatChanged, reviews, onReviewsChanged, onTitleCommit,
+  terminal = null, jobs = null, toolResults = null, sideChats = null, matterRef, sessionId = null, agentPreset = null, onSideChatChanged, reviews, onReviewsChanged, onTitleCommit,
   onApprovalAnswer, onApprovalWithdraw, onGrantRevoke, workspaceRoot, onClarificationAnswer, onPendingChange, onQueueChange, onVerifyQueue, onTerminalRead, onJobRead,
   runs = null, selectedInputs = [], onReadRuns, onMoreRuns, onReadRunDetail,
   onSelectInput, onClearInput, onObserve, observeBusy, observeNote, onOpenExternal, onSuggest, onRetryTurn, onConfigureModels, onOpenOrchestration,
@@ -566,7 +566,7 @@ export function DesktopSessionView({
         approvals={approvals} clarifications={clarifications} toolResults={toolResults}
         {...(artifacts === undefined ? {} : { artifacts })}
         {...(acceptance === undefined ? {} : { acceptance })} />
-      <SessionHeaderState state={state} label={label} {...(onOpenOrchestration === undefined ? {} : { onOpenOrchestration })} />
+      <SessionHeaderState state={state} label={label} {...(agentPreset === undefined ? {} : { agentPreset })} {...(onOpenOrchestration === undefined ? {} : { onOpenOrchestration })} />
       <button type="button" className="text-button side-panel-toggle" aria-label="侧面板"
         aria-pressed={railVisible} data-attention={railAttention ? 'true' : undefined}
         onClick={() => setRailClosed((value) => !value)}>侧面板{railAttention ? <span className="rail-attention-dot" aria-hidden="true" /> : null}</button>

@@ -25,6 +25,8 @@ import type {
 
 import { createDeviceSealer } from '../matter/draft-store.js'
 import { isRecord } from '../../base/record.js'
+import { isMgtAdvisoryRef, MGT_ADVISORY_FORBIDDEN_CODE } from '../../product/experts/mgt-advisory.js'
+import { TOKEN_LIMIT_EXCEEDED_CODE } from '../observability/token-limit-store.js'
 
 const DEFINITIONS_VERSION = 'sage.automation.definitions.v1'
 const RUNS_VERSION = 'sage.automation.runs.v1'
@@ -47,6 +49,8 @@ export interface AutomationStoreDeps {
   /** One definition or run id; injected so tests stay deterministic. */
   readonly nextId: () => string
   readonly randomKey: () => Buffer
+  /** NA-03: daily token limit check; returns true when run-now must be blocked. */
+  readonly checkTokenLimit?: (definitionId: string) => boolean
   /** E2E-03: optional async executor for `run-now`; absent preserves `executor-not-wired`. */
   readonly execute?: (playbookRef: string) => Promise<
     | { readonly ok: true; readonly runRef: string }
@@ -231,6 +235,9 @@ export function createAutomationStore(deps: AutomationStoreDeps): AutomationStor
     if (typeof incoming.enabled !== 'boolean') return { state: 'refused', code: 'automation-invalid' }
     const executor = parseExecutor(incoming.executor)
     if (executor === 'invalid') return { state: 'refused', code: 'automation-invalid' }
+    if (executor !== null && isMgtAdvisoryRef(executor.expertRef)) {
+      return { state: 'refused', code: MGT_ADVISORY_FORBIDDEN_CODE }
+    }
     const existing = incoming.definitionId === undefined
       ? undefined
       : ledger.definitions.find((entry) => entry.definitionId === incoming.definitionId)
@@ -267,6 +274,9 @@ export function createAutomationStore(deps: AutomationStoreDeps): AutomationStor
     if (existing === undefined) return { state: 'refused', code: 'automation-not-found' }
     if (request.operation === 'enable' && existing.playbookRef === null) {
       return { state: 'refused', code: 'automation-no-playbook' }
+    }
+    if (request.operation === 'enable' && existing.executor != null && isMgtAdvisoryRef(existing.executor.expertRef)) {
+      return { state: 'refused', code: MGT_ADVISORY_FORBIDDEN_CODE }
     }
     const now = deps.now()
     const definition: AutomationDefinition = request.operation === 'enable'
@@ -330,6 +340,15 @@ export function createAutomationStore(deps: AutomationStoreDeps): AutomationStor
     }
     const definition = ledger.definitions.find((entry) => entry.definitionId === request.definitionId)
     if (definition === undefined) return { state: 'refused', code: 'automation-not-found' }
+    if (definition.executor != null && isMgtAdvisoryRef(definition.executor.expertRef)) {
+      return { state: 'refused', code: MGT_ADVISORY_FORBIDDEN_CODE }
+    }
+    if (definition.playbookRef !== null && deps.checkTokenLimit?.(definition.definitionId) === true) {
+      const blocked = instantRun(`automation-run-${deps.nextId()}`, definition.definitionId, deps.now(), 'failed', TOKEN_LIMIT_EXCEEDED_CODE)
+      return commit({ definitions: ledger.definitions, runs: [...ledger.runs, blocked] })
+        ? { state: 'ran', run: blocked }
+        : { state: 'unavailable', reason: 'automation-store-unavailable' }
+    }
     if (deps.execute === undefined) {
       const run = instantRun(`automation-run-${deps.nextId()}`, definition.definitionId, deps.now(), 'skipped', 'executor-not-wired')
       return commit({ definitions: ledger.definitions, runs: [...ledger.runs, run] })

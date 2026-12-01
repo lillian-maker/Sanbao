@@ -58,6 +58,7 @@ import { isExtensionsRuntimeState } from './app-service-verdicts.js'
 import type { ExtensionsRuntimeState } from '../appservice/contracts.js'
 import type { SagePaths } from '../profile/paths.js'
 import type { createRuntimeInventoryReadiness } from './runtime/runtime-inventory-readiness.js'
+import type { TokenLimitStore } from './observability/token-limit-store.js'
 import { DATA_FILES } from '../persistence/data-files.js'
 
 export interface SessionSatellitesDeps {
@@ -93,6 +94,8 @@ export interface SessionSatellitesDeps {
   readonly workspaceRefOf?: (matterRef: string) => string | null
   readonly hasActiveSessionTurn?: () => Promise<boolean>
   readonly scheduleHostRestart?: () => void
+  /** NA-03: non-blocking local token limit evaluator & alert logger for user-initiated sends. */
+  readonly tokenLimits?: Pick<TokenLimitStore, 'evaluate' | 'recordAlert'>
 }
 
 // Session attempt adjudication relocated from `index.ts` under the same line-count contract:
@@ -265,6 +268,12 @@ export function createSessionSatellitesWiring(deps: SessionSatellitesDeps) {
     },
   })
   const sendWithSelections = async (request: { readonly matterRef: string, readonly workspaceRoot: string, readonly text: string, readonly mode?: 'queue' | 'steer', readonly attachments?: readonly SessionAttachmentInput[], readonly requestId?: string }) => {
+    if (deps.tokenLimits !== undefined) {
+      const check = deps.tokenLimits.evaluate({ matterRef: request.matterRef })
+      if (check.status === 'exceeded') {
+        deps.tokenLimits.recordAlert({ matterRef: request.matterRef, source: 'user-send', exceededKinds: check.exceededKinds })
+      }
+    }
     const prefix = inputSelections.carryPrefix(request.matterRef)
     const liveMcpTools = await readLiveMcpToolsSnapshot((endpoint, payload) => host.bridgeCall(endpoint, payload))
     const enriched = buildCommercePromptEnrichment(paths, prefix + request.text, { deferPersist: true, matterRef: request.matterRef, workspaceRef: deps.workspaceRefOf?.(request.matterRef) ?? null, liveMcpTools })

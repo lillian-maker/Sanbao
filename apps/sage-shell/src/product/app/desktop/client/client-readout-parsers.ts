@@ -702,3 +702,77 @@ export function parseReviews(input: unknown): DesktopReviews | null {
   }
   return { state: 'read', capturedAt: input.capturedAt, reports, findings }
 }
+
+export interface DesktopLocalTokenLimitAlert {
+  readonly at: string
+  readonly matterRef: string
+  readonly exceededKinds: readonly ('daily' | 'session')[]
+  readonly source: 'user-send' | 'playbook' | 'automation' | 'domain'
+}
+
+export type DesktopLocalTokenLimits =
+  | {
+    readonly state: 'read'
+    readonly status: 'unset' | 'ok' | 'exceeded'
+    readonly dailyTokenLimit: number | null
+    readonly sessionTokenLimit: number | null
+    readonly dailyTokens: number
+    readonly sessionTokens: number | null
+    readonly sessionScopeKey: string | null
+    readonly exceededKinds: readonly ('daily' | 'session')[]
+    readonly updatedAt: string | null
+    readonly alerts: readonly DesktopLocalTokenLimitAlert[]
+  }
+  | {
+    readonly state: 'unavailable'
+    readonly status: 'unavailable'
+    readonly reason: string
+    readonly dailyTokenLimit: number | null
+    readonly sessionTokenLimit: number | null
+    readonly dailyTokens: null
+    readonly sessionTokens: null
+    readonly sessionScopeKey: string | null
+    readonly exceededKinds: readonly []
+    readonly updatedAt: string | null
+    readonly alerts: readonly DesktopLocalTokenLimitAlert[]
+  }
+
+function limitOrNull(value: unknown): value is number | null {
+  return value === null || (typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= Number.MAX_SAFE_INTEGER)
+}
+
+function parseTokenLimitAlerts(value: unknown): readonly DesktopLocalTokenLimitAlert[] {
+  if (!Array.isArray(value)) return []
+  const alerts: DesktopLocalTokenLimitAlert[] = []
+  for (const row of value) {
+    if (!isRecord(row) || typeof row.at !== 'string' || typeof row.matterRef !== 'string') continue
+    if (!Array.isArray(row.exceededKinds) || !row.exceededKinds.every((k) => k === 'daily' || k === 'session')) continue
+    if (row.source !== 'user-send' && row.source !== 'playbook' && row.source !== 'automation' && row.source !== 'domain') continue
+    alerts.push({ at: row.at, matterRef: row.matterRef, exceededKinds: [...row.exceededKinds], source: row.source })
+  }
+  return alerts
+}
+
+export function parseLocalTokenLimits(input: unknown): DesktopLocalTokenLimits | null {
+  if (!isRecord(input)) return null
+  if (!limitOrNull(input.dailyTokenLimit) || !limitOrNull(input.sessionTokenLimit)) return null
+  const updatedAt = input.updatedAt === null || typeof input.updatedAt === 'string' ? input.updatedAt : null
+  const sessionScopeKey = input.sessionScopeKey === null || typeof input.sessionScopeKey === 'string' ? input.sessionScopeKey : null
+  const alerts = parseTokenLimitAlerts(input.alerts)
+  if (input.state === 'unavailable' && input.status === 'unavailable' && typeof input.reason === 'string' && input.reason !== '') {
+    return {
+      state: 'unavailable', status: 'unavailable', reason: input.reason,
+      dailyTokenLimit: input.dailyTokenLimit, sessionTokenLimit: input.sessionTokenLimit,
+      dailyTokens: null, sessionTokens: null, sessionScopeKey, exceededKinds: [], updatedAt, alerts,
+    }
+  }
+  if (input.state !== 'read' || (input.status !== 'unset' && input.status !== 'ok' && input.status !== 'exceeded')) return null
+  if (!safeCount(input.dailyTokens) || (input.sessionTokens !== null && !safeCount(input.sessionTokens))) return null
+  if (!Array.isArray(input.exceededKinds) || !input.exceededKinds.every((k) => k === 'daily' || k === 'session')) return null
+  return {
+    state: 'read', status: input.status,
+    dailyTokenLimit: input.dailyTokenLimit, sessionTokenLimit: input.sessionTokenLimit,
+    dailyTokens: input.dailyTokens, sessionTokens: input.sessionTokens, sessionScopeKey,
+    exceededKinds: [...input.exceededKinds], updatedAt, alerts,
+  }
+}

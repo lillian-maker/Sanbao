@@ -476,7 +476,7 @@ function isAutomationWriteOutcome(value: unknown): value is AutomationWriteOutco
   }
   if (record.state === 'refused') {
     return hasExactKeys(record, ['code', 'state'])
-      && (record.code === 'automation-not-found' || record.code === 'automation-no-playbook' || record.code === 'automation-invalid')
+      && (record.code === 'automation-not-found' || record.code === 'automation-no-playbook' || record.code === 'automation-invalid' || record.code === 'mgt-advisory-only-unattended-forbidden')
   }
   if (record.state === 'saved') {
     return hasExactKeys(record, ['definition', 'state']) && isAutomationDefinition(record.definition)

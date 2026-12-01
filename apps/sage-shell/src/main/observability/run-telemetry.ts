@@ -185,7 +185,14 @@ export function createRunTelemetry(root: string, deps: { readonly now?: () => st
   }
 }
 
-function readTelemetryRecords(root: string): readonly RunTelemetryRecord[] | 'unavailable' {
+export function totalTokensOf(
+  tokens: NonNullable<SessionChannelStatus['tokenUsage']> | null | undefined,
+): number | null {
+  if (tokens == null) return null
+  return tokens.uncachedInputTokens + tokens.outputTokens + (tokens.cacheReadTokens ?? 0) + (tokens.cacheWriteTokens ?? 0)
+}
+
+export function readTelemetryRecords(root: string): readonly RunTelemetryRecord[] | 'unavailable' {
   const filePath = join(root, 'telemetry', 'runs.jsonl')
   if (!existsSync(filePath)) return []
   let text: string

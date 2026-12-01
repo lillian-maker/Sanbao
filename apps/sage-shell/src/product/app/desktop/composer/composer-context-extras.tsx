@@ -3,6 +3,8 @@ import type { ReactNode } from 'react'
 import { Icon } from '../ui/icons.js'
 import type { DesktopInputPlugin, DesktopInputSkill, DesktopSessionPlanMode } from '../client/client.js'
 import { EXPERT_RUNTIME_LABEL, type ExpertRuntimeState } from '../experts/expert-runtime-state.js'
+import { isMgtAdvisoryRef } from '../../../experts/mgt-advisory.js'
+import { DESKTOP_COPY } from '../ui/copy-catalog.js'
 
 /**
  * W5 O02 composer context extras (QDR.O02.goal.mode.active / plan.mode.active):
@@ -66,6 +68,7 @@ export function ComposerExpertChip({ expert, presetId, runtimeState, onRemove, o
   return <span className="composer-mode-chip" aria-label={`已选专家 ${expert.alias}`}>
     <Icon name="bolt" size={16} />{expert.alias} · {expert.title}
     {presetId !== undefined ? <small className="composer-site-tag">{presetId}</small> : null}
+    {isMgtAdvisoryRef(expert.id) || isMgtAdvisoryRef(presetId) ? <small className="composer-site-tag" data-mgt-advisory="true">{DESKTOP_COPY.experts.mgtAdvisoryBadge}</small> : null}
     {runtimeState !== undefined && runtimeState !== 'runnable' ? <small className="composer-site-tag">{EXPERT_RUNTIME_LABEL[runtimeState]}</small> : null}
     {onCreatePlan !== undefined
       ? <button type="button" className="text-button" aria-label={`生成 ${expert.alias} 三步计划`} onClick={onCreatePlan}>+三步计划</button>

@@ -23345,6 +23345,32 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0593",
+      "title": "ADR-0593 · NA-11 MGT 顾问会话全栈对齐与 NA-03 本机 token 上限执行闭环",
+      "status": "accepted（2026-12-01）",
+      "date": "2026-12-01",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "NA-11落地ADR-0586 D2：Host bridge session/create放行mgt-001..003（未知mgt-*仍报bridge-agent-preset-unknown），Playbook/Automation/domainEngine.dispatch三入口统一以mgt-advisory-only-unattended-forbidden拒绝MGT，桌面UI渲染「顾问 · 决策由您本人作出」且保持MGT技能包为空。",
+          "constraints": [
+            "未知mgt-*或未知preset仍必须返回bridge-agent-preset-unknown",
+            "Playbook与Automation与domainEngine.dispatch三入口均不得放行MGT无人值守执行",
+            "MGT-001..MGT-003的coreSkills保持空数组"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "NA-03落地ADR-0586 D1：注册observability/token-limits.json与observability/token-limit-alerts.json于DATA_FILES并走writeAtomicJson0600，不设默认上限，Playbook按playbook:<pb>:<run>:前缀聚合，Automation/Domain/Playbook超限具名拒发并支持回合内step级stop，用户发送永不拦截并经ComposerHints与POST /.sage/settings tokenLimits闭环。",
+          "constraints": [
+            "dailyTokenLimit与sessionTokenLimit未设置时必须为null且禁止内置默认数值",
+            "store或telemetry状态unavailable时绝不阻塞任何执行入口或用户输入",
+            "界面与状态文案严禁用「额度」或「Credits」，严禁读取云端Credits，严禁在DesktopSessionView默认子树输出token字样"
+          ]
+        }
+      ]
     }
   ]
 }

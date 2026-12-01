@@ -1,5 +1,8 @@
 import type { ReactNode } from 'react'
 
+import { isMgtAdvisoryRef } from '../../../experts/mgt-advisory.js'
+import { DESKTOP_COPY } from '../ui/copy-catalog.js'
+
 /**
  * ADR-0441 / B6 (frames 21 / 59): the session header's state chip and orchestration entry.
  *
@@ -10,13 +13,17 @@ import type { ReactNode } from 'react'
  * Frame 21 puts 编排 at the right of the 任务详情 top bar. With no navigation the button is not
  * rendered at all rather than rendered dead.
  */
-export function SessionHeaderState({ state, label, onOpenOrchestration }: {
+export function SessionHeaderState({ state, label, agentPreset, onOpenOrchestration }: {
   readonly state: string
   readonly label: string
+  readonly agentPreset?: string | null
   readonly onOpenOrchestration?: () => void
 }): ReactNode {
   return <>
     <span className="session-state" data-session-state={state} role="status">{label}</span>
+    {isMgtAdvisoryRef(agentPreset)
+      ? <span className="session-state" data-mgt-advisory="true">{DESKTOP_COPY.experts.mgtAdvisoryBadge}</span>
+      : null}
     {onOpenOrchestration === undefined
       ? null
       : <button type="button" className="text-button" aria-label="协作流程" title="查看协作流程（⌘⇧G）"

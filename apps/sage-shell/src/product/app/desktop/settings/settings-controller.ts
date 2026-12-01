@@ -9,6 +9,7 @@ import {
   parseNotificationPatch,
   parseOnboardingPatch,
   parseShortcutSettingsPatch,
+  parseTokenLimitPatch,
   parseUsageThresholdPatch,
   readGeneralSettingsValues,
   readNotificationSettingsValues,
@@ -16,6 +17,7 @@ import {
   readShortcutSettingsValues,
   readUsageThresholdValues,
   type GeneralSettingsValues,
+  type LocalTokenLimitValues,
   type NotificationSettingsValues,
   type OnboardingSettingsValues,
   type SettingsFamily,
@@ -64,6 +66,8 @@ export interface SettingsController {
   readonly saveOnboarding?: (patch: Partial<OnboardingSettingsValues>) => Promise<SettingsSaveResult>
   /** S069: same seam. The notification pane only claims persistence when this exists. */
   readonly saveNotifications?: (patch: Partial<NotificationSettingsValues>) => Promise<SettingsSaveResult>
+  /** NA-03: same settings POST seam for local device token limits. */
+  readonly saveLocalTokenLimits?: (patch: Partial<LocalTokenLimitValues>) => Promise<SettingsSaveResult>
 }
 
 type SettingsFetch = (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>
@@ -122,8 +126,8 @@ export async function readSettings(
 }
 
 async function postSettingsPatch(
-  family: SettingsFamily,
-  patch: Partial<GeneralSettingsValues> | Partial<ShortcutSettingsValues> | Partial<UsageThresholdValues> | Partial<OnboardingSettingsValues> | Partial<NotificationSettingsValues>,
+  family: SettingsFamily | 'tokenLimits',
+  patch: Partial<GeneralSettingsValues> | Partial<ShortcutSettingsValues> | Partial<UsageThresholdValues> | Partial<OnboardingSettingsValues> | Partial<NotificationSettingsValues> | Partial<LocalTokenLimitValues>,
   fetcher: SettingsFetch,
   createSignal: () => AbortSignal,
 ): Promise<boolean> {
@@ -218,6 +222,15 @@ export function createSettingsController(options: {
       const confirmed = normalized === undefined
         ? false
         : await postSettingsPatch('notifications', normalized, fetcher, createSignal)
+      const read = await authoritativeRead()
+      const outcome = confirmed && read.kind === 'read' ? 'saved' as const : 'refused' as const
+      publish({ read, saving: false, lastSave: outcome })
+      return { outcome, read }
+    }),
+    saveLocalTokenLimits: (patch) => enqueue(async (): Promise<SettingsSaveResult> => {
+      publish({ ...current, saving: true, lastSave: 'idle' })
+      const normalized = parseTokenLimitPatch(patch)
+      const confirmed = normalized === undefined ? false : await postSettingsPatch('tokenLimits', normalized, fetcher, createSignal)
       const read = await authoritativeRead()
       const outcome = confirmed && read.kind === 'read' ? 'saved' as const : 'refused' as const
       publish({ read, saving: false, lastSave: outcome })
