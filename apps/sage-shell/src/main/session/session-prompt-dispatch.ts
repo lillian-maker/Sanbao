@@ -147,8 +147,9 @@ export interface SessionPromptDispatchOptions extends SessionPromptReverifyReads
 const MAX_TEXT = 16_384
 const MAX_GRANT_SCOPES = 16
 const GRANT_SCOPES = ['matter', 'workspace', 'file', 'connector'] as const
+const GRANT_TOOL_CLASSES = ['readonly', 'feedback', 'write', 'all'] as const
 
-/** B03: re-validate grant scopes at the dispatch boundary — the admission payload is
+/** B03 / MKB-07: re-validate grant scopes at the dispatch boundary — the admission payload is
  *  `Record<string, unknown>`, so the route parser's guarantees do not reach this far.
  *  Undefined input stays undefined (no scopes); a present-but-malformed list refuses the
  *  whole dispatch rather than silently dropping part of the user's decision. */
@@ -159,13 +160,25 @@ function parseDispatchGrantScopes(value: unknown): readonly ApprovalGrantScope[]
   for (const entry of value) {
     if (entry === null || typeof entry !== 'object' || Array.isArray(entry)) return undefined
     const record = entry as Record<string, unknown>
-    if (Object.keys(record).length !== 4
-      || !Object.keys(record).every((key) => ['scope', 'ref', 'allowedOnce', 'expiresAt'].includes(key))) return undefined
+    const keys = Object.keys(record)
+    if (keys.length < 4 || keys.length > 5
+      || !keys.every((key) => ['scope', 'ref', 'allowedOnce', 'expiresAt', 'toolClass'].includes(key))) return undefined
     if (typeof record.scope !== 'string' || !(GRANT_SCOPES as readonly string[]).includes(record.scope)) return undefined
     if (typeof record.ref !== 'string' || record.ref.trim() === '' || record.ref.length > 512) return undefined
     if (typeof record.allowedOnce !== 'boolean') return undefined
     if (record.expiresAt !== null && (typeof record.expiresAt !== 'string' || record.expiresAt === '')) return undefined
-    scopes.push({ scope: record.scope as ApprovalGrantScope['scope'], ref: record.ref, allowedOnce: record.allowedOnce, expiresAt: record.expiresAt as string | null })
+    const toolClass = record.toolClass
+    if (toolClass !== undefined) {
+      if (record.scope !== 'connector') return undefined
+      if (typeof toolClass !== 'string' || !(GRANT_TOOL_CLASSES as readonly string[]).includes(toolClass)) return undefined
+    }
+    scopes.push({
+      scope: record.scope as ApprovalGrantScope['scope'],
+      ref: record.ref,
+      allowedOnce: record.allowedOnce,
+      expiresAt: record.expiresAt as string | null,
+      ...(toolClass === undefined ? {} : { toolClass: toolClass as NonNullable<ApprovalGrantScope['toolClass']> }),
+    })
   }
   return scopes
 }

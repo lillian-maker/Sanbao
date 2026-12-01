@@ -26,14 +26,18 @@ export interface DesktopApprovalReceipt {
   /** B03: `grant` = a recorded grant auto-answered this wait (audit distinction). */
   readonly via?: 'user' | 'grant'
 }
-/** B03: one grant scope the approval card can offer — mirrors the appservice contract. */
+export type DesktopApprovalGrantToolClass = 'readonly' | 'feedback' | 'write' | 'all'
+const GRANT_TOOL_CLASSES = new Set<string>(['readonly', 'feedback', 'write', 'all'])
+
+/** B03 / MKB-07: one grant scope the approval card can offer — mirrors the appservice contract. */
 export interface DesktopApprovalGrantScope {
   readonly scope: 'matter' | 'workspace' | 'file' | 'connector'
   readonly ref: string
   readonly allowedOnce: boolean
   readonly expiresAt: string | null
+  readonly toolClass?: DesktopApprovalGrantToolClass
 }
-/** B03: one live grant as the revocation surface lists it. */
+/** B03 / MKB-07: one live grant as the revocation surface lists it. */
 export interface DesktopApprovalGrant {
   readonly grantId: string
   readonly scope: 'matter' | 'workspace' | 'connector'
@@ -41,6 +45,7 @@ export interface DesktopApprovalGrant {
   readonly allowedOnce: boolean
   readonly expiresAt: string | null
   readonly createdAt: string
+  readonly toolClass?: DesktopApprovalGrantToolClass
 }
 export interface DesktopApprovals {
   readonly state: 'read' | 'no-session' | 'unavailable'
@@ -98,8 +103,13 @@ export function parseApprovals(input: unknown): DesktopApprovals | null {
         || (item.scope !== 'matter' && item.scope !== 'workspace' && item.scope !== 'connector')
         || typeof item.allowedOnce !== 'boolean'
         || (item.expiresAt !== null && typeof item.expiresAt !== 'string')
-        || typeof item.createdAt !== 'string') warnings.push('grant-item-malformed')
-      else grants.push({ grantId: item.grantId, scope: item.scope, ref: item.ref, allowedOnce: item.allowedOnce, expiresAt: typeof item.expiresAt === 'string' ? item.expiresAt : null, createdAt: item.createdAt })
+        || typeof item.createdAt !== 'string'
+        || (item.toolClass !== undefined && (typeof item.toolClass !== 'string' || !GRANT_TOOL_CLASSES.has(item.toolClass)))) warnings.push('grant-item-malformed')
+      else grants.push({
+        grantId: item.grantId, scope: item.scope, ref: item.ref, allowedOnce: item.allowedOnce,
+        expiresAt: typeof item.expiresAt === 'string' ? item.expiresAt : null, createdAt: item.createdAt,
+        ...(typeof item.toolClass === 'string' ? { toolClass: item.toolClass as DesktopApprovalGrantToolClass } : {}),
+      })
     }
   }
   return { state: input.state, pending, lapsed, receipts, ...(input.activeGrants === undefined ? {} : { activeGrants: grants }), partialWarning: warnings.length > 0 ? warnings.join(',') : null, code: typeof input.code === 'string' ? input.code : null }

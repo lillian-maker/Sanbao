@@ -104,8 +104,8 @@ export interface DesktopInputSelected {
   readonly ref: string
 }
 
-/** Ticket 038: the read-only skill/plugin projection. `unavailable` keeps the named code — an
- *  absent provider is never shown as an empty catalog. */
+/** Ticket 038 / MKB-08: the read-only skill/plugin/knowledge projection. `unavailable` keeps
+ *  the named code — an absent provider is never shown as an empty catalog. */
 export interface DesktopInputSelections {
   readonly state: 'read' | 'unavailable'
   readonly skills: readonly DesktopInputSkill[]
@@ -114,6 +114,9 @@ export interface DesktopInputSelections {
   readonly plugins: readonly DesktopInputPlugin[]
   readonly pluginsNote: string | null
   readonly selected: readonly DesktopInputSelected[]
+  readonly selectedKnowledgeBaseIds?: readonly string[]
+  readonly excludedKnowledgeBaseIds?: readonly string[]
+  readonly activePresetId?: string | null
   readonly code: string | null
   readonly at: string | null
 }
@@ -608,14 +611,18 @@ function parseInputSelections(value: unknown): DesktopInputSelections | null {
   }
   const selected: DesktopInputSelected[] = []
   for (const candidate of value.selected) {
-    if (!isRecord(candidate)
-      || (candidate.kind !== 'skill' && candidate.kind !== 'plugin')
-      || typeof candidate.ref !== 'string' || candidate.ref === '') return null
+    if (!isRecord(candidate) || (candidate.kind !== 'skill' && candidate.kind !== 'plugin') || typeof candidate.ref !== 'string' || candidate.ref === '') return null
     selected.push({ kind: candidate.kind, ref: candidate.ref })
   }
+  const strList = (raw: unknown): readonly string[] | undefined => Array.isArray(raw) ? raw.filter((id): id is string => typeof id === 'string' && id !== '') : undefined
+  const selectedKb = strList(value.selectedKnowledgeBaseIds), excludedKb = strList(value.excludedKnowledgeBaseIds)
+  const activePresetId = value.activePresetId === null || typeof value.activePresetId === 'string' ? value.activePresetId : undefined
   return {
-    state: value.state, skills, skillsNote: value.skillsNote, plugins,
-    pluginsNote: value.pluginsNote, selected, code: value.code, at: value.at,
+    state: value.state, skills, skillsNote: value.skillsNote, plugins, pluginsNote: value.pluginsNote, selected,
+    ...(selectedKb !== undefined && selectedKb.length > 0 ? { selectedKnowledgeBaseIds: selectedKb } : {}),
+    ...(excludedKb !== undefined && excludedKb.length > 0 ? { excludedKnowledgeBaseIds: excludedKb } : {}),
+    ...(activePresetId !== undefined ? { activePresetId } : {}),
+    code: value.code, at: value.at,
   }
 }
 

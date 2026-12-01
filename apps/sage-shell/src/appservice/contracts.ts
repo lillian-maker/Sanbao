@@ -1,5 +1,6 @@
 /** WT-02D.0.1 contracts: the main-owned /.sage/* service surface. */
 import type { DiscussionRecord, IssueRecord, ProjectRecord, WorkItemRecord } from '../domain/collaboration.js'
+import type { McpToolClass } from '../product/experts/mcp-tool-classifier.js'
 import type { SageViewState } from '../product/contracts.js'
 import type { SageMatterViewState } from '../product/view-state.js'
 import type { SageActionIntentV2, SageDispatchIntent } from './command-contracts.js'
@@ -1594,17 +1595,22 @@ export type ArtifactDiff =
     readonly reason: 'artifact-unknown' | 'artifact-version-unknown' | 'artifact-versions-unavailable'
   }
 
-/** B03: one grant scope carried by an approval answer. `scope` names what the grant reaches —
+export type { McpToolClass }
+export type ApprovalGrantToolClassScope = McpToolClass | 'all'
+
+/** B03 / MKB-07: one grant scope carried by an approval answer. `scope` names what the grant reaches —
  *  `matter` (this task), `workspace` (its trusted default workspace root), `connector` (the
  *  `mcp__<id>__*` connector), `file` (kept in the vocabulary; the relay wait carries no file
  *  reference, so no path registers or auto-answers on it). `allowedOnce` mirrors the one-shot
  *  decision, and `expiresAt` is null when it has no deadline. `ref` is verified main-side
- *  against the matter's own facts before a grant registers — a mismatched ref grants nothing. */
+ *  against the matter's own facts before a grant registers — a mismatched ref grants nothing.
+ *  `toolClass` optionally narrows a `connector` grant (`'readonly' | 'feedback' | 'write' | 'all'`). */
 export interface ApprovalGrantScope {
   readonly scope: 'matter' | 'workspace' | 'file' | 'connector'
   readonly ref: string
   readonly allowedOnce: boolean
   readonly expiresAt: string | null
+  readonly toolClass?: ApprovalGrantToolClassScope
 }
 
 /** Ticket 041 / R14 / B03: the one approval answer request. `grantScopes` travels whole or
@@ -2741,6 +2747,8 @@ export interface InputPluginView {
   readonly digestShort: string | null
 }
 
+export type InputSelectionKind = 'skill' | 'plugin' | 'knowledge'
+
 export interface InputSelectedView {
   readonly kind: 'skill' | 'plugin'
   readonly ref: string
@@ -2754,13 +2762,16 @@ export interface InputSelectionsStatus {
   readonly plugins: readonly InputPluginView[]
   readonly pluginsNote: string | null
   readonly selected: readonly InputSelectedView[]
+  readonly selectedKnowledgeBaseIds?: readonly string[]
+  readonly excludedKnowledgeBaseIds?: readonly string[]
+  readonly activePresetId?: string | null
   readonly code: string | null
   readonly at: string | null
 }
 
 export type InputSelectionOutcome =
-  | { readonly state: 'selected', readonly selected: readonly InputSelectedView[] }
-  | { readonly state: 'cleared', readonly selected: readonly InputSelectedView[] }
+  | { readonly state: 'selected', readonly selected: readonly InputSelectedView[], readonly selectedKnowledgeBaseIds?: readonly string[], readonly excludedKnowledgeBaseIds?: readonly string[] }
+  | { readonly state: 'cleared', readonly selected: readonly InputSelectedView[], readonly selectedKnowledgeBaseIds?: readonly string[], readonly excludedKnowledgeBaseIds?: readonly string[] }
   | { readonly state: 'refused', readonly code: string }
 
 /** Ticket 039 (US-192): the plan/goal collaboration mode — the service projection's cropped view.
@@ -3099,7 +3110,7 @@ export interface ApprovalLapsedView extends ApprovalCardView {
 
 export type ApprovalReceiptState = 'accepted' | 'effective' | 'lapsed' | 'unknown'
 
-/** B03: one live approval grant as the revocation surface sees it. */
+/** B03 / MKB-07: one live approval grant as the revocation surface sees it. */
 export interface ApprovalGrantView {
   readonly grantId: string
   readonly scope: 'matter' | 'workspace' | 'connector'
@@ -3107,6 +3118,7 @@ export interface ApprovalGrantView {
   readonly allowedOnce: boolean
   readonly expiresAt: string | null
   readonly createdAt: string
+  readonly toolClass?: ApprovalGrantToolClassScope
 }
 
 /** B03: revoke one grant by id — device-local ledger mutation, no session dispatch. */
@@ -3768,7 +3780,14 @@ export interface ReadoutState {
  *  diagnostics block never needs a second home for it. */
 export type ReadoutProvider = (context: { readonly lastCommand: ServiceCommandStatus | null }) => ReadoutState
 
-/** A11: one model-visible tool row. `source` stays two-valued because the runtime registry
+export interface ToolCatalogConnectorGrantsByClass {
+  readonly readonly: number
+  readonly feedback: number
+  readonly write: number
+  readonly all: number
+}
+
+/** A11 / MKB-07: one model-visible tool row. `source` stays two-valued because the runtime registry
  *  carries no origin field — `mcp` is the `mcp__` name prefix and `shared` is every other
  *  global registration (builtin or preset), which the registry cannot tell apart. */
 export interface ToolCatalogEntry {
@@ -3783,6 +3802,8 @@ export interface ToolCatalogEntry {
   /** Live connector-scope approval grants covering this connector; null when the grant ledger
    *  is unreadable or the tool has no connector — `grantsState` says which. */
   readonly connectorGrants: number | null
+  readonly toolClass?: McpToolClass
+  readonly connectorGrantsByClass?: ToolCatalogConnectorGrantsByClass
 }
 
 /** A11: the global tool catalog. `scope: 'global'` is the layer every session inherits; a
@@ -4192,9 +4213,9 @@ export interface ServiceProviders {
   /** Ticket 035: read the message anchors / locate one run's message (pure history reads). */
   readonly sessionAnchorsRead: (request: { readonly action: 'read' }) => Promise<Response>
   readonly sessionAnchorLocate: (request: { readonly action: 'locate', readonly runSeq: number }) => Promise<Response>
-  /** Ticket 038: select / clear one per-request skill-or-plugin reference (zero enablement writes). */
-  readonly inputSelectionsSelect: (request: { readonly action: 'select', readonly kind: 'skill' | 'plugin', readonly ref: string }) => Promise<Response>
-  readonly inputSelectionsClear: (request: { readonly action: 'clear', readonly kind: 'skill' | 'plugin', readonly ref?: string }) => Promise<Response>
+  /** Ticket 038 / MKB-08: select / clear one skill, plugin, or persistent knowledge reference. */
+  readonly inputSelectionsSelect: (request: { readonly action: 'select', readonly kind: InputSelectionKind, readonly ref: string }) => Promise<Response>
+  readonly inputSelectionsClear: (request: { readonly action: 'clear', readonly kind: InputSelectionKind, readonly ref?: string }) => Promise<Response>
   /** Ticket 036: save an edit version / resend it through the session entry / verify one version. */
   readonly sessionEditsSave: (request: { readonly action: 'save', readonly messageRef: string, readonly text: string }) => Promise<Response>
   readonly sessionEditsResend: (request: { readonly action: 'resend', readonly editId: string, readonly workspaceRoot?: string }) => Promise<Response>

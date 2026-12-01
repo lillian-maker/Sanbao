@@ -21,11 +21,13 @@ import type { BridgeCaller } from '../runtime/bridge-answer.js'
 import type {
   InputPluginView,
   InputSelectedView,
+  InputSelectionKind,
   InputSelectionOutcome,
   InputSelectionsStatus,
   InputSkillView,
 } from '../../appservice/contracts.js'
 import { isRecord } from '../../base/record.js'
+import type { SessionContextBindingsStore } from './context-bindings-store.js'
 
 const MAX_SKILLS = 100
 const MAX_PLUGINS = 32
@@ -39,17 +41,21 @@ export interface InputSelectionsDeps {
   /** The composed runtime inventory's component rows — the SAME projection the readout prints. */
   readonly plugins: () => { readonly state: 'read', readonly rows: readonly InputPluginView[] } | { readonly state: 'unavailable', readonly code: string }
   readonly localSkills?: () => readonly InputSkillView[]
+  readonly contextBindings?: SessionContextBindingsStore
+  readonly knowledgeBases?: () => { readonly state: 'read', readonly baseIds: readonly string[] } | { readonly state: 'unavailable', readonly code: string }
+  readonly isExpertDefaultKnowledgeBase?: (matterRef: string, baseId: string) => boolean
 }
 
 export interface InputSelectionsStore {
   readonly read: (input: { readonly matterRef: string }) => Promise<InputSelectionsStatus>
-  readonly select: (input: { readonly matterRef: string, readonly kind: 'skill' | 'plugin', readonly ref: string }) => InputSelectionOutcome
-  readonly clear: (input: { readonly matterRef: string, readonly kind: 'skill' | 'plugin', readonly ref?: string }) => InputSelectionOutcome
+  readonly select: (input: { readonly matterRef: string, readonly kind: InputSelectionKind, readonly ref: string }) => InputSelectionOutcome
+  readonly clear: (input: { readonly matterRef: string, readonly kind: InputSelectionKind, readonly ref?: string }) => InputSelectionOutcome
   /** The prefix a send must carry for this matter (`''` when nothing is selected). */
   readonly carryPrefix: (matterRef: string) => string
   /** The request consumed the selections (accepted/deferred); a refused send keeps them. */
   readonly consume: (matterRef: string) => void
   readonly selectedOf: (matterRef: string) => readonly InputSelectedView[]
+  readonly selectedKnowledgeBasesOf: (matterRef: string) => readonly string[]
 }
 
 function boundedText(value: unknown, max: number): string | null {
@@ -96,6 +102,8 @@ export function createInputSelections(deps: InputSelectionsDeps): InputSelection
   }
 
   const selectedOf = (matterRef: string): readonly InputSelectedView[] => pending.get(matterRef) ?? []
+  const selectedKnowledgeBasesOf = (matterRef: string): readonly string[] =>
+    deps.contextBindings?.get(matterRef)?.selectedBaseIds ?? []
 
   const mergedSkills = (): readonly InputSkillView[] => {
     const locals = deps.localSkills?.() ?? []
@@ -107,6 +115,7 @@ export function createInputSelections(deps: InputSelectionsDeps): InputSelection
   const snapshotOf = (matterRef: string, pluginView: ReturnType<InputSelectionsDeps['plugins']>): InputSelectionsStatus => {
     const allSkills = mergedSkills()
     const ready = skillsRead || allSkills.length > 0
+    const contextBinding = deps.contextBindings?.get(matterRef) ?? null
     return {
     state: ready ? 'read' : 'unavailable',
     skills: allSkills,
@@ -114,6 +123,15 @@ export function createInputSelections(deps: InputSelectionsDeps): InputSelection
     plugins: pluginView.state === 'read' ? pluginView.rows.slice(0, MAX_PLUGINS) : [],
     pluginsNote: pluginView.state === 'read' ? null : '未核验：挂载清单不可读（不以空列表冒充，也不说成已停用）。',
     selected: selectedOf(matterRef),
+    ...(contextBinding !== null && contextBinding.selectedBaseIds.length > 0
+      ? { selectedKnowledgeBaseIds: contextBinding.selectedBaseIds }
+      : {}),
+    ...(contextBinding !== null && contextBinding.excludedBaseIds.length > 0
+      ? { excludedKnowledgeBaseIds: contextBinding.excludedBaseIds }
+      : {}),
+    ...(contextBinding !== null && contextBinding.activePresetId !== null
+      ? { activePresetId: contextBinding.activePresetId }
+      : {}),
     code: ready ? null : (skillsCode ?? (pluginView.state === 'unavailable' ? pluginView.code : null)),
     at: deps.now(),
   }}
@@ -162,6 +180,22 @@ export function createInputSelections(deps: InputSelectionsDeps): InputSelection
     select(input) {
       const ref = input.ref.trim()
       if (ref === '' || ref.length > MAX_REF_CHARS) return { state: 'refused', code: 'selection-ref-invalid' }
+      if (input.kind === 'knowledge') {
+        if (deps.knowledgeBases === undefined) return { state: 'refused', code: 'selection-knowledge-unread' }
+        const kbView = deps.knowledgeBases()
+        if (kbView.state !== 'read') return { state: 'refused', code: 'selection-knowledge-unread' }
+        if (!kbView.baseIds.includes(ref)) return { state: 'refused', code: 'selection-knowledge-not-listed' }
+        if (deps.contextBindings === undefined) return { state: 'refused', code: 'persistence-unavailable' }
+        const saved = deps.contextBindings.selectKnowledgeBase(input.matterRef, ref)
+        return saved.state === 'saved'
+          ? {
+              state: 'selected',
+              selected: selectedOf(input.matterRef),
+              selectedKnowledgeBaseIds: saved.entry.selectedBaseIds,
+              excludedKnowledgeBaseIds: saved.entry.excludedBaseIds,
+            }
+          : { state: 'refused', code: saved.code }
+      }
       if (input.kind === 'skill') {
         const allSkills = mergedSkills()
         if (!skillsRead && allSkills.length === 0) return { state: 'refused', code: 'selection-skills-unread' }
@@ -174,35 +208,53 @@ export function createInputSelections(deps: InputSelectionsDeps): InputSelection
         if (pluginView.state !== 'read') return { state: 'refused', code: 'selection-plugins-unread' }
         if (!pluginView.rows.some((row) => row.identity === ref)) return { state: 'refused', code: 'selection-plugin-not-mounted' }
       }
-      const list = [...selectedOf(input.matterRef)]
-      if (list.some((entry) => entry.kind === input.kind && entry.ref === ref)) return { state: 'selected', selected: list }
+      const prev = [...(pending.get(input.matterRef) ?? [])]
+      const list = [...prev]
+      if (list.some((entry) => entry.kind === input.kind && entry.ref === ref)) {
+        return { state: 'selected', selected: selectedOf(input.matterRef) }
+      }
       if (list.length >= MAX_SELECTED) return { state: 'refused', code: 'selection-limit-reached' }
-      const prev = [...selectedOf(input.matterRef)]
       list.push({ kind: input.kind, ref })
       pending.set(input.matterRef, list)
       if (!persist()) {
         pending.set(input.matterRef, prev)
         return { state: 'refused', code: 'persistence-unavailable' }
       }
-      return { state: 'selected', selected: list }
+      return { state: 'selected', selected: selectedOf(input.matterRef) }
     },
 
     clear(input) {
-      const list = selectedOf(input.matterRef)
+      if (input.kind === 'knowledge') {
+        if (deps.contextBindings === undefined) return { state: 'refused', code: 'persistence-unavailable' }
+        const outcome = input.ref === undefined
+          ? deps.contextBindings.clearKnowledgeBases(input.matterRef)
+          : deps.contextBindings.deselectKnowledgeBase(input.matterRef, input.ref.trim(), {
+              excludeDefault: deps.isExpertDefaultKnowledgeBase?.(input.matterRef, input.ref.trim()) === true,
+            })
+        return outcome.state === 'saved'
+          ? {
+              state: 'cleared',
+              selected: selectedOf(input.matterRef),
+              selectedKnowledgeBaseIds: outcome.entry.selectedBaseIds,
+              excludedKnowledgeBaseIds: outcome.entry.excludedBaseIds,
+            }
+          : { state: 'refused', code: outcome.code }
+      }
+      const list = pending.get(input.matterRef) ?? []
       const next = input.ref === undefined
         ? list.filter((entry) => entry.kind !== input.kind)
         : list.filter((entry) => !(entry.kind === input.kind && entry.ref === input.ref))
-      const prev = [...selectedOf(input.matterRef)]
+      const prev = [...list]
       pending.set(input.matterRef, next)
       if (!persist()) {
         pending.set(input.matterRef, prev)
         return { state: 'refused', code: 'persistence-unavailable' }
       }
-      return { state: 'cleared', selected: next }
+      return { state: 'cleared', selected: selectedOf(input.matterRef) }
     },
 
     carryPrefix(matterRef) {
-      const list = selectedOf(matterRef)
+      const list = (pending.get(matterRef) ?? []).filter((entry) => entry.kind === 'skill' || entry.kind === 'plugin')
       if (list.length === 0) return ''
       return list.map((entry) => entry.kind === 'skill' ? `[/skill:${entry.ref}]` : `[/plugin:${entry.ref}]`).join(' ') + ' '
     },
@@ -213,5 +265,6 @@ export function createInputSelections(deps: InputSelectionsDeps): InputSelection
     },
 
     selectedOf,
+    selectedKnowledgeBasesOf,
   }
 }

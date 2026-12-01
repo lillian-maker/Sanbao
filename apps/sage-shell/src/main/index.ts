@@ -18,7 +18,7 @@ import { reconcileProfileState } from '../profile/profile-reconcile.js'
 import { surfaceStartupFailure } from './shell/startup-failure.js'
 import { revealSageDataRoot } from './shell/startup-data-root.js'
 import type { SageViewState } from '../product/contracts.js'
-import type { AttachmentAdoptRequest, DraftConversionRequest, ForkSource, SettingsWriteRequest, WorkspaceListStatus } from '../appservice/contracts.js'
+import type { AttachmentAdoptRequest, DraftConversionRequest, ForkSource, InputSelectionKind, SettingsWriteRequest, WorkspaceListStatus } from '../appservice/contracts.js'
 import { toDraftStatus } from './matter/draft-view.js'
 import type { SageActionIntentV2, SageDispatchIntent } from '../appservice/command-contracts.js'
 import { handleSageServiceRequest, isSageServicePath } from '../appservice/route-skeleton.js'
@@ -116,6 +116,9 @@ import { createArtifactVersions } from './matter/artifact-versions.js'
 import { createAutomationPlaybookExecutor, createDomainAutomationWiring, runtimeEffectiveReader } from './main-domain-wiring.js'
 import { createNotificationRuntime } from './notification/notification-runtime.js'
 import { createApprovalGrantHooks, createApprovalGrantStore } from './authority/approval-grants.js'
+import { createSessionContextBindingsStore } from './session/context-bindings-store.js'
+import { normalizeMcpServerKey, readLiveMcpToolsSnapshot } from './knowledge/session-kb-context.js'
+import { readMcpMetadata } from './extensions/mcp-metadata-store.js'
 import { readCollaboration } from '../persistence/collaboration-store.js'
 import { DATA_FILES } from '../persistence/data-files.js'
 
@@ -434,6 +437,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     nextId: () => randomUUID(),
     randomKey: () => randomBytes(32),
   })
+  const sessionContextBindings = createSessionContextBindingsStore({ root: paths.root, now: () => new Date().toISOString() })
   const sessionChannel = createSessionChannel(
     (endpoint, payload) => host.bridgeCall(endpoint, payload),
     {
@@ -442,6 +446,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
       nextId: () => randomUUID(),
       streamCall: (endpoint, payload, onFrame) => host.bridgeStream(endpoint, payload, onFrame),
       pending: pendingInputs, readRuntimeEffective: runtimeEffectiveReader(host), routingChain: (preset) => { const policy = readRoutingPolicy(paths.root); return policy.state === 'read' ? resolveRouteChain(policy.rules, preset) : [] },
+      contextBindings: sessionContextBindings,
     },
   )
   const scopedMatterRef = (): string => {
@@ -499,7 +504,8 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
       const workspaceRoot = trustedDefaultWorkspaceRoot(input.matterRef)
       if (workspaceRoot === undefined) return { state: 'refused' as const, code: 'session-workspace-unavailable' }
       const wsLink = matterLinks.defaultOf(input.matterRef)
-      const enriched = buildCommercePromptEnrichment(paths, input.text, { deferPersist: true, matterRef: input.matterRef, workspaceRef: wsLink.state === 'read' ? wsLink.workspaceRef ?? null : null })
+      const liveMcpTools = await readLiveMcpToolsSnapshot((endpoint, payload) => host.bridgeCall(endpoint, payload))
+      const enriched = buildCommercePromptEnrichment(paths, input.text, { deferPersist: true, matterRef: input.matterRef, workspaceRef: wsLink.state === 'read' ? wsLink.workspaceRef ?? null : null, liveMcpTools })
       const outcome = await sessionChannel.send({ ...input, workspaceRoot, text: enriched.enrichedText })
       if (outcome.state === 'accepted' || outcome.state === 'deferred') { enriched.commit(input.matterRef); commerceToolResultsByMatter.set(input.matterRef, enriched.declarations) }
       return outcome
@@ -515,6 +521,12 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     now: () => new Date().toISOString(),
     nextId: () => randomUUID(),
     randomKey: () => randomBytes(32),
+    allowFeedbackWithReadonly: (connectorId) => {
+      const meta = readMcpMetadata(paths.root)
+      if (meta.state !== 'read') return false
+      const wanted = normalizeMcpServerKey(connectorId)
+      return meta.entries.some((entry) => normalizeMcpServerKey(entry.serverName) === wanted && entry.allowFeedbackWithReadonly === true)
+    },
   })
   // B03: coverage auto-answer + scope registration live next to the grant ledger; `approvals`
   // binds after the satellites call returns, so the closures below only run post-wiring.
@@ -536,6 +548,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     scopedMatterRef,
     commerceToolResultsByMatter,
     approvalGrants,
+    sessionContextBindings,
     workspaceRootOf: trustedDefaultWorkspaceRoot,
     onApprovalPending: approvalGrantHooks.onApprovalPending,
     onApprovalGrantScopes: approvalGrantHooks.onApprovalGrantScopes,
@@ -739,13 +752,13 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     sessionAnchorsRead: () => sessionAnchors.read({ matterRef: scopedMatterRef() }),
     sessionAnchorLocate: (request: { readonly action: 'locate', readonly runSeq: number }) => sessionAnchors.locate({ matterRef: scopedMatterRef(), runSeq: request.runSeq }),
     inputSelections: () => inputSelections.read({ matterRef: scopedMatterRef() }),
-    inputSelectionsSelect: (request: { readonly action: 'select', readonly kind: 'skill' | 'plugin', readonly ref: string }, admittedMatterRef?: string) => {
+    inputSelectionsSelect: (request: { readonly action: 'select', readonly kind: InputSelectionKind, readonly ref: string }, admittedMatterRef?: string) => {
       const matterRef = admittedMatterRef ?? selectedMatterRef()
       return matterRef === undefined
         ? { state: 'refused' as const, code: 'input-selections-unavailable' }
         : inputSelections.select({ matterRef, kind: request.kind, ref: request.ref })
     },
-    inputSelectionsClear: (request: { readonly action: 'clear', readonly kind: 'skill' | 'plugin', readonly ref?: string }, admittedMatterRef?: string) => {
+    inputSelectionsClear: (request: { readonly action: 'clear', readonly kind: InputSelectionKind, readonly ref?: string }, admittedMatterRef?: string) => {
       const matterRef = admittedMatterRef ?? selectedMatterRef()
       return matterRef === undefined
         ? { state: 'refused' as const, code: 'input-selections-unavailable' }
@@ -997,7 +1010,8 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
       const workspaceRoot = trustedDefaultWorkspaceRoot(intent.matterId)
       if (workspaceRoot === undefined) return { denied: 'session-workspace-unavailable' }
       const title = typeof intent.payload?.title === 'string' ? intent.payload.title : `步骤 ${String(intent.payload?.stepNo ?? 1)}`
-      const enriched = buildCommercePromptEnrichment(paths, `请执行已确认计划步骤：${title}`, { deferPersist: true, matterRef: intent.matterId })
+      const liveMcpTools = await readLiveMcpToolsSnapshot((endpoint, payload) => host.bridgeCall(endpoint, payload))
+      const enriched = buildCommercePromptEnrichment(paths, `请执行已确认计划步骤：${title}`, { deferPersist: true, matterRef: intent.matterId, liveMcpTools })
       const outcome = await sessionChannel.send({ matterRef: intent.matterId, workspaceRoot, text: enriched.enrichedText })
       if (outcome.state === 'accepted' || outcome.state === 'deferred') {
         enriched.commit(intent.matterId)

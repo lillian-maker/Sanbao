@@ -14,9 +14,10 @@
  * Fail closed: an unreadable answer or a malformed row is the named `unavailable`, never a
  * partial catalog.
  */
-import type { ApprovalGrantView, ToolCatalogEntry, ToolsCatalogStatus } from '../../appservice/contracts.js'
+import type { ApprovalGrantView, ToolCatalogConnectorGrantsByClass, ToolCatalogEntry, ToolsCatalogStatus } from '../../appservice/contracts.js'
 
 import { approvalConnectorId } from '../authority/approval-grants.js'
+import { classifyMcpToolClass } from '../../product/experts/mcp-tool-classifier.js'
 import { isRecord } from '../../base/record.js'
 
 const stringList = (value: unknown): readonly string[] =>
@@ -52,6 +53,7 @@ export function createToolsCatalogReader(deps: {
         source: connectorId === null ? 'shared' : 'mcp',
         connectorId,
         connectorGrants: null,
+        ...(connectorId === null ? {} : { toolClass: classifyMcpToolClass(row.name) }),
       })
     }
 
@@ -60,9 +62,16 @@ export function createToolsCatalogReader(deps: {
       return { state: 'read', source: 'tools-catalog', scope: 'global', entries, grantsState: 'unavailable' }
     }
     const connectorCounts = new Map<string, number>()
+    const byClassMap = new Map<string, { readonly: number; feedback: number; write: number; all: number }>()
     for (const grant of grants) {
-      if (grant.scope === 'connector') connectorCounts.set(grant.ref, (connectorCounts.get(grant.ref) ?? 0) + 1)
+      if (grant.scope !== 'connector') continue
+      connectorCounts.set(grant.ref, (connectorCounts.get(grant.ref) ?? 0) + 1)
+      const bucket = byClassMap.get(grant.ref) ?? { readonly: 0, feedback: 0, write: 0, all: 0 }
+      const tier = grant.toolClass ?? 'all'
+      bucket[tier] += 1
+      byClassMap.set(grant.ref, bucket)
     }
+    const zeroBuckets: ToolCatalogConnectorGrantsByClass = { readonly: 0, feedback: 0, write: 0, all: 0 }
     return {
       state: 'read',
       source: 'tools-catalog',
@@ -70,7 +79,11 @@ export function createToolsCatalogReader(deps: {
       grantsState: 'read',
       entries: entries.map((entry) => entry.connectorId === null
         ? entry
-        : { ...entry, connectorGrants: connectorCounts.get(entry.connectorId) ?? 0 }),
+        : {
+            ...entry,
+            connectorGrants: connectorCounts.get(entry.connectorId) ?? 0,
+            connectorGrantsByClass: byClassMap.get(entry.connectorId) ?? zeroBuckets,
+          }),
     }
   }
 }

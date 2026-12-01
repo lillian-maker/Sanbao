@@ -8,6 +8,7 @@ import type {
   AutomationDefinition,
   AutomationWriteRequest,
   DisplayPreferenceValues,
+  InputSelectionKind,
   NotificationWriteRequest,
   ProjectionReadCandidate,
   ProjectionReadValue,
@@ -2328,15 +2329,15 @@ function parseSessionHistoryRequest(body: string):
 
 /** `{action:'select', kind, ref}` / `{action:'clear', kind[, ref]}` — exactly (038). */
 function parseInputSelectionsRequest(body: string):
-  | { readonly action: 'select', readonly kind: 'skill' | 'plugin', readonly ref: string }
-  | { readonly action: 'clear', readonly kind: 'skill' | 'plugin', readonly ref?: string }
+  | { readonly action: 'select', readonly kind: InputSelectionKind, readonly ref: string }
+  | { readonly action: 'clear', readonly kind: InputSelectionKind, readonly ref?: string }
   | undefined {
   let value: unknown
   try { value = JSON.parse(body) } catch { return undefined }
   if (value === null || typeof value !== 'object' || Array.isArray(value)) return undefined
   const record = value as Record<string, unknown>
   const keys = Object.keys(record)
-  if (record.kind !== 'skill' && record.kind !== 'plugin') return undefined
+  if (record.kind !== 'skill' && record.kind !== 'plugin' && record.kind !== 'knowledge') return undefined
   if (record.action === 'select') {
     if (keys.length !== 3 || !keys.every((key) => ['action', 'kind', 'ref'].includes(key))) return undefined
     if (typeof record.ref !== 'string' || record.ref.trim() === '' || record.ref.length > 128) return undefined
@@ -2734,20 +2735,33 @@ function parsePluginInstallRequest(body: string): PluginInstallRouteRequest | un
  *  a truncated grant set would silently award less than the user saw. */
 const MAX_APPROVAL_GRANT_SCOPES = 16
 const CANONICAL_ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/u
+const GRANT_TOOL_CLASSES = new Set(['readonly', 'feedback', 'write', 'all'])
 
-/** R14: one grant scope. The key set is exact — all four members, `expiresAt` explicitly null or
- *  a canonical ISO instant. */
+/** R14 / MKB-07: one grant scope. The key set is exact — all four members, plus optional `toolClass`
+ *  only when `scope === "connector"`, and `expiresAt` explicitly null or a canonical ISO instant. */
 function parseApprovalGrantScope(value: unknown): ApprovalGrantScope | undefined {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) return undefined
   const record = value as Record<string, unknown>
-  if (Object.keys(record).length !== 4
-    || !Object.keys(record).every((key) => ['scope', 'ref', 'allowedOnce', 'expiresAt'].includes(key))) return undefined
+  const keys = Object.keys(record)
+  if (keys.length < 4 || keys.length > 5
+    || !keys.every((key) => ['scope', 'ref', 'allowedOnce', 'expiresAt', 'toolClass'].includes(key))) return undefined
   if (record.scope !== 'matter' && record.scope !== 'workspace' && record.scope !== 'file' && record.scope !== 'connector') return undefined
   if (typeof record.ref !== 'string' || record.ref.trim() === '' || record.ref.length > 512) return undefined
   if (typeof record.allowedOnce !== 'boolean') return undefined
   const expiresAt = record.expiresAt
   if (expiresAt !== null && (typeof expiresAt !== 'string' || !CANONICAL_ISO.test(expiresAt))) return undefined
-  return { scope: record.scope, ref: record.ref, allowedOnce: record.allowedOnce, expiresAt }
+  const hasToolClass = keys.includes('toolClass')
+  if (hasToolClass) {
+    if (record.scope !== 'connector') return undefined
+    if (typeof record.toolClass !== 'string' || !GRANT_TOOL_CLASSES.has(record.toolClass)) return undefined
+  }
+  return {
+    scope: record.scope,
+    ref: record.ref,
+    allowedOnce: record.allowedOnce,
+    expiresAt,
+    ...(hasToolClass ? { toolClass: record.toolClass as NonNullable<ApprovalGrantScope['toolClass']> } : {}),
+  }
 }
 
 /** R14: the grant list is all-or-nothing. One bad entry, an over-limit list or a non-array value

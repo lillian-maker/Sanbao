@@ -19,9 +19,11 @@ import { existsSync, readFileSync, statSync } from 'node:fs'
 import { writeAtomicBytes0600 } from '../../persistence/atomic-json-store.js'
 import { join } from 'node:path'
 
-import type { ApprovalGrantScope, ApprovalGrantView } from '../../appservice/contracts.js'
+import type { ApprovalGrantScope, ApprovalGrantToolClassScope, ApprovalGrantView } from '../../appservice/contracts.js'
+export type { ApprovalGrantToolClassScope }
 
 import { createDeviceSealer } from '../matter/draft-store.js'
+import { classifyMcpToolClass } from '../../product/experts/mcp-tool-classifier.js'
 import { isRecord } from '../../base/record.js'
 
 const FILE_VERSION = 'sage.approval-grants.v1'
@@ -31,6 +33,7 @@ const MAX_REF_CHARS = 512
 const MAX_ID_CHARS = 128
 
 export type ApprovalGrantScopeKind = 'matter' | 'workspace' | 'connector'
+const TOOL_CLASSES: readonly ApprovalGrantToolClassScope[] = ['readonly', 'feedback', 'write', 'all']
 
 export interface ApprovalGrant {
   readonly grantId: string
@@ -44,6 +47,7 @@ export interface ApprovalGrant {
   readonly sourceRequestId: string
   readonly consumedAt: string | null
   readonly revokedAt: string | null
+  readonly toolClass?: ApprovalGrantToolClassScope
 }
 
 export interface ApprovalGrantStoreDeps {
@@ -51,6 +55,7 @@ export interface ApprovalGrantStoreDeps {
   readonly now: () => string
   readonly nextId: () => string
   readonly randomKey: () => Buffer
+  readonly allowFeedbackWithReadonly?: (connectorId: string) => boolean
 }
 
 export interface ApprovalGrantStore {
@@ -62,6 +67,7 @@ export interface ApprovalGrantStore {
     readonly allowedOnce: boolean
     readonly expiresAt: string | null
     readonly sourceRequestId: string
+    readonly toolClass?: ApprovalGrantToolClassScope
   }) => ApprovalGrant | null
   /** The covering grant for one wait, or null. A covering `allowedOnce` grant is consumed
    *  by the match itself — coverage is the use. */
@@ -83,7 +89,7 @@ export function approvalConnectorId(toolName: string): string | null {
 
 function parseGrant(value: unknown): ApprovalGrant | null {
   if (!isRecord(value)) return null
-  const { grantId, scope, ref, allowedOnce, expiresAt, createdAt, sourceRequestId, consumedAt, revokedAt } = value
+  const { grantId, scope, ref, allowedOnce, expiresAt, createdAt, sourceRequestId, consumedAt, revokedAt, toolClass } = value
   if (typeof grantId !== 'string' || grantId === '' || grantId.length > MAX_ID_CHARS) return null
   if (typeof scope !== 'string' || !(SCOPES as readonly string[]).includes(scope)) return null
   if (typeof ref !== 'string' || ref.trim() === '' || ref.length > MAX_REF_CHARS) return null
@@ -93,9 +99,11 @@ function parseGrant(value: unknown): ApprovalGrant | null {
   if (typeof sourceRequestId !== 'string' || sourceRequestId === '' || sourceRequestId.length > MAX_ID_CHARS) return null
   if (consumedAt !== null && (typeof consumedAt !== 'string' || consumedAt === '')) return null
   if (revokedAt !== null && (typeof revokedAt !== 'string' || revokedAt === '')) return null
+  if (toolClass !== undefined && (typeof toolClass !== 'string' || !(TOOL_CLASSES as readonly string[]).includes(toolClass))) return null
   return {
     grantId, scope: scope as ApprovalGrantScopeKind, ref, allowedOnce, expiresAt, createdAt,
     sourceRequestId, consumedAt, revokedAt,
+    ...(toolClass === undefined ? {} : { toolClass: toolClass as ApprovalGrantToolClassScope }),
   }
 }
 
@@ -110,6 +118,7 @@ const viewOf = (grant: ApprovalGrant): ApprovalGrantView => ({
   allowedOnce: grant.allowedOnce,
   expiresAt: grant.expiresAt,
   createdAt: grant.createdAt,
+  ...(grant.toolClass === undefined ? {} : { toolClass: grant.toolClass }),
 })
 
 export function createApprovalGrantStore(deps: ApprovalGrantStoreDeps): ApprovalGrantStore {
@@ -165,7 +174,16 @@ export function createApprovalGrantStore(deps: ApprovalGrantStoreDeps): Approval
   }): boolean => {
     if (grant.scope === 'matter') return grant.ref === input.matterRef
     if (grant.scope === 'workspace') return input.workspaceRoot !== undefined && grant.ref === input.workspaceRoot
-    return approvalConnectorId(input.toolName) === grant.ref
+    const connectorId = approvalConnectorId(input.toolName)
+    if (connectorId === null || connectorId !== grant.ref) return false
+    const tier = grant.toolClass ?? 'all'
+    if (tier === 'all') return true
+    const actualClass = classifyMcpToolClass(input.toolName)
+    if (tier === 'readonly') {
+      return actualClass === 'readonly' || (actualClass === 'feedback' && deps.allowFeedbackWithReadonly?.(connectorId) === true)
+    }
+    if (tier === 'feedback') return actualClass === 'feedback'
+    return actualClass === 'write' && grant.allowedOnce === true
   }
 
   return {
@@ -180,10 +198,16 @@ export function createApprovalGrantStore(deps: ApprovalGrantStoreDeps): Approval
       if (!SCOPES.includes(input.scope)
         || input.ref.trim() === '' || input.ref.length > MAX_REF_CHARS
         || input.sourceRequestId.trim() === '' || input.sourceRequestId.length > MAX_ID_CHARS
-        || (input.expiresAt !== null && input.expiresAt === '')) {
+        || (input.expiresAt !== null && input.expiresAt === '')
+        || (input.toolClass !== undefined && !TOOL_CLASSES.includes(input.toolClass))) {
+        return null
+      }
+      // ADR-0588 D6: persistent connector-wide write exemption is unconditionally forbidden.
+      if (input.scope === 'connector' && input.toolClass === 'write' && input.allowedOnce === false) {
         return null
       }
       const duplicate = items.find((grant) => grant.scope === input.scope && grant.ref === input.ref
+        && (grant.toolClass ?? undefined) === (input.toolClass ?? undefined)
         && grant.allowedOnce === input.allowedOnce && grant.expiresAt === input.expiresAt
         && grant.revokedAt === null && grant.consumedAt === null)
       if (duplicate !== undefined) return duplicate
@@ -197,6 +221,7 @@ export function createApprovalGrantStore(deps: ApprovalGrantStoreDeps): Approval
         sourceRequestId: input.sourceRequestId,
         consumedAt: null,
         revokedAt: null,
+        ...(input.toolClass === undefined ? {} : { toolClass: input.toolClass }),
       }
       return write(capped([...items, grant])) ? grant : null
     },
@@ -295,6 +320,7 @@ export function createApprovalGrantHooks(deps: {
           allowedOnce: scope.allowedOnce,
           expiresAt: scope.expiresAt,
           sourceRequestId: input.requestId,
+          ...(scope.scope === 'connector' && scope.toolClass !== undefined ? { toolClass: scope.toolClass } : {}),
         })
       }
     },

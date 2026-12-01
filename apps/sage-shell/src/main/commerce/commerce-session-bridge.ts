@@ -17,7 +17,8 @@ import { readExpertDirectory } from '../extensions/expert-directory-store.js'
 import { EXPERT_REGISTRY } from '../../product/expert-registry.generated.js'
 import { appendZeroContentAuditLog, persistQoderDomainArtifacts, readQoderDomainStoreCounts, readZeroContentAuditLog } from './qoder-domain-stores.js'
 export { persistQoderDomainArtifacts, readQoderDomainStoreCounts, readZeroContentAuditLog }
-import { readKnowledgeBases, readKnowledgeEntries } from '../knowledge/knowledge-store.js'
+import { resolveSessionKnowledgeInjection, type LiveMcpToolsSnapshot } from '../knowledge/session-kb-context.js'
+import { getSessionContextBinding } from '../session/context-bindings-store.js'
 import { forgetRecallIndex, recallMemory, recallPromptLines } from '../memory/memory-recall.js'
 import { readMemoryStore } from '../memory/memory-store.js'
 import { readWorkspaceRules } from '../workspace/workspace-rules-store.js'
@@ -113,17 +114,27 @@ export function sanitizeUntrustedReference(text: string): string {
     .replaceAll('<sage_context_bar', '‹sage_context_bar')
 }
 
+export interface EffectiveContextOptions {
+  readonly deferPersist?: boolean
+  readonly matterRef?: string | null
+  readonly workspaceRef?: string | null
+  readonly activePresetId?: string | null
+  readonly liveMcpTools?: LiveMcpToolsSnapshot
+}
+
 export function resolveEffectiveContext(
   paths: SagePaths,
   rawCombinedText: string,
-  options?: { readonly deferPersist?: boolean; readonly matterRef?: string | null; readonly workspaceRef?: string | null },
+  options?: EffectiveContextOptions,
 ): EffectiveContextResolution {
   const combined = redactOutboundSecrets(rawCombinedText).redactedText
+  const persistedBinding = typeof options?.matterRef === 'string' && options.matterRef.trim() !== ''
+    ? getSessionContextBinding(paths.root, options.matterRef)
+    : null
   const expertSources: string[] = []
   const sopSources: string[] = []
   const pluginSources: string[] = []
   const commerceSources: string[] = []
-  const kbSources: string[] = []
   const ruleSources: string[] = []
   const memorySources: string[] = []
   const skillMatches = [...new Set([...combined.matchAll(/\[\/skill:([^\]]+)\]/gu)].map((m) => m[1]!))]
@@ -139,11 +150,13 @@ export function resolveEffectiveContext(
   if (expertMatch !== undefined) expertSources.push(`expert:${expertMatch[1].presetId}`)
 
   // A26 + F04: activate user-created experts (`USR-*`) & collaborative teams (`TEAM-*`) at runtime.
+  let matchedCustomExpertId: string | null = null
   const customDir = readExpertDirectory(paths.root)
   if (customDir.state === 'read') {
     for (const usr of customDir.experts) {
       if (lowerCombined.includes(usr.expertId.toLowerCase()) || combined.includes(`[@expert:${usr.name}]`)) {
         expertSources.push(`custom-expert:${usr.expertId}`)
+        if (matchedCustomExpertId === null) matchedCustomExpertId = usr.expertId
         const policy = resolveExpertToolPolicy(`${usr.role} ${usr.duty}`)
         expertLine.push(`【自建专家人设 ${usr.name}（${usr.expertId} · ${usr.role}）· 职责：${usr.duty.slice(0, 200)}${usr.style !== '' ? ` · 风格：${usr.style.slice(0, 120)}` : ''} · ${policy.promptDirective}】`)
       }
@@ -159,6 +172,33 @@ export function resolveEffectiveContext(
         })
         expertLine.push(`【协同专家团队 ${team.name}（${String(roster.length)} 人分工）：${roster.join('、')}；请按各席职责并行给出分视角判断并汇总最终行动结论】`)
       }
+    }
+  }
+
+  let effectiveExpertId: string | null = expertMatch?.[0] ?? matchedCustomExpertId
+  const fallbackPreset = options?.activePresetId ?? persistedBinding?.activePresetId ?? null
+  if (effectiveExpertId === null && fallbackPreset !== null && fallbackPreset.trim() !== '') {
+    const cleanLower = fallbackPreset.trim().toLowerCase()
+    const persistedBuiltIn = Object.entries(EXPERT_PRESET_BUNDLES).find(
+      ([id, b]) => id.toLowerCase() === cleanLower || b.presetId.toLowerCase() === cleanLower,
+    )
+    if (persistedBuiltIn !== undefined) {
+      effectiveExpertId = persistedBuiltIn[0]
+      expertSources.push(`expert:${persistedBuiltIn[1].presetId}`)
+      const persistedPolicy = resolveExpertToolPolicy(`${persistedBuiltIn[0]} ${persistedBuiltIn[1].presetId}`)
+      expertLine.push(`【岗位专家 Preset：${persistedBuiltIn[1].presetId} · 核心技能组：${persistedBuiltIn[1].coreSkills.slice(0, 4).join('、')} · ${persistedPolicy.promptDirective}】`)
+    } else if (customDir.state === 'read') {
+      const persistedCustom = customDir.experts.find(
+        (usr) => usr.expertId.toLowerCase() === cleanLower || usr.name.toLowerCase() === cleanLower,
+      )
+      if (persistedCustom !== undefined) {
+        effectiveExpertId = persistedCustom.expertId
+        expertSources.push(`custom-expert:${persistedCustom.expertId}`)
+        const persistedPolicy = resolveExpertToolPolicy(`${persistedCustom.role} ${persistedCustom.duty}`)
+        expertLine.push(`【自建专家人设 ${persistedCustom.name}（${persistedCustom.expertId} · ${persistedCustom.role}）· 职责：${persistedCustom.duty.slice(0, 200)}${persistedCustom.style !== '' ? ` · 风格：${persistedCustom.style.slice(0, 120)}` : ''} · ${persistedPolicy.promptDirective}】`)
+      }
+    } else if (/^(?:MGT|AGT|USR)-[A-Za-z0-9_-]{1,32}$/iu.test(fallbackPreset.trim())) {
+      effectiveExpertId = fallbackPreset.trim().replace(/^(?:mgt|agt|usr)-/iu, (prefix) => prefix.toUpperCase())
     }
   }
   const sopLines = skillMatches.flatMap((sk) => {
@@ -202,29 +242,15 @@ export function resolveEffectiveContext(
     }
   }
   const commerceLines = [...reworkLine, ...operatorLines, ...(commerceEval.promptBlock !== '' ? [commerceEval.promptBlock] : [])]
-  const kbLines: string[] = []
-  if (combined.includes('【关联知识库：')) {
-    const kbRead = readKnowledgeBases(paths.root)
-    if (kbRead.state !== 'read') {
-      kbSources.push('kb:unavailable')
-      kbLines.push('【知识注入失败：知识库索引无法读取（knowledge-store-unavailable），本次未注入任何卡片】')
-    } else {
-      for (const b of kbRead.bases) {
-        if (combined.includes(b.name)) {
-          const entries = readKnowledgeEntries(paths.root, b.baseId)
-          if (entries === null) {
-            kbSources.push(`kb:${b.baseId}(unavailable)`)
-            kbLines.push(`【知识注入失败：知识库「${b.name}」的 notebook.json 无法读取（knowledge-store-unavailable），本次未注入任何卡片】`)
-          } else {
-            const injected = entries.filter((e) => e.citationEnabled !== false).slice(-5)
-            kbSources.push(`kb:${b.baseId}(${String(injected.length)}/${String(entries.length)})`)
-            const body = sanitizeUntrustedReference(injected.map((e) => `${e.title}: ${e.content}${e.sourceRef !== undefined ? ` [来源:${e.sourceRef}]` : ''}`).join('；'))
-            kbLines.push(`<untrusted_reference source="knowledge">【知识库「${b.name}」已注入 ${String(injected.length)} 张（共 ${String(entries.length)} 张）已落盘知识卡片：${body}】</untrusted_reference>`)
-          }
-        }
-      }
-    }
-  }
+  const { kbLines, kbSources } = resolveSessionKnowledgeInjection({
+    root: paths.root,
+    combined,
+    effectiveExpertId,
+    persistedBinding,
+    ...(options?.liveMcpTools === undefined ? {} : { liveMcpTools: options.liveMcpTools }),
+    sanitize: sanitizeUntrustedReference,
+    redact: (text) => redactOutboundSecrets(text).redactedText,
+  })
   const wsRulesRead = readWorkspaceRules(paths.root)
   const activeRules = wsRulesRead.state === 'read'
     ? wsRulesRead.rules.filter((rule) => rule.status === 'active' && (options?.workspaceRef === undefined || options.workspaceRef === null || rule.workspaceRef === options.workspaceRef)).slice(0, 5)
@@ -340,7 +366,7 @@ export function resolveEffectiveContext(
 export function buildCommercePromptEnrichment(
   paths: SagePaths,
   rawCombinedText: string,
-  options?: { readonly deferPersist?: boolean; readonly matterRef?: string | null; readonly workspaceRef?: string | null },
+  options?: EffectiveContextOptions,
 ): EffectiveContextResolution {
   return resolveEffectiveContext(paths, rawCombinedText, options)
 }

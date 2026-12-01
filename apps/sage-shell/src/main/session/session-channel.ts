@@ -1,4 +1,4 @@
-import { EMPTY_TURN_PROCESS, appendUserMessages, eventOf, foldSessionFrames, foldSessionRecords, liveChunkDeltaOf, turnEndError, turnEndKind, turnProcessView, turnStreamsView } from './session-channel-fold.js'
+import { EMPTY_TURN_PROCESS, appendUserMessages, eventOf, foldSessionFrames, foldSessionRecords, liveChunkDeltaOf, occurrencesFromInbox, queuePreviewFact, turnEndError, turnEndKind, turnProcessView, turnStreamsView, type QueueOccurrence } from './session-channel-fold.js'
 import { isRecord } from '../../base/record.js'
 import { asBridgeAnswer, type BridgeCaller } from '../runtime/bridge-answer.js'
 export { foldSessionFrames, turnEndError, turnEndKind, turnProcessView, turnStreamsView }
@@ -22,6 +22,7 @@ import { writeAtomicJson0600 } from '../../persistence/atomic-json-store.js'
 import type { QueueItemOutcome, SessionChannelEntry, SessionChannelStatus, SessionControlOutcome, SessionReplyView, SessionSendOutcome } from '../../appservice/contracts.js'
 import { PendingStoreUnreadableError, type PendingInput, type PendingInputsStore } from './pending-inputs.js'
 import type { RuntimeEffectiveObservation } from '../../protocol.js'
+import type { SessionContextBindingsStore } from './context-bindings-store.js'
 import { readSessionBindings } from './session-bindings.js'
 
 const MAX_TEXT = 16_384
@@ -77,49 +78,8 @@ export interface SessionChannelDeps {
   readonly routingChain?: (preset: string) => readonly { readonly provider: string, readonly model: string, readonly reasoningEffort?: string }[]
   /** A09: the live preset roster. A named preset is validated before the host ever sees it. */
   readonly readRuntimeEffective?: () => RuntimeEffectiveObservation | undefined
-}
-
-interface QueueOccurrence {
-  readonly queueItemId: string
-  readonly position: 'queued' | 'steering' | 'context'
-  readonly requestId?: string
-  readonly preview: string
-  /** Produced where the cut happens; a 140-char message and a truncated one look identical. */
-  readonly truncated: boolean
-}
-
-const MAX_QUEUE_PREVIEW = 140
-
-function queuePreviewFact(message: unknown): { readonly preview: string, readonly truncated: boolean } {
-  if (!isRecord(message) || !Array.isArray(message.content)) return { preview: '', truncated: false }
-  for (const part of message.content) {
-    if (isRecord(part) && part.type === 'text' && typeof part.text === 'string') {
-      return { preview: part.text.slice(0, MAX_QUEUE_PREVIEW), truncated: part.text.length > MAX_QUEUE_PREVIEW }
-    }
-  }
-  return { preview: '', truncated: false }
-}
-
-/** One inbox projection value (`{'next-turn': [...], 'next-step': [...]}`) folded into queue
- *  occurrences. Live control frames and the durable `session/projections` read carry the same
- *  shape — the base's inbox projection folds `agent/inbox/spliced` either way. */
-function occurrencesFromInbox(inbox: unknown): readonly QueueOccurrence[] | undefined {
-  if (!isRecord(inbox) || !Array.isArray(inbox['next-turn']) || !Array.isArray(inbox['next-step'])) return undefined
-  const occurrences: QueueOccurrence[] = []
-  for (const target of ['next-turn', 'next-step'] as const) {
-    for (const item of inbox[target] as readonly unknown[]) {
-      if (!isRecord(item) || typeof item.id !== 'string' || item.id === '') continue
-      const source = isRecord(item.source) ? item.source : undefined
-      const position = target === 'next-turn' ? 'queued' as const : source?.kind === 'user' ? 'steering' as const : 'context' as const
-      occurrences.push({
-        queueItemId: item.id,
-        position,
-        ...(source?.kind === 'user' && typeof source.rpcId === 'string' && source.rpcId !== '' ? { requestId: source.rpcId } : {}),
-        ...queuePreviewFact(item),
-      })
-    }
-  }
-  return occurrences
+  /** MKB-08: durable per-matter active preset + selected knowledge base store. */
+  readonly contextBindings?: SessionContextBindingsStore
 }
 
 /** A29: the cold-session queue source. `session/control` only projects LIVE sessions, so a
@@ -376,7 +336,12 @@ const ROUTE_UNUSABLE_CODES = new Set([
     const read = readBindings()
     if (!read.ok) return read
     const bound = read.bindings[matterRef]
-    if (bound !== undefined) return { ok: true, sessionId: bound }
+    if (bound !== undefined) {
+      if (agentPreset !== undefined && agentPreset.trim() !== '') {
+        deps.contextBindings?.setActivePreset(matterRef, agentPreset.trim())
+      }
+      return { ok: true, sessionId: bound }
+    }
     // "Create or idempotently adopt one ordinary Session": the base owns session identity.
     const answer = asBridgeAnswer(await callBridge('session/create', [{ cwd: workspaceRoot, ...(agentPreset === undefined ? {} : { agentPreset }) }]))
     if (!answer.ok) return { ok: false, code: answer.code }
@@ -392,6 +357,9 @@ const ROUTE_UNUSABLE_CODES = new Set([
         unrecordedSessionIds.set(matterRef, sessionId)
         unrecordedSessions.add(matterRef)
         return { ok: false, code: 'session-binding-outcome-unknown' }
+      }
+      if (agentPreset !== undefined && agentPreset.trim() !== '') {
+        deps.contextBindings?.setActivePreset(matterRef, agentPreset.trim())
       }
       return { ok: true, sessionId: written.sessionId }
     } catch {
@@ -455,8 +423,16 @@ const ROUTE_UNUSABLE_CODES = new Set([
           : { state: 'refused', code: session.code }
       }
       if (inferredPreset !== undefined) {
-        if (inferredPreset.trim() !== '') lastSentPresetByMatter.set(input.matterRef, inferredPreset.trim())
+        if (inferredPreset.trim() !== '') {
+          lastSentPresetByMatter.set(input.matterRef, inferredPreset.trim())
+          deps.contextBindings?.setActivePreset(input.matterRef, inferredPreset.trim())
+        }
         await applyRoutingChain(inferredPreset, session.sessionId)
+      } else {
+        const persistedPreset = deps.contextBindings?.get(input.matterRef)?.activePresetId ?? undefined
+        if (persistedPreset !== undefined && persistedPreset !== '') {
+          await applyRoutingChain(persistedPreset, session.sessionId)
+        }
       }
       if (input.requestId !== undefined && (input.requestId.trim() !== input.requestId || input.requestId === '' || input.requestId.length > 160)) {
         return { state: 'refused', code: 'session-request-id-invalid' }
@@ -723,6 +699,13 @@ const ROUTE_UNUSABLE_CODES = new Set([
           : fold.lastTurnEnd === 'error' ? ['copy', 'quote', 'retry'] : ['copy', 'quote'],
         ...(fold.lastTurnError === null ? {} : { error: fold.lastTurnError }),
       }
+      if (fold.agentPreset !== null && fold.agentPreset.trim() !== '') {
+        deps.contextBindings?.backfillActivePreset(input.matterRef, fold.agentPreset.trim())
+      }
+      const resolvedAgentPreset = fold.agentPreset
+        ?? lastSentPresetByMatter.get(input.matterRef)
+        ?? deps.contextBindings?.get(input.matterRef)?.activePresetId
+        ?? null
       return {
         state: 'read',
         sessionId,
@@ -753,7 +736,7 @@ const ROUTE_UNUSABLE_CODES = new Set([
           }
         })(),
         tokenUsage: fold.tokenUsage, modelSelection: fold.modelSelection,
-        agentPreset: fold.agentPreset ?? lastSentPresetByMatter.get(input.matterRef) ?? null,
+        agentPreset: resolvedAgentPreset,
         contextBreakdown: fold.contextBreakdown,
         reply,
         transcript,

@@ -39,7 +39,9 @@ import { createJobs } from './session/jobs.js'
 import { createSchedule, type ScheduleSelector } from './session/schedule.js'
 import { createMcpStore, type McpProbeRequest, type McpSaveRequest } from './extensions/mcp.js'
 import { createMcpKnowledgeBase, deleteKnowledgeBaseBinding, readKnowledgeBases } from './knowledge/knowledge-store.js'
-import { loadStaticExpertKbRecommendations, setExpertKnowledgeBinding } from './knowledge/expert-kb-bindings.js'
+import { loadStaticExpertKbRecommendations, resolveExpertKnowledgeBases, setExpertKnowledgeBinding } from './knowledge/expert-kb-bindings.js'
+import { readLiveMcpToolsSnapshot } from './knowledge/session-kb-context.js'
+import type { SessionContextBindingsStore } from './session/context-bindings-store.js'
 import { createToolsCatalogReader } from './session/tool-catalog.js'
 import { createPluginCatalogReader } from './extensions/plugin-catalog.js'
 import { createPluginInstallStore } from './extensions/plugin-install.js'
@@ -86,6 +88,7 @@ export interface SessionSatellitesDeps {
   }) => void
   /** B03: the device-local grant ledger + the matter's workspace resolver. */
   readonly approvalGrants?: import('./authority/approval-grants.js').ApprovalGrantStore
+  readonly sessionContextBindings?: SessionContextBindingsStore
   readonly workspaceRootOf?: (matterRef: string) => string | undefined
   readonly workspaceRefOf?: (matterRef: string) => string | null
   readonly hasActiveSessionTurn?: () => Promise<boolean>
@@ -247,10 +250,24 @@ export function createSessionSatellitesWiring(deps: SessionSatellitesDeps) {
       return { state: 'read', rows: [...baseRows, ...userPluginRows.filter((u) => !seen.has(u.identity))] }
     },
     localSkills: () => buildLocalSkillsRoster(paths),
+    ...(deps.sessionContextBindings === undefined ? {} : { contextBindings: deps.sessionContextBindings }),
+    knowledgeBases: () => {
+      const read = readKnowledgeBases(paths.root)
+      return read.state === 'read'
+        ? { state: 'read' as const, baseIds: read.bases.map((b) => b.baseId) }
+        : { state: 'unavailable' as const, code: 'knowledge-store-unavailable' }
+    },
+    isExpertDefaultKnowledgeBase: (matterRef, baseId) => {
+      const preset = deps.sessionContextBindings?.get(matterRef)?.activePresetId ?? null
+      if (preset === null || !/^(?:mgt|agt|usr)-[a-z0-9_-]{1,32}$/iu.test(preset.trim())) return false
+      const expertId = preset.trim().replace(/^(?:mgt|agt|usr)-/iu, (p) => p.toUpperCase())
+      return resolveExpertKnowledgeBases(paths.root, expertId).some((b) => b.baseId === baseId && b.enabled)
+    },
   })
   const sendWithSelections = async (request: { readonly matterRef: string, readonly workspaceRoot: string, readonly text: string, readonly mode?: 'queue' | 'steer', readonly attachments?: readonly SessionAttachmentInput[], readonly requestId?: string }) => {
     const prefix = inputSelections.carryPrefix(request.matterRef)
-    const enriched = buildCommercePromptEnrichment(paths, prefix + request.text, { deferPersist: true, matterRef: request.matterRef, workspaceRef: deps.workspaceRefOf?.(request.matterRef) ?? null })
+    const liveMcpTools = await readLiveMcpToolsSnapshot((endpoint, payload) => host.bridgeCall(endpoint, payload))
+    const enriched = buildCommercePromptEnrichment(paths, prefix + request.text, { deferPersist: true, matterRef: request.matterRef, workspaceRef: deps.workspaceRefOf?.(request.matterRef) ?? null, liveMcpTools })
     const outcome = await sessionChannel.send({ ...request, text: enriched.enrichedText })
     if (outcome.state === 'accepted' || outcome.state === 'deferred') {
       enriched.commit(request.matterRef)
@@ -343,7 +360,8 @@ export function createSessionSatellitesWiring(deps: SessionSatellitesDeps) {
     sendToMain: async (matterRef, text) => {
       const workspaceRoot = trustedDefaultWorkspaceRoot(matterRef)
       if (workspaceRoot === undefined) return { state: 'refused' as const, code: 'session-workspace-unavailable' }
-      const enriched = buildCommercePromptEnrichment(paths, text, { deferPersist: true, matterRef, workspaceRef: deps.workspaceRefOf?.(matterRef) ?? null })
+      const liveMcpTools = await readLiveMcpToolsSnapshot((endpoint, payload) => host.bridgeCall(endpoint, payload))
+      const enriched = buildCommercePromptEnrichment(paths, text, { deferPersist: true, matterRef, workspaceRef: deps.workspaceRefOf?.(matterRef) ?? null, liveMcpTools })
       const outcome = await sessionChannel.send({ matterRef, workspaceRoot, text: enriched.enrichedText })
       if (outcome.state === 'accepted' || outcome.state === 'deferred') { enriched.commit(matterRef); commerceToolResultsByMatter.set(matterRef, enriched.declarations) }
       if (outcome.state === 'accepted') return { state: 'accepted' as const, requestId: outcome.requestId }

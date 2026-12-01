@@ -31,8 +31,8 @@ source: human+ai
 | `MKB-04` | Phase A（**`done`** · Wave 2B Part 4） | `MKB-02` | **无锁冲突**（独立渲染子模块，暂不挂主壳） | `` `D/experts/expert-knowledge-panel.tsx` ``、`` `D/composer/composer-knowledge-submenu.tsx` ``、`` `T/desktop-expert-kb-ui.spec.tsx` `` | 组件单测覆盖专家绑定切换、Composer「资料 › 知识库」子菜单多选与状态徽章 |
 | `MKB-05` | Phase B（**`done`** · Wave 2C Part 2） | `MKB-01` + 并行收口 | 占 **`DATA_FILES`** 登记 + **`protocol.ts`**（不碰 L2 HTTP 矩阵） | [data-files.ts](../../apps/sage-shell/src/persistence/data-files.ts)、[protocol.ts](../../apps/sage-shell/src/protocol.ts)、[bridge-endpoints.ts](../../apps/sage-shell/src/host/bridge-endpoints.ts)、[mcp.ts](../../apps/sage-shell/src/main/extensions/mcp.ts)、[mcp-config-codec.ts](../../apps/sage-shell/src/main/extensions/mcp-config-codec.ts)、[sage-seatbelt.ts](../../apps/sage-shell/src/profile/sage-seatbelt.ts)、`` `T/mcp-bridge-seatbelt.spec.ts` `` | 集成单测覆盖 `MCP_*` write-only 写入、`mcp/probe` 试跑、Seatbelt 与原配置解耦及 `$SAGE_ROOT` 拒绝 |
 | `MKB-06` | Phase B（**`done`** · Wave 2C Part 2） | `MKB-05` | **L2 路由授权矩阵串行窗口** | [knowledge-store.ts](../../apps/sage-shell/src/main/knowledge/knowledge-store.ts)、`` `M/knowledge/expert-kb-bindings.ts` ``、[contracts.ts](../../apps/sage-shell/src/appservice/contracts.ts)、[local-system-runners.ts](../../apps/sage-shell/src/main/local-system-runners.ts)、[route-authority-matrix.json](../../apps/sage-shell/src/appservice/route-authority-matrix.json)、[app-service-options.ts](../../apps/sage-shell/src/main/app-service-options.ts)、[main-session-satellites.ts](../../apps/sage-shell/src/main/main-session-satellites.ts)、`` `T/knowledge-mcp-bindings.spec.ts` `` | `sage-route-authority` + `sage-architecture-rules` 全绿 + 双形态读写 & 重启前置确认单测 |
-| `MKB-07` | Phase B | `MKB-02`, `MKB-05` | 串行改权威审批表与工具策略 | [approval-grants.ts](../../apps/sage-shell/src/main/authority/approval-grants.ts)、[tool-catalog.ts](../../apps/sage-shell/src/main/session/tool-catalog.ts)、[expert-tool-policy.ts](../../apps/sage-shell/src/product/experts/expert-tool-policy.ts)、`` `T/mcp-approval-tiers.spec.ts` `` | 单测证明 `readonly` 连接器授权放行 `kb_search`/`kb_stats`、拒绝覆盖 `kb_ingest_propose`、且 `feedback` 遵循开关 |
-| `MKB-08` | Phase B | `MKB-06`, `MKB-07` | 会话通道与上下文注入（需与 `NA-04` 对齐） | `` `M/session/context-bindings-store.ts` ``、[session-channel.ts](../../apps/sage-shell/src/main/session/session-channel.ts)、[main-session-satellites.ts](../../apps/sage-shell/src/main/main-session-satellites.ts)、[commerce-session-bridge.ts](../../apps/sage-shell/src/main/commerce/commerce-session-bridge.ts)、[index.ts](../../apps/sage-shell/src/main/index.ts)、`` `T/session-mcp-kb-routing.spec.ts` `` | 3 轮多轮连续发送测试：第 2/3 轮仍保留专家绑定知识库与 `<=1600/3200` 字规程；未挂载必报诚实降级 |
+| `MKB-07` | Phase B（**`done`** · Wave 2C Part 3） | `MKB-02`, `MKB-05` | 串行改权威审批表与工具策略 | [approval-grants.ts](../../apps/sage-shell/src/main/authority/approval-grants.ts)、[tool-catalog.ts](../../apps/sage-shell/src/main/session/tool-catalog.ts)、[expert-tool-policy.ts](../../apps/sage-shell/src/product/experts/expert-tool-policy.ts)、`` `T/mcp-approval-tiers.spec.ts` `` | 单测证明 `readonly` 连接器授权放行 `kb_search`/`kb_stats`、拒绝覆盖 `kb_ingest_propose`、且 `feedback` 遵循开关 |
+| `MKB-08` | Phase B（**`done`** · Wave 2C Part 3） | `MKB-06`, `MKB-07` | 会话通道与上下文注入（已与 `NA-04` 对齐） | `` `M/session/context-bindings-store.ts` ``、[session-channel.ts](../../apps/sage-shell/src/main/session/session-channel.ts)、[main-session-satellites.ts](../../apps/sage-shell/src/main/main-session-satellites.ts)、[commerce-session-bridge.ts](../../apps/sage-shell/src/main/commerce/commerce-session-bridge.ts)、[index.ts](../../apps/sage-shell/src/main/index.ts)、`` `T/session-mcp-kb-routing.spec.ts` `` | 3 轮多轮连续发送测试：第 2/3 轮仍保留专家绑定知识库与 `<=1600/3200` 字规程；未挂载必报诚实降级 |
 | `MKB-09` | Phase B | `MKB-03`, `MKB-04`, `MKB-06`, `MKB-08` | 与 **`BR-03` / `page.tsx` / `styles` 错峰串行** | [mcp-form.tsx](../../apps/sage-shell/src/product/app/desktop/extensions/mcp-form.tsx)、[extension-items.tsx](../../apps/sage-shell/src/product/app/desktop/extensions/extension-items.tsx)、[observed-pages.tsx](../../apps/sage-shell/src/product/app/desktop/knowledge/observed-pages.tsx)、[experts.tsx](../../apps/sage-shell/src/product/app/desktop/experts/experts.tsx)、[composer-materials-entry.tsx](../../apps/sage-shell/src/product/app/desktop/composer/composer-materials-entry.tsx)、[desktop-composer.tsx](../../apps/sage-shell/src/product/app/desktop/composer/desktop-composer.tsx)、[page.tsx](../../apps/sage-shell/src/product/app/desktop/page.tsx)、[copy-catalog.ts](../../apps/sage-shell/src/product/app/desktop/ui/copy-catalog.ts)、[styles-shell.ts](../../apps/sage-shell/src/product/app/desktop/styles-shell.ts)、[session-control-sections.tsx](../../apps/sage-shell/src/product/app/desktop/session/session-control-sections.tsx) | 交互集成测试 + 窄/宽屏视觉回归 + 各文件 `<=800` 行门禁通过 |
 | `MKB-10` | Phase B | `MKB-09` | 最终门禁与本机真机闭环 | `` `T/mcp-kb-e2e.spec.ts` ``（本机真机不落硬编码路径，经 env `SAGE_TEST_AD_ROOT` 注入） | `pnpm run gate:full` 全绿 + 「广告投放知识库 / NativeAgent知识库」双库真实重启挂载与多轮实测验收 |
 
@@ -149,7 +149,9 @@ source: human+ai
 
 ---
 
-### `MKB-07` · `approval-grants.ts` 分层授权与 `expert-tool-policy.ts` 权限策略修正
+### `MKB-07` · `approval-grants.ts` 分层授权与 `expert-tool-policy.ts` 权限策略修正（`done` · Wave 2C Part 3 已落地）
+
+- **状态**：`done`（2026-12-01 Wave 2C Part 3 落地：`approval-grants.ts` 扩展 `toolClass` 分层并拒绝 `connector + write + allowedOnce: false` 长效免审；`tool-catalog.ts` 输出 `toolClass` 与 `connectorGrantsByClass`；`expert-tool-policy.ts` 补齐 `'mcp'` 类别并接通 `classifyMcpToolClass`；`mcp-approval-tiers.spec.ts` 全绿）。
 
 - **前置**：`MKB-02`、`MKB-05`。
 - **关键改动**：
@@ -160,7 +162,9 @@ source: human+ai
 
 ---
 
-### `MKB-08` · 多轮专家/知识库持久化路由与 `<sage_context_bar>` `NA-04` 注入
+### `MKB-08` · 多轮专家/知识库持久化路由与 `<sage_context_bar>` `NA-04` 注入（`done` · Wave 2C Part 3 已落地）
+
+- **状态**：`done`（2026-12-01 Wave 2C Part 3 落地：登记 `DATA_FILES.sessionsContextBindings` / `DATA_FILE_WRITERS.sessionsContextBindings`；新增 `context-bindings-store.ts` 与 `session-kb-context.ts`；扩展 `session-channel.ts`、`input-selections.ts`（持久 `'knowledge'` 选区）、`commerce-session-bridge.ts` 接入 `liveMcpTools` 与 `NA-04` 第 4 级有序降级；`session-mcp-kb-routing.spec.ts` 全绿）。
 
 - **前置**：`MKB-06`、`MKB-07`。
 - **关键改动**：

@@ -992,3 +992,44 @@ function applyEvent(fold: Fold, event: Record<string, unknown>): Fold {
   }
   return { ...fold, cursor: seq }
 }
+
+export interface QueueOccurrence {
+  readonly queueItemId: string
+  readonly position: 'queued' | 'steering' | 'context'
+  readonly requestId?: string
+  readonly preview: string
+  /** Produced where the cut happens; a 140-char message and a truncated one look identical. */
+  readonly truncated: boolean
+}
+
+const MAX_QUEUE_PREVIEW = 140
+
+export function queuePreviewFact(message: unknown): { readonly preview: string, readonly truncated: boolean } {
+  if (!isRecord(message) || !Array.isArray(message.content)) return { preview: '', truncated: false }
+  for (const part of message.content) {
+    if (isRecord(part) && part.type === 'text' && typeof part.text === 'string') {
+      return { preview: part.text.slice(0, MAX_QUEUE_PREVIEW), truncated: part.text.length > MAX_QUEUE_PREVIEW }
+    }
+  }
+  return { preview: '', truncated: false }
+}
+
+/** One inbox projection value (`{'next-turn': [...], 'next-step': [...]}`) folded into queue occurrences. */
+export function occurrencesFromInbox(inbox: unknown): readonly QueueOccurrence[] | undefined {
+  if (!isRecord(inbox) || !Array.isArray(inbox['next-turn']) || !Array.isArray(inbox['next-step'])) return undefined
+  const occurrences: QueueOccurrence[] = []
+  for (const target of ['next-turn', 'next-step'] as const) {
+    for (const item of inbox[target] as readonly unknown[]) {
+      if (!isRecord(item) || typeof item.id !== 'string' || item.id === '') continue
+      const source = isRecord(item.source) ? item.source : undefined
+      const position = target === 'next-turn' ? 'queued' as const : source?.kind === 'user' ? 'steering' as const : 'context' as const
+      occurrences.push({
+        queueItemId: item.id,
+        position,
+        ...(source?.kind === 'user' && typeof source.rpcId === 'string' && source.rpcId !== '' ? { requestId: source.rpcId } : {}),
+        ...queuePreviewFact(item),
+      })
+    }
+  }
+  return occurrences
+}
