@@ -35,9 +35,9 @@ source: human+ai
 | --- | --- | --- | --- | --- | --- | --- |
 | 1 | Chat-UI/UX 动态执行面 | [ADR-0585](../adr/ADR-0585.md) | [chat-ui-ux-spec](../specs/2026-11-30-chat-ui-ux-dynamic-surface-spec.md) | [chat-ui-ux-tickets](2026-11-30-chat-ui-ux-dynamic-surface-tickets.md)（`CUX-01`–`CUX-17`） | 17 票 | 待执行（Phase A 无冲突） |
 | 2 | Native Agent 缺口治理 | [ADR-0586](../adr/ADR-0586.md) | [native-agent-spec](../specs/2026-11-30-native-agent-gap-spec.md) | [native-agent-tickets](2026-11-30-native-agent-gap-tickets.md)（`NA-01`–`NA-11`） | 10 实施/评测（`NA-00`/`D1` 已闭合） | **Wave 2A/2B 完成 `NA-05`/`04`/`07`/`06`/`01`（`NA-03` 已解锁前置）** |
-| 3 | 桌面端「工作区」双视图重构 | [ADR-0587](../adr/ADR-0587.md) | [workspace-ux-spec](../specs/2026-11-30-workspace-page-ux-redesign-spec.md) | [workspace-ux-tickets](2026-11-30-workspace-page-ux-redesign-tickets.md)（`WSX-01`–`WSX-09`） | 9 票 | 待执行（Phase A 无冲突） |
+| 3 | 桌面端「工作区」双视图重构 | [ADR-0587](../adr/ADR-0587.md) | [workspace-ux-spec](../specs/2026-11-30-workspace-page-ux-redesign-spec.md) | [workspace-ux-tickets](2026-11-30-workspace-page-ux-redesign-tickets.md)（`WSX-01`–`WSX-09`） | 9 票 | **Wave 2B 第五批完成 `WSX-01`；`WSX-02`–`04` 无冲突预制待执行** |
 | 4 | 外部 MCP 知识库与专家绑定 | [ADR-0588](../adr/ADR-0588.md) | [mcp-kb-spec](../specs/2026-12-01-mcp-external-kb-expert-binding-spec.md) | [mcp-kb-tickets](2026-12-01-mcp-external-kb-expert-binding-tickets.md)（`MKB-01`–`MKB-10`） | 10 票 | **Wave 2B 完成 Phase A 全部（`MKB-01`–`04`）；Phase B 待执行** |
-| 5 | 静态页面 UI/UX 全域 MECE 优化 | [ADR-0589](../adr/ADR-0589.md) | [static-shell-spec](../specs/2026-12-01-static-shell-uiux-mece-upgrade-spec.md) | [static-shell-tickets](2026-12-01-static-shell-uiux-mece-upgrade-tickets.md)（`SUI-01`–`SUI-10`） | 10 票 | 待执行（Phase A 无冲突） |
+| 5 | 静态页面 UI/UX 全域 MECE 优化 | [ADR-0589](../adr/ADR-0589.md) | [static-shell-spec](../specs/2026-12-01-static-shell-uiux-mece-upgrade-spec.md) | [static-shell-tickets](2026-12-01-static-shell-uiux-mece-upgrade-tickets.md)（`SUI-01`–`SUI-10`） | 10 票 | **Wave 2B 第五批完成 Phase A 全部（`SUI-01`–`04`）；Phase B 待执行** |
 | 6 | 全页面待接线与未闭环功能收口 | [ADR-0590](../adr/ADR-0590.md) | [unwired-e2e-spec](../specs/2026-12-01-unwired-features-e2e-closure-spec.md) | [unwired-e2e-tickets](2026-12-01-unwired-features-e2e-closure-tickets.md)（`E2E-01`–`E2E-14`） | 14 票 | **Wave 2A/2B 完成 Phase A 全部（`E2E-01`–`05`）；Phase B 待执行** |
 
 ### 1.3 既有长线基线与受控挂起项（Baselines & Deliberately Blocked）
@@ -66,11 +66,11 @@ source: human+ai
 | 关键资源 | 当前状态 / 约束 | 串行持有顺序 |
 | --- | --- | --- |
 | `apps/sage-shell/src/product/app/desktop/page.tsx` | **795 / 800 行**（余量 5 行） | 严禁直接增量追加！任何接入前必须先拆出子视图/路由装配辅助模块：`SUI-05/07/08` → `WSX-07` → `CUX-08` → `E2E-09/11` |
-| `apps/sage-shell/src/main/index.ts` | **1,618 / 1,680 行**（余量 62 行） | `NA-06`/`NA-01` 已落盘（`NA-01` 净增 `+2` 行）；`E2E-11/12`、`WSX-02` 新增路由装配一律先抽 `main/main-*-wiring.ts`（同 `G-16` 先例） |
+| `apps/sage-shell/src/main/index.ts` | **1,618 / 1,680 行**（余量 62 行） | `NA-06`/`NA-01` 已落盘（`NA-01` 净增 `+2` 行）；`E2E-11/12`、`WSX-06` 新增路由装配一律先抽 `main/main-*-wiring.ts`（同 `G-16` 先例） |
 | `apps/sage-shell/src/product/app/desktop/styles.ts` | **793 / 800 行**（余量 7 行） | 分拆专用样式片段（`styles-static-surface.ts`、`styles-workspace.ts`、`styles-mcp.ts`、`styles-ui.ts`）或先删旧规则 |
 | `apps/sage-shell/src/product/app/desktop/session/session-view.tsx` | **790 / 800 行**（余量 10 行） | 归属 `CUX-08/09`（先抽子组件后再替换过程块） |
 | `apps/sage-shell/src/product/app/desktop/composer/desktop-composer.tsx` | **762 / 800 行**（余量 38 行） | 串行序：`CUX-06/08` → `MKB-09` → `E2E-13` |
-| `apps/sage-shell/src/appservice/route-authority-matrix.json` + `route-skeleton.ts`（`L2`） | `route-authority` + `policy-grant-reconcile` 强门禁 | 严格串行：`WSX-02` → `MKB-05/06` → `CUX-13–16` / `NA-01/03/06` → `E2E-12` → `E2E-14`（全仓 6 violation 清零） |
+| `apps/sage-shell/src/appservice/route-authority-matrix.json` + `route-skeleton.ts`（`L2`） | `route-authority` + `policy-grant-reconcile` 强门禁 | 严格串行：`WSX-06` → `MKB-05/06` → `CUX-13–16` / `NA-01/03/06` → `E2E-12` → `E2E-14`（全仓 6 violation 清零） |
 | `apps/sage-shell/src/host/bridge-endpoints.ts` + `protocol.ts`（`L1`） | Host 运行时闭包 + `HOST_LIB_FILES` 校验 | 严格串行：`NA-11` → `MKB-04/05` → `CUX-15` |
 
 ---
@@ -87,7 +87,7 @@ Wave 2B（主进程运维/可观测/存储底座 · 不碰 L1/L2）
   └── NA-06（日志+崩溃转储）→ NA-01（遥测 v1）→ E2E-02/03/04/05（CRUD 存储与 QR）→ MKB-04（MCP 写透传）
 
 Wave 2C（L1 / L2 路由与 Host 桥串行窗口）
-  └── WSX-02（目录预检+规则）→ MKB-05/06（KB/上下文绑定路由）→ NA-11（MGT 顾问桥）→ NA-03（本机 token 上限）
+  └── WSX-06（目录预检+候选令牌）→ MKB-05/06（KB/上下文绑定路由）→ NA-11（MGT 顾问桥）→ NA-03（本机 token 上限）
 
 Wave 2D（桌面壳静态页与双视图重整 · 先拆后合）
   └── SUI-05/06/07/08（左侧栏两分类+首页 780px+收件抽屉）→ WSX-05..09（工作区双视图）→ MKB-07..10 → E2E-07
@@ -111,5 +111,6 @@ Wave 2F（全量安全准入与多维回归封口）
 | **Wave 2B（第一批）** | `NA-04`、`NA-07`、`NA-06`（[ADR-0586](../adr/ADR-0586.md)） | **已完成（已推远程）** | `fadaa57a3`；7 级上下文降级、`docs/eval/` 防作弊守卫、25 题召回基线（`precision@5=0.24`、`recall@5=0.9667`、`MRR=1`、工作区隔离泄漏 `0/5`、噪声误报 `1/5`）、`0600` 轮转主日志、`crashReporter({ uploadToServer: false })` 与 `POST /.sage/diagnostics/open-crash-dumps`（打包态实机崩溃转储未运行） |
 | **Wave 2B（第二批）** | `NA-01`（[ADR-0586](../adr/ADR-0586.md)）、`E2E-05`（[ADR-0590](../adr/ADR-0590.md)）、`MKB-02`（[ADR-0588](../adr/ADR-0588.md)） | **已完成（已推远程）** | `235b880ab`；遥测 v1 `agentPreset` 持久化头优先归因与全入口补写（`aggregateAgentPresetMetrics` 独立出口兼容 `RouteMetricsReport`）、LAN 审批桥 `allowLan`/RFC1918 回退与 V1–10 `qr-svg.ts`、20 席专家知识库推荐表 + `classifyMcpToolClass` fail-closed + 有界 `<mcp_knowledge_protocol>`（真机手机扫码与 `sage-release-worktree-clean` 未运行） |
 | **Wave 2B（第三批）** | `E2E-02`（[ADR-0590](../adr/ADR-0590.md)）、`E2E-03`（[ADR-0590](../adr/ADR-0590.md)）、`MKB-01`（[ADR-0588](../adr/ADR-0588.md)） | **已完成（已推远程）** | `b8cdc9b97`；新增 `DATA_FILES.repoWikiIndex` / `extensionsMcpMetadata` 登记、`repo-wiki-store.ts`、`automation-store.ts` `delete`/`run-now`、Playbook `update`/`delete`、Knowledge CRUD 与 `mcp-config-codec.ts` / `mcp-metadata-store.ts` |
-| **Wave 2B（第四批）** | `E2E-04`（[ADR-0590](../adr/ADR-0590.md)）、`MKB-03`、`MKB-04`（[ADR-0588](../adr/ADR-0588.md)） | **已完成（待提交）** | `domainWebhookSources` 切换为 `main/domain/webhook-source.ts`、三类领域监听源 CRUD+`reload()`、企业微信 `inbox-provider-wecom-webhook.ts`、`McpFormV2`（含预设与 `styles-mcp.ts`）与专家个人 KB / Composer 子菜单独立组件；至此 `E2E-01`–`05` 与 `MKB-01`–`04` Phase A 全数清零 |
-| **Wave 2B/2C–2F 后续** | `WSX-01..04`、`CUX-01..07`、`SUI-01..04` 及 Phase B 串行窗口 | **待执行** | 按 §4 DAG 顺序推进（`NA-03`、`NA-10`、`MKB-05` 前置已解锁） |
+| **Wave 2B（第四批）** | `E2E-04`（[ADR-0590](../adr/ADR-0590.md)）、`MKB-03`、`MKB-04`（[ADR-0588](../adr/ADR-0588.md)） | **已完成（已推远程）** | `6937dcc90`；`domainWebhookSources` 切换为 `main/domain/webhook-source.ts`、三类领域监听源 CRUD+`reload()`、企业微信 `inbox-provider-wecom-webhook.ts`、`McpFormV2`（含预设与 `styles-mcp.ts`）与专家个人 KB / Composer 子菜单独立组件；至此 `E2E-01`–`05` 与 `MKB-01`–`04` Phase A 全数清零 |
+| **Wave 2B（第五批）** | `SUI-01`–`04`（[ADR-0589](../adr/ADR-0589.md)）、`WSX-01`（[ADR-0587](../adr/ADR-0587.md)） | **已完成（待提交）** | `PageHeader`（导出 `DesktopPageHeaderProps`）、`TaskRow`、`SidebarNavGroups`、`styles-static-surface.ts`、`HomeAttentionCard`、`InboxChannelsDrawer`、`settings-nav-schema.ts`、`UsageCompactStatus`、`styles-workspace.ts` 与 `DESKTOP_COPY.workspace`；至此 `SUI-01`–`04` Phase A 全数清零 |
+| **Wave 2B/2C–2F 后续** | `WSX-02..04`、`CUX-01..07` 及 Phase B 串行窗口 | **待执行** | 按 §4 DAG 顺序推进（`NA-03`、`NA-10`、`MKB-05` 前置已解锁） |

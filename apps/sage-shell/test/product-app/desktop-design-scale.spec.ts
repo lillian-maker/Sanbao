@@ -9,7 +9,17 @@ import { describe, expect, it } from 'vitest'
  *  The ceilings are a ratchet. A sheet not listed has a ceiling of 0. Avatar-initial glyphs
  *  scale with the avatar, not with text. `styles-overhaul.ts` reached 0 on 2026-11-16 (B7c). */
 const desktopDir = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'src', 'product', 'app', 'desktop')
-const SHEETS = ['styles.ts', 'styles-lifecycle.ts', 'styles-sidebar.ts', 'styles-shell.ts', 'styles-overhaul.ts', 'styles-ui.ts']
+const SHEETS = [
+  'styles.ts',
+  'styles-lifecycle.ts',
+  'styles-sidebar.ts',
+  'styles-shell.ts',
+  'styles-overhaul.ts',
+  'styles-ui.ts',
+  'ui/styles-static-surface.ts',
+  'workspace/styles-workspace.ts',
+  'extensions/styles-mcp.ts',
+]
 const FONT_SCALE = new Set([11, 12, 13, 14, 16, 20, 28])
 const RADIUS_SCALE = new Set([6, 10, 14, 999])
 const CEILING: Readonly<Record<string, { readonly font: number, readonly radius: number }>> = {}

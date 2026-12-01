@@ -27,10 +27,10 @@ source: human+ai
 
 | 票据 | 阶段 | 覆盖 MECE 域 | 前置依赖 | 并行锁点 / 规避边界 | 改动范围（链接 = 既有文件；反引号 = 新建文件） | 核心验收 |
 | --- | --- | --- | --- | --- | --- | --- |
-| `SUI-01` | Phase A | Zone 0/3/5 | 无 | **无锁冲突**（不碰 `desktop-sidebar-shell.tsx`、`page.tsx`、`styles.ts`、`figma-final-surface-contract.json`） | `` `D/ui/page-header.tsx` ``、`` `D/ui/task-row.tsx` ``、`` `D/ui/sidebar-nav-groups.tsx` ``、`` `T/desktop-static-primitives.spec.tsx` `` | 组件单测覆盖 `PageHeader` `20px` 标题/计数/动作与两分类导航结构键盘可达性 |
-| `SUI-02` | Phase A | Zone 5 | 无 | **无锁冲突**（独立 CSS 分片与单测） | `` `D/ui/styles-static-surface.ts` ``、`` `T/desktop-static-surface-scale.spec.ts` `` | 静态扫描断定仅包含 4px 栅格、零新颜色字面量、Level 1 无 `box-shadow`、`20px` 尺度 |
-| `SUI-03` | Phase A | Zone 1/2 | 无 | **无锁冲突**（独立业务组装子组件） | `` `D/matter/home-attention-card.tsx` ``、`` `D/inbox/inbox-channels-drawer.tsx` ``、`` `T/desktop-home-inbox-components.spec.tsx` `` | 单测覆盖「待关注事项」优先级排序、抽屉收起/展开焦点返回 |
-| `SUI-04` | Phase A | Zone 4 | 无 | **无锁冲突**（只抽配置与状态子模块，不改 `settings-view.tsx` 主文件） | `` `D/settings/settings-nav-schema.ts` ``、`` `D/settings/usage-compact-status.tsx` ``、`` `T/desktop-settings-nav-schema.spec.ts` `` | 单测断言新 3+1 分组完整涵盖全部 15 个 `SettingsPane` 无遗漏、关键词与 `initialPane` 兼容 |
+| `SUI-01` | Phase A（`done`） | Zone 0/3/5 | 无 | **无锁冲突**（不碰 `desktop-sidebar-shell.tsx`、`page.tsx`、`styles.ts`、`figma-final-surface-contract.json`） | `D/ui/page-header.tsx`、`D/ui/task-row.tsx`、`D/ui/sidebar-nav-groups.tsx`、`T/product-app/desktop-static-primitives.spec.tsx` | 组件单测覆盖 `PageHeader` `20px` 标题/计数/动作与两分类导航结构键盘可达性 |
+| `SUI-02` | Phase A（`done`） | Zone 5 | 无 | **无锁冲突**（独立 CSS 分片与单测） | `D/ui/styles-static-surface.ts`、`T/product-app/desktop-static-surface-scale.spec.ts` | 静态扫描断定仅包含 4px 栅格、零新颜色字面量、Level 1 无 `box-shadow`、`20px` 尺度 |
+| `SUI-03` | Phase A（`done`） | Zone 1/2 | 无 | **无锁冲突**（独立业务组装子组件） | `D/matter/home-attention-card.tsx`、`D/inbox/inbox-channels-drawer.tsx`、`T/product-app/desktop-home-inbox-components.spec.tsx` | 单测覆盖「待关注事项」优先级排序、抽屉收起/展开焦点返回 |
+| `SUI-04` | Phase A（`done`） | Zone 4 | 无 | **无锁冲突**（只抽配置与状态子模块，不改 `settings-view.tsx` 主文件） | `D/settings/settings-nav-schema.ts`、`D/settings/usage-compact-status.tsx`、`T/product-app/desktop-settings-nav-schema.spec.ts` | 单测断言新 3+1 分组完整涵盖全部 15 个 `SettingsPane` 无遗漏、关键词与 `initialPane` 兼容 |
 | `SUI-05` | Phase B | **Zone 0（首切片）** | `SUI-01` + 并行收口 | **占 `desktop-sidebar-shell.tsx` 与门禁契约原子窗口** | [desktop-sidebar-shell.tsx](../../apps/sage-shell/src/product/app/desktop/desktop-sidebar-shell.tsx)、[page.tsx](../../apps/sage-shell/src/product/app/desktop/page.tsx)、[figma-final-surface-contract.json](../specs/2026-11-09-figma-final-surface-contract.json)、[figma-surface-alignment.mjs](../../scripts/gates/figma-surface-alignment.mjs)、[figma-surface-alignment.test.mjs](../../scripts/gates/figma-surface-alignment.test.mjs)、[copy-catalog.ts](../../apps/sage-shell/src/product/app/desktop/ui/copy-catalog.ts) | `figma-surface-alignment` + `figma-surface-alignment.test` + `860px` 窄轨与 `ReadStatus` `ready` 隐身实测 PASS |
 | `SUI-06` | Phase B | Zone 5 | `SUI-02`, `SUI-05` | 避让工作区 `styles-workspace.ts` 与 MCP `styles-mcp.ts` | [styles.ts](../../apps/sage-shell/src/product/app/desktop/styles.ts)、[styles-overhaul.ts](../../apps/sage-shell/src/product/app/desktop/styles-overhaul.ts)、[styles-shell.ts](../../apps/sage-shell/src/product/app/desktop/styles-shell.ts)、[styles-lifecycle.ts](../../apps/sage-shell/src/product/app/desktop/styles-lifecycle.ts)、[styles-ui.ts](../../apps/sage-shell/src/product/app/desktop/styles-ui.ts) | [desktop-design-scale.spec.ts](../../apps/sage-shell/test/product-app/desktop-design-scale.spec.ts) 全零违例；所有样式文件 `< 800` 行；普通卡片零 `box-shadow` |
 | `SUI-07` | Phase B | Zone 1 | `SUI-03`, `SUI-05`, `SUI-06` | 与 [ADR-0588](2026-12-01-mcp-external-kb-expert-binding-tickets.md) `MKB-09` Composer 错峰串行 | [desktop-home-content.tsx](../../apps/sage-shell/src/product/app/desktop/desktop-home-content.tsx)、[page.tsx](../../apps/sage-shell/src/product/app/desktop/page.tsx) | 首页列宽 `780px`、无重复恢复芯片、7 段计划折叠后首屏主行动完全可见、`requiredHomeTokens` 全保活 |
@@ -40,31 +40,33 @@ source: human+ai
 
 ---
 
-## 1. Phase A 票据详单（零冲突预制，可立即在独立分支启动）
+## 1. Phase A 票据详单（已全部完成 · Wave 2B 第五批落地）
 
-### `SUI-01` · 统一静态页原语：`PageHeader`、`TaskRow` 与 `SidebarNavGroups`
+### `SUI-01` · 统一静态页原语：`PageHeader`、`TaskRow` 与 `SidebarNavGroups`（`done`）
 
+- **状态**：`done`（2026-12-01 Wave 2B 第五批落地：新建 `ui/page-header.tsx`、`ui/task-row.tsx`、`ui/sidebar-nav-groups.tsx` 与单测，4/4 用例通过）。
 - **目标**：预制跨页统一页头组件（消除 4 套并行页头与 `28px` 尺度漂移）、工作流统一任务行组件与侧栏两分类分组列表组件。
 - **文件范围**：
-  - 新增 `apps/sage-shell/src/product/app/desktop/ui/page-header.tsx`
+  - 新增 `apps/sage-shell/src/product/app/desktop/ui/page-header.tsx`（导出的 props 接口命名为 `DesktopPageHeaderProps`，避免与 `settings/display.tsx` `PageHeaderProps` 跨文件重名）
   - 新增 `apps/sage-shell/src/product/app/desktop/ui/task-row.tsx`
   - 新增 `apps/sage-shell/src/product/app/desktop/ui/sidebar-nav-groups.tsx`
-  - 新增 `apps/sage-shell/test/desktop-static-primitives.spec.tsx`
+  - 新增 `apps/sage-shell/test/product-app/desktop-static-primitives.spec.tsx`
 - **具体改动**：
-  1. `page-header.tsx`：实现规格 §4 的 `PageHeaderProps`，内置 `20px` `h1`、可选计数标签、单行卖家化副标题、可选左上返回面包屑、右侧唯一实心主动作 + 次动作容器。
+  1. `page-header.tsx`：实现规格 §4 的 `DesktopPageHeaderProps`，内置 `20px` `h1`、可选计数标签、单行卖家化副标题、可选左上返回面包屑、右侧唯一实心主动作 + 次动作容器。
   2. `task-row.tsx`：抽离统一任务列表行渲染（单行加粗标题 + 最多 3 枚精简胶囊 + 次行工作区与 `formatRelativeTime` + `flex-shrink: 0` 右侧操作按钮，完整保留 `button` 全行激活与 `disabled` 不可进入态）。
   3. `sidebar-nav-groups.tsx`：接收只读 `items`（含 `group: null | 'work' | 'resources'`）并严格按 `搜索` → `.sidebar-group-label` 「工作」（3 项）→ `.sidebar-group-label` 「资源」（4 项）输出语义分组与 `aria-current="page"`。
-- **Red/Green 与验收**：`desktop-static-primitives.spec.tsx` 验证分组标题渲染、徽标数字、`PageHeader` 单一实心按钮语义及 `TaskRow` 键盘 `Enter`/`Space` 激活。
+- **Red/Green 与验收**：`desktop-static-primitives.spec.tsx` 验证分组标题渲染、徽标数字、`PageHeader` 单一实心按钮语义及 `TaskRow` 键盘/点击激活。
 - **回滚边界**：未挂主壳前可整体回删，不影响现网。
 
 ---
 
-### `SUI-02` · 静态表面视觉规范分片样式 `styles-static-surface.ts`
+### `SUI-02` · 静态表面视觉规范分片样式 `styles-static-surface.ts`（`done`）
 
+- **状态**：`done`（2026-12-01 Wave 2B 第五批落地：新建 `ui/styles-static-surface.ts` 并纳入 `theme-tokens.spec.ts` 与 `desktop-design-scale.spec.ts` 校验）。
 - **目标**：在不改动 `styles.ts`（`793/800` 行）的前提下预制全站 Level 0/1/2 海拔收敛、统一 `20px` 页头、全集 `[data-content-width]` 与微幅 `sageDialogEnter` CSS 覆写层。
 - **文件范围**：
   - 新增 `apps/sage-shell/src/product/app/desktop/ui/styles-static-surface.ts`
-  - 新增 `apps/sage-shell/test/desktop-static-surface-scale.spec.ts`
+  - 新增 `apps/sage-shell/test/product-app/desktop-static-surface-scale.spec.ts`
 - **具体改动**：
   1. 显式清零规格 §6.1 列举的全部 Level 1 静态卡片/表单/表格容器 `box-shadow: none`（仅 Level 2 浮层与聚焦 Composer 保留 `var(--sage-shadow)`）。
   2. 将统一页头 `.sg-page-header h1`、`.partition-header h1` 等收敛至 `font-size: 20px; line-height: 28px; font-weight: 600`（首页 `.home-hero-title` 与首启 `.first-run-panel h1` 不覆盖，保持 `28px`）。
@@ -74,13 +76,14 @@ source: human+ai
 
 ---
 
-### `SUI-03` · 「待关注事项」首页整合卡与「收件渠道接入」抽屉组件
+### `SUI-03` · 「待关注事项」首页整合卡与「收件渠道接入」抽屉组件（`done`）
 
+- **状态**：`done`（2026-12-01 Wave 2B 第五批落地：新建 `matter/home-attention-card.tsx` 与 `inbox/inbox-channels-drawer.tsx`，3/3 用例通过）。
 - **目标**：预先封装好替代首页重复芯片+双清单的 `HomeAttentionCard`，以及把飞书/企微配置从 `收件` 首屏解耦出来的 `InboxChannelsDrawer`。
 - **文件范围**：
   - 新增 `apps/sage-shell/src/product/app/desktop/matter/home-attention-card.tsx`
   - 新增 `apps/sage-shell/src/product/app/desktop/inbox/inbox-channels-drawer.tsx`
-  - 新增 `apps/sage-shell/test/desktop-home-inbox-components.spec.tsx`
+  - 新增 `apps/sage-shell/test/product-app/desktop-home-inbox-components.spec.tsx`
 - **具体改动**：
   1. `home-attention-card.tsx`：合并 `needsAction`（琥珀优先，附触发原因）与 `inProgress`（蓝点），按优先级取 Top 4；当两部分总数均为 `0` 时返回 `null`；头部给出真实计数与直达 `查看待处理` / `查看进行中`。
   2. `inbox-channels-drawer.tsx`：封装模态/侧滑抽屉，内置 [Modal](../../apps/sage-shell/src/product/app/desktop/ui/dialog.tsx) 焦点闭环与 `Esc` 归还焦点，内部无缝承载 [InboxMessagesSection](../../apps/sage-shell/src/product/app/desktop/inbox/inbox-messages-section.tsx) 与 [InboxChannelsSection](../../apps/sage-shell/src/product/app/desktop/inbox/inbox-channels-section.tsx)。
@@ -88,13 +91,14 @@ source: human+ai
 
 ---
 
-### `SUI-04` · 设置中心 `3+1` 分组配置与用量页面紧凑状态条
+### `SUI-04` · 设置中心 `3+1` 分组配置与用量页面紧凑状态条（`done`）
 
+- **状态**：`done`（2026-12-01 Wave 2B 第五批落地：新建 `settings/settings-nav-schema.ts` 与 `settings/usage-compact-status.tsx`，3/3 用例通过）。
 - **目标**：把偏研发且碎片化的 5 组设置菜单重构为 `3+1` 卖家语义配置表，并用紧凑状态横幅替代用量页空占 4 列表格。
 - **文件范围**：
-  - 新增 `apps/sage-shell/src/product/app/desktop/settings/settings-nav-schema.ts`
+  - 新增 `apps/sage-shell/src/product/app/desktop/settings/settings-nav-schema.ts`（导出 `SettingsNavPaneId`，避免与 `settings-view.tsx` `SettingsPane` 跨文件重名）
   - 新增 `apps/sage-shell/src/product/app/desktop/settings/usage-compact-status.tsx`
-  - 新增 `apps/sage-shell/test/desktop-settings-nav-schema.spec.ts`
+  - 新增 `apps/sage-shell/test/product-app/desktop-settings-nav-schema.spec.ts`
 - **具体改动**：
   1. `settings-nav-schema.ts` 导出 `SETTINGS_NAV_GROUPS`（`个人与外观` / `能力与安全` / `系统与支持` / `企业管理`）、`SETTINGS_PANES`（15 项完整对应）与优化的中文关键词检索字典。
   2. `usage-compact-status.tsx` 导出单一结构化只读横幅组件，接收 `usage` 状态真实渲染（`available` 时展示配额摘要，`unavailable` 或暂未开通时渲染 1 行紧凑诚实声明，替代两张占位卡+4 列空表格）。

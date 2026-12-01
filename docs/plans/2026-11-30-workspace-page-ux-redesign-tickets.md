@@ -59,17 +59,18 @@ Phase B（Seam、主壳切换与 10 帧总验）：
 
 ## 1. Phase A · 独立预制波（立即可做，零并行冲突）
 
-### WSX-01 · 独立样式表 `styles-workspace.ts` 与单一词源 `DESKTOP_COPY.workspace`
+### WSX-01 · 独立样式表 `styles-workspace.ts` 与单一词源 `DESKTOP_COPY.workspace`（`done`）
 
+- **状态**：`done`（2026-12-01 Wave 2B 第五批落地：新建 `workspace/styles-workspace.ts` 并在 `copy-catalog.ts` 新增 `DESKTOP_COPY.workspace`，同步纳入 `theme-tokens.spec.ts` 与 `desktop-design-scale.spec.ts`；遵守热文件锁，`styles.ts` 保持未改至 Phase B `WSX-07` 接入）。
 - **依赖**：无。
 - **对应**：规格 §4、§6；[ADR-0575](../adr/ADR-0575.md) 与 [ADR-0560](../adr/ADR-0560.md)。
-- **允许文件**：`W/styles-workspace.ts`（新）、`P/styles.ts`（净增 `<= 0` 行：先删 `.workspace-*`/`.matter-*` 迁移出的冗余旧注释/规则，再在末尾接入）、`P/ui/copy-catalog.ts`、`T/theme-tokens.spec.ts`、`T/product-app/desktop-design-scale.spec.ts`、`T/product-app/styles-workspace.spec.ts`（新）。
+- **允许文件**：`W/styles-workspace.ts`（新）、`P/styles.ts`（Phase B 接入，净增 `<= 0` 行）、`P/ui/copy-catalog.ts`、`T/theme-tokens.spec.ts`、`T/product-app/desktop-design-scale.spec.ts`、`T/product-app/styles-workspace.spec.ts`（新）。
 - **实施方案**：
   1. 在 `W/styles-workspace.ts` 定义总览网格 `.ws-grid`、三段卡片 `.ws-card`（零阴影）、单工作区详情壳 `.ws-detail`、Tab 栏 `.ws-tabs`、规则双栏 `.ws-rules-workbench`、文件浏览 `.ws-files-panel`、外观选择器 `.ws-appearance-picker` 与 800px 窄窗单列响应。
   2. 在 `copy-catalog.ts` 集中定义 `DESKTOP_COPY.workspace` 文案表（标题、说明、弹层提示、移除保留磁盘提示、规则注入声明、只读文件提示）。
   3. 将 `styles-workspace.ts` 纳入 `theme-tokens.spec.ts` 与 `desktop-design-scale.spec.ts` 的样式扫描白名单。
 - **Red → Green**：插字面 hex 或非 4px 间距必红；清零后全绿且 `styles.ts < 800` 行。
-- **锁点**：L3（`styles.ts` 现 793 行）。
+- **锁点**：Phase A 零触碰 `styles.ts`（Phase B 合并接入）。
 
 ### WSX-02 · 工作区总览矩阵、三段式卡片与编辑/移出弹窗预制
 
