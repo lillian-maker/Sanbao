@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { ComposerKnowledgeSubmenu, type ComposerKnowledgeItem } from './composer-knowledge-submenu.js'
 import { createDesktopEditDraft } from './edit-drafts.js'
 import { createDesktopFileReference, listDesktopFileCandidates, useDesktopFileReference, type DesktopFileCandidate } from './files.js'
+import { DESKTOP_COPY } from '../ui/copy-catalog.js'
 import { Icon } from '../ui/icons.js'
 import { explainRefusal } from '../ui/reason-copy.js'
 
@@ -18,7 +20,7 @@ type FilesMenuState =
  * distinct inside the menu because their honesty contracts differ: an upload
  * candidate is not yet stored; a reference is run-local and reports 已引用.
  */
-export function ComposerMaterialsEntry({ open, onOpenChange, notice, workspaceRoot, matterRef, onPickAttachments, attachmentsBusy, onInsertFileText, onRefreshState, badgeCount, onAddWorkspace, addWorkspaceDisabledReason }: {
+export function ComposerMaterialsEntry({ open, onOpenChange, notice, workspaceRoot, matterRef, onPickAttachments, attachmentsBusy, onInsertFileText, onRefreshState, badgeCount, onAddWorkspace, addWorkspaceDisabledReason, knowledgeItems, activeExpertName, onToggleKnowledgeBase }: {
   readonly open: boolean
   readonly onOpenChange: (open: boolean) => void
   readonly notice: (message: string) => void
@@ -35,8 +37,12 @@ export function ComposerMaterialsEntry({ open, onOpenChange, notice, workspaceRo
    *  wired here; `addWorkspaceDisabledReason` names why the entry is inert. */
   readonly onAddWorkspace?: () => void
   readonly addWorkspaceDisabledReason?: string
+  readonly knowledgeItems?: readonly ComposerKnowledgeItem[]
+  readonly activeExpertName?: string | null
+  readonly onToggleKnowledgeBase?: (baseId: string, nextSelected: boolean) => void
 }): ReactNode {
   const [filesOpen, setFilesOpen] = useState(false)
+  const [knowledgeOpen, setKnowledgeOpen] = useState(false)
   const [filesQuery, setFilesQuery] = useState('')
   const [files, setFiles] = useState<FilesMenuState>({ kind: 'idle' })
   const [referenceBusy, setReferenceBusy] = useState<string | null>(null)
@@ -45,18 +51,20 @@ export function ComposerMaterialsEntry({ open, onOpenChange, notice, workspaceRo
   const [useNote, setUseNote] = useState<string | null>(null)
   const [useBusy, setUseBusy] = useState(false)
   const filesItem = useRef<HTMLButtonElement>(null)
+  const knowledgeItem = useRef<HTMLButtonElement>(null)
   const filesInput = useRef<HTMLInputElement>(null)
   const filesEpoch = useRef(0)
   const root = useRef<HTMLDivElement>(null)
   const menu = useRef<HTMLDivElement>(null)
   const opener = useRef<HTMLButtonElement>(null)
   const resetSubmenu = () => {
-    setFilesOpen(false); setFilesQuery(''); setFiles({ kind: 'idle' }); filesEpoch.current += 1
+    setFilesOpen(false); setKnowledgeOpen(false); setFilesQuery(''); setFiles({ kind: 'idle' }); filesEpoch.current += 1
     setReference(null); setReferenceNote(null); setUseNote(null)
   }
   const close = () => { onOpenChange(false); resetSubmenu(); opener.current?.focus() }
   const openFilesMenu = () => {
     if (workspaceRoot === undefined) return
+    setKnowledgeOpen(false)
     setFilesOpen(true)
     setFilesQuery('')
     setFiles({ kind: 'loading' })
@@ -132,6 +140,10 @@ export function ComposerMaterialsEntry({ open, onOpenChange, notice, workspaceRo
       if (event.key === 'ArrowLeft') { event.preventDefault(); event.stopPropagation(); backToRoot() }
       return
     }
+    if (knowledgeOpen) {
+      if (event.key === 'ArrowLeft') { event.preventDefault(); event.stopPropagation(); setKnowledgeOpen(false); knowledgeItem.current?.focus() }
+      return
+    }
     if (event.key === 'ArrowLeft') { event.preventDefault(); event.stopPropagation(); close(); return }
     if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return
     const items = Array.from(menu.current?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:not(:disabled)') ?? [])
@@ -152,7 +164,7 @@ export function ComposerMaterialsEntry({ open, onOpenChange, notice, workspaceRo
         ? <span className="composer-entry-badge" aria-hidden="true" title={`${String(badgeCount)} 项附件`}>{badgeCount > 99 ? '99+' : badgeCount}</span>
         : null}
     </button>
-    {open && <div className={`small-menu context-menu composer-entry-menu${filesOpen ? ' files-open' : ''}`} id="composer-materials-menu" ref={menu} role="menu" aria-label="资料">
+    {open && <div className={`small-menu context-menu composer-entry-menu${filesOpen || knowledgeOpen ? ' files-open' : ''}`} id="composer-materials-menu" ref={menu} role="menu" aria-label="资料">
       <button type="button" role="menuitem" aria-label="上传附件"
         disabled={onPickAttachments === undefined || attachmentsBusy === true}
         onClick={() => {
@@ -248,6 +260,21 @@ export function ComposerMaterialsEntry({ open, onOpenChange, notice, workspaceRo
           onClick={() => { notice('请先绑定文件夹后再引用文件，草稿已保留。'); close() }}>
           <span className="composer-context-item"><Icon name="folder" size={16} />工作区文件</span><small>需先绑文件夹</small>
         </button>}
+      {onToggleKnowledgeBase !== undefined
+        ? <div className="context-files">
+          <button type="button" role="menuitem" ref={knowledgeItem} aria-label={DESKTOP_COPY.knowledge.composerSubmenuLabel}
+            aria-haspopup="menu" aria-expanded={knowledgeOpen} className={knowledgeOpen ? 'active' : ''}
+            onClick={() => {
+              if (knowledgeOpen) { setKnowledgeOpen(false); knowledgeItem.current?.focus() }
+              else { resetSubmenu(); setKnowledgeOpen(true) }
+            }}>
+            <span className="composer-context-item"><Icon name="grid" size={16} />{DESKTOP_COPY.knowledge.composerSubmenuLabel}</span>
+          </button>
+          {knowledgeOpen && <div className="small-menu context-files-menu" aria-label={DESKTOP_COPY.knowledge.composerSubmenuLabel}>
+            <ComposerKnowledgeSubmenu activeExpertName={activeExpertName ?? null} items={knowledgeItems ?? []} onToggleBase={onToggleKnowledgeBase} />
+          </div>}
+        </div>
+        : null}
       {!filesReady ? <p className="context-files-note" role="status">先开始或打开一个任务，才能附加文件。</p> : null}
     </div>}
   </div>

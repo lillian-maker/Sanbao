@@ -30,6 +30,7 @@ import { describeControlRefusal, answerDesktopApproval, answerDesktopClarificati
 import type { DesktopClarificationAnswer } from './session/session.js'
 import { EXPERT_PRESET_BUNDLES } from '../../experts/expert-skill-bundles.js'
 import { ExpertsPage, buildExpertAssignmentPrompt } from './experts/experts.js'
+import { applyKnowledgeBasePick, syncExpertSessionSelections } from './experts/expert-kb-bridge.js'
 import type { ExpertRecord } from '../../expert-registry.generated.js'
 import { AutomationPage, KnowledgePage } from './knowledge/observed-pages.js'
 import { explainRefusal } from './ui/reason-copy.js'
@@ -209,6 +210,8 @@ export function DesktopPage({
   // F-002 (2026-11-10 desktop audit): the sidebar「新任务」must always open the task composer, even when a
   // matter is active. `composeNew` holds that intent until a (new) session is selected.
   const [composeNew, setComposeNew] = useState(false)
+  const [pendingKbIds, setPendingKbIds] = useState<readonly string[]>([])
+  const [extensionsInitialTab, setExtensionsInitialTab] = useState<'插件' | '技能' | '连接器' | '智能体'>('插件')
   // The intent only means anything on the task surface; on every other page the composer keeps its
   // pre-F-002 behaviour (2026-11-10 real-turn probe: a stray composeNew made the 工作区 composer create silent drafts).
   const composing = composeNew && page === '新任务'
@@ -476,6 +479,7 @@ export function DesktopPage({
   const sidebarOpenMatter = state.kind === 'read' && state.matterList?.state === 'read' && state.activeContext?.contextGeneration != null
     ? (matterRef: string) => openMatterFromRoster(matterRef) : undefined
   const expertRoster = state.kind === 'read' ? state.expertRoster : undefined
+  const readoutKnowledge = state.kind === 'read' ? state.readoutKnowledge : undefined
   const homeGuideVisible = taskSurface && (session === undefined || composing)
   const { catalogDefault, credentialGuide, onboardingProfile, refreshCatalog } = useHomeGuideFacts({
     ready: state.kind === 'read',
@@ -604,15 +608,10 @@ export function DesktopPage({
               onOpenOrchestration={() => navigate('编排视图')}
               {...archive} />)
           : page === '专家'
-            ? <ExpertsPage {...(expertRoster === undefined ? {} : { expertRoster })} onOpenTeams={() => navigate('专家团队')} onOpenNetwork={() => navigate('专家协作网络')} onCreateExpert={() => navigate('新建专家')} onStartChat={(expert, promptText) => {
+            ? <ExpertsPage {...(expertRoster === undefined ? {} : { expertRoster })} {...(readoutKnowledge === undefined ? {} : { readoutKnowledge })} onKnowledgeChanged={refreshNow} onOpenConnectorSetup={() => { setExtensionsInitialTab('连接器'); setPage('扩展') }} onOpenTeams={() => navigate('专家团队')} onOpenNetwork={() => navigate('专家协作网络')} onCreateExpert={() => navigate('新建专家')} onStartChat={(expert, promptText, _presetId, boundBaseIds) => {
               setActiveExpert(expert)
               changeDraft(draft.trim() === '' ? promptText : `${draft}\n${promptText}`)
-              const explicitSkill = /^\[\/skill:([^\]]+)\]/u.exec(promptText)?.[1]
-              const bundle = EXPERT_PRESET_BUNDLES[expert.id]
-              const targetSkill = explicitSkill ?? bundle?.coreSkills[0]
-              if (session !== undefined && targetSkill !== undefined) {
-                void selectDesktopInput({ kind: 'skill', ref: targetSkill }).then(() => refreshNow())
-              }
+              syncExpertSessionSelections({ hasSession: session !== undefined, expert, promptText, ...(boundBaseIds === undefined ? {} : { boundBaseIds }), setPendingKbIds, refreshNow })
               setNotice(`已选择专家「${expert.alias}（${expert.title}）」，交办目标已填入草稿，确认后可发送。`)
               // F-013 (2026-11-11 desktop audit, user decision A): 与 X 对话 opens a NEW matter —
               // composeNew keeps the task surface on HomeContent so send walks the quick-start
@@ -634,7 +633,7 @@ export function DesktopPage({
               { setComposeNew(false); setPage('新任务') }
             }} />
           : page === '扩展'
-            ? <ExtensionsPage controller={extensionsController} onCreateViaChat={(extKind) => {
+            ? <ExtensionsPage controller={extensionsController} initialTab={extensionsInitialTab} onKnowledgeChanged={refreshNow} onCreateViaChat={(extKind) => {
               const prompt = extKind === '技能' ? '请协助我创建一个新的本机技能包（包含标准 frontmatter 与触发条件说明的 SKILL.md），目标场景是：' : '请协助我梳理本机插件扩展需求与接口方案，目标场景是：'
               changeDraft(draft.trim() === '' ? prompt : `${draft}\n${prompt}`); setNotice(`已填入${extKind}创建引导草稿，补充目标场景后即可发送。`); setComposeNew(true); setPage('新任务')
             }} onUseSkill={(skill) => {
@@ -646,15 +645,12 @@ export function DesktopPage({
           : page === '知识中心'
             ? <KnowledgePage
               onKnowledgeChanged={refreshNow}
+              onOpenConnectors={() => { setExtensionsInitialTab('连接器'); setPage('扩展') }}
               onUseKnowledgeBase={(base) => {
-                const injectedCount = base.notes?.length ?? 0
-                const noteSuffix = injectedCount > 0 ? `\n知识条目：${base.notes!.join('；')}` : ''
-                const tag = `【关联知识库：${base.name}（路径：${base.path}）】${noteSuffix}`
-                changeDraft(draft.trim() === '' ? tag : `${tag}\n${draft}`)
-                setNotice(`已将知识库「${base.name}」带入会话草稿（已注入 ${String(injectedCount)} 张（共 ${String(injectedCount)} 张））。`)
+                applyKnowledgeBasePick({ base, hasSession: session !== undefined && !composing, draft, changeDraft, setNotice, setPendingKbIds, refreshNow })
                 { setComposeNew(false); setPage('新任务') }
               }}
-              {...(state.kind === 'read' && state.readoutKnowledge !== undefined ? { readoutKnowledge: state.readoutKnowledge } : {})}
+              {...(readoutKnowledge === undefined ? {} : { readoutKnowledge })}
               {...(state.kind === 'read' && state.workspaces !== undefined && state.workspaces.state === 'read'
                 ? { workspaces: state.workspaces.entries.map((entry) => ({ workspaceId: entry.workspaceId, title: entry.title })) }
                 : {})}
@@ -785,7 +781,7 @@ export function DesktopPage({
           {...(session === undefined ? {} : { matterRef: session.context.matterRef, queue: session.queue, sessionCommands: session.commands, sessionGoal: session.goal })} sessionColumn={taskSurface && session !== undefined && !composing}
           onAddWorkspace={workspacePick.addWorkspaceFolder}
           pendingWorkspace={workspacePick.pendingWorkspace} onClearWorkspacePick={workspacePick.clearWorkspacePick}
-          activeExpert={activeExpert} {...(expertRoster === undefined ? {} : { expertRoster })}
+          activeExpert={activeExpert} {...(expertRoster === undefined ? {} : { expertRoster })} {...(readoutKnowledge === undefined ? {} : { readoutKnowledge })} pendingKnowledgeBaseIds={pendingKbIds} onClearPendingKnowledgeBaseIds={() => setPendingKbIds([])}
           onClearExpert={() => setActiveExpert(null)} onPickExpert={(expert) => setActiveExpert(expert)}
           onRefreshState={() => refreshNow()} /> : null}
       </div>

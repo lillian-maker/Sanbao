@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { adoptDesktopAttachmentBlob, cancelDesktopAttachment, pickDesktopAttachments, uploadDesktopAttachment, type DesktopAttachmentItem, type DesktopAttachmentStatus } from './attachments.js'
-import type { DesktopInputPlugin, DesktopInputSelections, DesktopInputSkill, DesktopSessionPlanMode } from '../client/client.js'
+import type { DesktopInputPlugin, DesktopInputSelections, DesktopInputSkill, DesktopReadoutKnowledge, DesktopSessionPlanMode } from '../client/client.js'
 import { ComposerBindingsRow } from './composer-bindings-row.js'
 import { ComposerHints } from './composer-hints.js'
 import type { DesktopContextUsage } from '../session/session-compaction.js'
 import { ComposerExpertChip, ComposerModeChip, ComposerPluginChip, ComposerSkillChip } from './composer-context-extras.js'
+import { ComposerKnowledgeChips, useComposerKnowledgeState } from './composer-knowledge-chips.js'
 import { ComposerExpertEntry } from './composer-expert-picker.js'
 import { ComposerInputsEntry } from './composer-inputs-entry.js'
 import { ComposerMaterialsEntry } from './composer-materials-entry.js'
@@ -33,7 +34,7 @@ export function receiptCode(value: unknown): string | null {
 }
 
 
-export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy, uncertain, hasSession, executing, paused, contextUsage, workspaceRoot, onAction, modelRoutesController, catalogDefault, onConfigureModels, matterRef, canSubmit, submitBlocked, inputSelections, sessionPlanMode, attachments, activeExpert, expertRoster, onClearExpert, onPickExpert, onRefreshState, observedArtifactCount = 0, acceptedPlanStepCount = 0, queue, onAddWorkspace, pendingWorkspace = null, onClearWorkspacePick, sessionCommands, sessionGoal, sessionColumn = false }: {
+export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy, uncertain, hasSession, executing, paused, contextUsage, workspaceRoot, onAction, modelRoutesController, catalogDefault, onConfigureModels, matterRef, canSubmit, submitBlocked, inputSelections, sessionPlanMode, attachments, activeExpert, expertRoster, onClearExpert, onPickExpert, onRefreshState, observedArtifactCount = 0, acceptedPlanStepCount = 0, queue, onAddWorkspace, pendingWorkspace = null, onClearWorkspacePick, sessionCommands, sessionGoal, sessionColumn = false, readoutKnowledge, pendingKnowledgeBaseIds, onClearPendingKnowledgeBaseIds }: {
   readonly draft: string; readonly changeDraft: (text: string) => void
   readonly notice: string; readonly setNotice: (text: string) => void; readonly navigate: (page: Page) => void
   readonly busy: boolean; readonly uncertain: boolean; readonly hasSession: boolean
@@ -84,7 +85,20 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
   /** Batch C / T12: the session's durable goal for the composer goal chip (null = none). */
   readonly sessionGoal?: { readonly objective: string, readonly phase: string, readonly roundsStarted: number | null, readonly maxGoalRounds: number | null, readonly activation: string | null } | null
   readonly sessionColumn?: boolean
+  readonly readoutKnowledge?: DesktopReadoutKnowledge
+  readonly pendingKnowledgeBaseIds?: readonly string[]
+  readonly onClearPendingKnowledgeBaseIds?: () => void
 }): ReactNode {
+  const kb = useComposerKnowledgeState({
+    hasSession, setNotice,
+    ...(matterRef === undefined ? {} : { matterRef }),
+    ...(activeExpert === undefined ? {} : { activeExpert }),
+    ...(readoutKnowledge === undefined ? {} : { readoutKnowledge }),
+    ...(inputSelections === undefined ? {} : { inputSelections }),
+    ...(pendingKnowledgeBaseIds === undefined ? {} : { pendingBaseIds: pendingKnowledgeBaseIds }),
+    ...(onClearPendingKnowledgeBaseIds === undefined ? {} : { onClearPendingBaseIds: onClearPendingKnowledgeBaseIds }),
+    ...(onRefreshState === undefined ? {} : { onRefreshState }),
+  })
   const composing = useRef(false)
   const inputRef = useRef<HTMLTextAreaElement>(null)
   const focusInput = () => inputRef.current?.focus({ preventScroll: true })
@@ -566,7 +580,7 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
           const cur = draft.trimStart(); expandSlashCommand(cur.startsWith(item.command + ' ') ? cur : item.command); focusInput()
         }} />
       </div>}
-      {(mode !== null || skill !== null || plugin !== null || (activeExpert !== undefined && activeExpert !== null) || visibleAttachments.length > 0 || pendingWorkspace !== null || (sessionGoal !== undefined && sessionGoal !== null)) && <div className="composer-chips">
+      {(mode !== null || skill !== null || plugin !== null || (activeExpert !== undefined && activeExpert !== null) || visibleAttachments.length > 0 || pendingWorkspace !== null || (sessionGoal !== undefined && sessionGoal !== null) || kb.selectedItems.length > 0) && <div className="composer-chips">
         {/* T12 GoalBar: the durable goal's own facts (objective + phase + rounds) — read-only,
             writes stay with the /goal command, never duplicated here. */}
         {sessionGoal !== undefined && sessionGoal !== null && <span className="composer-mode-chip composer-goal-chip" aria-label={`目标 ${sessionGoal.objective}`} title={`${sessionGoal.objective}（阶段 ${sessionGoal.phase}${sessionGoal.roundsStarted === null ? '' : `，第 ${String(sessionGoal.roundsStarted)}${sessionGoal.maxGoalRounds === null ? '' : `/${String(sessionGoal.maxGoalRounds)}`} 轮`}${sessionGoal.activation === null ? '' : `，${sessionGoal.activation === 'armed' ? '续行已就绪' : '续行已暂停'}`}）`}>
@@ -630,6 +644,7 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
             : null}
           <button type="button" aria-label={`取消附件 ${att.name}`} disabled={attBusyId !== null} onClick={() => { void cancelAttachmentItem(att.itemId, att.name) }}>×</button>
         </span>)}
+        <ComposerKnowledgeChips items={kb.selectedItems} onToggleBase={kb.toggleBase} />
       </div>}
       <textarea ref={inputRef} aria-label="任务输入" placeholder={activeExpert !== undefined && activeExpert !== null ? `回复${activeExpert.alias}，或补充要求…` : '描述你想完成的任务…'} value={draft}
         onPaste={(event) => {
@@ -703,7 +718,8 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
           }}
           {...(onRefreshState === undefined ? {} : { onRefreshState })}
           {...(onAddWorkspace === undefined ? {} : { onAddWorkspace })}
-          {...(hasSession ? { addWorkspaceDisabledReason: '会话的工作目录在创建时确定；如需使用其他目录，请新建任务。' } : {})} />
+          {...(hasSession ? { addWorkspaceDisabledReason: '会话的工作目录在创建时确定；如需使用其他目录，请新建任务。' } : {})}
+          knowledgeItems={kb.items} activeExpertName={activeExpert?.alias ?? null} onToggleKnowledgeBase={kb.toggleBase} />
         {onPickExpert === undefined ? null : <ComposerExpertEntry current={activeExpert} onPick={onPickExpert} presetRoster={expertRoster} onPickTeam={(team) => { const tag = `[@team:${team.teamId}] @团队:${team.name} `; changeDraft(draft.trim() === '' ? tag : `${tag}${draft}`); setNotice(`已载入协同团队「${team.name}」（${String(team.memberRefs.length)} 位专家），输入目标后即可交办。`); focusInput() }}
           open={openEntry === 'expert'} onOpenChange={(next) => setOpenEntry(next ? 'expert' : null)} />}
         <ComposerInputsEntry open={openEntry === 'inputs'} onOpenChange={(next) => setOpenEntry(next ? 'inputs' : null)}

@@ -5,6 +5,7 @@ import { describeControlRefusal, type SessionControlResult } from './session-con
 import type { DesktopApprovalGrantScope, DesktopApprovals, DesktopClarificationAnswer, DesktopClarifications, DesktopModelQueue, DesktopToolResultField, DesktopToolResults } from './session.js'
 import { describeReasonFamily, explainRefusal } from '../ui/reason-copy.js'
 import { summarizeApprovalRisk } from '../../../experts/expert-tool-policy.js'
+import { classifyMcpToolClass } from '../../../experts/mcp-tool-classifier.js'
 
 function formatDelayMs(ms: number): string {
   return ms % 1000 === 0 ? `${ms / 1000}s` : `${(ms / 1000).toFixed(1)}s`
@@ -28,6 +29,9 @@ const APPROVAL_OUTCOME_LABEL: Readonly<Record<'allowed-once' | 'rejected' | 'wit
 const APPROVAL_GRANT_SCOPE_LABEL: Readonly<Record<'matter' | 'workspace' | 'connector', string>> = {
   matter: '本任务内', workspace: '本工作区内', connector: '连接器',
 }
+const CONNECTOR_TOOL_CLASS_LABEL: Readonly<Record<'readonly' | 'feedback' | 'write' | 'all', string>> = {
+  readonly: '只读检索', feedback: '反馈回执', write: '写操作', all: '全部工具',
+}
 const APPROVAL_GRANT_HOURS: readonly { readonly hours: number, readonly label: string }[] = [
   { hours: 24, label: '24 小时' }, { hours: 168, label: '7 天' }, { hours: 720, label: '30 天' },
 ]
@@ -38,7 +42,7 @@ const approvalConnectorHint = (toolName: string): string | null => {
   return parts.length >= 3 && parts[0] === 'mcp' && parts[1] !== undefined && parts[1] !== '' ? parts[1] : null
 }
 
-interface ApprovalGrantDraft { readonly tier: 'once' | 'matter' | 'workspace', readonly hours: number, readonly connector: boolean }
+interface ApprovalGrantDraft { readonly tier: 'once' | 'matter' | 'workspace' | 'connector', readonly hours: number, readonly connector: boolean }
 const APPROVAL_GRANT_DRAFT_DEFAULT: ApprovalGrantDraft = { tier: 'once', hours: 24, connector: false }
 
 /** W8-B: one pending approval wait as a standalone card — the same markup the section renders,
@@ -53,14 +57,18 @@ export function ApprovalPendingCard({ card, onAnswer, onWithdraw, matterRef, wor
 }): ReactNode {
   const [note, setNote] = useState('')
   const [draft, setDraft] = useState<ApprovalGrantDraft>(APPROVAL_GRANT_DRAFT_DEFAULT)
+  const connectorId = approvalConnectorHint(card.toolName)
+  const mcpToolClass = connectorId !== null ? classifyMcpToolClass(card.toolName) : null
+  const canStandConnectorGrant = connectorId !== null && (mcpToolClass === 'readonly' || mcpToolClass === 'feedback')
   const scopesFor = (): readonly DesktopApprovalGrantScope[] | undefined => {
-    if (draft.tier === 'once') return undefined
+    if (mcpToolClass === 'write' || draft.tier === 'once') return undefined
     const expiresAt = new Date(Date.now() + draft.hours * 3_600_000).toISOString()
     const scopes: DesktopApprovalGrantScope[] = []
     if (draft.tier === 'matter' && matterRef !== undefined) scopes.push({ scope: 'matter', ref: matterRef, allowedOnce: false, expiresAt })
     if (draft.tier === 'workspace' && workspaceRoot !== undefined) scopes.push({ scope: 'workspace', ref: workspaceRoot, allowedOnce: false, expiresAt })
-    const connectorId = approvalConnectorHint(card.toolName)
-    if (draft.connector && connectorId !== null) scopes.push({ scope: 'connector', ref: connectorId, allowedOnce: false, expiresAt })
+    if ((draft.tier === 'connector' || draft.connector) && canStandConnectorGrant) {
+      scopes.push({ scope: 'connector', ref: connectorId, allowedOnce: false, expiresAt, toolClass: mcpToolClass })
+    }
     return scopes.length === 0 ? undefined : scopes
   }
   const run = (action: () => Promise<SessionControlResult>, recorded: string) => {
@@ -97,27 +105,32 @@ export function ApprovalPendingCard({ card, onAnswer, onWithdraw, matterRef, wor
       </div>
     </details>
     {card.reason !== null ? <p className="approval-reason">{card.reason}</p> : null}
-    {onAnswer !== undefined && (matterRef !== undefined || workspaceRoot !== undefined)
-      ? <div className="approval-grant-picker" data-approval-grant-picker={card.requestId}>
-        <label className="approval-grant-option"><input type="radio" name={`approval-grant-${card.requestId}`} checked={draft.tier === 'once'} onChange={() => setDraft({ ...draft, tier: 'once' })} />仅本次</label>
-        {matterRef !== undefined
-          ? <label className="approval-grant-option"><input type="radio" name={`approval-grant-${card.requestId}`} checked={draft.tier === 'matter'} onChange={() => setDraft({ ...draft, tier: 'matter' })} />本任务内总是允许</label>
-          : null}
-        {workspaceRoot !== undefined
-          ? <label className="approval-grant-option"><input type="radio" name={`approval-grant-${card.requestId}`} checked={draft.tier === 'workspace'} onChange={() => setDraft({ ...draft, tier: 'workspace' })} />本工作区内总是允许</label>
-          : null}
-        {draft.tier !== 'once'
-          ? <select className="approval-grant-hours" aria-label="授权有效期" value={draft.hours}
-            onChange={(event) => setDraft({ ...draft, hours: Number(event.currentTarget.value) })}>
-            {APPROVAL_GRANT_HOURS.map((option) => <option key={option.hours} value={option.hours}>{option.label}</option>)}
-          </select>
-          : null}
-        {draft.tier !== 'once' && approvalConnectorHint(card.toolName) !== null
-          ? <label className="approval-grant-option"><input type="checkbox" checked={draft.connector}
-            onChange={(event) => setDraft({ ...draft, connector: event.currentTarget.checked })} />同时允许 {approvalConnectorHint(card.toolName)} 连接器</label>
-          : null}
-      </div>
-      : null}
+    {onAnswer !== undefined && mcpToolClass === 'write'
+      ? <p className="sg-approval-tier-note" data-mcp-tool-class="write">该连接器写操作仅支持单次确认，不可记住为长期自动放行。</p>
+      : onAnswer !== undefined && (matterRef !== undefined || workspaceRoot !== undefined || canStandConnectorGrant)
+        ? <div className="approval-grant-picker" data-approval-grant-picker={card.requestId}>
+          <label className="approval-grant-option"><input type="radio" name={`approval-grant-${card.requestId}`} checked={draft.tier === 'once'} onChange={() => setDraft({ ...draft, tier: 'once' })} />仅本次</label>
+          {canStandConnectorGrant
+            ? <label className="approval-grant-option"><input type="radio" name={`approval-grant-${card.requestId}`} checked={draft.tier === 'connector'} onChange={() => setDraft({ ...draft, tier: 'connector', connector: false })} />{mcpToolClass === 'readonly' ? '记住本连接器全部只读检索工具' : '记住本连接器反馈回执工具'}</label>
+            : null}
+          {matterRef !== undefined
+            ? <label className="approval-grant-option"><input type="radio" name={`approval-grant-${card.requestId}`} checked={draft.tier === 'matter'} onChange={() => setDraft({ ...draft, tier: 'matter' })} />本任务内总是允许</label>
+            : null}
+          {workspaceRoot !== undefined
+            ? <label className="approval-grant-option"><input type="radio" name={`approval-grant-${card.requestId}`} checked={draft.tier === 'workspace'} onChange={() => setDraft({ ...draft, tier: 'workspace' })} />本工作区内总是允许</label>
+            : null}
+          {draft.tier !== 'once'
+            ? <select className="approval-grant-hours" aria-label="授权有效期" value={draft.hours}
+              onChange={(event) => setDraft({ ...draft, hours: Number(event.currentTarget.value) })}>
+              {APPROVAL_GRANT_HOURS.map((option) => <option key={option.hours} value={option.hours}>{option.label}</option>)}
+            </select>
+            : null}
+          {draft.tier !== 'once' && draft.tier !== 'connector' && canStandConnectorGrant
+            ? <label className="approval-grant-option"><input type="checkbox" checked={draft.connector}
+              onChange={(event) => setDraft({ ...draft, connector: event.currentTarget.checked })} />同时允许 {connectorId} {CONNECTOR_TOOL_CLASS_LABEL[mcpToolClass]}</label>
+            : null}
+        </div>
+        : null}
     <div className="approval-actions">
       {onAnswer !== undefined
         ? <>
@@ -191,7 +204,7 @@ export function ApprovalsSection({ approvals, onAnswer, onWithdraw, onRevokeGran
     {grants.length > 0 ? <>
       <strong>已记录的授权（{grants.length}）</strong>
       {grants.map((grant) => <p className="control-note" key={grant.grantId} data-approval-grant={grant.scope}>
-        {APPROVAL_GRANT_SCOPE_LABEL[grant.scope]}{grant.scope === 'connector' ? ` ${grant.ref}` : grant.scope === 'workspace' ? ` ${grant.ref.split('/').filter((part) => part !== '').pop() ?? grant.ref}` : ''} · {grant.allowedOnce ? '仅一次' : grant.expiresAt !== null ? `至 ${grant.expiresAt.slice(0, 10)}` : '撤销前有效'}
+        {APPROVAL_GRANT_SCOPE_LABEL[grant.scope]}{grant.scope === 'connector' ? ` ${grant.ref}${grant.toolClass !== undefined ? `（${CONNECTOR_TOOL_CLASS_LABEL[grant.toolClass]}）` : ''}` : grant.scope === 'workspace' ? ` ${grant.ref.split('/').filter((part) => part !== '').pop() ?? grant.ref}` : ''} · {grant.allowedOnce ? '仅一次' : grant.expiresAt !== null ? `至 ${grant.expiresAt.slice(0, 10)}` : '撤销前有效'}
         {onRevokeGrant !== undefined
           ? <> <button type="button" className="text-button" aria-label={`撤销授权 ${APPROVAL_GRANT_SCOPE_LABEL[grant.scope]}`}
             onClick={() => run(() => onRevokeGrant(grant.grantId), '已撤销该授权。')}>撤销</button></>

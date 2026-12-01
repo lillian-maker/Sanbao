@@ -31,6 +31,7 @@ export interface McpSaveV2Outcome {
 
 export interface McpFormV2Props {
   readonly editingServer?: McpFormV2Draft
+  readonly initialServerName?: string
   readonly onClose: () => void
   readonly onProbe: (draft: McpFormV2Draft) => Promise<McpProbeOutcome>
   readonly onSave: (draft: McpFormV2Draft) => Promise<McpSaveV2Outcome>
@@ -54,13 +55,19 @@ const EMPTY_DRAFT: McpFormV2Draft = {
 
 export function McpFormV2({
   editingServer,
+  initialServerName,
   onClose,
   onProbe,
   onSave,
   onDelete,
   onRestartHost,
 }: McpFormV2Props): ReactNode {
-  const initialDraft = editingServer ?? EMPTY_DRAFT
+  const initialDraft: McpFormV2Draft = editingServer ?? {
+    ...EMPTY_DRAFT,
+    ...(initialServerName !== undefined && initialServerName !== ''
+      ? { serverName: initialServerName }
+      : {}),
+  }
   const [tab, setTab] = useState<'form' | 'json'>('form')
   const [activePresetId, setActivePresetId] = useState<string | null>(null)
   const [serverName, setServerName] = useState(initialDraft.serverName)
@@ -129,6 +136,8 @@ export function McpFormV2({
       setNoticeReason(parsed.reason)
       if (parsed.reason === 'mcp-transport-sse-retired') {
         setNotice('已停止支持 SSE 传输方式，请改为本地命令或 HTTP 流式连接。')
+      } else if (parsed.reason === 'mcp-json-invalid') {
+        setNotice('JSON 语法解析失败；本次修改不会保存或导入。')
       } else {
         setNotice(explainRefusal('JSON 配置解析失败', parsed.reason))
       }

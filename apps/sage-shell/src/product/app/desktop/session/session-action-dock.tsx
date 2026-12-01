@@ -1,6 +1,7 @@
 import { useState, type KeyboardEvent, type ReactNode } from 'react'
 
 import { summarizeApprovalRisk } from '../../../experts/expert-tool-policy.js'
+import { classifyMcpToolClass } from '../../../experts/mcp-tool-classifier.js'
 import { Icon } from '../ui/icons.js'
 import { explainRefusal } from '../ui/reason-copy.js'
 import { formatApprovalSummary, grantScopeLabel } from './session-copy.js'
@@ -57,6 +58,24 @@ export interface SessionActionDockProps {
 function scopeDisplayLabel(scope: DesktopApprovalGrantScope['scope']): string {
   if (scope === 'file') return '此文件'
   return grantScopeLabel(scope) ?? '指定范围'
+}
+
+function dockConnectorId(toolName: string): string | null {
+  const parts = toolName.split('__')
+  return parts.length >= 3 && parts[0] === 'mcp' && parts[1] !== undefined && parts[1] !== '' ? parts[1] : null
+}
+
+function scopeKeyOf(item: DesktopApprovalGrantScope): string {
+  return `${item.scope}:${item.ref}:${item.toolClass ?? 'all'}`
+}
+
+function formatScopeChoiceLabel(item: DesktopApprovalGrantScope): string {
+  const expiryText = item.expiresAt === null ? '长期有效，可在设置页撤销' : `有效期至 ${item.expiresAt}`
+  if (item.scope === 'connector') {
+    if (item.toolClass === 'readonly') return `记住本连接器全部只读检索工具 · ${item.ref}（${expiryText}）`
+    if (item.toolClass === 'feedback') return `记住本连接器反馈回执工具 · ${item.ref}（${expiryText}）`
+  }
+  return `${scopeDisplayLabel(item.scope)} · ${item.ref}（${expiryText}）`
 }
 
 function blockEscape(event: KeyboardEvent<HTMLElement>): void {
@@ -125,10 +144,21 @@ export function SessionActionDock({
     const card = pendingApprovals[0]!
     const risk = summarizeApprovalRisk(card.toolName, card.reason)
     const summary = formatApprovalSummary(card.toolName, risk.riskLevel, card.reason ?? '', workspaceRoot)
-    const activeScopes = grantScopes.filter((item) => selectedScopeKeys.has(`${item.scope}:${item.ref}`))
+    const connectorId = dockConnectorId(card.toolName)
+    const mcpToolClass = connectorId !== null ? classifyMcpToolClass(card.toolName) : null
+    const baseScopes = mcpToolClass === 'write'
+      ? grantScopes.filter((s) => !(s.scope === 'connector' && s.allowedOnce === false))
+      : grantScopes
+    const hasConnectorScope = connectorId !== null && (mcpToolClass === 'readonly' || mcpToolClass === 'feedback')
+    const alreadyListed = hasConnectorScope && baseScopes.some((s) =>
+      s.scope === 'connector' && s.ref === connectorId && (s.toolClass ?? mcpToolClass) === mcpToolClass)
+    const effectiveGrantScopes: readonly DesktopApprovalGrantScope[] = hasConnectorScope && !alreadyListed
+      ? [{ scope: 'connector', ref: connectorId, allowedOnce: false, expiresAt: null, toolClass: mcpToolClass }, ...baseScopes]
+      : baseScopes
+    const activeScopes = effectiveGrantScopes.filter((item) => selectedScopeKeys.has(scopeKeyOf(item)))
 
     const toggleScope = (scopeItem: DesktopApprovalGrantScope) => {
-      const key = `${scopeItem.scope}:${scopeItem.ref}`
+      const key = scopeKeyOf(scopeItem)
       setSelectedScopeKeys((prev) => {
         const next = new Set(prev)
         if (next.has(key)) next.delete(key)
@@ -179,21 +209,21 @@ export function SessionActionDock({
         <p className="control-note"><strong>影响范围：</strong>{summary.scope}</p>
         <p className="control-note"><strong>预计影响：</strong>{summary.impact}</p>
       </div>
-      {grantScopes.length > 0 || (estimate !== null && estimate !== undefined)
+      {onAnswerApproval !== undefined && mcpToolClass === 'write'
+        ? <p className="sg-approval-tier-note" data-mcp-tool-class="write">该连接器写操作仅支持单次确认，不可设为连接器长期放行。</p>
+        : null}
+      {effectiveGrantScopes.length > 0 || (estimate !== null && estimate !== undefined)
         ? <details className="approval-scope-panel" data-scope-disclosure="true">
           <summary><Icon name="down" size={12} /> 更多授权范围与用量估算</summary>
-          {grantScopes.length > 0
+          {effectiveGrantScopes.length > 0
             ? <ul className="workspace-list" aria-label="授权范围选项">
-              {grantScopes.map((scopeItem) => {
-                const key = `${scopeItem.scope}:${scopeItem.ref}`
+              {effectiveGrantScopes.map((scopeItem) => {
+                const key = scopeKeyOf(scopeItem)
                 const checked = selectedScopeKeys.has(key)
-                const expiryText = scopeItem.expiresAt === null ? '长期有效，可在设置页撤销' : `有效期至 ${scopeItem.expiresAt}`
                 return <li key={key} className="matter-row">
                   <label className="sg-checkbox">
                     <input type="checkbox" checked={checked} onChange={() => toggleScope(scopeItem)} />
-                    <span className="sg-checkbox-label">
-                      {`${scopeDisplayLabel(scopeItem.scope)} · ${scopeItem.ref}（${expiryText}）`}
-                    </span>
+                    <span className="sg-checkbox-label">{formatScopeChoiceLabel(scopeItem)}</span>
                   </label>
                 </li>
               })}

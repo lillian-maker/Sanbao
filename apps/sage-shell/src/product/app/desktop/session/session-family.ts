@@ -454,11 +454,11 @@ export async function locateDesktopAnchor(runSeq: number): Promise<DesktopAnchor
 }
 
 /**
- * Select or clear one per-request skill/plugin reference. This is a local preference, not an
- * enablement write: it never turns a capability on, and the next send carries it.
+ * Select or clear one per-request skill/plugin or persistent session knowledge-base reference.
+ * Skill/plugin are per-request ephemeral refs; knowledge stays bound on the matter session.
  */
 export async function selectDesktopInput(
-  action: { readonly kind: 'skill' | 'plugin'; readonly ref: string },
+  action: { readonly kind: 'skill' | 'plugin' | 'knowledge'; readonly ref: string },
 ): Promise<DesktopSelectionOutcome> {
   if (action.ref.trim() === '' || action.ref.length > 128) {
     return { kind: 'refused', code: 'invalid-session-request' }
@@ -475,7 +475,7 @@ export async function selectDesktopInput(
 }
 
 export async function clearDesktopInput(
-  kind: 'skill' | 'plugin',
+  kind: 'skill' | 'plugin' | 'knowledge',
   ref?: string,
 ): Promise<DesktopSelectionOutcome> {
   if (ref !== undefined && (ref.trim() === '' || ref.length > 128)) {

@@ -3,7 +3,12 @@ import { deriveExpertDeliverableWorkflow, type ExpertDeliverableWorkflow } from 
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 
 import { EXPERT_REGISTRY, type ExpertRecord } from '../../../expert-registry.generated.js'
+import { createDesktopKnowledgeBase, type DesktopReadoutKnowledge } from '../client/client.js'
+import { readDesktopMcpServers, type DesktopMcpServer } from '../extensions/mcp-actions.js'
+import { explainRefusal } from '../ui/reason-copy.js'
 import { fetchCustomExperts, postExpertDirectory, type CustomExpertEntry } from './expert-directory.js'
+import { buildExpertKnowledgePanelModel, resolveActiveExpertKnowledgeBaseIds } from './expert-kb-bridge.js'
+import { ExpertKnowledgePanel } from './expert-knowledge-panel.js'
 import { EXPERT_RUNTIME_LABEL, expertRuntimeState, type DesktopExpertRoster } from './expert-runtime-state.js'
 import { DESKTOP_COPY } from '../ui/copy-catalog.js'
 import { Icon } from '../ui/icons.js'
@@ -22,13 +27,17 @@ export interface ExpertsPageProps {
   /** Option B: clicking 对话 on an expert card or profile view pre-fills the composer draft and
    *  navigates to 新任务, reusing the real session send flow. When omitted (e.g. isolated unit
    *  mounts), the control stays disabled and references #expert-catalogue-note. */
-  readonly onStartChat?: (expert: ExpertRecord, promptText: string, agentPreset?: string) => void
+  readonly onStartChat?: (expert: ExpertRecord, promptText: string, agentPreset?: string, boundBaseIds?: readonly string[]) => void
   readonly onStartDeliverableWorkflow?: (expert: ExpertRecord, workflow: ExpertDeliverableWorkflow) => void
   readonly onOpenTeams?: () => void
   readonly onOpenNetwork?: () => void
   readonly onCreateExpert?: () => void
   /** A09 D21: the live preset roster behind the 可运行/仅目录/未核验 marker; absent keeps 未核验. */
   readonly expertRoster?: DesktopExpertRoster
+  readonly readoutKnowledge?: DesktopReadoutKnowledge
+  readonly mcpServers?: readonly DesktopMcpServer[]
+  readonly onKnowledgeChanged?: () => void
+  readonly onOpenConnectorSetup?: (baseId: string) => void
 }
 
 function splitTraits(personality: string): readonly string[] {
@@ -47,7 +56,7 @@ export function buildExpertAssignmentPrompt(expert: ExpertRecord): string {
 }
 
 // Catalogue metadata is not an active Preset, organization membership or execution grant.
-export function ExpertsPage({ onStartChat, onStartDeliverableWorkflow, onOpenTeams, onOpenNetwork, onCreateExpert, expertRoster }: ExpertsPageProps = {}): ReactNode {
+export function ExpertsPage({ onStartChat, onStartDeliverableWorkflow, onOpenTeams, onOpenNetwork, onCreateExpert, expertRoster, readoutKnowledge, mcpServers, onKnowledgeChanged, onOpenConnectorSetup }: ExpertsPageProps = {}): ReactNode {
   const [query, setQuery] = useState('')
   const [kind, setKind] = useState<'all' | ExpertRecord['roleKind'] | 'custom'>('all')
   const [domain, setDomain] = useState('all')
@@ -59,9 +68,20 @@ export function ExpertsPage({ onStartChat, onStartDeliverableWorkflow, onOpenTea
   const [customEditDraft, setCustomEditDraft] = useState<{ readonly name: string; readonly role: string; readonly duty: string }>({ name: '', role: '', duty: '' })
   const [customBusy, setCustomBusy] = useState(false)
   const [customNotice, setCustomNotice] = useState<string | null>(null)
+  const [loadedMcpServers, setLoadedMcpServers] = useState<readonly DesktopMcpServer[]>([])
+  const [kbNotice, setKbNotice] = useState<string | null>(null)
   const createRootRef = useRef<HTMLDivElement>(null)
   const createTriggerRef = useRef<HTMLButtonElement>(null)
   const searchInputRef = useRef<HTMLInputElement>(null)
+
+  useEffect(() => {
+    if (selectedExpertId === null || mcpServers !== undefined || readoutKnowledge?.state !== 'read') return
+    let active = true
+    void readDesktopMcpServers().then((cat) => {
+      if (active && cat.state === 'read') setLoadedMcpServers(cat.servers)
+    })
+    return () => { active = false }
+  }, [selectedExpertId, mcpServers, readoutKnowledge])
 
   useEffect(() => {
     let live = true
@@ -162,6 +182,8 @@ export function ExpertsPage({ onStartChat, onStartDeliverableWorkflow, onOpenTea
   if (selectedExpert !== undefined) {
     const traits = splitTraits(selectedExpert.personality)
     const promptText = buildExpertAssignmentPrompt(selectedExpert)
+    const selectedBoundKbIds = resolveActiveExpertKnowledgeBaseIds(selectedExpert.id, readoutKnowledge)
+    const kbModel = buildExpertKnowledgePanelModel(selectedExpert.id, readoutKnowledge, mcpServers ?? loadedMcpServers)
     // Same "group relation" the registry declares: peers share an 经营域; MGT seats carry no group.
     const peers = directoryExperts.filter(peer => peer.id !== selectedExpert.id
       && (selectedExpert.group === null ? peer.roleKind === 'MGT' : peer.group === selectedExpert.group))
@@ -214,7 +236,7 @@ export function ExpertsPage({ onStartChat, onStartDeliverableWorkflow, onOpenTea
             aria-label={`与 ${selectedExpert.alias} 对话`}
             aria-describedby="expert-catalogue-note"
             disabled={onStartChat === undefined}
-            onClick={() => onStartChat?.(selectedExpert, promptText, EXPERT_PRESET_BUNDLES[selectedExpert.id]?.presetId)}>
+            onClick={() => onStartChat?.(selectedExpert, promptText, EXPERT_PRESET_BUNDLES[selectedExpert.id]?.presetId, ...(selectedBoundKbIds.length === 0 ? [] : [selectedBoundKbIds]))}>
             <Icon name="chat" size={18} />对话
           </button>
           {customIds.has(selectedExpert.id)
@@ -285,6 +307,7 @@ export function ExpertsPage({ onStartChat, onStartDeliverableWorkflow, onOpenTea
           </section>
           : null}
         <div className="sg-profile-layout">
+          <div className="sg-mcp-v2">
           <section className="sg-card" aria-label="负责事项与工作方式">
             <h2>负责事项</h2>
             <p>{selectedExpert.mission}</p>
@@ -293,7 +316,7 @@ export function ExpertsPage({ onStartChat, onStartDeliverableWorkflow, onOpenTea
                 <div className="sg-divider" />
                 <h2>岗位 Preset 与专属垂类技能包（{EXPERT_PRESET_BUNDLES[selectedExpert.id]!.presetId}）</h2>
                 <div className="sg-traits" aria-label="专属技能包">
-                  {EXPERT_PRESET_BUNDLES[selectedExpert.id]!.coreSkills.map((sk) => <button key={sk} type="button" className="sg-tag text-button" aria-label={`选用专家技能 ${sk}`} disabled={onStartChat === undefined} onClick={() => onStartChat?.(selectedExpert, `[/skill:${sk}] ${promptText}`, EXPERT_PRESET_BUNDLES[selectedExpert.id]?.presetId)}>{sk}</button>)}
+                  {EXPERT_PRESET_BUNDLES[selectedExpert.id]!.coreSkills.map((sk) => <button key={sk} type="button" className="sg-tag text-button" aria-label={`选用专家技能 ${sk}`} disabled={onStartChat === undefined} onClick={() => onStartChat?.(selectedExpert, `[/skill:${sk}] ${promptText}`, EXPERT_PRESET_BUNDLES[selectedExpert.id]?.presetId, ...(selectedBoundKbIds.length === 0 ? [] : [selectedBoundKbIds]))}>{sk}</button>)}
                 </div>
               </>
               : null}
@@ -337,6 +360,55 @@ export function ExpertsPage({ onStartChat, onStartDeliverableWorkflow, onOpenTea
             </ul>
             <small className="sg-help">工作方式为资料页内容设计说明，实际进展以任务和交付物为准。</small>
           </section>
+          {readoutKnowledge?.state === 'read'
+            ? <>
+              <ExpertKnowledgePanel
+                expertId={selectedExpert.id}
+                bindings={kbModel.bindings}
+                availableBases={kbModel.availableBases}
+                onToggleBinding={(baseId, enabled) => {
+                  const cur = kbModel.bindings.find((b) => b.baseId === baseId)
+                  setKbNotice(null)
+                  void createDesktopKnowledgeBase({
+                    kind: 'expert-binding-set',
+                    expertId: selectedExpert.id,
+                    baseId,
+                    role: cur?.role ?? 'secondary',
+                    enabled,
+                    ...(cur?.origin === undefined ? {} : { origin: cur.origin }),
+                  }).then((outcome) => {
+                    if (outcome.ok) onKnowledgeChanged?.()
+                    else setKbNotice(explainRefusal('专家知识库绑定未生效', outcome.code ?? 'knowledge-store-unavailable'))
+                  })
+                }}
+                onAddBinding={(baseId, role) => {
+                  setKbNotice(null)
+                  void createDesktopKnowledgeBase({
+                    kind: 'expert-binding-set',
+                    expertId: selectedExpert.id,
+                    baseId,
+                    role,
+                    enabled: true,
+                    origin: 'user',
+                  }).then((outcome) => {
+                    if (outcome.ok) onKnowledgeChanged?.()
+                    else setKbNotice(explainRefusal('添加专家知识库绑定未生效', outcome.code ?? 'knowledge-store-unavailable'))
+                  })
+                }}
+                onRemoveBinding={(baseId) => {
+                  setKbNotice(null)
+                  void createDesktopKnowledgeBase({ kind: 'expert-binding-remove', expertId: selectedExpert.id, baseId })
+                    .then((outcome) => {
+                      if (outcome.ok) onKnowledgeChanged?.()
+                      else setKbNotice(explainRefusal('移除专家知识库绑定未生效', outcome.code ?? 'knowledge-store-unavailable'))
+                    })
+                }}
+                {...(onOpenConnectorSetup === undefined ? {} : { onOpenConnectorSetup })}
+              />
+              {kbNotice !== null ? <p className="page-note" role="status">{kbNotice}</p> : null}
+            </>
+            : null}
+          </div>
           <aside className="sg-card sg-assignment-card" aria-label="交办示例">
             <span className="sg-badge">交办示例</span>
             <h2>从一个具体目标开始</h2>
@@ -345,7 +417,7 @@ export function ExpertsPage({ onStartChat, onStartDeliverableWorkflow, onOpenTea
             <button type="button" className="sg-button"
               aria-label={`填入 ${selectedExpert.alias} 交办示例并对话`}
               disabled={onStartChat === undefined}
-              onClick={() => onStartChat?.(selectedExpert, promptText, EXPERT_PRESET_BUNDLES[selectedExpert.id]?.presetId)}>
+              onClick={() => onStartChat?.(selectedExpert, promptText, EXPERT_PRESET_BUNDLES[selectedExpert.id]?.presetId, ...(selectedBoundKbIds.length === 0 ? [] : [selectedBoundKbIds]))}>
               <Icon name="chat" size={18} />对话
             </button>
             {(() => {
@@ -502,7 +574,10 @@ export function ExpertsPage({ onStartChat, onStartDeliverableWorkflow, onOpenTea
                 disabled={onStartChat === undefined}
                 aria-label={`与 ${expert.alias} 对话`}
                 aria-describedby="expert-catalogue-note"
-                onClick={() => onStartChat?.(expert, buildExpertAssignmentPrompt(expert), EXPERT_PRESET_BUNDLES[expert.id]?.presetId)}>
+                onClick={() => {
+                  const ids = resolveActiveExpertKnowledgeBaseIds(expert.id, readoutKnowledge)
+                  onStartChat?.(expert, buildExpertAssignmentPrompt(expert), EXPERT_PRESET_BUNDLES[expert.id]?.presetId, ...(ids.length === 0 ? [] : [ids]))
+                }}>
                 <Icon name="chat" size={18} />对话
               </button>
             </div>

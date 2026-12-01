@@ -21,6 +21,7 @@ import { DomainTicketsPanel } from '../matter/domain-tickets-panel.js'
 import { SchedulePanel } from '../session/schedule-panel.js'
 import { KnowledgeGraphView } from './knowledge-graph-view.js'
 import { KnowledgeDocumentDetail } from './knowledge-document-detail.js'
+import { CreateMcpKnowledgeDialog } from './mcp-kb-create-dialog.js'
 import { ExtensionCard, ExtensionDetailShell } from '../extensions/extension-items.js'
 
 function notWiredNote(slot: DesktopReadoutKnowledge | undefined, fallbackReason: string): ReactNode {
@@ -31,13 +32,27 @@ function notWiredNote(slot: DesktopReadoutKnowledge | undefined, fallbackReason:
 
 const KB_SCOPE_LABEL: Record<string, string> = { user: '我的', workspace: '工作区' }
 
-function knowledgeBaseCardFacts(base: { readonly documentCount: number, readonly updatedAt: string, readonly workspaceRefs: readonly string[] }): { readonly label: string, readonly value: string }[] {
+function knowledgeBaseCardFacts(base: DesktopKnowledgeBase): { readonly label: string, readonly value: string }[] {
+  if (base.kind === 'mcp' && base.mcpBinding !== undefined) {
+    return [
+      { label: '连接器', value: base.mcpBinding.mcpServerName },
+      { label: '更新', value: base.updatedAt },
+    ]
+  }
   const facts = [
     { label: '条目', value: `${String(base.documentCount)} 条` },
     { label: '更新', value: base.updatedAt },
   ]
   if (base.workspaceRefs.length > 0) facts.push({ label: '关联工作区', value: `${String(base.workspaceRefs.length)} 个` })
   return facts
+}
+
+export type KnowledgeBaseSessionPick = {
+  readonly baseId?: string
+  readonly kind?: 'local' | 'mcp'
+  readonly name: string
+  readonly path: string
+  readonly notes?: readonly string[]
 }
 
 const WIKI_STATUS_LABEL: Record<string, string> = { ungenerated: '未生成', generated: '已生成', failed: '生成失败' }
@@ -53,7 +68,7 @@ function knowledgeBasesView(
     readonly workspaces: readonly KnowledgeWorkspaceOption[]
     /** R8: the whole card opens the base's own page; the card's action buttons do not. */
     readonly onOpenBase: (baseId: string) => void
-    readonly onUseKnowledgeBase?: (base: { readonly name: string; readonly path: string; readonly notes?: readonly string[] }) => void
+    readonly onUseKnowledgeBase?: (base: KnowledgeBaseSessionPick) => void
     readonly onAppendDiskCard?: (baseId: string, baseName: string) => void
     readonly onCreate?: () => void
     readonly onToggleBaseCitation?: (baseId: string, nextEnabled: boolean) => void
@@ -94,14 +109,18 @@ function knowledgeBasesView(
   }
   return <>
     <ul className="knowledge-bases" aria-label="知识库列表">
-      {visibleBases.map((base) => (
-        <li key={base.baseId} data-knowledge-base-id={base.baseId} data-citation={base.citationEnabled === false ? 'disabled' : 'enabled'}>
+      {visibleBases.map((base) => {
+        const isMcp = base.kind === 'mcp'
+        const disconnected = isMcp && base.mcpBinding?.connectorRemoved === true
+        return <li key={base.baseId} data-knowledge-base-id={base.baseId} data-kb-kind={isMcp ? 'mcp' : 'local'} data-citation={base.citationEnabled === false ? 'disabled' : 'enabled'}>
           <ExtensionCard id={base.baseId} title={base.name}
             badges={[
+              { label: isMcp ? DESKTOP_COPY.knowledge.kindMcp : DESKTOP_COPY.knowledge.kindLocal, badge: 'info' },
               { label: KB_SCOPE_LABEL[base.scope] ?? base.scope, badge: 'origin' },
+              ...(disconnected ? [{ label: DESKTOP_COPY.knowledge.mcpDisconnected, badge: 'state' as const }] : []),
               ...(base.citationEnabled === false ? [{ label: '引用关闭态', badge: 'state' as const }] : []),
             ]}
-            note={base.path}
+            note={isMcp && base.mcpBinding !== undefined ? `连接器：${base.mcpBinding.mcpServerName}` : base.path}
             facts={knowledgeBaseCardFacts(base)}
             onOpen={() => options.onOpenBase(base.baseId)}>
             {options.onToggleBaseCitation !== undefined
@@ -110,17 +129,20 @@ function knowledgeBasesView(
                   {base.citationEnabled === false ? '开启引用' : '暂停引用'}
                 </button>
               : null}
-            {options.onAppendDiskCard !== undefined
+            {!isMcp && options.onAppendDiskCard !== undefined
               ? <button type="button" className="text-button" aria-label={`沉淀知识卡片 ${base.name}`}
                 onClick={() => options.onAppendDiskCard!(base.baseId, base.name)}>沉淀卡片</button>
               : null}
             {options.onUseKnowledgeBase !== undefined
               ? <button type="button" className="text-button" aria-label={`带入知识库 ${base.name}`}
-                onClick={() => options.onUseKnowledgeBase!({ name: base.name, path: base.path, notes: [`已落盘条目数：${String(base.documentCount)}`] })}>带入会话</button>
+                onClick={() => options.onUseKnowledgeBase!({
+                  baseId: base.baseId, kind: isMcp ? 'mcp' : 'local', name: base.name, path: base.path,
+                  notes: isMcp && base.mcpBinding !== undefined ? [`外部 MCP 连接器：${base.mcpBinding.mcpServerName}`] : [`已落盘条目数：${String(base.documentCount)}`],
+                })}>带入会话</button>
               : null}
           </ExtensionCard>
         </li>
-      ))}
+      })}
     </ul>
     {wikiSection}
   </>
@@ -143,7 +165,7 @@ function KnowledgeBaseDetail({ base, detail, onBack, onUseKnowledgeBase, onAppen
   readonly base: DesktopKnowledgeBase | null
   readonly detail: DesktopKnowledgeBaseDetail | null
   readonly onBack: () => void
-  readonly onUseKnowledgeBase?: (base: { readonly name: string, readonly path: string, readonly notes?: readonly string[] }) => void
+  readonly onUseKnowledgeBase?: (base: KnowledgeBaseSessionPick) => void
   readonly onAppendCard?: (baseId: string, baseName: string) => void
   /** A06: the detail is its own read, so an import must re-read it, not just the state slot. */
   readonly onImported?: () => void
@@ -204,21 +226,27 @@ function KnowledgeBaseDetail({ base, detail, onBack, onUseKnowledgeBase, onAppen
     meta={meta} ariaLabel={name === '' ? '知识库详情' : `知识库详情 ${name}`} onBack={onBack}>
     {base !== null
       ? <div className="knowledge-detail-actions">
-        <button type="button" className="text-button" aria-label={`导入文件到 ${name}`}
-          disabled={importing} onClick={() => void runImport()}>
-          {importing ? '正在导入…' : '导入文件'}
-        </button>
-        {onAppendCard !== undefined
-          ? <button type="button" className="text-button" aria-label={`沉淀知识卡片 ${name}`}
-            onClick={() => onAppendCard(base.baseId, name)}>沉淀卡片</button>
+        {base.kind !== 'mcp'
+          ? <>
+            <button type="button" className="text-button" aria-label={`导入文件到 ${name}`}
+              disabled={importing} onClick={() => void runImport()}>
+              {importing ? '正在导入…' : '导入文件'}
+            </button>
+            {onAppendCard !== undefined
+              ? <button type="button" className="text-button" aria-label={`沉淀知识卡片 ${name}`}
+                onClick={() => onAppendCard(base.baseId, name)}>沉淀卡片</button>
+              : null}
+          </>
           : null}
         {onUseKnowledgeBase !== undefined
           ? <button type="button" className="text-button" aria-label={`带入知识库 ${name}`}
             onClick={() => {
-              const realNotes = detail !== null && detail.state === 'read' && detail.entries.length > 0
-                ? detail.entries.slice(0, 5).map((entry) => `${entry.title}：${knowledgeEntrySummary(entry)}`)
-                : [`已落盘条目数：${String(base.documentCount)}`]
-              onUseKnowledgeBase({ name: base.name, path: base.path, notes: realNotes })
+              const realNotes = base.kind === 'mcp' && base.mcpBinding !== undefined
+                ? [`外部 MCP 连接器：${base.mcpBinding.mcpServerName}`]
+                : detail !== null && detail.state === 'read' && detail.entries.length > 0
+                  ? detail.entries.slice(0, 5).map((entry) => `${entry.title}：${knowledgeEntrySummary(entry)}`)
+                  : [`已落盘条目数：${String(base.documentCount)}`]
+              onUseKnowledgeBase({ baseId: base.baseId, kind: base.kind ?? 'local', name: base.name, path: base.path, notes: realNotes })
             }}>带入会话</button>
           : null}
         <button type="button" role="switch" aria-label={`切换知识库对话引用 ${name}`} aria-checked={baseCitationEnabled}
@@ -233,7 +261,17 @@ function KnowledgeBaseDetail({ base, detail, onBack, onUseKnowledgeBase, onAppen
       : null}
     {!baseCitationEnabled ? <p className="page-note" role="status" data-citation="disabled">当前知识库处于引用关闭态：发送消息时不会自动检索库内资料。</p> : null}
     {importNote !== '' ? <p className="page-note" role="status">{importNote}</p> : null}
-    {detail === null
+    {resolvedBase?.kind === 'mcp' && resolvedBase.mcpBinding !== undefined
+      ? <section className="usage-card" aria-label="外部 MCP 知识库详情">
+        <h2>{DESKTOP_COPY.knowledge.kindMcp}</h2>
+        <dl className="market-card-facts">
+          <div><dt>连接器</dt><dd>{resolvedBase.mcpBinding.mcpServerName}</dd></div>
+          <div><dt>状态</dt><dd>{resolvedBase.mcpBinding.connectorRemoved ? DESKTOP_COPY.knowledge.mcpDisconnected : '已绑定'}</dd></div>
+          <div><dt>降级提示</dt><dd>{resolvedBase.mcpBinding.unavailableFallbackText || '默认提示'}</dd></div>
+        </dl>
+        {resolvedBase.mcpBinding.usageProtocol !== '' ? <pre className="tool-result-text">{resolvedBase.mcpBinding.usageProtocol}</pre> : null}
+      </section>
+      : detail === null
       ? <p className="page-note" role="status">{`正在读取知识库「${name}」…`}</p>
       : detail.state === 'unavailable'
         ? <div className="empty-card"><p className="page-note" role="status" data-reason={detail.reason}>{detail.reason === 'knowledge-base-not-found'
@@ -429,17 +467,19 @@ function AppendKnowledgeCardDialog({ baseId, baseName, onClose, onCreated }: {
   </div>
 }
 
-export function KnowledgePage({ readoutKnowledge, workspaces = [], onKnowledgeChanged, onUseKnowledgeBase }: {
+export function KnowledgePage({ readoutKnowledge, workspaces = [], onKnowledgeChanged, onUseKnowledgeBase, onOpenConnectors }: {
   readonly readoutKnowledge?: DesktopReadoutKnowledge
   readonly workspaces?: readonly KnowledgeWorkspaceOption[]
   /** Re-read `/.sage/state` after a committed create. The receipt is not a projection. */
   readonly onKnowledgeChanged?: () => void
-  readonly onUseKnowledgeBase?: (base: { readonly name: string; readonly path: string; readonly notes?: readonly string[] }) => void
+  readonly onUseKnowledgeBase?: (base: KnowledgeBaseSessionPick) => void
+  readonly onOpenConnectors?: () => void
 }): ReactNode {
   const [kbQuery, setKbQuery] = useState('')
   const [filterOpen, setFilterOpen] = useState(false)
   const [filter, setFilter] = useState<string>('全部工作区')
   const [creating, setCreating] = useState(false)
+  const [creatingMcp, setCreatingMcp] = useState(false)
   const [cardTarget, setCardTarget] = useState<{ readonly baseId: string, readonly name: string } | null>(null)
   const [topNote, setTopNote] = useState('')
   // R8: the open base and its own read. The sequence token drops a late answer for a base the
@@ -540,6 +580,7 @@ export function KnowledgePage({ readoutKnowledge, workspaces = [], onKnowledgeCh
               : null}
           </div>
           <button type="button" className="primary-button" aria-label="创建知识库" onClick={() => setCreating(true)}><Icon name="plus" size={16} />创建知识库</button>
+          <button type="button" className="text-button" aria-label="创建外部 MCP 知识库" onClick={() => setCreatingMcp(true)}>+ {DESKTOP_COPY.knowledge.createMcpButton}</button>
         </div>
         {knowledgeBasesView(readoutKnowledge, {
           query: kbQuery,
@@ -558,6 +599,9 @@ export function KnowledgePage({ readoutKnowledge, workspaces = [], onKnowledgeCh
         })}
         {topNote !== '' ? <p className="page-note" role="status">{topNote}</p> : null}
         {creating ? <div className="settings-modal-backdrop" role="presentation"><CreateKnowledgeDialog workspaces={workspaces} onClose={() => setCreating(false)}
+          {...(onKnowledgeChanged === undefined ? {} : { onCreated: onKnowledgeChanged })} /></div> : null}
+        {creatingMcp ? <div className="settings-modal-backdrop" role="presentation"><CreateMcpKnowledgeDialog workspaces={workspaces} onClose={() => setCreatingMcp(false)}
+          {...(onOpenConnectors === undefined ? {} : { onOpenConnectors })}
           {...(onKnowledgeChanged === undefined ? {} : { onCreated: onKnowledgeChanged })} /></div> : null}
         {cardTarget !== null ? <AppendKnowledgeCardDialog baseId={cardTarget.baseId} baseName={cardTarget.name}
           onClose={() => setCardTarget(null)}

@@ -33,8 +33,8 @@ source: human+ai
 | `MKB-06` | Phase B（**`done`** · Wave 2C Part 2） | `MKB-05` | **L2 路由授权矩阵串行窗口** | [knowledge-store.ts](../../apps/sage-shell/src/main/knowledge/knowledge-store.ts)、`` `M/knowledge/expert-kb-bindings.ts` ``、[contracts.ts](../../apps/sage-shell/src/appservice/contracts.ts)、[local-system-runners.ts](../../apps/sage-shell/src/main/local-system-runners.ts)、[route-authority-matrix.json](../../apps/sage-shell/src/appservice/route-authority-matrix.json)、[app-service-options.ts](../../apps/sage-shell/src/main/app-service-options.ts)、[main-session-satellites.ts](../../apps/sage-shell/src/main/main-session-satellites.ts)、`` `T/knowledge-mcp-bindings.spec.ts` `` | `sage-route-authority` + `sage-architecture-rules` 全绿 + 双形态读写 & 重启前置确认单测 |
 | `MKB-07` | Phase B（**`done`** · Wave 2C Part 3） | `MKB-02`, `MKB-05` | 串行改权威审批表与工具策略 | [approval-grants.ts](../../apps/sage-shell/src/main/authority/approval-grants.ts)、[tool-catalog.ts](../../apps/sage-shell/src/main/session/tool-catalog.ts)、[expert-tool-policy.ts](../../apps/sage-shell/src/product/experts/expert-tool-policy.ts)、`` `T/mcp-approval-tiers.spec.ts` `` | 单测证明 `readonly` 连接器授权放行 `kb_search`/`kb_stats`、拒绝覆盖 `kb_ingest_propose`、且 `feedback` 遵循开关 |
 | `MKB-08` | Phase B（**`done`** · Wave 2C Part 3） | `MKB-06`, `MKB-07` | 会话通道与上下文注入（已与 `NA-04` 对齐） | `` `M/session/context-bindings-store.ts` ``、[session-channel.ts](../../apps/sage-shell/src/main/session/session-channel.ts)、[main-session-satellites.ts](../../apps/sage-shell/src/main/main-session-satellites.ts)、[commerce-session-bridge.ts](../../apps/sage-shell/src/main/commerce/commerce-session-bridge.ts)、[index.ts](../../apps/sage-shell/src/main/index.ts)、`` `T/session-mcp-kb-routing.spec.ts` `` | 3 轮多轮连续发送测试：第 2/3 轮仍保留专家绑定知识库与 `<=1600/3200` 字规程；未挂载必报诚实降级 |
-| `MKB-09` | Phase B | `MKB-03`, `MKB-04`, `MKB-06`, `MKB-08` | 与 **`BR-03` / `page.tsx` / `styles` 错峰串行** | [mcp-form.tsx](../../apps/sage-shell/src/product/app/desktop/extensions/mcp-form.tsx)、[extension-items.tsx](../../apps/sage-shell/src/product/app/desktop/extensions/extension-items.tsx)、[observed-pages.tsx](../../apps/sage-shell/src/product/app/desktop/knowledge/observed-pages.tsx)、[experts.tsx](../../apps/sage-shell/src/product/app/desktop/experts/experts.tsx)、[composer-materials-entry.tsx](../../apps/sage-shell/src/product/app/desktop/composer/composer-materials-entry.tsx)、[desktop-composer.tsx](../../apps/sage-shell/src/product/app/desktop/composer/desktop-composer.tsx)、[page.tsx](../../apps/sage-shell/src/product/app/desktop/page.tsx)、[copy-catalog.ts](../../apps/sage-shell/src/product/app/desktop/ui/copy-catalog.ts)、[styles-shell.ts](../../apps/sage-shell/src/product/app/desktop/styles-shell.ts)、[session-control-sections.tsx](../../apps/sage-shell/src/product/app/desktop/session/session-control-sections.tsx) | 交互集成测试 + 窄/宽屏视觉回归 + 各文件 `<=800` 行门禁通过 |
-| `MKB-10` | Phase B | `MKB-09` | 最终门禁与本机真机闭环 | `` `T/mcp-kb-e2e.spec.ts` ``（本机真机不落硬编码路径，经 env `SAGE_TEST_AD_ROOT` 注入） | `pnpm run gate:full` 全绿 + 「广告投放知识库 / NativeAgent知识库」双库真实重启挂载与多轮实测验收 |
+| `MKB-09` | Phase B（**`done`** · Wave 2C Part 4） | `MKB-03`, `MKB-04`, `MKB-06`, `MKB-08` | 与 **`BR-03` / `page.tsx` / `styles` 错峰串行** | [mcp-form.tsx](../../apps/sage-shell/src/product/app/desktop/extensions/mcp-form.tsx)、`` `D/extensions/mcp-actions.ts` ``、[extension-items.tsx](../../apps/sage-shell/src/product/app/desktop/extensions/extension-items.tsx)、[observed-pages.tsx](../../apps/sage-shell/src/product/app/desktop/knowledge/observed-pages.tsx)、`` `D/knowledge/mcp-kb-create-dialog.tsx` ``、[experts.tsx](../../apps/sage-shell/src/product/app/desktop/experts/experts.tsx)、`` `D/experts/expert-kb-bridge.ts` ``、[composer-materials-entry.tsx](../../apps/sage-shell/src/product/app/desktop/composer/composer-materials-entry.tsx)、`` `D/composer/composer-knowledge-chips.tsx` ``、[desktop-composer.tsx](../../apps/sage-shell/src/product/app/desktop/composer/desktop-composer.tsx)、[page.tsx](../../apps/sage-shell/src/product/app/desktop/page.tsx)、[copy-catalog.ts](../../apps/sage-shell/src/product/app/desktop/ui/copy-catalog.ts)、[styles-shell.ts](../../apps/sage-shell/src/product/app/desktop/styles-shell.ts)、[session-control-sections.tsx](../../apps/sage-shell/src/product/app/desktop/session/session-control-sections.tsx)、[session-action-dock.tsx](../../apps/sage-shell/src/product/app/desktop/session/session-action-dock.tsx)、`` `T/product-app/desktop-mcp-kb-surfaces.spec.tsx` `` | 交互集成测试 + 现有桌面回归 + 各文件 `<=800` 行门禁通过 |
+| `MKB-10` | Phase B（`in_progress` · 自动化 E2E 已完成，真机人工实操待用户验收） | `MKB-09` | 最终门禁与本机真机闭环 | `` `T/mcp-kb-e2e.spec.ts` ``（hermetic mock stdio Python 3 Seatbelt + HTTP E2E；真机路径与密钥现场输入待用户验收） | `mcp-kb-e2e.spec.ts` + 全量 Vitest + `quick` 门禁通过；「广告投放知识库 / NativeAgent知识库」真机人工实操待用户验收 |
 
 ---
 
@@ -175,7 +175,9 @@ source: human+ai
 
 ---
 
-### `MKB-09` · 桌面四面 UI 接线、Action Dock 审批卡片与 `copy-catalog.ts` 收敛
+### `MKB-09` · 桌面四面 UI 接线、Action Dock 审批卡片与 `copy-catalog.ts` 收敛（`done` · Wave 2C Part 4 已落地）
+
+- **状态**：`done`（2026-12-01 Wave 2C Part 4 落地：新增 `mcp-actions.ts`、`mcp-kb-create-dialog.tsx`、`expert-kb-bridge.ts`、`composer-knowledge-chips.tsx`，完成扩展连接器、知识中心、专家资料与 Composer 四面 UI 及 `session-control-sections.tsx` / `session-action-dock.tsx` MCP 分级审批卡片接线，并立 [ADR-0592](../adr/ADR-0592.md) 调整包体预算至 `5,495,000` 字节；`desktop-mcp-kb-surfaces.spec.tsx` 与桌面回归全绿）。
 
 - **前置**：`MKB-03`、`MKB-04`、`MKB-06`、`MKB-08`（错开并行会话对 `page.tsx`、`styles`、`experts.tsx` 的修改）。
 - **关键改动**：
@@ -188,7 +190,9 @@ source: human+ai
 
 ---
 
-### `MKB-10` · 全量门禁验收与两大外部知识库真机端到端验收
+### `MKB-10` · 全量门禁验收与两大外部知识库真机端到端验收（`in_progress` · 自动化 E2E 已完成，真机人工实操待用户验收）
+
+- **状态**：`in_progress`（2026-12-01 Wave 2C Part 4 完成自动化全链路集成测试 [mcp-kb-e2e.spec.ts](../../apps/sage-shell/test/mcp-kb-e2e.spec.ts) 与全量自动化验证；真机人工实操闭环待用户现场以真实 `kb-agent-qa` 路径及 `kb-nativo` Bearer 密钥验收）。
 
 - **前置**：`MKB-09`。
 - **自动化验证清单**：

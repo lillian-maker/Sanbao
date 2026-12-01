@@ -15,7 +15,10 @@ import {
   McpServerDetail, McpServerGrid,
   type InstalledExtensionDetail,
 } from '../extensions/extension-items.js'
-import { readDesktopMcpServers, type DesktopMcpCatalog } from '../lifecycle-actions.js'
+import {
+  probeDesktopMcpServer, readDesktopMcpServers, resolveKnownMcpPresetRef,
+  restartDesktopMcpHost, type DesktopMcpCatalog, type DesktopMcpServer,
+} from '../lifecycle-actions.js'
 import { readSessionWindowBag, writeSessionWindowBag } from '../settings/settings-view.js'
 import { searchDesktop, SEARCH_MATCHED_FIELD_LABELS, type DesktopSearchOutcome, type DesktopSearchSessions } from './search.js'
 import { Modal } from '../ui/dialog.js'
@@ -187,10 +190,11 @@ function extensionsUnavailableText(code: string | null): string {
  *  and form are preserved inside the connector tab; the form is a local unsaved draft (see
  *  mcp-form.tsx). The market button switches to the observed market shell (see
  *  extensions-market.tsx); 刷新 is local only — no provider is polled, no text changes. */
-export function ExtensionsPage({ controller, onUseSkill, onCreateViaChat }: { readonly controller?: ExtensionsController; readonly onUseSkill?: (skill: PresetSkill) => void; readonly onCreateViaChat?: (kind: '插件' | '技能') => void } = {}): ReactNode {
-  const [kind, setKind] = useState<ExtensionKind>('插件')
+export function ExtensionsPage({ controller, initialTab, onKnowledgeChanged, onUseSkill, onCreateViaChat }: { readonly controller?: ExtensionsController; readonly initialTab?: ExtensionKind; readonly onKnowledgeChanged?: () => void; readonly onUseSkill?: (skill: PresetSkill) => void; readonly onCreateViaChat?: (kind: '插件' | '技能') => void } = {}): ReactNode {
+  const [kind, setKind] = useState<ExtensionKind>(initialTab ?? '插件')
   const [market, setMarket] = useState(false)
   const [adding, setAdding] = useState(false)
+  const [editingMcpServer, setEditingMcpServer] = useState<DesktopMcpServer | null>(null)
   const [query, setQuery] = useState('')
   const [addMenuOpen, setAddMenuOpen] = useState(false)
   const [addNote, setAddNote] = useState('')
@@ -298,6 +302,32 @@ export function ExtensionsPage({ controller, onUseSkill, onCreateViaChat }: { re
     void readDesktopMcpServers().then((catalog) => { if (!cancelled) setMcpCatalog(catalog) })
     return () => { cancelled = true }
   }, [kind])
+  const refreshMcpCatalog = () => {
+    void readDesktopMcpServers().then(setMcpCatalog)
+    onKnowledgeChanged?.()
+  }
+  const handleQuickBindKb = (server: DesktopMcpServer) => {
+    const presetRef = resolveKnownMcpPresetRef(server.serverName)
+    void createDesktopKnowledgeBase({
+      kind: 'mcp-base-create', name: server.displayName ?? server.serverName,
+      mcpServerName: server.serverName, ...(presetRef === undefined ? {} : { recommendedPresetRef: presetRef }),
+    }).then((outcome) => {
+      if (outcome.ok) {
+        setAddNote(`已绑定「${server.displayName ?? server.serverName}」到外部知识库并关联推荐专家。`)
+        refreshMcpCatalog()
+      } else {
+        setAddNote(explainRefusal('绑定外部知识库未生效', outcome.code ?? 'knowledge-store-unavailable'))
+      }
+    })
+  }
+  const handleRestartMcpHost = () => {
+    void restartDesktopMcpHost(false).then(async (res) => {
+      if (!res.ok && res.code === 'session-busy-confirm-required') return restartDesktopMcpHost(true)
+      return res
+    }).then((res) => {
+      setAddNote(res.ok ? '正在重启 Sage 以挂载连接器工具…' : explainRefusal('重启未生效', res.code ?? 'mcp-store-unavailable'))
+    })
+  }
   const pluginsCategory = snapshot !== null && snapshot.read.kind === 'read' ? snapshot.read.categories.plugins : null
   const pluginProjection = runtimeAvailable && snapshot !== null && snapshot.read.kind === 'read'
     ? buildPluginInventoryProjection({
@@ -358,7 +388,11 @@ export function ExtensionsPage({ controller, onUseSkill, onCreateViaChat }: { re
           ? <BuiltinConnectorDetail id={detail.id} onBack={() => setDetail(null)}
             onAddConnector={() => { setMcpPrefillName(detail.id.replace(/^mcp:/u, '')); setDetail(null); setAdding(true) }} />
           : detail.kind === 'mcp-server'
-            ? <McpServerDetail server={detail.server} onBack={() => setDetail(null)} />
+            ? <McpServerDetail server={detail.server} onBack={() => setDetail(null)}
+              onEdit={(server) => { setDetail(null); setEditingMcpServer(server); setAdding(true) }}
+              onProbe={probeDesktopMcpServer}
+              onQuickBindKb={handleQuickBindKb}
+              onRestartHost={handleRestartMcpHost} />
             : <InstalledEntryDetail entry={detail.entry} removable={detail.removable}
               onBack={() => setDetail(null)} onRemove={(entry) => removeLocalItem(kind, entry.id)} />}
     </section>
@@ -438,7 +472,7 @@ export function ExtensionsPage({ controller, onUseSkill, onCreateViaChat }: { re
           </div>
         </div>}
         {kind === '连接器' && <div className="page-tools" aria-label="连接器添加工具">
-          <button type="button" className="market-add" aria-label="添加 MCP" onClick={() => setAdding(true)}>添加 MCP</button>
+          <button type="button" className="market-add" aria-label="添加 MCP" onClick={() => { setEditingMcpServer(null); setAdding(true) }}>添加 MCP</button>
         </div>}
       </div>
     </div>
@@ -484,7 +518,10 @@ export function ExtensionsPage({ controller, onUseSkill, onCreateViaChat }: { re
     {kind === '连接器'
       ? <>
         <BuiltinConnectorGrid query={query} onOpen={(id) => setDetail({ kind: 'builtin-connector', id })} />
-        <McpServerGrid catalog={mcpCatalog} query={query} onOpen={(server) => setDetail({ kind: 'mcp-server', server })} />
+        <McpServerGrid catalog={mcpCatalog} query={query} onOpen={(server) => setDetail({ kind: 'mcp-server', server })}
+          onEdit={(server) => { setEditingMcpServer(server); setAdding(true) }}
+          onQuickBindKb={handleQuickBindKb}
+          onRestartHost={handleRestartMcpHost} />
       </>
       : null}
     {kind === '插件' && pluginProjection !== null
@@ -519,7 +556,10 @@ export function ExtensionsPage({ controller, onUseSkill, onCreateViaChat }: { re
           : <div className="extensions-empty" role="status" data-reason={unavailableCode ?? 'extensions-store-unavailable'}>{extensionsUnavailableText(unavailableCode)}</div>}
       </>}
     {kind === '连接器' && adding
-      ? <McpForm onClose={() => { setAdding(false); setMcpPrefillName(undefined) }} {...(mcpPrefillName === undefined ? {} : { initialName: mcpPrefillName })} />
+      ? <McpForm onClose={() => { setAdding(false); setEditingMcpServer(null); setMcpPrefillName(undefined) }}
+        onSaved={refreshMcpCatalog} onDeleted={refreshMcpCatalog}
+        {...(editingMcpServer === null ? {} : { editingServer: editingMcpServer })}
+        {...(editingMcpServer === null && mcpPrefillName !== undefined ? { initialName: mcpPrefillName } : {})} />
       : null}
   </section>
 }

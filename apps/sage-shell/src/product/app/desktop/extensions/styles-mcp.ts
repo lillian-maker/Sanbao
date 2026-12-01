@@ -23,4 +23,5 @@ export const SAGE_DESKTOP_MCP_CSS: string = `
 .sage-desktop .sg-mcp-tool-chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .sage-desktop .sg-mcp-tool-chip { padding: 4px 8px; border-radius: 6px; background: var(--sage-raised); border: 1px solid var(--sage-border-tertiary); color: var(--sage-ink); font-size: 11px; }
 .sage-desktop .sg-mcp-footer { display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+.sage-desktop .sg-approval-tier-note { margin: 4px 0 0; font-size: 12px; color: var(--sage-muted); }
 `

@@ -1,4 +1,5 @@
 import { SAGE_BRAND_FONT_FAMILY } from '../../fonts.js'
+import { SAGE_DESKTOP_MCP_CSS } from './extensions/styles-mcp.js'
 
 /** Shell, first-run and state-panel styles (2026-11-15 overhaul, batch B1).
  *
@@ -258,4 +259,5 @@ export const SAGE_DESKTOP_SHELL_CSS: string = [
 .sage-desktop .sidebar-ws-hovercard { margin: 4px 12px 8px; padding: 8px 12px; border: 1px solid var(--sage-border); border-radius: 10px; background: var(--sage-surface); box-shadow: var(--sage-shadow); display: flex; flex-direction: column; gap: 4px; }
 .sage-desktop .sidebar-ws-hovercard strong { font-size: 12px; color: var(--sage-ink); }
 .sage-desktop .sidebar-ws-hovercard small { font-size: 11px; color: var(--sage-muted); }`,
+  SAGE_DESKTOP_MCP_CSS,
 ].join('\n')
