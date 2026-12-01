@@ -72,8 +72,9 @@ Phase B（Seam、主壳切换与 10 帧总验）：
 - **Red → Green**：插字面 hex 或非 4px 间距必红；清零后全绿且 `styles.ts < 800` 行。
 - **锁点**：Phase A 零触碰 `styles.ts`（Phase B 合并接入）。
 
-### WSX-02 · 工作区总览矩阵、三段式卡片与编辑/移出弹窗预制
+### WSX-02 · 工作区总览矩阵、三段式卡片与编辑/移出弹窗预制（`done`）
 
+- **状态**：`done`（2026-12-01 Wave 2B 第六批落地：新建 `workspace-appearance-picker.tsx`、`workspace-card.tsx`、`workspace-edit-dialog.tsx`、`workspace-overview.tsx` 与 `desktop-workspace-overview.spec.tsx`，4/4 用例通过）。
 - **依赖**：WSX-01。
 - **对应**：规格 §2（W4–W6）、§4.1–§4.2。
 - **允许文件**：`W/workspace-overview.tsx`（新）、`W/workspace-card.tsx`（新）、`W/workspace-edit-dialog.tsx`（新）、`W/workspace-appearance-picker.tsx`（新）、`T/product-app/desktop-workspace-overview.spec.tsx`（新）。
@@ -84,27 +85,29 @@ Phase B（Seam、主壳切换与 10 帧总验）：
 - **Red → Green**：卡片无 nested interactive 违规、编辑支持混合修改 `rename + meta`、移除取消零调用、卡片零 `box-shadow` 全绿。
 - **锁点**：无（暂未接进 `workspace-and-matter-pages.tsx`）。
 
-### WSX-03 · 单工作区详情工作台壳与「任务 / 文件与草稿」Tab 预制
+### WSX-03 · 单工作区详情工作台壳与「任务 / 文件与草稿」Tab 预制（`done`）
 
+- **状态**：`done`（2026-12-01 Wave 2B 第六批落地：新建 `workspace-detail-view.tsx`、`workspace-tasks-tab.tsx`、`workspace-files-tab.tsx` 与 `desktop-workspace-detail.spec.tsx`，直接复用 `composer/files.ts` 的 `listDesktopFileCandidates`，3/3 用例通过）。
 - **依赖**：WSX-01。
 - **对应**：规格 §2（W2, W8, W9）、§4.3。
-- **允许文件**：`W/workspace-detail-view.tsx`（新）、`W/workspace-tasks-tab.tsx`（新）、`W/workspace-files-tab.tsx`（新）、`P/client/client.ts`（如需导出现有 `workspaceFiles/list` 轻量调用封装）、`T/product-app/desktop-workspace-detail.spec.tsx`（新）。
+- **允许文件**：`W/workspace-detail-view.tsx`（新）、`W/workspace-tasks-tab.tsx`（新）、`W/workspace-files-tab.tsx`（新）、`T/product-app/desktop-workspace-detail.spec.tsx`（新）。
 - **实施方案**：
   1. 新建 `WorkspaceDetailView`：顶部 `← 返回工作区`、徽章、标题、路径复制钮、主按钮 `在此工作区新建任务`、`⋯`（编辑/移除）、三 Tab 切换（`tasks` / `rules` / `files`，严禁渲染任何成员共享 Tab）。
   2. 新建 `WorkspaceTasksTab`：保留 `.matter-roster` 与 `button[aria-label="新建事项"]`（兼容首启探针）；过滤展示属于当前 `workspaceId` 的活跃任务（并提供快速绑定未关联任务入口与进入会话动作）；不包含全局归档批量管理。
-  3. 新建 `WorkspaceFilesTab`：上区调用只读 `workspaceFiles/list` 遍历本工作区目录与文件（面包屑返回根目录、禁止越界与写操作）；下区渲染归属当前选中事项的 `EditDraftsSection`（复用既有 [edit-drafts-view.tsx](../../apps/sage-shell/src/product/app/desktop/composer/edit-drafts-view.tsx)）。
+  3. 新建 `WorkspaceFilesTab`：上区调用只读 `listDesktopFileCandidates`（经 `/.sage/workspace/files/candidates` → `workspaceFiles/list`）遍历本工作区目录与文件（面包屑返回根目录、禁止 `..` 越界与写操作）；下区渲染归属当前选中事项的 `EditDraftsSection`（复用既有 [edit-drafts-view.tsx](../../apps/sage-shell/src/product/app/desktop/composer/edit-drafts-view.tsx)）。
 - **Red → Green**：三 Tab 切换、任务按 `workspaceId` 过滤与 `.matter-roster` 存在性、目录只读下钻与 `EditDraftsSection` 挂载全绿；无成员共享入口。
 - **锁点**：无。
 
-### WSX-04 · 独立「规则」Tab 双栏工作台升级（`BR-12`）
+### WSX-04 · 独立「规则」Tab 双栏工作台升级（`BR-12` · `done`）
 
+- **状态**：`done`（2026-12-01 Wave 2B 第六批落地：新建 `workspace-rule-editor.tsx` 并升级 `workspace-rules-section.tsx`，扩展 `desktop-workspace-rules.spec.tsx` 至 7/7 用例通过）。
 - **依赖**：WSX-01。
 - **对应**：规格 §2（W7）、§4.3（规则 Tab）。
 - **允许文件**：`W/workspace-rules-section.tsx`、`W/workspace-rule-editor.tsx`（新）、`T/product-app/desktop-workspace-rules.spec.tsx`。
 - **实施方案**：
   1. 将 `WorkspaceRulesSection` 升级为双栏（`< 840px` 自动上下折叠）独立工作台：左栏清单（规则名、版本号、相对更新时间、`＋ 新建规则`）；右栏独立编辑器与版本时间线。
   2. 严格保留 `MAX_RULE_BODY = 16,384` 长正文编辑（带实时字数 `len / 16384` 与长文显示不截断）及最多 `50` 份 append-only 历史版本展开与非破坏追加回滚；新增「自动注入与高保留优先级（`NA-04`）」说明条与删除前轻量确认。
-  3. 保持并扩展 [desktop-workspace-rules.spec.tsx](../../apps/sage-shell/test/product-app/desktop-workspace-rules.spec.tsx)，新增 ≥500 字长正文不截断测试与回滚生成新版本保留旧版本测试。
+  3. 保持并扩展 [desktop-workspace-rules.spec.tsx](../../apps/sage-shell/test/product-app/desktop-workspace-rules.spec.tsx)，新增 ≥600 字长正文不截断测试、50 版提示、自动附带说明与删除二次确认测试。
 - **Red → Green**：200 字截断或回滚覆写旧版必红；升级后全部单测绿。
 - **锁点**：无。
 
