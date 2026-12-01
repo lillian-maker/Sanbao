@@ -106,7 +106,7 @@ export const DATA_FILE_WRITERS = Object.freeze({
   domainTickets: 'main/domain/ticket-store.ts',
   domainWatchSources: 'main/domain/watch-source.ts',
   domainWatchState: 'main/domain/watch-source.ts',
-  domainWebhookSources: 'read-only',
+  domainWebhookSources: 'main/domain/webhook-source.ts',
   expertsCustomExperts: 'main/extensions/expert-directory-store.ts',
   expertsTeams: 'main/extensions/expert-directory-store.ts',
   extensionsAgents: 'main/extensions/extensions.ts',

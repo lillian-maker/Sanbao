@@ -27,8 +27,8 @@ source: human+ai
 | --- | --- | --- | --- | --- | --- |
 | `MKB-01` | Phase A（**`done`** · Wave 2B Part 3） | 无 | **无锁冲突**（纯函数新建模块，不碰 `page.tsx`/`main/index.ts`/`L2`；`DATA_FILES.extensionsMcpMetadata` 已登记） | `` `M/extensions/mcp-config-codec.ts` ``、`` `M/extensions/mcp-metadata-store.ts` ``、`` `T/mcp-config-codec.spec.ts` `` | 纯单测覆盖 JSON `cwd`/`env`/`headers` 解析、`${credential:MCP_*}` 脱敏、`additionalWritableRoots` 黑名单拒绝 |
 | `MKB-02` | Phase A（**`done`** · Wave 2B Part 2） | 无 | **无锁冲突** | `` `assets/experts/expert-kb-recommendations.json` ``、`` `PE/expert-kb-protocol.ts` ``、`` `PE/mcp-tool-classifier.ts` ``、`` `T/mcp-tool-classifier.spec.ts` `` | 单测覆盖 53 位映射校验、`kb_agent_qa` 10+1 分级、`kb_nativo` 4+1 分级、未知工具 fail-closed 为 `write` |
-| `MKB-03` | Phase A | `MKB-01`, `MKB-02` | **无锁冲突**（独立组件与独立样式 `styles-mcp.ts`，不改 `styles.ts`） | `` `D/extensions/mcp-form-v2.tsx` ``、`` `D/extensions/mcp-preset-templates.ts` ``、`` `D/extensions/styles-mcp.ts` ``、`` `T/desktop-mcp-form-v2.spec.tsx` `` | 组件单测覆盖双库一键模板、`cwd`/`headers` JSON 无损导入、密码掩码、`additionalWritableRoots` 与探测态 |
-| `MKB-04` | Phase A | `MKB-02` | **无锁冲突**（独立渲染子模块，暂不挂主壳） | `` `D/experts/expert-knowledge-panel.tsx` ``、`` `D/composer/composer-knowledge-submenu.tsx` ``、`` `T/desktop-expert-kb-ui.spec.tsx` `` | 组件单测覆盖专家绑定切换、Composer「资料 › 知识库」子菜单多选与状态徽章 |
+| `MKB-03` | Phase A（**`done`** · Wave 2B Part 4） | `MKB-01`, `MKB-02` | **无锁冲突**（独立组件与独立样式 `styles-mcp.ts`，不改 `styles.ts`） | `` `D/extensions/mcp-form-v2.tsx` ``、`` `D/extensions/mcp-preset-templates.ts` ``、`` `D/extensions/styles-mcp.ts` ``、`` `T/desktop-mcp-form-v2.spec.tsx` `` | 组件单测覆盖双库一键模板、`cwd`/`headers` JSON 无损导入、密码掩码、`additionalWritableRoots` 与探测态 |
+| `MKB-04` | Phase A（**`done`** · Wave 2B Part 4） | `MKB-02` | **无锁冲突**（独立渲染子模块，暂不挂主壳） | `` `D/experts/expert-knowledge-panel.tsx` ``、`` `D/composer/composer-knowledge-submenu.tsx` ``、`` `T/desktop-expert-kb-ui.spec.tsx` `` | 组件单测覆盖专家绑定切换、Composer「资料 › 知识库」子菜单多选与状态徽章 |
 | `MKB-05` | Phase B | `MKB-01` + 并行收口 | 占 **`DATA_FILES`** 登记 + **`protocol.ts`**（不碰 L2 HTTP 矩阵） | [data-files.ts](../../apps/sage-shell/src/persistence/data-files.ts)、[protocol.ts](../../apps/sage-shell/src/protocol.ts)、[bridge-endpoints.ts](../../apps/sage-shell/src/host/bridge-endpoints.ts)、[instance-credential.ts](../../apps/sage-shell/src/main/authority/instance-credential.ts)、[mcp.ts](../../apps/sage-shell/src/main/extensions/mcp.ts)、[sage-seatbelt.ts](../../apps/sage-shell/src/profile/sage-seatbelt.ts)、`` `T/mcp-bridge-seatbelt.spec.ts` `` | 集成单测覆盖 `MCP_*` write-only 写入、`mcp/probe` 试跑、Seatbelt 与原配置解耦及 `$SAGE_ROOT` 拒绝 |
 | `MKB-06` | Phase B | `MKB-05` | **L2 路由授权矩阵串行窗口** | [knowledge-store.ts](../../apps/sage-shell/src/main/knowledge/knowledge-store.ts)、`` `M/knowledge/expert-kb-bindings.ts` ``、[contracts.ts](../../apps/sage-shell/src/appservice/contracts.ts)、[local-system-runners.ts](../../apps/sage-shell/src/main/local-system-runners.ts)、[route-authority-matrix.json](../../apps/sage-shell/src/appservice/route-authority-matrix.json)、[app-service-options.ts](../../apps/sage-shell/src/main/app-service-options.ts)、[composition.ts](../../apps/sage-shell/src/appservice/composition.ts)、`` `T/knowledge-mcp-bindings.spec.ts` `` | `sage-route-authority` + `sage-architecture-rules` 全绿 + 双形态读写 & 重启前置确认单测 |
 | `MKB-07` | Phase B | `MKB-02`, `MKB-05` | 串行改权威审批表与工具策略 | [approval-grants.ts](../../apps/sage-shell/src/main/authority/approval-grants.ts)、[tool-catalog.ts](../../apps/sage-shell/src/main/session/tool-catalog.ts)、[expert-tool-policy.ts](../../apps/sage-shell/src/product/experts/expert-tool-policy.ts)、`` `T/mcp-approval-tiers.spec.ts` `` | 单测证明 `readonly` 连接器授权放行 `kb_search`/`kb_stats`、拒绝覆盖 `kb_ingest_propose`、且 `feedback` 遵循开关 |
@@ -80,8 +80,9 @@ source: human+ai
 
 ---
 
-### `MKB-03` · 新版 MCP 表单/详情增强组件（独立文件与独立样式）
+### `MKB-03` · 新版 MCP 表单/详情增强组件（独立文件与独立样式 · `done`）
 
+- **状态**：`done`（2026-12-01 Wave 2B Part 4 落地：新增 `mcp-preset-templates.ts`、`styles-mcp.ts`（<= 220 行 / DESIGN 尺度）、`mcp-form-v2.tsx`，单测、文案与尺度校验全通过）。
 - **目标**：在不改动现网 `mcp-form.tsx` 与 `styles.ts` 的前提下，预制支持预置模板、完整 JSON 导入、掩码凭据输入、额外可写目录、测试连接探测、编辑态与重启提示卡的全新 `McpFormV2` 及其独立样式。
 - **文件范围**：
   - 新增 `apps/sage-shell/src/product/app/desktop/extensions/mcp-preset-templates.ts`
@@ -98,8 +99,9 @@ source: human+ai
 
 ---
 
-### `MKB-04` · 专家个人知识库面板与 Composer「资料 › 知识库」子菜单独立组件
+### `MKB-04` · 专家个人知识库面板与 Composer「资料 › 知识库」子菜单独立组件（`done`）
 
+- **状态**：`done`（2026-12-01 Wave 2B Part 4 落地：新增 `expert-knowledge-panel.tsx` 与 `composer-knowledge-submenu.tsx`，单测与文案门禁通过）。
 - **目标**：在零冲突阶段预制专家资料页「个人岗位知识库」管理组件与 Composer「资料」按钮下的第 4 个二级菜单「知识库」，不触碰 `experts.tsx` 与 `composer-materials-entry.tsx` 主文件。
 - **文件范围**：
   - 新增 `apps/sage-shell/src/product/app/desktop/experts/expert-knowledge-panel.tsx`

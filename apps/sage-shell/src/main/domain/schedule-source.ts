@@ -46,6 +46,8 @@ export interface DomainScheduleBinding {
   readonly workspaceRoot: string | null
   readonly expertRef: string | null
   readonly matterRef: string | null
+  /** E2E-04: absent means enabled; explicit `false` disables trigger ingestion without deleting the row. */
+  readonly enabled?: boolean
 }
 
 export interface DomainScheduleStatusEntry {
@@ -57,6 +59,7 @@ export interface DomainScheduleStatusEntry {
 export interface DomainScheduleSource {
   readonly start: () => void
   readonly stop: () => void
+  readonly reload: () => Promise<void>
   /** One catalog poll — exposed so tests drive it with an injected clock
    *  instead of waiting for the interval. */
   readonly poll: () => Promise<void>
@@ -109,7 +112,14 @@ function readScheduleBindingsDocument(bindingsFile: string): ScheduleBindingsDoc
     seen.add(scheduleId)
     if (!nullableString(workspaceRoot, 4096) || !nullableString(expertRef, 256) || !nullableString(matterRef, 256)) return { state: 'unreadable' }
     if (workspaceRoot !== null && !adoptablePath(workspaceRoot)) return { state: 'unreadable' }
-    bindings.push({ scheduleId, workspaceRoot, expertRef, matterRef })
+    if (entry.enabled !== undefined && typeof entry.enabled !== 'boolean') return { state: 'unreadable' }
+    bindings.push({
+      scheduleId,
+      workspaceRoot,
+      expertRef,
+      matterRef,
+      ...(typeof entry.enabled === 'boolean' ? { enabled: entry.enabled } : {}),
+    })
   }
   return { state: 'read', bindings }
 }
@@ -133,6 +143,7 @@ function bindingWritable(entry: DomainScheduleBinding): boolean {
   return bounded(entry.scheduleId, 128)
     && nullableString(entry.workspaceRoot, 4096) && nullableString(entry.expertRef, 256) && nullableString(entry.matterRef, 256)
     && (entry.workspaceRoot === null || adoptablePath(entry.workspaceRoot))
+    && (entry.enabled === undefined || typeof entry.enabled === 'boolean')
 }
 
 function writeScheduleBindings(bindingsFile: string, bindings: readonly DomainScheduleBinding[]): boolean {
@@ -161,6 +172,15 @@ export function deleteDomainScheduleBinding(bindingsFile: string, scheduleId: st
   if (read.state === 'unreadable') return false
   if (read.state !== 'read' || !read.bindings.some((row) => row.scheduleId === scheduleId)) return true
   return writeScheduleBindings(bindingsFile, read.bindings.filter((row) => row.scheduleId !== scheduleId))
+}
+
+/** E2E-04: enable/disable an existing schedule binding without deleting its history or Executor link. */
+export function toggleDomainScheduleBinding(bindingsFile: string, scheduleId: string, enabled: boolean): boolean {
+  const read = readScheduleBindingsDocument(bindingsFile)
+  if (read.state !== 'read') return false
+  if (!read.bindings.some((row) => row.scheduleId === scheduleId)) return false
+  const next = read.bindings.map((row) => (row.scheduleId === scheduleId ? { ...row, enabled } : row))
+  return writeScheduleBindings(bindingsFile, next)
 }
 
 /** A route-created binding marks its position at once: a schedule the create
@@ -259,7 +279,7 @@ export function createDomainScheduleSource(deps: DomainScheduleSourceDeps): Doma
   }
 
   const poll = async (): Promise<void> => {
-    const bindings = loadDomainScheduleBindings(deps.bindingsFile)
+    const bindings = loadDomainScheduleBindings(deps.bindingsFile).filter((binding) => binding.enabled !== false)
     const byId = new Map(bindings.map((binding) => [binding.scheduleId, binding]))
     let answer: unknown
     try {
@@ -337,13 +357,18 @@ export function createDomainScheduleSource(deps: DomainScheduleSourceDeps): Doma
       if (timer !== undefined) clearInterval(timer)
       timer = undefined
     },
+    reload: () => poll(),
     poll,
     status() {
-      return loadDomainScheduleBindings(deps.bindingsFile).map((binding) => ({
-        scheduleId: binding.scheduleId,
-        armed: pollHealth.ok,
-        reason: pollHealth.ok ? null : pollHealth.reason,
-      }))
+      return loadDomainScheduleBindings(deps.bindingsFile).map((binding) => (
+        binding.enabled === false
+          ? { scheduleId: binding.scheduleId, armed: false, reason: 'schedule-disabled' }
+          : {
+            scheduleId: binding.scheduleId,
+            armed: pollHealth.ok,
+            reason: pollHealth.ok ? null : pollHealth.reason,
+          }
+      ))
     },
   }
 }

@@ -64,7 +64,8 @@ adr: ADR-0590
   3. `knowledge-store` 新增 `base-rename`、`base-delete`、`entry-update`、`entry-remove` 并同步重算 `documentCount`。
 - **验收判据**：3 个 Store 的 Red/Green 单测覆盖边界非法输入、损坏文件拒写与原子回滚。
 
-### E2E-04 · 领域监听源 CRUD 存储与企业微信 Webhook 适配器
+### E2E-04 · 领域监听源 CRUD 存储与企业微信 Webhook 适配器（`done` · Wave 2B Part 4 已落地）
+- **状态**：`done`（2026-12-01 Wave 2B Part 4 落地：在 `data-files.ts` 将 `domainWebhookSources` 唯一写者由 `read-only` 切换为 `main/domain/webhook-source.ts`；在 `watch-source.ts`、`schedule-source.ts`、`webhook-source.ts` 补齐 `upsert`/`toggle`/`remove` 原子写与 `reload()`；新建 `inbox-provider-wecom-webhook.ts` 实现企业微信 SHA-1/HMAC 验签、XML/JSON 解析、禁实体扩展与去重回环）
 - **映射条目**：A03（存储半区）· A04(c)
 - **前置依赖**：无（Phase A；同步在 `data-files.ts` 把 `DATA_FILE_WRITERS.domainWebhookSources` 从 `ADR-0581` D3 的 `'read-only'` 切换为 `'main/domain/webhook-source.ts'`，并在新增企微存储模块时同步登记 `DATA_FILE_WRITERS`）
 - **涉及文件**：
