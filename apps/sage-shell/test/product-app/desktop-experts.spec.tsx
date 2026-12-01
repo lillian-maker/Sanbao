@@ -311,4 +311,20 @@ describe('EP-1 expert design catalogue (Sage 2.0 4-column UI Kit)', () => {
     expect(container.querySelectorAll('.expert-card')).toHaveLength(8)
     expect(container.querySelector('.experts-group[aria-label="自建专家"]')).toBeNull()
   })
+
+  it('SUI-09: mounts PageHeader, removes assistant usage card, offers onAskAssistant, and launches wizard directly when wired', () => {
+    const onCreateExpert = vi.fn()
+    const onAskAssistant = vi.fn()
+    const container = mount({ onCreateExpert, onAskAssistant })
+    expect(container.querySelector('.sg-page-header')).not.toBeNull()
+    expect(container.querySelector('section.usage-card[aria-label="Sage 助手"]')).toBeNull()
+    expect(container.querySelector('.experts-result-count')?.classList.contains('sg-sr-only')).toBe(true)
+
+    click(button(container, '去问 Sage 助手'))
+    expect(onAskAssistant).toHaveBeenCalledTimes(1)
+
+    click(button(container, '新建专家'))
+    expect(onCreateExpert).toHaveBeenCalledTimes(1)
+    expect(container.querySelector('#expert-create-notice')).toBeNull()
+  })
 })

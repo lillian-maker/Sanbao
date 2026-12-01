@@ -81,6 +81,8 @@ describe('knowledge-centre and sites page shells (Loop-Q R9)', () => {
     expect(tabs?.querySelector('[role="tab"][aria-label="知识库"]')?.getAttribute('aria-selected')).toBe('true')
     expect(tabs?.querySelector('[role="tab"][aria-label="知识图谱"]')).not.toBeNull()
     expect(tabs?.querySelector('[role="tab"][aria-label="Repo Wiki"]')).toBeNull()
+    expect(page.querySelector('.sg-page-header')).not.toBeNull()
+    expect(page.querySelector('.sg-toolbar')).not.toBeNull()
     const tools = page.querySelector('[aria-label="知识库工具"]')
     expect(tools?.textContent).toContain('创建知识库')
     // K1/K4: the 卡片/列表 layout toggle is gone — bases render as one matrix grid.

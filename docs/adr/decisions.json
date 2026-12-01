@@ -23423,6 +23423,31 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0596",
+      "title": "ADR-0596 · SUI-09 Zone 3 能力目录统一、专家资料抽离与 Zone 4 设置 3+1 及用量聚焦",
+      "status": "accepted（2026-12-02）",
+      "date": "2026-12-02",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "SUI-09落地ADR-0589 Zone 3：扩展PageHeader.subtitleId?并抽离experts/expert-profile-view.tsx使experts.tsx降至314行（<520）；ExpertsPage删除顶部.usage-card并增设onAskAssistant、将#expert-catalogue-note合入PageHeader.subtitle、静息隐藏.experts-result-count，且onCreateExpert存在时直达向导；KnowledgePage/AutomationPage/ExtensionsPage/SearchPage统一PageHeader与.sg-toolbar。",
+          "constraints": [
+            "experts.tsx必须保持<520行且experts-tools.sg-toolbar内筛选/搜索/经营域DOM顺序与box-shadow焦环不得改动",
+            "KnowledgePage必须保留.page-tools[aria-label=\"知识库工具\"]，AutomationPage保留返回首页，SearchPage保留返回任务输入",
+            "所有可见文案必须通过desktop-copy-voice.spec.ts零Host/Matter/Issue/Token/Qoder检查"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "SUI-09落地ADR-0589 Zone 4：settings-view.tsx删除本地旧PANES/NAV_GROUPS，完全委托settings-nav-schema.ts提供「个人与外观/能力与安全/系统与支持/企业管理（折叠）」3+1分组与15个Pane搜索；usage-billing-page.tsx仅在usage.state==='read'渲染本期额度卡，移除空账单卡与4列明细表并挂载UsageCompactStatus。",
+          "constraints": [
+            "SETTINGS_PANES全部15个SettingsPane键值、默认外观落点及initialPane深链必须100%保留",
+            "usage-billing-page.tsx禁止重新渲染4列空白按任务明细table，且usage unavailable原因码只允许写入data-reason"
+          ]
+        }
+      ]
     }
   ]
 }

@@ -314,7 +314,7 @@ body:has(#sage-trial-banner) .sage-desktop.product-window { padding-top: 36px; }
 .sage-desktop .experts-header, .sage-desktop .sg-heading-row { display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 20px; }
 .sage-desktop .experts-header h1 { margin: 0; font-size: 28px; line-height: 36px; font-weight: 600; letter-spacing: -.5px; color: var(--sage-ink); }
 .sage-desktop .experts-header p { margin: 8px 0 8px; font-size: 14px; color: var(--sage-muted); overflow-wrap: anywhere; }
-.sage-desktop .experts-header-actions { position: relative; display: flex; align-items: center; gap: 12px; }
+.sage-desktop .experts-header-actions { position: relative; display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
 .sage-desktop .experts-count, .sage-desktop .experts-result-count { font-size: 12px; color: var(--sage-faint); }
 .sage-desktop .sg-create { position: relative; display: inline-flex; align-items: center; gap: 8px; background: var(--sage-disabled); border: 0; border-radius: 10px; min-height: 36px; padding: 0 16px; font-size: 13px; font-weight: 500; color: var(--sage-disabled-text); }
 .sage-desktop .sg-create:hover:not(:disabled) { background: var(--sage-overlay); color: var(--sage-ink); }

@@ -252,7 +252,6 @@ describe('new expert wizard (frames 32-38)', () => {
     const container = await mount()
     await click(button(container, '专家'))
     await click(button(container, '新建专家'))
-    await click(button(container, '前往新建专家向导'))
     const page = section(container, '新建专家')!
     expect(page.textContent).toContain('第 1 / 7 步')
 
@@ -275,7 +274,6 @@ describe('new expert wizard (frames 32-38)', () => {
     const container = await mount()
     await click(button(container, '专家'))
     await click(button(container, '新建专家'))
-    await click(button(container, '前往新建专家向导'))
     for (let step = 1; step < 7; step += 1) await click(button(container, '下一步'))
     await click(button(container, '返回专家目录'))
     expect(button(container, '专家')).not.toBeNull()
@@ -287,7 +285,6 @@ describe('new expert wizard (frames 32-38)', () => {
     const container = await mount()
     await click(button(container, '专家'))
     await click(button(container, '新建专家'))
-    await click(button(container, '前往新建专家向导'))
     const page = section(container, '新建专家')!
     await click(button(container, '下一步'))
     typeInto(page.querySelector<HTMLInputElement>('input[aria-label="专家名称"]')!, '小满')
@@ -316,7 +313,6 @@ describe('new expert wizard (frames 32-38)', () => {
     expect(section(container, '专家')).not.toBeNull()
 
     await click(button(container, '新建专家'))
-    await click(button(container, '前往新建专家向导'))
     const page = section(container, '新建专家')!
     const copyRadio = Array.from(page.querySelectorAll('label')).find((el) => el.textContent?.includes('从现有专家复制'))?.querySelector('input')!
     await click(copyRadio)

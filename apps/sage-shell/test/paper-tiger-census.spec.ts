@@ -158,8 +158,12 @@ describe('AST paper-tiger census and four-stage closure guard (ADR-0429 D21)', (
     expect(sessionViewSrc).toContain('className="primary-button" aria-label={`${draft.tier === \'once\' ? \'允许一次\' : \'允许并总是允许\'} ${card.toolName}`}')
     expect(sessionViewSrc).toContain('className="text-button danger-button" aria-label={`拒绝 ${card.toolName}`}')
 
+    // SUI-09 (ADR-0596) moved the settings keyword index into settings-nav-schema.ts
+    // (`SETTINGS_PANE_KEYWORDS` + `filterSettingsPanes`), consumed by settings-view.tsx.
+    const settingsNavSchemaSrc = readFileSync(join(desktopDir, 'settings/settings-nav-schema.ts'), 'utf8')
     const settingsViewSrc = readFileSync(join(desktopDir, 'settings/settings-view.tsx'), 'utf8')
-    expect(settingsViewSrc).toContain('const PANE_KEYWORDS: Partial<Record<SettingsPane, string>>')
+    expect(settingsNavSchemaSrc).toContain('export const SETTINGS_PANE_KEYWORDS: Readonly<Record<SettingsNavPaneId, string>>')
+    expect(settingsViewSrc).toContain('filterSettingsPanes(query)')
   })
 
   it('Wave 120 (66th Milestone — AUD-25 Shared atomic-json-store.ts & WAKE-07 Registered 52nd Gate): verifies shared atomic JSON store and 52nd gate registration', () => {

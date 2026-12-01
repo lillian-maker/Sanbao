@@ -601,7 +601,7 @@ export function DesktopPage({
               onOpenOrchestration={() => navigate('编排视图')}
               {...archive} />)
           : page === '专家'
-            ? <ExpertsPage {...(expertRoster === undefined ? {} : { expertRoster })} {...(readoutKnowledge === undefined ? {} : { readoutKnowledge })} onKnowledgeChanged={refreshNow} onOpenConnectorSetup={() => { setExtensionsInitialTab('连接器'); setPage('扩展') }} onOpenTeams={() => navigate('专家团队')} onOpenNetwork={() => navigate('专家协作网络')} onCreateExpert={() => navigate('新建专家')} onStartChat={(expert, promptText, _presetId, boundBaseIds) => {
+            ? <ExpertsPage {...(expertRoster === undefined ? {} : { expertRoster })} {...(readoutKnowledge === undefined ? {} : { readoutKnowledge })} onKnowledgeChanged={refreshNow} onOpenConnectorSetup={() => { setExtensionsInitialTab('连接器'); setPage('扩展') }} onOpenTeams={() => navigate('专家团队')} onOpenNetwork={() => navigate('专家协作网络')} onCreateExpert={() => navigate('新建专家')} onAskAssistant={() => { setComposeNew(true); setPage('新任务') }} onStartChat={(expert, promptText, _presetId, boundBaseIds) => {
               setActiveExpert(expert)
               changeDraft(draft.trim() === '' ? promptText : `${draft}\n${promptText}`)
               syncExpertSessionSelections({ hasSession: session !== undefined, expert, promptText, ...(boundBaseIds === undefined ? {} : { boundBaseIds }), setPendingKbIds, refreshNow })

@@ -15,6 +15,7 @@ import type { DesktopKnowledgeBase } from '../client/client-readout-parsers.js'
 import { readDesktopKnowledgeBase, type DesktopAutomation, type DesktopDomain, type DesktopKnowledgeBaseDetail, type DesktopKnowledgeEntry, type DesktopScheduleCatalog } from '../lifecycle-actions.js'
 import { AutomationRunsPanel } from '../automation/automation-runs-panel.js'
 import { DESKTOP_COPY } from '../ui/copy-catalog.js'
+import { PageHeader } from '../ui/page-header.js'
 import { explainRefusal } from '../ui/reason-copy.js'
 import { StatePanel } from '../ui/state-panel.js'
 import { DomainTicketsPanel } from '../matter/domain-tickets-panel.js'
@@ -506,16 +507,10 @@ export function KnowledgePage({ readoutKnowledge, workspaces = [], onKnowledgeCh
   // S042: the graph is a second tab inside 知识中心 — same shell, separate read route.
   const [knowledgeView, setKnowledgeView] = useState<'知识库' | '知识图谱'>('知识库')
   return <section className="knowledge-page" aria-label="知识中心">
-    <div className="knowledge-topbar">
-      <div className="page-tabs" role="tablist" aria-label="知识视图">
-        <button type="button" role="tab" aria-label="知识库" aria-selected={knowledgeView === '知识库'}
-          className={knowledgeView === '知识库' ? 'active' : ''}
-          onClick={() => { setKnowledgeView('知识库'); setTopNote(''); closeBase() }}>知识库</button>
-        <button type="button" role="tab" aria-label="知识图谱" aria-selected={knowledgeView === '知识图谱'}
-          className={knowledgeView === '知识图谱' ? 'active' : ''}
-          onClick={() => { setKnowledgeView('知识图谱'); setTopNote(''); closeBase() }}>知识图谱</button>
-      </div>
-      <div className="knowledge-topbar-tools">
+    <PageHeader
+      title="知识中心"
+      subtitle="集中管理知识库，任务对话可按需引用其中内容。"
+      secondaryActions={<div className="page-tools">
         <button type="button" className="text-button" aria-label="刷新"
           onClick={() => {
             if (onKnowledgeChanged !== undefined) {
@@ -541,12 +536,42 @@ export function KnowledgePage({ readoutKnowledge, workspaces = [], onKnowledgeCh
               }
             })
           }}>问题反馈</button>
+        {knowledgeView === '知识库' && openedBaseId === null
+          ? <div className="page-tools" aria-label="知识库工具">
+            <button type="button" className="text-button" aria-label="创建外部 MCP 知识库" onClick={() => setCreatingMcp(true)}>+ {DESKTOP_COPY.knowledge.createMcpButton}</button>
+            <button type="button" className="primary-button" aria-label="创建知识库" onClick={() => setCreating(true)}><Icon name="plus" size={16} />创建知识库</button>
+          </div>
+          : null}
+      </div>}
+    />
+    <div className="sg-toolbar knowledge-topbar">
+      <div className="page-tabs" role="tablist" aria-label="知识视图">
+        <button type="button" role="tab" aria-label="知识库" aria-selected={knowledgeView === '知识库'}
+          className={knowledgeView === '知识库' ? 'active' : ''}
+          onClick={() => { setKnowledgeView('知识库'); setTopNote(''); closeBase() }}>知识库</button>
+        <button type="button" role="tab" aria-label="知识图谱" aria-selected={knowledgeView === '知识图谱'}
+          className={knowledgeView === '知识图谱' ? 'active' : ''}
+          onClick={() => { setKnowledgeView('知识图谱'); setTopNote(''); closeBase() }}>知识图谱</button>
+      </div>
+      <div className="knowledge-topbar-tools">
+        {knowledgeView === '知识库' && openedBaseId === null
+          // The menu is `position: absolute; bottom: 100%`, so it keeps a positioned `.relative` ancestor.
+          ? <div className="relative">
+            <button type="button" className="text-button" aria-label="全部工作区" aria-expanded={filterOpen}
+              aria-haspopup="menu" onClick={() => setFilterOpen(value => !value)}>{filter}</button>
+            {filterOpen
+              ? <div className="small-menu" role="menu" aria-label="工作区筛选">
+                {['全部工作区', ...workspaces.map((workspace) => workspace.title)].map((label) => <button
+                  key={label} type="button" role="menuitemradio" aria-checked={filter === label}
+                  onClick={() => { setFilter(label); setFilterOpen(false) }}>{label}</button>)}
+              </div>
+              : null}
+          </div>
+          : null}
         <input aria-label="搜索知识库" placeholder="搜索知识库" value={kbQuery}
           onChange={(event) => setKbQuery(event.target.value)} />
       </div>
     </div>
-    <h1>知识中心</h1>
-    <p className="page-note">集中管理知识库，任务对话可按需引用其中内容。</p>
     {knowledgeView === '知识图谱'
       ? <>
           {readoutKnowledge?.state === 'read' && readoutKnowledge.bases.some((b) => b.citationEnabled === false)
@@ -563,25 +588,6 @@ export function KnowledgePage({ readoutKnowledge, workspaces = [], onKnowledgeCh
           if (onKnowledgeChanged !== undefined) onKnowledgeChanged()
         }} />
       : (<>
-        <div className="page-tools" aria-label="知识库工具">
-          {/* The menu is `position: absolute; bottom: 100%`, so it needs a positioned ancestor of
-              its own. Without one it resolved against `.product-surface` and landed above the
-              viewport (measured 2026-10-24: menu at y=-32.5, its only option centred at y=-11.25).
-              The extensions page already wraps its add-menu this way. */}
-          <div className="relative">
-            <button type="button" className="text-button" aria-label="全部工作区" aria-expanded={filterOpen}
-              aria-haspopup="menu" onClick={() => setFilterOpen(value => !value)}>{filter}</button>
-            {filterOpen
-              ? <div className="small-menu" role="menu" aria-label="工作区筛选">
-                {['全部工作区', ...workspaces.map((workspace) => workspace.title)].map((label) => <button
-                  key={label} type="button" role="menuitemradio" aria-checked={filter === label}
-                  onClick={() => { setFilter(label); setFilterOpen(false) }}>{label}</button>)}
-              </div>
-              : null}
-          </div>
-          <button type="button" className="primary-button" aria-label="创建知识库" onClick={() => setCreating(true)}><Icon name="plus" size={16} />创建知识库</button>
-          <button type="button" className="text-button" aria-label="创建外部 MCP 知识库" onClick={() => setCreatingMcp(true)}>+ {DESKTOP_COPY.knowledge.createMcpButton}</button>
-        </div>
         {knowledgeBasesView(readoutKnowledge, {
           query: kbQuery,
           filter,
@@ -638,19 +644,16 @@ export function AutomationPage({ onBack, onOpenOrchestration, workspaces, playbo
   return <section className="automation-page" aria-label="自动化"
     data-automation-tab={tab}
     data-automation-workspaces={workspaces === undefined ? 'unverified' : String(workspaces.length)}>
-    <header className="automation-header">
-      <div>
-        <h1>自动化</h1>
-        <p className="page-note">按计划自动执行任务，并集中查看每次运行结果。</p>
-      </div>
-      <div className="page-tools">
-        <button type="button" className="primary-button" aria-label="新建自动化"
-          onClick={() => { setPrefillName(null); setCreating(true) }}><Icon name="plus" size={16} />新建自动化</button>
+    <PageHeader
+      title="自动化"
+      subtitle="按计划自动执行任务，并集中查看每次运行结果。"
+      primaryAction={{ label: '新建自动化', icon: 'plus', ariaLabel: '新建自动化', onClick: () => { setPrefillName(null); setCreating(true) } }}
+      secondaryActions={<div className="page-tools">
         {onOpenOrchestration === undefined ? null : <button type="button" className="text-button" aria-label="管理协作流程" onClick={onOpenOrchestration}>管理协作流程</button>}
         <button type="button" className="text-button" onClick={onBack}>{DESKTOP_COPY.common.backHome}</button>
-      </div>
-    </header>
-    <div className="market-filter-row">
+      </div>}
+    />
+    <div className="sg-toolbar market-filter-row">
       <div className="page-tabs" role="tablist" aria-label="自动化视图">
         {(['规则', '运行记录', '模板'] as const).map((label) => <button key={label} type="button" role="tab"
           aria-label={`自动化页签 ${label}`} aria-selected={tab === label} className={tab === label ? 'active' : ''}

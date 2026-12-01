@@ -141,9 +141,12 @@ describe('R17-A: the settings shell (QDR.P06)', () => {
     const { container } = mount(createElement(DesktopSettingsView, { controller: inertController }))
     const nav = container.querySelector('[aria-label="设置导航"]')!
     expect(nav.querySelectorAll('li button')).toHaveLength(15)
-    for (const group of ['个人', '集成', '编码', '企业管理', '其他']) {
+    for (const group of ['个人与外观', '能力与安全', '系统与支持', '企业管理']) {
       expect(nav.textContent).toContain(group)
     }
+    search(container, '崩溃')
+    expect(container.querySelector('[aria-label="设置项 帮助与诊断"]')).not.toBeNull()
+    search(container, '')
     expect(nav.textContent).not.toContain('归档管理')
     // ADR-0491 B4: 企业管理 has no backend yet — it is last, folded, and labelled 即将支持;
     // its panes stay in the DOM and reachable, and landing on one opens the fold.

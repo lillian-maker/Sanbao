@@ -30,6 +30,7 @@ import { ModelsPane } from './settings-models-pane.js'
 import { MemoryPane } from './settings-memory-pane.js'
 import { ToolsCatalogPane } from './settings-tools-pane.js'
 import type { DesktopToolsCatalog } from './tools-catalog-parser.js'
+import { SETTINGS_FOLDED_GROUPS, SETTINGS_NAV_GROUPS, filterSettingsPanes, type SettingsNavPaneId } from './settings-nav-schema.js'
 import { NotificationsPane } from './settings-notifications-pane.js'
 import { SettingsSandboxCompanionsSection } from './settings-sandbox-companions-pane.js'
 
@@ -477,48 +478,13 @@ function ProfilePane({ account, settings }: {
   </section>
 }
 
-type SettingsPane =
-  | 'appearance' | 'profile' | 'shortcuts' | 'models' | 'memory' | 'notifications'
-  | 'extensions'
-  | 'tools'
-  | 'security'
-  | 'diagnostics' | 'about'
-  | 'enterprise-members' | 'enterprise-quota' | 'enterprise-policy' | 'enterprise-offboarding'
+type SettingsPane = SettingsNavPaneId
 
 export type { SettingsPane }
 
-type SettingsNavGroup = '个人' | '集成' | '编码' | '企业管理' | '其他'
-
-/** ADR-0474 (Figma 最终版对齐): the seven Figma-absent panes — 常规 / 任务监控 / 语音 /
- *  工作区索引 / 连接 / 已归档 / 审计与账本 — were removed with their wired controls, observed
- *  structures and the domain-stores readout chain. This list supersedes the ADR-0442 retention
- *  rule for those entries; every remaining entry still renders a pane with a wired control or a
- *  real fact behind it. */
-const PANES: readonly { readonly pane: SettingsPane, readonly label: string, readonly group: SettingsNavGroup }[] = [
-  { pane: 'profile', label: '个人资料', group: '个人' },
-  { pane: 'shortcuts', label: '快捷键', group: '个人' },
-  { pane: 'appearance', label: '外观与显示', group: '个人' },
-  { pane: 'notifications', label: '通知', group: '个人' },
-  { pane: 'memory', label: '记忆', group: '个人' },
-  { pane: 'models', label: '模型', group: '个人' },
-  { pane: 'extensions', label: '扩展管理', group: '集成' },
-  { pane: 'tools', label: '工具目录', group: '集成' },
-  { pane: 'security', label: '安全', group: '编码' },
-  { pane: 'about', label: '关于 Sage', group: '其他' },
-  { pane: 'diagnostics', label: '帮助与诊断', group: '其他' },
-  { pane: 'enterprise-members', label: '成员与部门', group: '企业管理' },
-  { pane: 'enterprise-quota', label: '企业额度', group: '企业管理' },
-  { pane: 'enterprise-policy', label: '策略与审计', group: '企业管理' },
-  { pane: 'enterprise-offboarding', label: '办理离职', group: '企业管理' },
-]
-
-// ADR-0491 B4: 企业管理 has no organization backend yet, so it sits last and stays folded until
-// the user opens it, searches, or is already on one of its panes. The panes stay reachable.
-const NAV_GROUPS: readonly SettingsNavGroup[] = ['个人', '集成', '编码', '其他', '企业管理']
-
-/** R17-A (wave 1, QDR.P06): the settings surface — the observed navigation (返回应用 / 搜索设置 /
- *  the grouped entries) over the reproduced pages. The default pane stays 外观与显示 so every
- *  existing appearance acceptance (walkthrough / DMG-06 / specs) keeps its landing state. */
+/** R17-A (wave 1, QDR.P06) + SUI-09 (ADR-0589): the settings surface — 3+1 seller-semantic
+ *  navigation schema covering all 15 SettingsPane keys, deep-link initialPane, and bilingual
+ *  keyword filtering; default pane remains 外观与显示. */
 export function DesktopSettingsView({ controller, credential, modelRoutes, routeMetrics, routing, toolsCatalog, leaves, account, settings, onBack, onNavigatePage, initialPane, diagnostics, runtimeCapabilities }: DesktopSettingsViewProps): ReactNode {
   const [pane, setPane] = useState<SettingsPane>('appearance')
   const [enterpriseOpen, setEnterpriseOpen] = useState(false)
@@ -527,16 +493,7 @@ export function DesktopSettingsView({ controller, credential, modelRoutes, route
   useEffect(() => { if (initialPane !== undefined) setPane(initialPane) }, [initialPane])
   const [query, setQuery] = useState('')
   const qTrim = query.trim().toLowerCase()
-  const PANE_KEYWORDS: Partial<Record<SettingsPane, string>> = {
-    memory: '记忆 自动记住 提炼 关于我 经验教训 忘掉',
-    notifications: '通知 提醒 推送 邮件 勿扰 角标',
-    models: 'api key 中转站 magpie deepseek 路由 endpoint',
-    appearance: '主题 深色 浅色 密度 紧凑 字体 宽度',
-    shortcuts: '快捷键 发送 enter',
-    security: '权限 策略 审计 账本',
-    tools: '工具 工具目录 参数 mcp 审批 授权 模型没调用',
-  }
-  const visible = PANES.filter((entry) => entry.label.toLowerCase().includes(qTrim) || (PANE_KEYWORDS[entry.pane]?.includes(qTrim) ?? false))
+  const visible = filterSettingsPanes(query)
   const extraPage = SETTINGS_MISSING_PAGES.find((item) => item.pane === pane)
   return <div className="settings-shell">
     <nav className="settings-nav" aria-label="设置导航">
@@ -551,7 +508,7 @@ export function DesktopSettingsView({ controller, credential, modelRoutes, route
       {visible.length === 0
         ? <p className="settings-nav-empty">没有匹配的设置项。<button type="button" className="text-button"
           aria-label="清空搜索" onClick={() => setQuery('')}>清空搜索</button></p>
-        : NAV_GROUPS.map((group) => {
+        : SETTINGS_NAV_GROUPS.map((group) => {
           const items = visible.filter((entry) => entry.group === group)
           if (items.length === 0) return null
           const list = <ul>
@@ -560,7 +517,7 @@ export function DesktopSettingsView({ controller, credential, modelRoutes, route
                   aria-label={`设置项 ${entry.label}`} onClick={() => setPane(entry.pane)}>{entry.label}</button>
               </li>)}
             </ul>
-          return group === '企业管理'
+          return SETTINGS_FOLDED_GROUPS.has(group)
             ? <details className="settings-nav-group settings-nav-fold" key={group}
               open={enterpriseOpen || qTrim !== '' || pane.startsWith('enterprise-')}
               onToggle={(event) => setEnterpriseOpen(event.currentTarget.open)}>

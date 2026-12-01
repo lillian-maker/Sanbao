@@ -20,6 +20,7 @@ export interface DesktopPageHeaderProps {
   readonly title: string
   readonly count?: string | number | null
   readonly subtitle: string
+  readonly subtitleId?: string
   readonly primaryAction?: DesktopPageHeaderAction
   readonly secondaryActions?: ReactNode
   readonly breadcrumb?: DesktopPageHeaderBreadcrumb
@@ -31,6 +32,7 @@ export function PageHeader({
   title,
   count,
   subtitle,
+  subtitleId,
   primaryAction,
   secondaryActions,
   breadcrumb,
@@ -54,7 +56,7 @@ export function PageHeader({
         <h1>{title}</h1>
         {countText === '' ? null : <span className="partition-count">{countText}</span>}
       </div>
-      <p className="sg-page-header-subtitle page-note">{subtitle}</p>
+      <p {...(subtitleId === undefined ? {} : { id: subtitleId })} className="sg-page-header-subtitle page-note">{subtitle}</p>
     </div>
     {secondaryActions === undefined && primaryAction === undefined ? null : (
       <div className="sg-page-header-actions">

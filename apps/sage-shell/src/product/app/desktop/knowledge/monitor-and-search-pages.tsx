@@ -22,6 +22,7 @@ import {
 import { readSessionWindowBag, writeSessionWindowBag } from '../settings/settings-view.js'
 import { searchDesktop, SEARCH_MATCHED_FIELD_LABELS, type DesktopSearchOutcome, type DesktopSearchSessions } from './search.js'
 import { Modal } from '../ui/dialog.js'
+import { PageHeader } from '../ui/page-header.js'
 
 /** BR-05: global search is an overlay over the current page, not a page replacement. */
 export function SearchOverlay({ onClose, ...search }: { readonly onClose: () => void } & Parameters<typeof SearchPage>[0]): ReactNode {
@@ -413,16 +414,14 @@ export function ExtensionsPage({ controller, initialTab, onKnowledgeChanged, onU
     </section>
   }
   return <section className="extensions-page" aria-label="扩展管理">
-    <div className="extensions-header">
-      <div>
-        <h1>扩展管理</h1>
-        <p className="page-note">管理本机已安装的插件、技能、连接器和智能体。</p>
-      </div>
-      <div className="page-tools" aria-label="已安装工具">
+    <PageHeader
+      title="扩展管理"
+      subtitle="管理本机已安装的插件、技能、连接器和智能体。"
+      secondaryActions={<div className="page-tools" aria-label="已安装工具">
         <button type="button" className="market-back" aria-label="市场" onClick={() => setMarket(true)}>市场</button>
-      </div>
-    </div>
-    <div className="page-tools extensions-install-row">
+      </div>}
+    />
+    <div className="sg-toolbar page-tools extensions-install-row">
       <div className="page-tabs" role="tablist" aria-label="扩展类型">
         {EXTENSION_KINDS.map((label) => <button key={label} type="button" role="tab" aria-label={label}
           aria-selected={kind === label} className={kind === label ? 'active' : ''}
@@ -671,9 +670,11 @@ export function SearchPage({ navigate, restoreFocus, onOpenMatter, federated, on
       closeSearch()
     }
   }}>
-    <div className="search-head"><h1>搜索</h1>
-      <button type="button" className="text-button" aria-label="关闭搜索" onClick={closeSearch}>返回</button>
-    </div>
+    <PageHeader
+      title="搜索"
+      subtitle="检索事项、会话、资料、专家与技能，或输入拼音直达页面。"
+      secondaryActions={<button type="button" className="text-button" aria-label="关闭搜索" onClick={closeSearch}>返回</button>}
+    />
     <div className="search-form">
       <textarea ref={queryRef} aria-label="搜索查询" placeholder="输入查询内容…" rows={2} value={query}
         onChange={event => { setQuery(event.target.value); setActiveIndex(0) }}
@@ -700,15 +701,17 @@ export function SearchPage({ navigate, restoreFocus, onOpenMatter, federated, on
         }} />
       <button className="text-button" aria-label="执行搜索" disabled={busy} onClick={submit}>执行搜索</button>
     </div>
-    <div className="page-tabs" role="tablist" aria-label="搜索分类">
-      {SEARCH_FILTERS.map(entry => {
-        const count = filterCount(entry.id)
-        return <button key={entry.id} type="button" role="tab" aria-label={entry.label}
-          aria-selected={filter === entry.id} className={filter === entry.id ? 'active' : ''}
-          onClick={() => { setFilter(entry.id); setActiveIndex(0) }}>
-          {entry.label}{count === null ? null : <span className="partition-row-note">{` ${String(count)}`}</span>}
-        </button>
-      })}
+    <div className="sg-toolbar">
+      <div className="page-tabs" role="tablist" aria-label="搜索分类">
+        {SEARCH_FILTERS.map(entry => {
+          const count = filterCount(entry.id)
+          return <button key={entry.id} type="button" role="tab" aria-label={entry.label}
+            aria-selected={filter === entry.id} className={filter === entry.id ? 'active' : ''}
+            onClick={() => { setFilter(entry.id); setActiveIndex(0) }}>
+            {entry.label}{count === null ? null : <span className="partition-row-note">{` ${String(count)}`}</span>}
+          </button>
+        })}
+      </div>
     </div>
     <p className="page-note"><kbd>↑↓</kbd> 选择 · <kbd>Esc</kbd> 返回</p>
     {notice !== '' && <p className="search-note" role="status">{notice}</p>}

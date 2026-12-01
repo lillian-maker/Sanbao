@@ -7,6 +7,7 @@ import type { SettingsController, SettingsControllerSnapshot } from './settings-
 import { DESKTOP_COPY } from '../ui/copy-catalog.js'
 import { PageHeader } from '../ui/page-header.js'
 import { decideUsageAlert, usageAlertSentence } from './usage-alert.js'
+import { UsageCompactStatus } from './usage-compact-status.js'
 
 /** 用量与账单（帧 62/63）。
  *
@@ -198,18 +199,14 @@ export function UsageBillingPage({ usage, tokens, localTokenLimits, onRefreshSta
   return <section className="welcome-content partition-page" aria-label={DESKTOP_COPY.settings.usageTitle}>
     <PageHeader title={DESKTOP_COPY.settings.usageTitle} subtitle={DESKTOP_COPY.settings.usageSubtitle} />
     <div className="usage-cards">
-      <section className="usage-card" aria-label="本期额度">
-        <h2>本期额度</h2>
-        {usage === undefined
-          ? <p className="workspace-note" role="status">还没加载到额度信息。</p>
-          : usage.state === 'unavailable'
-            ? <p className="workspace-note" role="status" data-reason={usage.reason}>{'额度信息没加载出来，请重试。'}</p>
-            : <>
-              <QuotaCard title="套餐额度" quota={usage.plan} />
-              <QuotaCard title="资源包" quota={usage.resources} />
-              <p className="workspace-note" role="status">{`更新时间：${usage.readAt}`}</p>
-            </>}
-      </section>
+      {usage !== undefined && usage.state === 'read'
+        ? <section className="usage-card" aria-label="本期额度">
+          <h2>本期额度</h2>
+          <QuotaCard title="套餐额度" quota={usage.plan} />
+          <QuotaCard title="资源包" quota={usage.resources} />
+          <p className="workspace-note" role="status">{`更新时间：${usage.readAt}`}</p>
+        </section>
+        : null}
       <section className="usage-card" aria-label="本轮对话用量">
         <h2>本轮对话用量</h2>
         {tokens === undefined
@@ -231,31 +228,8 @@ export function UsageBillingPage({ usage, tokens, localTokenLimits, onRefreshSta
         <UsageThresholds {...(settings === undefined ? {} : { settings })} usage={usage} />
       </section>
       <LocalTokenLimitsCard {...(localTokenLimits === undefined ? {} : { localTokenLimits })} {...(settings === undefined ? {} : { settings })} {...(onRefreshState === undefined ? {} : { onRefreshState })} />
-      <section className="usage-card" aria-label="账单与发票">
-        <h2>账单与发票</h2>
-        <p className="workspace-note" role="status">
-          在线账单、发票申请和充值即将推出；可先看下方的本地花费预估。
-        </p>
-      </section>
     </div>
     <BillingEstimateSection />
-    <section className="usage-card" aria-label="本期消耗明细">
-      <h2>按任务明细（{DESKTOP_COPY.common.comingSoon}）</h2>
-      <table>
-        <thead>
-          <tr>
-            <th scope="col">时间</th>
-            <th scope="col">类型</th>
-            <th scope="col">用量</th>
-            <th scope="col">来源</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr>
-            <td colSpan={4}>按单条任务的明细统计即将推出，目前可在上方「本地用量预估」按月查看汇总。</td>
-          </tr>
-        </tbody>
-      </table>
-    </section>
+    <UsageCompactStatus usage={usage} />
   </section>
 }

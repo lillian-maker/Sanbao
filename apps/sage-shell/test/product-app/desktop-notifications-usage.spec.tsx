@@ -322,7 +322,7 @@ describe('usage and billing (frames 62-66)', () => {
     const container = await mount(withState({ usage: { state: 'unavailable', reason: 'usage-provider-unavailable' } }))
     await openUsagePage(container)
     const text = section(container, '用量与账单')?.textContent ?? ''
-    expect(text).toContain('额度信息没加载出来')
+    expect(text).toContain('线上额度暂未接入')
     expect(text).not.toContain('usage-provider-unavailable')  // F-003
     expect(container.querySelector('[data-reason="usage-provider-unavailable"]')).not.toBeNull()
     expect(text).not.toContain('0%')
@@ -332,8 +332,8 @@ describe('usage and billing (frames 62-66)', () => {
     const container = await mount(withState({ usage: undefined }))
     await openUsagePage(container)
     const text = section(container, '用量与账单')?.textContent ?? ''
-    expect(text).toContain('还没加载到额度信息')
-    expect(text).not.toContain('额度信息没加载出来')
+    expect(text).toContain('线上额度与按任务明细（即将推出）')
+    expect(text).not.toContain('线上额度暂未接入')
   })
 
   it('shows the tokens this turn actually consumed, from the same projection as the chip', async () => {
@@ -388,11 +388,14 @@ describe('usage and billing (frames 62-66)', () => {
   it('states that third-party billing has no endpoint instead of showing placeholder money', async () => {
     const container = await mount(withState({ usage: { state: 'unavailable', reason: 'usage-provider-unavailable' } }))
     await openUsagePage(container)
-    const text = section(container, '用量与账单')?.textContent ?? ''
-    // Q-L1/Q-L2: local estimates ride /.sage/billing; vendor invoices and the
-    // official-site purchase link stay unconnected — no placeholder money either way.
-    expect(text).toContain('在线账单、发票申请和充值即将推出')
+    // Q-L1/Q-L2 + SUI-09: local estimates ride /.sage/billing; vendor invoices and per-task tables
+    // collapse into UsageCompactStatus with no placeholder money or empty 4-column table.
+    const usagePage = section(container, '用量与账单')!
+    const text = usagePage.textContent ?? ''
+    expect(text).toContain('账号服务接入后开启')
     expect(text).toContain('本地用量预估')
+    expect(usagePage.querySelector('.usage-compact-status')).not.toBeNull()
+    expect(usagePage.querySelector('section[aria-label="本期消耗明细"]')).toBeNull()
     expect(text).not.toMatch(/¥|CNY|USD|\$\d/)
     expect(section(container, '用量与账单')?.querySelector('.sg-page-header')).not.toBeNull()
     expect(section(container, '用量与账单')?.querySelector('button[aria-label="返回首页"]')).toBeNull()
