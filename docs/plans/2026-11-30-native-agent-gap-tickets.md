@@ -51,9 +51,9 @@ source: human+ai
 | `NA-06` | 主进程本机日志 + 崩溃转储 + 4 键诊断清单 | 实施 | 第一批 | 无（方案已由 ADR-0586 D4 签认） | `L2`、`G-12` | `done` |
 | `NA-04` | 尾部上下文条 7 级有序降级 | 实施 | 第一批 | 无（降级序已由 ADR-0586 D3 签认） | — | `done` |
 | `NA-07` | 召回评测集与基线 + `docs/eval/` 防篡改保护 | 评测+守卫 | 第一批 | 无 | — | `done` |
-| `NA-01` | 遥测 v1 归因（持久化头优先）+ 全入口补写 | 实施 | 第二批 | 无（若增 UI 读取路由需等 L2 窗口） | `L2`（可选）、`L3` | `pending` |
+| `NA-01` | 遥测 v1 归因（持久化头优先）+ 全入口补写 | 实施 | 第二批 | 无（若增 UI 读取路由需等 L2 窗口） | `L2`（可选）、`L3` | `done` |
 | `NA-11` | MGT 顾问会话全栈对齐（Host + 3 入口禁入 + 顾问标） | 实施 | 第二批 | 无（ADR-0586 D2 已落盘） | `L1`、`ADR-0585` 槽 | `pending` |
-| `NA-03` | 本机 token 上限（Playbook 运行累计 + step 停机 + 告警） | 实施 | 第二批 | `NA-01` | `L2`、`DATA_FILES`、`ADR-0585` 槽 | `blocked` |
+| `NA-03` | 本机 token 上限（Playbook 运行累计 + step 停机 + 告警） | 实施 | 第二批 | `NA-01`（已满足） | `L2`、`DATA_FILES`、`ADR-0585` 槽 | `pending` |
 | `NA-08` | 四席试点 20 题行为评测基线 | 评测 | 第三批 | 待 20 题测试集文案最终签认 | — | `pending` |
 | `NA-09` | 四席试点角色契约 `suffix` 编译（防 `{{}}`） | 实施 | 第三批 | `NA-08`、四席来源条目文字签认 | `ADR-0493 D20` 修订 | `blocked` |
 | `NA-10` | 只读知识检索工具（stdio MCP · 强锁 `global`） | 实施 | 第四批 | `NA-04`、`NA-07` | MCP `global` 安全锁 | `pending` |
@@ -108,6 +108,7 @@ source: human+ai
 
 ### NA-01 — 遥测 v1 归因字段与全入口后台补写（解决 `G10` / `X4`）
 
+- **状态**：`done`（2026-12-01 Wave 2B Part 2 落地：保留 `sage.run-telemetry.v1` 与 `RouteMetricsReport` 不变，新增持久化会话头优先 `agentPreset` 归因、全入口共享幂等 `recordTurnEnd` 及独立 `aggregateAgentPresetMetrics`/`readAgentPresetMetrics`）。
 - **规格**：§5.1。
 - **允许文件**：`main/observability/run-telemetry.ts`、`route-metrics.ts`、`main/main-playbook-wiring.ts`、`main/main-domain-wiring.ts`、`main/index.ts`（净增≤3行）、相关测试与 spec。
 - **步骤**：

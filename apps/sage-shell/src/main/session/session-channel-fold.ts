@@ -475,6 +475,7 @@ export interface Fold {
   /** ADR-0493 D13 (A02): durable-log token counts and the heuristic context composition. */
   readonly tokenUsage: { readonly uncachedInputTokens: number, readonly outputTokens: number, readonly cacheReadTokens: number | null, readonly cacheWriteTokens: number | null } | null
   readonly modelSelection: { readonly provider: string, readonly model: string } | null
+  readonly agentPreset: string | null
   readonly contextBreakdown: { readonly systemTokens: number, readonly toolsTokens: number, readonly messageTokens: number } | null
   /** ADR-0314: non-write tool results retained for the typed view (bounded, text only). */
   readonly toolResults: readonly FoldedToolResult[]
@@ -518,7 +519,7 @@ export interface FoldedTurnError {
   readonly message: string
 }
 
-export const EMPTY_FOLD: Fold = { assistantText: null, cursor: -1, executingTurn: null, lastTurnEnd: null, lastTurnEndEdge: null, lastTurnError: null, records: 0, unapplied: 0, userMessages: [], turnProcess: EMPTY_TURN_PROCESS, contextPressure: null, tokenUsage: null, modelSelection: null, contextBreakdown: null, toolResults: [], openToolCalls: new Map(), sessionTitle: null, lastCommand: null, compaction: null, imageOffloadCount: 0, openCompaction: null, turns: [], pendingUserParts: [] }
+export const EMPTY_FOLD: Fold = { assistantText: null, cursor: -1, executingTurn: null, lastTurnEnd: null, lastTurnEndEdge: null, lastTurnError: null, records: 0, unapplied: 0, userMessages: [], turnProcess: EMPTY_TURN_PROCESS, contextPressure: null, tokenUsage: null, modelSelection: null, agentPreset: null, contextBreakdown: null, toolResults: [], openToolCalls: new Map(), sessionTitle: null, lastCommand: null, compaction: null, imageOffloadCount: 0, openCompaction: null, turns: [], pendingUserParts: [] }
 
 /** The `web_fetch` result's presentation link: the meta the tool itself persisted. */
 export function webFetchLinkOf(meta: unknown): { readonly url: string, readonly statusCode: number } | undefined {
@@ -580,12 +581,17 @@ export function foldSessionFrames(frames: readonly unknown[]): Fold {
       const records = Array.isArray(frame.records) ? frame.records : []
       const snapshotFold = foldSessionRecords(records)
       const cursor = typeof frame.cursor === 'number' && Number.isSafeInteger(frame.cursor) ? frame.cursor : snapshotFold.cursor
+      const headerPreset = isRecord(frame.header) && typeof frame.header.agentPreset === 'string' && frame.header.agentPreset.trim() !== ''
+        ? frame.header.agentPreset.trim()
+        : null
       fold = {
         ...snapshotFold,
         cursor,
         records: records.length,
         contextPressure: contextPressureOf(frame.projections),
         tokenUsage: tokenUsageOf(frame.projections),
+        modelSelection: modelSelectionOf(frame.projections),
+        agentPreset: headerPreset,
         contextBreakdown: contextBreakdownOf(frame.projections),
       }
       continue

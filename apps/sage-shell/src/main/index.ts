@@ -375,7 +375,8 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     },
   }
 
-  const playbookWiring = createPlaybookWiring(paths, { send: (req) => sessionChannel.send(req), readStatus: (req) => sessionChannel.read(req), resolveWorkspaceRoot: () => (selectedMatterRef() !== undefined ? trustedDefaultWorkspaceRoot(selectedMatterRef()!) : undefined) ?? (lastWorkspaceFold?.state === 'read' ? lastWorkspaceFold.entries[0]?.path : undefined) })
+  const telemetry = createRunTelemetry(paths.root)
+  const playbookWiring = createPlaybookWiring(paths, { send: (req) => sessionChannel.send(req), readStatus: (req) => sessionChannel.read(req), resolveWorkspaceRoot: () => (selectedMatterRef() !== undefined ? trustedDefaultWorkspaceRoot(selectedMatterRef()!) : undefined) ?? (lastWorkspaceFold?.state === 'read' ? lastWorkspaceFold.entries[0]?.path : undefined), onTurnEnd: (m, s, meta) => { telemetry.recordTurnEnd(m, s, meta) } })
 
   const settings = createSettings({
     file: join(paths.root, DATA_FILES.preferencesSettings),
@@ -422,6 +423,8 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     paths, notify: (input) => notificationDelivery.deliver(input), send: (request) => sessionChannel.send(request),
     callBridge: (endpoint, payload) => host.bridgeCall(endpoint, payload), runtimeEffective: runtimeEffectiveReader(host),
     execute: createAutomationPlaybookExecutor((request) => Promise.resolve(playbookWiring.playbookRun(request))),
+    readStatus: (req) => sessionChannel.read(req),
+    onTurnEnd: (m, s, meta) => { telemetry.recordTurnEnd(m, s, meta) },
   })
   app.on('will-quit', () => automationWiring.stop())
   const pendingInputs = createPendingInputs({
@@ -973,7 +976,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     editDraftScope: editDrafts.scopeOf,
   }
 
-  const runLogs = createRunLogs((endpoint, payload) => host.bridgeCall(endpoint, payload)), telemetry = createRunTelemetry(paths.root)
+  const runLogs = createRunLogs((endpoint, payload) => host.bridgeCall(endpoint, payload))
   const plans = createPlans({
     filePath: join(paths.root, DATA_FILES.mattersPlans),
     now: () => new Date().toISOString(),

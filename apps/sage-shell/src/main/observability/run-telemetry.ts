@@ -17,7 +17,12 @@ import { dirname, join } from 'node:path'
 import type { SessionChannelStatus } from '../../appservice/contracts.js'
 import type { RunTelemetryFacts } from './run-monitor.js'
 
-import { aggregateRouteMetrics, type RouteMetricsReport } from './route-metrics.js'
+import {
+  aggregateAgentPresetMetrics,
+  aggregateRouteMetrics,
+  type AgentPresetMetricsReport,
+  type RouteMetricsReport,
+} from './route-metrics.js'
 import { isRecord } from '../../base/record.js'
 
 const SCHEMA = 'sage.run-telemetry.v1'
@@ -30,6 +35,8 @@ export interface RunTelemetryRecord {
   readonly sessionId: string | null
   /** A17: the default model route when this turn ended; null when it was not observable. */
   readonly route: string | null
+  /** NA-01: agentPreset from persisted session header (or caller fallback); null when unattributed. */
+  readonly agentPreset: string | null
   readonly turnEndEdge: string
   readonly endKind: string | null
   /** ADR-0504: the failed turn's raw `LlmFailure.code` when the log carried a structured error.
@@ -41,9 +48,21 @@ export interface RunTelemetryRecord {
 }
 
 export interface RunTelemetry {
+  /** NA-01: records one row per new turn end across UI, Playbook, Domain & Automation; idempotent per turnEndEdge. */
+  readonly recordTurnEnd: (
+    matterRef: string,
+    status: SessionChannelStatus,
+    meta?: { readonly agentPreset?: string | null },
+  ) => RunTelemetryRecord | undefined
   /** Appends once per new turn end, then returns the facts run-monitor displays. */
   readonly factsFor: (matterRef: string, status: SessionChannelStatus) => RunTelemetryFacts | undefined
   readonly filePath: string
+}
+
+function normalizeAgentPreset(value: unknown): string | null {
+  if (typeof value !== 'string') return null
+  const trimmed = value.trim()
+  return trimmed === '' ? null : trimmed
 }
 
 function parseRecord(value: unknown): RunTelemetryRecord | undefined {
@@ -55,6 +74,10 @@ function parseRecord(value: unknown): RunTelemetryRecord | undefined {
   // A17: records written before the route field existed resolve to null, never to a default.
   const route = value.route === undefined ? null : value.route
   if (!(route === null || typeof route === 'string')) return undefined
+  // NA-01: records written before agentPreset existed resolve to null; non-empty strings only.
+  const agentPresetRaw = value.agentPreset === undefined ? null : value.agentPreset
+  if (!(agentPresetRaw === null || (typeof agentPresetRaw === 'string' && agentPresetRaw.trim() !== ''))) return undefined
+  const agentPreset = agentPresetRaw === null ? null : agentPresetRaw.trim()
   // ADR-0504: an old row has no code, which is null. An empty string is not a code either —
   // the base's LlmError refuses empty codes, so "" means a corrupted row, and the renderer
   // rejects it too; a malformed line is skipped like any other, never shown as a code.
@@ -66,6 +89,7 @@ function parseRecord(value: unknown): RunTelemetryRecord | undefined {
     matterRef: value.matterRef,
     sessionId: value.sessionId,
     route,
+    agentPreset,
     turnEndEdge: value.turnEndEdge,
     endKind: value.endKind,
     errorCode,
@@ -115,54 +139,60 @@ export function createRunTelemetry(root: string, deps: { readonly now?: () => st
     return undefined
   }
 
+  const recordTurnEnd = (
+    matterRef: string,
+    status: SessionChannelStatus,
+    meta?: { readonly agentPreset?: string | null },
+  ): RunTelemetryRecord | undefined => {
+    if (status.state !== 'read' || status.lastTurnEndEdge === null) return undefined
+    let record = latest.get(matterRef) ?? readLatest(matterRef)
+    if (record?.turnEndEdge !== status.lastTurnEndEdge) {
+      record = {
+        schema: SCHEMA,
+        at: now(),
+        matterRef,
+        sessionId: status.sessionId,
+        // A17: the session's own selection — not the deployment default, which per-session
+        // routing would misattribute.
+        route: status.modelSelection === undefined || status.modelSelection === null
+          ? null
+          : `${status.modelSelection.provider}/${status.modelSelection.model}`,
+        // NA-01: persisted session header wins; caller fallback is secondary; null when unattributed.
+        agentPreset: normalizeAgentPreset(status.agentPreset) ?? normalizeAgentPreset(meta?.agentPreset),
+        turnEndEdge: status.lastTurnEndEdge,
+        endKind: status.lastTurnEnd,
+        // The last turn's failure code is already in scope at facts time; a status without a
+        // reply (older fixtures, no-session reads) has none.
+        errorCode: status.reply?.error?.code ?? null,
+        tokens: status.tokenUsage ?? null,
+        context: status.contextBreakdown ?? null,
+      }
+      append(record)
+    }
+    latest.set(matterRef, record)
+    return record
+  }
+
   return {
     filePath,
+    recordTurnEnd,
     factsFor(matterRef, status) {
-      if (status.state !== 'read' || status.lastTurnEndEdge === null) return undefined
-      let record = latest.get(matterRef) ?? readLatest(matterRef)
-      if (record?.turnEndEdge !== status.lastTurnEndEdge) {
-        record = {
-          schema: SCHEMA,
-          at: now(),
-          matterRef,
-          sessionId: status.sessionId,
-          // A17: the session's own selection — not the deployment default, which per-session
-          // routing would misattribute.
-          route: status.modelSelection === undefined || status.modelSelection === null
-            ? null
-            : `${status.modelSelection.provider}/${status.modelSelection.model}`,
-          turnEndEdge: status.lastTurnEndEdge,
-          endKind: status.lastTurnEnd,
-          // The last turn's failure code is already in scope at facts time; a status without a
-          // reply (older fixtures, no-session reads) has none.
-          errorCode: status.reply?.error?.code ?? null,
-          tokens: status.tokenUsage ?? null,
-          context: status.contextBreakdown ?? null,
-        }
-        append(record)
-      }
-      latest.set(matterRef, record)
+      const record = recordTurnEnd(matterRef, status)
+      if (record === undefined) return undefined
       if (record.tokens === null && record.context === null) return undefined
       return { tokens: record.tokens, context: record.context, at: record.at }
     },
   }
 }
 
-/** A17: the ledger, aggregated per route. A malformed line is skipped — one bad row must not
- *  zero the report — but a ledger that cannot be read at all answers `unavailable`, because
- *  "unreadable" and "no runs yet" are different facts. */
-export type RouteMetricsRead =
-  | { readonly state: 'read'; readonly report: RouteMetricsReport }
-  | { readonly state: 'unavailable' }
-
-export function readRouteMetrics(root: string): RouteMetricsRead {
+function readTelemetryRecords(root: string): readonly RunTelemetryRecord[] | 'unavailable' {
   const filePath = join(root, 'telemetry', 'runs.jsonl')
-  if (!existsSync(filePath)) return { state: 'read', report: { routes: [], unattributedTurns: 0 } }
+  if (!existsSync(filePath)) return []
   let text: string
   try {
     text = readFileSync(filePath, 'utf8')
   } catch {
-    return { state: 'unavailable' }
+    return 'unavailable'
   }
   const records: RunTelemetryRecord[] = []
   for (const line of text.split('\n')) {
@@ -174,5 +204,29 @@ export function readRouteMetrics(root: string): RouteMetricsRead {
       // A truncated tail (a crash mid-append) is not a reason to discard every other row.
     }
   }
+  return records
+}
+
+/** A17: the ledger, aggregated per route. A malformed line is skipped — one bad row must not
+ *  zero the report — but a ledger that cannot be read at all answers `unavailable`, because
+ *  "unreadable" and "no runs yet" are different facts. */
+export type RouteMetricsRead =
+  | { readonly state: 'read'; readonly report: RouteMetricsReport }
+  | { readonly state: 'unavailable' }
+
+export function readRouteMetrics(root: string): RouteMetricsRead {
+  const records = readTelemetryRecords(root)
+  if (records === 'unavailable') return { state: 'unavailable' }
   return { state: 'read', report: aggregateRouteMetrics(records) }
+}
+
+/** NA-01: per-preset aggregation over the same ledger, keeping unattributed rows separate. */
+export type AgentPresetMetricsRead =
+  | { readonly state: 'read'; readonly report: AgentPresetMetricsReport }
+  | { readonly state: 'unavailable' }
+
+export function readAgentPresetMetrics(root: string): AgentPresetMetricsRead {
+  const records = readTelemetryRecords(root)
+  if (records === 'unavailable') return { state: 'unavailable' }
+  return { state: 'read', report: aggregateAgentPresetMetrics(records) }
 }

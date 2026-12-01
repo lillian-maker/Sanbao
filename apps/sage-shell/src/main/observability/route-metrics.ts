@@ -41,23 +41,56 @@ export interface RouteMetricsReport {
   readonly unattributedTurns: number
 }
 
-export function aggregateRouteMetrics(records: readonly RunTelemetryRecord[]): RouteMetricsReport {
-  const buckets = new Map<string, {
-    turns: number
-    turnsWithoutTokens: number
-    failedTurns: number
-    inputTokens: number
-    outputTokens: number
-    cacheReadTokens: number
-    cacheWriteTokens: number
-    firstAt: string
-    lastAt: string
-    codes: Map<string, number>
-  }>()
+export interface AgentPresetMetrics {
+  readonly agentPreset: string
+  readonly turns: number
+  readonly turnsWithoutTokens: number
+  readonly failedTurns: number
+  readonly inputTokens: number
+  readonly outputTokens: number
+  readonly cacheReadTokens: number
+  readonly cacheWriteTokens: number
+  readonly firstAt: string
+  readonly lastAt: string
+  readonly failuresByCode: readonly RouteFailureCodeCount[]
+  readonly failureCodesOmitted: number
+}
+
+export interface AgentPresetMetricsReport {
+  readonly presets: readonly AgentPresetMetrics[]
+  /** Rows the ledger holds without an agentPreset — reported, never guessed. */
+  readonly unattributedTurns: number
+}
+
+interface TelemetryMetricsBucket {
+  turns: number
+  turnsWithoutTokens: number
+  failedTurns: number
+  inputTokens: number
+  outputTokens: number
+  cacheReadTokens: number
+  cacheWriteTokens: number
+  firstAt: string
+  lastAt: string
+  codes: Map<string, number>
+}
+
+function aggregateByKey(
+  records: readonly RunTelemetryRecord[],
+  keyOf: (record: RunTelemetryRecord) => string | null,
+): {
+  readonly entries: readonly (readonly [string, Omit<TelemetryMetricsBucket, 'codes'> & {
+    readonly failuresByCode: readonly RouteFailureCodeCount[]
+    readonly failureCodesOmitted: number
+  }])[]
+  readonly unattributedTurns: number
+} {
+  const buckets = new Map<string, TelemetryMetricsBucket>()
   let unattributedTurns = 0
   for (const record of records) {
-    if (record.route === null) { unattributedTurns += 1; continue }
-    const bucket = buckets.get(record.route) ?? {
+    const key = keyOf(record)
+    if (key === null) { unattributedTurns += 1; continue }
+    const bucket = buckets.get(key) ?? {
       turns: 0, turnsWithoutTokens: 0, failedTurns: 0,
       inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0,
       firstAt: record.at, lastAt: record.at, codes: new Map<string, number>(),
@@ -76,21 +109,37 @@ export function aggregateRouteMetrics(records: readonly RunTelemetryRecord[]): R
     }
     if (record.at < bucket.firstAt) bucket.firstAt = record.at
     if (record.at > bucket.lastAt) bucket.lastAt = record.at
-    buckets.set(record.route, bucket)
+    buckets.set(key, bucket)
   }
-  const routes = [...buckets.entries()]
-    .map(([route, bucket]) => {
+  const entries = [...buckets.entries()]
+    .map(([key, bucket]) => {
       const codes = [...bucket.codes.entries()]
         .map(([code, turns]) => ({ code, turns }))
         .sort((left, right) => right.turns - left.turns || left.code.localeCompare(right.code))
       const { codes: _codes, ...rest } = bucket
-      return {
-        route,
+      return [key, {
         ...rest,
         failuresByCode: codes.slice(0, MAX_FAILURE_CODES),
         failureCodesOmitted: Math.max(0, codes.length - MAX_FAILURE_CODES),
-      }
+      }] as const
     })
-    .sort((left, right) => right.turns - left.turns || left.route.localeCompare(right.route))
-  return { routes, unattributedTurns }
+    .sort((left, right) => right[1].turns - left[1].turns || left[0].localeCompare(right[0]))
+  return { entries, unattributedTurns }
+}
+
+export function aggregateRouteMetrics(records: readonly RunTelemetryRecord[]): RouteMetricsReport {
+  const { entries, unattributedTurns } = aggregateByKey(records, (record) => record.route)
+  return {
+    routes: entries.map(([route, metrics]) => ({ route, ...metrics })),
+    unattributedTurns,
+  }
+}
+
+/** NA-01: per-preset aggregation over the same v1 ledger; null preset stays unattributed. */
+export function aggregateAgentPresetMetrics(records: readonly RunTelemetryRecord[]): AgentPresetMetricsReport {
+  const { entries, unattributedTurns } = aggregateByKey(records, (record) => record.agentPreset ?? null)
+  return {
+    presets: entries.map(([agentPreset, metrics]) => ({ agentPreset, ...metrics })),
+    unattributedTurns,
+  }
 }

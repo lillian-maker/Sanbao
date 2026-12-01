@@ -26,7 +26,7 @@ source: human+ai
 | 票据 | 阶段 | 前置依赖 | 并行锁点 / 规避边界 | 改动范围（链接 = 既有文件；反引号 = 新建文件） | 核心验收方式 |
 | --- | --- | --- | --- | --- | --- |
 | `MKB-01` | Phase A | 无 | **无锁冲突**（纯函数新建模块，不碰 `page.tsx`/`main/index.ts`/`DATA_FILES`/`L2`） | `` `M/extensions/mcp-config-codec.ts` ``、`` `M/extensions/mcp-metadata-store.ts` ``、`` `T/mcp-config-codec.spec.ts` `` | 纯单测覆盖 JSON `cwd`/`env`/`headers` 解析、`${credential:MCP_*}` 脱敏、`additionalWritableRoots` 黑名单拒绝 |
-| `MKB-02` | Phase A | 无 | **无锁冲突** | `` `assets/experts/expert-kb-recommendations.json` ``、`` `PE/expert-kb-protocol.ts` ``、`` `PE/mcp-tool-classifier.ts` ``、`` `T/mcp-tool-classifier.spec.ts` `` | 单测覆盖 53 位映射校验、`kb_agent_qa` 10+1 分级、`kb_nativo` 4+1 分级、未知工具 fail-closed 为 `write` |
+| `MKB-02` | Phase A（**`done`** · Wave 2B Part 2） | 无 | **无锁冲突** | `` `assets/experts/expert-kb-recommendations.json` ``、`` `PE/expert-kb-protocol.ts` ``、`` `PE/mcp-tool-classifier.ts` ``、`` `T/mcp-tool-classifier.spec.ts` `` | 单测覆盖 53 位映射校验、`kb_agent_qa` 10+1 分级、`kb_nativo` 4+1 分级、未知工具 fail-closed 为 `write` |
 | `MKB-03` | Phase A | `MKB-01`, `MKB-02` | **无锁冲突**（独立组件与独立样式 `styles-mcp.ts`，不改 `styles.ts`） | `` `D/extensions/mcp-form-v2.tsx` ``、`` `D/extensions/mcp-preset-templates.ts` ``、`` `D/extensions/styles-mcp.ts` ``、`` `T/desktop-mcp-form-v2.spec.tsx` `` | 组件单测覆盖双库一键模板、`cwd`/`headers` JSON 无损导入、密码掩码、`additionalWritableRoots` 与探测态 |
 | `MKB-04` | Phase A | `MKB-02` | **无锁冲突**（独立渲染子模块，暂不挂主壳） | `` `D/experts/expert-knowledge-panel.tsx` ``、`` `D/composer/composer-knowledge-submenu.tsx` ``、`` `T/desktop-expert-kb-ui.spec.tsx` `` | 组件单测覆盖专家绑定切换、Composer「资料 › 知识库」子菜单多选与状态徽章 |
 | `MKB-05` | Phase B | `MKB-01` + 并行收口 | 占 **`DATA_FILES`** 登记 + **`protocol.ts`**（不碰 L2 HTTP 矩阵） | [data-files.ts](../../apps/sage-shell/src/persistence/data-files.ts)、[protocol.ts](../../apps/sage-shell/src/protocol.ts)、[bridge-endpoints.ts](../../apps/sage-shell/src/host/bridge-endpoints.ts)、[instance-credential.ts](../../apps/sage-shell/src/main/authority/instance-credential.ts)、[mcp.ts](../../apps/sage-shell/src/main/extensions/mcp.ts)、[sage-seatbelt.ts](../../apps/sage-shell/src/profile/sage-seatbelt.ts)、`` `T/mcp-bridge-seatbelt.spec.ts` `` | 集成单测覆盖 `MCP_*` write-only 写入、`mcp/probe` 试跑、Seatbelt 与原配置解耦及 `$SAGE_ROOT` 拒绝 |
@@ -60,8 +60,9 @@ source: human+ai
 
 ---
 
-### `MKB-02` · 工具分层分类器、53 专家默认推荐表与精简规程模板
+### `MKB-02` · 工具分层分类器、53 专家默认推荐表与精简规程模板（`done` · Wave 2B Part 2 已落地）
 
+- **状态**：`done`（2026-12-01 Wave 2B Part 2 落地实现 20 席专家推荐表、`classifyMcpToolClass` 严格 fail-closed 分类器及有界 `<mcp_knowledge_protocol>` 模板，单测与 `expert-registry-bundles` 门禁通过）。
 - **目标**：建立静态可读的 53 位专家知识库默认推荐表、两套知识库运行时精简规程与严格 fail-closed 的 MCP 工具三分层分类器。
 - **文件范围**：
   - 新增 `assets/experts/expert-kb-recommendations.json`

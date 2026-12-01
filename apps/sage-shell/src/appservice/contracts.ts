@@ -2254,6 +2254,8 @@ export interface SessionChannelStatus {
   } | null
   /** A17: the session's own model selection, from the same projection payload. */
   readonly modelSelection?: { readonly provider: string, readonly model: string } | null
+  /** NA-01: the active session preset from persisted session header (with send fallback). */
+  readonly agentPreset?: string | null
   /** ADR-0493 D13 (A02): heuristic context composition (system / tools / messages), an estimate. */
   readonly contextBreakdown?: {
     readonly systemTokens: number

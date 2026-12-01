@@ -55,6 +55,8 @@ export interface PlaybookRuntimeWiringDeps {
   /** ADR-0493 D12: completion is read from the session log, never inferred from the ack. */
   readonly readStatus?: (request: { readonly matterRef: string }) => Promise<SessionChannelStatus>
   readonly resolveWorkspaceRoot?: () => string | undefined
+  /** NA-01: records one telemetry v1 row when a Playbook step observes a new terminal turn edge. */
+  readonly onTurnEnd?: (matterRef: string, status: SessionChannelStatus, meta?: { readonly agentPreset?: string | null }) => void
   /** Bound for one step's turn; injected by tests. */
   readonly turnTimeoutMs?: number
   readonly pollIntervalMs?: number
@@ -77,6 +79,7 @@ export function createPlaybookWiring(paths: SagePaths, runtime?: PlaybookRuntime
   const observeTurnEnd = async (
     matterRef: string,
     baseline: string | null,
+    fallbackAgentPreset: string | null,
   ): Promise<{ readonly state: 'completed', readonly sessionId: string | null, readonly replyText: string } | { readonly state: 'failed', readonly reason: string }> => {
     if (readStatus === undefined) return { state: 'failed', reason: 'completion-unobservable' }
     const deadline = Date.now() + turnTimeoutMs
@@ -90,6 +93,11 @@ export function createPlaybookWiring(paths: SagePaths, runtime?: PlaybookRuntime
       }
       if (status.state !== 'read') continue
       if (status.lastTurnEndEdge === null || status.lastTurnEndEdge === baseline) continue
+      try {
+        runtime?.onTurnEnd?.(matterRef, status, { agentPreset: fallbackAgentPreset })
+      } catch {
+        // Telemetry observation must not break Playbook step completion.
+      }
       const kind = status.lastTurnEnd
       if (kind !== 'completed') return { state: 'failed', reason: `turn-${kind ?? 'unknown'}` }
       if (status.reply.text === null || status.reply.text.trim() === '') {
@@ -143,9 +151,10 @@ export function createPlaybookWiring(paths: SagePaths, runtime?: PlaybookRuntime
             : await readStatus({ matterRef }).catch(() => undefined)
           const baseline = before !== undefined && before.state === 'read' ? before.lastTurnEndEdge : null
           const outcome = await runtime.send!({ matterRef, workspaceRoot, text })
+          const resolvedPreset = step.expertRef !== null ? normalizeExpertId(step.expertRef) : null
           if (outcome.state === 'accepted') {
             const ackRef = outcome.requestId ?? outcome.sessionId
-            const completion = await observeTurnEnd(matterRef, baseline)
+            const completion = await observeTurnEnd(matterRef, baseline, resolvedPreset)
             if (completion.state === 'completed') {
               if (step.role === 'verifier') {
                 const verdict = evaluateVerifierReply(completion.replyText)

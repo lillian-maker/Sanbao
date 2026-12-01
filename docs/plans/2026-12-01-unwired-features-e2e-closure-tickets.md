@@ -73,7 +73,8 @@ adr: ADR-0590
   2. 实现企业微信本地 Webhook 回调验签与 XML/JSON 消息解析适配器，对齐 `InboxPollMessage` 入账形状。
 - **验收判据**：单测验证非法路径拒收（复用 `adoptablePath`）、企微验签失败 401 拒绝与有效回调入账去重。
 
-### E2E-05 · 局域网手机审批桥 LAN opt-in 与标准 QR SVG 编码器
+### E2E-05 · 局域网手机审批桥 LAN opt-in 与标准 QR SVG 编码器（`done` · Wave 2B Part 2 已落地）
+- **状态**：`done`（2026-12-01 Wave 2B Part 2 落地：新增 `qr-svg.ts` 零依赖 V1–10 编码器，更新 `mobile-approval-bridge.ts` 支持 `allowLan`、RFC1918 私网检测、安全回退 loopback 与 `lanEnabled`/`qrSvg` 输出；真机扫描待实机验收）。
 - **映射条目**：A11
 - **前置依赖**：无（Phase A）
 - **涉及文件**：

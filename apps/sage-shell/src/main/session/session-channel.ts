@@ -402,6 +402,7 @@ const ROUTE_UNUSABLE_CODES = new Set([
   }
 
   const commandRuns = new Map<string, string>()
+  const lastSentPresetByMatter = new Map<string, string>()
   return {
     ensureSession,
     commandOf: (requestId) => commandRuns.get(requestId),
@@ -453,7 +454,10 @@ const ROUTE_UNUSABLE_CODES = new Set([
           ? { state: 'unknown', code: 'session-binding-outcome-unknown' }
           : { state: 'refused', code: session.code }
       }
-      if (inferredPreset !== undefined) await applyRoutingChain(inferredPreset, session.sessionId)
+      if (inferredPreset !== undefined) {
+        if (inferredPreset.trim() !== '') lastSentPresetByMatter.set(input.matterRef, inferredPreset.trim())
+        await applyRoutingChain(inferredPreset, session.sessionId)
+      }
       if (input.requestId !== undefined && (input.requestId.trim() !== input.requestId || input.requestId === '' || input.requestId.length > 160)) {
         return { state: 'refused', code: 'session-request-id-invalid' }
       }
@@ -749,6 +753,7 @@ const ROUTE_UNUSABLE_CODES = new Set([
           }
         })(),
         tokenUsage: fold.tokenUsage, modelSelection: fold.modelSelection,
+        agentPreset: fold.agentPreset ?? lastSentPresetByMatter.get(input.matterRef) ?? null,
         contextBreakdown: fold.contextBreakdown,
         reply,
         transcript,

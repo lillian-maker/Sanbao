@@ -10,7 +10,9 @@
  * - `revoke()` immediately closes the HTTP listener and wipes all secrets from memory.
  */
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
+import { networkInterfaces } from 'node:os'
 import { randomBytes, randomInt, timingSafeEqual } from 'node:crypto'
+import { encodeQrSvg } from './qr-svg.js'
 
 export interface MobileApprovalItem {
   readonly requestId: string
@@ -21,6 +23,8 @@ export interface MobileApprovalItem {
 
 export interface MobileApprovalBridgeDeps {
   readonly host?: string
+  readonly allowLan?: boolean
+  readonly resolveLanAddress?: () => string | null
   readonly listPendingApprovals: () => Promise<readonly MobileApprovalItem[]> | readonly MobileApprovalItem[]
   readonly answerApproval: (request: {
     readonly requestId: string
@@ -35,6 +39,33 @@ export interface MobilePairingBridgeStatus {
   readonly pairingCode: string | null
   readonly expiresAt: string | null
   readonly paired: boolean
+  readonly lanEnabled?: boolean
+  readonly qrSvg?: string | null
+}
+
+function isPrivateLanIpv4(address: string): boolean {
+  const match = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/u.exec(address.trim())
+  if (match === null) return false
+  const octets = match.slice(1).map((part) => Number(part))
+  if (octets.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) return false
+  const [a, b] = octets
+  if (a === 10) return true
+  if (a === 172 && b !== undefined && b >= 16 && b <= 31) return true
+  if (a === 192 && b === 168) return true
+  return false
+}
+
+function detectPrivateLanIpv4(): string | null {
+  const interfaces = networkInterfaces()
+  for (const entries of Object.values(interfaces)) {
+    if (entries === undefined) continue
+    for (const entry of entries) {
+      if (entry.family === 'IPv4' && !entry.internal && isPrivateLanIpv4(entry.address)) {
+        return entry.address
+      }
+    }
+  }
+  return null
 }
 
 const MAX_BODY_BYTES = 8192
@@ -97,8 +128,11 @@ async function ans(id,out){await fetch('/api/approvals/answer',{method:'POST',he
 </script></body></html>`
 
 export function createMobileApprovalBridge(deps: MobileApprovalBridgeDeps) {
-  const host = deps.host ?? '127.0.0.1'
+  const loopbackHost = deps.host ?? '127.0.0.1'
   const nowMs = deps.nowMs ?? (() => Date.now())
+  let activeBindHost: string | null = null
+  let activeAdvertiseHost: string = loopbackHost
+  let activeLanEnabled = false
 
   let server: Server | null = null
   let port: number | null = null
@@ -163,37 +197,63 @@ export function createMobileApprovalBridge(deps: MobileApprovalBridgeDeps) {
     sendJson(res, 404, { ok: false, code: 'not-found' })
   }
 
-  const startServer = (): Promise<number> => new Promise((resolve, reject) => {
-    if (server !== null && port !== null) { resolve(port); return }
-    const srv = createServer((req, res) => { void handleRequest(req, res) })
-    srv.once('error', reject)
-    srv.listen(0, host, () => {
-      const addr = srv.address()
-      if (addr === null || typeof addr === 'string') {
-        srv.close()
-        reject(new Error('mobile-bridge-bind-failed'))
-        return
+  const resolveBindEndpoint = (): { bindHost: string; advertiseHost: string; lanEnabled: boolean } => {
+    if (deps.allowLan === true && deps.host === undefined) {
+      const candidate = (deps.resolveLanAddress ?? detectPrivateLanIpv4)()
+      if (candidate !== null && isPrivateLanIpv4(candidate)) {
+        return { bindHost: '0.0.0.0', advertiseHost: candidate.trim(), lanEnabled: true }
       }
-      server = srv
-      port = addr.port
-      resolve(addr.port)
+    }
+    return { bindHost: loopbackHost, advertiseHost: loopbackHost, lanEnabled: false }
+  }
+
+  const startServer = async (bindHost: string): Promise<number> => {
+    if (server !== null && port !== null) {
+      if (activeBindHost === bindHost) return port
+      const previous = server
+      server = null
+      port = null
+      activeBindHost = null
+      await new Promise<void>((resolve) => { previous.close(() => resolve()) })
+    }
+    return new Promise((resolve, reject) => {
+      const srv = createServer((req, res) => { void handleRequest(req, res) })
+      srv.once('error', reject)
+      srv.listen(0, bindHost, () => {
+        const addr = srv.address()
+        if (addr === null || typeof addr === 'string') {
+          srv.close()
+          reject(new Error('mobile-bridge-bind-failed'))
+          return
+        }
+        server = srv
+        port = addr.port
+        activeBindHost = bindHost
+        resolve(addr.port)
+      })
     })
-  })
+  }
 
   return {
     async mintPairing(fixedCode?: string): Promise<MobilePairingBridgeStatus> {
-      const boundPort = await startServer()
+      const endpoint = resolveBindEndpoint()
+      const boundPort = await startServer(endpoint.bindHost)
+      activeAdvertiseHost = endpoint.advertiseHost
+      activeLanEnabled = endpoint.lanEnabled
       pairingCode = fixedCode !== undefined && /^\d{6}$/u.test(fixedCode)
         ? fixedCode
         : String(randomInt(100_000, 1_000_000))
       sessionToken = null
       expiresAtMs = nowMs() + PAIRING_TTL_MS
+      const url = `http://${activeAdvertiseHost}:${String(boundPort)}`
       return {
         running: true,
-        url: `http://${host}:${String(boundPort)}`,
+        url,
         pairingCode,
         expiresAt: new Date(expiresAtMs).toISOString(),
         paired: false,
+        lanEnabled: activeLanEnabled,
+        qrSvg: encodeQrSvg(url),
       }
     },
 
@@ -201,25 +261,47 @@ export function createMobileApprovalBridge(deps: MobileApprovalBridgeDeps) {
       pairingCode = null
       sessionToken = null
       expiresAtMs = null
+      activeBindHost = null
+      activeAdvertiseHost = loopbackHost
+      activeLanEnabled = false
       const current = server
       server = null
       port = null
       if (current !== null) {
         await new Promise<void>((resolve) => { current.close(() => resolve()) })
       }
-      return { running: false, url: null, pairingCode: null, expiresAt: null, paired: false }
+      return {
+        running: false,
+        url: null,
+        pairingCode: null,
+        expiresAt: null,
+        paired: false,
+        lanEnabled: false,
+        qrSvg: null,
+      }
     },
 
     status(): MobilePairingBridgeStatus {
       if (server === null || port === null || isExpired()) {
-        return { running: false, url: null, pairingCode: null, expiresAt: null, paired: false }
+        return {
+          running: false,
+          url: null,
+          pairingCode: null,
+          expiresAt: null,
+          paired: false,
+          lanEnabled: false,
+          qrSvg: null,
+        }
       }
+      const url = `http://${activeAdvertiseHost}:${String(port)}`
       return {
         running: true,
-        url: `http://${host}:${String(port)}`,
+        url,
         pairingCode,
         expiresAt: expiresAtMs === null ? null : new Date(expiresAtMs).toISOString(),
         paired: sessionToken !== null,
+        lanEnabled: activeLanEnabled,
+        qrSvg: encodeQrSvg(url),
       }
     },
   }
