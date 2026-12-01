@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { readDesktopState, type DesktopMatterList } from '../client/client.js'
 import type { Page } from '../desktop-home-content.js'
 import { Icon, type DesktopIconName } from '../ui/icons.js'
+import { PageHeader } from '../ui/page-header.js'
 import { writeDesktopDomainTicket, writeDesktopNotification, type DesktopNotification } from '../lifecycle-actions.js'
 import { explainRefusal } from '../ui/reason-copy.js'
 import { formatRelativeTime } from '../ui/relative-time.js'
@@ -164,19 +165,16 @@ export function NotificationCenterPage({ list, navigate, onOpenMatter, onRefresh
 
   const pendingActions = list?.state === 'read' ? list.counts.action : 0
 
-  return <section className="welcome-content partition-page" aria-label="通知中心">
-    <header className="partition-header">
-      <div>
-        <h1>通知中心</h1>
-        <p className="page-note">任务进展、服务状态和系统消息出现在这里；已读状态保存在本设备。</p>
-      </div>
-      <div className="page-tabs">
+  return <section className="welcome-content partition-page notifications-page" aria-label="通知中心">
+    <PageHeader
+      title="通知中心"
+      subtitle="任务进展、服务状态和系统消息出现在这里；已读状态保存在本设备。"
+      secondaryActions={<div className="page-tabs">
         <button type="button" className="text-button" aria-label="全部已读" disabled={busy || ledger.state !== 'read' || unread === 0}
           onClick={() => { void markAllRead() }}>全部已读</button>
         <button type="button" className="text-button" aria-label="通知设置" onClick={() => navigate('账号与设置', 'notifications')}>通知设置</button>
-        <button type="button" className="text-button" aria-label="返回任务输入" onClick={() => navigate('新任务')}>返回任务输入</button>
-      </div>
-    </header>
+      </div>}
+    />
     <div className="page-tabs" role="tablist" aria-label="通知分类">
       {FILTERS.map(entry => {
         const count = countOf(entry.id)

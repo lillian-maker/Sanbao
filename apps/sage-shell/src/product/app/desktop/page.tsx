@@ -36,7 +36,6 @@ import { AutomationPage, KnowledgePage } from './knowledge/observed-pages.js'
 import { explainRefusal } from './ui/reason-copy.js'
 import { DESKTOP_COPY } from './ui/copy-catalog.js'
 import { AllTasksEntry } from './session/all-tasks-entry.js'
-import { CollaborationPage } from './knowledge/collaboration-page.js'
 import { MatterPartitionPage } from './matter/matter-partition-page.js'
 import { ExpertNetworkPage, ExpertTeamsPage } from './experts/expert-teams-page.js'
 import { NewExpertWizardPage } from './experts/new-expert-wizard-page.js'
@@ -540,13 +539,7 @@ export function DesktopPage({
               {...(credentialGuide === undefined ? {} : { credentialGuide })}
               {...(quickStartView === undefined ? {} : { quickStart: quickStartView })}
               {...(onboardingProfile === undefined ? {} : { onboardingProfile })}
-              {...homeMatterSections(state, () => setPage('收件'), () => setPage('进行中'), openMatterFromHome)}
-              resumableMatters={state.kind === 'read' && (state.activeContext?.state === 'inactive' || composing) && state.matterList?.state === 'read' && state.matterLinks?.state === 'read'
-                ? state.matterList.items
-                    .filter((item) => item.lifecycle === 'active' && item.matterRef !== null && item.matterRef !== '' && state.matterLinks!.links.some((l) => l.matterRef === item.matterRef && l.isDefault))
-                    .map((item) => ({ matterRef: item.matterRef!, title: item.title }))
-                : []}
-              onResumeMatter={openMatterFromHome} />
+              {...homeMatterSections(state, () => setPage('收件'), () => setPage('进行中'), openMatterFromHome)} />
             : <DesktopSessionView title={session.title} execution={session.execution} lastTurnEnd={session.lastTurnEnd}
               paused={session.paused} streamBroken={session.streamBroken} messages={session.messages}
               turns={session.turns}
@@ -714,9 +707,16 @@ export function DesktopPage({
                 return null
               }}
             />
-          : page === '全部任务'
-            ? <AllTasksEntry state={state} navigate={navigate} onRetry={retry} onChanged={refreshNow}
-              openMatter={openMatterFromRoster} onRestoreMatter={restoreMatterFromRoster} />
+          : page === '全部任务' || page === '协作'
+            ? <AllTasksEntry state={state} initialTab={page === '协作' ? 'collaboration' : 'tasks'}
+              navigate={navigate} onRetry={retry} onChanged={refreshNow}
+              openMatter={openMatterFromRoster} onRestoreMatter={restoreMatterFromRoster}
+              onCarryToSession={(collabText) => {
+                changeDraft(draft.trim() === '' ? collabText : `${draft}\n${collabText}`)
+                setNotice('已将协作项填入会话草稿，确认后可发送。')
+                setComposeNew(false)
+                setPage('新任务')
+              }} />
           : page === '通知中心'
             ? <NotificationCenterPage list={state.kind === 'read' ? state.matterList : undefined} navigate={navigate} onRefresh={refreshNow}
               {...(state.kind === 'read' && state.matterList?.state === 'read' && state.activeContext?.contextGeneration !== undefined
@@ -724,15 +724,6 @@ export function DesktopPage({
                 : {})} />
           : page === '用量与账单'
             ? <UsageBillingPage usage={state.kind === 'read' ? state.usage : undefined} {...(state.kind === 'read' && state.usageTokens !== undefined ? { tokens: state.usageTokens } : {})} {...(state.kind === 'read' && state.localTokenLimits !== undefined ? { localTokenLimits: state.localTokenLimits } : {})} onRefreshState={() => { void refreshNow() }} navigate={navigate} settings={settingsController} />
-          : page === '协作'
-            ? <CollaborationPage
-              onChanged={refreshNow}
-              onCarryToSession={(collabText) => {
-                changeDraft(draft.trim() === '' ? collabText : `${draft}\n${collabText}`)
-                setNotice('已将协作项填入会话草稿，确认后可发送。')
-                { setComposeNew(false); setPage('新任务') }
-              }}
-              {...(state.kind === 'read' && state.readoutCollaboration !== undefined ? { readoutCollaboration: state.readoutCollaboration } : {})} />
           : page === '自动化'
             ? <AutomationPage onBack={() => navigate('新任务')} onOpenOrchestration={() => navigate('编排视图')}
               {...(state.kind === 'read' && state.workspaces !== undefined && state.workspaces.state === 'read'

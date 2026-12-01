@@ -84,9 +84,6 @@ body:has(#sage-trial-banner) .sage-desktop.product-window { padding-top: 36px; }
 .sage-desktop .sg-task-kicker { font-size: 13px; color: var(--sage-faint); text-align: center; }
 .sage-desktop .tree-stamp { width: 44px; flex-shrink: 0; display: flex; justify-content: center; color: var(--sage-brand); }
 .sage-desktop .tree-stamp svg { display: block; width: 100%; height: auto; }
-.sage-desktop .workspace-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 16px; }
-.sage-desktop .workspace-chip { display: inline-flex; align-items: center; gap: 8px; padding: 8px 12px; border: 1px solid var(--sage-border); border-radius: 999px; background: var(--sage-surface); color: var(--sage-muted); font-size: 12px; }
-.sage-desktop .workspace-chip[aria-current="true"] { border-color: var(--sage-brand-border); background: var(--sage-bubble); color: var(--sage-ink); font-weight: 500; }
 .sage-desktop .activity-card { padding: var(--sage-density-card-padding); border: 1px solid var(--sage-border); border-radius: var(--sage-radius); background: var(--sage-surface); }
 .sage-desktop .home-composer { width: min(1360px, calc(100% - 56px)); margin: 0 auto 24px; flex-shrink: 0; }
 .sage-desktop .home-composer > p { text-align: center; font-size: 12px; color: var(--sage-faint); margin-top: 12px; }

@@ -296,7 +296,11 @@ describe('notification centre (frame 61 / R10)', () => {
     records = [notificationItem('n1', 'task', { title: '构建完成' })]
     const container = await mount(withState({ matterList: LIST }))
     await click(button(container, '通知中心'))
-    expect(section(container, '通知中心')?.textContent).toContain('另有 1 项待处理事项。')
+    const center = section(container, '通知中心')!
+    expect(center.classList.contains('notifications-page')).toBe(true)
+    expect(center.querySelector('.sg-page-header')).not.toBeNull()
+    expect(center.querySelector('button[aria-label="返回任务输入"]')).toBeNull()
+    expect(center.textContent).toContain('另有 1 项待处理事项。')
     await click(button(container, '前往收件页'))
     expect(section(container, '收件')).not.toBeNull()
   })
@@ -390,6 +394,8 @@ describe('usage and billing (frames 62-66)', () => {
     expect(text).toContain('在线账单、发票申请和充值即将推出')
     expect(text).toContain('本地用量预估')
     expect(text).not.toMatch(/¥|CNY|USD|\$\d/)
+    expect(section(container, '用量与账单')?.querySelector('.sg-page-header')).not.toBeNull()
+    expect(section(container, '用量与账单')?.querySelector('button[aria-label="返回首页"]')).toBeNull()
   })
 })
 

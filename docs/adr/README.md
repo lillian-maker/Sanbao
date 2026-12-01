@@ -4,6 +4,7 @@
 
 | 编号 | 标题 | 状态 | 决策记录 |
 | --- | --- | --- | --- |
+| ADR-0595 | `SUI-07` 首页静息聚焦与可折叠开工计划（`HomeAttentionCard` 直传活跃组、删除 `.workspace-chips`、`sg-kickoff-plan-fold` 原生 `<details>`、flex `order: 7`）与 `SUI-08` Zone 2 分区重构及协作收编（`PageHeader`、`TaskRow`＋防双框、收件 `InboxChannelsDrawer`、成果双 Tab、`全部任务`/`协作` 合流、5 页去返回按钮），落实 [ADR-0589](ADR-0589.md) Zone 1/2。 | accepted（2026-12-02） | [Note](../notes/implemented/surface/2026-12-01-sui07-sui08-home-focus-and-workflow-consolidation.md) |
 | ADR-0576 | slash 命令 attempt 由自身持久化的 `command/done` 闭合（方案 b）：Host `commands/execute` 回传精确 `commandId`，新增只读端点 `session/durable-command`，`session-command-close.ts` 页面与存储两次核对后写闭合事件，send reconcile 在回合执行检查后调用；`isIdleFirstSend` 不再把 `context` 占位当阻塞。 | accepted（2026-11-30） | [Note](../notes/implemented/architecture/2026-11-30-slash-command-attempt-closure.md) |
 | ADR-0577 | 原子写 bytes primitive 与 sealed/预序列化族归一：`writeAtomicBytes0600` 逐字节写入不重序列化不加换行；13 个文件迁移；封缄求值保留在写失败折叠边界内；schedule bindings 收敛 canonical 字节形状；`ATOMIC_WRITE_DEBT` 18→5 | [Note](../notes/implemented/architecture/2026-11-30-atomic-write-bytes-family.md) |
 | ADR-0578 | O_NOFOLLOW 硬化归一与 trial-root-marker 永久例外：canonical 统一 openSync O_NOFOLLOW；knowledge-store 3 写点字节不变迁移；profile 层规则下 canonical 不可达，marker 登记 ATOMIC_WRITE_EXCEPTIONS；债务 5→3 | [Note](../notes/implemented/architecture/2026-11-30-atomic-write-nofollow-hardening.md) |

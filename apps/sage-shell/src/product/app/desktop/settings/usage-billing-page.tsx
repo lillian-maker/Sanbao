@@ -5,6 +5,7 @@ import type { Page } from '../desktop-home-content.js'
 import { ParameterField } from '../composer/parameter-field.js'
 import type { SettingsController, SettingsControllerSnapshot } from './settings-controller.js'
 import { DESKTOP_COPY } from '../ui/copy-catalog.js'
+import { PageHeader } from '../ui/page-header.js'
 import { decideUsageAlert, usageAlertSentence } from './usage-alert.js'
 
 /** 用量与账单（帧 62/63）。
@@ -193,15 +194,9 @@ function LocalTokenLimitsCard({ localTokenLimits, settings, onRefreshState }: {
   </section>
 }
 
-export function UsageBillingPage({ usage, tokens, localTokenLimits, onRefreshState, navigate, settings }: { readonly usage: DesktopUsage | undefined, readonly tokens?: DesktopUsageTokens, readonly localTokenLimits?: DesktopLocalTokenLimits, readonly onRefreshState?: () => void, readonly navigate: (page: Page) => void, readonly settings?: SettingsController }): ReactNode {
+export function UsageBillingPage({ usage, tokens, localTokenLimits, onRefreshState, settings }: { readonly usage: DesktopUsage | undefined, readonly tokens?: DesktopUsageTokens, readonly localTokenLimits?: DesktopLocalTokenLimits, readonly onRefreshState?: () => void, readonly navigate?: (page: Page) => void, readonly settings?: SettingsController }): ReactNode {
   return <section className="welcome-content partition-page" aria-label={DESKTOP_COPY.settings.usageTitle}>
-    <header className="partition-header">
-      <div>
-        <h1>{DESKTOP_COPY.settings.usageTitle}</h1>
-        <p className="page-note">{DESKTOP_COPY.settings.usageSubtitle}</p>
-      </div>
-      <button type="button" className="text-button" aria-label={DESKTOP_COPY.common.backHome} onClick={() => navigate('新任务')}>{DESKTOP_COPY.common.backHome}</button>
-    </header>
+    <PageHeader title={DESKTOP_COPY.settings.usageTitle} subtitle={DESKTOP_COPY.settings.usageSubtitle} />
     <div className="usage-cards">
       <section className="usage-card" aria-label="本期额度">
         <h2>本期额度</h2>

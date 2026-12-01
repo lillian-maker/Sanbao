@@ -1,9 +1,9 @@
 import { useState, type ReactNode } from 'react'
+import { HomeAttentionCard, type HomeAttentionCardProps } from './matter/home-attention-card.js'
 import { DESKTOP_COPY } from './ui/copy-catalog.js'
 import { Icon } from './ui/icons.js'
 import type { InstanceCredentialSaveOutcome } from './settings/instance-credential.js'
 import { describeCredentialSaveFailure, describeKickoffPlanUnavailable } from './ui/reason-copy.js'
-import { formatRelativeTime } from './ui/relative-time.js'
 import type { KickoffPlan } from '../../../appservice/contracts.js'
 import type { KickoffPlanState } from './composer/quick-start.js'
 
@@ -81,7 +81,7 @@ function KickoffPlanSections({ plan }: { readonly plan: KickoffPlan }): ReactNod
   </div>
 }
 
-export function HomeContent({ suggest, resumableMatters = [], onResumeMatter, now = new Date(), quickStart, inProgress, needsAction, credentialGuide, onboardingProfile }: {
+export function HomeContent({ suggest, now = new Date(), quickStart, attention, credentialGuide, onboardingProfile }: {
   readonly suggest: (text: string) => void
   readonly quickStart?: QuickStartView
   readonly onboardingProfile?: {
@@ -97,26 +97,9 @@ export function HomeContent({ suggest, resumableMatters = [], onResumeMatter, no
     readonly onDismiss: () => void
     readonly onSave: (value: string) => Promise<InstanceCredentialSaveOutcome>
   }
-  /** Frame 03 「进行中 · N」: real matter-list rows only — title, linked workspace and the
-   *  last-update stamp. Figma's expert-action/progress/duration fields have no projection yet
-   *  and are not fabricated here. */
-  readonly inProgress?: {
-    readonly count: number
-    readonly items: readonly { readonly matterRef: string; readonly title: string; readonly workspaceTitle: string | null; readonly updatedAt: string }[]
-    readonly onViewAll: () => void
-    readonly onOpen: (matterRef: string) => void
-  }
-  /** W2 (2026-11-20): the `action` partition promoted to the home surface — matters waiting on
-   *  the user (待继续输入 / 尝试失败 / 尝试结果未知), not work in flight. Same row contract as
-   *  `inProgress` plus the pre-formatted trigger line; the section hides at zero like its sibling. */
-  readonly needsAction?: {
-    readonly count: number
-    readonly items: readonly { readonly matterRef: string; readonly title: string; readonly workspaceTitle: string | null; readonly triggerText: string | null; readonly updatedAt: string }[]
-    readonly onViewAll: () => void
-    readonly onOpen: (matterRef: string) => void
-  }
-  readonly resumableMatters?: readonly { readonly matterRef: string; readonly title: string }[]
-  readonly onResumeMatter?: (matterRef: string) => void
+  /** SUI-07 (ADR-0589 / ADR-0595): consolidated home attention slot backed by one `matterList`
+   *  projection (`action` + `in-progress`, capped at 4 visible rows inside `HomeAttentionCard`). */
+  readonly attention?: HomeAttentionCardProps
   readonly now?: Date
 }): ReactNode {
   // The card unmounts the moment the key is confirmed, so the "connected" line lives here.
@@ -159,7 +142,10 @@ export function HomeContent({ suggest, resumableMatters = [], onResumeMatter, no
               : quickStart.plan.state === 'unavailable'
                 // The code stays machine-readable; the sentence says what it means for the user.
                 ? <p className="sg-kickoff-plan-note" role="status" data-reason={quickStart.plan.code}>{describeKickoffPlanUnavailable(quickStart.plan.code)}</p>
-                : <KickoffPlanSections plan={quickStart.plan.plan} />}
+                : <details className="sg-kickoff-plan-fold">
+                  <summary>查看 AI 执行计划草案（7 项 · 可折叠）</summary>
+                  <KickoffPlanSections plan={quickStart.plan.plan} />
+                </details>}
             <div className="sg-kickoff-actions">
               <button type="button" className="text-button" onClick={quickStart.onCancel}>取消</button>
               <button type="button" className="primary-button" aria-label={DESKTOP_COPY.home.kickoffStart} onClick={quickStart.onStart}>{DESKTOP_COPY.home.kickoffStart}</button>
@@ -167,13 +153,6 @@ export function HomeContent({ suggest, resumableMatters = [], onResumeMatter, no
           </>
           : <p className="sg-kickoff-plan-note" role="status">{quickStart.phase === 'preparing' ? '正在准备确认卡…' : '正在创建任务并开始对话…'}</p>}
       </section>}
-    {resumableMatters.length > 0 && onResumeMatter !== undefined
-      ? <div className="workspace-chips" aria-label="继续已有事项">
-        {resumableMatters.map((item) => <button key={item.matterRef} type="button" className="workspace-chip"
-          aria-label={`恢复事项 ${item.title}`}
-          onClick={() => onResumeMatter(item.matterRef)}><Icon name="chat" size={16} />继续：{item.title}</button>)}
-      </div>
-      : null}
     {/* The confirmation card is the one thing to act on while it is open; examples step aside. */}
     {quickStart !== undefined ? null
       : <section className="welcome-suggestions" aria-label="试试这些">
@@ -185,41 +164,7 @@ export function HomeContent({ suggest, resumableMatters = [], onResumeMatter, no
           </button>)}
         </div>
       </section>}
-    {needsAction === undefined || needsAction.count === 0 ? null
-      : <section className="home-needs-action" aria-label="需要你处理">
-        <header className="home-action-head">
-          <h2>需要你处理 · {needsAction.count}</h2>
-          <button type="button" className="text-button" onClick={needsAction.onViewAll}>查看全部</button>
-        </header>
-        <ul className="home-action-list">
-          {needsAction.items.map((item) => <li key={item.matterRef}>
-            <button type="button" className="home-action-row" onClick={() => needsAction.onOpen(item.matterRef)}>
-              <strong>{item.title}</strong>
-              {item.triggerText === null ? null : <span className="page-note">{item.triggerText}</span>}
-              <span className="page-note">
-                {[item.workspaceTitle, formatRelativeTime(item.updatedAt)].filter((part) => part !== null && part !== '').join(' · ')}
-              </span>
-            </button>
-          </li>)}
-        </ul>
-      </section>}
-    {inProgress === undefined || inProgress.count === 0 ? null
-      : <section className="home-in-progress" aria-label="进行中">
-        <header className="home-in-progress-head">
-          <h2>进行中 · {inProgress.count}</h2>
-          <button type="button" className="text-button" onClick={inProgress.onViewAll}>查看全部</button>
-        </header>
-        <ul className="home-in-progress-list">
-          {inProgress.items.map((item) => <li key={item.matterRef}>
-            <button type="button" className="home-in-progress-row" onClick={() => inProgress.onOpen(item.matterRef)}>
-              <strong>{item.title}</strong>
-              <span className="page-note">
-                {[item.workspaceTitle, formatRelativeTime(item.updatedAt)].filter((part) => part !== null && part !== '').join(' · ')}
-              </span>
-            </button>
-          </li>)}
-        </ul>
-      </section>}
+    {attention === undefined ? null : <HomeAttentionCard {...attention} />}
   </div>
 }
 

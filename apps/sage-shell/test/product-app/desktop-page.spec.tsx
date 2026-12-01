@@ -1922,8 +1922,8 @@ describe('P7-O4 model label pre-read and P1 workspace deep links', () => {
     await settle()
     await settle()
     expect(setDefaultCalls).toEqual([{ action: 'set-default', provider: 'deepseek-official', model: 'deepseek-flash' }])
-    // Clicking the in-progress row while composing selects the matter and exits composing back to the session view.
-    const row = node<HTMLButtonElement>(container, '.home-in-progress-row')
+    // Clicking the in-progress row inside HomeAttentionCard while composing selects the matter and exits composing back to the session view.
+    const row = node<HTMLButtonElement>(container, '.home-attention-card button.sg-task-row-main')
     click(row)
     await settle()
     await settle()
@@ -1931,10 +1931,9 @@ describe('P7-O4 model label pre-read and P1 workspace deep links', () => {
     expect(container.querySelector('[aria-label="当前会话"]')).not.toBeNull()
   })
 
-  it('W2: 首页「需要你处理」呈现 action 分区事项、复用触发文案，并可进入事项会话', async () => {
-    // The action partition is the roster's "waiting on you" bucket; the home surface promotes it
-    // above 进行中 so a blocked matter is never below the fold. Rows reuse the partition page's
-    // trigger copy through the shared matter-trigger-copy module (one home, ADR-0009).
+  it('SUI-07 / W2: 首页通过「待关注事项」统一展示 action 与 in-progress 事项，隐藏旧恢复条并支持进入会话', async () => {
+    // HomeAttentionCard merges needsAction ahead of inProgress into one bounded slot without
+    // duplicating resumable chips above it.
     const selectCalls: unknown[] = []
     vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
       const body = init?.body === undefined ? undefined : JSON.parse(String(init.body))
@@ -1962,31 +1961,34 @@ describe('P7-O4 model label pre-read and P1 workspace deep links', () => {
         source: 'workspace-follow', state: 'read', reason: null,
         entries: [workspaceRow('ws-1', 0)], order: ['ws-1'], archivedSessions: 0, frames: 1, unapplied: 0,
       },
-      matterLinks: { state: 'read', links: [], trail: [] },
+      matterLinks: { state: 'read', links: [{ workspaceId: 'ws-1', matterRef: 'matter:act', isDefault: true }], trail: [] },
     })
     const { container } = mount(async () => read, signedInBootstrap)
     await settle()
     await settle()
-    const section = node(container, 'section[aria-label="需要你处理"]')
-    expect(section.textContent).toContain('需要你处理 · 1')
+    expect(container.querySelector('.workspace-chips')).toBeNull()
+    const section = node(container, 'section[aria-label="待关注事项"]')
+    expect(section.textContent).toContain('待关注事项')
+    expect(section.textContent).toContain('待我处理')
     expect(section.textContent).toContain('待继续输入×2')
     expect(section.textContent).toContain('主工作区')
-    expect(section.textContent).not.toContain('进行中的事项')
-    expect(node(container, 'section[aria-label="进行中"]').textContent).toContain('进行中 · 1')
-    click(node<HTMLButtonElement>(section, '.home-action-row'))
+    expect(section.textContent).toContain('进行中的事项')
+    expect(section.textContent).toContain('查看待处理（1）')
+    expect(section.textContent).toContain('查看进行中（1）')
+    click(node<HTMLButtonElement>(section, 'button.sg-task-row-main'))
     await settle()
     await settle()
     expect(selectCalls).toEqual([{ matterId: 'matter:act', expectedContextGeneration: 3 }])
   })
 
-  it('W2: 空 action 分区不渲染「需要你处理」分区', async () => {
+  it('SUI-07 / W2: 空待处理与进行中队列时隐藏「待关注事项」卡片', async () => {
     // signedInBootstrap arms the home-guide catalog pre-read; answer it with a refusal receipt
     // instead of the file's default undefined fetch (same convention as the sibling tests).
     vi.stubGlobal('fetch', vi.fn(async () => Response.json({ state: 'refused', code: 'unavailable' })))
     const { container } = mount(async () => homeRead(['ws-1']), signedInBootstrap)
     await settle()
     await settle()
-    expect(container.querySelector('section[aria-label="需要你处理"]')).toBeNull()
+    expect(container.querySelector('section[aria-label="待关注事项"]')).toBeNull()
   })
 
   it('W2c: 顶栏运行状态徽章如实反映 runtime 三态，点击进入帮助与诊断', async () => {
@@ -2141,13 +2143,17 @@ describe('P7-O4 model label pre-read and P1 workspace deep links', () => {
     click(button(container, '发送任务'))
     await settle()
     const card = node(container, '[aria-label="确认执行方案"]')
-    // 七段如实呈现 + AI 草稿标注；可编辑字段仍是交付物/责任方输入，不被计划文本覆盖。
+    // SUI-07: 七段计划收入原生可折叠 <details className="sg-kickoff-plan-fold">，默认折叠但 DOM 与文本完整保留，用户可点击展开。
+    const fold = node<HTMLDetailsElement>(card, 'details.sg-kickoff-plan-fold')
+    expect(fold.open).toBe(false)
     expect(card.textContent).toContain('AI 生成的计划草稿')
     for (const label of ['目标', '范围', '交付物', '约束', '验收清单', '能力缺口', '执行计划']) {
       expect(card.textContent).toContain(label)
     }
     expect(card.textContent).toContain('收集；分析；撰写')
     expect(node<HTMLInputElement>(card, 'input[aria-label="交付物"]').value).toBe('会话产出')
+    click(node<HTMLElement>(fold, 'summary'))
+    expect(fold.open).toBe(true)
   })
 
   it('Figma 帧 04: an unavailable kickoff plan names its code and never blocks the card', async () => {

@@ -2,12 +2,13 @@ import { useState, type ReactNode } from 'react'
 import type { DesktopArtifacts, DesktopMatterList, DesktopMatterListItem } from '../client/client.js'
 import { DeliverablesAssetLibrarySection } from '../session/deliverables-asset-library.js'
 import type { Page } from '../desktop-home-content.js'
-import { InboxChannelsSection } from '../inbox/inbox-channels-section.js'
-import { InboxMessagesSection, type InboxMatterOption } from '../inbox/inbox-messages-section.js'
+import { InboxChannelsDrawer } from '../inbox/inbox-channels-drawer.js'
+import type { InboxMatterOption } from '../inbox/inbox-messages-section.js'
+import { PageHeader } from '../ui/page-header.js'
 import { describeRosterUnavailable } from '../ui/reason-copy.js'
 import { MATTER_TRIGGER_LABEL } from './matter-trigger-copy.js'
-import { formatRelativeTime } from '../ui/relative-time.js'
 import { StatePanel } from '../ui/state-panel.js'
+import { TaskRow, type TaskRowBadge } from '../ui/task-row.js'
 
 /** 收件 / 进行中 / 成果 三页的单一实现家（ADR-0438 D1）。
  *
@@ -27,18 +28,16 @@ const PARTITION_COPY: Record<Partition, { readonly badge: string, readonly empty
   acceptance: { badge: '待验收', empty: '当前没有待验收的事项。' },
 }
 
-// Frame 47-49: the badges carry the shared semantic status colours, so the three partitions and the
-// three trigger kinds read at a glance instead of as identical grey chips.
-const PARTITION_TONE: Record<Partition, string> = {
-  action: 'settings-models-status-warn',
-  'in-progress': 'settings-models-status-ok',
-  acceptance: '',
+const PARTITION_TONE: Record<Partition, NonNullable<TaskRowBadge['tone']>> = {
+  action: 'warning',
+  'in-progress': 'success',
+  acceptance: 'default',
 }
 
-const TRIGGER_TONE: Record<string, string> = {
-  'attempt-unknown': 'settings-models-status-warn',
-  'attempt-failed': 'settings-models-status-bad',
-  'pending-inputs': 'settings-models-status-warn',
+const TRIGGER_TONE: Record<string, NonNullable<TaskRowBadge['tone']>> = {
+  'attempt-unknown': 'warning',
+  'attempt-failed': 'danger',
+  'pending-inputs': 'warning',
 }
 
 // Frame 48/49: four real selections — 全部 / 需要我决定 / @ 与指派 / 外部消息. The last two
@@ -79,42 +78,46 @@ export type MatterPartitionPageProps = {
 
 function Row({ item, onOpen }: { readonly item: DesktopMatterListItem, readonly onOpen?: () => void }): ReactNode {
   const openable = onOpen !== undefined && item.matterRef !== null && item.lifecycle === 'active'
-  const updated = formatRelativeTime(item.updatedAt)
-  const body = <>
-    <strong>{item.title}</strong>
-    {item.workspaceTitle === null || item.workspaceTitle === '' ? null
-      : <span className="page-note">{item.workspaceTitle}</span>}
-    <span className="matter-partition-links">
-      <span className={`control-item-badge ${PARTITION_TONE[item.partition]}`}>{PARTITION_COPY[item.partition].badge}</span>
-      {item.inbox === undefined ? null : <span className="control-item-badge" title={`来自 ${CHANNEL_LABEL[item.inbox.source.channelType] ?? item.inbox.source.channelType} · ${item.inbox.source.senderName}`}>
-        {`${CHANNEL_LABEL[item.inbox.source.channelType] ?? item.inbox.source.channelType} · ${item.inbox.source.senderName}`}
-      </span>}
-      {item.inbox?.assignee == null ? null : <span className="control-item-badge">指派给 {item.inbox.assignee}</span>}
-      {item.inbox?.delegate == null ? null : <span className="control-item-badge">交接自 {item.inbox.delegate}</span>}
-      {item.lifecycle === 'archived' ? <span className="control-item-badge">已归档</span> : null}
-      {item.triggers.map(trigger => <span key={`${trigger.kind}:${trigger.ref}`} className={`control-item-badge ${TRIGGER_TONE[trigger.kind] ?? ''}`}>
-        {trigger.count === null
-          ? MATTER_TRIGGER_LABEL[trigger.kind] ?? trigger.kind
-          : `${MATTER_TRIGGER_LABEL[trigger.kind] ?? trigger.kind}×${String(trigger.count)}`}
-      </span>)}
-    </span>
-    {updated === null && item.acceptanceCandidateCount === 0
-      ? null
-      : <small>
-        {updated === null ? null : <time dateTime={item.updatedAt} title={item.updatedAt}>{`更新于 ${updated}`}</time>}
-        {updated !== null && item.acceptanceCandidateCount > 0 ? ' · ' : null}
-        {item.acceptanceCandidateCount > 0 ? `候选成果 ${String(item.acceptanceCandidateCount)} 项` : null}
-      </small>}
-  </>
+  const allBadges: TaskRowBadge[] = [
+    { label: PARTITION_COPY[item.partition].badge, tone: PARTITION_TONE[item.partition] },
+  ]
+  for (const trigger of item.triggers) {
+    const triggerLabel = MATTER_TRIGGER_LABEL[trigger.kind] ?? trigger.kind
+    allBadges.push({
+      label: trigger.count === null ? triggerLabel : `${triggerLabel}×${String(trigger.count)}`,
+      tone: TRIGGER_TONE[trigger.kind] ?? 'warning',
+    })
+  }
+  if (item.inbox !== undefined) {
+    const channelName = CHANNEL_LABEL[item.inbox.source.channelType] ?? item.inbox.source.channelType
+    const sourceLabel = `${channelName} · ${item.inbox.source.senderName}`
+    allBadges.push({ label: sourceLabel, title: `来自 ${sourceLabel}` })
+  }
+  const routingParts = [
+    item.inbox?.assignee == null ? null : `指派给 ${item.inbox.assignee}`,
+    item.inbox?.delegate == null ? null : `交接自 ${item.inbox.delegate}`,
+  ].filter((part): part is string => part !== null)
+  if (routingParts.length > 0) {
+    allBadges.push({ label: routingParts.join(' · ') })
+  }
+  if (item.lifecycle === 'archived') {
+    allBadges.push({ label: '已归档' })
+  }
+  const trailingParts = [
+    ...allBadges.slice(3).map((badge) => badge.label),
+    ...(item.acceptanceCandidateCount > 0 ? [`候选成果 ${String(item.acceptanceCandidateCount)} 项`] : []),
+    ...(openable ? [] : [item.matterRef === null ? '事项尚未建立' : '当前不可进入']),
+  ]
   return <li className="matter-row partition-row" data-matter-partition={item.partition}>
-    {openable
-      // 全行可点：内容本身是按钮，键盘焦点落在同一处；不可进入的行保持纯文本。
-      ? <button type="button" className="partition-row-main" style={{ flex: 1, textAlign: 'start', padding: 0 }}
-        aria-label={`打开事项 ${item.title}`} onClick={onOpen}>{body}</button>
-      : <div className="partition-row-main">{body}</div>}
-    {openable
-      ? null
-      : <small className="partition-row-note">{item.matterRef === null ? '事项尚未建立' : '当前不可进入'}</small>}
+    <TaskRow
+      title={item.title}
+      workspaceTitle={item.workspaceTitle}
+      badges={allBadges.slice(0, 3)}
+      updatedAt={item.updatedAt}
+      ariaLabel={`打开事项 ${item.title}`}
+      {...(openable ? { onOpen } : {})}
+      {...(trailingParts.length === 0 ? {} : { trailing: <small className="partition-row-note">{trailingParts.join(' · ')}</small> })}
+    />
   </li>
 }
 
@@ -122,6 +125,8 @@ export function MatterPartitionPage({ page, title, note, list, navigate, onOpenM
   const copy = PARTITION_COPY[page]
   const [view, setView] = useState<PartitionView>('列表')
   const [filter, setFilter] = useState<InboxFilter>('全部')
+  const [channelsOpen, setChannelsOpen] = useState(false)
+  const [deliverableTab, setDeliverableTab] = useState<'matters' | 'library'>('matters')
   const partitionItems = list?.state === 'read' ? list.items.filter(item => item.partition === page) : []
   const items = page === 'action'
     ? partitionItems.filter(item => inboxFilterMatch(item, filter))
@@ -153,38 +158,49 @@ export function MatterPartitionPage({ page, title, note, list, navigate, onOpenM
         return [...map.entries()]
       })()
     : null
+  const viewTabs = <div className="page-tabs partition-views" role="tablist" aria-label="视图">
+    {VIEWS.map(option => <button key={option} type="button" role="tab" aria-selected={view === option}
+      className={view === option ? 'active' : ''} onClick={() => setView(option)}>{option}</button>)}
+  </div>
+  const headerSecondary = page === 'action'
+    ? <button type="button" className="text-button" aria-label="渠道接入" onClick={() => setChannelsOpen(true)}>渠道接入</button>
+    : page === 'acceptance'
+      ? <div className="page-tabs" role="tablist" aria-label="成果视图">
+        <button type="button" role="tab" aria-selected={deliverableTab === 'matters'}
+          className={deliverableTab === 'matters' ? 'active' : ''}
+          onClick={() => setDeliverableTab('matters')}>待验收事项</button>
+        <button type="button" role="tab" aria-selected={deliverableTab === 'library'}
+          className={deliverableTab === 'library' ? 'active' : ''}
+          onClick={() => setDeliverableTab('library')}>产物资产库</button>
+      </div>
+      : viewTabs
   return <section className="welcome-content partition-page" aria-label={title} data-partition={page}>
-    <header className="partition-header">
-      <div>
-        <h1>{title}{count === null ? null : <span className="partition-count">{String(count)}</span>}</h1>
-        <p className="page-note">{note}</p>
-      </div>
-      <div className="partition-actions">
-        {page === 'action'
-          ? <div className="page-tabs partition-filters" role="tablist" aria-label="收件筛选">
-            {INBOX_FILTERS.map(option => <button key={option} type="button" role="tab" aria-selected={filter === option}
-              className={filter === option ? 'active' : ''} onClick={() => setFilter(option)}>
-              {option}{filterCounts === null ? null : <span className="partition-filter-count">{String(filterCounts.get(option) ?? 0)}</span>}
-            </button>)}
-          </div>
-          : null}
-        <div className="page-tabs partition-views" role="tablist" aria-label="视图">
-          {VIEWS.map(option => <button key={option} type="button" role="tab" aria-selected={view === option}
-            className={view === option ? 'active' : ''} onClick={() => setView(option)}>{option}</button>)}
+    <PageHeader title={title} count={count} subtitle={note} secondaryActions={headerSecondary} />
+    {page === 'action'
+      ? <div className="sg-toolbar">
+        <div className="page-tabs partition-filters" role="tablist" aria-label="收件筛选">
+          {INBOX_FILTERS.map(option => <button key={option} type="button" role="tab" aria-selected={filter === option}
+            className={filter === option ? 'active' : ''} onClick={() => setFilter(option)}>
+            {option}{filterCounts === null ? null : <span className="partition-filter-count">{String(filterCounts.get(option) ?? 0)}</span>}
+          </button>)}
         </div>
-        <button type="button" className="text-button" aria-label="返回任务输入" onClick={() => navigate('新任务')}>返回任务输入</button>
+        {viewTabs}
       </div>
-    </header>
-    {page === 'action' ? <InboxMessagesSection matters={inboxMatters} /> : null}
-    {page === 'action' ? <InboxChannelsSection /> : null}
-    {page === 'acceptance' ? <DeliverablesAssetLibrarySection artifacts={artifacts} matterTitle={activeMatterTitle} onOpenArtifact={onOpenArtifact} onRestored={onArtifactRestored} /> : null}
-    {list === undefined || list.state === 'unavailable'
-      // A failed read is its own state, never an empty list: the sentence says so in the user's
-      // words and the reason code rides data-reason.
-      ? <StatePanel tone="unavailable" icon="refresh" reason={list?.code ?? 'matter-list-unavailable'}
-        {...describeRosterUnavailable(list?.code)}
-        {...(onRetry === undefined ? {} : { primary: { label: '重试', ariaLabel: '重新读取任务列表', onClick: onRetry } })} />
-      : items.length === 0
+      : page === 'acceptance' && deliverableTab === 'matters'
+        ? <div className="sg-toolbar">{viewTabs}</div>
+        : null}
+    {page === 'acceptance' && deliverableTab === 'library'
+      ? (artifacts === undefined || (artifacts.state === 'read' && artifacts.cards.length === 0)
+          ? <StatePanel tone="empty" icon="grid" title="还没有产物资产。" detail="事项产出的报告、表格与简报会汇总在这里。"
+            secondary={{ label: '查看待验收事项', ariaLabel: '查看待验收事项', onClick: () => setDeliverableTab('matters') }} />
+          : <DeliverablesAssetLibrarySection artifacts={artifacts} matterTitle={activeMatterTitle} onOpenArtifact={onOpenArtifact} onRestored={onArtifactRestored} />)
+      : list === undefined || list.state === 'unavailable'
+        // A failed read is its own state, never an empty list: the sentence says so in the user's
+        // words and the reason code rides data-reason.
+        ? <StatePanel tone="unavailable" icon="refresh" reason={list?.code ?? 'matter-list-unavailable'}
+          {...describeRosterUnavailable(list?.code)}
+          {...(onRetry === undefined ? {} : { primary: { label: '重试', ariaLabel: '重新读取任务列表', onClick: onRetry } })} />
+        : items.length === 0
           ? filtered
             ? <StatePanel tone="empty" icon="grid" title="当前筛选下没有事项。" detail="清除筛选可以回到全部待办。"
               secondary={{ label: '清空筛选', ariaLabel: '清空收件筛选', onClick: () => setFilter('全部') }} />
@@ -205,5 +221,6 @@ export function MatterPartitionPage({ page, title, note, list, navigate, onOpenM
                 </ul>
               </section>)}
             </div>}
+    {page === 'action' ? <InboxChannelsDrawer open={channelsOpen} onClose={() => setChannelsOpen(false)} matters={inboxMatters} /> : null}
   </section>
 }

@@ -23397,6 +23397,32 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0595",
+      "title": "ADR-0595 · SUI-07 首页静息聚焦任务舱与 SUI-08 Zone 2 工作流分区重构与收编",
+      "status": "accepted（2026-12-02）",
+      "date": "2026-12-02",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "SUI-07落地ADR-0589 Zone 1：home-matter-sections.ts改为向HomeAttentionCard直传完整活跃action与in-progress项（去掉page.tsx内联resumableMatters），desktop-home-content.tsx删除.workspace-chips与双卡拆分为单HomeAttentionCard并将KickoffPlanSections收进默认折叠原生<details className=\"sg-kickoff-plan-fold\">，styles-shell.ts显式指定.home-attention-card flex order:7并清理死规则。",
+          "constraints": [
+            "HomeAttentionCard必须拥有styles-shell.ts中的flex order:7定位，禁止因display:contents回到order:0而越位到问候语或输入框上方",
+            "sg-kickoff-plan-fold在确认卡初始渲染必须保持default-closed（open===false）且完整保留DOM内七段AI草稿文本",
+            "desktop-home-content.tsx保留.welcome-suggestions与requiredHomeTokens（试试这些）保活"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "SUI-08落地ADR-0589 Zone 2：matter-partition-page.tsx统一PageHeader、TaskRow（超3徽标路由/成果说明外溢trailing并用:has(> .sg-task-row)防双重边框）、收件InboxChannelsDrawer与成果双Tab；all-tasks-page.tsx/entry.tsx通过PageHeader与「事项/项目与工单」双Tab收编CollaborationPage并合并page.tsx路由；notification-center-page.tsx与usage-billing-page.tsx统一PageHeader并去冗余返回按钮。",
+          "constraints": [
+            "收件页在非action分区或drawer关闭态禁止在页面主文档流渲染InboxMessagesSection/InboxChannelsSection",
+            "AllTasksPage模式Tab「项目与工单」必须保留aria-label=\"查看项目与工单\"且page==='全部任务'||page==='协作'同归AllTasksEntry同步initialTab",
+            "禁止在本票触碰workspace-and-matter-pages.tsx（WSX-07）及非SUI-08的搜索/自动化返回按钮"
+          ]
+        }
+      ]
     }
   ]
 }

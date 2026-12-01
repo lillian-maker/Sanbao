@@ -153,8 +153,6 @@ body:has(#sage-trial-banner) .sage-desktop.product-window { padding-top: 0; }
 .sage-desktop .home-page:has(.welcome-content.sg-home) { height: 100dvh; max-height: 100dvh; overflow: hidden auto; justify-content: safe center; gap: 16px; padding: 56px 0 24px; box-sizing: border-box; }
 .sage-desktop .home-page:has(.welcome-content.sg-home) .shell-topline { position: absolute; top: 0; left: 0; right: 0; z-index: 5; padding: 16px 16px 0; }
 .sage-desktop .welcome-content.sg-home .tree-stamp { width: 32px; }
-.sage-desktop .welcome-content.sg-home .workspace-chips { margin: 0; gap: 8px; align-items: center; }
-.sage-desktop .welcome-content.sg-home .workspace-chip { padding: 4px 12px; font-size: 11px; }
 .sage-desktop .home-page .home-composer { max-width: 760px; margin: 0 auto; }
 .sage-desktop .home-page:has(.welcome-content.sg-home) .composer-toolbar { margin-top: 4px; min-height: 37px; }
 .sage-desktop .home-page:has(.welcome-content.sg-home) .composer-local-note { margin-top: 4px; padding-top: 4px; font-size: 11px; line-height: 1.3; }
@@ -179,15 +177,6 @@ body:has(#sage-trial-banner) .sage-desktop.product-window { padding-top: 0; }
 .sage-desktop .suggestion-icon { display: grid; place-items: center; width: 20px; height: 20px; flex-shrink: 0; color: var(--sage-faint); }
 .sage-desktop .suggestion-copy { display: grid; gap: 4px; min-width: 0; }
 .sage-desktop .suggestion-copy strong { font-size: 13px; font-weight: 500; color: var(--sage-ink); }
-.sage-desktop .home-in-progress { margin-top: 16px; }
-.sage-desktop .home-in-progress-head { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 8px; }
-.sage-desktop .home-in-progress-head h2 { margin: 0; font-size: 12px; font-weight: 500; color: var(--sage-faint); }
-.sage-desktop .home-in-progress-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
-.sage-desktop .home-in-progress-row { display: grid; gap: 4px; width: 100%; padding: 8px 12px; border: 1px solid var(--sage-border); border-radius: 10px; background: var(--sage-surface); color: var(--sage-ink); text-align: left; }
-.sage-desktop .home-in-progress-row:hover:not(:disabled) { border-color: var(--sage-border-tertiary); background: var(--sage-bubble); }
-.sage-desktop .home-in-progress-row:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--sage-focus); }
-.sage-desktop .home-in-progress-row strong { font-size: 13px; font-weight: 500; }
-.sage-desktop .home-in-progress-row .page-note { font-size: 12px; }
 
 /* Sidebar: Figma final (S003/S027) — 256px rail, 34px nav rows r6, 36px 新任务 card r10. */
 .sage-desktop .product-sidebar .sidebar-top { height: 42px; padding: 16px 12px 0; }
@@ -247,7 +236,6 @@ body:has(#sage-trial-banner) .sage-desktop.product-window { padding-top: 0; }
 .sage-desktop .all-tasks-batch-confirm { display: flex; flex-direction: column; gap: 8px; padding: 12px 16px; border: 1px solid var(--sage-border); border-radius: 10px; background: var(--sage-surface); font-size: 13px; color: var(--sage-muted); }
 .sage-desktop .all-tasks-batch-confirm p { margin: 0; }
 .sage-desktop .all-tasks-batch-receipt { margin: 8px 0 0; font-size: 12px; color: var(--sage-faint); }
-.sage-desktop .all-tasks-footer { display: flex; align-items: center; gap: 8px; }
 
 /* R5 / frame 08: each candidate row carries two verdict actions; the return form spans the row. */
 .sage-desktop .delivery-candidate { flex-wrap: wrap; }

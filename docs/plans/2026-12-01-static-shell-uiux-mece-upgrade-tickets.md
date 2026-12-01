@@ -33,8 +33,8 @@ source: human+ai
 | `SUI-04` | Phase A（`done`） | Zone 4 | 无 | **无锁冲突**（只抽配置与状态子模块，不改 `settings-view.tsx` 主文件） | `D/settings/settings-nav-schema.ts`、`D/settings/usage-compact-status.tsx`、`T/product-app/desktop-settings-nav-schema.spec.ts` | 单测断言新 3+1 分组完整涵盖全部 15 个 `SettingsPane` 无遗漏、关键词与 `initialPane` 兼容 |
 | `SUI-05` | Phase B（`done`） | **Zone 0（首切片）** | `SUI-01` + 并行收口 | **占 `desktop-sidebar-shell.tsx` 与门禁契约原子窗口** | [desktop-sidebar-shell.tsx](../../apps/sage-shell/src/product/app/desktop/desktop-sidebar-shell.tsx)、[sidebar-usage-entry.tsx](../../apps/sage-shell/src/product/app/desktop/ui/sidebar-usage-entry.tsx)、[page.tsx](../../apps/sage-shell/src/product/app/desktop/page.tsx)、[figma-final-surface-contract.json](../specs/2026-11-09-figma-final-surface-contract.json)、[figma-surface-alignment.mjs](../../scripts/gates/figma-surface-alignment.mjs)、[figma-surface-alignment.test.mjs](../../scripts/gates/figma-surface-alignment.test.mjs)、[copy-catalog.ts](../../apps/sage-shell/src/product/app/desktop/ui/copy-catalog.ts) | `figma-surface-alignment` + `figma-surface-alignment.test` + `860px` 窄轨与 `ReadStatus` `ready` 隐身实测 PASS（[ADR-0594](../adr/ADR-0594.md)） |
 | `SUI-06` | Phase B（`done`） | Zone 5 | `SUI-02`, `SUI-05` | 避让工作区 `styles-workspace.ts` 与 MCP `styles-mcp.ts` | [styles.ts](../../apps/sage-shell/src/product/app/desktop/styles.ts)、[styles-overhaul.ts](../../apps/sage-shell/src/product/app/desktop/styles-overhaul.ts)、[styles-shell.ts](../../apps/sage-shell/src/product/app/desktop/styles-shell.ts)、[styles-lifecycle.ts](../../apps/sage-shell/src/product/app/desktop/styles-lifecycle.ts)、[css-comment-strip.mjs](../../apps/sage-shell/scripts/css-comment-strip.mjs) | [desktop-design-scale.spec.ts](../../apps/sage-shell/test/product-app/desktop-design-scale.spec.ts) 全零违例；所有样式文件 `< 800` 行；普通卡片零 `box-shadow`；构建产物 `<= 5,495,000` 字节（[ADR-0594](../adr/ADR-0594.md)） |
-| `SUI-07` | Phase B | Zone 1 | `SUI-03`, `SUI-05`, `SUI-06` | 与 [ADR-0588](2026-12-01-mcp-external-kb-expert-binding-tickets.md) `MKB-09` Composer 错峰串行 | [desktop-home-content.tsx](../../apps/sage-shell/src/product/app/desktop/desktop-home-content.tsx)、[page.tsx](../../apps/sage-shell/src/product/app/desktop/page.tsx) | 首页列宽 `780px`、无重复恢复芯片、7 段计划折叠后首屏主行动完全可见、`requiredHomeTokens` 全保活 |
-| `SUI-08` | Phase B | Zone 2 | `SUI-01`, `SUI-03`, `SUI-06` | 不碰 [workspace-and-matter-pages.tsx](../../apps/sage-shell/src/product/app/desktop/workspace/workspace-and-matter-pages.tsx)（归 `ADR-0587`） | [matter-partition-page.tsx](../../apps/sage-shell/src/product/app/desktop/matter/matter-partition-page.tsx)、[all-tasks-page.tsx](../../apps/sage-shell/src/product/app/desktop/session/all-tasks-page.tsx)、[collaboration-page.tsx](../../apps/sage-shell/src/product/app/desktop/knowledge/collaboration-page.tsx)、[notification-center-page.tsx](../../apps/sage-shell/src/product/app/desktop/inbox/notification-center-page.tsx)、[page.tsx](../../apps/sage-shell/src/product/app/desktop/page.tsx) | 收件首屏直出待办、成果双 Tab、全部任务含「项目与工单」且 `'协作'` 跳转兼容、5 页无冗余返回钮 |
+| `SUI-07` | Phase B（`done`） | Zone 1 | `SUI-03`, `SUI-05`, `SUI-06` | 与 [ADR-0588](2026-12-01-mcp-external-kb-expert-binding-tickets.md) `MKB-09` Composer 错峰串行 | [desktop-home-content.tsx](../../apps/sage-shell/src/product/app/desktop/desktop-home-content.tsx)、[home-matter-sections.ts](../../apps/sage-shell/src/product/app/desktop/matter/home-matter-sections.ts)、[page.tsx](../../apps/sage-shell/src/product/app/desktop/page.tsx) | 首页列宽 `780px`、无重复恢复芯片、`HomeAttentionCard` 融合待关注项、7 段计划折叠后首屏主行动完全可见、`requiredHomeTokens` 全保活（[ADR-0595](../adr/ADR-0595.md)） |
+| `SUI-08` | Phase B（`done`） | Zone 2 | `SUI-01`, `SUI-03`, `SUI-06` | 不碰 [workspace-and-matter-pages.tsx](../../apps/sage-shell/src/product/app/desktop/workspace/workspace-and-matter-pages.tsx)（归 `ADR-0587`） | [matter-partition-page.tsx](../../apps/sage-shell/src/product/app/desktop/matter/matter-partition-page.tsx)、[all-tasks-page.tsx](../../apps/sage-shell/src/product/app/desktop/session/all-tasks-page.tsx)、[all-tasks-entry.tsx](../../apps/sage-shell/src/product/app/desktop/session/all-tasks-entry.tsx)、[notification-center-page.tsx](../../apps/sage-shell/src/product/app/desktop/inbox/notification-center-page.tsx)、[usage-billing-page.tsx](../../apps/sage-shell/src/product/app/desktop/settings/usage-billing-page.tsx)、[page.tsx](../../apps/sage-shell/src/product/app/desktop/page.tsx) | 收件首屏直出待办＋抽屉化渠道配置、成果双 Tab、全部任务含「项目与工单」且 `'协作'` 跳转兼容、5 页无冗余返回钮（[ADR-0595](../adr/ADR-0595.md)） |
 | `SUI-09` | Phase B | Zone 3/4 | `SUI-01`, `SUI-04`, `SUI-06` | 与 `MKB-09` 协调 `experts.tsx` / `observed-pages.tsx` 修改顺序 | [experts.tsx](../../apps/sage-shell/src/product/app/desktop/experts/experts.tsx)、[observed-pages.tsx](../../apps/sage-shell/src/product/app/desktop/knowledge/observed-pages.tsx)、[monitor-and-search-pages.tsx](../../apps/sage-shell/src/product/app/desktop/knowledge/monitor-and-search-pages.tsx)、[settings-view.tsx](../../apps/sage-shell/src/product/app/desktop/settings/settings-view.tsx)、[usage-billing-page.tsx](../../apps/sage-shell/src/product/app/desktop/settings/usage-billing-page.tsx) | 专家页无助手死卡与二次弹窗；4 页统一 `PageHeader`；设置 3+1 分组全达；用量页零空 4 列表格 |
 | `SUI-10` | Phase B | **全应用总验** | `SUI-05`–`SUI-09` | 全门禁与多风格全视口最终收口 | [DESIGN.md](../../apps/sage-shell/DESIGN.md)、[desktop-copy-voice.spec.ts](../../apps/sage-shell/test/product-app/desktop-copy-voice.spec.ts) 等回归探针 | `pnpm run gate:full` 全绿 + `6` 风格 × 亮暗 × `comfortable/compact` × `800/1024/1440px` 全页无溢出/遮挡验收 |
 
@@ -136,27 +136,29 @@ source: human+ai
 
 ---
 
-### `SUI-07` · 首页静息聚焦任务舱与开工确认卡降噪（Zone 1）
+### `SUI-07` · 首页静息聚焦任务舱与开工确认卡降噪（Zone 1，`done`）
 
+- **状态**：`done`（2026-12-02 Wave 2D 第二批落地，[ADR-0595](../adr/ADR-0595.md) D1）。
 - **前置**：`SUI-03`、`SUI-05`、`SUI-06`（与 `MKB-09` 协调 `page.tsx` 写入）。
 - **具体改动**：
-  1. 在 [desktop-home-content.tsx](../../apps/sage-shell/src/product/app/desktop/desktop-home-content.tsx) 去掉与下方列表重复的 `resumableMatters` 恢复芯片条，替换为 `HomeAttentionCard` 整合展示 `needsAction` + `inProgress`。
+  1. 在 [desktop-home-content.tsx](../../apps/sage-shell/src/product/app/desktop/desktop-home-content.tsx) 与 [home-matter-sections.ts](../../apps/sage-shell/src/product/app/desktop/matter/home-matter-sections.ts) 去掉与下方列表重复的 `resumableMatters` 恢复芯片条，替换为 `HomeAttentionCard` 整合展示 `needsAction` + `inProgress`，并在 [styles-shell.ts](../../apps/sage-shell/src/product/app/desktop/styles-shell.ts) 设置 `.home-attention-card` flex `order: 7`。
   2. 将 `KickoffPlanSections` 7 段 AI 计划草案收进原生 `<details className="sg-kickoff-plan-fold">`（默认折叠，DOM 保留且键盘可展开），让 `目标 / 交付物 / 责任方 / 开始执行` 首屏聚焦。
   3. 验证并更新受影响的首页恢复芯片旧选择器测试。
 - **验收**：`requiredHomeTokens`（「试试这些」）保活；`ready` 态首屏纵向块数由 7 项减至 4 项；开工卡未滚动状态下可直接点击「开始执行」。
 
 ---
 
-### `SUI-08` · 工作流清单重构：收件抽屉、成果双 Tab 与孤儿「协作」收编（Zone 2）
+### `SUI-08` · 工作流清单重构：收件抽屉、成果双 Tab 与孤儿「协作」收编（Zone 2，`done`）
 
+- **状态**：`done`（2026-12-02 Wave 2D 第二批落地，[ADR-0595](../adr/ADR-0595.md) D2）。
 - **前置**：`SUI-01`、`SUI-03`、`SUI-06`（零触碰工作区 `workspace-and-matter-pages.tsx`）。
 - **具体改动**：
   1. 改造 [matter-partition-page.tsx](../../apps/sage-shell/src/product/app/desktop/matter/matter-partition-page.tsx)：
-     - 删除页头冗余「返回任务输入」，统一接入 `PageHeader`；列表行切换为 `ui/task-row.tsx`；
+     - 删除页头冗余「返回任务输入」，统一接入 `PageHeader`；列表行切换为 `ui/task-row.tsx`（在 [styles-static-surface.ts](../../apps/sage-shell/src/product/app/desktop/ui/styles-static-surface.ts) 以 `:has(> .sg-task-row)` 防双重框线）；
      - `page === 'action'`（收件）：移除顶部阻塞首屏的 `InboxMessagesSection` 与 `InboxChannelsSection`，改为右上角「渠道接入」按钮打开 `InboxChannelsDrawer`；
      - `page === 'acceptance'`（成果）：加入「待验收事项 / 产物资产库」双 Tab。
-  2. 改造 [all-tasks-page.tsx](../../apps/sage-shell/src/product/app/desktop/session/all-tasks-page.tsx) 与 [page.tsx](../../apps/sage-shell/src/product/app/desktop/page.tsx)：增加 `事项 / 项目与工单` 二级 Tab 收编 [collaboration-page.tsx](../../apps/sage-shell/src/product/app/desktop/knowledge/collaboration-page.tsx)（同时保持 `navigate('协作')` 与 `⌘K` 打开该工作台并定位到 `项目与工单` Tab）。
-  3. 同步去掉 [notification-center-page.tsx](../../apps/sage-shell/src/product/app/desktop/inbox/notification-center-page.tsx) 与 [usage-billing-page.tsx](../../apps/sage-shell/src/product/app/desktop/settings/usage-billing-page.tsx) 页头的冗余「返回任务输入」并接 `PageHeader`。
+  2. 改造 [all-tasks-page.tsx](../../apps/sage-shell/src/product/app/desktop/session/all-tasks-page.tsx)、[all-tasks-entry.tsx](../../apps/sage-shell/src/product/app/desktop/session/all-tasks-entry.tsx) 与 [page.tsx](../../apps/sage-shell/src/product/app/desktop/page.tsx)：增加 `事项 / 项目与工单` 二级 Tab 收编 [collaboration-page.tsx](../../apps/sage-shell/src/product/app/desktop/knowledge/collaboration-page.tsx)（同时保持 `navigate('协作')` 与 `⌘K` 打开该工作台并定位到 `项目与工单` Tab）。
+  3. 同步去掉 [notification-center-page.tsx](../../apps/sage-shell/src/product/app/desktop/inbox/notification-center-page.tsx) 与 [usage-billing-page.tsx](../../apps/sage-shell/src/product/app/desktop/settings/usage-billing-page.tsx) 页头的冗余「返回任务输入 / 返回首页」并接 `PageHeader`。
 - **验收**：收件首屏第一屏直接露出待处理列表；`InboxChannelsDrawer` 内所有配置写入写回无损；全部任务页双 Tab 与原 `'协作'` 跳转兼容测试全绿。
 
 ---

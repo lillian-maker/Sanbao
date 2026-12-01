@@ -1,9 +1,10 @@
-import { useState, type KeyboardEvent, type ReactNode } from 'react'
+import { useEffect, useState, type KeyboardEvent, type ReactNode } from 'react'
 import type { DesktopMatterAdmin, DesktopMatterList, DesktopMatterListItem } from '../client/client.js'
 import { batchDesktopMatters, type MatterAdminActionResult } from '../matter/matter-admin-actions.js'
 import type { Page } from '../desktop-home-content.js'
 import { matterTriggerText } from '../matter/matter-trigger-copy.js'
 import { describeControlRefusal } from './session-controls.js'
+import { PageHeader } from '../ui/page-header.js'
 import { describeRosterUnavailable, explainRefusal } from '../ui/reason-copy.js'
 import { formatRelativeTime } from '../ui/relative-time.js'
 import { StatePanel } from '../ui/state-panel.js'
@@ -80,6 +81,8 @@ export type AllTasksPageProps = {
   readonly list: DesktopMatterList | undefined
   /** The O04 read-back slot; only its `batch` field is rendered, as the last batch receipt. */
   readonly admin?: DesktopMatterAdmin | undefined
+  readonly initialTab?: 'tasks' | 'collaboration'
+  readonly collaborationSlot?: ReactNode
   readonly navigate: (page: Page) => void
   readonly onOpenMatter?: (matterRef: string) => void
   readonly onRestoreMatter?: (matterRef: string) => void
@@ -155,8 +158,12 @@ function Row({ item, selected, selectDisabled, onToggleSelect, onOpen, onRestore
   </tr>
 }
 
-export function AllTasksPage({ list, admin, navigate, onOpenMatter, onRestoreMatter, onRetry, onChanged }: AllTasksPageProps): ReactNode {
+export function AllTasksPage({ list, admin, initialTab, collaborationSlot, navigate, onOpenMatter, onRestoreMatter, onRetry, onChanged }: AllTasksPageProps): ReactNode {
+  const [tab, setTab] = useState<'tasks' | 'collaboration'>(initialTab ?? 'tasks')
   const [filter, setFilter] = useState<TaskFilter>('all')
+  useEffect(() => {
+    if (initialTab !== undefined) setTab(initialTab)
+  }, [initialTab])
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set())
   const [pendingBatch, setPendingBatch] = useState<{ readonly operation: BatchOperation, readonly targets: readonly string[] } | null>(null)
   const [batchGround, setBatchGround] = useState<'completed' | 'stopped'>('completed')
@@ -227,100 +234,109 @@ export function AllTasksPage({ list, admin, navigate, onOpenMatter, onRestoreMat
     .filter(group => group.rows.length > 0)
 
   return <section className="welcome-content partition-page all-tasks-page" aria-label="全部任务">
-    <header className="partition-header">
-      <div>
-        <h1>全部任务{counts === null ? null : <span className="partition-count">{String(countOf(counts, 'all'))}</span>}</h1>
-        <p className="page-note">查看全部任务，按工作区、状态和更新时间筛选。</p>
-      </div>
-      {counts === null
-        ? null
-        : <div className="page-tabs all-tasks-filters" role="tablist" aria-label="任务筛选">
-          {FILTERS.map(option => <button key={option.key} type="button" role="tab" aria-selected={filter === option.key}
-            className={filter === option.key ? 'active' : ''}
-            onClick={() => { setFilter(option.key); setSelected(new Set()); setPendingBatch(null) }}>
-            {option.label}<span className="all-tasks-filter-count">{String(countOf(counts, option.key))}</span>
-          </button>)}
-        </div>}
-    </header>
-    {effectiveSelected.length > 0 ? <div className="all-tasks-batchbar" role="toolbar" aria-label="批量任务操作">
-      <span className="all-tasks-batch-count">已选 {String(effectiveSelected.length)} 项{effectiveSelected.length >= MAX_BATCH_TARGETS ? '（已达上限）' : ''}</span>
-      <button type="button" className="text-button" aria-label="批量归档所选事项" disabled={!hasActiveSelected || batchBusy}
-        title={hasActiveSelected ? undefined : '所选中没有可归档的进行中事项。'}
-        onClick={() => { setPendingBatch({ operation: 'archive', targets: effectiveSelected }) }}>归档所选</button>
-      <button type="button" className="text-button" aria-label="批量恢复所选事项" disabled={!hasArchivedSelected || batchBusy}
-        title={hasArchivedSelected ? undefined : '所选中没有已归档事项。'}
-        onClick={() => { setPendingBatch({ operation: 'restore', targets: effectiveSelected }) }}>恢复所选</button>
-      <button type="button" className="text-button" aria-label="清除任务选择" onClick={() => setSelected(new Set())}>清除</button>
-    </div> : null}
-    {pendingBatch !== null ? <div className="all-tasks-batch-confirm" aria-label="批量操作确认">
-      <p>将{BATCH_OP_LABEL[pendingBatch.operation]} {String(pendingBatch.targets.length)} 个事项。
-        {pendingBatch.operation === 'archive' ? '归档后事项退出进行中列表，可随时恢复。' : '恢复后事项回到原来的分区。'}</p>
-      {pendingBatch.operation === 'archive' ? <label className="control-note">归档依据
-        <select aria-label="批量归档依据" value={batchGround} disabled={batchBusy}
-          onChange={event => setBatchGround(event.currentTarget.value === 'stopped' ? 'stopped' : 'completed')}>
-          <option value="completed">已完成</option>
-          <option value="stopped">已停止</option>
-        </select>
-      </label> : null}
-      <div className="new-matter-actions">
-        <button type="button" className="primary-button" aria-label={`确认批量${BATCH_OP_LABEL[pendingBatch.operation]}`} disabled={batchBusy}
-          onClick={runBatch}>确认{BATCH_OP_LABEL[pendingBatch.operation]}</button>
-        <button type="button" className="text-button" aria-label="取消批量操作" disabled={batchBusy}
-          onClick={() => setPendingBatch(null)}>取消</button>
-      </div>
-    </div> : null}
-    {batchNote !== '' ? <p className="workspace-note" role="status">{batchNote}</p> : null}
-    {admin?.state === 'read' && admin.batch !== null
-      ? <p className="all-tasks-batch-receipt">最近批量{admin.batch.operation === 'archive' ? '归档' : '恢复'}：受理 {String(admin.batch.okCount)} · 拒绝 {String(admin.batch.refusedCount)}</p>
-      : null}
-    {list === undefined || list.state === 'unavailable'
-      ? <StatePanel tone="unavailable" icon="refresh" reason={list?.code ?? 'matter-list-unavailable'}
-        {...describeRosterUnavailable(list?.code)}
-        {...(onRetry === undefined ? {} : { primary: { label: '重试', ariaLabel: '重新读取任务列表', onClick: onRetry } })} />
-      : list.items.length === 0
-        ? <StatePanel tone="empty" icon="grid" title="还没有任务。" detail="新的任务会出现在这里；也可以先把目标写成一条新任务。"
-          secondary={{ label: '开始新任务', ariaLabel: '开始新任务', onClick: () => navigate('新任务') }} />
-        : items.length === 0
-          ? <StatePanel tone="empty" icon="grid" title="当前筛选下没有任务。" detail="清除筛选可以回到全部任务。"
-            secondary={{ label: '清空筛选', ariaLabel: '清空任务筛选', onClick: () => { setFilter('all'); setSelected(new Set()); setPendingBatch(null) } }} />
-          : <div className="partition-groups all-tasks-groups">
-            {groups.map(group => {
-              const refs = group.rows
-                .map(item => item.matterRef)
-                .filter((ref): ref is string => ref !== null)
-              const allSelected = refs.length > 0 && refs.every(ref => selected.has(ref))
-              const someSelected = refs.some(ref => selected.has(ref)) && !allSelected
-              return <section key={group.key} className="partition-group" aria-label={group.label}>
-                <h2 className="partition-group-title">{group.label}<span className="partition-group-count">{String(group.rows.length)}</span></h2>
-                <table className="all-tasks-table" aria-label={`${group.label}任务表格`}>
-                  <thead>
-                    <tr>
-                      <th scope="col" className="all-tasks-cell-check">
-                        <input type="checkbox" aria-label={`全选${group.label}任务`} checked={allSelected} disabled={refs.length === 0}
-                          ref={(element) => { if (element !== null) element.indeterminate = someSelected }}
-                          onChange={() => { toggleGroupSelection(refs) }} />
-                      </th>
-                      <th scope="col">任务</th><th scope="col">工作区</th><th scope="col">状态</th><th scope="col">更新时间</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {group.rows.map(item => {
-                      const ref = item.matterRef
-                      const isSelected = ref !== null && selected.has(ref)
-                      const selectDisabled = ref !== null && !isSelected && effectiveSelected.length >= MAX_BATCH_TARGETS
-                      return <Row key={item.itemId} item={item} selected={isSelected} selectDisabled={selectDisabled}
-                        {...(ref === null ? {} : { onToggleSelect: () => { toggleRef(ref) } })}
-                        {...(onOpenMatter === undefined || ref === null ? {} : { onOpen: () => onOpenMatter(ref) })}
-                        {...(onRestoreMatter === undefined || ref === null ? {} : { onRestore: () => onRestoreMatter(ref) })} />
-                    })}
-                  </tbody>
-                </table>
-              </section>
-            })}
+    <PageHeader
+      title="全部任务"
+      count={counts === null ? null : countOf(counts, 'all')}
+      subtitle="查看全部任务、项目与工单，按工作区、状态和更新时间筛选。"
+      secondaryActions={<div className="page-tabs all-tasks-mode-tabs" role="tablist" aria-label="任务工作台视图">
+        <button type="button" role="tab" aria-selected={tab === 'tasks'}
+          className={tab === 'tasks' ? 'active' : ''}
+          onClick={() => { setTab('tasks'); if (initialTab === 'collaboration') navigate('全部任务') }}>事项</button>
+        <button type="button" role="tab" aria-label="查看项目与工单" aria-selected={tab === 'collaboration'}
+          className={tab === 'collaboration' ? 'active' : ''}
+          onClick={() => { setTab('collaboration'); navigate('协作') }}>项目与工单</button>
+      </div>}
+    />
+    {tab === 'collaboration'
+      ? (collaborationSlot ?? null)
+      : <>
+        {counts === null
+          ? null
+          : <div className="sg-toolbar">
+            <div className="page-tabs all-tasks-filters" role="tablist" aria-label="任务筛选">
+              {FILTERS.map(option => <button key={option.key} type="button" role="tab" aria-selected={filter === option.key}
+                className={filter === option.key ? 'active' : ''}
+                onClick={() => { setFilter(option.key); setSelected(new Set()); setPendingBatch(null) }}>
+                {option.label}<span className="all-tasks-filter-count">{String(countOf(counts, option.key))}</span>
+              </button>)}
+            </div>
           </div>}
-    <footer className="all-tasks-footer">
-      <button type="button" className="text-button" aria-label="查看项目与工单"
-        onClick={() => navigate('协作')}>查看项目与工单</button>
-    </footer>
+        {effectiveSelected.length > 0 ? <div className="all-tasks-batchbar" role="toolbar" aria-label="批量任务操作">
+          <span className="all-tasks-batch-count">已选 {String(effectiveSelected.length)} 项{effectiveSelected.length >= MAX_BATCH_TARGETS ? '（已达上限）' : ''}</span>
+          <button type="button" className="text-button" aria-label="批量归档所选事项" disabled={!hasActiveSelected || batchBusy}
+            title={hasActiveSelected ? undefined : '所选中没有可归档的进行中事项。'}
+            onClick={() => { setPendingBatch({ operation: 'archive', targets: effectiveSelected }) }}>归档所选</button>
+          <button type="button" className="text-button" aria-label="批量恢复所选事项" disabled={!hasArchivedSelected || batchBusy}
+            title={hasArchivedSelected ? undefined : '所选中没有已归档事项。'}
+            onClick={() => { setPendingBatch({ operation: 'restore', targets: effectiveSelected }) }}>恢复所选</button>
+          <button type="button" className="text-button" aria-label="清除任务选择" onClick={() => setSelected(new Set())}>清除</button>
+        </div> : null}
+        {pendingBatch !== null ? <div className="all-tasks-batch-confirm" aria-label="批量操作确认">
+          <p>将{BATCH_OP_LABEL[pendingBatch.operation]} {String(pendingBatch.targets.length)} 个事项。
+            {pendingBatch.operation === 'archive' ? '归档后事项退出进行中列表，可随时恢复。' : '恢复后事项回到原来的分区。'}</p>
+          {pendingBatch.operation === 'archive' ? <label className="control-note">归档依据
+            <select aria-label="批量归档依据" value={batchGround} disabled={batchBusy}
+              onChange={event => setBatchGround(event.currentTarget.value === 'stopped' ? 'stopped' : 'completed')}>
+              <option value="completed">已完成</option>
+              <option value="stopped">已停止</option>
+            </select>
+          </label> : null}
+          <div className="new-matter-actions">
+            <button type="button" className="primary-button" aria-label={`确认批量${BATCH_OP_LABEL[pendingBatch.operation]}`} disabled={batchBusy}
+              onClick={runBatch}>确认{BATCH_OP_LABEL[pendingBatch.operation]}</button>
+            <button type="button" className="text-button" aria-label="取消批量操作" disabled={batchBusy}
+              onClick={() => setPendingBatch(null)}>取消</button>
+          </div>
+        </div> : null}
+        {batchNote !== '' ? <p className="workspace-note" role="status">{batchNote}</p> : null}
+        {admin?.state === 'read' && admin.batch !== null
+          ? <p className="all-tasks-batch-receipt">最近批量{admin.batch.operation === 'archive' ? '归档' : '恢复'}：受理 {String(admin.batch.okCount)} · 拒绝 {String(admin.batch.refusedCount)}</p>
+          : null}
+        {list === undefined || list.state === 'unavailable'
+          ? <StatePanel tone="unavailable" icon="refresh" reason={list?.code ?? 'matter-list-unavailable'}
+            {...describeRosterUnavailable(list?.code)}
+            {...(onRetry === undefined ? {} : { primary: { label: '重试', ariaLabel: '重新读取任务列表', onClick: onRetry } })} />
+          : list.items.length === 0
+            ? <StatePanel tone="empty" icon="grid" title="还没有任务。" detail="新的任务会出现在这里；也可以先把目标写成一条新任务。"
+              secondary={{ label: '开始新任务', ariaLabel: '开始新任务', onClick: () => navigate('新任务') }} />
+            : items.length === 0
+              ? <StatePanel tone="empty" icon="grid" title="当前筛选下没有任务。" detail="清除筛选可以回到全部任务。"
+                secondary={{ label: '清空筛选', ariaLabel: '清空任务筛选', onClick: () => { setFilter('all'); setSelected(new Set()); setPendingBatch(null) } }} />
+              : <div className="partition-groups all-tasks-groups">
+                {groups.map(group => {
+                  const refs = group.rows
+                    .map(item => item.matterRef)
+                    .filter((ref): ref is string => ref !== null)
+                  const allSelected = refs.length > 0 && refs.every(ref => selected.has(ref))
+                  const someSelected = refs.some(ref => selected.has(ref)) && !allSelected
+                  return <section key={group.key} className="partition-group" aria-label={group.label}>
+                    <h2 className="partition-group-title">{group.label}<span className="partition-group-count">{String(group.rows.length)}</span></h2>
+                    <table className="all-tasks-table" aria-label={`${group.label}任务表格`}>
+                      <thead>
+                        <tr>
+                          <th scope="col" className="all-tasks-cell-check">
+                            <input type="checkbox" aria-label={`全选${group.label}任务`} checked={allSelected} disabled={refs.length === 0}
+                              ref={(element) => { if (element !== null) element.indeterminate = someSelected }}
+                              onChange={() => { toggleGroupSelection(refs) }} />
+                          </th>
+                          <th scope="col">任务</th><th scope="col">工作区</th><th scope="col">状态</th><th scope="col">更新时间</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {group.rows.map(item => {
+                          const ref = item.matterRef
+                          const isSelected = ref !== null && selected.has(ref)
+                          const selectDisabled = ref !== null && !isSelected && effectiveSelected.length >= MAX_BATCH_TARGETS
+                          return <Row key={item.itemId} item={item} selected={isSelected} selectDisabled={selectDisabled}
+                            {...(ref === null ? {} : { onToggleSelect: () => { toggleRef(ref) } })}
+                            {...(onOpenMatter === undefined || ref === null ? {} : { onOpen: () => onOpenMatter(ref) })}
+                            {...(onRestoreMatter === undefined || ref === null ? {} : { onRestore: () => onRestoreMatter(ref) })} />
+                        })}
+                      </tbody>
+                    </table>
+                  </section>
+                })}
+              </div>}
+      </>}
   </section>
 }
