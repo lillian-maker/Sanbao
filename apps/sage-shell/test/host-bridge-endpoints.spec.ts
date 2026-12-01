@@ -87,6 +87,7 @@ describe('host-side read-only bridge', () => {
       ['schedule/create', 'write'],
       ['schedule/delete', 'write'],
       ['mcp/tools', 'read'],
+      ['mcp/probe', 'read'],
       ['tools/catalog', 'read'],
       ['extensions/plugin-inventory', 'read'],
       ['skills/snapshot', 'read'],

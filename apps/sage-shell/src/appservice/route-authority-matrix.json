@@ -314,7 +314,7 @@
       "providers": [
         "knowledgeWrite"
       ],
-      "persistence": "appends one base to the Sage-owned index knowledge/bases/index.json under the data root; the id is minted by the store, never accepted from the caller",
+      "persistence": "appends or updates dual-kind local/mcp bases in knowledge/bases/index.json and expert override bindings in knowledge/expert-bindings.json under the data root; the id is minted by the store, never accepted from the caller",
       "runtimeLevel": "L4 device-local knowledge store behind local-system admission; unavailable-first without its own main-owned runner",
       "runCommand": {
         "required": false,
@@ -729,14 +729,16 @@
       "policyProfile": "local-system",
       "operations": [
         "save",
-        "delete"
+        "delete",
+        "probe",
+        "restart-host"
       ],
       "callerBinding": "CB1",
       "activeContext": "device-local MCP server layer; serverName/transport/config fields are candidates validated by the route grammar then re-judged against the plugin's own config contract; no matter, session, workspace or business-object authority is carried",
       "providers": [
         "mcpWrite"
       ],
-      "persistence": "rewrites the mcp-client rows inside cordis.local.patch.yml under the Sage root; other plugin declarations in the same file are preserved verbatim",
+      "persistence": "rewrites the mcp-client rows inside cordis.local.patch.yml and unwrapped redacted metadata inside extensions/mcp-metadata.json (while storing write-only MCP_* secrets in Host credentials); probe is read-only and restart-host checks active session execution",
       "runtimeLevel": "L4 device-local extensions projection behind local-system admission; unavailable-first without its own main-owned runner",
       "runCommand": {
         "required": false,

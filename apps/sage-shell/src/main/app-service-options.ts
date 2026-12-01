@@ -18,7 +18,7 @@ import type { InboxChannelRecord, InboxChannelWriteOutcome } from './inbox/inbox
 import type { InboxMessageRead, InboxMessageWriteOutcome } from './inbox/inbox-message-store.js'
 import type { KnowledgeBaseCreate } from './knowledge/knowledge-store.js'
 import type { MatterLinkAdmissionPorts } from './matter/matter-link-admission.js'
-import type { McpSaveRequest, McpServersStatus, McpWriteOutcome } from './extensions/mcp.js'
+import type { McpProbeRequest, McpSaveRequest, McpServersStatus, McpWriteOutcome } from './extensions/mcp.js'
 import type { MemoryItemRecord, MemorySettingsRecord, MemoryWriteOutcome } from './memory/memory-store.js'
 import type { OidcAdapter } from './authority/oidc-adapter.js'
 import type { PluginCatalogRead } from './extensions/plugin-catalog.js'
@@ -243,11 +243,13 @@ export interface SageAppServiceOptions {
   readonly pluginInstallStatus?: () => Promise<PluginInstallStatus>
   /** Wave M3 (ADR-0533): unified multi-source market controller for v2 catalog & two-phase preview/confirm. */
   readonly marketController?: ReturnType<typeof import('./market/market-controller.js').createMarketController>
-  /** Ticket T6: the MCP server layer — the local-patch rows merged with the live tool
-   *  registry, plus the save/delete writes that edit those rows. */
+  /** Ticket T6 + MKB-05/06: the MCP server layer — patch rows merged with live tool registry,
+   *  plus save/delete/probe/restart-host writes. */
   readonly mcpCatalog?: () => Promise<McpServersStatus>
   readonly mcpSave?: (request: McpSaveRequest) => Promise<McpWriteOutcome>
-  readonly mcpDelete?: (id: string) => Promise<McpWriteOutcome>
+  readonly mcpDelete?: (id: string, options?: { readonly clearCredentials?: boolean }) => Promise<McpWriteOutcome>
+  readonly mcpProbe?: (request: McpProbeRequest) => Promise<McpWriteOutcome>
+  readonly mcpRestartHost?: (request: { readonly force: boolean }) => Promise<McpWriteOutcome>
   /** Figma expert directory: custom experts + user teams under the data root. Absent keeps the
    *  named store denial. Same local-system family as the collaboration write — device-local
    *  catalogue data that binds no matter, session or external system. */

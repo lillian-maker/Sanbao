@@ -37,7 +37,9 @@ import { createSideChats } from './session/side-chats.js'
 import { createTerminal } from './shell/terminal.js'
 import { createJobs } from './session/jobs.js'
 import { createSchedule, type ScheduleSelector } from './session/schedule.js'
-import { createMcpStore, type McpSaveRequest } from './extensions/mcp.js'
+import { createMcpStore, type McpProbeRequest, type McpSaveRequest } from './extensions/mcp.js'
+import { createMcpKnowledgeBase, deleteKnowledgeBaseBinding, readKnowledgeBases } from './knowledge/knowledge-store.js'
+import { loadStaticExpertKbRecommendations, setExpertKnowledgeBinding } from './knowledge/expert-kb-bindings.js'
 import { createToolsCatalogReader } from './session/tool-catalog.js'
 import { createPluginCatalogReader } from './extensions/plugin-catalog.js'
 import { createPluginInstallStore } from './extensions/plugin-install.js'
@@ -86,6 +88,8 @@ export interface SessionSatellitesDeps {
   readonly approvalGrants?: import('./authority/approval-grants.js').ApprovalGrantStore
   readonly workspaceRootOf?: (matterRef: string) => string | undefined
   readonly workspaceRefOf?: (matterRef: string) => string | null
+  readonly hasActiveSessionTurn?: () => Promise<boolean>
+  readonly scheduleHostRestart?: () => void
 }
 
 // Session attempt adjudication relocated from `index.ts` under the same line-count contract:
@@ -360,9 +364,72 @@ export function createSessionSatellitesWiring(deps: SessionSatellitesDeps) {
     sideChatReturn: (request: { readonly sideChatId: string, readonly text: string }) => sideChats.returnToMain(request),
     sideChatScope: sideChats.scopeOf,
   }
-  // T6: the MCP layer — one saved server IS one plugin row in the instance-local patch file;
-  // the live mount state rides the `mcp/tools` bridge read of ctx.tools.
-  const mcpStore = createMcpStore({ sageRoot: paths.root, paths, callBridge: (endpoint, payload) => host.bridgeCall(endpoint, payload) })
+  const normalizeMcpKey = (name: string): string => name.trim().toLowerCase().replace(/-/g, '_')
+  // T6 + MKB-05/06: one saved server IS one plugin row in cordis.local.patch.yml plus unwrapped
+  // metadata and optional linked external MCP knowledge base.
+  const mcpStore = createMcpStore({
+    sageRoot: paths.root,
+    paths,
+    callBridge: (endpoint, payload) => host.bridgeCall(endpoint, payload),
+    findBoundKnowledgeBaseId: (serverName) => {
+      const read = readKnowledgeBases(paths.root)
+      if (read.state !== 'read') return null
+      const wanted = normalizeMcpKey(serverName)
+      const matched = read.bases.find((b) => (
+        b.kind === 'mcp'
+        && b.mcpBinding !== undefined
+        && b.mcpBinding.connectorRemoved !== true
+        && normalizeMcpKey(b.mcpBinding.mcpServerName) === wanted
+      ))
+      return matched?.baseId ?? null
+    },
+    onAutoCreateKnowledgeBase: (serverName, autoKb) => {
+      const wanted = normalizeMcpKey(serverName)
+      const read = readKnowledgeBases(paths.root)
+      const existing = read.state === 'read'
+        ? read.bases.find((b) => (
+          b.kind === 'mcp'
+          && b.mcpBinding !== undefined
+          && b.mcpBinding.connectorRemoved !== true
+          && normalizeMcpKey(b.mcpBinding.mcpServerName) === wanted
+        ))
+        : undefined
+      let baseId = existing?.baseId
+      if (baseId === undefined) {
+        const created = createMcpKnowledgeBase(paths.root, {
+          name: autoKb.name,
+          mcpServerName: serverName,
+          scope: 'user',
+          workspaceRefs: [],
+          ...(autoKb.usageProtocol === undefined ? {} : { usageProtocol: autoKb.usageProtocol }),
+          ...(autoKb.unavailableFallbackText === undefined ? {} : { unavailableFallbackText: autoKb.unavailableFallbackText }),
+          ...(autoKb.recommendedPresetRef === undefined ? {} : { recommendedPresetRef: autoKb.recommendedPresetRef }),
+        })
+        if (created.state !== 'saved') return undefined
+        baseId = created.baseId
+      }
+      if (autoKb.bindRecommendedExperts === true) {
+        const recs = loadStaticExpertKbRecommendations()
+        const refKey = normalizeMcpKey(autoKb.recommendedPresetRef ?? serverName)
+        const matchedRec = recs.find((rec) => normalizeMcpKey(rec.serverName) === refKey || normalizeMcpKey(rec.serverName) === wanted)
+        if (matchedRec !== undefined) {
+          for (const seat of matchedRec.seats) {
+            setExpertKnowledgeBinding(paths.root, {
+              expertId: seat.expertId,
+              baseId,
+              role: seat.role,
+              enabled: true,
+              origin: 'recommended',
+            })
+          }
+        }
+      }
+      return baseId
+    },
+    onServerDeleted: (serverName) => {
+      deleteKnowledgeBaseBinding(paths.root, serverName)
+    },
+  })
   // T17 (ADR-0486): the generational install store — one owner for the busy flag, the
   // install ledger, the mount row and the whole-generation transaction. The pair-drift
   // read is informational: a successful install DOES move the artifact set, and the
@@ -495,7 +562,32 @@ export function createSessionSatellitesWiring(deps: SessionSatellitesDeps) {
     },
     mcpCatalog: () => mcpStore.catalog(),
     mcpSave: (request: McpSaveRequest) => mcpStore.save(request),
-    mcpDelete: (id: string) => mcpStore.remove(id),
+    mcpDelete: (id: string, deleteOptions?: { readonly clearCredentials?: boolean }) => mcpStore.remove(id, deleteOptions),
+    mcpProbe: (request: McpProbeRequest) => mcpStore.probe(request),
+    mcpRestartHost: async ({ force }: { readonly force: boolean }) => {
+      if (!force) {
+        let busy = false
+        if (deps.hasActiveSessionTurn !== undefined) {
+          busy = await deps.hasActiveSessionTurn()
+        } else {
+          const matterRef = scopedMatterRef()
+          if (matterRef !== '') {
+            const status = await sessionChannel.read({ matterRef }).catch(() => undefined)
+            busy = status?.state === 'read' && status.execution === 'executing'
+          }
+        }
+        if (busy) return { state: 'refused' as const, code: 'session-busy-confirm-required' }
+      }
+      if (deps.scheduleHostRestart !== undefined) {
+        deps.scheduleHostRestart()
+      } else {
+        setTimeout(() => {
+          app.relaunch()
+          app.exit(0)
+        }, 120)
+      }
+      return { state: 'restarting' as const }
+    },
     // A11: the global tool catalog + the connector-grant footnote. The reader never consumes
     // grants (list() is the revocation surface); an absent ledger reports `grantsState:
     // unavailable`, never "no grants".

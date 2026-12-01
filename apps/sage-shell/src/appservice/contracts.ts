@@ -763,6 +763,38 @@ export type KnowledgeBaseCreateRequest =
     readonly baseId: string
     readonly entryId: string
   }
+  | {
+    readonly kind: 'mcp-base-create'
+    readonly name: string
+    readonly mcpServerName: string
+    readonly scope?: 'user' | 'workspace'
+    readonly workspaceRefs?: readonly string[]
+    readonly usageProtocol?: string
+    readonly unavailableFallbackText?: string
+    readonly recommendedPresetRef?: string
+  }
+  | {
+    readonly kind: 'mcp-base-update'
+    readonly baseId: string
+    readonly name?: string
+    readonly mcpServerName?: string
+    readonly usageProtocol?: string
+    readonly unavailableFallbackText?: string
+    readonly recommendedPresetRef?: string
+  }
+  | {
+    readonly kind: 'expert-binding-set'
+    readonly expertId: string
+    readonly baseId: string
+    readonly role: 'primary' | 'secondary'
+    readonly enabled: boolean
+    readonly origin?: 'recommended' | 'user'
+  }
+  | {
+    readonly kind: 'expert-binding-remove'
+    readonly expertId: string
+    readonly baseId: string
+  }
 
 /** QDR.P07 (Collaboration business objects): the one named write.
  *
@@ -1163,9 +1195,41 @@ export type CollaborationWriteReceipt =
     readonly savedAt: string
   }
 
+export type KnowledgeBaseKind = 'local' | 'mcp'
+
+export interface McpKnowledgeBinding {
+  readonly mcpServerName: string
+  readonly usageProtocol: string
+  readonly unavailableFallbackText: string
+  readonly recommendedPresetRef?: string
+  readonly connectorRemoved?: boolean
+}
+
+export interface ExpertKnowledgeBindingRecord {
+  readonly expertId: string
+  readonly baseId: string
+  readonly role: 'primary' | 'secondary'
+  readonly enabled: boolean
+  readonly origin: 'recommended' | 'user'
+  readonly updatedAt: string
+}
+
+export interface ResolvedExpertKnowledgeBinding {
+  readonly expertId: string
+  readonly baseId: string | null
+  readonly serverName: string | null
+  readonly displayName: string
+  readonly role: 'primary' | 'secondary'
+  readonly enabled: boolean
+  readonly origin: 'recommended' | 'user'
+  readonly configured: boolean
+  readonly rationale?: string
+}
+
 export interface KnowledgeBaseSummary {
   readonly baseId: string
   readonly name: string
+  readonly kind?: KnowledgeBaseKind
   readonly scope: 'user' | 'workspace'
   readonly workspaceRefs: readonly string[]
   readonly documentCount: number
@@ -1173,6 +1237,7 @@ export interface KnowledgeBaseSummary {
   /** The base's own directory under $SAGE_ROOT/knowledge/bases; derived by the store, never stored. */
   readonly path: string
   readonly citationEnabled?: boolean
+  readonly mcpBinding?: McpKnowledgeBinding
 }
 
 export interface RepoWikiProjectSummary {
@@ -1188,6 +1253,7 @@ export type ReadoutKnowledge =
     readonly state: 'read'
     readonly bases: readonly KnowledgeBaseSummary[]
     readonly repoWiki: { readonly projects: readonly RepoWikiProjectSummary[] }
+    readonly expertKnowledgeBindings?: readonly ResolvedExpertKnowledgeBinding[]
   }
   | { readonly state: 'unavailable'; readonly reason: 'knowledge-store-unavailable' }
 
@@ -2808,9 +2874,47 @@ export interface ScheduleEntryView {
   readonly lastDeliveryAt: string | null
 }
 
-/** T6 (dsh-mcp-client 挂载): the closed `/.sage/extensions/mcp` write union — save declares
- *  one mcp-client plugin row (validated semantically by the main store against the plugin's own
- *  config schema); delete removes one listed row by id. */
+export interface McpEditableHeaderEntry {
+  readonly name: string
+  readonly value?: string
+  readonly credentialRef?: string
+  readonly configured?: boolean
+}
+
+export type McpEditableConfig =
+  | {
+    readonly transport: 'stdio'
+    readonly command: string
+    readonly args: readonly string[]
+    readonly cwd: string
+    readonly envKeys: readonly string[]
+    readonly additionalWritableRoots: readonly string[]
+  }
+  | {
+    readonly transport: 'streamable-http'
+    readonly url: string
+    readonly headerEntries: readonly McpEditableHeaderEntry[]
+  }
+
+export interface McpAutoCreateKnowledgeBaseInput {
+  readonly name: string
+  readonly usageProtocol?: string
+  readonly unavailableFallbackText?: string
+  readonly recommendedPresetRef?: string
+  readonly bindRecommendedExperts?: boolean
+}
+
+export interface McpProbeResultView {
+  readonly ok: boolean
+  readonly stage?: 'connect' | 'list'
+  readonly message?: string
+  readonly serverInfo?: { readonly name?: string; readonly version?: string }
+  readonly toolNames?: readonly string[]
+  readonly truncated?: boolean
+  readonly durationMs: number
+}
+
+/** T6 (dsh-mcp-client 挂载) + MKB-05/06 (ADR-0588): the closed `/.sage/extensions/mcp` write union. */
 export type McpRouteWriteRequest =
   | {
     readonly action: 'save'
@@ -2822,8 +2926,28 @@ export type McpRouteWriteRequest =
     readonly cwd?: string
     readonly url?: string
     readonly headers?: Record<string, string>
+    readonly displayName?: string
+    readonly additionalWritableRoots?: readonly string[]
+    readonly credentialWrites?: Readonly<Record<string, string>>
+    readonly allowFeedbackWithReadonly?: boolean
+    readonly autoCreateKnowledgeBase?: McpAutoCreateKnowledgeBaseInput
   }
-  | { readonly action: 'delete', readonly id: string }
+  | {
+    readonly action: 'probe'
+    readonly serverName: string
+    readonly transport: 'stdio' | 'streamable-http'
+    readonly command?: string
+    readonly args?: readonly string[]
+    readonly env?: Record<string, string>
+    readonly cwd?: string
+    readonly url?: string
+    readonly headers?: Record<string, string>
+    readonly displayName?: string
+    readonly additionalWritableRoots?: readonly string[]
+    readonly credentialWrites?: Readonly<Record<string, string>>
+  }
+  | { readonly action: 'delete', readonly id: string, readonly clearCredentials?: boolean }
+  | { readonly action: 'restart-host', readonly force?: boolean }
 
 /** T17 (ADR-0486): the closed `/.sage/extensions/install` write grammar — one third-party
  *  dependency plus its mount-row id. `peerRange` is the card's declared engines.dsh claim

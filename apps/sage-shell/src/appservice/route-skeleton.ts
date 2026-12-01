@@ -18,7 +18,7 @@ import type {
   WorkspaceMutationRequest,
 } from './contracts.js'
 import { MAX_KNOWLEDGE_IMPORT_BYTES, MAX_KNOWLEDGE_IMPORT_CHARS, MAX_SKILL_INSTALL_FILES, MAX_SKILL_INSTALL_FILE_CHARS, MAX_SKILL_INSTALL_TOTAL_CHARS, REGRESSION_EVIDENCE_REF, SKILL_INSTALL_PATH, parseGeneralSettingsPatch, parseNotificationPatch, parseOnboardingPatch, parseShortcutSettingsPatch, parseUsageThresholdPatch } from './contracts.js'
-import type { BillingWriteRequest, DomainTicketWriteRequest, GraphEntityFactDraft, GraphWriteRequest, InboxChannelWriteRequest, InboxMessageWriteRequest, KnowledgeBaseCreateRequest, CollaborationWriteRequest, ExpertWriteRequest, MarketV2InstallActionRequest, MemoryWriteRequest, PluginInstallRouteRequest, ReviewWriteRequest, TeamWriteRequest, WorkspaceRuleWriteRequest } from './contracts.js'
+import type { BillingWriteRequest, DomainTicketWriteRequest, GraphEntityFactDraft, GraphWriteRequest, InboxChannelWriteRequest, InboxMessageWriteRequest, KnowledgeBaseCreateRequest, CollaborationWriteRequest, ExpertWriteRequest, MarketV2InstallActionRequest, McpRouteWriteRequest, MemoryWriteRequest, PluginInstallRouteRequest, ReviewWriteRequest, TeamWriteRequest, WorkspaceRuleWriteRequest } from './contracts.js'
 import { parseSageActionIntentV2 } from './command-contracts.js'
 import { isDeviceDraftId } from './draft-custody-admission.js'
 import type { SageActionIntentV2, SageDispatchIntent } from './command-contracts.js'
@@ -1846,6 +1846,77 @@ function parseKnowledgeWrite(body: string): KnowledgeBaseCreateRequest | undefin
       ...(record.mobilePairingAction === undefined ? {} : { mobilePairingAction: record.mobilePairingAction }),
     }
   }
+  if (record.kind === 'mcp-base-create') {
+    const allowed = new Set(['kind', 'name', 'mcpServerName', 'scope', 'workspaceRefs', 'usageProtocol', 'unavailableFallbackText', 'recommendedPresetRef'])
+    if (!Object.keys(record).every((k) => allowed.has(k))) return undefined
+    const { name, mcpServerName, scope, workspaceRefs, usageProtocol, unavailableFallbackText, recommendedPresetRef } = record
+    if (typeof name !== 'string' || name.trim() === '' || name.trim().length > 64) return undefined
+    if (typeof mcpServerName !== 'string' || !/^[A-Za-z0-9_-]{1,32}$/u.test(mcpServerName.trim())) return undefined
+    if (scope !== undefined && scope !== 'user' && scope !== 'workspace') return undefined
+    if (workspaceRefs !== undefined && (!Array.isArray(workspaceRefs) || workspaceRefs.some((r) => typeof r !== 'string' || r === ''))) return undefined
+    const resolvedScope = scope ?? 'user'
+    const resolvedRefs = (workspaceRefs ?? []) as string[]
+    if (resolvedScope === 'user' && resolvedRefs.length !== 0) return undefined
+    if (resolvedScope === 'workspace' && resolvedRefs.length === 0) return undefined
+    if (usageProtocol !== undefined && (typeof usageProtocol !== 'string' || usageProtocol.length > 2048)) return undefined
+    if (unavailableFallbackText !== undefined && (typeof unavailableFallbackText !== 'string' || unavailableFallbackText.length > 512)) return undefined
+    if (recommendedPresetRef !== undefined && (typeof recommendedPresetRef !== 'string' || recommendedPresetRef.trim() === '' || recommendedPresetRef.length > 64)) return undefined
+    return {
+      kind: 'mcp-base-create',
+      name: name.trim(),
+      mcpServerName: mcpServerName.trim(),
+      ...(scope === undefined ? {} : { scope }),
+      ...(workspaceRefs === undefined ? {} : { workspaceRefs: resolvedRefs }),
+      ...(usageProtocol === undefined ? {} : { usageProtocol }),
+      ...(unavailableFallbackText === undefined ? {} : { unavailableFallbackText }),
+      ...(recommendedPresetRef === undefined ? {} : { recommendedPresetRef: recommendedPresetRef.trim() }),
+    }
+  }
+  if (record.kind === 'mcp-base-update') {
+    const allowed = new Set(['kind', 'baseId', 'name', 'mcpServerName', 'usageProtocol', 'unavailableFallbackText', 'recommendedPresetRef'])
+    if (!Object.keys(record).every((k) => allowed.has(k))) return undefined
+    const { baseId, name, mcpServerName, usageProtocol, unavailableFallbackText, recommendedPresetRef } = record
+    if (typeof baseId !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/u.test(baseId.trim())) return undefined
+    if (name !== undefined && (typeof name !== 'string' || name.trim() === '' || name.trim().length > 64)) return undefined
+    if (mcpServerName !== undefined && (typeof mcpServerName !== 'string' || !/^[A-Za-z0-9_-]{1,32}$/u.test(mcpServerName.trim()))) return undefined
+    if (usageProtocol !== undefined && (typeof usageProtocol !== 'string' || usageProtocol.length > 2048)) return undefined
+    if (unavailableFallbackText !== undefined && (typeof unavailableFallbackText !== 'string' || unavailableFallbackText.length > 512)) return undefined
+    if (recommendedPresetRef !== undefined && (typeof recommendedPresetRef !== 'string' || recommendedPresetRef.length > 64)) return undefined
+    if (name === undefined && mcpServerName === undefined && usageProtocol === undefined && unavailableFallbackText === undefined && recommendedPresetRef === undefined) return undefined
+    return {
+      kind: 'mcp-base-update',
+      baseId: baseId.trim(),
+      ...(name === undefined ? {} : { name: name.trim() }),
+      ...(mcpServerName === undefined ? {} : { mcpServerName: mcpServerName.trim() }),
+      ...(usageProtocol === undefined ? {} : { usageProtocol }),
+      ...(unavailableFallbackText === undefined ? {} : { unavailableFallbackText }),
+      ...(recommendedPresetRef === undefined ? {} : { recommendedPresetRef }),
+    }
+  }
+  if (record.kind === 'expert-binding-set') {
+    if (keys !== 'baseId,enabled,expertId,kind,role' && keys !== 'baseId,enabled,expertId,kind,origin,role') return undefined
+    const { expertId, baseId, role, enabled, origin } = record
+    if (typeof expertId !== 'string' || !/^(?:MGT|AGT|USR)-[A-Za-z0-9_-]{1,32}$/u.test(expertId.trim())) return undefined
+    if (typeof baseId !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/u.test(baseId.trim())) return undefined
+    if (role !== 'primary' && role !== 'secondary') return undefined
+    if (typeof enabled !== 'boolean') return undefined
+    if (origin !== undefined && origin !== 'recommended' && origin !== 'user') return undefined
+    return {
+      kind: 'expert-binding-set',
+      expertId: expertId.trim(),
+      baseId: baseId.trim(),
+      role,
+      enabled,
+      ...(origin === undefined ? {} : { origin }),
+    }
+  }
+  if (record.kind === 'expert-binding-remove') {
+    if (keys !== 'baseId,expertId,kind') return undefined
+    const { expertId, baseId } = record
+    if (typeof expertId !== 'string' || !/^(?:MGT|AGT|USR)-[A-Za-z0-9_-]{1,32}$/u.test(expertId.trim())) return undefined
+    if (typeof baseId !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/u.test(baseId.trim())) return undefined
+    return { kind: 'expert-binding-remove', expertId: expertId.trim(), baseId: baseId.trim() }
+  }
   if (keys !== 'name,scope,workspaceRefs' && !(record.kind === 'base-create' && keys === 'kind,name,scope,workspaceRefs')) return undefined
   const { name, scope, workspaceRefs } = record
   if (typeof name !== 'string') return undefined
@@ -2533,20 +2604,6 @@ function parseScheduleWriteRequest(body: string): ScheduleWriteRequest | undefin
  *  (which act, which closed field set); the main store re-judges every value against the
  *  plugin's own config contract — a parser that "helps" by accepting more would move the
  *  failure out of the store's named codes. */
-type McpParsedWriteRequest =
-  | {
-    readonly action: 'save'
-    readonly serverName: string
-    readonly transport: 'stdio' | 'streamable-http'
-    readonly command?: string
-    readonly args?: readonly string[]
-    readonly env?: Record<string, string>
-    readonly cwd?: string
-    readonly url?: string
-    readonly headers?: Record<string, string>
-  }
-  | { readonly action: 'delete', readonly id: string }
-
 function readBoundedTextField(value: unknown, max: number): value is string {
   return typeof value === 'string' && value !== '' && value === value.trim()
     && value.length <= max && !value.includes(String.fromCharCode(0))
@@ -2558,39 +2615,96 @@ function readStringMap(value: unknown): value is Record<string, string> {
   return entries.length <= 64 && entries.every(([key, item]) => key !== '' && typeof item === 'string' && item.length <= 512)
 }
 
-function parseMcpWriteRequest(body: string): McpParsedWriteRequest | undefined {
+function parseMcpAutoCreateKb(raw: unknown): Record<string, unknown> | undefined {
+  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return undefined
+  const obj = raw as Record<string, unknown>
+  const allowed = ['name', 'usageProtocol', 'unavailableFallbackText', 'recommendedPresetRef', 'bindRecommendedExperts']
+  if (!Object.keys(obj).every((k) => allowed.includes(k))) return undefined
+  if (!readBoundedTextField(obj.name, 64)) return undefined
+  if (obj.usageProtocol !== undefined && (typeof obj.usageProtocol !== 'string' || obj.usageProtocol.length > 2048)) return undefined
+  if (obj.unavailableFallbackText !== undefined && (typeof obj.unavailableFallbackText !== 'string' || obj.unavailableFallbackText.length > 512)) return undefined
+  if (obj.recommendedPresetRef !== undefined && !readBoundedTextField(obj.recommendedPresetRef, 64)) return undefined
+  if (obj.bindRecommendedExperts !== undefined && typeof obj.bindRecommendedExperts !== 'boolean') return undefined
+  const out: Record<string, unknown> = { name: obj.name }
+  if (obj.usageProtocol !== undefined) out.usageProtocol = obj.usageProtocol
+  if (obj.unavailableFallbackText !== undefined) out.unavailableFallbackText = obj.unavailableFallbackText
+  if (obj.recommendedPresetRef !== undefined) out.recommendedPresetRef = obj.recommendedPresetRef
+  if (obj.bindRecommendedExperts !== undefined) out.bindRecommendedExperts = obj.bindRecommendedExperts
+  return out
+}
+
+function parseMcpWriteRequest(body: string): McpRouteWriteRequest | undefined {
   let value: unknown
   try { value = JSON.parse(body) } catch { return undefined }
   if (value === null || typeof value !== 'object' || Array.isArray(value)) return undefined
   const record = value as Record<string, unknown>
   if (record.action === 'delete') {
     const keys = Object.keys(record)
-    if (keys.length !== 2 || !keys.every((key) => ['action', 'id'].includes(key))) return undefined
-    return readBoundedTextField(record.id, 128) ? { action: 'delete', id: record.id } : undefined
+    if (!keys.every((key) => ['action', 'clearCredentials', 'id'].includes(key))) return undefined
+    if (!readBoundedTextField(record.id, 128)) return undefined
+    if (record.clearCredentials !== undefined && typeof record.clearCredentials !== 'boolean') return undefined
+    return {
+      action: 'delete',
+      id: record.id,
+      ...(record.clearCredentials === undefined ? {} : { clearCredentials: record.clearCredentials }),
+    }
   }
-  if (record.action !== 'save') return undefined
-  const allowed = ['action', 'serverName', 'transport', 'command', 'args', 'env', 'cwd', 'url', 'headers']
+  if (record.action === 'restart-host') {
+    const keys = Object.keys(record)
+    if (!keys.every((key) => ['action', 'force'].includes(key))) return undefined
+    if (record.force !== undefined && typeof record.force !== 'boolean') return undefined
+    return {
+      action: 'restart-host',
+      ...(record.force === undefined ? {} : { force: record.force }),
+    }
+  }
+  if (record.action !== 'save' && record.action !== 'probe') return undefined
+  const baseAllowed = [
+    'action', 'serverName', 'transport', 'command', 'args', 'env', 'cwd',
+    'url', 'headers', 'displayName', 'additionalWritableRoots', 'credentialWrites',
+  ]
+  const allowed = record.action === 'save'
+    ? [...baseAllowed, 'allowFeedbackWithReadonly', 'autoCreateKnowledgeBase']
+    : baseAllowed
   const keys = Object.keys(record)
   if (!keys.every((key) => allowed.includes(key))) return undefined
   if (!readBoundedTextField(record.serverName, 64)) return undefined
   if (record.transport !== 'stdio' && record.transport !== 'streamable-http') return undefined
   if (record.command !== undefined && !readBoundedTextField(record.command, 512)) return undefined
-  if (record.cwd !== undefined && typeof record.cwd !== 'string') return undefined
+  if (record.cwd !== undefined && (typeof record.cwd !== 'string' || record.cwd.length > 512 || record.cwd.includes(String.fromCharCode(0)))) return undefined
   if (record.url !== undefined && !readBoundedTextField(record.url, 512)) return undefined
   if (record.args !== undefined
     && (!Array.isArray(record.args) || record.args.length > 64
       || !record.args.every((arg) => typeof arg === 'string' && arg.length <= 512))) return undefined
   if (record.env !== undefined && !readStringMap(record.env)) return undefined
   if (record.headers !== undefined && !readStringMap(record.headers)) return undefined
+  if (record.displayName !== undefined && !readBoundedTextField(record.displayName, 64)) return undefined
+  if (record.additionalWritableRoots !== undefined
+    && (!Array.isArray(record.additionalWritableRoots) || record.additionalWritableRoots.length > 4
+      || !record.additionalWritableRoots.every((root) => typeof root === 'string' && root.length <= 512 && !root.includes(String.fromCharCode(0))))) return undefined
+  if (record.credentialWrites !== undefined) {
+    if (!readStringMap(record.credentialWrites)) return undefined
+    const entries = Object.entries(record.credentialWrites)
+    if (entries.length > 16 || entries.some(([k]) => !/^MCP_[A-Z0-9_]{2,60}$/u.test(k))) return undefined
+  }
   const out: Record<string, unknown> = {
-    action: 'save',
+    action: record.action,
     serverName: record.serverName,
     transport: record.transport,
   }
-  for (const key of ['command', 'args', 'env', 'cwd', 'url', 'headers'] as const) {
+  for (const key of ['command', 'args', 'env', 'cwd', 'url', 'headers', 'displayName', 'additionalWritableRoots', 'credentialWrites'] as const) {
     if (record[key] !== undefined) out[key] = record[key]
   }
-  return out as McpParsedWriteRequest
+  if (record.action === 'save') {
+    if (record.allowFeedbackWithReadonly !== undefined && typeof record.allowFeedbackWithReadonly !== 'boolean') return undefined
+    if (record.allowFeedbackWithReadonly !== undefined) out.allowFeedbackWithReadonly = record.allowFeedbackWithReadonly
+    if (record.autoCreateKnowledgeBase !== undefined) {
+      const autoKb = parseMcpAutoCreateKb(record.autoCreateKnowledgeBase)
+      if (autoKb === undefined) return undefined
+      out.autoCreateKnowledgeBase = autoKb
+    }
+  }
+  return out as McpRouteWriteRequest
 }
 
 /** T17 (ADR-0486): the closed `/.sage/extensions/install` write grammar — exact key set,

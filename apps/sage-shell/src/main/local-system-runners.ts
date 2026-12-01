@@ -36,7 +36,8 @@ import { isArtifactDiff, isArtifactVersionList } from './matter/artifact-version
 import { isDiagnosticBundle } from './settings/diagnostics-bundle.js'
 import type { FramePolicyState } from './shell/frame-policy.js'
 import type { McpRouteWriteRequest, PluginInstallRouteRequest } from '../appservice/contracts.js'
-import type { McpSaveRequest, McpServersStatus, McpWriteOutcome } from './extensions/mcp.js'
+import type { McpProbeRequest, McpSaveRequest, McpServersStatus, McpWriteOutcome } from './extensions/mcp.js'
+import { isCredentialRefHeaderValue, isMcpProbeResultView, isSensitiveHeaderName } from './extensions/mcp-config-codec.js'
 import type { PluginInstallStatus, PluginInstallWriteOutcome } from './extensions/plugin-install.js'
 import { hasExactKeys, isCanonicalIsoTimestamp } from './dto-validation.js'
 import { isRecord } from '../base/record.js'
@@ -69,10 +70,12 @@ export interface LocalSystemRunnerOptions {
     readonly capturedAt: string
   } | undefined
   readonly workspaceRulesStoreWrite?: (request: WorkspaceRuleWriteRequest) => WorkspaceRuleWriteOutcome | undefined
-  /** Ticket T6: the MCP server layer — patch rows + live registry fold, save/delete writes. */
+  /** Ticket T6 + MKB-05/06: the MCP server layer — patch rows + live registry fold, save/delete/probe/restart writes. */
   readonly mcpCatalog?: () => Promise<McpServersStatus>
   readonly mcpSave?: (request: McpSaveRequest) => Promise<McpWriteOutcome>
-  readonly mcpDelete?: (id: string) => Promise<McpWriteOutcome>
+  readonly mcpDelete?: (id: string, options?: { readonly clearCredentials?: boolean }) => Promise<McpWriteOutcome>
+  readonly mcpProbe?: (request: McpProbeRequest) => Promise<McpWriteOutcome>
+  readonly mcpRestartHost?: (request: { readonly force: boolean }) => Promise<McpWriteOutcome>
   /** T17 (ADR-0486): the generational plugin-install store — status read + install write. */
   readonly pluginInstallStatus?: () => Promise<PluginInstallStatus>
   readonly pluginInstall?: (request: import('../appservice/contracts.js').PluginInstallLegacyRequest) => Promise<PluginInstallWriteOutcome>
@@ -163,7 +166,22 @@ export function createAcceptanceDecideRunner(options: LocalSystemRunnerOptions):
   }
 }
 
-/** R8: the detail DTO is closed — a base summary plus entries, or the named unavailable. */
+function hasOnlyAllowedKeys(record: Record<string, unknown>, required: readonly string[], optional: readonly string[]): boolean {
+  const keys = Object.keys(record)
+  return required.every((k) => keys.includes(k)) && keys.every((k) => required.includes(k) || optional.includes(k))
+}
+
+function isValidMcpBindingView(value: unknown): boolean {
+  if (!isRecord(value)) return false
+  if (!hasOnlyAllowedKeys(value, ['mcpServerName', 'usageProtocol', 'unavailableFallbackText'], ['recommendedPresetRef', 'connectorRemoved'])) return false
+  return typeof value.mcpServerName === 'string' && value.mcpServerName !== ''
+    && typeof value.usageProtocol === 'string'
+    && typeof value.unavailableFallbackText === 'string'
+    && (value.recommendedPresetRef === undefined || typeof value.recommendedPresetRef === 'string')
+    && (value.connectorRemoved === undefined || typeof value.connectorRemoved === 'boolean')
+}
+
+/** R8 + MKB-06: the detail DTO is closed — a base summary plus entries, or the named unavailable. */
 function isKnowledgeBaseDetail(value: unknown): value is KnowledgeBaseDetail {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
   const record = value as Record<string, unknown>
@@ -174,7 +192,13 @@ function isKnowledgeBaseDetail(value: unknown): value is KnowledgeBaseDetail {
   if (record.state !== 'read' || !hasExactKeys(record, ['base', 'entries', 'state'])) return false
   const base = record.base
   if (base === null || typeof base !== 'object' || Array.isArray(base)) return false
-  if (!hasExactKeys(base as Record<string, unknown>, ['baseId', 'documentCount', 'name', 'path', 'scope', 'updatedAt', 'workspaceRefs'])) return false
+  const baseRec = base as Record<string, unknown>
+  if (!hasOnlyAllowedKeys(baseRec, ['baseId', 'documentCount', 'name', 'path', 'scope', 'updatedAt', 'workspaceRefs'], ['citationEnabled', 'kind', 'mcpBinding'])) {
+    return false
+  }
+  if (baseRec.citationEnabled !== undefined && typeof baseRec.citationEnabled !== 'boolean') return false
+  if (baseRec.kind !== undefined && baseRec.kind !== 'local' && baseRec.kind !== 'mcp') return false
+  if (baseRec.mcpBinding !== undefined && !isValidMcpBindingView(baseRec.mcpBinding)) return false
   if (!Array.isArray(record.entries)) return false
   return record.entries.every((entry) => {
     if (entry === null || typeof entry !== 'object' || Array.isArray(entry)) return false
@@ -962,15 +986,53 @@ export function createWorkspaceRulesWriteRunner(options: LocalSystemRunnerOption
  *  Same device-local admission family as the extensions read; a missing port answers the named
  *  `mcp-store-unavailable` denial, never an empty server list. */
 
+function isMcpEditableConfigView(value: unknown): boolean {
+  if (!isRecord(value)) return false
+  if (value.transport === 'stdio') {
+    return hasExactKeys(value, ['additionalWritableRoots', 'args', 'command', 'cwd', 'envKeys', 'transport'])
+      && typeof value.command === 'string' && typeof value.cwd === 'string'
+      && Array.isArray(value.args) && value.args.every((item) => typeof item === 'string')
+      && Array.isArray(value.envKeys) && value.envKeys.every((item) => typeof item === 'string')
+      && Array.isArray(value.additionalWritableRoots) && value.additionalWritableRoots.every((item) => typeof item === 'string')
+  }
+  if (value.transport === 'streamable-http') {
+    if (!hasExactKeys(value, ['headerEntries', 'transport', 'url']) || typeof value.url !== 'string' || !Array.isArray(value.headerEntries)) {
+      return false
+    }
+    return value.headerEntries.every((entry) => {
+      if (!isRecord(entry) || typeof entry.name !== 'string' || entry.name === '') return false
+      if (!Object.keys(entry).every((k) => ['name', 'value', 'credentialRef', 'configured'].includes(k))) return false
+      if (isSensitiveHeaderName(entry.name) && entry.value !== undefined) return false
+      if (entry.value !== undefined && (typeof entry.value !== 'string' || isCredentialRefHeaderValue(entry.value))) return false
+      if (entry.credentialRef !== undefined && typeof entry.credentialRef !== 'string') return false
+      if (entry.configured !== undefined && typeof entry.configured !== 'boolean') return false
+      return true
+    })
+  }
+  return false
+}
+
 function isMcpServerView(value: unknown): boolean {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
   const record = value as Record<string, unknown>
-  return hasExactKeys(record, ['id', 'serverName', 'state', 'tools', 'transport'])
-    && typeof record.id === 'string' && record.id !== ''
+  if (!hasOnlyAllowedKeys(
+    record,
+    ['id', 'serverName', 'state', 'tools', 'transport'],
+    ['displayName', 'expandTemplates', 'credentialRefs', 'boundKnowledgeBaseId', 'editableConfig', 'allowFeedbackWithReadonly'],
+  )) {
+    return false
+  }
+  return typeof record.id === 'string' && record.id !== ''
     && typeof record.serverName === 'string' && record.serverName !== ''
     && (record.transport === 'stdio' || record.transport === 'streamable-http')
     && (record.state === 'saved' || record.state === 'mounted' || record.state === 'saved-no-tools')
     && Array.isArray(record.tools) && record.tools.every((tool) => typeof tool === 'string')
+    && (record.displayName === undefined || typeof record.displayName === 'string')
+    && (record.expandTemplates === undefined || typeof record.expandTemplates === 'boolean')
+    && (record.credentialRefs === undefined || (Array.isArray(record.credentialRefs) && record.credentialRefs.every((r) => typeof r === 'string')))
+    && (record.boundKnowledgeBaseId === undefined || record.boundKnowledgeBaseId === null || typeof record.boundKnowledgeBaseId === 'string')
+    && (record.editableConfig === undefined || isMcpEditableConfigView(record.editableConfig))
+    && (record.allowFeedbackWithReadonly === undefined || typeof record.allowFeedbackWithReadonly === 'boolean')
 }
 
 function isMcpReadValue(value: unknown): value is { readonly state: 'read', readonly servers: readonly unknown[], readonly mountNote: string } {
@@ -986,10 +1048,19 @@ function isMcpWriteOutcome(value: unknown): value is McpWriteOutcome {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
   const record = value as Record<string, unknown>
   if (record.state === 'saved') {
-    return hasExactKeys(record, ['server', 'state']) && isMcpServerView(record.server)
+    return hasOnlyAllowedKeys(record, ['server', 'state'], ['restartRequired', 'createdBaseId'])
+      && isMcpServerView(record.server)
+      && (record.restartRequired === undefined || typeof record.restartRequired === 'boolean')
+      && (record.createdBaseId === undefined || (typeof record.createdBaseId === 'string' && record.createdBaseId !== ''))
   }
   if (record.state === 'deleted') {
     return hasExactKeys(record, ['id', 'state']) && typeof record.id === 'string' && record.id !== ''
+  }
+  if (record.state === 'probed') {
+    return hasExactKeys(record, ['result', 'state']) && isMcpProbeResultView(record.result)
+  }
+  if (record.state === 'restarting') {
+    return hasExactKeys(record, ['state'])
   }
   if (record.state === 'refused' || record.state === 'unavailable') {
     return hasExactKeys(record, ['code', 'state']) && typeof record.code === 'string' && record.code !== ''
@@ -1063,7 +1134,11 @@ export function createMcpWriteRunner(options: LocalSystemRunnerOptions): (reques
           const beforeStatus = options.vault?.status()
           const written = request.action === 'save'
             ? options.mcpSave === undefined ? undefined : await options.mcpSave(request)
-            : options.mcpDelete === undefined ? undefined : await options.mcpDelete(request.id)
+            : request.action === 'delete'
+              ? options.mcpDelete === undefined ? undefined : await options.mcpDelete(request.id, request.clearCredentials === undefined ? undefined : { clearCredentials: request.clearCredentials })
+              : request.action === 'probe'
+                ? options.mcpProbe === undefined ? undefined : await options.mcpProbe(request)
+                : options.mcpRestartHost === undefined ? undefined : await options.mcpRestartHost({ force: request.force === true })
           if (written === undefined
             || (beforeStatus !== undefined && options.vault?.status() !== beforeStatus)) {
             return { state: 'unavailable' as const }

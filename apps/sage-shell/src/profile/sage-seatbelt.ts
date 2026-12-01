@@ -17,7 +17,31 @@
  */
 import { realpathSync, statSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { relative } from 'node:path'
+import { relative, sep } from 'node:path'
+
+const SEATBELT_EXTRA_ROOT_MAX_LEN = 512
+const SEATBELT_SYSTEM_EXACT_ROOTS = [
+  '/',
+  '/System',
+  '/usr',
+  '/bin',
+  '/sbin',
+  '/etc',
+  '/private/etc',
+  '/Library',
+  '/Applications',
+] as const
+
+export type SeatbeltExtraRootValidation =
+  | { readonly ok: true; readonly physical: string }
+  | {
+    readonly ok: false
+    readonly code:
+      | 'mcp-writable-root-forbidden'
+      | 'mcp-writable-root-invalid'
+      | 'mcp-writable-root-symlink'
+    readonly path: string
+  }
 
 /** Absolute path of the macOS Seatbelt runner (same binary the pin provider execs). */
 export const SANDBOX_EXEC = '/usr/bin/sandbox-exec'
@@ -65,6 +89,74 @@ export function canonicalSandboxPath(path: string): string {
   } catch {
     return path
   }
+}
+
+function trimTrailingSlash(path: string): string {
+  return path === '/' ? '/' : path.replace(/\/+$/u, '')
+}
+
+function matchesProtectedSeatbeltPath(candidate: string, sageRoot: string, homeDir: string): boolean {
+  const normCandidate = trimTrailingSlash(candidate)
+  if (sageRoot !== '') {
+    const normSage = trimTrailingSlash(sageRoot)
+    const canonSage = trimTrailingSlash(canonicalSandboxPath(normSage))
+    for (const protectedRoot of new Set([normSage, canonSage])) {
+      if (normCandidate === protectedRoot || normCandidate.startsWith(`${protectedRoot}${sep}`)) {
+        return true
+      }
+    }
+  }
+  const exactForbidden = new Set<string>(SEATBELT_SYSTEM_EXACT_ROOTS)
+  for (const sysRoot of SEATBELT_SYSTEM_EXACT_ROOTS) {
+    exactForbidden.add(trimTrailingSlash(canonicalSandboxPath(sysRoot)))
+  }
+  if (homeDir !== '') {
+    const normHome = trimTrailingSlash(homeDir)
+    exactForbidden.add(normHome)
+    exactForbidden.add(trimTrailingSlash(canonicalSandboxPath(normHome)))
+  }
+  return exactForbidden.has(normCandidate)
+}
+
+/**
+ * MKB-05 (ADR-0588): Fail-closed validator for per-connector MCP stdio extra writable roots.
+ * Rejects `$SAGE_ROOT`, OS/home protected roots, missing/non-directory paths, and symlink aliases.
+ */
+export function validateSeatbeltExtraRoot(
+  rawPath: string,
+  options: { readonly sageRoot: string; readonly homeDir?: string },
+): SeatbeltExtraRootValidation {
+  const trimmed = trimTrailingSlash(rawPath.trim())
+  if (
+    trimmed === ''
+    || !trimmed.startsWith('/')
+    || trimmed.includes('\u0000')
+    || Buffer.byteLength(trimmed, 'utf8') > SEATBELT_EXTRA_ROOT_MAX_LEN
+  ) {
+    return { ok: false, code: 'mcp-writable-root-forbidden', path: rawPath }
+  }
+  const homeDir = options.homeDir ?? ''
+  if (matchesProtectedSeatbeltPath(trimmed, options.sageRoot, homeDir)) {
+    return { ok: false, code: 'mcp-writable-root-forbidden', path: rawPath }
+  }
+  let physical: string
+  let isDir: boolean
+  try {
+    physical = realpathSync.native(trimmed)
+    isDir = statSync(physical).isDirectory()
+  } catch {
+    return { ok: false, code: 'mcp-writable-root-invalid', path: rawPath }
+  }
+  if (!isDir) {
+    return { ok: false, code: 'mcp-writable-root-invalid', path: rawPath }
+  }
+  if (matchesProtectedSeatbeltPath(physical, options.sageRoot, homeDir)) {
+    return { ok: false, code: 'mcp-writable-root-forbidden', path: rawPath }
+  }
+  if (relative(trimmed, physical) !== '') {
+    return { ok: false, code: 'mcp-writable-root-symlink', path: rawPath }
+  }
+  return { ok: true, physical }
 }
 
 /** Strict grant resolution — mirrors pin `additionalRoot`: existing directory, no symlink alias. */

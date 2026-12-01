@@ -19,6 +19,7 @@ import { inboxDropDir } from './inbox/inbox-provider-file.js'
 import { mutateBillingStore, readBillingStore } from './commerce/billing-store.js'
 import { mutateWorkspaceRules, readWorkspaceRules } from './workspace/workspace-rules-store.js'
 import { createKnowledgeBase } from './knowledge/knowledge-store.js'
+import { removeExpertKnowledgeBinding, setExpertKnowledgeBinding } from './knowledge/expert-kb-bindings.js'
 import { createSourcePickWiring } from './source/source-pick-wiring.js'
 import { createMobileApprovalBridge, type MobileApprovalBridgeDeps } from './session/mobile-approval-bridge.js'
 import { applyRuntimeCapabilitiesSync } from './runtime/runtime-capabilities-store.js'
@@ -132,6 +133,12 @@ export function createKnowledgeAndCollaborationWiring(paths: SagePaths) {
           return { state: 'unavailable' as const, reason: 'source-token-unknown' as const }
         }
         return createKnowledgeBase(paths.root, { ...request, text: admittedText })
+      }
+      if (request.kind === 'expert-binding-set') {
+        return setExpertKnowledgeBinding(paths.root, request)
+      }
+      if (request.kind === 'expert-binding-remove') {
+        return removeExpertKnowledgeBinding(paths.root, request)
       }
       // note-append and document-import both live in the store (A06): one write面 for entries.
       return createKnowledgeBase(paths.root, request)

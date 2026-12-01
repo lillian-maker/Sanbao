@@ -1,31 +1,13 @@
 import { SAGE_REQUEST_TIMEOUT_MS } from '../../../contracts.js'
 import type { DesktopArtifactCard, DesktopArtifactPreview, DesktopArtifacts, DesktopMatterAdmin, DesktopMatterList, DesktopMatterListItem, DesktopMatterTrigger, DesktopOnboarding, DesktopPlaybookRun, DesktopPlaybookRunStep, DesktopPlaybooks, DesktopReviewFinding, DesktopReviewReport, DesktopReviews, DesktopRunMonitor, DesktopSettingsLeaf, DesktopUsage, DesktopUsageTokens } from './client.js'
 import { isRecord } from '../../../../base/record.js'
+import { parseKnowledgeBase, parseReadoutKnowledge, type DesktopKnowledgeBase, type DesktopReadoutKnowledge, type DesktopRepoWikiProject } from './client-knowledge-parser.js'
+
+export { parseKnowledgeBase, parseReadoutKnowledge }
+export type { DesktopKnowledgeBase, DesktopReadoutKnowledge, DesktopRepoWikiProject }
 
 function safeCount(value: unknown): value is number {
   return typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= Number.MAX_SAFE_INTEGER
-}
-
-/** T09: the knowledge readout as the desktop renders it. `read` carries the local bases and the
- *  Repo Wiki project rows; `unavailable` keeps the named reason. An absent/empty index is a
- *  real empty list, never a not-wired note. */
-export interface DesktopKnowledgeBase {
-  readonly baseId: string
-  readonly name: string
-  readonly scope: 'user' | 'workspace'
-  readonly workspaceRefs: readonly string[]
-  readonly documentCount: number
-  readonly updatedAt: string
-  readonly path: string
-  readonly citationEnabled?: boolean
-}
-
-export interface DesktopRepoWikiProject {
-  readonly workspaceId: string
-  readonly title: string
-  readonly status: 'ungenerated' | 'generated' | 'failed'
-  readonly pageCount: number
-  readonly cardCount: number
 }
 
 export interface DesktopReadoutBuildStamp {
@@ -76,14 +58,6 @@ export function parseReadoutDiagnostics(value: unknown): DesktopReadoutDiagnosti
   }
   return { appVersion, build, dataRoot, harnessVersion, protocolVersion, profileGeneration, manifestSha256Short, manifestVerified }
 }
-
-export type DesktopReadoutKnowledge =
-  | {
-    readonly state: 'read'
-    readonly bases: readonly DesktopKnowledgeBase[]
-    readonly repoWiki: { readonly projects: readonly DesktopRepoWikiProject[] }
-  }
-  | { readonly state: 'unavailable'; readonly reason: string }
 
 /** QDR.P07: one collaboration record as the desktop displays it. Mirrors the domain shape exactly;
  *  the renderer never invents a field the store did not commit. */
@@ -282,67 +256,6 @@ export async function postDesktopCollaboration(
     return { ok: false, code: 'collaboration-store-unavailable' }
   }
 }
-
-export const parseKnowledgeBase = (input: unknown): DesktopKnowledgeBase | null => {
-  if (!isRecord(input)) return null
-  const { baseId, name, scope, workspaceRefs, documentCount, updatedAt, path } = input
-  if (typeof baseId !== 'string' || baseId === '') return null
-  if (typeof name !== 'string' || name === '') return null
-  if (scope !== 'user' && scope !== 'workspace') return null
-  if (!Array.isArray(workspaceRefs) || workspaceRefs.some((ref) => typeof ref !== 'string')) return null
-  if (typeof documentCount !== 'number' || !Number.isSafeInteger(documentCount) || documentCount < 0) return null
-  if (typeof updatedAt !== 'string' || Number.isNaN(Date.parse(updatedAt))) return null
-  if (typeof path !== 'string' || path === '') return null
-  if (input.citationEnabled !== undefined && typeof input.citationEnabled !== 'boolean') return null
-  return {
-    baseId,
-    name,
-    scope,
-    workspaceRefs: workspaceRefs as string[],
-    documentCount,
-    updatedAt,
-    path,
-    ...(typeof input.citationEnabled === 'boolean' ? { citationEnabled: input.citationEnabled } : {}),
-  }
-}
-
-const parseRepoWikiProject = (input: unknown): DesktopRepoWikiProject | null => {
-  if (!isRecord(input)) return null
-  const { workspaceId, title, status, pageCount, cardCount } = input
-  if (typeof workspaceId !== 'string' || workspaceId === '') return null
-  if (typeof title !== 'string') return null
-  if (status !== 'ungenerated' && status !== 'generated' && status !== 'failed') return null
-  if (typeof pageCount !== 'number' || !Number.isSafeInteger(pageCount) || pageCount < 0) return null
-  if (typeof cardCount !== 'number' || !Number.isSafeInteger(cardCount) || cardCount < 0) return null
-  return { workspaceId, title, status, pageCount, cardCount }
-}
-
-export function parseReadoutKnowledge(input: unknown): DesktopReadoutKnowledge | null {
-  if (!isRecord(input)) return null
-  if (input.state === 'unavailable') {
-    return typeof input.reason === 'string' && input.reason !== ''
-      ? { state: 'unavailable', reason: input.reason }
-      : null
-  }
-  if (input.state !== 'read') return null
-  if (!Array.isArray(input.bases)) return null
-  const bases: DesktopKnowledgeBase[] = []
-  for (const entry of input.bases) {
-    const base = parseKnowledgeBase(entry)
-    if (base === null) return null
-    bases.push(base)
-  }
-  const repoWiki = isRecord(input.repoWiki) ? input.repoWiki : null
-  if (repoWiki === null || !Array.isArray(repoWiki.projects)) return null
-  const projects: DesktopRepoWikiProject[] = []
-  for (const entry of repoWiki.projects) {
-    const project = parseRepoWikiProject(entry)
-    if (project === null) return null
-    projects.push(project)
-  }
-  return { state: 'read', bases, repoWiki: { projects } }
-}
-
 
 /** ADR-0312: closed-world parse; a malformed list or row omits the whole slot (the page then
  *  shows no leaf region instead of half-read rows). */

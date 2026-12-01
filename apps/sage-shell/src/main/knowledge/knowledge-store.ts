@@ -18,7 +18,12 @@ import { DATA_FILES } from '../../persistence/data-files.js'
 import { createHash, randomUUID } from 'node:crypto'
 import { join } from 'node:path'
 
-import type { KnowledgeBaseSummary } from '../../appservice/contracts.js'
+import type {
+  KnowledgeBaseKind,
+  KnowledgeBaseSummary,
+  McpKnowledgeBinding,
+} from '../../appservice/contracts.js'
+import { getDefaultKbProtocolTemplate } from '../../product/experts/expert-kb-protocol.js'
 import { chunkCsvKnowledgeText, chunkKnowledgeText } from './knowledge-chunk.js'
 import { isRecord } from '../../base/record.js'
 
@@ -30,11 +35,13 @@ export const KNOWLEDGE_BASES_SCHEMA = 'sage.knowledge.bases.v1'
 export interface KnowledgeBaseRecord {
   readonly baseId: string
   readonly name: string
+  readonly kind?: KnowledgeBaseKind
   readonly scope: 'user' | 'workspace'
   readonly workspaceRefs: readonly string[]
   readonly documentCount: number
   readonly updatedAt: string
   readonly citationEnabled?: boolean
+  readonly mcpBinding?: McpKnowledgeBinding
 }
 
 export type KnowledgeBasesRead =
@@ -46,6 +53,35 @@ export function knowledgeBasesIndexPath(root: string): string {
 }
 
 const SAFE_BASE_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/u
+const MCP_SERVER_NAME_RE = /^[A-Za-z0-9_-]{1,32}$/u
+
+function parseMcpBinding(value: unknown): McpKnowledgeBinding | null {
+  if (!isRecord(value)) return null
+  const allowed = new Set([
+    'mcpServerName',
+    'usageProtocol',
+    'unavailableFallbackText',
+    'recommendedPresetRef',
+    'connectorRemoved',
+  ])
+  if (!Object.keys(value).every((key) => allowed.has(key))) return null
+  const { mcpServerName, usageProtocol, unavailableFallbackText, recommendedPresetRef, connectorRemoved } = value
+  if (typeof mcpServerName !== 'string' || !MCP_SERVER_NAME_RE.test(mcpServerName)) return null
+  if (typeof usageProtocol !== 'string' || usageProtocol.length > 2048) return null
+  if (typeof unavailableFallbackText !== 'string' || unavailableFallbackText.length > 512) return null
+  if (recommendedPresetRef !== undefined
+    && (typeof recommendedPresetRef !== 'string' || recommendedPresetRef.trim() === '' || recommendedPresetRef.length > 64)) {
+    return null
+  }
+  if (connectorRemoved !== undefined && typeof connectorRemoved !== 'boolean') return null
+  return {
+    mcpServerName,
+    usageProtocol,
+    unavailableFallbackText,
+    ...(recommendedPresetRef === undefined ? {} : { recommendedPresetRef: recommendedPresetRef.trim() }),
+    ...(connectorRemoved === undefined ? {} : { connectorRemoved }),
+  }
+}
 
 function parseRecord(value: unknown): KnowledgeBaseRecord | null {
   if (!isRecord(value)) return null
@@ -57,14 +93,26 @@ function parseRecord(value: unknown): KnowledgeBaseRecord | null {
   if (typeof documentCount !== 'number' || !Number.isSafeInteger(documentCount) || documentCount < 0) return null
   if (typeof updatedAt !== 'string' || Number.isNaN(Date.parse(updatedAt))) return null
   if (value.citationEnabled !== undefined && typeof value.citationEnabled !== 'boolean') return null
+  if (value.kind !== undefined && value.kind !== 'local' && value.kind !== 'mcp') return null
+  const kind = value.kind as KnowledgeBaseKind | undefined
+  let mcpBinding: McpKnowledgeBinding | undefined
+  if (kind === 'mcp') {
+    const parsedBinding = parseMcpBinding(value.mcpBinding)
+    if (parsedBinding === null) return null
+    mcpBinding = parsedBinding
+  } else if (value.mcpBinding !== undefined) {
+    return null
+  }
   return {
     baseId,
     name,
+    ...(kind === undefined ? {} : { kind }),
     scope,
     workspaceRefs: workspaceRefs as string[],
     documentCount,
     updatedAt,
     ...(typeof value.citationEnabled === 'boolean' ? { citationEnabled: value.citationEnabled } : {}),
+    ...(mcpBinding === undefined ? {} : { mcpBinding }),
   }
 }
 
@@ -188,9 +236,11 @@ export type KnowledgeBaseCreate =
  * same on-disk directory, which `writeKnowledgeBases` can only catch inside a single batch.
  */
 export function createKnowledgeBase(root: string, input: import('../../appservice/contracts.js').KnowledgeBaseCreateRequest): KnowledgeBaseCreate {
-  if (input.kind === 'install-extension' || input.kind === 'uninstall-extension' || input.kind === 'artifact-restore-version' || input.kind === 'runtime-capabilities-update') {
+  if (input.kind === 'install-extension' || input.kind === 'uninstall-extension' || input.kind === 'artifact-restore-version' || input.kind === 'runtime-capabilities-update' || input.kind === 'expert-binding-set' || input.kind === 'expert-binding-remove') {
     return { state: 'unavailable', reason: 'knowledge-store-unavailable' }
   }
+  if (input.kind === 'mcp-base-create') return createMcpKnowledgeBase(root, input)
+  if (input.kind === 'mcp-base-update') return updateMcpKnowledgeBase(root, input)
   if (input.kind === 'note-append') {
     const appended = appendKnowledgeEntry(root, {
       baseId: input.baseId,
@@ -323,7 +373,7 @@ export function appendKnowledgeEntries(root: string, baseId: string, pending: re
   const bases = readKnowledgeBaseRecords(root)
   if (bases === null) return { state: 'unavailable', reason: 'knowledge-store-unavailable' }
   const targetBase = bases.find((b) => b.baseId === baseId)
-  if (targetBase === undefined) return { state: 'unavailable', reason: 'knowledge-store-unavailable' }
+  if (targetBase === undefined || targetBase.kind === 'mcp') return { state: 'unavailable', reason: 'knowledge-store-unavailable' }
   const existingEntries = readKnowledgeEntries(root, baseId)
   if (existingEntries === null) return { state: 'unavailable', reason: 'knowledge-store-unavailable' }
   const now = new Date().toISOString()
@@ -588,5 +638,143 @@ export function removeKnowledgeEntry(root: string, input: {
   } catch {
     writeNotebookEntriesAtomically(root, input.baseId, entries, savedAt)
     return { state: 'unavailable', reason: 'knowledge-store-unavailable' }
+  }
+}
+
+function normalizeServerKey(name: string): string {
+  return name.trim().toLowerCase().replace(/-/g, '_')
+}
+
+/** MKB-06: create a dual-kind `'mcp'` knowledge base entry in `knowledge/bases/index.json` without creating a local notebook dir. */
+export function createMcpKnowledgeBase(
+  root: string,
+  input: {
+    readonly name: string
+    readonly mcpServerName: string
+    readonly scope?: 'user' | 'workspace'
+    readonly workspaceRefs?: readonly string[]
+    readonly usageProtocol?: string
+    readonly unavailableFallbackText?: string
+    readonly recommendedPresetRef?: string
+  },
+): KnowledgeBaseCreate {
+  const cleanName = input.name.trim()
+  const serverName = input.mcpServerName.trim()
+  if (cleanName === '' || cleanName.length > 64 || !MCP_SERVER_NAME_RE.test(serverName)) {
+    return { state: 'unavailable', reason: 'knowledge-store-unavailable' }
+  }
+  const scope = input.scope ?? 'user'
+  const workspaceRefs = input.workspaceRefs ?? []
+  if ((scope === 'user' && workspaceRefs.length !== 0) || (scope === 'workspace' && workspaceRefs.length === 0)) {
+    return { state: 'unavailable', reason: 'knowledge-store-unavailable' }
+  }
+  const existing = readKnowledgeBaseRecords(root)
+  if (existing === null) return { state: 'unavailable', reason: 'knowledge-store-unavailable' }
+
+  const usageProtocol = (input.usageProtocol ?? getDefaultKbProtocolTemplate(serverName) ?? '').trim().slice(0, 2048)
+  const unavailableFallbackText = (
+    input.unavailableFallbackText?.trim()
+    || '外部知识库暂不可用，请仅基于当前可验证上下文作答。'
+  ).slice(0, 512)
+  const presetRef = input.recommendedPresetRef?.trim()
+  const savedAt = new Date().toISOString()
+  const record: KnowledgeBaseRecord = {
+    baseId: `kb-${randomUUID()}`,
+    name: cleanName,
+    kind: 'mcp',
+    scope,
+    workspaceRefs: [...workspaceRefs],
+    documentCount: 0,
+    updatedAt: savedAt,
+    mcpBinding: {
+      mcpServerName: serverName,
+      usageProtocol,
+      unavailableFallbackText,
+      ...(presetRef !== undefined && presetRef !== '' ? { recommendedPresetRef: presetRef.slice(0, 64) } : {}),
+    },
+  }
+  try {
+    writeKnowledgeBases(root, [...existing, record])
+    return { state: 'saved', baseId: record.baseId, savedAt }
+  } catch {
+    return { state: 'unavailable', reason: 'knowledge-store-unavailable' }
+  }
+}
+
+/** MKB-06: update an existing `'mcp'` knowledge base's name or binding fields atomically. */
+export function updateMcpKnowledgeBase(
+  root: string,
+  input: {
+    readonly baseId: string
+    readonly name?: string
+    readonly mcpServerName?: string
+    readonly usageProtocol?: string
+    readonly unavailableFallbackText?: string
+    readonly recommendedPresetRef?: string
+  },
+): KnowledgeBaseCreate {
+  if (!SAFE_BASE_ID.test(input.baseId)) return { state: 'unavailable', reason: 'knowledge-store-unavailable' }
+  const bases = readKnowledgeBaseRecords(root)
+  if (bases === null) return { state: 'unavailable', reason: 'knowledge-store-unavailable' }
+  const target = bases.find((b) => b.baseId === input.baseId)
+  if (target === undefined || target.kind !== 'mcp' || target.mcpBinding === undefined) {
+    return { state: 'unavailable', reason: 'knowledge-store-unavailable' }
+  }
+  const nextName = input.name === undefined ? target.name : input.name.trim()
+  if (nextName === '' || nextName.length > 64) return { state: 'unavailable', reason: 'knowledge-store-unavailable' }
+  const nextServer = input.mcpServerName === undefined ? target.mcpBinding.mcpServerName : input.mcpServerName.trim()
+  if (!MCP_SERVER_NAME_RE.test(nextServer)) return { state: 'unavailable', reason: 'knowledge-store-unavailable' }
+  const nextProtocol = input.usageProtocol === undefined ? target.mcpBinding.usageProtocol : input.usageProtocol.trim().slice(0, 2048)
+  const nextFallback = input.unavailableFallbackText === undefined
+    ? target.mcpBinding.unavailableFallbackText
+    : input.unavailableFallbackText.trim().slice(0, 512)
+  const nextPreset = input.recommendedPresetRef === undefined
+    ? target.mcpBinding.recommendedPresetRef
+    : input.recommendedPresetRef.trim() || undefined
+  const savedAt = new Date().toISOString()
+  const updatedBinding: McpKnowledgeBinding = {
+    mcpServerName: nextServer,
+    usageProtocol: nextProtocol,
+    unavailableFallbackText: nextFallback,
+    ...(nextPreset === undefined ? {} : { recommendedPresetRef: nextPreset.slice(0, 64) }),
+    ...(target.mcpBinding.connectorRemoved === true && nextServer === target.mcpBinding.mcpServerName ? { connectorRemoved: true } : {}),
+  }
+  try {
+    const nextBases = bases.map((b) => (
+      b.baseId === input.baseId
+        ? { ...b, name: nextName, mcpBinding: updatedBinding, updatedAt: savedAt }
+        : b
+    ))
+    writeKnowledgeBases(root, nextBases)
+    return { state: 'saved', baseId: input.baseId, savedAt }
+  } catch {
+    return { state: 'unavailable', reason: 'knowledge-store-unavailable' }
+  }
+}
+
+/** MKB-06: mark any MCP knowledge base linked to a deleted connector as `connectorRemoved: true`. */
+export function deleteKnowledgeBaseBinding(root: string, mcpServerName: string): readonly string[] {
+  const wantedKey = normalizeServerKey(mcpServerName)
+  if (wantedKey === '') return []
+  const bases = readKnowledgeBaseRecords(root)
+  if (bases === null) return []
+  const savedAt = new Date().toISOString()
+  const affectedIds: string[] = []
+  const nextBases = bases.map((b) => {
+    if (b.kind !== 'mcp' || b.mcpBinding === undefined) return b
+    if (normalizeServerKey(b.mcpBinding.mcpServerName) !== wantedKey) return b
+    affectedIds.push(b.baseId)
+    return {
+      ...b,
+      mcpBinding: { ...b.mcpBinding, connectorRemoved: true },
+      updatedAt: savedAt,
+    }
+  })
+  if (affectedIds.length === 0) return []
+  try {
+    writeKnowledgeBases(root, nextBases)
+    return affectedIds
+  } catch {
+    return []
   }
 }

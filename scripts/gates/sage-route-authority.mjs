@@ -151,7 +151,7 @@ const LOCAL_SYSTEM_ROUTE_FACTS = new Map([
   ]],
   ['/.sage/extensions/mcp', [
     { method: 'GET', operations: ['read'], providers: ['mcpRead'] },
-    { method: 'POST', operations: ['save', 'delete'], providers: ['mcpWrite'] },
+    { method: 'POST', operations: ['save', 'delete', 'probe', 'restart-host'], providers: ['mcpWrite'] },
   ]],
   ['/.sage/diagnostics/export', [{ method: 'GET', operations: ['read'], providers: ['diagnosticsExport'] }]],
   ['/.sage/diagnostics/open-crash-dumps', [{ method: 'POST', operations: ['open'], providers: ['diagnosticsOpenCrashDumps'] }]],
@@ -2383,7 +2383,7 @@ function mcpAdmissionViolations(mainAppServiceText, localSystemRunnersText = '')
     if (!writeBlock.includes('validatesWriteValue: isMcpWriteOutcome')) {
       violations.push('the mcp write runner must validate the exact receipt-or-refusal shape')
     }
-    for (const port of ['options.mcpSave', 'options.mcpDelete']) {
+    for (const port of ['options.mcpSave', 'options.mcpDelete', 'options.mcpProbe', 'options.mcpRestartHost']) {
       if (!writeBlock.includes(port)) violations.push(`the mcp write runner must write through ${port}`)
     }
     if (!writeBlock.includes('frame.generation === frameGeneration')) {

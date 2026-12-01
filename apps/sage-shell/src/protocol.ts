@@ -371,6 +371,9 @@ export const BRIDGE_ENDPOINTS: Readonly<Record<string, 'read' | 'interactive' | 
   // fact. Server save/delete never crosses this bridge: those writes edit the instance-local
   // patch layer in main (`cordis.local.patch.yml`), the file the next host launch merges.
   'mcp/tools': 'read',
+  // MKB-05 (ADR-0588): one-shot probe against a candidate MCP config without registering tools
+  // or writing `cordis.local.patch.yml`. Ephemeral secrets live only in the call stack and are redacted.
+  'mcp/probe': 'read',
   // A11: the whole model-visible tool registry, not only the `mcp__` rows `mcp/tools` folds.
   // Each row keeps the name/description the model sees plus its parameter names; the full JSON
   // Schema stays in the runtime instead of riding every state poll. Read-only.
@@ -406,6 +409,9 @@ export const MAX_ATTACHMENT_CHUNK_BYTES = 128 * 1024
  *  The base's follow generations never end by themselves, so without this window a read would
  *  answer only when its caller's timeout fired. */
 export const BRIDGE_STREAM_QUIET_MS = 150
+
+/** MKB-05 (ADR-0588): write-only Host credential names owned by external MCP connectors. */
+export const MCP_CREDENTIAL_NAME = /^MCP_[A-Z0-9_]{2,60}$/u
 
 const BRIDGE_CALL_ID = /^[A-Za-z0-9_-]{1,64}$/u
 // ADR-0330: the table below carries camelCase families (`workspaceFiles/*`); a lowercase-only

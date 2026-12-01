@@ -312,6 +312,7 @@ export async function runShellHost(input: {
       uploads: attachmentUploads,
       pageSource: sessionPageSource,
       observedFiles,
+      profileDir,
     }),
     bridgeStream: (endpoint, payload, emit) => resolveBridgeStreamCall(ctx, endpoint, payload, emit, undefined, {
       uploads: attachmentUploads,

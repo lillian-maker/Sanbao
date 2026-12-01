@@ -21,10 +21,12 @@
  * Nothing here decides whether an action is allowed: that is the Application Service's job.
  */
 import { credentialRef } from '@deepseek-ai/dsh-credentials'
+import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { types as utilTypes } from 'node:util'
 
 import { isAnyProbeEnabled, isProbeEnabled, writeProbeStdout } from '../base/probe-log.js'
-import { BRIDGE_ENDPOINTS, BRIDGE_STREAM_QUIET_MS, MAX_ATTACHMENT_CHUNK_BYTES, MAX_BRIDGE_STREAM_FRAMES } from '../protocol.js'
+import { BRIDGE_ENDPOINTS, BRIDGE_STREAM_QUIET_MS, MAX_ATTACHMENT_CHUNK_BYTES, MAX_BRIDGE_STREAM_FRAMES, MCP_CREDENTIAL_NAME } from '../protocol.js'
 import type { AttachmentUploads } from './attachment-uploads.js'
 import type { SessionPageSource, SessionQueryProviderLike } from './session-page.js'
 import type { UserQuestionsRelay } from './user-questions-relay.js'
@@ -215,12 +217,20 @@ interface FileUploadsProvider {
   }): unknown
 }
 
+export type McpProbeRunner = (
+  ctx: unknown,
+  config: Record<string, unknown>,
+  options: { readonly timeoutMs: number; readonly signal?: AbortSignal },
+) => Promise<unknown>
+
 /** Per-boot dependencies the plain-function endpoints cannot own: open upload sessions and their
  *  queue, and the session-page source that owns the per-boot opaque source key (A1a). */
 export interface BridgeCallDeps {
   readonly uploads?: AttachmentUploads
   readonly pageSource?: SessionPageSource
   readonly observedFiles?: ReadonlyMap<string, ObservedWorkspaceClue>
+  readonly profileDir?: string
+  readonly probeMcpServer?: McpProbeRunner
 }
 
 /** One canonical base64 chunk: strict decoding only, so a lenient encode cannot smuggle bytes. */
@@ -819,6 +829,104 @@ function resolveFileScope(ctx: BridgeContext, workspaceRoot: string): WorkspaceF
     return { sessionId: id, workspaceRoot }
   }
   return undefined
+}
+
+const MCP_SERVER_NAME_RE = /^[A-Za-z0-9_-]{1,32}$/u
+const MCP_ENV_KEY_RE = /^[A-Za-z_][A-Za-z0-9_]*$/u
+const MCP_HEADER_KEY_RE = /^[A-Za-z0-9-]{1,64}$/u
+
+function redactEphemeralText(text: string, secrets: ReadonlySet<string>): string {
+  if (secrets.size === 0) return text
+  let out = text
+  for (const secret of [...secrets].filter((item) => item.length >= 4).sort((a, b) => b.length - a.length)) {
+    out = out.replaceAll(secret, '[redacted]')
+  }
+  return out
+}
+
+function parseMcpProbeConfig(raw: unknown): Record<string, unknown> | undefined {
+  if (!isRecord(raw)) return undefined
+  const serverName = typeof raw.serverName === 'string' && MCP_SERVER_NAME_RE.test(raw.serverName)
+    ? raw.serverName : undefined
+  if (serverName === undefined) return undefined
+  if (raw.expandTemplates !== undefined && typeof raw.expandTemplates !== 'boolean') return undefined
+  const expandTemplates = raw.expandTemplates === true
+
+  if (raw.transport === 'stdio') {
+    const allowed = new Set(['transport', 'serverName', 'command', 'args', 'env', 'cwd', 'expandTemplates'])
+    if (!Object.keys(raw).every((k) => allowed.has(k))) return undefined
+    if (typeof raw.command !== 'string' || raw.command.trim() === '' || raw.command.length > 512 || raw.command.includes('\u0000')) {
+      return undefined
+    }
+    const rawArgs = raw.args === undefined ? [] : raw.args
+    if (!Array.isArray(rawArgs) || rawArgs.length > 72
+      || rawArgs.some((arg) => typeof arg !== 'string' || arg.length > 8192 || arg.includes('\u0000'))) {
+      return undefined
+    }
+    const rawEnv = raw.env === undefined ? {} : raw.env
+    if (!isRecord(rawEnv)) return undefined
+    const envEntries = Object.entries(rawEnv)
+    if (envEntries.length > 32
+      || !envEntries.every(([k, v]) => MCP_ENV_KEY_RE.test(k) && typeof v === 'string' && v.length <= 512 && !v.includes('\u0000'))) {
+      return undefined
+    }
+    const cwd = raw.cwd === undefined ? '' : raw.cwd
+    if (typeof cwd !== 'string' || cwd.length > 512 || cwd.includes('\u0000')) return undefined
+    return {
+      transport: 'stdio',
+      serverName,
+      command: raw.command,
+      args: [...(rawArgs as string[])],
+      env: Object.fromEntries(envEntries as [string, string][]),
+      cwd,
+      expandTemplates,
+      toolCallTimeoutMs: 10_000,
+      closeTimeoutMs: 3_000,
+      failOnStartupError: false,
+    }
+  }
+
+  if (raw.transport === 'streamable-http') {
+    const allowed = new Set(['transport', 'serverName', 'url', 'headers', 'expandTemplates'])
+    if (!Object.keys(raw).every((k) => allowed.has(k))) return undefined
+    if (typeof raw.url !== 'string' || raw.url.trim() === '' || raw.url.length > 512
+      || raw.url.includes('\u0000') || !/^https?:\/\//u.test(raw.url)) {
+      return undefined
+    }
+    const rawHeaders = raw.headers === undefined ? {} : raw.headers
+    if (!isRecord(rawHeaders)) return undefined
+    const headerEntries = Object.entries(rawHeaders)
+    if (headerEntries.length > 32
+      || !headerEntries.every(([k, v]) => MCP_HEADER_KEY_RE.test(k) && typeof v === 'string' && v.length <= 512 && !v.includes('\u0000'))) {
+      return undefined
+    }
+    return {
+      transport: 'streamable-http',
+      serverName,
+      url: raw.url,
+      headers: Object.fromEntries(headerEntries as [string, string][]),
+      expandTemplates,
+      toolCallTimeoutMs: 10_000,
+      closeTimeoutMs: 3_000,
+      failOnStartupError: false,
+    }
+  }
+
+  return undefined
+}
+
+async function loadMcpProbeRunner(deps: BridgeCallDeps): Promise<McpProbeRunner | undefined> {
+  if (typeof deps.probeMcpServer === 'function') return deps.probeMcpServer
+  const clientPkg = '@deepseek-ai/dsh-mcp-client'
+  const specifier = deps.profileDir !== undefined && deps.profileDir !== ''
+    ? pathToFileURL(join(deps.profileDir, 'node_modules', '@deepseek-ai', 'dsh-mcp-client', 'lib', 'index.js')).href
+    : clientPkg
+  try {
+    const mod = await import(/* @vite-ignore */ specifier) as { readonly probeServer?: unknown }
+    return typeof mod.probeServer === 'function' ? mod.probeServer as McpProbeRunner : undefined
+  } catch {
+    return undefined
+  }
 }
 
 /**
@@ -1741,6 +1849,113 @@ export async function resolveBridgeCall(ctx: BridgeContext, endpoint: string, pa
     })
   }
 
+  if (endpoint === 'mcp/probe') {
+    if (payload.length !== 1 || !isRecord(payload[0])) return { ok: false, code: 'bridge-payload-invalid' }
+    const reqRecord = payload[0]
+    const reqAllowed = new Set(['config', 'ephemeralCredentials', 'timeoutMs'])
+    if (!Object.keys(reqRecord).every((key) => reqAllowed.has(key))) return { ok: false, code: 'bridge-payload-invalid' }
+    const probeConfig = parseMcpProbeConfig(reqRecord.config)
+    if (probeConfig === undefined) return { ok: false, code: 'bridge-payload-invalid' }
+    const timeoutMs = reqRecord.timeoutMs === undefined ? 10_000 : reqRecord.timeoutMs
+    if (typeof timeoutMs !== 'number' || !Number.isSafeInteger(timeoutMs) || timeoutMs < 500 || timeoutMs > 15_000) {
+      return { ok: false, code: 'bridge-payload-invalid' }
+    }
+    const ephemeralMap = new Map<string, string>()
+    const ephemeralSecrets = new Set<string>()
+    if (reqRecord.ephemeralCredentials !== undefined) {
+      if (!isRecord(reqRecord.ephemeralCredentials)) return { ok: false, code: 'bridge-payload-invalid' }
+      const entries = Object.entries(reqRecord.ephemeralCredentials)
+      if (entries.length > 16) return { ok: false, code: 'bridge-payload-invalid' }
+      for (const [credName, credVal] of entries) {
+        if (!MCP_CREDENTIAL_NAME.test(credName)
+          || typeof credVal !== 'string' || credVal.length < 1 || credVal.length > 512
+          || /[\u0000-\u001f\u007f]/u.test(credVal)) {
+          return { ok: false, code: 'bridge-payload-invalid' }
+        }
+        ephemeralMap.set(credName, credVal)
+        ephemeralSecrets.add(credVal)
+        ephemeralSecrets.add(encodeURIComponent(credVal))
+      }
+    }
+
+    const probeRunner = await loadMcpProbeRunner(deps)
+    if (probeRunner === undefined) return { ok: false, code: 'bridge-provider-unavailable' }
+
+    // probeServer reads exactly one service (`credentials`, for `${credential:…}` expansion);
+    // every other name answers undefined, so no dynamic ctx.get consumption exists here.
+    const probeCtx = {
+      get: (serviceName: string) => {
+        if (serviceName !== 'credentials') return undefined
+        const realCreds = ctx.get('credentials') as Partial<CredentialSeam> | undefined
+        if (ephemeralMap.size === 0) return realCreds
+        return {
+          resolve: async (ref: unknown) => {
+            const key = String(ref)
+            if (ephemeralMap.has(key)) {
+              return { value: ephemeralMap.get(key)!, source: 'ephemeral' }
+            }
+            if (typeof realCreds?.resolve === 'function') {
+              return realCreds.resolve(credentialRef(key))
+            }
+            return undefined
+          },
+        }
+      },
+    }
+
+    const cancellation = new AbortController()
+    const startedAt = Date.now()
+    try {
+      const raw = await probeRunner(probeCtx, probeConfig, { timeoutMs, signal: cancellation.signal })
+      const elapsed = Math.max(0, Date.now() - startedAt)
+      if (!isRecord(raw)) {
+        return crossable({ ok: false, stage: 'connect', message: 'mcp-probe-unreadable', durationMs: elapsed })
+      }
+      const durationMs = typeof raw.durationMs === 'number' && Number.isSafeInteger(raw.durationMs) && raw.durationMs >= 0
+        ? raw.durationMs : elapsed
+      if (raw.ok === true) {
+        const rawInfo = isRecord(raw.serverInfo) ? raw.serverInfo : undefined
+        const infoName = rawInfo !== undefined && typeof rawInfo.name === 'string' && rawInfo.name !== ''
+          ? rawInfo.name.slice(0, 128) : undefined
+        const infoVersion = rawInfo !== undefined && typeof rawInfo.version === 'string' && rawInfo.version !== ''
+          ? rawInfo.version.slice(0, 64) : undefined
+        const serverInfo = infoName !== undefined || infoVersion !== undefined
+          ? {
+            ...(infoName === undefined ? {} : { name: infoName }),
+            ...(infoVersion === undefined ? {} : { version: infoVersion }),
+          }
+          : undefined
+        const toolNames = Array.isArray(raw.toolNames)
+          ? raw.toolNames
+            .map((name) => boundedLabel(name, 128))
+            .filter((name): name is string => name !== null)
+            .slice(0, 512)
+          : []
+        return crossable({
+          ok: true,
+          ...(serverInfo === undefined ? {} : { serverInfo }),
+          toolNames,
+          truncated: raw.truncated === true,
+          durationMs,
+        })
+      }
+      const stage = raw.stage === 'list' ? 'list' : 'connect'
+      const rawMessage = typeof raw.message === 'string' && raw.message.trim() !== '' ? raw.message.trim() : 'mcp-probe-failed'
+      const message = redactEphemeralText(rawMessage, ephemeralSecrets).slice(0, 512)
+      return crossable({ ok: false, stage, message, durationMs })
+    } catch (error) {
+      const elapsed = Math.max(0, Date.now() - startedAt)
+      const rawMessage = error instanceof Error ? error.message : String(error)
+      const redacted = redactEphemeralText(rawMessage, ephemeralSecrets).trim()
+      const message = (redacted === '' ? 'mcp-probe-failed' : redacted).slice(0, 512)
+      return crossable({ ok: false, stage: 'connect', message, durationMs: elapsed })
+    } finally {
+      cancellation.abort()
+      ephemeralMap.clear()
+      ephemeralSecrets.clear()
+    }
+  }
+
   if (endpoint === 'tools/catalog') {
     if (payload.length !== 1 || !isRecord(payload[0]) || Object.keys(payload[0]).length !== 0) {
       return { ok: false, code: 'bridge-payload-invalid' }
@@ -2175,7 +2390,9 @@ export async function resolveBridgeCall(ctx: BridgeContext, endpoint: string, pa
     const settingsController = ctx.get('settingsController') as Partial<SettingsWriteSeam> | undefined
     const name = record !== undefined && typeof record.name === 'string' ? record.name : undefined
     const addressable = name !== undefined
-      && (APP_CREDENTIAL_NAMES.includes(name) || declaredCredentialRefs(settingsController ?? {}).has(name))
+      && (APP_CREDENTIAL_NAMES.includes(name)
+        || MCP_CREDENTIAL_NAME.test(name)
+        || declaredCredentialRefs(settingsController ?? {}).has(name))
     if (!addressable) {
       return { ok: false, code: 'bridge-credential-name-refused' }
     }

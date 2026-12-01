@@ -23,8 +23,13 @@
  * MCP grant exists.
  */
 import { existsSync, readFileSync, rmSync, statSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { homedir, tmpdir } from 'node:os'
 import { join, sep } from 'node:path'
+import type {
+  McpAutoCreateKnowledgeBaseInput,
+  McpEditableConfig,
+  McpProbeResultView,
+} from '../../appservice/contracts.js'
 import { writeAtomicJson0600 } from '../../persistence/atomic-json-store.js'
 
 import { LOCAL_PATCH_FILE, type SagePaths } from '../../profile/paths.js'
@@ -32,11 +37,24 @@ import { applyLocalPatchRemint, type LocalPatchWriteOutcome } from '../runtime/g
 import { buildSageSeatbeltProfile, canonicalSandboxPath, seatbeltConfinedArgv } from '../../profile/sage-seatbelt.js'
 import { isRecord } from '../../base/record.js'
 import type { BridgeCaller } from '../runtime/bridge-answer.js'
+import {
+  buildMcpEditableConfig,
+  buildMcpTransportConfig,
+  collectMcpCredentialWrites,
+  extractCredentialRefs,
+  isMcpProbeResultView,
+  normalizeHttpHeadersToRefs,
+  validateAdditionalWritableRoots,
+} from './mcp-config-codec.js'
+import {
+  readMcpMetadata,
+  removeMcpMetadata,
+  upsertMcpMetadata,
+  type McpConnectorMetadataEntry,
+} from './mcp-metadata-store.js'
 
 export const MCP_CLIENT_PACKAGE = '@deepseek-ai/dsh-mcp-client'
-const SERVER_NAME_PATTERN = /^[A-Za-z0-9_-]{1,32}$/
 const MAX_SERVERS = 16
-const MAX_FIELD = 512
 
 export type McpServerState = 'saved' | 'mounted' | 'saved-no-tools'
 
@@ -48,6 +66,12 @@ export interface McpServerView {
   readonly state: McpServerState
   /** Live model-visible tool names under this server's namespace; empty until mounted. */
   readonly tools: readonly string[]
+  readonly displayName?: string
+  readonly expandTemplates?: boolean
+  readonly credentialRefs?: readonly string[]
+  readonly boundKnowledgeBaseId?: string | null
+  readonly editableConfig?: McpEditableConfig
+  readonly allowFeedbackWithReadonly?: boolean
 }
 
 export type McpServersStatus =
@@ -55,14 +79,20 @@ export type McpServersStatus =
   | { readonly state: 'unavailable', readonly code: string }
 
 export type McpWriteOutcome =
-  | { readonly state: 'saved', readonly server: McpServerView }
+  | { readonly state: 'saved', readonly server: McpServerView, readonly restartRequired?: boolean, readonly createdBaseId?: string }
   | { readonly state: 'deleted', readonly id: string }
+  | { readonly state: 'probed', readonly result: McpProbeResultView }
+  | { readonly state: 'restarting' }
   | { readonly state: 'refused' | 'unavailable', readonly code: string }
 
 export interface McpStoreDeps {
   readonly sageRoot: string
   readonly paths: SagePaths
   readonly callBridge: BridgeCaller
+  readonly homeDir?: string
+  readonly findBoundKnowledgeBaseId?: (serverName: string) => string | null
+  readonly onAutoCreateKnowledgeBase?: (serverName: string, input: McpAutoCreateKnowledgeBaseInput) => string | undefined
+  readonly onServerDeleted?: (serverName: string) => void
   /** ADR-0518: the patch file is a sealed-generation input, so every mutation must leave the
    *  active generation able to pair the post-write runtime descriptor. Production wires
    *  `applyLocalPatchRemint`; specs may inject a passthrough. */
@@ -81,6 +111,25 @@ export interface McpSaveRequest {
   readonly cwd?: string
   readonly url?: string
   readonly headers?: Record<string, string>
+  readonly displayName?: string
+  readonly additionalWritableRoots?: readonly string[]
+  readonly credentialWrites?: Readonly<Record<string, string>>
+  readonly allowFeedbackWithReadonly?: boolean
+  readonly autoCreateKnowledgeBase?: McpAutoCreateKnowledgeBaseInput
+}
+
+export interface McpProbeRequest {
+  readonly serverName: string
+  readonly transport: 'stdio' | 'streamable-http'
+  readonly command?: string
+  readonly args?: readonly string[]
+  readonly env?: Record<string, string>
+  readonly cwd?: string
+  readonly url?: string
+  readonly headers?: Record<string, string>
+  readonly displayName?: string
+  readonly additionalWritableRoots?: readonly string[]
+  readonly credentialWrites?: Readonly<Record<string, string>>
 }
 
 const NUL = String.fromCharCode(0)
@@ -127,31 +176,6 @@ function writeLayer(file: string, rows: readonly unknown[]): boolean {
   return writeAtomicJson0600(file, rows).ok
 }
 
-/** The exact config the plugin's Schemastery schema consumes — nothing else crosses. */
-function buildConfig(request: McpSaveRequest): Record<string, unknown> | undefined {
-  const serverName = bounded(request.serverName, 32)
-  if (serverName === null || !SERVER_NAME_PATTERN.test(serverName)) return undefined
-  if (request.transport === 'stdio') {
-    const command = bounded(request.command, MAX_FIELD)
-    if (command === null) return undefined
-    const args = request.args === undefined ? [] : request.args
-    if (!Array.isArray(args) || args.length > 64 || !args.every((arg) => typeof arg === 'string' && arg.length <= MAX_FIELD)) return undefined
-    const env = request.env ?? {}
-    if (Object.keys(env).length > 32 || !Object.entries(env).every(([key, value]) => /^[A-Za-z_][A-Za-z0-9_]*$/.test(key) && typeof value === 'string' && value.length <= MAX_FIELD)) return undefined
-    const cwd = request.cwd === undefined || request.cwd === '' ? '' : request.cwd
-    if (cwd !== '' && (typeof cwd !== 'string' || !cwd.startsWith('/') || cwd.length > MAX_FIELD || cwd.includes(NUL))) return undefined
-    return { transport: 'stdio', serverName, command, args, env, cwd }
-  }
-  if (request.transport === 'streamable-http') {
-    const url = bounded(request.url, MAX_FIELD)
-    if (url === null || !/^https?:\/\//u.test(url)) return undefined
-    const headers = request.headers ?? {}
-    if (Object.keys(headers).length > 32 || !Object.entries(headers).every(([key, value]) => /^[A-Za-z0-9-]{1,64}$/.test(key) && typeof value === 'string' && value.length <= MAX_FIELD)) return undefined
-    return { transport: 'streamable-http', serverName, url, headers }
-  }
-  return undefined
-}
-
 function isDirectory(path: string): boolean {
   try {
     return statSync(path).isDirectory()
@@ -171,7 +195,11 @@ function isDirectory(path: string): boolean {
  * grant landing inside a protected root, degrades to the temp dirs only.
  * Non-stdio transports are out of scope and pass through untouched.
  */
-function wrapStdioConfig(config: Record<string, unknown>, sageRoot: string): Record<string, unknown> {
+function wrapStdioConfig(
+  config: Record<string, unknown>,
+  sageRoot: string,
+  additionalWritableRoots: readonly string[] = [],
+): Record<string, unknown> {
   const command = config.command as string
   const args = config.args as readonly string[]
   const cwd = typeof config.cwd === 'string' ? config.cwd : ''
@@ -180,6 +208,7 @@ function wrapStdioConfig(config: Record<string, unknown>, sageRoot: string): Rec
     readDenyRoots.some((root) => path === root || path.startsWith(root + sep))
   const writableRoots = [...new Set([
     ...(cwd !== '' && isDirectory(cwd) ? [canonicalSandboxPath(cwd)] : []),
+    ...additionalWritableRoots.map((root) => canonicalSandboxPath(root)),
     canonicalSandboxPath('/tmp'),
     canonicalSandboxPath(tmpdir()),
   ])].filter((root) => !insideProtected(root))
@@ -190,6 +219,7 @@ function wrapStdioConfig(config: Record<string, unknown>, sageRoot: string): Rec
 
 export function createMcpStore(deps: McpStoreDeps) {
   const file = join(deps.sageRoot, LOCAL_PATCH_FILE)
+  const homeDir = deps.homeDir ?? homedir()
   const remint = deps.remintLocalPatch
     ?? ((input: { readonly patchBytes: Buffer | undefined, readonly writePatch: () => boolean }) =>
       applyLocalPatchRemint({ paths: deps.paths, ...input }))
@@ -198,6 +228,12 @@ export function createMcpStore(deps: McpStoreDeps) {
     const layer = readLayer(file)
     if (layer.state === 'unreadable') return { ok: false, code: 'mcp-layer-unreadable' }
     return { ok: true, rows: layer.rows }
+  }
+
+  const readMetadataMap = (): ReadonlyMap<string, McpConnectorMetadataEntry> => {
+    const meta = readMcpMetadata(deps.sageRoot)
+    if (meta.state !== 'read') return new Map()
+    return new Map(meta.entries.map((entry) => [entry.serverName, entry]))
   }
 
   const liveTools = async (): Promise<{ readonly ok: true, readonly byServer: ReadonlyMap<string, readonly string[]> } | { readonly ok: false }> => {
@@ -215,14 +251,45 @@ export function createMcpStore(deps: McpStoreDeps) {
     }
   }
 
-  const viewOf = (id: string, config: Record<string, unknown>, live: ReadonlyMap<string, readonly string[]> | null): McpServerView | null => {
+  const viewOf = (
+    id: string,
+    config: Record<string, unknown>,
+    live: ReadonlyMap<string, readonly string[]> | null,
+    metaByServer: ReadonlyMap<string, McpConnectorMetadataEntry>,
+  ): McpServerView | null => {
     const serverName = bounded(config.serverName, 32)
     if (serverName === null) return null
     const transport = config.transport === 'stdio' || config.transport === 'streamable-http' ? config.transport : null
     if (transport === null) return null
-    if (live === null || !live.has(serverName)) return { id, serverName, transport, state: 'saved', tools: [] }
-    const tools = live.get(serverName) ?? []
-    return { id, serverName, transport, state: tools.length === 0 ? 'saved-no-tools' : 'mounted', tools }
+    const meta = metaByServer.get(serverName)
+    const editableConfig = buildMcpEditableConfig(config, meta)
+    const rawHeaders = isRecord(config.headers)
+      ? Object.fromEntries(Object.entries(config.headers).filter(([, v]) => typeof v === 'string') as [string, string][])
+      : undefined
+    const rawEnv = isRecord(config.env)
+      ? Object.fromEntries(Object.entries(config.env).filter(([, v]) => typeof v === 'string') as [string, string][])
+      : undefined
+    const credentialRefs = meta?.credentialRefs ?? extractCredentialRefs({
+      ...(rawHeaders === undefined ? {} : { headers: rawHeaders }),
+      ...(rawEnv === undefined ? {} : { env: rawEnv }),
+    })
+    const boundKnowledgeBaseId = deps.findBoundKnowledgeBaseId ? deps.findBoundKnowledgeBaseId(serverName) : null
+    const tools = live === null || !live.has(serverName) ? [] : (live.get(serverName) ?? [])
+    const state: McpServerState = live === null || !live.has(serverName)
+      ? 'saved' : tools.length === 0 ? 'saved-no-tools' : 'mounted'
+    return {
+      id,
+      serverName,
+      transport,
+      state,
+      tools,
+      displayName: meta?.displayName ?? serverName,
+      expandTemplates: config.expandTemplates === true,
+      credentialRefs,
+      boundKnowledgeBaseId,
+      allowFeedbackWithReadonly: meta?.allowFeedbackWithReadonly ?? false,
+      ...(editableConfig === undefined ? {} : { editableConfig }),
+    }
   }
 
   // Mutations serialize: read-rows → remint → write → commit must not interleave, or a
@@ -234,45 +301,157 @@ export function createMcpStore(deps: McpStoreDeps) {
     return result
   }
 
+  const prepareCandidate = (request: McpSaveRequest | McpProbeRequest) => {
+    const built = buildMcpTransportConfig(request)
+    if (built === undefined) return { ok: false as const, code: 'mcp-input-invalid' }
+    if (request.displayName !== undefined) {
+      const validDisplay = bounded(request.displayName, 64)
+      if (validDisplay === null) return { ok: false as const, code: 'mcp-input-invalid' }
+    }
+    const serverName = built.serverName as string
+    const displayName = bounded(request.displayName, 64) ?? serverName
+
+    let validatedRoots: readonly string[] = []
+    if (built.transport === 'stdio' && request.additionalWritableRoots !== undefined) {
+      const checkedRoots = validateAdditionalWritableRoots(request.additionalWritableRoots, deps.sageRoot, homeDir)
+      if (!checkedRoots.ok) return { ok: false as const, code: checkedRoots.code }
+      validatedRoots = checkedRoots.roots
+    }
+
+    let finalBuilt = built
+    let normalizedWrites: Readonly<Record<string, string>> = {}
+    if (built.transport === 'streamable-http') {
+      const normalized = normalizeHttpHeadersToRefs(serverName, built.headers as Record<string, string>)
+      normalizedWrites = normalized.credentialWrites
+      finalBuilt = { ...built, headers: normalized.sanitizedHeaders }
+    }
+
+    const credMerge = collectMcpCredentialWrites(normalizedWrites, request.credentialWrites)
+    if (!credMerge.ok) return { ok: false as const, code: credMerge.code }
+
+    const credentialRefs = extractCredentialRefs(
+      finalBuilt.transport === 'streamable-http'
+        ? { headers: finalBuilt.headers as Record<string, string> }
+        : { env: finalBuilt.env as Record<string, string> },
+    )
+    const hasTemplateCreds = credentialRefs.length > 0 || Object.keys(credMerge.writes).length > 0
+    const withTemplates = hasTemplateCreds ? { ...finalBuilt, expandTemplates: true } : finalBuilt
+    const wrappedConfig = withTemplates.transport === 'stdio'
+      ? wrapStdioConfig(withTemplates, deps.sageRoot, validatedRoots)
+      : withTemplates
+
+    return {
+      ok: true as const,
+      serverName,
+      displayName,
+      rawBuilt: finalBuilt,
+      wrappedConfig,
+      validatedRoots,
+      credentialWrites: credMerge.writes,
+      credentialRefs,
+    }
+  }
+
   const saveImpl = async (request: McpSaveRequest): Promise<McpWriteOutcome> => {
-    const built = buildConfig(request)
-    if (built === undefined) return { state: 'refused', code: 'mcp-input-invalid' }
-    const config = built.transport === 'stdio' ? wrapStdioConfig(built, deps.sageRoot) : built
+    const prepared = prepareCandidate(request)
+    if (!prepared.ok) return { state: 'refused', code: prepared.code }
+
     const rows = readRows()
     if (!rows.ok) return { state: 'unavailable', code: rows.code }
-    const id = `mcp-client-${config.serverName as string}`
+    const id = `mcp-client-${prepared.serverName}`
     const existing = rows.rows.filter((row) => mcpRow(row) !== undefined)
     const duplicate = existing.some((row) => {
       const found = mcpRow(row)
-      return found !== undefined && found.id !== id && bounded(found.config.serverName, 32) === config.serverName
+      return found !== undefined && found.id !== id && bounded(found.config.serverName, 32) === prepared.serverName
     })
     if (duplicate) return { state: 'refused', code: 'mcp-name-taken' }
-    if (existing.length >= MAX_SERVERS) return { state: 'refused', code: 'mcp-limit-reached' }
-    // Replace-or-append: a row with the same id is rewritten, every other row survives.
-    const next = rows.rows.filter((row) => mcpRow(row)?.id !== id)
-    next.push({ insert: [{ id, name: MCP_CLIENT_PACKAGE, config }] })
-    const fallback = { id, serverName: config.serverName as string, transport: config.transport as 'stdio', state: 'saved' as const, tools: [] }
-    const serialized = `${JSON.stringify(next, null, 2)}\n`
-    // Identical bytes already durable: no write, no generation churn.
-    if (existsSync(file) && readFileSync(file, 'utf8') === serialized) {
-      const live = await liveTools()
-      return { state: 'saved', server: viewOf(id, config, live.ok ? live.byServer : null) ?? fallback }
+    if (!existing.some((row) => mcpRow(row)?.id === id) && existing.length >= MAX_SERVERS) {
+      return { state: 'refused', code: 'mcp-limit-reached' }
     }
-    const outcome = await remint({
-      patchBytes: Buffer.from(serialized, 'utf8'),
-      writePatch: () => writeLayer(file, next),
-    })
-    if (outcome.kind === 'refused') return { state: 'refused', code: outcome.code }
+
+    for (const [credName, credValue] of Object.entries(prepared.credentialWrites)) {
+      let answer: unknown
+      try {
+        answer = await deps.callBridge('credentials/set', [{ name: credName, value: credValue }])
+      } catch {
+        return { state: 'refused', code: 'bridge-unreachable' }
+      }
+      if (!isRecord(answer) || answer.ok !== true) {
+        const code = isRecord(answer) && typeof answer.code === 'string' && answer.code !== ''
+          ? answer.code : 'mcp-credential-write-failed'
+        return { state: 'refused', code }
+      }
+    }
+
+    const next = rows.rows.filter((row) => mcpRow(row)?.id !== id)
+    next.push({ insert: [{ id, name: MCP_CLIENT_PACKAGE, config: prepared.wrappedConfig }] })
+    const serialized = `${JSON.stringify(next, null, 2)}\n`
+    const identicalPatch = existsSync(file) && readFileSync(file, 'utf8') === serialized
+    if (!identicalPatch) {
+      const outcome = await remint({
+        patchBytes: Buffer.from(serialized, 'utf8'),
+        writePatch: () => writeLayer(file, next),
+      })
+      if (outcome.kind === 'refused') return { state: 'refused', code: outcome.code }
+    }
+
+    const now = new Date().toISOString()
+    const baseMeta = {
+      serverName: prepared.serverName,
+      displayName: prepared.displayName,
+      credentialRefs: prepared.credentialRefs,
+      ...(typeof request.allowFeedbackWithReadonly === 'boolean' ? { allowFeedbackWithReadonly: request.allowFeedbackWithReadonly } : {}),
+      updatedAt: now,
+    }
+    const metaEntry: McpConnectorMetadataEntry = prepared.rawBuilt.transport === 'stdio'
+      ? {
+        ...baseMeta,
+        transport: 'stdio',
+        stdio: {
+          command: prepared.rawBuilt.command as string,
+          args: [...(prepared.rawBuilt.args as readonly string[])],
+          cwd: prepared.rawBuilt.cwd as string,
+          env: { ...(prepared.rawBuilt.env as Record<string, string>) },
+          additionalWritableRoots: [...prepared.validatedRoots],
+        },
+      }
+      : {
+        ...baseMeta,
+        transport: 'streamable-http',
+        http: { url: prepared.rawBuilt.url as string, headers: { ...(prepared.rawBuilt.headers as Record<string, string>) } },
+      }
+    const metaWrite = upsertMcpMetadata(deps.sageRoot, metaEntry, { recoverCorrupt: false })
+    if (metaWrite.state === 'refused') return { state: 'refused', code: metaWrite.code }
+    if (metaWrite.state === 'unavailable') return { state: 'unavailable', code: metaWrite.reason }
+
+    const createdBaseId = request.autoCreateKnowledgeBase !== undefined && deps.onAutoCreateKnowledgeBase !== undefined
+      ? deps.onAutoCreateKnowledgeBase(prepared.serverName, request.autoCreateKnowledgeBase)
+      : undefined
     const live = await liveTools()
-    return { state: 'saved', server: viewOf(id, config, live.ok ? live.byServer : null) ?? fallback }
+    const metaMap = readMetadataMap()
+    const fallback: McpServerView = {
+      id, serverName: prepared.serverName, transport: prepared.wrappedConfig.transport as 'stdio' | 'streamable-http',
+      state: 'saved', tools: [], displayName: prepared.displayName,
+    }
+    return {
+      state: 'saved',
+      server: viewOf(id, prepared.wrappedConfig, live.ok ? live.byServer : null, metaMap) ?? fallback,
+      restartRequired: !identicalPatch,
+      ...(createdBaseId === undefined ? {} : { createdBaseId }),
+    }
   }
 
-  const removeImpl = async (id: string): Promise<McpWriteOutcome> => {
+  const removeImpl = async (id: string, removeOptions?: { readonly clearCredentials?: boolean }): Promise<McpWriteOutcome> => {
     const wanted = bounded(id, 128)
     if (wanted === null || !wanted.startsWith('mcp-client-')) return { state: 'refused', code: 'mcp-input-invalid' }
     const rows = readRows()
     if (!rows.ok) return { state: 'unavailable', code: rows.code }
-    if (!rows.rows.some((row) => mcpRow(row)?.id === wanted)) return { state: 'refused', code: 'mcp-not-listed' }
+    const matchedRow = rows.rows.map((row) => mcpRow(row)).find((found) => found?.id === wanted)
+    if (matchedRow === undefined) return { state: 'refused', code: 'mcp-not-listed' }
+    const serverName = bounded(matchedRow.config.serverName, 32) ?? wanted.slice('mcp-client-'.length)
+    const beforeMeta = readMetadataMap()
+    const removedRefs = beforeMeta.get(serverName)?.credentialRefs ?? []
+
     const next = rows.rows.filter((row) => mcpRow(row)?.id !== wanted)
     if (next.length === 0) {
       // Last row gone → the file must be ABSENT, not '[]': any bytes still hash into the
@@ -282,15 +461,62 @@ export function createMcpStore(deps: McpStoreDeps) {
       } catch {
         return { state: 'unavailable', code: 'mcp-layer-write-failed' }
       }
-      return { state: 'deleted', id: wanted }
+    } else {
+      const serialized = `${JSON.stringify(next, null, 2)}\n`
+      const outcome = await remint({
+        patchBytes: Buffer.from(serialized, 'utf8'),
+        writePatch: () => writeLayer(file, next),
+      })
+      if (outcome.kind === 'refused') return { state: 'refused', code: outcome.code }
     }
-    const serialized = `${JSON.stringify(next, null, 2)}\n`
-    const outcome = await remint({
-      patchBytes: Buffer.from(serialized, 'utf8'),
-      writePatch: () => writeLayer(file, next),
-    })
-    if (outcome.kind === 'refused') return { state: 'refused', code: outcome.code }
+
+    removeMcpMetadata(deps.sageRoot, serverName)
+    deps.onServerDeleted?.(serverName)
+
+    if (removeOptions?.clearCredentials === true && removedRefs.length > 0) {
+      const remainingMeta = readMetadataMap()
+      const stillReferenced = new Set<string>()
+      for (const entry of remainingMeta.values()) {
+        for (const ref of entry.credentialRefs) stillReferenced.add(ref)
+      }
+      for (const ref of removedRefs) {
+        if (stillReferenced.has(ref)) continue
+        try {
+          await deps.callBridge('credentials/unset', [{ name: ref }])
+        } catch {
+          // Best-effort credential cleanup after durable removal
+        }
+      }
+    }
+
     return { state: 'deleted', id: wanted }
+  }
+
+  const probeImpl = async (request: McpProbeRequest): Promise<McpWriteOutcome> => {
+    const prepared = prepareCandidate(request)
+    if (!prepared.ok) return { state: 'refused', code: prepared.code }
+    const hasEphemeral = Object.keys(prepared.credentialWrites).length > 0
+    let answer: unknown
+    try {
+      answer = await deps.callBridge('mcp/probe', [{
+        config: prepared.wrappedConfig,
+        ...(hasEphemeral ? { ephemeralCredentials: prepared.credentialWrites } : {}),
+        timeoutMs: 10_000,
+      }])
+    } catch {
+      return { state: 'unavailable', code: 'bridge-unreachable' }
+    }
+    if (!isRecord(answer)) return { state: 'unavailable', code: 'mcp-probe-unavailable' }
+    if (answer.ok !== true) {
+      return {
+        state: 'unavailable',
+        code: typeof answer.code === 'string' && answer.code !== '' ? answer.code : 'mcp-probe-unavailable',
+      }
+    }
+    if (!isMcpProbeResultView(answer.result)) {
+      return { state: 'unavailable', code: 'mcp-probe-unreadable' }
+    }
+    return { state: 'probed', result: answer.result }
   }
 
   return {
@@ -298,10 +524,11 @@ export function createMcpStore(deps: McpStoreDeps) {
       const rows = readRows()
       if (!rows.ok) return { state: 'unavailable', code: rows.code }
       const live = await liveTools()
+      const metaByServer = readMetadataMap()
       const servers = rows.rows
         .map((row) => {
           const found = mcpRow(row)
-          return found === undefined ? null : viewOf(found.id, found.config, live.ok ? live.byServer : null)
+          return found === undefined ? null : viewOf(found.id, found.config, live.ok ? live.byServer : null, metaByServer)
         })
         .filter((server): server is McpServerView => server !== null)
       return {
@@ -313,6 +540,8 @@ export function createMcpStore(deps: McpStoreDeps) {
       }
     },
     save: (request: McpSaveRequest) => serialize(() => saveImpl(request)),
-    remove: (id: string) => serialize(() => removeImpl(id)),
+    remove: (id: string, removeOptions?: { readonly clearCredentials?: boolean }) =>
+      serialize(() => removeImpl(id, removeOptions)),
+    probe: (request: McpProbeRequest) => probeImpl(request),
   }
 }

@@ -2,13 +2,13 @@
  * MKB-01: Lossless MCP JSON import/export codec, `${credential:MCP_*}` secret redaction,
  * and fail-closed `additionalWritableRoots` Seatbelt directory validator.
  */
-import { realpathSync, statSync } from 'node:fs'
-import { relative, sep } from 'node:path'
-
+import type { McpEditableConfig, McpEditableHeaderEntry, McpProbeResultView } from '../../appservice/contracts.js'
 import { isRecord } from '../../base/record.js'
-import { canonicalSandboxPath } from '../../profile/sage-seatbelt.js'
+import { validateSeatbeltExtraRoot } from '../../profile/sage-seatbelt.js'
+import { MCP_CREDENTIAL_NAME } from '../../protocol.js'
+import type { McpConnectorMetadataEntry } from './mcp-metadata-store.js'
 
-export const MCP_CREDENTIAL_NAME = /^MCP_[A-Z0-9_]{2,60}$/u
+export { MCP_CREDENTIAL_NAME }
 export const MCP_MAX_WRITABLE_ROOTS = 4
 
 const SERVER_NAME_RE = /^[A-Za-z0-9_-]{1,32}$/u
@@ -254,45 +254,6 @@ export function parseMcpServersJson(raw: string): McpJsonParseResult {
   return { ok: true, servers }
 }
 
-const SYSTEM_EXACT_ROOTS = [
-  '/',
-  '/System',
-  '/usr',
-  '/bin',
-  '/sbin',
-  '/etc',
-  '/private/etc',
-  '/Library',
-  '/Applications',
-] as const
-
-function trimTrailingSlash(p: string): string {
-  return p === '/' ? '/' : p.replace(/\/+$/u, '')
-}
-
-function matchesProtectedPath(candidate: string, sageRoot: string, homeDir: string): boolean {
-  const normCandidate = trimTrailingSlash(candidate)
-  if (sageRoot !== '') {
-    const normSage = trimTrailingSlash(sageRoot)
-    const canonSage = trimTrailingSlash(canonicalSandboxPath(normSage))
-    for (const sr of new Set([normSage, canonSage])) {
-      if (normCandidate === sr || normCandidate.startsWith(`${sr}${sep}`)) {
-        return true
-      }
-    }
-  }
-  const exactForbidden = new Set<string>(SYSTEM_EXACT_ROOTS)
-  for (const sysRoot of SYSTEM_EXACT_ROOTS) {
-    exactForbidden.add(trimTrailingSlash(canonicalSandboxPath(sysRoot)))
-  }
-  if (homeDir !== '') {
-    const normHome = trimTrailingSlash(homeDir)
-    exactForbidden.add(normHome)
-    exactForbidden.add(trimTrailingSlash(canonicalSandboxPath(normHome)))
-  }
-  return exactForbidden.has(normCandidate)
-}
-
 export function validateAdditionalWritableRoots(
   paths: readonly string[],
   sageRoot: string,
@@ -304,34 +265,131 @@ export function validateAdditionalWritableRoots(
   const deduped: string[] = []
   const seen = new Set<string>()
   for (const rawPath of paths) {
-    const trimmed = trimTrailingSlash(rawPath.trim())
-    if (trimmed === '' || !trimmed.startsWith('/') || trimmed.includes('\u0000') || trimmed.length > MAX_FIELD_LEN) {
-      return { ok: false, code: 'mcp-writable-root-forbidden', path: rawPath }
+    const validated = validateSeatbeltExtraRoot(rawPath, { sageRoot, homeDir })
+    if (!validated.ok) {
+      return validated
     }
-    if (matchesProtectedPath(trimmed, sageRoot, homeDir)) {
-      return { ok: false, code: 'mcp-writable-root-forbidden', path: rawPath }
-    }
-    let physical: string
-    let isDir: boolean
-    try {
-      physical = realpathSync.native(trimmed)
-      isDir = statSync(physical).isDirectory()
-    } catch {
-      return { ok: false, code: 'mcp-writable-root-invalid', path: rawPath }
-    }
-    if (!isDir) {
-      return { ok: false, code: 'mcp-writable-root-invalid', path: rawPath }
-    }
-    if (matchesProtectedPath(physical, sageRoot, homeDir)) {
-      return { ok: false, code: 'mcp-writable-root-forbidden', path: rawPath }
-    }
-    if (relative(trimmed, physical) !== '') {
-      return { ok: false, code: 'mcp-writable-root-symlink', path: rawPath }
-    }
-    if (!seen.has(physical)) {
-      seen.add(physical)
-      deduped.push(physical)
+    if (!seen.has(validated.physical)) {
+      seen.add(validated.physical)
+      deduped.push(validated.physical)
     }
   }
   return { ok: true, roots: deduped }
+}
+
+export function redactHttpHeaderEntries(headers: Readonly<Record<string, string>>): readonly McpEditableHeaderEntry[] {
+  return Object.entries(headers).map(([name, val]) => {
+    const trimmed = val.trim()
+    const match = /^\$\{credential:(MCP_[A-Z0-9_]{2,60})\}$/u.exec(trimmed)
+    if (match !== null && match[1] !== undefined) {
+      return { name, credentialRef: match[1], configured: true }
+    }
+    if (isSensitiveHeaderName(name) || isCredentialRefHeaderValue(trimmed)) {
+      return { name, configured: trimmed !== '' }
+    }
+    return { name, value: val }
+  })
+}
+
+export function buildMcpEditableConfig(
+  config: Record<string, unknown>,
+  meta: McpConnectorMetadataEntry | undefined,
+): McpEditableConfig | undefined {
+  if (meta?.stdio !== undefined) {
+    return {
+      transport: 'stdio',
+      command: meta.stdio.command,
+      args: [...meta.stdio.args],
+      cwd: meta.stdio.cwd,
+      envKeys: Object.keys(meta.stdio.env),
+      additionalWritableRoots: [...meta.stdio.additionalWritableRoots],
+    }
+  }
+  if (meta?.http !== undefined) {
+    return {
+      transport: 'streamable-http',
+      url: meta.http.url,
+      headerEntries: redactHttpHeaderEntries(meta.http.headers),
+    }
+  }
+  if (config.transport === 'streamable-http' && typeof config.url === 'string') {
+    const headers = isRecord(config.headers)
+      ? Object.fromEntries(Object.entries(config.headers).filter(([, v]) => typeof v === 'string') as [string, string][])
+      : {}
+    return {
+      transport: 'streamable-http',
+      url: config.url,
+      headerEntries: redactHttpHeaderEntries(headers),
+    }
+  }
+  return undefined
+}
+
+export function collectMcpCredentialWrites(
+  base: Readonly<Record<string, string>>,
+  extra: Readonly<Record<string, string>> | undefined,
+): { readonly ok: true; readonly writes: Record<string, string> } | { readonly ok: false; readonly code: string } {
+  const merged: Record<string, string> = { ...base }
+  if (extra === undefined) return { ok: true, writes: merged }
+  const entries = Object.entries(extra)
+  if (entries.length > 16) return { ok: false, code: 'mcp-credential-invalid' }
+  for (const [key, val] of entries) {
+    if (!MCP_CREDENTIAL_NAME.test(key)
+      || typeof val !== 'string' || val.trim() !== val
+      || val.length < 1 || val.length > 512
+      || /[\u0000-\u001f\u007f]/u.test(val)) {
+      return { ok: false, code: 'mcp-credential-invalid' }
+    }
+    merged[key] = val
+  }
+  return { ok: true, writes: merged }
+}
+
+export function buildMcpTransportConfig(request: {
+  readonly serverName: string
+  readonly transport: 'stdio' | 'streamable-http'
+  readonly command?: string
+  readonly args?: readonly string[]
+  readonly env?: Record<string, string>
+  readonly cwd?: string
+  readonly url?: string
+  readonly headers?: Record<string, string>
+}): Record<string, unknown> | undefined {
+  const cleanField = (val: unknown, max: number): string | null =>
+    typeof val === 'string' && val !== '' && val === val.trim()
+      && val.length <= max && !val.includes('\u0000')
+      ? val : null
+  const serverName = cleanField(request.serverName, 32)
+  if (serverName === null || !SERVER_NAME_RE.test(serverName)) return undefined
+  if (request.transport === 'stdio') {
+    const command = cleanField(request.command, MAX_FIELD_LEN)
+    if (command === null) return undefined
+    const args = request.args === undefined ? [] : request.args
+    if (!Array.isArray(args) || args.length > 64 || !args.every((arg) => typeof arg === 'string' && arg.length <= MAX_FIELD_LEN)) return undefined
+    const env = request.env ?? {}
+    if (Object.keys(env).length > 32 || !Object.entries(env).every(([k, v]) => ENV_KEY_RE.test(k) && typeof v === 'string' && v.length <= MAX_FIELD_LEN)) return undefined
+    const cwd = request.cwd === undefined || request.cwd === '' ? '' : request.cwd
+    if (cwd !== '' && (typeof cwd !== 'string' || !cwd.startsWith('/') || cwd.length > MAX_FIELD_LEN || cwd.includes('\u0000'))) return undefined
+    return { transport: 'stdio', serverName, command, args, env, cwd }
+  }
+  if (request.transport === 'streamable-http') {
+    const url = cleanField(request.url, MAX_FIELD_LEN)
+    if (url === null || !/^https?:\/\//u.test(url)) return undefined
+    const headers = request.headers ?? {}
+    if (Object.keys(headers).length > 32 || !Object.entries(headers).every(([k, v]) => HEADER_NAME_RE.test(k) && typeof v === 'string' && v.length <= MAX_FIELD_LEN)) return undefined
+    return { transport: 'streamable-http', serverName, url, headers }
+  }
+  return undefined
+}
+
+export function isMcpProbeResultView(value: unknown): value is McpProbeResultView {
+  if (!isRecord(value)) return false
+  if (typeof value.ok !== 'boolean') return false
+  if (typeof value.durationMs !== 'number' || !Number.isFinite(value.durationMs)) return false
+  if (value.ok) {
+    return value.toolNames === undefined
+      || (Array.isArray(value.toolNames) && value.toolNames.every((n) => typeof n === 'string'))
+  }
+  return (value.stage === undefined || value.stage === 'connect' || value.stage === 'list')
+    && (value.message === undefined || typeof value.message === 'string')
 }

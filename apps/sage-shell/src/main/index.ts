@@ -110,6 +110,7 @@ import { projectionReadScope } from './authority/projection-read-scope.js'
 import { SANBAO_SCHEME_REGISTRATION } from './shell/sanbao-surface.js'
 import { assertDesktopBundleAvailable, serveDesktopDocument } from './shell/desktop-document.js'
 import { readKnowledgeBases } from './knowledge/knowledge-store.js'
+import { resolveAllExpertKnowledgeBindings } from './knowledge/expert-kb-bindings.js'
 import { createAcceptanceWiring, createKnowledgeReadWiring } from './matter/acceptance-wiring.js'
 import { createArtifactVersions } from './matter/artifact-versions.js'
 import { createAutomationPlaybookExecutor, createDomainAutomationWiring, runtimeEffectiveReader } from './main-domain-wiring.js'
@@ -1397,7 +1398,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
               ? { kind: 'active', bootId: snapshot.bootId, runtimeGeneration: snapshot.runtimeGeneration, loaderPhase: snapshot.loaderPhase }
               : { kind: 'unavailable' }),
             knowledge: knowledge.state === 'read'
-              ? { state: 'read' as const, bases: knowledge.bases, repoWiki: { projects: [] } }
+              ? { state: 'read' as const, bases: knowledge.bases, repoWiki: { projects: [] }, expertKnowledgeBindings: resolveAllExpertKnowledgeBindings(paths.root, knowledge.bases) }
               : knowledge,
             collaboration: collaboration.state === 'read'
               ? { state: 'read' as const, projects: collaboration.projects, issues: collaboration.issues, discussions: collaboration.discussions, workItems: collaboration.workItems }
