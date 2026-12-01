@@ -125,8 +125,9 @@ Phase B（Seam、主壳切换与 10 帧总验）：
 - **实施方案**：实现基于 `ui/dialog.tsx` 的统一弹层：调用 `/.sage/workspace/pick` 预览目录路径与重复检测提示 → 同屏编辑显示名、真实图标/色点与描述 → `确认接入` 时才调 `/.sage/workspace/adopt` + 可选 `mutate(rename/meta)`，取消/关闭零写入。
 - **Red → Green**：取消选文件夹或关闭弹层 `adopt` 请求次数必须为 0；重名目录显式提示并支持更新外观；拒绝码不透传原始内部栈。
 
-### WSX-06 · Main 只读选目录 Seam `/.sage/workspace/pick` 与 `candidateToken`（**L2 串行**）
+### WSX-06 · Main 只读选目录 Seam `/.sage/workspace/pick` 与 `candidateToken`（`done` · 2026-12-01）
 
+- **状态**：`done`（2026-12-01 Wave 2C 第一批落地：在 `workspace-adoption.ts` 实现 `createWorkspaceAdoptionController` 只读选目录、查重与 5m TTL / 上限 32 / 一次性 `candidateToken` 核销重验，新增 `POST /.sage/workspace/pick` 本地准入 runner 与 `pickDesktopWorkspace()`，`POST /.sage/workspace/adopt` 扩展 `{ candidateToken }` 同时 100% 兼容 `{}` 与 `{ mode: 'unassigned' }`；L2 两表升至 96 路径 / 108 记录 / 44 local-system）。
 - **依赖**：`WSX-01`（及 L2 串行窗口）。
 - **对应**：规格 §5。
 - **允许文件**：`M/workspace/workspace-adoption.ts`、`M/index.ts`（净增 `<= 2` 行）或 `M/main-domain-wiring.ts`、`AS/contracts.ts`、`AS/route-skeleton.ts`、`AS/route-authority-matrix.json`、`M/authority/action-authority-table.ts`、`AS/local-system-admission.ts`、`P/client/client.ts`、`T/workspace-adoption.spec.ts`。

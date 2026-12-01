@@ -38,6 +38,8 @@ describe('unavailable-first composition', () => {
       .toMatchObject({ code: 'diagnostics-unavailable', stage: 'local-system', retryable: true })
     expect(await (await providers.diagnosticsOpenCrashDumps()).json())
       .toMatchObject({ code: 'diagnostics-unavailable', stage: 'local-system', retryable: true })
+    expect(await (await providers.pickWorkspace()).json())
+      .toMatchObject({ code: 'workspace-pick-unavailable', stage: 'local-system', retryable: true })
     expect(await (await providers.artifactVersions({ artifactId: 'a' })).json())
       .toMatchObject({ code: 'artifact-versions-unavailable', stage: 'local-system' })
     expect(await (await providers.artifactDiff({ artifactId: 'a', fromVersion: 'v1', toVersion: 'v1' })).json())
@@ -244,6 +246,8 @@ describe('matter projection slot (WT-02D.1)', () => {
       'openArtifact',
       'openExternalLink',
       'pickAttachments',
+      // WSX-06 (ADR-0587 D2): read-only directory preview issuing single-use candidateToken.
+      'pickWorkspace',
       // T17 (ADR-0486): the generational plugin install — status read + install write.
       'pluginInstallRead',
       'pluginInstallWrite',

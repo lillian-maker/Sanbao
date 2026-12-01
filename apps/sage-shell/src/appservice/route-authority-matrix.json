@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "sourceCommit": "eeff8967190815c7b5018f7d11b748818d487d37",
   "denominator": {
-    "expected": 95,
+    "expected": 96,
     "sourcePath": "apps/sage-shell/src/appservice/route-skeleton.ts",
     "constantPattern": "^const SAGE_.*_PATH"
   },
@@ -921,6 +921,36 @@
       }
     },
     {
+      "sourceConstant": "SAGE_WORKSPACE_PICK_PATH",
+      "path": "/.sage/workspace/pick",
+      "method": "POST",
+      "classification": "local-system",
+      "policyProfile": "local-system",
+      "operations": [
+        "pick"
+      ],
+      "callerBinding": "CB1",
+      "activeContext": "device-local read-only workspace directory picker; mints single-use in-memory candidateToken with 5m TTL without calling Host or mutating state",
+      "providers": [
+        "pickWorkspace"
+      ],
+      "persistence": "none durable; holds a single-use in-memory candidateToken (5-minute TTL, cap 32, authority-binding + realpath/overlapsDataRoot re-verified on commit)",
+      "runtimeLevel": "L3 Electron directory dialog seam plus L4 device-local candidate token ledger behind local-system read admission; unavailable-first without its main-owned runner",
+      "runCommand": {
+        "required": false,
+        "actual": false
+      },
+      "localSystemAdmission": {
+        "required": true,
+        "actual": true
+      },
+      "unsupportedOperations": [],
+      "currentAuthority": {
+        "status": "compliant",
+        "mode": "local-system-admission-unavailable-first"
+      }
+    },
+    {
       "sourceConstant": "SAGE_WORKSPACE_ADOPT_PATH",
       "path": "/.sage/workspace/adopt",
       "method": "POST",
@@ -928,10 +958,11 @@
       "policyProfile": "business-command",
       "operations": [
         "adopt",
-        "adopt-unassigned"
+        "adopt-unassigned",
+        "adopt-candidate"
       ],
       "callerBinding": "CB1",
-      "activeContext": "interactive workspace picker result; `{ mode: 'unassigned' }` (ADR-0449) adopts Sage's own 未关联工作区 directory under Documents without a dialog, same admission and overlap checks",
+      "activeContext": "interactive workspace picker result, `{ mode: 'unassigned' }` (ADR-0449), or single-use `{ candidateToken }` (WSX-06) re-verified against authority binding and overlapsDataRoot",
       "providers": [
         "adoptWorkspace"
       ],

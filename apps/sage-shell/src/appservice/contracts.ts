@@ -156,6 +156,32 @@ export type WorkspaceAdoptOutcome =
   | { readonly state: 'cancelled' }
   | { readonly state: 'refused'; readonly code: string }
 
+/** WSX-06 (ADR-0587 D2): existing workspace metadata surfaced when `workspace/pick` hits an already-adopted path. */
+export interface WorkspacePickExisting {
+  readonly workspaceId: string
+  readonly title: string
+  readonly icon?: string
+  readonly color?: string
+  readonly description?: string
+}
+
+/** WSX-06 (ADR-0587 D2): read-only directory preview outcome from `POST /.sage/workspace/pick`. */
+export type WorkspacePickOutcome =
+  | {
+      readonly state: 'picked'
+      readonly candidateToken: string
+      readonly suggestedTitle: string
+      readonly displayPath: string
+      readonly alreadyAdopted: boolean
+      readonly existingWorkspace?: WorkspacePickExisting
+    }
+  | { readonly state: 'cancelled' }
+  | { readonly state: 'refused'; readonly code: string }
+
+export type WorkspaceAdoptRequest =
+  | { readonly mode: 'unassigned' }
+  | { readonly candidateToken: string }
+
 /** Ticket 012: the workspace list as folded from the base's `workspace/follow` stream. */
 export interface WorkspaceListStatus {
   readonly source: 'workspace-follow'
@@ -3925,9 +3951,12 @@ export interface ServiceProviders {
   readonly billingWrite: (request: BillingWriteRequest) => Promise<Response>
   /** CTX-01B: explicit user selection; no GET, send or link route may call this implicitly. */
   readonly selectActiveMatter: (request: ActiveMatterSelectionRequest) => Promise<Response>
+  /** WSX-06 (ADR-0587 D2): read-only directory picker issuing a single-use candidateToken without calling Host. */
+  readonly pickWorkspace: () => Promise<Response>
   /** Ticket 010: pick an existing directory and adopt it; never creates a directory.
-   *  ADR-0449: `{ mode: 'unassigned' }` adopts Sage's own 「未关联工作区」 directory without a dialog. */
-  readonly adoptWorkspace: (request?: { readonly mode: 'unassigned' }) => Promise<Response>
+   *  ADR-0449: `{ mode: 'unassigned' }` adopts Sage's own 「未关联工作区」 directory without a dialog.
+   *  WSX-06: `{ candidateToken }` consumes a verified pick token minted by `pickWorkspace`. */
+  readonly adoptWorkspace: (request?: WorkspaceAdoptRequest) => Promise<Response>
   /** Ticket 012 (write half): rename / delete-registration / reorder, each over the bridge. */
   readonly mutateWorkspace: (request: WorkspaceMutationRequest) => Promise<Response>
   /** Ticket 013: list candidates inside one adopted workspace. */

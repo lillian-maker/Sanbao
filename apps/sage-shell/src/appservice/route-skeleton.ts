@@ -13,6 +13,7 @@ import type {
   ProjectionReadValue,
   ServiceDeps,
   SettingsWriteRequest,
+  WorkspaceAdoptRequest,
   WorkspaceMeta,
   WorkspaceMutationRequest,
 } from './contracts.js'
@@ -65,6 +66,8 @@ const SAGE_ACTIONS_PATH = '/.sage/actions'
 const SAGE_ACTIONS_PREPARE_PATH = '/.sage/actions/prepare'
 const SAGE_LOGIN_PATH = '/.sage/login'
 const SAGE_LOGOUT_PATH = '/.sage/logout'
+/** WSX-06: read-only directory preview issuing a single-use candidateToken without calling Host. */
+const SAGE_WORKSPACE_PICK_PATH = '/.sage/workspace/pick'
 /** Ticket 010: adoption is its own POST; it is not a matter action and never walks the pipeline. */
 const SAGE_WORKSPACE_ADOPT_PATH = '/.sage/workspace/adopt'
 /** Ticket 012 (write half): rename / delete-registration / reorder share one POST and stay out of
@@ -668,20 +671,37 @@ export async function handleSageServiceRequest(request: Request, deps: ServiceDe
     return deps.providers.logout()
   }
 
+  if (url.pathname === SAGE_WORKSPACE_PICK_PATH) {
+    if (request.method !== 'POST') return transportDenial(405, { allow: 'POST' })
+    const contentType = request.headers.get('content-type')?.split(';', 1)[0]?.trim().toLowerCase()
+    if (contentType !== undefined) {
+      if (contentType !== 'application/json') return transportDenial(415)
+      const body = await readActionBodyWithinLimit(request)
+      if (body === undefined) return transportDenial(413)
+      let pickBody: unknown
+      try { pickBody = JSON.parse(body) } catch { pickBody = undefined }
+      if (pickBody === null || typeof pickBody !== 'object' || Array.isArray(pickBody)
+        || Object.keys(pickBody as Record<string, unknown>).length !== 0) {
+        return serviceJson({ code: 'invalid-workspace-pick', stage: 'intent', retryable: false, correlation: deps.callerBinding.correlation }, 400)
+      }
+    }
+    return deps.providers.pickWorkspace()
+  }
+
   if (url.pathname === SAGE_WORKSPACE_ADOPT_PATH) {
     if (request.method !== 'POST') return transportDenial(405, { allow: 'POST' })
     // ADR-0449: an empty body keeps the interactive picker; `{ "mode": "unassigned" }` asks for Sage's
-    // own 「未关联工作区」 directory. Any other body is a malformed intent, not a silent default.
+    // own 「未关联工作区」 directory; WSX-06 `{ "candidateToken": "..." }` commits a verified pick.
     const contentType = request.headers.get('content-type')?.split(';', 1)[0]?.trim().toLowerCase()
     if (contentType === undefined) return deps.providers.adoptWorkspace()
     if (contentType !== 'application/json') return transportDenial(415)
     const body = await readActionBodyWithinLimit(request)
     if (body === undefined) return transportDenial(413)
-    const mode = parseWorkspaceAdoptMode(body)
-    if (mode === undefined) {
+    const parsed = parseWorkspaceAdoptRequest(body)
+    if (parsed === undefined) {
       return serviceJson({ code: 'invalid-adopt-request', stage: 'intent', retryable: false, correlation: deps.callerBinding.correlation }, 400)
     }
-    return deps.providers.adoptWorkspace(mode === null ? undefined : { mode })
+    return deps.providers.adoptWorkspace(parsed === null ? undefined : parsed)
   }
 
   if (url.pathname === SAGE_WORKSPACE_MUTATE_PATH) {
@@ -1404,15 +1424,27 @@ export async function handleSageServiceRequest(request: Request, deps: ServiceDe
 }
 
 /** CTX-01B accepts only a matter candidate and the caller's last observed CAS generation. */
-/** `{}` keeps the picker (null); `{ mode: 'unassigned' }` selects the implicit workspace; anything else is malformed. */
-function parseWorkspaceAdoptMode(body: string): 'unassigned' | null | undefined {
+/** `{}` keeps the picker (null); `{ mode: 'unassigned' }` selects the implicit workspace;
+ *  `{ candidateToken }` commits a verified pick; anything else is malformed. */
+function parseWorkspaceAdoptRequest(body: string): WorkspaceAdoptRequest | null | undefined {
   let value: unknown
   try { value = JSON.parse(body) } catch { return undefined }
   if (value === null || typeof value !== 'object' || Array.isArray(value)) return undefined
-  const keys = Object.keys(value as Record<string, unknown>)
+  const record = value as Record<string, unknown>
+  const keys = Object.keys(record)
   if (keys.length === 0) return null
-  if (keys.length !== 1 || keys[0] !== 'mode') return undefined
-  return (value as { mode: unknown }).mode === 'unassigned' ? 'unassigned' : undefined
+  if (keys.length !== 1) return undefined
+  if (keys[0] === 'mode') {
+    return record.mode === 'unassigned' ? { mode: 'unassigned' } : undefined
+  }
+  if (keys[0] === 'candidateToken') {
+    const token = record.candidateToken
+    if (typeof token !== 'string' || token.trim() !== token || token === '' || token.includes('\u0000') || token.length > 128) {
+      return undefined
+    }
+    return { candidateToken: token }
+  }
+  return undefined
 }
 
 function parseActiveMatterSelection(body: string): { readonly matterId: string; readonly expectedContextGeneration: number } | undefined {

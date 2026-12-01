@@ -26,6 +26,8 @@ import type {
   KnowledgeBaseDetail,
   NotificationWriteOutcome,
   NotificationWriteRequest,
+  WorkspacePickExisting,
+  WorkspacePickOutcome,
   WorkspaceRuleRecord,
   WorkspaceRuleWriteOutcome,
   WorkspaceRuleWriteRequest,
@@ -52,6 +54,7 @@ export interface LocalSystemRunnerOptions {
   readonly domainDecide?: (request: DomainTicketWriteRequest) => Promise<DomainTicketWriteOutcome>
   readonly diagnosticsExport?: () => DiagnosticBundle | undefined
   readonly diagnosticsOpenCrashDumps?: () => Promise<DiagnosticsOpenCrashDumpsOutcome>
+  readonly pickWorkspace?: () => Promise<WorkspacePickOutcome>
   readonly artifactVersions?: (request: { readonly artifactId: string }) => ArtifactVersionList | undefined
   readonly artifactDiff?: (request: {
     readonly artifactId: string
@@ -596,6 +599,98 @@ export function createDiagnosticsOpenCrashDumpsRunner(options: LocalSystemRunner
           const open = options.diagnosticsOpenCrashDumps
           if (open === undefined) return { state: 'unavailable' as const }
           const outcome = await open().catch(() => undefined)
+          return outcome === undefined
+            ? { state: 'unavailable' as const }
+            : { state: 'allowed' as const, value: outcome }
+        },
+        checkPostReadFreshness: async (frameGeneration) => {
+          const frame = options.framePolicySnapshot?.()
+          if (frame === undefined || !frame.ready || frame.contaminated) return { state: 'unavailable' as const }
+          return frame.generation === frameGeneration ? { state: 'allowed' as const } : { state: 'stale' as const }
+        },
+      },
+    })
+    return result.state === 'read'
+      ? serviceJson(result.value, 200)
+      : serviceJson({ code: result.code, stage: result.stage, retryable: result.retryable, correlation: result.correlation }, 200)
+  }
+}
+
+function isWorkspacePickExisting(value: unknown): value is WorkspacePickExisting {
+  if (!isRecord(value)) return false
+  for (const key of Object.keys(value)) {
+    if (key !== 'workspaceId' && key !== 'title' && key !== 'icon' && key !== 'color' && key !== 'description') {
+      return false
+    }
+  }
+  if (typeof value.workspaceId !== 'string' || value.workspaceId === '') return false
+  if (typeof value.title !== 'string' || value.title === '') return false
+  if (value.icon !== undefined && typeof value.icon !== 'string') return false
+  if (value.color !== undefined && typeof value.color !== 'string') return false
+  if (value.description !== undefined && typeof value.description !== 'string') return false
+  return true
+}
+
+function isWorkspacePickOutcome(value: unknown): value is WorkspacePickOutcome {
+  if (!isRecord(value)) return false
+  if (value.state === 'cancelled') return hasExactKeys(value, ['state'])
+  if (value.state === 'refused') {
+    return hasExactKeys(value, ['code', 'state']) && typeof value.code === 'string' && value.code !== ''
+  }
+  if (value.state === 'picked') {
+    for (const key of Object.keys(value)) {
+      if (
+        key !== 'state'
+        && key !== 'candidateToken'
+        && key !== 'suggestedTitle'
+        && key !== 'displayPath'
+        && key !== 'alreadyAdopted'
+        && key !== 'existingWorkspace'
+      ) {
+        return false
+      }
+    }
+    if (
+      typeof value.candidateToken !== 'string' || value.candidateToken === ''
+      || typeof value.suggestedTitle !== 'string' || value.suggestedTitle === ''
+      || typeof value.displayPath !== 'string' || value.displayPath === ''
+      || typeof value.alreadyAdopted !== 'boolean'
+    ) {
+      return false
+    }
+    if (value.existingWorkspace !== undefined && !isWorkspacePickExisting(value.existingWorkspace)) {
+      return false
+    }
+    return true
+  }
+  return false
+}
+
+/** WSX-06 (ADR-0587 D2): main-owned workspace directory pick behind local-system read admission. */
+export function createWorkspacePickRunner(options: LocalSystemRunnerOptions): () => Promise<Response> {
+  return async () => {
+    const correlation = options.callerBinding?.correlation ?? randomUUID()
+    const result = await admitLocalSystemRead<WorkspacePickOutcome>({
+      correlation,
+      unavailableCode: 'workspace-pick-unavailable',
+      validatesReadValue: isWorkspacePickOutcome,
+      ports: {
+        verifyCaller: async () => {
+          const binding = options.callerBinding
+          return binding === undefined || binding === null
+            ? { state: 'unavailable' as const }
+            : { state: 'allowed' as const, value: { bindingRef: binding.correlation } }
+        },
+        verifyFrame: async () => {
+          const frame = options.framePolicySnapshot?.()
+          return frame === undefined || !frame.ready || frame.contaminated
+            ? { state: 'unavailable' as const }
+            : { state: 'allowed' as const, value: { frameGeneration: frame.generation } }
+        },
+        read: async () => {
+          const pick = options.pickWorkspace
+          if (pick === undefined) return { state: 'unavailable' as const }
+          const outcome = await pick().catch(() => undefined)
           return outcome === undefined
             ? { state: 'unavailable' as const }
             : { state: 'allowed' as const, value: outcome }

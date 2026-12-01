@@ -37,7 +37,7 @@ import { createSessionCoreIdentityPort } from './session/session-core-identity.j
 import { loadSessionPromptCapabilityRegistry, loadSessionPromptCompatibilityPublication, loadSessionPromptRequirementBundle } from './runtime/publication-bundle.js'
 import { createBundledCapabilityRegistryProvider } from '../security/capability-registry-provider.js'
 import { classifySettingsDescribeAnswer, classifySettingsDescribeFailure } from './settings/settings-readout.js'
-import { createWorkspaceAdoption, pickUnassignedWorkspace } from './workspace/workspace-adoption.js'
+import { createWorkspaceAdoptionController, pickUnassignedWorkspace } from './workspace/workspace-adoption.js'
 import { createSageAuthorityRuntime } from './authority/authority-runtime.js'
 import { assembleSessionCoreAuthorizationRequest } from './authority/authorization-assembly.js'
 import { loadOrganizationPolicy } from './authority/organization-policy.js'
@@ -843,7 +843,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
       binding: [session.sessionRef, frame.generation, resolution.authoritySnapshot.policy.digest].join('\u0000'),
     }
   }
-  const adoptWorkspace = createWorkspaceAdoption((endpoint, payload) => host.bridgeCall(endpoint, payload), {
+  const workspaceAdoption = createWorkspaceAdoptionController((endpoint, payload) => host.bridgeCall(endpoint, payload), {
     pickDirectory: async (mode) => {
       if (mode === 'unassigned') return pickUnassignedWorkspace(app.getPath('documents'), mkdir)
       const trialWorkspace = await decideTrialWorkspace({
@@ -1297,7 +1297,8 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
         readSendState,
         sessionSendReconcile,
         matterRehydrate: matterRehydrate.strictRehydrate,
-        adoptWorkspace,
+        pickWorkspace: workspaceAdoption.pick,
+        adoptWorkspace: workspaceAdoption.adopt,
         workspaceList: () => foldWorkspaces(),
         mutateWorkspace: async (request) => {
           const outcome = await createWorkspaceMutations((endpoint, payload) => host.bridgeCall(endpoint, payload), workspaceMeta.store)(request)
