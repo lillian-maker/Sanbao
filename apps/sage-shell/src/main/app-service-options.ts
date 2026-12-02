@@ -191,10 +191,12 @@ export interface SageAppServiceOptions {
   /** Ticket 020: the device preferences read + save halves. */
   readonly preferences?: () => PreferencesStatus
   readonly preferencesSave?: (request: Partial<PreferencesStatus['requested']>) => PreferencesStatus | undefined
-  /** ADR-0441 / B6: Playbook read halves and the two write ports (save / run). */
+  /** ADR-0441 / B6 + E2E-12: Playbook read halves and the four write ports. */
   readonly playbooks?: () => PlaybookListStatus
   readonly playbookRuns?: () => readonly PlaybookRunRecord[]
   readonly playbookSave?: (request: unknown) => PlaybookOutcome
+  readonly playbookUpdate?: (request: unknown) => PlaybookOutcome
+  readonly playbookDelete?: (request: unknown) => PlaybookOutcome
   readonly playbookRun?: (request: unknown) => PlaybookOutcome | Promise<PlaybookOutcome>
   /** The local settings store halves behind `/.sage/settings`. */
   readonly settings?: () => SettingsStatus
@@ -205,6 +207,8 @@ export interface SageAppServiceOptions {
   readonly knowledgeCreate?: (request: KnowledgeBaseCreateRequest) => KnowledgeBaseCreate | Promise<KnowledgeBaseCreate | undefined> | undefined
   /** R8: the knowledge detail port (one named base + its entries); absent keeps the same denial. */
   readonly knowledgeRead?: (request: { readonly baseId: string }) => KnowledgeBaseDetail | undefined
+  /** A07 / E2E-12: explicit on-demand repoWiki generator port. */
+  readonly repoWikiGenerate?: (request: import('../appservice/contracts.js').RepoWikiGenerateRequest) => Promise<import('../appservice/contracts.js').RepoWikiGenerateOutcome> | import('../appservice/contracts.js').RepoWikiGenerateOutcome
   /** BR-65: main-owned source picks for document-import and skill bundles. */
   readonly importSourcePick?: () => Promise<ImportSourcePickOutcome>
   readonly skillSourcePick?: () => Promise<SkillSourcePickOutcome>

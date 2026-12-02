@@ -94,16 +94,18 @@ function refusalText(code: string): string {
   }
 }
 
-export function AutomationRunsPanel({ automation, view = 'all', playbooks, onRefresh }: {
+export function AutomationRunsPanel({ automation, view = 'all', playbooks, onEdit, onRefresh }: {
   readonly automation: DesktopAutomation
   /** The 运行记录 tab shows the same ledger without the definition controls. */
   readonly view?: 'all' | 'runs'
   readonly playbooks?: readonly { readonly playbookRef: string, readonly name: string }[]
   /** Retained for caller compatibility; E2E-06 converges row execution onto run-now. */
   readonly onRunPlaybook?: (playbookRef: string) => Promise<string | null>
+  readonly onEdit?: (definition: DesktopAutomationDefinition) => void
   readonly onRefresh?: (() => void | Promise<void>) | undefined
 }): ReactNode {
   const [pending, setPending] = useState<string | null>(null)
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null)
   const [notice, setNotice] = useState('')
   const [outcomeFilter, setOutcomeFilter] = useState<'all' | DesktopAutomationRun['outcome']>('all')
   const [definitionFilter, setDefinitionFilter] = useState('all')
@@ -124,6 +126,9 @@ export function AutomationRunsPanel({ automation, view = 'all', playbooks, onRef
       setNotice(`${outcome.definition.enabled ? '已开启定时' : '已暂停定时'}：${outcome.definition.name}`)
     } else if (outcome.kind === 'ran') {
       setNotice(`已记录一次运行：${RUN_OUTCOME_TEXT[outcome.run.outcome]}${outcome.run.reason === null ? '' : `，${describeReasonFamily(outcome.run.reason)}`}`)
+    } else if (outcome.kind === 'deleted') {
+      setConfirmDeleteId(null)
+      setNotice(`已删除自动化 ${outcome.definitionId}（历史运行记录已保留）。`)
     } else if (outcome.kind === 'refused') {
       setNotice(`操作没成功：${refusalText(outcome.code)}`)
     } else {
@@ -199,6 +204,18 @@ export function AutomationRunsPanel({ automation, view = 'all', playbooks, onRef
                 <button type="button" className="primary-button" aria-label={`立即运行 ${definition.name}`}
                   disabled={busy || definition.playbookRef === null}
                   onClick={() => void submit(`${definition.definitionId}:run-now`, { operation: 'run-now', definitionId: definition.definitionId })}>立即运行</button>
+                {onEdit === undefined ? null : <button type="button" className="text-button" aria-label={`编辑自动化 ${definition.name}`}
+                  disabled={busy} onClick={() => onEdit(definition)}>编辑</button>}
+                {confirmDeleteId === definition.definitionId
+                  ? <>
+                    <button type="button" className="danger-button" aria-label={`确认删除自动化 ${definition.name}`}
+                      disabled={busy}
+                      onClick={() => void submit(`${definition.definitionId}:delete`, { operation: 'delete', definitionId: definition.definitionId })}>确认删除</button>
+                    <button type="button" className="text-button" aria-label={`取消删除自动化 ${definition.name}`}
+                      disabled={busy} onClick={() => setConfirmDeleteId(null)}>取消</button>
+                  </>
+                  : <button type="button" className="text-button" aria-label={`删除自动化 ${definition.name}`}
+                    disabled={busy} onClick={() => setConfirmDeleteId(definition.definitionId)}>删除</button>}
               </div>
               {blockedReason === null ? null : <p className="automation-definition-reason">{blockedReason}</p>}
             </li>
@@ -245,7 +262,9 @@ export function AutomationRunsPanel({ automation, view = 'all', playbooks, onRef
                   const duration = runDuration(run)
                   return <li className="matter-row automation-run-row" key={run.runId} data-outcome={run.outcome}>
                     <time dateTime={run.startedAt}>{formatMoment(run.startedAt)}</time>
-                    <span className="automation-run-definition">{names.get(run.definitionId) ?? run.definitionId}</span>
+                    <span className="automation-run-definition">
+                      {names.get(run.definitionId) ?? `${run.definitionId}${run.definitionDeleted === true || !names.has(run.definitionId) ? '（定义已删除）' : ''}`}
+                    </span>
                     <strong className="automation-run-outcome" data-outcome={run.outcome}>{RUN_OUTCOME_TEXT[run.outcome]}</strong>
                     {duration === null ? null : <small className="automation-run-duration">{duration}</small>}
                     <small className="automation-run-reason" {...(run.reason === null ? {} : { 'data-reason': run.reason })}>{note ?? (run.reason === null ? '' : describeReasonFamily(run.reason))}</small>

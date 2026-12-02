@@ -289,6 +289,7 @@ export interface DesktopAutomationRun {
   readonly outcome: 'running' | 'succeeded' | 'failed' | 'skipped'
   readonly reason: string | null
   readonly playbookRunRef?: string | null
+  readonly definitionDeleted?: boolean
 }
 
 /** R11: the state slot. `schedulerState` is main's live timer fact. */
@@ -358,7 +359,8 @@ function parseAutomationRun(input: unknown): DesktopAutomationRun | null {
     || (input.endedAt !== null && (typeof input.endedAt !== 'string' || input.endedAt === ''))
     || (input.outcome !== 'running' && input.outcome !== 'succeeded' && input.outcome !== 'failed' && input.outcome !== 'skipped')
     || (input.reason !== null && typeof input.reason !== 'string')
-    || (input.playbookRunRef !== undefined && input.playbookRunRef !== null && typeof input.playbookRunRef !== 'string')) return null
+    || (input.playbookRunRef !== undefined && input.playbookRunRef !== null && typeof input.playbookRunRef !== 'string')
+    || (input.definitionDeleted !== undefined && typeof input.definitionDeleted !== 'boolean')) return null
   return {
     runId: input.runId,
     definitionId: input.definitionId,
@@ -367,6 +369,7 @@ function parseAutomationRun(input: unknown): DesktopAutomationRun | null {
     outcome: input.outcome,
     reason: input.reason,
     ...(input.playbookRunRef === undefined ? {} : { playbookRunRef: input.playbookRunRef }),
+    ...(input.definitionDeleted === undefined ? {} : { definitionDeleted: input.definitionDeleted }),
   }
 }
 
@@ -445,10 +448,12 @@ export type DesktopAutomationWriteRequest =
   | { readonly operation: 'enable'; readonly definitionId: string }
   | { readonly operation: 'disable'; readonly definitionId: string }
   | { readonly operation: 'run-now'; readonly definitionId: string }
+  | { readonly operation: 'delete'; readonly definitionId: string }
 
 export type DesktopAutomationWriteOutcome =
   | { readonly kind: 'saved'; readonly definition: DesktopAutomationDefinition }
   | { readonly kind: 'ran'; readonly run: DesktopAutomationRun }
+  | { readonly kind: 'deleted'; readonly definitionId: string }
   | { readonly kind: 'refused'; readonly code: string }
   | { readonly kind: 'unavailable' }
 
@@ -468,6 +473,9 @@ export async function writeDesktopAutomation(request: DesktopAutomationWriteRequ
     if (result.state === 'ran') {
       const run = parseAutomationRun(result.run)
       return run === null ? { kind: 'unavailable' } : { kind: 'ran', run }
+    }
+    if (result.state === 'deleted' && typeof result.definitionId === 'string' && result.definitionId !== '') {
+      return { kind: 'deleted', definitionId: result.definitionId }
     }
     if (result.state === 'refused' && typeof result.code === 'string' && result.code !== '') {
       return { kind: 'refused', code: result.code }
@@ -537,11 +545,21 @@ export function parseScheduleCatalog(input: unknown): DesktopScheduleCatalog | n
   return { state: 'read', entries }
 }
 
-/** T4: the two schedule writes share one session-core route. `after_seconds` is the only
- *  selector the Automation surface offers — the other kinds stay host/API-only for now.
- *  T15: `executorRef` declares an Executor (`'default'` or a preset id); absent = 仅回投提醒. */
+/** T4 + E2E-12 (A02): all six declared schedule selectors (`after_seconds`, `at`, `every_seconds`, `daily`, `weekly`, `cron`) plus `delete`. */
 export type DesktopScheduleWriteRequest =
-  | { readonly action: 'create'; readonly matterRef: string; readonly title: string; readonly prompt: string; readonly after_seconds: number; readonly executorRef?: string }
+  | {
+    readonly action: 'create'
+    readonly matterRef: string
+    readonly title: string
+    readonly prompt: string
+    readonly executorRef?: string
+    readonly after_seconds?: number
+    readonly at?: string | { readonly date: string; readonly time: string; readonly time_zone: string }
+    readonly every_seconds?: number
+    readonly daily?: { readonly time: string; readonly time_zone: string }
+    readonly weekly?: { readonly time: string; readonly time_zone: string; readonly weekdays: readonly number[] }
+    readonly cron?: { readonly expression: string; readonly time_zone: string }
+  }
   | { readonly action: 'delete'; readonly matterRef: string; readonly sessionId: string; readonly id: string }
 
 export type DesktopScheduleWriteOutcome =

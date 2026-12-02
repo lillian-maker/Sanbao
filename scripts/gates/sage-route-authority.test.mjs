@@ -105,7 +105,7 @@ const cancelCheck = (patch = {}) => checkSageRouteAuthority({
 })
 const expectNamedFailure = (result, needle) => {
   assert.equal(result.status, 'fail', JSON.stringify(result))
-  assert.equal(result.expected, 98)
+  assert.equal(result.expected, 99)
   assert.equal(result.expected, result.checked + result.skipped + result.failed)
   assert.ok(result.violations.some((violation) => violation.includes(needle)), JSON.stringify(result.violations))
 }
@@ -149,16 +149,16 @@ test('missing or false protectedAdmission on the conversion-pipeline routes fail
   }
 })
 
-test('current 98-path registry (110 method records) matches source without claiming product availability', () => {
+test('current 99-path registry (111 method records) matches source without claiming product availability', () => {
   const result = check()
   assert.equal(result.status, 'pass', JSON.stringify(result))
   assert.deepEqual(
     { expected: result.expected, discovered: result.discovered, checked: result.checked, skipped: result.skipped, failed: result.failed },
-    { expected: 98, discovered: 98, checked: 98, skipped: 0, failed: 0 },
+    { expected: 99, discovered: 99, checked: 99, skipped: 0, failed: 0 },
   )
-  assert.match(result.reason, /98 Sage routes match/)
+  assert.match(result.reason, /99 Sage routes match/)
   assert.match(result.note, /17 read-only routes enter projection-read admission/)
-  assert.match(result.note, /45 local-system route records enter device-local admission/)
+  assert.match(result.note, /46 local-system route records enter device-local admission/)
   assert.match(result.note, /41 protected-effect routes enter unavailable-first admission/)
   assert.match(result.note, /6 protected-effect bypasses remain registered as violations/)
   assert.match(result.note, /0 direct-provider bypasses/)
@@ -1952,5 +1952,17 @@ test('WSX-06: the /.sage/workspace/pick local-system runner forwarding cannot be
   expectNamedFailure(
     check({ mainAppServiceText: dropForward }),
     'the service assembly must forward pickWorkspace: createWorkspacePickRunner(options)',
+  )
+})
+
+test('E2E-12: the /.sage/knowledge/wiki/generate local-system runner forwarding cannot be dropped', () => {
+  const dropForward = baseline.mainAppServiceText.replace(
+    'repoWikiGenerate: createRepoWikiGenerateRunner(options),',
+    '// repoWikiGenerate removed',
+  )
+  assert.notEqual(dropForward, baseline.mainAppServiceText)
+  expectNamedFailure(
+    check({ mainAppServiceText: dropForward }),
+    'the service assembly must forward repoWikiGenerate: createRepoWikiGenerateRunner(options)',
   )
 })

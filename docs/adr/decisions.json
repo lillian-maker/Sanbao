@@ -23724,6 +23724,47 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0605",
+      "title": "ADR-0605 · Wave 2E 第七批（E2E-12）Repo Wiki 按需扫描阅读、核心资源增删改、六周期提醒与 workspaceId 监听源管理",
+      "status": "accepted（2026-12-02）",
+      "date": "2026-12-02",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "注册POST /.sage/knowledge/wiki/generate接入local-system准入并替换main/index硬编码空repoWiki数组为readRepoWikiProjects实时投影，在RepoWikiSection实现按需生成与多页签阅读。",
+          "constraints": [
+            "repoWiki仅允许显式POST /.sage/knowledge/wiki/generate触发扫描且禁止read()读路径扫盘",
+            "repo-wiki-section失败归因必须走describeReasonFamily与data-reason遵守B3文案零泄漏"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "完成知识库重命名删除、资料正文编辑删除、自动化编辑删除及已删定义历史运行标注、协作流程update/delete路由与OrchestrationPage行内编辑删除全链路接入。",
+          "constraints": [
+            "KnowledgeBaseDetail删除当前知识库后只调用closeBase与刷新列表，禁止再用已删baseId触发读取",
+            "自动化definition删除后runs保留definitionDeleted标志以标注历史运行记录",
+            "observed-pages与page分别维持在800行以内，main/index维持在1680行以内"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "在SchedulePanel保留默认after_seconds前提下扩展全部六种提醒周期（after_seconds/at/every_seconds/daily/weekly/cron）并对齐parseScheduleWriteRequest。",
+          "constraints": [
+            "weekly必须携带1至7范围星期数组，cron需验证5段空格分隔表达式及非空IANA时区"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "通过POST /.sage/domain的source-save/source-toggle/source-remove实现三类领域监听源管理并用workspaceId服务端解析替代workspaceRoot，同时保持DomainTicketWriteRequest对省略operation的decide向后兼容。",
+          "constraints": [
+            "parseDomainWrite严禁接受renderer提交的workspaceRoot字段（P1-T31）",
+            "domainDecide仅在operation明确为source-save/source-toggle/source-remove时路由至handleDomainSourceWrite",
+            "domain-sources-panel禁止在可见中文句式内联原始code或kebab-case原因码"
+          ]
+        }
+      ]
     }
   ]
 }

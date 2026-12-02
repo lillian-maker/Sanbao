@@ -75,6 +75,8 @@ export interface ServiceOptions {
   readonly knowledgeWrite?: (request: KnowledgeBaseCreateRequest) => Promise<Response>
   /** R8: the knowledge detail read; absent keeps the same named denial as its write half. */
   readonly knowledgeRead?: (request: { readonly baseId: string }) => Promise<Response>
+  /** A07 / E2E-12: bounded on-demand repoWiki generator behind local-system write admission. */
+  readonly repoWikiGenerate?: (request: import('./contracts.js').RepoWikiGenerateRequest) => Promise<Response>
   /** BR-65: main-owned source picks; absent keeps the named pick denial. */
   readonly importSourcePick?: () => Promise<Response>
   readonly skillSourcePick?: () => Promise<Response>
@@ -226,8 +228,10 @@ export interface ServiceOptions {
   readonly playbooks?: () => PlaybookListStatus
   /** ADR-0441 / B6: the runs a Playbook actually started. */
   readonly playbookRuns?: () => readonly PlaybookRunRecord[]
-  /** ADR-0441 / B6: the two write ports. Absent answers `playbook-store-unavailable`. */
+  /** ADR-0441 / B6 + E2E-12: the four Playbook writes. Absent answers `playbook-store-unavailable`. */
   readonly playbookSave?: (request: unknown) => PlaybookOutcome
+  readonly playbookUpdate?: (request: unknown) => PlaybookOutcome
+  readonly playbookDelete?: (request: unknown) => PlaybookOutcome
   readonly playbookRun?: (request: unknown) => PlaybookOutcome | Promise<PlaybookOutcome>
   /** Ticket 026: one main-owned read of the four rear read-only families. */
   readonly readout?: ReadoutProvider
@@ -513,6 +517,8 @@ type SessionCoreProtectedEffectOperation =
   // business commands over Sage-owned local state with the same caller/context/candidate/identity
   // chain — not a fourth kind of authority.
   | 'playbook.save'
+  | 'playbook.update'
+  | 'playbook.delete'
   | 'playbook.run'
   | 'session.attachment.upload'
   | 'session.attachment.cancel'
@@ -893,6 +899,12 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
     }, 200)),
     attentionRead: options.attentionRead ?? (async (): Promise<Response> => serviceJson({
       code: 'attention-unavailable',
+      stage: 'local-system',
+      retryable: true,
+      correlation: randomUUID(),
+    }, 200)),
+    repoWikiGenerate: options.repoWikiGenerate ?? (async (): Promise<Response> => serviceJson({
+      code: 'repo-wiki-store-unavailable',
       stage: 'local-system',
       retryable: true,
       correlation: randomUUID(),
@@ -1719,6 +1731,34 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
         if (precheck.state !== 'allowed') return serviceJson({ state: 'refused', code: protectedEffectFailureCode(precheck) } satisfies PlaybookOutcome, 200)
       }
       return serviceJson(save(request), 200)
+    },
+    /** E2E-12: update a saved Playbook in-place behind session-core precheck. */
+    async updatePlaybook(request): Promise<Response> {
+      const update = options.playbookUpdate
+      if (update === undefined) return serviceJson({ state: 'refused', code: 'playbook-store-unavailable' }, 200)
+      if (options.protectedEffectPorts?.resolveIdentityPolicy !== undefined && options.activeMatterContext?.()?.state === 'active') {
+        const precheck = await admitSessionCorePrecheck({
+          intent: { family: 'session-core', requestId: randomUUID(), operation: 'playbook.update', candidate: { kind: 'active-session' }, payload: request === null ? {} : { ...(request as Record<string, unknown>) } },
+          correlation: options.protectedEffectCorrelation?.() ?? randomUUID(),
+          ports: options.protectedEffectPorts,
+        })
+        if (precheck.state !== 'allowed') return serviceJson({ state: 'refused', code: protectedEffectFailureCode(precheck) } satisfies PlaybookOutcome, 200)
+      }
+      return serviceJson(update(request), 200)
+    },
+    /** E2E-12: remove an idle saved Playbook behind session-core precheck. */
+    async deletePlaybook(request): Promise<Response> {
+      const remove = options.playbookDelete
+      if (remove === undefined) return serviceJson({ state: 'refused', code: 'playbook-store-unavailable' }, 200)
+      if (options.protectedEffectPorts?.resolveIdentityPolicy !== undefined && options.activeMatterContext?.()?.state === 'active') {
+        const precheck = await admitSessionCorePrecheck({
+          intent: { family: 'session-core', requestId: randomUUID(), operation: 'playbook.delete', candidate: { kind: 'active-session' }, payload: request === null ? {} : { ...(request as Record<string, unknown>) } },
+          correlation: options.protectedEffectCorrelation?.() ?? randomUUID(),
+          ports: options.protectedEffectPorts,
+        })
+        if (precheck.state !== 'allowed') return serviceJson({ state: 'refused', code: protectedEffectFailureCode(precheck) } satisfies PlaybookOutcome, 200)
+      }
+      return serviceJson(remove(request), 200)
     },
     /** ADR-0441 / B6: start one run. `started` says the run was recorded, not that it finished. */
     async runPlaybook(request): Promise<Response> {

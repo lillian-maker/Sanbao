@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "sourceCommit": "eeff8967190815c7b5018f7d11b748818d487d37",
   "denominator": {
-    "expected": 98,
+    "expected": 99,
     "sourcePath": "apps/sage-shell/src/appservice/route-skeleton.ts",
     "constantPattern": "^const SAGE_.*_PATH"
   },
@@ -277,7 +277,8 @@
         "save",
         "enable",
         "disable",
-        "run-now"
+        "run-now",
+        "delete"
       ],
       "callerBinding": "CB1",
       "activeContext": "device-local automation ledgers; definitionId is a candidate matched against the main-owned store, nextRunAt is owned by the store and never accepted from the caller, and no session, workspace or business-object authority exists",
@@ -376,6 +377,36 @@
       ],
       "persistence": "reads the Sage-owned index knowledge/bases/index.json and the named base's notebook.json under the data root; this route record performs no write",
       "runtimeLevel": "L4 device-local knowledge detail behind local-system read admission; unavailable-first without its own main-owned runner",
+      "runCommand": {
+        "required": false,
+        "actual": false
+      },
+      "localSystemAdmission": {
+        "required": true,
+        "actual": true
+      },
+      "unsupportedOperations": [],
+      "currentAuthority": {
+        "status": "compliant",
+        "mode": "local-system-admission-unavailable-first"
+      }
+    },
+    {
+      "sourceConstant": "SAGE_KNOWLEDGE_WIKI_GENERATE_PATH",
+      "path": "/.sage/knowledge/wiki/generate",
+      "method": "POST",
+      "classification": "local-system",
+      "policyProfile": "local-system",
+      "operations": [
+        "generate"
+      ],
+      "callerBinding": "CB1",
+      "activeContext": "device-local on-demand repoWiki generator; workspaceId is resolved against the local workspace registry and validated via adoptablePath before bounded read-only scanning",
+      "providers": [
+        "repoWikiGenerate"
+      ],
+      "persistence": "persists bounded per-workspace RepoWiki artifacts in knowledge/repo-wiki/index.json under the data root (0600, atomic rename, lstatSync + O_NOFOLLOW)",
+      "runtimeLevel": "L4 device-local repoWiki write behind local-system write admission; unavailable-first without its main-owned runner",
       "runCommand": {
         "required": false,
         "actual": false
@@ -2035,12 +2066,16 @@
       "policyProfile": "prepare-only",
       "operations": [
         "save",
+        "update",
+        "delete",
         "run"
       ],
       "callerBinding": "CB1",
       "activeContext": "device-local Playbook records; a Playbook references no matter or expert fact and copies none",
       "providers": [
         "savePlaybook",
+        "updatePlaybook",
+        "deletePlaybook",
         "runPlaybook"
       ],
       "persistence": "Sage-owned playbooks/playbooks.json and playbooks/runs.json (0600, atomic rename); a run records that it started and never claims completion",
@@ -3343,7 +3378,10 @@
       "classification": "local-system",
       "policyProfile": "local-system",
       "operations": [
-        "decide"
+        "decide",
+        "source-save",
+        "source-toggle",
+        "source-remove"
       ],
       "callerBinding": "CB1",
       "activeContext": "device-local domain ticket ledger; ticketId is a candidate matched against the main-owned store, action is the closed confirm/reject pair, and no session, workspace or business-object authority exists",

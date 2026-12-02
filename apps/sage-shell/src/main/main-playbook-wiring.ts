@@ -216,6 +216,8 @@ export function createPlaybookWiring(paths: SagePaths, runtime?: PlaybookRuntime
     playbooks: () => playbooks.list(),
     playbookRuns: () => playbooks.runs(),
     playbookSave: (request: unknown) => playbooks.save(request),
+    playbookUpdate: (request: unknown) => playbooks.update(request),
+    playbookDelete: (request: unknown) => playbooks.delete(request),
     playbookRun: (request: unknown) => playbooks.run(request),
   }
 }

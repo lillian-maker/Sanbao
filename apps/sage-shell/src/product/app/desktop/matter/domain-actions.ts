@@ -146,3 +146,74 @@ export async function writeDesktopDomainTicket(ticketId: string, action: 'confir
     return { kind: 'unavailable' }
   }
 }
+
+export type DesktopDomainSourceType = 'fs-watch' | 'schedule' | 'webhook'
+
+export type DesktopDomainSourceSavePayload =
+  | {
+    readonly sourceType: 'fs-watch'
+    readonly id: string
+    readonly name?: string | null
+    readonly directory: string
+    readonly instruction: string
+    readonly workspaceId?: string | null
+    readonly expertRef?: string | null
+    readonly matterRef?: string | null
+    readonly enabled?: boolean
+  }
+  | {
+    readonly sourceType: 'schedule'
+    readonly id: string
+    readonly workspaceId?: string | null
+    readonly expertRef?: string | null
+    readonly matterRef?: string | null
+    readonly enabled?: boolean
+  }
+  | {
+    readonly sourceType: 'webhook'
+    readonly id: string
+    readonly kind?: 'github'
+    readonly secret: string
+    readonly prompt?: string | null
+    readonly workspaceId?: string | null
+    readonly expertRef?: string | null
+    readonly matterRef?: string | null
+    readonly enabled?: boolean
+  }
+
+export type DesktopDomainSourceWriteRequest =
+  | ({ readonly operation: 'source-save' } & DesktopDomainSourceSavePayload)
+  | { readonly operation: 'source-toggle'; readonly sourceType: DesktopDomainSourceType; readonly id: string; readonly enabled: boolean }
+  | { readonly operation: 'source-remove'; readonly sourceType: DesktopDomainSourceType; readonly id: string }
+
+export type DesktopDomainSourceWriteOutcome =
+  | { readonly kind: 'sources-saved'; readonly sources: readonly DesktopDomainSource[] }
+  | { readonly kind: 'refused'; readonly code: string }
+  | { readonly kind: 'unavailable' }
+
+/** E2E-12 (A03): persists and toggles domain trigger sources using server-resolved workspaceId. */
+export async function writeDesktopDomainSource(request: DesktopDomainSourceWriteRequest): Promise<DesktopDomainSourceWriteOutcome> {
+  try {
+    const response = await fetch('/.sage/domain', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(request),
+      cache: 'no-store', signal: AbortSignal.timeout(SAGE_REQUEST_TIMEOUT_MS),
+    })
+    const result: unknown = await response.json().catch(() => undefined)
+    if (!isRecord(result)) return { kind: 'unavailable' }
+    if (result.state === 'sources-saved' && Array.isArray(result.sources)) {
+      const sources: DesktopDomainSource[] = []
+      for (const entry of result.sources) {
+        const parsed = parseDomainSource(entry)
+        if (parsed !== null) sources.push(parsed)
+      }
+      return { kind: 'sources-saved', sources }
+    }
+    if (result.state === 'refused' && typeof result.code === 'string' && result.code !== '') {
+      return { kind: 'refused', code: result.code }
+    }
+    return { kind: 'unavailable' }
+  } catch {
+    return { kind: 'unavailable' }
+  }
+}

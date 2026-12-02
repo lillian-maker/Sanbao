@@ -44,7 +44,7 @@ import { MatterPartitionPage } from './matter/matter-partition-page.js'
 import { ExpertNetworkPage, ExpertTeamsPage } from './experts/expert-teams-page.js'
 import { NewExpertWizardPage } from './experts/new-expert-wizard-page.js'
 import { OrchestrationPage } from './experts/orchestration-page.js'
-import { buildTeamPlaybookDraft, runDesktopPlaybook, saveDesktopPlaybook, type PlaybookDraft } from './experts/playbook-actions.js'
+import { buildTeamPlaybookDraft, deleteDesktopPlaybook, runDesktopPlaybook, saveDesktopPlaybook, updateDesktopPlaybook, type PlaybookDraft } from './experts/playbook-actions.js'
 import { NotificationCenterPage } from './inbox/notification-center-page.js'
 import { LoginPage } from './login-page.js'
 import { OnboardingPage } from './settings/onboarding-page.js'
@@ -712,6 +712,8 @@ export function DesktopPage({
               {...(state.kind === 'read' && state.playbookRuns !== undefined ? { playbookRuns: state.playbookRuns } : {})}
               {...(availableWorkspaces.length === 0 ? {} : { onRunPlaybook: (playbookRef: string) => runDesktopPlaybook(playbookRef, refreshNow) })}
               onSaved={(request) => saveDesktopPlaybook(request, refreshNow)}
+              onUpdated={(request) => updateDesktopPlaybook(request, refreshNow)}
+              onDeleted={(playbookRef) => deleteDesktopPlaybook(playbookRef, refreshNow)}
             />
           : page === '全部任务' || page === '协作'
             ? <AllTasksEntry state={state} initialTab={page === '协作' ? 'collaboration' : 'tasks'}

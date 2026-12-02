@@ -1,6 +1,6 @@
 import { canonicalProtectedRoots } from './source/source-admission.js'
 import { verifySourceToken } from './source/source-token-store.js'
-import type { CollaborationWriteRequest, ExpertDirectoryWriteRequest, GraphWriteRequest, BillingWriteRequest, InboxChannelWriteRequest, KnowledgeBaseCreateRequest, MemoryWriteRequest, ReviewWriteRequest, WorkspaceRuleWriteRequest } from '../appservice/contracts.js'
+import type { CollaborationWriteRequest, ExpertDirectoryWriteRequest, GraphWriteRequest, BillingWriteRequest, InboxChannelWriteRequest, KnowledgeBaseCreateRequest, MemoryWriteRequest, RepoWikiGenerateOutcome, RepoWikiGenerateRequest, RepoWikiProjectSummary, ReviewWriteRequest, WorkspaceListStatus, WorkspaceRuleWriteRequest } from '../appservice/contracts.js'
 import { MARKET_SKILL_INSTALL_PAYLOADS } from '../product/market-install-payloads.js'
 import { EXPERT_REGISTRY } from '../product/expert-registry.generated.js'
 import { addDiscussion, addIssue, addProject, addWorkItem, moveDiscussion, moveIssue, moveProject } from '../persistence/collaboration-store.js'
@@ -19,6 +19,8 @@ import { inboxDropDir } from './inbox/inbox-provider-file.js'
 import { mutateBillingStore, readBillingStore } from './commerce/billing-store.js'
 import { mutateWorkspaceRules, readWorkspaceRules } from './workspace/workspace-rules-store.js'
 import { createKnowledgeBase } from './knowledge/knowledge-store.js'
+import { createRepoWikiStore } from './knowledge/repo-wiki-store.js'
+import { adoptablePath } from './domain/declaration-fields.js'
 import { removeExpertKnowledgeBinding, setExpertKnowledgeBinding } from './knowledge/expert-kb-bindings.js'
 import { createSourcePickWiring } from './source/source-pick-wiring.js'
 import { createMobileApprovalBridge, type MobileApprovalBridgeDeps } from './session/mobile-approval-bridge.js'
@@ -379,7 +381,22 @@ export function createKnowledgeAndCollaborationWiring(paths: SagePaths) {
   }
 
   const readMobileBridgeStatus = () => mobileBridge.status()
-  return { knowledgeWiring, collaborationWiring, expertDirectoryWiring, memoryWiring, reviewWiring, graphWiring, inboxWiring, bindInboxWebhookPort, billingWiring, workspaceRulesWiring, sourcePickWiring, bindMobileApprovalPorts, revokeMobileBridge, readMobileBridgeStatus }
+  const repoWikiStore = createRepoWikiStore(paths.root)
+  const readRepoWikiProjects = (): readonly RepoWikiProjectSummary[] => {
+    const snap = repoWikiStore.read()
+    return snap.state === 'read' ? snap.projects : []
+  }
+  const createRepoWikiGenerate = (
+    listWorkspaces: () => Promise<WorkspaceListStatus> | WorkspaceListStatus,
+  ) => async (request: RepoWikiGenerateRequest): Promise<RepoWikiGenerateOutcome> => {
+    const list = await listWorkspaces()
+    if (list.state !== 'read') return { state: 'refused', code: 'workspace-not-found' }
+    const entry = list.entries.find((item) => item.workspaceId === request.workspaceId)
+    if (entry === undefined) return { state: 'refused', code: 'workspace-not-found' }
+    if (!adoptablePath(entry.path)) return { state: 'refused', code: 'workspace-path-not-adoptable' }
+    return repoWikiStore.generate({ workspaceId: entry.workspaceId, title: entry.title, repoRoot: entry.path })
+  }
+  return { knowledgeWiring, collaborationWiring, expertDirectoryWiring, memoryWiring, reviewWiring, graphWiring, inboxWiring, bindInboxWebhookPort, billingWiring, workspaceRulesWiring, sourcePickWiring, bindMobileApprovalPorts, revokeMobileBridge, readMobileBridgeStatus, readRepoWikiProjects, createRepoWikiGenerate }
 }
 
 export function buildLocalSkillsRoster(paths: SagePaths) {

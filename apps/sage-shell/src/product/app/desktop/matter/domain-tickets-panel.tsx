@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react'
+import { DomainSourcesPanel, type DomainSourceWorkspaceOption } from './domain-sources-panel.js'
 import type { DesktopDomain, DesktopDomainTicket } from '../lifecycle-actions.js'
 import { writeDesktopDomainTicket } from '../lifecycle-actions.js'
 import { explainRefusal } from '../ui/reason-copy.js'
@@ -43,9 +44,10 @@ function executorLabel(scope: DesktopDomainTicket['mandate']['scope']): string {
   return typeof workspaceRoot === 'string' && workspaceRoot !== '' ? '默认专家' : '未绑定'
 }
 
-export function DomainTicketsPanel({ domain, onChanged }: {
+export function DomainTicketsPanel({ domain, workspaces, onChanged }: {
   /** `state.domain`; undefined keeps the slot hidden like the schedule slot. */
   readonly domain?: DesktopDomain
+  readonly workspaces?: readonly DomainSourceWorkspaceOption[] | undefined
   readonly onChanged?: (() => void | Promise<void>) | undefined
 }): ReactNode {
   const [expanded, setExpanded] = useState<string | null>(null)
@@ -75,23 +77,7 @@ export function DomainTicketsPanel({ domain, onChanged }: {
     {domain.state === 'unavailable'
       ? <p className="page-note" role="status" data-reason={domain.reason}>工单列表没加载出来，请重试。</p>
       : <>
-        {domain.sources.length === 0 ? null
-          : <ul className="workspace-list" aria-label="监听源">
-            {domain.sources.map((source) => source.kind === 'fs-watch'
-              ? <li key={`fs-watch:${source.watchId}`} className="matter-row" data-source-armed={source.armed ? 'true' : 'false'}>
-                <strong>{`文件监听 ${source.watchId}`}</strong>
-                <small>{source.armed ? source.directory : `${source.directory} · ${source.reason ?? '未挂载'}`}</small>
-              </li>
-              : source.kind === 'schedule'
-                ? <li key={`schedule:${source.scheduleId}`} className="matter-row" data-source-armed={source.armed ? 'true' : 'false'}>
-                  <strong>{`定时提醒 ${source.scheduleId}`}</strong>
-                  <small>{source.armed ? '已绑定域工单' : `未挂载 · ${source.reason ?? ''}`}</small>
-                </li>
-                : <li key={`webhook:${source.sourceId}`} className="matter-row" data-source-armed={source.armed ? 'true' : 'false'}>
-                  <strong>{`Webhook ${source.sourceId}`}</strong>
-                  <small>{source.armed ? '已挂载监听' : `未挂载 · ${source.reason ?? ''}`}</small>
-                </li>)}
-          </ul>}
+        <DomainSourcesPanel sources={domain.sources} workspaces={workspaces} onChanged={onChanged} />
         {domain.tickets.length === 0
           ? <p className="page-note" role="status">还没有工单：被接受的 Trigger 会在通知中心产生待办卡，并在这里留档。</p>
           : <ul className="workspace-list" aria-label="工单列表">

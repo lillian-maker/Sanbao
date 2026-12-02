@@ -20,7 +20,7 @@ import type {
   WorkspaceMutationRequest,
 } from './contracts.js'
 import { MAX_KNOWLEDGE_IMPORT_BYTES, MAX_KNOWLEDGE_IMPORT_CHARS, MAX_SKILL_INSTALL_FILES, MAX_SKILL_INSTALL_FILE_CHARS, MAX_SKILL_INSTALL_TOTAL_CHARS, REGRESSION_EVIDENCE_REF, SKILL_INSTALL_PATH, parseGeneralSettingsPatch, parseNotificationPatch, parseOnboardingPatch, parseShortcutSettingsPatch, parseTokenLimitPatch, parseUsageThresholdPatch } from './contracts.js'
-import type { BillingWriteRequest, DomainTicketWriteRequest, GraphEntityFactDraft, GraphWriteRequest, InboxChannelWriteRequest, InboxMessageWriteRequest, KnowledgeBaseCreateRequest, CollaborationWriteRequest, ExpertWriteRequest, MarketV2InstallActionRequest, McpRouteWriteRequest, MemoryWriteRequest, PluginInstallRouteRequest, ReviewWriteRequest, TeamWriteRequest, WorkspaceRuleWriteRequest } from './contracts.js'
+import type { BillingWriteRequest, DomainSourceSavePayload, DomainSourceType, DomainTicketWriteRequest, GraphEntityFactDraft, GraphWriteRequest, InboxChannelWriteRequest, InboxMessageWriteRequest, KnowledgeBaseCreateRequest, CollaborationWriteRequest, ExpertWriteRequest, MarketV2InstallActionRequest, McpRouteWriteRequest, MemoryWriteRequest, PluginInstallRouteRequest, RepoWikiGenerateRequest, ReviewWriteRequest, TeamWriteRequest, WorkspaceRuleWriteRequest } from './contracts.js'
 import { parseSageActionIntentV2 } from './command-contracts.js'
 import { isDeviceDraftId } from './draft-custody-admission.js'
 import type { SageActionIntentV2, SageDispatchIntent } from './command-contracts.js'
@@ -50,6 +50,8 @@ const SAGE_SKILL_SOURCE_PICK_PATH = '/.sage/extensions/skill-source-pick'
 /** R8: the detail half of the knowledge family — open one named base. The list half rides
  *  `/.sage/state`'s readout, and the write half is `/.sage/knowledge/bases`. */
 const SAGE_KNOWLEDGE_DETAIL_PATH = '/.sage/knowledge/detail'
+/** A07 / E2E-12: explicit on-demand repoWiki generation over an admitted workspace. */
+const SAGE_KNOWLEDGE_WIKI_GENERATE_PATH = '/.sage/knowledge/wiki/generate'
 /** R5: the acceptance decision write. The read half rides `/.sage/state`'s acceptance slot. */
 const SAGE_ACCEPTANCE_DECIDE_PATH = '/.sage/acceptance/decide'
 /** R10: the notification write half. The read half rides `/.sage/state`'s notifications slot. */
@@ -362,6 +364,19 @@ export async function handleSageServiceRequest(request: Request, deps: ServiceDe
       return serviceJson({ code: 'invalid-knowledge-read', stage: 'intent', retryable: false, correlation: deps.callerBinding.correlation }, 400)
     }
     return deps.providers.knowledgeRead({ baseId })
+  }
+
+  if (url.pathname === SAGE_KNOWLEDGE_WIKI_GENERATE_PATH) {
+    if (request.method !== 'POST') return transportDenial(405, { allow: 'POST' })
+    const contentType = request.headers.get('content-type')?.split(';', 1)[0]?.trim().toLowerCase()
+    if (contentType !== 'application/json') return transportDenial(415)
+    const body = await readActionBodyWithinLimit(request)
+    if (body === undefined) return transportDenial(413)
+    const parsed = parseRepoWikiGenerate(body)
+    if (parsed === undefined) {
+      return serviceJson({ code: 'invalid-repo-wiki-request', stage: 'intent', retryable: false, correlation: deps.callerBinding.correlation }, 400)
+    }
+    return deps.providers.repoWikiGenerate(parsed)
   }
 
   if (url.pathname === SAGE_ACCEPTANCE_DECIDE_PATH) {
@@ -762,9 +777,10 @@ export async function handleSageServiceRequest(request: Request, deps: ServiceDe
     if (parsed === undefined) {
       return serviceJson({ code: 'invalid-playbook-request', stage: 'intent', retryable: false, correlation: deps.callerBinding.correlation }, 400)
     }
-    return parsed.action === 'run'
-      ? deps.providers.runPlaybook(parsed.request)
-      : deps.providers.savePlaybook(parsed.request)
+    if (parsed.action === 'run') return deps.providers.runPlaybook(parsed.request)
+    if (parsed.action === 'update') return deps.providers.updatePlaybook(parsed.request)
+    if (parsed.action === 'delete') return deps.providers.deletePlaybook(parsed.request)
+    return deps.providers.savePlaybook(parsed.request)
   }
 
   if (url.pathname === SAGE_PREFERENCES_PATH) {
@@ -1516,7 +1532,7 @@ const PREFERENCE_KEY_LIMIT = Object.keys(PREFERENCE_VALUES).length
  * refuses any other shape rather than forwarding an unknown object to the store — the store then
  * only has to decide outcomes, not shapes.
  */
-function parsePlaybookRequest(body: string): { readonly action: 'save' | 'run', readonly request: unknown } | undefined {
+function parsePlaybookRequest(body: string): { readonly action: 'save' | 'update' | 'delete' | 'run', readonly request: unknown } | undefined {
   let value: unknown
   try { value = JSON.parse(body) } catch { return undefined }
   if (value === null || typeof value !== 'object' || Array.isArray(value)) return undefined
@@ -1525,6 +1541,15 @@ function parsePlaybookRequest(body: string): { readonly action: 'save' | 'run', 
     if (typeof record.name !== 'string' || !Array.isArray(record.steps)) return undefined
     if (record.savedFrom !== undefined && record.savedFrom !== 'delivery' && record.savedFrom !== 'orchestration') return undefined
     return { action: 'save', request: { name: record.name, steps: record.steps, savedFrom: record.savedFrom ?? 'delivery' } }
+  }
+  if (record.action === 'update') {
+    if (typeof record.playbookRef !== 'string' || record.playbookRef.trim() === '') return undefined
+    if (typeof record.name !== 'string' || !Array.isArray(record.steps)) return undefined
+    return { action: 'update', request: { playbookRef: record.playbookRef.trim(), name: record.name, steps: record.steps } }
+  }
+  if (record.action === 'delete') {
+    if (typeof record.playbookRef !== 'string' || record.playbookRef.trim() === '') return undefined
+    return { action: 'delete', request: { playbookRef: record.playbookRef.trim() } }
   }
   if (record.action === 'run') {
     if (typeof record.playbookRef !== 'string' || record.playbookRef === '') return undefined
@@ -1722,27 +1747,113 @@ function parseAutomationWrite(body: string): AutomationWriteRequest | undefined 
       },
     }
   }
-  if (record.operation !== 'enable' && record.operation !== 'disable' && record.operation !== 'run-now') return undefined
+  if (record.operation !== 'enable' && record.operation !== 'disable' && record.operation !== 'run-now' && record.operation !== 'delete') return undefined
   if (sortedKeys(record) !== 'definitionId,operation') return undefined
   const definitionId = record.definitionId
   if (typeof definitionId !== 'string' || definitionId === '' || definitionId.length > 128) return undefined
   return { operation: record.operation, definitionId }
 }
 
-/** T9: the one domain write — exact key set `{action, operation, ticketId}`. The
- *  action is a closed pair; a Ticket's own state machine answers everything else. */
+function isDomainSourceType(value: unknown): value is DomainSourceType {
+  return value === 'fs-watch' || value === 'schedule' || value === 'webhook'
+}
+
+const DOMAIN_SOURCE_ID_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/u
+
+function nullableTextField(value: unknown, max: number): string | null | undefined {
+  if (value === undefined || value === null) return value
+  if (typeof value !== 'string' || value.includes(String.fromCharCode(0)) || value.length > max) return undefined
+  const trimmed = value.trim()
+  return trimmed === '' ? null : trimmed
+}
+
+/** T9 + E2E-12: closed domain write grammar — `decide` and local Source CRUD (`source-save`/`toggle`/`remove`). */
 function parseDomainWrite(body: string): DomainTicketWriteRequest | undefined {
   let value: unknown
   try { value = JSON.parse(body) } catch { return undefined }
   if (value === null || typeof value !== 'object' || Array.isArray(value)) return undefined
   const record = value as Record<string, unknown>
-  if (record.operation !== 'decide') return undefined
-  if (sortedKeys(record) !== 'action,operation,ticketId') return undefined
-  const ticketId = record.ticketId
-  if (typeof ticketId !== 'string' || ticketId === '' || ticketId.length > 128) return undefined
-  const action = record.action
-  if (action !== 'confirm' && action !== 'reject') return undefined
-  return { operation: 'decide', ticketId, action }
+  if (record.operation === 'decide') {
+    if (sortedKeys(record) !== 'action,operation,ticketId') return undefined
+    const ticketId = record.ticketId
+    if (typeof ticketId !== 'string' || ticketId === '' || ticketId.length > 128) return undefined
+    const action = record.action
+    if (action !== 'confirm' && action !== 'reject') return undefined
+    return { operation: 'decide', ticketId, action }
+  }
+  if (record.operation === 'source-toggle') {
+    if (sortedKeys(record) !== 'enabled,id,operation,sourceType') return undefined
+    if (!isDomainSourceType(record.sourceType) || typeof record.id !== 'string' || !DOMAIN_SOURCE_ID_RE.test(record.id.trim())) return undefined
+    if (typeof record.enabled !== 'boolean') return undefined
+    return { operation: 'source-toggle', sourceType: record.sourceType, id: record.id.trim(), enabled: record.enabled }
+  }
+  if (record.operation === 'source-remove') {
+    if (sortedKeys(record) !== 'id,operation,sourceType') return undefined
+    if (!isDomainSourceType(record.sourceType) || typeof record.id !== 'string' || !DOMAIN_SOURCE_ID_RE.test(record.id.trim())) return undefined
+    return { operation: 'source-remove', sourceType: record.sourceType, id: record.id.trim() }
+  }
+  if (record.operation !== 'source-save' || !isDomainSourceType(record.sourceType)) return undefined
+  const id = typeof record.id === 'string' && DOMAIN_SOURCE_ID_RE.test(record.id.trim()) ? record.id.trim() : undefined
+  if (id === undefined) return undefined
+  if (record.enabled !== undefined && typeof record.enabled !== 'boolean') return undefined
+  const workspaceId = nullableTextField(record.workspaceId, 128)
+  if ('workspaceId' in record && workspaceId === undefined) return undefined
+  const expertRef = nullableTextField(record.expertRef, 256)
+  if ('expertRef' in record && expertRef === undefined) return undefined
+  const matterRef = nullableTextField(record.matterRef, 256)
+  if ('matterRef' in record && matterRef === undefined) return undefined
+  const common = {
+    id,
+    ...(record.enabled === undefined ? {} : { enabled: record.enabled }),
+    ...(workspaceId === undefined ? {} : { workspaceId }),
+    ...(expertRef === undefined ? {} : { expertRef }),
+    ...(matterRef === undefined ? {} : { matterRef }),
+  }
+  if (record.sourceType === 'fs-watch') {
+    const allowed = new Set(['operation', 'sourceType', 'id', 'name', 'directory', 'instruction', 'workspaceId', 'expertRef', 'matterRef', 'enabled'])
+    if (!Object.keys(record).every((k) => allowed.has(k))) return undefined
+    if (typeof record.directory !== 'string' || !record.directory.startsWith('/') || record.directory.includes(String.fromCharCode(0)) || record.directory.length > 4096) return undefined
+    if (typeof record.instruction !== 'string' || record.instruction.trim() === '' || record.instruction.includes(String.fromCharCode(0)) || record.instruction.length > 4000) return undefined
+    const name = nullableTextField(record.name, 160)
+    if ('name' in record && name === undefined) return undefined
+    const payload: DomainSourceSavePayload = {
+      sourceType: 'fs-watch',
+      ...common,
+      ...(name === undefined ? {} : { name }),
+      directory: record.directory,
+      instruction: record.instruction.trim(),
+    }
+    return { operation: 'source-save', ...payload }
+  }
+  if (record.sourceType === 'schedule') {
+    const allowed = new Set(['operation', 'sourceType', 'id', 'workspaceId', 'expertRef', 'matterRef', 'enabled'])
+    if (!Object.keys(record).every((k) => allowed.has(k))) return undefined
+    return { operation: 'source-save', sourceType: 'schedule', ...common }
+  }
+  const allowed = new Set(['operation', 'sourceType', 'id', 'kind', 'secret', 'prompt', 'workspaceId', 'expertRef', 'matterRef', 'enabled'])
+  if (!Object.keys(record).every((k) => allowed.has(k))) return undefined
+  if (record.kind !== undefined && record.kind !== 'github') return undefined
+  if (typeof record.secret !== 'string' || record.secret.trim() === '' || record.secret.includes(String.fromCharCode(0)) || record.secret.length > 256) return undefined
+  const prompt = nullableTextField(record.prompt, 4000)
+  if ('prompt' in record && prompt === undefined) return undefined
+  return {
+    operation: 'source-save',
+    sourceType: 'webhook',
+    ...common,
+    ...(record.kind === undefined ? {} : { kind: 'github' }),
+    secret: record.secret.trim(),
+    ...(prompt === undefined ? {} : { prompt }),
+  }
+}
+
+function parseRepoWikiGenerate(body: string): RepoWikiGenerateRequest | undefined {
+  let value: unknown
+  try { value = JSON.parse(body) } catch { return undefined }
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return undefined
+  const record = value as Record<string, unknown>
+  if (sortedKeys(record) !== 'workspaceId') return undefined
+  if (typeof record.workspaceId !== 'string' || record.workspaceId.trim() === '' || record.workspaceId.trim().length > 128) return undefined
+  return { workspaceId: record.workspaceId.trim() }
 }
 
 /** One closed knowledge-base create: exact key set `{name, scope, workspaceRefs}`.
@@ -1952,6 +2063,43 @@ function parseKnowledgeWrite(body: string): KnowledgeBaseCreateRequest | undefin
     if (typeof expertId !== 'string' || !/^(?:MGT|AGT|USR)-[A-Za-z0-9_-]{1,32}$/u.test(expertId.trim())) return undefined
     if (typeof baseId !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/u.test(baseId.trim())) return undefined
     return { kind: 'expert-binding-remove', expertId: expertId.trim(), baseId: baseId.trim() }
+  }
+  if (record.kind === 'base-rename') {
+    if (keys !== 'baseId,kind,name') return undefined
+    const { baseId, name } = record
+    if (typeof baseId !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/u.test(baseId.trim())) return undefined
+    if (typeof name !== 'string' || name.trim() === '' || name.trim().length > 50) return undefined
+    return { kind: 'base-rename', baseId: baseId.trim(), name: name.trim() }
+  }
+  if (record.kind === 'base-delete') {
+    if (keys !== 'baseId,kind') return undefined
+    const { baseId } = record
+    if (typeof baseId !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/u.test(baseId.trim())) return undefined
+    return { kind: 'base-delete', baseId: baseId.trim() }
+  }
+  if (record.kind === 'entry-update') {
+    const allowed = new Set(['kind', 'baseId', 'entryId', 'title', 'content'])
+    if (!Object.keys(record).every((k) => allowed.has(k))) return undefined
+    const { baseId, entryId, title, content } = record
+    if (typeof baseId !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/u.test(baseId.trim())) return undefined
+    if (typeof entryId !== 'string' || entryId.trim() === '' || entryId.trim().length > 128) return undefined
+    if (title !== undefined && (typeof title !== 'string' || title.trim() === '' || title.trim().length > 256)) return undefined
+    if (content !== undefined && (typeof content !== 'string' || content.trim() === '' || content.length > MAX_KNOWLEDGE_IMPORT_CHARS)) return undefined
+    if (title === undefined && content === undefined) return undefined
+    return {
+      kind: 'entry-update',
+      baseId: baseId.trim(),
+      entryId: entryId.trim(),
+      ...(typeof title === 'string' ? { title: title.trim() } : {}),
+      ...(typeof content === 'string' ? { content: content.trim() } : {}),
+    }
+  }
+  if (record.kind === 'entry-remove') {
+    if (keys !== 'baseId,entryId,kind') return undefined
+    const { baseId, entryId } = record
+    if (typeof baseId !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/u.test(baseId.trim())) return undefined
+    if (typeof entryId !== 'string' || entryId.trim() === '' || entryId.trim().length > 128) return undefined
+    return { kind: 'entry-remove', baseId: baseId.trim(), entryId: entryId.trim() }
   }
   if (keys !== 'name,scope,workspaceRefs' && !(record.kind === 'base-create' && keys === 'kind,name,scope,workspaceRefs')) return undefined
   const { name, scope, workspaceRefs } = record

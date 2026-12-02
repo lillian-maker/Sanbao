@@ -4,6 +4,7 @@
 
 | 编号 | 标题 | 状态 | 决策记录 |
 | --- | --- | --- | --- |
+| ADR-0605 | Wave 2E 第七批（`E2E-12`）：按需 `POST /.sage/knowledge/wiki/generate` 与 `RepoWikiSection` 实时投影阅读（D1）、知识库/资料/自动化/协作流程 `CRUD` 与 `playbook.update/delete` 会话前置准入及防已删复读护栏（D2）、`SchedulePanel` 全六周期支持（D3）及经 `workspaceId` 服务端解析且保留 `decide` 向后兼容的领域监听源增删启停（`99` 路径 / `111` 记录 / `46` `local-system`，D4）。 | accepted（2026-12-02） | [Note](../notes/implemented/surface/2026-12-02-e2e12-repo-wiki-crud-sources-schedule.md) |
 | ADR-0604 | Wave 2E 第六批（`E2E-11`/`13`）：手机审批桥 LAN opt-in 与真 SVG QR 闭合及删除孤儿 `mobile-page`（D1）、通知注入去重读与 5 域 `FeatureGateNotice` 收敛（D2）、Bucket E 五项精准清理（停止 `settingsLeaves` 轮询/删除 `settings-leaves`/移除 `智能体` Tab 与 `hidden` 死卡，D3）及 `@`/`#`/`E`/`#` 四快捷键与 IME/焦点护栏实装（D4）。 | accepted（2026-12-02） | [Note](../notes/implemented/surface/2026-12-02-e2e11-13-bucket-e-mobile-shortcuts.md) |
 | ADR-0603 | Wave 2E 第五批（`E2E-06`/`08`/`09`/`10`）：自动化单一「立即运行」与 `run-now` 执行闭合（D1）、知识图谱四动词 CRUD 与摘除「只读 · 首期」（D2）、自建专家 `USR-*` 全字段运行态注入与团队/编排闭环（`playbook-actions.ts` 使 `page.tsx` 降至 780 行，D3）及清除插件伪上传与连接器真实目录直连 `/.sage/extensions/mcp`（D4）。 | accepted（2026-12-02） | [Note](../notes/implemented/surface/2026-12-02-e2e06-08-09-10-p0-closure.md) |
 | ADR-0602 | Wave 2E 第四批（`CUX-15`/`16`/`17`）：`GET /.sage/attention` 跨任务聚合（98 路径/110 记录/45 `local-system`）、侧栏「等你处理」、OS 通知深链与 `A12` 未接通 MCP 零工具泄漏回归（D1）、首轮结构化 `agentPreset` 服务端固化/二轮忽略、`C11` 会话锁与 `C14` 双端标题同步（D2）及预拆分 `composer-chip-strip.tsx` 与运行中「插话」（`mode: 'steer'`）（D3）。 | accepted（2026-12-02） | [Note](../notes/implemented/surface/2026-12-02-cux15-16-17-attention-preset-steer.md) |

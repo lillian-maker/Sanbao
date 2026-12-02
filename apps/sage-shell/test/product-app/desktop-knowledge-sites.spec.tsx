@@ -117,7 +117,7 @@ describe('knowledge-centre and sites page shells (Loop-Q R9)', () => {
     expect(page.textContent).not.toContain('还没有知识库')
   })
 
-  it('renders the Repo Wiki projection as a read-only section with real status and counts (K1)', async () => {
+  it('renders the Repo Wiki projection with real status, counts, and on-demand generate buttons (K1 / E2E-12)', async () => {
     const container = await mount(async () => knowledgeSnapshot({
       state: 'read',
       bases: [],
@@ -135,8 +135,9 @@ describe('knowledge-centre and sites page shells (Loop-Q R9)', () => {
     expect(wiki?.textContent).toContain('12 页')
     expect(wiki?.textContent).toContain('美东仓')
     expect(wiki?.textContent).toContain('未生成')
-    // Read-only surface: no action buttons inside the wiki rows.
-    expect(wiki?.querySelectorAll('button')).toHaveLength(0)
+    // E2E-12 (A07): each workspace offers only an explicit on-demand scan trigger (never auto-scans on read).
+    expect(wiki?.querySelector('[aria-label="重新生成 Wiki 欧洲仓"]')).not.toBeNull()
+    expect(wiki?.querySelector('[aria-label="生成 Wiki 美东仓"]')).not.toBeNull()
     // The empty bases StatePanel still renders beside the wiki section.
     expect(page.textContent).toContain('还没有知识库')
   })

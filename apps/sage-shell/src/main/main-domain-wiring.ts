@@ -12,8 +12,9 @@ import { createDomainScheduleSource } from './domain/schedule-source.js'
 import { createDomainTicketStore } from './domain/ticket-store.js'
 import { createDomainWatchSource } from './domain/watch-source.js'
 import { createDomainWebhookSource } from './domain/webhook-source.js'
+import { handleDomainSourceWrite } from './domain/domain-source-mutations.js'
 import type { DomainScope, DomainTicket } from './domain/types.js'
-import type { DomainStatus, DomainTicketRecord, DomainTicketWriteRequest, DomainTicketWriteOutcome, PlaybookOutcome, SessionChannelStatus } from '../appservice/contracts.js'
+import type { DomainStatus, DomainTicketRecord, DomainTicketWriteRequest, DomainTicketWriteOutcome, PlaybookOutcome, SessionChannelStatus, WorkspaceListStatus } from '../appservice/contracts.js'
 import { isRuntimeEffectiveObservation, type RuntimeEffectiveObservation } from '../protocol.js'
 import type { ShellHostProcess } from './runtime/host-process.js'
 import type { SagePaths } from '../profile/paths.js'
@@ -43,6 +44,8 @@ export interface DomainAutomationDeps {
   readonly onTurnEnd?: (matterRef: string, status: SessionChannelStatus, meta?: { readonly agentPreset?: string | null }) => void
   /** NA-03: local token limit evaluator & alert logger. */
   readonly tokenLimits?: Pick<TokenLimitStore, 'evaluate' | 'recordAlert'>
+  /** E2E-12 (P1-T31): resolves workspaceId -> verified workspace path on server side. */
+  readonly listWorkspaces?: () => Promise<WorkspaceListStatus> | WorkspaceListStatus
   readonly pollIntervalMs?: number
   readonly turnTimeoutMs?: number
 }
@@ -279,6 +282,9 @@ export function createDomainAutomationWiring(deps: DomainAutomationDeps) {
           }
       },
       domainDecide: async (request: DomainTicketWriteRequest): Promise<DomainTicketWriteOutcome> => {
+        if (request.operation === 'source-save' || request.operation === 'source-toggle' || request.operation === 'source-remove') {
+          return handleDomainSourceWrite({ root: deps.paths.root, ...(deps.listWorkspaces === undefined ? {} : { listWorkspaces: deps.listWorkspaces }), watchSource, scheduleSource, webhookSource }, request)
+        }
         const outcome = await domainEngine.decide(request.ticketId, request.action)
         if (outcome.state === 'refused') {
           return outcome.code === 'ticket-store-unavailable'

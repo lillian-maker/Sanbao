@@ -22,6 +22,10 @@ export function KnowledgeDocumentDetail({
 }): ReactNode {
   const [busy, setBusy] = useState(false)
   const [note, setNote] = useState('')
+  const [editing, setEditing] = useState(false)
+  const [draftTitle, setDraftTitle] = useState(entry.title)
+  const [draftContent, setDraftContent] = useState(entry.content)
+  const [confirmRemove, setConfirmRemove] = useState(false)
   const entryEnabled = entry.citationEnabled !== false
   const effectiveEnabled = baseCitationEnabled && entryEnabled
   const estimatedPages = Math.max(1, Math.ceil(entry.content.length / 800))
@@ -46,6 +50,47 @@ export function KnowledgeDocumentDetail({
     })
   }
 
+  const saveEdit = () => {
+    if (busy || draftTitle.trim() === '' || draftContent.trim() === '') return
+    setBusy(true)
+    setNote('')
+    void createDesktopKnowledgeBase({
+      kind: 'entry-update',
+      baseId: entry.baseId,
+      entryId: entry.entryId,
+      title: draftTitle.trim(),
+      content: draftContent.trim(),
+    }).then((outcome) => {
+      setBusy(false)
+      if (outcome.ok) {
+        setEditing(false)
+        setNote('资料内容已保存。')
+        onChanged?.()
+        return
+      }
+      setNote(explainRefusal('编辑资料未生效', outcome.code ?? 'knowledge-store-unavailable'))
+    })
+  }
+
+  const removeEntry = () => {
+    if (busy) return
+    setBusy(true)
+    setNote('')
+    void createDesktopKnowledgeBase({
+      kind: 'entry-remove',
+      baseId: entry.baseId,
+      entryId: entry.entryId,
+    }).then((outcome) => {
+      setBusy(false)
+      if (outcome.ok) {
+        onChanged?.()
+        onBack()
+        return
+      }
+      setNote(explainRefusal('删除资料未生效', outcome.code ?? 'knowledge-store-unavailable'))
+    })
+  }
+
   const meta = [
     `知识中心 / ${baseName}`,
     `预估页数 ${String(estimatedPages)} 页`,
@@ -61,6 +106,40 @@ export function KnowledgeDocumentDetail({
     meta={meta}
     ariaLabel={`资料详情 ${entry.title}`}
     onBack={onBack}>
+    <div className="knowledge-detail-actions" aria-label="资料操作栏">
+      <button type="button" className="text-button" aria-label={`编辑资料 ${entry.title}`}
+        disabled={busy} onClick={() => { setDraftTitle(entry.title); setDraftContent(entry.content); setEditing((v) => !v); setConfirmRemove(false) }}>
+        {editing ? '收起编辑' : '编辑资料'}
+      </button>
+      {confirmRemove
+        ? <>
+          <button type="button" className="danger-button" aria-label={`确认删除资料 ${entry.title}`}
+            disabled={busy} onClick={removeEntry}>确认删除资料</button>
+          <button type="button" className="text-button" aria-label={`取消删除资料 ${entry.title}`}
+            disabled={busy} onClick={() => setConfirmRemove(false)}>取消</button>
+        </>
+        : <button type="button" className="text-button" aria-label={`删除资料 ${entry.title}`}
+          disabled={busy} onClick={() => { setConfirmRemove(true); setEditing(false) }}>删除资料</button>}
+    </div>
+    {editing
+      ? <section className="usage-card" aria-label="编辑资料表单">
+        <label className="workspace-create-field">资料标题
+          <input aria-label="资料标题" maxLength={256} value={draftTitle} disabled={busy}
+            onChange={(event) => setDraftTitle(event.currentTarget.value)} />
+        </label>
+        <label className="workspace-create-field">资料正文
+          <textarea aria-label="资料正文输入" rows={5} value={draftContent} disabled={busy}
+            onChange={(event) => setDraftContent(event.currentTarget.value)} />
+        </label>
+        <div className="page-tools">
+          <button type="button" className="primary-button" aria-label="保存资料修改"
+            disabled={busy || draftTitle.trim() === '' || draftContent.trim() === ''}
+            onClick={saveEdit}>保存修改</button>
+          <button type="button" className="text-button" aria-label="取消资料编辑"
+            disabled={busy} onClick={() => setEditing(false)}>取消</button>
+        </div>
+      </section>
+      : null}
     <div className="settings-observed-row" aria-label="资料引用设置">
       <span className="settings-row-text">
         <strong>允许在对话中引用</strong>

@@ -196,6 +196,8 @@ describe('matter projection slot (WT-02D.1)', () => {
       'createPlan',
       'createSideChat',
     'credentials',
+      // E2E-12: Playbook delete verb behind session-core precheck.
+      'deletePlaybook',
       'devicePreferencesRead',
       // R12: the exportable diagnostics bundle (versions, platform, check tri-states only).
       'diagnosticsExport',
@@ -267,6 +269,8 @@ describe('matter projection slot (WT-02D.1)', () => {
       // C14 (ADR-0546 B3): the session-title rename (a metadata write over the base's
       // durable session/title fact).
       'renameSession',
+      // E2E-12: On-demand bounded Repo Wiki generator behind local-system admission.
+      'repoWikiGenerate',
       'restoreMatter',
       'resumeSession',
       'retryArtifact',
@@ -309,6 +313,8 @@ describe('matter projection slot (WT-02D.1)', () => {
       'updateDraft',
       'updateEditDraft',
       'updatePendingInput',
+      // E2E-12: Playbook in-place update verb behind session-core precheck.
+      'updatePlaybook',
       'updateQueueItem',
       'uploadAttachment',
       'useFileReference',

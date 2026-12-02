@@ -3,8 +3,12 @@
 import type {
   KnowledgeBaseKind,
   McpKnowledgeBinding,
+  RepoWikiCardView,
+  RepoWikiGenerateOutcome,
+  RepoWikiPageView,
   ResolvedExpertKnowledgeBinding,
 } from '../../../../appservice/contracts.js'
+import { SAGE_REQUEST_TIMEOUT_MS } from '../../../contracts.js'
 import { isRecord } from '../../../../base/record.js'
 
 /** T09: the knowledge readout as the desktop renders it. `read` carries the local bases and the
@@ -27,8 +31,15 @@ export interface DesktopRepoWikiProject {
   readonly workspaceId: string
   readonly title: string
   readonly status: 'ungenerated' | 'generated' | 'failed'
+  readonly failureCode?: string
   readonly pageCount: number
   readonly cardCount: number
+  readonly scannedFiles?: number
+  readonly skippedSymlinks?: number
+  readonly truncated?: boolean
+  readonly updatedAt?: string
+  readonly pages?: readonly RepoWikiPageView[]
+  readonly cards?: readonly RepoWikiCardView[]
 }
 
 export type DesktopReadoutKnowledge =
@@ -112,6 +123,30 @@ export const parseKnowledgeBase = (input: unknown): DesktopKnowledgeBase | null 
   }
 }
 
+function parseWikiPages(value: unknown): readonly RepoWikiPageView[] | undefined {
+  if (!Array.isArray(value)) return undefined
+  const out: RepoWikiPageView[] = []
+  for (const item of value) {
+    if (!isRecord(item) || typeof item.id !== 'string' || typeof item.title !== 'string') return undefined
+    if (item.kind !== 'overview' && item.kind !== 'module-tree' && item.kind !== 'key-entries' && item.kind !== 'tech-stack') return undefined
+    if (typeof item.summary !== 'string' || typeof item.body !== 'string') return undefined
+    out.push({ id: item.kind, kind: item.kind, title: item.title, summary: item.summary, body: item.body })
+  }
+  return out
+}
+
+function parseWikiCards(value: unknown): readonly RepoWikiCardView[] | undefined {
+  if (!Array.isArray(value)) return undefined
+  const out: RepoWikiCardView[] = []
+  for (const item of value) {
+    if (!isRecord(item) || typeof item.modulePath !== 'string' || typeof item.summary !== 'string') return undefined
+    if (typeof item.fileCount !== 'number' || !Number.isSafeInteger(item.fileCount) || item.fileCount < 0) return undefined
+    if (!Array.isArray(item.sampleFiles) || item.sampleFiles.some((f) => typeof f !== 'string')) return undefined
+    out.push({ modulePath: item.modulePath, fileCount: item.fileCount, sampleFiles: item.sampleFiles as string[], summary: item.summary })
+  }
+  return out
+}
+
 const parseRepoWikiProject = (input: unknown): DesktopRepoWikiProject | null => {
   if (!isRecord(input)) return null
   const { workspaceId, title, status, pageCount, cardCount } = input
@@ -120,7 +155,55 @@ const parseRepoWikiProject = (input: unknown): DesktopRepoWikiProject | null => 
   if (status !== 'ungenerated' && status !== 'generated' && status !== 'failed') return null
   if (typeof pageCount !== 'number' || !Number.isSafeInteger(pageCount) || pageCount < 0) return null
   if (typeof cardCount !== 'number' || !Number.isSafeInteger(cardCount) || cardCount < 0) return null
-  return { workspaceId, title, status, pageCount, cardCount }
+  const pages = input.pages === undefined ? undefined : parseWikiPages(input.pages)
+  const cards = input.cards === undefined ? undefined : parseWikiCards(input.cards)
+  return {
+    workspaceId,
+    title,
+    status,
+    ...(typeof input.failureCode === 'string' ? { failureCode: input.failureCode } : {}),
+    pageCount,
+    cardCount,
+    ...(typeof input.scannedFiles === 'number' && Number.isSafeInteger(input.scannedFiles) ? { scannedFiles: input.scannedFiles } : {}),
+    ...(typeof input.skippedSymlinks === 'number' && Number.isSafeInteger(input.skippedSymlinks) ? { skippedSymlinks: input.skippedSymlinks } : {}),
+    ...(typeof input.truncated === 'boolean' ? { truncated: input.truncated } : {}),
+    ...(typeof input.updatedAt === 'string' ? { updatedAt: input.updatedAt } : {}),
+    ...(pages === undefined ? {} : { pages }),
+    ...(cards === undefined ? {} : { cards }),
+  }
+}
+
+export async function generateDesktopRepoWiki(workspaceId: string): Promise<
+  | { readonly ok: true; readonly state: 'generated' | 'failed'; readonly project: DesktopRepoWikiProject; readonly code: string | null }
+  | { readonly ok: false; readonly code: string }
+> {
+  try {
+    const response = await fetch('/.sage/knowledge/wiki/generate', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ workspaceId }),
+      cache: 'no-store',
+      signal: AbortSignal.timeout(SAGE_REQUEST_TIMEOUT_MS),
+    })
+    const result: unknown = await response.json().catch(() => undefined)
+    if (!isRecord(result)) return { ok: false, code: 'repo-wiki-store-unavailable' }
+    if (result.state === 'generated' || result.state === 'failed') {
+      const project = parseRepoWikiProject(result.project)
+      if (project === null) return { ok: false, code: 'repo-wiki-store-unavailable' }
+      return {
+        ok: true,
+        state: result.state,
+        project,
+        code: result.state === 'failed' && typeof result.code === 'string' ? result.code : null,
+      }
+    }
+    const typed = result as RepoWikiGenerateOutcome
+    if (typed.state === 'refused' && typeof typed.code === 'string') return { ok: false, code: typed.code }
+    if (isRecord(result) && typeof result.code === 'string' && result.code !== '') return { ok: false, code: result.code }
+    return { ok: false, code: 'repo-wiki-store-unavailable' }
+  } catch {
+    return { ok: false, code: 'repo-wiki-store-unavailable' }
+  }
 }
 
 export function parseReadoutKnowledge(input: unknown): DesktopReadoutKnowledge | null {

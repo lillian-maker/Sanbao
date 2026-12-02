@@ -28,7 +28,7 @@ import type { MemoryItemRecord, MemorySettingsRecord, MemoryWriteOutcome } from 
 import type { ReviewFindingRecord, ReviewReportRecord, ReviewWriteOutcome } from './matter/review-store.js'
 import type { GraphWriteOutcome, KnowledgeGraphProjection } from './knowledge/graph-store.js'
 import type { BillingRead, BillingWriteOutcome } from './commerce/billing-store.js'
-import { createAcceptanceDecideRunner, createApprovalGrantRevokeRunner, createArtifactDiffRunner, createArtifactVersionsRunner, createAttachmentThumbnailRunner, createAttentionReadRunner, createAutomationWriteRunner, createDiagnosticsExportRunner, createDiagnosticsOpenCrashDumpsRunner, createDomainWriteRunner, createKnowledgeReadRunner, createMcpReadRunner, createMcpWriteRunner, createNotificationWriteRunner, createPluginInstallReadRunner, createPluginInstallWriteRunner, createWorkspacePickRunner, createWorkspaceRulesReadRunner, createWorkspaceRulesWriteRunner } from './local-system-runners.js'
+import { createAcceptanceDecideRunner, createApprovalGrantRevokeRunner, createArtifactDiffRunner, createArtifactVersionsRunner, createAttachmentThumbnailRunner, createAttentionReadRunner, createAutomationWriteRunner, createDiagnosticsExportRunner, createDiagnosticsOpenCrashDumpsRunner, createDomainWriteRunner, createKnowledgeReadRunner, createMcpReadRunner, createMcpWriteRunner, createNotificationWriteRunner, createPluginInstallReadRunner, createPluginInstallWriteRunner, createRepoWikiGenerateRunner, createWorkspacePickRunner, createWorkspaceRulesReadRunner, createWorkspaceRulesWriteRunner } from './local-system-runners.js'
 import { createInboxChannelsReadRunner, createInboxChannelsWriteRunner, createInboxMessagesReadRunner, createInboxMessagesWriteRunner } from './app-service-inbox-runners.js'
 import { hasExactKeys, isCanonicalIsoTimestamp } from './dto-validation.js'
 import { collaborationRejectionBody, isBillingWriteOutcome, isCollaborationRejection, isCollaborationWriteOutcome, isExpertDirectorySliceRead, isExpertDirectoryWriteOutcome, isExtensionsStoredRead, isKnowledgeGraphReadValue, isGraphWriteOutcome, isKnowledgeWriteOutcome, isLocalSystemBootstrapState, isMemoryReadValue, isMemoryWriteOutcome, isPluginCatalogReadValue, isReviewReadValue, isReviewWriteOutcome, isSettingsSavedReceipt, skillInstallRejection } from './app-service-verdicts.js'
@@ -1341,6 +1341,7 @@ export function createSageAppServiceProviders(options: SageAppServiceOptions): S
     settingsWrite: createSettingsWriteRunner(options),
     knowledgeWrite: createKnowledgeWriteRunner(options),
     knowledgeRead: createKnowledgeReadRunner(options),
+    repoWikiGenerate: createRepoWikiGenerateRunner(options),
     importSourcePick: createSourcePickRunner(options, options.importSourcePick, 'import-source-pick-unavailable'),
     skillSourcePick: createSourcePickRunner(options, options.skillSourcePick, 'skill-source-pick-unavailable'),
     acceptanceDecide: createAcceptanceDecideRunner(options),
@@ -1464,6 +1465,8 @@ export function createSageAppServiceProviders(options: SageAppServiceOptions): S
     ...(options.playbooks === undefined ? {} : { playbooks: options.playbooks }),
     ...(options.playbookRuns === undefined ? {} : { playbookRuns: options.playbookRuns }),
     ...(options.playbookSave === undefined ? {} : { playbookSave: options.playbookSave }),
+    ...(options.playbookUpdate === undefined ? {} : { playbookUpdate: options.playbookUpdate }),
+    ...(options.playbookDelete === undefined ? {} : { playbookDelete: options.playbookDelete }),
     ...(options.playbookRun === undefined ? {} : { playbookRun: options.playbookRun }),
     ...(options.credentials === undefined ? {} : { credentials: options.credentials }),
     ...(options.modelRoutes === undefined ? {} : { modelRoutes: options.modelRoutes }),

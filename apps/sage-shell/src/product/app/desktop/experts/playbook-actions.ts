@@ -56,3 +56,35 @@ export async function saveDesktopPlaybook(
   onSaved()
   return null
 }
+
+export async function updateDesktopPlaybook(
+  request: { readonly playbookRef: string; readonly name: string; readonly steps: readonly PlaybookStepDraft[] },
+  onUpdated: () => void,
+): Promise<string | null> {
+  const response = await fetch('/.sage/playbook', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ action: 'update', playbookRef: request.playbookRef, name: request.name, steps: request.steps }),
+  }).catch(() => null)
+  if (response === null || !response.ok) return 'playbook-request-failed'
+  const outcome = await response.json().catch(() => null) as { state?: string; code?: string } | null
+  if (outcome?.state !== 'saved') return outcome?.code ?? 'playbook-not-saved'
+  onUpdated()
+  return null
+}
+
+export async function deleteDesktopPlaybook(
+  playbookRef: string,
+  onDeleted: () => void,
+): Promise<string | null> {
+  const response = await fetch('/.sage/playbook', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ action: 'delete', playbookRef }),
+  }).catch(() => null)
+  if (response === null || !response.ok) return 'playbook-request-failed'
+  const outcome = await response.json().catch(() => null) as { state?: string; code?: string } | null
+  if (outcome?.state !== 'deleted') return outcome?.code ?? 'playbook-not-deleted'
+  onDeleted()
+  return null
+}

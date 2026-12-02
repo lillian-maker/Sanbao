@@ -20,6 +20,7 @@ import {
 } from 'node:fs'
 import { extname, join, posix } from 'node:path'
 
+import type { RepoWikiPageKind } from '../../appservice/contracts.js'
 import { isRecord } from '../../base/record.js'
 import { writeAtomicJson0600 } from '../../persistence/atomic-json-store.js'
 import { DATA_FILES } from '../../persistence/data-files.js'
@@ -47,8 +48,6 @@ const KEY_ENTRY_NAMES = new Set([
   'pyproject.toml',
   'go.mod',
 ])
-
-export type RepoWikiPageKind = 'overview' | 'module-tree' | 'key-entries' | 'tech-stack'
 
 export interface RepoWikiPage {
   readonly id: RepoWikiPageKind
@@ -92,14 +91,14 @@ export interface RepoWikiGenerateInput {
   readonly recoverCorrupt?: boolean
 }
 
-export type RepoWikiGenerateOutcome =
+export type RepoWikiStoreGenerateOutcome =
   | { readonly state: 'generated'; readonly project: RepoWikiRecord }
   | { readonly state: 'failed'; readonly code: string; readonly project: RepoWikiRecord }
   | { readonly state: 'unavailable'; readonly reason: 'repo-wiki-store-unavailable' }
 
 export interface RepoWikiStore {
   readonly read: () => RepoWikiSnapshot
-  readonly generate: (input: RepoWikiGenerateInput) => RepoWikiGenerateOutcome
+  readonly generate: (input: RepoWikiGenerateInput) => RepoWikiStoreGenerateOutcome
 }
 
 export function repoWikiIndexPath(root: string): string {
@@ -412,7 +411,7 @@ export function createRepoWikiStore(root: string): RepoWikiStore {
       }
 
       const existing = loaded.state === 'corrupt' ? [] : loaded.records
-      const recordAndFail = (code: string): RepoWikiGenerateOutcome => {
+      const recordAndFail = (code: string): RepoWikiStoreGenerateOutcome => {
         const failedProject: RepoWikiRecord = {
           workspaceId: input.workspaceId.trim() || 'invalid-workspace',
           title: input.title.trim() || '未命名仓库',

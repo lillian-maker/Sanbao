@@ -117,12 +117,22 @@ function buildSwimlaneLayout(
  *  ADR-0493 P1 建立步级状态契约（unrun / running / succeeded / failed / skipped）：在多专家
  *  执行引擎（P2）接通前，运行记录中各步骤诚实呈现为「未执行」，不伪造完成状态。 */
 
-export function OrchestrationPage({ navigate, playbooks, playbookRuns, onSaved, onRunPlaybook, initialDraft, onConsumedDraft }: {
+function depsToSelectValue(idx: number, dependsOn?: readonly number[]): string {
+  if (dependsOn === undefined || idx === 0) return ''
+  if (dependsOn.length === 0) return 'parallel'
+  if (idx >= 2 && dependsOn.length === idx && dependsOn.every((dep, i) => dep === i + 1)) return 'all-prev'
+  if (dependsOn.length === 1 && dependsOn[0]! >= 1 && dependsOn[0]! <= idx) return `dep:${String(dependsOn[0]!)}`
+  return ''
+}
+
+export function OrchestrationPage({ navigate, playbooks, playbookRuns, onSaved, onUpdated, onDeleted, onRunPlaybook, initialDraft, onConsumedDraft }: {
   readonly navigate?: (page: Page) => void
   readonly playbooks?: readonly DesktopPlaybook[]
   readonly playbookRuns?: readonly DesktopPlaybookRun[]
   /** Present only when the store is writable; absent keeps the honest "not wired" answer. */
   readonly onSaved?: (request: { readonly name: string; readonly steps: readonly { readonly instruction: string, readonly expertRef: string | null, readonly dependsOn?: readonly number[] }[] }) => Promise<string | null>
+  readonly onUpdated?: (request: { readonly playbookRef: string; readonly name: string; readonly steps: readonly { readonly instruction: string, readonly expertRef: string | null, readonly dependsOn?: readonly number[] }[] }) => Promise<string | null>
+  readonly onDeleted?: (playbookRef: string) => Promise<string | null>
   readonly onRunPlaybook?: (playbookRef: string) => Promise<string | null>
   readonly initialDraft?: PlaybookDraft | null
   readonly onConsumedDraft?: () => void
@@ -131,6 +141,8 @@ export function OrchestrationPage({ navigate, playbooks, playbookRuns, onSaved, 
   const [steps, setSteps] = useState('')
   const [stepExperts, setStepExperts] = useState<Record<number, string>>({})
   const [stepDeps, setStepDeps] = useState<Record<number, string>>({})
+  const [editingPlaybookRef, setEditingPlaybookRef] = useState<string | null>(null)
+  const [confirmDeleteRef, setConfirmDeleteRef] = useState<string | null>(null)
   const [selectedCanvasTarget, setSelectedCanvasTarget] = useState<string>('')
   const [customExperts, setCustomExperts] = useState<readonly CustomExpertEntry[]>([])
   const [note, setNote] = useState('')
@@ -202,7 +214,9 @@ export function OrchestrationPage({ navigate, playbooks, playbookRuns, onSaved, 
     if (dependsOn.length === 0) return ordinal > 1 ? ' [∥并行]' : ''
     return ` [依赖#${dependsOn.join(',#')}]`
   }
-  const canSave = onSaved !== undefined && name.trim() !== '' && parsedSteps.length > 0 && !busy
+  const editing = editingPlaybookRef !== null
+  const formWritable = editing ? onUpdated !== undefined : onSaved !== undefined
+  const canSave = formWritable && name.trim() !== '' && parsedSteps.length > 0 && !busy
   return <section className="welcome-content partition-page" aria-label={DESKTOP_COPY.experts.workflowTitle}>
     <header className="partition-header">
       <div>
@@ -219,17 +233,17 @@ export function OrchestrationPage({ navigate, playbooks, playbookRuns, onSaved, 
         : '配置好专家顺序和分工后，可随时运行或加入定时任务。'}
     </p>
     <section className="usage-card" aria-label={DESKTOP_COPY.experts.workflowSaveTitle}>
-      <h2>{DESKTOP_COPY.experts.workflowSaveTitle}</h2>
+      <h2>{editing ? '编辑协作流程' : DESKTOP_COPY.experts.workflowSaveTitle}</h2>
       <p className="page-note">{DESKTOP_COPY.experts.workflowSaveHint}</p>
       <label className="workspace-create-field">流程名称
-        <input aria-label="流程名称" value={name} disabled={onSaved === undefined || busy}
+        <input aria-label="流程名称" value={name} disabled={!formWritable || busy}
           placeholder="例如：每晚上架前检查" onChange={event => setName(event.currentTarget.value)} />
       </label>
       <label className="workspace-create-field">步骤（每行一步，可写 @专家名 或在下方选择）
-        <textarea aria-label="流程步骤" rows={4} value={steps} disabled={onSaved === undefined || busy}
+        <textarea aria-label="流程步骤" rows={4} value={steps} disabled={!formWritable || busy}
           placeholder={'核对库存与价格\n生成上架文案\n交付前复核资质'} onChange={event => setSteps(event.currentTarget.value)} />
       </label>
-      {parsedSteps.length > 0 && onSaved !== undefined
+      {parsedSteps.length > 0 && formWritable
         ? <ul className="workspace-list" aria-label="步骤专家绑定">
           {parsedSteps.map((stepText, idx) => <li key={idx} className="matter-row">
             <span className="control-item-badge">{`步骤 ${String(idx + 1)}`}</span>
@@ -252,21 +266,37 @@ export function OrchestrationPage({ navigate, playbooks, playbookRuns, onSaved, 
           </li>)}
         </ul>
         : null}
-      <button type="button" className="primary-button" aria-label={DESKTOP_COPY.experts.workflowSaveTitle}
+      <button type="button" className="primary-button" aria-label={editing ? '保存修改' : DESKTOP_COPY.experts.workflowSaveTitle}
         disabled={!canSave}
         onClick={() => {
+          const resolvedSteps = parsedSteps.map((instruction, idx) => resolveStepExpert(instruction, idx))
+          if (editingPlaybookRef !== null) {
+            if (onUpdated === undefined) return
+            setBusy(true); setNote('')
+            void onUpdated({ playbookRef: editingPlaybookRef, name: name.trim(), steps: resolvedSteps }).then((code) => {
+              setBusy(false)
+              if (code === null) {
+                setEditingPlaybookRef(null); setName(''); setSteps(''); setStepExperts({}); setStepDeps({})
+                setNote('已更新协作流程。')
+              } else {
+                setNote(explainRefusal('更新流程没成功', code))
+              }
+            })
+            return
+          }
           if (onSaved === undefined) return
           setBusy(true); setNote('')
-          void onSaved({
-            name: name.trim(),
-            steps: parsedSteps.map((instruction, idx) => resolveStepExpert(instruction, idx)),
-          }).then((code) => {
+          void onSaved({ name: name.trim(), steps: resolvedSteps }).then((code) => {
             setBusy(false)
             if (code === null) { setNote('已保存。可以在「自动化」里选中它定时运行。'); setName(''); setSteps(''); setStepExperts({}); setStepDeps({}) }
             else setNote(explainRefusal('保存流程没成功', code))
           })
-        }}>{DESKTOP_COPY.experts.workflowSaveTitle}</button>
-      {onSaved === undefined
+        }}>{editing ? '保存修改' : DESKTOP_COPY.experts.workflowSaveTitle}</button>
+      {editing
+        ? <button type="button" className="text-button" aria-label="取消编辑" disabled={busy}
+          onClick={() => { setEditingPlaybookRef(null); setName(''); setSteps(''); setStepExperts({}); setStepDeps({}); setNote('') }}>取消编辑</button>
+        : null}
+      {!formWritable
         ? <p className="workspace-note" role="status">暂不能保存流程。</p>
         : null}
       {note !== '' ? <p className="workspace-note" role="status">{note}</p> : null}
@@ -297,6 +327,46 @@ export function OrchestrationPage({ navigate, playbooks, playbookRuns, onSaved, 
                     setNote(code === null ? `已开始运行「${book.name}」，结果会记在下方。` : explainRefusal('运行流程没成功', code))
                   })
                 }}>立即运行</button>
+              : null}
+            {onUpdated !== undefined
+              ? <button type="button" className="text-button" aria-label={`编辑流程 ${book.name}`} disabled={busy}
+                onClick={() => {
+                  setConfirmDeleteRef(null)
+                  setEditingPlaybookRef(book.playbookRef)
+                  setName(book.name)
+                  setSteps(book.steps.map((st) => st.instruction).join('\n'))
+                  const nextExperts: Record<number, string> = {}
+                  const nextDeps: Record<number, string> = {}
+                  book.steps.forEach((st, idx) => {
+                    if (st.expertRef !== null && st.expertRef !== '') nextExperts[idx] = st.expertRef
+                    const depVal = depsToSelectValue(idx, st.dependsOn)
+                    if (depVal !== '') nextDeps[idx] = depVal
+                  })
+                  setStepExperts(nextExperts)
+                  setStepDeps(nextDeps)
+                  setNote('')
+                }}>编辑</button>
+              : null}
+            {onDeleted !== undefined
+              ? confirmDeleteRef === book.playbookRef
+                ? <>
+                  <button type="button" className="text-button" aria-label={`确认删除流程 ${book.name}`} disabled={busy}
+                    onClick={() => {
+                      setBusy(true); setNote('')
+                      void onDeleted(book.playbookRef).then((code) => {
+                        setBusy(false)
+                        setConfirmDeleteRef(null)
+                        if (code === null && editingPlaybookRef === book.playbookRef) {
+                          setEditingPlaybookRef(null); setName(''); setSteps(''); setStepExperts({}); setStepDeps({})
+                        }
+                        setNote(code === null ? `已删除流程「${book.name}」。` : explainRefusal('删除流程没成功', code))
+                      })
+                    }}>确认删除</button>
+                  <button type="button" className="text-button" aria-label={`取消删除流程 ${book.name}`} disabled={busy}
+                    onClick={() => setConfirmDeleteRef(null)}>取消</button>
+                </>
+                : <button type="button" className="text-button" aria-label={`删除流程 ${book.name}`} disabled={busy}
+                  onClick={() => setConfirmDeleteRef(book.playbookRef)}>删除</button>
               : null}
           </li>)}
         </ul>

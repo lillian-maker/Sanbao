@@ -41,24 +41,35 @@ export interface AutomationPlaybookOption {
  *   automation definition to that `playbookRef`.
  * - Unsaved-changes exit confirmation modal (`296×200`, `role="alertdialog"`) when closing a dirty form.
  */
-export function AutomationForm({ onClose, playbooks, initialName, onSaved }: {
+export function AutomationForm({ onClose, playbooks, initialName, editingDefinition, onSaved }: {
   readonly onClose: () => void
   readonly playbooks?: readonly AutomationPlaybookOption[] | undefined
   readonly initialName?: string | undefined
+  readonly editingDefinition?: DesktopAutomationDefinition | undefined
   readonly onSaved?: (() => void | Promise<void>) | undefined
 }): ReactNode {
-  const [name, setName] = useState(initialName ?? '')
+  const seedName = editingDefinition?.name ?? initialName ?? ''
+  const seedPlaybookRef = editingDefinition?.playbookRef ?? ''
+  const seedScheduleKind = editingDefinition?.schedule.kind === 'minutes' ? 'minutes' : 'manual'
+  const seedMinutes = editingDefinition?.schedule.kind === 'minutes' ? String(editingDefinition.schedule.everyMinutes) : '60'
+  const seedEnabled = editingDefinition?.enabled ?? true
+  const [name, setName] = useState(seedName)
   const [contentMode, setContentMode] = useState<'playbook' | 'instruction'>('playbook')
-  const [playbookRef, setPlaybookRef] = useState('')
+  const [playbookRef, setPlaybookRef] = useState(seedPlaybookRef)
   const [instructionText, setInstructionText] = useState('')
-  const [scheduleKind, setScheduleKind] = useState<'manual' | 'minutes'>('manual')
-  const [everyMinutes, setEveryMinutes] = useState('60')
-  const [enabled, setEnabled] = useState(true)
+  const [scheduleKind, setScheduleKind] = useState<'manual' | 'minutes'>(seedScheduleKind)
+  const [everyMinutes, setEveryMinutes] = useState(seedMinutes)
+  const [enabled, setEnabled] = useState(seedEnabled)
   const [notice, setNotice] = useState('')
   const [busy, setBusy] = useState(false)
   const [confirmExitOpen, setConfirmExitOpen] = useState(false)
 
-  const isDirty = name !== (initialName ?? '') || playbookRef !== '' || instructionText.trim() !== ''
+  const isDirty = name !== seedName
+    || playbookRef !== seedPlaybookRef
+    || instructionText.trim() !== ''
+    || scheduleKind !== seedScheduleKind
+    || everyMinutes !== seedMinutes
+    || enabled !== seedEnabled
   const requestClose = () => {
     if (isDirty && !busy) {
       setConfirmExitOpen(true)
@@ -91,9 +102,9 @@ export function AutomationForm({ onClose, playbooks, initialName, onSaved }: {
             : null
   const canSave = blocked === null
 
-  return <div className="automation-dialog" role="dialog" aria-label="新建自动化">
+  return <div className="automation-dialog" role="dialog" aria-label={editingDefinition === undefined ? '新建自动化' : '编辑自动化'}>
     <header className="knowledge-dialog-header">
-      <strong>新建自动化</strong>
+      <strong>{editingDefinition === undefined ? '新建自动化' : '编辑自动化'}</strong>
       <button type="button" className="icon-button" aria-label="关闭" onClick={requestClose}><Icon name="close" size={16} /></button>
     </header>
     <FormField label="名称" variant="mcp">
@@ -178,7 +189,13 @@ export function AutomationForm({ onClose, playbooks, initialName, onSaved }: {
               : { kind: 'minutes', everyMinutes: minutes }
             const outcome = await writeDesktopAutomation({
               operation: 'save',
-              definition: { name: name.trim(), schedule, playbookRef: targetPlaybookRef, enabled },
+              definition: {
+                ...(editingDefinition === undefined ? {} : { definitionId: editingDefinition.definitionId }),
+                name: name.trim(),
+                schedule,
+                playbookRef: targetPlaybookRef,
+                enabled,
+              },
             })
             setBusy(false)
             if (outcome.kind === 'saved') { await onSaved?.(); onClose(); return }

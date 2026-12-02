@@ -1243,13 +1243,47 @@ export interface KnowledgeBaseSummary {
   readonly mcpBinding?: McpKnowledgeBinding
 }
 
+export type RepoWikiPageKind = 'overview' | 'module-tree' | 'key-entries' | 'tech-stack'
+
+export interface RepoWikiPageView {
+  readonly id: RepoWikiPageKind
+  readonly kind: RepoWikiPageKind
+  readonly title: string
+  readonly summary: string
+  readonly body: string
+}
+
+export interface RepoWikiCardView {
+  readonly modulePath: string
+  readonly fileCount: number
+  readonly sampleFiles: readonly string[]
+  readonly summary: string
+}
+
 export interface RepoWikiProjectSummary {
   readonly workspaceId: string
   readonly title: string
   readonly status: 'ungenerated' | 'generated' | 'failed'
+  readonly failureCode?: string
   readonly pageCount: number
   readonly cardCount: number
+  readonly scannedFiles?: number
+  readonly skippedSymlinks?: number
+  readonly truncated?: boolean
+  readonly updatedAt?: string
+  readonly pages?: readonly RepoWikiPageView[]
+  readonly cards?: readonly RepoWikiCardView[]
 }
+
+export interface RepoWikiGenerateRequest {
+  readonly workspaceId: string
+}
+
+export type RepoWikiGenerateOutcome =
+  | { readonly state: 'generated'; readonly project: RepoWikiProjectSummary }
+  | { readonly state: 'failed'; readonly code: string; readonly project: RepoWikiProjectSummary }
+  | { readonly state: 'refused'; readonly code: 'workspace-not-found' | 'workspace-path-not-adoptable' }
+  | { readonly state: 'unavailable'; readonly reason: 'repo-wiki-store-unavailable' }
 
 export type ReadoutKnowledge =
   | {
@@ -1529,14 +1563,54 @@ export type DomainStatus =
   }
   | { readonly state: 'unavailable'; readonly reason: 'domain-store-unavailable' }
 
-/** T9: the one domain write — a human Decide over a pending (or retryable ended)
- *  Ticket. `confirm` runs the Assignment; `reject` ends it by name. */
+export type DomainSourceType = 'fs-watch' | 'schedule' | 'webhook'
+
+export type DomainSourceSavePayload =
+  | {
+    readonly sourceType: 'fs-watch'
+    readonly id: string
+    readonly name?: string | null
+    readonly directory: string
+    readonly instruction: string
+    readonly workspaceId?: string | null
+    readonly expertRef?: string | null
+    readonly matterRef?: string | null
+    readonly enabled?: boolean
+  }
+  | {
+    readonly sourceType: 'schedule'
+    readonly id: string
+    readonly workspaceId?: string | null
+    readonly expertRef?: string | null
+    readonly matterRef?: string | null
+    readonly enabled?: boolean
+  }
+  | {
+    readonly sourceType: 'webhook'
+    readonly id: string
+    readonly kind?: 'github'
+    readonly secret: string
+    readonly prompt?: string | null
+    readonly workspaceId?: string | null
+    readonly expertRef?: string | null
+    readonly matterRef?: string | null
+    readonly enabled?: boolean
+  }
+
+/** T9 + E2E-12: the domain writes — human Ticket decision (`decide`, optional `operation` for compat) and local Source CRUD (`source-save`/`toggle`/`remove`). */
+export type DomainSourceWriteRequest =
+  | ({ readonly operation: 'source-save' } & DomainSourceSavePayload)
+  | { readonly operation: 'source-toggle'; readonly sourceType: DomainSourceType; readonly id: string; readonly enabled: boolean }
+  | { readonly operation: 'source-remove'; readonly sourceType: DomainSourceType; readonly id: string }
+
 export type DomainTicketWriteRequest =
-  | { readonly operation: 'decide'; readonly ticketId: string; readonly action: 'confirm' | 'reject' }
+  | { readonly operation?: 'decide'; readonly ticketId: string; readonly action: 'confirm' | 'reject' }
+  | DomainSourceWriteRequest
 
 export type DomainTicketWriteOutcome =
   | { readonly state: 'saved'; readonly ticket: DomainTicketRecord }
-  | { readonly state: 'refused'; readonly code: 'ticket-not-found' | 'ticket-not-pending' }
+  | { readonly state: 'sources-saved'; readonly sources: readonly DomainSourceView[] }
+  | { readonly state: 'refused'; readonly code: 'ticket-not-found' | 'ticket-not-pending' | 'source-not-found' | 'source-invalid' | 'workspace-path-not-adoptable' }
   | { readonly state: 'unavailable'; readonly reason: 'domain-store-unavailable' }
 
 /** R12: one diagnostic check. `state` is three-valued on purpose: `unknown` means the fact was
@@ -4130,6 +4204,8 @@ export interface ServiceProviders {
   /** R8: the detail half of the same family — open one base and read its entries. The list half
    *  stays on the state readout; this port only answers a named base. */
   readonly knowledgeRead: (request: { readonly baseId: string }) => Promise<Response>
+  /** A07 / E2E-12: explicit on-demand repoWiki generation for one admitted workspace. */
+  readonly repoWikiGenerate: (request: RepoWikiGenerateRequest) => Promise<Response>
   /** BR-65: main-owned source picks for the two byte-carrying knowledge writes. The pick
    *  opens the native dialog in main, admits the source and issues the submit token. */
   readonly importSourcePick: () => Promise<Response>
@@ -4257,9 +4333,10 @@ export interface ServiceProviders {
   readonly renameSession: (request: { readonly matterRef: string, readonly title: string }) => Promise<Response>
   /** Ticket 020/047: save one patch of the NINE display preferences (ADR-0440 added `style`). */
   readonly savePreferences: (request: Partial<DisplayPreferenceValues>) => Promise<Response>
-  /** ADR-0441 / B6: save a Playbook (frame 22). */
+  /** ADR-0441 / B6 + E2E-12: save, update, delete, or start a run of a Playbook. */
   readonly savePlaybook: (request: unknown) => Promise<Response>
-  /** ADR-0441 / B6: start one run of a saved Playbook (frame 59). */
+  readonly updatePlaybook: (request: unknown) => Promise<Response>
+  readonly deletePlaybook: (request: unknown) => Promise<Response>
   readonly runPlaybook: (request: unknown) => Promise<Response>
   /** ADR-0334: the instance credential surface (`describe` / `set`); values are write-only. */
   readonly credentials: (request: { readonly action: 'describe' | 'set' | 'unset', readonly name: string, readonly value?: string }) => Promise<Response>

@@ -167,7 +167,7 @@ adr: ADR-0590
 
 ## Phase B-2 · P1 能力补齐与路由权威矩阵清零
 
-### E2E-12 · `repoWiki` / 知识库 / 自动化 / Playbook CRUD 与监听源 / 6 周期提醒 UI
+### E2E-12 · `repoWiki` / 知识库 / 自动化 / Playbook CRUD 与监听源 / 6 周期提醒 UI · **done**（`Wave 2E 第七批 / ADR-0605`）
 - **映射条目**：A01（删改 UI）· A02 · A03 · A06 · A07 · A08（删改 UI）
 - **前置依赖**：`E2E-02`、`E2E-03`、`E2E-04`、`E2E-06`、`E2E-09`、`ADR-0587` `WSX-02` / `ADR-0588` `MKB-05/06`（`route-authority-matrix.json` 串行锁序 `WSX-02 → MKB-05/06 → E2E-12 → E2E-14`；`main/index.ts` 与 `page.tsx` 遵守先拆子模块后接线）
 - **涉及文件**：

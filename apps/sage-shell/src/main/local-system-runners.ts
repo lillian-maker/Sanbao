@@ -27,6 +27,8 @@ import type {
   KnowledgeBaseDetail,
   NotificationWriteOutcome,
   NotificationWriteRequest,
+  RepoWikiGenerateOutcome,
+  RepoWikiGenerateRequest,
   WorkspacePickExisting,
   WorkspacePickOutcome,
   WorkspaceRuleRecord,
@@ -48,6 +50,7 @@ export interface LocalSystemRunnerOptions {
   readonly callerBinding?: { readonly correlation: string } | null
   readonly framePolicySnapshot?: () => FramePolicyState
   readonly knowledgeRead?: (request: { readonly baseId: string }) => KnowledgeBaseDetail | undefined
+  readonly repoWikiGenerate?: (request: RepoWikiGenerateRequest) => Promise<RepoWikiGenerateOutcome> | RepoWikiGenerateOutcome
   readonly acceptanceDecide?: (request: AcceptanceDecisionRequest) => AcceptanceDecideOutcome
   readonly notificationWrite?: (request: NotificationWriteRequest) => NotificationWriteOutcome
   readonly approvalGrantRevoke?: (request: ApprovalGrantRevokeRequest) => ApprovalGrantRevokeOutcome
@@ -498,6 +501,25 @@ function isDomainTicketRecord(value: unknown): boolean {
     && (value.state === 'pending' || value.state === 'confirmed' || value.state === 'running' || value.state === 'ended')
 }
 
+function isDomainSourceView(value: unknown): boolean {
+  if (!isRecord(value) || typeof value.armed !== 'boolean'
+    || (value.reason !== null && typeof value.reason !== 'string')) return false
+  if (value.kind === 'fs-watch') {
+    return hasExactKeys(value, ['armed', 'directory', 'kind', 'reason', 'watchId'])
+      && typeof value.watchId === 'string' && value.watchId !== ''
+      && typeof value.directory === 'string'
+  }
+  if (value.kind === 'schedule') {
+    return hasExactKeys(value, ['armed', 'kind', 'reason', 'scheduleId'])
+      && typeof value.scheduleId === 'string' && value.scheduleId !== ''
+  }
+  if (value.kind === 'webhook') {
+    return hasExactKeys(value, ['armed', 'kind', 'reason', 'sourceId'])
+      && typeof value.sourceId === 'string' && value.sourceId !== ''
+  }
+  return false
+}
+
 function isDomainTicketWriteOutcome(value: unknown): value is DomainTicketWriteOutcome {
   if (!isRecord(value)) return false
   if (value.state === 'unavailable') {
@@ -505,11 +527,93 @@ function isDomainTicketWriteOutcome(value: unknown): value is DomainTicketWriteO
   }
   if (value.state === 'refused') {
     return hasExactKeys(value, ['code', 'state'])
-      && (value.code === 'ticket-not-found' || value.code === 'ticket-not-pending')
+      && (value.code === 'ticket-not-found'
+        || value.code === 'ticket-not-pending'
+        || value.code === 'source-not-found'
+        || value.code === 'source-invalid'
+        || value.code === 'workspace-path-not-adoptable')
+  }
+  if (value.state === 'sources-saved') {
+    return hasExactKeys(value, ['sources', 'state'])
+      && Array.isArray(value.sources)
+      && value.sources.every(isDomainSourceView)
   }
   return value.state === 'saved'
     && hasExactKeys(value, ['state', 'ticket'])
     && isDomainTicketRecord(value.ticket)
+}
+
+function isRepoWikiProjectValue(value: unknown): boolean {
+  if (!isRecord(value)) return false
+  if (typeof value.workspaceId !== 'string' || value.workspaceId === '') return false
+  if (typeof value.title !== 'string' || value.title === '') return false
+  if (value.status !== 'ungenerated' && value.status !== 'generated' && value.status !== 'failed') return false
+  if (typeof value.pageCount !== 'number' || !Number.isSafeInteger(value.pageCount) || value.pageCount < 0) return false
+  if (typeof value.cardCount !== 'number' || !Number.isSafeInteger(value.cardCount) || value.cardCount < 0) return false
+  if (value.failureCode !== undefined && typeof value.failureCode !== 'string') return false
+  if (value.updatedAt !== undefined && typeof value.updatedAt !== 'string') return false
+  if (value.scannedFiles !== undefined && (!Number.isSafeInteger(value.scannedFiles) || (value.scannedFiles as number) < 0)) return false
+  if (value.skippedSymlinks !== undefined && (!Number.isSafeInteger(value.skippedSymlinks) || (value.skippedSymlinks as number) < 0)) return false
+  if (value.truncated !== undefined && typeof value.truncated !== 'boolean') return false
+  return true
+}
+
+function isRepoWikiGenerateOutcome(value: unknown): value is RepoWikiGenerateOutcome {
+  if (!isRecord(value)) return false
+  if (value.state === 'unavailable') {
+    return hasExactKeys(value, ['reason', 'state']) && value.reason === 'repo-wiki-store-unavailable'
+  }
+  if (value.state === 'refused') {
+    return hasExactKeys(value, ['code', 'state'])
+      && (value.code === 'workspace-not-found' || value.code === 'workspace-path-not-adoptable')
+  }
+  if (value.state === 'failed') {
+    return hasExactKeys(value, ['code', 'project', 'state'])
+      && typeof value.code === 'string' && value.code !== ''
+      && isRepoWikiProjectValue(value.project)
+  }
+  return value.state === 'generated'
+    && hasExactKeys(value, ['project', 'state'])
+    && isRepoWikiProjectValue(value.project)
+}
+
+/** A07 / E2E-12: on-demand repoWiki generation behind local-system write admission. */
+export function createRepoWikiGenerateRunner(options: LocalSystemRunnerOptions): (request: RepoWikiGenerateRequest) => Promise<Response> {
+  return async (request) => {
+    const correlation = options.callerBinding?.correlation ?? randomUUID()
+    const result = await admitLocalSystemWrite<RepoWikiGenerateOutcome>({
+      correlation,
+      unavailableCode: 'repo-wiki-store-unavailable',
+      validatesWriteValue: isRepoWikiGenerateOutcome,
+      ports: {
+        verifyCaller: async () => {
+          const binding = options.callerBinding
+          return binding === undefined || binding === null
+            ? { state: 'unavailable' as const }
+            : { state: 'allowed' as const, value: { bindingRef: binding.correlation } }
+        },
+        verifyFrame: async () => {
+          const frame = options.framePolicySnapshot?.()
+          return frame === undefined || !frame.ready || frame.contaminated
+            ? { state: 'unavailable' as const }
+            : { state: 'allowed' as const, value: { frameGeneration: frame.generation } }
+        },
+        write: async () => {
+          const written = await options.repoWikiGenerate?.(request)
+          if (written === undefined) return { state: 'unavailable' as const }
+          return { state: 'allowed' as const, value: written }
+        },
+        checkPostWriteFreshness: async (frameGeneration) => {
+          const frame = options.framePolicySnapshot?.()
+          if (frame === undefined || !frame.ready || frame.contaminated) return { state: 'unavailable' as const }
+          return frame.generation === frameGeneration ? { state: 'allowed' as const } : { state: 'stale' as const }
+        },
+      },
+    })
+    return result.state === 'saved'
+      ? serviceJson(result.value, 200)
+      : serviceJson({ code: result.code, stage: result.stage, retryable: result.retryable, correlation: result.correlation }, 200)
+  }
 }
 
 /** T9: the domain decide write. The engine's own refusal codes (`ticket-not-found`,

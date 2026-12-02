@@ -12,7 +12,7 @@ import { useRef, useState, type ReactNode } from 'react'
 import { Icon } from '../ui/icons.js'
 import { createDesktopKnowledgeBase, pickDesktopImportSource, type DesktopPlaybookRun, type DesktopReadoutKnowledge } from '../client/client.js'
 import type { DesktopKnowledgeBase } from '../client/client-readout-parsers.js'
-import { readDesktopKnowledgeBase, type DesktopAutomation, type DesktopDomain, type DesktopKnowledgeBaseDetail, type DesktopKnowledgeEntry, type DesktopScheduleCatalog } from '../lifecycle-actions.js'
+import { readDesktopKnowledgeBase, type DesktopAutomation, type DesktopAutomationDefinition, type DesktopDomain, type DesktopKnowledgeBaseDetail, type DesktopKnowledgeEntry, type DesktopScheduleCatalog } from '../lifecycle-actions.js'
 import { AutomationRunsPanel } from '../automation/automation-runs-panel.js'
 import { DESKTOP_COPY } from '../ui/copy-catalog.js'
 import { PageHeader } from '../ui/page-header.js'
@@ -22,6 +22,8 @@ import { DomainTicketsPanel } from '../matter/domain-tickets-panel.js'
 import { SchedulePanel } from '../session/schedule-panel.js'
 import { KnowledgeGraphView } from './knowledge-graph-view.js'
 import { KnowledgeDocumentDetail } from './knowledge-document-detail.js'
+import { KnowledgeBaseActions } from './knowledge-base-actions.js'
+import { RepoWikiSection } from './repo-wiki-section.js'
 import { CreateMcpKnowledgeDialog } from './mcp-kb-create-dialog.js'
 import { ExtensionCard, ExtensionDetailShell } from '../extensions/extension-items.js'
 
@@ -56,8 +58,6 @@ export type KnowledgeBaseSessionPick = {
   readonly notes?: readonly string[]
 }
 
-const WIKI_STATUS_LABEL: Record<string, string> = { ungenerated: '未生成', generated: '已生成', failed: '生成失败' }
-
 /** T09 knowledge list: `read` renders the real local bases as matrix cards plus the Repo Wiki
  *  projection; an empty index is its own honest phrase, not the unavailable note. `unavailable`
  *  keeps the named reason and zero rows. */
@@ -73,6 +73,8 @@ function knowledgeBasesView(
     readonly onAppendDiskCard?: (baseId: string, baseName: string) => void
     readonly onCreate?: () => void
     readonly onToggleBaseCitation?: (baseId: string, nextEnabled: boolean) => void
+    readonly onKnowledgeChanged?: () => void
+    readonly onTopNote?: (text: string) => void
   },
 ): ReactNode {
   if (slot === undefined || slot.state === 'unavailable') return notWiredNote(slot, 'knowledge-store-unavailable')
@@ -86,20 +88,8 @@ function knowledgeBasesView(
   const visibleBases = needle === ''
     ? workspaceFiltered
     : workspaceFiltered.filter((base) => base.name.toLowerCase().includes(needle) || base.path.toLowerCase().includes(needle))
-  const wikiProjects = slot.repoWiki.projects
-  const wikiSection = wikiProjects.length === 0 ? null : (
-    <section className="knowledge-wiki" aria-label="仓库 Wiki">
-      <h2 className="knowledge-wiki-title">仓库 Wiki</h2>
-      <p className="page-note">每个工作区一份由仓库内容生成的 Wiki；状态来自真实生成记录。</p>
-      <ul className="knowledge-wiki-list">
-        {wikiProjects.map((project) => <li key={project.workspaceId} className="knowledge-wiki-row" data-wiki-workspace-id={project.workspaceId}>
-          <strong className="knowledge-wiki-name">{project.title}</strong>
-          <span className="market-badge" data-badge={project.status === 'generated' ? 'state' : 'info'}>{WIKI_STATUS_LABEL[project.status] ?? project.status}</span>
-          <small className="page-note">{project.pageCount} 页 · {project.cardCount} 张卡</small>
-        </li>)}
-      </ul>
-    </section>
-  )
+  const wikiSection = <RepoWikiSection projects={slot.repoWiki.projects}
+    {...(options.onKnowledgeChanged === undefined ? {} : { onGenerated: options.onKnowledgeChanged })} />
   if (visibleBases.length === 0) {
     const empty = slot.bases.length === 0
       ? <StatePanel tone="empty" icon="book" title="还没有知识库"
@@ -141,6 +131,9 @@ function knowledgeBasesView(
                   notes: isMcp && base.mcpBinding !== undefined ? [`外部 MCP 连接器：${base.mcpBinding.mcpServerName}`] : [`已落盘条目数：${String(base.documentCount)}`],
                 })}>带入会话</button>
               : null}
+            <KnowledgeBaseActions baseId={base.baseId} baseName={base.name}
+              {...(options.onKnowledgeChanged === undefined ? {} : { onRenamed: options.onKnowledgeChanged, onDeleted: options.onKnowledgeChanged })}
+              {...(options.onTopNote === undefined ? {} : { onStatus: options.onTopNote })} />
           </ExtensionCard>
         </li>
       })}
@@ -162,7 +155,7 @@ function knowledgeEntrySummary(entry: DesktopKnowledgeEntry): string {
 /** R8 + K2: one named base's own page — full-page detail shell, real base facts, searchable
  *  entries whose full `content` expands in place. `unavailable` keeps the store's reason; a true
  *  empty read says 「还没有资料」 and offers no add action, because no add action is wired. */
-function KnowledgeBaseDetail({ base, detail, onBack, onUseKnowledgeBase, onAppendCard, onImported }: {
+function KnowledgeBaseDetail({ base, detail, onBack, onUseKnowledgeBase, onAppendCard, onImported, onDeleted }: {
   readonly base: DesktopKnowledgeBase | null
   readonly detail: DesktopKnowledgeBaseDetail | null
   readonly onBack: () => void
@@ -170,6 +163,7 @@ function KnowledgeBaseDetail({ base, detail, onBack, onUseKnowledgeBase, onAppen
   readonly onAppendCard?: (baseId: string, baseName: string) => void
   /** A06: the detail is its own read, so an import must re-read it, not just the state slot. */
   readonly onImported?: () => void
+  readonly onDeleted?: () => void
 }): ReactNode {
   const [entryQuery, setEntryQuery] = useState('')
   const [openEntryId, setOpenEntryId] = useState<string | null>(null)
@@ -258,6 +252,10 @@ function KnowledgeBaseDetail({ base, detail, onBack, onUseKnowledgeBase, onAppen
               else setImportNote(explainRefusal('引用开关更新未生效', outcome.code ?? 'knowledge-store-unavailable'))
             })
           }} />
+        <KnowledgeBaseActions baseId={base.baseId} baseName={name}
+          {...(onImported === undefined ? {} : { onRenamed: onImported })}
+          onDeleted={onDeleted ?? onBack}
+          onStatus={setImportNote} />
       </div>
       : null}
     {!baseCitationEnabled ? <p className="page-note" role="status" data-citation="disabled">当前知识库处于引用关闭态：发送消息时不会自动检索库内资料。</p> : null}
@@ -586,6 +584,10 @@ export function KnowledgePage({ readoutKnowledge, workspaces = [], onKnowledgeCh
         onImported={() => {
           if (openedBaseId !== null) openBase(openedBaseId)
           if (onKnowledgeChanged !== undefined) onKnowledgeChanged()
+        }}
+        onDeleted={() => {
+          closeBase()
+          onKnowledgeChanged?.()
         }} />
       : (<>
         {knowledgeBasesView(readoutKnowledge, {
@@ -601,6 +603,8 @@ export function KnowledgePage({ readoutKnowledge, workspaces = [], onKnowledgeCh
               else setTopNote(explainRefusal('引用开关更新未生效', outcome.code ?? 'knowledge-store-unavailable'))
             })
           },
+          onTopNote: setTopNote,
+          ...(onKnowledgeChanged === undefined ? {} : { onKnowledgeChanged }),
           ...(onUseKnowledgeBase === undefined ? {} : { onUseKnowledgeBase }),
         })}
         {topNote !== '' ? <p className="page-note" role="status">{topNote}</p> : null}
@@ -637,6 +641,7 @@ export function AutomationPage({ onBack, onOpenOrchestration, workspaces, playbo
 }): ReactNode {
   const [tab, setTab] = useState<'规则' | '运行记录' | '模板'>('规则')
   const [creating, setCreating] = useState(false)
+  const [editingDef, setEditingDef] = useState<DesktopAutomationDefinition | null>(null)
   const [prefillName, setPrefillName] = useState<string | null>(null)
   const [playbookRef, setPlaybookRef] = useState('')
   const [runNote, setRunNote] = useState('')
@@ -647,7 +652,7 @@ export function AutomationPage({ onBack, onOpenOrchestration, workspaces, playbo
     <PageHeader
       title="自动化"
       subtitle="按计划自动执行任务，并集中查看每次运行结果。"
-      primaryAction={{ label: '新建自动化', icon: 'plus', ariaLabel: '新建自动化', onClick: () => { setPrefillName(null); setCreating(true) } }}
+      primaryAction={{ label: '新建自动化', icon: 'plus', ariaLabel: '新建自动化', onClick: () => { setPrefillName(null); setEditingDef(null); setCreating(true) } }}
       secondaryActions={<div className="page-tools">
         {onOpenOrchestration === undefined ? null : <button type="button" className="text-button" aria-label="管理协作流程" onClick={onOpenOrchestration}>管理协作流程</button>}
         <button type="button" className="text-button" onClick={onBack}>{DESKTOP_COPY.common.backHome}</button>
@@ -669,6 +674,7 @@ export function AutomationPage({ onBack, onOpenOrchestration, workspaces, playbo
       : null}
     {panelView !== null && automation !== undefined
       ? <AutomationRunsPanel automation={automation} view={panelView} onRefresh={onAutomationChanged}
+          onEdit={(def) => { setPrefillName(null); setEditingDef(def); setCreating(true) }}
           {...(playbooks === undefined ? {} : { playbooks })}
           {...(onRunPlaybook === undefined ? {} : { onRunPlaybook })} />
       : null}
@@ -678,7 +684,7 @@ export function AutomationPage({ onBack, onOpenOrchestration, workspaces, playbo
           <strong>{tpl.name}</strong>
           <small>{tpl.task}</small>
           <button type="button" className="text-button" aria-label={`选用自动化模板 ${tpl.name}`}
-            onClick={() => { setPrefillName(tpl.name); setCreating(true) }}>选用此模板</button>
+            onClick={() => { setPrefillName(tpl.name); setEditingDef(null); setCreating(true) }}>选用此模板</button>
         </li>)}
       </ul>
       : null}
@@ -727,13 +733,17 @@ export function AutomationPage({ onBack, onOpenOrchestration, workspaces, playbo
         : null}
     </section>
     {schedule === undefined ? null : <SchedulePanel catalog={schedule} matterRef={scheduleMatterRef ?? null} onRefresh={onAutomationChanged} />}
-    <DomainTicketsPanel {...(domain === undefined ? {} : { domain })} onChanged={onAutomationChanged} />
+    <DomainTicketsPanel {...(domain === undefined ? {} : { domain })}
+      {...(workspaces === undefined ? {} : { workspaces })}
+      onChanged={onAutomationChanged} />
     {workspaces !== undefined
       ? <p className="page-note automation-workspace-status">{`已读取可用工作区：${String(workspaces.length)} 个`}</p>
       : null}
-    {creating ? <div className="settings-modal-backdrop" role="presentation"><AutomationForm onClose={() => setCreating(false)}
+    {creating ? <div className="settings-modal-backdrop" role="presentation"><AutomationForm
+      onClose={() => { setEditingDef(null); setCreating(false) }}
       {...(playbooks === undefined ? {} : { playbooks })}
       {...(prefillName === null ? {} : { initialName: prefillName })}
+      {...(editingDef === null ? {} : { editingDefinition: editingDef })}
       {...(onAutomationChanged === undefined ? {} : { onSaved: onAutomationChanged })} /></div> : null}
   </section>
 }

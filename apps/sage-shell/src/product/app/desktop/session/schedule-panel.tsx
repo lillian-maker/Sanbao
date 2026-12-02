@@ -47,7 +47,16 @@ export function SchedulePanel({ catalog, matterRef, onRefresh }: {
   const [notice, setNotice] = useState('')
   const [title, setTitle] = useState('')
   const [prompt, setPrompt] = useState('')
+  const [cadence, setCadence] = useState<'after_seconds' | 'at' | 'every_seconds' | 'daily' | 'weekly' | 'cron'>('after_seconds')
   const [minutes, setMinutes] = useState('10')
+  const [everyMinutes, setEveryMinutes] = useState('30')
+  const [atDate, setAtDate] = useState('')
+  const [scheduleTime, setScheduleTime] = useState('09:00')
+  const [weekdays, setWeekdays] = useState<readonly number[]>([1, 2, 3, 4, 5])
+  const [cronExpr, setCronExpr] = useState('0 9 * * 1-5')
+  const [timeZone, setTimeZone] = useState(() => {
+    try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC' } catch { return 'UTC' }
+  })
   /** '' = 仅回投提醒（不产工单）; 'default' = 部署默认专家; 其余 = preset id. */
   const [executorRef, setExecutorRef] = useState('')
 
@@ -80,6 +89,44 @@ export function SchedulePanel({ catalog, matterRef, onRefresh }: {
   const busy = pending !== null
   const minutesValue = Number(minutes)
   const minutesValid = Number.isSafeInteger(minutesValue) && minutesValue >= 1 && minutesValue <= 525600
+  const everyMinutesValue = Number(everyMinutes)
+  const everyMinutesValid = Number.isSafeInteger(everyMinutesValue) && everyMinutesValue >= 1 && everyMinutesValue <= 525600
+  const validDate = /^\d{4}-\d{2}-\d{2}$/.test(atDate.trim())
+  const validTime = /^\d{2}:\d{2}(:\d{2})?$/.test(scheduleTime.trim())
+  const validZone = timeZone.trim() !== '' && timeZone.trim().length <= 64
+  const cronTokens = cronExpr.trim() === '' ? [] : cronExpr.trim().split(/\s+/)
+  const validCron = cronTokens.length === 5 && cronExpr.trim().length <= 128 && validZone
+  const cadenceValid = cadence === 'after_seconds' ? minutesValid
+    : cadence === 'every_seconds' ? everyMinutesValid
+    : cadence === 'at' ? validDate && validTime && validZone
+    : cadence === 'daily' ? validTime && validZone
+    : cadence === 'weekly' ? validTime && validZone && weekdays.length > 0
+    : validCron
+  const weekdayOptions: readonly { readonly day: number; readonly label: string }[] = [
+    { day: 1, label: '周一' }, { day: 2, label: '周二' }, { day: 3, label: '周三' },
+    { day: 4, label: '周四' }, { day: 5, label: '周五' }, { day: 6, label: '周六' }, { day: 7, label: '周日' },
+  ]
+  const toggleWeekday = (day: number): void => {
+    setWeekdays((prev) => prev.includes(day)
+      ? prev.filter((item) => item !== day)
+      : [...prev, day].sort((a, b) => a - b))
+  }
+  const buildCadencePayload = ():
+    | { readonly after_seconds: number }
+    | { readonly every_seconds: number }
+    | { readonly at: { readonly date: string; readonly time: string; readonly time_zone: string } }
+    | { readonly daily: { readonly time: string; readonly time_zone: string } }
+    | { readonly weekly: { readonly time: string; readonly time_zone: string; readonly weekdays: readonly number[] } }
+    | { readonly cron: { readonly expression: string; readonly time_zone: string } } => {
+    const tz = timeZone.trim()
+    const tm = scheduleTime.trim()
+    if (cadence === 'after_seconds') return { after_seconds: minutesValue * 60 }
+    if (cadence === 'every_seconds') return { every_seconds: everyMinutesValue * 60 }
+    if (cadence === 'at') return { at: { date: atDate.trim(), time: tm, time_zone: tz } }
+    if (cadence === 'daily') return { daily: { time: tm, time_zone: tz } }
+    if (cadence === 'weekly') return { weekly: { time: tm, time_zone: tz, weekdays } }
+    return { cron: { expression: cronExpr.trim(), time_zone: tz } }
+  }
 
   return <section className="usage-card schedule-panel" aria-label="本机提醒">
     <header className="automation-runs-head">
@@ -117,9 +164,64 @@ export function SchedulePanel({ catalog, matterRef, onRefresh }: {
         <label className="workspace-create-field">提示词
           <input aria-label="提醒提示词" value={prompt} maxLength={4000} onChange={(event) => setPrompt(event.currentTarget.value)} />
         </label>
-        <label className="workspace-create-field">延后分钟数
-          <input aria-label="延后分钟数" value={minutes} inputMode="numeric" onChange={(event) => setMinutes(event.currentTarget.value)} />
+        <label className="workspace-create-field">提醒周期
+          <select aria-label="提醒周期" value={cadence} onChange={(event) => setCadence(event.currentTarget.value as typeof cadence)}>
+            <option value="after_seconds">延后一次（分钟后）</option>
+            <option value="at">指定日期时间一次</option>
+            <option value="every_seconds">固定间隔循环（每 N 分钟）</option>
+            <option value="daily">每天固定时间</option>
+            <option value="weekly">每周指定星期</option>
+            <option value="cron">Cron 表达式</option>
+          </select>
         </label>
+        {cadence === 'after_seconds'
+          ? <label className="workspace-create-field">延后分钟数
+            <input aria-label="延后分钟数" value={minutes} inputMode="numeric" onChange={(event) => setMinutes(event.currentTarget.value)} />
+          </label>
+          : null}
+        {cadence === 'every_seconds'
+          ? <label className="workspace-create-field">循环间隔分钟数
+            <input aria-label="循环间隔分钟数" value={everyMinutes} inputMode="numeric" onChange={(event) => setEveryMinutes(event.currentTarget.value)} />
+          </label>
+          : null}
+        {cadence === 'at'
+          ? <label className="workspace-create-field">提醒日期
+            <input aria-label="提醒日期" type="date" value={atDate} onChange={(event) => setAtDate(event.currentTarget.value)} />
+          </label>
+          : null}
+        {cadence === 'at' || cadence === 'daily' || cadence === 'weekly'
+          ? <label className="workspace-create-field">提醒时间
+            <input aria-label="提醒时间" type="time" value={scheduleTime} onChange={(event) => setScheduleTime(event.currentTarget.value)} />
+          </label>
+          : null}
+        {cadence === 'weekly'
+          ? <fieldset className="workspace-create-field" aria-label="每周重复星期">
+            <legend>每周重复</legend>
+            {weekdayOptions.map((item) => <label key={item.day} className="matter-row">
+              <input type="checkbox" aria-label={item.label} checked={weekdays.includes(item.day)}
+                onChange={() => toggleWeekday(item.day)} />
+              <span>{item.label}</span>
+            </label>)}
+          </fieldset>
+          : null}
+        {cadence === 'cron'
+          ? <>
+            <label className="workspace-create-field">Cron 表达式
+              <input aria-label="Cron 表达式" value={cronExpr} maxLength={128} placeholder="0 9 * * 1-5"
+                onChange={(event) => setCronExpr(event.currentTarget.value)} />
+            </label>
+            <p className="page-note" role="status">
+              {validCron
+                ? `Cron 预览：5 段表达式（${cronTokens.join(' ')}），时区 ${timeZone.trim()}。`
+                : '请输入 5 段空格分隔的 Cron 表达式（分 时 日 月 周）。'}
+            </p>
+          </>
+          : null}
+        {cadence === 'at' || cadence === 'daily' || cadence === 'weekly' || cadence === 'cron'
+          ? <label className="workspace-create-field">时区
+            <input aria-label="时区" value={timeZone} maxLength={64} onChange={(event) => setTimeZone(event.currentTarget.value)} />
+          </label>
+          : null}
         <label className="workspace-create-field">执行专家
           <select aria-label="执行专家" value={executorRef} onChange={(event) => setExecutorRef(event.currentTarget.value)}>
             <option value="">仅提醒（回投原会话，不产工单）</option>
@@ -130,13 +232,13 @@ export function SchedulePanel({ catalog, matterRef, onRefresh }: {
         {executorRef === '' ? null
           : <p className="page-note">选定执行专家后，提醒送达会产生域工单，确认后由该专家在默认工作区执行。</p>}
         <button type="button" className="text-button" aria-label="创建本机提醒"
-          disabled={busy || title.trim() === '' || prompt.trim() === '' || !minutesValid}
+          disabled={busy || title.trim() === '' || prompt.trim() === '' || !cadenceValid}
           onClick={() => void submit('create', {
             action: 'create',
             matterRef,
             title: title.trim(),
             prompt: prompt.trim(),
-            after_seconds: minutesValue * 60,
+            ...buildCadencePayload(),
             ...(executorRef === '' ? {} : { executorRef }),
           })}>创建提醒</button>
       </>}

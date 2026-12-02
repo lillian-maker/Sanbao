@@ -401,7 +401,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
         : { state: 'read' as const, completed: snapshot.families.onboarding.completed }
     },
   }
-  const { knowledgeWiring, collaborationWiring, expertDirectoryWiring, memoryWiring, reviewWiring, graphWiring, inboxWiring, bindInboxWebhookPort, billingWiring, workspaceRulesWiring, sourcePickWiring, bindMobileApprovalPorts, revokeMobileBridge, readMobileBridgeStatus } = createKnowledgeAndCollaborationWiring(paths)
+  const { knowledgeWiring, collaborationWiring, expertDirectoryWiring, memoryWiring, reviewWiring, graphWiring, inboxWiring, bindInboxWebhookPort, billingWiring, workspaceRulesWiring, sourcePickWiring, bindMobileApprovalPorts, revokeMobileBridge, readMobileBridgeStatus, readRepoWikiProjects, createRepoWikiGenerate } = createKnowledgeAndCollaborationWiring(paths)
   const knowledgeReadWiring = createKnowledgeReadWiring(paths); const acceptanceWiring = createAcceptanceWiring(paths)
   const { wiring: notificationWiring, delivery: notificationDelivery } = createNotificationRuntime({
     paths,
@@ -434,7 +434,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
   // stays untouched so the next boot resumes from it.
   // T9: domain engine + automation scheduler live in main-domain-wiring.ts (line-count contract).
   const automationWiring = createDomainAutomationWiring({
-    paths, notify: (input) => notificationDelivery.deliver(input), send: (request) => sessionChannel.send(request), stop: (req) => sessionChannel.stop(req), tokenLimits,
+    paths, listWorkspaces: () => foldWorkspaces(), notify: (input) => notificationDelivery.deliver(input), send: (request) => sessionChannel.send(request), stop: (req) => sessionChannel.stop(req), tokenLimits,
     callBridge: (endpoint, payload) => host.bridgeCall(endpoint, payload), runtimeEffective: runtimeEffectiveReader(host),
     execute: createAutomationPlaybookExecutor((request) => Promise.resolve(playbookWiring.playbookRun(request))),
     readStatus: (req) => sessionChannel.read(req),
@@ -1265,6 +1265,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
         sessionStream: sessionUxWiring.sessionStream,
         sessionSuggestions: sessionUxWiring.sessionSuggestions,
         attentionRead: sessionUxWiring.attentionRead,
+        repoWikiGenerate: createRepoWikiGenerate(() => foldWorkspaces()),
         sessionAttemptStatus: async (): Promise<SessionAttemptStatus> => {
           const matterRef = scopedMatterRef()
           const readMatter = sessionPromptAttempts.readMatter(matterRef)
@@ -1421,7 +1422,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
               ? { kind: 'active', bootId: snapshot.bootId, runtimeGeneration: snapshot.runtimeGeneration, loaderPhase: snapshot.loaderPhase }
               : { kind: 'unavailable' }),
             knowledge: knowledge.state === 'read'
-              ? { state: 'read' as const, bases: knowledge.bases, repoWiki: { projects: [] }, expertKnowledgeBindings: resolveAllExpertKnowledgeBindings(paths.root, knowledge.bases) }
+              ? { state: 'read' as const, bases: knowledge.bases, repoWiki: { projects: readRepoWikiProjects() }, expertKnowledgeBindings: resolveAllExpertKnowledgeBindings(paths.root, knowledge.bases) }
               : knowledge,
             collaboration: collaboration.state === 'read'
               ? { state: 'read' as const, projects: collaboration.projects, issues: collaboration.issues, discussions: collaboration.discussions, workItems: collaboration.workItems }
