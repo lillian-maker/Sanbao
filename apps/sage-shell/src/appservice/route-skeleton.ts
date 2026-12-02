@@ -155,6 +155,8 @@ const SAGE_SEARCH_PATH = '/.sage/search'
 const SAGE_SIDE_CHAT_PATH = '/.sage/side-chats'
 /** R12: the one exportable diagnostics bundle — versions, platform and check tri-states only. */
 const SAGE_DIAGNOSTICS_EXPORT_PATH = '/.sage/diagnostics/export'
+/** CUX-15 (B5): cross-matter attention aggregation across approvals, clarifications and failures. */
+const SAGE_ATTENTION_PATH = '/.sage/attention'
 /** NA-06: reveal the main-owned crash-dumps directory in the OS file manager. */
 const SAGE_DIAGNOSTICS_OPEN_CRASH_DUMPS_PATH = '/.sage/diagnostics/open-crash-dumps'
 /** R13: the artifact version history and the two-version diff (read-only observations). */
@@ -1182,6 +1184,11 @@ export async function handleSageServiceRequest(request: Request, deps: ServiceDe
     // state poll serves; the route carries no request field, so it has nothing to validate.
     if (request.method !== 'GET') return transportDenial(405, { allow: 'GET' })
     return deps.providers.diagnosticsExport()
+  }
+
+  if (url.pathname === SAGE_ATTENTION_PATH) {
+    if (request.method !== 'GET') return transportDenial(405, { allow: 'GET' })
+    return deps.providers.attentionRead()
   }
 
   if (url.pathname === SAGE_DIAGNOSTICS_OPEN_CRASH_DUMPS_PATH) {
@@ -2902,23 +2909,25 @@ function parseClarificationAnswerRequest(body: string): { readonly matterRef: st
 }
 
 /** `{matterRef, workspaceRoot, text[, mode]}` — exactly the declared members (008 adds mode). */
-function parseSessionSendRequest(body: string): { readonly matterRef: string, readonly workspaceRoot: string, readonly text: string, readonly mode?: 'queue' | 'steer' } | undefined {
+function parseSessionSendRequest(body: string): { readonly matterRef: string, readonly workspaceRoot: string, readonly text: string, readonly mode?: 'queue' | 'steer', readonly agentPreset?: string } | undefined {
   let value: unknown
   try { value = JSON.parse(body) } catch { return undefined }
   if (value === null || typeof value !== 'object' || Array.isArray(value)) return undefined
   const record = value as Record<string, unknown>
   const keys = Object.keys(record)
-  const allowed = ['matterRef', 'workspaceRoot', 'text', 'mode']
-  if (keys.length < 3 || keys.length > 4 || !keys.every((key) => allowed.includes(key))) return undefined
+  const allowed = ['matterRef', 'workspaceRoot', 'text', 'mode', 'agentPreset']
+  if (keys.length < 3 || keys.length > 5 || !keys.every((key) => allowed.includes(key))) return undefined
   if (typeof record.matterRef !== 'string' || record.matterRef === '' || record.matterRef.length > 256) return undefined
   if (typeof record.workspaceRoot !== 'string' || record.workspaceRoot === '' || record.workspaceRoot.length > 4096) return undefined
   if (typeof record.text !== 'string' || record.text.trim() === '' || record.text.length > 16_384) return undefined
   if (record.mode !== undefined && record.mode !== 'queue' && record.mode !== 'steer') return undefined
+  if (record.agentPreset !== undefined && (typeof record.agentPreset !== 'string' || !/^[a-zA-Z0-9_-]{1,128}$/u.test(record.agentPreset))) return undefined
   return {
     matterRef: record.matterRef,
     workspaceRoot: record.workspaceRoot,
     text: record.text,
     ...(record.mode === undefined ? {} : { mode: record.mode }),
+    ...(record.agentPreset === undefined ? {} : { agentPreset: record.agentPreset }),
   }
 }
 

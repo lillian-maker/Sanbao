@@ -114,7 +114,7 @@ function ExpertMenu({ current, experts, teams = [], loading, error, onRetry, que
           </button>
         })}
       </div>}
-    <p className="context-files-note">选择后，本会话后续消息将使用该专家预设；不修改已发送的消息。</p>
+    <p className="context-files-note">首次发送开始任务时确定该专家预设；任务开始后不可更换。</p>
   </div>
 }
 
@@ -146,57 +146,73 @@ function menuKeys(event: KeyboardEvent, menuRef: React.RefObject<HTMLDivElement 
   items[next]?.focus()
 }
 
-/** Toolbar chip 「专家」: opens the same roster the bindings row uses. */
-export function ComposerExpertEntry({ current, onPick, onPickTeam, open, onOpenChange, presetRoster }: {
+/** Toolbar chip 「专家」: opens the same roster the bindings row uses (locked once session starts). */
+export function ComposerExpertEntry({ current, onPick, onPickTeam, open, onOpenChange, presetRoster, locked = false, lockedReason = '专家在任务开始时确定' }: {
   readonly current: ExpertRecord | null | undefined
   readonly onPick: (expert: ExpertRecord | null) => void
   readonly onPickTeam?: ((team: ExpertTeamEntry) => void) | undefined
   readonly open: boolean
   readonly onOpenChange: (open: boolean) => void
   readonly presetRoster?: DesktopExpertRoster | undefined
+  readonly locked?: boolean
+  readonly lockedReason?: string
 }): ReactNode {
   const [query, setQuery] = useState('')
   const root = useRef<HTMLDivElement>(null)
   const menu = useRef<HTMLDivElement>(null)
   const opener = useRef<HTMLButtonElement>(null)
-  const { experts, teams, loading, error, retry } = useExpertRoster(open)
+  const activeOpen = !locked && open
+  const { experts, teams, loading, error, retry } = useExpertRoster(activeOpen)
   const close = () => { onOpenChange(false); setQuery(''); opener.current?.focus() }
-  usePickerDismiss(open, () => { onOpenChange(false); setQuery('') }, root)
-  useEffect(() => { if (open) menu.current?.querySelector<HTMLElement>('input')?.focus() }, [open])
-  return <div className="relative" ref={root} onKeyDown={open ? (event) => menuKeys(event, menu, close) : undefined}>
-    <button type="button" className="composer-entry" aria-label="专家" aria-haspopup="menu" aria-expanded={open}
-      aria-controls={open ? 'composer-expert-menu' : undefined} ref={opener}
-      onClick={() => { if (open) close(); else { setQuery(''); onOpenChange(true) } }}>
+  usePickerDismiss(activeOpen, () => { onOpenChange(false); setQuery('') }, root)
+  useEffect(() => { if (activeOpen) menu.current?.querySelector<HTMLElement>('input')?.focus() }, [activeOpen])
+  return <div className="relative" ref={root} onKeyDown={activeOpen ? (event) => menuKeys(event, menu, close) : undefined}>
+    <button type="button" className="composer-entry" aria-label="专家"
+      disabled={locked}
+      title={locked ? lockedReason : '选择主责专家'}
+      data-expert-locked={locked ? 'true' : undefined}
+      aria-haspopup={locked ? undefined : 'menu'}
+      aria-expanded={locked ? undefined : activeOpen}
+      aria-controls={activeOpen ? 'composer-expert-menu' : undefined} ref={opener}
+      onClick={() => { if (locked) return; if (activeOpen) close(); else { setQuery(''); onOpenChange(true) } }}>
       <Icon name="expert" size={16} />专家
     </button>
-    {open && <div id="composer-expert-menu"><ExpertMenu current={current} experts={experts} teams={teams} loading={loading} error={error} onRetry={retry}
+    {activeOpen && <div id="composer-expert-menu"><ExpertMenu current={current} experts={experts} teams={teams} loading={loading} error={error} onRetry={retry}
       query={query} setQuery={setQuery} onPick={onPick} onPickTeam={onPickTeam} onClose={close} menuRef={menu} presetRoster={presetRoster} /></div>}
   </div>
 }
 
-/** Bindings-row 「主责：X▾」: same roster, self-managed open state. */
-export function ComposerExpertBinding({ current, onPick, presetRoster }: {
+/** Bindings-row 「主责：X▾」: same roster, read-only once session has started (C11). */
+export function ComposerExpertBinding({ current, onPick, presetRoster, locked = false, lockedReason = '专家在任务开始时确定' }: {
   readonly current: ExpertRecord | null | undefined
   readonly onPick: (expert: ExpertRecord | null) => void
   readonly presetRoster?: DesktopExpertRoster | undefined
+  readonly locked?: boolean
+  readonly lockedReason?: string
 }): ReactNode {
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
   const root = useRef<HTMLDivElement>(null)
   const menu = useRef<HTMLDivElement>(null)
   const opener = useRef<HTMLButtonElement>(null)
-  const { experts, loading, error, retry } = useExpertRoster(open)
+  const activeOpen = !locked && open
+  const { experts, loading, error, retry } = useExpertRoster(activeOpen)
   const close = () => { setOpen(false); setQuery(''); opener.current?.focus() }
-  usePickerDismiss(open, close, root)
-  useEffect(() => { if (open) menu.current?.querySelector<HTMLElement>('input')?.focus() }, [open])
+  usePickerDismiss(activeOpen, close, root)
+  useEffect(() => { if (activeOpen) menu.current?.querySelector<HTMLElement>('input')?.focus() }, [activeOpen])
   const label = current === null || current === undefined ? 'Sage 助手（自动）' : current.alias
-  return <div className="relative composer-binding-host" ref={root} onKeyDown={open ? (event) => menuKeys(event, menu, close) : undefined}>
-    <button type="button" className="composer-binding" aria-label={`主责：${label}`} aria-haspopup="menu" aria-expanded={open}
-      aria-controls={open ? 'composer-expert-binding-menu' : undefined} ref={opener}
-      onClick={() => { if (open) close(); else { setQuery(''); setOpen(true) } }}>
-      主责：{label}<Icon name="down" size={16} />
+  return <div className="relative composer-binding-host" ref={root} onKeyDown={activeOpen ? (event) => menuKeys(event, menu, close) : undefined}>
+    <button type="button" className="composer-binding" aria-label={`主责：${label}`}
+      disabled={locked}
+      title={locked ? lockedReason : undefined}
+      data-expert-locked={locked ? 'true' : undefined}
+      aria-haspopup={locked ? undefined : 'menu'}
+      aria-expanded={locked ? undefined : activeOpen}
+      aria-controls={activeOpen ? 'composer-expert-binding-menu' : undefined} ref={opener}
+      onClick={() => { if (locked) return; if (activeOpen) close(); else { setQuery(''); setOpen(true) } }}>
+      主责：{label}{locked ? null : <Icon name="down" size={16} />}
     </button>
-    {open && <div id="composer-expert-binding-menu"><ExpertMenu current={current} experts={experts} loading={loading} error={error} onRetry={retry}
+    {activeOpen && <div id="composer-expert-binding-menu"><ExpertMenu current={current} experts={experts} loading={loading} error={error} onRetry={retry}
       query={query} setQuery={setQuery} onPick={onPick} onClose={close} menuRef={menu} presetRoster={presetRoster} /></div>}
   </div>
 }

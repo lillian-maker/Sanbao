@@ -23611,6 +23611,39 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0602",
+      "title": "ADR-0602 · Wave 2E 第四批（CUX-15/16/17）等你处理聚合与深链、首轮专家固化与标题同步及运行中插话",
+      "status": "accepted（2026-12-02）",
+      "date": "2026-12-02",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "完成CUX-15 GET /.sage/attention跨任务聚合与local-system准入、侧栏等你处理入口及OS通知深链聚焦Action Dock，并回归A12未接通MCP零工具泄漏与即将推出文案。",
+          "constraints": [
+            "route-authority-matrix升级至98路径110记录45条local-system，且isAttentionSummaryView键列表保持字典序",
+            "useDesktopAttention仅在accountRead已登录且非引导态且存在active matter或待办时按状态指纹读取，静息零轮询",
+            "侧栏点击与通知deepLink共用useAttentionDeepLink的post-commit聚焦trigger"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "完成CUX-16首轮结构化agentPreset发送与服务端session创建一次性固化、二轮切换忽略并剥离legacy前缀、C11已建会话专家锁定及C14双端标题同步。",
+          "constraints": [
+            "POST /.sage/session/send对agentPreset校验合法字符与长度且受4096字节请求体上限约束",
+            "ensureSessionTracked仅在新建session时绑定activePresetId，已建会话后UI锁死为专家在任务开始时确定"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "完成CUX-17芯片带拆分为composer-chip-strip.tsx使desktop-composer.tsx降至755行，并在运行非暂停且有草稿时并行渲染插话按钮发送mode为steer。",
+          "constraints": [
+            "暂停态与空闲态严禁渲染data-composer-action为steer的按钮",
+            "desktop-composer.tsx保留追加到队列aria-label与expandSlashCommand并在800行红线以内"
+          ]
+        }
+      ]
     }
   ]
 }

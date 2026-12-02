@@ -13,9 +13,10 @@ import type { DesktopExpertRoster } from '../experts/expert-runtime-state.js'
  * composer card's bottom row (composer-v2 contract).
  */
 
-export function ComposerBindingsRow({ activeExpert, onPickExpert, contextUsage, modelRoutesController, catalogDefault, onConfigureModels, presetRoster }: {
+export function ComposerBindingsRow({ activeExpert, onPickExpert, expertLocked = false, contextUsage, modelRoutesController, catalogDefault, onConfigureModels, presetRoster }: {
   readonly activeExpert: ExpertRecord | null | undefined
   readonly onPickExpert?: (expert: ExpertRecord | null) => void
+  readonly expertLocked?: boolean
   readonly presetRoster?: DesktopExpertRoster | undefined
   readonly contextUsage: DesktopContextUsage | null
   readonly modelRoutesController: ModelRoutesController
@@ -25,7 +26,7 @@ export function ComposerBindingsRow({ activeExpert, onPickExpert, contextUsage, 
   const expertLabel = activeExpert === null || activeExpert === undefined ? 'Sage 助手（自动）' : activeExpert.alias
   return <div className="composer-bindings">
     {onPickExpert !== undefined
-      ? <ComposerExpertBinding current={activeExpert} onPick={onPickExpert} presetRoster={presetRoster} />
+      ? <ComposerExpertBinding current={activeExpert} onPick={onPickExpert} presetRoster={presetRoster} locked={expertLocked} />
       : <span className="composer-binding composer-binding-static">主责：{expertLabel}</span>}
     <span className="composer-bindings-right">
       <ComposerAdvancedPopover contextUsage={contextUsage} modelRoutesController={modelRoutesController}

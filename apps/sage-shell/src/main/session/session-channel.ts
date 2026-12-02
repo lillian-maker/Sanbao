@@ -306,8 +306,8 @@ const ROUTE_UNUSABLE_CODES = new Set([
    * caller's session id. `writeBinding` is synchronous, so its own read-modify-write cannot
    * interleave and needs nothing here.
    */
-  const creating = new Map<string, Promise<{ readonly ok: true, readonly sessionId: string } | { readonly ok: false, readonly code: string }>>()
-  const ensureSession = async (matterRef: string, workspaceRoot: string, agentPreset?: string): Promise<{ readonly ok: true, readonly sessionId: string } | { readonly ok: false, readonly code: string }> => {
+  const creating = new Map<string, Promise<{ readonly ok: true, readonly sessionId: string, readonly created: boolean } | { readonly ok: false, readonly code: string }>>()
+  const ensureSessionTracked = async (matterRef: string, workspaceRoot: string, agentPreset?: string): Promise<{ readonly ok: true, readonly sessionId: string, readonly created: boolean } | { readonly ok: false, readonly code: string }> => {
     const inFlight = creating.get(matterRef)
     if (inFlight !== undefined) return inFlight
     const attempt = ensureSessionOnce(matterRef, workspaceRoot, agentPreset)
@@ -318,7 +318,11 @@ const ROUTE_UNUSABLE_CODES = new Set([
       creating.delete(matterRef)
     }
   }
-  const ensureSessionOnce = async (matterRef: string, workspaceRoot: string, agentPreset?: string): Promise<{ readonly ok: true, readonly sessionId: string } | { readonly ok: false, readonly code: string }> => {
+  const ensureSession = async (matterRef: string, workspaceRoot: string, agentPreset?: string): Promise<{ readonly ok: true, readonly sessionId: string } | { readonly ok: false, readonly code: string }> => {
+    const res = await ensureSessionTracked(matterRef, workspaceRoot, agentPreset)
+    return res.ok ? { ok: true, sessionId: res.sessionId } : res
+  }
+  const ensureSessionOnce = async (matterRef: string, workspaceRoot: string, agentPreset?: string): Promise<{ readonly ok: true, readonly sessionId: string, readonly created: boolean } | { readonly ok: false, readonly code: string }> => {
     // A session the Host already created for this matter is reused, not re-created. Retrying the
     // binding write is the only remaining step, and it is idempotent.
     const known = unrecordedSessionIds.get(matterRef)
@@ -328,7 +332,7 @@ const ROUTE_UNUSABLE_CODES = new Set([
         if (retried.ok) {
           unrecordedSessionIds.delete(matterRef)
           unrecordedSessions.delete(matterRef)
-          return { ok: true, sessionId: retried.sessionId }
+          return { ok: true, sessionId: retried.sessionId, created: false }
         }
       } catch {
         return { ok: false, code: 'session-binding-outcome-unknown' }
@@ -339,12 +343,7 @@ const ROUTE_UNUSABLE_CODES = new Set([
     const read = readBindings()
     if (!read.ok) return read
     const bound = read.bindings[matterRef]
-    if (bound !== undefined) {
-      if (agentPreset !== undefined && agentPreset.trim() !== '') {
-        deps.contextBindings?.setActivePreset(matterRef, agentPreset.trim())
-      }
-      return { ok: true, sessionId: bound }
-    }
+    if (bound !== undefined) return { ok: true, sessionId: bound, created: false }
     // "Create or idempotently adopt one ordinary Session": the base owns session identity.
     const answer = asBridgeAnswer(await callBridge('session/create', [{ cwd: workspaceRoot, ...(agentPreset === undefined ? {} : { agentPreset }) }]))
     if (!answer.ok) return { ok: false, code: answer.code }
@@ -364,7 +363,7 @@ const ROUTE_UNUSABLE_CODES = new Set([
       if (agentPreset !== undefined && agentPreset.trim() !== '') {
         deps.contextBindings?.setActivePreset(matterRef, agentPreset.trim())
       }
-      return { ok: true, sessionId: written.sessionId }
+      return { ok: true, sessionId: written.sessionId, created: true }
     } catch {
       unrecordedSessionIds.set(matterRef, sessionId)
       unrecordedSessions.add(matterRef)
@@ -406,37 +405,35 @@ const ROUTE_UNUSABLE_CODES = new Set([
           return { state: 'deferred', itemId: item.itemId }
         }
       }
-      const inferredPreset = input.agentPreset ?? input.text.match(/(?:推荐挂载专属技能包 \[|\[\s*@(?:preset|expert):)([a-z0-9-]+)\]/iu)?.[1]
-      // A09: a preset the live roster does not know — or knows as broken — is refused here, by
-      // name. Without this the host starts a session whose preset silently fails or falls back,
-      // and the user reads that as "the expert ran".
-      if (inferredPreset !== undefined && deps.readRuntimeEffective !== undefined) {
+      const requestedPreset = (input.agentPreset?.trim() || undefined) ?? input.text.match(/(?:推荐挂载专属技能包 \[|\[\s*@(?:preset|expert):)([a-z0-9-]+)\]/iu)?.[1]
+      const preBindings = readBindings()
+      const alreadyBound = preBindings.ok && preBindings.bindings[input.matterRef] !== undefined
+      // A09 + CUX-16: preset validation and binding apply ONLY when creating the session; turn 2+ ignores switches.
+      if (!alreadyBound && requestedPreset !== undefined && deps.readRuntimeEffective !== undefined) {
         const observed = deps.readRuntimeEffective()
         if (observed !== undefined && observed.kind === 'observed') {
-          const row = observed.presets.find((preset) => preset.id === inferredPreset)
+          const row = observed.presets.find((preset) => preset.id === requestedPreset)
           if (row === undefined) return { state: 'refused', code: 'expert-preset-unknown' }
           if (row.broken !== undefined) return { state: 'refused', code: 'expert-preset-broken' }
         }
       }
       const cleanText = input.text.replace(/^\[\s*@(?:preset|expert):[a-z0-9-]+\]\s*/iu, '')
-      const session = await ensureSession(input.matterRef, input.workspaceRoot, inferredPreset)
+      const session = await ensureSessionTracked(input.matterRef, input.workspaceRoot, alreadyBound ? undefined : requestedPreset)
       if (!session.ok) {
         return session.code === 'session-binding-outcome-unknown'
           ? { state: 'unknown', code: 'session-binding-outcome-unknown' }
           : { state: 'refused', code: session.code }
       }
-      if (inferredPreset !== undefined) {
-        if (inferredPreset.trim() !== '') {
-          lastSentPresetByMatter.set(input.matterRef, inferredPreset.trim())
-          deps.contextBindings?.setActivePreset(input.matterRef, inferredPreset.trim())
-        }
-        await applyRoutingChain(inferredPreset, session.sessionId)
-      } else {
-        const persistedPreset = deps.contextBindings?.get(input.matterRef)?.activePresetId ?? undefined
-        if (persistedPreset !== undefined && persistedPreset !== '') {
-          await applyRoutingChain(persistedPreset, session.sessionId)
-        }
+      const persistedPreset = deps.contextBindings?.get(input.matterRef)?.activePresetId ?? lastSentPresetByMatter.get(input.matterRef) ?? null
+      if (session.created && requestedPreset !== undefined) {
+        lastSentPresetByMatter.set(input.matterRef, requestedPreset)
+        deps.contextBindings?.setActivePreset(input.matterRef, requestedPreset)
+        await applyRoutingChain(requestedPreset, session.sessionId)
+      } else if (persistedPreset !== null && persistedPreset !== '') {
+        await applyRoutingChain(persistedPreset, session.sessionId)
       }
+      const responsePreset = session.created ? (requestedPreset ?? null) : persistedPreset
+      const presetReply = responsePreset !== null || input.agentPreset !== undefined ? { agentPreset: responsePreset } : {}
       if (input.requestId !== undefined && (input.requestId.trim() !== input.requestId || input.requestId === '' || input.requestId.length > 160)) {
         return { state: 'refused', code: 'session-request-id-invalid' }
       }
@@ -457,7 +454,7 @@ const ROUTE_UNUSABLE_CODES = new Set([
           commandRuns.set(requestId, commandResult.commandId)
           if (commandRuns.size > MAX_ENTRIES) commandRuns.delete(commandRuns.keys().next().value as string)
         }
-        return { state: 'accepted', sessionId: session.sessionId, requestId, mode }
+        return { state: 'accepted', sessionId: session.sessionId, requestId, mode, ...presetReply }
       }
       const answer = asBridgeAnswer(await callBridge('session/prompt', [{
         requestId,
@@ -479,7 +476,7 @@ const ROUTE_UNUSABLE_CODES = new Set([
         attachments: attachments.map(({ attachmentId, name, bytes }) => ({ attachmentId, name, bytes })),
       })
       if (echoes.length > MAX_ENTRIES) echoes.splice(0, echoes.length - MAX_ENTRIES)
-      return { state: 'accepted', sessionId: session.sessionId, requestId, mode }
+      return { state: 'accepted', sessionId: session.sessionId, requestId, mode, ...presetReply }
     },
     async read(input) {
       const binding = readBindings()

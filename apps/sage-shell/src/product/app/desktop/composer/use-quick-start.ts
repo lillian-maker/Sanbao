@@ -11,14 +11,15 @@ import type { QuickStartView } from '../desktop-home-content.js'
 import { prepareQuickStart, startQuickMatter, fetchKickoffPlan, QUICK_START_FIELDS, type KickoffPlanState, type QuickStartPrepared } from './quick-start.js'
 import { describeReasonFamily, recordRefusal } from '../ui/reason-copy.js'
 
-export function useQuickStart({ state, session, actOnSession, refreshNow, setNotice, pendingWorkspace, clearWorkspacePick }: {
+export function useQuickStart({ state, session, actOnSession, refreshNow, setNotice, pendingWorkspace, clearWorkspacePick, agentPreset }: {
   readonly state: DesktopReadState
   readonly session: DesktopSession | undefined
-  readonly actOnSession: (kind: DesktopSessionAction['kind']) => Promise<void>
+  readonly actOnSession: (kind: DesktopSessionAction['kind'], options?: { readonly mode?: 'queue' | 'steer'; readonly agentPreset?: string }) => Promise<void>
   readonly refreshNow: () => void
   readonly setNotice: (message: string) => void
   readonly pendingWorkspace: ComposerWorkspacePick | null
   readonly clearWorkspacePick: () => void
+  readonly agentPreset?: string
 }): { readonly begin: (text: string) => Promise<void>, readonly view: QuickStartView | undefined } {
   const [quickStart, setQuickStart] = useState<{ readonly phase: 'preparing' } | { readonly phase: 'confirm', readonly prepared: QuickStartPrepared } | { readonly phase: 'starting' } | null>(null)
   const [kickoffFields, setKickoffFields] = useState<{ readonly deliverable: string, readonly responsibility: string }>({ deliverable: QUICK_START_FIELDS.deliverable, responsibility: QUICK_START_FIELDS.responsibility })
@@ -30,8 +31,8 @@ export function useQuickStart({ state, session, actOnSession, refreshNow, setNot
     if (!quickSendPending.current || session === undefined) return
     quickSendPending.current = false
     setQuickStart(null)
-    void actOnSession('send')
-  }, [session, actOnSession])
+    void actOnSession('send', agentPreset === undefined ? undefined : { agentPreset })
+  }, [session, actOnSession, agentPreset])
   const begin = async (text: string): Promise<void> => {
     if (quickStart !== null) return
     setKickoffFields({ deliverable: QUICK_START_FIELDS.deliverable, responsibility: QUICK_START_FIELDS.responsibility })

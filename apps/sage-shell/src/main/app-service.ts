@@ -28,7 +28,7 @@ import type { MemoryItemRecord, MemorySettingsRecord, MemoryWriteOutcome } from 
 import type { ReviewFindingRecord, ReviewReportRecord, ReviewWriteOutcome } from './matter/review-store.js'
 import type { GraphWriteOutcome, KnowledgeGraphProjection } from './knowledge/graph-store.js'
 import type { BillingRead, BillingWriteOutcome } from './commerce/billing-store.js'
-import { createAcceptanceDecideRunner, createApprovalGrantRevokeRunner, createArtifactDiffRunner, createArtifactVersionsRunner, createAttachmentThumbnailRunner, createAutomationWriteRunner, createDiagnosticsExportRunner, createDiagnosticsOpenCrashDumpsRunner, createDomainWriteRunner, createKnowledgeReadRunner, createMcpReadRunner, createMcpWriteRunner, createNotificationWriteRunner, createPluginInstallReadRunner, createPluginInstallWriteRunner, createWorkspacePickRunner, createWorkspaceRulesReadRunner, createWorkspaceRulesWriteRunner } from './local-system-runners.js'
+import { createAcceptanceDecideRunner, createApprovalGrantRevokeRunner, createArtifactDiffRunner, createArtifactVersionsRunner, createAttachmentThumbnailRunner, createAttentionReadRunner, createAutomationWriteRunner, createDiagnosticsExportRunner, createDiagnosticsOpenCrashDumpsRunner, createDomainWriteRunner, createKnowledgeReadRunner, createMcpReadRunner, createMcpWriteRunner, createNotificationWriteRunner, createPluginInstallReadRunner, createPluginInstallWriteRunner, createWorkspacePickRunner, createWorkspaceRulesReadRunner, createWorkspaceRulesWriteRunner } from './local-system-runners.js'
 import { createInboxChannelsReadRunner, createInboxChannelsWriteRunner, createInboxMessagesReadRunner, createInboxMessagesWriteRunner } from './app-service-inbox-runners.js'
 import { hasExactKeys, isCanonicalIsoTimestamp } from './dto-validation.js'
 import { collaborationRejectionBody, isBillingWriteOutcome, isCollaborationRejection, isCollaborationWriteOutcome, isExpertDirectorySliceRead, isExpertDirectoryWriteOutcome, isExtensionsStoredRead, isKnowledgeGraphReadValue, isGraphWriteOutcome, isKnowledgeWriteOutcome, isLocalSystemBootstrapState, isMemoryReadValue, isMemoryWriteOutcome, isPluginCatalogReadValue, isReviewReadValue, isReviewWriteOutcome, isSettingsSavedReceipt, skillInstallRejection } from './app-service-verdicts.js'
@@ -1341,6 +1341,7 @@ export function createSageAppServiceProviders(options: SageAppServiceOptions): S
     domainWrite: createDomainWriteRunner(options),
     diagnosticsExport: createDiagnosticsExportRunner(options),
     diagnosticsOpenCrashDumps: createDiagnosticsOpenCrashDumpsRunner(options),
+    attentionRead: createAttentionReadRunner(options),
     pickWorkspace: createWorkspacePickRunner(options),
     artifactVersions: createArtifactVersionsRunner(options),
     artifactDiff: createArtifactDiffRunner(options),
@@ -1412,6 +1413,7 @@ export function createSageAppServiceProviders(options: SageAppServiceOptions): S
                 sessionId: outcome.sessionId,
                 requestId: outcome.requestId,
                 mode: outcome.mode,
+                ...(outcome.agentPreset === undefined ? {} : { agentPreset: outcome.agentPreset }),
               }
             }
             if (outcome.state === 'refused') return { state: 'refused' as const, code: outcome.code }

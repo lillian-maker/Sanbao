@@ -90,6 +90,8 @@ export interface ServiceOptions {
   readonly diagnosticsExport?: () => Promise<Response>
   /** NA-06: open crash-dumps folder in OS file manager; absent keeps the named diagnostics denial. */
   readonly diagnosticsOpenCrashDumps?: () => Promise<Response>
+  /** CUX-15: cross-matter attention summary; absent keeps the named attention denial. */
+  readonly attentionRead?: () => Promise<Response>
   /** R13: the artifact version history and the two-version diff; absent keeps the named denial. */
   readonly artifactVersions?: (request: { readonly artifactId: string }) => Promise<Response>
   readonly artifactDiff?: (request: { readonly artifactId: string, readonly fromVersion: string, readonly toVersion: string }) => Promise<Response>
@@ -177,7 +179,7 @@ export interface ServiceOptions {
      *  `steer` -> `agent.steer`. Sage passes the user's own choice through unchanged. */
     readonly mode: 'queue' | 'steer'
   }) => Promise<
-    | { readonly state: 'accepted'; readonly sessionId: string, readonly requestId: string, readonly mode: 'queue' | 'steer' }
+    | { readonly state: 'accepted'; readonly sessionId: string, readonly requestId: string, readonly mode: 'queue' | 'steer', readonly agentPreset?: string | null }
     | { readonly state: 'refused'; readonly code: string }
   >
   /** The verified request binding owns this correlation when assembled by Electron main. */
@@ -253,7 +255,7 @@ export interface ServiceOptions {
   readonly draftSettleAttempt?: (request: { readonly draftId: string, readonly correlation: string, readonly matterRef: string }) => boolean
   /** Ticket 005: the session channel's two verbs — read the projection, send one prompt. */
   readonly sessionChannel?: () => Promise<SessionChannelStatus>
-  readonly sessionSend?: (request: { readonly matterRef: string, readonly workspaceRoot: string, readonly text: string, readonly mode?: 'queue' | 'steer' }) => Promise<SessionSendOutcome>
+  readonly sessionSend?: (request: { readonly matterRef: string, readonly workspaceRoot: string, readonly text: string, readonly mode?: 'queue' | 'steer', readonly agentPreset?: string }) => Promise<SessionSendOutcome>
   /** Ticket 014: the attachment chain — this run's items, and the pick/upload/cancel acts. */
   readonly attachments?: () => AttachmentStatus
   readonly attachmentsPick?: () => Promise<AttachmentPickOutcome>
@@ -885,6 +887,12 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
     }, 200)),
     diagnosticsOpenCrashDumps: options.diagnosticsOpenCrashDumps ?? (async (): Promise<Response> => serviceJson({
       code: 'diagnostics-unavailable',
+      stage: 'local-system',
+      retryable: true,
+      correlation: randomUUID(),
+    }, 200)),
+    attentionRead: options.attentionRead ?? (async (): Promise<Response> => serviceJson({
+      code: 'attention-unavailable',
       stage: 'local-system',
       retryable: true,
       correlation: randomUUID(),
@@ -1552,7 +1560,7 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
       const card = confirmations.store.prepare(intent, confirmations.facts(intent))
       return serviceJson({ state: 'prepared', card } satisfies ActionConfirmationPrepareOutcome, 200)
     },
-    async sendSessionPrompt(request: { readonly matterRef: string, readonly workspaceRoot: string, readonly text: string, readonly mode?: 'queue' | 'steer' }): Promise<Response> {
+    async sendSessionPrompt(request: { readonly matterRef: string, readonly workspaceRoot: string, readonly text: string, readonly mode?: 'queue' | 'steer', readonly agentPreset?: string }): Promise<Response> {
       // P0-5-T2b: run the front ports BEFORE the two pre-admission repairs below. Both repairs
       // read the Sage-owned matter store, and opening that store creates
       // `data/business-matter/business-matter-v1.sqlite3` when it is absent — so a send on a
@@ -1565,7 +1573,7 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
           requestId: randomUUID(),
           operation: 'session.send',
           candidate: { kind: 'matter', matterRef: request.matterRef },
-          payload: { text: request.text, ...(request.mode === undefined ? {} : { mode: request.mode }) },
+          payload: { text: request.text, ...(request.mode === undefined ? {} : { mode: request.mode }), ...(request.agentPreset === undefined ? {} : { agentPreset: request.agentPreset }) },
         },
         correlation: options.protectedEffectCorrelation?.() ?? randomUUID(),
         ports: options.protectedEffectPorts ?? {},
@@ -1618,6 +1626,7 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
             sessionId: followed.sessionId,
             requestId: followed.requestId,
             mode: followed.mode,
+            ...(followed.agentPreset === undefined ? {} : { agentPreset: followed.agentPreset }),
           } satisfies SessionSendOutcome, 200)
         }
         if (midTurn.state === 'unavailable') {
@@ -1649,7 +1658,7 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
         options,
         'session.send',
         { kind: 'matter', matterRef: request.matterRef },
-        { text: request.text, ...(request.mode === undefined ? {} : { mode: request.mode }) },
+        { text: request.text, ...(request.mode === undefined ? {} : { mode: request.mode }), ...(request.agentPreset === undefined ? {} : { agentPreset: request.agentPreset }) },
       )
       // ADR-0289: a dispatched receipt speaks with the channel's own outcome detail. A receipt
       // without detail (or any pre-dispatch failure) stays on the conservative refusal path; the
@@ -1662,6 +1671,7 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
               sessionId: admission.detail.sessionId,
               requestId: admission.detail.requestId,
               mode: admission.detail.mode,
+              ...(admission.detail.agentPreset === undefined ? {} : { agentPreset: admission.detail.agentPreset }),
             }
           : admission.detail?.kind === 'session-send-deferred'
             ? { state: 'deferred', itemId: admission.detail.itemId }

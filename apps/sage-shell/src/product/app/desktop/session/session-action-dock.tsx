@@ -225,6 +225,7 @@ export function SessionActionDock({
     const dockScope = card.summary !== undefined ? card.summary.scope : summary.scope
     return <section className="sage-action-dock sage-chat-card-l2 sage-approval-card"
       data-dock-kind="approval"
+      data-request-id={card.requestId}
       data-approval-tool={card.toolName}
       data-tone={risk.riskLevel === 'high' ? 'danger' : 'warning'}
       role="region"
@@ -362,6 +363,7 @@ export function SessionActionDock({
 
     return <section className="sage-action-dock sage-chat-card-l2 sage-clarification-card"
       data-dock-kind="clarification"
+      data-request-id={card.requestId}
       data-tone="brand"
       role="region"
       aria-label="需要你补充说明"

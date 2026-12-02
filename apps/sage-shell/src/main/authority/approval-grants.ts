@@ -278,6 +278,7 @@ export function createApprovalGrantHooks(deps: {
     readonly kind: 'task'
     readonly title: string
     readonly body: string
+    readonly deepLink?: { readonly matterRef: string; readonly requestId?: string | null }
   }) => void
 }) {
   return {
@@ -297,7 +298,13 @@ export function createApprovalGrantHooks(deps: {
         return
       }
       const reason = event.reason === null || event.reason === '' ? '' : ` — ${clipNoticeText(event.reason)}`
-      deps.deliver({ category: 'needsAction', kind: 'task', title: '需要你批准', body: `${clipNoticeText(event.toolName)}${reason}` })
+      deps.deliver({
+        category: 'needsAction',
+        kind: 'task',
+        title: '需要你批准',
+        body: `${clipNoticeText(event.toolName)}${reason}`,
+        deepLink: { matterRef: event.matterRef, requestId: event.requestId },
+      })
     },
     onApprovalGrantScopes(input: {
       readonly scopes: readonly ApprovalGrantScope[]

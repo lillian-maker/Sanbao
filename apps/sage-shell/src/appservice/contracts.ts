@@ -1560,6 +1560,30 @@ export type DiagnosticsOpenCrashDumpsOutcome =
   | { readonly state: 'opened' }
   | { readonly state: 'refused'; readonly code: string }
 
+/** CUX-15 (B5): cross-matter attention aggregation (`GET /.sage/attention`, local-system). */
+export type AttentionKind = 'approval' | 'clarification' | 'failed'
+
+export interface AttentionItemView {
+  readonly kind: AttentionKind
+  readonly matterRef: string
+  readonly matterTitle: string
+  readonly requestId: string | null
+  readonly label: string
+  readonly updatedAt: string
+}
+
+export interface AttentionSummaryView {
+  readonly state: 'read'
+  readonly total: number
+  readonly counts: {
+    readonly approval: number
+    readonly clarification: number
+    readonly failed: number
+  }
+  readonly items: readonly AttentionItemView[]
+  readonly updatedAt: string
+}
+
 /** R13: one version of one artifact as main observed it. `size` is null when the observation read
  *  no byte count; zero would be a claim nobody made. */
 export interface ArtifactVersionRecord {
@@ -2542,7 +2566,7 @@ export interface SessionChannelStatus {
 }
 
 export type SessionSendOutcome =
-  | { readonly state: 'accepted', readonly sessionId: string, readonly requestId: string, readonly mode: 'queue' | 'steer' }
+  | { readonly state: 'accepted', readonly sessionId: string, readonly requestId: string, readonly mode: 'queue' | 'steer', readonly agentPreset?: string | null }
   /** Ticket 006: paused — the text is kept as a 待继续 item and never reached the inbox. */
   | { readonly state: 'deferred', readonly itemId: string }
   | { readonly state: 'unknown', readonly code: 'session-binding-outcome-unknown' }
@@ -4117,6 +4141,8 @@ export interface ServiceProviders {
   readonly diagnosticsExport: () => Promise<Response>
   /** NA-06: reveal the main-owned crash-dumps directory in OS file manager without leaking path. */
   readonly diagnosticsOpenCrashDumps: () => Promise<Response>
+  /** CUX-15 (B5): cross-matter attention aggregation (approvals -> clarifications -> failed). */
+  readonly attentionRead: () => Promise<Response>
   /** R13: the artifact version history and the two-version diff, both over the one confirmed
    *  version the artifact store observed. */
   readonly artifactVersions: (request: { readonly artifactId: string }) => Promise<Response>
@@ -4217,7 +4243,7 @@ export interface ServiceProviders {
   /** Ticket 003: reconcile the open creation attempt of one draft (same request, no replay). */
   readonly reconcileDraft: (request: { readonly draftId: string }) => Promise<Response>
   /** Ticket 005 (US-012): admit one prompt; the answer is an acknowledgement, nothing more. */
-  readonly sendSessionPrompt: (request: { readonly matterRef: string, readonly workspaceRoot: string, readonly text: string, readonly mode?: 'queue' | 'steer' }) => Promise<Response>
+  readonly sendSessionPrompt: (request: { readonly matterRef: string, readonly workspaceRoot: string, readonly text: string, readonly mode?: 'queue' | 'steer', readonly agentPreset?: string }) => Promise<Response>
   /** Ticket 006: stop (cancel + drain into 待继续) and resume (dispatch in order). */
   readonly stopSession: (request: { readonly matterRef: string }) => Promise<Response>
   readonly resumeSession: (request: { readonly matterRef: string, readonly workspaceRoot: string }) => Promise<Response>

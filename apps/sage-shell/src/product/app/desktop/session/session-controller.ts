@@ -320,7 +320,10 @@ export function useDesktopSession(readState: () => Promise<DesktopRead>) {
    *  projection without clearing the surface. */
   const refreshNow = useCallback(() => { void refresh('background') }, [refresh])
 
-  const actOnSession = async (kind: DesktopSessionAction['kind']): Promise<void> => {
+  const actOnSession = async (
+    kind: DesktopSessionAction['kind'],
+    options?: { readonly mode?: 'queue' | 'steer'; readonly agentPreset?: string },
+  ): Promise<void> => {
     if (inFlight.current !== null || (kind === 'send' && draftRef.current.text.trim() === '')) return
     const read = stateRef.current
     const current = read.kind === 'read' ? read.session : undefined
@@ -375,7 +378,14 @@ export function useDesktopSession(readState: () => Promise<DesktopRead>) {
         setNotice(SUBMIT_GATE_SENTENCE[fresh.submitBlocked ?? 'matter-not-ready'])
         return
       }
-      const action: DesktopSessionAction = kind === 'send' ? { kind, text: submitted.text } : { kind }
+      const action: DesktopSessionAction = kind === 'send'
+        ? {
+            kind,
+            text: submitted.text,
+            ...(options?.mode === undefined ? {} : { mode: options.mode }),
+            ...(options?.agentPreset === undefined ? {} : { agentPreset: options.agentPreset }),
+          }
+        : { kind }
       let outcome = await submitDesktopSession(fresh, action)
       // On a cold root, the first send right after kickoff can arrive before the background
       // runtime-inventory scan settles (`runtime-inventory-pending`). Wait briefly and retry

@@ -267,7 +267,7 @@ export function createSessionSatellitesWiring(deps: SessionSatellitesDeps) {
       return resolveExpertKnowledgeBases(paths.root, expertId).some((b) => b.baseId === baseId && b.enabled)
     },
   })
-  const sendWithSelections = async (request: { readonly matterRef: string, readonly workspaceRoot: string, readonly text: string, readonly mode?: 'queue' | 'steer', readonly attachments?: readonly SessionAttachmentInput[], readonly requestId?: string }) => {
+  const sendWithSelections = async (request: { readonly matterRef: string, readonly workspaceRoot: string, readonly text: string, readonly mode?: 'queue' | 'steer', readonly agentPreset?: string, readonly attachments?: readonly SessionAttachmentInput[], readonly requestId?: string }) => {
     if (deps.tokenLimits !== undefined) {
       const check = deps.tokenLimits.evaluate({ matterRef: request.matterRef })
       if (check.status === 'exceeded') {
@@ -276,7 +276,14 @@ export function createSessionSatellitesWiring(deps: SessionSatellitesDeps) {
     }
     const prefix = inputSelections.carryPrefix(request.matterRef)
     const liveMcpTools = await readLiveMcpToolsSnapshot((endpoint, payload) => host.bridgeCall(endpoint, payload))
-    const enriched = buildCommercePromptEnrichment(paths, prefix + request.text, { deferPersist: true, matterRef: request.matterRef, workspaceRef: deps.workspaceRefOf?.(request.matterRef) ?? null, liveMcpTools })
+    const boundPreset = deps.sessionContextBindings?.get(request.matterRef)?.activePresetId ?? null
+    const enriched = buildCommercePromptEnrichment(paths, prefix + request.text, {
+      deferPersist: true,
+      matterRef: request.matterRef,
+      workspaceRef: deps.workspaceRefOf?.(request.matterRef) ?? null,
+      activePresetId: boundPreset ?? request.agentPreset ?? null,
+      liveMcpTools,
+    })
     const outcome = await sessionChannel.send({ ...request, text: enriched.enrichedText })
     if (outcome.state === 'accepted' || outcome.state === 'deferred') {
       enriched.commit(request.matterRef)

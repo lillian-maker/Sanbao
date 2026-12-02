@@ -36,13 +36,19 @@ import {
 
 import type { SettingsSnapshot } from '../settings/settings.js'
 
+/** CUX-15 (B5): notification click deep-link payload pointing back to the triggering matter/wait. */
+export interface NotificationDeepLink {
+  readonly matterRef: string
+  readonly requestId?: string | null
+}
+
 export interface NotificationDeliveryDeps {
   /** The ledger write — the caller passes the raw store write. */
   readonly record: (request: NotificationWriteRequest) => NotificationWriteOutcome
   /** Fresh settings read for the preference matrix. */
   readonly settings: () => SettingsSnapshot
   /** OS push surface; absent means the platform cannot notify (honest gap, not an error). */
-  readonly push?: (title: string, body: string) => void
+  readonly push?: (title: string, body: string, deepLink?: NotificationDeepLink) => void
   /** Dock badge setter; count 0 clears. Absent means the platform has no badge. */
   readonly setBadge?: (count: number) => void
   /** Wall clock for the DND window; tests inject a fixed instant. */
@@ -60,6 +66,8 @@ export interface NotificationDelivery {
     /** T9: optional Panel linkage minted by the producer (a domain Ticket card).
      *  Like `category` it is main-only — the route parser never accepts it. */
     readonly action?: { readonly kind: 'domain-ticket'; readonly ticketId: string }
+    /** CUX-15: optional click target restoring/focusing the matter's Action Dock. */
+    readonly deepLink?: NotificationDeepLink
   }) => void
   /** Re-apply the dock badge from the matter list's action-partition count. `null` means
    *  the matter list read unavailable — the badge stays untouched rather than showing a
@@ -109,7 +117,7 @@ export function createNotificationDelivery(deps: NotificationDeliveryDeps): Noti
       }
       const dndSilences = inDndWindow(prefs, now()) && input.category !== 'needsAction'
       if (prefs[matrixKey(input.category, 'Push')] && !dndSilences && deps.push !== undefined) {
-        deps.push(input.title, input.body)
+        deps.push(input.title, input.body, input.deepLink)
       }
     },
     refreshBadge,

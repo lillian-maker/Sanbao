@@ -35,10 +35,15 @@ export async function submitDesktopSession(session: DesktopSession | null, actio
   if (action.kind === 'send' && (action.text.trim().length === 0 || action.text.length > 16_384)) {
     return { kind: 'refused', code: 'invalid-session-request' }
   }
+  const sendMode = action.kind === 'send' && action.mode === 'steer' ? 'steer' : 'queue'
+  const sendPreset = action.kind === 'send' && session.context.sessionId === null
+    && typeof action.agentPreset === 'string' && action.agentPreset.trim() !== ''
+    ? action.agentPreset.trim()
+    : undefined
   const body = JSON.stringify({
     matterRef: session.context.matterRef,
     ...(action.kind === 'stop' ? {} : { workspaceRoot: session.context.workspaceRoot }),
-    ...(action.kind === 'send' ? { text: action.text, mode: 'queue' } : {}),
+    ...(action.kind === 'send' ? { text: action.text, mode: sendMode, ...(sendPreset === undefined ? {} : { agentPreset: sendPreset }) } : {}),
   })
   // The existing route's 4096-byte body limit is smaller than its character limit.
   if (new TextEncoder().encode(body).byteLength > 4096) return { kind: 'refused', code: 'request-too-large' }
@@ -63,7 +68,7 @@ export async function submitDesktopSession(session: DesktopSession | null, actio
     if (action.kind === 'send') {
       if (result.state === 'deferred' && reference(result.itemId)) return { kind: 'deferred', itemId: result.itemId }
       if (result.state === 'accepted' && reference(result.sessionId) && reference(result.requestId)
-        && result.mode === 'queue' && (session.context.sessionId === null || result.sessionId === session.context.sessionId)) {
+        && result.mode === sendMode && (session.context.sessionId === null || result.sessionId === session.context.sessionId)) {
         return { kind: 'accepted', sessionId: result.sessionId, requestId: result.requestId }
       }
       return { kind: 'unknown' }

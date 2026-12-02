@@ -7,7 +7,7 @@ import type { BillingWriteRequest } from '../../appservice/contracts.js'
 import type { SagePaths } from '../../profile/paths.js'
 
 import type { BillingRead, BillingWriteOutcome } from '../commerce/billing-store.js'
-import { createNotificationDelivery, type NotificationDelivery } from './notification-delivery.js'
+import { createNotificationDelivery, type NotificationDeepLink, type NotificationDelivery } from './notification-delivery.js'
 import { createNotificationWiring } from './notification-wiring.js'
 import type { SettingsSnapshot } from '../settings/settings.js'
 
@@ -25,6 +25,7 @@ export function createNotificationRuntime(deps: {
   readonly paths: SagePaths
   readonly settings: () => SettingsSnapshot
   readonly billingWiring: NotificationRuntimeBillingWiring
+  readonly onNotificationClick?: (deepLink: NotificationDeepLink) => void
 }): NotificationRuntime {
   const wiring = createNotificationWiring(deps.paths)
   // S069/ADR-0466: the delivery path reads the persisted preference matrix on every event.
@@ -32,7 +33,15 @@ export function createNotificationRuntime(deps: {
     record: wiring.notificationWrite,
     settings: deps.settings,
     ...(Notification.isSupported()
-      ? { push: (title: string, body: string) => { new Notification({ title, body }).show() } }
+      ? {
+          push: (title: string, body: string, deepLink?: NotificationDeepLink) => {
+            const notification = new Notification({ title, body })
+            if (deepLink !== undefined && deps.onNotificationClick !== undefined) {
+              notification.on('click', () => { deps.onNotificationClick?.(deepLink) })
+            }
+            notification.show()
+          },
+        }
       : {}),
     setBadge: (count) => {
       if (process.platform === 'darwin') app.dock?.setBadge(count === 0 ? '' : String(count))

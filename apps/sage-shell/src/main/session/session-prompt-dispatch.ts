@@ -39,6 +39,7 @@ export type SessionSendPort = (
     readonly mode?: 'queue' | 'steer'
     /** ADR-0296 D5: the caller-minted channel request id (the host log's `source.rpcId`). */
     readonly requestId?: string
+    readonly agentPreset?: string
   },
 ) => Promise<SessionSendOutcome>
 
@@ -190,7 +191,7 @@ function isRefString(value: unknown): value is string {
 /** The per-operation guards, evaluated before any re-verification cost. Returns the validated
  *  facts or undefined: every undefined answer becomes not-dispatched at the call site. */
 type PreparedDispatch =
-  | { readonly op: 'session.send', readonly text: string, readonly mode: 'queue' | 'steer' | undefined }
+  | { readonly op: 'session.send', readonly text: string, readonly mode: 'queue' | 'steer' | undefined, readonly agentPreset: string | undefined }
   | { readonly op: 'session.approval.answer', readonly requestId: string, readonly outcome: 'allowed-once' | 'rejected', readonly grantScopes?: readonly ApprovalGrantScope[] }
   | { readonly op: 'session.approval.withdraw', readonly requestId: string }
   | { readonly op: 'session.pending.edit', readonly itemId: string, readonly text: string }
@@ -210,7 +211,9 @@ function prepareDispatch(
       if (typeof text !== 'string' || text.length === 0 || text.length > MAX_TEXT) return undefined
       const mode = payload.mode
       if (mode !== undefined && mode !== 'queue' && mode !== 'steer') return undefined
-      return { op: 'session.send', text, mode }
+      const agentPreset = payload.agentPreset
+      if (agentPreset !== undefined && (typeof agentPreset !== 'string' || !/^[a-zA-Z0-9_-]{1,128}$/u.test(agentPreset))) return undefined
+      return { op: 'session.send', text, mode, agentPreset }
     }
     case 'session.approval.answer': {
       const requestId = payload.requestId
@@ -421,6 +424,7 @@ export function createSessionPromptDispatchPort(
           workspaceRoot,
           text: prepared.text,
           ...(prepared.mode === undefined ? {} : { mode: prepared.mode }),
+          ...(prepared.agentPreset === undefined ? {} : { agentPreset: prepared.agentPreset }),
           requestId: sessionRequestIdForAttempt(evidence.attemptId),
         })
       } catch (error) {
@@ -443,6 +447,7 @@ export function createSessionPromptDispatchPort(
             sessionId: outcome.sessionId,
             requestId: outcome.requestId,
             mode: outcome.mode,
+            ...(outcome.agentPreset === undefined ? {} : { agentPreset: outcome.agentPreset }),
           },
         }
       }

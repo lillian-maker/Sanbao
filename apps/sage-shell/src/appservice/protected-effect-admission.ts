@@ -151,6 +151,7 @@ export type SessionCoreDispatchDetail =
       readonly sessionId: string
       readonly requestId: string
       readonly mode: 'queue' | 'steer'
+      readonly agentPreset?: string | null
     }
   | {
       /** The channel held the text as a 待继续 item; the send did not reach the inbox. */
@@ -371,6 +372,7 @@ function isSessionCoreDispatchDetail(value: unknown): value is SessionCoreDispat
   if (value.kind === 'session-send-accepted') {
     return isRef(value.sessionId) && isRef(value.requestId)
       && (value.mode === 'queue' || value.mode === 'steer')
+      && (value.agentPreset === undefined || value.agentPreset === null || typeof value.agentPreset === 'string')
   }
   if (value.kind === 'session-send-deferred') return isRef(value.itemId)
   if (value.kind === 'approval-answer-recorded' || value.kind === 'approval-withdraw-recorded') {

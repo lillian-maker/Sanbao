@@ -30,7 +30,7 @@ export function composerStatusLineOf(input: {
   if (input.uncertain) return '结果未知 · 重新读取不代表允许重发'
   if (!input.hasSession) return '发送后会先生成开工确认卡；确认后创建事项并开始会话。'
   const state = composerStateOf(input)
-  if (state === 'running') return '正在执行——可停止，或输入内容追加到队列。'
+  if (state === 'running') return '正在执行——可停止，或输入内容追加到队列/插话。'
   if (state === 'paused') return '会话已暂停。'
   if (state === 'submitting') return '正在处理…'
   if (state === 'blocked' && input.sendBlocked !== null) return `暂不可发送：${input.sendBlocked}`

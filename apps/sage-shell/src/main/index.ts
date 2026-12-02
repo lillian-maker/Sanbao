@@ -72,7 +72,7 @@ import { createMessageFlags } from './session/message-flags.js'
 import { createToolResults } from './session/tool-results.js'
 import { createPendingInputs } from './session/pending-inputs.js'
 import { createPreferences } from './settings/preferences.js'
-import { createPlaybookWiring } from './main-playbook-wiring.js'; import { createSessionUxWiring } from './session/session-ux-wiring.js'; import { readSubRuns } from './session/session-sub-runs.js'; import { readRoutingPolicy, resolveRouteChain, writeRoutingPolicy } from './settings/model-routing.js'
+import { createPlaybookWiring } from './main-playbook-wiring.js'; import { createSessionUxWiring, dispatchAttentionDeepLink } from './session/session-ux-wiring.js'; import { readSubRuns } from './session/session-sub-runs.js'; import { readRoutingPolicy, resolveRouteChain, writeRoutingPolicy } from './settings/model-routing.js'
 import { createSettings } from './settings/settings.js'
 import { readExtensionsUserLayer } from './extensions/extensions.js'
 import type { PreferenceValues } from './settings/preferences.js'
@@ -409,10 +409,12 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     paths,
     settings: () => settings.snapshot(),
     billingWiring,
+    onNotificationClick: (deepLink) => { dispatchAttentionDeepLink(() => sagePrimaryWindow, deepLink) },
   })
   const clipNoticeText = (text: string): string => (text.length > 200 ? `${text.slice(0, 200)}…` : text)
   deliverTurnAdjudicated = (event) => {
     const goal = clipNoticeText(event.goal)
+    sessionUxWiring.recordAttentionTurnEnd(event.matterRef, event.endKind)
     if (event.endKind === 'completed') {
       memoryWiring.memoryDistillOnTurnComplete({ matterRef: event.matterRef, goal: event.goal })
       notificationDelivery.deliver({ category: 'taskDone', kind: 'task', title: '回复已完成', body: goal === '' ? '会话回合已完成' : goal })
@@ -422,7 +424,13 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     // the user must see; needsAction also survives DND by matrix design.
     if (event.endKind === 'aborted') return
     const title = event.endKind === 'interrupted' ? '回合被中断' : event.endKind === 'max-tokens' ? '回复超出长度上限' : '回复失败'
-    notificationDelivery.deliver({ category: 'needsAction', kind: 'task', title, body: goal === '' ? '本次回合未完成' : goal })
+    notificationDelivery.deliver({
+      category: 'needsAction',
+      kind: 'task',
+      title,
+      body: goal === '' ? '本次回合未完成' : goal,
+      deepLink: { matterRef: event.matterRef, requestId: null },
+    })
   }
   // R11: the timer runs here, in main. `stop` clears it on app exit; the persisted nextRunAt
   // stays untouched so the next boot resumes from it.
@@ -466,6 +474,23 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     readPromptSuggestionsEnabled: () => settings.snapshot().families.general.promptSuggestions !== false,
     recordUsage: (matterRef, status, meta) => { telemetry.recordTurnEnd(matterRef, status, meta) },
     nextId: () => randomUUID(),
+    attention: {
+      bindingsFile: join(paths.root, DATA_FILES.sessionsBindings),
+      listActiveMatters: () => {
+        const list = matterList.derive()
+        const active = selectedMatterRef()
+        return list.state === 'read'
+          ? list.items.filter((i) => i.lifecycle === 'active' && i.matterRef !== null).map((i) => ({ matterRef: i.matterRef!, title: i.title, updatedAt: i.updatedAt, active: i.matterRef === active }))
+          : []
+      },
+      readApprovals: (req) => approvals.read(req),
+      readClarifications: (req) => clarifications.read(req),
+      now: () => new Date().toISOString(),
+    },
+    titleSync: {
+      renameSession: (req) => sessionChannel.rename(req),
+      renameMatter: (req) => matterAdmin.rename(req),
+    },
   })
   const selectedMatterRef = (): string | undefined => activeMatterContext.snapshot()?.matterId
   const attachments = createAttachments({
@@ -496,7 +521,10 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     now: () => new Date().toISOString(),
     pending: pendingInputs,
     onNewPending: (event) => {
-      notificationDelivery.deliver({ category: 'needsAction', kind: 'task', title: '需要你补充', body: clipNoticeText(event.question) })
+      notificationDelivery.deliver({
+        category: 'needsAction', kind: 'task', title: '需要你补充', body: clipNoticeText(event.question),
+        deepLink: { matterRef: event.matterRef, requestId: event.requestId },
+      })
     },
   })
   const sessionAnchors = createSessionAnchors({
@@ -743,20 +771,21 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
       if (status.state === 'read') observePostTurn(matterRef, status.lastTurnEndEdge, status.lastTurnEnd)
       return status
     },
-    sessionSend: async (request: { readonly matterRef: string, readonly workspaceRoot: string, readonly text: string, readonly mode?: 'queue' | 'steer', readonly requestId?: string }) => {
+    sessionSend: async (request: { readonly matterRef: string, readonly workspaceRoot: string, readonly text: string, readonly mode?: 'queue' | 'steer', readonly agentPreset?: string, readonly requestId?: string }) => {
       const stored = attachments.storedFor(request.matterRef)
       const outcome = await sendWithSelections({
         ...request,
         ...(stored.length === 0 ? {} : { attachments: stored }),
       })
-      if (outcome.state === 'accepted' && stored.length > 0) {
-        attachments.markSent(stored.map((attachment) => attachment.receiptId), outcome.requestId)
+      if (outcome.state === 'accepted') {
+        sessionUxWiring.clearAttentionFailure(request.matterRef)
+        if (stored.length > 0) attachments.markSent(stored.map((attachment) => attachment.receiptId), outcome.requestId)
       }
       return outcome
     },
     sessionStop: (request: { readonly matterRef: string }) => sessionChannel.stop(request),
     sessionResume: (request: { readonly matterRef: string, readonly workspaceRoot: string }) => sessionChannel.resume(request),
-    sessionTitle: (request: { readonly matterRef: string, readonly title: string }) => sessionChannel.rename(request),
+    sessionTitle: sessionUxWiring.sessionTitle,
     sessionHistory: () => sessionHistory.status(scopedMatterRef()),
     sessionHistoryList: (request: { readonly beforeSeq?: number }) => sessionHistory.list({ matterRef: scopedMatterRef(), ...request }),
     sessionHistoryDetail: (request: { readonly runSeq: number }) => sessionHistory.detail({ matterRef: scopedMatterRef(), runSeq: request.runSeq }),
@@ -1059,7 +1088,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     matterAdminArchive: matterAdmin.archive,
     matterAdminRestore: matterAdmin.restore,
     matterAdminBatch: matterAdmin.batch,
-    matterAdminRename: matterAdmin.rename,
+    matterAdminRename: sessionUxWiring.matterAdminRename,
   }
   const vault = createTokenVault({ mintSessionRef: () => randomBytes(32).toString('base64url') })
   if (trialScope.mode === 'active') {
@@ -1237,6 +1266,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
         sessionPromptAttempts,
         sessionStream: sessionUxWiring.sessionStream,
         sessionSuggestions: sessionUxWiring.sessionSuggestions,
+        attentionRead: sessionUxWiring.attentionRead,
         sessionAttemptStatus: async (): Promise<SessionAttemptStatus> => {
           const matterRef = scopedMatterRef()
           const readMatter = sessionPromptAttempts.readMatter(matterRef)

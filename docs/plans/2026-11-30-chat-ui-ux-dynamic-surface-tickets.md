@@ -275,11 +275,12 @@ Phase C（实时与跨会话波 · L2 串行合入）：
 - **Red → Green**：偏好关闭零请求；`incomplete` 回合零请求；建议文本过禁词门禁；用量记入本机统计。
 - **锁点**：L2（串行第 2 位）、L3。
 
-### CUX-15 · 侧栏「等你处理」聚合、系统通知直达与 A12 捎带（B5）
+### CUX-15 · 侧栏「等你处理」聚合、系统通知直达与 A12 捎带（B5 · 已完成 `done` · 2026-12-02）
 
 - **依赖**：CUX-08、CUX-12（并在 L2 排在 CUX-14 之后）。
 - **对应**：规格 §6（#15）；原 `C16`。
 - **允许文件**：`M/main-session-ux-wiring.ts`、`M/notification/`、`AS/route-skeleton.ts`、L2 两表、`P/desktop-sidebar-shell.tsx`（先拆，现 767 行）、`P/sidebar-attention.tsx`（新）、`P/page.tsx`、必要时 `protocol.ts` + `host/bridge-endpoints.ts`。
+- **交付证据（[ADR-0602](../adr/ADR-0602.md) D1）**：新增 [session-attention.ts](../../apps/sage-shell/src/main/session/session-attention.ts) 与 `GET /.sage/attention`（`route-authority-matrix.json` `98` 路径 / `110` 记录 / `45` `local-system`），修复 [local-system-runners.ts](../../apps/sage-shell/src/main/local-system-runners.ts) `isAttentionSummaryView` 字典序校验缺陷；扩展 [notification-delivery.ts](../../apps/sage-shell/src/main/notification/notification-delivery.ts)、[notification-runtime.ts](../../apps/sage-shell/src/main/notification/notification-runtime.ts) 与 [session-ux-wiring.ts](../../apps/sage-shell/src/main/session/session-ux-wiring.ts)（`dispatchAttentionDeepLink`）；新建 [sidebar-attention.tsx](../../apps/sage-shell/src/product/app/desktop/ui/sidebar-attention.tsx) 与 [use-attention-deeplink.ts](../../apps/sage-shell/src/product/app/desktop/session/use-attention-deeplink.ts) 接入侧栏「等你处理 n」、任务行 `待确认`/`待回答`/`没有完成` 徽标与 Action Dock 聚焦，并通过 [cux-phase-c-attention-preset-steer.spec.ts](../../apps/sage-shell/test/cux-phase-c-attention-preset-steer.spec.ts) 与 [cux-phase-c-attention-steer-ui.spec.tsx](../../apps/sage-shell/test/product-app/cux-phase-c-attention-steer-ui.spec.tsx) 验证跨任务聚合排序、通知深链及 A12 未接通 MCP 零工具泄漏与「即将推出」诚实文案。
 - **实施方案**：
   1. 新增 `GET /.sage/attention` 跨 matter 汇总 pending 审批、澄清、失败。
   2. 侧栏顶部新增 `等你处理 n` 固定入口（`n=0` 隐藏）与任务行语义徽标（待确认 / 待回答 / 没有完成），按「审批 → 澄清 → 失败」排序。
@@ -288,22 +289,24 @@ Phase C（实时与跨会话波 · L2 串行合入）：
 - **Red → Green**：跨任务计数组合准确，处理后 ≤ 1 轮询周期更新，通知深链直达可截图验证。
 - **锁点**：L1（可能）、L2（串行第 3 位）、L3。
 
-### CUX-16 · 首轮选专家服务端持久化与标题重命名路由对齐复核（B6 + C14 复核）
+### CUX-16 · 首轮选专家服务端持久化与标题重命名路由对齐复核（B6 + C14 复核 · 已完成 `done` · 2026-12-02）
 
 - **依赖**：CUX-03（并在 L2 排在 CUX-15 之后）。
 - **对应**：规格 §6（#1, #13）、§8.1（C11）；原 `C17` + `C14` 复核。
 - **允许文件**：`M/session/session-prompt-*.ts`、`M/main-session-ux-wiring.ts`、`AS/contracts.ts`、`AS/route-skeleton.ts`、L2 两表、`P/composer/composer-expert-picker.tsx`、`S/session-transport.ts`。
+- **交付证据（[ADR-0602](../adr/ADR-0602.md) D2）**：`POST /.sage/session/send` 放行可选 `agentPreset`（正则与 `<= 4096B` 限制），[session-channel.ts](../../apps/sage-shell/src/main/session/session-channel.ts) `ensureSessionTracked`（`1,035 < 1,060` 行）仅在首轮创建持久化 `activePresetId` 并忽略二轮切换/剥离遗留前缀；前端经 [session-transport.ts](../../apps/sage-shell/src/product/app/desktop/session/session-transport.ts)、[use-quick-start.ts](../../apps/sage-shell/src/product/app/desktop/composer/use-quick-start.ts) 直接 JSON 传参且已建会话在 [composer-expert-picker.tsx](../../apps/sage-shell/src/product/app/desktop/composer/composer-expert-picker.tsx) / [composer-bindings-row.tsx](../../apps/sage-shell/src/product/app/desktop/composer/composer-bindings-row.tsx) / [composer-context-extras.tsx](../../apps/sage-shell/src/product/app/desktop/composer/composer-context-extras.tsx) 锁为只读（「专家在任务开始时确定」）；[session-ux-wiring.ts](../../apps/sage-shell/src/main/session/session-ux-wiring.ts) 完成 `sessionTitle` <-> `matterAdminRename` 双端标题同步并补齐双侧单测。
 - **实施方案**：
   1. `/.sage/session/send` 支持可选 `agentPreset`，仅在 `ensureSession` 首次创建时写入绑定（不依赖前端拼接 `[@preset:xxx]` 前缀，后端保留兼容）；创建后后续轮次忽略变更，输入框「专家」入口锁为只读并提示「专家在任务开始时确定」（C11）。
   2. 复核 `X-C14` 已接线的 `POST /.sage/session/title` 在新主列顶栏与侧栏任务树的双端同步一致性，补齐缺失边界单测。
 - **Red → Green**：请求体 ≤ 4096 字节；第二轮切换 `agentPreset` 被服务端忽略且返回原值；标题修改侧栏/顶栏实时同步。
 - **锁点**：L2（串行第 4 位）、L3。
 
-### CUX-17 · 运行中「插话」模式切换（B7）
+### CUX-17 · 运行中「插话」模式切换（B7 · 已完成 `done` · 2026-12-02）
 
 - **依赖**：CUX-08。
 - **对应**：规格 §6（#13）；原 `C18`。
 - **允许文件**：`P/composer/desktop-composer.tsx`、`P/composer/composer-state.ts`、`S/session-transport.ts`、对应单测。
+- **交付证据（[ADR-0602](../adr/ADR-0602.md) D3）**：抽离 [composer-chip-strip.tsx](../../apps/sage-shell/src/product/app/desktop/composer/composer-chip-strip.tsx) 将 [desktop-composer.tsx](../../apps/sage-shell/src/product/app/desktop/composer/desktop-composer.tsx) 降至 `755 < 800` 行；运行且未暂停且草稿非空时并行渲染「插话」（`data-composer-action="steer"`）与「追加到队列」，经 `midTurnFollowup` 走 `mode: 'steer'`，暂停态与空闲态隐藏「插话」，队列 `position: 'steering'` 行渲染 `插队` 徽标与不可编辑锁，前后端单测全绿。
 - **实施方案**：任务运行且输入非空时，发送区主按钮为「加入队列」，副按钮出现「插话」（发送 `mode: 'steer'`）；排队条显示 `插队` 徽标与锁定提示；暂停态隐藏「插话」。
 - **Red → Green**：`steer` 被 accepted 后下一轮模型上下文包含该输入；暂停态不渲染插话按钮。
 - **锁点**：L3。

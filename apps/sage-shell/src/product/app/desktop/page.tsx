@@ -8,6 +8,8 @@ import { WorkspacePage } from './workspace/workspace-and-matter-pages.js'
 export { ExtensionsPage, SearchPage } from './knowledge/monitor-and-search-pages.js'
 import { ExtensionsPage, SearchOverlay } from './knowledge/monitor-and-search-pages.js'
 import { ReadStatus, Sidebar, sidebarMatterGroups, workspaceSummaryOf, type DesktopAccountState } from './desktop-sidebar-shell.js'
+import { useDesktopAttention } from './ui/sidebar-attention.js'
+import { useAttentionDeepLink } from './session/use-attention-deeplink.js'
 export type { DesktopAccountState }
 import { HomeContent } from './desktop-home-content.js'
 import { useQuickStart } from './composer/use-quick-start.js'
@@ -220,10 +222,13 @@ export function DesktopPage({
     && accountRead.kind === 'read' && accountRead.state.auth === 'signed-in'
   // C1: a directory picked via 资料→添加文件夹 becomes the next matter's default workspace
   // at kickoff — the session's cwd is fixed at creation, so the choice only counts pre-session.
+  const selectedPresetId = activeExpert === null ? undefined : (EXPERT_PRESET_BUNDLES[activeExpert.id]?.presetId ?? activeExpert.id)
+  const expertLocked = session !== undefined && !composing && session.context.sessionId !== null
   const workspacePick = useComposerWorkspacePick({ sessionActive: session !== undefined && !composing, setNotice })
   const { begin: beginQuickStart, view: quickStartView } = useQuickStart({
     state, session, actOnSession, refreshNow, setNotice,
     pendingWorkspace: workspacePick.pendingWorkspace, clearWorkspacePick: workspacePick.clearWorkspacePick,
+    ...(selectedPresetId === undefined ? {} : { agentPreset: selectedPresetId }),
   })
   const sessionKey = session?.context.matterRef ?? null
   useEffect(() => { setComposeNew(false) }, [sessionKey])
@@ -468,6 +473,8 @@ export function DesktopPage({
   const searchTrigger = useRef<HTMLButtonElement>(null)
   const boundWorkspace = workspaceSummaryOf(state)
   const boundWorkspaceTitle = boundWorkspace.bound ? boundWorkspace.title : undefined
+  const attention = useDesktopAttention(state, accountRead.kind === 'read' && accountRead.state.auth === 'signed-in' && onboardingGate !== 'show')
+  const onSelectAttention = useAttentionDeepLink({ openMatter: openMatterFromRoster, activeMatterRef: activeMatterId, onShowTaskSurface: () => { setComposeNew(false); setPage('新任务') } })
   const availableWorkspaces = state.kind === 'read' && state.workspaces?.state === 'read'
     ? state.workspaces.entries.map((entry) => ({ workspaceId: entry.workspaceId, title: entry.title }))
     : []
@@ -507,7 +514,7 @@ export function DesktopPage({
       onFinished={() => { setOnboardingFinished(true); setOnboardingGate('hide') }} onConfigureModels={() => navigate('账号与设置', 'models')} />
   }
   return <div className="sage-desktop product-window" data-desktop-read={state.kind} data-content-width={prefVals?.contentWidth ?? 'standard'} data-font-style={prefVals?.fontStyle ?? 'sans'} data-terminal-theme={prefVals?.terminalTheme ?? 'follow'} data-icon-appearance={prefVals?.iconAppearance ?? 'system'} data-file-icons={prefVals?.fileIcons ?? 'product'} data-sage-language={prefVals?.language ?? 'zh'}>
-    <Sidebar page={page} navigate={navigate} account={{ read: accountRead, busy: accountBusy, onAction: actOnAccount, onRefresh: refreshAccount }} preferences={preferencesController} searchTrigger={searchTrigger} {...(boundWorkspace.bound ? { workspaceId: boundWorkspace.workspaceId } : {})} {...(boundWorkspaceTitle === undefined ? {} : { workspaceTitle: boundWorkspaceTitle })} {...(state.kind === 'read' && state.monitor !== undefined ? { monitor: state.monitor } : {})} {...(state.kind === 'read' && state.readoutDiagnostics !== undefined ? { diagnostics: state.readoutDiagnostics } : {})} onOpenUsage={() => navigate('用量与账单')} {...(state.kind === 'read' && state.matterList?.state === 'read' ? { inboxCount: state.matterList.counts.action, inProgressCount: state.matterList.counts.inProgress } : {})} {...(sidebarGroups === undefined ? {} : { matterGroups: sidebarGroups })} {...(sidebarOpenMatter === undefined ? {} : { onOpenMatter: sidebarOpenMatter })} onOpenWorkspace={(workspaceId) => { setSelectedWorkspaceId(workspaceId); setSearchOpen(false); setPage('工作区') }}
+    <Sidebar page={page} navigate={navigate} account={{ read: accountRead, busy: accountBusy, onAction: actOnAccount, onRefresh: refreshAccount }} preferences={preferencesController} searchTrigger={searchTrigger} {...(boundWorkspace.bound ? { workspaceId: boundWorkspace.workspaceId } : {})} {...(boundWorkspaceTitle === undefined ? {} : { workspaceTitle: boundWorkspaceTitle })} {...(state.kind === 'read' && state.monitor !== undefined ? { monitor: state.monitor } : {})} {...(state.kind === 'read' && state.readoutDiagnostics !== undefined ? { diagnostics: state.readoutDiagnostics } : {})} onOpenUsage={() => navigate('用量与账单')} {...(state.kind === 'read' && state.matterList?.state === 'read' ? { inboxCount: state.matterList.counts.action, inProgressCount: state.matterList.counts.inProgress } : {})} attention={attention} onSelectAttention={onSelectAttention} {...(sidebarGroups === undefined ? {} : { matterGroups: sidebarGroups })} {...(sidebarOpenMatter === undefined ? {} : { onOpenMatter: sidebarOpenMatter })} onOpenWorkspace={(workspaceId) => { setSelectedWorkspaceId(workspaceId); setSearchOpen(false); setPage('工作区') }}
       onWorkspaceMutate={async (request) => { const outcome = await mutateDesktopWorkspace(request); if (outcome.state === 'settled') refreshNow(); return outcome }}
       onNewInWorkspace={(_wsKey, label) => { setComposeNew(true); setNotice(`已定位工作区「${label}」，输入目标后即可开始。`); setPage('新任务') }}
       onMatterAction={createSidebarMatterAction(refreshNow)} onMatterBatch={createSidebarMatterBatch(refreshNow)} />
@@ -764,8 +771,8 @@ export function DesktopPage({
           executing={session?.execution === 'executing'} paused={session?.paused === true} contextUsage={session?.contextUsage ?? null} {...(state.kind === 'read' && state.localTokenLimits !== undefined ? { localTokenLimits: state.localTokenLimits } : {})} workspaceRoot={session?.context.workspaceRoot}
           approvals={session?.approvals ?? null} clarifications={session?.clarifications ?? null} {...(state.kind === 'read' && state.usage !== undefined ? { usage: state.usage } : {})} onOpenBilling={() => navigate('用量与账单')} onDockSettled={() => refreshNow()}
           {...(session === undefined ? {} : { onAnswerApproval: (requestId, outcome, grantScopes) => runSessionControl(() => answerDesktopApproval(session.context.matterRef, requestId, outcome, grantScopes)), onWithdrawApproval: (requestId) => runSessionControl(() => withdrawDesktopApproval(session.context.matterRef, requestId)), onAnswerClarification: (requestId, answers: readonly DesktopClarificationAnswer[]) => runSessionControl(() => answerDesktopClarification(session.context.matterRef, requestId, answers)) })}
-          onAction={(kind) => kind === 'send' && taskSurface && (session === undefined || composing) && canQuickStart ? beginQuickStart(draft) : actOnSession(kind)}
-          modelRoutesController={modelRoutesController} onConfigureModels={() => navigate('账号与设置', 'models')}
+          onAction={(kind, actionOpts) => kind === 'send' && taskSurface && (session === undefined || composing) && canQuickStart ? beginQuickStart(draft) : actOnSession(kind, { ...(actionOpts ?? {}), ...(!expertLocked && selectedPresetId !== undefined ? { agentPreset: selectedPresetId } : {}) })}
+          expertLocked={expertLocked} modelRoutesController={modelRoutesController} onConfigureModels={() => navigate('账号与设置', 'models')}
           {...(catalogDefault !== undefined ? { catalogDefault } : {})}
           {...(state.kind === 'read' && state.inputSelections !== undefined ? { inputSelections: state.inputSelections } : {})}
           {...(state.kind === 'read' && state.sessionPlanMode !== undefined ? { sessionPlanMode: state.sessionPlanMode } : {})}

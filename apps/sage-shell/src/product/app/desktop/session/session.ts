@@ -286,7 +286,9 @@ export interface DesktopSideChats {
   readonly items: readonly DesktopSideChat[]
 }
 
-export type DesktopSessionAction = { readonly kind: 'send'; readonly text: string } | { readonly kind: 'stop' | 'resume' }
+export type DesktopSessionAction =
+  | { readonly kind: 'send'; readonly text: string; readonly mode?: 'queue' | 'steer'; readonly agentPreset?: string }
+  | { readonly kind: 'stop' | 'resume' }
 export type DesktopSessionOutcome =
   | { readonly kind: 'accepted'; readonly sessionId: string; readonly requestId: string }
   | { readonly kind: 'deferred'; readonly itemId: string }

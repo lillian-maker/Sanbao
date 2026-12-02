@@ -67,9 +67,17 @@ const typeDraft = async (container: HTMLElement, text: string) => {
 beforeEach(() => { vi.unstubAllGlobals() })
 afterEach(() => { for (const cleanup of cleanups.splice(0)) cleanup(); vi.unstubAllGlobals() })
 
+const preSessionPayload = () => payloadWith({
+  state: 'no-session',
+  sessionId: null,
+  transcript: [],
+  reply: { text: null, endKind: null, failed: false, actions: [] },
+  lastTurnEnd: null,
+})
+
 describe('composer v2 bindings row', () => {
   it('renders 主责/模型 bindings with honest defaults and no ring without a projection', async () => {
-    const container = await mountOverFetch(desktopSessionPayload())
+    const container = await mountOverFetch(preSessionPayload())
     const bindings = container.querySelector('.composer-bindings')
     expect(bindings).not.toBeNull()
     expect(bindings!.textContent).toContain('主责：Sage 助手（自动）')
@@ -152,7 +160,7 @@ describe('composer v2 bindings row', () => {
 
 describe('composer v2 expert entry and picker', () => {
   it('opens the roster from the 专家 chip, picks an expert into chip + binding + placeholder', async () => {
-    const container = await mountOverFetch(desktopSessionPayload())
+    const container = await mountOverFetch(preSessionPayload())
     const input = container.querySelector<HTMLTextAreaElement>('textarea[aria-label="任务输入"]')!
     expect(input.placeholder).toBe('描述你想完成的任务…')
 
@@ -172,7 +180,7 @@ describe('composer v2 expert entry and picker', () => {
   })
 
   it('filters the roster by the search box and clears back to 自动 from the binding', async () => {
-    const container = await mountOverFetch(desktopSessionPayload())
+    const container = await mountOverFetch(preSessionPayload())
     await click(composerControl(container, '专家'))
     const menu = container.querySelector<HTMLElement>('[role="menu"][aria-label="选择主责专家"]')!
     const search = menu.querySelector<HTMLInputElement>('input[aria-label="搜索专家"]')!
@@ -239,7 +247,7 @@ describe('composer v2 morphing primary control (C1)', () => {
 
 describe('composer v2 chips discipline', () => {
   it('renders no chips row until something is actually selected', async () => {
-    const container = await mountOverFetch(desktopSessionPayload())
+    const container = await mountOverFetch(preSessionPayload())
     expect(container.querySelector('.composer-chips')).toBeNull()
     await click(composerControl(container, '专家'))
     await click(control(container.querySelector<HTMLElement>('[role="menu"][aria-label="选择主责专家"]')!, '选择专家 望野'))

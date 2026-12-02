@@ -178,6 +178,8 @@ describe('matter projection slot (WT-02D.1)', () => {
       'artifactWindowOpen',
       // T7: the attachment thumbnail read (sealed image bytes behind local-system admission).
       'attachmentThumbnail',
+      // CUX-15: cross-matter attention aggregation behind local-system read admission.
+      'attentionRead',
       // R11: the automation write (definitions, run ledger and scheduler ride the state slot).
       'automationWrite',
       'batchMatters',

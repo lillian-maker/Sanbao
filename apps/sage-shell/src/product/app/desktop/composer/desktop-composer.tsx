@@ -2,10 +2,10 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { adoptDesktopAttachmentBlob, cancelDesktopAttachment, pickDesktopAttachments, uploadDesktopAttachment, type DesktopAttachmentItem, type DesktopAttachmentStatus } from './attachments.js'
 import type { DesktopInputPlugin, DesktopInputSelections, DesktopInputSkill, DesktopLocalTokenLimits, DesktopReadoutKnowledge, DesktopSessionPlanMode } from '../client/client.js'
 import { ComposerBindingsRow } from './composer-bindings-row.js'
+import { ComposerChipStrip } from './composer-chip-strip.js'
 import { ComposerHints } from './composer-hints.js'
 import type { DesktopContextUsage } from '../session/session-compaction.js'
-import { ComposerExpertChip, ComposerModeChip, ComposerPluginChip, ComposerSkillChip } from './composer-context-extras.js'
-import { ComposerKnowledgeChips, useComposerKnowledgeState } from './composer-knowledge-chips.js'
+import { useComposerKnowledgeState } from './composer-knowledge-chips.js'
 import { ComposerExpertEntry } from './composer-expert-picker.js'
 import { ComposerInputsEntry } from './composer-inputs-entry.js'
 import { ComposerMaterialsEntry } from './composer-materials-entry.js'
@@ -13,16 +13,15 @@ import { ComposerPreSendPreviewBar, ComposerSlashMenu } from './composer-slash-a
 import { composerStateOf, composerStatusLineOf } from './composer-state.js'
 import type { Page } from '../desktop-home-content.js'
 import type { ExpertRecord } from '../../../expert-registry.generated.js'
-import { EXPERT_PRESET_BUNDLES } from '../../../experts/expert-skill-bundles.js'
-import { expertRuntimeState, type DesktopExpertRoster } from '../experts/expert-runtime-state.js'
+import type { DesktopExpertRoster } from '../experts/expert-runtime-state.js'
 import { makeWorkspaceRulesInjector } from './composer-workspace-rules.js'
 import { Icon } from '../ui/icons.js'
 import type { ModelRoutesController } from '../settings/model-routes.js'
-import { ALL_CROSS_BORDER_RELAY_STORIES, buildCrossBorderGoalConvergence, buildCrossBorderLoopSchedule, buildCrossBorderSpecContract, buildCrossBorderWakerFlow, CROSS_BORDER_RELAY_STORIES, computeCrossBorderMargin, computeVolumetricShipping, deriveExpertDeliverableWorkflow, distillCrossBorderMemoryDream, evaluateBetterHarnessAudit, evaluateCrossBorderTeamInsights, evaluateMatterOutcomeRubric, evaluateUltraReviewTriad, formatSlashCommandHelpMarkdown, generateTieredQuotationCsv, optimizeCrossBorderPrompt, scanListingCompliance, SLASH_COMMAND_REGISTRY, type ExtendedRelayStoryId } from '../../../commerce/overseas-commerce-engine.js'
+import { ALL_CROSS_BORDER_RELAY_STORIES, buildCrossBorderGoalConvergence, buildCrossBorderLoopSchedule, buildCrossBorderSpecContract, buildCrossBorderWakerFlow, CROSS_BORDER_RELAY_STORIES, computeCrossBorderMargin, computeVolumetricShipping, distillCrossBorderMemoryDream, evaluateBetterHarnessAudit, evaluateCrossBorderTeamInsights, evaluateMatterOutcomeRubric, evaluateUltraReviewTriad, formatSlashCommandHelpMarkdown, generateTieredQuotationCsv, optimizeCrossBorderPrompt, scanListingCompliance, SLASH_COMMAND_REGISTRY, type ExtendedRelayStoryId } from '../../../commerce/overseas-commerce-engine.js'
 import { switchDesktopPlanMode } from '../session/plan-mode.js'
 import { createDesktopPlan } from '../session/plans.js'
 import { estimateSessionUsageLedger, evaluateModelRoutingMatrix } from '../../../models/relay-hub-engine.js'
-import { clearDesktopInput, selectDesktopInput } from '../session/session-family.js'
+import { selectDesktopInput } from '../session/session-family.js'
 import { explainRefusal } from '../ui/reason-copy.js'
 import { SUBMIT_GATE_LABEL, type DesktopQueue, type DesktopSubmitGate } from '../session/session.js'
 import { readPreferredSendShortcut } from '../settings/settings-view.js'
@@ -34,7 +33,7 @@ export function receiptCode(value: unknown): string | null {
 }
 
 
-export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy, uncertain, hasSession, executing, paused, contextUsage, localTokenLimits, workspaceRoot, onAction, modelRoutesController, catalogDefault, onConfigureModels, matterRef, canSubmit, submitBlocked, inputSelections, sessionPlanMode, attachments, activeExpert, expertRoster, onClearExpert, onPickExpert, onRefreshState, observedArtifactCount = 0, acceptedPlanStepCount = 0, queue, onAddWorkspace, pendingWorkspace = null, onClearWorkspacePick, sessionCommands, sessionGoal, sessionColumn = false, readoutKnowledge, pendingKnowledgeBaseIds, onClearPendingKnowledgeBaseIds, initialSelection = null, restoreFocusOnMount = false, onSelectionTrack }: {
+export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy, uncertain, hasSession, executing, paused, contextUsage, localTokenLimits, workspaceRoot, onAction, modelRoutesController, catalogDefault, onConfigureModels, matterRef, canSubmit, submitBlocked, inputSelections, sessionPlanMode, attachments, activeExpert, expertRoster, expertLocked = false, onClearExpert, onPickExpert, onRefreshState, observedArtifactCount = 0, acceptedPlanStepCount = 0, queue, onAddWorkspace, pendingWorkspace = null, onClearWorkspacePick, sessionCommands, sessionGoal, sessionColumn = false, readoutKnowledge, pendingKnowledgeBaseIds, onClearPendingKnowledgeBaseIds, initialSelection = null, restoreFocusOnMount = false, onSelectionTrack }: {
   readonly draft: string; readonly changeDraft: (text: string) => void
   readonly notice: string; readonly setNotice: (text: string) => void; readonly navigate: (page: Page) => void
   readonly busy: boolean; readonly uncertain: boolean; readonly hasSession: boolean
@@ -43,7 +42,7 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
   readonly workspaceRoot: string | undefined
   /** P7-O3: real workspace title from the active context link; undefined = not yet bound. */
   /** P7-O3: real run-mode label from the active context; undefined = not yet read. */
-  readonly onAction: (kind: 'send' | 'stop' | 'resume') => Promise<void>
+  readonly onAction: (kind: 'send' | 'stop' | 'resume', options?: { readonly mode?: 'queue' | 'steer' }) => Promise<void>
   /** ADR-0340: the composer model selector's catalog/default port. */
   readonly modelRoutesController: ModelRoutesController
   /** P7-O4: the default model name read at mount for the first-screen label. */
@@ -63,6 +62,8 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
   readonly activeExpert?: ExpertRecord | null
   /** A09 D21: the live preset roster; absent keeps every expert badge at 未核验. */
   readonly expertRoster?: DesktopExpertRoster
+  /** C11 / CUX-16: lock the expert selector read-only once the task session starts. */
+  readonly expertLocked?: boolean
   readonly onClearExpert?: () => void
   /** Figma 专家 entry + 主责 binding: pick writes the same activeExpert slot the chip clears. */
   readonly onPickExpert?: (expert: ExpertRecord | null) => void
@@ -516,12 +517,6 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
       return
     }
     if (expandSlashCommand(draft)) { return }
-    if (activeExpert !== undefined && activeExpert !== null) {
-      const pid = EXPERT_PRESET_BUNDLES[activeExpert.id]?.presetId
-      if (pid !== undefined && !/(?:推荐挂载专属技能包 \[|\[\s*@(?:preset|expert):)([a-z0-9-]+)\]/iu.test(draft)) {
-        changeDraft(`[@preset:${pid}] ${draft}`)
-      }
-    }
     const pendingCandidates = visibleAttachments.filter((item) => item.stage === 'candidate')
     if (pendingCandidates.length > 0 && matterRef !== undefined && workspaceRoot !== undefined) {
       void (async () => {
@@ -597,72 +592,29 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
           const cur = draft.trimStart(); expandSlashCommand(cur.startsWith(item.command + ' ') ? cur : item.command); focusInput()
         }} />
       </div>}
-      {(mode !== null || skill !== null || plugin !== null || (activeExpert !== undefined && activeExpert !== null) || visibleAttachments.length > 0 || pendingWorkspace !== null || (sessionGoal !== undefined && sessionGoal !== null) || kb.selectedItems.length > 0) && <div className="composer-chips">
-        {/* T12 GoalBar: the durable goal's own facts (objective + phase + rounds) — read-only,
-            writes stay with the /goal command, never duplicated here. */}
-        {sessionGoal !== undefined && sessionGoal !== null && <span className="composer-mode-chip composer-goal-chip" aria-label={`目标 ${sessionGoal.objective}`} title={`${sessionGoal.objective}（阶段 ${sessionGoal.phase}${sessionGoal.roundsStarted === null ? '' : `，第 ${String(sessionGoal.roundsStarted)}${sessionGoal.maxGoalRounds === null ? '' : `/${String(sessionGoal.maxGoalRounds)}`} 轮`}${sessionGoal.activation === null ? '' : `，${sessionGoal.activation === 'armed' ? '续行已就绪' : '续行已暂停'}`}）`}>
-          <Icon name="bolt" size={16} />{sessionGoal.objective.length <= 60 ? sessionGoal.objective : `${sessionGoal.objective.slice(0, 57)}…`}
-          <small className="composer-site-tag">{sessionGoal.phase}</small>
-        </span>}
-        {pendingWorkspace !== null
-          ? <span className="composer-mode-chip" aria-label={`工作区 ${pendingWorkspace.title}`} title={pendingWorkspace.path}>
-            <Icon name="folder" size={16} />{pendingWorkspace.title}
-            <small className="composer-site-tag">新任务工作区</small>
-            {onClearWorkspacePick !== undefined
-              ? <button type="button" aria-label={`移除工作区 ${pendingWorkspace.title}`} onClick={onClearWorkspacePick}><Icon name="close" size={12} /></button>
-              : null}
-          </span>
-          : null}
-        {activeExpert !== undefined && activeExpert !== null && <ComposerExpertChip expert={activeExpert} {...(EXPERT_PRESET_BUNDLES[activeExpert.id] === undefined ? {} : { presetId: EXPERT_PRESET_BUNDLES[activeExpert.id]!.presetId })} runtimeState={expertRuntimeState(activeExpert.id, expertRoster)} onRemove={() => { onClearExpert?.(); focusInput() }} onCreatePlan={() => {
-          const wf = deriveExpertDeliverableWorkflow(activeExpert)
-          const tplBlock = `【${wf.planTitle} · 交付物模板 ${wf.deliverableName}】\n${wf.deliverableTemplate}`
-          changeDraft(draft.trim() === '' ? tplBlock : `${draft}\n\n${tplBlock}`)
-          if (matterRef !== undefined) {
-            void createDesktopPlan({ matterRef, title: wf.planTitle, steps: [...wf.planSteps] }).then((res) => {
-              if (res.kind === 'ok') {
-                setNotice(`已为当前事项创建「${wf.planTitle}」（${res.planId}），并填入交付物模板「${wf.deliverableName}」。`)
-                onRefreshState?.()
-              } else {
-                setNotice(res.kind === 'refused'
-                  ? `已将「${wf.deliverableName}」模板填入草稿，${explainRefusal('计划创建未生效', res.code)}`
-                  : `已将「${wf.deliverableName}」模板填入草稿，计划创建结果未知——请在编排页核对。`)
-              }
-            })
-          } else {
-            setNotice(`已将「${wf.planTitle}」与交付物模板「${wf.deliverableName}」填入草稿。`)
-          }
-          focusInput()
-        }} />}
-        {mode !== null && <ComposerModeChip mode={mode} {...(sessionPlanMode === undefined ? {} : { planMode: sessionPlanMode })} onClose={closeMode} />}
-        {skill !== null && <ComposerSkillChip skill={skill} onRemove={() => { const removed = skill.name; setSkill(null); focusInput(); if (hasSession) { void clearDesktopInput('skill', removed).then(() => onRefreshState?.()) } }} />}
-        {inputSelections?.state === 'read'
-          ? inputSelections.selected
-            .filter((s) => s.kind === 'skill' && s.ref !== skill?.name)
-            .map((s) => <ComposerSkillChip key={`sel-sk:${s.ref}`} skill={{ name: s.ref, description: null, source: 'user', provider: 'local', userInvocable: true, modelInvocable: true }} onRemove={() => { focusInput(); void clearDesktopInput('skill', s.ref).then(() => onRefreshState?.()) }} />)
-          : null}
-        {plugin !== null && <ComposerPluginChip plugin={plugin} onRemove={() => { const removed = plugin.identity; setPlugin(null); focusInput(); if (hasSession) { void clearDesktopInput('plugin', removed).then(() => onRefreshState?.()) } }} />}
-        {inputSelections?.state === 'read'
-          ? inputSelections.selected
-            .filter((s) => s.kind === 'plugin' && s.ref !== plugin?.identity)
-            .map((s) => <ComposerPluginChip key={`sel-pl:${s.ref}`} plugin={{ identity: s.ref, version: null, digestShort: null }} onRemove={() => { focusInput(); void clearDesktopInput('plugin', s.ref).then(() => onRefreshState?.()) }} />)
-          : null}
-        {visibleAttachments.map((att) => <span key={att.itemId} className="composer-mode-chip" aria-label={`附件 ${att.name}`} data-attachment-stage={att.stage}
-          {...(att.code === null || att.code === undefined ? {} : { 'data-reason': att.code })}>
-          <Icon name="file" size={16} />{att.name}
-          <small className="composer-site-tag">
-            {att.stage === 'candidate' ? '待上传'
-              : att.stage === 'uploading' ? `上传中${att.sentBytes === null ? '' : ` ${String(att.sentBytes)}B`}`
-              : att.stage === 'stored' ? '已就绪（随下条消息发送）'
-              : att.stage === 'source-changed' ? '源文件已变更，请重新选择后再上传'
-              : '上传失败，可点「上传」重试'}
-          </small>
-          {(att.stage === 'candidate' || att.stage === 'failed') && matterRef !== undefined && workspaceRoot !== undefined
-            ? <button type="button" className="text-button" aria-label={`上传附件 ${att.name}`} disabled={attBusyId !== null} onClick={() => { void uploadAttachmentItem(att.itemId) }}>上传</button>
-            : null}
-          <button type="button" aria-label={`取消附件 ${att.name}`} disabled={attBusyId !== null} onClick={() => { void cancelAttachmentItem(att.itemId, att.name) }}><Icon name="close" size={12} /></button>
-        </span>)}
-        <ComposerKnowledgeChips items={kb.selectedItems} onToggleBase={kb.toggleBase} />
-      </div>}
+      <ComposerChipStrip
+        mode={mode} closeMode={closeMode}
+        {...(sessionPlanMode === undefined ? {} : { sessionPlanMode })}
+        skill={skill} clearLocalSkill={() => setSkill(null)}
+        plugin={plugin} clearLocalPlugin={() => setPlugin(null)}
+        {...(inputSelections === undefined ? {} : { inputSelections })}
+        {...(activeExpert === undefined ? {} : { activeExpert })}
+        {...(expertRoster === undefined ? {} : { expertRoster })}
+        expertLocked={expertLocked}
+        {...(onClearExpert === undefined ? {} : { onClearExpert })}
+        visibleAttachments={visibleAttachments} attBusyId={attBusyId}
+        {...(matterRef === undefined ? {} : { matterRef })}
+        {...(workspaceRoot === undefined ? {} : { workspaceRoot })}
+        onUploadAttachment={(itemId) => { void uploadAttachmentItem(itemId) }}
+        onCancelAttachment={(itemId, name) => { void cancelAttachmentItem(itemId, name) }}
+        pendingWorkspace={pendingWorkspace}
+        {...(onClearWorkspacePick === undefined ? {} : { onClearWorkspacePick })}
+        {...(sessionGoal === undefined ? {} : { sessionGoal })}
+        kbSelectedItems={kb.selectedItems} onToggleKb={kb.toggleBase}
+        hasSession={hasSession} draft={draft} changeDraft={changeDraft} setNotice={setNotice}
+        {...(onRefreshState === undefined ? {} : { onRefreshState })}
+        focusInput={focusInput}
+      />
       <textarea ref={inputRef} aria-label="任务输入" placeholder={activeExpert !== undefined && activeExpert !== null ? `回复${activeExpert.alias}，或补充要求…` : '描述你想完成的任务…'} value={draft}
         onPaste={(event) => {
           const files = [...event.clipboardData.files]
@@ -739,7 +691,7 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
           {...(onAddWorkspace === undefined ? {} : { onAddWorkspace })}
           {...(hasSession ? { addWorkspaceDisabledReason: '会话的工作目录在创建时确定；如需使用其他目录，请新建任务。' } : {})}
           knowledgeItems={kb.items} activeExpertName={activeExpert?.alias ?? null} onToggleKnowledgeBase={kb.toggleBase} />
-        {onPickExpert === undefined ? null : <ComposerExpertEntry current={activeExpert} onPick={onPickExpert} presetRoster={expertRoster} onPickTeam={(team) => { const tag = `[@team:${team.teamId}] @团队:${team.name} `; changeDraft(draft.trim() === '' ? tag : `${tag}${draft}`); setNotice(`已载入协同团队「${team.name}」（${String(team.memberRefs.length)} 位专家），输入目标后即可交办。`); focusInput() }}
+        {onPickExpert === undefined ? null : <ComposerExpertEntry current={activeExpert} onPick={onPickExpert} presetRoster={expertRoster} locked={expertLocked} onPickTeam={(team) => { const tag = `[@team:${team.teamId}] @团队:${team.name} `; changeDraft(draft.trim() === '' ? tag : `${tag}${draft}`); setNotice(`已载入协同团队「${team.name}」（${String(team.memberRefs.length)} 位专家），输入目标后即可交办。`); focusInput() }}
           open={openEntry === 'expert'} onOpenChange={(next) => setOpenEntry(next ? 'expert' : null)} />}
         <ComposerInputsEntry open={openEntry === 'inputs'} onOpenChange={(next) => setOpenEntry(next ? 'inputs' : null)}
           {...(inputSelections === undefined ? {} : { inputSelections })} navigate={navigate} onRefresh={onRefreshState}
@@ -763,9 +715,14 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
               onClick={() => { void onAction('resume') }}><Icon name="progress" size={18} /></button>
           }
           if (kind === 'queue') {
-            return <button type="button" className="send-button" data-composer-action="queue"
-              aria-label="追加到队列" title="执行中 · 追加到队列" disabled={busy || uncertain}
-              onClick={() => { void onAction('send') }}><Icon name="arrow" size={18} /></button>
+            return <span className="composer-send-group">
+              <button type="button" className="composer-steer-button" data-composer-action="steer"
+                aria-label="插话" title="立即插话（下一推理步插入）" disabled={busy || uncertain}
+                onClick={() => { void onAction('send', { mode: 'steer' }) }}>插话</button>
+              <button type="button" className="send-button" data-composer-action="queue"
+                aria-label="追加到队列" title="执行中 · 追加到队列" disabled={busy || uncertain}
+                onClick={() => { void onAction('send', { mode: 'queue' }) }}><Icon name="arrow" size={18} /></button>
+            </span>
           }
           if (kind === 'stop') {
             return <button type="button" className="send-button" data-composer-action="stop"
@@ -786,6 +743,7 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
       <ComposerHints contextUsage={contextUsage} localTokenLimits={localTokenLimits ?? null} />
       <ComposerBindingsRow activeExpert={activeExpert}
         {...(onPickExpert === undefined ? {} : { onPickExpert })}
+        expertLocked={expertLocked}
         {...(expertRoster === undefined ? {} : { presetRoster: expertRoster })}
         contextUsage={contextUsage} modelRoutesController={modelRoutesController}
         {...(catalogDefault !== undefined ? { catalogDefault } : {})}

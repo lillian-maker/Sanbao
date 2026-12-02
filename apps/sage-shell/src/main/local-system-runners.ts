@@ -17,6 +17,7 @@ import type {
   ArtifactDiff,
   ArtifactVersionList,
   AttachmentThumbnail,
+  AttentionSummaryView,
   AutomationWriteOutcome,
   AutomationWriteRequest,
   DiagnosticBundle,
@@ -55,6 +56,8 @@ export interface LocalSystemRunnerOptions {
   readonly domainDecide?: (request: DomainTicketWriteRequest) => Promise<DomainTicketWriteOutcome>
   readonly diagnosticsExport?: () => DiagnosticBundle | undefined
   readonly diagnosticsOpenCrashDumps?: () => Promise<DiagnosticsOpenCrashDumpsOutcome>
+  /** CUX-15: cross-matter attention summary read behind device-local admission. */
+  readonly attentionRead?: () => Promise<AttentionSummaryView | undefined> | AttentionSummaryView | undefined
   readonly pickWorkspace?: () => Promise<WorkspacePickOutcome>
   readonly artifactVersions?: (request: { readonly artifactId: string }) => ArtifactVersionList | undefined
   readonly artifactDiff?: (request: {
@@ -575,6 +578,69 @@ export function createDiagnosticsExportRunner(options: LocalSystemRunnerOptions)
           const bundle = options.diagnosticsExport?.()
           if (bundle === undefined) return { state: 'unavailable' as const }
           return { state: 'allowed' as const, value: bundle }
+        },
+        checkPostReadFreshness: async (frameGeneration) => {
+          const frame = options.framePolicySnapshot?.()
+          if (frame === undefined || !frame.ready || frame.contaminated) return { state: 'unavailable' as const }
+          return frame.generation === frameGeneration ? { state: 'allowed' as const } : { state: 'stale' as const }
+        },
+      },
+    })
+    return result.state === 'read'
+      ? serviceJson(result.value, 200)
+      : serviceJson({ code: result.code, stage: result.stage, retryable: result.retryable, correlation: result.correlation }, 200)
+  }
+}
+
+function isNonNegativeSafeInt(value: unknown): value is number {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0
+}
+
+/** CUX-15: strict validator for cross-matter attention summary payloads. */
+export function isAttentionSummaryView(value: unknown): value is AttentionSummaryView {
+  if (!isRecord(value)) return false
+  if (!hasExactKeys(value, ['counts', 'items', 'state', 'total', 'updatedAt'])) return false
+  if (value.state !== 'read' || !isNonNegativeSafeInt(value.total) || !isCanonicalIsoTimestamp(value.updatedAt)) return false
+  if (!isRecord(value.counts) || !hasExactKeys(value.counts, ['approval', 'clarification', 'failed'])) return false
+  const { approval, clarification, failed } = value.counts
+  if (!isNonNegativeSafeInt(approval) || !isNonNegativeSafeInt(clarification) || !isNonNegativeSafeInt(failed)) return false
+  if (approval + clarification + failed !== value.total) return false
+  if (!Array.isArray(value.items) || value.items.length !== value.total) return false
+  return value.items.every((item) => {
+    if (!isRecord(item) || !hasExactKeys(item, ['kind', 'label', 'matterRef', 'matterTitle', 'requestId', 'updatedAt'])) return false
+    if (item.kind !== 'approval' && item.kind !== 'clarification' && item.kind !== 'failed') return false
+    if (typeof item.matterRef !== 'string' || item.matterRef === '') return false
+    if (typeof item.matterTitle !== 'string' || typeof item.label !== 'string') return false
+    if (item.requestId !== null && (typeof item.requestId !== 'string' || item.requestId === '')) return false
+    return isCanonicalIsoTimestamp(item.updatedAt)
+  })
+}
+
+/** CUX-15 (B5): cross-matter attention summary behind local-system read admission. */
+export function createAttentionReadRunner(options: LocalSystemRunnerOptions): () => Promise<Response> {
+  return async () => {
+    const correlation = options.callerBinding?.correlation ?? randomUUID()
+    const result = await admitLocalSystemRead<AttentionSummaryView>({
+      correlation,
+      unavailableCode: 'attention-unavailable',
+      validatesReadValue: isAttentionSummaryView,
+      ports: {
+        verifyCaller: async () => {
+          const binding = options.callerBinding
+          return binding === undefined || binding === null
+            ? { state: 'unavailable' as const }
+            : { state: 'allowed' as const, value: { bindingRef: binding.correlation } }
+        },
+        verifyFrame: async () => {
+          const frame = options.framePolicySnapshot?.()
+          return frame === undefined || !frame.ready || frame.contaminated
+            ? { state: 'unavailable' as const }
+            : { state: 'allowed' as const, value: { frameGeneration: frame.generation } }
+        },
+        read: async () => {
+          const summary = await options.attentionRead?.()
+          if (summary === undefined) return { state: 'unavailable' as const }
+          return { state: 'allowed' as const, value: summary }
         },
         checkPostReadFreshness: async (frameGeneration) => {
           const frame = options.framePolicySnapshot?.()

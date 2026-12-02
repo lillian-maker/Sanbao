@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "sourceCommit": "eeff8967190815c7b5018f7d11b748818d487d37",
   "denominator": {
-    "expected": 97,
+    "expected": 98,
     "sourcePath": "apps/sage-shell/src/appservice/route-skeleton.ts",
     "constantPattern": "^const SAGE_.*_PATH"
   },
@@ -436,6 +436,36 @@
       ],
       "persistence": "reads no store; opens the main-owned crash-dumps directory in the OS file manager",
       "runtimeLevel": "L3 Electron shell.openPath behind local-system read admission; unavailable-first without its main-owned runner",
+      "runCommand": {
+        "required": false,
+        "actual": false
+      },
+      "localSystemAdmission": {
+        "required": true,
+        "actual": true
+      },
+      "unsupportedOperations": [],
+      "currentAuthority": {
+        "status": "compliant",
+        "mode": "local-system-admission-unavailable-first"
+      }
+    },
+    {
+      "sourceConstant": "SAGE_ATTENTION_PATH",
+      "path": "/.sage/attention",
+      "method": "GET",
+      "classification": "local-system",
+      "policyProfile": "local-system",
+      "operations": [
+        "read"
+      ],
+      "callerBinding": "CB1",
+      "activeContext": "device-local cross-matter attention summary; scans bounded active bound matters for pending approvals, clarifications and failures without requiring an active selection",
+      "providers": [
+        "attentionRead"
+      ],
+      "persistence": "reads main-owned session bindings and live relay waits plus failure ledger",
+      "runtimeLevel": "L4 device-local attention read behind local-system read admission; unavailable-first without its main-owned runner",
       "runCommand": {
         "required": false,
         "actual": false
