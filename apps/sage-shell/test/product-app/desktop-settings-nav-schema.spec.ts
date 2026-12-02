@@ -96,6 +96,7 @@ describe('SUI-04 settings 3+1 nav schema & UsageCompactStatus', () => {
 
     const pendingRoot = await mount(createElement(UsageCompactStatus, { usage: undefined }))
     expect(pendingRoot.querySelector('table')).toBeNull()
-    expect(pendingRoot.textContent).toContain('账号服务接入后开启')
+    expect(pendingRoot.textContent).toContain('云端能力待接入')
+    expect(pendingRoot.textContent).toContain('尚未连接云端商业账户服务')
   })
 })

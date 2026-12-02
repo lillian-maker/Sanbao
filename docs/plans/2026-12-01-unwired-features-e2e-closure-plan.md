@@ -89,7 +89,7 @@ adr: ADR-0590
 | 编号 | 清理目标 | 实码位置 | 动作 |
 | --- | --- | --- | --- |
 | E01 | MCP `SSE（暂不保存）` 废选项 | [mcp-form.tsx](../../apps/sage-shell/src/product/app/desktop/extensions/mcp-form.tsx#L277) | 从 `<select>` 删除；协同 `ADR-0588` |
-| E02 | 无消费 `settingsLeaves` 轮询与孤儿 `mobile-page` | [main/index.ts](../../apps/sage-shell/src/main/index.ts#L1311-L1325)、[settings-leaves.ts](../../apps/sage-shell/src/main/settings/settings-leaves.ts)、[mobile-page.tsx](../../apps/sage-shell/src/product/app/desktop/settings/mobile-page.tsx) | 停止 `/.sage/state` 中生成无消费者字段并移除孤儿文件；手机审批收口至安全设置 |
+| E02 | 无消费 `settingsLeaves` 轮询与孤儿 `mobile-page` | [main/index.ts](../../apps/sage-shell/src/main/index.ts#L1311-L1325)、`settings-leaves.ts`、`mobile-page.tsx` | 停止 `/.sage/state` 中生成无消费者字段并移除孤儿文件；手机审批收口至安全设置 |
 | E03 | 安全页 2 条过时「即将推出」行 | [settings-observed.ts](../../apps/sage-shell/src/product/app/desktop/settings/settings-observed.ts#L153-L154) | 修正为「已开启（出站密钥脱敏 / 工具调用运行前审批）」 |
 | E04 | 扩展「智能体」僵尸 Tab 与专家页 `hidden` 死卡 | [monitor-and-search-pages.tsx](../../apps/sage-shell/src/product/app/desktop/knowledge/monitor-and-search-pages.tsx#L501-L502)、[experts.tsx](../../apps/sage-shell/src/product/app/desktop/experts/experts.tsx#L462-L468) | 下线无运行时契约的僵尸 Tab；删除 `hidden` DOM 死节点 |
 | E05 | 过时「Production leaves it unwired」注释 | [edit-drafts.ts](../../apps/sage-shell/src/main/session/edit-drafts.ts#L71)、[matter-admin.ts](../../apps/sage-shell/src/main/matter/matter-admin.ts#L15) | 更新注释与当前 `main/index.ts` 实装对齐 |

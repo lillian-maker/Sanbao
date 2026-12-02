@@ -742,6 +742,7 @@ export type KnowledgeBaseCreateRequest =
     readonly commerceOperatorsMcpEnabled?: boolean
     readonly companionBrowserEnabled?: boolean
     readonly mobilePairingAction?: 'mint' | 'revoke'
+    readonly mobilePairingAllowLan?: boolean
   }
   | {
     readonly kind: 'base-rename'
@@ -3963,6 +3964,10 @@ export type RuntimeCapabilitiesStatus =
       readonly companionBrowserEnabled: boolean
       readonly pairingCode: string | null
       readonly pairingExpiresAt: string | null
+      readonly pairingAllowLan?: boolean
+      readonly pairingUrl?: string | null
+      readonly pairingLanEnabled?: boolean
+      readonly pairingQrSvg?: string | null
     }
   | { readonly state: 'unavailable'; readonly code: 'runtime-capabilities-unavailable' }
 

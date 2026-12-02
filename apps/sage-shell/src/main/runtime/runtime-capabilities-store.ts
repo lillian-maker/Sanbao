@@ -27,6 +27,7 @@ export interface MobilePairingState {
   readonly enabled: boolean
   readonly pairingCode: string | null
   readonly expiresAt: string | null
+  readonly allowLan?: boolean
 }
 
 export interface RuntimeCapabilitiesConfig {
@@ -48,7 +49,7 @@ export const DEFAULT_RUNTIME_CAPABILITIES: Omit<RuntimeCapabilitiesConfig, 'upda
   sessionSearchEnabled: false,
   commerceOperatorsMcpEnabled: false,
   companionBrowserEnabled: false,
-  mobilePairing: { enabled: false, pairingCode: null, expiresAt: null },
+  mobilePairing: { enabled: false, pairingCode: null, expiresAt: null, allowLan: false },
   computerUsePolicy: 'locked-adr-0500',
 }
 
@@ -60,6 +61,7 @@ export interface RuntimeCapabilitiesPatch {
   readonly commerceOperatorsMcpEnabled?: boolean
   readonly companionBrowserEnabled?: boolean
   readonly mobilePairingAction?: 'mint' | 'revoke'
+  readonly mobilePairingAllowLan?: boolean
 }
 
 const OWNED_CAPABILITY_ROW_IDS = new Set([
@@ -98,6 +100,7 @@ export function readRuntimeCapabilities(sageRoot: string): RuntimeCapabilitiesCo
         enabled: mp.enabled === true,
         pairingCode: typeof mp.pairingCode === 'string' ? mp.pairingCode : null,
         expiresAt: typeof mp.expiresAt === 'string' ? mp.expiresAt : null,
+        allowLan: mp.allowLan === true,
       },
       computerUsePolicy: 'locked-adr-0500',
       updatedAt: typeof parsed.updatedAt === 'string' ? parsed.updatedAt : fallback.updatedAt,
@@ -193,16 +196,18 @@ export function applyRuntimeCapabilitiesSync(
   const nowMs = Date.now()
   const nowIso = new Date(nowMs).toISOString()
 
-  let mobilePairing = prev.mobilePairing
+  const nextAllowLan = patch.mobilePairingAllowLan ?? (prev.mobilePairing.allowLan === true)
+  let mobilePairing: MobilePairingState = { ...prev.mobilePairing, allowLan: nextAllowLan }
   if (patch.mobilePairingAction === 'mint') {
     const code = String(randomInt(100_000, 1_000_000))
     mobilePairing = {
       enabled: true,
       pairingCode: code,
       expiresAt: new Date(nowMs + 10 * 60_000).toISOString(),
+      allowLan: nextAllowLan,
     }
   } else if (patch.mobilePairingAction === 'revoke') {
-    mobilePairing = { enabled: false, pairingCode: null, expiresAt: null }
+    mobilePairing = { enabled: false, pairingCode: null, expiresAt: null, allowLan: nextAllowLan }
   }
 
   const next: RuntimeCapabilitiesConfig = {
@@ -241,16 +246,18 @@ export async function updateRuntimeCapabilities(
   const nowMs = Date.now()
   const nowIso = new Date(nowMs).toISOString()
 
-  let mobilePairing = prev.mobilePairing
+  const nextAllowLan = patch.mobilePairingAllowLan ?? (prev.mobilePairing.allowLan === true)
+  let mobilePairing: MobilePairingState = { ...prev.mobilePairing, allowLan: nextAllowLan }
   if (patch.mobilePairingAction === 'mint') {
     const code = String(randomInt(100_000, 1_000_000))
     mobilePairing = {
       enabled: true,
       pairingCode: code,
       expiresAt: new Date(nowMs + 10 * 60_000).toISOString(),
+      allowLan: nextAllowLan,
     }
   } else if (patch.mobilePairingAction === 'revoke') {
-    mobilePairing = { enabled: false, pairingCode: null, expiresAt: null }
+    mobilePairing = { enabled: false, pairingCode: null, expiresAt: null, allowLan: nextAllowLan }
   }
 
   const next: RuntimeCapabilitiesConfig = {

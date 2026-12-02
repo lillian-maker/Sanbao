@@ -1,7 +1,9 @@
 import { useEffect, useState, type ReactNode } from 'react'
 
 import type { NotificationSettingsValues } from '../../../../appservice/contracts.js'
+import { isFeatureWired } from '../../../feature-gate.js'
 import { DESKTOP_COPY } from '../ui/copy-catalog.js'
+import { FeatureGateNotice } from '../ui/feature-gate-banner.js'
 import type { SettingsController, SettingsControllerSnapshot } from './settings-controller.js'
 
 const MATRIX_ROWS: readonly {
@@ -92,12 +94,13 @@ export function NotificationsPane({ settings }: { readonly settings?: SettingsCo
               </th>
               {CHANNELS.map((channel) => {
                 const checked = values !== null && matrixValue(values, row.key, channel.key)
+                const emailLocked = channel.key === 'email' && !isFeatureWired('notifications.email')
                 return <td key={channel.key}>
                   <input
                     type="checkbox"
                     aria-label={`${row.label} · ${channel.label}`}
                     checked={checked}
-                    disabled={!canSave}
+                    disabled={!canSave || emailLocked}
                     onChange={(event) => persist({ [cellKey(row.key, channel.key)]: event.currentTarget.checked })}
                   />
                 </td>
@@ -106,7 +109,7 @@ export function NotificationsPane({ settings }: { readonly settings?: SettingsCo
           ))}
         </tbody>
       </table>
-      <p className="settings-observed-note">系统弹窗提醒已可用；邮件提醒即将推出，目前只保存选项。</p>
+      <FeatureGateNotice gateId="notifications.email" variant="inline" />
     </section>
 
     <section className="settings-observed-group" aria-label="勿扰时段">

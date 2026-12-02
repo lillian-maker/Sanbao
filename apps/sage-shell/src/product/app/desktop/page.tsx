@@ -216,7 +216,7 @@ export function DesktopPage({
   // matter is active. `composeNew` holds that intent until a (new) session is selected.
   const [composeNew, setComposeNew] = useState(false)
   const [pendingKbIds, setPendingKbIds] = useState<readonly string[]>([])
-  const [extensionsInitialTab, setExtensionsInitialTab] = useState<'插件' | '技能' | '连接器' | '智能体'>('插件')
+  const [extensionsInitialTab, setExtensionsInitialTab] = useState<'插件' | '技能' | '连接器'>('插件')
   const [initialExpertId, setInitialExpertId] = useState<string | null>(null)
   const [pendingPlaybookDraft, setPendingPlaybookDraft] = useState<PlaybookDraft | null>(null)
   const composing = composeNew && page === '新任务'
@@ -724,7 +724,7 @@ export function DesktopPage({
                 setPage('新任务')
               }} />
           : page === '通知中心'
-            ? <NotificationCenterPage list={state.kind === 'read' ? state.matterList : undefined} navigate={navigate} onRefresh={refreshNow}
+            ? <NotificationCenterPage list={state.kind === 'read' ? state.matterList : undefined} notifications={state.kind === 'read' ? state.notifications : undefined} navigate={navigate} onRefresh={refreshNow}
               {...(state.kind === 'read' && state.matterList?.state === 'read' && state.activeContext?.contextGeneration !== undefined
                 ? { onOpenMatter: (matterRef: string) => openMatterFromRoster(matterRef) }
                 : {})} />

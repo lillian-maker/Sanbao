@@ -23684,6 +23684,46 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0604",
+      "title": "ADR-0604 · Wave 2E 第六批（E2E-11/13）手机审批桥局域网与真 QR、通知去重与门控收敛、Bucket E 清理及四项快捷键实装",
+      "status": "accepted（2026-12-02）",
+      "date": "2026-12-02",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "完成E2E-11中A11手机审批桥局域网opt-in与shared纯TS路径qr-encoder真QR闭合，抽离client-runtime-parser保持client在800行内并彻底删除孤儿mobile-page及死CSS选择器。",
+          "constraints": [
+            "settings-sandbox-companions-pane使用React纯SVG渲染二维码且禁止dangerouslySetInnerHTML",
+            "knowledgeCreate仅对runtime-capabilities-update分支返回Promise以兼容其余同步调用契约"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "完成E2E-11中A12通知中心注入notifications去重读与D04集中FeatureGateNotice收敛，覆盖邮件通知、企业管理面板、云端额度配额、自动更新与无词典英文开关。",
+          "constraints": [
+            "NotificationCenterPage在接收到notifications属性时不得发起重复/.sage/state读取",
+            "未接通邮件通知复选框必须按isFeatureWired状态禁用"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "完成E2E-11中Bucket E五项清理：验证SSE缺席、停用settingsLeaves轮询并删settings-leaves、安全页两行诚实标为已默认开启、删除hidden死卡与智能体僵尸Tab及修正edit-drafts与matter-admin过时注释。",
+          "constraints": [
+            "main/index.ts不得引入或构造settingsLeaves槽且行数维持在1680以内",
+            "monitor-and-search-pages扩展页Tab与experts列表不得出现僵尸智能体Tab或hidden死节点"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "完成E2E-13四项快捷键实装并由keyboard-guards统一护栏，在Composer词首边界支持@与#触发且严格拦截IME组合键，在收件卡与行动行获焦时支持E与#操作并避开输入态。",
+          "constraints": [
+            "isComposing为true或keyCode为229或按住Ctrl/Meta/Alt时禁止误触发@",
+            "Inbox与Action行快捷键必须经shouldIgnoreRowShortcut跳过可编辑元素"
+          ]
+        }
+      ]
     }
   ]
 }

@@ -133,7 +133,7 @@ export interface FeatureGateSpec {
    - [extensions-market.tsx](../../apps/sage-shell/src/product/app/desktop/extensions/extensions-market.tsx)「连接器」Tab 接入 `UnifiedMarketBoard`（`MarketCatalog` v2 + `/.sage/extensions/mcp` 一键安装），移除 `EXTENSIONS_EMPTY` 假提示并精简为真实有条目的分类。
 2. **局域网手机审批桥闭环（A11）**：
    - [mobile-approval-bridge.ts](../../apps/sage-shell/src/main/session/mobile-approval-bridge.ts) 新增显式 `allowLan?: boolean` 参数；默认保持 `127.0.0.1` 不变，仅当用户在安全设置主动开启「允许局域网手机访问」后绑定 `0.0.0.0` 并选取非 loopback IPv4 地址拼装 `http://<lan-ip>:<port>`；`main-collaboration-knowledge-wiring.ts` 同步 `await mobileBridge.mintPairing(...)` 返回 `{ pairingCode, url, expiresAt, lanEnabled }`。
-   - 新增零第三方依赖纯 TS QR 码 SVG 编码器 `apps/sage-shell/src/main/session/qr-svg.ts`（或于渲染层安全渲染 `qrPayload` 矩阵），替换 `PairingCodeVisual` 的假 5×5 指纹，确保主流手机扫码器直接识别配对页 URL；收口移除孤儿 [mobile-page.tsx](../../apps/sage-shell/src/product/app/desktop/settings/mobile-page.tsx)。
+   - 新增零第三方依赖纯 TS QR 码 SVG 编码器 `apps/sage-shell/src/main/session/qr-svg.ts`（或于渲染层安全渲染 `qrPayload` 矩阵），替换 `PairingCodeVisual` 的假 5×5 指纹，确保主流手机扫码器直接识别配对页 URL；收口移除孤儿 `mobile-page.tsx`（原 `settings/mobile-page.tsx`）。
 3. **通知中心去重读与邮箱门控（A12）**：
    - [page.tsx](../../apps/sage-shell/src/product/app/desktop/page.tsx#L725) 向 `<NotificationCenterPage>` 传入 `notifications={state.notifications}`；[notification-center-page.tsx](../../apps/sage-shell/src/product/app/desktop/inbox/notification-center-page.tsx) 优先消费传入快照，仅当外部动作触发刷新时调 `onRefresh`。
 4. **快捷键补齐（A13）**：

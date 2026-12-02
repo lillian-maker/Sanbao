@@ -311,7 +311,7 @@ describe('CUX-15 (B5) frontend: sidebar 等你处理 n, matter badges, deep-link
     await settle()
     expect(container.querySelector('.sage-action-dock')).toBeNull()
     await click(control(container, '设置项 成员与部门'))
-    expect(container.querySelector('.settings-pane')?.textContent).toContain(DESKTOP_COPY.common.comingSoon)
+    expect(container.querySelector('.settings-pane [data-feature-gate-id="enterprise.admin-panes"]')).not.toBeNull()
 
     scrollIntoView.mockClear()
     await act(async () => {
@@ -326,9 +326,10 @@ describe('CUX-15 (B5) frontend: sidebar 等你处理 n, matter badges, deep-link
     expect(restoredDock!.contains(document.activeElement)).toBe(true)
   })
 
-  it('A12 piggyback: unlanded EnterprisePane shows honest 即将推出 copy without fabricated metrics', () => {
+  it('A12 piggyback: unlanded EnterprisePane renders honest FeatureGateNotice without fabricated metrics', () => {
     const host = mountElement(createElement(EnterprisePane, { id: 'quota' }))
-    expect(host.textContent).toContain(DESKTOP_COPY.common.comingSoon)
+    expect(host.querySelector('[data-feature-gate-id="enterprise.admin-panes"]')).not.toBeNull()
+    expect(host.textContent).toContain('后续版本开放')
     expect(host.querySelector('input, select')).toBeNull()
   })
 })

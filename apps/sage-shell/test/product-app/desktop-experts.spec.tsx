@@ -144,7 +144,7 @@ describe('EP-1 expert design catalogue (Sage 2.0 4-column UI Kit)', () => {
     const fetch = vi.spyOn(globalThis, 'fetch')
     const storage = vi.spyOn(Storage.prototype, 'setItem')
     const container = mount()
-    expect(container.querySelector('.expert-create-card')).not.toBeNull()
+    expect(container.querySelector('.expert-create-card')).toBeNull()
     const conversations = Array.from(container.querySelectorAll<HTMLButtonElement>('.expert-card .expert-actions button'))
     expect(conversations).toHaveLength(53)
     expect(conversations.every(item => item.disabled)).toBe(true)

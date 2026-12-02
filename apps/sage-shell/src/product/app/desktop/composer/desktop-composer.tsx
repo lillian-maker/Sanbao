@@ -628,6 +628,20 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
         onKeyUp={event => reportSelection(event.currentTarget)}
         onCompositionStart={() => { composing.current = true }} onCompositionEnd={() => { composing.current = false }}
         onKeyDown={event => {
+          if (!event.nativeEvent.isComposing && !composing.current && event.keyCode !== 229 && !event.metaKey && !event.ctrlKey && !event.altKey) {
+            const pos = event.currentTarget.selectionStart ?? draft.length
+            const atBoundary = pos === 0 || /\s/u.test(draft[pos - 1] ?? '')
+            if (event.key === '@' && atBoundary && onPickExpert !== undefined && !expertLocked) {
+              event.preventDefault()
+              setOpenEntry('expert')
+              return
+            }
+            if (event.key === '#' && atBoundary) {
+              event.preventDefault()
+              setOpenEntry('materials')
+              return
+            }
+          }
           if (slashSuggestions.length > 0 && !event.nativeEvent.isComposing && !composing.current) {
             if (event.key === 'ArrowDown') {
               event.preventDefault()

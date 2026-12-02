@@ -98,7 +98,8 @@ describe('R17-A: the settings shell (QDR.P06)', () => {
     const pane = container.querySelector('[aria-label="个人资料"]')!
     expect(pane.textContent).toContain('已登录')
     expect(pane.textContent).toContain('不会显示密码或密钥')
-    expect(pane.textContent).toContain('即将推出')
+    expect(pane.querySelector('[data-feature-gate-id="billing.cloud-quota"]')).not.toBeNull()
+    expect(pane.textContent).toContain('当前版本尚未连接云端商业账户服务')
     click(button(container, '退出登录'))
     expect(onAction).toHaveBeenCalledWith('logout')
 
@@ -160,7 +161,7 @@ describe('R17-A: the settings shell (QDR.P06)', () => {
     const security = container.querySelector('[aria-label="安全"]')!
     expect(security.querySelector('h2')?.textContent).toBe('安全')
     expect(security.textContent).toContain('敏感信息检查')
-    expect(security.textContent).toContain('即将推出')
+    expect(security.textContent).toContain('已默认开启')
 
     // B4-02 (ADR-0442 Q3-04): the 移动端 entry is gone with its page — the product has no
     // mobile client, so the pane had no fact to show. The navigation must not offer it.

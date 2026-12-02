@@ -8,6 +8,7 @@
  * and re-seals the active generation (`ADR-0518`).
  */
 import { useState, type ReactNode } from 'react'
+import { encodeQrMatrix, encodeQrPathData } from '../../../qr-encoder.js'
 import { createDesktopKnowledgeBase } from '../client/client.js'
 import { DESKTOP_COPY } from '../ui/copy-catalog.js'
 import { explainRefusal } from '../ui/reason-copy.js'
@@ -20,6 +21,10 @@ export interface SandboxCapabilitiesViewState {
   readonly commerceOperatorsMcpEnabled: boolean
   readonly companionBrowserEnabled: boolean
   readonly pairingCode: string | null
+  readonly pairingExpiresAt?: string | null
+  readonly pairingAllowLan?: boolean
+  readonly pairingUrl?: string | null
+  readonly pairingLanEnabled?: boolean
 }
 
 const DEFAULT_VIEW: SandboxCapabilitiesViewState = {
@@ -30,19 +35,29 @@ const DEFAULT_VIEW: SandboxCapabilitiesViewState = {
   commerceOperatorsMcpEnabled: false,
   companionBrowserEnabled: false,
   pairingCode: null,
+  pairingExpiresAt: null,
+  pairingAllowLan: false,
+  pairingUrl: null,
+  pairingLanEnabled: false,
 }
 
-function PairingCodeVisual({ code }: { readonly code: string }): ReactNode {
-  // Deterministic 5x5 visual matrix fingerprint for the 6-digit ephemeral pairing code.
-  const seed = Number.parseInt(code, 10) || 135791
-  const cells: ReactNode[] = []
-  for (let r = 0; r < 5; r += 1) {
-    for (let c = 0; c < 5; c += 1) {
-      const bit = ((seed >> ((r * 5 + c) % 20)) & 1) === 1 || (r === 0 && c === 0) || (r === 0 && c === 4) || (r === 4 && c === 0)
-      if (bit) cells.push(<rect key={`${String(r)}-${String(c)}`} x={c * 6 + 2} y={r * 6 + 2} width={5} height={5} rx={1} fill="currentColor" />)
-    }
-  }
-  return <svg width="34" height="34" viewBox="0 0 34 34" role="img" aria-label={`移动配对码视觉矩阵 ${code}`}>{cells}</svg>
+function PairingCodeVisual({ code, url }: { readonly code: string; readonly url: string | null }): ReactNode {
+  const payload = url !== null && url.trim() !== '' ? url : `sage-pair:${code}`
+  const matrix = encodeQrMatrix(payload)
+  const { total, pathData } = encodeQrPathData(matrix, 4)
+  return (
+    <svg
+      width="72"
+      height="72"
+      viewBox={`0 0 ${String(total)} ${String(total)}`}
+      shapeRendering="crispEdges"
+      role="img"
+      aria-label={`手机审批配对二维码 ${code}`}
+    >
+      <rect width={total} height={total} fill="#ffffff" />
+      <path d={pathData} fill="#000000" />
+    </svg>
+  )
 }
 
 export function SettingsSandboxCompanionsSection({
@@ -66,6 +81,7 @@ export function SettingsSandboxCompanionsSection({
       readonly commerceOperatorsMcpEnabled?: boolean
       readonly companionBrowserEnabled?: boolean
       readonly mobilePairingAction?: 'mint' | 'revoke'
+      readonly mobilePairingAllowLan?: boolean
     },
     successNote: string,
   ) => {
@@ -84,11 +100,21 @@ export function SettingsSandboxCompanionsSection({
         sessionSearchEnabled: patch.sessionSearchEnabled ?? prev.sessionSearchEnabled,
         commerceOperatorsMcpEnabled: patch.commerceOperatorsMcpEnabled ?? prev.commerceOperatorsMcpEnabled,
         companionBrowserEnabled: patch.companionBrowserEnabled ?? prev.companionBrowserEnabled,
+        pairingAllowLan: patch.mobilePairingAllowLan ?? prev.pairingAllowLan ?? false,
         pairingCode: patch.mobilePairingAction === 'mint'
           ? (outcome.baseId?.startsWith('PAIR:') ? outcome.baseId.slice(5) : '已签发')
           : patch.mobilePairingAction === 'revoke'
             ? null
             : prev.pairingCode,
+        pairingExpiresAt: patch.mobilePairingAction === 'revoke'
+          ? null
+          : (outcome.pairing?.expiresAt ?? prev.pairingExpiresAt ?? null),
+        pairingUrl: patch.mobilePairingAction === 'revoke'
+          ? null
+          : (outcome.pairing?.url ?? prev.pairingUrl ?? null),
+        pairingLanEnabled: patch.mobilePairingAction === 'revoke'
+          ? false
+          : (outcome.pairing?.lanEnabled ?? prev.pairingLanEnabled ?? false),
       }))
       setNote(successNote)
     })
@@ -158,10 +184,14 @@ export function SettingsSandboxCompanionsSection({
         </li>
         <li className="settings-observed-row">
           <span className="settings-row-text">
-            <strong>局域网手机审批一次性配对码</strong>
-            <small>{state.pairingCode !== null ? `当前 6 位配对码：${state.pairingCode}（10 分钟内有效）` : '默认关闭；点击生成 10 分钟有效的一次性 6 位配对码。'}</small>
+            <strong>手机审批一次性配对码与二维码</strong>
+            <small>
+              {state.pairingCode !== null
+                ? `当前 6 位配对码：${state.pairingCode}${state.pairingExpiresAt ? ` · 有效期至 ${state.pairingExpiresAt}` : '（10 分钟内有效）'}${state.pairingUrl ? ` · 访问地址：${state.pairingUrl}（${state.pairingLanEnabled ? '局域网可达' : '仅本机 127.0.0.1'}）` : ''}`
+                : '默认关闭；点击生成 10 分钟有效的一次性 6 位配对码与扫码地址。'}
+            </small>
           </span>
-          {state.pairingCode !== null ? <PairingCodeVisual code={state.pairingCode} /> : null}
+          {state.pairingCode !== null ? <PairingCodeVisual code={state.pairingCode} url={state.pairingUrl ?? null} /> : null}
           {state.pairingCode === null ? (
             <button type="button" className="text-button" disabled={busy} aria-label="生成手机配对码"
               onClick={() => applyPatch({ mobilePairingAction: 'mint' }, '已生成 6 位配对码（10 分钟内有效）。')}>
@@ -173,6 +203,22 @@ export function SettingsSandboxCompanionsSection({
               停用配对
             </button>
           )}
+        </li>
+        <li className="settings-observed-row">
+          <span className="settings-row-text">
+            <strong>允许局域网手机访问</strong>
+            <small>默认仅绑定本机回环（127.0.0.1）；开启后绑定私网 IPv4 地址，方便同局域网手机扫码审批。</small>
+          </span>
+          <input
+            type="checkbox"
+            aria-label="允许局域网手机访问"
+            checked={state.pairingAllowLan === true}
+            disabled={busy}
+            onChange={(e) => applyPatch(
+              { mobilePairingAllowLan: e.currentTarget.checked },
+              e.currentTarget.checked ? '已开启局域网手机访问，扫码地址将优先使用私网地址。' : '已关闭局域网手机访问，配对桥将仅监听本机回环。',
+            )}
+          />
         </li>
         <li className="settings-observed-row">
           <span className="settings-row-text">

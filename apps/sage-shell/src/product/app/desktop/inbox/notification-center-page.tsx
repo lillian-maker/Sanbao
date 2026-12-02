@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { readDesktopState, type DesktopMatterList } from '../client/client.js'
+import { readDesktopState, type DesktopMatterList, type DesktopNotifications } from '../client/client.js'
 import type { Page } from '../desktop-home-content.js'
 import { Icon, type DesktopIconName } from '../ui/icons.js'
 import { PageHeader } from '../ui/page-header.js'
@@ -7,14 +7,14 @@ import { writeDesktopDomainTicket, writeDesktopNotification, type DesktopNotific
 import { explainRefusal } from '../ui/reason-copy.js'
 import { formatRelativeTime } from '../ui/relative-time.js'
 
-/** 通知中心（帧 61） / R10.
+/** 通知中心（帧 61） / R10 + E2E-11.
  *
  *  这一页只读设备通知台账（`/.sage/state` 的 `notifications` 槽），不再把事项名册伪装成提醒。
  *  未读数由台账 `readAt` 现算——解析器与 main 一样从同一条列表重算，所以列表和计数不可能漂移。
  *  `system` 类不属于「任务进展」也不属于「服务」，只在「全部 / 未读」出现；新增分类前不猜它的归属。
  *
- *  读是自己发起的：page.tsx 的轮询没有把这个槽传给本页，而本页只在用户打开时读一次。
- *  shortcut: 每次进入通知中心读一次 `/.sage/state`, 等 page.tsx 把 notifications 传下来就可以删掉这次读。 */
+ *  已由 page.tsx 注入 `notifications` 时直接消费投影，打开通知中心不再发起重复的 `/.sage/state` 请求；
+ *  仅当独立挂载且未传入 `notifications` 时退回本地加载。 */
 
 type FilterId = 'all' | 'unread' | 'task' | 'service'
 
@@ -46,6 +46,7 @@ export type NotificationCenterPageProps = {
   /** 事项名册只用于「另有待处理事项」这一条真实计数；通知条目一律来自通知台账。
    *  `onOpenMatter` 由 page.tsx 继续传入，本页不再从名册行发起打开动作。 */
   readonly list?: DesktopMatterList | undefined
+  readonly notifications?: DesktopNotifications | undefined
   readonly navigate: (page: Page, pane?: 'appearance' | 'models' | 'notifications') => void
   readonly onOpenMatter?: (matterRef: string) => void
   readonly onRefresh?: () => void
@@ -64,9 +65,15 @@ function emptyCopy(filter: FilterId): string {
   return '还没有通知。任务进展、服务状态变化和系统消息会产生通知，出现在这里。'
 }
 
-export function NotificationCenterPage({ list, navigate, onOpenMatter, onRefresh }: NotificationCenterPageProps): ReactNode {
+function ledgerFromProp(notifications: DesktopNotifications): Ledger {
+  return notifications.state === 'read'
+    ? { state: 'read', items: notifications.items }
+    : { state: 'unavailable', reason: notifications.reason }
+}
+
+export function NotificationCenterPage({ list, notifications, navigate, onOpenMatter, onRefresh }: NotificationCenterPageProps): ReactNode {
   const [filter, setFilter] = useState<FilterId>('all')
-  const [ledger, setLedger] = useState<Ledger>({ state: 'loading' })
+  const [ledger, setLedger] = useState<Ledger>(() => (notifications === undefined ? { state: 'loading' } : ledgerFromProp(notifications)))
   const [busy, setBusy] = useState(false)
   const [note, setNote] = useState('')
 
@@ -80,12 +87,16 @@ export function NotificationCenterPage({ list, navigate, onOpenMatter, onRefresh
       setLedger({ state: 'unavailable', reason: 'notification-slot-absent' })
       return
     }
-    setLedger(read.notifications.state === 'read'
-      ? { state: 'read', items: read.notifications.items }
-      : { state: 'unavailable', reason: read.notifications.reason })
+    setLedger(ledgerFromProp(read.notifications))
   }
 
-  useEffect(() => { void load() }, [])
+  useEffect(() => {
+    if (notifications !== undefined) {
+      setLedger(ledgerFromProp(notifications))
+      return
+    }
+    void load()
+  }, [notifications])
 
   const items = ledger.state === 'read' ? [...ledger.items].sort((left, right) => left.createdAt < right.createdAt ? 1 : left.createdAt > right.createdAt ? -1 : 0) : []
   const unread = items.reduce((count, item) => count + (item.readAt === null ? 1 : 0), 0)
@@ -105,7 +116,7 @@ export function NotificationCenterPage({ list, navigate, onOpenMatter, onRefresh
     try {
       const outcome = await writeDesktopNotification({ operation: 'mark-read', notificationId })
       if (outcome.kind === 'saved') {
-        await load()
+        if (notifications === undefined) await load()
         onRefresh?.()
         setNote('已标记为已读。')
       } else if (outcome.kind === 'refused') {
@@ -125,7 +136,7 @@ export function NotificationCenterPage({ list, navigate, onOpenMatter, onRefresh
     try {
       const outcome = await writeDesktopNotification({ operation: 'mark-all-read' })
       if (outcome.kind === 'saved') {
-        await load()
+        if (notifications === undefined) await load()
         onRefresh?.()
         setNote(outcome.changed === 0 ? '没有可标记的提醒。' : `已把 ${String(outcome.changed)} 条提醒设为已读。`)
       } else if (outcome.kind === 'refused') {
@@ -148,7 +159,7 @@ export function NotificationCenterPage({ list, navigate, onOpenMatter, onRefresh
     try {
       const outcome = await writeDesktopDomainTicket(item.action.ticketId, action)
       if (outcome.kind === 'saved') {
-        await load()
+        if (notifications === undefined) await load()
         onRefresh?.()
         setNote(action === 'confirm'
           ? (outcome.ticket.endReason === 'succeeded' ? '已确认执行。' : `已确认，当前状态：${outcome.ticket.endReason ?? outcome.ticket.state}。`)

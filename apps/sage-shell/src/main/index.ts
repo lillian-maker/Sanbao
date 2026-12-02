@@ -77,8 +77,6 @@ import { createSettings } from './settings/settings.js'
 import { readExtensionsUserLayer } from './extensions/extensions.js'
 import type { PreferenceValues } from './settings/preferences.js'
 import { createDisplayThemeAdapter } from './shell/display-theme.js'
-import { readMemoryStore } from './memory/memory-store.js'
-import { listSettingsLeaves } from './settings/settings-leaves.js'
 import { createMatterLinkStore } from './matter/matter-workspace-links.js'
 import type { MatterLinkAdmissionPorts } from './matter/matter-link-admission.js'
 import { classifyDiagnostics, classifyPlugins, classifyVisibility } from './settings/sage-readout.js'
@@ -403,7 +401,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
         : { state: 'read' as const, completed: snapshot.families.onboarding.completed }
     },
   }
-  const { knowledgeWiring, collaborationWiring, expertDirectoryWiring, memoryWiring, reviewWiring, graphWiring, inboxWiring, bindInboxWebhookPort, billingWiring, workspaceRulesWiring, sourcePickWiring, bindMobileApprovalPorts, revokeMobileBridge } = createKnowledgeAndCollaborationWiring(paths)
+  const { knowledgeWiring, collaborationWiring, expertDirectoryWiring, memoryWiring, reviewWiring, graphWiring, inboxWiring, bindInboxWebhookPort, billingWiring, workspaceRulesWiring, sourcePickWiring, bindMobileApprovalPorts, revokeMobileBridge, readMobileBridgeStatus } = createKnowledgeAndCollaborationWiring(paths)
   const knowledgeReadWiring = createKnowledgeReadWiring(paths); const acceptanceWiring = createAcceptanceWiring(paths)
   const { wiring: notificationWiring, delivery: notificationDelivery } = createNotificationRuntime({
     paths,
@@ -1345,23 +1343,9 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
           ) invalidateActiveMatterContext()
           return outcome
         },
-        settingsLeaves: () => {
-          const snapshot = host.readSnapshot()
-          const policy = loadOrganizationPolicy({ policyPath: activePolicyPath, readFileBytes: (path) => readFileSync(path) })
-          const folded = lastWorkspaceFold
-          const memory = readMemoryStore(paths.root)
-          return listSettingsLeaves({
-            host: { kind: snapshot.kind === 'active' ? 'active' : 'unavailable' },
-            organizationRef: policy.kind === 'loaded' ? policy.policy.organizationId : null,
-            workspaceCount: folded?.state === 'read' ? folded.entries.length : 0,
-            workspaceFoldRead: folded?.state === 'read',
-            memory: memory.state === 'read'
-              ? { state: 'read', itemCount: memory.items.length, autoMemory: memory.settings.autoMemory }
-              : { state: 'unavailable' },
-          })
-        },
         runtimeCapabilities: () => {
           const caps = readRuntimeCapabilities(paths.root)
+          const bridge = readMobileBridgeStatus()
           return {
             state: 'read' as const,
             sandboxMode: caps.sandboxMode,
@@ -1372,6 +1356,10 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
             companionBrowserEnabled: caps.companionBrowserEnabled,
             pairingCode: caps.mobilePairing.pairingCode,
             pairingExpiresAt: caps.mobilePairing.expiresAt,
+            pairingAllowLan: caps.mobilePairing.allowLan === true,
+            pairingUrl: bridge.running ? bridge.url : null,
+            pairingLanEnabled: bridge.running && bridge.lanEnabled === true,
+            pairingQrSvg: bridge.running ? (bridge.qrSvg ?? null) : null,
           }
         },
         ...preferenceWiring,

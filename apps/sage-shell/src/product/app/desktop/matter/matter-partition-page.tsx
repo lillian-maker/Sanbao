@@ -9,6 +9,7 @@ import { describeRosterUnavailable } from '../ui/reason-copy.js'
 import { MATTER_TRIGGER_LABEL } from './matter-trigger-copy.js'
 import { StatePanel } from '../ui/state-panel.js'
 import { TaskRow, type TaskRowBadge } from '../ui/task-row.js'
+import { shouldIgnoreRowShortcut } from '../ui/keyboard-guards.js'
 
 /** 收件 / 进行中 / 成果 三页的单一实现家（ADR-0438 D1）。
  *
@@ -76,7 +77,7 @@ export type MatterPartitionPageProps = {
   readonly onArtifactRestored?: (() => void) | undefined
 }
 
-function Row({ item, onOpen }: { readonly item: DesktopMatterListItem, readonly onOpen?: () => void }): ReactNode {
+function Row({ item, onOpen, onIgnore }: { readonly item: DesktopMatterListItem, readonly onOpen?: () => void, readonly onIgnore?: () => void }): ReactNode {
   const openable = onOpen !== undefined && item.matterRef !== null && item.lifecycle === 'active'
   const allBadges: TaskRowBadge[] = [
     { label: PARTITION_COPY[item.partition].badge, tone: PARTITION_TONE[item.partition] },
@@ -108,7 +109,17 @@ function Row({ item, onOpen }: { readonly item: DesktopMatterListItem, readonly 
     ...(item.acceptanceCandidateCount > 0 ? [`候选成果 ${String(item.acceptanceCandidateCount)} 项`] : []),
     ...(openable ? [] : [item.matterRef === null ? '事项尚未建立' : '当前不可进入']),
   ]
-  return <li className="matter-row partition-row" data-matter-partition={item.partition}>
+  return <li className="matter-row partition-row" data-matter-partition={item.partition}
+    tabIndex={onIgnore === undefined ? undefined : 0}
+    onKeyDown={onIgnore === undefined ? undefined : (event) => {
+      if (shouldIgnoreRowShortcut(event)) return
+      if (event.key === 'e' || event.key === 'E') {
+        if (openable) { event.preventDefault(); onOpen?.() }
+      } else if (event.key === '#') {
+        event.preventDefault()
+        onIgnore()
+      }
+    }}>
     <TaskRow
       title={item.title}
       workspaceTitle={item.workspaceTitle}
@@ -127,10 +138,14 @@ export function MatterPartitionPage({ page, title, note, list, navigate, onOpenM
   const [filter, setFilter] = useState<InboxFilter>('全部')
   const [channelsOpen, setChannelsOpen] = useState(false)
   const [deliverableTab, setDeliverableTab] = useState<'matters' | 'library'>('matters')
+  const [ignoredIds, setIgnoredIds] = useState<readonly string[]>([])
   const partitionItems = list?.state === 'read' ? list.items.filter(item => item.partition === page) : []
-  const items = page === 'action'
+  const baseItems = page === 'action'
     ? partitionItems.filter(item => inboxFilterMatch(item, filter))
     : partitionItems
+  const items = page === 'action' && ignoredIds.length > 0
+    ? baseItems.filter((entry) => !ignoredIds.includes(entry.itemId))
+    : baseItems
   const filterCounts = page === 'action' && list?.state === 'read'
     ? new Map<InboxFilter, number>(INBOX_FILTERS.map(option => [option, partitionItems.filter(item => inboxFilterMatch(item, option)).length]))
     : null
@@ -189,6 +204,9 @@ export function MatterPartitionPage({ page, title, note, list, navigate, onOpenM
       : page === 'acceptance' && deliverableTab === 'matters'
         ? <div className="sg-toolbar">{viewTabs}</div>
         : null}
+    {page === 'action' && ignoredIds.length > 0
+      ? <p className="workspace-note" role="status">已忽略 {String(ignoredIds.length)} 项收件事项。<button type="button" className="text-button" aria-label="恢复已忽略收件项" onClick={() => setIgnoredIds([])}>恢复显示</button></p>
+      : null}
     {page === 'acceptance' && deliverableTab === 'library'
       ? (artifacts === undefined || (artifacts.state === 'read' && artifacts.cards.length === 0)
           ? <StatePanel tone="empty" icon="grid" title="还没有产物资产。" detail="事项产出的报告、表格与简报会汇总在这里。"
@@ -210,6 +228,7 @@ export function MatterPartitionPage({ page, title, note, list, navigate, onOpenM
             ? <ul className={`workspace-list partition-list${view === '看板' ? ' partition-board' : ''}`}
               aria-label={`${title}事项列表`} data-view={view}>
               {items.map(item => <Row key={item.itemId} item={item}
+                {...(page === 'action' ? { onIgnore: () => setIgnoredIds((prev) => prev.includes(item.itemId) ? prev : [...prev, item.itemId]) } : {})}
                 {...(onOpenMatter === undefined || item.matterRef === null ? {} : { onOpen: () => onOpenMatter(item.matterRef as string) })} />)}
             </ul>
             : <div className="partition-groups" data-view={view}>
@@ -217,6 +236,7 @@ export function MatterPartitionPage({ page, title, note, list, navigate, onOpenM
                 <h2 className="partition-group-title">{workspace}<span className="partition-group-count">{String(groupItems.length)}</span></h2>
                 <ul className="workspace-list partition-list">
                   {groupItems.map(item => <Row key={item.itemId} item={item}
+                    {...(page === 'action' ? { onIgnore: () => setIgnoredIds((prev) => prev.includes(item.itemId) ? prev : [...prev, item.itemId]) } : {})}
                     {...(onOpenMatter === undefined || item.matterRef === null ? {} : { onOpen: () => onOpenMatter(item.matterRef as string) })} />)}
                 </ul>
               </section>)}

@@ -151,12 +151,12 @@ adr: ADR-0590
   2. 连接器市场直接渲染 `GitHub` / `Context7` + `/.sage/extensions/mcp` 安装流，下线 `extension-market-pending` 假提示与占位条目并精简为空零的 5 个分类。
 - **验收判据**：市场切到「连接器」不再显示 `扩展市场即将开放`；插件安装全部导流统一市场而非写入易失 `window.name`。
 
-### E2E-11 · Bucket E 精准清理、手机审批桥统一与通知去重读
+### E2E-11 · Bucket E 精准清理、手机审批桥统一与通知去重读 · **done**（`Wave 2E 第六批 / ADR-0604`）
 - **映射条目**：A11（接线）· A12 · E01–E05 · D04（控显）
 - **前置依赖**：`E2E-01`、`E2E-05`、`ADR-0588` `MKB-07`（MCP `SSE` 清理唯一实施者；若触及 `main/index.ts` 须先外提辅助 wiring 保持 `< 1680` 行）
 - **涉及文件**：
   - 修改：[main/index.ts](../../apps/sage-shell/src/main/index.ts)、[main-collaboration-knowledge-wiring.ts](../../apps/sage-shell/src/main/main-collaboration-knowledge-wiring.ts)、[page.tsx](../../apps/sage-shell/src/product/app/desktop/page.tsx)、[settings-sandbox-companions-pane.tsx](../../apps/sage-shell/src/product/app/desktop/settings/settings-sandbox-companions-pane.tsx)、[settings-observed.ts](../../apps/sage-shell/src/product/app/desktop/settings/settings-observed.ts)、[settings-notifications-pane.tsx](../../apps/sage-shell/src/product/app/desktop/settings/settings-notifications-pane.tsx)、[notification-center-page.tsx](../../apps/sage-shell/src/product/app/desktop/inbox/notification-center-page.tsx)、[edit-drafts.ts](../../apps/sage-shell/src/main/session/edit-drafts.ts)、[matter-admin.ts](../../apps/sage-shell/src/main/matter/matter-admin.ts)、[settings-view.tsx](../../apps/sage-shell/src/product/app/desktop/settings/settings-view.tsx)（[mcp-form.tsx](../../apps/sage-shell/src/product/app/desktop/extensions/mcp-form.tsx) 仅回归校验 `SSE` 缺席）
-  - 清理/移除：[mobile-page.tsx](../../apps/sage-shell/src/product/app/desktop/settings/mobile-page.tsx)、[settings-leaves.ts](../../apps/sage-shell/src/main/settings/settings-leaves.ts)
+  - 清理/移除：`mobile-page.tsx`（原 `settings/mobile-page.tsx`）、`settings-leaves.ts`（原 `main/settings/settings-leaves.ts`）
 - **改动范围**：
   1. 手机审批桥接线回传 `url`/`expiresAt`/真 QR SVG，加 LAN 授权开关；删除孤儿 `mobile-page.tsx`。
   2. `page.tsx` 透传 `notifications` 消除重复 `/.sage/state` 请求；邮件列、英文开关、企业/账单/更新占位全部接入 `FeatureGateNotice`。
@@ -177,7 +177,7 @@ adr: ADR-0590
   2. 补齐知识库删改、Playbook 删改、自动化编辑/删除、6 种 `SchedulePanel` 周期选择器、领域监听源可视化增删启停表单。
 - **验收判据**：全部 4 类本地核心资源具备端到端 Create/Read/Update/Delete 与持久化验证；`repoWiki` 生成非空结构卡且不跨工作区边界。
 
-### E2E-13 · 快捷键 4 项声明与实装对齐
+### E2E-13 · 快捷键 4 项声明与实装对齐 · **done**（`Wave 2E 第六批 / ADR-0604`）
 - **映射条目**：A13
 - **前置依赖**：无
 - **涉及文件**：

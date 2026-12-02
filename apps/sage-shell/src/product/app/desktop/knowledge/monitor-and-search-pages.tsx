@@ -146,7 +146,7 @@ function SearchResult({ outcome, activeIndex, onSelect, onOpenMatter, onOpenSess
 /** Loop-Q R11 line A: the installed-extension tabs (QDR.P04.installed.*). Counts stay "—" and
  *  the data area names the not-wired extension store — "no provider" is never rendered as an
  *  empty list ("暂无已安装…"), because those words claim a working store that does not exist. */
-const EXTENSION_KINDS = ['插件', '技能', '连接器', '智能体'] as const
+const EXTENSION_KINDS = ['插件', '技能', '连接器'] as const
 type ExtensionKind = (typeof EXTENSION_KINDS)[number]
 const EXTENSION_ADD_MENUS: Partial<Record<ExtensionKind, { readonly trigger: string; readonly items: readonly [readonly [string, string], readonly [string, string]] }>> = {
   插件: {
@@ -167,8 +167,8 @@ const EXTENSION_ADD_MENUS: Partial<Record<ExtensionKind, { readonly trigger: str
 const EXTENSION_ADD_NOTE = '导入和创建即将推出，目前可直接在代码文件夹管理本地扩展。'
 /** The pane tab → the wire's category key, so the unavailable line can speak the code the
  *  category actually carried (extensions-controller keeps each category's code verbatim). */
-const EXTENSION_CATEGORY_KEY: Record<ExtensionKind, 'plugins' | 'skills' | 'connectors' | 'agents'> = {
-  插件: 'plugins', 技能: 'skills', 连接器: 'connectors', 智能体: 'agents',
+const EXTENSION_CATEGORY_KEY: Record<ExtensionKind, 'plugins' | 'skills' | 'connectors'> = {
+  插件: 'plugins', 技能: 'skills', 连接器: 'connectors',
 }
 /** P04 follow-up: the pane's unavailable line, per code. A broken plugin declaration FILE
  *  (unreadable / unparseable / unsupported-shape) needs a file fixed; saying "未接通" made users
@@ -208,9 +208,9 @@ export function ExtensionsPage({ controller, initialTab, onKnowledgeChanged, onU
     const p = readSessionWindowBag() as { sageLocalExtensions?: Record<string, unknown> }
     if (p.sageLocalExtensions && typeof p.sageLocalExtensions === "object") {
       const bag = p.sageLocalExtensions as Partial<Record<ExtensionKind, readonly { readonly id: string; readonly displayName: string; readonly version: string; readonly origin: 'user' }[]>>
-      return { 插件: [], 技能: bag.技能 ?? [], 连接器: bag.连接器 ?? [], 智能体: bag.智能体 ?? [] }
+      return { 插件: [], 技能: bag.技能 ?? [], 连接器: bag.连接器 ?? [] }
     }
-    return { 插件: [], 技能: [], 连接器: [], 智能体: [] }
+    return { 插件: [], 技能: [], 连接器: [] }
   })
   const addLocalItem = (targetKind: ExtensionKind, entry: { readonly id: string; readonly displayName: string; readonly version: string; readonly origin: 'user', readonly files?: readonly { readonly path: string, readonly content: string }[], readonly sourceToken?: string, readonly catalogRef?: string }, onRecorded?: (ok: boolean, code: string | null) => void) => {
     if (targetKind === '插件') return
@@ -401,7 +401,7 @@ export function ExtensionsPage({ controller, initialTab, onKnowledgeChanged, onU
     const skillsCat = snapshot !== null && snapshot.read.kind === 'read' ? snapshot.read.categories.skills : null
     const installedSkills = skillsCat?.state === 'read' ? skillsCat.items : localItems.技能
     return <section className="extensions-page" aria-label="扩展市场">
-      <ExtensionsMarketView kind={kind === '智能体' ? '插件' : kind} onKind={setMarketKind}
+      <ExtensionsMarketView kind={kind} onKind={setMarketKind}
         onBack={() => { setMarket(false); void controller?.refresh(); if (runtimeAvailable) void readPluginInstallStatus().then(setPluginInstallStatus) }}
         installedPluginsCount={pluginsCount}
         pluginRuntime={snapshot !== null && snapshot.read.kind === 'read' ? snapshot.read.runtime : undefined}
@@ -415,7 +415,7 @@ export function ExtensionsPage({ controller, initialTab, onKnowledgeChanged, onU
   return <section className="extensions-page" aria-label="扩展管理">
     <PageHeader
       title="扩展管理"
-      subtitle="管理本机已安装的插件、技能、连接器和智能体。"
+      subtitle="管理本机已安装的插件、技能和连接器。"
       secondaryActions={<div className="page-tools" aria-label="已安装工具">
         <button type="button" className="market-back" aria-label="市场" onClick={() => setMarket(true)}>市场</button>
       </div>}
@@ -537,9 +537,6 @@ export function ExtensionsPage({ controller, initialTab, onKnowledgeChanged, onU
       </>
       : <>
         <p className="page-note extensions-section-label">{kind === '技能' || kind === '连接器' ? '本机安装项' : '已安装项'}</p>
-        {kind === '智能体'
-          ? <p className="page-note" role="note">智能体的运行时契约尚未建立，因此没有预置项；53 位数字员工在「专家」页。</p>
-          : null}
         {addNote !== '' && <p className="extensions-note" role="status">{addNote}</p>}
         {activeCategory?.state === 'read' || localItems[kind].length > 0
           ? (() => {

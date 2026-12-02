@@ -95,7 +95,8 @@ describe('the profile settings pane (QDR.P06.settings.profile)', () => {
 
   it('names what is unwired instead of showing invented numbers', async () => {
     const container = await mountProfile(account())
-    expect(container.textContent).toContain('线上账号套餐和用量统计即将推出')
+    expect(container.querySelector('[data-feature-gate-id="billing.cloud-quota"]')).not.toBeNull()
+    expect(container.textContent).toContain('当前版本尚未连接云端商业账户服务')
     expect(container.textContent).not.toMatch(/\d+\s*(次|个|条)/u)
   })
 

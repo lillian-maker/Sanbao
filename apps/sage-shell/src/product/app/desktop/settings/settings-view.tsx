@@ -20,6 +20,7 @@ import {
 import type { SettingsController } from './settings-controller.js'
 import type { InstanceCredentialController } from './instance-credential.js'
 import { DESKTOP_COPY } from '../ui/copy-catalog.js'
+import { FeatureGateNotice } from '../ui/feature-gate-banner.js'
 import { PRODUCT_CLAIMS } from '../product-claims.js'
 import type { ModelRoutesController } from './model-routes.js'
 import {
@@ -319,6 +320,7 @@ function AppearancePane({ controller: suppliedController, leaves, settings }: {
       </fieldset>
     </form>
     <p role="status" aria-live="polite">{statusText(snapshot)}</p>
+    <FeatureGateNotice gateId="i18n.english-pack" variant="inline" compact />
     <section className="style-matrix" aria-label="风格矩阵说明">
       <details className="matter-admin-details">
         <summary>风格矩阵（设计参考）</summary>
@@ -423,11 +425,13 @@ function ObservedGroupsPane({ heading, note, groups, settings, onNavigatePage, r
                 onClick={() => onNavigatePage('扩展')}>去管理扩展</button>
               : null}
             <span className="settings-observed-state">
-              {settings === undefined
-                ? DESKTOP_COPY.common.comingSoon
-                : isJumpExtension && onNavigatePage !== undefined
-                  ? '可用'
-                  : DESKTOP_COPY.common.comingSoon}
+              {row.stateLabel !== undefined
+                ? row.stateLabel
+                : settings === undefined
+                  ? DESKTOP_COPY.common.comingSoon
+                  : isJumpExtension && onNavigatePage !== undefined
+                    ? '可用'
+                    : DESKTOP_COPY.common.comingSoon}
             </span>
           </li>
         })}
@@ -491,14 +495,7 @@ function ProfilePane({ account, settings }: {
       : null}
     <section className="settings-observed-group settings-observed-card" aria-label="订阅">
       <h3>套餐与用量</h3>
-      <div className="settings-observed-row">
-        <span className="settings-row-tile" aria-hidden="true"><Icon name="bolt" size={16} /></span>
-        <span className="settings-row-text">
-          <strong>当前套餐</strong>
-          <small>线上账号套餐和用量统计即将推出。</small>
-        </span>
-        <span className="settings-observed-state">{DESKTOP_COPY.common.comingSoon}</span>
-      </div>
+      <FeatureGateNotice gateId="billing.cloud-quota" variant="inline" />
     </section>
   </section>
 }
@@ -658,5 +655,6 @@ function AboutPane({ diagnostics }: {
         ? `这是内测构建：${PRODUCT_CLAIMS.gatekeeperWarning}按 DMG 窗口里的说明操作即可。`
         : `${PRODUCT_CLAIMS.gatekeeperWarning}${PRODUCT_CLAIMS.gatekeeperReason}`}</p>
     ) : null}
+    <FeatureGateNotice gateId="app.auto-updater" variant="inline" compact />
   </section>
 }

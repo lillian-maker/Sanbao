@@ -96,8 +96,10 @@ describe('the S069 notifications pane', () => {
     expect((matrix.querySelector('input[aria-label="需要我处理 · 系统推送"]') as HTMLInputElement).checked).toBe(false)
     expect((pane!.querySelector('input[aria-label="启用勿扰时段"]') as HTMLInputElement).checked).toBe(false)
     expect((pane!.querySelector('input[aria-label="显示需要我处理的数量"]') as HTMLInputElement).checked).toBe(true)
-    // The honest delivery note must be on screen — push is wired locally, email is not.
-    expect(pane!.textContent).toContain('邮件提醒即将推出')
+    // The honest delivery note must be governed via FeatureGateNotice — push is wired locally, email is gated.
+    expect(pane!.querySelector('[data-feature-gate-id="notifications.email"]')).not.toBeNull()
+    expect(pane!.textContent).toContain('邮件外发投递服务尚未接入云端发信通道')
+    expect((matrix.querySelector('input[aria-label="需要我处理 · 邮件"]') as HTMLInputElement).disabled).toBe(true)
   })
 
   it('writes a toggle through POST /.sage/settings family=notifications and re-reads', async () => {

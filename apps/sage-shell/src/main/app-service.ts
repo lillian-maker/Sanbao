@@ -587,14 +587,23 @@ function createKnowledgeWriteRunner(options: SageAppServiceOptions): (request: K
         },
         write: async () => {
           const saved = options.knowledgeCreate?.(request)
-          if (saved === undefined) return { state: 'unavailable' as const }
-          if (saved.state === 'saved') {
-            return { state: 'allowed' as const, value: { state: 'saved' as const, baseId: saved.baseId, savedAt: saved.savedAt } }
+          const outcome = saved === undefined ? undefined : await saved
+          if (outcome === undefined) return { state: 'unavailable' as const }
+          if (outcome.state === 'saved') {
+            return {
+              state: 'allowed' as const,
+              value: {
+                state: 'saved' as const,
+                baseId: outcome.baseId,
+                savedAt: outcome.savedAt,
+                ...(outcome.pairing === undefined ? {} : { pairing: outcome.pairing }),
+              },
+            }
           }
           // W9-B-2: deterministic skill-payload refusals are receipts, not outages —
           // they reach the caller under their own code instead of the generic store code.
-          if (saved.reason !== 'knowledge-store-unavailable') {
-            return { state: 'allowed' as const, value: skillInstallRejection(saved.reason) }
+          if (outcome.reason !== 'knowledge-store-unavailable') {
+            return { state: 'allowed' as const, value: skillInstallRejection(outcome.reason) }
           }
           return { state: 'unavailable' as const }
         },

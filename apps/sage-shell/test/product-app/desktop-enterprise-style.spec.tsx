@@ -46,8 +46,8 @@ describe('enterprise panes (frames 75-78)', () => {
       await click(button(container, label))
       const pane = container.querySelector(`section[aria-label="${title}"]`)
       expect(pane, title).not.toBeNull()
-      expect(pane?.textContent).toContain('即将推出')
-      expect(pane?.textContent).toContain('即将支持')
+      expect(pane?.querySelector('[data-feature-gate-id="enterprise.admin-panes"]')).not.toBeNull()
+      expect(pane?.textContent).toContain('后续版本开放')
     }
   })
 

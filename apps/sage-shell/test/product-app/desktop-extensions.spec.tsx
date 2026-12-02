@@ -48,10 +48,10 @@ const sortPair = (container: HTMLElement): HTMLElement => {
 }
 
 describe('the extension-management page and market shell (Loop-Q R11 line A)', () => {
-  it('shows the four installed tabs with dash counts, the tool row and the named not-wired data area on every tab, never empty-list wording (installed.plugins/skills/connectors/agents.empty)', async () => {
+  it('shows the three active extension tabs with honest counts, the tool row and the named not-wired data area, without zombie 智能体 tab', async () => {
     const container = await mount(createElement(ExtensionsPage))
     expect(container.querySelector('h1')?.textContent).toBe('扩展管理')
-    expect(container.textContent).toContain('管理本机已安装的插件、技能、连接器和智能体。')
+    expect(container.textContent).toContain('管理本机已安装的插件、技能和连接器。')
     // Tool row: market entry, local refresh, installed search.
     expect(control(container, '市场')).not.toBeNull()
     expect(control(container, '刷新已安装项')).not.toBeNull()
@@ -60,14 +60,13 @@ describe('the extension-management page and market shell (Loop-Q R11 line A)', (
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(search, 'sanbao-fixture')
     await act(async () => { search.dispatchEvent(new Event('input', { bubbles: true })) })
     expect(search.value).toBe('sanbao-fixture')
-    // Four tabs, 插件 selected. ADR-0448 D6/D7: 技能 counts the preset catalogue and 连接器 the built-in
-    // MCP schemas; 插件 / 智能体 keep the honest dash (never 0) because no install chain exists.
+    // Three tabs, 插件 selected. 技能 counts the preset catalogue and 连接器 the built-in
+    // MCP schemas; 插件 keeps the honest dash while runtime is unread; 智能体 tab is retired (E04).
     const tablist = container.querySelector('[role="tablist"][aria-label="扩展类型"]')!
-    expect(tablist.querySelectorAll('[role="tab"]')).toHaveLength(4)
-    for (const label of ['插件', '智能体']) {
-      expect(tab(container, label).textContent).toContain('—')
-      expect(tab(container, label).textContent).not.toContain('0')
-    }
+    expect(tablist.querySelectorAll('[role="tab"]')).toHaveLength(3)
+    expect(tablist.querySelector('[role="tab"][aria-label="智能体"]')).toBeNull()
+    expect(tab(container, '插件').textContent).toContain('—')
+    expect(tab(container, '插件').textContent).not.toContain('0')
     const catalog = presetSkillCatalog()
     expect(catalog.total).toBeGreaterThan(200)
     expect(catalog.groups).toHaveLength(8)
@@ -76,7 +75,7 @@ describe('the extension-management page and market shell (Loop-Q R11 line A)', (
     expect(tab(container, '插件').getAttribute('aria-selected')).toBe('true')
     expect(statusNote(container).textContent).toBe('扩展列表暂时没加载出来，请点「刷新」再试')
     // Each tab keeps the same named not-wired area; counts never become numbers.
-    for (const label of ['技能', '连接器', '智能体']) {
+    for (const label of ['技能', '连接器']) {
       await click(tab(container, label))
       expect(tab(container, label).getAttribute('aria-selected')).toBe('true')
       expect(statusNote(container).textContent).toBe('扩展列表暂时没加载出来，请点「刷新」再试')
@@ -87,17 +86,12 @@ describe('the extension-management page and market shell (Loop-Q R11 line A)', (
     expect(container.textContent).not.toContain('从市场安装或本地上传的扩展会显示在这里')
   })
 
-  it('keeps 智能体 without any add entry and keeps the ADR-0306 添加 MCP inside the connector tab', async () => {
+  it('keeps the ADR-0306 添加 MCP inside the connector tab and omits the retired 智能体 tab', async () => {
     const container = await mount(createElement(ExtensionsPage))
-    // 插件/技能 carry their add triggers; 连接器 carries the ADR-0306 one.
+    expect(container.querySelector('[role="tab"][aria-label="智能体"]')).toBeNull()
     expect(control(container, '添加插件')).not.toBeNull()
     await click(tab(container, '技能'))
     expect(control(container, '添加技能')).not.toBeNull()
-    await click(tab(container, '智能体'))
-    for (const label of ['添加插件', '添加技能', '添加 MCP']) {
-      expect(container.querySelector(`button[aria-label="${label}"]`)).toBeNull()
-    }
-    expect(statusNote(container).textContent).toBe('扩展列表暂时没加载出来，请点「刷新」再试')
     await click(tab(container, '连接器'))
     expect(control(container, '添加 MCP')).not.toBeNull()
     await click(control(container, '添加 MCP'))
@@ -310,7 +304,7 @@ describe('the extensions store wiring (P04 wave: installed.plugins.empty)', () =
     expect(tab(container, '插件').textContent).toContain('0')
     expect(tab(container, '技能').textContent).toContain(String(presetSkillCatalog().total))
     expect(tab(container, '连接器').textContent).toContain('4')
-    expect(tab(container, '智能体').textContent).toContain('—')
+    expect(container.querySelector('[role="tab"][aria-label="智能体"]')).toBeNull()
     // The observed empty wording from QDR.P04.installed.plugins.empty (source.notes).
     expect(container.textContent).toContain('暂无已安装扩展')
     expect(container.textContent).toContain('从市场安装或本地上传的扩展会显示在这里。')
@@ -466,15 +460,10 @@ describe('the extensions store wiring (P04 wave: installed.plugins.empty)', () =
     expect(tab(container, '连接器').textContent).toContain('4')
     expect(statusNote(container).textContent).toBe('还没有安装这一类扩展，可以从市场或本地文件夹导入')
 
-    // 4. QDR.P04.installed.agents.empty over real controller
-    await click(tab(container, '智能体'))
-    expect(tab(container, '智能体').textContent).toContain('—')
-    expect(statusNote(container).textContent).toBe('还没有安装这一类扩展，可以从市场或本地文件夹导入')
-
-    // Negative control: when the store route refuses with extensions-store-unavailable, none of the tabs show extensions-home-absent
+    // 4. Negative control: when the store route refuses with extensions-store-unavailable, none of the tabs show extensions-home-absent
     wire = { code: 'extensions-store-unavailable', stage: 'local-system', retryable: true, correlation: 'corr:p04-neg' }
     const refused = await mount(createElement(ExtensionsPage, { controller: createExtensionsController() }))
-    for (const label of ['技能', '连接器', '智能体']) {
+    for (const label of ['技能', '连接器']) {
       await click(tab(refused, label))
       expect(statusNote(refused).textContent).toBe('扩展列表暂时没加载出来，请点「刷新」再试')
       expect(statusNote(refused).textContent).not.toContain('extensions-home-absent')

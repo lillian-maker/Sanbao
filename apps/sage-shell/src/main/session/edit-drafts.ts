@@ -10,9 +10,9 @@
  *   never silently merged.
  * - **Writeback is one named action through one confirmation.** Preparing shows the target
  *   version and the impact; the one-time credential rides the shared confirmation store; the
- *   actual write only happens through the executor port — which production does not wire (the
- *   base has no write verb), so the honest answer there is not-ready, not "已回写". Sage main
- *   itself never writes the source file.
+ *   actual write runs only through the injected executor port (production wires `workspaceWriteFile`
+ *   to update the approved file while absent test/unwired stubs still answer not-ready). Sage
+ *   rejects stale base versions rather than silently overwriting concurrent edits.
  */
 import { createHash } from 'node:crypto'
 import { loadPersistedArray, savePersistedArray, type WriteResult } from '../../persistence/atomic-json-store.js'

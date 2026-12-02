@@ -20,6 +20,8 @@ export interface SettingsObservedRow {
   readonly keys?: readonly string[]
   /** The real dispatcher behind this row. Absent means this build has no action to bind. */
   readonly command?: ShortcutCommand
+  /** Authoritative active state label when the control reflects a live shipped policy. */
+  readonly stateLabel?: string
 }
 
 export type ShortcutCommand =
@@ -137,7 +139,7 @@ export const SETTINGS_MISSING_PAGES: readonly SettingsMissingPageSpec[] = [
       {
         group: '扩展与连接器', icon: 'grid',
         rows: [
-          { label: '已安装扩展', note: '管理本机已安装的插件、技能、连接器和智能体。' },
+          { label: '已安装扩展', note: '管理本机已安装的插件、技能和连接器。' },
         ],
       },
     ],
@@ -150,8 +152,8 @@ export const SETTINGS_MISSING_PAGES: readonly SettingsMissingPageSpec[] = [
       {
         group: '默认安全策略', icon: 'bolt',
         rows: [
-          { label: '敏感信息检查', note: '外发或写回文件前自动排查密钥与隐私风险。' },
-          { label: '写操作确认', note: '修改关键文件或执行外部操作前需要你点击确认。' },
+          { label: '敏感信息检查', note: '外发或写回文件前自动排查密钥与隐私风险。', stateLabel: '已默认开启' },
+          { label: '写操作确认', note: '修改关键文件或执行外部操作前需要你点击确认。', stateLabel: '已默认开启' },
         ],
       },
     ],

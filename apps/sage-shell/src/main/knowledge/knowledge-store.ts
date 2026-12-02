@@ -212,8 +212,14 @@ export function writeKnowledgeBases(root: string, bases: readonly KnowledgeBaseR
   if (!written.ok) throw new Error(`sage shell: knowledge bases write failed: ${written.code}`)
 }
 
+export interface KnowledgeBasePairingInfo {
+  readonly url: string | null
+  readonly expiresAt: string | null
+  readonly lanEnabled: boolean
+}
+
 export type KnowledgeBaseCreate =
-  | { readonly state: 'saved', readonly baseId: string, readonly savedAt: string }
+  | { readonly state: 'saved', readonly baseId: string, readonly savedAt: string, readonly pairing?: KnowledgeBasePairingInfo }
   | {
     readonly state: 'unavailable'
     readonly reason: 'knowledge-store-unavailable'

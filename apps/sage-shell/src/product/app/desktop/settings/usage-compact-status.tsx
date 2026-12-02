@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 
 import type { DesktopUsage } from '../client/client.js'
-import { DESKTOP_COPY } from '../ui/copy-catalog.js'
+import { FeatureGateNotice } from '../ui/feature-gate-banner.js'
 
 export interface UsageCompactStatusProps {
   readonly usage: DesktopUsage | undefined
@@ -38,9 +38,8 @@ export function UsageCompactStatus({ usage, className }: UsageCompactStatusProps
   }
 
   return (
-    <section className={classes} role="status" aria-label="线上额度与账单状态">
-      <strong>{`线上额度与按任务明细（${DESKTOP_COPY.common.comingSoon}）`}</strong>
-      <p>线上套餐、账单发票与按任务消耗明细将在账号服务接入后开启，目前可在上方查看本地花费预估。</p>
+    <section className={classes} aria-label="线上额度与账单状态">
+      <FeatureGateNotice gateId="billing.cloud-quota" variant="inline" compact />
     </section>
   )
 }

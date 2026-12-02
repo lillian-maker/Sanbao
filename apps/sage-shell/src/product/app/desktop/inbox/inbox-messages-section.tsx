@@ -12,6 +12,7 @@ import { explainRefusal } from '../ui/reason-copy.js'
 import type { Page } from '../desktop-home-content.js'
 import { fetchInboxChannels, type InboxChannelEntry } from './inbox-directory.js'
 import { deriveInboxMessageTriage, InboxMessageTriageBar, InboxWakeFunnelCard } from './inbox-triage-and-funnel.js'
+import { shouldIgnoreRowShortcut } from '../ui/keyboard-guards.js'
 
 /** S047–S053 (Figma 收件 › 消息列表, DB-7): the inbound-message ledger over
  *  `/.sage/inbox/messages`. Every card is a real store record written by the
@@ -121,7 +122,17 @@ function MessageCard({ message, matters, busy, armed, annotating, onRead, onLink
     }
   }
   const effectiveDraftId = createdDraftId ?? (message.linkedDraftId ?? null)
-  return <li className="inbox-message-card" data-message-id={message.messageId} data-unread={unread ? 'true' : 'false'}>
+  return <li className="inbox-message-card" data-message-id={message.messageId} data-unread={unread ? 'true' : 'false'}
+    tabIndex={0}
+    onKeyDown={(event) => {
+      if (shouldIgnoreRowShortcut(event)) return
+      if (event.key === 'e' || event.key === 'E') {
+        if (!busy && !converting) { event.preventDefault(); void convertToTask() }
+      } else if (event.key === '#') {
+        event.preventDefault()
+        if (!busy && unread) onRead()
+      }
+    }}>
     <div className="inbox-message-main">
       <div className="inbox-message-head">
         {unread ? <span className="inbox-message-unread" aria-label="未读">{UNREAD_DOT}</span> : null}

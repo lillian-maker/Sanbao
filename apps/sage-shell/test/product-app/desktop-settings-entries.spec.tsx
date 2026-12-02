@@ -88,10 +88,10 @@ const PANES: ReadonlyArray<{ label: string, heading: string, honest: string | nu
   { label: '安全', heading: '安全', honest: null },
   { label: '关于 Sage', heading: '关于 Sage', honest: '保存在这台电脑上' },
   { label: '帮助与诊断', heading: '帮助与诊断', honest: null },
-  { label: '成员与部门', heading: '成员与部门（即将推出）', honest: '即将推出' },
-  { label: '企业额度', heading: '额度（即将推出）', honest: '即将推出' },
-  { label: '策略与审计', heading: '策略与审计（即将推出）', honest: '即将推出' },
-  { label: '办理离职', heading: '办理离职（即将推出）', honest: '即将推出' },
+  { label: '成员与部门', heading: '成员与部门', honest: '企业级多部门成员编排' },
+  { label: '企业额度', heading: '额度', honest: '企业级多部门成员编排' },
+  { label: '策略与审计', heading: '策略与审计', honest: '企业级多部门成员编排' },
+  { label: '办理离职', heading: '办理离职', honest: '企业级多部门成员编排' },
 ]
 
 describe('every settings entry opens its own pane (QDR.P06.settings.*.entry)', () => {

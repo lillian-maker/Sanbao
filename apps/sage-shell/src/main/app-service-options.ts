@@ -202,7 +202,7 @@ export interface SageAppServiceOptions {
   /** NA-03: local device token limits & current consumption / exceed status. */
   readonly localTokenLimits?: () => LocalTokenLimitStatus
   /** T12: the local knowledge-base create port; absent keeps the named store denial. */
-  readonly knowledgeCreate?: (request: KnowledgeBaseCreateRequest) => KnowledgeBaseCreate | undefined
+  readonly knowledgeCreate?: (request: KnowledgeBaseCreateRequest) => KnowledgeBaseCreate | Promise<KnowledgeBaseCreate | undefined> | undefined
   /** R8: the knowledge detail port (one named base + its entries); absent keeps the same denial. */
   readonly knowledgeRead?: (request: { readonly baseId: string }) => KnowledgeBaseDetail | undefined
   /** BR-65: main-owned source picks for document-import and skill bundles. */

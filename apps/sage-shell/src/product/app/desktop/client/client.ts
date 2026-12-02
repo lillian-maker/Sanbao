@@ -3,6 +3,8 @@ export * from './client-source-picks.js'
 export * from '../lifecycle-actions.js'
 export * from './client-bootstrap.js'
 export * from './client-drafts-parser.js'
+export * from './client-runtime-parser.js'
+import { parseRuntimeCapabilities, type DesktopRuntimeCapabilities } from './client-runtime-parser.js'
 import { parseAcceptance, parseAutomation, parseDomain, parseNotifications, parseScheduleCatalog, type DesktopAcceptance, type DesktopAutomation, type DesktopDomain, type DesktopNotifications, type DesktopScheduleCatalog } from '../lifecycle-actions.js'
 import { parseModelConfigRouteMetrics, parseRoutingPolicy } from '../settings/route-metrics-parsers.js'
 import { parseToolsCatalog, type DesktopToolsCatalog } from '../settings/tools-catalog-parser.js'
@@ -131,22 +133,6 @@ export type DesktopSessionPlanMode =
 
 /** ADR-0312: one settings leaf as the desktop renders it — title + honest state + where the fact
  *  comes from. No write entry exists (the machine offers none). */
-/** B03 (ADR-0526): the runtime-capabilities slot as the renderer consumes it — `read` carries
- *  the device facts, `unavailable` names the missing composition. */
-export type DesktopRuntimeCapabilities =
-  | {
-      readonly state: 'read'
-      readonly sandboxMode: 'workspace-write' | 'read-only'
-      readonly agentTeamEnabled: boolean
-      readonly worktreeIsolationEnabled: boolean
-      readonly sessionSearchEnabled: boolean
-      readonly commerceOperatorsMcpEnabled: boolean
-      readonly companionBrowserEnabled: boolean
-      readonly pairingCode: string | null
-      readonly pairingExpiresAt: string | null
-    }
-  | { readonly state: 'unavailable' }
-
 export interface DesktopSettingsLeaf {
   readonly leafId: string
   readonly title: string
@@ -508,7 +494,12 @@ function parseMatterLinks(value: unknown): DesktopMatterLinks | null {
  */
 export async function createDesktopKnowledgeBase(
   request: import('../../../../appservice/contracts.js').KnowledgeBaseCreateRequest,
-): Promise<{ readonly ok: boolean, readonly baseId: string | null, readonly code: string | null }> {
+): Promise<{
+  readonly ok: boolean
+  readonly baseId: string | null
+  readonly code: string | null
+  readonly pairing?: { readonly url: string | null; readonly expiresAt: string | null; readonly lanEnabled: boolean }
+}> {
   try {
     const response = await fetch('/.sage/knowledge/bases', {
       method: 'POST', headers: { 'content-type': 'application/json' },
@@ -517,7 +508,18 @@ export async function createDesktopKnowledgeBase(
     })
     const result: unknown = await response.json()
     if (response.ok && isRecord(result) && result.state === 'saved' && typeof result.baseId === 'string') {
-      return { ok: true, baseId: result.baseId === 'ext-declaration' ? null : result.baseId, code: null }
+      const pairing = isRecord(result.pairing)
+        && (result.pairing.url === null || typeof result.pairing.url === 'string')
+        && (result.pairing.expiresAt === null || typeof result.pairing.expiresAt === 'string')
+        && typeof result.pairing.lanEnabled === 'boolean'
+        ? { url: result.pairing.url, expiresAt: result.pairing.expiresAt, lanEnabled: result.pairing.lanEnabled }
+        : undefined
+      return {
+        ok: true,
+        baseId: result.baseId === 'ext-declaration' ? null : result.baseId,
+        code: null,
+        ...(pairing === undefined ? {} : { pairing }),
+      }
     }
     return {
       ok: false,
@@ -643,28 +645,6 @@ function parseSessionPlanMode(value: unknown): DesktopSessionPlanMode | null {
   if (value.state !== 'read' || value.reason !== null
     || typeof value.active !== 'boolean' || typeof value.pending !== 'boolean') return null
   return { state: 'read', reason: null, active: value.active, pending: value.pending }
-}
-
-function parseRuntimeCapabilities(value: unknown): DesktopRuntimeCapabilities | null {
-  if (!isRecord(value)) return null
-  if (value.state === 'unavailable') return { state: 'unavailable' }
-  if (value.state !== 'read') return null
-  const bool = (key: string): boolean | null => typeof value[key] === 'boolean' ? value[key] as boolean : null
-  const sandboxMode = value.sandboxMode === 'workspace-write' || value.sandboxMode === 'read-only' ? value.sandboxMode : null
-  const agentTeamEnabled = bool('agentTeamEnabled')
-  const worktreeIsolationEnabled = bool('worktreeIsolationEnabled')
-  const sessionSearchEnabled = bool('sessionSearchEnabled')
-  const commerceOperatorsMcpEnabled = bool('commerceOperatorsMcpEnabled')
-  const companionBrowserEnabled = bool('companionBrowserEnabled')
-  const pairingCode = value.pairingCode === null || typeof value.pairingCode === 'string' ? value.pairingCode : undefined
-  const pairingExpiresAt = value.pairingExpiresAt === null || typeof value.pairingExpiresAt === 'string' ? value.pairingExpiresAt : undefined
-  if (sandboxMode === null || agentTeamEnabled === null || worktreeIsolationEnabled === null
-    || sessionSearchEnabled === null || commerceOperatorsMcpEnabled === null || companionBrowserEnabled === null
-    || pairingCode === undefined || pairingExpiresAt === undefined) return null
-  return {
-    state: 'read', sandboxMode, agentTeamEnabled, worktreeIsolationEnabled, sessionSearchEnabled,
-    commerceOperatorsMcpEnabled, companionBrowserEnabled, pairingCode, pairingExpiresAt,
-  }
 }
 
 /** A09 D21: the capability slot's preset roster, strict per-field. `observed:false` is a valid

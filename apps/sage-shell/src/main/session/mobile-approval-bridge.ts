@@ -197,8 +197,9 @@ export function createMobileApprovalBridge(deps: MobileApprovalBridgeDeps) {
     sendJson(res, 404, { ok: false, code: 'not-found' })
   }
 
-  const resolveBindEndpoint = (): { bindHost: string; advertiseHost: string; lanEnabled: boolean } => {
-    if (deps.allowLan === true && deps.host === undefined) {
+  const resolveBindEndpoint = (allowLanOverride?: boolean): { bindHost: string; advertiseHost: string; lanEnabled: boolean } => {
+    const lanAllowed = allowLanOverride ?? (deps.allowLan === true)
+    if (lanAllowed && deps.host === undefined) {
       const candidate = (deps.resolveLanAddress ?? detectPrivateLanIpv4)()
       if (candidate !== null && isPrivateLanIpv4(candidate)) {
         return { bindHost: '0.0.0.0', advertiseHost: candidate.trim(), lanEnabled: true }
@@ -235,8 +236,8 @@ export function createMobileApprovalBridge(deps: MobileApprovalBridgeDeps) {
   }
 
   return {
-    async mintPairing(fixedCode?: string): Promise<MobilePairingBridgeStatus> {
-      const endpoint = resolveBindEndpoint()
+    async mintPairing(fixedCode?: string, options?: { readonly allowLan?: boolean }): Promise<MobilePairingBridgeStatus> {
+      const endpoint = resolveBindEndpoint(options?.allowLan)
       const boundPort = await startServer(endpoint.bindHost)
       activeAdvertiseHost = endpoint.advertiseHost
       activeLanEnabled = endpoint.lanEnabled

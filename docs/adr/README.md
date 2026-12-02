@@ -4,6 +4,7 @@
 
 | 编号 | 标题 | 状态 | 决策记录 |
 | --- | --- | --- | --- |
+| ADR-0604 | Wave 2E 第六批（`E2E-11`/`13`）：手机审批桥 LAN opt-in 与真 SVG QR 闭合及删除孤儿 `mobile-page`（D1）、通知注入去重读与 5 域 `FeatureGateNotice` 收敛（D2）、Bucket E 五项精准清理（停止 `settingsLeaves` 轮询/删除 `settings-leaves`/移除 `智能体` Tab 与 `hidden` 死卡，D3）及 `@`/`#`/`E`/`#` 四快捷键与 IME/焦点护栏实装（D4）。 | accepted（2026-12-02） | [Note](../notes/implemented/surface/2026-12-02-e2e11-13-bucket-e-mobile-shortcuts.md) |
 | ADR-0603 | Wave 2E 第五批（`E2E-06`/`08`/`09`/`10`）：自动化单一「立即运行」与 `run-now` 执行闭合（D1）、知识图谱四动词 CRUD 与摘除「只读 · 首期」（D2）、自建专家 `USR-*` 全字段运行态注入与团队/编排闭环（`playbook-actions.ts` 使 `page.tsx` 降至 780 行，D3）及清除插件伪上传与连接器真实目录直连 `/.sage/extensions/mcp`（D4）。 | accepted（2026-12-02） | [Note](../notes/implemented/surface/2026-12-02-e2e06-08-09-10-p0-closure.md) |
 | ADR-0602 | Wave 2E 第四批（`CUX-15`/`16`/`17`）：`GET /.sage/attention` 跨任务聚合（98 路径/110 记录/45 `local-system`）、侧栏「等你处理」、OS 通知深链与 `A12` 未接通 MCP 零工具泄漏回归（D1）、首轮结构化 `agentPreset` 服务端固化/二轮忽略、`C11` 会话锁与 `C14` 双端标题同步（D2）及预拆分 `composer-chip-strip.tsx` 与运行中「插话」（`mode: 'steer'`）（D3）。 | accepted（2026-12-02） | [Note](../notes/implemented/surface/2026-12-02-cux15-16-17-attention-preset-steer.md) |
 | ADR-0601 | Wave 2E 第三批（`CUX-12`/`13`/`14`）SSE 轻量工具与关注提示帧（`session-ux-wiring.ts` + 客户端 `250ms` 节流与 C2 回退，D1）、后端审批摘要投影 `approval-summary.ts`（`basename`/`hostname` 提取与路径/命令/凭据零泄漏，D2）及 `POST /.sage/session/suggestions`（`21` 项投影只读准入与策略模板同步、`scratch` 会话禁词过滤、`session/projections` 用量记账及设置页开关与额度说明，D3）。 | accepted（2026-12-02） | [Note](../notes/implemented/surface/2026-12-02-cux12-13-14-sse-approval-summary-suggestions.md) |

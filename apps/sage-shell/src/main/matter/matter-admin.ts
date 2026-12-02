@@ -10,10 +10,10 @@ import { writeAtomicJson0600 } from '../../persistence/atomic-json-store.js'
  *   releases an open responsibility, never widens a read scope and never deletes a record; the
  *   state is recoverable, and the truly-destructive delete is a separate governed flow with no
  *   entry here. Archive state is neither the session's pause fact nor any hide preference.
- * - **Rename is adjudicated, and the read-back value is what counts.** The service port decides;
- *   the view carries the value read back after the change — the requested string is never
- *   projected as if it had taken effect. Production leaves the port unwired (custody owns the
- *   formal record), which answers its own not-ready code.
+ * - **Rename is adjudicated, and the read-back value is what counts.** The custody service port
+ *   decides; the view carries the value read back after the change — the requested string is never
+ *   projected as if it had taken effect. Production wires `renameMatter` to forward over `bridgeCall`
+ *   to the active custody session and falls back to `not-ready` only when that port is absent.
  * - **Batch answers row by row.** Every target gets its own verdict and nothing is skipped
  *   silently; there is no "overall success" anywhere in the shape.
  */

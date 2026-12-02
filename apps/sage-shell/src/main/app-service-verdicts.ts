@@ -76,10 +76,25 @@ export function isCollaborationWriteOutcome(value: unknown): value is Collaborat
 /** The closed save receipt: one exact family, the confirmed timestamp, the saved marker. */
 /** T12: the create receipt. Exact keys, a minted id, and a canonical timestamp — nothing the
  *  store did not itself produce. */
-export function isKnowledgeBaseSavedReceipt(value: unknown): value is { readonly state: 'saved', readonly baseId: string, readonly savedAt: string } {
+export function isKnowledgeBaseSavedReceipt(value: unknown): value is {
+  readonly state: 'saved'
+  readonly baseId: string
+  readonly savedAt: string
+  readonly pairing?: { readonly url: string | null; readonly expiresAt: string | null; readonly lanEnabled: boolean }
+} {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
   const record = value as Record<string, unknown>
-  if (!hasExactKeys(record, ['baseId', 'savedAt', 'state'])) return false
+  const hasPairing = 'pairing' in record
+  if (!hasExactKeys(record, hasPairing ? ['baseId', 'pairing', 'savedAt', 'state'] : ['baseId', 'savedAt', 'state'])) return false
+  if (hasPairing) {
+    const p = record.pairing
+    if (p === null || typeof p !== 'object' || Array.isArray(p)) return false
+    const pr = p as Record<string, unknown>
+    if (!hasExactKeys(pr, ['expiresAt', 'lanEnabled', 'url'])) return false
+    if ((pr.url !== null && typeof pr.url !== 'string')
+      || (pr.expiresAt !== null && typeof pr.expiresAt !== 'string')
+      || typeof pr.lanEnabled !== 'boolean') return false
+  }
   // The write union's receipt vocabulary: kb-<uuid> bases, the extension declaration
   // receipt, runtime-capabilities (+PAIR:<code> on pairing mint) and artifact version
   // restores (v<n>). Anything else is not a receipt this route produced.
@@ -96,7 +111,12 @@ export function isKnowledgeBaseSavedReceipt(value: unknown): value is { readonly
 /** W9-B-2 / ADR-0517 D2: deterministic skill-payload refusals ride the receipt channel so the
  *  caller sees the named code; IO failures stay on the framework unavailable path. */
 export type KnowledgeWriteOutcome =
-  | { readonly state: 'saved', readonly baseId: string, readonly savedAt: string }
+  | {
+    readonly state: 'saved'
+    readonly baseId: string
+    readonly savedAt: string
+    readonly pairing?: { readonly url: string | null; readonly expiresAt: string | null; readonly lanEnabled: boolean }
+  }
   | { readonly state: 'rejected', readonly code: string, readonly message: string }
 
 type SkillInstallRejectCode = 'skill-id-refused' | 'skill-path-refused' | 'skill-files-refused'

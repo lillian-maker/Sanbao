@@ -261,18 +261,9 @@ export function ExpertsPage({ onStartChat, onStartDeliverableWorkflow, onOpenTea
           aria-label="清空搜索" onClick={() => { setQuery(''); setKind('all') }}>清空搜索</button>
       </div>
       : <div className="experts-sections" aria-label="专家目录">
-        {expertSections.map((section, sectionIndex) => <section key={section.label} className="experts-group" aria-label={section.label}>
+        {expertSections.map((section) => <section key={section.label} className="experts-group" aria-label={section.label}>
           <h2 className="experts-group-title">{section.label}<span className="extensions-count">{section.members.length}</span></h2>
           <ul className="experts-grid sg-employee-grid" aria-label={`${section.label}专家`}>
-        {sectionIndex === 0
-          ? <li className="expert-create-card" hidden>
-            <button type="button" className="expert-create-button" disabled aria-label="新建专家" aria-describedby="expert-catalogue-note" tabIndex={-1}>
-              <span className="expert-create-icon" aria-hidden="true"><Icon name="plus" size={18} /></span>
-              <strong>新建专家</strong>
-              <span>{DESKTOP_COPY.common.comingSoon}</span>
-            </button>
-          </li>
-          : null}
         {section.members.map(expert => {
           const traits = splitTraits(expert.personality)
           return <li className="expert-card sg-employee-card" key={expert.id} data-expert-id={expert.id} data-role-kind={expert.roleKind}

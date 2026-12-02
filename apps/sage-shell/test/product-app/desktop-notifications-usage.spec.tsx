@@ -332,7 +332,8 @@ describe('usage and billing (frames 62-66)', () => {
     const container = await mount(withState({ usage: undefined }))
     await openUsagePage(container)
     const text = section(container, '用量与账单')?.textContent ?? ''
-    expect(text).toContain('线上额度与按任务明细（即将推出）')
+    expect(container.querySelector('[data-feature-gate-id="billing.cloud-quota"]')).not.toBeNull()
+    expect(text).toContain('当前版本尚未连接云端商业账户服务')
     expect(text).not.toContain('线上额度暂未接入')
   })
 

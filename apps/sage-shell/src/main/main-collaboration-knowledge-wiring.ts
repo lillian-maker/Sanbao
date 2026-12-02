@@ -108,17 +108,33 @@ export function createKnowledgeAndCollaborationWiring(paths: SagePaths) {
           : { state: 'unavailable' as const, reason: 'knowledge-store-unavailable' as const }
       }
       if (request.kind === 'runtime-capabilities-update') {
-        const applied = applyRuntimeCapabilitiesSync(paths, request)
-        if (!applied.ok) return { state: 'unavailable' as const, reason: 'knowledge-store-unavailable' as const }
-        if (request.mobilePairingAction === 'mint' && applied.config.mobilePairing.pairingCode !== null) {
-          void mobileBridge.mintPairing(applied.config.mobilePairing.pairingCode).catch(() => undefined)
-        } else if (request.mobilePairingAction === 'revoke') {
-          void mobileBridge.revoke().catch(() => undefined)
-        }
-        const baseId = request.mobilePairingAction === 'mint' && applied.config.mobilePairing.pairingCode !== null
-          ? `PAIR:${applied.config.mobilePairing.pairingCode}`
-          : 'runtime-capabilities'
-        return { state: 'saved' as const, baseId, savedAt: applied.config.updatedAt }
+        return (async () => {
+          const applied = applyRuntimeCapabilitiesSync(paths, request)
+          if (!applied.ok) return { state: 'unavailable' as const, reason: 'knowledge-store-unavailable' as const }
+          const allowLan = applied.config.mobilePairing.allowLan === true
+          let pairing: { readonly url: string | null; readonly expiresAt: string | null; readonly lanEnabled: boolean } | undefined
+          if (request.mobilePairingAction === 'mint' && applied.config.mobilePairing.pairingCode !== null) {
+            const bridge = await mobileBridge.mintPairing(applied.config.mobilePairing.pairingCode, { allowLan }).catch(() => null)
+            if (bridge !== null) pairing = { url: bridge.url, expiresAt: bridge.expiresAt, lanEnabled: bridge.lanEnabled === true }
+          } else if (request.mobilePairingAction === 'revoke') {
+            await mobileBridge.revoke().catch(() => undefined)
+          } else if (request.mobilePairingAllowLan !== undefined && applied.config.mobilePairing.enabled && applied.config.mobilePairing.pairingCode !== null) {
+            const bridge = await mobileBridge.mintPairing(applied.config.mobilePairing.pairingCode, { allowLan }).catch(() => null)
+            if (bridge !== null) pairing = { url: bridge.url, expiresAt: bridge.expiresAt, lanEnabled: bridge.lanEnabled === true }
+          }
+          const activeCode = (request.mobilePairingAction === 'mint' || request.mobilePairingAllowLan !== undefined)
+            && applied.config.mobilePairing.enabled
+            && applied.config.mobilePairing.pairingCode !== null
+            ? applied.config.mobilePairing.pairingCode
+            : null
+          const baseId = activeCode !== null ? `PAIR:${activeCode}` : 'runtime-capabilities'
+          return {
+            state: 'saved' as const,
+            baseId,
+            savedAt: applied.config.updatedAt,
+            ...(pairing === undefined ? {} : { pairing }),
+          }
+        })()
       }
       // BR-65: document-import must carry a main-issued source token; main re-reads
       // the bound file, compares the pick-time fingerprint and uses its own text —
@@ -362,7 +378,8 @@ export function createKnowledgeAndCollaborationWiring(paths: SagePaths) {
     },
   }
 
-  return { knowledgeWiring, collaborationWiring, expertDirectoryWiring, memoryWiring, reviewWiring, graphWiring, inboxWiring, bindInboxWebhookPort, billingWiring, workspaceRulesWiring, sourcePickWiring, bindMobileApprovalPorts, revokeMobileBridge }
+  const readMobileBridgeStatus = () => mobileBridge.status()
+  return { knowledgeWiring, collaborationWiring, expertDirectoryWiring, memoryWiring, reviewWiring, graphWiring, inboxWiring, bindInboxWebhookPort, billingWiring, workspaceRulesWiring, sourcePickWiring, bindMobileApprovalPorts, revokeMobileBridge, readMobileBridgeStatus }
 }
 
 export function buildLocalSkillsRoster(paths: SagePaths) {
