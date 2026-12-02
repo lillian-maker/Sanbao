@@ -23765,6 +23765,40 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0606",
+      "title": "ADR-0606 · Wave 2F 第一批（NA-08 / NA-09 / NA-10）四席试点评测基线、有界 suffix 编译（修订 ADR-0493 D20）与只读全局召回 MCP",
+      "status": "accepted（2026-12-02）",
+      "date": "2026-12-02",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "扩展scripts/eval/run.mjs支持--seat过滤并落地四席试点20题评测集pilot-seat-tasks.v1.json、离线夹具与pilot-seat-baseline.v1.json基线。",
+          "constraints": [
+            "未知或未匹配--seat参数必须以退出码2 fail closed",
+            "AGT-005至少包含2条boundary拒止题，无minScore的judge.rubric不得影响退出码",
+            "离线夹具报告必须显式标注offline-deterministic-fixture，未运行线上model对比需诚实标注未运行"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "局部修订ADR-0493 D20：仅允许PILOT_CONTRACT_SEATS（AGT-001/AGT-008/AGT-005/AGT-045）在sage-expert-presets.patch.yml生成<=400字符且不含双大括号的persona.suffix，其余49席与全部53条prefix和上游plugins逐字保持不变。",
+          "constraints": [
+            "suffix超400字符或含{{ / }}时build-expert-presets.mjs必须抛错阻断",
+            "expert-registry-bundles与build-expert-presets --check必须验证生成物与生成器一致"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "新增只读stdio MCP服务sage-knowledge-recall（knowledge-recall-mcp.ts）并注册mcp-client-sage-knowledge-recall随commerceOperatorsMcpEnabled与sageRoot一并挂载至本地能力补丁。",
+          "constraints": [
+            "sage_knowledge_recall硬锁activeWorkspaceRef: null与skipCitationIncrement: true，严禁修改citationCount或索引任何ws:*条目",
+            "传入workspace/workspaceId/workspaceRef/activeWorkspaceRef/scope/scopeKey任一键即拒绝为workspace-scope-forbidden",
+            "recallEnabled为false或记忆库不可用时必须fail closed，输出须经redactOutboundSecrets与sanitizeUntrustedReference并包裹<untrusted_reference source=\"global-recall\">，仅写零原文哈希审计"
+          ]
+        }
+      ]
     }
   ]
 }

@@ -71,6 +71,7 @@ const OWNED_CAPABILITY_ROW_IDS = new Set([
   'worktree',
   'tool-worktree',
   'mcp-client-sage-commerce-operators',
+  'mcp-client-sage-knowledge-recall',
 ])
 
 export function capabilitiesFilePath(sageRoot: string): string {
@@ -123,7 +124,7 @@ function isCapabilityOwnedRow(row: unknown): boolean {
   return false
 }
 
-export function buildCapabilityPatchRows(cfg: RuntimeCapabilitiesConfig): unknown[] {
+export function buildCapabilityPatchRows(cfg: RuntimeCapabilitiesConfig, sageRoot?: string): unknown[] {
   const rows: unknown[] = []
   if (cfg.sandboxMode === 'read-only') {
     rows.push({ id: 'sandbox-policy', config: { mode: 'read-only' } })
@@ -158,6 +159,23 @@ export function buildCapabilityPatchRows(cfg: RuntimeCapabilitiesConfig): unknow
         },
       }],
     })
+    if (typeof sageRoot === 'string' && sageRoot !== '') {
+      const recallServerEntry = fileURLToPath(new URL('../knowledge/knowledge-recall-mcp.js', import.meta.url))
+      rows.push({
+        insert: [{
+          id: 'mcp-client-sage-knowledge-recall',
+          name: '@deepseek-ai/dsh-mcp-client',
+          config: {
+            transport: 'stdio',
+            serverName: 'sage-knowledge-recall',
+            command: process.execPath,
+            args: [recallServerEntry, '--sage-root', sageRoot],
+            env: { ELECTRON_RUN_AS_NODE: '1', SAGE_ROOT: sageRoot },
+            cwd: '',
+          },
+        }],
+      })
+    }
   }
   return rows
 }
@@ -226,7 +244,7 @@ export function applyRuntimeCapabilitiesSync(
   const preserved = readExistingNonCapabilityRows(patchFile)
   if (!preserved.ok) return { ok: false, code: 'local-patch-unreadable' }
 
-  const combinedRows = [...preserved.rows, ...buildCapabilityPatchRows(next)]
+  const combinedRows = [...preserved.rows, ...buildCapabilityPatchRows(next, paths.root)]
   if (!writeLocalPatchAtomic(patchFile, combinedRows)) return { ok: false, code: 'local-patch-write-failed' }
   if (!writeCapabilitiesFile(paths.root, next)) return { ok: false, code: 'capabilities-write-failed' }
   const patchBytes = combinedRows.length === 0 ? undefined : Buffer.from(`${JSON.stringify(combinedRows, null, 2)}\n`, 'utf8')
@@ -276,7 +294,7 @@ export async function updateRuntimeCapabilities(
   const preserved = readExistingNonCapabilityRows(patchFile)
   if (!preserved.ok) return { ok: false, code: 'local-patch-unreadable' }
 
-  const combinedRows = [...preserved.rows, ...buildCapabilityPatchRows(next)]
+  const combinedRows = [...preserved.rows, ...buildCapabilityPatchRows(next, paths.root)]
   const patchBytes = combinedRows.length === 0 ? undefined : Buffer.from(`${JSON.stringify(combinedRows, null, 2)}\n`, 'utf8')
   const remint = remintFn ?? ((inp) => applyLocalPatchRemint({ paths, ...inp }))
   const outcome = await remint({

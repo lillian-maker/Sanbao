@@ -54,9 +54,9 @@ source: human+ai
 | `NA-01` | 遥测 v1 归因（持久化头优先）+ 全入口补写 | 实施 | 第二批 | 无（若增 UI 读取路由需等 L2 窗口） | `L2`（可选）、`L3` | `done` |
 | `NA-11` | MGT 顾问会话全栈对齐（Host + 3 入口禁入 + 顾问标） | 实施 | 第二批 | 无（ADR-0586 D2 已落盘） | `L1`、`ADR-0585` 槽 | `done` |
 | `NA-03` | 本机 token 上限（Playbook 运行累计 + step 停机 + 告警） | 实施 | 第二批 | `NA-01`（已满足） | `L2`、`DATA_FILES`、`ADR-0585` 槽 | `done` |
-| `NA-08` | 四席试点 20 题行为评测基线 | 评测 | 第三批 | 待 20 题测试集文案最终签认 | — | `pending` |
-| `NA-09` | 四席试点角色契约 `suffix` 编译（防 `{{}}`） | 实施 | 第三批 | `NA-08`、四席来源条目文字签认 | `ADR-0493 D20` 修订 | `blocked` |
-| `NA-10` | 只读知识检索工具（stdio MCP · 强锁 `global`） | 实施 | 第四批 | `NA-04`、`NA-07` | MCP `global` 安全锁 | `pending` |
+| `NA-08` | 四席试点 20 题行为评测基线 | 评测 | 第三批 | `run.mjs --seat`、20 题离线基线与单测已落地（线上 `--runner model` 待真机密钥复跑） | — | `done`（Wave 2F 第一批 · `ADR-0606`） |
+| `NA-09` | 四席试点角色契约 `suffix` 编译（防 `{{}}`） | 实施 | 第三批 | `NA-08`、四席 `role-records.json` 产物/边界编译与 `--check` | `ADR-0493 D20` 修订 | `done`（Wave 2F 第一批 · `ADR-0606`） |
+| `NA-10` | 只读知识检索工具（stdio MCP · 强锁 `global`） | 实施 | 第四批 | `NA-04`、`NA-07` | MCP `global` 安全锁 | `done`（Wave 2F 第一批 · `ADR-0606`） |
 | `NA-02` | 金额估算展示（可选） | 实施 | 第四批 | `NA-01`、托管计价单位与价格版本裁决 | `DATA_FILES` | `blocked` |
 
 ---
