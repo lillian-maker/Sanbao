@@ -72,7 +72,7 @@ import { createMessageFlags } from './session/message-flags.js'
 import { createToolResults } from './session/tool-results.js'
 import { createPendingInputs } from './session/pending-inputs.js'
 import { createPreferences } from './settings/preferences.js'
-import { createPlaybookWiring } from './main-playbook-wiring.js'; import { readSubRuns } from './session/session-sub-runs.js'; import { readRoutingPolicy, resolveRouteChain, writeRoutingPolicy } from './settings/model-routing.js'
+import { createPlaybookWiring } from './main-playbook-wiring.js'; import { createSessionUxWiring } from './session/session-ux-wiring.js'; import { readSubRuns } from './session/session-sub-runs.js'; import { readRoutingPolicy, resolveRouteChain, writeRoutingPolicy } from './settings/model-routing.js'
 import { createSettings } from './settings/settings.js'
 import { readExtensionsUserLayer } from './extensions/extensions.js'
 import type { PreferenceValues } from './settings/preferences.js'
@@ -458,6 +458,15 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     if (scope === undefined) throw new Error('projection read scope unavailable')
     return scope.matterRef
   }
+  const sessionUxWiring = createSessionUxWiring({
+    scopedMatterRef,
+    sessionChannel,
+    callBridge: (endpoint, payload) => host.bridgeCall(endpoint, payload),
+    scratchDir: join(paths.root, 'session-suggestions'),
+    readPromptSuggestionsEnabled: () => settings.snapshot().families.general.promptSuggestions !== false,
+    recordUsage: (matterRef, status, meta) => { telemetry.recordTurnEnd(matterRef, status, meta) },
+    nextId: () => randomUUID(),
+  })
   const selectedMatterRef = (): string | undefined => activeMatterContext.snapshot()?.matterId
   const attachments = createAttachments({
     callBridge: (endpoint, payload) => host.bridgeCall(endpoint, payload),
@@ -1226,34 +1235,8 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
         revisionDigest: revisionDigestFor,
         capabilityRegistry: bundledRegistry,
         sessionPromptAttempts,
-        sessionStream: async (): Promise<Response> => {
-          const matterRef = scopedMatterRef()
-          const abort = new AbortController()
-          const encoder = new TextEncoder()
-          const stream = new ReadableStream<Uint8Array>({
-            start(streamController) {
-              // T7: two payload keys on one stream — `{text}` is the answer, `{reasoning,block}`
-              // is a 思考过程 delta keyed by its model block index.
-              const write = (payload: Record<string, unknown>): void => {
-                try { streamController.enqueue(encoder.encode(`data: ${JSON.stringify(payload)}\n\n`)) } catch { /* cancelled */ }
-              }
-              void sessionChannel.followLive({
-                matterRef,
-                signal: abort.signal,
-                onDelta: (text) => write({ text }),
-                onReasoning: (text, block) => write({ reasoning: text, block }),
-              }).then(() => {
-                try { streamController.close() } catch { /* already cancelled */ }
-              })
-            },
-            cancel() {
-              abort.abort()
-            },
-          })
-          return new Response(stream, {
-            headers: { 'content-type': 'text/event-stream', 'cache-control': 'no-store' },
-          })
-        },
+        sessionStream: sessionUxWiring.sessionStream,
+        sessionSuggestions: sessionUxWiring.sessionSuggestions,
         sessionAttemptStatus: async (): Promise<SessionAttemptStatus> => {
           const matterRef = scopedMatterRef()
           const readMatter = sessionPromptAttempts.readMatter(matterRef)

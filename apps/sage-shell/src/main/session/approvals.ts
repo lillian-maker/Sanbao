@@ -35,6 +35,8 @@ import type {
 } from '../../appservice/contracts.js'
 import type { ApprovalGrantStore } from '../authority/approval-grants.js'
 import { readSessionPages, type SessionPageChainEvent } from './session-page-chain.js'
+import { toolArgumentsOf } from './session-channel-fold.js'
+import { deriveApprovalSummary } from './approval-summary.js'
 import { runWindows } from './session-run-window.js'
 import { readSessionBindings } from './session-bindings.js'
 import { isRecord } from '../../base/record.js'
@@ -110,9 +112,13 @@ interface ReceiptRecord {
   via: 'user' | 'grant'
 }
 
-/** A live card plus its main-private run binding (never part of the public DTO). */
+/** A live card plus its main-private run binding and raw tool args (never part of the public DTO). */
 interface CardRecord extends ApprovalCardView {
   readonly runSeq: number | null
+}
+
+interface ParsedRelayCard extends ApprovalCardView {
+  readonly rawArgs?: Record<string, unknown>
 }
 
 interface MatterState {
@@ -140,6 +146,8 @@ interface ApprovalEvidence {
   }[]
   /** Durable decided id → its run window and outcome. */
   readonly decisions: ReadonlyMap<string, { readonly outcome: (typeof DECIDED_OUTCOMES)[number], readonly runSeq: number }>
+  /** Tool arguments keyed by callId from durable `tool/call` events (main-private only). */
+  readonly toolArgs: ReadonlyMap<string, Record<string, unknown>>
   /** The newest run window without a turn end — the only run a live wait can belong to. */
   readonly openRunSeq: number | null
 }
@@ -158,6 +166,7 @@ function evidenceOf(events: readonly SessionPageChainEvent[]): ApprovalEvidence 
     readonly runSeq: number
   }> = []
   const decisions = new Map<string, { outcome: (typeof DECIDED_OUTCOMES)[number], runSeq: number }>()
+  const toolArgs = new Map<string, Record<string, unknown>>()
   const windows = runWindows(events)
   const last = windows[windows.length - 1]
   const openRunSeq = last !== undefined && !last.events.some((event) => event.type === 'turn/end') ? last.runSeq : null
@@ -165,6 +174,11 @@ function evidenceOf(events: readonly SessionPageChainEvent[]): ApprovalEvidence 
     for (const event of window.events) {
       const data = isRecord(event.data) ? event.data : null
       if (data === null) continue
+      if (event.type === 'tool/call') {
+        const callId = bounded(data.callId, MAX_ID_CHARS)
+        const args = toolArgumentsOf(data.arguments)
+        if (callId !== null && args !== undefined) toolArgs.set(callId, args)
+      }
       if (event.type === 'approval/asked') {
         const id = bounded(data.id, MAX_ID_CHARS)
         const toolName = bounded(data.toolName, MAX_TOOL_CHARS)
@@ -184,7 +198,7 @@ function evidenceOf(events: readonly SessionPageChainEvent[]): ApprovalEvidence 
       }
     }
   }
-  return { asks, decisions, openRunSeq }
+  return { asks, decisions, toolArgs, openRunSeq }
 }
 
 export function createApprovals(deps: ApprovalsDeps): ApprovalsStore {
@@ -247,7 +261,7 @@ export function createApprovals(deps: ApprovalsDeps): ApprovalsStore {
     }
   }
 
-  const cardOf = (value: unknown): ApprovalCardView | null => {
+  const cardOf = (value: unknown): ParsedRelayCard | null => {
     if (!isRecord(value)) return null
     const requestId = bounded(value.requestId, MAX_ID_CHARS)
     const toolName = bounded(value.toolName, MAX_TOOL_CHARS)
@@ -255,7 +269,22 @@ export function createApprovals(deps: ApprovalsDeps): ApprovalsStore {
     if (requestId === null || toolName === null || raisedAt === null) return null
     const callId = value.callId === undefined || value.callId === null ? null : bounded(value.callId, MAX_ID_CHARS)
     const reason = value.reason === undefined || value.reason === null ? null : bounded(value.reason, MAX_REASON_CHARS)
-    return { requestId, toolName, callId, reason, withdrawable: value.withdrawable === true, raisedAt }
+    const rawArgs = isRecord(value.args)
+      ? value.args
+      : isRecord(value.arguments)
+        ? value.arguments
+        : isRecord(value.input)
+          ? value.input
+          : undefined
+    return {
+      requestId,
+      toolName,
+      callId,
+      reason,
+      withdrawable: value.withdrawable === true,
+      raisedAt,
+      ...(rawArgs === undefined ? {} : { rawArgs }),
+    }
   }
 
   const readEvidence = async (sessionId: string): Promise<ApprovalEvidence | null> => {
@@ -292,13 +321,24 @@ export function createApprovals(deps: ApprovalsDeps): ApprovalsStore {
       if (pendingRaw === null) return emptyStatus('unavailable', 'approval-relay-unrecognised', input.matterRef, null)
 
       const cards = pendingRaw.slice(0, MAX_CARDS).map(cardOf)
-        .filter((card): card is ApprovalCardView => card !== null)
+        .filter((card): card is ParsedRelayCard => card !== null)
       const pendingIds = new Set(cards.map((card) => card.requestId))
       const paused = deps.pending?.isPaused(input.matterRef) === true
       const needsEvidence = state.receipts.some((receipt) => (receipt.state === 'accepted' || receipt.state === 'unknown') && !pendingIds.has(receipt.requestId))
       // One walk serves both the live cards' run binding and receipt settlement.
       const evidence = cards.length > 0 || needsEvidence ? await readEvidence(sessionId) : null
-      const boundCards: CardRecord[] = cards.map((card) => ({ ...card, runSeq: evidence?.openRunSeq ?? null }))
+      const workspaceRoot = deps.workspaceRootOf?.(input.matterRef)
+      const boundCards: CardRecord[] = cards.map(({ rawArgs, ...publicCard }) => ({
+        ...publicCard,
+        summary: deriveApprovalSummary({
+          toolName: publicCard.toolName,
+          callId: publicCard.callId,
+          reason: publicCard.reason,
+          args: (publicCard.callId !== null ? evidence?.toolArgs.get(publicCard.callId) : undefined) ?? rawArgs,
+          ...(workspaceRoot === undefined ? {} : { workspaceRoot }),
+        }),
+        runSeq: evidence?.openRunSeq ?? null,
+      }))
 
       // US-199: a wait that left the pending list without our decision is preserved as 失效 —
       // never dropped silently, never converted into a grant.

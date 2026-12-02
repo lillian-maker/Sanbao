@@ -22,6 +22,7 @@ export const PROJECTION_READ_OPERATIONS = [
   'session.job.read',
   'session.attempt.status',
   'session.stream.follow',
+  'session.suggestions.generate',
   'search.query',
   'artifacts.observe',
   'artifacts.open',

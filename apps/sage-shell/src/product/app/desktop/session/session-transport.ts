@@ -25,7 +25,7 @@ const TRANSPORT_REFUSALS: Readonly<Record<number, string>> = {
   400: 'invalid-session-request', 403: 'caller-denied', 405: 'method-not-allowed',
   413: 'request-too-large', 415: 'content-type-rejected',
 }
-const PATHS = { send: '/.sage/session/send', stop: '/.sage/session/stop', resume: '/.sage/session/resume', attemptStatus: '/.sage/session/attempt-status', stream: '/.sage/session/stream' } as const
+const PATHS = { send: '/.sage/session/send', stop: '/.sage/session/stop', resume: '/.sage/session/resume', attemptStatus: '/.sage/session/attempt-status', stream: '/.sage/session/stream', suggestions: '/.sage/session/suggestions' } as const
 const references = (value: unknown): boolean => Array.isArray(value) && value.every(reference)
 
 export async function submitDesktopSession(session: DesktopSession | null, action: DesktopSessionAction): Promise<DesktopSessionOutcome> {
@@ -90,16 +90,39 @@ export interface SessionStreamReasoningBlock {
   readonly text: string
 }
 
+/** CUX-12 (B1): lightweight stream hint pushed during SSE follow. Advisory only — triggers
+ *  throttled background refresh without mutating durable ConversationNodes. */
+export type DesktopSessionStreamHint =
+  | { readonly event: 'tool'; readonly callId: string; readonly name: string; readonly state: 'running' | 'done' | 'failed' }
+  | { readonly event: 'attention'; readonly kind: 'approval' | 'clarification'; readonly requestId: string }
+
+function parseStreamHint(payload: Record<string, unknown>): DesktopSessionStreamHint | null {
+  if (payload.event === 'tool'
+    && typeof payload.callId === 'string' && payload.callId !== ''
+    && typeof payload.name === 'string'
+    && (payload.state === 'running' || payload.state === 'done' || payload.state === 'failed')) {
+    return { event: 'tool', callId: payload.callId, name: payload.name, state: payload.state }
+  }
+  if (payload.event === 'attention'
+    && (payload.kind === 'approval' || payload.kind === 'clarification')
+    && typeof payload.requestId === 'string' && payload.requestId !== '') {
+    return { event: 'attention', kind: payload.kind, requestId: payload.requestId }
+  }
+  return null
+}
+
 /** ADR-0298: consume the live session stream (SSE) while a turn runs. Deltas are pushed to the
  *  caller as they arrive; the stream ends at the turn end or when the caller aborts (the durable
  *  read remains the final word — this adds live presentation only). Transport failures are
  *  silent: the durable fold still renders.
  *  `onReasoning` carries `{reasoning, block}` frames so 思考过程 blocks stay separate from the
- *  answer text; it is optional because older mains only ever sent `{text}`. */
+ *  answer text; it is optional because older mains only ever sent `{text}`.
+ *  `onHint` carries `{event: 'tool'|'attention', ...}` advisory frames (CUX-12). */
 export async function consumeSessionStream(
   signal: AbortSignal,
   onDelta: (text: string) => void,
   onReasoning?: (text: string, blockIndex: number) => void,
+  onHint?: (hint: DesktopSessionStreamHint) => void,
 ): Promise<void> {
   try {
     const response = await fetch(PATHS.stream, { method: 'GET', cache: 'no-store', signal })
@@ -123,6 +146,9 @@ export async function consumeSessionStream(
             else if (isRecord(payload) && typeof payload.reasoning === 'string') {
               onReasoning?.(payload.reasoning,
                 typeof payload.block === 'number' && Number.isSafeInteger(payload.block) ? payload.block : 0)
+            } else if (isRecord(payload) && typeof payload.event === 'string') {
+              const hint = parseStreamHint(payload)
+              if (hint !== null) onHint?.(hint)
             }
           } catch {
             // A malformed frame is skipped, never guessed at.
@@ -133,6 +159,32 @@ export async function consumeSessionStream(
     }
   } catch {
     // Abort or transport failure: the durable read stays the authority.
+  }
+}
+
+/** CUX-14 (B4): fetch up to 3 post-turn follow-up suggestions. Returns null on unavailable/disabled. */
+export async function fetchSessionSuggestions(
+  input: { readonly runSeq?: number } = {},
+  signal?: AbortSignal,
+): Promise<readonly string[] | null> {
+  try {
+    const timeout = AbortSignal.timeout(Math.max(SAGE_REQUEST_TIMEOUT_MS, 10_500))
+    const combined = signal === undefined ? timeout : AbortSignal.any([signal, timeout])
+    const body = JSON.stringify(input.runSeq === undefined ? {} : { runSeq: input.runSeq })
+    const response = await fetch(PATHS.suggestions, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body,
+      cache: 'no-store',
+      signal: combined,
+    })
+    if (!response.ok) return null
+    const parsed: unknown = await response.json()
+    if (!isRecord(parsed) || parsed.state !== 'read' || !Array.isArray(parsed.items)) return null
+    const items = parsed.items.filter((item): item is string => typeof item === 'string' && item.trim() !== '')
+    return items.slice(0, 3)
+  } catch {
+    return null
   }
 }
 

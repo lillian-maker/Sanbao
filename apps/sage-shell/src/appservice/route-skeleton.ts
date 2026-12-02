@@ -13,6 +13,7 @@ import type {
   ProjectionReadCandidate,
   ProjectionReadValue,
   ServiceDeps,
+  SessionSuggestionsRequest,
   SettingsWriteRequest,
   WorkspaceAdoptRequest,
   WorkspaceMeta,
@@ -105,6 +106,8 @@ const SAGE_SESSION_ATTEMPT_STATUS_PATH = '/.sage/session/attempt-status'
 const SAGE_SESSION_TITLE_PATH = '/.sage/session/title'
 /** ADR-0298: the live session stream (SSE) — assistant chunks while a turn runs. */
 const SAGE_SESSION_STREAM_PATH = '/.sage/session/stream'
+/** CUX-14 (B4): post-turn model-generated follow-up suggestions. */
+const SAGE_SESSION_SUGGESTIONS_PATH = '/.sage/session/suggestions'
 /** Ticket 034: the clarification loop's one named write (the read rides the state poll). */
 const SAGE_SESSION_CLARIFICATION_ANSWER_PATH = '/.sage/session/clarification-answer'
 /** Ticket 035: the message anchors — read the rail / locate one run's message (pure history reads). */
@@ -851,6 +854,25 @@ export async function handleSageServiceRequest(request: Request, deps: ServiceDe
       { kind: 'active-matter' },
       () => deps.providers.sessionStream(),
       () => serviceJson({ state: 'unavailable', code: 'session-stream-unavailable' }, 200),
+    )
+  }
+
+  if (url.pathname === SAGE_SESSION_SUGGESTIONS_PATH) {
+    if (request.method !== 'POST') return transportDenial(405, { allow: 'POST' })
+    const contentType = request.headers.get('content-type')?.split(';', 1)[0]?.trim().toLowerCase()
+    if (contentType !== 'application/json') return transportDenial(415)
+    const body = await readActionBodyWithinLimit(request)
+    if (body === undefined) return transportDenial(413)
+    const parsed = parseSessionSuggestionsRequest(body)
+    if (parsed === undefined) {
+      return serviceJson({ code: 'invalid-session-request', stage: 'intent', retryable: false, correlation: deps.callerBinding.correlation }, 400)
+    }
+    return runProjectionRead(
+      deps,
+      'session.suggestions.generate',
+      { kind: 'active-matter' },
+      () => deps.providers.sessionSuggestions(parsed),
+      () => serviceJson({ state: 'unavailable', items: [], code: 'session-suggestions-unavailable' }, 200),
     )
   }
 
@@ -2300,6 +2322,18 @@ function isAttemptStatusRequest(body: string): boolean {
   } catch {
     return false
   }
+}
+
+function parseSessionSuggestionsRequest(body: string): SessionSuggestionsRequest | undefined {
+  let value: unknown
+  try { value = JSON.parse(body) } catch { return undefined }
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return undefined
+  const record = value as Record<string, unknown>
+  const keys = Object.keys(record)
+  if (keys.length === 0) return {}
+  if (keys.length !== 1 || keys[0] !== 'runSeq') return undefined
+  if (!Number.isSafeInteger(record.runSeq) || (record.runSeq as number) < 1) return undefined
+  return { runSeq: record.runSeq as number }
 }
 
 function parseSessionHistoryRequest(body: string):

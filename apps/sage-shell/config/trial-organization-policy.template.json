@@ -203,6 +203,13 @@
     },
     {
       "roleRef": "role:owner",
+      "operation": "session.suggestions.generate",
+      "actionScope": "projection.read",
+      "effectClass": "local-read",
+      "requiresDecision": false
+    },
+    {
+      "roleRef": "role:owner",
       "operation": "session.job.read",
       "actionScope": "projection.read",
       "effectClass": "local-read",

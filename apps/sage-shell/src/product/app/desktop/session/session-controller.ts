@@ -186,6 +186,8 @@ export function useDesktopSession(readState: () => Promise<DesktopRead>) {
   const liveSessionRef = useRef<DesktopSession | undefined>(liveSession)
   liveSessionRef.current = liveSession
   const bufferRef = useRef<SessionStreamBuffer | null>(null)
+  const hintTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const lastHintRefreshAtRef = useRef(0)
   const ensureBuffer = useCallback((): SessionStreamBuffer => {
     if (bufferRef.current === null) {
       bufferRef.current = createSessionStreamBuffer({
@@ -197,6 +199,10 @@ export function useDesktopSession(readState: () => Promise<DesktopRead>) {
     return bufferRef.current
   }, [])
   useEffect(() => () => {
+    if (hintTimerRef.current !== null) {
+      clearTimeout(hintTimerRef.current)
+      hintTimerRef.current = null
+    }
     bufferRef.current?.dispose()
     bufferRef.current = null
   }, [])
@@ -206,6 +212,10 @@ export function useDesktopSession(readState: () => Promise<DesktopRead>) {
     : null
   useEffect(() => {
     if (streamKey === null) {
+      if (hintTimerRef.current !== null) {
+        clearTimeout(hintTimerRef.current)
+        hintTimerRef.current = null
+      }
       streamingAbort.current?.abort()
       streamingAbort.current = null
       return
@@ -223,13 +233,37 @@ export function useDesktopSession(readState: () => Promise<DesktopRead>) {
         }
     const buffer = ensureBuffer()
     buffer.start(streamKey)
+    const scheduleHintRefresh = () => {
+      if (!mounted.current || abort.signal.aborted) return
+      const now = Date.now()
+      const elapsed = now - lastHintRefreshAtRef.current
+      if (elapsed >= 250 && hintTimerRef.current === null) {
+        lastHintRefreshAtRef.current = now
+        void refresh('background')
+        return
+      }
+      if (hintTimerRef.current !== null) return
+      const waitMs = Math.max(0, 250 - elapsed)
+      hintTimerRef.current = setTimeout(() => {
+        hintTimerRef.current = null
+        if (!mounted.current || abort.signal.aborted) return
+        lastHintRefreshAtRef.current = Date.now()
+        void refresh('background')
+      }, waitMs)
+    }
     void consumeSessionStream(abort.signal, (text) => {
       if (!mounted.current) return
       buffer.pushText(text)
     }, (text, blockIndex) => {
       if (!mounted.current) return
       buffer.pushReasoning(text, blockIndex)
+    }, () => {
+      scheduleHintRefresh()
     }).finally(() => {
+      if (hintTimerRef.current !== null) {
+        clearTimeout(hintTimerRef.current)
+        hintTimerRef.current = null
+      }
       if (streamingAbort.current === abort) {
         streamingAbort.current = null
         const enteredSettling = buffer.enterSettling(() => {
@@ -240,6 +274,10 @@ export function useDesktopSession(readState: () => Promise<DesktopRead>) {
     })
     return () => {
       abort.abort()
+      if (hintTimerRef.current !== null) {
+        clearTimeout(hintTimerRef.current)
+        hintTimerRef.current = null
+      }
       if (streamingAbort.current === abort) streamingAbort.current = null
     }
   }, [streamKey, refresh, ensureBuffer])
@@ -382,6 +420,10 @@ export function useDesktopSession(readState: () => Promise<DesktopRead>) {
   // sequence bumps) and re-pull even while the surface is loading — the retry guard above must
   // not swallow the withdrawal.
   const withdraw = () => {
+    if (hintTimerRef.current !== null) {
+      clearTimeout(hintTimerRef.current)
+      hintTimerRef.current = null
+    }
     streamingAbort.current?.abort()
     streamingAbort.current = null
     streamBaseline.current = null

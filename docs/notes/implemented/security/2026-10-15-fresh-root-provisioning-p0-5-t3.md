@@ -672,6 +672,13 @@ policy **必须在首启之后**写入新根。首启前预放会导致 bundled 
     },
     {
       "roleRef": "role:owner",
+      "operation": "session.suggestions.generate",
+      "actionScope": "projection.read",
+      "effectClass": "local-read",
+      "requiresDecision": false
+    },
+    {
+      "roleRef": "role:owner",
       "operation": "session.job.read",
       "actionScope": "projection.read",
       "effectClass": "local-read",

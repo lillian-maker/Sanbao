@@ -1033,3 +1033,53 @@ export function occurrencesFromInbox(inbox: unknown): readonly QueueOccurrence[]
   }
   return occurrences
 }
+
+/** CUX-12 (B1): lightweight stream hint frames derived purely from live SSE events. */
+export type SessionStreamHint =
+  | { readonly event: 'tool', readonly callId: string, readonly name: string, readonly state: 'running' | 'done' | 'failed' }
+  | { readonly event: 'attention', readonly kind: 'approval' | 'clarification', readonly requestId: string }
+
+/** Derive 0..2 advisory stream hints from one non-stream event while tracking open tool calls. */
+export function collectStreamHints(
+  event: Record<string, unknown>,
+  openToolNames: Map<string, string>,
+): readonly SessionStreamHint[] {
+  const data = isRecord(event.data) ? event.data : undefined
+  if (data === undefined) return []
+  if (event.type === 'tool/call') {
+    const callId = typeof data.callId === 'string' && data.callId !== '' ? data.callId : undefined
+    const name = typeof data.name === 'string' && data.name !== '' ? data.name : undefined
+    if (callId === undefined || name === undefined) return []
+    if (openToolNames.size >= MAX_OPEN_TOOL_CALLS) {
+      const oldest = openToolNames.keys().next().value
+      if (oldest !== undefined) openToolNames.delete(oldest)
+    }
+    openToolNames.set(callId, name)
+    const hints: SessionStreamHint[] = [{ event: 'tool', callId, name, state: 'running' }]
+    if (name === 'ask_user_question') {
+      hints.push({ event: 'attention', kind: 'clarification', requestId: callId })
+    }
+    return hints
+  }
+  if (event.type === 'tool/result') {
+    const callId = toolResultCallIdOf(data.message)
+    if (callId === null) return []
+    const name = openToolNames.get(callId) ?? ''
+    openToolNames.delete(callId)
+    const isError = isRecord(data.message) && data.message.isError === true
+    return [{ event: 'tool', callId, name, state: isError ? 'failed' : 'done' }]
+  }
+  if (event.type === 'approval/asked' || event.type === 'approval/ask') {
+    const id = typeof data.id === 'string' && data.id !== ''
+      ? data.id
+      : typeof data.requestId === 'string' && data.requestId !== '' ? data.requestId : undefined
+    return id === undefined ? [] : [{ event: 'attention', kind: 'approval', requestId: id }]
+  }
+  if (event.type === 'clarification/asked' || event.type === 'clarification/ask') {
+    const id = typeof data.id === 'string' && data.id !== ''
+      ? data.id
+      : typeof data.requestId === 'string' && data.requestId !== '' ? data.requestId : undefined
+    return id === undefined ? [] : [{ event: 'attention', kind: 'clarification', requestId: id }]
+  }
+  return []
+}

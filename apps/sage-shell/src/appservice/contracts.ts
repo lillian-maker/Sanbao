@@ -3157,6 +3157,13 @@ export interface ModelQueueStatus {
  *  while the base's `approval/request` waterfall is blocked on the shell's relay — the card
  *  shows the requested scope (tool) and its source note, and never reads as failed or approved.
  *  A vanished wait is 失效 and needs a fresh request; it is NEVER converted into a grant. */
+/** CUX-13 (ADR-0585 §6 #9): sanitized, basename/hostname-only summary computed in main. */
+export interface ApprovalSummaryView {
+  readonly action: string
+  readonly target: string
+  readonly scope: string
+}
+
 export interface ApprovalCardView {
   readonly requestId: string
   /** The requested scope: the tool whose operation awaits the decision. */
@@ -3167,7 +3174,18 @@ export interface ApprovalCardView {
   /** Whether this wait can be withdrawn (the asker supplied a cancellation signal). */
   readonly withdrawable: boolean
   readonly raisedAt: string
+  readonly summary?: ApprovalSummaryView
 }
+
+/** CUX-14 (ADR-0585 §6 #12): post-turn follow-up suggestions read request and verdict. */
+export interface SessionSuggestionsRequest {
+  readonly runSeq?: number
+}
+
+export type SessionSuggestionsOutcome =
+  | { readonly state: 'read', readonly items: readonly string[], readonly code: null }
+  | { readonly state: 'empty', readonly items: readonly [], readonly code: null }
+  | { readonly state: 'disabled' | 'skipped' | 'unavailable', readonly items: readonly [], readonly code: string }
 
 /** A wait that left the pending list with no decision: preserved, never silently dropped. */
 export interface ApprovalLapsedView extends ApprovalCardView {
@@ -4269,6 +4287,8 @@ export interface ServiceProviders {
   readonly sessionAttemptStatus: () => Promise<Response>
   /** ADR-0298: the live session stream (SSE) over the bounded follow seam. */
   readonly sessionStream: () => Promise<Response>
+  /** CUX-14: post-turn model-generated follow-up suggestions (bounded, cached, opt-in). */
+  readonly sessionSuggestions: (request: SessionSuggestionsRequest) => Promise<Response>
   /** Ticket 008: edit/remove one still-pending queue occurrence (`queue-item-not-found` honest). */
   readonly updateQueueItem: (request: { readonly action: 'edit', readonly itemId: string, readonly text: string } | { readonly action: 'remove', readonly itemId: string }) => Promise<Response>
   /** Ticket 009: cold history — the runs list and one run's on-demand detail (page reads only). */

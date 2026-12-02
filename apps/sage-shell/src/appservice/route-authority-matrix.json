@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "sourceCommit": "eeff8967190815c7b5018f7d11b748818d487d37",
   "denominator": {
-    "expected": 96,
+    "expected": 97,
     "sourcePath": "apps/sage-shell/src/appservice/route-skeleton.ts",
     "constantPattern": "^const SAGE_.*_PATH"
   },
@@ -1521,6 +1521,36 @@
       ],
       "persistence": "none; the stream never becomes history",
       "runtimeLevel": "L3 host stream seam behind unified admission; production read policy unavailable-first",
+      "runCommand": {
+        "required": false,
+        "actual": false
+      },
+      "projectionReadAdmission": {
+        "required": true,
+        "actual": true
+      },
+      "unsupportedOperations": [],
+      "currentAuthority": {
+        "status": "compliant",
+        "mode": "projection-read-admission-unavailable-first"
+      }
+    },
+    {
+      "sourceConstant": "SAGE_SESSION_SUGGESTIONS_PATH",
+      "path": "/.sage/session/suggestions",
+      "method": "POST",
+      "classification": "read-only",
+      "policyProfile": "projection-read",
+      "operations": [
+        "generate"
+      ],
+      "callerBinding": "CB1",
+      "activeContext": "request-scoped ActiveContext owned by projectionReadScope; no draft-recency fallback",
+      "providers": [
+        "sessionSuggestions"
+      ],
+      "persistence": "none; in-memory per-turn cache and token telemetry attribution only",
+      "runtimeLevel": "L3 host utility session seam behind unified admission; production read policy unavailable-first",
       "runCommand": {
         "required": false,
         "actual": false

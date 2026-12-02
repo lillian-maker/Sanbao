@@ -4,6 +4,12 @@
 import { reference } from './session-parse.js'
 import { isRecord } from '../../../../base/record.js'
 
+export interface DesktopApprovalSummary {
+  readonly action: string
+  readonly target: string
+  readonly scope: string
+}
+
 export interface DesktopApprovalCard {
   readonly requestId: string
   readonly toolName: string
@@ -12,6 +18,7 @@ export interface DesktopApprovalCard {
   readonly callId: string | null
   readonly reason: string | null
   readonly withdrawable: boolean
+  readonly summary?: DesktopApprovalSummary
 }
 export interface DesktopApprovalLapsed extends DesktopApprovalCard {
   readonly lapse: 'stopped' | 'gone'
@@ -65,10 +72,18 @@ export function parseApprovals(input: unknown): DesktopApprovals | null {
     if (!isRecord(card) || !reference(card.requestId) || !reference(card.toolName)
       || (card.reason !== null && card.reason !== undefined && typeof card.reason !== 'string')
       || typeof card.withdrawable !== 'boolean') return null
+    let summary: DesktopApprovalSummary | undefined
+    if (isRecord(card.summary)
+      && typeof card.summary.action === 'string' && card.summary.action.length <= 120
+      && typeof card.summary.target === 'string' && card.summary.target.length <= 120
+      && typeof card.summary.scope === 'string' && card.summary.scope.length <= 120) {
+      summary = { action: card.summary.action, target: card.summary.target, scope: card.summary.scope }
+    }
     pending.push({
       requestId: card.requestId, toolName: card.toolName,
       callId: typeof card.callId === 'string' && card.callId !== '' ? card.callId : null,
       reason: typeof card.reason === 'string' ? card.reason : null, withdrawable: card.withdrawable,
+      ...(summary === undefined ? {} : { summary }),
     })
   }
   const lapsed: DesktopApprovalLapsed[] = []

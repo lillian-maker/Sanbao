@@ -245,29 +245,32 @@ Phase C（实时与跨会话波 · L2 串行合入）：
 
 > 所有 `main` 侧新增路由与投影编排一律写入新建的 `M/main-session-ux-wiring.ts`，`M/index.ts` 只允许追加 ≤ 2 行挂载调用。触碰 `L2` 的票据严格按 `CUX-13 → CUX-14 → CUX-15 → CUX-16` 串行合入。
 
-### CUX-12 · SSE 轻量工具/审批提示帧（B1）
+### CUX-12 · SSE 轻量工具/审批提示帧（B1 · 已完成 `done` · 2026-12-02）
 
 - **依赖**：CUX-08。
 - **对应**：规格 §4.3；原 `C12`。
 - **允许文件**：`M/main-session-ux-wiring.ts`（新）、`M/session/session-channel.ts`（只增回调发射）、`M/index.ts`（≤ 2 行）、`S/session-transport.ts`、`S/session-controller.ts`、对应单测。
+- **交付证据（[ADR-0601](../adr/ADR-0601.md) D1）**：主进程 SSE 抽至 [session-ux-wiring.ts](../../apps/sage-shell/src/main/session/session-ux-wiring.ts)（`main/index.ts` `1,625` 行）；纯事件 hint 推导抽至 [session-channel-fold.ts](../../apps/sage-shell/src/main/session/session-channel-fold.ts)（`session-channel.ts` `1,038 < 1,060` 行），`followLive` 发射 `tool`/`attention` hint 帧；[session-transport.ts](../../apps/sage-shell/src/product/app/desktop/session/session-transport.ts) 静默忽略未知帧；[session-controller.ts](../../apps/sage-shell/src/product/app/desktop/session/session-controller.ts) `250ms` 节流 `refresh('background')`、销毁清定时器并坚守轮询 `C2` 权威；[cux-phase-c-stream-approval-suggestions.spec.ts](../../apps/sage-shell/test/cux-phase-c-stream-approval-suggestions.spec.ts) 与 [cux-phase-c-suggestions-ui.spec.tsx](../../apps/sage-shell/test/product-app/cux-phase-c-suggestions-ui.spec.tsx) 全绿。
 - **实施方案**：`followLive` 收到 tool/approval/clarification 事件时推 `{event:'tool'|'attention', ...}`；客户端 250ms 节流触发 `refreshNow()`；断开 SSE 时退回 2s 轮询。
 - **Red → Green**：工具状态更新延迟 `< 500ms`；提示帧与轮询冲突时以轮询为准（C2）；旧客户端忽略未知帧。
 - **锁点**：L3。
 
-### CUX-13 · 后端审批摘要投影（B2）
+### CUX-13 · 后端审批摘要投影（B2 · 已完成 `done` · 2026-12-02）
 
 - **依赖**：CUX-08。
 - **对应**：规格 §6（#9）；原 `C13`。
 - **允许文件**：`M/session/approvals.ts`、`M/main-session-ux-wiring.ts`、`AS/contracts.ts`、`P/client/client-readout-parsers.ts`（先拆后加，现 791 行）、`S/session-action-dock.tsx`、L2 两表（若改投影字段权限）及单测。
+- **交付证据（[ADR-0601](../adr/ADR-0601.md) D2）**：新建 [approval-summary.ts](../../apps/sage-shell/src/main/session/approval-summary.ts) 提取剥离 query 的 basename / hostname 与受控作用域（`<= 120` 字、剥离绝对路径/shell 链/凭据），经 [approvals.ts](../../apps/sage-shell/src/main/session/approvals.ts)（不透传 `rawArgs`）与 [session-approvals.ts](../../apps/sage-shell/src/product/app/desktop/session/session-approvals.ts) 接入 [session-action-dock.tsx](../../apps/sage-shell/src/product/app/desktop/session/session-action-dock.tsx) 优先渲染；[approvals.spec.ts](../../apps/sage-shell/test/approvals.spec.ts)、[cux-phase-c-stream-approval-suggestions.spec.ts](../../apps/sage-shell/test/cux-phase-c-stream-approval-suggestions.spec.ts) 与 [cux-phase-c-suggestions-ui.spec.tsx](../../apps/sage-shell/test/product-app/cux-phase-c-suggestions-ui.spec.tsx) 全绿。
 - **实施方案**：main 从工具参数推导 `summary: { action, target, scope }`（`target` 仅 basename 或域名，`<= 120` 字，不得含绝对路径、命令原文或凭据）；`SessionActionDock` 优先消费后端摘要，`null` 时退回本地推导。
 - **Red → Green**：注入含 token/绝对路径的工具参数断言绝不外露。
 - **锁点**：L2（串行第 1 位）、L3。
 
-### CUX-14 · 模型生成后续建议（B4）
+### CUX-14 · 模型生成后续建议（B4 · 已完成 `done` · 2026-12-02）
 
 - **依赖**：CUX-08（并在 L2 排在 CUX-13 之后）。
 - **对应**：规格 §6（#12）；原 `C15`。
 - **允许文件**：`M/main-session-ux-wiring.ts`、`AS/route-skeleton.ts`、`AS/contracts.ts`、L2 两表、`S/session-suggestions.tsx`、`P/settings/` 文案、对应单测。
+- **交付证据（[ADR-0601](../adr/ADR-0601.md) D3）**：新建 [session-suggestions.ts](../../apps/sage-shell/src/main/session/session-suggestions.ts) 与 [use-session-suggestions.ts](../../apps/sage-shell/src/product/app/desktop/session/use-session-suggestions.ts)，登记 `'session.suggestions.generate'` 至 `PROJECTION_READ_OPERATIONS`（21 项）、`route-authority-matrix.json`（97 路径 / 109 记录 / 17 只读）、`trial-organization-policy.template.json`（85 条）及 provisioning 样本文档（88 条）；补回 [settings-controller.ts](../../apps/sage-shell/src/product/app/desktop/settings/settings-controller.ts) `saveGeneral` 与 [settings-view.tsx](../../apps/sage-shell/src/product/app/desktop/settings/settings-view.tsx)「额外使用少量模型额度」说明；真机大模型连通与原型帧 `2273:2` 截图留待后续视觉补验。
 - **实施方案**：新增 `POST /.sage/session/suggestions`（仅 `complete` 回合且 `promptSuggestions !== false` 时每回合最多请求 1 次，10s 超时，内存缓存）；生成 2–3 条 ≤ 24 字业务建议，经禁词过滤后交付前端；设置页补明「额外使用少量模型额度」。
 - **Red → Green**：偏好关闭零请求；`incomplete` 回合零请求；建议文本过禁词门禁；用量记入本机统计。
 - **锁点**：L2（串行第 2 位）、L3。

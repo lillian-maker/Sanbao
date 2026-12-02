@@ -6,6 +6,7 @@
  * shortcuts、usage、onboarding 与 notifications 各自的封闭 patch。A14 删除了 voice 族本身。
  */
 import {
+  parseGeneralSettingsPatch,
   parseNotificationPatch,
   parseOnboardingPatch,
   parseShortcutSettingsPatch,
@@ -58,6 +59,8 @@ export interface SettingsController {
   readonly snapshot: () => SettingsControllerSnapshot
   readonly subscribe: (listener: (snapshot: SettingsControllerSnapshot) => void) => () => void
   readonly refresh: () => Promise<SettingsRead>
+  /** CUX-14: closed general-family patch (e.g. `promptSuggestions`). */
+  readonly saveGeneral?: (patch: Partial<GeneralSettingsValues>) => Promise<SettingsSaveResult>
   /** R6: same seam. The shortcuts pane only claims device persistence when this exists. */
   readonly saveShortcuts?: (bindings: ShortcutSettingsValues['bindings']) => Promise<SettingsSaveResult>
   /** ADR-0446: same seam. The usage page only claims persistence when this exists. */
@@ -181,6 +184,17 @@ export function createSettingsController(options: {
       return () => listeners.delete(listener)
     },
     refresh: () => enqueue(authoritativeRead),
+    saveGeneral: (patch) => enqueue(async (): Promise<SettingsSaveResult> => {
+      publish({ ...current, saving: true, lastSave: 'idle' })
+      const normalized = parseGeneralSettingsPatch(patch)
+      const confirmed = normalized === undefined
+        ? false
+        : await postSettingsPatch('general', normalized, fetcher, createSignal)
+      const read = await authoritativeRead()
+      const outcome = confirmed && read.kind === 'read' ? 'saved' as const : 'refused' as const
+      publish({ read, saving: false, lastSave: outcome })
+      return { outcome, read }
+    }),
     saveShortcuts: (bindings) => enqueue(async (): Promise<SettingsSaveResult> => {
       publish({ ...current, saving: true, lastSave: 'idle' })
       const normalized = parseShortcutSettingsPatch({ bindings })

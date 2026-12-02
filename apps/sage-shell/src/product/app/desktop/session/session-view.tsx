@@ -12,6 +12,7 @@ import { SessionActionDock } from './session-action-dock.js'
 import { MAX_VISIBLE_TURNS, SessionMainColumn } from './session-main-column.js'
 import { assembleConversation, type DeliveryAcceptanceViewModel, type FailureAction, type ReviewReportViewModel } from './session-assembly.js'
 import { useArtifactAutopen } from './use-artifact-autopen.js'
+import { useSessionSuggestions } from './use-session-suggestions.js'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 
 import type { DesktopAcceptance, DesktopArtifacts, DesktopReviews } from '../client/client.js'
@@ -115,6 +116,7 @@ export interface DesktopSessionViewProps {
   readonly dockInComposer?: boolean
   readonly localTokenWarning?: string | null
   readonly suggestions?: readonly string[]
+  readonly promptSuggestionsEnabled?: boolean
   readonly openRailOrchestrationTick?: number
   readonly currentDraft?: string
 }
@@ -197,7 +199,7 @@ export function DesktopSessionView({
   onApprovalAnswer, onApprovalWithdraw, onGrantRevoke, workspaceRoot, onClarificationAnswer, onPendingChange, onQueueChange, onVerifyQueue, onTerminalRead, onJobRead,
   runs = null, selectedInputs = [], onReadRuns, onMoreRuns, onReadRunDetail,
   onSelectInput, onClearInput, onObserve, observeBusy, observeNote, onOpenExternal, onSuggest, onRetryTurn, onConfigureModels, onOpenOrchestration,
-  dockInComposer = false, localTokenWarning = null, suggestions, openRailOrchestrationTick = 0, currentDraft,
+  dockInComposer = false, localTokenWarning = null, suggestions, promptSuggestionsEnabled, openRailOrchestrationTick = 0, currentDraft,
 }: DesktopSessionViewProps): ReactNode {
   const [railClosed, setRailClosed] = useState(true)
   const [sideChatDrawerOpen, setSideChatDrawerOpen] = useState(false)
@@ -227,6 +229,24 @@ export function DesktopSessionView({
     ...(artifacts === undefined ? {} : { artifacts }),
     ...(onArtifactOpen === undefined ? {} : { onAutoOpen: (id) => { setRailClosed(false); void onArtifactOpen(id) } }),
   })
+  const lastTurn = turns !== undefined && turns.length > 0 ? turns[turns.length - 1] : undefined
+  const hasPendingDock = (approvals?.state === 'read' && approvals.pending.length > 0)
+    || (clarifications?.state === 'read' && clarifications.pending.length > 0)
+  const suggestionsEnabled = promptSuggestionsEnabled ?? readGeneralToggle('提示建议', true)
+  const fetchedSuggestions = useSessionSuggestions({
+    enabled: suggestionsEnabled,
+    matterRef,
+    execution,
+    lastTurnEnd,
+    runSeq: lastTurn?.runSeq ?? null,
+    turn: lastTurn?.turn ?? null,
+    streamBroken,
+    hasPendingDock,
+    hasExternalSuggestions: suggestions !== undefined,
+  })
+  const effectiveSuggestions = suggestions !== undefined
+    ? suggestions
+    : (promptSuggestionsEnabled === false ? undefined : fetchedSuggestions)
 
   useEffect(() => {
     if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return
@@ -446,7 +466,7 @@ export function DesktopSessionView({
     ...(clarifications?.state === 'read' && clarifications.pending.length > 0
       ? { pendingClarifications: clarifications.pending.map((c) => ({ requestId: c.requestId })) }
       : {}),
-    ...(suggestions === undefined ? {} : { suggestions }),
+    ...(effectiveSuggestions === undefined ? {} : { suggestions: effectiveSuggestions }),
     ...(artifacts?.state === 'read' && artifacts.cards.length > 0 ? { artifacts: artifacts.cards } : {}),
     parallelSubRuns: subRuns,
     deliveryAcceptance,

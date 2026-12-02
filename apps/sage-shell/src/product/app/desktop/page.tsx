@@ -553,7 +553,7 @@ export function DesktopPage({
               onMessageFlagsChanged={() => refreshNow()}
               {...(session.replyError === undefined ? {} : { replyError: session.replyError })}
               {...(session.lastCommand === null ? {} : { lastCommand: session.lastCommand })}
-              streaming={streamingText} streamPhase={streamPhase} streamingReasoning={streamingReasoning} dockInComposer={true} openRailOrchestrationTick={openRailOrchestrationTick} currentDraft={draft} localTokenWarning={state.kind === 'read' ? tokenLimitHintOf(state.localTokenLimits) : null}
+              streaming={streamingText} streamPhase={streamPhase} streamingReasoning={streamingReasoning} dockInComposer={true} openRailOrchestrationTick={openRailOrchestrationTick} currentDraft={draft} localTokenWarning={state.kind === 'read' ? tokenLimitHintOf(state.localTokenLimits) : null} {...((r) => r.kind === 'read' ? { promptSuggestionsEnabled: r.value.general.promptSuggestions !== false } : {})(settingsController.snapshot().read)}
               turnProcess={session.turnProcess}
               approvals={session.approvals}
               clarifications={session.clarifications}

@@ -105,6 +105,11 @@ describe('the approvals store (ticket 041)', () => {
     expect(read.pending).toEqual([{
       requestId: 'appr-1', toolName: 'mcp__shell__run', callId: 'call-1',
       reason: '该工具将执行受控命令', withdrawable: true, raisedAt: '2026-10-03T11:59:00.000Z',
+      summary: {
+        action: '执行本地命令：该工具将执行受控命令',
+        target: '当前工作区',
+        scope: '当前任务会话',
+      },
     }])
     expect(h.calls).toEqual([{ endpoint: 'session/approvals', payload: [{ sessionId: 'session-1' }] }, { endpoint: 'session/page', payload: [{ sessionId: 'session-1', maxMessages: 200 }] }])
 
@@ -270,7 +275,15 @@ describe('the approvals store (ticket 041)', () => {
     const read = await h.store.read({ matterRef: 'matter:1' })
     expect(read.pending).toEqual([])
     const { sessionId: _sessionId, ...cardView } = card()
-    expect(read.lapsed).toEqual([{ ...cardView, lapse: 'gone' }])
+    expect(read.lapsed).toEqual([{
+      ...cardView,
+      summary: {
+        action: '执行本地命令：该工具将执行受控命令',
+        target: '当前工作区',
+        scope: '当前任务会话',
+      },
+      lapse: 'gone',
+    }])
 
     // While paused, an answer cannot be dispatched and nothing is recorded (resume stays possible).
     const h2 = await harness({ paused: true })

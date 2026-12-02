@@ -1420,6 +1420,7 @@ export function createSageAppServiceProviders(options: SageAppServiceOptions): S
         }),
     ...(options.sessionAttemptStatus === undefined ? {} : { sessionAttemptStatus: options.sessionAttemptStatus }),
     ...(options.sessionStream === undefined ? {} : { sessionStream: options.sessionStream }),
+    ...(options.sessionSuggestions === undefined ? {} : { sessionSuggestions: options.sessionSuggestions }),
     protectedEffectCorrelation: () => options.callerBinding?.correlation ?? randomUUID(),
     ...(options.fixtureProjection === undefined ? {} : { fixtureProjection: options.fixtureProjection }),
     ...(options.runtimeEffective === undefined ? {} : { runtimeEffective: options.runtimeEffective }),

@@ -219,6 +219,10 @@ export function SessionActionDock({
       risk.targetSummary,
     ].filter((part) => part !== '')
 
+    const dockAction = card.summary !== undefined
+      ? (card.summary.target !== '' ? `${card.summary.action}（${card.summary.target}）` : card.summary.action)
+      : summary.action
+    const dockScope = card.summary !== undefined ? card.summary.scope : summary.scope
     return <section className="sage-action-dock sage-chat-card-l2 sage-approval-card"
       data-dock-kind="approval"
       data-approval-tool={card.toolName}
@@ -234,8 +238,8 @@ export function SessionActionDock({
         </span>
       </div>
       <div className="approval-summary-lines">
-        <p className="control-note"><strong>将要做什么：</strong>{summary.action}</p>
-        <p className="control-note"><strong>影响范围：</strong>{summary.scope}</p>
+        <p className="control-note"><strong>将要做什么：</strong>{dockAction}</p>
+        <p className="control-note"><strong>影响范围：</strong>{dockScope}</p>
         <p className="control-note"><strong>预计影响：</strong>{summary.impact}</p>
       </div>
       {partialWarning !== null

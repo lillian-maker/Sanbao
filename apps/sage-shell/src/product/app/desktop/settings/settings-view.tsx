@@ -28,6 +28,7 @@ import {
 } from './settings-observed.js'
 import { ModelsPane } from './settings-models-pane.js'
 import { MemoryPane } from './settings-memory-pane.js'
+import { hydrateSessionWindowBagFromGeneral } from '../session/session-window-bag.js'
 import { ToolsCatalogPane } from './settings-tools-pane.js'
 import type { DesktopToolsCatalog } from './tools-catalog-parser.js'
 import { SETTINGS_FOLDED_GROUPS, SETTINGS_NAV_GROUPS, filterSettingsPanes, type SettingsNavPaneId } from './settings-nav-schema.js'
@@ -164,13 +165,24 @@ function statusText(snapshot: DevicePreferencesControllerSnapshot): string {
 
 /** The Settings appearance slice. Native controls preserve keyboard/focus behavior; unavailable
  *  reads show no invented defaults, and the controller owns all POST + authoritative GET logic. */
-function AppearancePane({ controller: suppliedController, leaves }: {
+function AppearancePane({ controller: suppliedController, leaves, settings }: {
   readonly controller?: DevicePreferencesController
   readonly leaves?: readonly DesktopSettingsLeaf[]
+  readonly settings?: SettingsController
 }): ReactNode {
   const [controller] = useState(() => suppliedController ?? createDevicePreferencesController())
   const [snapshot, setSnapshot] = useState(() => controller.snapshot())
   const [draft, setDraft] = useState<DevicePreferenceValues | null>(() => draftFrom(controller.snapshot()))
+  const [settingsSnap, setSettingsSnap] = useState(() => settings?.snapshot())
+  useEffect(() => {
+    if (settings === undefined) return
+    const unsub = settings.subscribe((next) => {
+      setSettingsSnap(next)
+      if (next.read.kind === 'read') hydrateSessionWindowBagFromGeneral(next.read.value.general)
+    })
+    void settings.refresh()
+    return unsub
+  }, [settings])
   // Acceptance finding (2026-10-11): an authoritative read that lands WHILE the user is editing
   // (the mount refresh can resolve mid-interaction) must never discard the unsaved draft. The
   // draft is only re-adopted from a snapshot while it is clean; a submit re-arms the adoption so
@@ -317,6 +329,27 @@ function AppearancePane({ controller: suppliedController, leaves }: {
         </ul>
       </details>
     </section>
+    {settings !== undefined
+      ? <section className="style-matrix" aria-label="下一步建议">
+        <label className="sg-checkbox">
+          <input
+            type="checkbox"
+            checked={settingsSnap?.read.kind === 'read' ? settingsSnap.read.value.general.promptSuggestions !== false : false}
+            disabled={settingsSnap === undefined || settingsSnap.read.kind !== 'read' || settingsSnap.saving || settings.saveGeneral === undefined}
+            onChange={(event) => {
+              const checked = event.currentTarget.checked
+              void settings.saveGeneral?.({ promptSuggestions: checked })
+            }}
+          />
+          <span className="sg-checkbox-label">回复后生成下一步建议</span>
+        </label>
+        <p className="control-note">
+          {settingsSnap?.read.kind === 'read'
+            ? '开启后每轮完成时会额外使用少量模型额度生成 2–3 条下一步建议；关闭后不再发起建议请求。'
+            : '设置尚未加载，暂不可保存建议偏好。'}
+        </p>
+      </section>
+      : null}
     {leaves !== undefined
       ? <details className="settings-leaves matter-admin-details" aria-label="技术详情：设备配置状态">
         <summary>技术详情：设备配置状态</summary>
@@ -332,14 +365,6 @@ function AppearancePane({ controller: suppliedController, leaves }: {
   </section>
 }
 
-import {
-  generalToggleValue,
-  hydrateSessionWindowBagFromGeneral,
-  readGeneralToggle,
-  readPreferredSendShortcut,
-  readSessionWindowBag,
-  writeSessionWindowBag,
-} from '../session/session-window-bag.js'
 export {
   generalToggleValue,
   hydrateSessionWindowBagFromGeneral,
@@ -347,7 +372,7 @@ export {
   readPreferredSendShortcut,
   readSessionWindowBag,
   writeSessionWindowBag,
-}
+} from '../session/session-window-bag.js'
 
 /** R17-A (wave 1): one observed page reproduced as structure. Every row carries its observed
  *  label and description verbatim; a row with no wired control answers the honest 即将推出 state.
@@ -532,7 +557,7 @@ export function DesktopSettingsView({ controller, credential, modelRoutes, route
     </nav>
     <div className="settings-pane">
       {pane === 'appearance'
-        ? <AppearancePane {...(controller === undefined ? {} : { controller })} {...(leaves === undefined ? {} : { leaves })} />
+        ? <AppearancePane {...(controller === undefined ? {} : { controller })} {...(leaves === undefined ? {} : { leaves })} {...(settings === undefined ? {} : { settings })} />
         : pane === 'profile'
           ? <ProfilePane account={account} {...(settings === undefined ? {} : { settings })} />
           : pane === 'shortcuts'

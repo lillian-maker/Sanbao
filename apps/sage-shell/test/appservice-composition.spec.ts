@@ -295,6 +295,7 @@ describe('matter projection slot (WT-02D.1)', () => {
       'sessionPlanModeSwitch',
       'sessionStream',
       'sessionSubRuns',
+      'sessionSuggestions',
       'settingsRead',
       'settingsWrite',
       // BR-65: the skill-bundle pick rides the same source-token contract.

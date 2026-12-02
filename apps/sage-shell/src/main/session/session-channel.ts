@@ -1,7 +1,7 @@
-import { EMPTY_TURN_PROCESS, appendUserMessages, eventOf, foldSessionFrames, foldSessionRecords, liveChunkDeltaOf, occurrencesFromInbox, queuePreviewFact, turnEndError, turnEndKind, turnProcessView, turnStreamsView, type QueueOccurrence } from './session-channel-fold.js'
+import { collectStreamHints, EMPTY_TURN_PROCESS, appendUserMessages, eventOf, foldSessionFrames, foldSessionRecords, liveChunkDeltaOf, occurrencesFromInbox, queuePreviewFact, turnEndError, turnEndKind, turnProcessView, turnStreamsView, type QueueOccurrence, type SessionStreamHint } from './session-channel-fold.js'
 import { isRecord } from '../../base/record.js'
 import { asBridgeAnswer, type BridgeCaller } from '../runtime/bridge-answer.js'
-export { foldSessionFrames, turnEndError, turnEndKind, turnProcessView, turnStreamsView }
+export { foldSessionFrames, turnEndError, turnEndKind, turnProcessView, turnStreamsView, type SessionStreamHint }
 /** Ticket 005 (US-012/013): the narrowest execution path — send, ack, stream, reconcile.
  *
  * Three rules carry the ticket's acceptance, and all three follow from the base's own contract
@@ -178,11 +178,14 @@ export interface SessionChannel {
    *  `onReasoning` carries `reasoning-delta` chunks keyed by their model block index, so the
    *  surface can keep each 思考过程 block separate from the answer text. Both callbacks are
    *  presentation only. */
+  /** CUX-12 (B1): lightweight stream hint frames that accelerate background refresh without
+   *  mutating durable fold truth. */
   readonly followLive: (input: {
     readonly matterRef: string
     readonly signal: AbortSignal
     readonly onDelta: (text: string) => void
     readonly onReasoning?: (text: string, blockIndex: number) => void
+    readonly onHint?: (hint: SessionStreamHint) => void
   }) => Promise<void>
   /** Ticket 008 (US-027): edit/remove one still-pending queue occurrence; `queue-item-not-found`
    *  means the base already started processing it. */
@@ -802,6 +805,7 @@ const ROUTE_UNUSABLE_CODES = new Set([
       const sessionId = binding.bindings[input.matterRef]
       if (sessionId === undefined) return
       let lastChunkIndex = -1
+      const openToolNames = new Map<string, string>()
       while (!input.signal.aborted) {
         let sawTurnEnd = false
         try {
@@ -829,8 +833,16 @@ const ROUTE_UNUSABLE_CODES = new Set([
               }
             } else {
               const event = eventOf(frame)
-              if (event !== undefined && event.type === 'turn/start') lastChunkIndex = -1
-              if (event !== undefined && event.type === 'turn/end') sawTurnEnd = true
+              if (event !== undefined) {
+                if (event.type === 'turn/start') {
+                  lastChunkIndex = -1
+                  openToolNames.clear()
+                } else if (event.type === 'turn/end') {
+                  sawTurnEnd = true
+                } else if (input.onHint !== undefined) {
+                  for (const hint of collectStreamHints(event, openToolNames)) input.onHint(hint)
+                }
+              }
             }
             return !input.signal.aborted
           })
