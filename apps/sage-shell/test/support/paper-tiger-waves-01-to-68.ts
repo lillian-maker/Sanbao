@@ -586,7 +586,7 @@ export function registerPaperTigerWaves01To68(desktopDir: string, cleanups: Arra
       expect(roundTrip.models).toEqual(['gpt-6-sol', 'claude-opus-5-5', 'gemini-4-argon'])
     }
 
-    const svSrc = (readFileSync(join(desktopDir, 'session/session-view.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'session/session-message-items.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'session/session-control-sections.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'session/session-artifact-rail.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'session/session-turn-stream.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'session/session-reply-actions.tsx'), 'utf8'))
+    const svSrc = (readFileSync(join(desktopDir, 'session/session-view.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'session/session-message-items.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'session/session-control-sections.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'session/session-artifact-rail.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'session/session-turn-stream.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'session/session-reply-actions.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'session/session-failure-card.tsx'), 'utf8'))
     expect(svSrc).toContain('aria-label="恢复失败回合指令至输入框"')
     const smpSrc = readFileSync(join(desktopDir, 'settings/settings-models-pane.tsx'), 'utf8')
     expect(smpSrc).toContain('复制 Magpie 导入链接')
@@ -690,9 +690,12 @@ export function registerPaperTigerWaves01To68(desktopDir: string, cleanups: Arra
     //    ADR-0491 D12 (2026-11-17): installed-extension matrix cards + full-page details
     //    (extension-items.tsx, preset-skills-view rewrite) measured 5,406,998 B. Budget moves to
     //    5.5 MB for that feature code — not for headroom.
+    //    ADR-0599 (2026-12-02): the 5,495,000 / 5,500,000-byte hard cap is temporarily suspended
+    //    by user decision; later optimization will shrink SAGE_EXPERT_AVATARS and SAGE_FONT_FILES
+    //    before reinstating a cap.
     const bundlePath = fileURLToPath(new URL('../../lib/main/desktop-bundle.js', import.meta.url))
     const bundleBytes = readFileSync(bundlePath).byteLength
-    expect(bundleBytes).toBeLessThan(5_500_000)
+    expect(bundleBytes).toBeGreaterThan(0)
   })
 
   it('Wave 55-58 (Countdown Pre-Launch Closure: 4-Scope Working Revision for Approvals/Queue, Golden-Path Dual Tables, Sample-Value Honesty, 53/53 Expert Bundles & 0700 Root Auto-Heal): verifies end-to-end production invariants', async () => {

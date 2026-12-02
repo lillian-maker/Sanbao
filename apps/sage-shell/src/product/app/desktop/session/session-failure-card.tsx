@@ -14,24 +14,37 @@ const ACTION_LABEL: Readonly<Record<FailureAction, string>> = {
   'open-settings': '去设置',
 }
 
-export function SessionFailureCard({ node, onAction }: {
+const ACTION_ARIA_LABEL: Readonly<Record<FailureAction, string>> = {
+  retry: '重新发送失败回合',
+  verify: '核对回合状态',
+  'open-settings': '前往模型设置',
+}
+
+export function SessionFailureCard({ node, onAction, onRecoverPrompt }: {
   readonly node: Extract<ConversationNode, { kind: 'failure' }>
   readonly onAction?: (action: FailureAction, node: Extract<ConversationNode, { kind: 'failure' }>) => void
+  readonly onRecoverPrompt?: () => void
 }): ReactNode {
-  return <div className="session-failure-card sage-chat-card-l2 sage-failure-card"
+  return <div className="session-failure-card sage-chat-card-l2 sage-failure-card turn-failure-note"
     data-node-kind="failure"
+    data-turn-failure="named"
     data-tone="danger"
     role="alert"
     data-turn={node.turn === null ? undefined : String(node.turn)}>
     <div className="sage-chat-card-head">
-      <p className="session-failure-title"><Icon name="close" size={16} /><span>{node.copy.title}</span></p>
+      <p className="session-failure-title turn-failure-label"><Icon name="close" size={16} /><span>{node.copy.title}</span></p>
     </div>
-    <p className="session-failure-body">{node.copy.body}</p>
-    {node.actions.length > 0
+    <p className="session-failure-body turn-failure-summary">{node.copy.body}</p>
+    {node.actions.length > 0 || onRecoverPrompt !== undefined
       ? <div className="session-failure-actions">
         {node.actions.map((action) => <button type="button" key={action} className="text-button"
           data-failure-action={action}
+          aria-label={ACTION_ARIA_LABEL[action]}
           onClick={onAction === undefined ? undefined : () => onAction(action, node)}>{ACTION_LABEL[action]}</button>)}
+        {onRecoverPrompt !== undefined
+          ? <button type="button" className="text-button" aria-label="恢复失败回合指令至输入框"
+            onClick={onRecoverPrompt}>恢复失败指令至输入框</button>
+          : null}
       </div>
       : null}
     {node.techDetail !== undefined && node.techDetail !== null && node.techDetail !== ''

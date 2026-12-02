@@ -33,10 +33,12 @@ const control = (container: HTMLElement, label: string) => {
   return button!
 }
 const click = async (node: HTMLElement) => { await act(async () => { node.click() }) }
-// B2 (ADR-0491 D8): the rail starts closed — the 侧聊 roster lives inside it.
+// B2 (ADR-0491 D8) + CUX-09: rail starts closed; side-chats live in the overlay drawer toggled from 进度.
 const openRail = async (container: HTMLElement) => {
-  if (container.querySelector('.artifact-rail')) return
-  await click(control(container, '侧面板'))
+  if (!container.querySelector('.artifact-rail')) await click(control(container, '侧面板'))
+  if (!container.querySelector('.sage-side-chat-drawer') && container.querySelector('button[aria-label="打开侧聊抽屉"]')) {
+    await click(control(container, '打开侧聊抽屉'))
+  }
 }
 const fetcher = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
   const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url

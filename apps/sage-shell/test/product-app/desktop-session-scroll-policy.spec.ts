@@ -7,11 +7,13 @@
 import { describe, expect, it } from 'vitest'
 
 import {
+  AUTO_LOAD_TOP_THRESHOLD_PX,
   distanceFromTranscriptEnd,
   followDecision,
   followTargetScrollTop,
   isAnchoredToEnd,
   isExplicitSend,
+  shouldAutoLoadEarlierHistory,
 } from '../../src/product/app/desktop/session/session-scroll.js'
 
 describe('the transcript follow judgments (ADR-0437 D6)', () => {
@@ -58,5 +60,14 @@ describe('the transcript follow judgments (ADR-0437 D6)', () => {
     // Shrinking is never a send.
     expect(isExplicitSend(history, [{ role: 'user' }])).toBe(false)
     expect(isExplicitSend([], [])).toBe(false)
+  })
+
+  it('auto-triggers earlier history loading only near the scroll top when eligible (CUX-10)', () => {
+    expect(AUTO_LOAD_TOP_THRESHOLD_PX).toBe(40)
+    expect(shouldAutoLoadEarlierHistory({ scrollTop: 39, hasMore: true, loading: false, turnsCount: 12 })).toBe(true)
+    expect(shouldAutoLoadEarlierHistory({ scrollTop: 40, hasMore: true, loading: false, turnsCount: 12 })).toBe(false)
+    expect(shouldAutoLoadEarlierHistory({ scrollTop: 10, hasMore: false, loading: false, turnsCount: 12 })).toBe(false)
+    expect(shouldAutoLoadEarlierHistory({ scrollTop: 10, hasMore: true, loading: true, turnsCount: 12 })).toBe(false)
+    expect(shouldAutoLoadEarlierHistory({ scrollTop: 10, hasMore: true, loading: false, turnsCount: 11 })).toBe(false)
   })
 })

@@ -90,7 +90,7 @@ Sage 是任务型产品界面。界面服务于「交办一件事并看到结果
 
 - `test/product-app/desktop-copy-voice.spec.ts`：原因码插值的逐文件上限，只减不增。
 - `test/product-app/desktop-design-scale.spec.ts`：字号与圆角的逐文件上限，只减不增。
-- `scripts/css-comment-strip.mjs`：样式表注释不随包发出；包体预算 5,495,000 字节（由 [ADR-0592](../../docs/adr/ADR-0592.md) 从 5,420,000 调整），由 `scripts/build-renderer.mjs` 构建期硬校验（[ADR-0545](../../docs/adr/ADR-0545.md)，机制见 [ADR-0544](../../docs/adr/ADR-0544.md)）。
+- `scripts/css-comment-strip.mjs`：样式表注释不随包发出；[ADR-0599](../../docs/adr/ADR-0599.md) 暂时解除 `5,495,000` 字节构建期硬预算上限，`scripts/build-renderer.mjs` 每次构建输出 `bundle` / `avatars` / `fonts` / `file` 字节分段统计，后续专项优化 `SAGE_EXPERT_AVATARS` 与 `SAGE_FONT_FILES` 体积后再恢复预算上限（原机制见 [ADR-0544](../../docs/adr/ADR-0544.md)、[ADR-0545](../../docs/adr/ADR-0545.md)、[ADR-0592](../../docs/adr/ADR-0592.md)）。
 
 ## 2026-12-02 · Wave 2D 视觉总验（SUI-10 / WSX-09 / ADR-0598）
 

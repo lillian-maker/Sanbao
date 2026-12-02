@@ -193,7 +193,7 @@ function ArtifactVersionsEntry({ artifactId, name }: { readonly artifactId: stri
 }
 
 /** ADR-0300 + WP-3e: the right rail — task thread, artifacts, materials, and caller-supplied panels. */
-export function ArtifactRail({ title, turnProcess, turnStatusSummary, artifacts, materialsContent, materialsCount, participants, companionBrowser, threadSections, techDetailSections, sideChatDrawer, trajectory, onArtifactOpen, onArtifactRetry, onArtifactClose, onArtifactFullscreen, onArtifactWindow, onObserve, observeBusy, observeNote }: {
+export function ArtifactRail({ title, turnProcess, turnStatusSummary, artifacts, materialsContent, materialsCount, participants, companionBrowser, threadSections, techDetailSections, techDetailDefaultOpen = false, techDetailOpenTick = 0, sideChatDrawer, onOpenSideChatDrawer, sideChatCount, trajectory, onArtifactOpen, onArtifactRetry, onArtifactClose, onArtifactFullscreen, onArtifactWindow, onObserve, observeBusy, observeNote }: {
   readonly title: string
   readonly turnProcess?: DesktopTurnProcess
   /** CUX-07: cross-turn summary synced with main-column TurnStatus in the 进度 header. */
@@ -214,8 +214,12 @@ export function ArtifactRail({ title, turnProcess, turnStatusSummary, artifacts,
   readonly threadSections?: readonly ArtifactRailThreadSection[]
   /** CUX-07: engineering sections folded inside collapsed 技术详情 instead of default view. */
   readonly techDetailSections?: readonly ArtifactRailThreadSection[]
+  readonly techDetailDefaultOpen?: boolean
+  readonly techDetailOpenTick?: number
   /** CUX-07: overlay side-chat drawer (?panel=side-chat), never occupying a rail tab slot. */
   readonly sideChatDrawer?: SessionSideChatDrawerProps | null
+  readonly onOpenSideChatDrawer?: () => void
+  readonly sideChatCount?: number
   /** A1 trajectory view: the folded process nodes rendered flat inside 进度, above the
    *  collapsible auxiliary sections. Absent = no process projection was supplied. */
   readonly trajectory?: ReactNode
@@ -248,6 +252,10 @@ export function ArtifactRail({ title, turnProcess, turnStatusSummary, artifacts,
     ...(previewTab === null ? [] : [previewTab]),
   ].slice(0, ARTIFACT_RAIL_TAB_LIMIT)
   const [activeTab, setActiveTab] = useState<string>('thread')
+  const previewTabId = previewTab?.id ?? null
+  useEffect(() => {
+    if (previewTabId !== null) setActiveTab(previewTabId)
+  }, [previewTabId])
   // A panel can disappear when its backing slot goes unread; never leave the strip pointing
   // at a tab that no longer exists.
   const shownTab = tabs.some((tab) => tab.id === activeTab) ? activeTab : 'thread'
@@ -279,7 +287,16 @@ export function ArtifactRail({ title, turnProcess, turnStatusSummary, artifacts,
     </div>
     <section className="rail-section rail-thread" aria-label="进度" role="region"
       id="artifact-rail-panel-thread" aria-labelledby="artifact-rail-tab-thread" hidden={shownTab !== 'thread'}>
-      <h2>进度</h2>
+      <header className="artifact-rail-header">
+        <h2>进度</h2>
+        {onOpenSideChatDrawer !== undefined
+          ? <button type="button" className="text-button sage-rail-sidechat-btn" aria-label="打开侧聊抽屉"
+            onClick={onOpenSideChatDrawer}>
+            <Icon name="chat" size={14} />
+            {sideChatCount !== undefined && sideChatCount > 0 ? `侧聊 ${String(sideChatCount)}` : '侧聊'}
+          </button>
+          : null}
+      </header>
       <p className="rail-thread-title">{title}</p>
       {turnStatusSummary !== undefined && turnStatusSummary !== null && turnStatusSummary.trim() !== ''
         ? <p className="rail-thread-status control-note" data-rail-turn-summary="true">{turnStatusSummary}</p>
@@ -289,13 +306,13 @@ export function ArtifactRail({ title, turnProcess, turnStatusSummary, artifacts,
         : '尚无已结束回合'}</p>
       {trajectory}
       {(threadSections ?? [])
-        .filter((section) => sideChatDrawer === undefined || sideChatDrawer === null ? true : section.id !== 'side-chats')
+        .filter((section) => sideChatDrawer === undefined || sideChatDrawer === null ? true : (section.id !== 'side-chats' && section.id !== 'sidechats'))
         .map((section) => <details key={section.id} className="rail-thread-tool">
           <summary>{section.label}</summary>
           {section.content}
         </details>)}
       {techDetailSections !== undefined && techDetailSections.length > 0
-        ? <SessionRailTechDetail sections={techDetailSections} />
+        ? <SessionRailTechDetail sections={techDetailSections} defaultOpen={techDetailDefaultOpen} openTick={techDetailOpenTick} />
         : null}
     </section>
     <section className="rail-section rail-artifacts" aria-label="成果" role="region"

@@ -34,7 +34,7 @@ export function receiptCode(value: unknown): string | null {
 }
 
 
-export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy, uncertain, hasSession, executing, paused, contextUsage, localTokenLimits, workspaceRoot, onAction, modelRoutesController, catalogDefault, onConfigureModels, matterRef, canSubmit, submitBlocked, inputSelections, sessionPlanMode, attachments, activeExpert, expertRoster, onClearExpert, onPickExpert, onRefreshState, observedArtifactCount = 0, acceptedPlanStepCount = 0, queue, onAddWorkspace, pendingWorkspace = null, onClearWorkspacePick, sessionCommands, sessionGoal, sessionColumn = false, readoutKnowledge, pendingKnowledgeBaseIds, onClearPendingKnowledgeBaseIds }: {
+export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy, uncertain, hasSession, executing, paused, contextUsage, localTokenLimits, workspaceRoot, onAction, modelRoutesController, catalogDefault, onConfigureModels, matterRef, canSubmit, submitBlocked, inputSelections, sessionPlanMode, attachments, activeExpert, expertRoster, onClearExpert, onPickExpert, onRefreshState, observedArtifactCount = 0, acceptedPlanStepCount = 0, queue, onAddWorkspace, pendingWorkspace = null, onClearWorkspacePick, sessionCommands, sessionGoal, sessionColumn = false, readoutKnowledge, pendingKnowledgeBaseIds, onClearPendingKnowledgeBaseIds, initialSelection = null, restoreFocusOnMount = false, onSelectionTrack }: {
   readonly draft: string; readonly changeDraft: (text: string) => void
   readonly notice: string; readonly setNotice: (text: string) => void; readonly navigate: (page: Page) => void
   readonly busy: boolean; readonly uncertain: boolean; readonly hasSession: boolean
@@ -88,6 +88,9 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
   readonly readoutKnowledge?: DesktopReadoutKnowledge
   readonly pendingKnowledgeBaseIds?: readonly string[]
   readonly onClearPendingKnowledgeBaseIds?: () => void
+  readonly initialSelection?: { readonly start: number; readonly end: number } | null
+  readonly restoreFocusOnMount?: boolean
+  readonly onSelectionTrack?: (selection: { readonly start: number; readonly end: number }) => void
 }): ReactNode {
   const kb = useComposerKnowledgeState({
     hasSession, setNotice,
@@ -141,6 +144,20 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
     setPickNote('')
   }, [matterRef])
   useEffect(() => { if (!hasSession) focusInput() }, [hasSession]) // A31: fresh-composer mount/edge claims focus; deps stop poll re-fires
+  useEffect(() => {
+    if (!restoreFocusOnMount) return
+    const el = inputRef.current
+    if (el === null) return
+    el.focus({ preventScroll: true })
+    if (initialSelection !== null) {
+      const start = Math.max(0, Math.min(initialSelection.start, el.value.length))
+      const end = Math.max(start, Math.min(initialSelection.end, el.value.length))
+      el.setSelectionRange?.(start, end)
+    }
+  }, [])
+  const reportSelection = (el: HTMLTextAreaElement | null) => {
+    if (el !== null) onSelectionTrack?.({ start: el.selectionStart ?? el.value.length, end: el.selectionEnd ?? el.value.length })
+  }
   const pickMode = (picked: 'goal' | 'plan') => {
     setMode(picked)
     focusInput()
@@ -592,7 +609,7 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
             <Icon name="folder" size={16} />{pendingWorkspace.title}
             <small className="composer-site-tag">新任务工作区</small>
             {onClearWorkspacePick !== undefined
-              ? <button type="button" aria-label={`移除工作区 ${pendingWorkspace.title}`} onClick={onClearWorkspacePick}>×</button>
+              ? <button type="button" aria-label={`移除工作区 ${pendingWorkspace.title}`} onClick={onClearWorkspacePick}><Icon name="close" size={12} /></button>
               : null}
           </span>
           : null}
@@ -642,7 +659,7 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
           {(att.stage === 'candidate' || att.stage === 'failed') && matterRef !== undefined && workspaceRoot !== undefined
             ? <button type="button" className="text-button" aria-label={`上传附件 ${att.name}`} disabled={attBusyId !== null} onClick={() => { void uploadAttachmentItem(att.itemId) }}>上传</button>
             : null}
-          <button type="button" aria-label={`取消附件 ${att.name}`} disabled={attBusyId !== null} onClick={() => { void cancelAttachmentItem(att.itemId, att.name) }}>×</button>
+          <button type="button" aria-label={`取消附件 ${att.name}`} disabled={attBusyId !== null} onClick={() => { void cancelAttachmentItem(att.itemId, att.name) }}><Icon name="close" size={12} /></button>
         </span>)}
         <ComposerKnowledgeChips items={kb.selectedItems} onToggleBase={kb.toggleBase} />
       </div>}
@@ -654,7 +671,9 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
           void adoptDroppedFiles(files)
         }}
         aria-activedescendant={activeSlash !== undefined ? `slash-opt-${activeSlash.command.slice(1)}` : undefined}
-        onChange={event => { setSlashActive(0); changeDraft(event.target.value) }}
+        onChange={event => { setSlashActive(0); changeDraft(event.target.value); reportSelection(event.currentTarget) }}
+        onSelect={event => reportSelection(event.currentTarget)} onClick={event => reportSelection(event.currentTarget)}
+        onKeyUp={event => reportSelection(event.currentTarget)}
         onCompositionStart={() => { composing.current = true }} onCompositionEnd={() => { composing.current = false }}
         onKeyDown={event => {
           if (slashSuggestions.length > 0 && !event.nativeEvent.isComposing && !composing.current) {

@@ -4,6 +4,8 @@ import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { describeControlRefusal, retryableForRefusal } from '../../src/product/app/desktop/session/session-controls.js'
 import { DesktopPage } from '../../src/product/app/desktop/page.js'
+import { ToolResultsSection } from '../../src/product/app/desktop/session/session-control-sections.js'
+import { openDesktopArtifact } from '../../src/product/app/desktop/session/artifacts.js'
 import { classifyDesktopState, type DesktopBootstrapRead, type DesktopRead } from '../../src/product/app/desktop/client/client.js'
 import type { DevicePreferencesController } from '../../src/product/app/desktop/settings/device-preferences.js'
 import { desktopSessionPayload } from '../support/desktop-session-fixture.js'
@@ -97,8 +99,8 @@ describe('default desktop session submission lifecycle', () => {
     const alert = container.querySelector('.turn-failure-note') as HTMLElement
     expect(alert).not.toBeNull()
     expect(alert.textContent).toContain('缺少凭证')
-    const cfgBtn = Array.from(alert.querySelectorAll('button')).find((b) => b.textContent?.includes('前往模型设置'))
-    expect(cfgBtn).toBeDefined()
+    const cfgBtn = alert.querySelector<HTMLButtonElement>('button[aria-label="前往模型设置"]')
+    expect(cfgBtn).not.toBeNull()
 
     // Switch to 工作区 page and verify unrelated session failures no longer pollute the workspace overview (ADR-0587 D4).
     await click(control(container, '工作区'))
@@ -122,7 +124,7 @@ describe('default desktop session submission lifecycle', () => {
     const { container: quotaContainer } = await mount(quotaRead)
     const quotaAlert = quotaContainer.querySelector('.turn-failure-note') as HTMLElement
     expect(quotaAlert.textContent).toContain('配额耗尽')
-    expect(Array.from(quotaAlert.querySelectorAll('button')).some((b) => b.textContent?.includes('前往模型设置'))).toBe(true)
+    expect(quotaAlert.querySelector('button[aria-label="前往模型设置"]')).not.toBeNull()
 
     const netPayload = {
       ...desktopSessionPayload(),
@@ -139,7 +141,7 @@ describe('default desktop session submission lifecycle', () => {
     const { container: netContainer } = await mount(netRead)
     const netAlert = netContainer.querySelector('.turn-failure-note') as HTMLElement
     expect(netAlert.textContent).toContain('网络中断')
-    expect(Array.from(netAlert.querySelectorAll('button')).some((b) => b.textContent?.includes('前往模型设置'))).toBe(false)
+    expect(netAlert.querySelector('button[aria-label="前往模型设置"]')).toBeNull()
   })
 
   it('offers the real session candidate when the production matter slot is null', async () => {
@@ -421,8 +423,8 @@ describe('default desktop session submission lifecycle', () => {
     })
     const read = vi.fn(async () => withCard)
     const { container } = await mount(read)
-    // B2 (ADR-0491 D8): the rail starts closed — open it through the header toggle.
-    await click(control(container, '侧面板'))
+    // CUX-09 (useArtifactAutopen): ready artifact card opens the right rail automatically on first view.
+    await openRail(container)
     expect(container.querySelector('.artifact-rail')).not.toBeNull()
     expect(container.querySelector('.artifact-name')?.textContent).toBe('清单.html')
     const calls = read.mock.calls.length
@@ -486,17 +488,18 @@ describe('default desktop session submission lifecycle', () => {
       },
     })
     const { container } = await mount(async () => settled)
-    const footer = container.querySelector('.turn-process')
-    expect(footer?.textContent).toContain('已完成')
-    expect(footer?.textContent).toContain('耗时 12s')
-    expect(footer?.textContent).toContain('3 步')
-    // The process list is closed until asked for (执行过程 button, shared with 审阅).
-    expect(container.querySelector('.turn-process-files li')).toBeNull()
-    await click(control(container, '执行过程'))
-    const files = container.querySelector('.turn-process-files')
-    expect(files?.textContent).toContain('编辑 demo.html · 完成 · 3s')
+    const status = container.querySelector('.session-turn-status')
+    expect(status?.textContent).toContain('已完成')
+    expect(status?.textContent).toContain('用时 12 秒')
+    expect(status?.textContent).toContain('3 步')
+    const stepsDetails = status?.querySelector<HTMLDetailsElement>('details.session-turn-steps')!
+    expect(stepsDetails.open).toBe(false)
+    await act(async () => { stepsDetails.querySelector('summary')!.click() })
+    expect(stepsDetails.textContent).toContain('修改文件')
+    expect(stepsDetails.textContent).toContain('demo.html')
+    expect(stepsDetails.textContent).toContain('完成')
 
-    // The executing window shows the running write row; the live stream subscription rides along.
+    // The executing window shows the running write status; the live stream subscription rides along.
     const fetcher = vi.fn(async (url: string) => url === '/.sage/session/stream'
       ? new Response(new ReadableStream<Uint8Array>({ start() { /* stays open */ } }), { headers: { 'content-type': 'text/event-stream' } })
       : ack())
@@ -510,10 +513,11 @@ describe('default desktop session submission lifecycle', () => {
       },
     })
     const live = await mount(async () => executing)
-    expect(live.container.querySelector('.process-live')?.textContent).toContain('正在写入 demo.html')
+    const liveStatus = live.container.querySelector('.session-turn-status[data-status="running"]')
+    expect(liveStatus?.textContent).toContain('正在生成文件：demo.html')
   })
 
-  it('renders the change summary and the review diff with red/green lines (ADR-0302)', async () => {
+  it('renders the change steps and the review diff with red/green lines (ADR-0302)', async () => {
     const payload = desktopSessionPayload()
     const settled = classifyDesktopState({
       ...payload,
@@ -530,16 +534,17 @@ describe('default desktop session submission lifecycle', () => {
       },
     })
     const { container } = await mount(async () => settled)
-    const summary = container.querySelector('.turn-process-summary')
-    expect(summary?.textContent).toContain('本轮文件修改摘要：1 个文件 · +2/-2')
-
-    await click(control(container, '审阅本轮修改'))
-    const item = container.querySelector('.turn-process-files li')
-    expect(item?.textContent).toContain('编辑 demo.html · 完成 · 2s · +2/-2')
-    // 查看本次修改 (M02 entry) opens the bounded hunks with removed/added lines.
-    await click(item?.querySelector('summary') as HTMLElement)
-    expect(item?.querySelector('.diff-old')?.textContent).toContain('- line-b')
-    expect(item?.querySelector('.diff-new')?.textContent).toContain('+ line-c')
+    const status = container.querySelector('.session-turn-status')!
+    expect(status.textContent).toContain('用时 8 秒')
+    const stepsSummary = status.querySelector<HTMLElement>('details.session-turn-steps > summary')!
+    await act(async () => { stepsSummary.click() })
+    const item = status.querySelector('.session-step-row')!
+    expect(item.textContent).toContain('修改文件')
+    expect(item.textContent).toContain('demo.html')
+    await click(item.querySelector('[data-tech-detail="true"] summary') as HTMLElement)
+    expect(item.querySelector('[data-tech-detail="true"]')?.textContent).toContain('+2 -2')
+    expect(item.querySelector('.diff-old')?.textContent).toContain('- line-b')
+    expect(item.querySelector('.diff-new')?.textContent).toContain('+ line-c')
   })
 
   it('shows the context-occupancy chip only when the projection carries both figures (ADR-0303)', async () => {
@@ -651,9 +656,9 @@ describe('default desktop session submission lifecycle', () => {
       },
     })
     const { container } = await mount(async () => withApprovals)
-    expect(container.querySelector('.approvals-section .approval-card')?.getAttribute('data-approval-tool')).toBe('run_shell')
+    expect(container.querySelector('.sage-action-dock.sage-approval-card')?.getAttribute('data-approval-tool')).toBe('run_shell')
     expect(container.textContent).toContain('需要读取工作区')
-    await click(control(container, '允许一次 run_shell'))
+    await click(container.querySelector('.sage-action-dock button.primary-button')!)
     const answer = fetcher.mock.calls.find(([url]) => url === '/.sage/session/approval-answer')
     expect(JSON.parse(String(answer?.[1]?.body))).toEqual({ matterRef: 'matter:one', requestId: 'approval:1', outcome: 'allowed-once' })
     expect(container.textContent).toContain('控制操作暂不可用——可稍后重试。')
@@ -717,11 +722,11 @@ describe('default desktop session submission lifecycle', () => {
       },
     })
     const { container } = await mount(async () => withClarifications)
-    const section = container.querySelector('.clarifications-section')
-    expect(section).not.toBeNull()
-    expect(section?.textContent).toContain('这次优先验证哪一部分？')
-    expect(section?.textContent).toContain('暂缓的问题 · 待继续')
-    expect(section?.textContent).toContain('clar:0 · 结果未知（已记录，待核对，不自动重试）')
+    const dock = container.querySelector('.sage-action-dock.sage-clarification-card')
+    expect(dock).not.toBeNull()
+    expect(dock?.textContent).toContain('这次优先验证哪一部分？')
+    expect(container.querySelector('.clarifications-section')?.textContent).toContain('暂缓的问题 · 待继续')
+    expect(container.querySelector('.sage-receipt-line[data-request-id="clar:0"]')?.textContent).toContain('澄清结果未知（已记录，待核对，不自动重试）')
     const submitBtn = control(container, '确认选择')
     expect(submitBtn.hasAttribute('disabled')).toBe(true)
     await click(control(container, '选择 小型示例'))
@@ -733,7 +738,7 @@ describe('default desktop session submission lifecycle', () => {
       requestId: 'clar:1',
       answers: [{ questionId: 'q1', selected: ['小型示例'] }],
     })
-    expect(section?.textContent).toContain('会话已暂停：停止可能已中止该提问——回答不会送达；继续会话后再回答。')
+    expect(dock?.textContent).toContain('会话已暂停：停止可能已中止该提问——回答不会送达；继续会话后再回答。')
   })
 
   it('posts the custom clarification draft and omits the custom field when only presets are chosen (QDR.S02.clarification.custom)', async () => {
@@ -775,11 +780,10 @@ describe('default desktop session submission lifecycle', () => {
     expect(presetBody.answers).toEqual([{ questionId: 'q1', selected: ['小型示例'] }])
     expect(Object.hasOwn(presetBody.answers[0]!, 'custom')).toBe(false)
 
-    // Positive: open the custom draft, type, submit — the body carries the trimmed custom value.
+    // Positive: type in inline custom draft, submit — the body carries the trimmed custom value.
     fetcher.mockClear()
     const withCustom = await mount(async () => withClarifications)
-    await click(control(withCustom.container, '自定义答案 这次优先验证哪一部分？'))
-    const customArea = withCustom.container.querySelector<HTMLTextAreaElement>('textarea[aria-label="输入自定义答案 这次优先验证哪一部分？"]')
+    const customArea = withCustom.container.querySelector<HTMLTextAreaElement>('textarea[aria-label="补充说明 这次优先验证哪一部分？"]')
     expect(customArea).not.toBeNull()
     Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(customArea, '  补充：仅验证澄清卡  ')
     await act(async () => { customArea!.dispatchEvent(new Event('input', { bubbles: true })) })
@@ -918,7 +922,7 @@ describe('default desktop session submission lifecycle', () => {
       },
     })
     const { container } = await mount(async () => withApprovals)
-    await click(control(container, '允许一次 run_shell'))
+    await click(container.querySelector('.sage-action-dock button.primary-button')!)
     expect(container.textContent).toContain('结果未知（已记录，待核对，不自动重试）。')
     expect(container.textContent).not.toContain('已提交并等待服务记录。')
   })
@@ -1018,6 +1022,7 @@ describe('default desktop session submission lifecycle', () => {
     })
     const { container } = await mount(async () => withTerminal)
     await openRail(container)
+    await act(async () => { container.querySelector<HTMLElement>('.rail-thread details.sage-tech-detail > summary')!.click() })
     const section = container.querySelector('[aria-label="集成终端"]')
     expect(section?.textContent).toContain('构建 · shell')
     expect(section?.textContent).toContain('已退出（exitCode 1）')
@@ -1058,22 +1063,26 @@ describe('default desktop session submission lifecycle', () => {
   it('renders typed tool results, names refusals and unsupported declarations, and opens an image artifact (ADR-0314 M05)', async () => {
     const fetcher = vi.fn(async () => Response.json({ state: 'opened' }))
     vi.stubGlobal('fetch', fetcher)
-    const payload = desktopSessionPayload()
-    const withResults = classifyDesktopState({
-      ...payload,
-      toolResults: {
-        state: 'read',
-        results: [
-          { resultId: 'r1', tool: 'bash', title: 'bash', at: '1720000000000', state: 'read', fields: [{ kind: 'text', text: '命令输出' }] },
-          { resultId: 'r2', tool: 'fetch', title: 'fetch', at: '', state: 'read', fields: [{ kind: 'refused', code: 'tool-result-image-not-permitted' }] },
-          { resultId: 'r3', tool: 'chart', title: 'chart', at: '', state: 'unsupported', declaredType: 'chart' },
-          { resultId: 'r4', tool: 'screenshot', title: 'screenshot', at: '', state: 'read', fields: [{ kind: 'image', name: '图.png', artifactId: 'art-9', version: 'v1' }] },
-          { resultId: 'r5', tool: 'search', title: 'search', at: '', state: 'read', fields: [{ kind: 'link', label: '文档', host: 'example.com', url: 'https://example.com/x' }] },
-          { resultId: 'r6', tool: 'stats', title: 'stats', at: '', state: 'read', fields: [{ kind: 'table', columns: ['列A', '列B'], rows: [['a', 'b']] }] },
-        ],
-      },
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root = createRoot(container)
+    await act(async () => {
+      root.render(createElement(ToolResultsSection, {
+        onArtifactOpen: openDesktopArtifact,
+        toolResults: {
+          state: 'read',
+          results: [
+            { resultId: 'r1', tool: 'bash', title: 'bash', at: '1720000000000', turn: null, state: 'read', fields: [{ kind: 'text', text: '命令输出' }] },
+            { resultId: 'r2', tool: 'fetch', title: 'fetch', at: '', turn: null, state: 'read', fields: [{ kind: 'refused', code: 'tool-result-image-not-permitted' }] },
+            { resultId: 'r3', tool: 'chart', title: 'chart', at: '', turn: null, state: 'unsupported', declaredType: 'chart' },
+            { resultId: 'r4', tool: 'screenshot', title: 'screenshot', at: '', turn: null, state: 'read', fields: [{ kind: 'image', name: '图.png', artifactId: 'art-9', version: 'v1' }] },
+            { resultId: 'r5', tool: 'search', title: 'search', at: '', turn: null, state: 'read', fields: [{ kind: 'link', label: '文档', host: 'example.com', url: 'https://example.com/x' }] },
+            { resultId: 'r6', tool: 'stats', title: 'stats', at: '', turn: null, state: 'read', fields: [{ kind: 'table', columns: ['列A', '列B'], rows: [['a', 'b']] }] },
+          ],
+        },
+      }))
     })
-    const { container } = await mount(async () => withResults)
+    cleanups.push(() => { act(() => root.unmount()); container.remove() })
     const section = container.querySelector('[aria-label="工具结果"]')
     expect(section?.textContent).toContain('工具结果（6）')
     expect(section?.textContent).toContain('命令输出')
@@ -1089,12 +1098,16 @@ describe('default desktop session submission lifecycle', () => {
     const openCall = fetcher.mock.calls.find(([url]) => url === '/.sage/artifacts/open')
     expect(JSON.parse(String(openCall?.[1]?.body))).toEqual({ artifactId: 'art-9' })
 
-    const unavailable = classifyDesktopState({
-      ...payload,
-      toolResults: { state: 'unavailable', reason: 'tool-results-provider-unavailable' },
+    const unavailHost = document.createElement('div')
+    document.body.append(unavailHost)
+    const unavailRoot = createRoot(unavailHost)
+    await act(async () => {
+      unavailRoot.render(createElement(ToolResultsSection, {
+        toolResults: { state: 'unavailable', reason: 'tool-results-provider-unavailable' },
+      }))
     })
-    const second = await mount(async () => unavailable)
-    expect(second.container.querySelector('[aria-label="工具结果"]')?.textContent)
+    cleanups.push(() => { act(() => unavailRoot.unmount()); unavailHost.remove() })
+    expect(unavailHost.querySelector('[aria-label="工具结果"]')?.textContent)
       .toContain('工具结果暂时读不出来——不据此断言无结果。')
   })
 
@@ -1156,8 +1169,10 @@ describe('default desktop session submission lifecycle', () => {
       ? Response.json({ state: 'unavailable', code: 'terminal-no-session' })
       : ack())
     vi.stubGlobal('fetch', refuse)
+    await act(async () => { container.querySelector<HTMLElement>('.rail-thread details.sage-tech-detail > summary')!.click() })
     const second = await mount(async () => withTerminals)
     await openRail(second.container)
+    await act(async () => { second.container.querySelector<HTMLElement>('.rail-thread details.sage-tech-detail > summary')!.click() })
     await click(control(second.container, '打开输出 慢'))
     expect(second.container.textContent).toContain('输出未受理。')
   })
@@ -1294,18 +1309,17 @@ describe('the review summary through the real state read (QDR.P16.review.summary
     // Positive: the wire body reaches the review card through the real read client.
     const positive = await mountProduction()
     expect(fetcher.mock.calls.filter(([url]) => url === '/.sage/state')).toHaveLength(1)
-    // ADR-0448 Q1-A: the 运行模式 review card is retired; the same turn facts surface in the session
-    // view's turn-process footer (frame 07 puts the process summary under the reply).
-    const footer = positive.querySelector('.turn-process')
-    expect(footer).not.toBeNull()
-    expect(footer?.textContent).toContain('耗时 12s')
-    expect(footer?.textContent).toContain('3 步')
+    // Phase B unifies turn facts in SessionTurnStatus inside the conversation stream.
+    const status = positive.querySelector('.session-turn-status')
+    expect(status).not.toBeNull()
+    expect(status?.textContent).toContain('用时 12 秒')
+    expect(status?.textContent).toContain('3 步')
     // Negative control: an all-null turnProcess renders no facts, never invented ones.
     wire = payload
     const emptyTurn = await mountProduction()
-    const emptyFooter = emptyTurn.querySelector('.turn-process')
-    expect(emptyFooter?.textContent ?? '').not.toContain('耗时 12s')
-    expect(emptyFooter?.textContent ?? '').not.toContain('3 步')
+    const emptyStatus = emptyTurn.querySelector('.session-turn-status')
+    expect(emptyStatus?.textContent ?? '').not.toContain('用时 12 秒')
+    expect(emptyStatus?.textContent ?? '').not.toContain('3 步')
   })
 
   it('drives the real readDesktopState and clarification answer route for waiting, custom answer, and submitted receipts with negative control (QDR.S02.clarification.waiting / custom / submitted)', async () => {
@@ -1353,13 +1367,12 @@ describe('the review summary through the real state read (QDR.P16.review.summary
     vi.stubGlobal('fetch', fetcher)
 
     const positive = await mountProduction()
-    const section = positive.querySelector('.clarifications-section')
-    expect(section).not.toBeNull()
-    expect(section?.textContent).toContain('这次优先验证哪一部分？')
-    expect(section?.textContent).toContain('clar:0 · 已生效')
+    const dock = positive.querySelector('.sage-action-dock.sage-clarification-card')
+    expect(dock).not.toBeNull()
+    expect(dock?.textContent).toContain('这次优先验证哪一部分？')
+    expect(positive.querySelector('.sage-receipt-line[data-request-id="clar:0"]')?.textContent).toContain('已回答 · 答案已随请求发送')
 
-    await click(control(positive, '自定义答案 这次优先验证哪一部分？'))
-    const customArea = positive.querySelector<HTMLTextAreaElement>('textarea[aria-label="输入自定义答案 这次优先验证哪一部分？"]')!
+    const customArea = positive.querySelector<HTMLTextAreaElement>('textarea[aria-label="补充说明 这次优先验证哪一部分？"]')!
     expect(customArea).not.toBeNull()
     Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(customArea, '  先完成小型示例  ')
     await act(async () => { customArea.dispatchEvent(new Event('input', { bubbles: true })) })
@@ -1373,10 +1386,11 @@ describe('the review summary through the real state read (QDR.P16.review.summary
       answers: [{ questionId: 'q1', selected: [], custom: '先完成小型示例' }],
     })
 
-    // Negative control: when sessionClarifications is empty/unavailable, no clarification card renders.
+    // Negative control: when sessionClarifications is empty/unavailable, no clarification card or dock renders.
     wire = { ...payload, sessionClarifications: { state: 'read', code: null, pending: [], deferred: [], receipts: [] } }
     const negative = await mountProduction()
     expect(negative.querySelector('.clarifications-section')).toBeNull()
+    expect(negative.querySelector('.sage-action-dock')).toBeNull()
   })
 
   it('renders completed reply actions and suggestion chips on a completed turn and omits them while executing (QDR.M01.reply.actions)', async () => {
@@ -1448,6 +1462,7 @@ describe('the review summary through the real state read (QDR.P16.review.summary
 
     const container = await mountProduction()
     await openRail(container)
+    await act(async () => { container.querySelector<HTMLElement>('.rail-thread details.sage-tech-detail > summary')!.click() })
     expect(container.querySelector('button[aria-label="终端"]')).toBeNull()
     const terminal = container.querySelector<HTMLElement>('section[aria-label="集成终端"]')
     expect(terminal).not.toBeNull()
@@ -1483,8 +1498,8 @@ describe('the review summary through the real state read (QDR.P16.review.summary
     }))
     const runningContainer = await mountProduction()
     expect(runningContainer.querySelector('[data-session-state="executing"]')?.textContent).toBe('正在执行')
-    expect(runningContainer.querySelector('.process-live')?.textContent).toContain('正在写入 demo.html')
-    expect(runningContainer.querySelector('[data-turn-end="completed"]')).toBeNull()
+    expect(runningContainer.querySelector('.session-turn-status[data-status="running"]')?.textContent).toContain('正在生成文件：demo.html')
+    expect(runningContainer.querySelector('.session-turn-status[data-status="complete"]')).toBeNull()
 
     // 2. QDR.M01.reply.completed + QDR.A01.changes.created + QDR.A01.diff.created + QDR.M02.edit.expanded + QDR.A01.diff.modified + QDR.A02.output.html + QDR.P14.preview.html
     wire = {
@@ -1551,11 +1566,20 @@ describe('the review summary through the real state read (QDR.P16.review.summary
     })
     vi.stubGlobal('fetch', openFetcher)
     const completedContainer = await mountProduction()
-    expect(completedContainer.querySelector('.turn-process[data-turn-end="completed"]')?.textContent).toContain('已完成 · 成果 1 · 耗时 12s · 4 步')
-    expect(completedContainer.querySelector('.turn-process-summary')?.textContent).toContain('1 个文件 · +71/-4')
-    await click(control(completedContainer, '审阅本轮修改'))
-    expect(completedContainer.querySelector('.turn-process-files')?.textContent).toContain('写入 demo.html · 完成 · 2s · +67/-0')
-    expect(completedContainer.querySelector('.turn-process-files')?.textContent).toContain('编辑 demo.html · 完成 · 1s · +4/-4')
+    const doneStatus = completedContainer.querySelector('.session-turn-status[data-status="complete"]')!
+    expect(doneStatus.textContent).toContain('已完成')
+    expect(doneStatus.textContent).toContain('用时 12 秒')
+    expect(doneStatus.textContent).toContain('4 步')
+    await click(doneStatus.querySelector('details.session-turn-steps > summary') as HTMLElement)
+    const stepRows = [...doneStatus.querySelectorAll('.session-step-row')]
+    expect(stepRows).toHaveLength(2)
+    expect(stepRows[0]?.textContent).toContain('生成文件')
+    expect(stepRows[0]?.textContent).toContain('demo.html')
+    expect(stepRows[1]?.textContent).toContain('修改文件')
+    expect(stepRows[1]?.textContent).toContain('demo.html')
+    for (const row of stepRows) {
+      await click(row.querySelector('[data-tech-detail="true"] summary') as HTMLElement)
+    }
     const diffNews = Array.from(completedContainer.querySelectorAll('.diff-new')).map((node) => node.textContent)
     expect(diffNews[0]).toContain('+ <h1>纸飞机清单</h1>')
     expect(completedContainer.querySelector('.diff-old')?.textContent).toContain('- <h1>纸飞机清单</h1>')
@@ -1614,9 +1638,9 @@ describe('the review summary through the real state read (QDR.P16.review.summary
       },
     })
     const mLegacy = await mount(async () => legacy)
-    expect(mLegacy.container.querySelector('.session-pending .approvals-section .approval-card')?.getAttribute('data-approval-tool')).toBe('run_shell')
+    expect(mLegacy.container.querySelector('[data-composer-dock="active"] .sage-action-dock.sage-approval-card')?.getAttribute('data-approval-tool')).toBe('run_shell')
 
-    // 2. Malformed receipts/lapsed alongside valid pending card keeps pending card and shows partial warning
+    // 2. Malformed receipts/lapsed alongside valid pending card keeps pending card in Action Dock and shows partial warning
     const malformed = classifyDesktopState({
       ...payload,
       sessionApprovals: {
@@ -1627,11 +1651,11 @@ describe('the review summary through the real state read (QDR.P16.review.summary
       },
     })
     const mMalformed = await mount(async () => malformed)
-    const pendingBox = mMalformed.container.querySelector('.session-pending .approvals-section')
-    expect(pendingBox?.querySelector('.approval-card')?.getAttribute('data-approval-tool')).toBe('write_file')
+    const pendingBox = mMalformed.container.querySelector('[data-composer-dock="active"] .sage-action-dock.sage-approval-card')
+    expect(pendingBox?.getAttribute('data-approval-tool')).toBe('write_file')
     expect(pendingBox?.querySelector('[data-approval-warning]')?.textContent).toContain('部分回执或失效记录格式异常')
 
-    // 3. Once pending is empty and only receipts/lapsed remain, the card moves out of .session-pending into .conversation as read-only (no decision buttons)
+    // 3. Once pending is empty and only receipts/cold-lapsed remain, composer stays unhijacked and facts stay read-only in conversation
     const settled = classifyDesktopState({
       ...payload,
       sessionApprovals: {
@@ -1645,17 +1669,16 @@ describe('the review summary through the real state read (QDR.P16.review.summary
       },
     })
     const mSettled = await mount(async () => settled)
-    expect(mSettled.container.querySelector('.session-pending .approvals-section')).toBeNull()
+    expect(mSettled.container.querySelector('.sage-action-dock')).toBeNull()
     const historyBox = mSettled.container.querySelector('.conversation .approvals-section')
     expect(historyBox).not.toBeNull()
-    expect(historyBox?.textContent).toContain('外部授权记录')
-    expect(historyBox?.textContent).toContain('已提交（等待服务生效证据，不等于已生效）')
-    expect(historyBox?.textContent).toContain('已生效')
     expect(historyBox?.textContent).toContain('已失效（会话暂停）')
     expect(historyBox?.querySelector('button')).toBeNull()
+    expect(mSettled.container.querySelector('.message-scroll .sage-receipt-line[data-request-id="approval:r1"]')?.textContent).toContain('允许这一次 · 已执行')
+    expect(mSettled.container.querySelector('.message-scroll .sage-receipt-line[data-request-id="approval:r2"]')?.textContent).toContain('不允许 · 已记录')
   })
 
-  it('renders a heading for deferred-only clarifications and folds confirmed receipts while keeping unknown/aborted receipts open (Contract §5 B)', async () => {
+  it('renders a heading for deferred-only clarifications and keeps unknown/effective clarification receipts distinct in unified nodes (Contract §5 B)', async () => {
     const payload = desktopSessionPayload()
     const state = classifyDesktopState({
       ...payload,
@@ -1676,12 +1699,7 @@ describe('the review summary through the real state read (QDR.P16.review.summary
     const { container } = await mount(async () => state)
     const section = container.querySelector('.clarifications-section')
     expect(section?.textContent).toContain('暂缓的澄清（1）')
-    const fold = section?.querySelector('details[data-clarification-receipts-fold="true"]') as HTMLDetailsElement | null
-    expect(fold).not.toBeNull()
-    expect(fold?.open).toBe(false)
-    expect(fold?.textContent).toContain('clar:ok · 已生效')
-    // Unknown receipt stays outside the fold so it is immediately visible
-    const topUnknown = section?.querySelector(':scope > [data-clarification-receipt="unknown"]')
-    expect(topUnknown?.textContent).toContain('clar:unk · 结果未知')
+    expect(container.querySelector('.message-scroll .sage-receipt-line[data-request-id="clar:ok"]')?.textContent).toContain('已回答 · 答案已随请求发送')
+    expect(container.querySelector('.message-scroll .sage-receipt-line[data-request-id="clar:unk"]')?.textContent).toContain('澄清结果未知（已记录，待核对，不自动重试）')
   })
 })

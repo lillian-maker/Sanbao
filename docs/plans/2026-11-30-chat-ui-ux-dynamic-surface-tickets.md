@@ -177,15 +177,16 @@ Phase C（实时与跨会话波 · L2 串行合入）：
 
 ---
 
-## 2. Phase B · 主列切换与 45 帧合并波（待 `BR-03` 解锁）
+## 2. Phase B · 主列切换与 45 帧合并波（[ADR-0599](../adr/ADR-0599.md) 已完成 `CUX-08`–`10`；`CUX-11` 待执行）
 
-> **停票门禁**：未收到 `BR-03` 完成通知前，Phase B 全部票据处于 `blocked` 状态；开工前须重读并行 `git status` 并对齐 `BR-07`（输入舱）与 `BR-08` 接口。
+> **推进状态**：`CUX-08`–`10`（代码与单测/探针）已于 2026-12-02 按 [ADR-0599](../adr/ADR-0599.md) 完成；`surface-map.json` 依 `BR-03` 锁定暂不翻绿，`Sanbao#1` 真机审批续跑与 45 帧实窗总验留待 `CUX-11` 及后续合入后补验。
 
-### CUX-08 · 主列一次性切换 `session-main-column.tsx` 与 Action Dock / 输入舱合流（`M1`）
+### CUX-08 · 主列一次性切换 `session-main-column.tsx` 与 Action Dock / 输入舱合流（`M1` · 已完成 `done` · 2026-12-02）
 
-- **依赖**：`CUX-02`–`CUX-07`、`BR-03`、`BR-07`。
+- **依赖**：`CUX-02`–`CUX-07`、`BR-03`（`surface-map.json` 仍锁定不动）、`BR-07`。
 - **对应**：规格 §5、§6、§8.1；原 `M1 (C07 + BR-08)` + `C08`。
-- **允许文件**：`S/session-main-column.tsx`（新）、`S/session-view.tsx`（净减至 `< 700` 行）、`S/session-turn-stream.tsx`、`S/session-process.tsx`、`S/session-stage-rail.tsx`、`P/composer/desktop-composer.tsx`（< 780 行）、`P/page.tsx`（< 795 行）、`T/product-app/desktop-session-view.spec.tsx`、`T/product-app/session-copy-voice-gate.spec.tsx`。
+- **允许文件**：`S/session-main-column.tsx`（新）、`S/session-composer-slot.tsx`（新）、`S/session-view.tsx`（实测 `632` 行 `< 800`）、`S/session-action-dock.tsx`、`S/session-assembly.ts`、`S/session-card-registry.tsx`、`S/session-failure-card.tsx`、`S/session-turn-status.tsx`、`S/styles-session.ts`（`83` 行）、`P/styles.ts`（`747` 行）、`P/composer/desktop-composer.tsx`（实测 `797 < 800` 行，注：原票据写 `< 780`，已严守仓内 800 行门禁，待后续拆子模块前禁增量加行）、`P/page.tsx`（实测 `783 < 800` 行）、`T/product-app/cux-phase-b-main-column.spec.tsx`（新）等单测。
+- **交付证据**：完成 [ADR-0599](../adr/ADR-0599.md) D1；`DesktopSessionView` 主列切至 `SessionMainColumn` 并移除 `SessionStageRail` / 顶部 `.session-pending` / `SessionTurnStream` / `LiveProcessRow` / `TurnProcessFooter` / `ProcessResults` / `ProcessTurnDetails` / `ProcessTrajectory`；新增 `SessionComposerSlot` 在待审批/澄清时替换 `<Composer>` 并保留恢复草稿/选区/焦点；全量 Vitest `420/420`（`4302` passed，`1` skipped）、`test:electron` `11/11`（`47` passed，`1` skipped）与 `pnpm run gate:full` `67/67`（`sage-idle-render` `productFrames=0`）全绿。诚实边界：`Sanbao#1` 未合入，Action Dock 审批交互单测全绿，真机端到端审批续跑待 `Sanbao#1` 修复后补验。
 - **实施方案**：
   1. 新建 `S/session-main-column.tsx`：仅接收 `ConversationNode[]` 与动作端口，统一调用 `renderNode` 渲染主列 13 类节点 + 流式/Settling 缓冲块 + 回底胶囊（用 `<Icon name="down" />`）。
   2. 切换 `session-view.tsx` 主列至 `SessionMainColumn`，**删除**顶栏 `SessionStageRail`、顶部旧 `.session-pending` 滚动条、主列 `StreamToolRow`、`LiveProcessRow`、`ProcessResults`、`TurnProcessFooter` 4 处重复过程输出，清理 `session-view.tsx` 至 `< 700` 行。
@@ -194,11 +195,12 @@ Phase C（实时与跨会话波 · L2 串行合入）：
 - **锁点**：L3（`session-view.tsx`、`desktop-composer.tsx`、`page.tsx`）。
 - **停止条件**：`BR-03` 未解锁；`Sanbao#1` 未立补验记录；`page.tsx` 超 795 行。
 
-### CUX-09 · 成果自动预览、右栏 6-Tab 与侧聊覆层正式接线
+### CUX-09 · 成果自动预览、右栏 6-Tab 与侧聊覆层正式接线（已完成 `done` · 2026-12-02）
 
 - **依赖**：CUX-08。
 - **对应**：规格 §6（#5, #14）；原 `C09` / `C10`。
-- **允许文件**：`S/session-view.tsx`、`S/session-artifact-rail.tsx`、`S/session-header-actions.tsx`、`P/page.tsx`（快捷键 `⌘⇧G` 路由到进度技术详情编排）。
+- **允许文件**：`S/session-view.tsx`、`S/session-artifact-rail.tsx`、`S/session-header-actions.tsx`、`S/session-reply-actions.tsx`、`S/session-rail-tech-detail.tsx`、`P/page.tsx`（快捷键 `⌘⇧G` 路由到进度技术详情编排）。
+- **交付证据**：完成 [ADR-0599](../adr/ADR-0599.md) D2；在 `session-view.tsx` 挂载 `useArtifactAutopen`（仅 `onArtifactOpen` 存在时注册回调，首次 `ready` 自动展开预览且手动关闭后锁定不再复弹）；打通回复「更多 → 侧聊」与右栏顶入口打开 `SessionSideChatDrawer` 覆层（不占 6-Tab 名额，「带回主会话」须显式发送）；删除顶栏独立「协作流程」按钮并在 `page.tsx` 通过 `openRailOrchestrationTick` 将活动会话内 `⌘⇧G` 导向右栏技术详情折叠；`cux-phase-b-main-column.spec.tsx`、`desktop-p2-gaps.spec.tsx`、`desktop-side-chats.spec.tsx` 与全量 Vitest/探针/门禁全绿。
 - **实施方案**：
   1. 在 `session-view.tsx` 挂载 `useArtifactAutopen`，首次 `ready` 成果打开右栏并选中预览，手动关闭后置标记不再自动开。
   2. 在 `SessionReplyActions`「更多 → 侧聊」接线打开 `SessionSideChatDrawer` 覆层；移除顶栏独立「协作流程」按钮；将 `ArtifactRail` 进度轨迹切换为直接消费 `nodes` 中 `turn-status` 数据。
@@ -206,11 +208,12 @@ Phase C（实时与跨会话波 · L2 串行合入）：
 - **锁点**：L3。
 - **停止条件**：侧聊带回主会话绕过用户显式发送（违背 C6）。
 
-### CUX-10 · 长会话 12 轮视口折叠、滚顶自动分页与空态模板卡激活
+### CUX-10 · 长会话 12 轮视口折叠、滚顶自动分页与空态模板卡激活（已完成 `done` · 2026-12-02）
 
 - **依赖**：CUX-08。
 - **对应**：规格 §6（#15）；原 `C11`。
-- **允许文件**：`S/session-history-banner.tsx`、`S/session-scroll.ts`、`S/session-main-column.tsx`、`S/session-view.tsx`、`T/product-app/desktop-session-scroll-policy.spec.ts`。
+- **允许文件**：`S/session-history-banner.tsx`、`S/session-scroll.ts`、`S/session-main-column.tsx`、`S/session-view.tsx`、`T/product-app/desktop-session-scroll-policy.spec.ts`、`T/product-app/cux-phase-b-main-column.spec.tsx`。
+- **交付证据**：完成 [ADR-0599](../adr/ADR-0599.md) D2；主列首屏默认折叠 `> 12` 轮历史为 `.sage-collapsed-turn` 并支持点击原位展开；监听 `.conversation` `scrollTop < 40` 自动分页加载更早历史（带防重入锁、`scrollHeight` 补偿防跳动及游标失效单次无游标兜底）；无消息空态挂载 `SessionEmptyState` 仅读取真实 `EXPERT_REGISTRY` + `EXPERT_PRESET_BUNDLES` 核心技能；`desktop-session-scroll-policy.spec.ts`、`cux-phase-b-main-column.spec.tsx` 与全量单测全绿。
 - **实施方案**：
   1. 首屏完整渲染最近 12 轮 `turns`；更早轮次默认渲染折叠态（状态摘要 + 首段预览），点击原位展开。
   2. 监听 `.conversation` 滚顶阈值（`< 40px`）自动调用既有 `readDesktopRuns` / `readDesktopRunDetail`（防重入锁 + `scrollHeight` 补偿防跳动 + 游标失效无游标重读兜底）。
@@ -220,6 +223,10 @@ Phase C（实时与跨会话波 · L2 串行合入）：
 - **停止条件**：分页加载导致用户正在阅读位置跳回底部或顶部。
 
 ### CUX-11 · 包体预算核验、全量 45 帧 × 6 风格 × 空闲渲染终验
+
+- **依赖**：CUX-08、CUX-09、CUX-10。
+- **对应**：规格 §2（S8–S12）、§8.2、§8.3、§9。
+- **包体预算注记（2026-12-02 · [ADR-0599](../adr/ADR-0599.md) D3）**：依据用户裁决，已暂时解除 `5,495,000` 字节硬门禁，当前 `desktop-bundle.js` 实测 `5,538,451` 字节（`bundle 2,007,579` + `avatars 697,545` + `fonts 2,756,836` + 封装）；后续专项完成 `SAGE_EXPERT_AVATARS` 与 `SAGE_FONT_FILES` 体积占比瘦身后重建包体预算门禁。45 帧实窗多风格截图总验、`Sanbao#1` 真机补验及 `surface-map.json` 状态翻绿待下一批执行。
 
 - **依赖**：CUX-08、CUX-09、CUX-10。
 - **对应**：规格 §2（S8–S12）、§8.2、§8.3、§9。

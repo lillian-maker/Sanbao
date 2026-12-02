@@ -54,6 +54,25 @@ export function followDecision(input: {
     : { follow: false, targetScrollTop: input.scrollTop }
 }
 
+/** How close to the top of `.conversation` auto-triggers earlier-run history pagination (CUX-10). */
+export const AUTO_LOAD_TOP_THRESHOLD_PX = 40
+
+/** Pure judgment for upward history pagination near the scroll top. */
+export function shouldAutoLoadEarlierHistory(input: {
+  readonly scrollTop: number
+  readonly thresholdPx?: number
+  readonly hasMore: boolean
+  readonly loading: boolean
+  readonly turnsCount: number
+  readonly minTurns?: number
+}): boolean {
+  const threshold = input.thresholdPx ?? AUTO_LOAD_TOP_THRESHOLD_PX
+  const minTurns = input.minTurns ?? 12
+  if (input.loading || !input.hasMore) return false
+  if (input.turnsCount < minTurns) return false
+  return input.scrollTop < threshold
+}
+
 /** True when the tail of the transcript is a NEW user turn, i.e. the user just sent something.
  *  A reconcile or a history page does not end in a fresh user row, so this is what separates
  *  "explicit send" from "older messages arrived". */

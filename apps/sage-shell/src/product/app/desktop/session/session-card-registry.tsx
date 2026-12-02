@@ -13,6 +13,7 @@ import { ModelQueueCard } from './session-control-sections.js'
 import { SessionFailureCard } from './session-failure-card.js'
 import { SessionParallelSubRunsCard } from './session-parallel-subruns.js'
 import { SessionReceiptLine } from './session-receipt-line.js'
+import { SessionSuggestions } from './session-suggestions.js'
 import { SessionTurnStatus } from './session-turn-status.js'
 
 /**
@@ -24,13 +25,18 @@ export interface RenderNodeContext {
   /** Answer/user bodies reuse the existing renderer components until CUX-08 migrates them. */
   readonly renderUser?: (node: Extract<ConversationNode, { kind: 'user' }>) => ReactNode
   readonly renderAnswer?: (node: Extract<ConversationNode, { kind: 'answer' }>) => ReactNode
+  readonly renderDeliveryAcceptance?: (node: DeliveryAcceptanceNode) => ReactNode
+  readonly renderReviewReport?: (node: ReviewReportNode) => ReactNode
   readonly onFailureAction?: (action: FailureAction, node: Extract<ConversationNode, { kind: 'failure' }>) => void
+  readonly onRecoverFailurePrompt?: () => void
+  readonly onFocusActionDock?: () => void
   readonly onArtifactPreview?: (artifactRef: string) => void
   readonly onArtifactOpen?: (artifactRef: string) => void
   readonly onSelectSubRun?: (subSessionId: string) => void
   readonly onVerifyQueue?: () => void
   readonly onWithdrawReceipt?: (requestId: string) => void
   readonly onSelectSuggestion?: (text: string) => void
+  readonly currentDraft?: string
   readonly onLoadEarlierHistory?: (beforeSeq: number) => void
 }
 
@@ -118,13 +124,15 @@ function CommandResultCard({ node }: { readonly node: CommandResultNode }): Reac
 export function renderNode(node: ConversationNode, ctx: RenderNodeContext = {}): ReactNode {
   switch (node.kind) {
     case 'turn-status':
-      return <SessionTurnStatus node={node} />
+      return <SessionTurnStatus node={node}
+        {...(ctx.onFocusActionDock === undefined ? {} : { onFocusActionDock: ctx.onFocusActionDock })} />
     case 'receipt':
       return <SessionReceiptLine node={node}
         {...(ctx.onWithdrawReceipt === undefined ? {} : { onWithdraw: ctx.onWithdrawReceipt })} />
     case 'failure':
       return <SessionFailureCard node={node}
-        {...(ctx.onFailureAction === undefined ? {} : { onAction: ctx.onFailureAction })} />
+        {...(ctx.onFailureAction === undefined ? {} : { onAction: ctx.onFailureAction })}
+        {...(ctx.onRecoverFailurePrompt === undefined ? {} : { onRecoverPrompt: ctx.onRecoverFailurePrompt })} />
     case 'artifact':
       return <SessionArtifactCard node={node}
         {...(ctx.onArtifactPreview === undefined ? {} : { onPreview: ctx.onArtifactPreview })}
@@ -136,9 +144,13 @@ export function renderNode(node: ConversationNode, ctx: RenderNodeContext = {}):
         initialSubRuns={node.subRuns}
         {...(ctx.onSelectSubRun === undefined ? {} : { onSelectSession: ctx.onSelectSubRun })} />
     case 'delivery-acceptance':
-      return <DeliveryAcceptanceSummaryCard node={node} />
+      return ctx.renderDeliveryAcceptance !== undefined
+        ? ctx.renderDeliveryAcceptance(node)
+        : <DeliveryAcceptanceSummaryCard node={node} />
     case 'review-report':
-      return <ReviewReportSummaryCard node={node} />
+      return ctx.renderReviewReport !== undefined
+        ? ctx.renderReviewReport(node)
+        : <ReviewReportSummaryCard node={node} />
     case 'model-queue':
       return <ModelQueueCard queue={node.queue}
         {...(ctx.onVerifyQueue === undefined ? {} : { onVerify: ctx.onVerifyQueue })} />
@@ -149,12 +161,9 @@ export function renderNode(node: ConversationNode, ctx: RenderNodeContext = {}):
     case 'answer':
       return ctx.renderAnswer === undefined ? null : ctx.renderAnswer(node)
     case 'suggestions':
-      if (ctx.onSelectSuggestion === undefined || node.items.length === 0) return null
-      return <div className="sage-suggestions-row" data-node-kind="suggestions" role="group" aria-label="下一步建议">
-        {node.items.slice(0, 3).map((item) => <button key={item} type="button"
-          className="sage-suggestion-chip"
-          onClick={() => ctx.onSelectSuggestion?.(item)}>{item}</button>)}
-      </div>
+      return <SessionSuggestions items={node.items}
+        {...(ctx.currentDraft === undefined ? {} : { currentDraft: ctx.currentDraft })}
+        {...(ctx.onSelectSuggestion === undefined ? {} : { onSelectSuggestion: ctx.onSelectSuggestion })} />
     case 'history-gap':
       if (ctx.onLoadEarlierHistory === undefined) return null
       return <div className="sage-chat-card-l0" data-node-kind="history-gap">

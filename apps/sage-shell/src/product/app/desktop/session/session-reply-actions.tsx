@@ -12,7 +12,7 @@ import { explainRefusal, recordRefusal } from '../ui/reason-copy.js'
 export function SessionReplyActions({
   text, matterRef, sessionId, forkTurn,
   flagControls, assistantTurn, assistantFlagged, onToggleAssistantFlag,
-  onSideChatChanged, onSuggest,
+  onSideChatChanged, onOpenSideChat, onSuggest,
   menuOpen, onMenuOpenChange, note, onNote, feedbackRequestId, onFeedbackRequestId,
 }: {
   readonly text: string
@@ -25,6 +25,7 @@ export function SessionReplyActions({
   readonly assistantFlagged: boolean
   readonly onToggleAssistantFlag: () => void
   readonly onSideChatChanged?: () => void
+  readonly onOpenSideChat?: () => void
   readonly onSuggest?: (text: string, forceAppend?: boolean) => void
   readonly menuOpen: boolean
   readonly onMenuOpenChange: (open: boolean) => void
@@ -68,6 +69,7 @@ export function SessionReplyActions({
             if (outcome.kind === 'created') {
               onNote('已从当前回复新建侧聊。')
               onSideChatChanged?.()
+              onOpenSideChat?.()
             } else if (outcome.kind === 'unknown') {
               onNote('新建侧聊超时了，请刷新核对。')
             } else {
@@ -109,6 +111,12 @@ export function SessionReplyActions({
               if (onSuggest !== undefined) onSuggest(dreamCmd, true)
               onNote('已把这条回复带入知识卡整理草稿。')
             }}>存为知识卡</button>
+            {onOpenSideChat !== undefined
+              ? <button type="button" role="menuitem" aria-label="打开侧聊" onClick={() => {
+                onMenuOpenChange(false)
+                onOpenSideChat()
+              }}>侧聊</button>
+              : null}
             <MessageFlagMenuItem visible={flagControls && assistantTurn !== null} flagged={assistantFlagged} onSelect={() => {
               onMenuOpenChange(false)
               onToggleAssistantFlag()

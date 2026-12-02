@@ -12,6 +12,7 @@ import { ClarificationPendingCard, ModelQueueCard } from '../../src/product/app/
 import { UserMessageItem } from '../../src/product/app/desktop/session/session-message-items.js'
 import { SessionParallelSubRunsCard } from '../../src/product/app/desktop/session/session-parallel-subruns.js'
 import { SessionReplyActions } from '../../src/product/app/desktop/session/session-reply-actions.js'
+import { SessionHistoryBanner } from '../../src/product/app/desktop/session/session-history-banner.js'
 import type { DesktopTurnStream } from '../../src/product/app/desktop/session/session-turns.js'
 
 const mounted: Array<() => void> = []
@@ -47,7 +48,7 @@ const SESSION_BANNED = [
   /回执\s+[a-z0-9:-]{6,}/iu, /记录号\s+[a-z0-9:-]{4,}/iu,
 ]
 
-const BANNED_CHAR_ICONS = /[⑂⋯▾▸‹›]/u
+const BANNED_CHAR_ICONS = /[⑂⋯▾▸‹›↓↑×]/u
 
 function visibleText(node: ParentNode): string {
   const clone = node.cloneNode(true) as HTMLElement
@@ -293,5 +294,42 @@ describe('session default-view banned-word gate (X-C04, ADR-0546 §6.3)', () => 
     expect(defaultText).not.toContain('call_secret_77')
     expect(defaultText).not.toContain('sub-secret-88')
     expect(host.querySelector('[data-tech-detail]')?.textContent).toContain('call_secret_77')
+  })
+
+  it('CUX-08: enforces 8-state copy honesty and zero character icons across session surfaces', () => {
+    const states: readonly DesktopSessionViewProps[] = [
+      { title: '1', execution: 'executing', lastTurnEnd: null, paused: false, streamBroken: false, messages: [], turns: [{ ...TOOL_TURN, endKind: null, endedAt: null }] },
+      { title: '2', execution: 'idle', lastTurnEnd: null, paused: true, streamBroken: false, messages: [], turns: [TOOL_TURN] },
+      { title: '3', execution: 'idle', lastTurnEnd: 'completed', paused: false, streamBroken: false, messages: [{ role: 'assistant', text: '完成汇报' }], turns: [TOOL_TURN] },
+      {
+        title: '4', execution: 'executing', lastTurnEnd: null, paused: false, streamBroken: false, messages: [],
+        turns: [{ ...TOOL_TURN, endKind: null, endedAt: null }],
+        approvals: { state: 'read', code: null, pending: [{ requestId: 'a-1', toolName: 'write', callId: 'call-2', reason: '保存报表', withdrawable: true }] },
+      },
+      {
+        title: '5', execution: 'executing', lastTurnEnd: null, paused: false, streamBroken: false, messages: [],
+        turns: [{ ...TOOL_TURN, endKind: null, endedAt: null }],
+        clarifications: { state: 'read', code: null, deferred: [], receipts: [], pending: [{ requestId: 'c-1', run: { runSeq: 1, turn: 1 }, raisedAt: '2026-12-01T00:00:00Z', questions: [{ questionId: 'q1', question: '确认站点', header: null, detail: null, options: [{ label: '德国站', description: null }], multiSelect: false, intentKind: null, approveLabel: null }] }] },
+      },
+      { title: '6', execution: 'idle', lastTurnEnd: 'error', paused: false, streamBroken: false, messages: [], turns: [FAILED_TURN], replyError: { code: 'TIMEOUT', message: 'timeout' } },
+      { title: '7', execution: 'idle', lastTurnEnd: 'aborted', paused: false, streamBroken: false, messages: [], turns: [{ ...TOOL_TURN, endKind: 'stopped', endedAt: 200 }] },
+      { title: '8', execution: 'idle', lastTurnEnd: null, paused: false, streamBroken: true, messages: [{ role: 'user', text: '继续' }] },
+    ]
+    for (const [idx, props] of states.entries()) {
+      const node = renderSession(props)
+      expectNoBannedWords(node, `state-${String(idx + 1)}`)
+      expect(visibleText(node)).not.toMatch(BANNED_CHAR_ICONS)
+    }
+
+    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+    const bannerHost = document.createElement('div')
+    document.body.append(bannerHost)
+    const root = createRoot(bannerHost)
+    act(() => {
+      root.render(createElement(SessionHistoryBanner, { turnsCount: 14, forceShow: true }))
+    })
+    mounted.push(() => { act(() => root.unmount()); bannerHost.remove() })
+    expect(visibleText(bannerHost)).not.toMatch(BANNED_CHAR_ICONS)
+    expect(bannerHost.querySelector('button[aria-label="加载更早对话记录"] svg')).not.toBeNull()
   })
 })

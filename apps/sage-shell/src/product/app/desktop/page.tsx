@@ -1,4 +1,6 @@
-import { Composer, receiptCode } from './composer/desktop-composer.js'
+import { receiptCode } from './composer/desktop-composer.js'
+import { tokenLimitHintOf } from './composer/composer-hints.js'
+import { SessionComposerSlot } from './session/session-composer-slot.js'
 import { commitSessionTitle } from './session/session-title-edit.js'
 import { homeMatterSections } from './matter/home-matter-sections.js'
 export { MatterSection, WorkspacePage } from './workspace/workspace-and-matter-pages.js'
@@ -88,7 +90,7 @@ export function DesktopPage({
   readonly readBootstrap?: () => Promise<DesktopBootstrapRead>
   readonly preferencesController?: DevicePreferencesController
 }): ReactNode {
-  const [page, setPage] = useState<Page>('新任务'); const [selectedWorkspaceId, setSelectedWorkspaceId] = useState<string | null>(null); const [searchOpen, setSearchOpen] = useState(false); const [focusTaskInput, setFocusTaskInput] = useState(0)
+  const [page, setPage] = useState<Page>('新任务'); const [selectedWorkspaceId, setSelectedWorkspaceId] = useState<string | null>(null); const [searchOpen, setSearchOpen] = useState(false); const [focusTaskInput, setFocusTaskInput] = useState(0); const [openRailOrchestrationTick, setOpenRailOrchestrationTick] = useState(0)
   useEffect(() => { setSearchOpen(false) }, [page])
   useEffect(() => { if (focusTaskInput > 0) document.querySelector<HTMLTextAreaElement>('textarea[aria-label="任务输入"]')?.focus({ preventScroll: true }) }, [focusTaskInput])
   const [activeExpert, setActiveExpert] = useState<ExpertRecord | null>(null)
@@ -102,7 +104,8 @@ export function DesktopPage({
   const [settingsController] = useState(() => createSettingsController())
   // P04: the extensions store controller behind the installed-plugins tab.
   const [extensionsController] = useState(() => createExtensionsController())
-  const { state, session, draft, changeDraft, notice, setNotice, busy, uncertain, streamingText, streamingReasoning, refreshNow, retry, withdraw, actOnSession } = useDesktopSession(readState)
+  const { state, session, draft, changeDraft, notice, setNotice, busy, uncertain, streamingText, streamingReasoning, streamPhase, refreshNow, retry, withdraw, actOnSession } = useDesktopSession(readState)
+  const sessionRailShortcutRef = useRef(false)
   // ADR-0300: one action path for the artifact rail — the route answers, then the projection
   // is re-read; a refusal leaves the surface as-is (the card state still tells the truth).
   const runArtifactAction = (action: () => Promise<boolean>): Promise<boolean> => action().then((ok) => { refreshNow(); return ok })
@@ -212,6 +215,7 @@ export function DesktopPage({
   const [pendingKbIds, setPendingKbIds] = useState<readonly string[]>([])
   const [extensionsInitialTab, setExtensionsInitialTab] = useState<'插件' | '技能' | '连接器' | '智能体'>('插件')
   const composing = composeNew && page === '新任务'
+  sessionRailShortcutRef.current = page === '新任务' && session !== undefined && !composing
   const canQuickStart = state.kind === 'read' && (state.activeContext?.state === 'inactive' || composing)
     && accountRead.kind === 'read' && accountRead.state.auth === 'signed-in'
   // C1: a directory picked via 资料→添加文件夹 becomes the next matter's default workspace
@@ -272,7 +276,7 @@ export function DesktopPage({
         newTask: () => { setComposeNew(true); setPage('新任务') },
         search: () => setSearchOpen(true),
         toggleLeftRail: () => document.querySelector<HTMLButtonElement>('[aria-label="展开侧栏"], [aria-label="收起侧栏"]')?.click(),
-        toggleOrchestration: () => setPage('编排视图'),
+        toggleOrchestration: () => { if (sessionRailShortcutRef.current) setOpenRailOrchestrationTick((n) => n + 1); else setPage('编排视图') },
       })) return
       const meta = ev.metaKey || ev.ctrlKey
       if (!meta && !ev.altKey) {
@@ -293,7 +297,7 @@ export function DesktopPage({
         setPage('全部任务')
       } else if (ev.shiftKey && ev.key.toLowerCase() === 'g') {
         ev.preventDefault()
-        setPage('编排视图')
+        if (sessionRailShortcutRef.current) setOpenRailOrchestrationTick((n) => n + 1); else setPage('编排视图')
       } else if (ev.shiftKey && (ev.key === '?' || ev.key === '/')) {
         // 帮助菜单「Sage 帮助与诊断」通过 ⌘⇧/ 进入（ADR-0451）；必须排在 ⌘/ 之前。
         ev.preventDefault()
@@ -549,8 +553,7 @@ export function DesktopPage({
               onMessageFlagsChanged={() => refreshNow()}
               {...(session.replyError === undefined ? {} : { replyError: session.replyError })}
               {...(session.lastCommand === null ? {} : { lastCommand: session.lastCommand })}
-              streaming={streamingText}
-              streamingReasoning={streamingReasoning}
+              streaming={streamingText} streamPhase={streamPhase} streamingReasoning={streamingReasoning} dockInComposer={true} openRailOrchestrationTick={openRailOrchestrationTick} currentDraft={draft} localTokenWarning={state.kind === 'read' ? tokenLimitHintOf(state.localTokenLimits) : null}
               turnProcess={session.turnProcess}
               approvals={session.approvals}
               clarifications={session.clarifications}
@@ -755,13 +758,14 @@ export function DesktopPage({
             {...(accountRead.kind === 'read' ? { account: { auth: accountRead.state.auth, busy: accountBusy, onAction: actOnAccount, onRefresh: refreshAccount } } : {})} />
                 : <section className="welcome-content outstanding-feature"><h1>{page}</h1><p>{DESKTOP_COPY.common.comingSoon}</p>
                   <button className="text-button" onClick={() => navigate('新任务')}>{DESKTOP_COPY.common.backHome}</button></section>}
-        {composerSurface ? <Composer draft={draft} changeDraft={changeDraft} notice={notice} setNotice={setNotice} navigate={navigate}
+        {composerSurface ? <SessionComposerSlot draft={draft} changeDraft={changeDraft} notice={notice} setNotice={setNotice} navigate={navigate}
           busy={busy} uncertain={uncertain} hasSession={session !== undefined && !composing}
           {...(session === undefined ? {} : { canSubmit: session.canSubmit, submitBlocked: session.submitBlocked ?? null })}
           executing={session?.execution === 'executing'} paused={session?.paused === true} contextUsage={session?.contextUsage ?? null} {...(state.kind === 'read' && state.localTokenLimits !== undefined ? { localTokenLimits: state.localTokenLimits } : {})} workspaceRoot={session?.context.workspaceRoot}
+          approvals={session?.approvals ?? null} clarifications={session?.clarifications ?? null} onOpenBilling={() => navigate('用量与账单')} onDockSettled={() => refreshNow()}
+          {...(session === undefined ? {} : { onAnswerApproval: (requestId, outcome, grantScopes) => runSessionControl(() => answerDesktopApproval(session.context.matterRef, requestId, outcome, grantScopes)), onWithdrawApproval: (requestId) => runSessionControl(() => withdrawDesktopApproval(session.context.matterRef, requestId)), onAnswerClarification: (requestId, answers: readonly DesktopClarificationAnswer[]) => runSessionControl(() => answerDesktopClarification(session.context.matterRef, requestId, answers)) })}
           onAction={(kind) => kind === 'send' && taskSurface && (session === undefined || composing) && canQuickStart ? beginQuickStart(draft) : actOnSession(kind)}
-          modelRoutesController={modelRoutesController}
-          onConfigureModels={() => navigate('账号与设置', 'models')}
+          modelRoutesController={modelRoutesController} onConfigureModels={() => navigate('账号与设置', 'models')}
           {...(catalogDefault !== undefined ? { catalogDefault } : {})}
           {...(state.kind === 'read' && state.inputSelections !== undefined ? { inputSelections: state.inputSelections } : {})}
           {...(state.kind === 'read' && state.sessionPlanMode !== undefined ? { sessionPlanMode: state.sessionPlanMode } : {})}
@@ -769,11 +773,9 @@ export function DesktopPage({
           {...(state.kind === 'read' && state.artifacts !== undefined ? { observedArtifactCount: state.artifacts.cards.length } : {})}
           {...(session?.plans?.state === 'read' ? { acceptedPlanStepCount: session.plans.plans.filter((p) => p.state === 'accepted').reduce((acc, p) => acc + p.steps.length, 0) } : {})}
           {...(session === undefined ? {} : { matterRef: session.context.matterRef, queue: session.queue, sessionCommands: session.commands, sessionGoal: session.goal })} sessionColumn={taskSurface && session !== undefined && !composing}
-          onAddWorkspace={workspacePick.addWorkspaceFolder}
-          pendingWorkspace={workspacePick.pendingWorkspace} onClearWorkspacePick={workspacePick.clearWorkspacePick}
+          onAddWorkspace={workspacePick.addWorkspaceFolder} pendingWorkspace={workspacePick.pendingWorkspace} onClearWorkspacePick={workspacePick.clearWorkspacePick}
           activeExpert={activeExpert} {...(expertRoster === undefined ? {} : { expertRoster })} {...(readoutKnowledge === undefined ? {} : { readoutKnowledge })} pendingKnowledgeBaseIds={pendingKbIds} onClearPendingKnowledgeBaseIds={() => setPendingKbIds([])}
-          onClearExpert={() => setActiveExpert(null)} onPickExpert={(expert) => setActiveExpert(expert)}
-          onRefreshState={() => refreshNow()} /> : null}
+          onClearExpert={() => setActiveExpert(null)} onPickExpert={(expert) => setActiveExpert(expert)} onRefreshState={() => refreshNow()} /> : null}
       </div>
       {searchOpen ? <SearchOverlay navigate={(next) => { setSearchOpen(false); navigate(next) }} onClose={() => { setSearchOpen(false); searchTrigger.current?.focus() }} onReturnToTask={() => { setSearchOpen(false); setPage('新任务'); setComposeNew(true); setFocusTaskInput(n => n + 1) }} restoreFocus={() => searchTrigger.current?.focus()} onOpenMatter={(targetMatterRef) => { setSearchOpen(false); openMatterFromRoster(targetMatterRef) }} federated={{ ...(state.kind === 'read' && state.readoutKnowledge !== undefined ? { readoutKnowledge: state.readoutKnowledge } : {}), ...(state.kind === 'read' && state.artifacts !== undefined ? { artifacts: state.artifacts } : {}), ...(state.kind === 'read' && state.matterList !== undefined ? { matterList: state.matterList } : {}), onRetrySource: () => refreshNow() }} /> : null}
     </main>

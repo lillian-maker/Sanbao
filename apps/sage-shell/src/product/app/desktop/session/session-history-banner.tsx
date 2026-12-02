@@ -4,10 +4,12 @@
  * when a session reaches the 12-turn active window (`MAX_STREAM_TURNS`), preserving the user's
  * scroll position (`scrollTop += newScrollHeight - prevScrollHeight`) on prepend.
  */
-import { useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { MarkdownText } from '../../markdown.js'
+import { Icon } from '../ui/icons.js'
 import { explainRefusal } from '../ui/reason-copy.js'
 import { readDesktopRunDetail, readDesktopRuns } from './session-family.js'
+import { AUTO_LOAD_TOP_THRESHOLD_PX, shouldAutoLoadEarlierHistory } from './session-scroll.js'
 
 interface PrependedHistoricalRun {
   readonly runSeq: number
@@ -30,6 +32,13 @@ export function SessionHistoryBanner({
   const [loading, setLoading] = useState(false)
   const [note, setNote] = useState('')
   const prevHeightRef = useRef<number | null>(null)
+  const loadingRef = useRef(false)
+  const cursorRef = useRef<number | undefined>(cursor)
+  cursorRef.current = cursor
+  const exhaustedRef = useRef(exhausted)
+  exhaustedRef.current = exhausted
+  const prependedRef = useRef(prepended)
+  prependedRef.current = prepended
 
   useLayoutEffect(() => {
     const prevHeight = prevHeightRef.current
@@ -41,47 +50,79 @@ export function SessionHistoryBanner({
     prevHeightRef.current = null
   }, [prepended, scrollerRef])
 
-  if (!forceShow && turnsCount < 12 && prepended.length === 0) return null
-
-  const loadEarlier = async () => {
-    if (loading || exhausted) return
+  const loadEarlier = useCallback(async () => {
+    if (loadingRef.current || exhaustedRef.current) return
+    loadingRef.current = true
     setLoading(true)
     setNote('')
-    const runsOut = await readDesktopRuns(cursor)
-    if (runsOut.kind !== 'read') {
+    try {
+      const activeCursor = cursorRef.current
+      let runsOut = await readDesktopRuns(activeCursor)
+      if (activeCursor !== undefined && runsOut.kind === 'refused' && /cursor|stale|invalid/iu.test(runsOut.code)) {
+        setCursor(undefined)
+        cursorRef.current = undefined
+        runsOut = await readDesktopRuns(undefined)
+      }
+      if (runsOut.kind !== 'read') {
+        setNote(runsOut.kind === 'refused'
+          ? explainRefusal('加载更早对话未完成', runsOut.code)
+          : '暂时无法读取更早的对话记录。')
+        return
+      }
+      const existingSeqs = new Set(prependedRef.current.map((p) => p.runSeq))
+      const candidateRuns = runsOut.runs.filter((r) => !existingSeqs.has(r.runSeq)).slice(0, 4)
+      if (candidateRuns.length === 0) {
+        setExhausted(true)
+        exhaustedRef.current = true
+        setNote('已到达最早对话起点。')
+        return
+      }
+      const details: PrependedHistoricalRun[] = []
+      for (const r of candidateRuns) {
+        const detail = await readDesktopRunDetail(r.runSeq)
+        if (detail.kind === 'read') {
+          details.push({
+            runSeq: detail.runSeq,
+            userTexts: detail.userTexts,
+            outputPreview: detail.outputPreview,
+          })
+        }
+      }
+      prevHeightRef.current = scrollerRef?.current?.scrollHeight ?? null
+      const combined = [...details, ...prependedRef.current].sort((a, b) => a.runSeq - b.runSeq)
+      setPrepended(combined)
+      const nextCursor = runsOut.nextBeforeSeq ?? undefined
+      setCursor(nextCursor)
+      cursorRef.current = nextCursor
+      if (!runsOut.hasMore) {
+        setExhausted(true)
+        exhaustedRef.current = true
+      }
+    } finally {
+      loadingRef.current = false
       setLoading(false)
-      setNote(runsOut.kind === 'refused'
-        ? explainRefusal('加载更早对话未完成', runsOut.code)
-        : '暂时无法读取更早的对话记录。')
-      return
     }
-    const existingSeqs = new Set(prepended.map((p) => p.runSeq))
-    const candidateRuns = runsOut.runs.filter((r) => !existingSeqs.has(r.runSeq)).slice(0, 4)
-    if (candidateRuns.length === 0) {
-      setExhausted(true)
-      setLoading(false)
-      setNote('已到达最早对话起点。')
-      return
-    }
-    const details: PrependedHistoricalRun[] = []
-    for (const r of candidateRuns) {
-      const detail = await readDesktopRunDetail(r.runSeq)
-      if (detail.kind === 'read') {
-        details.push({
-          runSeq: detail.runSeq,
-          userTexts: detail.userTexts,
-          outputPreview: detail.outputPreview,
-        })
+  }, [scrollerRef])
+
+  useEffect(() => {
+    const el = scrollerRef?.current
+    if (el === null || el === undefined) return undefined
+    const onScroll = (): void => {
+      if (shouldAutoLoadEarlierHistory({
+        scrollTop: el.scrollTop,
+        thresholdPx: AUTO_LOAD_TOP_THRESHOLD_PX,
+        hasMore: !exhaustedRef.current,
+        loading: loadingRef.current,
+        turnsCount,
+      })) {
+        void loadEarlier()
       }
     }
-    prevHeightRef.current = scrollerRef?.current?.scrollHeight ?? null
-    // Sort ascending by runSeq so oldest appears at top
-    const combined = [...details, ...prepended].sort((a, b) => a.runSeq - b.runSeq)
-    setPrepended(combined)
-    setCursor(runsOut.nextBeforeSeq ?? undefined)
-    if (!runsOut.hasMore) setExhausted(true)
-    setLoading(false)
-  }
+    el.addEventListener('scroll', onScroll, { passive: true })
+    return () => el.removeEventListener('scroll', onScroll)
+  }, [scrollerRef, turnsCount, loadEarlier])
+
+  if (!forceShow && turnsCount < 12 && prepended.length === 0) return null
 
   return (
     <div className="session-history-banner" aria-label="更早对话历史">
@@ -92,7 +133,8 @@ export function SessionHistoryBanner({
           disabled={loading}
           aria-label="加载更早对话记录"
           onClick={() => { void loadEarlier() }}>
-          {loading ? '正在加载更早对话…' : '↑ 加载更早对话记录'}
+          <Icon name="chevron-up" size={14} />
+          {loading ? '正在加载更早对话…' : '加载更早对话记录'}
         </button>
       ) : null}
       {note !== '' ? <p className="control-note" role="status">{note}</p> : null}

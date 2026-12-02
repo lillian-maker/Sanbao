@@ -28,6 +28,12 @@ import type {
  * while the user's draft in the composer stays preserved underneath.
  */
 
+const CLARIFICATION_REFUSAL: Readonly<Record<string, string>> = {
+  'clarification-paused': '会话已暂停：停止可能已中止该提问——回答不会送达；继续会话后再回答。',
+  'clarification-not-pending': '该提问已不在等待中（可能已中止或已被处理）：未提交，不给重试。',
+  'clarification-answer-invalid': '回答不完整或不在候选项内：每个问题至少选一项或填自定义（两者同权）。',
+}
+
 export interface SessionActionDockProps {
   readonly quota?: ActionDockQuotaInfo | null
   readonly approvals?: DesktopApprovals | null
@@ -41,6 +47,7 @@ export interface SessionActionDockProps {
     outcome: 'allowed-once' | 'rejected',
     selectedScopes?: readonly DesktopApprovalGrantScope[],
   ) => Promise<SessionControlResult>
+  readonly onWithdrawApproval?: (card: DesktopApprovalCard) => Promise<SessionControlResult>
   readonly onAnswerClarification?: (
     card: DesktopClarificationCard,
     answers: readonly DesktopClarificationAnswer[],
@@ -94,6 +101,7 @@ export function SessionActionDock({
   workspaceRoot,
   canSkipClarification = false,
   onAnswerApproval,
+  onWithdrawApproval,
   onAnswerClarification,
   onSkipClarification,
   onAcknowledgeLapsed,
@@ -179,12 +187,31 @@ export function SessionActionDock({
         )
         if (!result.ok) {
           setNotice(describeControlRefusal(result.code) ?? explainRefusal('本次授权确认未生效', result.code))
+        } else if (result.receiptState === 'unknown') {
+          setNotice('结果未知（已记录，待核对，不自动重试）。')
         }
       } finally {
         setBusy(false)
       }
     }
 
+    const withdrawApproval = async () => {
+      if (onWithdrawApproval === undefined || busy) return
+      setBusy(true)
+      setNotice(null)
+      try {
+        const result = await onWithdrawApproval(card)
+        if (!result.ok) {
+          setNotice(describeControlRefusal(result.code) ?? explainRefusal('撤回等待未生效', result.code))
+        } else {
+          setNotice(result.receiptState === 'unknown' ? '结果未知（已记录，待核对，不自动重试）。' : '已撤回等待')
+        }
+      } finally {
+        setBusy(false)
+      }
+    }
+
+    const partialWarning = approvals?.state === 'read' ? (approvals.partialWarning ?? null) : null
     const techLines = [
       `requestId:${card.requestId}`,
       `tool:${card.toolName}`,
@@ -194,9 +221,11 @@ export function SessionActionDock({
 
     return <section className="sage-action-dock sage-chat-card-l2 sage-approval-card"
       data-dock-kind="approval"
+      data-approval-tool={card.toolName}
       data-tone={risk.riskLevel === 'high' ? 'danger' : 'warning'}
       role="region"
       aria-label="需要你确认"
+      tabIndex={-1}
       onKeyDown={blockEscape}>
       <div className="sage-chat-card-head">
         <strong><Icon name="clock" size={14} /> 需要你确认</strong>
@@ -209,6 +238,11 @@ export function SessionActionDock({
         <p className="control-note"><strong>影响范围：</strong>{summary.scope}</p>
         <p className="control-note"><strong>预计影响：</strong>{summary.impact}</p>
       </div>
+      {partialWarning !== null
+        ? <p className="control-note" role="status" data-approval-warning={partialWarning}>
+          {`部分回执或失效记录格式异常（${partialWarning}），有效等待项已保留。`}
+        </p>
+        : null}
       {onAnswerApproval !== undefined && mcpToolClass === 'write'
         ? <p className="sg-approval-tier-note" data-mcp-tool-class="write">该连接器写操作仅支持单次确认，不可设为连接器长期放行。</p>
         : null}
@@ -239,12 +273,20 @@ export function SessionActionDock({
         <span>{techLines.join(' · ')}</span>
       </details>
       {notice !== null ? <p className="control-note" role="status">{notice}</p> : null}
-      {onAnswerApproval !== undefined
+      {onAnswerApproval !== undefined || (card.withdrawable && onWithdrawApproval !== undefined)
         ? <div className="control-actions">
-          <button type="button" className="primary-button" disabled={busy}
-            onClick={() => { void submitApproval('allowed-once') }}>允许这一次</button>
-          <button type="button" className="text-button" disabled={busy}
-            onClick={() => { void submitApproval('rejected') }}>不允许</button>
+          {onAnswerApproval !== undefined
+            ? <>
+              <button type="button" className="primary-button" disabled={busy}
+                onClick={() => { void submitApproval('allowed-once') }}>允许这一次</button>
+              <button type="button" className="text-button" disabled={busy}
+                onClick={() => { void submitApproval('rejected') }}>不允许</button>
+            </>
+            : null}
+          {card.withdrawable && onWithdrawApproval !== undefined
+            ? <button type="button" className="text-button" aria-label={`撤回等待 ${card.toolName}`} disabled={busy}
+              onClick={() => { void withdrawApproval() }}>撤回等待</button>
+            : null}
         </div>
         : null}
     </section>
@@ -287,7 +329,13 @@ export function SessionActionDock({
         })
         const result = await onAnswerClarification(card, answers)
         if (!result.ok) {
-          setNotice(describeControlRefusal(result.code) ?? explainRefusal('提交答复未成功', result.code))
+          setNotice(
+            (result.code !== null ? CLARIFICATION_REFUSAL[result.code] : undefined)
+              ?? describeControlRefusal(result.code)
+              ?? explainRefusal('提交答复未成功', result.code),
+          )
+        } else if (result.receiptState === 'unknown') {
+          setNotice('结果未知（已记录，待核对，不自动重试）。')
         }
       } finally {
         setBusy(false)
@@ -313,6 +361,7 @@ export function SessionActionDock({
       data-tone="brand"
       role="region"
       aria-label="需要你补充说明"
+      tabIndex={-1}
       onKeyDown={blockEscape}>
       <div className="sage-chat-card-head">
         <strong><Icon name="chat" size={14} /> 需要你补充说明</strong>
@@ -330,23 +379,32 @@ export function SessionActionDock({
               {question.options.map((option, index) => {
                 const isSelected = selected.includes(option.label)
                 const badge = String.fromCharCode(65 + index)
-                return <button key={option.label} type="button"
-                  className={isSelected ? 'clarification-option selected' : 'clarification-option'}
-                  aria-pressed={isSelected}
-                  onClick={() => toggleOption(question.questionId, option.label, question.multiSelect)}>
-                  <span className="clarification-badge">{badge}</span>
-                  <span>{option.label}</span>
-                  {option.description !== null && option.description !== '' ? <span className="clarification-detail">{option.description}</span> : null}
-                </button>
+                return onAnswerClarification !== undefined
+                  ? <button key={option.label} type="button"
+                    className={isSelected ? 'clarification-option selected' : 'clarification-option'}
+                    aria-label={`选择 ${option.label}`}
+                    aria-pressed={isSelected}
+                    onClick={() => toggleOption(question.questionId, option.label, question.multiSelect)}>
+                    <span className="clarification-badge">{badge}</span>
+                    <span>{option.label}</span>
+                    {option.description !== null && option.description !== '' ? <span className="clarification-detail">{option.description}</span> : null}
+                  </button>
+                  : <div key={option.label} className="clarification-option">
+                    <span className="clarification-badge">{badge}</span>
+                    <span>{option.label}</span>
+                    {option.description !== null && option.description !== '' ? <span className="clarification-detail">{option.description}</span> : null}
+                  </div>
               })}
             </div>
             : null}
-          <textarea className="clarification-custom"
-            rows={2}
-            aria-label={`补充说明 ${question.question}`}
-            placeholder="补充你的具体要求…"
-            value={customText}
-            onChange={(event) => setClarificationCustom((prev) => ({ ...prev, [question.questionId]: event.currentTarget.value }))} />
+          {onAnswerClarification !== undefined
+            ? <textarea className="clarification-custom"
+              rows={2}
+              aria-label={`补充说明 ${question.question}`}
+              placeholder="补充你的具体要求…"
+              value={customText}
+              onChange={(event) => setClarificationCustom((prev) => ({ ...prev, [question.questionId]: event.currentTarget.value }))} />
+            : null}
         </div>
       })}
       <details className="sage-tech-detail" data-tech-detail="true">
@@ -361,7 +419,7 @@ export function SessionActionDock({
               onClick={() => { void skipClarification() }}>跳过</button>
             : null}
           {onAnswerClarification !== undefined
-            ? <button type="button" className="primary-button" disabled={!allAnswered || busy}
+            ? <button type="button" className="primary-button" aria-label={submitLabel} disabled={!allAnswered || busy}
               onClick={() => { void submitClarification() }}>{submitLabel}</button>
             : null}
         </div>

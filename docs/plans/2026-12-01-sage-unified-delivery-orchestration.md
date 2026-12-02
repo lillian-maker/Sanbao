@@ -5,7 +5,7 @@ module: sage-shell
 topic: sage-unified-delivery-orchestration
 status: active
 created: 2026-12-01
-updated: 2026-12-01
+updated: 2026-12-02
 owner: self
 source: human+ai
 ---
@@ -33,7 +33,7 @@ source: human+ai
 
 | 顺位 | 套组主题 | ADR | 规格（Spec） | 执行票据（Tickets） | 票数概览 | 当前阶段 |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | Chat-UI/UX 动态执行面 | [ADR-0585](../adr/ADR-0585.md) | [chat-ui-ux-spec](../specs/2026-11-30-chat-ui-ux-dynamic-surface-spec.md) | [chat-ui-ux-tickets](2026-11-30-chat-ui-ux-dynamic-surface-tickets.md)（`CUX-01`–`CUX-17`） | 17 票 | **Wave 2B 第七/八批完成 Phase A 全部（`CUX-01`–`07`）；Phase B 待执行** |
+| 1 | Chat-UI/UX 动态执行面 | [ADR-0585](../adr/ADR-0585.md) | [chat-ui-ux-spec](../specs/2026-11-30-chat-ui-ux-dynamic-surface-spec.md) | [chat-ui-ux-tickets](2026-11-30-chat-ui-ux-dynamic-surface-tickets.md)（`CUX-01`–`CUX-17`） | 17 票 | **Wave 2B 第七/八批完成 Phase A 全部（`CUX-01`–`07`）；Wave 2E 第一批完成 `CUX-08`–`10`（[ADR-0599](../adr/ADR-0599.md)）；余 `CUX-11`–`17` 待执行** |
 | 2 | Native Agent 缺口治理 | [ADR-0586](../adr/ADR-0586.md) | [native-agent-spec](../specs/2026-11-30-native-agent-gap-spec.md) | [native-agent-tickets](2026-11-30-native-agent-gap-tickets.md)（`NA-01`–`NA-11`） | 10 实施/评测（`NA-00`/`D1` 已闭合） | **Wave 2A/2B 完成 `NA-05`/`04`/`07`/`06`/`01`（`NA-03` 已解锁前置）** |
 | 3 | 桌面端「工作区」双视图重构 | [ADR-0587](../adr/ADR-0587.md) | [workspace-ux-spec](../specs/2026-11-30-workspace-page-ux-redesign-spec.md) | [workspace-ux-tickets](2026-11-30-workspace-page-ux-redesign-tickets.md)（`WSX-01`–`WSX-09`） | 9 票 | **Wave 2B–2D 完成 `WSX-01`–`08`＋`WSX-09` 20 帧实窗视觉核验（仅 `surface-map.json` 依 `BR-03` 待翻绿）** |
 | 4 | 外部 MCP 知识库与专家绑定 | [ADR-0588](../adr/ADR-0588.md) | [mcp-kb-spec](../specs/2026-12-01-mcp-external-kb-expert-binding-spec.md) | [mcp-kb-tickets](2026-12-01-mcp-external-kb-expert-binding-tickets.md)（`MKB-01`–`MKB-10`） | 10 票 | **Wave 2B/2C 完成 `MKB-01`–`09`（自动化 E2E `MKB-10` 已就绪，真机实操待用户验收）** |
@@ -65,11 +65,11 @@ source: human+ai
 
 | 关键资源 | 当前状态 / 约束 | 串行持有顺序 |
 | --- | --- | --- |
-| `apps/sage-shell/src/product/app/desktop/page.tsx` | **781 / 800 行**（余量 19 行） | 严禁直接增量追加！任何接入前必须先拆出子视图/路由装配辅助模块：`SUI-07`–`09` + `WSX-07` 已收口 → `CUX-08` → `E2E-09/11` |
+| `apps/sage-shell/src/product/app/desktop/page.tsx` | **783 / 800 行**（余量 17 行） | 严禁直接增量追加！任何接入前必须先拆出子视图/路由装配辅助模块：`SUI-07`–`09` + `WSX-07` + `CUX-08/09` 已收口 → `E2E-09/11`（须先拆辅助） |
 | `apps/sage-shell/src/main/index.ts` | **1,640 / 1,680 行**（余量 40 行） | `NA-06`/`NA-01`/`MKB-05` 已落盘；后续新增路由装配一律先抽 `main/main-*-wiring.ts`（同 `G-16` 先例） |
-| `apps/sage-shell/src/product/app/desktop/styles.ts` | **773 / 800 行**（余量 27 行） | 已并入 `styles-workspace.ts` 并清理旧规则；后续分拆专用样式片段（`styles-static-surface.ts`、`styles-workspace.ts`、`styles-mcp.ts`、`styles-ui.ts`），经 [css-comment-strip.mjs](../../apps/sage-shell/scripts/css-comment-strip.mjs) 构建期压缩保住 `5,495,000` 字节包预算 |
-| `apps/sage-shell/src/product/app/desktop/session/session-view.tsx` | **790 / 800 行**（余量 10 行） | 归属 `CUX-08/09`（先抽子组件后再替换过程块） |
-| `apps/sage-shell/src/product/app/desktop/composer/desktop-composer.tsx` | **762 / 800 行**（余量 38 行） | 串行序：`CUX-06/08` → `MKB-09` → `E2E-13` |
+| `apps/sage-shell/src/product/app/desktop/styles.ts` | **747 / 800 行**（余量 53 行） | 已合入 `SAGE_SESSION_CSS`（[styles-session.ts](../../apps/sage-shell/src/product/app/desktop/session/styles-session.ts) `83` 行）并清理旧过程规则；经 [ADR-0599](../adr/ADR-0599.md) 暂时解除 `5,495,000` 字节硬门禁并保留分项字节观测，后续需立项优化 `SAGE_EXPERT_AVATARS`（`697,545` B）与 `SAGE_FONT_FILES`（`2,756,836` B）字节占比后再重建预算门禁 |
+| `apps/sage-shell/src/product/app/desktop/session/session-view.tsx` | **632 / 800 行**（余量 168 行） | `CUX-08/09/10` 已收口（`SessionMainColumn` + `SessionComposerSlot` 已拆出并下线重复过程块） |
+| `apps/sage-shell/src/product/app/desktop/composer/desktop-composer.tsx` | **797 / 800 行**（余量 3 行） | `CUX-06/08` + `MKB-09` 已收口；余量极紧，后续 `E2E-13` / `CUX-17` 须先拆子模块再改 |
 | `apps/sage-shell/src/appservice/route-authority-matrix.json` + `route-skeleton.ts`（`L2`） | `route-authority` + `policy-grant-reconcile` 强门禁 | 严格串行：`WSX-06` → `MKB-05/06` → `CUX-13–16` / `NA-01/03/06` → `E2E-12` → `E2E-14`（全仓 6 violation 清零） |
 | `apps/sage-shell/src/host/bridge-endpoints.ts` + `protocol.ts`（`L1`） | Host 运行时闭包 + `HOST_LIB_FILES` 校验 | 严格串行：`NA-11` → `MKB-04/05` → `CUX-15` |
 
@@ -125,5 +125,6 @@ Wave 2F（全量安全准入与多维回归封口）
 | **Wave 2D（第二批）** | `SUI-07`、`SUI-08`（[ADR-0589](../adr/ADR-0589.md) Zone 1/2、[ADR-0595](../adr/ADR-0595.md)） | **已完成（已推远程）** | `7f6f082c7`；Zone 1 首页删除 `.workspace-chips` 与双列表拆分、接入 `HomeAttentionCard`（flex `order: 7`）并将 `KickoffPlanSections` 折叠至原生 `<details className="sg-kickoff-plan-fold">`；Zone 2 五页接入 `PageHeader` 并移除「返回任务输入 / 返回首页」、`TaskRow` 替换分区行＋`:has(> .sg-task-row)` 防双框、`收件` 抽屉化为 `InboxChannelsDrawer`、`成果` 增设「待验收事项 / 产物资产库」双 Tab、`AllTasksPage` 以「事项 / 项目与工单」双 Tab 收编 `CollaborationPage` 并合并 `page.tsx` 双分支（`page.tsx` 降至 `782` 行；多风格多视口真机截图未运行） |
 | **Wave 2D（第三批）** | `SUI-09`（[ADR-0589](../adr/ADR-0589.md) Zone 3/4、[ADR-0596](../adr/ADR-0596.md)） | **已完成（已推远程）** | `e3865c635`；扩展 `PageHeader.subtitleId?` 并抽离 `experts/expert-profile-view.tsx` 使 `experts.tsx` 降至 `314` 行（`< 520`）；`ExpertsPage` 移除顶部 `.usage-card`、页头增「去问 Sage 助手」、新建直达向导与静息隐藏计数；`KnowledgePage`、`AutomationPage`、`ExtensionsPage`、`SearchPage` 统一挂载 `PageHeader` 与 `.sg-toolbar`；`settings-view.tsx` 接入 `settings-nav-schema.ts` `3+1` 分组；`usage-billing-page.tsx` 接入 `UsageCompactStatus` 并移除空账单卡与 4 列空白明细表（`desktop-bundle.js = 5,484,172 <= 5,495,000` 字节；多风格多视口真机截图留待 `SUI-10`） |
 | **Wave 2D（第四批）** | `WSX-05`、`WSX-07`、`WSX-08`（[ADR-0587](../adr/ADR-0587.md) D1–D6、[ADR-0597](../adr/ADR-0597.md)） | **已完成（已推远程）** | `6a92fc824`；迁出 `matter-section.tsx`、重构 `workspace-and-matter-pages.tsx`（289 行 `< 300`）双视图协调器、新增 `WorkspaceAdoptDialog` 先选预览后确认、移除工作区底部 `Composer` 并接通侧栏工作区直达，更新单测与 `first-run`/`send` 探针，全量 Vitest（148 文件 / 1383 用例）与 `gate:full`（67/67）全绿 |
-| **Wave 2D（第五批）** | `E2E-07`、`SUI-10`、`WSX-09`、`MKB` 回归核验（[ADR-0598](../adr/ADR-0598.md)） | **已完成（本地待推）** | 完成收件漏斗真实渠道、一键转草稿与企微本机 loopback Webhook 闭环；按插值分片 `styles.ts`（774 行）保住 `5,495,000` 预算（`5,489,978`）；通过 `capture-sui10-wsx09-visual.mjs` 实窗视觉总验（WSX-09 20 帧 + SUI-10 72 矩阵/864 页次/90 设置面板检查，并修净 `860px` 窄侧栏层叠覆盖与 `.sg-dialog` 内边距）、4 项 `test:electron` 探针与全门禁；`surface-map.json` 依 `BR-03` 保持待翻绿 |
-| **Wave 2E–2F 后续** | `CUX-08`–`17`、`E2E-06`/`08`–`14` 与 `MKB-10` 真机实操验收 | **待执行** | 按 §4 DAG 推进 Wave 2E（`CUX-08`–`17` / `E2E-06`/`08`–`13`）及待 `BR-03` 解锁后统一切换 `surface-map.json`，并由用户现场验收 `MKB-10` 真机密钥/路径闭环 |
+| **Wave 2D（第五批）** | `E2E-07`、`SUI-10`、`WSX-09`、`MKB` 回归核验（[ADR-0598](../adr/ADR-0598.md)） | **已完成（已推远程）** | `8ee356304`；完成收件漏斗真实渠道、一键转草稿与企微本机 loopback Webhook 闭环；按插值分片 `styles.ts`（774 行）保住 `5,495,000` 预算（`5,489,978`）；通过 `capture-sui10-wsx09-visual.mjs` 实窗视觉总验（WSX-09 20 帧 + SUI-10 72 矩阵/864 页次/90 设置面板检查，并修净 `860px` 窄侧栏层叠覆盖与 `.sg-dialog` 内边距）、4 项 `test:electron` 探针与全门禁；`surface-map.json` 依 `BR-03` 保持待翻绿 |
+| **Wave 2E（第一批）** | `CUX-08`、`CUX-09`、`CUX-10`（[ADR-0599](../adr/ADR-0599.md)） | **已完成（本地待推）** | 完成 `SessionMainColumn` 统合与退场重复过程条块、`SessionComposerSlot` 输入舱/Action Dock 原位互换与草稿/光标还原、`useArtifactAutopen` + 6-Tab + `SessionSideChatDrawer` 覆层（活动会话 `⌘⇧G` 展开技术详情、删除顶栏协作按钮）、超 12 轮折叠 + `scrollTop < 40` 自动分页 + 真实专家核心技能空态，以及依用户裁决暂缓 `5,495,000` 字节包体硬门禁；实测 `desktop-bundle.js = 5,538,451` B（`bundle 2,007,579` + `avatars 697,545` + `fonts 2,756,836`）、全量 Vitest `420/420`（`4302` passed/`1` skipped）、`test:electron` `11/11`（`47` passed/`1` skipped）、`gate` `66/66`、`gate:full` `67/67`（`sage-idle-render` `productFrames=0`）；诚实边界：`Sanbao#1` 真机审批续跑待合入后补验、`surface-map.json` 依 `BR-03` 保持待翻绿 |
+| **Wave 2E–2F 后续** | `CUX-11`–`17`、`E2E-06`/`08`–`14`、包体资源瘦身专项与 `MKB-10` 真机验收 | **待执行** | 1. 按 §4 DAG 推进 Wave 2E（`CUX-11` 45 帧实窗核验 / `CUX-12`–`17` / `E2E-06`/`08`–`13`）与 Wave 2F（`NA-08`–`10` / `E2E-14`）；2. **后续优化专项**：压降 `desktop-bundle.js` 中 `SAGE_EXPERT_AVATARS`（`697,545` B）与 `SAGE_FONT_FILES`（`2,756,836` B）字节占比后再重建包体预算门禁；3. 待 `BR-03` 解锁后统一翻绿 `surface-map.json`，并由用户/真机验收 `MKB-10` 密钥闭环与 `Sanbao#1` 审批续跑 |

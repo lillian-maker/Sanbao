@@ -23509,6 +23509,40 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0599",
+      "title": "ADR-0599 · Wave 2E Part 1（CUX-08/09/10）Chat 动态主列切换与包体预算门禁暂缓",
+      "status": "accepted（2026-12-02）",
+      "date": "2026-12-02",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "CUX-08将DesktopSessionView主列切换为SessionMainColumn统一渲染13类ConversationNode并退场SessionStageRail/SessionTurnStream/顶部.session-pending等重复过程块，同时以SessionComposerSlot在待审批或待澄清时原位替换为SessionActionDock并保留恢复草稿与光标选区。",
+          "constraints": [
+            "desktop/**/*.ts*与session/*.ts*严格<800行且styles-session.ts<=240行",
+            "Settling Bridge与BR-08终态映射保持单向诚实转换，禁止failed->waiting或skipped->done",
+            "只读展示态SessionActionDock不得渲染可交互澄清选项按钮或输入文本框"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "CUX-09与CUX-10在session-view.tsx正式接线useArtifactAutopen、6-Tab硬上限右栏、SessionSideChatDrawer覆层抽屉、SessionRailTechDetail技术细节折叠（移除顶栏协作流程按钮并支持活动会话内⌘⇧G展开技术详情）、超12轮折叠展开、scrollTop<40自动分页及真实专家核心技能空态模板。",
+          "constraints": [
+            "侧聊抽屉不得占用ARTIFACT_RAIL_TAB_LIMIT=6名额且带回主会话须显式触发发送",
+            "滚顶自动分页必须带防重入锁、scrollHeight防跳动补偿与游标失效单次兜底",
+            "Sanbao#1未合入期间严禁将单测通过夸大为真机审批闭环且不得改动surface-map.json"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "依据用户裁决暂时解除build-renderer.mjs中5,495,000字节及paper-tiger中5,500,000字节包体硬门禁，保留</script与<!--安全转义检查及分项字节输出，并在DESIGN.md与路线图登记后续SAGE_EXPERT_AVATARS与SAGE_FONT_FILES体积优化专项。",
+          "constraints": [
+            "build-renderer.mjs必须继续校验并拦截未转义</script与<!--且输出bundle/avatars/fonts/file字节数",
+            "必须在完成SAGE_EXPERT_AVATARS与SAGE_FONT_FILES体积占比优化后重新设定并恢复包体预算硬门禁"
+          ]
+        }
+      ]
     }
   ]
 }

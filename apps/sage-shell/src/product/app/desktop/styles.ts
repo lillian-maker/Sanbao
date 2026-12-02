@@ -4,6 +4,7 @@ import { SAGE_DESKTOP_SIDEBAR_CSS } from './styles-sidebar.js'
 import { SAGE_DESKTOP_SHELL_CSS } from './styles-shell.js'
 import { SAGE_DESKTOP_UI_CSS } from './styles-ui.js'
 import { SAGE_DESKTOP_WORKSPACE_CSS } from './workspace/styles-workspace.js'
+import { SAGE_SESSION_CSS } from './session/styles-session.js'
 import { SAGE_PREVIEW_PANEL_WIDTH } from '../../contracts.js'
 import { SAGE_FONT_FAMILY } from '../../fonts.js'
 
@@ -422,14 +423,7 @@ body:has(#sage-trial-banner) .sage-desktop.product-window { padding-top: 36px; }
 .sage-desktop .session-state[data-session-state="interrupted"] { color: var(--sage-danger); }
 .sage-desktop .session-layout { display: flex; flex: 1; min-width: 0; min-height: 0; }
 .sage-desktop .session-main { display: flex; flex-direction: column; flex: 1; min-width: 0; min-height: 0; }
-.sage-desktop .session-pending { flex: 0 0 auto; min-height: 0; border-bottom: 1px solid var(--sage-border-tertiary); }
-.sage-desktop .session-pending-scroll { max-height: min(32vh, 220px, calc(100vh - 560px)); overflow-y: auto; padding: 8px 0 0; }
 ` + `.sage-desktop .session-layout.preview-open { padding-right: ${SAGE_PREVIEW_PANEL_WIDTH}px; }\n` + `
-.sage-desktop .process-live { margin: 0 0 12px; font-size: 13px; color: var(--sage-muted); }
-.sage-desktop .turn-process { display: flex; flex-direction: column; gap: 8px; margin: 0 0 20px; padding: 16px 16px; border: 1px solid var(--sage-border); border-radius: var(--sage-radius); background: var(--sage-surface); font-size: 13px; color: var(--sage-muted); }
-.sage-desktop .turn-process-label { display: flex; align-items: center; gap: 8px; color: var(--sage-muted); }
-.sage-desktop .turn-process-label::before { content: counter(turn-step, decimal); counter-increment: turn-step; width: 22px; height: 22px; display: inline-grid; place-items: center; border-radius: 50%; background: var(--sage-overlay); color: var(--sage-ink); font-size: 11px; font-weight: 600; }
-.sage-desktop .message-scroll { counter-reset: turn-step; }
 .sage-desktop .turn-failure-note { margin: 0 0 20px; padding: 12px 16px; border: 1px solid var(--sage-danger); border-radius: var(--sage-radius); background: var(--sage-surface); display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .sage-desktop .turn-failure-label { font-size: 13px; font-weight: 600; color: var(--sage-danger); }
 .sage-desktop .turn-failure-summary { font-size: 13px; color: var(--sage-ink); overflow-wrap: anywhere; }
@@ -491,7 +485,6 @@ body:has(#sage-trial-banner) .sage-desktop.product-window { padding-top: 36px; }
 .sage-desktop .clarification-badge { width: 22px; height: 22px; display: inline-grid; place-items: center; border-radius: 6px; background: var(--sage-overlay); color: var(--sage-ink); font-size: 11px; flex-shrink: 0; }
 .sage-desktop .clarification-custom { width: 100%; resize: vertical; border: 1px solid var(--sage-border-tertiary); border-radius: 10px; padding: 8px 12px; background: var(--sage-surface); color: var(--sage-ink); font-size: 13px; }
 .sage-desktop .clarification-footer { display: flex; justify-content: flex-end; }
-.sage-desktop .turn-process-toggle { display: inline-flex; align-items: center; gap: 8px; padding: 4px 4px; color: var(--sage-muted); }
 .sage-desktop .plan-roster { display: flex; flex-direction: column; gap: 8px; padding: 12px 16px; border: 1px solid var(--sage-border); border-radius: var(--sage-radius); background: var(--sage-surface); }
 .sage-desktop .plan-roster-title { margin: 0; font-size: 14px; font-weight: 600; color: var(--sage-ink); }
 .sage-desktop .plan-step-readiness { color: var(--sage-ink); }
@@ -677,15 +670,10 @@ body:has(#sage-trial-banner) .sage-desktop.product-window { padding-top: 36px; }
 .sage-desktop .appearance-field { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; color: var(--sage-ink); min-width: 0; }
 .sage-desktop .appearance-field select { max-width: 108px; min-width: 0; padding: 4px 8px; border: 1px solid var(--sage-border-tertiary); border-radius: 6px; background: var(--sage-surface); font-size: 12px; }
 .sage-desktop .appearance-note { margin: 0; font-size: 12px; color: var(--sage-muted); }
-.sage-desktop .turn-process-summary { color: var(--sage-muted); }
-.sage-desktop .turn-process-files summary { cursor: pointer; color: var(--sage-muted); }
-.sage-desktop .turn-item-diff summary { cursor: pointer; color: var(--sage-muted); }
-.sage-desktop .turn-item-diff { margin-top: 4px; }
 .sage-desktop .diff-hunk { margin-top: 8px; border: 1px solid var(--sage-border); border-radius: 10px; overflow: hidden; }
 .sage-desktop .diff-hunk pre { margin: 0; padding: 8px 12px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; line-height: 1.55; overflow-x: auto; }
 .sage-desktop .diff-old { background: color-mix(in srgb, var(--sage-danger) 12%, transparent); color: var(--sage-danger); }
 .sage-desktop .diff-new { background: color-mix(in srgb, var(--sage-success) 12%, transparent); color: var(--sage-success); }
-.sage-desktop .turn-process-files ul { margin: 8px 0 0; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; }
 .sage-desktop .artifact-rail { width: 300px; flex: 0 0 300px; display: flex; flex-direction: column; gap: 12px; padding: 20px 16px; border-left: 1px solid var(--sage-border); overflow-y: auto; }
 /* ADR-0458: the session-owned panels moved into rail tabs keep their inner layout but drop
    the conversation-column card chrome — the rail-section already provides the card. */
@@ -756,19 +744,4 @@ body:has(#sage-trial-banner) .sage-desktop.product-window { padding-top: 36px; }
 .sage-desktop .reply-body blockquote { margin: 0 0 12px; padding-left: 12px; border-left: 2px solid var(--sage-border); color: var(--sage-muted); }
 .sage-desktop .reply-body table { border-collapse: collapse; margin: 0 0 12px; }
 .sage-desktop .reply-body th, .sage-desktop .reply-body td { border: 1px solid var(--sage-border); padding: 8px 12px; }
-/* W8-B: the turn stream — one card per durable turn; parts keep log order inside it. */
-.sage-desktop .turn-stream-part { min-width: 0; }
-.sage-desktop .turn-stream-part + .turn-stream-part { margin-top: 12px; }
-.sage-desktop .stream-tool-slot { display: flex; flex-direction: column; gap: 8px; }
-.sage-desktop .stream-tool { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 8px 12px; border: 1px solid var(--sage-border-tertiary); border-radius: 10px; background: var(--sage-raised); font-size: 12px; line-height: 18px; color: var(--sage-muted); }
-.sage-desktop .stream-tool > svg { flex-shrink: 0; color: var(--sage-faint); }
-.sage-desktop .stream-tool-name { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; font-weight: 500; color: var(--sage-ink); }
-.sage-desktop .stream-tool-file { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--sage-faint); }
-.sage-desktop .stream-tool-state { margin-left: auto; flex-shrink: 0; font-size: 11px; color: var(--sage-faint); }
-.sage-desktop .stream-tool[data-tool-state='running'] .stream-tool-state { color: var(--sage-warning); }
-.sage-desktop .stream-tool[data-tool-state='done'] .stream-tool-state { color: var(--sage-success); }
-.sage-desktop .stream-tool[data-tool-state='failed'] .stream-tool-state { color: var(--sage-danger); }
-.sage-desktop .stream-tool-result summary { cursor: pointer; font-size: 11px; color: var(--sage-faint); }
-.sage-desktop .stream-tool-result summary:hover { color: var(--sage-muted); }
-.sage-desktop .stream-tool-result pre { margin: 8px 0 0; padding: 8px 12px; max-height: 240px; overflow: auto; background: var(--sage-surface); border: 1px solid var(--sage-border-tertiary); border-radius: 6px; font-size: 11px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
-` + '\n' + SAGE_DESKTOP_OVERHAUL_CSS + SAGE_DESKTOP_LIFECYCLE_CSS + SAGE_DESKTOP_SIDEBAR_CSS + SAGE_DESKTOP_SHELL_CSS + SAGE_DESKTOP_UI_CSS + SAGE_DESKTOP_WORKSPACE_CSS
+` + '\n' + SAGE_DESKTOP_OVERHAUL_CSS + SAGE_DESKTOP_LIFECYCLE_CSS + SAGE_DESKTOP_SIDEBAR_CSS + SAGE_DESKTOP_SHELL_CSS + SAGE_DESKTOP_UI_CSS + SAGE_DESKTOP_WORKSPACE_CSS + '\n' + SAGE_SESSION_CSS

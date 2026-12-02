@@ -7,9 +7,10 @@ import type { DesktopArtifactCard, DesktopReviewFinding, DesktopReviewReport } f
 import type { DesktopSubRuns } from '../lifecycle-actions.js'
 import { toolTarget, toolVerb } from './session-copy.js'
 import { processToolMeta } from './session-process.js'
+import { uncoveredUserRowSplit } from './session-transcript-coverage.js'
 import type { DesktopTurnStream } from './session-turns.js'
 import type { SessionStreamReasoningBlock } from './session-transport.js'
-import type { DesktopModelQueue } from './session.js'
+import type { DesktopModelQueue, DesktopTurnProcess } from './session.js'
 
 // §4.2 status — `running` only from a live execution flag (C1), never inferred.
 export type NodeStatus =
@@ -32,6 +33,7 @@ export interface StepItem {
   readonly state: 'running' | 'done' | 'failed'
   readonly detailRef: string
   readonly techDetail?: string
+  readonly hunks?: readonly { readonly old: string | null; readonly new: string | null }[]
 }
 
 export type FailureAction = 'retry' | 'verify' | 'open-settings'
@@ -108,9 +110,9 @@ export type CommandResultNode = {
 }
 
 export type ConversationNode =
-  | { readonly kind: 'user'; readonly key: string; readonly requestId: string | null; readonly text: string; readonly attachments: readonly { readonly attachmentId: string; readonly name: string; readonly bytes: number }[]; readonly version: number | null }
+  | { readonly kind: 'user'; readonly key: string; readonly requestId: string | null; readonly text: string; readonly attachments: readonly { readonly attachmentId: string; readonly name: string; readonly bytes: number }[]; readonly version: number | null; readonly flatIndex?: number }
   | { readonly kind: 'turn-status'; readonly key: string; readonly turn: number | null; readonly status: NodeStatus; readonly headline: string; readonly stats: TurnStats; readonly steps: readonly StepItem[]; readonly reasoning?: readonly SessionStreamReasoningBlock[] }
-  | { readonly kind: 'answer'; readonly key: string; readonly turn: number | null; readonly markdown: string; readonly streaming: boolean; readonly reasoning: string | null; readonly mgtAdvisor?: boolean; readonly localTokenWarning?: string | null }
+  | { readonly kind: 'answer'; readonly key: string; readonly turn: number | null; readonly markdown: string; readonly streaming: boolean; readonly reasoning: string | null; readonly mgtAdvisor?: boolean; readonly localTokenWarning?: string | null; readonly flatIndex?: number }
   | ({ readonly kind: 'artifact'; readonly key: string; readonly turn: number | null } & SessionArtifactItem)
   | ParallelSubRunsNode
   | DeliveryAcceptanceNode
@@ -126,15 +128,23 @@ export interface AssemblyInput {
   /** Live execution flag — the only `running` source (C1). Absent = not executing. */
   readonly executing?: boolean
   readonly turns?: readonly DesktopTurnStream[]
+  /** Optional full turn list used for uncovered flat-message deduplication when `turns` is sliced (CUX-10). */
+  readonly coverageTurns?: readonly DesktopTurnStream[]
   /** Flat transcript fallback: streamBroken degrades to user/answer nodes only (C10). */
-  readonly messages?: readonly { readonly role: 'user' | 'assistant'; readonly text: string }[]
+  readonly messages?: readonly { readonly role: 'user' | 'assistant'; readonly text: string; readonly at?: string | null }[]
+  readonly messageEditableRefs?: readonly (string | null)[]
+  readonly turnProcess?: DesktopTurnProcess
+  readonly lastTurnEnd?: string | null
+  readonly replyError?: { readonly code: string; readonly message: string }
+  readonly failureCopy?: FailureCopyNode
+  readonly failureActions?: readonly FailureAction[]
   readonly streamBroken?: boolean
   /** Reply action names the wire carried (C4: retry only when the wire said retry). */
   readonly replyActions?: readonly string[]
   /** Approval receipts already settled (subject receipt nodes). */
   readonly approvalReceipts?: readonly { readonly requestId: string; readonly outcome: string | null; readonly submittedAt: string; readonly verifyOnly: boolean; readonly withdrawable?: boolean }[]
   /** Clarification receipts already settled. */
-  readonly clarificationReceipts?: readonly { readonly requestId: string; readonly acceptedCount: number; readonly submittedAt: string | null }[]
+  readonly clarificationReceipts?: readonly { readonly requestId: string; readonly acceptedCount: number; readonly submittedAt: string | null; readonly state?: 'accepted' | 'effective' | 'aborted' | 'unknown' }[]
   /** Pending wait kinds per turn — requires-action statuses (C8 semantics unchanged). */
   readonly pendingApprovals?: readonly { readonly requestId: string; readonly callId: string | null }[]
   readonly pendingClarifications?: readonly { readonly requestId: string }[]
@@ -156,12 +166,26 @@ export interface AssemblyInput {
 // §6.2 copy comes from session-copy.ts; failure phrasing reuses its fallback shape.
 const FAILURE_FALLBACK = { title: '这一步没有完成', body: '可以稍后重试，或查看技术详情', action: '重试' } as const
 
-function turnStatusOf(turn: DesktopTurnStream, executing: boolean, hasPendingApproval: boolean, hasPendingClarification: boolean): NodeStatus {
-  if (hasPendingApproval) return { type: 'requires-action', reason: 'approval' }
-  if (hasPendingClarification) return { type: 'requires-action', reason: 'clarification' }
-  if (turn.endKind === null) return executing ? { type: 'running' } : { type: 'incomplete', reason: 'unknown' }
+function turnStatusOf(
+  turn: DesktopTurnStream,
+  executing: boolean,
+  hasPendingApproval: boolean,
+  hasPendingClarification: boolean,
+  isLastTurn: boolean,
+): NodeStatus {
   if (turn.endKind === 'error') return { type: 'incomplete', reason: 'error' }
-  if (turn.endKind === 'stopped' || turn.endKind === 'cancelled') return { type: 'incomplete', reason: 'stopped' }
+  if (
+    turn.endKind === 'stopped'
+    || turn.endKind === 'cancelled'
+    || turn.endKind === 'skipped'
+    || turn.endKind === 'aborted'
+    || turn.endKind === 'blocked'
+  ) {
+    return { type: 'incomplete', reason: 'stopped' }
+  }
+  if (isLastTurn && hasPendingApproval) return { type: 'requires-action', reason: 'approval' }
+  if (isLastTurn && hasPendingClarification) return { type: 'requires-action', reason: 'clarification' }
+  if (turn.endKind === null) return executing ? { type: 'running' } : { type: 'incomplete', reason: 'unknown' }
   return { type: 'complete' }
 }
 
@@ -209,7 +233,7 @@ function statsOf(turn: DesktopTurnStream, steps: readonly StepItem[], toolByCall
   }
 }
 
-function headlineOf(status: NodeStatus, steps: readonly StepItem[], stats: TurnStats): string {
+function headlineOf(status: NodeStatus, steps: readonly StepItem[], stats: TurnStats, endKind?: string | null): string {
   if (status.type === 'running') {
     const running = steps.find((step) => step.state === 'running')
     if (running !== undefined) {
@@ -221,7 +245,11 @@ function headlineOf(status: NodeStatus, steps: readonly StepItem[], stats: TurnS
     return status.reason === 'approval' ? '需要你确认一个操作' : '需要你回答几个问题'
   }
   if (status.type === 'incomplete') {
-    if (status.reason === 'stopped') return stats.durationMs === null ? '已停止' : `已停止 · 用时 ${formatMs(stats.durationMs)}`
+    if (status.reason === 'stopped') {
+      if (endKind === 'blocked') return '被阻断结束'
+      if (endKind === 'skipped') return '已跳过'
+      return stats.durationMs === null ? '已停止' : `已停止 · 用时 ${formatMs(stats.durationMs)}`
+    }
     if (status.reason === 'error') return FAILURE_FALLBACK.title
     return status.reason === 'stream-broken' ? '实时显示中断，内容以保存记录为准' : '结果还没确认'
   }
@@ -398,17 +426,98 @@ export function assembleConversation(input: AssemblyInput): readonly Conversatio
       })
     }
     for (const receipt of input.clarificationReceipts ?? []) {
+      const text = receipt.state === 'unknown'
+        ? '澄清结果未知（已记录，待核对，不自动重试）'
+        : receipt.state === 'aborted'
+          ? '澄清已中止'
+          : receipt.acceptedCount > 0 ? '已回答 · 答案已随请求发送' : '澄清已处理'
       nodes.push({
         kind: 'receipt',
         key: `r:${receipt.requestId}`,
         turn: turnNumber,
         subject: 'clarification',
-        text: receipt.acceptedCount > 0 ? '已回答 · 答案已随请求发送' : '澄清已处理',
+        text,
         at: receipt.submittedAt,
         requestId: receipt.requestId,
       })
     }
   }
+
+  const buildTurnProcessStatusNode = (): Extract<ConversationNode, { kind: 'turn-status' }> | null => {
+    const tp = input.turnProcess
+    if (tp === undefined) return null
+    const endKind = input.lastTurnEnd ?? null
+    const activeWindow = endKind !== null || (executing && (tp.fileWrites.length > 0 || tp.iterations !== null))
+    if (!activeWindow) return null
+    const steps: StepItem[] = tp.fileWrites.map((item, idx) => {
+      const diff = item.added !== null || item.removed !== null
+        ? ` (+${String(item.added ?? 0)} -${String(item.removed ?? 0)})`
+        : ''
+      const dur = item.durationMs !== null ? ` · ${formatMs(item.durationMs)}` : ''
+      return {
+        callId: `tp:${String(idx)}:${item.name}:${item.file ?? ''}`,
+        verb: toolVerb(item.name),
+        target: item.file !== null ? toolTarget(item.name, item.file) : null,
+        state: item.state,
+        detailRef: `tp:${String(idx)}`,
+        techDetail: `${item.name}${item.file !== null ? ` · ${item.file}` : ''}${diff}${dur}`,
+        ...(item.hunks.length > 0 ? { hunks: item.hunks } : {}),
+      }
+    })
+    const status: NodeStatus = hasPendingApproval
+      ? { type: 'requires-action', reason: 'approval' }
+      : hasPendingClarification
+        ? { type: 'requires-action', reason: 'clarification' }
+        : executing
+          ? { type: 'running' }
+          : endKind === 'error'
+            ? { type: 'incomplete', reason: 'error' }
+            : (endKind === 'aborted' || endKind === 'stopped' || endKind === 'cancelled' || endKind === 'blocked' || endKind === 'skipped')
+              ? { type: 'incomplete', reason: 'stopped' }
+              : endKind !== null
+                ? { type: 'complete' }
+                : { type: 'incomplete', reason: 'unknown' }
+    const stats: TurnStats = {
+      durationMs: tp.durationMs,
+      sourcesRead: null,
+      artifactsMade: input.artifacts !== undefined && input.artifacts.length > 0 ? input.artifacts.length : null,
+      stepCount: tp.iterations,
+    }
+    const baseHeadline = headlineOf(status, steps, stats, endKind)
+    const headline = status.type === 'complete' && stats.stepCount !== null
+      ? `${baseHeadline} · ${String(stats.stepCount)} 步`
+      : baseHeadline
+    return {
+      kind: 'turn-status',
+      key: `turn-status:tp:${String(tp.turn ?? 'null')}`,
+      turn: tp.turn,
+      status,
+      headline,
+      stats,
+      steps,
+    }
+  }
+
+  const pushUncoveredUserRow = (flatIdx: number, bucket: 'before' | 'after') => {
+    const msg = input.messages?.[flatIdx]
+    if (msg === undefined || msg.role !== 'user') return
+    const ref = input.messageEditableRefs?.[flatIdx] ?? null
+    nodes.push({
+      kind: 'user',
+      key: ref !== null ? `u:${ref}` : `u:uncovered:${bucket}:${String(flatIdx)}`,
+      requestId: ref,
+      text: msg.text,
+      attachments: [],
+      version: null,
+      flatIndex: flatIdx,
+    })
+  }
+
+  const uncovered = turns.length > 0 && (input.messages?.length ?? 0) > 0
+    ? uncoveredUserRowSplit(input.messages!, input.messageEditableRefs, input.coverageTurns ?? turns)
+    : { before: [] as readonly number[], after: [] as readonly number[] }
+
+  for (const idx of uncovered.before) pushUncoveredUserRow(idx, 'before')
 
   for (let turnIndex = 0; turnIndex < turns.length; turnIndex += 1) {
     const turn = turns[turnIndex]!
@@ -427,14 +536,14 @@ export function assembleConversation(input: AssemblyInput): readonly Conversatio
 
     const steps = stepsOf(turn)
     const reasoning = reasoningOf(turn)
-    const status = turnStatusOf(turn, executing, hasPendingApproval, hasPendingClarification)
+    const status = turnStatusOf(turn, executing, hasPendingApproval, hasPendingClarification, isLastTurn)
     const stats = statsOf(turn, steps, toolByCallId, isLastTurn && input.artifacts !== undefined ? input.artifacts.length : null)
     nodes.push({
       kind: 'turn-status',
       key: `turn-status:${String(turn.runSeq)}:${String(turn.turn ?? 'null')}`,
       turn: turn.turn,
       status,
-      headline: headlineOf(status, steps, stats),
+      headline: headlineOf(status, steps, stats, turn.endKind),
       stats,
       steps,
       ...(reasoning.length === 0 ? {} : { reasoning }),
@@ -455,18 +564,26 @@ export function assembleConversation(input: AssemblyInput): readonly Conversatio
       })
     }
 
+    if (isLastTurn) {
+      for (const idx of uncovered.after) pushUncoveredUserRow(idx, 'after')
+    }
     pushTailAdditions(turn.turn, isLastTurn)
 
     if (status.type === 'incomplete' && status.reason === 'error') {
-      const actions: FailureAction[] = ['open-settings']
-      // C4: retry only when the wire carried it; C3: unknown adds verify and only verify.
-      if (input.replyActions?.includes('retry') === true) actions.unshift('retry')
-      const detail = turn.endError?.message ?? input.failureTechDetail
+      const actions: FailureAction[] = input.failureActions !== undefined
+        ? [...input.failureActions]
+        : (() => {
+            const base: FailureAction[] = ['open-settings']
+            // C4: retry only when the wire carried it; C3: unknown adds verify and only verify.
+            if (input.replyActions?.includes('retry') === true) base.unshift('retry')
+            return base
+          })()
+      const detail = turn.endError?.message ?? input.replyError?.message ?? input.failureTechDetail
       nodes.push({
         kind: 'failure',
         key: `failure:${String(turn.runSeq)}:${String(turn.turn ?? 'null')}`,
         turn: turn.turn,
-        copy: { ...FAILURE_FALLBACK },
+        copy: input.failureCopy ?? { ...FAILURE_FALLBACK },
         actions,
         ...(detail === undefined || detail === null || detail === '' ? {} : { techDetail: detail }),
       })
@@ -474,7 +591,68 @@ export function assembleConversation(input: AssemblyInput): readonly Conversatio
   }
 
   if (turns.length === 0) {
-    pushTailAdditions(null, true)
+    const flatMessages = input.messages ?? []
+    const lastAssistantIdx = (() => {
+      for (let idx = flatMessages.length - 1; idx >= 0; idx -= 1) {
+        if (flatMessages[idx]?.role === 'assistant') return idx
+      }
+      return -1
+    })()
+    const tpNode = buildTurnProcessStatusNode()
+    let tpInserted = false
+    flatMessages.forEach((msg, idx) => {
+      if (msg.role === 'user') {
+        const ref = input.messageEditableRefs?.[idx] ?? null
+        nodes.push({
+          kind: 'user',
+          key: ref !== null ? `u:${ref}` : `u:flat:${String(idx)}`,
+          requestId: ref,
+          text: msg.text,
+          attachments: [],
+          version: null,
+          flatIndex: idx,
+        })
+      } else {
+        if (tpNode !== null && !tpInserted && idx === lastAssistantIdx) {
+          nodes.push(tpNode)
+          tpInserted = true
+        }
+        const isLastAns = idx === lastAssistantIdx
+        nodes.push({
+          kind: 'answer',
+          key: `answer:flat:${String(idx)}`,
+          turn: null,
+          markdown: msg.text,
+          streaming: false,
+          reasoning: null,
+          flatIndex: idx,
+          ...(isLastAns && input.mgtAdvisor !== undefined ? { mgtAdvisor: input.mgtAdvisor } : {}),
+          ...(isLastAns && input.localTokenWarning !== undefined ? { localTokenWarning: input.localTokenWarning } : {}),
+        })
+      }
+    })
+    if (tpNode !== null && !tpInserted) {
+      nodes.push(tpNode)
+    }
+    pushTailAdditions(input.turnProcess?.turn ?? null, true)
+    if (input.lastTurnEnd === 'error') {
+      const actions: FailureAction[] = input.failureActions !== undefined
+        ? [...input.failureActions]
+        : (() => {
+            const base: FailureAction[] = ['open-settings']
+            if (input.replyActions?.includes('retry') === true) base.unshift('retry')
+            return base
+          })()
+      const detail = input.replyError?.message ?? input.failureTechDetail
+      nodes.push({
+        kind: 'failure',
+        key: 'failure:flat:current',
+        turn: input.turnProcess?.turn ?? null,
+        copy: input.failureCopy ?? { ...FAILURE_FALLBACK },
+        actions,
+        ...(detail === undefined || detail === null || detail === '' ? {} : { techDetail: detail }),
+      })
+    }
   }
 
   if (input.suggestions !== undefined && input.suggestions.length > 0) {

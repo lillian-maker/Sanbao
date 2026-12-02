@@ -137,13 +137,16 @@ describe('gap 2 (frame 13): right-rail tabs', () => {
     // 成果/资料 carry their real counts; 参与者 counts real rows; the preview joins last.
     expect(tabLabels(container, '会话侧栏视图')).toEqual(['进度', '成果 1', '资料 3', '参与者 2', '报告.md'])
     expect(container.querySelectorAll('[role="tab"]')).toHaveLength(5)
-    // The preview tab's panel holds the opened state and its real controls.
+    // CUX-09 S6: an already-ready preview auto-selects its tab on open, and switches cleanly with 进度.
     const previewPanel = container.querySelector<HTMLElement>('#artifact-rail-panel-preview-a-1')
-    expect(previewPanel?.hidden).toBe(true)
-    await act(async () => { [...container.querySelectorAll<HTMLElement>('[role="tab"]')].at(-1)?.click() })
     expect(previewPanel?.hidden).toBe(false)
     expect(previewPanel?.textContent).toContain('已在右侧打开：报告.md')
     expect(previewPanel?.querySelector('[aria-label="关闭预览"]')).not.toBeNull()
+    const railTabs = [...container.querySelectorAll<HTMLElement>('[role="tablist"][aria-label="会话侧栏视图"] [role="tab"]')]
+    await act(async () => { railTabs[0]?.click() })
+    expect(previewPanel?.hidden).toBe(true)
+    await act(async () => { railTabs.at(-1)?.click() })
+    expect(previewPanel?.hidden).toBe(false)
     // The participants panel lists only the supplied rows — no fabricated entries.
     const participantsPanel = container.querySelector<HTMLElement>('#artifact-rail-panel-participants')
     expect(participantsPanel?.textContent).toContain('望野')
