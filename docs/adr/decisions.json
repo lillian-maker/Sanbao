@@ -23799,6 +23799,40 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0607",
+      "title": "ADR-0607 · Wave 2F 第二批（E2E-14）六条 violation 路由清零、CB1 完备 caller-gate 与占位文案永久门禁",
+      "status": "accepted（2026-12-02）",
+      "date": "2026-12-02",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "建立主进程独占的webRequest调用方门禁caller-gate.ts并将CB1(verifySageServiceCaller)补齐全部6项绑定校验与CallerBinding来源一致性核验。",
+          "constraints": [
+            "only live expected main frame xhr on dsh-app://app receives single-use x-sage-caller-proof nonce",
+            "caller-supplied x-sage-caller-proof header must be stripped in onBeforeSendHeaders and nonce cannot replay",
+            "verifySageServiceCaller refuses missing/mismatched origin, unready or contaminated frame, and forwards active sessionRef and readPolicyBound"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "闭合route-authority-matrix.json全部6条violation路由(login/logout/prepare-confirm/kickoff-plan/playbook/edit-drafts/create)为compliant并同步升级sage-route-authority阻塞校验。",
+          "constraints": [
+            "route-authority-matrix.json total stays 99 paths / 111 records with violations === 0",
+            "CB1 status equals complete with 6 registered checks and empty missing list",
+            "login/logout/inactive-matter playbook CRUD gate through admitAuthLifecycle; edit-drafts/create gates through admitSessionCorePrecheck"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "清除apps/sage-shell/src中全部未纳管硬编码'即将推出'文案并在sage-product-boundary注册永久阻塞检查。",
+          "constraints": [
+            "zero non-comment occurrences of 即将推出 across apps/sage-shell/src/**/*.ts(x)",
+            "sage-product-boundary.test.mjs verifies negative detection of hardcoded coming-soon strings"
+          ]
+        }
+      ]
     }
   ]
 }

@@ -59,6 +59,7 @@ const baseline = Object.freeze({
   runtimeInventoryCurrencyText: read('apps/sage-shell/src/main/runtime/runtime-inventory-currency.ts'),
   sageReadoutText: read('apps/sage-shell/src/main/settings/sage-readout.ts'),
   deviceInstanceConfigAdmissionText: read('apps/sage-shell/src/appservice/device-instance-config-admission.ts'),
+  authLifecycleAdmissionText: read('apps/sage-shell/src/appservice/auth-lifecycle-admission.ts'),
   instanceCredentialText: read('apps/sage-shell/src/main/authority/instance-credential.ts'),
   modelConfigText: read('apps/sage-shell/src/main/settings/model-config.ts'),
 })
@@ -159,8 +160,8 @@ test('current 99-path registry (111 method records) matches source without claim
   assert.match(result.reason, /99 Sage routes match/)
   assert.match(result.note, /17 read-only routes enter projection-read admission/)
   assert.match(result.note, /46 local-system route records enter device-local admission/)
-  assert.match(result.note, /41 protected-effect routes enter unavailable-first admission/)
-  assert.match(result.note, /6 protected-effect bypasses remain registered as violations/)
+  assert.match(result.note, /45 protected-effect routes enter/)
+  assert.match(result.note, /0 protected-effect bypasses remain registered as violations/)
   assert.match(result.note, /0 direct-provider bypasses/)
   assert.match(result.note, /Matter link \(ADR-0348\)/)
   assert.match(result.note, /file-reference is the only admitted opaque resolver/)
@@ -1708,16 +1709,27 @@ test('removing runCommand from dispatch fails even if the route registry still c
   expectNamedFailure(check({ compositionText }), '/.sage/actions')
 })
 
-test('CB1 cannot be promoted beyond its source checks', () => {
+test('CB1 cannot be demoted or lose any of its 6 source checks', () => {
   const matrix = JSON.parse(baseline.matrixText)
-  matrix.callerBindings.CB1.status = 'complete'
+  matrix.callerBindings.CB1.status = 'partial'
   expectNamedFailure(check({ matrixText: JSON.stringify(matrix) }), 'CB1')
 
-  const callerBindingText = baseline.callerBindingText.replace(
-    "if (origin !== null && origin !== SAGE_APP_ORIGIN) return null",
-    "if (origin !== SAGE_APP_ORIGIN) return null",
-  )
-  expectNamedFailure(check({ callerBindingText }), 'CB1 source')
+  for (const [needle, replacement] of [
+    ['if (resolvedOrigin !== SAGE_APP_ORIGIN) return null', 'if (false && resolvedOrigin !== SAGE_APP_ORIGIN) return null'],
+    ['if (!frame.ready || frame.contaminated) return null', 'if (frame.contaminated) return null'],
+    ['authority?.readActiveSession?.()', 'undefined'],
+    ['authority?.hasReadPolicy?.() === true', 'true'],
+  ]) {
+    const callerBindingText = baseline.callerBindingText.replace(needle, replacement)
+    assert.notEqual(callerBindingText, baseline.callerBindingText)
+    expectNamedFailure(check({ callerBindingText }), 'CB1 source')
+  }
+
+  for (const needle of ['installSageCallerGate(', 'readVerifiedOrigin:', 'readActiveSession:', 'hasReadPolicy:']) {
+    const mainIndexText = baseline.mainIndexText.replace(needle, '/* removed */')
+    assert.notEqual(mainIndexText, baseline.mainIndexText)
+    expectNamedFailure(check({ mainIndexText }), 'CB1 source')
+  }
 })
 
 test('mixed unsupported operations are immutable policy facts', () => {
@@ -1965,4 +1977,38 @@ test('E2E-12: the /.sage/knowledge/wiki/generate local-system runner forwarding 
     check({ mainAppServiceText: dropForward }),
     'the service assembly must forward repoWikiGenerate: createRepoWikiGenerateRunner(options)',
   )
+})
+
+test('E2E-14: auth-lifecycle admission, playbook precheck, edit-drafts/create precheck & zero violations are enforced', () => {
+  const dropAuthHelper = baseline.compositionText.replace(
+    "const blocked = await precheckAuthLifecycleRoute(options, 'auth.login')",
+    'const blocked = undefined',
+  )
+  assert.notEqual(dropAuthHelper, baseline.compositionText)
+  expectNamedFailure(check({ compositionText: dropAuthHelper }), 'login must invoke precheckAuthLifecycleRoute')
+
+  const dropMainAuthPorts = baseline.mainAppServiceText.replace(
+    'authLifecyclePorts: {',
+    '/* dropped */ unusedPorts: {',
+  )
+  assert.notEqual(dropMainAuthPorts, baseline.mainAppServiceText)
+  expectNamedFailure(check({ mainAppServiceText: dropMainAuthPorts }), 'authLifecyclePorts')
+
+  const dropPlaybookHelper = baseline.compositionText.replace(
+    "const blocked = await precheckLocalPlaybookWrite(options, 'playbook.save', request)",
+    'const blocked = undefined',
+  )
+  assert.notEqual(dropPlaybookHelper, baseline.compositionText)
+  expectNamedFailure(check({ compositionText: dropPlaybookHelper }), "savePlaybook must run precheckLocalPlaybookWrite('playbook.save')")
+
+  const dropEditCreatePrecheck = baseline.compositionText.replace(
+    "operation: 'edit-drafts.create',",
+    "operation: 'noop',",
+  )
+  assert.notEqual(dropEditCreatePrecheck, baseline.compositionText)
+  expectNamedFailure(check({ compositionText: dropEditCreatePrecheck }), 'prepareEditDraftCreate must run admitSessionCorePrecheck')
+
+  const reintroducedViolation = JSON.parse(baseline.matrixText)
+  reintroducedViolation.routes.find((r) => r.path === '/.sage/playbook').currentAuthority = { status: 'violation', mode: 'prepare-only-bypass' }
+  expectNamedFailure(check({ matrixText: JSON.stringify(reintroducedViolation) }), '/.sage/playbook')
 })

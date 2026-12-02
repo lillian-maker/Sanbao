@@ -377,7 +377,7 @@ export {
 } from '../session/session-window-bag.js'
 
 /** R17-A (wave 1): one observed page reproduced as structure. Every row carries its observed
- *  label and description verbatim; a row with no wired control answers the honest 即将推出 state.
+ *  label and description verbatim; a row with no wired control answers the honest featureUnavailable state.
  *  ADR-0474 removed the 常规 toggles, so no row in this pane exposes a switch anymore; the only
  *  surviving action is the 扩展管理 → 前往扩展页 cross-page jump. */
 function ObservedGroupsPane({ heading, note, groups, settings, onNavigatePage, runtimeCapabilities }: {
@@ -428,10 +428,10 @@ function ObservedGroupsPane({ heading, note, groups, settings, onNavigatePage, r
               {row.stateLabel !== undefined
                 ? row.stateLabel
                 : settings === undefined
-                  ? DESKTOP_COPY.common.comingSoon
+                  ? DESKTOP_COPY.common.featureUnavailable
                   : isJumpExtension && onNavigatePage !== undefined
                     ? '可用'
-                    : DESKTOP_COPY.common.comingSoon}
+                    : DESKTOP_COPY.common.featureUnavailable}
             </span>
           </li>
         })}
@@ -589,7 +589,7 @@ export function DesktopSettingsView({ controller, credential, modelRoutes, route
                               {...(onNavigatePage === undefined ? {} : { onNavigatePage })}
                               {...(runtimeCapabilities === undefined ? {} : { runtimeCapabilities })}
                               note={extraPage.note} />
-                            : <section className="settings-pane" aria-label={DESKTOP_COPY.common.comingSoon}><p>{DESKTOP_COPY.common.comingSoon}</p></section>}
+                            : <section className="settings-pane" aria-label={DESKTOP_COPY.common.featureUnavailable}><p>{DESKTOP_COPY.common.featureUnavailable}</p></section>}
     </div>
   </div>
 }

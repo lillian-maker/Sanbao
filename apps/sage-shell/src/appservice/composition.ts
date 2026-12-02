@@ -29,6 +29,11 @@ import {
   type MatterGovernanceAdmissionPorts,
   type MatterGovernanceAdmissionResult,
 } from './matter-governance-admission.js'
+import {
+  admitAuthLifecycle,
+  type AuthLifecycleOperation,
+  type AuthLifecyclePorts,
+} from './auth-lifecycle-admission.js'
 import { admitSessionCorePrecheck } from './protected-effect-admission.js'
 import { admitProtectedEffect } from './protected-effect-admission.js'
 import type {
@@ -438,6 +443,7 @@ export interface ServiceOptions {
    *  dispatch path at its pre-025 shape; present makes a valid, unconsumed confirmation the
    *  necessary condition for each external-effect dispatch (the retry probe is not one). */
   readonly actionConfirmations?: ActionConfirmationsWiring
+  readonly authLifecyclePorts?: AuthLifecyclePorts
 }
 
 /** The custody intent a confirmed draft produces; one home so prepare and convert fingerprint
@@ -734,6 +740,60 @@ async function admitDraftCustodyProtectedEffect(
     correlation,
     ports: options.draftCustodyPorts ?? {},
   })
+}
+
+async function precheckLocalPlaybookWrite(
+  options: ServiceOptions,
+  operation: 'playbook.save' | 'playbook.update' | 'playbook.delete',
+  request: unknown,
+): Promise<Response | undefined> {
+  if (options.protectedEffectPorts?.resolveIdentityPolicy !== undefined && options.activeMatterContext?.()?.state === 'active') {
+    const precheck = await admitSessionCorePrecheck({
+      intent: {
+        family: 'session-core',
+        requestId: randomUUID(),
+        operation,
+        candidate: { kind: 'active-session' },
+        payload: request === null ? {} : { ...(request as Record<string, unknown>) },
+      },
+      correlation: options.protectedEffectCorrelation?.() ?? randomUUID(),
+      ports: options.protectedEffectPorts,
+    })
+    if (precheck.state !== 'allowed') {
+      return serviceJson({ state: 'refused', code: protectedEffectFailureCode(precheck) } satisfies PlaybookOutcome, 200)
+    }
+    return undefined
+  }
+  if (options.authLifecyclePorts !== undefined) {
+    const admission = await admitAuthLifecycle({
+      operation,
+      correlation: options.protectedEffectCorrelation?.() ?? randomUUID(),
+      ports: options.authLifecyclePorts,
+    })
+    if (admission.state !== 'admitted') {
+      return serviceJson({ state: 'refused', code: admission.code } satisfies PlaybookOutcome, 200)
+    }
+  }
+  return undefined
+}
+
+async function precheckAuthLifecycleRoute(
+  options: ServiceOptions,
+  operation: Extract<AuthLifecycleOperation, 'auth.login' | 'auth.logout'>,
+): Promise<Response | undefined> {
+  if (options.authLifecyclePorts === undefined) return undefined
+  const admission = await admitAuthLifecycle({
+    operation,
+    correlation: options.protectedEffectCorrelation?.() ?? randomUUID(),
+    ports: options.authLifecyclePorts,
+  })
+  if (admission.state === 'admitted') return undefined
+  return serviceJson({
+    code: admission.code,
+    stage: admission.stage,
+    retryable: admission.retryable,
+    correlation: admission.correlation,
+  }, 200)
 }
 
 /** Ticket 030: classify the main-observed roster once. A failed row keeps its own state and loses
@@ -1714,50 +1774,28 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
       }
       return serviceJson({ state: 'refused', code: protectedEffectFailureCode(await admitSessionCoreProtectedEffect(options, 'preferences.save', { kind: 'active-session' }, { ...request })) } satisfies PreferencesSaveOutcome, 200)
     },
-    /** ADR-0441 / B6: save a Playbook. Saving grants no execution authority. */
+    /** ADR-0441 / B6 + E2E-14: save a Playbook behind active-session precheck or device caller/frame admission. */
     async savePlaybook(request): Promise<Response> {
       const save = options.playbookSave
       if (save === undefined) return serviceJson({ state: 'refused', code: 'playbook-store-unavailable' }, 200)
-      // ADR-0441 / B6: the precheck half of the session-core admission — it decides allow/deny
-      // without dispatching anything, because this route's own store does the write. The
-      // dispatching helper would run an operation this route does not have, and its accepted state
-      // is `dispatched`, not `allowed`.
-      if (options.protectedEffectPorts?.resolveIdentityPolicy !== undefined && options.activeMatterContext?.()?.state === 'active') {
-        const precheck = await admitSessionCorePrecheck({
-          intent: { family: 'session-core', requestId: randomUUID(), operation: 'playbook.save', candidate: { kind: 'active-session' }, payload: request === null ? {} : { ...(request as Record<string, unknown>) } },
-          correlation: options.protectedEffectCorrelation?.() ?? randomUUID(),
-          ports: options.protectedEffectPorts,
-        })
-        if (precheck.state !== 'allowed') return serviceJson({ state: 'refused', code: protectedEffectFailureCode(precheck) } satisfies PlaybookOutcome, 200)
-      }
+      const blocked = await precheckLocalPlaybookWrite(options, 'playbook.save', request)
+      if (blocked !== undefined) return blocked
       return serviceJson(save(request), 200)
     },
-    /** E2E-12: update a saved Playbook in-place behind session-core precheck. */
+    /** E2E-12 + E2E-14: update a saved Playbook in-place behind session-core precheck or device caller/frame admission. */
     async updatePlaybook(request): Promise<Response> {
       const update = options.playbookUpdate
       if (update === undefined) return serviceJson({ state: 'refused', code: 'playbook-store-unavailable' }, 200)
-      if (options.protectedEffectPorts?.resolveIdentityPolicy !== undefined && options.activeMatterContext?.()?.state === 'active') {
-        const precheck = await admitSessionCorePrecheck({
-          intent: { family: 'session-core', requestId: randomUUID(), operation: 'playbook.update', candidate: { kind: 'active-session' }, payload: request === null ? {} : { ...(request as Record<string, unknown>) } },
-          correlation: options.protectedEffectCorrelation?.() ?? randomUUID(),
-          ports: options.protectedEffectPorts,
-        })
-        if (precheck.state !== 'allowed') return serviceJson({ state: 'refused', code: protectedEffectFailureCode(precheck) } satisfies PlaybookOutcome, 200)
-      }
+      const blocked = await precheckLocalPlaybookWrite(options, 'playbook.update', request)
+      if (blocked !== undefined) return blocked
       return serviceJson(update(request), 200)
     },
-    /** E2E-12: remove an idle saved Playbook behind session-core precheck. */
+    /** E2E-12 + E2E-14: remove an idle saved Playbook behind session-core precheck or device caller/frame admission. */
     async deletePlaybook(request): Promise<Response> {
       const remove = options.playbookDelete
       if (remove === undefined) return serviceJson({ state: 'refused', code: 'playbook-store-unavailable' }, 200)
-      if (options.protectedEffectPorts?.resolveIdentityPolicy !== undefined && options.activeMatterContext?.()?.state === 'active') {
-        const precheck = await admitSessionCorePrecheck({
-          intent: { family: 'session-core', requestId: randomUUID(), operation: 'playbook.delete', candidate: { kind: 'active-session' }, payload: request === null ? {} : { ...(request as Record<string, unknown>) } },
-          correlation: options.protectedEffectCorrelation?.() ?? randomUUID(),
-          ports: options.protectedEffectPorts,
-        })
-        if (precheck.state !== 'allowed') return serviceJson({ state: 'refused', code: protectedEffectFailureCode(precheck) } satisfies PlaybookOutcome, 200)
-      }
+      const blocked = await precheckLocalPlaybookWrite(options, 'playbook.delete', request)
+      if (blocked !== undefined) return blocked
       return serviceJson(remove(request), 200)
     },
     /** ADR-0441 / B6: start one run. `started` says the run was recorded, not that it finished. */
@@ -2745,6 +2783,22 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
     },
     async prepareEditDraftCreate(request: { readonly referenceId: string, readonly matterRef: string }): Promise<ProjectionReadValue> {
       const run = options.editDraftPrepareCreate
+      if (run !== undefined && options.protectedEffectPorts?.resolveIdentityPolicy !== undefined) {
+        const precheck = await admitSessionCorePrecheck({
+          intent: {
+            family: 'session-core',
+            requestId: randomUUID(),
+            operation: 'edit-drafts.create',
+            candidate: { kind: 'matter', matterRef: request.matterRef },
+            payload: { referenceId: request.referenceId },
+          },
+          correlation: options.protectedEffectCorrelation?.() ?? randomUUID(),
+          ports: options.protectedEffectPorts,
+        })
+        if (precheck.state !== 'allowed') {
+          return serviceJson({ state: 'refused', code: protectedEffectFailureCode(precheck) }, 200)
+        }
+      }
       const preparation: EditDraftCreatePreparation = run === undefined
         ? { state: 'refused', code: 'edit-draft-unavailable' }
         : await run(request).catch((): EditDraftCreatePreparation => ({ state: 'refused', code: 'edit-draft-create-failed' }))
@@ -3036,10 +3090,14 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
       return serviceJson(state ?? { state: 'unavailable', code: 'matter-link-unavailable', links: [], trail: [] }, 200)
     },
     async login(): Promise<Response> {
+      const blocked = await precheckAuthLifecycleRoute(options, 'auth.login')
+      if (blocked !== undefined) return blocked
       if (options.login !== undefined) return options.login()
       return serviceJson({ auth: 'signed-out' }, 200)
     },
     async logout(): Promise<Response> {
+      const blocked = await precheckAuthLifecycleRoute(options, 'auth.logout')
+      if (blocked !== undefined) return blocked
       if (options.logout !== undefined) return options.logout()
       return serviceJson({ auth: 'signed-out' }, 200)
     },

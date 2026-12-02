@@ -1413,7 +1413,7 @@ describe('the review summary through the real state read (QDR.P16.review.summary
     expect(menuEl?.textContent).toContain('反馈此回复')
     const feedbackItem = Array.from(menuEl?.querySelectorAll<HTMLButtonElement>('button[role="menuitem"]') ?? []).find((b) => b.textContent?.includes('反馈此回复'))!
     await click(feedbackItem)
-    expect(completed.textContent).toContain('反馈未提交：这项功能即将推出。')
+    expect(completed.textContent).toContain('反馈未提交：当前版本未接入该能力。')
 
     // 伪建议 chip 已按 Figma 对齐删除（2026-11-12 composer 重构）；回复操作菜单保留为真实后续动作入口。
     expect(completed.querySelector('.suggestion-chips')).toBeNull()

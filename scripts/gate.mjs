@@ -485,6 +485,7 @@ const CHECKS = [
         capabilityEntryDerivationText: readRepoText('apps/sage-shell/src/main/runtime/capability-entry-derivation.ts'),
         runtimeInventoryProviderText: readRepoText('apps/sage-shell/src/main/runtime/runtime-inventory-provider.ts'),
         publicationBundleText: readRepoText('apps/sage-shell/src/main/runtime/publication-bundle.ts'),
+        authLifecycleAdmissionText: readRepoText('apps/sage-shell/src/appservice/auth-lifecycle-admission.ts'),
       })
     },
   },

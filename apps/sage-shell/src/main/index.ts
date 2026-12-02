@@ -9,7 +9,7 @@ import { readdir, realpath, readFile, stat, access, mkdir } from 'node:fs/promis
 import { constants as fsConstants } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { app, BrowserWindow, dialog, nativeTheme, protocol, shell } from 'electron'
+import { app, BrowserWindow, dialog, nativeTheme, protocol, session, shell } from 'electron'
 import { INITIAL_QUIT_GUARD, classifyQuitMatter, decideQuit, quitPromptCopy, type QuitActivity, type QuitGuardState } from './shell/quit-guard.js'
 import { ensureSageDirectoriesSync, readActiveProfile, resolveSagePaths, type SagePaths } from '../profile/paths.js'
 import { reconcileGenerationPairingAtBoot } from './runtime/generation-remint.js'
@@ -86,6 +86,7 @@ import { activateSafeModeFallback, bindMainWindowResilience, canOfferSafeMode, c
 import { routeSchemeRequest } from './route.js'
 import { FramePolicy } from './shell/frame-policy.js'
 import { verifySageServiceCaller } from './appservice-binding.js'
+import { installSageCallerGate } from './shell/caller-gate.js'
 import { createSageWindow, loadTrustedUrl } from './shell/window.js'
 import { randomBytes, randomUUID } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
@@ -1176,12 +1177,21 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     invalidate: invalidateActiveMatterContext,
   })
 
+  const callerGate = installSageCallerGate(session.defaultSession, () => sageWindow)
+
   protocol.handle(SCHEME, async (request) => {
     const url = new URL(request.url)
     const route = routeSchemeRequest(url)
     if (route.target === 'reject') return Promise.resolve(new Response(null, { status: 404 }))
     if (isSageServicePath(url.pathname)) {
-      const callerBinding = verifySageServiceCaller(url, request, framePolicy)
+      const callerBinding = verifySageServiceCaller(url, request, framePolicy, {
+        readVerifiedOrigin: (req) => callerGate.resolveVerifiedOrigin(req),
+        readActiveSession: () => {
+          const session = vault.identitySession()
+          return session === null ? null : { sessionRef: session.sessionRef }
+        },
+        hasReadPolicy: () => readPolicyFor() !== null,
+      })
       const viewState = toSageViewState(host.readSnapshot())
       const providers = createSageAppServiceProviders({
         viewState,

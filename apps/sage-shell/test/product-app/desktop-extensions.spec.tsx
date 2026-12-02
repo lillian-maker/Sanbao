@@ -113,7 +113,7 @@ describe('the extension-management page and market shell (Loop-Q R11 line A)', (
     expect(items[1]!.textContent).toContain('从扩展市场安装')
     expect(items[1]!.textContent).toContain('前往统一插件市场完成预检与世代持久化安装。')
     await click(items[0] as HTMLElement)
-    expect(statusNote(container).textContent).toBe('导入和创建即将推出，目前可直接在代码文件夹管理本地扩展。')
+    expect(statusNote(container).textContent).toBe('可在扩展市场安装连接器与技能包，或直接在代码文件夹管理本地扩展。')
   })
 
   it('opens the skill add menu with the observed skill wording and the same named refusal (installed.skills.add.open)', async () => {
@@ -129,7 +129,7 @@ describe('the extension-management page and market shell (Loop-Q R11 line A)', (
     expect(items[1]!.textContent).toContain('上传 Skill')
     expect(items[1]!.textContent).toContain('选择包含 SKILL.md 的技能文件夹，仅安装到本机。')
     await click(items[1] as HTMLElement)
-    expect(statusNote(container).textContent).toBe('导入和创建即将推出，目前可直接在代码文件夹管理本地扩展。')
+    expect(statusNote(container).textContent).toBe('可在扩展市场安装连接器与技能包，或直接在代码文件夹管理本地扩展。')
   })
 
   it('shows the skill market shell with sort pair, category row, search and the named not-wired data area, then returns to installed (market.skills.default)', async () => {

@@ -59,6 +59,8 @@ describe('the production assembly forwards every wired family (ticket 033 repair
       activeMatterContext: context,
       selectActiveMatter,
       vault: { ...vault, signOut },
+      callerBinding: { correlation: 'wiring-caller' },
+      framePolicySnapshot: () => ({ generation: 4, ready: true, contaminated: false, contaminationReasons: [] }),
     })
 
     expect((await (await service.readState()).json() as { activeContext: unknown }).activeContext)
@@ -97,6 +99,8 @@ describe('the production assembly forwards every wired family (ticket 033 repair
     const service = assemble({
       vault: { ...vault, signOut, refreshMaterial: () => ({ refreshToken: 'rt-logout' }) },
       adapter: { ...adapter, revokeRefreshToken },
+      callerBinding: { correlation: 'wiring-caller-2' },
+      framePolicySnapshot: () => ({ generation: 1, ready: true, contaminated: false, contaminationReasons: [] }),
     })
     const response = await service.logout()
     expect(revokeRefreshToken).toHaveBeenCalledWith('rt-logout')

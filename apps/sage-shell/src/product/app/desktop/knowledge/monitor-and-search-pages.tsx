@@ -164,7 +164,7 @@ const EXTENSION_ADD_MENUS: Partial<Record<ExtensionKind, { readonly trigger: str
     ],
   },
 }
-const EXTENSION_ADD_NOTE = '导入和创建即将推出，目前可直接在代码文件夹管理本地扩展。'
+const EXTENSION_ADD_NOTE = '可在扩展市场安装连接器与技能包，或直接在代码文件夹管理本地扩展。'
 /** The pane tab → the wire's category key, so the unavailable line can speak the code the
  *  category actually carried (extensions-controller keeps each category's code verbatim). */
 const EXTENSION_CATEGORY_KEY: Record<ExtensionKind, 'plugins' | 'skills' | 'connectors'> = {

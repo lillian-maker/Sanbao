@@ -8,19 +8,17 @@
   },
   "callerBindings": {
     "CB1": {
-      "status": "partial",
+      "status": "complete",
       "symbol": "verifySageServiceCaller",
       "checks": [
         "sage-service-url",
-        "origin-if-present",
-        "frame-not-contaminated"
-      ],
-      "missing": [
         "origin-required",
         "frame-ready",
+        "frame-not-contaminated",
         "active-session",
         "read-policy"
-      ]
+      ],
+      "missing": []
     }
   },
   "routes": [
@@ -948,13 +946,17 @@
       "persistence": "run-local auth vault",
       "runtimeLevel": "L3 live auth seam; identity authority incomplete",
       "runCommand": {
-        "required": true,
+        "required": false,
         "actual": false
+      },
+      "authLifecycleAdmission": {
+        "required": true,
+        "actual": true
       },
       "unsupportedOperations": [],
       "currentAuthority": {
-        "status": "violation",
-        "mode": "auth-special-bypass"
+        "status": "compliant",
+        "mode": "auth-lifecycle-admission-unavailable-first"
       }
     },
     {
@@ -974,13 +976,17 @@
       "persistence": "run-local auth vault",
       "runtimeLevel": "L3 live auth seam; identity authority incomplete",
       "runCommand": {
-        "required": true,
+        "required": false,
         "actual": false
+      },
+      "authLifecycleAdmission": {
+        "required": true,
+        "actual": true
       },
       "unsupportedOperations": [],
       "currentAuthority": {
-        "status": "violation",
-        "mode": "auth-special-bypass"
+        "status": "compliant",
+        "mode": "auth-lifecycle-admission-unavailable-first"
       }
     },
     {
@@ -1305,13 +1311,13 @@
       "persistence": "run-local confirmation store",
       "runtimeLevel": "L3 local confirmation seam",
       "runCommand": {
-        "required": true,
+        "required": false,
         "actual": false
       },
       "unsupportedOperations": [],
       "currentAuthority": {
-        "status": "violation",
-        "mode": "prepare-only-bypass"
+        "status": "compliant",
+        "mode": "protected-effect-admission-unavailable-first"
       },
       "protectedAdmission": {
         "required": true,
@@ -1335,13 +1341,13 @@
       "persistence": "run-local draft store read plus a non-persisted utility session",
       "runtimeLevel": "L3 local read plus one bounded model turn",
       "runCommand": {
-        "required": true,
+        "required": false,
         "actual": false
       },
       "unsupportedOperations": [],
       "currentAuthority": {
-        "status": "violation",
-        "mode": "prepare-only-bypass"
+        "status": "compliant",
+        "mode": "protected-effect-admission-unavailable-first"
       },
       "protectedAdmission": {
         "required": true,
@@ -2081,13 +2087,17 @@
       "persistence": "Sage-owned playbooks/playbooks.json and playbooks/runs.json (0600, atomic rename); a run records that it started and never claims completion",
       "runtimeLevel": "L4 local device state",
       "runCommand": {
-        "required": true,
+        "required": false,
         "actual": false
+      },
+      "protectedAdmission": {
+        "required": true,
+        "actual": true
       },
       "unsupportedOperations": [],
       "currentAuthority": {
-        "status": "violation",
-        "mode": "prepare-only-bypass"
+        "status": "compliant",
+        "mode": "protected-effect-admission-unavailable-first"
       }
     },
     {
@@ -2564,17 +2574,21 @@
       "persistence": "run-local edit-draft store",
       "runtimeLevel": "L3 local edit seam; source read prepares privately, main commits after post-read freshness and a synchronous scope recheck; complete protected command authority remains unavailable",
       "runCommand": {
-        "required": true,
+        "required": false,
         "actual": false
       },
       "sourceReadAdmission": {
         "required": true,
         "actual": true
       },
+      "protectedAdmission": {
+        "required": true,
+        "actual": true
+      },
       "unsupportedOperations": [],
       "currentAuthority": {
-        "status": "violation",
-        "mode": "protected-effect-source-read-admitted"
+        "status": "compliant",
+        "mode": "protected-effect-source-read-and-precheck-admitted"
       }
     },
     {

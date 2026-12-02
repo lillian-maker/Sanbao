@@ -128,7 +128,7 @@ describe('automation run ledger (R11)', () => {
     expect(calls[2]).toEqual({ operation: 'run-now', definitionId: 'automation-1' })
     const ranNotice = container.querySelector('.automation-runs-panel p[role="status"]')?.textContent ?? ''
     // B3: the run reason is named in the user's words; the raw code stays in the run ledger rows.
-    expect(ranNotice).toBe('已记录一次运行：跳过，这项功能即将推出')
+    expect(ranNotice).toBe('已记录一次运行：跳过，当前版本未接入该能力')
     expect(ranNotice).not.toContain('成功')
     expect(onAutomationChanged).toHaveBeenCalledTimes(3)
   })

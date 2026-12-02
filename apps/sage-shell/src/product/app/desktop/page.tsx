@@ -755,7 +755,7 @@ export function DesktopPage({
             {...(state.kind === 'read' && state.readoutDiagnostics !== undefined ? { diagnostics: state.readoutDiagnostics } : {})}
             onBack={() => navigate('新任务')} onNavigatePage={(target) => navigate(target)}
             {...(accountRead.kind === 'read' ? { account: { auth: accountRead.state.auth, busy: accountBusy, onAction: actOnAccount, onRefresh: refreshAccount } } : {})} />
-                : <section className="welcome-content outstanding-feature"><h1>{page}</h1><p>{DESKTOP_COPY.common.comingSoon}</p>
+                : <section className="welcome-content outstanding-feature"><h1>{page}</h1><p>{DESKTOP_COPY.common.featureUnavailable}</p>
                   <button className="text-button" onClick={() => navigate('新任务')}>{DESKTOP_COPY.common.backHome}</button></section>}
         {composerSurface ? <SessionComposerSlot draft={draft} changeDraft={changeDraft} notice={notice} setNotice={setNotice} navigate={navigate}
           busy={busy} uncertain={uncertain} hasSession={session !== undefined && !composing}

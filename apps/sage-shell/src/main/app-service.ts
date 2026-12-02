@@ -102,15 +102,21 @@ function createProjectionReadRunner(options: SageAppServiceOptions): ProjectionR
             : { state: 'allowed' as const, value: { bindingRef: binding.correlation } },
           verifyIdentitySession: async () => {
             const session = options.vault.identitySession()
-            return session === null
-              ? { state: 'unavailable' as const }
-              : { state: 'allowed' as const, value: { sessionRef: session.sessionRef } }
+            if (session === null) return { state: 'unavailable' as const }
+            if (binding?.sessionRef !== undefined && (binding.sessionRef === null || session.sessionRef !== binding.sessionRef)) {
+              return { state: 'unavailable' as const }
+            }
+            return { state: 'allowed' as const, value: { sessionRef: session.sessionRef } }
           },
           verifyFrame: async () => {
             const frame = options.framePolicySnapshot?.()
-            return frame === undefined || !frame.ready || frame.contaminated
-              ? { state: 'unavailable' as const }
-              : { state: 'allowed' as const, value: { frameGeneration: frame.generation } }
+            if (frame === undefined || !frame.ready || frame.contaminated) {
+              return { state: 'unavailable' as const }
+            }
+            if (binding?.frameGeneration !== undefined && frame.generation !== binding.frameGeneration) {
+              return { state: 'unavailable' as const }
+            }
+            return { state: 'allowed' as const, value: { frameGeneration: frame.generation } }
           },
           read: async () => {
             const value = await read(null)
@@ -145,6 +151,9 @@ function createProjectionReadRunner(options: SageAppServiceOptions): ProjectionR
             return { state: 'unavailable' as const }
           }
           if (identitySession.sessionRef !== snapshot.sessionRef) return { state: 'stale' as const }
+          if (binding.sessionRef !== undefined && (binding.sessionRef === null || identitySession.sessionRef !== binding.sessionRef)) {
+            return { state: 'unavailable' as const }
+          }
           return {
             state: 'allowed' as const,
             value: {
@@ -158,6 +167,7 @@ function createProjectionReadRunner(options: SageAppServiceOptions): ProjectionR
           }
         },
         authorizeRead: async ({ operation, initialContext }) => {
+          if (options.callerBinding?.readPolicyBound === false) return { state: 'unavailable' as const }
           const decision = await options.authorizeProjectionRead?.({
             sessionRef: initialContext.sessionRef,
             matterId: initialContext.matterRef,
@@ -187,6 +197,7 @@ function createProjectionReadRunner(options: SageAppServiceOptions): ProjectionR
             || snapshot.contextGeneration !== initialContext.contextGeneration
             || snapshot.frameGeneration !== initialContext.frameGeneration
             || snapshot.frameGeneration !== frame.generation
+            || (options.callerBinding?.frameGeneration !== undefined && frame.generation !== options.callerBinding.frameGeneration)
             || snapshot.actorScopeRef !== readPolicy.actorScopeRef
           ) return { state: 'stale' as const }
 
@@ -1384,6 +1395,17 @@ export function createSageAppServiceProviders(options: SageAppServiceOptions): S
     protectedEffectPorts: sessionCoreAssembly.ports,
     matterGovernancePorts: sessionCoreAssembly.matterPorts,
     draftCustodyPorts: sessionCoreAssembly.draftPorts,
+    authLifecyclePorts: {
+      verifyCaller: async () => options.callerBinding === undefined || options.callerBinding === null
+        ? { state: 'unavailable' as const }
+        : { state: 'allowed' as const, value: { bindingRef: options.callerBinding.correlation } },
+      verifyFrame: async () => {
+        const frame = options.framePolicySnapshot?.()
+        return frame === undefined || !frame.ready || frame.contaminated
+          ? { state: 'unavailable' as const }
+          : { state: 'allowed' as const, value: { frameGeneration: frame.generation } }
+      },
+    },
     ...(sessionCoreAssembly.prepareSessionPrompt === undefined
       ? {}
       : { prepareSessionPrompt: sessionCoreAssembly.prepareSessionPrompt }),

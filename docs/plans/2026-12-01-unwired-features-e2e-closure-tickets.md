@@ -187,12 +187,14 @@ adr: ADR-0590
   2. 收件行获得键盘焦点时支持 `E` 交给专家、`#` 忽略（归档或标已读），严格避开输入框聚焦态。
 - **验收判据**：键盘集成测试验证 IME 组合期零误触、`@`/`#`/`E`/`#` 100% 与快捷键说明一致。
 
-### E2E-14 · 6 条 `violation` 路由 + `CB1` 收口与全域回归门禁
+### E2E-14 · 6 条 `violation` 路由 + `CB1` 收口与全域回归门禁 · **done**（`Wave 2F 第二批 / ADR-0607`）
+- **状态**：`done`（2026-12-02 落地主进程独占 `webRequest` [caller-gate.ts](../../apps/sage-shell/src/main/shell/caller-gate.ts)、纯内核 [auth-lifecycle-admission.ts](../../apps/sage-shell/src/appservice/auth-lifecycle-admission.ts)、补全 [appservice-binding.ts](../../apps/sage-shell/src/main/appservice-binding.ts) `CB1` 六项校验与 [app-service.ts](../../apps/sage-shell/src/main/app-service.ts) 一致性核验，清空 [route-authority-matrix.json](../../apps/sage-shell/src/appservice/route-authority-matrix.json) 6 条 `violation` 路由，清除全部 `'即将推出'` 硬编码并合入 [sage-product-boundary.mjs](../../scripts/gates/sage-product-boundary.mjs) 阻塞门禁；全量 `test:electron` `11/11`、全量 Vitest `431/431` 与 `pnpm run gate` 通过；单独 6 主题截图/axe 巡检与 `pnpm run gate:full` 见后续包体瘦身 Option C，标注 `未运行`）
 - **映射条目**：A14 + 全量验收（Bucket A/B/D/E）
 - **前置依赖**：`E2E-06`–`E2E-13`、`ADR-0588` `MKB-05/06`、`ADR-0589` `SUI-10`
 - **涉及文件**：
-  - 修改：[route-skeleton.ts](../../apps/sage-shell/src/appservice/route-skeleton.ts)、[route-authority-matrix.json](../../apps/sage-shell/src/appservice/route-authority-matrix.json)、`verifySageServiceCaller` 相关授权文件
-  - 新增门禁检查：`scripts/gates/`（校验未登记硬编码 `即将推出` 与 0 `violation`）
+  - 新建：[caller-gate.ts](../../apps/sage-shell/src/main/shell/caller-gate.ts)、[auth-lifecycle-admission.ts](../../apps/sage-shell/src/appservice/auth-lifecycle-admission.ts)、[e2e14-route-authority-cb1-gate.spec.ts](../../apps/sage-shell/test/e2e14-route-authority-cb1-gate.spec.ts)
+  - 修改：[contracts.ts](../../apps/sage-shell/src/appservice/contracts.ts)、[composition.ts](../../apps/sage-shell/src/appservice/composition.ts)、[route-authority-matrix.json](../../apps/sage-shell/src/appservice/route-authority-matrix.json)、[appservice-binding.ts](../../apps/sage-shell/src/main/appservice-binding.ts)、[app-service.ts](../../apps/sage-shell/src/main/app-service.ts)、[main/index.ts](../../apps/sage-shell/src/main/index.ts)、[sage-fixture-projection-probe.mjs](../../apps/sage-shell/test/support/sage-fixture-projection-probe.mjs)、[copy-catalog.ts](../../apps/sage-shell/src/product/app/desktop/ui/copy-catalog.ts)、[reason-copy.ts](../../apps/sage-shell/src/product/app/desktop/ui/reason-copy.ts) 等 UI 清理文件
+  - 修改门禁：[sage-route-authority.mjs](../../scripts/gates/sage-route-authority.mjs)、[sage-route-authority.test.mjs](../../scripts/gates/sage-route-authority.test.mjs)、[sage-product-boundary.mjs](../../scripts/gates/sage-product-boundary.mjs)、[sage-product-boundary.test.mjs](../../scripts/gates/sage-product-boundary.test.mjs)、[gate.mjs](../../scripts/gate.mjs)
 - **改动范围**：
   1. 将 `GET /.sage/login`、`POST /.sage/logout`、`POST /.sage/draft/prepare-confirm`、`POST /.sage/draft/kickoff-plan`、`POST /.sage/playbook`、`POST /.sage/edit-drafts/create` 纳入完整前置准入与权限矩阵，补齐 `CB1` 缺失的 4 项校验。
   2. 跑通全仓门禁、包体积校准、6 主题 × 亮暗双密度截图巡检与无障碍扫描。

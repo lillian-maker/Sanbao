@@ -13,6 +13,9 @@ import type {
 
 export interface CallerBinding {
   readonly correlation: string
+  readonly frameGeneration?: number
+  readonly sessionRef?: string | null
+  readonly readPolicyBound?: boolean
 }
 
 /** CTX-01B: the only active-context facts that may leave Electron main. Actor identity, login

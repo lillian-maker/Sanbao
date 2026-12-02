@@ -9,7 +9,7 @@
  * this repo on 2026-10-21.
  *
  * The structures are read-only reproductions: a row with no Sage machinery renders its observed
- * label and description with an honest 即将推出 state — no fabricated values, no action entry.
+ * label and description with an honest 未开放 state — no fabricated values, no action entry.
  * Write paths land in their own named batches (T13 sub-batches).
  */
 

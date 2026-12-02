@@ -589,9 +589,13 @@ test('B1-4: an unrecognized evidence schema carrying a stale artifact.sha256 is 
 // the authority matrix calls a violation.
 test('a verified Application Service over a violation route fails', () => {
   const authority = JSON.parse(readFileSync(join(repoRoot, ROUTE_MATRIX_REL_PATH), 'utf8'))
-  const violation = authority.routes.find((route) => route.currentAuthority?.status === 'violation')
-  assert.ok(violation, 'the authority matrix must carry a violation route for this negative')
-  const key = `${violation.method} ${violation.path}`
+  // E2E-14 (ADR-0607) retired all live violation routes; synthesize one on this in-memory copy
+  // so the cross-check negative control stays active without reintroducing live matrix debt.
+  const target = authority.routes.find((route) => route.currentAuthority?.status === 'violation')
+    ?? authority.routes[0]
+  assert.ok(target, 'the authority matrix must carry at least one route for this negative')
+  target.currentAuthority = { status: 'violation', mode: 'synthetic-selftest-violation' }
+  const key = `${target.method} ${target.path}`
 
   const matrix = clone()
   const row = matrix.states.find((state) => state.delivery.applicationService.status !== 'verified')

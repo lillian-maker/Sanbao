@@ -76,7 +76,7 @@ const REASON_FAMILIES: readonly { readonly match: RegExp, readonly cause: string
   { match: /invalid|grammar|too-long|too-large|empty|malformed|unsupported|unparseable/u, cause: '填写内容不符合格式要求，请检查后再试' },
   { match: /mgt-advisory-only-unattended-forbidden/u, cause: '管理层专家仅用于顾问会话，不能用于自动执行或后台流程' },
   { match: /denied|forbidden|policy|not-allowed|unauthor|permission/u, cause: '当前账号没有操作权限' },
-  { match: /not-wired|unwired|not-implemented/u, cause: '这项功能即将推出' },
+  { match: /not-wired|unwired|not-implemented/u, cause: '当前版本未接入该能力' },
   { match: /no-playbook/u, cause: '还没有绑定协作流程' },
   { match: /expert-preset/u, cause: '这位专家尚未准备就绪，暂时无法对话' },
   { match: /unavailable|unreachable|offline|provider-failed|failed/u, cause: '服务暂时连不上，请稍后重试' },
