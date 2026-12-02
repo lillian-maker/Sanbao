@@ -96,3 +96,16 @@ Sage 是任务型产品界面。界面服务于「交办一件事并看到结果
 
 - **实跑视觉巡检（[capture-sui10-wsx09-visual.mjs](scripts/capture-sui10-wsx09-visual.mjs)）**：在隔离 Electron 窗口实测 `6` 风格 × `light/dark` × `comfortable/compact` × `800/1024/1440px`（`72` 单元 / `864` 次 12 主页检查 + `90` 次 15 设置面板检查 + `6` 二级页），零控制台报错、零失败请求、零横向溢出、Level 1 普通卡片 `box-shadow: none`、非首页页面 H1 全为 `20px`；同步完成 `WSX-09` `10` 帧 × `light/dark` 共 `20` 张 `1440×900` 截图与 `png-content-probe.mjs` 像素核验。
 - **视觉实检修正**：修正在 `@media (max-width: 860px)` 之后被后续基础规则覆写的 `52px` 窄侧栏行字体与置顶任务/头像收敛（[styles-lifecycle.ts](src/product/app/desktop/styles-lifecycle.ts)），并补全通用弹窗默认内边距（[styles.ts](src/product/app/desktop/styles.ts)）与工作区接入/编辑名称输入框 `.sg-field` 样式（[styles-workspace.ts](src/product/app/desktop/workspace/styles-workspace.ts)）；构建产物 `desktop-bundle.js` 收敛为 `5,489,978` 字节（`<= 5,495,000`）。
+
+## 2026-12-02 · Wave 2E CUX-11 会话动态面实窗视觉总验（ADR-0600）
+
+- **代码补口（S8 字形收敛与 Frame `761:2` 额度 Dock）**：清理 [composer-context-extras.tsx](src/product/app/desktop/composer/composer-context-extras.tsx) 4 处与 [composer-knowledge-chips.tsx](src/product/app/desktop/composer/composer-knowledge-chips.tsx) 1 处删除按钮上的字面 `×` 为 `<Icon name="close" size={12} />`；在 [session-composer-slot.tsx](src/product/app/desktop/session/session-composer-slot.tsx) 与 [page.tsx](src/product/app/desktop/page.tsx)（`783` 行）接线 `usage` 到 Frame `761:2` 额度耗尽 Dock 态，并在 [cux-phase-b-main-column.spec.tsx](test/product-app/cux-phase-b-main-column.spec.tsx) 锁定静态字符图标防回流断言。
+- **实窗视觉巡检（[capture-cux11-visual.mjs](scripts/capture-cux11-visual.mjs)）**：在隔离 `Electron BrowserWindow` 验证 `36` 项场景（`34` 个当前可实窗到达的 audit-04 帧 + `CUX-10-fold` + `CUX-10-empty`）、输出 `12` 张 `1440×900` / `880×600` / `800×900` 截图（`nonBlackRatio=1`）及 `16` 项多维矩阵检查（`6` 风格 × `light`/`dark` × `4` 视口 + `prefers-reduced-motion`），实测 `consoleErrorCount=0`、`failedLoadCount=0`。
+- **实窗首拍暴露并根治的 6 项 UI/CSS 缺陷（不触碰 pinned `styles-overhaul.ts` 选择器，统一在 [styles-session.ts](src/product/app/desktop/session/styles-session.ts) `99` 行收口）**：
+  1. 修复 `@media (min-width: 1101px)` 以下窄屏带 `preview-open` 时 `.home-composer` 被缩窄与 `.composer-bindings` 溢出边框（加 `flex-wrap: wrap` 并按视口对齐 `.home-composer--session`）。
+  2. 将 [session-message-items.tsx](src/product/app/desktop/session/session-message-items.tsx) 用户消息操作区收拢为横向 `.user-message-actions`。
+  3. 修正 `.artifact-rail-tabs` 6-Tab 横向溢出裁切与桌面端输入舱和右栏/侧聊抽屉重叠问题，预览标签改为省略号整行收容。
+  4. 合并 Frame `761:2` `.sage-action-dock[data-dock-kind="quota"]` 内嵌 `.sage-quota-card` 双框边界，消除双边框叠压。
+  5. 隐藏 `.approval-scope-panel > summary` 与 `.sage-tech-detail.rail-thread-tool > summary` 原生三角标记，消除与 `<Icon>` 双箭头重复。
+  6. 调整 `.sage-side-chat-drawer` 在 `300px` 窄右栏下的纵向排版与全宽输入框。
+- **诚实边界**：`11` 帧诚实延迟（`2273:2` 待 `CUX-14`；`2736:*`/`2777:*`/`3311:4118` 10 态用量估算帧待后端服务）；`Sanbao#1` 真机审批续跑与 [surface-map.json](../../docs/specs/2026-11-26-billing-accounts-desktop-surface-map.json)（`BR-03`）保持待解锁；`desktop-bundle.js` 实测 `5,542,380` 字节（JS `2,011,466` + 头像 `697,545` + 字体 `2,756,836`），头像/字体包体瘦身专项延后至全部 Wave 2E/2F 票据完成后执行。

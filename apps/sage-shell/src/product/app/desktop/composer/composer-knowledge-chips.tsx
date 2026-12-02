@@ -122,7 +122,7 @@ export function ComposerKnowledgeChips({ items, onToggleBase }: {
             : '本地'}
         </small>
         <button type="button" aria-label={`移除知识库 ${item.name}`}
-          onClick={() => onToggleBase(item.baseId, false)}>×</button>
+          onClick={() => onToggleBase(item.baseId, false)}><Icon name="close" size={12} /></button>
       </span>
     ))}
   </>

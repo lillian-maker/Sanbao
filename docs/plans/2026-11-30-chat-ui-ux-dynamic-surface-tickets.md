@@ -177,9 +177,9 @@ Phase C（实时与跨会话波 · L2 串行合入）：
 
 ---
 
-## 2. Phase B · 主列切换与 45 帧合并波（[ADR-0599](../adr/ADR-0599.md) 已完成 `CUX-08`–`10`；`CUX-11` 待执行）
+## 2. Phase B · 主列切换与 45 帧合并波（[ADR-0599](../adr/ADR-0599.md) 完成 `CUX-08`–`10`；[ADR-0600](../adr/ADR-0600.md) 完成 `CUX-11` 34 帧实窗总验）
 
-> **推进状态**：`CUX-08`–`10`（代码与单测/探针）已于 2026-12-02 按 [ADR-0599](../adr/ADR-0599.md) 完成；`surface-map.json` 依 `BR-03` 锁定暂不翻绿，`Sanbao#1` 真机审批续跑与 45 帧实窗总验留待 `CUX-11` 及后续合入后补验。
+> **推进状态**：`CUX-08`–`10`（代码与单测/探针）已于 2026-12-02 按 [ADR-0599](../adr/ADR-0599.md) 完成并推送（`6277c0c60`）；`CUX-11` 已按 [ADR-0600](../adr/ADR-0600.md) 在隔离 Electron 窗口完成 34 个可达 audit-04 帧 + 2 项 `CUX-10` 场景与 16 项风格/视口矩阵验收并修复 6 项真实 UI/CSS 视觉缺陷；余下 `11` 帧（`2273:2` 待 `CUX-14`、`2736:*`/`2777:*`/`3311:4118` 10 态估算待后端）、`Sanbao#1` 真机审批续跑与 `surface-map.json`（`BR-03`）保持诚实待验。
 
 ### CUX-08 · 主列一次性切换 `session-main-column.tsx` 与 Action Dock / 输入舱合流（`M1` · 已完成 `done` · 2026-12-02）
 
@@ -222,19 +222,19 @@ Phase C（实时与跨会话波 · L2 串行合入）：
 - **锁点**：L3。
 - **停止条件**：分页加载导致用户正在阅读位置跳回底部或顶部。
 
-### CUX-11 · 包体预算核验、全量 45 帧 × 6 风格 × 空闲渲染终验
+### CUX-11 · 包体预算核验、全量 45 帧 × 6 风格 × 空闲渲染终验（`partial / visual-verified-awaiting-br03-sanbao1` · 2026-12-02）
 
 - **依赖**：CUX-08、CUX-09、CUX-10。
 - **对应**：规格 §2（S8–S12）、§8.2、§8.3、§9。
-- **包体预算注记（2026-12-02 · [ADR-0599](../adr/ADR-0599.md) D3）**：依据用户裁决，已暂时解除 `5,495,000` 字节硬门禁，当前 `desktop-bundle.js` 实测 `5,538,451` 字节（`bundle 2,007,579` + `avatars 697,545` + `fonts 2,756,836` + 封装）；后续专项完成 `SAGE_EXPERT_AVATARS` 与 `SAGE_FONT_FILES` 体积占比瘦身后重建包体预算门禁。45 帧实窗多风格截图总验、`Sanbao#1` 真机补验及 `surface-map.json` 状态翻绿待下一批执行。
-
-- **依赖**：CUX-08、CUX-09、CUX-10。
-- **对应**：规格 §2（S8–S12）、§8.2、§8.3、§9。
-- **允许文件**：`apps/sage-shell/scripts/build-renderer.mjs`（仅在实测超过 `5,430,000` 且已签认独立预算 ADR 时更新常量）、`docs/specs/2026-11-26-billing-accounts-desktop-surface-map.json`（更新 audit 04 45 帧 `implementation`/`verification` 状态）、`docs/notes/implemented/surface/`（实施留痕 Note）。
+- **允许文件**：`apps/sage-shell/scripts/build-renderer.mjs`、`apps/sage-shell/scripts/capture-cux11-visual.mjs`（新）、`docs/specs/2026-11-26-billing-accounts-desktop-surface-map.json`（待 `BR-03` 解锁）、`docs/notes/implemented/surface/2026-12-02-cux11-session-visual-signoff.md`（新）。
+- **交付证据（[ADR-0600](../adr/ADR-0600.md)）**：
+  1. **S8 字形与 Frame `761:2` 额度 Dock 接线**：清理 [composer-context-extras.tsx](../../apps/sage-shell/src/product/app/desktop/composer/composer-context-extras.tsx) 4 处与 [composer-knowledge-chips.tsx](../../apps/sage-shell/src/product/app/desktop/composer/composer-knowledge-chips.tsx) 1 处删除按钮字面 `×`；将 `usage` 接入 [session-composer-slot.tsx](../../apps/sage-shell/src/product/app/desktop/session/session-composer-slot.tsx) 与 [page.tsx](../../apps/sage-shell/src/product/app/desktop/page.tsx)（`783` 行）并在 [cux-phase-b-main-column.spec.tsx](../../apps/sage-shell/test/product-app/cux-phase-b-main-column.spec.tsx) 增加测试与字面符号禁止回流静态扫描。
+  2. **隔离 Electron 实窗视觉验收与 6 项 UI/CSS 缺陷修复**：[capture-cux11-visual.mjs](../../apps/sage-shell/scripts/capture-cux11-visual.mjs) 实证 `36` 场景（`34` 个可达 audit-04 帧 + `CUX-10-fold` + `CUX-10-empty`）、`12` 张截图（`nonBlackRatio=1`）及 `16` 项多维矩阵检查（6 风格 × 亮暗 × 4 视口 + `prefers-reduced-motion`），`consoleErrorCount=0`、`failedLoadCount=0`；在 [session-message-items.tsx](../../apps/sage-shell/src/product/app/desktop/session/session-message-items.tsx) 与 [styles-session.ts](../../apps/sage-shell/src/product/app/desktop/session/styles-session.ts)（`99 <= 240` 行）根治窄屏/桌面输入舱对齐、用户操作横排、右栏 6-Tab 换行省略、Frame `761:2` 单框化、`<details>` 原生箭头去重及 `SideChatDrawer` 窄栏排版；`desktop-bundle.js` 实测 `5,542,380` 字节（`bundle 2,011,466` + `avatars 697,545` + `fonts 2,756,836`）。
+  3. **诚实延迟项（保持 `partial` 边界）**：`2273:2`（待 `CUX-14`）、`2736:*`/`2777:*`/`3311:4118` 10 态用量估算帧（待后端估算服务）、`Sanbao#1` 真机审批续跑与 [surface-map.json](../specs/2026-11-26-billing-accounts-desktop-surface-map.json)（`BR-03` 锁定未改）保持待后续解封后补验。
 - **实施方案**：
-  1. 实跑 `pnpm --dir apps/sage-shell build` 读取删除旧块后的真实 `desktop-bundle.js` 字节数：若 `<= 5,430,000` 直接收口；若超限则依据 [ADR-0547](../adr/ADR-0547.md) 先例另立预算 ADR 上调至 `5,460,000` 字节。
-  2. 在隔离 Electron 实例对 `BR-08` audit 04 全 45 帧（涵盖 6 套视觉风格、亮暗双模式、`880×600` / `1024×900` / `1440×900`、`prefers-reduced-motion`）逐帧截图核验，验证零横向溢出与 60s 空闲 `productFrames <= 2`。
-  3. 登记审批应答链真机测试结果：若 `Sanbao#1` 仍未合入，明确标注「Action Dock 审批交互组件单测全绿，真机端到端审批续跑待 `Sanbao#1` 修复后补验」。
+  1. 实跑 `pnpm --dir apps/sage-shell run build` 记录分项字节（包体预算门禁已按 [ADR-0599](../adr/ADR-0599.md) D3 暂缓，头像/字体瘦身延后至 Wave 2E/2F 全部票据完成后执行）。
+  2. 在隔离 Electron 实例对可达 audit-04 帧（涵盖 6 套视觉风格、亮暗双模式、`800×900` / `880×600` / `1024×900` / `1440×900`、`prefers-reduced-motion`）截图核验并验证 `sage-idle-render` `productFrames <= 2`。
+  3. 对不可到达帧与 `Sanbao#1` 如实登记未就绪状态与待补验清单。
 - **Red → Green**：全单测 + `pnpm run gate:full` 退出码 `0`（`sage-idle-render` 通过），45 帧除已登记 `Sanbao#1` 条款外零阻塞缺口。
 - **锁点**：L4。
 - **停止条件**：用 mock 绿冒充真机审批闭环，或未达 60s 空闲帧标准。

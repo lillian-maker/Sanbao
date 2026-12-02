@@ -1,4 +1,6 @@
 /** @vitest-environment jsdom */
+import { readdirSync, readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -344,5 +346,68 @@ describe('CUX Phase B Main Column, Action Dock & Right Rail Switchover', () => {
       agentPreset: 'nonexistent-expert-id',
     }))
     expect(unmatchedEmpty.querySelector('.session-empty .welcome-suggestions')).toBeNull()
+  })
+
+  it('CUX-11: renders Frame 761:2 quota-exhausted Action Dock in SessionComposerSlot and keeps S8 button glyphs zero across session/composer', () => {
+    const modelRoutesController = createModelRoutesController({
+      refresh: () => {},
+      navigateToSettings: () => {},
+    })
+    const baseSlotProps = {
+      draft: '保留草稿',
+      changeDraft: () => {},
+      notice: null,
+      setNotice: () => {},
+      navigate: () => {},
+      busy: false,
+      uncertain: false,
+      hasSession: true,
+      canSubmit: true,
+      executing: false,
+      paused: false,
+      contextUsage: null,
+      matterRef: 'matter:quota',
+      onAction: () => {},
+      modelRoutesController,
+      onConfigureModels: () => {},
+      onOpenBilling: () => {},
+    }
+
+    // 1. remaining: 0 with total: 100 -> renders Frame 761:2 quota-exhausted Action Dock
+    const exhausted = mountNode(createElement(SessionComposerSlot, {
+      ...baseSlotProps,
+      usage: { state: 'read', plan: { remaining: 0, total: 100 }, resources: { remaining: 50, total: 100 }, readAt: '2026-12-02T00:00:00Z' },
+    }))
+    expect(exhausted.querySelector('[data-frame="761:2"]')).not.toBeNull()
+    expect(exhausted.querySelector('textarea')).toBeNull()
+
+    // 2. total: 0 is unknown rather than exhausted (ADR-0447 usage-alert invariant) -> keeps Composer
+    const unknownQuota = mountNode(createElement(SessionComposerSlot, {
+      ...baseSlotProps,
+      usage: { state: 'read', plan: { remaining: 0, total: 0 }, resources: { remaining: 0, total: 0 }, readAt: '2026-12-02T00:00:00Z' },
+    }))
+    expect(unknownQuota.querySelector('[data-frame="761:2"]')).toBeNull()
+    expect(unknownQuota.querySelector('textarea')).not.toBeNull()
+
+    // 3. remaining: 10 with total: 100 -> keeps Composer
+    const healthyQuota = mountNode(createElement(SessionComposerSlot, {
+      ...baseSlotProps,
+      usage: { state: 'read', plan: { remaining: 10, total: 100 }, resources: { remaining: 10, total: 100 }, readAt: '2026-12-02T00:00:00Z' },
+    }))
+    expect(healthyQuota.querySelector('[data-frame="761:2"]')).toBeNull()
+    expect(healthyQuota.querySelector('textarea')).not.toBeNull()
+
+    // 4. S8 static scan: zero literal character glyph buttons in session/ and composer/
+    const glyphRe = />[⑂⋯▾▸‹›↓↑×]<\/button>/u
+    const hits: string[] = []
+    for (const relDir of ['../../src/product/app/desktop/session', '../../src/product/app/desktop/composer']) {
+      const dirPath = fileURLToPath(new URL(relDir, import.meta.url))
+      for (const fileName of readdirSync(dirPath)) {
+        if (!fileName.endsWith('.tsx')) continue
+        const text = readFileSync(`${dirPath}/${fileName}`, 'utf8')
+        if (glyphRe.test(text)) hits.push(fileName)
+      }
+    }
+    expect(hits).toEqual([])
   })
 })

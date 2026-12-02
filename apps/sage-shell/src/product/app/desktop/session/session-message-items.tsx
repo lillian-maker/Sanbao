@@ -252,19 +252,21 @@ export function UserMessageItem({
         {memoryRecallFailed ? '记忆召回失败：本机索引不可用' : `本次召回记忆 ${String(memoryRecallCount)} 条`}
       </div>
       : null}
-    {messageRef !== null && !editing
-      ? <button type="button" className="text-button" aria-label={`编辑消息「${excerpt}」`} disabled={busy} onClick={() => { setDraft(latestVersion?.text ?? text); setEditing(true) }}>编辑</button>
-      : null}
-    {messageRef !== null && onToggleFlag !== undefined
-      ? <button type="button" className="text-button" data-message-flag={flagged ? 'on' : 'off'}
-        aria-label={flagged ? `取消标记消息「${excerpt}」` : `标记消息「${excerpt}」为重要`}
-        disabled={busy}
-        onClick={() => {
-          setBusy(true)
-          void onToggleFlag().then((message) => { showNote(message); setBusy(false) }, () => { showNote('标记结果未知——请核对后重试。'); setBusy(false) })
-        }}>{flagged ? '取消重要' : '标为重要'}</button>
-      : null}
-    {flagged ? <MessageFlagBadge /> : null}
+    {(messageRef !== null && (!editing || onToggleFlag !== undefined)) || flagged ? <div className="user-message-actions">
+      {messageRef !== null && !editing
+        ? <button type="button" className="text-button" aria-label={`编辑消息「${excerpt}」`} disabled={busy} onClick={() => { setDraft(latestVersion?.text ?? text); setEditing(true) }}>编辑</button>
+        : null}
+      {messageRef !== null && onToggleFlag !== undefined
+        ? <button type="button" className="text-button" data-message-flag={flagged ? 'on' : 'off'}
+          aria-label={flagged ? `取消标记消息「${excerpt}」` : `标记消息「${excerpt}」为重要`}
+          disabled={busy}
+          onClick={() => {
+            setBusy(true)
+            void onToggleFlag().then((message) => { showNote(message); setBusy(false) }, () => { showNote('标记结果未知——请核对后重试。'); setBusy(false) })
+          }}>{flagged ? '取消重要' : '标为重要'}</button>
+        : null}
+      {flagged ? <MessageFlagBadge /> : null}
+    </div> : null}
     {editing
       ? <div className="user-message-edit" aria-label={`编辑消息面板「${excerpt}」`}>
         <input

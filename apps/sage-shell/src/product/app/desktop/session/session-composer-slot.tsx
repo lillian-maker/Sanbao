@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 
+import type { DesktopUsage } from '../client/client.js'
 import { Composer } from '../composer/desktop-composer.js'
 import { SessionActionDock } from './session-action-dock.js'
+import type { ActionDockQuotaInfo } from './session-estimate-panel.js'
 import type { SessionControlResult } from './session-controls.js'
 import type {
   DesktopApprovalGrantScope,
@@ -19,6 +21,7 @@ import type {
 type ComposerProps = Parameters<typeof Composer>[0]
 
 export type SessionComposerSlotProps = ComposerProps & {
+  readonly usage?: DesktopUsage | undefined
   readonly approvals?: DesktopApprovals | null
   readonly clarifications?: DesktopClarifications | null
   readonly onAnswerApproval?: (
@@ -36,6 +39,7 @@ export type SessionComposerSlotProps = ComposerProps & {
 }
 
 export function SessionComposerSlot({
+  usage,
   approvals = null,
   clarifications = null,
   onAnswerApproval,
@@ -59,6 +63,10 @@ export function SessionComposerSlot({
     dismissedLapsedRef.current = new Set()
   }
 
+  const quota: ActionDockQuotaInfo | null = hasSession && usage?.state === 'read'
+    && ((usage.plan.total > 0 && usage.plan.remaining <= 0) || (usage.resources.total > 0 && usage.resources.remaining <= 0))
+    ? { exhausted: true, headline: '本月额度已用完', canOpenBilling: onOpenBilling !== undefined }
+    : null
   const pendingApprovals = hasSession && approvals?.state === 'read' ? approvals.pending : []
   for (const card of pendingApprovals) {
     seenPendingIdsRef.current.add(card.requestId)
@@ -69,7 +77,7 @@ export function SessionComposerSlot({
     (item) => seenPendingIdsRef.current.has(item.requestId) && !dismissedLapsedRef.current.has(item.requestId),
   )
 
-  const dockActive = pendingApprovals.length > 0 || pendingClarifications.length > 0 || activeNewlyLapsed.length > 0
+  const dockActive = quota !== null || pendingApprovals.length > 0 || pendingClarifications.length > 0 || activeNewlyLapsed.length > 0
   const shouldRestoreFocus = wasDockActiveRef.current && !dockActive
 
   useEffect(() => {
@@ -82,6 +90,7 @@ export function SessionComposerSlot({
       : approvals
     return <div className={composerProps.sessionColumn ? 'home-composer home-composer--session' : 'home-composer'} data-composer-dock="active">
       <SessionActionDock
+        {...(quota === null ? {} : { quota })}
         approvals={dockApprovals}
         clarifications={clarifications}
         {...(workspaceRoot === undefined ? {} : { workspaceRoot })}

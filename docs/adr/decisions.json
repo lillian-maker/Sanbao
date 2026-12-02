@@ -23543,6 +23543,40 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0600",
+      "title": "ADR-0600 · Wave 2E Part 2（CUX-11）Chat 动态面实窗视觉总验与 6 项界面缺陷修复",
+      "status": "accepted（2026-12-02）",
+      "date": "2026-12-02",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "完成CUX-11 S8删除按钮字面×清理与Frame 761:2额度耗尽Action Dock接线，并同步固化单元测试与session/composer字面符号禁止回流静态断言。",
+          "constraints": [
+            "composer-context-extras.tsx与composer-knowledge-chips.tsx删除控件必须使用Icon close组件",
+            "额度total===0继续视为未知用量不得误触发Frame 761:2额度不足Dock",
+            "page.tsx保持严格<800行"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "通过横向user-message-actions与末尾加载的styles-session.ts统一修复窄屏输入舱对齐、右栏6-Tab换行省略、桌面输入舱避让右栏、额度Dock单框化、details原生箭头去重及SideChatDrawer窄栏排版等6项实窗视觉缺陷。",
+          "constraints": [
+            "styles-session.ts<=240行且所有padding/margin/gap像素必须为4px整数倍",
+            "不得破坏styles-overhaul.ts中被paper-tiger兼容检查锁定的既有选择器子串"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "通过独立Electron脚本capture-cux11-visual.mjs实证34个可达audit-04帧+2项CUX-10场景及16项多维风格视口矩阵零报错零黑屏，同时严格保留11个未就绪帧、Sanbao#1真机审批、BR-03锁表与Wave 2E/2F后置瘦身的诚实边界。",
+          "constraints": [
+            "严禁为未实现的2273:2及10态用量估算帧伪造通过状态",
+            "BR-03解锁前严禁修改surface-map.json",
+            "SAGE_EXPERT_AVATARS与SAGE_FONT_FILES包体瘦身延后至全部Wave 2E与Wave 2F票据完成后执行"
+          ]
+        }
+      ]
     }
   ]
 }
