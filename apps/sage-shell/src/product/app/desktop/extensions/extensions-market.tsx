@@ -38,7 +38,7 @@ const MARKET_HEADINGS: Record<MarketKind, readonly [string, string]> = {
 const MARKET_CATEGORIES: Record<MarketKind, readonly string[]> = {
   插件: ['全部', '精选', '电商运营', '数据分析', '自动化', '社媒与客服', '内容创作', '效率工具'],
   技能: ['全部', '精选'],
-  连接器: ['全部', '精选', '办公效率', '内容创作', '市场营销', '金融财务', '法律', '代码开发', '安全与测试', '数据库与分析'],
+  连接器: ['全部', '精选', '代码开发', '内容创作', '办公效率'],
 }
 
 type InstallExtensionEntry = {
@@ -323,6 +323,27 @@ export function ExtensionsMarketView({ kind, onKind, onBack, onAddConnector, ins
           onInstalled={onMarketInstalled} />
       : kind === '插件'
       ? <PluginMarketBoard query={q} category={category} pluginRuntime={pluginRuntime} />
+      : kind === '连接器'
+      ? <>
+        <p className="page-note" role="status">已接入标准 MCP 连接器目录，查看详情后可直接写入本机 MCP 配置。</p>
+        {filteredCatalog.length === 0
+          ? <div className="market-search-empty" role="region" aria-label="没有匹配的扩展">
+            <h2>没有匹配的扩展</h2>
+            <p className="page-note">换个关键词，或切换插件、技能、连接器分类查看。</p>
+          </div>
+          : <div className="market-snapshot-grid" role="region" aria-label={`${kind}目录`}>
+            {filteredCatalog.map((entry) => (
+              <article className="market-snapshot-card" key={entry.name} data-market-entry={entry.name}>
+                <strong>{entry.name}</strong>
+                <span className="page-note">{entry.summary}</span>
+                {entry.detail !== undefined
+                  ? <button type="button" className="text-button" aria-label={`查看 ${entry.name} 详情`}
+                    onClick={() => setDetailEntry(entry)}>查看详情</button>
+                  : null}
+              </article>
+            ))}
+          </div>}
+      </>
       : <>
         <div className="extensions-empty" role="status" data-reason="market-provider-unavailable">扩展市场即将开放，目前可从本地文件夹导入扩展。</div>
         {storeVerified

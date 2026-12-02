@@ -41,7 +41,7 @@ function scheduleStatus(definition: DesktopAutomationDefinition): string {
 }
 
 function runNote(run: DesktopAutomationRun): string | null {
-  if (run.outcome === 'skipped' && run.reason === 'executor-not-wired') return '到点已触发，但自动执行尚未开放'
+  if (run.outcome === 'skipped' && run.reason === 'executor-not-wired') return '历史跳过记录（触发时未接通执行器）'
   if (run.outcome === 'skipped' && run.reason === 'previous-run-in-flight') return '上一次运行还没结束，本次跳过'
   if (run.reason === 'no-playbook') return '还没有绑定流程模板，没有可运行的内容'
   if (run.outcome === 'failed' && run.reason?.startsWith('step-') === true) return `流程步骤未完成：${run.reason}`
@@ -94,11 +94,12 @@ function refusalText(code: string): string {
   }
 }
 
-export function AutomationRunsPanel({ automation, view = 'all', playbooks, onRunPlaybook, onRefresh }: {
+export function AutomationRunsPanel({ automation, view = 'all', playbooks, onRefresh }: {
   readonly automation: DesktopAutomation
   /** The 运行记录 tab shows the same ledger without the definition controls. */
   readonly view?: 'all' | 'runs'
   readonly playbooks?: readonly { readonly playbookRef: string, readonly name: string }[]
+  /** Retained for caller compatibility; E2E-06 converges row execution onto run-now. */
   readonly onRunPlaybook?: (playbookRef: string) => Promise<string | null>
   readonly onRefresh?: (() => void | Promise<void>) | undefined
 }): ReactNode {
@@ -195,23 +196,9 @@ export function AutomationRunsPanel({ automation, view = 'all', playbooks, onRun
                 <button type="button" className="text-button" aria-label={`恢复调度 ${definition.name}`}
                   disabled={busy || definition.enabled || definition.playbookRef === null}
                   onClick={() => void submit(`${definition.definitionId}:enable`, { operation: 'enable', definitionId: definition.definitionId })}>恢复调度</button>
-                <button type="button" className="text-button" aria-label={`立即运行 ${definition.name}`}
+                <button type="button" className="primary-button" aria-label={`立即运行 ${definition.name}`}
                   disabled={busy || definition.playbookRef === null}
                   onClick={() => void submit(`${definition.definitionId}:run-now`, { operation: 'run-now', definitionId: definition.definitionId })}>立即运行</button>
-                {onRunPlaybook !== undefined && definition.playbookRef !== null
-                  ? <button type="button" className="text-button" aria-label={`执行流程模板 ${definition.name}`}
-                      disabled={busy}
-                      onClick={() => {
-                        const ref = definition.playbookRef!
-                        setPending(`${definition.definitionId}:playbook`)
-                        setNotice('')
-                        void onRunPlaybook(ref).then(async (code) => {
-                          setPending(null)
-                          setNotice(code === null ? `已触发流程模板执行：${definition.name}` : explainRefusal('流程模板执行被拒绝', code))
-                          await onRefresh?.()
-                        })
-                      }}>执行流程模板</button>
-                  : null}
               </div>
               {blockedReason === null ? null : <p className="automation-definition-reason">{blockedReason}</p>}
             </li>

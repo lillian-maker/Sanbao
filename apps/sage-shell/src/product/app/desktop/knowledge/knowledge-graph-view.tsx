@@ -1,5 +1,5 @@
-/** Figma S042 知识图谱: read-only graph view inside 知识中心. Two node families —
- *  business entities (市场/竞品/法规/产品/渠道/任务, persisted stores) and expert
+/** Figma S042 知识图谱 (E2E-08): interactive graph view inside 知识中心. Two node families —
+ *  business entities (市场/竞品/法规/产品/渠道/任务, persisted stores with full CRUD) and expert
  *  nodes (53 builtin + custom, materialized at read). Edges: five business relations
  *  plus collaboration/handoff computed from flow runs and review reports. All rows
  *  come from `fetchKnowledgeGraph()` — nothing is fabricated in the view. */
@@ -14,6 +14,7 @@ import {
   type GraphEdgeKind,
   type GraphEntityType,
 } from './graph-directory.js'
+import { KnowledgeGraphDetailPanel } from './knowledge-graph-detail.js'
 
 const TYPE_LABEL: Record<GraphEntityType, string> = {
   market: '市场', competitor: '竞品', regulation: '法规',
@@ -114,6 +115,12 @@ export function KnowledgeGraphView(): ReactNode {
   const [newEntityFact, setNewEntityFact] = useState('')
   const [createBusy, setCreateBusy] = useState(false)
   const [createNotice, setCreateNotice] = useState<string | null>(null)
+  const [edgeOpen, setEdgeOpen] = useState(false)
+  const [edgeFromId, setEdgeFromId] = useState('')
+  const [edgeToId, setEdgeToId] = useState('')
+  const [edgeKind, setEdgeKind] = useState<GraphEdgeKind>('belongs-to')
+  const [edgeBusy, setEdgeBusy] = useState(false)
+  const [edgeNotice, setEdgeNotice] = useState<string | null>(null)
   const seq = useRef(0)
 
   const load = () => {
@@ -179,7 +186,7 @@ export function KnowledgeGraphView(): ReactNode {
         .map((edge) => {
           const otherId = edge.fromId === entity.entityId ? edge.toId : edge.fromId
           const other = entityById.get(otherId)
-          return { kind: EDGE_LABEL[edge.kind], other: other?.title ?? otherId }
+          return { edgeId: edge.edgeId, kind: EDGE_LABEL[edge.kind], other: other?.title ?? otherId }
         })
       const sources = [...new Set(facts.map((fact) => fact.source).filter((s): s is string => s !== null))]
       return { kind: 'business' as const, entity, facts, related, sources }
@@ -227,7 +234,6 @@ export function KnowledgeGraphView(): ReactNode {
       <input aria-label="搜索实体" placeholder="搜索实体，如“WEEE”" value={query}
         onChange={(event) => setQuery(event.target.value)} />
       <span className="knowledge-graph-count">{total} 个实体</span>
-      <span className="knowledge-graph-readonly">只读 · 首期</span>
       <button type="button" className="text-button" aria-label="缩小图谱"
         disabled={zoom <= 0.75} onClick={() => setZoom((z) => Math.max(0.75, Math.round((z - 0.25) * 100) / 100))}>−</button>
       <button type="button" className="text-button" aria-label="重置图谱缩放"
@@ -236,6 +242,16 @@ export function KnowledgeGraphView(): ReactNode {
         disabled={zoom >= 1.75} onClick={() => setZoom((z) => Math.min(1.75, Math.round((z + 0.25) * 100) / 100))}>＋</button>
       <button type="button" className="text-button" aria-label="新增图谱实体"
         onClick={() => { setCreatingOpen((open) => !open); setCreateNotice(null) }}>{creatingOpen ? '取消新增' : '+ 新增实体'}</button>
+      <button type="button" className="text-button" aria-label="新增图谱关系"
+        disabled={graph.entities.length < 2}
+        onClick={() => {
+          const first = graph.entities[0]?.entityId ?? ''
+          const second = graph.entities[1]?.entityId ?? ''
+          setEdgeFromId((prev) => prev || first)
+          setEdgeToId((prev) => prev || second)
+          setEdgeNotice(null)
+          setEdgeOpen((open) => !open)
+        }}>{edgeOpen ? '取消关系' : '+ 关联关系'}</button>
       <button type="button" className="text-button" aria-label="刷新图谱" onClick={load}>刷新</button>
     </div>
     {creatingOpen
@@ -272,6 +288,45 @@ export function KnowledgeGraphView(): ReactNode {
             })
           }}>保存实体</button>
         {createNotice !== null ? <span className="page-note" role="status">{createNotice}</span> : null}
+      </div>
+      : null}
+    {edgeOpen
+      ? <div className="knowledge-graph-filters" role="region" aria-label="新增图谱关系表单">
+        <select aria-label="关系起点实体" value={edgeFromId} disabled={edgeBusy}
+          onChange={(event) => setEdgeFromId(event.currentTarget.value)}>
+          <option value="">选择起点实体</option>
+          {graph.entities.map((entity) => <option key={entity.entityId} value={entity.entityId}>{entity.title}</option>)}
+        </select>
+        <select aria-label="关系类型" value={edgeKind} disabled={edgeBusy}
+          onChange={(event) => setEdgeKind(event.currentTarget.value as GraphEdgeKind)}>
+          {(Object.keys(EDGE_LABEL) as GraphEdgeKind[]).map((kind) => <option key={kind} value={kind}>{EDGE_LABEL[kind]}</option>)}
+        </select>
+        <select aria-label="关系终点实体" value={edgeToId} disabled={edgeBusy}
+          onChange={(event) => setEdgeToId(event.currentTarget.value)}>
+          <option value="">选择终点实体</option>
+          {graph.entities.map((entity) => <option key={entity.entityId} value={entity.entityId}>{entity.title}</option>)}
+        </select>
+        <button type="button" className="text-button" aria-label="保存图谱关系"
+          disabled={edgeBusy || edgeFromId === '' || edgeToId === ''}
+          onClick={() => {
+            setEdgeBusy(true)
+            setEdgeNotice(null)
+            void postKnowledgeGraph({
+              action: 'edge-create',
+              fromId: edgeFromId,
+              toId: edgeToId,
+              edgeKind,
+            }).then((res) => {
+              setEdgeBusy(false)
+              if (res.state === 'saved') {
+                setEdgeOpen(false)
+                load()
+              } else {
+                setEdgeNotice(res.message ?? '新增关系未完成。')
+              }
+            })
+          }}>保存关系</button>
+        {edgeNotice !== null ? <span className="page-note" role="status">{edgeNotice}</span> : null}
       </div>
       : null}
     <div className="knowledge-graph-filters" role="group" aria-label="实体类型筛选">
@@ -328,27 +383,21 @@ export function KnowledgeGraphView(): ReactNode {
         {selectedDetail === null
           ? <p className="page-note">选择一个实体查看事实、来源与关联任务。</p>
           : selectedDetail.kind === 'business'
-            ? <>
-              <h3>{selectedDetail.entity.title}</h3>
-              <p className="kg-detail-meta">{TYPE_LABEL[selectedDetail.entity.type]} · {selectedDetail.entity.status === 'current' ? '当前有效' : '已被取代'}</p>
-              {selectedDetail.entity.summary !== null ? <p>{selectedDetail.entity.summary}</p> : null}
-              {selectedDetail.entity.facts.length > 0
-                ? <ul className="kg-facts">
-                  {selectedDetail.entity.facts.map((fact, index) => (
-                    <li key={index} className={fact.status === 'superseded' ? 'kg-fact-superseded' : ''}>
-                      <span>{fact.text}</span>
-                      <em>{[fact.source, fact.at?.slice(0, 10), fact.status === 'superseded' ? '已被取代' : ''].filter(Boolean).join(' · ')}</em>
-                    </li>
-                  ))}
-                </ul>
-                : <p className="page-note">暂无事实记录。</p>}
-              {selectedDetail.related.length > 0
-                ? <div><h4>关联关系</h4><ul>{selectedDetail.related.map((row, index) => <li key={index}>{row.kind} → {row.other}</li>)}</ul></div>
-                : null}
-              {selectedDetail.sources.length > 0
-                ? <div><h4>来源</h4><ul>{selectedDetail.sources.map((source) => <li key={source}>{source}</li>)}</ul></div>
-                : null}
-            </>
+            ? <KnowledgeGraphDetailPanel
+              key={selectedDetail.entity.entityId}
+              entity={selectedDetail.entity}
+              facts={selectedDetail.facts}
+              related={selectedDetail.related}
+              sources={selectedDetail.sources}
+              onReload={load}
+              onDeleted={() => setSelected(null)}
+              onStartAddEdge={(fromId) => {
+                setEdgeFromId(fromId)
+                const other = graph.entities.find((item) => item.entityId !== fromId)?.entityId ?? ''
+                setEdgeToId(other)
+                setEdgeNotice(null)
+                setEdgeOpen(true)
+              }} />
             : <>
               <h3>{selectedDetail.node.alias}</h3>
               <p className="kg-detail-meta">{selectedDetail.node.title} · {selectedDetail.node.origin === 'builtin' ? '内置专家' : '自建专家'}</p>

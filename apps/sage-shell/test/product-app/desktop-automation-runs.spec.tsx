@@ -84,8 +84,9 @@ describe('automation run ledger (R11)', () => {
 
     const outcomes = [...container.querySelectorAll<HTMLElement>('.automation-run-outcome')].map((node) => node.textContent)
     expect(outcomes).toEqual(['跳过', '失败', '运行中', '成功'])
-    // B3: run rows speak the user's language; the raw reason rides data-reason.
-    expect(container.textContent).toContain('到点已触发，但自动执行尚未开放')
+    // B3 + E2E-06: run rows speak the user's language; legacy skipped rows carry an honest historical label.
+    expect(container.textContent).toContain('历史跳过记录（触发时未接通执行器）')
+    expect(container.textContent).not.toContain('到点已触发，但自动执行尚未开放')
     expect(container.textContent).not.toContain('executor-not-wired')
     expect(container.querySelector('.automation-run-reason[data-reason="executor-not-wired"]')).not.toBeNull()
     expect(container.textContent).toContain('还没有绑定流程模板，没有可运行的内容')
@@ -267,8 +268,19 @@ describe('automation run ledger depth (AUTO-IA)', () => {
     expect(onAutomationChanged).toHaveBeenCalledTimes(1)
   })
 
-  it('triggers bound Playbook execution directly from an automation definition row and renders Playbook step run summary (N4 / ADR-0493)', async () => {
-    const runRefs: string[] = []
+  it('converges automation row execution onto a single 立即运行 primary button and renders Playbook step run summary (E2E-06 / ADR-0493)', async () => {
+    const requests: Array<Record<string, unknown>> = []
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input).endsWith('/.sage/automation') && typeof init?.body === 'string') {
+        const body = JSON.parse(init.body) as { operation: string, definitionId: string }
+        requests.push(body)
+        return Response.json({
+          state: 'ran',
+          run: { runId: 'automation-run-live-1', definitionId: body.definitionId, startedAt: '2026-12-02T08:00:00Z', endedAt: null, outcome: 'running', reason: null },
+        })
+      }
+      return Response.json({})
+    }))
     let openedOrchestration = 0
     const container = await mount({
       onBack: () => undefined,
@@ -286,14 +298,15 @@ describe('automation run ledger depth (AUTO-IA)', () => {
           { ordinal: 2, instruction: '生成文案', expertRef: 'AGT-002', status: 'succeeded', outputRef: 'req-2', reason: null, startedAt: '2026-11-17T08:00:01Z', endedAt: '2026-11-17T08:00:02Z' },
         ],
       }],
-      onRunPlaybook: async (ref) => { runRefs.push(ref); return null },
+      onRunPlaybook: async () => null,
     })
 
     const bound = row(container, 'automation-1')
     expect(bound.textContent).toContain('运行内容：跨境上架巡检模板（playbook-1）')
-    await click(control(container, '执行流程模板 每日巡检'))
-    expect(runRefs).toEqual(['playbook-1'])
-    expect(container.querySelector('.automation-runs-panel p[role="status"]')?.textContent).toBe('已触发流程模板执行：每日巡检')
+    expect(bound.querySelector('button[aria-label="执行流程模板 每日巡检"]')).toBeNull()
+    await click(control(container, '立即运行 每日巡检'))
+    expect(requests).toEqual([{ operation: 'run-now', definitionId: 'automation-1' }])
+    expect(container.querySelector('.automation-runs-panel p[role="status"]')?.textContent).toBe('已记录一次运行：运行中')
 
     const pbRunList = container.querySelector('[aria-label="协作流程运行记录"]')
     expect(pbRunList).not.toBeNull()

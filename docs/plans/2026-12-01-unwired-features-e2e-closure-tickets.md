@@ -92,7 +92,8 @@ adr: ADR-0590
 
 ## Phase B-1 · P0 断链修复与 Bucket E 精准清理
 
-### E2E-06 · 自动化 `run-now` 真实执行与面板单按钮收敛
+### E2E-06 · 自动化 `run-now` 真实执行与面板单按钮收敛（`done` · Wave 2E 第五批 / [ADR-0603](../adr/ADR-0603.md)）
+- **状态**：`done`（2026-12-02 完成 [automation-runs-panel.tsx](../../apps/sage-shell/src/product/app/desktop/automation/automation-runs-panel.tsx) 单一「立即运行」主按钮收敛与提示文案更新，并经 [e2e06-08-09-10-closure.spec.ts](../../apps/sage-shell/test/e2e06-08-09-10-closure.spec.ts) 与 [desktop-automation-runs.spec.tsx](../../apps/sage-shell/test/product-app/desktop-automation-runs.spec.tsx) 验证）
 - **映射条目**：A01（运行态接线）
 - **前置依赖**：`E2E-03`
 - **涉及文件**：
@@ -114,36 +115,41 @@ adr: ADR-0590
   3. 企业微信选择「平台接入」自动切为 Webhook 回调配置模式并接通 [main-inbox-wiring.ts](../../apps/sage-shell/src/main/main-inbox-wiring.ts)。
 - **验收判据**：漏斗第 1 段显示真实渠道数；点击转为新任务不绕过确认栅栏且可跳转开工；企微回调入账不再报 `inbox-provider-not-wired`。
 
-### E2E-08 · 知识图谱 4 写动词 UI 闭环与摘除「只读 · 首期」标
+### E2E-08 · 知识图谱 4 写动词 UI 闭环与摘除「只读 · 首期」标（`done` · Wave 2E 第五批 / [ADR-0603](../adr/ADR-0603.md)）
+- **状态**：`done`（2026-12-02 新增 [knowledge-graph-detail.tsx](../../apps/sage-shell/src/product/app/desktop/knowledge/knowledge-graph-detail.tsx) 并扩展 [knowledge-graph-view.tsx](../../apps/sage-shell/src/product/app/desktop/knowledge/knowledge-graph-view.tsx) 与 [graph-directory.ts](../../apps/sage-shell/src/product/app/desktop/knowledge/graph-directory.ts)，摘除「只读 · 首期」并经 [desktop-knowledge-graph.spec.tsx](../../apps/sage-shell/test/product-app/desktop-knowledge-graph.spec.tsx) 等验证）
 - **映射条目**：A05
 - **前置依赖**：无
 - **涉及文件**：
   - 修改：[knowledge-graph-view.tsx](../../apps/sage-shell/src/product/app/desktop/knowledge/knowledge-graph-view.tsx)、[graph-directory.ts](../../apps/sage-shell/src/product/app/desktop/knowledge/graph-directory.ts)
+  - 新建：[knowledge-graph-detail.tsx](../../apps/sage-shell/src/product/app/desktop/knowledge/knowledge-graph-detail.tsx)
 - **改动范围**：
   1. 为右侧选中面板与工具栏补齐 `entity-update`、`entity-remove`、`edge-create`、`edge-remove` 交互控件与二次确认。
   2. 删除 `.knowledge-graph-readonly`（`只读 · 首期`），补齐增删改后的图谱刷新与错误反馈。
 - **验收判据**：图谱 5 类写动作端到端测试全绿，`只读 · 首期` 不再出现在 DOM 中。
 
-### E2E-09 · 自建专家 `USR-*` 与团队 `TEAM-*` 运行态闭环
+### E2E-09 · 自建专家 `USR-*` 与团队 `TEAM-*` 运行态闭环（`done` · Wave 2E 第五批 / [ADR-0603](../adr/ADR-0603.md)）
+- **状态**：`done`（2026-12-02 落地 [commerce-session-bridge.ts](../../apps/sage-shell/src/main/commerce/commerce-session-bridge.ts) `USR-*` 全字段注入、[expert-profile-view.tsx](../../apps/sage-shell/src/product/app/desktop/experts/expert-profile-view.tsx) 运行态提示、[playbook-actions.ts](../../apps/sage-shell/src/product/app/desktop/experts/playbook-actions.ts)、[experts.tsx](../../apps/sage-shell/src/product/app/desktop/experts/experts.tsx)、[expert-teams-page.tsx](../../apps/sage-shell/src/product/app/desktop/experts/expert-teams-page.tsx)、[orchestration-page.tsx](../../apps/sage-shell/src/product/app/desktop/experts/orchestration-page.tsx) 与 [page.tsx](../../apps/sage-shell/src/product/app/desktop/page.tsx) 接线，经 [e2e06-08-09-10-closure.spec.ts](../../apps/sage-shell/test/e2e06-08-09-10-closure.spec.ts) 与 [e2e06-08-09-10-ui.spec.tsx](../../apps/sage-shell/test/product-app/e2e06-08-09-10-ui.spec.tsx) 等验证）
 - **映射条目**：A08（下拉部分）· A09
 - **前置依赖**：无（锁位协同 [ADR-0588](../adr/ADR-0588.md) `MKB-09` & [ADR-0589](../adr/ADR-0589.md) `SUI-09`）
 - **涉及文件**：
-  - 修改：[commerce-session-bridge.ts](../../apps/sage-shell/src/main/commerce/commerce-session-bridge.ts)、[experts.tsx](../../apps/sage-shell/src/product/app/desktop/experts/experts.tsx)、[expert-teams-page.tsx](../../apps/sage-shell/src/product/app/desktop/experts/expert-teams-page.tsx)、[orchestration-page.tsx](../../apps/sage-shell/src/product/app/desktop/experts/orchestration-page.tsx)、[page.tsx](../../apps/sage-shell/src/product/app/desktop/page.tsx)
+  - 修改：[commerce-session-bridge.ts](../../apps/sage-shell/src/main/commerce/commerce-session-bridge.ts)、[expert-profile-view.tsx](../../apps/sage-shell/src/product/app/desktop/experts/expert-profile-view.tsx)、[experts.tsx](../../apps/sage-shell/src/product/app/desktop/experts/experts.tsx)、[expert-teams-page.tsx](../../apps/sage-shell/src/product/app/desktop/experts/expert-teams-page.tsx)、[orchestration-page.tsx](../../apps/sage-shell/src/product/app/desktop/experts/orchestration-page.tsx)、[page.tsx](../../apps/sage-shell/src/product/app/desktop/page.tsx)
+  - 新建：[playbook-actions.ts](../../apps/sage-shell/src/product/app/desktop/experts/playbook-actions.ts)
 - **改动范围**：
   1. `commerce-session-bridge` 注入 `USR-*` 全量 `skills`、`tools` 与 `<untrusted_reference>` 隔离的 `knowledge`。
-  2. 移除 `experts.tsx:327` 免责文案；`page.tsx` 向 `ExpertTeamsPage` 传递 `onStartChat` / `onOpenExpert` / `onConvertTeamToPlaybook`、向 `ExpertNetworkPage` 传递 `onOpenExpert`。
-  3. `orchestration-page.tsx` 步骤专家下拉并入 `USR-*` 列表。
+  2. 移除 [expert-profile-view.tsx](../../apps/sage-shell/src/product/app/desktop/experts/expert-profile-view.tsx)「不代表已授予的运行时能力」免责文案；`page.tsx` 向 `ExpertTeamsPage` 传递 `onStartTeamChat` / `onOpenExpert` / `onConvertTeamToPlaybook`、向 `ExpertNetworkPage` 传递 `onOpenExpert`。
+  3. `orchestration-page.tsx` 步骤专家下拉与泳道并入 `USR-*` 列表。
 - **验收判据**：`USR-*` 发送首轮 `EffectiveContext` 实含其 `skills`/`tools`/`knowledge`；从自建团队可一键发起会话并一键预填多步 Playbook。
 
-### E2E-10 · 扩展管理插件伪上传清理与连接器市场 v2 接线
+### E2E-10 · 扩展管理插件伪上传清理与连接器市场 v2 接线（`done` · Wave 2E 第五批 / [ADR-0603](../adr/ADR-0603.md)）
+- **状态**：`done`（2026-12-02 落地 [monitor-and-search-pages.tsx](../../apps/sage-shell/src/product/app/desktop/knowledge/monitor-and-search-pages.tsx) 插件添加直达统一市场与停写 `sageLocalExtensions.插件`、删除 [market-catalog.ts](../../apps/sage-shell/src/product/app/desktop/market/market-catalog.ts) 连接器占位条目及重构 [extensions-market.tsx](../../apps/sage-shell/src/product/app/desktop/extensions/extensions-market.tsx) 连接器真实目录，经 [desktop-extensions.spec.tsx](../../apps/sage-shell/test/product-app/desktop-extensions.spec.tsx)、[market-catalog.spec.ts](../../apps/sage-shell/test/market-catalog.spec.ts) 与 [e2e06-08-09-10-ui.spec.tsx](../../apps/sage-shell/test/product-app/e2e06-08-09-10-ui.spec.tsx) 验证）
 - **映射条目**：A10
 - **前置依赖**：协同 [ADR-0588](../adr/ADR-0588.md) `MKB-07`
 - **涉及文件**：
-  - 修改：[monitor-and-search-pages.tsx](../../apps/sage-shell/src/product/app/desktop/knowledge/monitor-and-search-pages.tsx)、[extensions-market.tsx](../../apps/sage-shell/src/product/app/desktop/extensions/extensions-market.tsx)、[unified-market-board.tsx](../../apps/sage-shell/src/product/app/desktop/extensions/unified-market-board.tsx)
+  - 修改：[monitor-and-search-pages.tsx](../../apps/sage-shell/src/product/app/desktop/knowledge/monitor-and-search-pages.tsx)、[market-catalog.ts](../../apps/sage-shell/src/product/app/desktop/market/market-catalog.ts)、[extensions-market.tsx](../../apps/sage-shell/src/product/app/desktop/extensions/extensions-market.tsx)
 - **改动范围**：
   1. 删除「添加插件 → 上传 Plugin」无文件选择器伪表单与易失 `window.name` 写入路径，改为导流 `UnifiedMarketBoard`。
-  2. 连接器市场接入 `MarketV2` + `/.sage/extensions/mcp` 安装流，下线 `extension-market-pending` 假提示并精简空分类。
-- **验收判据**：市场切到「连接器」不再显示 `扩展市场即将开放`；插件安装全部持久化至世代账本而非重启丢失。
+  2. 连接器市场直接渲染 `GitHub` / `Context7` + `/.sage/extensions/mcp` 安装流，下线 `extension-market-pending` 假提示与占位条目并精简为空零的 5 个分类。
+- **验收判据**：市场切到「连接器」不再显示 `扩展市场即将开放`；插件安装全部导流统一市场而非写入易失 `window.name`。
 
 ### E2E-11 · Bucket E 精准清理、手机审批桥统一与通知去重读
 - **映射条目**：A11（接线）· A12 · E01–E05 · D04（控显）

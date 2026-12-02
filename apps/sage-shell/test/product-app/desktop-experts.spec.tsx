@@ -215,15 +215,15 @@ describe('EP-1 expert design catalogue (Sage 2.0 4-column UI Kit)', () => {
     click(button(container, '查看小满资料'))
     expect(container.querySelector('.sg-profile-hero .expert-avatar-initial')).not.toBeNull()
     expect(container.textContent).toContain('自建专家')
-    // 向导收集的 skills/tools/knowledge 是已持久化的用户声明，资料页必须读得回来，
-    // 且如实标注它们不代表运行时授权。
+    // 向导收集的 skills/tools/knowledge 已接通运行时上下文注入，资料页准确反映权限档位。
     expect(container.textContent).toContain('自建技能')
     expect(container.textContent).toContain('需求分析')
     expect(container.textContent).toContain('工具与连接')
     expect(container.textContent).toContain('外部连接')
     expect(container.textContent).toContain('知识范围')
     expect(container.textContent).toContain('产品文档、经营周报')
-    expect(container.textContent).toContain('不代表已授予的运行时能力')
+    expect(container.textContent).toContain('运行时已接入上下文')
+    expect(container.textContent).not.toContain('不代表已授予的运行时能力')
   })
 
   it('groups the catalogue into 管理身份 + 经营域 sections with real counts (E1)', () => {

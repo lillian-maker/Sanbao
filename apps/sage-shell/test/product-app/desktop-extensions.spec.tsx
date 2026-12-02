@@ -116,8 +116,8 @@ describe('the extension-management page and market shell (Loop-Q R11 line A)', (
     expect(items).toHaveLength(2)
     expect(items[0]!.textContent).toContain('通过对话创建')
     expect(items[0]!.textContent).toContain('在新任务中创建个性化 Plugin，并保存在本地使用。')
-    expect(items[1]!.textContent).toContain('上传 Plugin')
-    expect(items[1]!.textContent).toContain('导入 Plugin ZIP，仅安装到本机。')
+    expect(items[1]!.textContent).toContain('从扩展市场安装')
+    expect(items[1]!.textContent).toContain('前往统一插件市场完成预检与世代持久化安装。')
     await click(items[0] as HTMLElement)
     expect(statusNote(container).textContent).toBe('导入和创建即将推出，目前可直接在代码文件夹管理本地扩展。')
   })
@@ -203,10 +203,13 @@ describe('the extension-management page and market shell (Loop-Q R11 line A)', (
     await click(container.querySelector('[role="tab"][aria-label="连接器"]') as HTMLElement)
     expect(container.querySelector('h1')?.textContent).toBe('发现 Connectors')
     expect(container.textContent).toContain('聚焦 内容创作、知识研究。')
-    expect(statusNote(container).textContent).toBe('扩展市场即将开放，目前可从本地文件夹导入扩展。')
+    expect(statusNote(container).textContent).toBe('已接入标准 MCP 连接器目录，查看详情后可直接写入本机 MCP 配置。')
+    expect(container.textContent).not.toContain('扩展市场即将开放')
     expect(container.textContent).not.toContain('暂无')
-    expect([...container.querySelectorAll('button')].filter((button) => button.textContent?.includes('安装'))
-      .map((button) => button.textContent)).toEqual(['已安装'])
+    expect(control(container, '查看 GitHub 详情')).not.toBeNull()
+    expect(control(container, '查看 Context7 详情')).not.toBeNull()
+    const catButtons = [...container.querySelectorAll('[aria-label="市场类别"] button')].map((b) => b.textContent)
+    expect(catButtons).toEqual(['全部', '精选', '代码开发', '内容创作', '办公效率'])
   })
 })
 
@@ -438,7 +441,7 @@ describe('the extensions store wiring (P04 wave: installed.plugins.empty)', () =
     const pluginMenu = container.querySelector('[role="menu"][aria-label="插件添加菜单"]')
     expect(pluginMenu).not.toBeNull()
     expect(pluginMenu?.textContent).toContain('通过对话创建')
-    expect(pluginMenu?.textContent).toContain('上传 Plugin')
+    expect(pluginMenu?.textContent).toContain('从扩展市场安装')
 
     // 2. QDR.P04.installed.skills.empty + QDR.P04.installed.skills.add.open over real controller
     await click(tab(container, '技能'))
@@ -993,15 +996,14 @@ describe('market catalog payload discipline (W9-B-3 / ADR-0517 D5)', () => {
     expect(market.querySelector('button[aria-label="获取 跨仓私有工作流（即将开放）"]')).toBeNull()
   })
 
-  it('GitHub and Context7 carry governed details & inline Frame 46 token binding while coming-soon connectors stay unconnected', async () => {
+  it('GitHub and Context7 carry governed details & inline Frame 46 token binding without coming-soon placeholders', async () => {
     const market = await mountMarket('连接器')
     const names = [...market.querySelectorAll<HTMLElement>('.market-snapshot-card')]
       .map((card) => card.querySelector('strong')?.textContent)
-    expect(names).toEqual(expect.arrayContaining(['GitHub', 'Context7', '企业网盘同步（即将开放）']))
+    expect(names).toEqual(['GitHub', 'Context7'])
     expect(control(market, '查看 GitHub 详情')).not.toBeNull()
     expect(control(market, '查看 Context7 详情')).not.toBeNull()
-    expect(market.querySelector('button[aria-label="查看 企业网盘同步（即将开放） 详情"]')).toBeNull()
-    expect(market.querySelector('button[aria-label="获取 企业网盘同步（即将开放）"]')).toBeNull()
+    expect(market.textContent).not.toContain('企业网盘同步（即将开放）')
   })
 })
 
@@ -1109,14 +1111,15 @@ describe('local skill folder import — main-owned pick + token (BR-65)', () => 
     expect(bodies).toHaveLength(0)
   })
 
-  it('keeps the plugin form unchanged — no folder picker on non-skill kinds', async () => {
+  it('redirects plugin market install directly to the unified plugin market instead of opening a fake local form', async () => {
     const { fetcher } = knowledgeFetch()
     vi.stubGlobal('fetch', fetcher)
     const container = await mountPage()
     await click(control(container, '添加插件'))
-    await click(container.querySelector('[role="menuitem"][aria-label="插件添加 上传 Plugin"]') as HTMLElement)
-    const form = container.querySelector('section[aria-label="登记本机插件"]') as HTMLElement
-    expect(form.querySelector('button[aria-label="选择技能文件夹"]')).toBeNull()
-    expect(control(form, '保存到本机').disabled).toBe(true)
+    await click(container.querySelector('[role="menuitem"][aria-label="插件添加 从扩展市场安装"]') as HTMLElement)
+    expect(container.querySelector('section[aria-label="登记本机插件"]')).toBeNull()
+    const market = container.querySelector('section[aria-label="扩展市场"]') as HTMLElement
+    expect(market).not.toBeNull()
+    expect(market.querySelector('[role="tab"][aria-label="插件"]')?.getAttribute('aria-selected')).toBe('true')
   })
 })

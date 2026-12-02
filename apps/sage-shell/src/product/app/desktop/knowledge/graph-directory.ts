@@ -169,7 +169,35 @@ export async function fetchKnowledgeGraph(): Promise<DesktopKnowledgeGraph> {
   }
 }
 
-export async function postKnowledgeGraph(body: Record<string, unknown>): Promise<{ readonly state: string, readonly id?: string, readonly code?: string, readonly message?: string }> {
+export interface GraphFactMutation {
+  readonly text: string
+  readonly source?: string | null
+  readonly at?: string | null
+  readonly status?: GraphEntityStatus
+}
+
+export type GraphMutationRequest =
+  | {
+    readonly action: 'entity-create'
+    readonly type: GraphEntityType
+    readonly title: string
+    readonly summary?: string | null
+    readonly status?: GraphEntityStatus
+    readonly facts?: readonly GraphFactMutation[]
+  }
+  | {
+    readonly action: 'entity-update'
+    readonly entityId: string
+    readonly title?: string
+    readonly summary?: string | null
+    readonly status?: GraphEntityStatus
+    readonly facts?: readonly GraphFactMutation[]
+  }
+  | { readonly action: 'entity-remove'; readonly entityId: string }
+  | { readonly action: 'edge-create'; readonly fromId: string; readonly toId: string; readonly edgeKind: GraphEdgeKind }
+  | { readonly action: 'edge-remove'; readonly edgeId: string }
+
+export async function postKnowledgeGraph(body: GraphMutationRequest | Record<string, unknown>): Promise<{ readonly state: string, readonly id?: string, readonly code?: string, readonly message?: string }> {
   try {
     const response = await fetch('/.sage/knowledge/graph', {
       method: 'POST',

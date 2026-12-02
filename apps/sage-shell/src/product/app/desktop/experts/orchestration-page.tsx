@@ -1,10 +1,12 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import type { Page } from '../desktop-home-content.js'
 import type { DesktopPlaybook, DesktopPlaybookRun, DesktopPlaybookRunStep } from '../client/client.js'
 import { EXPERT_REGISTRY } from '../../../expert-registry.generated.js'
 import { DESKTOP_COPY } from '../ui/copy-catalog.js'
 import { explainRefusal } from '../ui/reason-copy.js'
 import { fetchSessionSubRuns, type DesktopSubRuns } from '../lifecycle-actions.js'
+import { fetchCustomExperts, type CustomExpertEntry } from './expert-directory.js'
+import type { PlaybookDraft } from './playbook-actions.js'
 import { OrchestrationEvolutionSection } from './orchestration-evolution-section.js'
 
 const RUN_STEP_STATUS_LABEL: Record<DesktopPlaybookRunStep['status'], string> = {
@@ -32,7 +34,10 @@ interface PlacedSwimlaneNode extends SwimlaneStepNode {
   readonly y: number
 }
 
-function buildSwimlaneLayout(steps: readonly SwimlaneStepNode[]): {
+function buildSwimlaneLayout(
+  steps: readonly SwimlaneStepNode[],
+  customExperts: readonly CustomExpertEntry[],
+): {
   readonly lanes: readonly { readonly key: string, readonly label: string }[]
   readonly nodes: readonly PlacedSwimlaneNode[]
   readonly edges: readonly { readonly from: PlacedSwimlaneNode, readonly to: PlacedSwimlaneNode }[]
@@ -49,7 +54,12 @@ function buildSwimlaneLayout(steps: readonly SwimlaneStepNode[]): {
         laneLabels.set(key, '默认通道')
       } else {
         const exp = EXPERT_REGISTRY.experts.find((e) => e.id === st.expertRef)
-        laneLabels.set(key, exp !== undefined ? `${exp.alias} · ${exp.title}` : st.expertRef)
+        if (exp !== undefined) {
+          laneLabels.set(key, `${exp.alias} · ${exp.title}`)
+        } else {
+          const custom = customExperts.find((entry) => entry.expertId === st.expertRef)
+          laneLabels.set(key, custom !== undefined ? `${custom.name} · ${custom.role}` : st.expertRef)
+        }
       }
     }
   }
@@ -107,22 +117,60 @@ function buildSwimlaneLayout(steps: readonly SwimlaneStepNode[]): {
  *  ADR-0493 P1 建立步级状态契约（unrun / running / succeeded / failed / skipped）：在多专家
  *  执行引擎（P2）接通前，运行记录中各步骤诚实呈现为「未执行」，不伪造完成状态。 */
 
-export function OrchestrationPage({ navigate, playbooks, playbookRuns, onSaved, onRunPlaybook }: {
+export function OrchestrationPage({ navigate, playbooks, playbookRuns, onSaved, onRunPlaybook, initialDraft, onConsumedDraft }: {
   readonly navigate?: (page: Page) => void
   readonly playbooks?: readonly DesktopPlaybook[]
   readonly playbookRuns?: readonly DesktopPlaybookRun[]
   /** Present only when the store is writable; absent keeps the honest "not wired" answer. */
   readonly onSaved?: (request: { readonly name: string; readonly steps: readonly { readonly instruction: string, readonly expertRef: string | null, readonly dependsOn?: readonly number[] }[] }) => Promise<string | null>
   readonly onRunPlaybook?: (playbookRef: string) => Promise<string | null>
+  readonly initialDraft?: PlaybookDraft | null
+  readonly onConsumedDraft?: () => void
 }): ReactNode {
   const [name, setName] = useState('')
   const [steps, setSteps] = useState('')
   const [stepExperts, setStepExperts] = useState<Record<number, string>>({})
   const [stepDeps, setStepDeps] = useState<Record<number, string>>({})
   const [selectedCanvasTarget, setSelectedCanvasTarget] = useState<string>('')
+  const [customExperts, setCustomExperts] = useState<readonly CustomExpertEntry[]>([])
   const [note, setNote] = useState('')
   const [busy, setBusy] = useState(false)
+
+  useEffect(() => {
+    let active = true
+    void fetchCustomExperts().then((rows) => {
+      if (!active) return
+      setCustomExperts((current) => current.length === rows.length
+        && current.every((entry, idx) => entry.expertId === rows[idx]?.expertId) ? current : rows)
+    })
+    return () => { active = false }
+  }, [])
+
+  useEffect(() => {
+    if (initialDraft === undefined || initialDraft === null) return
+    setName(initialDraft.name)
+    setSteps(initialDraft.steps.map((st) => st.instruction).join('\n'))
+    const expertsMap: Record<number, string> = {}
+    initialDraft.steps.forEach((st, idx) => {
+      if (st.expertRef !== '') expertsMap[idx] = st.expertRef
+    })
+    setStepExperts(expertsMap)
+    setStepDeps({})
+    setNoticeForDraft()
+    onConsumedDraft?.()
+  }, [initialDraft, onConsumedDraft])
+
+  const setNoticeForDraft = () => {
+    setNote('已从团队预填协同步骤，确认后可保存为协作流程。')
+  }
+
   const parsedSteps = steps.split('\n').map(line => line.trim()).filter(line => line !== '')
+  const expertAliasFor = (expertRef: string | null): string | null => {
+    if (expertRef === null) return null
+    const exp = EXPERT_REGISTRY.experts.find((e) => e.id === expertRef)
+    if (exp !== undefined) return exp.alias
+    return customExperts.find((entry) => entry.expertId === expertRef)?.name ?? expertRef
+  }
   const resolveStepDeps = (idx: number): readonly number[] | undefined => {
     const mode = stepDeps[idx] ?? ''
     if (mode === '' || idx === 0) return undefined
@@ -144,6 +192,8 @@ export function OrchestrationPage({ navigate, playbooks, playbookRuns, onSaved, 
       const target = m[1]!.trim()
       const found = EXPERT_REGISTRY.experts.find((e) => e.id === target || e.alias === target || e.title === target)
       if (found !== undefined) return { instruction: m[2]!.trim(), expertRef: found.id, ...depField }
+      const custom = customExperts.find((e) => e.expertId === target || e.name === target || e.role === target)
+      if (custom !== undefined) return { instruction: m[2]!.trim(), expertRef: custom.expertId, ...depField }
     }
     return { instruction, expertRef: null, ...depField }
   }
@@ -188,6 +238,7 @@ export function OrchestrationPage({ navigate, playbooks, playbookRuns, onSaved, 
               onChange={(event) => { const val = event.currentTarget.value; setStepExperts((prev) => ({ ...prev, [idx]: val })) }}>
               <option value="">自动安排</option>
               {EXPERT_REGISTRY.experts.map((expert) => <option key={expert.id} value={expert.id}>{`${expert.alias} · ${expert.title}`}</option>)}
+              {customExperts.map((entry) => <option key={entry.expertId} value={entry.expertId}>{`${entry.name} · ${entry.role}（自建）`}</option>)}
             </select>
             {idx > 0
               ? <select aria-label={`步骤 ${String(idx + 1)} 执行顺序`} value={stepDeps[idx] ?? ''} disabled={busy}
@@ -232,8 +283,8 @@ export function OrchestrationPage({ navigate, playbooks, playbookRuns, onSaved, 
             <div className="partition-row-main">
               <strong>{book.name}</strong>
               <small>{book.steps.map((st) => {
-                const exp = st.expertRef === null ? null : EXPERT_REGISTRY.experts.find((e) => e.id === st.expertRef)
-                return `${st.ordinal}. ${exp !== undefined && exp !== null ? `[${exp.alias}] ` : ''}${st.instruction}${formatDepsTag(st.ordinal, st.dependsOn)}`
+                const alias = expertAliasFor(st.expertRef)
+                return `${st.ordinal}. ${alias !== null ? `[${alias}] ` : ''}${st.instruction}${formatDepsTag(st.ordinal, st.dependsOn)}`
               }).join(' → ')}</small>
             </div>
             <span className="control-item-badge">{`${String(book.steps.length)} 步`}</span>
@@ -261,13 +312,13 @@ export function OrchestrationPage({ navigate, playbooks, playbookRuns, onSaved, 
                   {(run.steps ?? []).length === 0
                     ? `共 ${String(run.stepCount)} 步 · 未执行`
                     : (run.steps ?? []).map((st) => {
-                      const exp = st.expertRef === null ? null : EXPERT_REGISTRY.experts.find((e) => e.id === st.expertRef)
+                      const alias = expertAliasFor(st.expertRef)
                       // ADR-0493 D12: an ack is shown as delivery, never as completion.
                       const ack = st.ackRef === undefined || st.ackRef === null ? '' : ` · 已投递 ${st.ackRef}`
                       const detail = st.outputRef !== null
                         ? ` · 产出 ${st.outputRef}`
                         : `${st.reason !== null ? ` · ${st.reason}` : ''}${ack}`
-                      return `${String(st.ordinal)}. ${exp !== undefined && exp !== null ? `[${exp.alias}] ` : ''}${st.instruction}${formatDepsTag(st.ordinal, st.dependsOn)}（${RUN_STEP_STATUS_LABEL[st.status]}${detail}）`
+                      return `${String(st.ordinal)}. ${alias !== null ? `[${alias}] ` : ''}${st.instruction}${formatDepsTag(st.ordinal, st.dependsOn)}（${RUN_STEP_STATUS_LABEL[st.status]}${detail}）`
                     }).join(' → ')}
                 </small>
               </div>
@@ -313,7 +364,7 @@ export function OrchestrationPage({ navigate, playbooks, playbookRuns, onSaved, 
         ]
         if (targetOptions.length === 0) return null
         const activeOption = targetOptions.find((o) => o.id === selectedCanvasTarget) ?? targetOptions[0]!
-        const swimlane = buildSwimlaneLayout(activeOption.steps)
+        const swimlane = buildSwimlaneLayout(activeOption.steps, customExperts)
         return <div aria-label="协作流程图">
           <div className="partition-header">
             <h3>专家分工与步骤关系</h3>

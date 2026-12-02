@@ -176,5 +176,4 @@ export const CONNECTOR_ENTRIES: readonly MarketEntry[] = [
       },
     },
   },
-  { name: '企业网盘同步（即将开放）', summary: '同步企业共享云盘目录到工作区（即将开放）。' },
 ]

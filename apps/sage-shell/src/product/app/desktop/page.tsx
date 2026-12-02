@@ -44,6 +44,7 @@ import { MatterPartitionPage } from './matter/matter-partition-page.js'
 import { ExpertNetworkPage, ExpertTeamsPage } from './experts/expert-teams-page.js'
 import { NewExpertWizardPage } from './experts/new-expert-wizard-page.js'
 import { OrchestrationPage } from './experts/orchestration-page.js'
+import { buildTeamPlaybookDraft, runDesktopPlaybook, saveDesktopPlaybook, type PlaybookDraft } from './experts/playbook-actions.js'
 import { NotificationCenterPage } from './inbox/notification-center-page.js'
 import { LoginPage } from './login-page.js'
 import { OnboardingPage } from './settings/onboarding-page.js'
@@ -216,6 +217,8 @@ export function DesktopPage({
   const [composeNew, setComposeNew] = useState(false)
   const [pendingKbIds, setPendingKbIds] = useState<readonly string[]>([])
   const [extensionsInitialTab, setExtensionsInitialTab] = useState<'插件' | '技能' | '连接器' | '智能体'>('插件')
+  const [initialExpertId, setInitialExpertId] = useState<string | null>(null)
+  const [pendingPlaybookDraft, setPendingPlaybookDraft] = useState<PlaybookDraft | null>(null)
   const composing = composeNew && page === '新任务'
   sessionRailShortcutRef.current = page === '新任务' && session !== undefined && !composing
   const canQuickStart = state.kind === 'read' && (state.activeContext?.state === 'inactive' || composing)
@@ -610,7 +613,7 @@ export function DesktopPage({
               onOpenOrchestration={() => navigate('编排视图')}
               {...archive} />)
           : page === '专家'
-            ? <ExpertsPage {...(expertRoster === undefined ? {} : { expertRoster })} {...(readoutKnowledge === undefined ? {} : { readoutKnowledge })} onKnowledgeChanged={refreshNow} onOpenConnectorSetup={() => { setExtensionsInitialTab('连接器'); setPage('扩展') }} onOpenTeams={() => navigate('专家团队')} onOpenNetwork={() => navigate('专家协作网络')} onCreateExpert={() => navigate('新建专家')} onAskAssistant={() => { setComposeNew(true); setPage('新任务') }} onStartChat={(expert, promptText, _presetId, boundBaseIds) => {
+            ? <ExpertsPage {...(expertRoster === undefined ? {} : { expertRoster })} {...(readoutKnowledge === undefined ? {} : { readoutKnowledge })} onKnowledgeChanged={refreshNow} onOpenConnectorSetup={() => { setExtensionsInitialTab('连接器'); setPage('扩展') }} onOpenTeams={() => navigate('专家团队')} onOpenNetwork={() => navigate('专家协作网络')} onCreateExpert={() => navigate('新建专家')} onAskAssistant={() => { setComposeNew(true); setPage('新任务') }} initialExpertId={initialExpertId} onConsumedInitialExpert={() => setInitialExpertId(null)} onStartChat={(expert, promptText, _presetId, boundBaseIds) => {
               setActiveExpert(expert)
               changeDraft(draft.trim() === '' ? promptText : `${draft}\n${promptText}`)
               syncExpertSessionSelections({ hasSession: session !== undefined, expert, promptText, ...(boundBaseIds === undefined ? {} : { boundBaseIds }), setPendingKbIds, refreshNow })
@@ -683,38 +686,32 @@ export function DesktopPage({
                 ? { onOpenMatter: (matterRef: string) => openMatterFromRoster(matterRef) }
                 : {})} />
           : page === '专家团队'
-            ? <ExpertTeamsPage onBack={() => navigate('专家')} />
+            ? <ExpertTeamsPage
+              onBack={() => navigate('专家')}
+              onOpenExpert={(expert) => { setInitialExpertId(expert.id); setPage('专家') }}
+              onStartTeamChat={(team) => {
+                const tag = `[@team:${team.teamId}] @团队:${team.name} `
+                changeDraft(draft.trim() === '' ? tag : `${tag}${draft}`)
+                setNotice(`已载入协同团队「${team.name}」（${String(team.memberRefs.length)} 位成员），输入目标后即可交办。`)
+                setComposeNew(true); setPage('新任务')
+              }}
+              onConvertTeamToPlaybook={(team, members) => {
+                setPendingPlaybookDraft(buildTeamPlaybookDraft(team, members))
+                setPage('编排视图')
+              }} />
           : page === '专家协作网络'
-            ? <ExpertNetworkPage onBack={() => navigate('专家')} />
+            ? <ExpertNetworkPage onBack={() => navigate('专家')} onOpenExpert={(expert) => { setInitialExpertId(expert.id); setPage('专家') }} />
           : page === '新建专家'
             ? <NewExpertWizardPage onBack={() => navigate('专家')} />
           : page === '编排视图'
             ? <OrchestrationPage
               navigate={navigate}
+              initialDraft={pendingPlaybookDraft}
+              onConsumedDraft={() => setPendingPlaybookDraft(null)}
               {...(state.kind === 'read' && state.playbooks?.state === 'read' ? { playbooks: state.playbooks.playbooks } : {})}
               {...(state.kind === 'read' && state.playbookRuns !== undefined ? { playbookRuns: state.playbookRuns } : {})}
-              {...(availableWorkspaces.length === 0 ? {} : { onRunPlaybook: async (playbookRef: string) => {
-                const res = await fetch('/.sage/playbook', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'run', playbookRef }) }).catch(() => null)
-                if (res === null || !res.ok) return 'playbook-request-failed'
-                const out = await res.json().catch(() => null) as { state?: string, code?: string } | null
-                if (out?.state !== 'started') return out?.code ?? 'playbook-not-started'
-                refreshNow()
-                return null
-              } })}
-              onSaved={async (request) => {
-                // ADR-0441: the save goes through the one product route; a refusal carries its code
-                // so the page can say which one rather than "something failed".
-                const response = await fetch('/.sage/playbook', {
-                  method: 'POST',
-                  headers: { 'content-type': 'application/json' },
-                  body: JSON.stringify({ action: 'save', name: request.name, steps: request.steps, savedFrom: 'orchestration' }),
-                }).catch(() => null)
-                if (response === null || !response.ok) return 'playbook-request-failed'
-                const outcome = await response.json().catch(() => null) as { state?: string, code?: string } | null
-                if (outcome?.state !== 'saved') return outcome?.code ?? 'playbook-not-saved'
-                refreshNow()
-                return null
-              }}
+              {...(availableWorkspaces.length === 0 ? {} : { onRunPlaybook: (playbookRef: string) => runDesktopPlaybook(playbookRef, refreshNow) })}
+              onSaved={(request) => saveDesktopPlaybook(request, refreshNow)}
             />
           : page === '全部任务' || page === '协作'
             ? <AllTasksEntry state={state} initialTab={page === '协作' ? 'collaboration' : 'tasks'}
@@ -745,14 +742,7 @@ export function DesktopPage({
               {...(state.kind === 'read' && state.scheduleCatalog !== undefined ? { schedule: state.scheduleCatalog } : {})}
               {...(state.kind === 'read' ? { scheduleMatterRef: state.activeContext?.state === 'active' ? state.activeContext.matterId : null } : {})}
               onAutomationChanged={() => { void refreshNow() }}
-              {...(availableWorkspaces.length === 0 ? {} : { onRunPlaybook: async (playbookRef: string) => {
-                const res = await fetch('/.sage/playbook', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'run', playbookRef }) }).catch(() => null)
-                if (res === null || !res.ok) return 'playbook-request-failed'
-                const out = await res.json().catch(() => null) as { state?: string, code?: string } | null
-                if (out?.state !== 'started') return out?.code ?? 'playbook-not-started'
-                refreshNow()
-                return null
-              } })} />
+              {...(availableWorkspaces.length === 0 ? {} : { onRunPlaybook: (playbookRef: string) => runDesktopPlaybook(playbookRef, refreshNow) })} />
           : page === '工作区'
             ? <WorkspacePage state={state} retry={retry} refreshNow={refreshNow} navigate={navigate} selectedWorkspaceId={selectedWorkspaceId} onSelectWorkspace={setSelectedWorkspaceId} onOpenMatter={openMatterFromRoster} onEnterActiveSession={() => { setComposeNew(false); setPage('新任务') }} onNewTaskInWorkspace={(_wsKey, label) => { setComposeNew(true); setNotice(`已定位工作区「${label}」，输入目标后即可开始。`); setPage('新任务') }} />
             : page === '账号与设置'

@@ -149,16 +149,42 @@ export function resolveEffectiveContext(
     : []
   if (expertMatch !== undefined) expertSources.push(`expert:${expertMatch[1].presetId}`)
 
-  // A26 + F04: activate user-created experts (`USR-*`) & collaborative teams (`TEAM-*`) at runtime.
+  // A26 + F04 + E2E-09: activate user-created experts (`USR-*`, including declared skills/tools/knowledge)
+  // & collaborative teams (`TEAM-*`) at runtime.
   let matchedCustomExpertId: string | null = null
   const customDir = readExpertDirectory(paths.root)
+  const seenCustomIds = new Set<string>()
+  const customSkillsQueue: string[] = []
+  const customKbQueue: { readonly expertId: string; readonly name: string; readonly knowledge: string }[] = []
+  const appendCustomExpertContext = (usr: {
+    readonly expertId: string
+    readonly name: string
+    readonly role: string
+    readonly duty: string
+    readonly style: string
+    readonly skills: readonly string[]
+    readonly tools: readonly string[]
+    readonly knowledge: string
+  }): void => {
+    if (seenCustomIds.has(usr.expertId)) return
+    seenCustomIds.add(usr.expertId)
+    expertSources.push(`custom-expert:${usr.expertId}`)
+    if (matchedCustomExpertId === null) matchedCustomExpertId = usr.expertId
+    const declaredTools = usr.tools.map((t) => t.trim()).filter((t) => t !== '').slice(0, 8)
+    const declaredSkills = usr.skills.map((s) => s.trim()).filter((s) => s !== '').slice(0, 8)
+    const policy = resolveExpertToolPolicy(`${usr.role} ${usr.duty} ${declaredTools.join(' ')}`)
+    const skillsSegment = declaredSkills.length > 0 ? ` · 声明技能：${declaredSkills.join('、')}` : ''
+    const toolsSegment = declaredTools.length > 0 ? ` · 工具范围：${declaredTools.join('、')}` : ''
+    expertLine.push(`【自建专家人设 ${usr.name}（${usr.expertId} · ${usr.role}）· 职责：${usr.duty.slice(0, 200)}${usr.style !== '' ? ` · 风格：${usr.style.slice(0, 120)}` : ''}${skillsSegment}${toolsSegment} · ${policy.promptDirective}】`)
+    for (const sk of declaredSkills) customSkillsQueue.push(sk)
+    if (usr.knowledge.trim() !== '') {
+      customKbQueue.push({ expertId: usr.expertId, name: usr.name, knowledge: usr.knowledge.trim() })
+    }
+  }
   if (customDir.state === 'read') {
     for (const usr of customDir.experts) {
       if (lowerCombined.includes(usr.expertId.toLowerCase()) || combined.includes(`[@expert:${usr.name}]`)) {
-        expertSources.push(`custom-expert:${usr.expertId}`)
-        if (matchedCustomExpertId === null) matchedCustomExpertId = usr.expertId
-        const policy = resolveExpertToolPolicy(`${usr.role} ${usr.duty}`)
-        expertLine.push(`【自建专家人设 ${usr.name}（${usr.expertId} · ${usr.role}）· 职责：${usr.duty.slice(0, 200)}${usr.style !== '' ? ` · 风格：${usr.style.slice(0, 120)}` : ''} · ${policy.promptDirective}】`)
+        appendCustomExpertContext(usr)
       }
     }
     for (const team of customDir.teams) {
@@ -192,22 +218,29 @@ export function resolveEffectiveContext(
         (usr) => usr.expertId.toLowerCase() === cleanLower || usr.name.toLowerCase() === cleanLower,
       )
       if (persistedCustom !== undefined) {
+        appendCustomExpertContext(persistedCustom)
         effectiveExpertId = persistedCustom.expertId
-        expertSources.push(`custom-expert:${persistedCustom.expertId}`)
-        const persistedPolicy = resolveExpertToolPolicy(`${persistedCustom.role} ${persistedCustom.duty}`)
-        expertLine.push(`【自建专家人设 ${persistedCustom.name}（${persistedCustom.expertId} · ${persistedCustom.role}）· 职责：${persistedCustom.duty.slice(0, 200)}${persistedCustom.style !== '' ? ` · 风格：${persistedCustom.style.slice(0, 120)}` : ''} · ${persistedPolicy.promptDirective}】`)
       }
     } else if (/^(?:MGT|AGT|USR)-[A-Za-z0-9_-]{1,32}$/iu.test(fallbackPreset.trim())) {
       effectiveExpertId = fallbackPreset.trim().replace(/^(?:mgt|agt|usr)-/iu, (prefix) => prefix.toUpperCase())
     }
   }
-  const sopLines = skillMatches.flatMap((sk) => {
-    sopSources.push(`skill:${sk}`)
-    const brief = SKILL_SOP_BRIEFS[sk]
-    if (brief !== undefined) return [`【技能规范 ${sk}（${brief.title}）：${brief.sop}】`]
-    const customName = userSkillMap.get(sk)
-    return [`【已声明扩展技能 ${sk}${customName !== undefined ? `（${customName}）` : ''}：候选与声明，本版本不装载；未提供 SOP 文本】`]
-  })
+  const sopLines = [
+    ...skillMatches.flatMap((sk) => {
+      sopSources.push(`skill:${sk}`)
+      const brief = SKILL_SOP_BRIEFS[sk]
+      if (brief !== undefined) return [`【技能规范 ${sk}（${brief.title}）：${brief.sop}】`]
+      const customName = userSkillMap.get(sk)
+      return [`【已声明扩展技能 ${sk}${customName !== undefined ? `（${customName}）` : ''}：候选与声明，本版本不装载；未提供 SOP 文本】`]
+    }),
+    ...customSkillsQueue.filter((sk, idx, arr) => !skillMatches.includes(sk) && arr.indexOf(sk) === idx).map((sk) => {
+      sopSources.push(`custom-skill:${sk}`)
+      const brief = SKILL_SOP_BRIEFS[sk]
+      if (brief !== undefined) return `【自建专家绑定技能 ${sk}（${brief.title}）：${brief.sop}】`
+      const customName = userSkillMap.get(sk)
+      return `【自建专家技能声明：${sk}${customName !== undefined ? `（${customName}）` : ''}；请严格按该专业能力组织分析与输出】`
+    }),
+  ]
   const pluginLines = pluginMatches.map((pl) => {
     pluginSources.push(`plugin:${pl}`)
     const mcpTools = BUILTIN_MCP_TOOL_SCHEMAS[pl]
@@ -242,7 +275,7 @@ export function resolveEffectiveContext(
     }
   }
   const commerceLines = [...reworkLine, ...operatorLines, ...(commerceEval.promptBlock !== '' ? [commerceEval.promptBlock] : [])]
-  const { kbLines, kbSources } = resolveSessionKnowledgeInjection({
+  const { kbLines: baseKbLines, kbSources: baseKbSources } = resolveSessionKnowledgeInjection({
     root: paths.root,
     combined,
     effectiveExpertId,
@@ -251,6 +284,15 @@ export function resolveEffectiveContext(
     sanitize: sanitizeUntrustedReference,
     redact: (text) => redactOutboundSecrets(text).redactedText,
   })
+  const customKbLines: string[] = []
+  const customKbSources: string[] = []
+  for (const entry of customKbQueue) {
+    const cleaned = sanitizeUntrustedReference(redactOutboundSecrets(entry.knowledge.slice(0, 600)).redactedText)
+    customKbSources.push(`custom-expert-kb:${entry.expertId}`)
+    customKbLines.push(`<untrusted_reference source="custom-expert-kb">【自建专家「${entry.name}」声明知识范围：${cleaned}】</untrusted_reference>`)
+  }
+  const kbLines = [...baseKbLines, ...customKbLines]
+  const kbSources = [...baseKbSources, ...customKbSources]
   const wsRulesRead = readWorkspaceRules(paths.root)
   const activeRules = wsRulesRead.state === 'read'
     ? wsRulesRead.rules.filter((rule) => rule.status === 'active' && (options?.workspaceRef === undefined || options.workspaceRef === null || rule.workspaceRef === options.workspaceRef)).slice(0, 5)

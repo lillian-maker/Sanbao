@@ -29,7 +29,20 @@ function groupsOf(experts: readonly ExpertRecord[]): { readonly name: string, re
   return order.map(name => ({ name, members: byGroup.get(name) ?? [] }))
 }
 
-export function ExpertTeamsPage({ onOpenExpert, onBack }: { readonly onOpenExpert?: (expert: ExpertRecord) => void; readonly onBack?: () => void }): ReactNode {
+export function ExpertTeamsPage({
+  onOpenExpert,
+  onStartTeamChat,
+  onConvertTeamToPlaybook,
+  onBack,
+}: {
+  readonly onOpenExpert?: (expert: ExpertRecord) => void
+  readonly onStartTeamChat?: (team: ExpertTeamEntry) => void
+  readonly onConvertTeamToPlaybook?: (
+    team: ExpertTeamEntry,
+    members: readonly { readonly id: string; readonly title: string; readonly alias: string }[],
+  ) => void
+  readonly onBack?: () => void
+}): ReactNode {
   const [openGroup, setOpenGroup] = useState<string | null>(null)
   const groups = groupsOf(EXPERT_REGISTRY.experts)
   const { managers, agents, total } = EXPERT_REGISTRY.counts
@@ -64,6 +77,23 @@ export function ExpertTeamsPage({ onOpenExpert, onBack }: { readonly onOpenExper
     const custom = customExperts.find((entry) => entry.expertId === ref)
     if (custom !== undefined) return { title: custom.name, alias: custom.role }
     return { title: ref, alias: '' }
+  }
+  const resolveMemberRecord = (ref: string): ExpertRecord | null => {
+    const builtin = EXPERT_REGISTRY.experts.find((expert) => expert.id === ref)
+    if (builtin !== undefined) return builtin
+    const custom = customExperts.find((entry) => entry.expertId === ref)
+    if (custom === undefined) return null
+    return {
+      id: custom.expertId,
+      roleKind: 'AGT',
+      group: custom.group,
+      alias: custom.name,
+      title: custom.role,
+      mission: custom.duty,
+      personality: custom.style,
+      avatar: '',
+      designStatus: 'design_only',
+    }
   }
 
   const toggleMember = (id: string) => {
@@ -141,15 +171,27 @@ export function ExpertTeamsPage({ onOpenExpert, onBack }: { readonly onOpenExper
               </div>
               <button type="button" className="text-button" aria-label={`展开 ${team.name}`} aria-expanded={open}
                 onClick={() => setOpenGroup(open ? null : team.teamId)}>{open ? '收起' : '展开'}</button>
+              {onStartTeamChat === undefined
+                ? null
+                : <button type="button" className="text-button" aria-label={`与团队 ${team.name} 对话`}
+                  onClick={() => onStartTeamChat(team)}>发起会话</button>}
+              {onConvertTeamToPlaybook === undefined
+                ? null
+                : <button type="button" className="text-button" aria-label={`将团队 ${team.name} 转为协作流程`}
+                  onClick={() => onConvertTeamToPlaybook(team, team.memberRefs.map((ref) => ({ id: ref, ...memberLabel(ref) })))}>转为协作流程</button>}
               <button type="button" className="text-button" disabled={busy} aria-label={`删除团队 ${team.name}`}
                 onClick={() => { void removeTeam(team.teamId) }}>删除</button>
               {open
                 ? <ul className="workspace-list team-members" aria-label={`${team.name} 成员`}>
                   {team.memberRefs.map((ref) => {
                     const member = memberLabel(ref)
+                    const record = onOpenExpert === undefined ? null : resolveMemberRecord(ref)
                     return <li key={ref} className="matter-row">
                       <span>{member.title}</span>
                       {member.alias === '' ? null : <small>{member.alias}</small>}
+                      {record === null || onOpenExpert === undefined
+                        ? null
+                        : <button type="button" className="text-button" aria-label={`查看 ${record.alias} 资料`} onClick={() => onOpenExpert(record)}>资料</button>}
                     </li>
                   })}
                 </ul>

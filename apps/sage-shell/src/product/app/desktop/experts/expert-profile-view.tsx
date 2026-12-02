@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react'
 
 import { EXPERT_PRESET_BUNDLES } from '../../../experts/expert-skill-bundles.js'
+import { resolveExpertToolPolicy } from '../../../experts/expert-tool-policy.js'
 import { deriveExpertDeliverableWorkflow, type ExpertDeliverableWorkflow } from '../../../commerce/overseas-commerce-engine.js'
 import type { ExpertRecord } from '../../../expert-registry.generated.js'
 import { isMgtAdvisoryRef } from '../../../experts/mgt-advisory.js'
@@ -223,6 +224,7 @@ export function ExpertProfileView({
                 const tools = entry?.tools ?? []
                 const knowledge = entry?.knowledge ?? ''
                 const hasAny = skills.length > 0 || tools.length > 0 || knowledge.trim() !== ''
+                const runtimePolicy = entry === undefined ? null : resolveExpertToolPolicy(`${entry.role} ${entry.duty} ${tools.join(' ')}`)
                 return !hasAny ? null : <>
                   {skills.length === 0 ? null : <>
                     <div className="sg-divider" />
@@ -243,7 +245,7 @@ export function ExpertProfileView({
                     <h2>知识范围</h2>
                     <p>{knowledge}</p>
                   </>}
-                  <small className="sg-help">以上为创建时声明的内容；工具与知识范围不代表已授予的运行时能力。</small>
+                  <small className="sg-help">{`运行时已接入上下文：技能 ${String(skills.length)} 项${runtimePolicy === null ? '' : ` · 工具权限档「${runtimePolicy.label}」`}${knowledge.trim() === '' ? '' : ' · 知识范围已按隔离引用注入'}`}</small>
                 </>
               })()
             : null}

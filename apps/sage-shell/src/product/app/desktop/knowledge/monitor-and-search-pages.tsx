@@ -153,7 +153,7 @@ const EXTENSION_ADD_MENUS: Partial<Record<ExtensionKind, { readonly trigger: str
     trigger: '添加插件',
     items: [
       ['通过对话创建', '在新任务中创建个性化 Plugin，并保存在本地使用。'],
-      ['上传 Plugin', '导入 Plugin ZIP，仅安装到本机。'],
+      ['从扩展市场安装', '前往统一插件市场完成预检与世代持久化安装。'],
     ],
   },
   技能: {
@@ -207,11 +207,13 @@ export function ExtensionsPage({ controller, initialTab, onKnowledgeChanged, onU
   const [localItems, setLocalItems] = useState<Readonly<Record<ExtensionKind, readonly { readonly id: string; readonly displayName: string; readonly version: string; readonly origin: 'user' }[]>>>(() => {
     const p = readSessionWindowBag() as { sageLocalExtensions?: Record<string, unknown> }
     if (p.sageLocalExtensions && typeof p.sageLocalExtensions === "object") {
-      return { 插件: [], 技能: [], 连接器: [], 智能体: [], ...(p.sageLocalExtensions as Partial<Record<ExtensionKind, readonly { readonly id: string; readonly displayName: string; readonly version: string; readonly origin: 'user' }[]>>) }
+      const bag = p.sageLocalExtensions as Partial<Record<ExtensionKind, readonly { readonly id: string; readonly displayName: string; readonly version: string; readonly origin: 'user' }[]>>
+      return { 插件: [], 技能: bag.技能 ?? [], 连接器: bag.连接器 ?? [], 智能体: bag.智能体 ?? [] }
     }
     return { 插件: [], 技能: [], 连接器: [], 智能体: [] }
   })
   const addLocalItem = (targetKind: ExtensionKind, entry: { readonly id: string; readonly displayName: string; readonly version: string; readonly origin: 'user', readonly files?: readonly { readonly path: string, readonly content: string }[], readonly sourceToken?: string, readonly catalogRef?: string }, onRecorded?: (ok: boolean, code: string | null) => void) => {
+    if (targetKind === '插件') return
     // The session bag keeps identity fields only — file payloads are install input,
     // not roster state (ADR-0517 D2).
     const bagEntry = { id: entry.id, displayName: entry.displayName, version: entry.version, origin: entry.origin }
@@ -333,10 +335,7 @@ export function ExtensionsPage({ controller, initialTab, onKnowledgeChanged, onU
   const pluginProjection = runtimeAvailable && snapshot !== null && snapshot.read.kind === 'read'
     ? buildPluginInventoryProjection({
         runtime: snapshot.read.runtime,
-        declaredPlugins: [
-          ...(pluginsCategory?.state === 'read' ? pluginsCategory.items : []),
-          ...localItems.插件.filter((local) => !(pluginsCategory?.state === 'read' && pluginsCategory.items.some((b) => b.id === local.id))),
-        ],
+        declaredPlugins: pluginsCategory?.state === 'read' ? pluginsCategory.items : [],
         installStatus: pluginInstallStatus,
       })
     : null
@@ -455,6 +454,10 @@ export function ExtensionsPage({ controller, initialTab, onKnowledgeChanged, onU
                     setAddMenuOpen(false)
                     if (label === '通过对话创建' && onCreateViaChat !== undefined && (kind === '插件' || kind === '技能')) {
                       onCreateViaChat(kind)
+                    } else if (kind === '插件' && label === '从扩展市场安装') {
+                      setAddNote('')
+                      setMarketKind('插件')
+                      setMarket(true)
                     } else if (onUseSkill !== undefined) {
                       setLocalFormOpen(true)
                       setLocalSkillPick(null)
@@ -475,7 +478,7 @@ export function ExtensionsPage({ controller, initialTab, onKnowledgeChanged, onU
         </div>}
       </div>
     </div>
-    {localFormOpen && <section className="usage-card" aria-label={`登记本机${kind}`}>
+    {localFormOpen && kind !== '插件' && <section className="usage-card" aria-label={`登记本机${kind}`}>
       <h2>{`添加本机${kind}`}</h2>
       {kind === '技能' ? <div className="page-tools">
         <button type="button" className="text-button" aria-label="选择技能文件夹"

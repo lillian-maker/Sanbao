@@ -29,6 +29,8 @@ export interface ExpertsPageProps {
   readonly mcpServers?: readonly DesktopMcpServer[]
   readonly onKnowledgeChanged?: () => void
   readonly onOpenConnectorSetup?: (baseId: string) => void
+  readonly initialExpertId?: string | null
+  readonly onConsumedInitialExpert?: () => void
 }
 
 export function buildExpertAssignmentPrompt(expert: ExpertRecord): string {
@@ -40,11 +42,11 @@ export function buildExpertAssignmentPrompt(expert: ExpertRecord): string {
 }
 
 // Catalogue metadata is not an active Preset, organization membership or execution grant.
-export function ExpertsPage({ onStartChat, onStartDeliverableWorkflow, onOpenTeams, onOpenNetwork, onCreateExpert, onAskAssistant, expertRoster, readoutKnowledge, mcpServers, onKnowledgeChanged, onOpenConnectorSetup }: ExpertsPageProps = {}): ReactNode {
+export function ExpertsPage({ onStartChat, onStartDeliverableWorkflow, onOpenTeams, onOpenNetwork, onCreateExpert, onAskAssistant, expertRoster, readoutKnowledge, mcpServers, onKnowledgeChanged, onOpenConnectorSetup, initialExpertId, onConsumedInitialExpert }: ExpertsPageProps = {}): ReactNode {
   const [query, setQuery] = useState('')
   const [kind, setKind] = useState<'all' | ExpertRecord['roleKind'] | 'custom'>('all')
   const [domain, setDomain] = useState('all')
-  const [selectedExpertId, setSelectedExpertId] = useState<string | null>(null)
+  const [selectedExpertId, setSelectedExpertId] = useState<string | null>(initialExpertId ?? null)
   const [profileTab, setProfileTab] = useState<ProfileTab>('overview')
   const [createNoticeOpen, setCreateNoticeOpen] = useState(false)
   const [customExperts, setCustomExperts] = useState<readonly CustomExpertEntry[]>([])
@@ -52,6 +54,14 @@ export function ExpertsPage({ onStartChat, onStartDeliverableWorkflow, onOpenTea
   const createRootRef = useRef<HTMLDivElement>(null)
   const createTriggerRef = useRef<HTMLButtonElement>(null)
   const searchInputRef = useRef<HTMLInputElement>(null)
+
+  useEffect(() => {
+    if (initialExpertId !== undefined && initialExpertId !== null && initialExpertId !== '') {
+      setProfileTab('overview')
+      setSelectedExpertId(initialExpertId)
+      onConsumedInitialExpert?.()
+    }
+  }, [initialExpertId, onConsumedInitialExpert])
 
   useEffect(() => {
     if (selectedExpertId === null || mcpServers !== undefined || readoutKnowledge?.state !== 'read') return
