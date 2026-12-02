@@ -1080,7 +1080,7 @@ export type InboxChannelWriteRequest =
      *  which conversation to poll. */
     readonly chatId?: string | null
     readonly credentialsRef?: string | null
-    readonly wakePolicy?: { readonly mode: 'poll'; readonly intervalSec: number }
+    readonly wakePolicy?: { readonly mode: 'poll' | 'webhook'; readonly intervalSec: number }
     readonly deliveryMode?: InboxDeliveryMode
   }
   | {
@@ -1091,7 +1091,7 @@ export type InboxChannelWriteRequest =
     readonly chatId?: string | null
     readonly credentialsRef?: string | null
     readonly status?: 'active' | 'paused' | 'error'
-    readonly wakePolicy?: { readonly mode: 'poll'; readonly intervalSec: number }
+    readonly wakePolicy?: { readonly mode: 'poll' | 'webhook'; readonly intervalSec: number }
     readonly deliveryMode?: InboxDeliveryMode
   }
   | { readonly kind: 'channel-remove'; readonly channelId: string }
@@ -1119,6 +1119,7 @@ export type InboxMessageWriteRequest =
     readonly assignee?: string | null
     readonly delegatedFrom?: string | null
     readonly handoverNote?: string | null
+    readonly linkedDraftId?: string | null
   }
   | { readonly kind: 'message-remove'; readonly messageId: string }
 

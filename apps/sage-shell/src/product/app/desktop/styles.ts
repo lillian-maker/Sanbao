@@ -10,9 +10,10 @@ import { SAGE_FONT_FAMILY } from '../../fonts.js'
 // Sage 2.0 UI Kit (2026-10-22 DESIGN_SPEC.md / components.css / screens.css) merged with
 // the desktop geometry contract. All colors, shadows, radii and motion consume semantic CSS
 // variables from product/theme-tokens.ts (zero literal hex/rgb/rgba/var-fallback).
-export const SAGE_DESKTOP_CSS: string = `
-html, body, #sage-desktop-root { margin: 0; width: 100%; min-height: 100%; }
-body { background: var(--sage-canvas); color: var(--sage-ink); font-family: ${SAGE_FONT_FAMILY}; -webkit-font-smoothing: antialiased; }
+export const SAGE_DESKTOP_CSS: string =
+  `html, body, #sage-desktop-root { margin: 0; width: 100%; min-height: 100%; }\n`
+  + `body { background: var(--sage-canvas); color: var(--sage-ink); font-family: ${SAGE_FONT_FAMILY}; -webkit-font-smoothing: antialiased; }\n`
+  + `
 .sage-desktop, .sage-desktop * { box-sizing: border-box; }
 .sage-desktop { font-size: 14px; line-height: 1.5; }
 .sage-desktop [hidden] { display: none !important; }
@@ -283,7 +284,7 @@ body:has(#sage-trial-banner) .sage-desktop.product-window { padding-top: 36px; }
 .sage-desktop .sg-menu-item[data-danger="true"] { color: var(--sage-danger); }
 .sage-desktop .sg-menu-item > svg:last-child:not(:first-child) { margin-left: auto; color: var(--sage-faint); }
 .sage-desktop .sg-dialog-backdrop { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; background: color-mix(in srgb, var(--sage-canvas) 65%, transparent); backdrop-filter: blur(8px); }
-.sage-desktop .sg-dialog { position: relative; width: 560px; max-width: calc(100vw - 32px); max-height: calc(100dvh - 48px); overflow: auto; border: 1px solid var(--sage-border-tertiary); border-radius: 14px; background: var(--sage-surface); color: var(--sage-ink); box-shadow: var(--sage-shadow); }
+.sage-desktop .sg-dialog { position: relative; width: 560px; max-width: calc(100vw - 32px); max-height: calc(100dvh - 48px); overflow: auto; padding: 20px; display: flex; flex-direction: column; gap: 12px; border: 1px solid var(--sage-border-tertiary); border-radius: 14px; background: var(--sage-surface); color: var(--sage-ink); box-shadow: var(--sage-shadow); }
 .sage-desktop .sg-about { min-height: 480px; padding: 44px 40px 28px; display: flex; flex-direction: column; justify-content: center; }
 .sage-desktop .sg-dialog-close { position: absolute; right: 14px; top: 14px; }
 .sage-desktop .sg-about-content { text-align: center; }
@@ -423,7 +424,7 @@ body:has(#sage-trial-banner) .sage-desktop.product-window { padding-top: 36px; }
 .sage-desktop .session-main { display: flex; flex-direction: column; flex: 1; min-width: 0; min-height: 0; }
 .sage-desktop .session-pending { flex: 0 0 auto; min-height: 0; border-bottom: 1px solid var(--sage-border-tertiary); }
 .sage-desktop .session-pending-scroll { max-height: min(32vh, 220px, calc(100vh - 560px)); overflow-y: auto; padding: 8px 0 0; }
-.sage-desktop .session-layout.preview-open { padding-right: ${SAGE_PREVIEW_PANEL_WIDTH}px; }
+` + `.sage-desktop .session-layout.preview-open { padding-right: ${SAGE_PREVIEW_PANEL_WIDTH}px; }\n` + `
 .sage-desktop .process-live { margin: 0 0 12px; font-size: 13px; color: var(--sage-muted); }
 .sage-desktop .turn-process { display: flex; flex-direction: column; gap: 8px; margin: 0 0 20px; padding: 16px 16px; border: 1px solid var(--sage-border); border-radius: var(--sage-radius); background: var(--sage-surface); font-size: 13px; color: var(--sage-muted); }
 .sage-desktop .turn-process-label { display: flex; align-items: center; gap: 8px; color: var(--sage-muted); }
@@ -770,4 +771,4 @@ body:has(#sage-trial-banner) .sage-desktop.product-window { padding-top: 36px; }
 .sage-desktop .stream-tool-result summary { cursor: pointer; font-size: 11px; color: var(--sage-faint); }
 .sage-desktop .stream-tool-result summary:hover { color: var(--sage-muted); }
 .sage-desktop .stream-tool-result pre { margin: 8px 0 0; padding: 8px 12px; max-height: 240px; overflow: auto; background: var(--sage-surface); border: 1px solid var(--sage-border-tertiary); border-radius: 6px; font-size: 11px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
-${SAGE_DESKTOP_OVERHAUL_CSS}${SAGE_DESKTOP_LIFECYCLE_CSS}${SAGE_DESKTOP_SIDEBAR_CSS}${SAGE_DESKTOP_SHELL_CSS}${SAGE_DESKTOP_UI_CSS}${SAGE_DESKTOP_WORKSPACE_CSS}`
+` + '\n' + SAGE_DESKTOP_OVERHAUL_CSS + SAGE_DESKTOP_LIFECYCLE_CSS + SAGE_DESKTOP_SIDEBAR_CSS + SAGE_DESKTOP_SHELL_CSS + SAGE_DESKTOP_UI_CSS + SAGE_DESKTOP_WORKSPACE_CSS

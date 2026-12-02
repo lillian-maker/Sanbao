@@ -48,6 +48,7 @@ export interface InboxMessageRecord {
   /** 交接给你的事项 (S053): who handed this matter over; null otherwise. */
   readonly delegatedFrom: string | null
   readonly handoverNote: string | null
+  readonly linkedDraftId?: string | null
   readonly createdAt: string
 }
 
@@ -79,7 +80,7 @@ const MAX_NOTE = 300
 
 function parseMessage(value: unknown): InboxMessageRecord | null {
   if (!isRecord(value)) return null
-  const { messageId, channelId, channelType, externalId, senderName, text, receivedAt, readAt, matterRef, assignee, delegatedFrom, handoverNote, createdAt } = value
+  const { messageId, channelId, channelType, externalId, senderName, text, receivedAt, readAt, matterRef, assignee, delegatedFrom, handoverNote, linkedDraftId, createdAt } = value
   if (typeof messageId !== 'string' || !SAFE_MESSAGE_ID.test(messageId)) return null
   if (typeof channelId !== 'string' || !SAFE_CHANNEL_ID.test(channelId)) return null
   if (typeof channelType !== 'string' || !CHANNEL_TYPES.includes(channelType as InboxChannelType)) return null
@@ -90,12 +91,15 @@ function parseMessage(value: unknown): InboxMessageRecord | null {
   if (!(readAt === null || isIso(readAt))) return null
   if (!(matterRef === null || boundedText(matterRef, 200))) return null
   if (!nullableText(assignee, MAX_NAME) || !nullableText(delegatedFrom, MAX_NAME) || !nullableText(handoverNote, MAX_NOTE)) return null
+  if (!(linkedDraftId === undefined || linkedDraftId === null || boundedText(linkedDraftId, 128))) return null
   return {
     messageId, channelId, channelType: channelType as InboxChannelType, externalId,
     senderName, text, receivedAt, readAt: readAt as string | null,
     matterRef: matterRef as string | null,
     assignee: assignee as string | null, delegatedFrom: delegatedFrom as string | null,
-    handoverNote: handoverNote as string | null, createdAt,
+    handoverNote: handoverNote as string | null,
+    linkedDraftId: (linkedDraftId ?? null) as string | null,
+    createdAt,
   }
 }
 
@@ -158,6 +162,7 @@ export function mutateInboxMessages(root: string, request: InboxMessageWriteRequ
         assignee: null,
         delegatedFrom: null,
         handoverNote: null,
+        linkedDraftId: null,
         createdAt: now,
       }
       const failure = persist([...current.messages, message])
@@ -179,7 +184,8 @@ export function mutateInboxMessages(root: string, request: InboxMessageWriteRequ
       // Every patch field absent means there is nothing to persist — answering saved
       // would claim a change that never happened.
       if (request.matterRef === undefined && request.assignee === undefined
-        && request.delegatedFrom === undefined && request.handoverNote === undefined) {
+        && request.delegatedFrom === undefined && request.handoverNote === undefined
+        && request.linkedDraftId === undefined) {
         return reject('empty-patch', '消息更新没有携带任何字段。')
       }
       // Explicit null clears a field; undefined keeps it. A linked matter must be a real
@@ -194,6 +200,7 @@ export function mutateInboxMessages(root: string, request: InboxMessageWriteRequ
         ...(request.assignee === undefined ? {} : { assignee: request.assignee }),
         ...(request.delegatedFrom === undefined ? {} : { delegatedFrom: request.delegatedFrom }),
         ...(request.handoverNote === undefined ? {} : { handoverNote: request.handoverNote }),
+        ...(request.linkedDraftId === undefined ? {} : { linkedDraftId: request.linkedDraftId }),
       }
       const failure = persist(current.messages.map((message) => message.messageId === request.messageId ? updated : message))
       return failure ?? { state: 'saved', entity: 'message', id: request.messageId, deduplicated: false, savedAt: now }

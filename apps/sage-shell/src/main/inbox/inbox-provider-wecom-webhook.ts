@@ -35,7 +35,7 @@ export interface WecomChannelBinding {
 
 export interface WecomWebhookReceiverDeps {
   readonly port?: number
-  readonly resolveChannel: (channelId: string) => WecomChannelBinding | null
+  readonly resolveChannel: (channelId: string) => WecomChannelBinding | null | Promise<WecomChannelBinding | null>
   readonly onMessage: (channelId: string, message: InboxInboundMessage) => Promise<void> | void
 }
 
@@ -199,7 +199,7 @@ export function createWecomWebhookReceiver(deps: WecomWebhookReceiverDeps) {
       respond(res, 404, 'unknown-channel')
       return
     }
-    const channel = deps.resolveChannel(match[1]!)
+    const channel = await deps.resolveChannel(match[1]!)
     if (channel === null) {
       respond(res, 404, 'unknown-channel')
       return
@@ -280,6 +280,7 @@ export function createWecomWebhookReceiver(deps: WecomWebhookReceiverDeps) {
           }
           server = srv
           boundPort = addr.port
+          srv.unref()
           resolve(addr.port)
         })
       })

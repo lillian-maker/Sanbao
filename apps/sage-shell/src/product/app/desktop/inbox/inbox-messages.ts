@@ -23,6 +23,7 @@ export interface InboxMessageEntry {
   /** 交接给你的事项 (S053): who handed this item over; null otherwise. */
   readonly delegatedFrom: string | null
   readonly handoverNote: string | null
+  readonly linkedDraftId?: string | null
   readonly createdAt: string
 }
 

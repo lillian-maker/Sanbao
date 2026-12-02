@@ -281,8 +281,8 @@ describe('inbox channels section (S047/S051/S052)', () => {
     expect(button(form, '保存新渠道').disabled).toBe(true)
   })
 
-  it('企业微信平台接入显示具名不可用提示', async () => {
-    stubFetch()
+  it('企业微信平台接入自动切为本机 Webhook 回调模式并支持保存回调密钥', async () => {
+    const calls = stubFetch()
     const container = await mountSection()
     const region = container.querySelector('[aria-label="消息渠道"]') as HTMLElement
     act(() => { button(region, '添加消息渠道').click() })
@@ -298,8 +298,77 @@ describe('inbox channels section (S047/S051/S052)', () => {
       sourceSelect.dispatchEvent(new Event('change', { bubbles: true }))
     })
     await act(async () => {})
-    expect(form.textContent).toContain('企业微信平台接入暂未开放')
-    expect(form.textContent).toContain('会保持不可用')
+    expect(form.querySelector('input[aria-label="平台会话 ID"]')).toBeNull()
+    expect(form.querySelector('input[aria-label="轮询间隔秒数"]')).toBeNull()
+    expect(form.textContent).toContain('本机 Webhook 回调（127.0.0.1）')
+    expect(form.textContent).toContain('WECOM_APP_CREDENTIAL')
+
+    const nameInput = form.querySelector<HTMLInputElement>('input[aria-label="渠道名称"]')!
+    const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')!.set!
+    act(() => {
+      setter.call(nameInput, '企微客服回调')
+      nameInput.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    await act(async () => {})
+    expect(button(form, '保存新渠道').disabled).toBe(false)
+    act(() => { button(form, '保存新渠道').click() })
+    await act(async () => {})
+    const created = channelPosts(calls).at(-1)
+    expect(created?.body).toMatchObject({
+      action: 'channel-create',
+      type: 'wecom',
+      name: '企微客服回调',
+      source: 'platform',
+      credentialsRef: 'WECOM_APP_CREDENTIAL',
+      wakePolicy: { mode: 'webhook', intervalSec: 300 },
+      deliveryMode: 'realtime',
+    })
+
+    const credRegion = container.querySelector('[aria-label="平台授权"]') as HTMLElement
+    act(() => { button(credRegion, '配置企业微信验签').click() })
+    await act(async () => {})
+    const verifyInput = credRegion.querySelector<HTMLInputElement>('input[aria-label="企业微信校验密钥"]')!
+    const hmacInput = credRegion.querySelector<HTMLInputElement>('input[aria-label="HMAC 签名密钥"]')!
+    act(() => {
+      setter.call(verifyInput, 'wecom-verify-token-99')
+      verifyInput.dispatchEvent(new Event('input', { bubbles: true }))
+      setter.call(hmacInput, 'wecom-hmac-99')
+      hmacInput.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    act(() => { button(credRegion, '保存企业微信密钥').click() })
+    await act(async () => {})
+    const wecomSet = calls.filter((call) => call.url === '/.sage/credentials' && call.method === 'POST')
+      .find((call) => (call.body as Record<string, unknown> | undefined)?.name === 'WECOM_APP_CREDENTIAL' && (call.body as Record<string, unknown> | undefined)?.action === 'set')
+    expect(wecomSet).toBeDefined()
+    expect(JSON.parse(String((wecomSet?.body as Record<string, unknown>).value))).toEqual({
+      verifyKey: 'wecom-verify-token-99',
+      hmacSecret: 'wecom-hmac-99',
+    })
+  })
+
+  it('展示企微 Webhook 渠道徽标与本机回调端点', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input)
+      if (url === '/.sage/credentials') {
+        return Response.json({ state: 'read', entries: [{ name: 'WECOM_APP_CREDENTIAL', configured: true, source: 'file', writable: true }] })
+      }
+      return Response.json({
+        state: 'read',
+        channels: [{
+          channelId: 'INB-WECOM001', type: 'wecom', source: 'platform', name: '企微回调群',
+          chatId: null, credentialsRef: 'WECOM_APP_CREDENTIAL',
+          wakePolicy: { mode: 'webhook', intervalSec: 300 }, deliveryMode: 'realtime', status: 'active',
+          lastPollAt: null, lastError: null, dropDirectory: null,
+          webhookEndpoint: 'http://127.0.0.1:41234/wecom/INB-WECOM001',
+          createdAt: '2026-12-02T00:00:00.000Z', updatedAt: '2026-12-02T00:00:00.000Z',
+        }],
+        capturedAt: '2026-12-02T00:00:00.000Z',
+      })
+    }))
+    const container = await mountSection()
+    const region = container.querySelector('[aria-label="消息渠道"]') as HTMLElement
+    expect(region.textContent).toContain('Webhook 回调（本机）')
+    expect(region.textContent).toContain('回调端点：http://127.0.0.1:41234/wecom/INB-WECOM001')
   })
 
   it('平台凭据卡读状态、写 JSON 值并回读已配置', async () => {

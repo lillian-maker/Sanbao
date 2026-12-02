@@ -403,7 +403,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
         : { state: 'read' as const, completed: snapshot.families.onboarding.completed }
     },
   }
-  const { knowledgeWiring, collaborationWiring, expertDirectoryWiring, memoryWiring, reviewWiring, graphWiring, inboxWiring, billingWiring, workspaceRulesWiring, sourcePickWiring, bindMobileApprovalPorts, revokeMobileBridge } = createKnowledgeAndCollaborationWiring(paths)
+  const { knowledgeWiring, collaborationWiring, expertDirectoryWiring, memoryWiring, reviewWiring, graphWiring, inboxWiring, bindInboxWebhookPort, billingWiring, workspaceRulesWiring, sourcePickWiring, bindMobileApprovalPorts, revokeMobileBridge } = createKnowledgeAndCollaborationWiring(paths)
   const knowledgeReadWiring = createKnowledgeReadWiring(paths); const acceptanceWiring = createAcceptanceWiring(paths)
   const { wiring: notificationWiring, delivery: notificationDelivery } = createNotificationRuntime({
     paths,
@@ -1094,6 +1094,8 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     messageDeps: inboxMessageDeps,
   })
   inboxPoller.start()
+  bindInboxWebhookPort(() => inboxPoller.webhookPort())
+  void inboxPoller.startWebhook().catch(() => undefined)
   app.on('will-quit', () => inboxPoller.stop())
   const prepareEnsure = createSessionPromptPrepareEnsure({
     identityPolicy: createSessionCoreIdentityPort({

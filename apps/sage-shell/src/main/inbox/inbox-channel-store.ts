@@ -90,16 +90,14 @@ const MAX_CHANNELS = 16
 const MIN_INTERVAL_SEC = 30
 const MAX_INTERVAL_SEC = 3600
 
-function parseWakePolicy(value: unknown): InboxWakePolicy | null {
+function parseWakePolicy(value: unknown, type: InboxChannelType): InboxWakePolicy | null {
   if (!isRecord(value)) return null
   if (typeof value.mode !== 'string' || !WAKE_MODES.includes(value.mode as InboxWakeMode)) return null
   if (typeof value.intervalSec !== 'number' || !Number.isSafeInteger(value.intervalSec)
     || value.intervalSec < MIN_INTERVAL_SEC || value.intervalSec > MAX_INTERVAL_SEC) return null
-  // Local-first rule (Q-H3): the webhook mode is reserved in the schema but a stored
-  // channel may only persist `poll` — enabling a public callback is a later, explicit
-  // decision, not a default a write can slip in.
-  if (value.mode === 'webhook') return null
-  return { mode: 'poll', intervalSec: value.intervalSec }
+  // E2E-07: loopback webhook is allowed for WeCom channels only; Feishu stays poll-only.
+  if (value.mode === 'webhook' && type !== 'wecom') return null
+  return { mode: value.mode as InboxWakeMode, intervalSec: value.intervalSec }
 }
 
 function parseChannel(value: unknown): InboxChannelRecord | null {
@@ -113,7 +111,7 @@ function parseChannel(value: unknown): InboxChannelRecord | null {
   if (!boundedText(name, 80)) return null
   if (!(chatId === undefined || chatId === null || (typeof chatId === 'string' && SAFE_CHAT_ID.test(chatId)))) return null
   if (!(credentialsRef === null || (typeof credentialsRef === 'string' && SAFE_CRED_REF.test(credentialsRef)))) return null
-  const policy = parseWakePolicy(wakePolicy)
+  const policy = parseWakePolicy(wakePolicy, type as InboxChannelType)
   if (policy === null) return null
   if (!(deliveryMode === undefined || (typeof deliveryMode === 'string' && DELIVERY_MODES.includes(deliveryMode as InboxDeliveryMode)))) return null
   if (typeof status !== 'string' || !STATUSES.includes(status as InboxChannelStatus)) return null
@@ -165,7 +163,13 @@ export function mutateInboxChannels(root: string, request: InboxChannelWriteRequ
       if (current.channels.some((channel) => channel.type === request.type && channel.name === request.name.trim())) {
         return reject('channel-duplicate', '同类型同名渠道已存在。')
       }
+      if (request.wakePolicy?.mode === 'webhook' && request.type !== 'wecom') {
+        return reject('webhook-unsupported-channel', '仅企业微信渠道支持本机回调模式。')
+      }
       const channelId = `INB-${randomUUID().replaceAll('-', '').slice(0, 8).toUpperCase()}`
+      const defaultWake: InboxWakePolicy = request.type === 'wecom' && request.source === 'platform'
+        ? { mode: 'webhook', intervalSec: 300 }
+        : { mode: 'poll', intervalSec: 300 }
       const channel: InboxChannelRecord = {
         channelId,
         type: request.type,
@@ -175,7 +179,7 @@ export function mutateInboxChannels(root: string, request: InboxChannelWriteRequ
         name: request.name.trim(),
         chatId: request.chatId ?? null,
         credentialsRef: request.credentialsRef ?? null,
-        wakePolicy: request.wakePolicy ?? { mode: 'poll', intervalSec: 300 },
+        wakePolicy: request.wakePolicy ?? defaultWake,
         deliveryMode: request.deliveryMode ?? 'silent',
         status: 'active',
         lastPollAt: null,
@@ -189,9 +193,12 @@ export function mutateInboxChannels(root: string, request: InboxChannelWriteRequ
     case 'channel-update': {
       const target = byId.get(request.channelId)
       if (target === undefined) return reject('channel-not-found', '收件渠道不存在。')
-      const wakePolicy = request.wakePolicy === undefined
+      if (request.wakePolicy?.mode === 'webhook' && target.type !== 'wecom') {
+        return reject('webhook-unsupported-channel', '仅企业微信渠道支持本机回调模式。')
+      }
+      const wakePolicy: InboxWakePolicy = request.wakePolicy === undefined
         ? target.wakePolicy
-        : { mode: 'poll' as const, intervalSec: request.wakePolicy.intervalSec }
+        : { mode: request.wakePolicy.mode, intervalSec: request.wakePolicy.intervalSec }
       const updated: InboxChannelRecord = {
         ...target,
         ...(request.name === undefined ? {} : { name: request.name.trim() }),

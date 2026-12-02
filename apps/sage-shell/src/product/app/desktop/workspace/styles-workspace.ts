@@ -53,6 +53,8 @@ export const SAGE_DESKTOP_WORKSPACE_CSS: string = [
   `.sage-desktop .ws-appearance-desc { width: 100%; max-width: none; padding: 8px 12px; border: 1px solid var(--sage-border); border-radius: 6px; background: var(--sage-surface); font-size: 13px; line-height: 20px; }`,
   `.sage-desktop .ws-adopt-card { display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 1px solid var(--sage-border); border-radius: var(--sage-radius); background: var(--sage-raised); }`,
   `.sage-desktop .ws-adopt-verified { font-size: 12px; color: var(--sage-success); font-weight: 500; }`,
+  `.sage-desktop .ws-dialog-field { display: flex; flex-direction: column; gap: 8px; }`,
+  `.sage-desktop .sg-dialog > h2 { margin: 0; font-size: 16px; line-height: 24px; font-weight: 600; color: var(--sage-ink); }`,
   `@media (max-width: 840px) { .sage-desktop .ws-rules-workbench { grid-template-columns: minmax(0, 1fr); } }`,
   `@media (max-width: 800px) { .sage-desktop .ws-grid { grid-template-columns: minmax(0, 1fr); } }`,
 ].join('\n')

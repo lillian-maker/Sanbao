@@ -12,9 +12,9 @@ source: human+ai
 
 # Sage 桌面端设计规则
 
-规则、数值和理由写在同一处。现行实现基线来源：[ADR-0491](../../docs/adr/ADR-0491.md)。
+规则、数值和理由写在同一处。现行实现基线来源：[ADR-0491](../../docs/adr/ADR-0491.md)、工作区双视图决策 [ADR-0587](../../docs/adr/ADR-0587.md) 与静态页全域 MECE 决策 [ADR-0589](../../docs/adr/ADR-0589.md)（Wave 2D 落地：[ADR-0594](../../docs/adr/ADR-0594.md)、[ADR-0595](../../docs/adr/ADR-0595.md)、[ADR-0596](../../docs/adr/ADR-0596.md)、[ADR-0597](../../docs/adr/ADR-0597.md)、[ADR-0598](../../docs/adr/ADR-0598.md)）。
 
-本次升级的目标参照与复用边界见[ADR-0542](../../docs/adr/ADR-0542.md)及[桌面复用规格](../../docs/specs/2026-11-26-billing-accounts-desktop-reuse-spec.md)。以下数值继续约束未迁移实现；各切片与代码、UI契约、测试同批更新，不提前宣称已对齐新原型。
+本次升级的目标参照与复用边界见 [ADR-0542](../../docs/adr/ADR-0542.md) 及[桌面复用规格](../../docs/specs/2026-11-26-billing-accounts-desktop-reuse-spec.md)。以下数值继续约束未迁移实现；各切片与代码、UI 契约、测试同批更新，不提前宣称已对齐新原型。
 
 ## 定位
 
@@ -90,4 +90,9 @@ Sage 是任务型产品界面。界面服务于「交办一件事并看到结果
 
 - `test/product-app/desktop-copy-voice.spec.ts`：原因码插值的逐文件上限，只减不增。
 - `test/product-app/desktop-design-scale.spec.ts`：字号与圆角的逐文件上限，只减不增。
-- `scripts/css-comment-strip.mjs`：样式表注释不随包发出；包体预算 5,420,000 字节，由 `scripts/build-renderer.mjs` 构建期硬校验（[ADR-0545](../../docs/adr/ADR-0545.md)，机制见 [ADR-0544](../../docs/adr/ADR-0544.md)）。
+- `scripts/css-comment-strip.mjs`：样式表注释不随包发出；包体预算 5,495,000 字节（由 [ADR-0592](../../docs/adr/ADR-0592.md) 从 5,420,000 调整），由 `scripts/build-renderer.mjs` 构建期硬校验（[ADR-0545](../../docs/adr/ADR-0545.md)，机制见 [ADR-0544](../../docs/adr/ADR-0544.md)）。
+
+## 2026-12-02 · Wave 2D 视觉总验（SUI-10 / WSX-09 / ADR-0598）
+
+- **实跑视觉巡检（[capture-sui10-wsx09-visual.mjs](scripts/capture-sui10-wsx09-visual.mjs)）**：在隔离 Electron 窗口实测 `6` 风格 × `light/dark` × `comfortable/compact` × `800/1024/1440px`（`72` 单元 / `864` 次 12 主页检查 + `90` 次 15 设置面板检查 + `6` 二级页），零控制台报错、零失败请求、零横向溢出、Level 1 普通卡片 `box-shadow: none`、非首页页面 H1 全为 `20px`；同步完成 `WSX-09` `10` 帧 × `light/dark` 共 `20` 张 `1440×900` 截图与 `png-content-probe.mjs` 像素核验。
+- **视觉实检修正**：修正在 `@media (max-width: 860px)` 之后被后续基础规则覆写的 `52px` 窄侧栏行字体与置顶任务/头像收敛（[styles-lifecycle.ts](src/product/app/desktop/styles-lifecycle.ts)），并补全通用弹窗默认内边距（[styles.ts](src/product/app/desktop/styles.ts)）与工作区接入/编辑名称输入框 `.sg-field` 样式（[styles-workspace.ts](src/product/app/desktop/workspace/styles-workspace.ts)）；构建产物 `desktop-bundle.js` 收敛为 `5,489,978` 字节（`<= 5,495,000`）。

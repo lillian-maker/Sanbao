@@ -102,7 +102,8 @@ adr: ADR-0590
   2. 面板合并「立即运行」与「执行流程模板」为单一「立即运行」主按钮，彻底消除 `到点已触发，但自动执行尚未开放`。
 - **验收判据**：自动化「立即运行」集成测试不再出现 `executor-not-wired`，步骤失败正确回传原因码。
 
-### E2E-07 · 收件漏斗传参、消息一键转待办与企微 Webhook 接线
+### E2E-07 · 收件漏斗传参、消息一键转待办与企微 Webhook 接线（`done` · Wave 2D Part 5 / [ADR-0598](../adr/ADR-0598.md)）
+- **状态**：`done`（2026-12-02 落地 `contracts.ts` / `route-skeleton.ts` / `inbox-channel-store.ts` / `inbox-message-store.ts`（`linkedDraftId`）/ `inbox-provider-wecom-webhook.ts` / `main-inbox-wiring.ts` / `main/index.ts` 与渲染层漏斗传参、企微验签/端点展示及一键转新任务，经 [e2e07-inbox-wecom-funnel.spec.ts](../../apps/sage-shell/test/e2e07-inbox-wecom-funnel.spec.ts) 等验证）
 - **映射条目**：A04
 - **前置依赖**：`E2E-04`、协同 [ADR-0589](../adr/ADR-0589.md) `SUI-07` / `SUI-08`（先完成收件抽屉与 `matter-partition-page.tsx` 布局重整后再接入漏斗与企微回调；遵守 `page.tsx` `< 800` 先拆后加红线）
 - **涉及文件**：

@@ -22,6 +22,8 @@ export interface InboxChannelEntry {
   readonly lastError: string | null
   /** A13: the absolute drop directory for `file` channels (main derives it); null otherwise. */
   readonly dropDirectory: string | null
+  /** E2E-07: the loopback HTTP callback URL for `wecom` webhook channels (main derives it); null otherwise. */
+  readonly webhookEndpoint?: string | null
   readonly createdAt: string
   readonly updatedAt: string
 }

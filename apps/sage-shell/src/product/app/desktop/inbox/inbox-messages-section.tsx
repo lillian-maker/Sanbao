@@ -9,7 +9,9 @@ import {
 } from './inbox-messages.js'
 import { formatRelativeTime } from '../ui/relative-time.js'
 import { explainRefusal } from '../ui/reason-copy.js'
-import { InboxMessageTriageBar, InboxWakeFunnelCard } from './inbox-triage-and-funnel.js'
+import type { Page } from '../desktop-home-content.js'
+import { fetchInboxChannels, type InboxChannelEntry } from './inbox-directory.js'
+import { deriveInboxMessageTriage, InboxMessageTriageBar, InboxWakeFunnelCard } from './inbox-triage-and-funnel.js'
 
 /** S047–S053 (Figma 收件 › 消息列表, DB-7): the inbound-message ledger over
  *  `/.sage/inbox/messages`. Every card is a real store record written by the
@@ -46,7 +48,7 @@ function matterTitleOf(message: InboxMessageEntry, matters: readonly InboxMatter
   return matters.find((matter) => matter.matterRef === message.matterRef)?.title ?? message.matterRef
 }
 
-function MessageCard({ message, matters, busy, armed, annotating, onRead, onLink, onAnnotate, onAnnotateSave, onRemoveArm, onRemoveConfirm, onRemoveCancel }: {
+function MessageCard({ message, matters, busy, armed, annotating, onRead, onLink, onLinkDraft, onNavigate, onCloseDrawer, onAnnotate, onAnnotateSave, onRemoveArm, onRemoveConfirm, onRemoveCancel }: {
   readonly message: InboxMessageEntry
   readonly matters: readonly InboxMatterOption[]
   readonly busy: boolean
@@ -54,6 +56,9 @@ function MessageCard({ message, matters, busy, armed, annotating, onRead, onLink
   readonly annotating: boolean
   readonly onRead: () => void
   readonly onLink: (matterRef: string | null) => void
+  readonly onLinkDraft: (draftId: string) => Promise<boolean>
+  readonly onNavigate?: (page: Page) => void
+  readonly onCloseDrawer?: () => void
   readonly onAnnotate: () => void
   readonly onAnnotateSave: (patch: { readonly assignee: string | null, readonly delegatedFrom: string | null, readonly handoverNote: string | null }) => void
   readonly onRemoveArm: () => void
@@ -64,6 +69,9 @@ function MessageCard({ message, matters, busy, armed, annotating, onRead, onLink
   const received = formatRelativeTime(message.receivedAt)
   const linkedTitle = matterTitleOf(message, matters)
   const linkedMissing = message.matterRef !== null && !matters.some((matter) => matter.matterRef === message.matterRef)
+  const [converting, setConverting] = useState(false)
+  const [convertNote, setConvertNote] = useState('')
+  const [createdDraftId, setCreatedDraftId] = useState<string | null>(null)
   const [annotation, setAnnotation] = useState<AnnotationDraft>({
     assignee: message.assignee ?? '',
     delegatedFrom: message.delegatedFrom ?? '',
@@ -81,6 +89,38 @@ function MessageCard({ message, matters, busy, armed, annotating, onRead, onLink
     const value = event.currentTarget.value
     setAnnotation((draft) => ({ ...draft, [field]: value }))
   }
+  const convertToTask = async () => {
+    setConverting(true)
+    setConvertNote('')
+    try {
+      const triage = deriveInboxMessageTriage(message)
+      const response = await fetch('/.sage/draft/create', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          goal: `[来自收件箱: ${INBOX_MESSAGE_CHANNEL_LABELS[message.channelType]}/${message.senderName}] ${message.text.slice(0, 180)}`,
+          deliverable: '收件消息处置任务',
+          responsibleParty: triage.recommendedExpert,
+        }),
+      })
+      const out = await response.json().catch(() => null) as { state?: string; code?: string; draft?: { draftId?: string } } | null
+      if (out?.state === 'created' && typeof out.draft?.draftId === 'string' && out.draft.draftId !== '') {
+        const draftId = out.draft.draftId
+        const linked = await onLinkDraft(draftId)
+        setCreatedDraftId(draftId)
+        setConvertNote(linked
+          ? `已转为新任务草稿 ${draftId}（确认后才开工）。`
+          : `已生成草稿 ${draftId}，消息关联未保存。`)
+        return
+      }
+      setConvertNote(explainRefusal('转为新任务未生效', out?.code ?? 'draft-unavailable'))
+    } catch {
+      setConvertNote('转为新任务未生效，请稍后重试。')
+    } finally {
+      setConverting(false)
+    }
+  }
+  const effectiveDraftId = createdDraftId ?? (message.linkedDraftId ?? null)
   return <li className="inbox-message-card" data-message-id={message.messageId} data-unread={unread ? 'true' : 'false'}>
     <div className="inbox-message-main">
       <div className="inbox-message-head">
@@ -91,12 +131,16 @@ function MessageCard({ message, matters, busy, armed, annotating, onRead, onLink
       </div>
       <p className="inbox-message-text">{message.text}</p>
       <InboxMessageTriageBar message={message} />
+      {convertNote === '' ? null : <small className="page-note" role="status">{convertNote}</small>}
       <span className="matter-partition-links">
         {linkedTitle === null
           ? <span className="control-item-badge">未关联事项</span>
           : <span className="control-item-badge" title={linkedMissing ? '关联事项不在当前事项列表' : undefined}>
             {linkedMissing ? `已关联 ${linkedTitle}` : `事项：${linkedTitle}`}
           </span>}
+        {message.linkedDraftId != null && message.linkedDraftId !== ''
+          ? <span className="control-item-badge">已转草稿 {message.linkedDraftId}</span>
+          : null}
         {message.assignee === null ? null : <span className="control-item-badge">指派给 {message.assignee}</span>}
         {message.delegatedFrom === null ? null : <span className="control-item-badge" title={message.handoverNote ?? undefined}>
           交接自 {message.delegatedFrom}
@@ -108,6 +152,16 @@ function MessageCard({ message, matters, busy, armed, annotating, onRead, onLink
         ? <button type="button" className="text-button" disabled={busy}
           aria-label={`标为已读 ${message.senderName}`}
           onClick={onRead}>标为已读</button>
+        : null}
+      <button type="button" className="text-button" disabled={busy || converting}
+        aria-label={`转为新任务 ${message.senderName}`}
+        onClick={() => { void convertToTask() }}>
+        {converting ? '转换中…' : '转为新任务'}
+      </button>
+      {effectiveDraftId !== null && effectiveDraftId !== '' && onNavigate !== undefined
+        ? <button type="button" className="text-button" disabled={busy}
+          aria-label={`前往新任务 ${message.senderName}`}
+          onClick={() => { onCloseDrawer?.(); onNavigate('新任务') }}>前往新任务</button>
         : null}
       <select className="inbox-link-select" value={message.matterRef ?? ''} disabled={busy}
         aria-label={`关联事项 ${message.senderName}`}
@@ -167,10 +221,14 @@ function MessageCard({ message, matters, busy, armed, annotating, onRead, onLink
   </li>
 }
 
-export function InboxMessagesSection({ matters = [] }: {
+export function InboxMessagesSection({ matters = [], channels, onNavigate, onCloseDrawer }: {
   readonly matters?: readonly InboxMatterOption[]
+  readonly channels?: readonly InboxChannelEntry[]
+  readonly onNavigate?: (page: Page) => void
+  readonly onCloseDrawer?: () => void
 }): ReactNode {
   const [snapshot, setSnapshot] = useState<InboxMessagesReadResult | 'loading'>('loading')
+  const [fetchedChannels, setFetchedChannels] = useState<readonly InboxChannelEntry[]>([])
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
   const [armedRemove, setArmedRemove] = useState<string | null>(null)
@@ -179,9 +237,15 @@ export function InboxMessagesSection({ matters = [] }: {
   const reload = () => { void fetchInboxMessages().then(setSnapshot) }
   useEffect(() => {
     reload()
+    if (channels === undefined) {
+      void fetchInboxChannels().then((res) => {
+        if (res.state === 'read') setFetchedChannels(res.channels)
+      })
+    }
     const timer = setInterval(reload, INBOX_MESSAGES_POLL_MS)
     return () => clearInterval(timer)
-  }, [])
+  }, [channels])
+  const effectiveChannels = channels ?? fetchedChannels
 
   const write = async (body: Record<string, unknown>) => {
     setBusy(true)
@@ -225,7 +289,7 @@ export function InboxMessagesSection({ matters = [] }: {
             <p>消息渠道轮询或文件投放目录产生入站消息后会出现在这里；先在下方「消息渠道」里配置来源。</p>
           </div>
           : <>
-            <InboxWakeFunnelCard channels={[]} messages={messages} />
+            <InboxWakeFunnelCard channels={effectiveChannels} messages={messages} />
             <ul className="inbox-message-list" aria-label="收件消息列表">
               {displayed.map((message) => <MessageCard key={message.messageId} message={message}
                 matters={matters} busy={busy}
@@ -233,6 +297,9 @@ export function InboxMessagesSection({ matters = [] }: {
                 annotating={annotating === message.messageId}
                 onRead={() => { void write({ action: 'message-read', messageId: message.messageId }) }}
                 onLink={(matterRef) => { void write({ action: 'message-update', messageId: message.messageId, matterRef }) }}
+                onLinkDraft={(linkedDraftId) => write({ action: 'message-update', messageId: message.messageId, linkedDraftId })}
+                {...(onNavigate === undefined ? {} : { onNavigate })}
+                {...(onCloseDrawer === undefined ? {} : { onCloseDrawer })}
                 onAnnotate={() => { setAnnotating((open) => open === message.messageId ? null : message.messageId); setArmedRemove(null) }}
                 onAnnotateSave={(patch) => { void write({ action: 'message-update', messageId: message.messageId, ...patch }) }}
                 onRemoveArm={() => { setArmedRemove(message.messageId); setAnnotating(null) }}

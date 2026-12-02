@@ -14,9 +14,11 @@ import {
 } from './inbox-directory.js'
 import {
   FEISHU_PLATFORM_CREDENTIAL,
+  WECOM_PLATFORM_CREDENTIAL,
   describePlatformCredential,
   platformCredentialNameFor,
   saveFeishuAppCredential,
+  saveWecomWebhookCredential,
   type PlatformCredentialRead,
 } from './inbox-platform-credential.js'
 import { formatRelativeTime } from '../ui/relative-time.js'
@@ -41,9 +43,9 @@ const STATUS_TONE: Record<string, string> = {
 const INBOX_CHANNELS_POLL_MS = 15_000
 
 function pollLabel(channel: InboxChannelEntry): string {
-  return channel.wakePolicy.mode === 'poll'
-    ? `本地轮询 · 每 ${String(channel.wakePolicy.intervalSec)} 秒`
-    : 'Webhook（未启用）'
+  return channel.wakePolicy.mode === 'webhook'
+    ? 'Webhook 回调（本机）'
+    : `本地轮询 · 每 ${String(channel.wakePolicy.intervalSec)} 秒`
 }
 
 function deliveryLabel(channel: InboxChannelEntry): string {
@@ -67,7 +69,11 @@ function lastPollLabel(channel: InboxChannelEntry): string {
   return at === null ? '尚未轮询' : `上次轮询 ${at}`
 }
 
-export function InboxChannelsSection(): ReactNode {
+export function InboxChannelsSection({
+  onChannelsChange,
+}: {
+  readonly onChannelsChange?: (channels: readonly InboxChannelEntry[]) => void
+} = {}): ReactNode {
   const [snapshot, setSnapshot] = useState<InboxChannelsReadResult | 'loading'>('loading')
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
@@ -84,14 +90,26 @@ export function InboxChannelsSection(): ReactNode {
   const [credAppSecret, setCredAppSecret] = useState('')
   const [credBusy, setCredBusy] = useState(false)
   const [credNotice, setCredNotice] = useState<string | null>(null)
+  const [wecomCred, setWecomCred] = useState<PlatformCredentialRead | 'loading'>('loading')
+  const [wecomCredOpen, setWecomCredOpen] = useState(false)
+  const [wecomVerifyKey, setWecomVerifyKey] = useState('')
+  const [wecomHmacSecret, setWecomHmacSecret] = useState('')
+  const [wecomCredBusy, setWecomCredBusy] = useState(false)
+  const [wecomCredNotice, setWecomCredNotice] = useState<string | null>(null)
 
   const reload = () => { void fetchInboxChannels().then(setSnapshot) }
   useEffect(() => {
     reload()
     void describePlatformCredential(FEISHU_PLATFORM_CREDENTIAL).then(setCredential)
+    void describePlatformCredential(WECOM_PLATFORM_CREDENTIAL).then(setWecomCred)
     const timer = setInterval(reload, INBOX_CHANNELS_POLL_MS)
     return () => clearInterval(timer)
   }, [])
+  useEffect(() => {
+    if (snapshot !== 'loading' && snapshot.state === 'read') {
+      onChannelsChange?.(snapshot.channels)
+    }
+  }, [snapshot, onChannelsChange])
 
   const write = async (body: Record<string, unknown>) => {
     setBusy(true)
@@ -112,15 +130,21 @@ export function InboxChannelsSection(): ReactNode {
   const submitCreate = async () => {
     const interval = Number.parseInt(draftInterval, 10)
     const platform = draftSource === 'platform'
+    const isWecomWebhook = platform && draftType === 'wecom'
     const ok = await write({
       action: 'channel-create',
       type: draftType,
       name: draftName.trim(),
       source: draftSource,
       ...(platform
-        ? { chatId: draftChatId.trim(), credentialsRef: platformCredentialNameFor(draftType) }
+        ? {
+            ...(isWecomWebhook && draftChatId.trim() === '' ? {} : { chatId: draftChatId.trim() }),
+            credentialsRef: platformCredentialNameFor(draftType),
+          }
         : {}),
-      wakePolicy: { mode: 'poll', intervalSec: Number.isSafeInteger(interval) ? interval : 300 },
+      wakePolicy: isWecomWebhook
+        ? { mode: 'webhook', intervalSec: 300 }
+        : { mode: 'poll', intervalSec: Number.isSafeInteger(interval) ? interval : 300 },
       deliveryMode: draftDelivery,
     })
     if (ok) {
@@ -130,6 +154,36 @@ export function InboxChannelsSection(): ReactNode {
       setDraftSource('file')
       setDraftInterval('300')
       setDraftDelivery('realtime')
+    }
+  }
+
+  const submitWecomCredential = async () => {
+    const verifyKey = wecomVerifyKey.trim()
+    const hmacSecret = wecomHmacSecret.trim()
+    if (verifyKey === '' || verifyKey.length > 128) {
+      setWecomCredNotice('请填写企业微信校验密钥。')
+      return
+    }
+    if (JSON.stringify({ verifyKey, ...(hmacSecret === '' ? {} : { hmacSecret }) }).length > 512) {
+      setWecomCredNotice('凭据材料超长：合成值需在 512 字符以内，请缩短密钥。')
+      return
+    }
+    setWecomCredBusy(true)
+    setWecomCredNotice(null)
+    try {
+      const result = await saveWecomWebhookCredential(verifyKey, hmacSecret)
+      if (result.kind === 'saved') {
+        setWecomVerifyKey('')
+        setWecomHmacSecret('')
+        setWecomCredOpen(false)
+        setWecomCred(await describePlatformCredential(WECOM_PLATFORM_CREDENTIAL))
+        return
+      }
+      setWecomCredNotice(result.kind === 'refused'
+        ? explainRefusal('企业微信密钥没保存', result.code ?? 'unrecognised')
+        : '暂时连不上密钥服务，没保存成功。')
+    } finally {
+      setWecomCredBusy(false)
     }
   }
 
@@ -167,12 +221,13 @@ export function InboxChannelsSection(): ReactNode {
   }
 
   const channels = snapshot !== 'loading' && snapshot.state === 'read' ? snapshot.channels : []
+  const isWecomWebhook = draftType === 'wecom' && draftSource === 'platform'
 
   return <section className="inbox-channels" aria-label="消息渠道">
     <header className="inbox-channels-header">
       <div>
         <h2>消息渠道</h2>
-        <p className="page-note">从本地文件夹或飞书群定时收消息并转成待办（企业微信即将推出）。</p>
+        <p className="page-note">从本地文件夹、飞书群轮询或企业微信本机回调收消息并转成待办。</p>
       </div>
       <button type="button" className="sg-button sg-button-secondary" disabled={busy}
         aria-label="添加消息渠道" onClick={() => setAdding((open) => !open)}>
@@ -214,6 +269,39 @@ export function InboxChannelsSection(): ReactNode {
           {credNotice !== null ? <p className="workspace-note" role="alert">{credNotice}</p> : null}
         </div>
         : null}
+      <div className="inbox-platform-credential-head">
+        <strong>企业微信回调验签</strong>
+        <span className="matter-partition-links">
+          <span className="control-item-badge">{platformCredentialLabel(wecomCred)}</span>
+        </span>
+        <button type="button" className="text-button" disabled={wecomCredBusy}
+          aria-label={wecomCredOpen ? '收起企业微信配置' : '配置企业微信验签'}
+          onClick={() => setWecomCredOpen((open) => !open)}>
+          {wecomCredOpen ? '收起' : wecomCred !== 'loading' && wecomCred.kind === 'read' && wecomCred.configured ? '更新' : '配置'}
+        </button>
+      </div>
+      {wecomCredOpen
+        ? <div className="inbox-channel-form" role="form" aria-label="企业微信回调验签">
+          <label className="inbox-field">
+            <span>校验密钥</span>
+            <input type="password" value={wecomVerifyKey} aria-label="企业微信校验密钥" placeholder="输入企业微信后台配置的校验密钥"
+              onChange={(event) => setWecomVerifyKey(event.currentTarget.value)} />
+          </label>
+          <label className="inbox-field">
+            <span>HMAC 签名密钥（可选）</span>
+            <input type="password" value={wecomHmacSecret} aria-label="HMAC 签名密钥" placeholder="用于验证 x-wecom-signature-256（可选）"
+              onChange={(event) => setWecomHmacSecret(event.currentTarget.value)} />
+          </label>
+          <div className="inbox-channel-form-actions">
+            <button type="button" className="sg-button sg-button-primary" disabled={wecomCredBusy || wecomVerifyKey.trim() === ''}
+              aria-label="保存企业微信密钥" onClick={() => { void submitWecomCredential() }}>保存企业微信密钥</button>
+            <button type="button" className="text-button" disabled={wecomCredBusy}
+              aria-label="取消企业微信配置" onClick={() => setWecomCredOpen(false)}>取消</button>
+          </div>
+          <p className="page-note">密钥只保存在系统加密库中，供本机企业微信回调服务验签，不会明文回显。</p>
+          {wecomCredNotice !== null ? <p className="workspace-note" role="alert">{wecomCredNotice}</p> : null}
+        </div>
+        : null}
     </div>
 
     {adding
@@ -240,24 +328,28 @@ export function InboxChannelsSection(): ReactNode {
             onChange={(event) => setDraftName(event.currentTarget.value)} />
         </label>
         {draftSource === 'platform'
-          ? <>
-            <label className="inbox-field">
-              <span>会话 ID（chatId）</span>
-              <input type="text" value={draftChatId} aria-label="平台会话 ID" placeholder="例如：oc_xxxxxxxxxxxxxxxx"
-                onChange={(event) => setDraftChatId(event.currentTarget.value)} />
-            </label>
-            <p className="page-note">
-              {draftType === 'wecom'
-                ? '企业微信平台接入暂未开放：自建应用没有可轮询的消息 API，该渠道会保持不可用并在轮询记录中具名报错。'
-                : `凭据：${platformCredentialNameFor(draftType)}（在上方「平台凭据」中配置；未配置时轮询具名报 credentials-missing）。`}
+          ? isWecomWebhook
+            ? <p className="page-note">
+              {`企业微信平台接入采用本机 Webhook 回调（127.0.0.1），使用密钥 ${WECOM_PLATFORM_CREDENTIAL} 验签，保存后生成回调端点。`}
             </p>
-          </>
+            : <>
+              <label className="inbox-field">
+                <span>会话 ID（chatId）</span>
+                <input type="text" value={draftChatId} aria-label="平台会话 ID" placeholder="例如：oc_xxxxxxxxxxxxxxxx"
+                  onChange={(event) => setDraftChatId(event.currentTarget.value)} />
+              </label>
+              <p className="page-note">
+                {`凭据：${platformCredentialNameFor(draftType)}（在上方「平台授权」中配置；未配置时轮询具名报未配置授权）。`}
+              </p>
+            </>
           : null}
-        <label className="inbox-field">
-          <span>轮询间隔（秒）</span>
-          <input type="number" min={30} max={3600} step={30} value={draftInterval} aria-label="轮询间隔秒数"
-            onChange={(event) => setDraftInterval(event.currentTarget.value)} />
-        </label>
+        {isWecomWebhook ? null : (
+          <label className="inbox-field">
+            <span>轮询间隔（秒）</span>
+            <input type="number" min={30} max={3600} step={30} value={draftInterval} aria-label="轮询间隔秒数"
+              onChange={(event) => setDraftInterval(event.currentTarget.value)} />
+          </label>
+        )}
         <label className="inbox-field">
           <span>新消息通知</span>
           <select value={draftDelivery} aria-label="新消息通知策略"
@@ -269,7 +361,7 @@ export function InboxChannelsSection(): ReactNode {
         </label>
         <div className="inbox-channel-form-actions">
           <button type="button" className="sg-button sg-button-primary"
-            disabled={busy || draftName.trim() === '' || (draftSource === 'platform' && draftChatId.trim() === '')}
+            disabled={busy || draftName.trim() === '' || (draftSource === 'platform' && !isWecomWebhook && draftChatId.trim() === '')}
             aria-label="保存新渠道" onClick={() => { void submitCreate() }}>保存渠道</button>
           <button type="button" className="text-button" disabled={busy}
             aria-label="取消新建渠道" onClick={() => setAdding(false)}>取消</button>
@@ -306,6 +398,9 @@ export function InboxChannelsSection(): ReactNode {
                 {channel.dropDirectory === null || channel.dropDirectory === undefined
                   ? null
                   : <small>投放目录：{channel.dropDirectory}</small>}
+                {channel.webhookEndpoint === null || channel.webhookEndpoint === undefined
+                  ? null
+                  : <small>回调端点：{channel.webhookEndpoint}</small>}
               </div>
               <div className="inbox-channel-actions">
                 <select className="inbox-delivery-select" value={channel.deliveryMode} disabled={busy}

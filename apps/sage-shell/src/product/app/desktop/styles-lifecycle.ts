@@ -109,24 +109,6 @@ export const SAGE_DESKTOP_LIFECYCLE_CSS: string = `
   /* Frame 99-101: the rail leaves the layout and becomes a floating drawer over the surface. */
   .sage-desktop .artifact-rail { position: fixed; top: 9px; right: 8px; bottom: 8px; z-index: 30; width: min(320px, calc(100vw - 16px)); border: 1px solid var(--sage-border); border-radius: 14px; background: var(--sage-canvas); box-shadow: var(--sage-shadow); }
 }
-@media (max-width: 860px) {
-  .sage-desktop .product-sidebar { width: 52px; }
-  .sage-desktop .product-sidebar .sidebar-content { padding: 0 4px 12px; }
-  .sage-desktop .product-sidebar .sidebar-row { justify-content: center; font-size: 0; gap: 0; }
-  .sage-desktop .product-sidebar .sidebar-row svg { margin: 0 auto; }
-  .sage-desktop .product-sidebar .sidebar-badge { display: none; }
-  .sage-desktop .product-sidebar .sg-brand-row { display: none; }
-  /* Frame 102: ⌘\ widens the icon rail back to the full 256px without leaving the page. The
-     workspace tree is bulk content — the rail keeps navigation icons only. */
-  .sage-desktop .product-sidebar .sidebar-tree-group, .sage-desktop .product-sidebar .sidebar-tree-section { display: none; }
-  .sage-desktop .product-sidebar.mobile-expanded { width: 256px; box-shadow: var(--sage-shadow); }
-  .sage-desktop .product-sidebar.mobile-expanded .sidebar-row { justify-content: flex-start; font-size: 14px; gap: 12px; }
-  .sage-desktop .product-sidebar.mobile-expanded .sidebar-row svg { margin: 0; }
-  .sage-desktop .product-sidebar.mobile-expanded .sidebar-badge { display: inline; }
-  .sage-desktop .product-sidebar.mobile-expanded .sg-brand-row { display: flex; }
-  .sage-desktop .product-sidebar.mobile-expanded .sidebar-tree-group { display: block; }
-  .sage-desktop .product-sidebar.mobile-expanded .sidebar-tree-section { display: flex; }
-}
 
 /* Frame 13: the rail tab bar selects one section; the author display rule would otherwise win
    over the UA [hidden] rule and keep every section painted. */
@@ -206,9 +188,33 @@ body:has(#sage-trial-banner) .sage-desktop.product-window { padding-top: 0; }
 @media (max-width: 700px) { .sage-desktop .settings-nav { position: static; max-height: none; } }
 
 @media (max-width: 860px) {
-  /* The 52px icon rail has no room for a shortcut hint; the row title carries the tooltip. */
-  .sage-desktop .product-sidebar .sidebar-kbd { display: none; }
+  .sage-desktop .product-sidebar { width: 52px; }
+  .sage-desktop .product-sidebar .sidebar-content { padding: 0 4px 12px; }
+  .sage-desktop .product-sidebar .sidebar-row { justify-content: center; font-size: 0; gap: 0; padding: 0; }
+  .sage-desktop .product-sidebar .sidebar-row svg { margin: 0 auto; }
+  .sage-desktop .product-sidebar .sidebar-badge,
+  .sage-desktop .product-sidebar .sg-brand-row,
+  .sage-desktop .product-sidebar .sidebar-kbd,
+  .sage-desktop .product-sidebar .sidebar-label,
+  .sage-desktop .product-sidebar .sidebar-tree-matter,
+  .sage-desktop .product-sidebar .sidebar-tree-group,
+  .sage-desktop .product-sidebar .sidebar-tree-section,
+  .sage-desktop .product-sidebar .account-row > span:not(.avatar),
+  .sage-desktop .product-sidebar .account-row > svg { display: none; }
+  .sage-desktop .product-sidebar .account-row { justify-content: center; padding: 0 4px; }
+  .sage-desktop .product-sidebar.mobile-expanded { width: 256px; box-shadow: var(--sage-shadow); }
+  .sage-desktop .product-sidebar.mobile-expanded .sidebar-row { justify-content: flex-start; font-size: 14px; gap: 12px; padding: 0 12px; }
+  .sage-desktop .product-sidebar.mobile-expanded .sidebar-row svg { margin: 0; }
+  .sage-desktop .product-sidebar.mobile-expanded .sidebar-badge { display: inline; }
+  .sage-desktop .product-sidebar.mobile-expanded .sg-brand-row { display: flex; }
   .sage-desktop .product-sidebar.mobile-expanded .sidebar-kbd { display: inline-block; }
+  .sage-desktop .product-sidebar.mobile-expanded .sidebar-label,
+  .sage-desktop .product-sidebar.mobile-expanded .sidebar-tree-matter,
+  .sage-desktop .product-sidebar.mobile-expanded .sidebar-tree-section { display: flex; }
+  .sage-desktop .product-sidebar.mobile-expanded .sidebar-tree-group { display: block; }
+  .sage-desktop .product-sidebar.mobile-expanded .account-row { justify-content: flex-start; padding: 0 8px; }
+  .sage-desktop .product-sidebar.mobile-expanded .account-row > span:not(.avatar),
+  .sage-desktop .product-sidebar.mobile-expanded .account-row > svg { display: block; }
 }
 @media (max-width: 700px) {
   .sage-desktop .suggestion-grid { grid-template-columns: minmax(0, 1fr); }

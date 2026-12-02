@@ -3136,7 +3136,7 @@
       "providers": [
         "inboxChannelsWrite"
       ],
-      "persistence": "creates, updates, removes and poll-records inbox channels in the Sage-owned store inbox/channels.json under the data root; the store stamps timestamps and mints INB- ids; credentialsRef is a name into the instance-credential store — credential values never enter this file; wake mode persists only 'poll' (webhook reserved, never enabled locally)",
+      "persistence": "creates, updates, removes and poll-records inbox channels in the Sage-owned store inbox/channels.json under the data root; the store stamps timestamps and mints INB- ids; credentialsRef is a name into the instance-credential store — credential values never enter this file; wake mode persists 'poll' (and loopback 'webhook' for wecom platform channels only)",
       "runtimeLevel": "L4 device-local channel store behind local-system admission; unavailable-first without its own main-owned runner",
       "runCommand": {
         "required": false,

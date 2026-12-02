@@ -36,7 +36,7 @@ source: human+ai
 | `SUI-07` | Phase B（`done`） | Zone 1 | `SUI-03`, `SUI-05`, `SUI-06` | 与 [ADR-0588](2026-12-01-mcp-external-kb-expert-binding-tickets.md) `MKB-09` Composer 错峰串行 | [desktop-home-content.tsx](../../apps/sage-shell/src/product/app/desktop/desktop-home-content.tsx)、[home-matter-sections.ts](../../apps/sage-shell/src/product/app/desktop/matter/home-matter-sections.ts)、[page.tsx](../../apps/sage-shell/src/product/app/desktop/page.tsx) | 首页列宽 `780px`、无重复恢复芯片、`HomeAttentionCard` 融合待关注项、7 段计划折叠后首屏主行动完全可见、`requiredHomeTokens` 全保活（[ADR-0595](../adr/ADR-0595.md)） |
 | `SUI-08` | Phase B（`done`） | Zone 2 | `SUI-01`, `SUI-03`, `SUI-06` | 不碰 [workspace-and-matter-pages.tsx](../../apps/sage-shell/src/product/app/desktop/workspace/workspace-and-matter-pages.tsx)（归 `ADR-0587`） | [matter-partition-page.tsx](../../apps/sage-shell/src/product/app/desktop/matter/matter-partition-page.tsx)、[all-tasks-page.tsx](../../apps/sage-shell/src/product/app/desktop/session/all-tasks-page.tsx)、[all-tasks-entry.tsx](../../apps/sage-shell/src/product/app/desktop/session/all-tasks-entry.tsx)、[notification-center-page.tsx](../../apps/sage-shell/src/product/app/desktop/inbox/notification-center-page.tsx)、[usage-billing-page.tsx](../../apps/sage-shell/src/product/app/desktop/settings/usage-billing-page.tsx)、[page.tsx](../../apps/sage-shell/src/product/app/desktop/page.tsx) | 收件首屏直出待办＋抽屉化渠道配置、成果双 Tab、全部任务含「项目与工单」且 `'协作'` 跳转兼容、5 页无冗余返回钮（[ADR-0595](../adr/ADR-0595.md)） |
 | `SUI-09` | Phase B（`done`） | Zone 3/4 | `SUI-01`, `SUI-04`, `SUI-06` | 与 `MKB-09` 协调 `experts.tsx` / `observed-pages.tsx` 修改顺序 | [experts.tsx](../../apps/sage-shell/src/product/app/desktop/experts/experts.tsx)、[expert-profile-view.tsx](../../apps/sage-shell/src/product/app/desktop/experts/expert-profile-view.tsx)、[observed-pages.tsx](../../apps/sage-shell/src/product/app/desktop/knowledge/observed-pages.tsx)、[monitor-and-search-pages.tsx](../../apps/sage-shell/src/product/app/desktop/knowledge/monitor-and-search-pages.tsx)、[settings-view.tsx](../../apps/sage-shell/src/product/app/desktop/settings/settings-view.tsx)、[usage-billing-page.tsx](../../apps/sage-shell/src/product/app/desktop/settings/usage-billing-page.tsx) | 专家页无助手死卡与二次弹窗（`experts.tsx` 降至 `314` 行 `< 520`）；4 页统一 `PageHeader` + `.sg-toolbar`；设置 3+1 分组全达；用量页零空 4 列表格（[ADR-0596](../adr/ADR-0596.md)） |
-| `SUI-10` | Phase B | **全应用总验** | `SUI-05`–`SUI-09` | 全门禁与多风格全视口最终收口 | [DESIGN.md](../../apps/sage-shell/DESIGN.md)、[desktop-copy-voice.spec.ts](../../apps/sage-shell/test/product-app/desktop-copy-voice.spec.ts) 等回归探针 | `pnpm run gate:full` 全绿 + `6` 风格 × 亮暗 × `comfortable/compact` × `800/1024/1440px` 全页无溢出/遮挡验收 |
+| `SUI-10` | Phase B（`done`） | **全应用总验** | `SUI-05`–`SUI-09` | 全门禁与多风格全视口最终收口 | [DESIGN.md](../../apps/sage-shell/DESIGN.md)、[capture-sui10-wsx09-visual.mjs](../../apps/sage-shell/scripts/capture-sui10-wsx09-visual.mjs)、[desktop-copy-voice.spec.ts](../../apps/sage-shell/test/product-app/desktop-copy-voice.spec.ts) 等回归探针 | `pnpm run gate:full`（`67/67`）＋ [capture-sui10-wsx09-visual.mjs](../../apps/sage-shell/scripts/capture-sui10-wsx09-visual.mjs) `72` 单元 / `864` 页次 / `90` 设置面板检查 / `6` 二级页实跑 PASS（[ADR-0598](../adr/ADR-0598.md)） |
 
 ---
 
@@ -176,12 +176,13 @@ source: human+ai
 
 ---
 
-### `SUI-10` · 全量门禁与 6 风格 × 亮暗 × 三断点交互视觉总验
+### `SUI-10` · 全量门禁与 `6` 风格 × 亮暗 × 三断点交互视觉总验（全应用总验，`done`）
 
+- **状态**：`done`（2026-12-02 Wave 2D 第五批收口，[ADR-0598](../adr/ADR-0598.md)）。
 - **前置**：`SUI-05`–`SUI-09` 完成。
 - **验证清单**：
-  1. 运行 `pnpm run gate:full` 全套静态架构门禁（含 `adr-index`、`adr-note-links`、`docs-link-integrity`、`figma-surface-alignment`、`sage-architecture-rules`、`sage-idle-render`、`build-renderer`）。
-  2. 运行受更新的桌面全页探针（`all-pages-sweep-probe.mjs`、`desktop-experts-window-probe.mjs`）并在隔离态检查：
-     - `6` 种视觉风格（`sage` / `sharp-electric` / `fashion-editorial` / `comfortable-legible` / `minimal-focus` / `dark`）× `light/dark` × `comfortable/compact` 密度 × `800px` / `1024px` / `1440px` 视口；
-     - 核验全部 `19` 个静态页面与 `15` 个设置子页零横向溢出、切页列宽零跳动、仅 Level 2 浮层有阴影、除首页与首启外页面 H1 全为 `20px`。
-  3. 在全部交付完成后将变更记录同步追加注释至 [DESIGN.md](../../apps/sage-shell/DESIGN.md)（仅在最终实现验证通过后更新版本依据）。
+  1. 运行 `pnpm run gate:full` 全套静态架构门禁（`67/67`，含 `adr-index`、`adr-note-links`、`docs-link-integrity`、`figma-surface-alignment`、`sage-architecture-rules`、`sage-idle-render`、`build-renderer` `5,489,978 <= 5,495,000` 字节）。
+  2. 运行全栈 Electron 探针（`all-pages-sweep`、`desktop-experts-window`、`desktop-first-run`、`desktop-send` 4/4 通过）及视觉总验脚本 [capture-sui10-wsx09-visual.mjs](../../apps/sage-shell/scripts/capture-sui10-wsx09-visual.mjs)：
+     - 实测 `6` 种视觉风格（`sage` / `sharp-electric` / `fashion-editorial` / `comfortable-legible` / `minimal-focus` / `dark`）× `light/dark` × `comfortable/compact` × `800px` / `1024px` / `1440px` 共 `72` 个单元、`864` 次 12 主页检查 + `90` 次 15 设置面板检查 + `6` 个二级页面（通知中心 / 用量与账单 / 专家团队 / 专家协作网络 / 新建专家 / 编排视图）与 `27` 张代表性 PNG `png-content-probe` 验证；
+     - 核验全部受检页面零控制台/加载错误、零横向溢出、Level 1 普通卡片 `box-shadow: none`、非首页与非首启页面可见 H1 全为 `20px`，并修复了 `800px` 窄侧栏层叠覆盖与 `.sg-dialog` 弹窗默认内边距问题。
+  3. 已将变更记录同步追加至 [DESIGN.md](../../apps/sage-shell/DESIGN.md)。

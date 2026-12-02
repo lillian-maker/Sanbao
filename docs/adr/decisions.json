@@ -23474,6 +23474,41 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0598",
+      "title": "ADR-0598 · E2E-07 收件/企微闭环、MKB 回归核验与 SUI-10/WSX-09 实窗视觉总验",
+      "status": "accepted（2026-12-02）",
+      "date": "2026-12-02",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "E2E-07打通InboxWakeFunnelCard真实channels传参、消息一键转为新任务及linkedDraftId持久化，并仅对wecom类型开放本机127.0.0.1 Webhook回调模式（经WECOM_APP_CREDENTIAL验签入账并回填webhookEndpoint）。",
+          "constraints": [
+            "非wecom通道创建或更新请求传wakePolicy.mode==='webhook'必须被route-skeleton/inbox-channel-store拒绝",
+            "消息转为新任务只调用/.sage/draft/create并记录linkedDraftId，不得绕过新任务发送前确认栅栏",
+            "WECOM_APP_CREDENTIAL凭据明文值不得写入inbox-channels读取投影或renderer本地状态"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "不提高BUNDLE_BUDGET_BYTES（维持5,495,000字节），通过按3处插值拆段styles.ts（774行）启用css-comment-strip压缩；并修复styles-lifecycle.ts窄860px图标侧栏层叠覆盖与.sg-dialog/.sg-field工作区弹窗内边距样式缺陷。",
+          "constraints": [
+            "styles.ts、styles-lifecycle.ts、styles-workspace.ts与全部desktop/**/*.ts*严格<800行",
+            "desktop-bundle.js构建产物体积必须<=5,495,000字节且不放宽build-renderer.mjs/css-comment-strip.mjs",
+            "窄窗口@media(max-width:860px)块必须位于基础.product-sidebar .sidebar-row规则之后并保留.mobile-expanded展开还原"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "完成capture-sui10-wsx09-visual.mjs实窗Electron总验（WSX-09 20张截图+SUI-10 72矩阵单元/864页次检查/90设置面板检查）及4项全栈Electron探针并更新DESIGN.md与Wave 2D治理记录；surface-map.json保持锁定待BR-03解锁。",
+          "constraints": [
+            "不得提前修改docs/specs/2026-11-26-billing-accounts-desktop-surface-map.json中pending帧状态",
+            "all-pages-sweep、desktop-experts-window、desktop-first-run与desktop-send探针必须全通过",
+            "全量单测与pnpm run gate:full必须在最后一次改动后按序全部通过"
+          ]
+        }
+      ]
     }
   ]
 }

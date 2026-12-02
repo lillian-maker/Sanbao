@@ -162,9 +162,9 @@ Phase B（Seam、主壳切换与 10 帧总验）：
   2. 更新 `desktop-page.spec.tsx` / `desktop-session.spec.tsx` / `desktop-sidebar-tree.spec.tsx`，并更新 `desktop-first-run-probe.mjs` 与 `desktop-send-probe.mjs` 验证 `pick` → `确认接入` 直达单工作区任务 Tab（`.matter-roster` + `新建事项`）及「进入当前事项会话」衔接。
 - **Red → Green**：全工作区相关单测与实窗探针套件 100% 绿。
 
-### WSX-09 · 包体预算核验与 `BR-11`/`BR-12` 10 帧全量视觉验收（`partial / awaiting-visual-signoff`）
+### WSX-09 · 包体预算核验与 `BR-11`/`BR-12` 10 帧全量视觉验收（`partial / visual-verified-awaiting-br03-unlock`）
 
-- **状态**：`partial / awaiting-visual-signoff`（2026-12-02 已完成 `build` 包体预算 `5,493,737 <= 5,495,000` 字节、实窗 Electron 首启/全页探针与 `pnpm run gate:full` 收口，记录于 [ADR-0597](../adr/ADR-0597.md)；10 帧 × 6 风格 × 亮暗 × `800/1024/1440px` 手工视觉截图核验与 [2026-11-26-billing-accounts-desktop-surface-map.json](../specs/2026-11-26-billing-accounts-desktop-surface-map.json) 翻绿待视觉总验与 `BR-03` 解锁后进行）。
+- **状态**：`partial / visual-verified-awaiting-br03-unlock`（2026-12-02 经 [ADR-0598](../adr/ADR-0598.md) 完成 `desktop-bundle.js` 压至 `5,489,978 <= 5,495,000` 字节、通过 [capture-sui10-wsx09-visual.mjs](../../apps/sage-shell/scripts/capture-sui10-wsx09-visual.mjs) 在实窗 `1440×900` 实跑完成 `06` 8 帧 + `07` 1 帧 + `09` 1 帧共 **10 帧 × 亮暗 = 20 张 PNG** 与 `png-content-probe` 验证（零 `<li role="button">`、零 `成员共享`、零横向溢出，同步修净 `.sg-dialog` 弹窗内边距与 `.sg-field` 样式）及 `4` 项 `test:electron` 与 `pnpm run gate:full` 总验；遵 `BR-03` 约定仍保持 [2026-11-26-billing-accounts-desktop-surface-map.json](../specs/2026-11-26-billing-accounts-desktop-surface-map.json) 中对应 10 帧为 `pending`，待 `BR-03` 解锁后统一翻绿）。
 - **依赖**：`WSX-07`、`WSX-08`。
 - **对应**：规格 §2（W5, W10）、§7。
 - **允许文件**：`docs/specs/2026-11-26-billing-accounts-desktop-surface-map.json`（仅在视觉截图验证与 `BR-03` 解锁后更新 audit `06` 8 帧、`07` 1 帧、`09` 1 帧状态）、`docs/notes/implemented/surface/`（实施留痕 Note）。

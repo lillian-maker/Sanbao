@@ -221,6 +221,6 @@ export function MatterPartitionPage({ page, title, note, list, navigate, onOpenM
                 </ul>
               </section>)}
             </div>}
-    {page === 'action' ? <InboxChannelsDrawer open={channelsOpen} onClose={() => setChannelsOpen(false)} matters={inboxMatters} /> : null}
+    {page === 'action' ? <InboxChannelsDrawer open={channelsOpen} onClose={() => setChannelsOpen(false)} onNavigate={navigate} matters={inboxMatters} /> : null}
   </section>
 }

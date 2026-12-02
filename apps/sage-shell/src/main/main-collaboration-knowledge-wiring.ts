@@ -301,6 +301,11 @@ export function createKnowledgeAndCollaborationWiring(paths: SagePaths) {
     },
   }
 
+  let wecomPortGetter: () => number | null = () => null
+  const bindInboxWebhookPort = (getter: () => number | null): void => {
+    wecomPortGetter = getter
+  }
+
   /** Figma inbox-channel domain (S051/S052): channel configuration and wake policy.
    *  Same device-local family — credential VALUES stay in the instance-credential
    *  store; this file carries only the credentialsRef name. */
@@ -308,12 +313,16 @@ export function createKnowledgeAndCollaborationWiring(paths: SagePaths) {
     inboxChannelsStoreRead: () => {
       const store = readInboxChannels(paths.root)
       if (store.state !== 'read') return undefined
-      // A13: file-source channels carry their drop directory so the surface can tell the
-      // user where to put a JSON file. Derived at read time — never persisted.
+      const webhookPort = wecomPortGetter()
+      // A13 + E2E-07: file-source channels carry their drop directory and WeCom webhook
+      // channels carry their loopback callback endpoint. Derived at read time — never persisted.
       return {
         channels: store.channels.map((channel) => ({
           ...channel,
           dropDirectory: channel.source === 'file' ? inboxDropDir(paths.root, channel.channelId) : null,
+          webhookEndpoint: channel.type === 'wecom' && channel.wakePolicy.mode === 'webhook' && webhookPort !== null
+            ? `http://127.0.0.1:${String(webhookPort)}/wecom/${channel.channelId}`
+            : null,
         })),
         capturedAt: store.capturedAt,
       }
@@ -353,7 +362,7 @@ export function createKnowledgeAndCollaborationWiring(paths: SagePaths) {
     },
   }
 
-  return { knowledgeWiring, collaborationWiring, expertDirectoryWiring, memoryWiring, reviewWiring, graphWiring, inboxWiring, billingWiring, workspaceRulesWiring, sourcePickWiring, bindMobileApprovalPorts, revokeMobileBridge }
+  return { knowledgeWiring, collaborationWiring, expertDirectoryWiring, memoryWiring, reviewWiring, graphWiring, inboxWiring, bindInboxWebhookPort, billingWiring, workspaceRulesWiring, sourcePickWiring, bindMobileApprovalPorts, revokeMobileBridge }
 }
 
 export function buildLocalSkillsRoster(paths: SagePaths) {

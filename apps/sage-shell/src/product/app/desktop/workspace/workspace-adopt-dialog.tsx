@@ -210,10 +210,11 @@ export function WorkspaceAdoptDialog({
         )}
       </section>
 
-      <label>
+      <label className="ws-dialog-field">
         <span className="page-note">工作区名称</span>
         <input
           type="text"
+          className="sg-field"
           aria-label="工作区名称"
           maxLength={WORKSPACE_TITLE_MAX_LENGTH}
           placeholder="选择文件夹后可自定义显示名称"

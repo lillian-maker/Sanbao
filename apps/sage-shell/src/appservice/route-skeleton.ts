@@ -3740,7 +3740,7 @@ function parseGraphWriteRequest(body: string): GraphWriteRequest | undefined {
 }
 
 /** Figma inbox-channel domain (S051/S052): one route, four named acts. Exact members
- *  per act; wake mode is pinned to `poll` — `webhook` is reserved, never persisted. */
+ *  per act; `webhook` is admitted only for `wecom` platform channels (loopback receiver). */
 function parseInboxChannelWriteRequest(body: string): InboxChannelWriteRequest | undefined {
   let value: unknown
   try { value = JSON.parse(body) } catch { return undefined }
@@ -3758,14 +3758,14 @@ function parseInboxChannelWriteRequest(body: string): InboxChannelWriteRequest |
   const isInterval = (candidate: unknown): candidate is number =>
     Number.isSafeInteger(candidate) && (candidate as number) >= 30 && (candidate as number) <= 3600
   const parseWake = (candidate: unknown):
-    | { readonly ok: true, readonly value?: { readonly mode: 'poll', readonly intervalSec: number } }
+    | { readonly ok: true, readonly value?: { readonly mode: 'poll' | 'webhook', readonly intervalSec: number } }
     | { readonly ok: false } => {
     if (candidate === undefined) return { ok: true }
     if (candidate === null || typeof candidate !== 'object' || Array.isArray(candidate)) return { ok: false }
     const wake = candidate as Record<string, unknown>
     if (!Object.keys(wake).every((key) => ['mode', 'intervalSec'].includes(key))) return { ok: false }
-    if (wake.mode !== 'poll' || !isInterval(wake.intervalSec)) return { ok: false }
-    return { ok: true, value: { mode: 'poll', intervalSec: wake.intervalSec } }
+    if ((wake.mode !== 'poll' && wake.mode !== 'webhook') || !isInterval(wake.intervalSec)) return { ok: false }
+    return { ok: true, value: { mode: wake.mode, intervalSec: wake.intervalSec } }
   }
   const isDeliveryMode = (candidate: unknown): candidate is 'realtime' | 'digest' | 'silent' =>
     candidate === 'realtime' || candidate === 'digest' || candidate === 'silent'
@@ -3783,6 +3783,7 @@ function parseInboxChannelWriteRequest(body: string): InboxChannelWriteRequest |
     if (record.deliveryMode !== undefined && !isDeliveryMode(record.deliveryMode)) return undefined
     const wake = parseWake(record.wakePolicy)
     if (!wake.ok) return undefined
+    if (wake.value?.mode === 'webhook' && record.type !== 'wecom') return undefined
     return {
       kind: 'channel-create', type: record.type, name: record.name,
       ...(record.source === undefined ? {} : { source: record.source }),
@@ -3873,7 +3874,8 @@ function parseInboxMessageWriteRequest(body: string): InboxMessageWriteRequest |
     if (record.assignee !== undefined && !nullableText(record.assignee, 120)) return undefined
     if (record.delegatedFrom !== undefined && !nullableText(record.delegatedFrom, 120)) return undefined
     if (record.handoverNote !== undefined && !nullableText(record.handoverNote, 300)) return undefined
-    const patchKeys = ['matterRef', 'assignee', 'delegatedFrom', 'handoverNote'].filter((key) => record[key] !== undefined)
+    if (record.linkedDraftId !== undefined && record.linkedDraftId !== null && !boundedText(record.linkedDraftId, 128)) return undefined
+    const patchKeys = ['matterRef', 'assignee', 'delegatedFrom', 'handoverNote', 'linkedDraftId'].filter((key) => record[key] !== undefined)
     if (patchKeys.length === 0) return undefined
     return {
       kind: 'message-update', messageId: record.messageId,
@@ -3881,6 +3883,7 @@ function parseInboxMessageWriteRequest(body: string): InboxMessageWriteRequest |
       ...(record.assignee === undefined ? {} : { assignee: record.assignee as string | null }),
       ...(record.delegatedFrom === undefined ? {} : { delegatedFrom: record.delegatedFrom as string | null }),
       ...(record.handoverNote === undefined ? {} : { handoverNote: record.handoverNote as string | null }),
+      ...(record.linkedDraftId === undefined ? {} : { linkedDraftId: record.linkedDraftId as string | null }),
     }
   }
   if (record.action === 'message-remove') {

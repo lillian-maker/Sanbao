@@ -104,3 +104,19 @@ export async function saveFeishuAppCredential(
     await postCredential({ action: 'set', name: FEISHU_PLATFORM_CREDENTIAL, value }, fetcher),
   )
 }
+
+/** The WeCom webhook verification credential `{ verifyKey, hmacSecret? }` sent once to `/.sage/credentials`. */
+export async function saveWecomWebhookCredential(
+  verifyKey: string,
+  hmacSecret = '',
+  fetcher: CredentialFetch = fetch,
+): Promise<PlatformCredentialSave> {
+  const secretTrimmed = hmacSecret.trim()
+  const value = JSON.stringify({
+    verifyKey: verifyKey.trim(),
+    ...(secretTrimmed === '' ? {} : { hmacSecret: secretTrimmed }),
+  })
+  return classifyPlatformCredentialSave(
+    await postCredential({ action: 'set', name: WECOM_PLATFORM_CREDENTIAL, value }, fetcher),
+  )
+}
