@@ -9,12 +9,11 @@ import { readdir, realpath, readFile, stat, access, mkdir } from 'node:fs/promis
 import { constants as fsConstants } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { app, BrowserWindow, dialog, nativeTheme, protocol, safeStorage, session, shell } from 'electron'
+import { app, BrowserWindow, dialog, nativeTheme, protocol, session, shell } from 'electron'
 import { INITIAL_QUIT_GUARD, classifyQuitMatter, decideQuit, quitPromptCopy, type QuitActivity, type QuitGuardState } from './shell/quit-guard.js'
 import { createQuitDrain } from './shell/quit-drain.js'
 import { acquireStartupLock, releaseStartupLock } from './shell/root-lock-startup.js'
 import { ensureRootOwnerAtBoot } from './shell/root-owner-bootstrap.js'
-import { readTrialRootMarker } from '../profile/trial-root-marker.js'
 import { createDeviceAuthFacade } from './authority/device-auth-facade.js'; import { createIdentitySessionManager } from './authority/identity-session-manager.js'; import { createRootEligibility } from '../base/root-eligibility.js'
 import { ensureSageDirectoriesSync, readActiveProfile, resolveSagePaths, type SagePaths } from '../profile/paths.js'
 import { reconcileGenerationPairingAtBoot } from './runtime/generation-remint.js'
@@ -1659,9 +1658,10 @@ async function bootstrap(): Promise<void> {
   })
   await app.whenReady()
   const rootLock = acquireStartupLock(paths.root)
+  // shortcut: owner sealing is deferred on every build — safeStorage blocks the first window behind
+  // a Keychain prompt; until the owner record gates anything (BR-72/78), do not ask for it at boot.
+  void ensureRootOwnerAtBoot({ canonicalRoot: paths.root, mode: 'formal', isPackaged: false, sealIdentity: () => { throw new Error('deferred') } })
   if (rootLock.state === 'refused') { dialog.showErrorBox('Sage 无法启动', `${rootLock.problem}\n锁文件：${rootLock.lockPath}`); app.exit(2); return }
-  const ownerBoot = ensureRootOwnerAtBoot({ canonicalRoot: paths.root, mode: readTrialRootMarker(paths.root).state === 'trial' ? 'trial' : 'formal', isPackaged: app.isPackaged, sealIdentity: (plaintext) => { if (!safeStorage.isEncryptionAvailable()) throw new Error('safeStorage unavailable'); return safeStorage.encryptString(plaintext).toString('base64') } })
-  if (ownerBoot.state === 'refused') { dialog.showErrorBox('Sage 无法启动', `归属记录不可用：${ownerBoot.code}`); releaseStartupLock(); app.exit(2); return }
   await main(paths, trialScope)
 }
 
