@@ -90,7 +90,7 @@ Sage 是任务型产品界面。界面服务于「交办一件事并看到结果
 
 - `test/product-app/desktop-copy-voice.spec.ts`：原因码插值的逐文件上限，只减不增。
 - `test/product-app/desktop-design-scale.spec.ts`：字号与圆角的逐文件上限，只减不增。
-- `scripts/css-comment-strip.mjs`：样式表注释不随包发出；[ADR-0599](../../docs/adr/ADR-0599.md) 暂时解除 `5,495,000` 字节构建期硬预算上限，`scripts/build-renderer.mjs` 每次构建输出 `bundle` / `avatars` / `fonts` / `file` 字节分段统计，后续专项优化 `SAGE_EXPERT_AVATARS` 与 `SAGE_FONT_FILES` 体积后再恢复预算上限（原机制见 [ADR-0544](../../docs/adr/ADR-0544.md)、[ADR-0545](../../docs/adr/ADR-0545.md)、[ADR-0592](../../docs/adr/ADR-0592.md)）。
+- `scripts/css-comment-strip.mjs`：样式表注释不随包发出；[ADR-0608](../../docs/adr/ADR-0608.md)（Option C，2026-12-03）在全部 Wave 2E/2F 票据完成后，将 53 张专家头像（`SAGE_EXPERT_AVATARS`）由 `512×512` 压缩为 `256×256` WebP（`697,545` → `305,321` 字节），并将 `Noto Sans SC` 裁剪为含 GB2312 一级字库＋全产品/专家字符的静态 `wght=600` 子集 `noto-sans-sc-600.woff2`（`SAGE_FONT_FILES` `2,756,836` → `802,808` 字节），总产物 `desktop-bundle.js` 从 `5,611,505` 字节降至 `3,265,249` 字节（`-41.8%`），同步在 `scripts/build-renderer.mjs` 与 `paper-tiger-waves-01-to-68.ts` 恢复 **`3,600,000` 字节**构建期硬预算上限（原机制见 [ADR-0544](../../docs/adr/ADR-0544.md)、[ADR-0545](../../docs/adr/ADR-0545.md)、[ADR-0592](../../docs/adr/ADR-0592.md)、[ADR-0599](../../docs/adr/ADR-0599.md)）。
 
 ## 2026-12-02 · Wave 2D 视觉总验（SUI-10 / WSX-09 / ADR-0598）
 
@@ -108,4 +108,4 @@ Sage 是任务型产品界面。界面服务于「交办一件事并看到结果
   4. 合并 Frame `761:2` `.sage-action-dock[data-dock-kind="quota"]` 内嵌 `.sage-quota-card` 双框边界，消除双边框叠压。
   5. 隐藏 `.approval-scope-panel > summary` 与 `.sage-tech-detail.rail-thread-tool > summary` 原生三角标记，消除与 `<Icon>` 双箭头重复。
   6. 调整 `.sage-side-chat-drawer` 在 `300px` 窄右栏下的纵向排版与全宽输入框。
-- **诚实边界**：`11` 帧诚实延迟（`2273:2` 待 `CUX-14`；`2736:*`/`2777:*`/`3311:4118` 10 态用量估算帧待后端服务）；`Sanbao#1` 真机审批续跑与 [surface-map.json](../../docs/specs/2026-11-26-billing-accounts-desktop-surface-map.json)（`BR-03`）保持待解锁；`desktop-bundle.js` 实测 `5,542,380` 字节（JS `2,011,466` + 头像 `697,545` + 字体 `2,756,836`），头像/字体包体瘦身专项延后至全部 Wave 2E/2F 票据完成后执行。
+- **诚实边界与 Option C 闭环**：`11` 帧诚实延迟（`2273:2` 已于 `CUX-14` 闭环；`2736:*`/`2777:*`/`3311:4118` 10 态用量估算帧待后端服务）；`Sanbao#1` 真机审批续跑与 [surface-map.json](../../docs/specs/2026-11-26-billing-accounts-desktop-surface-map.json)（`BR-03`）保持待解锁；Wave 2E/2F 全部票据完成后已依用户裁决完成 [ADR-0608](../../docs/adr/ADR-0608.md) 包体瘦身专项（`desktop-bundle.js` 由 `5,611,505` B 降为 `3,265,249` B）并恢复 `3,600,000` B 硬预算上限。

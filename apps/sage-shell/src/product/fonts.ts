@@ -9,7 +9,7 @@
  */
 export const SAGE_FONT_FACE_CSS = [
   '@font-face{font-family:\'Manrope\';font-style:normal;font-weight:200 800;font-display:swap;src:url(/assets/fonts/manrope-var.woff2) format(\'woff2\')}',
-  '@font-face{font-family:\'Noto Sans SC\';font-style:normal;font-weight:100 900;font-display:swap;src:url(/assets/fonts/noto-sans-sc-var.woff2) format(\'woff2\')}',
+  '@font-face{font-family:\'Noto Sans SC\';font-style:normal;font-weight:600;font-display:swap;src:url(/assets/fonts/noto-sans-sc-600.woff2) format(\'woff2\')}',
 ].join('\n')
 
 /** System font stack for body, controls and forms; brand positions use SAGE_BRAND_FONT_FAMILY. */

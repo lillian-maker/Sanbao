@@ -690,12 +690,13 @@ export function registerPaperTigerWaves01To68(desktopDir: string, cleanups: Arra
     //    ADR-0491 D12 (2026-11-17): installed-extension matrix cards + full-page details
     //    (extension-items.tsx, preset-skills-view rewrite) measured 5,406,998 B. Budget moves to
     //    5.5 MB for that feature code — not for headroom.
-    //    ADR-0599 (2026-12-02): the 5,495,000 / 5,500,000-byte hard cap is temporarily suspended
-    //    by user decision; later optimization will shrink SAGE_EXPERT_AVATARS and SAGE_FONT_FILES
-    //    before reinstating a cap.
+    //    ADR-0608 (2026-12-03, Option C): SAGE_EXPERT_AVATARS resized to 256x256 WebP (~305 KB base64)
+    //    and Noto Sans SC subsetted to GB2312-L1+UI/expert charset at wght=600 (~769 KB base64),
+    //    shrinking desktop-bundle.js from 5,611,505 B to ~3.27 MB and reinstating a 3.6 MB hard cap.
     const bundlePath = fileURLToPath(new URL('../../lib/main/desktop-bundle.js', import.meta.url))
     const bundleBytes = readFileSync(bundlePath).byteLength
     expect(bundleBytes).toBeGreaterThan(0)
+    expect(bundleBytes).toBeLessThanOrEqual(3_600_000)
   })
 
   it('Wave 55-58 (Countdown Pre-Launch Closure: 4-Scope Working Revision for Approvals/Queue, Golden-Path Dual Tables, Sample-Value Honesty, 53/53 Expert Bundles & 0700 Root Auto-Heal): verifies end-to-end production invariants', async () => {

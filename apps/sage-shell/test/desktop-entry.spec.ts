@@ -2,10 +2,15 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it, vi } from 'vitest'
 import { SAGE_DOCUMENT_CSP } from '../src/product/contracts.js'
 
-const bundle = vi.hoisted(() => ({ script: 'window.desktopTest = true;', avatars: {} as Record<string, string> }))
+const bundle = vi.hoisted(() => ({
+  script: 'window.desktopTest = true;',
+  avatars: {} as Record<string, string>,
+  fonts: {} as Record<string, string>,
+}))
 vi.mock('../src/main/desktop-bundle.js', () => ({
   get SAGE_DESKTOP_BUNDLE() { return bundle.script },
   get SAGE_EXPERT_AVATARS() { return bundle.avatars },
+  get SAGE_FONT_FILES() { return bundle.fonts },
 }))
 import { assertDesktopBundleAvailable, serveDesktopDocument } from '../src/main/shell/desktop-document.js'
 
@@ -63,6 +68,35 @@ describe('default desktop document', () => {
       expect(serveDesktopDocument(request('/.sage/experts'))).toBeNull()
     } finally {
       bundle.avatars = {}
+    }
+  })
+
+  it('serves the bundled Manrope and slimmed Noto Sans SC 600 WOFF2 fonts cleanly and rejects unknown font paths', async () => {
+    const { loadFontRendererAssets } = await import('../../../scripts/fonts/font-assets.mjs')
+    const { fontAssets } = loadFontRendererAssets()
+    bundle.fonts = fontAssets
+    try {
+      expect(Object.keys(fontAssets).sort()).toEqual([
+        '/assets/fonts/manrope-var.woff2',
+        '/assets/fonts/noto-sans-sc-600.woff2',
+      ])
+      for (const [path, base64] of Object.entries(fontAssets) as Array<[string, string]>) {
+        const response = serveDesktopDocument(request(path))!
+        expect(response.status, path).toBe(200)
+        expect(response.headers.get('content-type')).toBe('font/woff2')
+        expect(response.headers.get('content-security-policy')).toBe(SAGE_DOCUMENT_CSP)
+        const bytes = Buffer.from(await response.arrayBuffer())
+        expect(bytes.subarray(0, 4).toString('ascii')).toBe('wOF2')
+        expect(bytes).toEqual(Buffer.from(base64, 'base64'))
+        const head = serveDesktopDocument(request(path, 'HEAD'))!
+        expect(head.status).toBe(200)
+        expect(head.body).toBeNull()
+        expect(serveDesktopDocument(request(path, 'POST'))?.status).toBe(405)
+      }
+      expect(serveDesktopDocument(request('/assets/fonts/noto-sans-sc-var.woff2'))?.status).toBe(404)
+      expect(serveDesktopDocument(request('/assets/fonts/unknown.woff2'))?.status).toBe(404)
+    } finally {
+      bundle.fonts = {}
     }
   })
 
