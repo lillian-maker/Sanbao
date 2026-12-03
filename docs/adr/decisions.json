@@ -23833,6 +23833,70 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0608",
+      "title": "ADR-0608 · Option C 包体瘦身专项：256px 专家头像、Noto Sans SC 600 子集化与恢复 3.6MB 预算硬门禁",
+      "status": "accepted（2026-12-03）",
+      "date": "2026-12-03",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "将assets/experts/avatars下53张专家头像由512x512压缩为256x256 WebP并把renderer-assets.mjs单文件上限收紧至16 KiB。",
+          "constraints": [
+            "all 53 list-64.webp files must remain 256x256 valid RIFF/WEBP <= 16384 bytes",
+            "node scripts/experts/renderer-assets.mjs --check must pass"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "以assets/fonts/noto-sans-sc-600.woff2(static wght=600, 4057 codepoints含GB2312一级及品牌文案，非全UI/专家字符)替换原noto-sans-sc-var.woff2并把font-assets.mjs单字体上限收紧至700 KiB。",
+          "constraints": [
+            "manrope-var.woff2 and both OFL license files stay intact",
+            "apps/sage-shell/src/product/fonts.ts @font-face points to /assets/fonts/noto-sans-sc-600.woff2 at font-weight:600",
+            "node scripts/fonts/font-assets.mjs --check must pass"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "在build-renderer.mjs与paper-tiger-waves-01-to-68.ts恢复desktop-bundle.js的3,600,000字节构建与测试硬门禁并在desktop-entry.spec.ts验证字体HTTP分发。",
+          "constraints": [
+            "desktop-bundle.js payloadBytes <= 3600000",
+            "build-renderer.mjs throws before writing outFile when payloadBytes exceeds 3600000",
+            "pnpm run gate:full exits 0"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0609",
+      "title": "ADR-0609 · 受保护数据根在 danger-full-access 下仍拒读",
+      "status": "accepted（2026-12-03）",
+      "date": "2026-12-03",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "ctx.fs读守卫在包括danger-full-access在内的所有模式下拒绝受保护根读取，拒绝码FS_SANDBOX_DENIED，判定用canonical targetKey与isUnderRoot。",
+          "constraints": [
+            "installSageFsGuard denies resolve/stat/readText/streamText/readBytes/listDir under every protected root regardless of sandbox mode"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "子进程腿保持pin的danger-full-access显式逃逸语义，本决策只加严进程内读。",
+          "constraints": [
+            "no change to ctx.sandbox.confine danger-full-access bypass",
+            "the asymmetry between in-process reads and subprocess escapes is stated in product-facing notes"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "保护集合不因danger-full-access或运行时自读而缩小。",
+          "constraints": [
+            "protected roots are never narrowed to fix a boot or probe failure"
+          ]
+        }
+      ]
     }
   ]
 }

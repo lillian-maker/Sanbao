@@ -45,6 +45,8 @@ import { createUserQuestionsRelay, installUserQuestionsRelay } from './user-ques
 import { createApprovalRelay, installApprovalRelay } from './approval-relay.js'
 import { LOCAL_PATCH_FILE, SETTINGS_PATCH_FILE, assertActiveProfile, resolveSagePaths } from '../profile/paths.js'
 import { provideSageSandbox } from './sage-sandbox.js'
+import { installSageFsGuard } from './sage-fs.js'
+import { installSageSubprocessGuard } from './sage-subprocess.js'
 import { ROOT_CONFIG_CONTENT, SHELL_LABEL, composeShellPatches, rootConfigPath } from './composition.js'
 import { observeRuntimeEffective } from './runtime-effective.js'
 import type { FetchHandler } from './handler.js'
@@ -199,6 +201,9 @@ export async function runShellHost(input: {
   })
   loaderSettled = true
   current = ctx
+  // BR-66: refuse protected-root reads on every ctx.fs read path before serving requests.
+  installSageFsGuard(ctx, { protectedRoots: sandboxProtectedRoots })
+  installSageSubprocessGuard(ctx, { protectedRoots: sandboxProtectedRoots })
   const rejectRequest: FetchHandler = { requestBodyMode: () => 'buffered', fetch: async () => new Response(null, { status: 404 }) }
   const handlers: Record<RouteTarget, FetchHandler> = {
     assets: rejectRequest,

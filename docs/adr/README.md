@@ -4,6 +4,7 @@
 
 | 编号 | 标题 | 状态 | 决策记录 |
 | --- | --- | --- | --- |
+| ADR-0608 | Option C 包体瘦身专项：53 张专家头像降至 `256×256` WebP（`697,545`→`305,321` B，D1）、`Noto Sans SC` 静态 `wght=600` 子集化（`4,057` 码位，`2,756,836`→`802,808` B，D2）及将 `desktop-bundle.js` 压缩 `-41.8%` 至 `3,265,249` B 后恢复 `3,600,000` B 构建/测试硬门禁（D3）。 | accepted（2026-12-03） | [Note](../notes/implemented/surface/2026-12-03-option-c-avatar-font-bundle-slimming.md) |
 | ADR-0607 | Wave 2F 第二批（`E2E-14`）：主进程独占 `webRequest` caller-gate 与完备 `CB1`（`verifySageServiceCaller` 6 项校验，D1）、`route-authority-matrix.json` 6 条 `violation` 路由清零（`login`/`logout`/`playbook` 经 `admitAuthLifecycle`，`edit-drafts/create` 经 `admitSessionCorePrecheck`，`99` 路径/`111` 记录/`0` 违例，D2）及清除全部残余硬编码 `'即将推出'` 并纳入阻塞门禁（D3）。 | accepted（2026-12-02） | [Note](../notes/implemented/architecture/2026-12-02-e2e14-route-authority-cb1-placeholder-gate.md) |
 | ADR-0606 | Wave 2F 第一批（`NA-08`/`09`/`10`）：`--seat` 过滤与四席试点 20 题行为评测基线（D1）、局部修订 `ADR-0493 D20` 生成四席 `<= 400` 字符防 `{{}}` `persona.suffix`（D2）及硬锁 `global` 零写审计的 `sage-knowledge-recall` stdio MCP（D3）。 | accepted（2026-12-02） | [Note](../notes/implemented/architecture/2026-12-02-na08-09-10-pilot-eval-suffix-recall-mcp.md) |
 | ADR-0605 | Wave 2E 第七批（`E2E-12`）：按需 `POST /.sage/knowledge/wiki/generate` 与 `RepoWikiSection` 实时投影阅读（D1）、知识库/资料/自动化/协作流程 `CRUD` 与 `playbook.update/delete` 会话前置准入及防已删复读护栏（D2）、`SchedulePanel` 全六周期支持（D3）及经 `workspaceId` 服务端解析且保留 `decide` 向后兼容的领域监听源增删启停（`99` 路径 / `111` 记录 / `46` `local-system`，D4）。 | accepted（2026-12-02） | [Note](../notes/implemented/surface/2026-12-02-e2e12-repo-wiki-crud-sources-schedule.md) |
@@ -704,3 +705,4 @@
 ## 后果
 <正面/负面/后续动作>
 ```
+| ADR-0609 | 受保护数据根在 `danger-full-access` 下仍拒读：`ctx.fs` 读守卫对全部模式生效（D1）；子进程腿保留 pin 的 DFA 显式逃逸语义，两侧不对称须如实说明（D2）；保护集合不得因 DFA 或运行时自读缩小（D3）。 | accepted（2026-12-03） | [Note](../notes/implemented/architecture/2026-12-03-br66-ctx-fs-read-guard.md) |

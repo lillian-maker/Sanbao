@@ -163,6 +163,10 @@ describe('layout', () => {
     builtHostScope.add('profile/paths.js')
     builtHostScope.add('profile/digest.js')
     builtHostScope.add('profile/sage-seatbelt.js')
+    // BR-66: the ctx.fs read guard lives in host/ and imports these profile primitives,
+    // so the materialized host scope carries them too (architecture-rules enforces it).
+    builtHostScope.add('profile/root-identity.js')
+    builtHostScope.add('profile/trial-root-marker.js')
     builtHostScope.add('protocol.js')
     const registered = new Set(HOST_LIB_FILES)
     expect([...builtHostScope].filter((name) => !registered.has(name))).toEqual([])
