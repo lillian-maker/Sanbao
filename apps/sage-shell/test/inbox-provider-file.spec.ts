@@ -38,6 +38,15 @@ const drop = (dir: string, channelId: string, name: string, body: unknown): void
 }
 
 describe('inbox file-drop provider', () => {
+  it('refuses a channel id that is not one safe path segment (BR-68)', async () => {
+    const dir = root()
+    const provider = createInboxFileDropProvider({ root: dir })
+    for (const channelId of ['../escape', 'a/b', '.hidden', '']) {
+      await expect(provider({ channel: channel({ channelId }), credentialsRef: 'X' }))
+        .resolves.toEqual({ state: 'unavailable', code: 'inbox-drop-path-invalid' })
+    }
+  })
+
   it('answers an honest empty fetch when the drop directory is absent', async () => {
     const dir = root()
     const provider = createInboxFileDropProvider({ root: dir })

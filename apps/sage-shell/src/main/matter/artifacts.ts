@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto"
-import { existsSync, lstatSync, readFileSync, renameSync } from "node:fs"
+import { existsSync, lstatSync, readFileSync, realpathSync, renameSync } from "node:fs"
+import { isUnderRoot } from '../../profile/root-identity.js'
 import { writeAtomicBytes0600, writeAtomicJson0600 } from '../../persistence/atomic-json-store.js'
 import { asBridgeAnswer, type BridgeCaller } from '../runtime/bridge-answer.js'
 /** Ticket 015 (US-031~038/040/042): artifact cards from the session's own observation feed.
@@ -67,6 +68,9 @@ export interface ArtifactsStoreDeps {
   readonly streamCall: (endpoint: string, payload: readonly unknown[], onFrame: (frame: unknown) => boolean) => Promise<unknown>
   readonly now: () => string
   readonly nextId: () => string
+  /** BR-68: canonical protected roots. A clue inside one is refused by name, never degraded
+   *  into an empty card. Absent preserves the pre-BR-68 behaviour for existing callers. */
+  readonly protectedRoots?: readonly string[]
 }
 
 const CODE_EXTENSIONS = new Set(['ts', 'tsx', 'js', 'jsx', 'mjs', 'cjs', 'py', 'rb', 'go', 'rs', 'java', 'kt', 'c', 'h', 'cc', 'cpp', 'hpp', 'cs', 'swift', 'json', 'yaml', 'yml', 'toml', 'ini', 'sh', 'bash', 'zsh', 'css', 'scss', 'sql', 'xml'])
@@ -167,6 +171,15 @@ export function createArtifacts(deps: ArtifactsStoreDeps): ArtifactsStore {
       let observed = 0
       for (const clue of clues) {
         observed += 1
+        // BR-68: a clue that canonicalizes into a protected root is refused with a named code —
+        // never read, never silently dropped. An unresolvable clue keeps the old stat-only path.
+        if (deps.protectedRoots !== undefined && deps.protectedRoots.length > 0) {
+          let canonical: string | null = null
+          try { canonical = realpathSync(clue.path) } catch { canonical = null }
+          if (canonical !== null && deps.protectedRoots.some((root) => isUnderRoot(canonical, root))) {
+            return { state: 'refused', code: 'artifact-source-protected' }
+          }
+        }
         const name = nameOf(clue.path)
         if (name.startsWith('.')) continue
         let record = records.find((entry) => entry.matterRef === input.matterRef && entry.path === clue.path)

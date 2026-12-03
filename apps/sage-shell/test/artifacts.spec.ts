@@ -1,4 +1,4 @@
-import { mkdtempSync, mkdirSync, readFileSync, symlinkSync, writeFileSync, lstatSync, rmSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, readFileSync, realpathSync, symlinkSync, writeFileSync, lstatSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
@@ -16,7 +16,7 @@ import { createArtifacts, kindOf } from '../src/main/matter/artifacts.js'
 const change = (path: string, version: string) => ({ kind: 'change', change: { absolutePath: path, version } })
 const gone = (path: string) => ({ kind: 'change', change: { absolutePath: path, absent: true } })
 
-function store(frames: readonly unknown[], statAnswers: Record<string, unknown>) {
+function store(frames: readonly unknown[], statAnswers: Record<string, unknown>, protectedRoots?: readonly string[]) {
   const calls: Array<{ readonly endpoint: string, readonly payload: readonly unknown[] }> = []
   let counter = 0
   const instance = createArtifacts({
@@ -32,6 +32,7 @@ function store(frames: readonly unknown[], statAnswers: Record<string, unknown>)
     },
     now: () => '2026-10-02T12:00:00.000Z',
     nextId: () => String(++counter),
+    ...(protectedRoots === undefined ? {} : { protectedRoots }),
   })
   return { instance, calls }
 }
@@ -39,6 +40,20 @@ function store(frames: readonly unknown[], statAnswers: Record<string, unknown>)
 const statOk = (version: string, bytes: number) => ({ ok: true, result: { absolutePath: '/w/x', version, bytes } })
 
 describe('artifact cards come from confirmed clues', () => {
+  it('refuses a clue inside a protected root by name, never as an empty card (BR-68)', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'sage-artifact-protected-'))
+    const secret = join(root, 'secret.md')
+    writeFileSync(secret, '# hidden\n')
+    try {
+      const { instance } = store([{ kind: 'ready' }, change(secret, 'v1')], { [secret]: statOk('v1', 9) }, [realpathSync(root)])
+      await expect(instance.observe({ matterRef: 'm', workspaceRoot: '/work' }))
+        .resolves.toEqual({ state: 'refused', code: 'artifact-source-protected' })
+      expect(instance.cardsFor('m')).toEqual([])
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
+  })
+
   it('confirms every clue with a fresh stat and only then writes a ready card at that version', async () => {
     const { instance, calls } = store(
       [{ kind: 'ready' }, change('/work/q3/report.md', 'v7'), change('/work/q3/chart.png', 'v3')],

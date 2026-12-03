@@ -134,6 +134,23 @@ describe('adoption asks to pick first and only then asks to create', () => {
     expect(bridge.calls).toEqual([])
   })
 
+  it('refuses a directory that overlaps any shared protected root (BR-68)', async () => {
+    const bridge = recordingBridge({ 'workspace/create': adoptedAnswer })
+    const adopt = createWorkspaceAdoption(bridge.call, {
+      sageRoot: SAGE_ROOT,
+      pickDirectory: async () => ({ state: 'picked', path: '/Users/someone/project' }),
+      realpath: async (path) => path,
+      stat: async () => ({ isDirectory: () => true }),
+      access: async () => undefined,
+      readWorkspaces: async () => ({ source: 'workspace-follow', state: 'read', reason: null, entries: [], order: [], archivedSessions: 0, frames: 1, unapplied: 0 }),
+      authorize: async () => ({ state: 'allowed', binding: 'session:one|policy:one|frame:one' }),
+      // A trial root that does not equal the formal root still blocks an overlapping workspace.
+      protectedRoots: ['/Users/someone/project/trial-root'],
+    })
+    await expect(adopt()).resolves.toMatchObject({ state: 'refused', code: 'workspace-overlaps-sage-root' })
+    expect(bridge.calls).toEqual([])
+  })
+
   it('is idempotent for an already registered canonical directory', async () => {
     const bridge = recordingBridge({ 'workspace/create': adoptedAnswer })
     const readWorkspaces = async () => ({

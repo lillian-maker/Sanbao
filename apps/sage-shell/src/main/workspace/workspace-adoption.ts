@@ -54,6 +54,9 @@ export interface WorkspaceAdoptionPorts {
    *  resolution — the trial picker checked the raw candidate, and a symlink can be re-pointed
    *  between the two resolutions. Injected, never read from the environment. */
   readonly sageRoot: string
+  /** BR-68: the shared canonical protected-root set (formal + trial + legacy). When absent the
+   *  data root alone is checked, preserving the pre-BR-67 single-root behaviour. */
+  readonly protectedRoots?: readonly string[]
   readonly now?: () => number
   readonly generateToken?: () => string
 }
@@ -107,7 +110,18 @@ async function verifyCanonicalDirectory(
   } catch {
     return { ok: false, code: 'workspace-root-unavailable' }
   }
-  if (overlapsDataRoot(canonical, physicalRoot)) {
+  // BR-68: every protected root is checked in its canonical spelling. A root that cannot be
+  // resolved fails closed — an unverifiable boundary must not read as "no boundary".
+  const protectedRoots = ports.protectedRoots === undefined ? [physicalRoot] : ports.protectedRoots
+  const physicalRoots: string[] = []
+  for (const root of protectedRoots) {
+    try {
+      physicalRoots.push(await ports.realpath(root))
+    } catch {
+      return { ok: false, code: 'workspace-root-unavailable' }
+    }
+  }
+  if (physicalRoots.some((root) => overlapsDataRoot(canonical, root))) {
     return { ok: false, code: 'workspace-overlaps-sage-root' }
   }
   return { ok: true, canonical }

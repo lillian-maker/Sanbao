@@ -20,7 +20,9 @@
  * file source needs no credential, so the poller skips its credential gate for it.
  */
 import { readdirSync, readFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
+
+import { isUnderRoot } from '../../profile/root-identity.js'
 
 import type { InboxChannelRecord } from './inbox-channel-store.js'
 import type { InboxInboundMessage, InboxPollFetch, InboxPollProvider } from './inbox-poller.js'
@@ -29,6 +31,8 @@ import { isRecord } from '../../base/record.js'
 export const INBOX_DROP_DIRNAME = 'drop'
 
 const SAFE_EXTERNAL_ID = /^[A-Za-z0-9][A-Za-z0-9:._/-]{0,255}$/u
+/** BR-68: one path segment only — a channel id is never allowed to walk out of the drop root. */
+const SAFE_CHANNEL_ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/u
 const MAX_NAME = 120
 const MAX_TEXT = 2000
 
@@ -59,7 +63,16 @@ export function inboxDropDir(root: string, channelId: string): string {
 
 export function createInboxFileDropProvider(deps: { readonly root: string }): InboxPollProvider {
   return async ({ channel }: { readonly channel: InboxChannelRecord }): Promise<InboxPollFetch> => {
-    const dir = inboxDropDir(deps.root, channel.channelId)
+    // BR-68: the drop directory must stay inside its own root. A channel id that is not one
+    // safe segment, or a drop path that resolves outside the inbox drop root, is refused by name.
+    if (!SAFE_CHANNEL_ID.test(channel.channelId)) {
+      return { state: 'unavailable', code: 'inbox-drop-path-invalid' }
+    }
+    const dropRoot = resolve(deps.root, 'inbox', INBOX_DROP_DIRNAME)
+    const dir = resolve(inboxDropDir(deps.root, channel.channelId))
+    if (!isUnderRoot(dir, dropRoot)) {
+      return { state: 'unavailable', code: 'inbox-drop-path-invalid' }
+    }
     let names: string[]
     try {
       names = readdirSync(dir).filter((name) => name.endsWith('.json')).sort()
