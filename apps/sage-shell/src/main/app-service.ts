@@ -1622,6 +1622,7 @@ export function createSageAppServiceProviders(options: SageAppServiceOptions): S
       : { commandPorts: createAuthorizationCommandPorts({ ...options, authority: options.authority }) }),
     login: async () => {
       const outcome = await adapter.startLogin(vault)
+      if (outcome.ok) options.onSessionStarted?.()
       return serviceJson(
         outcome.ok
           ? { auth: 'signed-in', displayName: outcome.displayName }
@@ -1655,6 +1656,7 @@ export function createSageAppServiceProviders(options: SageAppServiceOptions): S
         })
       }
       vault.signOut()
+      options.onSessionEnded?.('sign-out')
       return serviceJson({ auth: 'signed-out' }, 200)
     },
   })

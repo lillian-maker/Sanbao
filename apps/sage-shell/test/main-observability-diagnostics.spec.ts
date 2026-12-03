@@ -171,3 +171,24 @@ describe('NA-06: main-process 0600 rotating logger, crash dump retention & 4-key
     expect(await ok.json()).toEqual({ state: 'opened' })
   })
 })
+
+describe('O16 data governance: the diagnostics bundle carries no identity facts', () => {
+  it('scrubs the home root and rejects any identity-, token- or owner-bearing field', () => {
+    const bundle = createDiagnosticBundle({
+      generatedAt: '2026-12-03T00:00:00.000Z',
+      appVersion: '0.2.2',
+      platform: 'darwin',
+      snapshot: { kind: 'unavailable' },
+      dataRoot: '/Users/alice/Library/Application Support/Sage',
+      logsDir: '/Users/alice/Library/Logs/Sage',
+      crashDumpsDir: '/Users/alice/Library/Logs/Sage/crash',
+    })
+    const text = JSON.stringify(bundle)
+    expect(text).not.toContain('/Users/alice')
+    expect(text).toContain('~')
+    for (const forbidden of ['https://auth.sagegogo.com/oidc', 'Bearer ', 'refresh_token', 'root-owner', 'sage.root-owner', 'sealedIdentity']) {
+      expect(text).not.toContain(forbidden)
+    }
+    expect(isDiagnosticBundle({ ...bundle, identity: { issuer: 'https://auth.sagegogo.com/oidc', subject: 'abc' } })).toBe(false)
+  })
+})

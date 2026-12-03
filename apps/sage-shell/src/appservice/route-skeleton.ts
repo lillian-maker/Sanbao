@@ -28,6 +28,13 @@ import { MAX_SAGE_ACTION_BYTES, serviceJson } from './errors.js'
 import type { ProjectionReadOperation, ProjectionReadScope } from './projection-read-admission.js'
 import { isIso } from '../base/time.js'
 
+const BUSINESS_LIFECYCLE_PATHS: ReadonlySet<string> = new Set([
+  '/.sage/state',
+  '/.sage/bootstrap',
+  '/.sage/device-preferences',
+  '/.sage/login',
+  '/.sage/logout',
+])
 const SAGE_STATE_PATH = '/.sage/state'
 const SAGE_BOOTSTRAP_PATH = '/.sage/bootstrap'
 const SAGE_DEVICE_PREFERENCES_PATH = '/.sage/device-preferences'
@@ -282,6 +289,13 @@ export async function handleSageServiceRequest(request: Request, deps: ServiceDe
   if (deps.callerBinding === null) return transportDenial(403)
 
   const url = new URL(request.url)
+  // BR-78: after sign-out or identity loss the business root is closed. Only the routes that
+  // establish or inspect the device-level session stay reachable, or the user could never sign
+  // back in.
+  const availability = deps.businessAvailability?.()
+  if (availability !== undefined && !availability.available && !BUSINESS_LIFECYCLE_PATHS.has(url.pathname)) {
+    return serviceJson({ code: availability.code, stage: 'admission', retryable: false, correlation: deps.callerBinding.correlation }, 503)
+  }
   if (url.pathname === SAGE_STATE_PATH) {
     if (request.method !== 'GET') return transportDenial(405, { allow: 'GET' })
     return runProjectionRead(

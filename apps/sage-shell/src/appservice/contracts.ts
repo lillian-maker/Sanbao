@@ -4479,6 +4479,8 @@ export interface ServiceProviders {
 export interface ServiceDeps {
   readonly callerBinding: CallerBinding | null
   readonly providers: ServiceProviders
+  /** BR-71/78: one device-level availability answer for business routes. Absent means no gate. */
+  readonly businessAvailability?: () => { readonly available: true } | { readonly available: false; readonly code: string }
 }
 
 /** Domain wire types shared by main stores and renderer directories — single home

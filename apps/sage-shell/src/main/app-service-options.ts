@@ -53,6 +53,11 @@ export interface SageAppServiceOptions {
   readonly callerBinding?: CallerBinding | null
   readonly activeMatterContext?: ActiveMatterContext
   readonly framePolicySnapshot?: () => FramePolicyState
+  /** BR-71/78: one device-level end path for sign-out and identity loss; main wires it
+   *  to the device-auth facade so a later business gate cannot outlive the session. */
+  readonly onSessionEnded?: (reason: 'sign-out' | 'identity-lost') => void
+  /** BR-71: a completed device-level sign-in re-arms business availability. */
+  readonly onSessionStarted?: () => void
   /** CTX-01B: the only path that may replace the active matter tuple. */
   readonly selectActiveMatter?: (request: ActiveMatterSelectionRequest) => Promise<ActiveMatterSelectionOutcome>
   /** READ-01A: authentication is not read authority. This independent provider must bind one
