@@ -1797,6 +1797,7 @@
   `script:apps/sage-shell/test/support/all-pages-sweep-probe.mjs` 与 `script:apps/sage-shell/test/all-pages-sweep.spec.ts` 的页面清单改从同一契约读；
   `script:apps/sage-shell/test/product-app/desktop-page.spec.tsx` 的 5 条正向断言改为反向断言。批 0 提交时门禁**必须红**，红项全部是批 1 删除项（[ADR-0448](adr/ADR-0448.md) D10）。
 - **下一版默认动作**：决策要求「删除 X」时，同一提交里先把钉 X 的正向断言改成反向断言，再建一条从**设计稿或契约**读期望值的门禁，确认它红，然后才删 X。
+  **同族续例**：[Option C 接力](notes/implemented/surface/2026-12-03-option-c-avatar-font-bundle-slimming.md#verification)改变头像规格时，只改资产测试标题却漏改实窗解码期望。`gate:sage-shell-quality` 的真实窗口探针与资产尺寸负例共同校验新契约；标题、魔数或文件体积不代替解码和尺寸证据。
   任何「页面清单 / 导航集合 / 文案集合」类的测试期望，禁止从实现生成；凡注释里写着 mirroring 实现的期望表，视为 P-02 复发点。
 
 ## P-81 · 照着通行工具的做法写 DMG 版式：系统小版本一升，背景图静默消失，图标位置照常

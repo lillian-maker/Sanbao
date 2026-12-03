@@ -160,6 +160,7 @@ source: human+ai
 - **Red → Green**：RG空悬、未知方案假标fits-one-run、C/D/M伪编号依赖、仅研究完成便解锁BR-03均Red；所有义务有真实实施票和有界验收、BR-03不能越过任何必需票才Green。RG映射完成不等于实施verified。
 - **停止／回退**：任何实施片仍超一轮就继续拆票；不得扩大目录allowlist掩盖规模。新票默认未实施，依赖满足仍须另行执行授权。不把执行记录标completed来推动计划。
 - **任务②–⑤展开结果（2026-11-30，用户授权执行，待签认）**：RG01、RG02、RG07–RG16展开为BR-67–BR-78（见§3b），每票具名文件、最多5项任务及Red/Green；依赖无环，共同前置覆盖54–60、62；BR-03直接依赖扩为BR-54–78；准入门禁期望集合同批更新。三项裁决已登记于§3b。计划须经用户签认才完成；展开不等于实施。
+- **展开签认（2026-12-03，用户）**：签认§3b BR-67–BR-78展开；同时仅授权BR-66在合成身份、隔离根、本地探针范围内做有界诊断（不改产品守卫、不迁移真实根、不操作Keychain、不涉生产或签名）。BR-67–78状态仍为blocked；实施需另行逐批授权。签认不把BR-54–60/62前置翻green。
 - **任务①证据复核记录（2026-11-27，用户授权执行）**：逐票核对实证面与各自Red→Green/verified门槛，缺口归属如下——
   - **BR-54**（blocked）：候选B矩阵已过；组合E2E新增Red输入——agent进程内`read`工具对受保护根与任意用户文件无审批直读（`UNCONFINED-READ-CONFIRMED`），消费者清单须登记此类别；**2026-11-28类别归属已裁决**：用户确认入O22边界＋Sage-owned `ctx.fs`读守卫方案，立项BR-66（RG04实施票）；与BR-62「进程内I/O属宿主信任域」裁决的适用范围界定成立——插件I/O与agent内置工具分属不同信任类别。缺口：真实根识别、真实owner解密、Host/App接缝、PTY腿、字面hooks（codex方言已销项，claude-code同缝等价2026-11-28获用户接受不单独实跑）、preview/Office/artifacts/inbox/search等其余消费者、BR-66实施闭环、非darwin。
   - **BR-55**（blocked）：E6候选两轮not-refuted＋生产接缝＋BR-63实施两轮not-refuted＋组合E2E shell腿EPERM/escalation卡/写矩阵实跑。缺口：组合内PTY腿（terminal bridge `bridge-provider-unavailable`，无PTY消费者可驱动）、`dsh-sandbox-policy`会话mode解析生产路径、字面command-hook执行、非darwin。**2026-11-28更新**：PTY腿与mode解析均已销项——扁平host-plane挂载terminal链后`pty-1`读受保护根EPERM实证（[PTY腿证据](../evidence/2026-11-28-br55-56-pty-leg.json)）、`/.sage/state`实读`workspace-write`；剩余缺口收窄为非darwin；字面command-hook执行已于同日销项（codex方言真实用户配置PostToolUse探针实证seatbelt拒绝，claude-code方言同缝代码级等价2026-11-28获用户接受不单独实跑，见[字面hooks腿证据](../evidence/2026-11-28-br55-56-literal-hooks.json)；等价路径向量真实消费者复测已补齐，见PTY腿证据legs[4]）；danger-full-access逃逸腿已于同日实证（真实会话preset切换后受保护根读写双通，见[逃逸腿证据](../evidence/2026-11-28-br55-danger-full-access-escape.json)）。
@@ -224,8 +225,20 @@ source: human+ai
 - **任务**：①实现Sage-owned `ctx.fs`读守卫——组合期以包装fs服务替代或包覆`dsh-fs-sandbox`挂载，读族方法canonicalize目标路径后对受保护根拒绝，拒绝语义与upstream `FS_SANDBOX_DENIED`对齐；②写族等价性核对——确认upstream `checkedTarget`/`writableRoots(policy)`对写系方法（`writeText`/`editText`/`patchText`/`deleteFile`/`moveFile`）的containment拒绝不被削弱或重复，`danger-full-access`按显式逃逸语义不设防（与子进程腿一致）；③正负例测试——受保护根各读方法拒绝、symlink/`..`遍历改向拒绝、非保护根正常读、写侧行为不变、`danger-full-access`逃逸语义；④组合E2E——agent `read`/`search`类工具直读受保护根被拒（对照BR-54已实证的`UNCONFINED-READ-CONFIRMED`转为拒绝）。
 - **Red → Green**：进程内fs读方法对受保护根返回内容（已实证`UNCONFINED-READ-CONFIRMED`）即Red；全部读族方法拒绝、写侧语义不变、普通读不受影响才Green。
 - **停止／回退**：需改pin fs服务实现、守卫无法覆盖某读消费者且无替代接缝、或`danger-full-access`逃逸语义与产品裁决冲突即停裁决；不关闭既有文件能力求绿。回退＝组合期不挂载守卫provider恢复上游行为。
+- **ctx.fs 读守卫切片（2026-12-03，用户授权后）**：候选 A 落地——`src/host/sage-fs.ts` 在 `boot()` 后对 live `ctx.fs` 的 `resolve/stat/readText/streamText/readBytes/listDir` 按 `targetKey` 与 `isUnderRoot` 拒绝受保护根，抛 `FS_SANDBOX_DENIED`；只包实例，`fs-sandbox` 行保持启用，写围栏不变。定向 `test/sage-fs.spec.ts` 3/3；真实 Host 冒烟（隔离根＋物化 profile）`loaderPhase: active`、`dsh: 0.2.2-rc.5`。仍缺：`grep`/`glob` 子进程腿、真实 agent 工具端到端拒绝、签名 App。票保持 blocked。
+- **搜索子进程腿切片（2026-12-03，用户授权后）**：`host/sage-subprocess.ts` 包裹 `ctx.subprocess.spawn`，对 ripgrep 形 argv 施加同一单层 Seatbelt profile（已 `sandbox-exec` 开头的不嵌套）；真实 ripgrep 对受保护根零命中、外部哨兵命中。定向 `sage-subprocess` 4/4、`layout` 7/7。仍缺直接 `node:fs` 消费者、真实 agent 端到端、签名 App；票保持 blocked。
+- **直接node:fs审计切片（2026-12-03）**：15个可达包逐个核对；模型可控路径的内容读仅`ctx.fs`、ripgrep、受限子进程三条，均已守卫；其余为宿主自读自有根/存储。清单`tmp/outputs/br66-direct-fs-audit-20261203.txt`。无新增代码。仍缺真实agent端到端与签名App；票保持blocked。
+- **会话闸门接线切片（2026-12-03，用户授权后）**：`ServiceDeps.businessAvailability`接进`handleSageServiceRequest`，不可用返回503 `root-not-activated`；豁免五条生命周期路径；`bootstrap-routes`13/13。票BR-71/75/78保持blocked：drain与重开根、根代次未接。
+- **DFA裁决登记（2026-12-03）**：ADR-0609登记`danger-full-access`下仍拒读受保护根；子进程腿保留pin逃逸语义，不对称如实说明。定向`sage-fs`5/5。
+- **真实agent端到端切片（2026-12-03）**：隔离trial根内真实回合——`read`返回`target is inside the Sage data root`，`grep`返回`rg … Operation not permitted`；证据`tmp/outputs/br66-agent-e2e-20261203.json`。仍缺签名App与`danger-full-access`裁决；票保持blocked。
 - **danger-full-access裁决（2026-11-30，用户）**：pin读方法不带每次调用的沙箱策略，文件服务层无法识别DFA会话；用户裁决受保护根在所有模式下拒读（含DFA），比子进程腿更严。该裁决在实施通过验收后再登记为ADR。
 - **实施尝试（2026-11-30，未提交，已回退）**：运行时生成pin `SandboxedFileSystem`子类、读族8个方法对受保护根抛`FS_SANDBOX_DENIED`、禁用bundle `fs-sandbox`行。真实pin类单测通过（含未加守卫对照可读受保护根）；物化profile后Host直接启动成功（phase active）。但`pnpm run gate`的`test:electron`中`desktop-experts-window.spec.ts`超时（专家窗口探针55秒未完成）；同一spec在回退本票改动后通过——该回归由本票引起。推测原因：受保护集合为整个Sage数据根，其中含profile与harness home，`ctx.fs`的全部消费者（不止agent文件工具）读profile内文件也被拒；未证实。按本票停止条件「不关闭既有文件能力求绿」停票。下一步须先裁决：受保护集合是否排除profile/harness home等运行时自读路径，或守卫只作用于agent工具调用面。实现补丁保留在主检出`tmp/outputs/br66-guard-attempt-20261130.patch`（未入库）。状态保持blocked。
+- **有界诊断（2026-12-03，用户授权；未改产品）**：旧补丁在主检出已不存在，旧回归无法按原补丁复现；以下为新候选诊断，不是原事故复现。
+  - 源码核对：Host启动期profile/harness home解析走`node:fs`（`dsh-app-boot` resolver、`dsh-home-paths`），**不经`ctx.fs`**；`ctx.fs`消费者为agent文件工具、working-directory、session media等；`grep`/`glob`走`ctx.subprocess`+ripgrep，**完全绕过`ctx.fs`**。`desktop-experts-window`探针由main直接serve页面、不启动Host，其历史超时不能证明`ctx.fs`因果。
+  - A/B实证（真实pin `SandboxedFileSystem` 0.2.2-rc.5、合成受保护根A/普通根B、全部合成数据）：未加守卫对照可读A；候选守卫`resolve`/`stat`/`readText`/`streamText`/`readBytes`/`listDir`对A全部`FS_SANDBOX_DENIED`（含预解析target、B→A symlink改向）；B读写正常；写A经`checkedTarget`→`resolve`连带拒绝，写B正常。证据`tmp/outputs/br66-provider-probe-20261203.json`。
+  - 关键约束：比较必须用canonical realpath（`processPath`/`targetKey`）；配置拼写（`/var`与`/private/var`）不一致会漏判。仅读方法加守卫即可覆盖预解析target，但写侧依赖`resolve`覆盖。
+  - **真实Host A/B（2026-12-03，隔离物化profile）**：同一物化profile先以原`fs-sandbox`行启动（对照），再在实例`cordis.local.patch.yml`把该行覆盖为Sage-owned读守卫模块（候选，守卫集合＝该隔离SAGE_ROOT）重启。两次均`loaderPhase=active`、`dsh 0.2.2-rc.5`（对照`1,043ms`、候选`214ms`）。证明守卫作为`ctx.fs` provider不阻断Host启动；不证明首个任务、工作目录或搜索可用。证据`tmp/outputs/br66-host-ab-20261203.json`。
+  - 未做：`grep`/`glob`子进程腿、DFA全模式裁决落地、真实业务回合。旧回归根因仍未证实；不得据此排除profile/harness home或缩小受保护集合。
 
 ## 3b. BR-61展开的实施票（2026-11-30，待用户签认）
 用户2026-11-30授权BR-61展开。下列12张票逐项承接未展开的RG义务；全部默认blocked，依赖满足后仍须另行执行授权。三项裁决（同日用户同意）：BR-58 Keychain残留项已核对不存在、无需删除；BR-60维护入口采用`root-migration.ts`；平台范围限定macOS（BR-55非darwin缺口按范围外登记）。
@@ -237,6 +250,7 @@ source: human+ai
 - **任务**：①按realpath规范化根路径，识别正式、trial、旧未绑定三类受保护根；②给出祖先与子树边界判定，供RG02–RG06消费者共用一份集合；③旧根缺少可靠识别依据时answer `migration-required`，不按目录名猜归属；④合成根正负例与symlink改向用例。
 - **Red → Green**：目录名猜归属、symlink绕过子树判定、三类根集合在不同消费者间不一致为Red；同一份集合被所有消费者复用且正负例通过才Green。
 - **停止／回退**：需改pin、超出一轮或缺授权即停并拆票；不以禁用既有能力求绿；回退＝撤销本票接入，保留已发生的业务记录。
+- **实施切片（2026-12-03，用户授权后）**：新增`apps/sage-shell/src/profile/root-identity.ts`（`canonicalRootOf`/`isUnderRoot`/`collectProtectedRoots`/`classifyDataRoot`）与`test/root-identity.spec.ts`；分类只凭formal/trial配置、trial marker与非空目录；身份无法确立答`migration-required`。定向`6/6`通过。记录见[Note](../notes/implemented/architecture/2026-12-03-br67-68-root-identity-and-consumers.md)。票仍为blocked：集合尚未被全部RG02–RG06消费者复用，组合验收未跑。
 
 ### BR-68 · main与文件桥的实际读写消费
 - **仓／状态／依赖／P**：Sage；blocked；BR-02、BR-54、BR-67；无，S＝O22。
@@ -245,6 +259,7 @@ source: human+ai
 - **任务**：①逐个消费者登记读写入口；②接入BR-67的根集合，受保护根的读写一律拒绝并给出具名代码；③preview/Office渲染与成果恢复走同一判定；④inbox文件投递目录不得落在受保护根内；⑤普通工作区读写回归。
 - **Red → Green**：任一登记消费者能读写受保护根、或拒绝改为静默空结果为Red；全部消费者拒绝且普通路径不退化才Green。
 - **停止／回退**：需改pin、超出一轮或缺授权即停并拆票；不以禁用既有能力求绿；回退＝撤销本票接入，保留已发生的业务记录。
+- **实施切片（2026-12-03，用户授权后）**：`src/main/index.ts`由`collectProtectedRoots({formalRoot:paths.root})`派生一份集合，传给`workspace-adoption`（新增可选`protectedRoots`，逐根canonical后复用`overlapsDataRoot`，不可解析即`workspace-root-unavailable`）、`artifacts.observe`（受保护clue→`artifact-source-protected`，不读不静默丢）与`inbox-provider-file`（channelId单一安全段＋drop目录须在`inbox/drop`下，否则`inbox-drop-path-invalid`）。定向`workspace-adoption`、`inbox-provider-file`、`artifacts`共`53/53`通过，`tsc --noEmit`通过，标准`pnpm run gate` `66/66`（exit 0；objects 1389/1389）。未覆盖：`artifact-preview`/`preview-window`经Host bridge的读取（依赖BR-66 Host侧守卫）、组合E2E、`gate:full`/`gate:strict`。票保持blocked。
 
 ### BR-69 · canonical根独占、首次绑定竞争、运行期持有与崩溃恢复
 - **仓／状态／依赖／P**：Sage；blocked；BR-02、BR-59、BR-67；无，S＝O03、O04。
@@ -253,6 +268,9 @@ source: human+ai
 - **任务**：①锁绑定canonical根路径，不用app单实例锁代替；②首次绑定竞争只有一个持有者；③持有至drain完成，vault清空与窗口关闭不提前释放；④接管前确认旧进程树与写入者已停止，不凭PID文件缺失判空闲；⑤崩溃残留转待恢复。
 - **Red → Green**：两个进程同时持有同一根、凭超时接管、drain前释放为Red；跨进程竞争与崩溃注入用例通过才Green；最终整根独占验收仍须与BR-73–75集成。
 - **停止／回退**：需改pin、超出一轮或缺授权即停并拆票；不以禁用既有能力求绿；回退＝撤销本票接入，保留已发生的业务记录。
+- **实施切片（2026-12-03，用户授权后）**：新增`main/shell/root-lock.ts`与`test/root-lock.spec.ts`——`<canonicalRoot>/root-lock.json`、`O_EXCL`+`0600`、无超时接管；既有记录须`isProcessAlive=false`且`oldWritersStopped=true`才精确token替换，畸形记录转`recovery-required`原地保留；`release`仅删匹配token。`root-lock.json`是运行期协调状态（`O_EXCL`），不入数据文件枚举；`root-owner.json`已登记。定向`5/5`。记录见[Note](../notes/implemented/architecture/2026-12-03-br69-70-root-lock-and-owner.md)。票仍blocked：启动接线与跨进程/崩溃集成归BR-73–75。
+- **跨进程切片（2026-12-03，用户授权后）**：新增`test/root-lock-cross-process.spec.ts`——两真实子进程抢同一根恰一持有；崩溃残留无证明保持`busy`。修`readHolderSoon`读取竞态。定向`2/2`。票保持blocked：drain证明与签名App未做。
+- **路径与残骸切片（2026-12-03，用户授权后）**：`root-lock.spec.ts` 增 symlink 拼写同锁、冷重启残骸需停止证明两例；定向 `9/9`。票保持 blocked。
 
 ### BR-70 · owner分类、OS密文原子事务、失败残留及trial混合状态拒绝
 - **仓／状态／依赖／P**：Sage；blocked；BR-02、BR-58、BR-59、BR-67；无，S＝O02–O09、O14–O16。
@@ -261,6 +279,7 @@ source: human+ai
 - **任务**：①`root-owner.v1`记录的读写与分类；②owner映射用OS密文保存，写入原子且失败不留半成品；③trial与正式状态混合时拒绝激活；④失败残留转待恢复，不自动清理；⑤合成身份与合成根验证，不触碰真实用户根。
 - **Red → Green**：明文或basic_text降级、半写成功、混合状态被激活为Red；故障注入与冷重启读回用例通过才Green。
 - **停止／回退**：需改pin、超出一轮或缺授权即停并拆票；不以禁用既有能力求绿；回退＝撤销本票接入，保留已发生的业务记录。
+- **实施切片（2026-12-03，用户授权后）**：新增`main/authority/root-owner.ts`与`test/root-owner.spec.ts`——`root-owner.json`（`sage.root-owner.v1`）只存`mode`/`sealedIdentity`/`createdAt`；seal端口注入，失败或原子写失败不落半成品；mixed、模式冲突、trial marker非法、formal落入trial根均具名拒绝；损坏记录经`quarantineInvalidRootOwner`移位不重写。`rootOwner`已登记数据文件枚举。定向`5/5`。记录同上注。票仍blocked：真实Keychain/签名验收与激活全链归BR-58/BR-78。
 
 ### BR-71 · 设备认证门面与业务路径/初始化分离
 - **仓／状态／依赖／P**：Sage；blocked；BR-02、BR-59；无，S＝O01、O05、O10。
@@ -269,6 +288,7 @@ source: human+ai
 - **任务**：①登录门面只做设备级认证，不打开业务根；②设备安全初始化写入与根drain分开登记；③未激活根时业务路由一律不可用；④登出与身份失效走同一门面。
 - **Red → Green**：登录前即可读写业务根、初始化写入混入根drain为Red；门面与业务路径分离的路由级用例通过才Green。
 - **停止／回退**：需改pin、超出一轮或缺授权即停并拆票；不以禁用既有能力求绿；回退＝撤销本票接入，保留已发生的业务记录。
+- **实施切片（2026-12-03，用户授权后）**：新增`main/authority/device-auth-facade.ts`与`test/device-auth-facade.spec.ts`——设备登录态只来自注入端口；`businessGate()`单点回答`available`或`root-not-activated`；`endSession('sign-out'|'identity-lost')`为唯一结束路径。定向`3/3`。记录见[Note](../notes/implemented/architecture/2026-12-03-br71-device-auth-facade.md)。票保持blocked：门面未接路由（BR-72）、真实登录/登出与drain协作未验。
 
 ### BR-72 · AS业务入口的root资格、代次、投影/SSE/缓存失效及原policy共判
 - **仓／状态／依赖／P**：Sage；blocked；BR-02、BR-59、BR-69；无，S＝O06、O11、O12、O14、O16。
@@ -277,6 +297,7 @@ source: human+ai
 - **任务**：①每个业务入口在原policy之外核对root资格与访问代次；②代次提升后投影、SSE与缓存失效；③失效后的读回答具名不可用，不回旧数据；④路由矩阵与门禁同步；⑤反向用例。
 - **Red → Green**：代次提升后仍返回旧投影或旧SSE帧、任一业务入口漏核root资格为Red；全路由反向用例与门禁通过才Green。
 - **停止／回退**：需改pin、超出一轮或缺授权即停并拆票；不以禁用既有能力求绿；回退＝撤销本票接入，保留已发生的业务记录。
+- **实施切片（2026-12-03，用户授权后）**：新增`base/root-eligibility.ts`与`test/root-eligibility.spec.ts`——`activate`递增代次（同根也递增）、`invalidate`使根不再可用、`admit(observed?)`对无根答`root-not-eligible`、对旧代次答`root-generation-stale`，不回旧数据。定向`4/4`。记录见[Note](../notes/implemented/architecture/2026-12-03-br72-root-eligibility-gate.md)。票保持blocked：`appservice`各入口、投影/SSE/缓存失效接线与路由矩阵同步未做。
 
 ### BR-73 · main-owned后台与长任务的可等待drain
 - **仓／状态／依赖／P**：Sage；blocked；BR-02、BR-59；无，S＝O10、O11、O13。
@@ -285,6 +306,7 @@ source: human+ai
 - **任务**：①逐类登记后台源：inbox轮询、自动化四源、移动桥listener、OIDC回环；②每类提供可等待stop；③先停派发源，再取消在途；④drain超时回答未知并保锁。
 - **Red → Green**：只写stop总称、任一后台源drain后仍派发为Red；逐类可等待drain用例通过才Green。
 - **停止／回退**：需改pin、超出一轮或缺授权即停并拆票；不以禁用既有能力求绿；回退＝撤销本票接入，保留已发生的业务记录。
+- **实施切片（2026-12-03，用户授权后）**：新增`main/shell/root-drain.ts`与`test/root-drain.spec.ts`——每个owner以`Promise<OwnerStop>`回答`stopped`或`failed|unknown`；`drainRoot`按给定顺序等待，任一非`stopped`即`{state:'locked',failures}`且不释放锁；超时答`unknown`。定向`3/3`。记录见[Note](../notes/implemented/architecture/2026-12-03-br73-root-drain.md)。票保持blocked：真实owner接线、退出分支与Host停止结果归BR-74/75。
 
 ### BR-74 · Host及受管理子任务的停止结果与失败/未知保锁
 - **仓／状态／依赖／P**：Sage；blocked；BR-02、BR-55、BR-56、BR-59、BR-62、BR-73；无，S＝O10、O11、O13。
@@ -293,6 +315,7 @@ source: human+ai
 - **任务**：①Host与受管理子任务的停止结果三态：已停、失败、未知；②失败或未知时保持根锁；③shell、PTY、MCP子进程纳入同一结果；④不杀其他会话进程。
 - **Red → Green**：停止失败却释放锁、未知被当已停为Red；故障注入下保锁用例通过才Green。
 - **停止／回退**：需改pin、超出一轮或缺授权即停并拆票；不以禁用既有能力求绿；回退＝撤销本票接入，保留已发生的业务记录。
+- **实施切片（2026-12-03，用户授权后）**：新增`main/shell/host-stop.ts`与`test/host-stop.spec.ts`——`classifyHostStop`只对「已退出/无信号/退出码0」答`stopped`，信号与非零退出`failed`，超时或未退出`unknown`；`decideLockRelease`仅在全部`stopped`时`release`。定向（与BR-75同spec）`6/6`。记录见[Note](../notes/implemented/architecture/2026-12-03-br74-75-host-stop-and-coordinator.md)。票保持blocked：真实Host退出事实与子进程接入未接线。
 
 ### BR-75 · logout/失效/退出/启动失败总协调及旧attempt收口
 - **仓／状态／依赖／P**：Sage；blocked；BR-02、BR-59、BR-73、BR-74；无，S＝O11–O14。
@@ -301,6 +324,10 @@ source: human+ai
 - **任务**：①唯一协调者固定六段顺序（BR-59任务④）；②四分支汇入同一合同：正常退出、logout、身份失效、启动失败；③stop迁到before-quit可等待面，will-quit只作兜底；④旧attempt按既有裁决收口。
 - **Red → Green**：依赖will-quit执行唯一stop、分支各自释放根为Red；四分支共用协调者的集成用例通过才Green。
 - **停止／回退**：需改pin、超出一轮或缺授权即停并拆票；不以禁用既有能力求绿；回退＝撤销本票接入，保留已发生的业务记录。
+- **实施切片（2026-12-03，用户授权后）**：新增`main/shell/root-stop-coordinator.ts`与`test/host-stop.spec.ts`——`stop(quit|logout|identity-lost|boot-failure)`汇入同一路径；仅drain `drained` 且Host `stopped` 才释放锁；失败/未知返回`lock-kept`并列失败；二次调用返回首次结果。定向`6/6`（与BR-74同spec）。票保持blocked：四分支真实接线、崩溃注入与跨进程验收未跑。
+- **退出接线切片（2026-12-03，用户授权后）**：新增`main/shell/quit-drain.ts`（`createQuitDrain`）并由`main/index.ts`三条quit路径统一调用`stop('quit')`——先排空inbox/automation/mobile-bridge，再在5秒预算内停Host；非干净停止记`lock-kept`。`releaseLock`暂为空操作（启动取锁属BR-78）。定向仍`6/6`、新增`quit-drain` `2/2`；typecheck通过。票保持blocked：logout/identity-lost/boot-failure接线与崩溃注入未做。
+- **会话结束端口切片（2026-12-03，用户授权后）**：`SageAppServiceOptions.onSessionEnded`成为登出/身份失效唯一出口，`main`用它驱动`device-auth-facade.endSession`。定向`bootstrap-routes` `11/11`。票BR-71/BR-75保持blocked：drain与登出后重开根未接。
+- **重新登录切片（2026-12-03，用户授权后）**：`DeviceAuthFacade.beginSession()` 清空结束闩锁；`onSessionStarted` 在登录成功后调用。定向 `device-auth-facade` `4/4`、`bootstrap-routes` `12/12`。票保持 blocked：drain 与重开根未接。
 
 ### BR-76 · 映射删除、受控恢复与旧根迁移维护机制
 - **仓／状态／依赖／P**：Sage；blocked；BR-02、BR-60、BR-70；无，S＝O07、O08、O16、O17。
@@ -310,6 +337,8 @@ source: human+ai
 - **Red → Green**：自动认领旧根、先删映射、凭备份owner直接恢复为Red；三条流程的fixture用例通过才Green；真实操作批准另行授权。
 - **停止／回退**：需改pin、超出一轮或缺授权即停并拆票；不以禁用既有能力求绿；回退＝撤销本票接入，保留已发生的业务记录。
 
+- **实施切片（2026-12-03，用户授权后）**：新增`main/shell/root-migration.ts`与`test/root-migration.spec.ts`——删除固定「先写锁定记录、再清密文」，同revision重入幂等，密文缺失而记录缺失转`recovery-required`；受控恢复要求根锁+独立归属证明。定向`6/6`（与BR-77/78同spec）。票保持blocked：真实维护入口与操作批准未接线。
+
 ### BR-77 · 官方回退入口的目标根守卫兼容检查
 - **仓／状态／依赖／P**：Sage；blocked；BR-02、BR-60；无，S＝O18。
 - **类型／规模**：implementation；executionFit: fits-one-run。RG15的具名实施票（BR-61展开，2026-11-30）。
@@ -318,6 +347,8 @@ source: human+ai
 - **Red → Green**：回退到不理解归属记录的版本为Red；版本矩阵用例通过才Green。
 - **停止／回退**：需改pin、超出一轮或缺授权即停并拆票；不以禁用既有能力求绿；回退＝撤销本票接入，保留已发生的业务记录。
 
+- **实施切片（2026-12-03，用户授权后）**：新增`main/shell/rollback-guard.ts`——`decideRollbackTarget`仅在目标声明读取`root-owner`且持有根锁时判`compatible`，缺失项具名返回；版本marker不作证据。定向`6/6`。票保持blocked：`safe-mode`真实回退入口与签名App矩阵未接线。
+
 ### BR-78 · 全链激活、明确拒绝及停止后选择独立空根的重启流程
 - **仓／状态／依赖／P**：Sage；blocked；BR-02、BR-59、BR-60、BR-69、BR-70、BR-71；无，S＝O01、O02、O05、O07、O09、O10。
 - **类型／规模**：implementation；executionFit: fits-one-run。RG16的具名实施票（BR-61展开，2026-11-30）。
@@ -325,6 +356,10 @@ source: human+ai
 - **任务**：①只总装已完成组件，不包办其他义务；②激活全链：识别→锁→owner→门面→业务；③明确拒绝路径与具名提示；④停止后可选择独立空根重启；⑤任何未完成消费者阻断激活交付。
 - **Red → Green**：增加临时放行开关、回退旧无守卫路径、未完成消费者仍可激活为Red；冻结签名App全链与拒绝路径验收通过才Green。
 - **停止／回退**：需改pin、超出一轮或缺授权即停并拆票；不以禁用既有能力求绿；回退＝撤销本票接入，保留已发生的业务记录。
+
+- **实施切片（2026-12-03，用户授权后）**：新增`main/shell/root-activation.ts`——`planRootActivation`按`acquire-lock → require-owner-or-bind → activate-eligibility`装配已完成决策；`migration-required`/`mixed`/`invalid owner`/无有效owner的非空旧根具名拒绝，无临时放行开关。定向`6/6`。票保持blocked：启动序列真实接线、全链激活与拒绝路径的签名App验收未做。
+- **启动取锁切片（2026-12-03，用户授权后）**：新增`main/shell/root-lock-startup.ts`——`acquireStartupLock`在业务装配前取canonical根锁，被占/残留返回具名问题与锁路径；`main/index.ts`在`app.whenReady()`后取锁，失败弹窗并`exit(2)`；只经quit路径或启动失败释放。残留锁只拒绝提示、不自动删（用户裁决）。owner记录闸门未接（现有根无owner记录，强制会拒绝现存安装）。定向`root-lock` `7/7`。票保持blocked：owner闸门、迁移UX、真机验收未做。
+- **本地设备归属切片（2026-12-03，用户裁决）**：新增`main/shell/root-owner-bootstrap.ts`——正式根首启写入`root-owner.json`，身份为本地设备、只落OS密文；模式按trial marker取trial/formal，模式不一致即拒绝；不可读/mixed拒绝且不改字节；打包版无密封即拒绝，未签名开发版记`deferred`。定向`3/3`。票BR-70/BR-78保持blocked：跨设备迁移与升级、登出重开未接。
 
 ## 4. 必须展开的实施义务
 

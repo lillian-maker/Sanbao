@@ -9,11 +9,17 @@ import { readdir, realpath, readFile, stat, access, mkdir } from 'node:fs/promis
 import { constants as fsConstants } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { app, BrowserWindow, dialog, nativeTheme, protocol, session, shell } from 'electron'
+import { app, BrowserWindow, dialog, nativeTheme, protocol, safeStorage, session, shell } from 'electron'
 import { INITIAL_QUIT_GUARD, classifyQuitMatter, decideQuit, quitPromptCopy, type QuitActivity, type QuitGuardState } from './shell/quit-guard.js'
+import { createQuitDrain } from './shell/quit-drain.js'
+import { acquireStartupLock, releaseStartupLock } from './shell/root-lock-startup.js'
+import { ensureRootOwnerAtBoot } from './shell/root-owner-bootstrap.js'
+import { readTrialRootMarker } from '../profile/trial-root-marker.js'
+import { createDeviceAuthFacade } from './authority/device-auth-facade.js'; import { createIdentitySessionManager } from './authority/identity-session-manager.js'
 import { ensureSageDirectoriesSync, readActiveProfile, resolveSagePaths, type SagePaths } from '../profile/paths.js'
 import { reconcileGenerationPairingAtBoot } from './runtime/generation-remint.js'
 import { assertBundledProfileAdmissibleSync } from '../profile/bundled-profile.js'
+import { collectProtectedRoots } from '../profile/root-identity.js'
 import { reconcileProfileState } from '../profile/profile-reconcile.js'
 import { surfaceStartupFailure } from './shell/startup-failure.js'
 import { revealSageDataRoot } from './shell/startup-data-root.js'
@@ -93,7 +99,6 @@ import { fileURLToPath } from 'node:url'
 import { resolveOidcConfigForLaunch } from './authority/oidc-config.js'
 import { createProductionAdapter } from './authority/oidc-runtime.js'
 import { createTokenVault } from './authority/token-vault.js'
-import { createIdentitySessionManager } from './authority/identity-session-manager.js'
 import { TRIAL_BANNER_SCRIPT, TRIAL_MODE_ENV, decideTrialRoot, prepareTrialRoot, provisionTrialPolicy, readTrialPolicyTemplate, readTrialRootFacts, readArtifactTrialBuild, decideTrialWorkspace, resolveTrialScope, trialPolicyTemplatePath, trialSessionFacts, type TrialScope, describeTrialRefusal } from './authority/trial-mode.js'
 import { shouldGateIdentity } from '../appservice/identity-route-gate.js'
 import { createIdentityRegistry } from './authority/identity-registry.js'
@@ -692,12 +697,16 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     attachmentsThumbnail: (request: { readonly itemId: string }) => attachments.thumbnail(request),
   }
   let sageWindow: BrowserWindow | null = null
+  // BR-68: one canonical protected-root set shared by every in-process consumer below.
+  // Derived from the same paths.root every other owner uses (one fact, one home).
+  const protectedRoots = collectProtectedRoots({ formalRoot: paths.root })
   const artifacts = createArtifacts({
     filePath: join(paths.root, DATA_FILES.mattersArtifacts),
     callBridge: (endpoint, payload) => host.bridgeCall(endpoint, payload),
     streamCall: (endpoint, payload, onFrame) => host.bridgeStream(endpoint, payload, onFrame),
     now: () => new Date().toISOString(),
     nextId: () => randomUUID(),
+    protectedRoots,
   })
   const artifactPreview = createArtifactPreview({
     callBridge: (endpoint, payload) => host.bridgeCall(endpoint, payload),
@@ -921,6 +930,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     readWorkspaces: () => foldWorkspaces(),
     authorize: authorizeWorkspaceAdoption,
     sageRoot: paths.root,
+    protectedRoots,
   })
 
   const actionConfirmations = {
@@ -1170,11 +1180,11 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     openExternal: (url) => shell.openExternal(url),
     resolveIdentity: (input) => identityRegistry.resolve(input),
   })
-  const identitySessions = createIdentitySessionManager({
+  const deviceAuth = createDeviceAuthFacade({ isRootActive: () => true, isSignedIn: () => vault.identitySession() !== null }); const identitySessions = createIdentitySessionManager({
     vault,
     refresh: (material) => adapter.refreshSession(material),
     now: () => Math.floor(Date.now() / 1000),
-    invalidate: invalidateActiveMatterContext,
+    invalidate: () => { deviceAuth.endSession('identity-lost'); invalidateActiveMatterContext() },
   })
 
   const callerGate = installSageCallerGate(session.defaultSession, () => sageWindow)
@@ -1201,6 +1211,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
         identityFailure: () => identitySessions.lastFailure(''),
         callerBinding,
         activeMatterContext,
+        onSessionEnded: (reason) => deviceAuth.endSession(reason), onSessionStarted: () => deviceAuth.beginSession(),
         framePolicySnapshot: () => framePolicy.snapshot(),
         selectActiveMatter: async (candidate) => {
           const result = await selectActiveMatterContext({
@@ -1474,7 +1485,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
           }), { status: 200, headers: { 'content-type': 'application/json' } })
         }
       }
-      return handleSageServiceRequest(request, { callerBinding, providers })
+      return handleSageServiceRequest(request, { callerBinding, providers, businessAvailability: () => { const g = deviceAuth.businessGate(); return g.state === 'available' ? { available: true as const } : { available: false as const, code: g.code } } })
     }
     return serveDesktopDocument(request) ?? new Response(null, { status: 404 })
   })
@@ -1534,10 +1545,18 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     }
   }
 
+  const stopCoordinator = createQuitDrain({
+    stopInbox: () => inboxPoller.stop(),
+    stopAutomation: () => automationWiring.stop(),
+    revokeMobileBridge,
+    stopHost: () => host.stop(),
+    releaseLock: releaseStartupLock,
+  })
+
   app.on('before-quit', (event) => {
     const gate = decideQuit(quitGuard, undefined)
     if (gate === 'proceed') {
-      void Promise.allSettled([revokeMobileBridge(), host.stop()]).finally(() => { app.exit(0) })
+      void Promise.allSettled([stopCoordinator.stop('quit')]).finally(() => { app.exit(0) })
       return
     }
     if (quitGuard.asked) {
@@ -1551,7 +1570,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
       const copy = quitPromptCopy(activity, 'quit')
       if (copy === null) {
         quitGuard = { asked: true, decided: 'proceed' }
-        void host.stop().finally(() => { app.exit(0) })
+        void stopCoordinator.stop('quit').finally(() => { app.exit(0) })
         return
       }
       const window = BrowserWindow.getAllWindows()[0]
@@ -1573,7 +1592,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
         return
       }
       quitGuard = { asked: true, decided: 'proceed' }
-      void host.stop().finally(() => { app.exit(0) })
+      void stopCoordinator.stop('quit').finally(() => { app.exit(0) })
     })()
   })
 }
@@ -1639,10 +1658,15 @@ async function bootstrap(): Promise<void> {
     write: (line) => { process.stdout.write(line) },
   })
   await app.whenReady()
+  const rootLock = acquireStartupLock(paths.root)
+  if (rootLock.state === 'refused') { dialog.showErrorBox('Sage 无法启动', `${rootLock.problem}\n锁文件：${rootLock.lockPath}`); app.exit(2); return }
+  const ownerBoot = ensureRootOwnerAtBoot({ canonicalRoot: paths.root, mode: readTrialRootMarker(paths.root).state === 'trial' ? 'trial' : 'formal', isPackaged: app.isPackaged, sealIdentity: (plaintext) => { if (!safeStorage.isEncryptionAvailable()) throw new Error('safeStorage unavailable'); return safeStorage.encryptString(plaintext).toString('base64') } })
+  if (ownerBoot.state === 'refused') { dialog.showErrorBox('Sage 无法启动', `归属记录不可用：${ownerBoot.code}`); releaseStartupLock(); app.exit(2); return }
   await main(paths, trialScope)
 }
 
 void bootstrap().catch(async (error: unknown) => {
+  releaseStartupLock()
   await surfaceStartupFailure(error, {
     writeLog: writeMainBootLog,
     whenReady: () => app.whenReady(),
