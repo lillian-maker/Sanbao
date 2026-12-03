@@ -15,7 +15,7 @@ import { createQuitDrain } from './shell/quit-drain.js'
 import { acquireStartupLock, releaseStartupLock } from './shell/root-lock-startup.js'
 import { ensureRootOwnerAtBoot } from './shell/root-owner-bootstrap.js'
 import { readTrialRootMarker } from '../profile/trial-root-marker.js'
-import { createDeviceAuthFacade } from './authority/device-auth-facade.js'; import { createIdentitySessionManager } from './authority/identity-session-manager.js'
+import { createDeviceAuthFacade } from './authority/device-auth-facade.js'; import { createIdentitySessionManager } from './authority/identity-session-manager.js'; import { createRootEligibility } from '../base/root-eligibility.js'
 import { ensureSageDirectoriesSync, readActiveProfile, resolveSagePaths, type SagePaths } from '../profile/paths.js'
 import { reconcileGenerationPairingAtBoot } from './runtime/generation-remint.js'
 import { assertBundledProfileAdmissibleSync } from '../profile/bundled-profile.js'
@@ -1180,7 +1180,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     openExternal: (url) => shell.openExternal(url),
     resolveIdentity: (input) => identityRegistry.resolve(input),
   })
-  const deviceAuth = createDeviceAuthFacade({ isRootActive: () => true, isSignedIn: () => vault.identitySession() !== null }); const identitySessions = createIdentitySessionManager({
+  const deviceAuth = createDeviceAuthFacade({ isRootActive: () => true, isSignedIn: () => vault.identitySession() !== null }); const rootEligibility = createRootEligibility(); rootEligibility.activate(paths.root); const identitySessions = createIdentitySessionManager({
     vault,
     refresh: (material) => adapter.refreshSession(material),
     now: () => Math.floor(Date.now() / 1000),
@@ -1485,7 +1485,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
           }), { status: 200, headers: { 'content-type': 'application/json' } })
         }
       }
-      return handleSageServiceRequest(request, { callerBinding, providers, businessAvailability: () => { const g = deviceAuth.businessGate(); return g.state === 'available' ? { available: true as const } : { available: false as const, code: g.code } } })
+      return handleSageServiceRequest(request, { callerBinding, providers, businessAvailability: () => { const admitted = rootEligibility.admit(); if (admitted.state === 'refused') return { available: false as const, code: admitted.code }; const g = deviceAuth.businessGate(); return g.state === 'available' ? { available: true as const } : { available: false as const, code: g.code } } })
     }
     return serveDesktopDocument(request) ?? new Response(null, { status: 404 })
   })
