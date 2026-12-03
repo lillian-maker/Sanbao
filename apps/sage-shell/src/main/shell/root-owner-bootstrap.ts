@@ -54,9 +54,8 @@ export function ensureRootOwnerAtBoot(input: {
   readonly isPackaged: boolean
   readonly sealIdentity: (plaintext: string) => string
 }): OwnerBootDecision {
-  const outcome = ensureRootOwner({ canonicalRoot: input.canonicalRoot, mode: input.mode, sealIdentity: input.sealIdentity })
-  if (outcome.state === 'refused' && outcome.code === 'owner-seal-unavailable' && !input.isPackaged) {
-    return { state: 'deferred', code: 'owner-seal-unavailable' }
-  }
-  return outcome
+  // Never ask the OS for sealing material in an unsigned build: on macOS the request itself raises
+  // the keychain dialog (and blocks the window) in any HOME without the app's keychain item.
+  if (!input.isPackaged) return { state: 'deferred', code: 'owner-seal-unavailable' }
+  return ensureRootOwner({ canonicalRoot: input.canonicalRoot, mode: input.mode, sealIdentity: input.sealIdentity })
 }
