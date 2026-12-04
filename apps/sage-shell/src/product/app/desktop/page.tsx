@@ -389,14 +389,18 @@ export function DesktopPage({
         // read a refusal as success. Classify by the receipt: a named code is the honest refusal;
         // only the signed-in receipt (or a truly opaque ok) is "accepted".
         const code = receiptCode(receipt)
-        setLoginConverging(false)
         if (code !== null) {
+          setLoginConverging(false)
           setNotice(explainRefusal('登录未受理', code, '本地状态未改变。'))
         } else if (receipt !== null && typeof receipt === 'object'
           && (receipt as { readonly auth?: unknown }).auth === 'signed-in') {
+          // DEF-AUTH-01: a signed-in receipt is not proof the bootstrap read already says so — the
+          // one refresh in `finally` can still land before the projection settles (or return a
+          // stale signed-out). Keep converging; the poll clears itself on the first signed-in read.
           setNotice('登录成功；正在同步状态。')
           withdraw()
         } else {
+          setLoginConverging(false)
           setNotice('登录请求已发出；完成情况以系统浏览器为准，状态将自动收敛。')
         }
       } else if (response.ok && receipt !== null && typeof receipt === 'object'
