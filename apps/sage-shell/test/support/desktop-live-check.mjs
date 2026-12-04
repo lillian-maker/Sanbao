@@ -640,6 +640,7 @@ try {
     // Pre-save capture: the same pane under the opposite media emulation and the fresh comfortable
     // density. The post-save capture below is dark/compact, so the pair shows the persist transition.
     const beforeSave = await captureSettingsGeometry('first-save-before', {
+      expectedDensity: freshDefaults.density,
       expectedValues: freshDefaults,
       theme: 'light',
       systemDark,
@@ -698,6 +699,7 @@ try {
     evidence.reads.preferenceTransaction = { marker: transactionMarker, postSequence: post.sequence, getSequence: read.sequence }
     evidence.reads.authoritativeDevicePreferences = authoritative
     const firstCapture = await captureSettingsGeometry('first-save', {
+      expectedDensity: authoritative.requested.density,
       expectedValues: authoritative.requested,
       expectedTheme: authoritative.effectiveTheme,
       theme: 'dark',
@@ -717,6 +719,7 @@ try {
     const systemDark = expectedResult?.reads?.visual?.beforeSave?.theme?.systemDark
     assert.equal(typeof systemDark, 'boolean', 'restart VA requires the fresh-root systemDark from the first-save capture')
     const restartCapture = await captureSettingsGeometry('restart', {
+      expectedDensity: expected.requested.density,
       expectedValues: expected.requested,
       expectedTheme: expected.effectiveTheme ?? undefined,
       theme: 'dark',
