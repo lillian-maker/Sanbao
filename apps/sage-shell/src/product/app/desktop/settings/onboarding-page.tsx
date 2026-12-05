@@ -24,7 +24,7 @@ import {
   ONBOARDING_MARKETS,
   type OnboardingSettingsValues,
 } from '../../../../appservice/contracts.js'
-import { SAGE_THEME_TOKENS } from '../../../theme-tokens.js'
+import { resolveSageStyleTokens } from '../../../theme-tokens.js'
 import type { DevicePreferencesController } from './device-preferences.js'
 import { FirstRunFrame } from '../first-run-frame.js'
 import type { InstanceCredentialController } from './instance-credential.js'
@@ -52,9 +52,9 @@ const STYLE_OPTIONS: readonly { readonly value: StyleChoice; readonly label: str
 
 /** A miniature of the real shell (sidebar, canvas, composer, action) painted from the theme's
  *  own tokens, so the preview cannot drift from what the choice actually applies. */
-function ThemeSwatch({ choice }: { readonly choice: ThemeChoice }): ReactNode {
+function ThemeSwatch({ choice, style }: { readonly choice: ThemeChoice; readonly style: StyleChoice }): ReactNode {
   const pane = (theme: 'light' | 'dark', x: number, width: number): ReactNode => {
-    const t = SAGE_THEME_TOKENS[theme]
+    const t = resolveSageStyleTokens(style, theme)
     const rail = Math.round(width * 0.3)
     return <g>
       <rect x={x} y={0} width={width} height={72} fill={t.canvas} />
@@ -63,7 +63,7 @@ function ThemeSwatch({ choice }: { readonly choice: ThemeChoice }): ReactNode {
       <rect x={x + 6} y={22} width={rail - 16} height={4} rx={2} fill={t.quaternary} />
       <rect x={x + rail + 8} y={14} width={width - rail - 30} height={5} rx={2.5} fill={t.ink} />
       <rect x={x + rail + 8} y={34} width={width - rail - 16} height={22} rx={5} fill={t.surface} stroke={t.border} />
-      <rect x={x + width - 22} y={41} width={9} height={9} rx={3} fill={t.action} />
+      <rect x={x + width - 22} y={41} width={9} height={9} rx={3} fill={t.primary} />
     </g>
   }
   return <span className="onboarding-theme-swatch" data-theme={choice} aria-hidden="true">
@@ -207,7 +207,7 @@ export function OnboardingPage({ controller, preferences, credential, onFinished
             aria-checked={theme === option.value}
             className={theme === option.value ? 'onboarding-theme is-selected' : 'onboarding-theme'}
             onClick={() => pickTheme(option.value)}>
-            <ThemeSwatch choice={option.value} />
+            <ThemeSwatch choice={option.value} style={styleChoice} />
             <strong>{option.label}</strong>
             <small>{option.hint}</small>
           </button>)}

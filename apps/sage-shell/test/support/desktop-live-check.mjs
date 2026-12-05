@@ -582,7 +582,7 @@ try {
   await viewport(1440)
   await screenshot('desktop-home-1440-light.png')
   await click('button[aria-label="账号与设置"]')
-  await waitFor("!!document.querySelector('[role=menu][aria-label=\"账号菜单\"]')")
+  await waitFor("!!document.querySelector('#sage-account-menu')")
   await click('button[aria-label="账号与设置页"]')
   // BR-40: style is five cards, theme/density are radio groups; six advanced fields stay native
   // selects. The values are read through the same DOM paths the product renders.

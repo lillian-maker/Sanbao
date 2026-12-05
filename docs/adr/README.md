@@ -4,6 +4,20 @@
 
 | 编号 | 标题 | 状态 | 决策记录 |
 | --- | --- | --- | --- |
+| ADR-0623 | 侧栏菜单与弹层按语义分治：账号改非模态 dialog，外观改 disclosure，两处命令菜单接入共享 MenuSurface，用量与关注区定向修正。 | accepted（2026-12-06，用户签认 S2 五片） | [ADR](ADR-0623.md) |
+| ADR-0622 | 侧栏 3 个模态外壳、5 种模式迁入共享 Modal 焦点契约；两项菜单功能缺陷同片修复；菜单与弹层留 S2。 | accepted（2026-12-06，用户签认 S1 范围） | [ADR](ADR-0622.md) |
+| ADR-0621 | GUI-04 分母取当前 17 页面/2 入口/15 pane；首片只做 4 个顶层页头迁移，F08 与 F02/F04/F07 分批。 | accepted（2026-12-06，分母与首片范围；A 已收口） | [ADR](ADR-0621.md) |
+| ADR-0620 | GUI-03-B 字体身份采用观察映射（fashion=Manrope，Syne 不准入）；逐风格字体限于品牌/展示；新字体需六项证据；形状沿用 §3.3，矩阵几何不进入组件。 | accepted（2026-12-06，准入与证据准备；用户决定先不引入字体） | [ADR](ADR-0620.md) |
+| ADR-0619 | 默认密度跟随风格且显式覆盖优先：请求值新增 follow，有效值保持两档，初始映射全部 comfortable，旧 v2 显式值不迁移。 | accepted（2026-12-06，用户签认模型与初始映射） | [ADR](ADR-0619.md) |
+| ADR-0618 | 已签认颜色按限定用途接线；缺交互态保留完整旧配对，未确认消费者延期。 | accepted（2026-12-05，仅GUI-03-A2颜色范围） | [ADR](ADR-0618.md) |
+| ADR-0617 | 下一批先做来源角色与反向token准入分析；保留既有工程成果，主题、密度、字体与头像独立准入。 | accepted（2026-12-05，仅A2-PRE分析范围） | [Note](../notes/implemented/surface/2026-12-05-ui-next-admission.md) |
+| ADR-0616 | 当前主题CSS与resolver共用深色角色决策；设置和首启显示对应风格；保留偏好及资源边界。 | accepted（2026-12-05，仅GUI-03-A1） | [ADR](ADR-0616.md) |
+| ADR-0615 | 回底控件先复现再独立承载；settling经实际SSE与耐久投影补证；保留并行MCP审批与标准gate边界。 | accepted（2026-12-05，仅GUI-06-B/GUI-07-S执行范围） | [ADR](ADR-0615.md) |
+| ADR-0614 | 原生预览按 renderer slot 与页面 zoom 定位；净宽决定工作面，外置控制与返回状态保留。 | accepted（2026-12-05，仅 PREVIEW-01-F 决策；验收见 Note） | [Note](../notes/implemented/surface/2026-12-05-preview-workface-geometry.md) |
+| ADR-0613 | 外部产品 MCP 接入标准与后续三项最小修复：参数数组保真、env 省略保留、MCP 写操作禁止 grant 代答。 | accepted（2026-12-05，验证范围见 Note） | [Note](../notes/implemented/contract/2026-12-05-external-mcp-provider-standard.md) |
+| ADR-0612 | 侧聊内存生命周期与右栏非模态覆层；保持 API、授权、导航和资源边界。预览共存验收阻塞独立记录。 | accepted（2026-12-05，仅 GUI-06-A 决策；验收状态见 Note） | [Note](../notes/implemented/surface/2026-12-05-side-chat-lifecycle-overlay.md) |
+| ADR-0611 | Chat 呈现契约修正：审批异常业务文案与成果类型复用词源，恢复现行 L1/L2 与可增高轮次条；保持授权、状态、导航结构及资源不变。 | accepted（2026-12-05，仅 GUI-05-A/B） | [Note](../notes/implemented/surface/2026-12-05-chat-presentation-contract.md) |
+| ADR-0610 | 专家目录紧凑化切片：按净宽最多六列、自然高度，信息与尺寸只作用于专家卡；保留侧栏、Chat、现有主题资源和业务契约。 | accepted（2026-12-05） | [Note](../notes/implemented/surface/2026-12-05-expert-directory-compact.md) |
 | ADR-0608 | Option C 包体瘦身专项：53 张专家头像降至 `256×256` WebP（`697,545`→`305,321` B，D1）、`Noto Sans SC` 静态 `wght=600` 子集化（`4,057` 码位，`2,756,836`→`802,808` B，D2）及将 `desktop-bundle.js` 压缩 `-41.8%` 至 `3,265,249` B 后恢复 `3,600,000` B 构建/测试硬门禁（D3）。 | accepted（2026-12-03） | [Note](../notes/implemented/surface/2026-12-03-option-c-avatar-font-bundle-slimming.md) |
 | ADR-0607 | Wave 2F 第二批（`E2E-14`）：主进程独占 `webRequest` caller-gate 与完备 `CB1`（`verifySageServiceCaller` 6 项校验，D1）、`route-authority-matrix.json` 6 条 `violation` 路由清零（`login`/`logout`/`playbook` 经 `admitAuthLifecycle`，`edit-drafts/create` 经 `admitSessionCorePrecheck`，`99` 路径/`111` 记录/`0` 违例，D2）及清除全部残余硬编码 `'即将推出'` 并纳入阻塞门禁（D3）。 | accepted（2026-12-02） | [Note](../notes/implemented/architecture/2026-12-02-e2e14-route-authority-cb1-placeholder-gate.md) |
 | ADR-0606 | Wave 2F 第一批（`NA-08`/`09`/`10`）：`--seat` 过滤与四席试点 20 题行为评测基线（D1）、局部修订 `ADR-0493 D20` 生成四席 `<= 400` 字符防 `{{}}` `persona.suffix`（D2）及硬锁 `global` 零写审计的 `sage-knowledge-recall` stdio MCP（D3）。 | accepted（2026-12-02） | [Note](../notes/implemented/architecture/2026-12-02-na08-09-10-pilot-eval-suffix-recall-mcp.md) |

@@ -5,6 +5,8 @@ import type { Page } from '../desktop-home-content.js'
 import { matterTriggerText } from '../matter/matter-trigger-copy.js'
 import { describeControlRefusal } from './session-controls.js'
 import { PageHeader } from '../ui/page-header.js'
+import { handleTablistKeyDown } from '../ui/tablist.js'
+import { TabPanel } from '../ui/tab-panel.js'
 import { describeRosterUnavailable, explainRefusal } from '../ui/reason-copy.js'
 import { formatRelativeTime } from '../ui/relative-time.js'
 import { StatePanel } from '../ui/state-panel.js'
@@ -21,7 +23,9 @@ import { StatePanel } from '../ui/state-panel.js'
  *     flag — a `state:'batch'` answer only means the request was accepted row by row.
  *
  *  Unreadable roster first (US-096): a failed read shows its reason code instead of an empty
- *  table, because 「读取失败」and 「确实没有任务」must stay distinguishable. */
+ *  table, because 「读取失败」and 「确实没有任务」must stay distinguishable. A roster that was
+ *  never read (undefined) is a third state: it says 「尚未读取」and never borrows the failure
+ *  code or the retry action. */
 
 type TaskFilter = 'all' | 'action' | 'in-progress' | 'acceptance'
 
@@ -238,15 +242,20 @@ export function AllTasksPage({ list, admin, initialTab, collaborationSlot, navig
       title="全部任务"
       count={counts === null ? null : countOf(counts, 'all')}
       subtitle="查看全部任务、项目与工单，按工作区、状态和更新时间筛选。"
-      secondaryActions={<div className="page-tabs all-tasks-mode-tabs" role="tablist" aria-label="任务工作台视图">
+      secondaryActions={<div className="page-tabs all-tasks-mode-tabs" role="tablist" aria-label="任务工作台视图" onKeyDown={handleTablistKeyDown}>
         <button type="button" role="tab" aria-selected={tab === 'tasks'}
+          id="all-tasks-tab-tasks" aria-controls="all-tasks-panel"
+          tabIndex={tab === 'tasks' ? 0 : -1}
           className={tab === 'tasks' ? 'active' : ''}
           onClick={() => { setTab('tasks'); if (initialTab === 'collaboration') navigate('全部任务') }}>事项</button>
         <button type="button" role="tab" aria-label="查看项目与工单" aria-selected={tab === 'collaboration'}
+          id="all-tasks-tab-collaboration" aria-controls="all-tasks-panel"
+          tabIndex={tab === 'collaboration' ? 0 : -1}
           className={tab === 'collaboration' ? 'active' : ''}
           onClick={() => { setTab('collaboration'); navigate('协作') }}>项目与工单</button>
       </div>}
     />
+    <TabPanel id="all-tasks-panel" labelledBy={`all-tasks-tab-${tab}`}>
     {tab === 'collaboration'
       ? (collaborationSlot ?? null)
       : <>
@@ -292,9 +301,11 @@ export function AllTasksPage({ list, admin, initialTab, collaborationSlot, navig
         {admin?.state === 'read' && admin.batch !== null
           ? <p className="all-tasks-batch-receipt">最近批量{admin.batch.operation === 'archive' ? '归档' : '恢复'}：受理 {String(admin.batch.okCount)} · 拒绝 {String(admin.batch.refusedCount)}</p>
           : null}
-        {list === undefined || list.state === 'unavailable'
-          ? <StatePanel tone="unavailable" icon="refresh" reason={list?.code ?? 'matter-list-unavailable'}
-            {...describeRosterUnavailable(list?.code)}
+        {list === undefined
+          ? <p className="workspace-note" role="status">任务列表尚未读取。</p>
+          : list.state === 'unavailable'
+          ? <StatePanel tone="unavailable" icon="refresh" reason={list.code ?? 'matter-list-unavailable'}
+            {...describeRosterUnavailable(list.code)}
             {...(onRetry === undefined ? {} : { primary: { label: '重试', ariaLabel: '重新读取任务列表', onClick: onRetry } })} />
           : list.items.length === 0
             ? <StatePanel tone="empty" icon="grid" title="还没有任务。" detail="新的任务会出现在这里；也可以先把目标写成一条新任务。"
@@ -338,5 +349,6 @@ export function AllTasksPage({ list, admin, initialTab, collaborationSlot, navig
                 })}
               </div>}
       </>}
+    </TabPanel>
   </section>
 }

@@ -258,6 +258,32 @@ describe('inbox channels section (S047/S051/S052)', () => {
     })
   })
 
+  it('F04: required fields and disabled saves name their reason', async () => {
+    stubFetch()
+    const container = await mountSection()
+    const region = container.querySelector('[aria-label="消息渠道"]') as HTMLElement
+    const credRegion = container.querySelector('[aria-label="平台授权"]') as HTMLElement
+    act(() => { button(credRegion, '配置飞书应用授权').click() })
+    await act(async () => {})
+    expect(credRegion.querySelector('input[aria-label="飞书 App ID"]')?.getAttribute('aria-required')).toBe('true')
+    expect(credRegion.querySelector('input[aria-label="飞书 App Secret"]')?.getAttribute('aria-required')).toBe('true')
+    expect(button(credRegion, '保存飞书授权').getAttribute('aria-describedby')).toBe('inbox-feishu-credential-note')
+    expect(credRegion.querySelector('#inbox-feishu-credential-note')?.textContent).toContain('App ID 与 App Secret 必填')
+
+    act(() => { button(credRegion, '配置企业微信验签').click() })
+    await act(async () => {})
+    expect(credRegion.querySelector('input[aria-label="企业微信校验密钥"]')?.getAttribute('aria-required')).toBe('true')
+    expect(credRegion.querySelector('input[aria-label="HMAC 签名密钥"]')?.hasAttribute('aria-required')).toBe(false)
+    expect(button(credRegion, '保存企业微信密钥').getAttribute('aria-describedby')).toBe('inbox-wecom-credential-note')
+    expect(credRegion.querySelector('#inbox-wecom-credential-note')?.textContent).toContain('校验密钥必填，HMAC 签名密钥可选')
+
+    act(() => { button(region, '添加消息渠道').click() })
+    await act(async () => {})
+    expect(region.querySelector('input[aria-label="渠道名称"]')?.getAttribute('aria-required')).toBe('true')
+    expect(button(region, '保存新渠道').getAttribute('aria-describedby')).toBe('inbox-channel-required-note')
+    expect(region.querySelector('#inbox-channel-required-note')?.textContent).toContain('名称必填。填好后才能保存渠道。')
+  })
+
   it('平台接入缺会话 ID 时保存按钮禁用', async () => {
     stubFetch()
     const container = await mountSection()
@@ -279,6 +305,7 @@ describe('inbox channels section (S047/S051/S052)', () => {
     })
     await act(async () => {})
     expect(button(form, '保存新渠道').disabled).toBe(true)
+    expect(form.querySelector('input[aria-label="平台会话 ID"]')?.getAttribute('aria-required')).toBe('true')
   })
 
   it('企业微信平台接入自动切为本机 Webhook 回调模式并支持保存回调密钥', async () => {

@@ -134,7 +134,7 @@ await waitFor("document.querySelector('#sage-desktop-root')?.dataset.sageDesktop
 // The shared prefix in the live-check proved this: `[data-desktop-read]` only renders on the
 // composer surfaces, so navigate straight from the account menu instead of waiting on it.
 await click('button[aria-label="账号与设置"]')
-await waitFor("!!document.querySelector('[role=menu][aria-label=\"账号菜单\"]')", 'account menu open')
+await waitFor("!!document.querySelector('#sage-account-menu')", 'account menu open')
 await click('button[aria-label="账号与设置页"]')
 await waitFor("!!document.querySelector('input[aria-label=\"搜索设置\"]')", 'settings nav')
 await click('button[aria-label="设置项 语音"]')

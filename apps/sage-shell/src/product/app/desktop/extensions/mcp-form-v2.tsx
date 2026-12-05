@@ -3,6 +3,7 @@ import { useState, type ReactNode } from 'react'
 import { Button } from '../ui/button.js'
 import { ConfirmDialog } from '../ui/dialog.js'
 import { FormField } from '../ui/form-field.js'
+import { SegmentedControl } from '../ui/choice-controls.js'
 import { explainRefusal } from '../ui/reason-copy.js'
 import {
   MCP_PRESET_TEMPLATES,
@@ -47,6 +48,7 @@ const EMPTY_DRAFT: McpFormV2Draft = {
   args: [],
   cwd: '',
   env: [],
+  envMode: 'preserve',
   additionalWritableRoots: [],
   url: '',
   headers: [],
@@ -74,9 +76,10 @@ export function McpFormV2({
   const [displayName, setDisplayName] = useState(initialDraft.displayName)
   const [transport, setTransport] = useState<'stdio' | 'streamable-http'>(initialDraft.transport)
   const [command, setCommand] = useState(initialDraft.command)
-  const [argsText, setArgsText] = useState(initialDraft.args.join(' '))
+  const [argumentRows, setArgumentRows] = useState(() => initialDraft.args.map((value) => ({ id: nextDraftRowId(), value })))
   const [cwd, setCwd] = useState(initialDraft.cwd)
   const [envRows, setEnvRows] = useState<readonly McpHeaderRowDraft[]>(initialDraft.env)
+  const [envMode, setEnvMode] = useState(initialDraft.envMode)
   const [writableRootsText, setWritableRootsText] = useState(initialDraft.additionalWritableRoots.join('\n'))
   const [url, setUrl] = useState(initialDraft.url)
   const [headerRows, setHeaderRows] = useState<readonly McpHeaderRowDraft[]>(initialDraft.headers)
@@ -93,11 +96,12 @@ export function McpFormV2({
     || displayName !== initialDraft.displayName
     || transport !== initialDraft.transport
     || command !== initialDraft.command
-    || argsText !== initialDraft.args.join(' ')
+    || JSON.stringify(argumentRows.map((row) => row.value)) !== JSON.stringify(initialDraft.args)
     || cwd !== initialDraft.cwd
     || url !== initialDraft.url
     || headerRows !== initialDraft.headers
     || envRows !== initialDraft.env
+    || envMode !== initialDraft.envMode
     || writableRootsText !== initialDraft.additionalWritableRoots.join('\n')
 
   const buildCurrentDraft = (): McpFormV2Draft => ({
@@ -105,9 +109,10 @@ export function McpFormV2({
     displayName: displayName.trim() || serverName.trim(),
     transport,
     command: command.trim(),
-    args: argsText.split(/\s+/u).map((s) => s.trim()).filter(Boolean),
+    args: argumentRows.map((row) => row.value),
     cwd: cwd.trim(),
     env: envRows.filter((r) => r.name.trim() !== ''),
+    envMode,
     additionalWritableRoots: writableRootsText.split('\n').map((s) => s.trim()).filter(Boolean).slice(0, 4),
     url: url.trim(),
     headers: headerRows.filter((r) => r.name.trim() !== ''),
@@ -119,9 +124,10 @@ export function McpFormV2({
     setDisplayName(draft.displayName)
     setTransport(draft.transport)
     setCommand(draft.command)
-    setArgsText(draft.args.join(' '))
+    setArgumentRows(draft.args.map((value) => ({ id: nextDraftRowId(), value })))
     setCwd(draft.cwd)
     setEnvRows(draft.env)
+    setEnvMode(draft.envMode)
     setWritableRootsText(draft.additionalWritableRoots.join('\n'))
     setUrl(draft.url)
     setHeaderRows(draft.headers)
@@ -165,7 +171,8 @@ export function McpFormV2({
     setNoticeReason(null)
     const draft = buildCurrentDraft()
     if (!/^[A-Za-z0-9_-]{1,32}$/u.test(draft.serverName)) {
-      setNotice('请填写 1 至 32 位英文、数字、下划线或连字符服务标识。')
+      setNoticeReason('mcp-name-invalid')
+      setNotice('请填写 1 至 32 位英文、数字、下划线或连字符连接器标识。')
       return
     }
     setBusy(true)
@@ -201,6 +208,7 @@ export function McpFormV2({
           onClick={() => {
             setActivePresetId(preset.id)
             applyDraft(preset.draft)
+            setNoticeReason(null)
             setNotice(preset.setupNote)
             setTab('form')
           }}>
@@ -210,20 +218,18 @@ export function McpFormV2({
       ))}
     </div>
 
-    <div className="sg-segmented" role="tablist">
-      <button type="button" role="tab" aria-selected={tab === 'form'}
-        className={`sg-segmented-item${tab === 'form' ? ' is-selected' : ''}`}
-        onClick={() => setTab('form')}>表单配置</button>
-      <button type="button" role="tab" aria-selected={tab === 'json'}
-        className={`sg-segmented-item${tab === 'json' ? ' is-selected' : ''}`}
-        onClick={() => setTab('json')}>JSON 导入</button>
-    </div>
+    <SegmentedControl
+      options={[{ value: 'form', label: '表单配置' }, { value: 'json', label: 'JSON 导入' }] as const}
+      value={tab}
+      onChange={setTab}
+      label="配置方式" />
 
     {tab === 'json'
       ? <div className="sg-mcp-v2">
         <FormField label="粘贴 MCP 服务 JSON">
           <textarea className="sg-field sg-field-multiline" value={jsonInput}
             placeholder="支持完整 mcpServers 配置，将无损保留工作目录与请求头"
+            aria-describedby={noticeReason === 'mcp-json-invalid' || noticeReason === 'mcp-transport-sse-retired' || noticeReason === 'mcp-json-empty' ? 'mcp-form-v2-notice' : undefined}
             onChange={(e) => setJsonInput(e.target.value)} />
         </FormField>
         <div className="sg-mcp-footer">
@@ -238,6 +244,7 @@ export function McpFormV2({
         <FormField label="连接器标识">
           <input className="sg-field" value={serverName} placeholder="例如：kb-agent-qa"
             disabled={editingServer !== undefined}
+            aria-describedby={noticeReason === 'mcp-name-invalid' || noticeReason === 'mcp-name-taken' ? 'mcp-form-v2-notice' : undefined}
             onChange={(e) => setServerName(e.target.value)} />
         </FormField>
         <FormField label="连接方式">
@@ -254,10 +261,21 @@ export function McpFormV2({
               <input className="sg-field" value={command} placeholder="/path/to/venv/bin/python"
                 onChange={(e) => setCommand(e.target.value)} />
             </FormField>
-            <FormField label="启动参数 · 空格分隔">
-              <input className="sg-field" value={argsText} placeholder="-m kb_ops.mcp"
-                onChange={(e) => setArgsText(e.target.value)} />
-            </FormField>
+            <div className="sg-mcp-kv-list">
+              <span className="sg-field-label">启动参数 · 每项一个参数，原样保留空格</span>
+              {argumentRows.map((row, index) => (
+                <FormField key={row.id} label={`参数 ${index + 1}`}>
+                  <textarea className="sg-field" rows={1} aria-label={`参数 ${index + 1}`} value={row.value}
+                    onChange={(e) => setArgumentRows(argumentRows.map((item) => item.id === row.id ? { ...item, value: e.target.value } : item))} />
+                  <Button variant="ghost" onClick={() => setArgumentRows(argumentRows.filter((item) => item.id !== row.id))}>移除参数 {index + 1}</Button>
+                </FormField>
+              ))}
+              <div><Button variant="secondary" disabled={argumentRows.length >= 64}
+                onClick={() => setArgumentRows([...argumentRows, { id: nextDraftRowId(), value: '' }])}>添加参数</Button></div>
+            </div>
+            <p className="sg-mcp-probe-meta">{envMode === 'preserve'
+              ? '未提供环境变量：保留已有配置，不回显原值。新连接使用空配置。'
+              : envRows.length === 0 ? '本次将清空环境变量。' : `本次将替换 ${envRows.length} 项环境变量。`}</p>
             <FormField label="工作目录 · 绝对路径">
               <input className="sg-field" value={cwd} placeholder="/path/to/project/src"
                 onChange={(e) => setCwd(e.target.value)} />
@@ -309,7 +327,7 @@ export function McpFormV2({
       </div>}
 
     {notice !== ''
-      ? <p className="sg-inline-notice-info" data-reason={noticeReason ?? undefined}>{notice}</p>
+      ? <p id="mcp-form-v2-notice" className="sg-inline-notice-info" role={noticeReason === null ? 'status' : 'alert'} data-reason={noticeReason ?? undefined}>{notice}</p>
       : null}
 
     {probeResult !== null

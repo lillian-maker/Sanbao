@@ -107,6 +107,21 @@ describe('the main-owned device preference runner', () => {
     expect(JSON.stringify(body)).not.toMatch(/systemDark|applies|private-runtime-message|displayName/u)
   })
 
+  it('keeps the follow request in the closed DTO and still rejects an unknown density', async () => {
+    const follow = assemble({
+      preferences: () => ({ ...storedPreferences(), requested: { ...state.requested, density: 'follow' as const } }),
+    })
+    const body = await (await follow.providers.devicePreferencesRead()).json()
+    expect(body.requested.density).toBe('follow')
+    expect(JSON.stringify(body)).not.toMatch(/"effectiveDensity"/u)
+
+    const invalid = assemble({
+      preferences: () => ({ ...storedPreferences(), requested: { ...state.requested, density: 'spacious' as never } }),
+    })
+    expect(await (await invalid.providers.devicePreferencesRead()).json())
+      .toMatchObject({ code: 'device-preferences-unavailable' })
+  })
+
   it('fails before the preference read without caller/frame admission and discards freshness races', async () => {
     const noCaller = assemble({ callerBinding: null })
     expect(await noCaller.providers.devicePreferencesRead().then(response => response.json()))

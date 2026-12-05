@@ -96,7 +96,7 @@ describe('gap 2 (frame 13): right-rail tabs', () => {
     // Figma frame 13: the strip is the fixed context tabs plus opened previews, capped at six.
     expect(ARTIFACT_RAIL_TAB_LIMIT).toBe(6)
     expect(tabLabels(container, '会话侧栏视图')).toEqual(['进度', '成果', '资料'])
-    expect(container.querySelectorAll('section[role="region"]').length).toBe(3)
+    expect(container.querySelectorAll('section[role="tabpanel"]').length).toBe(3)
     expect(container.querySelector<HTMLElement>('section[aria-label="进度"]')?.hidden).toBe(false)
     expect(container.querySelector<HTMLElement>('section[aria-label="成果"]')?.hidden).toBe(true)
     expect(container.querySelector<HTMLElement>('#artifact-rail-panel-materials')?.hidden).toBe(true)

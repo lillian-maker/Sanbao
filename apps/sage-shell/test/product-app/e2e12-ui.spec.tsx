@@ -219,6 +219,35 @@ describe('E2E-12 UI flows across RepoWiki, Knowledge CRUD, Automation/Playbook e
     ])
   })
 
+  it('F04: the interval error is announced and linked to the input', async () => {
+    const formRoot = await mount(createElement(AutomationForm, {
+      onClose: vi.fn(),
+      playbooks: [{ playbookRef: 'pb-1', name: '上架检查' }],
+      editingDefinition: {
+        definitionId: 'auto-1',
+        name: '每日调价巡检',
+        schedule: { kind: 'minutes' as const, everyMinutes: 45 },
+        playbookRef: 'pb-1',
+        enabled: true,
+        createdAt: '2026-12-01T00:00:00.000Z',
+        updatedAt: '2026-12-01T00:00:00.000Z',
+      },
+    }))
+    const interval = formRoot.querySelector('input[aria-label="间隔分钟数"]') as HTMLInputElement
+    expect(interval.hasAttribute('aria-invalid')).toBe(false)
+    expect(interval.hasAttribute('aria-describedby')).toBe(false)
+    await act(async () => { setValue(interval, '0') })
+    expect(interval.getAttribute('aria-invalid')).toBe('true')
+    expect(interval.getAttribute('aria-describedby')).toBe('automation-interval-error')
+    const error = formRoot.querySelector('#automation-interval-error')!
+    expect(error.getAttribute('role')).toBe('alert')
+    expect(error.textContent).toBe('间隔分钟数需填写 1 到 10080 的整数。')
+    expect((formRoot.textContent?.match(/间隔分钟数需填写/g) ?? []).length).toBe(1)
+    await act(async () => { setValue(interval, '60') })
+    expect(interval.hasAttribute('aria-invalid')).toBe(false)
+    expect(formRoot.querySelector('#automation-interval-error')).toBeNull()
+  })
+
   it('OrchestrationPage supports inline edit with prefilled deps and two-step delete', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => Response.json({ state: 'read', experts: [] })))
     const onUpdated = vi.fn(async () => null)

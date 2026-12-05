@@ -1,6 +1,8 @@
 import { useState, type ReactNode } from 'react'
 import { EXPERT_REGISTRY } from '../../../expert-registry.generated.js'
 import { FormField } from '../ui/form-field.js'
+import { Button } from '../ui/button.js'
+import { PageHeader } from '../ui/page-header.js'
 
 export function generateExpertDraftFromSentence(prompt: string): Partial<Draft> {
   const clean = prompt.trim()
@@ -116,15 +118,15 @@ function StepFields({ step, draft, patch }: {
     case 'identity':
       return <>
         <FormField label="专家名称" variant="matter">
-          <input aria-label="专家名称" placeholder="例如：衡远" value={draft.name}
+          <input aria-label="专家名称" aria-required="true" placeholder="例如：衡远" value={draft.name}
             onChange={event => patch({ name: event.currentTarget.value })} />
         </FormField>
         <FormField label="岗位名称" variant="matter">
-          <input aria-label="岗位名称" placeholder="例如：经营目标与资源统筹" value={draft.role}
+          <input aria-label="岗位名称" aria-required="true" placeholder="例如：经营目标与资源统筹" value={draft.role}
             onChange={event => patch({ role: event.currentTarget.value })} />
         </FormField>
         <FormField label="职责描述" variant="matter">
-          <textarea aria-label="职责描述" rows={3} placeholder="写清负责什么、不负责什么" value={draft.duty}
+          <textarea aria-label="职责描述" aria-required="true" rows={3} placeholder="写清负责什么、不负责什么" value={draft.duty}
             onChange={event => patch({ duty: event.currentTarget.value })} />
         </FormField>
       </>
@@ -223,15 +225,13 @@ export function NewExpertWizardPage({ onBack, onCreated }: {
     }
   }
   return <section className="welcome-content partition-page" aria-label="新建专家">
-    <header className="partition-header">
-      <div>
-        <h1>新建专家</h1>
-        <p className="page-note">{`第 ${String(index + 1)} / ${String(STEPS.length)} 步 · ${step.name}`}</p>
-      </div>
-      {onBack === undefined
-        ? null
-        : <button type="button" className="text-button" aria-label="返回专家目录" onClick={onBack}>返回专家目录</button>}
-    </header>
+    <PageHeader
+      title="新建专家"
+      subtitle={`第 ${String(index + 1)} / ${String(STEPS.length)} 步 · ${step.name}`}
+      {...(onBack === undefined ? {} : {
+        secondaryActions: <Button variant="ghost" aria-label="返回专家目录" onClick={onBack}>返回专家目录</Button>,
+      })}
+    />
     <p className="workspace-note" role="status">
       {createdId !== null
         ? `专家已保存到本地目录：${createdId}。自建专家是目录条目，不授予运行时权限；内置目录仍由构建脚本固定为设计目录（design_only，未授权生产使用）。`
@@ -282,7 +282,7 @@ export function NewExpertWizardPage({ onBack, onCreated }: {
       {last
         ? createdId !== null
           ? <button type="button" className="text-button" aria-label="返回专家目录" onClick={onBack}>返回专家目录</button>
-          : <button type="button" className="text-button" aria-label="创建专家"
+          : <button type="button" className="text-button" aria-label="创建专家" aria-describedby="new-expert-required-note"
             disabled={submitting || draft.name.trim() === '' || draft.role.trim() === '' || draft.duty.trim() === ''}
             onClick={() => { void submit() }}>
             {submitting ? '创建中…' : '创建专家'}
@@ -290,6 +290,9 @@ export function NewExpertWizardPage({ onBack, onCreated }: {
         : <button type="button" className="text-button" aria-label="下一步"
           onClick={() => setIndex(value => Math.min(STEPS.length - 1, value + 1))}>下一步</button>}
     </div>
+    {last && createdId === null
+      ? <p id="new-expert-required-note" className="new-matter-note">必填：专家名称、岗位名称、职责描述。三项都在「身份与职责」步填写。</p>
+      : null}
     {submitError === null ? null : <p className="workspace-note" role="alert">创建失败：{submitError}</p>}
   </section>
 }

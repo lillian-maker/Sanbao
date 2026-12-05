@@ -162,6 +162,7 @@ function LocalTokenLimitsCard({ localTokenLimits, settings, onRefreshState }: {
   }, [localTokenLimits?.dailyTokenLimit, localTokenLimits?.sessionTokenLimit])
 
   const saveLimits = async (): Promise<void> => {
+    if (localTokenLimits === undefined) { setNote(copy.pendingNote); return }
     if (settings?.saveLocalTokenLimits === undefined) { setNote('当前页面仅支持查看上限，修改不会保存。'); return }
     const daily = parsePositiveLimitInput(dailyInput)
     const session = parsePositiveLimitInput(sessionInput)
@@ -180,12 +181,12 @@ function LocalTokenLimitsCard({ localTokenLimits, settings, onRefreshState }: {
   return <section className="usage-card" aria-label={copy.cardTitle} data-local-token-limits="true">
     <h2>{copy.cardTitle}</h2>
     <label className="sg-field"><span>{copy.dailyLabel}</span>
-      <input type="text" inputMode="numeric" aria-label={copy.dailyLabel} placeholder="未设置" value={dailyInput} disabled={saving} onChange={(e) => setDailyInput(e.target.value)} /></label>
+      <input type="text" inputMode="numeric" aria-label={copy.dailyLabel} placeholder="未设置" value={dailyInput} disabled={saving || localTokenLimits === undefined} onChange={(e) => setDailyInput(e.target.value)} /></label>
     <label className="sg-field"><span>{copy.sessionLabel}</span>
-      <input type="text" inputMode="numeric" aria-label={copy.sessionLabel} placeholder="未设置" value={sessionInput} disabled={saving} onChange={(e) => setSessionInput(e.target.value)} /></label>
-    <div><button type="button" className="text-button" disabled={saving || settings?.saveLocalTokenLimits === undefined} onClick={() => { void saveLimits() }}>保存上限</button></div>
+      <input type="text" inputMode="numeric" aria-label={copy.sessionLabel} placeholder="未设置" value={sessionInput} disabled={saving || localTokenLimits === undefined} onChange={(e) => setSessionInput(e.target.value)} /></label>
+    <div><button type="button" className="text-button" disabled={saving || localTokenLimits === undefined || settings?.saveLocalTokenLimits === undefined} onClick={() => { void saveLimits() }}>保存上限</button></div>
     {localTokenLimits === undefined
-      ? <p className="workspace-note" role="status">{copy.unsetNote}</p>
+      ? <p className="workspace-note" role="status">{copy.pendingNote}</p>
       : localTokenLimits.state === 'unavailable'
         ? <p className="workspace-note" role="status" data-reason={localTokenLimits.reason}>{copy.unavailableNote}</p>
         : <p className="workspace-note" role="status" data-limit-status={localTokenLimits.status}>

@@ -41,6 +41,8 @@ describe('device preference DTO classification', () => {
     expect(classifyDevicePreferences({ ...state, systemDark: false })).toEqual({ kind: 'unavailable', code: null })
     expect(classifyDevicePreferences({ ...state, requested: { ...requested, density: 'spacious' } }))
       .toEqual({ kind: 'unavailable', code: null })
+    expect(classifyDevicePreferences({ ...state, requested: { ...requested, density: 'follow' } }))
+      .toEqual({ kind: 'read', value: { ...state, requested: { ...requested, density: 'follow' } } })
     expect(classifyDevicePreferences({ ...state, savedAt: 'not-a-canonical-time' }))
       .toEqual({ kind: 'unavailable', code: null })
     const missing = { ...requested } as Partial<DevicePreferenceValues>
@@ -190,5 +192,20 @@ describe('root projection helper', () => {
     })
     expect(attributes['data-sage-theme-requested']).toBe('system')
     expect(attributes['data-sage-theme-effective']).toBe('unknown')
+  })
+
+  it('projects the effective density for a follow request and keeps an explicit value', () => {
+    const { root, attributes } = rootRecorder()
+    applyDevicePreferencesToRoot(root, {
+      kind: 'read',
+      value: { ...state, requested: { ...requested, density: 'follow', style: 'fashion-editorial' } },
+    })
+    expect(attributes['data-sage-density']).toBe('comfortable')
+
+    applyDevicePreferencesToRoot(root, {
+      kind: 'read',
+      value: { ...state, requested: { ...requested, density: 'compact', style: 'minimal-focus' } },
+    })
+    expect(attributes['data-sage-density']).toBe('compact')
   })
 })

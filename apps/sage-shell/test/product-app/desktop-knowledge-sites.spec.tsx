@@ -199,17 +199,25 @@ describe('knowledge-centre and sites page shells (Loop-Q R9)', () => {
     const page = section(container, '知识中心')
     expect(page.textContent).toContain('知识库暂时读不出来，这不代表没有知识库。')
     expect(page.textContent).not.toContain('还没有知识库')
+    expect(page.textContent).not.toContain('知识库列表尚未读取')
+    expect(page.querySelector('[role="status"]')?.getAttribute('data-reason')).toBe('knowledge-store-unavailable')
     expect(page.querySelectorAll('[data-knowledge-base-id]')).toHaveLength(0)
   })
 
 
-  it('falls back to the default named reason when the read carries no readoutKnowledge slot', async () => {
+  it('keeps a never-read knowledge slot distinct from a failed read and from an empty index', async () => {
     const read = classifyDesktopState(desktopSessionPayload())
     expect(read.kind === 'read' && 'readoutKnowledge' in read).toBe(false)
     const container = await mount(async () => read)
     await click(control(container, '知识中心'))
     const page = section(container, '知识中心')
-    expect(page.querySelector('[role="status"]')?.textContent).toContain('知识库暂时读不出来，这不代表没有知识库。')
+    const note = page.querySelector<HTMLElement>('[role="status"]')!
+    expect(note.textContent).toContain('知识库列表尚未读取。')
+    expect(note.hasAttribute('data-reason')).toBe(false)
+    expect(note.querySelector('button')).toBeNull()
+    expect(page.textContent).not.toContain('知识库暂时读不出来')
+    expect(page.textContent).not.toContain('还没有知识库')
+    expect(page.querySelectorAll('[data-knowledge-base-id]')).toHaveLength(0)
   })
 
   it('carries the wired readout reason from the state envelope into the note', async () => {
@@ -219,6 +227,7 @@ describe('knowledge-centre and sites page shells (Loop-Q R9)', () => {
     await click(control(container, '知识中心'))
     const page = section(container, '知识中心')
     expect(page.querySelector('[role="status"]')?.textContent).toContain('知识库暂时读不出来，这不代表没有知识库。')
+    expect(page.querySelector('[role="status"]')?.getAttribute('data-reason')).toBe('knowledge-store-unavailable')
   })
 
   it('keeps every action path fail-closed: no submit forms, no fabricated generate entries', async () => {
@@ -227,10 +236,14 @@ describe('knowledge-centre and sites page shells (Loop-Q R9)', () => {
     const knowledge = section(container, '知识中心')
     expect(knowledge.querySelector('button[type="submit"]')).toBeNull()
     // 创建知识库 opens the dialog (R10); its own 创建 answers the named refusal, never creates.
-    await click(control(knowledge, '创建知识库'))
-    expect(knowledge.querySelector('[role="dialog"]')).not.toBeNull()
+    const opener = control(knowledge, '创建知识库')
+    opener.focus()
+    await click(opener)
+    const dialog = knowledge.querySelector('[role="dialog"]') as HTMLElement
+    expect(dialog.contains(document.activeElement)).toBe(true)
     await click(control(knowledge, '取消'))
     expect(knowledge.querySelector('[role="dialog"]')).toBeNull()
+    expect(document.activeElement).toBe(opener)
   })
 
   it('opens the create dialog with the observed shape and fail-closed create (knowledge.create.open)', async () => {
@@ -584,9 +597,27 @@ describe('R8 knowledge base detail', () => {
     const fetcher = detailFetch({ state: 'read', base: BASE, entries: [] })
     vi.stubGlobal('fetch', fetcher)
     const page = await openPage()
-    await click(control(page, '沉淀知识卡片 工程手册'))
+    const opener = control(page, '沉淀知识卡片 工程手册')
+    opener.focus()
+    await click(opener)
     expect(page.querySelector('.extension-detail')).toBeNull()
-    expect(page.querySelector('[role="dialog"][aria-label="沉淀知识卡片到 工程手册"]')).not.toBeNull()
+    const dialog = page.querySelector('[role="dialog"][aria-label="沉淀知识卡片到 工程手册"]') as HTMLElement
+    expect(dialog).not.toBeNull()
+    expect(dialog.contains(document.activeElement)).toBe(true)
     expect(fetcher.mock.calls.some(([input]) => String(input).startsWith('/.sage/knowledge/detail'))).toBe(false)
+    act(() => { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })) })
+    expect(page.querySelector('[role="dialog"]')).toBeNull()
+    expect(document.activeElement).toBe(opener)
+  })
+
+  it('GUI-04-C F02: ArrowRight moves the knowledge view to 知识图谱', async () => {
+    const container = await mount(async () => knowledgeSnapshot({ state: 'read', bases: [], repoWiki: { projects: [] } }))
+    await click(control(container, '知识中心'))
+    const page = section(container, '知识中心')
+    const tabs = [...page.querySelectorAll<HTMLButtonElement>('[aria-label="知识视图"] [role="tab"]')]
+    tabs[0]!.focus()
+    act(() => { tabs[0]!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true })) })
+    expect(tabs[1]!.getAttribute('aria-selected')).toBe('true')
+    expect(tabs[1]!.getAttribute('tabindex')).toBe('0')
   })
 })

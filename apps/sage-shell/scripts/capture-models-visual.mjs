@@ -196,9 +196,9 @@ await pageSocket.send('Page.enable')
 await waitFor("document.querySelector('#sage-desktop-root')?.dataset.sageDesktopMounted === 'true'", 'desktop mounted')
 // The account button toggles its menu. Clicking it while the menu is already open closes it and
 // the next wait times out — which is exactly what happened after a diagnostic click left it open.
-const accountMenuAlreadyOpen = await evaluate(`!!document.querySelector('[role=menu][aria-label="账号菜单"]')`)
+const accountMenuAlreadyOpen = await evaluate(`!!document.querySelector('#sage-account-menu')`)
 if (accountMenuAlreadyOpen !== true) await click('button[aria-label="账号与设置"]')
-await waitFor("!!document.querySelector('[role=menu][aria-label=\"账号菜单\"]')", 'account menu open')
+await waitFor("!!document.querySelector('#sage-account-menu')", 'account menu open')
 await click('button[aria-label="账号与设置页"]')
 await waitFor("!!document.querySelector('nav[aria-label=\"设置导航\"]')", 'settings nav')
 await click('nav[aria-label="设置导航"] button[aria-label="设置项 模型"]')

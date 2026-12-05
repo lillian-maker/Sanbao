@@ -1,12 +1,13 @@
 import {
   SAGE_DEVICE_PREFERENCES_PATH,
   SAGE_PREFERENCES_PATH } from '../../../contracts.js'
+import { resolveEffectiveDensity } from '../../../../appservice/contracts.js'
 import { isRecord } from '../../../../base/record.js'
 
 export interface DevicePreferenceValues {
   readonly theme: 'light' | 'dark' | 'system'
   readonly language: 'zh' | 'en'
-  readonly density: 'comfortable' | 'compact'
+  readonly density: 'follow' | 'comfortable' | 'compact'
   readonly fontStyle: 'sans' | 'serif'
   readonly contentWidth: 'standard' | 'wide'
   readonly terminalTheme: 'follow' | 'manual'
@@ -64,7 +65,7 @@ export const DEVICE_PREFERENCE_KEYS = [
 export const DEVICE_PREFERENCE_OPTIONS = {
   theme: ['light', 'dark', 'system'],
   language: ['zh', 'en'],
-  density: ['comfortable', 'compact'],
+  density: ['follow', 'comfortable', 'compact'],
   fontStyle: ['sans', 'serif'],
   contentWidth: ['standard', 'wide'],
   terminalTheme: ['follow', 'manual'],
@@ -163,7 +164,7 @@ export function applyDevicePreferencesToRoot(
   }
   root.setAttribute('data-sage-theme-requested', read.value.requested.theme)
   root.setAttribute('data-sage-theme-effective', read.value.effectiveTheme ?? 'unknown')
-  root.setAttribute('data-sage-density', read.value.requested.density)
+  root.setAttribute('data-sage-density', resolveEffectiveDensity(read.value.requested.density, read.value.requested.style))
   root.setAttribute('data-sage-style', read.value.requested.style)
 }
 

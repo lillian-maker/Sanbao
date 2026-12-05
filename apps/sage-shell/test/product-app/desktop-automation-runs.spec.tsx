@@ -138,9 +138,15 @@ describe('automation run ledger (R11)', () => {
     vi.stubGlobal('fetch', fetcher)
     const container = await mount({ onBack: () => undefined })
     expect(container.querySelector('.automation-page .outstanding-feature')?.textContent)
-      .toBe('没加载出来，请重试。')
+      .toBe('自动化列表尚未读取。')
     expect(container.querySelector('.automation-runs-panel')).toBeNull()
     expect(fetcher).not.toHaveBeenCalled()
+    await click(control(container, '自动化页签 运行记录'))
+    expect(container.querySelector('.automation-page .outstanding-feature')?.textContent)
+      .toBe('自动化列表尚未读取。')
+    await click(control(container, '自动化页签 模板'))
+    expect(container.querySelector('.automation-page .outstanding-feature')?.textContent)
+      .toBe('先选用下面的跨境常用模板，快速建立定时巡检。')
   })
 
   it('names the stopped timer from the state value instead of assuming it runs', async () => {

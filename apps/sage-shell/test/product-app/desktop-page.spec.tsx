@@ -254,7 +254,7 @@ describe('T01 complete desktop visual structure and honest read states', () => {
     expect(document.activeElement).toBe(searchBtn)
 
     click(button(container, '账号与设置'))
-    const menu = node(container, '[role="menu"]')
+    const menu = node(container, '#sage-account-menu')
     expect(menu.querySelector('.sg-plan')).toBeNull()
     expect(menu.textContent).toContain('套餐状态：账户服务即将支持')
 
@@ -470,7 +470,7 @@ describe('T01 composer has no business write authority', () => {
     for (const label of ['自动化']) {
       click(button(container, label))
       expect(node(container, 'h1').textContent).toBe(label)
-      expect(node(container, '.outstanding-feature').textContent).toContain('没加载出来，请重试')
+      expect(node(container, '.outstanding-feature').textContent).toContain('自动化列表尚未读取')
       expect(node(container, 'aside').textContent).toContain('知识中心')
       click(button(container, '新任务'))
       expect(container.textContent).not.toContain('不止于编程')
@@ -541,7 +541,7 @@ describe('T01 desktop entry and token-only geometry', () => {
     expect(composerTextarea.maxHeight).toBe('240px')
     expect(getComputedStyle(node(container, '.composer-toolbar')).minHeight).toBe('37px')
     expect(SAGE_DESKTOP_CSS).not.toMatch(/#[0-9a-f]{3,8}\b|rgba?\(|hsla?\(|--[\w-]+\s*:|var\([^)]*,/i)
-    const names = ['canvas', 'sidebar', 'surface', 'raised', 'overlay', 'bubble', 'highlight', 'ink', 'muted', 'faint', 'quaternary', 'divider', 'divider-hairline', 'border', 'border-tertiary', 'brand-border', 'brand', 'focus', 'success', 'warning', 'danger', 'action', 'action-hover', 'action-pressed', 'action-text', 'brand-action', 'brand-action-hover', 'tag-text', 'disabled', 'disabled-text', 'accent', 'radius', 'shadow', 'spacing', 'motion', 'density-nav-item-padding', 'density-main-padding', 'density-card-padding', 'density-row-gap', 'density-control-min-height']
+    const names = ['canvas', 'sidebar', 'surface', 'raised', 'overlay', 'bubble', 'highlight', 'ink', 'muted', 'faint', 'quaternary', 'divider', 'divider-hairline', 'border', 'border-tertiary', 'brand-border', 'brand', 'focus', 'success', 'warning', 'danger', 'action', 'action-hover', 'action-pressed', 'action-text', 'brand-action', 'brand-action-hover', 'tag-text', 'disabled', 'disabled-text', 'accent', 'primary', 'primary-text', 'unread', 'unread-text', 'attachment', 'link', 'field-border', 'canvas-tertiary', 'radius', 'shadow', 'spacing', 'motion', 'density-nav-item-padding', 'density-main-padding', 'density-card-padding', 'density-row-gap', 'density-control-min-height']
     const tokens = Array.from(SAGE_DESKTOP_CSS.matchAll(/var\(--([\w-]+)\)/g), match => match[1])
     expect(tokens.length).toBeGreaterThan(0)
     for (const token of tokens) expect(names.map(name => `sage-${name}`)).toContain(token)
@@ -600,7 +600,7 @@ describe('T02 account entry reads the local-system bootstrap', () => {
     await enterTrialEntry(container)
     expect(node(container, '.account-row small').textContent).toBe('未登录')
     click(button(container, '账号与设置'))
-    const menu = node(container, '[role="menu"]')
+    const menu = node(container, '#sage-account-menu')
     expect(menu.textContent).toContain('账号：未登录')
     expect(menu.textContent).toContain('服务：已连接')
     expect(requests).not.toHaveBeenCalled()
@@ -790,7 +790,7 @@ describe('T02 account entry reads the local-system bootstrap', () => {
     await settle()
     expect(node(container, '.account-row small').textContent).toBe('身份状态未知')
     click(button(container, '账号与设置'))
-    const menu = node(container, '[role="menu"]')
+    const menu = node(container, '#sage-account-menu')
     expect(menu.textContent).toContain('身份状态未知')
     expect(menu.querySelector('button[aria-label="登录"]')).toBeNull()
     expect(menu.querySelector('button[aria-label="退出登录"]')).toBeNull()
@@ -1297,7 +1297,7 @@ describe('P7-O2 composer send readiness', () => {
     // the earlier local "not wired" answer would have left the user on the same screen.
     click(opener)
     const reopened = container.querySelector<HTMLElement>('[role="dialog"][aria-label="用量"]')!
-    click(button(reopened, '用量详情'))
+    click(button(reopened, '用量与账单'))
     expect(container.querySelector('[aria-label="用量与账单"]')).not.toBeNull()
     expect(container.querySelector('[role="dialog"][aria-label="用量"]')).toBeNull()
     // The page's only new call is the billing section's own GET read (/.sage/billing);
@@ -1316,16 +1316,17 @@ describe('P7-O2 composer send readiness', () => {
     // P03.list.empty: the honest empty state, not an empty task list. The card is a status
     // region carrying the full sentence; no task row may exist at all.
     const emptyCard = node(container, '.automation-page .outstanding-feature[role="status"]')
-    expect(emptyCard.textContent).toBe('没加载出来，请重试。')
+    expect(emptyCard.textContent).toBe('自动化列表尚未读取。')
     expect(container.querySelector('.automation-page li')).toBeNull()
     // The local/cloud scope filter is gone: there is only one automation store, so a scope
     // picker could only lie about where a draft lives.
     expect(container.querySelector('[aria-label="自动化筛选"]')).toBeNull()
-    // The three view tabs switch and each keeps the same honest empty card.
+    // The three view tabs switch; the static template guide stays on 模板, the other two say 尚未读取.
     for (const label of ['模板', '运行记录', '规则']) {
       click(button(container, `自动化页签 ${label}`))
       expect(node(container, `.automation-page [aria-label="自动化页签 ${label}"]`).getAttribute('aria-selected')).toBe('true')
-      expect(node(container, '.automation-page .outstanding-feature').textContent).toBeTruthy()
+      expect(node(container, '.automation-page .outstanding-feature').textContent)
+        .toBe(label === '模板' ? '先选用下面的跨境常用模板，快速建立定时巡检。' : '自动化列表尚未读取。')
     }
     expect(container.querySelector('.home-composer')).toBeNull()
 
@@ -1350,8 +1351,8 @@ describe('P7-O2 composer send readiness', () => {
     expect(form.querySelector('[aria-label="间隔分钟数"]')).not.toBeNull()
     // 取消 on a dirty form confirms the discard before closing; nothing is written either way.
     click(button(form, '取消'))
-    const discard = node(container, '[role="alertdialog"][aria-label="放弃未保存的自动化修改"]')
-    click(button(discard, '确认放弃自动化修改'))
+    const discard = node(container, '[role="alertdialog"]')
+    click(button(discard, '放弃修改'))
     expect(container.querySelector('[role="dialog"][aria-label="新建自动化"]')).toBeNull()
 
     click(button(container, '返回首页'))
@@ -2098,6 +2099,22 @@ describe('P7-O4 model label pre-read and P1 workspace deep links', () => {
     // 交付物/责任方是确认卡上的可编辑声明，默认值预填、用户可改。
     expect(node<HTMLInputElement>(card, 'input[aria-label="交付物"]').value).toBe('会话产出')
     expect(node<HTMLInputElement>(card, 'input[aria-label="责任方"]').value).toBe('Sage 助手（自动）')
+    const deliverableInput = node<HTMLInputElement>(card, 'input[aria-label="交付物"]')
+    const responsibilityInput = node<HTMLInputElement>(card, 'input[aria-label="责任方"]')
+    expect(deliverableInput.getAttribute('aria-required')).toBe('true')
+    expect(responsibilityInput.getAttribute('aria-required')).toBe('true')
+    expect(card.textContent).toContain('交付物（必填）')
+    expect(card.textContent).toContain('责任方（必填）')
+    expect(node(card, '#kickoff-fields-hint').textContent).toContain('每项最多 200 字')
+    expect(deliverableInput.getAttribute('aria-describedby')).toBe('kickoff-fields-hint')
+    writeInto(card, '交付物', '')
+    expect(deliverableInput.getAttribute('aria-invalid')).toBe('true')
+    expect(node(card, '#kickoff-fields-error').getAttribute('role')).toBe('alert')
+    click(button(card, '开始执行'))
+    await settle()
+    expect(calls.some((c) => c.url === '/.sage/draft/convert')).toBe(false)
+    writeInto(card, '交付物', '会话产出')
+    expect(card.querySelector('#kickoff-fields-error')).toBeNull()
     // 帧 04：确认卡出现后并行拉一次 kickoff-plan（本 mock 未接线 → 具名 unavailable，不阻塞卡片）。
     expect(calls.map((c) => c.url).filter((u) => u.startsWith('/.sage/draft'))).toEqual(['/.sage/draft/create', '/.sage/draft/update', '/.sage/draft/prepare-confirm', '/.sage/draft/kickoff-plan'])
     expect(calls.find((c) => c.url === '/.sage/draft/update')?.body).toEqual({ draftId: 'd1', fields: { goal: '帮我评估德国市场的进入机会', deliverable: '会话产出', responsibility: 'Sage 助手（自动）' } })

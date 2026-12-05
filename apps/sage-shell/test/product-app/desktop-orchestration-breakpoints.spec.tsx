@@ -38,6 +38,11 @@ describe('orchestration page (frames 21-22)', () => {
     expect(page.textContent).not.toContain('WakerFlow 七要素草稿')
   })
 
+  it('GUI-04-A: uses the shared PageHeader', () => {
+    const container = mount()
+    expect(container.querySelector('[aria-label="协作流程"] .sg-page-header')).not.toBeNull()
+  })
+
   it('offers save-as-Playbook only as a real write, and still no fabricated lane canvas', () => {
     const container = mount()
     const save = container.querySelector<HTMLButtonElement>('button[aria-label="存为协作流程"]')

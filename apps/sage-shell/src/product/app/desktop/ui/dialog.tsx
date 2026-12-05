@@ -16,6 +16,7 @@ export interface ModalProps {
   readonly label?: string
   readonly labelledBy?: string
   readonly className?: string
+  readonly backdropClassName?: string
   /** Selector for the element focused on open; defaults to an autoFocus child, then the first focusable element. */
   readonly initialFocus?: string
   /** Restore focus to the opener on unmount; false when the closer owns the next focus target. */
@@ -25,7 +26,7 @@ export interface ModalProps {
 
 /** BR-04: one modal shell over the existing `.sg-dialog-backdrop` / `.sg-dialog` rules.
  *  It owns focus entry, focus restore, Esc and a Tab loop; visuals stay in those classes. */
-export function Modal({ onClose, closeOnBackdrop = true, closeOnEsc = true, role = 'dialog', label, labelledBy, className, initialFocus, restoreFocus = true, children }: ModalProps): ReactNode {
+export function Modal({ onClose, closeOnBackdrop = true, closeOnEsc = true, role = 'dialog', label, labelledBy, className, backdropClassName, initialFocus, restoreFocus = true, children }: ModalProps): ReactNode {
   const boxRef = useRef<HTMLDivElement | null>(null)
   const closeRef = useRef(onClose)
   closeRef.current = onClose
@@ -46,6 +47,7 @@ export function Modal({ onClose, closeOnBackdrop = true, closeOnEsc = true, role
 
     const onKey = (event: KeyboardEvent): void => {
       if (event.key === 'Escape') {
+        if (event.isComposing) return
         if (escRef.current && stack[stack.length - 1] === token) {
           event.preventDefault()
           closeRef.current?.()
@@ -70,7 +72,7 @@ export function Modal({ onClose, closeOnBackdrop = true, closeOnEsc = true, role
     }
   }, [initialFocus, restoreFocus])
 
-  return <div className="sg-dialog-backdrop" onClick={(event) => {
+  return <div className={`sg-dialog-backdrop${backdropClassName === undefined ? '' : ` ${backdropClassName}`}`} onClick={(event) => {
     if (closeOnBackdrop && event.target === event.currentTarget) onClose?.()
   }}>
     <div ref={boxRef} role={role} aria-modal="true" tabIndex={-1}
@@ -90,20 +92,23 @@ export interface ConfirmDialogProps {
   /** `danger` starts focus on cancel and ignores backdrop clicks. */
   readonly variant?: 'standard' | 'danger'
   readonly busy?: boolean
+  readonly className?: string
+  readonly backdropClassName?: string
 }
 
 /** BR-04: the one confirmation shell. Callers supply the consequence copy; this component
  *  owns the danger focus rule and the shared action row. */
-export function ConfirmDialog({ title, message, confirmLabel, cancelLabel, onConfirm, onCancel, variant = 'standard', busy = false }: ConfirmDialogProps): ReactNode {
+export function ConfirmDialog({ title, message, confirmLabel, cancelLabel, onConfirm, onCancel, variant = 'standard', busy = false, className, backdropClassName }: ConfirmDialogProps): ReactNode {
   const titleId = useId()
-  return <Modal role="alertdialog" labelledBy={titleId} className="sg-confirm-dialog"
+  return <Modal role="alertdialog" labelledBy={titleId} className={`sg-confirm-dialog${className === undefined ? '' : ` ${className}`}`}
+    {...(backdropClassName === undefined ? {} : { backdropClassName })}
     initialFocus={variant === 'danger' ? '[data-role="cancel"]' : '[data-role="confirm"]'}
     closeOnBackdrop={variant !== 'danger'} onClose={onCancel}>
     <h2 id={titleId}>{title}</h2>
     {message === undefined ? null : <p className="sg-dialog-message">{message}</p>}
     <div className="sg-dialog-actions">
-      <Button data-role="cancel" variant="ghost" onClick={onCancel} disabled={busy}>{cancelLabel}</Button>
-      <Button data-role="confirm" variant={variant === 'danger' ? 'danger' : 'primary'} onClick={onConfirm} disabled={busy}>{confirmLabel}</Button>
+      <Button data-role="cancel" variant="ghost" aria-label={cancelLabel} onClick={onCancel} disabled={busy}>{cancelLabel}</Button>
+      <Button data-role="confirm" variant={variant === 'danger' ? 'danger' : 'primary'} aria-label={confirmLabel} onClick={onConfirm} disabled={busy}>{confirmLabel}</Button>
     </div>
   </Modal>
 }

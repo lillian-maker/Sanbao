@@ -4,7 +4,7 @@ import { createUnavailableFirstService } from '../src/appservice/composition.js'
 import { handleSageServiceRequest } from '../src/appservice/route-skeleton.js'
 import { createArtifactPreview, type PreviewContainer, type PreviewLoad } from '../src/main/matter/artifact-preview.js'
 import type { ArtifactRecord } from '../src/main/matter/artifacts.js'
-import { previewWindowChromeOptions, withWindowHeaderReserve } from '../src/main/shell/preview-window.js'
+import { previewWindowChromeOptions, previewBoundsFromSlot, withWindowHeaderReserve } from '../src/main/shell/preview-window.js'
 
 /**
  * Ticket 044 (US-205) at the module and route seams.
@@ -199,6 +199,21 @@ describe('the artifact window route (ticket 044)', () => {
     const unwired = createUnavailableFirstService(null, {})
     expect(await (await post({ action: 'open' }, unwired)).json()).toMatchObject({ code: 'artifact-window-unavailable' })
     expect(await (await post({ action: 'close' }, unwired)).json()).toMatchObject({ code: 'artifact-window-unavailable' })
+  })
+})
+
+describe('PREVIEW-01-F native bounds follow the measured renderer slot', () => {
+  it('converts CSS coordinates at real page zoom and clips to the content area, not window chrome', () => {
+    expect(previewBoundsFromSlot({ x: 268, y: 132, width: 512, height: 600 }, 2, { width: 1280, height: 900 }))
+      .toEqual({ x: 536, y: 264, width: 744, height: 636 })
+    expect(previewBoundsFromSlot({ x: 928, y: 148, width: 512, height: 700 }, 1, { width: 1440, height: 900 }))
+      .toEqual({ x: 928, y: 148, width: 512, height: 700 })
+  })
+  it('has no native overlay when the session slot is absent, empty, or malformed', () => {
+    const empty = { x: 0, y: 0, width: 0, height: 0 }
+    expect(previewBoundsFromSlot(null, 1, { width: 1440, height: 900 })).toEqual(empty)
+    expect(previewBoundsFromSlot({ ...empty, width: NaN }, 1, { width: 1440, height: 900 })).toEqual(empty)
+    expect(previewBoundsFromSlot({ x: 0, y: 120, width: 512, height: 0 }, 1, { width: 1440, height: 900 })).toEqual(empty)
   })
 })
 

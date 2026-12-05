@@ -1,11 +1,13 @@
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { randomBytes } from 'node:crypto'
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 
 import { createUnavailableFirstService } from '../src/appservice/composition.js'
 import { handleSageServiceRequest } from '../src/appservice/route-skeleton.js'
-import { createApprovals } from '../src/main/session/approvals.js'
+import { createApprovalGrantHooks, createApprovalGrantStore } from '../src/main/authority/approval-grants.js'
+import { createApprovals, type ApprovalsDeps } from '../src/main/session/approvals.js'
 
 /**
  * Ticket 041 (US-197~199) at the module and route seams.
@@ -27,7 +29,7 @@ afterEach(async () => {
   }
 })
 
-async function harness(options: { readonly sessions?: Record<string, string>, readonly paused?: boolean, readonly corruptBindings?: boolean, readonly onNewPending?: (event: { readonly matterRef: string, readonly requestId: string, readonly toolName: string, readonly reason: string | null }) => void, readonly onGrantScopes?: (input: { readonly scopes: readonly { readonly scope: string, readonly ref: string, readonly allowedOnce: boolean, readonly expiresAt: string | null }[], readonly matterRef: string, readonly requestId: string, readonly toolName: string }) => void, readonly grants?: import('../src/main/authority/approval-grants.js').ApprovalGrantStore, readonly workspaceRootOf?: (matterRef: string) => string | undefined } = {}) {
+async function harness(options: { readonly sessions?: Record<string, string>, readonly paused?: boolean, readonly corruptBindings?: boolean, readonly onNewPending?: (event: { readonly matterRef: string, readonly requestId: string, readonly toolName: string, readonly reason: string | null }) => void, readonly onGrantScopes?: ApprovalsDeps['onGrantScopes'], readonly grants?: import('../src/main/authority/approval-grants.js').ApprovalGrantStore, readonly workspaceRootOf?: (matterRef: string) => string | undefined } = {}) {
   const dir = await mkdtemp(join(tmpdir(), 'sage-approvals-'))
   cleanups.push(() => rm(dir, { recursive: true, force: true }))
   const bindingsFile = join(dir, 'sessions', 'bindings.json')
@@ -138,6 +140,55 @@ describe('the approvals store (ticket 041)', () => {
     expect(await h.store.answer({ matterRef: 'matter:never-sent', requestId: 'appr-1', outcome: 'rejected' })).toEqual({ state: 'refused', code: 'approval-no-session' })
   })
 
+  for (const toolName of ['mcp__kb_agent_qa__kb_ingest_propose', 'mcp__kb_agent_qa__mystery_op']) {
+    for (const allowedOnce of [true, false]) {
+      it(`keeps ${toolName} pending for a manual answer without a write grant, allowedOnce=${allowedOnce}`, async () => {
+        const notices: unknown[] = []
+        const h = await harness({
+          onNewPending: (event) => hooks.onApprovalPending(event),
+          onGrantScopes: (input) => hooks.onApprovalGrantScopes(input),
+        })
+        const file = join(h.dir, 'approvals', 'grants.v1')
+        const grants = createApprovalGrantStore({
+          file, now: () => '2026-10-03T12:00:00.000Z', nextId: () => 'manual-test', randomKey: () => randomBytes(32),
+        })
+        expect(grants.register({ scope: 'matter', ref: 'matter:1', allowedOnce: true, expiresAt: null, sourceRequestId: 'appr-old' })).not.toBeNull()
+        const before = await readFile(file)
+        const hooks = createApprovalGrantHooks({
+          grants, workspaceRootOf: () => '/ws/root', answer: (request) => h.store.answer(request),
+          deliver: (notice) => { notices.push(notice) },
+        })
+
+        h.approvalsResponses.push(pending(card({ toolName })))
+        const waiting = await h.store.read({ matterRef: 'matter:1' })
+        expect(waiting.pending).toHaveLength(1)
+        expect(waiting.receipts).toEqual([])
+        expect(notices).toHaveLength(1)
+        expect(h.calls.filter((call) => call.endpoint === 'session/approve')).toEqual([])
+        expect(await readFile(file)).toEqual(before)
+
+        const recorded = await h.store.answer({
+          matterRef: 'matter:1', requestId: 'appr-1', outcome: 'allowed-once',
+          grantScopes: [{ scope: 'connector', ref: 'kb_agent_qa', toolClass: 'write', allowedOnce, expiresAt: null }],
+        })
+        expect(recorded).toMatchObject({ state: 'recorded', receipt: { state: 'accepted', outcome: 'allowed-once' } })
+        expect(recorded).not.toHaveProperty('receipt.via')
+        expect(h.calls.filter((call) => call.endpoint === 'session/approve')).toEqual([
+          { endpoint: 'session/approve', payload: [{ requestId: 'appr-1', outcome: 'allowed-once' }] },
+        ])
+        expect(await readFile(file)).toEqual(before)
+
+        h.approvalsResponses.push(pending(card({ toolName, requestId: 'appr-2' })))
+        const next = await h.store.read({ matterRef: 'matter:1' })
+        expect(next.pending.map((entry) => entry.requestId)).toEqual(['appr-2'])
+        expect(notices).toHaveLength(2)
+        expect(h.calls.filter((call) => call.endpoint === 'session/approve')).toHaveLength(1)
+        expect(grants.list()).toHaveLength(1)
+        expect(await readFile(file)).toEqual(before)
+      })
+    }
+  }
+
   it('reports grant scopes once on an accepted answer — never on rejected or unconfirmed', async () => {
     const seen: Array<{ scopes: readonly { scope: string, ref: string, allowedOnce: boolean, expiresAt: string | null }[], matterRef: string, requestId: string, toolName: string }> = []
     const h = await harness({ onGrantScopes: (input) => { seen.push(input) } })
@@ -165,7 +216,7 @@ describe('the approvals store (ticket 041)', () => {
 
   it('marks a grant auto-answer on the receipt — the audit distinction', async () => {
     const h = await harness()
-    h.approvalsResponses.push(pending(card(), card({ requestId: 'appr-2', toolName: 'read_file' })))
+    h.approvalsResponses.push(pending(card({ toolName: 'read_file' }), card({ requestId: 'appr-2' })))
     await h.store.read({ matterRef: 'matter:1' })
     const granted = await h.store.answer({ matterRef: 'matter:1', requestId: 'appr-1', outcome: 'allowed-once', via: 'grant' })
     expect(granted).toMatchObject({ receipt: { via: 'grant' } })

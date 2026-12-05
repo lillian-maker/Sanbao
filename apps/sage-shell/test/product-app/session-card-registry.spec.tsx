@@ -120,6 +120,18 @@ describe('registry dispatch', () => {
     renderAnswer: (node) => createElement('div', { className: 'answer-stub' }, node.markdown),
   }
 
+  it('fallback delivery summary retains the success tone for accepted and locked verdicts', () => {
+    for (const verdict of ['accepted', 'locked'] as const) {
+      const node: Extract<ConversationNode, { kind: 'delivery-acceptance' }> = {
+        kind: 'delivery-acceptance', key: `delivery:${verdict}`, turn: 1,
+        view: { matterRef: 'm-1', summary: '1 份成果', verdict, items: [] },
+      }
+      const container = render(createElement('div', null, renderNode(node, ctx)))
+      expect(container.querySelector('.sage-delivery-card')?.getAttribute('data-tone')).toBe('success')
+      expect(container.querySelector('.sage-chat-card-head')?.textContent).toContain(verdict === 'accepted' ? '已验收' : '已锁定')
+    }
+  })
+
   it('dispatches every kind through renderNode', () => {
     const nodes = assembleConversation({
       executing: false,

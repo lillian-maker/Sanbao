@@ -23,6 +23,8 @@ import { readSessionWindowBag, writeSessionWindowBag } from '../settings/setting
 import { searchDesktop, SEARCH_MATCHED_FIELD_LABELS, type DesktopSearchOutcome, type DesktopSearchSessions } from './search.js'
 import { Modal } from '../ui/dialog.js'
 import { PageHeader } from '../ui/page-header.js'
+import { handleTablistKeyDown } from '../ui/tablist.js'
+import { TabPanel } from '../ui/tab-panel.js'
 
 /** BR-05: global search is an overlay over the current page, not a page replacement. */
 export function SearchOverlay({ onClose, ...search }: { readonly onClose: () => void } & Parameters<typeof SearchPage>[0]): ReactNode {
@@ -421,9 +423,10 @@ export function ExtensionsPage({ controller, initialTab, onKnowledgeChanged, onU
       </div>}
     />
     <div className="sg-toolbar page-tools extensions-install-row">
-      <div className="page-tabs" role="tablist" aria-label="扩展类型">
+      <div className="page-tabs" role="tablist" aria-label="扩展类型" onKeyDown={handleTablistKeyDown}>
         {EXTENSION_KINDS.map((label) => <button key={label} type="button" role="tab" aria-label={label}
-          aria-selected={kind === label} className={kind === label ? 'active' : ''}
+          id={`extensions-management-tab-${label}`} aria-controls="extensions-management-panel"
+          aria-selected={kind === label} tabIndex={kind === label ? 0 : -1} className={kind === label ? 'active' : ''}
           onClick={() => { setKind(label); setAdding(false); setAddMenuOpen(false); setAddNote(''); setDetail(null) }}>{label}
           <span className="extensions-count">{(() => {
             if (label === '插件' && pluginProjection !== null) return String(pluginProjection.totalCount)
@@ -478,6 +481,7 @@ export function ExtensionsPage({ controller, initialTab, onKnowledgeChanged, onU
         </div>}
       </div>
     </div>
+    <TabPanel id="extensions-management-panel" labelledBy={`extensions-management-tab-${kind}`}>
     {localFormOpen && kind !== '插件' && <section className="usage-card" aria-label={`登记本机${kind}`}>
       <h2>{`添加本机${kind}`}</h2>
       {kind === '技能' ? <div className="page-tools">
@@ -554,6 +558,7 @@ export function ExtensionsPage({ controller, initialTab, onKnowledgeChanged, onU
           })()
           : <div className="extensions-empty" role="status" data-reason={unavailableCode ?? 'extensions-store-unavailable'}>{extensionsUnavailableText(unavailableCode)}</div>}
       </>}
+    </TabPanel>
     {kind === '连接器' && adding
       ? <McpForm onClose={() => { setAdding(false); setEditingMcpServer(null); setMcpPrefillName(undefined) }}
         onSaved={refreshMcpCatalog} onDeleted={refreshMcpCatalog}

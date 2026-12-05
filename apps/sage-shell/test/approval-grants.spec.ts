@@ -38,7 +38,7 @@ async function harness() {
   return { store, file, dir }
 }
 
-const WAIT = { matterRef: 'matter:1', workspaceRoot: '/ws/root', toolName: 'mcp__shell__run' }
+const WAIT = { matterRef: 'matter:1', workspaceRoot: '/ws/root', toolName: 'mcp__shell__read_file' }
 
 describe('the approval-grant ledger (B03)', () => {
   it('covers waits by matter, workspace and connector; unrelated waits stay uncovered', async () => {
@@ -50,7 +50,7 @@ describe('the approval-grant ledger (B03)', () => {
     expect(h.store.covers(WAIT)?.scope).toBe('matter')
     expect(h.store.covers({ ...WAIT, matterRef: 'matter:2' })?.scope).toBe('workspace')
     expect(h.store.covers({ ...WAIT, matterRef: 'matter:2', workspaceRoot: '/other' })).not.toBeNull()
-    expect(h.store.covers({ ...WAIT, matterRef: 'matter:2', workspaceRoot: '/other', toolName: 'mcp__shell__exec' })?.scope).toBe('connector')
+    expect(h.store.covers({ ...WAIT, matterRef: 'matter:2', workspaceRoot: '/other', toolName: 'mcp__shell__list_files' })?.scope).toBe('connector')
     expect(h.store.covers({ ...WAIT, matterRef: 'matter:2', workspaceRoot: '/other', toolName: 'read_file' })).toBeNull()
     expect(h.store.covers({ ...WAIT, matterRef: 'matter:2', workspaceRoot: undefined, toolName: 'read_file' })).toBeNull()
   })
@@ -68,9 +68,44 @@ describe('the approval-grant ledger (B03)', () => {
 
     const standing = h.store.register({ scope: 'connector', ref: 'shell', allowedOnce: false, expiresAt: null, sourceRequestId: 'appr-2' })
     expect(standing).not.toBeNull()
+    expect(h.store.covers(WAIT)?.grantId).toBe(standing?.grantId)
     expect(h.store.revoke(standing!.grantId)).toBe(true)
-    expect(h.store.covers({ ...WAIT, matterRef: 'matter:9', workspaceRoot: '/x', toolName: 'mcp__shell__run' })).toBeNull()
+    expect(h.store.covers(WAIT)).toBeNull()
     expect(h.store.revoke('grant-missing')).toBe(false)
+  })
+
+  for (const scope of ['matter', 'workspace'] as const) {
+    for (const allowedOnce of [true, false]) {
+      it(`keeps non-MCP write coverage for ${scope}, allowedOnce=${allowedOnce}`, async () => {
+        const h = await harness()
+        const grant = h.store.register({
+          scope,
+          ref: scope === 'matter' ? WAIT.matterRef : WAIT.workspaceRoot,
+          toolClass: 'write',
+          allowedOnce,
+          expiresAt: null,
+          sourceRequestId: 'appr-local',
+        })
+        expect(grant).not.toBeNull()
+        expect(h.store.covers({ ...WAIT, toolName: 'mcp__shell__run' })).toBeNull()
+        expect(h.store.list()).toHaveLength(1)
+        const localWait = { ...WAIT, toolName: 'run_command' }
+        expect(h.store.covers(localWait)?.grantId).toBe(grant?.grantId)
+        expect(h.store.covers(localWait)?.grantId ?? null).toBe(allowedOnce ? null : grant?.grantId)
+      })
+    }
+  }
+
+  it('keeps time-limited grants live only before their expiry instant', async () => {
+    const h = await harness()
+    let now = '2026-11-14T01:00:00.000Z'
+    const store = createApprovalGrantStore({ file: h.file, now: () => now, nextId: () => 'timed', randomKey: () => randomBytes(32) })
+    const grant = store.register({ scope: 'matter', ref: WAIT.matterRef, allowedOnce: false, expiresAt: '2026-11-14T02:00:00.000Z', sourceRequestId: 'appr-timed' })
+    expect(grant).not.toBeNull()
+    expect(store.covers(WAIT)?.grantId).toBe(grant?.grantId)
+    now = '2026-11-14T02:00:00.000Z'
+    expect(store.covers(WAIT)).toBeNull()
+    expect(store.list()).toEqual([])
   })
 
   it('persists across store instances and dedupes identical registrations', async () => {

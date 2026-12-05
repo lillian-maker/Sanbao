@@ -7,6 +7,8 @@ import type { DesktopWorkspaceMutationOutcome } from './workspace/workspace-muta
 import type { Page } from './desktop-home-content.js'
 import { DEVICE_PREFERENCE_OPTIONS, DEVICE_PREFERENCE_OPTION_LABELS, type DevicePreferencePatch, type DevicePreferencesController } from './settings/device-preferences.js'
 import { Icon, SageBrandLogo, SageBrandMark } from './ui/icons.js'
+import { Modal } from './ui/dialog.js'
+import { MenuSurface } from './ui/menu-surface.js'
 import type { DesktopReadState } from './session/session-controller.js'
 import { DESKTOP_COPY } from './ui/copy-catalog.js'
 import { explainRefusal } from './ui/reason-copy.js'
@@ -142,7 +144,6 @@ export function AccountEntry({ account, navigate, preferences, diagnostics }: { 
   const root = useRef<HTMLDivElement>(null)
   const menu = useRef<HTMLDivElement>(null)
   const opener = useRef<HTMLButtonElement>(null)
-  const aboutCloseRef = useRef<HTMLButtonElement>(null)
   const close = () => { setOpen(false); setAppearanceOpen(false); setUpdateNote(null); opener.current?.focus() }
   const openAbout = () => {
     setOpen(false)
@@ -154,20 +155,10 @@ export function AccountEntry({ account, navigate, preferences, diagnostics }: { 
     opener.current?.focus()
   }
   useEffect(() => {
-    if (!aboutOpen) return
-    aboutCloseRef.current?.focus()
-    const handleKey = (event: globalThis.KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        event.preventDefault()
-        closeAbout()
-      }
-    }
-    document.addEventListener('keydown', handleKey)
-    return () => document.removeEventListener('keydown', handleKey)
-  }, [aboutOpen])
-  useEffect(() => {
     if (!open) return
-    menu.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus()
+    const first = menu.current?.querySelector<HTMLElement>('button:not([disabled]), select:not([disabled]), input:not([disabled])')
+    if (first !== undefined && first !== null) first.focus()
+    else menu.current?.focus()
     // Both pointerdown and click so a stale appearance submenu never survives an outside press.
     const outside = (event: Event) => {
       if (event.target instanceof Node && !root.current?.contains(event.target)) { setOpen(false); setAppearanceOpen(false) }
@@ -181,15 +172,7 @@ export function AccountEntry({ account, navigate, preferences, diagnostics }: { 
   }, [open])
   const keys = (event: KeyboardEvent) => {
     if (event.nativeEvent.isComposing) return
-    if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); close(); return }
-    if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return
-    const items = Array.from(menu.current?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:not([disabled])') ?? [])
-    if (!items.length) return
-    event.preventDefault()
-    const index = items.findIndex(item => item === document.activeElement)
-    const next = event.key === 'Home' ? 0 : event.key === 'End' ? items.length - 1
-      : (index + (event.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length
-    items[next]?.focus()
+    if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); close() }
   }
   const identity = account.read.kind === 'read'
     ? ({ 'signed-in': '已登录', 'signed-out': '未登录', pending: '登录中' } as const)[account.read.state.auth]
@@ -199,12 +182,12 @@ export function AccountEntry({ account, navigate, preferences, diagnostics }: { 
     : null
   return <div className="account-root" ref={root} onKeyDown={open ? keys : undefined}
     onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false) }}>
-    <button className="account-row" ref={opener} aria-label="账号与设置" title="账号与设置" aria-haspopup="menu"
+    <button className="account-row" ref={opener} aria-label="账号与设置" title="账号与设置" aria-haspopup="dialog"
       aria-expanded={open} aria-controls={open ? 'sage-account-menu' : undefined}
       onClick={() => { if (open) close(); else setOpen(true) }}>
       <span className="avatar" aria-hidden="true">S</span><span><strong>账号与设置</strong><small>{identity}</small></span><Icon name="down" size={16} />
     </button>
-    {open && <div className="small-menu account-menu sg-account-menu" id="sage-account-menu" ref={menu} role="menu" aria-label="账号菜单">
+    {open && <div className="small-menu account-menu sg-account-menu" id="sage-account-menu" ref={menu} role="dialog" aria-label="账号菜单" tabIndex={-1}>
       <div className="sg-account-profile">
         <span className="avatar sg-account-avatar" aria-hidden="true">S</span>
         <div>
@@ -217,17 +200,17 @@ export function AccountEntry({ account, navigate, preferences, diagnostics }: { 
         || account.read.state.identityFailure === 'identity-refresh-rejected')
         ? <p className="account-menu-status" role="status">会话自动续期失败，请重新登录。</p>
         : null}
-      {account.read.kind === 'read' && account.read.state.auth === 'signed-out' && <button type="button" className="sg-menu-item" role="menuitem" aria-label="登录"
+      {account.read.kind === 'read' && account.read.state.auth === 'signed-out' && <button type="button" className="sg-menu-item" aria-label="登录"
         disabled={account.busy} onClick={() => { void account.onAction('login') }}><Icon name="user" size={18} />登录</button>}
-      {account.read.kind === 'read' && account.read.state.auth === 'signed-in' && <button type="button" className="sg-menu-item" data-danger="true" role="menuitem" aria-label="退出登录"
+      {account.read.kind === 'read' && account.read.state.auth === 'signed-in' && <button type="button" className="sg-menu-item" data-danger="true" aria-label="退出登录"
         disabled={account.busy} onClick={() => { void account.onAction('logout') }}><Icon name="logout" size={18} />退出登录</button>}
-      {account.read.kind !== 'read' && <button type="button" className="sg-menu-item" role="menuitem" aria-label="重新读取账号状态"
+      {account.read.kind !== 'read' && <button type="button" className="sg-menu-item" aria-label="重新读取账号状态"
         disabled={account.busy} onClick={() => { void account.onRefresh() }}><Icon name="refresh" size={18} />重新读取账号状态</button>}
-      {account.read.kind === 'read' && account.read.state.auth === 'pending' && <button type="button" className="sg-menu-item" role="menuitem" aria-label="重新读取身份状态"
+      {account.read.kind === 'read' && account.read.state.auth === 'pending' && <button type="button" className="sg-menu-item" aria-label="重新读取身份状态"
         disabled={account.busy} onClick={() => { void account.onRefresh() }}><Icon name="refresh" size={18} />重新读取身份状态</button>}
-      <button type="button" className="sg-menu-item" role="menuitem" aria-label="外观" aria-haspopup="menu" aria-expanded={appearanceOpen}
+      <button type="button" className="sg-menu-item" aria-label="外观" aria-expanded={appearanceOpen} aria-controls="sage-account-appearance"
         onClick={() => setAppearanceOpen(value => !value)}><Icon name="theme" size={18} />外观<Icon name="right" size={16} /></button>
-      {appearanceOpen && <div className="small-menu appearance-menu" role="menu" aria-label="快捷外观">
+      {appearanceOpen && <div className="small-menu appearance-menu" role="group" aria-label="快捷外观" id="sage-account-appearance">
         {preferenceState.read.kind !== 'read'
           ? <p className="appearance-note" data-reason={preferenceState.read.code ?? 'device-preferences-unavailable'}>偏好暂时读不出来。</p>
           : QUICK_APPEARANCE_FIELDS.map((field) => <label key={field.key} className="appearance-field">
@@ -242,18 +225,17 @@ export function AccountEntry({ account, navigate, preferences, diagnostics }: { 
             </select>
           </label>)}
       </div>}
-      <button type="button" className="sg-menu-item" role="menuitem" aria-label="检查更新"
+      <button type="button" className="sg-menu-item" aria-label="检查更新"
         onClick={() => setUpdateNote(DESKTOP_COPY.shell.updateUnavailable)}><Icon name="refresh" size={18} />检查更新</button>
       {updateNote !== null && <p className="account-menu-status" role="status">{updateNote}</p>}
-      <button type="button" className="sg-menu-item" role="menuitem" aria-label="关于 Sage"
+      <button type="button" className="sg-menu-item" aria-label="关于 Sage"
         onClick={openAbout}><Icon name="info" size={18} />关于 Sage</button>
-      <button type="button" className="sg-menu-item" role="menuitem" aria-label="账号与设置页" onClick={() => { close(); navigate('账号与设置') }}><Icon name="settings" size={18} />账号与设置</button>
+      <button type="button" className="sg-menu-item" aria-label="账号与设置页" onClick={() => { close(); navigate('账号与设置') }}><Icon name="settings" size={18} />账号与设置</button>
     </div>}
-    {aboutOpen && <div className="sg-dialog-backdrop" onClick={closeAbout}>
-      <div className="sg-dialog sg-about" role="dialog" aria-modal="true" aria-labelledby="sage-about-title" onClick={event => event.stopPropagation()}>
-        <button ref={aboutCloseRef} type="button" className="icon-button sg-dialog-close" aria-label="关闭关于 Sage" onClick={closeAbout}>
-          <Icon name="close" size={18} />
-        </button>
+    {aboutOpen && <Modal className="sg-about" labelledBy="sage-about-title" onClose={closeAbout} restoreFocus={false}>
+      <button type="button" className="icon-button sg-dialog-close" aria-label="关闭关于 Sage" onClick={closeAbout}>
+        <Icon name="close" size={18} />
+      </button>
         <div className="sg-about-content">
           <SageBrandMark width={72} height={93} className="sg-about-mark" />
           <h2 id="sage-about-title">Sage</h2>
@@ -265,8 +247,7 @@ export function AccountEntry({ account, navigate, preferences, diagnostics }: { 
           <div className="sg-divider" />
           <p>Copyright © 2026 Sage</p>
         </div>
-      </div>
-    </div>}
+    </Modal>}
   </div>
 }
 
@@ -293,26 +274,37 @@ export function Sidebar({ page, navigate, account, preferences, workspaceId, wor
   const [wsRenameTitle, setWsRenameTitle] = useState('')
   const [wsDialogBusy, setWsDialogBusy] = useState(false)
   const [wsDialogNote, setWsDialogNote] = useState('')
-  const closeWsDialog = () => { setWsDialog(null); setWsDialogNote(''); setWsDialogBusy(false) }
-  useEffect(() => {
-    if (wsDialog === null) return
-    const onKey = (event: globalThis.KeyboardEvent) => { if (event.key === 'Escape' && !wsDialogBusy) closeWsDialog() }
-    document.addEventListener('keydown', onKey)
-    return () => document.removeEventListener('keydown', onKey)
-  }, [wsDialog, wsDialogBusy])
+  const closeWsDialog = () => {
+    const label = wsDialog?.label ?? null
+    setWsDialog(null); setWsDialogNote(''); setWsDialogBusy(false)
+    if (label !== null) {
+      const trigger = [...document.querySelectorAll<HTMLButtonElement>('button')]
+        .find(node => node.getAttribute('aria-label') === `工作区 ${label} 操作`)
+      trigger?.focus()
+    }
+  }
+  const focusSidebarControl = (label: string) => {
+    document.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)?.focus()
+  }
+  const focusWorkspaceTrigger = (label: string) => {
+    const trigger = [...document.querySelectorAll<HTMLButtonElement>('button')]
+      .find(node => node.getAttribute('aria-label') === `工作区 ${label} 操作`)
+    trigger?.focus()
+  }
   useEffect(() => {
     if (wsMenu === null) return
     const outside = (event: Event) => {
-      if (event.target instanceof Element && !event.target.closest('.sidebar-tree-workspace-row')) setWsMenu(null)
+      if (!(event.target instanceof Element)) return
+      if (event.target.closest('.sidebar-tree-ws-menu') !== null) return
+      const trigger = event.target.closest('[data-workspace-menu-key]')
+      if (trigger !== null && trigger.getAttribute('data-workspace-menu-key') === wsMenu) return
+      setWsMenu(null)
     }
-    const onKey = (event: globalThis.KeyboardEvent) => { if (event.key === 'Escape') setWsMenu(null) }
     document.addEventListener('pointerdown', outside)
     document.addEventListener('click', outside)
-    document.addEventListener('keydown', onKey)
     return () => {
       document.removeEventListener('pointerdown', outside)
       document.removeEventListener('click', outside)
-      document.removeEventListener('keydown', onKey)
     }
   }, [wsMenu])
   const submitWorkspaceMutation = async () => {
@@ -323,7 +315,12 @@ export function Sidebar({ page, navigate, account, preferences, workspaceId, wor
       ? { kind: 'rename', workspaceId: wsDialog.key, title: wsRenameTitle.trim() }
       : { kind: 'delete', workspaceId: wsDialog.key })
     setWsDialogBusy(false)
-    if (outcome.state === 'settled') { closeWsDialog(); return }
+    if (outcome.state === 'settled') {
+      setWsDialog(null); setWsDialogNote(''); setWsDialogBusy(false)
+      if (outcome.mutation.kind === 'rename') focusWorkspaceTrigger(outcome.mutation.title)
+      else focusSidebarControl('工作区')
+      return
+    }
     setWsDialogNote(outcome.state === 'refused'
       ? explainRefusal('无法修改工作区', outcome.code, '工作区没有改动。')
       : '还没收到确认结果，请刷新侧栏后再试，不要重复操作。')
@@ -342,26 +339,29 @@ export function Sidebar({ page, navigate, account, preferences, workspaceId, wor
   const [matterArchiveGround, setMatterArchiveGround] = useState<'completed' | 'stopped'>('completed')
   const [matterDialogBusy, setMatterDialogBusy] = useState(false)
   const [matterDialogNote, setMatterDialogNote] = useState('')
-  const closeMatterDialog = () => { setMatterDialog(null); setMatterDialogNote(''); setMatterDialogBusy(false) }
-  useEffect(() => {
-    if (matterDialog === null) return
-    const onKey = (event: globalThis.KeyboardEvent) => { if (event.key === 'Escape' && !matterDialogBusy) closeMatterDialog() }
-    document.addEventListener('keydown', onKey)
-    return () => document.removeEventListener('keydown', onKey)
-  }, [matterDialog, matterDialogBusy])
+  const focusMatterRow = (title: string) => {
+    const row = [...document.querySelectorAll<HTMLButtonElement>('button.sidebar-tree-matter')]
+      .find(node => {
+        const label = node.getAttribute('aria-label')
+        return label === title || label?.startsWith(`${title}，`) === true
+      })
+    row?.focus()
+  }
+  const closeMatterDialog = () => {
+    const title = matterDialog?.title ?? null
+    setMatterDialog(null); setMatterDialogNote(''); setMatterDialogBusy(false)
+    if (title !== null) focusMatterRow(title)
+  }
   useEffect(() => {
     if (matterMenu === null) return
     const outside = (event: Event) => {
       if (event.target instanceof Element && !event.target.closest('.sidebar-tree-matter-menu')) setMatterMenu(null)
     }
-    const onKey = (event: globalThis.KeyboardEvent) => { if (event.key === 'Escape') setMatterMenu(null) }
     document.addEventListener('pointerdown', outside)
     document.addEventListener('click', outside)
-    document.addEventListener('keydown', onKey)
     return () => {
       document.removeEventListener('pointerdown', outside)
       document.removeEventListener('click', outside)
-      document.removeEventListener('keydown', onKey)
     }
   }, [matterMenu])
   const openMatterMenu = (item: DesktopMatterListItem, event: { readonly clientX: number; readonly clientY: number; preventDefault: () => void }) => {
@@ -374,14 +374,16 @@ export function Sidebar({ page, navigate, account, preferences, workspaceId, wor
     })
     setMatterMoveOpen(false)
   }
-  const runWorkspaceBatch = (operation: 'pin' | 'unpin' | 'mark-read' | 'mark-unread', items: readonly DesktopMatterListItem[]) => {
+  const runWorkspaceBatch = (operation: 'pin' | 'unpin' | 'mark-read' | 'mark-unread', items: readonly DesktopMatterListItem[], label: string) => {
     setWsMenu(null)
+    focusWorkspaceTrigger(label)
     const targets = items.filter((item) => item.matterRef !== null).map((item) => item.matterRef as string)
     if (onMatterBatch !== undefined && targets.length > 0) void onMatterBatch(operation, targets)
   }
   const runMatterBatch = (op: 'pin' | 'unpin' | 'mark-read' | 'mark-unread') => {
     const menu = matterMenu
     setMatterMenu(null)
+    if (menu !== null) focusMatterRow(menu.title)
     if (menu !== null && onMatterAction !== undefined) void onMatterAction({ op, matterRef: menu.matterRef })
   }
   const openMatterDialog = (kind: 'rename' | 'archive') => {
@@ -396,6 +398,7 @@ export function Sidebar({ page, navigate, account, preferences, workspaceId, wor
   const pickMatterMove = (workspaceRef: string | null) => {
     const menu = matterMenu
     setMatterMenu(null)
+    if (menu !== null) focusMatterRow(menu.title)
     if (menu !== null && onMatterAction !== undefined) {
       void onMatterAction({ op: 'move', matterRef: menu.matterRef, workspaceRef, fromWorkspaceRef: menu.workspaceRef })
     }
@@ -408,7 +411,13 @@ export function Sidebar({ page, navigate, account, preferences, workspaceId, wor
       ? { op: 'rename', matterRef: matterDialog.matterRef, title: matterRenameTitle.trim() }
       : { op: 'archive', matterRef: matterDialog.matterRef, ground: matterArchiveGround })
     setMatterDialogBusy(false)
-    if (result.ok) { setMatterDialog(null); return }
+    if (result.ok) {
+      const nextTitle = matterDialog.kind === 'rename' ? matterRenameTitle.trim() : null
+      setMatterDialog(null)
+      if (nextTitle !== null) focusMatterRow(nextTitle)
+      else focusSidebarControl('全部任务')
+      return
+    }
     setMatterDialogNote(explainRefusal('操作没成功', result.code ?? 'unknown', '任务没有改动，请刷新侧栏核对。'))
   }
   // Frame 102: below 860 the sidebar is an icon rail; ⌘\ must widen it back to 256px. The page's
@@ -434,7 +443,7 @@ export function Sidebar({ page, navigate, account, preferences, workspaceId, wor
     const stamp = formatRelativeTime(item.updatedAt)
     const attnBadge = attentionBadgeForMatter(attention, item.matterRef)
     return <button type="button" key={item.itemId} className="sidebar-tree-matter" title={item.title}
-      aria-label={item.title} data-unread={item.unread ? 'true' : undefined}
+      aria-label={attnBadge === null ? item.title : `${item.title}，${attnBadge.label}`} data-unread={item.unread ? 'true' : undefined}
       disabled={!openable}
       onClick={openable ? () => {
         if (item.unread && item.matterRef !== null && onMatterAction !== undefined) {
@@ -443,6 +452,12 @@ export function Sidebar({ page, navigate, account, preferences, workspaceId, wor
         onOpenMatter(item.matterRef as string)
       } : undefined}
       onContextMenu={actionable ? (event) => openMatterMenu(item, event) : undefined}
+      onKeyDown={actionable ? (event) => {
+        if (event.key !== 'ContextMenu' && !(event.key === 'F10' && event.shiftKey)) return
+        event.preventDefault()
+        const rect = event.currentTarget.getBoundingClientRect()
+        openMatterMenu(item, { clientX: rect.left + 16, clientY: rect.top + 16, preventDefault: () => undefined })
+      } : undefined}
       onDoubleClick={actionable ? (event) => {
         if (!(event.target instanceof Element) || event.target.closest('.sidebar-tree-matter-title') === null) return
         setMatterRenameTitle(item.title)
@@ -562,7 +577,7 @@ export function Sidebar({ page, navigate, account, preferences, workspaceId, wor
                     : null}
                   {workspaceMutable
                     ? <button type="button" className="icon-button sidebar-tree-workspace-menu-btn" aria-label={`工作区 ${group.label} 操作`}
-                      aria-haspopup="menu" aria-expanded={wsMenu === group.key}
+                      aria-haspopup="menu" aria-expanded={wsMenu === group.key} data-workspace-menu-key={group.key}
                       onClick={() => { setWsMenu((current) => current === group.key ? null : group.key); setWsDialogNote('') }}><Icon name="more" size={16} /></button>
                     : null}
                 </div>
@@ -573,21 +588,22 @@ export function Sidebar({ page, navigate, account, preferences, workspaceId, wor
                   </div>
                   : null}
                 {wsMenu === group.key && workspaceMutable
-                  ? <div className="small-menu sidebar-tree-ws-menu" role="menu" aria-label={`工作区 ${group.label} 操作`}>
+                  ? <MenuSurface className="small-menu sidebar-tree-ws-menu" label={`工作区 ${group.label} 操作`}
+                      onClose={() => { setWsMenu(null); focusWorkspaceTrigger(group.label) }}>
                     {/* Figma 24 菜单序：取消置顶/编辑/全部已读/归档已完成/移除。置顶与已读项
                         只在投影里确有对应事实时出现；归档已完成需要逐任务的完成态判定，
                         matter 投影没有该字段——诚实省略，不用 lifecycle 冒充。 */}
                     {onMatterBatch !== undefined && group.items.some((item) => item.pinned)
                       ? <button type="button" className="sg-menu-item" role="menuitem"
-                          onClick={() => runWorkspaceBatch('unpin', group.items.filter((item) => item.pinned))}>取消置顶</button>
+                          onClick={() => runWorkspaceBatch('unpin', group.items.filter((item) => item.pinned), group.label)}>取消置顶</button>
                       : null}
                     <button type="button" className="sg-menu-item" role="menuitem" onClick={() => { setWsMenu(null); setWsRenameTitle(group.label); setWsDialog({ kind: 'rename', key: group.key, label: group.label }) }}>编辑工作区</button>
                     {onMatterBatch !== undefined && group.items.some((item) => item.unread)
                       ? <button type="button" className="sg-menu-item" role="menuitem"
-                          onClick={() => runWorkspaceBatch('mark-read', group.items.filter((item) => item.unread))}>全部标为已读</button>
+                          onClick={() => runWorkspaceBatch('mark-read', group.items.filter((item) => item.unread), group.label)}>全部标为已读</button>
                       : null}
                     <button type="button" className="sg-menu-item" role="menuitem" data-danger="true" onClick={() => { setWsMenu(null); setWsDialog({ kind: 'delete', key: group.key, label: group.label }) }}>移除工作区</button>
-                  </div>
+                  </MenuSurface>
                   : null}
                 {visible.map((item) => renderMatterRow(item))}
                 {groupItems.length > TREE_GROUP_VISIBLE
@@ -612,17 +628,21 @@ export function Sidebar({ page, navigate, account, preferences, workspaceId, wor
       </div>
     </nav>
     {wsDialog !== null
-      ? <div className="sg-dialog-backdrop" onClick={closeWsDialog}>
-        <div className="sg-dialog sidebar-ws-dialog" role="dialog" aria-modal="true" aria-label={wsDialog.kind === 'rename' ? '编辑工作区' : '移除工作区'} onClick={(event) => event.stopPropagation()}>
+      ? <Modal className="sidebar-ws-dialog" role={wsDialog.kind === 'delete' ? 'alertdialog' : 'dialog'}
+          label={wsDialog.kind === 'rename' ? '编辑工作区' : '移除工作区'}
+          onClose={closeWsDialog} restoreFocus={false}
+          closeOnBackdrop={wsDialog.kind !== 'delete' && !wsDialogBusy}
+          closeOnEsc={!wsDialogBusy}
+          initialFocus={wsDialog.kind === 'rename' ? 'input' : '[data-role="cancel"]'}>
           {wsDialog.kind === 'rename'
             ? <>
               <h2>编辑工作区</h2>
               <label className="sidebar-ws-field">名称
-                <input value={wsRenameTitle} maxLength={200} disabled={wsDialogBusy} autoFocus
+                <input value={wsRenameTitle} maxLength={200} disabled={wsDialogBusy}
                   onChange={(event) => setWsRenameTitle(event.target.value)} />
               </label>
               <div className="sidebar-ws-actions">
-                <button type="button" className="text-button" disabled={wsDialogBusy} onClick={closeWsDialog}>取消</button>
+                <button type="button" className="text-button" data-role="cancel" disabled={wsDialogBusy} onClick={closeWsDialog}>取消</button>
                 <button type="button" className="primary-button" disabled={wsDialogBusy || wsRenameTitle.trim() === '' || wsRenameTitle.trim() === wsDialog.label}
                   onClick={() => { void submitWorkspaceMutation() }}>保存</button>
               </div>
@@ -631,18 +651,18 @@ export function Sidebar({ page, navigate, account, preferences, workspaceId, wor
               <h2>移除工作区</h2>
               <p className="sidebar-ws-note">移除「{wsDialog.label}」的注册，不删除本机文件；其任务将归入「未关联工作区」。</p>
               <div className="sidebar-ws-actions">
-                <button type="button" className="text-button" disabled={wsDialogBusy} onClick={closeWsDialog}>取消</button>
+                <button type="button" className="text-button" data-role="cancel" disabled={wsDialogBusy} onClick={closeWsDialog}>取消</button>
                 <button type="button" className="primary-button" data-danger="true" disabled={wsDialogBusy}
                   onClick={() => { void submitWorkspaceMutation() }}>移除工作区</button>
               </div>
             </>}
           {wsDialogNote !== '' ? <p className="sidebar-ws-note" role="status">{wsDialogNote}</p> : null}
-        </div>
-      </div>
+        </Modal>
       : null}
     {matterMenu !== null
-      ? <div className="small-menu sidebar-tree-matter-menu" role="menu" aria-label={`任务 ${matterMenu.title} 操作`}
-          style={{ left: matterMenu.x, top: matterMenu.y }} onContextMenu={(event) => event.preventDefault()}>
+      ? <MenuSurface className="small-menu sidebar-tree-matter-menu" label={`任务 ${matterMenu.title} 操作`}
+          style={{ left: matterMenu.x, top: matterMenu.y }}
+          onClose={() => { setMatterMenu(null); focusMatterRow(matterMenu.title) }}>
           <button type="button" className="sg-menu-item" role="menuitem"
             onClick={() => openMatterDialog('rename')}>重命名</button>
           <button type="button" className="sg-menu-item" role="menuitem"
@@ -666,21 +686,24 @@ export function Sidebar({ page, navigate, account, preferences, workspaceId, wor
             : null}
           <button type="button" className="sg-menu-item" role="menuitem" data-danger="true"
             onClick={() => openMatterDialog('archive')}>归档任务</button>
-        </div>
+        </MenuSurface>
       : null}
     {matterDialog !== null
-      ? <div className="sg-dialog-backdrop" onClick={closeMatterDialog}>
-        <div className="sg-dialog sidebar-ws-dialog" role="dialog" aria-modal="true"
-          aria-label={matterDialog.kind === 'rename' ? '重命名任务' : '归档任务'} onClick={(event) => event.stopPropagation()}>
+      ? <Modal className="sidebar-ws-dialog" role={matterDialog.kind === 'archive' ? 'alertdialog' : 'dialog'}
+          label={matterDialog.kind === 'rename' ? '重命名任务' : '归档任务'}
+          onClose={closeMatterDialog} restoreFocus={false}
+          closeOnBackdrop={matterDialog.kind !== 'archive' && !matterDialogBusy}
+          closeOnEsc={!matterDialogBusy}
+          initialFocus={matterDialog.kind === 'rename' ? 'input' : '[data-role="cancel"]'}>
           {matterDialog.kind === 'rename'
             ? <>
               <h2>重命名任务</h2>
               <label className="sidebar-ws-field">名称
-                <input value={matterRenameTitle} maxLength={200} disabled={matterDialogBusy} autoFocus
+                <input value={matterRenameTitle} maxLength={200} disabled={matterDialogBusy}
                   onChange={(event) => setMatterRenameTitle(event.target.value)} />
               </label>
               <div className="sidebar-ws-actions">
-                <button type="button" className="text-button" disabled={matterDialogBusy} onClick={closeMatterDialog}>取消</button>
+                <button type="button" className="text-button" data-role="cancel" disabled={matterDialogBusy} onClick={closeMatterDialog}>取消</button>
                 <button type="button" className="primary-button" disabled={matterDialogBusy || matterRenameTitle.trim() === '' || matterRenameTitle.trim() === matterDialog.title}
                   onClick={() => { void submitMatterDialog() }}>保存</button>
               </div>
@@ -695,14 +718,13 @@ export function Sidebar({ page, navigate, account, preferences, workspaceId, wor
                   onChange={() => setMatterArchiveGround('stopped')} />已停止</label>
               </div>
               <div className="sidebar-ws-actions">
-                <button type="button" className="text-button" disabled={matterDialogBusy} onClick={closeMatterDialog}>取消</button>
+                <button type="button" className="text-button" data-role="cancel" disabled={matterDialogBusy} onClick={closeMatterDialog}>取消</button>
                 <button type="button" className="primary-button" data-danger="true" disabled={matterDialogBusy}
                   onClick={() => { void submitMatterDialog() }}>归档任务</button>
               </div>
             </>}
           {matterDialogNote !== '' ? <p className="sidebar-ws-note" role="status">{matterDialogNote}</p> : null}
-        </div>
-      </div>
+        </Modal>
       : null}
   </aside>
 }

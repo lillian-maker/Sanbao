@@ -5,7 +5,7 @@ module: sage-shell
 topic: chat-ui-ux-dynamic-surface
 status: stable
 created: 2026-11-30
-updated: 2026-11-30
+updated: 2026-12-06
 owner: self
 source: human+ai
 ---
@@ -13,7 +13,7 @@ source: human+ai
 # Sage Chat-UI / UX 与动态执行面全维度规格
 
 - 日期：2026-11-30
-- 状态：stable（规范与裁决已于 2026-11-30 签认，见 [ADR-0585](../adr/ADR-0585.md)；产品代码未改）
+- 状态：stable（规范于 2026-11-30 签认；实施状态按票据与 Note 分片登记，2026-12-05 的 GUI-05-A/B 由 [ADR-0611](../adr/ADR-0611.md) 限定）。
 - 方案文档：[全维度优化方案](../plans/2026-11-30-chat-ui-ux-dynamic-surface-plan.md)
 - 执行票据：[全维度执行票据](../plans/2026-11-30-chat-ui-ux-dynamic-surface-tickets.md)
 - 决策记录：[决策 Note](../notes/proposed/surface/2026-11-30-chat-ui-ux-dynamic-surface-upgrade.md)
@@ -76,9 +76,157 @@ source: human+ai
 | **Level 1 轻容器面** | 用户消息气泡、轮次状态条、成果卡、思考过程折叠卡、建议胶囊、排队窄条 | 背景 `--sage-bubble`（用户气泡）或 `--sage-raised`（状态条/成果卡）或 `--sage-surface`（建议胶囊）；单层边框 `1px solid var(--sage-border-tertiary)`；**禁止 `box-shadow`**；圆角：`14px`（用户气泡）、`10px`（状态条/成果卡）、`999px`（建议胶囊）。 |
 | **Level 2 语义行动面** | `Action Dock`（审批/澄清/估算/额度）、交付验收卡、内容审核卡、并行子任务卡、失败卡、模型排队卡 | 背景 `--sage-surface`；外框 `1px solid var(--sage-border)`；语义左色条 `border-left: 3px solid var(--sage-<role>)`（审批/排队=`warning`、失败=`danger`、澄清/审核=`brand`、验收通过=`success`）；顶带浅底 `background: color-mix(in srgb, var(--sage-<role>) 10%, var(--sage-surface))`；**仅 `Action Dock` 允许 `box-shadow: var(--sage-shadow)`**，主列卡片禁止叠阴影。 |
 
-### 3.3 深色模式与 6 套视觉风格对比度不变量
+### 3.2.1 GUI-05-A/B 呈现增量（2026-12-05）
 
-- 深色模式下，`--sage-warning`（`#9a5b13`）与 `--sage-success`（`#2e7d5b`）在 `--sage-surface`（`#1d2631`）上对比度低于 WCAG AA 4.5:1。**强制规则**：所有语义卡片的正文、标签、徽标文字在深色模式下必须消费 `--sage-ink` 或 `--sage-muted`（状态徽标底使用 `color-mix(in srgb, var(--sage-<role>) 18%, var(--sage-raised))`），严禁将 `--sage-warning` / `--sage-success` 直接作为深色背景小号字色；`--sage-danger`（深色为 `#f19b9b`）可用于警告/错误短标题。
+- `partialWarning` 的默认业务句由 `session-copy.ts` 唯一维护。有效待决项存在时说明当前请求仍保留；不存在时不作该承诺。诊断码保留于 `data-approval-warning`，不得拼进默认可见句。
+- Rail 与主列复用 `artifactKindLabel`，未知类型回退通用文件名。原始类型继续用于打开/预览等业务判断。
+- 轮次条继续使用 §6 的 32px 最小高度与 10px 圆角，长内容自然增高。普通 L1/L2 配方按上表；Dock 的阴影以当前 `--sage-shadow` 解析值为准，允许主题关闭阴影。
+- 不新增 token 或状态，不改按钮、禁用条件、回调参数、一次性授权、未知结果、装配/settling 或计时器。当前主题验证不能替代新 Figma 色板验证。
+- 验收需对编译后产品做 computed-style、逐场景非空覆盖、可见状态、真实页面缩放与键盘展开/焦点迁移检查；探针自身应有拒绝错误配方和缺覆盖的负例。
+- 左侧导航结构、专家切片、字体/密度与头像资源不变。实施证据见 [Note](../notes/implemented/surface/2026-12-05-chat-presentation-contract.md)。
+
+### 3.2.2 GUI-06-A 侧聊生命周期与覆层增量（2026-12-05）
+
+本条由 [ADR-0612](../adr/ADR-0612.md) 局部签认。只替代 §6 第 14 项的侧聊宽度与交互细则，不改变右栏、主列或左导航几何。实施与验收状态见 [Note](../notes/implemented/surface/2026-12-05-side-chat-lifecycle-overlay.md)。
+
+1. 状态属于现有 `DesktopSessionView`。按 `matterRef` 保存内存桶，按 `sideChatId` 保存草稿及编辑版本；busy、回看和诊断一起保留。关闭侧聊、Esc、关闭右栏只隐藏展示。同一 view 中切回旧事项可恢复；view 卸载、登出或重启不承诺恢复，不新增持久化。
+2. 请求捕获发起事项。迟到结果只更新原桶，不刷新新事项、不重新打开其抽屉。accepted 仅清除提交时编辑版本；修改后改回相同文本也不得被旧回执清除。refused/unknown 保留输入与现有核对语义；附带回读不得覆盖更新的主动回读。隐藏不解除在途互斥，不取消或重放请求。
+3. 侧聊使用右栏内非模态覆层，`role="dialog"`、`aria-modal="false"`。宽度随现行承载净宽，沿用桌面 300px rail 与现行窄窗最大宽规则，不另设固定 320px 侧聊。底层 Tab/预览仅在被覆盖时局部 inert，关闭后恢复；父页面不加全局遮罩、焦点陷阱或 body 锁滚。
+4. 两入口打开同一实例。菜单入口记录稳定“更多回复操作”按钮；重复打开也移入焦点。显式关闭在解除底层 inert 后恢复实际入口；入口消失则回退到当前事项的侧栏开关。事项切换自动关闭不夺焦点。Esc 只关闭焦点所属侧聊；IME 组词和已消费事件不触发关闭，Tab/Shift+Tab 可离开。外部点击不自动关闭。
+5. 右栏底层与侧聊内容分别滚动。侧聊标题/关闭控件不收缩，内容可滚动且抑制滚动链。输入与操作必须有可用面积、可滚动到达；不能用两次相同的零高度或 DOM 存在证明可用。关闭后保留底层 Tab、预览和滚动位置。
+6. 保持 create/send/read/return 的服务接口、请求参数、独立子会话身份、授权与未知结果语义。不修改审批、流式装配、主题、字体、头像或并行 `page.tsx`。
+7. 预览开启时的既有主列压缩缺陷单列 [DEF-GUI06-PREVIEW-01](../plans/2026-11-30-chat-ui-ux-dynamic-surface-tickets.md#def-gui06-preview-01--预览共存的既有布局阻塞)。本片核心通过不代表该组合可用；真实宿主执行、安装包与完整新主题也需独立证据。
+
+### 3.2.3 PREVIEW-01-F 共同几何与返回契约（2026-12-05）
+
+本条由 [ADR-0614](../adr/ADR-0614.md) 局部替代旧预览占位与自动选择预览 Tab 规则。成果首次 ready 的自动打开、版本与安全契约不变。实际验收状态见 [实施记录](../notes/implemented/surface/2026-12-05-preview-workface-geometry.md)。
+
+1. renderer 根据实际会话净宽容纳预览、打开时的右栏与可用主列。宽度不足或展开时切换为单一预览工作面。左导航的结构、分类、顺序、布局及既有响应规则不改。
+2. renderer 输出唯一 `data-preview-slot`。原生容器只读取自有 shell 的 slot，以页面 zoom 转换 CSS rect，再裁剪至窗口内容区。不得用窗口外框、固定 DIP 顶部高度或两套断点重复计算。
+3. 关闭/返回、展开/退出展开、独立窗口控件置于 slot 外的可换行控制区。不得依赖 DOM z-index 覆盖原生面。
+4. 单一工作面仅隐藏并 inert 底层正文和右栏，隐藏输入舱。会话 owner、Tab、侧聊状态与草稿不卸载。toolbar 承接控制时保留原 Tab；返回恢复同事项的可用焦点，不抢新事项焦点。
+5. resize、菜单或程序 zoom 后更新原生 bounds。无有效 slot 时隐藏原生面。关闭容器或主窗口须停止采样、清理监听器与本容器资源；晚到测量不可重新显示已销毁视图。
+6. 验收转换至同一坐标后检查原生面与导航、控制区、正文、右栏、输入舱的相交。单一工作面不要求隐藏正文非零；要求预览可用面积、可见返回控件、返回状态与窗口级真实命中。定向 DOM 点击、仅 renderer 截图、相同零几何或采集退出 0 都不是通过证据。
+7. 保留独立窗口的同版本零额外读取、成果 CSP/非特权边界、侧聊 API、审批与未知结果语义、主题和 3,600,000 B 预算。不增加 IPC、持久化或新的模态系统。
+
+### 3.2.4 GUI-06-B 回底控件与 GUI-07-S 交接证据（2026-12-05）
+
+本轮执行边界由 [ADR-0615](../adr/ADR-0615.md) 维护。前序预览与侧聊契约不重开。
+
+1. 回底控件不得遮挡正文、步骤、审批或输入舱。先用编译后的真实布局复现；以实际相交与命中确定根因，不按 sticky 字样直接判缺陷。
+2. 若阅读流内浮层产生遮挡，将现有按钮置于主列内独立非滚动行。仅在用户离开底部时显示；不得新增按钮、计时器、全局定位或业务状态。按钮保留原回底算法与键盘语义。
+3. 实窗检查长内容、宽窄窗、右栏开闭、真实200%缩放、动态出现与消失。按钮及焦点环完整可见；正文和输入舱不相交。回底后锚定恢复，不重复派发动作。单一预览工作面继续隐藏正文控件。
+4. GUI-07-S 必须经产品实际 SSE 客户端与缓冲逻辑进入 settling，再延迟耐久state使交接可观测。不能直接给组件传 `streamPhase='settling'`、改DOM属性或改文案替代状态源。
+5. 保存连续样本：终止前流文本、settling保留文本、耐久轮次到达、流节点消失且正式答案唯一。含延迟、断流、切事项及卸载的现有测试与实窗范围分别说明。未覆盖项明确记录；没有缺陷不改状态机。
+6. 验收与标准gate独立。MCP／审批由并行同事维护；其失败不允许改断言或扩大本片allowlist。主题、字体、密度、头像画质与原稿仍按独立签认推进。
+
+### 3.2.5 GUI-03-A1 当前主题同源（2026-12-05）
+
+局部决策由[ADR-0616](../adr/ADR-0616.md)维护。本片不晋升新Figma值。
+
+1. 当前生成CSS的实际级联是兼容基线。resolver须返回相同最终值；不以旧resolver值反改真实界面。
+2. 浅色风格覆盖、深色表面回落、风格action与白字覆盖、旧dark组合保持现状。CSS与resolver复用同一角色决策，不能各维护另一套深色合并规则。
+3. 设置的每张风格卡仅示意该卡对应风格与所选明暗；首启的浅/深/system示意使用所选风格。system示意保留双栏，不制造第三套主题。未读取有效偏好时不显示虚构权威状态。
+4. 只为示意设置局部视觉值。保存、取消、拒绝后的恢复、旧dark读写、首启保存时机与system观测保持现有契约；不改导航几何、字体、密度、头像或数据协议。
+5. 改前与改后逐角色computed值相同；5风格×2外观、旧dark兼容、unknown/system回落单列。预览须与同源role匹配，不能只查data属性。
+6. 对比度仪器必须保留。若同源化暴露既有CSS对比度失败，将其列为A2视觉修复前置，不改断言或调色求绿；本片不能宣称全量可访问性达标。
+7. 定向测试、实际构建、设置与首启实窗、标准gate分别给证据。安装、真实MCP业务和gate:full不属本片；没有对应授权不执行。
+
+### 3.2.6 GUI-03-A2-PRE 准入分析（2026-12-05）
+
+本条只批准分析与执行边界，由[ADR-0617](../adr/ADR-0617.md)承接。盘点与结果只在[准入记录](../notes/implemented/surface/2026-12-05-ui-next-admission.md)维护，不晋升目标色板。
+
+1. 逐项登记来源JSON pointer、节点、paint摘要、roleScope、候选token、消费位置与待裁决项。反向列出全部现行token的来源缺口；候选关系不得标为已批准映射。
+2. 原始提取JSON是采样数值唯一来源。当前resolver输出仅作兼容快照，不用于反推Figma值。
+3. 外框、chip、徽标等局部paint不能自动提升为全局表面、导航选中底或焦点角色。action与brand-action、正文与按钮文字必须按实际消费者成对核对。
+4. 缺danger、交互态、嵌套表面或派生规则时保留现有实现；不得借分析授权补色或放宽对比度断言。
+5. 字体许可/字形/具体组件形状、默认密度请求态/effective模型、头像源/编码/画质/投递各自准入。不以成品哈希不同否定压缩血缘，不以估算情景声称全部编码方案不可行。
+6. 本片不改产品、偏好、左导航、对端page.tsx、MCP、资源或IPC。分析数据可在drafts保存；正式流程必须说明其本机依赖，不冒充干净克隆闭包。
+7. 验收要求来源集合与反向集合精确完整、每项有状态/owner、链接可达、原始输入与受保护文件哈希不变。测试、构建、实窗与标准gate按本次实际执行分别报告，不沿用前序数字。
+
+### 3.2.7 GUI-03-A2 获准颜色的限定用途接线（2026-12-05）
+
+用户签认角色用途与缺失状态规则。[ADR-0618](../adr/ADR-0618.md)记录局部决策；[实施记录](../notes/implemented/surface/2026-12-05-theme-a2-scoped-paints.md)维护验收。§3.2.5的输出不变要求仅指A1历史基线，本片仅改变获准角色。
+
+1. 5风格×浅深的来源按节点、属性和值锁定。14个来源角色接线；外框border、selectionMark与selectedSurface共30项缺少明确消费者，继续延期。不声称170项全部接线。
+2. 全局仅更新canvas、sidebar、ink、muted、success、warning。主按钮、未读徽标、附件chip、链接、输入框描边与画布三级文字使用限定用途token；旧action、brand-action、accent、focus、faint与嵌套表面保留。
+3. 默认主按钮背景与文字成对改变。缺hover/pressed/disabled来源的状态保留原选择器的完整旧配对；搜索按钮不得继承新默认文字到旧bubble底。保留既有对比度偏差，不调色或放宽断言求绿。
+4. 画布三级文字只用于首页画布上的kicker。最终高特异性规则必须消费该角色。输入框stroke不得提升为全局focus光环；附件chip不得提升为全部卡片背景。
+5. CSS、resolver与设置/首启示意同源。missing/unknown依据系统媒体回落，但不修改effective观测。旧dark两种明暗组合保持原外观，偏好读写与保存取消不变。
+6. 来源值、兼容快照、文本对比度和最终级联分别断言。实窗覆盖搜索hover/active/disabled、最终首页选择器、设置逐卡滚动与200%缩放；报告受控组件与实际业务的区别。
+7. 不改导航结构、对端page.tsx、MCP、IPC、字体、形状、密度与头像。预算保持3,600,000 B。构建、专项实窗、外围回归和标准gate各自提供真实结果。
+
+### 3.2.8 GUI-03-C 默认密度与旧偏好兼容（2026-12-06）
+
+状态：已签认并实施收口（2026-12-06）。[ADR-0619](../adr/ADR-0619.md) 记录请求态模型与初始映射表。实施与验收见 [Note](../notes/implemented/surface/2026-12-06-gui-03-c-density-follow.md)。
+
+1. 请求密度增加第三值 `follow`。有效密度仍只有 `comfortable | compact`。`follow` 按唯一映射表解析为具体密度。显式 `comfortable/compact` 优先。旧 `dark` 风格使用 `sage` 的映射。
+2. 映射表 `STYLE_DEFAULT_DENSITY` 是唯一事实家。初始准入值如下。任何风格改 `compact` 必须另附节点或设计证据，并单独签认。不得猜值。
+
+| 风格 | 初始默认密度 |
+| --- | --- |
+| `sage` | `comfortable` |
+| `sharp-electric` | `comfortable` |
+| `fashion-editorial` | `comfortable` |
+| `comfortable-legible` | `comfortable` |
+| `minimal-focus` | `comfortable` |
+| `dark`（旧兼容） | `comfortable` |
+
+3. 旧 `sage.preferences.v2` 记录中的 `comfortable/compact` 一律视为显式覆盖。读取原样保留。不迁移。不重写。缺失记录默认 `follow`。非法值沿用现有逐字段回退规则。`readState` 三态语义不变。
+4. 存储壳版本保持 `sage.preferences.v2`，只增加枚举值。旧版本把 `follow` 按其旧默认 `comfortable` 应用。旧版本后续保存可能写回 `comfortable`。降级只丢失跟随标记，其他八项保留。新版本读取旧记录时显式值不变。
+5. root `data-sage-density` 只投有效两值。请求值只经 `device-preferences` GET 的 `requested.density` 暴露。`bootstrap` 的 `display.density` 投有效值。其封闭两值 DTO 不变。不新增 IPC 或 DTO 字段。
+6. 设置页增加“跟随风格”选项。`follow` 下切换风格即时刷新有效密度预览。显式覆盖后切换风格不改变密度。保存回读仍是唯一权威。POST 回执不得直接改 UI。
+7. 不改导航结构、既有两档密度 token 含义、业务组件结构、颜色、字体与头像。不把响应式断点当作密度来源。
+8. 验收必须覆盖：无记录、旧 v2 `comfortable`、旧 v2 `compact`、旧版本不可读记录、仅改 `style`、保存其他偏好、显式覆盖、恢复跟随、非法值、存储拒绝、降级回退。读盘、严格校验、bootstrap、DOM 与持久化必须给出同一结果。映射表、resolver 与 root 属性须有独立断言。
+
+### 3.2.9 GUI-03-B 字体与形状准入（2026-12-06）
+
+状态：已签认并实施收口（2026-12-06）；证据准备完成；用户决定先不引入字体；生产替换未批准。[ADR-0620](../adr/ADR-0620.md) 记录字体身份、作用域、证据门与形状边界。
+
+1. 字体身份目标采用观察映射。旧 `dark` 使用 `sage` 的字体。Syne 不进入准入。
+
+| 风格 | 拉丁目标 | 中文 |
+| --- | --- | --- |
+| `sage` | Manrope | Noto Sans SC |
+| `sharp-electric` | Space Grotesk | Noto Sans SC |
+| `fashion-editorial` | Manrope（观察值；Syne 未准入） | Noto Sans SC |
+| `comfortable-legible` | Atkinson Hyperlegible | Noto Sans SC |
+| `minimal-focus` | Geist | Noto Sans SC |
+| `dark`（旧兼容） | Manrope（同 `sage`） | Noto Sans SC |
+
+2. 逐风格拉丁字体只用于品牌与展示角色。正文、控件、表单和 Chat 正文保持系统字体优先栈（[ADR-0575](../adr/ADR-0575.md) D3）。全 UI 字体另立决策。
+3. 每个新字体逐项通过证据门：许可文件、字重范围、拉丁子集配方、中文回退、sealed 离线资产、真实加载、实测字节。全部通过前不新增或替换生产字体。
+4. 预算上限保持 3,600,000 B。当前余量 319,469 B。字体与头像共享该预算。每个字体按实测子集字节计入。不提高上限，不用头像预算补贴字体。
+5. 形状契约沿用 §3.3。新增字面圆角只能取 6 / 10 / 14 / 999。风格差异只经 `--sage-radius`。不批量替换 14px，不改专家目录 SUI-11、Chat 10px、胶囊 999 与头像现值。
+6. 矩阵 `geometry` 是矩阵呈现证据，不是组件规格。不得把 `matrixOuterRadius`、`buttonRadius`、`composerRadius`、`chipRadius` 批量映射到产品组件。逐组件风格圆角需要直接组件节点证据与独立签认。
+7. 本片先做准入与证据准备。字体文件通过逐字体门后，再请求生产替换签认。形状没有直接组件节点时保持现状。
+8. 证据准备结果：Space Grotesk 与 Geist 通过 400/500/600 与真实加载；Atkinson Hyperlegible 仅 400，未通过；Atkinson Hyperlegible Next 通过 400/500/600，但属于不同家族，需要身份签认。品牌/展示位当前几乎没有拉丁文本。逐字体生产替换与作用域扩展另行签认。证据见[准入记录](../notes/proposed/surface/2026-12-06-gui-03-b-font-shape-admission.md#证据准备结果2026-12-06)。
+9. 2026-12-06 用户决定先不引入字体。当前 Manrope 与 Noto Sans SC 保持。身份与证据保留。生产替换与作用域扩展不在本阶段。
+
+### 3.2.10 GUI-04 组件家族与页头切片（2026-12-06）
+
+状态：已签认并实施收口（GUI-04-A、B1、B2，2026-12-06）。GUI-04-C 审计完成；F02、F04 与 F07 全部修复。侧栏 S1 与 S2 已实施。[ADR-0621](../adr/ADR-0621.md) 记录分母、家族边界与首片范围；[ADR-0622](../adr/ADR-0622.md) 与 [ADR-0623](../adr/ADR-0623.md) 记录侧栏 S1/S2。
+
+1. 分母取当前代码：17 个顶层页面、2 个入口、15 个设置 pane。`协作` 归 `全部任务`。工作区详情、扩展详情、专家资料、搜索覆层、预览与侧聊是子视图，不单独计数。
+2. 家族注册沿用 F01–F08。专家目录归 SUI-11。Chat 复合组件归正式 Chat 规格。空间画布与系统承载不在本片。
+3. 首片 GUI-04-A 只做 F01：专家团队、专家协作网络、编排视图、新建专家迁到共享 `PageHeader`。保留标题、副标题、返回动作、`aria-label` 与内容宽度。
+4. GUI-04-B 后续只做 F08：设置、知识、自动化与市场自写弹窗迁到共享 `Modal/ConfirmDialog`，补焦点进入、Esc、焦点恢复与 Tab 循环。不重做视觉。
+5. GUI-04-C 后续只做 F02/F04/F07 审计与定向修复。不批量重写原生表单控件、按钮类名或 Tab。
+6. 不改导航、对端 `page.tsx`、Chat/SUI-11、MCP、IPC、基座与门禁豁免。不改形状与字面圆角。标准页 1040/1480 与 Chat 780/1080 职责不变。
+7. 本片不声称 GUI-04 全部完成。A、B、C 分别独立验收。
+8. GUI-04-A 已实施：4 个顶层页面使用共享 `PageHeader`。标题、副标题、返回动作、`aria-label` 与内容宽度保持。定向 41/41、实窗 40/40、标准 gate 66/66。记录见[实施记录](../notes/implemented/surface/2026-12-06-gui-04-a-page-header.md)。
+9. GUI-04-B1 已实施：快捷键编辑、模型表单与放弃确认迁到共享 `Modal/ConfirmDialog`。共享 Modal 新增 `backdropClassName`，ConfirmDialog 新增 `className`/`backdropClassName`，Escape 增加输入法守卫。设置弹窗保留既有宽度、背景与无入场动画。定向 159/159、实窗 15/15、标准 gate 66/66。记录见[实施记录](../notes/implemented/surface/2026-12-06-gui-04-b1-settings-dialogs.md)。GUI-04-B2（知识/自动化）与侧栏弹窗未开始。
+10. GUI-04-B2 已实施：创建知识库、创建外部 MCP 知识库、沉淀知识卡片与自动化表单迁到共享 `Modal`；自动化未保存确认迁到 `ConfirmDialog`。移除重复遮罩包装；`.sg-dialog.knowledge-dialog`/`.automation-dialog` 保留 auto 宽度；MCP 初始焦点改为稳定的名称输入。市场安装确认与 MCP 表单保持内联。定向 234/234、实窗 13/13、标准 gate 66/66。记录见[实施记录](../notes/implemented/surface/2026-12-06-gui-04-b2-knowledge-automation-dialogs.md)。GUI-04-C 与侧栏弹窗未开始。
+11. GUI-04-C 审计完成：F02 发现 13 个真实 Tab 组缺 roving tabIndex、方向键与 `aria-controls`；F04 发现 6 个属性级必填/错误关联缺口；F07 发现 6 个 undefined slot 被画成空态或不可用。F07-01（本机 token 上限未读时仍可编辑空输入并保存，可清空已存值）已修复。记录见[C 审计](../notes/proposed/surface/2026-12-06-gui-04-c-audit.md)与[C1 实施](../notes/implemented/surface/2026-12-06-gui-04-c1-local-token-limits.md)。
+12. GUI-04-C2 已实施：共享 `handleTablistKeyDown` 接线 11 个真实 Tab 组，补 ArrowLeft/ArrowRight/Home/End 与 roving `tabIndex`；新增 `ui/tab-panel.tsx`，11 组补 `id`/`aria-controls` 与 `tabpanel` 包装；MCP 表单改用 `SegmentedControl`。键盘定向 236/236、实窗 19/19；panel 定向 235/235、实窗 32/32；两次标准 gate 均 66/66。记录见[实施记录](../notes/implemented/surface/2026-12-06-gui-04-c2-tablist-keyboard.md)。
+13. GUI-04-C3 已实施：F04 六处属性级修复。MCP 表单 notice 加 `role`/`id` 与字段关联；新建专家、模型表单、收件三组表单、自动化间隔与首页开工卡补必填语义、错误关联与阻塞说明。定向 266/266、实窗 22/22、标准 gate 66/66。记录见[实施记录](../notes/implemented/surface/2026-12-06-gui-04-c3-form-attributes.md)。
+14. GUI-04-C4 已实施：F07 剩余五处拆出「未读取」状态。全部任务、自动化、知识库列表、产物资产与修改草稿在 slot 缺席时只显示「尚未读取」，不带原因码、重试或空态动作；读取失败与真实空态保持原分支。定向 314/314、实窗 10/10（工作区文件页因隔离根无工作区未到达）、标准 gate 66/66。记录见[实施记录](../notes/implemented/surface/2026-12-06-gui-04-c4-never-read-states.md)。GUI-04-C 的 F02/F04/F07 全部收口；侧栏弹窗仍是独立范围。
+15. GUI-04 S1 已实施：侧栏 3 个模态外壳、5 种模式迁到共享 `Modal`。关于、编辑/移除工作区、重命名/归档任务获得焦点进入、Tab 循环、共享 Escape 栈与显式回焦；危险操作使用 `alertdialog` 与取消初始焦点。工作区菜单外部点击与外观 select 方向键两项缺陷同片修复。定向 306/306、实窗 13/13、标准 gate 66/66。记录见[实施记录](../notes/implemented/surface/2026-12-06-gui-04-s1-sidebar-dialog-contract.md)。
+16. GUI-04 S2 已实施：账号弹层改非模态 `dialog`，快捷外观改 disclosure。工作区与任务命令菜单保留 `menu` 并接入共享 `MenuSurface`；任务菜单补 Shift+F10 打开。用量弹层补容器焦点、document Escape 与 `aria-controls`。关注区修 `listitem` 覆盖、名称重复与行卸载回退；任务行名称并入关注状态。定向 285/285、实窗 13/13、标准 gate 66/66。记录见[实施记录](../notes/implemented/surface/2026-12-06-gui-04-s2-sidebar-menus.md)。侧栏 GUI-04 范围全部完成。
+
+### 3.3 深色模式与五套视觉风格（旧 dark 兼容另列）
+
+- A2前的深色模式（旧dark兼容仍保留）中，`--sage-warning`（`#9a5b13`）与 `--sage-success`（`#2e7d5b`）在 `--sage-surface`（`#1d2631`）上对比度低于 WCAG AA 4.5:1。A2批准风格的当前值与范围由[§3.2.7](#327-gui-03-a2-获准颜色的限定用途接线2026-12-05)维护，不以这里的历史常量回写。**强制规则**：所有语义卡片的正文、标签、徽标文字在深色模式下必须消费 `--sage-ink` 或 `--sage-muted`（状态徽标底使用 `color-mix(in srgb, var(--sage-<role>) 18%, var(--sage-raised))`），严禁将 `--sage-warning` / `--sage-success` 直接作为深色背景小号字色；`--sage-danger`（深色为 `#f19b9b`）可用于警告/错误短标题。
 - 所有胶囊按钮、选项卡与卡片圆角在 `fashion-editorial`（`radius: 3px`）、`sharp-electric`（`radius: 18px`）、`minimal-focus`（`radius: 7px`）、`comfortable-legible`（`radius: 12px`）下保持可读：卡片级用 `var(--sage-radius)` 或 `10px/14px` 阶梯，控件固定 `6px`，徽标与胶囊固定 `999px`。
 
 ### 3.4 图标、栅格与交互微反馈清零清单
@@ -176,7 +324,7 @@ export type ConversationNodeKind =
 | 11 | **失败卡 (`failure`) & 模型排队卡** | — | 失败卡：Level 2（`danger` 左色条），每回合最多 1 张，使用 `session-copy.ts` `failureCopy(code)` 给出一句人话与合法动作（C3 `unknown` 仅 `核对一下`；C4 `reply.actions` 含 retry 才给 `重试`；模型类给 `去设置模型`）。模型排队卡合并进运行中状态区或 Dock 上方轻提示（「模型响应较慢，正在自动重连第 N 次…」） | 点击动作执行重试/核对/跳转设置 | 原始 `endError.message`、`provider`、`failureCode` 进卡底「技术详情 ▸」 |
 | 12 | **后续建议胶囊 (`suggestions`)** | `681:2`, `2273:2` | Level 1 水平可折行胶囊（圆角 `999px`，`1px solid var(--sage-border)`）：2–3 条 ≤ 24 字业务下一步建议 | 点击填入输入框草稿（不覆盖已有非空文本，不自动发送）；`incomplete` 回合、关闭偏好或请求失败时静默不显示 | — |
 | 13 | **底部精简输入舱 + 排队条 + 条件提示条** | `633:2`, `684:2` | 常规仅展示：`输入框` + `专家`（仅首轮可选，锁定后只读）+ `资料` + `附件(含数量角标)` + 发送四态（发送/加入队列/停止/继续，运行输入时副按钮 `插话`）；输入舱上方紧贴紧凑排队/待继续条（支持行内编辑/移除）与单行条件提示条（容量 ≥ 80% / 暂停带附件 / 超长 / 本机 token 上限告警）；右下 `⋯` 打开「高级」弹层收容模型、上下文环、缓存、压缩读数 | `/` 呼出双分组斜杠指令菜单；拖拽/粘贴文件走既有 `adopt -> upload -> stored` 链；`Enter` / `⌘Enter` 遵守中文输入法组字锁 | 模型名、KV 缓存命中率、压缩释放量全部留在「高级」弹层内 |
-| 14 | **右栏 6-Tab 工作区 + 侧聊覆层** | `683:2`, `653:2` | 固定宽 `320px`（`< 1100px` 变浮层抽屉），Tab 严格 ≤ 6：`进度`、`成果`、`资料`、`参与者`（有真实参与者才出）、`浏览器`（opt-in 才出）、`当前打开成果预览`；`进度` 顶部显示跨轮状态条，底部折叠 `技术详情 ▸`（终端 / 后台任务 / 运行档案 / 协作流程）；侧聊 (`653:2`) 为从消息「更多 → 侧聊」或右栏呼出的覆层抽屉，不占 Tab 槽位 | 会话首次出现 `ready` 成果自动打开预览一次；侧聊内支持新建、多轮对话与显式「带回主会话」（C6） | 终端、任务、档案、编排均保留真实只读入口，但默认折叠 |
+| 14 | **右栏 6-Tab 工作区 + 侧聊覆层** | `683:2`, `653:2` | 右栏几何沿用现行实现；侧聊承载宽度与交互以 [§3.2.2](#322-gui-06-a-侧聊生命周期与覆层增量2026-12-05) 的局部修订为准。Tab 严格 ≤ 6：`进度`、`成果`、`资料`、`参与者`（有真实参与者才出）、`浏览器`（opt-in 才出）、`当前打开成果预览`；`进度` 顶部显示跨轮状态条，底部折叠 `技术详情 ▸`（终端 / 后台任务 / 运行档案 / 协作流程）；侧聊 (`653:2`) 为从消息「更多 → 侧聊」或右栏呼出的覆层抽屉，不占 Tab 槽位 | 会话首次出现 `ready` 成果自动打开预览一次；侧聊内支持新建、多轮对话与显式「带回主会话」（C6） | 终端、任务、档案、编排均保留真实只读入口，但默认折叠 |
 | 15 | **空态模板卡 & 长会话分页 & 侧栏等你处理** | — | 空态：时间问候语 + 副标题 + 3–6 张按主责专家派生（或首页亲和）场景模板卡 + 输入舱；长会话：首屏完整挂载最近 12 轮，更早轮次默认只挂折叠标题，滚到顶部自动分页加载并补偿 `scrollTop`；侧栏顶部固定「等你处理 (n)`」（审批→澄清→失败），任务行带语义胶囊徽标 | 点击模板卡填入输入框；点击「等你处理」或 OS 通知深链（`matterRef + requestId`）直达任务与 Action Dock；n=0 时隐藏入口 | — |
 
 ---

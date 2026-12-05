@@ -66,7 +66,8 @@ export const SAGE_DESKTOP_SHELL_CSS: string = [
   // shows one message — the failure card — instead of the card plus an empty-transcript line.
   `.sage-desktop .artifact-rail-tabs { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
 .sage-desktop .turn-failure-note + .session-empty { display: none; }
-.sage-desktop .scroll-bottom-pill { position: sticky; bottom: 12px; align-self: center; z-index: 5; padding: 8px 16px; border: 1px solid var(--sage-border); border-radius: 999px; background: var(--sage-surface); color: var(--sage-ink); font-size: 12px; box-shadow: var(--sage-shadow); }`,
+.sage-desktop .session-scroll-bottom-row { display: flex; justify-content: center; flex-shrink: 0; padding: 4px 12px; }
+.sage-desktop .scroll-bottom-pill { position: static; padding: 8px 16px; border: 1px solid var(--sage-border); border-radius: 999px; background: var(--sage-surface); color: var(--sage-ink); font-size: 12px; box-shadow: var(--sage-shadow); }`,
   // Browser-default surfaces.
   `.sage-desktop ::selection { background: color-mix(in srgb, var(--sage-brand) 24%, transparent); color: var(--sage-ink); }
 .sage-desktop * { scrollbar-width: thin; scrollbar-color: var(--sage-quaternary) transparent; }
@@ -96,7 +97,7 @@ export const SAGE_DESKTOP_SHELL_CSS: string = [
 @media (min-width: 1120px) {
   .sage-desktop .welcome-suggestions .suggestion-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 }
-.sage-desktop .welcome-content.sg-home .welcome-heading .sg-task-kicker { font-size: 14px; line-height: 22px; color: var(--sage-muted); }
+.sage-desktop .welcome-content.sg-home .welcome-heading .sg-task-kicker { font-size: 14px; line-height: 22px; color: var(--sage-canvas-tertiary); }
 .sage-desktop .home-page:has(.welcome-content.sg-home) .composer { padding: 16px 16px 12px; border-radius: 14px; }
 .sage-desktop .composer textarea:focus-visible { outline: none; box-shadow: none; }
 .sage-desktop .settings-appearance fieldset > legend { float: left; width: 100%; margin: 0 0 12px; padding: 0; }
@@ -146,9 +147,9 @@ export const SAGE_DESKTOP_SHELL_CSS: string = [
 .sage-desktop .first-run-lede { margin-top: 12px; font-size: 14px; line-height: 24px; color: var(--sage-muted); text-wrap: pretty; }
 
 .sage-desktop .login-primary, .sage-desktop .login-trial { display: inline-flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 44px; padding: 0 16px; border-radius: 10px; font-size: 14px; font-weight: 600; }
-.sage-desktop .login-primary { margin-top: 32px; background: var(--sage-action); color: var(--sage-action-text); }
-.sage-desktop .login-primary:hover:not(:disabled) { background: var(--sage-action-hover); }
-.sage-desktop .login-primary:active:not(:disabled) { background: var(--sage-action-pressed); transform: scale(0.96); }
+.sage-desktop .login-primary { margin-top: 32px; background: var(--sage-primary); color: var(--sage-primary-text); }
+.sage-desktop .login-primary:hover:not(:disabled) { background: var(--sage-action-hover); color: var(--sage-action-text); }
+.sage-desktop .login-primary:active:not(:disabled) { background: var(--sage-action-pressed); color: var(--sage-action-text); transform: scale(0.96); }
 .sage-desktop .login-primary:disabled { background: var(--sage-disabled); color: var(--sage-disabled-text); }
 .sage-desktop .login-hint { margin-top: 12px; font-size: 12px; line-height: 20px; color: var(--sage-faint); }
 .sage-desktop .login-note { margin-top: 12px; font-size: 13px; line-height: 22px; color: var(--sage-warning); }

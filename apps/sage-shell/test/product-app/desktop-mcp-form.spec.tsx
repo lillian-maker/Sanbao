@@ -49,7 +49,7 @@ describe('the add-custom-MCP form V2 wrapper (MKB-09 / ADR-0588)', () => {
 
     const onClose = vi.fn()
     const container = await mount(createElement(McpForm, { onClose }))
-    expect(container.querySelector('[role="tab"][aria-selected="true"]')?.textContent).toBe('表单配置')
+    expect(container.querySelector('[role="radio"][aria-checked="true"]')?.textContent).toBe('表单配置')
     const select = container.querySelector<HTMLSelectElement>('select.sg-select')!
     expect([...select.options].map((option) => option.value)).toEqual(['stdio', 'streamable-http'])
     expect(container.textContent).toContain('广告投放知识库')
@@ -67,11 +67,13 @@ describe('the add-custom-MCP form V2 wrapper (MKB-09 / ADR-0588)', () => {
     await selectValue(select, 'streamable-http')
     expect(container.querySelector('input[placeholder="https://example.com/kb/mcp/"]')).not.toBeNull()
 
-    const jsonTab = Array.from(container.querySelectorAll('[role="tab"]')).find((b) => b.textContent === 'JSON 导入') as HTMLElement
+    const jsonTab = Array.from(container.querySelectorAll('[role="radio"]')).find((b) => b.textContent === 'JSON 导入') as HTMLElement
     await click(jsonTab)
     await setInputValue(container.querySelector('textarea')!, '{broken')
     await click(Array.from(container.querySelectorAll('button')).find((b) => b.textContent === '解析并填入表单')!)
     expect(container.textContent).toContain(MCP_JSON_PARSE_ERROR_NOTICE)
+    expect(container.querySelector('#mcp-form-v2-notice')?.getAttribute('role')).toBe('alert')
+    expect(container.querySelector('textarea')?.getAttribute('aria-describedby')).toBe('mcp-form-v2-notice')
 
     await setInputValue(container.querySelector('textarea')!, JSON.stringify({
       mcpServers: { legacy: { type: 'sse', url: 'https://legacy.example/sse' } },
@@ -117,6 +119,8 @@ describe('the add-custom-MCP form V2 wrapper (MKB-09 / ADR-0588)', () => {
     })
     expect(container.textContent).toContain('保存连接器失败')
     expect(container.textContent).toContain('已经存在相同内容')
+    expect(container.querySelector('#mcp-form-v2-notice')?.getAttribute('role')).toBe('alert')
+    expect(idInput.getAttribute('aria-describedby')).toBe('mcp-form-v2-notice')
   })
 
   it('edits an existing saved HTTP server with redacted credential badge without leaking raw secret', async () => {

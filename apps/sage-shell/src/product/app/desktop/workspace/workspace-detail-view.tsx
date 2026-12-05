@@ -6,6 +6,7 @@ import type { listDesktopFileCandidates } from '../composer/files.js'
 import { Button, IconButton } from '../ui/button.js'
 import { DESKTOP_COPY } from '../ui/copy-catalog.js'
 import { Icon } from '../ui/icons.js'
+import { handleTablistKeyDown } from '../ui/tablist.js'
 import { workspaceGlyph, workspaceTone } from './workspace-appearance.js'
 import { WorkspaceFilesTab } from './workspace-files-tab.js'
 import { WorkspaceRulesSection } from './workspace-rules-section.js'
@@ -177,14 +178,17 @@ export function WorkspaceDetailView({
         </div>
       </header>
 
-      <div className="ws-tabs" role="tablist" aria-label="工作区视图切换">
+      <div className="ws-tabs" role="tablist" aria-label="工作区视图切换" onKeyDown={handleTablistKeyDown}>
         {DETAIL_TABS.map((tab) => (
           <button
             key={tab.id}
             type="button"
             role="tab"
+            id={`ws-detail-tab-${tab.id}`}
+            aria-controls="ws-detail-panel"
             className="ws-tab"
             aria-selected={activeTab === tab.id}
+            tabIndex={activeTab === tab.id ? 0 : -1}
             onClick={() => onSelectTab(tab.id)}
           >
             {tab.label}
@@ -192,7 +196,7 @@ export function WorkspaceDetailView({
         ))}
       </div>
 
-      <div role="tabpanel" aria-label={DETAIL_TABS.find((t) => t.id === activeTab)?.label}>
+      <div role="tabpanel" id="ws-detail-panel" aria-labelledby={`ws-detail-tab-${activeTab}`}>
         {activeTab === 'tasks' ? (
           <WorkspaceTasksTab
             workspaceId={entry.workspaceId}

@@ -5,7 +5,7 @@ module: sage-shell
 topic: chat-ui-ux-dynamic-surface-tickets
 status: stable
 created: 2026-11-30
-updated: 2026-11-30
+updated: 2026-12-06
 owner: self
 source: human+ai
 ---
@@ -13,13 +13,140 @@ source: human+ai
 # Sage Chat-UI / UX 与动态执行面全维度优化执行票据
 
 - 日期：2026-11-30
-- 状态：stable（执行排期与票据定义已于 2026-11-30 签认；代码实施未开始）
+- 状态：stable（票据定义于 2026-11-30 签认；历史切片与 2026-12-05 增量按各票单独记录，不代表全局目标均已完成）。
 - 决策：[ADR-0585](../adr/ADR-0585.md)（整合承接 [ADR-0546](../adr/ADR-0546.md) 与 [G-Design 拍板材料](../design-loop/2026-11-28-g-design-session-merge/README.md)）
 - 规范面：[全维度规格](../specs/2026-11-30-chat-ui-ux-dynamic-surface-spec.md)（下文简称「规格 §x」）
 - 方案面：[全维度优化方案](2026-11-30-chat-ui-ux-dynamic-surface-plan.md)
 - 路径缩写：`S/` = `apps/sage-shell/src/product/app/desktop/session/`；`P/` = `apps/sage-shell/src/product/app/desktop/`；`M/` = `apps/sage-shell/src/main/`；`AS/` = `apps/sage-shell/src/appservice/`；`T/` = `apps/sage-shell/test/`。
 
 ---
+
+## GUI-04 · 组件家族与页头切片
+
+- **状态**：GUI-04-A、B1、B2 已签认并实施收口（2026-12-06）。GUI-04-C 审计完成；F02、F04 与 F07 全部修复。侧栏 S1 与 S2 已实施。分母、家族边界与首片范围由 [ADR-0621](../adr/ADR-0621.md) 记录；侧栏由 [ADR-0622](../adr/ADR-0622.md) 与 [ADR-0623](../adr/ADR-0623.md) 记录。实施与验收见[GUI-04-A 记录](../notes/implemented/surface/2026-12-06-gui-04-a-page-header.md)、[GUI-04-B1 记录](../notes/implemented/surface/2026-12-06-gui-04-b1-settings-dialogs.md)、[GUI-04-B2 记录](../notes/implemented/surface/2026-12-06-gui-04-b2-knowledge-automation-dialogs.md)、[GUI-04-C1 记录](../notes/implemented/surface/2026-12-06-gui-04-c1-local-token-limits.md)、[GUI-04-C2 记录](../notes/implemented/surface/2026-12-06-gui-04-c2-tablist-keyboard.md)、[GUI-04-C3 记录](../notes/implemented/surface/2026-12-06-gui-04-c3-form-attributes.md)、[GUI-04-C4 记录](../notes/implemented/surface/2026-12-06-gui-04-c4-never-read-states.md)、[侧栏 S1 记录](../notes/implemented/surface/2026-12-06-gui-04-s1-sidebar-dialog-contract.md)与[侧栏 S2 记录](../notes/implemented/surface/2026-12-06-gui-04-s2-sidebar-menus.md)；[C 审计](../notes/proposed/surface/2026-12-06-gui-04-c-audit.md)、[侧栏 S1 评估](../notes/proposed/surface/2026-12-06-gui-04-sidebar-dialogs-scope.md)与[侧栏 S2 评估](../notes/proposed/surface/2026-12-06-gui-04-s2-sidebar-menus-scope.md)保留审计与评估原文。
+- **规范 / ADR**：[§3.2.10](../specs/2026-11-30-chat-ui-ux-dynamic-surface-spec.md#3210-gui-04-组件家族与页头切片2026-12-06) / [ADR-0621](../adr/ADR-0621.md)。
+- **范围**：首片 GUI-04-A 只做 F01。迁移专家团队、专家协作网络、编排视图、新建专家到共享 `PageHeader`。F08 归 GUI-04-B。F02/F04/F07 归 GUI-04-C。
+- **触点**：`P/experts/expert-teams-page.tsx`、`P/experts/orchestration-page.tsx`、`P/experts/new-expert-wizard-page.tsx`；共享 `P/ui/page-header.tsx` 只读；现有 `T/product-app/desktop-expert-teams.spec.tsx`、`desktop-orchestration-breakpoints.spec.tsx`、`e2e06-08-09-10-ui.spec.tsx` 与 `e2e12-ui.spec.tsx`。不改 CSS、导航、`page.tsx`、形状、Chat 或设置 pane。
+- **执行**：备份 → Red（4 页缺 `.sg-page-header`）→ 最小迁移 → 定向测试 → `pnpm run typecheck` → `pnpm run build` → 4 页面相关实窗 → 停止写入跑标准 `pnpm run gate`。
+- **验收**：4 个顶层页面挂载 `.sg-page-header`。标题、副标题、返回动作与 `aria-label` 保持。内容宽度、导航、形状与业务回调不变。定向测试、构建与标准 gate 通过。实窗无横向溢出，返回动作可命中。
+- **停止 / 回退**：需要改 `page.tsx`、导航、宽度、形状、Chat、设置 pane 或业务回调时停止。回退只恢复本片页头组件与测试；保留前序切片。
+
+## GUI-03-B · 字体与形状准入
+
+- **状态**：已签认；证据准备完成；用户决定先不引入字体。本片准入与证据收口。生产替换与作用域扩展未批准。Space Grotesk 与 Geist 通过 400/500/600 与真实加载；Atkinson Hyperlegible 仅 400；Atkinson Hyperlegible Next 通过但需家族签认。品牌/展示位几乎无拉丁文本。字体身份、作用域、六项证据门、预算规则与形状边界由 [ADR-0620](../adr/ADR-0620.md) 记录。[准入记录](../notes/proposed/surface/2026-12-06-gui-03-b-font-shape-admission.md#证据准备结果2026-12-06)维护证据与推荐。
+- **规范 / ADR**：[§3.2.9](../specs/2026-11-30-chat-ui-ux-dynamic-surface-spec.md#329-gui-03-b-字体与形状准入2026-12-06) / [ADR-0620](../adr/ADR-0620.md)。
+- **触点**：`src/product/fonts.ts`、`scripts/fonts/font-assets.mjs`、`assets/fonts/`、`T/desktop-entry.spec.ts`；形状审计只读 `P/styles*.ts`、`theme-tokens.ts`、`T/product-app/desktop-design-scale.spec.ts` 与 `T/theme-tokens.spec.ts`。未签认前不改生产字体、形状、导航、页面、IPC、MCP、基座与门禁豁免。
+- **执行**：签认 → 证据准备（上游 OFL 发布、许可、字重、子集、离线 sealed 资产、实测字节、真实加载）→ 逐字体门 → 独立生产替换签认。形状只在有直接组件节点时另立切片。共享文件与构建保持串行。
+- **验收**：字体身份表与作用域明确；六项证据与预算实测齐全；形状 §3.3 语义表保持；矩阵几何未进入组件；未新增字体文件、未批量改圆角、未提高预算。
+- **停止 / 回退**：缺许可、字重、中文回退、子集、离线加载或字节证据时停止。需要把矩阵几何当组件规格、批量替换字面圆角或提高预算时停止。回退只恢复本片证据与记录；保留当前交付字体与全部形状现值。
+
+## GUI-03-C · 默认密度与旧偏好兼容
+
+- **状态**：已签认并实施收口（2026-12-06）。请求态模型与初始映射表由 [ADR-0619](../adr/ADR-0619.md) 记录。实施与验收见[唯一记录](../notes/implemented/surface/2026-12-06-gui-03-c-density-follow.md)；[准入记录](../notes/proposed/surface/2026-12-06-gui-03-c-density-admission.md)保留提案。
+- **规范 / ADR**：[§3.2.8](../specs/2026-11-30-chat-ui-ux-dynamic-surface-spec.md#328-gui-03-c-默认密度与旧偏好兼容2026-12-06) / [ADR-0619](../adr/ADR-0619.md)。
+- **触点**：`AS/contracts.ts` 的请求类型、默认值与严格校验；`M/settings/preferences.ts` 的读写与回退；`M/app-service.ts` 的 bootstrap 有效密度与偏好 DTO 校验；`P/settings/device-preferences.ts` 的请求解析与 root 有效值投影；`P/settings/settings-view.tsx` 的第三选项与预览。测试沿用 `T/preferences.spec.ts`、`T/density-follow.spec.ts`、`T/device-preferences-routes.spec.ts`、`T/desktop-device-preferences.spec.ts`、`T/bootstrap-routes.spec.ts`、`T/product-app/desktop-settings-view.spec.tsx`、`T/product-app/desktop-page.spec.tsx` 与 `T/theme-tokens.spec.ts`。不改 `theme-tokens.ts` 的密度 token 值、页面、导航、IPC、MCP、基座与门禁豁免。
+- **执行**：备份 → Red（模型、旧记录、root、bootstrap、UI）→ 最小实现 → 定向测试 → `pnpm run typecheck` → `pnpm run build` → 设置实窗与真实 200% 缩放 → 停止写入后跑标准 `pnpm run gate`。
+- **必验 fixture**：无记录；旧 v2 `comfortable`；旧 v2 `compact`；旧版本不可读记录；仅改 `style`；保存其他偏好；显式覆盖后切换 `style`；恢复跟随；非法 `density`；存储拒绝；降级回退（`follow`→`comfortable`，其他八项保留）。
+- **验收**：请求值与有效值分开。root 与 bootstrap 只出现两值。`follow` 不出现在 `data-sage-density` 或 bootstrap。旧显式选择不被 `style` 切换覆盖。导航几何与两档 token 含义不变。标准 gate 退出码为 0。
+- **停止 / 回退**：需要猜测映射、迁移旧记录、变更存储版本、新增 IPC/DTO 字段或重写导航时停止。回退只恢复本片枚举、resolver、投影、UI 与测试。保留用户记录和前序切片。
+
+## GUI-03-A2 · 获准颜色的限定用途接线
+
+- **状态**：角色用途与缺失状态规则已获用户签认；限定颜色接线、专项回归与标准gate通过，本片工程验收已收口。唯一验收记录见[Note](../notes/implemented/surface/2026-12-05-theme-a2-scoped-paints.md)。30项延期颜色、字体、密度与头像不在完成范围，不代表完整风格完成。
+- **规范 / ADR**：[§3.2.7](../specs/2026-11-30-chat-ui-ux-dynamic-surface-spec.md#327-gui-03-a2-获准颜色的限定用途接线2026-12-05) / [ADR-0618](../adr/ADR-0618.md)。
+- **触点**：`src/product/theme-paints.ts`、`theme-tokens.ts`、`P/styles.ts`、`P/styles-shell.ts`、`P/styles-ui.ts`、`P/styles-overhaul.ts`、设置/首启示意；主题fixture与既有测试。
+- **执行**：来源/兼容Red→14来源角色限定接线→最终级联与缺状态旧配对→CSS媒体/旧dark矩阵→真实设置/首启与200%缩放→Chat/侧聊外围→构建与标准gate。
+- **保留**：30项未确认消费者不接线；未批准旧角色、偏好、字体、形状、密度、头像、导航结构、page.tsx、MCP和IPC保持。预算不变。
+- **验收**：独立来源与140项值一致；未批准35角色快照按变更范围精确核对；搜索状态与首页真实层级不被通用样式覆盖；标准gate通过前不关闭票据。
+- **停止**：对比度新失败、角色范围不清或受保护文件漂移时先定位，不补色、不放宽断言、不扩大allowlist。
+- **回退**：仅恢复本片token、消费者与测试；保留前序成果、用户偏好和原始来源。回退不删除stash或其他会话文件。
+
+## GUI-03-A2-PRE · 主题与资源准入分析
+
+- **状态**：A2-PRE逐项分析与文档校验已完成。该历史分析保留未批准快照；后续A2批准与接线由上方独立票承接。字体、密度、头像质量及投递仍独立准入。本片证据与结果见[唯一记录](../notes/implemented/surface/2026-12-05-ui-next-admission.md)。
+- **规范 / ADR**：[§3.2.6](../specs/2026-11-30-chat-ui-ux-dynamic-surface-spec.md#326-gui-03-a2-pre-准入分析2026-12-05) / [ADR-0617](../adr/ADR-0617.md)。
+- **执行方式**：沿用本任务直接执行选项；单writer，不建看板或worktree。一个独立分析切片；等待外部设计与画质的实施子片分开排队。
+- **触点**：现有plan/spec/tickets与四份全局草案，正式Note/ADR/索引及生成账本；准入JSON位于既有drafts目录。临时分析和校验脚本只进tmp。
+- **输入**：原始主题提取JSON、现行token与消费者、正式实施记录、头像manifest/编码记录及预算产物。源码只读，不把相邻克隆作为生产依赖。
+- **执行**：冻结工作树/输入/index → 正式边界落盘 → 来源集合逐项登记 → token反向缺口 → 候选/语义冲突/真实链分列 → 草案状态纠偏 → 数据/链接/保护哈希校验。
+- **验收**：170来源角色、35反向角色集合精确；全部候选未批准；原始输入、产品/测试/资产、index与HEAD不变；元信息、链接与锚点通过。字面消费匹配不称运行覆盖。
+- **停止**：需要选新值、字体、密度、画质或投递模式时列为待决；不自动跨入A2/B/C/TEC产品实施。对端或受保护文件漂移阻塞，不扩大allowlist。
+- **回退**：仅恢复本片记录与分析产物；保留前序工作树、stash、备份和全部用户偏好。
+- **后继**：A2用途/状态裁决→A2批准子集接线→C/B按准入就绪度串行→GUI-04及完整GUI-06/07；TEC-04编码→05投递→06闭包独立推进。125原稿和真实宿主/安装分别保持阻塞边界。
+
+## GUI-03-A1 · 当前主题解析与预览同源
+
+- **状态**：用户已授权实施并签认对应风格预览；核心实现、定向测试、构建、受控实窗与标准gate通过，本片工程验收已收口。完整计数与未验范围见[实施记录](../notes/implemented/surface/2026-12-05-theme-a1-single-source.md)。不代表新Figma角色、字体、密度或头像已完成。
+- **规范 / ADR**：[§3.2.5](../specs/2026-11-30-chat-ui-ux-dynamic-surface-spec.md#325-gui-03-a1-当前主题同源2026-12-05) / [ADR-0616](../adr/ADR-0616.md)。
+- **触点**：`src/product/theme-tokens.ts`、`P/settings/settings-view.tsx`、`P/settings/onboarding-page.tsx`；既有主题与设置/首启测试。必要示意样式只局部作用，不改正式主题变量。
+- **执行**：当前CSS全角色矩阵 → resolver与预览Red → 同源化 → 5×2/旧dark/system/unknown回归 → 保存取消拒绝与首启回归 → 构建实窗与标准gate。
+- **保留**：实际根主题、字体、形状、密度、头像、侧栏结构、IPC、偏好格式与保存时机；MCP三项交接修复与对端page.tsx不动。
+- **停止**：需要新色值、对比度视觉修复、默认密度或新资源时转A2/B/C/TEC，不扩大A1；对比度断言失败必须保留真实失败证据。
+- **回退**：只恢复本片resolver、预览及测试；不清用户记录，不撤销已完成Chat/预览/侧聊成果。
+- **后续**：A2逐角色来源与用途准入；字体/形状/密度独立签认；头像锁源编码后画质签认，再验共同预算与安装闭包。125原稿缺源继续阻塞。
+
+## GUI-06-B · 回底控件遮挡复现与修复
+
+- **状态**：最小修复、定向测试、受控实窗及标准gate通过，本片已收口。[实施记录](../notes/implemented/surface/2026-12-05-chat-followup-return-control-settling.md)维护完整计数与限制。
+- **前置 / 规范**：[§3.2.4](../specs/2026-11-30-chat-ui-ux-dynamic-surface-spec.md#324-gui-06-b-回底控件与-gui-07-s-交接证据2026-12-05) / [ADR-0615](../adr/ADR-0615.md)。PREVIEW-01-F专项与后续标准gate已通过。
+- **触点**：`S/session-main-column.tsx`、`P/styles-shell.ts`；必要的局部样式与回归测试。禁止改对端page.tsx、左导航、MCP／审批、资源与状态机。
+- **执行**：改前实窗相交/命中 → 红测试 → 现有按钮最小承载调整 → 定向测试 → 长内容与真实缩放实窗 → 构建及标准gate。
+- **验收**：浮钮不覆盖正文或操作；按钮出现/消失、回底锚定、Tab与Enter有效；右栏、预览与输入舱保持原契约。几何非零和截图成功不足以证明可操作。
+- **停止 / 回退**：需要改变滚动算法、预览模式、审批或布局主权时停下；只恢复本片文件与记录。保留前序切片和并行工作树。不提交、推送、打包。
+
+## GUI-07-S · settling实窗交接补证
+
+- **状态**：实际SSE客户端到耐久投影的5个受控实窗场景及标准gate通过，本片补证已收口。未发现产品缺陷，状态机源码未改；完整证据见[实施记录](../notes/implemented/surface/2026-12-05-chat-followup-return-control-settling.md)。
+- **触点**：既有SSE、缓冲、耐久投影测试与实窗仪器；不新增生产状态源或IPC。
+- **验收**：经实际SSE终止进入settling；耐久投影延迟期间保留文本；耐久到达后正式答案唯一、临时流节点消失。记录时间序列、真实状态源、console与失败加载。
+- **边界**：受控内容源不等于真实模型或安装包；组件/缓冲测试不等于实窗。断流、切事项、卸载覆盖范围分别报告。
+- **停止 / 回退**：发现真实交接缺陷先记Red与最小触点；不得借补证重构状态机。仪器无有效状态命中必须失败。
+
+## GUI-06-A · 侧聊生命周期与非模态覆层
+
+- **状态**：核心已实施并通过原定向验收；预览共存阻塞已由[PREVIEW-01-F专项与后续标准gate](../notes/implemented/surface/2026-12-05-preview-workface-geometry.md#标准-gate)解除。本票工程验收收口；真实宿主、全量主题和安装范围仍未做。旧14组合矩阵保留历史失败，不回写。
+- **准入**：用户批准本次推荐顺序并开始执行；继续本会话直接实施，不提交、不推送、不打包。
+- **唯一规范 / ADR**：[规格 §3.2.2](../specs/2026-11-30-chat-ui-ux-dynamic-surface-spec.md#322-gui-06-a-侧聊生命周期与覆层增量2026-12-05) / [ADR-0612](../adr/ADR-0612.md)。
+- **实现触点**：`S/side-chat-local-state.ts`、`session-view.tsx`、`session-rail-sections.tsx`、`session-side-chat-drawer.tsx`、`session-artifact-rail.tsx`、`session-main-column.tsx`、`session-reply-actions.tsx`、`styles-session.ts`；只在现有会话 owner 与侧聊组件内接线。
+- **验收触点**：`T/product-app/side-chat-lifecycle.spec.tsx`、`desktop-side-chats.spec.tsx`、`session-rail-and-sidechat.spec.tsx`、`cux-phase-b-main-column.spec.tsx`、`desktop-session-view.spec.tsx`、`desktop-session-scroll-ownership.spec.tsx`；`T/support/side-chat-window-probe.mjs` 与 `scripts/capture-cux11-visual.mjs`。
+- **Red/Green 与命令输出**：[实施 Note](../notes/implemented/surface/2026-12-05-side-chat-lifecycle-overlay.md)。开关须实际卸载/重挂；迟到回执、新编辑、IME 与重复打开均有回归，不以 DOM 存在代替实窗可用面积。
+- **停止条件**：需要后端协议、持久化、授权、新模态系统、主题值、导航结构或主列/右栏几何变更时转独立票。既有预览缺陷不在本片顺手修复。
+- **回退**：仅恢复本片状态 owner、入口、覆层、测试及记录；不删除业务数据、取消已发请求或覆盖 SUI-11、GUI-05-A/B、对端 `page.tsx`。
+- **未做**：真实宿主侧聊执行、完整新主题、安装验收、gate:full、提交、推送、打包；GUI-06-B/GUI-07-S 与资源/原稿支线不算本片完成项。
+
+### DEF-GUI06-PREVIEW-01 · 预览共存的既有布局阻塞
+
+- **状态**：已修复并通过正向原生专项；后续标准gate通过，工程阻塞已解除，此缺陷票收口。历史失败不回写；当前通过范围见[PREVIEW-01-F实施记录](../notes/implemented/surface/2026-12-05-preview-workface-geometry.md#标准-gate)。
+- **历史证据**：1101px、预览开启时，修复前主列宽33px、高0px，侧聊内容高0px。关闭侧聊不能修复主列。[有效改前对照](../../tmp/outputs/gui06a-diagnostic-before-verified2/diagnostic.json)与[当时工作树对照](../../tmp/outputs/gui06a-diagnostic-current-verified2/diagnostic.json)。早期未替换成功的baseline不作为证据。
+- **原因与修复**：renderer占位与原生DIP边界分别计算，缩放和剩余宽度不同步。PREVIEW-01-F改为唯一renderer slot与原生换算，控制区移至原生面外；具体实现由[§3.2.3](../specs/2026-11-30-chat-ui-ux-dynamic-surface-spec.md#323-preview-01-f-共同几何与返回契约2026-12-05)维护。不得用单删占位或DOM z-index替代共同几何。
+- **修复承接**：[PREVIEW-01-F](#preview-01-f--原生预览共同几何修复) 单独处理共同几何与外置控制，不改变已验 GUI-06-A 核心。
+- **验收**：1100/1101、1024/1440/1920、预览开闭、右栏开闭、真实200%缩放；正文与侧聊可用面积、输入/审批操作命中、焦点恢复、既有预览窗口/全屏与上下文不变。先补失败断言，再修。
+
+## PREVIEW-01-F · 原生预览共同几何修复
+
+- **状态**：模式与修复、原生专项、外围回归及后续标准gate均通过，工程验收已收口。当前结果与历史失败分列在[实施Note](../notes/implemented/surface/2026-12-05-preview-workface-geometry.md#标准-gate)；不代表真实宿主或安装包验收。
+- **准入**：用户签认宽窗并排、净宽不足时单一预览工作面与原生面外的控制区；冲突恢复后按原任务分支继续。不提交、不推送、不打包。
+- **规范 / ADR**：[§3.2.3](../specs/2026-11-30-chat-ui-ux-dynamic-surface-spec.md#323-preview-01-f-共同几何与返回契约2026-12-05) / [ADR-0614](../adr/ADR-0614.md)。
+- **触点**：`M/shell/preview-window.ts`、`S/session-view.tsx`、`S/session-artifact-rail.tsx`、`S/styles-session.ts`；不改服务路由或 IPC。
+- **回归**：`T/artifact-window.spec.ts`、`T/preview-container-layout.spec.ts`、`T/product-app/preview-workface.spec.tsx` 与既有预览/会话/侧聊测试；生产 store、原生容器与窗口级命中专项。
+- **完整证据**：[实施 Note](../notes/implemented/surface/2026-12-05-preview-workface-geometry.md)。不复制时点计数；原生结果与标准 gate 各自独立。
+- **停止条件**：任何原生遮挡、状态丢失、控制区不可达、额外授权或受保护文件变更均阻塞。不得保留旧预期失败分支求绿。
+- **回退**：仅回退本片共同几何、控制区、恢复与测试。保留前序切片、并行 `page.tsx`、stash 与冲突备份；不取消已发业务请求。
+
+## GUI-05-A/B · 当前主题下 Chat 呈现契约修正
+
+- **状态**：已实施；定向测试、构建、最终隔离矩阵、探针负例、专家窗口、静态外围回归及标准 gate 均通过；未提交或发布。完整计数与证据限制见实施记录。
+- **准入**：用户批准推荐顺序并开始执行；A 独立修正文案与类型标签；B 先保存最终样式改前读数，再按现行规格修正。无需等待全量 Figma 色板。
+- **方案 / to-spec / ADR**：[方案增量](2026-11-30-chat-ui-ux-dynamic-surface-plan.md) / [规格 §3.2.1](../specs/2026-11-30-chat-ui-ux-dynamic-surface-spec.md#321-gui-05-ab-呈现增量2026-12-05) / [ADR-0611](../adr/ADR-0611.md)。
+- **产品触点**：`S/session-copy.ts`、`S/session-action-dock.tsx`、`S/session-control-sections.tsx`、`S/session-artifact-rail.tsx`、`S/styles-session.ts`。
+- **验收触点**：`T/product-app/session-action-dock.spec.tsx`、`desktop-session.spec.tsx`、`session-rail-and-sidechat.spec.tsx`、`styles-session.spec.ts`；`T/support/chat-presentation-probe.mjs` 与其 Node 自测；`scripts/capture-cux11-visual.mjs`。
+- **保留行为**：按钮集合/禁用条件/回调参数、`allowed-once/rejected`、未知结果、Dock 显示条件、原始成果类型业务分支、装配状态、settling 和计时器不变。左侧导航结构、专家切片、字体/密度偏好和头像不变；不触碰并行 `page.tsx`。
+- **Red**：旧业务句/原始类型 3 项失败；L1/L2/轮次条改前采样与新增样式断言失败。
+- **Green / 完整结果**：[实施记录](../notes/implemented/surface/2026-12-05-chat-presentation-contract.md)。分层矩阵不称全轴笛卡尔积；settling 仅有组件/缓冲测试，不称本轮实窗交接已验。
+- **命令**：包根 `node scripts/test.mjs run <定向 spec>`；仓根 `node --test apps/sage-shell/test/support/chat-presentation-probe.test.mjs`；包根 `pnpm run build`、隔离输出/profile 的现行 Chat 与静态 capture、Electron 配置下的 `test/desktop-experts-window.spec.ts`；仓根 `pnpm run gate`。
+- **停止条件**：需要改变授权、状态源、侧聊协议、主题值或资源投递时退出本片并转独立票，不以呈现任务顺手改造。
+- **回退**：只回退本片会话呈现、探针、测试和文档；保留 SUI-11 及并行会话文件。
+- **未做**：提交、推送、打包、真实模型/审批续跑、完整新主题、字体/密度裁决、五套头像/q72、125 帧原稿、侧聊覆层。
 
 ## 0. 执行总纲与并行协调边界
 

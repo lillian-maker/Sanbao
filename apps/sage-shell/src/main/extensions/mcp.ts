@@ -301,8 +301,18 @@ export function createMcpStore(deps: McpStoreDeps) {
     return result
   }
 
-  const prepareCandidate = (request: McpSaveRequest | McpProbeRequest) => {
-    const built = buildMcpTransportConfig(request)
+  const prepareCandidate = (request: McpSaveRequest | McpProbeRequest, rows: readonly unknown[]) => {
+    let candidate = request
+    if (request.transport === 'stdio' && request.env === undefined) {
+      const stored = rows.map((row) => mcpRow(row)).find((row) =>
+        row?.id === `mcp-client-${request.serverName}`
+        && row.config.serverName === request.serverName && row.config.transport === 'stdio')
+      if (stored?.config.env !== undefined) {
+        if (!isRecord(stored.config.env)) return { ok: false as const, code: 'mcp-input-invalid' }
+        candidate = { ...request, env: stored.config.env as Record<string, string> }
+      }
+    }
+    const built = buildMcpTransportConfig(candidate)
     if (built === undefined) return { ok: false as const, code: 'mcp-input-invalid' }
     if (request.displayName !== undefined) {
       const validDisplay = bounded(request.displayName, 64)
@@ -353,11 +363,10 @@ export function createMcpStore(deps: McpStoreDeps) {
   }
 
   const saveImpl = async (request: McpSaveRequest): Promise<McpWriteOutcome> => {
-    const prepared = prepareCandidate(request)
-    if (!prepared.ok) return { state: 'refused', code: prepared.code }
-
     const rows = readRows()
     if (!rows.ok) return { state: 'unavailable', code: rows.code }
+    const prepared = prepareCandidate(request, rows.rows)
+    if (!prepared.ok) return { state: 'refused', code: prepared.code }
     const id = `mcp-client-${prepared.serverName}`
     const existing = rows.rows.filter((row) => mcpRow(row) !== undefined)
     const duplicate = existing.some((row) => {
@@ -493,7 +502,9 @@ export function createMcpStore(deps: McpStoreDeps) {
   }
 
   const probeImpl = async (request: McpProbeRequest): Promise<McpWriteOutcome> => {
-    const prepared = prepareCandidate(request)
+    const rows = readRows()
+    if (!rows.ok) return { state: 'unavailable', code: rows.code }
+    const prepared = prepareCandidate(request, rows.rows)
     if (!prepared.ok) return { state: 'refused', code: prepared.code }
     const hasEphemeral = Object.keys(prepared.credentialWrites).length > 0
     let answer: unknown

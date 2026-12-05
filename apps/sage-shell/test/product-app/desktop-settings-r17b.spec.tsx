@@ -172,15 +172,16 @@ describe('R17-B: the models page (QDR.P06.settings.models)', () => {
     click(button(menu, 'OpenAI Compatible'))
     // Dirty form: cancel opens the observed confirm with both outcomes.
     click(button(container, '取消'))
-    const confirm = container.querySelector('[role="dialog"][aria-label="放弃未保存的模型配置？"]')!
+    const confirm = container.querySelector('[role="alertdialog"]')!
     expect(confirm.textContent).toContain('关闭后，本次输入的 Endpoint、模型能力和 API Key 都会被清空。')
+    expect(confirm.classList.contains('settings-modal')).toBe(true)
     // 继续编辑 returns to the form.
     click(button(confirm as HTMLElement, '继续编辑'))
-    expect(container.querySelector('[aria-label="放弃未保存的模型配置？"]')).toBeNull()
+    expect(container.querySelector('[role="alertdialog"]')).toBeNull()
     expect((container.querySelector('[role="dialog"]') as HTMLElement).getAttribute('aria-label')).toBe('添加模型')
     // 放弃更改 lands back on the empty default page (QB20-07 exit).
     click(button(container, '取消'))
-    click(button(container, '放弃更改') ?? button(container.querySelector('[aria-label="放弃未保存的模型配置？"]') as HTMLElement, '放弃更改'))
+    click(button(container, '放弃更改'))
     expect(container.querySelector('[role="dialog"]')).toBeNull()
     expect(container.querySelector('[aria-label="模型"]')!.textContent).toContain('还没有添加自定义模型')
     expect((container.querySelector('[aria-label="供应商"]') ?? null)).toBeNull()
@@ -194,5 +195,36 @@ describe('R17-B: the models page (QDR.P06.settings.models)', () => {
     click(button(container, '取消'))
     expect(container.querySelector('[role="dialog"]')).toBeNull()
     expect(container.querySelector('[aria-label="模型"]')!.textContent).toContain('还没有添加自定义模型')
+  })
+
+  it('GUI-04-B: moves focus into the model form, closes a clean form on Escape, and restores the opener', () => {
+    const { container } = mount()
+    click(button(container, '设置项 模型'))
+    const opener = button(container, '添加模型')
+    opener.focus()
+    click(opener)
+    const form = container.querySelector('[role="dialog"]')!
+    expect(form.contains(document.activeElement)).toBe(true)
+    act(() => { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })) })
+    expect(container.querySelector('[role="dialog"]')).toBeNull()
+    expect(document.activeElement).toBe(opener)
+  })
+
+  it('GUI-04-B: the discard confirm takes focus and Escape returns to the form', () => {
+    const { container } = mount()
+    click(button(container, '设置项 模型'))
+    click(button(container, '添加模型'))
+    click(container.querySelector<HTMLButtonElement>('[aria-label="供应商"]')!)
+    const menu = container.querySelector('[role="listbox"][aria-label="供应商"]') as HTMLElement
+    click(button(menu, 'OpenAI Compatible'))
+    act(() => { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })) })
+    const confirm = container.querySelector('[role="alertdialog"]')
+    expect(confirm).not.toBeNull()
+    expect(confirm!.contains(document.activeElement)).toBe(true)
+    expect((document.activeElement as HTMLElement).textContent).toContain('继续编辑')
+    act(() => { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })) })
+    expect(container.querySelector('[role="alertdialog"]')).toBeNull()
+    const form = container.querySelector('[role="dialog"]')!
+    expect(form.contains(document.activeElement)).toBe(true)
   })
 })

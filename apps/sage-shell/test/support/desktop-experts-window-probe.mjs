@@ -146,6 +146,16 @@ async function run() {
   assert.ok(ax.nodes.some(node => node.ignored !== true && node.name?.value === '新建专家'))
   assert.equal(await evaluate('[...document.querySelectorAll(".expert-card .expert-actions button")].length === 53'), true)
 
+  const compact = await evaluate(`(() => {
+    const card = document.querySelector('.expert-card');
+    const avatar = card.querySelector('.sg-avatar').getBoundingClientRect();
+    return { avatar: { width: avatar.width, height: avatar.height }, minHeight: getComputedStyle(card).minHeight, traits: card.querySelector('.sg-traits') !== null };
+  })()`)
+  assert.deepEqual(compact.avatar, { width: 48, height: 48 })
+  assert.equal(compact.minHeight, '0px')
+  assert.equal(compact.traits, false)
+  evidence.compact = compact
+
   for (const theme of ['light', 'dark']) {
     await command('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: theme }, { name: 'prefers-reduced-motion', value: 'reduce' }] })
     for (const width of [1280, 320]) {
@@ -170,6 +180,76 @@ async function run() {
     }
   }
   assert.notEqual(evidence.geometry[0].background, evidence.geometry[2].background)
+  window.webContents.setZoomFactor(1)
+  window.setContentSize(1280, 900)
+  await evaluate('document.querySelector(".expert-card .sg-avatar").focus()')
+  await key('Enter')
+  await waitFor('document.querySelector(".sg-profile-hero") !== null', 'expert profile')
+  assert.equal(await evaluate('document.querySelector(".sg-profile-hero .sg-avatar--128").getBoundingClientRect().width'), 128)
+  assert.equal(await evaluate('document.querySelector(".sg-profile-hero .sg-traits") !== null'), true)
+  await click('button[aria-label="返回专家目录"]')
+  await waitFor('document.querySelectorAll(".expert-card").length === 53', 'profile return')
+  evidence.profile = { avatarWidth: 128, traitsPreserved: true, keyboardEntry: true }
+
+  evidence.compactMatrix = []
+  const measureCompact = async (width, contentWidth, zoom = 1) => {
+    window.webContents.setZoomFactor(zoom)
+    window.setContentSize(width, 900)
+    await evaluate(`document.querySelector('.sage-desktop').setAttribute('data-content-width', ${JSON.stringify(contentWidth)}); new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))`)
+    const row = await evaluate(`(() => {
+      const grid = document.querySelector('.experts-grid');
+      const cards = [...document.querySelectorAll('.expert-card')];
+      const rect = node => { const r = node.getBoundingClientRect(); return { left:r.left, right:r.right, width:r.width, height:r.height }; };
+      const boxes = cards.map(rect);
+      const columns = getComputedStyle(grid).gridTemplateColumns.split(' ').length;
+      const content = grid.clientWidth - 8;
+      const expectedColumns = Math.min(6, Math.max(1, Math.floor((content + 12) / 208)));
+      return { viewport:innerWidth, contentWidth:document.querySelector('.sage-desktop').dataset.contentWidth,
+        style:document.documentElement.dataset.sageStyle, theme:document.documentElement.dataset.sageThemeEffective,
+        density:document.documentElement.dataset.sageDensity, columns, expectedColumns, count:cards.length,
+        first:boxes[0], maxHeight:Math.max(...boxes.map(b => b.height)),
+        overflow:document.documentElement.scrollWidth > innerWidth + 1 || boxes.some(b => b.left < -1 || b.right > innerWidth + 1),
+        clippedTitles:cards.filter(c => { const h=c.querySelector('.expert-role-heading'); return h.scrollHeight > h.clientHeight + 1 || h.scrollWidth > h.clientWidth + 1; }).length,
+        avatars:cards.every(c => c.querySelector('.sg-avatar').getBoundingClientRect().width === 48),
+        actions:cards.every(c => c.querySelector('.expert-actions button').getBoundingClientRect().height >= 32),
+        statusVisible:cards.every(c => { const tag=c.querySelector('.expert-runtime-tag'); const t=tag.getBoundingClientRect(); const b=c.getBoundingClientRect(); return tag.scrollWidth <= tag.clientWidth + 1 && tag.scrollHeight <= tag.clientHeight + 1 && t.left >= b.left && t.right <= b.right && t.top >= b.top && t.bottom <= b.bottom; }),
+        twoLineMissions:cards.every(c => c.querySelector('.expert-mission').getBoundingClientRect().height <= 41)
+      };
+    })()`)
+    assert.equal(row.count, 53)
+    assert.equal(row.columns, row.expectedColumns, JSON.stringify(row))
+    assert.equal(row.overflow, false, JSON.stringify(row))
+    assert.equal(row.clippedTitles, 0, JSON.stringify(row))
+    assert.equal(row.avatars && row.actions && row.statusVisible && row.twoLineMissions, true, JSON.stringify(row))
+    evidence.compactMatrix.push({ windowWidth: width, zoom, ...row })
+    return row
+  }
+  for (const width of [700, 701, 800, 1279, 1280, 1440, 1920]) {
+    for (const contentWidth of ['standard', 'wide']) await measureCompact(width, contentWidth)
+  }
+  assert.equal(evidence.compactMatrix.at(-1).columns, 6)
+  for (const style of ['sage', 'sharp-electric', 'fashion-editorial', 'comfortable-legible', 'minimal-focus']) {
+    for (const theme of ['light', 'dark']) {
+      for (const density of ['comfortable', 'compact']) {
+        await evaluate(`document.documentElement.setAttribute('data-sage-style', ${JSON.stringify(style)}); document.documentElement.setAttribute('data-sage-theme-effective', ${JSON.stringify(theme)}); document.documentElement.setAttribute('data-sage-density', ${JSON.stringify(density)})`)
+        await measureCompact(1440, 'wide')
+      }
+    }
+  }
+  await measureCompact(1280, 'standard', 2)
+  await screenshot('experts-compact-200-percent.png')
+  await evaluate(`document.documentElement.setAttribute('data-sage-style', 'sage'); document.documentElement.setAttribute('data-sage-theme-effective', 'light'); document.documentElement.setAttribute('data-sage-density', 'comfortable')`)
+  await measureCompact(1920, 'wide')
+  await screenshot('experts-compact-wide-six-columns.png')
+  // Synthetic text stresses wrapping without editing the expert registry or user data.
+  await evaluate(`document.querySelector('.expert-role-heading').textContent = '跨境多语言供应与组织运营 GovernanceWithoutWordBreaksAndLongRoleName'; document.querySelector('.expert-card .expert-runtime-tag').textContent = '运行状态说明很长但必须完整可读'`)
+  await measureCompact(1920, 'wide')
+  await evaluate('document.querySelector(".expert-card").scrollIntoView({ block: "center" })')
+  await screenshot('experts-compact-long-content-six-columns.png')
+  await measureCompact(1280, 'standard', 2)
+  await evaluate('document.querySelector(".expert-card .sg-avatar").focus(); document.querySelector(".expert-card").scrollIntoView({ block: "center" })')
+  assert.ok(await evaluate('document.activeElement.getBoundingClientRect().width === 48'))
+  await screenshot('experts-compact-long-content.png')
   await click('button[aria-label="新任务"]')
   await waitFor('document.querySelector(".experts-page") === null', 'back to home')
   await click('button[aria-label="专家"]')

@@ -123,7 +123,7 @@ const openUsagePage = async (container: HTMLElement) => {
   await click(button(container, '用量'))
   const dialog = container.querySelector<HTMLElement>('[role="dialog"][aria-label="用量"]')
   expect(dialog, 'usage popover').not.toBeNull()
-  await click(button(dialog as HTMLElement, '用量详情'))
+  await click(button(dialog as HTMLElement, '用量与账单'))
 }
 
 beforeEach(() => {

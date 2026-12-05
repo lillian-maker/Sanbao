@@ -62,7 +62,7 @@ function readValues(value: unknown): PreferenceValues {
   const record = value as Record<string, unknown>
   const theme = record.theme === 'light' || record.theme === 'dark' || record.theme === 'system' ? record.theme : DEFAULTS.theme
   const language = record.language === 'zh' || record.language === 'en' ? record.language : DEFAULTS.language
-  const density = record.density === 'comfortable' || record.density === 'compact' ? record.density : DEFAULTS.density
+  const density = record.density === 'follow' || record.density === 'comfortable' || record.density === 'compact' ? record.density : DEFAULTS.density
   const fontStyle = record.fontStyle === 'sans' || record.fontStyle === 'serif' ? record.fontStyle : DEFAULTS.fontStyle
   const contentWidth = record.contentWidth === 'standard' || record.contentWidth === 'wide' ? record.contentWidth : DEFAULTS.contentWidth
   const terminalTheme = record.terminalTheme === 'follow' || record.terminalTheme === 'manual' ? record.terminalTheme : DEFAULTS.terminalTheme

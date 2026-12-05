@@ -14,6 +14,7 @@ import { createMcpStore, MCP_CLIENT_PACKAGE, type McpStoreDeps } from '../src/ma
 import { resolveSagePaths } from '../src/profile/paths.js'
 import type { LocalPatchWriteOutcome } from '../src/main/runtime/generation-remint.js'
 import { readDesktopMcpServers, writeDesktopMcp } from '../src/product/app/desktop/lifecycle-actions.js'
+import { mcpServerToFormV2Draft, mcpFormV2DraftToWriteRequest } from '../src/product/app/desktop/extensions/mcp-actions.js'
 
 /** Passthrough remint port: performs the write and reports applied — the generation
  *  pairing itself is covered by generation-remint.spec.ts. */
@@ -26,6 +27,7 @@ function fixture(options: { readonly rows?: readonly unknown[], readonly tools?:
   if (options.rows !== undefined) writeFileSync(file, JSON.stringify(options.rows))
   const callBridge = vi.fn(async (endpoint: string, _payload: readonly unknown[]) => {
     if (options.bridgeFails === true) throw new Error('down')
+    if (endpoint === 'mcp/probe') return { ok: true, result: { ok: true, toolNames: ['get_status'], durationMs: 1 } }
     if (endpoint !== 'mcp/tools') return { ok: false, code: 'bridge-endpoint-unsupported' }
     return {
       ok: true,
@@ -42,6 +44,7 @@ function fixture(options: { readonly rows?: readonly unknown[], readonly tools?:
       remintLocalPatch: options.remintLocalPatch ?? passthroughRemint,
     }),
     file,
+    callBridge,
   }
 }
 
@@ -74,6 +77,63 @@ describe('main/mcp', () => {
     expect(args.slice(3)).toEqual(['node', 'server.mjs'])
     // The configured cwd became the writable workspace grant.
     expect(args[1]).toContain(`(subpath "${realpathSync.native(cwd)}")`)
+  })
+
+  it('preserves hidden env and credential references when editing or probing the same server', async () => {
+    const { store, file, callBridge } = fixture({ tools: {} })
+    const env = { MODE: 'sandbox', PADDED: '  exact value  ', EMPTY: '', AUTH: '${credential:MCP_TEST_AUTH}' }
+    const original = await store.save({ ...STDIO, env })
+    expect(original.state).toBe('saved')
+    if (original.state !== 'saved') throw new Error('Expected saved server')
+    expect(JSON.stringify(original.server)).not.toContain('exact value')
+    const draft = mcpServerToFormV2Draft(original.server)
+    const request = mcpFormV2DraftToWriteRequest('save', { ...draft, displayName: '改名但保留环境变量' })
+    expect(Object.hasOwn(request, 'env')).toBe(false)
+    if (request.action !== 'save') throw new Error('Expected save request')
+    expect((await store.save(request)).state).toBe('saved')
+    const saved = JSON.parse(readFileSync(file, 'utf8'))
+    expect(saved[0].insert[0].config.env).toEqual(env)
+    expect(saved[0].insert[0].config.expandTemplates).toBe(true)
+    const beforeProbe = readFileSync(file, 'utf8')
+    expect((await store.probe(STDIO)).state).toBe('probed')
+    const probe = callBridge.mock.calls.find(([endpoint]) => endpoint === 'mcp/probe')
+    expect(probe?.[1][0]).toMatchObject({ config: { env, expandTemplates: true } })
+    expect(readFileSync(file, 'utf8')).toBe(beforeProbe)
+  })
+
+  it('replaces explicit env and clears it only with an explicit empty map', async () => {
+    const { store, file, callBridge } = fixture({ tools: {} })
+    await store.save({ ...STDIO, env: { OLD: 'value' } })
+    const replacement = { EMPTY: '', PADDED: '  unchanged  ' }
+    await store.save({ ...STDIO, env: replacement })
+    expect(JSON.parse(readFileSync(file, 'utf8'))[0].insert[0].config.env).toEqual(replacement)
+    await store.probe({ ...STDIO, env: {} })
+    expect(callBridge.mock.calls.find(([endpoint]) => endpoint === 'mcp/probe')?.[1][0]).toMatchObject({ config: { env: {} } })
+    expect(JSON.parse(readFileSync(file, 'utf8'))[0].insert[0].config.env).toEqual(replacement)
+    await store.save({ ...STDIO, env: {} })
+    expect(JSON.parse(readFileSync(file, 'utf8'))[0].insert[0].config.env).toEqual({})
+  })
+
+  it('preserves env from legacy patch rows without metadata but never borrows another server env', async () => {
+    const { store, file } = fixture({
+      rows: [{ insert: [{ id: 'mcp-client-probe', name: MCP_CLIENT_PACKAGE, config: { ...STDIO, env: { KEEP: 'legacy' } } }] }],
+    })
+    await store.save(STDIO)
+    expect(JSON.parse(readFileSync(file, 'utf8'))[0].insert[0].config.env).toEqual({ KEEP: 'legacy' })
+    await store.save({ ...STDIO, serverName: 'another' })
+    const rows = JSON.parse(readFileSync(file, 'utf8'))
+    expect(rows.find((row: { insert: { id: string }[] }) => row.insert[0]?.id === 'mcp-client-another').insert[0].config.env).toEqual({})
+  })
+
+  it('refuses to replace unreadable saved env with an empty map during save or probe', async () => {
+    const { store, file, callBridge } = fixture({
+      rows: [{ insert: [{ id: 'mcp-client-probe', name: MCP_CLIENT_PACKAGE, config: { ...STDIO, env: ['invalid'] } }] }],
+    })
+    const before = readFileSync(file, 'utf8')
+    expect((await store.save(STDIO)).state).toBe('refused')
+    expect((await store.probe(STDIO)).state).toBe('refused')
+    expect(readFileSync(file, 'utf8')).toBe(before)
+    expect(callBridge).not.toHaveBeenCalled()
   })
 
   it('a live registry fold marks mounted servers model-visible', async () => {

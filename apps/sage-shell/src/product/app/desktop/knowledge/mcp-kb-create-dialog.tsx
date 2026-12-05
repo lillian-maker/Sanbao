@@ -12,6 +12,7 @@ import {
 } from '../extensions/mcp-actions.js'
 import { DESKTOP_COPY } from '../ui/copy-catalog.js'
 import { Icon } from '../ui/icons.js'
+import { Modal } from '../ui/dialog.js'
 import { explainRefusal } from '../ui/reason-copy.js'
 
 export interface McpKbWorkspaceOption {
@@ -105,7 +106,10 @@ export function CreateMcpKnowledgeDialog({
     })
   }
 
-  return <div className="knowledge-dialog" role="dialog" aria-label={DESKTOP_COPY.knowledge.createMcpButton}>
+  return <Modal onClose={onClose} closeOnBackdrop={false} closeOnEsc={!busy}
+    label={DESKTOP_COPY.knowledge.createMcpButton} className="knowledge-dialog"
+    backdropClassName="settings-modal-backdrop"
+    initialFocus='input[aria-label="外部知识库名称"]'>
     <header className="knowledge-dialog-header">
       <strong>{DESKTOP_COPY.knowledge.createMcpButton}</strong>
       <button type="button" className="icon-button" aria-label="关闭" onClick={onClose}>
@@ -189,5 +193,5 @@ export function CreateMcpKnowledgeDialog({
       <button type="button" className="primary-button" aria-label="确认创建外部知识库" disabled={blocked !== null}
         title={blocked ?? undefined} onClick={submit}>创建外部知识库</button>
     </footer>
-  </div>
+  </Modal>
 }

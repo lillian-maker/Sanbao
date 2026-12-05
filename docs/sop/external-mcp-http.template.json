@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "aftercare": {
+      "type": "streamable-http",
+      "url": "<MCP_ENDPOINT>",
+      "headers": {
+        "Authorization": ""
+      }
+    }
+  }
+}

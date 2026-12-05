@@ -485,6 +485,8 @@ export async function prepareDesktopWriteback(draftId: string): Promise<DesktopP
  * Three states, kept distinct on purpose:
  *   read        — the list is the truth, including "zero drafts"
  *   unavailable — either the assembly has no port, or no matter is selected. NOT "no drafts".
+ *   absent      — the state answer carried no parseable slot. The view says 「尚未读取」only;
+ *                 absence is not a failed read and has no retry.
  */
 export interface DesktopEditDraftSlot {
   readonly state: 'read' | 'unavailable'

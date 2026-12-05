@@ -16,6 +16,9 @@ import { readDesktopKnowledgeBase, type DesktopAutomation, type DesktopAutomatio
 import { AutomationRunsPanel } from '../automation/automation-runs-panel.js'
 import { DESKTOP_COPY } from '../ui/copy-catalog.js'
 import { PageHeader } from '../ui/page-header.js'
+import { Modal } from '../ui/dialog.js'
+import { handleTablistKeyDown } from '../ui/tablist.js'
+import { TabPanel } from '../ui/tab-panel.js'
 import { explainRefusal } from '../ui/reason-copy.js'
 import { StatePanel } from '../ui/state-panel.js'
 import { DomainTicketsPanel } from '../matter/domain-tickets-panel.js'
@@ -26,12 +29,6 @@ import { KnowledgeBaseActions } from './knowledge-base-actions.js'
 import { RepoWikiSection } from './repo-wiki-section.js'
 import { CreateMcpKnowledgeDialog } from './mcp-kb-create-dialog.js'
 import { ExtensionCard, ExtensionDetailShell } from '../extensions/extension-items.js'
-
-function notWiredNote(slot: DesktopReadoutKnowledge | undefined, fallbackReason: string): ReactNode {
-  if (slot !== undefined && slot.state === 'read') return null
-  const reason = slot !== undefined && slot.state === 'unavailable' ? slot.reason : fallbackReason
-  return <div className="empty-card"><p className="page-note" role="status" data-reason={reason}>知识库暂时读不出来，这不代表没有知识库。</p></div>
-}
 
 const KB_SCOPE_LABEL: Record<string, string> = { user: '我的', workspace: '工作区' }
 
@@ -60,7 +57,8 @@ export type KnowledgeBaseSessionPick = {
 
 /** T09 knowledge list: `read` renders the real local bases as matrix cards plus the Repo Wiki
  *  projection; an empty index is its own honest phrase, not the unavailable note. `unavailable`
- *  keeps the named reason and zero rows. */
+ *  keeps the named reason and zero rows. `undefined`（尚未读取）只说「尚未读取」且不带原因；
+ *  未读取不是失败读取。 */
 function knowledgeBasesView(
   slot: DesktopReadoutKnowledge | undefined,
   options: {
@@ -77,7 +75,12 @@ function knowledgeBasesView(
     readonly onTopNote?: (text: string) => void
   },
 ): ReactNode {
-  if (slot === undefined || slot.state === 'unavailable') return notWiredNote(slot, 'knowledge-store-unavailable')
+  if (slot === undefined) {
+    return <div className="empty-card"><p className="page-note" role="status">知识库列表尚未读取。</p></div>
+  }
+  if (slot.state === 'unavailable') {
+    return <div className="empty-card"><p className="page-note" role="status" data-reason={slot.reason}>知识库暂时读不出来，这不代表没有知识库。</p></div>
+  }
   const selectedWorkspaceId = options.filter === '全部工作区'
     ? null
     : options.workspaces.find((workspace) => workspace.title === options.filter)?.workspaceId ?? options.filter
@@ -344,7 +347,10 @@ function CreateKnowledgeDialog({ workspaces, onClose, onCreated }: {
         ? '填写知识库名称后可创建。'
         : null
   const canCreate = createBlocked === null
-  return <div className="knowledge-dialog" role="dialog" aria-label="创建知识库">
+  return <Modal onClose={onClose} closeOnBackdrop={false} closeOnEsc={!busy}
+    label="创建知识库" className="knowledge-dialog"
+    backdropClassName="settings-modal-backdrop"
+    initialFocus='input[aria-label="知识库名称"]'>
     <header className="knowledge-dialog-header">
       <strong>创建知识库</strong>
       <button type="button" className="icon-button" aria-label="关闭" onClick={onClose}><Icon name="close" size={16} /></button>
@@ -411,7 +417,7 @@ function CreateKnowledgeDialog({ workspaces, onClose, onCreated }: {
           })
         }}>创建</button>
     </footer>
-  </div>
+  </Modal>
 }
 
 /** K3: 沉淀知识卡片的真实写入对话框——标题与正文都由用户填写，不再借用搜索框文字或
@@ -434,8 +440,10 @@ function AppendKnowledgeCardDialog({ baseId, baseName, onClose, onCreated }: {
         ? '填写卡片标题后可写入。'
         : null
   const canWrite = blocked === null
-  return <div className="settings-modal-backdrop" role="presentation">
-    <div className="knowledge-dialog" role="dialog" aria-label={`沉淀知识卡片到 ${baseName}`}>
+  return <Modal onClose={onClose} closeOnBackdrop={false} closeOnEsc={!busy}
+    label={`沉淀知识卡片到 ${baseName}`} className="knowledge-dialog"
+    backdropClassName="settings-modal-backdrop"
+    initialFocus='input[aria-label="知识卡标题"]'>
       <h2>沉淀知识卡片</h2>
       <p className="page-note">写入知识库「{baseName}」，任务对话可以按需引用。</p>
       <label className="workspace-create-field">标题
@@ -462,8 +470,7 @@ function AppendKnowledgeCardDialog({ baseId, baseName, onClose, onCreated }: {
             })
           }}>写入</button>
       </footer>
-    </div>
-  </div>
+  </Modal>
 }
 
 export function KnowledgePage({ readoutKnowledge, workspaces = [], onKnowledgeChanged, onUseKnowledgeBase, onOpenConnectors }: {
@@ -543,11 +550,15 @@ export function KnowledgePage({ readoutKnowledge, workspaces = [], onKnowledgeCh
       </div>}
     />
     <div className="sg-toolbar knowledge-topbar">
-      <div className="page-tabs" role="tablist" aria-label="知识视图">
+      <div className="page-tabs" role="tablist" aria-label="知识视图" onKeyDown={handleTablistKeyDown}>
         <button type="button" role="tab" aria-label="知识库" aria-selected={knowledgeView === '知识库'}
+          id="knowledge-view-tab-list" aria-controls="knowledge-view-panel"
+          tabIndex={knowledgeView === '知识库' ? 0 : -1}
           className={knowledgeView === '知识库' ? 'active' : ''}
           onClick={() => { setKnowledgeView('知识库'); setTopNote(''); closeBase() }}>知识库</button>
         <button type="button" role="tab" aria-label="知识图谱" aria-selected={knowledgeView === '知识图谱'}
+          id="knowledge-view-tab-graph" aria-controls="knowledge-view-panel"
+          tabIndex={knowledgeView === '知识图谱' ? 0 : -1}
           className={knowledgeView === '知识图谱' ? 'active' : ''}
           onClick={() => { setKnowledgeView('知识图谱'); setTopNote(''); closeBase() }}>知识图谱</button>
       </div>
@@ -571,14 +582,14 @@ export function KnowledgePage({ readoutKnowledge, workspaces = [], onKnowledgeCh
       </div>
     </div>
     {knowledgeView === '知识图谱'
-      ? <>
+      ? <TabPanel id="knowledge-view-panel" labelledBy="knowledge-view-tab-graph"><>
           {readoutKnowledge?.state === 'read' && readoutKnowledge.bases.some((b) => b.citationEnabled === false)
             ? <p className="page-note" role="status" data-citation="disabled">{`当前有 ${String(readoutKnowledge.bases.filter((b) => b.citationEnabled === false).length)} 个知识库处于引用关闭态，对话召回已自动跳过相关资料。`}</p>
             : null}
           <KnowledgeGraphView />
-        </>
+        </></TabPanel>
       : openedBaseId !== null
-      ? <KnowledgeBaseDetail base={openedBase} detail={baseDetail} onBack={closeBase}
+      ? <TabPanel id="knowledge-view-panel" labelledBy="knowledge-view-tab-list"><KnowledgeBaseDetail base={openedBase} detail={baseDetail} onBack={closeBase}
         {...(onUseKnowledgeBase === undefined ? {} : { onUseKnowledgeBase })}
         onAppendCard={(baseId, baseName) => setCardTarget({ baseId, name: baseName })}
         onImported={() => {
@@ -588,8 +599,8 @@ export function KnowledgePage({ readoutKnowledge, workspaces = [], onKnowledgeCh
         onDeleted={() => {
           closeBase()
           onKnowledgeChanged?.()
-        }} />
-      : (<>
+        }} /></TabPanel>
+      : (<TabPanel id="knowledge-view-panel" labelledBy="knowledge-view-tab-list"><>
         {knowledgeBasesView(readoutKnowledge, {
           query: kbQuery,
           filter,
@@ -608,15 +619,15 @@ export function KnowledgePage({ readoutKnowledge, workspaces = [], onKnowledgeCh
           ...(onUseKnowledgeBase === undefined ? {} : { onUseKnowledgeBase }),
         })}
         {topNote !== '' ? <p className="page-note" role="status">{topNote}</p> : null}
-        {creating ? <div className="settings-modal-backdrop" role="presentation"><CreateKnowledgeDialog workspaces={workspaces} onClose={() => setCreating(false)}
-          {...(onKnowledgeChanged === undefined ? {} : { onCreated: onKnowledgeChanged })} /></div> : null}
-        {creatingMcp ? <div className="settings-modal-backdrop" role="presentation"><CreateMcpKnowledgeDialog workspaces={workspaces} onClose={() => setCreatingMcp(false)}
+        {creating ? <CreateKnowledgeDialog workspaces={workspaces} onClose={() => setCreating(false)}
+          {...(onKnowledgeChanged === undefined ? {} : { onCreated: onKnowledgeChanged })} /> : null}
+        {creatingMcp ? <CreateMcpKnowledgeDialog workspaces={workspaces} onClose={() => setCreatingMcp(false)}
           {...(onOpenConnectors === undefined ? {} : { onOpenConnectors })}
-          {...(onKnowledgeChanged === undefined ? {} : { onCreated: onKnowledgeChanged })} /></div> : null}
+          {...(onKnowledgeChanged === undefined ? {} : { onCreated: onKnowledgeChanged })} /> : null}
         {cardTarget !== null ? <AppendKnowledgeCardDialog baseId={cardTarget.baseId} baseName={cardTarget.name}
           onClose={() => setCardTarget(null)}
           {...(onKnowledgeChanged === undefined ? {} : { onCreated: () => { setCardTarget(null); onKnowledgeChanged() } })} /> : null}
-      </>)}
+      </></TabPanel>)}
   </section>
 }
 
@@ -659,17 +670,19 @@ export function AutomationPage({ onBack, onOpenOrchestration, workspaces, playbo
       </div>}
     />
     <div className="sg-toolbar market-filter-row">
-      <div className="page-tabs" role="tablist" aria-label="自动化视图">
+      <div className="page-tabs" role="tablist" aria-label="自动化视图" onKeyDown={handleTablistKeyDown}>
         {(['规则', '运行记录', '模板'] as const).map((label) => <button key={label} type="button" role="tab"
-          aria-label={`自动化页签 ${label}`} aria-selected={tab === label} className={tab === label ? 'active' : ''}
+          aria-label={`自动化页签 ${label}`} id={`automation-view-tab-${label}`} aria-controls="automation-view-panel"
+          aria-selected={tab === label} tabIndex={tab === label ? 0 : -1} className={tab === label ? 'active' : ''}
           onClick={() => setTab(label)}>{label}</button>)}
       </div>
     </div>
+    <TabPanel id="automation-view-panel" labelledBy={`automation-view-tab-${tab}`}>
     {panelView === null || automation === undefined
       ? <section className="empty-card outstanding-feature" role="status">
         <p>{tab === '模板'
           ? '先选用下面的跨境常用模板，快速建立定时巡检。'
-          : DESKTOP_COPY.common.unavailableFallback}</p>
+          : DESKTOP_COPY.automation.pendingNote}</p>
       </section>
       : null}
     {panelView !== null && automation !== undefined
@@ -688,6 +701,7 @@ export function AutomationPage({ onBack, onOpenOrchestration, workspaces, playbo
         </li>)}
       </ul>
       : null}
+    </TabPanel>
     <section className="usage-card" aria-label="运行内容">
       <h2>按协作流程运行</h2>
       {playbooks === undefined
@@ -739,11 +753,11 @@ export function AutomationPage({ onBack, onOpenOrchestration, workspaces, playbo
     {workspaces !== undefined
       ? <p className="page-note automation-workspace-status">{`已读取可用工作区：${String(workspaces.length)} 个`}</p>
       : null}
-    {creating ? <div className="settings-modal-backdrop" role="presentation"><AutomationForm
+    {creating ? <AutomationForm
       onClose={() => { setEditingDef(null); setCreating(false) }}
       {...(playbooks === undefined ? {} : { playbooks })}
       {...(prefillName === null ? {} : { initialName: prefillName })}
       {...(editingDef === null ? {} : { editingDefinition: editingDef })}
-      {...(onAutomationChanged === undefined ? {} : { onSaved: onAutomationChanged })} /></div> : null}
+      {...(onAutomationChanged === undefined ? {} : { onSaved: onAutomationChanged })} /> : null}
   </section>
 }

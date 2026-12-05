@@ -1,4 +1,5 @@
-import { ArtifactRail } from './session-artifact-rail.js'
+import { ArtifactPreviewControls, ArtifactRail } from './session-artifact-rail.js'
+import { SAGE_PREVIEW_PANEL_WIDTH } from '../../../contracts.js'
 import { distanceFromTranscriptEnd, followDecision, followTargetScrollTop, isAnchoredToEnd, isExplicitSend } from './session-scroll.js'
 import { SessionTitleEdit } from './session-title-edit.js'
 import { EXPERT_REGISTRY } from '../../../expert-registry.generated.js'
@@ -13,7 +14,8 @@ import { MAX_VISIBLE_TURNS, SessionMainColumn } from './session-main-column.js'
 import { assembleConversation, type DeliveryAcceptanceViewModel, type FailureAction, type ReviewReportViewModel } from './session-assembly.js'
 import { useArtifactAutopen } from './use-artifact-autopen.js'
 import { useSessionSuggestions } from './use-session-suggestions.js'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useSideChatLocalState } from './side-chat-local-state.js'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 
 import type { DesktopAcceptance, DesktopArtifacts, DesktopReviews } from '../client/client.js'
 import type { DesktopApprovalGrantScope, DesktopApprovals, DesktopClarificationAnswer, DesktopClarifications, DesktopJobs, DesktopModelQueue, DesktopPendingItem, DesktopQueue, DesktopSideChats, DesktopTerminal, DesktopToolResults, DesktopTurnProcess } from './session.js'
@@ -203,6 +205,26 @@ export function DesktopSessionView({
 }: DesktopSessionViewProps): ReactNode {
   const [railClosed, setRailClosed] = useState(true)
   const [sideChatDrawerOpen, setSideChatDrawerOpen] = useState(false)
+  const [sideChatOpenTick, setSideChatOpenTick] = useState(0)
+  const sideChatLocal = useSideChatLocalState(matterRef)
+  const sideChatOpener = useRef<{ node: HTMLElement | null; matterRef: string | undefined } | null>(null)
+  const openSideChat = (opener?: HTMLElement) => {
+    if (!sideChatLocal.isCurrent()) return
+    const active = opener ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null)
+    sideChatOpener.current = { node: active?.closest('.reply-more-wrap')?.querySelector<HTMLElement>('button[aria-label="更多回复操作"]') ?? active, matterRef }
+    setRailClosed(false)
+    setSideChatOpenTick(value => value + 1)
+    setSideChatDrawerOpen(true)
+  }
+  const closeSideChat = () => setSideChatDrawerOpen(false)
+  useEffect(() => {
+    if (sideChatDrawerOpen) return
+    const opener = sideChatOpener.current
+    sideChatOpener.current = null
+    if (opener === null || opener.matterRef !== matterRef) return
+    if (opener.node?.isConnected) opener.node.focus()
+    else scroller.current?.closest('.session-page')?.querySelector<HTMLElement>('.side-panel-toggle')?.focus()
+  }, [sideChatDrawerOpen, matterRef])
   const [replyMenuOpen, setReplyMenuOpen] = useState(false)
   const [replyNote, setReplyNote] = useState('')
   const [feedbackRequestId, setFeedbackRequestId] = useState<string | null>(null)
@@ -221,6 +243,49 @@ export function DesktopSessionView({
   useEffect(() => { setSideChatDrawerOpen(false) }, [matterRef])
 
   const previewActive = artifacts !== undefined && (artifacts.preview.state === 'opening' || artifacts.preview.state === 'ready')
+  const previewExpanded = artifacts?.preview.state === 'ready' && artifacts.preview.expanded === true
+  const previewLayout = useRef<HTMLDivElement>(null)
+  const previewToolbar = useRef<HTMLDivElement>(null)
+  const previewFocus = useRef<{ node: HTMLElement | null; matterRef: string | undefined } | null>(null)
+  const previewWasSingle = useRef(false)
+  const [previewFits, setPreviewFits] = useState(false)
+  const previewSingle = previewActive && (previewExpanded || !previewFits)
+  useLayoutEffect(() => {
+    const page = previewLayout.current?.closest('.session-page')
+    if (previewActive && previewFocus.current === null) {
+      previewFocus.current = { node: document.activeElement instanceof HTMLElement ? document.activeElement : null, matterRef }
+    }
+    if (previewSingle) {
+      const active = document.activeElement
+      if (active instanceof HTMLElement && page?.contains(active) && !previewToolbar.current?.contains(active) && !active.closest('.session-header')) {
+        previewFocus.current = { node: active, matterRef }
+        previewToolbar.current?.querySelector<HTMLButtonElement>('button')?.focus()
+      }
+    } else if (!previewActive || previewWasSingle.current) {
+      const previous = previewFocus.current
+      const active = document.activeElement
+      if (previous !== null && previous.matterRef === matterRef && (active === document.body || (active instanceof Node && previewToolbar.current?.contains(active)))) {
+        const node = previous.node
+        if (node?.isConnected && node.getClientRects().length > 0 && !node.closest('[inert]')) node.focus()
+        else page?.querySelector<HTMLButtonElement>('.side-panel-toggle')?.focus()
+      }
+      if (!previewActive) previewFocus.current = null
+    }
+    previewWasSingle.current = previewSingle
+  }, [previewActive, previewSingle, matterRef])
+  useEffect(() => {
+    if (!previewActive || previewLayout.current === null || typeof ResizeObserver === 'undefined') return
+    const layout = previewLayout.current
+    const measurePreviewSpace = () => {
+      // The navigation is outside this region; only the actual remaining width selects the mode.
+      const railWidth = railClosed ? 0 : 300
+      setPreviewFits(layout.getBoundingClientRect().width >= SAGE_PREVIEW_PANEL_WIDTH + railWidth + 360)
+    }
+    measurePreviewSpace()
+    const observer = new ResizeObserver(measurePreviewSpace)
+    observer.observe(layout)
+    return () => observer.disconnect()
+  }, [previewActive, railClosed])
   useEffect(() => { if (previewActive) setRailClosed(false) }, [previewActive])
   useEffect(() => { if (openRailOrchestrationTick > 0) setRailClosed(false) }, [openRailOrchestrationTick])
 
@@ -251,14 +316,14 @@ export function DesktopSessionView({
   useEffect(() => {
     if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return
     const mql = window.matchMedia('(max-width: 950px)')
-    const onChange = (ev: MediaQueryListEvent) => { if (ev.matches) setRailClosed(true) }
+    const onChange = (ev: MediaQueryListEvent) => { if (ev.matches && !previewActive) setRailClosed(true) }
     mql.addEventListener?.('change', onChange)
     return () => mql.removeEventListener?.('change', onChange)
-  }, [])
+  }, [previewActive])
 
   useEffect(() => {
     if (!replyMenuOpen) return
-    const onKey = (ev: globalThis.KeyboardEvent) => { if (ev.key === 'Escape') { ev.preventDefault(); setReplyMenuOpen(false) } }
+    const onKey = (ev: globalThis.KeyboardEvent) => { if (ev.key === 'Escape' && !ev.defaultPrevented) { ev.preventDefault(); setReplyMenuOpen(false) } }
     const onPointer = (ev: PointerEvent) => { if (ev.target instanceof Element && !ev.target.closest('.reply-more-wrap')) setReplyMenuOpen(false) }
     window.addEventListener('keydown', onKey)
     document.addEventListener('pointerdown', onPointer)
@@ -509,7 +574,7 @@ export function DesktopSessionView({
     dock.scrollIntoView?.({ block: 'nearest' })
   }
 
-  return <section className="session-page" aria-label="当前会话" data-rail={railVisible ? 'open' : 'closed'}>
+  return <section className="session-page" aria-label="当前会话" data-rail={railVisible ? 'open' : 'closed'} data-preview-mode={previewActive ? (previewSingle ? 'single' : 'parallel') : undefined}>
     <header className="session-header">
       <SessionTitleEdit title={title} {...(matterRef === undefined ? {} : { matterRef })} {...(onTitleCommit === undefined ? {} : { onCommit: onTitleCommit })} {...(onSuggest === undefined ? {} : { onNote: (text: string) => setReplyNote(text) })} />
       <SessionHeaderState state={state} label={label} {...(agentPreset === undefined ? {} : { agentPreset })} />
@@ -521,8 +586,11 @@ export function DesktopSessionView({
           return next
         })}>侧面板{railAttention ? <span className="rail-attention-dot" aria-hidden="true" /> : null}</button>
     </header>
-    <div className={`session-layout${previewActive ? ' preview-open' : ''}`}>
-      <div className="session-main">
+    {previewActive ? <div ref={previewToolbar} className="session-preview-toolbar">
+      <ArtifactPreviewControls artifacts={artifacts} onArtifactClose={onArtifactClose} onArtifactFullscreen={onArtifactFullscreen} onArtifactWindow={onArtifactWindow} />
+    </div> : null}
+    <div ref={previewLayout} className={`session-layout${previewActive ? ' preview-open' : ''}`}>
+      <div className="session-main" inert={previewSingle}>
         <SessionMainColumn
           scrollerRef={scroller}
           transcriptEndRef={transcriptEnd}
@@ -567,7 +635,8 @@ export function DesktopSessionView({
           feedbackRequestId={feedbackRequestId}
           onFeedbackRequestId={setFeedbackRequestId}
           {...(onSideChatChanged === undefined ? {} : { onSideChatChanged })}
-          {...(sideChats !== null ? { onOpenSideChat: () => { setRailClosed(false); setSideChatDrawerOpen(true) } } : {})}
+          sideChatLocal={sideChatLocal}
+          {...(sideChats !== null ? { onOpenSideChat: openSideChat } : {})}
           {...(onSuggest === undefined ? {} : { onSuggest })}
           {...(onOpenExternal === undefined ? {} : { onOpenExternal })}
           {...(onArtifactOpen === undefined ? {} : {
@@ -613,6 +682,7 @@ export function DesktopSessionView({
           {...(artifacts === undefined ? {} : { artifacts })}
           {...(onArtifactOpen === undefined ? {} : { onArtifactOpen })} {...(onArtifactRetry === undefined ? {} : { onArtifactRetry })}
           {...(onArtifactClose === undefined ? {} : { onArtifactClose })} {...(onArtifactFullscreen === undefined ? {} : { onArtifactFullscreen })}
+          {...(previewActive ? { previewControlsInToolbar: true, inert: previewSingle } : {})}
           {...(onArtifactWindow === undefined ? {} : { onArtifactWindow })} {...(onObserve === undefined ? {} : { onObserve })}
           {...(observeBusy === undefined ? {} : { observeBusy })} {...(observeNote === undefined ? {} : { observeNote })}
           materialsContent={<MaterialsSection {...(attachments === undefined ? {} : { attachments })} />}
@@ -629,12 +699,14 @@ export function DesktopSessionView({
           } : {})}
           {...(sideChats !== null ? {
             ...(sideChats.state === 'read' ? { sideChatCount: sideChats.items.length } : {}),
-            onOpenSideChatDrawer: () => setSideChatDrawerOpen(true),
+            onOpenSideChatDrawer: openSideChat,
             sideChatDrawer: {
               open: sideChatDrawerOpen,
+              openTick: sideChatOpenTick,
+              localState: sideChatLocal,
               sideChats,
               ...(matterRef === undefined ? {} : { matterRef }),
-              onClose: () => setSideChatDrawerOpen(false),
+              onClose: closeSideChat,
               ...(onSideChatChanged === undefined ? {} : { onChanged: onSideChatChanged }),
             },
           } : {})}
@@ -647,6 +719,7 @@ export function DesktopSessionView({
           ]}
         />
         : null}
+      {previewActive ? <div className="session-preview-slot" data-preview-slot="true" aria-hidden="true" /> : null}
     </div>
   </section>
 }

@@ -7,6 +7,24 @@ import { SessionRailTechDetail } from './session-rail-tech-detail.js'
 import { SessionSideChatDrawer, type SessionSideChatDrawerProps } from './session-side-chat-drawer.js'
 import type { DesktopTurnProcess } from './session.js'
 import { readGeneralToggle } from '../settings/settings-view.js'
+import { artifactKindLabel } from './session-copy.js'
+
+export function ArtifactPreviewControls({ artifacts, onArtifactClose, onArtifactFullscreen, onArtifactWindow }: {
+  readonly artifacts?: DesktopArtifacts | undefined
+  readonly onArtifactClose?: (() => unknown) | undefined
+  readonly onArtifactFullscreen?: ((on: boolean) => unknown) | undefined
+  readonly onArtifactWindow?: ((action: 'open' | 'close') => unknown) | undefined
+}): ReactNode {
+  const preview = artifacts?.preview
+  if (preview?.state !== 'ready' && preview?.state !== 'opening') return null
+  return <div className="artifact-card-actions" data-preview-controls="true" aria-label="预览操作">
+    <button className="text-button" aria-label="关闭预览" onClick={() => onArtifactClose?.()}>返回会话</button>
+    {preview.state === 'ready' ? <>
+      <button className="text-button" aria-label={preview.expanded ? '退出全屏' : '全屏查看'} onClick={() => onArtifactFullscreen?.(!preview.expanded)}>{preview.expanded ? '退出全屏' : '全屏查看'}</button>
+      <button className="text-button" aria-label={preview.window ? '关闭独立窗口' : '打开独立窗口'} onClick={() => onArtifactWindow?.(preview.window ? 'close' : 'open')}>{preview.window ? '关闭独立窗口' : '独立窗口'}</button>
+    </> : null}
+  </div>
+}
 
 /** Shared by the turn footer and the A2 process groups — one duration formatter. */
 export function formatDuration(ms: number): string {
@@ -193,7 +211,7 @@ function ArtifactVersionsEntry({ artifactId, name }: { readonly artifactId: stri
 }
 
 /** ADR-0300 + WP-3e: the right rail — task thread, artifacts, materials, and caller-supplied panels. */
-export function ArtifactRail({ title, turnProcess, turnStatusSummary, artifacts, materialsContent, materialsCount, participants, companionBrowser, threadSections, techDetailSections, techDetailDefaultOpen = false, techDetailOpenTick = 0, sideChatDrawer, onOpenSideChatDrawer, sideChatCount, trajectory, onArtifactOpen, onArtifactRetry, onArtifactClose, onArtifactFullscreen, onArtifactWindow, onObserve, observeBusy, observeNote }: {
+export function ArtifactRail({ title, turnProcess, turnStatusSummary, artifacts, materialsContent, materialsCount, participants, companionBrowser, threadSections, techDetailSections, techDetailDefaultOpen = false, techDetailOpenTick = 0, previewControlsInToolbar = false, inert = false, sideChatDrawer, onOpenSideChatDrawer, sideChatCount, trajectory, onArtifactOpen, onArtifactRetry, onArtifactClose, onArtifactFullscreen, onArtifactWindow, onObserve, observeBusy, observeNote }: {
   readonly title: string
   readonly turnProcess?: DesktopTurnProcess
   /** CUX-07: cross-turn summary synced with main-column TurnStatus in the 进度 header. */
@@ -216,9 +234,11 @@ export function ArtifactRail({ title, turnProcess, turnStatusSummary, artifacts,
   readonly techDetailSections?: readonly ArtifactRailThreadSection[]
   readonly techDetailDefaultOpen?: boolean
   readonly techDetailOpenTick?: number
+  readonly previewControlsInToolbar?: boolean
+  readonly inert?: boolean
   /** CUX-07: overlay side-chat drawer (?panel=side-chat), never occupying a rail tab slot. */
   readonly sideChatDrawer?: SessionSideChatDrawerProps | null
-  readonly onOpenSideChatDrawer?: () => void
+  readonly onOpenSideChatDrawer?: (opener: HTMLElement) => void
   readonly sideChatCount?: number
   /** A1 trajectory view: the folded process nodes rendered flat inside 进度, above the
    *  collapsible auxiliary sections. Absent = no process projection was supplied. */
@@ -254,8 +274,8 @@ export function ArtifactRail({ title, turnProcess, turnStatusSummary, artifacts,
   const [activeTab, setActiveTab] = useState<string>('thread')
   const previewTabId = previewTab?.id ?? null
   useEffect(() => {
-    if (previewTabId !== null) setActiveTab(previewTabId)
-  }, [previewTabId])
+    if (previewTabId !== null && !previewControlsInToolbar) setActiveTab(previewTabId)
+  }, [previewTabId, previewControlsInToolbar])
   // A panel can disappear when its backing slot goes unread; never leave the strip pointing
   // at a tab that no longer exists.
   const shownTab = tabs.some((tab) => tab.id === activeTab) ? activeTab : 'thread'
@@ -271,7 +291,8 @@ export function ArtifactRail({ title, turnProcess, turnStatusSummary, artifacts,
     setActiveTab(next.id)
     tabRefs.current[nextIndex]?.focus()
   }
-  return <aside className="artifact-rail" aria-label="会话侧栏">
+  return <aside className="artifact-rail" aria-label="会话侧栏" inert={inert}>
+    <div className="artifact-rail-scroll-body" inert={sideChatDrawer?.open === true}>
     <div className="page-tabs artifact-rail-tabs" role="tablist" aria-label="会话侧栏视图" onKeyDown={onTabKeyDown}>
       {tabs.map((tab, index) => <div key={tab.id} role="tab"
         id={`artifact-rail-tab-${tab.id}`} aria-selected={shownTab === tab.id}
@@ -285,13 +306,13 @@ export function ArtifactRail({ title, turnProcess, turnStatusSummary, artifacts,
           setActiveTab(tab.id)
         }}>{tab.count === undefined ? tab.label : `${tab.label} ${String(tab.count)}`}</div>)}
     </div>
-    <section className="rail-section rail-thread" aria-label="进度" role="region"
+    <section className="rail-section rail-thread" aria-label="进度" role="tabpanel"
       id="artifact-rail-panel-thread" aria-labelledby="artifact-rail-tab-thread" hidden={shownTab !== 'thread'}>
       <header className="artifact-rail-header">
         <h2>进度</h2>
         {onOpenSideChatDrawer !== undefined
           ? <button type="button" className="text-button sage-rail-sidechat-btn" aria-label="打开侧聊抽屉"
-            onClick={onOpenSideChatDrawer}>
+            onClick={(event) => onOpenSideChatDrawer(event.currentTarget)}>
             <Icon name="chat" size={14} />
             {sideChatCount !== undefined && sideChatCount > 0 ? `侧聊 ${String(sideChatCount)}` : '侧聊'}
           </button>
@@ -315,7 +336,7 @@ export function ArtifactRail({ title, turnProcess, turnStatusSummary, artifacts,
         ? <SessionRailTechDetail sections={techDetailSections} defaultOpen={techDetailDefaultOpen} openTick={techDetailOpenTick} />
         : null}
     </section>
-    <section className="rail-section rail-artifacts" aria-label="成果" role="region"
+    <section className="rail-section rail-artifacts" aria-label="成果" role="tabpanel"
       id="artifact-rail-panel-artifacts" aria-labelledby="artifact-rail-tab-artifacts" hidden={shownTab !== 'artifacts'}>
       <header className="artifact-rail-header">
         <strong>成果</strong>
@@ -332,7 +353,7 @@ export function ArtifactRail({ title, turnProcess, turnStatusSummary, artifacts,
           : artifacts.cards.length === 0
             ? <p className="artifact-empty rail-empty">尚无观察到产出物</p>
             : artifacts.cards.map((card) => <div className="artifact-card" key={card.artifactId}>
-          <div className="artifact-card-title"><span className="artifact-name">{card.name}</span><span className="artifact-kind">{card.kind}</span></div>
+          <div className="artifact-card-title"><span className="artifact-name">{card.name}</span><span className="artifact-kind">{artifactKindLabel(card.kind) ?? '文件'}</span></div>
           {card.kind === 'binary'
             ? <div className="artifact-kind-note">不支持预览</div>
             : null}
@@ -370,12 +391,12 @@ export function ArtifactRail({ title, turnProcess, turnStatusSummary, artifacts,
         </div>
         : null}
     </section>
-    <section className="rail-section rail-materials" role="region"
+    <section className="rail-section rail-materials" role="tabpanel"
       id="artifact-rail-panel-materials" aria-labelledby="artifact-rail-tab-materials" hidden={shownTab !== 'materials'}>
       {materialsContent}
     </section>
     {participantRows.length > 0
-      ? <section className="rail-section rail-participants" aria-label="参与者" role="region"
+      ? <section className="rail-section rail-participants" aria-label="参与者" role="tabpanel"
         id="artifact-rail-panel-participants" aria-labelledby="artifact-rail-tab-participants" hidden={shownTab !== 'participants'}>
         <header className="artifact-rail-header"><strong>参与者</strong></header>
         <ul className="rail-participant-list">
@@ -387,14 +408,14 @@ export function ArtifactRail({ title, turnProcess, turnStatusSummary, artifacts,
       </section>
       : null}
     {companionBrowser !== undefined
-      ? <section className="rail-section rail-browser" aria-label="浏览器" role="region"
+      ? <section className="rail-section rail-browser" aria-label="浏览器" role="tabpanel"
         id="artifact-rail-panel-browser" aria-labelledby="artifact-rail-tab-browser" hidden={shownTab !== 'browser'}>
         <header className="artifact-rail-header"><strong>受控伴随浏览器</strong></header>
         {companionBrowser}
       </section>
       : null}
     {previewTab !== null
-      ? <section className="rail-section rail-preview" role="region"
+      ? <section className="rail-section rail-preview" role="tabpanel"
         id={`artifact-rail-panel-${previewTab.id}`} aria-labelledby={`artifact-rail-tab-${previewTab.id}`}
         hidden={shownTab !== previewTab.id}>
         {preview.state === 'opening'
@@ -405,17 +426,12 @@ export function ArtifactRail({ title, turnProcess, turnStatusSummary, artifacts,
               {preview.missingFonts !== undefined && preview.missingFonts.length > 0
                 ? <p className="artifact-kind-note" role="note">缺失字体：{preview.missingFonts.join('、')}——预览可能与原排版有差异</p>
                 : null}
-              <div className="artifact-card-actions">
-                <button className="text-button" aria-label="关闭预览" onClick={() => onArtifactClose?.()}>关闭预览</button>
-                <button className="text-button" aria-label={preview.expanded ? '退出全屏' : '全屏查看'} onClick={() => onArtifactFullscreen?.(!preview.expanded)}>{preview.expanded ? '退出全屏' : '全屏查看'}</button>
-                {preview.window
-                  ? <button className="text-button" aria-label="关闭独立窗口" onClick={() => onArtifactWindow?.('close')}>关闭独立窗口</button>
-                  : <button className="text-button" aria-label="打开独立窗口" onClick={() => onArtifactWindow?.('open')}>独立窗口</button>}
-              </div>
+              {previewControlsInToolbar ? null : <ArtifactPreviewControls artifacts={artifacts} onArtifactClose={onArtifactClose} onArtifactFullscreen={onArtifactFullscreen} onArtifactWindow={onArtifactWindow} />}
             </div>
             : null}
       </section>
       : null}
+    </div>
     {sideChatDrawer !== undefined && sideChatDrawer !== null
       ? <SessionSideChatDrawer {...sideChatDrawer} />
       : null}

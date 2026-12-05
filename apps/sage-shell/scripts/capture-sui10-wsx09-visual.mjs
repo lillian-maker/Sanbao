@@ -993,7 +993,7 @@ async function main() {
   report.sui10SecondaryPagesChecked += 1
 
   await clickAria('用量')
-  await clickAria('用量详情')
+  await clickAria('用量与账单')
   await checkSurfaceInvariants('secondary-用量与账单')
   report.sui10SecondaryPagesChecked += 1
 

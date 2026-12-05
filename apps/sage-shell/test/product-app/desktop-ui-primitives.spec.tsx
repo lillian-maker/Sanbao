@@ -108,6 +108,19 @@ describe('Modal (BR-04)', () => {
     await act(async () => { root.unmount() })
     expect(document.activeElement).toBe(opener)
   })
+
+  it('accepts caller class names and ignores Esc during IME composition', async () => {
+    const onClose = vi.fn()
+    const container = await mount(createElement(Modal, {
+      onClose, label: '测试', className: 'test-dialog', backdropClassName: 'test-backdrop',
+    }, createElement('p', null, '正文')))
+    expect(container.querySelector('.sg-dialog')!.classList.contains('test-dialog')).toBe(true)
+    expect(container.querySelector('.sg-dialog-backdrop')!.classList.contains('test-backdrop')).toBe(true)
+    await act(async () => { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', isComposing: true, bubbles: true })) })
+    expect(onClose).not.toHaveBeenCalled()
+    await key(document, 'Escape')
+    expect(onClose).toHaveBeenCalledTimes(1)
+  })
 })
 
 describe('ConfirmDialog (BR-04)', () => {
@@ -125,6 +138,17 @@ describe('ConfirmDialog (BR-04)', () => {
     expect(danger.onCancel).not.toHaveBeenCalled()
     second.querySelector<HTMLElement>('[data-role="confirm"]')!.click()
     expect(danger.onConfirm).toHaveBeenCalledTimes(1)
+  })
+
+  it('forwards caller class names and keeps accessible button names', async () => {
+    const container = await mount(createElement(ConfirmDialog, {
+      title: '放弃', confirmLabel: '放弃更改', cancelLabel: '继续编辑',
+      onConfirm: vi.fn(), onCancel: vi.fn(), className: 'test-dialog', backdropClassName: 'test-backdrop',
+    }))
+    expect(container.querySelector('.sg-dialog')!.classList.contains('test-dialog')).toBe(true)
+    expect(container.querySelector('.sg-dialog-backdrop')!.classList.contains('test-backdrop')).toBe(true)
+    expect(container.querySelector('[data-role="cancel"]')!.getAttribute('aria-label')).toBe('继续编辑')
+    expect(container.querySelector('[data-role="confirm"]')!.getAttribute('aria-label')).toBe('放弃更改')
   })
 })
 

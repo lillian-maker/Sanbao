@@ -8,6 +8,7 @@ export const SAGE_DESKTOP_STATIC_SURFACE_CSS: string = [
   `.sage-desktop .suggestion-card:hover:not(:disabled), .sage-desktop .sg-task-row:hover, .sage-desktop .search-hit:hover, .sage-desktop .activity-card:hover { border-color: var(--sage-brand-border); background: var(--sage-bubble); }`,
   `.sage-desktop .sg-page-header h1, .sage-desktop .partition-header h1, .sage-desktop .search-page h1, .sage-desktop .experts-header h1, .sage-desktop .sg-profile-hero h1, .sage-desktop .extensions-page h1, .sage-desktop .knowledge-page h1, .sage-desktop .automation-page h1, .sage-desktop .collaboration-page h1, .sage-desktop .settings-pane h1 { font-size: 20px; line-height: 28px; font-weight: 600; color: var(--sage-ink); letter-spacing: -0.01em; margin: 0; }`,
   `.sage-desktop .sg-page-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 16px; min-width: 0; }`,
+  `.sage-desktop .sg-tab-panel { display: contents; }`,
   `.sage-desktop .sg-page-header-text { display: flex; flex-direction: column; gap: 4px; min-width: 0; flex: 1; }`,
   `.sage-desktop .sg-page-header-back { align-self: flex-start; display: inline-flex; align-items: center; gap: 4px; padding: 0; margin-bottom: 4px; font-size: 12px; color: var(--sage-muted); }`,
   `.sage-desktop .sg-page-header-title-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }`,

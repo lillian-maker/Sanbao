@@ -4,6 +4,7 @@ import { RouteMetricsSection } from './settings-route-metrics.js'; import { Rout
 import { buildMagpieExportLink, parseBatchModelInput, parseMagpieImportPayload, RELAY_HUB_PRESETS, type RelayHubPreset , recordRelayFailure } from '../../../models/relay-hub-engine.js'
 
 import { Icon } from '../ui/icons.js'
+import { ConfirmDialog, Modal } from '../ui/dialog.js'
 import { INSTANCE_CREDENTIAL_NAME, type InstanceCredentialController } from './instance-credential.js'
 import {
   DEEPSEEK_OFFICIAL_PROVIDER,
@@ -91,6 +92,10 @@ export function ModelsPane({ credential, modelRoutes, routeMetrics, routing }: {
   const canSubmit = catalogMode
     ? !busy && keyDraft.trim() !== '' && keyDraft === keyDraft.trim()
     : wired && !busy && derived !== undefined && modelIds.length > 0 && keyDraft.trim() !== '' && keyDraft === keyDraft.trim()
+  const saveBlockedReason = busy || catalogMode ? null
+    : wired ? (derived === undefined ? '填入有效的接口地址后才能保存。' : modelIds.length === 0 ? '至少添加一个 Model ID 后才能保存。' : editRoute === null && keyDraft.trim() === '' ? '填入 API Key 后才能保存。' : null)
+    : deepseekWired ? ((checkedModels?.length ?? 0) === 0 ? '至少选择一个模型后才能保存。' : keyDraft.trim() === '' && credentialConfigured !== true ? '填入 API Key 后才能保存。' : null)
+    : null
   const resetForm = (): void => {
     setApiType('Chat Completions API')
     setEndpoint('')
@@ -521,9 +526,10 @@ export function ModelsPane({ credential, modelRoutes, routeMetrics, routing }: {
       </div>
       : null}
     {formOpen && !confirming
-      ? <div className="settings-modal-backdrop" role="presentation"
-        onKeyDown={event => { if (event.key === 'Escape') closeForm() }}>
-        <div className="settings-modal" role="dialog" aria-modal="true" aria-label={editRoute === null ? '添加模型' : '编辑模型'}>
+      ? <Modal onClose={closeForm} closeOnBackdrop={false}
+        label={editRoute === null ? '添加模型' : '编辑模型'}
+        className="settings-modal" backdropClassName="settings-modal-backdrop"
+        initialFocus="form input, form select, form button, form textarea">
           <div className="settings-modal-header"><h3>{editRoute === null ? '添加模型' : `编辑模型 · ${editRoute.route}`}</h3><button type="button" className="icon-button" aria-label={editRoute === null ? '关闭添加模型' : '关闭编辑模型'} onClick={closeForm}>×</button></div>
           <form onSubmit={event => { event.preventDefault(); if (editRoute !== null) { void submitEdit() } else if (wired) { void submitAdd() } }}>
             <div className="settings-models-field">
@@ -625,7 +631,7 @@ export function ModelsPane({ credential, modelRoutes, routeMetrics, routing }: {
                   <label htmlFor={wired ? 'models-endpoint' : 'models-endpoint-readonly'}>接口地址（Base URL）</label>
                   {wired
                     ? <input id="models-endpoint" className="settings-models-text" type="text"
-                      aria-label="接口地址（Base URL）" placeholder="https://api.example.com/v1"
+                      aria-label="接口地址（Base URL）" aria-required="true" placeholder="https://api.example.com/v1"
                       value={endpoint} autoComplete="off" spellCheck={false}
                       onChange={event => setEndpoint(event.currentTarget.value)} />
                     : <input id="models-endpoint-readonly" className="settings-models-text" type="text"
@@ -637,7 +643,7 @@ export function ModelsPane({ credential, modelRoutes, routeMetrics, routing }: {
                     <label htmlFor="models-model-id">Model ID</label>
                     <div className="settings-models-modelid">
                       <input id="models-model-id" className="settings-models-text" type="text"
-                        aria-label="Model ID" placeholder="例如 qwen3.8-max"
+                        aria-label="Model ID" aria-required={modelIds.length === 0} placeholder="例如 qwen3.8-max"
                         value={modelDraft} autoComplete="off" spellCheck={false}
                         onChange={event => setModelDraft(event.currentTarget.value)}
                         onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); addModelId() } }} />
@@ -734,6 +740,7 @@ export function ModelsPane({ credential, modelRoutes, routeMetrics, routing }: {
               {wired || catalogMode || deepseekWired
                 ? <>
                   <input id="models-api-key" type="password" aria-label="API Key"
+                    aria-required={editRoute === null && !(deepseekWired && credentialConfigured === true)}
                     placeholder="请输入 API Key" value={keyDraft} autoComplete="off" spellCheck={false}
                     onChange={event => setKeyDraft(event.currentTarget.value)} />
                   <p className="settings-observed-note">{editRoute === null && !(deepseekWired && credentialConfigured === true)
@@ -748,6 +755,7 @@ export function ModelsPane({ credential, modelRoutes, routeMetrics, routing }: {
             </div>
             {notice !== null ? <p className="settings-observed-note" role="status">{notice}</p> : null}
             <div className="settings-modal-actions">
+              {saveBlockedReason === null ? null : <p className="settings-observed-note" role="status">{saveBlockedReason}</p>}
               <button type="button" className="text-button" aria-label="取消" onClick={closeForm}>取消</button>
               {(wired || catalogMode) && editRoute !== null
                 ? <button type="button" className="primary-button"
@@ -773,21 +781,15 @@ export function ModelsPane({ credential, modelRoutes, routeMetrics, routing }: {
                       : <button type="submit" className="primary-button" disabled aria-label="校验并添加模型">校验并添加模型</button>}
             </div>
           </form>
-        </div>
-      </div>
+      </Modal>
       : null}
     {confirming
-      ? <div className="settings-modal-backdrop" role="presentation"
-        onKeyDown={event => { if (event.key === 'Escape') setConfirming(false) }}>
-        <div className="settings-modal" role="dialog" aria-modal="true" aria-label="放弃未保存的模型配置？">
-          <h3>放弃未保存的模型配置？</h3>
-          <p>关闭后，本次输入的 Endpoint、模型能力和 API Key 都会被清空。</p>
-          <div className="settings-modal-actions">
-            <button type="button" className="text-button" aria-label="继续编辑" onClick={() => setConfirming(false)}>继续编辑</button>
-            <button type="button" className="text-button" aria-label="放弃更改" onClick={leaveForm}>放弃更改</button>
-          </div>
-        </div>
-      </div>
+      ? <ConfirmDialog title="放弃未保存的模型配置？"
+        message="关闭后，本次输入的 Endpoint、模型能力和 API Key 都会被清空。"
+        confirmLabel="放弃更改" cancelLabel="继续编辑"
+        onConfirm={leaveForm} onCancel={() => setConfirming(false)}
+        variant="danger" busy={busy}
+        className="settings-modal" backdropClassName="settings-modal-backdrop" />
       : null}
 
       <RouteMetricsSection {...(routeMetrics === undefined ? {} : { routeMetrics })} />

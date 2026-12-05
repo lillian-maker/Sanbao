@@ -6,9 +6,10 @@
  * user data dir, no child process spawn) and verifies reachable Figma audit-04 frames,
  * SessionMainColumn nodes, Action Dock swap/scopes/quota (Frame 761:2), Delivery Acceptance
  * & Playbook flow, Content Review 5-phase flow, SideChatDrawer + 6-Tab ArtifactRail,
- * 12-turn folding + empty templates, 6 visual styles, light/dark modes, narrow viewports
- * (800×900, 880×600, 1024×900, 1440×900), and prefers-reduced-motion.
+ * 12-turn folding + empty templates, five visual styles plus legacy dark compatibility,
+ * light/dark, density/content-width/viewport matrices, real 200% page zoom and reduced motion.
  */
+import assert from 'node:assert/strict'
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -20,6 +21,8 @@ import { FramePolicy } from '../lib/main/shell/frame-policy.js'
 import { createSageWindow, loadTrustedUrl } from '../lib/main/shell/window.js'
 import { probePngContent } from '../test/support/png-content-probe.mjs'
 import { exitProbe, guardProbeStdio } from '../test/support/probe-exit.mjs'
+import { inspectChatPresentation, assertChatPresentation } from '../test/support/chat-presentation-probe.mjs'
+import { verifySideChatWindow } from '../test/support/side-chat-window-probe.mjs'
 
 const OUT_DIR = fileURLToPath(new URL('../../../tmp/outputs/cux11-visual', import.meta.url))
 const PROFILE_DIR = fileURLToPath(new URL('../../../tmp/outputs/cux11-profile', import.meta.url))
@@ -85,7 +88,7 @@ function makeTurn(index, opts = {}) {
           kind: 'tool',
           callId: `call-t-${index}`,
           name: 'read_file',
-          file: '/workspace/amazon-us-q4/reports/search-terms.csv',
+          file: opts.file ?? '/workspace/amazon-us-q4/reports/search-terms.csv',
           turn: index,
           step: 2,
           state: opts.toolState ?? 'done',
@@ -115,6 +118,7 @@ function makeTurn(index, opts = {}) {
 
 function createScenarioMock() {
   let scenario = 'base-parallel'
+  let sideChatPreview = null
   let preferences = {
     theme: 'light',
     language: 'zh',
@@ -224,7 +228,7 @@ function createScenarioMock() {
       { artifactId: 'art-rep-1', name: 'US站黑五广告投放复盘.md', kind: 'markdown', bytes: 4280, state: 'ready', preflight: { status: 'passed', summary: '结构与口径校验通过' } },
       { artifactId: 'art-csv-2', name: 'asin-bid-plan.csv', kind: 'spreadsheet', bytes: 1890, state: 'ready' },
     ]
-    const previewOpen = scenario === 'rail-6-tabs' || scenario === 'side-chat' || scenario === 'narrow-matrix'
+    const previewOpen = sideChatPreview ?? (scenario === 'rail-6-tabs' || scenario === 'side-chat' || scenario === 'narrow-matrix')
     return {
       state: 'read',
       cards,
@@ -245,7 +249,14 @@ function createScenarioMock() {
         : isRunningEdit
           ? [makeTurn(1, { withTool: true }), makeTurn(2, { withTool: true, running: true, toolState: 'running', answerText: '正在对比欧洲五国站 VAT 申报口径并更新合规草稿…' })]
           : [makeTurn(1, { withTool: true, withSubagent: scenario === 'base-parallel', answerText: '已完成第 1 轮归因分析。请点击下方「待您验收的成果」或查看「内容审核报告」，需要补充可随时追问。\n\n```json\n{"acos": "18.4%", "roas": 5.43}\n```' })]
+    if (scenario === 'running-long') turns.splice(0, turns.length, makeTurn(1, { withTool: true, running: true, toolState: 'running', file: '/workspace/' + '旺季广告经营分析明细'.repeat(12) + '.csv' }))
 
+    const stateEnd = { 'state-stopped': 'stopped', 'state-failed': 'error', 'state-unknown': null }[scenario]
+    if (scenario.startsWith('state-')) {
+      turns[0].endKind = stateEnd
+      turns[0].endedAt = stateEnd === null ? null : BASE_MS + 3500
+      turns[0].endError = stateEnd === 'error' ? { code: 'timeout', message: 'fixture timeout' } : null
+    }
     const transcript = turns.flatMap((t) => [
       { role: 'user', text: t.parts.find((p) => p.kind === 'user')?.text ?? '', source: 'history', at: new Date(t.startedAt).toISOString(), attachments: [], messageRef: `req-u-${t.runSeq}` },
       ...(t.endKind === null ? [] : [{ role: 'assistant', text: t.parts.find((p) => p.kind === 'text')?.text ?? '', source: 'history', at: new Date(t.endedAt ?? t.startedAt + 500).toISOString(), attachments: [] }]),
@@ -259,7 +270,7 @@ function createScenarioMock() {
         ? [{ requestId: 'appr-cux11-1', toolName: 'mcp__kb_agent_qa__search_docs', callId: 'call-appr-1', reason: '检索广告政策合规知识库以验证 US 站违禁词条款。', withdrawable: true }]
         : [],
       lapsed: [],
-      receipts: showReceipts
+      receipts: showApprovalScope ? 'malformed-fixture' : showReceipts
         ? [
             { requestId: 'rec-ok-1', state: 'effective', outcome: 'allowed-once', submittedAt: NOW, code: null, verifyOnly: false },
             { requestId: 'rec-rej-1', state: 'effective', outcome: 'rejected', submittedAt: NOW, code: null, verifyOnly: false },
@@ -371,10 +382,10 @@ function createScenarioMock() {
         state: isEmpty ? 'no-session' : 'read',
         sessionId: isEmpty ? null : `sess-${activeMatterId}`,
         sessionTitle: matterMeta[activeMatterId]?.title ?? '黑五广告归因',
-        execution: isRunningEdit ? 'executing' : 'idle',
+        execution: isRunningEdit || scenario === 'running-long' ? 'executing' : 'idle',
         paused: false,
-        streamBroken: false,
-        lastTurnEnd: isEmpty || isRunningEdit ? null : 'completed',
+        streamBroken: scenario === 'stream-broken',
+        lastTurnEnd: isEmpty || isRunningEdit || scenario === 'running-long' ? null : scenario.startsWith('state-') ? stateEnd : 'completed',
         transcript,
         turns,
         pending: [],
@@ -395,7 +406,7 @@ function createScenarioMock() {
       sideChats: {
         state: 'read',
         code: null,
-        items: [{ sideChatId: 'sc-cux11-1', sessionId: `sess-${activeMatterId}`, atSeq: 1, createdAt: NOW, execution: 'idle', lastTurnEnd: 'completed' }],
+        items: Array.from({ length: scenario === 'rail-6-tabs' ? 18 : 1 }, (_, index) => ({ sideChatId: `sc-cux11-${index + 1}`, sessionId: `sess-${activeMatterId}`, atSeq: index + 1, createdAt: NOW, execution: 'idle', lastTurnEnd: 'completed' })),
       },
       sessionEdits,
       sessionMessageFlags: { state: 'read', flags: [] },
@@ -449,7 +460,11 @@ function createScenarioMock() {
     setScenario(nextScenario, matterRef = 'matter-cux11-main') {
       scenario = nextScenario
       activeMatterId = matterRef
+      if (nextScenario === 'delivery-accepted') {
+        acceptanceState = { decisions: [{ decisionId: 'dec-tone-success', matterRef, outcome: 'accepted', reason: '', artifactVersion: 'art-rep-1', decidedAt: NOW }], locks: [] }
+      }
     },
+    setSideChatPreview(value) { sideChatPreview = value },
     resetInteractions: resetAcceptanceAndReview,
     async handleRequest(request) {
       const url = new URL(request.url)
@@ -545,13 +560,14 @@ function createScenarioMock() {
           return jsonResponse({
             state: 'read',
             item: { sideChatId: 'sc-cux11-1', sessionId: `sess-${activeMatterId}`, atSeq: 1, createdAt: NOW, execution: 'idle', lastTurnEnd: 'completed' },
-            execution: 'idle',
-            messages: [
+            channel: { execution: 'idle', transcript: [
               { role: 'user', text: '黑五高价长尾词是否建议单列广告组？' },
               { role: 'assistant', text: '建议将 ACOS 高于 28% 的长尾词独立成精准匹配观察组，预算封顶为总预算 15%。' },
-            ],
+            ] },
           })
         }
+        if (body.action === 'send') return jsonResponse({ state: 'accepted', requestId: 'req-side-send' })
+        if (body.action === 'return') return jsonResponse({ state: 'accepted', mainRequestId: 'req-side-return' })
         return jsonResponse({ state: 'created', item: { sideChatId: 'sc-cux11-1', sessionId: `sess-${activeMatterId}`, atSeq: 1, createdAt: NOW, execution: 'idle', lastTurnEnd: 'completed' } })
       }
       if (path === '/.sage/model-config') return jsonResponse({ state: 'read', routes: [], defaultRouteId: null, capturedAt: NOW })
@@ -650,6 +666,10 @@ async function main() {
       if (!ok) throw new Error(`Timeout waiting for selector: ${selector}`)
     }
 
+    const waitForCondition = async (condition, label, timeoutMs = 4000) => {
+      const ok = await evalPage(`(async () => { const until=Date.now()+${timeoutMs}; while(Date.now()<until) { if (${condition}) return true; await new Promise(r=>setTimeout(r,40)); } return false; })()`)
+      assert.ok(ok, `Timeout waiting for ${label}`)
+    }
     const switchScenario = async (nextScenario, expectedSelector, matterRef = 'matter-cux11-main') => {
       mock.setScenario(nextScenario, matterRef)
       const label = matterRef === 'matter-cux11-empty'
@@ -666,7 +686,13 @@ async function main() {
       await waitSettle()
     }
 
-    const checkSessionInvariants = async (contextName) => {
+    const presentationChecks = []
+    const checkSessionInvariants = async (contextName, required = []) => {
+      const presentation = await inspectChatPresentation(evalPage)
+      if (presentation.artifactLabels.length > 0) assert.deepEqual(presentation.artifactLabels, ['文档', '文件'], 'known markdown and unknown spreadsheet kinds use business labels')
+      presentationChecks.push({ context: contextName, ...presentation })
+      writeFileSync(join(OUT_DIR, 'presentation.json'), JSON.stringify(presentationChecks, null, 2) + '\n')
+      if (process.env.SAGE_CHAT_CAPTURE_BASELINE !== '1') assertChatPresentation(presentation, required)
       const diag = await evalPage(`(() => {
         const scrollWidth = document.documentElement.scrollWidth;
         const innerWidth = window.innerWidth;
@@ -792,6 +818,20 @@ async function main() {
     await checkSessionInvariants('rail-6-tabs-and-sidechat')
     report.captures.push(await captureAndProbe('cux11-05-rail-6tab-sidechat-653-683.png', 1440, 900))
     report.scenariosVerified.push('683:2', '653:2')
+    await evalPage(`document.querySelector('[aria-label="关闭侧聊抽屉"]').click()`)
+    report.sideChat = await verifySideChatWindow({
+      evaluate: evalPage, wait: waitSettle, setViewport,
+      setPreview: async value => { mock.setSideChatPreview(value); await switchScenario('rail-6-tabs', '.session-page'); await waitForCondition(`document.querySelector('.session-layout').classList.contains('preview-open') === ${JSON.stringify(value)}`, 'preview projection'); },
+      zoom: async (factor) => { await dbg.sendCommand('Emulation.clearDeviceMetricsOverride'); win.setContentSize(1280, 900); win.webContents.setZoomFactor(factor); await waitSettle() },
+      key: async (key, code, shift = false) => {
+        await dbg.sendCommand('Input.dispatchKeyEvent', { type: 'keyDown', key, code: key, windowsVirtualKeyCode: code, modifiers: shift ? 8 : 0 })
+        await dbg.sendCommand('Input.dispatchKeyEvent', { type: 'keyUp', key, code: key, windowsVirtualKeyCode: code, modifiers: shift ? 8 : 0 })
+        await waitSettle()
+      },
+      capture: async (filename) => writeFileSync(join(OUT_DIR, filename), (await win.webContents.capturePage()).toPNG()),
+    })
+    mock.setSideChatPreview(null)
+    await setViewport(1440, 900)
 
     // 5. Approval Scope Dock (672:2) & Receipts (2687:43, 2687:531)
     await switchScenario('approval-scope', '.sage-action-dock[data-dock-kind="approval"]')
@@ -865,6 +905,129 @@ async function main() {
     }
     report.scenariosVerified.push('694:2', '697:2', '700:2', '703:2', '706:2', '709:2', '712:2')
 
+    // Layered coverage: color recipes on both ordinary cards and the Dock, geometry separately.
+    report.presentationMatrix = []
+    for (const scenario of ['narrow-matrix', 'approval-scope']) {
+      await switchScenario(scenario, scenario === 'approval-scope' ? '.sage-action-dock' : '.sage-chat-card-l1')
+      for (const style of STYLES) for (const theme of THEMES) {
+        await setViewport(1440, 900)
+        await applyVisualMode({ style, theme })
+        const context = `recipes-${scenario}-${style}-${theme}`
+        await checkSessionInvariants(context, scenario === 'approval-scope' ? ['heads', 'dock', 'turns', 'warnings'] : ['l1', 'l2', 'heads', 'turns'])
+        const sample = presentationChecks.at(-1)
+        assert.ok(sample.turns.length > 0, `${context}: turn status coverage`)
+        assert.ok((scenario === 'approval-scope' ? sample.dock : sample.l1).length > 0, `${context}: card coverage`)
+        report.presentationMatrix.push({ context, style, theme, legacyStyle: style === 'dark' })
+      }
+    }
+    await switchScenario('narrow-matrix', '.sage-chat-card-l1')
+    for (const width of [800, 1024, 1440, 1920]) for (const density of ['comfortable', 'compact']) for (const contentWidth of ['standard', 'wide']) for (const rail of ['closed', 'open']) {
+      await setViewport(width, 900)
+      await applyVisualMode({ style: 'sage', theme: 'light', density })
+      await evalPage(`document.querySelector('.sage-desktop').setAttribute('data-content-width', ${JSON.stringify(contentWidth)}); if (document.querySelector('.session-page').dataset.rail !== ${JSON.stringify(rail)}) document.querySelector('.side-panel-toggle').click()`)
+      await waitSettle()
+      assert.equal(await evalPage(`document.querySelector('.session-page').dataset.rail`), rail)
+      const context = `geometry-${width}-${density}-${contentWidth}-${rail}`
+      await checkSessionInvariants(context, ['l1', 'l2', 'heads', 'turns'])
+      const geometry = await evalPage(`(() => { const message=document.querySelector('.message-scroll'); const composer=document.querySelector('.home-composer--session'); const l1=document.querySelector('.sage-chat-card-l1'); return { viewport:innerWidth, messageWidth:message.getBoundingClientRect().width, composerWidth:composer.getBoundingClientRect().width, proseMaxWidth:getComputedStyle(document.querySelector('.reply-body')).maxWidth, l1Padding:getComputedStyle(l1).padding, densityControl:getComputedStyle(document.documentElement).getPropertyValue('--sage-density-control-min-height').trim() }; })()`)
+      assert.equal(geometry.viewport, width)
+      assert.equal(geometry.proseMaxWidth, contentWidth === 'wide' ? '1080px' : '780px')
+      assert.ok(geometry.messageWidth > 0 && geometry.messageWidth <= (contentWidth === 'wide' ? 1080 : 780) + 1)
+      assert.equal(geometry.l1Padding, '12px 16px', 'Chat card spacing is independent of density')
+      report.presentationMatrix.push({ context, width, density, contentWidth, rail, ...geometry })
+    }
+    const geometryRow = (width, density, contentWidth, rail) => report.presentationMatrix.find(row => row.width === width && row.density === density && row.contentWidth === contentWidth && row.rail === rail)
+    assert.ok(geometryRow(1920, 'comfortable', 'wide', 'closed').composerWidth > geometryRow(1920, 'comfortable', 'standard', 'closed').composerWidth, 'wide layout increases actual composer width')
+    assert.ok(geometryRow(1440, 'comfortable', 'wide', 'closed').composerWidth > geometryRow(1440, 'comfortable', 'wide', 'open').composerWidth, 'desktop rail reserves actual composer space')
+    assert.notEqual(geometryRow(1920, 'comfortable', 'wide', 'closed').densityControl, geometryRow(1920, 'compact', 'wide', 'closed').densityControl, 'density tokens change while Chat card spacing remains stable')
+
+    report.stateChecks = []
+    for (const [scenario, status, headline] of [
+      ['base-parallel', 'complete', '已完成'], ['running-edit', 'running', '正在'],
+      ['approval-scope', 'requires-action', '需要你确认'], ['state-stopped', 'incomplete', '已停止'],
+      ['state-failed', 'incomplete', '这一步'], ['state-unknown', 'incomplete', '结果还没确认'],
+    ]) {
+      await switchScenario(scenario, `.sage-chat-turn-status[data-status="${status}"]`)
+      await waitForCondition(`document.querySelector('.sage-chat-turn-status[data-status="${status}"] .session-turn-headline')?.textContent.includes(${JSON.stringify(headline)})`, `${scenario} headline`)
+      await checkSessionInvariants(`state-${scenario}`, ['turns', ...(scenario === 'approval-scope' ? ['dock', 'warnings'] : [])])
+      const text = await evalPage(`document.querySelector('.sage-chat-turn-status[data-status="${status}"] .session-turn-headline').textContent`)
+      assert.ok(text.includes(headline), `${scenario}: ${text}`)
+      report.stateChecks.push({ scenario, status, text })
+    }
+    await switchScenario('stream-broken', '.sage-chat-answer')
+    await waitForSelector('.session-page .sage-chat-answer')
+    await waitForCondition(`[...document.querySelectorAll('.sage-chat-turn-status')].filter(el=>el.getClientRects().length>0).length===0 && [...document.querySelectorAll('.sage-chat-answer')].some(el=>el.getClientRects().length>0)`, 'visible durable fallback')
+    await checkSessionInvariants('stream-broken-fallback')
+    const fallback = await evalPage(`({ turns:[...document.querySelectorAll('.sage-chat-turn-status')].filter(el=>el.getClientRects().length>0).length, answers:[...document.querySelectorAll('.sage-chat-answer')].filter(el=>el.getClientRects().length>0).length })`)
+    assert.equal(fallback.turns, 0, 'broken stream uses durable flat transcript')
+    assert.ok(fallback.answers > 0)
+    report.stateChecks.push({ scenario: 'stream-broken', ...fallback })
+
+    // Real page zoom, not a DPR/device-metrics simulation.
+    await dbg.sendCommand('Emulation.clearDeviceMetricsOverride')
+    win.setContentSize(1280, 900)
+    win.webContents.setZoomFactor(2)
+    report.zoomChecks = []
+    for (const scenario of ['running-long', 'approval-scope']) {
+      await switchScenario(scenario, scenario === 'running-long' ? '.sage-chat-turn-status[data-status="running"]' : '.sage-action-dock')
+      await applyVisualMode({ style: 'sage', theme: 'light', reducedMotion: false })
+      const activeAnimations = await evalPage(`[...document.querySelectorAll('[data-executing="true"] .sage-status-dot')].filter(el=>el.getClientRects().length>0).map(el=>getComputedStyle(el).animationName)`)
+      if (scenario === 'running-long') assert.ok(activeAnimations.length > 0 && activeAnimations.every(name=>name === 'sage-status-pulse'), 'running animation positive control')
+      await applyVisualMode({ style: 'sage', theme: 'light', reducedMotion: true })
+      await checkSessionInvariants(`zoom2-${scenario}`, scenario === 'running-long' ? ['turns'] : ['dock', 'heads', 'warnings'])
+      const geometry = await evalPage(`({ width: innerWidth, height: innerHeight, reduced: matchMedia('(prefers-reduced-motion: reduce)').matches, animations: [...document.querySelectorAll('.sage-status-dot')].map(el => getComputedStyle(el).animationName) })`)
+      assert.equal(win.webContents.getZoomFactor(), 2)
+      assert.ok(geometry.width <= 640 && geometry.reduced, JSON.stringify(geometry))
+      if (scenario === 'running-long') assert.ok(geometry.animations.length > 0 && geometry.animations.every(name => name === 'none'), 'running motion suppressed under reduce')
+      else assert.equal(geometry.animations.length, 0, 'idle approval has no animated status dots')
+      if (scenario === 'running-long') {
+        await evalPage(`document.querySelector('.sage-chat-turn-status').scrollIntoView({ block: 'start', behavior: 'instant' })`)
+        await waitSettle()
+        const longStatus = await evalPage(`(() => { const el=document.querySelector('.sage-chat-turn-status'); const h=el.querySelector('.session-turn-headline'); return { height:el.getBoundingClientRect().height, text:h.textContent, width:h.clientWidth, scrollWidth:h.scrollWidth, contentHeight:h.clientHeight, scrollHeight:h.scrollHeight }; })()`)
+        assert.ok(longStatus.text.includes('旺季广告经营分析明细'.repeat(12)), 'long status uses production state text')
+        assert.ok(longStatus.height > 32 && longStatus.scrollWidth <= longStatus.width + 1 && longStatus.scrollHeight <= longStatus.contentHeight + 1, JSON.stringify(longStatus))
+        writeFileSync(join(OUT_DIR, 'chat-long-status-zoom2.png'), (await win.webContents.capturePage()).toPNG())
+      }
+      const selector = scenario === 'running-long' ? '.session-turn-steps > summary' : '.sage-action-dock .control-actions > button'
+      const beforeKey = await evalPage(`(() => { const el=document.querySelector(${JSON.stringify(selector)}); el.scrollIntoView({block:'center'}); el.focus(); return { focused:document.activeElement===el, open:el.closest('details')?.open ?? null }; })()`)
+      assert.equal(beforeKey.focused, true, 'keyboard target owns DOM focus')
+      if (scenario === 'running-long') {
+        await dbg.sendCommand('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, text: '\r', unmodifiedText: '\r' })
+        await dbg.sendCommand('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 })
+        await waitSettle()
+        assert.equal(await evalPage(`document.querySelector('.session-turn-steps').open`), !beforeKey.open, 'steps toggle using the keyboard')
+      }
+      await evalPage(`void (globalThis.__chatProbeTabOrigin = document.activeElement)`)
+      await dbg.sendCommand('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9 })
+      await dbg.sendCommand('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9 })
+      await waitSettle()
+      const focus = await evalPage(`(() => { const el=document.activeElement; el.scrollIntoView({block:'center'}); const r=el.getBoundingClientRect(); const s=getComputedStyle(el); const dock=document.querySelector('.sage-action-dock') ?? document.querySelector('.home-composer--session'); const d=dock?.getBoundingClientRect(); return { moved:el!==globalThis.__chatProbeTabOrigin, tag:el.tagName, text:el.textContent, visible:r.width>0 && r.height>0 && r.left>=2 && r.right<=innerWidth-2 && r.top>=2 && r.bottom<=innerHeight-2, dockOverlap:!!d && !dock.contains(el) && r.left<d.right && r.right>d.left && r.top<d.bottom && r.bottom>d.top, focusVisible:el.matches(':focus-visible'), outline:s.outlineStyle, shadow:s.boxShadow }; })()`)
+      assert.ok(focus.moved && focus.visible && focus.focusVisible && !focus.dockOverlap && (focus.outline !== 'none' || focus.shadow !== 'none'), JSON.stringify(focus))
+      if (scenario === 'approval-scope') assert.equal(focus.text, '不允许', 'Tab reaches the next approval choice')
+      else assert.ok(focus.tag === 'BUTTON' && focus.text.startsWith('思考过程'), 'Tab reaches the disclosed reasoning control')
+      report.zoomChecks.push({ scenario, zoom: 2, ...geometry, focus })
+      const image = await win.webContents.capturePage()
+      writeFileSync(join(OUT_DIR, `chat-${scenario}-zoom2.png`), image.toPNG())
+    }
+    win.webContents.setZoomFactor(1)
+
+    await setViewport(1440, 900)
+    await applyVisualMode({ style: 'sage', theme: 'light' })
+    await switchScenario('delivery-accepted', '.sage-delivery-card [data-acceptance-result="accepted"]')
+    await checkSessionInvariants('delivery-accepted-result', ['l2', 'heads', 'turns'])
+    await evalPage(`(() => { if (document.querySelector('.session-page').dataset.rail !== 'open') document.querySelector('.side-panel-toggle').click(); })()`)
+    await waitForSelector('#artifact-rail-tab-artifacts')
+    await evalPage(`document.querySelector('#artifact-rail-tab-artifacts').click()`)
+    await waitForCondition(`document.querySelector('#artifact-rail-panel-artifacts')?.hidden === false && [...document.querySelectorAll('.artifact-kind')].some(el=>el.getClientRects().length>0)`, 'visible artifact labels')
+    await checkSessionInvariants('visible-artifact-labels', ['artifactLabels'])
+    report.headerTones = [...new Set(presentationChecks.flatMap(row => row.heads.map(head => head.tone)))].sort()
+    assert.deepEqual(report.headerTones, ['brand', 'danger', 'warning'], 'header tones reachable through the production renderer')
+
+    for (const field of ['l1', 'l2', 'heads', 'dock', 'turns', 'warnings', 'artifactLabels']) {
+      if (!presentationChecks.some(row => row[field].length > 0)) throw new Error(`Missing presentation coverage: ${field}`)
+    }
+    report.presentationChecks = presentationChecks.length
+    report.presentationMode = process.env.SAGE_CHAT_CAPTURE_BASELINE === '1' ? 'baseline-not-verification' : 'asserted'
     if (consoleErrors.length > 0 || failedLoads.length > 0) {
       throw new Error(`Console/network errors: console=${JSON.stringify(consoleErrors)} failed=${JSON.stringify(failedLoads)}`)
     }
@@ -873,6 +1036,10 @@ async function main() {
     report.consoleErrorCount = 0
     report.failedLoadCount = 0
     const summary = {
+      sideChatStatus: report.sideChat.status,
+      sideChatBlockers: report.sideChat.blockers.map(item => item.code),
+      presentationMode: report.presentationMode,
+      presentationChecks: report.presentationChecks,
       scenariosVerified: report.scenariosVerified.length,
       captures: report.captures.length,
       matrixChecks: report.matrixChecks,

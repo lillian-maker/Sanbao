@@ -258,7 +258,7 @@ if (current.settingsNav) {
 }
 if (!current.settingsNav) {
   await click('button[aria-label="账号与设置"]')
-  await waitFor("!!document.querySelector('[role=menu][aria-label=\"账号菜单\"]')", 'account menu open')
+  await waitFor("!!document.querySelector('#sage-account-menu')", 'account menu open')
   await click('button[aria-label="账号与设置页"]')
   await waitFor("!!document.querySelector('nav[aria-label=\"设置导航\"]')", 'settings nav')
   await click('nav[aria-label="设置导航"] button[aria-label="设置项 扩展管理"]')

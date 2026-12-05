@@ -1786,7 +1786,7 @@ export interface SettingsLeaf {
 export interface DisplayPreferenceValues {
   readonly theme: 'light' | 'dark' | 'system'
   readonly language: 'zh' | 'en'
-  readonly density: 'comfortable' | 'compact'
+  readonly density: 'follow' | 'comfortable' | 'compact'
   readonly fontStyle: 'sans' | 'serif'
   readonly contentWidth: 'standard' | 'wide'
   readonly terminalTheme: 'follow' | 'manual'
@@ -1887,13 +1887,35 @@ export interface ModelCatalogRead {
 export const DEFAULT_DISPLAY_PREFERENCE_VALUES: DisplayPreferenceValues = {
   theme: 'system',
   language: 'zh',
-  density: 'comfortable',
+  density: 'follow',
   fontStyle: 'sans',
   contentWidth: 'standard',
   terminalTheme: 'follow',
   fileIcons: 'product',
   iconAppearance: 'system',
   style: 'sage',
+}
+
+/** ADR-0619: the effective density keeps the two shipped geometry values. */
+export type SageEffectiveDensity = 'comfortable' | 'compact'
+
+/** ADR-0619 D2: the single style-to-density mapping. All six keys are the shipped default until
+ *  a per-style value has design evidence and its own sign-off. */
+export const STYLE_DEFAULT_DENSITY: Readonly<Record<DisplayPreferenceValues['style'], SageEffectiveDensity>> = Object.freeze({
+  sage: 'comfortable',
+  'sharp-electric': 'comfortable',
+  'fashion-editorial': 'comfortable',
+  'comfortable-legible': 'comfortable',
+  'minimal-focus': 'comfortable',
+  dark: 'comfortable',
+})
+
+/** ADR-0619 D1: `follow` resolves through the style table; an explicit value wins. */
+export function resolveEffectiveDensity(
+  density: DisplayPreferenceValues['density'],
+  style: DisplayPreferenceValues['style'],
+): SageEffectiveDensity {
+  return density === 'follow' ? STYLE_DEFAULT_DENSITY[style] : density
 }
 
 /** Ticket 020 (US-107~113): the display preferences, one authoritative device value. */

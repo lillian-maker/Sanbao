@@ -3,6 +3,8 @@ import type { Page } from '../desktop-home-content.js'
 import type { DesktopPlaybook, DesktopPlaybookRun, DesktopPlaybookRunStep } from '../client/client.js'
 import { EXPERT_REGISTRY } from '../../../expert-registry.generated.js'
 import { DESKTOP_COPY } from '../ui/copy-catalog.js'
+import { Button } from '../ui/button.js'
+import { PageHeader } from '../ui/page-header.js'
 import { explainRefusal } from '../ui/reason-copy.js'
 import { fetchSessionSubRuns, type DesktopSubRuns } from '../lifecycle-actions.js'
 import { fetchCustomExperts, type CustomExpertEntry } from './expert-directory.js'
@@ -218,15 +220,13 @@ export function OrchestrationPage({ navigate, playbooks, playbookRuns, onSaved, 
   const formWritable = editing ? onUpdated !== undefined : onSaved !== undefined
   const canSave = formWritable && name.trim() !== '' && parsedSteps.length > 0 && !busy
   return <section className="welcome-content partition-page" aria-label={DESKTOP_COPY.experts.workflowTitle}>
-    <header className="partition-header">
-      <div>
-        <h1>{DESKTOP_COPY.experts.workflowTitle}</h1>
-        <p className="page-note">{DESKTOP_COPY.experts.workflowSubtitle}</p>
-      </div>
-      {navigate === undefined
-        ? null
-        : <button type="button" className="text-button" aria-label={DESKTOP_COPY.common.backHome} onClick={() => navigate('新任务')}>{DESKTOP_COPY.common.backHome}</button>}
-    </header>
+    <PageHeader
+      title={DESKTOP_COPY.experts.workflowTitle}
+      subtitle={DESKTOP_COPY.experts.workflowSubtitle}
+      {...(navigate === undefined ? {} : {
+        secondaryActions: <Button variant="ghost" aria-label={DESKTOP_COPY.common.backHome} onClick={() => navigate('新任务')}>{DESKTOP_COPY.common.backHome}</Button>,
+      })}
+    />
     <p className="workspace-note" role="status">
       {(playbookRuns ?? []).length > 0
         ? `共 ${String(playbookRuns!.length)} 条运行记录，下方可看每一步进展与分工图。`

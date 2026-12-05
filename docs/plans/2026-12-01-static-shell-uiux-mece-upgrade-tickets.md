@@ -5,12 +5,25 @@ module: sage-shell
 topic: static-shell-uiux-mece-upgrade-tickets
 status: stable
 created: 2026-12-01
-updated: 2026-12-01
+updated: 2026-12-05
 owner: self
 source: human+ai
 ---
 
 # Sage.app 静态页面 UI/UX 全域 MECE 优化执行票据
+
+## SUI-11 · 专家目录紧凑化增量
+
+- **状态**：本切片实现、定向测试、隔离窗口、外围回归与标准gate已通过；未提交或发布。完整结果仅在[实施记录](../notes/implemented/surface/2026-12-05-expert-directory-compact.md)维护。
+- **准入**：用户2026-12-05批准本批并选直接执行。仅取原TEC-03的信息/布局切片；不把主题、字体、资产及默认密度未完成项当成已签认。不修改或认领并行会话的`page.tsx`。
+- **唯一规范**：[规格 §4.1](../specs/2026-12-01-static-shell-uiux-mece-upgrade-spec.md#41-专家目录紧凑切片2026-12-05adr-0610)，[ADR-0610](../adr/ADR-0610.md)。GUI-04引用本切片的专家网格与断点改动，不重复实施。
+- **文件范围**：`D/experts/experts.tsx`、`D/styles.ts`；`T/product-app/desktop-experts.spec.tsx`、`T/desktop-experts-window.spec.ts`、`T/support/desktop-experts-window-probe.mjs`；本组plan/spec/tickets、DESIGN与决策记录。
+- **保留**：内置与自建身份、分组、筛选、资料页、回调和运行态。图片与字体二进制、偏好和业务接口零变化。侧栏、Chat和通用员工网格不消费新几何。
+- **验收**：先旧实现Red再新实现Green；所有条目可达；长标题与长运行态不裁切；宽窄窗/旧断点/五风格浅深/两密度/200%缩放；构建预算不放宽；现有静态与Chat外围套件；标准gate。
+- **执行命令**（从`apps/sage-shell`）：`node scripts/test.mjs run test/product-app/desktop-experts.spec.tsx test/product-app/expert-runtime-state.spec.tsx test/product-app/desktop-design-scale.spec.ts test/product-app/desktop-static-surface-scale.spec.ts test/product-app/styles-session.spec.ts`；窗口另用`node scripts/test.mjs run --config vitest.electron.config.ts test/desktop-experts-window.spec.ts`；`pnpm run build`；仓根`pnpm run gate`。
+- **不做**：发布/安装包、q72、五套头像、新字体、全局主题接线、Chat视觉或授权改造、导航重排、提交与推送。
+
+## 原批次（2026-12-01）
 
 - 日期：2026-12-01
 - 状态：stable（架构裁决见 [ADR-0589](../adr/ADR-0589.md)；按「先不改动源码、等待并行后台会话结束」原则保持待开工状态）。

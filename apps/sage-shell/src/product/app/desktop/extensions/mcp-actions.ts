@@ -227,6 +227,7 @@ export function mcpServerToFormV2Draft(server: DesktopMcpServer): McpFormV2Draft
       args: [...cfg.args],
       cwd: cfg.cwd,
       env: cfg.envKeys.map((name) => ({ id: nextDraftRowId(), name, value: '', configured: true })),
+      envMode: 'preserve',
       additionalWritableRoots: [...cfg.additionalWritableRoots],
       url: '',
       headers: [],
@@ -242,6 +243,7 @@ export function mcpServerToFormV2Draft(server: DesktopMcpServer): McpFormV2Draft
       args: [],
       cwd: '',
       env: [],
+      envMode: 'preserve',
       additionalWritableRoots: [],
       url: cfg.url,
       headers: cfg.headerEntries.map((entry): McpHeaderRowDraft => ({
@@ -262,6 +264,7 @@ export function mcpServerToFormV2Draft(server: DesktopMcpServer): McpFormV2Draft
     args: [],
     cwd: '',
     env: [],
+    envMode: 'preserve',
     additionalWritableRoots: [],
     url: '',
     headers: [],
@@ -278,14 +281,14 @@ export function mcpFormV2DraftToWriteRequest(
 
   if (draft.transport === 'stdio') {
     const env: Record<string, string> = {}
-    for (const row of draft.env) {
+    for (const row of draft.envMode === 'replace' ? draft.env : []) {
       const key = row.name.trim()
       if (key === '') continue
-      const val = row.value.trim()
+      const val = row.value
       if (row.credentialRef != null && row.credentialRef !== '') {
         env[key] = `\${credential:${row.credentialRef}}`
         if (val !== '') credentialWrites[row.credentialRef] = val
-      } else if (val !== '') {
+      } else {
         env[key] = val
       }
     }
@@ -296,7 +299,7 @@ export function mcpFormV2DraftToWriteRequest(
       command: draft.command.trim(),
       args: draft.args,
       ...(draft.cwd.trim() === '' ? {} : { cwd: draft.cwd.trim() }),
-      ...(Object.keys(env).length === 0 ? {} : { env }),
+      ...(draft.envMode === 'replace' ? { env } : {}),
       ...(draft.additionalWritableRoots.length === 0 ? {} : { additionalWritableRoots: draft.additionalWritableRoots }),
       ...(displayName === '' ? {} : { displayName }),
       ...(Object.keys(credentialWrites).length === 0 ? {} : { credentialWrites }),

@@ -189,9 +189,9 @@ await frame()
 
 // ---- navigate to settings ----
 const openSettings = async () => {
-  const menuOpen = await evaluate(`!!document.querySelector('[role=menu][aria-label="账号菜单"]')`)
+  const menuOpen = await evaluate(`!!document.querySelector('#sage-account-menu')`)
   if (menuOpen !== true) await click('button[aria-label="账号与设置"]')
-  await waitFor(`document.querySelector('[role=menu][aria-label="账号菜单"]') !== null`, 'account menu')
+  await waitFor(`document.querySelector('#sage-account-menu') !== null`, 'account menu')
   await click('button[aria-label="账号与设置页"]')
   await waitFor(`document.querySelector('nav[aria-label="设置导航"]') !== null`, 'settings nav')
 }

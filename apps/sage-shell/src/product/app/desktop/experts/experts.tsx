@@ -7,7 +7,7 @@ import type { DesktopReadoutKnowledge } from '../client/client.js'
 import { readDesktopMcpServers, type DesktopMcpServer } from '../extensions/mcp-actions.js'
 import { fetchCustomExperts, type CustomExpertEntry } from './expert-directory.js'
 import { resolveActiveExpertKnowledgeBaseIds } from './expert-kb-bridge.js'
-import { ExpertProfileView, KIND_LABEL, splitTraits, type ProfileTab } from './expert-profile-view.js'
+import { ExpertProfileView, KIND_LABEL, type ProfileTab } from './expert-profile-view.js'
 import { EXPERT_RUNTIME_LABEL, expertRuntimeState, type DesktopExpertRoster } from './expert-runtime-state.js'
 import { DESKTOP_COPY } from '../ui/copy-catalog.js'
 import { Icon } from '../ui/icons.js'
@@ -263,9 +263,8 @@ export function ExpertsPage({ onStartChat, onStartDeliverableWorkflow, onOpenTea
       : <div className="experts-sections" aria-label="专家目录">
         {expertSections.map((section) => <section key={section.label} className="experts-group" aria-label={section.label}>
           <h2 className="experts-group-title">{section.label}<span className="extensions-count">{section.members.length}</span></h2>
-          <ul className="experts-grid sg-employee-grid" aria-label={`${section.label}专家`}>
+          <ul className="experts-grid" aria-label={`${section.label}专家`}>
         {section.members.map(expert => {
-          const traits = splitTraits(expert.personality)
           return <li className="expert-card sg-employee-card" key={expert.id} data-expert-id={expert.id} data-role-kind={expert.roleKind}
             onClick={(event) => {
               // 卡片主体进入资料页；卡内按钮（对话、头像）各有自己的动作，不重复触发。
@@ -273,28 +272,22 @@ export function ExpertsPage({ onStartChat, onStartDeliverableWorkflow, onOpenTea
               setProfileTab('overview'); setSelectedExpertId(expert.id)
             }}>
             <div className="sg-identity">
-              <button type="button" className="sg-avatar sg-avatar--88"
+              <button type="button" className="sg-avatar expert-directory-avatar"
                 aria-label={`查看${expert.alias}资料`}
                 onClick={() => { setProfileTab('overview'); setSelectedExpertId(expert.id) }}>
                 {customIds.has(expert.id)
                   ? <span className="expert-avatar-initial" aria-hidden="true">{expert.alias.slice(0, 1)}</span>
-                  : <img className="expert-avatar" src={expert.avatar} alt="" width={88} height={88} />}
+                  : <img className="expert-avatar" src={expert.avatar} alt="" width={48} height={48} />}
               </button>
               <div className="sg-identity-text">
                 <h2 className="expert-role-heading">{expert.title}</h2>
                 <div className="expert-alias sg-employee-name">{expert.alias}</div>
                 <span className="expert-title sg-sr-only">{customIds.has(expert.id) ? '自建专家' : KIND_LABEL[expert.roleKind]} · {expert.title}</span>
-                <span className="sg-tag">{customIds.has(expert.id)
-                  ? `自建专家${expert.group === null ? '' : ` · ${expert.group}`}`
-                  : expert.group === null ? `管理身份 · 组织` : `经营域 · ${expert.group}`}</span>
-                <span className="sg-tag expert-runtime-tag" data-runtime-state={expertRuntimeState(expert.id, expertRoster)}>{EXPERT_RUNTIME_LABEL[expertRuntimeState(expert.id, expertRoster)]}</span>
               </div>
             </div>
             <p className="expert-mission sg-mission">{expert.mission}</p>
-            <div className="expert-personality sg-traits" aria-label="工作风格">
-              {traits.map((trait) => <span key={trait} className="sg-tag">{trait}</span>)}
-            </div>
             <div className="expert-actions">
+              <span className="sg-tag expert-runtime-tag" data-runtime-state={expertRuntimeState(expert.id, expertRoster)}>{EXPERT_RUNTIME_LABEL[expertRuntimeState(expert.id, expertRoster)]}</span>
               <button type="button" className="sg-button"
                 disabled={onStartChat === undefined}
                 aria-label={`与 ${expert.alias} 对话`}

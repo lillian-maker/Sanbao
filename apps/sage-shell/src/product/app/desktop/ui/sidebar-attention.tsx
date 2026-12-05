@@ -166,25 +166,52 @@ export function SidebarAttention({ summary, onSelectItem }: {
   readonly onSelectItem: (item: DesktopAttentionItem) => void
 }): ReactNode {
   const [expanded, setExpanded] = useState(true)
+  const sectionRef = useRef<HTMLElement>(null)
+  const headerRef = useRef<HTMLButtonElement>(null)
+  const focusWithin = useRef(false)
+  const listId = 'sidebar-attention-list'
+  useEffect(() => {
+    if (!focusWithin.current) return
+    const section = sectionRef.current
+    if (section === null) return
+    if (section.contains(document.activeElement)) return
+    focusWithin.current = false
+    headerRef.current?.focus()
+  }, [summary])
+  useEffect(() => {
+    if (summary === null || summary === undefined || summary.total !== 0 || !focusWithin.current) return
+    focusWithin.current = false
+    const fallback = document.querySelector<HTMLButtonElement>('[data-sidebar-attention-fallback]')
+      ?? document.querySelector<HTMLButtonElement>('button[aria-label="新任务"]')
+    fallback?.focus()
+  }, [summary])
   if (summary === null || summary === undefined || summary.total === 0) return null
-  return <section className="sidebar-attention" aria-label="等你处理">
-    <button type="button" className="sidebar-attention-header" aria-expanded={expanded}
+  return <section className="sidebar-attention" aria-label="等你处理" ref={sectionRef}
+    onFocusCapture={() => { focusWithin.current = true }}
+    onBlurCapture={(event) => {
+      if (event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget)) return
+      focusWithin.current = false
+    }}>
+    <button type="button" ref={headerRef} className="sidebar-attention-header" aria-expanded={expanded}
+      aria-controls={expanded ? listId : undefined}
+      aria-label={`等你处理 ${String(summary.total)} 项`}
       onClick={() => setExpanded((cur) => !cur)}>
       <span className="sidebar-attention-title"><Icon name="bell" size={16} />等你处理</span>
-      <span className="sidebar-badge" aria-label={`等你处理 ${String(summary.total)} 项`}>{summary.total}</span>
+      <span className="sidebar-badge">{summary.total}</span>
     </button>
     {expanded
-      ? <div className="sidebar-attention-list" role="list" aria-label="等你处理列表">
-        {summary.items.map((item, idx) => <button type="button" key={`${item.kind}:${item.matterRef}:${item.requestId ?? String(idx)}`}
-          className="sidebar-attention-item"
-          data-attention-kind={item.kind}
-          role="listitem"
-          aria-label={`${ATTENTION_BADGE_LABEL[item.kind]} · ${item.matterTitle} · ${item.label}`}
-          onClick={() => onSelectItem(item)}>
-          <span className="sidebar-attention-badge" data-attention-kind={item.kind}>{ATTENTION_BADGE_LABEL[item.kind]}</span>
-          <span className="sidebar-attention-matter">{item.matterTitle}</span>
-          <small className="sidebar-attention-note">{item.label}</small>
-        </button>)}
+      ? <div className="sidebar-attention-list" role="list" aria-label="等你处理列表" id={listId}>
+        {summary.items.map((item, idx) => <div key={`${item.kind}:${item.matterRef}:${item.requestId ?? String(idx)}`} role="listitem">
+          <button type="button"
+            className="sidebar-attention-item"
+            data-attention-kind={item.kind}
+            aria-label={`${ATTENTION_BADGE_LABEL[item.kind]} · ${item.matterTitle} · ${item.label}`}
+            onClick={() => { focusWithin.current = false; onSelectItem(item) }}>
+            <span className="sidebar-attention-badge" data-attention-kind={item.kind}>{ATTENTION_BADGE_LABEL[item.kind]}</span>
+            <span className="sidebar-attention-matter">{item.matterTitle}</span>
+            <small className="sidebar-attention-note">{item.label}</small>
+          </button>
+        </div>)}
       </div>
       : null}
   </section>

@@ -10,6 +10,7 @@ import type { ComposerWorkspacePick } from './composer-workspace-pick.js'
 import type { QuickStartView } from '../desktop-home-content.js'
 import { prepareQuickStart, startQuickMatter, fetchKickoffPlan, QUICK_START_FIELDS, type KickoffPlanState, type QuickStartPrepared } from './quick-start.js'
 import { describeReasonFamily, recordRefusal } from '../ui/reason-copy.js'
+import { DESKTOP_COPY } from '../ui/copy-catalog.js'
 
 export function useQuickStart({ state, session, actOnSession, refreshNow, setNotice, pendingWorkspace, clearWorkspacePick, agentPreset }: {
   readonly state: DesktopReadState
@@ -58,7 +59,7 @@ export function useQuickStart({ state, session, actOnSession, refreshNow, setNot
     if (gen === null) { setNotice('当前上下文代次未读到，暂不能开始；请稍后重试。'); return }
     const deliverable = kickoffFields.deliverable.trim()
     const responsibility = kickoffFields.responsibility.trim()
-    if (deliverable === '' || responsibility === '') { setNotice('交付物与责任方不能为空。'); return }
+    if (deliverable === '' || responsibility === '') { setNotice(DESKTOP_COPY.home.kickoffFieldsEmpty); return }
     const edited = deliverable !== QUICK_START_FIELDS.deliverable || responsibility !== QUICK_START_FIELDS.responsibility
     setQuickStart({ phase: 'starting' })
     const started = await startQuickMatter(quickStart.prepared, gen, pendingWorkspace?.workspaceId,

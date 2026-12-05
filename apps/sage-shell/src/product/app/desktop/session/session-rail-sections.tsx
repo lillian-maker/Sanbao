@@ -15,9 +15,9 @@ import {
   readDesktopSideChat,
   returnDesktopSideChat,
   sendDesktopSideChat,
-  type DesktopSideChatMessage,
 } from './side-chats.js'
 import { describeReasonFamily, explainRefusal, recordRefusal } from '../ui/reason-copy.js'
+import { useSideChatLocalState, type SideChatLocalController } from './side-chat-local-state.js'
 
 /** ADR-0314 (M03): the read-only terminal roster and bounded output pages (the Ticket 043 route).
  *  Opening/closing the output never touches the run, and nothing here writes. */
@@ -172,19 +172,27 @@ export function SideChatsSection({
   sideChats,
   matterRef,
   onChanged,
+  localState,
 }: {
   readonly sideChats: DesktopSideChats
   readonly matterRef?: string
   readonly onChanged?: () => void
+  readonly localState?: SideChatLocalController
 }): ReactNode {
-  const [note, setNote] = useState('')
-  const [busyKey, setBusyKey] = useState<string | null>(null)
-  const [drafts, setDrafts] = useState<Readonly<Record<string, string>>>({})
-  const [viewed, setViewed] = useState<{
-    readonly sideChatId: string
-    readonly execution: 'idle' | 'executing' | 'not-read'
-    readonly messages: readonly DesktopSideChatMessage[]
-  } | null>(null)
+  const fallback = useSideChatLocalState(matterRef)
+  const local = localState ?? fallback
+  const { note, busyKey, drafts, viewed } = local.read()
+  const setNote = (value: string) => local.update(state => ({ ...state, note: value }))
+  const setBusyKey = (value: string | null) => local.update(state => ({ ...state, busyKey: value }))
+  const clearSubmittedDraft = (sideChatId: string, edit: number) => local.update(state =>
+    (state.edits[sideChatId] ?? 0) === edit ? { ...state, drafts: { ...state.drafts, [sideChatId]: '' } } : state)
+  const refreshViewed = async (sideChatId: string) => {
+    local.update(state => ({ ...state, readSeq: state.readSeq + 1 }))
+    const seq = local.read().readSeq
+    const result = await readDesktopSideChat(sideChatId)
+    if (result.kind === 'read') local.update(state => state.readSeq === seq && state.viewed?.sideChatId === sideChatId
+      ? { ...state, viewed: { sideChatId, execution: result.execution, messages: result.messages } } : state)
+  }
 
   if (sideChats.state !== 'read') {
     return <section className="side-chats-section" aria-label="侧聊">
@@ -195,7 +203,7 @@ export function SideChatsSection({
   }
 
   const runCreate = async () => {
-    if (busyKey !== null) return
+    if (local.read().busyKey !== null) return
     if (matterRef === undefined || matterRef.trim() === '') {
       setNote('先选定或创建任务，再开侧聊。')
       return
@@ -205,7 +213,7 @@ export function SideChatsSection({
       const outcome = await createDesktopSideChat(matterRef)
       if (outcome.kind === 'created') {
         setNote(`已开侧聊 ${outcome.item.sideChatId}。`)
-        onChanged?.()
+        if (local.isCurrent()) onChanged?.()
       } else if (outcome.kind === 'unknown') {
         setNote('开侧聊超时了，请刷新核对。')
       } else {
@@ -217,24 +225,21 @@ export function SideChatsSection({
   }
 
   const runSend = async (sideChatId: string) => {
-    if (busyKey !== null) return
+    if (local.read().busyKey !== null) return
     const text = (drafts[sideChatId] ?? '').trim()
     if (text === '') {
       setNote(`请先输入要发到侧聊 ${sideChatId} 的内容。`)
       return
     }
+    const edit = local.read().edits[sideChatId] ?? 0
     setBusyKey(`send:${sideChatId}`)
     try {
       const outcome = await sendDesktopSideChat(sideChatId, text)
       if (outcome.kind === 'accepted') {
-        setDrafts((prev) => ({ ...prev, [sideChatId]: '' }))
+        clearSubmittedDraft(sideChatId, edit)
         setNote(`已发到侧聊 ${sideChatId}（回执 ${outcome.requestId}）。`)
-        if (viewed?.sideChatId === sideChatId) {
-          void readDesktopSideChat(sideChatId).then((r) => {
-            if (r.kind === 'read') setViewed({ sideChatId, execution: r.execution, messages: r.messages })
-          })
-        }
-        onChanged?.()
+        if (local.isCurrent() && local.read().viewed?.sideChatId === sideChatId) void refreshViewed(sideChatId)
+        if (local.isCurrent()) onChanged?.()
       } else if (outcome.kind === 'unknown') {
         setNote(`发往侧聊 ${sideChatId} 超时了，先点「单独回看」确认，别重复发。`)
       } else {
@@ -246,12 +251,13 @@ export function SideChatsSection({
   }
 
   const runRead = async (sideChatId: string) => {
-    if (busyKey !== null) return
-    setBusyKey(`read:${sideChatId}`)
+    if (local.read().busyKey !== null) return
+    local.update(state => ({ ...state, busyKey: `read:${sideChatId}`, readSeq: state.readSeq + 1 }))
+    const seq = local.read().readSeq
     try {
       const outcome = await readDesktopSideChat(sideChatId)
       if (outcome.kind === 'read') {
-        setViewed({ sideChatId, execution: outcome.execution, messages: outcome.messages })
+        local.update(state => state.readSeq === seq ? { ...state, viewed: { sideChatId, execution: outcome.execution, messages: outcome.messages } } : state)
         setNote(`已打开侧聊 ${sideChatId}（共 ${String(outcome.messages.length)} 条消息）。`)
       } else if (outcome.kind === 'unknown') {
         setNote(`读取侧聊 ${sideChatId} 超时了。`)
@@ -264,7 +270,7 @@ export function SideChatsSection({
   }
 
   const runReturn = async (sideChatId: string) => {
-    if (busyKey !== null) return
+    if (local.read().busyKey !== null) return
     const lastViewedAssistant = viewed?.sideChatId === sideChatId
       ? [...viewed.messages].reverse().find((m) => m.role === 'assistant')?.text ?? ''
       : ''
@@ -273,13 +279,14 @@ export function SideChatsSection({
       setNote(`请先在侧聊 ${sideChatId} 输入框填好要带回主对话的结论，或先点「单独回看」。`)
       return
     }
+    const edit = local.read().edits[sideChatId] ?? 0
     setBusyKey(`return:${sideChatId}`)
     try {
       const outcome = await returnDesktopSideChat(sideChatId, text)
       if (outcome.kind === 'accepted') {
-        setDrafts((prev) => ({ ...prev, [sideChatId]: '' }))
+        clearSubmittedDraft(sideChatId, edit)
         setNote(`已从侧聊 ${sideChatId} 带回主对话（记录 ${outcome.mainRequestId}）。`)
-        onChanged?.()
+        if (local.isCurrent()) onChanged?.()
       } else if (outcome.kind === 'unknown') {
         recordRefusal('带回主对话未确认', outcome.code)
         setNote('带回主对话超时了，先检查主对话消息，别重复发。')
@@ -307,7 +314,7 @@ export function SideChatsSection({
             value={drafts[chat.sideChatId] ?? ''}
             onChange={(event) => {
               const value = event.target.value
-              setDrafts((prev) => ({ ...prev, [chat.sideChatId]: value }))
+              local.update(state => ({ ...state, drafts: { ...state.drafts, [chat.sideChatId]: value }, edits: { ...state.edits, [chat.sideChatId]: (state.edits[chat.sideChatId] ?? 0) + 1 } }))
             }}
           />
           <button type="button" className="text-button" aria-label={`发送到侧聊 ${chat.sideChatId}`} disabled={busyKey !== null} onClick={() => { void runSend(chat.sideChatId) }}>发送到侧聊</button>

@@ -1,7 +1,8 @@
-import type { ReactNode } from 'react'
+import { useEffect, useRef, type ReactNode } from 'react'
 
 import { Icon } from '../ui/icons.js'
 import { SideChatsSection } from './session-rail-sections.js'
+import type { SideChatLocalController } from './side-chat-local-state.js'
 import type { DesktopSideChats } from './session.js'
 
 /**
@@ -15,6 +16,8 @@ export interface SessionSideChatDrawerProps {
   readonly matterRef?: string
   readonly onClose?: () => void
   readonly onChanged?: () => void
+  readonly localState?: SideChatLocalController
+  readonly openTick?: number
 }
 
 export function SessionSideChatDrawer({
@@ -23,10 +26,25 @@ export function SessionSideChatDrawer({
   matterRef,
   onClose,
   onChanged,
+  localState,
+  openTick = 0,
 }: SessionSideChatDrawerProps): ReactNode {
+  const drawer = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (open) drawer.current?.querySelector<HTMLElement>('input, button')?.focus()
+  }, [open, openTick])
   if (!open) return null
 
   return <div className="sage-side-chat-drawer"
+    ref={drawer}
+    onKeyDown={(event) => {
+      if (event.nativeEvent.isComposing) return
+      if (event.key === 'Escape' && !event.defaultPrevented && onClose !== undefined) {
+        event.preventDefault()
+        event.stopPropagation()
+        onClose()
+      }
+    }}
     role="dialog"
     aria-modal="false"
     aria-label="侧聊抽屉"
@@ -41,6 +59,7 @@ export function SessionSideChatDrawer({
     </header>
     <SideChatsSection
       sideChats={sideChats}
+      {...(localState === undefined ? {} : { localState })}
       {...(matterRef === undefined ? {} : { matterRef })}
       {...(onChanged === undefined ? {} : { onChanged })} />
   </div>

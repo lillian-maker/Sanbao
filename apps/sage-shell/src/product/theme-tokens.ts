@@ -7,6 +7,8 @@
  * `data-sage-theme-effective="unknown"` observation.
  */
 
+import { SAGE_APPROVED_PAINTS } from './theme-paints.js'
+
 export const SAGE_THEME_TOKEN_NAMES = Object.freeze([
   'canvas',
   'sidebar',
@@ -42,6 +44,14 @@ export const SAGE_THEME_TOKEN_NAMES = Object.freeze([
   // orange-red for 极简). It exists so a style does not overload `brand` with two different jobs:
   // 极简 keeps `brand` black for controls and still needs one signal colour for badges.
   'accent',
+  'primary',
+  'primary-text',
+  'unread',
+  'unread-text',
+  'attachment',
+  'link',
+  'field-border',
+  'canvas-tertiary',
   'radius',
   'shadow',
   'spacing',
@@ -88,6 +98,14 @@ const LIGHT_THEME_TOKENS: SageThemeTokens = Object.freeze({
   disabled: '#edf2f8',
   'disabled-text': '#b9c5d1',
   accent: '#9a5b13',
+  primary: '#396397',
+  'primary-text': '#ffffff',
+  unread: '#ebf1f8',
+  'unread-text': '#396397',
+  attachment: '#edf2f8',
+  link: '#396397',
+  'field-border': '#396397',
+  'canvas-tertiary': '#63758a',
   radius: '14px',
   shadow: '0 8px 24px rgba(22, 40, 60, 0.06)',
   spacing: '8px',
@@ -129,6 +147,14 @@ const DARK_THEME_TOKENS: SageThemeTokens = Object.freeze({
   disabled: '#2a3644',
   'disabled-text': '#3a4757',
   accent: '#9a5b13',
+  primary: '#4a76ad',
+  'primary-text': '#ffffff',
+  unread: '#2a3644',
+  'unread-text': '#4a76ad',
+  attachment: '#1c2a3b',
+  link: '#4a76ad',
+  'field-border': '#4a76ad',
+  'canvas-tertiary': '#8593a3',
   radius: '14px',
   shadow: '0 8px 24px rgba(0, 0, 0, 0.4)',
   spacing: '8px',
@@ -346,6 +372,14 @@ const DARK_MODE_STYLE: SageStyleOverlay = Object.freeze({
   disabled: '#2a3644',
   'disabled-text': '#3a4757',
   accent: '#9a5b13',
+  primary: '#4a76ad',
+  'primary-text': '#ffffff',
+  unread: '#2a3644',
+  'unread-text': '#4a76ad',
+  attachment: '#1c2a3b',
+  link: '#4a76ad',
+  'field-border': '#4a76ad',
+  'canvas-tertiary': '#8593a3',
   radius: '14px',
   shadow: '0 8px 24px rgba(0, 0, 0, 0.4)',
   motion: '140ms ease-out',
@@ -396,7 +430,7 @@ export const SAGE_DENSITY_TOKENS: Readonly<Record<SageResolvedDensity, SageDensi
 })
 
 function renderDeclarations(theme: SageResolvedTheme, indentation = '  '): string {
-  const tokens = SAGE_THEME_TOKENS[theme]
+  const tokens = resolveSageStyleTokens('sage', theme)
   return [
     `${indentation}color-scheme: ${theme};`,
     ...SAGE_THEME_TOKEN_NAMES.map((name) => `${indentation}--sage-${name}: ${tokens[name]};`),
@@ -418,36 +452,32 @@ function renderSystemFallback(theme: SageResolvedTheme): string {
   ].join('\n')
 }
 
-function renderStyleDeclarations(style: SageStyleName, indentation = '  '): string {
-  const overlay = SAGE_STYLE_OVERLAYS[style]
-  const names = SAGE_THEME_TOKEN_NAMES.filter((name) => overlay[name] !== undefined)
-  if (names.length === 0) return ''
-  return names.map((name) => `${indentation}--sage-${name}: ${overlay[name]};`).join('\n')
-}
-
-/**
- * ADR-0440 / B7-3: each style sheet only restates its own roles; everything else keeps
- * cascading from the base palette above. `sage` therefore emits nothing at all — asking for the
- * standard style must be byte-identical to asking for no style, which is what makes the default
- * free of regression risk.
- */
+// A2 preserves the old dark surface/interaction defaults before applying approved paints.
 const DARK_SURFACE_ROLES = [
   'canvas', 'sidebar', 'surface', 'raised', 'overlay', 'bubble',
   'highlight', 'ink', 'muted', 'faint', 'quaternary',
   'divider', 'divider-hairline', 'border', 'border-tertiary',
 ] as const
 
-function renderExplicitStyle(style: SageStyleName): string {
-  if (style === 'sage') return ''
-  const baseBlock = `:root[data-sage-style="${style}"] {\n${renderStyleDeclarations(style)}\n}`
-  if (style === 'dark') return baseBlock
+function darkStyleOverlay(style: SageStyleName): SageStyleOverlay {
+  if (style === 'sage' || style === 'dark') return {}
   const darkTokens = SAGE_THEME_TOKENS.dark
-  const darkDecls = [
-    ...DARK_SURFACE_ROLES.map((name) => `  --sage-${name}: ${darkTokens[name]};`),
-    `  --sage-action: ${SAGE_STYLE_OVERLAYS[style].brand ?? darkTokens.action};`,
-    '  --sage-action-text: #ffffff;',
-  ].join('\n')
-  return `${baseBlock}\nhtml[data-sage-theme-effective="dark"][data-sage-style="${style}"] {\n${darkDecls}\n}`
+  return {
+    ...Object.fromEntries(DARK_SURFACE_ROLES.map(name => [name, darkTokens[name]])),
+    action: SAGE_STYLE_OVERLAYS[style].brand ?? darkTokens.action,
+    'action-text': '#ffffff',
+  }
+}
+
+function renderExplicitStyle(style: SageStyleName): string {
+  return (['light', 'dark'] as const).map(base => {
+    const declarations = Object.entries(resolveSageStyleTokens(style, base))
+      .map(([name, value]) => `  --sage-${name}: ${value};`).join('\n')
+    return `html[data-sage-theme-effective="${base}"][data-sage-style="${style}"] {\n${declarations}\n}\n`
+      + `@media (prefers-color-scheme: ${base}) {\n`
+      + `  html[data-sage-theme-effective="unknown"][data-sage-style="${style}"],\n`
+      + `  html:not([data-sage-theme-effective])[data-sage-style="${style}"] {\n${declarations}\n  }\n}`
+  }).join('\n')
 }
 
 /** Render the style overlay sheet, keyed on a root attribute so no JS component owns colour. */
@@ -467,6 +497,8 @@ export function resolveSageStyleTokens(style: SageStyleName, base: SageResolvedT
     const value = overlay[name]
     if (value !== undefined) resolved[name] = value
   }
+  if (base === 'dark') Object.assign(resolved, darkStyleOverlay(style))
+  if (style !== 'dark') Object.assign(resolved, SAGE_APPROVED_PAINTS[style][base])
   return Object.freeze(resolved)
 }
 

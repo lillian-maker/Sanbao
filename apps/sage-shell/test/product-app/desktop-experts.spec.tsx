@@ -49,8 +49,8 @@ function typeInto(input: HTMLInputElement, value: string): void {
   act(() => { input.dispatchEvent(new Event('input', { bubbles: true })) })
 }
 
-describe('EP-1 expert design catalogue (Sage 2.0 4-column UI Kit)', () => {
-  it('renders 3 management identities and 50 job designs with 88x88 same-origin avatars and role-first layout', () => {
+describe('EP-1 compact expert catalogue', () => {
+  it('renders all 53 experts with 48px same-origin avatars and no duplicate directory metadata', () => {
     const container = mount()
     expect(container.querySelector('[aria-label="专家"]')).not.toBeNull()
     expect(container.querySelectorAll('.expert-card')).toHaveLength(53)
@@ -65,7 +65,13 @@ describe('EP-1 expert design catalogue (Sage 2.0 4-column UI Kit)', () => {
     for (const img of container.querySelectorAll<HTMLImageElement>('.expert-avatar')) {
       expect(img.getAttribute('src')).toMatch(/^\/assets\/experts\/avatars\/(mgt|agt)-\d{3}\/light\/list-64\.webp$/)
       expect(img.getAttribute('alt')).toBe('')
+      expect(img.getAttribute('width')).toBe('48')
+      expect(img.getAttribute('height')).toBe('48')
     }
+    expect(container.querySelectorAll('.expert-card .expert-runtime-tag')).toHaveLength(53)
+    expect(container.querySelector('.expert-card .expert-personality')).toBeNull()
+    expect(container.querySelector('.expert-card .sg-tag:not(.expert-runtime-tag)')).toBeNull()
+    expect(container.querySelector('.experts-grid.sg-employee-grid')).toBeNull()
   })
 
   it('filters management and job designs without creating a runtime or a team', () => {
@@ -261,7 +267,9 @@ describe('EP-1 expert design catalogue (Sage 2.0 4-column UI Kit)', () => {
     expect(container.querySelectorAll('.experts-group')).toHaveLength(1)
     expect(container.querySelector('.experts-group')?.getAttribute('aria-label')).toBe('渠道经营')
     for (const card of container.querySelectorAll<HTMLElement>('.expert-card')) {
-      expect(card.textContent).toContain('经营域 · 渠道经营')
+      expect(card.closest('.experts-group')?.getAttribute('aria-label')).toBe('渠道经营')
+      expect(card.querySelector('.expert-runtime-tag')).not.toBeNull()
+      expect(card.textContent).not.toContain('经营域 · 渠道经营')
     }
     expect(container.querySelector('.experts-result-count')?.textContent).toContain('显示 8 位专家')
 

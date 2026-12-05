@@ -176,4 +176,32 @@ describe('lifecycle pages over one matterList projection (ADR-0438 D1/D8)', () =
     await click(tabs[0]!)
     expect(deliverables.textContent).toContain('事项 c1')
   })
+
+  it('keeps a never-read roster separate from failure and empty on all three pages', async () => {
+    const read = classifyDesktopState({ ...desktopSessionPayload(), matter: null, matterList: undefined })
+    const container = await mount(async () => read)
+    for (const label of ['收件', '进行中', '成果']) {
+      await click(control(container, label))
+      const view = page(container, label)!
+      expect(view.textContent).toContain('任务列表尚未读取。')
+      expect(view.textContent).not.toContain('任务列表暂时读不出来')
+      expect(view.textContent).not.toContain('当前没有')
+      expect(view.querySelector('.state-panel')).toBeNull()
+      expect(view.querySelector('[data-reason]')).toBeNull()
+      expect(view.querySelector('button[aria-label="重新读取任务列表"]')).toBeNull()
+    }
+  })
+
+  it('keeps never-read artifacts distinct from an empty asset library', async () => {
+    const read = classifyDesktopState({ ...desktopSessionPayload(), matter: null, matterList: THREE_WAY, artifacts: undefined })
+    const container = await mount(async () => read)
+    await act(async () => { await Promise.resolve() })
+    await click(control(container, '成果'))
+    const deliverables = page(container, '成果')!
+    const library = [...deliverables.querySelectorAll<HTMLButtonElement>('[role="tablist"][aria-label="成果视图"] [role="tab"]')][1]!
+    await click(library)
+    expect(deliverables.textContent).toContain('产物资产尚未读取。')
+    expect(deliverables.textContent).not.toContain('还没有产物资产。')
+    expect(deliverables.querySelector('.state-panel')).toBeNull()
+  })
 })

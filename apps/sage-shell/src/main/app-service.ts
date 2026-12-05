@@ -11,6 +11,7 @@ import { serviceJson } from '../appservice/errors.js'
 import type { ServiceProviders, WorkspaceListStatus, SettingsFamilies, ExtensionsEntries, ExtensionsRuntimeState, SettingsWriteRequest, ProjectionReadCandidate, ProjectionReadRouteRunner, LocalSystemBootstrapState } from '../appservice/contracts.js'
 
 import type { DevicePreferencesState, ProjectionReadValue } from '../appservice/contracts.js'
+import { resolveEffectiveDensity } from '../appservice/contracts.js'
 import { admitDeviceAggregateRead, admitProjectionRead } from '../appservice/projection-read-admission.js'
 import type { ProjectionReadScope } from '../appservice/projection-read-admission.js'
 import { admitLocalSystemRead, admitLocalSystemWrite } from '../appservice/local-system-admission.js'
@@ -370,7 +371,7 @@ function createLocalSystemBootstrapRunner(options: SageAppServiceOptions): () =>
             value: {
               runtime: { status: options.viewState?.status ?? 'unavailable' },
               auth: { status: beforeStatus },
-              display: { theme: preferences.requested.theme, density: preferences.requested.density },
+              display: { theme: preferences.requested.theme, density: resolveEffectiveDensity(preferences.requested.density, preferences.requested.style) },
               identityFailure: options.identityFailure?.() ?? null,
             },
           }
@@ -702,7 +703,7 @@ function isDevicePreferencesState(value: unknown): value is DevicePreferencesSta
   return hasExactKeys(fields, ['contentWidth', 'density', 'fileIcons', 'fontStyle', 'iconAppearance', 'language', 'style', 'terminalTheme', 'theme'])
     && (fields.theme === 'light' || fields.theme === 'dark' || fields.theme === 'system')
     && (fields.language === 'zh' || fields.language === 'en')
-    && (fields.density === 'comfortable' || fields.density === 'compact')
+    && (fields.density === 'follow' || fields.density === 'comfortable' || fields.density === 'compact')
     && (fields.fontStyle === 'sans' || fields.fontStyle === 'serif')
     && (fields.contentWidth === 'standard' || fields.contentWidth === 'wide')
     && (fields.terminalTheme === 'follow' || fields.terminalTheme === 'manual')

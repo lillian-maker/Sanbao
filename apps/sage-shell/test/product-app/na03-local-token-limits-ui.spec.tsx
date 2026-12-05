@@ -116,6 +116,29 @@ describe('NA-03 UI: ComposerHints banner, UsageBillingPage LocalTokenLimitsCard,
     expect(onRefresh).toHaveBeenCalledTimes(1)
   })
 
+  it('GUI-04-C F07-01: does not render an editable empty card before the limit slot is read', async () => {
+    const onSave = vi.fn(async () => ({ outcome: 'saved' as const, read: { kind: 'unavailable' as const, code: null } }))
+    const page = await mountJsx(createElement(UsageBillingPage, {
+      usage: undefined,
+      navigate: () => undefined,
+      onRefreshState: () => undefined,
+      settings: {
+        snapshot: () => ({ read: { kind: 'unavailable', code: null }, saving: false, lastSave: 'idle' }),
+        subscribe: () => () => undefined,
+        refresh: async () => ({ kind: 'unavailable', code: null }),
+        saveLocalTokenLimits: onSave,
+      },
+      localTokenLimits: undefined,
+    }))
+    const card = page.querySelector('[data-local-token-limits="true"]')!
+    const inputs = [...card.querySelectorAll<HTMLInputElement>('input')]
+    expect(inputs.every((input) => input.disabled)).toBe(true)
+    const save = [...card.querySelectorAll<HTMLButtonElement>('button')].find((button) => button.textContent?.trim() === '保存上限')!
+    expect(save.disabled).toBe(true)
+    expect(card.textContent).toContain(DESKTOP_COPY.localTokenLimits.pendingNote)
+    expect(card.textContent).not.toContain(DESKTOP_COPY.localTokenLimits.unsetNote)
+  })
+
   it('posts { family: "tokenLimits", patch } through createSettingsController.saveLocalTokenLimits', async () => {
     const requests: Array<{ url: string; method?: string; body?: unknown }> = []
     const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {

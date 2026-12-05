@@ -35,6 +35,8 @@ import {
   type DesktopReadoutCollaboration,
 } from '../client/client.js'
 import { explainRefusal } from '../ui/reason-copy.js'
+import { handleTablistKeyDown } from '../ui/tablist.js'
+import { TabPanel } from '../ui/tab-panel.js'
 
 const DISCUSSION_STATUS_LABEL: Record<'open' | 'waiting' | 'resolved', string> = {
   open: '开放',
@@ -546,10 +548,13 @@ export function CollaborationPage({ readoutCollaboration, onChanged, onCarryToSe
 
   return <section className="collaboration-page" aria-label="协作">
     <div className="collaboration-topbar">
-      <div className="page-tabs" role="tablist" aria-label="对象类型">
+      <div className="page-tabs" role="tablist" aria-label="对象类型" onKeyDown={handleTablistKeyDown}>
         {(['projects', 'discussions', 'my-work', 'runs'] as const).map((value) => <button key={value} type="button" role="tab"
           aria-label={SECTION_LABEL[value]}
+          id={`collaboration-section-tab-${value}`}
+          aria-controls="collaboration-section-panel"
           aria-selected={section === value}
+          tabIndex={section === value ? 0 : -1}
           className={section === value ? 'active' : ''}
           onClick={() => { setSection(value); setView('list'); setSelected(null) }}>
           {SECTION_LABEL[value]}
@@ -625,6 +630,7 @@ export function CollaborationPage({ readoutCollaboration, onChanged, onCarryToSe
           : null}
       </div>
     </div>
+    <TabPanel id="collaboration-section-panel" labelledBy={`collaboration-section-tab-${section}`}>
     <h1>{SECTION_LABEL[section]}</h1>
 
     {view === 'draft'
@@ -687,6 +693,7 @@ export function CollaborationPage({ readoutCollaboration, onChanged, onCarryToSe
           setView('detail')
         }, issueCountOf, moveProject, moveIssue, moveNote)}
 
+    </TabPanel>
     {view === 'list' && readoutCollaboration?.state === 'read'
       ? <p className="page-note" role="status">
         {section === 'runs'

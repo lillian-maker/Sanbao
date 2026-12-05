@@ -173,8 +173,9 @@ describe('R17-C: the shortcuts page (QDR.P06.settings.shortcuts)', () => {
     const pane = container.querySelector('[aria-label="快捷键"]')!
     click(button(pane as HTMLElement, '修改 打开设置 快捷键'))
     const modal = container.querySelector('[role="dialog"]')!
+    const content = modal.querySelector('.settings-modal-content') ?? modal
     act(() => {
-      modal.dispatchEvent(new KeyboardEvent('keydown', { key: ',', metaKey: true, bubbles: true }))
+      content.dispatchEvent(new KeyboardEvent('keydown', { key: ',', metaKey: true, bubbles: true }))
     })
     click(button(modal as HTMLElement, '保存快捷键'))
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)) })
@@ -200,8 +201,9 @@ describe('R17-C: the shortcuts page (QDR.P06.settings.shortcuts)', () => {
     const pane = container.querySelector('[aria-label="快捷键"]')!
     click(button(pane as HTMLElement, '修改 打开设置 快捷键'))
     const modal = container.querySelector('[role="dialog"]')!
+    const content = modal.querySelector('.settings-modal-content') ?? modal
     act(() => {
-      modal.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', metaKey: true, isComposing: true, bubbles: true }))
+      content.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', metaKey: true, isComposing: true, bubbles: true }))
     })
     expect(modal.textContent).not.toContain('⌘ + K')
     expect(modal.textContent).toContain('新快捷键：⌘ + ,')
@@ -255,8 +257,9 @@ describe('R17-C: the shortcuts page (QDR.P06.settings.shortcuts)', () => {
 
     click(button(pane as HTMLElement, '修改 打开设置 快捷键'))
     const modal = container.querySelector('[role="dialog"]')!
+    const content = modal.querySelector('.settings-modal-content') ?? modal
     act(() => {
-      modal.dispatchEvent(new KeyboardEvent('keydown', { key: ',', metaKey: true, bubbles: true }))
+      content.dispatchEvent(new KeyboardEvent('keydown', { key: ',', metaKey: true, bubbles: true }))
     })
     click(button(modal as HTMLElement, '保存快捷键'))
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)) })
@@ -269,5 +272,32 @@ describe('R17-C: the shortcuts page (QDR.P06.settings.shortcuts)', () => {
     click(button(container, '设置项 扩展管理'))
     click(button(container, '打开扩展页'))
     expect(onNavigatePage).toHaveBeenCalledWith('扩展')
+  })
+
+  it('GUI-04-B: moves focus into the shortcut modal, closes on Escape, and restores the opener', () => {
+    const read: SettingsRead = {
+      kind: 'read',
+      value: { general: GENERAL_SETTINGS_DEFAULTS, shortcuts: { bindings: [] } },
+      savedAt: '2026-10-28T00:00:00.000Z',
+    }
+    const controller: SettingsController = {
+      snapshot: () => ({ read, saving: false, lastSave: 'idle' }),
+      subscribe: () => () => undefined,
+      refresh: vi.fn(async () => read),
+      saveShortcuts: vi.fn(async () => ({ outcome: 'saved' as const, read })),
+    }
+    const { container } = mount({ settings: controller })
+    click(button(container, '设置项 快捷键'))
+    const pane = container.querySelector('[aria-label="快捷键"]')!
+    const opener = button(pane as HTMLElement, '修改 打开设置 快捷键')
+    opener.focus()
+    click(opener)
+    const modal = container.querySelector('[role="dialog"]')!
+    expect(modal.classList.contains('settings-modal')).toBe(true)
+    expect(modal.parentElement?.classList.contains('settings-modal-backdrop')).toBe(true)
+    expect(modal.contains(document.activeElement)).toBe(true)
+    act(() => { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })) })
+    expect(container.querySelector('[role="dialog"]')).toBeNull()
+    expect(document.activeElement).toBe(opener)
   })
 })

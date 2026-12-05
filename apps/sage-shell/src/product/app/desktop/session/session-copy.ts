@@ -73,6 +73,12 @@ export function approvalOutcomeLabel(outcome: string): string | null {
   return (APPROVAL_OUTCOME_LABELS as Readonly<Record<string, string>>)[outcome] ?? null
 }
 
+export function approvalWarningCopy(hasPending: boolean): string {
+  return hasPending
+    ? '部分确认记录暂时无法显示。当前可处理的请求仍保留。'
+    : '部分确认记录暂时无法显示。'
+}
+
 // §6.2 grant scopes.
 export type GrantScopeKind = 'matter' | 'workspace' | 'connector'
 

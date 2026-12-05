@@ -29,6 +29,29 @@ describe('CUX-01 session stylesheet & token architecture (styles-session.ts)', (
     expect(SAGE_SESSION_CSS).toContain('.md-table-wrap')
   })
 
+  it('uses the accepted L1/L2 surfaces and a growable turn-status without changing the Dock exception', () => {
+    const rule = (selector: string): string => {
+      const start = SAGE_SESSION_CSS.indexOf(`${selector} {`)
+      expect(start, selector).toBeGreaterThanOrEqual(0)
+      return SAGE_SESSION_CSS.slice(start, SAGE_SESSION_CSS.indexOf('}', start))
+    }
+    expect(rule('.sage-desktop .sage-chat-card-l1')).toContain('background: var(--sage-raised)')
+    expect(rule('.sage-desktop .sage-chat-card-l2')).toContain('background: var(--sage-surface)')
+    const turn = rule('.sage-desktop .sage-chat-turn-status')
+    expect(turn).toContain('min-height: 32px')
+    expect(turn).toContain('border-radius: 10px')
+    expect(turn).toContain('background: var(--sage-raised)')
+    expect(turn).not.toMatch(/(?:^|[;\s])height:/u)
+    expect(rule('.sage-desktop .sage-chat-card-l0')).toContain('background: transparent')
+    const dock = rule('.sage-desktop .sage-action-dock')
+    expect(dock).toContain('background: var(--sage-surface)')
+    expect(dock).toContain('box-shadow: var(--sage-shadow)')
+    for (const tone of ['warning', 'danger', 'brand', 'success']) {
+      expect(rule(`.sage-desktop .sage-chat-card-l2[data-tone="${tone}"] .sage-chat-card-head`))
+        .toContain(`var(--sage-${tone}) 10%, var(--sage-surface)`)
+    }
+  })
+
   it('guards streaming cursor and breathing dot to executing state and honors reduced motion', () => {
     expect(SAGE_SESSION_CSS).toContain('[data-executing="true"] .sage-streaming-cursor::after')
     expect(SAGE_SESSION_CSS).toContain('[data-executing="true"] .sage-status-dot')

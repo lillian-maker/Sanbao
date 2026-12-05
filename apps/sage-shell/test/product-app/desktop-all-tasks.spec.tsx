@@ -147,12 +147,25 @@ describe('全部任务 table over the matterList projection (R4)', () => {
     expect(rows(unlinked)[1]?.textContent).toContain('已归档，不可进入')
   })
 
+  it('keeps a never-read roster distinct from both a failure and a real empty one', async () => {
+    const neverRead = await mount({})
+    expect(page(neverRead, '全部任务')?.textContent).toContain('任务列表尚未读取')
+    expect(page(neverRead, '全部任务')?.textContent).not.toContain('任务列表暂时读不出来')
+    expect(page(neverRead, '全部任务')?.textContent).not.toContain('还没有任务')
+    expect(page(neverRead, '全部任务')?.querySelector('.state-panel')).toBeNull()
+    expect(page(neverRead, '全部任务')?.querySelector('[data-reason]')).toBeNull()
+    expect(page(neverRead, '全部任务')?.querySelector('button[aria-label="重新读取任务列表"]')).toBeNull()
+    expect(chips(neverRead)).toHaveLength(0)
+  })
+
   it('keeps an unreadable roster distinguishable from a real empty one, without fake counts', async () => {
     const unreadable = await mount({ matterList: UNREADABLE })
     // 2026-11-15: the failed read speaks the user's language; the code rides data-reason.
     expect(page(unreadable, '全部任务')?.textContent).toContain('任务列表暂时读不出来')
     expect(page(unreadable, '全部任务')?.textContent).not.toContain('matter-list-rehydrate-failed')
     expect(page(unreadable, '全部任务')?.querySelector('.state-panel[data-tone="unavailable"]')?.getAttribute('data-reason')).toBe('matter-list-rehydrate-failed')
+    expect(page(unreadable, '全部任务')?.querySelector('button[aria-label="重新读取任务列表"]')).not.toBeNull()
+    expect(page(unreadable, '全部任务')?.textContent).not.toContain('任务列表尚未读取')
     expect(page(unreadable, '全部任务')?.textContent).not.toContain('还没有任务')
     expect(chips(unreadable)).toHaveLength(0)
     expect(page(unreadable, '全部任务')?.querySelector('.partition-count')).toBeNull()

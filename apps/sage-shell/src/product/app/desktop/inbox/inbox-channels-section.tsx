@@ -251,21 +251,21 @@ export function InboxChannelsSection({
         ? <div className="inbox-channel-form" role="form" aria-label="飞书应用授权">
           <label className="inbox-field">
             <span>App ID</span>
-            <input type="text" value={credAppId} aria-label="飞书 App ID" placeholder="cli_xxxxxxxxxxxxxxxx"
+            <input type="text" value={credAppId} aria-label="飞书 App ID" aria-required="true" placeholder="cli_xxxxxxxxxxxxxxxx"
               onChange={(event) => setCredAppId(event.currentTarget.value)} />
           </label>
           <label className="inbox-field">
             <span>App Secret</span>
-            <input type="password" value={credAppSecret} aria-label="飞书 App Secret" placeholder="输入飞书应用的 App Secret"
+            <input type="password" value={credAppSecret} aria-label="飞书 App Secret" aria-required="true" placeholder="输入飞书应用的 App Secret"
               onChange={(event) => setCredAppSecret(event.currentTarget.value)} />
           </label>
           <div className="inbox-channel-form-actions">
             <button type="button" className="sg-button sg-button-primary" disabled={credBusy || credAppId.trim() === '' || credAppSecret.trim() === ''}
-              aria-label="保存飞书授权" onClick={() => { void submitCredential() }}>保存授权</button>
+              aria-label="保存飞书授权" aria-describedby="inbox-feishu-credential-note" onClick={() => { void submitCredential() }}>保存授权</button>
             <button type="button" className="text-button" disabled={credBusy}
               aria-label="取消授权配置" onClick={() => setCredentialOpen(false)}>取消</button>
           </div>
-          <p className="page-note">密钥只保存在系统加密库中，所有飞书渠道共用，不会明文显示。</p>
+          <p id="inbox-feishu-credential-note" className="page-note">App ID 与 App Secret 必填。填写这两项后才能保存授权。密钥只保存在系统加密库中，所有飞书渠道共用，不会明文显示。</p>
           {credNotice !== null ? <p className="workspace-note" role="alert">{credNotice}</p> : null}
         </div>
         : null}
@@ -284,7 +284,7 @@ export function InboxChannelsSection({
         ? <div className="inbox-channel-form" role="form" aria-label="企业微信回调验签">
           <label className="inbox-field">
             <span>校验密钥</span>
-            <input type="password" value={wecomVerifyKey} aria-label="企业微信校验密钥" placeholder="输入企业微信后台配置的校验密钥"
+            <input type="password" value={wecomVerifyKey} aria-label="企业微信校验密钥" aria-required="true" placeholder="输入企业微信后台配置的校验密钥"
               onChange={(event) => setWecomVerifyKey(event.currentTarget.value)} />
           </label>
           <label className="inbox-field">
@@ -294,11 +294,11 @@ export function InboxChannelsSection({
           </label>
           <div className="inbox-channel-form-actions">
             <button type="button" className="sg-button sg-button-primary" disabled={wecomCredBusy || wecomVerifyKey.trim() === ''}
-              aria-label="保存企业微信密钥" onClick={() => { void submitWecomCredential() }}>保存企业微信密钥</button>
+              aria-label="保存企业微信密钥" aria-describedby="inbox-wecom-credential-note" onClick={() => { void submitWecomCredential() }}>保存企业微信密钥</button>
             <button type="button" className="text-button" disabled={wecomCredBusy}
               aria-label="取消企业微信配置" onClick={() => setWecomCredOpen(false)}>取消</button>
           </div>
-          <p className="page-note">密钥只保存在系统加密库中，供本机企业微信回调服务验签，不会明文回显。</p>
+          <p id="inbox-wecom-credential-note" className="page-note">校验密钥必填，HMAC 签名密钥可选。填好后才能保存企业微信密钥。密钥只保存在系统加密库中，供本机企业微信回调服务验签，不会明文回显。</p>
           {wecomCredNotice !== null ? <p className="workspace-note" role="alert">{wecomCredNotice}</p> : null}
         </div>
         : null}
@@ -324,7 +324,7 @@ export function InboxChannelsSection({
         </label>
         <label className="inbox-field">
           <span>名称</span>
-          <input type="text" value={draftName} aria-label="渠道名称" placeholder="例如：产品讨论群"
+          <input type="text" value={draftName} aria-label="渠道名称" aria-required="true" placeholder="例如：产品讨论群"
             onChange={(event) => setDraftName(event.currentTarget.value)} />
         </label>
         {draftSource === 'platform'
@@ -335,7 +335,7 @@ export function InboxChannelsSection({
             : <>
               <label className="inbox-field">
                 <span>会话 ID（chatId）</span>
-                <input type="text" value={draftChatId} aria-label="平台会话 ID" placeholder="例如：oc_xxxxxxxxxxxxxxxx"
+                <input type="text" value={draftChatId} aria-label="平台会话 ID" aria-required="true" placeholder="例如：oc_xxxxxxxxxxxxxxxx"
                   onChange={(event) => setDraftChatId(event.currentTarget.value)} />
               </label>
               <p className="page-note">
@@ -362,13 +362,13 @@ export function InboxChannelsSection({
         <div className="inbox-channel-form-actions">
           <button type="button" className="sg-button sg-button-primary"
             disabled={busy || draftName.trim() === '' || (draftSource === 'platform' && !isWecomWebhook && draftChatId.trim() === '')}
-            aria-label="保存新渠道" onClick={() => { void submitCreate() }}>保存渠道</button>
+            aria-label="保存新渠道" aria-describedby="inbox-channel-required-note" onClick={() => { void submitCreate() }}>保存渠道</button>
           <button type="button" className="text-button" disabled={busy}
             aria-label="取消新建渠道" onClick={() => setAdding(false)}>取消</button>
         </div>
-        <p className="page-note">{draftSource === 'platform'
-          ? '授权信息只保存在系统密钥库里，不会出现在渠道列表里。'
-          : '把消息文件放进这个渠道对应的本地文件夹，Sage 会定时读取。'}</p>
+        <p id="inbox-channel-required-note" className="page-note">{draftSource === 'platform'
+          ? `${isWecomWebhook ? '名称必填' : '名称与会话 ID 必填'}。填好后才能保存渠道。授权信息只保存在系统密钥库里，不会出现在渠道列表里。`
+          : '名称必填。填好后才能保存渠道。把消息文件放进这个渠道对应的本地文件夹，Sage 会定时读取。'}</p>
       </div>
       : null}
 

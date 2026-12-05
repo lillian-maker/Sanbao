@@ -52,7 +52,7 @@ export function EditDraftsSection({ slot, onChanged, matterSelected = true }: {
   if (slot === undefined) {
     return <section className="edit-drafts-section" aria-label="文件修改草稿">
       <h2>文件修改草稿</h2>
-      <p className="workspace-note" role="status">还没有修改草稿。</p>
+      <p className="workspace-note" role="status">修改草稿尚未读取。这不代表没有草稿。</p>
     </section>
   }
   if (slot.state !== 'read') {

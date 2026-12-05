@@ -5,6 +5,9 @@ import { DESKTOP_COPY } from '../ui/copy-catalog.js'
 import { explainRefusal } from '../ui/reason-copy.js'
 import { FormField } from '../ui/form-field.js'
 import { Icon } from '../ui/icons.js'
+import { ConfirmDialog, Modal } from '../ui/dialog.js'
+
+const INTERVAL_MINUTES_ERROR = '间隔分钟数需填写 1 到 10080 的整数。'
 
 export const BUILTIN_AUTOMATION_TEMPLATES: readonly {
   readonly id: string
@@ -80,6 +83,7 @@ export function AutomationForm({ onClose, playbooks, initialName, editingDefinit
 
   const minutes = Number.parseInt(everyMinutes, 10)
   const scheduleValid = scheduleKind === 'manual' || (Number.isSafeInteger(minutes) && minutes >= 1 && minutes <= 10080)
+  const intervalInvalid = scheduleKind === 'minutes' && !scheduleValid
   const playbookReady = playbooks !== undefined && playbooks.length > 0
   const blocked = busy
     ? DESKTOP_COPY.common.saving
@@ -93,16 +97,19 @@ export function AutomationForm({ onClose, playbooks, initialName, editingDefinit
             : playbookRef === ''
               ? '请选择要定时运行的协作流程。'
               : !scheduleValid
-                ? '间隔分钟数需填写 1 到 10080 的整数。'
+                ? INTERVAL_MINUTES_ERROR
                 : null)
         : instructionText.trim() === ''
           ? '请填写到点要执行的指令内容。'
           : !scheduleValid
-            ? '间隔分钟数需填写 1 到 10080 的整数。'
+            ? INTERVAL_MINUTES_ERROR
             : null
   const canSave = blocked === null
 
-  return <div className="automation-dialog" role="dialog" aria-label={editingDefinition === undefined ? '新建自动化' : '编辑自动化'}>
+  return <Modal onClose={requestClose} closeOnBackdrop={false} closeOnEsc={!busy}
+    label={editingDefinition === undefined ? '新建自动化' : '编辑自动化'} className="automation-dialog"
+    backdropClassName="settings-modal-backdrop"
+    initialFocus='input[aria-label="自动化名称"]'>
     <header className="knowledge-dialog-header">
       <strong>{editingDefinition === undefined ? '新建自动化' : '编辑自动化'}</strong>
       <button type="button" className="icon-button" aria-label="关闭" onClick={requestClose}><Icon name="close" size={16} /></button>
@@ -138,6 +145,8 @@ export function AutomationForm({ onClose, playbooks, initialName, editingDefinit
     {scheduleKind === 'minutes'
       ? <FormField label="每多少分钟运行一次" variant="mcp">
           <input aria-label="间隔分钟数" type="number" min={1} max={10080} value={everyMinutes} disabled={busy}
+            aria-invalid={intervalInvalid || undefined}
+            aria-describedby={blocked === INTERVAL_MINUTES_ERROR ? 'automation-interval-error' : undefined}
             onChange={(event) => setEveryMinutes(event.target.value)} />
         </FormField>
       : <p className="page-note">手动触发的自动化不会到点运行，只能在定义列表里点「立即运行」。</p>}
@@ -145,16 +154,16 @@ export function AutomationForm({ onClose, playbooks, initialName, editingDefinit
       onChange={(event) => setEnabled(event.target.checked)} />开启调度（关闭后保留定义但不会触发）</label>
     <p className="page-note">保存后进入「规则」列表；到点或手动运行都会记入「运行记录」。</p>
     {notice !== '' ? <p className="page-note knowledge-dialog-notice" role="status">{notice}</p> : null}
-    {blocked !== null ? <p className="page-note" role="note">{blocked}</p> : null}
+    {blocked !== null && blocked !== INTERVAL_MINUTES_ERROR ? <p className="page-note" role="note">{blocked}</p> : null}
+    {blocked === INTERVAL_MINUTES_ERROR ? <p id="automation-interval-error" className="page-note" role="alert">{blocked}</p> : null}
     {confirmExitOpen
-      ? <div className="knowledge-dialog automation-unsaved-confirm" role="alertdialog" aria-label="放弃未保存的自动化修改" data-modal-size="296x200">
-          <strong>放弃未保存的修改？</strong>
-          <p className="page-note">当前填写的自动化内容尚未保存，离开后不会保留。</p>
-          <div className="mcp-form-footer">
-            <button type="button" className="text-button" aria-label="继续编辑自动化" onClick={() => setConfirmExitOpen(false)}>继续编辑</button>
-            <button type="button" className="danger-button" aria-label="确认放弃自动化修改" onClick={onClose}>放弃修改</button>
-          </div>
-        </div>
+      ? <ConfirmDialog title="放弃未保存的修改？"
+        message="当前填写的自动化内容尚未保存，离开后不会保留。"
+        confirmLabel="放弃修改" cancelLabel="继续编辑"
+        onConfirm={onClose} onCancel={() => setConfirmExitOpen(false)}
+        variant="danger" busy={busy}
+        className="knowledge-dialog automation-unsaved-confirm"
+        backdropClassName="settings-modal-backdrop" />
       : null}
     <footer className="mcp-form-footer">
       <button type="button" className="text-button" aria-label="取消" onClick={requestClose}>取消</button>
@@ -204,5 +213,5 @@ export function AutomationForm({ onClose, playbooks, initialName, editingDefinit
           })()
         }}>保存</button>
     </footer>
-  </div>
+  </Modal>
 }

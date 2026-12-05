@@ -10,6 +10,8 @@ import type { DesktopMcpServer } from '../extensions/mcp-actions.js'
 import { DESKTOP_COPY } from '../ui/copy-catalog.js'
 import { Icon } from '../ui/icons.js'
 import { explainRefusal } from '../ui/reason-copy.js'
+import { handleTablistKeyDown } from '../ui/tablist.js'
+import { TabPanel } from '../ui/tab-panel.js'
 import { fetchCustomExperts, postExpertDirectory, type CustomExpertEntry } from './expert-directory.js'
 import { buildExpertKnowledgePanelModel, resolveActiveExpertKnowledgeBaseIds } from './expert-kb-bridge.js'
 import { ExpertKnowledgePanel } from './expert-knowledge-panel.js'
@@ -96,10 +98,13 @@ export function ExpertProfileView({
       </nav>
     </header>
     <div className="sg-profile-scroll">
-      <div className="page-tabs" role="tablist" aria-label="员工资料视图">
+      <div className="page-tabs" role="tablist" aria-label="员工资料视图" onKeyDown={handleTablistKeyDown}>
         {PROFILE_TABS.map(tab => <button key={tab.id} type="button" role="tab" aria-selected={profileTab === tab.id}
+          id={`expert-profile-tab-${tab.id}`} aria-controls="expert-profile-panel"
+          tabIndex={profileTab === tab.id ? 0 : -1}
           className={profileTab === tab.id ? 'active' : ''} onClick={() => onProfileTabChange(tab.id)}>{tab.label}</button>)}
       </div>
+      <TabPanel id="expert-profile-panel" labelledBy={`expert-profile-tab-${profileTab}`}>
       {profileTab === 'network'
         ? <section className="sg-card" aria-label={`${expert.alias} 协作网络`}>
           <span className="sg-badge">协作网络</span>
@@ -345,6 +350,7 @@ export function ExpertProfileView({
         </aside>
       </div>
         </>}
+      </TabPanel>
     </div>
   </section>
 }

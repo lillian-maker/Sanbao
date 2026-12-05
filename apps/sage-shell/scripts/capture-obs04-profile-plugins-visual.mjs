@@ -231,10 +231,10 @@ await frame()
 
 // ---- 2. precheck: bootstrap + account menu + appearance facts ----
 const openAccountMenu = async () => {
-  const already = await evaluate(`document.querySelector('[role="menu"][aria-label="账号菜单"]') !== null`)
+  const already = await evaluate(`document.querySelector('#sage-account-menu') !== null`)
   if (already) return
   await click('button[aria-label="账号与设置"]')
-  await waitFor(`document.querySelector('[role="menu"][aria-label="账号菜单"]') !== null`, 'account menu')
+  await waitFor(`document.querySelector('#sage-account-menu') !== null`, 'account menu')
   await frame()
 }
 // 外观 is a toggle: AccountEntry keeps appearanceOpen across menu close/reopen, so the submenu
@@ -247,11 +247,11 @@ const openAppearanceSubmenu = async () => {
   await frame()
 }
 const closeAccountMenu = async () => {
-  const menu = await evaluate(`document.querySelector('[role="menu"][aria-label="账号菜单"]') !== null`)
+  const menu = await evaluate(`document.querySelector('#sage-account-menu') !== null`)
   if (!menu) return
-  await evaluate(`document.querySelector('[role="menu"][aria-label="账号菜单"] button[role="menuitem"]')?.focus()`)
+  await evaluate(`document.querySelector('#sage-account-menu button:not([disabled])')?.focus()`)
   await pressKey('Escape', 'Escape', 27)
-  await waitFor(`document.querySelector('[role="menu"][aria-label="账号菜单"]') === null`, 'account menu closed')
+  await waitFor(`document.querySelector('#sage-account-menu') === null`, 'account menu closed')
   await frame()
 }
 const readDevicePreferences = () => evaluate(`(async () => {
@@ -273,7 +273,7 @@ const readExtensions = () => evaluate(`(async () => {
   } catch (error) { return { status: null, error: String(error) } }
 })()`)
 const menuFacts = () => evaluate(`(() => {
-  const menu = document.querySelector('[role="menu"][aria-label="账号菜单"]')
+  const menu = document.querySelector('#sage-account-menu')
   if (menu === null) return { present: false }
   return { present: true,
     status: menu.querySelector('.account-menu-status')?.textContent?.trim() ?? null,
@@ -312,10 +312,10 @@ if (PRECHECK) {
   const menu = await menuFacts()
   await screenshotTo('sage-obs04-user-menu-open.png')
   // Escape closes the menu and returns focus to the opener (invalidation leg).
-  await evaluate(`document.querySelector('[role="menu"][aria-label="账号菜单"] button[role="menuitem"]')?.focus()`)
+  await evaluate(`document.querySelector('#sage-account-menu button:not([disabled])')?.focus()`)
   await pressKey('Escape', 'Escape', 27)
   await frame()
-  const closed = await evaluate(`document.querySelector('[role="menu"][aria-label="账号菜单"]') === null`)
+  const closed = await evaluate(`document.querySelector('#sage-account-menu') === null`)
   const focusBack = await evaluate(`document.activeElement?.getAttribute('aria-label') ?? null`)
   const labels = menu.items.map(item => item.label)
   const resultOk = menu.present === true && menu.status === '身份：已登录 · 运行时：已连接'
@@ -750,7 +750,7 @@ const appearanceRoundtrip = async (rowId, label, current, next, letter) => {
   await frame()
   const menuVa = await menuFacts()
   const submenuVa = await appearanceFacts()
-  const menuRect = await evaluate(`(() => { const rect = document.querySelector('[role="menu"][aria-label="账号菜单"]').getBoundingClientRect(); return { x: Math.round(rect.x), y: Math.round(rect.y), width: Math.round(rect.width), height: Math.round(rect.height) } })()`)
+  const menuRect = await evaluate(`(() => { const rect = document.querySelector('#sage-account-menu').getBoundingClientRect(); return { x: Math.round(rect.x), y: Math.round(rect.y), width: Math.round(rect.width), height: Math.round(rect.height) } })()`)
   const overflow1270 = await evaluate(`({ htmlScrollWidth: document.documentElement.scrollWidth, bodyScrollWidth: document.body.scrollWidth })`)
   const focusArmedMenu = await evaluate(`(() => {
     const first = document.querySelector('[role="menu"][aria-label="快捷外观"] select[aria-label="明暗模式"]')
@@ -765,7 +765,7 @@ const appearanceRoundtrip = async (rowId, label, current, next, letter) => {
     const focused = await evaluate(`(() => {
       const node = document.activeElement
       if (node === null || node === document.body) return null
-      const menu = document.querySelector('[role="menu"][aria-label="账号菜单"]')
+      const menu = document.querySelector('#sage-account-menu')
       const style = getComputedStyle(node)
       return { label: node.getAttribute?.('aria-label') ?? (node.textContent ?? '').trim().slice(0, 30), tag: node.tagName?.toLowerCase() ?? null,
         outline: style.outlineWidth + ' ' + style.outlineStyle, inMenu: menu !== null && menu.contains(node) }
@@ -855,7 +855,7 @@ if (NO_RESTART) {
   await screenshotTo('sage-obs04-user-menu-after-restart.png')
   await closeAccountMenu()
   await click('button[aria-label="账号与设置"]')
-  await waitFor(`document.querySelector('[role="menu"][aria-label="账号菜单"]') !== null`, 'menu after restart')
+  await waitFor(`document.querySelector('#sage-account-menu') !== null`, 'menu after restart')
   await click('button[aria-label="账号与设置页"]')
   await waitFor(`document.querySelector('nav[aria-label="设置导航"]') !== null`, 'settings after restart')
   await click('button[aria-label="设置项 个人资料"]')

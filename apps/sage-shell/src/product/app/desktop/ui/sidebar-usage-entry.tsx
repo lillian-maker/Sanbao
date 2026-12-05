@@ -34,7 +34,7 @@ export function UsageEntry({ page, monitor, onOpenUsage }: { readonly page?: Pag
   useEffect(() => { setOpen(false); setNote('') }, [page])
   useEffect(() => {
     if (!open) return
-    dialog.current?.querySelector<HTMLButtonElement>('button')?.focus()
+    dialog.current?.focus()
     // Both pointerdown and click: synthetic clicks and pointer-only presses outside the
     // popover must both land on the close path.
     const outside = (event: Event) => {
@@ -47,18 +47,31 @@ export function UsageEntry({ page, monitor, onOpenUsage }: { readonly page?: Pag
       document.removeEventListener('click', outside)
     }
   }, [open])
+  useEffect(() => {
+    if (!open) return
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.isComposing) return
+      if (document.querySelector('[aria-modal="true"]') !== null) return
+      event.preventDefault()
+      const restore = dialog.current?.contains(document.activeElement) === true
+      setOpen(false); setNote('')
+      if (restore) opener.current?.focus()
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [open])
   const monitorStatus = monitor?.state === 'read' ? `运行监控已读（记录 ${String(monitor.steps.observedRecords)} 条）` : null
   // ADR-0493 D13 (A02): real token counts and context composition, shown only when recorded.
   const usageLine = monitor?.usage === undefined || monitor.usage === null ? null
     : `本轮 tokens：输入 ${String(monitor.usage.uncachedInputTokens)} · 输出 ${String(monitor.usage.outputTokens)}${monitor.usage.cacheReadTokens === null ? '' : ` · 缓存读 ${String(monitor.usage.cacheReadTokens)}`}`
   const contextLine = monitor?.contextUsage === undefined || monitor.contextUsage === null ? null
     : `上下文构成：系统 ${String(monitor.contextUsage.systemTokens)} · 工具 ${String(monitor.contextUsage.toolsTokens)} · 消息 ${String(monitor.contextUsage.messageTokens)}`
-  return <div className="usage-root" ref={root}
-    onKeyDown={open ? (event) => { if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); close() } } : undefined}>
+  return <div className="usage-root" ref={root}>
     <button type="button" ref={opener} className="sidebar-row" aria-label="用量" title="用量" aria-haspopup="dialog" aria-expanded={open}
+      aria-controls={open ? 'sidebar-usage-panel' : undefined}
       onClick={() => { if (open) close(); else setOpen(true) }}><Icon name="chart" />用量</button>
-    {open ? <div className="small-menu usage-menu" ref={dialog} tabIndex={-1} role="dialog" aria-label="用量"
-      data-usage-monitor={monitor?.state ?? 'unverified'}>
+    {open ? <div className="small-menu usage-menu" ref={dialog} tabIndex={-1} role="dialog" aria-modal="false" aria-label="用量"
+      id="sidebar-usage-panel" data-usage-monitor={monitor?.state ?? 'unverified'}>
       {usageLine === null && contextLine === null
         ? <p className="usage-row" role="status" data-reason="usage-provider-unavailable">{DESKTOP_COPY.shell.usagePopoverEmpty}</p>
         : null}
@@ -66,9 +79,9 @@ export function UsageEntry({ page, monitor, onOpenUsage }: { readonly page?: Pag
       {usageLine !== null ? <p className="usage-row" aria-label="本轮 tokens">{usageLine}</p> : null}
       {contextLine !== null ? <p className="usage-row" aria-label="上下文构成">{contextLine}</p> : null}
       <div className="usage-actions">
-        <button type="button" className="text-button" aria-label="用量详情"
+        <button type="button" className="text-button" aria-label="用量与账单"
           disabled={onOpenUsage === undefined}
-          onClick={() => { if (onOpenUsage === undefined) { setNote(DESKTOP_COPY.shell.usageDetailUnavailable); return } setOpen(false); onOpenUsage() }}>用量与账单</button>
+          onClick={() => { if (onOpenUsage === undefined) { setNote(DESKTOP_COPY.shell.usageDetailUnavailable); return } close(); onOpenUsage() }}>用量与账单</button>
       </div>
       {note !== '' ? <p className="usage-row" role="status">{note}</p> : null}
     </div> : null}

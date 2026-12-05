@@ -3,6 +3,8 @@ import { EXPERT_REGISTRY, type ExpertRecord } from '../../../expert-registry.gen
 import { fetchCustomExperts, fetchExpertTeams, postExpertDirectory, type CustomExpertEntry, type ExpertTeamEntry } from './expert-directory.js'
 import { fetchKnowledgeGraph, type DesktopKnowledgeGraph } from '../knowledge/graph-directory.js'
 import { Icon } from '../ui/icons.js'
+import { Button } from '../ui/button.js'
+import { PageHeader } from '../ui/page-header.js'
 
 /** 专家团队（帧 30）与专家协作网络（帧 29）。
  *
@@ -142,13 +144,13 @@ export function ExpertTeamsPage({
   }
 
   return <section className="welcome-content partition-page" aria-label="专家团队">
-    <header className="partition-header">
-      <div>
-        <h1>专家团队</h1>
-        <p className="page-note">{`按经营域分组的内置专家，共 ${String(total)} 位（管理身份 ${String(managers)} · 岗位专家 ${String(agents)}）。`}</p>
-      </div>
-      {onBack === undefined ? null : <button type="button" className="text-button" aria-label="返回专家目录" onClick={onBack}>返回专家目录</button>}
-    </header>
+    <PageHeader
+      title="专家团队"
+      subtitle={`按经营域分组的内置专家，共 ${String(total)} 位（管理身份 ${String(managers)} · 岗位专家 ${String(agents)}）。`}
+      {...(onBack === undefined ? {} : {
+        secondaryActions: <Button variant="ghost" aria-label="返回专家目录" onClick={onBack}>返回专家目录</Button>,
+      })}
+    />
     <p className="workspace-note" role="status">
       目录为设计目录：分组来自注册表的组织事实，不代表权限、在岗状态或已交办任务。自建团队保存在本机，与内置分组互不影响。
     </p>
@@ -277,13 +279,13 @@ export function ExpertNetworkPage({ onOpenExpert, onBack }: { readonly onOpenExp
   const collabEdges = graph?.state === 'read' ? graph.collaborationEdges : []
 
   return <section className="welcome-content partition-page" aria-label="专家协作网络">
-    <header className="partition-header">
-      <div>
-        <h1>专家协作网络</h1>
-        <p className="page-note">管理身份与各经营域的对应关系，以及运行时与事项协作记录。</p>
-      </div>
-      {onBack === undefined ? null : <button type="button" className="text-button" aria-label="返回专家目录" onClick={onBack}>返回专家目录</button>}
-    </header>
+    <PageHeader
+      title="专家协作网络"
+      subtitle="管理身份与各经营域的对应关系，以及运行时与事项协作记录。"
+      {...(onBack === undefined ? {} : {
+        secondaryActions: <Button variant="ghost" aria-label="返回专家目录" onClick={onBack}>返回专家目录</Button>,
+      })}
+    />
     <p className="workspace-note" role="status">
       下方按店铺经营领域列出专家分工；多人协作流程跑通后，真实交接记录会显示在这里。
     </p>

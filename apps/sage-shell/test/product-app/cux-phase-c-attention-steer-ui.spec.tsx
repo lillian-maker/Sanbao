@@ -166,9 +166,14 @@ describe('CUX-15 (B5) frontend: sidebar 等你处理 n, matter badges, deep-link
     const onSelect = vi.fn()
     const populatedHost = mountElement(createElement(SidebarAttention, { summary, onSelectItem: onSelect }))
     expect(populatedHost.querySelector('.sidebar-attention')).not.toBeNull()
-    expect(populatedHost.querySelector('[aria-label="等你处理 3 项"]')?.textContent).toBe('3')
+    expect(populatedHost.querySelector('.sidebar-attention-header .sidebar-badge')?.textContent).toBe('3')
+    expect(populatedHost.querySelector('.sidebar-attention-header')?.getAttribute('aria-label')).toBe('等你处理 3 项')
+    expect(populatedHost.querySelector('.sidebar-attention-header')?.getAttribute('aria-controls')).toBe('sidebar-attention-list')
+    expect(populatedHost.querySelector('#sidebar-attention-list')).not.toBeNull()
     const rows = [...populatedHost.querySelectorAll<HTMLButtonElement>('.sidebar-attention-item')]
     expect(rows.map((row) => row.getAttribute('data-attention-kind'))).toEqual(['approval', 'clarification', 'failed'])
+    expect(rows[0]!.getAttribute('role')).not.toBe('listitem')
+    expect(rows[0]!.closest('[role="listitem"]')).not.toBeNull()
     expect(rows[0]!.textContent).toContain('待确认')
     expect(rows[1]!.textContent).toContain('待回答')
     expect(rows[2]!.textContent).toContain('没有完成')
@@ -180,6 +185,48 @@ describe('CUX-15 (B5) frontend: sidebar 等你处理 n, matter badges, deep-link
 
     await click(rows[0]!)
     expect(onSelect).toHaveBeenCalledWith(summary.items[0])
+  })
+
+  it('returns focus to the header when the focused row disappears from a refresh', async () => {
+    const item = (matterRef: string) => ({
+      kind: 'approval' as const, matterRef, matterTitle: matterRef, requestId: null,
+      label: '等待确认', updatedAt: '2026-12-02T03:00:00.000Z',
+    })
+    const twoItems: DesktopAttentionSummary = {
+      state: 'read', total: 2, counts: { approval: 2, clarification: 0, failed: 0 },
+      items: [item('matter:a'), item('matter:b')], updatedAt: '2026-12-02T03:01:00.000Z',
+    }
+    const oneItem: DesktopAttentionSummary = { ...twoItems, total: 1, counts: { approval: 1, clarification: 0, failed: 0 }, items: [item('matter:a')] }
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root = createRoot(container)
+    act(() => root.render(createElement(SidebarAttention, { summary: twoItems, onSelectItem: () => undefined })))
+    cleanups.push(() => { act(() => root.unmount()); container.remove() })
+    const second = container.querySelectorAll<HTMLButtonElement>('.sidebar-attention-item')[1]!
+    act(() => { second.focus() })
+    expect(document.activeElement).toBe(second)
+    act(() => root.render(createElement(SidebarAttention, { summary: oneItem, onSelectItem: () => undefined })))
+    expect(document.activeElement).toBe(container.querySelector('.sidebar-attention-header'))
+  })
+
+  it('moves focus to the fallback when the whole section drops to zero', () => {
+    const one = {
+      state: 'read' as const, total: 1, counts: { approval: 1, clarification: 0, failed: 0 },
+      items: [{ kind: 'approval' as const, matterRef: 'matter:a', matterTitle: 'matter:a', requestId: null, label: '等待确认', updatedAt: '2026-12-02T03:00:00.000Z' }],
+      updatedAt: '2026-12-02T03:01:00.000Z',
+    }
+    const zero = { ...one, total: 0, counts: { approval: 0, clarification: 0, failed: 0 }, items: [] }
+    const fallback = document.createElement('button')
+    fallback.setAttribute('data-sidebar-attention-fallback', '')
+    document.body.append(fallback)
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root = createRoot(container)
+    act(() => root.render(createElement(SidebarAttention, { summary: one, onSelectItem: () => undefined })))
+    cleanups.push(() => { act(() => root.unmount()); container.remove(); fallback.remove() })
+    act(() => { container.querySelector<HTMLButtonElement>('.sidebar-attention-item')!.focus() })
+    act(() => root.render(createElement(SidebarAttention, { summary: zero, onSelectItem: () => undefined })))
+    expect(document.activeElement).toBe(fallback)
   })
 
   it('switches matter and scrolls/focuses .sage-action-dock on sidebar click and sage:attention-deeplink event', async () => {
@@ -290,8 +337,8 @@ describe('CUX-15 (B5) frontend: sidebar 等你处理 n, matter badges, deep-link
     await settle()
     await settle()
 
-    expect(container.querySelector('.sidebar-attention [aria-label="等你处理 1 项"]')?.textContent).toBe('1')
-    const sidebarRowBadge = container.querySelector('button.sidebar-tree-matter[aria-label="高风险写回审批"] .sidebar-attention-badge')
+    expect(container.querySelector('.sidebar-attention-header .sidebar-badge')?.textContent).toBe('1')
+    const sidebarRowBadge = container.querySelector('button.sidebar-tree-matter[aria-label^="高风险写回审批"] .sidebar-attention-badge')
     expect(sidebarRowBadge?.textContent).toBe('待确认')
 
     // Click attention entry for inactive target matter -> switches matter and focuses dock once rendered.

@@ -4,7 +4,7 @@ import { summarizeApprovalRisk } from '../../../experts/expert-tool-policy.js'
 import { classifyMcpToolClass } from '../../../experts/mcp-tool-classifier.js'
 import { Icon } from '../ui/icons.js'
 import { explainRefusal } from '../ui/reason-copy.js'
-import { formatApprovalSummary, grantScopeLabel } from './session-copy.js'
+import { approvalWarningCopy, formatApprovalSummary, grantScopeLabel } from './session-copy.js'
 import { describeControlRefusal, type SessionControlResult } from './session-controls.js'
 import {
   SessionEstimatePanel,
@@ -245,7 +245,7 @@ export function SessionActionDock({
       </div>
       {partialWarning !== null
         ? <p className="control-note" role="status" data-approval-warning={partialWarning}>
-          {`部分回执或失效记录格式异常（${partialWarning}），有效等待项已保留。`}
+          {approvalWarningCopy(pendingApprovals.length > 0)}
         </p>
         : null}
       {onAnswerApproval !== undefined && mcpToolClass === 'write'

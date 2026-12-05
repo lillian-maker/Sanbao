@@ -283,6 +283,30 @@ describe('ADR-0339: the wired models pane', () => {
     })
   })
 
+  it('F04: marks required fields and names why the save button is blocked', async () => {
+    const { controller } = stubController()
+    const { container } = await mount(controller)
+    const dialog = await openCompatibleForm(container)
+    const endpoint = dialog.querySelector<HTMLInputElement>('input[aria-label="接口地址（Base URL）"]')!
+    const modelId = dialog.querySelector<HTMLInputElement>('input[aria-label="Model ID"]')!
+    const apiKey = dialog.querySelector<HTMLInputElement>('input[aria-label="API Key"]')!
+    expect(endpoint.getAttribute('aria-required')).toBe('true')
+    expect(modelId.getAttribute('aria-required')).toBe('true')
+    expect(apiKey.getAttribute('aria-required')).toBe('true')
+    expect(dialog.textContent).toContain('填入有效的接口地址后才能保存。')
+
+    type(dialog, '接口地址（Base URL）', 'https://api.example.com/v1')
+    expect(dialog.textContent).toContain('至少添加一个 Model ID 后才能保存。')
+    type(dialog, 'Model ID', 'qwen3.8-max')
+    click(button(dialog, '添加 Model ID'))
+    expect(modelId.getAttribute('aria-required')).toBe('false')
+    expect(dialog.textContent).toContain('填入 API Key 后才能保存。')
+
+    type(dialog, 'API Key', 'sk-test-blocker-copy')
+    expect(dialog.textContent).not.toContain('后才能保存。')
+    expect(button(dialog, '校验并添加模型').hasAttribute('disabled')).toBe(false)
+  })
+
   it('A1: edits an existing route with prefilled fields and keeps the credential untouched when the key stays empty', async () => {
     const row = {
       route: 'r-edit',
@@ -610,14 +634,15 @@ describe('ADR-0339: the wired models pane', () => {
     const dialog = await openCompatibleForm(container)
     type(dialog, 'Model ID', 'm1')
     click(button(dialog, '取消'))
-    const confirm = container.querySelector('[role="dialog"][aria-label="放弃未保存的模型配置？"]') as HTMLElement
+    const confirm = container.querySelector('[role="alertdialog"]') as HTMLElement
     expect(confirm).not.toBeNull()
     click(button(confirm, '继续编辑'))
     const reopened = container.querySelector('[role="dialog"][aria-label="添加模型"]') as HTMLElement
     expect(reopened.querySelector<HTMLInputElement>('input[aria-label="Model ID"]')!.value).toBe('m1')
     click(button(reopened, '取消'))
-    click(button(container.querySelector('[role="dialog"]') as HTMLElement, '放弃更改'))
+    click(button(container.querySelector('[role="alertdialog"]') as HTMLElement, '放弃更改'))
     expect(container.querySelector('[role="dialog"]')).toBeNull()
+    expect(container.querySelector('[role="alertdialog"]')).toBeNull()
   })
 })
 

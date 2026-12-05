@@ -1653,7 +1653,8 @@ describe('the review summary through the real state read (QDR.P16.review.summary
     const mMalformed = await mount(async () => malformed)
     const pendingBox = mMalformed.container.querySelector('[data-composer-dock="active"] .sage-action-dock.sage-approval-card')
     expect(pendingBox?.getAttribute('data-approval-tool')).toBe('write_file')
-    expect(pendingBox?.querySelector('[data-approval-warning]')?.textContent).toContain('部分回执或失效记录格式异常')
+    expect(pendingBox?.querySelector('[data-approval-warning]')?.textContent).toBe('部分确认记录暂时无法显示。当前可处理的请求仍保留。')
+    expect(pendingBox?.querySelector('[data-approval-warning]')?.getAttribute('data-approval-warning')).toContain('lapsed-item-malformed')
 
     // 3. Once pending is empty and only receipts/cold-lapsed remain, composer stays unhijacked and facts stay read-only in conversation
     const settled = classifyDesktopState({

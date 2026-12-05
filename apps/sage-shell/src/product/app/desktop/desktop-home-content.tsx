@@ -127,15 +127,25 @@ export function HomeContent({ suggest, now = new Date(), quickStart, attention, 
           ? <>
             <p className="sg-kickoff-goal">{quickStart.goal}</p>
             <div className="sg-kickoff-fields">
-              <label className="new-matter-field">交付物
-                <input aria-label="交付物" maxLength={200} value={quickStart.deliverable}
+              <label className="new-matter-field">交付物（必填）
+                <input aria-label="交付物" aria-required="true"
+                  aria-invalid={quickStart.deliverable.trim() === '' || undefined}
+                  aria-describedby={quickStart.deliverable.trim() === '' || quickStart.responsibility.trim() === '' ? 'kickoff-fields-hint kickoff-fields-error' : 'kickoff-fields-hint'}
+                  maxLength={200} value={quickStart.deliverable}
                   onChange={event => quickStart.onDeliverableChange(event.currentTarget.value)} />
               </label>
-              <label className="new-matter-field">责任方
-                <input aria-label="责任方" maxLength={200} value={quickStart.responsibility}
+              <label className="new-matter-field">责任方（必填）
+                <input aria-label="责任方" aria-required="true"
+                  aria-invalid={quickStart.responsibility.trim() === '' || undefined}
+                  aria-describedby={quickStart.deliverable.trim() === '' || quickStart.responsibility.trim() === '' ? 'kickoff-fields-hint kickoff-fields-error' : 'kickoff-fields-hint'}
+                  maxLength={200} value={quickStart.responsibility}
                   onChange={event => quickStart.onResponsibilityChange(event.currentTarget.value)} />
               </label>
             </div>
+            <p id="kickoff-fields-hint" className="sg-kickoff-meta">{DESKTOP_COPY.home.kickoffFieldsHint}</p>
+            {quickStart.deliverable.trim() === '' || quickStart.responsibility.trim() === ''
+              ? <p id="kickoff-fields-error" className="sg-kickoff-meta" role="alert">{DESKTOP_COPY.home.kickoffFieldsEmpty}</p>
+              : null}
             <p className="sg-kickoff-meta">工作区：{quickStart.workspaceTitle ?? '未关联文件夹'}</p>
             {quickStart.plan.state === 'loading'
               ? <p className="sg-kickoff-plan-note" role="status">{DESKTOP_COPY.home.kickoffLoadingNote}</p>

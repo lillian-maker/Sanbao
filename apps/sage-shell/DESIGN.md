@@ -5,7 +5,7 @@ module: sage-shell
 topic: design-system
 status: stable
 created: 2026-11-16
-updated: 2026-11-26
+updated: 2026-12-05
 owner: self
 source: human+ai
 ---
@@ -26,6 +26,13 @@ Sage 是任务型产品界面。界面服务于「交办一件事并看到结果
 - 机器原因码不进入可见句子。写动作的拒绝走 `explainRefusal`；只读态放 `data-reason`。理由：用户读不懂原因码，但排查需要它。
 - 不使用内部术语：Host、Matter、Session、Playbook、Trigger、回读、投影。
 - 界面只陈述已交付的事实。未接通的能力写「即将支持」或隐藏。
+
+## 组件家族与本批边界
+
+- 一致性按视觉角色建立，不把目录卡尺寸推广到Chat、表单或审批。
+- 专家目录的已批准几何与信息层级只在[静态面规格 §4.1](../../docs/specs/2026-12-01-static-shell-uiux-mece-upgrade-spec.md#41-专家目录紧凑切片2026-12-05adr-0610)维护（[ADR-0610](../../docs/adr/ADR-0610.md)）；资料页保持原有尺度。
+- 左侧导航保留当前组件、分类、顺序、布局与交互。本批不改其配色；后续视觉统一仍以Figma为参考，不按Figma重排导航。
+- 五个可选风格为sage及四个overlay；旧`dark`仅是偏好兼容值，不是第六个视觉风格。历史六值巡检是兼容测试口径，不是六套产品主题。
 
 ## 字号
 
@@ -57,12 +64,12 @@ Sage 是任务型产品界面。界面服务于「交办一件事并看到结果
 
 - `data-sage-density="comfortable"`（默认）：侧栏行最小高 `34px`，列表行与表单控件保持宽松呼吸感。
 - `data-sage-density="compact"`（紧凑档）：侧栏行最小高收至 `28px`，列表卡片上下内距收紧至 `8–10px`，单屏可扫行数提升约 25%。
-- `data-content-width="standard"` 约束阅读主列宽 `780–960px`；`data-content-width="wide"` 放宽主列至 `1200px` 适应宽表与多列比对。
+- `data-content-width`按容器家族解释：静态页面上限见[静态面规格 §6.2](../../docs/specs/2026-12-01-static-shell-uiux-mece-upgrade-spec.md#62-字号尺度与内容列宽全集对齐)；Chat阅读列沿用`session/styles-session.ts`的standard/wide规则，首页静息舱独立。不得以一个全局宽度覆盖所有家族。
 
 ## 动效与空闲不变量
 
-- 动效仅用于解释状态转换（抽屉开合、开关滑块、悬浮显隐），统一走 `var(--sage-motion)`（默认 `150ms ease`）。
-- 遇到 `@media (prefers-reduced-motion: reduce)` 时全局过渡与动画时长强制归零（`0.01ms`）。
+- 动效仅用于解释状态转换（抽屉开合、开关滑块、悬浮显隐），统一走`theme-tokens.ts`的`--sage-motion`及现有风格覆盖，不在文档复制默认时长。
+- 遇到 `@media (prefers-reduced-motion: reduce)` 时禁用非必要过渡与动画，沿用`styles.ts`现行`transition: none`与`animation: none`。
 - 严禁在空闲态运行无限循环 CSS 动画或自驱 `requestAnimationFrame`（门禁 `sage-idle-render`：空闲 60 秒产品帧 `≤ 2`）。
 
 ## 极端内容防破版（主稿 Page 2 规范）

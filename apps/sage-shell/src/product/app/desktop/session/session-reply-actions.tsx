@@ -3,6 +3,7 @@ import { Icon } from '../ui/icons.js'
 import { SessionForkMenuItem } from './session-fork-menu-item.js'
 import { MessageFlagMenuItem } from './session-message-flag.js'
 import { submitDesktopFeedback, verifyDesktopFeedback } from './governance.js'
+import type { SideChatLocalController } from './side-chat-local-state.js'
 import { createDesktopSideChat } from './side-chats.js'
 import { explainRefusal, recordRefusal } from '../ui/reason-copy.js'
 
@@ -12,7 +13,7 @@ import { explainRefusal, recordRefusal } from '../ui/reason-copy.js'
 export function SessionReplyActions({
   text, matterRef, sessionId, forkTurn,
   flagControls, assistantTurn, assistantFlagged, onToggleAssistantFlag,
-  onSideChatChanged, onOpenSideChat, onSuggest,
+  onSideChatChanged, onOpenSideChat, sideChatLocal, onSuggest,
   menuOpen, onMenuOpenChange, note, onNote, feedbackRequestId, onFeedbackRequestId,
 }: {
   readonly text: string
@@ -25,7 +26,8 @@ export function SessionReplyActions({
   readonly assistantFlagged: boolean
   readonly onToggleAssistantFlag: () => void
   readonly onSideChatChanged?: () => void
-  readonly onOpenSideChat?: () => void
+  readonly onOpenSideChat?: (opener?: HTMLElement) => void
+  readonly sideChatLocal?: SideChatLocalController
   readonly onSuggest?: (text: string, forceAppend?: boolean) => void
   readonly menuOpen: boolean
   readonly onMenuOpenChange: (open: boolean) => void
@@ -60,22 +62,30 @@ export function SessionReplyActions({
           })
         }}><Icon name="chat" size={16} /><span className="icon-button-text">评价</span></button>
       <button type="button" className="icon-button" aria-label="从回复新建侧聊"
-        onClick={() => {
+        disabled={sideChatLocal?.read().busyKey != null}
+        onClick={(event) => {
+          const opener = event.currentTarget
+          if (sideChatLocal?.read().busyKey != null) return
           if (matterRef === undefined || matterRef.trim() === '') {
             onNote('请先选定一个任务，再新建侧聊。')
             return
           }
+          sideChatLocal?.update(state => ({ ...state, busyKey: 'create' }))
           void createDesktopSideChat(matterRef).then((outcome) => {
+            if (sideChatLocal !== undefined && !sideChatLocal.isCurrent()) {
+              sideChatLocal.update(state => ({ ...state, note: outcome.kind === 'created' ? `已开侧聊 ${outcome.item.sideChatId}。` : outcome.kind === 'unknown' ? '开侧聊超时了，请刷新核对。' : explainRefusal('开侧聊没成功', outcome.code) }))
+              return
+            }
             if (outcome.kind === 'created') {
               onNote('已从当前回复新建侧聊。')
               onSideChatChanged?.()
-              onOpenSideChat?.()
+              onOpenSideChat?.(opener)
             } else if (outcome.kind === 'unknown') {
               onNote('新建侧聊超时了，请刷新核对。')
             } else {
               onNote(explainRefusal('新建侧聊没成功', outcome.code))
             }
-          })
+          }).finally(() => { sideChatLocal?.update(state => ({ ...state, busyKey: null })) })
         }}><Icon name="fork" size={16} /></button>
       <div className="reply-more-wrap">
         <button type="button" className="icon-button" aria-label="更多回复操作"
@@ -112,9 +122,10 @@ export function SessionReplyActions({
               onNote('已把这条回复带入知识卡整理草稿。')
             }}>存为知识卡</button>
             {onOpenSideChat !== undefined
-              ? <button type="button" role="menuitem" aria-label="打开侧聊" onClick={() => {
+              ? <button type="button" role="menuitem" aria-label="打开侧聊" onClick={(event) => {
+                const opener = event.currentTarget.closest('.reply-more-wrap')?.querySelector<HTMLElement>('button[aria-label="更多回复操作"]')
                 onMenuOpenChange(false)
-                onOpenSideChat()
+                onOpenSideChat(opener ?? undefined)
               }}>侧聊</button>
               : null}
             <MessageFlagMenuItem visible={flagControls && assistantTurn !== null} flagged={assistantFlagged} onSelect={() => {

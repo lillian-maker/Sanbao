@@ -71,6 +71,24 @@ const BASE_VIEW: DesktopSessionViewProps = {
 }
 
 describe('CUX Phase B Main Column, Action Dock & Right Rail Switchover', () => {
+  it('GUI-06-B: keeps the return-to-bottom control outside the scrolling transcript and preserves anchoring', () => {
+    const view = mountNode(createElement(DesktopSessionView, BASE_VIEW), true)
+    const scroller = view.querySelector<HTMLDivElement>('.conversation')!
+    const end = view.querySelector<HTMLElement>('[data-transcript-end]')!
+    vi.spyOn(scroller, 'getBoundingClientRect').mockReturnValue({ bottom: 400 } as DOMRect)
+    vi.spyOn(end, 'getBoundingClientRect').mockReturnValue({ bottom: 1400 } as DOMRect)
+    scroller.scrollTop = 100
+    act(() => { scroller.dispatchEvent(new Event('scroll')) })
+    const button = view.querySelector<HTMLButtonElement>('[aria-label="回到底部"]')!
+    expect(button).not.toBeNull()
+    expect(scroller.contains(button)).toBe(false)
+    expect(button.parentElement?.parentElement).toBe(view.querySelector('.session-main'))
+    expect(getComputedStyle(button).position).toBe('static')
+    act(() => { button.click() })
+    expect(scroller.scrollTop).toBe(1100)
+    expect(view.querySelector('[aria-label="回到底部"]')).toBeNull()
+  })
+
   it('S1/S3/S4: renders Level-0 prose in .sage-node-slot, collapsed TurnStatus with folded .diff-hunk, Settling Bridge, and zero idle timers', () => {
     vi.useFakeTimers()
     const intervalSpy = vi.spyOn(globalThis, 'setInterval')

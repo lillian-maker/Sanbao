@@ -8,6 +8,7 @@ import {
   type DevicePreferenceValues,
   type DevicePreferencesState,
 } from '../../src/product/app/desktop/settings/device-preferences.js'
+import { SAGE_STYLE_NAMES, resolveSageStyleTokens } from '../../src/product/theme-tokens.js'
 import { DesktopSettingsView } from '../../src/product/app/desktop/settings/settings-view.js'
 import { classifyDesktopState, type DesktopSettingsLeaf } from '../../src/product/app/desktop/client/client.js'
 import { desktopSessionPayload } from '../support/desktop-session-fixture.js'
@@ -74,9 +75,55 @@ function clickRadio(container: HTMLElement, group: string, label: string): void 
   act(() => { radio(container, group, label).click() })
 }
 
+function hexRgb(value: string): string {
+  return `rgb(${[1, 3, 5].map(start => Number.parseInt(value.slice(start, start + 2), 16)).join(', ')})`
+}
+
 const ADVANCED_SELECTS = ['language', 'fontStyle', 'contentWidth', 'terminalTheme', 'fileIcons', 'iconAppearance'] as const
 
 describe('desktop settings appearance view', () => {
+  it('GUI-03-A1: previews each card own style under the selected appearance without saving', async () => {
+    const fetcher = vi.fn(async () => Response.json(initial))
+    const container = await mount(createDevicePreferencesController({ root: null, createSignal: signal, fetcher }))
+    for (const base of ['dark', 'light'] as const) {
+      clickRadio(container, '外观模式', base === 'dark' ? '深色' : '浅色')
+      for (const style of SAGE_STYLE_NAMES.filter(name => name !== 'dark')) {
+        const swatch = container.querySelector<HTMLElement>(`[data-preview-style="${style}"]`)!
+        const tokens = resolveSageStyleTokens(style, base)
+        expect(swatch.style.backgroundColor).toBe(hexRgb(tokens.canvas))
+        expect(swatch.style.borderTopColor).toBe(hexRgb(tokens.primary))
+      }
+    }
+    expect(fetcher.mock.calls.every(([, init]) => init?.method !== 'POST')).toBe(true)
+  })
+
+  it('GUI-03-A1: keeps root and card previews on the same fresh system observation', async () => {
+    let effectiveTheme: 'light' | 'dark' = 'dark'
+    const controller = createDevicePreferencesController({
+      root: document.documentElement,
+      createSignal: signal,
+      fetcher: async () => Response.json({ ...initial, requested: { ...stored, theme: 'system' }, effectiveTheme }),
+    })
+    const container = await mount(controller)
+    expect(document.documentElement.getAttribute('data-sage-theme-effective')).toBe('dark')
+    effectiveTheme = 'light'
+    await act(async () => { await controller.refresh() })
+    expect(document.documentElement.getAttribute('data-sage-theme-effective')).toBe('light')
+    const swatch = container.querySelector<HTMLElement>('[data-preview-style="fashion-editorial"]')!
+    expect(swatch.style.backgroundColor).toBe(hexRgb(resolveSageStyleTokens('fashion-editorial', 'light').canvas))
+  })
+
+  it('GUI-03-A1: does not paint an invented card palette while the system observation is unknown', async () => {
+    const container = await mount(createDevicePreferencesController({
+      root: null, createSignal: signal,
+      fetcher: async () => Response.json({ ...initial, requested: { ...stored, theme: 'system' }, effectiveTheme: null }),
+    }))
+    for (const swatch of container.querySelectorAll<HTMLElement>('[data-preview-style]')) {
+      expect(swatch.hidden).toBe(true)
+      expect(swatch.style.backgroundColor).toBe('')
+    }
+  })
+
   it('renders five prototype style cards, previews on select without leaving, and cancels back', async () => {
     const fetcher = vi.fn(async () => Response.json(initial))
     const controller = createDevicePreferencesController({
@@ -184,7 +231,7 @@ describe('desktop settings appearance view', () => {
     expect([...container.querySelectorAll('[aria-label="外观模式"] [role="radio"]')].map(item => item.textContent))
       .toEqual(['跟随系统', '浅色', '深色'])
     expect([...container.querySelectorAll('[aria-label="界面密度"] [role="radio"]')].map(item => item.textContent))
-      .toEqual(['舒适', '紧凑'])
+      .toEqual(['跟随风格', '舒适', '紧凑'])
     expect([...container.querySelectorAll('[aria-label="主题风格"] [role="radio"]')])
       .toHaveLength(5)
     const optionsOf = (name: string): { readonly values: readonly string[], readonly labels: readonly string[] } => {
@@ -197,6 +244,32 @@ describe('desktop settings appearance view', () => {
     }
     expect(optionsOf('language')).toEqual({ values: ['zh', 'en'], labels: ['中文', 'English'] })
     expect(optionsOf('iconAppearance')).toEqual({ values: ['system', 'light', 'dark'], labels: ['跟随系统', '浅色', '深色'] })
+  })
+
+  it('renders follow as a request and projects the effective density', async () => {
+    const follow = { ...initial, requested: { ...stored, density: 'follow' as const, style: 'sage' as const } }
+    const controller = createDevicePreferencesController({
+      root: document.documentElement,
+      createSignal: signal,
+      fetcher: async () => Response.json(follow),
+    })
+    const container = await mount(controller)
+    expect(radio(container, '界面密度', '跟随风格').getAttribute('aria-checked')).toBe('true')
+    expect(document.documentElement.getAttribute('data-sage-density')).toBe('comfortable')
+    clickRadio(container, '主题风格', '时尚 · 编辑')
+    expect(document.documentElement.getAttribute('data-sage-density')).toBe('comfortable')
+  })
+
+  it('keeps an explicit compact density when the style changes', async () => {
+    const controller = createDevicePreferencesController({
+      root: document.documentElement,
+      createSignal: signal,
+      fetcher: async () => Response.json(initial),
+    })
+    const container = await mount(controller)
+    expect(document.documentElement.getAttribute('data-sage-density')).toBe('compact')
+    clickRadio(container, '主题风格', '极简 · 专注')
+    expect(document.documentElement.getAttribute('data-sage-density')).toBe('compact')
   })
 
   it('submits the card, mode, density and six advanced values, then displays only the GET readback', async () => {

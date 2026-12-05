@@ -3,7 +3,8 @@ import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { MCP_PRESET_TEMPLATES } from '../../src/product/app/desktop/extensions/mcp-preset-templates.js'
+import { MCP_PRESET_TEMPLATES, parseMcpDraftJson } from '../../src/product/app/desktop/extensions/mcp-preset-templates.js'
+import { mcpFormV2DraftToWriteRequest } from '../../src/product/app/desktop/extensions/mcp-actions.js'
 import { SAGE_DESKTOP_MCP_CSS } from '../../src/product/app/desktop/extensions/styles-mcp.js'
 import { McpFormV2, type McpFormV2Draft } from '../../src/product/app/desktop/extensions/mcp-form-v2.js'
 
@@ -61,6 +62,90 @@ describe('MKB-03 MCP templates, CSS scale, and McpFormV2', () => {
     for (const match of SAGE_DESKTOP_MCP_CSS.matchAll(/border-radius:\s*([0-9.]+)px/gu)) {
       expect(radiusScale.has(Number(match[1]))).toBe(true)
     }
+  })
+
+  it('preserves each argument through JSON import, probe, save and editing', async () => {
+    const args = ['--label', '客户 资料', '"quoted"', 'C:\\data\\file', '', '  literal  ', '$HOME', 'two\nlines']
+    const onProbe = vi.fn(async (_draft: McpFormV2Draft) => ({ ok: true, durationMs: 1 }))
+    const onSave = vi.fn(async (_draft: McpFormV2Draft) => ({ ok: true, restartRequired: false }))
+    const root = await mount(createElement(McpFormV2, { onClose: vi.fn(), onProbe, onSave }))
+    const button = (label: string) => Array.from(root.querySelectorAll('button')).find((entry) => entry.textContent === label)!
+    await act(async () => { button('JSON 导入').click() })
+    await act(async () => {
+      setInputValue(root.querySelector('textarea')!, JSON.stringify({ mcpServers: { probe: { command: 'node', args } } }))
+    })
+    await act(async () => { button('解析并填入表单').click() })
+    await act(async () => { button('测试连接').click() })
+    expect(onProbe.mock.calls[0]?.[0].args).toEqual(args)
+    await act(async () => { button('保存连接器').click() })
+    expect(onSave.mock.calls[0]?.[0].args).toEqual(args)
+
+    const fields = root.querySelectorAll<HTMLTextAreaElement>('[aria-label^="参数 "]')
+    expect(Array.from(fields, (field) => field.value)).toEqual(args)
+    await act(async () => { setInputValue(fields[1]!, '更新后的 资料') })
+    await act(async () => { button('添加参数').click() })
+    await act(async () => { button('移除参数 1').click() })
+    await act(async () => { button('保存连接器').click() })
+    expect(onSave.mock.calls.at(-1)?.[0].args).toEqual(['更新后的 资料', ...args.slice(2), ''])
+
+    const draft = onSave.mock.calls.at(-1)![0]
+    const reopened = await mount(createElement(McpFormV2, { editingServer: draft, onClose: vi.fn(), onProbe, onSave }))
+    const saveAgain = Array.from(reopened.querySelectorAll('button')).find((entry) => entry.textContent === '保存连接器')!
+    await act(async () => { saveAgain.click() })
+    expect(onSave.mock.calls.at(-1)?.[0].args).toEqual(draft.args)
+  })
+
+  it.each([undefined, {}, { EMPTY: '', PADDED: '  exact value  ', AUTH: '${credential:MCP_TEST_AUTH}' }])(
+    'keeps omitted, empty and explicit env distinct through the form (%j)', async (env) => {
+      const parsed = parseMcpDraftJson(JSON.stringify({ mcpServers: { probe: { command: 'node', ...(env === undefined ? {} : { env }) } } }))
+      expect(parsed.ok).toBe(true)
+      if (!parsed.ok) throw new Error('Expected a valid MCP draft')
+      const onProbe = vi.fn(async (_draft: McpFormV2Draft) => ({ ok: true, durationMs: 1 }))
+      const onSave = vi.fn(async (_draft: McpFormV2Draft) => ({ ok: true, restartRequired: false }))
+      const root = await mount(createElement(McpFormV2, { editingServer: parsed.draft, onClose: vi.fn(), onProbe, onSave }))
+      for (const label of ['测试连接', '保存连接器']) {
+        const button = Array.from(root.querySelectorAll('button')).find((entry) => entry.textContent === label)!
+        await act(async () => { button.click() })
+      }
+      for (const [action, draft] of [['probe', onProbe.mock.calls[0]![0]], ['save', onSave.mock.calls[0]![0]]] as const) {
+        const request = mcpFormV2DraftToWriteRequest(action, draft)
+        expect(Object.hasOwn(request, 'env')).toBe(env !== undefined)
+        expect('env' in request ? request.env : undefined).toEqual(env)
+      }
+    },
+  )
+
+  it.each([{ env: null }, { env: [] }, { env: { BAD: 1 } }])('rejects malformed env instead of clearing stored values ($env)', ({ env }) => {
+    expect(parseMcpDraftJson(JSON.stringify({ mcpServers: { probe: { command: 'node', env } } })))
+      .toEqual({ ok: false, reason: 'mcp-json-invalid' })
+  })
+
+  it('F04: announces field errors as alerts and links each error to its field', async () => {
+    const root = await mount(createElement(McpFormV2, {
+      onClose: vi.fn(),
+      onProbe: vi.fn(async () => ({ ok: true, durationMs: 1 })),
+      onSave: vi.fn(async () => ({ ok: true, restartRequired: false })),
+    }))
+    const button = (label: string) => Array.from(root.querySelectorAll('button')).find((entry) => entry.textContent === label)!
+    await act(async () => { button('保存连接器').click() })
+    let notice = root.querySelector('#mcp-form-v2-notice')!
+    expect(notice.getAttribute('role')).toBe('alert')
+    expect(notice.getAttribute('data-reason')).toBe('mcp-name-invalid')
+    expect(notice.textContent).toContain('连接器标识')
+    expect(root.querySelector('input[placeholder="例如：kb-agent-qa"]')?.getAttribute('aria-describedby')).toBe('mcp-form-v2-notice')
+
+    await act(async () => { (root.querySelector('.sg-mcp-preset-card') as HTMLElement).click() })
+    notice = root.querySelector('#mcp-form-v2-notice')!
+    expect(notice.getAttribute('role')).toBe('status')
+    expect(notice.hasAttribute('data-reason')).toBe(false)
+
+    await act(async () => { button('JSON 导入').click() })
+    await act(async () => { setInputValue(root.querySelector('textarea')!, '{broken') })
+    await act(async () => { button('解析并填入表单').click() })
+    notice = root.querySelector('#mcp-form-v2-notice')!
+    expect(notice.getAttribute('role')).toBe('alert')
+    expect(notice.getAttribute('data-reason')).toBe('mcp-json-invalid')
+    expect(root.querySelector('textarea')?.getAttribute('aria-describedby')).toBe('mcp-form-v2-notice')
   })
 
   it('imports JSON losslessly, masks sensitive headers, probes via onProbe without saving, and confirms restart or dirty discard', async () => {

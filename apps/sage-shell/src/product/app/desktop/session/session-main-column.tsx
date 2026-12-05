@@ -22,6 +22,7 @@ import { SessionEmptyState, type SessionEmptyTemplate } from './session-empty-st
 import { SessionHistoryBanner } from './session-history-banner.js'
 import { MessageFlagBadge } from './session-message-flag.js'
 import { ReasoningDisclosure, UserMessageItem } from './session-message-items.js'
+import type { SideChatLocalController } from './side-chat-local-state.js'
 import { SessionReplyActions } from './session-reply-actions.js'
 import { followTargetScrollTop } from './session-scroll.js'
 import type { StreamRenderPhase } from './session-stream-buffer.js'
@@ -141,7 +142,8 @@ export interface SessionMainColumnProps {
   readonly feedbackRequestId: string | null
   readonly onFeedbackRequestId: (requestId: string | null) => void
   readonly onSideChatChanged?: () => void
-  readonly onOpenSideChat?: () => void
+  readonly onOpenSideChat?: (opener?: HTMLElement) => void
+  readonly sideChatLocal?: SideChatLocalController
   readonly onSuggest?: (text: string, forceAppend?: boolean) => void
   readonly onOpenExternal?: (url: string) => void
   readonly onArtifactPreview?: (artifactRef: string) => void
@@ -202,6 +204,7 @@ export function SessionMainColumn(props: SessionMainColumnProps): ReactNode {
     onFeedbackRequestId,
     onSideChatChanged,
     onOpenSideChat,
+    sideChatLocal,
     onSuggest,
     onOpenExternal,
     onArtifactPreview,
@@ -287,6 +290,7 @@ export function SessionMainColumn(props: SessionMainColumnProps): ReactNode {
           onToggleAssistantFlag={onToggleAssistantFlag}
           {...(onSideChatChanged === undefined ? {} : { onSideChatChanged })}
           {...(onOpenSideChat === undefined ? {} : { onOpenSideChat })}
+          {...(sideChatLocal === undefined ? {} : { sideChatLocal })}
           {...(onSuggest === undefined ? {} : { onSuggest })}
           menuOpen={replyMenuOpen}
           onMenuOpenChange={onReplyMenuOpenChange}
@@ -349,7 +353,7 @@ export function SessionMainColumn(props: SessionMainColumnProps): ReactNode {
     })
   }
 
-  return <div className="conversation" role="region" aria-label="会话消息" tabIndex={0} ref={scrollerRef}>
+  return <><div className="conversation" role="region" aria-label="会话消息" tabIndex={0} ref={scrollerRef}>
     <div className="message-scroll">
       <SessionHistoryBanner turnsCount={turns.length} scrollerRef={scrollerRef} />
       {olderTurns.length > 0
@@ -408,21 +412,6 @@ export function SessionMainColumn(props: SessionMainColumnProps): ReactNode {
         </div>
         : null}
     </div>
-    {showScrollBottom && (messages.length > 0 || turns.length > 0)
-      ? <button type="button" className="text-button scroll-bottom-pill" aria-label="回到底部"
-        onClick={() => {
-          const node = scrollerRef.current
-          const end = transcriptEndRef.current
-          if (node === null || end === null) return
-          onAnchoredScrollBottom()
-          node.scrollTop = followTargetScrollTop({
-            scrollTop: node.scrollTop,
-            distancePx: measureDistance(node, end),
-          })
-        }}>
-        <Icon name="down" size={14} /> 回到底部
-      </button>
-      : null}
     <div className="conversation-tail">
       {renderTailApprovals
         ? <ApprovalsSection
@@ -488,4 +477,22 @@ export function SessionMainColumn(props: SessionMainColumnProps): ReactNode {
       <div ref={transcriptEndRef} aria-hidden="true" data-transcript-end="true" />
     </div>
   </div>
+    {showScrollBottom && (messages.length > 0 || turns.length > 0)
+      ? <div className="session-scroll-bottom-row">
+        <button type="button" className="text-button scroll-bottom-pill" aria-label="回到底部"
+          onClick={() => {
+            const node = scrollerRef.current
+            const end = transcriptEndRef.current
+            if (node === null || end === null) return
+            onAnchoredScrollBottom()
+            node.scrollTop = followTargetScrollTop({
+              scrollTop: node.scrollTop,
+              distancePx: measureDistance(node, end),
+            })
+          }}>
+          <Icon name="down" size={14} /> 回到底部
+        </button>
+      </div>
+      : null}
+  </>
 }

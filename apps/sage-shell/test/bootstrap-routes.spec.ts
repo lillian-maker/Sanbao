@@ -114,11 +114,39 @@ describe('the local-system bootstrap runner over the production assembly', () =>
     expect(body).toEqual({
       runtime: { status: 'ready' },
       auth: { status: 'signed-out' },
-      display: { theme: 'dark', density: DEFAULT_DISPLAY_PREFERENCE_VALUES.density },
+      display: { theme: 'dark', density: 'comfortable' },
       identityFailure: null,
     })
     expect(Object.keys(body.runtime)).toEqual(['status'])
     expect(JSON.stringify(body)).not.toContain('private-runtime-message')
+  })
+
+  it('projects the effective density and never the follow request into the closed DTO', async () => {
+    const follow = assemble({
+      preferences: () => ({
+        ...preferences(),
+        requested: {
+          ...DEFAULT_DISPLAY_PREFERENCE_VALUES, theme: 'dark' as const,
+          density: 'follow' as const, style: 'fashion-editorial' as const,
+        },
+      }),
+    })
+    const body = await (await follow.providers.bootstrapRead()).json()
+    expect(body.display).toEqual({ theme: 'dark', density: 'comfortable' })
+    expect(JSON.stringify(body)).not.toContain('follow')
+  })
+
+  it('keeps an explicit compact density under any style', async () => {
+    const compact = assemble({
+      preferences: () => ({
+        ...preferences(),
+        requested: {
+          ...DEFAULT_DISPLAY_PREFERENCE_VALUES, theme: 'dark' as const,
+          density: 'compact' as const, style: 'minimal-focus' as const,
+        },
+      }),
+    })
+    expect((await (await compact.providers.bootstrapRead()).json()).display).toEqual({ theme: 'dark', density: 'compact' })
   })
 
   it('fails closed before any read when the request-scoped caller is missing', async () => {

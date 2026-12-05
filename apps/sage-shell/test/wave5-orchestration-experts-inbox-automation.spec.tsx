@@ -100,6 +100,7 @@ describe('Wave 5 UI closure: F04 + A23 + F08', () => {
       playbooks: [{ playbookRef: 'pb-1', name: '每日巡检模板' }],
     }))
     const nameInput = autoDom.querySelector<HTMLInputElement>('input[aria-label="自动化名称"]')!
+    expect(autoDom.querySelector('[role="dialog"]')!.contains(document.activeElement)).toBe(true)
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(nameInput, '夜间价格巡检')
     act(() => { nameInput.dispatchEvent(new Event('input', { bubbles: true })) })
 
@@ -119,9 +120,10 @@ describe('Wave 5 UI closure: F04 + A23 + F08', () => {
     const closeBtn = autoDom.querySelector<HTMLButtonElement>('button[aria-label="关闭"]')!
     act(() => { closeBtn.click() })
     expect(onClose).not.toHaveBeenCalled()
-    const dialog = autoDom.querySelector('[role="alertdialog"][aria-label="放弃未保存的自动化修改"]')
-    expect(dialog?.getAttribute('data-modal-size')).toBe('296x200')
-    const confirmDiscard = autoDom.querySelector<HTMLButtonElement>('button[aria-label="确认放弃自动化修改"]')!
+    const dialog = autoDom.querySelector('[role="alertdialog"]')!
+    expect(dialog.textContent).toContain('放弃未保存的修改？')
+    expect(dialog.contains(document.activeElement)).toBe(true)
+    const confirmDiscard = autoDom.querySelector<HTMLButtonElement>('button[aria-label="放弃修改"]')!
     act(() => { confirmDiscard.click() })
     expect(onClose).toHaveBeenCalledTimes(1)
   })

@@ -176,7 +176,7 @@ const report = {
 const onSettings = await evaluate(`document.querySelector('nav[aria-label="设置导航"]') !== null`)
 if (!onSettings) {
   await click('button[aria-label="账号与设置"]')
-  await waitFor(`document.querySelector('[role="menu"][aria-label="账号菜单"]') !== null`, 'account menu open')
+  await waitFor(`document.querySelector('#sage-account-menu') !== null`, 'account menu open')
   await click('button[aria-label="账号与设置页"]')
   await waitFor(`document.querySelector('nav[aria-label="设置导航"]') !== null`, 'settings shell open')
 }

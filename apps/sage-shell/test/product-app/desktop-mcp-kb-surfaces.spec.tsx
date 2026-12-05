@@ -235,8 +235,10 @@ describe('MKB-09 4-surface UI & Action Dock tiered MCP approvals', () => {
 
     // Open Create MCP KB modal and submit
     const openModalBtn = root.querySelector<HTMLButtonElement>('button[aria-label="创建外部 MCP 知识库"]')!
+    openModalBtn.focus()
     await act(async () => { openModalBtn.click() })
     await flush()
+    expect(root.querySelector('[role="dialog"]')!.contains(document.activeElement)).toBe(true)
     const submitBtn = root.querySelector<HTMLButtonElement>('button[aria-label="确认创建外部知识库"]')!
     expect(submitBtn.disabled).toBe(false)
     await act(async () => { submitBtn.click() })

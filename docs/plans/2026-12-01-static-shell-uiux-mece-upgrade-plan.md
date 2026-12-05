@@ -5,12 +5,22 @@ module: sage-shell
 topic: static-shell-uiux-mece-upgrade
 status: accepted
 created: 2026-12-01
-updated: 2026-12-01
+updated: 2026-12-05
 owner: self
 source: human+ai
 ---
 
 # Sage.app 静态页面 UI/UX 全域 MECE 审计与架构兼容优化方案
+
+## 2026-12-05 增量：专家目录紧凑化
+
+- 用户批准本切片实施，并选择本会话直接执行；不提交、不推送。本节增量不重开下文已完成的导航与静态页改造。
+- 只降低专家目录的纵向堆叠与重复元信息。复用原有卡片、资料页、运行态和对话回调；不新增主题引擎、布局模式或接口。
+- 唯一尺寸规范：[to-spec §4.1](../specs/2026-12-01-static-shell-uiux-mece-upgrade-spec.md#41-专家目录紧凑切片2026-12-05adr-0610)。实施归属：[SUI-11](2026-12-01-static-shell-uiux-mece-upgrade-tickets.md#sui-11--专家目录紧凑化增量)。决策：[ADR-0610](../adr/ADR-0610.md)。结果：[实施记录](../notes/implemented/surface/2026-12-05-expert-directory-compact.md)。
+- 保留最新左侧导航组件与分类、布局和交互。保留现主题、字体族、圆角、用户密度、头像文件和Chat。共享CSS必须做外围回归。
+- 未取得的125帧原稿、十套目标主题、默认密度裁决、字体冲突、五套头像与q72不随本切片晋升。其缺证据不阻塞不消费这些新值的专家目录几何。
+
+## 原方案（2026-12-01）
 
 - 日期：2026-12-01
 - 决策：[ADR-0589](../adr/ADR-0589.md)，[决策记录](../notes/proposed/surface/2026-12-01-static-shell-uiux-mece-upgrade.md)

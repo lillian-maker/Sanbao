@@ -1,5 +1,6 @@
 /** Wave 139 (ADR-0429 D68): Component Class Coverage & Impeccable Overhaul Styles. */
 export const SAGE_DESKTOP_OVERHAUL_CSS: string = `
+.sage-desktop .md-link { color: var(--sage-link); }
 .sage-desktop .md-link { text-decoration: underline; text-underline-offset: 2px; }
 .sage-desktop .md-cites { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 12px; }
 .sage-desktop .md-cite-chip { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; padding: 4px 8px; border: 1px solid var(--sage-border-tertiary); border-radius: 999px; font-size: 11px; line-height: 18px; color: var(--sage-muted); background: var(--sage-raised); cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -527,6 +528,8 @@ export const SAGE_DESKTOP_OVERHAUL_CSS: string = `
 .sage-desktop .settings-shortcuts-send-menu button[aria-selected="true"] { background: var(--sage-overlay); font-weight: 600; }
 .sage-desktop .settings-modal-backdrop { position: fixed; inset: 0; display: grid; place-items: center; background: color-mix(in srgb, var(--sage-surface) 72%, transparent); backdrop-filter: blur(18px); }
 .sage-desktop .settings-modal { min-width: 280px; max-width: 440px; display: grid; gap: 12px; padding: var(--sage-density-card-padding); border: 1px solid var(--sage-border); border-radius: var(--sage-radius); background: var(--sage-surface); box-shadow: var(--sage-shadow); }
+.sage-desktop .sg-dialog.settings-modal { width: auto; animation: none; }
+.sage-desktop .settings-modal-content { display: contents; }
 .sage-desktop .settings-modal h3 { margin: 0; font-size: 16px; font-weight: 600; }
 .sage-desktop .settings-modal p { margin: 0; color: var(--sage-muted); font-size: 14px; overflow-wrap: anywhere; }
 .sage-desktop .settings-modal-actions { display: flex; justify-content: flex-end; gap: 8px; }

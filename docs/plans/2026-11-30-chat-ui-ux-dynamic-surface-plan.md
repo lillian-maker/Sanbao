@@ -5,7 +5,7 @@ module: sage-shell
 topic: chat-ui-ux-dynamic-surface
 status: accepted
 created: 2026-11-30
-updated: 2026-11-30
+updated: 2026-12-06
 owner: self
 source: human+ai
 ---
@@ -20,6 +20,128 @@ source: human+ai
 
 ---
 
+## 2026-12-06 增量 · GUI-04 组件家族与页头切片（已签认，A/B1/B2 已收口，C 审计与 C1–C4 已实施）
+
+
+用户已签认分母与首片。GUI-04-A 已完成：4 个顶层页面使用共享 `PageHeader`。GUI-04-B1 已完成：设置三处弹窗迁到共享 `Modal/ConfirmDialog`。GUI-04-B2 已完成：知识三处弹窗与自动化表单迁到 `Modal`，自动化未保存确认迁到 `ConfirmDialog`。GUI-04-C 审计完成；F02、F04 与 F07 全部修复。侧栏 S1 与 S2 已完成。
+
+- to-spec：[§3.2.10](../specs/2026-11-30-chat-ui-ux-dynamic-surface-spec.md#3210-gui-04-组件家族与页头切片2026-12-06)。
+- to-tickets：[GUI-04](2026-11-30-chat-ui-ux-dynamic-surface-tickets.md#gui-04--组件家族与页头切片)。
+- ADR：[ADR-0621](../adr/ADR-0621.md)（accepted）。
+- 实施记录：[Note](../notes/implemented/surface/2026-12-06-gui-04-a-page-header.md)、[B1](../notes/implemented/surface/2026-12-06-gui-04-b1-settings-dialogs.md)、[B2](../notes/implemented/surface/2026-12-06-gui-04-b2-knowledge-automation-dialogs.md)、[C1](../notes/implemented/surface/2026-12-06-gui-04-c1-local-token-limits.md)、[C2](../notes/implemented/surface/2026-12-06-gui-04-c2-tablist-keyboard.md)、[C3](../notes/implemented/surface/2026-12-06-gui-04-c3-form-attributes.md)、[C4](../notes/implemented/surface/2026-12-06-gui-04-c4-never-read-states.md)、[S1](../notes/implemented/surface/2026-12-06-gui-04-s1-sidebar-dialog-contract.md)、[S2](../notes/implemented/surface/2026-12-06-gui-04-s2-sidebar-menus.md)。
+- 准入记录：[Note](../notes/proposed/surface/2026-12-06-gui-04-component-family-admission.md)。
+- 分母：17 个顶层页面、2 个入口、15 个设置 pane。`协作` 归 `全部任务`。子视图不单独计数。
+- 首片：专家团队、专家协作网络、编排视图、新建专家迁到共享 `PageHeader`。
+- 未批准：形状与宽度变更。
+- 侧栏弹窗：S1 与 S2 已实施（[ADR-0622](../adr/ADR-0622.md)、[ADR-0623](../adr/ADR-0623.md)）。记录见[S1 记录](../notes/implemented/surface/2026-12-06-gui-04-s1-sidebar-dialog-contract.md)、[S2 记录](../notes/implemented/surface/2026-12-06-gui-04-s2-sidebar-menus.md)与[S2 评估](../notes/proposed/surface/2026-12-06-gui-04-s2-sidebar-menus-scope.md)。
+- 小收口：事项三页三态、删除/归档回焦、关注区归零回退、用量名称与文档纠偏已实施。记录见[小收口批](../notes/implemented/surface/2026-12-06-small-closure-batch.md)。
+
+## 2026-12-06 增量 · GUI-03-B 字体与形状准入（已签认，证据准备完成，先不引入字体）
+
+用户已签认字体身份、作用域、六项证据门、预算规则与形状边界。证据准备完成。Space Grotesk 与 Geist 通过；Atkinson Hyperlegible 仅 400；Atkinson Hyperlegible Next 通过但需家族签认。品牌/展示位几乎无拉丁文本。用户决定先不引入字体，当前 Manrope 与 Noto Sans SC 保持。
+
+- to-spec：[§3.2.9](../specs/2026-11-30-chat-ui-ux-dynamic-surface-spec.md#329-gui-03-b-字体与形状准入2026-12-06)。
+- to-tickets：[GUI-03-B](2026-11-30-chat-ui-ux-dynamic-surface-tickets.md#gui-03-b--字体与形状准入)。
+- ADR：[ADR-0620](../adr/ADR-0620.md)（accepted）。
+- 准入记录：[Note](../notes/proposed/surface/2026-12-06-gui-03-b-font-shape-admission.md)。
+- 推荐：字体身份采用观察映射，fashion 使用 Manrope，Syne 不准入；逐风格拉丁字体只用于品牌/展示角色；新字体逐项通过六项证据门；预算上限保持 3.6MB；形状沿用 §3.3，矩阵几何不进入组件。
+- 未批准：新增或替换字体文件、全 UI 字体、逐组件风格圆角、提高预算。
+- 后续：批准后先做证据准备；字体通过逐字体门后再请求生产替换签认。
+
+## 2026-12-06 增量 · GUI-03-C 默认密度与旧偏好兼容（已签认并收口）
+
+用户已签认请求态模型与初始映射表。Red→Green→构建→实窗→标准 gate 已完成。实施与验收见 [Note](../notes/implemented/surface/2026-12-06-gui-03-c-density-follow.md)。
+
+- to-spec：[§3.2.8](../specs/2026-11-30-chat-ui-ux-dynamic-surface-spec.md#328-gui-03-c-默认密度与旧偏好兼容2026-12-06)。
+- to-tickets：[GUI-03-C](2026-11-30-chat-ui-ux-dynamic-surface-tickets.md#gui-03-c--默认密度与旧偏好兼容)。
+- ADR：[ADR-0619](../adr/ADR-0619.md)（accepted）。
+- 准入记录：[Note](../notes/proposed/surface/2026-12-06-gui-03-c-density-admission.md)。
+- 推荐：请求值新增 `follow`；有效值保持两档；映射表初始全部 `comfortable`；旧 v2 显式值原样保留；存储壳仍为 v2。
+- 未批准：逐风格 `compact` 映射、存储版本变更、新 DTO 字段。
+- 后续：批准后按 Red→Green→typecheck→build→设置实窗→标准 gate 执行。字体与头像仍独立准入。
+
+## 2026-12-05 增量 · A2 限定颜色接线
+
+用户已签认A2角色用途和缺失状态规则。执行批准子集，不将字体、密度、头像和缺原稿项目一并晋升。
+
+- to-spec：[§3.2.7](../specs/2026-11-30-chat-ui-ux-dynamic-surface-spec.md#327-gui-03-a2-获准颜色的限定用途接线2026-12-05)。
+- to-tickets：[GUI-03-A2](2026-11-30-chat-ui-ux-dynamic-surface-tickets.md#gui-03-a2--获准颜色的限定用途接线)。
+- ADR：[ADR-0618](../adr/ADR-0618.md)。
+- 状态、证据与未验边界只读[实施记录](../notes/implemented/surface/2026-12-05-theme-a2-scoped-paints.md)。
+- 顺序：来源与兼容Red→作用域token及实际消费者→最终级联/状态配对→实窗与外围回归→标准gate。缺证角色不猜值。
+- 后续C/B仅在密度模型及字体/字形/许可分别签认后实施；TEC编码与质量独立。125原稿仍等待新来源，不重复同一版本请求。
+
+## 2026-12-05 增量 · 下一批准入分析（历史A2-PRE）
+
+本轮先执行GUI-03-A2-PRE。完成来源/用途/兼容与资源缺口的盘点，不把新视觉目标默认为已签认。前序切片保持工作树工程收口，不重开；未提交、真实宿主与安装边界保持。
+
+- to-spec：[§3.2.6](../specs/2026-11-30-chat-ui-ux-dynamic-surface-spec.md#326-gui-03-a2-pre-准入分析2026-12-05)。
+- to-tickets：[GUI-03-A2-PRE](2026-11-30-chat-ui-ux-dynamic-surface-tickets.md#gui-03-a2-pre--主题与资源准入分析)。
+- ADR：[ADR-0617](../adr/ADR-0617.md)。
+- 全部待办、准入、排序和实测边界：[唯一盘点记录](../notes/implemented/surface/2026-12-05-ui-next-admission.md)。
+- 当前执行：逐项来源与反向token准入；不修改生产色值、字体、密度、头像、导航、MCP或IPC。
+- 后续按用途/状态批准、密度模型、字体/字形及编码画质就绪度推进。预算估算不是所有方案的下界，资源投递不是压缩。
+- 不提交、推送、打包或创建worktree。分析与文档校验不能代替产品、安装或全量视觉验收。
+
+## 2026-12-05 增量 · GUI-03-A1 当前主题同源
+
+本轮先执行GUI-03-A1。用户已签认预览显示对应风格：设置卡片展示各自风格与当前明暗；首次引导明暗示意使用所选风格。保持当前页面实际CSS颜色、控件形状、字体、密度与头像不变。
+
+- to-spec：[§3.2.5](../specs/2026-11-30-chat-ui-ux-dynamic-surface-spec.md#325-gui-03-a1-当前主题同源2026-12-05)。
+- to-tickets：[GUI-03-A1](2026-11-30-chat-ui-ux-dynamic-surface-tickets.md#gui-03-a1--当前主题解析与预览同源)。
+- ADR：[ADR-0616](../adr/ADR-0616.md)。
+- 顺序：冻结当前实际CSS矩阵 → Red锁定resolver差异与错误示意 → 同源修复 → 逐角色、预览、偏好兼容与实窗回归 → 构建及标准gate。
+- A2只接有来源与用途裁决的角色。字体、形状、默认密度分别签认；本轮不顺手修改。
+- 头像保持锁源 → 分画风编码 → 画质签认 → 共同预算 → 投递及安装闭包。未签认q72不替换生产资源。
+- 125帧原稿继续阻塞；不重复同一file/version请求。兼容映射不重做。
+- MCP交接已读取[三项修复记录](../notes/implemented/contract/2026-12-05-external-mcp-provider-standard.md#后续三项最小修复d14d16)。参数、env和pending审批拦截不重开；真实服务、显式清空浏览器和安装缺口独立排队。未提供端点或沙箱对象时不执行真实业务。
+- 不提交、推送、打包或创建worktree。不触碰对端page.tsx和导航结构。不新增IPC；renderer预算仍为3,600,000 B。
+
+## 2026-12-05 增量 · 回底控件与 settling 证据
+
+用户要求本轮制定计划并执行。先执行 GUI-06-B，再执行 GUI-07-S。MCP／审批由并行同事负责；本轮不接管其代码或失败断言。
+
+- to-spec：[§3.2.4](../specs/2026-11-30-chat-ui-ux-dynamic-surface-spec.md#324-gui-06-b-回底控件与-gui-07-s-交接证据2026-12-05)。
+- to-tickets：[GUI-06-B / GUI-07-S](2026-11-30-chat-ui-ux-dynamic-surface-tickets.md#gui-06-b--回底控件遮挡复现与修复)。
+- ADR：[ADR-0615](../adr/ADR-0615.md)。实施记录只维护真实输出，不复制前序通过数字。
+- 顺序：保存改前实窗遮挡证据 → 红测试 → 最小布局修复 → 宽窄窗与真实200%缩放回归 → SSE到耐久投影取证 → 构建与标准 gate。
+- PREVIEW-01-F专项与后续标准gate已通过；工程收口状态见[实施记录](../notes/implemented/surface/2026-12-05-preview-workface-geometry.md#标准-gate)。MCP／审批归并行同事，本片未接管。
+- 后续主题：GUI-03-A1只统一当前 resolver/CSS/预览输出；A2只接已获准角色。字体、形状、默认密度分别签认后实施。
+- 后续头像：锁源 → 分画风编码 → 画质签认 → 共同预算 → 投递与安装闭包。q72只是候选，未批准就不替换生产资源。
+- 125帧源码兼容映射已完成。原稿仍阻塞；不重复请求同一文件版本。
+- 保留左导航、对端 page.tsx、审批语义、状态机、头像与主题资产。不增加IPC。不提交、不推送、不打包、不建worktree。renderer预算仍为3,600,000 B。
+
+## 2026-12-05 增量 · 原生预览共同几何
+
+用户已单独签认 PREVIEW-01-F：宽窗并排，净宽不足时单一预览工作面，控制区始终位于原生面之外。保留左侧导航与既有会话 owner，不增加 IPC。
+
+- to-spec：[§3.2.3](../specs/2026-11-30-chat-ui-ux-dynamic-surface-spec.md#323-preview-01-f-共同几何与返回契约2026-12-05)。
+- to-ticket：[PREVIEW-01-F](2026-11-30-chat-ui-ux-dynamic-surface-tickets.md#preview-01-f--原生预览共同几何修复)。
+- ADR：[ADR-0614](../adr/ADR-0614.md)。
+- 状态与证据：[实施 Note](../notes/implemented/surface/2026-12-05-preview-workface-geometry.md)。旧 GUI-06-A 阻塞只有本片正向原生验收通过才解除。
+
+## 2026-12-05 增量 · 侧聊生命周期与非模态覆层
+
+用户批准 GUI-06-A 执行顺序：先保存草稿和在途互斥，再修右栏局部覆层、焦点与滚动。实现保持现有四动作 API，不增加持久化、主题或导航结构改造。
+
+- to-spec：[侧聊增量 §3.2.2](../specs/2026-11-30-chat-ui-ux-dynamic-surface-spec.md#322-gui-06-a-侧聊生命周期与覆层增量2026-12-05)。
+- to-ticket：[GUI-06-A](2026-11-30-chat-ui-ux-dynamic-surface-tickets.md#gui-06-a--侧聊生命周期与非模态覆层)。
+- ADR：[ADR-0612](../adr/ADR-0612.md)。
+- 实施与证据：[Note](../notes/implemented/surface/2026-12-05-side-chat-lifecycle-overlay.md)。
+- 既有预览共存缺陷阻塞该组合验收，单列票据；不因本片执行授权修改主列预览宽度公式。GUI-06-B、GUI-07-S、全量主题、头像和原稿补证仍独立。
+
+## 2026-12-05 增量 · 当前主题下 Chat 呈现契约修正
+
+用户已批准按 GUI-05-A → 条件 GUI-05-B 执行。以 [ADR-0611](../adr/ADR-0611.md) 限定本批，不晋升全局主题草案。
+
+1. **GUI-05-A**：审批部分失败改为会话词源中的业务句，诊断仍可追溯。Rail 复用成果类型名称，保留原始类型用于业务判断。
+2. **GUI-05-B**：恢复本规格既定 L1/L2 配方与可增高轮次条，保留 Dock 的主题阴影例外。不改装配层、流式交接、授权或计时器。
+3. 复用现行隔离窗口与 fixture；以最终 computed style、状态输入、真实缩放和键盘路径验收。完整 Figma 色板、侧聊覆层、字体/密度、头像及缺失原稿仍独立处理。
+
+- to-spec：[Chat 规格](../specs/2026-11-30-chat-ui-ux-dynamic-surface-spec.md#32-三级视觉层级与卡片配方)。
+- to-ticket：[GUI-05-A/B](2026-11-30-chat-ui-ux-dynamic-surface-tickets.md#gui-05-ab--当前主题下-chat-呈现契约修正)。
+- 真实结果与未运行项：[实施记录](../notes/implemented/surface/2026-12-05-chat-presentation-contract.md)。
+
 ## 1. 产品全景与本次整合背景
 
 ### 1.1 产品定位与用户群
@@ -29,7 +151,9 @@ Sage 是面向**跨境电商卖家、店铺运营与经营负责人**的桌面�
 - **主画像**：跨境运营 / 电商负责人。熟悉商品表格、Listing 合规、差评归因、广告复盘与 PDF/Excel 交付物；不关心也不理解 `bash`、`apply_patch`、KV Cache、token、sessionId、`runSeq` 等工程内部概念。
 - **次画像**：内部测试与高级运营。需要排障或审阅执行细节时，可通过「技术详情」二级折叠区（`[data-tech-detail]`）查看原始工具名、参数摘要、输出片段与 diff。
 
-### 1.2 今早静态壳升级与会话动态面的断层
+### 1.2 2026-11-30 历史基线：静态壳升级与会话动态面的断层
+
+§1.2、§1.3 的时点数字及 §2 的问题表记录 2026-11-30 基线，不是当前缺陷或当前预算。历史源码版本为 `51c1a9f2e006a81595c86c4b56ebc8f900ec5d5b`；文件链接用于定位文件，历史内容须以 `git show <版本>:<路径>` 核对。当前切片及未验范围见 [实施记录](../notes/implemented/surface/2026-12-05-chat-presentation-contract.md)，当前资源预算见 [ADR-0608](../adr/ADR-0608.md)。
 
 2026-11-30 上午完成的 [ADR-0575](../adr/ADR-0575.md) 已将桌面端 12 个功能域的静态壳重构至统一水准：集中卖家词库（[copy-catalog.ts](../../apps/sage-shell/src/product/app/desktop/ui/copy-catalog.ts)）、全量 4px 间距栅格、`box-shadow` 焦环、按钮 `scale(0.96)` 按压、系统字体优先栈、`1.5px` 线性图标与单层卡片阴影约束。出于并行避让原则，[ADR-0575](../adr/ADR-0575.md) D6 刻意未触碰 `session-view.tsx` 主列装配。
 
@@ -43,14 +167,14 @@ Sage 是面向**跨境电商卖家、店铺运营与经营负责人**的桌面�
 
 ---
 
-## 2. 现行 Chat-UI / UX 实码六大根因剖析
+## 2. 2026-11-30 历史 Chat-UI / UX 问题剖析
 
-| 维度 | 现行源码实况与证据 | 对卖家体验与审美的伤害 |
+| 维度 | 历史源码实况与证据（以上述版本为准） | 当时的体验问题 |
 | --- | --- | --- |
 | **1. 双轨割裂与过程重复** | [session-assembly.ts](../../apps/sage-shell/src/product/app/desktop/session/session-assembly.ts) 与 [session-card-registry.tsx](../../apps/sage-shell/src/product/app/desktop/session/session-card-registry.tsx) 未被 [session-view.tsx](../../apps/sage-shell/src/product/app/desktop/session/session-view.tsx) 消费；`StreamToolRow`、`LiveProcessRow`、`ProcessTurnDetails`、`TurnProcessFooter`、`ProcessResults`、`ProcessTrajectory` 并存，`artifact` 在注册表仍返回 `null` | 同一轮工具调用在主列和右栏重复出现 4–5 遍；信息噪音极高，用户找不到真正要看的结论与成果 |
 | **2. 流式输出断层与闪烁** | [session-controller.ts](../../apps/sage-shell/src/product/app/desktop/session/session-controller.ts#L161-L167) 在 SSE `finally` 中立即 `setStreamingText(null)`，而耐久折算靠 2s 轮询抵达；[main/index.ts](../../apps/sage-shell/src/main/index.ts#L1206-L1229) 只推送 `{text}` 与 `{reasoning, block}`；[markdown.tsx](../../apps/sage-shell/src/product/app/markdown.tsx) 无帧节流且代码块缺语言头 | 回复刚写完瞬间整段消失 0–2 秒再闪回；工具执行或触发审批存在 2 秒盲窗；长表格流式到达时频繁抖动 |
-| **3. 静态壳视觉调性割裂** | [styles.ts](../../apps/sage-shell/src/product/app/desktop/styles.ts#L758) 用户气泡用实心 `--sage-action` 白字；审批/澄清/队列/审核卡同时叠加 `border` 与 `box-shadow`；深色模式下 `--sage-warning`（`#9a5b13`）与 `--sage-success`（`#2e7d5b`）作深底文字对比不足 | 用户气泡比主操作按钮更刺眼；页面卡片重影堆叠；与 [ADR-0575](../adr/ADR-0575.md) 静态壳的静谧克制感明显断层 |
-| **4. 字符图标与排版细节失焦** | [session-reply-actions.tsx](../../apps/sage-shell/src/product/app/desktop/session/session-reply-actions.tsx#L77-L81) 残留 `⑂`/`⋯`；[session-message-items.tsx](../../apps/sage-shell/src/product/app/desktop/session/session-message-items.tsx#L37) 残留 `▾`/`▸`/`‹`/`›`；[session-view.tsx](../../apps/sage-shell/src/product/app/desktop/session/session-view.tsx#L696) 残留 `↓`；[styles.ts](../../apps/sage-shell/src/product/app/desktop/styles.ts#L774) 内联 `code` 设 `padding: 4px 4px` 撑破行距 | 与静态壳 `1.5px` 线性图标体系冲突；内联代码把中文正文撑得高低不平 |
+| **3. 静态壳视觉调性割裂** | [styles.ts](../../apps/sage-shell/src/product/app/desktop/styles.ts)（历史版本 L758） 用户气泡用实心 `--sage-action` 白字；审批/澄清/队列/审核卡同时叠加 `border` 与 `box-shadow`；深色模式下 `--sage-warning`（`#9a5b13`）与 `--sage-success`（`#2e7d5b`）作深底文字对比不足 | 用户气泡比主操作按钮更刺眼；页面卡片重影堆叠；与 [ADR-0575](../adr/ADR-0575.md) 静态壳的静谧克制感明显断层 |
+| **4. 字符图标与排版细节失焦** | [session-reply-actions.tsx](../../apps/sage-shell/src/product/app/desktop/session/session-reply-actions.tsx#L77-L81) 残留 `⑂`/`⋯`；[session-message-items.tsx](../../apps/sage-shell/src/product/app/desktop/session/session-message-items.tsx#L37) 残留 `▾`/`▸`/`‹`/`›`；[session-view.tsx](../../apps/sage-shell/src/product/app/desktop/session/session-view.tsx)（历史版本 L696） 残留 `↓`；[styles.ts](../../apps/sage-shell/src/product/app/desktop/styles.ts)（历史版本 L774） 内联 `code` 设 `padding: 4px 4px` 撑破行距 | 与静态壳 `1.5px` 线性图标体系冲突；内联代码把中文正文撑得高低不平 |
 | **5. 动态卡片形态散落与工程词漏网** | 审批/澄清分散在 `.session-pending` 顶栏与流内两处；`ApprovalsSection` / `ClarificationsSection` 露出 `requestId` 与工具名；`ModelQueueCard` 露出 `provider` / `failureCode`；`UserMessageItem` 默认露出 `有效上下文指纹`、`memory:` 与英文 `unsent`；`SessionParallelSubRunsCard` 露出 `toolCallId`；`ReviewReportsSection` 露出 `artifactId` | 买家/运营看不懂「要我做什么、影响什么」，且容易错过顶部或夹缝里的拍板卡 |
 | **6. 控制交互反馈与扩展位缺口** | 澄清主按钮用弱化 `.text-button`；工具表内置「提炼知识卡」仍往输入框写入 `/dream ...`；[session-companion-browser.tsx](../../apps/sage-shell/src/product/app/desktop/session/session-companion-browser.tsx) 与旧右栏布局在 6-Tab 合同下偏重；[外部资料规格](../specs/2026-11-29-external-assets-integration-spec.md) 与 [Native Agent 规格](../specs/2026-11-30-native-agent-gap-spec.md) 缺界面挂载槽 | 主次操作层级错位；后续接入交付物契约齐备度、MGT 顾问标注与本机 token 告警时缺少统一扩展锚点 |
 

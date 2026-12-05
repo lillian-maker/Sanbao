@@ -136,7 +136,7 @@ await pageSocket.send('Runtime.enable')
 await pageSocket.send('Page.enable')
 await waitFor("document.querySelector('#sage-desktop-root')?.dataset.sageDesktopMounted === 'true'", 'desktop mounted')
 await click('button[aria-label="账号与设置"]')
-await waitFor("!!document.querySelector('[role=menu][aria-label=\"账号菜单\"]')", 'account menu open')
+await waitFor("!!document.querySelector('#sage-account-menu')", 'account menu open')
 await click('button[aria-label="账号与设置页"]')
 await waitFor("document.querySelectorAll('.settings-appearance select').length === 8", 'eight appearance controls')
 

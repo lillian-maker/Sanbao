@@ -194,6 +194,28 @@ describe('WSX-03 WorkspaceDetailView, WorkspaceTasksTab & WorkspaceFilesTab', ()
     expect(calls[2]).toEqual({ root: '/Users/demo/amazon-de', path: '' })
   })
 
+  it('separates an absent editDrafts slot from a read-empty draft list', async () => {
+    const listFiles = vi.fn(async () => ({ state: 'read' as const, truncated: false, entries: [] }))
+    const absent = await mount(createElement(WorkspaceFilesTab, {
+      workspaceRoot: '/Users/demo/amazon-de',
+      listFiles,
+      matterSelected: true,
+    }))
+    await act(async () => { await Promise.resolve() })
+    expect(absent.textContent).toContain('修改草稿尚未读取。这不代表没有草稿。')
+    expect(absent.querySelector('.edit-drafts-section button')).toBeNull()
+
+    const empty = await mount(createElement(WorkspaceFilesTab, {
+      workspaceRoot: '/Users/demo/amazon-de',
+      listFiles,
+      editDrafts: { state: 'read', drafts: [] },
+      matterSelected: true,
+    }))
+    await act(async () => { await Promise.resolve() })
+    expect(empty.textContent).toContain('还没有修改草稿。先从输入区「资料 › 文件夹文件」里引用文件再生成。')
+    expect(empty.textContent).not.toContain('修改草稿尚未读取')
+  })
+
   it('switches cleanly between the 3 detail tabs with zero member-sharing tab', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => Response.json({ state: 'read', rules: [], capturedAt: '2026-12-01T00:00:00.000Z' })))
     const writeText = vi.fn(async () => undefined)

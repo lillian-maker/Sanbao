@@ -1530,7 +1530,7 @@ function parseActiveMatterSelection(body: string): { readonly matterId: string; 
 const PREFERENCE_VALUES: Readonly<Record<string, readonly string[]>> = {
   theme: ['light', 'dark', 'system'],
   language: ['zh', 'en'],
-  density: ['comfortable', 'compact'],
+  density: ['follow', 'comfortable', 'compact'],
   fontStyle: ['sans', 'serif'],
   contentWidth: ['standard', 'wide'],
   terminalTheme: ['follow', 'manual'],

@@ -3,6 +3,7 @@ import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { LoginPage } from '../../src/product/app/desktop/login-page.js'
+import { resolveSageStyleTokens } from '../../src/product/theme-tokens.js'
 import { OnboardingPage } from '../../src/product/app/desktop/settings/onboarding-page.js'
 import { DesktopPage } from '../../src/product/app/desktop/page.js'
 import {
@@ -187,6 +188,25 @@ describe('S002 首次引导', () => {
     await settle()
     expect(saves.at(-1)).toEqual({ completed: true, step: 3, markets: ['美国'], channels: [], categories: ['母婴'] })
     expect(onFinished).toHaveBeenCalledTimes(1)
+  })
+
+  it('GUI-03-A1: paints light, dark and system swatches from the selected style', async () => {
+    const controller = fakeSettingsController(ONBOARDING_DEFAULTS, [])
+    const saves: unknown[] = []
+    const preferences: DevicePreferencesController = {
+      ...inertPreferencesController,
+      save: async patch => { saves.push(patch); return { outcome: 'refused', read: unavailablePreferences } },
+    }
+    const container = mountElement(createElement(OnboardingPage, { controller, preferences, credential: fakeCredentialController(), onFinished: vi.fn() }))
+    await settle()
+    await click(button(container, '时尚 · 编辑'))
+    for (const base of ['light', 'dark'] as const) {
+      const rect = container.querySelector(`[data-theme="${base}"] rect`)!
+      expect(rect.getAttribute('fill')).toBe(resolveSageStyleTokens('fashion-editorial', base).canvas)
+    }
+    const systemRects = container.querySelectorAll('[data-theme="system"] g > rect:first-child')
+    expect([...systemRects].map(rect => rect.getAttribute('fill'))).toEqual(['light', 'dark'].map(base => resolveSageStyleTokens('fashion-editorial', base as 'light' | 'dark').canvas))
+    expect(saves).toEqual([{ style: 'fashion-editorial' }])
   })
 
   it('walks 欢迎 → 接通模型 → 业务 with a persisted transition at each step', async () => {

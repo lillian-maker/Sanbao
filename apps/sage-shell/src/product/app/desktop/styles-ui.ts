@@ -26,7 +26,7 @@ export const SAGE_DESKTOP_UI_CSS: string = `
 .sage-desktop .sg-segmented-item:disabled { color: var(--sage-disabled-text); }
 .sage-desktop .sg-field { width: 100%; min-height: 32px; padding: 8px 12px; border: 1px solid var(--sage-border); border-radius: 6px; background: var(--sage-surface); color: var(--sage-ink); font-size: 13px; line-height: 1.5; }
 .sage-desktop .sg-field::placeholder { color: var(--sage-faint); }
-.sage-desktop .sg-field:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--sage-focus); border-color: var(--sage-focus); }
+.sage-desktop .sg-field:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--sage-focus); border-color: var(--sage-field-border); }
 .sage-desktop .sg-field:disabled { background: var(--sage-disabled); color: var(--sage-disabled-text); }
 .sage-desktop .sg-field.is-invalid { border-color: var(--sage-danger); }
 .sage-desktop .sg-field-multiline { min-height: 72px; resize: vertical; }

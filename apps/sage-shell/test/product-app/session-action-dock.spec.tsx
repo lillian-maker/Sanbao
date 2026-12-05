@@ -3,6 +3,7 @@ import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { ApprovalsSection } from '../../src/product/app/desktop/session/session-control-sections.js'
 import { SessionActionDock, type SessionActionDockProps } from '../../src/product/app/desktop/session/session-action-dock.js'
 import {
   SessionEstimatePanel,
@@ -245,6 +246,32 @@ describe('CUX-05 SessionEstimatePanel & SessionActionDock', () => {
     expect(escEvent.defaultPrevented).toBe(true)
     expect(parentSpy).not.toHaveBeenCalled()
     expect(wrapper.querySelector('.sage-action-dock')).not.toBeNull()
+  })
+
+  it('keeps warning diagnostics and pending actions without exposing codes or inventing waits', async () => {
+    const partialWarning = 'lapsed-item-malformed,receipts-malformed'
+    const onAnswerApproval = vi.fn(async () => ({ ok: true, code: null, receiptState: 'unknown' }))
+    const approvals = { ...APPROVALS_ONE, partialWarning }
+    const dom = mountElement(createElement(SessionActionDock, { approvals, onAnswerApproval }))
+    const warning = dom.querySelector('[data-approval-warning]')!
+    expect(warning.getAttribute('data-approval-warning')).toBe(partialWarning)
+    expect(warning.textContent).toBe('部分确认记录暂时无法显示。当前可处理的请求仍保留。')
+    expect(visibleText(dom)).not.toContain(partialWarning)
+    expect([...dom.querySelectorAll('.control-actions > button')].map(el => el.textContent)).toEqual(['允许这一次', '不允许'])
+    await act(async () => { dom.querySelector<HTMLButtonElement>('button.primary-button')!.click() })
+    expect(onAnswerApproval).toHaveBeenCalledWith(APPROVALS_ONE.pending[0], 'allowed-once', undefined)
+    expect(dom.textContent).toContain('未知')
+
+    const standalone = { ...approvals, pending: [] }
+    const history = mountElement(createElement(ApprovalsSection, { approvals: standalone }))
+    expect(history.querySelector('[data-approval-warning]')?.textContent).toBe('部分确认记录暂时无法显示。')
+    expect(history.querySelector('[data-approval-warning]')?.getAttribute('data-approval-warning')).toBe(partialWarning)
+    expect(history.querySelectorAll('button')).toHaveLength(0)
+    expect(mountElement(createElement(SessionActionDock, { approvals: standalone })).querySelector('.sage-action-dock')).toBeNull()
+    const noWarning = mountElement(createElement(SessionActionDock, { approvals: APPROVALS_ONE }))
+    expect(noWarning.querySelector('[data-approval-warning]')).toBeNull()
+    const legacyPending = mountElement(createElement(ApprovalsSection, { approvals }))
+    expect(legacyPending.querySelector('[data-approval-warning]')?.textContent).toBe(warning.textContent)
   })
 
   it('handles lettered clarification options, primary CTA, optional skip, and display-only zero dead buttons', async () => {

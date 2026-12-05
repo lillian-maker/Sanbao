@@ -3,6 +3,8 @@ import { DiagnosticsExportSection } from './diagnostics-export-section.js'
 import { RecentRefusalsSection } from './recent-refusals-section.js'
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 
+import { resolveSageStyleTokens } from '../../../theme-tokens.js'
+import { resolveEffectiveDensity } from '../../../../appservice/contracts.js'
 import { Icon } from '../ui/icons.js'
 import { ChoiceChip } from '../ui/field-controls.js'
 import { SegmentedControl } from '../ui/choice-controls.js'
@@ -125,6 +127,7 @@ const APPEARANCE_THEME_OPTIONS = [
 ] as const
 
 const APPEARANCE_DENSITY_OPTIONS = [
+  { value: 'follow', label: '跟随风格' },
   { value: 'comfortable', label: '舒适' },
   { value: 'compact', label: '紧凑' },
 ] as const
@@ -198,21 +201,21 @@ function AppearancePane({ controller: suppliedController, leaves, settings }: {
       const nextDraft = draftFrom(next)
       setDraft(nextDraft)
       setDirtyState(false)
-      if (nextDraft !== null) applyDraftPreview(nextDraft)
+      if (nextDraft !== null) applyDraftPreview(nextDraft, next)
     })
     void controller.refresh()
     return unsubscribe
   }, [controller])
 
-  const applyDraftPreview = (nextDraft: DevicePreferenceValues): void => {
+  const applyDraftPreview = (nextDraft: DevicePreferenceValues, observation = snapshot): void => {
     if (typeof document === 'undefined') return
     const root = document.documentElement
     const resolvedTheme = nextDraft.theme === 'system'
-      ? (snapshot.read.kind === 'read' && snapshot.read.value.effectiveTheme !== null ? snapshot.read.value.effectiveTheme : 'light')
+      ? (observation.read.kind === 'read' ? observation.read.value.effectiveTheme ?? 'unknown' : 'unknown')
       : nextDraft.theme
     root.setAttribute('data-sage-theme-requested', nextDraft.theme)
     root.setAttribute('data-sage-theme-effective', nextDraft.style === 'dark' ? 'dark' : resolvedTheme)
-    root.setAttribute('data-sage-density', nextDraft.density)
+    root.setAttribute('data-sage-density', resolveEffectiveDensity(nextDraft.density, nextDraft.style))
     root.setAttribute('data-sage-style', nextDraft.style)
     const win = document.querySelector<HTMLElement>('.sage-desktop.product-window')
     if (win !== null) {
@@ -270,14 +273,21 @@ function AppearancePane({ controller: suppliedController, leaves, settings }: {
         <div className="appearance-style-block">
           <span className="appearance-field-label">主题风格</span>
           <div className="style-card-grid" role="radiogroup" aria-label="主题风格">
-            {APPEARANCE_STYLE_CARDS.map((card) => <button key={card.value} type="button" role="radio"
+            {APPEARANCE_STYLE_CARDS.map((card) => {
+              const effective = draft === null ? null : draft.theme === 'system'
+                ? (snapshot.read.kind === 'read' ? snapshot.read.value.effectiveTheme : null)
+                : draft.theme
+              const tokens = effective === null ? null : resolveSageStyleTokens(card.value, effective)
+              return <button key={card.value} type="button" role="radio"
               aria-checked={draft?.style === card.value} className={`style-card${draft?.style === card.value ? ' is-selected' : ''}`}
               disabled={unavailable || snapshot.saving}
               onClick={() => update('style', card.value)}>
-              <span className="style-card-preview" data-preview-style={card.value} aria-hidden="true" />
+              <span className="style-card-preview" data-preview-style={card.value} aria-hidden="true" hidden={tokens === null}
+                style={tokens === null ? undefined : { backgroundColor: tokens.canvas, borderTopColor: tokens.primary }} />
               <span className="style-card-name">{card.label}</span>
               <span className="style-card-description">{card.description}</span>
-            </button>)}
+            </button>
+            })}
           </div>
         </div>
         <div className="appearance-inline-row">
@@ -291,7 +301,7 @@ function AppearancePane({ controller: suppliedController, leaves, settings }: {
         </div>
         <div className="appearance-inline-row">
           <span className="appearance-field-label">界面密度</span>
-          <SegmentedControl options={APPEARANCE_DENSITY_OPTIONS} value={draft?.density ?? 'comfortable'}
+          <SegmentedControl options={APPEARANCE_DENSITY_OPTIONS} value={draft?.density ?? 'follow'}
             onChange={(value) => update('density', value)} label="界面密度" />
         </div>
         {ADVANCED_PREFERENCE_KEYS.map((key) => {

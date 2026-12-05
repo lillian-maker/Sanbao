@@ -7,6 +7,8 @@ import type { PluginInventoryProjection } from '../../../plugin-inventory-projec
 import type { ExtensionEntryView, ExtensionsRuntimeRead } from './extensions-controller.js'
 import { writeDesktopMcp } from '../lifecycle-actions.js'
 import { explainRefusal } from '../ui/reason-copy.js'
+import { handleTablistKeyDown } from '../ui/tablist.js'
+import { TabPanel } from '../ui/tab-panel.js'
 import {
   CONNECTOR_ENTRIES,
   SKILLS_DEFAULT,
@@ -274,9 +276,11 @@ export function ExtensionsMarketView({ kind, onKind, onBack, onAddConnector, ins
   return <>
     <div className="page-tools market-topbar" aria-label="市场工具"
       data-installed-plugins-count={!storeVerified ? 'unverified' : String(installedPluginsCount)}>
-      <div className="page-tabs market-tabs" role="tablist" aria-label="扩展类型">
+      <div className="page-tabs market-tabs" role="tablist" aria-label="扩展类型" onKeyDown={handleTablistKeyDown}>
         {MARKET_KINDS.map((label) => <button key={label} type="button" role="tab" aria-label={label}
-          aria-selected={kind === label} className={kind === label ? 'active' : ''}
+          id={`extensions-kind-tab-${label}`}
+          aria-controls="extensions-kind-panel"
+          aria-selected={kind === label} tabIndex={kind === label ? 0 : -1} className={kind === label ? 'active' : ''}
           onClick={() => onKind(label)}>{label}</button>)}
       </div>
       <div className="market-topbar-actions">
@@ -298,6 +302,7 @@ export function ExtensionsMarketView({ kind, onKind, onBack, onAddConnector, ins
           : null}
       </div>
     </div>
+    <TabPanel id="extensions-kind-panel" labelledBy={`extensions-kind-tab-${kind}`}>
     <h1>发现 <span className="market-kind">{enKind}</span></h1>
     <p className="page-note">{subtitle}</p>
     <div className="market-filter-row">
@@ -366,5 +371,6 @@ export function ExtensionsMarketView({ kind, onKind, onBack, onAddConnector, ins
             </div>)
           : null}
       </>}
+    </TabPanel>
   </>
 }

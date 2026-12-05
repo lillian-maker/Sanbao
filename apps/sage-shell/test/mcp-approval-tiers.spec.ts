@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto'
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -12,6 +12,7 @@ import {
 import {
   createApprovalGrantHooks,
   createApprovalGrantStore,
+  type ApprovalGrant,
 } from '../src/main/authority/approval-grants.js'
 import { createDeviceSealer } from '../src/main/matter/draft-store.js'
 import { createToolsCatalogReader } from '../src/main/session/tool-catalog.js'
@@ -50,7 +51,81 @@ async function makeGrantHarness(options?: {
   return { dir, file, store }
 }
 
+async function sealExistingGrant(h: { dir: string; file: string }, grant: ApprovalGrant) {
+  const directory = join(h.dir, 'approvals')
+  await mkdir(directory, { recursive: true })
+  const sealer = createDeviceSealer({
+    keyFile: join(directory, '.device-key'), directory, randomKey: () => randomBytes(32),
+  })
+  await writeFile(h.file, sealer.seal({ schemaVersion: 'sage.approval-grants.v1', items: [grant] }), { mode: 0o600 })
+}
+
+const EXISTING_SCOPES = [
+  { scope: 'matter', ref: 'matter:ad-1' },
+  { scope: 'workspace', ref: '/ws/ad' },
+  { scope: 'connector', ref: 'kb_agent_qa' },
+  { scope: 'connector', ref: 'kb_agent_qa', toolClass: 'all' },
+  { scope: 'connector', ref: 'kb_agent_qa', toolClass: 'readonly' },
+  { scope: 'connector', ref: 'kb_agent_qa', toolClass: 'feedback' },
+  { scope: 'connector', ref: 'kb_agent_qa', toolClass: 'write' },
+] satisfies readonly Pick<ApprovalGrant, 'scope' | 'ref' | 'toolClass'>[]
+
+const MCP_WRITES = ['mcp__kb_agent_qa__kb_ingest_propose', 'mcp__kb_agent_qa__mystery_op']
+
+const EXISTING_GRANT_CASES = EXISTING_SCOPES.flatMap((scope) =>
+  [true, false].flatMap((allowedOnce) => MCP_WRITES.map((toolName) => ({ ...scope, allowedOnce, toolName }))))
+
 describe('MKB-07: tiered approval-grants, tool-catalog & expert-tool-policy', () => {
+  it.each(EXISTING_GRANT_CASES)(
+    'leaves MCP write pending without consuming $scope/$toolClass, allowedOnce=$allowedOnce, tool=$toolName',
+    async ({ toolName, ...scope }) => {
+      const h = await makeGrantHarness({ allowFeedbackWithReadonly: () => true })
+      const grant: ApprovalGrant = {
+        ...scope, grantId: 'existing-1', expiresAt: null, createdAt: '2026-11-14T00:00:00.000Z',
+        sourceRequestId: 'appr-old', consumedAt: null, revokedAt: null,
+      }
+      await sealExistingGrant(h, grant)
+      const before = await readFile(h.file)
+      const listed = h.store.list()
+      expect(listed).toHaveLength(1)
+      expect(listed?.[0]).toMatchObject(scope)
+      const answer = vi.fn(async () => ({ state: 'recorded' }))
+      const deliver = vi.fn()
+      const hooks = createApprovalGrantHooks({ grants: h.store, workspaceRootOf: () => '/ws/ad', answer, deliver })
+
+      hooks.onApprovalPending({ matterRef: 'matter:ad-1', requestId: 'req-write', toolName, reason: null })
+
+      expect(answer).not.toHaveBeenCalled()
+      expect(deliver).toHaveBeenCalledTimes(1)
+      expect(deliver).toHaveBeenCalledWith({
+        category: 'needsAction', kind: 'task', title: '需要你批准', body: toolName,
+        deepLink: { matterRef: 'matter:ad-1', requestId: 'req-write' },
+      })
+      expect(h.store.covers({ matterRef: 'matter:ad-1', workspaceRoot: '/ws/ad', toolName })).toBeNull()
+      expect(h.store.list()).toEqual(listed)
+      expect(await readFile(h.file)).toEqual(before)
+      const reopened = createApprovalGrantStore({
+        file: h.file, now: () => '2026-12-01T11:00:00.000Z', nextId: () => 'new', randomKey: () => randomBytes(32),
+      })
+      expect(reopened.list()).toEqual(listed)
+      if (scope.scope === 'connector' && scope.toolClass === 'write') {
+        expect(reopened.register({ ...scope, expiresAt: null, sourceRequestId: 'appr-new' })).toBeNull()
+        expect(await readFile(h.file)).toEqual(before)
+      }
+    },
+  )
+
+  it.each(['mcp__onlytwo', 'mcp____run'])('does not let broad scopes cover malformed MCP tool %s', async (toolName) => {
+    const h = await makeGrantHarness()
+    for (const scope of EXISTING_SCOPES.slice(0, 2)) {
+      expect(h.store.register({ ...scope, allowedOnce: true, expiresAt: null, sourceRequestId: 'appr-1' })).not.toBeNull()
+    }
+    const before = await readFile(h.file)
+    expect(h.store.covers({ matterRef: 'matter:ad-1', workspaceRoot: '/ws/ad', toolName })).toBeNull()
+    expect(h.store.list()).toHaveLength(2)
+    expect(await readFile(h.file)).toEqual(before)
+  })
+
   it('readonly connector grant covers kb_agent_qa retrieval tools but refuses kb_ingest_propose and unknown tools', async () => {
     const h = await makeGrantHarness()
     const grant = h.store.register({
@@ -110,30 +185,18 @@ describe('MKB-07: tiered approval-grants, tool-catalog & expert-tool-policy', ()
     expect(deliver).toHaveBeenCalledTimes(1)
   })
 
-  it('unconditionally refuses persistent connector write grants', async () => {
+  it.each([true, false])('refuses new connector write grants, allowedOnce=%s', async (allowedOnce) => {
     const h = await makeGrantHarness()
     const denied = h.store.register({
       scope: 'connector',
       ref: 'kb_agent_qa',
       toolClass: 'write',
-      allowedOnce: false,
+      allowedOnce,
       expiresAt: null,
       sourceRequestId: 'appr-write-1',
     })
     expect(denied).toBeNull()
     expect(h.store.list()).toEqual([])
-
-    const onceOnly = h.store.register({
-      scope: 'connector',
-      ref: 'kb_agent_qa',
-      toolClass: 'write',
-      allowedOnce: true,
-      expiresAt: null,
-      sourceRequestId: 'appr-write-2',
-    })
-    expect(onceOnly).not.toBeNull()
-    expect(h.store.covers({ matterRef: 'm1', workspaceRoot: '/ws', toolName: 'mcp__kb_agent_qa__kb_ingest_propose' })?.grantId).toBe(onceOnly?.grantId)
-    expect(h.store.covers({ matterRef: 'm1', workspaceRoot: '/ws', toolName: 'mcp__kb_agent_qa__kb_ingest_propose' })).toBeNull()
   })
 
   it('governs kb_nativo kb_feedback via explicit feedback tier and allowFeedbackWithReadonly toggle', async () => {
@@ -171,38 +234,39 @@ describe('MKB-07: tiered approval-grants, tool-catalog & expert-tool-policy', ()
     expect(h.store.covers({ matterRef: 'm1', workspaceRoot: undefined, toolName: 'mcp__kb_nativo__kb_create_note' })).toBeNull()
   })
 
-  it('keeps legacy sealed grants without toolClass backward compatible as all', async () => {
+  it.each([true, false])('keeps legacy sealed grants readable and usable for readonly, allowedOnce=%s', async (allowedOnce) => {
     const h = await makeGrantHarness()
-    const keyFile = join(h.dir, 'approvals', '.device-key')
-    await mkdir(join(h.dir, 'approvals'), { recursive: true })
-    const sealer = createDeviceSealer({
-      keyFile,
-      directory: join(h.dir, 'approvals'),
-      randomKey: () => randomBytes(32),
+    await sealExistingGrant(h, {
+      grantId: 'legacy-1', scope: 'connector', ref: 'legacy_conn', allowedOnce, expiresAt: null,
+      createdAt: '2026-11-14T00:00:00.000Z', sourceRequestId: 'appr-old', consumedAt: null, revokedAt: null,
     })
-    await writeFile(
-      h.file,
-      sealer.seal({
-        schemaVersion: 'sage.approval-grants.v1',
-        items: [{
-          grantId: 'legacy-1',
-          scope: 'connector',
-          ref: 'legacy_conn',
-          allowedOnce: false,
-          expiresAt: null,
-          createdAt: '2026-11-14T00:00:00.000Z',
-          sourceRequestId: 'appr-old',
-          consumedAt: null,
-          revokedAt: null,
-        }],
-      }),
-      { mode: 0o600 },
-    )
+    const before = await readFile(h.file)
     const listed = h.store.list()
     expect(listed).toHaveLength(1)
     expect(listed?.[0]).not.toHaveProperty('toolClass')
-    expect(h.store.covers({ matterRef: 'm1', workspaceRoot: undefined, toolName: 'mcp__legacy_conn__any_tool' })?.grantId).toBe('legacy-1')
+    const wait = { matterRef: 'm1', workspaceRoot: undefined, toolName: 'mcp__legacy_conn__any_tool' }
+    expect(h.store.covers(wait)).toBeNull()
+    expect(h.store.list()).toEqual(listed)
+    expect(await readFile(h.file)).toEqual(before)
+
+    const readonlyWait = { ...wait, toolName: 'mcp__legacy_conn__read_file' }
+    expect(h.store.covers(readonlyWait)?.grantId).toBe('legacy-1')
+    expect(h.store.covers(readonlyWait)?.grantId ?? null).toBe(allowedOnce ? null : 'legacy-1')
   })
+
+  it.each(EXISTING_SCOPES.filter((scope) => scope.toolClass !== 'write'))(
+    'preserves readonly/feedback coverage for $scope/$toolClass',
+    async (scope) => {
+      const h = await makeGrantHarness()
+      const grant = h.store.register({ ...scope, allowedOnce: false, expiresAt: null, sourceRequestId: 'appr-safe' })
+      expect(grant).not.toBeNull()
+      const wait = { matterRef: 'matter:ad-1', workspaceRoot: '/ws/ad' }
+      expect(h.store.covers({ ...wait, toolName: 'mcp__kb_agent_qa__kb_search' })?.grantId ?? null)
+        .toBe(scope.toolClass === 'feedback' ? null : grant?.grantId)
+      expect(h.store.covers({ ...wait, toolName: 'mcp__kb_agent_qa__kb_feedback' })?.grantId ?? null)
+        .toBe(scope.toolClass === 'readonly' ? null : grant?.grantId)
+    },
+  )
 
   it('plumbs toolClass safely through route-skeleton, approvals parser & tool-catalog', async () => {
     const validBody = JSON.stringify({

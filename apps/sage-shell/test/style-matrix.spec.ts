@@ -16,6 +16,7 @@ import {
   resolveSageStyleTokens,
 } from '../src/product/theme-tokens.js'
 
+import { SAGE_APPROVED_PAINTS, SAGE_APPROVED_PAINT_ROLES } from '../src/product/theme-paints.js'
 const NON_STANDARD = SAGE_STYLE_NAMES.filter((name) => name !== 'sage')
 
 describe('the Sage style matrix', () => {
@@ -31,12 +32,10 @@ describe('the Sage style matrix', () => {
     expect(SAGE_STYLE_LABELS.dark).toBe('深色模式')
   })
 
-  it('keeps the standard style inert so choosing it cannot regress the shipped look', () => {
-    // This is the property that makes the default free: `sage` restates nothing and emits no CSS.
+  it('preserves the standard compatibility palette except explicitly approved A2 paints', () => {
     expect(Object.keys(SAGE_STYLE_OVERLAYS.sage)).toHaveLength(0)
-    expect(renderSageStyleTokenCss()).not.toContain('data-sage-style="sage"')
     for (const base of ['light', 'dark'] as const) {
-      expect(resolveSageStyleTokens('sage', base)).toEqual(SAGE_THEME_TOKENS[base])
+      expect(resolveSageStyleTokens('sage', base)).toEqual({ ...SAGE_THEME_TOKENS[base], ...SAGE_APPROVED_PAINTS.sage[base] })
     }
   })
 
@@ -53,6 +52,20 @@ describe('the Sage style matrix', () => {
     }
   })
 
+  it('GUI-03-A1: resolves the final dark CSS declarations rather than the light overlay', () => {
+    const css = renderSageStyleTokenCss()
+    for (const style of NON_STANDARD.filter(name => name !== 'dark')) {
+      const selector = `html[data-sage-theme-effective="dark"][data-sage-style="${style}"]`
+      const start = css.indexOf(selector)
+      expect(start).toBeGreaterThanOrEqual(0)
+      const block = css.slice(start, css.indexOf('}', start))
+      const resolved = resolveSageStyleTokens(style, 'dark')
+      for (const [, role, value] of block.matchAll(/--sage-([a-z-]+):\s*([^;]+);/g)) {
+        expect(resolved[role as keyof typeof resolved], `${style}.dark.${role}`).toBe(value)
+      }
+    }
+  })
+
   it('resolves an overlay onto the base palette without dropping untouched roles', () => {
     for (const style of NON_STANDARD) {
       for (const base of ['light', 'dark'] as const) {
@@ -63,9 +76,18 @@ describe('the Sage style matrix', () => {
           expect(typeof resolved[role], `${style}.${base}.${role}`).toBe('string')
           expect(resolved[role]).not.toBe('')
         }
-        // And the named roles really are the overlay's own values.
+        // Dark CSS deliberately supersedes some light-overlay roles.
+        const css = renderSageStyleTokenCss()
+        const selector = `html[data-sage-theme-effective="dark"][data-sage-style="${style}"]`
+        const start = css.indexOf(selector)
+        const finalDark = start < 0 ? {} : Object.fromEntries(
+          [...css.slice(start, css.indexOf('}', start)).matchAll(/--sage-([a-z-]+):\s*([^;]+);/g)]
+            .map(([, role, value]) => [role, value]),
+        )
         for (const [role, value] of Object.entries(SAGE_STYLE_OVERLAYS[style])) {
-          expect(resolved[role as keyof typeof resolved]).toBe(value)
+          const approved = style !== 'dark' && (SAGE_APPROVED_PAINT_ROLES as readonly string[]).includes(role)
+            ? SAGE_APPROVED_PAINTS[style][base][role as keyof typeof SAGE_APPROVED_PAINTS.sage.light] : undefined
+          expect(resolved[role as keyof typeof resolved]).toBe(approved ?? (base === 'dark' ? finalDark[role] ?? value : value))
         }
       }
     }
@@ -73,8 +95,10 @@ describe('the Sage style matrix', () => {
 
   it('renders one selector per non-standard style, in token syntax', () => {
     const css = renderSageStyleTokenCss()
-    for (const style of NON_STANDARD) {
-      expect(css).toContain(`:root[data-sage-style="${style}"]`)
+    for (const style of SAGE_STYLE_NAMES) {
+      for (const base of ['light', 'dark'] as const) {
+        expect(css).toContain(`html[data-sage-theme-effective="${base}"][data-sage-style="${style}"]`)
+      }
     }
     // No second namespace and no second declaration site: every rule must be the attribute
     // selector this file owns. (`data-sage-style=` contains `style=`, so the inline-attribute
@@ -82,8 +106,7 @@ describe('the Sage style matrix', () => {
     expect(css).not.toContain('--sb-')
     expect(css).not.toContain('sanbao')
     expect(css).not.toMatch(/\sstyle=/u)
-    // Five sheets, separated — the standard one contributes nothing at all.
-    expect(css.split(':root[data-sage-style="').length - 1).toBe(NON_STANDARD.length)
+    expect(css.split('html[data-sage-theme-effective="light"]').length - 1).toBe(SAGE_STYLE_NAMES.length)
   })
 
   it('keeps the sampled frame colours exactly, so a drift shows up as a red test', () => {

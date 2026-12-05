@@ -5,6 +5,7 @@ import type { Page } from '../desktop-home-content.js'
 import { InboxChannelsDrawer } from '../inbox/inbox-channels-drawer.js'
 import type { InboxMatterOption } from '../inbox/inbox-messages-section.js'
 import { PageHeader } from '../ui/page-header.js'
+import { handleTablistKeyDown } from '../ui/tablist.js'
 import { describeRosterUnavailable } from '../ui/reason-copy.js'
 import { MATTER_TRIGGER_LABEL } from './matter-trigger-copy.js'
 import { StatePanel } from '../ui/state-panel.js'
@@ -180,11 +181,15 @@ export function MatterPartitionPage({ page, title, note, list, navigate, onOpenM
   const headerSecondary = page === 'action'
     ? <button type="button" className="text-button" aria-label="渠道接入" onClick={() => setChannelsOpen(true)}>渠道接入</button>
     : page === 'acceptance'
-      ? <div className="page-tabs" role="tablist" aria-label="成果视图">
+      ? <div className="page-tabs" role="tablist" aria-label="成果视图" onKeyDown={handleTablistKeyDown}>
         <button type="button" role="tab" aria-selected={deliverableTab === 'matters'}
+          id="matter-deliverable-tab-matters" aria-controls="matter-deliverable-panel"
+          tabIndex={deliverableTab === 'matters' ? 0 : -1}
           className={deliverableTab === 'matters' ? 'active' : ''}
           onClick={() => setDeliverableTab('matters')}>待验收事项</button>
         <button type="button" role="tab" aria-selected={deliverableTab === 'library'}
+          id="matter-deliverable-tab-library" aria-controls="matter-deliverable-panel"
+          tabIndex={deliverableTab === 'library' ? 0 : -1}
           className={deliverableTab === 'library' ? 'active' : ''}
           onClick={() => setDeliverableTab('library')}>产物资产库</button>
       </div>
@@ -207,16 +212,25 @@ export function MatterPartitionPage({ page, title, note, list, navigate, onOpenM
     {page === 'action' && ignoredIds.length > 0
       ? <p className="workspace-note" role="status">已忽略 {String(ignoredIds.length)} 项收件事项。<button type="button" className="text-button" aria-label="恢复已忽略收件项" onClick={() => setIgnoredIds([])}>恢复显示</button></p>
       : null}
+    <div className="sg-tab-panel" {...(page === 'acceptance' ? {
+      role: 'tabpanel' as const,
+      id: 'matter-deliverable-panel',
+      'aria-labelledby': `matter-deliverable-tab-${deliverableTab}`,
+    } : {})}>
     {page === 'acceptance' && deliverableTab === 'library'
-      ? (artifacts === undefined || (artifacts.state === 'read' && artifacts.cards.length === 0)
-          ? <StatePanel tone="empty" icon="grid" title="还没有产物资产。" detail="事项产出的报告、表格与简报会汇总在这里。"
-            secondary={{ label: '查看待验收事项', ariaLabel: '查看待验收事项', onClick: () => setDeliverableTab('matters') }} />
-          : <DeliverablesAssetLibrarySection artifacts={artifacts} matterTitle={activeMatterTitle} onOpenArtifact={onOpenArtifact} onRestored={onArtifactRestored} />)
-      : list === undefined || list.state === 'unavailable'
+      ? (artifacts === undefined
+          ? <p className="page-note" role="status">产物资产尚未读取。</p>
+          : artifacts.state === 'read' && artifacts.cards.length === 0
+            ? <StatePanel tone="empty" icon="grid" title="还没有产物资产。" detail="事项产出的报告、表格与简报会汇总在这里。"
+              secondary={{ label: '查看待验收事项', ariaLabel: '查看待验收事项', onClick: () => setDeliverableTab('matters') }} />
+            : <DeliverablesAssetLibrarySection artifacts={artifacts} matterTitle={activeMatterTitle} onOpenArtifact={onOpenArtifact} onRestored={onArtifactRestored} />)
+      : list === undefined
+        ? <p className="page-note" role="status">任务列表尚未读取。</p>
         // A failed read is its own state, never an empty list: the sentence says so in the user's
         // words and the reason code rides data-reason.
-        ? <StatePanel tone="unavailable" icon="refresh" reason={list?.code ?? 'matter-list-unavailable'}
-          {...describeRosterUnavailable(list?.code)}
+        : list.state === 'unavailable'
+        ? <StatePanel tone="unavailable" icon="refresh" reason={list.code ?? 'matter-list-unavailable'}
+          {...describeRosterUnavailable(list.code)}
           {...(onRetry === undefined ? {} : { primary: { label: '重试', ariaLabel: '重新读取任务列表', onClick: onRetry } })} />
         : items.length === 0
           ? filtered
@@ -241,6 +255,7 @@ export function MatterPartitionPage({ page, title, note, list, navigate, onOpenM
                 </ul>
               </section>)}
             </div>}
+    </div>
     {page === 'action' ? <InboxChannelsDrawer open={channelsOpen} onClose={() => setChannelsOpen(false)} onNavigate={navigate} matters={inboxMatters} /> : null}
   </section>
 }

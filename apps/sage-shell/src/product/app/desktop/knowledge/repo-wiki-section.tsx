@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { generateDesktopRepoWiki, type DesktopRepoWikiProject } from '../client/client-knowledge-parser.js'
 import { describeReasonFamily, explainRefusal } from '../ui/reason-copy.js'
+import { handleTablistKeyDown } from '../ui/tablist.js'
 
 const WIKI_STATUS_LABEL: Record<string, string> = {
   ungenerated: '未生成',
@@ -99,15 +100,19 @@ export function RepoWikiSection({ projects, onGenerated }: {
           <button type="button" className="text-button" aria-label={`关闭 Wiki 文档 ${openProject.title}`}
             onClick={() => setOpenWorkspaceId(null)}>关闭</button>
         </header>
-        <div className="page-tabs" role="tablist" aria-label="Wiki 页面">
+        <div className="page-tabs" role="tablist" aria-label="Wiki 页面" onKeyDown={handleTablistKeyDown}>
           {openProject.pages.map((page) => <button key={page.kind} type="button" role="tab"
+            id={`repo-wiki-tab-${page.kind}`}
+            aria-controls="repo-wiki-page-panel"
             aria-selected={activePageKind === page.kind}
+            tabIndex={activePageKind === page.kind ? 0 : -1}
             className={activePageKind === page.kind ? 'active' : ''}
             onClick={() => setActivePageKind(page.kind)}>{page.title}</button>)}
         </div>
         {(() => {
           const currentPage = openProject.pages.find((p) => p.kind === activePageKind) ?? openProject.pages[0]!
-          return <article className="knowledge-wiki-page">
+          return <article className="knowledge-wiki-page" role="tabpanel"
+            id="repo-wiki-page-panel" aria-labelledby={`repo-wiki-tab-${currentPage.kind}`}>
             <p className="page-note">{currentPage.summary}</p>
             <pre className="tool-result-text">{currentPage.body}</pre>
           </article>

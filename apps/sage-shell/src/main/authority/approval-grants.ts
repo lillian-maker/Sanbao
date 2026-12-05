@@ -5,8 +5,8 @@
  * contract as the notification ledger. A grant is the user's recorded decision that a
  * class of future approval waits may be answered `allowed-once` without asking again.
  *
- * Honesty boundary (the reason `file` scope and read-only restrictions are absent):
- * a grant only auto-answers a wait when the wait's own facts prove coverage — the
+ * No grant auto-answers MCP write or unknown tools, regardless of scope.
+ * A grant only auto-answers other waits when the wait's own facts prove coverage — the
  * matter ref, the matter's trusted default workspace root, or the connector id parsed
  * from the tool name. `file` scope is never registered because the relay wait carries
  * no file reference to match against; registering it would grant nothing it claims.
@@ -172,6 +172,8 @@ export function createApprovalGrantStore(deps: ApprovalGrantStoreDeps): Approval
     readonly workspaceRoot: string | undefined
     readonly toolName: string
   }): boolean => {
+    // This exclusion precedes every scope, including legacy all and single-use grants.
+    if (input.toolName.startsWith('mcp__') && classifyMcpToolClass(input.toolName) === 'write') return false
     if (grant.scope === 'matter') return grant.ref === input.matterRef
     if (grant.scope === 'workspace') return input.workspaceRoot !== undefined && grant.ref === input.workspaceRoot
     const connectorId = approvalConnectorId(input.toolName)
@@ -183,7 +185,7 @@ export function createApprovalGrantStore(deps: ApprovalGrantStoreDeps): Approval
       return actualClass === 'readonly' || (actualClass === 'feedback' && deps.allowFeedbackWithReadonly?.(connectorId) === true)
     }
     if (tier === 'feedback') return actualClass === 'feedback'
-    return actualClass === 'write' && grant.allowedOnce === true
+    return false
   }
 
   return {
@@ -202,8 +204,8 @@ export function createApprovalGrantStore(deps: ApprovalGrantStoreDeps): Approval
         || (input.toolClass !== undefined && !TOOL_CLASSES.includes(input.toolClass))) {
         return null
       }
-      // ADR-0588 D6: persistent connector-wide write exemption is unconditionally forbidden.
-      if (input.scope === 'connector' && input.toolClass === 'write' && input.allowedOnce === false) {
+      // A manual allowed-once answer applies to the current request, not to a future write wait.
+      if (input.scope === 'connector' && input.toolClass === 'write') {
         return null
       }
       const duplicate = items.find((grant) => grant.scope === input.scope && grant.ref === input.ref

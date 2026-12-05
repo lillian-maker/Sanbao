@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { Icon } from '../ui/icons.js'
-import { formatModelQueueRetry, toolVerb } from './session-copy.js'
+import { approvalWarningCopy, formatModelQueueRetry, toolVerb } from './session-copy.js'
 import { describeControlRefusal, type SessionControlResult } from './session-controls.js'
 import type { DesktopApprovalGrantScope, DesktopApprovals, DesktopClarificationAnswer, DesktopClarifications, DesktopModelQueue, DesktopToolResultField, DesktopToolResults } from './session.js'
 import { describeReasonFamily, explainRefusal } from '../ui/reason-copy.js'
@@ -217,7 +217,7 @@ export function ApprovalsSection({ approvals, onAnswer, onWithdraw, onRevokeGran
     {receipts.map((receipt) => <p className="control-note" key={`receipt:${receipt.requestId}`} data-approval-receipt={receipt.state}>
       {receipt.requestId}{receipt.outcome !== null ? ` · ${APPROVAL_OUTCOME_LABEL[receipt.outcome]}` : ''}{receipt.via === 'grant' ? ' · 范围自动放行' : ''} · {APPROVAL_RECEIPT_LABEL[receipt.state]}{receipt.code !== null ? `：${describeReasonFamily(receipt.code)}` : ''}
     </p>)}
-    {warning !== null ? <p className="control-note" role="status" data-approval-warning={warning}>部分回执或失效记录格式异常（{warning}），有效等待项已保留。</p> : null}
+    {warning !== null ? <p className="control-note" role="status" data-approval-warning={warning}>{approvalWarningCopy(approvals.pending.length > 0)}</p> : null}
     {note !== '' ? <p className="approval-note" role="status">{note}</p> : null}
   </section>
 }

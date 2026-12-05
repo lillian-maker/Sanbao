@@ -11,6 +11,8 @@ import { InstalledPluginDetail, InstalledPluginsSection, type PluginLifecycleAct
 import { MarketInstallConfirmDialog } from '../market/market-install-confirm-dialog.js'
 import { MarketSourcesPanel } from '../market/market-sources-panel.js'
 import { explainRefusal } from '../ui/reason-copy.js'
+import { handleTablistKeyDown } from '../ui/tablist.js'
+import { TabPanel } from '../ui/tab-panel.js'
 import {
   fetchMarketV2Page,
   fetchMarketV2Sources,
@@ -181,13 +183,16 @@ export function UnifiedMarketBoard({
   ])
 
   return <section className="unified-market-board" aria-label={assetKind === 'plugin' ? '统一插件市场' : '统一技能市场'}>
-    <div className="page-tools" role="tablist" aria-label="市场四视图">
+    <div className="page-tools" role="tablist" aria-label="市场四视图" onKeyDown={handleTablistKeyDown}>
       {VIEWS.map(([id, label]) => <button
         key={id}
         type="button"
         role="tab"
         aria-label={`市场视图 ${label}`}
+        id={`market-view-tab-${id}`}
+        aria-controls="market-view-panel"
         aria-selected={view === id}
+        tabIndex={view === id ? 0 : -1}
         className={view === id ? 'active' : ''}
         onClick={() => { setView(id); setNotice('') }}>
         {label}
@@ -202,6 +207,7 @@ export function UnifiedMarketBoard({
       onConfirm={() => { void confirmInstall() }}
       onCancel={() => setPreview(null)} /> : null}
 
+    <TabPanel id="market-view-panel" labelledBy={`market-view-tab-${view}`}>
     {view === 'sources' ? <MarketSourcesPanel
       kind={assetKind}
       config={sourcesConfig}
@@ -277,5 +283,6 @@ export function UnifiedMarketBoard({
         </div>
         : null}
     </> : null}
+    </TabPanel>
   </section>
 }

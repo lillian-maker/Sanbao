@@ -19,6 +19,7 @@ export interface McpFormV2Draft {
   readonly args: readonly string[]
   readonly cwd: string
   readonly env: readonly McpHeaderRowDraft[]
+  readonly envMode: 'preserve' | 'replace'
   readonly additionalWritableRoots: readonly string[]
   readonly url: string
   readonly headers: readonly McpHeaderRowDraft[]
@@ -59,6 +60,7 @@ export const MCP_PRESET_TEMPLATES: readonly McpPresetTemplate[] = [
       args: ['-m', 'kb_ops.mcp'],
       cwd: '<AD_PROJECT_ROOT>/src',
       env: [],
+      envMode: 'preserve',
       additionalWritableRoots: [],
       url: '',
       headers: [],
@@ -78,6 +80,7 @@ export const MCP_PRESET_TEMPLATES: readonly McpPresetTemplate[] = [
       args: [],
       cwd: '',
       env: [],
+      envMode: 'preserve',
       additionalWritableRoots: [],
       url: 'https://agent.sagegogo.com/kb/mcp/',
       headers: [
@@ -134,9 +137,11 @@ export function parseMcpDraftJson(raw: string): McpDraftJsonParseOutcome {
     const command = typeof spec.command === 'string' ? spec.command.trim() : ''
     const cwd = typeof spec.cwd === 'string' ? spec.cwd.trim() : ''
     const args = Array.isArray(spec.args) ? spec.args.filter((a): a is string => typeof a === 'string') : []
-    const envObj = spec.env !== null && typeof spec.env === 'object' && !Array.isArray(spec.env)
-      ? (spec.env as Record<string, unknown>)
-      : {}
+    if (spec.env !== undefined && (spec.env === null || typeof spec.env !== 'object'
+      || Array.isArray(spec.env) || Object.values(spec.env).some((value) => typeof value !== 'string'))) {
+      return { ok: false, reason: 'mcp-json-invalid' }
+    }
+    const envObj = spec.env === undefined ? {} : spec.env as Record<string, string>
     const env: McpHeaderRowDraft[] = Object.entries(envObj)
       .filter(([, v]) => typeof v === 'string')
       .map(([k, v]) => ({ id: nextDraftRowId(), name: k, value: String(v) }))
@@ -150,6 +155,7 @@ export function parseMcpDraftJson(raw: string): McpDraftJsonParseOutcome {
         args,
         cwd,
         env,
+        envMode: spec.env === undefined ? 'preserve' : 'replace',
         additionalWritableRoots: [],
         url: '',
         headers: [],
@@ -186,6 +192,7 @@ export function parseMcpDraftJson(raw: string): McpDraftJsonParseOutcome {
         args: [],
         cwd: '',
         env: [],
+        envMode: 'preserve',
         additionalWritableRoots: [],
         url,
         headers,

@@ -348,7 +348,12 @@ export function DesktopPage({
     let attempts = 0
     const timer = setInterval(() => {
       attempts += 1
-      if (attempts > ACCOUNT_CONVERGENCE_MAX_ATTEMPTS) { clearInterval(timer); setLoginConverging(false); return }
+      if (attempts > ACCOUNT_CONVERGENCE_MAX_ATTEMPTS) {
+        clearInterval(timer)
+        setLoginConverging(false)
+        setNotice('登录未完成：没有收到授权结果，请重试。')
+        return
+      }
       void readBootstrap()
         .then((next) => {
           if (next.kind === 'read') {
@@ -373,6 +378,7 @@ export function DesktopPage({
     if (accountBusy) return
     setAccountBusy(true)
     if (action === 'login') setLoginConverging(true)
+    if (action === 'login') setNotice('已打开系统浏览器授权页。完成授权后会自动返回；若浏览器没有打开，请检查默认浏览器。')
     try {
       // P7-O1: the login route blocks on the full OIDC consent flow (OIDC_LOGIN_TIMEOUT_MS =
       // 5 min), so a 5 s client abort would cut every real login and mislabel it as "not

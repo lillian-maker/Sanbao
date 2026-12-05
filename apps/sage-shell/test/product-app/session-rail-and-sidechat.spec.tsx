@@ -125,6 +125,24 @@ describe('CUX-07 right rail, auto-preview hook, tech detail fold, and side-chat 
     expect(onAutoOpen).toHaveBeenLastCalledWith('art-other-1')
   })
 
+  it('uses business artifact kind labels without changing raw-kind preview behavior or open identity', () => {
+    const onArtifactOpen = vi.fn()
+    const dom = mountElement(createElement(ArtifactRail, {
+      title: '成果类型',
+      artifacts: { state: 'read', cards: [
+        { artifactId: 'doc', name: '报告.md', kind: 'markdown', bytes: 30, state: 'ready' },
+        { artifactId: 'bin', name: '附件.bin', kind: 'binary', bytes: 30, state: 'ready' },
+        { artifactId: 'unknown', name: '新格式.dat', kind: 'new-kind', bytes: 30, state: 'unconfirmed' },
+      ], preview: { state: 'closed' } },
+      onArtifactOpen,
+    }))
+    expect([...dom.querySelectorAll('.artifact-kind')].map(el => el.textContent)).toEqual(['文档', '文件', '文件'])
+    expect(dom.querySelectorAll('.artifact-kind-note')).toHaveLength(1)
+    expect(dom.querySelectorAll('.artifact-card')).toHaveLength(3)
+    act(() => { dom.querySelector<HTMLButtonElement>('button[aria-label="面板打开 新格式.dat"]')!.click() })
+    expect(onArtifactOpen).toHaveBeenCalledWith('unknown')
+  })
+
   it('folds SessionRailTechDetail under [data-tech-detail="true"] without banned icon characters', () => {
     const emptyDom = mountElement(createElement(SessionRailTechDetail, { sections: [] }))
     expect(emptyDom.querySelector('[data-tech-detail="true"]')).toBeNull()

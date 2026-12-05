@@ -12,7 +12,7 @@
  * The artifact's own HTML runs offline-interactive inside this surface (scripts allowed — that is
  * the point of the separate container); everything else about it stays unreachable.
  */
-import { SAGE_PREVIEW_PANEL_WIDTH } from '../../product/contracts.js'
+import type { Rectangle } from 'electron'
 
 import { BrowserWindow, WebContentsView, session } from 'electron'
 import { randomUUID } from 'node:crypto'
@@ -21,8 +21,15 @@ import type { PreviewContainer, PreviewLoad } from '../matter/artifact-preview.j
 
 const PREVIEW_PARTITION = 'sage-preview'
 const PREVIEW_SCHEME = 'sage-preview://'
-const PREVIEW_PANEL_WIDTH = SAGE_PREVIEW_PANEL_WIDTH
-const PREVIEW_PANEL_TOPBAR = 64
+export function previewBoundsFromSlot(slot: Rectangle | null, zoom: number, content: Pick<Rectangle, 'width' | 'height'>): Rectangle {
+  const empty = { x: 0, y: 0, width: 0, height: 0 }
+  if (slot === null || ![slot.x, slot.y, slot.width, slot.height, zoom].every(Number.isFinite) || zoom <= 0 || slot.width <= 0 || slot.height <= 0) return empty
+  const x = Math.max(0, Math.min(content.width, Math.round(slot.x * zoom)))
+  const y = Math.max(0, Math.min(content.height, Math.round(slot.y * zoom)))
+  const right = Math.max(x, Math.min(content.width, Math.round((slot.x + slot.width) * zoom)))
+  const bottom = Math.max(y, Math.min(content.height, Math.round((slot.y + slot.height) * zoom)))
+  return { x, y, width: right - x, height: bottom - y }
+}
 
 /** ADR-0314 (P12): the platform window chrome — the traffic lights sit inset over the document
  *  on macOS; other platforms keep the stock window frame. Pure and exported for the spec. */
@@ -142,21 +149,77 @@ export function createPreviewContainer(options: { readonly window: () => Browser
   view.webContents.on('will-navigate', (event, url) => {
     if (!url.startsWith(PREVIEW_SCHEME)) event.preventDefault()
   })
-  let expanded = false
   let panelToken: string | null = null
-  const place = (): void => {
-    const bounds = parent.getBounds()
-    // Ticket 033 (US-172): full view is the SAME document over the whole window; exit returns to
-    // the side panel. Either way the surface moves — it is never reloaded, and nothing new loads.
-    view.setBounds(expanded
-      ? { x: 0, y: PREVIEW_PANEL_TOPBAR, width: bounds.width, height: Math.max(200, bounds.height - PREVIEW_PANEL_TOPBAR) }
-      : { x: Math.max(0, bounds.width - PREVIEW_PANEL_WIDTH), y: PREVIEW_PANEL_TOPBAR, width: PREVIEW_PANEL_WIDTH, height: Math.max(200, bounds.height - PREVIEW_PANEL_TOPBAR) })
+  let destroyed = false
+  let measuring = false
+  let generation = 0
+  let reportedMeasureFailure = false
+  let lastBounds: Rectangle = { x: 0, y: 0, width: 0, height: 0 }
+  const setBounds = (next: Rectangle): void => {
+    if (destroyed || Object.keys(next).every(key => next[key as keyof Rectangle] === lastBounds[key as keyof Rectangle])) return
+    view.setBounds(next)
+    lastBounds = next
   }
-  place()
-  parent.on('resize', place)
+  view.setBounds(lastBounds)
+  const place = async (): Promise<void> => {
+    if (destroyed || measuring || parent.isDestroyed() || parent.webContents.isDestroyed()) return
+    measuring = true
+    const mine = generation
+    const zoom = parent.webContents.getZoomFactor()
+    try {
+      // The self-owned slot already accounts for navigation, wrapped controls, composer and mode.
+      // Query only the privileged shell; artifact scripts cannot supply placement or host access.
+      const slot = await parent.webContents.executeJavaScript(`(() => {
+        const slot = document.querySelector('[data-preview-slot="true"]');
+        if (!slot || !slot.getClientRects().length) return null;
+        const rect = slot.getBoundingClientRect();
+        return { x: rect.x, y: rect.y, width: rect.width, height: rect.height };
+      })()`) as Rectangle | null
+      if (destroyed || mine !== generation || parent.isDestroyed()) return
+      if (zoom !== parent.webContents.getZoomFactor()) { invalidate(); return }
+      setBounds(previewBoundsFromSlot(slot, zoom, parent.getContentBounds()))
+      reportedMeasureFailure = false
+    } catch {
+      if (destroyed || mine !== generation || parent.isDestroyed()) return
+      setBounds({ x: 0, y: 0, width: 0, height: 0 })
+      if (!reportedMeasureFailure) console.error('artifact-preview-layout-unavailable')
+      reportedMeasureFailure = true
+    } finally {
+      measuring = false
+    }
+  }
+  const invalidate = (): void => {
+    generation += 1
+    setBounds({ x: 0, y: 0, width: 0, height: 0 })
+    void place()
+  }
+  // Electron's zoom-changed omits menu/programmatic zoom; sample while this view exists only.
+  const layoutTimer = setInterval(() => { void place() }, 150)
+  parent.on('resize', invalidate)
+  parent.webContents.on('zoom-changed', invalidate)
+  parent.webContents.on('did-navigate', invalidate)
   parent.contentView.addChildView(view)
+  void place()
+  const destroy = (): void => {
+    if (destroyed) return
+    destroyed = true
+    generation += 1
+    clearInterval(layoutTimer)
+    if (panelToken !== null) served.delete(panelToken)
+    panelToken = null
+    parent.off('resize', invalidate)
+    parent.off('closed', destroy)
+    if (!parent.webContents.isDestroyed()) {
+      parent.webContents.off('zoom-changed', invalidate)
+      parent.webContents.off('did-navigate', invalidate)
+    }
+    if (!parent.isDestroyed()) parent.contentView.removeChildView(view)
+    if (!view.webContents.isDestroyed()) view.webContents.close()
+  }
+  parent.on('closed', destroy)
   return {
     async load(input: PreviewLoad) {
+      if (destroyed) throw Object.assign(new Error('预览已关闭'), { code: 'artifact-preview-closed' })
       // One document at a time for THIS surface (ticket 044: the separate window keeps its own
       // token — both load the same prepared bytes, so the served entries never diverge).
       if (panelToken !== null) served.delete(panelToken)
@@ -167,18 +230,10 @@ export function createPreviewContainer(options: { readonly window: () => Browser
       served.set(panelToken, entry)
       await view.webContents.loadURL(`${PREVIEW_SCHEME}artifact/${panelToken}`)
     },
-    setExpanded(on: boolean) {
-      if (expanded === on) return
-      expanded = on
-      place()
+    setExpanded() {
+      invalidate()
     },
-    destroy() {
-      // Reclaim only this surface's document; the window's token (044) is its own to release.
-      if (panelToken !== null) served.delete(panelToken)
-      panelToken = null
-      parent.off('resize', place)
-      if (!parent.isDestroyed()) parent.contentView.removeChildView(view)
-      view.webContents.close()
-    },
+    destroy,
+
   }
 }

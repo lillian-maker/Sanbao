@@ -180,6 +180,10 @@
 
 ## P-07 · 一条事实多个家，只改了其中一处
 
+- **本次复发（2026-12-05，GUI-03-A2）**：新增默认按钮配色未同时维护高特异性hover文字；首页低特异性角色又被后序规则覆盖。字符串存在不能证明最终消费者接线。搜索状态和首页最终选择器各有Red→Green；`gate:sage-shell-quality`执行回归断言，真实Chromium矩阵另核对最终级联。证据见[实施记录](notes/implemented/surface/2026-12-05-theme-a2-scoped-paints.md)，不把受控组件检查称为全部实机可访问性通过。
+
+- **本次复发（2026-12-05，GUI-03-A1）**：主题resolver未消费深色CSS的最终覆盖；设置订阅又用旧快照把新system观测写回light。同一视觉事实分散在CSS、resolver与预览。现已共用深色角色决策，并将当次快照传入预览。真实CSS逐字节/逐角色对照与新快照Red→Green见[实施记录](notes/implemented/surface/2026-12-05-theme-a1-single-source.md)。`gate:sage-shell-quality`运行回归断言；受控实窗矩阵另列，不冒充门禁自动覆盖全部视觉。
+
 - **症状**：事实改对了，但改正只落在它所有出现位置中的一个；剩下的那些继续骗人。
 - **根因类**：同一条事实被复制到多处，而**没有一处是清单**。于是「改一处」在感觉上
   已经完成了任务，实际上只是修正了 N 分之一。
@@ -1902,3 +1906,10 @@
   的检查在门禁启动前响亮退出，ADR-0571 同批）。
 - **下一版默认动作**：新增门禁对象时同一次编辑完成三件事——注册进 `CHECKS`、登记进
   `SAGE_CHECK_NAMES`、跑一轮 quick 确认输出里出现它的名字（数分母，不只看出退出码）。
+
+## P-87 · renderer 仪器不含原生面：DOM 可见与可信事件不等于目标可操作
+
+- **症状**：纯 renderer 矩阵通过，但原生 WebContentsView 覆盖侧栏与退出控件；另一次可信窗口点击落到标题，探针仅检查 renderer 收到事件仍误判目标可点击。
+- **根因类**：P-02 与 P-52 同族。仪器采样范围窄于断言；CSS px、页面 zoom、内容区 DIP 与截图像素混用。
+- **已落地机制**：`gate:sage-shell-quality`（test 段跑 `artifact-window.spec.ts` 的 slot/zoom 转换、`preview-container-layout.spec.ts` 的菜单缩放/slot 消失/关闭清理、`product-app/preview-workface.spec.tsx` 的工作面与 Tab/焦点保留）。真实原生矩阵与窗口级目标接收方证据见 [实施记录](notes/implemented/surface/2026-12-05-preview-workface-geometry.md)，它是独立验收，不冒充自动 gate 覆盖。
+- **下一版默认动作**：跨 renderer 与原生视图的布局先统一坐标。目标 hit-test、完整可见矩形、窗口级事件与实际动作结果必须对应同一控件；不得仅凭 isTrusted、renderer 有事件或退出码 0 判绿。

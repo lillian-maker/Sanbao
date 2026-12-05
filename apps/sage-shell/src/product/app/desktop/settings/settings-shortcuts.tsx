@@ -5,6 +5,7 @@ import type { SettingsController } from './settings-controller.js'
 import { DESKTOP_COPY } from '../ui/copy-catalog.js'
 import { SHORTCUT_GROUPS, shortcutCommandFor } from './settings-observed.js'
 import { Kbd } from './display.js'
+import { Modal } from '../ui/dialog.js'
 import type { ShortcutBinding } from '../../../../appservice/contracts.js'
 
 function formatKeyCombo(event: React.KeyboardEvent): string | null {
@@ -33,10 +34,16 @@ function ShortcutEditModal({ title, onClose, writable = false, initialShortcut =
 }): ReactNode {
   const [recording, setRecording] = useState(false)
   const [draft, setDraft] = useState(initialShortcut)
-  return <div className="settings-modal-backdrop" role="presentation"
-    onKeyDown={event => {
+  return <Modal
+    onClose={onClose}
+    closeOnBackdrop={false}
+    label={title}
+    className="settings-modal"
+    backdropClassName="settings-modal-backdrop"
+    initialFocus={writable ? 'button[aria-label="按下新快捷键"]' : 'button[aria-label="取消修改"]'}>
+    <div className="settings-modal-content" onKeyDown={event => {
       if (event.nativeEvent.isComposing) return
-      if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); onClose(); return }
+      if (event.key === 'Escape') return
       if (!writable) return
       const combo = formatKeyCombo(event)
       if (combo !== null) {
@@ -46,7 +53,6 @@ function ShortcutEditModal({ title, onClose, writable = false, initialShortcut =
         setRecording(false)
       }
     }}>
-    <div className="settings-modal" role="dialog" aria-modal="true" aria-label={title}>
       <h3>{title}</h3>
       <p>按下包含 ⌘/Ctrl、⌃ 或 Option/Alt 的新组合键。Escape 可取消修改。</p>
       <button type="button" className="text-button" disabled={!writable} aria-label="按下新快捷键"
@@ -64,7 +70,7 @@ function ShortcutEditModal({ title, onClose, writable = false, initialShortcut =
           onClick={() => { if (writable && draft.trim() !== '') { onSave?.(draft.trim()); onClose() } }}>保存快捷键</button>
       </div>
     </div>
-  </div>
+  </Modal>
 }
 
 const SEND_SHORTCUT_OPTIONS = ['Enter', '⌘ Enter'] as const

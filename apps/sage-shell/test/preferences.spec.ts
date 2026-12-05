@@ -46,7 +46,7 @@ describe('the preference record', () => {
     const initial = store.snapshot(null)
     expect(initial.savedAt).toBeNull()
     expect(initial.requested).toEqual({
-      theme: 'system', language: 'zh', density: 'comfortable', fontStyle: 'sans',
+      theme: 'system', language: 'zh', density: 'follow', fontStyle: 'sans',
       contentWidth: 'standard', terminalTheme: 'follow', fileIcons: 'product', iconAppearance: 'system', style: 'sage',
     })
     // `system` with no observation is unresolved, not "light".
@@ -165,7 +165,7 @@ describe('the preference record', () => {
 
 describe('the preferences route', () => {
   const defaults = {
-    theme: 'system', language: 'zh', density: 'comfortable', fontStyle: 'sans',
+    theme: 'system', language: 'zh', density: 'follow', fontStyle: 'sans',
     contentWidth: 'standard', terminalTheme: 'follow', fileIcons: 'product', iconAppearance: 'system', style: 'sage',
   } as const
   it('accepts only the eight known keys and their known values, and answers unavailable-first when unwired', async () => {
@@ -185,7 +185,8 @@ describe('the preferences route', () => {
     // Each of the four new items takes its own patch on the same route.
     expect(await (await post(JSON.stringify({ fontStyle: 'serif', terminalTheme: 'manual' }))).json()).toMatchObject({ state: 'saved' })
     expect(await (await post(JSON.stringify({ contentWidth: 'wide', fileIcons: 'material', iconAppearance: 'dark' }))).json()).toMatchObject({ state: 'saved' })
-    expect(seen).toEqual(['{"theme":"dark"}', '{"fontStyle":"serif","terminalTheme":"manual"}', '{"contentWidth":"wide","fileIcons":"material","iconAppearance":"dark"}'])
+    expect(await (await post(JSON.stringify({ density: 'follow' }))).json()).toMatchObject({ state: 'saved' })
+    expect(seen).toEqual(['{"theme":"dark"}', '{"fontStyle":"serif","terminalTheme":"manual"}', '{"contentWidth":"wide","fileIcons":"material","iconAppearance":"dark"}', '{"density":"follow"}'])
 
     for (const body of [
       'not json', '{}',
@@ -324,7 +325,7 @@ describe('a record this build does not understand', () => {
     // Not adopted: the defaults come back and nothing claims it was saved.
     let snapshot = store.snapshot(false)
     expect(snapshot.requested).toEqual({
-      theme: 'system', language: 'zh', density: 'comfortable', fontStyle: 'sans',
+      theme: 'system', language: 'zh', density: 'follow', fontStyle: 'sans',
       contentWidth: 'standard', terminalTheme: 'follow', fileIcons: 'product', iconAppearance: 'system', style: 'sage',
     })
     expect(snapshot.savedAt).toBeNull()
