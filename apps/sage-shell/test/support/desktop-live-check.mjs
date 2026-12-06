@@ -38,7 +38,7 @@ const settingsSelectIds = {
 }
 const settingsChoiceLabels = {
   theme: { system: '跟随系统', light: '浅色', dark: '深色' },
-  density: { comfortable: '舒适', compact: '紧凑' },
+  density: { follow: '跟随风格', comfortable: '舒适', compact: '紧凑' },
 }
 // Write-shaped requests each phase may legitimately observe. The list is per phase on purpose: a
 // phase that does not drive a write path must not tolerate it.
@@ -184,7 +184,7 @@ function assertDevicePreferences(value) {
   assert.deepEqual(Object.keys(value.requested).sort(), ['contentWidth', 'density', 'fileIcons', 'fontStyle', 'iconAppearance', 'language', 'style', 'terminalTheme', 'theme'])
   assert.ok(['light', 'dark', 'system'].includes(value.requested.theme))
   assert.ok(['zh', 'en'].includes(value.requested.language))
-  assert.ok(['comfortable', 'compact'].includes(value.requested.density))
+  assert.ok(['follow', 'comfortable', 'compact'].includes(value.requested.density))
   assert.ok(['sans', 'serif'].includes(value.requested.fontStyle))
   assert.ok(['standard', 'wide'].includes(value.requested.contentWidth))
   assert.ok(['follow', 'manual'].includes(value.requested.terminalTheme))
@@ -203,7 +203,7 @@ async function settingsValues() {
     const themeLabel = checked('外观模式')?.textContent?.trim()
     values.theme = themeLabel === '跟随系统' ? 'system' : themeLabel === '浅色' ? 'light' : themeLabel === '深色' ? 'dark' : undefined
     const densityLabel = checked('界面密度')?.textContent?.trim()
-    values.density = densityLabel === '舒适' ? 'comfortable' : densityLabel === '紧凑' ? 'compact' : undefined
+    values.density = densityLabel === '跟随风格' ? 'follow' : densityLabel === '舒适' ? 'comfortable' : densityLabel === '紧凑' ? 'compact' : undefined
     values.style = checked('主题风格')?.querySelector('[data-preview-style]')?.getAttribute('data-preview-style') ?? undefined
     return values
   })()`)
@@ -576,8 +576,10 @@ try {
   assert.equal(evidence.reads.devicePreferences.status, 200)
   assertDevicePreferences(evidence.reads.devicePreferences.body)
   const requestedPreferences = evidence.reads.devicePreferences.body.requested
+  const effectiveDensity = evidence.reads.bootstrap.body.display.density
+  assert.equal(effectiveDensity, requestedPreferences.density === 'follow' ? 'comfortable' : requestedPreferences.density)
   await waitFor(`document.documentElement.dataset.sageThemeRequested === ${JSON.stringify(requestedPreferences.theme)}`)
-  await waitFor(`document.documentElement.dataset.sageDensity === ${JSON.stringify(requestedPreferences.density)}`)
+  await waitFor(`document.documentElement.dataset.sageDensity === ${JSON.stringify(effectiveDensity)}`)
   assert.equal(await evaluate('document.documentElement.dataset.sageThemeEffective'), evidence.reads.devicePreferences.body.effectiveTheme ?? 'unknown')
   await viewport(1440)
   await screenshot('desktop-home-1440-light.png')
@@ -610,7 +612,7 @@ try {
     const freshDefaults = {
       theme: 'system',
       language: 'zh',
-      density: 'comfortable',
+      density: 'follow',
       fontStyle: 'sans',
       contentWidth: 'standard',
       terminalTheme: 'follow',
@@ -621,7 +623,6 @@ try {
     const savedValues = {
       theme: 'dark',
       language: 'en',
-      density: 'compact',
       density: 'compact',
       fontStyle: 'serif',
       contentWidth: 'wide',
@@ -637,10 +638,11 @@ try {
     // effectiveTheme depends on it, so the reading is not reproducible without this fact.
     const systemDark = await evaluate(`matchMedia('(prefers-color-scheme: dark)').matches`)
     assert.equal(typeof systemDark, 'boolean')
-    // Pre-save capture: the same pane under the opposite media emulation and the fresh comfortable
-    // density. The post-save capture below is dark/compact, so the pair shows the persist transition.
+    // Pre-save capture: the same pane under the opposite media emulation and the fresh effective
+    // comfortable density (ADR-0619: requested=follow resolves to comfortable). The post-save
+    // capture below is dark/compact, so the pair shows the persist transition.
     const beforeSave = await captureSettingsGeometry('first-save-before', {
-      expectedDensity: freshDefaults.density,
+      expectedDensity: effectiveDensity,
       expectedValues: freshDefaults,
       theme: 'light',
       systemDark,
