@@ -481,6 +481,27 @@ function runPnpmDefaultInstall(profileDir: string): Promise<void> {
   })
 }
 
+const DEFAULT_INSTALL_CACHE_MAX_AGE_MS = 12 * 60 * 60 * 1000
+
+function isDefaultInstallCacheHealthy(cacheEntry: string): boolean {
+  const readyFile = join(cacheEntry, '.ready')
+  const cachedNodeModules = join(cacheEntry, 'node_modules')
+  try {
+    const readyStat = statSync(readyFile)
+    if (!readyStat.isFile()) return false
+    if (Date.now() - readyStat.mtimeMs > DEFAULT_INSTALL_CACHE_MAX_AGE_MS) return false
+    if (!statSync(cachedNodeModules).isDirectory()) return false
+    // macOS dirhelper evicts old regular files under $TMPDIR while leaving subdirectories intact.
+    // Verify critical manifests still exist as regular files before cloning from the cache.
+    const nodePtyDir = join(cachedNodeModules, 'node-pty')
+    if (existsSync(nodePtyDir) && !statSync(join(nodePtyDir, 'package.json')).isFile()) return false
+    if (!statSync(join(cachedNodeModules, '@deepseek-ai', 'cordis', 'package.json')).isFile()) return false
+    return true
+  } catch {
+    return false
+  }
+}
+
 export async function defaultInstall(profileDir: string): Promise<void> {
   const canApfsClone = process.platform === 'darwin' && !('mock' in spawn)
   const cacheKey = canApfsClone ? await computeDefaultInstallCacheKey(profileDir) : null
@@ -488,12 +509,16 @@ export async function defaultInstall(profileDir: string): Promise<void> {
   const cacheEntry = cacheRoot === null || cacheKey === null ? null : join(cacheRoot, cacheKey)
   const targetNodeModules = join(profileDir, 'node_modules')
 
-  if (cacheEntry !== null && existsSync(join(cacheEntry, '.ready')) && existsSync(join(cacheEntry, 'node_modules'))) {
-    await rm(targetNodeModules, { recursive: true, force: true })
-    if (await runCpClone(join(cacheEntry, 'node_modules'), targetNodeModules)) {
-      return
+  if (cacheEntry !== null && existsSync(cacheEntry)) {
+    if (isDefaultInstallCacheHealthy(cacheEntry)) {
+      await rm(targetNodeModules, { recursive: true, force: true })
+      if (await runCpClone(join(cacheEntry, 'node_modules'), targetNodeModules)) {
+        return
+      }
+      await rm(targetNodeModules, { recursive: true, force: true })
+    } else {
+      await rm(cacheEntry, { recursive: true, force: true }).catch(() => {})
     }
-    await rm(targetNodeModules, { recursive: true, force: true })
   }
 
   await runPnpmDefaultInstall(profileDir)
