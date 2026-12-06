@@ -5,7 +5,7 @@ module: security
 topic: mcp-tool-approval-gap
 status: stable
 created: 2026-12-04
-updated: 2026-12-04
+updated: 2026-12-06
 owner: self
 source: human+ai
 ---
@@ -52,8 +52,9 @@ BR-56 的「MCP 逐次调用审批腿」在真实环境实测无法通过：第�
 - `HOST_LIB_FILES` 与 `layout.spec` 已同步。
 - 凭证模板行补 `inject: ['credentials']`，修复带 Authorization 的连接器不挂载。
 - 真实模型回合验证：`kb_stats` / `kb_search` 通过 Sage 调用成功；BR-56 批准态写入并留调用日志，拒绝态零调用、受保护路径零写入。
+- 打包构建与实机验收（2026-12-06，`0.2.4` 公证版 `fa82b7623`、`Sage-0.2.4-arm64.dmg`）：`verify-mcp-build-capability.mjs` 4/4 检查通过（`inject`、host asker、`approval-relay` 父会话路由、分类器共享层路径）；日常根 `/Applications/Sage.app` 完成只读对照组零审批卡与 `br56-probe` 批准/拒绝两态实机验收，详见[0.2.4 打包 MCP 验收证据](../evidence/2026-12-06-mcp-prod-04-05-06-packaged-0.2.4.json)。
 
-MCP 保存的 renderer 超时仍是独立缺陷，未在本票修复。
+MCP 保存的 renderer 超时已按独立缺陷 `MCP-PROD-01`（`51effe9f3`）修复并合入 `0.2.4` 公证版。
 
 ## Tasks
 
@@ -74,5 +75,5 @@ MCP 保存的 renderer 超时仍是独立缺陷，未在本票修复。
 
 ## Consequences
 
-- BR-56 保持 blocked，依赖本票。
+- 本票已在 `0.2.4` 公证版完成构建门禁与批准/拒绝两态实机验收并收口，BR-56 的 MCP 逐次审批腿阻塞已解除；BR-56 整票因非 darwin 平台与 claude-code 方言字面 hook 残留继续维持 blocked。
 - 风险：若基座不支持逐次 ask，本票升级为架构级改动（Host 中间层 + 证据链重做）。

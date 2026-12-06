@@ -3,7 +3,7 @@ title: MCP 连接器生产可用性执行票据
 doc_type: workflow
 module: sage-shell
 topic: mcp-connector-prod-readiness
-status: proposed
+status: active
 created: 2026-12-06
 updated: 2026-12-06
 owner: self
@@ -13,7 +13,7 @@ source: human+ai
 # MCP 连接器生产可用性执行票据
 
 - 日期：2026-12-06
-- 状态：proposed（票据定义完成，尚未执行）。
+- 状态：active（`MCP-PROD-01`–`07` 已完成并验证，[0.2.4 打包 MCP 验收证据](../evidence/2026-12-06-mcp-prod-04-05-06-packaged-0.2.4.json)；`MCP-PROD-08`–`10` 部分进行中）。
 - 规格面：[MCP 连接器生产可用性规格](../specs/2026-12-06-mcp-connector-prod-readiness-spec.md)（下文简称「规格 §x」）。
 - 方案面：[MCP 连接器生产可用性方案](2026-12-06-mcp-connector-prod-readiness-plan.md)（下文简称「方案 §x」）。
 - 决策面：[ADR-0626](../adr/ADR-0626.md)。
@@ -24,16 +24,16 @@ source: human+ai
 
 | 票据 | 标题 | 状态 | 依赖 | 授权 |
 | --- | --- | --- | --- | --- |
-| MCP-PROD-01 | 修复保存回执超时 | open | 无 | 代码修改需用户确认 |
-| MCP-PROD-02 | 构建产物能力自检 | open | MCP-PROD-01 可并行 | 代码修改需用户确认 |
-| MCP-PROD-03 | 版本递增与重打包 | blocked | ADR-0626 签认、MCP-PROD-01/02、合并顺序 | 打包/公证需单独授权 |
-| MCP-PROD-04 | 日常根表单重建 | blocked | MCP-PROD-03 | 写入日常根需确认 |
-| MCP-PROD-05 | 只读真回合验收 | blocked | MCP-PROD-04 | 无 |
-| MCP-PROD-06 | 打包写审批两态验收 | blocked | MCP-PROD-04 | 无 |
-| MCP-PROD-07 | 账本与状态收口 | open | MCP-PROD-05/06 的结果 | 文档修改 |
+| MCP-PROD-01 | 修复保存回执超时 | done (`51effe9f3`, `0.2.4`) | 无 | 已授权并合入 `main` |
+| MCP-PROD-02 | 构建产物能力自检 | done (`5f6accfcb`, `0.2.4`) | MCP-PROD-01 可并行 | 已授权并合入 `main` |
+| MCP-PROD-03 | 版本递增与重打包 | done (`fa82b7623`/`f494001d8`, `Sage-0.2.4-arm64.dmg`) | ADR-0626 签认、MCP-PROD-01/02、合并顺序 | 已授权、双公证并推送 |
+| MCP-PROD-04 | 日常根表单重建 | done (`0.2.4` `/Applications/Sage.app` 实机通过) | MCP-PROD-03 | 已授权并实机验证 |
+| MCP-PROD-05 | 只读真回合验收 | done (`0.2.4` `/Applications/Sage.app` 实机通过) | MCP-PROD-04 | 无 |
+| MCP-PROD-06 | 打包写审批两态验收 | done (`0.2.4` `/Applications/Sage.app` 批准/拒绝两态通过) | MCP-PROD-04 | 证据已晋升 `docs/evidence/` |
+| MCP-PROD-07 | 账本与状态收口 | done (2026-12-06 收口 7 份文档并过门禁) | MCP-PROD-05/06 的结果 | 文档修改已执行 |
 | MCP-PROD-08 | CI 六项失败处置 | open | 无 | CI/依赖修改需确认 |
-| MCP-PROD-09 | 登录链收口与手机策略核实 | open | 打包构建 | 生产 Logto 查询只读 |
-| MCP-PROD-10 | 凭据托管与日常根清洁 | open | 无 | 删除/移动需确认 |
+| MCP-PROD-09 | 登录链收口与手机策略核实 | in_progress (`0.2.4` 打包正向及无手机绑定已实测) | 打包构建 | Logto 只读查询/负例待完成 |
+| MCP-PROD-10 | 凭据托管与日常根清洁 | in_progress (临时明文副本已清；日常根验证任务删除待确认) | 无 | 删除/移动需确认 |
 
 ---
 

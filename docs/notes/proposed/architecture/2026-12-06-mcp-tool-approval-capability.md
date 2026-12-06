@@ -15,7 +15,7 @@ source: human+ai
 - 对应缺陷：[DEF-MCP-01](../../../plans/2026-12-04-mcp-tool-approval-gap-ticket.md)。
 - 关联票据：BR-56（MCP 与 hooks 进程边界）。
 - 基线：Seed 运行时 `0.2.2-rc.5`；pin `697e7d782cbfc2b9e8fa0ac862ef26bba9ac1326`。
-- 状态：能力判定完成。实现与真实 E2E 已完成，见[接线记录](../../implemented/architecture/2026-12-06-mcp-tool-approval-wiring.md)。
+- 状态：能力判定完成。实现与隔离根 E2E 见[接线记录](../../implemented/architecture/2026-12-06-mcp-tool-approval-wiring.md)；`0.2.4` 公证版实机批准/拒绝两态验收已完成，详见[0.2.4 打包 MCP 验收证据](../../../evidence/2026-12-06-mcp-prod-04-05-06-packaged-0.2.4.json)。
 
 ## Problem
 
@@ -50,11 +50,11 @@ BR-56 的 MCP 逐次审批腿在真实环境未通过：第三方 stdio MCP 工�
 4. 修正 `src/main/extensions/mcp.ts:20-23,549` 的错误注释与 mountNote，避免继续声称逐次审批不存在或已存在。
 5. 新增 host 模块必须登记 `HOST_LIB_FILES`，否则 materialize 后运行期 import 失败。
 
-## 待签认策略
+## 待签认策略（已按默认实施，变更须另行签认）
 
-1. **触发范围**：只对 MCP 写工具 ask，还是对全部 MCP 工具 ask。推荐只对写工具；只读工具沿用现有 grant 与分类，减少弹卡噪音。
-2. **子代理会话**：relay 按 agent id 挂起，Sage 主界面只读 matter 绑定的主会话。子代理的 `mcp__*` ask 目前无法出现在主卡片。需要选择：路由到 `parentSessionId`，或在子代理内跳过并记录。推荐路由到父会话。
-3. **参数展示**：基座审批请求不带工具参数。卡片只能显示 toolName/callId/reason；参数需由 Sage 从 session log 的 `tool/call` 事件补。是否要求参数级确认需明确。
+1. **触发范围**：当前按推荐默认实施（只对 MCP 写工具 ask，只读工具沿用现有 grant 与分类）；若未来扩展为全量工具 ask，须另行签认。
+2. **子代理会话**：当前按推荐默认实施（MCP 子代理 `mcp__*` ask 路由至 `parentSessionId`，已接入 `approval-relay.ts` 并由 `verify-mcp-build-capability` 门禁覆盖）。
+3. **参数展示**：基座审批请求不带工具参数；当前卡片仅显示 toolName/callId/reason，已在 [ADR-0626](../../../adr/ADR-0626.md) D3 与 `0.2.4` 打包两态验收下按推荐默认通过；若未来要求参数级确认，须另行签认。
 
 ## Risks
 

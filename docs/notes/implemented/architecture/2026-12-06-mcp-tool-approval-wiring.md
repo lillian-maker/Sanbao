@@ -15,7 +15,7 @@ source: human+ai
 - 缺陷：[DEF-MCP-01](../../../plans/2026-12-04-mcp-tool-approval-gap-ticket.md)。
 - 能力判定：[MCP 工具逐次审批能力判定](../../proposed/architecture/2026-12-06-mcp-tool-approval-capability.md)。
 - 关联：BR-56 审批腿。
-- 状态：实现已落地；真实 MCP 回合 E2E 未运行。
+- 状态：实现已合入 `main` 并进入 `0.2.4` 公证版（`fa82b7623`、`Sage-0.2.4-arm64.dmg`）；隔离根 dev 与 `0.2.4` 打包日常根两态 E2E 均已通过，详见[0.2.4 打包 MCP 验收证据](../../../evidence/2026-12-06-mcp-prod-04-05-06-packaged-0.2.4.json)。
 
 ## Problem
 
@@ -75,12 +75,11 @@ source: human+ai
 
 ### 未运行
 
-- MCP 保存的 renderer 请求仍可能在 profile remint 完成前超时并显示 `mcp-store-unavailable`；主进程随后完成落盘，重启后挂载。这是独立缺陷，未在本片修复。
-- `gate:full` 未在本片后重跑；标准 gate 结果见提交记录。
-- 未提交、未推送、未打包。
+- `MCP-PROD-01` 保存超时对账已在 `51effe9f3` 修复并合入 `0.2.4`；本片及 `0.2.4` 打包链 `pnpm run gate:full`（`67/67`）已通过并推送至 `origin/main`（`f494001d8`）。
+- 本片实现范围已完整验收；非 darwin 平台支持仍在范围外。
 
 ## 后续
 
-1. 在具备 `DEEPSEEK_API_KEY` 与测试 MCP server 的环境跑 BR-56 两态。
-2. 批准分支断言服务端调用日志；拒绝分支断言零调用与受保护根零读写。
-3. 通过后把 DEF-MCP-01 置为 implemented，并解除 BR-56 审批腿阻塞。
+1. 已在 `0.2.4` 公证版 `/Applications/Sage.app` 完成只读 `kb_stats`/`kb_search`、表单重建保留 `inject` 与 BR-56 批准/拒绝两态实机验收。
+2. 已写入脱敏证据[0.2.4 打包 MCP 验收证据](../../../evidence/2026-12-06-mcp-prod-04-05-06-packaged-0.2.4.json)。
+3. `DEF-MCP-01` 已完成打包验收并收口，BR-56 的 MCP 逐次审批腿阻塞已解除（整票仍因非 darwin 与 claude-code 方言字面 hook 残留保持 blocked）。

@@ -5,7 +5,7 @@ module: product
 topic: login-state-not-pushed
 status: review
 created: 2026-12-04
-updated: 2026-12-04
+updated: 2026-12-06
 owner: self
 source: human+ai
 ---
@@ -60,3 +60,8 @@ source: human+ai
 
 1. 本缺陷不阻塞 BR-56；但会阻塞任何以界面为准的登录验收。
 2. 修复前，验收登录一律以 `/.sage/login` 回执与 Logto 日志为准，不以界面为准。
+
+## Verification Update（2026-12-06，0.2.4 打包版）
+
+- **打包 App 正向已验证**：`/Applications/Sage.app` `0.2.4` 公证版（`source.commit=fa82b7623`、包含 `1228b47f7` 收敛修复）在日常根完成真实生产 OIDC 登录。回调 `http://127.0.0.1:3000/callback` 完成后，界面自动离开 `S001` 进入主界面，CDP `/.sage/bootstrap` 实测 `auth.status: "signed-in"`、`desktopRead: "read"`、账号行显示「已登录」，且未出现“绑定手机”页面。详见[0.2.4 打包 MCP 验收证据](../evidence/2026-12-06-mcp-prod-04-05-06-packaged-0.2.4.json)。
+- **未运行范围**：本轮仅验证打包 App `0.2.4` 正向登录路径；dev 实例（`electron .`）同口径复验与登录失败负例分支未运行，故本票状态维持 `review`。

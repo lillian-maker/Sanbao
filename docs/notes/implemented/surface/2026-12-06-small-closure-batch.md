@@ -14,7 +14,7 @@ source: human+ai
 
 - 审计依据：[GUI-04-C4](2026-12-06-gui-04-c4-never-read-states.md)、[侧栏 S1](2026-12-06-gui-04-s1-sidebar-dialog-contract.md)、[侧栏 S2](2026-12-06-gui-04-s2-sidebar-menus.md)。
 - 盘点记录：本轮遗留盘点（用户 2026-12-06 选择「先做小收口」）。
-- 状态：LIM-02、LIM-03、LIM-05、LIM-06 与 UI-11 已实施。DEF-AUTH-01 未验收。
+- 状态：LIM-02、LIM-03、LIM-05、LIM-06 与 UI-11 已实施并随 `853a0872a` 合并入 `main`、打包入 `0.2.4` 公证版；DEF-AUTH-01 打包正向路径已在 `0.2.4` 验证（dev 态与失败负例未运行）。
 - 基线：`b2561211789af9466484b25f1a08f379a310f44f` 上的未提交工作树。
 
 ## Problem
@@ -85,10 +85,11 @@ source: human+ai
 
 ### 未运行
 
-DEF-AUTH-01 未验收。它需要真实账号完成 OIDC 登录，并在 dev 与打包 App 两态观察 3 秒内自动进入主界面；本会话没有账号授权与打包验收条件。
-
-`gate:full`、真实宿主与安装未运行。未提交、未推送、未打包。
+- 本批提交实现已随 `853a0872a` 合并入 `main` 并打包入 `0.2.4` 公证版（`f494001d8`，`pnpm run gate:full` 67/67 通过并已推送至 `origin/main`）。
+- `DEF-AUTH-01` 打包正向分支（`/Applications/Sage.app` `0.2.4` 日常根 OIDC 登录）已通过实机验证，见[0.2.4 打包 MCP 验收证据](../../../evidence/2026-12-06-mcp-prod-04-05-06-packaged-0.2.4.json)；`electron .` dev 态同口径复验与登录失败负例分支仍未运行。
+- 真实宿主安装侧（`install-dmg` 覆盖 `/Applications/Sage.app`）已由 `0.2.4` 批完成，桌面端全量历史 UI 矩阵回归仍在既有门禁边界内。
 
 ## 后续
 
-DEF-AUTH-01 需在具备账号与打包 App 的环境补验。LIM-04（任务菜单子列表方向键）仍需先定交互，不在本批。
+1. 在隔离 dev 根与负例环境补齐 `DEF-AUTH-01` 失败分支后，可把 `2026-12-04-login-state-not-pushed-ticket.md` 从 `review` 迁入终态。
+2. `LIM-04`（任务菜单子列表方向键）仍需先定交互，不在本批。
