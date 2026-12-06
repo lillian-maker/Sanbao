@@ -30,8 +30,11 @@ export default defineConfig({
   test: {
     environment: 'node',
     include: [...ELECTRON_SPECS],
-    // Real processes: no parallelism between files, and ample per-test budget.
-    fileParallelism: false,
+    // Every Electron spec runs against its own mktemp SAGE_ROOT and dynamic ports, while
+    // build-production-library.ts serializes builds via Atomics.wait + SHA-256 stamp.
+    // Bounded worker parallelism (4) keeps WindowServer load safe while cutting wall-clock 3-4x.
+    fileParallelism: true,
+    maxWorkers: 4,
     testTimeout: 240_000,
     hookTimeout: 240_000,
   },
