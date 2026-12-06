@@ -5,7 +5,7 @@ module: process
 topic: ci-macos-runner-and-docs-links
 status: stable
 created: 2026-12-06
-updated: 2026-12-06
+updated: 2026-12-07
 owner: self
 source: human+ai
 ---
@@ -44,5 +44,6 @@ GitHub Actions 上 `gate (quick)` 与 `gate (full)` 的失败来自三类可验�
 
 ## Consequences
 
-- 本地执行 `ci-workflow.test.mjs`、`docs-links.test.mjs` 与干净 checkout `git ls-files -z` 模拟均可立即验证 0 坏链与 workflow 契约通过；真实 GitHub runner 上的 L2/L3 验证需待本提交经用户确认推送至 `origin/main` 后观测实际运行结果，未完成前不得宣称远端 CI 已全绿。
+- 本地执行 `ci-workflow.test.mjs`、`docs-links.test.mjs` 与干净 checkout `git ls-files -z` 模拟均通过（0 坏链）。
+- 远端初跑 `47663590131`（提交 `10e1999ba`）中 `gate (full)` 67/67 + `--attest` 通过（`33m18s`），`gate (quick)` 主门禁 `17m16s` 通过（66/66）但在 `--attest` 复跑阶段因 `timeout-minutes: 30` 超时被取消。提交 `36e2ac140` 将 `quick.timeout-minutes` 调高至 `60` 并同步 `ci-workflow.test.mjs` 后，远端 `macos-15` Run `47669790481`（`https://github.com/zjgulai/Sanbao/actions/runs/47669790481`）双绿通过：`gate (quick)` `36m27s`（`66/66`、`checked=1416`、`failed=0`、`identical=true`）、`gate (full)` `35m41s`（`67/67`、`checked=1417`、`failed=0`、`sage-idle-render` `productFrames=0`、`identical=true`）。
 - 公开仓库在 GitHub 托管 `macos-15` 上免费运行，但受并发数与排队时间约束；若未来仓库转为私有，需按 10× 分钟倍率重新评估拆分成 `ubuntu-latest` portable + 按需 macOS host job。

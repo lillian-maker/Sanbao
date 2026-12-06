@@ -3,9 +3,9 @@ title: MCP 连接器生产可用性执行票据
 doc_type: workflow
 module: sage-shell
 topic: mcp-connector-prod-readiness
-status: active
+status: stable
 created: 2026-12-06
-updated: 2026-12-06
+updated: 2026-12-07
 owner: self
 source: human+ai
 ---
@@ -13,7 +13,7 @@ source: human+ai
 # MCP 连接器生产可用性执行票据
 
 - 日期：2026-12-06
-- 状态：in_progress（`MCP-PROD-01`–`07`、`09`–`10` 已完成，`0.2.4 打包 MCP 验收证据`（已归档）；`MCP-PROD-08` 本地修复与门禁已通过，待推送 `origin/main` 后观测远端 `macos-15` CI）。
+- 状态：done（2026-12-07，`MCP-PROD-01`–`10` 全部完成并验证：`0.2.4 打包 MCP 验收证据`（已归档），远端 `macos-15` CI Run `47669790481` 双绿通过）。
 - 规格面：`MCP 连接器生产可用性规格`（已归档）（下文简称「规格 §x」）。
 - 方案面：`MCP 连接器生产可用性方案`（已归档）（下文简称「方案 §x」）。
 - 决策面：[ADR-0626](../adr/ADR-0626.md)、[ADR-0627](../adr/ADR-0627.md)。
@@ -31,7 +31,7 @@ source: human+ai
 | MCP-PROD-05 | 只读真回合验收 | done (`0.2.4` `/Applications/Sage.app` 实机通过) | MCP-PROD-04 | 无 |
 | MCP-PROD-06 | 打包写审批两态验收 | done (`0.2.4` `/Applications/Sage.app` 批准/拒绝两态通过) | MCP-PROD-04 | 证据已晋升 `docs/evidence/` |
 | MCP-PROD-07 | 账本与状态收口 | done (2026-12-06 收口 7 份文档并过门禁) | MCP-PROD-05/06 的结果 | 文档修改已执行 |
-| MCP-PROD-08 | CI 六项失败处置 | in_progress（本地修法与门禁已过，待推送观测远端 `macos-15` CI） | 无 | 已确认切 `macos-15`、检出公开 `deepseek-harness` 与修 64 处坏链（[ADR-0627](../adr/ADR-0627.md)） |
+| MCP-PROD-08 | CI 六项失败处置 | done (`47669790481`, `36e2ac140` 远端 `macos-15` 双绿通过) | 无 | 已确认切 `macos-15`、检出公开 `deepseek-harness`、提升超时至 60m 与修 64 处坏链（[ADR-0627](../adr/ADR-0627.md)） |
 | MCP-PROD-09 | 登录链收口与手机策略核实 | done (2026-12-06 只读核实并回写 G3-SMS/G6/DEF-AUTH-01) | 打包构建 | 已确认保持生产 Logto 现状不改 |
 | MCP-PROD-10 | 凭据托管与日常根清洁 | done (2026-12-06 清理两份 `/tmp` 副本与 5 条验证事项) | 无 | 已授权并完成核对（保留 11 月历史事项与 KB） |
 
@@ -123,10 +123,11 @@ source: human+ai
   1. CI 环境结构（3 项）：干净 checkout 缺 `.gitignore` 忽略的公开基座 `deepseek-ai/deepseek-harness`（`pin-consistency`、`expert-registry-bundles`、`expert-registry-bundles-selftest`）。
   2. Linux 无头 runner 与依赖安装缺口（Quick 2 项 + Full 1 项）：`sage-assets-generated` 依赖 macOS `iconutil`/`sips`；[.github/workflows/gate.yml](../../.github/workflows/gate.yml) 仅判断根 `pnpm-lock.yaml` 而未安装 `apps/sage-shell` 与 `apps/sage-shell/seed` 依赖，且 `test`（51 项失败）/ `test:electron`（15 项失败，`apport 88%`）与 `sage-idle-render`（90 秒超时）依赖 `/usr/bin/sandbox-exec` 与真实 Electron GUI。并非单纯负载假红。
   3. 文档坏链（1 项，64 处）：10 份已跟踪 Markdown 文档含 64 条指向 `.gitignore` 目录（`tmp/` 53、`vendor/` 6、`drafts/` 5）的相对链接。
-- **已执行（2026-12-06，[ADR-0627](../adr/ADR-0627.md) / [过程记录](../notes/implemented/process/2026-12-06-ci-macos-runner-and-docs-links.md)）**：
+- **已执行（2026-12-06–2026-12-07，done，[ADR-0627](../adr/ADR-0627.md) / [过程记录](../notes/implemented/process/2026-12-06-ci-macos-runner-and-docs-links.md)）**：
   1. 10 份文档 64 处忽略目录链接全部改写为行内代码；干净 `git ls-files -z` 模拟 `docs-link-integrity` 64 → 0 违规，`docs-links.test.mjs` 11/11 通过。
   2. 公开仓库 `zjgulai/Sanbao` 经用户确认切至 `macos-15`；`quick` 与 `full` 增加 `actions/checkout@v7`（`persist-credentials: false`）检出公开 `deepseek-ai/deepseek-harness@b830ec950faba0a46dda564be3e2d854afed94f1`，并追加 `pnpm --dir apps/sage-shell install --frozen-lockfile` 与 `pnpm --dir apps/sage-shell/seed install --frozen-lockfile`；`ci-workflow.test.mjs` 31/31 通过；未删改或放宽任何门禁判据。
-- **验收边界**：本地门禁与干净 checkout 模拟已通过；远端 GitHub `macos-15` runner L3 实跑待本次提交推送 `origin/main` 后观测验证。
+  3. 远端初跑 `47663590131`（提交 `10e1999ba`）中 `gate (full)` 67/67 + `attest` 通过（`33m18s`），`gate (quick)` 门禁 66/66 通过但在 `--attest` 复跑时触发 30m 超时取消；提交 `36e2ac140` 将 `quick.timeout-minutes` 调高至 `60` 并同步 `ci-workflow.test.mjs` 变异匹配，复跑远端 `macos-15` CI Run `47669790481` 实现双绿：`gate (quick)` `36m27s` 通过（`66/66`、`checked=1416`、`failed=0`、`identical=true`），`gate (full)` `35m41s` 通过（`67/67`、`checked=1417`、`failed=0`、`sage-idle-render` `productFrames=0`、`identical=true`）。
+- **验收**：本机与远端 `macos-15` CI 双绿 L3 证据已完备（Run `47669790481`）。
 
 ## MCP-PROD-09 · 登录链收口与手机策略核实
 
