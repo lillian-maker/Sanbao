@@ -34,6 +34,13 @@ import { createAutomationScheduler, planAutomationTick } from '../src/main/domai
 import { createMainLogger } from '../src/main/observability/main-logger.js'
 import { wrapStateResponseWithEtag } from '../src/main/main-boot-resilience.js'
 import { DEFAULT_DISPLAY_PREFERENCE_VALUES } from '../src/appservice/contracts.js'
+import { createSessionEdits } from '../src/main/session/session-edits.js'
+import { createSessionTurnClose } from '../src/main/session/session-turn-close.js'
+import { createSessionControlCloseRecorder } from '../src/main/session/session-control-close.js'
+import { createSessionPromptAttemptStore } from '../src/main/session/session-prompt-attempt-store.js'
+import { encodeBusinessMatterEvents } from '../src/domain/business-matter-codec.js'
+import { openBusinessMatterEventStore } from '../src/persistence/business-matter-event-store.js'
+import { resolveSagePaths } from '../src/profile/paths.js'
 
 const tempDirs: string[] = []
 function makeTmp(prefix: string): string {
@@ -618,5 +625,172 @@ describe('TLA+ formal model regressions (P0/P1)', () => {
     expect(res3.status).toBe(200)
     expect(res3.headers.get('etag')).not.toBe(etag)
     expect(await res3.json()).toEqual({ runtime: 'ready', count: 2 })
+  })
+
+  it('Stage 4 P1 session-edits: LRU preserves active matters across 64-matter capacity and refused saves never evict', () => {
+    const dir = makeTmp('sage-edits-lru-')
+    let seq = 0
+    const store = createSessionEdits({
+      filePath: join(dir, 'edits.json'),
+      bindingsFile: join(dir, 'bindings.json'),
+      now: () => '2026-12-07T00:00:00.000Z',
+      nextId: () => String(++seq),
+      transcriptOf: (matterRef) => [{ role: 'user', text: `orig-${matterRef}`, source: 'echo', messageRef: 'msg-1' }],
+      send: async () => ({ state: 'accepted' }),
+      callBridge: async () => ({ ok: true, result: { records: [], hasMore: false } }),
+    })
+    for (let i = 1; i <= 64; i += 1) {
+      expect(store.save({ matterRef: `m:${i}`, messageRef: 'msg-1', text: `v1-${i}` }).state).toBe('saved')
+    }
+    // Touch m:1 so it becomes MRU; m:2 is now LRU.
+    expect(store.status('m:1').records).toHaveLength(1)
+    // A refused save for an unknown message must NOT evict any existing matter.
+    expect(store.save({ matterRef: 'm:unknown', messageRef: 'missing-msg', text: 'bad' })).toEqual({
+      state: 'refused',
+      code: 'edit-message-not-found',
+    })
+    expect(store.status('m:2').records).toHaveLength(1)
+    // Touch m:1 again so m:3 becomes LRU, then insert m:65.
+    expect(store.status('m:1').records).toHaveLength(1)
+    expect(store.save({ matterRef: 'm:65', messageRef: 'msg-1', text: 'v1-65' }).state).toBe('saved')
+    expect(store.status('m:1').records).toHaveLength(1)
+    expect(store.status('m:3').records).toHaveLength(0)
+    expect(store.status('m:65').records).toHaveLength(1)
+  })
+
+  it('Stage 4 P1 turn-close & control-close: wall-clock rollback clamps occurredAt instead of leaving attempt open', async () => {
+    const dir = makeTmp('sage-clock-clamp-')
+    const root = join(dir, 'Sage')
+    const home = join(dir, 'home')
+    mkdirSync(home, { mode: 0o700 })
+    mkdirSync(join(root, 'data', 'business-matter'), { mode: 0o700, recursive: true })
+    const paths = resolveSagePaths({ home, root, platform: process.platform })
+    const store = openBusinessMatterEventStore({
+      sagePaths: paths,
+      maxStreamEvents: 32,
+      maxPayloadBytes: 64 * 1024,
+      busyTimeoutMs: 75,
+      clock: () => '2026-12-07T00:00:00.000Z',
+    })
+    const seedMatter = (matterId: string, attemptId: string) => {
+      const m = startAttempt(sampleMatterWithEvidence(matterId), {
+        eventId: `${matterId}:a1`,
+        occurredAt: '2026-12-06T10:02:00.000Z',
+        attemptId,
+        revisionId: 'r1',
+        actionScopes: ['session.send'],
+        decisionIds: [],
+        executionSnapshot: {
+          provider: { identity: 'p', version: '1', digest: 'sha256:x' },
+          model: { identity: 'm', version: '1', digest: 'sha256:x' },
+          agent: { identity: 'a', version: '1', digest: 'sha256:x' },
+          preset: { identity: 'pr', version: '1', digest: 'sha256:x' },
+          capabilities: [],
+        },
+        compatibility: { outcome: 'equivalent', matrixId: 'urn:sage:compatibility-matrix:sha256:x', reason: 'ok' },
+        observedTurnEndEdge: null,
+      })
+      const res = store.append({
+        matterId,
+        expectedVersion: { kind: 'not-exists' },
+        appendId: `seed:${matterId}`,
+        events: encodeBusinessMatterEvents(m).map((e) => ({
+          matterId: e.matterId,
+          eventId: e.eventId,
+          eventType: e.eventType,
+          eventSchemaVersion: e.eventSchemaVersion,
+          occurredAt: e.occurredAt,
+          payloadBytes: e.payloadBytes.slice(),
+        })),
+      })
+      expect(res.kind).toBe('appended')
+    }
+    seedMatter('matter:clock-turn', 'attempt:clock-turn')
+    seedMatter('matter:clock-ctrl', 'attempt:clock-ctrl')
+    const attempts = createSessionPromptAttemptStore({ sagePaths: paths })
+    try {
+      // Clock stepped backward by 5 seconds (10:01:55Z < 10:02:00Z).
+      const turnClose = createSessionTurnClose({
+        attempts,
+        now: () => '2026-12-06T10:01:55.000Z',
+        readDurablePage: async () => ({
+          sessionId: 's1',
+          hasMore: false,
+          records: [
+            { type: 'event', event: { type: 'turn/start', seq: 1, data: { turn: 1 } } },
+            { type: 'event', event: { type: 'user/message', seq: 2, data: { role: 'user', source: { kind: 'user', rpcId: 'req-clock-turn' } } } },
+            { type: 'event', event: { type: 'assistant/message', seq: 3, data: { turn: 1, message: { content: [{ type: 'text', text: 'durable reply' }] } } } },
+            { type: 'event', event: { type: 'turn/end', seq: 4, data: { turn: 1, reason: { kind: 'completed' } } } },
+          ],
+        }),
+        readPersistedTurnEnd: async () => true,
+      })
+      await turnClose({ matterRef: 'matter:clock-turn', endKind: 'completed', edge: '4:completed' })
+      const loadedTurn = store.load('matter:clock-turn')
+      expect(loadedTurn.kind).toBe('loaded')
+      if (loadedTurn.kind === 'loaded') {
+        expect(projectBusinessMatter(loadedTurn.matter).activeAttemptId).toBeUndefined()
+        expect(loadedTurn.matter.events.at(-1)?.occurredAt).toBe('2026-12-06T10:02:00.000Z')
+      }
+
+      const controlClose = createSessionControlCloseRecorder({
+        attempts,
+        now: () => '2026-12-06T10:01:55.000Z',
+      })
+      await controlClose({ matterRef: 'matter:clock-ctrl', attemptId: 'attempt:clock-ctrl', outcome: { state: 'succeeded' } })
+      const loadedCtrl = store.load('matter:clock-ctrl')
+      expect(loadedCtrl.kind).toBe('loaded')
+      if (loadedCtrl.kind === 'loaded') {
+        expect(projectBusinessMatter(loadedCtrl.matter).activeAttemptId).toBeUndefined()
+        expect(loadedCtrl.matter.events.at(-1)?.occurredAt).toBe('2026-12-06T10:02:00.000Z')
+      }
+    } finally {
+      attempts.close()
+      store.close()
+    }
+  })
+
+  it('Stage 4 P1 session-channel: send() and stop() serialize per matter and re-check pause before dispatch', async () => {
+    const dir = makeTmp('sage-send-stop-race-')
+    let pendingId = 0
+    const pending = createPendingInputs({
+      pendingDir: join(dir, 'pending'),
+      now: () => '2026-12-07T00:00:00.000Z',
+      nextId: () => `p-${++pendingId}`,
+      randomKey: () => Buffer.alloc(32, 7),
+    })
+    const callOrder: string[] = []
+    let createGateResolve!: () => void
+    const createGate = new Promise<void>((resolve) => { createGateResolve = resolve })
+    const channel = createSessionChannel(async (endpoint) => {
+      callOrder.push(endpoint)
+      if (endpoint === 'session/create') {
+        await createGate
+        return { ok: true, result: { sessionId: 'sess-race-1' } }
+      }
+      if (endpoint === 'session/prompt') return { ok: true, result: { accepted: true } }
+      if (endpoint === 'session/cancel') return { ok: true, result: { cancelled: true } }
+      return { ok: true, result: {} }
+    }, {
+      bindingsFile: join(dir, 'bindings.json'),
+      now: () => '2026-12-07T00:00:00.000Z',
+      nextId: () => '1',
+      pending,
+      streamCall: async () => ({ ok: true, result: {} }),
+    })
+
+    // Start send(), then immediately invoke stop() while send() is suspended in session/create.
+    const sendPromise = channel.send({ matterRef: 'm:race', workspaceRoot: '/w', text: 'hello' })
+    const stopPromise = channel.stop({ matterRef: 'm:race' })
+    // External pause while send is mid-setup must prevent session/prompt from dispatching.
+    pending.pause('m:race')
+    createGateResolve()
+    const [sendOut, stopOut] = await Promise.all([sendPromise, stopPromise])
+    expect(sendOut.state).toBe('deferred')
+    expect(stopOut).toMatchObject({ state: 'stopped', paused: true })
+    // session/prompt MUST NOT have been called after pause!
+    expect(callOrder).not.toContain('session/prompt')
+    // session/cancel runs strictly AFTER session/create finished (serialized per matter).
+    expect(callOrder.slice(0, 2)).toEqual(['session/create', 'session/cancel'])
   })
 })

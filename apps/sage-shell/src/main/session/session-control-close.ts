@@ -50,7 +50,13 @@ export function createSessionControlCloseRecorder(
     try {
       const readMatter = options.attempts.readMatter(matterRef)
       if (readMatter === undefined || 'denied' in readMatter) return
-      const occurredAt = options.now()
+      const rawOccurredAt = options.now()
+      const lastOccurredAt = readMatter.matter.events.at(-1)?.occurredAt
+      const rawMs = Date.parse(rawOccurredAt)
+      const lastMs = lastOccurredAt === undefined ? Number.NaN : Date.parse(lastOccurredAt)
+      const occurredAt = lastOccurredAt !== undefined && Number.isFinite(rawMs) && Number.isFinite(lastMs) && rawMs < lastMs
+        ? lastOccurredAt
+        : rawOccurredAt
       const next = outcome.state === 'succeeded'
         ? succeedAttempt(readMatter.matter, {
             eventId: `attempt-succeeded:${attemptId}`,

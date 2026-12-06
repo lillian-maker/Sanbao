@@ -20,7 +20,7 @@ export { foldSessionFrames, turnEndError, turnEndKind, turnProcessView, turnStre
 import { writeAtomicJson0600 } from '../../persistence/atomic-json-store.js'
 
 import type { QueueItemOutcome, SessionChannelEntry, SessionChannelStatus, SessionControlOutcome, SessionReplyView, SessionSendOutcome } from '../../appservice/contracts.js'
-import { PendingStoreUnreadableError, type PendingInput, type PendingInputsStore } from './pending-inputs.js'
+import { PendingStoreUnreadableError, type PendingInputsStore } from './pending-inputs.js'
 import type { RuntimeEffectiveObservation } from '../../protocol.js'
 import type { SessionContextBindingsStore } from './context-bindings-store.js'
 import { readSessionBindings } from './session-bindings.js'
@@ -383,38 +383,52 @@ const ROUTE_UNUSABLE_CODES = new Set([
 
   const commandRuns = new Map<string, string>()
   const lastSentPresetByMatter = new Map<string, string>()
+  const matterControlTail = new Map<string, Promise<void>>()
+  const serializeMatterControl = <T>(matterRef: string, fn: () => Promise<T>): Promise<T> => {
+    const prev = matterControlTail.get(matterRef)
+    const next = (async (): Promise<T> => {
+      if (prev !== undefined) await prev
+      return await fn()
+    })()
+    const settle = (): void => { if (matterControlTail.get(matterRef) === tracked) matterControlTail.delete(matterRef) }
+    const tracked = next.then(settle, settle)
+    matterControlTail.set(matterRef, tracked)
+    return next
+  }
+  const deferIfPaused = (matterRef: string, text: string, hasAttachments: boolean) => {
+    if (deps.pending === undefined) return null
+    const pauseState = deps.pending.snapshot(matterRef)
+    if (pauseState.state === 'unreadable') return { state: 'refused' as const, code: pauseState.code }
+    if (!pauseState.paused) return null
+    if (hasAttachments) return { state: 'refused' as const, code: 'session-paused-attachments' }
+    try {
+      return { state: 'deferred' as const, itemId: deps.pending.enqueue(matterRef, text).itemId }
+    } catch (error) {
+      if (error instanceof PendingStoreUnreadableError) return { state: 'refused' as const, code: error.code }
+      throw error
+    }
+  }
+  const emptyRead = (state: 'unavailable' | 'no-session', code: string | null, pendingState: ReturnType<NonNullable<SessionChannelDeps['pending']>['snapshot']> | undefined): SessionChannelStatus => ({
+    state, sessionId: null, execution: 'idle', lastTurnEnd: null, lastTurnEndEdge: null,
+    turnProcess: turnProcessView(EMPTY_TURN_PROCESS), contextUsage: null,
+    reply: { text: null, endKind: null, failed: false, actions: [] }, transcript: [], turns: [],
+    reconciled: false, streamBroken: false, code, records: 0, unapplied: 0,
+    paused: pendingState?.state === 'read' ? pendingState.paused : false,
+    pending: (pendingState?.state === 'read' ? pendingState.items : []).map((item) => ({
+      itemId: item.itemId, text: item.text, state: item.state, note: item.note ?? null, editable: item.state === 'pending',
+    })),
+    queue: { state: 'no-session', occurrences: [], reason: null },
+  })
   return {
     ensureSession,
     commandOf: (requestId) => commandRuns.get(requestId),
     transcriptOf: (matterRef) => transcriptByMatter.get(matterRef) ?? [],
-    async send(input) {
+    send: (input) => serializeMatterControl(input.matterRef, async () => {
       const attachments = input.attachments ?? []
       if (input.text.length > MAX_TEXT) return { state: 'refused', code: 'session-text-invalid' }
       if (input.text.trim() === '' && attachments.length === 0) return { state: 'refused', code: 'session-text-invalid' }
-      // US-014/020: while paused the input never reaches the agent inbox — an inbox item can be
-      // consumed by a later turn, so the text stays in Sage's own record until an explicit resume.
-      // An attachment has no place in that text-only record: its receipt would expire with this run
-      // while the pending item outlives it, so a paused attachment send is refused, not half-kept.
-      if (deps.pending !== undefined) {
-        // The pause fact comes from the store's own read. An unreadable record is its own answer:
-        // neither "paused" nor "not paused" may be invented, and enqueueing into it would replace
-        // the file with an empty record.
-        const pauseState = deps.pending.snapshot(input.matterRef)
-        if (pauseState.state === 'unreadable') return { state: 'refused', code: pauseState.code }
-        if (pauseState.paused) {
-          if (attachments.length > 0) return { state: 'refused', code: 'session-paused-attachments' }
-          let item: PendingInput
-          try {
-            item = deps.pending.enqueue(input.matterRef, input.text)
-          } catch (error) {
-            // The record flipped unreadable between the snapshot above and this write: the store
-            // refused and preserved it, and that refusal is the route's answer.
-            if (error instanceof PendingStoreUnreadableError) return { state: 'refused', code: error.code }
-            throw error
-          }
-          return { state: 'deferred', itemId: item.itemId }
-        }
-      }
+      const earlyPaused = deferIfPaused(input.matterRef, input.text, attachments.length > 0)
+      if (earlyPaused !== null) return earlyPaused
       const requestedPreset = (input.agentPreset?.trim() || undefined) ?? input.text.match(/(?:推荐挂载专属技能包 \[|\[\s*@(?:preset|expert):)([a-z0-9-]+)\]/iu)?.[1]
       const preBindings = readBindings()
       const alreadyBound = preBindings.ok && preBindings.bindings[input.matterRef] !== undefined
@@ -449,6 +463,9 @@ const ROUTE_UNUSABLE_CODES = new Set([
       }
       const requestId = input.requestId ?? `req-${deps.nextId()}`
       const mode = input.mode === 'steer' ? 'steer' : 'queue'
+      // Re-check pause state right before Host dispatch in case pending.pause() ran externally during session setup.
+      const preDispatchPaused = deferIfPaused(input.matterRef, input.text, attachments.length > 0)
+      if (preDispatchPaused !== null) return preDispatchPaused
       // Batch C / T12: a `/`-prefixed line is a command invocation, not a prompt — the command
       // registry parses and settles it without sending text to the model (`command/done` is the
       // durable outcome the readout surfaces). Unknown names refuse by name, never fall through
@@ -487,64 +504,23 @@ const ROUTE_UNUSABLE_CODES = new Set([
       })
       if (echoes.length > MAX_ENTRIES) echoes.splice(0, echoes.length - MAX_ENTRIES)
       return { state: 'accepted', sessionId: session.sessionId, requestId, mode, ...presetReply }
-    },
+    }),
     async read(input) {
       const binding = readBindings()
       if (!binding.ok) {
         transcriptByMatter.delete(input.matterRef)
         setBoundedCache(toolResultsByMatter, input.matterRef, [])
-        const pendingState = deps.pending?.snapshot(input.matterRef)
-        return {
-          state: 'unavailable', sessionId: null, execution: 'idle', lastTurnEnd: null, lastTurnEndEdge: null,
-          turnProcess: turnProcessView(EMPTY_TURN_PROCESS), contextUsage: null,
-          reply: { text: null, endKind: null, failed: false, actions: [] }, transcript: [], turns: [],
-          reconciled: false, streamBroken: false, code: binding.code, records: 0, unapplied: 0,
-          paused: pendingState?.state === 'read' ? pendingState.paused : false,
-          pending: (pendingState?.state === 'read' ? pendingState.items : []).map((item) => ({
-            itemId: item.itemId, text: item.text, state: item.state, note: item.note ?? null, editable: item.state === 'pending',
-          })),
-          queue: { state: 'no-session', occurrences: [], reason: null },
-        }
+        return emptyRead('unavailable', binding.code, deps.pending?.snapshot(input.matterRef))
       }
       const sessionId = binding.bindings[input.matterRef]
       if (sessionId === undefined) {
-        // Nothing was ever sent for this matter: no session exists, and reading must not create one.
         setBoundedCache(toolResultsByMatter, input.matterRef, [])
-        // The paused fact has no second source in this repo: an unreadable store must be able to
-        // say so, so its code occupies the status's code slot and the boolean fields degrade to
-        // inert defaults instead of inventing "not paused, nothing queued".
         const pendingState = deps.pending?.snapshot(input.matterRef)
         if (unrecordedSessions.has(input.matterRef)) {
           transcriptByMatter.delete(input.matterRef)
-          return {
-            state: 'unavailable', sessionId: null, execution: 'idle', lastTurnEnd: null, lastTurnEndEdge: null,
-            turnProcess: turnProcessView(EMPTY_TURN_PROCESS), contextUsage: null,
-            reply: { text: null, endKind: null, failed: false, actions: [] }, transcript: [], turns: [],
-            reconciled: false, streamBroken: false,
-            code: pendingState?.state === 'unreadable' ? pendingState.code : 'session-binding-outcome-unknown',
-            records: 0, unapplied: 0,
-            paused: pendingState?.state === 'read' ? pendingState.paused : false,
-            pending: (pendingState?.state === 'read' ? pendingState.items : []).map((item) => ({
-              itemId: item.itemId, text: item.text, state: item.state, note: item.note ?? null, editable: item.state === 'pending',
-            })),
-            queue: { state: 'no-session' as const, occurrences: [], reason: null },
-          }
+          return emptyRead('unavailable', pendingState?.state === 'unreadable' ? pendingState.code : 'session-binding-outcome-unknown', pendingState)
         }
-        return {
-          state: 'no-session', sessionId: null, execution: 'idle', lastTurnEnd: null, lastTurnEndEdge: null,
-          turnProcess: turnProcessView(EMPTY_TURN_PROCESS),
-          contextUsage: null,
-          reply: { text: null, endKind: null, failed: false, actions: [] },
-          transcript: [], turns: [],
-          reconciled: false, streamBroken: false,
-          code: pendingState?.state === 'unreadable' ? pendingState.code : null,
-          records: 0, unapplied: 0,
-          paused: pendingState?.state === 'read' ? pendingState.paused : false,
-          pending: (pendingState?.state === 'read' ? pendingState.items : []).map((item) => ({
-            itemId: item.itemId, text: item.text, state: item.state, note: item.note ?? null, editable: item.state === 'pending',
-          })),
-          queue: { state: 'no-session' as const, occurrences: [], reason: null },
-        }
+        return emptyRead('no-session', pendingState?.state === 'unreadable' ? pendingState.code : null, pendingState)
       }
       const frames: unknown[] = []
       let streamBroken = false
@@ -863,7 +839,7 @@ const ROUTE_UNUSABLE_CODES = new Set([
         await new Promise((resolve) => setTimeout(resolve, 250))
       }
     },
-    async stop(input) {
+    stop: (input) => serializeMatterControl(input.matterRef, async () => {
       const pending = deps.pending
       const binding = readBindings()
       if (!binding.ok) return { state: 'refused', code: binding.code, paused: false, drained: [], consumed: [], dispatched: [] }
@@ -916,7 +892,7 @@ const ROUTE_UNUSABLE_CODES = new Set([
       }
       // No queue snapshot: nothing could be drained, and we say so instead of pretending otherwise.
       return { state: 'stopped', paused: true, drained: [], consumed: [], dispatched: [], code: queue.code }
-    },
+    }),
 
     async rename(input) {
       // C14 (ADR-0546 B3): local metadata write over the session's own title fact — the base

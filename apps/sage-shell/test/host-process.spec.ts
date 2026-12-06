@@ -201,6 +201,20 @@ describe('ShellHostProcess live snapshot', () => {
     expect(host.readSnapshot()).toBe(invalidated)
   })
 
+  it('rejects in-flight bridge calls immediately when post-ready runtime-invalidated arrives', async () => {
+    const { child, host } = await startReady()
+
+    const inflight = host.bridgeCall('session/page', [{ sessionId: 's1' }])
+    child.emit('message', { type: 'runtime-invalidated' })
+
+    await expect(inflight).rejects.toMatchObject({ code: 'bridge-host-lost' })
+    expect(host.readSnapshot()).toMatchObject({
+      kind: 'unavailable',
+      runtimeGeneration: 2,
+      reason: 'invalidated',
+    })
+  })
+
   it.each([
     ['fatal', (child: FakeChild) => { child.emit('message', { type: 'fatal', message: 'boom' }) }],
     ['disconnect', (child: FakeChild) => { child.connected = false; child.emit('disconnect') }],

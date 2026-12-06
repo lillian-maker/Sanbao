@@ -12909,7 +12909,7 @@
     {
       "id": "ADR-0368",
       "title": "ADR-0368 · 桌面首个事项创建——复用 draft 四步链，不新造接口",
-      "status": "proposed（实现已落地；ADR 状态待用户复核）",
+      "status": "accepted（2026-12-07，用户授权收口；实现与单测已落地）",
       "date": "2026-10-18",
       "decisions": [
         {
@@ -12942,7 +12942,7 @@
     {
       "id": "ADR-0369",
       "title": "ADR-0369 · 首个事项创建后自动绑定执行环境——复用 link/set-default/select",
-      "status": "proposed（实现已落地；ADR 状态待用户复核）",
+      "status": "accepted（2026-12-07，用户授权收口；实现与单测已落地）",
       "date": "2026-10-18",
       "decisions": [
         {
@@ -12975,7 +12975,7 @@
     {
       "id": "ADR-0370",
       "title": "ADR-0370 · stop/resume 真实 dispatch——front authority 闸门 + 既有 Host 控制端口",
-      "status": "proposed（实现已落地；ADR 状态待用户复核）",
+      "status": "accepted（2026-12-07，用户授权收口；front authority 闸门与单测已落地）",
       "date": "2026-10-18",
       "decisions": [
         {
@@ -13010,7 +13010,7 @@
     {
       "id": "ADR-0371",
       "title": "ADR-0371 · `SAGE_TRIAL_MODE`——未打包构建的试用身份与试用策略供给 seam",
-      "status": "**proposed**",
+      "status": "accepted（2026-12-07，用户授权收口；D3 路径由 ADR-0374 修订，D1 产物标记由 ADR-0429 修订）",
       "date": "2026-10-18",
       "decisions": [
         {
@@ -13084,7 +13084,7 @@
     {
       "id": "ADR-0372",
       "title": "ADR-0372 · Sage profile 装配仓内 surface 插件",
-      "status": "**proposed**",
+      "status": "superseded（2026-11-14 随 Tier E `packages/` 退役退出活动装配，profile 组装机制保留在 `apps/sage-shell/src/profile/layout.ts`）",
       "date": "2026-10-18",
       "decisions": [
         {
@@ -13144,7 +13144,7 @@
     {
       "id": "ADR-0373",
       "title": "ADR-0373 · 默认桌面退役首页 hero 文案——矩阵 adapt 语义优先于原产品品牌区",
-      "status": "proposed（实现已落地；ADR 状态待用户复核）",
+      "status": "accepted（2026-12-07，用户授权收口；实现与负向断言已落地）",
       "date": "2026-10-18",
       "decisions": [
         {
@@ -13177,7 +13177,7 @@
     {
       "id": "ADR-0374",
       "title": "ADR-0374 · trial 根边界——marker、fail closed 与 policy 隔离",
-      "status": "proposed（实现已落地，真机读数见 Note）",
+      "status": "accepted（2026-12-07，用户授权收口；根边界 marker 与 policy 隔离已落地）",
       "date": "2026-10-19",
       "decisions": [
         {
@@ -13235,7 +13235,7 @@
     {
       "id": "ADR-0375",
       "title": "ADR-0375 · runtime inventory readiness",
-      "status": "proposed（实现已落地，spec 绿；打包版实机读数待重产后补）",
+      "status": "accepted（2026-12-07，用户授权收口；readiness 三态转发与 spec 已落地）",
       "date": "2026-10-19",
       "decisions": [
         {
@@ -13550,7 +13550,7 @@
     {
       "id": "ADR-0382",
       "title": "ADR-0382 · applicationService 的 not-applicable 判据——按状态定义判，不按今天的实现判",
-      "status": "proposed（2026-10-21，待 owner 审）",
+      "status": "accepted（2026-12-07，用户授权收口；N/A 五条门槛持续生效）",
       "date": "2026-10-21",
       "decisions": [
         {
@@ -13609,7 +13609,7 @@
     {
       "id": "ADR-0383",
       "title": "ADR-0383 · applicationService 取证的五条判据与「什么不算证据」",
-      "status": "proposed（2026-10-21，待 owner 审）",
+      "status": "accepted（2026-12-07，用户授权收口；五条取证判据持续生效）",
       "date": "2026-10-21",
       "decisions": [
         {
@@ -22592,8 +22592,8 @@
     {
       "id": "ADR-0577",
       "title": "ADR-0577 原子写 bytes primitive 与 sealed/预序列化族归一",
-      "status": "",
-      "date": "",
+      "status": "accepted（2026-11-30）",
+      "date": "2026-11-30",
       "decisions": [
         {
           "id": "D1",
@@ -22639,8 +22639,8 @@
     {
       "id": "ADR-0578",
       "title": "ADR-0578 O_NOFOLLOW 硬化归一与 trial-root-marker 永久例外",
-      "status": "",
-      "date": "",
+      "status": "accepted（2026-11-30）",
+      "date": "2026-11-30",
       "decisions": [
         {
           "id": "D1",
@@ -22682,8 +22682,8 @@
     {
       "id": "ADR-0579",
       "title": "ADR-0579 原子写债务清空——raw/轮转写点归一与用户文件写回例外登记（AW-05）",
-      "status": "",
-      "date": "",
+      "status": "accepted（2026-11-30）",
+      "date": "2026-11-30",
       "decisions": [
         {
           "id": "D1",
@@ -22739,8 +22739,8 @@
     {
       "id": "ADR-0580",
       "title": "ADR-0580 数据文件路径收敛与 detector 盲点处置（AW-06a）",
-      "status": "",
-      "date": "",
+      "status": "accepted（2026-11-30）",
+      "date": "2026-11-30",
       "decisions": [
         {
           "id": "D1",
@@ -22797,8 +22797,8 @@
     {
       "id": "ADR-0581",
       "title": "ADR-0581 数据文件唯一写者登记与封闭写者集（AW-06b）",
-      "status": "",
-      "date": "",
+      "status": "accepted（2026-11-30）",
+      "date": "2026-11-30",
       "decisions": [
         {
           "id": "D1",
@@ -24635,7 +24635,7 @@
     {
       "id": "ADR-0625",
       "title": "ADR-0625 · Agent-facing 文本治理：机械化优先、记录不按 orphan 修剪、根指令剪枝须预注册盲测",
-      "status": "proposed（2026-12-06，待用户签认）",
+      "status": "accepted（2026-12-07，用户授权签认；D4 预注册盲测剪枝红线持续生效）",
       "date": "2026-12-06",
       "decisions": [
         {
@@ -24853,6 +24853,54 @@
           "constraints": [
             "不得弱化 dsh-app:// 隔离、CSP、CB1 调用方绑定、预览工作面几何约束或 ADR-0538/ADR-0539 签名公证契约",
             "Cordis 改造优先采用上游 RFC 与 pin 升级路径，禁止维护仓内私有分叉"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0630",
+      "title": "ADR-0630 · Phase 2 全链路改造：默认时尚主题、增量 FTS5 与门禁提速、内存实证、次级 TLA+ 与未决 ADR 收口",
+      "status": "accepted（2026-12-07，用户授权按 Stage 1–6 全权实施）",
+      "date": "2026-12-07",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "桌面默认显示风格设为 fashion-editorial（保留显式 sage 兼容），/.sage/state 启用 ETag 304 与退避唤醒，亮色时尚主题禁止将表面色 var(--sage-action) 用于前景字或选中环。",
+          "constraints": [
+            "显式保存 sage 的偏好不被覆盖",
+            "Chat 与设置页修改须通过真实 Electron 截图与 DESIGN.md 门禁"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "memory-recall.ts 使用 v3 按文档增量 FTS5 同步（以 \\u001f 作键分隔符），materialize.ts 使用 macOS APFS CoW 内容寻址缓存，所有加速不得弱化安全边界或测试断言。",
+          "constraints": [
+            "禁止在 SQLite TEXT 键内使用 NUL 字符",
+            "APFS 缓存在临时目录 pnpm shim 或测试 mock 下自动绕过"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "拒绝外置 /app.js（实测 +9.37 MB 回归）；ADR-0629 的内存决策以真实 vmmap -summary 数据为准（Host 53 席 83.5 MB，WKWebView 141.62 MB），严格 <= 100 MB 须按单独立项推进。",
+          "constraints": [
+            "不以纸面估算替代实机 vmmap 读数",
+            "ADR-0629 保持 proposed 状态直到独立实现立项"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "host-process 后置 runtime-invalidated 立即排空 pending/bridgePending，session-edits 维持 64 项 LRU，turn/control-close 在调用方钳位时钟回拨，session-channel 按 matter 串行化 send/stop 并由 6 套 TLC 2.19 TLA+ 模型验证。",
+          "constraints": [
+            "不得放宽 business-matter.ts 领域单调性断言",
+            "resume() 保持可被 stop() 打断，不与 stop() 共锁"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "已落地与生效治理的历史 ADR（0368..0371、0373..0375、0382、0383、0625）收口为 accepted，ADR-0372 标为 superseded，ADR-0500 与 ADR-0629 保持 proposed。",
+          "constraints": [
+            "不得实现 ADR-0500",
+            "ADR-0625 D4 盲测剪枝红线持续生效"
           ]
         }
       ]

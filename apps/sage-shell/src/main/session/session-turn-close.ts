@@ -242,7 +242,15 @@ export function createSessionTurnClose(options: SessionTurnCloseOptions): Sessio
       return false
     }
 
-    const occurredAt = options.now()
+    const rawOccurredAt = options.now()
+    const lastOccurredAt = readMatter.matter.events.at(-1)?.occurredAt
+    const rawMs = Date.parse(rawOccurredAt)
+    const lastMs = lastOccurredAt === undefined ? Number.NaN : Date.parse(lastOccurredAt)
+    // Clamp minor wall-clock rollbacks (NTP/sleep) to the last durable event timestamp so
+    // domain monotonicity never leaves an ended turn's attempt stuck open.
+    const occurredAt = lastOccurredAt !== undefined && Number.isFinite(rawMs) && Number.isFinite(lastMs) && rawMs < lastMs
+      ? lastOccurredAt
+      : rawOccurredAt
     let next
     try {
       next = SUCCESS_KINDS.has(endKind)

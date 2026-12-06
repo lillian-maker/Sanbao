@@ -40,7 +40,7 @@ const MAX_EDIT_TEXT = 16_384
 const MAX_TEXT_CHARS = 16_384
 const MAX_RECORDS = 16
 const MAX_VERSIONS = 16
-const MAX_MATTERS = 8
+const MAX_MATTERS = 64
 const PAGE_MESSAGES = 200
 
 /** Refusal codes that prove the prompt never left this process — everything else is `unknown`. */
@@ -132,6 +132,12 @@ export function createSessionEdits(deps: SessionEditsDeps): SessionEditsStore {
     }
   }
 
+  const touchMatter = (matterRef: string, records: EditRecord[]): EditRecord[] => {
+    matters.delete(matterRef)
+    matters.set(matterRef, records)
+    return records
+  }
+
   const recordsOf = (matterRef: string): EditRecord[] => {
     let records = matters.get(matterRef)
     if (records === undefined) {
@@ -141,6 +147,8 @@ export function createSessionEdits(deps: SessionEditsDeps): SessionEditsStore {
         const oldest = matters.keys().next().value as string
         matters.delete(oldest)
       }
+    } else {
+      touchMatter(matterRef, records)
     }
     return records
   }
@@ -168,18 +176,25 @@ export function createSessionEdits(deps: SessionEditsDeps): SessionEditsStore {
       const text = input.text.trim()
       if (text === '' || text.length > MAX_EDIT_TEXT) return { state: 'refused', code: 'edit-text-invalid' }
       if (input.messageRef === '' || input.messageRef.length > 160) return { state: 'refused', code: 'edit-message-invalid' }
+      const existing = matters.get(input.matterRef)
+      const hasExistingRecord = existing?.some((entry) => entry.messageRef === input.messageRef) === true
+      const transcriptRow = hasExistingRecord
+        ? undefined
+        : deps.transcriptOf(input.matterRef).find((entry) => entry.role === 'user' && entry.messageRef === input.messageRef)
+      if (!hasExistingRecord && transcriptRow === undefined) {
+        return { state: 'refused', code: 'edit-message-not-found' }
+      }
       const records = recordsOf(input.matterRef)
       const prevRecords = records.map((r) => ({ ...r, versions: r.versions.map((v) => ({ ...v })) }))
       let record = records.find((entry) => entry.messageRef === input.messageRef)
       if (record === undefined) {
         // US-185: the original text comes from the durable transcript row, once, and is immutable.
-        const row = deps.transcriptOf(input.matterRef).find((entry) => entry.role === 'user' && entry.messageRef === input.messageRef)
-        if (row === undefined) return { state: 'refused', code: 'edit-message-not-found' }
+        if (transcriptRow === undefined) return { state: 'refused', code: 'edit-message-not-found' }
         if (records.length >= MAX_RECORDS) records.shift()
         record = {
           editId: `edit-${deps.nextId()}`,
           messageRef: input.messageRef,
-          originalText: row.text.slice(0, MAX_TEXT_CHARS),
+          originalText: transcriptRow.text.slice(0, MAX_TEXT_CHARS),
           activeVersion: 0,
           versions: [],
         }
@@ -304,7 +319,9 @@ export function createSessionEdits(deps: SessionEditsDeps): SessionEditsStore {
     },
 
     status(matterRef) {
-      return { state: 'read', records: (matters.get(matterRef) ?? []).map(recordViewOf), code: null, at: deps.now() }
+      const records = matters.get(matterRef)
+      if (records !== undefined) touchMatter(matterRef, records)
+      return { state: 'read', records: (records ?? []).map(recordViewOf), code: null, at: deps.now() }
     },
   }
 }

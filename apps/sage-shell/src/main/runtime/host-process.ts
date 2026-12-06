@@ -544,7 +544,8 @@ export class ShellHostProcess {
           this.fail(new Error('sage shell: host runtime invalidated before ready'), 'invalidated')
           this.child?.kill('SIGTERM')
         } else {
-          this.invalidateSnapshot('invalidated')
+          // Drain all in-flight HTTP and bridge requests instead of leaving them hanging until timeout.
+          this.fail(new Error('sage shell: host runtime invalidated'), 'invalidated')
         }
         return
       case 'fatal':
