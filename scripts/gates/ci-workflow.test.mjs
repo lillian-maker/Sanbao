@@ -87,7 +87,7 @@ test('变异 2：full job 不再排除 PR → 判红', () => {
 })
 
 test('变异 3：删掉 timeout-minutes → 判红', () => {
-  expectRed('删掉 quick 的 timeout', (text) => text.replace(/^\s*timeout-minutes: 30$/m, ''), /timeout-minutes/)
+  expectRed('删掉 quick 的 timeout', (text) => text.replace(/^\s*timeout-minutes: \d+$/m, ''), /timeout-minutes/)
 })
 
 test('变异 4：删掉 attest 见证步骤 → 判红（ADR-0103 的回归）', () => {
