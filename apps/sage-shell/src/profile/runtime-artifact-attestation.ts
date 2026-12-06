@@ -663,6 +663,23 @@ async function scanPaths(profileDir: string, normalizeRoot: string): Promise<Sca
   const entries: InstalledArtifactEntryV1[] = []
   const installerMetadata: InstallerMetadataFileV1[] = []
 
+  const SCAN_CONCURRENCY = 24
+  async function runBounded<T>(items: readonly T[], worker: (item: T) => Promise<void>): Promise<void> {
+    if (items.length <= 1) {
+      for (const item of items) await worker(item)
+      return
+    }
+    let nextIdx = 0
+    const count = Math.min(SCAN_CONCURRENCY, items.length)
+    await Promise.all(Array.from({ length: count }, async () => {
+      while (nextIdx < items.length) {
+        const idx = nextIdx
+        nextIdx += 1
+        await worker(items[idx]!)
+      }
+    }))
+  }
+
   const visit = async (directory: string): Promise<void> => {
     const before = await lstat(directory, { bigint: true })
     if (before.isSymbolicLink() || !before.isDirectory()) {
@@ -686,9 +703,18 @@ async function scanPaths(profileDir: string, normalizeRoot: string): Promise<Sca
           `sage shell: installed artifact name is unsafe: ${JSON.stringify(name)}`,
         )
       }
+    }
+    const statList = new Array<BigIntStats>(namesBefore.length)
+    await runBounded(namesBefore.map((name, index) => ({ name, index })), async ({ name, index }) => {
+      statList[index] = await lstat(join(directory, name), { bigint: true })
+    })
+    const childDirs: string[] = []
+    const leafTasks: Array<{ readonly kind: 'file' | 'symlink'; readonly path: string; readonly artifactPath: string }> = []
+    for (let index = 0; index < namesBefore.length; index += 1) {
+      const name = namesBefore[index]!
       const path = join(directory, name)
       const artifactPath = portablePath(profileDir, path)
-      const entry = await lstat(path, { bigint: true })
+      const entry = statList[index]!
       if (AMBIENT_METADATA_NAMES.has(name)) {
         // Only a regular file may be tolerated. A directory or symlink wearing the same name is
         // a disguise attempt and stays a failure (ADR-0167 D7).
@@ -702,21 +728,11 @@ async function scanPaths(profileDir: string, normalizeRoot: string): Promise<Sca
       }
       observed.set(name, entry)
       if (entry.isDirectory()) {
-        await visit(path)
+        childDirs.push(path)
       } else if (entry.isFile()) {
-        const hashed = await hashRegularFile(path, normalizeRoot)
-        if (INSTALLER_METADATA_PATHS.has(artifactPath)) {
-          installerMetadata.push({ path: artifactPath, sha256: hashed.sha256 })
-        } else {
-          entries.push({
-            kind: 'file',
-            path: artifactPath,
-            sha256: hashed.sha256,
-            executable: hashed.executable,
-          })
-        }
+        leafTasks.push({ kind: 'file', path, artifactPath })
       } else if (entry.isSymbolicLink()) {
-        entries.push(await inspectSymlink(nodeModulesRoot, nodeModulesReal, path, artifactPath))
+        leafTasks.push({ kind: 'symlink', path, artifactPath })
       } else {
         throw new RuntimeArtifactAttestationError(
           'artifact-entry-unsupported',
@@ -724,6 +740,24 @@ async function scanPaths(profileDir: string, normalizeRoot: string): Promise<Sca
         )
       }
     }
+    await runBounded(leafTasks, async (task) => {
+      if (task.kind === 'file') {
+        const hashed = await hashRegularFile(task.path, normalizeRoot)
+        if (INSTALLER_METADATA_PATHS.has(task.artifactPath)) {
+          installerMetadata.push({ path: task.artifactPath, sha256: hashed.sha256 })
+        } else {
+          entries.push({
+            kind: 'file',
+            path: task.artifactPath,
+            sha256: hashed.sha256,
+            executable: hashed.executable,
+          })
+        }
+      } else {
+        entries.push(await inspectSymlink(nodeModulesRoot, nodeModulesReal, task.path, task.artifactPath))
+      }
+    })
+    await runBounded(childDirs, (childDir) => visit(childDir))
     const namesAfter = (await readdir(directory)).sort(compareCodeUnits)
     const subjectNamesAfter = namesAfter.filter((name) => !AMBIENT_METADATA_NAMES.has(name))
     const after = await lstat(directory, { bigint: true })
@@ -734,7 +768,7 @@ async function scanPaths(profileDir: string, normalizeRoot: string): Promise<Sca
         `sage shell: installed artifact directory changed while it was inspected: ${directory}`,
       )
     }
-    for (const [name, first] of observed) {
+    await runBounded([...observed.entries()], async ([name, first]) => {
       const again = await lstat(join(directory, name), { bigint: true })
       // A directory only has to keep its identity: its own stat moves whenever a child is
       // written, and the child is checked in its own turn. Files and symlinks keep the strict
@@ -746,7 +780,7 @@ async function scanPaths(profileDir: string, normalizeRoot: string): Promise<Sca
           `sage shell: installed artifact entry was replaced while the tree was inspected: ${portablePath(profileDir, join(directory, name))}`,
         )
       }
-    }
+    })
   }
 
   await visit(nodeModulesRoot)

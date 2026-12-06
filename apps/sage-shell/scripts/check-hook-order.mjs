@@ -90,7 +90,8 @@ const violations = []
 let components = 0
 for (const file of files) {
   const text = readFileSync(file, 'utf8')
-  const sourceFile = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX)
+  if (!text.includes('function') && !text.includes('=>')) continue
+  const sourceFile = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, false, ts.ScriptKind.TSX)
   const visit = (node) => {
     let candidate = null
     let name = null

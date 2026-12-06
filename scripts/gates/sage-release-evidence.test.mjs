@@ -1,12 +1,40 @@
 import assert from 'node:assert/strict'
-import test from 'node:test'
-import { mkdirSync, readFileSync, renameSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs'
+import test, { after } from 'node:test'
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { dirname, join, relative } from 'node:path'
 import { RELEASE_MANIFEST_PATH, promoteEvidence } from '../../packaging-sage/scripts/promote-evidence.mjs'
 import { sha256File } from '../../packaging-sage/scripts/lib.mjs'
 import { git, withEvidence, writeJson } from '../../packaging-sage/tests/support/release-evidence-fixture.mjs'
 import { withMutationFixture } from '../lib/mutation-fixture.mjs'
 import { checkSageReleaseEvidence } from './sage-release-evidence.mjs'
+
+let promotedTemplate = null
+async function ensurePromotedTemplate() {
+  if (promotedTemplate !== null) return promotedTemplate
+  const holder = mkdtempSync(join(tmpdir(), 'sage-release-ev-tpl-'))
+  await withEvidence((fixture) => {
+    const manifest = promoteEvidence({ repoRoot: fixture.repo, dmg: fixture.dmg, acceptance: fixture.acceptancePath })
+    git(fixture.repo, ['add', '--', 'docs/notes/implemented/packaging/evidence'])
+    git(fixture.repo, ['commit', '-qm', 'record fixture release evidence'])
+    const repoCopy = join(holder, 'repo')
+    cpSync(fixture.repo, repoCopy, { recursive: true })
+    promotedTemplate = {
+      holder,
+      repoCopy,
+      dmgRel: relative(fixture.repo, fixture.dmg),
+      acceptanceRel: relative(fixture.repo, fixture.acceptancePath),
+      manifest,
+    }
+  })
+  return promotedTemplate
+}
+after(() => {
+  if (promotedTemplate !== null) {
+    rmSync(promotedTemplate.holder, { recursive: true, force: true })
+    promotedTemplate = null
+  }
+})
 
 test('missing release manifest is a failure, never a skip', async () => {
   await withMutationFixture({ prefix: 'sage-release-missing-manifest' }, ({ repo }) => {
@@ -18,12 +46,20 @@ test('missing release manifest is a failure, never a skip', async () => {
 })
 
 async function withPromoted(callback) {
-  await withEvidence((fixture) => {
-    const manifest = promoteEvidence({ repoRoot: fixture.repo, dmg: fixture.dmg, acceptance: fixture.acceptancePath })
-    git(fixture.repo, ['add', '--', 'docs/notes/implemented/packaging/evidence'])
-    git(fixture.repo, ['commit', '-qm', 'record fixture release evidence'])
-    return callback({ ...fixture, manifest })
-  })
+  const tpl = await ensurePromotedTemplate()
+  const work = mkdtempSync(join(tmpdir(), 'sage-release-ev-case-'))
+  try {
+    const repo = join(work, 'repo')
+    cpSync(tpl.repoCopy, repo, { recursive: true })
+    return await callback({
+      repo,
+      dmg: join(repo, tpl.dmgRel),
+      acceptancePath: join(repo, tpl.acceptanceRel),
+      manifest: structuredClone(tpl.manifest),
+    })
+  } finally {
+    rmSync(work, { recursive: true, force: true })
+  }
 }
 
 test('verifies a recorded evidence chain without treating the ignored DMG as Git content', async () => {

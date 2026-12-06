@@ -32,7 +32,7 @@ import { DATA_FILES } from '../../persistence/data-files.js'
 export const RECALL_TOP_K = 5
 export const RECALL_BODY_LIMIT = 160
 const RECALL_TERM_LIMIT = 12
-const INDEX_SCHEMA_VERSION = '2'
+const INDEX_SCHEMA_VERSION = '3'
 const MAX_CACHED_HANDLES = 16
 
 export interface MemoryRecallHit {
@@ -76,12 +76,29 @@ interface CachedRecallHandle {
   readonly stmtIncCite: StatementSync
   readonly stmtReadCitesByBase: StatementSync
   readonly stmtClearCitesByBase: StatementSync
+  readonly stmtListSources: StatementSync
+  readonly stmtUpsertSource: StatementSync
+  readonly stmtDeleteSource: StatementSync
+  readonly stmtDocsBySource: StatementSync
+  readonly stmtInsertFts: StatementSync
+  readonly stmtDeleteFts: StatementSync
+  readonly stmtUpsertDoc: StatementSync
+  readonly stmtDeleteDoc: StatementSync
+  readonly stmtCountDocs: StatementSync
 }
 
 const handleCache = new Map<string, CachedRecallHandle>()
 const basesStatCache = new Map<string, {
   readonly indexStat: string
-  readonly bases: readonly { readonly baseId: string; readonly citationEnabled: boolean; readonly notebookPath: string }[]
+  readonly bases: readonly {
+    readonly baseId: string
+    readonly name: string
+    readonly scope: 'user' | 'workspace'
+    readonly workspaceRefs: readonly string[]
+    readonly citationEnabled: boolean
+    readonly notebookPath: string
+    readonly metaSig: string
+  }[]
 }>()
 
 function closeCachedHandle(root: string): void {
@@ -139,8 +156,27 @@ function statPart(filePath: string): string {
   }
 }
 
-/** Pure-stat corpus signature: caches parsed knowledge-base metadata keyed by index.json stat. */
-function computeCorpusStatSignature(root: string): string {
+interface CorpusSourceDescriptor {
+  readonly sourceKey: string
+  readonly statSig: string
+  readonly kind: 'memory' | 'graph' | 'kb'
+  readonly base?: {
+    readonly baseId: string
+    readonly name: string
+    readonly scope: 'user' | 'workspace'
+    readonly workspaceRefs: readonly string[]
+    readonly citationEnabled: boolean
+    readonly notebookPath: string
+  }
+}
+
+interface CorpusSnapshot {
+  readonly statSig: string
+  readonly sources: readonly CorpusSourceDescriptor[]
+}
+
+/** Pure-stat corpus snapshot: tracks per-source signatures so incremental FTS5 only reads changed sources. */
+function computeCorpusSnapshot(root: string): CorpusSnapshot {
   const memPart = statPart(memoryItemsPath(root))
   const idxPath = knowledgeBasesIndexPath(root)
   const idxPart = statPart(idxPath)
@@ -148,15 +184,29 @@ function computeCorpusStatSignature(root: string): string {
 
   let cached = basesStatCache.get(root)
   if (cached === undefined || cached.indexStat !== idxPart) {
-    const parsedBases: { baseId: string; citationEnabled: boolean; notebookPath: string }[] = []
+    const parsedBases: Array<{
+      readonly baseId: string
+      readonly name: string
+      readonly scope: 'user' | 'workspace'
+      readonly workspaceRefs: readonly string[]
+      readonly citationEnabled: boolean
+      readonly notebookPath: string
+      readonly metaSig: string
+    }> = []
     if (idxPart !== 'absent') {
       const bases = readKnowledgeBases(root)
       if (bases.state === 'read') {
         for (const base of bases.bases) {
+          const citationEnabled = base.citationEnabled !== false
+          const workspaceRefs = base.workspaceRefs.filter((ws) => ws.trim() !== '')
           parsedBases.push({
             baseId: base.baseId,
-            citationEnabled: base.citationEnabled !== false,
+            name: base.name,
+            scope: base.scope,
+            workspaceRefs,
+            citationEnabled,
             notebookPath: knowledgeNotebookPath(root, base.baseId),
+            metaSig: `${base.name}\u001f${base.scope}\u001f${workspaceRefs.join(',')}\u001f${citationEnabled ? '1' : '0'}`,
           })
         }
       }
@@ -169,80 +219,97 @@ function computeCorpusStatSignature(root: string): string {
     basesStatCache.set(root, cached)
   }
 
+  const sources: CorpusSourceDescriptor[] = [
+    { sourceKey: 'memory', statSig: memPart, kind: 'memory' },
+    { sourceKey: 'graph', statSig: graphPart, kind: 'graph' },
+  ]
   let sig = `${memPart}|${idxPart}|${graphPart}`
   for (const base of cached.bases) {
-    sig += `|${base.baseId}:${base.citationEnabled ? '1' : '0'}:${statPart(base.notebookPath)}`
+    const nbPart = statPart(base.notebookPath)
+    const baseSig = `${base.metaSig}\u001f${nbPart}`
+    sig += `|${base.baseId}:${base.citationEnabled ? '1' : '0'}:${nbPart}`
+    sources.push({ sourceKey: `kb:${base.baseId}`, statSig: baseSig, kind: 'kb', base })
   }
-  return sig
+  return { statSig: sig, sources }
 }
 
-function collectRows(root: string): RecallRow[] {
+function collectSourceRows(root: string, source: CorpusSourceDescriptor): RecallRow[] {
   const rows: RecallRow[] = []
-  const memory = readMemoryStore(root)
-  if (memory.state === 'read') {
-    for (const item of memory.items) {
-      rows.push({
-        kind: 'memory',
-        ref: item.memoryId,
-        label: MEMORY_CATEGORY_LABELS[item.category],
-        body: item.content,
-        at: item.updatedAt,
-        tokens: recallTerms(item.content).join(' '),
-        scopeKey: 'global',
-        baseId: '',
-      })
-    }
-  }
-  const bases = readKnowledgeBases(root)
-  if (bases.state === 'read') {
-    for (const base of bases.bases) {
-      if (base.citationEnabled === false) continue
-      const entries = readKnowledgeEntries(root, base.baseId)
-      if (entries === null) continue
-      const scopeKeys = base.scope === 'user'
-        ? ['global']
-        : base.workspaceRefs.filter((ws) => ws.trim() !== '').map((ws) => `ws:${ws}`)
-      if (scopeKeys.length === 0) continue
-      for (const entry of entries) {
-        if (entry.citationEnabled === false) continue
-        const tokens = recallTerms(`${base.name} ${entry.title} ${entry.content}`).join(' ')
-        for (const scopeKey of scopeKeys) {
-          rows.push({
-            kind: 'knowledge',
-            ref: entry.entryId,
-            label: base.name,
-            body: entry.content,
-            at: entry.createdAt,
-            tokens,
-            scopeKey,
-            baseId: base.baseId,
-          })
-        }
+  if (source.kind === 'memory') {
+    const memory = readMemoryStore(root)
+    if (memory.state === 'read') {
+      for (const item of memory.items) {
+        rows.push({
+          kind: 'memory',
+          ref: item.memoryId,
+          label: MEMORY_CATEGORY_LABELS[item.category],
+          body: item.content,
+          at: item.updatedAt,
+          tokens: recallTerms(item.content).join(' '),
+          scopeKey: 'global',
+          baseId: '',
+        })
       }
     }
+    return rows
   }
-  // A20: include active knowledge-graph business entity facts (`status === 'current'`)
-  // without loading edges, experts, flow runs, reviews, or playbook runs.
-  const entities = readGraphEntitiesOnly(root)
-  if (entities !== null) {
-    for (const entity of entities) {
-      if (entity.status !== 'current') continue
-      const activeFacts = entity.facts.filter((f) => f.status === 'current').map((f) => f.text).join('；')
-      const body = [entity.summary, activeFacts].filter((p): p is string => Boolean(p && p.trim() !== '')).join(' · ')
-      if (body === '') continue
+  if (source.kind === 'graph') {
+    const entities = readGraphEntitiesOnly(root)
+    if (entities !== null) {
+      for (const entity of entities) {
+        if (entity.status !== 'current') continue
+        const activeFacts = entity.facts.filter((f) => f.status === 'current').map((f) => f.text).join('；')
+        const body = [entity.summary, activeFacts].filter((p): p is string => Boolean(p && p.trim() !== '')).join(' · ')
+        if (body === '') continue
+        rows.push({
+          kind: 'knowledge',
+          ref: entity.entityId,
+          label: `图谱·${entity.title}`,
+          body,
+          at: entity.updatedAt,
+          tokens: recallTerms(`${entity.title} ${body}`).join(' '),
+          scopeKey: 'global',
+          baseId: '',
+        })
+      }
+    }
+    return rows
+  }
+  const base = source.base
+  if (base === undefined || !base.citationEnabled) return rows
+  const entries = readKnowledgeEntries(root, base.baseId)
+  if (entries === null) return rows
+  const scopeKeys = base.scope === 'user'
+    ? ['global']
+    : base.workspaceRefs.map((ws) => `ws:${ws}`)
+  if (scopeKeys.length === 0) return rows
+  for (const entry of entries) {
+    if (entry.citationEnabled === false) continue
+    const tokens = recallTerms(`${base.name} ${entry.title} ${entry.content}`).join(' ')
+    for (const scopeKey of scopeKeys) {
       rows.push({
         kind: 'knowledge',
-        ref: entity.entityId,
-        label: `图谱·${entity.title}`,
-        body,
-        at: entity.updatedAt,
-        tokens: recallTerms(`${entity.title} ${body}`).join(' '),
-        scopeKey: 'global',
-        baseId: '',
+        ref: entry.entryId,
+        label: base.name,
+        body: entry.content,
+        at: entry.createdAt,
+        tokens,
+        scopeKey,
+        baseId: base.baseId,
       })
     }
   }
   return rows
+}
+
+function rowDocKey(row: RecallRow): string {
+  return `${row.scopeKey}\u001f${row.kind}\u001f${row.ref}`
+}
+
+function rowContentHash(row: RecallRow): string {
+  return createHash('sha256')
+    .update(`${row.tokens}\u001f${row.label}\u001f${row.body}\u001f${row.at}\u001f${row.baseId}`)
+    .digest('hex')
 }
 
 const SCHEMA = [
@@ -257,6 +324,17 @@ const SCHEMA = [
     scope_key UNINDEXED,
     base_id UNINDEXED
   )`,
+  `CREATE TABLE IF NOT EXISTS recall_sources (
+    source_key TEXT PRIMARY KEY,
+    stat_sig TEXT NOT NULL
+  )`,
+  `CREATE TABLE IF NOT EXISTS recall_docs (
+    doc_key TEXT PRIMARY KEY,
+    source_key TEXT NOT NULL,
+    content_hash TEXT NOT NULL,
+    fts_rowid INTEGER NOT NULL
+  )`,
+  'CREATE INDEX IF NOT EXISTS idx_recall_docs_source ON recall_docs(source_key)',
   `CREATE TABLE IF NOT EXISTS recall_citations (
     base_id TEXT NOT NULL,
     entry_id TEXT NOT NULL,
@@ -302,6 +380,15 @@ function openAndCacheHandle(root: string, file: string): CachedRecallHandle | nu
         stmtIncCite: db.prepare('INSERT INTO recall_citations (base_id, entry_id, delta) VALUES (?, ?, 1) ON CONFLICT(base_id, entry_id) DO UPDATE SET delta = delta + 1'),
         stmtReadCitesByBase: db.prepare('SELECT entry_id, delta FROM recall_citations WHERE base_id = ?'),
         stmtClearCitesByBase: db.prepare('DELETE FROM recall_citations WHERE base_id = ?'),
+        stmtListSources: db.prepare('SELECT source_key, stat_sig FROM recall_sources'),
+        stmtUpsertSource: db.prepare('INSERT OR REPLACE INTO recall_sources (source_key, stat_sig) VALUES (?, ?)'),
+        stmtDeleteSource: db.prepare('DELETE FROM recall_sources WHERE source_key = ?'),
+        stmtDocsBySource: db.prepare('SELECT doc_key, content_hash, fts_rowid FROM recall_docs WHERE source_key = ?'),
+        stmtInsertFts: db.prepare('INSERT INTO recall (tokens, kind, ref, label, body, at, scope_key, base_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'),
+        stmtDeleteFts: db.prepare('DELETE FROM recall WHERE rowid = ?'),
+        stmtUpsertDoc: db.prepare('INSERT OR REPLACE INTO recall_docs (doc_key, source_key, content_hash, fts_rowid) VALUES (?, ?, ?, ?)'),
+        stmtDeleteDoc: db.prepare('DELETE FROM recall_docs WHERE doc_key = ?'),
+        stmtCountDocs: db.prepare('SELECT COUNT(*) AS n FROM recall_docs'),
       }
       handleCache.set(root, handle)
       return handle
@@ -368,23 +455,97 @@ registerKnowledgeCitationDeltaPort({
   },
 })
 
-function rebuild(handle: CachedRecallHandle, rows: readonly RecallRow[], digest: string, statSig: string): void {
-  const { db } = handle
-  runSql(db, 'BEGIN IMMEDIATE')
-  try {
-    runSql(db, 'DELETE FROM recall')
-    const insert = db.prepare('INSERT INTO recall (tokens, kind, ref, label, body, at, scope_key, base_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
-    for (const row of rows) {
-      insert.run(row.tokens, row.kind, row.ref, row.label, row.body, row.at, row.scopeKey, row.baseId)
+/** Incremental O(Δ) FTS5 delta sync: reads only sources whose stat signature changed and updates only added/modified/removed docs. */
+function syncIncremental(root: string, handle: CachedRecallHandle, snapshot: CorpusSnapshot): number {
+  const storedSources = new Map<string, string>()
+  for (const row of handle.stmtListSources.all() as Array<{ source_key?: string; stat_sig?: string }>) {
+    if (typeof row.source_key === 'string' && typeof row.stat_sig === 'string') {
+      storedSources.set(row.source_key, row.stat_sig)
     }
+  }
+  const activeKeys = new Set(snapshot.sources.map((s) => s.sourceKey))
+  const removedSources: string[] = []
+  for (const key of storedSources.keys()) {
+    if (!activeKeys.has(key)) removedSources.push(key)
+  }
+  const changedSources = snapshot.sources.filter((s) => storedSources.get(s.sourceKey) !== s.statSig)
+
+  if (removedSources.length === 0 && changedSources.length === 0) {
     handle.stmtSetMeta.run('schema_version', INDEX_SCHEMA_VERSION)
-    handle.stmtSetMeta.run('digest', digest)
-    handle.stmtSetMeta.run('stat_sig', statSig)
-    runSql(db, 'COMMIT')
-    handle.lastVerifiedStatSig = statSig
-    handle.queryCache.clear()
+    handle.stmtSetMeta.run('stat_sig', snapshot.statSig)
+    handle.lastVerifiedStatSig = snapshot.statSig
+    const countRow = handle.stmtCountDocs.get() as { n?: number } | undefined
+    return countRow?.n ?? 0
+  }
+
+  // Read changed sources outside the write transaction so SQLite write lock stays minimal.
+  const collected = changedSources.map((source) => ({
+    source,
+    rows: collectSourceRows(root, source),
+  }))
+
+  let mutated = false
+  runSql(handle.db, 'BEGIN IMMEDIATE')
+  try {
+    for (const sourceKey of removedSources) {
+      const existingDocs = handle.stmtDocsBySource.all(sourceKey) as Array<{ doc_key: string; fts_rowid: number }>
+      for (const doc of existingDocs) {
+        handle.stmtDeleteFts.run(doc.fts_rowid)
+        handle.stmtDeleteDoc.run(doc.doc_key)
+        mutated = true
+      }
+      handle.stmtDeleteSource.run(sourceKey)
+    }
+
+    for (const { source, rows } of collected) {
+      const existingMap = new Map<string, { contentHash: string; ftsRowid: number }>()
+      for (const doc of handle.stmtDocsBySource.all(source.sourceKey) as Array<{ doc_key: string; content_hash: string; fts_rowid: number }>) {
+        existingMap.set(doc.doc_key, { contentHash: doc.content_hash, ftsRowid: doc.fts_rowid })
+      }
+      const seenKeys = new Set<string>()
+      for (const row of rows) {
+        const docKey = rowDocKey(row)
+        if (seenKeys.has(docKey)) continue
+        seenKeys.add(docKey)
+        const contentHash = rowContentHash(row)
+        const prev = existingMap.get(docKey)
+        if (prev !== undefined && prev.contentHash === contentHash) continue
+        if (prev !== undefined) {
+          handle.stmtDeleteFts.run(prev.ftsRowid)
+        }
+        const inserted = handle.stmtInsertFts.run(
+          row.tokens,
+          row.kind,
+          row.ref,
+          row.label,
+          row.body,
+          row.at,
+          row.scopeKey,
+          row.baseId,
+        )
+        handle.stmtUpsertDoc.run(docKey, source.sourceKey, contentHash, Number(inserted.lastInsertRowid))
+        mutated = true
+      }
+      for (const [docKey, prev] of existingMap) {
+        if (!seenKeys.has(docKey)) {
+          handle.stmtDeleteFts.run(prev.ftsRowid)
+          handle.stmtDeleteDoc.run(docKey)
+          mutated = true
+        }
+      }
+      handle.stmtUpsertSource.run(source.sourceKey, source.statSig)
+    }
+
+    handle.stmtSetMeta.run('schema_version', INDEX_SCHEMA_VERSION)
+    handle.stmtSetMeta.run('stat_sig', snapshot.statSig)
+    const countRow = handle.stmtCountDocs.get() as { n?: number } | undefined
+    const totalDocs = countRow?.n ?? 0
+    runSql(handle.db, 'COMMIT')
+    handle.lastVerifiedStatSig = snapshot.statSig
+    if (mutated) handle.queryCache.clear()
+    return totalDocs
   } catch (error) {
-    try { runSql(db, 'ROLLBACK') } catch { /* transaction already gone */ }
+    try { runSql(handle.db, 'ROLLBACK') } catch { /* transaction already gone */ }
     throw error
   }
 }
@@ -394,7 +555,8 @@ export function recallMemory(root: string, query: string, limit = RECALL_TOP_K, 
   if (terms.length === 0) return { state: 'ok', hits: [] }
 
   const indexFile = recallIndexPath(root)
-  const statSig = computeCorpusStatSignature(root)
+  const snapshot = computeCorpusSnapshot(root)
+  const statSig = snapshot.statSig
 
   // Hot fast path: live cached WAL handle + unchanged stat signature = zero open/DDL/JSON/hash.
   let handle = getCachedHandleIfLive(root, indexFile)
@@ -409,17 +571,10 @@ export function recallMemory(root: string, query: string, limit = RECALL_TOP_K, 
         if (storedStat?.v === statSig) {
           handle.lastVerifiedStatSig = statSig
         } else {
-          const rows = collectRows(root)
-          if (rows.length === 0) {
+          const totalDocs = syncIncremental(root, handle, snapshot)
+          if (totalDocs === 0) {
             forgetRecallIndex(root)
             return { state: 'ok', hits: [] }
-          }
-          const digest = createHash('sha256').update(JSON.stringify(rows.map((r) => [r.scopeKey, r.kind, r.ref, r.label, r.body]))).digest('hex')
-          const storedDigest = handle.stmtGetMeta.get('digest') as { v?: string } | undefined
-          if (storedDigest?.v !== digest) rebuild(handle, rows, digest, statSig)
-          else {
-            handle.stmtSetMeta.run('stat_sig', statSig)
-            handle.lastVerifiedStatSig = statSig
           }
         }
       } catch {
@@ -430,16 +585,19 @@ export function recallMemory(root: string, query: string, limit = RECALL_TOP_K, 
   }
 
   if (handle === null) {
-    const rows = collectRows(root)
-    if (rows.length === 0) {
+    const hasAnySourceData = snapshot.sources.some((s) => s.statSig !== 'absent' && !s.statSig.endsWith('\u001fabsent'))
+    if (!hasAnySourceData) {
       forgetRecallIndex(root)
       return { state: 'ok', hits: [] }
     }
     handle = openAndCacheHandle(root, indexFile)
     if (handle === null) return { state: 'unavailable' }
     try {
-      const digest = createHash('sha256').update(JSON.stringify(rows.map((r) => [r.scopeKey, r.kind, r.ref, r.label, r.body]))).digest('hex')
-      rebuild(handle, rows, digest, statSig)
+      const totalDocs = syncIncremental(root, handle, snapshot)
+      if (totalDocs === 0) {
+        forgetRecallIndex(root)
+        return { state: 'ok', hits: [] }
+      }
     } catch {
       closeCachedHandle(root)
       return { state: 'unavailable' }

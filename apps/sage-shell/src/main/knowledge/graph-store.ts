@@ -206,9 +206,13 @@ export function mutateGraphStore(root: string, request: GraphWriteRequest): Grap
   const edgeIds = new Set(current.edges.map((edge) => edge.edgeId))
   const entityById = new Map(current.entities.map((entity) => [entity.entityId, entity]))
 
-  const persist = (entities: readonly GraphEntityRecord[], edges: readonly GraphEdgeRecord[]): GraphWriteOutcome | null => {
-    if (entities.length > MAX_ENTITIES || edges.length > MAX_EDGES) return reject('graph-capacity-exceeded', '图谱实体或边数量超出上限。')
+  const persistEntities = (entities: readonly GraphEntityRecord[]): GraphWriteOutcome | null => {
+    if (entities.length > MAX_ENTITIES) return reject('graph-capacity-exceeded', '图谱实体或边数量超出上限。')
     if (!writeEnvelope(graphEntitiesPath(root), GRAPH_ENTITIES_SCHEMA, entities)) return { state: 'unavailable' }
+    return null
+  }
+  const persistEdges = (edges: readonly GraphEdgeRecord[]): GraphWriteOutcome | null => {
+    if (edges.length > MAX_EDGES) return reject('graph-capacity-exceeded', '图谱实体或边数量超出上限。')
     if (!writeEnvelope(graphEdgesPath(root), GRAPH_EDGES_SCHEMA, edges)) return { state: 'unavailable' }
     return null
   }
@@ -227,7 +231,7 @@ export function mutateGraphStore(root: string, request: GraphWriteRequest): Grap
         createdAt: now,
         updatedAt: now,
       }
-      const failure = persist([...current.entities, entity], current.edges)
+      const failure = persistEntities([...current.entities, entity])
       return failure ?? { state: 'saved', entity: 'entity', id: entityId, savedAt: now }
     }
     case 'entity-update': {
@@ -241,7 +245,7 @@ export function mutateGraphStore(root: string, request: GraphWriteRequest): Grap
         ...(request.facts === undefined ? {} : { facts: request.facts.map(normalizeFactDraft) }),
         updatedAt: now,
       }
-      const failure = persist(current.entities.map((entity) => entity.entityId === request.entityId ? updated : entity), current.edges)
+      const failure = persistEntities(current.entities.map((entity) => entity.entityId === request.entityId ? updated : entity))
       return failure ?? { state: 'saved', entity: 'entity', id: request.entityId, savedAt: now }
     }
     case 'entity-remove': {
@@ -249,7 +253,7 @@ export function mutateGraphStore(root: string, request: GraphWriteRequest): Grap
       if (current.edges.some((edge) => edge.fromId === request.entityId || edge.toId === request.entityId)) {
         return reject('entity-in-use', '该实体仍被关系引用，请先删除相关边。')
       }
-      const failure = persist(current.entities.filter((entity) => entity.entityId !== request.entityId), current.edges)
+      const failure = persistEntities(current.entities.filter((entity) => entity.entityId !== request.entityId))
       return failure ?? { state: 'saved', entity: 'entity', id: request.entityId, savedAt: now }
     }
     case 'edge-create': {
@@ -262,12 +266,12 @@ export function mutateGraphStore(root: string, request: GraphWriteRequest): Grap
       }
       const edgeId = mintId('GEDG', edgeIds)
       const edge: GraphEdgeRecord = { edgeId, fromId: request.fromId, toId: request.toId, kind: request.edgeKind, createdAt: now }
-      const failure = persist(current.entities, [...current.edges, edge])
+      const failure = persistEdges([...current.edges, edge])
       return failure ?? { state: 'saved', entity: 'edge', id: edgeId, savedAt: now }
     }
     case 'edge-remove': {
       if (!edgeIds.has(request.edgeId)) return reject('edge-not-found', '图谱关系不存在。')
-      const failure = persist(current.entities, current.edges.filter((edge) => edge.edgeId !== request.edgeId))
+      const failure = persistEdges(current.edges.filter((edge) => edge.edgeId !== request.edgeId))
       return failure ?? { state: 'saved', entity: 'edge', id: request.edgeId, savedAt: now }
     }
   }

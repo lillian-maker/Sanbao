@@ -135,24 +135,35 @@ function parseRecords(value: unknown): readonly KnowledgeBaseRecord[] | null {
  * replace. The read projection adds a derived `path`, and handing that back into a write would
  * persist a field the schema does not define — the next read would then reject the whole index.
  */
+const KNOWLEDGE_CACHE_LIMIT = 64
+const basesIndexCache = new Map<string, { readonly statSig: string; readonly records: readonly KnowledgeBaseRecord[] }>()
+const notebookReadCache = new Map<string, { readonly statSig: string; readonly entries: readonly KnowledgeNotebookEntry[] }>()
+
 function readKnowledgeBaseRecords(root: string): readonly KnowledgeBaseRecord[] | null {
   const file = knowledgeBasesIndexPath(root)
   let entry
   try {
     entry = lstatSync(file)
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return []
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+      basesIndexCache.delete(file)
+      return []
+    }
     return null
   }
   if (entry.isSymbolicLink() || !entry.isFile()) return null
+  const statSig = `${String(entry.ino)}:${String(entry.size)}:${String(Math.trunc(entry.mtimeMs))}`
+  const cached = basesIndexCache.get(file)
+  if (cached !== undefined && cached.statSig === statSig) {
+    basesIndexCache.delete(file)
+    basesIndexCache.set(file, cached)
+    return cached.records
+  }
   let raw: string
   try {
     const handle = openSync(file, O_RDONLY | O_NOFOLLOW)
     try {
-      const bytes = readFileSync(handle)
-      const decoded = bytes.toString('utf8')
-      if (!Buffer.from(decoded, 'utf8').equals(bytes)) return null
-      raw = decoded
+      raw = UTF8_FATAL.decode(readFileSync(handle))
     } finally {
       closeSync(handle)
     }
@@ -165,7 +176,15 @@ function readKnowledgeBaseRecords(root: string): readonly KnowledgeBaseRecord[] 
   } catch {
     return null
   }
-  return parseRecords(parsed)
+  const records = parseRecords(parsed)
+  if (records !== null) {
+    if (basesIndexCache.size >= KNOWLEDGE_CACHE_LIMIT) {
+      const oldest = basesIndexCache.keys().next().value
+      if (oldest !== undefined) basesIndexCache.delete(oldest)
+    }
+    basesIndexCache.set(file, { statSig, records })
+  }
+  return records
 }
 
 /** Read the index. Absent is `read` with no bases; anything malformed is `unavailable`. */
@@ -201,6 +220,7 @@ export function writeKnowledgeBases(root: string, bases: readonly KnowledgeBaseR
     validated.push(parsed)
   }
   const file = knowledgeBasesIndexPath(root)
+  basesIndexCache.delete(file)
   // ADR-0578: canonical atomic write — byte-identical (same pretty JSON + trailing newline) and
   // the O_NOFOLLOW hardening is now uniform in the primitive. Every caller folds any throw to
   // knowledge-store-unavailable, so the raw fs error object was never observable.
@@ -328,45 +348,64 @@ export function readKnowledgeEntries(root: string, baseId: string): readonly Kno
   try {
     entry = lstatSync(file)
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return []
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+      notebookReadCache.delete(file)
+      return []
+    }
     return null
   }
   if (entry.isSymbolicLink() || !entry.isFile()) return null
-  try {
-    const handle = openSync(file, O_RDONLY | O_NOFOLLOW)
-    let raw = ''
+  const statSig = `${String(entry.ino)}:${String(entry.size)}:${String(Math.trunc(entry.mtimeMs))}`
+  let baseEntries: readonly KnowledgeNotebookEntry[] | undefined
+  const cached = notebookReadCache.get(file)
+  if (cached !== undefined && cached.statSig === statSig) {
+    notebookReadCache.delete(file)
+    notebookReadCache.set(file, cached)
+    baseEntries = cached.entries
+  } else {
     try {
-      const bytes = readFileSync(handle)
-      raw = UTF8_FATAL.decode(bytes)
-    } finally {
-      closeSync(handle)
+      const handle = openSync(file, O_RDONLY | O_NOFOLLOW)
+      let raw = ''
+      try {
+        raw = UTF8_FATAL.decode(readFileSync(handle))
+      } finally {
+        closeSync(handle)
+      }
+      const parsed: unknown = JSON.parse(raw)
+      if (!isRecord(parsed) || parsed.schemaVersion !== KNOWLEDGE_NOTEBOOK_SCHEMA || !Array.isArray(parsed.entries)) return null
+      const out: KnowledgeNotebookEntry[] = []
+      for (const item of parsed.entries) {
+        if (!isRecord(item) || typeof item.entryId !== 'string' || typeof item.baseId !== 'string' || typeof item.title !== 'string' || typeof item.content !== 'string' || typeof item.createdAt !== 'string') return null
+        const sourceRef = typeof item.sourceRef === 'string' && item.sourceRef.trim() !== '' ? item.sourceRef.trim() : undefined
+        const citationEnabled = typeof item.citationEnabled === 'boolean' ? item.citationEnabled : undefined
+        const citationCount = typeof item.citationCount === 'number' && Number.isSafeInteger(item.citationCount) && item.citationCount >= 0 ? item.citationCount : undefined
+        out.push({
+          entryId: item.entryId,
+          baseId: item.baseId,
+          title: item.title,
+          content: item.content,
+          createdAt: item.createdAt,
+          ...(sourceRef === undefined ? {} : { sourceRef }),
+          ...(citationEnabled === undefined ? {} : { citationEnabled }),
+          ...(citationCount === undefined ? {} : { citationCount }),
+        })
+      }
+      if (notebookReadCache.size >= KNOWLEDGE_CACHE_LIMIT) {
+        const oldest = notebookReadCache.keys().next().value
+        if (oldest !== undefined) notebookReadCache.delete(oldest)
+      }
+      notebookReadCache.set(file, { statSig, entries: out })
+      baseEntries = out
+    } catch {
+      return null
     }
-    const parsed: unknown = JSON.parse(raw)
-    if (!isRecord(parsed) || parsed.schemaVersion !== KNOWLEDGE_NOTEBOOK_SCHEMA || !Array.isArray(parsed.entries)) return null
-    const pendingDeltas = citationDeltaPort?.read(root, baseId)
-    const out: KnowledgeNotebookEntry[] = []
-    for (const item of parsed.entries) {
-      if (!isRecord(item) || typeof item.entryId !== 'string' || typeof item.baseId !== 'string' || typeof item.title !== 'string' || typeof item.content !== 'string' || typeof item.createdAt !== 'string') return null
-      const sourceRef = typeof item.sourceRef === 'string' && item.sourceRef.trim() !== '' ? item.sourceRef.trim() : undefined
-      const citationEnabled = typeof item.citationEnabled === 'boolean' ? item.citationEnabled : undefined
-      const baseCount = typeof item.citationCount === 'number' && Number.isSafeInteger(item.citationCount) && item.citationCount >= 0 ? item.citationCount : undefined
-      const delta = pendingDeltas?.get(item.entryId) ?? 0
-      const citationCount = delta > 0 ? (baseCount ?? 0) + delta : baseCount
-      out.push({
-        entryId: item.entryId,
-        baseId: item.baseId,
-        title: item.title,
-        content: item.content,
-        createdAt: item.createdAt,
-        ...(sourceRef === undefined ? {} : { sourceRef }),
-        ...(citationEnabled === undefined ? {} : { citationEnabled }),
-        ...(citationCount === undefined ? {} : { citationCount }),
-      })
-    }
-    return out
-  } catch {
-    return null
   }
+  const pendingDeltas = citationDeltaPort?.read(root, baseId)
+  if (pendingDeltas === undefined || pendingDeltas.size === 0) return baseEntries
+  return baseEntries.map((item) => {
+    const delta = pendingDeltas.get(item.entryId) ?? 0
+    return delta > 0 ? { ...item, citationCount: (item.citationCount ?? 0) + delta } : item
+  })
 }
 
 interface PendingKnowledgeEntry {
@@ -409,10 +448,10 @@ export function appendKnowledgeEntries(root: string, baseId: string, pending: re
     }
   })
   const nextEntries = [...existingEntries, ...added]
-  const file = knowledgeNotebookPath(root, baseId)
   try {
-    const written = writeAtomicJson0600(file, { schemaVersion: KNOWLEDGE_NOTEBOOK_SCHEMA, updatedAt: now, entries: nextEntries })
-    if (!written.ok) throw new Error(`sage shell: knowledge notebook write failed: ${written.code}`)
+    if (!writeNotebookEntriesAtomically(root, baseId, nextEntries, now)) {
+      throw new Error('sage shell: knowledge notebook write failed')
+    }
     const updatedBases = bases.map((b) => b.baseId === baseId ? { ...b, documentCount: nextEntries.length, updatedAt: now } : b)
     writeKnowledgeBases(root, updatedBases)
     return { state: 'saved', added, documentCount: nextEntries.length }
@@ -499,6 +538,7 @@ export function setKnowledgeCitationEnabled(root: string, input: {
 
 function writeNotebookEntriesAtomically(root: string, baseId: string, entries: readonly KnowledgeNotebookEntry[], updatedAt: string): boolean {
   const file = knowledgeNotebookPath(root, baseId)
+  notebookReadCache.delete(file)
   const ok = writeAtomicJson0600(file, { schemaVersion: KNOWLEDGE_NOTEBOOK_SCHEMA, updatedAt, entries }).ok
   if (ok) citationDeltaPort?.clear(root, baseId)
   return ok

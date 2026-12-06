@@ -430,16 +430,22 @@ function authorityFor(path, classification) {
   return { status: 'violation', mode: 'direct-provider-bypass' }
 }
 
-const MAX_PARSE_CACHE_TEXTS = 4
+const MAX_PARSE_CACHE_TEXTS = 8
 const routeConstantsCache = new Map()
 const routeBranchesCache = new Map()
 const methodBlocksCache = new Map()
 const propertyBlocksCache = new Map()
 const functionBlocksCache = new Map()
+const localSystemViolationsCache = new Map()
+const protectedAdmissionCache = new Map()
 
 function getBoundedCache(cache, text, factory) {
   let entry = cache.get(text)
-  if (entry !== undefined) return entry
+  if (entry !== undefined) {
+    cache.delete(text)
+    cache.set(text, entry)
+    return entry
+  }
   entry = factory(text)
   if (cache.size >= MAX_PARSE_CACHE_TEXTS) {
     const oldest = cache.keys().next().value
@@ -545,32 +551,43 @@ function providerUsesRunCommand(compositionText, providers) {
 }
 
 function providerUsesProtectedAdmission(compositionText, providers) {
-  // Two protected-effect families exist (ADR-0320): the session-core helper and the matter-
-  // governance helper. A route counts as admitted when its provider blocks call a helper that
-  // is actually bound in this composition.
-  const sessionHelperBound = compositionText.includes('function admitSessionCoreProtectedEffect(')
-    && compositionText.includes('return admitProtectedEffect({')
-  const precheckedHelperBlock = extractFunctionBlock(compositionText, 'runPrecheckedSessionCoreEffect') ?? ''
-  const precheckedSessionHelperBound = sessionHelperBound
-    && precheckedHelperBlock.includes('await admitSessionCorePrecheck({')
-    && precheckedHelperBlock.includes('await admitSessionCoreProtectedEffect(')
-  const matterHelperBound = compositionText.includes('function admitMatterGovernanceProtectedEffect(')
-    && compositionText.includes('return admitMatterGovernanceEffect({')
-  const draftHelperBound = compositionText.includes('function admitDraftCustodyProtectedEffect(')
-    && compositionText.includes('return admitDraftCustodyEffect({')
-  // L1-C (ADR-0351): the draft conversion precheck runs the same device-draft front ports before
-  // any store operation; its presence in a provider block satisfies the admission requirement.
-  const draftConversionPrecheckBound = compositionText.includes('async function precheckDraftConversion(')
-  if (!sessionHelperBound && !matterHelperBound && !draftHelperBound && !draftConversionPrecheckBound) return false
+  const perComp = getBoundedCache(protectedAdmissionCache, compositionText, () => {
+    const sessionHelperBound = compositionText.includes('function admitSessionCoreProtectedEffect(')
+      && compositionText.includes('return admitProtectedEffect({')
+    const precheckedHelperBlock = extractFunctionBlock(compositionText, 'runPrecheckedSessionCoreEffect') ?? ''
+    const precheckedSessionHelperBound = sessionHelperBound
+      && precheckedHelperBlock.includes('await admitSessionCorePrecheck({')
+      && precheckedHelperBlock.includes('await admitSessionCoreProtectedEffect(')
+    const matterHelperBound = compositionText.includes('function admitMatterGovernanceProtectedEffect(')
+      && compositionText.includes('return admitMatterGovernanceEffect({')
+    const draftHelperBound = compositionText.includes('function admitDraftCustodyProtectedEffect(')
+      && compositionText.includes('return admitDraftCustodyEffect({')
+    const draftConversionPrecheckBound = compositionText.includes('async function precheckDraftConversion(')
+    return {
+      anyBound: sessionHelperBound || matterHelperBound || draftHelperBound || draftConversionPrecheckBound,
+      sessionHelperBound,
+      precheckedSessionHelperBound,
+      matterHelperBound,
+      draftHelperBound,
+      draftConversionPrecheckBound,
+      byProvider: new Map(),
+    }
+  })
+  if (!perComp.anyBound) return false
   return providers.some((provider) => {
-    const block = extractMethodBlock(compositionText, provider)
-    if (block === null) return false
-    if (sessionHelperBound && block.includes('admitSessionCoreProtectedEffect(')) return true
-    if (precheckedSessionHelperBound && block.includes('runPrecheckedSessionCoreEffect')) return true
-    if (matterHelperBound && block.includes('admitMatterGovernanceProtectedEffect(')) return true
-    if (draftHelperBound && block.includes('admitDraftCustodyProtectedEffect(')) return true
-    if (draftConversionPrecheckBound && block.includes('precheckDraftConversion(')) return true
-    return false
+    let admitted = perComp.byProvider.get(provider)
+    if (admitted === undefined) {
+      const block = extractMethodBlock(compositionText, provider)
+      admitted = block !== null && (
+        (perComp.sessionHelperBound && block.includes('admitSessionCoreProtectedEffect('))
+        || (perComp.precheckedSessionHelperBound && block.includes('runPrecheckedSessionCoreEffect'))
+        || (perComp.matterHelperBound && block.includes('admitMatterGovernanceProtectedEffect('))
+        || (perComp.draftHelperBound && block.includes('admitDraftCustodyProtectedEffect('))
+        || (perComp.draftConversionPrecheckBound && block.includes('precheckDraftConversion('))
+      )
+      perComp.byProvider.set(provider, admitted)
+    }
+    return admitted
   })
 }
 
@@ -2636,11 +2653,21 @@ function sourcePickAdmissionViolations(path, mainAppServiceText, localSystemRunn
 }
 
 function localSystemAdmissionViolations(path, mainAppServiceText, localSystemRunnersText = '') {
+  const byRunners = getBoundedCache(localSystemViolationsCache, mainAppServiceText, () => new Map())
+  const byPath = getBoundedCache(byRunners, localSystemRunnersText, () => new Map())
+  let cached = byPath.get(path)
+  if (cached !== undefined) return cached
   if (path === '/.sage/knowledge/import-source-pick' || path === '/.sage/extensions/skill-source-pick') {
-    return sourcePickAdmissionViolations(path, mainAppServiceText, localSystemRunnersText)
+    cached = sourcePickAdmissionViolations(path, mainAppServiceText, localSystemRunnersText)
+    byPath.set(path, cached)
+    return cached
   }
   const spec = LOCAL_SYSTEM_ROUTE_SPECS[LOCAL_SYSTEM_PATH_ALIAS[path] ?? path]
-  if (spec === undefined) return ['registered local-system route has no exact source contract']
+  if (spec === undefined) {
+    cached = ['registered local-system route has no exact source contract']
+    byPath.set(path, cached)
+    return cached
+  }
   const violations = []
   if (spec.importIn) {
     const importText = spec.importIn === 'runners' ? localSystemRunnersText : mainAppServiceText
@@ -2660,6 +2687,7 @@ function localSystemAdmissionViolations(path, mainAppServiceText, localSystemRun
       if (!block.includes(req)) violations.push(`the ${validator.fn} validator must keep ${req}`)
     }
   }
+  byPath.set(path, violations)
   return violations
 }
 

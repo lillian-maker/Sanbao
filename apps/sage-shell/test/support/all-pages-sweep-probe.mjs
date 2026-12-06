@@ -250,12 +250,16 @@ async function visit(page) {
       15_000,
       'open-account-menu',
     ).catch(() => false)
-    await new Promise((resolve) => setTimeout(resolve, 300))
+    const menuDeadline = Date.now() + 1_200
+    while (Date.now() < menuDeadline) {
+      const present = await window.webContents.executeJavaScript(`${finder} !== null`).catch(() => false)
+      if (present) break
+      await new Promise((resolve) => setTimeout(resolve, 25))
+    }
   }
-  // Click, then settle **here** rather than inside the page. Electron throttles timers in a
-  // window that is not visible, so `await setTimeout(900)` inside the renderer can stretch to a
-  // minute and the sweep hits its watchdog before finishing eleven pages. A Node timer in this
-  // process is not throttled.
+  // Click, then settle via event-driven anchor/DOM polling in this Node process (unthrottled even
+  // when the window is hidden) up to PAGE_SETTLE_MS, so fast pages finish in ~80ms instead of a
+  // blind 900ms sleep while slow pages still retain the full settle ceiling.
   const clicked = await withTimeout(
     window.webContents.executeJavaScript(`(() => {
     const node = ${finder}
@@ -271,9 +275,7 @@ async function visit(page) {
   if (clicked.kind !== 'clicked') {
     return { page: page.label, group: page.group, ...clicked, startedAt, routes: [], failedRoutes: [] }
   }
-  await new Promise((resolve) => setTimeout(resolve, PAGE_SETTLE_MS))
-
-  const outcome = await window.webContents.executeJavaScript(`(() => {
+  const readPageOutcome = () => window.webContents.executeJavaScript(`(() => {
     // The shipped page container is \`main.product-surface[aria-label="Sage 桌面"]\` (page.tsx).
     // Reading its innerText distinguishes "the page rendered something" from "the shell is up
     // but the page is blank" — the second is the failure this probe exists to catch.
@@ -289,6 +291,16 @@ async function visit(page) {
       refused: /读取被拒绝|服务状态不可用|不可用（原因码|暂时读不出来/.test(text),
     }
   })()`).catch((error) => ({ kind: 'threw', reason: String(error) }))
+
+  const settleDeadline = Date.now() + Math.max(PAGE_SETTLE_MS, 1_200)
+  let outcome = await readPageOutcome()
+  while (Date.now() < settleDeadline && (outcome.kind === 'threw' || outcome.anchorFound !== true)) {
+    await new Promise((resolve) => setTimeout(resolve, 35))
+    outcome = await readPageOutcome()
+  }
+  // Brief quiet window after anchor mounts so any synchronous route responses land in routeLog.
+  await new Promise((resolve) => setTimeout(resolve, 60))
+  outcome = await readPageOutcome()
 
   const routes = evidence.routeLog.slice(before)
   const failures = routes.filter((entry) => entry.status >= 400)
@@ -367,18 +379,23 @@ async function run() {
   // the real settings write; the next unbound state poll (3s cadence) flips the gate back.
   // The settle delay covers one full poll period so a state read already in flight cannot
   // publish a stale completed:false after the sweep starts clicking.
-  await window.webContents.executeJavaScript(`fetch('/.sage/settings', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ family: 'onboarding', patch: { completed: true } }) }).then((response) => response.json().catch(() => null))`).catch(() => null)
-  await new Promise((resolve) => setTimeout(resolve, 3_600))
-  // Wait for the shell to mount before the first click; clicking a sidebar row that does not
-  // exist yet would report `unreached` for a page that is merely slow to appear.
+  await window.webContents.executeJavaScript(`fetch('/.sage/settings', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ family: 'onboarding', patch: { completed: true } }) }).then((response) => response.json().catch(() => null)).then(() => { window.dispatchEvent(new Event('focus')); return true })`).catch(() => null)
+  // Wait for the shell to mount before the first click, then verify stability across a brief
+  // window so an in-flight stale state read cannot flip onboarding back after clicking begins.
   const mounted = await (async () => {
     const end = Date.now() + 30_000
     while (Date.now() < end) {
       const ready = await window.webContents
         .executeJavaScript(`document.querySelector('[aria-label="新任务"]') !== null`)
         .catch(() => false)
-      if (ready) return true
-      await new Promise((resolve) => setTimeout(resolve, 100))
+      if (ready) {
+        await new Promise((resolve) => setTimeout(resolve, 250))
+        const stillReady = await window.webContents
+          .executeJavaScript(`document.querySelector('[aria-label="新任务"]') !== null`)
+          .catch(() => false)
+        if (stillReady) return true
+      }
+      await new Promise((resolve) => setTimeout(resolve, 60))
     }
     return false
   })()

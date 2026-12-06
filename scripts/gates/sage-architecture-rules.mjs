@@ -353,11 +353,15 @@ const BARE_PATTERNS = [
 /** @returns {Array<{specifier: string, typeOnly: boolean}>} */
 export function extractImports(cleanText) {
   const imports = []
-  for (const re of STATEMENT_PATTERNS) {
-    for (const m of cleanText.matchAll(re)) imports.push({ specifier: m[2], typeOnly: m[1] !== undefined })
+  if (cleanText.includes('from')) {
+    for (const re of STATEMENT_PATTERNS) {
+      for (const m of cleanText.matchAll(re)) imports.push({ specifier: m[2], typeOnly: m[1] !== undefined })
+    }
   }
-  for (const re of BARE_PATTERNS) {
-    for (const m of cleanText.matchAll(re)) imports.push({ specifier: m[1], typeOnly: false })
+  if (cleanText.includes('import') || cleanText.includes('require')) {
+    for (const re of BARE_PATTERNS) {
+      for (const m of cleanText.matchAll(re)) imports.push({ specifier: m[1], typeOnly: false })
+    }
   }
   return imports
 }
@@ -502,11 +506,17 @@ function hasHandwrittenAtomicWrite(cleanText) {
     && (/flag:\s*['"]wx['"]/u.test(cleanText) || /\bO_EXCL\b/u.test(cleanText))
 }
 
+const PRIMITIVE_DECL_RE_CACHE = new Map()
 function declaresPrimitive(cleanText, name) {
-  const declaration = new RegExp(
-    `^[ \\t]*(?:export\\s+)?(?:(?:async\\s+)?function\\s+${name}\\b|(?:const|let|var)\\s+${name}\\s*[=:])`,
-    'mu',
-  )
+  if (!cleanText.includes(name)) return false
+  let declaration = PRIMITIVE_DECL_RE_CACHE.get(name)
+  if (declaration === undefined) {
+    declaration = new RegExp(
+      `^[ \\t]*(?:export\\s+)?(?:(?:async\\s+)?function\\s+${name}\\b|(?:const|let|var)\\s+${name}\\s*[=:])`,
+      'mu',
+    )
+    PRIMITIVE_DECL_RE_CACHE.set(name, declaration)
+  }
   return declaration.test(cleanText)
 }
 
@@ -568,8 +578,18 @@ export function checkSageArchitectureRules({
   const usedAtomicWriteExceptions = new Set()
   const atomicWriteExceptionFiles = new Map(atomicWriteExceptions.map((entry) => [entry.file, entry]))
 
+  const filesByPath = new Map(files.map((file) => [file.path, file]))
+  const cleanByPath = new Map()
+  const getClean = (file) => {
+    let clean = cleanByPath.get(file.path)
+    if (clean === undefined) {
+      clean = stripCommentsPreservingStrings(file.text)
+      cleanByPath.set(file.path, clean)
+    }
+    return clean
+  }
   const writerSet = (() => {
-    const home = files.find((file) => file.path === DATA_FILES_HOME)
+    const home = filesByPath.get(DATA_FILES_HOME)
     if (home === undefined) return new Set()
     const entries = parseRegistryBlock(home.text, 'DATA_FILE_WRITERS')
     const shared = parseRegistryBlock(home.text, 'SHARED_ROOT_FILE_WRITERS')
@@ -582,10 +602,12 @@ export function checkSageArchitectureRules({
     if (unenumerated !== null) for (const entry of unenumerated) set.add(entry)
     return set
   })()
-  const envRegistryFile = files.find((file) => file.path === ENV_REGISTRY_HOME)
+  const envRegistryFile = filesByPath.get(ENV_REGISTRY_HOME)
   const envRegistryKeys = envRegistryFile === undefined
     ? null
-    : parseEnvRegistryKeys(stripCommentsPreservingStrings(envRegistryFile.text))
+    : parseEnvRegistryKeys(getClean(envRegistryFile))
+  const primitiveEntries = Object.entries(primitives)
+  const retiredEntries = Object.entries(retired)
   let crossLayerImports = 0
 
   for (const file of files) {
@@ -594,7 +616,7 @@ export function checkSageArchitectureRules({
       violations.push(`${file.path} 不属于任何已声明的层——新增顶层目录前先在 LAYER_PREFIXES 与 LAYER_RULES 登记它的依赖方向`)
       continue
     }
-    const clean = stripCommentsPreservingStrings(file.text)
+    const clean = getClean(file)
     const rule = rules[layer]
     for (const { specifier, typeOnly } of extractImports(clean)) {
       if (layer === 'base' && !(specifier.startsWith('./') && layerOf(resolveModule(file.path, specifier)) === 'base')) {
@@ -622,7 +644,7 @@ export function checkSageArchitectureRules({
         + `（允许：${rule.map((entry) => (typeof entry === 'string' ? entry : `${entry.layer}[${entry.only.join(', ')}]`)).join('、') || '无'}）`,
       )
     }
-    for (const [name, home] of Object.entries(primitives)) {
+    for (const [name, home] of primitiveEntries) {
       if (file.path !== home && declaresPrimitive(clean, name)) {
         const exception = primitiveExceptions.find((entry) => entry.file === file.path && entry.name === name)
         if (exception !== undefined) {
@@ -665,16 +687,16 @@ export function checkSageArchitectureRules({
         violations.push(`${file.path} 出现了${label}——唯一实现是 ${home} 的 ${canonical}（异名副本同样禁止，ADR-0570）`)
       }
     }
-    for (const [name, canonical] of Object.entries(retired)) {
+    for (const [name, canonical] of retiredEntries) {
       if (declaresPrimitive(clean, name)) {
         violations.push(`${file.path} 定义了已退役的同义名 ${name}——改用规范原语 ${canonical}（归属 ${primitives[canonical] ?? '未登记'}）`)
       }
     }
   }
 
-  for (const [name, home] of Object.entries(primitives)) {
-    const homeFile = files.find((file) => file.path === home)
-    if (homeFile === undefined || !declaresPrimitive(stripCommentsPreservingStrings(homeFile.text), name)) {
+  for (const [name, home] of primitiveEntries) {
+    const homeFile = filesByPath.get(home)
+    if (homeFile === undefined || !declaresPrimitive(getClean(homeFile), name)) {
       violations.push(`规范原语 ${name} 的归属模块 ${home} 不存在或未定义它`)
     }
   }
@@ -701,7 +723,7 @@ export function checkSageArchitectureRules({
       violations.push(`${entry.file} 同时登记在 ATOMIC_WRITE_DEBT 与 ATOMIC_WRITE_EXCEPTIONS——一个文件只有一个处置`)
     }
   }
-  const dataFilesHome = files.find((file) => file.path === DATA_FILES_HOME)
+  const dataFilesHome = filesByPath.get(DATA_FILES_HOME)
   const registryEntries = dataFilesHome === undefined ? null : parseRegistryBlock(dataFilesHome.text, 'DATA_FILES')
   const writerEntries = dataFilesHome === undefined ? null : parseRegistryBlock(dataFilesHome.text, 'DATA_FILE_WRITERS')
   const sharedRootWriters = dataFilesHome === undefined ? null : parseRegistryBlock(dataFilesHome.text, 'SHARED_ROOT_FILE_WRITERS')
@@ -722,10 +744,10 @@ export function checkSageArchitectureRules({
     for (const [key, writer] of writerEntries) {
       if (!registryEntries.has(key)) violations.push(`DATA_FILE_WRITERS.${key} 登记的键不在 DATA_FILES 中——删除该条目（登记只随路径注册表漂移，ADR-0581）`)
       if (writer === 'read-only') continue
-      const writerFile = files.find((file) => file.path === writer)
+      const writerFile = filesByPath.get(writer)
       if (writerFile === undefined) {
         violations.push(`DATA_FILE_WRITERS.${key} 登记的写者模块 ${writer} 不存在——登记必须指向真实模块（ADR-0581）`)
-      } else if (!WRITE_HELPER_USE.test(stripCommentsPreservingStrings(writerFile.text))) {
+      } else if (!WRITE_HELPER_USE.test(getClean(writerFile))) {
         violations.push(`DATA_FILE_WRITERS.${key} 登记的写者模块 ${writer} 已无任何写信号——登记已腐烂，重新归属或删除（ADR-0581）`)
       }
     }
@@ -734,19 +756,19 @@ export function checkSageArchitectureRules({
       ['DYNAMIC_OR_NON_DATA_ROOT_WRITERS', dynamicOrNonDataRootWriters],
     ]) {
       for (const [key, writer] of extraMap) {
-        const writerFile = files.find((file) => file.path === writer)
+        const writerFile = filesByPath.get(writer)
         if (writerFile === undefined) {
           violations.push(`${blockName}.${key} 登记的写者模块 ${writer} 不存在——登记必须指向真实模块（ADR-0582）`)
-        } else if (!WRITE_HELPER_USE.test(stripCommentsPreservingStrings(writerFile.text))) {
+        } else if (!WRITE_HELPER_USE.test(getClean(writerFile))) {
           violations.push(`${blockName}.${key} 登记的写者模块 ${writer} 已无任何写信号——删除该条目（ADR-0582）`)
         }
       }
     }
     for (const entry of unenumeratedEntries) {
-      const entryFile = files.find((file) => file.path === entry)
+      const entryFile = filesByPath.get(entry)
       if (entryFile === undefined) {
         violations.push(`UNENUMERATED_DATA_FILE_WRITERS 条目 ${entry} 不存在——删除该条目（清单只减不增，ADR-0581）`)
-      } else if (!WRITE_HELPER_USE.test(stripCommentsPreservingStrings(entryFile.text))) {
+      } else if (!WRITE_HELPER_USE.test(getClean(entryFile))) {
         violations.push(`UNENUMERATED_DATA_FILE_WRITERS 条目 ${entry} 已不使用写 helper——删除该条目（清单只减不增，ADR-0581）`)
       }
     }

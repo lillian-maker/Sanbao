@@ -69,41 +69,54 @@ const FORBIDDEN_PLACEHOLDER_TOKENS = [
 ]
 
 export function stripCommentsPreservingStrings(src) {
-  let out = ''
+  const len = src.length
+  const chunks = []
+  let chunkStart = 0
   let i = 0
-  let state = 'code'
-  while (i < src.length) {
-    const ch = src[i]
-    const next = src[i + 1]
-    if (state === 'code') {
-      if (ch === '/' && next === '/') { state = 'line-comment'; i += 2; continue }
-      if (ch === '/' && next === '*') { state = 'block-comment'; i += 2; continue }
-      if (ch === "'") { state = 'single'; out += ch; i += 1; continue }
-      if (ch === '"') { state = 'double'; out += ch; i += 1; continue }
-      if (ch === '`') { state = 'template'; out += ch; i += 1; continue }
-      out += ch; i += 1
-    } else if (state === 'line-comment') {
-      if (ch === '\n') { state = 'code'; out += '\n' }
+  let state = 0 // 0=code, 1=single, 2=double, 3=template
+  while (i < len) {
+    const code = src.charCodeAt(i)
+    if (state === 0) {
+      if (code === 47) { // '/'
+        const next = src.charCodeAt(i + 1)
+        if (next === 47) { // '//'
+          if (i > chunkStart) chunks.push(src.slice(chunkStart, i))
+          const nl = src.indexOf('\n', i + 2)
+          if (nl === -1) return chunks.join('')
+          chunkStart = nl
+          i = nl + 1
+          continue
+        }
+        if (next === 42) { // '/*'
+          if (i > chunkStart) chunks.push(src.slice(chunkStart, i))
+          const close = src.indexOf('*/', i + 2)
+          const end = close === -1 ? len : close
+          let nl = src.indexOf('\n', i + 2)
+          while (nl !== -1 && nl < end) {
+            chunks.push('\n')
+            nl = src.indexOf('\n', nl + 1)
+          }
+          if (close === -1) return chunks.join('')
+          chunks.push(' ')
+          i = close + 2
+          chunkStart = i
+          continue
+        }
+      } else if (code === 39) state = 1 // "'"
+      else if (code === 34) state = 2 // '"'
+      else if (code === 96) state = 3 // '`'
       i += 1
-    } else if (state === 'block-comment') {
-      if (ch === '*' && next === '/') { state = 'code'; out += ' '; i += 2; continue }
-      if (ch === '\n') out += '\n'
+    } else {
+      if (code === 92) { i += 2; continue } // '\\'
+      if ((state === 1 && code === 39) || (state === 2 && code === 34) || (state === 3 && code === 96)) {
+        state = 0
+      }
       i += 1
-    } else if (state === 'single') {
-      if (ch === '\\') { out += ch + (next ?? ''); i += 2; continue }
-      if (ch === "'") state = 'code'
-      out += ch; i += 1
-    } else if (state === 'double') {
-      if (ch === '\\') { out += ch + (next ?? ''); i += 2; continue }
-      if (ch === '"') state = 'code'
-      out += ch; i += 1
-    } else if (state === 'template') {
-      if (ch === '\\') { out += ch + (next ?? ''); i += 2; continue }
-      if (ch === '`') state = 'code'
-      out += ch; i += 1
     }
   }
-  return out
+  if (chunkStart === 0) return src
+  if (chunkStart < len) chunks.push(src.slice(chunkStart))
+  return chunks.join('')
 }
 
 const IMPORT_SPECIFIER_PATTERNS = [

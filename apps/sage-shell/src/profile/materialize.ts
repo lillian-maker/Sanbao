@@ -1,10 +1,11 @@
 /** Materializes an immutable Sage profile generation, then atomically activates it. */
 
-import { spawn } from 'node:child_process'
-import { randomUUID } from 'node:crypto'
-import { existsSync, lstatSync, readFileSync, readdirSync, realpathSync, statSync } from 'node:fs'
+import { execFile, spawn } from 'node:child_process'
+import { createHash, randomUUID } from 'node:crypto'
+import { accessSync, constants as fsConstants, existsSync, lstatSync, readFileSync, readdirSync, realpathSync, statSync } from 'node:fs'
 import { copyFile, cp, lstat, mkdir, open, readFile, rename, rm, writeFile } from 'node:fs/promises'
-import { basename, dirname, join, relative, sep } from 'node:path'
+import { tmpdir } from 'node:os'
+import { basename, delimiter, dirname, join, relative, sep } from 'node:path'
 import {
   ACTIVE_PROFILE_FILE,
   PROFILE_MANIFEST_FILE,
@@ -406,7 +407,54 @@ export async function writeActivePointer(paths: SagePaths, input: {
  * Skipping scripts for every dependency is the packaging chain's existing, shipped behaviour —
  * this makes the dev path agree with it rather than introducing a new policy.
  */
-export function defaultInstall(profileDir: string): Promise<void> {
+function runCpClone(src: string, dst: string): Promise<boolean> {
+  return new Promise((resolve) => {
+    execFile('/bin/cp', ['-cRpP', src, dst], (error) => resolve(error === null))
+  })
+}
+
+function resolvePnpmIdentity(): { readonly realPath: string; readonly statSig: string } | null {
+  const pathEnv = process.env.PATH ?? ''
+  for (const dir of pathEnv.split(delimiter)) {
+    if (dir === '') continue
+    const candidate = join(dir, 'pnpm')
+    try {
+      accessSync(candidate, fsConstants.X_OK)
+      const realPath = realpathSync(candidate)
+      const st = statSync(realPath)
+      if (!st.isFile()) continue
+      return { realPath, statSig: `${String(st.ino)}:${String(st.size)}:${String(Math.trunc(st.mtimeMs))}` }
+    } catch {
+      continue
+    }
+  }
+  return null
+}
+
+async function computeDefaultInstallCacheKey(profileDir: string): Promise<string | null> {
+  try {
+    const pnpmId = resolvePnpmIdentity()
+    if (pnpmId === null) return null
+    // Never cache when pnpm resolves inside the OS temp directory (e.g. test-injected pnpm shims).
+    const realTmp = realpathSync(tmpdir())
+    if (pnpmId.realPath === realTmp || pnpmId.realPath.startsWith(`${realTmp}${sep}`)) return null
+    const hash = createHash('sha256')
+    hash.update(`pnpm\0${pnpmId.realPath}\0${pnpmId.statSig}\0`)
+    for (const rel of ['package.json', 'pnpm-lock.yaml', 'pnpm-workspace.yaml']) {
+      const full = join(profileDir, rel)
+      hash.update(rel)
+      hash.update('\0')
+      if (existsSync(full)) hash.update(await readFile(full))
+      else hash.update('absent')
+      hash.update('\0')
+    }
+    return hash.digest('hex')
+  } catch {
+    return null
+  }
+}
+
+function runPnpmDefaultInstall(profileDir: string): Promise<void> {
   return new Promise((resolve, reject) => {
     const child = spawn('pnpm', ['install', '--dir', profileDir, '--prod', '--frozen-lockfile', '--ignore-scripts'], {
       cwd: profileDir,
@@ -431,6 +479,40 @@ export function defaultInstall(profileDir: string): Promise<void> {
       resolve()
     })
   })
+}
+
+export async function defaultInstall(profileDir: string): Promise<void> {
+  const canApfsClone = process.platform === 'darwin' && !('mock' in spawn)
+  const cacheKey = canApfsClone ? await computeDefaultInstallCacheKey(profileDir) : null
+  const cacheRoot = cacheKey === null ? null : join(tmpdir(), 'sage-default-install-cache-v1')
+  const cacheEntry = cacheRoot === null || cacheKey === null ? null : join(cacheRoot, cacheKey)
+  const targetNodeModules = join(profileDir, 'node_modules')
+
+  if (cacheEntry !== null && existsSync(join(cacheEntry, '.ready')) && existsSync(join(cacheEntry, 'node_modules'))) {
+    await rm(targetNodeModules, { recursive: true, force: true })
+    if (await runCpClone(join(cacheEntry, 'node_modules'), targetNodeModules)) {
+      return
+    }
+    await rm(targetNodeModules, { recursive: true, force: true })
+  }
+
+  await runPnpmDefaultInstall(profileDir)
+
+  if (cacheRoot !== null && cacheEntry !== null && !existsSync(join(cacheEntry, '.ready')) && existsSync(targetNodeModules)) {
+    const stageEntry = join(cacheRoot, `.stage-${cacheKey}-${randomUUID()}`)
+    try {
+      await mkdir(stageEntry, { recursive: true, mode: 0o700 })
+      const cloned = await runCpClone(targetNodeModules, join(stageEntry, 'node_modules'))
+      if (cloned) {
+        await writeFile(join(stageEntry, '.ready'), `${cacheKey}\n`, { mode: 0o600 })
+        await rename(stageEntry, cacheEntry)
+      }
+    } catch {
+      // Cache population is strictly best-effort; another concurrent worker may have won the race.
+    } finally {
+      await rm(stageEntry, { recursive: true, force: true }).catch(() => {})
+    }
+  }
 }
 
 /**

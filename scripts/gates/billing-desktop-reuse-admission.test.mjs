@@ -7,10 +7,20 @@ import test from 'node:test'
 import { checkBillingDesktopReuseAdmission, MAP_PATH, ASSETS_PATH } from './billing-desktop-reuse-admission.mjs'
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '../..')
-const read = (path) => readFileSync(join(repoRoot, path), 'utf8')
+const readCache = new Map()
+const read = (path) => {
+  let cached = readCache.get(path)
+  if (cached === undefined) {
+    cached = readFileSync(join(repoRoot, path), 'utf8')
+    readCache.set(path, cached)
+  }
+  return cached
+}
+const baseMap = JSON.parse(read(MAP_PATH))
+const baseAssets = JSON.parse(read(ASSETS_PATH))
 function check(mutate = () => {}, extra = {}) {
-  const map = JSON.parse(read(MAP_PATH))
-  const assets = JSON.parse(read(ASSETS_PATH))
+  const map = structuredClone(baseMap)
+  const assets = structuredClone(baseAssets)
   mutate(map, assets)
   return checkBillingDesktopReuseAdmission({ repoRoot, readFile: (path) => {
     if (path === MAP_PATH) return JSON.stringify(map)

@@ -1,9 +1,16 @@
 import { randomUUID } from 'node:crypto'
-import { closeSync, constants, existsSync, fsyncSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { closeSync, constants, existsSync, fsyncSync, lstatSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { isRecord } from '../base/record.js'
 
 const UTF8_FATAL = new TextDecoder('utf-8', { fatal: true })
+const ENVELOPE_CACHE_LIMIT = 64
+const envelopeReadCache = new Map<string, {
+  readonly statSig: string
+  readonly schema: string
+  readonly parse: (value: unknown) => unknown
+  readonly entries: readonly unknown[]
+}>()
 
 export type WriteResult =
   | { readonly ok: true }
@@ -106,7 +113,24 @@ export function savePersistedArray(filePath: string | undefined, key: string, ro
  * a partial ledger. `absent` (no file yet) is a distinct answer, never folded into empty.
  */
 export function readEnvelope<T>(filePath: string, schema: string, parse: (value: unknown) => T | null): readonly T[] | 'absent' | 'invalid' {
-  if (!existsSync(filePath)) return 'absent'
+  let statSig: string
+  try {
+    const st = lstatSync(filePath)
+    if (st.isSymbolicLink() || !st.isFile()) return 'invalid'
+    statSig = `${String(st.ino)}:${String(st.size)}:${String(Math.trunc(st.mtimeMs))}`
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+      envelopeReadCache.delete(filePath)
+      return 'absent'
+    }
+    return 'invalid'
+  }
+  const cached = envelopeReadCache.get(filePath)
+  if (cached !== undefined && cached.statSig === statSig && cached.schema === schema && cached.parse === parse) {
+    envelopeReadCache.delete(filePath)
+    envelopeReadCache.set(filePath, cached)
+    return cached.entries as readonly T[]
+  }
   try {
     const parsed: unknown = JSON.parse(readFileSync(filePath, 'utf8'))
     if (!isRecord(parsed) || parsed.schemaVersion !== schema || !Array.isArray(parsed.entries)) return 'invalid'
@@ -116,6 +140,11 @@ export function readEnvelope<T>(filePath: string, schema: string, parse: (value:
       if (record === null) return 'invalid'
       entries.push(record)
     }
+    if (envelopeReadCache.size >= ENVELOPE_CACHE_LIMIT) {
+      const oldest = envelopeReadCache.keys().next().value
+      if (oldest !== undefined) envelopeReadCache.delete(oldest)
+    }
+    envelopeReadCache.set(filePath, { statSig, schema, parse, entries })
     return entries
   } catch {
     return 'invalid'
@@ -124,6 +153,7 @@ export function readEnvelope<T>(filePath: string, schema: string, parse: (value:
 
 /** Atomic 0600 write of one sealed-ledger envelope; false when the root is not writable. */
 export function writeEnvelope(filePath: string, schema: string, entries: readonly unknown[]): boolean {
+  envelopeReadCache.delete(filePath)
   return writeAtomicJson0600(filePath, { schemaVersion: schema, entries }).ok
 }
 

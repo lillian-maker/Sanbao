@@ -1515,7 +1515,7 @@ async function main() {
   // （10 处 TS2339 + 6 处测试类型错）正是这样对提交前门禁隐形的——只跑了 quick 就
   // 声称通过，是 P-04 的变体。
   const notCovered = computeNotCovered(scopedChecks, mode, { requireNoSkip })
-  const concurrency = Math.max(1, Math.min(8, availableParallelism()))
+  const concurrency = Math.max(1, Math.min(12, availableParallelism()))
   let report
   useAsyncSubprocess = true
   try {

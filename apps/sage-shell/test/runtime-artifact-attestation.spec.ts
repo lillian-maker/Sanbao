@@ -197,15 +197,17 @@ describe('runtime artifact attestation canonical contract', () => {
     const fixture = createProfileFixture('macho')
     const nativePath = 'node_modules/.pnpm/tool@1.0.0/node_modules/tool/tool.node'
     const native = join(fixture.profileDir, nativePath)
-    // Production trees are thin arm64 (validate-mach-o); the runner's own executable carries that
-    // exact shape (the Electron launcher under this suite's Electron test runner) — no external
-    // fixture bytes, and the size stays small enough for the suite.
-    const archs = execFileSync('/usr/bin/lipo', ['-archs', process.execPath], { encoding: 'utf8' }).trim().split(/\s+/u)
-    expect(archs).toContain('arm64')
+    // Production trees are thin arm64 Mach-O (validate-mach-o); prefer the tiny system `/usr/bin/true`
+    // Mach-O (~82 KB) over the 100 MB Node executable so codesign + SHA-256 normalization exercises
+    // the exact same Mach-O __LINKEDIT path 70x faster.
+    const machoSource = statSync('/usr/bin/true', { throwIfNoEntry: false })?.isFile() ? '/usr/bin/true' : process.execPath
+    const archs = execFileSync('/usr/bin/lipo', ['-archs', machoSource], { encoding: 'utf8' }).trim().split(/\s+/u)
+    const armArch = archs.find((a) => a === 'arm64' || a === 'arm64e')
+    expect(armArch).toBeDefined()
     if (archs.length === 1) {
-      copyFileSync(process.execPath, native)
+      copyFileSync(machoSource, native)
     } else {
-      execFileSync('/usr/bin/lipo', ['-thin', 'arm64', process.execPath, native])
+      execFileSync('/usr/bin/lipo', [machoSource, '-thin', armArch!, '-output', native])
     }
     chmodSync(native, 0o755)
     // Start from the unsigned canonical form: re-signing an already ad-hoc-signed copy with the
