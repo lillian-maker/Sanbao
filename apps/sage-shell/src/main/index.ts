@@ -109,7 +109,6 @@ import { createRuntimeInventoryReadiness } from './runtime/runtime-inventory-rea
 import { createActiveMatterContext } from './matter/active-matter-context.js'
 import { selectActiveMatter as selectActiveMatterContext } from './matter/active-matter-selection.js'
 import { projectionReadScope } from './authority/projection-read-scope.js'
-import { SANBAO_SCHEME_REGISTRATION } from './shell/sanbao-surface.js'
 import { assertDesktopBundleAvailable, serveDesktopDocument } from './shell/desktop-document.js'
 import { readKnowledgeBases } from './knowledge/knowledge-store.js'
 import { resolveAllExpertKnowledgeBindings } from './knowledge/expert-kb-bindings.js'
@@ -129,7 +128,7 @@ const SCHEME = 'dsh-app'
 protocol.registerSchemesAsPrivileged([{
   scheme: SCHEME,
   privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: false, stream: true, codeCache: true },
-}, SANBAO_SCHEME_REGISTRATION])
+}])
 
 let sagePrimaryWindow: BrowserWindow | null = null
 function configureElectronPaths(paths: SagePaths): void {

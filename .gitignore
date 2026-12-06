@@ -49,7 +49,7 @@
 !vendor/
 !vendor/dsh-desktop.pin
 vendor/dsh-desktop/
-!vendor/sanbao-prototype.pin
+# 历史本地目录保留忽略（ADR-0631 已彻底解除 sanbao_ui 原型依赖并删除 pin）
 vendor/sanbao-prototype/
 
 # —— 纳入目录内的常见排除 ——

@@ -23,7 +23,7 @@ console.log(`[dev-debug] dev 根：${devRoot}`)
 console.log(`[dev-debug] main inspector：http://127.0.0.1:${inspectPort}（chrome://inspect）`)
 console.log(`[dev-debug] renderer CDP：http://127.0.0.1:${cdpPort}/json/list`)
 console.log(`[dev-debug] 会话日志：${logPath}`)
-console.log('[dev-debug] 主界面：Sanbao 桌面（Sage 默认主窗口）')
+console.log('[dev-debug] 主界面：Sage 桌面（默认主窗口）')
 console.log('[dev-debug] 投影：真实服务响应（不注入 fixture）')
 if (flag('--print')) process.exit(0)
 
@@ -79,8 +79,6 @@ const electronEnv = {
 delete electronEnv.ELECTRON_RUN_AS_NODE
 delete electronEnv.SAGE_FIXTURE_PROJECTION
 delete electronEnv.SAGE_FIXTURE_STAGE
-delete electronEnv.SAGE_SANBAO_SURFACE
-delete electronEnv.SAGE_SANBAO_SURFACE_ROOT
 // ADR-0371: 本地开发默认进入试用模式（生成的试用组织策略，首次启动即已登录）。
 // `--no-trial` 显式退出；环境里已带 SAGE_TRIAL_MODE=0 时也不覆盖。
 if (flag('--no-trial')) delete electronEnv.SAGE_TRIAL_MODE

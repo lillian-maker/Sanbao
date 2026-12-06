@@ -24904,6 +24904,45 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0631",
+      "title": "ADR-0631 · 彻底解耦 `sanbao_ui` 原型、确立 Figma 唯一桌面视觉权威与全页面 UI/UX 升级",
+      "status": "accepted（2026-12-07）",
+      "date": "2026-12-07",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "彻底移除 sanbao-surface*、sanbao-host-preload.cts、vendor/sanbao-prototype.pin 与 SAGE_SANBAO_SURFACE*，并以 figma-surface-alignment 的 runtimeDecoupling 规则机械阻断回归。",
+          "constraints": [
+            "历史 Sanbao 规格与票据文件仅作归档保留以维持 docs-link-integrity",
+            "活动 Sage 门禁不再依赖 sanbao_ui 矩阵"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "确立 Figma dnmr3E1NLP19pX3X3ZSRxo（Sage App 设计，node-id=0-1，20 分区 / 104 屏）为唯一桌面端设计参考基准，左侧边导航栏分类与顺序保持现行产品不变，默认主题保持 fashion-editorial。",
+          "constraints": [
+            "不得修改左侧边栏工作/资源分组与条目顺序",
+            "不得把任何访问令牌或密钥写入仓库或文档"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "将 routeMetrics 接通至 UsageBillingPage 并重做用量、模型配置、设置各子页、静态页与 Chat 顶栏/卡片排版，清理 feature-gate.ts 与 copy-catalog.ts 内部工程术语。",
+          "constraints": [
+            "所有 desktop 源码保持 < 800 行且遵守 design-scale 与 WCAG AA 门禁",
+            "保持 EXPECTED_ROUTES=99 与 desktop-bundle.js <= 3,600,000 字节"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "materialize.ts 默认安装缓存增加 12 小时 TTL 与关键依赖 manifest 普通文件健康检查，自动驱逐被系统清理损坏的缓存目录。",
+          "constraints": [
+            "不绕过既有物化清单与校验流程"
+          ]
+        }
+      ]
     }
   ]
 }

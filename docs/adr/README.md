@@ -4,6 +4,7 @@
 
 | 编号 | 标题 | 状态 | 决策记录 |
 | --- | --- | --- | --- |
+| ADR-0631 | 彻底解耦 `sanbao_ui` 原型、确立 Figma `dnmr3E1NLP19pX3X3ZSRxo` 为唯一桌面设计权威，重做用量、模型配置、设置、静态页与 Chat-UI/UX 闭环并加固 `materialize.ts` 缓存校验。 | accepted（2026-12-07） | [Note](../notes/implemented/architecture/2026-12-07-decouple-sanbao-ui-figma-authority-uiux-100x.md) |
 | ADR-0630 | Phase 2 全链路改造：默认时尚主题、增量 FTS5 与门禁提速、内存实证、次级 TLA+ 与未决 ADR 收口。 | accepted（2026-12-07，Stage 1–4 已验证，Stage 5–6 接续） | [Note](../notes/implemented/architecture/2026-12-07-phase2-overhaul-fashion-default-incremental-fts5-tla.md) |
 | ADR-0629 | Sage 突破 100 MB 常驻内存上限架构立项（Cordis 懒加载与原生壳评估）。 | proposed（2026-12-06，用户已确认单独立项；2026-12-07 完成 MEM100-01..05 实测） | [Note](../notes/proposed/architecture/2026-12-06-sub-100mb-native-shell-and-lazy-cordis.md) |
 | ADR-0628 | Sage 系统级性能、内存、TLA+ 形式化状态机与文档代码精简改造。 | accepted（2026-12-06，隔离工作树落地并完成全量门禁与缺口补全） | [Note](../notes/implemented/architecture/2026-12-06-sage-overhaul-tla-100x-memory-slimming.md) |

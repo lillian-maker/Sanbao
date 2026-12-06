@@ -1,12 +1,5 @@
-/** R17-B (ADR-0332 之后): the observed model-settings structures, reproduced as data.
- *
- *  Every label and description below is verbatim from the in-repo observation capture
- *  (vendor/sanbao-prototype/dist/research/batch20-capture.md, QB20-01..07). The structures are
- *  read-only reproductions: the API Key stays an always-empty read-only placeholder, 校验并添加
- *  禁用并具名 — no credential is entered, validated, stored or sent. The write path (a real
- *  credential store) is its own named batch; the host currently has no Sage-face credential
- *  write path (v10 walkthrough finding).
- */
+/** Model provider catalog & compatible API descriptors for Sage desktop settings
+ *  (Figma `dnmr3E1NLP19pX3X3ZSRxo` frame 72 设置 · 模型). */
 
 export type ModelProviderId = 'aliyun' | 'deepseek' | 'openai-compatible' | 'anthropic-compatible'
 

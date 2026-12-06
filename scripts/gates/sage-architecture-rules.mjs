@@ -305,7 +305,6 @@ export const MODULE_ROSTERS = Object.freeze({
       'main-playbook-wiring.ts',
       'main-session-satellites.ts',
       'route.ts',
-      'sanbao-host-preload.cts',
     ]),
     modules: Object.freeze(['authority', 'commerce', 'domain', 'extensions', 'inbox', 'knowledge', 'market', 'matter', 'memory', 'notification', 'observability', 'runtime', 'session', 'settings', 'shell', 'source', 'workspace']),
   }),

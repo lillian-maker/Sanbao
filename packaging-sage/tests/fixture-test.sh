@@ -94,7 +94,7 @@ printf '%s\n' \
   'export const fixture = [DSH_LAUNCH_ENVIRONMENT_KEY, SAGE_DESKTOP_BUNDLE]' \
   > "$runtime_fixture/lib/main/index.js"
 printf '%s\n' 'export const SAGE_DESKTOP_BUNDLE = "fixture-bundle"' > "$runtime_fixture/lib/main/desktop-bundle.js"
-printf '%s\n' "require('electron')" > "$runtime_fixture/lib/main/sanbao-host-preload.cjs"
+printf '%s\n' 'export const mcpServer = true' > "$runtime_fixture/lib/main/commerce-mcp-server.js"
 printf '%s\n' 'fixture: true' > "$runtime_fixture/config/shell.cordis.patch.yml"
 printf '%s\n' '{"name":"sage-shell-profile","private":true,"type":"module"}' > "$runtime_fixture/seed/package.json"
 printf '%s\n' 'overrides: {}' > "$runtime_fixture/seed/pnpm-workspace.yaml"

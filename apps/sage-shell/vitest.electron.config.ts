@@ -27,7 +27,6 @@ export const ELECTRON_SPECS = [
   'test/packaged-first-run.spec.ts',
   'test/sage-fixture-projection-window.spec.ts',
   'test/sage-frame-policy-window.spec.ts',
-  'test/sanbao-surface-window.spec.ts',
   'test/session-control-real.spec.ts',
 ] as const
 

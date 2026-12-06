@@ -232,6 +232,45 @@ test('辅助函数：注释剥离、导航抽取、Page 抽取', () => {
   assert.equal(extractPageUnion('const x = 1'), undefined)
 })
 
+test('ADR-0631：sanbao_ui 已退役文件或耦合词回流必须判红', () => {
+  const withDecoupling = contract({
+    runtimeDecoupling: {
+      forbiddenFiles: ['vendor/sanbao-prototype.pin'],
+      scannedFiles: ['apps/sage-shell/src/main/index.ts'],
+      forbiddenTokens: ['SANBAO_SCHEME_REGISTRATION'],
+    },
+  })
+  const cleanRes = checkFigmaSurfaceAlignment({
+    repoRoot: '/x',
+    readFile: fs(good({
+      [CONTRACT_REL_PATH]: JSON.stringify(withDecoupling),
+      'apps/sage-shell/src/main/index.ts': 'export const SCHEME = "dsh-app"\n',
+    })),
+  })
+  assert.equal(cleanRes.passed, true, cleanRes.violations.join('\n'))
+
+  const pinBack = checkFigmaSurfaceAlignment({
+    repoRoot: '/x',
+    readFile: fs(good({
+      [CONTRACT_REL_PATH]: JSON.stringify(withDecoupling),
+      'vendor/sanbao-prototype.pin': 'upstream-url: https://github.com/zjgulai/sanbao_ui\n',
+      'apps/sage-shell/src/main/index.ts': 'export const SCHEME = "dsh-app"\n',
+    })),
+  })
+  assert.equal(pinBack.passed, false)
+  assert.ok(pinBack.violations.some((v) => v.includes('vendor/sanbao-prototype.pin')))
+
+  const tokenBack = checkFigmaSurfaceAlignment({
+    repoRoot: '/x',
+    readFile: fs(good({
+      [CONTRACT_REL_PATH]: JSON.stringify(withDecoupling),
+      'apps/sage-shell/src/main/index.ts': 'register([dsh, SANBAO_SCHEME_REGISTRATION])\n',
+    })),
+  })
+  assert.equal(tokenBack.passed, false)
+  assert.ok(tokenBack.violations.some((v) => v.includes('SANBAO_SCHEME_REGISTRATION')))
+})
+
 test('真实仓库上的契约可读且自洽（不断言实现是否已对齐）', () => {
   const root = new URL('../../', import.meta.url).pathname
   const result = checkFigmaSurfaceAlignment({ repoRoot: root })

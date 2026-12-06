@@ -33,8 +33,6 @@ import { checkPluginMarketRegistry } from './gates/plugin-market-registry.mjs'
 import { checkBaseVersionSingleSource } from './gates/base-version-single-source.mjs'
 import { checkSageHookOrder } from './gates/sage-hook-order.mjs'
 import { checkPolicyGrantReconcile } from './gates/sage-policy-grant-reconcile.mjs'
-import { MATRIX_REL_PATH as SAGE_SANBAO_MATRIX_PATH, checkMatrixFile as checkSageSanbaoStateMatrix } from './gates/sage-sanbao-state-matrix.mjs'
-import { TAXONOMY_REL_PATH as SAGE_PROGRESS_TAXONOMY_PATH, validateTaxonomy as checkSageProgressTaxonomy } from './gates/sage-progress-taxonomy.mjs'
 import {
   SAGE_PACKAGING_PURE_TEST_COUNT,
   checkSagePackagingContractManifest,
@@ -528,93 +526,6 @@ const CHECKS = [
     },
   },
   {
-    name: 'sage-sanbao-state-matrix',
-    remediation:
-      '运行 node scripts/gen-sage-sanbao-state-matrix.mjs --check 与 node scripts/gates/sage-sanbao-state-matrix.mjs；'
-      + '修复 237 行主键、源 pin、summary、五维验证证据或 route ref 漂移，不得把 prototype/fixture/ignored/Pages 证据升格为 Sage 集成完成。',
-    run() {
-      const issues = checkSageSanbaoStateMatrix(repoRoot)
-      let discovered = 0
-      try {
-        const matrix = JSON.parse(readRepoText(SAGE_SANBAO_MATRIX_PATH))
-        discovered = Array.isArray(matrix.states) ? matrix.states.length : 0
-      } catch {
-        discovered = 0
-      }
-      const passed = issues.length === 0 && discovered === 237
-      return {
-        status: passed ? 'pass' : 'fail',
-        expected: 237,
-        discovered,
-        checked: passed ? 237 : 0,
-        skipped: 0,
-        failed: passed ? 0 : 237,
-        typedSkips: [],
-        reason: passed ? 'Sanbao → Sage 237 行交付矩阵完整且证据边界合格' : `237 行交付矩阵不合格：${issues.length} 处`,
-        violations: issues.map(issue => `${issue.code}${issue.stateId ? ` ${issue.stateId}` : ''}: ${issue.detail}`),
-        note: `tracked matrix=${SAGE_SANBAO_MATRIX_PATH}；prototype、fixture、ignored、Pages 与旧 renderer 均不能充当 Sage 完成证据`,
-      }
-    },
-  },
-  {
-    name: 'sage-sanbao-state-matrix-selftest',
-    remediation:
-      '跑 node --test scripts/gates/sage-sanbao-state-matrix.test.mjs；删除/重复/外部 ID、wired 伪升 integrated、'
-      + 'ignored/fixture 伪 verified、blocked+integrated、summary 篡改、无决策 N/A 与未知 route 必须具名判红。',
-    run() {
-      return runNodeTestFile(
-        'scripts/gates/sage-sanbao-state-matrix.test.mjs',
-        'Sanbao → Sage 237 行矩阵反向自测失败',
-        180000,
-      )
-    },
-  },
-  {
-    name: 'sage-progress-taxonomy',
-    remediation:
-      '跑 node scripts/gates/sage-progress-taxonomy.mjs 看命中的 sourceStateId；'
-      + 'docs/specs/sage-product-progress-taxonomy.json 是飞书读数投影的三级分类唯一来源，'
-      + '矩阵增行时必须同步补分类（缺一行 sync-feishu-progress 就会 fail closed 整轮不同步），'
-      + '不得为了变绿删行、改 kind/source、或把同一个 l2/l3 挂到两个上级。',
-    run() {
-      const issues = checkSageProgressTaxonomy({ repoRoot })
-      let discovered = 0
-      try {
-        const ledger = JSON.parse(readRepoText(SAGE_PROGRESS_TAXONOMY_PATH))
-        discovered = Object.keys(ledger.entries ?? {}).length
-      } catch {
-        discovered = 0
-      }
-      const passed = issues.length === 0 && discovered === 237
-      return {
-        status: passed ? 'pass' : 'fail',
-        expected: 237,
-        discovered,
-        checked: passed ? 237 : 0,
-        skipped: 0,
-        failed: passed ? 0 : 237,
-        typedSkips: [],
-        reason: passed
-          ? '进度分类台账覆盖 237 行且三级层级自洽'
-          : `进度分类台账不合格：${issues.length} 处`,
-        violations: issues.map(issue => `${issue.code}${issue.subject ? ` ${issue.subject}` : ''}: ${issue.detail}`),
-        note: `台账=${SAGE_PROGRESS_TAXONOMY_PATH}；飞书表不持有原创事实，分类错不会在表里显形`,
-      }
-    },
-  },
-  {
-    name: 'sage-progress-taxonomy-selftest',
-    remediation:
-      '跑 node --test scripts/gates/sage-progress-taxonomy.test.mjs；缺分类/外部分类/缺级/多级/空级/'
-      + 'l2 跨 l1/l3 跨 l2/override 指向未知行/source 漂移/kind 漂移都必须具名判红。',
-    run() {
-      return runNodeTestFile(
-        'scripts/gates/sage-progress-taxonomy.test.mjs',
-        '进度分类台账一致性判据的反向自测失败',
-      )
-    },
-  },
-  {
     name: 'collaboration-wiring',
     remediation:
       '跑 node --test scripts/gates/collaboration-wiring.test.mjs；这一项守的是真机才暴露的断层：'
@@ -1001,10 +912,6 @@ const SAGE_CHECK_NAMES = Object.freeze([
   'sage-hook-order-selftest',
   'sage-policy-grant-reconcile',
   'sage-policy-grant-reconcile-selftest',
-  'sage-sanbao-state-matrix',
-  'sage-sanbao-state-matrix-selftest',
-  'sage-progress-taxonomy',
-  'sage-progress-taxonomy-selftest',
   'collaboration-wiring',
   'feishu-progress-scripts-selftest',
   'sage-packaging-contract-manifest',

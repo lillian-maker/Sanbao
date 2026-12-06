@@ -35,7 +35,7 @@
 ## 活动仓与续作边界
 
 - **先读本机活动仓基线**：开工前阅读 [本机活动仓基线](docs/notes/implemented/process/2026-09-27-local-active-repository-baseline.md)、[ADR-0160](docs/adr/ADR-0160.md) 与任务相关 ADR。恢复集不是活动依赖；不得整包回灌旧施工内容。
-- **异机交接边界**：surface、矩阵再生成、crawl 与判者一律走仓内副本（`vendor/sanbao-prototype/`＋pin、`docs/design-loop/`、`scripts/design-loop/verify_ticket.mjs`）；不得依赖 Sage 同级 Sanbao / 设计仓目录、旧 worktree、仓外恢复集或本机用户配置；未在新机重跑的验证一律标注「待新机验证」。
+- **异机交接边界**：桌面端唯一设计参考基准为 Figma `dnmr3E1NLP19pX3X3ZSRxo`（`Sage App 设计`，`node-id=0-1`）与仓内契约（`docs/specs/2026-11-09-figma-final-surface-contract.json`、`docs/design-loop/`、`scripts/design-loop/verify_ticket.mjs`）；`zjgulai.github.io/sanbao_ui` 与 `vendor/sanbao-prototype` 已彻底解耦退役（ADR-0631），不得依赖同级 Sanbao / 设计仓目录、旧 worktree、仓外恢复集或本机用户配置；未在新机重跑的验证一律标注「待新机验证」。
 ## 权威记录索引（按主题查表）
 
 > 下面每行指向**唯一权威记录**。开工前按主题定位，**不要在本文件里找细节**——
@@ -46,7 +46,7 @@
 
 | 主题 | 权威记录 |
 | --- | --- |
-| UI/UX 主权威与界面契约 | [桌面复用升级规格](docs/specs/2026-11-26-billing-accounts-desktop-reuse-spec.md)（[ADR-0542](docs/adr/ADR-0542.md)，目标采用 billing-accounts）；[现行出货壳层契约](docs/specs/2026-11-09-figma-final-surface-contract.json) 随对应实现切片升级；[二期架构规格](docs/specs/2026-11-22-agent-architecture-uiux-baseline-upgrade-spec.md) 与早期 [Sanbao 合同](docs/specs/2026-09-27-sanbao-to-sage-ui-consistency-contract.md) 保留历史边界 |
+| UI/UX 主权威与界面契约 | Figma `dnmr3E1NLP19pX3X3ZSRxo`（`Sage App 设计`，`node-id=0-1`）与 [现行出货壳层契约](docs/specs/2026-11-09-figma-final-surface-contract.json) 为唯一桌面权威（ADR-0631 已彻底解耦 `sanbao_ui`）；[桌面复用升级规格](docs/specs/2026-11-26-billing-accounts-desktop-reuse-spec.md)（[ADR-0542](docs/adr/ADR-0542.md)）与 [二期架构规格](docs/specs/2026-11-22-agent-architecture-uiux-baseline-upgrade-spec.md) 保留业务规格基线；早期 [Sanbao 合同](docs/specs/2026-09-27-sanbao-to-sage-ui-consistency-contract.md) 仅作历史档案 |
 | Sage theme、density 与可访问性只有一个产品事实家 | [Batch 10 记录](docs/notes/implemented/surface/2026-10-04-semantic-theme-accessibility-batch-10.md) |
 | 身份、授权与数据治理工作先读安全边界 | [Identity / Policy Resolver 架构记录](docs/notes/proposed/architecture/2026-09-28-identity-policy-resolver.md)；账号统一见 [ADR-0541](docs/adr/ADR-0541.md) 与 [跨仓契约](docs/specs/2026-11-25-account-identity-contract.md)；本地数据根归属见 [ADR-0543](docs/adr/ADR-0543.md) 与 [已签认设计](docs/specs/2026-11-26-sage-root-ownership-spec.md)（设计已定，守卫未实现） |
 | 真实身份接入默认最小化并 fail closed | [真实身份与 Authority 数据治理记录](docs/notes/proposed/architecture/2026-09-28-real-identity-and-authority-data-governance.md)、[ADR-0164](docs/adr/ADR-0164.md) |
@@ -59,7 +59,7 @@
 
 - **仓根必须动态发现**：代码、测试和维护命令使用 `git rev-parse --show-toplevel`、`import.meta.url` 或脚本自身位置；禁止新增用户机器绝对仓路径。历史证据和故意验证绝对路径会判红的 fixture 除外。
 - **历史能力默认隔离**：受控浏览器、Laya 与旧 DMG 发布链只有在单独任务明确启用时才进入改动和验证射程；legacy 门禁与旧插件产品线已随 Tier E 退役删除；accepted ADR 不等于实现已进入当前基线。
-- **Sage 内测打包与 legacy 发布分家**：任何 Sage.app production input、bundle identity、本机签名、DMG 或安装后验收工作，先读 [Sage 内测 DMG 记录](docs/notes/implemented/packaging/2026-10-05-sage-internal-dmg.md) 与 [ADR-0271](docs/adr/ADR-0271.md)，只走 `packaging-sage/`；本机自签/未公证产物仅用于受控内测，不是公开发布证据，也不能提升 Sanbao 237 状态。
+- **Sage 内测打包与 legacy 发布分家**：任何 Sage.app production input、bundle identity、本机签名、DMG 或安装后验收工作，先读 [Sage 内测 DMG 记录](docs/notes/implemented/packaging/2026-10-05-sage-internal-dmg.md) 与 [ADR-0271](docs/adr/ADR-0271.md)，只走 `packaging-sage/`；本机自签/未公证产物仅用于受控内测，不是公开发布证据。
 - Use `agent-desktop` to see and operate desktop apps. Before the first use, run `agent-desktop skills get desktop` and `agent-desktop skills get platform`, and follow them.
 - **不明改动不擅自归属**：继续旧任务前核对 branch / status / diff / untracked 和任务记录；不以 reset、清理或放宽判据换取绿灯。
 
@@ -72,7 +72,7 @@
 ## 目录与归属
 
 - `packages/` 已整体退役删除（2026-11-14 装配裁决：`dsh-task-board-local` 退出 `COMPOSED_PACKAGES` 后无任何消费者）；profile 组装机制保留在 `apps/sage-shell/src/profile/layout.ts`，重新准入是显式决策。包治理字段约定（[ADR-0010](docs/adr/ADR-0010.md)、[ADR-0012](docs/adr/ADR-0012.md)）仅作历史记录保留。
-- 当前桌面升级入口：[复用执行票据](docs/plans/2026-11-26-billing-accounts-desktop-reuse-tickets.md)与[规格](docs/specs/2026-11-26-billing-accounts-desktop-reuse-spec.md)（[ADR-0542](docs/adr/ADR-0542.md)；方案已定，未实施）；[二期票据](docs/plans/2026-11-22-agent-architecture-uiux-execution-tickets.md)与[架构规格](docs/specs/2026-11-22-agent-architecture-uiux-baseline-upgrade-spec.md)保留既有能力基线；历史 [Sanbao → Sage 集成票据](docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md) 与 [tracked 矩阵](docs/specs/2026-09-27-sanbao-to-sage-ui-state-map.json) 仅保留回归门禁兼容；异机交接见 [交接记录](docs/notes/implemented/process/2026-10-06-portable-cleanup-and-handoff.md)。
+- 当前桌面升级入口：唯一视觉基准为 Figma `dnmr3E1NLP19pX3X3ZSRxo` 与 [现行出货壳层契约](docs/specs/2026-11-09-figma-final-surface-contract.json)（ADR-0631）；[复用执行票据](docs/plans/2026-11-26-billing-accounts-desktop-reuse-tickets.md)与[规格](docs/specs/2026-11-26-billing-accounts-desktop-reuse-spec.md)（[ADR-0542](docs/adr/ADR-0542.md)）及[二期票据](docs/plans/2026-11-22-agent-architecture-uiux-execution-tickets.md)与[架构规格](docs/specs/2026-11-22-agent-architecture-uiux-baseline-upgrade-spec.md)保留既有能力基线；历史 [Sanbao → Sage 集成票据](docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md) 与 [tracked 矩阵](docs/specs/2026-09-27-sanbao-to-sage-ui-state-map.json) 仅保留历史档案（已退出活动门禁）；异机交接见 [交接记录](docs/notes/implemented/process/2026-10-06-portable-cleanup-and-handoff.md)。
 
 ## Legacy 产品矩阵与外部产品（已退役，仅作历史记录）
 

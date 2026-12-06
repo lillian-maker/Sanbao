@@ -40,12 +40,12 @@ describe('development GUI process environment', () => {
     return options.env
   }
 
-  it('launches real GUI mode without inherited fixture or auxiliary-surface flags', async () => {
-    for (const name of ['ELECTRON_RUN_AS_NODE', 'SAGE_FIXTURE_PROJECTION', 'SAGE_FIXTURE_STAGE', 'SAGE_SANBAO_SURFACE', 'SAGE_SANBAO_SURFACE_ROOT']) {
+  it('launches real GUI mode without inherited fixture flags', async () => {
+    for (const name of ['ELECTRON_RUN_AS_NODE', 'SAGE_FIXTURE_PROJECTION', 'SAGE_FIXTURE_STAGE']) {
       vi.stubEnv(name, 'inherited-canary')
     }
     const env = await runScript(['--no-build', '--no-materialize'])
-    for (const name of ['ELECTRON_RUN_AS_NODE', 'SAGE_FIXTURE_PROJECTION', 'SAGE_FIXTURE_STAGE', 'SAGE_SANBAO_SURFACE', 'SAGE_SANBAO_SURFACE_ROOT']) {
+    for (const name of ['ELECTRON_RUN_AS_NODE', 'SAGE_FIXTURE_PROJECTION', 'SAGE_FIXTURE_STAGE']) {
       expect(env[name], name).toBeUndefined()
     }
     expect(env.SAGE_DEVTOOLS).toBe('1')

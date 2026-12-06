@@ -275,11 +275,35 @@ export function checkFigmaSurfaceAlignment({ repoRoot, readFile }) {
     }
   }
 
+  // 判据七（ADR-0631）：sanbao_ui 彻底解耦守卫——禁止已退役原型文件或运行时耦合词回流。
+  if (contract.runtimeDecoupling !== undefined) {
+    const { forbiddenFiles = [], scannedFiles = [], forbiddenTokens = [] } = contract.runtimeDecoupling
+    for (const rel of forbiddenFiles) {
+      if (read(rel) !== undefined) {
+        violations.push(`已退役 sanbao_ui 耦合文件不得回流：${rel}（ADR-0631，唯一权威为 Figma dnmr3E1NLP19pX3X3ZSRxo）`)
+      }
+    }
+    for (const rel of scannedFiles) {
+      const raw = read(rel)
+      if (raw === undefined) {
+        violations.push(`解耦扫描文件读不到：${rel}`)
+        continue
+      }
+      const clean = stripComments(raw)
+      for (const token of forbiddenTokens) {
+        if (clean.includes(token)) {
+          violations.push(`已退役 sanbao_ui 运行时耦合词「${token}」出现在 ${rel}（ADR-0631）`)
+        }
+      }
+    }
+  }
+
   if (violations.length > 0) return { passed: false, violations }
   return {
     passed: true,
     violations: [],
-    note: `壳层 ${sources.size} 个文件对照契约：导航 ${contract.sidebar.navigation.length} 项定序一致、`
-      + `${contract.forbidden.length} 个禁止词 0 出现、Page 联合无禁止值、首页必备词 ${contract.requiredHomeTokens.length} 项在位`,
+    note: `壳层 ${sources.size} 个文件对照 Figma(${contract.figma?.fileKey ?? 'contract'}) 契约：导航 ${contract.sidebar.navigation.length} 项定序一致、`
+      + `${contract.forbidden.length} 个禁止词 0 出现、Page 联合无禁止值、首页必备词 ${contract.requiredHomeTokens.length} 项在位`
+      + `${contract.runtimeDecoupling !== undefined ? '、sanbao_ui 运行时解耦守卫通过' : ''}`,
   }
 }

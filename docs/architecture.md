@@ -12,7 +12,7 @@
 | 二开插件 | （无） | `packages/` 已整体删除（2026-11-14 装配裁决：唯一装配包 `dsh-task-board-local` host 半 pending、client 半未加载，退出 `COMPOSED_PACKAGES`）；组装机制保留在 `apps/sage-shell/src/profile/layout.ts`，重新准入需同时满足产物契约与数据根归属双判据（ADR-0372） |
 | 自有产品壳 | `apps/sage-shell/` | Sage 自有 Electron 壳，通过 Capability Adapter 消费 harness runtime；产品 renderer 不直接复用上游网页、Composer 或 Cordis 私有 DOM。版本、产品边界和数据隔离由独立门禁守，详见 [ADR-0159](adr/ADR-0159.md) |
 | Sage 内测打包 | `packaging-sage/` | 只消费显式 production runtime 与 first-run profile template，固定 `com.lute.sage` / arm64；本机自签、未公证、仅内测，见 [ADR-0271](adr/ADR-0271.md)；legacy `packaging/` 已删除 |
-| Sanbao 承载面来源 | `vendor/sanbao-prototype/` | 收纳副本（含 `.git`；pin 见 `vendor/sanbao-prototype.pin`：HEAD、catalog/ledger/_site 摘要）；`sanbao-surface-root.ts` 与 crawl 的默认解析在 env 覆盖之后优先本目录，兄弟快照仓仅为历史回退（[ADR-0272](adr/ADR-0272.md)） |
+| 桌面端设计基准 | Figma `dnmr3E1NLP19pX3X3ZSRxo` | `Sage App 设计`（`node-id=0-1`，20 分区 / 104 帧）与 `docs/specs/2026-11-09-figma-final-surface-contract.json` 为唯一桌面端参考基准；原 `sanbao_ui` 与 `vendor/sanbao-prototype` 承载面、pin 及活动矩阵门禁已于 ADR-0631 彻底解耦退役 |
 | 出海技能创作源 | 已退役 | `dsh-overseas-skills` 与 `~/project/81-Skills/` 转换链已随 Tier E 删除；仓内不再有技能 importer |
 | 门禁 | `scripts/gate.mjs` | 单一 Sage scope：注册表只含 `SAGE_CHECK_NAMES` allowlist，legacy scope 已随 Tier E 退役（`--scope legacy` 判未知 scope）。退出码即契约（[ADR-0014](adr/ADR-0014.md)、[ADR-0160](adr/ADR-0160.md)） |
 
@@ -20,7 +20,7 @@
 
 门禁射程只有 Sage 一个 scope（legacy 全量注册表已随 Tier E 退役删除）：
 
-- `pnpm run gate` / `pnpm run gate:full`：Sage BASE。固定 allowlist 覆盖 runner 自检、Node 解释器、pin、Sage Shell `typecheck → build → test`、三类 Sage 边界、91-route authority、Sanbao 237 逐行矩阵（历史兼容回归守卫）、动态仓根与 packaging 路径卫生、候选资产一致性、gitignore、ADR、文档链接、服务消费对账、expert registry/bundles 与 Figma 壳层对齐。它不运行 live profile、旧插件、JEV、历史 UI、真实签名/DMG、object store 或 `repo-attest`。
+- `pnpm run gate` / `pnpm run gate:full`：Sage BASE。固定 allowlist 覆盖 runner 自检、Node 解释器、pin、Sage Shell `typecheck → build → test`、三类 Sage 边界、99-route authority、动态仓根与 packaging 路径卫生、候选资产一致性、gitignore、ADR、文档链接、服务消费对账、expert registry/bundles 与 Figma `dnmr3E1NLP19pX3X3ZSRxo` 唯一权威壳层对齐及反 `sanbao_ui` 回归守卫。它不运行 live profile、旧插件、JEV、历史 UI、真实签名/DMG、object store 或 `repo-attest`。
 - `pnpm run gate:list` 列出真实射程；JSON 报告携带 `scope`（恒为 `sage`）。
 
 下表按契约面归并说明；逐项明细与分母以 `pnpm run gate:list` 为准，`-selftest` 配对项不重复列表：
