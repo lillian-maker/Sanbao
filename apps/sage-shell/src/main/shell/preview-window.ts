@@ -166,7 +166,7 @@ export function createPreviewContainer(options: { readonly window: () => Browser
   view.setBounds(lastBounds)
   const scheduleLayoutCheck = (): void => {
     if (destroyed || layoutTimer !== null) return
-    const delayMs = stableTicks >= 4 ? 1_000 : 250
+    const delayMs = stableTicks >= 4 ? 1_000 : 150
     layoutTimer = setTimeout(() => {
       layoutTimer = null
       void place()
@@ -175,7 +175,9 @@ export function createPreviewContainer(options: { readonly window: () => Browser
   }
   const place = async (): Promise<void> => {
     if (destroyed || measuring || parent.isDestroyed() || parent.webContents.isDestroyed()) return
-    if (!parent.isVisible() || parent.isMinimized()) {
+    const hidden = (typeof parent.isVisible === 'function' && !parent.isVisible())
+      || (typeof parent.isMinimized === 'function' && parent.isMinimized())
+    if (hidden) {
       stableTicks = 4
       scheduleLayoutCheck()
       return
@@ -229,6 +231,7 @@ export function createPreviewContainer(options: { readonly window: () => Browser
   parent.webContents.on('zoom-changed', invalidate)
   parent.webContents.on('did-navigate', invalidate)
   parent.contentView.addChildView(view)
+  scheduleLayoutCheck()
   void place()
   const destroy = (): void => {
     if (destroyed) return
