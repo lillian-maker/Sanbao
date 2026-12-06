@@ -72,14 +72,17 @@ export function UsageEntry({ page, monitor, onOpenUsage }: { readonly page?: Pag
       onClick={() => { if (open) close(); else setOpen(true) }}><Icon name="chart" />用量</button>
     {open ? <div className="small-menu usage-menu" ref={dialog} tabIndex={-1} role="dialog" aria-modal="false" aria-label="用量"
       id="sidebar-usage-panel" data-usage-monitor={monitor?.state ?? 'unverified'}>
+      <div className="usage-menu-head">
+        <strong>本期用量</strong>
+        {monitorStatus !== null ? <span className="usage-kpi-sub">{monitorStatus}</span> : null}
+      </div>
       {usageLine === null && contextLine === null
         ? <p className="usage-row" role="status" data-reason="usage-provider-unavailable">{DESKTOP_COPY.shell.usagePopoverEmpty}</p>
         : null}
-      {monitorStatus !== null ? <p className="usage-row">{monitorStatus}</p> : null}
-      {usageLine !== null ? <p className="usage-row" aria-label="本轮 tokens">{usageLine}</p> : null}
-      {contextLine !== null ? <p className="usage-row" aria-label="上下文构成">{contextLine}</p> : null}
+      {usageLine !== null ? <p className="usage-menu-kv" aria-label="本轮 tokens">{usageLine}</p> : null}
+      {contextLine !== null ? <p className="usage-menu-kv" aria-label="上下文构成">{contextLine}</p> : null}
       <div className="usage-actions">
-        <button type="button" className="text-button" aria-label="用量与账单"
+        <button type="button" className="primary-button" aria-label="用量与账单"
           disabled={onOpenUsage === undefined}
           onClick={() => { if (onOpenUsage === undefined) { setNote(DESKTOP_COPY.shell.usageDetailUnavailable); return } close(); onOpenUsage() }}>用量与账单</button>
       </div>

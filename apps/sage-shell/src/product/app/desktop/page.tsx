@@ -747,7 +747,7 @@ export function DesktopPage({
                 ? { onOpenMatter: (matterRef: string) => openMatterFromRoster(matterRef) }
                 : {})} />
           : page === '用量与账单'
-            ? <UsageBillingPage usage={state.kind === 'read' ? state.usage : undefined} {...(state.kind === 'read' && state.usageTokens !== undefined ? { tokens: state.usageTokens } : {})} {...(state.kind === 'read' && state.localTokenLimits !== undefined ? { localTokenLimits: state.localTokenLimits } : {})} onRefreshState={() => { void refreshNow() }} navigate={navigate} settings={settingsController} />
+            ? <UsageBillingPage usage={state.kind === 'read' ? state.usage : undefined} {...(state.kind === 'read' && state.usageTokens !== undefined ? { tokens: state.usageTokens } : {})} {...(state.kind === 'read' && state.localTokenLimits !== undefined ? { localTokenLimits: state.localTokenLimits } : {})} routeMetrics={state.kind === 'read' ? state.modelConfig?.routeMetrics ?? null : null} onRefreshState={() => { void refreshNow() }} navigate={navigate} settings={settingsController} />
           : page === '自动化'
             ? <AutomationPage onBack={() => navigate('新任务')} onOpenOrchestration={() => navigate('编排视图')}
               {...(state.kind === 'read' && state.workspaces !== undefined && state.workspaces.state === 'read'

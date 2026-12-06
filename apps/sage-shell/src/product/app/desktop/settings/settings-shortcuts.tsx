@@ -229,9 +229,12 @@ export function ShortcutsPane({ settings }: { readonly settings?: SettingsContro
     SHORTCUT_GROUPS.flatMap((group) => group.rows).find((row) => row.label === label)?.keys?.join(' + ') ?? ''
   return <section className="settings-observed" aria-label={DESKTOP_COPY.settings.shortcutsTitle}>
     <header>
-      <h2>{DESKTOP_COPY.settings.shortcutsTitle}</h2>
+      <div className="settings-pane-head">
+        <h2>{DESKTOP_COPY.settings.shortcutsTitle}</h2>
+        {saveNotice === '已保存' ? <span className="settings-saved-pill" role="status">✓ 已保存</span> : null}
+      </div>
       <p>{headerNote} 冲突时会提示不会覆盖；中文输入法打字时不会误触发。</p>
-      {saveNotice !== null ? <p className="settings-observed-note" role="status">{saveNotice}</p> : null}
+      {saveNotice !== null && saveNotice !== '已保存' ? <p className="settings-observed-note" role="status">{saveNotice}</p> : null}
     </header>
     <section className="settings-observed-group" aria-label="应用快捷键">
       <h3>应用快捷键</h3>
@@ -250,6 +253,7 @@ export function ShortcutsPane({ settings }: { readonly settings?: SettingsContro
           <button type="button" className="text-button" aria-label="清空搜索" onClick={() => setQuery('')}>清空搜索</button></p>
         : null}
     </section>
+    <div className="shortcuts-columns">
     {groups.map((group) => <section className="settings-observed-group" key={group.group} aria-label={group.group}>
       <h3>{group.group}</h3>
       <ul>
@@ -279,6 +283,7 @@ export function ShortcutsPane({ settings }: { readonly settings?: SettingsContro
         })}
       </ul>
     </section>)}
+    </div>
     <div className="settings-shortcuts-reset">
       <button type="button" className="text-button" aria-label="恢复默认" disabled={settings === undefined || customCount === 0}
         onClick={resetShortcuts}>恢复默认</button>

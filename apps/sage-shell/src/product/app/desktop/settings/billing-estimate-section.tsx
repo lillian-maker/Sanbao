@@ -106,14 +106,14 @@ export function BillingEstimateSection(): ReactNode {
     void write({ action: 'price-book-update', units })
   }
 
-  return <section className="usage-card billing-estimate" aria-label="本地用量预估">
+  return <section className="usage-section-card billing-estimate" aria-label="本地用量预估">
     <header className="billing-estimate-header">
       <div>
         <h2>本地用量预估</h2>
         <p className="page-note">{DESKTOP_COPY.settings.billingEstimateNote}</p>
       </div>
       <div className="billing-estimate-actions">
-        <label className="inbox-field billing-period-field">
+        <label className="billing-period-field">
           <span>账期</span>
           <input type="month" value={period} aria-label="估算账期" onChange={(event) => setPeriod(event.currentTarget.value)} />
         </label>
@@ -128,12 +128,12 @@ export function BillingEstimateSection(): ReactNode {
         ? <p className="workspace-note" role="status" data-reason={snapshot.code ?? 'billing-unavailable'}>估算记录没加载出来，请稍后重试。</p>
         : <>
           {records.length === 0
-            ? <p className="workspace-note" role="status">还没有估算记录。选好月份后点「生成估算」，Sage 会按本机运行记录汇总参考花费。</p>
-            : <table className="billing-records-table">
+            ? <p className="workspace-note" role="status">还没有估算记录。选好账期后点击「生成估算」，汇总本机参考消耗。</p>
+            : <table className="usage-table billing-records-table">
               <thead>
                 <tr>
                   <th scope="col">账期</th>
-                  <th scope="col">估算金额</th>
+                  <th scope="col" className="is-num">估算金额</th>
                   <th scope="col">状态</th>
                   <th scope="col">生成时间</th>
                   <th scope="col">明细</th>
@@ -142,7 +142,7 @@ export function BillingEstimateSection(): ReactNode {
               <tbody>
                 {records.map((record) => <tr key={record.recordId} data-record-id={record.recordId}>
                   <td>{periodLabel(record.period)}</td>
-                  <td>{money(record.amount, record.currency)}</td>
+                  <td className="is-num">{money(record.amount, record.currency)}</td>
                   <td><span className="control-item-badge">估算</span></td>
                   <td>{formatRelativeTime(record.generatedAt) ?? record.generatedAt}</td>
                   <td><BreakdownDetails record={record} /></td>
@@ -150,23 +150,25 @@ export function BillingEstimateSection(): ReactNode {
               </tbody>
             </table>}
 
-          <div className="billing-price-book" role="group" aria-label="估算单价">
-            <h3>估算单价（{read?.priceBook.currency ?? 'CNY'}）</h3>
-            <div className="billing-price-grid">
-              {UNITS.map((unit) => <label className="inbox-field" key={unit}>
-                <span>{BILLING_UNIT_LABELS[unit]}</span>
-                <input type="number" min={0} step="0.01" inputMode="decimal"
-                  value={draft[unit]} aria-label={`${BILLING_UNIT_LABELS[unit]}单价`}
-                  disabled={busy}
-                  onChange={(event) => setPriceDraft({ ...draft, [unit]: event.currentTarget.value })} />
-              </label>)}
+          <details className="billing-price-fold">
+            <summary>{`估算单价配置（${read?.priceBook.currency ?? 'CNY'}）`}</summary>
+            <div className="billing-price-book" role="group" aria-label="估算单价">
+              <div className="billing-price-grid">
+                {UNITS.map((unit) => <label className="usage-limit-field" key={unit}>
+                  <span>{BILLING_UNIT_LABELS[unit]}</span>
+                  <input type="number" min={0} step="0.01" inputMode="decimal"
+                    value={draft[unit]} aria-label={`${BILLING_UNIT_LABELS[unit]}单价`}
+                    disabled={busy}
+                    onChange={(event) => setPriceDraft({ ...draft, [unit]: event.currentTarget.value })} />
+                </label>)}
+              </div>
+              <div className="billing-price-actions">
+                <button type="button" className="sg-button sg-button-secondary" disabled={busy}
+                  aria-label="保存估算单价" onClick={submitPriceBook}>保存单价</button>
+                <p className="page-note">仅作用于新生成的估算记录。</p>
+              </div>
             </div>
-            <div className="billing-price-actions">
-              <button type="button" className="sg-button sg-button-secondary" disabled={busy}
-                aria-label="保存估算单价" onClick={submitPriceBook}>保存单价</button>
-              <p className="page-note">单价只用于之后新生成的估算，不会改写已经生成过的月份。</p>
-            </div>
-          </div>
+          </details>
         </>}
 
     {notice !== null ? <p className="workspace-note" role="alert">{notice}</p> : null}

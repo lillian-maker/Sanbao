@@ -3,39 +3,19 @@ import { BillingEstimateSection } from './billing-estimate-section.js'
 import type { DesktopLocalTokenLimits, DesktopUsage, DesktopUsageTokens } from '../client/client.js'
 import type { Page } from '../desktop-home-content.js'
 import { ParameterField } from '../composer/parameter-field.js'
+import type { DesktopRouteMetrics } from './route-metrics-parsers.js'
 import type { SettingsController, SettingsControllerSnapshot } from './settings-controller.js'
 import { DESKTOP_COPY } from '../ui/copy-catalog.js'
 import { PageHeader } from '../ui/page-header.js'
 import { decideUsageAlert, usageAlertSentence } from './usage-alert.js'
 import { UsageCompactStatus } from './usage-compact-status.js'
 
-/** 用量与账单（帧 62/63）。
- *
- *  数据只有一处来源：main 投影的 `usage`（`UsageStatus`）。它有三个诚实答案，本页照实显示：
- *  `read` 给真实数字，`unavailable` 给原因码，`undefined`（尚未读到）给「尚未读取」。
- *  **没有第四个答案「当作 0」**：把缺读数画成 0% 会让人误以为额度充足。
- *
- *  帧 63 的三张汇总卡（本期额度 / 本回合用量 / 账单与发票）共用这一条读数。
- *  本地估算记录走 `/.sage/billing`（Q-L1 本地推算），由 BillingEstimateSection 自取数：
- *  只显示真实生成的 BILL- 估算快照与价目表，不填任何厂商账单金额。
- *  第三方账单、发票与官网加购没有 provider 且按 Q-L2 决策不接入外部支付页——
- *  「账单与发票」卡与「本期消耗明细」只写明缺什么，不显示占位金额或外链。 */
+function formatCompactCount(value: number): string {
+  if (value >= 1_000_000) return `${(value / 1_000_000).toFixed(1)}M`
+  if (value >= 10_000) return `${(value / 1_000).toFixed(1)}K`
+  return value.toLocaleString('en-US')
+}
 
-/**
- * ADR-0446: the alert thresholds, edited with the Blender-style field (ADR-0444).
- *
- * Why this section exists at all: before it, the usage page could only *look*. A user reading
- * "remaining 12 / 20" had no way to make Sage speak up before it hit zero — the number was inert.
- *
- * The three states stay apart, exactly like the quota cards above:
- *  - `null` = no alert set. The field shows 未设置, never 0 ("never warn" is a different choice).
- *  - a number = a saved threshold, read back from the route, not from this component's memory.
- *  - `settings === undefined` = the controller is absent for this page, so the section says so
- *    instead of drawing a control that would silently drop every edit.
- *
- * A save publishes only after the authoritative re-read, so a refused POST leaves the stored
- * value on screen rather than the number the user typed.
- */
 function UsageThresholds({ settings, usage }: { readonly settings?: SettingsController, readonly usage: DesktopUsage | undefined }): ReactNode {
   const [snapshot, setSnapshot] = useState<SettingsControllerSnapshot | undefined>(() => settings?.snapshot())
   useEffect(() => {
@@ -73,8 +53,8 @@ function UsageThresholds({ settings, usage }: { readonly settings?: SettingsCont
       onChange={(next) => { void settings.saveUsageThresholds?.({ resourcesRemainingPercent: next }) }} />
     <p className="workspace-note" role="status">
       {save === undefined
-        ? '当前页面仅支持查看阈值，修改不会保存。'
-        : '清空表示不设告警，不同于设为零。'}
+        ? '当前仅查看阈值。'
+        : '留空不告警，不同于设为 0。'}
     </p>
     <UsageAlertVerdict usage={usage} thresholds={{
       state: 'read',
@@ -84,17 +64,6 @@ function UsageThresholds({ settings, usage }: { readonly settings?: SettingsCont
   </>
 }
 
-/**
- * ADR-0447: the verdict, computed from the reading and the threshold the route just returned.
- *
- * Four answers, each with its own sentence so none can be mistaken for another:
- *  - `alerting` names the quota, the reading and the line;
- *  - `clear`    says the check ran and nothing crossed — only when both sides were read;
- *  - `unknown`  names what could not be read (a missing reading is never "you are fine");
- *  - no line    says no threshold is set, which is not "no alert".
- * Nothing is stored: this is a decision over facts the page already holds, so re-reading cannot
- * accumulate duplicate alerts the way a notification record would.
- */
 function UsageAlertVerdict({ usage, thresholds }: {
   readonly usage: DesktopUsage | undefined
   readonly thresholds: { readonly state: 'read', readonly planRemainingPercent: number | null, readonly resourcesRemainingPercent: number | null }
@@ -120,22 +89,7 @@ function UsageAlertVerdict({ usage, thresholds }: {
 
 function percentOf(quota: { readonly remaining: number, readonly total: number }): number | null {
   if (quota.total <= 0) return null
-  return Math.round((quota.remaining / quota.total) * 100)
-}
-
-function QuotaCard({ title, quota }: { readonly title: string, readonly quota: { readonly remaining: number, readonly total: number } }): ReactNode {
-  const percent = percentOf(quota)
-  return <section className="usage-card" aria-label={title}>
-    <h2>{title}</h2>
-    <p className="usage-figure">
-      <strong>{String(quota.remaining)}</strong>
-      <span>{` / ${String(quota.total)}`}</span>
-    </p>
-    <small className="page-note">当前周期剩余额度</small>
-    {percent === null ? null : <div className="usage-bar" role="img" aria-label={`剩余 ${String(percent)}%`}>
-      <span style={{ width: `${String(percent)}%` }} />
-    </div>}
-  </section>
+  return Math.max(0, Math.min(100, Math.round((quota.remaining / quota.total) * 100)))
 }
 
 function parsePositiveLimitInput(raw: string): number | null | 'invalid' {
@@ -144,6 +98,48 @@ function parsePositiveLimitInput(raw: string): number | null | 'invalid' {
   if (!/^[1-9]\d*$/u.test(trimmed)) return 'invalid'
   const num = Number(trimmed)
   return Number.isSafeInteger(num) && num >= 1 ? num : 'invalid'
+}
+
+function RouteConsumptionSparkline({ routeMetrics }: { readonly routeMetrics?: DesktopRouteMetrics | null }): ReactNode {
+  const bars = (routeMetrics?.routes ?? [])
+    .map((entry) => ({
+      route: entry.route,
+      label: entry.route.split('/').at(-1) ?? entry.route,
+      total: entry.inputTokens + entry.outputTokens + entry.cacheReadTokens,
+      turns: entry.turns,
+    }))
+    .sort((left, right) => right.total - left.total)
+    .slice(0, 6)
+  const totalTurns = (routeMetrics?.routes ?? []).reduce((sum, entry) => sum + entry.turns, 0)
+  const maxVal = Math.max(1, ...bars.map((entry) => entry.total))
+  return <section className="usage-kpi-card" aria-label="分模型消耗分布">
+    <h2>分模型消耗分布</h2>
+    {bars.length === 0
+      ? <>
+        <p className="usage-kpi-value"><strong>—</strong><span>暂无分模型记录</span></p>
+        <p className="usage-kpi-sub">发起对话后按模型汇总消耗柱图。</p>
+      </>
+      : <>
+        <svg className="usage-sparkline" viewBox="0 0 240 64" role="img" aria-label={`共 ${String(bars.length)} 个模型，${String(totalTurns)} 轮对话`}>
+          {bars.map((bar, index) => {
+            const slot = 240 / Math.max(bars.length, 3)
+            const width = Math.min(28, Math.max(14, slot - 12))
+            const x = Math.round(index * slot + (slot - width) / 2)
+            const h = Math.max(6, Math.round((bar.total / maxVal) * 42))
+            const y = 46 - h
+            return <g key={bar.route}>
+              <title>{`${bar.route} · ${String(bar.turns)} 轮 · ${formatCompactCount(bar.total)} token`}</title>
+              <rect className="usage-sparkline-track" x={x} y={4} width={width} height={42} rx={3} />
+              <rect className="usage-sparkline-bar" x={x} y={y} width={width} height={h} rx={3} />
+              <text className="usage-sparkline-label" x={x + width / 2} y={60} textAnchor="middle">
+                {bar.label.slice(0, 8)}
+              </text>
+            </g>
+          })}
+        </svg>
+        <p className="usage-kpi-sub">{`已统计 ${String(totalTurns)} 轮 · ${String(bars.length)} 个活跃模型`}</p>
+      </>}
+  </section>
 }
 
 function LocalTokenLimitsCard({ localTokenLimits, settings, onRefreshState }: {
@@ -178,13 +174,24 @@ function LocalTokenLimitsCard({ localTokenLimits, settings, onRefreshState }: {
     }
   }
 
-  return <section className="usage-card" aria-label={copy.cardTitle} data-local-token-limits="true">
-    <h2>{copy.cardTitle}</h2>
-    <label className="sg-field"><span>{copy.dailyLabel}</span>
-      <input type="text" inputMode="numeric" aria-label={copy.dailyLabel} placeholder="未设置" value={dailyInput} disabled={saving || localTokenLimits === undefined} onChange={(e) => setDailyInput(e.target.value)} /></label>
-    <label className="sg-field"><span>{copy.sessionLabel}</span>
-      <input type="text" inputMode="numeric" aria-label={copy.sessionLabel} placeholder="未设置" value={sessionInput} disabled={saving || localTokenLimits === undefined} onChange={(e) => setSessionInput(e.target.value)} /></label>
-    <div><button type="button" className="text-button" disabled={saving || localTokenLimits === undefined || settings?.saveLocalTokenLimits === undefined} onClick={() => { void saveLimits() }}>保存上限</button></div>
+  return <section className="usage-section-card" aria-label={copy.cardTitle} data-local-token-limits="true">
+    <div className="usage-section-head">
+      <h2>{copy.cardTitle}</h2>
+    </div>
+    <div className="usage-limit-form">
+      <label className="usage-limit-field">
+        <span>{copy.dailyLabel}</span>
+        <input type="text" inputMode="numeric" aria-label={copy.dailyLabel} placeholder="未设置" value={dailyInput}
+          disabled={saving || localTokenLimits === undefined} onChange={(e) => setDailyInput(e.target.value)} />
+      </label>
+      <label className="usage-limit-field">
+        <span>{copy.sessionLabel}</span>
+        <input type="text" inputMode="numeric" aria-label={copy.sessionLabel} placeholder="未设置" value={sessionInput}
+          disabled={saving || localTokenLimits === undefined} onChange={(e) => setSessionInput(e.target.value)} />
+      </label>
+      <button type="button" className="primary-button" disabled={saving || localTokenLimits === undefined || settings?.saveLocalTokenLimits === undefined}
+        onClick={() => { void saveLimits() }}>保存上限</button>
+    </div>
     {localTokenLimits === undefined
       ? <p className="workspace-note" role="status">{copy.pendingNote}</p>
       : localTokenLimits.state === 'unavailable'
@@ -196,40 +203,104 @@ function LocalTokenLimitsCard({ localTokenLimits, settings, onRefreshState }: {
   </section>
 }
 
-export function UsageBillingPage({ usage, tokens, localTokenLimits, onRefreshState, settings }: { readonly usage: DesktopUsage | undefined, readonly tokens?: DesktopUsageTokens, readonly localTokenLimits?: DesktopLocalTokenLimits, readonly onRefreshState?: () => void, readonly navigate?: (page: Page) => void, readonly settings?: SettingsController }): ReactNode {
+export function UsageBillingPage({ usage, tokens, localTokenLimits, routeMetrics, onRefreshState, settings }: {
+  readonly usage: DesktopUsage | undefined
+  readonly tokens?: DesktopUsageTokens
+  readonly localTokenLimits?: DesktopLocalTokenLimits
+  readonly routeMetrics?: DesktopRouteMetrics | null
+  readonly onRefreshState?: () => void
+  readonly navigate?: (page: Page) => void
+  readonly settings?: SettingsController
+}): ReactNode {
+  const planPct = usage !== undefined && usage.state === 'read' ? percentOf(usage.plan) : null
+  const resourcePct = usage !== undefined && usage.state === 'read' ? percentOf(usage.resources) : null
+  const contextRatio = tokens !== undefined && tokens.state === 'read' && tokens.pressureTokens !== null && tokens.contextWindow !== null && tokens.contextWindow > 0
+    ? Math.max(2, Math.min(100, Math.round((tokens.pressureTokens / tokens.contextWindow) * 100)))
+    : null
+  const localDailyPct = localTokenLimits !== undefined && localTokenLimits.state === 'read' && localTokenLimits.dailyTokenLimit !== null && localTokenLimits.dailyTokenLimit > 0
+    ? Math.max(2, Math.min(100, Math.round((localTokenLimits.dailyTokens / localTokenLimits.dailyTokenLimit) * 100)))
+    : null
+  const routeRows = routeMetrics?.routes ?? []
+
   return <section className="welcome-content partition-page" aria-label={DESKTOP_COPY.settings.usageTitle}>
     <PageHeader title={DESKTOP_COPY.settings.usageTitle} subtitle={DESKTOP_COPY.settings.usageSubtitle} />
-    <div className="usage-cards">
+    <div className="usage-kpi-grid">
       {usage !== undefined && usage.state === 'read'
-        ? <section className="usage-card" aria-label="本期额度">
-          <h2>本期额度</h2>
-          <QuotaCard title="套餐额度" quota={usage.plan} />
-          <QuotaCard title="资源包" quota={usage.resources} />
-          <p className="workspace-note" role="status">{`更新时间：${usage.readAt}`}</p>
+        ? <section className="usage-kpi-card" aria-label="本期额度">
+          <h2>本期剩余额度</h2>
+          <p className="usage-kpi-value">
+            <strong>{String(usage.plan.remaining)}</strong>
+            <span>{`/ ${String(usage.plan.total)} 套餐`}</span>
+          </p>
+          {planPct === null ? null : <div className="usage-bar" role="img" aria-label={`套餐剩余 ${String(planPct)}%`}><span style={{ width: `${String(planPct)}%` }} /></div>}
+          <p className="usage-kpi-sub">{`资源包 ${String(usage.resources.remaining)} / ${String(usage.resources.total)}${resourcePct === null ? '' : ` · 更新 ${usage.readAt}`}`}</p>
         </section>
-        : null}
-      <section className="usage-card" aria-label="本轮对话用量">
+        : <section className="usage-kpi-card" aria-label="今日用量">
+          <h2>今日用量</h2>
+          <p className="usage-kpi-value">
+            <strong>{localTokenLimits?.state === 'read' ? formatCompactCount(localTokenLimits.dailyTokens) : '—'}</strong>
+            <span>{localTokenLimits?.state === 'read' && localTokenLimits.dailyTokenLimit !== null ? `/ ${formatCompactCount(localTokenLimits.dailyTokenLimit)}` : '今日累计'}</span>
+          </p>
+          {localDailyPct === null ? null : <div className="usage-bar" role="img" aria-label="今日用量进度"><span style={{ width: `${String(localDailyPct)}%` }} /></div>}
+          <p className="usage-kpi-sub">{localTokenLimits?.state === 'read' ? '统计来自本机对话记录' : '尚未读取今日用量'}</p>
+        </section>}
+      <section className="usage-kpi-card" aria-label="本轮对话用量">
         <h2>本轮对话用量</h2>
         {tokens === undefined
-          ? <p className="workspace-note" role="status">还没加载到本轮用量。</p>
+          ? <p className="usage-kpi-sub" role="status">还没加载到本轮用量。</p>
           : tokens.state === 'unavailable'
-            ? <p className="workspace-note" role="status" data-reason={tokens.reason}>{'本轮用量没加载出来，请重试。'}</p>
+            ? <p className="usage-kpi-sub" role="status" data-reason={tokens.reason}>{'本轮用量没加载出来，请重试。'}</p>
             : <>
-              <p className="usage-figure">
+              <p className="usage-kpi-value">
                 <strong>{tokens.pressureTokens === null ? '—' : String(tokens.pressureTokens)}</strong>
-                {tokens.contextWindow === null ? null : <span>{` / ${String(tokens.contextWindow)}（上下文窗口）`}</span>}
+                {tokens.contextWindow === null ? null : <span>{`/ ${String(tokens.contextWindow)}（上下文窗口）`}</span>}
               </p>
-              <p className="workspace-note" role="status">
-                当前对话窗口的实时占用量，不计入套餐扣费。
-              </p>
+              {contextRatio === null ? null : <div className="usage-bar" role="img" aria-label="当前上下文占用"><span style={{ width: `${String(contextRatio)}%` }} /></div>}
+              <p className="usage-kpi-sub" role="status">当前对话窗口的实时占用量，不计入套餐扣费。</p>
             </>}
       </section>
-      <section className="usage-card" aria-label="额度告警阈值">
-        <h2>额度告警阈值</h2>
+      <RouteConsumptionSparkline routeMetrics={routeMetrics ?? null} />
+    </div>
+
+    {routeRows.length > 0
+      ? <section className="usage-section-card" aria-label="各模型消耗明细">
+        <div className="usage-section-head">
+          <h2>各模型消耗明细</h2>
+          <span className="usage-kpi-sub">{`${String(routeRows.length)} 个模型`}</span>
+        </div>
+        <table className="usage-table">
+          <thead>
+            <tr>
+              <th scope="col">模型</th>
+              <th scope="col" className="is-num">轮次</th>
+              <th scope="col" className="is-num">输入</th>
+              <th scope="col" className="is-num">输出</th>
+              <th scope="col" className="is-num">缓存读</th>
+              <th scope="col" className="is-num">失败</th>
+            </tr>
+          </thead>
+          <tbody>
+            {routeRows.map((row) => <tr key={row.route}>
+              <td>{row.route}</td>
+              <td className="is-num">{String(row.turns)}</td>
+              <td className="is-num">{formatCompactCount(row.inputTokens)}</td>
+              <td className="is-num">{formatCompactCount(row.outputTokens)}</td>
+              <td className="is-num">{formatCompactCount(row.cacheReadTokens)}</td>
+              <td className="is-num">{String(row.failedTurns)}</td>
+            </tr>)}
+          </tbody>
+        </table>
+      </section>
+      : null}
+
+    <div className="usage-controls-grid">
+      <LocalTokenLimitsCard {...(localTokenLimits === undefined ? {} : { localTokenLimits })} {...(settings === undefined ? {} : { settings })} {...(onRefreshState === undefined ? {} : { onRefreshState })} />
+      <section className="usage-section-card" aria-label="额度告警阈值">
+        <div className="usage-section-head"><h2>额度告警阈值</h2></div>
         <UsageThresholds {...(settings === undefined ? {} : { settings })} usage={usage} />
       </section>
-      <LocalTokenLimitsCard {...(localTokenLimits === undefined ? {} : { localTokenLimits })} {...(settings === undefined ? {} : { settings })} {...(onRefreshState === undefined ? {} : { onRefreshState })} />
     </div>
+
     <BillingEstimateSection />
     <UsageCompactStatus usage={usage} />
   </section>

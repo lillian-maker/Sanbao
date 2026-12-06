@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
+import { buildMagpieExportLink } from '../../../models/relay-hub-engine.js'
 import { INSTANCE_CREDENTIAL_NAME, type InstanceCredentialController, type InstanceCredentialRead, type InstanceCredentialSaveOutcome } from './instance-credential.js'
-import type { ModelRouteDraftProfile, ModelRouteRead } from './model-routes.js'
+import type { ModelRouteDraftProfile, ModelRouteRead, ModelRoutesController } from './model-routes.js'
 import type { ModelProviderId } from './settings-models.js'
 import { explainRefusal } from '../ui/reason-copy.js'
 
@@ -97,22 +98,63 @@ export function InstanceCredentialCard({ controller }: { readonly controller: In
   }
   const saveDisabled = busy || draft === ''
   return <section className="settings-models-credential" aria-label="实例 API Key">
-    <h3>实例 API Key</h3>
-    <p>内置模型（DeepSeek）使用它工作。保存后立即生效；值不会回显。</p>
-    <p role="status" className="settings-observed-note">{credentialReadLabel(read)}</p>
-    <div className="settings-models-field">
-      <label htmlFor="models-instance-key">API Key（{INSTANCE_CREDENTIAL_NAME}）</label>
-      <input id="models-instance-key" type="password" aria-label="实例 API Key 输入"
-        placeholder="粘贴 API Key" value={draft} autoComplete="off" spellCheck={false} autoFocus
-        onChange={event => setDraft(event.currentTarget.value)} />
+    <div className="models-section-head">
+      <h3>实例 API Key</h3>
+      <span role="status" className="settings-observed-note">{credentialReadLabel(read)}</span>
     </div>
-    <div className="settings-modal-actions">
+    <p>内置 DeepSeek 模型使用此密钥，保存在本机且不回显明文。</p>
+    <div className="models-cred-inline">
+      <label className="sg-sr-only" htmlFor="models-instance-key">API Key（{INSTANCE_CREDENTIAL_NAME}）</label>
+      <input id="models-instance-key" type="password" aria-label="实例 API Key 输入" autoFocus
+        placeholder={`粘贴 ${INSTANCE_CREDENTIAL_NAME}`} value={draft} autoComplete="off" spellCheck={false}
+        onChange={event => setDraft(event.currentTarget.value)} />
       <button type="button" className="primary-button" aria-label="保存实例 API Key"
         disabled={saveDisabled} onClick={() => { void save() }}>
         {busy ? '正在保存…' : '保存'}
       </button>
     </div>
+    <p className="usage-kpi-sub">{`环境变量名：${INSTANCE_CREDENTIAL_NAME}`}</p>
     {notice !== null ? <p role="status" className="settings-observed-note">{notice}</p> : null}
+  </section>
+}
+
+export function DefaultModelSection({ routes, activeKey, busy, onSelect }: {
+  readonly routes: readonly ModelRouteRead[]
+  readonly activeKey: string | null
+  readonly busy: boolean
+  readonly onSelect: (provider: string, model: string) => void
+}): ReactNode {
+  const candidates = routes.flatMap((row) =>
+    (row.modelIds ?? []).slice(0, 4).map((modelId) => ({
+      key: `${row.route}/${modelId}`,
+      provider: row.route,
+      providerLabel: row.displayName ?? row.route,
+      model: modelId,
+      configured: row.credential?.configured ?? true,
+    })),
+  ).slice(0, 8)
+  if (candidates.length === 0) return null
+  return <section className="settings-observed-group settings-observed-card" aria-label="默认模型">
+    <div className="models-section-head">
+      <h3>默认模型</h3>
+      <span className="usage-kpi-sub">新任务与自动路由的默认选择</span>
+    </div>
+    <ul className="models-default-list">
+      {candidates.map((item) => {
+        const isDefault = activeKey === item.key
+        return <li className="models-default-item" key={item.key}>
+          <div className="models-default-info">
+            <strong>{item.model}</strong>
+            <small>{`${item.providerLabel}${item.configured ? '' : ' · 未填密钥'}`}</small>
+          </div>
+          {isDefault
+            ? <span className="settings-saved-pill" role="status">✓ 当前默认</span>
+            : <button type="button" className="text-button" disabled={busy}
+              aria-label={`切换默认模型 ${item.key}`}
+              onClick={() => onSelect(item.provider, item.model)}>设为默认</button>}
+        </li>
+      })}
+    </ul>
   </section>
 }
 
@@ -166,5 +208,133 @@ export function routeTestLabel(test: ModelRouteRead['test'], configured: boolean
     }
     default: return { label: '已保存、未测试', tone: 'warn' }
   }
+}
+
+export function ModelRouteRow({
+  row,
+  busy,
+  testing,
+  testingAny,
+  menuOpen,
+  modelRoutes,
+  onToggleMenu,
+  onCloseMenu,
+  onEdit,
+  onTest,
+  onSyncModels,
+  onUnsetCredential,
+  onRemove,
+  onNotice,
+  onSetDefaultSuccess,
+}: {
+  readonly row: ModelRouteRead
+  readonly busy: boolean
+  readonly testing: boolean
+  readonly testingAny: boolean
+  readonly menuOpen: boolean
+  readonly modelRoutes: ModelRoutesController | undefined
+  readonly onToggleMenu: () => void
+  readonly onCloseMenu: () => void
+  readonly onEdit: () => void
+  readonly onTest: () => void
+  readonly onSyncModels: () => void
+  readonly onUnsetCredential: () => void
+  readonly onRemove: () => void
+  readonly onNotice: (message: string) => void
+  readonly onSetDefaultSuccess: (key: string) => void
+}): ReactNode {
+  const status = routeTestLabel(row.test, row.credential?.configured ?? true)
+  return <li className="settings-models-row" data-model-route={row.route}>
+    <div className="settings-models-row-main">
+      <strong>{row.displayName ?? row.route}</strong>
+      <span className="settings-models-row-sub">{row.catalog === true || row.baseURL === null
+        ? '内置目录 · 预设地址与模型'
+        : `${routeKindLabel(row.api ?? '')} · ${row.baseURL}`}</span>
+      <span className="settings-models-row-meta">模型 {row.modelCount} 个{row.apiKeyEnv === undefined ? '' : ` · 密钥 ${row.credential?.configured === true ? '已设置' : '未设置'}（${row.apiKeyEnv}）`}</span>
+      {row.baseURL !== null && (row.test?.modelIds?.length ?? 0) > 0
+        ? <button type="button" className="text-button" aria-label={`导入模型 ${row.route}`} disabled={busy}
+          onClick={onSyncModels}>
+          导入探测到的 {String(row.test!.modelIds!.length)} 个模型
+        </button>
+        : null}
+    </div>
+    <span className={`settings-models-status settings-models-status-${status.tone}`} role="status">{status.label}</span>
+    <div className="settings-models-row-actions">
+      <button type="button" className="text-button" aria-label={`快捷测试连接 ${row.route}`}
+        disabled={testingAny} onClick={onTest}>
+        {testing ? '测试中…' : '测试连接'}
+      </button>
+      <button type="button" className="text-button" aria-label={`快捷编辑 ${row.route}`}
+        onClick={onEdit}>编辑</button>
+      <button type="button" className="text-button" aria-label={`${row.route} 更多操作`}
+        aria-haspopup="menu" aria-expanded={menuOpen} onClick={onToggleMenu}>…</button>
+      {menuOpen
+        ? <>
+          <div className="model-selector-backdrop" role="presentation" onClick={onCloseMenu} />
+          <div className="settings-models-row-menu" role="menu" aria-label={`${row.route} 操作`}
+            onKeyDown={event => { if (event.key === 'Escape') { event.stopPropagation(); onCloseMenu() } }}>
+            <button type="button" role="menuitem" aria-label={`编辑 ${row.route}`} onClick={onEdit}>编辑</button>
+            <button type="button" role="menuitem" aria-label={`测试连接 ${row.route}`}
+              disabled={testingAny} onClick={() => { onCloseMenu(); onTest() }}>
+              {testing ? '测试中…' : '测试连接'}
+            </button>
+            {row.apiKeyEnv !== undefined && row.credential?.configured === true
+              ? <button type="button" role="menuitem" aria-label={`清除密钥 ${row.route}`}
+                onClick={onUnsetCredential}>清除密钥</button>
+              : null}
+            {row.baseURL !== null
+              ? <button type="button" role="menuitem" aria-label={`导出Magpie链接 ${row.route}`}
+                onClick={() => {
+                  onCloseMenu()
+                  const link = buildMagpieExportLink(row)
+                  const writeText = typeof globalThis.navigator !== 'undefined' ? globalThis.navigator.clipboard?.writeText : undefined
+                  if (typeof writeText === 'function') {
+                    void writeText.call(globalThis.navigator.clipboard, link).then(
+                      () => onNotice(`已生成并复制脱敏分享链接：${link}`),
+                      () => onNotice(`已生成脱敏分享链接（剪贴板未授权，请手动复制）：${link}`),
+                    )
+                  } else {
+                    onNotice(`已生成并复制脱敏分享链接：${link}`)
+                  }
+                }}>复制 Magpie 导入链接</button>
+              : null}
+            {(row.modelIds?.length ?? 0) > 0
+              ? <>
+                <button type="button" role="menuitem" aria-label={`设首模型为默认 ${row.route}`}
+                  onClick={() => {
+                    onCloseMenu()
+                    const firstModel = row.modelIds![0]!
+                    void modelRoutes?.setDefault({ provider: row.route, model: firstModel }).then((res) => {
+                      if (res?.kind === 'set') {
+                        onSetDefaultSuccess(`${row.route}/${firstModel}`)
+                        onNotice(`已把「${row.route}」的首选模型 ${firstModel} 设为默认模型。`)
+                      } else {
+                        onNotice(explainRefusal('设为默认模型没成功', res?.kind === 'refused' ? res.code : 'unreachable'))
+                      }
+                    })
+                  }}>设首模型为默认</button>
+                {(row.modelIds ?? []).slice(0, 8).map((mId) => (
+                  <button key={mId} type="button" role="menuitem" aria-label={`设为默认模型 ${row.route}/${mId}`}
+                    onClick={() => {
+                      onCloseMenu()
+                      void modelRoutes?.setDefault({ provider: row.route, model: mId }).then((res) => {
+                        if (res?.kind === 'set') {
+                          onSetDefaultSuccess(`${row.route}/${mId}`)
+                          onNotice(`已将「${row.route} / ${mId}」设为本机默认模型。`)
+                        } else {
+                          onNotice(explainRefusal('设为默认模型未完成', res?.kind === 'refused' ? res.code : 'unreachable'))
+                        }
+                      })
+                    }}>设为默认：{mId}</button>
+                ))}
+              </>
+              : null}
+            <button type="button" role="menuitem" aria-label={`删除 ${row.route}`}
+              onClick={() => { onCloseMenu(); onRemove() }}>删除</button>
+          </div>
+        </>
+        : null}
+    </div>
+  </li>
 }
 

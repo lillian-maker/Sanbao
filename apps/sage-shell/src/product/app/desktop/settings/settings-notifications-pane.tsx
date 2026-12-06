@@ -71,9 +71,12 @@ export function NotificationsPane({ settings }: { readonly settings?: SettingsCo
 
   return <section className="settings-observed settings-notifications" aria-label="通知">
     <header>
-      <h2>通知</h2>
+      <div className="settings-pane-head">
+        <h2>通知</h2>
+        {saveNotice === '已保存' ? <span className="settings-saved-pill" role="status">✓ 已保存</span> : null}
+      </div>
       <p>{headerNote}</p>
-      {saveNotice !== null ? <p className="settings-observed-note" role="status">{saveNotice}</p> : null}
+      {saveNotice !== null && saveNotice !== '已保存' ? <p className="settings-observed-note" role="status">{saveNotice}</p> : null}
     </header>
 
     <section className="settings-observed-group" aria-label="通知方式">
@@ -98,6 +101,7 @@ export function NotificationsPane({ settings }: { readonly settings?: SettingsCo
                 return <td key={channel.key}>
                   <input
                     type="checkbox"
+                    className="sg-toggle-input"
                     aria-label={`${row.label} · ${channel.label}`}
                     checked={checked}
                     disabled={!canSave || emailLocked}
@@ -117,6 +121,7 @@ export function NotificationsPane({ settings }: { readonly settings?: SettingsCo
       <label className="settings-toggle-row">
         <input
           type="checkbox"
+          className="sg-toggle-input"
           aria-label="启用勿扰时段"
           checked={values?.dndEnabled ?? false}
           disabled={!canSave}
@@ -144,6 +149,7 @@ export function NotificationsPane({ settings }: { readonly settings?: SettingsCo
       <label className="settings-toggle-row">
         <input
           type="checkbox"
+          className="sg-toggle-input"
           aria-label="显示需要我处理的数量"
           checked={values?.badgeNeedsAction ?? false}
           disabled={!canSave}

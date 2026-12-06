@@ -73,7 +73,7 @@ describe('FeatureGate registry and UI notice (E2E-01, ADR-0590)', () => {
     expect(banner.getAttribute('role')).toBe('status')
     expect(banner.getAttribute('data-feature-gate-state')).toBe('cloud-pending')
     expect(banner.textContent).toContain('云端能力待接入')
-    expect(banner.textContent).toContain('runs.jsonl')
+    expect(banner.textContent).toContain('本机运行汇总')
 
     const compactInline = await mount(createElement(FeatureGateNotice, {
       gateId: 'notifications.email',

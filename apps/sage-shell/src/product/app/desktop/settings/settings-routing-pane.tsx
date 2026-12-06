@@ -62,22 +62,22 @@ export function RoutingSection({ routing, modelRoutes }: {
   }
 
   return <section className="settings-observed-group settings-observed-card" aria-label="按岗位指定模型">
-    <div className="settings-observed-row">
-      <span className="settings-row-text"><strong>按岗位指定模型</strong>
-        <small>为不同岗位专家指定主用和备用模型，主用连不上时自动切换。格式：服务商/模型</small></span>
+    <div className="models-section-head">
+      <h3>按岗位指定模型</h3>
+      <span className="usage-kpi-sub">格式：服务商/模型 · 主用异常自动切备用</span>
     </div>
     {routing.state === 'unavailable'
       ? <p className="settings-observed-note">已有规则没加载出来，保存会覆盖原设置，建议刷新后再改。</p>
       : null}
-    <ul className="settings-observed-note" aria-label="模型分配规则列表">
-      {rules.map((draft, index) => <li key={`${draft.preset}-${String(index)}`}>
+    <ul className="routing-grid" aria-label="模型分配规则列表">
+      {rules.map((draft, index) => <li className="routing-row" key={`${draft.preset}-${String(index)}`}>
         <select aria-label={`岗位 ${String(index + 1)}`} value={draft.preset} disabled={busy}
           onChange={(event) => set(rules.map((entry, at) => at === index ? { ...entry, preset: event.currentTarget.value } : entry))}>
           {PRESET_OPTIONS.map((option) => <option key={option.id} value={option.id}>{option.label}</option>)}
         </select>
         <input aria-label={`主用模型 ${String(index + 1)}`} value={draft.primary} disabled={busy} placeholder="deepseek/deepseek-chat"
           onChange={(event) => set(rules.map((entry, at) => at === index ? { ...entry, primary: event.currentTarget.value } : entry))} />
-        <input aria-label={`备用模型 ${String(index + 1)}`} value={draft.fallbacks.join(',')} disabled={busy} placeholder="deepseek/deepseek-chat"
+        <input aria-label={`备用模型 ${String(index + 1)}`} value={draft.fallbacks.join(',')} disabled={busy} placeholder="openai/gpt-5.4"
           onChange={(event) => set(rules.map((entry, at) => at === index ? { ...entry, fallbacks: event.currentTarget.value.split(',').slice(0, 3) } : entry))} />
         <button type="button" className="text-button" aria-label={`删除规则 ${String(index + 1)}`} disabled={busy}
           onClick={() => set(rules.filter((_, at) => at !== index))}>删除</button>

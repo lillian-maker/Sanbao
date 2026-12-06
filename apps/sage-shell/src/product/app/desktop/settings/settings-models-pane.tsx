@@ -1,7 +1,7 @@
-import { InstanceCredentialCard, ModelSelectMenu, routeApiFor, routeKindLabel, routeSaveNotice, routeTestLabel, type DeepseekModelsRead, type ModelsPanel } from './settings-models-controls.js'
+import { DefaultModelSection, InstanceCredentialCard, ModelRouteRow, ModelSelectMenu, routeApiFor, routeSaveNotice, type DeepseekModelsRead, type ModelsPanel } from './settings-models-controls.js'
 import { useEffect, useState, type ReactNode } from 'react'
 import { RouteMetricsSection } from './settings-route-metrics.js'; import { RoutingSection } from './settings-routing-pane.js'
-import { buildMagpieExportLink, parseBatchModelInput, parseMagpieImportPayload, RELAY_HUB_PRESETS, type RelayHubPreset , recordRelayFailure } from '../../../models/relay-hub-engine.js'
+import { parseBatchModelInput, parseMagpieImportPayload, RELAY_HUB_PRESETS, type RelayHubPreset, recordRelayFailure } from '../../../models/relay-hub-engine.js'
 
 import { Icon } from '../ui/icons.js'
 import { ConfirmDialog, Modal } from '../ui/dialog.js'
@@ -379,6 +379,18 @@ export function ModelsPane({ credential, modelRoutes, routeMetrics, routing }: {
     }
   }
   const [lastDeletedRoute, setLastDeletedRoute] = useState<ModelRouteRead | null>(null)
+  const [activeDefaultModel, setActiveDefaultModel] = useState<string | null>(null)
+  const applyDefaultModel = (providerId: string, modelId: string): void => {
+    if (modelRoutes === undefined) return
+    void modelRoutes.setDefault({ provider: providerId, model: modelId }).then((res) => {
+      if (res.kind === 'set') {
+        setActiveDefaultModel(`${providerId}/${modelId}`)
+        setNotice(`已将「${providerId} / ${modelId}」设为本机默认模型。`)
+      } else {
+        setNotice(explainRefusal('设为默认模型未完成', res.kind === 'refused' ? res.code : 'unreachable'))
+      }
+    })
+  }
   const removeRoute = async (route: string, snapshotRow?: ModelRouteRead): Promise<void> => {
     if (modelRoutes === undefined) return
     const outcome = await modelRoutes.removeRoute({ route })
@@ -417,99 +429,39 @@ export function ModelsPane({ credential, modelRoutes, routeMetrics, routing }: {
   return <section className="settings-observed settings-models" aria-label={DESKTOP_COPY.settings.modelsTitle}>
     <header className="settings-models-heading">
       <div>
-        <h2>{DESKTOP_COPY.settings.modelsTitle}</h2>
+        <div className="settings-pane-head">
+          <h2>{DESKTOP_COPY.settings.modelsTitle}</h2>
+          {notice !== null && !formOpen && notice.includes('已') ? <span className="settings-saved-pill">✓ 已更新</span> : null}
+        </div>
         <p>{DESKTOP_COPY.settings.modelsSubtitle}</p>
       </div>
       <button type="button" className="primary-button" aria-label="添加模型"
         onClick={() => { setProvider(defaultProvider); setPanel(null); setNotice(null); setFormOpen(true) }}><Icon name="plus" size={16} />添加模型</button>
     </header>
+    {routes !== null && routes.length > 0 && modelRoutes !== undefined
+      ? <DefaultModelSection routes={routes} activeKey={activeDefaultModel} busy={busy} onSelect={applyDefaultModel} />
+      : null}
     {credential !== undefined ? <InstanceCredentialCard controller={credential} /> : null}
     {routes !== null && routes.length > 0
       ? <ul className="settings-models-list" aria-label="已配置模型">
-        {routes.map(row => {
-          const status = routeTestLabel(row.test, row.credential?.configured ?? true)
-          return <li className="settings-models-row" key={row.route} data-model-route={row.route}>
-            <div className="settings-models-row-main">
-              <strong>{row.displayName ?? row.route}</strong>
-              <span className="settings-models-row-sub">{row.catalog === true || row.baseURL === null
-                ? '内置目录 · 预设地址与模型'
-                : `${routeKindLabel(row.api ?? '')} · ${row.baseURL}`}</span>
-              <span className="settings-models-row-meta">模型 {row.modelCount} 个{row.apiKeyEnv === undefined ? '' : ` · 密钥 ${row.credential?.configured === true ? '已设置' : '未设置'}（${row.apiKeyEnv}）`}</span>
-              {row.baseURL !== null && (row.test?.modelIds?.length ?? 0) > 0
-                ? <button type="button" className="text-button" aria-label={`导入模型 ${row.route}`} disabled={busy}
-                  onClick={() => { void syncDiscoveredModels(row) }}>
-                  导入探测到的 {String(row.test!.modelIds!.length)} 个模型
-                </button>
-                : null}
-            </div>
-            <span className={`settings-models-status settings-models-status-${status.tone}`} role="status">{status.label}</span>
-            <div className="settings-models-row-actions">
-              <button type="button" className="text-button" aria-label={`${row.route} 更多操作`}
-                aria-haspopup="menu" aria-expanded={rowMenu === row.route}
-                onClick={() => setRowMenu(rowMenu === row.route ? null : row.route)}>…</button>
-              {rowMenu === row.route
-                ? <>
-                  <div className="model-selector-backdrop" role="presentation" onClick={() => setRowMenu(null)} />
-                  <div className="settings-models-row-menu" role="menu" aria-label={`${row.route} 操作`}
-                    onKeyDown={event => { if (event.key === 'Escape') { event.stopPropagation(); setRowMenu(null) } }}>
-                    <button type="button" role="menuitem" aria-label={`编辑 ${row.route}`}
-                      onClick={() => beginEdit(row)}>编辑</button>
-                    <button type="button" role="menuitem" aria-label={`测试连接 ${row.route}`}
-                      disabled={testingRoute !== null}
-                      onClick={() => { setRowMenu(null); void testRoute(row.route) }}>
-                      {testingRoute === row.route ? '测试中…' : '测试连接'}
-                    </button>
-                    {row.apiKeyEnv !== undefined && row.credential?.configured === true
-                      ? <button type="button" role="menuitem" aria-label={`清除密钥 ${row.route}`}
-                        onClick={() => { void unsetCredential(row) }}>清除密钥</button>
-                      : null}
-                    {row.baseURL !== null
-                      ? <button type="button" role="menuitem" aria-label={`导出Magpie链接 ${row.route}`}
-                        onClick={() => {
-                          setRowMenu(null)
-                          const link = buildMagpieExportLink(row)
-                          const writeText = typeof globalThis.navigator !== 'undefined' ? globalThis.navigator.clipboard?.writeText : undefined
-                          if (typeof writeText === 'function') {
-                            void writeText.call(globalThis.navigator.clipboard, link).then(
-                              () => setNotice(`已生成并复制脱敏分享链接：${link}`),
-                              () => setNotice(`已生成脱敏分享链接（剪贴板未授权，请手动复制）：${link}`),
-                            )
-                          } else {
-                            setNotice(`已生成并复制脱敏分享链接：${link}`)
-                          }
-                        }}>复制 Magpie 导入链接</button>
-                      : null}
-                    {(row.modelIds?.length ?? 0) > 0
-                      ? <>
-                        <button type="button" role="menuitem" aria-label={`设首模型为默认 ${row.route}`}
-                          onClick={() => {
-                            setRowMenu(null)
-                            const firstModel = row.modelIds![0]!
-                            void modelRoutes?.setDefault({ provider: row.route, model: firstModel }).then((res) => {
-                              if (res?.kind === 'set') setNotice(`已把「${row.route}」的首选模型 ${firstModel} 设为默认模型。`)
-                              else setNotice(explainRefusal('设为默认模型没成功', res?.kind === 'refused' ? res.code : 'unreachable'))
-                            })
-                          }}>设首模型为默认</button>
-                        {(row.modelIds ?? []).slice(0, 8).map((mId) => (
-                          <button key={mId} type="button" role="menuitem" aria-label={`设为默认模型 ${row.route}/${mId}`}
-                            onClick={() => {
-                              setRowMenu(null)
-                              void modelRoutes?.setDefault({ provider: row.route, model: mId }).then((res) => {
-                                if (res?.kind === 'set') setNotice(`已将「${row.route} / ${mId}」设为本机默认模型。`)
-                                else setNotice(explainRefusal('设为默认模型未完成', res?.kind === 'refused' ? res.code : 'unreachable'))
-                              })
-                            }}>设为默认：{mId}</button>
-                        ))}
-                      </>
-                      : null}
-                    <button type="button" role="menuitem" aria-label={`删除 ${row.route}`}
-                      onClick={() => { setRowMenu(null); void removeRoute(row.route, row) }}>删除</button>
-                  </div>
-                </>
-                : null}
-            </div>
-          </li>
-        })}
+        {routes.map(row => <ModelRouteRow
+          key={row.route}
+          row={row}
+          busy={busy}
+          testing={testingRoute === row.route}
+          testingAny={testingRoute !== null}
+          menuOpen={rowMenu === row.route}
+          modelRoutes={modelRoutes}
+          onToggleMenu={() => setRowMenu(rowMenu === row.route ? null : row.route)}
+          onCloseMenu={() => setRowMenu(null)}
+          onEdit={() => beginEdit(row)}
+          onTest={() => { void testRoute(row.route) }}
+          onSyncModels={() => { void syncDiscoveredModels(row) }}
+          onUnsetCredential={() => { void unsetCredential(row) }}
+          onRemove={() => { void removeRoute(row.route, row) }}
+          onNotice={setNotice}
+          onSetDefaultSuccess={setActiveDefaultModel}
+        />)}
       </ul>
       : routes === null && listRead !== null && listRead.kind === 'unavailable'
         ? <p className="settings-observed-note" role="status" data-reason={listRead.code}>模型列表没加载出来，请重试。</p>

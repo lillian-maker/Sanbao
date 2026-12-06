@@ -262,7 +262,10 @@ function AppearancePane({ controller: suppliedController, leaves, settings }: {
 
   return <section className="settings-appearance" aria-labelledby="device-preferences-title">
     <header>
-      <h2 id="device-preferences-title">{DESKTOP_COPY.settings.appearanceTitle}</h2>
+      <div className="settings-pane-head">
+        <h2 id="device-preferences-title">{DESKTOP_COPY.settings.appearanceTitle}</h2>
+        {snapshot.lastSave === 'saved' ? <span className="settings-saved-pill">✓ 已保存</span> : null}
+      </div>
       <p>{DESKTOP_COPY.settings.appearanceSubtitle}</p>
       {snapshot.read.kind === 'read' ? <small className="settings-language-note" data-sage-language={snapshot.read.value.requested.language}>{snapshot.read.value.requested.language === 'en' ? 'Active locale: English (UI bilingual hints enabled)' : '当前界面语言：简体中文'}</small> : null}
       {isLegacyDark(snapshot) ? <p className="settings-observed-note" role="status">当前使用的是旧版深色外观，保存后会自动切到新外观设置。</p> : null}
@@ -282,9 +285,24 @@ function AppearancePane({ controller: suppliedController, leaves, settings }: {
               aria-checked={draft?.style === card.value} className={`style-card${draft?.style === card.value ? ' is-selected' : ''}`}
               disabled={unavailable || snapshot.saving}
               onClick={() => update('style', card.value)}>
-              <span className="style-card-preview" data-preview-style={card.value} aria-hidden="true" hidden={tokens === null}
-                style={tokens === null ? undefined : { backgroundColor: tokens.canvas, borderTopColor: tokens.primary }} />
-              <span className="style-card-name">{card.label}</span>
+              <span className="style-card-mini style-card-preview" data-preview-style={card.value} aria-hidden="true"
+                hidden={tokens === null}
+                style={tokens === null ? undefined : { backgroundColor: tokens.canvas, borderColor: tokens.border, borderTopColor: tokens.primary }}>
+                {tokens === null ? null : <>
+                  <span className="style-card-mini-rail" style={{ backgroundColor: tokens.sidebar }}>
+                    <span className="style-card-mini-dot" style={{ backgroundColor: tokens.accent }} />
+                    <span className="style-card-mini-bar" style={{ backgroundColor: tokens.ink }} />
+                  </span>
+                  <span className="style-card-mini-main">
+                    <span className="style-card-mini-bar" style={{ backgroundColor: tokens.ink }} />
+                    <span className="style-card-mini-input" style={{ backgroundColor: tokens.surface, borderColor: tokens.primary }} />
+                  </span>
+                </>}
+              </span>
+              <span className="style-card-head">
+                <span className="style-card-name">{card.label}</span>
+                <span className="style-card-radio" aria-hidden="true" />
+              </span>
               <span className="style-card-description">{card.description}</span>
             </button>
             })}
@@ -331,21 +349,25 @@ function AppearancePane({ controller: suppliedController, leaves, settings }: {
     </form>
     <p role="status" aria-live="polite">{statusText(snapshot)}</p>
     <FeatureGateNotice gateId="i18n.english-pack" variant="inline" compact />
-    <section className="style-matrix" aria-label="风格矩阵说明">
-      <details className="matter-admin-details">
-        <summary>风格矩阵（设计参考）</summary>
-        <ul className="style-matrix-list">
-          <li>五种预置风格：商务 · 稳重 / 新锐 · 电光 / 时尚 · 编辑 / 舒适 · 易读 / 极简 · 专注；明暗由「外观模式」独立控制。</li>
-          <li>旧版「深色模式」风格按标准风格 + 深色模式显示，保存后写入新模型，不静默改写旧值。</li>
-          <li>颜色模式、密度、字体风格、内容宽度等参数组合继续独立可调，与风格偏好叠加生效。</li>
-        </ul>
-      </details>
-    </section>
+    <details className="settings-leaves matter-admin-details" aria-label="风格矩阵说明">
+      <summary>风格说明</summary>
+      <p className="settings-observed-note">上方五种预置风格（商务 · 稳重、新锐 · 电光、时尚 · 编辑、舒适 · 易读、极简 · 专注）实时预览并保存，明暗由「外观模式」独立控制，其余参数组合继续独立可调。</p>
+    </details>
     {settings !== undefined
-      ? <section className="style-matrix" aria-label="下一步建议">
-        <label className="sg-checkbox">
+      ? <section className="settings-observed-group" aria-label="下一步建议">
+        <div className="settings-observed-row">
+          <span className="settings-row-text">
+            <strong>回复后生成下一步建议</strong>
+            <small>
+              {settingsSnap?.read.kind === 'read'
+                ? '每轮完成后生成 2–3 条建议（额外使用少量模型额度），关闭后不再发起请求。'
+                : '设置尚未加载，暂不可保存建议偏好。'}
+            </small>
+          </span>
           <input
             type="checkbox"
+            className="sg-toggle-input"
+            aria-label="回复后生成下一步建议"
             checked={settingsSnap?.read.kind === 'read' ? settingsSnap.read.value.general.promptSuggestions !== false : false}
             disabled={settingsSnap === undefined || settingsSnap.read.kind !== 'read' || settingsSnap.saving || settings.saveGeneral === undefined}
             onChange={(event) => {
@@ -353,13 +375,7 @@ function AppearancePane({ controller: suppliedController, leaves, settings }: {
               void settings.saveGeneral?.({ promptSuggestions: checked })
             }}
           />
-          <span className="sg-checkbox-label">回复后生成下一步建议</span>
-        </label>
-        <p className="control-note">
-          {settingsSnap?.read.kind === 'read'
-            ? '开启后每轮完成时会额外使用少量模型额度生成 2–3 条下一步建议；关闭后不再发起建议请求。'
-            : '设置尚未加载，暂不可保存建议偏好。'}
-        </p>
+        </div>
       </section>
       : null}
     {leaves !== undefined
@@ -479,23 +495,25 @@ function ProfilePane({ account, settings }: {
     </header>
     <section className="settings-observed-group settings-observed-card" aria-label="身份">
       <h3>当前账号</h3>
-      <div className="settings-profile-identity">
-        <span className="settings-profile-avatar" aria-hidden="true">S</span>
-        <span><strong>{authLabel}</strong><small>Sage 桌面账号</small></span>
+      <div className="settings-profile-row">
+        <div className="settings-profile-identity">
+          <span className="settings-profile-avatar" aria-hidden="true">S</span>
+          <span><strong>{authLabel}</strong><small>Sage 桌面账号</small></span>
+        </div>
+        {account !== undefined && account.auth !== 'pending'
+          ? <button type="button" className={account.auth === 'signed-in' ? 'text-button danger-button' : 'primary-button'} disabled={account.busy}
+            aria-label={account.auth === 'signed-in' ? '退出登录' : '登录'}
+            onClick={() => { void account.onAction(account.auth === 'signed-in' ? 'logout' : 'login') }}>
+            {account.auth === 'signed-in' ? '退出登录' : '登录'}
+          </button>
+          : null}
+        {account !== undefined && account.auth === 'pending' && account.onRefresh !== undefined
+          ? <button type="button" className="text-button" disabled={account.busy}
+            aria-label="重新读取身份状态" onClick={() => { void account.onRefresh?.() }}>
+            重新读取身份状态
+          </button>
+          : null}
       </div>
-      {account !== undefined && account.auth !== 'pending'
-        ? <button type="button" className={account.auth === 'signed-in' ? 'text-button danger-button' : 'text-button'} disabled={account.busy}
-          aria-label={account.auth === 'signed-in' ? '退出登录' : '登录'}
-          onClick={() => { void account.onAction(account.auth === 'signed-in' ? 'logout' : 'login') }}>
-          {account.auth === 'signed-in' ? '退出登录' : '登录'}
-        </button>
-        : null}
-      {account !== undefined && account.auth === 'pending' && account.onRefresh !== undefined
-        ? <button type="button" className="text-button" disabled={account.busy}
-          aria-label="重新读取身份状态" onClick={() => { void account.onRefresh?.() }}>
-          重新读取身份状态
-        </button>
-        : null}
     </section>
     {scopeItems.length > 0
       ? <section className="settings-observed-group settings-observed-card" aria-label="业务范围">

@@ -129,14 +129,14 @@ export function SettingsSandboxCompanionsSection({
             <strong>文件与命令读写权限</strong>
             <small>默认只允许读写已授权的工作区文件夹；切到「只读保护」后只查看不改文件。</small>
           </span>
-          <div className="page-tabs" role="group" aria-label="文件权限模式选择">
+          <div className="sg-segmented" role="group" aria-label="文件权限模式选择">
             <button type="button" aria-pressed={state.sandboxMode === 'workspace-write'} disabled={busy}
-              className={state.sandboxMode === 'workspace-write' ? 'active' : ''}
+              className={`sg-segmented-item${state.sandboxMode === 'workspace-write' ? ' is-selected active' : ''}`}
               onClick={() => applyPatch({ sandboxMode: 'workspace-write' }, '已切到「工作区读写」，重启应用后生效。')}>
               工作区读写
             </button>
             <button type="button" aria-pressed={state.sandboxMode === 'read-only'} disabled={busy}
-              className={state.sandboxMode === 'read-only' ? 'active' : ''}
+              className={`sg-segmented-item${state.sandboxMode === 'read-only' ? ' is-selected active' : ''}`}
               onClick={() => applyPatch({ sandboxMode: 'read-only' }, '已切到「只读保护」，重启应用后生效。')}>
               只读保护
             </button>
@@ -147,7 +147,7 @@ export function SettingsSandboxCompanionsSection({
             <strong>多专家共同处理同一任务</strong>
             <small>允许多个岗位专家共享任务进度并协同推进。</small>
           </span>
-          <input type="checkbox" aria-label="启用多专家共享任务板" checked={state.agentTeamEnabled} disabled={busy}
+          <input type="checkbox" className="sg-toggle-input" aria-label="启用多专家共享任务板" checked={state.agentTeamEnabled} disabled={busy}
             onChange={(e) => applyPatch({ agentTeamEnabled: e.currentTarget.checked }, e.currentTarget.checked ? '已开启多专家协同。' : '已关闭多专家协同。')} />
         </li>
         <li className="settings-observed-row">
@@ -155,7 +155,7 @@ export function SettingsSandboxCompanionsSection({
             <strong>多任务并行改文件隔离</strong>
             <small>多位专家同时修改文件时各自建副本，互不覆盖原文件。</small>
           </span>
-          <input type="checkbox" aria-label="启用并行改文件隔离" checked={state.worktreeIsolationEnabled} disabled={busy}
+          <input type="checkbox" className="sg-toggle-input" aria-label="启用并行改文件隔离" checked={state.worktreeIsolationEnabled} disabled={busy}
             onChange={(e) => applyPatch({ worktreeIsolationEnabled: e.currentTarget.checked }, e.currentTarget.checked ? '已开启并行改文件隔离，重启后生效。' : '已关闭并行改文件隔离。')} />
         </li>
         <li className="settings-observed-row">
@@ -163,7 +163,7 @@ export function SettingsSandboxCompanionsSection({
             <strong>历史对话全文快搜</strong>
             <small>首次搜索时建立本地索引，加快翻查过往任务记录。</small>
           </span>
-          <input type="checkbox" aria-label="启用历史对话全文快搜" checked={state.sessionSearchEnabled} disabled={busy}
+          <input type="checkbox" className="sg-toggle-input" aria-label="启用历史对话全文快搜" checked={state.sessionSearchEnabled} disabled={busy}
             onChange={(e) => applyPatch({ sessionSearchEnabled: e.currentTarget.checked }, e.currentTarget.checked ? '已开启历史对话快搜。' : '已关闭历史对话快搜。')} />
         </li>
         <li className="settings-observed-row">
@@ -171,7 +171,7 @@ export function SettingsSandboxCompanionsSection({
             <strong>跨境电商利润与运费计算工具</strong>
             <small>提供毛利、材积重、1688 到仓成本和站点合规检查计算工具。</small>
           </span>
-          <input type="checkbox" aria-label="启用跨境电商计算工具" checked={state.commerceOperatorsMcpEnabled} disabled={busy}
+          <input type="checkbox" className="sg-toggle-input" aria-label="启用跨境电商计算工具" checked={state.commerceOperatorsMcpEnabled} disabled={busy}
             onChange={(e) => applyPatch({ commerceOperatorsMcpEnabled: e.currentTarget.checked }, e.currentTarget.checked ? '已开启跨境计算工具，重启后生效。' : '已停用跨境计算工具。')} />
         </li>
         <li className="settings-observed-row">
@@ -179,7 +179,7 @@ export function SettingsSandboxCompanionsSection({
             <strong>对话内受控网页浏览</strong>
             <small>开启后可在任务旁打开隔离网页窗口查看店铺或竞品页面。</small>
           </span>
-          <input type="checkbox" aria-label="启用受控网页浏览" checked={state.companionBrowserEnabled} disabled={busy}
+          <input type="checkbox" className="sg-toggle-input" aria-label="启用受控网页浏览" checked={state.companionBrowserEnabled} disabled={busy}
             onChange={(e) => applyPatch({ companionBrowserEnabled: e.currentTarget.checked }, e.currentTarget.checked ? '已开启受控网页浏览。' : '已关闭受控网页浏览。')} />
         </li>
         <li className="settings-observed-row">
@@ -211,6 +211,7 @@ export function SettingsSandboxCompanionsSection({
           </span>
           <input
             type="checkbox"
+            className="sg-toggle-input"
             aria-label="允许局域网手机访问"
             checked={state.pairingAllowLan === true}
             disabled={busy}

@@ -88,8 +88,10 @@ export function MemoryPane(): ReactNode {
 
   return <section className="settings-observed settings-memory" aria-label="记忆">
     <header>
-      <h2>记忆</h2>
-      <span className="settings-observed-state">已保存</span>
+      <div className="settings-pane-head">
+        <h2>记忆</h2>
+        <span className="settings-saved-pill">✓ 已保存</span>
+      </div>
     </header>
 
     <section className="settings-observed-group settings-observed-card" aria-label="自动记忆">

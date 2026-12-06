@@ -514,7 +514,7 @@ export function KnowledgePage({ readoutKnowledge, workspaces = [], onKnowledgeCh
   return <section className="knowledge-page" aria-label="知识中心">
     <PageHeader
       title="知识中心"
-      subtitle="集中管理知识库，任务对话可按需引用其中内容。"
+      subtitle="集中管理本机与外部知识库，对话时按需引用。"
       secondaryActions={<div className="page-tools">
         <button type="button" className="text-button" aria-label="刷新"
           onClick={() => {
@@ -566,7 +566,7 @@ export function KnowledgePage({ readoutKnowledge, workspaces = [], onKnowledgeCh
         {knowledgeView === '知识库' && openedBaseId === null
           // The menu is `position: absolute; bottom: 100%`, so it keeps a positioned `.relative` ancestor.
           ? <div className="relative">
-            <button type="button" className="text-button" aria-label="全部工作区" aria-expanded={filterOpen}
+            <button type="button" className="text-button knowledge-filter-trigger" aria-label="全部工作区" aria-expanded={filterOpen}
               aria-haspopup="menu" onClick={() => setFilterOpen(value => !value)}>{filter}</button>
             {filterOpen
               ? <div className="small-menu" role="menu" aria-label="工作区筛选">
@@ -708,7 +708,7 @@ export function AutomationPage({ onBack, onOpenOrchestration, workspaces, playbo
         ? <p className="page-note" role="status">{DESKTOP_COPY.common.loading}</p>
         : playbooks.length === 0
           ? <p className="page-note" role="status">{DESKTOP_COPY.automation.noWorkflows}</p>
-          : <>
+          : <div className="automation-playbook-row">
             <label className="workspace-create-field">协作流程
               <select aria-label="选择协作流程" value={playbookRef} onChange={(event) => setPlaybookRef(event.currentTarget.value)}>
                 <option value="">选择协作流程</option>
@@ -724,8 +724,8 @@ export function AutomationPage({ onBack, onOpenOrchestration, workspaces, playbo
                   setRunNote(code === null ? '已启动一次运行，结果会记在下方。' : explainRefusal('运行流程没成功', code))
                 })
               }}>立即运行流程</button>
-            {runNote !== '' ? <p className="page-note" role="status">{runNote}</p> : null}
-          </>}
+          </div>}
+      {runNote !== '' ? <p className="page-note" role="status">{runNote}</p> : null}
       {playbookRuns !== undefined && playbookRuns.length > 0
         ? <ul className="workspace-list" aria-label="协作流程运行记录">
           {playbookRuns.map((run) => {

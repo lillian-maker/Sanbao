@@ -309,8 +309,9 @@ body:has(#sage-trial-banner) .sage-desktop.product-window { padding-top: 36px; }
 .sage-desktop .experts-header p { margin: 8px 0 8px; font-size: 14px; color: var(--sage-muted); overflow-wrap: anywhere; }
 .sage-desktop .experts-header-actions { position: relative; display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
 .sage-desktop .experts-count, .sage-desktop .experts-result-count { font-size: 12px; color: var(--sage-faint); }
-.sage-desktop .sg-create { position: relative; display: inline-flex; align-items: center; gap: 8px; background: var(--sage-disabled); border: 0; border-radius: 10px; min-height: 36px; padding: 0 16px; font-size: 13px; font-weight: 500; color: var(--sage-disabled-text); }
-.sage-desktop .sg-create:hover:not(:disabled) { background: var(--sage-overlay); color: var(--sage-ink); }
+.sage-desktop .sg-create { position: relative; display: inline-flex; align-items: center; gap: 8px; background: var(--sage-primary); border: 0; border-radius: 6px; min-height: 36px; padding: 0 16px; font-size: 13px; font-weight: 500; color: var(--sage-primary-text); }
+.sage-desktop .sg-create:hover:not(:disabled) { background: var(--sage-action-hover); color: var(--sage-action-text); }
+.sage-desktop .sg-create:disabled { background: var(--sage-disabled); color: var(--sage-disabled-text); }
 .sage-desktop .sg-popover { position: absolute; right: 0; top: calc(100% + 8px); width: 246px; max-width: calc(100vw - 24px); padding: 16px; border: 1px solid var(--sage-border-tertiary); border-radius: 10px; background: var(--sage-surface); box-shadow: var(--sage-shadow); z-index: 41; text-align: left; }
 .sage-desktop .sg-popover strong { display: block; font-size: 14px; font-weight: 600; color: var(--sage-ink); }
 .sage-desktop .sg-popover p { font-size: 12px; line-height: 19px; margin: 8px 0 0; color: var(--sage-muted); }
