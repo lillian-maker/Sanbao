@@ -24580,6 +24580,181 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0624",
+      "title": "ADR-0624 · 分支合并采用快进合并与四层处置矩阵",
+      "status": "accepted（2026-12-06，读数与处置矩阵签认）",
+      "date": "2026-12-06",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "合并方式采用快进合并，main 指向 1f71cccdd",
+          "constraints": [
+            "使用git merge --ff-only",
+            "排除压平与rebase",
+            "发布证据的source.commit必须保持为main祖先"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "分支按四层处置，L1与L2在合并后删除，L3保留引用",
+          "constraints": [
+            "L3的6个分支不合并不删除",
+            "L1删除前逐个记录tip SHA"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "L3的codex/sage-gate-hygiene环境变量护栏按单提交移植，不合并该分支",
+          "constraints": [
+            "不通过合并旧分支带入",
+            "补覆盖extraEnv为undefined的测试",
+            "不回退run-script.mjs已有实现"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "合并前必须清零脏树且无并发写入者",
+          "constraints": [
+            "按ADR-0583登记环境变量",
+            "按ADR-0584改用base/probe-log",
+            "不用stash藏起脏内容后合并"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "远端只保留origin/main，stash只丢弃5个已确认过时的",
+          "constraints": [
+            "保留stash@{1}",
+            "stash丢弃前逐个记录show --stat输出"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0625",
+      "title": "ADR-0625 · Agent-facing 文本治理：机械化优先、记录不按 orphan 修剪、根指令剪枝须预注册盲测",
+      "status": "proposed（2026-12-06，待用户签认）",
+      "date": "2026-12-06",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "agent-facing 文本主张按 restates/enforceable/pointer/judgment 四分类，restates 删除、enforceable 先机械化再删散文",
+          "constraints": [
+            "每条主张给出文件与行号",
+            "可执行化必须有真实门禁或测试",
+            "判断类不得被误报为可删"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "文本宣称的 gate 名必须真实存在于 gate --list；否则补门禁或改成约定/提案",
+          "constraints": [
+            "假名不得留在常驻指令、架构地图、总账机制段",
+            "不存在的机制先登记 needs-human"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "ADR/Note/Spec/Plan/Research/Design-loop 与产品资产不按 orphan 删除；.qoder/handoff-skills/.dsh-types 由安装器或生成器管理",
+          "constraints": [
+            "orphan 只作观察不作删除判据",
+            "不直接编辑未跟踪本地安装",
+            "不删历史记录"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "AGENTS.md 剪枝须先过预注册 A/B/C 盲测，median 差至少 2.0 才保留较大文本集",
+          "constraints": [
+            "3 条件×3 fresh replicates",
+            "固定条件文本哈希与同一题面/模型",
+            "有效运行少于 6 次或全 0/10 记 inconclusive",
+            "无效运行不进入分数"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "新门禁逐项开票，必须有纯函数、反向自测、SAGE_CHECK_NAMES 配对与 Note/ADR 留痕",
+          "constraints": [
+            "不捆绑多个门禁",
+            "不删除判据、不缩短射程、不把红改 skip、不修改断言换绿",
+            "不放宽豁免只减不增"
+          ]
+        },
+        {
+          "id": "D6",
+          "text": "本 ADR 不改产品、基座、发布链、billing-accounts 与分支合并方案",
+          "constraints": [
+            "只改文档、门禁脚本与 drafts/tmp 评测产物",
+            "不改产品源码与 pin"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0626",
+      "title": "ADR-0626 · MCP 连接器交付以构建与运行根证据为准：inject 归 store，手工补丁不得替代重建",
+      "status": "proposed（2026-12-06，待用户签认）",
+      "date": "2026-12-06",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "凭证模板行的 inject 由 MCP store 写入，任何 expandTemplates=true 的补丁行必须带 inject:['credentials']",
+          "constraints": [
+            "不得在根补丁长期手工维护 inject",
+            "不得由 host 运行时补写",
+            "表单再次保存必须保持 inject"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "交付与验收构建按 sage-build.json 的 source.commit 判定，必须包含相关修复提交并核对部署文件落点",
+          "constraints": [
+            "工作树或 dev materialization 绿不算构建绿",
+            "source.commit 必须是修复提交的后代",
+            "合并目标须先由用户重定 ADR-0624 的 main 目标",
+            "部署文件逐项核对 inject、审批模块与分类器路径"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "MCP 写审批与凭证挂载必须同批验收，打包构建缺任一能力标未准入",
+          "constraints": [
+            "打包 host 必须含 tools/pre-execute asker",
+            "approval-relay 必须含 MCP 父会话路由",
+            "不得用隔离根 dev E2E 替代打包验收"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "保存与挂载以磁盘补丁行、重启后 mcp/tools 与真实回合为准，renderer 超时不是成败判据",
+          "constraints": [
+            "mcp-store-unavailable 按独立缺陷修复",
+            "不得放宽 renderer 超时掩盖 remint 时序",
+            "不得把 local patch 塞进 generation receipt 换绿"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "生产 release 的 MCP 读取与保存以 fresh signed-in identity 为前置，trial 合成会话不得替代生产登录验收",
+          "constraints": [
+            "/.sage/extensions/mcp 不在 identity-exempt 精确集合内",
+            "trial 合成会话只属于 trial 构建",
+            "登录验收与 MCP 验收分开记账"
+          ]
+        },
+        {
+          "id": "D6",
+          "text": "手工根补丁只作迁移期证据，重打包后必须通过表单重建并删除手工差异",
+          "constraints": [
+            "重打包后核对行内 inject",
+            "删除手工注入前先备份",
+            "不得把手工补丁写成长期方案"
+          ]
+        }
+      ]
     }
   ]
 }
