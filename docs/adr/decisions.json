@@ -24696,7 +24696,7 @@
     {
       "id": "ADR-0626",
       "title": "ADR-0626 · MCP 连接器交付以构建与运行根证据为准：inject 归 store，手工补丁不得替代重建",
-      "status": "proposed（2026-12-06，待用户签认）",
+      "status": "accepted（2026-12-06，用户已签认）",
       "date": "2026-12-06",
       "decisions": [
         {
