@@ -8,6 +8,7 @@ import { isMgtAdvisoryRef } from '../../../experts/mgt-advisory.js'
 import { createDesktopKnowledgeBase, type DesktopReadoutKnowledge } from '../client/client.js'
 import type { DesktopMcpServer } from '../extensions/mcp-actions.js'
 import { DESKTOP_COPY } from '../ui/copy-catalog.js'
+import { resolveExpertAvatarUrl, useActiveSageStyle } from '../ui/expert-avatar.js'
 import { Icon } from '../ui/icons.js'
 import { explainRefusal } from '../ui/reason-copy.js'
 import { handleTablistKeyDown } from '../ui/tablist.js'
@@ -74,6 +75,7 @@ export function ExpertProfileView({
   onOpenConnectorSetup,
   onCustomExpertsChanged,
 }: ExpertProfileViewProps): ReactNode {
+  const activeStyle = useActiveSageStyle()
   const [customEditing, setCustomEditing] = useState(false)
   const [customEditDraft, setCustomEditDraft] = useState<{ readonly name: string; readonly role: string; readonly duty: string }>({ name: '', role: '', duty: '' })
   const [customBusy, setCustomBusy] = useState(false)
@@ -124,7 +126,7 @@ export function ExpertProfileView({
       <section className="sg-profile-hero" aria-label={`${expert.alias} 资料概览`}>
         {customIds.has(expert.id)
           ? <span className="expert-avatar-initial expert-avatar-initial--128" aria-hidden="true">{expert.alias.slice(0, 1)}</span>
-          : <img className="expert-avatar sg-avatar--128" src={expert.avatar} alt={expert.alias} width={128} height={128} />}
+          : <img className="expert-avatar sg-avatar--128" src={resolveExpertAvatarUrl(expert.id, activeStyle, expert.avatar)} alt={expert.alias} width={128} height={128} />}
         <div className="sg-profile-identity">
           <p className="sg-profile-kicker">{customIds.has(expert.id) ? '自建专家' : KIND_LABEL[expert.roleKind]}{expert.group === null || customIds.has(expert.id) ? '' : ` · ${expert.group}`}</p>
           <span className="sg-tag expert-runtime-tag" data-runtime-state={expertRuntimeState(expert.id, expertRoster)}>{EXPERT_RUNTIME_LABEL[expertRuntimeState(expert.id, expertRoster)]}</span>

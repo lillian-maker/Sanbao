@@ -72,15 +72,27 @@ describe('default desktop document', () => {
     }
   })
 
-  it('serves the bundled Manrope and slimmed Noto Sans SC 600 WOFF2 fonts cleanly and rejects unknown font paths', async () => {
+  it('serves all 7 bundled OFL WOFF2 fonts cleanly and rejects unknown font paths', async () => {
     const { loadFontRendererAssets } = await import('../../../scripts/fonts/font-assets.mjs')
+    const { loadThemedExpertAvatarAssets } = await import('../../../scripts/experts/renderer-assets.mjs')
     const { fontAssets } = loadFontRendererAssets()
+    const themedAvatars = loadThemedExpertAvatarAssets()
     bundle.fonts = fontAssets
+    bundle.avatars = { ...bundle.avatars, ...themedAvatars }
     try {
       expect(Object.keys(fontAssets).sort()).toEqual([
+        '/assets/fonts/atkinson-hyperlegible-400.woff2',
+        '/assets/fonts/atkinson-hyperlegible-700.woff2',
+        '/assets/fonts/cousine-400.woff2',
+        '/assets/fonts/geist-var.woff2',
         '/assets/fonts/manrope-var.woff2',
         '/assets/fonts/noto-sans-sc-600.woff2',
+        '/assets/fonts/space-grotesk-var.woff2',
       ])
+      expect(Object.keys(themedAvatars)).toHaveLength(265)
+      const themedRes = serveDesktopDocument(request('/assets/experts/themed/collage/mgt-001.webp'))!
+      expect(themedRes.status).toBe(200)
+      expect(themedRes.headers.get('content-type')).toBe('image/webp')
       for (const [path, base64] of Object.entries(fontAssets) as Array<[string, string]>) {
         const response = serveDesktopDocument(request(path))!
         expect(response.status, path).toBe(200)
@@ -98,6 +110,7 @@ describe('default desktop document', () => {
       expect(serveDesktopDocument(request('/assets/fonts/unknown.woff2'))?.status).toBe(404)
     } finally {
       bundle.fonts = {}
+      bundle.avatars = {}
     }
   })
 

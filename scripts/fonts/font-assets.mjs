@@ -15,6 +15,11 @@ const defaultContract = join(repoRoot, 'apps/sage-shell/src/product/fonts.ts')
 // The shipped set is explicit: adding a font is a deliberate product decision, not a glob.
 export const EXPECTED_FONTS = Object.freeze([
   { file: 'manrope-var.woff2', urlPath: '/assets/fonts/manrope-var.woff2', family: 'Manrope', license: 'manrope-OFL.txt' },
+  { file: 'space-grotesk-var.woff2', urlPath: '/assets/fonts/space-grotesk-var.woff2', family: 'Space Grotesk', license: 'space-grotesk-OFL.txt' },
+  { file: 'atkinson-hyperlegible-400.woff2', urlPath: '/assets/fonts/atkinson-hyperlegible-400.woff2', family: 'Atkinson Hyperlegible', license: 'atkinson-hyperlegible-OFL.txt' },
+  { file: 'atkinson-hyperlegible-700.woff2', urlPath: '/assets/fonts/atkinson-hyperlegible-700.woff2', family: 'Atkinson Hyperlegible', license: 'atkinson-hyperlegible-OFL.txt' },
+  { file: 'geist-var.woff2', urlPath: '/assets/fonts/geist-var.woff2', family: 'Geist', license: 'geist-OFL.txt' },
+  { file: 'cousine-400.woff2', urlPath: '/assets/fonts/cousine-400.woff2', family: 'Cousine', license: 'cousine-OFL.txt' },
   { file: 'noto-sans-sc-600.woff2', urlPath: '/assets/fonts/noto-sans-sc-600.woff2', family: 'Noto Sans SC', license: 'noto-sans-sc-OFL.txt' },
 ])
 

@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { loadExpertRendererAssets, assertExpertProjectionCurrent } from '../../../scripts/experts/renderer-assets.mjs'
+import { loadExpertRendererAssets, loadThemedExpertAvatarAssets, assertExpertProjectionCurrent } from '../../../scripts/experts/renderer-assets.mjs'
 
 const assetsRoot = fileURLToPath(new URL('../../../assets/experts/', import.meta.url))
 const cleanups: string[] = []
@@ -134,5 +134,19 @@ describe('EP-1 bundled expert assets', () => {
     const { assets } = fixture()
     mutateCatalog(assets, mutate)
     expect(() => loadExpertRendererAssets(assets)).toThrow()
+  })
+
+  it('seals 265 themed 256x256 WebP avatars across 5 packs and rejects tampering', () => {
+    const { assets } = fixture()
+    const themed = loadThemedExpertAvatarAssets(assets)
+    expect(Object.keys(themed)).toHaveLength(265)
+    for (const pack of ['photo', 'iso', 'collage', 'flat', 'line']) {
+      expect(Object.hasOwn(themed, `/assets/experts/themed/${pack}/mgt-001.webp`)).toBe(true)
+      expect(Object.hasOwn(themed, `/assets/experts/themed/${pack}/agt-050.webp`)).toBe(true)
+    }
+    const target = join(assets, 'themed-avatars/collage/agt-001.webp')
+    const bytes = readFileSync(target)
+    writeFileSync(target, bytes.subarray(0, 18))
+    expect(() => loadThemedExpertAvatarAssets(assets)).toThrow(/WebP/)
   })
 })

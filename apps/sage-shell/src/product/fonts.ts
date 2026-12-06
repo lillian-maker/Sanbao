@@ -7,13 +7,35 @@
  * paths and family names in sync with EXPECTED_FONTS in scripts/fonts/font-assets.mjs —
  * `node scripts/fonts/font-assets.mjs --check` enforces it.
  */
+const LATIN_RANGE = 'U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD'
+
 export const SAGE_FONT_FACE_CSS = [
-  '@font-face{font-family:\'Manrope\';font-style:normal;font-weight:200 800;font-display:swap;src:url(/assets/fonts/manrope-var.woff2) format(\'woff2\')}',
+  `@font-face{font-family:'Manrope';font-style:normal;font-weight:200 800;font-display:swap;src:url(/assets/fonts/manrope-var.woff2) format('woff2');unicode-range:${LATIN_RANGE}}`,
+  `@font-face{font-family:'Space Grotesk';font-style:normal;font-weight:300 700;font-display:swap;src:url(/assets/fonts/space-grotesk-var.woff2) format('woff2');unicode-range:${LATIN_RANGE}}`,
+  `@font-face{font-family:'Atkinson Hyperlegible';font-style:normal;font-weight:400;font-display:swap;src:url(/assets/fonts/atkinson-hyperlegible-400.woff2) format('woff2');unicode-range:${LATIN_RANGE}}`,
+  `@font-face{font-family:'Atkinson Hyperlegible';font-style:normal;font-weight:700;font-display:swap;src:url(/assets/fonts/atkinson-hyperlegible-700.woff2) format('woff2');unicode-range:${LATIN_RANGE}}`,
+  `@font-face{font-family:'Geist';font-style:normal;font-weight:400 700;font-display:swap;src:url(/assets/fonts/geist-var.woff2) format('woff2');unicode-range:${LATIN_RANGE}}`,
+  `@font-face{font-family:'Cousine';font-style:normal;font-weight:400;font-display:swap;src:url(/assets/fonts/cousine-400.woff2) format('woff2');unicode-range:${LATIN_RANGE}}`,
   '@font-face{font-family:\'Noto Sans SC\';font-style:normal;font-weight:600;font-display:swap;src:url(/assets/fonts/noto-sans-sc-600.woff2) format(\'woff2\')}',
 ].join('\n')
 
-/** System font stack for body, controls and forms; brand positions use SAGE_BRAND_FONT_FAMILY. */
-export const SAGE_FONT_FAMILY = '-apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Manrope", "Microsoft YaHei", "Segoe UI", sans-serif'
+/** System font stack with Latin/numeral webfont override; brand positions use SAGE_BRAND_FONT_FAMILY / --sage-brand-font. */
+export const SAGE_FONT_FAMILY = '"Manrope", -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Microsoft YaHei", "Segoe UI", sans-serif'
 
 /** Brand display font stack (Manrope + Noto Sans SC). */
 export const SAGE_BRAND_FONT_FAMILY = '"Manrope", "Noto Sans SC", -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif'
+
+export const SAGE_MONO_FONT_FAMILY = 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace'
+
+const uiStack = (latin: string) => `"${latin}", -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", sans-serif`
+const brandStack = (latin: string) => `"${latin}", "Noto Sans SC", -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif`
+
+/** Per-theme typography CSS variables synced with html[data-sage-style] (5 OFL theme packs). */
+export const SAGE_STYLE_FONT_CSS = [
+  `:root { --sage-ui-font: ${uiStack('Manrope')}; --sage-brand-font: ${brandStack('Manrope')}; --sage-mono-font: ${SAGE_MONO_FONT_FAMILY}; }`,
+  `:root[data-sage-style="sage"] { --sage-ui-font: ${uiStack('Manrope')}; --sage-brand-font: ${brandStack('Manrope')}; --sage-mono-font: ${SAGE_MONO_FONT_FAMILY}; }`,
+  `:root[data-sage-style="fashion-editorial"] { --sage-ui-font: ${uiStack('Manrope')}; --sage-brand-font: ${brandStack('Manrope')}; --sage-mono-font: ${SAGE_MONO_FONT_FAMILY}; }`,
+  `:root[data-sage-style="sharp-electric"] { --sage-ui-font: ${uiStack('Space Grotesk')}; --sage-brand-font: ${brandStack('Space Grotesk')}; --sage-mono-font: ${SAGE_MONO_FONT_FAMILY}; }`,
+  `:root[data-sage-style="comfortable-legible"] { --sage-ui-font: ${uiStack('Atkinson Hyperlegible')}; --sage-brand-font: ${brandStack('Atkinson Hyperlegible')}; --sage-mono-font: ${SAGE_MONO_FONT_FAMILY}; }`,
+  `:root[data-sage-style="minimal-focus"] { --sage-ui-font: ${uiStack('Geist')}; --sage-brand-font: ${brandStack('Geist')}; --sage-mono-font: "Cousine", ${SAGE_MONO_FONT_FAMILY}; }`,
+].join('\n')

@@ -1,6 +1,6 @@
 import { isExactSageAppUrl, SAGE_DOCUMENT_CSP } from '../../product/contracts.js'
 import { SAGE_MARK_PATHS, SAGE_MARK_TRANSFORM } from '../../product/brand-mark.js'
-import { SAGE_FONT_FACE_CSS, SAGE_FONT_FAMILY } from '../../product/fonts.js'
+import { SAGE_FONT_FACE_CSS, SAGE_FONT_FAMILY, SAGE_STYLE_FONT_CSS } from '../../product/fonts.js'
 import { renderSageDensityTokenCss, renderSageStyleTokenCss, renderSageThemeTokenCss } from '../../product/theme-tokens.js'
 import { SAGE_DESKTOP_BUNDLE, SAGE_EXPERT_AVATARS, SAGE_FONT_FILES } from '../desktop-bundle.js'
 
@@ -23,7 +23,7 @@ const SAGE_BOOT_MARKUP = `<div class="sage-boot" role="status" aria-live="polite
 const SAGE_DOCUMENT_HEAD_PREFIX = `<!doctype html>
 <html lang="zh-CN" data-sage-theme-effective="unknown" data-sage-density="unknown" data-sage-style="fashion-editorial">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Sage</title>
-<style>${SAGE_FONT_FACE_CSS}\n${renderSageThemeTokenCss()}\n${renderSageDensityTokenCss()}\n${renderSageStyleTokenCss()}\nbody{margin:0;background:var(--sage-canvas);color:var(--sage-ink)}\n${SAGE_BOOT_CSS}</style></head>
+<style>${SAGE_FONT_FACE_CSS}\n${SAGE_STYLE_FONT_CSS}\n${renderSageThemeTokenCss()}\n${renderSageDensityTokenCss()}\n${renderSageStyleTokenCss()}\nbody{margin:0;background:var(--sage-canvas);color:var(--sage-ink)}\n${SAGE_BOOT_CSS}</style></head>
 <body><div id="sage-desktop-root">${SAGE_BOOT_MARKUP}</div><script>`
 
 export function assertDesktopBundleAvailable(): void {

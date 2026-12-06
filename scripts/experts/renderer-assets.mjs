@@ -171,6 +171,38 @@ export function loadExpertRendererAssets(assetsRoot = defaultAssetsRoot) {
   return { registry, avatarAssets, moduleSource: rendererModule(registry) }
 }
 
+export const THEME_AVATAR_PACKS = Object.freeze(['photo', 'iso', 'collage', 'flat', 'line'])
+const MAX_THEMED_AVATAR_BYTES = 24 * 1024
+
+export function loadThemedExpertAvatarAssets(assetsRoot = defaultAssetsRoot) {
+  const catalog = JSON.parse(readFileSync(join(assetsRoot, 'expert-registry.json'), 'utf8'))
+  const ids = catalog.experts.map((expert) => requireText(expert.id, 'expert.id').toLowerCase()).sort()
+  if (ids.length !== 53) throw new Error(`Expected 53 experts for themed avatars, got ${ids.length}`)
+  const themedRoot = join(assetsRoot, 'themed-avatars')
+  const themedAssets = {}
+  for (const pack of THEME_AVATAR_PACKS) {
+    const packDir = join(themedRoot, pack)
+    const files = readdirSync(packDir).filter((name) => !name.startsWith('.')).sort()
+    const expectedFiles = ids.map((id) => `${id}.webp`)
+    if (JSON.stringify(files) !== JSON.stringify(expectedFiles)) {
+      throw new Error(`Themed avatar pack ${pack} differs from 53-expert roster`)
+    }
+    for (const id of ids) {
+      const file = join(packDir, `${id}.webp`)
+      const bytes = readFileSync(file)
+      if (bytes.length === 0 || bytes.length > MAX_THEMED_AVATAR_BYTES) {
+        throw new Error(`Themed WebP avatar ${pack}/${id}.webp size out of bounds (${bytes.length} B)`)
+      }
+      const size = avatarSize(bytes)
+      if (size === null || size[0] !== 256 || size[1] !== 256) {
+        throw new Error(`Themed WebP avatar ${pack}/${id}.webp must be a 256x256 WebP image`)
+      }
+      themedAssets[`/assets/experts/themed/${pack}/${id}.webp`] = bytes.toString('base64')
+    }
+  }
+  return Object.freeze(themedAssets)
+}
+
 export function assertExpertProjectionCurrent(assetsRoot = defaultAssetsRoot, projection = defaultProjection) {
   const result = loadExpertRendererAssets(assetsRoot)
   if (readFileSync(projection, 'utf8') !== result.moduleSource) {
@@ -190,5 +222,6 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   } else {
     assertExpertProjectionCurrent()
   }
-  console.log(`Expert renderer ${mode.slice(2)}: 53 designs and 53 avatars (${relative(repoRoot, dirname(defaultProjection))})`)
+  const themed = loadThemedExpertAvatarAssets()
+  console.log(`Expert renderer ${mode.slice(2)}: 53 designs, 53 legacy avatars and ${Object.keys(themed).length} themed avatars (${relative(repoRoot, dirname(defaultProjection))})`)
 }

@@ -6,7 +6,7 @@ import { SAGE_DESKTOP_UI_CSS } from './styles-ui.js'
 import { SAGE_DESKTOP_WORKSPACE_CSS } from './workspace/styles-workspace.js'
 import { SAGE_SESSION_CSS } from './session/styles-session.js'
 import { SAGE_PREVIEW_PANEL_WIDTH } from '../../contracts.js'
-import { SAGE_FONT_FAMILY } from '../../fonts.js'
+import { SAGE_FONT_FAMILY, SAGE_STYLE_FONT_CSS } from '../../fonts.js'
 
 // Sage 2.0 UI Kit (2026-10-22 DESIGN_SPEC.md / components.css / screens.css) merged with
 // the desktop geometry contract. All colors, shadows, radii and motion consume semantic CSS
@@ -15,7 +15,8 @@ export const SAGE_DESKTOP_CSS: string =
   `@layer base, overhaul, lifecycle, sidebar, ui, shell, workspace, session;\n`
   + `@layer base {\n`
   + `html, body, #sage-desktop-root { margin: 0; width: 100%; min-height: 100%; }\n`
-  + `body { background: var(--sage-canvas); color: var(--sage-ink); font-family: ${SAGE_FONT_FAMILY}; -webkit-font-smoothing: antialiased; }\n`
+  + `${SAGE_STYLE_FONT_CSS}\n`
+  + `body { background: var(--sage-canvas); color: var(--sage-ink); font-family: var(--sage-ui-font, ${SAGE_FONT_FAMILY}); -webkit-font-smoothing: antialiased; }\n`
   + `
 .sage-desktop, .sage-desktop * { box-sizing: border-box; }
 .sage-desktop { font-size: 14px; line-height: 1.5; interpolate-size: allow-keywords; }
@@ -352,7 +353,7 @@ body:has(#sage-trial-banner) .sage-desktop.product-window { padding-top: 36px; }
 .sage-desktop .sg-avatar { display: inline-flex; align-items: center; justify-content: center; padding: 0; border: 0; border-radius: 14px; background: var(--sage-raised); overflow: hidden; flex-shrink: 0; }
 .sage-desktop .sg-avatar--88 { width: 88px; height: 88px; border-radius: 14px; }
 .sage-desktop .sg-avatar--128 { width: 128px; height: 128px; border-radius: 14px; flex-shrink: 0; }
-.sage-desktop .expert-avatar { width: 100%; height: 100%; display: block; object-fit: contain; border-radius: 14px; }
+.sage-desktop .expert-avatar { width: 100%; height: 100%; display: block; object-fit: cover; border-radius: 14px; }
 .sage-desktop .expert-avatar.sg-avatar--128 { width: 128px; height: 128px; border-radius: 14px; flex-shrink: 0; }
 .sage-desktop .expert-avatar-initial { display: inline-flex; align-items: center; justify-content: center; width: 100%; height: 100%; font-size: 34px; font-weight: 600; color: var(--sage-muted); background: var(--sage-raised); border-radius: 14px; user-select: none; }
 .sage-desktop .expert-avatar-initial--128 { width: 128px; height: 128px; border-radius: 14px; flex-shrink: 0; font-size: 48px; }
@@ -683,7 +684,7 @@ body:has(#sage-trial-banner) .sage-desktop.product-window { padding-top: 36px; }
 .sage-desktop .appearance-field select { max-width: 108px; min-width: 0; padding: 4px 8px; border: 1px solid var(--sage-border-tertiary); border-radius: 6px; background: var(--sage-surface); font-size: 12px; }
 .sage-desktop .appearance-note { margin: 0; font-size: 12px; color: var(--sage-muted); }
 .sage-desktop .diff-hunk { margin-top: 8px; border: 1px solid var(--sage-border); border-radius: 10px; overflow: hidden; }
-.sage-desktop .diff-hunk pre { margin: 0; padding: 8px 12px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; line-height: 1.55; overflow-x: auto; }
+.sage-desktop .diff-hunk pre { margin: 0; padding: 8px 12px; font-family: var(--sage-mono-font, ui-monospace, SFMono-Regular, Menlo, monospace); font-size: 12px; line-height: 1.55; overflow-x: auto; }
 .sage-desktop .diff-old { background: color-mix(in srgb, var(--sage-danger) 12%, transparent); color: var(--sage-danger); }
 .sage-desktop .diff-new { background: color-mix(in srgb, var(--sage-success) 12%, transparent); color: var(--sage-success); }
 .sage-desktop .artifact-rail { width: 300px; flex: 0 0 300px; display: flex; flex-direction: column; gap: 12px; padding: 20px 16px; border-left: 1px solid var(--sage-border); overflow-y: auto; }
@@ -751,7 +752,7 @@ body:has(#sage-trial-banner) .sage-desktop.product-window { padding-top: 36px; }
 .sage-desktop .reply-body li { margin: 4px 0; }
 .sage-desktop .reply-body pre { margin: 0 0 12px; padding: 12px 16px; background: var(--sage-raised); border: 1px solid var(--sage-border); border-radius: 10px; overflow-x: auto; }
 .sage-desktop .reply-body pre code { background: none; border: 0; padding: 0; }
-.sage-desktop .reply-body code { padding: 4px 4px; background: var(--sage-raised); border: 1px solid var(--sage-border); border-radius: 6px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
+.sage-desktop .reply-body code { padding: 4px 4px; background: var(--sage-raised); border: 1px solid var(--sage-border); border-radius: 6px; font-family: var(--sage-mono-font, ui-monospace, SFMono-Regular, Menlo, monospace); font-size: 12px; }
 .sage-desktop .reply-body blockquote { margin: 0 0 12px; padding-left: 12px; border-left: 2px solid var(--sage-border); color: var(--sage-muted); }
 .sage-desktop .reply-body table { border-collapse: collapse; margin: 0 0 12px; }
 .sage-desktop .reply-body th, .sage-desktop .reply-body td { border: 1px solid var(--sage-border); padding: 8px 12px; }

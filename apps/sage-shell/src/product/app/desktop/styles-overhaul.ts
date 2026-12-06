@@ -54,7 +54,7 @@ export const SAGE_DESKTOP_OVERHAUL_CSS: string = `
 .sage-desktop .extensions-row-origin, .sage-desktop .draft-attempt, .sage-desktop .edit-draft-state, .sage-desktop .edit-draft-writeback { margin-left: auto; padding: 4px 8px; border: 1px solid var(--sage-border); border-radius: 999px; font-size: 11px; color: var(--sage-muted); background: var(--sage-raised); }
 .sage-desktop .edit-draft-detail, .sage-desktop .edit-draft-diff, .sage-desktop .edit-draft-writeback-card { display: flex; flex-direction: column; gap: 8px; padding: 12px 16px; border: 1px solid var(--sage-border-tertiary); border-radius: 10px; background: var(--sage-raised); }
 .sage-desktop .edit-draft-field { display: flex; flex-direction: column; gap: 8px; font-size: 13px; color: var(--sage-ink); }
-.sage-desktop .edit-draft-field textarea { width: 100%; min-width: 0; padding: 8px 12px; border: 1px solid var(--sage-border-tertiary); border-radius: 6px; background: var(--sage-surface); color: var(--sage-ink); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; resize: vertical; }
+.sage-desktop .edit-draft-field textarea { width: 100%; min-width: 0; padding: 8px 12px; border: 1px solid var(--sage-border-tertiary); border-radius: 6px; background: var(--sage-surface); color: var(--sage-ink); font-family: var(--sage-mono-font, ui-monospace, SFMono-Regular, Menlo, monospace); font-size: 12px; resize: vertical; }
 .sage-desktop .edit-draft-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 /* ADR-0437 D7: the compliance warning is inserted between the textarea and the action row while
    the user types, which pushed 保存 / Diff / 准备回写 down by its own height. The slot below the
@@ -62,7 +62,7 @@ export const SAGE_DESKTOP_OVERHAUL_CSS: string = `
    warning itself grows upward inside its own box rather than displacing the buttons. */
 .sage-desktop .edit-draft-compliance-slot { display: flex; flex-direction: column; min-height: 0; }
 .sage-desktop .edit-draft-compliance-slot > .compliance-warning { margin: 0; }
-.sage-desktop .edit-draft-diff-body { margin: 0; padding: 8px 12px; border-radius: 10px; background: var(--sage-surface); border: 1px solid var(--sage-border); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; white-space: pre-wrap; overflow-x: auto; max-height: 240px; }
+.sage-desktop .edit-draft-diff-body { margin: 0; padding: 8px 12px; border-radius: 10px; background: var(--sage-surface); border: 1px solid var(--sage-border); font-family: var(--sage-mono-font, ui-monospace, SFMono-Regular, Menlo, monospace); font-size: 12px; white-space: pre-wrap; overflow-x: auto; max-height: 240px; }
 .sage-desktop .plan-write { display: flex; flex-direction: column; gap: 12px; padding: var(--sage-density-card-padding); border: 1px solid var(--sage-border); border-radius: var(--sage-radius); background: var(--sage-surface); }
 .sage-desktop .plan-write label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--sage-ink); }
 .sage-desktop .plan-write input, .sage-desktop .plan-write textarea { width: 100%; min-width: 0; padding: 8px 12px; border: 1px solid var(--sage-border-tertiary); border-radius: 6px; background: var(--sage-surface); color: var(--sage-ink); font-size: 13px; resize: vertical; }
@@ -687,4 +687,15 @@ export const SAGE_DESKTOP_OVERHAUL_CSS: string = `
 .sage-desktop .artifact-rail-note { margin: 0; font-size: 12px; color: var(--sage-muted); }
 .sage-desktop .side-chat-transcript { display: flex; flex-direction: column; gap: 8px; padding: 8px 12px; border-radius: 10px; background: var(--sage-raised); font-size: 12px; }
 .sage-desktop .archive-tool-audit { display: flex; flex-direction: column; gap: 8px; padding: 8px 12px; border-radius: 6px; background: var(--sage-raised); font-size: 12px; }
+.sage-desktop .expert-avatar-mini { width: 20px; height: 20px; border-radius: 999px; object-fit: cover; flex-shrink: 0; border: 1px solid var(--sage-border-tertiary); background: var(--sage-raised); }
+.sage-desktop .expert-avatar-mini.is-fallback { display: inline-flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 600; color: var(--sage-muted); }
+.sage-desktop .settings-appearance .style-card-mini-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 4px; }
+.sage-desktop .settings-appearance .style-card-mini-avatars { display: inline-flex; align-items: center; gap: 4px; }
+.sage-desktop .settings-appearance .style-card-mini-avatar { width: 20px; height: 20px; border-radius: 6px; object-fit: cover; border: 1px solid var(--sage-border-tertiary); }
+.sage-desktop .settings-appearance .style-card-font-sample { font-size: 11px; font-weight: 600; letter-spacing: 0.01em; opacity: 0.85; }
+.sage-desktop .settings-appearance .style-card-font-sample[data-preview-font="sharp-electric"] { font-family: "Space Grotesk", "Noto Sans SC", sans-serif; }
+.sage-desktop .settings-appearance .style-card-font-sample[data-preview-font="comfortable-legible"] { font-family: "Atkinson Hyperlegible", "Noto Sans SC", sans-serif; }
+.sage-desktop .settings-appearance .style-card-font-sample[data-preview-font="minimal-focus"] { font-family: "Geist", "Noto Sans SC", sans-serif; }
+.sage-desktop .settings-appearance .style-card-font-sample[data-preview-font="sage"], .sage-desktop .settings-appearance .style-card-font-sample[data-preview-font="fashion-editorial"] { font-family: "Manrope", "Noto Sans SC", sans-serif; }
+.sage-desktop .sg-page-title, .sage-desktop .page-header h1, .sage-desktop .expert-name, .sage-desktop .sg-metric-card-value, .sage-desktop .sage-assistant-h2, .sage-desktop .sage-assistant-h3 { font-family: var(--sage-brand-font); font-variant-numeric: tabular-nums; }
 `

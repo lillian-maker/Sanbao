@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { EXPERT_REGISTRY, type ExpertRecord } from '../../../expert-registry.generated.js'
 import { fetchCustomExperts, fetchExpertTeams, postExpertDirectory, type CustomExpertEntry, type ExpertTeamEntry } from './expert-directory.js'
 import { fetchKnowledgeGraph, type DesktopKnowledgeGraph } from '../knowledge/graph-directory.js'
+import { ExpertPortrait } from '../ui/expert-avatar.js'
 import { Icon } from '../ui/icons.js'
 import { Button } from '../ui/button.js'
 import { PageHeader } from '../ui/page-header.js'
@@ -189,6 +190,7 @@ export function ExpertTeamsPage({
                     const member = memberLabel(ref)
                     const record = onOpenExpert === undefined ? null : resolveMemberRecord(ref)
                     return <li key={ref} className="matter-row">
+                      <ExpertPortrait expertId={ref} alias={member.alias || member.title} size={20} />
                       <span>{member.title}</span>
                       {member.alias === '' ? null : <small>{member.alias}</small>}
                       {record === null || onOpenExpert === undefined
@@ -236,6 +238,7 @@ export function ExpertTeamsPage({
           {open
             ? <ul className="workspace-list team-members" aria-label={`${group.name} 成员`}>
               {group.members.map(member => <li key={member.id} className="matter-row">
+                <ExpertPortrait expertId={member.id} alias={member.alias} fallbackUrl={member.avatar} size={20} />
                 <span>{member.title}</span>
                 <small>{member.alias}</small>
                 {onOpenExpert === undefined

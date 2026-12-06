@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNod
 import { EXPERT_REGISTRY, type ExpertRecord } from '../../../expert-registry.generated.js'
 import { fetchCustomExperts, fetchExpertTeams, type CustomExpertEntry, type ExpertTeamEntry } from '../experts/expert-directory.js'
 import { EXPERT_RUNTIME_LABEL, expertRuntimeState, type DesktopExpertRoster, type ExpertRuntimeState } from '../experts/expert-runtime-state.js'
+import { ExpertPortrait } from '../ui/expert-avatar.js'
 import { Icon } from '../ui/icons.js'
 
 function customToRecord(entry: CustomExpertEntry): ExpertRecord {
@@ -108,7 +109,7 @@ function ExpertMenu({ current, experts, teams = [], loading, error, onRetry, que
             aria-label={`选择专家 ${expert.alias}`}
             aria-checked={current?.id === expert.id}
             onClick={() => pick(expert)}>
-            <span className="composer-context-item"><Icon name="expert" size={16} />{expert.alias}
+            <span className="composer-context-item"><ExpertPortrait expertId={expert.id} alias={expert.alias} fallbackUrl={expert.avatar} size={18} />{expert.alias}
               <small className="composer-expert-title">{`${expert.title} · ${EXPERT_RUNTIME_LABEL[runtimeState]}`}</small></span>
             {current?.id === expert.id ? <Icon name="check" size={16} /> : null}
           </button>
@@ -210,7 +211,7 @@ export function ComposerExpertBinding({ current, onPick, presetRoster, locked = 
       aria-expanded={locked ? undefined : activeOpen}
       aria-controls={activeOpen ? 'composer-expert-binding-menu' : undefined} ref={opener}
       onClick={() => { if (locked) return; if (activeOpen) close(); else { setQuery(''); setOpen(true) } }}>
-      主责：{label}{locked ? null : <Icon name="down" size={16} />}
+      {current === null || current === undefined ? null : <ExpertPortrait expertId={current.id} alias={current.alias} fallbackUrl={current.avatar} size={16} />}主责：{label}{locked ? null : <Icon name="down" size={16} />}
     </button>
     {activeOpen && <div id="composer-expert-binding-menu"><ExpertMenu current={current} experts={experts} loading={loading} error={error} onRetry={retry}
       query={query} setQuery={setQuery} onPick={onPick} onClose={close} menuRef={menu} presetRoster={presetRoster} /></div>}

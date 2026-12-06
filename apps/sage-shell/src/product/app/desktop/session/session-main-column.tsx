@@ -7,6 +7,7 @@ import { isMgtAdvisoryRef } from '../../../experts/mgt-advisory.js'
 import { MarkdownText } from '../../markdown.js'
 import type { DesktopAcceptance, DesktopArtifacts, DesktopReviews } from '../client/client.js'
 import { DESKTOP_COPY } from '../ui/copy-catalog.js'
+import { ExpertPortrait } from '../ui/expert-avatar.js'
 import { Icon } from '../ui/icons.js'
 import { DeliveryAcceptanceCard } from './delivery-acceptance-card.js'
 import { ReviewReportsSection } from './review-reports-section.js'
@@ -241,6 +242,10 @@ export function SessionMainColumn(props: SessionMainColumnProps): ReactNode {
   const showEmptyState = turns.length === 0 && messages.length === 0 && !hasLiveStream && lastTurnEnd !== 'error'
   const emptySetup = showEmptyState ? buildEmptyTemplates(agentPreset) : { expertLabel: null, templates: [] }
   const isMgtAdvisor = isMgtAdvisoryRef(agentPreset)
+  const activePresetKey = agentPreset?.trim().toLowerCase() ?? ''
+  const activeExpertRecord = activePresetKey === '' ? undefined : EXPERT_REGISTRY.experts.find(
+    (item) => item.id.toLowerCase() === activePresetKey || EXPERT_PRESET_BUNDLES[item.id]?.presetId === activePresetKey,
+  )
 
   const renderUser = (node: Extract<ConversationNode, { kind: 'user' }>): ReactNode => {
     const flags = node.flatIndex !== undefined
@@ -264,6 +269,7 @@ export function SessionMainColumn(props: SessionMainColumnProps): ReactNode {
     const tokenWarning = isLast ? (node.localTokenWarning ?? null) : null
     return <div className="assistant-message sage-chat-answer">
       <div className="assistant-heading">
+        {activeExpertRecord === undefined ? null : <ExpertPortrait expertId={activeExpertRecord.id} alias={activeExpertRecord.alias} fallbackUrl={activeExpertRecord.avatar} size={20} />}
         <strong>Sage</strong>
         {flagged ? <MessageFlagBadge /> : null}
         {showAdvisorNote

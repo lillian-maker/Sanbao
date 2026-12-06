@@ -10,6 +10,7 @@ import { resolveActiveExpertKnowledgeBaseIds } from './expert-kb-bridge.js'
 import { ExpertProfileView, KIND_LABEL, type ProfileTab } from './expert-profile-view.js'
 import { EXPERT_RUNTIME_LABEL, expertRuntimeState, type DesktopExpertRoster } from './expert-runtime-state.js'
 import { DESKTOP_COPY } from '../ui/copy-catalog.js'
+import { resolveExpertAvatarUrl, useActiveSageStyle } from '../ui/expert-avatar.js'
 import { Icon } from '../ui/icons.js'
 import { PageHeader } from '../ui/page-header.js'
 
@@ -43,6 +44,7 @@ export function buildExpertAssignmentPrompt(expert: ExpertRecord): string {
 
 // Catalogue metadata is not an active Preset, organization membership or execution grant.
 export function ExpertsPage({ onStartChat, onStartDeliverableWorkflow, onOpenTeams, onOpenNetwork, onCreateExpert, onAskAssistant, expertRoster, readoutKnowledge, mcpServers, onKnowledgeChanged, onOpenConnectorSetup, initialExpertId, onConsumedInitialExpert }: ExpertsPageProps = {}): ReactNode {
+  const activeStyle = useActiveSageStyle()
   const [query, setQuery] = useState('')
   const [kind, setKind] = useState<'all' | ExpertRecord['roleKind'] | 'custom'>('all')
   const [domain, setDomain] = useState('all')
@@ -277,7 +279,7 @@ export function ExpertsPage({ onStartChat, onStartDeliverableWorkflow, onOpenTea
                 onClick={() => { setProfileTab('overview'); setSelectedExpertId(expert.id) }}>
                 {customIds.has(expert.id)
                   ? <span className="expert-avatar-initial" aria-hidden="true">{expert.alias.slice(0, 1)}</span>
-                  : <img className="expert-avatar" src={expert.avatar} alt="" width={48} height={48} />}
+                  : <img className="expert-avatar" src={resolveExpertAvatarUrl(expert.id, activeStyle, expert.avatar)} alt="" width={48} height={48} />}
               </button>
               <div className="sg-identity-text">
                 <h2 className="expert-role-heading">{expert.title}</h2>

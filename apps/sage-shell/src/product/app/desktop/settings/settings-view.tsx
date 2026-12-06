@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'rea
 
 import { resolveSageStyleTokens } from '../../../theme-tokens.js'
 import { resolveEffectiveDensity } from '../../../../appservice/contracts.js'
+import { ExpertPortrait } from '../ui/expert-avatar.js'
 import { Icon } from '../ui/icons.js'
 import { ChoiceChip } from '../ui/field-controls.js'
 import { SegmentedControl } from '../ui/choice-controls.js'
@@ -296,6 +297,13 @@ function AppearancePane({ controller: suppliedController, leaves, settings }: {
                   <span className="style-card-mini-main">
                     <span className="style-card-mini-bar" style={{ backgroundColor: tokens.ink }} />
                     <span className="style-card-mini-input" style={{ backgroundColor: tokens.surface, borderColor: tokens.primary }} />
+                    <span className="style-card-mini-foot">
+                      <span className="style-card-mini-avatars">
+                        <ExpertPortrait expertId="MGT-001" alias="天" size={20} styleOverride={card.value} className="style-card-mini-avatar" />
+                        <ExpertPortrait expertId="AGT-001" alias="顾" size={20} styleOverride={card.value} className="style-card-mini-avatar" />
+                      </span>
+                      <span className="style-card-font-sample" data-preview-font={card.value} style={{ color: tokens.ink }}>Aa · 智绘</span>
+                    </span>
                   </span>
                 </>}
               </span>

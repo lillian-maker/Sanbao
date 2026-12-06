@@ -11,6 +11,7 @@ const cleanups: Array<() => void> = []
 beforeEach(() => { (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true })
 afterEach(() => {
   for (const cleanup of cleanups.splice(0).reverse()) cleanup()
+  delete document.documentElement.dataset.sageStyle
   vi.restoreAllMocks()
   ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = originalActEnvironment
 })
@@ -63,7 +64,7 @@ describe('EP-1 compact expert catalogue', () => {
     expect(container.textContent).toContain('衡远')
     expect(container.textContent).toContain('岗位专家 · 经营目标与资源统筹')
     for (const img of container.querySelectorAll<HTMLImageElement>('.expert-avatar')) {
-      expect(img.getAttribute('src')).toMatch(/^\/assets\/experts\/avatars\/(mgt|agt)-\d{3}\/light\/list-64\.webp$/)
+      expect(img.getAttribute('src')).toMatch(/^\/assets\/experts\/themed\/collage\/(mgt|agt)-\d{3}\.webp$/)
       expect(img.getAttribute('alt')).toBe('')
       expect(img.getAttribute('width')).toBe('48')
       expect(img.getAttribute('height')).toBe('48')
@@ -72,6 +73,26 @@ describe('EP-1 compact expert catalogue', () => {
     expect(container.querySelector('.expert-card .expert-personality')).toBeNull()
     expect(container.querySelector('.expert-card .sg-tag:not(.expert-runtime-tag)')).toBeNull()
     expect(container.querySelector('.experts-grid.sg-employee-grid')).toBeNull()
+  })
+
+  it('switches all 53 expert avatars reactively when document data-sage-style changes across the 5 theme styles', async () => {
+    const container = await mountFlushed()
+    const pairs = [
+      ['sage', 'photo'],
+      ['sharp-electric', 'iso'],
+      ['fashion-editorial', 'collage'],
+      ['comfortable-legible', 'flat'],
+      ['minimal-focus', 'line'],
+    ] as const
+    for (const [styleName, pack] of pairs) {
+      await act(async () => {
+        document.documentElement.dataset.sageStyle = styleName
+        await Promise.resolve()
+      })
+      const srcs = [...container.querySelectorAll<HTMLImageElement>('.expert-avatar')].map((img) => img.getAttribute('src'))
+      expect(srcs).toHaveLength(53)
+      expect(srcs.every((src) => src?.startsWith(`/assets/experts/themed/${pack}/`))).toBe(true)
+    }
   })
 
   it('filters management and job designs without creating a runtime or a team', () => {

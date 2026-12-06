@@ -6,3 +6,4 @@
  */
 export const SAGE_DESKTOP_BUNDLE = ''
 export const SAGE_EXPERT_AVATARS = Object.freeze({})
+export const SAGE_FONT_FILES = Object.freeze({})

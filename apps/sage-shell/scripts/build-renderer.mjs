@@ -5,7 +5,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
 import { build } from 'esbuild'
-import { assertExpertProjectionCurrent } from '../../../scripts/experts/renderer-assets.mjs'
+import { assertExpertProjectionCurrent, loadThemedExpertAvatarAssets } from '../../../scripts/experts/renderer-assets.mjs'
 import { assertFontContractCurrent, loadFontRendererAssets } from '../../../scripts/fonts/font-assets.mjs'
 
 import { cssCommentStripPlugin } from './css-comment-strip.mjs'
@@ -50,10 +50,25 @@ async function bundleRenderer(entry, output, exportName, assets, fontAssets) {
   const jsBytes = Buffer.byteLength(js)
   const avatarBytes = assets === undefined ? 0 : Buffer.byteLength(JSON.stringify(assets))
   const fontBytes = fontAssets === undefined ? 0 : Buffer.byteLength(JSON.stringify(fontAssets))
-  const payload = `export const ${exportName} = ${JSON.stringify(js)}\n`
-    + (assets === undefined ? '' : `export const SAGE_EXPERT_AVATARS = Object.freeze(${JSON.stringify(assets)})\n`)
-    + (fontAssets === undefined ? '' : `export const SAGE_FONT_FILES = Object.freeze(${JSON.stringify(fontAssets)})\n`)
-  writeDesktopBundle(outFile, payload, { jsBytes, avatarBytes, fontBytes })
+  const outDir = dirname(outFile)
+  let imports = ''
+  if (assets !== undefined) {
+    const avatarsFile = join(outDir, 'desktop-assets-avatars.js')
+    const avatarsPayload = `export const SAGE_EXPERT_AVATARS = Object.freeze(${JSON.stringify(assets)})\n`
+    writeDesktopBundle(avatarsFile, avatarsPayload, { jsBytes: 0, avatarBytes, fontBytes: 0 })
+    imports += `export { SAGE_EXPERT_AVATARS } from './desktop-assets-avatars.js'\n`
+  }
+  if (fontAssets !== undefined) {
+    const fontsFile = join(outDir, 'desktop-assets-fonts.js')
+    const fontsPayload = `export const SAGE_FONT_FILES = Object.freeze(${JSON.stringify(fontAssets)})\n`
+    if (Buffer.byteLength(fontsPayload) > 1_600_000) {
+      throw new Error(`build-renderer font budget exceeded: ${fontsFile} is ${Buffer.byteLength(fontsPayload)} bytes (cap 1600000)`)
+    }
+    writeDesktopBundle(fontsFile, fontsPayload, { jsBytes: 0, avatarBytes: 0, fontBytes })
+    imports += `export { SAGE_FONT_FILES } from './desktop-assets-fonts.js'\n`
+  }
+  const payload = `export const ${exportName} = ${JSON.stringify(js)}\n${imports}`
+  writeDesktopBundle(outFile, payload, { jsBytes, avatarBytes: 0, fontBytes: 0 })
 }
 
 export function writeDesktopBundle(outFile, payload, { jsBytes, avatarBytes, fontBytes }) {
@@ -87,7 +102,14 @@ function seedDesktopBundlePlaceholder() {
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   seedDesktopBundlePlaceholder()
   const { avatarAssets } = assertExpertProjectionCurrent()
+  const themedAvatarAssets = loadThemedExpertAvatarAssets()
   assertFontContractCurrent()
   const { fontAssets } = loadFontRendererAssets()
-  await bundleRenderer('src/product/app/desktop/main.tsx', 'lib/main/desktop-bundle.js', 'SAGE_DESKTOP_BUNDLE', avatarAssets, fontAssets)
+  await bundleRenderer(
+    'src/product/app/desktop/main.tsx',
+    'lib/main/desktop-bundle.js',
+    'SAGE_DESKTOP_BUNDLE',
+    { ...avatarAssets, ...themedAvatarAssets },
+    fontAssets,
+  )
 }
