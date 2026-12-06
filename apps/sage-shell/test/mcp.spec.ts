@@ -55,9 +55,11 @@ describe('main/mcp', () => {
     const { store } = fixture({ tools: {} })
     const outcome = await store.save(STDIO)
     expect(outcome).toMatchObject({ state: 'saved', server: { id: 'mcp-client-probe', state: 'saved' } })
+    if (outcome.state !== 'saved') throw new Error('Expected saved outcome')
+    expect(typeof outcome.server.updatedAt).toBe('string')
     const catalog = await store.catalog()
     expect(catalog.state).toBe('read')
-    expect(catalog).toMatchObject({ servers: [{ id: 'mcp-client-probe', serverName: 'probe', transport: 'stdio', state: 'saved', tools: [] }] })
+    expect(catalog).toMatchObject({ servers: [{ id: 'mcp-client-probe', serverName: 'probe', transport: 'stdio', state: 'saved', tools: [], updatedAt: outcome.server.updatedAt }] })
   })
 
   it('BR-64: a stdio save persists the sandbox-exec wrapped command/args with the shared profile', async () => {
@@ -286,6 +288,101 @@ describe('desktop mcp halves', () => {
     vi.stubGlobal('fetch', vi.fn(async () => { throw new Error('down') }))
     expect(await writeDesktopMcp({ action: 'delete', id: 'mcp-client-probe' }))
       .toEqual({ kind: 'unavailable', code: 'mcp-store-unavailable' })
+    vi.unstubAllGlobals()
+  })
+
+  it('MCP-PROD-01: reconciles timed-out save when catalog confirms fresh persisted entry on 1st or 2nd poll', async () => {
+    const startedMs = Date.parse('2026-12-06T10:00:00.000Z')
+    const freshUpdatedAt = '2026-12-06T10:00:04.500Z'
+    const fetchImmediate = vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
+      if (init?.method === 'POST') throw Object.assign(new Error('timed out'), { name: 'TimeoutError' })
+      return new Response(JSON.stringify({
+        state: 'read',
+        mountNote: 'note',
+        servers: [{
+          id: 'mcp-client-kb-agent-qa-prod',
+          serverName: 'kb-agent-qa-prod',
+          transport: 'streamable-http',
+          state: 'saved',
+          tools: [],
+          updatedAt: freshUpdatedAt,
+          editableConfig: { transport: 'streamable-http', url: 'https://ad.sagegogo.com/mcp/', headerEntries: [] },
+        }],
+      }), { status: 200 })
+    })
+    vi.stubGlobal('fetch', fetchImmediate)
+    expect(await writeDesktopMcp(
+      { action: 'save', serverName: 'kb-agent-qa-prod', transport: 'streamable-http', url: 'https://ad.sagegogo.com/mcp/' },
+      { now: () => startedMs, reconcileAttempts: 3, reconcileIntervalMs: 0, sleep: async () => undefined },
+    )).toMatchObject({
+      kind: 'saved',
+      restartRequired: true,
+      recoveredAfterTimeout: true,
+      server: { serverName: 'kb-agent-qa-prod', updatedAt: freshUpdatedAt },
+    })
+
+    let getCount = 0
+    const fetchDelayed = vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
+      if (init?.method === 'POST') throw new DOMException('aborted by timeout', 'TimeoutError')
+      getCount += 1
+      const servers = getCount < 2
+        ? []
+        : [{
+          id: 'mcp-client-kb-agent-qa-prod',
+          serverName: 'kb-agent-qa-prod',
+          transport: 'streamable-http',
+          state: 'saved',
+          tools: [],
+          updatedAt: freshUpdatedAt,
+          editableConfig: { transport: 'streamable-http', url: 'https://ad.sagegogo.com/mcp/', headerEntries: [] },
+        }]
+      return new Response(JSON.stringify({ state: 'read', mountNote: 'note', servers }), { status: 200 })
+    })
+    vi.stubGlobal('fetch', fetchDelayed)
+    expect(await writeDesktopMcp(
+      { action: 'save', serverName: 'kb-agent-qa-prod', transport: 'streamable-http', url: 'https://ad.sagegogo.com/mcp/' },
+      { now: () => startedMs, reconcileAttempts: 3, reconcileIntervalMs: 0, sleep: async () => undefined },
+    )).toMatchObject({ kind: 'saved', restartRequired: true, recoveredAfterTimeout: true })
+    expect(getCount).toBe(2)
+    vi.unstubAllGlobals()
+  })
+
+  it('MCP-PROD-01: fails closed as mcp-save-timeout when catalog shows stale previousUpdatedAt or absent server, and keeps direct refusal untouched', async () => {
+    const startedMs = Date.parse('2026-12-06T10:00:00.000Z')
+    const staleUpdatedAt = '2026-12-06T09:50:00.000Z'
+    vi.stubGlobal('fetch', vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
+      if (init?.method === 'POST') throw Object.assign(new Error('timed out'), { name: 'TimeoutError' })
+      return new Response(JSON.stringify({
+        state: 'read',
+        mountNote: 'note',
+        servers: [{
+          id: 'mcp-client-kb-agent-qa-prod',
+          serverName: 'kb-agent-qa-prod',
+          transport: 'streamable-http',
+          state: 'saved',
+          tools: [],
+          updatedAt: staleUpdatedAt,
+          editableConfig: { transport: 'streamable-http', url: 'https://ad.sagegogo.com/mcp/', headerEntries: [] },
+        }],
+      }), { status: 200 })
+    }))
+    expect(await writeDesktopMcp(
+      { action: 'save', serverName: 'kb-agent-qa-prod', transport: 'streamable-http', url: 'https://ad.sagegogo.com/mcp/' },
+      { previousUpdatedAt: staleUpdatedAt, now: () => startedMs, reconcileAttempts: 2, reconcileIntervalMs: 0, sleep: async () => undefined },
+    )).toEqual({ kind: 'unavailable', code: 'mcp-save-timeout' })
+
+    vi.stubGlobal('fetch', vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
+      if (init?.method === 'POST') throw Object.assign(new Error('timed out'), { name: 'TimeoutError' })
+      return new Response(JSON.stringify({ state: 'read', mountNote: 'note', servers: [] }), { status: 200 })
+    }))
+    expect(await writeDesktopMcp(
+      { action: 'save', serverName: 'kb-agent-qa-prod', transport: 'streamable-http', url: 'https://ad.sagegogo.com/mcp/' },
+      { now: () => startedMs, reconcileAttempts: 2, reconcileIntervalMs: 0, sleep: async () => undefined },
+    )).toEqual({ kind: 'unavailable', code: 'mcp-save-timeout' })
+
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ state: 'refused', code: 'remint-stage-failed' }), { status: 200 })))
+    expect(await writeDesktopMcp({ action: 'save', serverName: 'probe', transport: 'stdio', command: 'node' }))
+      .toEqual({ kind: 'refused', code: 'remint-stage-failed' })
     vi.unstubAllGlobals()
   })
 })

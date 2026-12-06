@@ -27,6 +27,7 @@ export interface McpSaveV2Outcome {
   readonly ok: boolean
   readonly serverName?: string
   readonly restartRequired?: boolean
+  readonly recoveredAfterTimeout?: boolean
   readonly code?: string
 }
 
@@ -180,7 +181,11 @@ export function McpFormV2({
       const outcome = await onSave(draft)
       if (outcome.ok) {
         setRestartPending(outcome.restartRequired !== false)
-        setNotice(`已保存连接器 ${draft.displayName || draft.serverName}，重启应用后挂载工具。`)
+        setNotice(
+          outcome.recoveredAfterTimeout === true
+            ? `保存请求响应超时，但已核实连接器 ${draft.displayName || draft.serverName} 已落盘，重启应用后挂载工具。`
+            : `已保存连接器 ${draft.displayName || draft.serverName}，重启应用后挂载工具。`,
+        )
       } else {
         const code = outcome.code ?? 'mcp-save-failed'
         setNoticeReason(code)

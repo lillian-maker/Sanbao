@@ -73,13 +73,17 @@ export function McpForm({
 
   const handleSave = async (draft: McpFormV2Draft): Promise<McpSaveV2Outcome> => {
     const req = mcpFormV2DraftToWriteRequest('save', draft)
-    const outcome = await writeDesktopMcp(req)
+    const outcome = await writeDesktopMcp(
+      req,
+      editingServer?.updatedAt === undefined ? undefined : { previousUpdatedAt: editingServer.updatedAt },
+    )
     if (outcome.kind === 'saved') {
       onSaved?.()
       return {
         ok: true,
         serverName: outcome.server.serverName,
         restartRequired: outcome.restartRequired !== false,
+        ...(outcome.recoveredAfterTimeout === true ? { recoveredAfterTimeout: true } : {}),
       }
     }
     return {

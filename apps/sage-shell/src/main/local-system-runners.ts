@@ -1188,7 +1188,7 @@ function isMcpServerView(value: unknown): boolean {
   if (!hasOnlyAllowedKeys(
     record,
     ['id', 'serverName', 'state', 'tools', 'transport'],
-    ['displayName', 'expandTemplates', 'credentialRefs', 'boundKnowledgeBaseId', 'editableConfig', 'allowFeedbackWithReadonly'],
+    ['displayName', 'expandTemplates', 'credentialRefs', 'boundKnowledgeBaseId', 'editableConfig', 'allowFeedbackWithReadonly', 'updatedAt'],
   )) {
     return false
   }
@@ -1203,6 +1203,7 @@ function isMcpServerView(value: unknown): boolean {
     && (record.boundKnowledgeBaseId === undefined || record.boundKnowledgeBaseId === null || typeof record.boundKnowledgeBaseId === 'string')
     && (record.editableConfig === undefined || isMcpEditableConfigView(record.editableConfig))
     && (record.allowFeedbackWithReadonly === undefined || typeof record.allowFeedbackWithReadonly === 'boolean')
+    && (record.updatedAt === undefined || typeof record.updatedAt === 'string')
 }
 
 function isMcpReadValue(value: unknown): value is { readonly state: 'read', readonly servers: readonly unknown[], readonly mountNote: string } {

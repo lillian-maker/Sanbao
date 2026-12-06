@@ -236,4 +236,53 @@ describe('MKB-03 MCP templates, CSS scale, and McpFormV2', () => {
     await act(async () => { closeBtn?.click() })
     expect(document.querySelector('[role="alertdialog"]')).not.toBeNull()
   })
+
+  it('MCP-PROD-01: distinguishes timeout-recovered save from mcp-save-timeout and remint-stage-failed', async () => {
+    const draft: McpFormV2Draft = {
+      serverName: 'kb-agent-qa-prod',
+      displayName: '广告投放知识库',
+      transport: 'streamable-http',
+      command: '',
+      args: [],
+      cwd: '',
+      env: [],
+      envMode: 'preserve',
+      additionalWritableRoots: [],
+      url: 'https://ad.sagegogo.com/mcp/',
+      headers: [],
+      autoCreateKnowledgeBase: false,
+    }
+    const onProbe = vi.fn(async () => ({ ok: true, durationMs: 1 }))
+
+    const rootRecovered = await mount(createElement(McpFormV2, {
+      editingServer: draft,
+      onClose: vi.fn(),
+      onProbe,
+      onSave: vi.fn(async () => ({
+        ok: true,
+        serverName: draft.serverName,
+        restartRequired: true,
+        recoveredAfterTimeout: true,
+      })),
+    }))
+    const saveRecoveredBtn = Array.from(rootRecovered.querySelectorAll('button')).find((b) => b.textContent === '保存连接器')!
+    await act(async () => { saveRecoveredBtn.click() })
+    expect(rootRecovered.querySelector('.sg-mcp-banner')?.textContent).toContain('配置已落盘，需要重启 Sage 以挂载新连接器工具')
+    expect(rootRecovered.querySelector('#mcp-form-v2-notice')?.textContent).toContain('保存请求响应超时，但已核实连接器')
+
+    for (const code of ['mcp-save-timeout', 'remint-stage-failed']) {
+      const rootFailed = await mount(createElement(McpFormV2, {
+        editingServer: draft,
+        onClose: vi.fn(),
+        onProbe,
+        onSave: vi.fn(async () => ({ ok: false, code })),
+      }))
+      const saveFailedBtn = Array.from(rootFailed.querySelectorAll('button')).find((b) => b.textContent === '保存连接器')!
+      await act(async () => { saveFailedBtn.click() })
+      const notice = rootFailed.querySelector('#mcp-form-v2-notice')!
+      expect(notice.getAttribute('role')).toBe('alert')
+      expect(notice.getAttribute('data-reason')).toBe(code)
+      expect(rootFailed.querySelector('.sg-mcp-banner')).toBeNull()
+    }
+  })
 })

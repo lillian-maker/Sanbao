@@ -25,6 +25,7 @@ export interface DesktopMcpServer {
   readonly boundKnowledgeBaseId?: string | null
   readonly allowFeedbackWithReadonly?: boolean
   readonly editableConfig?: McpEditableConfig
+  readonly updatedAt?: string
 }
 
 export type DesktopMcpCatalog =
@@ -96,6 +97,7 @@ function parseMcpServer(input: unknown): DesktopMcpServer | null {
     ? input.allowFeedbackWithReadonly
     : undefined
   const editableConfig = input.editableConfig === undefined ? undefined : (parseEditableConfig(input.editableConfig) ?? undefined)
+  const updatedAt = typeof input.updatedAt === 'string' && input.updatedAt !== '' ? input.updatedAt : undefined
   return {
     id: input.id,
     serverName: input.serverName,
@@ -108,6 +110,7 @@ function parseMcpServer(input: unknown): DesktopMcpServer | null {
     ...(boundKnowledgeBaseId === undefined ? {} : { boundKnowledgeBaseId }),
     ...(allowFeedbackWithReadonly === undefined ? {} : { allowFeedbackWithReadonly }),
     ...(editableConfig === undefined ? {} : { editableConfig }),
+    ...(updatedAt === undefined ? {} : { updatedAt }),
   }
 }
 
@@ -136,12 +139,20 @@ export async function readDesktopMcpServers(): Promise<DesktopMcpCatalog> {
 export type DesktopMcpWriteRequest = McpRouteWriteRequest
 
 export type DesktopMcpWriteOutcome =
-  | { readonly kind: 'saved'; readonly server: DesktopMcpServer; readonly restartRequired?: boolean; readonly createdBaseId?: string }
+  | { readonly kind: 'saved'; readonly server: DesktopMcpServer; readonly restartRequired?: boolean; readonly createdBaseId?: string; readonly recoveredAfterTimeout?: boolean }
   | { readonly kind: 'deleted'; readonly id: string }
   | { readonly kind: 'probed'; readonly result: McpProbeResultView }
   | { readonly kind: 'restarting' }
   | { readonly kind: 'refused'; readonly code: string }
   | { readonly kind: 'unavailable'; readonly code: string }
+
+export interface WriteDesktopMcpOptions {
+  readonly previousUpdatedAt?: string
+  readonly reconcileAttempts?: number
+  readonly reconcileIntervalMs?: number
+  readonly now?: () => number
+  readonly sleep?: (ms: number) => Promise<void>
+}
 
 function parseProbeResult(input: unknown): McpProbeResultView | null {
   if (!isRecord(input) || typeof input.ok !== 'boolean' || typeof input.durationMs !== 'number' || !Number.isFinite(input.durationMs)) {
@@ -163,7 +174,64 @@ function parseProbeResult(input: unknown): McpProbeResultView | null {
   }
 }
 
-export async function writeDesktopMcp(request: DesktopMcpWriteRequest): Promise<DesktopMcpWriteOutcome> {
+function isTimeoutError(error: unknown): boolean {
+  if (typeof error !== 'object' || error === null) return false
+  const name = (error as { readonly name?: unknown }).name
+  return name === 'TimeoutError' || name === 'AbortError'
+}
+
+type DesktopMcpSaveRequest = Extract<DesktopMcpWriteRequest, { readonly action: 'save' }>
+
+function matchesSavedMcpServer(
+  candidate: DesktopMcpServer,
+  request: DesktopMcpSaveRequest,
+  startedAtMs: number,
+  previousUpdatedAt: string | undefined,
+): boolean {
+  if (candidate.serverName !== request.serverName || candidate.transport !== request.transport) return false
+  if (request.transport === 'streamable-http' && candidate.editableConfig?.transport === 'streamable-http') {
+    if (candidate.editableConfig.url !== request.url) return false
+  }
+  if (request.transport === 'stdio' && candidate.editableConfig?.transport === 'stdio') {
+    if (candidate.editableConfig.command !== request.command) return false
+  }
+  if (candidate.updatedAt === undefined) return false
+  if (previousUpdatedAt !== undefined) return candidate.updatedAt !== previousUpdatedAt
+  const parsedMs = Date.parse(candidate.updatedAt)
+  return Number.isFinite(parsedMs) && parsedMs >= startedAtMs - 1_000
+}
+
+async function reconcileTimedOutMcpSave(
+  request: DesktopMcpSaveRequest,
+  startedAtMs: number,
+  options?: WriteDesktopMcpOptions,
+): Promise<DesktopMcpWriteOutcome> {
+  const attempts = Math.max(1, options?.reconcileAttempts ?? 4)
+  const intervalMs = Math.max(0, options?.reconcileIntervalMs ?? 1_500)
+  const sleep = options?.sleep ?? ((ms: number) => new Promise<void>((resolve) => { setTimeout(resolve, ms) }))
+  for (let attempt = 0; attempt < attempts; attempt += 1) {
+    if (attempt > 0 && intervalMs > 0) await sleep(intervalMs)
+    const catalog = await readDesktopMcpServers()
+    if (catalog.state !== 'read') continue
+    const matched = catalog.servers.find((candidate) =>
+      matchesSavedMcpServer(candidate, request, startedAtMs, options?.previousUpdatedAt))
+    if (matched !== undefined) {
+      return {
+        kind: 'saved',
+        server: matched,
+        restartRequired: true,
+        recoveredAfterTimeout: true,
+      }
+    }
+  }
+  return { kind: 'unavailable', code: 'mcp-save-timeout' }
+}
+
+export async function writeDesktopMcp(
+  request: DesktopMcpWriteRequest,
+  options?: WriteDesktopMcpOptions,
+): Promise<DesktopMcpWriteOutcome> {
+  const startedAtMs = (options?.now ?? Date.now)()
   try {
     const response = await fetch('/.sage/extensions/mcp', {
       method: 'POST', headers: { 'content-type': 'application/json' },
@@ -191,7 +259,10 @@ export async function writeDesktopMcp(request: DesktopMcpWriteRequest): Promise<
     const code = typeof result.code === 'string' && result.code !== '' ? result.code : 'mcp-store-unavailable'
     if (result.state === 'refused' || result.state === 'unavailable') return { kind: result.state, code }
     return { kind: 'unavailable', code }
-  } catch {
+  } catch (error) {
+    if (request.action === 'save' && isTimeoutError(error)) {
+      return reconcileTimedOutMcpSave(request, startedAtMs, options)
+    }
     return { kind: 'unavailable', code: 'mcp-store-unavailable' }
   }
 }

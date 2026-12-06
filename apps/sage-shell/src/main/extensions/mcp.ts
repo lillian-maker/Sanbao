@@ -73,6 +73,7 @@ export interface McpServerView {
   readonly boundKnowledgeBaseId?: string | null
   readonly editableConfig?: McpEditableConfig
   readonly allowFeedbackWithReadonly?: boolean
+  readonly updatedAt?: string
 }
 
 export type McpServersStatus =
@@ -289,6 +290,7 @@ export function createMcpStore(deps: McpStoreDeps) {
       credentialRefs,
       boundKnowledgeBaseId,
       allowFeedbackWithReadonly: meta?.allowFeedbackWithReadonly ?? false,
+      ...(meta?.updatedAt === undefined ? {} : { updatedAt: meta.updatedAt }),
       ...(editableConfig === undefined ? {} : { editableConfig }),
     }
   }
@@ -441,7 +443,7 @@ export function createMcpStore(deps: McpStoreDeps) {
     const metaMap = readMetadataMap()
     const fallback: McpServerView = {
       id, serverName: prepared.serverName, transport: prepared.wrappedConfig.transport as 'stdio' | 'streamable-http',
-      state: 'saved', tools: [], displayName: prepared.displayName,
+      state: 'saved', tools: [], displayName: prepared.displayName, updatedAt: now,
     }
     return {
       state: 'saved',
