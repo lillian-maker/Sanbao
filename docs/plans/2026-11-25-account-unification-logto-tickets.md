@@ -221,11 +221,18 @@ staging issuer 是测试环境值（`https://auth.staging.sagegogo.com/oidc`）�
 
 **停止条件**：生产短信模板未审批、需要绕过出口代理、或把 secret 写入仓库。
 
-## 6a. G3-SMS · 腾讯云短信连接器（待办）
+## 6a. G3-SMS · 腾讯云短信连接器（2026-12-06 现场核实已生效）
 
-**Repo**：Sage-2.0。**依赖**：G1。**状态**：pending（blocked：SMS 凭据、模板与测试手机号）。
+**Repo**：Sage-2.0。**依赖**：G1。**状态**：2026-12-06 现场只读复核生产已配置并生效（历史 staging 阻塞口径见下方 2026-11-26 记录；生产配置保持现状，后续任何调整需另立授权）。
 
-**待办原因**：G3 已关闭邮件路径；短信不影响 G4/G5 开工，但 G6 生产切换前必须完成，或明确关闭手机登录。
+**2026-12-06 生产只读核实与策略收口（MCP-PROD-09）**：
+
+- `curl -sS https://auth.sagegogo.com/api/.well-known/sign-in-exp` 实测确认生产 Logto Sign-in Experience 已启用 `phone`（`verificationCode: true, isPasswordPrimary: true`）、`email`（`verificationCode: true`）、`username`（`password: true`），`forgotPassword` 启用 `phone: true`，且 `signUp.secondaryIdentifiers` 包含 `[{"identifier": "phone", "verify": true}]`。
+- 与 [0.2.3 发布与官网修复复盘](../notes/implemented/process/2026-12-05-release-and-site-retrospective.md) 对账一致：生产已运行 `sage-sms-webhook` 与腾讯短信（`SDKAppID 1401210115`，模板 `2795596/7/8/9`），消除了 2026-11-26 文档中“SMS connector 未配 / 生产电话登录当前关闭”的过期冲突描述。
+- **「绑定手机」强制步骤来源**：该步骤来自 **Logto 生产 Sign-in Experience**（`signUp.secondaryIdentifiers: phone, verify: true`），并非官网 account center。未绑定已验证手机号的账号在 OIDC 授权流中会被 Logto 强制要求补绑；已完成绑定的账号或有效会话则直接完成授权回调（`0.2.4` 打包实机 2026-12-06 登录直接进入 `http://127.0.0.1:3000/callback`）。
+- **生效策略决定**：按用户 2026-12-06 裁决，保持生产 Logto 现状不改；若后续需要关闭或放宽手机强绑定策略，须另行单独授权与变更。
+
+**待办原因（2026-11-26 历史记录）**：G3 已关闭邮件路径；短信不影响 G4/G5 开工，但 G6 生产切换前必须完成，或明确关闭手机登录。
 
 **Allowed files**：
 
@@ -429,7 +436,8 @@ staging 证据：
 - 候选已用 Developer ID 签名并生成 internal DMG；`accept-dmg` passed=true。未 promote、未发布。
 - v2 生产候选 `sage-app:g6-candidate-20261126-v2`、`sage-web:g6-candidate-20261126-v2` 已从 6130 重建并部署到 `sage-preview`；保留 payments/wechat/billing 哈希，G2/G4 文件存在；站点 200，`legacy_login=true, oidc_login=true`。
 - 生产 OIDC 按钮已进入 `auth.sagegogo.com/sign-in`；egress 白名单补 `auth.sagegogo.com`；测试用户 `g6_smoke` 首次/二次登录均映射 Django user 1，登出 provider_signout=true；观察窗未完成。
-- **v1 候选部署已回滚**：v1 app 覆盖了 6130 backend，含 alipay/wechat/billing 回退；已恢复 `6130` app/web/egress，生产站 200、0 用户未受影响。迁移 0016 已应用但旧镜像不使用；v1 镜像已删除。v2 已从 6130+G2/G4 重建并部署，生产站 200、legacy=1/OIDC=1；App 未安装；SMTP connector 已配，SMS 未配。
+- **v1 候选部署已回滚**：v1 app 覆盖了 6130 backend，含 alipay/wechat/billing 回退；已恢复 `6130` app/web/egress，生产站 200、0 用户未受影响。迁移 0016 已应用但旧镜像不使用；v1 镜像已删除。v2 已从 6130+G2/G4 重建并部署，生产站 200、legacy=1/OIDC=1；App 未安装；SMTP connector 已配，SMS 未配（该“SMS 未配”状态已被 2026-12-05 复盘与 2026-12-06 只读探针更新，见下方补记）。
+- **2026-12-06 现场核实更新（MCP-PROD-09）**：只读查询 `https://auth.sagegogo.com/api/.well-known/sign-in-exp` 证实生产 Logto 已启用 `phone` 验证码登录与 `signUp.secondaryIdentifiers: phone (verify: true)`（与 [0.2.3 发布与官网修复复盘](../notes/implemented/process/2026-12-05-release-and-site-retrospective.md) 腾讯短信参数一致）；`0.2.4` 公证版已安装至 `/Applications/Sage.app` 并完成一次日常根生产 OIDC 正向登录（见 [DEF-AUTH-01](2026-12-04-login-state-not-pushed-ticket.md)）。生产 Logto 配置保持现状不改；观察窗与正式书面切换总结仍待单独收口。
 
 **目标**：生产 Logto 上线；官网与 App 切到同一 issuer；旧账号迁移；观察窗内可回滚。
 

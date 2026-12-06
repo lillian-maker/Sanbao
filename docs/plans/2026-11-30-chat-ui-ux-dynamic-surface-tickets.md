@@ -117,7 +117,7 @@ source: human+ai
 ### DEF-GUI06-PREVIEW-01 · 预览共存的既有布局阻塞
 
 - **状态**：已修复并通过正向原生专项；后续标准gate通过，工程阻塞已解除，此缺陷票收口。历史失败不回写；当前通过范围见[PREVIEW-01-F实施记录](../notes/implemented/surface/2026-12-05-preview-workface-geometry.md#标准-gate)。
-- **历史证据**：1101px、预览开启时，修复前主列宽33px、高0px，侧聊内容高0px。关闭侧聊不能修复主列。[有效改前对照](../../tmp/outputs/gui06a-diagnostic-before-verified2/diagnostic.json)与[当时工作树对照](../../tmp/outputs/gui06a-diagnostic-current-verified2/diagnostic.json)。早期未替换成功的baseline不作为证据。
+- **历史证据**：1101px、预览开启时，修复前主列宽33px、高0px，侧聊内容高0px。关闭侧聊不能修复主列。有效改前对照 `tmp/outputs/gui06a-diagnostic-before-verified2/diagnostic.json` 与当时工作树对照 `tmp/outputs/gui06a-diagnostic-current-verified2/diagnostic.json`。早期未替换成功的baseline不作为证据。
 - **原因与修复**：renderer占位与原生DIP边界分别计算，缩放和剩余宽度不同步。PREVIEW-01-F改为唯一renderer slot与原生换算，控制区移至原生面外；具体实现由[§3.2.3](../specs/2026-11-30-chat-ui-ux-dynamic-surface-spec.md#323-preview-01-f-共同几何与返回契约2026-12-05)维护。不得用单删占位或DOM z-index替代共同几何。
 - **修复承接**：[PREVIEW-01-F](#preview-01-f--原生预览共同几何修复) 单独处理共同几何与外置控制，不改变已验 GUI-06-A 核心。
 - **验收**：1100/1101、1024/1440/1920、预览开闭、右栏开闭、真实200%缩放；正文与侧聊可用面积、输入/审批操作命中、焦点恢复、既有预览窗口/全屏与上下文不变。先补失败断言，再修。

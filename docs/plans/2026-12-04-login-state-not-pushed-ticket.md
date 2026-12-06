@@ -65,3 +65,9 @@ source: human+ai
 
 - **打包 App 正向已验证**：`/Applications/Sage.app` `0.2.4` 公证版（`source.commit=fa82b7623`、包含 `1228b47f7` 收敛修复）在日常根完成真实生产 OIDC 登录。回调 `http://127.0.0.1:3000/callback` 完成后，界面自动离开 `S001` 进入主界面，CDP `/.sage/bootstrap` 实测 `auth.status: "signed-in"`、`desktopRead: "read"`、账号行显示「已登录」，且未出现“绑定手机”页面。详见[0.2.4 打包 MCP 验收证据](../evidence/2026-12-06-mcp-prod-04-05-06-packaged-0.2.4.json)。
 - **未运行范围**：本轮仅验证打包 App `0.2.4` 正向登录路径；dev 实例（`electron .`）同口径复验与登录失败负例分支未运行，故本票状态维持 `review`。
+
+## Resolution（2026-12-06，打包正向收口 / 仅限已验口径）
+
+- **打包正向已收敛**：`1228b47f7` 收敛修复进入 `0.2.4` 发布提交 `fa82b7623`，并在公证版 `/Applications/Sage.app` 日常根上经 `http://127.0.0.1:3000/callback` 实机通过——登录后无需手动重载即可自动进入主界面（`auth.status: "signed-in"`、`desktopRead: "read"`）。
+- **关联策略核实（MCP-PROD-09）**：只读核实 `https://auth.sagegogo.com/api/.well-known/sign-in-exp` 确认强制「绑定手机」来源于 Logto 生产 `signUp.secondaryIdentifiers: phone (verify: true)`，且生产 Logto 保持现状不改（详见 [账号统一票据](2026-11-25-account-unification-logto-tickets.md#6a-g3-sms--腾讯云短信连接器2026-12-06-现场核实已生效)）。
+- **状态保留边界**：`dev` 实例（`electron .`）复验与登录失败展示具名错误码的负例分支在本轮未运行，故 `status` 继续保持 `review` 至余下两支补测完成。

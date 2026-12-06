@@ -60,17 +60,17 @@ source: human+ai
 
 使用编译产品与真实Chromium样式计算；宿主状态、偏好和内容源受控，不是安装版或真实服务验收。
 
-- [改前根主题读数](../../../../tmp/outputs/theme-a1-20261205-200848/baseline-window/tokens.json)：12组，每组35角色；四个深色非标准风格各17项resolver差异。
-- [最终根主题与设置卡](../../../../tmp/outputs/theme-a1-20261205-200848/green-v2-window/report.json)：12组×35角色与改前相同且与resolver相同；浅深各5张设置卡的实际背景和按钮示意匹配。
-- [最终首启](../../../../tmp/outputs/theme-a1-20261205-200848/onboarding-v2-window/report.json)：5风格×浅/深/system，共15个示意；所有rect填色与输入描边匹配，1440与800宽度无水平溢出。
-- [最终CSS回落](../../../../tmp/outputs/theme-a1-20261205-200848/fallback-v2-window/report.json)：48组合，对照独立改前stylesheet；missing/unknown/light/dark属性与系统明暗媒体条件组合均保持当前CSS输出。不将unknown媒体回落称为已观测的有效主题。
-- [设置真实200%缩放](../../../../tmp/outputs/theme-a1-20261205-200848/zoom-window/report.json)：窗口内容1280，实际CSS视口640；5张卡片有非零宽高且位于水平边界内，对应深色示意匹配。未记录卡片纵向位置，截图未展示卡片；不证明5张卡片均在可视区，也不证明全部键盘或辅助技术通过。
-- [system刷新](../../../../tmp/outputs/theme-a1-20261205-200848/system-v3-window/report.json)：dark→light重开刷新后root与5张示意一致。首轮失败确认旧闭包；修复后第二轮仅因返回页面不保证`.session-page`而超时，改为验证设置已退出，不改变产品导航。
-- [外围回归](../../../../tmp/outputs/theme-a1-20261205-200848/chat-regression-v4/report.json)：93呈现检查、56分层组合、7状态、2真实200%缩放、14侧聊组合、36场景；console与failedLoad均0。两次几何等待失败原因未确定，保留失败样本；未改产品布局或放宽断言，连续采样复跑通过，不称根因已修。
+- 改前根主题读数 `tmp/outputs/theme-a1-20261205-200848/baseline-window/tokens.json`：12组，每组35角色；四个深色非标准风格各17项resolver差异。
+- 最终根主题与设置卡 `tmp/outputs/theme-a1-20261205-200848/green-v2-window/report.json`：12组×35角色与改前相同且与resolver相同；浅深各5张设置卡的实际背景和按钮示意匹配。
+- 最终首启 `tmp/outputs/theme-a1-20261205-200848/onboarding-v2-window/report.json`：5风格×浅/深/system，共15个示意；所有rect填色与输入描边匹配，1440与800宽度无水平溢出。
+- 最终CSS回落 `tmp/outputs/theme-a1-20261205-200848/fallback-v2-window/report.json`：48组合，对照独立改前stylesheet；missing/unknown/light/dark属性与系统明暗媒体条件组合均保持当前CSS输出。不将unknown媒体回落称为已观测的有效主题。
+- 设置真实200%缩放 `tmp/outputs/theme-a1-20261205-200848/zoom-window/report.json`：窗口内容1280，实际CSS视口640；5张卡片有非零宽高且位于水平边界内，对应深色示意匹配。未记录卡片纵向位置，截图未展示卡片；不证明5张卡片均在可视区，也不证明全部键盘或辅助技术通过。
+- system刷新 `tmp/outputs/theme-a1-20261205-200848/system-v3-window/report.json`：dark→light重开刷新后root与5张示意一致。首轮失败确认旧闭包；修复后第二轮仅因返回页面不保证`.session-page`而超时，改为验证设置已退出，不改变产品导航。
+- 外围回归 `tmp/outputs/theme-a1-20261205-200848/chat-regression-v4/report.json`：93呈现检查、56分层组合、7状态、2真实200%缩放、14侧聊组合、36场景；console与failedLoad均0。两次几何等待失败原因未确定，保留失败样本；未改产品布局或放宽断言，连续采样复跑通过，不称根因已修。
 
 ### 标准gate
 
-- 仓根运行`pnpm run gate`：66/66项通过，退出码0；quick模式核对1408个对象，skipped=0、failed=0。[原始输出](../../../../tmp/outputs/theme-a1-20261205-200848/standard-gate.log)与[退出码](../../../../tmp/outputs/theme-a1-20261205-200848/standard-gate-exit.json)分别保存。
+- 仓根运行`pnpm run gate`：66/66项通过，退出码0；quick模式核对1408个对象，skipped=0、failed=0。原始输出 `tmp/outputs/theme-a1-20261205-200848/standard-gate.log` 与退出码 `tmp/outputs/theme-a1-20261205-200848/standard-gate-exit.json` 分别保存。
 - quick不含`sage-release-worktree-clean`与`sage-idle-render`。标准gate不替代安装、真实宿主或全量视觉验收。
 - 门禁后仅更新本记录与执行票据。6个本片源码/测试文件与门禁前哈希一致；未声称记录更新后重跑整套门禁。
 

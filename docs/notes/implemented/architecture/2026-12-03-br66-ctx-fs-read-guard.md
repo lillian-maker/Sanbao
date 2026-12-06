@@ -10,7 +10,7 @@ updated: 2026-12-03
 # BR-66 ctx.fs 读守卫（候选 A）
 
 - 对应决策：[ADR-0543](../../../adr/ADR-0543.md)（根归属）、[ADR-0008](../../../adr/ADR-0008.md)（pin 只读）
-- 关联分析：[BR-66 读守卫方案草案](../../../../drafts/analysis/br66-read-guard-redesign-proposal-draft-20261203.md)、[BR-03 证据缺口审计](../../../../drafts/analysis/br03-evidence-gap-audit-draft-20261203.md)
+- 关联分析：BR-66 读守卫方案草案 `drafts/analysis/br66-read-guard-redesign-proposal-draft-20261203.md`、BR-03 证据缺口审计 `drafts/analysis/br03-evidence-gap-audit-draft-20261203.md`
 
 ## Problem
 

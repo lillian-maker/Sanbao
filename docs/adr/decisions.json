@@ -24755,6 +24755,41 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0627",
+      "title": "ADR-0627 · CI 使用 macos-15 与公开基座参照并清零文档忽略目录链接",
+      "status": "accepted（2026-12-06，按用户确认口径落地；远端 L3 runner 验证待推送 `main` 后观测）",
+      "date": "2026-12-06",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "文档中指向 .gitignore 忽略目录的路径不得使用相对 Markdown 链接，统一改写为行内代码",
+          "constraints": [
+            "覆盖 tmp/、drafts/、vendor/ 等未跟踪路径",
+            "干净 git ls-files -z 模拟下 docs-link-integrity 必须零违规",
+            "不得放宽 docs-link-integrity 判据"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "CI workflow 在 quick 与 full 中显式检出公开 deepseek-harness pin 并安装 apps/sage-shell 与 seed 冻结依赖",
+          "constraints": [
+            "使用 actions/checkout@v7 与 vendor/dsh-desktop.pin 钉住的 SHA",
+            "persist-credentials: false，禁止引入任何 secret",
+            "安装步骤保留根锁文件探测契约与 --frozen-lockfile"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "公开仓 Sage CI 的 quick 与 full 运行环境设为 macos-15，完整执行资产、Seatbelt 与 Electron 门禁",
+          "constraints": [
+            "禁止以 skip 或删除断言方式适配无头 Linux",
+            "若仓库可见性或配额变更需在独立 ADR 重新评估拆分策略",
+            "静态 workflow 自测通过不替代推送后真实 runner run 结果"
+          ]
+        }
+      ]
     }
   ]
 }

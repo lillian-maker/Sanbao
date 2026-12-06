@@ -71,12 +71,12 @@ source: human+ai
 | 真实链：宿主/MCP/审批 | 实际服务、显式清空 env、真实执行回执 | 明确端点、测试对象和真实操作权限 |
 | 分发：gate:full/安装/异机 | 完整门禁及新机资源证据 | 单独授权；本轮不打包、不发布 |
 
-125 条源码兼容映射已完成。它们分为复用35、视觉适配35、能力待证40、延期13、设计专用2。原稿可用数仍为0，productionVerified仍为0。冲突为2468:1129、2724:651、2426:767。数量来自[覆盖台账](../../../../drafts/analysis/global-ui-alignment-20261205/global-ui-coverage-draft-20261205.json)，不是本轮新增产品缺陷数。
+125 条源码兼容映射已完成。它们分为复用35、视觉适配35、能力待证40、延期13、设计专用2。原稿可用数仍为0，productionVerified仍为0。冲突为2468:1129、2724:651、2426:767。数量来自覆盖台账 `drafts/analysis/global-ui-alignment-20261205/global-ui-coverage-draft-20261205.json`，不是本轮新增产品缺陷数。
 
 ## 本次执行：GUI-03-A2-PRE
 
-- [逐项准入表](../../../../drafts/analysis/global-ui-alignment-20261205/theme-a2-admission-draft-20261205.json)覆盖170个来源角色，反向列35个当前token。
-- 原始色值继续只在[提取文件](../../../../drafts/analysis/theme-expert-compact-20261204/figma-theme-tokens-draft-20261204.json)维护。准入表保存JSON pointer、节点、property、来源摘要、roleScope和候选消费者，不复制目标色板。
+- 逐项准入表 `drafts/analysis/global-ui-alignment-20261205/theme-a2-admission-draft-20261205.json` 覆盖170个来源角色，反向列35个当前token。
+- 原始色值继续只在提取文件 `drafts/analysis/theme-expert-compact-20261204/figma-theme-tokens-draft-20261204.json` 维护。准入表保存JSON pointer、节点、property、来源摘要、roleScope和候选消费者，不复制目标色板。
 - 20个token有候选来源关系；11个缺直接paint来源；4个为radius/shadow/spacing/motion，超出paint输入。候选批准数为0。
 - 字面CSS消费扫描为273个product源码文件、1675处匹配。它只定位语法，不证明运行到达、最终CSS或全仓调用闭包。原生窗口、属性访问、拼接或动态变量需在A2开工时补消费者核对。
 - action是重点冲突。矩阵表示实心主按钮，现行非标准风格action可表示浅填充。brand-action才是部分实心消费者。actionText须与所选底色成对裁决。
@@ -109,11 +109,11 @@ source: human+ai
 
 ## Verification
 
-本片准入分析已完成；目标接线仍未批准。最终结果与保护哈希见[独立校验](../../../../tmp/outputs/ui-admission-20261205-214648/validation.json)。
+本片准入分析已完成；目标接线仍未批准。最终结果与保护哈希见独立校验 `tmp/outputs/ui-admission-20261205-214648/validation.json`。
 
 - `node tmp/scratch/build-theme-a2-admission.mjs`：170来源角色、35反向角色，候选批准数0。
 - `python3 tmp/scratch/validate-ui-admission.py`：来源与反向集合、文档链接/锚点、4947个基线保护文件、原始输入、HEAD与index校验通过；最终计数只读独立校验JSON。
-- [5项校验器负例](../../../../tmp/outputs/ui-admission-20261205-214648/validator-negative-controls.json)全部被拒绝；正常数据通过。覆盖空集、重复来源、未批准晋升、扩大roleScope与缺反向角色。
+- 5项校验器负例 `tmp/outputs/ui-admission-20261205-214648/validator-negative-controls.json` 全部被拒绝；正常数据通过。覆盖空集、重复来源、未批准晋升、扩大roleScope与缺反向角色。
 - 初次校验因Python保留`1.0`而JS序列化为`1`导致摘要比较失败；校验器按同一数值序列化后通过，失败记录保留。未修改原始输入或降低摘要校验。
 - `node scripts/gates/adr-agent-records.mjs --write`生成账本；随后无参数校验通过。617篇ADR、496篇带决策块、121篇豁免；HEAD尚无账本，工具明确未执行历史“只减不增”比较，不声称该项已合规。
 - `git diff --check`通过。四份前置独立盘点已完成；附加交付复核已取消，没有复核结论，不计为通过。
