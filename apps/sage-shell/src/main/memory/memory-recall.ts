@@ -8,22 +8,23 @@
  *   `activeWorkspaceRef`; when `activeWorkspaceRef` is null/absent, only `'global'` rows match.
  * - Citation switch (Figma 帧 39–42): bases or entries with `citationEnabled === false` are never
  *   indexed or recalled.
- * - Incremental stat signature: checks file `(size, mtimeMs)` signatures first so unchanged
- *   corpora skip full JSON parsing and SHA-256 re-hashing on every message send.
+ * - Persistent WAL handle + pure-stat fast path + SQLite citation sidecar: hot queries skip
+ *   reopening SQLite, skip DDL/chmod, skip JSON parsing of unchanged bases, and record citation
+ *   deltas in WAL SQLite instead of rewriting notebook.json on every recall.
  */
 import { createHash } from 'node:crypto'
 import { chmodSync, existsSync, mkdirSync, rmSync, statSync } from 'node:fs'
 import { dirname, join } from 'node:path'
-import { DatabaseSync } from 'node:sqlite'
+import { DatabaseSync, type StatementSync } from 'node:sqlite'
 
 import { MEMORY_CATEGORY_LABELS } from '../../appservice/contracts.js'
-import { readKnowledgeGraphProjection } from '../knowledge/graph-store.js'
+import { readGraphEntitiesOnly } from '../knowledge/graph-store.js'
 import {
-  incrementKnowledgeCitationCounts,
   knowledgeBasesIndexPath,
   knowledgeNotebookPath,
   readKnowledgeBases,
   readKnowledgeEntries,
+  registerKnowledgeCitationDeltaPort,
 } from '../knowledge/knowledge-store.js'
 import { memoryItemsPath, readMemoryStore } from './memory-store.js'
 import { DATA_FILES } from '../../persistence/data-files.js'
@@ -32,6 +33,7 @@ export const RECALL_TOP_K = 5
 export const RECALL_BODY_LIMIT = 160
 const RECALL_TERM_LIMIT = 12
 const INDEX_SCHEMA_VERSION = '2'
+const MAX_CACHED_HANDLES = 16
 
 export interface MemoryRecallHit {
   readonly kind: 'memory' | 'knowledge'
@@ -56,8 +58,54 @@ export function recallIndexPath(root: string): string {
   return join(root, 'memory', 'recall.sqlite')
 }
 
+interface CachedRecallQueryResult {
+  readonly hits: readonly MemoryRecallHit[]
+  readonly citedEntries: readonly { readonly baseId: string; readonly entryId: string }[]
+}
+
+interface CachedRecallHandle {
+  readonly file: string
+  readonly db: DatabaseSync
+  readonly ino: number
+  lastVerifiedStatSig: string | null
+  readonly queryCache: Map<string, CachedRecallQueryResult>
+  readonly stmtGetMeta: StatementSync
+  readonly stmtSetMeta: StatementSync
+  readonly stmtQueryGlobal: StatementSync
+  readonly stmtQueryScoped: StatementSync
+  readonly stmtIncCite: StatementSync
+  readonly stmtReadCitesByBase: StatementSync
+  readonly stmtClearCitesByBase: StatementSync
+}
+
+const handleCache = new Map<string, CachedRecallHandle>()
+const basesStatCache = new Map<string, {
+  readonly indexStat: string
+  readonly bases: readonly { readonly baseId: string; readonly citationEnabled: boolean; readonly notebookPath: string }[]
+}>()
+
+function closeCachedHandle(root: string): void {
+  const existing = handleCache.get(root)
+  if (existing === undefined) return
+  handleCache.delete(root)
+  try { existing.db.close() } catch { /* already closed */ }
+}
+
+function evictOldestHandleIfNeeded(): void {
+  while (handleCache.size >= MAX_CACHED_HANDLES) {
+    const oldestKey = handleCache.keys().next().value
+    if (oldestKey === undefined) break
+    closeCachedHandle(oldestKey)
+  }
+}
+
 export function forgetRecallIndex(root: string): void {
-  try { rmSync(recallIndexPath(root), { force: true }) } catch { /* nothing to forget */ }
+  closeCachedHandle(root)
+  basesStatCache.delete(root)
+  const file = recallIndexPath(root)
+  for (const suffix of ['', '-wal', '-shm']) {
+    try { rmSync(`${file}${suffix}`, { force: true }) } catch { /* nothing to forget */ }
+  }
 }
 
 const CJK_RUN = /[㐀-䶿一-鿿豈-﫿]+/gu
@@ -85,26 +133,47 @@ interface RecallRow extends MemoryRecallHit {
 function statPart(filePath: string): string {
   try {
     const st = statSync(filePath)
-    return `${filePath}:${String(st.size)}:${String(Math.trunc(st.mtimeMs))}`
+    return `${String(st.ino)}:${String(st.size)}:${String(Math.trunc(st.mtimeMs))}`
   } catch {
-    return `${filePath}:absent`
+    return 'absent'
   }
 }
 
-/** Cheap stat signature across all recall source files so unchanged corpora skip JSON parsing. */
+/** Pure-stat corpus signature: caches parsed knowledge-base metadata keyed by index.json stat. */
 function computeCorpusStatSignature(root: string): string {
-  const parts = [
-    statPart(memoryItemsPath(root)),
-    statPart(knowledgeBasesIndexPath(root)),
-    statPart(join(root, DATA_FILES.knowledgeGraphEntities)),
-  ]
-  const bases = readKnowledgeBases(root)
-  if (bases.state === 'read') {
-    for (const base of bases.bases) {
-      parts.push(`${base.baseId}:${String(base.citationEnabled !== false)}:${statPart(knowledgeNotebookPath(root, base.baseId))}`)
+  const memPart = statPart(memoryItemsPath(root))
+  const idxPath = knowledgeBasesIndexPath(root)
+  const idxPart = statPart(idxPath)
+  const graphPart = statPart(join(root, DATA_FILES.knowledgeGraphEntities))
+
+  let cached = basesStatCache.get(root)
+  if (cached === undefined || cached.indexStat !== idxPart) {
+    const parsedBases: { baseId: string; citationEnabled: boolean; notebookPath: string }[] = []
+    if (idxPart !== 'absent') {
+      const bases = readKnowledgeBases(root)
+      if (bases.state === 'read') {
+        for (const base of bases.bases) {
+          parsedBases.push({
+            baseId: base.baseId,
+            citationEnabled: base.citationEnabled !== false,
+            notebookPath: knowledgeNotebookPath(root, base.baseId),
+          })
+        }
+      }
     }
+    if (basesStatCache.size >= 64) {
+      const oldest = basesStatCache.keys().next().value
+      if (oldest !== undefined) basesStatCache.delete(oldest)
+    }
+    cached = { indexStat: idxPart, bases: parsedBases }
+    basesStatCache.set(root, cached)
   }
-  return createHash('sha256').update(parts.join('|')).digest('hex')
+
+  let sig = `${memPart}|${idxPart}|${graphPart}`
+  for (const base of cached.bases) {
+    sig += `|${base.baseId}:${base.citationEnabled ? '1' : '0'}:${statPart(base.notebookPath)}`
+  }
+  return sig
 }
 
 function collectRows(root: string): RecallRow[] {
@@ -152,10 +221,11 @@ function collectRows(root: string): RecallRow[] {
       }
     }
   }
-  // A20: include active knowledge-graph business entity facts (`status === 'current'`).
-  const graph = readKnowledgeGraphProjection(root)
-  if (graph !== undefined && !('state' in graph)) {
-    for (const entity of graph.entities) {
+  // A20: include active knowledge-graph business entity facts (`status === 'current'`)
+  // without loading edges, experts, flow runs, reviews, or playbook runs.
+  const entities = readGraphEntitiesOnly(root)
+  if (entities !== null) {
+    for (const entity of entities) {
       if (entity.status !== 'current') continue
       const activeFacts = entity.facts.filter((f) => f.status === 'current').map((f) => f.text).join('；')
       const body = [entity.summary, activeFacts].filter((p): p is string => Boolean(p && p.trim() !== '')).join(' · ')
@@ -187,35 +257,119 @@ const SCHEMA = [
     scope_key UNINDEXED,
     base_id UNINDEXED
   )`,
+  `CREATE TABLE IF NOT EXISTS recall_citations (
+    base_id TEXT NOT NULL,
+    entry_id TEXT NOT NULL,
+    delta INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (base_id, entry_id)
+  )`,
 ]
 
-const runSql = (db: DatabaseSync, sql: string): void => { db.prepare(sql).run() }
+const runSql = (db: DatabaseSync, sql: string): void => { db.exec(sql) }
 
-function openIndex(file: string): DatabaseSync | null {
+function openAndCacheHandle(root: string, file: string): CachedRecallHandle | null {
+  closeCachedHandle(root)
   for (let attempt = 0; attempt < 2; attempt += 1) {
     let db: DatabaseSync | null = null
     try {
       mkdirSync(dirname(file), { recursive: true, mode: 0o700 })
       db = new DatabaseSync(file)
+      db.exec('PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL; PRAGMA temp_store = MEMORY;')
       for (const sql of SCHEMA) runSql(db, sql)
-      const schemaVer = db.prepare('SELECT v FROM recall_meta WHERE k = ?').get('schema_version') as { v?: string } | undefined
+      const stmtGetMeta = db.prepare('SELECT v FROM recall_meta WHERE k = ?')
+      const schemaVer = stmtGetMeta.get('schema_version') as { v?: string } | undefined
       if (schemaVer?.v !== undefined && schemaVer.v !== INDEX_SCHEMA_VERSION) {
         db.close()
         db = null
-        rmSync(file, { force: true })
+        for (const suffix of ['', '-wal', '-shm']) {
+          try { rmSync(`${file}${suffix}`, { force: true }) } catch { /* ignore */ }
+        }
         continue
       }
       chmodSync(file, 0o600)
-      return db
+      const ino = statSync(file).ino
+      evictOldestHandleIfNeeded()
+      const handle: CachedRecallHandle = {
+        file,
+        db,
+        ino,
+        lastVerifiedStatSig: null,
+        queryCache: new Map(),
+        stmtGetMeta,
+        stmtSetMeta: db.prepare('INSERT OR REPLACE INTO recall_meta (k, v) VALUES (?, ?)'),
+        stmtQueryGlobal: db.prepare('SELECT kind, ref, label, body, at, base_id FROM recall WHERE tokens MATCH ? AND scope_key = ? ORDER BY rank LIMIT ?'),
+        stmtQueryScoped: db.prepare('SELECT kind, ref, label, body, at, base_id FROM recall WHERE tokens MATCH ? AND (scope_key = ? OR scope_key = ?) ORDER BY rank LIMIT ?'),
+        stmtIncCite: db.prepare('INSERT INTO recall_citations (base_id, entry_id, delta) VALUES (?, ?, 1) ON CONFLICT(base_id, entry_id) DO UPDATE SET delta = delta + 1'),
+        stmtReadCitesByBase: db.prepare('SELECT entry_id, delta FROM recall_citations WHERE base_id = ?'),
+        stmtClearCitesByBase: db.prepare('DELETE FROM recall_citations WHERE base_id = ?'),
+      }
+      handleCache.set(root, handle)
+      return handle
     } catch {
       try { db?.close() } catch { /* already unusable */ }
-      try { rmSync(file, { force: true }) } catch { /* rebuild below */ }
+      for (const suffix of ['', '-wal', '-shm']) {
+        try { rmSync(`${file}${suffix}`, { force: true }) } catch { /* rebuild below */ }
+      }
     }
   }
   return null
 }
 
-function rebuild(db: DatabaseSync, rows: readonly RecallRow[], digest: string, statSig: string): void {
+function getCachedHandleIfLive(root: string, file: string): CachedRecallHandle | null {
+  const existing = handleCache.get(root)
+  if (existing === undefined) return null
+  try {
+    const st = statSync(file)
+    if (st.ino === existing.ino && existing.db.isOpen) {
+      // Refresh LRU position.
+      handleCache.delete(root)
+      handleCache.set(root, existing)
+      return existing
+    }
+  } catch {
+    // Index file externally deleted.
+  }
+  closeCachedHandle(root)
+  return null
+}
+
+// Register fast citation delta port with knowledge-store so recall never rewrites notebook.json.
+registerKnowledgeCitationDeltaPort({
+  read(root: string, baseId: string): ReadonlyMap<string, number> {
+    const out = new Map<string, number>()
+    const file = recallIndexPath(root)
+    let handle = getCachedHandleIfLive(root, file)
+    if (handle === null) {
+      if (!existsSync(file)) return out
+      handle = openAndCacheHandle(root, file)
+      if (handle === null) return out
+    }
+    try {
+      const rows = handle.stmtReadCitesByBase.all(baseId) as Array<{ entry_id?: string; delta?: number }>
+      for (const row of rows) {
+        if (typeof row.entry_id === 'string' && typeof row.delta === 'number' && row.delta > 0) {
+          out.set(row.entry_id, row.delta)
+        }
+      }
+    } catch {
+      // Fall back cleanly if the sidecar index is corrupt or being rebuilt.
+    }
+    return out
+  },
+  clear(root: string, baseId: string): void {
+    const file = recallIndexPath(root)
+    const handle = getCachedHandleIfLive(root, file)
+    if (handle === null) return
+    try {
+      handle.stmtClearCitesByBase.run(baseId)
+    } catch {
+      // Ignore clear failure on disposable index.
+    }
+  },
+})
+
+function rebuild(handle: CachedRecallHandle, rows: readonly RecallRow[], digest: string, statSig: string): void {
+  const { db } = handle
   runSql(db, 'BEGIN IMMEDIATE')
   try {
     runSql(db, 'DELETE FROM recall')
@@ -223,11 +377,12 @@ function rebuild(db: DatabaseSync, rows: readonly RecallRow[], digest: string, s
     for (const row of rows) {
       insert.run(row.tokens, row.kind, row.ref, row.label, row.body, row.at, row.scopeKey, row.baseId)
     }
-    const metaUpsert = db.prepare('INSERT OR REPLACE INTO recall_meta (k, v) VALUES (?, ?)')
-    metaUpsert.run('schema_version', INDEX_SCHEMA_VERSION)
-    metaUpsert.run('digest', digest)
-    metaUpsert.run('stat_sig', statSig)
+    handle.stmtSetMeta.run('schema_version', INDEX_SCHEMA_VERSION)
+    handle.stmtSetMeta.run('digest', digest)
+    handle.stmtSetMeta.run('stat_sig', statSig)
     runSql(db, 'COMMIT')
+    handle.lastVerifiedStatSig = statSig
+    handle.queryCache.clear()
   } catch (error) {
     try { runSql(db, 'ROLLBACK') } catch { /* transaction already gone */ }
     throw error
@@ -241,98 +396,118 @@ export function recallMemory(root: string, query: string, limit = RECALL_TOP_K, 
   const indexFile = recallIndexPath(root)
   const statSig = computeCorpusStatSignature(root)
 
-  // Fast path when index already exists and file stats are unchanged; otherwise collect & verify digest.
-  let db: DatabaseSync | null = null
-  if (existsSync(indexFile)) {
-    db = openIndex(indexFile)
-    if (db !== null) {
+  // Hot fast path: live cached WAL handle + unchanged stat signature = zero open/DDL/JSON/hash.
+  let handle = getCachedHandleIfLive(root, indexFile)
+  if (handle === null && existsSync(indexFile)) {
+    handle = openAndCacheHandle(root, indexFile)
+  }
+
+  if (handle !== null) {
+    if (handle.lastVerifiedStatSig !== statSig) {
       try {
-        const storedStat = db.prepare('SELECT v FROM recall_meta WHERE k = ?').get('stat_sig') as { v?: string } | undefined
-        if (storedStat?.v !== statSig) {
+        const storedStat = handle.stmtGetMeta.get('stat_sig') as { v?: string } | undefined
+        if (storedStat?.v === statSig) {
+          handle.lastVerifiedStatSig = statSig
+        } else {
           const rows = collectRows(root)
           if (rows.length === 0) {
-            db.close()
             forgetRecallIndex(root)
             return { state: 'ok', hits: [] }
           }
           const digest = createHash('sha256').update(JSON.stringify(rows.map((r) => [r.scopeKey, r.kind, r.ref, r.label, r.body]))).digest('hex')
-          const storedDigest = db.prepare('SELECT v FROM recall_meta WHERE k = ?').get('digest') as { v?: string } | undefined
-          if (storedDigest?.v !== digest) rebuild(db, rows, digest, statSig)
-          else db.prepare('INSERT OR REPLACE INTO recall_meta (k, v) VALUES (?, ?)').run('stat_sig', statSig)
+          const storedDigest = handle.stmtGetMeta.get('digest') as { v?: string } | undefined
+          if (storedDigest?.v !== digest) rebuild(handle, rows, digest, statSig)
+          else {
+            handle.stmtSetMeta.run('stat_sig', statSig)
+            handle.lastVerifiedStatSig = statSig
+          }
         }
       } catch {
-        try { db.close() } catch { /* ignore */ }
-        db = null
+        closeCachedHandle(root)
+        handle = null
       }
     }
   }
 
-  if (db === null) {
+  if (handle === null) {
     const rows = collectRows(root)
     if (rows.length === 0) {
       forgetRecallIndex(root)
       return { state: 'ok', hits: [] }
     }
-    db = openIndex(indexFile)
-    if (db === null) return { state: 'unavailable' }
+    handle = openAndCacheHandle(root, indexFile)
+    if (handle === null) return { state: 'unavailable' }
     try {
       const digest = createHash('sha256').update(JSON.stringify(rows.map((r) => [r.scopeKey, r.kind, r.ref, r.label, r.body]))).digest('hex')
-      rebuild(db, rows, digest, statSig)
+      rebuild(handle, rows, digest, statSig)
     } catch {
-      try { db.close() } catch { /* ignore */ }
+      closeCachedHandle(root)
       return { state: 'unavailable' }
     }
   }
 
   try {
-    const ascii = terms.filter((term) => /^[a-z0-9]/u.test(term))
-    const cjk = terms.filter((term) => !/^[a-z0-9]/u.test(term))
-    const match = [...ascii.slice(0, 4), ...cjk].slice(0, RECALL_TERM_LIMIT)
-      .map((term) => `"${term.replaceAll('"', '""')}"`).join(' OR ')
-
     const wsRef = typeof options?.activeWorkspaceRef === 'string' && options.activeWorkspaceRef.trim() !== ''
       ? `ws:${options.activeWorkspaceRef.trim()}`
       : null
+    const cacheKey = `${statSig}\0${wsRef ?? ''}\0${String(limit)}\0${query}`
+    let cachedResult = handle.queryCache.get(cacheKey)
 
-    const rawRows = (wsRef === null
-      ? db.prepare('SELECT kind, ref, label, body, at, base_id FROM recall WHERE tokens MATCH ? AND scope_key = ? ORDER BY rank LIMIT ?')
-          .all(match, 'global', limit * 2)
-      : db.prepare('SELECT kind, ref, label, body, at, base_id FROM recall WHERE tokens MATCH ? AND (scope_key = ? OR scope_key = ?) ORDER BY rank LIMIT ?')
-          .all(match, 'global', wsRef, limit * 2)) as Array<Record<string, unknown>>
+    if (cachedResult === undefined) {
+      const ascii = terms.filter((term) => /^[a-z0-9]/u.test(term))
+      const cjk = terms.filter((term) => !/^[a-z0-9]/u.test(term))
+      const match = [...ascii.slice(0, 4), ...cjk].slice(0, RECALL_TERM_LIMIT)
+        .map((term) => `"${term.replaceAll('"', '""')}"`).join(' OR ')
 
-    const seenRefs = new Set<string>()
-    const hits: MemoryRecallHit[] = []
-    const citedEntries: { baseId: string; entryId: string }[] = []
-    for (const row of rawRows) {
-      const ref = String(row.ref)
-      if (seenRefs.has(ref)) continue
-      seenRefs.add(ref)
-      const kind = row.kind === 'knowledge' ? 'knowledge' as const : 'memory' as const
-      const baseId = typeof row.base_id === 'string' ? row.base_id : ''
-      if (kind === 'knowledge' && baseId !== '') {
-        citedEntries.push({ baseId, entryId: ref })
+      const rawRows = (wsRef === null
+        ? handle.stmtQueryGlobal.all(match, 'global', limit * 2)
+        : handle.stmtQueryScoped.all(match, 'global', wsRef, limit * 2)) as Array<Record<string, unknown>>
+
+      const seenRefs = new Set<string>()
+      const hits: MemoryRecallHit[] = []
+      const citedEntries: { baseId: string; entryId: string }[] = []
+      for (const row of rawRows) {
+        const ref = String(row.ref)
+        if (seenRefs.has(ref)) continue
+        seenRefs.add(ref)
+        const kind = row.kind === 'knowledge' ? 'knowledge' as const : 'memory' as const
+        const baseId = typeof row.base_id === 'string' ? row.base_id : ''
+        if (kind === 'knowledge' && baseId !== '') {
+          citedEntries.push({ baseId, entryId: ref })
+        }
+        hits.push({
+          kind,
+          ref,
+          label: String(row.label),
+          body: String(row.body),
+          at: String(row.at),
+        })
+        if (hits.length >= limit) break
       }
-      hits.push({
-        kind,
-        ref,
-        label: String(row.label),
-        body: String(row.body),
-        at: String(row.at),
-      })
-      if (hits.length >= limit) break
+      cachedResult = { hits, citedEntries }
+      if (handle.queryCache.size >= 64) {
+        const oldest = handle.queryCache.keys().next().value
+        if (oldest !== undefined) handle.queryCache.delete(oldest)
+      }
+      handle.queryCache.set(cacheKey, cachedResult)
     }
 
-    if (citedEntries.length > 0 && options?.skipCitationIncrement !== true) {
-      incrementKnowledgeCitationCounts(root, citedEntries)
-      const nextStatSig = computeCorpusStatSignature(root)
-      db.prepare('INSERT OR REPLACE INTO recall_meta (k, v) VALUES (?, ?)').run('stat_sig', nextStatSig)
+    if (cachedResult.citedEntries.length > 0 && options?.skipCitationIncrement !== true) {
+      runSql(handle.db, 'BEGIN')
+      try {
+        for (const entry of cachedResult.citedEntries) {
+          handle.stmtIncCite.run(entry.baseId, entry.entryId)
+        }
+        runSql(handle.db, 'COMMIT')
+      } catch {
+        try { runSql(handle.db, 'ROLLBACK') } catch { /* ignore */ }
+      }
     }
 
-    return { state: 'ok', hits }
+    return { state: 'ok', hits: cachedResult.hits }
   } catch {
+    closeCachedHandle(root)
     return { state: 'unavailable' }
-  } finally {
-    db.close()
   }
 }
 

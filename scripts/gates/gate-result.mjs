@@ -179,12 +179,12 @@ export function normalizeGateResult(raw, { name = 'unnamed-check' } = {}) {
  * @param {{requireNoSkip?: boolean, notCovered?: string[], now?: () => number}} [options]
  * @returns {{results: Array<GateResult & {name: string, durationMs: number, remediation?: string}>, summary: ReturnType<typeof summarizeGateResults>, exitCode: number}}
  */
-export async function runGateChecks(checks, { requireNoSkip = false, notCovered = [], now = () => performance.now() } = {}) {
+export async function runGateChecks(
+  checks,
+  { requireNoSkip = false, notCovered = [], now = () => performance.now(), concurrency = 1 } = {},
+) {
   const safeChecks = Array.isArray(checks) ? checks : []
-  const results = []
-  // Sequential on purpose: two checks must never measure each other's side effects (a preview
-  // window on a port, a temp root), so this awaits each one before starting the next.
-  for (const [index, check] of safeChecks.entries()) {
+  const runOne = async (check, index) => {
     const startedAt = now()
     const name = typeof check?.name === 'string' && check.name.trim() !== '' ? check.name : `unnamed-check-${index + 1}`
     let result
@@ -192,22 +192,49 @@ export async function runGateChecks(checks, { requireNoSkip = false, notCovered 
       result = invalidResult(name, ['checker run must be a function'])
     } else {
       try {
-        // `await` here is what lets a check that really must wait (a 60s idle window) return a
-        // verdict instead of a Promise. Without it the Promise reached normalizeGateResult and
-        // every such check read as a schema failure — the 2026-09-19 incident, then again on
-        // 2026-11-09 for sage-idle-render.
         result = normalizeGateResult(await check.run(), { name })
       } catch (error) {
         result = thrownResult(name, error)
       }
     }
-
-    results.push({
+    return {
       name,
       ...result,
       durationMs: now() - startedAt,
       ...(typeof check?.remediation === 'string' ? { remediation: check.remediation } : {}),
-    })
+    }
+  }
+
+  const maxConcurrency = Number.isInteger(concurrency) && concurrency > 1 ? concurrency : 1
+  const results = new Array(safeChecks.length)
+  if (maxConcurrency <= 1) {
+    for (const [index, check] of safeChecks.entries()) {
+      results[index] = await runOne(check, index)
+    }
+  } else {
+    // Partition into waves separated by `serial: true` barrier checks so side-effectful / whole-repo
+    // attestation / Electron window checks always run completely alone while pure read-only checks
+    // and isolated `node --test` selftests run concurrently across cores in deterministic output order.
+    let cursor = 0
+    while (cursor < safeChecks.length) {
+      if (safeChecks[cursor]?.serial === true) {
+        results[cursor] = await runOne(safeChecks[cursor], cursor)
+        cursor += 1
+        continue
+      }
+      const waveStart = cursor
+      while (cursor < safeChecks.length && safeChecks[cursor]?.serial !== true) cursor += 1
+      let nextIdx = waveStart
+      const workerCount = Math.min(maxConcurrency, cursor - waveStart)
+      const workers = Array.from({ length: workerCount }, async () => {
+        while (nextIdx < cursor) {
+          const i = nextIdx
+          nextIdx += 1
+          results[i] = await runOne(safeChecks[i], i)
+        }
+      })
+      await Promise.all(workers)
+    }
   }
   const summary = summarizeGateResults(results, { requireNoSkip, notCovered })
   return { results, summary, exitCode: summary.exitCode }

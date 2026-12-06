@@ -168,6 +168,12 @@ function parseEdge(value: unknown): GraphEdgeRecord | null {
   return { edgeId, fromId, toId, kind: kind as GraphEdgeKind, createdAt }
 }
 
+export function readGraphEntitiesOnly(root: string): readonly GraphEntityRecord[] | null {
+  const entities = readEnvelope(graphEntitiesPath(root), GRAPH_ENTITIES_SCHEMA, parseEntity)
+  if (entities === 'invalid') return null
+  return entities === 'absent' ? [] : entities
+}
+
 export function readGraphStore(root: string): GraphStoreRead {
   const entities = readEnvelope(graphEntitiesPath(root), GRAPH_ENTITIES_SCHEMA, parseEntity)
   const edges = readEnvelope(graphEdgesPath(root), GRAPH_EDGES_SCHEMA, parseEdge)
@@ -369,6 +375,8 @@ export function readKnowledgeGraphProjection(root: string): KnowledgeGraphProjec
     }
   }
 
+  const expertIdSet = new Set(expertNodes.map((node) => node.expertId))
+
   const collaborations = new Map<string, { count: number, lastSeenAt: string, sources: Set<string> }>()
   const bump = (from: string, to: string, at: string, source: string) => {
     const key = `${from}|${to}`
@@ -394,7 +402,7 @@ export function readKnowledgeGraphProjection(root: string): KnowledgeGraphProjec
 
   for (const run of readFlowRuns(root)) {
     if (!inWindow(run.recordedAt)) continue
-    const owners = run.ownerExpertIds.filter((id) => expertNodes.some((node) => node.expertId === id))
+    const owners = run.ownerExpertIds.filter((id) => expertIdSet.has(id))
     for (let i = 0; i < owners.length; i += 1) {
       for (let j = i + 1; j < owners.length; j += 1) {
         bump(owners[i]!, owners[j]!, run.recordedAt, 'flow-run')
@@ -402,7 +410,7 @@ export function readKnowledgeGraphProjection(root: string): KnowledgeGraphProjec
       }
     }
     for (const [from, to] of handoffPairs(run.handoffContract)) {
-      if (expertNodes.some((node) => node.expertId === from) && expertNodes.some((node) => node.expertId === to)) {
+      if (expertIdSet.has(from) && expertIdSet.has(to)) {
         bumpHandoff(from, to, run.recordedAt)
       }
     }
@@ -412,7 +420,7 @@ export function readKnowledgeGraphProjection(root: string): KnowledgeGraphProjec
   if (reviews.state === 'read') {
     for (const report of reviews.reports) {
       if (!inWindow(report.createdAt)) continue
-      const experts = report.expertIds.filter((id) => expertNodes.some((node) => node.expertId === id))
+      const experts = report.expertIds.filter((id) => expertIdSet.has(id))
       for (let i = 0; i < experts.length; i += 1) {
         for (let j = i + 1; j < experts.length; j += 1) {
           bump(experts[i]!, experts[j]!, report.createdAt, 'review-report')
@@ -456,7 +464,7 @@ export function readKnowledgeGraphProjection(root: string): KnowledgeGraphProjec
     if (!inWindow(run.startedAt)) continue
     const byOrdinal = new Map(run.steps.map((st) => [st.ordinal, st]))
     const succeededSteps = [...run.steps]
-      .filter((st) => st.status === 'succeeded' && st.expertRef !== null && expertNodes.some((n) => n.expertId === st.expertRef))
+      .filter((st) => st.status === 'succeeded' && st.expertRef !== null && expertIdSet.has(st.expertRef))
       .sort((a, b) => a.ordinal - b.ordinal)
     const uniqueExperts = [...new Set(succeededSteps.map((st) => st.expertRef!))]
     for (let i = 0; i < uniqueExperts.length; i += 1) {
@@ -470,7 +478,7 @@ export function readKnowledgeGraphProjection(root: string): KnowledgeGraphProjec
       for (const depOrd of depOrdinals) {
         const prev = byOrdinal.get(depOrd)
         if (prev !== undefined && prev.status === 'succeeded' && prev.expertRef !== null
-          && expertNodes.some((n) => n.expertId === prev.expertRef) && prev.expertRef !== curr.expertRef) {
+          && expertIdSet.has(prev.expertRef) && prev.expertRef !== curr.expertRef) {
           bumpExec(execHandoffs, prev.expertRef, curr.expertRef!, curr.endedAt ?? run.startedAt)
         }
       }

@@ -304,6 +304,19 @@ export interface KnowledgeNotebookEntry {
   readonly citationCount?: number
 }
 
+const UTF8_FATAL = new TextDecoder('utf-8', { fatal: true })
+
+export interface KnowledgeCitationDeltaPort {
+  readonly read: (root: string, baseId: string) => ReadonlyMap<string, number>
+  readonly clear: (root: string, baseId: string) => void
+}
+
+let citationDeltaPort: KnowledgeCitationDeltaPort | null = null
+
+export function registerKnowledgeCitationDeltaPort(port: KnowledgeCitationDeltaPort): void {
+  citationDeltaPort = port
+}
+
 export function knowledgeNotebookPath(root: string, baseId: string): string {
   return join(root, 'knowledge', 'bases', baseId, 'notebook.json')
 }
@@ -324,20 +337,21 @@ export function readKnowledgeEntries(root: string, baseId: string): readonly Kno
     let raw = ''
     try {
       const bytes = readFileSync(handle)
-      const decoded = bytes.toString('utf8')
-      if (!Buffer.from(decoded, 'utf8').equals(bytes)) return null
-      raw = decoded
+      raw = UTF8_FATAL.decode(bytes)
     } finally {
       closeSync(handle)
     }
     const parsed: unknown = JSON.parse(raw)
     if (!isRecord(parsed) || parsed.schemaVersion !== KNOWLEDGE_NOTEBOOK_SCHEMA || !Array.isArray(parsed.entries)) return null
+    const pendingDeltas = citationDeltaPort?.read(root, baseId)
     const out: KnowledgeNotebookEntry[] = []
     for (const item of parsed.entries) {
       if (!isRecord(item) || typeof item.entryId !== 'string' || typeof item.baseId !== 'string' || typeof item.title !== 'string' || typeof item.content !== 'string' || typeof item.createdAt !== 'string') return null
       const sourceRef = typeof item.sourceRef === 'string' && item.sourceRef.trim() !== '' ? item.sourceRef.trim() : undefined
       const citationEnabled = typeof item.citationEnabled === 'boolean' ? item.citationEnabled : undefined
-      const citationCount = typeof item.citationCount === 'number' && Number.isSafeInteger(item.citationCount) && item.citationCount >= 0 ? item.citationCount : undefined
+      const baseCount = typeof item.citationCount === 'number' && Number.isSafeInteger(item.citationCount) && item.citationCount >= 0 ? item.citationCount : undefined
+      const delta = pendingDeltas?.get(item.entryId) ?? 0
+      const citationCount = delta > 0 ? (baseCount ?? 0) + delta : baseCount
       out.push({
         entryId: item.entryId,
         baseId: item.baseId,
@@ -485,7 +499,9 @@ export function setKnowledgeCitationEnabled(root: string, input: {
 
 function writeNotebookEntriesAtomically(root: string, baseId: string, entries: readonly KnowledgeNotebookEntry[], updatedAt: string): boolean {
   const file = knowledgeNotebookPath(root, baseId)
-  return writeAtomicJson0600(file, { schemaVersion: KNOWLEDGE_NOTEBOOK_SCHEMA, updatedAt, entries }).ok
+  const ok = writeAtomicJson0600(file, { schemaVersion: KNOWLEDGE_NOTEBOOK_SCHEMA, updatedAt, entries }).ok
+  if (ok) citationDeltaPort?.clear(root, baseId)
+  return ok
 }
 
 /** A20 / F05 (Figma 帧 41 被引用 N 次): increment citationCount for recalled knowledge entries. */

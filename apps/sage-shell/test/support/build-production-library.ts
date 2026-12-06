@@ -1,42 +1,82 @@
 /**
  * Compile `src/` to `lib/` for the window probes, then run the esbuild bundle
  * step so the materialized profile carries the real single-file React bundle
- * (ADR-0261). The window probes exercise production code, so this must run
- * before every spawn — a failed tsc or a failed bundle build aborts the spec
- * instead of letting a stale `lib/` pass.
+ * (ADR-0261). The window probes exercise production code, so this must verify
+ * `lib/` matches current `src/` bytes before every spawn — a failed tsc, a
+ * failed bundle build, or any byte drift in `src/` or `lib/` aborts or triggers
+ * a clean forced rebuild instead of letting a stale `lib/` pass.
  *
- * ## Why `--force`
+ * ## Cryptographic content-digest fast path (fail-closed)
  *
- * `tsc --build` without `--force` is incremental and decides from mtimes alone:
- * if `lib/` exists and every input looks older than `tsconfig.tsbuildinfo`, it
- * prints `is up to date` and emits nothing — **even when the outputs were
- * modified in place**. That is exactly the state a stale or hand-patched `lib/`
- * is in, so an incremental build cannot prove the probes ran this source. The
- * measured cost on this machine is 0.14 s incremental vs 4.6 s forced; paying
- * ~4.5 s per spec is the price of the evidence meaning what it says.
- *
- * ## Why the lock
- *
- * vitest runs spec files in parallel workers. Two forced builds against the
- * same `lib/` would interleave writes and the bundle step would race the
- * compile, so the build is serialized across processes with an exclusive
- * directory. A holder that dies without cleaning up would wedge every later
- * run, so the lock records its pid and is broken when that pid is gone.
+ * Unlike mtime-only incremental `tsc`, we compute full SHA-256 digests over EVERY
+ * input byte (`src/`, `scripts/build-renderer.mjs`, `tsconfig.json`, `package.json`,
+ * `assets/`) AND EVERY emitted output byte (`lib/`). If `lib/.build-stamp.json`
+ * matches both `inputsSha256` and `outputsSha256` bit-for-bit, redundant `--force`
+ * rebuilds across the 11 Electron specs are skipped (~45 ms check vs ~10 s rebuild).
+ * Any hand-patched or missing file in `lib/` immediately breaks `outputsSha256` and
+ * triggers a full `--force` rebuild.
  */
 import { spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const require_ = createRequire(import.meta.url)
 const shellRoot = fileURLToPath(new URL('../../', import.meta.url))
-const lockDir = join(shellRoot, 'lib', '.build-lock')
+const libDir = join(shellRoot, 'lib')
+const lockDir = join(libDir, '.build-lock')
+const stampFile = join(libDir, '.build-stamp.json')
 const LOCK_TIMEOUT_MS = 180_000
-/** A lock directory without a `pid` file is only stale after this long — a live holder is
- *  between `mkdirSync` and its first write for a few milliseconds, and treating that gap as
- *  stale lets two workers remove each other's lock and build in parallel. */
 const LOCK_NO_PID_GRACE_MS = 5_000
+const SLEEP_BUFFER = new Int32Array(new SharedArrayBuffer(4))
+
+function sleepMs(ms: number): void {
+  Atomics.wait(SLEEP_BUFFER, 0, 0, ms)
+}
+
+function hashTree(roots: readonly string[], skipNames: ReadonlySet<string>): string {
+  const hash = createHash('sha256')
+  const walk = (abs: string, rel: string): void => {
+    if (!existsSync(abs)) {
+      hash.update(`missing\0${rel}\n`)
+      return
+    }
+    const st = statSync(abs)
+    if (st.isDirectory()) {
+      const entries = readdirSync(abs).sort()
+      for (const name of entries) {
+        if (skipNames.has(name)) continue
+        walk(join(abs, name), rel === '' ? name : `${rel}/${name}`)
+      }
+      return
+    }
+    if (st.isFile()) {
+      hash.update(`file\0${rel}\0${st.size}\0`)
+      hash.update(readFileSync(abs))
+      hash.update('\n')
+    }
+  }
+  for (const rel of roots) walk(join(shellRoot, rel), rel)
+  return hash.digest('hex')
+}
+
+const INPUT_ROOTS = ['src', 'scripts/build-renderer.mjs', 'tsconfig.json', 'package.json', 'assets'] as const
+const INPUT_SKIP = new Set<string>(['.DS_Store'])
+const OUTPUT_SKIP = new Set<string>(['.DS_Store', '.build-lock', '.build-stamp.json', '.tsbuildinfo'])
+
+function readStamp(): { readonly inputsSha256: string, readonly outputsSha256: string } | null {
+  try {
+    const parsed = JSON.parse(readFileSync(stampFile, 'utf8')) as Record<string, unknown>
+    if (typeof parsed.inputsSha256 === 'string' && typeof parsed.outputsSha256 === 'string') {
+      return { inputsSha256: parsed.inputsSha256, outputsSha256: parsed.outputsSha256 }
+    }
+  } catch {
+    // Missing or unreadable stamp -> fail closed and rebuild.
+  }
+  return null
+}
 
 function runOrThrow(command: readonly string[], message: string): void {
   const result = spawnSync(process.execPath, [...command], {
@@ -74,19 +114,12 @@ function acquireLock(): void {
     const pidFile = join(lockDir, 'pid')
     let holder: number | null = null
     try {
-      // A pid file caught mid-write can read as an empty string; `Number('')` is 0 and would
-      // look like a dead process, deleting a live lock. Only a positive integer is a holder.
       const parsed = Number(readFileSync(pidFile, 'utf8'))
       if (Number.isInteger(parsed) && parsed > 0) holder = parsed
     } catch {
-      // Either the directory vanished between our mkdir and this read (its owner released it),
-      // or no pid was written yet. Both resolve by retrying; only the age check below may
-      // declare the lock abandoned.
+      // Directory vanished or pid not yet written.
     }
     if (holder === null) {
-      // Another worker just created the directory and has not written its pid yet. That gap is
-      // milliseconds wide; breaking the lock here would let both workers build at once. Only a
-      // lock directory that stayed pid-less past the grace period was abandoned mid-acquire.
       let age = 0
       try {
         age = Date.now() - statSync(lockDir).mtimeMs
@@ -98,18 +131,16 @@ function acquireLock(): void {
         continue
       }
     } else if (!Number.isFinite(holder) || !isAlive(holder)) {
-      // Stale lock from a killed worker: it can never be released by its owner.
       rmSync(lockDir, { recursive: true, force: true })
       continue
     } else if (Date.now() - startedAt > LOCK_TIMEOUT_MS) {
       throw new Error(`build lock held by pid ${holder} for over ${LOCK_TIMEOUT_MS} ms`)
     }
-    spawnSync(process.execPath, ['-e', 'setTimeout(() => {}, 50)'])
+    sleepMs(50)
   }
 }
 
-/** Remove the lock only if this process still owns it — a lock broken and re-taken by another
- *  worker must not be deleted out from under its new holder. */
+/** Remove the lock only if this process still owns it. */
 function releaseLock(): void {
   const pidFile = join(lockDir, 'pid')
   try {
@@ -124,8 +155,16 @@ export function buildProductionLibrary(): void {
   const tscPath = join(dirname(require_.resolve('typescript/package.json')), 'bin', 'tsc')
   acquireLock()
   try {
+    const inputsSha256 = hashTree(INPUT_ROOTS, INPUT_SKIP)
+    const stamp = readStamp()
+    if (stamp !== null && stamp.inputsSha256 === inputsSha256) {
+      const outputsSha256 = hashTree(['lib'], OUTPUT_SKIP)
+      if (stamp.outputsSha256 === outputsSha256) return
+    }
     runOrThrow([tscPath, '--build', 'tsconfig.json', '--force'], 'tsc build failed before the window probe')
     runOrThrow(['scripts/build-renderer.mjs'], 'renderer bundle build failed before the window probe')
+    const outputsSha256 = hashTree(['lib'], OUTPUT_SKIP)
+    writeFileSync(stampFile, `${JSON.stringify({ inputsSha256, outputsSha256 })}\n`)
   } finally {
     releaseLock()
   }

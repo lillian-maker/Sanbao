@@ -3,6 +3,8 @@ import { closeSync, constants, existsSync, fsyncSync, mkdirSync, openSync, readF
 import { dirname } from 'node:path'
 import { isRecord } from '../base/record.js'
 
+const UTF8_FATAL = new TextDecoder('utf-8', { fatal: true })
+
 export type WriteResult =
   | { readonly ok: true }
   | { readonly ok: false; readonly code: 'persistence-unavailable' }
@@ -81,11 +83,7 @@ export function loadPersistedArray<T>(filePath: string | undefined, key: string)
   if (filePath === undefined || !existsSync(filePath)) return []
   try {
     const raw = readFileSync(filePath)
-    const text = raw.toString('utf8')
-    if (!Buffer.from(text, 'utf8').equals(raw)) {
-      quarantineCorruptFile(filePath)
-      return []
-    }
+    const text = UTF8_FATAL.decode(raw)
     const parsed: unknown = JSON.parse(text)
     if (parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed) && Array.isArray((parsed as Record<string, unknown>)[key])) {
       return (parsed as Record<string, T[]>)[key] ?? []

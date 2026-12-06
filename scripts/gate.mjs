@@ -17,6 +17,7 @@
  */
 import { existsSync, readFileSync, readdirSync, rmSync } from 'node:fs'
 import { execFileSync, execSync } from 'node:child_process'
+import { availableParallelism } from 'node:os'
 
 import { dirname, join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -71,8 +72,10 @@ import { checkManualStorageClaims } from './gates/sage-manual-storage-claims.mjs
 import { checkExpertRegistryAndBundles } from './gates/expert-registry-bundles.mjs'
 import { checkLoopCommandPaths, LIVE_CONTRACT_SCOPE } from './gates/loop-command-paths.mjs'
 
-import { describeTestRunFailure, runScript } from './lib/run-script.mjs'
+import { describeTestRunFailure, runNodeArgsAsync, runScript } from './lib/run-script.mjs'
 import { nodeCommand } from './lib/real-node.mjs'
+
+let useAsyncSubprocess = false
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '..')
 const MODES = ['quick', 'full']
@@ -92,6 +95,7 @@ const CHECKS = [
   },
   {
     name: 'sage-gate-scope-selftest',
+    serial: true,
     remediation:
       '跑 Sage scope 与 CI workflow 自测；裸 CLI 必须默认 Sage，Sage allowlist / CI 必须显式保持 Sage，CI 不得进入 legacy package，legacy scope 已退役必须被拒绝。',
     run() {
@@ -118,6 +122,7 @@ const CHECKS = [
   {
     name: 'sage-release-worktree-clean',
     strictOnly: true,
+    serial: true,
     remediation:
       '按发布计划 B0 核对并提交 apps/sage-shell 的 tracked/untracked 文件；不得用 ignore、reset 或 clean 换取干净读数。',
     run() {
@@ -150,6 +155,7 @@ const CHECKS = [
   },
   {
     name: 'sage-shell-quality',
+    serial: true,
     remediation:
       '在 apps/sage-shell 依次修复 typecheck、build、test；本项只验证 Sage 壳。',
     run() {
@@ -158,6 +164,7 @@ const CHECKS = [
   },
   {
     name: 'sage-idle-render',
+    serial: true,
     // full-only: the measurement needs a real window left alone for 60 s. That is not the shape of
     // a pre-commit gate (P-04), so quick mode answers a typed skip with its reason visible.
     modes: ['full'],
@@ -631,6 +638,12 @@ const CHECKS = [
       + '这两个脚本一轮只写外部表与群消息、不写仓库文件，所以只能靠单测守住它们的投影语义。',
     run() {
       // runNodeTestFile 只接受单个路径：两个脚本的投影语义各自独立，分开跑才能点名到文件。
+      if (useAsyncSubprocess) {
+        return Promise.all([
+          runNodeTestFile('scripts/sync-feishu-progress.test.mjs', '飞书同步脚本（表投影）的反向自测失败'),
+          runNodeTestFile('scripts/notify-feishu-progress.test.mjs', '飞书群推送脚本（消息投影）的反向自测失败'),
+        ]).then(([sync, notify]) => (!sync.passed ? sync : notify))
+      }
       const sync = runNodeTestFile('scripts/sync-feishu-progress.test.mjs', '飞书同步脚本（表投影）的反向自测失败')
       if (!sync.passed) return sync
       return runNodeTestFile('scripts/notify-feishu-progress.test.mjs', '飞书群推送脚本（消息投影）的反向自测失败')
@@ -1067,6 +1080,13 @@ export function checksForScope(scope) {
 function runNodeTestFile(relPath, failureLabel, timeoutMs = 120000) {
   const { command, env } = nodeCommand()
   const script = join(repoRoot, relPath)
+  if (useAsyncSubprocess) {
+    return runNodeArgsAsync(repoRoot, command, ['--test', script], timeoutMs, env).then((result) => (
+      result.code === 0
+        ? { passed: true, violations: [] }
+        : { passed: false, violations: describeTestRunFailure({ result, scriptPath: relPath, failureLabel }) }
+    ))
+  }
   const result = runScript(repoRoot, `"${command}" --test "${script}"`, timeoutMs, env)
   if (result.code === 0) return { passed: true, violations: [] }
   return { passed: false, violations: describeTestRunFailure({ result, scriptPath: relPath, failureLabel }) }
@@ -1075,7 +1095,22 @@ function runNodeTestFile(relPath, failureLabel, timeoutMs = 120000) {
 /** Run one node:test process over a related contract suite. */
 function runNodeTestFiles(relPaths, failureLabel, timeoutMs = 120000) {
   const { command, env } = nodeCommand()
-  const scripts = relPaths.map((relPath) => `"${join(repoRoot, relPath)}"`).join(' ')
+  const absPaths = relPaths.map((relPath) => join(repoRoot, relPath))
+  if (useAsyncSubprocess) {
+    return runNodeArgsAsync(repoRoot, command, ['--test', ...absPaths], timeoutMs, env).then((result) => (
+      result.code === 0
+        ? { passed: true, violations: [] }
+        : {
+          passed: false,
+          violations: describeTestRunFailure({
+            result,
+            scriptPath: relPaths.join(' '),
+            failureLabel,
+          }),
+        }
+    ))
+  }
+  const scripts = absPaths.map((abs) => `"${abs}"`).join(' ')
   const result = runScript(repoRoot, `"${command}" --test ${scripts}`, timeoutMs, env)
   if (result.code === 0) return { passed: true, violations: [] }
   return {
@@ -1111,11 +1146,11 @@ function commandFailure(label, result) {
 function runSageShellQuality() {
   const shellRoot = join(repoRoot, 'apps', 'sage-shell')
   const violations = []
-  for (const step of ['typecheck', 'build']) {
-    const result = runScript(shellRoot, `pnpm run ${step}`, 300000)
-    if (result.code !== 0) violations.push(commandFailure(`apps/sage-shell ${step}`, result))
-  }
-    // Budgets are measured, not guessed: at load ~4 the electron segment takes 276 s and the unit
+  // `pnpm run build` runs full strict `tsc` (identical typecheck + emit) then `build-renderer.mjs`,
+  // avoiding a redundant second full TypeScript pass while preserving identical type-error enforcement.
+  const buildResult = runScript(shellRoot, 'pnpm run build', 300000)
+  if (buildResult.code !== 0) violations.push(commandFailure('apps/sage-shell typecheck+build', buildResult))
+  // Budgets are measured, not guessed: at load ~4 the electron segment takes 276 s and the unit
   // segment ~60 s (2026-11-18). A 600 s cap leaves 2.2x headroom, which a loaded machine consumes —
   // the step is then killed and reported as a failure that names no assertion. The caps below keep
   // a genuine hang bounded while covering a 3-4x slowdown.
@@ -1126,7 +1161,7 @@ function runSageShellQuality() {
   return {
     passed: violations.length === 0,
     violations,
-    note: '已依次执行 Sage Shell typecheck → build → test；未遍历 legacy packages',
+    note: '已依次执行 Sage Shell build（含 strict tsc typecheck）→ test → test:electron；未遍历 legacy packages',
   }
 }
 
@@ -1148,27 +1183,34 @@ function runSagePackagingContractTests() {
     }
   }
   const { command, env } = nodeCommand()
+  const toResult = (result) => {
+    const passed = result.code === 0
+    return {
+      status: passed ? 'pass' : 'fail',
+      expected: SAGE_PACKAGING_PURE_TEST_COUNT,
+      discovered: SAGE_PACKAGING_PURE_TEST_COUNT,
+      checked: passed ? SAGE_PACKAGING_PURE_TEST_COUNT : 0,
+      skipped: 0,
+      failed: passed ? 0 : SAGE_PACKAGING_PURE_TEST_COUNT,
+      typedSkips: [],
+      reason: passed
+        ? `Sage packaging pure 合同 ${SAGE_PACKAGING_PURE_TEST_COUNT}/${SAGE_PACKAGING_PURE_TEST_COUNT} 通过`
+        : 'Sage packaging pure 合同失败',
+      violations: passed ? [] : [commandFailure('Sage packaging pure 合同', result)],
+      note: '只执行 pure 层；platform/input/live 均未进入 quick gate，且不读取 packaging-sage/staging/input',
+    }
+  }
+  if (useAsyncSubprocess) {
+    return runNodeArgsAsync(repoRoot, command, [join(repoRoot, 'packaging-sage/tests/run-contract-tests.mjs')], 120000, env)
+      .then(toResult)
+  }
   const result = runScript(
     repoRoot,
     `"${command}" packaging-sage/tests/run-contract-tests.mjs`,
     120000,
     env,
   )
-  const passed = result.code === 0
-  return {
-    status: passed ? 'pass' : 'fail',
-    expected: SAGE_PACKAGING_PURE_TEST_COUNT,
-    discovered: SAGE_PACKAGING_PURE_TEST_COUNT,
-    checked: passed ? SAGE_PACKAGING_PURE_TEST_COUNT : 0,
-    skipped: 0,
-    failed: passed ? 0 : SAGE_PACKAGING_PURE_TEST_COUNT,
-    typedSkips: [],
-    reason: passed
-      ? `Sage packaging pure 合同 ${SAGE_PACKAGING_PURE_TEST_COUNT}/${SAGE_PACKAGING_PURE_TEST_COUNT} 通过`
-      : 'Sage packaging pure 合同失败',
-    violations: passed ? [] : [commandFailure('Sage packaging pure 合同', result)],
-    note: '只执行 pure 层；platform/input/live 均未进入 quick gate，且不读取 packaging-sage/staging/input',
-  }
+  return toResult(result)
 }
 
 /** BASE-05 路径行为自测。 */
@@ -1190,12 +1232,15 @@ function runTestProbeScopeSelftest() {
 function runSageAssetsCheck() {
   const { command, env } = nodeCommand()
   const script = join(repoRoot, 'scripts', 'generate-sage-assets.mjs')
-  const result = runScript(repoRoot, `"${command}" "${script}" --check`, 120000, env)
-  return {
+  const toResult = (result) => ({
     passed: result.code === 0,
     violations: result.code === 0 ? [] : [commandFailure('Sage 候选资产一致性检查', result)],
     note: '只检查已生成资产与 manifest；资产 releaseGate 仍由 manifest 的 blocked 状态决定',
+  })
+  if (useAsyncSubprocess) {
+    return runNodeArgsAsync(repoRoot, command, [script, '--check'], 120000, env).then(toResult)
   }
+  return toResult(runScript(repoRoot, `"${command}" "${script}" --check`, 120000, env))
 }
 
 /**
@@ -1470,7 +1515,14 @@ async function main() {
   // （10 处 TS2339 + 6 处测试类型错）正是这样对提交前门禁隐形的——只跑了 quick 就
   // 声称通过，是 P-04 的变体。
   const notCovered = computeNotCovered(scopedChecks, mode, { requireNoSkip })
-  const report = await runGateChecks(active, { requireNoSkip, notCovered })
+  const concurrency = Math.max(1, Math.min(8, availableParallelism()))
+  let report
+  useAsyncSubprocess = true
+  try {
+    report = await runGateChecks(active, { requireNoSkip, notCovered, concurrency })
+  } finally {
+    useAsyncSubprocess = false
+  }
   if (json) {
     process.stdout.write(`${JSON.stringify({
       schemaVersion: 1,

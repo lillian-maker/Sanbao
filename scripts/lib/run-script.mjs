@@ -7,7 +7,7 @@
  * 后由 `run-script.test.mjs` 起真子进程当场验证，与 `real-node.mjs`、`strip-comments.mjs`
  * 同处一层。
  */
-import { execFileSync } from 'node:child_process'
+import { execFile, execFileSync } from 'node:child_process'
 import { cpus, loadavg } from 'node:os'
 import { join } from 'node:path'
 
@@ -136,6 +136,44 @@ export function runScript(cwd, script, timeoutMs, extraEnv = {}) {
       note: note === undefined ? reading : `${note}；${reading}`,
     }
   }
+}
+
+export function runNodeArgsAsync(cwd, command, args, timeoutMs, extraEnv = {}) {
+  const binDir = join(cwd, 'node_modules', '.bin')
+  const env = { ...process.env, ...extraEnv, PATH: `${binDir}:${process.env.PATH ?? ''}` }
+  return new Promise((resolve) => {
+    execFile(command, args, {
+      cwd,
+      env,
+      encoding: 'utf8',
+      timeout: timeoutMs,
+      maxBuffer: SCRIPT_MAX_BUFFER,
+    }, (error, stdoutRaw, stderrRaw) => {
+      if (!error) {
+        resolve({ code: 0, stdout: String(stdoutRaw ?? '').slice(-SCRIPT_OUTPUT_TAIL), stderr: '' })
+        return
+      }
+      const stdout = String(stdoutRaw ?? '').slice(-SCRIPT_OUTPUT_TAIL)
+      const stderr = String(stderrRaw ?? '').slice(-SCRIPT_OUTPUT_TAIL)
+      if (error.killed === true || error.code === 'ETIMEDOUT') {
+        resolve({ code: 124, stdout, stderr, note: `超时 ${timeoutMs}ms；当时读数：${readMachineLoad()}` })
+        return
+      }
+      const note =
+        error.code === 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER'
+          ? `输出超过 maxBuffer ${SCRIPT_MAX_BUFFER} 字节`
+          : error.signal
+            ? `被信号 ${error.signal} 终止`
+            : undefined
+      const reading = `当时读数：${readMachineLoad()}`
+      resolve({
+        code: typeof error.code === 'number' ? error.code : null,
+        stdout,
+        stderr,
+        note: note === undefined ? reading : `${note}；${reading}`,
+      })
+    })
+  })
 }
 
 /** 从超时的 `note` 里取出当场机器读数；取不到就说取不到，不编一个「机器很闲」。 */

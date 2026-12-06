@@ -11,6 +11,8 @@
     "exactOptionalPropertyTypes": true,
     "declaration": true,
     "sourceMap": true,
+    "incremental": true,
+    "tsBuildInfoFile": "lib/.tsbuildinfo",
     "skipLibCheck": true,
     "jsx": "react-jsx",
     "types": [

@@ -12,7 +12,7 @@ import {
 } from 'node:fs'
 import { userInfo } from 'node:os'
 import { isAbsolute, join, parse, resolve } from 'node:path'
-import { DatabaseSync } from 'node:sqlite'
+import { DatabaseSync, type StatementSync } from 'node:sqlite'
 
 import type {
   BusinessMatter,
@@ -1819,12 +1819,35 @@ function preflightAppendRequest(
   }
 }
 
+const UTF8_FATAL_DECODER = new TextDecoder('utf-8', { fatal: true })
+const MAX_VERIFIED_STREAM_CACHE = 64
+
 interface LoadedAuthority {
   readonly kind: 'loaded'
   readonly version: number
   readonly matter: BusinessMatter
   readonly envelopes: readonly BusinessMatterEventEnvelope[]
   readonly headDigest: Uint8Array
+  readonly revisionDigests: ReadonlyMap<string, string>
+}
+
+function extractRevisionIdFromPayload(payloadBytes: Uint8Array): string | undefined {
+  let payload: unknown
+  try {
+    payload = JSON.parse(UTF8_FATAL_DECODER.decode(payloadBytes))
+  } catch {
+    throw new BusinessMatterEventStoreError(
+      'storage-boundary-violation',
+      'The committed revision-entered payload is not readable UTF-8 JSON.',
+    )
+  }
+  const record = typeof payload === 'object' && payload !== null
+    ? payload as Record<string, unknown>
+    : undefined
+  const revision = record === undefined ? undefined : record.revision
+  if (typeof revision !== 'object' || revision === null) return undefined
+  const revId = (revision as Record<string, unknown>).revisionId
+  return typeof revId === 'string' ? revId : undefined
 }
 
 type InternalLoadResult =
@@ -2000,6 +2023,21 @@ class SqliteBusinessMatterEventStore implements BusinessMatterEventStore {
   private readonly maxPayloadBytes: number
   private readonly clock: () => string
   private readonly storage: PreparedBusinessMatterStorage
+  private readonly stmtDataVersion: StatementSync
+  private readonly stmtSelectHead: StatementSync
+  private readonly stmtSelectOrphan: StatementSync
+  private readonly stmtSelectSummary: StatementSync
+  private readonly stmtSelectOversized: StatementSync
+  private readonly stmtSelectEvents: StatementSync
+  private readonly stmtSelectReplay: StatementSync
+  private readonly stmtInsertStream: StatementSync
+  private readonly stmtInsertEvent: StatementSync
+  private readonly stmtUpdateStream: StatementSync
+  private readonly stmtSelectCurrentVersion: StatementSync
+  private readonly stmtInsertAppend: StatementSync
+  private readonly verifiedStreams = new Map<string, LoadedAuthority>()
+  private lastDataVersion = -1
+  private lastFileStamp = ''
   private closed = false
 
   constructor(
@@ -2014,6 +2052,106 @@ class SqliteBusinessMatterEventStore implements BusinessMatterEventStore {
     this.maxPayloadBytes = options.maxPayloadBytes
     this.clock = options.clock
     this.storage = storage
+    this.stmtDataVersion = database.prepare('PRAGMA data_version')
+    this.stmtSelectHead = database.prepare(`
+      SELECT current_version, head_digest
+      FROM business_matter_streams
+      WHERE matter_id = ?
+    `)
+    this.stmtSelectOrphan = database.prepare(`
+      SELECT
+        EXISTS(
+          SELECT 1 FROM business_matter_events WHERE matter_id = ?
+        ) AS has_events,
+        EXISTS(
+          SELECT 1 FROM business_matter_appends WHERE matter_id = ?
+        ) AS has_appends
+    `)
+    this.stmtSelectSummary = database.prepare(`
+      SELECT
+        COUNT(*) AS event_count,
+        MIN(stream_version) AS first_version,
+        MAX(stream_version) AS last_version
+      FROM business_matter_events
+      WHERE matter_id = ?
+    `)
+    this.stmtSelectOversized = database.prepare(`
+      SELECT stream_version, event_id, length(payload_bytes) AS payload_size
+      FROM business_matter_events
+      WHERE matter_id = ? AND length(payload_bytes) > ?
+      ORDER BY stream_version
+      LIMIT 1
+    `)
+    this.stmtSelectEvents = database.prepare(`
+      SELECT
+        matter_id,
+        stream_version,
+        event_id,
+        event_type,
+        event_schema_version,
+        occurred_at,
+        recorded_at,
+        payload_bytes,
+        previous_digest,
+        event_digest
+      FROM business_matter_events
+      WHERE matter_id = ?
+      ORDER BY stream_version
+    `)
+    this.stmtSelectReplay = database.prepare(`
+      SELECT
+        a.request_fingerprint,
+        a.first_version,
+        a.last_version,
+        s.current_version
+      FROM business_matter_appends AS a
+      LEFT JOIN business_matter_streams AS s
+        ON s.matter_id = a.matter_id
+      WHERE a.matter_id = ? AND a.append_id = ?
+    `)
+    this.stmtInsertStream = database.prepare(`
+      INSERT INTO business_matter_streams (
+        matter_id,
+        current_version,
+        head_digest,
+        created_at,
+        updated_at
+      ) VALUES (?, ?, ?, ?, ?)
+    `)
+    this.stmtInsertEvent = database.prepare(`
+      INSERT INTO business_matter_events (
+        matter_id,
+        stream_version,
+        event_id,
+        event_type,
+        event_schema_version,
+        occurred_at,
+        recorded_at,
+        payload_bytes,
+        previous_digest,
+        event_digest
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `)
+    this.stmtUpdateStream = database.prepare(`
+      UPDATE business_matter_streams
+      SET current_version = ?, head_digest = ?, updated_at = ?
+      WHERE matter_id = ? AND current_version = ? AND head_digest = ?
+    `)
+    this.stmtSelectCurrentVersion = database.prepare(`
+      SELECT current_version
+      FROM business_matter_streams
+      WHERE matter_id = ?
+    `)
+    this.stmtInsertAppend = database.prepare(`
+      INSERT INTO business_matter_appends (
+        matter_id,
+        append_id,
+        request_fingerprint,
+        first_version,
+        last_version,
+        committed_at
+      ) VALUES (?, ?, ?, ?, ?, ?)
+    `)
     this.compatibilityEvaluationEvidence = Object.freeze({
       load: (evaluationId: string): CompatibilityEvaluationEvidenceLoadResultV1 =>
         this.loadCompatibilityEvaluationEvidence(evaluationId),
@@ -2230,27 +2368,46 @@ class SqliteBusinessMatterEventStore implements BusinessMatterEventStore {
     return prepared.value
   }
 
+  private readCurrentFileStamp(): string {
+    const stat = lstatSync(this.storage.databasePath, { bigint: true })
+    return `${String(stat.size)}:${String(stat.mtimeNs)}:${String(stat.ctimeNs)}`
+  }
+
+  private syncExternalCacheValidity(): void {
+    const dvRow = this.stmtDataVersion.get() as Record<string, unknown> | undefined
+    const dv = dvRow === undefined ? -1 : (rowNumber(dvRow, 'data_version') ?? -1)
+    const stamp = this.readCurrentFileStamp()
+    if (dv !== this.lastDataVersion || stamp !== this.lastFileStamp) {
+      this.verifiedStreams.clear()
+      this.lastDataVersion = dv
+      this.lastFileStamp = stamp
+    }
+  }
+
+  private putVerifiedStream(matterId: string, authority: LoadedAuthority): void {
+    this.verifiedStreams.delete(matterId)
+    if (this.verifiedStreams.size >= MAX_VERIFIED_STREAM_CACHE) {
+      const oldest = this.verifiedStreams.keys().next().value
+      if (oldest !== undefined) this.verifiedStreams.delete(oldest)
+    }
+    this.verifiedStreams.set(matterId, authority)
+  }
+
   private internalLoad(matterId: string): InternalLoadResult {
-    const head = this.database.prepare(`
-      SELECT current_version, head_digest
-      FROM business_matter_streams
-      WHERE matter_id = ?
-    `).get(matterId)
+    return this.internalLoadTracked(matterId).result
+  }
+
+  private internalLoadTracked(matterId: string): { readonly result: InternalLoadResult; readonly fromCache: boolean } {
+    this.syncExternalCacheValidity()
+    const head = this.stmtSelectHead.get(matterId)
 
     if (head === undefined) {
-      const orphan = this.database.prepare(`
-        SELECT
-          EXISTS(
-            SELECT 1 FROM business_matter_events WHERE matter_id = ?
-          ) AS has_events,
-          EXISTS(
-            SELECT 1 FROM business_matter_appends WHERE matter_id = ?
-          ) AS has_appends
-      `).get(matterId, matterId)
+      this.verifiedStreams.delete(matterId)
+      const orphan = this.stmtSelectOrphan.get(matterId, matterId)
       if (orphan?.has_events === 1 || orphan?.has_appends === 1) {
-        return blockedLoad('corrupt')
+        return { result: blockedLoad('corrupt'), fromCache: false }
       }
-      return { kind: 'not-found' }
+      return { result: { kind: 'not-found' }, fromCache: false }
     }
 
     const version = rowNumber(head, 'current_version')
@@ -2261,8 +2418,25 @@ class SqliteBusinessMatterEventStore implements BusinessMatterEventStore {
       || headDigest === undefined
       || headDigest.byteLength !== DIGEST_BYTES
     ) {
-      return blockedLoad('corrupt')
+      this.verifiedStreams.delete(matterId)
+      return { result: blockedLoad('corrupt'), fromCache: false }
     }
+
+    if (version <= this.maxStreamEvents) {
+      const cached = this.verifiedStreams.get(matterId)
+      if (
+        cached !== undefined
+        && cached.version === version
+        && equalBytes(cached.headDigest, headDigest)
+      ) {
+        this.putVerifiedStream(matterId, cached)
+        return { result: cached, fromCache: true }
+      }
+    }
+    return { result: this.internalLoadUncached(matterId, version, headDigest), fromCache: false }
+  }
+
+  private internalLoadUncached(matterId: string, version: number, headDigest: Uint8Array): InternalLoadResult {
 
     if (version > this.maxStreamEvents) {
       const firstExcess = this.database.prepare(`
@@ -2288,14 +2462,7 @@ class SqliteBusinessMatterEventStore implements BusinessMatterEventStore {
       })
     }
 
-    const summary = this.database.prepare(`
-      SELECT
-        COUNT(*) AS event_count,
-        MIN(stream_version) AS first_version,
-        MAX(stream_version) AS last_version
-      FROM business_matter_events
-      WHERE matter_id = ?
-    `).get(matterId)
+    const summary = this.stmtSelectSummary.get(matterId)
     if (summary === undefined) return blockedLoad('corrupt')
     const eventCount = rowNumber(summary, 'event_count')
     const firstVersion = rowNumber(summary, 'first_version')
@@ -2308,13 +2475,7 @@ class SqliteBusinessMatterEventStore implements BusinessMatterEventStore {
       return blockedLoad('corrupt')
     }
 
-    const oversized = this.database.prepare(`
-      SELECT stream_version, event_id, length(payload_bytes) AS payload_size
-      FROM business_matter_events
-      WHERE matter_id = ? AND length(payload_bytes) > ?
-      ORDER BY stream_version
-      LIMIT 1
-    `).get(matterId, this.maxPayloadBytes)
+    const oversized = this.stmtSelectOversized.get(matterId, this.maxPayloadBytes)
     if (oversized !== undefined) {
       const streamVersion = rowNumber(oversized, 'stream_version')
       const eventId = rowString(oversized, 'event_id')
@@ -2330,26 +2491,12 @@ class SqliteBusinessMatterEventStore implements BusinessMatterEventStore {
       })
     }
 
-    const rows = this.database.prepare(`
-      SELECT
-        matter_id,
-        stream_version,
-        event_id,
-        event_type,
-        event_schema_version,
-        occurred_at,
-        recorded_at,
-        payload_bytes,
-        previous_digest,
-        event_digest
-      FROM business_matter_events
-      WHERE matter_id = ?
-      ORDER BY stream_version
-    `).all(matterId)
+    const rows = this.stmtSelectEvents.all(matterId)
     if (rows.length !== version) return blockedLoad('corrupt')
 
     const envelopes: BusinessMatterEventEnvelope[] = []
     const eventIds = new Set<string>()
+    const revisionDigests = new Map<string, string>()
     let previousDigest: Uint8Array | null = null
     for (let index = 0; index < rows.length; index += 1) {
       const row = rows[index]
@@ -2428,6 +2575,7 @@ class SqliteBusinessMatterEventStore implements BusinessMatterEventStore {
       }
       eventIds.add(eventId)
       previousDigest = eventDigest
+      const payloadCopy = payloadBytes.slice()
       envelopes.push({
         matterId,
         streamVersion,
@@ -2435,8 +2583,18 @@ class SqliteBusinessMatterEventStore implements BusinessMatterEventStore {
         eventType,
         eventSchemaVersion,
         occurredAt,
-        payloadBytes: payloadBytes.slice(),
+        payloadBytes: payloadCopy,
       })
+      if (eventType === 'revision-entered') {
+        try {
+          const revId = extractRevisionIdFromPayload(payloadCopy)
+          if (revId !== undefined && !revisionDigests.has(revId)) {
+            revisionDigests.set(revId, `sha256:${Buffer.from(eventDigest).toString('hex')}`)
+          }
+        } catch {
+          // Malformed payload will be rejected below by rehydrateBusinessMatter.
+        }
+      }
     }
 
     if (previousDigest === null || !equalBytes(previousDigest, headDigest)) {
@@ -2448,13 +2606,16 @@ class SqliteBusinessMatterEventStore implements BusinessMatterEventStore {
     }
 
     try {
-      return {
+      const loaded: LoadedAuthority = {
         kind: 'loaded',
         version,
         matter: rehydrateBusinessMatter(envelopes),
         envelopes,
         headDigest: headDigest.slice(),
+        revisionDigests,
       }
+      this.putVerifiedStream(matterId, loaded)
+      return loaded
     } catch (error) {
       if (error instanceof BusinessMatterCodecError) {
         const reason = error.code === 'unsupported-schema'
@@ -2471,8 +2632,8 @@ class SqliteBusinessMatterEventStore implements BusinessMatterEventStore {
     this.assertOpen()
     this.assertStorageBoundary()
     try {
-      const result = this.internalLoad(matterId)
-      this.assertStorageBoundary()
+      const { result, fromCache } = this.internalLoadTracked(matterId)
+      if (!fromCache) this.assertStorageBoundary()
       if (result.kind !== 'loaded') return result
       return { kind: 'loaded', version: result.version, matter: result.matter }
     } catch (error) {
@@ -2512,8 +2673,8 @@ class SqliteBusinessMatterEventStore implements BusinessMatterEventStore {
     this.assertOpen()
     this.assertStorageBoundary()
     try {
-      const result = this.internalLoad(matterId)
-      this.assertStorageBoundary()
+      const { result, fromCache } = this.internalLoadTracked(matterId)
+      if (!fromCache) this.assertStorageBoundary()
       if (result.kind === 'blocked') {
         // The stream failed the store's own full-chain validation. A digest read has no
         // "blocked" shape to return, and answering `undefined` would pass tampered data off
@@ -2525,51 +2686,7 @@ class SqliteBusinessMatterEventStore implements BusinessMatterEventStore {
         )
       }
       if (result.kind !== 'loaded') return undefined
-      for (const envelope of result.envelopes) {
-        if (envelope.eventType !== 'revision-entered') continue
-        const payloadBytes = envelope.payloadBytes
-        let payload: unknown
-        try {
-          payload = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(payloadBytes))
-        } catch {
-          throw new BusinessMatterEventStoreError(
-            'storage-boundary-violation',
-            'The committed revision-entered payload is not readable UTF-8 JSON.',
-          )
-        }
-        // The revision-entered payload is `{ type, eventId, matterId, occurredAt,
-        // revision: RevisionSnapshot }`; the revision identity lives in
-        // payload.revision.revisionId (assertRevision in the codec).
-        const record = typeof payload === 'object' && payload !== null
-          ? payload as Record<string, unknown>
-          : undefined
-        const revision = record === undefined ? undefined : record.revision
-        if (
-          typeof revision !== 'object'
-          || revision === null
-          || (revision as Record<string, unknown>).revisionId !== revisionId
-        ) continue
-        // Stream version n maps 1:1 to envelopes[n-1] and rows ordered by
-        // stream_version; internalLoad already verified every event_digest.
-        const rows = this.database.prepare(`
-          SELECT event_digest
-          FROM business_matter_events
-          WHERE matter_id = ? AND stream_version = ?
-        `).all(matterId, envelope.streamVersion)
-        const row = rows.length === 1 ? rows[0] : undefined
-        const digest = row === undefined ? undefined : rowBytes(row, 'event_digest')
-        if (
-          digest === undefined
-          || digest.byteLength !== DIGEST_BYTES
-        ) {
-          throw new BusinessMatterEventStoreError(
-            'storage-boundary-violation',
-            'The committed revision digest is unreadable.',
-          )
-        }
-        return `sha256:${Buffer.from(digest).toString('hex')}`
-      }
-      return undefined
+      return result.revisionDigests.get(revisionId)
     } catch (error) {
       if (error instanceof BusinessMatterEventStoreError) throw error
       this.assertStorageBoundary()
@@ -2622,17 +2739,7 @@ class SqliteBusinessMatterEventStore implements BusinessMatterEventStore {
     }
 
     try {
-      const replay = this.database.prepare(`
-        SELECT
-          a.request_fingerprint,
-          a.first_version,
-          a.last_version,
-          s.current_version
-        FROM business_matter_appends AS a
-        LEFT JOIN business_matter_streams AS s
-          ON s.matter_id = a.matter_id
-        WHERE a.matter_id = ? AND a.append_id = ?
-      `).get(request.matterId, request.appendId)
+      const replay = this.stmtSelectReplay.get(request.matterId, request.appendId)
       if (replay !== undefined) {
         const storedFingerprint = rowBytes(replay, 'request_fingerprint')
         const firstVersion = rowNumber(replay, 'first_version')
@@ -2751,8 +2858,10 @@ class SqliteBusinessMatterEventStore implements BusinessMatterEventStore {
           payloadBytes: event.payloadBytes,
         }),
       )
+      const nextEnvelopes = [...currentEnvelopes, ...candidateEnvelopes]
+      let nextMatter: BusinessMatter
       try {
-        rehydrateBusinessMatter([...currentEnvelopes, ...candidateEnvelopes])
+        nextMatter = rehydrateBusinessMatter(nextEnvelopes)
       } catch (error) {
         this.rollback()
         if (error instanceof BusinessMatterCodecError) {
@@ -2820,15 +2929,7 @@ class SqliteBusinessMatterEventStore implements BusinessMatterEventStore {
       const lastVersion = currentVersion + committed.length
 
       if (current.kind === 'not-found') {
-        this.database.prepare(`
-          INSERT INTO business_matter_streams (
-            matter_id,
-            current_version,
-            head_digest,
-            created_at,
-            updated_at
-          ) VALUES (?, ?, ?, ?, ?)
-        `).run(
+        this.stmtInsertStream.run(
           request.matterId,
           lastVersion,
           finalDigest,
@@ -2837,22 +2938,8 @@ class SqliteBusinessMatterEventStore implements BusinessMatterEventStore {
         )
       }
 
-      const insertEvent = this.database.prepare(`
-        INSERT INTO business_matter_events (
-          matter_id,
-          stream_version,
-          event_id,
-          event_type,
-          event_schema_version,
-          occurred_at,
-          recorded_at,
-          payload_bytes,
-          previous_digest,
-          event_digest
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-      `)
       for (const item of committed) {
-        insertEvent.run(
+        this.stmtInsertEvent.run(
           item.envelope.matterId,
           item.envelope.streamVersion,
           item.envelope.eventId,
@@ -2867,11 +2954,7 @@ class SqliteBusinessMatterEventStore implements BusinessMatterEventStore {
       }
 
       if (current.kind === 'loaded') {
-        const update = this.database.prepare(`
-          UPDATE business_matter_streams
-          SET current_version = ?, head_digest = ?, updated_at = ?
-          WHERE matter_id = ? AND current_version = ? AND head_digest = ?
-        `).run(
+        const update = this.stmtUpdateStream.run(
           lastVersion,
           finalDigest,
           recordedAt,
@@ -2883,12 +2966,9 @@ class SqliteBusinessMatterEventStore implements BusinessMatterEventStore {
           ? Number(update.changes)
           : update.changes
         if (changes !== 1) {
+          this.verifiedStreams.delete(request.matterId)
           this.rollback()
-          const head = this.database.prepare(`
-            SELECT current_version
-            FROM business_matter_streams
-            WHERE matter_id = ?
-          `).get(request.matterId)
+          const head = this.stmtSelectCurrentVersion.get(request.matterId)
           return {
             kind: 'version-conflict',
             actualVersion: head === undefined
@@ -2898,16 +2978,7 @@ class SqliteBusinessMatterEventStore implements BusinessMatterEventStore {
         }
       }
 
-      this.database.prepare(`
-        INSERT INTO business_matter_appends (
-          matter_id,
-          append_id,
-          request_fingerprint,
-          first_version,
-          last_version,
-          committed_at
-        ) VALUES (?, ?, ?, ?, ?, ?)
-      `).run(
+      this.stmtInsertAppend.run(
         request.matterId,
         request.appendId,
         fingerprint,
@@ -2946,8 +3017,31 @@ class SqliteBusinessMatterEventStore implements BusinessMatterEventStore {
       try {
         this.assertStorageBoundary()
       } catch {
+        this.verifiedStreams.delete(request.matterId)
         return { kind: 'commit-unknown' }
       }
+      const nextRevisionDigests = new Map<string, string>(
+        current.kind === 'loaded' ? current.revisionDigests : [],
+      )
+      for (const item of committed) {
+        if (item.envelope.eventType === 'revision-entered') {
+          const revId = extractRevisionIdFromPayload(item.envelope.payloadBytes)
+          if (revId !== undefined && !nextRevisionDigests.has(revId)) {
+            nextRevisionDigests.set(revId, `sha256:${Buffer.from(item.digest).toString('hex')}`)
+          }
+        }
+      }
+      const dvRow = this.stmtDataVersion.get() as Record<string, unknown> | undefined
+      this.lastDataVersion = dvRow === undefined ? -1 : (rowNumber(dvRow, 'data_version') ?? -1)
+      this.lastFileStamp = this.readCurrentFileStamp()
+      this.putVerifiedStream(request.matterId, {
+        kind: 'loaded',
+        version: lastVersion,
+        matter: nextMatter,
+        envelopes: nextEnvelopes,
+        headDigest: finalDigest.slice(),
+        revisionDigests: nextRevisionDigests,
+      })
       return { kind: 'appended', firstVersion, lastVersion }
     } catch (error) {
       if (error instanceof BusinessMatterEventStoreError) {

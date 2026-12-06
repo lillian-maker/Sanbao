@@ -102,30 +102,41 @@ export const DIFF_KINDS = Object.freeze([
  */
 export const DEFAULT_DECLARED_ROOTS = Object.freeze([
   'node_modules/',
+  'apps/sage-shell/node_modules/',
+  'apps/sage-shell/lib/',
   '.dsh-types/',
   'packages/',
   'packages/*/*/node_modules/',
   'packaging/',
+  'packaging-sage/staging/',
   'deliverables/',
 ])
 
 /**
  * Ignored areas this repository is known to generate. Matched on the leading
- * one or two path segments of a `git ls-files --ignored --directory` entry.
+ * one, two, or three path segments of a `git ls-files --ignored --directory` entry.
  * Adding to this list widens what the attestation reports as attributed
  * content; it never removes anything from the reported set.
  */
 export const GENERATED_IGNORED_PREFIXES = Object.freeze([
   'node_modules',
+  'apps/sage-shell/node_modules',
+  'apps/sage-shell/lib',
   '.dsh-types',
   '.DS_Store',
   '.codex',
   '.ua',
   '.loopx',
+  '.birdview',
+  '.codegraph',
+  'graphify-out',
+  'tmp',
   'packaging/staging',
   'packaging/release',
   'packaging/.app-cache',
   'packaging/.app-postprocess-preview',
+  'packaging-sage/staging',
+  'packaging-sage/release',
   'packages',
   'vendor',
   'deliverables',
@@ -278,7 +289,7 @@ function missingDigest(rel, error) {
  * worktree blob hash for anything modified, so no file is read by this module
  * unless it is untracked (untracked paths have no hash to borrow).
  */
-function readTrackedEntries(repoRoot) {
+function readTrackedEntries(repoRoot, statusRecords) {
   const staged = new Map()
   for (const line of splitNul(git(repoRoot, ['ls-files', '--stage', '-z']))) {
     const tab = line.indexOf('\t')
@@ -290,7 +301,7 @@ function readTrackedEntries(repoRoot) {
   }
 
   const worktree = new Map()
-  for (const record of splitNul(git(repoRoot, ['status', '--porcelain=v2', '-z', '--untracked-files=all']))) {
+  for (const record of statusRecords) {
     if (!record.startsWith('1 ')) continue
     const fields = record.split(' ')
     if (fields.length < 9) continue
@@ -311,8 +322,8 @@ function readTrackedEntries(repoRoot) {
 }
 
 /** Untracked entries: git-visible only, hashed through git so the digest domain matches. */
-function readUntrackedEntries(repoRoot) {
-  const paths = splitNul(git(repoRoot, ['status', '--porcelain=v2', '-z', '--untracked-files=all']))
+function readUntrackedEntries(repoRoot, statusRecords) {
+  const paths = statusRecords
     .filter((record) => record.startsWith('? '))
     .map((record) => record.slice(2))
 
@@ -415,13 +426,22 @@ function readIgnoredSummary(repoRoot, markers = []) {
   for (const area of areas) {
     const stripped = area.replace(/\/+$/u, '')
     const segments = stripped.split('/')
-    // A generated area is matched on its top-level name and on its two leading
-    // segments, so `node_modules` covers `node_modules/x` while a sloppy prefix
-    // match cannot swallow `packages/foo` as "generated".
-    if (generated.has(segments[0]) || generated.has(segments.slice(0, 2).join('/'))) {
-      summarized.push(`generated\0${stripped}`)
-      areasByName.set(stripped, { kind: 'generated', count: 0 })
-      attributed += 1
+    // A generated area is matched on its leading 1, 2, or 3 path segments, so `node_modules`
+    // covers `node_modules/x` and `apps/sage-shell/node_modules` covers nested app deps while
+    // undeclared ignored dirs are still walked in full.
+    const matchedPrefix = generated.has(segments[0])
+      ? segments[0]
+      : (segments.length >= 2 && generated.has(segments.slice(0, 2).join('/')))
+        ? segments.slice(0, 2).join('/')
+        : (segments.length >= 3 && generated.has(segments.slice(0, 3).join('/')))
+          ? segments.slice(0, 3).join('/')
+          : null
+    if (matchedPrefix !== null) {
+      if (!areasByName.has(matchedPrefix)) {
+        summarized.push(`generated\0${matchedPrefix}`)
+        areasByName.set(matchedPrefix, { kind: 'generated', count: 0 })
+        attributed += 1
+      }
       continue
     }
     if (!area.endsWith('/')) {
@@ -726,8 +746,10 @@ export function snapshotRepo(repoRoot, options = {}) {
   const root = resolveRepoRoot(repoRoot)
   const declaredRoots = resolveDeclaredRoots(root, options.declaredRoots)
 
-  const tracked = readTrackedEntries(root)
-  const untracked = readUntrackedEntries(root)
+  // Single git status invocation feeds both tracked worktree diffs and untracked enumeration.
+  const statusRecords = splitNul(git(root, ['status', '--porcelain=v2', '-z', '--untracked-files=all']))
+  const tracked = readTrackedEntries(root, statusRecords)
+  const untracked = readUntrackedEntries(root, statusRecords)
   const entries = [...tracked, ...untracked].sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0))
   const roots = declaredRoots.map((rel) => readDeclaredRoot(root, rel))
   const gitState = readGitState(root)

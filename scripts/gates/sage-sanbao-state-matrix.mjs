@@ -202,6 +202,16 @@ function defaultEvidenceJsonReader(ref) {
   }
 }
 
+function createMemoizedEvidenceJsonReader() {
+  const cache = new Map()
+  return (ref) => {
+    if (cache.has(ref)) return cache.get(ref)
+    const value = defaultEvidenceJsonReader(ref)
+    cache.set(ref, value)
+    return value
+  }
+}
+
 function validateEvidenceFileVerdict(issues, stateId, dimension, evidence, options) {
   if (evidence.countsAsVerification !== true) return
   if (typeof evidence.ref !== 'string' || !evidence.ref.endsWith('.json')) return
@@ -330,7 +340,10 @@ function dimensionSatisfiesCompletion(value, options) {
   return typeof value.notApplicableRationale === 'string' && value.notApplicableRationale.length > 0
 }
 
-export function validateMatrix(matrix, options = {}) {
+export function validateMatrix(matrix, rawOptions = {}) {
+  const options = typeof rawOptions.readEvidenceJson === 'function'
+    ? rawOptions
+    : { ...rawOptions, readEvidenceJson: createMemoizedEvidenceJsonReader() }
   const issues = []
   if (!matrix || typeof matrix !== 'object') return [{ code: 'invalid-matrix', detail: 'matrix must be an object' }]
   if (matrix.schemaVersion !== 2) push(issues, 'schema-version', null, `expected 2, got ${matrix.schemaVersion}`)
@@ -508,13 +521,36 @@ export function validateMatrix(matrix, options = {}) {
 }
 
 export function gitTrackedEvidenceChecker(repoRoot) {
+  // Single `git ls-files -z` snapshot instead of spawning `git ls-files --error-unmatch`
+  // per evidence ref (eliminates 1,000+ forks per run with identical tracked-file & dir-prefix semantics).
+  let tracked = null
+  const ensureTracked = () => {
+    if (tracked !== null) return tracked
+    const raw = execFileSync('git', ['-C', repoRoot, '-c', 'core.quotepath=false', 'ls-files', '-z'], {
+      encoding: 'utf8',
+      maxBuffer: 64 * 1024 * 1024,
+    })
+    const files = new Set()
+    const dirs = new Set()
+    for (const entry of raw.split('\0')) {
+      if (!entry) continue
+      files.add(entry)
+      let slash = entry.indexOf('/')
+      while (slash !== -1) {
+        dirs.add(entry.slice(0, slash))
+        slash = entry.indexOf('/', slash + 1)
+      }
+    }
+    tracked = { files, dirs }
+    return tracked
+  }
   return ref => {
     if (typeof ref !== 'string' || !ref) return false
-    const path = ref.split('#')[0]
-    if (forbiddenEvidenceRef(path)) return false
+    const path = ref.split('#')[0].replace(/\/+$/u, '')
+    if (!path || forbiddenEvidenceRef(path)) return false
     try {
-      execFileSync('git', ['-C', repoRoot, 'ls-files', '--error-unmatch', '--', path], { stdio: 'ignore' })
-      return true
+      const index = ensureTracked()
+      return index.files.has(path) || index.dirs.has(path)
     } catch {
       return false
     }
@@ -546,6 +582,7 @@ export function checkMatrixFile(repoRoot, options = {}) {
   return validateMatrix(matrix, {
     currentReleaseArtifactSha256,
     isTrackedEvidence: options.isTrackedEvidence ?? gitTrackedEvidenceChecker(repoRoot),
+    readEvidenceJson: options.readEvidenceJson ?? createMemoizedEvidenceJsonReader(),
     requireInitialZero: options.requireInitialZero ?? false,
     routeKeys: routeKeysFromAuthorityMatrix(authority),
     // T4: the two gates were green at once while contradicting each other — the delivery
