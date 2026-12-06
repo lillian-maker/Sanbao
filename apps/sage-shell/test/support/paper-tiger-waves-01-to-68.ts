@@ -887,6 +887,9 @@ export function registerPaperTigerWaves01To68(desktopDir: string, cleanups: Arra
     // 2. Wave 63 (AUD-36 & AUD-12): tsconfig.json enforces noUnusedLocals: true, and all 8 JSON stores backup .corrupt files
     const tsconfig = JSON.parse(readFileSync(fileURLToPath(new URL('../../tsconfig.json', import.meta.url)), 'utf8'))
     expect(tsconfig.compilerOptions.noUnusedLocals).toBe(true)
+    const atomicStoreSrc = readFileSync(fileURLToPath(new URL('../../src/persistence/atomic-json-store.ts', import.meta.url)), 'utf8')
+    expect(atomicStoreSrc, 'atomic-json-store.ts must quarantine corrupt JSON to .corrupt-').toContain('.corrupt-')
+    expect(atomicStoreSrc).toContain('export function readJsonObjectWithCorruptBackup')
     for (const storeFile of [
       'session/plans.ts',
       'matter/matter-admin.ts',
@@ -897,7 +900,7 @@ export function registerPaperTigerWaves01To68(desktopDir: string, cleanups: Arra
       'commerce/commerce-session-bridge.ts',
     ]) {
       const src = readFileSync(fileURLToPath(new URL('../../src/main/' + storeFile, import.meta.url)), 'utf8')
-      expect(src, storeFile + ' must backup corrupt JSON').toContain('.corrupt-')
+      expect(src, storeFile + ' must backup corrupt JSON via canonical helper').toMatch(/readJsonObjectWithCorruptBackup\(|\.corrupt-/)
     }
 
     // 3. Wave 64 (AUD-35 / REL-11): Golden Eval Benchmark across deterministic operators (boundary & negative cases)

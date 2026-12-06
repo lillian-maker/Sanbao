@@ -22,7 +22,6 @@
  * page uses). Poll cadence is minutes-scale; idempotence carries correctness,
  * not the interval.
  */
-import {  } from 'node:crypto'
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import { writeAtomicBytes0600, writeAtomicJson0600 } from '../../persistence/atomic-json-store.js'
 import { join } from 'node:path'
@@ -30,7 +29,7 @@ import { join } from 'node:path'
 import type { DomainTrigger } from './types.js'
 import { adoptablePath, nullableString } from './declaration-fields.js'
 
-import { createDeviceSealer } from '../matter/draft-store.js'
+import { createDeviceSealer, readSealedDocument } from '../matter/draft-store.js'
 import { isRecord } from '../../base/record.js'
 import type { BridgeCaller } from '../runtime/bridge-answer.js'
 
@@ -187,6 +186,17 @@ export function toggleDomainScheduleBinding(bindingsFile: string, scheduleId: st
  *  just minted has no delivery history, so the honest position is the empty
  *  string — the FIRST delivery must fire, not be eaten as a baseline. A stored
  *  position wins over re-seeding (a binding rewrite must not rewind history). */
+function readSealedDeliveries(stateFile: string, sealer: ReturnType<typeof createDeviceSealer>): Record<string, string> {
+  const opened = readSealedDocument(stateFile, sealer, STATE_VERSION, MAX_FILE_BYTES)
+  if (opened === 'absent' || opened === null || !isRecord(opened.deliveries)) return {}
+  const deliveries: Record<string, string> = {}
+  for (const [scheduleId, at] of Object.entries(opened.deliveries)) {
+    if (typeof scheduleId !== 'string' || typeof at !== 'string') return {}
+    deliveries[scheduleId] = at
+  }
+  return deliveries
+}
+
 export function seedDomainSchedulePosition(stateFile: string, randomKey: () => Buffer, scheduleId: string): boolean {
   const stateDirectory = join(stateFile, '..')
   const sealer = createDeviceSealer({
@@ -194,21 +204,7 @@ export function seedDomainSchedulePosition(stateFile: string, randomKey: () => B
     directory: stateDirectory,
     randomKey,
   })
-  let deliveries: Record<string, string> = {}
-  try {
-    if (existsSync(stateFile)) {
-      if (statSync(stateFile).size <= MAX_FILE_BYTES) {
-        const opened = sealer.open(readFileSync(stateFile))
-        if (isRecord(opened) && opened.schemaVersion === STATE_VERSION && isRecord(opened.deliveries)) {
-          for (const [id, at] of Object.entries(opened.deliveries)) {
-            if (typeof id === 'string' && typeof at === 'string') deliveries[id] = at
-          }
-        }
-      }
-    }
-  } catch {
-    deliveries = {}
-  }
+  const deliveries = readSealedDeliveries(stateFile, sealer)
   if (deliveries[scheduleId] !== undefined) return true
   try {
     return writeAtomicBytes0600(stateFile, sealer.seal({ schemaVersion: STATE_VERSION, deliveries: { ...deliveries, [scheduleId]: '' } })).ok
@@ -251,22 +247,7 @@ export function createDomainScheduleSource(deps: DomainScheduleSourceDeps): Doma
   let timer: ReturnType<typeof setInterval> | undefined
   let pollHealth: { readonly ok: boolean; readonly reason: string | null } = { ok: false, reason: 'schedule-poll-pending' }
 
-  const readState = (): Record<string, string> => {
-    if (!existsSync(deps.stateFile)) return {}
-    try {
-      if (statSync(deps.stateFile).size > MAX_FILE_BYTES) return {}
-      const opened = sealer.open(readFileSync(deps.stateFile))
-      if (!isRecord(opened) || opened.schemaVersion !== STATE_VERSION || !isRecord(opened.deliveries)) return {}
-      const deliveries: Record<string, string> = {}
-      for (const [scheduleId, at] of Object.entries(opened.deliveries)) {
-        if (typeof scheduleId !== 'string' || typeof at !== 'string') return {}
-        deliveries[scheduleId] = at
-      }
-      return deliveries
-    } catch {
-      return {}
-    }
-  }
+  const readState = (): Record<string, string> => readSealedDeliveries(deps.stateFile, sealer)
 
   const writeState = (deliveries: Record<string, string>): void => {
     // A failed position commit means the next poll re-offers the same

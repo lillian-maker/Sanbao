@@ -1,4 +1,4 @@
-import { isRecord } from '../../../../base/record.js'
+import { isNonEmptyString, isRecord, isSafeCount, parseArrayStrict } from '../../../../base/record.js'
 
 
 /**
@@ -49,9 +49,7 @@ function parseDraftView(input: unknown): DesktopDraftView | null {
   }
   let forkSource: DesktopDraftView['forkSource'] = null
   if (input.forkSource !== null && input.forkSource !== undefined) {
-    if (!isRecord(input.forkSource)
-      || typeof input.forkSource.sessionId !== 'string' || input.forkSource.sessionId === ''
-      || typeof input.forkSource.turn !== 'number' || !Number.isSafeInteger(input.forkSource.turn) || input.forkSource.turn < 0) return null
+    if (!isRecord(input.forkSource) || !isNonEmptyString(input.forkSource.sessionId) || !isSafeCount(input.forkSource.turn)) return null
     forkSource = { sessionId: input.forkSource.sessionId, turn: input.forkSource.turn }
   }
   return {
@@ -72,16 +70,10 @@ function parseDraftView(input: unknown): DesktopDraftView | null {
 export function parseDrafts(input: unknown): DesktopDrafts | null {
   if (!isRecord(input)) return null
   if (input.state !== 'unlocked' && input.state !== 'locked' && input.state !== 'unavailable') return null
-  if (!Array.isArray(input.drafts)) return null
-  const drafts: DesktopDraftView[] = []
-  for (const candidate of input.drafts) {
-    const parsed = parseDraftView(candidate)
-    if (parsed === null) return null
-    drafts.push(parsed)
-  }
+  const drafts = parseArrayStrict(input.drafts, parseDraftView)
+  if (drafts === null) return null
   const code = input.code === undefined || input.code === null
     ? null
     : (typeof input.code === 'string' ? input.code : undefined)
-  if (code === undefined) return null
-  return { state: input.state, drafts, code }
+  return code === undefined ? null : { state: input.state, drafts, code }
 }

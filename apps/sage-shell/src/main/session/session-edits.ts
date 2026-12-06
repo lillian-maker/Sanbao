@@ -1,6 +1,4 @@
-import { randomUUID } from "node:crypto"
-import { existsSync, readFileSync, renameSync } from "node:fs"
-import { writeAtomicJson0600 } from '../../persistence/atomic-json-store.js'
+import { readJsonObjectWithCorruptBackup, writeAtomicJson0600 } from '../../persistence/atomic-json-store.js'
 import type { BridgeCaller } from '../runtime/bridge-answer.js'
 /** Ticket 036 (US-185~187): editing a sent message and resending the edited content.
  *
@@ -100,25 +98,15 @@ interface EditRecord {
 export function createSessionEdits(deps: SessionEditsDeps): SessionEditsStore {
 
   const matters = new Map<string, EditRecord[]>()
-  if (deps.filePath !== undefined && existsSync(deps.filePath)) {
-    try {
-      const raw = readFileSync(deps.filePath)
-      const text = raw.toString('utf8')
-      if (Buffer.from(text, 'utf8').equals(raw)) {
-        const parsed: unknown = JSON.parse(text)
-        if (isRecord(parsed) && isRecord(parsed.matters)) {
-          for (const [mRef, list] of Object.entries(parsed.matters)) {
-            if (Array.isArray(list)) {
-              matters.set(mRef, list.map((rec: EditRecord) => ({
-                ...rec,
-                versions: Array.isArray(rec.versions) ? rec.versions.map((v) => ({ ...v, inFlight: false })) : [],
-              })))
-            }
-          }
-        }
+  const persisted = readJsonObjectWithCorruptBackup(deps.filePath)
+  if (persisted !== null && isRecord(persisted.matters)) {
+    for (const [mRef, list] of Object.entries(persisted.matters)) {
+      if (Array.isArray(list)) {
+        matters.set(mRef, list.map((rec: EditRecord) => ({
+          ...rec,
+          versions: Array.isArray(rec.versions) ? rec.versions.map((v) => ({ ...v, inFlight: false })) : [],
+        })))
       }
-    } catch {
-      try { renameSync(deps.filePath, `${deps.filePath}.corrupt-${randomUUID()}`) } catch {}
     }
   }
   const persist = (): boolean => {

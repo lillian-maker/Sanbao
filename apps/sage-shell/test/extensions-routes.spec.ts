@@ -9,7 +9,8 @@
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+import { useCleanupStack } from './support/test-cleanup.js'
 
 import { createUnavailableFirstService } from '../src/appservice/composition.js'
 import { handleSageServiceRequest } from '../src/appservice/route-skeleton.js'
@@ -20,14 +21,7 @@ import { createPluginInstallStore } from '../src/main/extensions/plugin-install.
 
 const caller = { correlation: 'extensions:one' } as const
 
-const cleanups: Array<() => Promise<void>> = []
-afterEach(async () => {
-  let cleanup = cleanups.pop()
-  while (cleanup !== undefined) {
-    await cleanup()
-    cleanup = cleanups.pop()
-  }
-})
+const cleanups = useCleanupStack()
 
 /** A Sage root whose user layer can be written per case; the reader only needs `root`. */
 async function freshRoot(): Promise<string> {

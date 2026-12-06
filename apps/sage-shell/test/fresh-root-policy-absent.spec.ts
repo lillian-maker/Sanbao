@@ -3,7 +3,8 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-import { afterEach, describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
+import { useCleanupStack } from './support/test-cleanup.js'
 
 import type { ServiceProviders } from '../src/appservice/contracts.js'
 import { handleSageServiceRequest } from '../src/appservice/route-skeleton.js'
@@ -66,15 +67,7 @@ const SESSION: VaultSession = {
 /** 票据点名的具名 code。取证确认它当前只存在于 kernel（security/identity-policy.ts:641）。 */
 const NAMED_POLICY_CODE = 'policy-provider-unavailable'
 
-const cleanups: Array<() => Promise<void>> = []
-
-afterEach(async () => {
-  let cleanup = cleanups.pop()
-  while (cleanup !== undefined) {
-    await cleanup()
-    cleanup = cleanups.pop()
-  }
-})
+const cleanups = useCleanupStack()
 
 /** 数据根递归快照：相对路径排序列表。空数组 = 磁盘零新增文件。 */
 function snapshotEntries(root: string): string[] {

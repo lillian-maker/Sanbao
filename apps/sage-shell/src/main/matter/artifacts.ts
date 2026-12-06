@@ -1,7 +1,6 @@
-import { randomUUID } from "node:crypto"
-import { existsSync, lstatSync, readFileSync, realpathSync, renameSync } from "node:fs"
+import { existsSync, lstatSync, readFileSync, realpathSync } from "node:fs"
 import { isUnderRoot } from '../../profile/root-identity.js'
-import { writeAtomicBytes0600, writeAtomicJson0600 } from '../../persistence/atomic-json-store.js'
+import { readJsonObjectWithCorruptBackup, writeAtomicBytes0600, writeAtomicJson0600 } from '../../persistence/atomic-json-store.js'
 import { asBridgeAnswer, type BridgeCaller } from '../runtime/bridge-answer.js'
 /** Ticket 015 (US-031~038/040/042): artifact cards from the session's own observation feed.
  *
@@ -139,19 +138,10 @@ function cluesOf(frames: readonly unknown[]): { readonly clues: readonly Clue[],
 
 export function createArtifacts(deps: ArtifactsStoreDeps): ArtifactsStore {
   const records: ArtifactRecord[] = []
-  if (deps.filePath !== undefined && existsSync(deps.filePath)) {
-    try {
-      const raw = readFileSync(deps.filePath)
-      const text = UTF8_FATAL.decode(raw)
-      const parsed: unknown = JSON.parse(text)
-      if (!isRecord(parsed) || !Array.isArray(parsed.records)) {
-        throw new Error('corrupt-artifacts-envelope')
-      }
-      for (const row of parsed.records as ArtifactRecord[]) {
-        if (row && typeof row.artifactId === 'string' && typeof row.matterRef === 'string') records.push(row)
-      }
-    } catch {
-      try { renameSync(deps.filePath, `${deps.filePath}.corrupt-${randomUUID()}`) } catch {}
+  const persisted = readJsonObjectWithCorruptBackup(deps.filePath, (parsed) => Array.isArray(parsed.records))
+  if (persisted !== null) {
+    for (const row of persisted.records as ArtifactRecord[]) {
+      if (row && typeof row.artifactId === 'string' && typeof row.matterRef === 'string') records.push(row)
     }
   }
   const persist = (): boolean => {

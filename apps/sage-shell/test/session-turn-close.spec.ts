@@ -4,7 +4,8 @@ import { mkdir, mkdtemp, realpath, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+import { useCleanupStack } from './support/test-cleanup.js'
 
 import { createSessionTurnClose } from '../src/main/session/session-turn-close.js'
 import { createSessionPromptAttemptStore } from '../src/main/session/session-prompt-attempt-store.js'
@@ -25,14 +26,7 @@ import { resolveSagePaths } from '../src/profile/paths.js'
 const MATTER_ID = 'matter:sage.turn-close-1'
 const REVISION_ID = 'revision:1'
 
-const cleanups: Array<() => void | Promise<void>> = []
-afterEach(async () => {
-  let cleanup = cleanups.pop()
-  while (cleanup !== undefined) {
-    await cleanup()
-    cleanup = cleanups.pop()
-  }
-})
+const cleanups = useCleanupStack()
 
 async function seeded(root: string, home: string, startAttemptNow: boolean, observedTurnEndEdge: string | null | 'legacy' = null, markDispatchUnknown = false) {
   const paths = resolveSagePaths({ home, root, platform: process.platform })

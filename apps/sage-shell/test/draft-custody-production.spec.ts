@@ -3,7 +3,8 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+import { useCleanupStack } from './support/test-cleanup.js'
 
 import { createActionConfirmationStore } from '../src/appservice/action-confirmations.js'
 import { PRODUCTION_FAIL_CLOSED_PORTS } from '../src/appservice/composition.js'
@@ -142,15 +143,7 @@ function custodianVia(
   return answer
 }
 
-const cleanups: Array<() => Promise<void>> = []
-
-afterEach(async () => {
-  let cleanup = cleanups.pop()
-  while (cleanup !== undefined) {
-    await cleanup()
-    cleanup = cleanups.pop()
-  }
-})
+const cleanups = useCleanupStack()
 
 async function harness(options: {
   readonly signedIn?: boolean

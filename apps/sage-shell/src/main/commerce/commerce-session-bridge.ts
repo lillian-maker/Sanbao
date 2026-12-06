@@ -8,10 +8,10 @@
  *    expert preset matching, and commerce tool evaluation out of `main/index.ts`.
  */
 import { createHash, randomUUID } from 'node:crypto'
-import { existsSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { appendBoundedJsonArray0600, readJsonArrayWithCorruptBackup, writeAtomicJson0600, type WriteResult } from '../../persistence/atomic-json-store.js'
+import { appendBoundedJsonArray0600, readJsonArrayWithCorruptBackup, readJsonObjectWithCorruptBackup, writeAtomicJson0600, type WriteResult } from '../../persistence/atomic-json-store.js'
 import { readExtensionsUserLayer } from '../extensions/extensions.js'
 import { readExpertDirectory } from '../extensions/expert-directory-store.js'
 import { EXPERT_REGISTRY } from '../../product/expert-registry.generated.js'
@@ -42,20 +42,12 @@ export interface CommerceToolResultsStore {
 
 export function createCommerceToolResultsStore(filePath: string): CommerceToolResultsStore {
   const map = new Map<string, readonly Record<string, unknown>[]>()
-  try {
-    if (existsSync(filePath)) {
-      const parsed: unknown = JSON.parse(readFileSync(filePath, 'utf8'))
-      if (parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed)) {
-        const entries = (parsed as { entries?: unknown }).entries
-        if (entries !== null && typeof entries === 'object' && !Array.isArray(entries)) {
-          for (const [k, v] of Object.entries(entries as Record<string, unknown>)) {
-            if (Array.isArray(v)) map.set(k, v as readonly Record<string, unknown>[])
-          }
-        }
-      }
+  const persisted = readJsonObjectWithCorruptBackup(filePath)
+  const persistedEntries = persisted?.entries
+  if (persistedEntries !== null && persistedEntries !== undefined && typeof persistedEntries === 'object' && !Array.isArray(persistedEntries)) {
+    for (const [k, v] of Object.entries(persistedEntries as Record<string, unknown>)) {
+      if (Array.isArray(v)) map.set(k, v as readonly Record<string, unknown>[])
     }
-  } catch {
-    try { renameSync(filePath, `${filePath}.corrupt-${randomUUID()}`) } catch {}
   }
 
   const persist = (): WriteResult => {

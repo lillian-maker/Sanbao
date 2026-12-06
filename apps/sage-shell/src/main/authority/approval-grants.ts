@@ -14,17 +14,15 @@
  * `allowedOnce` grants are single-use: the first covering wait consumes them. `expiresAt`
  * is an ISO instant or null. Revoked and expired grants never cover.
  */
-import {  } from 'node:crypto'
-import { existsSync, readFileSync, statSync } from 'node:fs'
 import { writeAtomicBytes0600 } from '../../persistence/atomic-json-store.js'
 import { join } from 'node:path'
 
 import type { ApprovalGrantScope, ApprovalGrantToolClassScope, ApprovalGrantView } from '../../appservice/contracts.js'
 export type { ApprovalGrantToolClassScope }
 
-import { createDeviceSealer } from '../matter/draft-store.js'
+import { createDeviceSealer, readSealedDocument } from '../matter/draft-store.js'
 import { classifyMcpToolClass } from '../../base/mcp-tool-classifier.js'
-import { isRecord } from '../../base/record.js'
+import { isRecord, parseArrayStrict } from '../../base/record.js'
 
 const FILE_VERSION = 'sage.approval-grants.v1'
 const MAX_GRANTS = 64
@@ -132,22 +130,9 @@ export function createApprovalGrantStore(deps: ApprovalGrantStoreDeps): Approval
 
   /** `null` is the named unavailable state: every non-absent failure folds here, never to empty. */
   const read = (): readonly ApprovalGrant[] | null => {
-    if (!existsSync(deps.file)) return []
-    try {
-      if (statSync(deps.file).size > MAX_FILE_BYTES) return null
-      const opened = sealer.open(readFileSync(deps.file))
-      if (!isRecord(opened) || opened.schemaVersion !== FILE_VERSION) return null
-      if (!Array.isArray(opened.items)) return null
-      const items: ApprovalGrant[] = []
-      for (const entry of opened.items) {
-        const grant = parseGrant(entry)
-        if (grant === null) return null
-        items.push(grant)
-      }
-      return items
-    } catch {
-      return null
-    }
+    const opened = readSealedDocument(deps.file, sealer, FILE_VERSION, MAX_FILE_BYTES)
+    if (opened === 'absent') return []
+    return opened === null ? null : parseArrayStrict(opened.items, parseGrant)
   }
 
   const write = (items: readonly ApprovalGrant[]): boolean => {

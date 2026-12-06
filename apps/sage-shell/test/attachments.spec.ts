@@ -3,7 +3,8 @@ import { chmodSync, existsSync, readdirSync, rmSync, truncateSync, writeFileSync
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
+import { useCleanupStack } from './support/test-cleanup.js'
 
 import { createAttachments, type AttachmentsStore } from '../src/main/session/attachments.js'
 import { MAX_ATTACHMENT_BYTES } from '../src/protocol.js'
@@ -17,14 +18,7 @@ import { MAX_ATTACHMENT_BYTES } from '../src/protocol.js'
  * otherwise); a retry carries the SAME sealed version; the machine path appears in no projection.
  */
 
-const cleanups: Array<() => Promise<void>> = []
-afterEach(async () => {
-  let cleanup = cleanups.pop()
-  while (cleanup !== undefined) {
-    await cleanup()
-    cleanup = cleanups.pop()
-  }
-})
+const cleanups = useCleanupStack()
 
 interface FakeUpload {
   chunks: Buffer[]

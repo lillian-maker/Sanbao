@@ -4,7 +4,8 @@ import { mkdir, mkdtemp, realpath, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-import { afterEach, describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
+import { useCleanupStack } from './support/test-cleanup.js'
 
 import { createSessionCommandClose } from '../src/main/session/session-command-close.js'
 import { createSessionPromptAttemptStore } from '../src/main/session/session-prompt-attempt-store.js'
@@ -18,14 +19,7 @@ const MATTER_ID = 'matter:sage.command-close-1'
 const ATTEMPT_ID = 'attempt:sage.command-1'
 const REQUEST_ID = 'req-sage.command-1'
 
-const cleanups: Array<() => void | Promise<void>> = []
-afterEach(async () => {
-  let cleanup = cleanups.pop()
-  while (cleanup !== undefined) {
-    await cleanup()
-    cleanup = cleanups.pop()
-  }
-})
+const cleanups = useCleanupStack()
 
 async function seededPaths() {
   const container = await mkdtemp(join(await realpath(tmpdir()), 'sage-command-close-'))

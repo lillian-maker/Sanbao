@@ -9,7 +9,7 @@ import type {
   ResolvedExpertKnowledgeBinding,
 } from '../../../../appservice/contracts.js'
 import { SAGE_REQUEST_TIMEOUT_MS } from '../../../contracts.js'
-import { isRecord } from '../../../../base/record.js'
+import { isNonEmptyString, isRecord, isSafeCount, isValidDateString, parseArrayStrict } from '../../../../base/record.js'
 
 /** T09: the knowledge readout as the desktop renders it. `read` carries the local bases and the
  *  Repo Wiki project rows; `unavailable` keeps the named reason. An absent/empty index is a
@@ -94,67 +94,43 @@ const parseResolvedExpertBinding = (input: unknown): ResolvedExpertKnowledgeBind
 export const parseKnowledgeBase = (input: unknown): DesktopKnowledgeBase | null => {
   if (!isRecord(input)) return null
   const { baseId, name, scope, workspaceRefs, documentCount, updatedAt, path } = input
-  if (typeof baseId !== 'string' || baseId === '') return null
-  if (typeof name !== 'string' || name === '') return null
-  if (scope !== 'user' && scope !== 'workspace') return null
-  if (!Array.isArray(workspaceRefs) || workspaceRefs.some((ref) => typeof ref !== 'string')) return null
-  if (typeof documentCount !== 'number' || !Number.isSafeInteger(documentCount) || documentCount < 0) return null
-  if (typeof updatedAt !== 'string' || Number.isNaN(Date.parse(updatedAt))) return null
-  if (typeof path !== 'string' || path === '') return null
-  if (input.citationEnabled !== undefined && typeof input.citationEnabled !== 'boolean') return null
-  if (input.kind !== undefined && input.kind !== 'local' && input.kind !== 'mcp') return null
-  let mcpBinding: McpKnowledgeBinding | undefined
-  if (input.mcpBinding !== undefined) {
-    const parsed = parseMcpKnowledgeBinding(input.mcpBinding)
-    if (parsed === null) return null
-    mcpBinding = parsed
-  }
+  if (!isNonEmptyString(baseId) || !isNonEmptyString(name) || (scope !== 'user' && scope !== 'workspace')
+    || !Array.isArray(workspaceRefs) || workspaceRefs.some((ref) => typeof ref !== 'string')
+    || !isSafeCount(documentCount) || !isValidDateString(updatedAt) || !isNonEmptyString(path)
+    || (input.citationEnabled !== undefined && typeof input.citationEnabled !== 'boolean')
+    || (input.kind !== undefined && input.kind !== 'local' && input.kind !== 'mcp')) return null
+  const mcpBinding = input.mcpBinding === undefined ? undefined : parseMcpKnowledgeBinding(input.mcpBinding)
+  if (mcpBinding === null) return null
   return {
-    baseId,
-    name,
+    baseId, name,
     ...(input.kind === undefined ? {} : { kind: input.kind }),
-    scope,
-    workspaceRefs: workspaceRefs as string[],
-    documentCount,
-    updatedAt,
-    path,
+    scope, workspaceRefs: workspaceRefs as string[], documentCount, updatedAt, path,
     ...(typeof input.citationEnabled === 'boolean' ? { citationEnabled: input.citationEnabled } : {}),
     ...(mcpBinding === undefined ? {} : { mcpBinding }),
   }
 }
 
-function parseWikiPages(value: unknown): readonly RepoWikiPageView[] | undefined {
-  if (!Array.isArray(value)) return undefined
-  const out: RepoWikiPageView[] = []
-  for (const item of value) {
-    if (!isRecord(item) || typeof item.id !== 'string' || typeof item.title !== 'string') return undefined
-    if (item.kind !== 'overview' && item.kind !== 'module-tree' && item.kind !== 'key-entries' && item.kind !== 'tech-stack') return undefined
-    if (typeof item.summary !== 'string' || typeof item.body !== 'string') return undefined
-    out.push({ id: item.kind, kind: item.kind, title: item.title, summary: item.summary, body: item.body })
-  }
-  return out
-}
+const parseWikiPages = (value: unknown): readonly RepoWikiPageView[] | undefined =>
+  parseArrayStrict(value, (item) => {
+    if (!isRecord(item) || typeof item.id !== 'string' || typeof item.title !== 'string') return null
+    if (item.kind !== 'overview' && item.kind !== 'module-tree' && item.kind !== 'key-entries' && item.kind !== 'tech-stack') return null
+    if (typeof item.summary !== 'string' || typeof item.body !== 'string') return null
+    return { id: item.kind, kind: item.kind, title: item.title, summary: item.summary, body: item.body }
+  }) ?? undefined
 
-function parseWikiCards(value: unknown): readonly RepoWikiCardView[] | undefined {
-  if (!Array.isArray(value)) return undefined
-  const out: RepoWikiCardView[] = []
-  for (const item of value) {
-    if (!isRecord(item) || typeof item.modulePath !== 'string' || typeof item.summary !== 'string') return undefined
-    if (typeof item.fileCount !== 'number' || !Number.isSafeInteger(item.fileCount) || item.fileCount < 0) return undefined
-    if (!Array.isArray(item.sampleFiles) || item.sampleFiles.some((f) => typeof f !== 'string')) return undefined
-    out.push({ modulePath: item.modulePath, fileCount: item.fileCount, sampleFiles: item.sampleFiles as string[], summary: item.summary })
-  }
-  return out
-}
+const parseWikiCards = (value: unknown): readonly RepoWikiCardView[] | undefined =>
+  parseArrayStrict(value, (item) => {
+    if (!isRecord(item) || typeof item.modulePath !== 'string' || typeof item.summary !== 'string'
+      || !isSafeCount(item.fileCount) || !Array.isArray(item.sampleFiles) || item.sampleFiles.some((f) => typeof f !== 'string')) return null
+    return { modulePath: item.modulePath, fileCount: item.fileCount, sampleFiles: item.sampleFiles as string[], summary: item.summary }
+  }) ?? undefined
 
 const parseRepoWikiProject = (input: unknown): DesktopRepoWikiProject | null => {
   if (!isRecord(input)) return null
   const { workspaceId, title, status, pageCount, cardCount } = input
-  if (typeof workspaceId !== 'string' || workspaceId === '') return null
-  if (typeof title !== 'string') return null
-  if (status !== 'ungenerated' && status !== 'generated' && status !== 'failed') return null
-  if (typeof pageCount !== 'number' || !Number.isSafeInteger(pageCount) || pageCount < 0) return null
-  if (typeof cardCount !== 'number' || !Number.isSafeInteger(cardCount) || cardCount < 0) return null
+  if (!isNonEmptyString(workspaceId) || typeof title !== 'string'
+    || (status !== 'ungenerated' && status !== 'generated' && status !== 'failed')
+    || !isSafeCount(pageCount) || !isSafeCount(cardCount)) return null
   const pages = input.pages === undefined ? undefined : parseWikiPages(input.pages)
   const cards = input.cards === undefined ? undefined : parseWikiCards(input.cards)
   return {
@@ -209,40 +185,18 @@ export async function generateDesktopRepoWiki(workspaceId: string): Promise<
 export function parseReadoutKnowledge(input: unknown): DesktopReadoutKnowledge | null {
   if (!isRecord(input)) return null
   if (input.state === 'unavailable') {
-    return typeof input.reason === 'string' && input.reason !== ''
-      ? { state: 'unavailable', reason: input.reason }
-      : null
+    return isNonEmptyString(input.reason) ? { state: 'unavailable', reason: input.reason } : null
   }
-  if (input.state !== 'read') return null
-  if (!Array.isArray(input.bases)) return null
-  const bases: DesktopKnowledgeBase[] = []
-  for (const entry of input.bases) {
-    const base = parseKnowledgeBase(entry)
-    if (base === null) return null
-    bases.push(base)
-  }
-  const repoWiki = isRecord(input.repoWiki) ? input.repoWiki : null
-  if (repoWiki === null || !Array.isArray(repoWiki.projects)) return null
-  const projects: DesktopRepoWikiProject[] = []
-  for (const entry of repoWiki.projects) {
-    const project = parseRepoWikiProject(entry)
-    if (project === null) return null
-    projects.push(project)
-  }
-  let expertKnowledgeBindings: ResolvedExpertKnowledgeBinding[] | undefined
-  if (input.expertKnowledgeBindings !== undefined) {
-    if (!Array.isArray(input.expertKnowledgeBindings)) return null
-    expertKnowledgeBindings = []
-    for (const entry of input.expertKnowledgeBindings) {
-      const binding = parseResolvedExpertBinding(entry)
-      if (binding === null) return null
-      expertKnowledgeBindings.push(binding)
-    }
-  }
+  if (input.state !== 'read' || !isRecord(input.repoWiki)) return null
+  const bases = parseArrayStrict(input.bases, parseKnowledgeBase)
+  const projects = bases === null ? null : parseArrayStrict(input.repoWiki.projects, parseRepoWikiProject)
+  if (bases === null || projects === null) return null
+  const expertKnowledgeBindings = input.expertKnowledgeBindings === undefined
+    ? undefined
+    : parseArrayStrict(input.expertKnowledgeBindings, parseResolvedExpertBinding)
+  if (expertKnowledgeBindings === null) return null
   return {
-    state: 'read',
-    bases,
-    repoWiki: { projects },
+    state: 'read', bases, repoWiki: { projects },
     ...(expertKnowledgeBindings === undefined ? {} : { expertKnowledgeBindings }),
   }
 }

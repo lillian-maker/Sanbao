@@ -4,7 +4,8 @@ import { mkdir, mkdtemp, realpath, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+import { useCleanupStack } from './support/test-cleanup.js'
 
 import { createSessionSendReconcile } from '../src/main/session/session-send-reconcile.js'
 import { createSessionTurnClose } from '../src/main/session/session-turn-close.js'
@@ -27,14 +28,7 @@ const MATTER_ID = 'matter:sage.send-reconcile-1'
 const REVISION_ID = 'revision:1'
 type Fold = { readonly state: 'read' | 'no-session' | 'unavailable', readonly execution: 'idle' | 'executing', readonly lastTurnEnd: string | null, readonly lastTurnEndEdge: string | null }
 
-const cleanups: Array<() => void | Promise<void>> = []
-afterEach(async () => {
-  let cleanup = cleanups.pop()
-  while (cleanup !== undefined) {
-    await cleanup()
-    cleanup = cleanups.pop()
-  }
-})
+const cleanups = useCleanupStack()
 
 async function seededWithActiveAttempt(root: string, home: string) {
   const paths = resolveSagePaths({ home, root, platform: process.platform })

@@ -1,6 +1,4 @@
-import { randomUUID } from 'node:crypto'
-import { existsSync, readFileSync, renameSync } from 'node:fs'
-import { writeAtomicJson0600 } from '../../persistence/atomic-json-store.js'
+import { readJsonObjectWithCorruptBackup, writeAtomicJson0600 } from '../../persistence/atomic-json-store.js'
 /** Ticket 032 (US-165~167): the plan as a deliverable — the Sage-owned plan record, its step
  *  readiness, and the two-stage step dispatch that rides the shared confirmation store.
  *
@@ -91,20 +89,10 @@ interface PendingStepRecord {
 
 export function createPlans(deps: PlansDeps): PlansStore {
   const plans: PlanRecord[] = []
-  if (deps.filePath !== undefined && existsSync(deps.filePath)) {
-    try {
-      const raw = readFileSync(deps.filePath)
-      const text = raw.toString('utf8')
-      if (Buffer.from(text, 'utf8').equals(raw)) {
-        const parsed: unknown = JSON.parse(text)
-        if (parsed !== null && typeof parsed === 'object' && Array.isArray((parsed as { plans?: unknown }).plans)) {
-          for (const row of (parsed as { plans: PlanRecord[] }).plans) {
-            if (row && typeof row.planId === 'string' && Array.isArray(row.steps)) plans.push(row)
-          }
-        }
-      }
-    } catch {
-      try { renameSync(deps.filePath, `${deps.filePath}.corrupt-${randomUUID()}`) } catch {}
+  const persisted = readJsonObjectWithCorruptBackup(deps.filePath)
+  if (persisted !== null && Array.isArray(persisted.plans)) {
+    for (const row of persisted.plans as PlanRecord[]) {
+      if (row && typeof row.planId === 'string' && Array.isArray(row.steps)) plans.push(row)
     }
   }
   const persist = (): boolean => {

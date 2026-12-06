@@ -1,7 +1,8 @@
 import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
+import { useCleanupStack } from './support/test-cleanup.js'
 
 import { createMatterLinkStore, foldLinks, type MatterLinkRecord } from '../src/main/matter/matter-workspace-links.js'
 import { createUnavailableFirstService, PRODUCTION_FAIL_CLOSED_PORTS } from '../src/appservice/composition.js'
@@ -16,15 +17,7 @@ import { withProjectionReadTestAdmission } from './support/projection-read-test-
  * to another workspace.
  */
 
-const cleanups: Array<() => Promise<void>> = []
-
-afterEach(async () => {
-  let cleanup = cleanups.pop()
-  while (cleanup !== undefined) {
-    await cleanup()
-    cleanup = cleanups.pop()
-  }
-})
+const cleanups = useCleanupStack()
 
 async function freshStore() {
   const dir = await mkdtemp(join(tmpdir(), 'sage-links-'))

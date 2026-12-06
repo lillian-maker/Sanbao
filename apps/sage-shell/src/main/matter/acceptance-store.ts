@@ -10,8 +10,6 @@
  * written only when the user took it; a lock is written only from an `accepted` decision that
  * named a version; and once a matter is locked, every later decision for it is refused by name.
  */
-import {  } from 'node:crypto'
-import { existsSync, readFileSync, statSync } from 'node:fs'
 import { writeAtomicBytes0600 } from '../../persistence/atomic-json-store.js'
 import { join } from 'node:path'
 
@@ -23,8 +21,8 @@ import type {
   AcceptanceStatus,
 } from '../../appservice/contracts.js'
 
-import { createDeviceSealer } from './draft-store.js'
-import { isRecord } from '../../base/record.js'
+import { createDeviceSealer, readSealedDocument } from './draft-store.js'
+import { isRecord, parseArrayStrict } from '../../base/record.js'
 
 const FILE_VERSION = 'sage.acceptance.v1'
 // shortcut: the ledger keeps every decision and refuses to read past 256 KiB (one sealed document,
@@ -79,28 +77,12 @@ export function createAcceptanceStore(deps: AcceptanceStoreDeps): AcceptanceStor
 
   /** `null` is the named unavailable state: every non-absent failure folds here, never to empty. */
   const read = (): AcceptanceLedger | null => {
-    if (!existsSync(deps.file)) return EMPTY_LEDGER
-    try {
-      if (statSync(deps.file).size > MAX_FILE_BYTES) return null
-      const opened = sealer.open(readFileSync(deps.file))
-      if (!isRecord(opened) || opened.schemaVersion !== FILE_VERSION) return null
-      if (!Array.isArray(opened.decisions) || !Array.isArray(opened.locks)) return null
-      const decisions: AcceptanceDecision[] = []
-      for (const entry of opened.decisions) {
-        const decision = parseDecision(entry)
-        if (decision === null) return null
-        decisions.push(decision)
-      }
-      const locks: AcceptanceLock[] = []
-      for (const entry of opened.locks) {
-        const lock = parseLock(entry)
-        if (lock === null) return null
-        locks.push(lock)
-      }
-      return { decisions, locks }
-    } catch {
-      return null
-    }
+    const opened = readSealedDocument(deps.file, sealer, FILE_VERSION, MAX_FILE_BYTES)
+    if (opened === 'absent') return EMPTY_LEDGER
+    if (opened === null) return null
+    const decisions = parseArrayStrict(opened.decisions, parseDecision)
+    const locks = decisions === null ? null : parseArrayStrict(opened.locks, parseLock)
+    return decisions !== null && locks !== null ? { decisions, locks } : null
   }
 
   const write = (ledger: AcceptanceLedger): boolean => {

@@ -12,7 +12,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+import { useCleanupStack } from './support/test-cleanup.js'
 
 import { createSageAppServiceProviders } from '../src/main/app-service.js'
 import { createActiveMatterContext } from '../src/main/matter/active-matter-context.js'
@@ -66,14 +67,7 @@ const OBSERVED: RuntimeEffectiveObservation = {
   presets: [{ id: 'preset:sage-default', isDefault: true }],
 }
 
-const cleanups: Array<() => void | Promise<void>> = []
-afterEach(async () => {
-  let cleanup = cleanups.pop()
-  while (cleanup !== undefined) {
-    await cleanup()
-    cleanup = cleanups.pop()
-  }
-})
+const cleanups = useCleanupStack()
 
 /** A deterministic 64-hex placeholder for fields whose FORM the codec checks and whose truth
  *  lives in other suites (provenance/intent digests); real values here come from the fixtures. */

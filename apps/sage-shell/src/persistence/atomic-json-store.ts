@@ -37,6 +37,25 @@ export function readJsonArrayWithCorruptBackup<T>(filePath: string): readonly T[
   }
 }
 
+/** Read a UTF-8 JSON object file, quarantining corrupt bytes to `.corrupt-<uuid>` on parse/UTF-8/validation error. */
+export function readJsonObjectWithCorruptBackup(
+  filePath: string | undefined,
+  validate?: (parsed: Record<string, unknown>) => boolean,
+): Record<string, unknown> | null {
+  if (filePath === undefined || !existsSync(filePath)) return null
+  try {
+    const parsed: unknown = JSON.parse(UTF8_FATAL.decode(readFileSync(filePath)))
+    if (!isRecord(parsed) || (validate !== undefined && !validate(parsed))) {
+      if (validate !== undefined) quarantineCorruptFile(filePath)
+      return null
+    }
+    return parsed
+  } catch {
+    quarantineCorruptFile(filePath)
+    return null
+  }
+}
+
 function writeAtomic0600WithSemantics(filePath: string, payload: string | Buffer, fsyncBeforeRename: boolean): WriteResult {
   const tmp = `${filePath}.${randomUUID()}.tmp`
   try {

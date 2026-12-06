@@ -26,7 +26,6 @@
  * `<root>/domain/watch-sources.json` (plain JSON, `sage.domain.watch.v1`) and
  * are read at arm time; editing them needs a restart — the honest MVP limit.
  */
-import {  } from 'node:crypto'
 import { existsSync, readdirSync, readFileSync, statSync, watch, type FSWatcher } from 'node:fs'
 import { writeAtomicBytes0600, writeAtomicJson0600 } from '../../persistence/atomic-json-store.js'
 import { join, resolve } from 'node:path'
@@ -34,7 +33,7 @@ import { join, resolve } from 'node:path'
 import type { DomainTrigger } from './types.js'
 import { adoptablePath, nullableString } from './declaration-fields.js'
 
-import { createDeviceSealer } from '../matter/draft-store.js'
+import { createDeviceSealer, readSealedDocument } from '../matter/draft-store.js'
 import { isRecord } from '../../base/record.js'
 
 const RULES_VERSION = 'sage.domain.watch.v1'
@@ -220,28 +219,19 @@ export function createDomainWatchSource(deps: DomainWatchSourceDeps): DomainWatc
   const statuses: DomainWatchStatusEntry[] = []
 
   const readState = (): WatchStateDocument => {
-    if (!existsSync(deps.stateFile)) return { watchers: {} }
-    try {
-      if (statSync(deps.stateFile).size > MAX_FILE_BYTES) return { watchers: {} }
-      const opened = sealer.open(readFileSync(deps.stateFile))
-      if (!isRecord(opened) || opened.schemaVersion !== STATE_VERSION || !isRecord(opened.watchers)) return { watchers: {} }
-      const watchers: Record<string, WatchSnapshot> = {}
-      for (const [watchId, raw] of Object.entries(opened.watchers)) {
-        if (!isRecord(raw) || !isRecord(raw.entries)) return { watchers: {} }
-        const entries: Record<string, string> = {}
-        for (const [relpath, version] of Object.entries(raw.entries)) {
-          if (typeof relpath !== 'string' || typeof version !== 'string') return { watchers: {} }
-          entries[relpath] = version
-        }
-        watchers[watchId] = {
-          entries,
-          armedAt: typeof raw.armedAt === 'string' ? raw.armedAt : '',
-        }
+    const opened = readSealedDocument(deps.stateFile, sealer, STATE_VERSION, MAX_FILE_BYTES)
+    if (opened === 'absent' || opened === null || !isRecord(opened.watchers)) return { watchers: {} }
+    const watchers: Record<string, WatchSnapshot> = {}
+    for (const [watchId, raw] of Object.entries(opened.watchers)) {
+      if (!isRecord(raw) || !isRecord(raw.entries)) return { watchers: {} }
+      const entries: Record<string, string> = {}
+      for (const [relpath, version] of Object.entries(raw.entries)) {
+        if (typeof relpath !== 'string' || typeof version !== 'string') return { watchers: {} }
+        entries[relpath] = version
       }
-      return { watchers }
-    } catch {
-      return { watchers: {} }
+      watchers[watchId] = { entries, armedAt: typeof raw.armedAt === 'string' ? raw.armedAt : '' }
     }
+    return { watchers }
   }
 
   const writeState = (document: WatchStateDocument): boolean => {

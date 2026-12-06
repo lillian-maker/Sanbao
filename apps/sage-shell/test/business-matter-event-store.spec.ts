@@ -4,7 +4,8 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 
-import { afterEach, describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
+import { useCleanupStack } from './support/test-cleanup.js'
 
 import {
   createBusinessMatter,
@@ -36,15 +37,7 @@ const DEFAULT_MAX_PAYLOAD_BYTES = 64 * 1024
 const DEFAULT_BUSY_TIMEOUT_MS = 75
 const RECORDED_AT = '2026-09-27T00:10:00Z'
 
-const cleanups: Array<() => void | Promise<void>> = []
-
-afterEach(async () => {
-  let cleanup = cleanups.pop()
-  while (cleanup !== undefined) {
-    await cleanup()
-    cleanup = cleanups.pop()
-  }
-})
+const cleanups = useCleanupStack()
 
 async function temporaryDatabase(name = 'business-matter.sqlite3'): Promise<string> {
   const container = await mkdtemp(join(

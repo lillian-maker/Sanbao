@@ -7,8 +7,6 @@
  * the schedule at save/enable time and the scheduler advances it, so no caller can display a
  * scheduled time the timer does not actually honour.
  */
-import {  } from 'node:crypto'
-import { existsSync, readFileSync, statSync } from 'node:fs'
 import { writeAtomicBytes0600 } from '../../persistence/atomic-json-store.js'
 import { join } from 'node:path'
 
@@ -23,8 +21,8 @@ import type {
   AutomationWriteRequest,
 } from '../../appservice/contracts.js'
 
-import { createDeviceSealer } from '../matter/draft-store.js'
-import { isRecord } from '../../base/record.js'
+import { createDeviceSealer, readSealedDocument } from '../matter/draft-store.js'
+import { isRecord, parseArrayStrict } from '../../base/record.js'
 import { isMgtAdvisoryRef, MGT_ADVISORY_FORBIDDEN_CODE } from '../../product/experts/mgt-advisory.js'
 import { TOKEN_LIMIT_EXCEEDED_CODE } from '../observability/token-limit-store.js'
 
@@ -135,17 +133,6 @@ function parseRun(value: unknown): AutomationRun | null {
   }
 }
 
-function parseArray<T>(value: unknown, parse: (entry: unknown) => T | null): readonly T[] | null {
-  if (!Array.isArray(value)) return null
-  const rows: T[] = []
-  for (const entry of value) {
-    const row = parse(entry)
-    if (row === null) return null
-    rows.push(row)
-  }
-  return rows
-}
-
 /** The next tick after `from`, from the definition's own schedule. Manual schedules have none. */
 export function computeNextRunAt(schedule: AutomationSchedule, from: string): string | null {
   if (schedule.kind !== 'minutes') return null
@@ -159,18 +146,6 @@ export function createAutomationStore(deps: AutomationStoreDeps): AutomationStor
   const directory = join(deps.definitionsFile, '..')
   const sealer = createDeviceSealer({ keyFile: join(directory, '.device-key'), directory, randomKey: deps.randomKey })
 
-  const readDocument = (file: string, version: string): Record<string, unknown> | null => {
-    if (!existsSync(file)) return Object.freeze({})
-    try {
-      if (statSync(file).size > MAX_FILE_BYTES) return null
-      const opened = sealer.open(readFileSync(file))
-      if (!isRecord(opened) || opened.schemaVersion !== version) return null
-      return opened
-    } catch {
-      return null
-    }
-  }
-
   const writeDocument = (file: string, version: string, body: Record<string, unknown>): boolean => {
     try {
       return writeAtomicBytes0600(file, sealer.seal({ schemaVersion: version, ...body })).ok
@@ -181,13 +156,13 @@ export function createAutomationStore(deps: AutomationStoreDeps): AutomationStor
 
   /** `null` is the named unavailable state: every non-absent failure folds here, never to empty. */
   const read = (): AutomationLedger | null => {
-    const definitionsDocument = readDocument(deps.definitionsFile, DEFINITIONS_VERSION)
-    if (definitionsDocument === null) return null
-    const runsDocument = readDocument(deps.runsFile, RUNS_VERSION)
-    if (runsDocument === null) return null
-    const definitions = parseArray(definitionsDocument.definitions ?? [], parseDefinition)
+    const definitionsDoc = readSealedDocument(deps.definitionsFile, sealer, DEFINITIONS_VERSION, MAX_FILE_BYTES)
+    if (definitionsDoc === null) return null
+    const runsDoc = readSealedDocument(deps.runsFile, sealer, RUNS_VERSION, MAX_FILE_BYTES)
+    if (runsDoc === null) return null
+    const definitions = parseArrayStrict((definitionsDoc === 'absent' ? undefined : definitionsDoc.definitions) ?? [], parseDefinition)
     if (definitions === null) return null
-    const runs = parseArray(runsDocument.runs ?? [], parseRun)
+    const runs = parseArrayStrict((runsDoc === 'absent' ? undefined : runsDoc.runs) ?? [], parseRun)
     if (runs === null) return null
     return { definitions, runs }
   }

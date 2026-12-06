@@ -5,7 +5,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { afterEach, describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
+import { useCleanupStack } from './support/test-cleanup.js'
 
 import {
   SESSION_PROMPT_CAPABILITY_REGISTRY_REL_PATH,
@@ -15,14 +16,7 @@ import {
 const APP_ROOT = fileURLToPath(new URL('..', import.meta.url))
 const SNAPSHOT_ID = 'urn:sage:capability-registry:sha256:2df0b0211a34e320c4b49c6ff741e1118cd62c1f9f7cd2bd9cb135cf19a5bfa1'
 
-const cleanups: Array<() => Promise<void>> = []
-afterEach(async () => {
-  let cleanup = cleanups.pop()
-  while (cleanup !== undefined) {
-    await cleanup()
-    cleanup = cleanups.pop()
-  }
-})
+const cleanups = useCleanupStack()
 
 describe('the shipped capability registry publication', () => {
   it('loads, kernel-parses and proves the seal round trip of the approved first-party entry', () => {

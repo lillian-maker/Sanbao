@@ -1,7 +1,8 @@
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
+import { useCleanupStack } from './support/test-cleanup.js'
 
 import { createSessionChannel, foldSessionFrames, turnEndKind } from '../src/main/session/session-channel.js'
 import { createSessionHistory } from '../src/main/session/session-history.js'
@@ -15,15 +16,7 @@ import { createSessionHistory } from '../src/main/session/session-history.js'
  * the fold and the history read must normalize before anyone can judge failure.
  */
 
-const cleanups: Array<() => Promise<void>> = []
-
-afterEach(async () => {
-  let cleanup = cleanups.pop()
-  while (cleanup !== undefined) {
-    await cleanup()
-    cleanup = cleanups.pop()
-  }
-})
+const cleanups = useCleanupStack()
 
 const event = (seq: number, type: string, data?: unknown) => ({ type: 'event', event: { seq, type, ...(data === undefined ? {} : { data }) } })
 

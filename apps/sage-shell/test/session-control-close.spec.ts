@@ -4,7 +4,8 @@ import { mkdir, mkdtemp, realpath, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-import { afterEach, describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
+import { useCleanupStack } from './support/test-cleanup.js'
 
 import { createSessionControlCloseRecorder } from '../src/main/session/session-control-close.js'
 import { createSessionPromptAttemptStore } from '../src/main/session/session-prompt-attempt-store.js'
@@ -22,14 +23,7 @@ const MATTER_ID = 'matter:sage.control-close-1'
 const REVISION_ID = 'revision:1'
 const ATTEMPT_ID = 'attempt:sage.control-1'
 
-const cleanups: Array<() => void | Promise<void>> = []
-afterEach(async () => {
-  let cleanup = cleanups.pop()
-  while (cleanup !== undefined) {
-    await cleanup()
-    cleanup = cleanups.pop()
-  }
-})
+const cleanups = useCleanupStack()
 
 /** One matter with the control scope declared executable (requiresDecision:false — the live
  *  answer IS the decision; decision-capability lives in the identity grant) and one open

@@ -7,7 +7,8 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { DatabaseSync, StatementSync, type SQLInputValue } from 'node:sqlite'
 
-import { afterEach, describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
+import { useCleanupStack } from './support/test-cleanup.js'
 
 import {
   createBusinessMatter,
@@ -39,15 +40,7 @@ const DEFAULT_OPTIONS = {
   clock: () => RECORDED_AT,
 } as const
 
-const cleanups: Array<() => void | Promise<void>> = []
-
-afterEach(async () => {
-  let cleanup = cleanups.pop()
-  while (cleanup !== undefined) {
-    await cleanup()
-    cleanup = cleanups.pop()
-  }
-})
+const cleanups = useCleanupStack()
 
 async function temporaryDatabase(name: string): Promise<string> {
   const container = await mkdtemp(join(

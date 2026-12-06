@@ -1,6 +1,4 @@
-import { randomUUID } from "node:crypto"
-import { existsSync, readFileSync, renameSync } from "node:fs"
-import { writeAtomicJson0600 } from '../../persistence/atomic-json-store.js'
+import { readJsonObjectWithCorruptBackup, writeAtomicJson0600 } from '../../persistence/atomic-json-store.js'
 /** Ticket 029 (FW-030, US-150~154): matter administration — recoverable archive, service-
  *  adjudicated rename, per-target batch.
  *
@@ -72,40 +70,30 @@ export function createMatterAdmin(deps: MatterAdminDeps): MatterAdminStore {
   const EPOCH_READ = '1970-01-01T00:00:00.000Z'
   let lastRename: MatterAdminStatus['rename'] = null
   let lastBatch: MatterBatchView | null = null
-  if (deps.filePath !== undefined && existsSync(deps.filePath)) {
-    try {
-      const raw = readFileSync(deps.filePath)
-      const text = raw.toString('utf8')
-      if (Buffer.from(text, 'utf8').equals(raw)) {
-        const parsed: unknown = JSON.parse(text)
-        if (parsed !== null && typeof parsed === 'object') {
-          if (Array.isArray((parsed as { entries?: unknown }).entries)) {
-            for (const row of (parsed as { entries: MatterArchiveEntry[] }).entries) {
-              if (row && typeof row.matterRef === 'string' && (row.ground === 'completed' || row.ground === 'stopped')) {
-                entries.set(row.matterRef, row)
-              }
-            }
-          }
-          if (Array.isArray((parsed as { trail?: unknown }).trail)) {
-            for (const item of (parsed as { trail: MatterAdminTrailRecord[] }).trail) {
-              if (item && typeof item.matterRef === 'string') trail.push(item)
-            }
-          }
-          if (Array.isArray((parsed as { pinned?: unknown }).pinned)) {
-            for (const ref of (parsed as { pinned: unknown[] }).pinned) {
-              if (typeof ref === 'string' && ref !== '') pinned.add(ref)
-            }
-          }
-          const persistedReadAt = (parsed as { readAt?: unknown }).readAt
-          if (persistedReadAt !== null && typeof persistedReadAt === 'object' && !Array.isArray(persistedReadAt)) {
-            for (const [ref, at] of Object.entries(persistedReadAt as Record<string, unknown>)) {
-              if (ref !== '' && typeof at === 'string' && at !== '') readAt.set(ref, at)
-            }
-          }
+  const persisted = readJsonObjectWithCorruptBackup(deps.filePath)
+  if (persisted !== null) {
+    if (Array.isArray(persisted.entries)) {
+      for (const row of persisted.entries as MatterArchiveEntry[]) {
+        if (row && typeof row.matterRef === 'string' && (row.ground === 'completed' || row.ground === 'stopped')) {
+          entries.set(row.matterRef, row)
         }
       }
-    } catch {
-      try { renameSync(deps.filePath, `${deps.filePath}.corrupt-${randomUUID()}`) } catch {}
+    }
+    if (Array.isArray(persisted.trail)) {
+      for (const item of persisted.trail as MatterAdminTrailRecord[]) {
+        if (item && typeof item.matterRef === 'string') trail.push(item)
+      }
+    }
+    if (Array.isArray(persisted.pinned)) {
+      for (const ref of persisted.pinned as unknown[]) {
+        if (typeof ref === 'string' && ref !== '') pinned.add(ref)
+      }
+    }
+    const persistedReadAt = persisted.readAt
+    if (persistedReadAt !== null && typeof persistedReadAt === 'object' && !Array.isArray(persistedReadAt)) {
+      for (const [ref, at] of Object.entries(persistedReadAt as Record<string, unknown>)) {
+        if (ref !== '' && typeof at === 'string' && at !== '') readAt.set(ref, at)
+      }
     }
   }
   const persist = (): boolean => {

@@ -15,7 +15,8 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { mkdtemp, rm, stat } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+import { useCleanupStack } from './support/test-cleanup.js'
 
 import {
   DEFAULT_DISPLAY_PREFERENCE_VALUES,
@@ -30,14 +31,7 @@ import { createSettings } from '../src/main/settings/settings.js'
 
 const caller = { correlation: 'settings:one' } as const
 
-const cleanups: Array<() => Promise<void>> = []
-afterEach(async () => {
-  let cleanup = cleanups.pop()
-  while (cleanup !== undefined) {
-    await cleanup()
-    cleanup = cleanups.pop()
-  }
-})
+const cleanups = useCleanupStack()
 
 /** A 0700 settings root; the store will live at `<root>/preferences/settings.v1`. */
 async function freshRoot(): Promise<string> {

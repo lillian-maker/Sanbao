@@ -1,6 +1,4 @@
-import { randomUUID } from "node:crypto"
-import { existsSync, readFileSync, renameSync } from "node:fs"
-import { writeAtomicJson0600 } from '../../persistence/atomic-json-store.js'
+import { readJsonObjectWithCorruptBackup, writeAtomicJson0600 } from '../../persistence/atomic-json-store.js'
 import type { BridgeCaller } from '../runtime/bridge-answer.js'
 /** Ticket 038 (US-189~191): the input-area skill & plugin selectors.
  *
@@ -72,22 +70,12 @@ export function createInputSelections(deps: InputSelectionsDeps): InputSelection
   let skillsNote: string | null = null
   let skillsCode: string | null = null
   const pending = new Map<string, InputSelectedView[]>()
-  if (deps.filePath !== undefined && existsSync(deps.filePath)) {
-    try {
-      const raw = readFileSync(deps.filePath)
-      const text = raw.toString('utf8')
-      if (Buffer.from(text, 'utf8').equals(raw)) {
-        const parsed: unknown = JSON.parse(text)
-        if (isRecord(parsed) && isRecord(parsed.pending)) {
-          for (const [mRef, list] of Object.entries(parsed.pending)) {
-            if (Array.isArray(list)) {
-              pending.set(mRef, list.filter((x): x is InputSelectedView => isRecord(x) && (x.kind === 'skill' || x.kind === 'plugin') && typeof x.ref === 'string'))
-            }
-          }
-        }
+  const persisted = readJsonObjectWithCorruptBackup(deps.filePath)
+  if (persisted !== null && isRecord(persisted.pending)) {
+    for (const [mRef, list] of Object.entries(persisted.pending)) {
+      if (Array.isArray(list)) {
+        pending.set(mRef, list.filter((x): x is InputSelectedView => isRecord(x) && (x.kind === 'skill' || x.kind === 'plugin') && typeof x.ref === 'string'))
       }
-    } catch {
-      try { renameSync(deps.filePath, `${deps.filePath}.corrupt-${randomUUID()}`) } catch {}
     }
   }
   const persist = (): boolean => {

@@ -351,22 +351,21 @@ function fileSig(filePath: string): string {
 }
 
 export function readQoderDomainStoreCounts(paths: SagePaths): Readonly<Record<string, number>> {
-  const trackedFiles = [
-    join(paths.root, DATA_FILES.sessionsBriefs),
-    join(paths.root, DATA_FILES.mattersSpecs),
-    join(paths.root, DATA_FILES.mattersOutcomes),
-    join(paths.root, DATA_FILES.mattersGoals),
-    join(paths.root, DATA_FILES.automationsSchedules),
-    join(paths.root, DATA_FILES.mattersFlowRuns),
-    join(paths.root, DATA_FILES.mattersReviews),
-    join(paths.root, 'knowledge', 'dreams', 'dreams.json'),
-    join(paths.root, 'audit', 'audit-log.jsonl'),
-    join(paths.root, DATA_FILES.analyticsMetrics),
+  const arrayEntries: readonly (readonly [string, string])[] = [
+    ['briefs', join(paths.root, DATA_FILES.sessionsBriefs)],
+    ['specs', join(paths.root, DATA_FILES.mattersSpecs)],
+    ['outcomes', join(paths.root, DATA_FILES.mattersOutcomes)],
+    ['goals', join(paths.root, DATA_FILES.mattersGoals)],
+    ['schedules', join(paths.root, DATA_FILES.automationsSchedules)],
+    ['flowRuns', join(paths.root, DATA_FILES.mattersFlowRuns)],
+    ['reviews', join(paths.root, DATA_FILES.mattersReviews)],
+    ['dreams', join(paths.root, 'knowledge', 'dreams', 'dreams.json')],
   ]
-  const sig = trackedFiles.map(fileSig).join('|')
+  const auditPath = join(paths.root, 'audit', 'audit-log.jsonl')
+  const metricsPath = join(paths.root, DATA_FILES.analyticsMetrics)
+  const sig = [...arrayEntries.map(([, file]) => file), auditPath, metricsPath].map(fileSig).join('|')
   const cached = domainStoreCountsCache.get(paths.root)
   if (cached !== undefined && cached.sig === sig) return cached.counts
-  const metricsPath = join(paths.root, DATA_FILES.analyticsMetrics)
   let metricsIndicators = 0
   if (existsSync(metricsPath)) {
     try {
@@ -374,18 +373,8 @@ export function readQoderDomainStoreCounts(paths: SagePaths): Readonly<Record<st
       metricsIndicators = Array.isArray(m.indicators) ? m.indicators.length : 0
     } catch {}
   }
-  const result: Readonly<Record<string, number>> = {
-    briefs: readJsonArrayWithCorruptBackup(join(paths.root, DATA_FILES.sessionsBriefs)).length,
-    specs: readJsonArrayWithCorruptBackup(join(paths.root, DATA_FILES.mattersSpecs)).length,
-    outcomes: readJsonArrayWithCorruptBackup(join(paths.root, DATA_FILES.mattersOutcomes)).length,
-    goals: readJsonArrayWithCorruptBackup(join(paths.root, DATA_FILES.mattersGoals)).length,
-    schedules: readJsonArrayWithCorruptBackup(join(paths.root, DATA_FILES.automationsSchedules)).length,
-    flowRuns: readJsonArrayWithCorruptBackup(join(paths.root, DATA_FILES.mattersFlowRuns)).length,
-    reviews: readJsonArrayWithCorruptBackup(join(paths.root, DATA_FILES.mattersReviews)).length,
-    dreams: readJsonArrayWithCorruptBackup(join(paths.root, 'knowledge', 'dreams', 'dreams.json')).length,
-    auditEvents: readZeroContentAuditLog(paths).length,
-    metricsIndicators,
-  }
-  domainStoreCountsCache.set(paths.root, { sig, counts: result })
-  return result
+  const counts: Record<string, number> = { auditEvents: readZeroContentAuditLog(paths).length, metricsIndicators }
+  for (const [key, file] of arrayEntries) counts[key] = readJsonArrayWithCorruptBackup(file).length
+  domainStoreCountsCache.set(paths.root, { sig, counts })
+  return counts
 }

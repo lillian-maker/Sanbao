@@ -1,6 +1,4 @@
-import { randomUUID } from "node:crypto"
-import { existsSync, readFileSync, renameSync } from "node:fs"
-import { writeAtomicJson0600 } from '../../persistence/atomic-json-store.js'
+import { readJsonObjectWithCorruptBackup, writeAtomicJson0600 } from '../../persistence/atomic-json-store.js'
 /** Ticket 048 (US-223/224): the feedback entry — user text + structured diagnostics only.
  *
  * The rules the ticket names:
@@ -63,27 +61,17 @@ function bounded(value: unknown, max: number): string | null {
 export function createFeedback(deps: FeedbackDeps): FeedbackStore {
   const receipts: FeedbackReceiptView[] = []
   const submissions: FeedbackPayload[] = []
-  if (deps.filePath !== undefined && existsSync(deps.filePath)) {
-    try {
-      const raw = readFileSync(deps.filePath)
-      const text = raw.toString('utf8')
-      if (Buffer.from(text, 'utf8').equals(raw)) {
-        const parsed: unknown = JSON.parse(text)
-        if (isRecord(parsed)) {
-          if (Array.isArray(parsed.receipts)) {
-            for (const r of parsed.receipts as FeedbackReceiptView[]) {
-              if (r && typeof r.state === 'string') receipts.push(r)
-            }
-          }
-          if (Array.isArray(parsed.submissions)) {
-            for (const s of parsed.submissions as FeedbackPayload[]) {
-              if (s && typeof s.requestId === 'string') submissions.push(s)
-            }
-          }
-        }
+  const persisted = readJsonObjectWithCorruptBackup(deps.filePath)
+  if (persisted !== null) {
+    if (Array.isArray(persisted.receipts)) {
+      for (const r of persisted.receipts as FeedbackReceiptView[]) {
+        if (r && typeof r.state === 'string') receipts.push(r)
       }
-    } catch {
-      try { renameSync(deps.filePath, `${deps.filePath}.corrupt-${randomUUID()}`) } catch {}
+    }
+    if (Array.isArray(persisted.submissions)) {
+      for (const s of persisted.submissions as FeedbackPayload[]) {
+        if (s && typeof s.requestId === 'string') submissions.push(s)
+      }
     }
   }
   const persist = (): boolean => {

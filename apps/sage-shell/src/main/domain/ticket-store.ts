@@ -14,15 +14,13 @@
  * `null` from `read` is the named unavailable state, matching the automation
  * store's convention: a corrupt or oversized document is never read as empty.
  */
-import {  } from 'node:crypto'
-import { existsSync, readFileSync, statSync } from 'node:fs'
 import { writeAtomicBytes0600 } from '../../persistence/atomic-json-store.js'
 import { join } from 'node:path'
 
 import type { DomainTicket } from './types.js'
 
-import { createDeviceSealer } from '../matter/draft-store.js'
-import { isRecord } from '../../base/record.js'
+import { createDeviceSealer, readSealedDocument } from '../matter/draft-store.js'
+import { isRecord, parseArrayStrict } from '../../base/record.js'
 
 const STORE_VERSION = 'sage.domain.tickets.v1'
 const MAX_FILE_BYTES = 512 * 1024
@@ -143,18 +141,6 @@ export function createDomainTicketStore(deps: DomainTicketStoreDeps): DomainTick
   const directory = join(deps.file, '..')
   const sealer = createDeviceSealer({ keyFile: join(directory, '.device-key'), directory, randomKey: deps.randomKey })
 
-  const readDocument = (): Record<string, unknown> | null => {
-    if (!existsSync(deps.file)) return Object.freeze({})
-    try {
-      if (statSync(deps.file).size > MAX_FILE_BYTES) return null
-      const opened = sealer.open(readFileSync(deps.file))
-      if (!isRecord(opened) || opened.schemaVersion !== STORE_VERSION) return null
-      return opened
-    } catch {
-      return null
-    }
-  }
-
   const writeDocument = (body: Record<string, unknown>): boolean => {
     try {
       return writeAtomicBytes0600(deps.file, sealer.seal({ schemaVersion: STORE_VERSION, ...body })).ok
@@ -164,16 +150,11 @@ export function createDomainTicketStore(deps: DomainTicketStoreDeps): DomainTick
   }
 
   const read = (): DomainTicketLedger | null => {
-    const document = readDocument()
-    if (document === null) return null
-    const ticketsRaw = document.tickets ?? []
-    if (!Array.isArray(ticketsRaw)) return null
-    const tickets: DomainTicket[] = []
-    for (const entry of ticketsRaw) {
-      const ticket = parseTicket(entry)
-      if (ticket === null) return null
-      tickets.push(ticket)
-    }
+    const opened = readSealedDocument(deps.file, sealer, STORE_VERSION, MAX_FILE_BYTES)
+    if (opened === null) return null
+    const document = opened === 'absent' ? {} : opened
+    const tickets = parseArrayStrict(document.tickets ?? [], parseTicket)
+    if (tickets === null) return null
     const keysRaw = document.processedKeys ?? []
     if (!Array.isArray(keysRaw) || keysRaw.some(key => typeof key !== 'string')) return null
     return { tickets, processedKeys: keysRaw as string[] }

@@ -1,6 +1,4 @@
-import { randomUUID } from "node:crypto"
-import { existsSync, readFileSync, renameSync } from "node:fs"
-import { writeAtomicJson0600 } from '../../persistence/atomic-json-store.js'
+import { readJsonObjectWithCorruptBackup, writeAtomicJson0600 } from '../../persistence/atomic-json-store.js'
 /** A2-5 (Figma 回复菜单「标为重要」): a per-matter set of flagged message keys.
  *
  * The flag is a durable user annotation, not a message rewrite: keys are composed here from a
@@ -52,22 +50,12 @@ export function messageFlagKey(kind: MessageFlagKind, ref: string): string | nul
 
 export function createMessageFlags(deps: MessageFlagsDeps): MessageFlagsStore {
   const flags = new Map<string, string[]>()
-  if (deps.filePath !== undefined && existsSync(deps.filePath)) {
-    try {
-      const raw = readFileSync(deps.filePath)
-      const text = raw.toString('utf8')
-      if (Buffer.from(text, 'utf8').equals(raw)) {
-        const parsed: unknown = JSON.parse(text)
-        if (isRecord(parsed) && isRecord(parsed.flags)) {
-          for (const [mRef, list] of Object.entries(parsed.flags)) {
-            if (Array.isArray(list)) {
-              flags.set(mRef, list.filter((x): x is string => typeof x === 'string' && x.length <= MAX_REF_CHARS + 2).slice(0, MAX_FLAGS_PER_MATTER))
-            }
-          }
-        }
+  const persisted = readJsonObjectWithCorruptBackup(deps.filePath)
+  if (persisted !== null && isRecord(persisted.flags)) {
+    for (const [mRef, list] of Object.entries(persisted.flags)) {
+      if (Array.isArray(list)) {
+        flags.set(mRef, list.filter((x): x is string => typeof x === 'string' && x.length <= MAX_REF_CHARS + 2).slice(0, MAX_FLAGS_PER_MATTER))
       }
-    } catch {
-      try { renameSync(deps.filePath, `${deps.filePath}.corrupt-${randomUUID()}`) } catch {}
     }
   }
   const persist = (): boolean => {

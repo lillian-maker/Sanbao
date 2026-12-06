@@ -3,7 +3,8 @@ import { readdirSync, statSync, writeFileSync } from 'node:fs'
 import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+import { useCleanupStack } from './support/test-cleanup.js'
 
 import { createActionConfirmationStore } from '../src/appservice/action-confirmations.js'
 import { createDraftStore, type DraftStore } from '../src/main/matter/draft-store.js'
@@ -21,15 +22,7 @@ import { withProjectionReadTestAdmission } from './support/projection-read-test-
  * read or written at all.
  */
 
-const cleanups: Array<() => Promise<void>> = []
-
-afterEach(async () => {
-  let cleanup = cleanups.pop()
-  while (cleanup !== undefined) {
-    await cleanup()
-    cleanup = cleanups.pop()
-  }
-})
+const cleanups = useCleanupStack()
 
 async function freshStore(): Promise<{ store: DraftStore, dir: string }> {
   const dir = await mkdtemp(join(tmpdir(), 'sage-draft-'))

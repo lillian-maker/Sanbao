@@ -10,7 +10,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { useCleanupStack } from './support/test-cleanup.js'
 
 import { createSageAppServiceProviders } from '../src/main/app-service.js'
 import {
@@ -49,15 +50,7 @@ const observation = { descriptor: reobs.descriptor, evidence: reobs.evidence }
 /** Inside the real evidence window of the v2 re-observation (2026-10-10T14:58:57.454Z). */
 const EVALUATED_AT = '2026-10-10T08:26:30.000Z'
 
-const cleanups: Array<() => Promise<void>> = []
-
-afterEach(async () => {
-  let cleanup = cleanups.pop()
-  while (cleanup !== undefined) {
-    await cleanup()
-    cleanup = cleanups.pop()
-  }
-})
+const cleanups = useCleanupStack()
 
 function realEntry() {
   const bundle = loadSessionPromptRequirementBundle()

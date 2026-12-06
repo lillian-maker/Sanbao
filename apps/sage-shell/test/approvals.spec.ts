@@ -2,7 +2,8 @@ import { randomBytes } from 'node:crypto'
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
+import { useCleanupStack } from './support/test-cleanup.js'
 
 import { createUnavailableFirstService } from '../src/appservice/composition.js'
 import { handleSageServiceRequest } from '../src/appservice/route-skeleton.js'
@@ -19,15 +20,7 @@ import { createApprovals, type ApprovalsDeps } from '../src/main/session/approva
  * and nothing here ever converts a lapse into a grant.
  */
 
-const cleanups: Array<() => Promise<void>> = []
-
-afterEach(async () => {
-  let cleanup = cleanups.pop()
-  while (cleanup !== undefined) {
-    await cleanup()
-    cleanup = cleanups.pop()
-  }
-})
+const cleanups = useCleanupStack()
 
 async function harness(options: { readonly sessions?: Record<string, string>, readonly paused?: boolean, readonly corruptBindings?: boolean, readonly onNewPending?: (event: { readonly matterRef: string, readonly requestId: string, readonly toolName: string, readonly reason: string | null }) => void, readonly onGrantScopes?: ApprovalsDeps['onGrantScopes'], readonly grants?: import('../src/main/authority/approval-grants.js').ApprovalGrantStore, readonly workspaceRootOf?: (matterRef: string) => string | undefined } = {}) {
   const dir = await mkdtemp(join(tmpdir(), 'sage-approvals-'))

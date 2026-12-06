@@ -2,7 +2,8 @@ import { readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { mkdir, mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
+import { useCleanupStack } from './support/test-cleanup.js'
 
 import { createSideChats } from '../src/main/session/side-chats.js'
 
@@ -14,14 +15,7 @@ import { createSideChats } from '../src/main/session/side-chats.js'
  * file refuses rather than fabricating history.
  */
 
-const cleanups: Array<() => Promise<void>> = []
-afterEach(async () => {
-  let cleanup = cleanups.pop()
-  while (cleanup !== undefined) {
-    await cleanup()
-    cleanup = cleanups.pop()
-  }
-})
+const cleanups = useCleanupStack()
 
 function store(bridge: (endpoint: string, payload?: readonly unknown[]) => Promise<unknown>, over: Record<string, unknown> = {}) {
   const calls: Array<{ readonly endpoint: string, readonly payload: readonly unknown[] }> = []

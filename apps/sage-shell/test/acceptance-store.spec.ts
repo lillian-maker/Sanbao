@@ -2,7 +2,8 @@ import { mkdtemp, rm, writeFile, mkdir } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { randomBytes } from 'node:crypto'
-import { afterEach, describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
+import { useCleanupStack } from './support/test-cleanup.js'
 
 import { createAcceptanceStore } from '../src/main/matter/acceptance-store.js'
 
@@ -15,14 +16,7 @@ import { createAcceptanceStore } from '../src/main/matter/acceptance-store.js'
  * after the lock, and an unreadable ledger answering `unavailable` instead of an empty read.
  */
 
-const cleanups: Array<() => Promise<void>> = []
-afterEach(async () => {
-  let cleanup = cleanups.pop()
-  while (cleanup !== undefined) {
-    await cleanup()
-    cleanup = cleanups.pop()
-  }
-})
+const cleanups = useCleanupStack()
 
 async function harness() {
   const dir = await mkdtemp(join(tmpdir(), 'sage-acceptance-store-'))

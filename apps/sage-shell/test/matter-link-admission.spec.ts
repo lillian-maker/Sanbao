@@ -2,7 +2,8 @@ import { appendFileSync, readFileSync } from 'node:fs'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+import { useCleanupStack } from './support/test-cleanup.js'
 
 import { createMatterLinkAdmission, type MatterLinkAdmissionPorts } from '../src/main/matter/matter-link-admission.js'
 import { createMatterLinkStore, type MatterLinkStore } from '../src/main/matter/matter-workspace-links.js'
@@ -60,15 +61,7 @@ function harness(overrides: Partial<Pick<MatterLinkAdmissionPorts, 'readLinks' |
   }
 }
 
-const cleanups: Array<() => Promise<void>> = []
-
-afterEach(async () => {
-  let cleanup = cleanups.pop()
-  while (cleanup !== undefined) {
-    await cleanup()
-    cleanup = cleanups.pop()
-  }
-})
+const cleanups = useCleanupStack()
 
 async function freshLinkStore() {
   const dir = await mkdtemp(join(tmpdir(), 'sage-matter-links-'))

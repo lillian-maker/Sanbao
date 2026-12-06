@@ -2,7 +2,8 @@ import { mkdir, mkdtemp, realpath, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 
-import { afterEach, describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
+import { useCleanupStack } from './support/test-cleanup.js'
 
 import { createBusinessMatter, enterEvidence, type BusinessMatter } from '../src/domain/business-matter.js'
 import { encodeBusinessMatterEvents } from '../src/domain/business-matter-codec.js'
@@ -13,15 +14,7 @@ import {
 import { resolveSagePaths } from '../src/profile/paths.js'
 import { createRevisionDigestReader } from '../src/main/runtime/revision-digest-reader.js'
 
-const cleanups: Array<() => void | Promise<void>> = []
-
-afterEach(async () => {
-  let cleanup = cleanups.pop()
-  while (cleanup !== undefined) {
-    await cleanup()
-    cleanup = cleanups.pop()
-  }
-})
+const cleanups = useCleanupStack()
 
 async function temporaryStoreRoot(name = 'reader'): Promise<string> {
   const container = await mkdtemp(join(

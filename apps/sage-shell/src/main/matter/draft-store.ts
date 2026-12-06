@@ -18,6 +18,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSy
 import { writeAtomicBytes0600 } from '../../persistence/atomic-json-store.js'
 import { join } from 'node:path'
 import { isDeviceDraftId } from '../../appservice/draft-custody-admission.js'
+import { isRecord } from '../../base/record.js'
 
 const FILE_VERSION = 1
 const KEY_BYTES = 32
@@ -201,6 +202,23 @@ function intentDigestOf(request: DraftConversionRequest): string {
 export interface DeviceSealer {
   readonly seal: (value: unknown) => Buffer
   readonly open: (bytes: Buffer) => unknown
+}
+
+/** Read and verify one device-sealed JSON document: `'absent'` if missing, `null` on size/decrypt/schema failure. */
+export function readSealedDocument(
+  file: string,
+  sealer: DeviceSealer,
+  schemaVersion: string,
+  maxBytes: number,
+): Record<string, unknown> | 'absent' | null {
+  if (!existsSync(file)) return 'absent'
+  try {
+    if (statSync(file).size > maxBytes) return null
+    const opened = sealer.open(readFileSync(file))
+    return isRecord(opened) && opened.schemaVersion === schemaVersion ? opened : null
+  } catch {
+    return null
+  }
 }
 
 export function createDeviceSealer(input: { readonly keyFile: string, readonly directory: string, readonly randomKey: () => Buffer }): DeviceSealer {

@@ -4,20 +4,13 @@ import { mkdtemp, realpath, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-import { afterEach, describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
+import { useCleanupStack } from './support/test-cleanup.js'
 
 import { createPendingInputs } from '../src/main/session/pending-inputs.js'
 import { createSessionChannel } from '../src/main/session/session-channel.js'
 
-const cleanups: Array<() => Promise<void>> = []
-
-afterEach(async () => {
-  let cleanup = cleanups.pop()
-  while (cleanup !== undefined) {
-    await cleanup()
-    cleanup = cleanups.pop()
-  }
-})
+const cleanups = useCleanupStack()
 
 async function fixture(onCreate?: () => void) {
   const root = await mkdtemp(join(await realpath(tmpdir()), 'sage-session-bindings-'))

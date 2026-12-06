@@ -6,8 +6,6 @@
  * ledger holds records only; the unread count is computed from `readAt` on every read, so a
  * stored counter can never drift from the list the user sees.
  */
-import {  } from 'node:crypto'
-import { existsSync, readFileSync, statSync } from 'node:fs'
 import { writeAtomicBytes0600 } from '../../persistence/atomic-json-store.js'
 import { join } from 'node:path'
 
@@ -20,8 +18,8 @@ import {
   type NotificationWriteRequest,
 } from '../../appservice/contracts.js'
 
-import { createDeviceSealer } from '../matter/draft-store.js'
-import { isRecord } from '../../base/record.js'
+import { createDeviceSealer, readSealedDocument } from '../matter/draft-store.js'
+import { isRecord, parseArrayStrict } from '../../base/record.js'
 
 const FILE_VERSION = 'sage.notifications.v1'
 // Hard cap from the R10 ticket: 500 records. When the ledger overflows, the oldest entries by
@@ -84,22 +82,9 @@ export function createNotificationStore(deps: NotificationStoreDeps): Notificati
 
   /** `null` is the named unavailable state: every non-absent failure folds here, never to empty. */
   const read = (): readonly NotificationRecord[] | null => {
-    if (!existsSync(deps.file)) return []
-    try {
-      if (statSync(deps.file).size > MAX_FILE_BYTES) return null
-      const opened = sealer.open(readFileSync(deps.file))
-      if (!isRecord(opened) || opened.schemaVersion !== FILE_VERSION) return null
-      if (!Array.isArray(opened.items)) return null
-      const items: NotificationRecord[] = []
-      for (const entry of opened.items) {
-        const record = parseRecord(entry)
-        if (record === null) return null
-        items.push(record)
-      }
-      return items
-    } catch {
-      return null
-    }
+    const opened = readSealedDocument(deps.file, sealer, FILE_VERSION, MAX_FILE_BYTES)
+    if (opened === 'absent') return []
+    return opened === null ? null : parseArrayStrict(opened.items, parseRecord)
   }
 
   const write = (items: readonly NotificationRecord[]): boolean => {

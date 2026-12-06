@@ -14,7 +14,7 @@ import { parseDesktopSession, type DesktopSession } from '../session/session.js'
 import type { DesktopExpertRoster } from '../experts/expert-runtime-state.js'
 import { parseEditDraftSlot, type DesktopEditDraftSlot } from '../composer/edit-drafts.js'
 import { parseDesktopAttachmentStatus, type DesktopAttachmentStatus } from '../composer/attachments.js'
-import { isRecord } from '../../../../base/record.js'
+import { isNonEmptyString, isRecord, isSafeCount, parseArrayStrict } from '../../../../base/record.js'
 
 export type DesktopRead =
   | { readonly kind: 'blocked'; readonly code: string }
@@ -399,14 +399,6 @@ const RUNTIME_MESSAGES = {
   unavailable: '运行时不可用。',
 } as const
 
-function safeCount(value: unknown): value is number {
-  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0
-}
-
-function generation(value: unknown): value is number {
-  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0
-}
-
 // T03 slot parsers: each validates the full contracts shape field by field and returns null for
 // any deviation — the slot is then omitted from the read instead of failing the whole projection.
 const WORKSPACE_REASONS = new Set([
@@ -422,9 +414,9 @@ function parseWorkspaceEntry(value: unknown): DesktopWorkspaceEntry | null {
   const icon = optional(value.icon)
   const color = optional(value.color)
   const description = optional(value.description)
-  return typeof workspaceId === 'string' && workspaceId.length > 0 && typeof path === 'string'
+  return isNonEmptyString(workspaceId) && typeof path === 'string'
     && typeof title === 'string' && typeof createdAt === 'string' && typeof updatedAt === 'string'
-    && safeCount(sessionCount)
+    && isSafeCount(sessionCount)
     ? {
       workspaceId, path, title, sessionCount, createdAt, updatedAt,
       ...(icon === undefined ? {} : { icon }),
@@ -439,15 +431,10 @@ function parseWorkspaces(value: unknown): DesktopWorkspaceList | null {
   const { state, reason, entries, order, archivedSessions, frames, unapplied } = value
   if (state !== 'read' && state !== 'unavailable') return null
   if (reason !== null && (typeof reason !== 'string' || !WORKSPACE_REASONS.has(reason))) return null
-  if (!Array.isArray(entries) || !Array.isArray(order) || !order.every(id => typeof id === 'string')) return null
-  if (!safeCount(archivedSessions) || !safeCount(frames) || !safeCount(unapplied)) return null
-  const parsed: DesktopWorkspaceEntry[] = []
-  for (const candidate of entries) {
-    const parsedEntry = parseWorkspaceEntry(candidate)
-    if (parsedEntry === null) return null
-    parsed.push(parsedEntry)
-  }
-  return { state, reason, entries: parsed, order: order as readonly string[], archivedSessions, frames, unapplied }
+  if (!Array.isArray(order) || !order.every(id => typeof id === 'string')) return null
+  if (!isSafeCount(archivedSessions) || !isSafeCount(frames) || !isSafeCount(unapplied)) return null
+  const parsed = parseArrayStrict(entries, parseWorkspaceEntry)
+  return parsed === null ? null : { state, reason, entries: parsed, order: order as readonly string[], archivedSessions, frames, unapplied }
 }
 
 const LINK_ACTIONS = new Set(['linked', 'unlinked', 'default-set', 'default-cleared'])
@@ -472,15 +459,10 @@ function isTrailRecord(value: unknown): boolean {
 function parseMatterLinks(value: unknown): DesktopMatterLinks | null {
   if (!isRecord(value)) return null
   const { state, links, trail } = value
-  if ((state !== 'read' && state !== 'unavailable') || !Array.isArray(links) || !Array.isArray(trail)) return null
-  const parsed: DesktopMatterLink[] = []
-  for (const candidate of links) {
-    const parsedLink = parseMatterLink(candidate)
-    if (parsedLink === null) return null
-    parsed.push(parsedLink)
-  }
-  if (!trail.every(isTrailRecord)) return null
-  const code = typeof value.code === 'string' && value.code !== '' ? value.code : null
+  if ((state !== 'read' && state !== 'unavailable') || !Array.isArray(trail) || !trail.every(isTrailRecord)) return null
+  const parsed = parseArrayStrict(links, parseMatterLink)
+  if (parsed === null) return null
+  const code = isNonEmptyString(value.code) ? value.code : null
   return { state, ...(code === null ? {} : { code }), links: parsed }
 }
 
@@ -561,11 +543,10 @@ function parseActiveContext(value: unknown): DesktopActiveContext | null {
   if (!isRecord(value)) return null
   const { state, contextGeneration, matterId, revisionId, workspaceRef, frameGeneration } = value
   if (state === 'unavailable') return contextGeneration === null ? { state, contextGeneration: null } : null
-  if (!generation(contextGeneration)) return null
+  if (!isSafeCount(contextGeneration)) return null
   if (state === 'inactive') return { state, contextGeneration }
-  if (state !== 'active' || typeof matterId !== 'string' || matterId.length === 0
-    || typeof revisionId !== 'string' || revisionId.length === 0
-    || typeof workspaceRef !== 'string' || workspaceRef.length === 0 || !generation(frameGeneration)) return null
+  if (state !== 'active' || !isNonEmptyString(matterId) || !isNonEmptyString(revisionId)
+    || !isNonEmptyString(workspaceRef) || !isSafeCount(frameGeneration)) return null
   return { state, contextGeneration, matterId, revisionId, workspaceRef, frameGeneration }
 }
 
@@ -595,29 +576,16 @@ function parseInputPlugin(value: unknown): DesktopInputPlugin | null {
 
 function parseInputSelections(value: unknown): DesktopInputSelections | null {
   if (!isRecord(value) || (value.state !== 'read' && value.state !== 'unavailable')) return null
-  if (!Array.isArray(value.skills) || !Array.isArray(value.plugins) || !Array.isArray(value.selected)) return null
   if ((value.skillsNote !== null && typeof value.skillsNote !== 'string')
     || (value.pluginsNote !== null && typeof value.pluginsNote !== 'string')
     || (value.code !== null && typeof value.code !== 'string')
     || (value.at !== null && typeof value.at !== 'string')) return null
-  const skills: DesktopInputSkill[] = []
-  for (const candidate of value.skills) {
-    const skill = parseInputSkill(candidate)
-    if (skill === null) return null
-    skills.push(skill)
-  }
-  const plugins: DesktopInputPlugin[] = []
-  for (const candidate of value.plugins) {
-    const plugin = parseInputPlugin(candidate)
-    if (plugin === null) return null
-    plugins.push(plugin)
-  }
-  const selected: DesktopInputSelected[] = []
-  for (const candidate of value.selected) {
-    if (!isRecord(candidate) || (candidate.kind !== 'skill' && candidate.kind !== 'plugin') || typeof candidate.ref !== 'string' || candidate.ref === '') return null
-    selected.push({ kind: candidate.kind, ref: candidate.ref })
-  }
-  const strList = (raw: unknown): readonly string[] | undefined => Array.isArray(raw) ? raw.filter((id): id is string => typeof id === 'string' && id !== '') : undefined
+  const skills = parseArrayStrict(value.skills, parseInputSkill)
+  const plugins = skills === null ? null : parseArrayStrict(value.plugins, parseInputPlugin)
+  const selected = plugins === null ? null : parseArrayStrict<DesktopInputSelected>(value.selected, (c) =>
+    isRecord(c) && (c.kind === 'skill' || c.kind === 'plugin') && isNonEmptyString(c.ref) ? { kind: c.kind, ref: c.ref } : null)
+  if (skills === null || plugins === null || selected === null) return null
+  const strList = (raw: unknown): readonly string[] | undefined => Array.isArray(raw) ? raw.filter((id): id is string => isNonEmptyString(id)) : undefined
   const selectedKb = strList(value.selectedKnowledgeBaseIds), excludedKb = strList(value.excludedKnowledgeBaseIds)
   const activePresetId = value.activePresetId === null || typeof value.activePresetId === 'string' ? value.activePresetId : undefined
   return {
@@ -652,14 +620,12 @@ function parseSessionPlanMode(value: unknown): DesktopSessionPlanMode | null {
 function parseExpertRoster(value: unknown): DesktopExpertRoster | null {
   if (!isRecord(value) || typeof value.observed !== 'boolean') return null
   if (value.observed !== true) return { observed: false, presets: [] }
-  if (!Array.isArray(value.agentPresets)) return null
-  const presets: { id: string; enabled: boolean }[] = []
-  for (const entry of value.agentPresets) {
+  const presets = parseArrayStrict(value.agentPresets, (entry) => {
     if (!isRecord(entry) || typeof entry.id !== 'string' || !/^[a-z0-9-]{1,64}$/u.test(entry.id)) return null
     if (entry.state !== 'enabled' && entry.state !== 'configured-not-enabled') return null
-    presets.push({ id: entry.id, enabled: entry.state === 'enabled' })
-  }
-  return { observed: true, presets }
+    return { id: entry.id, enabled: entry.state === 'enabled' }
+  })
+  return presets === null ? null : { observed: true, presets }
 }
 
 export function classifyDesktopState(input: unknown): DesktopRead {

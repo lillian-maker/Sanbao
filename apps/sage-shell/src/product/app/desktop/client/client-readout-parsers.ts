@@ -1,14 +1,14 @@
 import { SAGE_REQUEST_TIMEOUT_MS } from '../../../contracts.js'
 import type { DesktopArtifactCard, DesktopArtifactPreview, DesktopArtifacts, DesktopMatterAdmin, DesktopMatterList, DesktopMatterListItem, DesktopMatterTrigger, DesktopOnboarding, DesktopPlaybookRun, DesktopPlaybookRunStep, DesktopPlaybooks, DesktopReviewFinding, DesktopReviewReport, DesktopReviews, DesktopRunMonitor, DesktopSettingsLeaf, DesktopUsage, DesktopUsageTokens } from './client.js'
-import { isRecord } from '../../../../base/record.js'
+import { isNonEmptyString, isRecord, isSafeCount, isValidDateString, parseArrayStrict } from '../../../../base/record.js'
 import { parseKnowledgeBase, parseReadoutKnowledge, type DesktopKnowledgeBase, type DesktopReadoutKnowledge, type DesktopRepoWikiProject } from './client-knowledge-parser.js'
 
 export { parseKnowledgeBase, parseReadoutKnowledge }
 export type { DesktopKnowledgeBase, DesktopReadoutKnowledge, DesktopRepoWikiProject }
 
-function safeCount(value: unknown): value is number {
-  return typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= Number.MAX_SAFE_INTEGER
-}
+const nonEmptyOrNull = (value: unknown): string | null => (isNonEmptyString(value) ? value : null)
+const parseUnavailableReason = (input: Record<string, unknown>): { readonly state: 'unavailable'; readonly reason: string } | null =>
+  isNonEmptyString(input.reason) ? { state: 'unavailable', reason: input.reason } : null
 
 export interface DesktopReadoutBuildStamp {
   readonly distribution: string
@@ -30,28 +30,18 @@ export interface DesktopReadoutDiagnostics {
 
 export function parseReadoutDiagnostics(value: unknown): DesktopReadoutDiagnostics | null {
   if (!isRecord(value)) return null
-  const appVersion = typeof value.appVersion === 'string' && value.appVersion !== '' ? value.appVersion : null
-  const dataRoot = typeof value.dataRoot === 'string' && value.dataRoot !== '' ? value.dataRoot : null
-  const buildValue = value.build
-  const build = isRecord(buildValue)
-    && typeof buildValue.distribution === 'string' && buildValue.distribution !== ''
-    && typeof buildValue.trialBuild === 'boolean'
-    && typeof buildValue.signingMode === 'string' && buildValue.signingMode !== ''
-    && typeof buildValue.notarized === 'boolean'
-    ? {
-        distribution: buildValue.distribution,
-        trialBuild: buildValue.trialBuild,
-        signingMode: buildValue.signingMode,
-        notarized: buildValue.notarized,
-      }
+  const appVersion = nonEmptyOrNull(value.appVersion)
+  const dataRoot = nonEmptyOrNull(value.dataRoot)
+  const b = value.build
+  const build = isRecord(b) && isNonEmptyString(b.distribution) && typeof b.trialBuild === 'boolean'
+    && isNonEmptyString(b.signingMode) && typeof b.notarized === 'boolean'
+    ? { distribution: b.distribution, trialBuild: b.trialBuild, signingMode: b.signingMode, notarized: b.notarized }
     : null
-  const harnessVersion = typeof value.harnessVersion === 'string' && value.harnessVersion !== '' ? value.harnessVersion : null
-  const protocolVersion = typeof value.protocolVersion === 'string' && value.protocolVersion !== '' ? value.protocolVersion : null
-  const profileGeneration = typeof value.profileGeneration === 'string' && value.profileGeneration !== '' ? value.profileGeneration : null
-  const manifestSha256Short = typeof value.manifestSha256Short === 'string' && value.manifestSha256Short !== '' ? value.manifestSha256Short : null
+  const harnessVersion = nonEmptyOrNull(value.harnessVersion)
+  const protocolVersion = nonEmptyOrNull(value.protocolVersion)
+  const profileGeneration = nonEmptyOrNull(value.profileGeneration)
+  const manifestSha256Short = nonEmptyOrNull(value.manifestSha256Short)
   const manifestVerified = value.manifestVerified === true
-  // Shell facts (version, build stamp, data root) stand on their own: an unbooted host still
-  // leaves a truthful About pane.
   if (appVersion === null && build === null && dataRoot === null
     && harnessVersion === null && protocolVersion === null && profileGeneration === null && manifestSha256Short === null && !manifestVerified) {
     return null
@@ -123,12 +113,8 @@ const isCollaborationStatus = (value: unknown): value is CollaborationStatus =>
 const parseCollaborationProject = (input: unknown): DesktopCollaborationProject | null => {
   if (!isRecord(input)) return null
   const { projectId, title, summary, status, createdAt, updatedAt } = input
-  if (typeof projectId !== 'string' || projectId === '') return null
-  if (typeof title !== 'string' || title === '') return null
-  if (typeof summary !== 'string') return null
-  if (!isCollaborationStatus(status)) return null
-  if (typeof createdAt !== 'string' || Number.isNaN(Date.parse(createdAt))) return null
-  if (typeof updatedAt !== 'string' || Number.isNaN(Date.parse(updatedAt))) return null
+  if (!isNonEmptyString(projectId) || !isNonEmptyString(title) || typeof summary !== 'string'
+    || !isCollaborationStatus(status) || !isValidDateString(createdAt) || !isValidDateString(updatedAt)) return null
   return { projectId, title, summary, status, createdAt, updatedAt }
 }
 
@@ -140,14 +126,9 @@ const isDiscussionStatus = (value: unknown): value is DiscussionStatus =>
 const parseCollaborationDiscussion = (input: unknown): DesktopCollaborationDiscussion | null => {
   if (!isRecord(input)) return null
   const { discussionId, title, summary, status, participantCount, messageCount, createdAt, updatedAt } = input
-  if (typeof discussionId !== 'string' || discussionId === '') return null
-  if (typeof title !== 'string' || title === '') return null
-  if (typeof summary !== 'string') return null
-  if (!isDiscussionStatus(status)) return null
-  if (typeof participantCount !== 'number' || !Number.isSafeInteger(participantCount) || participantCount < 0) return null
-  if (typeof messageCount !== 'number' || !Number.isSafeInteger(messageCount) || messageCount < 0) return null
-  if (typeof createdAt !== 'string' || Number.isNaN(Date.parse(createdAt))) return null
-  if (typeof updatedAt !== 'string' || Number.isNaN(Date.parse(updatedAt))) return null
+  if (!isNonEmptyString(discussionId) || !isNonEmptyString(title) || typeof summary !== 'string'
+    || !isDiscussionStatus(status) || !isSafeCount(participantCount) || !isSafeCount(messageCount)
+    || !isValidDateString(createdAt) || !isValidDateString(updatedAt)) return null
   return { discussionId, title, summary, status, participantCount, messageCount, createdAt, updatedAt }
 }
 
@@ -159,70 +140,31 @@ const isWorkItemKind = (value: unknown): value is WorkItemKind =>
 const parseCollaborationWorkItem = (input: unknown): DesktopCollaborationWorkItem | null => {
   if (!isRecord(input)) return null
   const { workItemId, title, summary, kind, meta, createdAt, updatedAt } = input
-  if (typeof workItemId !== 'string' || workItemId === '') return null
-  if (typeof title !== 'string' || title === '') return null
-  if (typeof summary !== 'string') return null
-  if (!isWorkItemKind(kind)) return null
-  if (typeof meta !== 'string') return null
-  if (typeof createdAt !== 'string' || Number.isNaN(Date.parse(createdAt))) return null
-  if (typeof updatedAt !== 'string' || Number.isNaN(Date.parse(updatedAt))) return null
+  if (!isNonEmptyString(workItemId) || !isNonEmptyString(title) || typeof summary !== 'string'
+    || !isWorkItemKind(kind) || typeof meta !== 'string'
+    || !isValidDateString(createdAt) || !isValidDateString(updatedAt)) return null
   return { workItemId, title, summary, kind, meta, createdAt, updatedAt }
 }
 
 const parseCollaborationIssue = (input: unknown): DesktopCollaborationIssue | null => {
   if (!isRecord(input)) return null
   const { issueId, projectId, title, summary, status, createdAt, updatedAt } = input
-  if (typeof issueId !== 'string' || issueId === '') return null
-  if (typeof projectId !== 'string' || projectId === '') return null
-  if (typeof title !== 'string' || title === '') return null
-  if (typeof summary !== 'string') return null
-  if (!isCollaborationStatus(status)) return null
-  if (typeof createdAt !== 'string' || Number.isNaN(Date.parse(createdAt))) return null
-  if (typeof updatedAt !== 'string' || Number.isNaN(Date.parse(updatedAt))) return null
+  if (!isNonEmptyString(issueId) || !isNonEmptyString(projectId) || !isNonEmptyString(title) || typeof summary !== 'string'
+    || !isCollaborationStatus(status) || !isValidDateString(createdAt) || !isValidDateString(updatedAt)) return null
   return { issueId, projectId, title, summary, status, createdAt, updatedAt }
 }
 
 export function parseReadoutCollaboration(input: unknown): DesktopReadoutCollaboration | null {
   if (!isRecord(input)) return null
-  if (input.state === 'unavailable') {
-    return typeof input.reason === 'string' && input.reason !== ''
-      ? { state: 'unavailable', reason: input.reason }
-      : null
-  }
+  if (input.state === 'unavailable') return parseUnavailableReason(input)
   if (input.state !== 'read') return null
-  if (!Array.isArray(input.projects) || !Array.isArray(input.issues)) return null
-  const projects: DesktopCollaborationProject[] = []
-  for (const entry of input.projects) {
-    const project = parseCollaborationProject(entry)
-    if (project === null) return null
-    projects.push(project)
-  }
-  const issues: DesktopCollaborationIssue[] = []
-  for (const entry of input.issues) {
-    const issue = parseCollaborationIssue(entry)
-    if (issue === null) return null
-    issues.push(issue)
-  }
-  // A pre-P08 payload has no discussions key; that is an older document, not damage.
-  const discussions: DesktopCollaborationDiscussion[] = []
-  if (input.discussions !== undefined) {
-    if (!Array.isArray(input.discussions)) return null
-    for (const entry of input.discussions) {
-      const discussion = parseCollaborationDiscussion(entry)
-      if (discussion === null) return null
-      discussions.push(discussion)
-    }
-  }
-  // Same tolerance as discussions: a pre-P09 payload has no workItems key.
-  const workItems: DesktopCollaborationWorkItem[] = []
-  if (input.workItems !== undefined) {
-    if (!Array.isArray(input.workItems)) return null
-    for (const entry of input.workItems) {
-      const workItem = parseCollaborationWorkItem(entry)
-      if (workItem === null) return null
-      workItems.push(workItem)
-    }
-  }
+  const projects = parseArrayStrict(input.projects, parseCollaborationProject)
+  const issues = projects === null ? null : parseArrayStrict(input.issues, parseCollaborationIssue)
+  if (projects === null || issues === null) return null
+  // Pre-P08/P09 payloads may omit discussions/workItems; present-but-malformed still fails closed.
+  const discussions = input.discussions === undefined ? [] : parseArrayStrict(input.discussions, parseCollaborationDiscussion)
+  const workItems = input.workItems === undefined ? [] : parseArrayStrict(input.workItems, parseCollaborationWorkItem)
+  if (discussions === null || workItems === null) return null
   return { state: 'read', projects, issues, discussions, workItems }
 }
 
@@ -260,18 +202,12 @@ export async function postDesktopCollaboration(
 /** ADR-0312: closed-world parse; a malformed list or row omits the whole slot (the page then
  *  shows no leaf region instead of half-read rows). */
 export function parseSettingsLeaves(input: unknown): readonly DesktopSettingsLeaf[] | null {
-  if (!Array.isArray(input)) return null
-  const leaves: DesktopSettingsLeaf[] = []
-  for (const leaf of input) {
-    if (!isRecord(leaf)
-      || typeof leaf.leafId !== 'string' || leaf.leafId === ''
-      || typeof leaf.title !== 'string' || leaf.title === ''
+  return parseArrayStrict(input, (leaf) => {
+    if (!isRecord(leaf) || !isNonEmptyString(leaf.leafId) || !isNonEmptyString(leaf.title)
       || (leaf.state !== 'read' && leaf.state !== 'unavailable')
-      || typeof leaf.source !== 'string' || leaf.source === ''
-      || typeof leaf.note !== 'string') return null
-    leaves.push({ leafId: leaf.leafId, title: leaf.title, state: leaf.state, source: leaf.source, note: leaf.note })
-  }
-  return leaves
+      || !isNonEmptyString(leaf.source) || typeof leaf.note !== 'string') return null
+    return { leafId: leaf.leafId, title: leaf.title, state: leaf.state, source: leaf.source, note: leaf.note }
+  })
 }
 
 /** ADR-0304: tolerant parse — the steps axis is validated; each remaining axis degrades to an
@@ -404,41 +340,22 @@ function quotaOf(input: unknown): { readonly remaining: number, readonly total: 
  *  "the store could not be read" and "you have none" draw different screens. */
 export function parsePlaybooks(input: unknown): DesktopPlaybooks | null {
   if (!isRecord(input) || (input.state !== 'read' && input.state !== 'unavailable')) return null
-  if (input.state === 'unavailable') {
-    return typeof input.reason === 'string' && input.reason !== ''
-      ? { state: 'unavailable', reason: input.reason }
-      : null
-  }
-  const raw = input.playbooks
-  if (!Array.isArray(raw)) return null
-  const playbooks: { playbookRef: string, name: string, savedFrom: 'delivery' | 'orchestration', createdAt: string, steps: { ordinal: number, instruction: string, expertRef: string | null, dependsOn?: readonly number[] }[] }[] = []
-  for (const entry of raw) {
-    if (!isRecord(entry)) return null
-    const { playbookRef, name, savedFrom, createdAt, steps } = entry
-    if (typeof playbookRef !== 'string' || playbookRef === '') return null
-    if (typeof name !== 'string' || name === '') return null
-    if (savedFrom !== 'delivery' && savedFrom !== 'orchestration') return null
-    if (typeof createdAt !== 'string') return null
-    if (!Array.isArray(steps)) return null
-    const parsedSteps: { ordinal: number, instruction: string, expertRef: string | null, dependsOn?: readonly number[] }[] = []
-    for (const step of steps) {
-      if (!isRecord(step)) return null
-      if (typeof step.ordinal !== 'number' || !Number.isSafeInteger(step.ordinal)) return null
-      if (typeof step.instruction !== 'string' || step.instruction === '') return null
-      if (step.expertRef !== null && typeof step.expertRef !== 'string') return null
+  if (input.state === 'unavailable') return parseUnavailableReason(input)
+  const playbooks = parseArrayStrict(input.playbooks, (entry) => {
+    if (!isRecord(entry) || !isNonEmptyString(entry.playbookRef) || !isNonEmptyString(entry.name)
+      || (entry.savedFrom !== 'delivery' && entry.savedFrom !== 'orchestration')
+      || typeof entry.createdAt !== 'string') return null
+    const parsedSteps = parseArrayStrict(entry.steps, (step) => {
+      if (!isRecord(step) || typeof step.ordinal !== 'number' || !Number.isSafeInteger(step.ordinal)
+        || !isNonEmptyString(step.instruction) || (step.expertRef !== null && typeof step.expertRef !== 'string')) return null
       const dependsOn = Array.isArray(step.dependsOn) && step.dependsOn.every((d) => typeof d === 'number' && Number.isSafeInteger(d) && d >= 1)
         ? (step.dependsOn as number[])
         : undefined
-      parsedSteps.push({
-        ordinal: step.ordinal,
-        instruction: step.instruction,
-        expertRef: step.expertRef,
-        ...(dependsOn === undefined ? {} : { dependsOn }),
-      })
-    }
-    playbooks.push({ playbookRef, name, savedFrom, createdAt, steps: parsedSteps })
-  }
-  return { state: 'read', playbooks }
+      return { ordinal: step.ordinal, instruction: step.instruction, expertRef: step.expertRef, ...(dependsOn === undefined ? {} : { dependsOn }) }
+    })
+    return parsedSteps === null ? null : { playbookRef: entry.playbookRef, name: entry.name, savedFrom: entry.savedFrom as 'delivery' | 'orchestration', createdAt: entry.createdAt, steps: parsedSteps }
+  })
+  return playbooks === null ? null : { state: 'read', playbooks }
 }
 
 const DESKTOP_RUN_STEP_STATUSES = ['unrun', 'running', 'succeeded', 'failed', 'skipped'] as const
@@ -488,16 +405,9 @@ export function parsePlaybookRuns(input: unknown): readonly DesktopPlaybookRun[]
  *  null (unknown), and a null field means "the host did not send that one", never zero. */
 export function parseUsageTokens(input: unknown): DesktopUsageTokens | null {
   if (!isRecord(input) || (input.state !== 'read' && input.state !== 'unavailable')) return null
-  if (input.state === 'unavailable') {
-    return typeof input.reason === 'string' && input.reason !== ''
-      ? { state: 'unavailable', reason: input.reason }
-      : null
-  }
-  const tokenCount = (value: unknown): number | null | undefined => {
-    if (value === null) return null
-    if (typeof value !== 'number' || !Number.isFinite(value) || !Number.isSafeInteger(value) || value < 0) return undefined
-    return value
-  }
+  if (input.state === 'unavailable') return parseUnavailableReason(input)
+  const tokenCount = (value: unknown): number | null | undefined =>
+    value === null ? null : (isSafeCount(value) ? value : undefined)
   const pressureTokens = tokenCount(input.pressureTokens)
   const contextWindow = tokenCount(input.contextWindow)
   if (pressureTokens === undefined || contextWindow === undefined) return null
@@ -511,11 +421,7 @@ export function parseUsageTokens(input: unknown): DesktopUsageTokens | null {
  *  reading. */
 export function parseUsage(input: unknown): DesktopUsage | null {
   if (!isRecord(input) || (input.state !== 'read' && input.state !== 'unavailable')) return null
-  if (input.state === 'unavailable') {
-    return typeof input.reason === 'string' && input.reason !== ''
-      ? { state: 'unavailable', reason: input.reason }
-      : null
-  }
+  if (input.state === 'unavailable') return parseUnavailableReason(input)
   const plan = quotaOf(input.plan)
   const resources = quotaOf(input.resources)
   if (plan === null || resources === null || typeof input.readAt !== 'string') return null
@@ -527,14 +433,14 @@ export function parseMatterList(input: unknown): DesktopMatterList | null {
   if (input.code !== null && typeof input.code !== 'string') return null
   if (!Array.isArray(input.items)) return null
   const counts = input.counts
-  if (!isRecord(counts) || !safeCount(counts.action) || !safeCount(counts.inProgress) || !safeCount(counts.acceptance)) return null
+  if (!isRecord(counts) || !isSafeCount(counts.action) || !isSafeCount(counts.inProgress) || !isSafeCount(counts.acceptance)) return null
   const items: DesktopMatterListItem[] = []
   for (const item of input.items) {
-    if (!isRecord(item) || typeof item.itemId !== 'string' || item.itemId === ''
+    if (!isRecord(item) || !isNonEmptyString(item.itemId)
       || (item.matterRef !== null && typeof item.matterRef !== 'string')
       || typeof item.title !== 'string'
       || (item.partition !== 'action' && item.partition !== 'in-progress' && item.partition !== 'acceptance')
-      || !Array.isArray(item.triggers) || !safeCount(item.acceptanceCandidateCount)
+      || !Array.isArray(item.triggers) || !isSafeCount(item.acceptanceCandidateCount)
       || (item.lifecycle !== 'active' && item.lifecycle !== 'archived')
       || typeof item.updatedAt !== 'string') return null
     const triggers: DesktopMatterTrigger[] = []
@@ -588,42 +494,39 @@ export function parseMatterList(input: unknown): DesktopMatterList | null {
 
 export function parseMatterAdmin(input: unknown): DesktopMatterAdmin | null {
   if (!isRecord(input) || (input.state !== 'read' && input.state !== 'unavailable')) return null
-  if (!Array.isArray(input.entries) || !Array.isArray(input.trail)) return null
-  const entries: DesktopMatterAdmin['entries'][number][] = []
-  for (const entry of input.entries) {
-    if (!isRecord(entry) || typeof entry.matterRef !== 'string' || entry.matterRef === ''
-      || typeof entry.archivedAt !== 'string'
+  const entries = parseArrayStrict<DesktopMatterAdmin['entries'][number]>(input.entries, (entry) => {
+    if (!isRecord(entry) || !isNonEmptyString(entry.matterRef) || typeof entry.archivedAt !== 'string'
       || (entry.ground !== 'completed' && entry.ground !== 'stopped')) return null
-    entries.push({ matterRef: entry.matterRef, archivedAt: entry.archivedAt, ground: entry.ground })
-  }
-  const trail: DesktopMatterAdmin['trail'][number][] = []
-  for (const record of input.trail) {
+    return { matterRef: entry.matterRef, archivedAt: entry.archivedAt, ground: entry.ground }
+  })
+  const trail = entries === null ? null : parseArrayStrict<DesktopMatterAdmin['trail'][number]>(input.trail, (record) => {
     if (!isRecord(record) || typeof record.at !== 'string'
       || (record.action !== 'archive' && record.action !== 'restore')
       || typeof record.matterRef !== 'string'
       || (record.ground !== null && record.ground !== 'completed' && record.ground !== 'stopped')) return null
-    trail.push({ at: record.at, action: record.action, matterRef: record.matterRef, ground: record.ground })
-  }
+    return { at: record.at, action: record.action, matterRef: record.matterRef, ground: record.ground }
+  })
+  if (entries === null || trail === null) return null
   let rename: DesktopMatterAdmin['rename'] = null
   if (input.rename !== null && input.rename !== undefined) {
-    const candidate = input.rename
-    if (!isRecord(candidate) || typeof candidate.matterRef !== 'string' || typeof candidate.requested !== 'string'
-      || typeof candidate.effective !== 'string' || typeof candidate.at !== 'string') return null
-    rename = { matterRef: candidate.matterRef, requested: candidate.requested, effective: candidate.effective, at: candidate.at }
+    const c = input.rename
+    if (!isRecord(c) || typeof c.matterRef !== 'string' || typeof c.requested !== 'string'
+      || typeof c.effective !== 'string' || typeof c.at !== 'string') return null
+    rename = { matterRef: c.matterRef, requested: c.requested, effective: c.effective, at: c.at }
   }
   let batch: DesktopMatterAdmin['batch'] = null
   if (input.batch !== null && input.batch !== undefined) {
-    const candidate = input.batch
-    if (!isRecord(candidate) || (candidate.operation !== 'archive' && candidate.operation !== 'restore')
-      || !Array.isArray(candidate.rows) || !safeCount(candidate.okCount) || !safeCount(candidate.refusedCount)) return null
-    const rows: { matterRef: string, outcome: 'ok' | 'refused', code: string | null }[] = []
-    for (const row of candidate.rows) {
+    const c = input.batch
+    if (!isRecord(c) || (c.operation !== 'archive' && c.operation !== 'restore')
+      || !isSafeCount(c.okCount) || !isSafeCount(c.refusedCount)) return null
+    const rows = parseArrayStrict<{ readonly matterRef: string; readonly outcome: 'ok' | 'refused'; readonly code: string | null }>(c.rows, (row) => {
       if (!isRecord(row) || typeof row.matterRef !== 'string'
         || (row.outcome !== 'ok' && row.outcome !== 'refused')
         || (row.code !== null && typeof row.code !== 'string')) return null
-      rows.push({ matterRef: row.matterRef, outcome: row.outcome, code: row.code })
-    }
-    batch = { operation: candidate.operation, rows, okCount: candidate.okCount, refusedCount: candidate.refusedCount }
+      return { matterRef: row.matterRef, outcome: row.outcome, code: row.code }
+    })
+    if (rows === null) return null
+    batch = { operation: c.operation, rows, okCount: c.okCount, refusedCount: c.refusedCount }
   }
   return { state: input.state, entries, trail, rename, batch }
 }
@@ -686,21 +589,10 @@ export function parseReviews(input: unknown): DesktopReviews | null {
   if (input.state === 'unavailable') {
     return { state: 'unavailable', code: typeof input.code === 'string' ? input.code : null }
   }
-  if (input.state !== 'read' || typeof input.capturedAt !== 'string'
-    || !Array.isArray(input.reports) || !Array.isArray(input.findings)) return null
-  const reports: DesktopReviewReport[] = []
-  for (const report of input.reports) {
-    const parsed = parseReviewReport(report)
-    if (parsed === null) return null
-    reports.push(parsed)
-  }
-  const findings: DesktopReviewFinding[] = []
-  for (const finding of input.findings) {
-    const parsed = parseReviewFinding(finding)
-    if (parsed === null) return null
-    findings.push(parsed)
-  }
-  return { state: 'read', capturedAt: input.capturedAt, reports, findings }
+  if (input.state !== 'read' || typeof input.capturedAt !== 'string') return null
+  const reports = parseArrayStrict(input.reports, parseReviewReport)
+  const findings = reports === null ? null : parseArrayStrict(input.findings, parseReviewFinding)
+  return reports !== null && findings !== null ? { state: 'read', capturedAt: input.capturedAt, reports, findings } : null
 }
 
 export interface DesktopLocalTokenLimitAlert {
@@ -767,7 +659,7 @@ export function parseLocalTokenLimits(input: unknown): DesktopLocalTokenLimits |
     }
   }
   if (input.state !== 'read' || (input.status !== 'unset' && input.status !== 'ok' && input.status !== 'exceeded')) return null
-  if (!safeCount(input.dailyTokens) || (input.sessionTokens !== null && !safeCount(input.sessionTokens))) return null
+  if (!isSafeCount(input.dailyTokens) || (input.sessionTokens !== null && !isSafeCount(input.sessionTokens))) return null
   if (!Array.isArray(input.exceededKinds) || !input.exceededKinds.every((k) => k === 'daily' || k === 'session')) return null
   return {
     state: 'read', status: input.status,

@@ -6,7 +6,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+import { useCleanupStack } from './support/test-cleanup.js'
 
 import { handleSageServiceRequest } from '../src/appservice/route-skeleton.js'
 import { createSageAppServiceProviders } from '../src/main/app-service.js'
@@ -27,15 +28,7 @@ const IN_WINDOW = '2026-10-12T00:30:00.000Z'
 /** Before the published effectiveAt — identity still passes, the target must not. */
 const BEFORE_WINDOW = '2026-10-10T00:30:00.000Z'
 
-const cleanups: Array<() => void | Promise<void>> = []
-
-afterEach(async () => {
-  let cleanup = cleanups.pop()
-  while (cleanup !== undefined) {
-    await cleanup()
-    cleanup = cleanups.pop()
-  }
-})
+const cleanups = useCleanupStack()
 
 const vault = {
   status: () => 'signed-out' as const,

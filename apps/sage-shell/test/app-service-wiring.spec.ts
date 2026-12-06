@@ -4,7 +4,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+import { useCleanupStack } from './support/test-cleanup.js'
 
 import { resolveSagePaths } from '../src/profile/paths.js'
 
@@ -37,14 +38,7 @@ function assemble(overrides: Record<string, unknown>) {
 
 const marker = (code: string) => async () => ({ state: 'refused' as const, code })
 
-const cleanups: Array<() => Promise<void>> = []
-afterEach(async () => {
-  let cleanup = cleanups.pop()
-  while (cleanup !== undefined) {
-    await cleanup()
-    cleanup = cleanups.pop()
-  }
-})
+const cleanups = useCleanupStack()
 
 describe('the production assembly forwards every wired family (ticket 033 repair)', () => {
   it('CTX-01B projects and forwards only the explicit main-owned active-context selection', async () => {

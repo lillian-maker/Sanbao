@@ -1,5 +1,5 @@
 import { SAGE_REQUEST_TIMEOUT_MS } from '../../../contracts.js'
-import { isRecord } from '../../../../base/record.js'
+import { isRecord, parseArrayStrict } from '../../../../base/record.js'
 import { identityRefusal } from '../client/client-request.js'
 import { nonEmpty } from '../../../../base/non-empty.js'
 
@@ -223,31 +223,17 @@ export function classifyRunList(input: unknown): DesktopRunOutcome {
   }
   if (input.state === 'no-session') return { kind: 'no-session' }
   if (input.state !== 'read') return { kind: 'refused', code: UNRECOGNISED }
-  if (!Array.isArray(input.runs) || typeof input.hasMore !== 'boolean') {
-    return { kind: 'refused', code: UNRECOGNISED }
-  }
+  if (typeof input.hasMore !== 'boolean') return { kind: 'refused', code: UNRECOGNISED }
   const nextBeforeSeq = intOrNull(input.nextBeforeSeq)
-  if (nextBeforeSeq === undefined) return { kind: 'refused', code: UNRECOGNISED }
-  const runs: DesktopHistoryRun[] = []
-  for (const candidate of input.runs) {
-    const run = parseRun(candidate)
-    if (run === null) return { kind: 'refused', code: UNRECOGNISED }
-    runs.push(run)
-  }
-  return { kind: 'read', runs, hasMore: input.hasMore, nextBeforeSeq }
+  const runs = nextBeforeSeq === undefined ? null : parseArrayStrict(input.runs, parseRun)
+  return runs === null ? { kind: 'refused', code: UNRECOGNISED } : { kind: 'read', runs, hasMore: input.hasMore, nextBeforeSeq: nextBeforeSeq! }
 }
 
 function parseClarification(value: unknown): DesktopRunClarification | null {
-  if (!isRecord(value) || typeof value.question !== 'string') return null
-  if (!Array.isArray(value.selected) || typeof value.answered !== 'boolean') return null
-  const selected: string[] = []
-  for (const entry of value.selected) {
-    if (typeof entry !== 'string') return null
-    selected.push(entry)
-  }
+  if (!isRecord(value) || typeof value.question !== 'string' || typeof value.answered !== 'boolean') return null
+  const selected = parseArrayStrict(value.selected, (entry) => (typeof entry === 'string' ? entry : null))
   const custom = strOrNull(value.custom)
-  if (custom === undefined) return null
-  return { question: value.question, selected, custom, answered: value.answered }
+  return selected === null || custom === undefined ? null : { question: value.question, selected, custom, answered: value.answered }
 }
 
 export function classifyRunDetail(input: unknown): DesktopRunDetail {
@@ -273,27 +259,11 @@ export function classifyRunDetail(input: unknown): DesktopRunDetail {
   if (runSeq === null || runSeq === undefined) return { kind: 'refused', code: UNRECOGNISED }
   if (endSeq === undefined || provider === undefined || model === undefined
     || endReason === undefined || outputPreview === undefined) return { kind: 'refused', code: UNRECOGNISED }
-  if (typeof input.outputTruncated !== 'boolean' || !Array.isArray(input.userTexts)
-    || !Array.isArray(input.clarifications)) return { kind: 'refused', code: UNRECOGNISED }
-
-  const userTexts: string[] = []
-  for (const text of input.userTexts) {
-    if (typeof text !== 'string') return { kind: 'refused', code: UNRECOGNISED }
-    userTexts.push(text)
-  }
-  const clarifications: DesktopRunClarification[] = []
-  for (const candidate of input.clarifications) {
-    const parsed = parseClarification(candidate)
-    if (parsed === null) return { kind: 'refused', code: UNRECOGNISED }
-    clarifications.push(parsed)
-  }
-  if (!Array.isArray(input.toolAudit)) return { kind: 'refused', code: UNRECOGNISED }
-  const toolAudit: DesktopToolAuditEntry[] = []
-  for (const candidate of input.toolAudit) {
-    const parsed = parseToolAuditEntry(candidate)
-    if (parsed === null) return { kind: 'refused', code: UNRECOGNISED }
-    toolAudit.push(parsed)
-  }
+  if (typeof input.outputTruncated !== 'boolean') return { kind: 'refused', code: UNRECOGNISED }
+  const userTexts = parseArrayStrict(input.userTexts, (text) => (typeof text === 'string' ? text : null))
+  const clarifications = userTexts === null ? null : parseArrayStrict(input.clarifications, parseClarification)
+  const toolAudit = clarifications === null ? null : parseArrayStrict(input.toolAudit, parseToolAuditEntry)
+  if (userTexts === null || clarifications === null || toolAudit === null) return { kind: 'refused', code: UNRECOGNISED }
   const toolAuditDropped = intOrNull(input.toolAuditDropped)
   if (toolAuditDropped === null || toolAuditDropped === undefined) return { kind: 'refused', code: UNRECOGNISED }
   // `error` and `retries` are optional on the wire (older producers omit them); an absent one
@@ -335,20 +305,13 @@ export function classifyAnchorList(input: unknown): DesktopAnchorOutcome {
   if (input.state === 'unavailable') {
     return { kind: 'unavailable', code: nonEmpty(input.code) ? input.code : UNRECOGNISED }
   }
-  if (input.state !== 'read' || !Array.isArray(input.anchors)) {
-    return { kind: 'refused', code: UNRECOGNISED }
-  }
-  const anchors: DesktopAnchor[] = []
-  for (const candidate of input.anchors) {
-    if (!isRecord(candidate)) return { kind: 'refused', code: UNRECOGNISED }
-    const runSeq = intOrNull(candidate.runSeq)
-    const turn = intOrNull(candidate.turn)
-    const promptPreview = strOrNull(candidate.promptPreview)
-    if (runSeq === null || runSeq === undefined) return { kind: 'refused', code: UNRECOGNISED }
-    if (turn === undefined || promptPreview === undefined) return { kind: 'refused', code: UNRECOGNISED }
-    anchors.push({ runSeq, turn, promptPreview })
-  }
-  return { kind: 'read', anchors }
+  if (input.state !== 'read') return { kind: 'refused', code: UNRECOGNISED }
+  const anchors = parseArrayStrict<DesktopAnchor>(input.anchors, (candidate) => {
+    if (!isRecord(candidate)) return null
+    const runSeq = intOrNull(candidate.runSeq), turn = intOrNull(candidate.turn), promptPreview = strOrNull(candidate.promptPreview)
+    return runSeq === null || runSeq === undefined || turn === undefined || promptPreview === undefined ? null : { runSeq, turn, promptPreview }
+  })
+  return anchors === null ? { kind: 'refused', code: UNRECOGNISED } : { kind: 'read', anchors }
 }
 
 export function classifyAnchorLocate(input: unknown): DesktopAnchorLocateOutcome {
@@ -385,14 +348,8 @@ export function classifySelection(input: unknown): DesktopSelectionOutcome {
   if (input.state !== 'selected' && input.state !== 'cleared') {
     return { kind: 'refused', code: UNRECOGNISED }
   }
-  if (!Array.isArray(input.selected)) return { kind: 'refused', code: UNRECOGNISED }
-  const selected: DesktopSelectedRef[] = []
-  for (const candidate of input.selected) {
-    const parsed = parseSelected(candidate)
-    if (parsed === null) return { kind: 'refused', code: UNRECOGNISED }
-    selected.push(parsed)
-  }
-  return { kind: input.state, selected }
+  const selected = parseArrayStrict(input.selected, parseSelected)
+  return selected === null ? { kind: 'refused', code: UNRECOGNISED } : { kind: input.state, selected }
 }
 
 /** POST one request and fold the answer into the three honest ends. */

@@ -2,7 +2,8 @@
  *  explicit input as witness, requirement-projected policies, an idempotent revision-entered
  *  append — and the end-to-end flow where a fresh matter reaches the full ten-step chain. */
 
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+import { useCleanupStack } from './support/test-cleanup.js'
 
 import { createSessionPromptPrepareRunner } from '../src/main/session/session-prompt-prepare.js'
 import { loadSessionPromptRequirementBundle } from '../src/main/runtime/publication-bundle.js'
@@ -18,14 +19,7 @@ import {
 const MATTER_ID = 'matter:sage.prepare-1'
 const REVISION_ID = 'revision:sage.prepare-1'
 
-const cleanups: Array<() => void | Promise<void>> = []
-afterEach(async () => {
-  let cleanup = cleanups.pop()
-  while (cleanup !== undefined) {
-    await cleanup()
-    cleanup = cleanups.pop()
-  }
-})
+const cleanups = useCleanupStack()
 
 function budgetMatter() {
   return createBusinessMatter({

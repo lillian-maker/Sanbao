@@ -4,7 +4,8 @@ import { mkdtemp, realpath, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+import { useCleanupStack } from './support/test-cleanup.js'
 
 import { createActionConfirmationStore } from '../src/appservice/action-confirmations.js'
 import { createUnavailableFirstService, PRODUCTION_FAIL_CLOSED_PORTS } from '../src/appservice/composition.js'
@@ -25,15 +26,7 @@ import { resolveSagePaths, type SagePaths } from '../src/profile/paths.js'
  * identity writes nothing, and reconcile only settles from the committed stream.
  */
 
-const cleanups: Array<() => void | Promise<void>> = []
-
-afterEach(async () => {
-  let cleanup = cleanups.pop()
-  while (cleanup !== undefined) {
-    await cleanup()
-    cleanup = cleanups.pop()
-  }
-})
+const cleanups = useCleanupStack()
 
 function gateToStatus(gate: { readonly state: 'locked' } | { readonly state: 'ready', readonly drafts: readonly DraftRecord[] }): DraftStatus {
   return gate.state === 'locked'
