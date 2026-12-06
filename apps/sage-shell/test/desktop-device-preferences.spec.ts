@@ -81,9 +81,8 @@ describe('device preference controller', () => {
       'data-sage-theme-requested': 'unknown',
       'data-sage-theme-effective': 'unknown',
       'data-sage-density': 'unknown',
-      // ADR-0440: an unread style is the standard kit, not `unknown` — the base palette already
-      // renders it, so naming it cannot blank the UI.
-      'data-sage-style': 'sage',
+      // Unread style defaults to `fashion-editorial` (时尚 · 编辑), matching the shipped default.
+      'data-sage-style': 'fashion-editorial',
     })
     await controller.refresh()
     expect(attributes).toEqual({
@@ -99,7 +98,7 @@ describe('device preference controller', () => {
       'data-sage-theme-requested': 'unknown',
       'data-sage-theme-effective': 'unknown',
       'data-sage-density': 'unknown',
-      'data-sage-style': 'sage',
+      'data-sage-style': 'fashion-editorial',
     })
   })
 

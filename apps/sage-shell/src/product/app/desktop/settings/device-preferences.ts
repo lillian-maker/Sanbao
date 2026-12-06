@@ -157,9 +157,9 @@ export function applyDevicePreferencesToRoot(
     root.setAttribute('data-sage-theme-requested', 'unknown')
     root.setAttribute('data-sage-theme-effective', 'unknown')
     root.setAttribute('data-sage-density', 'unknown')
-    // ADR-0440: an unread style is `sage`, not `unknown`. The base palette already renders the
-    // standard look, so naming it keeps "we could not read the preference" from blanking the UI.
-    root.setAttribute('data-sage-style', 'sage')
+    // Default unread/initial style is `fashion-editorial` (时尚 · 编辑) so first paint and
+    // preference fallback match the shipped default aesthetic without flashing another palette.
+    root.setAttribute('data-sage-style', 'fashion-editorial')
     return
   }
   root.setAttribute('data-sage-theme-requested', read.value.requested.theme)

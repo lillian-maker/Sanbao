@@ -752,6 +752,7 @@ export function classifyDesktopState(input: unknown): DesktopRead {
 }
 
 let lastStateRaw: string | null = null
+let lastStateEtag: string | null = null
 let lastStateParsed: DesktopRead | null = null
 
 export async function readDesktopState(): Promise<DesktopRead> {
@@ -759,26 +760,36 @@ export async function readDesktopState(): Promise<DesktopRead> {
     const response = await fetch(SAGE_STATE_PATH, {
       method: 'GET',
       cache: 'no-store',
+      ...(lastStateEtag !== null && lastStateParsed !== null ? { headers: { 'if-none-match': lastStateEtag } } : {}),
       signal: AbortSignal.timeout(SAGE_REQUEST_TIMEOUT_MS),
     })
+    if (response.status === 304 && lastStateParsed !== null) return lastStateParsed
     if (!response.ok) {
       lastStateRaw = null
+      lastStateEtag = null
       lastStateParsed = null
       return { kind: 'unavailable' }
     }
+    const nextEtag = response.headers?.get?.('etag') ?? null
     if (typeof response.text === 'function') {
       const raw = await response.text()
-      if (raw === lastStateRaw && lastStateParsed !== null) return lastStateParsed
+      if (raw === lastStateRaw && lastStateParsed !== null) {
+        if (nextEtag !== null) lastStateEtag = nextEtag
+        return lastStateParsed
+      }
       const parsed = classifyDesktopState(JSON.parse(raw))
       lastStateRaw = raw
+      lastStateEtag = nextEtag
       lastStateParsed = parsed
       return parsed
     }
     lastStateRaw = null
+    lastStateEtag = nextEtag
     lastStateParsed = null
     return classifyDesktopState(await response.json())
   } catch {
     lastStateRaw = null
+    lastStateEtag = null
     lastStateParsed = null
     return { kind: 'unavailable' }
   }

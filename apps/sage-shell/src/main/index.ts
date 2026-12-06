@@ -85,7 +85,7 @@ import type { MatterLinkAdmissionPorts } from './matter/matter-link-admission.js
 import { classifyDiagnostics, classifyPlugins, classifyVisibility } from './settings/sage-readout.js'
 import { readWorkspaceList } from './workspace/workspace-list.js'
 import { resolveSageElectronPaths } from './runtime/runtime.js'
-import { activateSafeModeFallback, bindMainQuitLifecycle, bindMainWindowResilience, canOfferSafeMode, classifyQuitMatter, createDiagnosticsWiring, initMainObservability, prepareResilientHostRuntime, recordBootAttempt, refuseDuplicateRootLaunch, schedulePostBootV8Compaction, writeMainBootLog, type QuitActivity } from './main-boot-resilience.js'
+import { activateSafeModeFallback, bindMainQuitLifecycle, bindMainWindowResilience, canOfferSafeMode, classifyQuitMatter, createDiagnosticsWiring, initMainObservability, prepareResilientHostRuntime, recordBootAttempt, refuseDuplicateRootLaunch, schedulePostBootV8Compaction, wrapStateResponseWithEtag, writeMainBootLog, type QuitActivity } from './main-boot-resilience.js'
 import { routeSchemeRequest } from './route.js'
 import { FramePolicy } from './shell/frame-policy.js'
 import { verifySageServiceCaller } from './appservice-binding.js'
@@ -1490,7 +1490,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
           }), { status: 200, headers: { 'content-type': 'application/json' } })
         }
       }
-      return handleSageServiceRequest(request, { callerBinding, providers, businessAvailability })
+      return wrapStateResponseWithEtag(request, url.pathname, await handleSageServiceRequest(request, { callerBinding, providers, businessAvailability }))
     }
     return serveDesktopDocument(request) ?? new Response(null, { status: 404 })
   })

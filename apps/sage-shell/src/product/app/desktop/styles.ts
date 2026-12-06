@@ -196,7 +196,7 @@ body:has(#sage-trial-banner) .sage-desktop.product-window { padding-top: 36px; }
 .sage-desktop .settings-appearance .appearance-field-label { font-size: 13px; font-weight: 600; color: var(--sage-ink); }
 .sage-desktop .settings-appearance .style-card-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; min-width: 0; }
 .sage-desktop .settings-appearance .style-card { display: grid; gap: 8px; min-width: 0; padding: 12px; border: 1px solid var(--sage-border); border-radius: 10px; background: var(--sage-surface); text-align: left; }
-.sage-desktop .settings-appearance .style-card.is-selected { border-color: var(--sage-action); box-shadow: inset 0 0 0 1px var(--sage-action); }
+.sage-desktop .settings-appearance .style-card.is-selected { border-color: var(--sage-brand); box-shadow: inset 0 0 0 1px var(--sage-brand); }
 .sage-desktop .settings-appearance .style-card-preview { height: 36px; border-radius: 6px; border-top: 3px solid var(--sage-action); background: var(--sage-raised); }
 .sage-desktop .settings-appearance .style-card-name { font-size: 14px; font-weight: 600; color: var(--sage-ink); }
 .sage-desktop .settings-appearance .style-card-description { font-size: 12px; color: var(--sage-muted); overflow-wrap: anywhere; }

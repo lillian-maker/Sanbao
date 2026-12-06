@@ -618,7 +618,7 @@ try {
       terminalTheme: 'follow',
       fileIcons: 'product',
       iconAppearance: 'system',
-      style: 'sage',
+      style: 'fashion-editorial',
     }
     const savedValues = {
       theme: 'dark',
@@ -629,7 +629,7 @@ try {
       terminalTheme: 'manual',
       fileIcons: 'material',
       iconAppearance: 'dark',
-      style: 'sage',
+      style: 'fashion-editorial',
     }
     const expectedFreshKeys = Object.keys(freshDefaults)
     assert.deepEqual(Object.fromEntries(Object.keys(evidence.reads.devicePreferences.body.requested).filter((key) => expectedFreshKeys.includes(key)).map((key) => [key, evidence.reads.devicePreferences.body.requested[key]])), Object.fromEntries(expectedFreshKeys.map((key) => [key, freshDefaults[key]])))

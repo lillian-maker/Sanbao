@@ -172,6 +172,14 @@ export function useDesktopSession(readState: () => Promise<DesktopRead>) {
     }
     let cancelled = false
     let timer: ReturnType<typeof setTimeout> | null = null
+    let unchangedStreak = 0
+    const executingNow = state.kind === 'read' && state.session?.execution === 'executing'
+    const IDLE_BACKOFF_MS = [2_000, 4_000, 8_000, 15_000] as const
+    const nextDelayMs = (): number => {
+      if (!bound) return UNBOUND_READ_INTERVAL_MS
+      if (executingNow) return 2_000
+      return IDLE_BACKOFF_MS[Math.min(unchangedStreak, IDLE_BACKOFF_MS.length - 1)]!
+    }
     const isHidden = (): boolean => typeof document !== 'undefined' && document.hidden === true
     const schedule = (): void => {
       if (cancelled || timer !== null || isHidden()) return
@@ -181,11 +189,22 @@ export function useDesktopSession(readState: () => Promise<DesktopRead>) {
         if (cancelled || isHidden()) return
         if (!bound) unboundReads.current += 1
         void refresh('background').then((next) => {
-          // If readDesktopState returned an identical reference (zero React re-render), re-arm
-          // the next tick directly so background observation stays alive without waking React.
-          if (!cancelled && next === stateRef.current) schedule()
+          // If readDesktopState returned an identical reference (304 Not Modified / same hash),
+          // back off exponentially while idle and re-arm without waking React.
+          if (!cancelled && next === stateRef.current) {
+            unchangedStreak += 1
+            schedule()
+          }
         })
-      }, bound ? 2000 : UNBOUND_READ_INTERVAL_MS)
+      }, nextDelayMs())
+    }
+    const wakeNow = (): void => {
+      if (cancelled || isHidden()) return
+      unchangedStreak = 0
+      if (timer !== null) { clearTimeout(timer); timer = null }
+      void refresh('background').then((next) => {
+        if (!cancelled && next === stateRef.current) schedule()
+      })
     }
     const onVisibility = (): void => {
       if (cancelled) return
@@ -193,17 +212,16 @@ export function useDesktopSession(readState: () => Promise<DesktopRead>) {
         if (timer !== null) { clearTimeout(timer); timer = null }
         return
       }
-      if (timer !== null) { clearTimeout(timer); timer = null }
-      void refresh('background').then((next) => {
-        if (!cancelled && next === stateRef.current) schedule()
-      })
+      wakeNow()
     }
     if (typeof document !== 'undefined') document.addEventListener('visibilitychange', onVisibility)
+    if (typeof window !== 'undefined') window.addEventListener('focus', wakeNow)
     schedule()
     return () => {
       cancelled = true
       if (timer !== null) clearTimeout(timer)
       if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', onVisibility)
+      if (typeof window !== 'undefined') window.removeEventListener('focus', wakeNow)
     }
   }, [state, busy, refresh])
 

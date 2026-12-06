@@ -73,7 +73,7 @@ export function serveDesktopDocument(request: Request): Response | null {
     })
   }
   const document = `<!doctype html>
-<html lang="zh-CN" data-sage-theme-effective="unknown" data-sage-density="unknown" data-sage-style="sage">
+<html lang="zh-CN" data-sage-theme-effective="unknown" data-sage-density="unknown" data-sage-style="fashion-editorial">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Sage</title>
 <style>${SAGE_FONT_FACE_CSS}\n${renderSageThemeTokenCss()}\n${renderSageDensityTokenCss()}\n${renderSageStyleTokenCss()}\nbody{margin:0;background:var(--sage-canvas);color:var(--sage-ink)}\n${SAGE_BOOT_CSS}</style></head>
 <body><div id="sage-desktop-root">${SAGE_BOOT_MARKUP}</div><script>${SAGE_DESKTOP_BUNDLE}</script></body></html>`

@@ -465,8 +465,8 @@ export const SAGE_DESKTOP_OVERHAUL_CSS: string = `
 .sage-desktop .md-code-block .hljs-string, .sage-desktop .md-code-block .hljs-regexp, .sage-desktop .md-code-block .hljs-addition { color: var(--sage-success); }
 .sage-desktop .md-code-block .hljs-number, .sage-desktop .md-code-block .hljs-literal,
 .sage-desktop .md-code-block .hljs-built_in, .sage-desktop .md-code-block .hljs-attr,
-.sage-desktop .md-code-block .hljs-variable, .sage-desktop .md-code-block .hljs-template-variable { color: var(--sage-warning); }
-.sage-desktop .md-code-block .hljs-title, .sage-desktop .md-code-block .hljs-section, .sage-desktop .md-code-block .hljs-name { color: var(--sage-action); }
+.sage-desktop .md-code-block .hljs-variable, .sage-desktop .md-code-block .hljs-template-variable { color: color-mix(in srgb, var(--sage-warning) 75%, var(--sage-ink)); }
+.sage-desktop .md-code-block .hljs-title, .sage-desktop .md-code-block .hljs-section, .sage-desktop .md-code-block .hljs-name { color: color-mix(in srgb, var(--sage-ink) 50%, var(--sage-link)); font-weight: 500; }
 .sage-desktop .md-code-block .hljs-deletion, .sage-desktop .md-code-block .hljs-meta { color: var(--sage-danger); }
 /* T7: collapsible 思考过程 blocks — a muted disclosure over the streaming assistant row. */
 .sage-desktop .reasoning-block { margin: 4px 0 8px; border: 1px solid var(--sage-divider-hairline); border-radius: 10px; background: var(--sage-raised); }

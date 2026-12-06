@@ -32,6 +32,8 @@ import { createDevicePreferencesController } from '../src/product/app/desktop/se
 import { mutateReviewStore, readReviewStore, reviewFindingsPath } from '../src/main/matter/review-store.js'
 import { createAutomationScheduler, planAutomationTick } from '../src/main/domain/automation-scheduler.js'
 import { createMainLogger } from '../src/main/observability/main-logger.js'
+import { wrapStateResponseWithEtag } from '../src/main/main-boot-resilience.js'
+import { DEFAULT_DISPLAY_PREFERENCE_VALUES } from '../src/appservice/contracts.js'
 
 const tempDirs: string[] = []
 function makeTmp(prefix: string): string {
@@ -568,5 +570,53 @@ describe('TLA+ formal model regressions (P0/P1)', () => {
     logger.write('x'.repeat(90))
     logger.write('y'.repeat(90))
     expect(existsSync(join(dir, 'main.1.log'))).toBe(true)
+  })
+
+  it('Stage 1: default style is fashion-editorial and GET /.sage/state returns ETag + 304 Not Modified on unchanged reads', async () => {
+    expect(DEFAULT_DISPLAY_PREFERENCE_VALUES.style).toBe('fashion-editorial')
+    const req1 = new Request('dsh-app://app/.sage/state', { method: 'GET' })
+    const res1 = await wrapStateResponseWithEtag(
+      req1,
+      '/.sage/state',
+      new Response(JSON.stringify({ runtime: 'ready', count: 1 }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      }),
+    )
+    expect(res1.status).toBe(200)
+    const etag = res1.headers.get('etag')
+    expect(etag).toBeTruthy()
+    expect(await res1.json()).toEqual({ runtime: 'ready', count: 1 })
+
+    const req2 = new Request('dsh-app://app/.sage/state', {
+      method: 'GET',
+      headers: { 'if-none-match': etag! },
+    })
+    const res2 = await wrapStateResponseWithEtag(
+      req2,
+      '/.sage/state',
+      new Response(JSON.stringify({ runtime: 'ready', count: 1 }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      }),
+    )
+    expect(res2.status).toBe(304)
+    expect(res2.body).toBeNull()
+
+    const req3 = new Request('dsh-app://app/.sage/state', {
+      method: 'GET',
+      headers: { 'if-none-match': etag! },
+    })
+    const res3 = await wrapStateResponseWithEtag(
+      req3,
+      '/.sage/state',
+      new Response(JSON.stringify({ runtime: 'ready', count: 2 }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      }),
+    )
+    expect(res3.status).toBe(200)
+    expect(res3.headers.get('etag')).not.toBe(etag)
+    expect(await res3.json()).toEqual({ runtime: 'ready', count: 2 })
   })
 })

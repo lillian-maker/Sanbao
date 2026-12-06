@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { memo, useState, type ReactNode } from 'react'
 import { Icon } from '../ui/icons.js'
 import type { SessionStreamReasoningBlock } from './session-transport.js'
 import {
@@ -23,7 +23,7 @@ const SUBMISSION_LABEL: Readonly<Record<DesktopSessionEditSubmission, string>> =
 /** T7: one collapsible 思考过程 block (chat-demo's ReasoningRow interaction, simplified):
  *  collapsed shows the label plus the first content line as the preview; expanding reveals the
  *  full streamed reasoning. Live-only — it never becomes part of the durable transcript. */
-export function ReasoningDisclosure({ block, running }: {
+export const ReasoningDisclosure = memo(function ReasoningDisclosure({ block, running }: {
   readonly block: SessionStreamReasoningBlock
   readonly running: boolean
 }): ReactNode {
@@ -39,7 +39,7 @@ export function ReasoningDisclosure({ block, running }: {
     </button>
     {expanded ? <div className="reasoning-body">{block.text}</div> : null}
   </div>
-}
+})
 
 export function stripInjectedUserContext(raw: string): {
   readonly displayUserText: string
@@ -72,7 +72,7 @@ export function stripInjectedUserContext(raw: string): {
   return { displayUserText, ecHash, ecSources }
 }
 
-export function UserMessageItem({
+export const UserMessageItem = memo(function UserMessageItem({
   text,
   messageRef,
   initialRecord = null,
@@ -296,4 +296,4 @@ export function UserMessageItem({
       </p>
       : null}
   </div>
-}
+})

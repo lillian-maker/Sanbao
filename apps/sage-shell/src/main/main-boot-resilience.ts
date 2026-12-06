@@ -1,6 +1,7 @@
 /**
  * S01 + S04 satellite wiring for main/index.ts (keeps main/index.ts under the 1680-line census cap).
  */
+import { createHash } from 'node:crypto'
 import { mkdirSync } from 'node:fs'
 import { setFlagsFromString } from 'node:v8'
 import { runInNewContext } from 'node:vm'
@@ -212,6 +213,30 @@ export function bindMainQuitLifecycle(input: {
       finishQuit(true)
     },
   }
+}
+
+export async function wrapStateResponseWithEtag(
+  request: Request,
+  pathname: string,
+  response: Response,
+): Promise<Response> {
+  if (request.method !== 'GET' || pathname !== '/.sage/state' || response.status !== 200) {
+    return response
+  }
+  const contentType = response.headers.get('content-type') ?? ''
+  if (!contentType.includes('application/json')) return response
+  const bytes = Buffer.from(await response.arrayBuffer())
+  const etag = `"${createHash('sha256').update(bytes).digest('base64url').slice(0, 22)}"`
+  const ifNoneMatch = request.headers.get('if-none-match')
+  if (ifNoneMatch !== null && ifNoneMatch.trim() === etag) {
+    return new Response(null, {
+      status: 304,
+      headers: { etag, 'cache-control': 'no-store' },
+    })
+  }
+  const headers = new Headers(response.headers)
+  headers.set('etag', etag)
+  return new Response(bytes, { status: 200, headers })
 }
 
 export { activateSafeModeFallback, canOfferSafeMode, classifyQuitMatter, recordBootAttempt, type QuitActivity }

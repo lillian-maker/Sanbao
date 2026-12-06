@@ -25,6 +25,7 @@ describe('default desktop document', () => {
       expect(response?.headers.get('cache-control')).toBe('no-store')
       const html = await response!.text()
       expect(html).toContain('id="sage-desktop-root"')
+      expect(html).toContain('data-sage-style="fashion-editorial"')
       expect(html).toContain('<title>Sage</title>')
       // 2026-11-15: the boot placeholder is branded and draggable, not a bare text line.
       expect(html).toContain('<div class="sage-boot" role="status"')
