@@ -15,7 +15,7 @@ source: human+ai
 - 对应缺陷：[DEF-MCP-01](../../../plans/2026-12-04-mcp-tool-approval-gap-ticket.md)。
 - 关联票据：BR-56（MCP 与 hooks 进程边界）。
 - 基线：Seed 运行时 `0.2.2-rc.5`；pin `697e7d782cbfc2b9e8fa0ac862ef26bba9ac1326`。
-- 状态：能力判定完成。实现已落地，见[接线记录](../../implemented/architecture/2026-12-06-mcp-tool-approval-wiring.md)。真实 MCP 回合 E2E 未运行。
+- 状态：能力判定完成。实现与真实 E2E 已完成，见[接线记录](../../implemented/architecture/2026-12-06-mcp-tool-approval-wiring.md)。
 
 ## Problem
 

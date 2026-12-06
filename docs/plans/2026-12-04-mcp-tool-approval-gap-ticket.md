@@ -3,7 +3,7 @@ title: MCP 工具调用缺失逐次审批入口
 doc_type: other
 module: security
 topic: mcp-tool-approval-gap
-status: review
+status: stable
 created: 2026-12-04
 updated: 2026-12-04
 owner: self
@@ -44,14 +44,16 @@ BR-56 的「MCP 逐次调用审批腿」在真实环境实测无法通过：第�
 
 ## Implementation（2026-12-06）
 
-实现已落地，见[接线记录](../notes/implemented/architecture/2026-12-06-mcp-tool-approval-wiring.md)。
+实现与真实 E2E 已完成，见[接线记录](../notes/implemented/architecture/2026-12-06-mcp-tool-approval-wiring.md)。
 
 - `classifyMcpToolClass` 移到 `src/base/mcp-tool-classifier.ts`。
 - 新增 `src/host/mcp-tool-approval.ts`：`tools/pre-execute` 先 `next()`，下游 deny/ask/cancel 优先；仅当下游 allow 且工具是 `mcp__*` 写工具时升级为 ask。
 - MCP 子代理 ask 改挂父会话。
 - `HOST_LIB_FILES` 与 `layout.spec` 已同步。
+- 凭证模板行补 `inject: ['credentials']`，修复带 Authorization 的连接器不挂载。
+- 真实模型回合验证：`kb_stats` / `kb_search` 通过 Sage 调用成功；BR-56 批准态写入并留调用日志，拒绝态零调用、受保护路径零写入。
 
-真实 MCP 回合 E2E 未运行（缺模型 Key 与测试 server），BR-56 审批腿仍待补证。本票保持 `review`。
+MCP 保存的 renderer 超时仍是独立缺陷，未在本票修复。
 
 ## Tasks
 

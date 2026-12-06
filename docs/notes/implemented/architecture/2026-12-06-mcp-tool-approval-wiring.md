@@ -34,6 +34,7 @@ source: human+ai
 5. 审批 relay 对 MCP 子代理请求改挂父会话：`agent.session.header.parentSession` 存在时，`sessionId` 用父会话；非 MCP 请求仍用自身会话。
 6. `HOST_LIB_FILES` 登记 `base/mcp-tool-classifier.js` 与 `host/mcp-tool-approval.js`；`layout.spec` 同步登记。
 7. 修正 `main/extensions/mcp.ts` 的注释与 mountNote：写入型 MCP 工具逐次询问，不是所有调用。
+8. 修复凭证模板挂载：当连接器使用 `${credential:…}` 且 `expandTemplates` 时，patch 行必须带 `inject: ['credentials']`；否则 mcp-client 在 credentials 服务就绪前激活并静默失败。MCP store 现在为这类行写入 inject。
 
 ## Alternatives considered
 
@@ -62,9 +63,19 @@ source: human+ai
 - 包根 `pnpm run typecheck` 退出 0；`pnpm run build` 退出 0。
 - 实机 boot：隔离根重新 materialize 后，profile 中存在 `host/mcp-tool-approval.js` 与 `base/mcp-tool-classifier.js`；应用挂载成功，无 import 错误。
 
+### 真实 E2E（2026-12-06）
+
+隔离根：`tmp/outputs/mcp-e2e4-20261206/app-root`；真实模型回合；真实远程 MCP 服务 `kb-agent-qa-prod` 与本地 stdio 写探针 `br56-probe`。
+
+1. `kb-agent-qa-prod` 挂载 10 个工具，工具名为 `mcp__kb-agent-qa-prod__*`（连字符保留，不是下划线）。
+2. Sage 会话调用 `kb_stats`：返回 `cards: 77`、`QA: 313 条`、`graph: 1232 nodes / 2318 edges`。
+3. Sage 会话调用 `kb_search`，参数 `query="ROAS 下降怎么排查"`：返回带 `qa/platform-ops.md` 等路径的命中。
+4. BR-56 批准态：模型调用 `write_probe` → 审批卡出现 → 点「允许这一次」→ 文件 `tmp/outputs/br56-e2e/allowed.txt` 写入 `approved-write`，调用日志记录 `ok: true`。
+5. BR-56 拒绝态：模型调用 `write_probe` 指向隔离根受保护路径 → 审批卡出现 → 点「不允许」→ 目标文件不存在，调用日志没有该次调用。
+
 ### 未运行
 
-- 真实 MCP 回合 E2E 未运行：需要真实模型 API Key 与可调用 MCP server。BR-56 的批准/拒绝两态仍待补。
+- MCP 保存的 renderer 请求仍可能在 profile remint 完成前超时并显示 `mcp-store-unavailable`；主进程随后完成落盘，重启后挂载。这是独立缺陷，未在本片修复。
 - `gate:full` 未在本片后重跑；标准 gate 结果见提交记录。
 - 未提交、未推送、未打包。
 

@@ -394,7 +394,7 @@ export function createMcpStore(deps: McpStoreDeps) {
     }
 
     const next = rows.rows.filter((row) => mcpRow(row)?.id !== id)
-    next.push({ insert: [{ id, name: MCP_CLIENT_PACKAGE, config: prepared.wrappedConfig }] })
+    next.push({ insert: [{ id, name: MCP_CLIENT_PACKAGE, config: prepared.wrappedConfig, ...(prepared.wrappedConfig.expandTemplates === true ? { inject: ['credentials'] } : {}) }] })
     const serialized = `${JSON.stringify(next, null, 2)}\n`
     const identicalPatch = existsSync(file) && readFileSync(file, 'utf8') === serialized
     if (!identicalPatch) {

@@ -94,6 +94,8 @@ describe('main/mcp', () => {
     const saved = JSON.parse(readFileSync(file, 'utf8'))
     expect(saved[0].insert[0].config.env).toEqual(env)
     expect(saved[0].insert[0].config.expandTemplates).toBe(true)
+    // MCP credential templates require the credentials service at activation time.
+    expect(saved[0].insert[0].inject).toEqual(['credentials'])
     const beforeProbe = readFileSync(file, 'utf8')
     expect((await store.probe(STDIO)).state).toBe('probed')
     const probe = callBridge.mock.calls.find(([endpoint]) => endpoint === 'mcp/probe')
