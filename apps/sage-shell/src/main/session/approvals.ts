@@ -296,8 +296,11 @@ export function createApprovals(deps: ApprovalsDeps): ApprovalsStore {
   }
 
   const inFlight = new Set<string>()
+  const readSeqByMatter = new Map<string, number>()
   return {
     async read(input) {
+      const readSeq = (readSeqByMatter.get(input.matterRef) ?? 0) + 1
+      readSeqByMatter.set(input.matterRef, readSeq)
       const state = stateOf(input.matterRef)
       const bindings = readSessionBindings({ bindingsFile: deps.bindingsFile })
       if (bindings.state === 'unreadable') return emptyStatus('unavailable', 'session-bindings-unreadable', input.matterRef, null)
@@ -339,6 +342,20 @@ export function createApprovals(deps: ApprovalsDeps): ApprovalsStore {
         }),
         runSeq: evidence?.openRunSeq ?? null,
       }))
+
+      // BUG-3.1b: drop stale concurrent read responses so an older empty [] never lapses live approvals.
+      if (readSeq !== readSeqByMatter.get(input.matterRef)) {
+        const staleGrants = activeGrantsOf(input.matterRef)
+        return {
+          state: 'read',
+          pending: state.lastPending.map(({ runSeq: _runSeq, ...publicCard }) => publicCard),
+          receipts: state.receipts.map(receiptViewOf),
+          lapsed: [...state.lapsed],
+          code: null,
+          at: null,
+          ...(staleGrants === undefined ? {} : { activeGrants: staleGrants }),
+        }
+      }
 
       // US-199: a wait that left the pending list without our decision is preserved as 失效 —
       // never dropped silently, never converted into a grant.
@@ -488,6 +505,9 @@ export function createApprovals(deps: ApprovalsDeps): ApprovalsStore {
       const card = state.lastPending.find((entry) => entry.requestId === input.requestId)
       if (card === undefined) return { state: 'refused', code: 'approval-not-pending' }
       if (!card.withdrawable) return { state: 'refused', code: 'approval-not-withdrawable' }
+      // BUG-3.1a: share inFlight guard with answer() so concurrent answer+withdraw cannot double-submit.
+      if (inFlight.has(key)) return { state: 'refused', code: 'approval-in-flight' }
+      inFlight.add(key)
 
       let accepted = false
       let code: string | null = null
@@ -497,6 +517,8 @@ export function createApprovals(deps: ApprovalsDeps): ApprovalsStore {
         else code = isRecord(outcome) && outcome.ok === false && typeof outcome.code === 'string' ? outcome.code : 'bridge-answer-unrecognised'
       } catch (error) {
         code = isRecord(error) && typeof error.code === 'string' ? error.code : 'bridge-host-not-ready'
+      } finally {
+        inFlight.delete(key)
       }
 
       const record3: ReceiptRecord = {

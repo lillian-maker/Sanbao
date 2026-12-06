@@ -14,7 +14,7 @@ export const MCP_MAX_WRITABLE_ROOTS = 4
 const SERVER_NAME_RE = /^[A-Za-z0-9_-]{1,32}$/u
 const SENSITIVE_HEADER_RE = /authorization|api[-_]?key|token|secret|cookie/iu
 const CREDENTIAL_REF_TOKEN_RE = /\$\{credential:(MCP_[A-Z0-9_]{2,60})\}/gu
-const CREDENTIAL_REF_EXACT_RE = /^(?:Bearer\s+)?\$\{credential:(MCP_[A-Z0-9_]{2,60})\}$/u
+const CREDENTIAL_REF_EXACT_RE = /^((?:Bearer\s+)?)\$\{credential:(MCP_[A-Z0-9_]{2,60})\}$/u
 const ENV_KEY_RE = /^[A-Za-z_][A-Za-z0-9_]*$/u
 const HEADER_NAME_RE = /^[A-Za-z0-9-]{1,64}$/u
 const MAX_FIELD_LEN = 512
@@ -124,9 +124,11 @@ export function normalizeHttpHeadersToRefs(
     if (key === '' || val === '') continue
 
     const exactMatch = CREDENTIAL_REF_EXACT_RE.exec(val)
-    if (exactMatch !== null && exactMatch[1] !== undefined) {
-      sanitizedHeaders[key] = `\${credential:${exactMatch[1]}}`
-      refs.add(exactMatch[1])
+    if (exactMatch !== null && exactMatch[2] !== undefined) {
+      // BUG-5.4a: preserve 'Bearer ' prefix when re-saving a credential-referenced Authorization header.
+      const prefix = exactMatch[1] !== undefined && exactMatch[1].length > 0 ? 'Bearer ' : ''
+      sanitizedHeaders[key] = `${prefix}\${credential:${exactMatch[2]}}`
+      refs.add(exactMatch[2])
       continue
     }
 

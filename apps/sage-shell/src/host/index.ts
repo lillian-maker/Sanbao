@@ -2,7 +2,6 @@
 
 import { createReadStream, createWriteStream, readFileSync, realpathSync, writeFileSync } from 'node:fs'
 import { randomBytes, randomUUID } from 'node:crypto'
-import { once } from 'node:events'
 import { homedir } from 'node:os'
 import { join, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -253,6 +252,7 @@ export async function runShellHost(input: {
   const dispose = async (): Promise<void> => {
     disposing ??= (async () => {
       userQuestionsRelay.dispose()
+      approvalRelay.dispose()
       attachmentUploads.close()
       for (const controller of requests.values()) controller.abort()
       requests.clear()
@@ -354,14 +354,41 @@ export async function startHostProcess(argv: readonly string[]): Promise<void> {
   const requestPipe = createReadStream('', { fd: SHELL_REQUEST_PIPE_FD, autoClose: false })
   const responsePipe = createWriteStream('', { fd: SHELL_RESPONSE_PIPE_FD, autoClose: false })
   let responseWriteTail: Promise<void> = Promise.resolve()
+  const waitForPipeDrain = (pipe: ReturnType<typeof createWriteStream>): Promise<void> =>
+    new Promise<void>((resolvePromise, rejectPromise) => {
+      if (pipe.destroyed) { rejectPromise(new Error('sage shell: Electron response pipe is unavailable')); return }
+      const cleanup = (): void => {
+        pipe.off('drain', onDrain)
+        pipe.off('close', onClose)
+        pipe.off('error', onError)
+      }
+      const onDrain = (): void => { cleanup(); resolvePromise() }
+      const onClose = (): void => { cleanup(); rejectPromise(new Error('sage shell: Electron response pipe closed')) }
+      const onError = (err: Error): void => { cleanup(); rejectPromise(err) }
+      pipe.once('drain', onDrain)
+      pipe.once('close', onClose)
+      pipe.once('error', onError)
+    })
   const writeResponse = (frame: Buffer): Promise<void> => {
     const write = responseWriteTail.then(async () => {
       if (responsePipe.destroyed) throw new Error('sage shell: Electron response pipe is unavailable')
-      if (!responsePipe.write(frame)) await once(responsePipe, 'drain')
+      if (!responsePipe.write(frame)) await waitForPipeDrain(responsePipe)
     })
     responseWriteTail = write.catch(() => undefined)
     return write
   }
+  // BUG-1.2: capture shutdown/signals arriving before runShellHost() finishes booting so stop()
+  // never hangs waiting for the 10s SIGTERM fallback.
+  let earlyShutdownRequested = false
+  const onEarlyShutdown = (): void => { earlyShutdownRequested = true }
+  const onEarlyMessage = (message: unknown): void => {
+    if (isHostCommand(message) && message.type === 'shutdown') earlyShutdownRequested = true
+  }
+  process.on('message', onEarlyMessage)
+  process.once('disconnect', onEarlyShutdown)
+  process.once('SIGTERM', onEarlyShutdown)
+  process.once('SIGINT', onEarlyShutdown)
+  requestPipe.once('end', onEarlyShutdown)
   const send = (event: HostEvent): void => {
     if (process.send === undefined || !process.connected) return
     try {
@@ -383,6 +410,19 @@ export async function startHostProcess(argv: readonly string[]): Promise<void> {
     writeResponse,
     onRuntimeInvalidated: () => { send({ type: 'runtime-invalidated' }) },
   })
+  process.off('message', onEarlyMessage)
+  process.off('disconnect', onEarlyShutdown)
+  process.off('SIGTERM', onEarlyShutdown)
+  process.off('SIGINT', onEarlyShutdown)
+  requestPipe.off('end', onEarlyShutdown)
+  if (earlyShutdownRequested) {
+    requestPipe.destroy()
+    await controller.dispose()
+    if (!responsePipe.destroyed) responsePipe.destroy()
+    if (process.connected) process.disconnect()
+    process.exitCode = 0
+    return
+  }
   send({
     type: 'ready',
     protocolVersion: SHELL_HOST_PROTOCOL_VERSION,

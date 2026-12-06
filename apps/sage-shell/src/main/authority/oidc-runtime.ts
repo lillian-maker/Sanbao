@@ -29,6 +29,12 @@ export function createLoopbackTransport(onServer?: (server: Server) => void): Lo
         throw new Error('oidc-runtime: loopback server is already listening')
       }
       const next = createServer((req, res) => {
+        const reqPath = new URL(req.url ?? '/', 'http://127.0.0.1').pathname
+        if (req.method !== 'GET' || reqPath !== '/callback') {
+          res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8', connection: 'close' })
+          res.end('Not Found')
+          return
+        }
         handler(req)
         res.writeHead(200, { 'content-type': 'text/plain; charset=utf-8', connection: 'close' })
         res.end('Sage login received. You can close this tab.')

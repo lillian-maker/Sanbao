@@ -454,8 +454,6 @@ function classifyProviderFailure(error: unknown): string {
       return 'bridge-session-prompt-refused'
     case 'session/busy':
       return 'bridge-session-busy'
-    case 'session/queue-item-not-found':
-      return 'bridge-session-queue-item-unknown'
     // Ticket 014: the base's own "this receipt is not a staged upload for this session" refusal —
     // it keeps its identity so the surface can say the attachment was not uploaded for this session
     // (US-083) instead of a generic failure.

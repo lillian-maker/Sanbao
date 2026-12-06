@@ -74,35 +74,35 @@ export function createSessionSendReconcile(options: SessionSendReconcileOptions)
       // ADR-0576: a `/`-command send owns an attempt no turn end will ever close. Its own
       // closure runner adjudicates it from the durable command/done; nothing else is written here.
       if (options.closeCommand !== undefined && await options.closeCommand({ matterRef })) return
+      // BUG-3.3: compute predatesBoot BEFORE the no-session/no-turn-end short-circuit so a brand-new
+      // matter that crashed after Step 9 (attempt-started persisted, no session bound yet) still
+      // reconciles its orphaned attempt on restart instead of permanently deadlocking.
+      const predatesBoot = options.processStartedAt !== undefined
+        && attemptStartedAt !== undefined
+        && attemptStartedAt < options.processStartedAt
+      const orphanOutcome = dispatchUnknown
+        ? { state: 'failed' as const, code: 'orphan-dispatch-unknown' as const }
+        : {
+            state: 'failed' as const,
+            code: 'orphan-process-restart' as const,
+            source: 'runtime' as const,
+            reason: '操作在持久化终态前随进程终止，结果无法证实',
+            impact: '本次操作未完成；同一事项可重新发起。',
+          }
       if (fold.state !== 'read' || fold.lastTurnEnd === null || fold.lastTurnEndEdge === null) {
-        if (dispatchUnknown && (fold.state === 'read' || fold.state === 'no-session')) {
-          await options.closeOrphanUnknown?.({ matterRef, attemptId: activeAttemptId, outcome: { state: 'failed', code: 'orphan-dispatch-unknown' } })
+        if ((dispatchUnknown || predatesBoot) && (fold.state === 'read' || fold.state === 'no-session')) {
+          await options.closeOrphanUnknown?.({ matterRef, attemptId: activeAttemptId, outcome: orphanOutcome })
         }
         return
       }
       // ADR-0296: the runner itself refuses an edge that is not newer than the attempt's start
       // baseline — the send path never closes an attempt on a turn end it did not cause.
       const closed = await options.close({ matterRef, endKind: fold.lastTurnEnd, edge: fold.lastTurnEndEdge })
-      // An attempt older than this process has an unknown dispatch outcome even without the
-      // marker: the write that would have recorded it died with the previous process. The fold
-      // was readable and the runner refused the edge, so no turn end is observable — failing
-      // the attempt is the truthful adjudication, never a fabricated completion.
-      const predatesBoot = options.processStartedAt !== undefined
-        && attemptStartedAt !== undefined
-        && attemptStartedAt < options.processStartedAt
       if (!closed && (dispatchUnknown || predatesBoot)) {
         await options.closeOrphanUnknown?.({
           matterRef,
           attemptId: activeAttemptId,
-          outcome: dispatchUnknown
-            ? { state: 'failed', code: 'orphan-dispatch-unknown' }
-            : {
-                state: 'failed',
-                code: 'orphan-process-restart',
-                source: 'runtime',
-                reason: '操作在持久化终态前随进程终止，结果无法证实',
-                impact: '本次操作未完成；同一事项可重新发起。',
-              },
+          outcome: orphanOutcome,
         })
       }
     } catch {

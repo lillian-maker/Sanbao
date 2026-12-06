@@ -223,6 +223,19 @@ export function createSessionPromptPersistencePort(
       }
     }
 
+    // Post-await TOCTOU re-check: verify admitted facts (matter/session/generation/revision) still
+    // hold after async fold & send-state reads before authoring and committing the event.
+    const reverifiedPostAwait = verifyAdmittedFactsStillHold(options, {
+      context,
+      revisionDigest: evidence.revisionDigest,
+    })
+    if (!reverifiedPostAwait.ok) {
+      probeBranch('reverify-post-await', { state: reverifiedPostAwait.state })
+      return reverifiedPostAwait.state === 'unavailable'
+        ? storeUnavailable(options.attempts)
+        : { state: reverifiedPostAwait.state }
+    }
+
     // ADR-0548 D2/D5: the decision branch is keyed by the service-issued request identity. The
     // sealed evidence must belong to that same request, or the event and its evidence row
     // could not be cross-checked.

@@ -32,20 +32,22 @@ export interface IdentitySessionManagerDeps {
   readonly refresh: (material: VaultRefreshMaterial) => Promise<RefreshOutcome>
   /** Seconds since the epoch (the adapter/verifier clock unit). */
   readonly now: () => number
-  /** Revoke the active matter context and the projection-read ledger (old refs must not survive). */
-  readonly invalidate: () => void
+  /** Revoke the active matter context and the projection-read ledger (old refs must not survive).
+   *  `reason` distinguishes a successful token rotation (`refreshed`) from a lost session (`lost`). */
+  readonly invalidate: (reason?: 'refreshed' | 'lost') => void
 }
 
 export function createIdentitySessionManager(deps: IdentitySessionManagerDeps): IdentitySessionManager {
-  let inFlight: Promise<Freshness> | null = null
+  let inFlight: { readonly sessionRef: string, readonly promise: Promise<Freshness> } | null = null
   // A failure belongs to the session that hit it: a later (different) sessionRef clears it.
   let failure: { readonly code: IdentityFailureCode, readonly sessionRef: string | null } | null = null
 
   const fail = (lease: Parameters<TokenVault['clearIfCurrent']>[0], code: IdentityFailureCode): Freshness => {
-    const sessionRef = lease.sessionRef
-    deps.vault.clearIfCurrent(lease)
-    failure = { code, sessionRef }
-    deps.invalidate()
+    if (!deps.vault.clearIfCurrent(lease)) {
+      return { state: 'signed-out', code: 'identity-refresh-superseded' }
+    }
+    failure = { code, sessionRef: lease.sessionRef }
+    deps.invalidate('lost')
     return { state: 'signed-out', code }
   }
 
@@ -61,28 +63,32 @@ export function createIdentitySessionManager(deps: IdentitySessionManagerDeps): 
       // A logout or newer sign-in happened during the grant: the answer is stale, not a failure.
       if (!deps.vault.clearIfCurrent(lease)) return { state: 'signed-out', code: 'identity-refresh-superseded' }
       failure = { code: outcome.code, sessionRef: lease.sessionRef }
-      deps.invalidate()
+      deps.invalidate('lost')
       return { state: 'signed-out', code: outcome.code }
     }
     // A new id_token must resolve the same Sage identity; anything else is a rejected grant.
     if (outcome.identityHandle !== undefined && outcome.identityHandle !== material.identityHandle) {
       return fail(lease, 'identity-refresh-rejected')
     }
+    const maxExpiresIn = 31_536_000 * 10
+    const safeExpiresIn = Math.min(Math.max(1, outcome.expiresIn), maxExpiresIn)
     const committed = deps.vault.commitRefresh(lease, {
       accessToken: outcome.accessToken,
       idToken: outcome.idToken ?? material.idToken,
       ...(outcome.refreshToken === undefined ? {} : { refreshToken: outcome.refreshToken }),
-      expiresAt: new Date((deps.now() + outcome.expiresIn) * 1000).toISOString(),
+      expiresAt: new Date((deps.now() + safeExpiresIn) * 1000).toISOString(),
     })
     if (!committed) return { state: 'signed-out', code: 'identity-refresh-superseded' }
     failure = null
-    deps.invalidate()
+    deps.invalidate('refreshed')
     return { state: 'fresh' }
   }
 
   const expired = (material: VaultRefreshMaterial): boolean => {
     const expiresAt = Date.parse(material.expiresAt)
-    return Number.isFinite(expiresAt) && deps.now() * 1000 >= expiresAt
+    // Fail closed: malformed expiresAt must trigger refresh/reauth, never stay permanently fresh.
+    if (!Number.isFinite(expiresAt)) return true
+    return deps.now() * 1000 >= expiresAt
   }
 
   return {
@@ -91,15 +97,21 @@ export function createIdentitySessionManager(deps: IdentitySessionManagerDeps): 
         return { state: 'signed-out', code: failure?.code ?? null }
       }
       const material = deps.vault.refreshMaterial()
-      if (material === null) return { state: 'signed-out', code: failure?.code ?? null }
+      const current = deps.vault.sessionLease()
+      if (material === null || current === null) return { state: 'signed-out', code: failure?.code ?? null }
       // A new session (different ref from the failed one) clears the sticky notice.
-      if (failure !== null) {
-        const current = deps.vault.sessionLease()
-        if (current !== null && current.sessionRef !== failure.sessionRef) failure = null
+      if (failure !== null && current.sessionRef !== failure.sessionRef) {
+        failure = null
       }
       if (!expired(material)) return { state: 'fresh' }
-      if (inFlight === null) inFlight = runRefresh().finally(() => { inFlight = null })
-      return inFlight
+      if (inFlight === null || inFlight.sessionRef !== current.sessionRef) {
+        const sessionRef = current.sessionRef
+        const promise = runRefresh().finally(() => {
+          if (inFlight?.promise === promise) inFlight = null
+        })
+        inFlight = { sessionRef, promise }
+      }
+      return inFlight.promise
     },
     lastFailure(matterRef: string): IdentityFailureCode | null {
       void matterRef

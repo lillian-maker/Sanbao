@@ -29,7 +29,7 @@ import { dirname, join } from 'node:path'
 
 import { writeExtensionsCategoryLayer } from './extensions.js'
 import { dshPeerOk } from '../../profile/dsh-peer-compat.js'
-import { applyLocalPatchRemint } from '../runtime/generation-remint.js'
+import { applyLocalPatchRemint, withLocalPatchMutex } from '../runtime/generation-remint.js'
 import { GENERATION_MATRIX_OVERLAY_FILE } from '../runtime/generation-matrix-overlay.js'
 import {
   computeDesiredDependencies,
@@ -418,29 +418,33 @@ export function createPluginInstallStore(deps: PluginInstallStoreDeps) {
      *  generation descriptor — no dependency rebuild; the package stays installed and
      *  merely unmounts until re-enabled. Read-only packages refuse by name. */
     async toggle(request: { readonly name: string }): Promise<Record<string, unknown>> {
-      const ledger = await readPluginInstallLedger(root)
-      if (ledger.state !== 'read') return { state: 'unavailable', code: 'plugin-ledger-unreadable' }
-      const entry = ledger.entries.find((row) => row.name === request.name)
-      if (entry === undefined) return { state: 'refused', code: 'plugin-not-installed' }
-      if (PLUGIN_READONLY_NAMES.has(entry.name)) return { state: 'refused', code: 'plugin-readonly' }
-      const rows = await readLocalPatchRows(root)
-      if (rows === null) return { state: 'unavailable', code: 'plugin-patch-unreadable' }
-      const enabled = rows.some((row) => mountRowMatches(row, entry.mountId, entry.name))
-      const next = enabled
-        ? rows.filter((row) => !mountRowMatches(row, entry.mountId, entry.name))
-        : [...rows, { insert: [{ id: entry.mountId, name: entry.name }] }]
-      const patchBytes = Buffer.from(JSON.stringify(next, null, 2))
-      const remint = deps.applyLocalPatchRemint ?? applyLocalPatchRemint
-      const outcome = await remint({
-        paths: deps.paths,
-        patchBytes,
-        writePatch: () => writeLocalPatchRowsSync(root, next),
+      return withLocalPatchMutex(root, async () => {
+        if (job?.phase === 'running') return { state: 'refused', code: 'plugin-install-busy' }
+        const ledger = await readPluginInstallLedger(root)
+        if (ledger.state !== 'read') return { state: 'unavailable', code: 'plugin-ledger-unreadable' }
+        const entry = ledger.entries.find((row) => row.name === request.name)
+        if (entry === undefined) return { state: 'refused', code: 'plugin-not-installed' }
+        if (PLUGIN_READONLY_NAMES.has(entry.name)) return { state: 'refused', code: 'plugin-readonly' }
+        const rows = await readLocalPatchRows(root)
+        if (rows === null) return { state: 'unavailable', code: 'plugin-patch-unreadable' }
+        const enabled = rows.some((row) => mountRowMatches(row, entry.mountId, entry.name))
+        const next = enabled
+          ? rows.filter((row) => !mountRowMatches(row, entry.mountId, entry.name))
+          : [...rows, { insert: [{ id: entry.mountId, name: entry.name }] }]
+        // BUG-5.1: include trailing newline matching writeAtomicJson0600Fsync so remint-context SHA-256 matches disk.
+        const patchBytes = Buffer.from(`${JSON.stringify(next, null, 2)}\n`)
+        const remint = deps.applyLocalPatchRemint ?? applyLocalPatchRemint
+        const outcome = await remint({
+          paths: deps.paths,
+          patchBytes,
+          writePatch: () => writeLocalPatchRowsSync(root, next),
+        })
+        if (outcome.kind === 'refused') {
+          return { state: 'refused', code: outcome.code, ...(outcome.detail === undefined ? {} : { detail: outcome.detail }) }
+        }
+        void appendPluginInstallLog(deps.paths, `toggle ${entry.name} enabled=${String(!enabled)}`)
+        return { state: 'saved', name: entry.name, enabled: !enabled }
       })
-      if (outcome.kind === 'refused') {
-        return { state: 'refused', code: outcome.code, ...(outcome.detail === undefined ? {} : { detail: outcome.detail }) }
-      }
-      void appendPluginInstallLog(deps.paths, `toggle ${entry.name} enabled=${String(!enabled)}`)
-      return { state: 'saved', name: entry.name, enabled: !enabled }
     },
 
     /** PM11: registry-truth check — npm `latest` must be an exact stable non-deprecated
@@ -517,7 +521,8 @@ export function createPluginInstallStore(deps: PluginInstallStoreDeps) {
       if (!await writePluginInstallLedger(root, ledgerAfter)) {
         return { state: 'unavailable', code: 'plugin-ledger-write-failed' }
       }
-      if (!writeLocalPatchRows(root, next)) {
+      // BUG-5.2: await writeLocalPatchRows so a write failure actually triggers ledger rollback.
+      if (!await writeLocalPatchRows(root, next)) {
         await writePluginInstallLedger(root, ledgerBefore)
         return { state: 'unavailable', code: 'plugin-mount-write-failed' }
       }

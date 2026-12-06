@@ -262,9 +262,13 @@ export function DesktopPage({
   // Settings deep link: 前往模型设置 opens Settings directly on the 模型 pane; ordinary
   // navigation resets the landing pane to 外观与显示.
   const [settingsInitialPane, setSettingsInitialPane] = useState<SettingsPane>('appearance')
+  // BUG-6.3a: monotonic sequence prevents a stale signed-out bootstrap read from overwriting a newer signed-in read.
+  const accountReadSeqRef = useRef(0)
   const refreshAccount = async () => {
+    const seq = ++accountReadSeqRef.current
     setAccountRead({ kind: 'loading' })
     const next = await readBootstrap().catch((): DesktopBootstrapRead => ({ kind: 'unavailable', code: null }))
+    if (seq !== accountReadSeqRef.current) return
     setAccountRead(next)
   }
   useEffect(() => { void refreshAccount() }, [readBootstrap])
@@ -354,8 +358,10 @@ export function DesktopPage({
         setNotice('登录未完成：没有收到授权结果，请重试。')
         return
       }
+      const pollSeq = ++accountReadSeqRef.current
       void readBootstrap()
         .then((next) => {
+          if (pollSeq !== accountReadSeqRef.current) return
           if (next.kind === 'read') {
             setAccountRead(next)
             if (next.state.auth === 'signed-in') { clearInterval(timer); setLoginConverging(false); refreshNow() }
@@ -417,8 +423,8 @@ export function DesktopPage({
         setNotice('退出未确认；状态以重新读取为准。')
       }
     } catch {
-      // A reject means the request never reached main — say so and name the way forward;
-      // the convergence refresh in `finally` still settles the account read.
+      // BUG-6.3b: stop convergence polling immediately when login request fails to reach main.
+      if (action === 'login') setLoginConverging(false)
       setNotice('登录请求没有送达：本机服务可能还没就绪。请稍后重试，或先以试用身份进入。')
     } finally {
       setAccountBusy(false)

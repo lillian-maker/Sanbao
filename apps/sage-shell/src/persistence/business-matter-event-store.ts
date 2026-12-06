@@ -2950,7 +2950,12 @@ class SqliteBusinessMatterEventStore implements BusinessMatterEventStore {
       }
       return { kind: 'appended', firstVersion, lastVersion }
     } catch (error) {
-      if (error instanceof BusinessMatterEventStoreError) throw error
+      if (error instanceof BusinessMatterEventStoreError) {
+        // BUG-4.1: always roll back an open BEGIN IMMEDIATE transaction before rethrowing,
+        // otherwise the connection stays wedged in an active write transaction and deadlocks all handles.
+        if (this.database.isTransaction) this.rollback()
+        throw error
+      }
       const rolledBack = this.rollback()
       if (!rolledBack) return { kind: 'commit-unknown' }
       this.assertStorageBoundary()

@@ -47,6 +47,7 @@ export interface ReviewReportRecord {
   readonly updatedAt: string
   readonly rewrittenText?: string | null
   readonly rewrittenAt?: string | null
+  readonly sourceText?: string | null
 }
 
 export interface ReviewFindingRecord {
@@ -107,11 +108,13 @@ function parseReport(value: unknown): ReviewReportRecord | null {
   if (!isIso(createdAt) || !isIso(updatedAt)) return null
   if (value.rewrittenText !== undefined && value.rewrittenText !== null && typeof value.rewrittenText !== 'string') return null
   if (value.rewrittenAt !== undefined && value.rewrittenAt !== null && !isIso(value.rewrittenAt)) return null
+  if (value.sourceText !== undefined && value.sourceText !== null && typeof value.sourceText !== 'string') return null
   return {
     reportId, matterId, artifactId: artifactId as string | null, verdict,
     expertIds: expertIds as string[], createdAt, updatedAt,
     ...(value.rewrittenText === undefined ? {} : { rewrittenText: value.rewrittenText as string | null }),
     ...(value.rewrittenAt === undefined ? {} : { rewrittenAt: value.rewrittenAt as string | null }),
+    ...(value.sourceText === undefined ? {} : { sourceText: value.sourceText as string | null }),
   }
 }
 
@@ -278,6 +281,13 @@ export function mutateReviewStore(root: string, request: ReviewWriteRequest): Re
     if (existing.status !== 'pending') {
       return reject('finding-closed', '已应用或已忽略的 finding 不可再修改')
     }
+    if ((request.category !== undefined && !boundedText(request.category, 40))
+      || (request.severity !== undefined && !SEVERITIES.includes(request.severity))
+      || (request.quote !== undefined && !boundedText(request.quote, 2000))
+      || (request.suggestion !== undefined && !boundedText(request.suggestion, 2000))
+      || (request.basis !== undefined && request.basis !== null && (typeof request.basis !== 'string' || request.basis.length > 500))) {
+      return reject('finding-field-invalid', 'finding 字段非法')
+    }
     const record: ReviewFindingRecord = {
       ...existing,
       ...(request.category === undefined ? {} : { category: request.category }),
@@ -303,10 +313,17 @@ export function mutateReviewStore(root: string, request: ReviewWriteRequest): Re
         : f,
     )
     const reportFindings = nextFindings.filter((f) => f.reportId === report.reportId)
-    const rewrittenText = synthesizeRewrittenText(reportFindings, request.sourceText)
+    const sourceText = request.sourceText !== undefined ? request.sourceText : (report.sourceText ?? null)
+    const rewrittenText = synthesizeRewrittenText(reportFindings, sourceText)
     const nextReports = current.reports.map((r) =>
       r.reportId === report.reportId
-        ? { ...r, rewrittenText, rewrittenAt: rewrittenText === null ? null : now, updatedAt: now }
+        ? {
+          ...r,
+          rewrittenText,
+          rewrittenAt: rewrittenText === null ? null : now,
+          ...(sourceText === null ? {} : { sourceText }),
+          updatedAt: now,
+        }
         : r,
     )
     const failed = persist(nextReports, nextFindings)
@@ -325,8 +342,9 @@ export function mutateReviewStore(root: string, request: ReviewWriteRequest): Re
         ? { ...f, status: 'pending' as const, appliedAt: null, updatedAt: now }
         : f,
     )
+    const report = reportById.get(target.reportId)
     const reportFindings = nextFindings.filter((f) => f.reportId === target.reportId)
-    const rewrittenText = synthesizeRewrittenText(reportFindings)
+    const rewrittenText = synthesizeRewrittenText(reportFindings, report?.sourceText)
     const nextReports = current.reports.map((r) =>
       r.reportId === target.reportId
         ? { ...r, rewrittenText, rewrittenAt: rewrittenText === null ? null : now, updatedAt: now }

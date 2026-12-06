@@ -34,7 +34,7 @@ import type {
 import { writeAtomicJson0600 } from '../../persistence/atomic-json-store.js'
 
 import { LOCAL_PATCH_FILE, type SagePaths } from '../../profile/paths.js'
-import { applyLocalPatchRemint, type LocalPatchWriteOutcome } from '../runtime/generation-remint.js'
+import { applyLocalPatchRemint, withLocalPatchMutex, type LocalPatchWriteOutcome } from '../runtime/generation-remint.js'
 import { buildSageSeatbeltProfile, canonicalSandboxPath, seatbeltConfinedArgv } from '../../profile/sage-seatbelt.js'
 import { isRecord } from '../../base/record.js'
 import type { BridgeCaller } from '../runtime/bridge-answer.js'
@@ -295,14 +295,8 @@ export function createMcpStore(deps: McpStoreDeps) {
     }
   }
 
-  // Mutations serialize: read-rows → remint → write → commit must not interleave, or a
-  // slower save could commit a generation pairing rows the file no longer carries.
-  let mutationQueue: Promise<void> = Promise.resolve()
-  const serialize = <T>(run: () => Promise<T>): Promise<T> => {
-    const result = mutationQueue.then(run, run)
-    mutationQueue = result.then(() => undefined, () => undefined)
-    return result
-  }
+  // BUG-5.3: serialize across both mcp.ts and plugin-install.ts via shared per-root local-patch mutex.
+  const serialize = <T>(run: () => Promise<T>): Promise<T> => withLocalPatchMutex(deps.sageRoot, run)
 
   const prepareCandidate = (request: McpSaveRequest | McpProbeRequest, rows: readonly unknown[]) => {
     let candidate = request

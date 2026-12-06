@@ -2,7 +2,6 @@
 
 import { spawn, type ChildProcess } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
-import { once } from 'node:events'
 import { Readable, Writable } from 'node:stream'
 import {
   HostResponseDecoder,
@@ -193,7 +192,12 @@ export class ShellHostProcess {
     this.requestPipe = requestPipe
     this.responsePipe = responsePipe
     child.stderr?.setEncoding('utf8')
-    child.stderr?.on('data', (chunk: string) => { this.stderr += chunk })
+    child.stderr?.on('data', (chunk: string) => {
+      // Bound captured stderr to a 64 KiB rolling tail to prevent unbounded memory growth.
+      const MAX_STDERR_CHARS = 65_536
+      const combined = this.stderr + chunk
+      this.stderr = combined.length > MAX_STDERR_CHARS ? combined.slice(-MAX_STDERR_CHARS) : combined
+    })
     child.stdout?.pipe(process.stdout)
     responsePipe.on('data', (chunk: Buffer) => { this.acceptResponseBytes(chunk) })
     responsePipe.once('end', () => {
@@ -341,7 +345,22 @@ export class ShellHostProcess {
     const write = this.requestWriteTail.then(async () => {
       const pipe = this.requestPipe
       if (pipe === undefined || pipe.destroyed) throw new Error('sage shell: host request pipe is unavailable')
-      if (!pipe.write(frame)) await once(pipe, 'drain')
+      if (!pipe.write(frame)) {
+        await new Promise<void>((resolvePromise, rejectPromise) => {
+          if (pipe.destroyed) { rejectPromise(new Error('sage shell: host request pipe is unavailable')); return }
+          const cleanup = (): void => {
+            pipe.off('drain', onDrain)
+            pipe.off('close', onClose)
+            pipe.off('error', onError)
+          }
+          const onDrain = (): void => { cleanup(); resolvePromise() }
+          const onClose = (): void => { cleanup(); rejectPromise(new Error('sage shell: host request pipe closed')) }
+          const onError = (err: Error): void => { cleanup(); rejectPromise(err) }
+          pipe.once('drain', onDrain)
+          pipe.once('close', onClose)
+          pipe.once('error', onError)
+        })
+      }
     })
     this.requestWriteTail = write.catch(() => undefined)
     return write
@@ -606,6 +625,15 @@ export class ShellHostProcess {
       this.bridgePending.delete(callId)
       throw new BridgeCallError('bridge-send-failed', error instanceof Error ? error.message : String(error))
     }
+    const timeoutMs = endpoint === 'attachment/upload-commit' || endpoint === 'officeToPdf/render'
+      ? ATTACHMENT_COMMIT_TIMEOUT_MS
+      : endpoint === 'directory/pick'
+        ? 120_000
+        : endpoint === 'modelConfig/test'
+          ? 25_000
+          : endpoint === 'mcp/probe'
+            ? 20_000
+            : READONLY_BRIDGE_TIMEOUT_MS
     const timeout = setTimeout(() => {
       const pending = this.bridgePending.get(callId)
       if (pending === undefined) return
@@ -613,7 +641,7 @@ export class ShellHostProcess {
       pending.reject(new BridgeCallError('bridge-result-unknown', 'sage shell: bridge call did not answer in time'))
     // ADR-0476: an Office render is a real LibreOffice conversion, not a file read — it gets the
     // same order of budget as an attachment commit, never the 10s read timeout.
-    }, endpoint === 'attachment/upload-commit' || endpoint === 'officeToPdf/render' ? ATTACHMENT_COMMIT_TIMEOUT_MS : READONLY_BRIDGE_TIMEOUT_MS)
+    }, timeoutMs)
     try {
       return await answer
     } finally {

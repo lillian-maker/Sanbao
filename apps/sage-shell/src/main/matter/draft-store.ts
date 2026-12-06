@@ -428,7 +428,12 @@ export function createDraftStore(deps: DraftStoreDeps): DraftStore {
       if (attempt.draftVersion === undefined || attempt.intentDigest === undefined) {
         if (attempt.draftVersion !== undefined || attempt.intentDigest !== undefined
           || !['pending', 'dispatching', 'unknown'].includes(attempt.state)) return undefined
-      } else if (attempt.state !== 'dispatching' || attempt.draftVersion !== (existing.contentRevision ?? 0)) return undefined
+      } else if (
+        // BUG-4.2: prepared drafts whose dispatch timed out enter 'unknown' and reconcile via
+        // settleAttempt once custody proves settlement; rejecting 'unknown' permanently bricks them.
+        (attempt.state !== 'dispatching' && attempt.state !== 'unknown')
+        || attempt.draftVersion !== (existing.contentRevision ?? 0)
+      ) return undefined
       const next: DraftRecord = { ...existing, status: 'converted', matterRef, updatedAt: deps.now() }
       delete (next as { attempt?: DraftAttempt }).attempt
       write(next)

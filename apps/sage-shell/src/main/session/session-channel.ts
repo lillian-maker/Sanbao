@@ -236,10 +236,19 @@ const ROUTE_UNUSABLE_CODES = new Set([
   'llm/network-failed',
 ])
 
-  /** matterRef → sessionId; persisted so a restart reuses the session instead of re-sending. */
-  let lastTranscript: { matterRef: string, rows: readonly SessionChannelEntry[] } | null = null
-  // ADR-0314: the latest read's tool-result declarations, keyed by matter (mirrors lastTranscript).
-  let lastToolResults: { readonly matterRef: string, readonly declarations: readonly unknown[] } | null = null
+  /** BUG-3.2a: per-matter bounded LRU caches so background reads of matterB never clobber matterA. */
+  const MAX_CACHED_MATTERS = 32
+  const transcriptByMatter = new Map<string, readonly SessionChannelEntry[]>()
+  const toolResultsByMatter = new Map<string, readonly unknown[]>()
+  const setBoundedCache = <V>(map: Map<string, V>, key: string, value: V): void => {
+    map.delete(key)
+    map.set(key, value)
+    while (map.size > MAX_CACHED_MATTERS) {
+      const oldest = map.keys().next().value
+      if (oldest === undefined) break
+      map.delete(oldest)
+    }
+  }
   type BindingReadResult = { readonly ok: true, readonly bindings: Record<string, string>, readonly hadFile: boolean }
     | { readonly ok: false, readonly code: 'session-bindings-unreadable' | 'session-bindings-archive-failed' }
   const readBindings = (): BindingReadResult => {
@@ -376,7 +385,7 @@ const ROUTE_UNUSABLE_CODES = new Set([
   return {
     ensureSession,
     commandOf: (requestId) => commandRuns.get(requestId),
-    transcriptOf: (matterRef) => lastTranscript !== null && lastTranscript.matterRef === matterRef ? lastTranscript.rows : [],
+    transcriptOf: (matterRef) => transcriptByMatter.get(matterRef) ?? [],
     async send(input) {
       const attachments = input.attachments ?? []
       if (input.text.length > MAX_TEXT) return { state: 'refused', code: 'session-text-invalid' }
@@ -481,8 +490,8 @@ const ROUTE_UNUSABLE_CODES = new Set([
     async read(input) {
       const binding = readBindings()
       if (!binding.ok) {
-        lastTranscript = null
-        lastToolResults = { matterRef: input.matterRef, declarations: [] }
+        transcriptByMatter.delete(input.matterRef)
+        setBoundedCache(toolResultsByMatter, input.matterRef, [])
         const pendingState = deps.pending?.snapshot(input.matterRef)
         return {
           state: 'unavailable', sessionId: null, execution: 'idle', lastTurnEnd: null, lastTurnEndEdge: null,
@@ -499,13 +508,13 @@ const ROUTE_UNUSABLE_CODES = new Set([
       const sessionId = binding.bindings[input.matterRef]
       if (sessionId === undefined) {
         // Nothing was ever sent for this matter: no session exists, and reading must not create one.
-        lastToolResults = { matterRef: input.matterRef, declarations: [] }
+        setBoundedCache(toolResultsByMatter, input.matterRef, [])
         // The paused fact has no second source in this repo: an unreadable store must be able to
         // say so, so its code occupies the status's code slot and the boolean fields degrade to
         // inert defaults instead of inventing "not paused, nothing queued".
         const pendingState = deps.pending?.snapshot(input.matterRef)
         if (unrecordedSessions.has(input.matterRef)) {
-          lastTranscript = null
+          transcriptByMatter.delete(input.matterRef)
           return {
             state: 'unavailable', sessionId: null, execution: 'idle', lastTurnEnd: null, lastTurnEndEdge: null,
             turnProcess: turnProcessView(EMPTY_TURN_PROCESS), contextUsage: null,
@@ -673,23 +682,20 @@ const ROUTE_UNUSABLE_CODES = new Set([
             activation: typeof goalValue.activation === 'string' ? goalValue.activation : null,
           }
         : null
-      lastTranscript = { matterRef: input.matterRef, rows: transcript }
+      setBoundedCache(transcriptByMatter, input.matterRef, transcript)
       // Review fix: a still-broken stream (reconcile failed) carries a partial fold — nothing is
       // claimable from it, so the declarations go empty rather than shipping unverified partial
       // text; the session slot itself already tells 连接中断.
-      lastToolResults = {
-        matterRef: input.matterRef,
-        declarations: (streamBroken ? [] : fold.toolResults).map((entry) => ({
-          resultId: entry.resultId, tool: entry.tool, title: entry.tool,
-          at: entry.at === null ? '' : String(entry.at), turn: entry.turn,
-          type: entry.type, text: entry.text,
-          // label rides the link field's 80-char bound; the URL itself crosses unbounded.
-          ...(entry.link === undefined ? {} : {
-            label: entry.link.url.length <= 80 ? entry.link.url : `${entry.link.url.slice(0, 77)}…`,
-            url: entry.link.url, statusCode: entry.link.statusCode,
-          }),
-        })),
-      }
+      setBoundedCache(toolResultsByMatter, input.matterRef, (streamBroken ? [] : fold.toolResults).map((entry) => ({
+        resultId: entry.resultId, tool: entry.tool, title: entry.tool,
+        at: entry.at === null ? '' : String(entry.at), turn: entry.turn,
+        type: entry.type, text: entry.text,
+        // label rides the link field's 80-char bound; the URL itself crosses unbounded.
+        ...(entry.link === undefined ? {} : {
+          label: entry.link.url.length <= 80 ? entry.link.url : `${entry.link.url.slice(0, 77)}…`,
+          url: entry.link.url, statusCode: entry.link.statusCode,
+        }),
+      })))
       const reply: SessionReplyView = {
         text: fold.assistantText,
         endKind: fold.lastTurnEnd,
@@ -789,7 +795,7 @@ const ROUTE_UNUSABLE_CODES = new Set([
     },
     toolResultDeclarations(matterRef) {
       // ADR-0314: same-request sync read; a different matter's stash is never borrowed.
-      return lastToolResults !== null && lastToolResults.matterRef === matterRef ? lastToolResults.declarations : []
+      return toolResultsByMatter.get(matterRef) ?? []
     },
 
     async followLive(input) {
@@ -822,16 +828,20 @@ const ROUTE_UNUSABLE_CODES = new Set([
                 }
               }
             } else if (isRecord(frame) && frame.type === 'snapshot' && Array.isArray(frame.records)) {
-              // A late subscriber's snapshot may already carry the finished turn: exit at once
-              // instead of re-subscribing against a turn that is already over.
+              // BUG-3.2b: walk snapshot turn boundaries in order so a historical turn/end followed
+              // by a newer active turn/start does NOT prematurely close the Turn 2+ live stream.
               for (const record of frame.records) {
                 const event = eventOf(record)
-                if (event !== undefined && event.type === 'turn/end') sawTurnEnd = true
+                if (event !== undefined) {
+                  if (event.type === 'turn/start') sawTurnEnd = false
+                  else if (event.type === 'turn/end') sawTurnEnd = true
+                }
               }
             } else {
               const event = eventOf(frame)
               if (event !== undefined) {
                 if (event.type === 'turn/start') {
+                  sawTurnEnd = false
                   lastChunkIndex = -1
                   openToolNames.clear()
                 } else if (event.type === 'turn/end') {
@@ -881,20 +891,23 @@ const ROUTE_UNUSABLE_CODES = new Set([
         pending.foldQueue(input.matterRef, queue.occurrences)
         const drained: string[] = []
         const consumed: string[] = []
+        let remainingOccurrences = [...queue.occurrences]
         for (const item of before) {
           if (item.state !== 'submitted' || item.requestId === undefined) continue
-          const occurrence = queue.occurrences.find((entry) => entry.requestId === item.requestId)
+          const occurrence = remainingOccurrences.find((entry) => entry.requestId === item.requestId)
           if (occurrence === undefined) {
             consumed.push(item.itemId)
             continue
           }
           const removed = asBridgeAnswer(await callBridge('session/queue-remove', [{ sessionId, itemId: occurrence.queueItemId }]))
+          remainingOccurrences = remainingOccurrences.filter((entry) => entry.queueItemId !== occurrence.queueItemId)
           if (removed.ok) {
             pending.returnToPending(input.matterRef, item.itemId, 'drained-at-stop')
             drained.push(item.itemId)
           } else {
-            // The occurrence vanished between our snapshot and the removal: the base took it.
-            pending.foldQueue(input.matterRef, [], 'consumed-by-race')
+            // BUG-3.2c: only this occurrence vanished between snapshot and removal; pass the
+            // remainingOccurrences instead of [] so sibling queued items are not marked consumed.
+            pending.foldQueue(input.matterRef, remainingOccurrences, 'consumed-by-race')
             consumed.push(item.itemId)
           }
         }

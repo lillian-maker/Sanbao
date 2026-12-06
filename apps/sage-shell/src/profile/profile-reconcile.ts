@@ -124,23 +124,28 @@ async function verifyAdoptable(paths: SagePaths, generation: string, manifest: B
  *  verify pointer survives whenever the pointer write never did (the transaction dir is removed
  *  only after the commit). Synthesizing `now` is the honest fallback — the pointer only
  *  requires a parseable instant. */
-async function recoverActivatedAt(paths: SagePaths, generation: string, manifestSha256: string, now: () => string): Promise<string> {
+async function snapshotVerifyActivatedAt(paths: SagePaths): Promise<ReadonlyMap<string, string>> {
+  const recovered = new Map<string, string>()
   try {
     for (const entry of readdirSync(paths.stagingDir, { withFileTypes: true })) {
       if (!entry.isDirectory() || !entry.name.startsWith('bundled-')) continue
       const path = join(paths.stagingDir, entry.name, 'verify-profile-current.json')
-      const stat = await lstat(path)
-      if (stat.isSymbolicLink() || !stat.isFile()) continue
-      const value = JSON.parse(await readFile(path, 'utf8')) as { readonly generation?: unknown, readonly manifestSha256?: unknown, readonly activatedAt?: unknown }
-      if (value.generation === generation && value.manifestSha256 === manifestSha256
-        && typeof value.activatedAt === 'string' && !Number.isNaN(Date.parse(value.activatedAt))) {
-        return value.activatedAt
+      try {
+        const stat = await lstat(path)
+        if (stat.isSymbolicLink() || !stat.isFile()) continue
+        const value = JSON.parse(await readFile(path, 'utf8')) as { readonly generation?: unknown, readonly manifestSha256?: unknown, readonly activatedAt?: unknown }
+        if (typeof value.generation === 'string' && typeof value.manifestSha256 === 'string'
+          && typeof value.activatedAt === 'string' && !Number.isNaN(Date.parse(value.activatedAt))) {
+          recovered.set(`${value.generation}:${value.manifestSha256}`, value.activatedAt)
+        }
+      } catch {
+        // Ignore individual unreadable staging entries.
       }
     }
   } catch {
     // Fall through to the injected clock; recovery of the instant is cosmetic.
   }
-  return now()
+  return recovered
 }
 
 export async function reconcileProfileState(input: ProfileReconcileInput): Promise<ProfileReconcileResult> {
@@ -203,6 +208,10 @@ export async function reconcileProfileState(input: ProfileReconcileInput): Promi
       return false
     }
   }
+
+  // Snapshot verify-profile-current.json timestamps BEFORE clearing stagingDir so adoption
+  // recovers the original activation instant instead of losing it to debris cleanup.
+  const verifyActivatedAt = await snapshotVerifyActivatedAt(paths)
 
   // The whole staging area is disposable scratch; the displaced copy consumed by the rollback
   // above was already renamed out and is skipped here.
@@ -282,7 +291,7 @@ export async function reconcileProfileState(input: ProfileReconcileInput): Promi
           await writeActivePointer(paths, {
             generation: candidate,
             manifestSha256: manifest.profileManifestSha256,
-            activatedAt: await recoverActivatedAt(paths, candidate, manifest.profileManifestSha256, now),
+            activatedAt: verifyActivatedAt.get(`${candidate}:${manifest.profileManifestSha256}`) ?? now(),
           })
           const confirmed = await readActiveProfile(paths)
           if (confirmed === null) throw new Error('sage shell: adopted profile activation did not produce an active profile')

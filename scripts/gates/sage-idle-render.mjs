@@ -98,6 +98,7 @@ export async function checkSageIdleRender({ repoRoot }) {
     const { command, env } = nodeCommand()
     previewChild = spawn(command, [preview], {
       cwd: repoRoot,
+      detached: process.platform !== 'win32',
       stdio: 'ignore',
       env: {
         ...env,
@@ -153,7 +154,17 @@ export async function checkSageIdleRender({ repoRoot }) {
     // Always stop the instance this check started: a surviving preview would keep the port busy
     // and make the next run measure a window it does not own.
     if (previewChild !== undefined && previewChild.exitCode === null) {
-      previewChild.kill('SIGKILL')
+      // Kill the entire detached process group so Electron/Host/GPU helpers never leak as orphans.
+      const pid = previewChild.pid
+      const killTree = (signal) => {
+        if (typeof pid === 'number' && process.platform !== 'win32') {
+          try { process.kill(-pid, signal); return } catch { /* fall back to direct child */ }
+        }
+        try { previewChild.kill(signal) } catch { /* already exited */ }
+      }
+      killTree('SIGTERM')
+      await sleep(500)
+      killTree('SIGKILL')
       await sleep(300)
     }
     rmSync(evidence, { recursive: true, force: true })

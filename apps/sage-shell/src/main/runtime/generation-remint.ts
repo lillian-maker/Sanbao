@@ -553,3 +553,17 @@ export async function reconcileGenerationPairingAtBoot(input: {
     write(`sage shell: generation pairing refused (${ensured.code})\n`)
   }
 }
+
+// BUG-5.3: process-wide per-root mutex shared by all writers of `cordis.local.patch.yml` and
+// generation remint (mcp.ts + plugin-install.ts) so concurrent mutations never interleave or drop updates.
+const localPatchQueues = new Map<string, Promise<void>>()
+export function withLocalPatchMutex<T>(sageRoot: string, run: () => Promise<T>): Promise<T> {
+  const prev = localPatchQueues.get(sageRoot) ?? Promise.resolve()
+  const next = prev.then(run, run)
+  const tail = next.then(() => undefined, () => undefined)
+  localPatchQueues.set(sageRoot, tail)
+  void tail.finally(() => {
+    if (localPatchQueues.get(sageRoot) === tail) localPatchQueues.delete(sageRoot)
+  })
+  return next
+}

@@ -1637,10 +1637,11 @@ export function createSageAppServiceProviders(options: SageAppServiceOptions): S
       )
     },
     logout: async () => {
-      const material = vault.refreshMaterial()
-      if (material !== null && material.refreshToken !== null) {
-        await adapter.revokeRefreshToken(material.refreshToken)
-      }
+      // BUG-2.5 / BUG-6.4a: revoke local session & active matter IMMEDIATELY before awaiting network
+      // refresh-token revocation so old sessions cannot be used during the 5s network window and a
+      // concurrent relogin can never be killed by a delayed unconditional signOut().
+      const lease = vault.sessionLease()
+      const refreshToken = vault.refreshMaterial()?.refreshToken ?? null
       const active = options.activeMatterContext
       const snapshot = active?.snapshot()
       if (active !== undefined && snapshot !== undefined && snapshot !== null) {
@@ -1656,8 +1657,12 @@ export function createSageAppServiceProviders(options: SageAppServiceOptions): S
           },
         })
       }
-      vault.signOut()
+      if (lease !== null) vault.clearIfCurrent(lease)
+      else vault.signOut()
       options.onSessionEnded?.('sign-out')
+      if (refreshToken !== null) {
+        await adapter.revokeRefreshToken(refreshToken)
+      }
       return serviceJson({ auth: 'signed-out' }, 200)
     },
   })

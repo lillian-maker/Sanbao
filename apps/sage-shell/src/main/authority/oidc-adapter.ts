@@ -126,14 +126,19 @@ async function fetchJsonWithLimit(fetchImpl: typeof fetch, url: string, limit: n
 
 export function createOidcAdapter(deps: OidcAdapterDeps) {
   const consumedStates = new Set<string>()
+  let activePendingFlow: unknown = null
   return {
     async startLogin(vault: TokenVault): Promise<LoginOutcome> {
       const config = deps.config
       if (config === null) return { ok: false, code: 'login-unconfigured' }
       const flow = vault.beginPending()
       if (flow === null) return { ok: false, code: 'login-in-progress' }
+      activePendingFlow = flow
+      let timer: ReturnType<typeof setTimeout> | undefined
+      let listening = false
+      let state = ''
       try {
-        const state = deps.randomBytes(32).toString('base64url')
+        state = deps.randomBytes(32).toString('base64url')
         const nonce = deps.randomBytes(32).toString('base64url')
         const verifier = deps.randomBytes(48).toString('base64url')
         const challenge = createHash('sha256').update(verifier).digest('base64url')
@@ -155,7 +160,7 @@ export function createOidcAdapter(deps: OidcAdapterDeps) {
         let callbackResolve: (query: Record<string, string> | null) => void
         const callbackPromise = new Promise<Record<string, string> | null>((resolve) => { callbackResolve = resolve })
         const timeoutMs = deps.loginTimeoutMs ?? config.loginTimeoutMs
-        const timer = setTimeout(() => callbackResolve(null), timeoutMs)
+        timer = setTimeout(() => callbackResolve(null), timeoutMs)
         timer.unref?.()
 
         await deps.listen(config.loopbackPort, (req: IncomingMessage) => {
@@ -164,6 +169,7 @@ export function createOidcAdapter(deps: OidcAdapterDeps) {
           for (const [k, v] of url.searchParams) query[k] = v
           callbackResolve(query)
         })
+        listening = true
 
         const authUrl = new URL(config.authorizationEndpoint)
         authUrl.searchParams.set('client_id', config.clientId)
@@ -180,6 +186,8 @@ export function createOidcAdapter(deps: OidcAdapterDeps) {
 
         const query = await callbackPromise
         clearTimeout(timer)
+        timer = undefined
+        listening = false
         await deps.closeListen()
 
         const callback = verifyAuthorizationCallback({
@@ -275,7 +283,14 @@ export function createOidcAdapter(deps: OidcAdapterDeps) {
       } catch {
         return { ok: false, code: 'idp-unreachable' }
       } finally {
-        if (vault.status() === 'pending') vault.signOut()
+        if (timer !== undefined) clearTimeout(timer)
+        if (state !== '') consumedStates.delete(state)
+        if (listening) {
+          try { await deps.closeListen() } catch { /* best-effort listener cleanup */ }
+        }
+        // BUG-2.1a: only clear pending state when THIS flow still owns it.
+        if (vault.status() === 'pending' && activePendingFlow === flow) vault.signOut()
+        if (activePendingFlow === flow) activePendingFlow = null
       }
     },
 
@@ -324,7 +339,7 @@ export function createOidcAdapter(deps: OidcAdapterDeps) {
           return { ok: false, code: 'identity-refresh-rejected' }
         }
         const expiresIn = record.expires_in
-        if (typeof expiresIn !== 'number' || !Number.isSafeInteger(expiresIn) || expiresIn <= 0) {
+        if (typeof expiresIn !== 'number' || !Number.isSafeInteger(expiresIn) || expiresIn <= 0 || expiresIn > 31_536_000 * 10) {
           return { ok: false, code: 'identity-refresh-rejected' }
         }
         const jwks = await fetchJsonWithLimit(deps.fetchImpl, config.jwksUri, MAX_JWKS_BYTES)

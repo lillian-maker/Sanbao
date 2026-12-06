@@ -244,6 +244,26 @@ export function createDevicePreferencesController(options: {
     return result
   }
 
+  let queuedPatch: DevicePreferencePatch | null = null
+  let queuedPromise: Promise<DevicePreferencesSaveResult> | null = null
+
+  const runSave = (patch: DevicePreferencePatch): Promise<DevicePreferencesSaveResult> => {
+    const operation = enqueue(async (): Promise<DevicePreferencesSaveResult> => {
+      publish({ ...current, saving: true, lastSave: 'idle' })
+      const confirmed = await postDevicePreferences(patch, fetcher, createSignal)
+      const read = await authoritativeRead()
+      const outcome = confirmed && read.kind === 'read' ? 'saved' as const : 'refused' as const
+      publish({ read, saving: false, lastSave: outcome })
+      return { outcome, read }
+    })
+    saveInFlight = operation
+    const clear = (): void => {
+      if (saveInFlight === operation) saveInFlight = null
+    }
+    void operation.then(clear, clear)
+    return operation
+  }
+
   return {
     snapshot: () => current,
     subscribe(listener) {
@@ -252,21 +272,25 @@ export function createDevicePreferencesController(options: {
     },
     refresh: () => enqueue(authoritativeRead),
     save: (patch) => {
-      if (saveInFlight !== null) return saveInFlight
-      const operation = enqueue(async (): Promise<DevicePreferencesSaveResult> => {
-        publish({ ...current, saving: true, lastSave: 'idle' })
-        const confirmed = await postDevicePreferences(patch, fetcher, createSignal)
-        const read = await authoritativeRead()
-        const outcome = confirmed && read.kind === 'read' ? 'saved' as const : 'refused' as const
-        publish({ read, saving: false, lastSave: outcome })
-        return { outcome, read }
-      })
-      saveInFlight = operation
-      const clear = (): void => {
-        if (saveInFlight === operation) saveInFlight = null
+      if (saveInFlight === null) return runSave(patch)
+      // BUG-6.1: never drop concurrent preference patches — coalesce and flush after in-flight save settles.
+      queuedPatch = { ...(queuedPatch ?? {}), ...patch }
+      if (queuedPromise === null) {
+        const flush = enqueue(async (): Promise<DevicePreferencesSaveResult> => {
+          const nextPatch = queuedPatch
+          queuedPatch = null
+          queuedPromise = null
+          if (nextPatch === null) return { outcome: 'saved', read: current.read }
+          publish({ ...current, saving: true, lastSave: 'idle' })
+          const confirmed = await postDevicePreferences(nextPatch, fetcher, createSignal)
+          const read = await authoritativeRead()
+          const outcome = confirmed && read.kind === 'read' ? 'saved' as const : 'refused' as const
+          publish({ read, saving: false, lastSave: outcome })
+          return { outcome, read }
+        })
+        queuedPromise = flush
       }
-      void operation.then(clear, clear)
-      return operation
+      return queuedPromise
     } }
 }
 

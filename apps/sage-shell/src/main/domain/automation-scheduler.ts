@@ -103,7 +103,18 @@ export function planAutomationTick(
       next.push(definition)
       continue
     }
-    if (Date.parse(definition.nextRunAt) > Date.parse(now)) {
+    const nextRunMs = Date.parse(definition.nextRunAt)
+    const nowMs = Date.parse(now)
+    if (Number.isNaN(nowMs)) {
+      next.push(definition)
+      continue
+    }
+    if (Number.isNaN(nextRunMs)) {
+      // Fail closed on corrupt persisted nextRunAt: rebase from `now` instead of firing immediately.
+      next.push({ ...definition, nextRunAt: computeNextRunAt(definition.schedule, now) })
+      continue
+    }
+    if (nextRunMs > nowMs) {
       next.push(definition)
       continue
     }
@@ -366,7 +377,8 @@ export function createAutomationWiring(
       const cutoff = Date.now() - RECONCILE_WINDOW_MS
       const definitions = ledger.definitions
       for (const run of ledger.runs) {
-        if (Date.parse(run.startedAt) < cutoff) continue
+        const startedMs = Date.parse(run.startedAt)
+        if (Number.isNaN(startedMs) || startedMs < cutoff) continue
         const definition = definitions.find(entry => entry.definitionId === run.definitionId)
         if (definition !== undefined) ingestRun(run, definition)
       }

@@ -901,6 +901,8 @@ export function projectBusinessMatter(
         })
         if (event.decision.outcome === 'rejected') {
           stage = 'failed-retry'
+          // BUG-4.3a: clear pendingClarification on rejection so failed-retry never carries stale clarification.
+          pendingClarification = undefined
         }
         break
       case 'session-op-recorded':
@@ -1462,7 +1464,8 @@ export function startAttempt(
     if (
       policy === undefined ||
       decision.revisionId !== revision.revisionId ||
-      decision.status !== 'approved'
+      decision.status !== 'approved' ||
+      (decision.expiresAt !== undefined && Date.parse(decision.expiresAt) <= Date.parse(input.occurredAt))
     ) {
       error(
         'decision-invalid',

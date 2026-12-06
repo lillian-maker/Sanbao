@@ -187,6 +187,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
   }
   const runtime = await prepareResilientHostRuntime({ execPath: process.execPath, paths, activeProfile, env: process.env })
   const host = new ShellHostProcess(runtime)
+  activeHostForShutdown = host
   const modelRoutesPort = createModelConfig(
     (endpoint, payload) => host.bridgeCall(endpoint, payload),
     () => vault.identitySession(),
@@ -206,7 +207,16 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     host, attempts: sessionPromptAttempts, sessionBindingsFile: join(paths.root, DATA_FILES.sessionsBindings),
     sessionChannel: () => sessionChannel, onTurnAdjudicated: (event) => deliverTurnAdjudicated?.(event),
   })
-  app.on('will-quit', () => { matterRehydrate.close(); matterCustody.close(); sessionPromptAttempts.close(); revisionDigestStore?.close() })
+  let persistenceClosed = false
+  const closePersistenceStores = (): void => {
+    if (persistenceClosed) return
+    persistenceClosed = true
+    try { matterRehydrate.close() } catch { /* best-effort */ }
+    try { matterCustody.close() } catch { /* best-effort */ }
+    try { sessionPromptAttempts.close() } catch { /* best-effort */ }
+    try { revisionDigestStore?.close() } catch { /* best-effort */ }
+  }
+  app.on('will-quit', closePersistenceStores)
 
   const capabilityRegistryPublication = loadSessionPromptCapabilityRegistry()
   if (!capabilityRegistryPublication.ok) {
@@ -580,6 +590,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     answer: (request) => approvals.answer(request),
     deliver: (notice) => notificationDelivery.deliver(notice),
   })
+  let scheduleHostRestartImpl: (() => void) | null = null
   const { inputSelections, sendWithSelections, planMode, approvals, modelQueue, terminal, capabilityWiring, feedback, searchWiring, sideChatWiring } = createSessionSatellitesWiring({
     paths,
     host,
@@ -597,6 +608,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     workspaceRootOf: trustedDefaultWorkspaceRoot,
     onApprovalPending: approvalGrantHooks.onApprovalPending,
     onApprovalGrantScopes: approvalGrantHooks.onApprovalGrantScopes,
+    scheduleHostRestart: () => { scheduleHostRestartImpl?.() },
   })
   bindMobileApprovalPorts({ listPendingApprovals: async () => { const m = selectedMatterRef(); if (m === undefined) return []; const s = await approvals.read({ matterRef: m }); return s.state === 'read' ? s.pending.map((p) => ({ requestId: p.requestId, toolName: p.toolName, reason: p.reason })) : [] }, answerApproval: async ({ requestId, outcome }) => { const m = selectedMatterRef(); if (m === undefined) return { ok: false, code: 'no-active-matter' }; const r = await approvals.answer({ matterRef: m, requestId, outcome }); return r.state === 'recorded' ? { ok: true } : { ok: false, code: r.code } } })
   const matterAdmin = createMatterAdmin({
@@ -1183,7 +1195,12 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     vault,
     refresh: (material) => adapter.refreshSession(material),
     now: () => Math.floor(Date.now() / 1000),
-    invalidate: () => { deviceAuth.endSession('identity-lost'); invalidateActiveMatterContext() },
+    // BUG-2.2a: successful token rotation must NOT end deviceAuth with 'identity-lost';
+    // only an actual identity loss ends the device auth session.
+    invalidate: (reason) => {
+      if (reason !== 'refreshed') deviceAuth.endSession('identity-lost')
+      invalidateActiveMatterContext()
+    },
   })
 
   const callerGate = installSageCallerGate(session.defaultSession, () => sageWindow)
@@ -1549,13 +1566,26 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     stopAutomation: () => automationWiring.stop(),
     revokeMobileBridge,
     stopHost: () => host.stop(),
-    releaseLock: releaseStartupLock,
+    releaseLock: () => { closePersistenceStores(); releaseStartupLock() },
+    hostStopBudgetMs: 12_000,
   })
+
+  // BUG-1.6a: MCP host restart drains Host, closes SQLite, and releases root-lock.json BEFORE app.relaunch().
+  scheduleHostRestartImpl = () => {
+    quitGuard = { asked: true, decided: 'proceed' }
+    void Promise.allSettled([stopCoordinator.stop('quit')]).finally(() => {
+      closePersistenceStores()
+      app.relaunch()
+      app.exit(0)
+    })
+  }
 
   app.on('before-quit', (event) => {
     const gate = decideQuit(quitGuard, undefined)
     if (gate === 'proceed') {
-      void Promise.allSettled([stopCoordinator.stop('quit')]).finally(() => { app.exit(0) })
+      // BUG-1.6c: prevent default synchronous exit so QuitDrain completes and releases root-lock.json cleanly.
+      event.preventDefault()
+      void Promise.allSettled([stopCoordinator.stop('quit')]).finally(() => { closePersistenceStores(); app.exit(0) })
       return
     }
     if (quitGuard.asked) {
@@ -1569,7 +1599,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
       const copy = quitPromptCopy(activity, 'quit')
       if (copy === null) {
         quitGuard = { asked: true, decided: 'proceed' }
-        void stopCoordinator.stop('quit').finally(() => { app.exit(0) })
+        void stopCoordinator.stop('quit').finally(() => { closePersistenceStores(); app.exit(0) })
         return
       }
       const window = BrowserWindow.getAllWindows()[0]
@@ -1591,12 +1621,13 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
         return
       }
       quitGuard = { asked: true, decided: 'proceed' }
-      void stopCoordinator.stop('quit').finally(() => { app.exit(0) })
+      void stopCoordinator.stop('quit').finally(() => { closePersistenceStores(); app.exit(0) })
     })()
   })
 }
 
 let sageBootPaths: SagePaths | null = null
+let activeHostForShutdown: ShellHostProcess | null = null
 async function bootstrap(): Promise<void> {
   const buildMetadataPath = join(process.resourcesPath, 'sage-build.json')
   const trialScope = resolveTrialScope({
@@ -1624,15 +1655,24 @@ async function bootstrap(): Promise<void> {
     return
   }
   ensureSageDirectoriesSync(paths)
-  sageBootPaths = paths; recordBootAttempt(paths)
   configureElectronPaths(paths)
-  initMainObservability(paths)
   assertDesktopBundleAvailable()
   if (app.isPackaged && !app.requestSingleInstanceLock()) {
     process.stdout.write('sage shell: second instance refused\n')
     app.exit(0)
     return
   }
+  // BUG-1.6e: acquire exclusive root lock BEFORE any disk-mutating boot step (boot attempts,
+  // profile reconcile, trial provisioning, generation pairing).
+  const rootLock = acquireStartupLock(paths.root)
+  if (rootLock.state === 'refused') {
+    await app.whenReady()
+    dialog.showErrorBox('Sage 无法启动', `${rootLock.problem}\n锁文件：${rootLock.lockPath}`)
+    app.exit(2)
+    return
+  }
+  sageBootPaths = paths; recordBootAttempt(paths)
+  initMainObservability(paths)
   app.on('second-instance', () => {
     const primary = sagePrimaryWindow
     if (primary === null || primary.isDestroyed()) return
@@ -1657,15 +1697,14 @@ async function bootstrap(): Promise<void> {
     write: (line) => { process.stdout.write(line) },
   })
   await app.whenReady()
-  const rootLock = acquireStartupLock(paths.root)
   // shortcut: owner sealing is deferred on every build — safeStorage blocks the first window behind
   // a Keychain prompt; until the owner record gates anything (BR-72/78), do not ask for it at boot.
   void ensureRootOwnerAtBoot({ canonicalRoot: paths.root, mode: 'formal', isPackaged: false, sealIdentity: () => { throw new Error('deferred') } })
-  if (rootLock.state === 'refused') { dialog.showErrorBox('Sage 无法启动', `${rootLock.problem}\n锁文件：${rootLock.lockPath}`); app.exit(2); return }
   await main(paths, trialScope)
 }
 
 void bootstrap().catch(async (error: unknown) => {
+  try { await activeHostForShutdown?.stop() } catch { /* best-effort host cleanup on boot crash */ }
   releaseStartupLock()
   await surfaceStartupFailure(error, {
     writeLog: writeMainBootLog,

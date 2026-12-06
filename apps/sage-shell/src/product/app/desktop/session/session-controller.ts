@@ -366,6 +366,8 @@ export function useDesktopSession(readState: () => Promise<DesktopRead>) {
         freshRead = { kind: 'unavailable' }
       }
       if (!mounted.current || startedEpoch !== epoch.current) return
+      // BUG-6.2a: advance sequence so any earlier in-flight background poll cannot overwrite freshRead.
+      sequence.current += 1
       publish(freshRead)
       const fresh = freshRead?.kind === 'read' ? freshRead.session : undefined
       if (fresh === undefined || !sameContext(current.context, fresh.context)) {
@@ -440,6 +442,11 @@ export function useDesktopSession(readState: () => Promise<DesktopRead>) {
     bufferRef.current?.clear('idle')
     epoch.current += 1
     sequence.current += 1
+    // BUG-6.2b: scope uncertainMatters to the active auth session so logout never leaks uncertainty.
+    if (uncertainMatters.current.size > 0) {
+      uncertainMatters.current.clear()
+      setUncertaintyRevision(value => value + 1)
+    }
     void refresh('foreground')
   }
   return { state, session, draft, changeDraft, notice, setNotice, busy, uncertain,

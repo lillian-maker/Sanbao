@@ -94,7 +94,7 @@ function parseGrant(value: unknown): ApprovalGrant | null {
   if (typeof scope !== 'string' || !(SCOPES as readonly string[]).includes(scope)) return null
   if (typeof ref !== 'string' || ref.trim() === '' || ref.length > MAX_REF_CHARS) return null
   if (typeof allowedOnce !== 'boolean') return null
-  if (expiresAt !== null && (typeof expiresAt !== 'string' || expiresAt === '')) return null
+  if (expiresAt !== null && (typeof expiresAt !== 'string' || !Number.isFinite(Date.parse(expiresAt)))) return null
   if (typeof createdAt !== 'string' || createdAt === '') return null
   if (typeof sourceRequestId !== 'string' || sourceRequestId === '' || sourceRequestId.length > MAX_ID_CHARS) return null
   if (consumedAt !== null && (typeof consumedAt !== 'string' || consumedAt === '')) return null
@@ -107,9 +107,14 @@ function parseGrant(value: unknown): ApprovalGrant | null {
   }
 }
 
-const live = (grant: ApprovalGrant, now: string): boolean =>
-  grant.revokedAt === null && grant.consumedAt === null
-  && (grant.expiresAt === null || grant.expiresAt > now)
+const live = (grant: ApprovalGrant, now: string): boolean => {
+  if (grant.revokedAt !== null || grant.consumedAt !== null) return false
+  if (grant.expiresAt === null) return true
+  // BUG-2.3a: compare numeric epoch ms (fail-closed on NaN) instead of raw ASCII strings where 'Z' > '.'.
+  const expiresMs = Date.parse(grant.expiresAt)
+  const nowMs = Date.parse(now)
+  return Number.isFinite(expiresMs) && Number.isFinite(nowMs) && expiresMs > nowMs
+}
 
 const viewOf = (grant: ApprovalGrant): ApprovalGrantView => ({
   grantId: grant.grantId,
@@ -173,7 +178,7 @@ export function createApprovalGrantStore(deps: ApprovalGrantStoreDeps): Approval
     readonly toolName: string
   }): boolean => {
     // This exclusion precedes every scope, including legacy all and single-use grants.
-    if (input.toolName.startsWith('mcp__') && classifyMcpToolClass(input.toolName) === 'write') return false
+    if (input.toolName.trim().toLowerCase().startsWith('mcp__') && classifyMcpToolClass(input.toolName) === 'write') return false
     if (grant.scope === 'matter') return grant.ref === input.matterRef
     if (grant.scope === 'workspace') return input.workspaceRoot !== undefined && grant.ref === input.workspaceRoot
     const connectorId = approvalConnectorId(input.toolName)
@@ -200,7 +205,7 @@ export function createApprovalGrantStore(deps: ApprovalGrantStoreDeps): Approval
       if (!SCOPES.includes(input.scope)
         || input.ref.trim() === '' || input.ref.length > MAX_REF_CHARS
         || input.sourceRequestId.trim() === '' || input.sourceRequestId.length > MAX_ID_CHARS
-        || (input.expiresAt !== null && input.expiresAt === '')
+        || (input.expiresAt !== null && !Number.isFinite(Date.parse(input.expiresAt)))
         || (input.toolClass !== undefined && !TOOL_CLASSES.includes(input.toolClass))) {
         return null
       }

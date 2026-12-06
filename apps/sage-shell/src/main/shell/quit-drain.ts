@@ -9,7 +9,7 @@ import { drainRoot } from './root-drain.js'
 import type { ManagedStop } from './host-stop.js'
 import { createStopCoordinator, type StopCoordinator } from './root-stop-coordinator.js'
 
-const HOST_STOP_BUDGET_MS = 5000
+const DEFAULT_HOST_STOP_BUDGET_MS = 5000
 
 export interface QuitDrainInput {
   readonly stopInbox: () => void
@@ -17,9 +17,11 @@ export interface QuitDrainInput {
   readonly revokeMobileBridge: () => Promise<unknown>
   readonly stopHost: () => Promise<unknown>
   readonly releaseLock?: () => void
+  readonly hostStopBudgetMs?: number
 }
 
 export function createQuitDrain(input: QuitDrainInput): StopCoordinator {
+  const budgetMs = input.hostStopBudgetMs ?? DEFAULT_HOST_STOP_BUDGET_MS
   const stopHostWithBudget = async (): Promise<ManagedStop> => {
     let timer: NodeJS.Timeout | undefined
     const stopped = input.stopHost().then(
@@ -27,7 +29,7 @@ export function createQuitDrain(input: QuitDrainInput): StopCoordinator {
       (error: unknown) => ({ state: 'failed' as const, reason: error instanceof Error ? error.message : 'host stop rejected' }),
     )
     const timeout = new Promise<ManagedStop>((resolve) => {
-      timer = setTimeout(() => { resolve({ state: 'unknown', reason: `host stop exceeded ${String(HOST_STOP_BUDGET_MS)}ms` }) }, HOST_STOP_BUDGET_MS)
+      timer = setTimeout(() => { resolve({ state: 'unknown', reason: `host stop exceeded ${String(budgetMs)}ms` }) }, budgetMs)
     })
     try { return await Promise.race([stopped, timeout]) } finally { if (timer !== undefined) clearTimeout(timer) }
   }
@@ -39,7 +41,7 @@ export function createQuitDrain(input: QuitDrainInput): StopCoordinator {
           { name: 'automation', stop: async () => { input.stopAutomation(); return { state: 'stopped' as const } } },
           { name: 'mobile-bridge', stop: async () => { await input.revokeMobileBridge(); return { state: 'stopped' as const } } },
         ],
-        timeoutMs: HOST_STOP_BUDGET_MS,
+        timeoutMs: budgetMs,
       }),
       host: await stopHostWithBudget(),
     }),

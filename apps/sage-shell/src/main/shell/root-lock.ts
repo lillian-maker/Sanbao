@@ -122,19 +122,43 @@ function readHolderSoon(lockPath: string): RootLockHolder | null {
   const stopped = input.oldWritersStopped?.(existing) === true
   if (!stopped) return { state: 'busy', holder: existing }
 
-  // The caller proved the old tree stopped. Remove that exact record, then let O_EXCL settle
-  // the race between two contenders — the loser sees the winner's record and answers busy.
-  if (!releaseIfOwned(lockPath, existing.token)) {
-    const current = readHolder(lockPath)
-    return current === null
-      ? { state: 'recovery-required', holder: null, reason: 'lock-record-changed' }
-      : { state: 'busy', holder: current }
+  // Serialize stale-lock takeover with an O_EXCL sentinel so two contenders that both observed
+  // the dead token cannot suffer check-then-unlink ABA and unlink a live winner's new lock.
+  const takeoverGuard = join(input.canonicalRoot, '.root-lock.takeover')
+  let guardFd: number | null = null
+  try {
+    guardFd = openSync(takeoverGuard, 'wx', 0o600)
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'EEXIST') {
+      const winner = readHolderSoon(lockPath)
+      return winner === null
+        ? { state: 'recovery-required', holder: null, reason: 'lock-record-changed' }
+        : { state: 'busy', holder: winner }
+    }
+    throw error
   }
-  if (createExclusive(lockPath, holder)) {
-    return { state: 'held', holder, release: () => releaseIfOwned(lockPath, holder.token) }
+  try {
+    const current = readHolderSoon(lockPath)
+    if (current === null || current.token !== existing.token) {
+      return current === null
+        ? { state: 'recovery-required', holder: null, reason: 'lock-record-changed' }
+        : { state: 'busy', holder: current }
+    }
+    if (!releaseIfOwned(lockPath, existing.token)) {
+      const after = readHolderSoon(lockPath)
+      return after === null
+        ? { state: 'recovery-required', holder: null, reason: 'lock-record-changed' }
+        : { state: 'busy', holder: after }
+    }
+    if (createExclusive(lockPath, holder)) {
+      return { state: 'held', holder, release: () => releaseIfOwned(lockPath, holder.token) }
+    }
+    const winner = readHolderSoon(lockPath)
+    return winner === null
+      ? { state: 'recovery-required', holder: null, reason: 'lock-record-invalid' }
+      : { state: 'busy', holder: winner }
+  } finally {
+    if (guardFd !== null) closeSync(guardFd)
+    try { unlinkSync(takeoverGuard) } catch { /* best-effort guard cleanup */ }
   }
-  const winner = readHolder(lockPath)
-  return winner === null
-    ? { state: 'recovery-required', holder: null, reason: 'lock-record-invalid' }
-    : { state: 'busy', holder: winner }
 }
