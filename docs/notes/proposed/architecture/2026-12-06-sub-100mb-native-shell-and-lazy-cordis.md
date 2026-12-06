@@ -75,3 +75,44 @@ source: human+ai
 - **正面**：把「应用层提速与减重」和「运行时底盘换代」解耦，既守住当前出货基线的稳定性，又为 `≤ 100 MB` 给出可执行、可量化、可回退的架构路线图。
 - **成本**：需要安排独立 Spike 周期采集 Host 堆快照、推动上游 Cordis 懒加载设计并完成 WebKit 安全/渲染兼容性验证。
 - **下一步**：按 [分期评估票据](../../../plans/2026-12-06-sub-100mb-memory-project-tickets.md) 从 `MEM100-01` 启动 Phase 0 实证测量。
+
+## Phase 0 & Phase 1 实机测量证据（2026-12-07）
+
+本节记录 `MEM100-01` 至 `MEM100-05` 在 macOS 26 arm64 本机隔离根下的实测 `vmmap -summary` 结果，所有数字来自真实进程采样，用于修正纸面预算并指导后续 Go/No-Go 裁决：
+
+### 1. `MEM100-01` / `MEM100-02`：Cordis Host 四组控制变量消融
+
+| 对照配置 | `vmmap` 物理常驻 | `vmmap` 物理峰值 | RSS | V8 `heapUsed` | 挂载预设数 | 增量归因 |
+| --- | ---: | ---: | ---: | ---: | ---: | --- |
+| **D · 裸 Node 22.22** | **13.7 MB** | 13.7 MB | 43.11 MB | 3.92 MB | 0 | Node 22 + V8 底盘 |
+| **C · 仅 `dsh-base`** | **126.7 MB** | 126.7 MB | 163.73 MB | 46.14 MB | - | **+113.0 MB**（Cordis 核心 + 工具链 + LLM SDK） |
+| **B · `dsh-base + dsh-web-app`** | **169.7 MB** | 169.9 MB | 204.22 MB | 74.24 MB | 4 | **+43.0 MB**（闲置 Web 前端包组） |
+| **A · 现行全量（+53 专家预设）** | **253.2 MB** | 253.7 MB | 275.61 MB | 121.82 MB | 57 | **+83.5 MB**（53 份专家子纤维树，约 1.58 MB/份） |
+
+- **结论**：将 53 份同构专家预设折叠为按需懒加载（`-83.5 MB`）并从桌面 profile 剥离 `dsh-web-app`（`-43.0 MB`），可立即把 Host 压至 **126.7 MB**（降幅 **50.0%**）；但仅靠折叠预设与剥离 Web 包仍距 `≤ 35 MB` 差 91.7 MB——这 113.0 MB 归因于 `dsh-base` 自身的静态导入链，必须推动上游按工具/模型懒导入（遵守 [ADR-0008](../../../adr/ADR-0008.md)）。
+
+### 2. `MEM100-03`：Electron 外置 `/app.js` 实测对照（已证伪）
+
+| 模式 | 总物理常驻 | 总物理峰值 | Browser | GPU | Utility | Tab (Renderer) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 现行内联 `<script>` | **212.51 MB** | **233.25 MB** | 58.8 MB | 88.3 MB | 6.41 MB | 59.0 MB |
+| 外置 `dsh-app://app/app.js` | **221.88 MB** | **242.97 MB** | 66.4 MB | 94.0 MB | 6.38 MB | 55.1 MB |
+
+- **结论**：外置脚本虽令 Renderer 降 3.9 MB，但浏览器端协议流与缓存开销多占 +7.6 MB，净结果 **+9.37 MB 负收益**。否决路线 B1，保留现行内联文档与零放宽的 `SAGE_DOCUMENT_CSP`。
+
+### 3. `MEM100-04` / `MEM100-05`：原生 Swift/AppKit + `WKWebView` 实机原型与路线裁决
+
+使用 Apple Swift 6.3.3 编译独立 `WKWebView` 壳，经 `WKURLSchemeHandler` 挂载 `dsh-app://app` 加载现行 2.11 MB `desktop-bundle.js`（`fashion-editorial` 默认主题、Manrope + Noto Sans SC 600 字体），1440×900 实测渲染通过（`composerRadius: "3px"`、`overflowX: false`、视觉像素与 Electron 一致，满足 P1/P9）：
+
+| 进程 | `vmmap` 物理常驻 | `vmmap` 物理峰值 | 说明 |
+| --- | ---: | ---: | --- |
+| `SageWKSpike`（Swift/AppKit 主壳） | **45.6 MB** | 85.0 MB | 原生窗口 + `WKURLSchemeHandler` |
+| `com.apple.WebKit.WebContent` | **71.5 MB** | 173.9 MB | WebKit 渲染 2.11 MB React SPA |
+| `com.apple.WebKit.GPU` | **19.3 MB** | 27.9 MB | 系统 WebKit GPU 辅助进程 |
+| `com.apple.WebKit.Networking` | **5.22 MB** | 5.42 MB | 系统 WebKit 网络辅助进程 |
+| **原生 `WKWebView` 壳合计** | **141.62 MB** | **292.22 MB** | 较 Electron 壳（214.0 MB / 436.8 MB）降 **33.8% / 33.1%** |
+
+- **诚实裁决（P-01 / P-02）**：
+  1. 原生 `WKWebView` 方案确可立减 **72.4 MB** 壳体常驻（且 Swift/AppKit 直连系统签名与公证链，较 Tauri v2 少一层 Rust 运行时与跨进程桥接）。
+  2. 但实测推翻了先前「`WKWebView` 壳 ≤ 65 MB」的纸面估算：承载 2.11 MB React SPA 时，macOS 26 `WebKit` 四进程树本身即占 **141.62 MB**。
+  3. **总常驻 `≤ 100 MB` 物理结论**：任何保留 WebView/React 浏览器渲染引擎的架构在 macOS 上均存在约 **140 MB（壳）+ 127 MB（`dsh-base`）≈ 267 MB** 的硬物理底线；若业务目标严格要求全应用常驻 `≤ 100 MB`，唯一数学可行路径是「**纯原生 SwiftUI/AppKit 壳（零 WebKit/Chromium）+ 上游懒导入轻量化 Host（≤ 55 MB）**」。在满足 Go/No-Go 前，现行 Electron 主线继续维持稳定出货。

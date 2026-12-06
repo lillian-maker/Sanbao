@@ -436,12 +436,13 @@ export async function startHostProcess(argv: readonly string[]): Promise<void> {
   })
   controller.armRuntimeInvalidation()
   // Reclaim YAML-parsing and 53-preset Cordis boot garbage so resident RSS drops post-boot.
+  let runGc: (() => void) | undefined
+  try {
+    setFlagsFromString('--expose_gc')
+    runGc = runInNewContext('gc') as (() => void) | undefined
+  } catch { /* non-fatal */ }
   const compactHostHeap = (): void => {
-    try {
-      setFlagsFromString('--expose_gc')
-      const runGc = runInNewContext('gc') as (() => void) | undefined
-      runGc?.()
-    } catch { /* non-fatal */ }
+    try { runGc?.() } catch { /* non-fatal */ }
   }
   compactHostHeap()
   setTimeout(compactHostHeap, 4_000).unref()

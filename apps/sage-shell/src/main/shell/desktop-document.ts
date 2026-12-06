@@ -20,6 +20,11 @@ const SAGE_BOOT_CSS = [
 const SAGE_BOOT_MARKUP = `<div class="sage-boot" role="status" aria-live="polite"><svg viewBox="0 6 130 168" width="44" height="57" fill="none" aria-hidden="true" focusable="false"><g transform="${SAGE_MARK_TRANSFORM}">${
   SAGE_MARK_PATHS.map((path) => `<path class="m-${path.part}" d="${path.d}"/>`).join('')
 }</g></svg><p>正在启动 Sage…</p></div>`
+const SAGE_DOCUMENT_HEAD_PREFIX = `<!doctype html>
+<html lang="zh-CN" data-sage-theme-effective="unknown" data-sage-density="unknown" data-sage-style="fashion-editorial">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Sage</title>
+<style>${SAGE_FONT_FACE_CSS}\n${renderSageThemeTokenCss()}\n${renderSageDensityTokenCss()}\n${renderSageStyleTokenCss()}\nbody{margin:0;background:var(--sage-canvas);color:var(--sage-ink)}\n${SAGE_BOOT_CSS}</style></head>
+<body><div id="sage-desktop-root">${SAGE_BOOT_MARKUP}</div><script>`
 
 export function assertDesktopBundleAvailable(): void {
   if (SAGE_DESKTOP_BUNDLE.length === 0) throw new Error('Sage desktop build is missing. Run the shell build before launch.')
@@ -72,11 +77,7 @@ export function serveDesktopDocument(request: Request): Response | null {
       headers: { ...headers, 'content-type': 'text/plain; charset=utf-8' },
     })
   }
-  const document = `<!doctype html>
-<html lang="zh-CN" data-sage-theme-effective="unknown" data-sage-density="unknown" data-sage-style="fashion-editorial">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Sage</title>
-<style>${SAGE_FONT_FACE_CSS}\n${renderSageThemeTokenCss()}\n${renderSageDensityTokenCss()}\n${renderSageStyleTokenCss()}\nbody{margin:0;background:var(--sage-canvas);color:var(--sage-ink)}\n${SAGE_BOOT_CSS}</style></head>
-<body><div id="sage-desktop-root">${SAGE_BOOT_MARKUP}</div><script>${SAGE_DESKTOP_BUNDLE}</script></body></html>`
+  const document = `${SAGE_DOCUMENT_HEAD_PREFIX}${SAGE_DESKTOP_BUNDLE}</script></body></html>`
   return new Response(request.method === 'HEAD' ? null : document, {
     headers: { ...headers, 'content-type': 'text/html; charset=utf-8' },
   })

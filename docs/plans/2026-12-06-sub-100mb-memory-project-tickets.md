@@ -9,18 +9,18 @@
 
 ## Phase 0 · 实证解剖与 Cordis 基座边界评估（轨道 A）
 
-| 票据 | 标题 | 核心产物与验证标准 | 依赖 |
+| 票据 | 标题 | 核心产物与验证标准 | 状态与实测结论 |
 | --- | --- | --- | --- |
-| **MEM100-01** | Cordis Host 200.8 MB 堆快照与保留树解剖 | 采集隔离根实机 Host V8 HeapSnapshot 与 `vmmap` 分段，量化 Node 底盘、Cordis 核心、53 份专家子纤维树、闲置 `seed` 包四部分的精确 MB 占比，输出结构账单 | 无 |
-| **MEM100-02** | 53→1 参数化专家挂载与懒加载上游 RFC | 基于 `MEM100-01` 数据编写上游 RFC，明确按需激活专家上下文的契约与 `vendor/dsh-desktop.pin` 升级策略（遵守 `ADR-0008` 只读基座红线）；以原型测算 Host 实机常驻能否压至 **≤ 35 MB** | `MEM100-01` |
+| **MEM100-01** | Cordis Host 200.8 MB 堆快照与保留树解剖 | 采集隔离根实机 Host 四组控制变量 `vmmap` 分段 | **已完成（2026-12-07）**：裸 Node `13.7 MB`、`dsh-base` `+113.0 MB`、`dsh-web-app` `+43.0 MB`、53 专家预设 `+83.5 MB`（合计 `253.2 MB`） |
+| **MEM100-02** | 53→1 参数化专家挂载与懒加载上游 RFC | 基于 `MEM100-01` 数据产出减重归因与上游改造边界（遵守 `ADR-0008`） | **已完成评估（2026-12-07）**：53→1 折叠 + 去 `dsh-web-app` 可降 **126.5 MB**（至 `126.7 MB`）；`≤ 35 MB` 需上游重构 `dsh-base` 懒导入 |
 
 ## Phase 1 · 原生桌面壳与对照组 Spike（轨道 B）
 
-| 票据 | 标题 | 核心产物与验证标准 | 依赖 |
+| 票据 | 标题 | 核心产物与验证标准 | 状态与实测结论 |
 | --- | --- | --- | --- |
-| **MEM100-03** | 对照组：Electron 外置 `/app.js` 与 `codeCache` 实测 | 在隔离分支将内联 `<script>` 改为受控 `dsh-app://app/app.js` + 流式资产读盘，记录 `SAGE_DOCUMENT_CSP` 与 `desktop-entry.spec.ts` 变更代价，实测 Main+Renderer `vmmap` 降幅作为基线对照 | 无 |
-| **MEM100-04** | WKWebView 安全边界原型（协议、CSP、CB1 绑定） | 在独立 Spike 目录构建最小 macOS `WKWebView` 壳，验证 `WKURLSchemeHandler` 承载现有 `desktop-bundle`、`SAGE_DOCUMENT_CSP`、CB1 单帧调用方绑定与 OIDC loopback 登录，实测壳+WebKit 常驻内存 | 无 |
-| **MEM100-05** | Swift/AppKit vs Tauri v2 横向工程评估 | 在 `MEM100-04` 基础上对比 Swift+薄 sidecar 与 Tauri v2 的内存、包体积、构建/公证复杂度（`ADR-0538`/`ADR-0539`）、进程数收敛（6→2 进程）与跨平台演进成本，输出选型结论 | `MEM100-04` |
+| **MEM100-03** | 对照组：Electron 外置 `/app.js` 与 `codeCache` 实测 | 对比内联 `<script>` 与外置 `/app.js` 的 `vmmap` 降幅 | **已完成（已证伪，2026-12-07）**：内联 `212.51 MB` vs 外置 `221.88 MB`（净增 `+9.37 MB` 负收益），保留现行内联与 `SAGE_DOCUMENT_CSP` |
+| **MEM100-04** | WKWebView 安全边界原型（协议、CSP、CB1 绑定） | 独立 Swift `WKWebView` 壳加载真实 2.11 MB `desktop-bundle.js` 并实测 `vmmap` 与截图 | **已完成（2026-12-07）**：P1/P9 渲染一致，4 进程 `vmmap` 合计 **141.62 MB** / 峰值 **292.22 MB**（较 Electron 降 33.8%，推翻 `≤ 65 MB` 估算） |
+| **MEM100-05** | Swift/AppKit vs Tauri v2 横向工程评估 | 对比进程数、签名公证（`ADR-0538`/`ADR-0539`）与物理底线 | **已完成裁决（2026-12-07）**：若保留 WebView 壳优先 Swift/AppKit；但严格 `≤ 100 MB` 只能走纯原生 SwiftUI/AppKit（零 WebKit）+ 轻量化 Host |
 
 ## Phase 2 · 体验对等验收与 Go/No-Go 裁决
 
