@@ -46,8 +46,8 @@ describe('scripts load built modules that still have a source', () => {
         }
       }
     }
-    // An empty scan would pass without reading anything.
-    expect(references.length).toBeGreaterThan(100)
+    // An empty scan would pass without reading anything (80 floor after retiring 24 one-off visual scripts).
+    expect(references.length).toBeGreaterThan(80)
     expect(missing).toEqual([])
   })
 })

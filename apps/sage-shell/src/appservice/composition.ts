@@ -834,6 +834,10 @@ function withRepoWikiProjects(readout: ReadoutState, workspaces: WorkspaceListSt
   return { ...readout, knowledge: { ...readout.knowledge, repoWiki: { projects } } }
 }
 
+function localSystemFallback(code: string): () => Promise<Response> {
+  return async () => serviceJson({ code, stage: 'local-system', retryable: true, correlation: randomUUID() }, 200)
+}
+
 export function createUnavailableFirstService(runtime: SageViewState | null, options: ServiceOptions = {}): ServiceProviders {
   const snapshot = options.authSnapshot ?? (() => ({ status: 'signed-out' as const, displayName: null }))
   let lastCommand: ServiceCommandStatus | null = null
@@ -876,273 +880,52 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
     ...(options.runProjectionRead === undefined ? {} : { runProjectionRead: options.runProjectionRead }),
     // T02: without the main-assembled runner the local-system route answers its stable denial —
     // never a synthesized runtime/auth/display fact.
-    bootstrapRead: options.bootstrapRead ?? (async (): Promise<Response> => serviceJson({
-      code: 'bootstrap-unavailable',
-      stage: 'local-system',
-      retryable: true,
-      correlation: randomUUID(),
-    }, 200)),
-    devicePreferencesRead: options.devicePreferencesRead ?? (async (): Promise<Response> => serviceJson({
-      code: 'device-preferences-unavailable',
-      stage: 'local-system',
-      retryable: true,
-      correlation: randomUUID(),
-    }, 200)),
-    settingsRead: options.settingsRead ?? (async (): Promise<Response> => serviceJson({
-      code: 'settings-unavailable',
-      stage: 'local-system',
-      retryable: true,
-      correlation: randomUUID(),
-    }, 200)),
-    settingsWrite: options.settingsWrite ?? (async (): Promise<Response> => serviceJson({
-      code: 'settings-unavailable',
-      stage: 'local-system',
-      retryable: true,
-      correlation: randomUUID(),
-    }, 200)),
-    knowledgeWrite: options.knowledgeWrite ?? (async (): Promise<Response> => serviceJson({
-      code: 'knowledge-store-unavailable',
-      stage: 'local-system',
-      retryable: true,
-      correlation: randomUUID(),
-    }, 200)),
-    knowledgeRead: options.knowledgeRead ?? (async (): Promise<Response> => serviceJson({
-      code: 'knowledge-store-unavailable',
-      stage: 'local-system',
-      retryable: true,
-      correlation: randomUUID(),
-    }, 200)),
+    bootstrapRead: options.bootstrapRead ?? localSystemFallback('bootstrap-unavailable'),
+    devicePreferencesRead: options.devicePreferencesRead ?? localSystemFallback('device-preferences-unavailable'),
+    settingsRead: options.settingsRead ?? localSystemFallback('settings-unavailable'),
+    settingsWrite: options.settingsWrite ?? localSystemFallback('settings-unavailable'),
+    knowledgeWrite: options.knowledgeWrite ?? localSystemFallback('knowledge-store-unavailable'),
+    knowledgeRead: options.knowledgeRead ?? localSystemFallback('knowledge-store-unavailable'),
     importSourcePick: options.importSourcePick ?? (async (): Promise<Response> => serviceJson({ state: 'refused', code: 'source-pick-unavailable' }, 200)),
     skillSourcePick: options.skillSourcePick ?? (async (): Promise<Response> => serviceJson({ state: 'refused', code: 'source-pick-unavailable' }, 200)),
-    acceptanceDecide: options.acceptanceDecide ?? (async (): Promise<Response> => serviceJson({
-      code: 'acceptance-store-unavailable',
-      stage: 'local-system',
-      retryable: true,
-      correlation: randomUUID(),
-    }, 200)),
-    notificationWrite: options.notificationWrite ?? (async (): Promise<Response> => serviceJson({
-      code: 'notification-store-unavailable',
-      stage: 'local-system',
-      retryable: true,
-      correlation: randomUUID(),
-    }, 200)),
-    // B03: the approval-grant ledger write — same device-local family; the runner owns admission.
-    approvalGrantRevoke: options.approvalGrantRevoke ?? (async (): Promise<Response> => serviceJson({
-      code: 'approval-grants-unavailable',
-      stage: 'local-system',
-      retryable: true,
-      correlation: randomUUID(),
-    }, 200)),
-    automationWrite: options.automationWrite ?? (async (): Promise<Response> => serviceJson({
-      code: 'automation-store-unavailable',
-      stage: 'local-system',
-      retryable: true,
-      correlation: randomUUID(),
-    }, 200)),
-    domainWrite: options.domainWrite ?? (async (): Promise<Response> => serviceJson({
-      code: 'domain-store-unavailable',
-      stage: 'local-system',
-      retryable: true,
-      correlation: randomUUID(),
-    }, 200)),
-    diagnosticsExport: options.diagnosticsExport ?? (async (): Promise<Response> => serviceJson({
-      code: 'diagnostics-unavailable',
-      stage: 'local-system',
-      retryable: true,
-      correlation: randomUUID(),
-    }, 200)),
-    diagnosticsOpenCrashDumps: options.diagnosticsOpenCrashDumps ?? (async (): Promise<Response> => serviceJson({
-      code: 'diagnostics-unavailable',
-      stage: 'local-system',
-      retryable: true,
-      correlation: randomUUID(),
-    }, 200)),
-    attentionRead: options.attentionRead ?? (async (): Promise<Response> => serviceJson({
-      code: 'attention-unavailable',
-      stage: 'local-system',
-      retryable: true,
-      correlation: randomUUID(),
-    }, 200)),
-    repoWikiGenerate: options.repoWikiGenerate ?? (async (): Promise<Response> => serviceJson({
-      code: 'repo-wiki-store-unavailable',
-      stage: 'local-system',
-      retryable: true,
-      correlation: randomUUID(),
-    }, 200)),
-    pickWorkspace: options.pickWorkspace ?? (async (): Promise<Response> => serviceJson({
-      code: 'workspace-pick-unavailable',
-      stage: 'local-system',
-      retryable: true,
-      correlation: randomUUID(),
-    }, 200)),
-    artifactVersions: options.artifactVersions ?? (async (): Promise<Response> => serviceJson({
-      code: 'artifact-versions-unavailable',
-      stage: 'local-system',
-      retryable: true,
-      correlation: randomUUID(),
-    }, 200)),
-    artifactDiff: options.artifactDiff ?? (async (): Promise<Response> => serviceJson({
-      code: 'artifact-versions-unavailable',
-      stage: 'local-system',
-      retryable: true,
-      correlation: randomUUID(),
-    }, 200)),
-    attachmentThumbnail: options.attachmentThumbnail ?? (async (): Promise<Response> => serviceJson({
-      code: 'attachment-thumbnail-unavailable',
-      stage: 'local-system',
-      retryable: true,
-      correlation: randomUUID(),
-    }, 200)),
-    collaborationWrite: options.collaborationWrite ?? (async (): Promise<Response> => serviceJson({
-      code: 'collaboration-store-unavailable',
-      stage: 'local-system',
-      retryable: true,
-      correlation: randomUUID(),
-    }, 200)),
-    extensionsRead: options.extensionsRead ?? (async (): Promise<Response> => serviceJson({
-      code: 'extensions-store-unavailable',
-      stage: 'local-system',
-      retryable: true,
-      correlation: randomUUID(),
-    }, 200)),
-    extensionsCatalogRead: options.extensionsCatalogRead ?? (async (): Promise<Response> => serviceJson({
-      code: 'plugin-catalog-unavailable',
-      stage: 'local-system',
-      retryable: true,
-      correlation: randomUUID(),
-    }, 200)),
-    pluginInstallRead: options.pluginInstallRead ?? (async (): Promise<Response> => serviceJson({
-      code: 'plugin-install-unavailable',
-      stage: 'local-system',
-      retryable: true,
-      correlation: randomUUID(),
-    }, 200)),
-    pluginInstallWrite: options.pluginInstallWrite ?? (async (): Promise<Response> => serviceJson({
-      code: 'plugin-install-unavailable',
-      stage: 'local-system',
-      retryable: true,
-      correlation: randomUUID(),
-    }, 200)),
-    mcpRead: options.mcpRead ?? (async (): Promise<Response> => serviceJson({
-      code: 'mcp-store-unavailable',
-      stage: 'local-system',
-      retryable: true,
-      correlation: randomUUID(),
-    }, 200)),
-    mcpWrite: options.mcpWrite ?? (async (): Promise<Response> => serviceJson({
-      code: 'mcp-store-unavailable',
-      stage: 'local-system',
-      retryable: true,
-      correlation: randomUUID(),
-    }, 200)),
-    expertsRead: options.expertsRead ?? (async (): Promise<Response> => serviceJson({
-      code: 'expert-directory-store-unavailable',
-      stage: 'local-system',
-      retryable: true,
-      correlation: randomUUID(),
-    }, 200)),
-    expertsWrite: options.expertsWrite ?? (async (): Promise<Response> => serviceJson({
-      code: 'expert-directory-store-unavailable',
-      stage: 'local-system',
-      retryable: true,
-      correlation: randomUUID(),
-    }, 200)),
-    teamsRead: options.teamsRead ?? (async (): Promise<Response> => serviceJson({
-      code: 'expert-directory-store-unavailable',
-      stage: 'local-system',
-      retryable: true,
-      correlation: randomUUID(),
-    }, 200)),
-    teamsWrite: options.teamsWrite ?? (async (): Promise<Response> => serviceJson({
-      code: 'expert-directory-store-unavailable',
-      stage: 'local-system',
-      retryable: true,
-      correlation: randomUUID(),
-    }, 200)),
-    memoryRead: options.memoryRead ?? (async (): Promise<Response> => serviceJson({
-      code: 'memory-store-unavailable',
-      stage: 'local-system',
-      retryable: true,
-      correlation: randomUUID(),
-    }, 200)),
-    memoryWrite: options.memoryWrite ?? (async (): Promise<Response> => serviceJson({
-      code: 'memory-store-unavailable',
-      stage: 'local-system',
-      retryable: true,
-      correlation: randomUUID(),
-    }, 200)),
-    workspaceRulesRead: options.workspaceRulesRead ?? (async (): Promise<Response> => serviceJson({
-      code: 'workspace-rules-unavailable',
-      stage: 'local-system',
-      retryable: true,
-      correlation: randomUUID(),
-    }, 200)),
-    workspaceRulesWrite: options.workspaceRulesWrite ?? (async (): Promise<Response> => serviceJson({
-      code: 'workspace-rules-unavailable',
-      stage: 'local-system',
-      retryable: true,
-      correlation: randomUUID(),
-    }, 200)),
-    reviewRead: options.reviewRead ?? (async (): Promise<Response> => serviceJson({
-      code: 'review-store-unavailable',
-      stage: 'local-system',
-      retryable: true,
-      correlation: randomUUID(),
-    }, 200)),
-    reviewWrite: options.reviewWrite ?? (async (): Promise<Response> => serviceJson({
-      code: 'review-store-unavailable',
-      stage: 'local-system',
-      retryable: true,
-      correlation: randomUUID(),
-    }, 200)),
-    knowledgeGraphRead: options.knowledgeGraphRead ?? (async (): Promise<Response> => serviceJson({
-      code: 'knowledge-graph-unavailable',
-      stage: 'local-system',
-      retryable: true,
-      correlation: randomUUID(),
-    }, 200)),
-    knowledgeGraphWrite: options.knowledgeGraphWrite ?? (async (): Promise<Response> => serviceJson({
-      code: 'knowledge-graph-unavailable',
-      stage: 'local-system',
-      retryable: true,
-      correlation: randomUUID(),
-    }, 200)),
-    inboxChannelsRead: options.inboxChannelsRead ?? (async (): Promise<Response> => serviceJson({
-      code: 'inbox-channels-unavailable',
-      stage: 'local-system',
-      retryable: true,
-      correlation: randomUUID(),
-    }, 200)),
-    inboxChannelsWrite: options.inboxChannelsWrite ?? (async (): Promise<Response> => serviceJson({
-      code: 'inbox-channels-unavailable',
-      stage: 'local-system',
-      retryable: true,
-      correlation: randomUUID(),
-    }, 200)),
-    inboxMessagesRead: options.inboxMessagesRead ?? (async (): Promise<Response> => serviceJson({
-      code: 'inbox-messages-unavailable',
-      stage: 'local-system',
-      retryable: true,
-      correlation: randomUUID(),
-    }, 200)),
-    inboxMessagesWrite: options.inboxMessagesWrite ?? (async (): Promise<Response> => serviceJson({
-      code: 'inbox-messages-unavailable',
-      stage: 'local-system',
-      retryable: true,
-      correlation: randomUUID(),
-    }, 200)),
-    billingRead: options.billingRead ?? (async (): Promise<Response> => serviceJson({
-      code: 'billing-unavailable',
-      stage: 'local-system',
-      retryable: true,
-      correlation: randomUUID(),
-    }, 200)),
-    billingWrite: options.billingWrite ?? (async (): Promise<Response> => serviceJson({
-      code: 'billing-unavailable',
-      stage: 'local-system',
-      retryable: true,
-      correlation: randomUUID(),
-    }, 200)),
+    acceptanceDecide: options.acceptanceDecide ?? localSystemFallback('acceptance-store-unavailable'),
+    notificationWrite: options.notificationWrite ?? localSystemFallback('notification-store-unavailable'),
+    approvalGrantRevoke: options.approvalGrantRevoke ?? localSystemFallback('approval-grants-unavailable'),
+    automationWrite: options.automationWrite ?? localSystemFallback('automation-store-unavailable'),
+    domainWrite: options.domainWrite ?? localSystemFallback('domain-store-unavailable'),
+    diagnosticsExport: options.diagnosticsExport ?? localSystemFallback('diagnostics-unavailable'),
+    diagnosticsOpenCrashDumps: options.diagnosticsOpenCrashDumps ?? localSystemFallback('diagnostics-unavailable'),
+    attentionRead: options.attentionRead ?? localSystemFallback('attention-unavailable'),
+    repoWikiGenerate: options.repoWikiGenerate ?? localSystemFallback('repo-wiki-store-unavailable'),
+    pickWorkspace: options.pickWorkspace ?? localSystemFallback('workspace-pick-unavailable'),
+    artifactVersions: options.artifactVersions ?? localSystemFallback('artifact-versions-unavailable'),
+    artifactDiff: options.artifactDiff ?? localSystemFallback('artifact-versions-unavailable'),
+    attachmentThumbnail: options.attachmentThumbnail ?? localSystemFallback('attachment-thumbnail-unavailable'),
+    collaborationWrite: options.collaborationWrite ?? localSystemFallback('collaboration-store-unavailable'),
+    extensionsRead: options.extensionsRead ?? localSystemFallback('extensions-store-unavailable'),
+    extensionsCatalogRead: options.extensionsCatalogRead ?? localSystemFallback('plugin-catalog-unavailable'),
+    pluginInstallRead: options.pluginInstallRead ?? localSystemFallback('plugin-install-unavailable'),
+    pluginInstallWrite: options.pluginInstallWrite ?? localSystemFallback('plugin-install-unavailable'),
+    mcpRead: options.mcpRead ?? localSystemFallback('mcp-store-unavailable'),
+    mcpWrite: options.mcpWrite ?? localSystemFallback('mcp-store-unavailable'),
+    expertsRead: options.expertsRead ?? localSystemFallback('expert-directory-store-unavailable'),
+    expertsWrite: options.expertsWrite ?? localSystemFallback('expert-directory-store-unavailable'),
+    teamsRead: options.teamsRead ?? localSystemFallback('expert-directory-store-unavailable'),
+    teamsWrite: options.teamsWrite ?? localSystemFallback('expert-directory-store-unavailable'),
+    memoryRead: options.memoryRead ?? localSystemFallback('memory-store-unavailable'),
+    memoryWrite: options.memoryWrite ?? localSystemFallback('memory-store-unavailable'),
+    workspaceRulesRead: options.workspaceRulesRead ?? localSystemFallback('workspace-rules-unavailable'),
+    workspaceRulesWrite: options.workspaceRulesWrite ?? localSystemFallback('workspace-rules-unavailable'),
+    reviewRead: options.reviewRead ?? localSystemFallback('review-store-unavailable'),
+    reviewWrite: options.reviewWrite ?? localSystemFallback('review-store-unavailable'),
+    knowledgeGraphRead: options.knowledgeGraphRead ?? localSystemFallback('knowledge-graph-unavailable'),
+    knowledgeGraphWrite: options.knowledgeGraphWrite ?? localSystemFallback('knowledge-graph-unavailable'),
+    inboxChannelsRead: options.inboxChannelsRead ?? localSystemFallback('inbox-channels-unavailable'),
+    inboxChannelsWrite: options.inboxChannelsWrite ?? localSystemFallback('inbox-channels-unavailable'),
+    inboxMessagesRead: options.inboxMessagesRead ?? localSystemFallback('inbox-messages-unavailable'),
+    inboxMessagesWrite: options.inboxMessagesWrite ?? localSystemFallback('inbox-messages-unavailable'),
+    billingRead: options.billingRead ?? localSystemFallback('billing-unavailable'),
+    billingWrite: options.billingWrite ?? localSystemFallback('billing-unavailable'),
     async readBlockedState(): Promise<Response> {
       return serviceJson({
         code: 'projection-read-unavailable',
@@ -1604,33 +1387,13 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
     },
     async prepareActionConfirmation(intent: SageActionIntentV2): Promise<Response> {
       const confirmations = options.actionConfirmations
-      if (confirmations === undefined) {
-        if (options.protectedEffectPorts?.resolveIdentityPolicy !== undefined) {
-          return serviceJson({
-            state: 'refused',
-            code: protectedEffectFailureCode(await admitSessionCoreProtectedEffect(options, 'actions.prepare', { kind: 'matter', matterRef: intent.matterId }, {})),
-          } satisfies ActionConfirmationPrepareOutcome, 200)
-        }
-        return serviceJson({ state: 'refused', code: 'confirmation-unavailable' } satisfies ActionConfirmationPrepareOutcome, 200)
-      }
-      if (options.protectedEffectPorts?.resolveIdentityPolicy !== undefined) {
-        const precheck = await admitSessionCorePrecheck({
-          intent: {
-            family: 'session-core',
-            requestId: randomUUID(),
-            operation: 'actions.prepare',
-            candidate: { kind: 'matter', matterRef: intent.matterId },
-            payload: {},
-          },
-          correlation: options.protectedEffectCorrelation?.() ?? randomUUID(),
-          ports: options.protectedEffectPorts,
-        })
-        if (precheck.state !== 'allowed') {
-          return serviceJson({ state: 'refused', code: protectedEffectFailureCode(precheck) } satisfies ActionConfirmationPrepareOutcome, 200)
-        }
-      }
-      const card = confirmations.store.prepare(intent, confirmations.facts(intent))
-      return serviceJson({ state: 'prepared', card } satisfies ActionConfirmationPrepareOutcome, 200)
+      return runPrecheckedSessionCoreEffect<ActionConfirmationPrepareOutcome>({
+        options, operation: 'actions.prepare', candidate: { kind: 'matter', matterRef: intent.matterId }, payload: {},
+        optionalPolicy: true,
+        run: confirmations === undefined ? undefined : () => ({ state: 'prepared', card: confirmations.store.prepare(intent, confirmations.facts(intent)) }),
+        unavailable: () => ({ state: 'refused', code: 'confirmation-unavailable' }),
+        refuse: (code) => ({ state: 'refused', code }),
+      })
     },
     async sendSessionPrompt(request: { readonly matterRef: string, readonly workspaceRoot: string, readonly text: string, readonly mode?: 'queue' | 'steer', readonly agentPreset?: string }): Promise<Response> {
       // P0-5-T2b: run the front ports BEFORE the two pre-admission repairs below. Both repairs
@@ -1753,26 +1516,16 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
     },
     async savePreferences(request): Promise<Response> {
       const save = options.preferencesSave
-      if (save !== undefined) {
-        if (options.protectedEffectPorts?.resolveIdentityPolicy === undefined || options.activeMatterContext?.()?.state !== 'active') {
+      return runPrecheckedSessionCoreEffect<PreferencesSaveOutcome>({
+        options, operation: 'preferences.save', candidate: { kind: 'active-session' }, payload: { ...request },
+        optionalPolicy: true, allowStale: true, requireActiveMatterForPolicy: true,
+        run: save === undefined ? undefined : () => {
           const saved = save(request)
-          return serviceJson(saved === undefined ? { state: 'refused', code: 'preferences-write-failed' } : { state: 'saved', preferences: saved }, 200)
-        }
-        const precheck = await admitSessionCorePrecheck({
-          intent: { family: 'session-core', requestId: randomUUID(), operation: 'preferences.save', candidate: { kind: 'active-session' }, payload: { ...request } },
-          correlation: options.protectedEffectCorrelation?.() ?? randomUUID(),
-          ports: options.protectedEffectPorts,
-        })
-        if (precheck.state === 'allowed' || precheck.state === 'stale') {
-          const saved = save(request)
-          return serviceJson(saved === undefined ? { state: 'refused', code: 'preferences-write-failed' } : { state: 'saved', preferences: saved }, 200)
-        }
-        return serviceJson({ state: 'refused', code: protectedEffectFailureCode(precheck) } satisfies PreferencesSaveOutcome, 200)
-      }
-      if (options.protectedEffectPorts?.resolveIdentityPolicy === undefined) {
-        return serviceJson({ state: 'refused', code: 'preferences-unavailable' } satisfies PreferencesSaveOutcome, 200)
-      }
-      return serviceJson({ state: 'refused', code: protectedEffectFailureCode(await admitSessionCoreProtectedEffect(options, 'preferences.save', { kind: 'active-session' }, { ...request })) } satisfies PreferencesSaveOutcome, 200)
+          return saved === undefined ? { state: 'refused', code: 'preferences-write-failed' } : { state: 'saved', preferences: saved }
+        },
+        unavailable: () => ({ state: 'refused', code: 'preferences-unavailable' }),
+        refuse: (code) => ({ state: 'refused', code }),
+      })
     },
     /** ADR-0441 / B6 + E2E-14: save a Playbook behind active-session precheck or device caller/frame admission. */
     async savePlaybook(request): Promise<Response> {
@@ -1969,136 +1722,51 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
     },
     async sessionClarificationAnswer(request: { readonly matterRef: string, readonly requestId: string, readonly answers: readonly unknown[] }): Promise<Response> {
       const answer = options.sessionClarificationAnswer
-      if (answer !== undefined) {
-        const precheck = await admitSessionCorePrecheck({
-          intent: {
-            family: 'session-core',
-            requestId: randomUUID(),
-            operation: 'session.clarification.answer',
-            candidate: { kind: 'matter', matterRef: request.matterRef },
-            payload: { requestId: request.requestId, answers: request.answers },
-          },
-          correlation: options.protectedEffectCorrelation?.() ?? randomUUID(),
-          ports: options.protectedEffectPorts ?? {},
-        })
-        if (precheck.state === 'allowed') {
-          const settled = await answer(request).catch((): ClarificationAnswerOutcome => ({
-            state: 'refused',
-            code: 'protected-effect-outcome-unknown',
-          }))
-          return serviceJson(settled, 200)
-        }
-        return serviceJson({ state: 'refused', code: protectedEffectFailureCode(precheck) } satisfies ClarificationAnswerOutcome, 200)
-      }
-      const admission = await admitSessionCoreProtectedEffect(
-        options,
-        'session.clarification.answer',
-        { kind: 'matter', matterRef: request.matterRef },
-        { requestId: request.requestId, answers: request.answers },
-      )
-      const outcome: ClarificationAnswerOutcome = {
-        state: 'refused',
-        code: protectedEffectFailureCode(admission),
-      }
-      return serviceJson(outcome, 200)
+      return runPrecheckedSessionCoreEffect<ClarificationAnswerOutcome>({
+        options, operation: 'session.clarification.answer', candidate: { kind: 'matter', matterRef: request.matterRef },
+        payload: { requestId: request.requestId, answers: request.answers },
+        run: answer === undefined ? undefined : () => answer(request),
+        refuse: (code) => ({ state: 'refused', code }),
+      })
     },
     async inputSelectionsSelect(request: { readonly action: 'select', readonly kind: InputSelectionKind, readonly ref: string }): Promise<Response> {
       const select = options.inputSelectionsSelect
-      if (select !== undefined) {
-        if (options.protectedEffectPorts?.resolveIdentityPolicy === undefined) return serviceJson(select(request), 200)
-        const precheck = await admitSessionCorePrecheck({
-          intent: {
-            family: 'session-core',
-            requestId: randomUUID(),
-            operation: 'session.selections.select',
-            candidate: { kind: 'active-session' },
-            payload: { kind: request.kind, ref: request.ref },
-          },
-          correlation: options.protectedEffectCorrelation?.() ?? randomUUID(),
-          ports: options.protectedEffectPorts,
-        })
-        if (precheck.state === 'allowed') return serviceJson(select(request, precheck.context?.matterRef), 200)
-        return serviceJson({ state: 'refused', code: protectedEffectFailureCode(precheck) } satisfies InputSelectionOutcome, 200)
-      }
-      if (options.protectedEffectPorts?.resolveIdentityPolicy === undefined) {
-        return serviceJson({ state: 'refused', code: 'input-selections-unavailable' } satisfies InputSelectionOutcome, 200)
-      }
-      return serviceJson({
-        state: 'refused',
-        code: protectedEffectFailureCode(await admitSessionCoreProtectedEffect(options, 'session.selections.select', { kind: 'active-session' }, { kind: request.kind, ref: request.ref })),
-      } satisfies InputSelectionOutcome, 200)
+      return runPrecheckedSessionCoreEffect<InputSelectionOutcome>({
+        options, operation: 'session.selections.select', candidate: { kind: 'active-session' }, payload: { kind: request.kind, ref: request.ref },
+        optionalPolicy: true, run: select === undefined ? undefined : (matterRef) => select(request, matterRef),
+        unavailable: () => ({ state: 'refused', code: 'input-selections-unavailable' }),
+        refuse: (code) => ({ state: 'refused', code }),
+      })
     },
     async inputSelectionsClear(request: { readonly action: 'clear', readonly kind: InputSelectionKind, readonly ref?: string }): Promise<Response> {
       const clear = options.inputSelectionsClear
-      if (clear !== undefined) {
-        if (options.protectedEffectPorts?.resolveIdentityPolicy === undefined) return serviceJson(clear(request), 200)
-        const precheck = await admitSessionCorePrecheck({
-          intent: {
-            family: 'session-core',
-            requestId: randomUUID(),
-            operation: 'session.selections.clear',
-            candidate: { kind: 'active-session' },
-            payload: { kind: request.kind, ...(request.ref === undefined ? {} : { ref: request.ref }) },
-          },
-          correlation: options.protectedEffectCorrelation?.() ?? randomUUID(),
-          ports: options.protectedEffectPorts,
-        })
-        if (precheck.state === 'allowed') return serviceJson(clear(request, precheck.context?.matterRef), 200)
-        return serviceJson({ state: 'refused', code: protectedEffectFailureCode(precheck) } satisfies InputSelectionOutcome, 200)
-      }
-      if (options.protectedEffectPorts?.resolveIdentityPolicy === undefined) {
-        return serviceJson({ state: 'refused', code: 'input-selections-unavailable' } satisfies InputSelectionOutcome, 200)
-      }
-      return serviceJson({
-        state: 'refused',
-        code: protectedEffectFailureCode(await admitSessionCoreProtectedEffect(options, 'session.selections.clear', { kind: 'active-session' }, { kind: request.kind, ...(request.ref === undefined ? {} : { ref: request.ref }) })),
-      } satisfies InputSelectionOutcome, 200)
+      return runPrecheckedSessionCoreEffect<InputSelectionOutcome>({
+        options, operation: 'session.selections.clear', candidate: { kind: 'active-session' },
+        payload: { kind: request.kind, ...(request.ref === undefined ? {} : { ref: request.ref }) },
+        optionalPolicy: true, run: clear === undefined ? undefined : (matterRef) => clear(request, matterRef),
+        unavailable: () => ({ state: 'refused', code: 'input-selections-unavailable' }),
+        refuse: (code) => ({ state: 'refused', code }),
+      })
     },
     async feedbackSubmit(request: { readonly action: 'submit', readonly text: string, readonly code?: string, readonly stage?: string, readonly correlation?: string }): Promise<Response> {
       const submit = options.feedbackSubmit
-      if (submit !== undefined) {
-        if (options.protectedEffectPorts?.resolveIdentityPolicy === undefined) {
-          const outcome: FeedbackReceiptView = await submit(request).catch((): FeedbackReceiptView => ({ state: 'unavailable', requestId: null, at: null, code: 'feedback-submit-failed' }))
-          return serviceJson(outcome, 200)
-        }
-        const precheck = await admitSessionCorePrecheck({
-          intent: { family: 'session-core', requestId: randomUUID(), operation: 'feedback.submit', candidate: { kind: 'active-session' }, payload: { text: request.text } },
-          correlation: options.protectedEffectCorrelation?.() ?? randomUUID(),
-          ports: options.protectedEffectPorts,
-        })
-        if (precheck.state === 'allowed') {
-          const outcome: FeedbackReceiptView = await submit(request).catch((): FeedbackReceiptView => ({ state: 'unavailable', requestId: null, at: null, code: 'feedback-submit-failed' }))
-          return serviceJson(outcome, 200)
-        }
-        return serviceJson({ state: 'refused', requestId: null, at: null, code: protectedEffectFailureCode(precheck) } satisfies FeedbackReceiptView, 200)
-      }
-      if (options.protectedEffectPorts?.resolveIdentityPolicy === undefined) {
-        return serviceJson({ state: 'unavailable', requestId: null, at: null, code: 'feedback-sink-unavailable' } satisfies FeedbackReceiptView, 200)
-      }
-      return serviceJson({ state: 'refused', requestId: null, at: null, code: protectedEffectFailureCode(await admitSessionCoreProtectedEffect(options, 'feedback.submit', { kind: 'active-session' }, { text: request.text })) } satisfies FeedbackReceiptView, 200)
+      return runPrecheckedSessionCoreEffect<FeedbackReceiptView>({
+        options, operation: 'feedback.submit', candidate: { kind: 'active-session' }, payload: { text: request.text },
+        optionalPolicy: true, run: submit === undefined ? undefined : () => submit(request),
+        unavailable: () => ({ state: 'unavailable', requestId: null, at: null, code: 'feedback-sink-unavailable' }),
+        onThrow: () => ({ state: 'unavailable', requestId: null, at: null, code: 'feedback-submit-failed' }),
+        refuse: (code) => ({ state: 'refused', requestId: null, at: null, code }),
+      })
     },
     async feedbackVerify(request: { readonly action: 'verify', readonly requestId: string }): Promise<Response> {
       const verify = options.feedbackVerify
-      if (verify !== undefined) {
-        if (options.protectedEffectPorts?.resolveIdentityPolicy === undefined) {
-          const outcome: FeedbackReceiptView = await verify(request).catch((): FeedbackReceiptView => ({ state: 'not-found', requestId: null, at: null, code: 'feedback-verify-failed' }))
-          return serviceJson(outcome, 200)
-        }
-        const precheck = await admitSessionCorePrecheck({
-          intent: { family: 'session-core', requestId: randomUUID(), operation: 'feedback.verify', candidate: { kind: 'active-session' }, payload: { requestId: request.requestId } },
-          correlation: options.protectedEffectCorrelation?.() ?? randomUUID(),
-          ports: options.protectedEffectPorts,
-        })
-        if (precheck.state === 'allowed') {
-          const outcome: FeedbackReceiptView = await verify(request).catch((): FeedbackReceiptView => ({ state: 'not-found', requestId: null, at: null, code: 'feedback-verify-failed' }))
-          return serviceJson(outcome, 200)
-        }
-        return serviceJson({ state: 'refused', requestId: null, at: null, code: protectedEffectFailureCode(precheck) } satisfies FeedbackReceiptView, 200)
-      }
-      if (options.protectedEffectPorts?.resolveIdentityPolicy === undefined) {
-        return serviceJson({ state: 'unavailable', requestId: null, at: null, code: 'feedback-sink-unavailable' } satisfies FeedbackReceiptView, 200)
-      }
-      return serviceJson({ state: 'refused', requestId: null, at: null, code: protectedEffectFailureCode(await admitSessionCoreProtectedEffect(options, 'feedback.verify', { kind: 'active-session' }, { requestId: request.requestId })) } satisfies FeedbackReceiptView, 200)
+      return runPrecheckedSessionCoreEffect<FeedbackReceiptView>({
+        options, operation: 'feedback.verify', candidate: { kind: 'active-session' }, payload: { requestId: request.requestId },
+        optionalPolicy: true, run: verify === undefined ? undefined : () => verify(request),
+        unavailable: () => ({ state: 'unavailable', requestId: null, at: null, code: 'feedback-sink-unavailable' }),
+        onThrow: () => ({ state: 'not-found', requestId: null, at: null, code: 'feedback-verify-failed' }),
+        refuse: (code) => ({ state: 'refused', requestId: null, at: null, code }),
+      })
     },
     async terminalRead(request: { readonly terminalId: string, readonly offset?: number, readonly lines?: number }): Promise<Response> {
       const read = options.terminalRead
@@ -2168,184 +1836,44 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
     },
     async sessionPlanModeSwitch(request: { readonly active: boolean }): Promise<Response> {
       const run = options.sessionPlanModeSwitch
-      if (run !== undefined) {
-        const precheck = await admitSessionCorePrecheck({
-          intent: {
-            family: 'session-core',
-            requestId: randomUUID(),
-            operation: 'session.plan-mode.switch',
-            candidate: { kind: 'active-session' },
-            payload: { active: request.active },
-          },
-          correlation: options.protectedEffectCorrelation?.() ?? randomUUID(),
-          ports: options.protectedEffectPorts ?? {},
-        })
-        if (precheck.state === 'allowed') {
-          const settled = await run(request, precheck.context?.matterRef).catch((): PlanModeSwitchReceipt => ({
-            state: 'refused',
-            code: 'protected-effect-outcome-unknown',
-          }))
-          return serviceJson(settled, 200)
-        }
-        return serviceJson({ state: 'refused', code: protectedEffectFailureCode(precheck) } satisfies PlanModeSwitchReceipt, 200)
-      }
-      const admission = await admitSessionCoreProtectedEffect(
-        options,
-        'session.plan-mode.switch',
-        { kind: 'active-session' },
-        { active: request.active },
-      )
-      const outcome: PlanModeSwitchReceipt = {
-        state: 'refused',
-        code: protectedEffectFailureCode(admission),
-      }
-      return serviceJson(outcome, 200)
+      return runPrecheckedSessionCoreEffect<PlanModeSwitchReceipt>({
+        options, operation: 'session.plan-mode.switch', candidate: { kind: 'active-session' }, payload: { active: request.active },
+        run: run === undefined ? undefined : (matterRef) => run(request, matterRef),
+        refuse: (code) => ({ state: 'refused', code }),
+      })
     },
     async sessionEditsSave(request: { readonly action: 'save', readonly messageRef: string, readonly text: string }): Promise<Response> {
       const run = options.sessionEditsSave
-      if (run !== undefined) {
-        const precheck = await admitSessionCorePrecheck({
-          intent: {
-            family: 'session-core',
-            requestId: randomUUID(),
-            operation: 'session.edits.save',
-            candidate: { kind: 'active-session' },
-            payload: { messageRef: request.messageRef, text: request.text },
-          },
-          correlation: options.protectedEffectCorrelation?.() ?? randomUUID(),
-          ports: options.protectedEffectPorts ?? {},
-        })
-        if (precheck.state === 'allowed') {
-          let settled: SessionEditSaveOutcome
-          try {
-            settled = run(request, precheck.context?.matterRef)
-          } catch {
-            settled = { state: 'refused', code: 'protected-effect-outcome-unknown' }
-          }
-          return serviceJson(settled, 200)
-        }
-        return serviceJson({ state: 'refused', code: protectedEffectFailureCode(precheck) } satisfies SessionEditSaveOutcome, 200)
-      }
-      const admission = await admitSessionCoreProtectedEffect(
-        options,
-        'session.edits.save',
-        { kind: 'active-session' },
-        { messageRef: request.messageRef, text: request.text },
-      )
-      const outcome: SessionEditSaveOutcome = {
-        state: 'refused',
-        code: protectedEffectFailureCode(admission),
-      }
-      return serviceJson(outcome, 200)
+      return runPrecheckedSessionCoreEffect<SessionEditSaveOutcome>({
+        options, operation: 'session.edits.save', candidate: { kind: 'active-session' }, payload: { messageRef: request.messageRef, text: request.text },
+        run: run === undefined ? undefined : (matterRef) => run(request, matterRef),
+        refuse: (code) => ({ state: 'refused', code }),
+      })
     },
     async sessionEditsResend(request: { readonly action: 'resend', readonly editId: string, readonly workspaceRoot?: string }): Promise<Response> {
       const run = options.sessionEditsResend
-      if (run !== undefined) {
-        const precheck = await admitSessionCorePrecheck({
-          intent: {
-            family: 'session-core',
-            requestId: randomUUID(),
-            operation: 'session.edits.resend',
-            candidate: { kind: 'active-session' },
-            payload: { editId: request.editId },
-          },
-          correlation: options.protectedEffectCorrelation?.() ?? randomUUID(),
-          ports: options.protectedEffectPorts ?? {},
-        })
-        if (precheck.state === 'allowed') {
-          const settled = await run({ action: 'resend', editId: request.editId }, precheck.context?.matterRef).catch((): SessionEditResendOutcome => ({
-            state: 'refused',
-            code: 'protected-effect-outcome-unknown',
-          }))
-          return serviceJson(settled, 200)
-        }
-        return serviceJson({ state: 'refused', code: protectedEffectFailureCode(precheck) } satisfies SessionEditResendOutcome, 200)
-      }
-      const admission = await admitSessionCoreProtectedEffect(
-        options,
-        'session.edits.resend',
-        { kind: 'active-session' },
-        { editId: request.editId },
-      )
-      const outcome: SessionEditResendOutcome = {
-        state: 'refused',
-        code: protectedEffectFailureCode(admission),
-      }
-      return serviceJson(outcome, 200)
+      return runPrecheckedSessionCoreEffect<SessionEditResendOutcome>({
+        options, operation: 'session.edits.resend', candidate: { kind: 'active-session' }, payload: { editId: request.editId },
+        run: run === undefined ? undefined : (matterRef) => run({ action: 'resend', editId: request.editId }, matterRef),
+        refuse: (code) => ({ state: 'refused', code }),
+      })
     },
     async sessionEditsVerify(request: { readonly action: 'verify', readonly editId: string }): Promise<Response> {
       const run = options.sessionEditsVerify
-      if (run !== undefined) {
-        const precheck = await admitSessionCorePrecheck({
-          intent: {
-            family: 'session-core',
-            requestId: randomUUID(),
-            operation: 'session.edits.verify',
-            candidate: { kind: 'active-session' },
-            payload: { editId: request.editId },
-          },
-          correlation: options.protectedEffectCorrelation?.() ?? randomUUID(),
-          ports: options.protectedEffectPorts ?? {},
-        })
-        if (precheck.state === 'allowed') {
-          const settled = await run(request, precheck.context?.matterRef).catch((): SessionEditVerifyOutcome => ({
-            state: 'refused',
-            code: 'protected-effect-outcome-unknown',
-          }))
-          return serviceJson(settled, 200)
-        }
-        return serviceJson({ state: 'refused', code: protectedEffectFailureCode(precheck) } satisfies SessionEditVerifyOutcome, 200)
-      }
-      const admission = await admitSessionCoreProtectedEffect(
-        options,
-        'session.edits.verify',
-        { kind: 'active-session' },
-        { editId: request.editId },
-      )
-      const outcome: SessionEditVerifyOutcome = {
-        state: 'refused',
-        code: protectedEffectFailureCode(admission),
-      }
-      return serviceJson(outcome, 200)
+      return runPrecheckedSessionCoreEffect<SessionEditVerifyOutcome>({
+        options, operation: 'session.edits.verify', candidate: { kind: 'active-session' }, payload: { editId: request.editId },
+        run: run === undefined ? undefined : (matterRef) => run(request, matterRef),
+        refuse: (code) => ({ state: 'refused', code }),
+      })
     },
     async sessionMessageFlagSet(request: { readonly action: 'flag' | 'unflag', readonly kind: 'user-message' | 'assistant-reply', readonly ref: string }): Promise<Response> {
       const run = options.sessionMessageFlagSet
-      const operation = request.action === 'flag' ? 'session.message-flags.flag' : 'session.message-flags.unflag'
-      const payload = { kind: request.kind, ref: request.ref }
-      if (run !== undefined) {
-        const precheck = await admitSessionCorePrecheck({
-          intent: {
-            family: 'session-core',
-            requestId: randomUUID(),
-            operation,
-            candidate: { kind: 'active-session' },
-            payload,
-          },
-          correlation: options.protectedEffectCorrelation?.() ?? randomUUID(),
-          ports: options.protectedEffectPorts ?? {},
-        })
-        if (precheck.state === 'allowed') {
-          let settled: SessionMessageFlagOutcome
-          try {
-            settled = run(request, precheck.context?.matterRef)
-          } catch {
-            settled = { state: 'refused', code: 'protected-effect-outcome-unknown' }
-          }
-          return serviceJson(settled, 200)
-        }
-        return serviceJson({ state: 'refused', code: protectedEffectFailureCode(precheck) } satisfies SessionMessageFlagOutcome, 200)
-      }
-      const admission = await admitSessionCoreProtectedEffect(
-        options,
-        operation,
-        { kind: 'active-session' },
-        payload,
-      )
-      const outcome: SessionMessageFlagOutcome = {
-        state: 'refused',
-        code: protectedEffectFailureCode(admission),
-      }
-      return serviceJson(outcome, 200)
+      return runPrecheckedSessionCoreEffect<SessionMessageFlagOutcome>({
+        options, operation: request.action === 'flag' ? 'session.message-flags.flag' : 'session.message-flags.unflag',
+        candidate: { kind: 'active-session' }, payload: { kind: request.kind, ref: request.ref },
+        run: run === undefined ? undefined : (matterRef) => run(request, matterRef),
+        refuse: (code) => ({ state: 'refused', code }),
+      })
     },
     async sessionAnchorsRead(request: { readonly action: 'read' }): Promise<Response> {
       const read = options.sessionAnchorsRead
@@ -2463,38 +1991,11 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
     },
     async adoptAttachment(request: AttachmentAdoptRequest): Promise<Response> {
       const run = options.attachmentsAdopt
-      if (run !== undefined) {
-        const precheck = await admitSessionCorePrecheck({
-          intent: {
-            family: 'session-core',
-            requestId: randomUUID(),
-            operation: 'attachment.adopt',
-            candidate: { kind: 'active-session' },
-            payload: { action: request.action },
-          },
-          correlation: options.protectedEffectCorrelation?.() ?? randomUUID(),
-          ports: options.protectedEffectPorts ?? {},
-        })
-        if (precheck.state === 'allowed') {
-          const settled = await run(request).catch((): AttachmentAdoptOutcome => ({
-            state: 'refused',
-            code: 'protected-effect-outcome-unknown',
-          }))
-          return serviceJson(settled, 200)
-        }
-        return serviceJson({ state: 'refused', code: protectedEffectFailureCode(precheck) } satisfies AttachmentAdoptOutcome, 200)
-      }
-      const admission = await admitSessionCoreProtectedEffect(
-        options,
-        'attachment.adopt',
-        { kind: 'active-session' },
-        { action: request.action },
-      )
-      const outcome: AttachmentAdoptOutcome = {
-        state: 'refused',
-        code: protectedEffectFailureCode(admission),
-      }
-      return serviceJson(outcome, 200)
+      return runPrecheckedSessionCoreEffect<AttachmentAdoptOutcome>({
+        options, operation: 'attachment.adopt', candidate: { kind: 'active-session' }, payload: { action: request.action },
+        run: run === undefined ? undefined : () => run(request),
+        refuse: (code) => ({ state: 'refused', code }),
+      })
     },
     async observeArtifacts(request: { readonly matterRef: string, readonly workspaceRoot: string }): Promise<Response> {
       const observe = options.artifactsObserve
@@ -2512,26 +2013,13 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
     },
     async closeArtifact(): Promise<Response> {
       const close = options.artifactClose
-      if (close !== undefined) {
-        if (options.protectedEffectPorts?.resolveIdentityPolicy === undefined) {
-          const outcome: ArtifactCloseOutcome = await close().catch((): ArtifactCloseOutcome => ({ state: 'refused', code: 'artifact-close-failed' }))
-          return serviceJson(outcome, 200)
-        }
-        const precheck = await admitSessionCorePrecheck({
-          intent: { family: 'session-core', requestId: randomUUID(), operation: 'artifact.close', candidate: { kind: 'active-session' }, payload: {} },
-          correlation: options.protectedEffectCorrelation?.() ?? randomUUID(),
-          ports: options.protectedEffectPorts,
-        })
-        if (precheck.state === 'allowed') {
-          const outcome: ArtifactCloseOutcome = await close().catch((): ArtifactCloseOutcome => ({ state: 'refused', code: 'artifact-close-failed' }))
-          return serviceJson(outcome, 200)
-        }
-        return serviceJson({ state: 'refused', code: protectedEffectFailureCode(precheck) } satisfies ArtifactCloseOutcome, 200)
-      }
-      if (options.protectedEffectPorts?.resolveIdentityPolicy === undefined) {
-        return serviceJson({ state: 'refused', code: 'artifact-preview-unavailable' } satisfies ArtifactCloseOutcome, 200)
-      }
-      return serviceJson({ state: 'refused', code: protectedEffectFailureCode(await admitSessionCoreProtectedEffect(options, 'artifact.close', { kind: 'active-session' }, {})) } satisfies ArtifactCloseOutcome, 200)
+      return runPrecheckedSessionCoreEffect<ArtifactCloseOutcome>({
+        options, operation: 'artifact.close', candidate: { kind: 'active-session' }, payload: {},
+        optionalPolicy: true, run: close === undefined ? undefined : () => close(),
+        unavailable: () => ({ state: 'refused', code: 'artifact-preview-unavailable' }),
+        onThrow: () => ({ state: 'refused', code: 'artifact-close-failed' }),
+        refuse: (code) => ({ state: 'refused', code }),
+      })
     },
     async retryArtifact(): Promise<Response> {
       const retry = options.artifactRetry
@@ -2542,95 +2030,41 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
     },
     async fullscreenArtifact(request: { readonly on: boolean }): Promise<Response> {
       const run = options.artifactFullscreen
-      if (run !== undefined) {
-        if (options.protectedEffectPorts?.resolveIdentityPolicy === undefined) return serviceJson(run(request), 200)
-        const precheck = await admitSessionCorePrecheck({
-          intent: { family: 'session-core', requestId: randomUUID(), operation: 'artifact.fullscreen', candidate: { kind: 'active-session' }, payload: { on: request.on } },
-          correlation: options.protectedEffectCorrelation?.() ?? randomUUID(),
-          ports: options.protectedEffectPorts,
-        })
-        if (precheck.state === 'allowed') return serviceJson(run(request), 200)
-        return serviceJson({ state: 'refused', code: protectedEffectFailureCode(precheck) } satisfies ArtifactFullscreenOutcome, 200)
-      }
-      if (options.protectedEffectPorts?.resolveIdentityPolicy === undefined) {
-        return serviceJson({ state: 'refused', code: 'artifact-preview-unavailable' } satisfies ArtifactFullscreenOutcome, 200)
-      }
-      return serviceJson({ state: 'refused', code: protectedEffectFailureCode(await admitSessionCoreProtectedEffect(options, 'artifact.fullscreen', { kind: 'active-session' }, { on: request.on })) } satisfies ArtifactFullscreenOutcome, 200)
+      return runPrecheckedSessionCoreEffect<ArtifactFullscreenOutcome>({
+        options, operation: 'artifact.fullscreen', candidate: { kind: 'active-session' }, payload: { on: request.on },
+        optionalPolicy: true, run: run === undefined ? undefined : () => run(request),
+        unavailable: () => ({ state: 'refused', code: 'artifact-preview-unavailable' }),
+        refuse: (code) => ({ state: 'refused', code }),
+      })
     },
     async artifactWindowOpen(): Promise<Response> {
       const open = options.artifactWindowOpen
-      if (open !== undefined) {
-        if (options.protectedEffectPorts?.resolveIdentityPolicy === undefined) {
-          const outcome: ArtifactWindowOutcome = await open().catch((): ArtifactWindowOutcome => ({ state: 'refused', code: 'artifact-window-failed' }))
-          return serviceJson(outcome, 200)
-        }
-        const precheck = await admitSessionCorePrecheck({
-          intent: { family: 'session-core', requestId: randomUUID(), operation: 'artifact.window.open', candidate: { kind: 'active-session' }, payload: {} },
-          correlation: options.protectedEffectCorrelation?.() ?? randomUUID(),
-          ports: options.protectedEffectPorts,
-        })
-        if (precheck.state === 'allowed') {
-          const outcome: ArtifactWindowOutcome = await open().catch((): ArtifactWindowOutcome => ({ state: 'refused', code: 'artifact-window-failed' }))
-          return serviceJson(outcome, 200)
-        }
-        return serviceJson({ state: 'refused', code: protectedEffectFailureCode(precheck) } satisfies ArtifactWindowOutcome, 200)
-      }
-      if (options.protectedEffectPorts?.resolveIdentityPolicy === undefined) {
-        return serviceJson({ state: 'refused', code: 'artifact-window-unavailable' } satisfies ArtifactWindowOutcome, 200)
-      }
-      return serviceJson({ state: 'refused', code: protectedEffectFailureCode(await admitSessionCoreProtectedEffect(options, 'artifact.window.open', { kind: 'active-session' }, {})) } satisfies ArtifactWindowOutcome, 200)
+      return runPrecheckedSessionCoreEffect<ArtifactWindowOutcome>({
+        options, operation: 'artifact.window.open', candidate: { kind: 'active-session' }, payload: {},
+        optionalPolicy: true, run: open === undefined ? undefined : () => open(),
+        unavailable: () => ({ state: 'refused', code: 'artifact-window-unavailable' }),
+        onThrow: () => ({ state: 'refused', code: 'artifact-window-failed' }),
+        refuse: (code) => ({ state: 'refused', code }),
+      })
     },
     async artifactWindowClose(): Promise<Response> {
       const close = options.artifactWindowClose
-      if (close !== undefined) {
-        if (options.protectedEffectPorts?.resolveIdentityPolicy === undefined) return serviceJson(close(), 200)
-        const precheck = await admitSessionCorePrecheck({
-          intent: { family: 'session-core', requestId: randomUUID(), operation: 'artifact.window.close', candidate: { kind: 'active-session' }, payload: {} },
-          correlation: options.protectedEffectCorrelation?.() ?? randomUUID(),
-          ports: options.protectedEffectPorts,
-        })
-        if (precheck.state === 'allowed') return serviceJson(close(), 200)
-        return serviceJson({ state: 'refused', code: protectedEffectFailureCode(precheck) } satisfies ArtifactWindowOutcome, 200)
-      }
-      if (options.protectedEffectPorts?.resolveIdentityPolicy === undefined) {
-        return serviceJson({ state: 'refused', code: 'artifact-window-unavailable' } satisfies ArtifactWindowOutcome, 200)
-      }
-      return serviceJson({ state: 'refused', code: protectedEffectFailureCode(await admitSessionCoreProtectedEffect(options, 'artifact.window.close', { kind: 'active-session' }, {})) } satisfies ArtifactWindowOutcome, 200)
+      return runPrecheckedSessionCoreEffect<ArtifactWindowOutcome>({
+        options, operation: 'artifact.window.close', candidate: { kind: 'active-session' }, payload: {},
+        optionalPolicy: true, run: close === undefined ? undefined : () => close(),
+        unavailable: () => ({ state: 'refused', code: 'artifact-window-unavailable' }),
+        refuse: (code) => ({ state: 'refused', code }),
+      })
     },
     async openExternalLink(request: { readonly url: string }): Promise<Response> {
       const run = options.externalLinkOpen
-      if (run !== undefined) {
-        if (options.protectedEffectPorts?.resolveIdentityPolicy === undefined) {
-          const outcome: ExternalLinkOutcome = await run(request.url).catch((): ExternalLinkOutcome => ({ state: 'refused', code: 'external-open-failed' }))
-          return serviceJson(outcome, 200)
-        }
-        const precheck = await admitSessionCorePrecheck({
-          intent: {
-            family: 'session-core',
-            requestId: randomUUID(),
-            operation: 'external-link.open',
-            candidate: { kind: 'active-session' },
-            payload: { url: request.url },
-          },
-          correlation: options.protectedEffectCorrelation?.() ?? randomUUID(),
-          ports: options.protectedEffectPorts,
-        })
-        if (precheck.state === 'allowed') {
-          const outcome: ExternalLinkOutcome = await run(request.url).catch((): ExternalLinkOutcome => ({ state: 'refused', code: 'external-open-failed' }))
-          return serviceJson(outcome, 200)
-        }
-        return serviceJson({ state: 'refused', code: protectedEffectFailureCode(precheck) } satisfies ExternalLinkOutcome, 200)
-      }
-      if (options.protectedEffectPorts?.resolveIdentityPolicy === undefined) {
-        return serviceJson({ state: 'refused', code: 'external-open-unavailable' } satisfies ExternalLinkOutcome, 200)
-      }
-      const admission = await admitSessionCoreProtectedEffect(
-        options,
-        'external-link.open',
-        { kind: 'active-session' },
-        { url: request.url },
-      )
-      return serviceJson({ state: 'refused', code: protectedEffectFailureCode(admission) } satisfies ExternalLinkOutcome, 200)
+      return runPrecheckedSessionCoreEffect<ExternalLinkOutcome>({
+        options, operation: 'external-link.open', candidate: { kind: 'active-session' }, payload: { url: request.url },
+        optionalPolicy: true, run: run === undefined ? undefined : () => run(request.url),
+        unavailable: () => ({ state: 'refused', code: 'external-open-unavailable' }),
+        onThrow: () => ({ state: 'refused', code: 'external-open-failed' }),
+        refuse: (code) => ({ state: 'refused', code }),
+      })
     },
     async search(request: { readonly query: string }): Promise<Response> {
       const run = options.search
@@ -2807,36 +2241,12 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
     },
     async updateEditDraft(request: { readonly draftId: string, readonly proposedText: string }): Promise<Response> {
       const run = options.editDraftUpdate
-      if (run !== undefined) {
-        if (options.protectedEffectPorts?.resolveIdentityPolicy === undefined) {
-          return serviceJson(run({ ...request, caller: callerScope() }), 200)
-        }
-        const precheck = await admitSessionCorePrecheck({
-          intent: {
-            family: 'session-core',
-            requestId: randomUUID(),
-            operation: 'edit-drafts.update',
-            candidate: { kind: 'active-session' },
-            payload: { draftId: request.draftId, proposedText: request.proposedText },
-          },
-          correlation: options.protectedEffectCorrelation?.() ?? randomUUID(),
-          ports: options.protectedEffectPorts,
-        })
-        if (precheck.state === 'allowed') {
-          return serviceJson(run({ ...request, caller: callerScope() }), 200)
-        }
-        return serviceJson({ state: 'refused', code: protectedEffectFailureCode(precheck) } satisfies EditDraftUpdateOutcome, 200)
-      }
-      if (options.protectedEffectPorts?.resolveIdentityPolicy === undefined) {
-        return serviceJson({ state: 'refused', code: 'edit-draft-unavailable' } satisfies EditDraftUpdateOutcome, 200)
-      }
-      const admission = await admitSessionCoreProtectedEffect(
-        options,
-        'edit-drafts.update',
-        { kind: 'active-session' },
-        { draftId: request.draftId, proposedText: request.proposedText },
-      )
-      return serviceJson({ state: 'refused', code: protectedEffectFailureCode(admission) } satisfies EditDraftUpdateOutcome, 200)
+      return runPrecheckedSessionCoreEffect<EditDraftUpdateOutcome>({
+        options, operation: 'edit-drafts.update', candidate: { kind: 'active-session' }, payload: { draftId: request.draftId, proposedText: request.proposedText },
+        optionalPolicy: true, run: run === undefined ? undefined : () => run({ ...request, caller: callerScope() }),
+        unavailable: () => ({ state: 'refused', code: 'edit-draft-unavailable' }),
+        refuse: (code) => ({ state: 'refused', code }),
+      })
     },
     async diffEditDraft(request: { readonly draftId: string }): Promise<Response> {
       const run = options.editDraftDiff
@@ -2847,61 +2257,23 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
     },
     async prepareEditDraftWriteback(request: { readonly draftId: string }): Promise<Response> {
       const run = options.editDraftPrepareWriteback
-      if (run !== undefined) {
-        if (options.protectedEffectPorts?.resolveIdentityPolicy === undefined) {
-          const outcome: EditDraftPrepareWritebackOutcome = await run({ ...request, caller: callerScope() }).catch((): EditDraftPrepareWritebackOutcome => ({ state: 'refused', draftId: request.draftId, code: 'edit-draft-prepare-failed' }))
-          return serviceJson(outcome, 200)
-        }
-        const precheck = await admitSessionCorePrecheck({
-          intent: {
-            family: 'session-core',
-            requestId: randomUUID(),
-            operation: 'edit-drafts.prepare-writeback',
-            candidate: { kind: 'active-session' },
-            payload: { draftId: request.draftId },
-          },
-          correlation: options.protectedEffectCorrelation?.() ?? randomUUID(),
-          ports: options.protectedEffectPorts,
-        })
-        if (precheck.state === 'allowed') {
-          const outcome: EditDraftPrepareWritebackOutcome = await run({ ...request, caller: callerScope() }).catch((): EditDraftPrepareWritebackOutcome => ({ state: 'refused', draftId: request.draftId, code: 'edit-draft-prepare-failed' }))
-          return serviceJson(outcome, 200)
-        }
-        return serviceJson({ state: 'refused', draftId: request.draftId, code: protectedEffectFailureCode(precheck) } satisfies EditDraftPrepareWritebackOutcome, 200)
-      }
-      if (options.protectedEffectPorts?.resolveIdentityPolicy === undefined) {
-        return serviceJson({ state: 'refused', draftId: request.draftId, code: 'edit-draft-unavailable' } satisfies EditDraftPrepareWritebackOutcome, 200)
-      }
-      const admission = await admitSessionCoreProtectedEffect(
-        options,
-        'edit-drafts.prepare-writeback',
-        { kind: 'active-session' },
-        { draftId: request.draftId },
-      )
-      return serviceJson({ state: 'refused', draftId: request.draftId, code: protectedEffectFailureCode(admission) } satisfies EditDraftPrepareWritebackOutcome, 200)
+      return runPrecheckedSessionCoreEffect<EditDraftPrepareWritebackOutcome>({
+        options, operation: 'edit-drafts.prepare-writeback', candidate: { kind: 'active-session' }, payload: { draftId: request.draftId },
+        optionalPolicy: true, run: run === undefined ? undefined : () => run({ ...request, caller: callerScope() }),
+        unavailable: () => ({ state: 'refused', draftId: request.draftId, code: 'edit-draft-unavailable' }),
+        onThrow: () => ({ state: 'refused', draftId: request.draftId, code: 'edit-draft-prepare-failed' }),
+        refuse: (code) => ({ state: 'refused', draftId: request.draftId, code }),
+      })
     },
     async writebackEditDraft(request: { readonly draftId: string, readonly confirmationId?: string }): Promise<Response> {
       const run = options.editDraftWriteback
-      if (run !== undefined) {
-        if (options.protectedEffectPorts?.resolveIdentityPolicy === undefined) {
-          const outcome: EditDraftWritebackOutcome = await run({ ...request, caller: callerScope() }).catch((): EditDraftWritebackOutcome => ({ state: 'refused', draftId: request.draftId, code: 'edit-draft-writeback-failed' }))
-          return serviceJson(outcome, 200)
-        }
-        const precheck = await admitSessionCorePrecheck({
-          intent: { family: 'session-core', requestId: randomUUID(), operation: 'edit-drafts.writeback', candidate: { kind: 'active-session' }, payload: { draftId: request.draftId } },
-          correlation: options.protectedEffectCorrelation?.() ?? randomUUID(),
-          ports: options.protectedEffectPorts,
-        })
-        if (precheck.state === 'allowed') {
-          const outcome: EditDraftWritebackOutcome = await run({ ...request, caller: callerScope() }).catch((): EditDraftWritebackOutcome => ({ state: 'refused', draftId: request.draftId, code: 'edit-draft-writeback-failed' }))
-          return serviceJson(outcome, 200)
-        }
-        return serviceJson({ state: 'refused', draftId: request.draftId, code: protectedEffectFailureCode(precheck) } satisfies EditDraftWritebackOutcome, 200)
-      }
-      if (options.protectedEffectPorts?.resolveIdentityPolicy === undefined) {
-        return serviceJson({ state: 'refused', draftId: request.draftId, code: 'edit-draft-unavailable' } satisfies EditDraftWritebackOutcome, 200)
-      }
-      return serviceJson({ state: 'refused', draftId: request.draftId, code: protectedEffectFailureCode(await admitSessionCoreProtectedEffect(options, 'edit-drafts.writeback', { kind: 'active-session' }, { draftId: request.draftId })) } satisfies EditDraftWritebackOutcome, 200)
+      return runPrecheckedSessionCoreEffect<EditDraftWritebackOutcome>({
+        options, operation: 'edit-drafts.writeback', candidate: { kind: 'active-session' }, payload: { draftId: request.draftId },
+        optionalPolicy: true, run: run === undefined ? undefined : () => run({ ...request, caller: callerScope() }),
+        unavailable: () => ({ state: 'refused', draftId: request.draftId, code: 'edit-draft-unavailable' }),
+        onThrow: () => ({ state: 'refused', draftId: request.draftId, code: 'edit-draft-writeback-failed' }),
+        refuse: (code) => ({ state: 'refused', draftId: request.draftId, code }),
+      })
     },
     async archiveMatter(request: { readonly matterRef: string, readonly ground: 'completed' | 'stopped' }): Promise<Response> {
       // L1-A (ADR-0320): the route maps the dispatched receipt 1:1; the renderer's matterRef is
@@ -2976,114 +2348,41 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
     },
     async createPlan(request: { readonly matterRef: string, readonly title: string, readonly steps: readonly string[] }): Promise<Response> {
       const run = options.planCreate
-      if (run !== undefined) {
-        if (options.protectedEffectPorts?.resolveIdentityPolicy === undefined) return serviceJson(run(request), 200)
-        const precheck = await admitSessionCorePrecheck({
-          intent: {
-            family: 'session-core',
-            requestId: randomUUID(),
-            operation: 'plan.create',
-            candidate: { kind: 'matter', matterRef: request.matterRef },
-            payload: { title: request.title, steps: request.steps },
-          },
-          correlation: options.protectedEffectCorrelation?.() ?? randomUUID(),
-          ports: options.protectedEffectPorts,
-        })
-        if (precheck.state === 'allowed') return serviceJson(run(request), 200)
-        return serviceJson({ state: 'refused', code: protectedEffectFailureCode(precheck) } satisfies PlanOutcome, 200)
-      }
-      if (options.protectedEffectPorts?.resolveIdentityPolicy === undefined) {
-        return serviceJson({ state: 'refused', code: 'plans-unavailable' } satisfies PlanOutcome, 200)
-      }
-      const admission = await admitSessionCoreProtectedEffect(
-        options,
-        'plan.create',
-        { kind: 'matter', matterRef: request.matterRef },
-        { title: request.title, steps: request.steps },
-      )
-      return serviceJson({ state: 'refused', code: protectedEffectFailureCode(admission) } satisfies PlanOutcome, 200)
+      return runPrecheckedSessionCoreEffect<PlanOutcome>({
+        options, operation: 'plan.create', candidate: { kind: 'matter', matterRef: request.matterRef }, payload: { title: request.title, steps: request.steps },
+        optionalPolicy: true, run: run === undefined ? undefined : () => run(request),
+        unavailable: () => ({ state: 'refused', code: 'plans-unavailable' }),
+        refuse: (code) => ({ state: 'refused', code }),
+      })
     },
     async acceptPlan(request: { readonly planId: string }): Promise<Response> {
       const run = options.planAccept
-      if (run !== undefined) {
-        if (options.protectedEffectPorts?.resolveIdentityPolicy === undefined) return serviceJson(run(request), 200)
-        const precheck = await admitSessionCorePrecheck({
-          intent: {
-            family: 'session-core',
-            requestId: randomUUID(),
-            operation: 'plan.accept',
-            candidate: { kind: 'active-session' },
-            payload: { planId: request.planId },
-          },
-          correlation: options.protectedEffectCorrelation?.() ?? randomUUID(),
-          ports: options.protectedEffectPorts,
-        })
-        if (precheck.state === 'allowed') return serviceJson(run(request), 200)
-        return serviceJson({ state: 'refused', code: protectedEffectFailureCode(precheck) } satisfies PlanOutcome, 200)
-      }
-      if (options.protectedEffectPorts?.resolveIdentityPolicy === undefined) {
-        return serviceJson({ state: 'refused', code: 'plans-unavailable' } satisfies PlanOutcome, 200)
-      }
-      const admission = await admitSessionCoreProtectedEffect(
-        options,
-        'plan.accept',
-        { kind: 'active-session' },
-        { planId: request.planId },
-      )
-      return serviceJson({ state: 'refused', code: protectedEffectFailureCode(admission) } satisfies PlanOutcome, 200)
+      return runPrecheckedSessionCoreEffect<PlanOutcome>({
+        options, operation: 'plan.accept', candidate: { kind: 'active-session' }, payload: { planId: request.planId },
+        optionalPolicy: true, run: run === undefined ? undefined : () => run(request),
+        unavailable: () => ({ state: 'refused', code: 'plans-unavailable' }),
+        refuse: (code) => ({ state: 'refused', code }),
+      })
     },
     async preparePlanStep(request: { readonly planId: string, readonly stepNo: number }): Promise<Response> {
       const run = options.planPrepareStep
-      if (run !== undefined) {
-        if (options.protectedEffectPorts?.resolveIdentityPolicy === undefined) return serviceJson(run(request), 200)
-        const precheck = await admitSessionCorePrecheck({
-          intent: {
-            family: 'session-core',
-            requestId: randomUUID(),
-            operation: 'plan.prepare-step',
-            candidate: { kind: 'active-session' },
-            payload: { planId: request.planId, stepNo: request.stepNo },
-          },
-          correlation: options.protectedEffectCorrelation?.() ?? randomUUID(),
-          ports: options.protectedEffectPorts,
-        })
-        if (precheck.state === 'allowed') return serviceJson(run(request), 200)
-        return serviceJson({ state: 'refused', planId: request.planId, stepNo: request.stepNo, code: protectedEffectFailureCode(precheck) } satisfies PlanStepOutcome, 200)
-      }
-      if (options.protectedEffectPorts?.resolveIdentityPolicy === undefined) {
-        return serviceJson({ state: 'refused', planId: request.planId, stepNo: request.stepNo, code: 'plans-unavailable' } satisfies PlanStepOutcome, 200)
-      }
-      const admission = await admitSessionCoreProtectedEffect(
-        options,
-        'plan.prepare-step',
-        { kind: 'active-session' },
-        { planId: request.planId, stepNo: request.stepNo },
-      )
-      return serviceJson({ state: 'refused', planId: request.planId, stepNo: request.stepNo, code: protectedEffectFailureCode(admission) } satisfies PlanStepOutcome, 200)
+      return runPrecheckedSessionCoreEffect<PlanStepOutcome>({
+        options, operation: 'plan.prepare-step', candidate: { kind: 'active-session' }, payload: { planId: request.planId, stepNo: request.stepNo },
+        optionalPolicy: true, run: run === undefined ? undefined : () => run(request),
+        unavailable: () => ({ state: 'refused', planId: request.planId, stepNo: request.stepNo, code: 'plans-unavailable' }),
+        refuse: (code) => ({ state: 'refused', planId: request.planId, stepNo: request.stepNo, code }),
+      })
     },
     async executePlanStep(request: { readonly planId: string, readonly stepNo: number, readonly confirmationId?: string }): Promise<Response> {
       const run = options.planExecuteStep
-      if (run !== undefined) {
-        if (options.protectedEffectPorts?.resolveIdentityPolicy === undefined) {
-          const outcome: PlanStepExecuteOutcome = await run(request).catch((): PlanStepExecuteOutcome => ({ state: 'unknown', plans: { state: 'unavailable', plans: [], lastStepRun: null }, code: 'plan-execute-failed' }))
-          return serviceJson(outcome, 200)
-        }
-        const precheck = await admitSessionCorePrecheck({
-          intent: { family: 'session-core', requestId: randomUUID(), operation: 'plan.execute-step', candidate: { kind: 'active-session' }, payload: { planId: request.planId, stepNo: request.stepNo } },
-          correlation: options.protectedEffectCorrelation?.() ?? randomUUID(),
-          ports: options.protectedEffectPorts,
-        })
-        if (precheck.state === 'allowed') {
-          const outcome: PlanStepExecuteOutcome = await run(request).catch((): PlanStepExecuteOutcome => ({ state: 'unknown', plans: { state: 'unavailable', plans: [], lastStepRun: null }, code: 'plan-execute-failed' }))
-          return serviceJson(outcome, 200)
-        }
-        return serviceJson({ state: 'not-ready', plans: { state: 'unavailable', plans: [], lastStepRun: null }, code: protectedEffectFailureCode(precheck) } satisfies PlanStepExecuteOutcome, 200)
-      }
-      if (options.protectedEffectPorts?.resolveIdentityPolicy === undefined) {
-        return serviceJson({ state: 'not-ready', plans: { state: 'unavailable', plans: [], lastStepRun: null }, code: 'plans-unavailable' } satisfies PlanStepExecuteOutcome, 200)
-      }
-      const admission = await admitSessionCoreProtectedEffect(options, 'plan.execute-step', { kind: 'active-session' }, { planId: request.planId, stepNo: request.stepNo })
-      return serviceJson({ state: 'not-ready', plans: { state: 'unavailable', plans: [], lastStepRun: null }, code: protectedEffectFailureCode(admission) } satisfies PlanStepExecuteOutcome, 200)
+      const emptyPlans = { state: 'unavailable' as const, plans: [], lastStepRun: null }
+      return runPrecheckedSessionCoreEffect<PlanStepExecuteOutcome>({
+        options, operation: 'plan.execute-step', candidate: { kind: 'active-session' }, payload: { planId: request.planId, stepNo: request.stepNo },
+        optionalPolicy: true, run: run === undefined ? undefined : () => run(request),
+        unavailable: () => ({ state: 'not-ready', plans: emptyPlans, code: 'plans-unavailable' }),
+        onThrow: () => ({ state: 'unknown', plans: emptyPlans, code: 'plan-execute-failed' }),
+        refuse: (code) => ({ state: 'not-ready', plans: emptyPlans, code }),
+      })
     },
     async linkWorkspace(request): Promise<Response> {
       const state = await options.admitMatterLink?.(request)
@@ -3102,4 +2401,45 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
       return serviceJson({ auth: 'signed-out' }, 200)
     },
   }
+}
+
+async function runPrecheckedSessionCoreEffect<Outcome>(input: {
+  readonly options: ServiceOptions
+  readonly operation: Parameters<typeof admitSessionCoreProtectedEffect>[1]
+  readonly candidate: SessionCoreProtectedEffectCandidate
+  readonly payload: Readonly<Record<string, unknown>>
+  readonly run: ((matterRef?: string) => Outcome | Promise<Outcome>) | undefined
+  readonly optionalPolicy?: boolean
+  readonly allowStale?: boolean
+  readonly requireActiveMatterForPolicy?: boolean
+  readonly unavailable?: () => Outcome
+  readonly onThrow?: () => Outcome
+  readonly refuse: (code: string) => Outcome
+}): Promise<Response> {
+  const { options, operation, candidate, payload, run, optionalPolicy = false } = input
+  const policyWired = options.protectedEffectPorts?.resolveIdentityPolicy !== undefined
+  const exec = async (matterRef?: string): Promise<Response> => {
+    if (input.onThrow === undefined && optionalPolicy) return serviceJson(await run!(matterRef), 200)
+    try { return serviceJson(await run!(matterRef), 200) }
+    catch { return serviceJson(input.onThrow ? input.onThrow() : input.refuse('protected-effect-outcome-unknown'), 200) }
+  }
+  if (run !== undefined) {
+    if (optionalPolicy && (!policyWired || (input.requireActiveMatterForPolicy && options.activeMatterContext?.()?.state !== 'active'))) {
+      return exec()
+    }
+    const precheck = await admitSessionCorePrecheck({
+      intent: { family: 'session-core', requestId: randomUUID(), operation, candidate, payload },
+      correlation: options.protectedEffectCorrelation?.() ?? randomUUID(),
+      ports: options.protectedEffectPorts ?? {},
+    })
+    if (precheck.state === 'allowed' || (input.allowStale === true && precheck.state === 'stale')) {
+      return exec(precheck.state === 'allowed' ? precheck.context?.matterRef : undefined)
+    }
+    return serviceJson(input.refuse(protectedEffectFailureCode(precheck)), 200)
+  }
+  if (optionalPolicy && !policyWired && input.unavailable !== undefined) {
+    return serviceJson(input.unavailable(), 200)
+  }
+  const admission = await admitSessionCoreProtectedEffect(options, operation, candidate, payload)
+  return serviceJson(input.refuse(protectedEffectFailureCode(admission)), 200)
 }

@@ -268,15 +268,23 @@ describe('TLA+ formal model regressions (P0/P1)', () => {
       }), { status: 200 })
     })
     const ctrl = createDevicePreferencesController({ fetcher: fetcher as unknown as typeof fetch, root: null })
+    // 1. Synchronous same-tick patches coalesce into one merged POST (zero dropped fields, same promise).
     const s1 = ctrl.save({ theme: 'dark' })
     const s2 = ctrl.save({ density: 'compact' })
+    expect(s2).toBe(s1)
+    // Wait until the first POST is actually in flight, then issue a late mid-flight patch.
+    await vi.waitFor(() => expect(postCount).toBe(1))
+    const s3 = ctrl.save({ fontStyle: 'serif' })
+    expect(s3).toBe(s1)
     releaseFirst()
-    const [r1, r2] = await Promise.all([s1, s2])
+    const [r1, r2, r3] = await Promise.all([s1, s2, s3])
     expect(r1.outcome).toBe('saved')
     expect(r2.outcome).toBe('saved')
-    expect(posted).toEqual([{ theme: 'dark' }, { density: 'compact' }])
+    expect(r3.outcome).toBe('saved')
+    expect(posted).toEqual([{ theme: 'dark', density: 'compact' }, { fontStyle: 'serif' }])
     expect(requested.theme).toBe('dark')
     expect(requested.density).toBe('compact')
+    expect(requested.fontStyle).toBe('serif')
   })
 
   it('P1 review-store: finding-update validates inputs and finding-revert preserves sourceText synthesis', () => {

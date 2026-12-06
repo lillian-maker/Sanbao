@@ -4,8 +4,8 @@
  *  `app-service.ts`; this module imports it as a type only. */
 import { randomUUID } from 'node:crypto'
 
-import { serviceJson } from '../appservice/errors.js'
 import { admitLocalSystemRead, admitLocalSystemWrite } from '../appservice/local-system-admission.js'
+import { createLocalSystemBasePorts, localSystemReply } from './local-system-runners.js'
 import type { InboxChannelWriteRequest } from '../appservice/contracts.js'
 import type { InboxMessageWriteRequest } from '../appservice/contracts.js'
 import type { InboxChannelRecord, InboxChannelWriteOutcome } from './inbox/inbox-channel-store.js'
@@ -25,18 +25,7 @@ export function createInboxChannelsReadRunner(options: SageAppServiceOptions): (
         && Array.isArray((value as Record<string, unknown>).channels)
         && typeof (value as Record<string, unknown>).capturedAt === 'string',
       ports: {
-        verifyCaller: async () => {
-          const binding = options.callerBinding
-          return binding === undefined || binding === null
-            ? { state: 'unavailable' as const }
-            : { state: 'allowed' as const, value: { bindingRef: binding.correlation } }
-        },
-        verifyFrame: async () => {
-          const frame = options.framePolicySnapshot?.()
-          return frame === undefined || !frame.ready || frame.contaminated
-            ? { state: 'unavailable' as const }
-            : { state: 'allowed' as const, value: { frameGeneration: frame.generation } }
-        },
+        ...createLocalSystemBasePorts(options),
         read: async () => {
           const beforeStatus = options.vault.status()
           const store = options.inboxChannelsStoreRead?.()
@@ -47,16 +36,9 @@ export function createInboxChannelsReadRunner(options: SageAppServiceOptions): (
           // bare {channels, capturedAt} body, same convention as every sibling local-system read.
           return { state: 'allowed' as const, value: { state: 'read' as const, ...store } }
         },
-        checkPostReadFreshness: async (frameGeneration) => {
-          const frame = options.framePolicySnapshot?.()
-          if (frame === undefined || !frame.ready || frame.contaminated) return { state: 'unavailable' as const }
-          return frame.generation === frameGeneration ? { state: 'allowed' as const } : { state: 'stale' as const }
-        },
       },
     })
-    return result.state === 'read'
-      ? serviceJson(result.value, 200)
-      : serviceJson({ code: result.code, stage: result.stage, retryable: result.retryable, correlation: result.correlation }, 200)
+    return localSystemReply(result)
   }
 }
 
@@ -68,33 +50,15 @@ export function createInboxChannelsWriteRunner(options: SageAppServiceOptions): 
       unavailableCode: 'inbox-channels-unavailable',
       validatesWriteValue: isInboxChannelWriteOutcome,
       ports: {
-        verifyCaller: async () => {
-          const binding = options.callerBinding
-          return binding === undefined || binding === null
-            ? { state: 'unavailable' as const }
-            : { state: 'allowed' as const, value: { bindingRef: binding.correlation } }
-        },
-        verifyFrame: async () => {
-          const frame = options.framePolicySnapshot?.()
-          return frame === undefined || !frame.ready || frame.contaminated
-            ? { state: 'unavailable' as const }
-            : { state: 'allowed' as const, value: { frameGeneration: frame.generation } }
-        },
+        ...createLocalSystemBasePorts(options),
         write: async () => {
           const written = options.inboxChannelsStoreWrite?.(request)
           if (written === undefined) return { state: 'unavailable' as const }
           return { state: 'allowed' as const, value: written }
         },
-        checkPostWriteFreshness: async (frameGeneration) => {
-          const frame = options.framePolicySnapshot?.()
-          if (frame === undefined || !frame.ready || frame.contaminated) return { state: 'unavailable' as const }
-          return frame.generation === frameGeneration ? { state: 'allowed' as const } : { state: 'stale' as const }
-        },
       },
     })
-    return result.state === 'saved'
-      ? serviceJson(result.value, 200)
-      : serviceJson({ code: result.code, stage: result.stage, retryable: result.retryable, correlation: result.correlation }, 200)
+    return localSystemReply(result)
   }
 }
 
@@ -110,18 +74,7 @@ export function createInboxMessagesReadRunner(options: SageAppServiceOptions): (
         && ((value as Record<string, unknown>).state === 'read'
           || (value as Record<string, unknown>).state === 'unavailable'),
       ports: {
-        verifyCaller: async () => {
-          const binding = options.callerBinding
-          return binding === undefined || binding === null
-            ? { state: 'unavailable' as const }
-            : { state: 'allowed' as const, value: { bindingRef: binding.correlation } }
-        },
-        verifyFrame: async () => {
-          const frame = options.framePolicySnapshot?.()
-          return frame === undefined || !frame.ready || frame.contaminated
-            ? { state: 'unavailable' as const }
-            : { state: 'allowed' as const, value: { frameGeneration: frame.generation } }
-        },
+        ...createLocalSystemBasePorts(options),
         read: async () => {
           const beforeStatus = options.vault.status()
           const store = options.inboxMessagesStoreRead?.()
@@ -130,16 +83,9 @@ export function createInboxMessagesReadRunner(options: SageAppServiceOptions): (
           }
           return { state: 'allowed' as const, value: store }
         },
-        checkPostReadFreshness: async (frameGeneration) => {
-          const frame = options.framePolicySnapshot?.()
-          if (frame === undefined || !frame.ready || frame.contaminated) return { state: 'unavailable' as const }
-          return frame.generation === frameGeneration ? { state: 'allowed' as const } : { state: 'stale' as const }
-        },
       },
     })
-    return result.state === 'read'
-      ? serviceJson(result.value, 200)
-      : serviceJson({ code: result.code, stage: result.stage, retryable: result.retryable, correlation: result.correlation }, 200)
+    return localSystemReply(result)
   }
 }
 
@@ -151,32 +97,14 @@ export function createInboxMessagesWriteRunner(options: SageAppServiceOptions): 
       unavailableCode: 'inbox-messages-unavailable',
       validatesWriteValue: isInboxMessageWriteOutcome,
       ports: {
-        verifyCaller: async () => {
-          const binding = options.callerBinding
-          return binding === undefined || binding === null
-            ? { state: 'unavailable' as const }
-            : { state: 'allowed' as const, value: { bindingRef: binding.correlation } }
-        },
-        verifyFrame: async () => {
-          const frame = options.framePolicySnapshot?.()
-          return frame === undefined || !frame.ready || frame.contaminated
-            ? { state: 'unavailable' as const }
-            : { state: 'allowed' as const, value: { frameGeneration: frame.generation } }
-        },
+        ...createLocalSystemBasePorts(options),
         write: async () => {
           const written = options.inboxMessagesStoreWrite?.(request)
           if (written === undefined) return { state: 'unavailable' as const }
           return { state: 'allowed' as const, value: written }
         },
-        checkPostWriteFreshness: async (frameGeneration) => {
-          const frame = options.framePolicySnapshot?.()
-          if (frame === undefined || !frame.ready || frame.contaminated) return { state: 'unavailable' as const }
-          return frame.generation === frameGeneration ? { state: 'allowed' as const } : { state: 'stale' as const }
-        },
       },
     })
-    return result.state === 'saved'
-      ? serviceJson(result.value, 200)
-      : serviceJson({ code: result.code, stage: result.stage, retryable: result.retryable, correlation: result.correlation }, 200)
+    return localSystemReply(result)
   }
 }

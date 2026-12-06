@@ -3,8 +3,6 @@ import { createSessionAttemptAdjudication, createSessionSatellitesWiring } from 
 /** Sage Electron shell: custom protocol, one window, host child lifecycle. */
 
 import { existsSync, readFileSync } from 'node:fs'
-import { setFlagsFromString } from 'node:v8'
-import { runInNewContext } from 'node:vm'
 import { buildCommercePromptEnrichment, createCommerceToolResultsStore, executeGovernedEditDraftWriteback, readQoderDomainStoreCounts } from './commerce/commerce-session-bridge.js'
 import { createProjectionReadPolicy, type ProjectionReadPolicy } from './authority/projection-read-policy.js'
 import { readdir, realpath, readFile, stat, access, mkdir } from 'node:fs/promises'
@@ -12,8 +10,6 @@ import { constants as fsConstants } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { app, BrowserWindow, dialog, nativeTheme, protocol, session, shell } from 'electron'
-import { INITIAL_QUIT_GUARD, classifyQuitMatter, decideQuit, quitPromptCopy, type QuitActivity, type QuitGuardState } from './shell/quit-guard.js'
-import { createQuitDrain } from './shell/quit-drain.js'
 import { acquireStartupLock, releaseStartupLock } from './shell/root-lock-startup.js'
 import { ensureRootOwnerAtBoot } from './shell/root-owner-bootstrap.js'
 import { createDeviceAuthFacade } from './authority/device-auth-facade.js'; import { createIdentitySessionManager } from './authority/identity-session-manager.js'; import { createRootEligibility } from '../base/root-eligibility.js'
@@ -89,7 +85,7 @@ import type { MatterLinkAdmissionPorts } from './matter/matter-link-admission.js
 import { classifyDiagnostics, classifyPlugins, classifyVisibility } from './settings/sage-readout.js'
 import { readWorkspaceList } from './workspace/workspace-list.js'
 import { resolveSageElectronPaths } from './runtime/runtime.js'
-import { activateSafeModeFallback, bindMainWindowResilience, canOfferSafeMode, createDiagnosticsWiring, initMainObservability, prepareResilientHostRuntime, recordBootAttempt, writeMainBootLog } from './main-boot-resilience.js'
+import { activateSafeModeFallback, bindMainQuitLifecycle, bindMainWindowResilience, canOfferSafeMode, classifyQuitMatter, createDiagnosticsWiring, initMainObservability, prepareResilientHostRuntime, recordBootAttempt, refuseDuplicateRootLaunch, schedulePostBootV8Compaction, writeMainBootLog, type QuitActivity } from './main-boot-resilience.js'
 import { routeSchemeRequest } from './route.js'
 import { FramePolicy } from './shell/frame-policy.js'
 import { verifySageServiceCaller } from './appservice-binding.js'
@@ -1442,46 +1438,19 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
       const ds = readQoderDomainStoreCounts(paths)
       return {
         domainStores: { briefs: ds.briefs ?? 0, specs: ds.specs ?? 0, outcomes: ds.outcomes ?? 0, goals: ds.goals ?? 0, schedules: ds.schedules ?? 0, flowRuns: ds.flowRuns ?? 0, reviews: ds.reviews ?? 0, dreams: ds.dreams ?? 0, auditEvents: ds.auditEvents ?? 0, metricsIndicators: ds.metricsIndicators ?? 0 },
-        visibility: classifyVisibility({
-          policy: policy.kind === 'loaded'
-            ? { kind: 'loaded', organizationId: policy.policy.organizationId }
-            : { kind: policy.kind },
-          matterProjection: fixtureProjection?.(),
-        }),
-        plugins: classifyPlugins(readiness.state === 'settled' ? readiness.result : undefined, snapshot.kind === 'active'
-          ? { kind: 'active', bootId: snapshot.bootId, runtimeGeneration: snapshot.runtimeGeneration, loaderPhase: snapshot.loaderPhase }
-          : { kind: 'unavailable' }),
-        knowledge: knowledge.state === 'read'
-          ? { state: 'read' as const, bases: knowledge.bases, repoWiki: { projects: readRepoWikiProjects() }, expertKnowledgeBindings: resolveAllExpertKnowledgeBindings(paths.root, knowledge.bases) }
-          : knowledge,
-        collaboration: collaboration.state === 'read'
-          ? { state: 'read' as const, projects: collaboration.projects, issues: collaboration.issues, discussions: collaboration.discussions, workItems: collaboration.workItems }
-          : collaboration,
+        visibility: classifyVisibility({ policy: policy.kind === 'loaded' ? { kind: 'loaded', organizationId: policy.policy.organizationId } : { kind: policy.kind }, matterProjection: fixtureProjection?.() }),
+        plugins: classifyPlugins(readiness.state === 'settled' ? readiness.result : undefined, snapshot.kind === 'active' ? { kind: 'active', bootId: snapshot.bootId, runtimeGeneration: snapshot.runtimeGeneration, loaderPhase: snapshot.loaderPhase } : { kind: 'unavailable' }),
+        knowledge: knowledge.state === 'read' ? { state: 'read' as const, bases: knowledge.bases, repoWiki: { projects: readRepoWikiProjects() }, expertKnowledgeBindings: resolveAllExpertKnowledgeBindings(paths.root, knowledge.bases) } : knowledge,
+        collaboration: collaboration.state === 'read' ? { state: 'read' as const, projects: collaboration.projects, issues: collaboration.issues, discussions: collaboration.discussions, workItems: collaboration.workItems } : collaboration,
         diagnostics: classifyDiagnostics({
-          snapshot: snapshot.kind === 'active'
-            ? {
-                kind: 'active',
-                harnessVersion: snapshot.harnessVersion,
-                hostProtocolVersion: snapshot.hostProtocolVersion,
-                activeGeneration: snapshot.activeGeneration,
-                manifestSha256: snapshot.manifestSha256,
-                bootId: snapshot.bootId,
-                runtimeGeneration: snapshot.runtimeGeneration,
-              }
-            : { kind: 'unavailable' },
-          dataRoot: paths.root, appVersion: app.getVersion(),
-          lastCommand: context.lastCommand,
+          snapshot: snapshot.kind === 'active' ? { kind: 'active', harnessVersion: snapshot.harnessVersion, hostProtocolVersion: snapshot.hostProtocolVersion, activeGeneration: snapshot.activeGeneration, manifestSha256: snapshot.manifestSha256, bootId: snapshot.bootId, runtimeGeneration: snapshot.runtimeGeneration } : { kind: 'unavailable' },
+          dataRoot: paths.root, appVersion: app.getVersion(), lastCommand: context.lastCommand,
         }),
       }
     },
-    modelConfig: () => host.bridgeCall('settings/describe')
-      .then(classifySettingsDescribeAnswer, classifySettingsDescribeFailure),
+    modelConfig: () => host.bridgeCall('settings/describe').then(classifySettingsDescribeAnswer, classifySettingsDescribeFailure),
     runtimeEffective: runtimeEffectiveReader(host),
-    authority: {
-      policyPath: activePolicyPath,
-      readFileBytes: (path: string) => readFileSync(path),
-      now: () => new Date().toISOString(),
-    },
+    authority: { policyPath: activePolicyPath, readFileBytes: (path: string) => readFileSync(path), now: () => new Date().toISOString() },
   }
   const businessAvailability = () => {
     const admitted = rootEligibility.admit()
@@ -1530,16 +1499,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
   sageWindow = window
   sagePrimaryWindow = window
   await loadTrustedUrl(window, framePolicy, `${SCHEME}://app/index.html`)
-  // Reclaim temporary boot strings and migration buffers after initial document load.
-  const compactMainHeap = (): void => {
-    try {
-      setFlagsFromString('--expose_gc')
-      const runGc = runInNewContext('gc') as (() => void) | undefined
-      runGc?.()
-    } catch { /* non-fatal */ }
-  }
-  compactMainHeap()
-  setTimeout(compactMainHeap, 5_000).unref()
+  schedulePostBootV8Compaction(5_000)
   bindMainWindowResilience({ window, framePolicy, url: `${SCHEME}://app/index.html`, paths })
   if (trialScope.mode === 'active') {
     const injectBanner = (): void => {
@@ -1560,8 +1520,6 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
   app.on('window-all-closed', () => {
     if (process.platform !== 'darwin') app.quit()
   })
-
-  let quitGuard: QuitGuardState = INITIAL_QUIT_GUARD
 
   const readQuitActivity = async (): Promise<QuitActivity> => {
     try {
@@ -1591,75 +1549,16 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     }
   }
 
-  const stopCoordinator = createQuitDrain({
+  const quitLifecycle = bindMainQuitLifecycle({
     stopInbox: () => inboxPoller.stop(),
     stopAutomation: () => automationWiring.stop(),
     revokeMobileBridge,
     stopHost: () => host.stop(),
-    releaseLock: () => { closePersistenceStores(); releaseStartupLock() },
-    hostStopBudgetMs: 12_000,
+    closePersistenceStores,
+    releaseStartupLock,
+    readQuitActivity,
   })
-
-  // BUG-1.6a: MCP host restart drains Host, closes SQLite, and releases root-lock.json BEFORE app.relaunch().
-  scheduleHostRestartImpl = () => {
-    quitGuard = { asked: true, decided: 'proceed' }
-    void Promise.allSettled([stopCoordinator.stop('quit')]).finally(() => {
-      closePersistenceStores()
-      app.relaunch()
-      app.exit(0)
-    })
-  }
-
-  app.on('before-quit', (event) => {
-    const gate = decideQuit(quitGuard, undefined)
-    if (gate === 'proceed') {
-      // BUG-1.6c: prevent default synchronous exit so QuitDrain completes and releases root-lock.json cleanly.
-      event.preventDefault()
-      void Promise.allSettled([stopCoordinator.stop('quit')]).finally(() => { closePersistenceStores(); app.exit(0) })
-      return
-    }
-    if (quitGuard.asked) {
-      event.preventDefault()
-      return
-    }
-    event.preventDefault()
-    quitGuard = { asked: true, decided: null }
-    void (async () => {
-      const activity = await readQuitActivity()
-      const copy = quitPromptCopy(activity, 'quit')
-      if (copy === null) {
-        quitGuard = { asked: true, decided: 'proceed' }
-        void stopCoordinator.stop('quit').finally(() => { closePersistenceStores(); app.exit(0) })
-        return
-      }
-      const window = BrowserWindow.getAllWindows()[0]
-      const options = {
-        type: 'warning' as const,
-        buttons: [copy.confirmLabel, copy.cancelLabel],
-        defaultId: 1,
-        cancelId: 1,
-        title: 'Sage',
-        message: copy.message,
-        detail: copy.detail,
-        noLink: true,
-      }
-      const result = window === undefined
-        ? await dialog.showMessageBox(options)
-        : await dialog.showMessageBox(window, options)
-      if (result.response !== 0) {
-        quitGuard = INITIAL_QUIT_GUARD
-        return
-      }
-      quitGuard = { asked: true, decided: 'proceed' }
-      void stopCoordinator.stop('quit').finally(() => { closePersistenceStores(); app.exit(0) })
-    })()
-  })
-}
-
-async function refuseDuplicateRootLaunch(problem: string, lockPath: string): Promise<void> {
-  await app.whenReady()
-  dialog.showErrorBox('Sage 无法启动', `${problem}\n锁文件：${lockPath}`)
-  app.exit(2)
+  scheduleHostRestartImpl = quitLifecycle.scheduleHostRestart
 }
 
 let sageBootPaths: SagePaths | null = null

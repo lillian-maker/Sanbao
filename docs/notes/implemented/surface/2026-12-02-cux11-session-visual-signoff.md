@@ -15,7 +15,7 @@ updated: 2026-12-02
 ## Problem
 
 1. [ADR-0599](../../../adr/ADR-0599.md) 完成 `CUX-08`/`09`/`10` 逻辑切换与单测后，尚缺在隔离 Electron 实例对会话动态面执行覆盖真实布局、多主题与多视口的视觉验收，也尚未清理输入舱 Chip 中残留的字面 `×` 与接线 Frame `761:2` 额度耗尽 Dock 态。
-2. 首次运行独立视觉脚本 [capture-cux11-visual.mjs](../../../../apps/sage-shell/scripts/capture-cux11-visual.mjs) 并审阅全套 12 张截图后，暴露出 **6 项真实 UI/CSS 视觉缺陷**（另有 1 项验证脚本的 `requestId`/`messageRef` 与时间戳对齐问题）：
+2. 首次运行独立视觉脚本 `capture-cux11-visual.mjs`（一次性验收脚本，已归档精简） 并审阅全套 12 张截图后，暴露出 **6 项真实 UI/CSS 视觉缺陷**（另有 1 项验证脚本的 `requestId`/`messageRef` 与时间戳对齐问题）：
    - 窄视口（`800×900`、`880×600`）同时开启预览时，[styles-overhaul.ts](../../../../apps/sage-shell/src/product/app/desktop/styles-overhaul.ts) 未限定桌面断点的 `calc(100% - 544px)` 规则将输入舱缩窄且 `.composer-bindings` 未换行导致「高级」按钮溢出边框。
    - 用户消息下的「编辑 / 标为重要」按钮受父级竖排布局影响呈两行堆叠。
    - 右栏 `ArtifactRail` `6-Tab` 强制单行挤出裁切，且桌面端大屏输入舱与右栏及侧聊抽屉发生重叠。
@@ -37,9 +37,9 @@ updated: 2026-12-02
      - `.sage-action-dock[data-tone="danger"]` 与 `[data-dock-kind="quota"] .sage-quota-card` 单框化；
      - 隐藏 `.approval-scope-panel > summary` 与 `.sage-tech-detail.rail-thread-tool > summary` 原生三角；
      - `.sage-side-chat-drawer` `300px` 窄栏竖排重整。
-   - 在 [capture-cux11-visual.mjs](../../../../apps/sage-shell/scripts/capture-cux11-visual.mjs) 对齐 `BASE_MS`（`2026-12-02`）与 `req-u-*` / `messageRef` 匹配，确认真实会话流按用户消息→阶段→正文顺序渲染。
+   - 在 `capture-cux11-visual.mjs`（一次性验收脚本，已归档精简） 对齐 `BASE_MS`（`2026-12-02`）与 `req-u-*` / `messageRef` 匹配，确认真实会话流按用户消息→阶段→正文顺序渲染。
 3. **隔离 Electron 全矩阵实窗验收与诚实边界声明**：
-   - 使用 [capture-cux11-visual.mjs](../../../../apps/sage-shell/scripts/capture-cux11-visual.mjs)（`dsh-app://app` + `serveDesktopDocument` + 内存 `/.sage/*` 状态处理器）完成 **36 个场景**实窗核验：**34 个可到达的 audit-04 帧**（`633:2`, `680:2`, `681:2`, `2037:2`, `714:2`, `2038:2`, `2089:2468`, `2089:2924`, `2089:3380`, `2239:2`, `2239:548`, `687:2`, `2039:2`, `2089:4591`, `2089:5161`, `679:2`, `2294:757`, `2294:1361`, `2294:1965`, `2297:14`, `683:2`, `653:2`, `672:2`, `2687:43`, `2687:531`, `761:2`, `684:2`, `694:2`, `697:2`, `700:2`, `703:2`, `706:2`, `709:2`, `712:2`）+ `CUX-10-fold` + `CUX-10-empty`，产出 12 张完整 PNG 截图（全部 `nonBlackRatio = 1`），通过 **16 项多维矩阵检查**（6 视觉风格 × `light`/`dark` × 4 视口 `1440×900`/`1024×900`/`880×600`/`800×900` + `prefers-reduced-motion`），`consoleErrorCount = 0`、`failedLoadCount = 0`。
+   - 使用 `capture-cux11-visual.mjs`（一次性验收脚本，已归档精简）（`dsh-app://app` + `serveDesktopDocument` + 内存 `/.sage/*` 状态处理器）完成 **36 个场景**实窗核验：**34 个可到达的 audit-04 帧**（`633:2`, `680:2`, `681:2`, `2037:2`, `714:2`, `2038:2`, `2089:2468`, `2089:2924`, `2089:3380`, `2239:2`, `2239:548`, `687:2`, `2039:2`, `2089:4591`, `2089:5161`, `679:2`, `2294:757`, `2294:1361`, `2294:1965`, `2297:14`, `683:2`, `653:2`, `672:2`, `2687:43`, `2687:531`, `761:2`, `684:2`, `694:2`, `697:2`, `700:2`, `703:2`, `706:2`, `709:2`, `712:2`）+ `CUX-10-fold` + `CUX-10-empty`，产出 12 张完整 PNG 截图（全部 `nonBlackRatio = 1`），通过 **16 项多维矩阵检查**（6 视觉风格 × `light`/`dark` × 4 视口 `1440×900`/`1024×900`/`880×600`/`800×900` + `prefers-reduced-motion`），`consoleErrorCount = 0`、`failedLoadCount = 0`。
    - **11 个诚实延迟帧**：`2273:2`（待 `CUX-14`）与 10 态用量估算帧（`2736:*` / `2777:*` / `3311:4118`，待后端估算服务）。
    - **保持锁定边界**：`Sanbao#1` 真机端到端审批续跑仍待上游修复合入后补验；依 `BR-03` 锁定继续不修改 [surface-map.json](../../../specs/2026-11-26-billing-accounts-desktop-surface-map.json)；依用户确认将头像/字体包体瘦身延后至全部 Wave 2E 与 Wave 2F 票据完成后执行。
 

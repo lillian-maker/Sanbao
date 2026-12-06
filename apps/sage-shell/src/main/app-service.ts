@@ -29,7 +29,7 @@ import type { MemoryItemRecord, MemorySettingsRecord, MemoryWriteOutcome } from 
 import type { ReviewFindingRecord, ReviewReportRecord, ReviewWriteOutcome } from './matter/review-store.js'
 import type { GraphWriteOutcome, KnowledgeGraphProjection } from './knowledge/graph-store.js'
 import type { BillingRead, BillingWriteOutcome } from './commerce/billing-store.js'
-import { createAcceptanceDecideRunner, createApprovalGrantRevokeRunner, createArtifactDiffRunner, createArtifactVersionsRunner, createAttachmentThumbnailRunner, createAttentionReadRunner, createAutomationWriteRunner, createDiagnosticsExportRunner, createDiagnosticsOpenCrashDumpsRunner, createDomainWriteRunner, createKnowledgeReadRunner, createMcpReadRunner, createMcpWriteRunner, createNotificationWriteRunner, createPluginInstallReadRunner, createPluginInstallWriteRunner, createRepoWikiGenerateRunner, createWorkspacePickRunner, createWorkspaceRulesReadRunner, createWorkspaceRulesWriteRunner } from './local-system-runners.js'
+import { createAcceptanceDecideRunner, createApprovalGrantRevokeRunner, createArtifactDiffRunner, createArtifactVersionsRunner, createAttachmentThumbnailRunner, createAttentionReadRunner, createAutomationWriteRunner, createDiagnosticsExportRunner, createDiagnosticsOpenCrashDumpsRunner, createDomainWriteRunner, createKnowledgeReadRunner, createLocalSystemBasePorts, createMcpReadRunner, createMcpWriteRunner, createNotificationWriteRunner, createPluginInstallReadRunner, createPluginInstallWriteRunner, createRepoWikiGenerateRunner, createWorkspacePickRunner, createWorkspaceRulesReadRunner, createWorkspaceRulesWriteRunner, localSystemReply } from './local-system-runners.js'
 import { createInboxChannelsReadRunner, createInboxChannelsWriteRunner, createInboxMessagesReadRunner, createInboxMessagesWriteRunner } from './app-service-inbox-runners.js'
 import { hasExactKeys, isCanonicalIsoTimestamp } from './dto-validation.js'
 import { collaborationRejectionBody, isBillingWriteOutcome, isCollaborationRejection, isCollaborationWriteOutcome, isExpertDirectorySliceRead, isExpertDirectoryWriteOutcome, isExtensionsStoredRead, isKnowledgeGraphReadValue, isGraphWriteOutcome, isKnowledgeWriteOutcome, isLocalSystemBootstrapState, isMemoryReadValue, isMemoryWriteOutcome, isPluginCatalogReadValue, isReviewReadValue, isReviewWriteOutcome, isSettingsSavedReceipt, skillInstallRejection } from './app-service-verdicts.js'
@@ -543,27 +543,11 @@ function createCollaborationWriteRunner(options: SageAppServiceOptions): (reques
       unavailableCode: 'collaboration-store-unavailable',
       validatesWriteValue: isCollaborationWriteOutcome,
       ports: {
-        verifyCaller: async () => {
-          const binding = options.callerBinding
-          return binding === undefined || binding === null
-            ? { state: 'unavailable' as const }
-            : { state: 'allowed' as const, value: { bindingRef: binding.correlation } }
-        },
-        verifyFrame: async () => {
-          const frame = options.framePolicySnapshot?.()
-          return frame === undefined || !frame.ready || frame.contaminated
-            ? { state: 'unavailable' as const }
-            : { state: 'allowed' as const, value: { frameGeneration: frame.generation } }
-        },
+        ...createLocalSystemBasePorts(options),
         write: async () => {
           const written = options.collaborationWrite?.(request)
           if (written === undefined) return { state: 'unavailable' as const }
           return { state: 'allowed' as const, value: written }
-        },
-        checkPostWriteFreshness: async (frameGeneration) => {
-          const frame = options.framePolicySnapshot?.()
-          if (frame === undefined || !frame.ready || frame.contaminated) return { state: 'unavailable' as const }
-          return frame.generation === frameGeneration ? { state: 'allowed' as const } : { state: 'stale' as const }
         },
       },
     })
@@ -585,18 +569,7 @@ function createKnowledgeWriteRunner(options: SageAppServiceOptions): (request: K
       unavailableCode: 'knowledge-store-unavailable',
       validatesWriteValue: isKnowledgeWriteOutcome,
       ports: {
-        verifyCaller: async () => {
-          const binding = options.callerBinding
-          return binding === undefined || binding === null
-            ? { state: 'unavailable' as const }
-            : { state: 'allowed' as const, value: { bindingRef: binding.correlation } }
-        },
-        verifyFrame: async () => {
-          const frame = options.framePolicySnapshot?.()
-          return frame === undefined || !frame.ready || frame.contaminated
-            ? { state: 'unavailable' as const }
-            : { state: 'allowed' as const, value: { frameGeneration: frame.generation } }
-        },
+        ...createLocalSystemBasePorts(options),
         write: async () => {
           const saved = options.knowledgeCreate?.(request)
           const outcome = saved === undefined ? undefined : await saved
@@ -619,16 +592,9 @@ function createKnowledgeWriteRunner(options: SageAppServiceOptions): (request: K
           }
           return { state: 'unavailable' as const }
         },
-        checkPostWriteFreshness: async (frameGeneration) => {
-          const frame = options.framePolicySnapshot?.()
-          if (frame === undefined || !frame.ready || frame.contaminated) return { state: 'unavailable' as const }
-          return frame.generation === frameGeneration ? { state: 'allowed' as const } : { state: 'stale' as const }
-        },
       },
     })
-    return result.state === 'saved'
-      ? serviceJson(result.value, 200)
-      : serviceJson({ code: result.code, stage: result.stage, retryable: result.retryable, correlation: result.correlation }, 200)
+    return localSystemReply(result)
   }
 }
 
@@ -658,18 +624,7 @@ function createSourcePickRunner(
       unavailableCode,
       validatesReadValue: isSourcePickOutcome,
       ports: {
-        verifyCaller: async () => {
-          const binding = options.callerBinding
-          return binding === undefined || binding === null
-            ? { state: 'unavailable' as const }
-            : { state: 'allowed' as const, value: { bindingRef: binding.correlation } }
-        },
-        verifyFrame: async () => {
-          const frame = options.framePolicySnapshot?.()
-          return frame === undefined || !frame.ready || frame.contaminated
-            ? { state: 'unavailable' as const }
-            : { state: 'allowed' as const, value: { frameGeneration: frame.generation } }
-        },
+        ...createLocalSystemBasePorts(options),
         read: async () => {
           if (pick === undefined) return { state: 'unavailable' as const }
           const outcome = await pick().catch(() => undefined)
@@ -677,16 +632,9 @@ function createSourcePickRunner(
             ? { state: 'unavailable' as const }
             : { state: 'allowed' as const, value: outcome }
         },
-        checkPostReadFreshness: async (frameGeneration) => {
-          const frame = options.framePolicySnapshot?.()
-          if (frame === undefined || !frame.ready || frame.contaminated) return { state: 'unavailable' as const }
-          return frame.generation === frameGeneration ? { state: 'allowed' as const } : { state: 'stale' as const }
-        },
       },
     })
-    return result.state === 'read'
-      ? serviceJson(result.value, 200)
-      : serviceJson({ code: result.code, stage: result.stage, retryable: result.retryable, correlation: result.correlation }, 200)
+    return localSystemReply(result)
   }
 }
 
@@ -789,18 +737,7 @@ function createExtensionsCatalogReadRunner(options: SageAppServiceOptions): (req
       unavailableCode: 'plugin-catalog-unavailable',
       validatesReadValue: isPluginCatalogReadValue,
       ports: {
-        verifyCaller: async () => {
-          const binding = options.callerBinding
-          return binding === undefined || binding === null
-            ? { state: 'unavailable' as const }
-            : { state: 'allowed' as const, value: { bindingRef: binding.correlation } }
-        },
-        verifyFrame: async () => {
-          const frame = options.framePolicySnapshot?.()
-          return frame === undefined || !frame.ready || frame.contaminated
-            ? { state: 'unavailable' as const }
-            : { state: 'allowed' as const, value: { frameGeneration: frame.generation } }
-        },
+        ...createLocalSystemBasePorts(options),
         read: async () => {
           const beforeStatus = options.vault.status()
           if (options.pluginCatalog === undefined) return { state: 'unavailable' as const }
@@ -819,16 +756,9 @@ function createExtensionsCatalogReadRunner(options: SageAppServiceOptions): (req
             },
           }
         },
-        checkPostReadFreshness: async (frameGeneration) => {
-          const frame = options.framePolicySnapshot?.()
-          if (frame === undefined || !frame.ready || frame.contaminated) return { state: 'unavailable' as const }
-          return frame.generation === frameGeneration ? { state: 'allowed' as const } : { state: 'stale' as const }
-        },
       },
     })
-    return result.state === 'read'
-      ? serviceJson(result.value, 200)
-      : serviceJson({ code: result.code, stage: result.stage, retryable: result.retryable, correlation: result.correlation }, 200)
+    return localSystemReply(result)
   }
 }
 
@@ -845,18 +775,7 @@ function createExtensionsCatalogV2ReadRunner(options: SageAppServiceOptions): (r
       validatesReadValue: (v): v is Record<string, unknown> =>
         typeof v === 'object' && v !== null && !Array.isArray(v),
       ports: {
-        verifyCaller: async () => {
-          const binding = options.callerBinding
-          return binding === undefined || binding === null
-            ? { state: 'unavailable' as const }
-            : { state: 'allowed' as const, value: { bindingRef: binding.correlation } }
-        },
-        verifyFrame: async () => {
-          const frame = options.framePolicySnapshot?.()
-          return frame === undefined || !frame.ready || frame.contaminated
-            ? { state: 'unavailable' as const }
-            : { state: 'allowed' as const, value: { frameGeneration: frame.generation } }
-        },
+        ...createLocalSystemBasePorts(options),
         read: async () => {
           if (options.marketController === undefined) return { state: 'unavailable' as const }
           const value = request.mode === 'sources'
@@ -872,16 +791,9 @@ function createExtensionsCatalogV2ReadRunner(options: SageAppServiceOptions): (r
             })
           return { state: 'allowed' as const, value: value as unknown as Record<string, unknown> }
         },
-        checkPostReadFreshness: async (frameGeneration) => {
-          const frame = options.framePolicySnapshot?.()
-          if (frame === undefined || !frame.ready || frame.contaminated) return { state: 'unavailable' as const }
-          return frame.generation === frameGeneration ? { state: 'allowed' as const } : { state: 'stale' as const }
-        },
       },
     })
-    return result.state === 'read'
-      ? serviceJson(result.value, 200)
-      : serviceJson({ code: result.code, stage: result.stage, retryable: result.retryable, correlation: result.correlation }, 200)
+    return localSystemReply(result)
   }
 }
 
@@ -902,18 +814,7 @@ function createExpertDirectorySliceRunner(
       unavailableCode: 'expert-directory-store-unavailable',
       validatesReadValue: isExpertDirectorySliceRead,
       ports: {
-        verifyCaller: async () => {
-          const binding = options.callerBinding
-          return binding === undefined || binding === null
-            ? { state: 'unavailable' as const }
-            : { state: 'allowed' as const, value: { bindingRef: binding.correlation } }
-        },
-        verifyFrame: async () => {
-          const frame = options.framePolicySnapshot?.()
-          return frame === undefined || !frame.ready || frame.contaminated
-            ? { state: 'unavailable' as const }
-            : { state: 'allowed' as const, value: { frameGeneration: frame.generation } }
-        },
+        ...createLocalSystemBasePorts(options),
         read: async () => {
           const beforeStatus = options.vault.status()
           const directory = options.expertDirectoryRead?.()
@@ -925,16 +826,9 @@ function createExpertDirectorySliceRunner(
             : { state: 'read' as const, capturedAt: directory.capturedAt, teams: directory.teams }
           return { state: 'allowed' as const, value }
         },
-        checkPostReadFreshness: async (frameGeneration) => {
-          const frame = options.framePolicySnapshot?.()
-          if (frame === undefined || !frame.ready || frame.contaminated) return { state: 'unavailable' as const }
-          return frame.generation === frameGeneration ? { state: 'allowed' as const } : { state: 'stale' as const }
-        },
       },
     })
-    return result.state === 'read'
-      ? serviceJson(result.value, 200)
-      : serviceJson({ code: result.code, stage: result.stage, retryable: result.retryable, correlation: result.correlation }, 200)
+    return localSystemReply(result)
   }
 }
 
@@ -949,33 +843,15 @@ function createExpertDirectoryWriteRunner(options: SageAppServiceOptions): (requ
       unavailableCode: 'expert-directory-store-unavailable',
       validatesWriteValue: isExpertDirectoryWriteOutcome,
       ports: {
-        verifyCaller: async () => {
-          const binding = options.callerBinding
-          return binding === undefined || binding === null
-            ? { state: 'unavailable' as const }
-            : { state: 'allowed' as const, value: { bindingRef: binding.correlation } }
-        },
-        verifyFrame: async () => {
-          const frame = options.framePolicySnapshot?.()
-          return frame === undefined || !frame.ready || frame.contaminated
-            ? { state: 'unavailable' as const }
-            : { state: 'allowed' as const, value: { frameGeneration: frame.generation } }
-        },
+        ...createLocalSystemBasePorts(options),
         write: async () => {
           const written = options.expertDirectoryWrite?.(request)
           if (written === undefined) return { state: 'unavailable' as const }
           return { state: 'allowed' as const, value: written }
         },
-        checkPostWriteFreshness: async (frameGeneration) => {
-          const frame = options.framePolicySnapshot?.()
-          if (frame === undefined || !frame.ready || frame.contaminated) return { state: 'unavailable' as const }
-          return frame.generation === frameGeneration ? { state: 'allowed' as const } : { state: 'stale' as const }
-        },
       },
     })
-    return result.state === 'saved'
-      ? serviceJson(result.value, 200)
-      : serviceJson({ code: result.code, stage: result.stage, retryable: result.retryable, correlation: result.correlation }, 200)
+    return localSystemReply(result)
   }
 }
 
@@ -998,18 +874,7 @@ function createMemoryReadRunner(options: SageAppServiceOptions): () => Promise<R
       unavailableCode: 'memory-store-unavailable',
       validatesReadValue: isMemoryReadValue,
       ports: {
-        verifyCaller: async () => {
-          const binding = options.callerBinding
-          return binding === undefined || binding === null
-            ? { state: 'unavailable' as const }
-            : { state: 'allowed' as const, value: { bindingRef: binding.correlation } }
-        },
-        verifyFrame: async () => {
-          const frame = options.framePolicySnapshot?.()
-          return frame === undefined || !frame.ready || frame.contaminated
-            ? { state: 'unavailable' as const }
-            : { state: 'allowed' as const, value: { frameGeneration: frame.generation } }
-        },
+        ...createLocalSystemBasePorts(options),
         read: async () => {
           const beforeStatus = options.vault.status()
           const store = options.memoryStoreRead?.()
@@ -1028,16 +893,9 @@ function createMemoryReadRunner(options: SageAppServiceOptions): () => Promise<R
             },
           }
         },
-        checkPostReadFreshness: async (frameGeneration) => {
-          const frame = options.framePolicySnapshot?.()
-          if (frame === undefined || !frame.ready || frame.contaminated) return { state: 'unavailable' as const }
-          return frame.generation === frameGeneration ? { state: 'allowed' as const } : { state: 'stale' as const }
-        },
       },
     })
-    return result.state === 'read'
-      ? serviceJson(result.value, 200)
-      : serviceJson({ code: result.code, stage: result.stage, retryable: result.retryable, correlation: result.correlation }, 200)
+    return localSystemReply(result)
   }
 }
 
@@ -1049,33 +907,15 @@ function createMemoryWriteRunner(options: SageAppServiceOptions): (request: Memo
       unavailableCode: 'memory-store-unavailable',
       validatesWriteValue: isMemoryWriteOutcome,
       ports: {
-        verifyCaller: async () => {
-          const binding = options.callerBinding
-          return binding === undefined || binding === null
-            ? { state: 'unavailable' as const }
-            : { state: 'allowed' as const, value: { bindingRef: binding.correlation } }
-        },
-        verifyFrame: async () => {
-          const frame = options.framePolicySnapshot?.()
-          return frame === undefined || !frame.ready || frame.contaminated
-            ? { state: 'unavailable' as const }
-            : { state: 'allowed' as const, value: { frameGeneration: frame.generation } }
-        },
+        ...createLocalSystemBasePorts(options),
         write: async () => {
           const written = options.memoryStoreWrite?.(request)
           if (written === undefined) return { state: 'unavailable' as const }
           return { state: 'allowed' as const, value: written }
         },
-        checkPostWriteFreshness: async (frameGeneration) => {
-          const frame = options.framePolicySnapshot?.()
-          if (frame === undefined || !frame.ready || frame.contaminated) return { state: 'unavailable' as const }
-          return frame.generation === frameGeneration ? { state: 'allowed' as const } : { state: 'stale' as const }
-        },
       },
     })
-    return result.state === 'saved'
-      ? serviceJson(result.value, 200)
-      : serviceJson({ code: result.code, stage: result.stage, retryable: result.retryable, correlation: result.correlation }, 200)
+    return localSystemReply(result)
   }
 }
 
@@ -1092,18 +932,7 @@ function createReviewReadRunner(options: SageAppServiceOptions): () => Promise<R
       unavailableCode: 'review-store-unavailable',
       validatesReadValue: isReviewReadValue,
       ports: {
-        verifyCaller: async () => {
-          const binding = options.callerBinding
-          return binding === undefined || binding === null
-            ? { state: 'unavailable' as const }
-            : { state: 'allowed' as const, value: { bindingRef: binding.correlation } }
-        },
-        verifyFrame: async () => {
-          const frame = options.framePolicySnapshot?.()
-          return frame === undefined || !frame.ready || frame.contaminated
-            ? { state: 'unavailable' as const }
-            : { state: 'allowed' as const, value: { frameGeneration: frame.generation } }
-        },
+        ...createLocalSystemBasePorts(options),
         read: async () => {
           const beforeStatus = options.vault.status()
           const store = options.reviewStoreRead?.()
@@ -1112,16 +941,9 @@ function createReviewReadRunner(options: SageAppServiceOptions): () => Promise<R
           }
           return { state: 'allowed' as const, value: { state: 'read' as const, capturedAt: store.capturedAt, reports: store.reports, findings: store.findings } }
         },
-        checkPostReadFreshness: async (frameGeneration) => {
-          const frame = options.framePolicySnapshot?.()
-          if (frame === undefined || !frame.ready || frame.contaminated) return { state: 'unavailable' as const }
-          return frame.generation === frameGeneration ? { state: 'allowed' as const } : { state: 'stale' as const }
-        },
       },
     })
-    return result.state === 'read'
-      ? serviceJson(result.value, 200)
-      : serviceJson({ code: result.code, stage: result.stage, retryable: result.retryable, correlation: result.correlation }, 200)
+    return localSystemReply(result)
   }
 }
 
@@ -1133,33 +955,15 @@ function createReviewWriteRunner(options: SageAppServiceOptions): (request: Revi
       unavailableCode: 'review-store-unavailable',
       validatesWriteValue: isReviewWriteOutcome,
       ports: {
-        verifyCaller: async () => {
-          const binding = options.callerBinding
-          return binding === undefined || binding === null
-            ? { state: 'unavailable' as const }
-            : { state: 'allowed' as const, value: { bindingRef: binding.correlation } }
-        },
-        verifyFrame: async () => {
-          const frame = options.framePolicySnapshot?.()
-          return frame === undefined || !frame.ready || frame.contaminated
-            ? { state: 'unavailable' as const }
-            : { state: 'allowed' as const, value: { frameGeneration: frame.generation } }
-        },
+        ...createLocalSystemBasePorts(options),
         write: async () => {
           const written = options.reviewStoreWrite?.(request)
           if (written === undefined) return { state: 'unavailable' as const }
           return { state: 'allowed' as const, value: written }
         },
-        checkPostWriteFreshness: async (frameGeneration) => {
-          const frame = options.framePolicySnapshot?.()
-          if (frame === undefined || !frame.ready || frame.contaminated) return { state: 'unavailable' as const }
-          return frame.generation === frameGeneration ? { state: 'allowed' as const } : { state: 'stale' as const }
-        },
       },
     })
-    return result.state === 'saved'
-      ? serviceJson(result.value, 200)
-      : serviceJson({ code: result.code, stage: result.stage, retryable: result.retryable, correlation: result.correlation }, 200)
+    return localSystemReply(result)
   }
 }
 
@@ -1171,18 +975,7 @@ function createKnowledgeGraphReadRunner(options: SageAppServiceOptions): () => P
       unavailableCode: 'knowledge-graph-unavailable',
       validatesReadValue: isKnowledgeGraphReadValue,
       ports: {
-        verifyCaller: async () => {
-          const binding = options.callerBinding
-          return binding === undefined || binding === null
-            ? { state: 'unavailable' as const }
-            : { state: 'allowed' as const, value: { bindingRef: binding.correlation } }
-        },
-        verifyFrame: async () => {
-          const frame = options.framePolicySnapshot?.()
-          return frame === undefined || !frame.ready || frame.contaminated
-            ? { state: 'unavailable' as const }
-            : { state: 'allowed' as const, value: { frameGeneration: frame.generation } }
-        },
+        ...createLocalSystemBasePorts(options),
         read: async () => {
           const beforeStatus = options.vault.status()
           const graph = options.knowledgeGraphRead?.()
@@ -1191,16 +984,9 @@ function createKnowledgeGraphReadRunner(options: SageAppServiceOptions): () => P
           }
           return { state: 'allowed' as const, value: graph }
         },
-        checkPostReadFreshness: async (frameGeneration) => {
-          const frame = options.framePolicySnapshot?.()
-          if (frame === undefined || !frame.ready || frame.contaminated) return { state: 'unavailable' as const }
-          return frame.generation === frameGeneration ? { state: 'allowed' as const } : { state: 'stale' as const }
-        },
       },
     })
-    return result.state === 'read'
-      ? serviceJson(result.value, 200)
-      : serviceJson({ code: result.code, stage: result.stage, retryable: result.retryable, correlation: result.correlation }, 200)
+    return localSystemReply(result)
   }
 }
 
@@ -1212,33 +998,15 @@ function createKnowledgeGraphWriteRunner(options: SageAppServiceOptions): (reque
       unavailableCode: 'knowledge-graph-unavailable',
       validatesWriteValue: isGraphWriteOutcome,
       ports: {
-        verifyCaller: async () => {
-          const binding = options.callerBinding
-          return binding === undefined || binding === null
-            ? { state: 'unavailable' as const }
-            : { state: 'allowed' as const, value: { bindingRef: binding.correlation } }
-        },
-        verifyFrame: async () => {
-          const frame = options.framePolicySnapshot?.()
-          return frame === undefined || !frame.ready || frame.contaminated
-            ? { state: 'unavailable' as const }
-            : { state: 'allowed' as const, value: { frameGeneration: frame.generation } }
-        },
+        ...createLocalSystemBasePorts(options),
         write: async () => {
           const written = options.knowledgeGraphWrite?.(request)
           if (written === undefined) return { state: 'unavailable' as const }
           return { state: 'allowed' as const, value: written }
         },
-        checkPostWriteFreshness: async (frameGeneration) => {
-          const frame = options.framePolicySnapshot?.()
-          if (frame === undefined || !frame.ready || frame.contaminated) return { state: 'unavailable' as const }
-          return frame.generation === frameGeneration ? { state: 'allowed' as const } : { state: 'stale' as const }
-        },
       },
     })
-    return result.state === 'saved'
-      ? serviceJson(result.value, 200)
-      : serviceJson({ code: result.code, stage: result.stage, retryable: result.retryable, correlation: result.correlation }, 200)
+    return localSystemReply(result)
   }
 }
 
@@ -1255,18 +1023,7 @@ function createBillingReadRunner(options: SageAppServiceOptions): () => Promise<
           && ((value as Record<string, unknown>).state === 'read'
             || (value as Record<string, unknown>).state === 'unavailable'),
         ports: {
-          verifyCaller: async () => {
-            const binding = options.callerBinding
-            return binding === undefined || binding === null
-              ? { state: 'unavailable' as const }
-              : { state: 'allowed' as const, value: { bindingRef: binding.correlation } }
-          },
-          verifyFrame: async () => {
-            const frame = options.framePolicySnapshot?.()
-            return frame === undefined || !frame.ready || frame.contaminated
-              ? { state: 'unavailable' as const }
-              : { state: 'allowed' as const, value: { frameGeneration: frame.generation } }
-          },
+          ...createLocalSystemBasePorts(options),
           read: async () => {
             const beforeStatus = options.vault.status()
             const store = options.billingStoreRead?.()
@@ -1275,17 +1032,10 @@ function createBillingReadRunner(options: SageAppServiceOptions): () => Promise<
             }
             return { state: 'allowed' as const, value: store }
           },
-          checkPostReadFreshness: async (frameGeneration) => {
-            const frame = options.framePolicySnapshot?.()
-            if (frame === undefined || !frame.ready || frame.contaminated) return { state: 'unavailable' as const }
-            return frame.generation === frameGeneration ? { state: 'allowed' as const } : { state: 'stale' as const }
-          },
         },
       },
     )
-    return result.state === 'read'
-      ? serviceJson(result.value, 200)
-      : serviceJson({ code: result.code, stage: result.stage, retryable: result.retryable, correlation: result.correlation }, 200)
+    return localSystemReply(result)
   }
 }
 
@@ -1297,33 +1047,15 @@ function createBillingWriteRunner(options: SageAppServiceOptions): (request: Bil
       unavailableCode: 'billing-unavailable',
       validatesWriteValue: isBillingWriteOutcome,
       ports: {
-        verifyCaller: async () => {
-          const binding = options.callerBinding
-          return binding === undefined || binding === null
-            ? { state: 'unavailable' as const }
-            : { state: 'allowed' as const, value: { bindingRef: binding.correlation } }
-        },
-        verifyFrame: async () => {
-          const frame = options.framePolicySnapshot?.()
-          return frame === undefined || !frame.ready || frame.contaminated
-            ? { state: 'unavailable' as const }
-            : { state: 'allowed' as const, value: { frameGeneration: frame.generation } }
-        },
+        ...createLocalSystemBasePorts(options),
         write: async () => {
           const written = options.billingStoreWrite?.(request)
           if (written === undefined) return { state: 'unavailable' as const }
           return { state: 'allowed' as const, value: written }
         },
-        checkPostWriteFreshness: async (frameGeneration) => {
-          const frame = options.framePolicySnapshot?.()
-          if (frame === undefined || !frame.ready || frame.contaminated) return { state: 'unavailable' as const }
-          return frame.generation === frameGeneration ? { state: 'allowed' as const } : { state: 'stale' as const }
-        },
       },
     })
-    return result.state === 'saved'
-      ? serviceJson(result.value, 200)
-      : serviceJson({ code: result.code, stage: result.stage, retryable: result.retryable, correlation: result.correlation }, 200)
+    return localSystemReply(result)
   }
 }
 
@@ -1640,7 +1372,7 @@ export function createSageAppServiceProviders(options: SageAppServiceOptions): S
       // BUG-2.5 / BUG-6.4a: revoke local session & active matter IMMEDIATELY before awaiting network
       // refresh-token revocation so old sessions cannot be used during the 5s network window and a
       // concurrent relogin can never be killed by a delayed unconditional signOut().
-      const lease = vault.sessionLease()
+      const lease = typeof vault.sessionLease === 'function' ? vault.sessionLease() : null
       const refreshToken = vault.refreshMaterial()?.refreshToken ?? null
       const active = options.activeMatterContext
       const snapshot = active?.snapshot()
@@ -1657,7 +1389,7 @@ export function createSageAppServiceProviders(options: SageAppServiceOptions): S
           },
         })
       }
-      if (lease !== null) vault.clearIfCurrent(lease)
+      if (lease !== null && typeof vault.clearIfCurrent === 'function') vault.clearIfCurrent(lease)
       else vault.signOut()
       options.onSessionEnded?.('sign-out')
       if (refreshToken !== null) {

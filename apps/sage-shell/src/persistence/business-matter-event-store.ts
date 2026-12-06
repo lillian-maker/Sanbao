@@ -2769,6 +2769,7 @@ class SqliteBusinessMatterEventStore implements BusinessMatterEventStore {
           return { kind: 'blocked', reason: 'corrupt' }
         }
         if (!equalBytes(storedFingerprint, fingerprint)) {
+          this.verifiedStreams.delete(request.matterId)
           this.rollback()
           return { kind: 'idempotency-conflict' }
         }
@@ -3047,7 +3048,7 @@ class SqliteBusinessMatterEventStore implements BusinessMatterEventStore {
       if (error instanceof BusinessMatterEventStoreError) {
         // BUG-4.1: always roll back an open BEGIN IMMEDIATE transaction before rethrowing,
         // otherwise the connection stays wedged in an active write transaction and deadlocks all handles.
-        if (this.database.isTransaction) this.rollback()
+        if (!this.closed && this.database.isTransaction) this.rollback()
         throw error
       }
       const rolledBack = this.rollback()

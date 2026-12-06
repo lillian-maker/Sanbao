@@ -91,6 +91,42 @@ export interface LocalSystemRunnerOptions {
   readonly vault?: { readonly status: () => unknown }
 }
 
+/** Shared local-system admission ports: caller binding, pre-op ready/uncontaminated frame, and
+ *  post-op frame generation freshness. Single canonical home for all local-system runners. */
+export function createLocalSystemBasePorts(options: LocalSystemRunnerOptions) {
+  const checkFresh = async (frameGeneration: number) => {
+    const frame = options.framePolicySnapshot?.()
+    if (frame === undefined || !frame.ready || frame.contaminated) return { state: 'unavailable' as const }
+    return frame.generation === frameGeneration ? { state: 'allowed' as const } : { state: 'stale' as const }
+  }
+  return {
+    verifyCaller: async () => {
+      const binding = options.callerBinding
+      return binding === undefined || binding === null
+        ? { state: 'unavailable' as const }
+        : { state: 'allowed' as const, value: { bindingRef: binding.correlation } }
+    },
+    verifyFrame: async () => {
+      const frame = options.framePolicySnapshot?.()
+      return frame === undefined || !frame.ready || frame.contaminated
+        ? { state: 'unavailable' as const }
+        : { state: 'allowed' as const, value: { frameGeneration: frame.generation } }
+    },
+    checkPostReadFreshness: checkFresh,
+    checkPostWriteFreshness: checkFresh,
+  }
+}
+
+export function localSystemReply<T>(
+  result:
+    | { readonly state: 'read' | 'saved', readonly value: T }
+    | { readonly code: string, readonly stage: string, readonly retryable: boolean, readonly correlation: string },
+): Response {
+  return 'value' in result
+    ? serviceJson(result.value, 200)
+    : serviceJson({ code: result.code, stage: result.stage, retryable: result.retryable, correlation: result.correlation }, 200)
+}
+
 /** R8: the knowledge detail read. Same local-system kernel as the write half — one named base,
  *  its entries, and the store's own summary of it. */
 export function createKnowledgeReadRunner(options: LocalSystemRunnerOptions): (request: { readonly baseId: string }) => Promise<Response> {
@@ -101,33 +137,15 @@ export function createKnowledgeReadRunner(options: LocalSystemRunnerOptions): (r
       unavailableCode: 'knowledge-store-unavailable',
       validatesReadValue: isKnowledgeBaseDetail,
       ports: {
-        verifyCaller: async () => {
-          const binding = options.callerBinding
-          return binding === undefined || binding === null
-            ? { state: 'unavailable' as const }
-            : { state: 'allowed' as const, value: { bindingRef: binding.correlation } }
-        },
-        verifyFrame: async () => {
-          const frame = options.framePolicySnapshot?.()
-          return frame === undefined || !frame.ready || frame.contaminated
-            ? { state: 'unavailable' as const }
-            : { state: 'allowed' as const, value: { frameGeneration: frame.generation } }
-        },
+        ...createLocalSystemBasePorts(options),
         read: async () => {
           const detail = options.knowledgeRead?.(request)
           if (detail === undefined) return { state: 'unavailable' as const }
           return { state: 'allowed' as const, value: detail }
         },
-        checkPostReadFreshness: async (frameGeneration) => {
-          const frame = options.framePolicySnapshot?.()
-          if (frame === undefined || !frame.ready || frame.contaminated) return { state: 'unavailable' as const }
-          return frame.generation === frameGeneration ? { state: 'allowed' as const } : { state: 'stale' as const }
-        },
       },
     })
-    return result.state === 'read'
-      ? serviceJson(result.value, 200)
-      : serviceJson({ code: result.code, stage: result.stage, retryable: result.retryable, correlation: result.correlation }, 200)
+    return localSystemReply(result)
   }
 }
 
@@ -142,33 +160,15 @@ export function createAcceptanceDecideRunner(options: LocalSystemRunnerOptions):
       unavailableCode: 'acceptance-store-unavailable',
       validatesWriteValue: isAcceptanceDecideOutcome,
       ports: {
-        verifyCaller: async () => {
-          const binding = options.callerBinding
-          return binding === undefined || binding === null
-            ? { state: 'unavailable' as const }
-            : { state: 'allowed' as const, value: { bindingRef: binding.correlation } }
-        },
-        verifyFrame: async () => {
-          const frame = options.framePolicySnapshot?.()
-          return frame === undefined || !frame.ready || frame.contaminated
-            ? { state: 'unavailable' as const }
-            : { state: 'allowed' as const, value: { frameGeneration: frame.generation } }
-        },
+        ...createLocalSystemBasePorts(options),
         write: async () => {
           const written = options.acceptanceDecide?.(request)
           if (written === undefined) return { state: 'unavailable' as const }
           return { state: 'allowed' as const, value: written }
         },
-        checkPostWriteFreshness: async (frameGeneration) => {
-          const frame = options.framePolicySnapshot?.()
-          if (frame === undefined || !frame.ready || frame.contaminated) return { state: 'unavailable' as const }
-          return frame.generation === frameGeneration ? { state: 'allowed' as const } : { state: 'stale' as const }
-        },
       },
     })
-    return result.state === 'saved'
-      ? serviceJson(result.value, 200)
-      : serviceJson({ code: result.code, stage: result.stage, retryable: result.retryable, correlation: result.correlation }, 200)
+    return localSystemReply(result)
   }
 }
 
@@ -264,33 +264,15 @@ export function createNotificationWriteRunner(options: LocalSystemRunnerOptions)
       unavailableCode: 'notification-store-unavailable',
       validatesWriteValue: isNotificationWriteOutcome,
       ports: {
-        verifyCaller: async () => {
-          const binding = options.callerBinding
-          return binding === undefined || binding === null
-            ? { state: 'unavailable' as const }
-            : { state: 'allowed' as const, value: { bindingRef: binding.correlation } }
-        },
-        verifyFrame: async () => {
-          const frame = options.framePolicySnapshot?.()
-          return frame === undefined || !frame.ready || frame.contaminated
-            ? { state: 'unavailable' as const }
-            : { state: 'allowed' as const, value: { frameGeneration: frame.generation } }
-        },
+        ...createLocalSystemBasePorts(options),
         write: async () => {
           const written = options.notificationWrite?.(request)
           if (written === undefined) return { state: 'unavailable' as const }
           return { state: 'allowed' as const, value: written }
         },
-        checkPostWriteFreshness: async (frameGeneration) => {
-          const frame = options.framePolicySnapshot?.()
-          if (frame === undefined || !frame.ready || frame.contaminated) return { state: 'unavailable' as const }
-          return frame.generation === frameGeneration ? { state: 'allowed' as const } : { state: 'stale' as const }
-        },
       },
     })
-    return result.state === 'saved'
-      ? serviceJson(result.value, 200)
-      : serviceJson({ code: result.code, stage: result.stage, retryable: result.retryable, correlation: result.correlation }, 200)
+    return localSystemReply(result)
   }
 }
 
@@ -305,33 +287,15 @@ export function createApprovalGrantRevokeRunner(options: LocalSystemRunnerOption
       unavailableCode: 'approval-grants-unavailable',
       validatesWriteValue: isApprovalGrantRevokeOutcome,
       ports: {
-        verifyCaller: async () => {
-          const binding = options.callerBinding
-          return binding === undefined || binding === null
-            ? { state: 'unavailable' as const }
-            : { state: 'allowed' as const, value: { bindingRef: binding.correlation } }
-        },
-        verifyFrame: async () => {
-          const frame = options.framePolicySnapshot?.()
-          return frame === undefined || !frame.ready || frame.contaminated
-            ? { state: 'unavailable' as const }
-            : { state: 'allowed' as const, value: { frameGeneration: frame.generation } }
-        },
+        ...createLocalSystemBasePorts(options),
         write: async () => {
           const written = options.approvalGrantRevoke?.(request)
           if (written === undefined) return { state: 'unavailable' as const }
           return { state: 'allowed' as const, value: written }
         },
-        checkPostWriteFreshness: async (frameGeneration) => {
-          const frame = options.framePolicySnapshot?.()
-          if (frame === undefined || !frame.ready || frame.contaminated) return { state: 'unavailable' as const }
-          return frame.generation === frameGeneration ? { state: 'allowed' as const } : { state: 'stale' as const }
-        },
       },
     })
-    return result.state === 'saved'
-      ? serviceJson(result.value, 200)
-      : serviceJson({ code: result.code, stage: result.stage, retryable: result.retryable, correlation: result.correlation }, 200)
+    return localSystemReply(result)
   }
 }
 
@@ -358,33 +322,15 @@ export function createAutomationWriteRunner(options: LocalSystemRunnerOptions): 
       unavailableCode: 'automation-store-unavailable',
       validatesWriteValue: isAutomationWriteOutcome,
       ports: {
-        verifyCaller: async () => {
-          const binding = options.callerBinding
-          return binding === undefined || binding === null
-            ? { state: 'unavailable' as const }
-            : { state: 'allowed' as const, value: { bindingRef: binding.correlation } }
-        },
-        verifyFrame: async () => {
-          const frame = options.framePolicySnapshot?.()
-          return frame === undefined || !frame.ready || frame.contaminated
-            ? { state: 'unavailable' as const }
-            : { state: 'allowed' as const, value: { frameGeneration: frame.generation } }
-        },
+        ...createLocalSystemBasePorts(options),
         write: async () => {
           const written = options.automationWrite?.(request)
           if (written === undefined) return { state: 'unavailable' as const }
           return { state: 'allowed' as const, value: written }
         },
-        checkPostWriteFreshness: async (frameGeneration) => {
-          const frame = options.framePolicySnapshot?.()
-          if (frame === undefined || !frame.ready || frame.contaminated) return { state: 'unavailable' as const }
-          return frame.generation === frameGeneration ? { state: 'allowed' as const } : { state: 'stale' as const }
-        },
       },
     })
-    return result.state === 'saved'
-      ? serviceJson(result.value, 200)
-      : serviceJson({ code: result.code, stage: result.stage, retryable: result.retryable, correlation: result.correlation }, 200)
+    return localSystemReply(result)
   }
 }
 
@@ -586,33 +532,15 @@ export function createRepoWikiGenerateRunner(options: LocalSystemRunnerOptions):
       unavailableCode: 'repo-wiki-store-unavailable',
       validatesWriteValue: isRepoWikiGenerateOutcome,
       ports: {
-        verifyCaller: async () => {
-          const binding = options.callerBinding
-          return binding === undefined || binding === null
-            ? { state: 'unavailable' as const }
-            : { state: 'allowed' as const, value: { bindingRef: binding.correlation } }
-        },
-        verifyFrame: async () => {
-          const frame = options.framePolicySnapshot?.()
-          return frame === undefined || !frame.ready || frame.contaminated
-            ? { state: 'unavailable' as const }
-            : { state: 'allowed' as const, value: { frameGeneration: frame.generation } }
-        },
+        ...createLocalSystemBasePorts(options),
         write: async () => {
           const written = await options.repoWikiGenerate?.(request)
           if (written === undefined) return { state: 'unavailable' as const }
           return { state: 'allowed' as const, value: written }
         },
-        checkPostWriteFreshness: async (frameGeneration) => {
-          const frame = options.framePolicySnapshot?.()
-          if (frame === undefined || !frame.ready || frame.contaminated) return { state: 'unavailable' as const }
-          return frame.generation === frameGeneration ? { state: 'allowed' as const } : { state: 'stale' as const }
-        },
       },
     })
-    return result.state === 'saved'
-      ? serviceJson(result.value, 200)
-      : serviceJson({ code: result.code, stage: result.stage, retryable: result.retryable, correlation: result.correlation }, 200)
+    return localSystemReply(result)
   }
 }
 
@@ -626,33 +554,15 @@ export function createDomainWriteRunner(options: LocalSystemRunnerOptions): (req
       unavailableCode: 'domain-store-unavailable',
       validatesWriteValue: isDomainTicketWriteOutcome,
       ports: {
-        verifyCaller: async () => {
-          const binding = options.callerBinding
-          return binding === undefined || binding === null
-            ? { state: 'unavailable' as const }
-            : { state: 'allowed' as const, value: { bindingRef: binding.correlation } }
-        },
-        verifyFrame: async () => {
-          const frame = options.framePolicySnapshot?.()
-          return frame === undefined || !frame.ready || frame.contaminated
-            ? { state: 'unavailable' as const }
-            : { state: 'allowed' as const, value: { frameGeneration: frame.generation } }
-        },
+        ...createLocalSystemBasePorts(options),
         write: async () => {
           const written = await options.domainDecide?.(request)
           if (written === undefined) return { state: 'unavailable' as const }
           return { state: 'allowed' as const, value: written }
         },
-        checkPostWriteFreshness: async (frameGeneration) => {
-          const frame = options.framePolicySnapshot?.()
-          if (frame === undefined || !frame.ready || frame.contaminated) return { state: 'unavailable' as const }
-          return frame.generation === frameGeneration ? { state: 'allowed' as const } : { state: 'stale' as const }
-        },
       },
     })
-    return result.state === 'saved'
-      ? serviceJson(result.value, 200)
-      : serviceJson({ code: result.code, stage: result.stage, retryable: result.retryable, correlation: result.correlation }, 200)
+    return localSystemReply(result)
   }
 }
 
@@ -666,33 +576,15 @@ export function createDiagnosticsExportRunner(options: LocalSystemRunnerOptions)
       unavailableCode: 'diagnostics-unavailable',
       validatesReadValue: isDiagnosticBundle,
       ports: {
-        verifyCaller: async () => {
-          const binding = options.callerBinding
-          return binding === undefined || binding === null
-            ? { state: 'unavailable' as const }
-            : { state: 'allowed' as const, value: { bindingRef: binding.correlation } }
-        },
-        verifyFrame: async () => {
-          const frame = options.framePolicySnapshot?.()
-          return frame === undefined || !frame.ready || frame.contaminated
-            ? { state: 'unavailable' as const }
-            : { state: 'allowed' as const, value: { frameGeneration: frame.generation } }
-        },
+        ...createLocalSystemBasePorts(options),
         read: async () => {
           const bundle = options.diagnosticsExport?.()
           if (bundle === undefined) return { state: 'unavailable' as const }
           return { state: 'allowed' as const, value: bundle }
         },
-        checkPostReadFreshness: async (frameGeneration) => {
-          const frame = options.framePolicySnapshot?.()
-          if (frame === undefined || !frame.ready || frame.contaminated) return { state: 'unavailable' as const }
-          return frame.generation === frameGeneration ? { state: 'allowed' as const } : { state: 'stale' as const }
-        },
       },
     })
-    return result.state === 'read'
-      ? serviceJson(result.value, 200)
-      : serviceJson({ code: result.code, stage: result.stage, retryable: result.retryable, correlation: result.correlation }, 200)
+    return localSystemReply(result)
   }
 }
 
@@ -729,33 +621,15 @@ export function createAttentionReadRunner(options: LocalSystemRunnerOptions): ()
       unavailableCode: 'attention-unavailable',
       validatesReadValue: isAttentionSummaryView,
       ports: {
-        verifyCaller: async () => {
-          const binding = options.callerBinding
-          return binding === undefined || binding === null
-            ? { state: 'unavailable' as const }
-            : { state: 'allowed' as const, value: { bindingRef: binding.correlation } }
-        },
-        verifyFrame: async () => {
-          const frame = options.framePolicySnapshot?.()
-          return frame === undefined || !frame.ready || frame.contaminated
-            ? { state: 'unavailable' as const }
-            : { state: 'allowed' as const, value: { frameGeneration: frame.generation } }
-        },
+        ...createLocalSystemBasePorts(options),
         read: async () => {
           const summary = await options.attentionRead?.()
           if (summary === undefined) return { state: 'unavailable' as const }
           return { state: 'allowed' as const, value: summary }
         },
-        checkPostReadFreshness: async (frameGeneration) => {
-          const frame = options.framePolicySnapshot?.()
-          if (frame === undefined || !frame.ready || frame.contaminated) return { state: 'unavailable' as const }
-          return frame.generation === frameGeneration ? { state: 'allowed' as const } : { state: 'stale' as const }
-        },
       },
     })
-    return result.state === 'read'
-      ? serviceJson(result.value, 200)
-      : serviceJson({ code: result.code, stage: result.stage, retryable: result.retryable, correlation: result.correlation }, 200)
+    return localSystemReply(result)
   }
 }
 
@@ -777,18 +651,7 @@ export function createDiagnosticsOpenCrashDumpsRunner(options: LocalSystemRunner
       unavailableCode: 'diagnostics-unavailable',
       validatesReadValue: isDiagnosticsOpenCrashDumpsOutcome,
       ports: {
-        verifyCaller: async () => {
-          const binding = options.callerBinding
-          return binding === undefined || binding === null
-            ? { state: 'unavailable' as const }
-            : { state: 'allowed' as const, value: { bindingRef: binding.correlation } }
-        },
-        verifyFrame: async () => {
-          const frame = options.framePolicySnapshot?.()
-          return frame === undefined || !frame.ready || frame.contaminated
-            ? { state: 'unavailable' as const }
-            : { state: 'allowed' as const, value: { frameGeneration: frame.generation } }
-        },
+        ...createLocalSystemBasePorts(options),
         read: async () => {
           const open = options.diagnosticsOpenCrashDumps
           if (open === undefined) return { state: 'unavailable' as const }
@@ -797,16 +660,9 @@ export function createDiagnosticsOpenCrashDumpsRunner(options: LocalSystemRunner
             ? { state: 'unavailable' as const }
             : { state: 'allowed' as const, value: outcome }
         },
-        checkPostReadFreshness: async (frameGeneration) => {
-          const frame = options.framePolicySnapshot?.()
-          if (frame === undefined || !frame.ready || frame.contaminated) return { state: 'unavailable' as const }
-          return frame.generation === frameGeneration ? { state: 'allowed' as const } : { state: 'stale' as const }
-        },
       },
     })
-    return result.state === 'read'
-      ? serviceJson(result.value, 200)
-      : serviceJson({ code: result.code, stage: result.stage, retryable: result.retryable, correlation: result.correlation }, 200)
+    return localSystemReply(result)
   }
 }
 
@@ -869,18 +725,7 @@ export function createWorkspacePickRunner(options: LocalSystemRunnerOptions): ()
       unavailableCode: 'workspace-pick-unavailable',
       validatesReadValue: isWorkspacePickOutcome,
       ports: {
-        verifyCaller: async () => {
-          const binding = options.callerBinding
-          return binding === undefined || binding === null
-            ? { state: 'unavailable' as const }
-            : { state: 'allowed' as const, value: { bindingRef: binding.correlation } }
-        },
-        verifyFrame: async () => {
-          const frame = options.framePolicySnapshot?.()
-          return frame === undefined || !frame.ready || frame.contaminated
-            ? { state: 'unavailable' as const }
-            : { state: 'allowed' as const, value: { frameGeneration: frame.generation } }
-        },
+        ...createLocalSystemBasePorts(options),
         read: async () => {
           const pick = options.pickWorkspace
           if (pick === undefined) return { state: 'unavailable' as const }
@@ -889,16 +734,9 @@ export function createWorkspacePickRunner(options: LocalSystemRunnerOptions): ()
             ? { state: 'unavailable' as const }
             : { state: 'allowed' as const, value: outcome }
         },
-        checkPostReadFreshness: async (frameGeneration) => {
-          const frame = options.framePolicySnapshot?.()
-          if (frame === undefined || !frame.ready || frame.contaminated) return { state: 'unavailable' as const }
-          return frame.generation === frameGeneration ? { state: 'allowed' as const } : { state: 'stale' as const }
-        },
       },
     })
-    return result.state === 'read'
-      ? serviceJson(result.value, 200)
-      : serviceJson({ code: result.code, stage: result.stage, retryable: result.retryable, correlation: result.correlation }, 200)
+    return localSystemReply(result)
   }
 }
 
@@ -933,33 +771,15 @@ export function createAttachmentThumbnailRunner(options: LocalSystemRunnerOption
       unavailableCode: 'attachment-thumbnail-unavailable',
       validatesReadValue: isAttachmentThumbnail,
       ports: {
-        verifyCaller: async () => {
-          const binding = options.callerBinding
-          return binding === undefined || binding === null
-            ? { state: 'unavailable' as const }
-            : { state: 'allowed' as const, value: { bindingRef: binding.correlation } }
-        },
-        verifyFrame: async () => {
-          const frame = options.framePolicySnapshot?.()
-          return frame === undefined || !frame.ready || frame.contaminated
-            ? { state: 'unavailable' as const }
-            : { state: 'allowed' as const, value: { frameGeneration: frame.generation } }
-        },
+        ...createLocalSystemBasePorts(options),
         read: async () => {
           const thumbnail = await options.attachmentsThumbnail?.(request)
           if (thumbnail === undefined) return { state: 'unavailable' as const }
           return { state: 'allowed' as const, value: thumbnail }
         },
-        checkPostReadFreshness: async (frameGeneration) => {
-          const frame = options.framePolicySnapshot?.()
-          if (frame === undefined || !frame.ready || frame.contaminated) return { state: 'unavailable' as const }
-          return frame.generation === frameGeneration ? { state: 'allowed' as const } : { state: 'stale' as const }
-        },
       },
     })
-    return result.state === 'read'
-      ? serviceJson(result.value, 200)
-      : serviceJson({ code: result.code, stage: result.stage, retryable: result.retryable, correlation: result.correlation }, 200)
+    return localSystemReply(result)
   }
 }
 
@@ -973,33 +793,15 @@ export function createArtifactVersionsRunner(options: LocalSystemRunnerOptions):
       unavailableCode: 'artifact-versions-unavailable',
       validatesReadValue: isArtifactVersionList,
       ports: {
-        verifyCaller: async () => {
-          const binding = options.callerBinding
-          return binding === undefined || binding === null
-            ? { state: 'unavailable' as const }
-            : { state: 'allowed' as const, value: { bindingRef: binding.correlation } }
-        },
-        verifyFrame: async () => {
-          const frame = options.framePolicySnapshot?.()
-          return frame === undefined || !frame.ready || frame.contaminated
-            ? { state: 'unavailable' as const }
-            : { state: 'allowed' as const, value: { frameGeneration: frame.generation } }
-        },
+        ...createLocalSystemBasePorts(options),
         read: async () => {
           const versions = options.artifactVersions?.(request)
           if (versions === undefined) return { state: 'unavailable' as const }
           return { state: 'allowed' as const, value: versions }
         },
-        checkPostReadFreshness: async (frameGeneration) => {
-          const frame = options.framePolicySnapshot?.()
-          if (frame === undefined || !frame.ready || frame.contaminated) return { state: 'unavailable' as const }
-          return frame.generation === frameGeneration ? { state: 'allowed' as const } : { state: 'stale' as const }
-        },
       },
     })
-    return result.state === 'read'
-      ? serviceJson(result.value, 200)
-      : serviceJson({ code: result.code, stage: result.stage, retryable: result.retryable, correlation: result.correlation }, 200)
+    return localSystemReply(result)
   }
 }
 
@@ -1017,33 +819,15 @@ export function createArtifactDiffRunner(options: LocalSystemRunnerOptions): (re
       unavailableCode: 'artifact-versions-unavailable',
       validatesReadValue: isArtifactDiff,
       ports: {
-        verifyCaller: async () => {
-          const binding = options.callerBinding
-          return binding === undefined || binding === null
-            ? { state: 'unavailable' as const }
-            : { state: 'allowed' as const, value: { bindingRef: binding.correlation } }
-        },
-        verifyFrame: async () => {
-          const frame = options.framePolicySnapshot?.()
-          return frame === undefined || !frame.ready || frame.contaminated
-            ? { state: 'unavailable' as const }
-            : { state: 'allowed' as const, value: { frameGeneration: frame.generation } }
-        },
+        ...createLocalSystemBasePorts(options),
         read: async () => {
           const diff = options.artifactDiff?.(request)
           if (diff === undefined) return { state: 'unavailable' as const }
           return { state: 'allowed' as const, value: diff }
         },
-        checkPostReadFreshness: async (frameGeneration) => {
-          const frame = options.framePolicySnapshot?.()
-          if (frame === undefined || !frame.ready || frame.contaminated) return { state: 'unavailable' as const }
-          return frame.generation === frameGeneration ? { state: 'allowed' as const } : { state: 'stale' as const }
-        },
       },
     })
-    return result.state === 'read'
-      ? serviceJson(result.value, 200)
-      : serviceJson({ code: result.code, stage: result.stage, retryable: result.retryable, correlation: result.correlation }, 200)
+    return localSystemReply(result)
   }
 }
 
@@ -1058,33 +842,15 @@ export function createWorkspaceRulesReadRunner(options: LocalSystemRunnerOptions
       unavailableCode: 'workspace-rules-unavailable',
       validatesReadValue: isWorkspaceRulesReadValue,
       ports: {
-        verifyCaller: async () => {
-          const binding = options.callerBinding
-          return binding === undefined || binding === null
-            ? { state: 'unavailable' as const }
-            : { state: 'allowed' as const, value: { bindingRef: binding.correlation } }
-        },
-        verifyFrame: async () => {
-          const frame = options.framePolicySnapshot?.()
-          return frame === undefined || !frame.ready || frame.contaminated
-            ? { state: 'unavailable' as const }
-            : { state: 'allowed' as const, value: { frameGeneration: frame.generation } }
-        },
+        ...createLocalSystemBasePorts(options),
         read: async () => {
           const store = options.workspaceRulesStoreRead?.()
           if (store === undefined) return { state: 'unavailable' as const }
           return { state: 'allowed' as const, value: { state: 'read' as const, capturedAt: store.capturedAt, rules: store.rules } }
         },
-        checkPostReadFreshness: async (frameGeneration) => {
-          const frame = options.framePolicySnapshot?.()
-          if (frame === undefined || !frame.ready || frame.contaminated) return { state: 'unavailable' as const }
-          return frame.generation === frameGeneration ? { state: 'allowed' as const } : { state: 'stale' as const }
-        },
       },
     })
-    return result.state === 'read'
-      ? serviceJson(result.value, 200)
-      : serviceJson({ code: result.code, stage: result.stage, retryable: result.retryable, correlation: result.correlation }, 200)
+    return localSystemReply(result)
   }
 }
 
@@ -1120,33 +886,15 @@ export function createWorkspaceRulesWriteRunner(options: LocalSystemRunnerOption
       unavailableCode: 'workspace-rules-unavailable',
       validatesWriteValue: isWorkspaceRuleWriteOutcome,
       ports: {
-        verifyCaller: async () => {
-          const binding = options.callerBinding
-          return binding === undefined || binding === null
-            ? { state: 'unavailable' as const }
-            : { state: 'allowed' as const, value: { bindingRef: binding.correlation } }
-        },
-        verifyFrame: async () => {
-          const frame = options.framePolicySnapshot?.()
-          return frame === undefined || !frame.ready || frame.contaminated
-            ? { state: 'unavailable' as const }
-            : { state: 'allowed' as const, value: { frameGeneration: frame.generation } }
-        },
+        ...createLocalSystemBasePorts(options),
         write: async () => {
           const written = options.workspaceRulesStoreWrite?.(request)
           if (written === undefined) return { state: 'unavailable' as const }
           return { state: 'allowed' as const, value: written }
         },
-        checkPostWriteFreshness: async (frameGeneration) => {
-          const frame = options.framePolicySnapshot?.()
-          if (frame === undefined || !frame.ready || frame.contaminated) return { state: 'unavailable' as const }
-          return frame.generation === frameGeneration ? { state: 'allowed' as const } : { state: 'stale' as const }
-        },
       },
     })
-    return result.state === 'saved'
-      ? serviceJson(result.value, 200)
-      : serviceJson({ code: result.code, stage: result.stage, retryable: result.retryable, correlation: result.correlation }, 200)
+    return localSystemReply(result)
   }
 }
 
@@ -1247,18 +995,7 @@ export function createMcpReadRunner(options: LocalSystemRunnerOptions): () => Pr
       unavailableCode: 'mcp-store-unavailable',
       validatesReadValue: isMcpReadValue,
       ports: {
-        verifyCaller: async () => {
-          const binding = options.callerBinding
-          return binding === undefined || binding === null
-            ? { state: 'unavailable' as const }
-            : { state: 'allowed' as const, value: { bindingRef: binding.correlation } }
-        },
-        verifyFrame: async () => {
-          const frame = options.framePolicySnapshot?.()
-          return frame === undefined || !frame.ready || frame.contaminated
-            ? { state: 'unavailable' as const }
-            : { state: 'allowed' as const, value: { frameGeneration: frame.generation } }
-        },
+        ...createLocalSystemBasePorts(options),
         read: async () => {
           const beforeStatus = options.vault?.status()
           const catalog = options.mcpCatalog === undefined ? undefined : await options.mcpCatalog()
@@ -1268,16 +1005,9 @@ export function createMcpReadRunner(options: LocalSystemRunnerOptions): () => Pr
           }
           return { state: 'allowed' as const, value: catalog }
         },
-        checkPostReadFreshness: async (frameGeneration) => {
-          const frame = options.framePolicySnapshot?.()
-          if (frame === undefined || !frame.ready || frame.contaminated) return { state: 'unavailable' as const }
-          return frame.generation === frameGeneration ? { state: 'allowed' as const } : { state: 'stale' as const }
-        },
       },
     })
-    return result.state === 'read'
-      ? serviceJson(result.value, 200)
-      : serviceJson({ code: result.code, stage: result.stage, retryable: result.retryable, correlation: result.correlation }, 200)
+    return localSystemReply(result)
   }
 }
 
@@ -1289,18 +1019,7 @@ export function createMcpWriteRunner(options: LocalSystemRunnerOptions): (reques
       unavailableCode: 'mcp-store-unavailable',
       validatesWriteValue: isMcpWriteOutcome,
       ports: {
-        verifyCaller: async () => {
-          const binding = options.callerBinding
-          return binding === undefined || binding === null
-            ? { state: 'unavailable' as const }
-            : { state: 'allowed' as const, value: { bindingRef: binding.correlation } }
-        },
-        verifyFrame: async () => {
-          const frame = options.framePolicySnapshot?.()
-          return frame === undefined || !frame.ready || frame.contaminated
-            ? { state: 'unavailable' as const }
-            : { state: 'allowed' as const, value: { frameGeneration: frame.generation } }
-        },
+        ...createLocalSystemBasePorts(options),
         write: async () => {
           const beforeStatus = options.vault?.status()
           const written = request.action === 'save'
@@ -1321,16 +1040,9 @@ export function createMcpWriteRunner(options: LocalSystemRunnerOptions): (reques
           }
           return { state: 'allowed' as const, value: written }
         },
-        checkPostWriteFreshness: async (frameGeneration) => {
-          const frame = options.framePolicySnapshot?.()
-          if (frame === undefined || !frame.ready || frame.contaminated) return { state: 'unavailable' as const }
-          return frame.generation === frameGeneration ? { state: 'allowed' as const } : { state: 'stale' as const }
-        },
       },
     })
-    return result.state === 'saved'
-      ? serviceJson(result.value, 200)
-      : serviceJson({ code: result.code, stage: result.stage, retryable: result.retryable, correlation: result.correlation }, 200)
+    return localSystemReply(result)
   }
 }
 
@@ -1382,34 +1094,16 @@ export function createPluginInstallReadRunner(options: LocalSystemRunnerOptions)
       unavailableCode: 'plugin-install-unavailable',
       validatesReadValue: isPluginInstallReadValue,
       ports: {
-        verifyCaller: async () => {
-          const binding = options.callerBinding
-          return binding === undefined || binding === null
-            ? { state: 'unavailable' as const }
-            : { state: 'allowed' as const, value: { bindingRef: binding.correlation } }
-        },
-        verifyFrame: async () => {
-          const frame = options.framePolicySnapshot?.()
-          return frame === undefined || !frame.ready || frame.contaminated
-            ? { state: 'unavailable' as const }
-            : { state: 'allowed' as const, value: { frameGeneration: frame.generation } }
-        },
+        ...createLocalSystemBasePorts(options),
         read: async () => {
           const status = options.pluginInstallStatus === undefined ? undefined : await options.pluginInstallStatus()
           return status === undefined
             ? { state: 'unavailable' as const }
             : { state: 'allowed' as const, value: status }
         },
-        checkPostReadFreshness: async (frameGeneration) => {
-          const frame = options.framePolicySnapshot?.()
-          if (frame === undefined || !frame.ready || frame.contaminated) return { state: 'unavailable' as const }
-          return frame.generation === frameGeneration ? { state: 'allowed' as const } : { state: 'stale' as const }
-        },
       },
     })
-    return result.state === 'read'
-      ? serviceJson(result.value, 200)
-      : serviceJson({ code: result.code, stage: result.stage, retryable: result.retryable, correlation: result.correlation }, 200)
+    return localSystemReply(result)
   }
 }
 
@@ -1423,18 +1117,7 @@ export function createPluginInstallWriteRunner(options: LocalSystemRunnerOptions
       unavailableCode: 'plugin-install-unavailable',
       validatesWriteValue: isPluginInstallWriteValue,
       ports: {
-        verifyCaller: async () => {
-          const binding = options.callerBinding
-          return binding === undefined || binding === null
-            ? { state: 'unavailable' as const }
-            : { state: 'allowed' as const, value: { bindingRef: binding.correlation } }
-        },
-        verifyFrame: async () => {
-          const frame = options.framePolicySnapshot?.()
-          return frame === undefined || !frame.ready || frame.contaminated
-            ? { state: 'unavailable' as const }
-            : { state: 'allowed' as const, value: { frameGeneration: frame.generation } }
-        },
+        ...createLocalSystemBasePorts(options),
         write: async () => {
           const written = options.pluginInstall === undefined ? undefined : await options.pluginInstall(request)
           // Domain refusals (busy / incompatible / already-installed / packaged) carry their
@@ -1443,16 +1126,9 @@ export function createPluginInstallWriteRunner(options: LocalSystemRunnerOptions
             ? { state: 'unavailable' as const }
             : { state: 'allowed' as const, value: written }
         },
-        checkPostWriteFreshness: async (frameGeneration) => {
-          const frame = options.framePolicySnapshot?.()
-          if (frame === undefined || !frame.ready || frame.contaminated) return { state: 'unavailable' as const }
-          return frame.generation === frameGeneration ? { state: 'allowed' as const } : { state: 'stale' as const }
-        },
       },
     })
-    return result.state === 'saved'
-      ? serviceJson(result.value, 200)
-      : serviceJson({ code: result.code, stage: result.stage, retryable: result.retryable, correlation: result.correlation }, 200)
+    return localSystemReply(result)
   }
 }
 
@@ -1467,18 +1143,7 @@ function createMarketPluginInstallWriteRunner(options: LocalSystemRunnerOptions)
       unavailableCode: 'plugin-install-unavailable',
       validatesWriteValue: (v): v is Record<string, unknown> => isRecord(v),
       ports: {
-        verifyCaller: async () => {
-          const binding = options.callerBinding
-          return binding === undefined || binding === null
-            ? { state: 'unavailable' as const }
-            : { state: 'allowed' as const, value: { bindingRef: binding.correlation } }
-        },
-        verifyFrame: async () => {
-          const frame = options.framePolicySnapshot?.()
-          return frame === undefined || !frame.ready || frame.contaminated
-            ? { state: 'unavailable' as const }
-            : { state: 'allowed' as const, value: { frameGeneration: frame.generation } }
-        },
+        ...createLocalSystemBasePorts(options),
         write: async () => {
           const mc = options.marketController
           if (mc === undefined) return { state: 'unavailable' as const }
@@ -1496,15 +1161,8 @@ function createMarketPluginInstallWriteRunner(options: LocalSystemRunnerOptions)
           else answer = await mc.uninstallPlugin({ name: request.name })
           return { state: 'allowed' as const, value: answer as Record<string, unknown> }
         },
-        checkPostWriteFreshness: async (frameGeneration) => {
-          const frame = options.framePolicySnapshot?.()
-          if (frame === undefined || !frame.ready || frame.contaminated) return { state: 'unavailable' as const }
-          return frame.generation === frameGeneration ? { state: 'allowed' as const } : { state: 'stale' as const }
-        },
       },
     })
-    return result.state === 'saved'
-      ? serviceJson(result.value, 200)
-      : serviceJson({ code: result.code, stage: result.stage, retryable: result.retryable, correlation: result.correlation }, 200)
+    return localSystemReply(result)
   }
 }

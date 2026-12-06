@@ -507,6 +507,10 @@ function providerUsesProtectedAdmission(compositionText, providers) {
   // is actually bound in this composition.
   const sessionHelperBound = compositionText.includes('function admitSessionCoreProtectedEffect(')
     && compositionText.includes('return admitProtectedEffect({')
+  const precheckedHelperBlock = extractFunctionBlock(compositionText, 'runPrecheckedSessionCoreEffect') ?? ''
+  const precheckedSessionHelperBound = sessionHelperBound
+    && precheckedHelperBlock.includes('await admitSessionCorePrecheck({')
+    && precheckedHelperBlock.includes('await admitSessionCoreProtectedEffect(')
   const matterHelperBound = compositionText.includes('function admitMatterGovernanceProtectedEffect(')
     && compositionText.includes('return admitMatterGovernanceEffect({')
   const draftHelperBound = compositionText.includes('function admitDraftCustodyProtectedEffect(')
@@ -519,6 +523,7 @@ function providerUsesProtectedAdmission(compositionText, providers) {
     const block = extractMethodBlock(compositionText, provider)
     if (block === null) return false
     if (sessionHelperBound && block.includes('admitSessionCoreProtectedEffect(')) return true
+    if (precheckedSessionHelperBound && block.includes('runPrecheckedSessionCoreEffect')) return true
     if (matterHelperBound && block.includes('admitMatterGovernanceProtectedEffect(')) return true
     if (draftHelperBound && block.includes('admitDraftCustodyProtectedEffect(')) return true
     if (draftConversionPrecheckBound && block.includes('precheckDraftConversion(')) return true
@@ -2071,1529 +2076,539 @@ function sessionPromptRegistryViolations(input) {
 
 function extractFunctionBlock(text, functionName) {
   if (typeof text !== 'string') return null
-  const marker = `function ${functionName}(`
-  const start = text.indexOf(marker)
+  const openParen = text.indexOf(`function ${functionName}(`)
+  const openGeneric = text.indexOf(`function ${functionName}<`)
+  const start = openParen >= 0 && (openGeneric < 0 || openParen < openGeneric) ? openParen : openGeneric
   if (start < 0) return null
-  const next = text.indexOf('\nfunction ', start + marker.length)
-  const end = next < 0 ? text.length : next
+  const afterName = start + `function ${functionName}`.length + 1
+  const tail = text.slice(afterName)
+  const match = /\n(?:export )?function /u.exec(tail)
+  const end = match === null ? text.length : afterName + match.index
   return text.slice(start, end)
 }
 
-function bootstrapLocalSystemAdmissionViolations(mainAppServiceText) {
+const LOCAL_SYSTEM_KERNEL_IMPORT = "import { admitLocalSystemRead, admitLocalSystemWrite } from '../appservice/local-system-admission.js'"
+const LOCAL_SYSTEM_SUCCESS_EXIT = 'serviceJson(result.value, 200)'
+const LOCAL_SYSTEM_DENIAL_EXIT = 'serviceJson({ code: result.code, stage: result.stage, retryable: result.retryable, correlation: result.correlation }, 200)'
+
+function localSystemBaseHelperViolations(runnersText) {
   const violations = []
-  if (!mainAppServiceText.includes("import { admitLocalSystemRead, admitLocalSystemWrite } from '../appservice/local-system-admission.js'")) {
-    violations.push('the local-system runner must import the admitted kernel from appservice/local-system-admission.ts')
+  const portsBlock = extractFunctionBlock(runnersText, 'createLocalSystemBasePorts')
+  if (portsBlock === null) return ['createLocalSystemBasePorts is missing from local-system-runners.ts']
+  if (!portsBlock.includes('options.callerBinding')) violations.push('createLocalSystemBasePorts must derive caller fact from options.callerBinding')
+  if (!portsBlock.includes('return frame === undefined || !frame.ready || frame.contaminated')) violations.push('createLocalSystemBasePorts must verify a ready, uncontaminated frame')
+  if (!portsBlock.includes("if (frame === undefined || !frame.ready || frame.contaminated) return { state: 'unavailable' as const }")) violations.push('createLocalSystemBasePorts must re-verify a ready, uncontaminated frame after read/write')
+  if (!portsBlock.includes('frame.generation === frameGeneration')) violations.push('createLocalSystemBasePorts must re-check frame.generation === frameGeneration')
+  const replyBlock = extractFunctionBlock(runnersText, 'localSystemReply')
+  if (replyBlock === null) return [...violations, 'localSystemReply is missing from local-system-runners.ts']
+  if ([...replyBlock.matchAll(/serviceJson\(/gu)].length !== 2) violations.push('localSystemReply must answer with exactly two serviceJson exits')
+  if (!replyBlock.includes(LOCAL_SYSTEM_SUCCESS_EXIT)) violations.push('localSystemReply success exit must be serviceJson(result.value, 200)')
+  if (!replyBlock.includes(LOCAL_SYSTEM_DENIAL_EXIT)) violations.push('localSystemReply denial exit must derive every field from result')
+  if (replyBlock.includes('new Response(')) violations.push('localSystemReply must answer only through serviceJson')
+  return violations
+}
+
+function checkLocalSystemRunnerSpec(spec, mainAppServiceText, localSystemRunnersText) {
+  const violations = []
+  const sourceText = spec.src === 'runners' ? localSystemRunnersText : mainAppServiceText
+  const block = extractFunctionBlock(sourceText, spec.fn)
+  if (block === null) {
+    return [`${spec.fn} is missing from ${spec.src === 'runners' ? 'the local-system runners' : 'the main app-service assembly'}`]
   }
-  if (!mainAppServiceText.includes('bootstrapRead: createLocalSystemBootstrapRunner(options)')) {
-    violations.push('the service assembly must forward bootstrapRead: createLocalSystemBootstrapRunner(options)')
+  const usesSharedPorts = block.includes('createLocalSystemBasePorts(options)')
+  const usesSharedReply = block.includes('localSystemReply(result)')
+  if (usesSharedPorts || usesSharedReply) {
+    violations.push(...localSystemBaseHelperViolations(localSystemRunnersText))
   }
-  const block = extractFunctionBlock(mainAppServiceText, 'createLocalSystemBootstrapRunner')
-  if (block === null) return [...violations, 'createLocalSystemBootstrapRunner is missing from the main app-service assembly']
-  if (!block.includes('admitLocalSystemRead<LocalSystemBootstrapState>({')) {
-    violations.push('the local-system runner must enter admitLocalSystemRead with the closed bootstrap DTO type')
+  if (spec.kernel && !block.includes(spec.kernel)) violations.push(`the ${spec.label} must enter ${spec.kernel}`)
+  if (spec.code && !block.includes(`unavailableCode: '${spec.code}'`)) violations.push(`the ${spec.label} must use its route-specific unavailable code '${spec.code}'`)
+  if (spec.validator && !block.includes(spec.validator)) violations.push(`the ${spec.label} must validate with ${spec.validator}`)
+  if (spec.strictExits) {
+    if (!usesSharedReply) {
+      if ([...block.matchAll(/serviceJson\(/gu)].length !== 2) violations.push(`the ${spec.label} must answer with exactly two serviceJson exits`)
+      if (spec.requireSuccessExit !== false && !block.includes(LOCAL_SYSTEM_SUCCESS_EXIT)) violations.push(`the ${spec.label} success exit must be the admitted kernel value`)
+      if (!block.includes(LOCAL_SYSTEM_DENIAL_EXIT)) violations.push(`the ${spec.label} denial exit must derive every field from the kernel result`)
+    }
+    if (block.includes('new Response(')) violations.push(`the ${spec.label} must answer only through serviceJson`)
   }
-  const serviceJsonCalls = [...block.matchAll(/serviceJson\(/gu)].length
-  if (serviceJsonCalls !== 2) {
-    violations.push('the local-system runner must answer with exactly two serviceJson exits (the kernel value or the stable denial)')
+  if (spec.inlinePorts || !usesSharedPorts) {
+    if (spec.checkCaller !== false && !block.includes('options.callerBinding')) violations.push(`the ${spec.label} must derive its caller fact from the request-scoped binding`)
+    if (spec.checkFrameBefore && !block.includes(spec.checkFrameBefore)) violations.push(`the ${spec.label} must verify a ready, uncontaminated frame`)
+    if (spec.checkFramePost && !block.includes(spec.checkFramePost)) violations.push(`the ${spec.label} must re-verify a ready, uncontaminated frame after the read`)
+    if (spec.checkFrameGen !== false && !block.includes('frame.generation === frameGeneration')) violations.push(`the ${spec.label} must re-check the frame generation`)
   }
-  if (!block.includes('serviceJson(result.value, 200)')) {
-    violations.push('the local-system success exit must be the admitted kernel value')
+  if (spec.requireVaultRace && !block.includes(spec.requireVaultRace)) violations.push(`the ${spec.label} must discard an operation that raced an identity change`)
+  for (const token of spec.require ?? []) {
+    if (!block.includes(token)) violations.push(`the ${spec.label} must include ${token}`)
   }
-  if (!block.includes('serviceJson({ code: result.code, stage: result.stage, retryable: result.retryable, correlation: result.correlation }, 200)')) {
-    violations.push('the local-system denial exit must derive every field from the kernel result')
+  for (const token of spec.forbid ?? []) {
+    if (block.includes(token)) violations.push(`the ${spec.label} must not reference ${token}`)
   }
-  if (block.includes('new Response(')) {
-    violations.push('the local-system runner must answer only through serviceJson')
-  }
-  if (block.includes('options.vault.snapshot') || block.includes('...options.vault') || block.includes('identitySession')) {
-    violations.push('the local-system runner must not read the vault snapshot, identity session, or spread vault state')
-  }
-  if (!block.includes('options.callerBinding')) {
-    violations.push('the local-system runner must derive its caller fact from the request-scoped binding')
-  }
-  if (!block.includes('return frame === undefined || !frame.ready || frame.contaminated')) {
-    violations.push('the local-system runner must verify a ready, uncontaminated frame before the read')
-  }
-  if (!block.includes("if (frame === undefined || !frame.ready || frame.contaminated) return { state: 'unavailable' as const }")) {
-    violations.push('the local-system runner must re-verify a ready, uncontaminated frame after the read')
-  }
-  if (!block.includes('frame.generation === frameGeneration')) {
-    violations.push('the local-system runner must re-check the frame generation after the read')
-  }
-  if (!block.includes('options.vault.status() !== beforeStatus')) {
-    violations.push('the local-system runner must discard a read that raced an identity change')
-  }
-  if (!block.includes('options.viewState?.status')) {
-    violations.push('the local-system runtime status must come from the assembled view state')
-  }
-  if (block.includes('displayName') || /\bmatterRef\b/u.test(block) || /\bworkspaceRoot\b/u.test(block)) {
-    violations.push('the local-system runner must not carry names, matter or workspace authority')
+  if (spec.forbidRegex && spec.forbidRegex.test(block)) {
+    violations.push(`the ${spec.label} must not widen its closed DTO or authority`)
   }
   return violations
 }
 
-function devicePreferencesAdmissionViolations(mainAppServiceText) {
-  const violations = []
-  if (!mainAppServiceText.includes("import { admitLocalSystemRead, admitLocalSystemWrite } from '../appservice/local-system-admission.js'")) {
-    violations.push('the device-preferences runner must import the admitted local-system kernel')
-  }
-  if (!mainAppServiceText.includes('devicePreferencesRead: createDevicePreferencesRunner(options)')) {
-    violations.push('the service assembly must forward devicePreferencesRead: createDevicePreferencesRunner(options)')
-  }
-  const block = extractFunctionBlock(mainAppServiceText, 'createDevicePreferencesRunner')
-  if (block === null) return [...violations, 'createDevicePreferencesRunner is missing from the main app-service assembly']
-  if (!block.includes('admitLocalSystemRead<DevicePreferencesState>({')) {
-    violations.push('the device-preferences runner must enter admitLocalSystemRead with its exact DTO type')
-  }
-  if (!block.includes("unavailableCode: 'device-preferences-unavailable'")) {
-    violations.push('the device-preferences runner must use its route-specific unavailable code')
-  }
-  if (!block.includes('validatesReadValue: isDevicePreferencesState')) {
-    violations.push('the device-preferences runner must validate the exact device DTO')
-  }
-  const serviceJsonCalls = [...block.matchAll(/serviceJson\(/gu)].length
-  if (serviceJsonCalls !== 2) {
-    violations.push('the device-preferences runner must answer with exactly two serviceJson exits')
-  }
-  if (!block.includes('serviceJson(result.value, 200)')) {
-    violations.push('the device-preferences success exit must be the admitted kernel value')
-  }
-  if (!block.includes('serviceJson({ code: result.code, stage: result.stage, retryable: result.retryable, correlation: result.correlation }, 200)')) {
-    violations.push('the device-preferences denial exit must derive every field from the kernel result')
-  }
-  if (block.includes('new Response(')) {
-    violations.push('the device-preferences runner must answer only through serviceJson')
-  }
-  if (!block.includes('options.callerBinding')) {
-    violations.push('the device-preferences runner must derive its caller fact from the request-scoped binding')
-  }
-  if (!block.includes('return frame === undefined || !frame.ready || frame.contaminated')) {
-    violations.push('the device-preferences runner must verify a ready, uncontaminated frame before the read')
-  }
-  if (!block.includes("if (frame === undefined || !frame.ready || frame.contaminated) return { state: 'unavailable' as const }")) {
-    violations.push('the device-preferences runner must re-verify a ready, uncontaminated frame after the read')
-  }
-  if (!block.includes('frame.generation === frameGeneration')) {
-    violations.push('the device-preferences runner must re-check the frame generation after the read')
-  }
-  if (!block.includes('options.vault.status() !== beforeStatus')) {
-    violations.push('the device-preferences runner must discard a read that raced an identity change')
-  }
-  if (!block.includes('const preferences = options.preferences?.()')) {
-    violations.push('the device-preferences runner must read the main-owned preference projection')
-  }
-  for (const projection of [
-    'requested: preferences.requested',
-    'savedAt: preferences.savedAt',
-    'effectiveTheme: preferences.effectiveTheme',
-  ]) {
-    if (!block.includes(projection)) violations.push(`the device-preferences DTO must project ${projection}`)
-  }
-  if (block.includes('options.preferencesSave') || block.includes('preferences.save(')) {
-    violations.push('the device-preferences GET runner must not call a preference mutation port')
-  }
-  if (/\bsystemDark\b|\bapplies\b|\bdisplayName\b|\bidentitySession\b|\bmatterRef\b|\bworkspaceRoot\b/u.test(block)) {
-    violations.push('the device-preferences runner must not widen its exact device-only DTO or authority')
-  }
-  // The validator pins are scoped to the validator's own function: another guard carrying the
-  // same idiom must never stand in for the device DTO contract.
-  const validatorBlock = extractFunctionBlock(mainAppServiceText, 'isDevicePreferencesState') ?? ''
-  // ADR-0440: the inner DTO gained `style` (the ninth display preference). The outer three keys are
-  // unchanged, so both levels are still pinned exactly — the pin just names the current set.
-  if (!validatorBlock.includes("hasExactKeys(record, ['effectiveTheme', 'requested', 'savedAt'])")
-    || !validatorBlock.includes("hasExactKeys(fields, ['contentWidth', 'density', 'fileIcons', 'fontStyle', 'iconAppearance', 'language', 'style', 'terminalTheme', 'theme'])")) {
-    violations.push('the device-preferences validator must keep both DTO levels exact')
-  }
-  if (!validatorBlock.includes('record.savedAt === null || isCanonicalIsoTimestamp(record.savedAt)')) {
-    violations.push('the device-preferences validator must require canonical ISO savedAt values')
-  }
-  return violations
-}
+const LOCAL_SYSTEM_ROUTE_SPECS = Object.freeze({
+  '/.sage/bootstrap': {
+    importIn: 'main',
+    wirings: ['bootstrapRead: createLocalSystemBootstrapRunner(options)'],
+    runners: [{
+      fn: 'createLocalSystemBootstrapRunner', src: 'main', label: 'local-system runner',
+      kernel: 'admitLocalSystemRead<LocalSystemBootstrapState>({',
+      strictExits: true, inlinePorts: true,
+      checkFrameBefore: 'return frame === undefined || !frame.ready || frame.contaminated',
+      checkFramePost: "if (frame === undefined || !frame.ready || frame.contaminated) return { state: 'unavailable' as const }",
+      requireVaultRace: 'options.vault.status() !== beforeStatus',
+      require: ['options.viewState?.status'],
+      forbid: ['options.vault.snapshot', '...options.vault', 'identitySession', 'displayName'],
+      forbidRegex: /\bmatterRef\b|\bworkspaceRoot\b/u,
+    }],
+  },
+  '/.sage/device-preferences': {
+    importIn: 'main',
+    wirings: ['devicePreferencesRead: createDevicePreferencesRunner(options)'],
+    runners: [{
+      fn: 'createDevicePreferencesRunner', src: 'main', label: 'device-preferences runner',
+      kernel: 'admitLocalSystemRead<DevicePreferencesState>({',
+      code: 'device-preferences-unavailable', validator: 'validatesReadValue: isDevicePreferencesState',
+      strictExits: true, inlinePorts: true,
+      checkFrameBefore: 'return frame === undefined || !frame.ready || frame.contaminated',
+      checkFramePost: "if (frame === undefined || !frame.ready || frame.contaminated) return { state: 'unavailable' as const }",
+      requireVaultRace: 'options.vault.status() !== beforeStatus',
+      require: ['const preferences = options.preferences?.()', 'requested: preferences.requested', 'savedAt: preferences.savedAt', 'effectiveTheme: preferences.effectiveTheme'],
+      forbid: ['options.preferencesSave', 'preferences.save('],
+      forbidRegex: /\bsystemDark\b|\bapplies\b|\bdisplayName\b|\bidentitySession\b|\bmatterRef\b|\bworkspaceRoot\b/u,
+    }],
+    validators: [{
+      fn: 'isDevicePreferencesState',
+      require: [
+        "hasExactKeys(record, ['effectiveTheme', 'requested', 'savedAt'])",
+        "hasExactKeys(fields, ['contentWidth', 'density', 'fileIcons', 'fontStyle', 'iconAppearance', 'language', 'style', 'terminalTheme', 'theme'])",
+        'record.savedAt === null || isCanonicalIsoTimestamp(record.savedAt)',
+      ],
+    }],
+  },
+  '/.sage/settings': {
+    importIn: 'main',
+    wirings: ['settingsRead: createSettingsReadRunner(options)', 'settingsWrite: createSettingsWriteRunner(options)'],
+    runners: [
+      {
+        fn: 'createSettingsReadRunner', src: 'main', label: 'settings read runner',
+        kernel: "admitLocalSystemRead<{ readonly state: 'read', readonly savedAt: string | null, readonly families: SettingsFamilies }>({",
+        code: 'settings-unavailable', validator: 'validatesReadValue: isSettingsStoredRead',
+        strictExits: true, inlinePorts: true,
+        checkFrameBefore: 'return frame === undefined || !frame.ready || frame.contaminated',
+        requireVaultRace: 'options.vault.status() !== beforeStatus',
+        require: ['const settings = options.settings?.()', "state: 'read' as const", 'savedAt: settings.savedAt', 'families: settings.families'],
+        forbid: ['options.settingsSave'],
+      },
+      {
+        fn: 'createSettingsWriteRunner', src: 'main', label: 'settings write runner',
+        kernel: "admitLocalSystemWrite<{ readonly state: 'saved', readonly family: 'general' | 'shortcuts' | 'usage' | 'onboarding' | 'notifications' | 'tokenLimits', readonly savedAt: string | null }>({",
+        code: 'settings-unavailable', validator: 'validatesWriteValue: isSettingsSavedReceipt',
+        strictExits: true, inlinePorts: true, checkCaller: false,
+        requireVaultRace: 'options.vault.status() !== beforeStatus',
+        require: ['const saved = options.settingsSave?.(request)'],
+      },
+    ],
+    validators: [{ fn: 'isSettingsStoredRead', require: ['record.savedAt !== null && !isCanonicalIsoTimestamp(record.savedAt)'] }],
+  },
+  '/.sage/extensions': {
+    importIn: 'main',
+    wirings: ['extensionsRead: createExtensionsReadRunner(options)'],
+    runners: [{
+      fn: 'createExtensionsReadRunner', src: 'main', label: 'extensions runner',
+      kernel: "admitLocalSystemRead<{ readonly state: 'read', readonly capturedAt: string, readonly entries: ExtensionsEntries, readonly runtime: ExtensionsRuntimeState }>({",
+      code: 'extensions-store-unavailable', validator: 'validatesReadValue: isExtensionsStoredRead',
+      strictExits: true, inlinePorts: true,
+      checkFrameBefore: 'return frame === undefined || !frame.ready || frame.contaminated',
+      requireVaultRace: 'options.vault.status() !== beforeStatus',
+      require: ['const extensions = options.extensions?.()', "state: 'read' as const", 'capturedAt: extensions.capturedAt', 'entries: extensions.entries', 'runtime', 'options.pluginInventory'],
+      forbid: ['settingsSave', 'extensionsSave', 'installBundle', 'setPluginEnabled'],
+    }],
+  },
+  '/.sage/extensions/catalog': {
+    importIn: 'main',
+    wirings: ['extensionsCatalogRead: createExtensionsCatalogReadRunner(options)'],
+    runners: [{
+      fn: 'createExtensionsCatalogReadRunner', src: 'main', label: 'catalog runner',
+      kernel: 'admitLocalSystemRead<PluginCatalogReadValue>({',
+      code: 'plugin-catalog-unavailable', validator: 'validatesReadValue: isPluginCatalogReadValue',
+      strictExits: true,
+      checkFrameBefore: 'return frame === undefined || !frame.ready || frame.contaminated',
+      requireVaultRace: 'options.vault.status() !== beforeStatus',
+      require: ['options.pluginCatalog === undefined', 'query: catalog.query', 'total: catalog.total', 'items: catalog.items'],
+      forbid: ['settingsSave', 'extensionsSave', 'installBundle'],
+    }],
+  },
+  '/.sage/extensions/mcp': {
+    importIn: 'runners',
+    wirings: ['mcpRead: createMcpReadRunner(options)', 'mcpWrite: createMcpWriteRunner(options)'],
+    runners: [
+      {
+        fn: 'createMcpReadRunner', src: 'runners', label: 'mcp read runner',
+        kernel: 'admitLocalSystemRead<', code: 'mcp-store-unavailable', validator: 'validatesReadValue: isMcpReadValue',
+        strictExits: true, checkFrameBefore: '!frame.ready || frame.contaminated',
+        requireVaultRace: 'options.vault?.status() !== beforeStatus',
+        require: ['options.mcpCatalog'],
+      },
+      {
+        fn: 'createMcpWriteRunner', src: 'runners', label: 'mcp write runner',
+        kernel: 'admitLocalSystemWrite<McpWriteOutcome>({', code: 'mcp-store-unavailable', validator: 'validatesWriteValue: isMcpWriteOutcome',
+        checkCaller: false,
+        require: ['options.mcpSave', 'options.mcpDelete', 'options.mcpProbe', 'options.mcpRestartHost'],
+      },
+    ],
+  },
+  '/.sage/extensions/install': {
+    importIn: 'runners',
+    wirings: ['pluginInstallRead: createPluginInstallReadRunner(options)', 'pluginInstallWrite: createPluginInstallWriteRunner(options)'],
+    runners: [
+      {
+        fn: 'createPluginInstallReadRunner', src: 'runners', label: 'plugin-install read runner',
+        kernel: 'admitLocalSystemRead<', code: 'plugin-install-unavailable', validator: 'validatesReadValue: isPluginInstallReadValue',
+        strictExits: true, checkFrameBefore: '!frame.ready || frame.contaminated',
+        require: ['options.pluginInstallStatus'],
+      },
+      {
+        fn: 'createPluginInstallWriteRunner', src: 'runners', label: 'plugin-install write runner',
+        kernel: 'admitLocalSystemWrite<PluginInstallWriteOutcome>({', code: 'plugin-install-unavailable', validator: 'validatesWriteValue: isPluginInstallWriteValue',
+        checkCaller: false, require: ['options.pluginInstall'],
+      },
+    ],
+  },
+  '/.sage/knowledge/bases': {
+    importIn: 'main',
+    wirings: ['knowledgeWrite: createKnowledgeWriteRunner(options)', 'knowledgeRead: createKnowledgeReadRunner(options)'],
+    runners: [
+      {
+        fn: 'createKnowledgeWriteRunner', src: 'main', label: 'knowledge runner',
+        kernel: 'admitLocalSystemWrite<KnowledgeWriteOutcome>({', code: 'knowledge-store-unavailable', validator: 'validatesWriteValue: isKnowledgeWriteOutcome',
+        strictExits: true, checkFrameBefore: 'return frame === undefined || !frame.ready || frame.contaminated',
+        require: ['const saved = options.knowledgeCreate?.(request)'], forbid: ['readKnowledgeBases'],
+      },
+      {
+        fn: 'createKnowledgeReadRunner', src: 'runners', label: 'knowledge detail read',
+        kernel: 'admitLocalSystemRead<KnowledgeBaseDetail>({', validator: 'validatesReadValue: isKnowledgeBaseDetail',
+        checkCaller: false, checkFrameGen: false, require: ['options.knowledgeRead?.(request)'],
+      },
+    ],
+  },
+  '/.sage/knowledge/wiki/generate': {
+    wirings: ['repoWikiGenerate: createRepoWikiGenerateRunner(options)'],
+    runners: [{
+      fn: 'createRepoWikiGenerateRunner', src: 'runners', label: 'repoWiki runner',
+      kernel: 'admitLocalSystemWrite<RepoWikiGenerateOutcome>({', code: 'repo-wiki-store-unavailable', validator: 'validatesWriteValue: isRepoWikiGenerateOutcome',
+      checkCaller: false, checkFrameGen: false, require: ['const written = await options.repoWikiGenerate?.(request)'],
+    }],
+  },
+  '/.sage/acceptance/decide': {
+    importIn: 'main',
+    wirings: ['acceptanceDecide: createAcceptanceDecideRunner(options)'],
+    runners: [{
+      fn: 'createAcceptanceDecideRunner', src: 'runners', label: 'acceptance runner',
+      kernel: 'admitLocalSystemWrite<AcceptanceDecideOutcome>({', code: 'acceptance-store-unavailable', validator: 'validatesWriteValue: isAcceptanceDecideOutcome',
+      checkCaller: false, checkFrameGen: false, require: ['const written = options.acceptanceDecide?.(request)'],
+      forbid: ["reason === 'acceptance-locked'"],
+    }],
+  },
+  '/.sage/notifications': {
+    importIn: 'main',
+    wirings: ['notificationWrite: createNotificationWriteRunner(options)'],
+    runners: [{
+      fn: 'createNotificationWriteRunner', src: 'runners', label: 'notification runner',
+      kernel: 'admitLocalSystemWrite<NotificationWriteOutcome>({', code: 'notification-store-unavailable', validator: 'validatesWriteValue: isNotificationWriteOutcome',
+      checkCaller: false, checkFrameGen: false, require: ['const written = options.notificationWrite?.(request)'],
+    }],
+  },
+  '/.sage/automation': {
+    importIn: 'main',
+    wirings: ['automationWrite: createAutomationWriteRunner(options)'],
+    runners: [{
+      fn: 'createAutomationWriteRunner', src: 'runners', label: 'automation runner',
+      kernel: 'admitLocalSystemWrite<AutomationWriteOutcome>({', code: 'automation-store-unavailable', validator: 'validatesWriteValue: isAutomationWriteOutcome',
+      checkCaller: false, checkFrameGen: false, require: ['const written = options.automationWrite?.(request)'],
+    }],
+  },
+  '/.sage/domain': {
+    importIn: 'main',
+    wirings: ['domainWrite: createDomainWriteRunner(options)'],
+    runners: [{
+      fn: 'createDomainWriteRunner', src: 'runners', label: 'domain runner',
+      kernel: 'admitLocalSystemWrite<DomainTicketWriteOutcome>({', code: 'domain-store-unavailable', validator: 'validatesWriteValue: isDomainTicketWriteOutcome',
+      checkCaller: false, checkFrameGen: false, require: ['const written = await options.domainDecide?.(request)'],
+    }],
+  },
+  '/.sage/approval-grants/revoke': {
+    importIn: 'main',
+    wirings: ['approvalGrantRevoke: createApprovalGrantRevokeRunner(options)'],
+    runners: [{
+      fn: 'createApprovalGrantRevokeRunner', src: 'runners', label: 'approval-grant runner',
+      kernel: 'admitLocalSystemWrite<ApprovalGrantRevokeOutcome>({', code: 'approval-grants-unavailable', validator: 'validatesWriteValue: isApprovalGrantRevokeOutcome',
+      checkCaller: false, checkFrameGen: false, require: ['const written = options.approvalGrantRevoke?.(request)'],
+    }],
+  },
+  '/.sage/collaboration': {
+    importIn: 'main',
+    wirings: ['collaborationWrite: createCollaborationWriteRunner(options)'],
+    runners: [{
+      fn: 'createCollaborationWriteRunner', src: 'main', label: 'collaboration runner',
+      kernel: 'admitLocalSystemWrite<CollaborationWriteOutcome>({', code: 'collaboration-store-unavailable', validator: 'validatesWriteValue: isCollaborationWriteOutcome',
+      strictExits: true, requireSuccessExit: false,
+      checkFrameBefore: 'return frame === undefined || !frame.ready || frame.contaminated',
+      require: ['const written = options.collaborationWrite?.(request)', 'isCollaborationRejection(result.value)'],
+    }],
+  },
+  '/.sage/diagnostics/export': {
+    importIn: 'main',
+    wirings: ['diagnosticsExport: createDiagnosticsExportRunner(options)'],
+    runners: [{
+      fn: 'createDiagnosticsExportRunner', src: 'runners', label: 'diagnostics runner',
+      kernel: 'admitLocalSystemRead<DiagnosticBundle>({', code: 'diagnostics-unavailable', validator: 'validatesReadValue: isDiagnosticBundle',
+      checkCaller: false, checkFrameGen: false, require: ['const bundle = options.diagnosticsExport?.()'],
+    }],
+  },
+  '/.sage/diagnostics/open-crash-dumps': {
+    wirings: ['diagnosticsOpenCrashDumps: createDiagnosticsOpenCrashDumpsRunner(options)'],
+    runners: [{
+      fn: 'createDiagnosticsOpenCrashDumpsRunner', src: 'runners', label: 'diagnostics crash-dumps runner',
+      kernel: 'admitLocalSystemRead<DiagnosticsOpenCrashDumpsOutcome>({', code: 'diagnostics-unavailable', validator: 'validatesReadValue: isDiagnosticsOpenCrashDumpsOutcome',
+      checkCaller: false, checkFrameGen: false, require: ['options.diagnosticsOpenCrashDumps'],
+    }],
+  },
+  '/.sage/attention': {
+    wirings: ['attentionRead: createAttentionReadRunner(options)'],
+    runners: [{
+      fn: 'createAttentionReadRunner', src: 'runners', label: 'attention runner',
+      kernel: 'admitLocalSystemRead<AttentionSummaryView>({', code: 'attention-unavailable', validator: 'validatesReadValue: isAttentionSummaryView',
+      checkCaller: false, checkFrameGen: false, require: ['await options.attentionRead?.()'],
+    }],
+  },
+  '/.sage/workspace/pick': {
+    wirings: ['pickWorkspace: createWorkspacePickRunner(options)'],
+    runners: [{
+      fn: 'createWorkspacePickRunner', src: 'runners', label: 'workspace pick runner',
+      kernel: 'admitLocalSystemRead<WorkspacePickOutcome>({', code: 'workspace-pick-unavailable', validator: 'validatesReadValue: isWorkspacePickOutcome',
+      checkCaller: false, checkFrameGen: false, require: ['options.pickWorkspace'],
+    }],
+  },
+  '/.sage/artifacts/versions': {
+    importIn: 'main',
+    wirings: ['artifactVersions: createArtifactVersionsRunner(options)'],
+    runners: [{
+      fn: 'createArtifactVersionsRunner', src: 'runners', label: 'artifactVersions runner',
+      kernel: 'admitLocalSystemRead<ArtifactVersionList>({', code: 'artifact-versions-unavailable', validator: 'validatesReadValue: isArtifactVersionList',
+      checkCaller: false, checkFrameGen: false, require: ['const versions = options.artifactVersions?.(request)'],
+    }],
+  },
+  '/.sage/artifacts/diff': {
+    importIn: 'main',
+    wirings: ['artifactDiff: createArtifactDiffRunner(options)'],
+    runners: [{
+      fn: 'createArtifactDiffRunner', src: 'runners', label: 'artifactDiff runner',
+      kernel: 'admitLocalSystemRead<ArtifactDiff>({', code: 'artifact-versions-unavailable', validator: 'validatesReadValue: isArtifactDiff',
+      checkCaller: false, checkFrameGen: false, require: ['const diff = options.artifactDiff?.(request)'],
+    }],
+  },
+  '/.sage/attachments/thumbnail': {
+    importIn: 'main',
+    wirings: ['attachmentThumbnail: createAttachmentThumbnailRunner(options)'],
+    runners: [{
+      fn: 'createAttachmentThumbnailRunner', src: 'runners', label: 'attachmentThumbnail runner',
+      kernel: 'admitLocalSystemRead<AttachmentThumbnail>({', code: 'attachment-thumbnail-unavailable', validator: 'validatesReadValue: isAttachmentThumbnail',
+      checkCaller: false, checkFrameGen: false, require: ['const thumbnail = await options.attachmentsThumbnail?.(request)'],
+    }],
+  },
+  '/.sage/experts': {
+    importIn: 'main',
+    wirings: [
+      "expertsRead: createExpertDirectorySliceRunner(options, 'experts')",
+      'expertsWrite: createExpertDirectoryWriteRunner(options)',
+      "teamsRead: createExpertDirectorySliceRunner(options, 'teams')",
+      'teamsWrite: createExpertDirectoryWriteRunner(options)',
+    ],
+    runners: [
+      {
+        fn: 'createExpertDirectorySliceRunner', src: 'main', label: 'expert directory read runner',
+        kernel: 'admitLocalSystemRead<', code: 'expert-directory-store-unavailable', validator: 'validatesReadValue: isExpertDirectorySliceRead',
+        strictExits: true, requireSuccessExit: false, checkFrameBefore: 'return frame === undefined || !frame.ready || frame.contaminated',
+        requireVaultRace: 'options.vault.status() !== beforeStatus', require: ['options.expertDirectoryRead?.()'],
+      },
+      {
+        fn: 'createExpertDirectoryWriteRunner', src: 'main', label: 'expert directory write runner',
+        kernel: 'admitLocalSystemWrite<ExpertDirectoryWriteOutcome>({', code: 'expert-directory-store-unavailable', validator: 'validatesWriteValue: isExpertDirectoryWriteOutcome',
+        strictExits: true, requireSuccessExit: false, checkFrameBefore: 'return frame === undefined || !frame.ready || frame.contaminated',
+        require: ['const written = options.expertDirectoryWrite?.(request)'],
+      },
+    ],
+  },
+  '/.sage/memory': {
+    wirings: ['memoryRead: createMemoryReadRunner(options)', 'memoryWrite: createMemoryWriteRunner(options)'],
+    runners: [
+      {
+        fn: 'createMemoryReadRunner', src: 'main', label: 'memory read runner',
+        kernel: 'admitLocalSystemRead<', code: 'memory-store-unavailable', validator: 'validatesReadValue: isMemoryReadValue',
+        strictExits: true, requireSuccessExit: false, checkFrameBefore: 'return frame === undefined || !frame.ready || frame.contaminated',
+        requireVaultRace: 'options.vault.status() !== beforeStatus', require: ['options.memoryStoreRead?.()'],
+      },
+      {
+        fn: 'createMemoryWriteRunner', src: 'main', label: 'memory write runner',
+        kernel: 'admitLocalSystemWrite<MemoryWriteOutcome>({', code: 'memory-store-unavailable', validator: 'validatesWriteValue: isMemoryWriteOutcome',
+        strictExits: true, requireSuccessExit: false, checkFrameBefore: 'return frame === undefined || !frame.ready || frame.contaminated',
+        require: ['const written = options.memoryStoreWrite?.(request)'],
+      },
+    ],
+  },
+  '/.sage/workspace-rules': {
+    wirings: ['workspaceRulesRead: createWorkspaceRulesReadRunner(options)', 'workspaceRulesWrite: createWorkspaceRulesWriteRunner(options)'],
+    runners: [
+      {
+        fn: 'createWorkspaceRulesReadRunner', src: 'runners', label: 'workspace-rules read runner',
+        kernel: 'admitLocalSystemRead<', code: 'workspace-rules-unavailable', validator: 'validatesReadValue: isWorkspaceRulesReadValue',
+        strictExits: true, requireSuccessExit: false, checkFrameBefore: 'return frame === undefined || !frame.ready || frame.contaminated',
+        require: ['options.workspaceRulesStoreRead?.()'],
+      },
+      {
+        fn: 'createWorkspaceRulesWriteRunner', src: 'runners', label: 'workspace-rules write runner',
+        kernel: 'admitLocalSystemWrite<WorkspaceRuleWriteOutcome>({', code: 'workspace-rules-unavailable', validator: 'validatesWriteValue: isWorkspaceRuleWriteOutcome',
+        strictExits: true, requireSuccessExit: false, checkFrameBefore: 'return frame === undefined || !frame.ready || frame.contaminated',
+        require: ['const written = options.workspaceRulesStoreWrite?.(request)'],
+      },
+    ],
+  },
+  '/.sage/reviews': {
+    wirings: ['reviewRead: createReviewReadRunner(options)', 'reviewWrite: createReviewWriteRunner(options)'],
+    runners: [
+      {
+        fn: 'createReviewReadRunner', src: 'main', label: 'review read runner',
+        kernel: 'admitLocalSystemRead<', code: 'review-store-unavailable', validator: 'validatesReadValue: isReviewReadValue',
+        strictExits: true, requireSuccessExit: false, checkFrameBefore: 'return frame === undefined || !frame.ready || frame.contaminated',
+        requireVaultRace: 'options.vault.status() !== beforeStatus', require: ['options.reviewStoreRead?.()'],
+      },
+      {
+        fn: 'createReviewWriteRunner', src: 'main', label: 'review write runner',
+        kernel: 'admitLocalSystemWrite<ReviewWriteOutcome>({', code: 'review-store-unavailable', validator: 'validatesWriteValue: isReviewWriteOutcome',
+        strictExits: true, requireSuccessExit: false, checkFrameBefore: 'return frame === undefined || !frame.ready || frame.contaminated',
+        require: ['const written = options.reviewStoreWrite?.(request)'],
+      },
+    ],
+  },
+  '/.sage/knowledge/graph': {
+    wirings: ['knowledgeGraphRead: createKnowledgeGraphReadRunner(options)', 'knowledgeGraphWrite: createKnowledgeGraphWriteRunner(options)'],
+    runners: [
+      {
+        fn: 'createKnowledgeGraphReadRunner', src: 'main', label: 'graph read runner',
+        kernel: 'admitLocalSystemRead<', code: 'knowledge-graph-unavailable', validator: 'validatesReadValue: isKnowledgeGraphReadValue',
+        strictExits: true, requireSuccessExit: false, checkFrameBefore: 'return frame === undefined || !frame.ready || frame.contaminated',
+        requireVaultRace: 'options.vault.status() !== beforeStatus', require: ['options.knowledgeGraphRead?.()'],
+      },
+      {
+        fn: 'createKnowledgeGraphWriteRunner', src: 'main', label: 'graph write runner',
+        kernel: 'admitLocalSystemWrite<GraphWriteOutcome>({', code: 'knowledge-graph-unavailable', validator: 'validatesWriteValue: isGraphWriteOutcome',
+        strictExits: true, requireSuccessExit: false, checkFrameBefore: 'return frame === undefined || !frame.ready || frame.contaminated',
+        require: ['const written = options.knowledgeGraphWrite?.(request)'],
+      },
+    ],
+  },
+  '/.sage/inbox/channels': {
+    wirings: ['inboxChannelsRead: createInboxChannelsReadRunner(options)', 'inboxChannelsWrite: createInboxChannelsWriteRunner(options)'],
+    runners: [
+      {
+        fn: 'createInboxChannelsReadRunner', src: 'main', label: 'inbox read runner',
+        kernel: 'admitLocalSystemRead<', code: 'inbox-channels-unavailable', checkCaller: false,
+        requireVaultRace: 'options.vault.status() !== beforeStatus', require: ['options.inboxChannelsStoreRead?.()'],
+      },
+      {
+        fn: 'createInboxChannelsWriteRunner', src: 'main', label: 'inbox write runner',
+        kernel: 'admitLocalSystemWrite<InboxChannelWriteOutcome>({', code: 'inbox-channels-unavailable', validator: 'validatesWriteValue: isInboxChannelWriteOutcome',
+        checkCaller: false, require: ['const written = options.inboxChannelsStoreWrite?.(request)'],
+      },
+    ],
+  },
+  '/.sage/inbox/messages': {
+    wirings: ['inboxMessagesRead: createInboxMessagesReadRunner(options)', 'inboxMessagesWrite: createInboxMessagesWriteRunner(options)'],
+    runners: [
+      {
+        fn: 'createInboxMessagesReadRunner', src: 'main', label: 'inbox messages read runner',
+        kernel: 'admitLocalSystemRead<', code: 'inbox-messages-unavailable', checkCaller: false,
+        requireVaultRace: 'options.vault.status() !== beforeStatus', require: ['options.inboxMessagesStoreRead?.()'],
+      },
+      {
+        fn: 'createInboxMessagesWriteRunner', src: 'main', label: 'inbox messages write runner',
+        kernel: 'admitLocalSystemWrite<InboxMessageWriteOutcome>({', code: 'inbox-messages-unavailable', validator: 'validatesWriteValue: isInboxMessageWriteOutcome',
+        checkCaller: false, require: ['const written = options.inboxMessagesStoreWrite?.(request)'],
+      },
+    ],
+  },
+  '/.sage/billing': {
+    wirings: ['billingRead: createBillingReadRunner(options)', 'billingWrite: createBillingWriteRunner(options)'],
+    runners: [
+      {
+        fn: 'createBillingReadRunner', src: 'main', label: 'billing read runner',
+        kernel: 'admitLocalSystemRead<', code: 'billing-unavailable', checkCaller: false,
+        requireVaultRace: 'options.vault.status() !== beforeStatus', require: ['options.billingStoreRead?.()'],
+      },
+      {
+        fn: 'createBillingWriteRunner', src: 'main', label: 'billing write runner',
+        kernel: 'admitLocalSystemWrite<BillingWriteOutcome>({', code: 'billing-unavailable', validator: 'validatesWriteValue: isBillingWriteOutcome',
+        checkCaller: false, require: ['const written = options.billingStoreWrite?.(request)'],
+      },
+    ],
+  },
+})
 
-/** The settings route's exact read + write source contract. One path, two method
- *  records, both behind the local-system admission family — the read half over the sealed
- *  families document, the write half over the same admission with the save port as its kernel. */
-function settingsAdmissionViolations(mainAppServiceText) {
-  const violations = []
-  if (!mainAppServiceText.includes("import { admitLocalSystemRead, admitLocalSystemWrite } from '../appservice/local-system-admission.js'")) {
-    violations.push('the settings runners must import the admitted local-system kernels')
-  }
-  if (!mainAppServiceText.includes('settingsRead: createSettingsReadRunner(options)')) {
-    violations.push('the service assembly must forward settingsRead: createSettingsReadRunner(options)')
-  }
-  if (!mainAppServiceText.includes('settingsWrite: createSettingsWriteRunner(options)')) {
-    violations.push('the service assembly must forward settingsWrite: createSettingsWriteRunner(options)')
-  }
-  const readBlock = extractFunctionBlock(mainAppServiceText, 'createSettingsReadRunner')
-  if (readBlock === null) return [...violations, 'createSettingsReadRunner is missing from the main app-service assembly']
-  if (!readBlock.includes("admitLocalSystemRead<{ readonly state: 'read', readonly savedAt: string | null, readonly families: SettingsFamilies }>({")) {
-    violations.push('the settings read runner must enter admitLocalSystemRead with its exact DTO type')
-  }
-  if (!readBlock.includes("unavailableCode: 'settings-unavailable'")) {
-    violations.push('the settings read runner must use its route-specific unavailable code')
-  }
-  if (!readBlock.includes('validatesReadValue: isSettingsStoredRead')) {
-    violations.push('the settings read runner must validate the exact stored DTO')
-  }
-  const readServiceJsonCalls = [...readBlock.matchAll(/serviceJson\(/gu)].length
-  if (readServiceJsonCalls !== 2) {
-    violations.push('the settings read runner must answer with exactly two serviceJson exits')
-  }
-  if (!readBlock.includes('serviceJson(result.value, 200)')) {
-    violations.push('the settings read success exit must be the admitted kernel value')
-  }
-  if (!readBlock.includes('serviceJson({ code: result.code, stage: result.stage, retryable: result.retryable, correlation: result.correlation }, 200)')) {
-    violations.push('the settings read denial exit must derive every field from the kernel result')
-  }
-  if (!readBlock.includes('options.callerBinding')) {
-    violations.push('the settings read runner must derive its caller fact from the request-scoped binding')
-  }
-  if (!readBlock.includes('return frame === undefined || !frame.ready || frame.contaminated')) {
-    violations.push('the settings read runner must verify a ready, uncontaminated frame before the read')
-  }
-  if (!readBlock.includes('frame.generation === frameGeneration')) {
-    violations.push('the settings read runner must re-check the frame generation after the read')
-  }
-  if (!readBlock.includes('options.vault.status() !== beforeStatus')) {
-    violations.push('the settings read runner must discard a read that raced an identity change')
-  }
-  if (!readBlock.includes('const settings = options.settings?.()')) {
-    violations.push('the settings read runner must read the main-owned settings projection')
-  }
-  for (const projection of ["state: 'read' as const", 'savedAt: settings.savedAt', 'families: settings.families']) {
-    if (!readBlock.includes(projection)) violations.push(`the settings read DTO must project ${projection}`)
-  }
-  if (readBlock.includes('options.settingsSave')) {
-    violations.push('the settings read runner must not call the settings write port')
-  }
-  const writeBlock = extractFunctionBlock(mainAppServiceText, 'createSettingsWriteRunner')
-  if (writeBlock === null) return [...violations, 'createSettingsWriteRunner is missing from the main app-service assembly']
-  if (!writeBlock.includes("admitLocalSystemWrite<{ readonly state: 'saved', readonly family: 'general' | 'shortcuts' | 'usage' | 'onboarding' | 'notifications' | 'tokenLimits', readonly savedAt: string | null }>({")) {
-    violations.push('the settings write runner must enter admitLocalSystemWrite with its exact receipt type')
-  }
-  if (!writeBlock.includes("unavailableCode: 'settings-unavailable'")) {
-    violations.push('the settings write runner must use its route-specific unavailable code')
-  }
-  if (!writeBlock.includes('validatesWriteValue: isSettingsSavedReceipt')) {
-    violations.push('the settings write runner must validate the exact save receipt')
-  }
-  const writeServiceJsonCalls = [...writeBlock.matchAll(/serviceJson\(/gu)].length
-  if (writeServiceJsonCalls !== 2) {
-    violations.push('the settings write runner must answer with exactly two serviceJson exits')
-  }
-  if (!writeBlock.includes('serviceJson(result.value, 200)')) {
-    violations.push('the settings write success exit must be the admitted kernel value')
-  }
-  if (!writeBlock.includes('serviceJson({ code: result.code, stage: result.stage, retryable: result.retryable, correlation: result.correlation }, 200)')) {
-    violations.push('the settings write denial exit must derive every field from the kernel result')
-  }
-  if (!writeBlock.includes('const saved = options.settingsSave?.(request)')) {
-    violations.push('the settings write runner must save through the main-owned settings port')
-  }
-  if (!writeBlock.includes('options.vault.status() !== beforeStatus')) {
-    violations.push('the settings write runner must discard a write that raced an identity change')
-  }
-  if (!writeBlock.includes('frame.generation === frameGeneration')) {
-    violations.push('the settings write runner must re-check the frame generation after the write')
-  }
-  const readGuard = extractFunctionBlock(mainAppServiceText, 'isSettingsStoredRead')
-  if (readGuard === null || !readGuard.includes('record.savedAt !== null && !isCanonicalIsoTimestamp(record.savedAt)')) {
-    violations.push('the settings read validator must require canonical ISO savedAt values')
-  }
-  return violations
-}
+const LOCAL_SYSTEM_PATH_ALIAS = Object.freeze({
+  '/.sage/knowledge/detail': '/.sage/knowledge/bases',
+  '/.sage/teams': '/.sage/experts',
+})
 
-/** P04: the extensions route's exact read source contract — one kernel call, one closed DTO,
- *  the route-specific unavailable code, and no write port anywhere near it. */
-function extensionsAdmissionViolations(mainAppServiceText) {
-  const violations = []
-  if (!mainAppServiceText.includes("import { admitLocalSystemRead, admitLocalSystemWrite } from '../appservice/local-system-admission.js'")) {
-    violations.push('the extensions runner must import the admitted local-system kernels')
-  }
-  if (!mainAppServiceText.includes('extensionsRead: createExtensionsReadRunner(options)')) {
-    violations.push('the service assembly must forward extensionsRead: createExtensionsReadRunner(options)')
-  }
-  const block = extractFunctionBlock(mainAppServiceText, 'createExtensionsReadRunner')
-  if (block === null) return [...violations, 'createExtensionsReadRunner is missing from the main app-service assembly']
-  if (!block.includes("admitLocalSystemRead<{ readonly state: 'read', readonly capturedAt: string, readonly entries: ExtensionsEntries, readonly runtime: ExtensionsRuntimeState }>({")) {
-    violations.push('the extensions runner must enter admitLocalSystemRead with its exact DTO type')
-  }
-  if (!block.includes("unavailableCode: 'extensions-store-unavailable'")) {
-    violations.push('the extensions runner must use its route-specific unavailable code')
-  }
-  if (!block.includes('validatesReadValue: isExtensionsStoredRead')) {
-    violations.push('the extensions runner must validate the exact stored DTO')
-  }
-  const serviceJsonCalls = [...block.matchAll(/serviceJson\(/gu)].length
-  if (serviceJsonCalls !== 2) {
-    violations.push('the extensions runner must answer with exactly two serviceJson exits')
-  }
-  if (!block.includes('serviceJson(result.value, 200)')) {
-    violations.push('the extensions success exit must be the admitted kernel value')
-  }
-  if (!block.includes('serviceJson({ code: result.code, stage: result.stage, retryable: result.retryable, correlation: result.correlation }, 200)')) {
-    violations.push('the extensions denial exit must derive every field from the kernel result')
-  }
-  if (!block.includes('options.callerBinding')) {
-    violations.push('the extensions runner must derive its caller fact from the request-scoped binding')
-  }
-  if (!block.includes('return frame === undefined || !frame.ready || frame.contaminated')) {
-    violations.push('the extensions runner must verify a ready, uncontaminated frame before the read')
-  }
-  if (!block.includes('frame.generation === frameGeneration')) {
-    violations.push('the extensions runner must re-check the frame generation after the read')
-  }
-  if (!block.includes('options.vault.status() !== beforeStatus')) {
-    violations.push('the extensions runner must discard a read that raced an identity change')
-  }
-  if (!block.includes('const extensions = options.extensions?.()')) {
-    violations.push('the extensions runner must read the main-owned extensions projection')
-  }
-  for (const projection of ["state: 'read' as const", 'capturedAt: extensions.capturedAt', 'entries: extensions.entries', 'runtime']) {
-    if (!block.includes(projection)) violations.push(`the extensions DTO must project ${projection}`)
-  }
-  if (!block.includes('options.pluginInventory')) {
-    violations.push('the extensions runner must fold the host pluginManager inventory port (ADR-0477)')
-  }
-  if (block.includes('settingsSave') || block.includes('extensionsSave') || block.includes('installBundle') || block.includes('setPluginEnabled')) {
-    violations.push('the extensions read runner must not call a write port or an install action')
-  }
-  return violations
-}
-
-/** T16 (ADR-0477): the community catalog read runner — same local-system contract as the
- *  extensions read, plus the provider-level query/limit forward. Only the 'read' variant
- *  may leave as a wire value; the unavailable variant degrades to the named code. */
-function extensionsCatalogAdmissionViolations(mainAppServiceText) {
-  const violations = []
-  if (!mainAppServiceText.includes("import { admitLocalSystemRead, admitLocalSystemWrite } from '../appservice/local-system-admission.js'")) {
-    violations.push('the catalog runner must import the admitted local-system kernels')
-  }
-  if (!mainAppServiceText.includes('extensionsCatalogRead: createExtensionsCatalogReadRunner(options)')) {
-    violations.push('the service assembly must forward extensionsCatalogRead: createExtensionsCatalogReadRunner(options)')
-  }
-  const block = extractFunctionBlock(mainAppServiceText, 'createExtensionsCatalogReadRunner')
-  if (block === null) return [...violations, 'createExtensionsCatalogReadRunner is missing from the main app-service assembly']
-  if (!block.includes('admitLocalSystemRead<PluginCatalogReadValue>({')) {
-    violations.push('the catalog runner must enter admitLocalSystemRead with its exact DTO type')
-  }
-  if (!block.includes("unavailableCode: 'plugin-catalog-unavailable'")) {
-    violations.push('the catalog runner must use its route-specific unavailable code')
-  }
-  if (!block.includes('validatesReadValue: isPluginCatalogReadValue')) {
-    violations.push('the catalog runner must validate the exact read DTO')
-  }
-  const serviceJsonCalls = [...block.matchAll(/serviceJson\(/gu)].length
-  if (serviceJsonCalls !== 2) {
-    violations.push('the catalog runner must answer with exactly two serviceJson exits')
-  }
-  if (!block.includes('serviceJson(result.value, 200)')) {
-    violations.push('the catalog success exit must be the admitted kernel value')
-  }
-  if (!block.includes('serviceJson({ code: result.code, stage: result.stage, retryable: result.retryable, correlation: result.correlation }, 200)')) {
-    violations.push('the catalog denial exit must derive every field from the kernel result')
-  }
-  if (!block.includes('options.callerBinding')) {
-    violations.push('the catalog runner must derive its caller fact from the request-scoped binding')
-  }
-  if (!block.includes('return frame === undefined || !frame.ready || frame.contaminated')) {
-    violations.push('the catalog runner must verify a ready, uncontaminated frame before the read')
-  }
-  if (!block.includes('frame.generation === frameGeneration')) {
-    violations.push('the catalog runner must re-check the frame generation after the read')
-  }
-  if (!block.includes('options.vault.status() !== beforeStatus')) {
-    violations.push('the catalog runner must discard a read that raced an identity change')
-  }
-  if (!block.includes('options.pluginCatalog === undefined')) {
-    violations.push('the catalog runner must fail closed when the main-owned reader is absent')
-  }
-  for (const projection of ['query: catalog.query', 'total: catalog.total', 'items: catalog.items']) {
-    if (!block.includes(projection)) violations.push(`the catalog DTO must project ${projection}`)
-  }
-  if (block.includes('settingsSave') || block.includes('extensionsSave') || block.includes('installBundle')) {
-    violations.push('the catalog read runner must not call a write port or an install action')
-  }
-  return violations
-}
-
-/** T6: the extensions/mcp read+write pair. Both runners live in local-system-runners.ts and must
- *  ride the admitted kernels — the read folds the patch rows with the live tool registry, the
- *  write rewrites the client rows after the closed grammar re-judged the candidate fields. */
-function mcpAdmissionViolations(mainAppServiceText, localSystemRunnersText = '') {
-  const violations = []
-  if (!localSystemRunnersText.includes("import { admitLocalSystemRead, admitLocalSystemWrite } from '../appservice/local-system-admission.js'")) {
-    violations.push('the mcp runners must import the admitted local-system kernels')
-  }
-  for (const assembly of ['mcpRead: createMcpReadRunner(options)', 'mcpWrite: createMcpWriteRunner(options)']) {
-    if (!mainAppServiceText.includes(assembly)) {
-      violations.push(`the service assembly must forward ${assembly}`)
-    }
-  }
-  const readBlock = extractFunctionBlock(localSystemRunnersText, 'createMcpReadRunner')
-  if (readBlock === null) {
-    violations.push('createMcpReadRunner is missing from the local-system runners')
-  } else {
-    if (!readBlock.includes('admitLocalSystemRead<')) {
-      violations.push('the mcp read runner must enter admitLocalSystemRead')
-    }
-    if (!readBlock.includes("unavailableCode: 'mcp-store-unavailable'")) {
-      violations.push('the mcp read runner must use its route-specific unavailable code')
-    }
-    if (!readBlock.includes('validatesReadValue: isMcpReadValue')) {
-      violations.push('the mcp read runner must validate the exact read DTO')
-    }
-    for (const exit of [
-      'serviceJson(result.value, 200)',
-      'serviceJson({ code: result.code, stage: result.stage, retryable: result.retryable, correlation: result.correlation }, 200)',
-    ]) {
-      if (!readBlock.includes(exit)) violations.push(`the mcp read runner must answer ${exit}`)
-    }
-    if (!readBlock.includes('options.callerBinding')) {
-      violations.push('the mcp read runner must derive its caller fact from the request-scoped binding')
-    }
-    if (!readBlock.includes('!frame.ready || frame.contaminated')) {
-      violations.push('the mcp read runner must verify a ready, uncontaminated frame')
-    }
-    if (!readBlock.includes('frame.generation === frameGeneration')) {
-      violations.push('the mcp read runner must re-check the frame generation after the read')
-    }
-    if (!readBlock.includes('options.vault?.status() !== beforeStatus')) {
-      violations.push('the mcp read runner must discard a read that raced an identity change')
-    }
-    if (!readBlock.includes('options.mcpCatalog')) {
-      violations.push('the mcp read runner must read through the main-owned catalog port')
-    }
-  }
-  const writeBlock = extractFunctionBlock(localSystemRunnersText, 'createMcpWriteRunner')
-  if (writeBlock === null) {
-    violations.push('createMcpWriteRunner is missing from the local-system runners')
-  } else {
-    if (!writeBlock.includes('admitLocalSystemWrite<McpWriteOutcome>({')) {
-      violations.push('the mcp write runner must enter admitLocalSystemWrite with its exact outcome type')
-    }
-    if (!writeBlock.includes("unavailableCode: 'mcp-store-unavailable'")) {
-      violations.push('the mcp write runner must use its route-specific unavailable code')
-    }
-    if (!writeBlock.includes('validatesWriteValue: isMcpWriteOutcome')) {
-      violations.push('the mcp write runner must validate the exact receipt-or-refusal shape')
-    }
-    for (const port of ['options.mcpSave', 'options.mcpDelete', 'options.mcpProbe', 'options.mcpRestartHost']) {
-      if (!writeBlock.includes(port)) violations.push(`the mcp write runner must write through ${port}`)
-    }
-    if (!writeBlock.includes('frame.generation === frameGeneration')) {
-      violations.push('the mcp write runner must re-check the frame generation after the write')
-    }
-  }
-  return violations
-}
-
-/** T17 (ADR-0486): the extensions/install read+write pair. The read folds the install ledger,
- *  the mount rows and the active-generation dependency proof; the write is the named install
- *  act whose ledger+mount commit precedes the sealed-generation transaction. Both runners live
- *  in local-system-runners.ts and must ride the admitted kernels — domain refusals (busy,
- *  incompatible, already-installed, packaged) arrive on the 200 write receipt, never as a
- *  transport error. */
-function pluginInstallAdmissionViolations(mainAppServiceText, localSystemRunnersText = '') {
-  const violations = []
-  if (!localSystemRunnersText.includes("import { admitLocalSystemRead, admitLocalSystemWrite } from '../appservice/local-system-admission.js'")) {
-    violations.push('the plugin-install runners must import the admitted local-system kernels')
-  }
-  for (const assembly of ['pluginInstallRead: createPluginInstallReadRunner(options)', 'pluginInstallWrite: createPluginInstallWriteRunner(options)']) {
-    if (!mainAppServiceText.includes(assembly)) {
-      violations.push(`the service assembly must forward ${assembly}`)
-    }
-  }
-  const readBlock = extractFunctionBlock(localSystemRunnersText, 'createPluginInstallReadRunner')
-  if (readBlock === null) {
-    violations.push('createPluginInstallReadRunner is missing from the local-system runners')
-  } else {
-    if (!readBlock.includes('admitLocalSystemRead<')) {
-      violations.push('the plugin-install read runner must enter admitLocalSystemRead')
-    }
-    if (!readBlock.includes("unavailableCode: 'plugin-install-unavailable'")) {
-      violations.push('the plugin-install read runner must use its route-specific unavailable code')
-    }
-    if (!readBlock.includes('validatesReadValue: isPluginInstallReadValue')) {
-      violations.push('the plugin-install read runner must validate the exact read DTO')
-    }
-    for (const exit of [
-      'serviceJson(result.value, 200)',
-      'serviceJson({ code: result.code, stage: result.stage, retryable: result.retryable, correlation: result.correlation }, 200)',
-    ]) {
-      if (!readBlock.includes(exit)) violations.push(`the plugin-install read runner must answer ${exit}`)
-    }
-    if (!readBlock.includes('options.callerBinding')) {
-      violations.push('the plugin-install read runner must derive its caller fact from the request-scoped binding')
-    }
-    if (!readBlock.includes('!frame.ready || frame.contaminated')) {
-      violations.push('the plugin-install read runner must verify a ready, uncontaminated frame')
-    }
-    if (!readBlock.includes('frame.generation === frameGeneration')) {
-      violations.push('the plugin-install read runner must re-check the frame generation after the read')
-    }
-    if (!readBlock.includes('options.pluginInstallStatus')) {
-      violations.push('the plugin-install read runner must read through the main-owned status port')
-    }
-  }
-  const writeBlock = extractFunctionBlock(localSystemRunnersText, 'createPluginInstallWriteRunner')
-  if (writeBlock === null) {
-    violations.push('createPluginInstallWriteRunner is missing from the local-system runners')
-  } else {
-    if (!writeBlock.includes('admitLocalSystemWrite<PluginInstallWriteOutcome>({')) {
-      violations.push('the plugin-install write runner must enter admitLocalSystemWrite with its exact outcome type')
-    }
-    if (!writeBlock.includes("unavailableCode: 'plugin-install-unavailable'")) {
-      violations.push('the plugin-install write runner must use its route-specific unavailable code')
-    }
-    if (!writeBlock.includes('validatesWriteValue: isPluginInstallWriteValue')) {
-      violations.push('the plugin-install write runner must validate the exact receipt-or-refusal shape')
-    }
-    if (!writeBlock.includes('options.pluginInstall')) {
-      violations.push('the plugin-install write runner must write through the main-owned install port')
-    }
-    if (!writeBlock.includes('frame.generation === frameGeneration')) {
-      violations.push('the plugin-install write runner must re-check the frame generation after the write')
-    }
-  }
-  return violations
-}
-
-/** T12: the same family for the knowledge-base create. The pins are the ones that would still hold
- *  if the runner were rewired tomorrow: the exact kernel, the route-specific code, the receipt
- *  validator, the two serviceJson exits, and the frame generation re-check after the write. */
-function knowledgeAdmissionViolations(mainAppServiceText, localSystemRunnersText = '') {
-  const violations = []
-  if (!mainAppServiceText.includes("import { admitLocalSystemRead, admitLocalSystemWrite } from '../appservice/local-system-admission.js'")) {
-    violations.push('the knowledge runner must import the admitted local-system kernels')
-  }
-  if (!mainAppServiceText.includes('knowledgeWrite: createKnowledgeWriteRunner(options)')) {
-    violations.push('the service assembly must forward knowledgeWrite: createKnowledgeWriteRunner(options)')
-  }
-  const block = extractFunctionBlock(mainAppServiceText, 'createKnowledgeWriteRunner')
-  if (block === null) return [...violations, 'createKnowledgeWriteRunner is missing from the main app-service assembly']
-  if (!block.includes('admitLocalSystemWrite<KnowledgeWriteOutcome>({')) {
-    violations.push('the knowledge runner must enter admitLocalSystemWrite with its exact outcome type')
-  }
-  if (!block.includes("unavailableCode: 'knowledge-store-unavailable'")) {
-    violations.push('the knowledge runner must use its route-specific unavailable code')
-  }
-  if (!block.includes('validatesWriteValue: isKnowledgeWriteOutcome')) {
-    violations.push('the knowledge runner must validate the exact write outcome')
-  }
-  const serviceJsonCalls = [...block.matchAll(/serviceJson\(/gu)].length
-  if (serviceJsonCalls !== 2) {
-    violations.push('the knowledge runner must answer with exactly two serviceJson exits')
-  }
-  if (!block.includes('serviceJson(result.value, 200)')) {
-    violations.push('the knowledge success exit must be the admitted kernel value')
-  }
-  if (!block.includes('serviceJson({ code: result.code, stage: result.stage, retryable: result.retryable, correlation: result.correlation }, 200)')) {
-    violations.push('the knowledge denial exit must derive every field from the kernel result')
-  }
-  if (!block.includes('options.callerBinding')) {
-    violations.push('the knowledge runner must derive its caller fact from the request-scoped binding')
-  }
-  if (!block.includes('return frame === undefined || !frame.ready || frame.contaminated')) {
-    violations.push('the knowledge runner must verify a ready, uncontaminated frame before the write')
-  }
-  if (!block.includes('frame.generation === frameGeneration')) {
-    violations.push('the knowledge runner must re-check the frame generation after the write')
-  }
-  if (!block.includes('const saved = options.knowledgeCreate?.(request)')) {
-    violations.push('the knowledge runner must write through the main-owned create port')
-  }
-  if (block.includes('readKnowledgeBases')) {
-    violations.push('the knowledge write runner must not read the projection')
-  }
-  // R8: the detail read half has its own runner and its own assembly line; a missing read runner
-  // would leave the GET method answering the write route's denial.
-  const readBlock = extractFunctionBlock(localSystemRunnersText, 'createKnowledgeReadRunner')
-  if (readBlock === null) {
-    violations.push('createKnowledgeReadRunner is missing from the main app-service assembly')
-  } else {
-    if (!mainAppServiceText.includes('knowledgeRead: createKnowledgeReadRunner(options)')) {
-      violations.push('the service assembly must forward knowledgeRead: createKnowledgeReadRunner(options)')
-    }
-    if (!readBlock.includes('admitLocalSystemRead<KnowledgeBaseDetail>({')) {
-      violations.push('the knowledge detail read must enter admitLocalSystemRead with its exact DTO type')
-    }
-    if (!readBlock.includes('validatesReadValue: isKnowledgeBaseDetail')) {
-      violations.push('the knowledge detail read must validate the exact detail DTO')
-    }
-    if (!readBlock.includes('options.knowledgeRead?.(request)')) {
-      violations.push('the knowledge detail read must read through the main-owned port')
-    }
-  }
-  return violations
-}
-
-/** E2E-12 (A07): explicit on-demand repoWiki generator behind local-system write admission. */
-function repoWikiGenerateAdmissionViolations(mainAppServiceText, localSystemRunnersText = '') {
-  const violations = []
-  if (!mainAppServiceText.includes('repoWikiGenerate: createRepoWikiGenerateRunner(options)')) {
-    violations.push('the service assembly must forward repoWikiGenerate: createRepoWikiGenerateRunner(options)')
-  }
-  const block = extractFunctionBlock(localSystemRunnersText, 'createRepoWikiGenerateRunner')
-  if (block === null) return [...violations, 'createRepoWikiGenerateRunner is missing from the local-system runners assembly']
-  if (!block.includes('admitLocalSystemWrite<RepoWikiGenerateOutcome>({')) {
-    violations.push('the repoWiki runner must enter admitLocalSystemWrite with RepoWikiGenerateOutcome')
-  }
-  if (!block.includes("unavailableCode: 'repo-wiki-store-unavailable'")) {
-    violations.push('the repoWiki runner must use its route-specific unavailable code')
-  }
-  if (!block.includes('validatesWriteValue: isRepoWikiGenerateOutcome')) {
-    violations.push('the repoWiki runner must validate the closed RepoWikiGenerateOutcome shape')
-  }
-  if (!block.includes('const written = await options.repoWikiGenerate?.(request)')) {
-    violations.push('the repoWiki runner must write through the main-owned repoWikiGenerate port')
-  }
-  return violations
-}
-
-/** R5: the acceptance decision write. Pinned like the other device-local writes, plus the one
- *  rule this family exists for: the refusal values (`acceptance-locked`, …) must travel as a
- *  written outcome, never be folded into the store-unavailable exit. */
-function acceptanceAdmissionViolations(mainAppServiceText, localSystemRunnersText = '') {
-  const violations = []
-  if (!mainAppServiceText.includes("import { admitLocalSystemRead, admitLocalSystemWrite } from '../appservice/local-system-admission.js'")) {
-    violations.push('the acceptance runner must import the admitted local-system kernels')
-  }
-  if (!mainAppServiceText.includes('acceptanceDecide: createAcceptanceDecideRunner(options)')) {
-    violations.push('the service assembly must forward acceptanceDecide: createAcceptanceDecideRunner(options)')
-  }
-  const block = extractFunctionBlock(localSystemRunnersText, 'createAcceptanceDecideRunner')
-  if (block === null) return [...violations, 'createAcceptanceDecideRunner is missing from the main app-service assembly']
-  if (!block.includes('admitLocalSystemWrite<AcceptanceDecideOutcome>({')) {
-    violations.push('the acceptance runner must enter admitLocalSystemWrite with its exact outcome type')
-  }
-  if (!block.includes("unavailableCode: 'acceptance-store-unavailable'")) {
-    violations.push('the acceptance runner must use its route-specific unavailable code')
-  }
-  if (!block.includes('validatesWriteValue: isAcceptanceDecideOutcome')) {
-    violations.push('the acceptance runner must validate the exact decision outcome')
-  }
-  if (!block.includes('const written = options.acceptanceDecide?.(request)')) {
-    violations.push('the acceptance runner must write through the main-owned decision port')
-  }
-  if (block.includes("reason === 'acceptance-locked'")) {
-    violations.push('the acceptance runner must not special-case a refusal; the store outcome travels whole')
-  }
-  return violations
-}
-
-/** R10: the notification write family. Pinned exactly like the acceptance family: the same
- *  admitted kernel, its own unavailable code, a closed receipt validator, and the main-owned
- *  port as the only writer. */
-function notificationAdmissionViolations(mainAppServiceText, localSystemRunnersText = '') {
-  const violations = []
-  if (!mainAppServiceText.includes("import { admitLocalSystemRead, admitLocalSystemWrite } from '../appservice/local-system-admission.js'")) {
-    violations.push('the notification runner must import the admitted local-system kernels')
-  }
-  if (!mainAppServiceText.includes('notificationWrite: createNotificationWriteRunner(options)')) {
-    violations.push('the service assembly must forward notificationWrite: createNotificationWriteRunner(options)')
-  }
-  const block = extractFunctionBlock(localSystemRunnersText, 'createNotificationWriteRunner')
-  if (block === null) return [...violations, 'createNotificationWriteRunner is missing from the main app-service assembly']
-  if (!block.includes('admitLocalSystemWrite<NotificationWriteOutcome>({')) {
-    violations.push('the notification runner must enter admitLocalSystemWrite with its exact outcome type')
-  }
-  if (!block.includes("unavailableCode: 'notification-store-unavailable'")) {
-    violations.push('the notification runner must use its route-specific unavailable code')
-  }
-  if (!block.includes('validatesWriteValue: isNotificationWriteOutcome')) {
-    violations.push('the notification runner must validate the exact receipt-or-refusal shape')
-  }
-  if (!block.includes('const written = options.notificationWrite?.(request)')) {
-    violations.push('the notification runner must write through the main-owned notification port')
-  }
-  return violations
-}
-
-/** R11: the automation write family. Same pin as the notification family; the scheduler itself is
- *  verified by its own spec, not by this route matrix. */
-function automationAdmissionViolations(mainAppServiceText, localSystemRunnersText = '') {
-  const violations = []
-  if (!mainAppServiceText.includes("import { admitLocalSystemRead, admitLocalSystemWrite } from '../appservice/local-system-admission.js'")) {
-    violations.push('the automation runner must import the admitted local-system kernels')
-  }
-  if (!mainAppServiceText.includes('automationWrite: createAutomationWriteRunner(options)')) {
-    violations.push('the service assembly must forward automationWrite: createAutomationWriteRunner(options)')
-  }
-  const block = extractFunctionBlock(localSystemRunnersText, 'createAutomationWriteRunner')
-  if (block === null) return [...violations, 'createAutomationWriteRunner is missing from the main app-service assembly']
-  if (!block.includes('admitLocalSystemWrite<AutomationWriteOutcome>({')) {
-    violations.push('the automation runner must enter admitLocalSystemWrite with its exact outcome type')
-  }
-  if (!block.includes("unavailableCode: 'automation-store-unavailable'")) {
-    violations.push('the automation runner must use its route-specific unavailable code')
-  }
-  if (!block.includes('validatesWriteValue: isAutomationWriteOutcome')) {
-    violations.push('the automation runner must validate the exact receipt-or-refusal shape')
-  }
-  if (!block.includes('const written = options.automationWrite?.(request)')) {
-    violations.push('the automation runner must write through the main-owned automation port')
-  }
-  return violations
-}
-
-/** T9: the domain Ticket decide write. Same pin as the automation family — the runner
- *  must ride admitLocalSystemWrite with its own unavailable code, validate the exact
- *  outcome shape, and write through the main-owned domainDecide port. */
-function domainAdmissionViolations(mainAppServiceText, localSystemRunnersText = '') {
-  const violations = []
-  if (!mainAppServiceText.includes("import { admitLocalSystemRead, admitLocalSystemWrite } from '../appservice/local-system-admission.js'")) {
-    violations.push('the domain runner must import the admitted local-system kernels')
-  }
-  if (!mainAppServiceText.includes('domainWrite: createDomainWriteRunner(options)')) {
-    violations.push('the service assembly must forward domainWrite: createDomainWriteRunner(options)')
-  }
-  const block = extractFunctionBlock(localSystemRunnersText, 'createDomainWriteRunner')
-  if (block === null) return [...violations, 'createDomainWriteRunner is missing from the main app-service assembly']
-  if (!block.includes('admitLocalSystemWrite<DomainTicketWriteOutcome>({')) {
-    violations.push('the domain runner must enter admitLocalSystemWrite with its exact outcome type')
-  }
-  if (!block.includes("unavailableCode: 'domain-store-unavailable'")) {
-    violations.push('the domain runner must use its route-specific unavailable code')
-  }
-  if (!block.includes('validatesWriteValue: isDomainTicketWriteOutcome')) {
-    violations.push('the domain runner must validate the exact receipt-or-refusal shape')
-  }
-  if (!block.includes('const written = await options.domainDecide?.(request)')) {
-    violations.push('the domain runner must write through the main-owned domain decide port')
-  }
-  return violations
-}
-
-/** B03: the approval-grant revoke. Same pin as the notification family — the runner must ride
- *  admitLocalSystemWrite with its own unavailable code and validate the exact outcome shape. */
-function approvalGrantRevokeAdmissionViolations(mainAppServiceText, localSystemRunnersText = '') {
-  const violations = []
-  if (!mainAppServiceText.includes("import { admitLocalSystemRead, admitLocalSystemWrite } from '../appservice/local-system-admission.js'")) {
-    violations.push('the approval-grant runner must import the admitted local-system kernels')
-  }
-  if (!mainAppServiceText.includes('approvalGrantRevoke: createApprovalGrantRevokeRunner(options)')) {
-    violations.push('the service assembly must forward approvalGrantRevoke: createApprovalGrantRevokeRunner(options)')
-  }
-  const block = extractFunctionBlock(localSystemRunnersText, 'createApprovalGrantRevokeRunner')
-  if (block === null) return [...violations, 'createApprovalGrantRevokeRunner is missing from the local-system runners']
-  if (!block.includes('admitLocalSystemWrite<ApprovalGrantRevokeOutcome>({')) {
-    violations.push('the approval-grant runner must enter admitLocalSystemWrite with its exact outcome type')
-  }
-  if (!block.includes("unavailableCode: 'approval-grants-unavailable'")) {
-    violations.push('the approval-grant runner must use its route-specific unavailable code')
-  }
-  if (!block.includes('validatesWriteValue: isApprovalGrantRevokeOutcome')) {
-    violations.push('the approval-grant runner must validate the exact receipt-or-refusal shape')
-  }
-  if (!block.includes('const written = options.approvalGrantRevoke?.(request)')) {
-    violations.push('the approval-grant runner must write through the main-owned grant port')
-  }
-  return violations
-}
-
-/** QDR.P07: the collaboration write family. Same shape as the knowledge pins, plus the one thing
- *  that family does not have: a domain refusal must stay distinguishable from an admission
- *  failure, so the runner must accept the refusal as a written value and answer with its own code
- *  rather than collapsing every failure into store-unavailable. */
-function collaborationAdmissionViolations(mainAppServiceText) {
-  const violations = []
-  if (!mainAppServiceText.includes("import { admitLocalSystemRead, admitLocalSystemWrite } from '../appservice/local-system-admission.js'")) {
-    violations.push('the collaboration runner must import the admitted local-system kernels')
-  }
-  if (!mainAppServiceText.includes('collaborationWrite: createCollaborationWriteRunner(options)')) {
-    violations.push('the service assembly must forward collaborationWrite: createCollaborationWriteRunner(options)')
-  }
-  const block = extractFunctionBlock(mainAppServiceText, 'createCollaborationWriteRunner')
-  if (block === null) return [...violations, 'createCollaborationWriteRunner is missing from the main app-service assembly']
-  if (!block.includes('admitLocalSystemWrite<CollaborationWriteOutcome>({')) {
-    violations.push('the collaboration runner must enter admitLocalSystemWrite with its exact outcome type')
-  }
-  if (!block.includes("unavailableCode: 'collaboration-store-unavailable'")) {
-    violations.push('the collaboration runner must use its route-specific unavailable code')
-  }
-  if (!block.includes('validatesWriteValue: isCollaborationWriteOutcome')) {
-    violations.push('the collaboration runner must validate the exact receipt-or-refusal shape')
-  }
-  const serviceJsonCalls = [...block.matchAll(/serviceJson\(/gu)].length
-  if (serviceJsonCalls !== 2) {
-    violations.push('the collaboration runner must answer with exactly two serviceJson exits')
-  }
-  if (!block.includes('serviceJson({ code: result.code, stage: result.stage, retryable: result.retryable, correlation: result.correlation }, 200)')) {
-    violations.push('the collaboration denial exit must derive every field from the kernel result')
-  }
-  if (!block.includes('options.callerBinding')) {
-    violations.push('the collaboration runner must derive its caller fact from the request-scoped binding')
-  }
-  if (!block.includes('return frame === undefined || !frame.ready || frame.contaminated')) {
-    violations.push('the collaboration runner must verify a ready, uncontaminated frame before the write')
-  }
-  if (!block.includes('frame.generation === frameGeneration')) {
-    violations.push('the collaboration runner must re-check the frame generation after the write')
-  }
-  if (!block.includes('const written = options.collaborationWrite?.(request)')) {
-    violations.push('the collaboration runner must write through the main-owned collaboration port')
-  }
-  if (!block.includes('isCollaborationRejection(result.value)')) {
-    violations.push('the collaboration runner must keep a domain refusal distinguishable from an admission failure')
-  }
-  return violations
-}
-
-/** R12: the diagnostics export read. Same device-local kernel as the knowledge detail read; the
- *  closed bundle type and its own unavailable code are pinned so the raw readout (which carries
- *  the machine data root) cannot be returned in its place. */
-function diagnosticsExportAdmissionViolations(mainAppServiceText, localSystemRunnersText = '') {
-  const violations = []
-  if (!mainAppServiceText.includes("import { admitLocalSystemRead, admitLocalSystemWrite } from '../appservice/local-system-admission.js'")) {
-    violations.push('the diagnostics runner must import the admitted local-system kernels')
-  }
-  if (!mainAppServiceText.includes('diagnosticsExport: createDiagnosticsExportRunner(options)')) {
-    violations.push('the service assembly must forward diagnosticsExport: createDiagnosticsExportRunner(options)')
-  }
-  const block = extractFunctionBlock(localSystemRunnersText, 'createDiagnosticsExportRunner')
-  if (block === null) return [...violations, 'createDiagnosticsExportRunner is missing from the main app-service assembly']
-  if (!block.includes('admitLocalSystemRead<DiagnosticBundle>({')) {
-    violations.push('the diagnostics runner must enter admitLocalSystemRead with the closed bundle type')
-  }
-  if (!block.includes("unavailableCode: 'diagnostics-unavailable'")) {
-    violations.push('the diagnostics runner must use its route-specific unavailable code')
-  }
-  if (!block.includes('validatesReadValue: isDiagnosticBundle')) {
-    violations.push('the diagnostics runner must validate the closed bundle shape')
-  }
-  if (!block.includes('const bundle = options.diagnosticsExport?.()')) {
-    violations.push('the diagnostics runner must read through the main-owned diagnostics port')
-  }
-  return violations
-}
-
-/** NA-06: open crash-dumps directory behind the same local-system read admission. */
-function diagnosticsOpenCrashDumpsAdmissionViolations(mainAppServiceText, localSystemRunnersText = '') {
-  const violations = []
-  if (!mainAppServiceText.includes('diagnosticsOpenCrashDumps: createDiagnosticsOpenCrashDumpsRunner(options)')) {
-    violations.push('the service assembly must forward diagnosticsOpenCrashDumps: createDiagnosticsOpenCrashDumpsRunner(options)')
-  }
-  const block = extractFunctionBlock(localSystemRunnersText, 'createDiagnosticsOpenCrashDumpsRunner')
-  if (block === null) return [...violations, 'createDiagnosticsOpenCrashDumpsRunner is missing from the main app-service assembly']
-  if (!block.includes('admitLocalSystemRead<DiagnosticsOpenCrashDumpsOutcome>({')) {
-    violations.push('the diagnostics crash-dumps runner must enter admitLocalSystemRead with DiagnosticsOpenCrashDumpsOutcome')
-  }
-  if (!block.includes("unavailableCode: 'diagnostics-unavailable'")) {
-    violations.push('the diagnostics crash-dumps runner must use its route-specific unavailable code')
-  }
-  if (!block.includes('validatesReadValue: isDiagnosticsOpenCrashDumpsOutcome')) {
-    violations.push('the diagnostics crash-dumps runner must validate the closed outcome shape')
-  }
-  if (!block.includes('options.diagnosticsOpenCrashDumps')) {
-    violations.push('the diagnostics crash-dumps runner must call options.diagnosticsOpenCrashDumps')
-  }
-  return violations
-}
-
-/** CUX-15: cross-matter attention read behind local-system read admission. */
-function attentionReadAdmissionViolations(mainAppServiceText, localSystemRunnersText = '') {
-  const violations = []
-  if (!mainAppServiceText.includes('attentionRead: createAttentionReadRunner(options)')) {
-    violations.push('the service assembly must forward attentionRead: createAttentionReadRunner(options)')
-  }
-  const block = extractFunctionBlock(localSystemRunnersText, 'createAttentionReadRunner')
-  if (block === null) return [...violations, 'createAttentionReadRunner is missing from the local-system runners assembly']
-  if (!block.includes('admitLocalSystemRead<AttentionSummaryView>({')) {
-    violations.push('the attention runner must enter admitLocalSystemRead with AttentionSummaryView')
-  }
-  if (!block.includes("unavailableCode: 'attention-unavailable'")) {
-    violations.push('the attention runner must use its route-specific unavailable code')
-  }
-  if (!block.includes('validatesReadValue: isAttentionSummaryView')) {
-    violations.push('the attention runner must validate the closed AttentionSummaryView shape')
-  }
-  if (!block.includes('await options.attentionRead?.()')) {
-    violations.push('the attention runner must read through the main-owned attention port')
-  }
-  return violations
-}
-
-/** WSX-06: read-only workspace directory preview behind local-system read admission. */
-function workspacePickAdmissionViolations(mainAppServiceText, localSystemRunnersText = '') {
-  const violations = []
-  if (!mainAppServiceText.includes('pickWorkspace: createWorkspacePickRunner(options)')) {
-    violations.push('the service assembly must forward pickWorkspace: createWorkspacePickRunner(options)')
-  }
-  const block = extractFunctionBlock(localSystemRunnersText, 'createWorkspacePickRunner')
-  if (block === null) return [...violations, 'createWorkspacePickRunner is missing from the main app-service assembly']
-  if (!block.includes('admitLocalSystemRead<WorkspacePickOutcome>({')) {
-    violations.push('the workspace pick runner must enter admitLocalSystemRead with WorkspacePickOutcome')
-  }
-  if (!block.includes("unavailableCode: 'workspace-pick-unavailable'")) {
-    violations.push('the workspace pick runner must use its route-specific unavailable code')
-  }
-  if (!block.includes('validatesReadValue: isWorkspacePickOutcome')) {
-    violations.push('the workspace pick runner must validate the closed outcome shape')
-  }
-  if (!block.includes('options.pickWorkspace')) {
-    violations.push('the workspace pick runner must call options.pickWorkspace')
-  }
-  return violations
-}
-
-/** R13: the two artifact reads. Both ride the same device-local kernel; each keeps its own DTO
- *  validator and the same named unavailable, so neither can answer an empty list as a history. */
-function artifactVersionReadViolations(path, mainAppServiceText, localSystemRunnersText = '') {
-  const diff = path === '/.sage/artifacts/diff'
-  const runner = diff ? 'createArtifactDiffRunner' : 'createArtifactVersionsRunner'
-  const dto = diff ? 'ArtifactDiff' : 'ArtifactVersionList'
-  const validator = diff ? 'isArtifactDiff' : 'isArtifactVersionList'
-  const port = diff ? 'artifactDiff' : 'artifactVersions'
-  const local = diff ? 'diff' : 'versions'
-  const violations = []
-  if (!mainAppServiceText.includes("import { admitLocalSystemRead, admitLocalSystemWrite } from '../appservice/local-system-admission.js'")) {
-    violations.push(`the ${port} runner must import the admitted local-system kernels`)
-  }
-  if (!mainAppServiceText.includes(`${port}: ${runner}(options)`)) {
-    violations.push(`the service assembly must forward ${port}: ${runner}(options)`)
-  }
-  const block = extractFunctionBlock(localSystemRunnersText, runner)
-  if (block === null) return [...violations, `${runner} is missing from the main app-service assembly`]
-  if (!block.includes(`admitLocalSystemRead<${dto}>({`)) {
-    violations.push(`the ${port} runner must enter admitLocalSystemRead with its exact DTO type`)
-  }
-  if (!block.includes("unavailableCode: 'artifact-versions-unavailable'")) {
-    violations.push(`the ${port} runner must use its route-specific unavailable code`)
-  }
-  if (!block.includes(`validatesReadValue: ${validator}`)) {
-    violations.push(`the ${port} runner must validate its exact DTO shape`)
-  }
-  if (!block.includes(`const ${local} = options.${port}?.(request)`)) {
-    violations.push(`the ${port} runner must read through the main-owned artifact port`)
-  }
-  return violations
-}
-
-/** T7: the attachment thumbnail read — same local-system kernel as the artifact version reads.
- *  The store port stays main-owned: the renderer names an itemId, main decides what its own
- *  sealed bytes can serve, and the machine path never crosses the route. */
-function attachmentThumbnailAdmissionViolations(mainAppServiceText, localSystemRunnersText = '') {
-  const violations = []
-  if (!mainAppServiceText.includes("import { admitLocalSystemRead, admitLocalSystemWrite } from '../appservice/local-system-admission.js'")) {
-    violations.push('the attachmentThumbnail runner must import the admitted local-system kernels')
-  }
-  if (!mainAppServiceText.includes('attachmentThumbnail: createAttachmentThumbnailRunner(options)')) {
-    violations.push('the service assembly must forward attachmentThumbnail: createAttachmentThumbnailRunner(options)')
-  }
-  const block = extractFunctionBlock(localSystemRunnersText, 'createAttachmentThumbnailRunner')
-  if (block === null) return [...violations, 'createAttachmentThumbnailRunner is missing from the local-system runners']
-  if (!block.includes('admitLocalSystemRead<AttachmentThumbnail>({')) {
-    violations.push('the attachmentThumbnail runner must enter admitLocalSystemRead with its exact DTO type')
-  }
-  if (!block.includes("unavailableCode: 'attachment-thumbnail-unavailable'")) {
-    violations.push('the attachmentThumbnail runner must use its route-specific unavailable code')
-  }
-  if (!block.includes('validatesReadValue: isAttachmentThumbnail')) {
-    violations.push('the attachmentThumbnail runner must validate its exact DTO shape')
-  }
-  if (!block.includes('const thumbnail = await options.attachmentsThumbnail?.(request)')) {
-    violations.push('the attachmentThumbnail runner must read through the main-owned attachment port')
-  }
-  return violations
-}
-
-/** Figma expert directory (S027/S030/S032): the custom-expert and team stores are
- *  device-local catalogue data, so both routes ride the same local-system kernel as the
- *  collaboration write — caller, ready frame, the store port, post-write freshness. The
- *  store's own verdict (saved / rejected / unavailable) is the admitted value, so a domain
- *  refusal keeps its code and message. */
-function expertDirectoryAdmissionViolations(mainAppServiceText) {
-  const violations = []
-  if (!mainAppServiceText.includes("import { admitLocalSystemRead, admitLocalSystemWrite } from '../appservice/local-system-admission.js'")) {
-    violations.push('the expert directory runners must import the admitted local-system kernels')
-  }
-  for (const wiring of [
-    "expertsRead: createExpertDirectorySliceRunner(options, 'experts')",
-    'expertsWrite: createExpertDirectoryWriteRunner(options)',
-    "teamsRead: createExpertDirectorySliceRunner(options, 'teams')",
-    'teamsWrite: createExpertDirectoryWriteRunner(options)',
-  ]) {
-    if (!mainAppServiceText.includes(wiring)) {
-      violations.push(`the service assembly must forward ${wiring}`)
-    }
-  }
-  const readBlock = extractFunctionBlock(mainAppServiceText, 'createExpertDirectorySliceRunner')
-  if (readBlock === null) {
-    violations.push('createExpertDirectorySliceRunner is missing from the main app-service assembly')
-  } else {
-    if (!readBlock.includes('admitLocalSystemRead<')) {
-      violations.push('the expert directory read runner must enter admitLocalSystemRead')
-    }
-    if (!readBlock.includes("unavailableCode: 'expert-directory-store-unavailable'")) {
-      violations.push('the expert directory read runner must use its route-specific unavailable code')
-    }
-    if (!readBlock.includes('validatesReadValue: isExpertDirectorySliceRead')) {
-      violations.push('the expert directory read runner must validate the exact slice shape')
-    }
-    const serviceJsonCalls = [...readBlock.matchAll(/serviceJson\(/gu)].length
-    if (serviceJsonCalls !== 2) {
-      violations.push('the expert directory read runner must answer with exactly two serviceJson exits')
-    }
-    if (!readBlock.includes('serviceJson({ code: result.code, stage: result.stage, retryable: result.retryable, correlation: result.correlation }, 200)')) {
-      violations.push('the expert directory read denial exit must derive every field from the kernel result')
-    }
-    if (!readBlock.includes('options.callerBinding')) {
-      violations.push('the expert directory read runner must derive its caller fact from the request-scoped binding')
-    }
-    if (!readBlock.includes('return frame === undefined || !frame.ready || frame.contaminated')) {
-      violations.push('the expert directory read runner must verify a ready, uncontaminated frame')
-    }
-    if (!readBlock.includes('frame.generation === frameGeneration')) {
-      violations.push('the expert directory read runner must re-check the frame generation')
-    }
-    if (!readBlock.includes('options.expertDirectoryRead?.()')) {
-      violations.push('the expert directory read runner must read through the main-owned port')
-    }
-    if (!readBlock.includes('options.vault.status() !== beforeStatus')) {
-      violations.push('the expert directory read runner must discard a read that raced an identity change')
-    }
-  }
-  const writeBlock = extractFunctionBlock(mainAppServiceText, 'createExpertDirectoryWriteRunner')
-  if (writeBlock === null) {
-    violations.push('createExpertDirectoryWriteRunner is missing from the main app-service assembly')
-  } else {
-    if (!writeBlock.includes('admitLocalSystemWrite<ExpertDirectoryWriteOutcome>({')) {
-      violations.push('the expert directory write runner must enter admitLocalSystemWrite with its exact outcome type')
-    }
-    if (!writeBlock.includes("unavailableCode: 'expert-directory-store-unavailable'")) {
-      violations.push('the expert directory write runner must use its route-specific unavailable code')
-    }
-    if (!writeBlock.includes('validatesWriteValue: isExpertDirectoryWriteOutcome')) {
-      violations.push('the expert directory write runner must validate the exact verdict shape')
-    }
-    const serviceJsonCalls = [...writeBlock.matchAll(/serviceJson\(/gu)].length
-    if (serviceJsonCalls !== 2) {
-      violations.push('the expert directory write runner must answer with exactly two serviceJson exits')
-    }
-    if (!writeBlock.includes('serviceJson({ code: result.code, stage: result.stage, retryable: result.retryable, correlation: result.correlation }, 200)')) {
-      violations.push('the expert directory write denial exit must derive every field from the kernel result')
-    }
-    if (!writeBlock.includes('options.callerBinding')) {
-      violations.push('the expert directory write runner must derive its caller fact from the request-scoped binding')
-    }
-    if (!writeBlock.includes('return frame === undefined || !frame.ready || frame.contaminated')) {
-      violations.push('the expert directory write runner must verify a ready, uncontaminated frame before the write')
-    }
-    if (!writeBlock.includes('frame.generation === frameGeneration')) {
-      violations.push('the expert directory write runner must re-check the frame generation after the write')
-    }
-    if (!writeBlock.includes('const written = options.expertDirectoryWrite?.(request)')) {
-      violations.push('the expert directory write runner must write through the main-owned port')
-    }
-  }
-  return violations
-}
-
-/** Figma memory domain (S070): distilled personal memory items and the auto-memory settings are
- *  device-local personal data, so the route rides the same local-system kernel as the expert
- *  directory — caller, ready frame, the store port, post-write freshness. The store's own
- *  verdict (saved / rejected / unavailable) is the admitted value, so a domain refusal keeps
- *  its code and message. */
-function memoryAdmissionViolations(mainAppServiceText) {
-  const violations = []
-  for (const wiring of [
-    'memoryRead: createMemoryReadRunner(options)',
-    'memoryWrite: createMemoryWriteRunner(options)',
-  ]) {
-    if (!mainAppServiceText.includes(wiring)) {
-      violations.push(`the service assembly must forward ${wiring}`)
-    }
-  }
-  const readBlock = extractFunctionBlock(mainAppServiceText, 'createMemoryReadRunner')
-  if (readBlock === null) {
-    violations.push('createMemoryReadRunner is missing from the main app-service assembly')
-  } else {
-    if (!readBlock.includes('admitLocalSystemRead<')) {
-      violations.push('the memory read runner must enter admitLocalSystemRead')
-    }
-    if (!readBlock.includes("unavailableCode: 'memory-store-unavailable'")) {
-      violations.push('the memory read runner must use its route-specific unavailable code')
-    }
-    if (!readBlock.includes('validatesReadValue: isMemoryReadValue')) {
-      violations.push('the memory read runner must validate the exact read shape')
-    }
-    const serviceJsonCalls = [...readBlock.matchAll(/serviceJson\(/gu)].length
-    if (serviceJsonCalls !== 2) {
-      violations.push('the memory read runner must answer with exactly two serviceJson exits')
-    }
-    if (!readBlock.includes('serviceJson({ code: result.code, stage: result.stage, retryable: result.retryable, correlation: result.correlation }, 200)')) {
-      violations.push('the memory read denial exit must derive every field from the kernel result')
-    }
-    if (!readBlock.includes('options.callerBinding')) {
-      violations.push('the memory read runner must derive its caller fact from the request-scoped binding')
-    }
-    if (!readBlock.includes('return frame === undefined || !frame.ready || frame.contaminated')) {
-      violations.push('the memory read runner must verify a ready, uncontaminated frame')
-    }
-    if (!readBlock.includes('frame.generation === frameGeneration')) {
-      violations.push('the memory read runner must re-check the frame generation')
-    }
-    if (!readBlock.includes('options.memoryStoreRead?.()')) {
-      violations.push('the memory read runner must read through the main-owned port')
-    }
-    if (!readBlock.includes('options.vault.status() !== beforeStatus')) {
-      violations.push('the memory read runner must discard a read that raced an identity change')
-    }
-  }
-  const writeBlock = extractFunctionBlock(mainAppServiceText, 'createMemoryWriteRunner')
-  if (writeBlock === null) {
-    violations.push('createMemoryWriteRunner is missing from the main app-service assembly')
-  } else {
-    if (!writeBlock.includes('admitLocalSystemWrite<MemoryWriteOutcome>({')) {
-      violations.push('the memory write runner must enter admitLocalSystemWrite with its exact outcome type')
-    }
-    if (!writeBlock.includes("unavailableCode: 'memory-store-unavailable'")) {
-      violations.push('the memory write runner must use its route-specific unavailable code')
-    }
-    if (!writeBlock.includes('validatesWriteValue: isMemoryWriteOutcome')) {
-      violations.push('the memory write runner must validate the exact verdict shape')
-    }
-    const serviceJsonCalls = [...writeBlock.matchAll(/serviceJson\(/gu)].length
-    if (serviceJsonCalls !== 2) {
-      violations.push('the memory write runner must answer with exactly two serviceJson exits')
-    }
-    if (!writeBlock.includes('serviceJson({ code: result.code, stage: result.stage, retryable: result.retryable, correlation: result.correlation }, 200)')) {
-      violations.push('the memory write denial exit must derive every field from the kernel result')
-    }
-    if (!writeBlock.includes('options.callerBinding')) {
-      violations.push('the memory write runner must derive its caller fact from the request-scoped binding')
-    }
-    if (!writeBlock.includes('return frame === undefined || !frame.ready || frame.contaminated')) {
-      violations.push('the memory write runner must verify a ready, uncontaminated frame before the write')
-    }
-    if (!writeBlock.includes('frame.generation === frameGeneration')) {
-      violations.push('the memory write runner must re-check the frame generation after the write')
-    }
-    if (!writeBlock.includes('const written = options.memoryStoreWrite?.(request)')) {
-      violations.push('the memory write runner must write through the main-owned port')
-    }
-  }
-  return violations
-}
-
-/** Figma workspace-rules domain (帧 17): workspace-scoped convention rules are a
- *  device-local ledger, so the route rides the same local-system kernel as the memory
- *  domain — caller, ready frame, the store port, post-write freshness. The store's own
- *  verdict (saved / rejected / unavailable) is the admitted value. */
-function workspaceRulesAdmissionViolations(mainAppServiceText, localSystemRunnersText = '') {
-  const violations = []
-  for (const wiring of [
-    'workspaceRulesRead: createWorkspaceRulesReadRunner(options)',
-    'workspaceRulesWrite: createWorkspaceRulesWriteRunner(options)',
-  ]) {
-    if (!mainAppServiceText.includes(wiring)) {
-      violations.push(`the service assembly must forward ${wiring}`)
-    }
-  }
-  const readBlock = extractFunctionBlock(localSystemRunnersText, 'createWorkspaceRulesReadRunner')
-  if (readBlock === null) {
-    violations.push('createWorkspaceRulesReadRunner is missing from the local-system runners assembly')
-  } else {
-    if (!readBlock.includes('admitLocalSystemRead<')) {
-      violations.push('the workspace-rules read runner must enter admitLocalSystemRead')
-    }
-    if (!readBlock.includes("unavailableCode: 'workspace-rules-unavailable'")) {
-      violations.push('the workspace-rules read runner must use its route-specific unavailable code')
-    }
-    if (!readBlock.includes('validatesReadValue: isWorkspaceRulesReadValue')) {
-      violations.push('the workspace-rules read runner must validate the exact read shape')
-    }
-    const serviceJsonCalls = [...readBlock.matchAll(/serviceJson\(/gu)].length
-    if (serviceJsonCalls !== 2) {
-      violations.push('the workspace-rules read runner must answer with exactly two serviceJson exits')
-    }
-    if (!readBlock.includes('serviceJson({ code: result.code, stage: result.stage, retryable: result.retryable, correlation: result.correlation }, 200)')) {
-      violations.push('the workspace-rules read denial exit must derive every field from the kernel result')
-    }
-    if (!readBlock.includes('options.callerBinding')) {
-      violations.push('the workspace-rules read runner must derive its caller fact from the request-scoped binding')
-    }
-    if (!readBlock.includes('return frame === undefined || !frame.ready || frame.contaminated')) {
-      violations.push('the workspace-rules read runner must verify a ready, uncontaminated frame')
-    }
-    if (!readBlock.includes('frame.generation === frameGeneration')) {
-      violations.push('the workspace-rules read runner must re-check the frame generation')
-    }
-    if (!readBlock.includes('options.workspaceRulesStoreRead?.()')) {
-      violations.push('the workspace-rules read runner must read through the main-owned port')
-    }
-  }
-  const writeBlock = extractFunctionBlock(localSystemRunnersText, 'createWorkspaceRulesWriteRunner')
-  if (writeBlock === null) {
-    violations.push('createWorkspaceRulesWriteRunner is missing from the local-system runners assembly')
-  } else {
-    if (!writeBlock.includes('admitLocalSystemWrite<WorkspaceRuleWriteOutcome>({')) {
-      violations.push('the workspace-rules write runner must enter admitLocalSystemWrite with its exact outcome type')
-    }
-    if (!writeBlock.includes("unavailableCode: 'workspace-rules-unavailable'")) {
-      violations.push('the workspace-rules write runner must use its route-specific unavailable code')
-    }
-    if (!writeBlock.includes('validatesWriteValue: isWorkspaceRuleWriteOutcome')) {
-      violations.push('the workspace-rules write runner must validate the exact verdict shape')
-    }
-    const serviceJsonCalls = [...writeBlock.matchAll(/serviceJson\(/gu)].length
-    if (serviceJsonCalls !== 2) {
-      violations.push('the workspace-rules write runner must answer with exactly two serviceJson exits')
-    }
-    if (!writeBlock.includes('serviceJson({ code: result.code, stage: result.stage, retryable: result.retryable, correlation: result.correlation }, 200)')) {
-      violations.push('the workspace-rules write denial exit must derive every field from the kernel result')
-    }
-    if (!writeBlock.includes('options.callerBinding')) {
-      violations.push('the workspace-rules write runner must derive its caller fact from the request-scoped binding')
-    }
-    if (!writeBlock.includes('return frame === undefined || !frame.ready || frame.contaminated')) {
-      violations.push('the workspace-rules write runner must verify a ready, uncontaminated frame before the write')
-    }
-    if (!writeBlock.includes('frame.generation === frameGeneration')) {
-      violations.push('the workspace-rules write runner must re-check the frame generation after the write')
-    }
-    if (!writeBlock.includes('const written = options.workspaceRulesStoreWrite?.(request)')) {
-      violations.push('the workspace-rules write runner must write through the main-owned port')
-    }
-  }
-  return violations
-}
-
-/** Figma review domain (S023): review reports and findings are a device-local ledger, so the
- *  route rides the same local-system kernel as the memory domain — caller, ready frame, the
- *  store port, post-write freshness. The store's own verdict (saved / rejected / unavailable)
- *  is the admitted value, so a domain refusal keeps its code and message. */
-function reviewAdmissionViolations(mainAppServiceText) {
-  const violations = []
-  for (const wiring of [
-    'reviewRead: createReviewReadRunner(options)',
-    'reviewWrite: createReviewWriteRunner(options)',
-  ]) {
-    if (!mainAppServiceText.includes(wiring)) {
-      violations.push(`the service assembly must forward ${wiring}`)
-    }
-  }
-  const readBlock = extractFunctionBlock(mainAppServiceText, 'createReviewReadRunner')
-  if (readBlock === null) {
-    violations.push('createReviewReadRunner is missing from the main app-service assembly')
-  } else {
-    if (!readBlock.includes('admitLocalSystemRead<')) {
-      violations.push('the review read runner must enter admitLocalSystemRead')
-    }
-    if (!readBlock.includes("unavailableCode: 'review-store-unavailable'")) {
-      violations.push('the review read runner must use its route-specific unavailable code')
-    }
-    if (!readBlock.includes('validatesReadValue: isReviewReadValue')) {
-      violations.push('the review read runner must validate the exact read shape')
-    }
-    const serviceJsonCalls = [...readBlock.matchAll(/serviceJson\(/gu)].length
-    if (serviceJsonCalls !== 2) {
-      violations.push('the review read runner must answer with exactly two serviceJson exits')
-    }
-    if (!readBlock.includes('serviceJson({ code: result.code, stage: result.stage, retryable: result.retryable, correlation: result.correlation }, 200)')) {
-      violations.push('the review read denial exit must derive every field from the kernel result')
-    }
-    if (!readBlock.includes('options.callerBinding')) {
-      violations.push('the review read runner must derive its caller fact from the request-scoped binding')
-    }
-    if (!readBlock.includes('return frame === undefined || !frame.ready || frame.contaminated')) {
-      violations.push('the review read runner must verify a ready, uncontaminated frame')
-    }
-    if (!readBlock.includes('frame.generation === frameGeneration')) {
-      violations.push('the review read runner must re-check the frame generation')
-    }
-    if (!readBlock.includes('options.reviewStoreRead?.()')) {
-      violations.push('the review read runner must read through the main-owned port')
-    }
-    if (!readBlock.includes('options.vault.status() !== beforeStatus')) {
-      violations.push('the review read runner must discard a read that raced an identity change')
-    }
-  }
-  const writeBlock = extractFunctionBlock(mainAppServiceText, 'createReviewWriteRunner')
-  if (writeBlock === null) {
-    violations.push('createReviewWriteRunner is missing from the main app-service assembly')
-  } else {
-    if (!writeBlock.includes('admitLocalSystemWrite<ReviewWriteOutcome>({')) {
-      violations.push('the review write runner must enter admitLocalSystemWrite with its exact outcome type')
-    }
-    if (!writeBlock.includes("unavailableCode: 'review-store-unavailable'")) {
-      violations.push('the review write runner must use its route-specific unavailable code')
-    }
-    if (!writeBlock.includes('validatesWriteValue: isReviewWriteOutcome')) {
-      violations.push('the review write runner must validate the exact verdict shape')
-    }
-    const serviceJsonCalls = [...writeBlock.matchAll(/serviceJson\(/gu)].length
-    if (serviceJsonCalls !== 2) {
-      violations.push('the review write runner must answer with exactly two serviceJson exits')
-    }
-    if (!writeBlock.includes('serviceJson({ code: result.code, stage: result.stage, retryable: result.retryable, correlation: result.correlation }, 200)')) {
-      violations.push('the review write denial exit must derive every field from the kernel result')
-    }
-    if (!writeBlock.includes('options.callerBinding')) {
-      violations.push('the review write runner must derive its caller fact from the request-scoped binding')
-    }
-    if (!writeBlock.includes('return frame === undefined || !frame.ready || frame.contaminated')) {
-      violations.push('the review write runner must verify a ready, uncontaminated frame before the write')
-    }
-    if (!writeBlock.includes('frame.generation === frameGeneration')) {
-      violations.push('the review write runner must re-check the frame generation after the write')
-    }
-    if (!writeBlock.includes('const written = options.reviewStoreWrite?.(request)')) {
-      violations.push('the review write runner must write through the main-owned port')
-    }
-  }
-  return violations
-}
-
-/** Figma knowledge-graph domain (S042, DB-9): the merged graph read and the business-family
- *  writes ride the same local-system kernel as the review domain — caller, ready frame, the
- *  main-owned port, post-write freshness. */
-function graphAdmissionViolations(mainAppServiceText) {
-  const violations = []
-  for (const wiring of [
-    'knowledgeGraphRead: createKnowledgeGraphReadRunner(options)',
-    'knowledgeGraphWrite: createKnowledgeGraphWriteRunner(options)',
-  ]) {
-    if (!mainAppServiceText.includes(wiring)) {
-      violations.push(`the service assembly must forward ${wiring}`)
-    }
-  }
-  const readBlock = extractFunctionBlock(mainAppServiceText, 'createKnowledgeGraphReadRunner')
-  if (readBlock === null) {
-    violations.push('createKnowledgeGraphReadRunner is missing from the main app-service assembly')
-  } else {
-    if (!readBlock.includes('admitLocalSystemRead<')) {
-      violations.push('the graph read runner must enter admitLocalSystemRead')
-    }
-    if (!readBlock.includes("unavailableCode: 'knowledge-graph-unavailable'")) {
-      violations.push('the graph read runner must use its route-specific unavailable code')
-    }
-    if (!readBlock.includes('validatesReadValue: isKnowledgeGraphReadValue')) {
-      violations.push('the graph read runner must validate the exact read shape')
-    }
-    const serviceJsonCalls = [...readBlock.matchAll(/serviceJson\(/gu)].length
-    if (serviceJsonCalls !== 2) {
-      violations.push('the graph read runner must answer with exactly two serviceJson exits')
-    }
-    if (!readBlock.includes('serviceJson({ code: result.code, stage: result.stage, retryable: result.retryable, correlation: result.correlation }, 200)')) {
-      violations.push('the graph read denial exit must derive every field from the kernel result')
-    }
-    if (!readBlock.includes('options.callerBinding')) {
-      violations.push('the graph read runner must derive its caller fact from the request-scoped binding')
-    }
-    if (!readBlock.includes('return frame === undefined || !frame.ready || frame.contaminated')) {
-      violations.push('the graph read runner must verify a ready, uncontaminated frame')
-    }
-    if (!readBlock.includes('frame.generation === frameGeneration')) {
-      violations.push('the graph read runner must re-check the frame generation')
-    }
-    if (!readBlock.includes('options.knowledgeGraphRead?.()')) {
-      violations.push('the graph read runner must read through the main-owned port')
-    }
-    if (!readBlock.includes('options.vault.status() !== beforeStatus')) {
-      violations.push('the graph read runner must discard a read that raced an identity change')
-    }
-  }
-  const writeBlock = extractFunctionBlock(mainAppServiceText, 'createKnowledgeGraphWriteRunner')
-  if (writeBlock === null) {
-    violations.push('createKnowledgeGraphWriteRunner is missing from the main app-service assembly')
-  } else {
-    if (!writeBlock.includes('admitLocalSystemWrite<GraphWriteOutcome>({')) {
-      violations.push('the graph write runner must enter admitLocalSystemWrite with its exact outcome type')
-    }
-    if (!writeBlock.includes("unavailableCode: 'knowledge-graph-unavailable'")) {
-      violations.push('the graph write runner must use its route-specific unavailable code')
-    }
-    if (!writeBlock.includes('validatesWriteValue: isGraphWriteOutcome')) {
-      violations.push('the graph write runner must validate the exact verdict shape')
-    }
-    const serviceJsonCalls = [...writeBlock.matchAll(/serviceJson\(/gu)].length
-    if (serviceJsonCalls !== 2) {
-      violations.push('the graph write runner must answer with exactly two serviceJson exits')
-    }
-    if (!writeBlock.includes('serviceJson({ code: result.code, stage: result.stage, retryable: result.retryable, correlation: result.correlation }, 200)')) {
-      violations.push('the graph write denial exit must derive every field from the kernel result')
-    }
-    if (!writeBlock.includes('options.callerBinding')) {
-      violations.push('the graph write runner must derive its caller fact from the request-scoped binding')
-    }
-    if (!writeBlock.includes('return frame === undefined || !frame.ready || frame.contaminated')) {
-      violations.push('the graph write runner must verify a ready, uncontaminated frame before the write')
-    }
-    if (!writeBlock.includes('frame.generation === frameGeneration')) {
-      violations.push('the graph write runner must re-check the frame generation after the write')
-    }
-    if (!writeBlock.includes('const written = options.knowledgeGraphWrite?.(request)')) {
-      violations.push('the graph write runner must write through the main-owned port')
-    }
-  }
-  return violations
-}
-
-function inboxChannelsAdmissionViolations(mainAppServiceText) {
-  const violations = []
-  for (const wiring of [
-    'inboxChannelsRead: createInboxChannelsReadRunner(options)',
-    'inboxChannelsWrite: createInboxChannelsWriteRunner(options)',
-  ]) {
-    if (!mainAppServiceText.includes(wiring)) violations.push(`the service assembly must forward ${wiring}`)
-  }
-  const readBlock = extractFunctionBlock(mainAppServiceText, 'createInboxChannelsReadRunner')
-  if (readBlock === null) {
-    violations.push('createInboxChannelsReadRunner is missing from the main app-service assembly')
-  } else {
-    if (!readBlock.includes('admitLocalSystemRead<')) violations.push('the inbox read runner must enter admitLocalSystemRead')
-    if (!readBlock.includes("unavailableCode: 'inbox-channels-unavailable'")) violations.push('the inbox read runner must use its route-specific unavailable code')
-    if (!readBlock.includes('options.inboxChannelsStoreRead?.()')) violations.push('the inbox read runner must read through the main-owned port')
-    if (!readBlock.includes('options.vault.status() !== beforeStatus')) violations.push('the inbox read runner must discard a read that raced an identity change')
-    if (!readBlock.includes('frame.generation === frameGeneration')) violations.push('the inbox read runner must re-check the frame generation')
-  }
-  const writeBlock = extractFunctionBlock(mainAppServiceText, 'createInboxChannelsWriteRunner')
-  if (writeBlock === null) {
-    violations.push('createInboxChannelsWriteRunner is missing from the main app-service assembly')
-  } else {
-    if (!writeBlock.includes('admitLocalSystemWrite<InboxChannelWriteOutcome>({')) violations.push('the inbox write runner must enter admitLocalSystemWrite with its exact outcome type')
-    if (!writeBlock.includes("unavailableCode: 'inbox-channels-unavailable'")) violations.push('the inbox write runner must use its route-specific unavailable code')
-    if (!writeBlock.includes('validatesWriteValue: isInboxChannelWriteOutcome')) violations.push('the inbox write runner must validate the exact verdict shape')
-    if (!writeBlock.includes('const written = options.inboxChannelsStoreWrite?.(request)')) violations.push('the inbox write runner must write through the main-owned port')
-    if (!writeBlock.includes('frame.generation === frameGeneration')) violations.push('the inbox write runner must re-check the frame generation after the write')
-  }
-  return violations
-}
-
-function inboxMessagesAdmissionViolations(mainAppServiceText) {
-  const violations = []
-  for (const wiring of [
-    'inboxMessagesRead: createInboxMessagesReadRunner(options)',
-    'inboxMessagesWrite: createInboxMessagesWriteRunner(options)',
-  ]) {
-    if (!mainAppServiceText.includes(wiring)) violations.push(`the service assembly must forward ${wiring}`)
-  }
-  const readBlock = extractFunctionBlock(mainAppServiceText, 'createInboxMessagesReadRunner')
-  if (readBlock === null) {
-    violations.push('createInboxMessagesReadRunner is missing from the main app-service assembly')
-  } else {
-    if (!readBlock.includes('admitLocalSystemRead<')) violations.push('the inbox messages read runner must enter admitLocalSystemRead')
-    if (!readBlock.includes("unavailableCode: 'inbox-messages-unavailable'")) violations.push('the inbox messages read runner must use its route-specific unavailable code')
-    if (!readBlock.includes('options.inboxMessagesStoreRead?.()')) violations.push('the inbox messages read runner must read through the main-owned port')
-    if (!readBlock.includes('options.vault.status() !== beforeStatus')) violations.push('the inbox messages read runner must discard a read that raced an identity change')
-    if (!readBlock.includes('frame.generation === frameGeneration')) violations.push('the inbox messages read runner must re-check the frame generation')
-  }
-  const writeBlock = extractFunctionBlock(mainAppServiceText, 'createInboxMessagesWriteRunner')
-  if (writeBlock === null) {
-    violations.push('createInboxMessagesWriteRunner is missing from the main app-service assembly')
-  } else {
-    if (!writeBlock.includes('admitLocalSystemWrite<InboxMessageWriteOutcome>({')) violations.push('the inbox messages write runner must enter admitLocalSystemWrite with its exact outcome type')
-    if (!writeBlock.includes("unavailableCode: 'inbox-messages-unavailable'")) violations.push('the inbox messages write runner must use its route-specific unavailable code')
-    if (!writeBlock.includes('validatesWriteValue: isInboxMessageWriteOutcome')) violations.push('the inbox messages write runner must validate the exact verdict shape')
-    if (!writeBlock.includes('const written = options.inboxMessagesStoreWrite?.(request)')) violations.push('the inbox messages write runner must write through the main-owned port')
-    if (!writeBlock.includes('frame.generation === frameGeneration')) violations.push('the inbox messages write runner must re-check the frame generation after the write')
-  }
-  return violations
-}
-
-function billingAdmissionViolations(mainAppServiceText) {
-  const violations = []
-  for (const wiring of [
-    'billingRead: createBillingReadRunner(options)',
-    'billingWrite: createBillingWriteRunner(options)',
-  ]) {
-    if (!mainAppServiceText.includes(wiring)) violations.push(`the service assembly must forward ${wiring}`)
-  }
-  const readBlock = extractFunctionBlock(mainAppServiceText, 'createBillingReadRunner')
-  if (readBlock === null) {
-    violations.push('createBillingReadRunner is missing from the main app-service assembly')
-  } else {
-    if (!readBlock.includes('admitLocalSystemRead<')) violations.push('the billing read runner must enter admitLocalSystemRead')
-    if (!readBlock.includes("unavailableCode: 'billing-unavailable'")) violations.push('the billing read runner must use its route-specific unavailable code')
-    if (!readBlock.includes('options.billingStoreRead?.()')) violations.push('the billing read runner must read through the main-owned port')
-    if (!readBlock.includes('options.vault.status() !== beforeStatus')) violations.push('the billing read runner must discard a read that raced an identity change')
-    if (!readBlock.includes('frame.generation === frameGeneration')) violations.push('the billing read runner must re-check the frame generation')
-  }
-  const writeBlock = extractFunctionBlock(mainAppServiceText, 'createBillingWriteRunner')
-  if (writeBlock === null) {
-    violations.push('createBillingWriteRunner is missing from the main app-service assembly')
-  } else {
-    if (!writeBlock.includes('admitLocalSystemWrite<BillingWriteOutcome>({')) violations.push('the billing write runner must enter admitLocalSystemWrite with its exact outcome type')
-    if (!writeBlock.includes("unavailableCode: 'billing-unavailable'")) violations.push('the billing write runner must use its route-specific unavailable code')
-    if (!writeBlock.includes('validatesWriteValue: isBillingWriteOutcome')) violations.push('the billing write runner must validate the exact verdict shape')
-    if (!writeBlock.includes('const written = options.billingStoreWrite?.(request)')) violations.push('the billing write runner must write through the main-owned port')
-    if (!writeBlock.includes('frame.generation === frameGeneration')) violations.push('the billing write runner must re-check the frame generation after the write')
-  }
-  return violations
-}
-
-/** BR-65: the two source-pick routes share one runner. Same device-local kernel as the
- *  knowledge family — caller binding, ready uncontaminated frame, post-read freshness — and
- *  the pick outcome itself is the read value. Each route pins its own provider and its own
- *  unavailable code at the service assembly so a swapped provider cannot pass silently. */
-function sourcePickAdmissionViolations(path, mainAppServiceText) {
-  const violations = []
+function sourcePickAdmissionViolations(path, mainAppServiceText, localSystemRunnersText) {
   const isImportPick = path === '/.sage/knowledge/import-source-pick'
   const provider = isImportPick ? 'importSourcePick' : 'skillSourcePick'
   const unavailableCode = isImportPick ? 'import-source-pick-unavailable' : 'skill-source-pick-unavailable'
-  if (!mainAppServiceText.includes("import { admitLocalSystemRead, admitLocalSystemWrite } from '../appservice/local-system-admission.js'")) {
+  const violations = []
+  if (!mainAppServiceText.includes(LOCAL_SYSTEM_KERNEL_IMPORT)) {
     violations.push('the source-pick runner must import the admitted local-system kernels')
   }
-  if (!mainAppServiceText.includes(`${provider}: createSourcePickRunner(options, options.${provider}, '${unavailableCode}')`)) {
-    violations.push(`the service assembly must forward ${provider}: createSourcePickRunner(options, options.${provider}, '${unavailableCode}')`)
-  }
-  const block = extractFunctionBlock(mainAppServiceText, 'createSourcePickRunner')
-  if (block === null) return [...violations, 'createSourcePickRunner is missing from the main app-service assembly']
-  if (!block.includes('admitLocalSystemRead<')) {
-    violations.push('the source-pick runner must enter admitLocalSystemRead')
-  }
-  if (!block.includes('validatesReadValue: isSourcePickOutcome')) {
-    violations.push('the source-pick runner must validate the pick outcome shape')
-  }
-  if (!block.includes('options.callerBinding')) {
-    violations.push('the source-pick runner must derive its caller fact from the request-scoped binding')
-  }
-  if (!block.includes('return frame === undefined || !frame.ready || frame.contaminated')) {
-    violations.push('the source-pick runner must verify a ready, uncontaminated frame before the pick')
-  }
-  if (!block.includes('frame.generation === frameGeneration')) {
-    violations.push('the source-pick runner must re-check the frame generation after the pick')
-  }
-  if (!block.includes('await pick().catch(() => undefined)')) {
-    violations.push('the source-pick runner must invoke the main-owned pick port and collapse a throw to unavailable')
-  }
+  const wiring = `${provider}: createSourcePickRunner(options, options.${provider}, '${unavailableCode}')`
+  if (!mainAppServiceText.includes(wiring)) violations.push(`the service assembly must forward ${wiring}`)
+  violations.push(...checkLocalSystemRunnerSpec({
+    fn: 'createSourcePickRunner', src: 'main', label: 'source-pick runner',
+    kernel: 'admitLocalSystemRead<', validator: 'validatesReadValue: isSourcePickOutcome',
+    checkFrameBefore: 'return frame === undefined || !frame.ready || frame.contaminated',
+    require: ['await pick().catch(() => undefined)'],
+  }, mainAppServiceText, localSystemRunnersText))
   return violations
 }
 
-function localSystemAdmissionViolations(path, mainAppServiceText, localSystemRunnersText) {
-  if (path === '/.sage/bootstrap') return bootstrapLocalSystemAdmissionViolations(mainAppServiceText)
-  if (path === '/.sage/device-preferences') return devicePreferencesAdmissionViolations(mainAppServiceText)
-  if (path === '/.sage/settings') return settingsAdmissionViolations(mainAppServiceText)
-  if (path === '/.sage/extensions') return extensionsAdmissionViolations(mainAppServiceText)
-  if (path === '/.sage/extensions/catalog') return extensionsCatalogAdmissionViolations(mainAppServiceText)
-  if (path === '/.sage/extensions/install') return pluginInstallAdmissionViolations(mainAppServiceText, localSystemRunnersText)
-  if (path === '/.sage/extensions/mcp') return mcpAdmissionViolations(mainAppServiceText, localSystemRunnersText)
-  if (path === '/.sage/knowledge/bases' || path === '/.sage/knowledge/detail') return knowledgeAdmissionViolations(mainAppServiceText, localSystemRunnersText)
-  if (path === '/.sage/knowledge/wiki/generate') return repoWikiGenerateAdmissionViolations(mainAppServiceText, localSystemRunnersText)
-  if (path === '/.sage/knowledge/import-source-pick' || path === '/.sage/extensions/skill-source-pick') return sourcePickAdmissionViolations(path, mainAppServiceText)
-  if (path === '/.sage/collaboration') return collaborationAdmissionViolations(mainAppServiceText)
-  if (path === '/.sage/acceptance/decide') return acceptanceAdmissionViolations(mainAppServiceText, localSystemRunnersText)
-  if (path === '/.sage/notifications') return notificationAdmissionViolations(mainAppServiceText, localSystemRunnersText)
-  if (path === '/.sage/automation') return automationAdmissionViolations(mainAppServiceText, localSystemRunnersText)
-  if (path === '/.sage/domain') return domainAdmissionViolations(mainAppServiceText, localSystemRunnersText)
-  if (path === '/.sage/diagnostics/export') return diagnosticsExportAdmissionViolations(mainAppServiceText, localSystemRunnersText)
-  if (path === '/.sage/diagnostics/open-crash-dumps') return diagnosticsOpenCrashDumpsAdmissionViolations(mainAppServiceText, localSystemRunnersText)
-  if (path === '/.sage/attention') return attentionReadAdmissionViolations(mainAppServiceText, localSystemRunnersText)
-  if (path === '/.sage/workspace/pick') return workspacePickAdmissionViolations(mainAppServiceText, localSystemRunnersText)
-  if (path === '/.sage/artifacts/versions' || path === '/.sage/artifacts/diff') return artifactVersionReadViolations(path, mainAppServiceText, localSystemRunnersText)
-  if (path === '/.sage/attachments/thumbnail') return attachmentThumbnailAdmissionViolations(mainAppServiceText, localSystemRunnersText)
-  if (path === '/.sage/experts' || path === '/.sage/teams') return expertDirectoryAdmissionViolations(mainAppServiceText)
-  if (path === '/.sage/memory') return memoryAdmissionViolations(mainAppServiceText)
-  if (path === '/.sage/workspace-rules') return workspaceRulesAdmissionViolations(mainAppServiceText, localSystemRunnersText)
-  if (path === '/.sage/reviews') return reviewAdmissionViolations(mainAppServiceText)
-  if (path === '/.sage/knowledge/graph') return graphAdmissionViolations(mainAppServiceText)
-  if (path === '/.sage/inbox/channels') return inboxChannelsAdmissionViolations(mainAppServiceText)
-  if (path === '/.sage/inbox/messages') return inboxMessagesAdmissionViolations(mainAppServiceText)
-  if (path === '/.sage/billing') return billingAdmissionViolations(mainAppServiceText)
-  if (path === '/.sage/approval-grants/revoke') return approvalGrantRevokeAdmissionViolations(mainAppServiceText, localSystemRunnersText)
-  return ['registered local-system route has no exact source contract']
+function localSystemAdmissionViolations(path, mainAppServiceText, localSystemRunnersText = '') {
+  if (path === '/.sage/knowledge/import-source-pick' || path === '/.sage/extensions/skill-source-pick') {
+    return sourcePickAdmissionViolations(path, mainAppServiceText, localSystemRunnersText)
+  }
+  const spec = LOCAL_SYSTEM_ROUTE_SPECS[LOCAL_SYSTEM_PATH_ALIAS[path] ?? path]
+  if (spec === undefined) return ['registered local-system route has no exact source contract']
+  const violations = []
+  if (spec.importIn) {
+    const importText = spec.importIn === 'runners' ? localSystemRunnersText : mainAppServiceText
+    if (!importText.includes(LOCAL_SYSTEM_KERNEL_IMPORT)) {
+      violations.push(`the ${path} runners must import the admitted local-system kernels`)
+    }
+  }
+  for (const wiring of spec.wirings ?? []) {
+    if (!mainAppServiceText.includes(wiring)) violations.push(`the service assembly must forward ${wiring}`)
+  }
+  for (const runner of spec.runners) {
+    violations.push(...checkLocalSystemRunnerSpec(runner, mainAppServiceText, localSystemRunnersText))
+  }
+  for (const validator of spec.validators ?? []) {
+    const block = extractFunctionBlock(mainAppServiceText, validator.fn) ?? ''
+    for (const req of validator.require) {
+      if (!block.includes(req)) violations.push(`the ${validator.fn} validator must keep ${req}`)
+    }
+  }
+  return violations
 }
 
 function failAll(discovered, violations) {

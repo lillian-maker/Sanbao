@@ -22,7 +22,7 @@ source: ai
 
 - dev 根：`/Users/pray/Library/Application Support/Sage Dev`。**不是打包版**。
 - 窗口：请求内容区 `1270×919`，实际 `1270×919`。dpr=2。截图为 2540×1838（post-restart 截图是 2560×1616，因为重启后窗口回到 1280×808）。
-- 采集脚本：[capture-mcp-visual.mjs](../../../../apps/sage-shell/scripts/capture-mcp-visual.mjs)。
+- 采集脚本：`capture-mcp-visual.mjs`（一次性验收脚本，已归档精简）。
 - 启动与采集：
 
   ```bash

@@ -2,7 +2,9 @@
  * S01 + S04 satellite wiring for main/index.ts (keeps main/index.ts under the 1680-line census cap).
  */
 import { mkdirSync } from 'node:fs'
-import { app, crashReporter, dialog, session, type BrowserWindow } from 'electron'
+import { setFlagsFromString } from 'node:v8'
+import { runInNewContext } from 'node:vm'
+import { app, BrowserWindow, crashReporter, dialog, session } from 'electron'
 import type { FramePolicy } from './shell/frame-policy.js'
 import { resolveLoginShellPath } from './shell/login-shell-env.js'
 import { resolveHostRuntime, type HostRuntime } from './runtime/runtime.js'
@@ -10,6 +12,8 @@ import { activateSafeModeFallback, canOfferSafeMode, recordBootAttempt, recordBo
 import { resolveSystemProxyEnv } from './shell/system-proxy.js'
 import { loadTrustedUrl } from './shell/window.js'
 import { attachMainWindowRecovery } from './shell/window-recovery.js'
+import { createQuitDrain } from './shell/quit-drain.js'
+import { classifyQuitMatter, decideQuit, INITIAL_QUIT_GUARD, quitPromptCopy, type QuitActivity, type QuitGuardState } from './shell/quit-guard.js'
 import type { ActiveProfile, SagePaths } from '../profile/paths.js'
 import { createMainLogger, MAX_CRASH_DUMPS, pruneCrashDumps, type MainLogger } from './observability/main-logger.js'
 import { createDiagnosticBundle, type DiagnosticExportInput } from './settings/diagnostics-bundle.js'
@@ -122,4 +126,92 @@ export function bindMainWindowResilience(input: {
   })
 }
 
-export { activateSafeModeFallback, canOfferSafeMode, recordBootAttempt }
+export function schedulePostBootV8Compaction(delayMs = 5_000): void {
+  const compact = (): void => {
+    try {
+      setFlagsFromString('--expose_gc')
+      const runGc = runInNewContext('gc') as (() => void) | undefined
+      runGc?.()
+    } catch { /* non-fatal */ }
+  }
+  compact()
+  setTimeout(compact, delayMs).unref()
+}
+
+export async function refuseDuplicateRootLaunch(problem: string, lockPath: string): Promise<void> {
+  await app.whenReady()
+  dialog.showErrorBox('Sage 无法启动', `${problem}\n锁文件：${lockPath}`)
+  app.exit(2)
+}
+
+export function bindMainQuitLifecycle(input: {
+  readonly stopInbox: () => void
+  readonly stopAutomation: () => void
+  readonly revokeMobileBridge: () => Promise<unknown>
+  readonly stopHost: () => Promise<void>
+  readonly closePersistenceStores: () => void
+  readonly releaseStartupLock: () => void
+  readonly readQuitActivity: () => Promise<QuitActivity>
+}): { readonly scheduleHostRestart: () => void } {
+  let quitGuard: QuitGuardState = INITIAL_QUIT_GUARD
+  const stopCoordinator = createQuitDrain({
+    stopInbox: input.stopInbox,
+    stopAutomation: input.stopAutomation,
+    revokeMobileBridge: input.revokeMobileBridge,
+    stopHost: input.stopHost,
+    releaseLock: () => { input.closePersistenceStores(); input.releaseStartupLock() },
+    hostStopBudgetMs: 12_000,
+  })
+  const finishQuit = (relaunch: boolean): void => {
+    void Promise.allSettled([stopCoordinator.stop('quit')]).finally(() => {
+      input.closePersistenceStores()
+      if (relaunch) app.relaunch()
+      app.exit(0)
+    })
+  }
+  app.on('before-quit', (event) => {
+    const gate = decideQuit(quitGuard, undefined)
+    if (gate === 'proceed') {
+      event.preventDefault()
+      finishQuit(false)
+      return
+    }
+    if (quitGuard.asked) {
+      event.preventDefault()
+      return
+    }
+    event.preventDefault()
+    quitGuard = { asked: true, decided: null }
+    void (async () => {
+      const copy = quitPromptCopy(await input.readQuitActivity(), 'quit')
+      if (copy === null) {
+        quitGuard = { asked: true, decided: 'proceed' }
+        finishQuit(false)
+        return
+      }
+      const win = BrowserWindow.getAllWindows()[0]
+      const opts = {
+        type: 'warning' as const,
+        buttons: [copy.confirmLabel, copy.cancelLabel],
+        defaultId: 1,
+        cancelId: 1,
+        title: 'Sage',
+        message: copy.message,
+        detail: copy.detail,
+        noLink: true,
+      }
+      const result = win === undefined ? await dialog.showMessageBox(opts) : await dialog.showMessageBox(win, opts)
+      if (result.response !== 0) { quitGuard = INITIAL_QUIT_GUARD; return }
+      quitGuard = { asked: true, decided: 'proceed' }
+      finishQuit(false)
+    })()
+  })
+  return {
+    scheduleHostRestart: () => {
+      quitGuard = { asked: true, decided: 'proceed' }
+      finishQuit(true)
+    },
+  }
+}
+
+export { activateSafeModeFallback, canOfferSafeMode, classifyQuitMatter, recordBootAttempt, type QuitActivity }

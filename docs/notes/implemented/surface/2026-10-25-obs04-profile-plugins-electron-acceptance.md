@@ -20,7 +20,7 @@ source: ai
 
 - dev 实例：`node apps/sage-shell/scripts/dev-debug.mjs`。本次读数 `SAGE_TRIAL_MODE=1`。
 - 窗口：请求内容区 `1270×919`，实际 `1270×919`，`devicePixelRatio=1`（工作区 2560×1472）。
-- 采集脚本：[capture-obs04-profile-plugins-visual.mjs](../../../../apps/sage-shell/scripts/capture-obs04-profile-plugins-visual.mjs)。
+- 采集脚本：`capture-obs04-profile-plugins-visual.mjs`（一次性验收脚本，已归档精简）。
 - 运行命令：
 
   ```bash

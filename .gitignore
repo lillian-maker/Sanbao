@@ -26,6 +26,10 @@
 !/package.json
 !.github/**
 !docs/**
+!reports/
+!reports/Sage-项目成果总结-20261103.md
+!reports/Sage-全界面图文操作说明书-20261103.md
+!reports/Sage-全界面图文操作说明书-20261103.html
 !.scratch/
 !.scratch/sidebar-research/
 !.scratch/sidebar-research/scanrow.swift
