@@ -5,6 +5,8 @@ import { randomBytes, randomUUID } from 'node:crypto'
 import { homedir } from 'node:os'
 import { join, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { setFlagsFromString } from 'node:v8'
+import { runInNewContext } from 'node:vm'
 import type { Context } from '@deepseek-ai/cordis'
 import { boot, loadLayeredEnv } from '@deepseek-ai/dsh-app-boot'
 import { provideCmdline } from '@deepseek-ai/dsh-cmdline'
@@ -433,6 +435,16 @@ export async function startHostProcess(argv: readonly string[]): Promise<void> {
     runtimeEffective: controller.runtimeEffective,
   })
   controller.armRuntimeInvalidation()
+  // Reclaim YAML-parsing and 53-preset Cordis boot garbage so resident RSS drops post-boot.
+  const compactHostHeap = (): void => {
+    try {
+      setFlagsFromString('--expose_gc')
+      const runGc = runInNewContext('gc') as (() => void) | undefined
+      runGc?.()
+    } catch { /* non-fatal */ }
+  }
+  compactHostHeap()
+  setTimeout(compactHostHeap, 4_000).unref()
   const decoder = new HostRequestDecoder()
   const requestBodies = new Map<number, ReadableStreamDefaultController<Uint8Array>>()
   const blockedRequests = new Set<number>()

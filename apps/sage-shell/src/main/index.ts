@@ -3,6 +3,8 @@ import { createSessionAttemptAdjudication, createSessionSatellitesWiring } from 
 /** Sage Electron shell: custom protocol, one window, host child lifecycle. */
 
 import { existsSync, readFileSync } from 'node:fs'
+import { setFlagsFromString } from 'node:v8'
+import { runInNewContext } from 'node:vm'
 import { buildCommercePromptEnrichment, createCommerceToolResultsStore, executeGovernedEditDraftWriteback, readQoderDomainStoreCounts } from './commerce/commerce-session-bridge.js'
 import { createProjectionReadPolicy, type ProjectionReadPolicy } from './authority/projection-read-policy.js'
 import { readdir, realpath, readFile, stat, access, mkdir } from 'node:fs/promises'
@@ -101,6 +103,7 @@ import { createTokenVault } from './authority/token-vault.js'
 import { TRIAL_BANNER_SCRIPT, TRIAL_MODE_ENV, decideTrialRoot, prepareTrialRoot, provisionTrialPolicy, readTrialPolicyTemplate, readTrialRootFacts, readArtifactTrialBuild, decideTrialWorkspace, resolveTrialScope, trialPolicyTemplatePath, trialSessionFacts, type TrialScope, describeTrialRefusal } from './authority/trial-mode.js'
 import { shouldGateIdentity } from '../appservice/identity-route-gate.js'
 import { createIdentityRegistry } from './authority/identity-registry.js'
+import type { SageAppServiceOptions } from './app-service.js'
 import { createSageAppServiceProviders, resolveFixtureProjection } from './app-service.js'
 import { createCredentialResolver, createCredentials } from './authority/instance-credential.js'
 import { createModelConfig } from './settings/model-config.js'
@@ -1205,290 +1208,307 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
 
   const callerGate = installSageCallerGate(session.defaultSession, () => sageWindow)
 
+  // Hoist all request-invariant provider closures and factory outputs out of protocol.handle()
+  // so 2-second polling and UI requests stop allocating ~120 fresh closures per request in Main.
+  const invariantProviderOptions: Omit<SageAppServiceOptions, 'viewState' | 'callerBinding'> = {
+    vault,
+    adapter,
+    identityFreshness: () => identitySessions.ensureFresh(),
+    identityFailure: () => identitySessions.lastFailure(''),
+    activeMatterContext,
+    onSessionEnded: (reason) => deviceAuth.endSession(reason),
+    onSessionStarted: () => deviceAuth.beginSession(),
+    framePolicySnapshot: () => framePolicy.snapshot(),
+    selectActiveMatter: async (candidate) => {
+      const result = await selectActiveMatterContext({
+        candidate,
+        context: activeMatterContext,
+        ports: {
+          readActiveIdentitySession: () => {
+            const session = vault.identitySession()
+            return session === null ? undefined : { sessionRef: session.sessionRef }
+          },
+          authorizeMatterRead: (request) => readPolicyFor().authorizeMatterRead(request),
+          resolveCurrentRevision: ({ matterId }) => {
+            const current = matterRehydrate.resolveCurrent(matterId)
+            return current === undefined || 'denied' in current
+              ? undefined
+              : { matterId, revisionId: current.currentRevisionId }
+          },
+          resolveDefaultWorkspace: ({ matterId }) => {
+            const chosen = matterLinks.defaultOf(matterId)
+            return chosen.state !== 'read' || chosen.workspaceRef === undefined
+              ? undefined
+              : { matterId, workspaceRef: chosen.workspaceRef }
+          },
+          readFreshWorkspaceFold: async () => {
+            const fold = await foldWorkspaces()
+            return fold.state !== 'read'
+              ? undefined
+              : {
+                  state: 'read' as const,
+                  entries: fold.entries.map((entry) => ({
+                    workspaceId: entry.workspaceId,
+                    path: entry.path,
+                  })),
+                }
+          },
+          snapshotFramePolicy: () => framePolicy.snapshot(),
+          ensureRunnableRevision: prepareEnsure,
+        },
+      })
+      if (result.ok) {
+        void sessionSendReconcile({ matterRef: result.projection.matterId })
+        return { state: 'selected' as const, context: { state: 'active' as const, ...result.projection } }
+      }
+      if (result.code === 'stale-context-generation') {
+        return { state: 'refused' as const, code: 'active-context-stale' as const, retryable: true }
+      }
+      if (result.code === 'read-access-denied') {
+        return { state: 'refused' as const, code: 'active-context-denied' as const, retryable: false }
+      }
+      if (result.code === 'policy-provider-unavailable') {
+        return { state: 'refused' as const, code: 'policy-provider-unavailable' as const, retryable: true }
+      }
+      return { state: 'refused' as const, code: 'active-context-unavailable' as const, retryable: true }
+    },
+    authorizeProjectionRead: (request) => readPolicyFor().authorizeProjectionRead(request),
+    ...(fixtureProjection === undefined ? {} : { fixtureProjection }),
+    runtimeInventory,
+    requirementBundle,
+    compatibilityPublication,
+    sagePaths: paths,
+    runtimeInventoryObservation: () => {
+      const readiness = runtimeInventoryReadiness.snapshot()
+      if (readiness.state !== 'settled' || readiness.result.kind !== 'available') return undefined
+      return isInventoryObservationCurrent(readiness.result.evidence, host.readSnapshot())
+        ? { descriptor: readiness.result.descriptor, evidence: readiness.result.evidence }
+        : undefined
+    },
+    runtimeInventoryReadiness,
+    revisionDigest: revisionDigestFor,
+    capabilityRegistry: bundledRegistry,
+    sessionPromptAttempts,
+    sessionStream: sessionUxWiring.sessionStream,
+    sessionSuggestions: sessionUxWiring.sessionSuggestions,
+    attentionRead: sessionUxWiring.attentionRead,
+    repoWikiGenerate: createRepoWikiGenerate(() => foldWorkspaces()),
+    sessionAttemptStatus: async (): Promise<SessionAttemptStatus> => {
+      const matterRef = scopedMatterRef()
+      const readMatter = sessionPromptAttempts.readMatter(matterRef)
+      if (readMatter === undefined || 'denied' in readMatter) {
+        return { state: 'unavailable', code: 'session-attempt-status-unavailable' }
+      }
+      let projection
+      try {
+        projection = projectBusinessMatter(readMatter.matter)
+      } catch {
+        return { state: 'unavailable', code: 'session-attempt-status-unavailable' }
+      }
+      const closed = projection.attempts.filter((item) => item.status !== 'running')
+      const lastClosed = closed.length === 0
+        ? null
+        : { attemptId: closed[closed.length - 1]!.attemptId, status: closed[closed.length - 1]!.status as 'succeeded' | 'failed' | 'blocked' }
+      let foldEdge: string | null | undefined
+      let execution: 'idle' | 'executing' | undefined
+      try {
+        const status = await sessionChannel.read({ matterRef })
+        if (status.state === 'read') {
+          foldEdge = status.lastTurnEndEdge
+          execution = status.execution
+        } else if (status.state === 'no-session') {
+          foldEdge = null
+          execution = 'idle'
+        }
+      } catch {
+      }
+      const attempt = projection.activeAttemptId === undefined
+        ? undefined
+        : projection.attempts.find((item) => item.attemptId === projection.activeAttemptId)
+      if (attempt === undefined) {
+        return { state: 'read', matterRef, active: null, last: lastClosed }
+      }
+      const evidence = execution === 'executing'
+        ? 'turn-running' as const
+        : foldEdge !== undefined && foldEdge !== null
+            && attempt.observedTurnEndEdge !== undefined
+            && foldEdge !== attempt.observedTurnEndEdge
+          ? 'turn-ended' as const
+          : 'awaiting-evidence' as const
+      return {
+        state: 'read',
+        matterRef,
+        active: {
+          attemptId: attempt.attemptId,
+          requestId: sessionRequestIdForAttempt(attempt.attemptId),
+          dispatchUnknown: attempt.dispatchUnknown === true,
+          evidence,
+        },
+        last: lastClosed,
+      }
+    },
+    readObservedTurnEndEdge: async (matterRef: string) => {
+      try {
+        const status = await sessionChannel.read({ matterRef })
+        return status.state === 'read' || status.state === 'no-session' ? status.lastTurnEndEdge : undefined
+      } catch {
+        return undefined
+      }
+    },
+    readSendState,
+    sessionSendReconcile,
+    matterRehydrate: matterRehydrate.strictRehydrate,
+    pickWorkspace: workspaceAdoption.pick,
+    adoptWorkspace: workspaceAdoption.adopt,
+    workspaceList: () => foldWorkspaces(),
+    mutateWorkspace: async (request) => {
+      const outcome = await createWorkspaceMutations((endpoint, payload) => host.bridgeCall(endpoint, payload), workspaceMeta.store)(request)
+      const active = activeMatterContext.snapshot()
+      if (
+        outcome.state === 'settled'
+        && outcome.kind === 'delete'
+        && active?.workspaceRef === outcome.workspaceId
+      ) invalidateActiveMatterContext()
+      return outcome
+    },
+    runtimeCapabilities: () => {
+      const caps = readRuntimeCapabilities(paths.root)
+      const bridge = readMobileBridgeStatus()
+      return {
+        state: 'read' as const,
+        sandboxMode: caps.sandboxMode,
+        agentTeamEnabled: caps.agentTeamEnabled,
+        worktreeIsolationEnabled: caps.worktreeIsolationEnabled,
+        sessionSearchEnabled: caps.sessionSearchEnabled,
+        commerceOperatorsMcpEnabled: caps.commerceOperatorsMcpEnabled,
+        companionBrowserEnabled: caps.companionBrowserEnabled,
+        pairingCode: caps.mobilePairing.pairingCode,
+        pairingExpiresAt: caps.mobilePairing.expiresAt,
+        pairingAllowLan: caps.mobilePairing.allowLan === true,
+        pairingUrl: bridge.running ? bridge.url : null,
+        pairingLanEnabled: bridge.running && bridge.lanEnabled === true,
+        pairingQrSvg: bridge.running ? (bridge.qrSvg ?? null) : null,
+      }
+    },
+    ...preferenceWiring,
+    ...playbookWiring,
+    ...settingsWiring,
+    localTokenLimits: () => tokenLimits.evaluate({ matterRef: selectedMatterRef() ?? null }),
+    ...knowledgeWiring,
+    knowledgeCreate: (req) => req.kind === 'artifact-restore-version' ? (() => { const r = artifacts.restoreVersion?.(req.artifactId, req.targetVersion); return r?.state === 'restored' ? { state: 'saved' as const, baseId: r.version, savedAt: new Date().toISOString() } : { state: 'unavailable' as const, reason: 'knowledge-store-unavailable' as const } })() : knowledgeWiring.knowledgeCreate(req),
+    ...sourcePickWiring,
+    ...knowledgeReadWiring,
+    sessionSubRuns: async () => { const matterRef = selectedMatterRef(); if (matterRef === undefined) return Response.json({ state: 'unavailable', code: 'session-sub-runs-no-matter' }); const sessionId = (await sessionChannel.read({ matterRef })).sessionId; return Response.json(sessionId === null ? { state: 'unavailable', code: 'session-sub-runs-no-session' } : await readSubRuns((endpoint, payload) => host.bridgeCall(endpoint, payload), sessionId)) },
+    acceptance: acceptanceWiring.acceptance,
+    acceptanceDecide: acceptanceWiring.acceptanceDecide,
+    ...notificationWiring,
+    ...automationWiring.providers,
+    ...artifactVersionPorts,
+    ...diagnosticsWiring,
+    ...collaborationWiring,
+    ...expertDirectoryWiring,
+    ...memoryWiring,
+    ...workspaceRulesWiring,
+    ...reviewWiring,
+    ...graphWiring,
+    ...inboxWiring,
+    ...billingWiring,
+    extensions: () => readExtensionsUserLayer(paths),
+    credentials: credentialsPort,
+    modelRoutes: modelRoutesPort,
+    ...sessionWiring,
+    ...attachmentWiring,
+    ...artifactWiring,
+    ...externalLinkWiring,
+    ...searchWiring,
+    ...matterListWiring,
+    ...inboxMessagesWiring,
+    ...sideChatWiring,
+    ...matterLinkWiring,
+    ...editDraftWiring,
+    ...matterAdminWiring,
+    ...monitorWiring,
+    ...planWiring,
+    listFileCandidates: createFileCandidates((endpoint, payload) => host.bridgeCall(endpoint, payload)),
+    ...createFileReferenceWiring,
+    ...draftWiring,
+    createMatter: (request) => matterCustody.createMatter(request),
+    readout: (context) => {
+      const snapshot = host.readSnapshot()
+      const readiness = runtimeInventoryReadiness.snapshot()
+      const policy = loadOrganizationPolicy({ policyPath: activePolicyPath, readFileBytes: (path) => readFileSync(path) })
+      const knowledge = readKnowledgeBases(paths.root)
+      const collaboration = readCollaboration(paths.root)
+      const ds = readQoderDomainStoreCounts(paths)
+      return {
+        domainStores: { briefs: ds.briefs ?? 0, specs: ds.specs ?? 0, outcomes: ds.outcomes ?? 0, goals: ds.goals ?? 0, schedules: ds.schedules ?? 0, flowRuns: ds.flowRuns ?? 0, reviews: ds.reviews ?? 0, dreams: ds.dreams ?? 0, auditEvents: ds.auditEvents ?? 0, metricsIndicators: ds.metricsIndicators ?? 0 },
+        visibility: classifyVisibility({
+          policy: policy.kind === 'loaded'
+            ? { kind: 'loaded', organizationId: policy.policy.organizationId }
+            : { kind: policy.kind },
+          matterProjection: fixtureProjection?.(),
+        }),
+        plugins: classifyPlugins(readiness.state === 'settled' ? readiness.result : undefined, snapshot.kind === 'active'
+          ? { kind: 'active', bootId: snapshot.bootId, runtimeGeneration: snapshot.runtimeGeneration, loaderPhase: snapshot.loaderPhase }
+          : { kind: 'unavailable' }),
+        knowledge: knowledge.state === 'read'
+          ? { state: 'read' as const, bases: knowledge.bases, repoWiki: { projects: readRepoWikiProjects() }, expertKnowledgeBindings: resolveAllExpertKnowledgeBindings(paths.root, knowledge.bases) }
+          : knowledge,
+        collaboration: collaboration.state === 'read'
+          ? { state: 'read' as const, projects: collaboration.projects, issues: collaboration.issues, discussions: collaboration.discussions, workItems: collaboration.workItems }
+          : collaboration,
+        diagnostics: classifyDiagnostics({
+          snapshot: snapshot.kind === 'active'
+            ? {
+                kind: 'active',
+                harnessVersion: snapshot.harnessVersion,
+                hostProtocolVersion: snapshot.hostProtocolVersion,
+                activeGeneration: snapshot.activeGeneration,
+                manifestSha256: snapshot.manifestSha256,
+                bootId: snapshot.bootId,
+                runtimeGeneration: snapshot.runtimeGeneration,
+              }
+            : { kind: 'unavailable' },
+          dataRoot: paths.root, appVersion: app.getVersion(),
+          lastCommand: context.lastCommand,
+        }),
+      }
+    },
+    modelConfig: () => host.bridgeCall('settings/describe')
+      .then(classifySettingsDescribeAnswer, classifySettingsDescribeFailure),
+    runtimeEffective: runtimeEffectiveReader(host),
+    authority: {
+      policyPath: activePolicyPath,
+      readFileBytes: (path: string) => readFileSync(path),
+      now: () => new Date().toISOString(),
+    },
+  }
+  const businessAvailability = () => {
+    const admitted = rootEligibility.admit()
+    if (admitted.state === 'refused') return { available: false as const, code: admitted.code }
+    const g = deviceAuth.businessGate()
+    return g.state === 'available' ? { available: true as const } : { available: false as const, code: g.code }
+  }
+  const callerVerifyPorts = {
+    readVerifiedOrigin: (req: Request) => callerGate.resolveVerifiedOrigin(req),
+    readActiveSession: () => {
+      const session = vault.identitySession()
+      return session === null ? null : { sessionRef: session.sessionRef }
+    },
+    hasReadPolicy: () => readPolicyFor() !== null,
+  }
+
   protocol.handle(SCHEME, async (request) => {
     const url = new URL(request.url)
     const route = routeSchemeRequest(url)
     if (route.target === 'reject') return Promise.resolve(new Response(null, { status: 404 }))
     if (isSageServicePath(url.pathname)) {
-      const callerBinding = verifySageServiceCaller(url, request, framePolicy, {
-        readVerifiedOrigin: (req) => callerGate.resolveVerifiedOrigin(req),
-        readActiveSession: () => {
-          const session = vault.identitySession()
-          return session === null ? null : { sessionRef: session.sessionRef }
-        },
-        hasReadPolicy: () => readPolicyFor() !== null,
-      })
+      const callerBinding = verifySageServiceCaller(url, request, framePolicy, callerVerifyPorts)
       const viewState = toSageViewState(host.readSnapshot())
       const providers = createSageAppServiceProviders({
+        ...invariantProviderOptions,
         viewState,
-        vault,
-        adapter,
-        identityFreshness: () => identitySessions.ensureFresh(),
-        identityFailure: () => identitySessions.lastFailure(''),
         callerBinding,
-        activeMatterContext,
-        onSessionEnded: (reason) => deviceAuth.endSession(reason), onSessionStarted: () => deviceAuth.beginSession(),
-        framePolicySnapshot: () => framePolicy.snapshot(),
-        selectActiveMatter: async (candidate) => {
-          const result = await selectActiveMatterContext({
-            candidate,
-            context: activeMatterContext,
-            ports: {
-              readActiveIdentitySession: () => {
-                const session = vault.identitySession()
-                return session === null ? undefined : { sessionRef: session.sessionRef }
-              },
-              authorizeMatterRead: (request) => readPolicyFor().authorizeMatterRead(request),
-              resolveCurrentRevision: ({ matterId }) => {
-                const current = matterRehydrate.resolveCurrent(matterId)
-                return current === undefined || 'denied' in current
-                  ? undefined
-                  : { matterId, revisionId: current.currentRevisionId }
-              },
-              resolveDefaultWorkspace: ({ matterId }) => {
-                const chosen = matterLinks.defaultOf(matterId)
-                return chosen.state !== 'read' || chosen.workspaceRef === undefined
-                  ? undefined
-                  : { matterId, workspaceRef: chosen.workspaceRef }
-              },
-              readFreshWorkspaceFold: async () => {
-                const fold = await foldWorkspaces()
-                return fold.state !== 'read'
-                  ? undefined
-                  : {
-                      state: 'read' as const,
-                      entries: fold.entries.map((entry) => ({
-                        workspaceId: entry.workspaceId,
-                        path: entry.path,
-                      })),
-                    }
-              },
-              snapshotFramePolicy: () => framePolicy.snapshot(),
-              ensureRunnableRevision: prepareEnsure,
-            },
-          })
-          if (result.ok) {
-            void sessionSendReconcile({ matterRef: result.projection.matterId })
-            return { state: 'selected' as const, context: { state: 'active' as const, ...result.projection } }
-          }
-          if (result.code === 'stale-context-generation') {
-            return { state: 'refused' as const, code: 'active-context-stale' as const, retryable: true }
-          }
-          if (result.code === 'read-access-denied') {
-            return { state: 'refused' as const, code: 'active-context-denied' as const, retryable: false }
-          }
-          if (result.code === 'policy-provider-unavailable') {
-            return { state: 'refused' as const, code: 'policy-provider-unavailable' as const, retryable: true }
-          }
-          return { state: 'refused' as const, code: 'active-context-unavailable' as const, retryable: true }
-        },
-        authorizeProjectionRead: (request) => readPolicyFor().authorizeProjectionRead(request),
-        ...(fixtureProjection === undefined ? {} : { fixtureProjection }),
-        runtimeInventory,
-        requirementBundle,
-        compatibilityPublication,
-        sagePaths: paths,
-        runtimeInventoryObservation: () => {
-          const readiness = runtimeInventoryReadiness.snapshot()
-          if (readiness.state !== 'settled' || readiness.result.kind !== 'available') return undefined
-          return isInventoryObservationCurrent(readiness.result.evidence, host.readSnapshot())
-            ? { descriptor: readiness.result.descriptor, evidence: readiness.result.evidence }
-            : undefined
-        },
-        runtimeInventoryReadiness,
-        revisionDigest: revisionDigestFor,
-        capabilityRegistry: bundledRegistry,
-        sessionPromptAttempts,
-        sessionStream: sessionUxWiring.sessionStream,
-        sessionSuggestions: sessionUxWiring.sessionSuggestions,
-        attentionRead: sessionUxWiring.attentionRead,
-        repoWikiGenerate: createRepoWikiGenerate(() => foldWorkspaces()),
-        sessionAttemptStatus: async (): Promise<SessionAttemptStatus> => {
-          const matterRef = scopedMatterRef()
-          const readMatter = sessionPromptAttempts.readMatter(matterRef)
-          if (readMatter === undefined || 'denied' in readMatter) {
-            return { state: 'unavailable', code: 'session-attempt-status-unavailable' }
-          }
-          let projection
-          try {
-            projection = projectBusinessMatter(readMatter.matter)
-          } catch {
-            return { state: 'unavailable', code: 'session-attempt-status-unavailable' }
-          }
-          const closed = projection.attempts.filter((item) => item.status !== 'running')
-          const lastClosed = closed.length === 0
-            ? null
-            : { attemptId: closed[closed.length - 1]!.attemptId, status: closed[closed.length - 1]!.status as 'succeeded' | 'failed' | 'blocked' }
-          let foldEdge: string | null | undefined
-          let execution: 'idle' | 'executing' | undefined
-          try {
-            const status = await sessionChannel.read({ matterRef })
-            if (status.state === 'read') {
-              foldEdge = status.lastTurnEndEdge
-              execution = status.execution
-            } else if (status.state === 'no-session') {
-              foldEdge = null
-              execution = 'idle'
-            }
-          } catch {
-          }
-          const attempt = projection.activeAttemptId === undefined
-            ? undefined
-            : projection.attempts.find((item) => item.attemptId === projection.activeAttemptId)
-          if (attempt === undefined) {
-            return { state: 'read', matterRef, active: null, last: lastClosed }
-          }
-          const evidence = execution === 'executing'
-            ? 'turn-running' as const
-            : foldEdge !== undefined && foldEdge !== null
-                && attempt.observedTurnEndEdge !== undefined
-                && foldEdge !== attempt.observedTurnEndEdge
-              ? 'turn-ended' as const
-              : 'awaiting-evidence' as const
-          return {
-            state: 'read',
-            matterRef,
-            active: {
-              attemptId: attempt.attemptId,
-              requestId: sessionRequestIdForAttempt(attempt.attemptId),
-              dispatchUnknown: attempt.dispatchUnknown === true,
-              evidence,
-            },
-            last: lastClosed,
-          }
-        },
-        readObservedTurnEndEdge: async (matterRef: string) => {
-          try {
-            const status = await sessionChannel.read({ matterRef })
-            return status.state === 'read' || status.state === 'no-session' ? status.lastTurnEndEdge : undefined
-          } catch {
-            return undefined
-          }
-        },
-        readSendState,
-        sessionSendReconcile,
-        matterRehydrate: matterRehydrate.strictRehydrate,
-        pickWorkspace: workspaceAdoption.pick,
-        adoptWorkspace: workspaceAdoption.adopt,
-        workspaceList: () => foldWorkspaces(),
-        mutateWorkspace: async (request) => {
-          const outcome = await createWorkspaceMutations((endpoint, payload) => host.bridgeCall(endpoint, payload), workspaceMeta.store)(request)
-          const active = activeMatterContext.snapshot()
-          if (
-            outcome.state === 'settled'
-            && outcome.kind === 'delete'
-            && active?.workspaceRef === outcome.workspaceId
-          ) invalidateActiveMatterContext()
-          return outcome
-        },
-        runtimeCapabilities: () => {
-          const caps = readRuntimeCapabilities(paths.root)
-          const bridge = readMobileBridgeStatus()
-          return {
-            state: 'read' as const,
-            sandboxMode: caps.sandboxMode,
-            agentTeamEnabled: caps.agentTeamEnabled,
-            worktreeIsolationEnabled: caps.worktreeIsolationEnabled,
-            sessionSearchEnabled: caps.sessionSearchEnabled,
-            commerceOperatorsMcpEnabled: caps.commerceOperatorsMcpEnabled,
-            companionBrowserEnabled: caps.companionBrowserEnabled,
-            pairingCode: caps.mobilePairing.pairingCode,
-            pairingExpiresAt: caps.mobilePairing.expiresAt,
-            pairingAllowLan: caps.mobilePairing.allowLan === true,
-            pairingUrl: bridge.running ? bridge.url : null,
-            pairingLanEnabled: bridge.running && bridge.lanEnabled === true,
-            pairingQrSvg: bridge.running ? (bridge.qrSvg ?? null) : null,
-          }
-        },
-        ...preferenceWiring,
-        ...playbookWiring,
-        ...settingsWiring,
-        localTokenLimits: () => tokenLimits.evaluate({ matterRef: selectedMatterRef() ?? null }),
-        ...knowledgeWiring, knowledgeCreate: (req) => req.kind === 'artifact-restore-version' ? (() => { const r = artifacts.restoreVersion?.(req.artifactId, req.targetVersion); return r?.state === 'restored' ? { state: 'saved' as const, baseId: r.version, savedAt: new Date().toISOString() } : { state: 'unavailable' as const, reason: 'knowledge-store-unavailable' as const } })() : knowledgeWiring.knowledgeCreate(req),
-        ...sourcePickWiring, ...knowledgeReadWiring,
-        sessionSubRuns: async () => { const matterRef = selectedMatterRef(); if (matterRef === undefined) return Response.json({ state: 'unavailable', code: 'session-sub-runs-no-matter' }); const sessionId = (await sessionChannel.read({ matterRef })).sessionId; return Response.json(sessionId === null ? { state: 'unavailable', code: 'session-sub-runs-no-session' } : await readSubRuns((endpoint, payload) => host.bridgeCall(endpoint, payload), sessionId)) },
-        acceptance: acceptanceWiring.acceptance, acceptanceDecide: acceptanceWiring.acceptanceDecide,
-        ...notificationWiring,
-        ...automationWiring.providers,
-        ...artifactVersionPorts,
-        ...diagnosticsWiring,
-        ...collaborationWiring,
-        ...expertDirectoryWiring,
-        ...memoryWiring,
-        ...workspaceRulesWiring,
-        ...reviewWiring,
-        ...graphWiring,
-        ...inboxWiring,
-        ...billingWiring,
-        extensions: () => readExtensionsUserLayer(paths),
-        credentials: credentialsPort,
-        modelRoutes: modelRoutesPort,
-        ...sessionWiring,
-        ...attachmentWiring,
-        ...artifactWiring,
-        ...externalLinkWiring,
-        ...searchWiring,
-        ...matterListWiring,
-        ...inboxMessagesWiring,
-        ...sideChatWiring,
-        ...matterLinkWiring,
-        ...editDraftWiring,
-        ...matterAdminWiring,
-        ...monitorWiring,
-        ...planWiring,
-        listFileCandidates: createFileCandidates((endpoint, payload) => host.bridgeCall(endpoint, payload)),
-        ...createFileReferenceWiring,
-        ...draftWiring,
-        createMatter: (request) => matterCustody.createMatter(request),
-        readout: (context) => {
-          const snapshot = host.readSnapshot()
-          const readiness = runtimeInventoryReadiness.snapshot()
-          const policy = loadOrganizationPolicy({ policyPath: activePolicyPath, readFileBytes: (path) => readFileSync(path) })
-          const knowledge = readKnowledgeBases(paths.root)
-          const collaboration = readCollaboration(paths.root)
-          const ds = readQoderDomainStoreCounts(paths)
-          return {
-            domainStores: { briefs: ds.briefs ?? 0, specs: ds.specs ?? 0, outcomes: ds.outcomes ?? 0, goals: ds.goals ?? 0, schedules: ds.schedules ?? 0, flowRuns: ds.flowRuns ?? 0, reviews: ds.reviews ?? 0, dreams: ds.dreams ?? 0, auditEvents: ds.auditEvents ?? 0, metricsIndicators: ds.metricsIndicators ?? 0 },
-            visibility: classifyVisibility({
-              policy: policy.kind === 'loaded'
-                ? { kind: 'loaded', organizationId: policy.policy.organizationId }
-                : { kind: policy.kind },
-              matterProjection: fixtureProjection?.(),
-            }),
-            plugins: classifyPlugins(readiness.state === 'settled' ? readiness.result : undefined, snapshot.kind === 'active'
-              ? { kind: 'active', bootId: snapshot.bootId, runtimeGeneration: snapshot.runtimeGeneration, loaderPhase: snapshot.loaderPhase }
-              : { kind: 'unavailable' }),
-            knowledge: knowledge.state === 'read'
-              ? { state: 'read' as const, bases: knowledge.bases, repoWiki: { projects: readRepoWikiProjects() }, expertKnowledgeBindings: resolveAllExpertKnowledgeBindings(paths.root, knowledge.bases) }
-              : knowledge,
-            collaboration: collaboration.state === 'read'
-              ? { state: 'read' as const, projects: collaboration.projects, issues: collaboration.issues, discussions: collaboration.discussions, workItems: collaboration.workItems }
-              : collaboration,
-            diagnostics: classifyDiagnostics({
-              snapshot: snapshot.kind === 'active'
-                ? {
-                    kind: 'active',
-                    harnessVersion: snapshot.harnessVersion,
-                    hostProtocolVersion: snapshot.hostProtocolVersion,
-                    activeGeneration: snapshot.activeGeneration,
-                    manifestSha256: snapshot.manifestSha256,
-                    bootId: snapshot.bootId,
-                    runtimeGeneration: snapshot.runtimeGeneration,
-                  }
-                : { kind: 'unavailable' },
-              dataRoot: paths.root, appVersion: app.getVersion(),
-              lastCommand: context.lastCommand,
-            }),
-          }
-        },
-        modelConfig: () => host.bridgeCall('settings/describe')
-          .then(classifySettingsDescribeAnswer, classifySettingsDescribeFailure),
-        runtimeEffective: runtimeEffectiveReader(host),
-        authority: {
-          policyPath: activePolicyPath,
-          readFileBytes: (path) => readFileSync(path),
-          now: () => new Date().toISOString(),
-        },
       })
       if (callerBinding !== null && shouldGateIdentity(url.pathname)) {
         const fresh = await identitySessions.ensureFresh()
@@ -1501,7 +1521,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
           }), { status: 200, headers: { 'content-type': 'application/json' } })
         }
       }
-      return handleSageServiceRequest(request, { callerBinding, providers, businessAvailability: () => { const admitted = rootEligibility.admit(); if (admitted.state === 'refused') return { available: false as const, code: admitted.code }; const g = deviceAuth.businessGate(); return g.state === 'available' ? { available: true as const } : { available: false as const, code: g.code } } })
+      return handleSageServiceRequest(request, { callerBinding, providers, businessAvailability })
     }
     return serveDesktopDocument(request) ?? new Response(null, { status: 404 })
   })
@@ -1510,6 +1530,16 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
   sageWindow = window
   sagePrimaryWindow = window
   await loadTrustedUrl(window, framePolicy, `${SCHEME}://app/index.html`)
+  // Reclaim temporary boot strings and migration buffers after initial document load.
+  const compactMainHeap = (): void => {
+    try {
+      setFlagsFromString('--expose_gc')
+      const runGc = runInNewContext('gc') as (() => void) | undefined
+      runGc?.()
+    } catch { /* non-fatal */ }
+  }
+  compactMainHeap()
+  setTimeout(compactMainHeap, 5_000).unref()
   bindMainWindowResilience({ window, framePolicy, url: `${SCHEME}://app/index.html`, paths })
   if (trialScope.mode === 'active') {
     const injectBanner = (): void => {
@@ -1626,6 +1656,12 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
   })
 }
 
+async function refuseDuplicateRootLaunch(problem: string, lockPath: string): Promise<void> {
+  await app.whenReady()
+  dialog.showErrorBox('Sage 无法启动', `${problem}\n锁文件：${lockPath}`)
+  app.exit(2)
+}
+
 let sageBootPaths: SagePaths | null = null
 let activeHostForShutdown: ShellHostProcess | null = null
 async function bootstrap(): Promise<void> {
@@ -1656,6 +1692,9 @@ async function bootstrap(): Promise<void> {
   }
   ensureSageDirectoriesSync(paths)
   configureElectronPaths(paths)
+  // Keep Chromium renderer V8 semi-space compact and disable idle ~45 MB spare renderer.
+  app.commandLine.appendSwitch('js-flags', '--max-semi-space-size=4')
+  app.commandLine.appendSwitch('disable-features', 'SpareRendererForSitePerProcess')
   assertDesktopBundleAvailable()
   if (app.isPackaged && !app.requestSingleInstanceLock()) {
     process.stdout.write('sage shell: second instance refused\n')
@@ -1666,10 +1705,7 @@ async function bootstrap(): Promise<void> {
   // profile reconcile, trial provisioning, generation pairing).
   const rootLock = acquireStartupLock(paths.root)
   if (rootLock.state === 'refused') {
-    await app.whenReady()
-    dialog.showErrorBox('Sage 无法启动', `${rootLock.problem}\n锁文件：${rootLock.lockPath}`)
-    app.exit(2)
-    return
+    return refuseDuplicateRootLaunch(rootLock.problem, rootLock.lockPath)
   }
   sageBootPaths = paths; recordBootAttempt(paths)
   initMainObservability(paths)

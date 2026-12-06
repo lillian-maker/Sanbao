@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { memo, useMemo, useState, type ReactNode } from 'react'
 import ReactMarkdown, { type Components } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import HighlightJs from 'highlight.js/lib/core'
@@ -78,9 +78,33 @@ class HastEmitter implements Emitter {
   toHTML(): string { return '' }
 }
 
-const hl = HighlightJs.newInstance()
-for (const [name, grammar] of Object.entries(HL_LANGUAGES)) hl.registerLanguage(name, grammar)
-hl.configure({ __emitter: HastEmitter, classPrefix: 'hljs-' })
+// Lazy highlight.js initialization: avoid compiling 22 language RegExp grammars eagerly at app boot.
+let hlInstance: ReturnType<typeof HighlightJs.newInstance> | null = null
+const registeredLanguages = new Set<string>()
+const HL_ALIASES: Readonly<Record<string, string>> = {
+  js: 'javascript', jsx: 'javascript', ts: 'typescript', tsx: 'typescript',
+  sh: 'bash', zsh: 'bash', yml: 'yaml', md: 'markdown', py: 'python',
+  rs: 'rust', cs: 'csharp', 'c++': 'cpp', h: 'c', html: 'xml', svg: 'xml', toml: 'ini', text: 'plaintext', txt: 'plaintext',
+}
+
+function resolveHighlighter(lang: string): { readonly hl: ReturnType<typeof HighlightJs.newInstance>; readonly resolved: string } | null {
+  const key = lang.toLowerCase()
+  const canonical = Object.hasOwn(HL_LANGUAGES, key)
+    ? key
+    : (Object.hasOwn(HL_ALIASES, key) ? HL_ALIASES[key]! : null)
+  if (canonical === null) return null
+  if (hlInstance === null) {
+    hlInstance = HighlightJs.newInstance()
+    hlInstance.configure({ __emitter: HastEmitter, classPrefix: 'hljs-' })
+  }
+  if (!registeredLanguages.has(canonical)) {
+    const grammar = HL_LANGUAGES[canonical]
+    if (grammar === undefined) return null
+    hlInstance.registerLanguage(canonical, grammar)
+    registeredLanguages.add(canonical)
+  }
+  return { hl: hlInstance, resolved: canonical }
+}
 
 /** The rehype step: `pre > code` with a `language-*` class gets its children replaced by the
  *  highlighted element tree. Auto-detection is never attempted — a fence with no language, an
@@ -95,10 +119,12 @@ function rehypeSageHighlight(): (tree: Root) => void {
         ? className.find((entry): entry is string => typeof entry === 'string' && entry.startsWith('language-'))
         : undefined
       const lang = langClass === undefined ? '' : langClass.slice('language-'.length)
-      if (lang === '' || !hl.getLanguage(lang)) return
+      if (lang === '') return
+      const resolved = resolveHighlighter(lang)
+      if (resolved === null) return
       let children: ElementContent[]
       try {
-        const result = hl.highlight(toText(node, { whitespace: 'pre' }), { ignoreIllegals: true, language: lang }) as HighlightResult & { _emitter: HastEmitter }
+        const result = resolved.hl.highlight(toText(node, { whitespace: 'pre' }), { ignoreIllegals: true, language: resolved.resolved }) as HighlightResult & { _emitter: HastEmitter }
         if (result.errorRaised !== undefined) return
         children = result._emitter.root.children as ElementContent[]
       } catch {
@@ -249,25 +275,27 @@ function CodeBlockPre({ children }: { readonly children?: ReactNode }): ReactNod
  *  owns the scheme allowlist. Rendering a real `<a href>` would let the renderer propose a
  *  navigation main never admitted, so the click goes through `onOpenExternal` and the answer is
  *  reported back to the caller. When no handler is supplied the link stays inert text. */
-export function MarkdownText({ text, onOpenExternal }: {
+const REMARK_PLUGINS = [remarkGfm]
+const REHYPE_PLUGINS = [rehypeSageHighlight, rehypeCitations]
+
+export const MarkdownText = memo(function MarkdownText({ text, onOpenExternal }: {
   readonly text: string
   readonly onOpenExternal?: (url: string) => void
 }): ReactNode {
-  return <ReactMarkdown
-    remarkPlugins={[remarkGfm]}
-    // T7: fenced code blocks get hljs token spans (registered languages only — no
-    // auto-detection, so a code fence never invents a language claim). The `pre` override
-    // below still wraps the result, so copy keeps the raw text.
-    // T11: `rehypeCitations` must run after highlight (order is irrelevant between them, but it
-    // only inspects top-level blocks — no code path inside `pre` can introduce a link).
-    rehypePlugins={[rehypeSageHighlight, rehypeCitations]}
-    components={{
-      a: ({ children, href }) => (onOpenExternal === undefined || typeof href !== 'string' || href === ''
+  const components = useMemo(() => ({
+    a: ({ children, href }: { readonly children?: ReactNode; readonly href?: string }) => (
+      onOpenExternal === undefined || typeof href !== 'string' || href === ''
         ? <span className="md-link">{children}</span>
-        : <button type="button" className="md-link md-link-button" onClick={() => { onOpenExternal(href) }}>{children}</button>),
-      'cite-strip': (props: { readonly 'data-cites'?: string | undefined }) => <CiteStrip data-cites={props['data-cites']} onOpenExternal={onOpenExternal} />,
-      table: ({ children }) => <div className="md-table-wrap"><table>{children}</table></div>,
-      pre: ({ children }) => <CodeBlockPre>{children}</CodeBlockPre>,
-    } as Components & Record<'cite-strip', (props: { readonly 'data-cites'?: string | undefined }) => ReactNode>}
+        : <button type="button" className="md-link md-link-button" onClick={() => { onOpenExternal(href) }}>{children}</button>
+    ),
+    'cite-strip': (props: { readonly 'data-cites'?: string | undefined }) => <CiteStrip data-cites={props['data-cites']} onOpenExternal={onOpenExternal} />,
+    table: ({ children }: { readonly children?: ReactNode }) => <div className="md-table-wrap"><table>{children}</table></div>,
+    pre: ({ children }: { readonly children?: ReactNode }) => <CodeBlockPre>{children}</CodeBlockPre>,
+  }) as Components & Record<'cite-strip', (props: { readonly 'data-cites'?: string | undefined }) => ReactNode>, [onOpenExternal])
+
+  return <ReactMarkdown
+    remarkPlugins={REMARK_PLUGINS}
+    rehypePlugins={REHYPE_PLUGINS}
+    components={components}
   >{text}</ReactMarkdown>
-}
+})

@@ -37,7 +37,13 @@ export function serveDesktopDocument(request: Request): Response | null {
     // Only build-sealed bytes are reachable; request paths never become filesystem paths.
     const bytes = Buffer.from(SAGE_EXPERT_AVATARS[url.pathname]!, 'base64')
     return new Response(request.method === 'HEAD' ? null : bytes, {
-      headers: { ...headers, 'content-type': 'image/webp', 'content-length': String(bytes.length), 'x-content-type-options': 'nosniff' },
+      headers: {
+        ...headers,
+        'content-type': 'image/webp',
+        'content-length': String(bytes.length),
+        'x-content-type-options': 'nosniff',
+        'cache-control': 'public, max-age=31536000, immutable',
+      },
     })
   }
   if (url.pathname.startsWith('/assets/fonts/') && Object.hasOwn(SAGE_FONT_FILES, url.pathname)) {
