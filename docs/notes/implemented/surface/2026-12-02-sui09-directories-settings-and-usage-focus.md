@@ -10,7 +10,7 @@ updated: 2026-12-02
 # SUI-09 Zone 3 能力目录统一与 Zone 4 设置 3+1 及用量聚焦实施记录
 
 - 对应决策：[ADR-0596](../../../adr/ADR-0596.md)（落实 [ADR-0589](../../../adr/ADR-0589.md) Zone 3/4；延续 [ADR-0595](../../../adr/ADR-0595.md)）
-- 对应票据：[静态页面 UI/UX 优化票据](../../../plans/2026-12-01-static-shell-uiux-mece-upgrade-tickets.md)（`SUI-09`）
+- 对应票据：`静态页面 UI/UX 优化票据`（已归档）（`SUI-09`）
 
 ## Problem
 

@@ -7,8 +7,8 @@ description: O12 执行记录工作面的视觉验收记录，涵盖真实运行
 
 - 证据：实时会话 `session-5f88ad00…`，真实回合 `completed` / 6290ms
 - 截图：`assets/sage-reference/screenshots/2026-10-27-o12-va/`
-- 前置：[会话面为什么没接线](../process/2026-10-27-session-surface-activation-prerequisite.md)
-- 分流：[B 档真机取证](../process/2026-10-27-b-tier-live-evidence.md)
+- 前置：`会话面为什么没接线`（已归档）
+- 分流：`B 档真机取证`（已归档）
 
 ## 采集条件
 

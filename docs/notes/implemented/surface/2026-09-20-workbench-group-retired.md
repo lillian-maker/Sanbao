@@ -4,7 +4,7 @@
 - 状态：implemented
 - 对应 ADR：[ADR-0125](../../../adr/ADR-0125.md)（修订节，修订其 D4）、[ADR-0079](../../../adr/ADR-0079.md)（行轴契约）、[ADR-0009](../../../adr/ADR-0009.md)（一份事实一个家）
 - 涉及包：`shared/client/sidebar-entry-core.ts`（含 newapp / role-matrix / right-sidebar 三份生成副本）、`packages/surfaces/dsh-role-matrix-local`、`packages/surfaces/dsh-skill-center-local`（文案残留清理）
-- 前置记录：[2026-09-18-workbench-collapsible-group](2026-09-18-workbench-collapsible-group.md)（折叠组的落地记录，本条退役它）、[2026-09-19-workbench-group-livelock-boot-blackout](2026-09-19-workbench-group-livelock-boot-blackout.md)（收养链竞态的根治记录）
+- 前置记录：`2026-09-18-workbench-collapsible-group`（已归档）（折叠组的落地记录，本条退役它）、[2026-09-19-workbench-group-livelock-boot-blackout](2026-09-19-workbench-group-livelock-boot-blackout.md)（收养链竞态的根治记录）
 
 ## Problem
 

@@ -13,7 +13,7 @@ source: human+ai
 # inspectPlainRecord 归一记录
 
 - 决策：[ADR-0568](../../../adr/ADR-0568.md)
-- 治理计划：[架构降熵治理计划](../../../plans/2026-11-29-architecture-entropy-governance-plan.md)（G-04）
+- 治理计划：`架构降熵治理计划`（已归档）（G-04）
 
 ## Problem
 

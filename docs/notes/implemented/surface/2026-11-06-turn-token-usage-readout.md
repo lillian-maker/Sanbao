@@ -15,7 +15,7 @@ source: human+ai
 - 日期：2026-11-06
 - 决策依据：[ADR-0439](../../../adr/ADR-0439.md) D1–D7
 - 前序：[B2 Note](2026-11-06-figma-final-b2-notifications-usage.md)（`usage` 三态投影、未决「真实用量 provider 仍未接」）
-- 方案依据：[凭据与 Provider 设计](../../../specs/2026-11-06-model-credential-provider-access-design.md) 6.9.4
+- 方案依据：`凭据与 Provider 设计`（已归档） 6.9.4
 
 ## Problem
 

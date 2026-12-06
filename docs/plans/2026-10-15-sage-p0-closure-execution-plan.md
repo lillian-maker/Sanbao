@@ -12,8 +12,8 @@ source: human+ai
 
 # Sage P0 收口执行计划
 
-- 上游计划：[P0 执行计划](2026-10-14-sage-ai-session-and-rea-p0-plan.md)
-- 上游 tickets：[P0 tickets](2026-10-14-sage-ai-session-and-rea-p0-tickets.md)
+- 上游计划：`P0 执行计划`（已归档）
+- 上游 tickets：`P0 tickets`（已归档）
 - 根因审计：[P0 首条 AI 会话审计](../notes/implemented/process/2026-10-14-sage-p0-first-vertical-audit.md)
 - 主决策：[ADR-0347](../adr/ADR-0347.md)（P0 主线）、[ADR-0348](../adr/ADR-0348.md)（matter link + A2 idle send）、[ADR-0349](../adr/ADR-0349.md)（durable turn closure）
 - 本计划的来源：2026-10-15 一次只读多智能体分区深读（7 个分析面 + 1 次综合），每条事实带 file:line。原始分析产物在会话 transcript，不入库。
@@ -300,8 +300,8 @@ pnpm run gate:full
 
 ## References
 
-- [P0 执行计划](2026-10-14-sage-ai-session-and-rea-p0-plan.md)
-- [P0 tickets](2026-10-14-sage-ai-session-and-rea-p0-tickets.md)
+- `P0 执行计划`（已归档）
+- `P0 tickets`（已归档）
 - [P0 审计](../notes/implemented/process/2026-10-14-sage-p0-first-vertical-audit.md)
 - [ADR-0347](../adr/ADR-0347.md)、[ADR-0348](../adr/ADR-0348.md)、[ADR-0349](../adr/ADR-0349.md)
 - [ADR-0188](../adr/ADR-0188.md)（organization policy provider）

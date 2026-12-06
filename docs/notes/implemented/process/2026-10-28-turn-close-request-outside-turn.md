@@ -8,7 +8,7 @@ description: 未收口 attempt 的根因——hasMatchingTurn 只在 turn/start.
 - 症状：`refused / protected-effect-unavailable`，探针 `stage: persistence`；该 matter 此后永久不可发送
 - 定位手段：`SAGE_TURN_CLOSE_PROBE=1`（本轮临时加的探针，7 处 return + 一次深扫）
 - 代码：`apps/sage-shell/src/main/session-turn-close.ts` 的 `hasMatchingTurn`
-- 前置记录：[未收口的 attempt 永久锁住 matter](2026-10-28-stuck-attempt-locks-matter.md)（那篇停在「未定位」，本篇补上根因）
+- 前置记录：`未收口的 attempt 永久锁住 matter`（已归档）（那篇停在「未定位」，本篇补上根因）
 
 ## 根因（已实测确认，非推断）
 

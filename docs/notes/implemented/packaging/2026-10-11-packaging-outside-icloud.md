@@ -32,7 +32,7 @@
 - **assemble**：EXIT=0 → `~/.sage-packaging/staging/Sage.app`（29,911 文件参与签名巡检）。
 - **sign-local**：EXIT=0——临时 Sage 身份（SecurityAgent 信任增/移两弹窗均经用户批准）、`signer verified`（certificate sha256:ad7ae138…）、信任与临时钥匙串已移除。修复前一处遗漏站点（write-signing-receipt 白名单）被本链暴露并修掉。
 - **dmg**：EXIT=0 → `Sage-0.1.0-internal-arm64.dmg`，**sha256 `052c3970bdf53e99…`**（完整值见入仓证据）。
-- **acceptance（DMG-06 v3）**：`sage.packaged-acceptance.v1 passed=true`（fresh-root 首启 + same-root restart + 六截图 + detach/cleanup 全绿）；脱敏读数入仓 [evidence](evidence/2026-10-11-dmg06-v3-acceptance-result.json)。
+- **acceptance（DMG-06 v3）**：`sage.packaged-acceptance.v1 passed=true`（fresh-root 首启 + same-root restart + 六截图 + detach/cleanup 全绿）；脱敏读数入仓 `evidence`（已归档）。
 - **producer 合同测试**：3/3 PASS（含 bundled-profile install/reuse 合同）。
 - **门禁**：`pnpm run gate` **32/32（objects 319/319，exit 0）**；首跑 31/32 为 `business-matter-event-store-process` 进程类时序红（验收重负载后立即跑门禁；隔离复跑 20/20 绿 + 复跑门禁全绿）——非本刀回归。（首跑另指出 ADR-0292 未入索引——已补。）
 - 未运行：会话流干跑（设计见 ADR-0292 D3；A 版与既有 unavailable-first 证据重叠、B 版被登录阻塞——独立成刀）；真实模型调用。

@@ -17,7 +17,7 @@ source: human+ai
 - 页面／画板唯一清单：[surface-map](../specs/2026-11-26-billing-accounts-desktop-surface-map.json)。
 - 原型冻结：`lillian-maker/Sage-2.0@aecc23cbe39d7fb6e8e64454ac7a3592fa9e93f7`。只读源，不整分支覆盖当前账号分支或生产镜像。
 - Sage基线：`6a519dc3add990429eda88844a3f0303611a0ed9`；账号分支基线：Sage-2.0 `ce7bc0ceed944b324e962bce80c6085f5ab0b6db`。开票时重新核对，不依赖旧dirty候选。
-- 初次授权只形成文档；后续BR-01～02执行边界保留在[R0受控loop](2026-11-26-billing-accounts-r0-loop.md)。其提交/推送已经单独授权完成。本次追加授权仅为BR-03前置核对与拆票，不含产品实施、实验、Keychain、迁移、生产、付费、发布或再次提交/推送。
+- 初次授权只形成文档；后续BR-01～02执行边界保留在`R0受控loop`（已归档）。其提交/推送已经单独授权完成。本次追加授权仅为BR-03前置核对与拆票，不含产品实施、实验、Keychain、迁移、生产、付费、发布或再次提交/推送。
 
 ## 0. 每票通用合同
 
@@ -100,7 +100,7 @@ source: human+ai
 - **第三批（展示族，2026-11-27）**：新增`P/display.tsx`（Card、CardHeader、PageHeader、InlineNotice、CountBadge、Kbd）。Card复用现有`.sg-card`，`flush`供带CardHeader的卡片贴边；PageHeader标题用DESIGN.md的20px页标题级；通知error为alert、其余为status。
 - **合并证据**：定向`node scripts/test.mjs run test/product-app/desktop-ui-primitives.spec.tsx test/product-app/desktop-design-scale.spec.ts test/theme-tokens.spec.ts --maxWorkers=3`为33/33通过；三轮`pnpm run gate`均退出0，最终为63/63、objects 1256/1256、skipped=0（仅full/strict的`sage-release-worktree-clean`、`sage-idle-render`未覆盖）。这些是组件级证据，不是BR-04完成证据。
 - **未完成**：Avatar、BackLink、IconTile、Menu、PersonRow、SearchField、StatusDot、StepMarker、Tabs、Tag、ActionBar及AppSidebar/Composer等页面专属组件尚未映射迁入；light/dark×880/1024/1280/1440浏览器样本已完成。未迁入组件由后续消费票按实际依赖择取，不再计入本票分母。
-- **验收结果（2026-11-27）**：[组件样本证据](../evidence/2026-11-27-br04-component-gallery.json)。同一Electron 43.3.0渲染真实组件与CSS：light/dark×880/1024/1280/1440共8组，`scrollWidth`等于视口宽、零越界元素、组件计数一致、双主题背景分别为`rgb(255,255,255)`与`rgb(15,21,28)`；880与1440双主题已目视检查，动作按钮换行缺陷已修正。定向测试33/33，完整quick门禁63/63。截图与可重放HTML保存在`assets/sage-reference/screenshots/2026-11-27-br04-component-gallery/`。
+- **验收结果（2026-11-27）**：`组件样本证据`（已归档）。同一Electron 43.3.0渲染真实组件与CSS：light/dark×880/1024/1280/1440共8组，`scrollWidth`等于视口宽、零越界元素、组件计数一致、双主题背景分别为`rgb(255,255,255)`与`rgb(15,21,28)`；880与1440双主题已目视检查，动作按钮换行缺陷已修正。定向测试33/33，完整quick门禁63/63。截图与可重放HTML保存在`assets/sage-reference/screenshots/2026-11-27-br04-component-gallery/`。
 - **预算裁决（2026-11-27）**：用户回复“放宽预算”。按[ADR-0544](../adr/ADR-0544.md)将DESIGN.md包体预算由5,400,000上调至5,410,000字节，并新增`build-renderer.mjs`构建期硬校验。实际产物5,404,302字节，余量5,698；去掉新样式表的同批基线为5,395,864，新增净增8,438。超限不再依赖人工读数；后续上调须新增ADR。BR-04按新预算完成。
 
 ### BR-05 · 壳导航与全局搜索
@@ -373,7 +373,7 @@ source: human+ai
 - **任务**：明确旧style与新五风格/明暗/density映射；预览和保存分开；保留高级字体/宽度；窄窗换列与冷启动水合。
 - **Red → Green**：点击已选卡强制离开设置、旧偏好丢失为Red；保存后重启一致、取消不保存、880宽无碎列与200%缩放可操作。
 - **停止／回退**：映射不可逆需兼容字段或迁移，不默改旧风格；不云同步设备偏好。
-- **实现与证据（2026-11-27）**：外观页改为五张原型风格卡（商务·稳重／新锐·电光／时尚·编辑／舒适·易读／极简·专注）＋三档外观模式＋密度分段；点击卡片只预览，不离开设置；新增「取消预览」还原权威快照且不发POST；旧`style=dark`按标准风格＋深色模式显示，保存前不改写存储值。保留语言、字体、宽度、终端、文件图标与图标外观六个原生select。880宽两列、无横向溢出；440宽（200%等效）单列、设置导航改为静态、无溢出。预算按[ADR-0545](../adr/ADR-0545.md)上调至5,420,000字节；BR-40提交树实际5,413,180，余量6,820，含未提交BR-41的工作树读数5,415,444、余量4,556。定向18/18、页面与外观110/110；含BR-41的工作树全量非Electron 4030通过／1跳过、`tsc --noEmit`通过、quick gate 63/63（objects 1256/1256）；BR-40提交树另跑typecheck、构建与143项定向测试。证据：[BR-40记录](../evidence/2026-11-27-br40-appearance.json)。
+- **实现与证据（2026-11-27）**：外观页改为五张原型风格卡（商务·稳重／新锐·电光／时尚·编辑／舒适·易读／极简·专注）＋三档外观模式＋密度分段；点击卡片只预览，不离开设置；新增「取消预览」还原权威快照且不发POST；旧`style=dark`按标准风格＋深色模式显示，保存前不改写存储值。保留语言、字体、宽度、终端、文件图标与图标外观六个原生select。880宽两列、无横向溢出；440宽（200%等效）单列、设置导航改为静态、无溢出。预算按[ADR-0545](../adr/ADR-0545.md)上调至5,420,000字节；BR-40提交树实际5,413,180，余量6,820，含未提交BR-41的工作树读数5,415,444、余量4,556。定向18/18、页面与外观110/110；含BR-41的工作树全量非Electron 4030通过／1跳过、`tsc --noEmit`通过、quick gate 63/63（objects 1256/1256）；BR-40提交树另跑typecheck、构建与143项定向测试。证据：`BR-40记录`（已归档）。
 - **边界**：窗口检查使用开发态Electron，不是签名打包App；打包首启探针已同步新控件但本票未运行；密度保留既有舒适／紧凑，未新增跟随风格值；保存／重启一致由controller单测与权威回读覆盖。
 
 ### BR-41 · 快捷键显示与编辑
@@ -382,7 +382,7 @@ source: human+ai
 - **任务**：显示/编辑/派发同源；保留冲突检查和恢复；测试IME组字、输入焦点和平台修饰键。
 - **Red → Green**：保存成功实际不生效为Red；修改后实际键盘动作匹配，冲突被拒，IME不误发送。
 - **停止／回退**：不复制静态禁用清单；未知原生快捷键不凭记忆登记。
-- **实现与证据（2026-11-27）**：快捷键页按frame 675:2重建为全局／输入框／任务／收件四组15行，默认键用BR-04 `Kbd`。`P/settings-observed.ts`的同一行`command`表同时供显示与`P/page.tsx`派发；只有真实派发命令（新任务／搜索／显示隐藏侧栏／打开设置／查看快捷键／切换编排视图／发送任务）可录制，其余只读显示「内置」。冲突保存不再先写本地；`恢复默认`走`saveShortcuts([])`；录制器与全局派发都跳过IME组字；`发送任务`沿用composer偏好并兼容旧`发送消息`标签。定向101/101、设置族348/348、全量非Electron 4027通过／1跳过、`tsc --noEmit`通过、quick gate 63/63（objects 1256/1256）。证据：[BR-41记录](../evidence/2026-11-27-br41-shortcuts-single-source.json)。
+- **实现与证据（2026-11-27）**：快捷键页按frame 675:2重建为全局／输入框／任务／收件四组15行，默认键用BR-04 `Kbd`。`P/settings-observed.ts`的同一行`command`表同时供显示与`P/page.tsx`派发；只有真实派发命令（新任务／搜索／显示隐藏侧栏／打开设置／查看快捷键／切换编排视图／发送任务）可录制，其余只读显示「内置」。冲突保存不再先写本地；`恢复默认`走`saveShortcuts([])`；录制器与全局派发都跳过IME组字；`发送任务`沿用composer偏好并兼容旧`发送消息`标签。定向101/101、设置族348/348、全量非Electron 4027通过／1跳过、`tsc --noEmit`通过、quick gate 63/63（objects 1256/1256）。证据：`BR-41记录`（已归档）。
 - **边界**：未跑Electron原生键盘；IME、修饰键、冲突与恢复由jsdom覆盖。页面不在启动时预取设置；保存后同一controller立即可派发，冷启动首次打开快捷键页前不加载自定义绑定。原型原文标注「自定义快捷键暂未开放」；本票按票据要求仅对真实派发命令开放编辑。
 
 ### BR-42 · 记忆治理呈现
@@ -467,7 +467,7 @@ source: human+ai
 - **任务**：在隔离IdP登记最小商务权限及测试用户的显式授权，不批量扩大现有用户权限；更新对应Native授权请求和packaged配置，区分隔离issuer/resource/client；保留现有OIDC和refresh scope，对旧token缺权限提示重新授权而非假补scope；冻结App通过系统浏览器登录，main验签后核对资源aud与实际商务scope，再验证refresh后的权限。
 - **Red → Green**：只有服务端scope校验、只改env未进包、缺权限旧token仍当可用、用伪造token替代签发均为Red；已获授权和未获授权测试用户的真实Native签发正反例及refresh均符合最小权限合同，非敏感配置可重建，凭据不出main才Green。完整资源调用由BR-26验证。
 - **停止／回退**：隔离IdP或打包配置修改未获授权、权限模型未定即blocked；不删除scope校验求绿，不启用Google或修改生产Logto；回退精确配置并撤销本票测试授权/会话，不牵连既有用户。
-- **实现与证据（2026-11-27）**：隔离staging tenant登记`desktop.commerce.read`，创建`Sage desktop commerce reader`角色并只分配给staging测试用户；测试用户真实Native授权码＋PKCE正例签发`aud=https://api.staging.sagegogo.com`、`scope=desktop.commerce.read`，refresh grant同样携带；撤销角色后同一冻结App登录被拒，界面显示「登录未受理：需要先登录」，本地状态不变。`M/oidc-adapter.ts`补齐access token的非OIDC scope全量校验：缺scope登录返回`login-scope-missing`，refresh缺scope返回`identity-refresh-rejected`；定向30/30、OIDC与身份全量122/122通过，`tsc --noEmit`通过。冻结App `packaging-sage/staging/br52b/Sage.app`（0.2.2/1 arm64，Developer ID，internal，未公证，source 8a4fbf09＋dirty）通过系统浏览器登录并显示已登录。角色、API resource token TTL（临时60s，已恢复3600）与App会话已回收。证据：[BR-52记录](../evidence/2026-11-27-br52-isolated-idp-native-scope.json)。
+- **实现与证据（2026-11-27）**：隔离staging tenant登记`desktop.commerce.read`，创建`Sage desktop commerce reader`角色并只分配给staging测试用户；测试用户真实Native授权码＋PKCE正例签发`aud=https://api.staging.sagegogo.com`、`scope=desktop.commerce.read`，refresh grant同样携带；撤销角色后同一冻结App登录被拒，界面显示「登录未受理：需要先登录」，本地状态不变。`M/oidc-adapter.ts`补齐access token的非OIDC scope全量校验：缺scope登录返回`login-scope-missing`，refresh缺scope返回`identity-refresh-rejected`；定向30/30、OIDC与身份全量122/122通过，`tsc --noEmit`通过。冻结App `packaging-sage/staging/br52b/Sage.app`（0.2.2/1 arm64，Developer ID，internal，未公证，source 8a4fbf09＋dirty）通过系统浏览器登录并显示已登录。角色、API resource token TTL（临时60s，已恢复3600）与App会话已回收。证据：`BR-52记录`（已归档）。
 - **边界**：App级刷新计时器未走到——vault会话过期以ID token 1h为锚，短access token TTL只用于协议探针；refresh权限由真实IdP refresh grant与adapter单测覆盖，不宣称App UI过期演练。冻结App为脏工作树构建、internal签名，不是公开发布证据。
 
 ### BR-53 · App首登商务建档与返回恢复
@@ -484,7 +484,7 @@ source: human+ai
 - 企业成员、部门、额度、策略、离职只保留后续复用线索，不在R0–R4实现。需要官网入口时也先核对线上能力，不从原型推断已部署。
 - 暂缓页不得偷偷用本机policy填云角色；公开分享、AI头像、未接入SSO等子能力服从规格的隐藏／不可用规则。
 - 新根归属机制、托管规则若需要进一步裁决，只阻塞依赖它的票。不得把问题甩给用户查源码或用空配置冒充完成。
-- G6生产观察窗、G7清退、SMS、DMG promote、安装和生产回滚仍归[账号统一票据](2026-11-25-account-unification-logto-tickets.md)，本计划不改变它们的状态。
+- G6生产观察窗、G7清退、SMS、DMG promote、安装和生产回滚仍归`账号统一票据`（已归档），本计划不改变它们的状态。
 
 ## 11. 认领与完成记录
 

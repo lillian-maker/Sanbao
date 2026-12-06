@@ -12,7 +12,7 @@ source: human+ai
 
 # 0.2.0-rc.2 声明行发射器、只读工具层下沉、会话 agentPreset 绑定与四席试点技能闭合
 
-对应决策：[ADR-0432](../../../adr/ADR-0432.md) · 关联前序：[ADR-0431](../../../adr/ADR-0431.md) · 执行票据：[2026-11-05-cr-sb-003-004-execution-tickets.md](../../../plans/2026-11-05-cr-sb-003-004-execution-tickets.md)
+对应决策：[ADR-0432](../../../adr/ADR-0432.md) · 关联前序：[ADR-0431](../../../adr/ADR-0431.md) · 执行票据：`2026-11-05-cr-sb-003-004-execution-tickets.md`（已归档）
 
 ## Problem
 

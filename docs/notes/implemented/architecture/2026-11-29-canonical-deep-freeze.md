@@ -13,7 +13,7 @@ source: human+ai
 # freezeDeep 规范实现归一记录
 
 - 决策：[ADR-0558](../../../adr/ADR-0558.md)
-- 治理计划：[架构降熵治理计划](../../../plans/2026-11-29-architecture-entropy-governance-plan.md)
+- 治理计划：`架构降熵治理计划`（已归档）
 
 ## Problem
 

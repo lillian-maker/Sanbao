@@ -15,8 +15,8 @@ source: human+ai
 # Chat 呈现契约修正实施记录
 
 - 决策：[ADR-0611](../../../adr/ADR-0611.md)。
-- 规范：[Chat 规格 §3.2](../../../specs/2026-11-30-chat-ui-ux-dynamic-surface-spec.md#32-三级视觉层级与卡片配方)。
-- 票据：[GUI-05-A/B](../../../plans/2026-11-30-chat-ui-ux-dynamic-surface-tickets.md#gui-05-ab--当前主题下-chat-呈现契约修正)。
+- 规范：`Chat 规格 §3.2`（已归档）。
+- 票据：`GUI-05-A/B`（已归档）。
 - 基线 HEAD：`b2561211789af9466484b25f1a08f379a310f44f`。本次证据来自未提交工作树，不等于该 HEAD 的已提交内容。
 
 ## Problem

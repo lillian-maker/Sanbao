@@ -15,8 +15,8 @@ source: human+ai
 - 日期：2026-12-06
 - 状态：proposed（交接与盘点完成；未执行重打包、未改产品代码）。
 - 决策：[ADR-0626](../../../adr/ADR-0626.md)
-- 规格：[MCP 连接器生产可用性规格](../../../specs/2026-12-06-mcp-connector-prod-readiness-spec.md)
-- 方案：[MCP 连接器生产可用性方案](../../../plans/2026-12-06-mcp-connector-prod-readiness-plan.md)
+- 规格：`MCP 连接器生产可用性规格`（已归档）
+- 方案：`MCP 连接器生产可用性方案`（已归档）
 - 票据：[执行票据](../../../plans/2026-12-06-mcp-connector-prod-readiness-tickets.md)
 - 本会话已停止的后台任务：staging Sage.app 实例、Logto 管理台 SSH 隧道、eGo 浏览器任务空间。
 
@@ -40,7 +40,7 @@ source: human+ai
 
 接手者按以下顺序推进，且把本记录当作**索引**而不是第二份决策：
 
-1. 先读 [ADR-0626](../../../adr/ADR-0626.md) 与[规格](../../../specs/2026-12-06-mcp-connector-prod-readiness-spec.md)，确认 D1–D6。
+1. 先读 [ADR-0626](../../../adr/ADR-0626.md) 与`规格`（已归档），确认 D1–D6。
 2. 未获用户明确确认前，只做只读核实；MCP-PROD-01/02 的代码修改需用户明确确认。不打包、不公证、不替换 `/Applications/Sage.app`、不写日常根。
 3. 重打包前先解决合并顺序：构建提交必须最终留在 `main` 历史内（ADR-0624 的快进约束与 `sage-release-evidence` 的祖先断言）。ADR-0624 的目标写的是 `main` 快进到 `1f71cccdd`，而当前分支 tip 是 `bd0d1683c`；在该目标被用户或方案所有者重定前，MCP-PROD-03 保持 blocked。
 4. 打包验收必须同时覆盖 E2（产物文件）、E3（日常根挂载）、E4（真实回合与审批两态）。

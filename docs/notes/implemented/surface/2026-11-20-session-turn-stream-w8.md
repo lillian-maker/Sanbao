@@ -11,7 +11,7 @@ author: devin
 # 会话 turn 流投影与消息流重构 W8
 
 - ADR：[ADR-0513](../../../adr/ADR-0513.md)
-- 计划：[2026-11-20-sage-desktop-uiux-deep-optimization.md](../../../plans/2026-11-20-sage-desktop-uiux-deep-optimization.md) W1 未做清单
+- 计划：`2026-11-20-sage-desktop-uiux-deep-optimization.md`（已归档） W1 未做清单
 
 ## Problem
 

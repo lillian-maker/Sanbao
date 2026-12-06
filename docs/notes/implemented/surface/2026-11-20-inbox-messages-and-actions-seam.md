@@ -40,4 +40,4 @@ W7 对账登记 4 条 `backend-wired / renderer-unconsumed` route 记录需要�
 
 - [ADR-0512](../../../adr/ADR-0512.md)
 - [ADR-0511](../../../adr/ADR-0511.md)、[ADR-0224](../../../adr/ADR-0224.md)
-- [页面×状态总账](../../../specs/2026-11-20-sage-page-state-ledger.md)
+- `页面×状态总账`（已归档）

@@ -13,7 +13,7 @@ source: human+ai
 # 首用 Matter link 受控写入与独立读取授权
 
 - 决策：[ADR-0348](../../../adr/ADR-0348.md)
-- 主线：[P0 tickets](../../../plans/2026-10-14-sage-ai-session-and-rea-p0-tickets.md#p0-4--matter-linkdefaultclear-default-与选择)
+- 主线：`P0 tickets`（已归档）
 
 ## Problem
 

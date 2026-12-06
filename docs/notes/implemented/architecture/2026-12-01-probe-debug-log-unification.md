@@ -15,7 +15,7 @@ adr: ADR-0584
 
 - 对应决策：[ADR-0584](../../../adr/ADR-0584.md)
 - 前置账本：[ADR-0583](../../../adr/ADR-0583.md)
-- 治理总纲：[Sage 架构降熵治理计划](../../../plans/2026-11-29-architecture-entropy-governance-plan.md)
+- 治理总纲：`Sage 架构降熵治理计划`（已归档）
 
 ## Problem
 

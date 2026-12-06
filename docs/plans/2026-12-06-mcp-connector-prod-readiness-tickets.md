@@ -13,9 +13,9 @@ source: human+ai
 # MCP 连接器生产可用性执行票据
 
 - 日期：2026-12-06
-- 状态：in_progress（`MCP-PROD-01`–`07`、`09`–`10` 已完成，[0.2.4 打包 MCP 验收证据](../evidence/2026-12-06-mcp-prod-04-05-06-packaged-0.2.4.json)；`MCP-PROD-08` 本地修复与门禁已通过，待推送 `origin/main` 后观测远端 `macos-15` CI）。
-- 规格面：[MCP 连接器生产可用性规格](../specs/2026-12-06-mcp-connector-prod-readiness-spec.md)（下文简称「规格 §x」）。
-- 方案面：[MCP 连接器生产可用性方案](2026-12-06-mcp-connector-prod-readiness-plan.md)（下文简称「方案 §x」）。
+- 状态：in_progress（`MCP-PROD-01`–`07`、`09`–`10` 已完成，`0.2.4 打包 MCP 验收证据`（已归档）；`MCP-PROD-08` 本地修复与门禁已通过，待推送 `origin/main` 后观测远端 `macos-15` CI）。
+- 规格面：`MCP 连接器生产可用性规格`（已归档）（下文简称「规格 §x」）。
+- 方案面：`MCP 连接器生产可用性方案`（已归档）（下文简称「方案 §x」）。
 - 决策面：[ADR-0626](../adr/ADR-0626.md)、[ADR-0627](../adr/ADR-0627.md)。
 
 > 本票据集不进 BR-01–78 台账：`scripts/gates/billing-desktop-reuse-admission.mjs:85` 把两张台账的 `### BR-NN ·` 块钉为 BR-01–78 连续唯一。本文件只用 `MCP-PROD-NN`。
@@ -132,13 +132,13 @@ source: human+ai
 
 - **事实**：
   1. `/.sage/extensions/mcp` 不在 identity-exempt 精确集合内；生产 release 保存 MCP 需 fresh signed-in。
-  2. 此前在 `sage-desktop` 生产登录观测到「绑定手机」强制步骤；2026-11-26 G6 Note 写 SMS 未配，而 [2026-12-05 复盘](../notes/implemented/process/2026-12-05-release-and-site-retrospective.md) 记录了短信 webhook 与腾讯短信模板，存在文档矛盾。
+  2. 此前在 `sage-desktop` 生产登录观测到「绑定手机」强制步骤；2026-11-26 G6 Note 写 SMS 未配，而 `2026-12-05 复盘`（已归档） 记录了短信 webhook 与腾讯短信模板，存在文档矛盾。
   3. DEF-AUTH-01 修复 `1228b47f7` 已进入 `0.2.4`（`fa82b7623`）。
   4. token vault 内存态：重启即 signed-out，是既有取舍，不是回归。
 - **已执行与结论（2026-12-06，done）**：
   1. 只读查询 `https://auth.sagegogo.com/api/.well-known/sign-in-exp` 证实：`signUp.secondaryIdentifiers` 为 `[{"identifier":"phone","verify":true}]`，`signIn.methods` 包含 `phone`（验证码）、`email`、`username`，`forgotPassword.phone` 为 `true`。强制「绑定手机」来自 **Logto 生产 Sign-in Experience**，不是官网 account center；已完成绑定或有效会话的账号（本次 `0.2.4` 实机登录）跳过该步。
-  2. 按用户裁决保持生产 Logto 配置不变；上述实测结论与 2026-12-05 SMS 状态已回写 [账号统一票据](2026-11-25-account-unification-logto-tickets.md#6a-g3-sms--腾讯云短信连接器2026-12-06-现场核实已生效) 与 [G6 安全记录](../notes/implemented/security/2026-11-26-g6-production-logto-core.md)，未写入 MCP 规格。
-  3. [DEF-AUTH-01](2026-12-04-login-state-not-pushed-ticket.md#resolution2026-12-06024-打包正向已验收) 已补充 `0.2.4` 打包正向 `Resolution`（自动离开 `S001`，`auth.status: "signed-in"`）；未运行的 dev 与登录失败负例分支已如实划界，票面保持 `review`。
+  2. 按用户裁决保持生产 Logto 配置不变；上述实测结论与 2026-12-05 SMS 状态已回写 `账号统一票据`（已归档） 与 `G6 安全记录`（已归档），未写入 MCP 规格。
+  3. `DEF-AUTH-01`（已归档） 已补充 `0.2.4` 打包正向 `Resolution`（自动离开 `S001`，`auth.status: "signed-in"`）；未运行的 dev 与登录失败负例分支已如实划界，票面保持 `review`。
 
 ## MCP-PROD-10 · 凭据托管与日常根清洁
 

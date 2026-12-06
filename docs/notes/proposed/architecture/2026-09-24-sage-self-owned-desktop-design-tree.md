@@ -39,7 +39,7 @@
 ## Consequences
 
 - 后续方案必须以 Sage Shell、Capability Adapter、Harness Capability Runtime 和原型契约四个边界描述责任，不能再将“换皮”和“自有桌面产品”混称。
-- 实施必须遵循 [完整执行方案](../../../plans/2026-09-24-sage-self-owned-desktop-execution-plan.md) 的分期、数据隔离、资产来源和删除门；每一代码批都先更新 Birdview 的文件级范围并取得确认。
+- 实施必须遵循 `完整执行方案`（已归档） 的分期、数据隔离、资产来源和删除门；每一代码批都先更新 Birdview 的文件级范围并取得确认。
 - P0-1 的实际边界是 `apps/lute-shell/` → `apps/sage-shell/`、壳内 package / 可见诊断命名和仓库守卫同步；它刻意保留 `lute-shell` profile、`lute-host`、`LUTE_SHELL_*` 与 `DSH_HOME`，等待 P0-3 以复制、校验和回滚方式迁移。源码目录完成不证明 Sage 数据隔离、Sage renderer 或 Sage.app 已完成。
 - Bundle ID 的精确反向域名、Apple Team / Developer ID 和公开资产权属仍是 P1 发布输入，不得由实现者臆定。
 - 本记录不能作为“已完成 Sage.app”、资料导入或可分发发布物的证据；P0-1 / P0-2 的代码与门禁迁移证据由执行方案和 Birdview 事件保存，且不替代隔离运行时验收。

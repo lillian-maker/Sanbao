@@ -3,7 +3,7 @@
 - 日期：2026-09-30
 - 状态：WT-02D.0-ARCH revision 37 已确认并落档；源码、测试与运行时接线尚未实施
 - 决策：[ADR-0174](../../../adr/ADR-0174.md)
-- 相关：[Sage UI 一致性合同](../../../specs/2026-09-27-sanbao-to-sage-ui-consistency-contract.md)、[BusinessMatter 合同](../../../specs/2026-09-24-businessmatter-contract.md)、[ADR-0163](../../../adr/ADR-0163.md)、[ADR-0165](../../../adr/ADR-0165.md)、[ADR-0171](../../../adr/ADR-0171.md)、[ADR-0173](../../../adr/ADR-0173.md)
+- 相关：[Sage UI 一致性合同](../../../specs/2026-09-27-sanbao-to-sage-ui-consistency-contract.md)、`BusinessMatter 合同`（已归档）、[ADR-0163](../../../adr/ADR-0163.md)、[ADR-0165](../../../adr/ADR-0165.md)、[ADR-0171](../../../adr/ADR-0171.md)、[ADR-0173](../../../adr/ADR-0173.md)
 
 ## Problem
 

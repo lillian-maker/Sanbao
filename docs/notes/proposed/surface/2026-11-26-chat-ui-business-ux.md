@@ -15,9 +15,9 @@ source: human+ai
 - 日期：2026-11-26
 - 状态：proposed（决策已接受，实施未开始）
 - 决策记录：[ADR-0546](../../../adr/ADR-0546.md)
-- 规格：[会话层业务化改版规格](../../../specs/2026-11-26-chat-ui-business-ux-spec.md)
-- 方案：[改版方案](../../../plans/2026-11-26-chat-ui-business-ux-plan.md)
-- 票据：[执行票据](../../../plans/2026-11-26-chat-ui-business-ux-tickets.md)
+- 规格：`会话层业务化改版规格`（已归档）
+- 方案：`改版方案`（已归档）
+- 票据：`执行票据`（已归档）
 
 ## Problem
 

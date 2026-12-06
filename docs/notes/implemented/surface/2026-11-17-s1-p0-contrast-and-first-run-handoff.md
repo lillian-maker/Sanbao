@@ -15,7 +15,7 @@ source: human+ai
 - 日期：2026-11-17
 - 状态：已实现
 - 决策记录：[ADR-0491](../../../adr/ADR-0491.md) D16
-- 计划：[Sage 产品壳与桌面端 UI/UX 深度改良](../../../plans/2026-11-15-sage-shell-uiux-overhaul-plan.md)
+- 计划：`Sage 产品壳与桌面端 UI/UX 深度改良`（已归档）
 
 ## Problem
 

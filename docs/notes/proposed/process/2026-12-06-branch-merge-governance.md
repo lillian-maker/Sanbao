@@ -14,9 +14,9 @@ source: human+ai
 
 本 Note 是 [ADR-0624](../../../adr/ADR-0624.md) 的决策记录。它保留读数与推导原文。
 
-- 规格：[分支合并治理规格](../../../specs/2026-12-06-branch-merge-governance-spec.md)
-- 票据：[分支合并执行票据](../../../plans/2026-12-06-branch-merge-governance-tickets.md)
-- 方案：[分支合并方案](../../../plans/2026-12-06-branch-merge-governance-plan.md)
+- 规格：`分支合并治理规格`（已归档）
+- 票据：`分支合并执行票据`（已归档）
+- 方案：`分支合并方案`（已归档）
 
 ## Problem
 

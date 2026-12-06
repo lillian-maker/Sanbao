@@ -13,7 +13,7 @@ source: human+ai
 # main/ 与 desktop/ 同前缀模块族进子目录记录
 
 - 决策：[ADR-0557](../../../adr/ADR-0557.md)
-- 治理计划：[架构降熵治理计划](../../../plans/2026-11-29-architecture-entropy-governance-plan.md)
+- 治理计划：`架构降熵治理计划`（已归档）
 
 ## Problem
 

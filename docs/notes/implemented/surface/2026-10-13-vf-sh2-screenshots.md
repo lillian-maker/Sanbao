@@ -12,7 +12,7 @@ source: ai
 
 # VF-0 扩图 SH-2 批：4 张（`assets/qoder-reference/screenshots/base-20261013-sh2/`）
 
-对应票据：[VF 扩图与族推进计划](../../../plans/2026-10-13-vf-expansion-plan.md)（SH-2）
+对应票据：`VF 扩图与族推进计划`（已归档）（SH-2）
 授权：用户 2026-10-13「2.授权」（真实任务运行，token 消耗已知）。任务：「List the files in the current directory, then say done.」模型 Qwen3.8-Flash（免费档），单回合完成，无审批卡。
 
 ## 清单

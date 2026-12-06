@@ -14,8 +14,8 @@ source: human+ai
 
 - 日期：2026-12-06
 - 对应决策：[ADR-0620](../../../adr/ADR-0620.md)（proposed）
-- 规范：[§3.2.9](../../../specs/2026-11-30-chat-ui-ux-dynamic-surface-spec.md#329-gui-03-b-字体与形状准入2026-12-06)
-- 票据：[GUI-03-B](../../../plans/2026-11-30-chat-ui-ux-dynamic-surface-tickets.md#gui-03-b--字体与形状准入)
+- 规范：`§3.2.9`（已归档）
+- 票据：`GUI-03-B`（已归档）
 - 基线：`b2561211789af9466484b25f1a08f379a310f44f` 上的未提交工作树。本文只读核对，不改生产字体或形状。
 
 ## Problem

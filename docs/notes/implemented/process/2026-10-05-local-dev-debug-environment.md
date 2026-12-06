@@ -2,7 +2,7 @@
 
 - 日期：2026-10-05
 - 关联 ADR：[ADR-0263](../../../adr/ADR-0263.md)
-- 关联：[打包决策包（A 档）](../../proposed/process/2026-10-05-sage-packaging-decision-package.md)、[本机活动仓基线](2026-09-27-local-active-repository-baseline.md)、[执行方案](../../../plans/2026-09-24-sage-self-owned-desktop-execution-plan.md)（P1）
+- 关联：[打包决策包（A 档）](../../proposed/process/2026-10-05-sage-packaging-decision-package.md)、[本机活动仓基线](2026-09-27-local-active-repository-baseline.md)、`执行方案`（已归档）（P1）
 
 ## Problem
 

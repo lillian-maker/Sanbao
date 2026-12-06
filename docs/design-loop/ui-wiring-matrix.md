@@ -1,8 +1,8 @@
 # UI/UX接线覆盖矩阵 · 分组与页面族工作稿
 
 - 状态：设计讨论中。包含分组索引、页面族/细态静态复核及206源ID交叉索引；不代表逐按钮或接线/运行验收完成。
-- 当前推进遵循[用户校准的目标](discussion.md#当前目标与优先级2026-10-01-用户校准)：优先核对每项UI/UX功能需要的Sage后端能力、复用/适配/补建差距及请求/状态/结果链；权限治理细化后置，历史矩阵行不作为继续权限访谈的任务队列。
-- 决定真源：[讨论工作稿](discussion.md)；术语：[CONTEXT](CONTEXT.md)。本表只引用决定，不重复其全文。
+- 当前推进遵循`用户校准的目标`（已归档）：优先核对每项UI/UX功能需要的Sage后端能力、复用/适配/补建差距及请求/状态/结果链；权限治理细化后置，历史矩阵行不作为继续权限访谈的任务队列。
+- 决定真源：`讨论工作稿`（已归档）；术语：`CONTEXT`（已归档）。本表只引用决定，不重复其全文。
 - 来源：Sanbao原型 `../Sanbao/repository-snapshot/apps/sanbao-prototype/src/catalog-data.json`。
 - 本轮只读复算：59组、206条唯一状态、28条多组归属、0条未知/空组引用；catalog SHA-256 `9eaf593a5bdc214ec0d938951e7aaa6859111823c361a2719c736210276398d3`。
 - 表中“索引条数”以原始 `groupIds[0]` 作去重记账归属，合计206；此顺序仅用于索引，不推导产品主责或页面归属。跨组关系完整保留在原目录。
@@ -28,7 +28,7 @@
 | FNC-02 确认创建正式事项 | 会话create只创建Harness执行对象，不创建Sage经营事项 | **补建产品能力**：按D-005/083持久保存确认的目标、交付、责任和选附片段，返回正式事项及主对话引用；本地草案→正式记录的转换与失败查回。D-066正式记录托管、D-081草案本机保存保持，不能把一个sessionId当成两个对象的全部实现。 |
 | FNC-03 正式主对话发送、继续讨论 | `session.prompt({requestId,sessionId,mode,content})`，mode为`queue`或`steer`，返回accepted只是进入inbox；controller生成user source并去重requestId，prompt:740-787 (`vendor/dsh-desktop/dsh-plugin-desktop/node_modules/@deepseek-ai/dsh-api-session-controller/lib/index.js#L740`) | **复用引擎＋适配**：Sage记录产品消息/待应用状态，维护主对话、Harness session及运行attempt关联；运行Coordinator将具体输入转成prompt。现有[command-contracts.ts:6-13,69-102](../../apps/sage-shell/src/appservice/command-contracts.ts#L6)是标量payload及同步ports，不能靠原样接一个Promise就承载异步发送/订阅；需明确异步会话端口。 |
 | FNC-04 实时回复、运行状态与工具卡 | `session.follow`提供snapshot、durable event、assistant-stream；帧类型:397-486 (`vendor/dsh-desktop/dsh-plugin-desktop/node_modules/@deepseek-ai/dsh-api-session-controller/lib/types/types.d.ts#L397`)区分持久seq与瞬态attemptId/revision/index | **适配＋补建**：桥接Host观察→Sage消息/工具活动投影→renderer增量更新。按持久seq对账，按attempt/index处理文本临时片段，最终消息替换而非重复追加；不直接渲染reasoning或raw工具载荷。初载、重连、断流、失败与正常结束各有真实状态，不再用计时器/100%模拟完成。 |
-| FNC-05 停止、运行中补充与后续继续 | `prompt`支持queue/steer；agent-loop:783-804 (`vendor/dsh-desktop/dsh-plugin-desktop/node_modules/@deepseek-ai/dsh-agent-loop/lib/index.js#L783`)分别进入next-turn/next-step；cancel:872-877 (`vendor/dsh-desktop/dsh-plugin-desktop/node_modules/@deepseek-ai/dsh-api-session-controller/lib/index.js#L872`)使用keepInbox:true；updateQueue:833-861 (`vendor/dsh-desktop/dsh-plugin-desktop/node_modules/@deepseek-ai/dsh-api-session-controller/lib/index.js#L833`)可编辑/移除/steer待处理项 | **语义适配**：[FW-002](discussion.md)确认停止后尚未执行输入保留为待继续，可编辑/移除，明确继续才恢复。Sage协调层须保存暂停状态与待处理项，阻止新增派发并核对已提交inbox的消费竞态，不能只转发keepInbox取消或断开观察流；steer不是立即中断，accepted不是停止完成。切页/重连/重开不自动续跑，其他事项不受影响。 |
+| FNC-05 停止、运行中补充与后续继续 | `prompt`支持queue/steer；agent-loop:783-804 (`vendor/dsh-desktop/dsh-plugin-desktop/node_modules/@deepseek-ai/dsh-agent-loop/lib/index.js#L783`)分别进入next-turn/next-step；cancel:872-877 (`vendor/dsh-desktop/dsh-plugin-desktop/node_modules/@deepseek-ai/dsh-api-session-controller/lib/index.js#L872`)使用keepInbox:true；updateQueue:833-861 (`vendor/dsh-desktop/dsh-plugin-desktop/node_modules/@deepseek-ai/dsh-api-session-controller/lib/index.js#L833`)可编辑/移除/steer待处理项 | **语义适配**：`FW-002`（已归档）确认停止后尚未执行输入保留为待继续，可编辑/移除，明确继续才恢复。Sage协调层须保存暂停状态与待处理项，阻止新增派发并核对已提交inbox的消费竞态，不能只转发keepInbox取消或断开观察流；steer不是立即中断，accepted不是停止完成。切页/重连/重开不自动续跑，其他事项不受影响。 |
 | FNC-06 列表、打开历史、加载更早消息 | `session.list`合并live/persisted并按活动排序，list:1829-1857 (`vendor/dsh-desktop/dsh-plugin-desktop/node_modules/@deepseek-ai/dsh-api-session-controller/lib/index.js#L1829`)实际无列表分页；`page`按throughSeq/beforeSeq读取，page:1365-1385 (`vendor/dsh-desktop/dsh-plugin-desktop/node_modules/@deepseek-ai/dsh-api-session-controller/lib/index.js#L1365`)；Host公开inspect:59-73 (`vendor/dsh-desktop/dsh-plugin-desktop/node_modules/@deepseek-ai/dsh-api-session-controller/lib/types/index.d.ts#L59`)不激活Agent | **复用读取能力＋补建产品索引**：历史入口先读取Sage产品对话及固定切面的分页；本机原始日志取证可经Host inspect取得cursor后page，不假造throughSeq。`follow`在cold snapshot后:1476-1483 (`vendor/dsh-desktop/dsh-plugin-desktop/node_modules/@deepseek-ai/dsh-api-session-controller/lib/index.js#L1476`)会启动激活，不能当纯历史读取。跨电脑记录按D-067另同步，列表不能无界透传基座全量。 |
 | FNC-07 回复中的文件卡、预览与结果历史 | 基座`workspaceFiles`有stat/read/readBytes/readAll/readRelated/list/changes，公开API (`vendor/dsh-desktop/dsh-plugin-desktop/node_modules/@deepseek-ai/dsh-api-workspace-files/lib/typert.remote-client.d.ts#L10`)；实际读取和限制见实现:399-523 (`vendor/dsh-desktop/dsh-plugin-desktop/node_modules/@deepseek-ai/dsh-api-workspace-files/lib/index.js#L399`) | **复用读取＋补建产物/容器**：接真实文件内容、Sage产物身份/冻结版本/资源清单、预览与下载、D-070同步。`version`是读取前stat的鲜度标记，不是历史快照；changes只来自被观测的文件操作，不覆盖OS全部变更。当前Sage未找到workspaceFiles接线或WebContentsView实例，详见下方文件产物小节，不把基座API存在当产品通过。 |
 | FNC-08 切页/重开时保持状态与历史 | 引擎有session持久化及projection cache，base:110-166 (`vendor/dsh-desktop/dsh-plugin-desktop/node_modules/@deepseek-ai/dsh-base/cordis.patch.yml#L110`)；会话状态不依赖原型当前URL | **适配＋补建**：UI导航只换订阅对象，执行生命周期留Coordinator/Host；草案恢复读本地记录，正式历史读产品记录，运行重连对账而不重发prompt。保留已完成文本/产物与运行中状态分别恢复；进程崩溃后的实际继续执行不能由页面重载推定。 |
@@ -66,9 +66,9 @@
 
 ### 已确认衔接与下一功能取舍
 
-[FW-001](discussion.md)已确认**同一工作面衔接**：首页发送后进入对话式草案整理，创建确认在当前工作面展开，服务建项成功后原地切为正式主对话。后端仍分开保存草案、转换请求、正式事项与对话关联；D-083只带入确认结果和选附片段，未选前史留在本地草案回看，不推定同一Harness session或全部上下文沿用。创建失败留在原处修正，结果未知先核对，刷新不重复创建。
+`FW-001`（已归档）已确认**同一工作面衔接**：首页发送后进入对话式草案整理，创建确认在当前工作面展开，服务建项成功后原地切为正式主对话。后端仍分开保存草案、转换请求、正式事项与对话关联；D-083只带入确认结果和选附片段，未选前史留在本地草案回看，不推定同一Harness session或全部上下文沿用。创建失败留在原处修正，结果未知先核对，刷新不重复创建。
 
-[FW-002](discussion.md)已确认**停止后保留为待继续**：Sage持久保存未执行输入和暂停状态，明确继续才恢复；停止不清掉文本、不影响其他事项，也不把已发工具动作当作撤回。pin的send/cancel:783-804 (`vendor/dsh-desktop/dsh-plugin-desktop/node_modules/@deepseek-ai/dsh-agent-loop/lib/index.js#L783`)会唤醒driver，且kick:870-881 (`vendor/dsh-desktop/dsh-plugin-desktop/node_modules/@deepseek-ai/dsh-agent-loop/lib/index.js#L870`)可能处理wakeRequested；因此必须在执行协调/Host桥接边界控制实际派发，不能仅靠UI暂停或keepInbox:true。
+`FW-002`（已归档）已确认**停止后保留为待继续**：Sage持久保存未执行输入和暂停状态，明确继续才恢复；停止不清掉文本、不影响其他事项，也不把已发工具动作当作撤回。pin的send/cancel:783-804 (`vendor/dsh-desktop/dsh-plugin-desktop/node_modules/@deepseek-ai/dsh-agent-loop/lib/index.js#L783`)会唤醒driver，且kick:870-881 (`vendor/dsh-desktop/dsh-plugin-desktop/node_modules/@deepseek-ai/dsh-agent-loop/lib/index.js#L870`)可能处理wakeRequested；因此必须在执行协调/Host桥接边界控制实际派发，不能仅靠UI暂停或keepInbox:true。
 
 | 操作 | 输入与后端处理 | 界面后态与恢复边界 |
 | --- | --- | --- |
@@ -79,7 +79,7 @@
 
 验证场景（未运行）：停止时恰有一项被消费、停止后又到一条输入、队列编辑与继续并发、重复继续、Host断开再恢复、只打开历史、已有产物保留。实现需证明既不丢待继续输入，也不重复派发已消费项。
 
-[FW-003](discussion.md)已确认**暂停时新输入加入待继续、仍暂停**：输入服务只保存消息和待处理项，反馈“已收到，尚未执行”，不调用会唤醒Agent的prompt。独立继续入口仍保留；发送与继续并发时核对队列版本/提交范围，不静默带入新内容、不重复入队。暂停相关首批取舍已足够进入接线设计，下一组转向实际文件产物与预览。
+`FW-003`（已归档）已确认**暂停时新输入加入待继续、仍暂停**：输入服务只保存消息和待处理项，反馈“已收到，尚未执行”，不调用会唤醒Agent的prompt。独立继续入口仍保留；发送与继续并发时核对队列版本/提交范围，不静默带入新内容、不重复入队。暂停相关首批取舍已足够进入接线设计，下一组转向实际文件产物与预览。
 
 后续按功能依赖继续核对模型/工作区选择、附件与结果预览，再扩展自动化、搜索与协作；不从本段启动完整新计划。D-119治理细化仍暂停，不将本批分析编号当成新增用户决定。
 
@@ -98,11 +98,11 @@
 
 基座默认上限为单次文本/字节页2MiB、完整文件32MiB、5000行、目录2000项（Config:357-361 (`vendor/dsh-desktop/dsh-plugin-desktop/node_modules/@deepseek-ai/dsh-api-workspace-files/lib/index.js#L357`)）；它们是当前实现默认值，不是已冻结的Sage产品规格。目录`truncated`及文件`eof`必须被消费，超限/缺失/不支持格式不可显示成完整预览。
 
-[FW-004](discussion.md)已确认**产物卡，点击侧面打开**：内容就绪只更新卡片及状态，不创建预览容器；点击指定版本后，由Sage内容端口读取、main加载侧面预览，实际打开/失败分别反馈。新产物不抢焦点或覆盖当前展示，切换与关闭后的迟到响应不得恢复旧选择；同版本重试不重跑生成。已定HTML离线交互及版本原则继续沿用，不重复访谈。
+`FW-004`（已归档）已确认**产物卡，点击侧面打开**：内容就绪只更新卡片及状态，不创建预览容器；点击指定版本后，由Sage内容端口读取、main加载侧面预览，实际打开/失败分别反馈。新产物不抢焦点或覆盖当前展示，切换与关闭后的迟到响应不得恢复旧选择；同版本重试不重跑生成。已定HTML离线交互及版本原则继续沿用，不重复访谈。
 
 **首批内置预览格式已由FW-005确认。** pin另有documentpreview包 (`vendor/dsh-desktop/dsh-plugin-desktop/node_modules/@deepseek-ai/dsh-client-ui-sidebar-documentpreview/package.json#L1`)，声明Markdown、代码、图片、PDF、HTML及纯文本，并已有Markdown/HTML注册 (`vendor/dsh-desktop/dsh-plugin-desktop/node_modules/@deepseek-ai/dsh-client-ui-sidebar-documentpreview/lib/client.js#L2176`)和PDF注册 (`vendor/dsh-desktop/dsh-plugin-desktop/node_modules/@deepseek-ai/dsh-client-ui-sidebar-documentpreview/lib/client.js#L26722`)。这些是复用候选，不是Sage已接：其client合同 (`vendor/dsh-desktop/dsh-plugin-desktop/node_modules/@deepseek-ai/dsh-client-ui-sidebar-documentpreview/lib/types/client/index.d.ts#L1`)依赖原侧栏tab/slot及资源体系，不能整包挂入Sage产品壳。
 
-[FW-005](discussion.md)已确认首批支持纯文本/Markdown/代码、PNG/JPEG、离线HTML、PDF及CSV表格，以查看为主，HTML保留已定离线交互；CSV需表格解析/展示适配，其他查看器按实际依赖择取。DOCX/XLSX/PPTX原格式内置预览后置，保留文件卡与已有导出路径，不把可下载说成可预览，也不引入自动转换或完整Office编辑。容量与格式子集仍以实施验证确定，不沿用基座默认上限作产品承诺。此决定限定预览范围，不禁止生成或导出Office产物。
+`FW-005`（已归档）已确认首批支持纯文本/Markdown/代码、PNG/JPEG、离线HTML、PDF及CSV表格，以查看为主，HTML保留已定离线交互；CSV需表格解析/展示适配，其他查看器按实际依赖择取。DOCX/XLSX/PPTX原格式内置预览后置，保留文件卡与已有导出路径，不把可下载说成可预览，也不引入自动转换或完整Office编辑。容量与格式子集仍以实施验证确定，不沿用基座默认上限作产品承诺。此决定限定预览范围，不禁止生成或导出Office产物。
 
 ### 模型配置与实际选用接线补核
 
@@ -115,7 +115,7 @@
 | 展示可选模型及当前选择 | `session.modelCatalog()`生成当前可路由目录，实现:2857-2858 (`vendor/dsh-desktop/dsh-plugin-desktop/node_modules/@deepseek-ai/dsh-api-session-controller/lib/index.js#L2857`)；`selectModel`解析provider/model与reasoningEffort | 将基座当前路由目录与Sage产品模型配置投影相接，区分已配置、可选、本事项选中及运行实际使用。没有可用route时显示缺项，不能把原型固定供应商/模型名单当实际目录；本批未证明真实连通性验证端口 |
 | 事项内改选及默认值 | selectModel:605-625 (`vendor/dsh-desktop/dsh-plugin-desktop/node_modules/@deepseek-ai/dsh-api-session-controller/lib/index.js#L605`)先写session选择，再尝试`agentDefaultModel.saveSelection`；默认保存失败只记录warning、仍返回selected。选择本身写model/selection:315-318 (`vendor/dsh-desktop/dsh-plugin-desktop/node_modules/@deepseek-ai/dsh-api-session-controller/lib/index.js#L315`)，用于下一请求 | **FW-006已确认只改当前事项**，设置页才显式修改新事项默认值；Host适配必须提供不写默认值的会话选模接点，不能先改默认再还原。公开请求:265-270 (`vendor/dsh-desktop/dsh-plugin-desktop/node_modules/@deepseek-ai/dsh-api-session-controller/lib/types/types.d.ts#L265`)没有saveDefault开关，内部`selectForNextRequest`也不能冒充已公开的受支持接点，需在实现时核定。运行中沿D-017收口后切换，历史运行实际模型保持。 |
 
-[FW-006](discussion.md)已确认**只改当前事项**：事项选择与新事项默认值分开写入，默认值只在设置页明确修改；已存在事项不受其他事项改选影响。实现需验证“事项A改选→默认不变→新事项仍采用原默认”及“默认修改失败不伪报成功”，当前未运行。
+`FW-006`（已归档）已确认**只改当前事项**：事项选择与新事项默认值分开写入，默认值只在设置页明确修改；已存在事项不受其他事项改选影响。实现需验证“事项A改选→默认不变→新事项仍采用原默认”及“默认修改失败不伪报成功”，当前未运行。
 
 | 操作 | 输入与后端处理 | 回读与功能边界 |
 | --- | --- | --- |
@@ -123,7 +123,7 @@
 | 设置新事项默认 | 设置页明确提交默认值和配置版本，保存后回读 | 影响后续新建事项；现有运行不自动换模，保存失败不将选择框当成持久结果 |
 | 重开事项 | 读取该事项模型选择及各历史运行快照 | 当前选择与历史实际模型分开，不按当前默认改写过去 |
 
-[FW-007](discussion.md)已确认**保存与测试分开**：添加模型允许先保存为“已保存、未测试”，真实测试端口当前未证明，实施时按单列状态核定；保存不暗中调用供应商，测试失败保留配置不要求重填。测试结果绑定当次配置及凭据版本，修改连接相关配置后旧成功只留历史、不冒充当前可用。
+`FW-007`（已归档）已确认**保存与测试分开**：添加模型允许先保存为“已保存、未测试”，真实测试端口当前未证明，实施时按单列状态核定；保存不暗中调用供应商，测试失败保留配置不要求重填。测试结果绑定当次配置及凭据版本，修改连接相关配置后旧成功只留历史、不冒充当前可用。
 
 | 操作 | 输入与后端处理 | 回读与功能边界 |
 | --- | --- | --- |
@@ -135,7 +135,7 @@
 
 本组沿D-008（获准目录）、D-090（事项可关联多个工作区、按需取用）、D-091（默认执行环境选定后逐次核验）已定方向推进，不重问权限制度。目标是把工作区列表、目录选择、事项绑定与文件浏览入口接起来；本批未创建真实目录、未采纳真实工作区或运行Host。
 
-[FW-008](discussion.md)已确认**首版只采纳已有目录**：添加工作区仅通过系统目录选择器指定已存在目录，不在首版提供新建空目录入口；`directoryPicker.createDirectory`是基座已有但首版不接入Sage产品面的能力，后置不删除。[FW-009](discussion.md)已确认**事项侧显式建立/解除**：事项内默认只列已关联工作区，添加从获准列表选择、解除为显式操作；工作区详情反向“关联事项”列表后置。
+`FW-008`（已归档）已确认**首版只采纳已有目录**：添加工作区仅通过系统目录选择器指定已存在目录，不在首版提供新建空目录入口；`directoryPicker.createDirectory`是基座已有但首版不接入Sage产品面的能力，后置不删除。`FW-009`（已归档）已确认**事项侧显式建立/解除**：事项内默认只列已关联工作区，添加从获准列表选择、解除为显式操作；工作区详情反向“关联事项”列表后置。
 
 | 功能环节 | 基座证据 | Sage适配与补建 |
 | --- | --- | --- |
@@ -154,7 +154,7 @@
 
 本组沿B-011～013目标合同与D-072/073既有边界推进，不重问上传治理。基座已有完整附件通道，Sage缺产品接线与事项范围绑定。
 
-[FW-010](discussion.md)已确认**先接上传附件链**：本地引用（B-014起）随后一批。[FW-011](discussion.md)已确认**随消息展示即可**：附件只服务于随消息发送与历史消息内展示，不单设事项附件列表面板，跨消息复用与独立列表后置。
+`FW-010`（已归档）已确认**先接上传附件链**：本地引用（B-014起）随后一批。`FW-011`（已归档）已确认**随消息展示即可**：附件只服务于随消息发送与历史消息内展示，不单设事项附件列表面板，跨消息复用与独立列表后置。
 
 | 功能环节 | 基座证据 | Sage适配与补建 |
 | --- | --- | --- |
@@ -162,12 +162,12 @@
 | 上传与回执 | dsh-client-file-upload (`vendor/dsh-desktop/dsh-plugin-desktop/node_modules/@deepseek-ai/dsh-client-file-upload/lib/types/protocol.d.ts#L1`)提供Remote `upload`（:204 (`vendor/dsh-desktop/dsh-plugin-desktop/node_modules/@deepseek-ai/dsh-client-file-upload/lib/index.js#L204`)编码）与`uploadStream`（:214 (`vendor/dsh-desktop/dsh-plugin-desktop/node_modules/@deepseek-ai/dsh-client-file-upload/lib/index.js#L214`)有界分块、可取消），HTTP路径`/api/session/uploadFileBinary`；提交到AttachmentStore.saveFile (`vendor/dsh-desktop/dsh-plugin-desktop/node_modules/@deepseek-ai/dsh-attachment/lib/index.js#L277`) | main流式读文件→upload端口→receipt；传输中/内容完整核验/附件关联生效分别反馈（B-012）；部分失败走B-013续传同一封存版本；不把上传成功当模型已读取 |
 | 存储与身份 | FileAttachmentRef (`vendor/dsh-desktop/dsh-plugin-desktop/node_modules/@deepseek-ai/dsh-attachment/lib/types/types.d.ts#L34`)为内容寻址`attachmentId`（永非文件系统路径或bearer URL）+净化文件名+字节长度；无效附件报`session/attachment-invalid`:190 (`vendor/dsh-desktop/dsh-plugin-desktop/node_modules/@deepseek-ai/dsh-api-session-controller/lib/types/types.d.ts#L190`) | Sage附件记录绑定事项范围与版本（B-012）；机器路径不进跨端数据；图片另有`imageLimits`与EncodedImageAttachment (`vendor/dsh-desktop/dsh-plugin-desktop/node_modules/@deepseek-ai/dsh-attachment/lib/types/types.d.ts#L75`)准入 |
 | 随消息展示 | 消息历史的附件按会话流与历史读取呈现（B-012合同：关联生效后可查看） | 发送后附件卡随消息展示实际状态（传输/核验/生效）；不单设事项附件面板（FW-011）；重开事项沿消息历史回看，不重跑上传 |
-| 本地引用（B-014/015首版） | workspaceFiles已有stat/read/readBytes/readAll/readRelated/list/changes (`vendor/dsh-desktop/dsh-plugin-desktop/node_modules/@deepseek-ai/dsh-api-workspace-files/lib/index.js#L399`)与默认上限 (`vendor/dsh-desktop/dsh-plugin-desktop/node_modules/@deepseek-ai/dsh-api-workspace-files/lib/index.js#L357`)；stat.version为opaque token非历史快照 | [FW-012](discussion.md)已确认首版候选仅限已采纳工作区内文件：应用内浏览选文件→候选引用（来源+stat.version）→确认关联；[FW-013](discussion.md)已确认首版实时读取：每次经workspaceFiles重核版本，不建快照，源变化即阻断并提示失效；D-093快照机制后置 |
+| 本地引用（B-014/015首版） | workspaceFiles已有stat/read/readBytes/readAll/readRelated/list/changes (`vendor/dsh-desktop/dsh-plugin-desktop/node_modules/@deepseek-ai/dsh-api-workspace-files/lib/index.js#L399`)与默认上限 (`vendor/dsh-desktop/dsh-plugin-desktop/node_modules/@deepseek-ai/dsh-api-workspace-files/lib/index.js#L357`)；stat.version为opaque token非历史快照 | `FW-012`（已归档）已确认首版候选仅限已采纳工作区内文件：应用内浏览选文件→候选引用（来源+stat.version）→确认关联；`FW-013`（已归档）已确认首版实时读取：每次经workspaceFiles重核版本，不建快照，源变化即阻断并提示失效；D-093快照机制后置 |
 | 实现核验项 | receipt的“同一会话”绑定语义；attachment store是否按事项隔离；D-072/073传输目的地逐次核验接线 | 均为本批未证明项，实现时核定；不把基座通道存在冒充Sage产品接线完成 |
 
 ### 搜索与事项查找接线补核
 
-[FW-014](discussion.md)已确认首版搜索框覆盖**事项标题本地匹配 + 会话内容检索**，两类结果分区展示；事项正文全文检索与跨对象统一排序后置。本批未运行真实检索。
+`FW-014`（已归档）已确认首版搜索框覆盖**事项标题本地匹配 + 会话内容检索**，两类结果分区展示；事项正文全文检索与跨对象统一排序后置。本批未运行真实检索。
 
 | 功能环节 | 基座证据 | Sage适配与补建 |
 | --- | --- | --- |
@@ -177,7 +177,7 @@
 
 ### 事项列表与导航状态接线补核
 
-[FW-015](discussion.md)已确认首版列表按**行动需求分区**（待我处理 / 进行中 / 待验收），分区内按最近更新排序；分区是呈现组织，不是新状态存储。沿D-006（事项以主对话承接进度）与D-081/083草案合同，不重问。
+`FW-015`（已归档）已确认首版列表按**行动需求分区**（待我处理 / 进行中 / 待验收），分区内按最近更新排序；分区是呈现组织，不是新状态存储。沿D-006（事项以主对话承接进度）与D-081/083草案合同，不重问。
 
 | 功能环节 | 现有证据 | Sage适配与补建 |
 | --- | --- | --- |
@@ -188,7 +188,7 @@
 
 ### 偏好持久化接线补核
 
-[FW-016](discussion.md)已确认首版只持久化**主题（含跟随系统）、语言、密度/缩放**三项，经单一Sage偏好读写口保存并订阅；快捷键、语音、任务监控布局偏好后置。此为Sage自有U面，不使用基座settings/credentials namespace。
+`FW-016`（已归档）已确认首版只持久化**主题（含跟随系统）、语言、密度/缩放**三项，经单一Sage偏好读写口保存并订阅；快捷键、语音、任务监控布局偏好后置。此为Sage自有U面，不使用基座settings/credentials namespace。
 
 | 功能环节 | 现有证据 | Sage适配与补建 |
 | --- | --- | --- |
@@ -199,7 +199,7 @@
 
 ### 运行历史与产物审阅接线补核
 
-[FW-017](discussion.md)已确认重开事项时**运行历史全部列出（倒序分页）、默认只展开最新**，点开旧运行才读详情；两次运行的版本对照后置。产物卡与预览格式沿用FW-004/005，不重复访谈。
+`FW-017`（已归档）已确认重开事项时**运行历史全部列出（倒序分页）、默认只展开最新**，点开旧运行才读详情；两次运行的版本对照后置。产物卡与预览格式沿用FW-004/005，不重复访谈。
 
 | 功能环节 | 基座证据 | Sage适配与补建 |
 | --- | --- | --- |
@@ -210,7 +210,7 @@
 
 ### 提醒与前台可达性接线补核
 
-[FW-018](discussion.md)已确认首版提醒**只做应用内标记**（分区+计数），不发系统通知、不申请授权、不改标题闪烁或程序坞徽章。
+`FW-018`（已归档）已确认首版提醒**只做应用内标记**（分区+计数），不发系统通知、不申请授权、不改标题闪烁或程序坞徽章。
 
 | 功能环节 | 现有证据 | Sage适配与补建 |
 | --- | --- | --- |
@@ -220,7 +220,7 @@
 
 ### 侧聊与主对话面接线补核
 
-[FW-019](discussion.md)已确认侧聊以基座`session.fork`派生子会话承载，事项只关联主对话；主/侧聊分别投影、可见范围分别沿D-067/086。
+`FW-019`（已归档）已确认侧聊以基座`session.fork`派生子会话承载，事项只关联主对话；主/侧聊分别投影、可见范围分别沿D-067/086。
 
 | 功能环节 | 基座证据 | Sage适配与补建 |
 | --- | --- | --- |
@@ -230,7 +230,7 @@
 
 ### 会话内队列与自动化接线补核
 
-[FW-020](discussion.md)已确认首版只接**会话内多轮队列**，定时与循环自动化后置（依赖D-013/025后台执行主体合同）。
+`FW-020`（已归档）已确认首版只接**会话内多轮队列**，定时与循环自动化后置（依赖D-013/025后台执行主体合同）。
 
 | 功能环节 | 基座证据 | Sage适配与补建 |
 | --- | --- | --- |
@@ -242,7 +242,7 @@
 
 ### 错误与恢复面接线补核
 
-[FW-021](discussion.md)已确认错误面首版分**确定失败 / 结果未知 / 未就绪**三态，各自动作入口不同，不合并为统一“请重试”。
+`FW-021`（已归档）已确认错误面首版分**确定失败 / 结果未知 / 未就绪**三态，各自动作入口不同，不合并为统一“请重试”。
 
 | 状态 | 现有证据 | 界面与动作入口 |
 | --- | --- | --- |
@@ -285,7 +285,7 @@
 | 补漏面 | 首版接线与证据（界面→Sage后端） | 边界与后置 |
 | --- | --- | --- |
 | 澄清问答（FW-035，S02/P09/M01） | 澄清问题→卡片（问题、候选项、所属运行）→回答经 [S2 命令管线](../../apps/sage-shell/src/appservice/command-pipeline.ts)提交所属会话→回执三态；基座侧接点是否存在列为核验项 | 回答未回执不显示“已回答”；等待中停止转待继续（FW-002）；答案不自动写成事项事实 |
-| 消息锚点与编辑重发（FW-035，P01/M01/O12） | 锚点定位走[纯历史读取判据 US-024](specs/2026-10-02-uiux-sage-first-release-wiring.md)同一条接点；编辑产生新版本并保留原版本与提交关系，重发沿用同一请求标识 | 不整段载入正文、不激活执行；已消费消息不重复派发；未知只给核对入口 |
+| 消息锚点与编辑重发（FW-035，P01/M01/O12） | 锚点定位走`纯历史读取判据 US-024`（已归档）同一条接点；编辑产生新版本并保留原版本与提交关系，重发沿用同一请求标识 | 不整段载入正文、不激活执行；已消费消息不重复派发；未知只给核对入口 |
 | 输入区选择器与模式（FW-036，O02/P06） | 技能/插件列表来自挂载观察（[capability-registry.ts](../../apps/sage-shell/src/security/capability-registry.ts) 与 S3 composition ports 只读面）；模式状态来自服务投影，事项内切换不写全局默认（与 FW-006 同构） | 选择不改变启用状态；站点模板只产生草案输入，创建与发布仍 §7.8 |
 | 授权等待与模型排队（FW-037，S03/S05） | 授权与排队事实经 [S8 ViewState 投影](../../apps/sage-shell/src/product/view-state.ts)呈现；依赖未兑现授权的动作保持阻断；就绪不由界面计时器推断 | 不做多级审批（§7.3）；不做排队优先级与自动故障切换 |
 | 集成终端与独立窗口（FW-037，P14/P12） | 终端只在工作台侧面板内提供，输出走 S5 内容读取 (`vendor/dsh-desktop/dsh-plugin-desktop/node_modules/@deepseek-ai/dsh-api-workspace-files/lib/index.js`)式只读取用；独立窗口与侧容器共用同一版本引用（S7） | 无终端能力显示未就绪；输出不进对话历史与产物列表；窗口不接收权威动作 |
@@ -305,7 +305,7 @@
 
 “主责”是目标合同的逻辑归属，不表示新增独立服务或已经存在的源码模块。公开业务读取/命令仍统一经过Application Service与受信权限边界。
 
-**目标拓扑更新（D-062～066）：** 所有正式事项由Sage托管服务统一裁决，是否共享由独立的访问范围控制，本机负责受控执行与事实记录；分工见 [仓外ADR-0004](adr/0004-shared-matter-service-authority.md)及其后续扩展 [ADR-0005](adr/0005-all-formal-matters-hosted.md)。下表不能被解释为所有逻辑责任都必须运行在Electron main；源仓当前实现仍未迁移，服务部署未获授权。
+**目标拓扑更新（D-062～066）：** 所有正式事项由Sage托管服务统一裁决，是否共享由独立的访问范围控制，本机负责受控执行与事实记录；分工见 `仓外ADR-0004`（已归档）及其后续扩展 `ADR-0005`（已归档）。下表不能被解释为所有逻辑责任都必须运行在Electron main；源仓当前实现仍未迁移，服务部署未获授权。
 
 **同步与处理边界（D-067～083）：** 未确认事项草案仅当前设备安全保存，登出加密锁定，重新登录且获准才恢复，不自动同步或换机接续；D-083建项只带入确认结果及用户选附片段，其余前史不默认上传。主对话、侧聊、候选交付、附件与本地引用分别遵循下文规则。已选择中国内地单一托管数据区，首版云端模型仅支持经核验的内地处理/留存服务；供应商及Sage均不得将业务内容用于通用训练或产品改进。必要安全留存须受限核验，反馈仅主动选附并预览核权；具体服务、天数、反馈接收方等仍未批准。
 
@@ -433,7 +433,7 @@
 | 发给模型的文本/图像/摘要/向量 | D-073按资料/用途/目的地/有效期范围授权，逐次核验；政策禁止不能由个人同意覆盖 | 显示实际目的地与范围变化；需在请求构造点强制检查，不能仅在勾选资料时检查 |
 | 原始日志/机器路径/秘密 | D-033仅受控诊断投影；D-067/070排除默认同步；现行身份秘密边界保持 | 错误不透传raw payload；需诊断字段allowlist及保留规则，业务连接凭据托管位置未定 |
 
-**地域方向已定。** D-074/075确认首版在中国内地单一托管数据区起步，不提供组织选区；不满足该区要求的组织暂不接入。完整取舍见[ADR-0006](adr/0006-single-mainland-hosting-region.md)。D-076另定首版云端模型仅支持经核验的内地处理/留存服务，个人Key和兼容配置不能绕过；地点未知的服务不可执行。具体城市/供应商未选，单一区域不等于单机或单可用区。备份、日志、运维访问及解析/转写仍需分别核验；只选服务器地域不能证明全部处理留在同一区域。D-077禁止供应商通用训练或产品改进；D-078允许最小必要安全留存经逐项核验与有权批准后准入，具体内容范围、期限、删除条件及其他缓存用途仍待定，真实数据门未解除。
+**地域方向已定。** D-074/075确认首版在中国内地单一托管数据区起步，不提供组织选区；不满足该区要求的组织暂不接入。完整取舍见`ADR-0006`（已归档）。D-076另定首版云端模型仅支持经核验的内地处理/留存服务，个人Key和兼容配置不能绕过；地点未知的服务不可执行。具体城市/供应商未选，单一区域不等于单机或单可用区。备份、日志、运维访问及解析/转写仍需分别核验；只选服务器地域不能证明全部处理留在同一区域。D-077禁止供应商通用训练或产品改进；D-078允许最小必要安全留存经逐项核验与有权批准后准入，具体内容范围、期限、删除条件及其他缓存用途仍待定，真实数据门未解除。
 
 ## 正式裁决与设备执行的责任拆分
 
@@ -494,7 +494,7 @@
 | 身份/组织政策/数据治理 | 登录、共享、验收、搜索、设置及所有受保护操作 | [ADR-0163](../adr/ADR-0163.md)、[ADR-0164](../adr/ADR-0164.md)及其Note | **高**：真实provider、服务与设备身份边界、读/动作分权、范围/目的地核验、保留/hold/删除；纯resolver不足 |
 | 兼容性、Registry与Adapter | 模型/MCP/扩展设置、运行就绪、错误诊断 | [ADR-0165](../adr/ADR-0165.md)至[ADR-0171](../adr/ADR-0171.md)及关联Note | **高**：真实描述/provenance、同连接完整观察、可信clock/inventory、approved real entry与准确operation映射；不按页面复制内核 |
 | 设备执行与恢复 | 运行、后台、停止、预算、换机、自动化 | Host生命周期、单attempt内核、[ADR-0174](../adr/ADR-0174.md)；目标D-013/025/055/056/071 | **高**：后台主体、设备代次、子执行/资源冲突、预算预留、取消/未知结果核对；服务回执与外部效果不原子 |
-| 内容与安全呈现 | 附件、文件、Diff、HTML、表格、导出、网页成果 | artifact引用、[ADR-0178](../adr/ADR-0178.md)、[ADR-0001](adr/0001-offline-interactive-html-preview.md) | **高**：实际内容/版本/完整性、资源闭包、同步、解析、安全WebContentsView、条件回写；帧禁用不等于预览已实现 |
+| 内容与安全呈现 | 附件、文件、Diff、HTML、表格、导出、网页成果 | artifact引用、[ADR-0178](../adr/ADR-0178.md)、`ADR-0001`（已归档） | **高**：实际内容/版本/完整性、资源闭包、同步、解析、安全WebContentsView、条件回写；帧禁用不等于预览已实现 |
 | 派生查询与协作 | 列表、项目、我的待办、搜索、主/侧聊、通知 | 本机store窄读取、ViewState；目标D-007/028/030/062～070 | **高**：对象权限过滤、分页、顺序去重、失效/撤权传播；本机load不是全局搜索或多人协作 |
 | 原型组件迁移 | 全部导航、表单、列表、回放状态与错误面板 | [UI一致性合同](../specs/2026-09-27-sanbao-to-sage-ui-consistency-contract.md)、原型React、Sage字符串renderer | **中～高**：组件栈/构建待定，真实数据生命周期与无障碍另验；布局可参考，事件处理与状态不能整体照搬 |
 
@@ -657,7 +657,7 @@
 | [identity-policy.ts:581](../../apps/sage-shell/src/security/identity-policy.ts#L581) | U06/U10、C01～C13及所有受保护页面 | 接收注入clock/identity/policy ports，严格解析并拒绝缺失/失效证据的resolver | 不是OIDC登录页面或真实组织目录，也不是配置保存、账户套餐或资料分享服务 |
 | [capability-registry.ts:756](../../apps/sage-shell/src/security/capability-registry.ts#L756) | C05～C13、插件/模型选择和执行就绪 | 候选快照及状态转换校验，批准所需descriptor/mapping/approval条件 | 不是安装器、发布来源证明、生产批准者身份或真实operation mapping；不把可构造字段当已验证来源 |
 | [external-capability-availability.ts:485](../../apps/sage-shell/src/security/external-capability-availability.ts#L485) | C13、运行/连接错误与重试面板 | 可用性轴及结构/摘要核验，`actionability`保持blocked | 不是当前连接的健康观测、真实preflight或执行许可，不能把页面从connecting切ready来补齐 |
-| [ADR-0174](../adr/ADR-0174.md)与[ADR-0005](adr/0005-all-formal-matters-hosted.md) | 所有正式读写，侧聊/知识/自动化等需各自扩展对象合同 | 唯一产品入口、读/写分权、新鲜求值、幂等、回执/未知结果原则；正式事项托管为前向目标 | 現行main合同没有自行迁移到云端；草案、知识、配置与调度不能伪造matterId套旧业务命令 |
+| [ADR-0174](../adr/ADR-0174.md)与`ADR-0005`（已归档） | 所有正式读写，侧聊/知识/自动化等需各自扩展对象合同 | 唯一产品入口、读/写分权、新鲜求值、幂等、回执/未知结果原则；正式事项托管为前向目标 | 現行main合同没有自行迁移到云端；草案、知识、配置与调度不能伪造matterId套旧业务命令 |
 
 ## 当前Sage接线基线更新
 
@@ -677,7 +677,7 @@
 
 ## 逐源状态接线台账
 
-[source-state-wiring.csv](source-state-wiring.csv)按catalog原顺序逐条记录206个源ID，不增加或重命名源ID。它是静态分类台账，不是API清单、正式状态schema或运行验收记录；与本页的动作分析编号共同阅读。
+`source-state-wiring.csv`（已归档）按catalog原顺序逐条记录206个源ID，不增加或重命名源ID。它是静态分类台账，不是API清单、正式状态schema或运行验收记录；与本页的动作分析编号共同阅读。
 
 字段含义：`source_state_id`为源目录ID；`route_case`为下面的实际渲染分支代号；`initial_variant`为干净URL首次进入时的组件判别值（可能是variant、view、kind或初始面板，而非统一URL参数）；`parameter_contract`引用有效细态说明；`analysis_refs`引用本页U/C/R/F/N动作类；`open_gap`标明仍未闭合的主要差距。一个分析编号可被多个源状态引用，共享后端不重复记账。
 
@@ -826,7 +826,7 @@
 
 ## 后续逐动作合同模板
 
-已开始的第一批详见[逐按钮接线合同](button-wiring-contracts.md)：B-001～B-078覆盖草案/建项、资料/移除、预览/导出、验收/替换、依据复用、分工、更正、原版本再审发起、独立人员分派/本人承接/结论提交、用途恢复核验、结束确认及各结果查询与整体完成；含三个非按钮事件，NP-01～NP-07承接。D-095～118已明确相关原则：关联新再审可能改变上一轮结论时，上一轮人员回避本轮审理，仅受权补充说明与证据；本轮人选、承接、结论及独立结束责任均须核验，旧记录保持。上一轮人员的分派回避、更多历史轮次规则、具体结束责任配置、结论跨轮适用及问题归并仍待定。工作稿不等于正式API、完整按钮覆盖或运行通过。
+已开始的第一批详见`逐按钮接线合同`（已归档）：B-001～B-078覆盖草案/建项、资料/移除、预览/导出、验收/替换、依据复用、分工、更正、原版本再审发起、独立人员分派/本人承接/结论提交、用途恢复核验、结束确认及各结果查询与整体完成；含三个非按钮事件，NP-01～NP-07承接。D-095～118已明确相关原则：关联新再审可能改变上一轮结论时，上一轮人员回避本轮审理，仅受权补充说明与证据；本轮人选、承接、结论及独立结束责任均须核验，旧记录保持。上一轮人员的分派回避、更多历史轮次规则、具体结束责任配置、结论跨轮适用及问题归并仍待定。工作稿不等于正式API、完整按钮覆盖或运行通过。
 
 每条动作记录：`源状态ID + 有效参数/模式 + 页面/组件 + 触发动作 + 前态 → 请求/本地变化 → 回执/事件 → 后态 + 主责 + 数据范围 + 权限 + 失败/取消/过期/重试 + 现有源码/ADR + 新增工作 + 验收路径`。
 

@@ -13,8 +13,8 @@ source: human+ai
 # 发布目标裁决与 B0 基线冻结说明
 
 - 决策：[ADR-0430](../../../adr/ADR-0430.md)
-- 执行与验证唯一记录：[发布阻塞治理执行回执](../../../plans/2026-11-05-release-blocking-execution-plan.md#十五执行回执表)
-- 历史审查：[发布就绪审查](../acceptance/2026-11-05-release-readiness-audit.md)
+- 执行与验证唯一记录：`发布阻塞治理执行回执`（已归档）
+- 历史审查：`发布就绪审查`（已归档）
 
 ## Problem
 

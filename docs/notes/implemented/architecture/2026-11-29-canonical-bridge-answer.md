@@ -13,7 +13,7 @@ source: human+ai
 # Host 桥应答归一记录
 
 - 决策：[ADR-0562](../../../adr/ADR-0562.md)
-- 治理计划：[架构降熵治理计划](../../../plans/2026-11-29-architecture-entropy-governance-plan.md)（G-07）
+- 治理计划：`架构降熵治理计划`（已归档）（G-07）
 
 ## Problem
 

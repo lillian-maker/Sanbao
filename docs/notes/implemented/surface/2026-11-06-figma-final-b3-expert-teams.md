@@ -14,7 +14,7 @@ source: human+ai
 
 - 日期：2026-11-06
 - 决策依据：[ADR-0438](../../../adr/ADR-0438.md)
-- 计划：[执行计划](../../../plans/2026-11-06-figma-final-implementation-plan.md) B3
+- 计划：`执行计划`（已归档） B3
 - 前序：[B2 Note](2026-11-06-figma-final-b2-notifications-usage.md)
 
 ## Problem

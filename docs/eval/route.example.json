@@ -1,7 +1,0 @@
-{
-  "baseUrl": "https://api.deepseek.com/v1",
-  "model": "deepseek-chat",
-  "apiKeyEnv": "DEEPSEEK_API_KEY",
-  "temperature": 0,
-  "maxTokens": 800
-}

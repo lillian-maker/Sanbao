@@ -13,8 +13,8 @@ source: human+ai
 # GUI-04 S2 侧栏菜单与弹层实施记录
 
 - 决策：[ADR-0623](../../../adr/ADR-0623.md)（accepted，D1–D5）。
-- 规范：[§3.2.10](../../../specs/2026-11-30-chat-ui-ux-dynamic-surface-spec.md#3210-gui-04-组件家族与页头切片2026-12-06)。
-- 票据：[GUI-04](../../../plans/2026-11-30-chat-ui-ux-dynamic-surface-tickets.md#gui-04--组件家族与页头切片)。
+- 规范：`§3.2.10`（已归档）。
+- 票据：`GUI-04`（已归档）。
 - 范围评估：[S2 评估](../../proposed/surface/2026-12-06-gui-04-s2-sidebar-menus-scope.md)。
 - 前序：[S1 记录](2026-12-06-gui-04-s1-sidebar-dialog-contract.md)。
 - 状态：S2 五片已实施。
@@ -49,7 +49,7 @@ S1 后仍有 6 个非模态面语义与键盘模型不一致：账号弹层的 `
 
 - 六个非模态面获得与内容相符的语义和键盘模型。
 - 账号角色改动同步到 spec、探针与 capture 脚本：统一改用 `#sage-account-menu`。
-- 已知限制：任务菜单的「移动到工作区」仍是 group 内展开，方向键不进入子列表；关注区 total 归零与用量详情名称已由[小收口批](2026-12-06-small-closure-batch.md)处理。
+- 已知限制：任务菜单的「移动到工作区」仍是 group 内展开，方向键不进入子列表；关注区 total 归零与用量详情名称已由`小收口批`（已归档）处理。
 - 视觉、导航、读取协议与业务写路径不变。
 
 ## Verification

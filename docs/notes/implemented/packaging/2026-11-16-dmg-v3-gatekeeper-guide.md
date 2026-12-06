@@ -13,7 +13,7 @@ source: human+ai
 # DMG 卷根第五项 Gatekeeper 指引（合同 v3）与关于 Sage 面板
 
 - ADR：[ADR-0492](../../../adr/ADR-0492.md) D6、D7。
-- 计划：[Sage 产品壳与桌面端 UI/UX 深度改良](../../../plans/2026-11-15-sage-shell-uiux-overhaul-plan.md) 的批次 B5。
+- 计划：`Sage 产品壳与桌面端 UI/UX 深度改良`（已归档） 的批次 B5。
 - 打包链边界：[ADR-0271](../../../adr/ADR-0271.md)。本记录不改变「本机自签、未公证、仅内测」的事实。
 
 ## Problem
@@ -47,7 +47,7 @@ ADR-0492 D5 已经规定：未实测的首开指引不得写进背景图。指�
 
 - 已验证：`pnpm run test:packaging-sage` 纯契约套件 PASS（13/18 执行项）。
 - 已验证：`dmg.sh --execute` 真实构建 v3 DMG（staging 已签名 0.1.7 app 载荷，`PACKAGING_RELEASE_ROOT` 指向临时目录，不触碰已晋升的 0.1.7 发布件）。`hdiutil verify` VALID；`verify-dmg-volume` 输出 `sage.dmg-volume-inventory.v3` 五项；回执 `sage.dmg-receipt.v3`；`assertDmgReceipt` 通过。
-- 已验证：挂载卷根精确五项；指引文件 sha256 `c6b42b81…` 与入库字节一致；Finder 窗口截图显示背景图、「安装 Sage / 把 Sage 拖进 Applications 文件夹」、Sage.app、Applications、「打开 Sage 前请阅读.txt」图标与状态栏「3 个项目」。证据：[evidence/2026-11-16-dmg-v3/](evidence/2026-11-16-dmg-v3/)（Finder 截图、v3 卷清单、v3 回执）。
+- 已验证：挂载卷根精确五项；指引文件 sha256 `c6b42b81…` 与入库字节一致；Finder 窗口截图显示背景图、「安装 Sage / 把 Sage 拖进 Applications 文件夹」、Sage.app、Applications、「打开 Sage 前请阅读.txt」图标与状态栏「3 个项目」。证据：`evidence/2026-11-16-dmg-v3/`（已归档，Finder 截图、v3 卷清单、v3 回执）。
 - 已验证：`tsc --noEmit` 退出码 0；build-stamp/settings/readout 相关 6 个 spec、110 项测试通过。
 - 未验证：`accept-dmg` 全链——它只接受 `packaging-sage/release/` 内的最终 DMG（D4 目录守卫），测试映像在临时目录故未跑安装启动相；该相留待 0.1.8 正式映像执行。Finder 截图经 OCR 核对文字与图标，未做像素级美学复核。
 

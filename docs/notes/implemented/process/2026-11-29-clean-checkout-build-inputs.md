@@ -13,7 +13,7 @@ source: human+ai
 # 干净检出的构建输入与草稿链接处置记录
 
 - 决策：[ADR-0554](../../../adr/ADR-0554.md)
-- 治理计划：[架构降熵治理计划](../../../plans/2026-11-29-architecture-entropy-governance-plan.md)
+- 治理计划：`架构降熵治理计划`（已归档）
 
 ## Problem
 

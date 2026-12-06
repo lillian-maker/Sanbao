@@ -14,7 +14,7 @@ source: human+ai
 
 - 日期：2026-11-23
 - 对应 ADR：[ADR-0532](../../../adr/ADR-0532.md)
-- 关联规格：[扩展-插件与统一市场架构规格](../../../specs/2026-11-23-extensions-plugins-and-unified-market-spec.md)、[执行票据 PM01–PM15](../../../plans/2026-11-23-extensions-plugins-and-unified-market-tickets.md)
+- 关联规格：`扩展-插件与统一市场架构规格`（已归档）、`执行票据 PM01–PM15`（已归档）
 
 ## Problem
 

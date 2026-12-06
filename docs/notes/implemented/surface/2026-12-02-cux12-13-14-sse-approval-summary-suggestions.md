@@ -10,7 +10,7 @@ updated: 2026-12-02
 # CUX-12/13/14 SSE 工具与关注提示帧、后端审批摘要投影及模型后续建议
 
 - 对应决策：[ADR-0601](../../../adr/ADR-0601.md)（承接 [ADR-0600](../../../adr/ADR-0600.md) 与 [ADR-0585](../../../adr/ADR-0585.md) `CUX-12`/`CUX-13`/`CUX-14`）
-- 对应票据：[Chat UI/UX 票据](../../../plans/2026-11-30-chat-ui-ux-dynamic-surface-tickets.md)、[统一交付路线图](../../../plans/2026-12-01-sage-unified-delivery-orchestration.md)
+- 对应票据：`Chat UI/UX 票据`（已归档）、`统一交付路线图`（已归档）
 
 ## Problem
 

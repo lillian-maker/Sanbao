@@ -13,9 +13,9 @@ source: human+ai
 # Agent-facing 文本审计与盲测决策记录
 
 - 决策：[ADR-0625](../../../adr/ADR-0625.md)（proposed，待签认）。
-- 规范：[文本审计与盲测规格](../../../specs/2026-12-06-agent-text-audit-spec.md)。
-- 票据：[执行票据](../../../plans/2026-12-06-agent-text-audit-tickets.md)。
-- 方案：[方案与交接](../../../plans/2026-12-06-agent-text-audit-plan.md)。
+- 规范：`文本审计与盲测规格`（已归档）。
+- 票据：`执行票据`（已归档）。
+- 方案：`方案与交接`（已归档）。
 
 ## Problem
 
@@ -41,7 +41,7 @@ source: human+ai
 - 无效运行不进入分数；截断运行不得写成「条件更差」。
 - 新门禁逐项开票，必须带纯函数、反向自测、allowlist 配对与 Note/ADR 留痕。
 
-执行边界见[票据](../../../plans/2026-12-06-agent-text-audit-tickets.md)：TA-02 运行盲测，TA-03/TA-04 分别应用 exemptions 门禁与死数字剪枝补丁，TA-05 裁决 P-45，TA-06 逐项处理余下 enforcement backlog。
+执行边界见`票据`（已归档）：TA-02 运行盲测，TA-03/TA-04 分别应用 exemptions 门禁与死数字剪枝补丁，TA-05 裁决 P-45，TA-06 逐项处理余下 enforcement backlog。
 
 ## Alternatives considered
 

@@ -1,6 +1,6 @@
 # 006 启动字标与旋转周期修订
 
-关联：[ADR-0136 D2/D5/D6](../../../adr/ADR-0136.md)、[工单 006](../../../../.scratch/sanbao-reskin/tickets/006-示踪弹-C.md)。
+关联：[ADR-0136 D2/D5/D6](../../../adr/ADR-0136.md)、`工单 006`（已归档）。
 
 ## Problem
 

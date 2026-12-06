@@ -15,7 +15,7 @@ source: ai
 - 对应行：`QDR.P06.settings.models.*` 11 行
 - 挂载点：现有 `desktop-live-check.mjs` 的 settings 相位，复用
   `captureSettingsGeometry(prefix, spec)`
-- 参照：[常规页采集规格](2026-10-21-p06-general-va-capture-spec.md)（七项采集与阴性对照的写法）
+- 参照：`常规页采集规格`（已归档）（七项采集与阴性对照的写法）
 - 状态：**规格待执行**。本文不是证据包；VA 只能由 owner 在真实读数上签字
   （[ADR-0379](../../../adr/ADR-0379.md) D3）。
 

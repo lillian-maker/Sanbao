@@ -13,8 +13,8 @@ source: human+ai
 # GUI-03-C 默认密度跟随风格实施记录
 
 - 决策：[ADR-0619](../../../adr/ADR-0619.md)（accepted）。
-- 规范：[§3.2.8](../../../specs/2026-11-30-chat-ui-ux-dynamic-surface-spec.md#328-gui-03-c-默认密度与旧偏好兼容2026-12-06)。
-- 票据：[GUI-03-C](../../../plans/2026-11-30-chat-ui-ux-dynamic-surface-tickets.md#gui-03-c--默认密度与旧偏好兼容)。
+- 规范：`§3.2.8`（已归档）。
+- 票据：`GUI-03-C`（已归档）。
 - 准入提案：[Note](../../proposed/surface/2026-12-06-gui-03-c-density-admission.md)。
 - 状态：请求态模型、投影、偏好兼容、定向测试、构建、实窗与标准 gate 已通过。工程验收收口。
 - 基线：`b2561211789af9466484b25f1a08f379a310f44f` 上的未提交工作树。

@@ -42,5 +42,5 @@ source: human+ai
 ## 相关
 
 - [ADR-0510](../../../adr/ADR-0510.md)
-- [优化迭代计划](../../../plans/2026-11-20-sage-desktop-uiux-deep-optimization.md) W5
+- `优化迭代计划`（已归档） W5
 - [ADR-0015](../../../adr/ADR-0015.md)

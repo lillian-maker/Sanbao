@@ -16,7 +16,7 @@ updated: 2026-12-05
 
 - 决策：[ADR-0610](../../../adr/ADR-0610.md)
 - 唯一数值规范：[静态面规格 §4.1](../../../specs/2026-12-01-static-shell-uiux-mece-upgrade-spec.md#41-专家目录紧凑切片2026-12-05adr-0610)
-- 方案：[增量方案](../../../plans/2026-12-01-static-shell-uiux-mece-upgrade-plan.md)；票据：[SUI-11](../../../plans/2026-12-01-static-shell-uiux-mece-upgrade-tickets.md#sui-11--专家目录紧凑化增量)。
+- 方案：`增量方案`（已归档）；票据：`SUI-11`（已归档）。
 
 ## Problem
 

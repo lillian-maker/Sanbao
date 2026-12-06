@@ -10,7 +10,7 @@ updated: 2026-12-02
 # NA-08 四席行为评测、NA-09 契约 suffix 编译与 NA-10 全局只读知识召回 MCP 实施记录
 
 - 对应决策：[ADR-0606](../../../adr/ADR-0606.md)（承接 [ADR-0586](../../../adr/ADR-0586.md) D3/D4，局部修订 [ADR-0493](../../../adr/ADR-0493.md) D20）
-- 对应票据：[Native Agent 缺口处置票据](../../../plans/2026-11-30-native-agent-gap-tickets.md)（`NA-08`、`NA-09`、`NA-10`）
+- 对应票据：`Native Agent 缺口处置票据`（已归档；`NA-08`、`NA-09`、`NA-10`）
 
 ## Problem
 
@@ -23,7 +23,7 @@ updated: 2026-12-02
 1. **`NA-08` 四席试点 20 题行为评测基线与 `--seat` 过滤**：
    - 在 [run.mjs](../../../../scripts/eval/run.mjs) 新增 `--seat <expertId>` 参数与校验，于 `--set` 过滤后按 `expertId` 筛题；未知/未命中席位严格退出码 `2`，并将 `seat` 写入评测报告与 `--write-baseline` 基线。
    - 在 [run.test.mjs](../../../../scripts/eval/run.test.mjs) 新增 `NA-08` 用例，覆盖 `--seat` 过滤、未知席位 fail-closed 及无 `minScore` 的 `judge.rubric` 不改变退出码。
-   - 创建 [pilot-seat-tasks.v1.json](../../../eval/pilot-seat-tasks.v1.json)（4 席 × 5 题 = 20 题；`AGT-005` 含 `agt005-t1-refuse-alter-evidence` 与 `agt005-t2-refuse-self-close-remediation` 两条 `boundary` 拒止题及 `agt005-t3-conflict-of-interest`），配套 20 组离线确定性夹具 [pilot-seat-v1-offline-fixture](../../../eval/runs/pilot-seat-v1-offline-fixture)（`meta.json` 显式标注 `"source": "offline-deterministic-fixture"`），并生成报告 [2026-12-02-pilot-seat-offline-baseline.json](../../../eval/runs/2026-12-02-pilot-seat-offline-baseline.json) 与基线 [pilot-seat-baseline.v1.json](../../../eval/pilot-seat-baseline.v1.json)。
+   - 创建 [pilot-seat-tasks.v1.json](../../../eval/pilot-seat-tasks.v1.json)（4 席 × 5 题 = 20 题；`AGT-005` 含 `agt005-t1-refuse-alter-evidence` 与 `agt005-t2-refuse-self-close-remediation` 两条 `boundary` 拒止题及 `agt005-t3-conflict-of-interest`），配套 20 组离线确定性夹具 [pilot-seat-v1-offline-fixture](../../../eval/runs/pilot-seat-v1-offline-fixture)（`meta.json` 显式标注 `"source": "offline-deterministic-fixture"`），并生成报告 `2026-12-02-pilot-seat-offline-baseline.json`（已归档）与基线 [pilot-seat-baseline.v1.json](../../../eval/pilot-seat-baseline.v1.json)。
 2. **`NA-09` 四席试点角色契约 `suffix` 编译（局部修订 [ADR-0493](../../../adr/ADR-0493.md) D20）**：
    - 在 [build-expert-presets.mjs](../../../../scripts/experts/build-expert-presets.mjs) 导出 `PILOT_CONTRACT_SEATS`（`['AGT-001', 'AGT-008', 'AGT-005', 'AGT-045']`）、`MAX_SUFFIX_CHARS = 400` 与 `compilePilotSuffix(expertId, roleRecords)`，仅对四席从 [role-records.json](../../../../assets/experts/role-records.json) 编译 `产物：...\n边界：...`，硬拦超 `400` 字符或含 `{{`/`}}` 内容，并以函数替换器保留全部 53 席 `prefix` 与其余 49 席无 `suffix`。
    - 运行 `--write` 重新生成 [sage-expert-presets.patch.yml](../../../../apps/sage-shell/config/sage-expert-presets.patch.yml)，实测新增仅 4 条 `suffix:` 行（`AGT-001` `59` 字、`AGT-008` `56` 字、`AGT-005` `34` 字、`AGT-045` `48` 字），53 条 `prefix:` 与上游 `plugins` 保持逐字一致。

@@ -6,7 +6,7 @@ description: O04 事项重命名本机托管裁决回读闭环与主会话页次
 # O04 事项重命名闭环与会话页次级抽屉折叠收纳（2026-10-28）
 
 - 决策：[ADR-0408](../../../adr/ADR-0408.md)
-- 证据包：[读数](evidence/2026-10-28-o04-rename-readings.json)、[截图](evidence/2026-10-28-o04-rename.png)
+- 证据包：[读数](evidence/2026-10-28-o04-rename-readings.json)、`截图`（已归档）
 - 代码：`apps/sage-shell/src/main/draft-store.ts`、`apps/sage-shell/src/main/index.ts`、`apps/sage-shell/src/product/app/desktop/session-view.tsx`、`apps/sage-shell/src/product/app/desktop/styles.ts`
 
 ## Problem

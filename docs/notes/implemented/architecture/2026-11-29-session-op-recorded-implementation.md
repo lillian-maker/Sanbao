@@ -14,7 +14,7 @@ source: human+ai
 
 - 决策：[ADR-0555](../../../adr/ADR-0555.md)（实施裁决）、[ADR-0548](../../../adr/ADR-0548.md)（分流决策）
 - 根因：[Sanbao#1 根因 Note](2026-11-28-sanbao1-approval-persist-design-gap.md)
-- 票据：[ADR-0548 执行票据](../../../plans/2026-11-29-session-op-recorded-tickets.md)
+- 票据：`ADR-0548 执行票据`（已归档）
 
 ## Problem
 

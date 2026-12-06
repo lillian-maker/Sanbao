@@ -3,7 +3,7 @@
 - 日期：2026-09-12
 - 状态：implemented
 - 决策记录：ADR-0053
-- 设计阶段稿：[.scratch/newapp-midcol-design/plan.md](../../../../.scratch/newapp-midcol-design/plan.md)（R1–R8 寄存器与原图稿）
+- 设计阶段稿：`.scratch/newapp-midcol-design/plan.md`（已归档）（R1–R8 寄存器与原图稿）
 
 ## Problem
 

@@ -13,7 +13,7 @@ source: human+ai
 # sha256Hex 与 Source 声明字段谓词归一记录
 
 - 决策：[ADR-0561](../../../adr/ADR-0561.md)
-- 治理计划：[架构降熵治理计划](../../../plans/2026-11-29-architecture-entropy-governance-plan.md)（G-05、G-15）
+- 治理计划：`架构降熵治理计划`（已归档）（G-05、G-15）
 
 ## Problem
 

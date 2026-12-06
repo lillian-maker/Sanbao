@@ -16,7 +16,7 @@ source: human+ai
 - 状态：立项（用户批准）。本 Note 是范围与阶段合同；实现按阶段各自出 Note 与门禁证据。
 - 决策记录：[ADR-0493](../../../adr/ADR-0493.md)
 - 前置评估：[B6 画布类界面立项评估](../surface/2026-11-16-b6-canvas-admission.md)
-- 计划：[Sage 产品壳与桌面端 UI/UX 深度改良](../../../plans/2026-11-15-sage-shell-uiux-overhaul-plan.md) 批次 B6
+- 计划：`Sage 产品壳与桌面端 UI/UX 深度改良`（已归档） 批次 B6
 
 ## Problem
 

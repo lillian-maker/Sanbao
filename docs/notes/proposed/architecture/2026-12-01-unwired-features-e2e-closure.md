@@ -15,9 +15,9 @@ adr: ADR-0590
 
 - 日期：2026-12-01
 - 对应决策：[ADR-0590](../../../adr/ADR-0590.md)
-- 优化方案：[全页面待接线与未闭环功能方案](../../../plans/2026-12-01-unwired-features-e2e-closure-plan.md)
-- 工程规格：[端到端闭环规格](../../../specs/2026-12-01-unwired-features-e2e-closure-spec.md)
-- 执行票据：[端到端闭环执行票据](../../../plans/2026-12-01-unwired-features-e2e-closure-tickets.md)
+- 优化方案：`全页面待接线与未闭环功能方案`（已归档）
+- 工程规格：`端到端闭环规格`（已归档）
+- 执行票据：`端到端闭环执行票据`（已归档）
 
 ## Problem
 

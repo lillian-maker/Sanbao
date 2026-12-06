@@ -13,7 +13,7 @@ source: human+ai
 # 码元序比较原语归一与 security 内核 import 防火墙放开记录
 
 - 决策：[ADR-0553](../../../adr/ADR-0553.md)
-- 治理计划：[架构降熵治理计划](../../../plans/2026-11-29-architecture-entropy-governance-plan.md)
+- 治理计划：`架构降熵治理计划`（已归档）
 
 ## Problem
 

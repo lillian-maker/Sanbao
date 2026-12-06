@@ -347,7 +347,7 @@ Sage 侧无条件传 `-1` 才是错——它把一个同步游标常量成了「
 
 **Owner**：profile / runtime-artifact-attestation writer。**依赖**：无。**Allowed files**：`apps/sage-shell/src/profile/runtime-artifact-attestation.ts`、`bundled-profile.ts`、对应 spec。
 
-**状态（2026-10-18）**：**已落地**（`7f050af9`），但**验收未完成**。修复把 ambient macOS metadata 移出 artifact subject：`runtime-artifact-attestation.ts:45` 新增 `AMBIENT_METADATA_NAMES`（当前仅 `.DS_Store`），`:696-701` 只容忍 regular file，同名的目录或 symlink 仍 fail closed。决策记录：[ADR-0167](../adr/ADR-0167.md) D7 与 [Note](../notes/implemented/architecture/2026-10-17-ambient-metadata-artifact-subject.md)。dmg-08（`source.commit = 0f888b92`，clean）在本机两次首启均失败；**出货包 dmg-08 含此缺陷**。
+**状态（2026-10-18）**：**已落地**（`7f050af9`），但**验收未完成**。修复把 ambient macOS metadata 移出 artifact subject：`runtime-artifact-attestation.ts:45` 新增 `AMBIENT_METADATA_NAMES`（当前仅 `.DS_Store`），`:696-701` 只容忍 regular file，同名的目录或 symlink 仍 fail closed。决策记录：[ADR-0167](../adr/ADR-0167.md) D7 与 `Note`（已归档）。dmg-08（`source.commit = 0f888b92`，clean）在本机两次首启均失败；**出货包 dmg-08 含此缺陷**。
 
 **验收未完成（三条，均未运行）**：
 
@@ -488,7 +488,7 @@ RD-1 至 RD-5 都**不是** P0 的阻塞项（P0 阻塞项是 [P0-5-T2a/T2b](202
 ## References
 
 - [P0 收口执行计划](2026-10-15-sage-p0-closure-execution-plan.md)
-- [P0 tickets](2026-10-14-sage-ai-session-and-rea-p0-tickets.md)
+- `P0 tickets`（已归档）
 - [复发故障总账](../pitfalls-playbook.md)
 - [ADR-0353](../adr/ADR-0353.md)、[ADR-0354](../adr/ADR-0354.md)
 - 取证原始读数：`tmp/outputs/tmp-p0-baseline-20261015/PHASE1-PROGRESS.md` 的「未收口的相邻缺陷」

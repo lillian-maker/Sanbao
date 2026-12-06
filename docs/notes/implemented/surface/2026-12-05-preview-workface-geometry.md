@@ -13,7 +13,7 @@ source: human+ai
 # 原生预览共同几何与会话返回契约
 
 - 决策：[ADR-0614](../../../adr/ADR-0614.md)。
-- 规范：[Chat 规格 §3.2.3](../../../specs/2026-11-30-chat-ui-ux-dynamic-surface-spec.md#323-preview-01-f-共同几何与返回契约2026-12-05)。
+- 规范：`Chat 规格 §3.2.3`（已归档）。
 - 状态：修复、原生专项与外围回归已完成。本轮后续标准gate通过，原收口阻塞已解除。历史失败与后续通过分列记录。
 
 ## Problem
@@ -80,7 +80,7 @@ pnpm run build
 
 ### 标准 gate
 
-当前收口：用户已确认MCP／审批由并行同事修改。本轮后续标准gate通过，已解除原`blocked-standard-gate`；通过范围、原始日志和退出码由[GUI-06-B/GUI-07-S实施记录](2026-12-05-chat-followup-return-control-settling.md#标准-gate)唯一维护。预览、会话owner与状态机源码未在本次收口修改；历史原生报告不回写。
+当前收口：用户已确认MCP／审批由并行同事修改。本轮后续标准gate通过，已解除原`blocked-standard-gate`；通过范围、原始日志和退出码由`GUI-06-B/GUI-07-S实施记录`（已归档）唯一维护。预览、会话owner与状态机源码未在本次收口修改；历史原生报告不回写。
 
 以下是此前失败时点，保留为历史证据，不代表当前状态：
 

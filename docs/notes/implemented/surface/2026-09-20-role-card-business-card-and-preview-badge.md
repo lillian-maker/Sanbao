@@ -4,7 +4,7 @@
 - 状态：implemented（仓库侧 + 两个装载点已同步 + 重启后实机浏览器验收完成，读数见下）
 - 对应 ADR：[ADR-0142](../../../adr/ADR-0142.md)（D1–D5）、[ADR-0019](../../../adr/ADR-0019.md)（D2 被本轮取代）、[ADR-0136](../../../adr/ADR-0136.md)（D4 字形分工）、[ADR-0135](../../../adr/ADR-0135.md) D1（判据读真实值）
 - 涉及包：`packages/surfaces/dsh-role-matrix-local`（名片版式 + 字号阶梯）、`packages/platform/dsh-root-brand-local`（角标处置）
-- 归属计划：[.scratch/sanbao-reskin/tickets/023-头像自研渲染面.md](../../../../.scratch/sanbao-reskin/tickets/023-头像自研渲染面.md)（自研渲染面延伸）、射程表 20 处可见面
+- 归属计划：`.scratch/sanbao-reskin/tickets/023-头像自研渲染面.md`（已归档）（自研渲染面延伸）、射程表 20 处可见面
 
 ## Problem
 

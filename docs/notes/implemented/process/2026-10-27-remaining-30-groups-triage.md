@@ -5,7 +5,7 @@ description: 剩余 30 条零叶伞行的四档分流，涵盖源侧工作台覆
 
 # 剩余 30 条零叶分流（2026-10-27）
 
-- 前序分流：[32 条零叶分流](2026-10-26-zero-leaf-triage-and-deferral.md)（B 档已全部处理）
+- 前序分流：`32 条零叶分流`（已归档）（B 档已全部处理）
 - 当前矩阵：[tracked 矩阵](../../../specs/2026-09-27-sanbao-to-sage-ui-state-map.json)
 - 上游证据：`vendor/sanbao-prototype/src/pages/`（32 个工作台）、`src/catalog-data.json`
 

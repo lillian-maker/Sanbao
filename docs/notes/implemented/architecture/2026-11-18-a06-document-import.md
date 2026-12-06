@@ -15,7 +15,7 @@ source: human+ai
 - 日期：2026-11-18
 - 状态：implemented
 - 决策记录：[ADR-0493](../../../adr/ADR-0493.md) D17
-- 票据：[Agent 模块缺口票据](../../../plans/2026-11-17-agent-module-gap-tickets.md) A06
+- 票据：`Agent 模块缺口票据`（已归档） A06
 
 ## Problem
 

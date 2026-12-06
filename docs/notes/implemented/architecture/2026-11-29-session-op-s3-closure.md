@@ -13,7 +13,7 @@ source: human+ai
 # ADR-0548 S3 关闭记录：前提核实
 
 - 决策：[ADR-0559](../../../adr/ADR-0559.md)
-- 上游：[ADR-0548](../../../adr/ADR-0548.md)、[执行票据](../../../plans/2026-11-29-session-op-recorded-tickets.md)
+- 上游：[ADR-0548](../../../adr/ADR-0548.md)、`执行票据`（已归档）
 
 ## Problem
 

@@ -15,9 +15,9 @@ adr: ADR-0589
 
 - 日期：2026-12-01
 - 对应决策：[ADR-0589](../../../adr/ADR-0589.md)
-- 优化方案：[Sage.app 静态页面 UI/UX 全域 MECE 优化方案](../../../plans/2026-12-01-static-shell-uiux-mece-upgrade-plan.md)
+- 优化方案：`Sage.app 静态页面 UI/UX 全域 MECE 优化方案`（已归档）
 - 规范文档：[Sage.app 静态页面 UI/UX 优化规格](../../../specs/2026-12-01-static-shell-uiux-mece-upgrade-spec.md)
-- 执行票据：[Sage.app 静态页面 UI/UX 优化票据](../../../plans/2026-12-01-static-shell-uiux-mece-upgrade-tickets.md)
+- 执行票据：`Sage.app 静态页面 UI/UX 优化票据`（已归档）
 
 ## Problem
 

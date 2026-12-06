@@ -2,19 +2,19 @@
 
 > 决策：[ADR-0139](../../../adr/ADR-0139.md) · 分类：architecture · 生命周期：implemented
 > 取证附件：[research/18 · 薄壳骨架 P1 实测](../../../research/18-lute-shell-skeleton.md) ·
-> 设计 spec [基座解耦与一键更新](../../../superpowers/specs/2026-09-19-base-decoupling-design.md) ·
-> 执行计划 [P1 薄壳骨架](../../../superpowers/plans/2026-09-19-p1-lute-shell-skeleton.md)
+> 设计 spec `基座解耦与一键更新`（已归档） ·
+> 执行计划 `P1 薄壳骨架`（已归档）
 
 ## Problem
 
 LUTE 现在的出货面建立在 `anywhere-labs/dsh-desktop` 的 fork 上，壳内嵌 harness submodule 提供
 AI 运行时。上游约每月 1-2 次破坏性更新，每次都要重锚 38 个补丁（12 壳层 + ~15 运行时层 +
 品牌/判定项）、迁移 15+ 处脚本硬编码路径、跑全量 verify + smoke，单次 2-4 周、年累计 8-24 周
-（[spec §1](../../../superpowers/specs/2026-09-19-base-decoupling-design.md)）。根因是产品代码与
+（`spec §1`（已归档））。根因是产品代码与
 上游壳层的**打包实现细节**（ASAR/no-ASAR、chunk 哈希文件名、dist 路径常量）深度耦合。
 
 P0 spike 已经证明「npm 装 harness + 纯 Node 独立 boot」这条路走得通
-（[17 号报告](../../../research/17-thin-shell-spike.md)：四项前提三 PASS 一 PARTIAL），但留了
+（`17 号报告`（已归档）：四项前提三 PASS 一 PARTIAL），但留了
 两个没解决的问题，P1 必须先答：
 
 1. **宿主进程无处可取**。上游把宿主入口放在 harness submodule 的 `apps/desktop-host/`，而它

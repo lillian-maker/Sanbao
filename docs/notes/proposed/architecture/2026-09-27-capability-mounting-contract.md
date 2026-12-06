@@ -5,12 +5,12 @@
 - ADR：[ADR-0162](../../../adr/ADR-0162.md)
 - Compatibility Authority：[ADR-0165](../../../adr/ADR-0165.md) 与[架构记录](2026-09-28-compatibility-authority.md)
 - Capability Registry 治理：[ADR-0171](../../../adr/ADR-0171.md) 与[架构记录](2026-09-29-capability-registry-governance.md)；历史装配证据不产生 Registry `approved`
-- 交接件（JEV 侧盘点与六处相容面）：[research/19 · JEV × DSH 兼容性插件交接](../../../research/19-jev-dsh-compat-handoff.md)
+- 交接件（JEV 侧盘点与六处相容面）：`research/19 · JEV × DSH 兼容性插件交接`（已归档）
 - 外部依据：JEV 仓的宿主装配指南与"重装 mcp-jev"校准记录（JEV `docs/deployment/mcp-integration.md`、其迁移工作区 `tickets/005`；跨仓引用不复写）
 
 ## Problem
 
-Sage 设计树已定「Jev 等内容增长能力以模块接入」（[ADR-0159](../../../adr/ADR-0159.md) 的 Note），但壳**没有装配契约**：外部能力以什么形态、经哪个面、按什么 pin 与隔离纪律挂进来，没有一处写死。JEV 侧判断层（真实材料闭环已跑通：判定 6/6、深挖 draft、引文全定位）是第一个真实案例，继续拖延意味着每次接线都靠记忆——而记忆已经失败过一次：2026-09-19 legacy 曾端到端挂过 `mcp-jev`，后在 profile 改写中静默丢失（[HANDOFF-CODEX](../../../../.scratch/review/2026-09-22-arch-health-top20/HANDOFF-CODEX.md) 记录在案），当时没有任何门禁或契约能拦住"接线消失"。
+Sage 设计树已定「Jev 等内容增长能力以模块接入」（[ADR-0159](../../../adr/ADR-0159.md) 的 Note），但壳**没有装配契约**：外部能力以什么形态、经哪个面、按什么 pin 与隔离纪律挂进来，没有一处写死。JEV 侧判断层（真实材料闭环已跑通：判定 6/6、深挖 draft、引文全定位）是第一个真实案例，继续拖延意味着每次接线都靠记忆——而记忆已经失败过一次：2026-09-19 legacy 曾端到端挂过 `mcp-jev`，后在 profile 改写中静默丢失（`HANDOFF-CODEX`（已归档） 记录在案），当时没有任何门禁或契约能拦住"接线消失"。
 
 只读核对给出的事实（2026-09-27）：壳已有三层装配点（seed → 物化 → 启动合成，`src/host/composition.ts`：bundle 层 → profile 用户补丁层 → 壳 overlay）；**最初以为"物化 profile 自带用户补丁"是实例本地面——执行时被实测推翻**：profile 的 `cordis.patch.yml` 是 `seed/cordis.patch.yml` 的复制件，且被代收据**逐文件哈希封印**（改一字节即 `assertOwnedFilesMatch` fail-closed），壳**没有实例本地装配入口**；`sage-shell-pin` 要求 `@deepseek-ai/*` 依赖精确版本、两侧同名同版；`@deepseek-ai/dsh-mcp-client@0.1.5-rc.2` 在 npm 可装，壳此前无任何 mcp 条目。
 

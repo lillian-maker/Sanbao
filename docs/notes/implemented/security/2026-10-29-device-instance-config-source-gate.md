@@ -28,7 +28,7 @@ source: human+ai
    - 校验 `src/appservice/device-instance-config-admission.ts` 导出 `admitDeviceInstanceConfig`，对 `input.identitySession() === null` 返回具名拒绝码 `credential-identity-unavailable` / `model-config-identity-unavailable`。
    - 校验 `src/main/instance-credential.ts` 与 `src/main/model-config.ts` 分别以 `'credentials'` 与 `'model-config'` 调用 `admitDeviceInstanceConfig` 并在第一个 `await callBridgeAnswer(` 之前拦截 `admission.state === 'refused'`。
    - 在 `scripts/gates/sage-route-authority.test.mjs` 新增 3 项反向突变自测（去掉内核 `null` 检查、去掉 `instance-credential.ts` 门禁、去掉 `model-config.ts` 门禁），逐一验证判红。
-2. **D2 · 同步 [ADR-0381](../../../adr/ADR-0381.md)、对应 Note 与索引中的 D6 完成状态，并收口 [物化根复用判据](../../proposed/architecture/2026-10-18-materialized-root-reuse-criteria.md) 的跨文档链接说明**。
+2. **D2 · 同步 [ADR-0381](../../../adr/ADR-0381.md)、对应 Note 与索引中的 D6 完成状态，并收口 `物化根复用判据`（已归档） 的跨文档链接说明**。
 
 ## Alternatives considered
 

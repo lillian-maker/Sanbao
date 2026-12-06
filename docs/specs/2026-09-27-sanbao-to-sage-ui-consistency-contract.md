@@ -5,7 +5,7 @@
 - 日期：2026-09-27
 - 状态：UI-00 合同冻结；WT-02C.0 revision 11 已补充 Compatibility Authority 展示与输入边界；未进入 renderer、Application Service、Capability Adapter、Host 或 GUI 实施
 - 决策依据：[ADR-0159](../adr/ADR-0159.md)、[ADR-0165](../adr/ADR-0165.md)
-- 领域依据：[BusinessMatter 合同](2026-09-24-businessmatter-contract.md)
+- 领域依据：`BusinessMatter 合同`（已归档）
 - 兼容性依据：[Compatibility Authority](../notes/proposed/architecture/2026-09-28-compatibility-authority.md)
 - 机器可读台账：[Sanbao → Sage 状态映射](2026-09-27-sanbao-to-sage-ui-state-map.json)
 

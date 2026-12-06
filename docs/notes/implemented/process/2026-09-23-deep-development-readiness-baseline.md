@@ -2,8 +2,8 @@
 
 - 日期：2026-09-23
 - ADR：[ADR-0157](../../../adr/ADR-0157.md)
-- 执行方案：[深度开发前置盘点与增强执行方案](../../../plans/2026-09-23-deep-development-readiness.md)
-- 执行状态：[深度开发前置执行 Todo](../../../plans/2026-09-23-deep-development-execution-todo.md)
+- 执行方案：`深度开发前置盘点与增强执行方案`（已归档）
+- 执行状态：`深度开发前置执行 Todo`（已归档）
 
 ## Problem
 

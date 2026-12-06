@@ -10,7 +10,7 @@ updated: 2026-12-03
 # Option C · 专家头像与 Noto Sans SC 字体包体瘦身与 3.6MB 预算硬门禁恢复记录
 
 - 对应决策：[ADR-0608](../../../adr/ADR-0608.md)（承接 [ADR-0599](../../../adr/ADR-0599.md) D3、[ADR-0607](../../../adr/ADR-0607.md) 与用户后置包体优化裁决）
-- 关联规划：[统一交付统筹路线图](../../../plans/2026-12-01-sage-unified-delivery-orchestration.md)
+- 关联规划：`统一交付统筹路线图`（已归档）
 
 ## Problem
 

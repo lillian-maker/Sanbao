@@ -10,7 +10,7 @@ updated: 2026-12-01
 # NA-11 MGT 顾问会话全栈对齐与 NA-03 本机 token 上限实施记录
 
 - 对应决策：[ADR-0593](../../../adr/ADR-0593.md)（落实 [ADR-0586](../../../adr/ADR-0586.md) D1/D2；延续修订 [ADR-0432](../../../adr/ADR-0432.md) D3）
-- 对应票据：[Native Agent 缺口处置票据](../../../plans/2026-11-30-native-agent-gap-tickets.md)（`NA-11`、`NA-03`）
+- 对应票据：`Native Agent 缺口处置票据`（已归档）（`NA-11`、`NA-03`）
 
 ## Problem
 

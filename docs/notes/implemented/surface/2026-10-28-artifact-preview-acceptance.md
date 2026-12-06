@@ -6,7 +6,7 @@ description: S13 产物预览局部失败与 A05 产物版本/预览失败的真
 # S13 预览局部失败 / A05 版本与预览失败 · 真机验收与签字
 
 - 证据包：[读数](evidence/2026-10-28-artifact-preview-readings.json)
-- 截图：[2026-10-28-artifact-preview-failed.png](evidence/2026-10-28-artifact-preview-failed.png)
+- 截图：`2026-10-28-artifact-preview-failed.png`（已归档）
 - 修复决策：[ADR-0403](../../../adr/ADR-0403.md)
 - 修复前记录：[预览打不开的根因](../process/2026-10-28-artifact-preview-open-blocked.md)
 

@@ -12,7 +12,7 @@ source: ai
 
 # Accio 专家体系逆向调研（ADR-0341）
 
-对应决策：[ADR-0341](../../../adr/ADR-0341.md)。票据：[专家体系集成票](../../../plans/2026-10-13-expert-system-tickets.md)。
+对应决策：[ADR-0341](../../../adr/ADR-0341.md)。票据：`专家体系集成票`（已归档）。
 
 ## Problem
 

@@ -16,10 +16,10 @@ source: human+ai
 
 ## Problem
 
-1. **`/.sage/session/queue` 的 `scopedMatterRef()` 错位导致队列编辑/移除恒落 `outcome-unknown`**（`apps/sage-shell/src/main/index.ts:1030-1035`、`apps/sage-shell/src/main/session-prompt-dispatch.ts:89-92`、`:397-406`，登记于 [路由可达性审计](../../proposed/architecture/2026-10-18-route-reachability-in-fresh-trial-root.md)）：
+1. **`/.sage/session/queue` 的 `scopedMatterRef()` 错位导致队列编辑/移除恒落 `outcome-unknown`**（`apps/sage-shell/src/main/index.ts:1030-1035`、`apps/sage-shell/src/main/session-prompt-dispatch.ts:89-92`、`:397-406`，登记于 `路由可达性审计`（已归档））：
    - `session.queue.edit` 与 `session.queue.remove` 是受保护副作用操作（走 `admitSessionCoreProtectedEffect` 而非投影读 `admitProjectionRead`），执行时 `projectionReadScope.current()` 恒为 `undefined`。
    - `session-prompt-dispatch.ts` 对 `pendingUpdate` 传入了第 2 参数 `context.matterRef`，但对 `queueItemUpdate` 只传了 `request`；`main/index.ts:1031` 的 `queueItemUpdate` 因此调用 `scopedMatterRef()`，必抛 `Error('sage shell: projection read ran without an admitted matter scope')`，被 `session-prompt-dispatch.ts:404` 捕获并转为 `outcome-unknown` 及持久化 `dispatch-unknown` 标记。
-2. **主进程装配层潜伏的 `workspaceRoot` 直传与空 `cwd` 回退**（`apps/sage-shell/src/main/index.ts:682`、`:712`、`:813-820`、`:1250`，登记于 [路由可达性审计](../../proposed/architecture/2026-10-18-route-reachability-in-fresh-trial-root.md)）：
+2. **主进程装配层潜伏的 `workspaceRoot` 直传与空 `cwd` 回退**（`apps/sage-shell/src/main/index.ts:682`、`:712`、`:813-820`、`:1250`，登记于 `路由可达性审计`（已归档））：
    - `attachments` 的 `ensureSession`、`sessionEdits` 的 `send` 与 `actionItems` 的 `send` 直接将调用方传入的 `workspaceRoot` 转发给 `sessionChannel.ensureSession` / `sessionChannel.send`。
    - `sideChats` 的 `ensureMainSession` 与 `sendToMain` 在找不到默认工作区关联时以 `link?.workspacePath ?? ''` 将空字符串传给 `sessionChannel`，未在缺失唯一默认关联时 fail closed。
 

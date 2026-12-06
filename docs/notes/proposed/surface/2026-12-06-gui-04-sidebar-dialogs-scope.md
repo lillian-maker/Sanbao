@@ -13,8 +13,8 @@ source: human+ai
 # GUI-04 侧栏弹窗与菜单范围评估
 
 - 决策：[ADR-0621](../../../adr/ADR-0621.md)（accepted；D3 明确排除侧栏弹窗）。
-- 规范：[§3.2.10](../../../specs/2026-11-30-chat-ui-ux-dynamic-surface-spec.md#3210-gui-04-组件家族与页头切片2026-12-06)。
-- 票据：[GUI-04](../../../plans/2026-11-30-chat-ui-ux-dynamic-surface-tickets.md#gui-04--组件家族与页头切片)。
+- 规范：`§3.2.10`（已归档）。
+- 票据：`GUI-04`（已归档）。
 - 状态：S1 已签认并实施，见 [ADR-0622](../../../adr/ADR-0622.md) 与[实施记录](../../implemented/surface/2026-12-06-gui-04-s1-sidebar-dialog-contract.md)。S2 菜单与弹层未开始。
 - 方法：只读审计 5 个面，逐面核对焦点、Escape、Tab、外部点击、ARIA 与现有测试。
 

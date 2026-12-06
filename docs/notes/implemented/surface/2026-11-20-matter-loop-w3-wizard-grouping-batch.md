@@ -15,7 +15,7 @@ source: human+ai
 - 日期：2026-11-20
 - 状态：implemented
 - 决策记录：[ADR-0508](../../../adr/ADR-0508.md)
-- 关联：[优化迭代计划](../../../plans/2026-11-20-sage-desktop-uiux-deep-optimization.md) W3、[页面×状态总账](../../../specs/2026-11-20-sage-page-state-ledger.md)、[W2 壳层与首页](2026-11-20-shell-home-w2-command-recents.md)
+- 关联：`优化迭代计划`（已归档） W3、`页面×状态总账`（已归档）、[W2 壳层与首页](2026-11-20-shell-home-w2-command-recents.md)
 
 ## Problem
 

@@ -14,7 +14,7 @@ source: human+ai
 
 - 决策：[ADR-0560](../../../adr/ADR-0560.md)
 - 前序：[ADR-0557](../../../adr/ADR-0557.md)、[前序记录](2026-11-29-module-family-subdirectories.md)
-- 治理计划：[架构降熵治理计划](../../../plans/2026-11-29-architecture-entropy-governance-plan.md)
+- 治理计划：`架构降熵治理计划`（已归档）
 
 ## Problem
 

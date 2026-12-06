@@ -10,7 +10,7 @@ updated: 2026-12-01
 # SUI-05 左侧栏两分类重构与门禁原子升级及 SUI-06 静态视觉收敛实施记录
 
 - 对应决策：[ADR-0594](../../../adr/ADR-0594.md)（落实 [ADR-0589](../../../adr/ADR-0589.md) D1–D3；延续 [ADR-0491](../../../adr/ADR-0491.md) D4 与 [ADR-0542](../../../adr/ADR-0542.md)）
-- 对应票据：[静态页面 UI/UX 优化票据](../../../plans/2026-12-01-static-shell-uiux-mece-upgrade-tickets.md)（`SUI-05`、`SUI-06`）
+- 对应票据：`静态页面 UI/UX 优化票据`（已归档）（`SUI-05`、`SUI-06`）
 
 ## Problem
 

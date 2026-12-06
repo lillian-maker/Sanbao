@@ -1,1 +1,0 @@
-{"ref": "@spgc02yy3njuv:e1", "bounds": {"live": true, "property": "bounds", "ref": "@spgc02yy3njuv:e1", "value": {"height": 64.0, "width": 730.0, "x": 589.0, "y": 638.0}}, "rc_ok": true, "nodes": [["menu", "Sage"], ["menuitem", "撤销"], ["menuitem", "重做"], ["menuitem", null], ["menuitem", "剪切"], ["menuitem", "拷贝"], ["menuitem", "粘贴"], ["menuitem", null], ["menuitem", "全选"]]}

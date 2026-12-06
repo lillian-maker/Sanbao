@@ -12,7 +12,7 @@ source: ai
 
 # VF-0 扩图 SH-1 批：13 张（`assets/qoder-reference/screenshots/base-20261013-sh1/`）
 
-对应票据：[VF 扩图与族推进计划](../../../plans/2026-10-13-vf-expansion-plan.md)（SH-1）
+对应票据：`VF 扩图与族推进计划`（已归档）（SH-1）
 条件：窗口 1270×919、mint-light、2540×1838 @2x，与既有基线一致。
 
 ## 清单（13 张，全部人工抽验真实页面）

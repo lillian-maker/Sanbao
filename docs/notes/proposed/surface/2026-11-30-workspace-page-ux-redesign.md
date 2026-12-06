@@ -13,9 +13,9 @@ source: human+ai
 
 - 日期：2026-11-30
 - 对应决策：[ADR-0587](../../../adr/ADR-0587.md)
-- 优化方案：[「工作区」页面全维度优化方案](../../../plans/2026-11-30-workspace-page-ux-redesign-plan.md)
-- 规范文档：[「工作区」页面优化规格](../../../specs/2026-11-30-workspace-page-ux-redesign-spec.md)
-- 执行票据：[「工作区」页面执行票据](../../../plans/2026-11-30-workspace-page-ux-redesign-tickets.md)
+- 优化方案：`「工作区」页面全维度优化方案`（已归档）
+- 规范文档：`「工作区」页面优化规格`（已归档）
+- 执行票据：`「工作区」页面执行票据`（已归档）
 
 ## Problem
 

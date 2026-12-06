@@ -15,8 +15,8 @@ source: human+ai
 - 日期：2026-12-06
 - 状态：提案已获签认。实施与验收见 [实施记录](../../implemented/surface/2026-12-06-gui-03-c-density-follow.md)。
 - 对应决策：[ADR-0619](../../../adr/ADR-0619.md)（accepted）
-- 规范：[§3.2.8](../../../specs/2026-11-30-chat-ui-ux-dynamic-surface-spec.md#328-gui-03-c-默认密度与旧偏好兼容2026-12-06)
-- 票据：[GUI-03-C](../../../plans/2026-11-30-chat-ui-ux-dynamic-surface-tickets.md#gui-03-c--默认密度与旧偏好兼容)
+- 规范：`§3.2.8`（已归档）
+- 票据：`GUI-03-C`（已归档）
 - 基线：`b2561211789af9466484b25f1a08f379a310f44f` 上的未提交工作树。本文只读核对，不改生产文件。
 
 ## Problem

@@ -10,7 +10,7 @@ updated: 2026-12-02
 # E2E-11/13 手机审批桥局域网与真 QR、通知去重与门控显隐、Bucket E 清理及四项快捷键实装
 
 - 对应决策：[ADR-0604](../../../adr/ADR-0604.md)（承接 [ADR-0603](../../../adr/ADR-0603.md) 与 [ADR-0590](../../../adr/ADR-0590.md) `E2E-11`/`E2E-13`）
-- 对应票据：[全页面断链闭环票据](../../../plans/2026-12-01-unwired-features-e2e-closure-tickets.md)、[统一交付路线图](../../../plans/2026-12-01-sage-unified-delivery-orchestration.md)
+- 对应票据：`全页面断链闭环票据`（已归档）、`统一交付路线图`（已归档）
 
 ## Problem
 

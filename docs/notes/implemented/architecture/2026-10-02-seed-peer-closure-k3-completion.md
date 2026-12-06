@@ -3,7 +3,7 @@
 - 日期：2026-10-02
 - 状态：implemented
 - ADR：[ADR-0197](../../../adr/ADR-0197.md)
-- 相关：[ADR-0196](../../../adr/ADR-0196.md)（D6 发现）、[ADR-0192](../../../adr/ADR-0192.md)（0.2.0 换装）、[0.2.0 换装 Note](2026-10-02-harness-0.2.0-rc.2-kernel-upgrade.md)、[升级设计 §8.7](../../../superpowers/specs/2026-10-02-harness-0.2.0-upgrade-design.md)、[K9 计划](../../../superpowers/plans/2026-10-02-harness-0.2.0-upgrade.md)
+- 相关：[ADR-0196](../../../adr/ADR-0196.md)（D6 发现）、[ADR-0192](../../../adr/ADR-0192.md)（0.2.0 换装）、[0.2.0 换装 Note](2026-10-02-harness-0.2.0-rc.2-kernel-upgrade.md)、`升级设计 §8.7`（已归档）、`K9 计划`（已归档）
 
 ## Problem
 

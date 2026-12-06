@@ -13,8 +13,8 @@ source: human+ai
 # GUI-04-C1 本机 token 上限未读状态实施记录
 
 - 决策：[ADR-0621](../../../adr/ADR-0621.md)（accepted，D4）。
-- 规范：[§3.2.10](../../../specs/2026-11-30-chat-ui-ux-dynamic-surface-spec.md#3210-gui-04-组件家族与页头切片2026-12-06)。
-- 票据：[GUI-04](../../../plans/2026-11-30-chat-ui-ux-dynamic-surface-tickets.md#gui-04--组件家族与页头切片)。
+- 规范：`§3.2.10`（已归档）。
+- 票据：`GUI-04`（已归档）。
 - 审计：[GUI-04-C 审计](../../proposed/surface/2026-12-06-gui-04-c-audit.md)。
 - 状态：F07-01 已修复。GUI-04-C 其余项未实施。
 - 基线：`b2561211789af9466484b25f1a08f379a310f44f` 上的未提交工作树。

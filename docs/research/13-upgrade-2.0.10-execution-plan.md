@@ -1,7 +1,7 @@
 # 基座 2.0.10 升级执行方案与 TODO（LUTE 2.5.x 立项预案）
 
 > 日期：2026-09-17 · 状态：**方案定稿，未执行任何代码/pin/依赖/app 改动**（用户指令：暂不修改代码）
-> 输入：[11-upstream-2.0.10-delta.md](11-upstream-2.0.10-delta.md)（上游差异）· [12-plugin-upgrade-and-duplication-matrix.md](12-plugin-upgrade-and-duplication-matrix.md)（插件矩阵）· [04-upgrade-plan.md](04-upgrade-plan.md)（2.0.0 迁移 SOP 复用）· ADR-0006（观察窗）· ADR-0008（基座只 pin 不改）
+> 输入：`11-upstream-2.0.10-delta.md`（已归档）（上游差异）· `12-plugin-upgrade-and-duplication-matrix.md`（已归档）（插件矩阵）· `04-upgrade-plan.md`（已归档）（2.0.0 迁移 SOP 复用）· ADR-0006（观察窗）· ADR-0008（基座只 pin 不改）
 > 目标版本对：**Desktop v2.0.10 + 运行时 0.1.5-rc.2 + Electron 43.3.0（不变）+ cordis 4.0.2**
 
 ## 0. 决策闸门（先拍这个，再谈执行）

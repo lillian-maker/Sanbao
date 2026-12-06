@@ -14,7 +14,7 @@ adr: ADR-0583
 # 运行面环境变量唯一账本与门禁实施记录（N8 / G-12A）
 
 - 对应决策：[ADR-0583](../../../adr/ADR-0583.md)
-- 治理总纲：[Sage 架构降熵治理计划](../../../plans/2026-11-29-architecture-entropy-governance-plan.md)
+- 治理总纲：`Sage 架构降熵治理计划`（已归档）
 
 ## Problem
 

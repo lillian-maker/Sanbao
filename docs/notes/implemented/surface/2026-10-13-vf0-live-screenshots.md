@@ -12,7 +12,7 @@ source: ai
 
 # VF-0 阶段报告：Qoder 真机截图批 1
 
-对应票据：[视觉保真票](../../../plans/2026-10-12-qoder-visual-fidelity-tickets.md)（VF-0）
+对应票据：`视觉保真票`（已归档）（VF-0）
 
 ## 已入库截图（`assets/qoder-reference/screenshots/base-20261012/`，全部 2540×1838 @2x，条件：窗口 1270×919、mint-light 主题）
 

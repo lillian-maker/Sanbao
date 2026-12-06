@@ -14,7 +14,7 @@ source: human+ai
 
 - 状态：**设计已签认，未实现**。用户于2026-11-26签认本设计；BR-02仅设计完成，不证明本机数据已按账号隔离。
 - 决策：[ADR-0543](../adr/ADR-0543.md)；理由：[Note](../notes/proposed/architecture/2026-11-26-sage-root-ownership.md)。上位边界：[ADR-0542 D6](../adr/ADR-0542.md)、[ADR-0164](../adr/ADR-0164.md)、[身份契约](2026-11-25-account-identity-contract.md)。
-- 执行归属：[BR-02／BR-03票据](../plans/2026-11-26-billing-accounts-desktop-reuse-tickets.md)；授权边界：[R0 loop](../plans/2026-11-26-billing-accounts-r0-loop.md)。
+- 执行归属：[BR-02／BR-03票据](../plans/2026-11-26-billing-accounts-desktop-reuse-tickets.md)；授权边界：`R0 loop`（已归档）。
 - 源码核查基线：`5b71060ab8110732565065ef7eba7a7d024d05c2`。本轮只读产品源码，不读取用户数据根或凭据，不启动App、IdP或模型。
 - 签认源稿SHA-256：`2ea4a56c86d9688aee61aa110387d7b34818771ac0c2a91090fa1f636e93cae9`。BR-01的63/63 quick结果不是本设计的运行证明。BR-03仍需另行实施授权；loop保持停止。
 

@@ -15,8 +15,8 @@ source: human+ai
 - 日期：2026-12-01
 - 状态：accepted（架构与 UX 裁决已由用户 2026-12-01 六项 `/grill-me` 逐项签认，见 [ADR-0589](../adr/ADR-0589.md)；产品代码与门禁契约均未改）。
 - 决策：[ADR-0589](../adr/ADR-0589.md)，[决策记录](../notes/proposed/surface/2026-12-01-static-shell-uiux-mece-upgrade.md)。
-- 方案面：[优化方案](../plans/2026-12-01-static-shell-uiux-mece-upgrade-plan.md)。
-- 执行票据：[执行票据](../plans/2026-12-01-static-shell-uiux-mece-upgrade-tickets.md)。
+- 方案面：`优化方案`（已归档）。
+- 执行票据：`执行票据`（已归档）。
 - 并行权威约束：
   - 工作区双视图详规见 [ADR-0587](../adr/ADR-0587.md)；外部 MCP 知识库与专家绑定见 [ADR-0588](../adr/ADR-0588.md)；会话流式执行态见 [ADR-0585](../adr/ADR-0585.md)；运行时预算与治理见 [ADR-0586](../adr/ADR-0586.md)。
   - 设计标尺见 [DESIGN.md](../../apps/sage-shell/DESIGN.md)、[ADR-0491](../adr/ADR-0491.md)、[ADR-0560](../adr/ADR-0560.md)、[ADR-0575](../adr/ADR-0575.md)。

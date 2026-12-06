@@ -3,8 +3,8 @@
 - 日期：2026-09-28
 - 状态：WT-02B.1 架构已确认；本文定义 kernel 与后续接线边界，不作为真实 provider、产品调用链或完整 WT-02B 的完成证据
 - ADR：[ADR-0163](../../../adr/ADR-0163.md)
-- 领域合同：[BusinessMatter 领域与权威事件存储合同](../../../specs/2026-09-24-businessmatter-contract.md)
-- 执行计划：[Sage 自有桌面端执行方案](../../../plans/2026-09-24-sage-self-owned-desktop-execution-plan.md)
+- 领域合同：`BusinessMatter 领域与权威事件存储合同`（已归档）
+- 执行计划：`Sage 自有桌面端执行方案`（已归档）
 
 ## Problem
 

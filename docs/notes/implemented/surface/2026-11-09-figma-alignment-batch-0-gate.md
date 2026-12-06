@@ -14,7 +14,7 @@ source: human+ai
 
 - 日期：2026-11-09
 - 决策依据：[ADR-0448](../../../adr/ADR-0448.md) D1 / D2 / D10
-- 方案：[MECE 排查对比方案](../../../plans/2026-11-09-figma-final-mece-audit-plan.md) 第 5 节「批 0」
+- 方案：`MECE 排查对比方案`（已归档） 第 5 节「批 0」
 - 契约：[Figma 壳层界面契约](../../../specs/2026-11-09-figma-final-surface-contract.json)
 - 复发故障：[P-80](../../../pitfalls-playbook.md#p-80--测试把缺陷钉成契约--仪器从实现抄期望值决策写进-adr-三轮后代码原样)
 - 基线：`main` @ `c51c1aa0`

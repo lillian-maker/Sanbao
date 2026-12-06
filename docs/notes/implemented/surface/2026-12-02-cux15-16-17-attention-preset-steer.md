@@ -10,7 +10,7 @@ updated: 2026-12-02
 # CUX-15/16/17 跨任务「等你处理」聚合、首轮专家固化与运行中插话
 
 - 对应决策：[ADR-0602](../../../adr/ADR-0602.md)（承接 [ADR-0601](../../../adr/ADR-0601.md) 与 [ADR-0585](../../../adr/ADR-0585.md) `CUX-15`/`CUX-16`/`CUX-17`）
-- 对应票据：[Chat UI/UX 票据](../../../plans/2026-11-30-chat-ui-ux-dynamic-surface-tickets.md)、[统一交付路线图](../../../plans/2026-12-01-sage-unified-delivery-orchestration.md)
+- 对应票据：`Chat UI/UX 票据`（已归档）、`统一交付路线图`（已归档）
 
 ## Problem
 

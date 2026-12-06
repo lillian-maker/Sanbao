@@ -2,7 +2,7 @@
 
 > 决策记录（ADR-0015 的 Note 侧）。决定本身见 [ADR-0036](../../../adr/ADR-0036.md)。
 > **状态：形态与静态自检已落地并实测；运行时作用域对照探针未运行**（需要重启 Harness，见文末）。
-> 承接 [ADR-0033](../../../adr/ADR-0033.md) 与 [ADR-0034](../../../adr/ADR-0034.md)；规格 [.scratch/native-agent-product/spec.md](../../../../.scratch/native-agent-product/spec.md) §11.8。
+> 承接 [ADR-0033](../../../adr/ADR-0033.md) 与 [ADR-0034](../../../adr/ADR-0034.md)；规格 `.scratch/native-agent-product/spec.md`（已归档） §11.8。
 
 ## Problem
 

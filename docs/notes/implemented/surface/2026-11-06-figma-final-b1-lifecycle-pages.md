@@ -14,9 +14,9 @@ source: human+ai
 
 - 日期：2026-11-06
 - 决策依据：[ADR-0438](../../../adr/ADR-0438.md) D1 / D7 / D8
-- 契约：[导航契约](../../../specs/2026-11-06-figma-final-navigation-contract.md)
-- 计划：[执行计划](../../../plans/2026-11-06-figma-final-implementation-plan.md) B1
-- 方案：[差异与落地方案](../../../specs/2026-11-06-figma-final-vs-sage-gap-plan.md)
+- 契约：`导航契约`（已归档）
+- 计划：`执行计划`（已归档） B1
+- 方案：`差异与落地方案`（已归档）
 
 ## Problem
 

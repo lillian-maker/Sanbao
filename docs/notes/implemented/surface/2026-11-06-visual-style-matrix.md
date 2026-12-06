@@ -14,7 +14,7 @@ source: human+ai
 
 - 日期：2026-11-06
 - 决策依据：[ADR-0440](../../../adr/ADR-0440.md) D1–D7
-- 计划：[执行计划](../../../plans/2026-11-06-figma-final-implementation-plan.md) B7-3
+- 计划：`执行计划`（已归档） B7-3
 - 前序：[B6/B7 骨架 Note](2026-11-06-figma-final-b6-b7-orchestration-breakpoints.md)（当时 D5 延后风格矩阵）
 
 ## Problem

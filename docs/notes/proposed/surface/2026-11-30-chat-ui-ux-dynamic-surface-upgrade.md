@@ -13,9 +13,9 @@ source: human+ai
 
 - 日期：2026-11-30
 - 对应决策：[ADR-0585](../../../adr/ADR-0585.md)
-- 优化方案：[全维度优化方案](../../../plans/2026-11-30-chat-ui-ux-dynamic-surface-plan.md)
-- 规范文档：[全维度规格](../../../specs/2026-11-30-chat-ui-ux-dynamic-surface-spec.md)
-- 执行票据：[全维度执行票据](../../../plans/2026-11-30-chat-ui-ux-dynamic-surface-tickets.md)
+- 优化方案：`全维度优化方案`（已归档）
+- 规范文档：`全维度规格`（已归档）
+- 执行票据：`全维度执行票据`（已归档）
 
 ## Problem
 
@@ -30,7 +30,7 @@ source: human+ai
 
 经 2026-11-30 六项 `/grill-me` 决策确认，落盘 [ADR-0585](../../../adr/ADR-0585.md)（D1–D6）：
 
-1. **整合升版为统一权威**：基于 [ADR-0546](../../../adr/ADR-0546.md) 与 [G-Design 拍板材料](../../../design-loop/2026-11-28-g-design-session-merge/README.md) 融合 `ADR-0575` 静态视觉语言与流式/动态卡全维度设计，由 `ADR-0585` 承接增量，不另起平行规格体系。
+1. **整合升版为统一权威**：基于 [ADR-0546](../../../adr/ADR-0546.md) 与 `G-Design 拍板材料`（已归档） 融合 `ADR-0575` 静态视觉语言与流式/动态卡全维度设计，由 `ADR-0585` 承接增量，不另起平行规格体系。
 2. **Editorial Task Canvas 静谧编辑风**：用户气泡改用 `--sage-bubble` 轻底与 `--sage-ink` 正文；AI 回复维持开放阅读列；动态卡分三级语义权重（Level 0/1/2），Level 2 仅用单边框 + `3px` 语义左色条 + `color-mix` 浅语义底（仅 Action Dock 保留阴影），深色正文强制 `--sage-ink`/`--sage-muted`，零新增 `theme-tokens.ts` token，全量替换为线性 `<Icon>`。
 3. **完整流式闭环**：前端引入 `'settling'` 无缝交接缓冲 + `requestAnimationFrame` 帧合并 + 执行期受控微动效（严守 `sage-idle-render` 零空闲帧）+ `MarkdownText` 语言头与内联行高修正；W3 阶段在 `main` 层 `followLive` 增发轻量 `tool`/`attention` 提示帧（250ms 节流重读，不动 Harness pin、不替代 C2 真相）。
 4. **三层空间收口 + 统一注册表**：底部 `Action Dock` 独占阻断拍板（保留草稿，统筹审批/估算 9 态/澄清/额度）；主列单一脊柱经 `renderNode` 渲染核心 5 类与条件业务结果卡（验收 8 态、Playbook 4 态、审核 5 态、并行子任务、排队、失败）；过程级收进 `turn-status` 与右栏「进度」，并预留交付物契约、MGT 顾问与本机 token 告警槽。

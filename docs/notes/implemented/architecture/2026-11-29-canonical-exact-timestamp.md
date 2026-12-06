@@ -13,7 +13,7 @@ source: human+ai
 # exactTimestamp 与 URN 铸造归一记录
 
 - 决策：[ADR-0567](../../../adr/ADR-0567.md)
-- 治理计划：[架构降熵治理计划](../../../plans/2026-11-29-architecture-entropy-governance-plan.md)（G-04）
+- 治理计划：`架构降熵治理计划`（已归档）（G-04）
 
 ## Problem
 

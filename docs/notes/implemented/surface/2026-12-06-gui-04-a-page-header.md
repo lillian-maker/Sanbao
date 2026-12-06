@@ -13,8 +13,8 @@ source: human+ai
 # GUI-04-A 顶层页头迁移实施记录
 
 - 决策：[ADR-0621](../../../adr/ADR-0621.md)（accepted）。
-- 规范：[§3.2.10](../../../specs/2026-11-30-chat-ui-ux-dynamic-surface-spec.md#3210-gui-04-组件家族与页头切片2026-12-06)。
-- 票据：[GUI-04](../../../plans/2026-11-30-chat-ui-ux-dynamic-surface-tickets.md#gui-04--组件家族与页头切片)。
+- 规范：`§3.2.10`（已归档）。
+- 票据：`GUI-04`（已归档）。
 - 准入记录：[Note](../../../notes/proposed/surface/2026-12-06-gui-04-component-family-admission.md)。
 - 状态：GUI-04-A 已实施收口。F08 与 F02/F04/F07 未开始。
 - 基线：`b2561211789af9466484b25f1a08f379a310f44f` 上的未提交工作树。

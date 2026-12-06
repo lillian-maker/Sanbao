@@ -13,7 +13,7 @@ source: human+ai
 # Figma 同步·知识图谱域（S042）实现记录
 
 - 日期：2026-11-11
-- 关联：[ADR-0460](../../../adr/ADR-0460.md)、[backend-plan DB-9](../../../../.scratch/figma-sync/backend-plan.md)
+- 关联：[ADR-0460](../../../adr/ADR-0460.md)、`backend-plan DB-9`（已归档）
 
 ## Problem
 

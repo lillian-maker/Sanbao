@@ -17,7 +17,7 @@ source: human+ai
 - 日期：2026-11-22
 - 状态：已落地基线（`stable`；全部 7 个波次 26 张票据已完成实施并留痕至 [ADR-0519](../adr/ADR-0519.md)–[ADR-0527](../adr/ADR-0527.md)）
 - 关联票据：[执行计划与票据拆解](../plans/2026-11-22-agent-architecture-uiux-execution-tickets.md)
-- 前序记录：[A01–A17 模块票据](../plans/2026-11-17-agent-module-gap-tickets.md)、[A 系列台账](../plans/agent-modules.json)、[Figma 壳层对齐裁决 ADR-0448](../adr/ADR-0448.md)、[WP22 删除裁决 ADR-0474](../adr/ADR-0474.md)、[W0–W9 优化计划](../plans/2026-11-20-sage-desktop-uiux-deep-optimization.md)
+- 前序记录：`A01–A17 模块票据`（已归档）、[A 系列台账](../plans/agent-modules.json)、[Figma 壳层对齐裁决 ADR-0448](../adr/ADR-0448.md)、[WP22 删除裁决 ADR-0474](../adr/ADR-0474.md)、`W0–W9 优化计划`（已归档）
 - 三大权威参照基准：
   1. **UI/UX 唯一主设计权威**：Figma `Sage App 设计 (Copy)`（File Key：`8LZxd2KgLGVNfBwlmjCzMr`，Page `0:1` `Sage App · 最终版（2026-11-04）` + Page `2005:2` `体验审计 · 修复工作区`，实测版本 `2422863507779785953`，最后更新 `2026-11-17T15:56:47Z`，含 20 个产品分区、第 21 分区 `组件库` 823 个标准组件及 990 个极端内容排版审计帧）。**明确不再以 `sanbao_ui` / Qoder 观测快照为主导参照**。
   2. **AI Agent 工程模块参照**：`https://github.com/zjgulai/any2skill`（`sources/ai-agent-book-zh` 10 章正文 + 111 个代码实验子工程、`prompts/agent-dev` 109 条工程规则/8 条启发/43 条禁忌/14 条 `AP-SYNTH` 合成反模式、`skills/` 17 个已评测任务技能）。
@@ -48,7 +48,7 @@ source: human+ai
 | 运行时补丁与 Office | `libreoffice-kit@0.1.3`（仅转 PDF，`skill-office` `cli:false`） | `libreoffice-kit@0.1.5` + `pi-ai` delta 去重补丁 + `workingDirectory` 对齐 | 随包携带 `Resources/runtime/arm64/primary-runtime` | 需补 `pi-ai` 流式参数性能核验与 `workingDirectory` 对齐 |
 | `0.2.2-rc.5` 独占新包 | 缺 14 个新包 | 含 `ralph`、`worktree`、`session-search`、`terminal` | 新增 **`dsh-agent-team`**、**`dsh-experimental-subagent-oar`**、**`dsh-experimental-forge-bundle`**、**`dsh-webhook`**、**`dsh-computer-use`** | 按 Tier 1/2/3 三级准入治理吸收 |
 
-> **文档漂移修正**：[`docs/architecture.md`](../architecture.md) 第 9、63 行及 [`docs/plans/2026-11-20-sage-desktop-uiux-deep-optimization.md`](../plans/2026-11-20-sage-desktop-uiux-deep-optimization.md) 第 15 行仍写 `0.2.0-rc.2`，与 [`vendor/dsh-desktop.pin`](../../vendor/dsh-desktop.pin) 的 `0.2.1-rc.5` 分叉，归入票据 `S05` 清零。
+> **文档漂移修正**：[`docs/architecture.md`](../architecture.md) 第 9、63 行及 ``docs/plans/2026-11-20-sage-desktop-uiux-deep-optimization.md``（已归档） 第 15 行仍写 `0.2.0-rc.2`，与 [`vendor/dsh-desktop.pin`](../../vendor/dsh-desktop.pin) 的 `0.2.1-rc.5` 分叉，归入票据 `S05` 清零。
 
 ---
 

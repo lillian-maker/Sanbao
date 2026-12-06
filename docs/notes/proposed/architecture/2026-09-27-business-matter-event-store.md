@@ -3,8 +3,8 @@
 - 日期：2026-09-27
 - 状态：WT-02A.0 决策与合同、WT-02A.1 pure codec / strict rehydrator、WT-02A.2 单 connection file-backed SQLite store、WT-02A.3A 进程级对抗与 WT-02A.3B POSIX 路径边界已在当前未提交工作树实现并通过对应本地验证；revision 8 已将 legacy-root 的 lexical / physical 隔离收敛到 profile 单一策略并恢复 Sage quick gate 23/23。WT-02A.3B 证据仅来自测试创建的临时 Sage root，产品数据根接线、same-UID 持久 filesystem capability 与生产数据门仍未关闭
 - ADR：[ADR-0161](../../../adr/ADR-0161.md)
-- 领域合同：[BusinessMatter 领域与权威事件存储合同](../../../specs/2026-09-24-businessmatter-contract.md)
-- 执行计划：[Sage 自有桌面端执行方案](../../../plans/2026-09-24-sage-self-owned-desktop-execution-plan.md)
+- 领域合同：`BusinessMatter 领域与权威事件存储合同`（已归档）
+- 执行计划：`Sage 自有桌面端执行方案`（已归档）
 
 ## Problem
 
@@ -20,7 +20,7 @@ WT-02A.1 已关闭纯领域入口：aggregate provenance 改由 module-private `
 
 ## Decision
 
-用户确认 [ADR-0161](../../../adr/ADR-0161.md)：Sage 使用 app-owned 的事务型 SQLite event store，Electron main process 是唯一正常写入口；`node:sqlite` 被隔离在内部 adapter 后。规范性 API、状态与安全边界以[领域合同第 9 节](../../../specs/2026-09-24-businessmatter-contract.md#9-wt-02a-权威事件存储合同)为唯一 home，本 Note 负责物理 schema、配置、实际文件、验证读数与交接检查。
+用户确认 [ADR-0161](../../../adr/ADR-0161.md)：Sage 使用 app-owned 的事务型 SQLite event store，Electron main process 是唯一正常写入口；`node:sqlite` 被隔离在内部 adapter 后。规范性 API、状态与安全边界以`领域合同第 9 节`（已归档）为唯一 home，本 Note 负责物理 schema、配置、实际文件、验证读数与交接检查。
 
 ### 运行时与数据库基线
 
@@ -120,7 +120,7 @@ CREATE TABLE business_matter_appends (
 
 只有 open 前路径不存在，且 SQLite 创建后 `application_id=0`、`user_version=0`、没有 user schema objects，adapter 才在一个 `BEGIN IMMEDIATE` 中创建上述对象并设置两个 header；任何既有空文件、外来 identity、未来版本或 schema shape 差异都返回 `schema-mismatch`。v1 不做隐式 migration、repair 或覆盖 bootstrap。
 
-`payload_bytes` 是版本化 codec 产生的精确 bytes。digest 与 append fingerprint 的 domain tag、field order、length-prefix、u64 framing 和 golden vectors 以[领域合同第 9.2、9.5 节](../../../specs/2026-09-24-businessmatter-contract.md#9-wt-02a-权威事件存储合同)为规范性 home；实现由 `computeBusinessMatterCommittedEventDigest()` 与 `computeBusinessMatterAppendRequestFingerprint()` 固化并由 golden spec 逐字节验证。数据库保存 raw 32-byte SHA-256，不读取对象后用另一次 `JSON.stringify()` 重算。digest chain 用于 corruption detection 和 tamper evidence，不是签名。
+`payload_bytes` 是版本化 codec 产生的精确 bytes。digest 与 append fingerprint 的 domain tag、field order、length-prefix、u64 framing 和 golden vectors 以`领域合同第 9.2、9.5 节`（已归档）为规范性 home；实现由 `computeBusinessMatterCommittedEventDigest()` 与 `computeBusinessMatterAppendRequestFingerprint()` 固化并由 golden spec 逐字节验证。数据库保存 raw 32-byte SHA-256，不读取对象后用另一次 `JSON.stringify()` 重算。digest chain 用于 corruption detection 和 tamper evidence，不是签名。
 
 ### Append 事务顺序
 

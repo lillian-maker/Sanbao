@@ -12,7 +12,7 @@ source: human+ai
 
 # 53 席专家注册表语义字段还原与技能包纯函数派生（CR-SB-003 / CR-SB-004）
 
-对应决策：[ADR-0431](../../../adr/ADR-0431.md) · 执行票据：[2026-11-05-cr-sb-003-004-execution-tickets.md](../../../plans/2026-11-05-cr-sb-003-004-execution-tickets.md)
+对应决策：[ADR-0431](../../../adr/ADR-0431.md) · 执行票据：`2026-11-05-cr-sb-003-004-execution-tickets.md`（已归档）
 
 ## Problem
 

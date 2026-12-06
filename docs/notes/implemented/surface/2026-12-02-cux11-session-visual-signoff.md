@@ -10,7 +10,7 @@ updated: 2026-12-02
 # CUX-11 Chat 动态执行面实窗视觉总验与 6 项缺陷修复记录
 
 - 对应决策：[ADR-0600](../../../adr/ADR-0600.md)（承接 [ADR-0599](../../../adr/ADR-0599.md) 与 [ADR-0585](../../../adr/ADR-0585.md) `CUX-11`）
-- 对应票据：[Chat UI/UX 票据](../../../plans/2026-11-30-chat-ui-ux-dynamic-surface-tickets.md)、[统一交付路线图](../../../plans/2026-12-01-sage-unified-delivery-orchestration.md)
+- 对应票据：`Chat UI/UX 票据`（已归档）、`统一交付路线图`（已归档）
 
 ## Problem
 
@@ -53,4 +53,4 @@ updated: 2026-12-02
 - **本次构建与实窗视觉实证**：
   - `pnpm --dir apps/sage-shell run typecheck` 与 `pnpm --dir apps/sage-shell run build`：exit 0；`desktop-bundle.js` 实测 `5,542,380` 字节（`bundle 2,011,466` + `avatars 697,545` + `fonts 2,756,836`）。
   - `pnpm --dir apps/sage-shell exec electron scripts/capture-cux11-visual.mjs`：exit 0，`scenariosVerified: 36`、`captures: 12`、`matrixChecks: 16`、`consoleErrorCount: 0`、`failedLoadCount: 0`，全部 12 张截图经人工视觉复审确认原 6 项缺陷全部消除。
-  - [DESIGN.md](../../../../apps/sage-shell/DESIGN.md)、[Chat UI/UX 票据](../../../plans/2026-11-30-chat-ui-ux-dynamic-surface-tickets.md) 与[统一交付路线图](../../../plans/2026-12-01-sage-unified-delivery-orchestration.md)已同步更新（`CUX-11` 标为 `partial / visual-verified-awaiting-br03-sanbao1`）。
+  - [DESIGN.md](../../../../apps/sage-shell/DESIGN.md)、`Chat UI/UX 票据`（已归档） 与`统一交付路线图`（已归档）已同步更新（`CUX-11` 标为 `partial / visual-verified-awaiting-br03-sanbao1`）。

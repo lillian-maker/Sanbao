@@ -15,7 +15,7 @@ source: human+ai
 - 裁决依据：[ADR-0379](../../../adr/ADR-0379.md) D3（`visualAcceptance` 由 owner 逐行签字，AI 只产出 pending-user-review 证据包）
 - 机器读数：[2026-10-26-collaboration-va-readings.json](evidence/2026-10-26-collaboration-va-readings.json)
 - 截图目录：`assets/sage-reference/screenshots/2026-10-26-collaboration-va/`
-- 实现记录：[P07 UI](../architecture/2026-10-25-collaboration-ui-p07.md)
+- 实现记录：`P07 UI`（已归档）
 
 ## 签字
 

@@ -13,7 +13,7 @@ source: human
 # OBS02 知识中心三行视觉验收签字
 
 - 证据包：[OBS02 知识中心三条行 EA+VA 证据包](2026-10-25-obs02-knowledge-visual-evidence.md)
-- host 裁定：[OBS02 三条知识行 hostIntegration N/A 裁定](../architecture/2026-10-25-obs02-host-integration-ruling.md)
+- host 裁定：`OBS02 三条知识行 hostIntegration N/A 裁定`（已归档）
 - 裁决依据：[ADR-0379](../../../adr/ADR-0379.md) D3（visualAcceptance 由 owner 逐行签字）
 
 ## Decision

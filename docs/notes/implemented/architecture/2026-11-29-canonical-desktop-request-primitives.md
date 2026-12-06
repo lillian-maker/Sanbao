@@ -13,7 +13,7 @@ source: human+ai
 # 桌面请求原语归一记录
 
 - 决策：[ADR-0564](../../../adr/ADR-0564.md)
-- 治理计划：[架构降熵治理计划](../../../plans/2026-11-29-architecture-entropy-governance-plan.md)（G-06）
+- 治理计划：`架构降熵治理计划`（已归档）（G-06）
 
 ## Problem
 

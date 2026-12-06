@@ -12,7 +12,7 @@ source: human+ai
 
 # 产品壳与首启改良 B1
 
-- 计划：[Sage 产品壳与桌面端 UI/UX 深度改良——诊断与迭代计划](../../../plans/2026-11-15-sage-shell-uiux-overhaul-plan.md) 的批次 B1。
+- 计划：`Sage 产品壳与桌面端 UI/UX 深度改良——诊断与迭代计划`（已归档） 的批次 B1。
 - ADR：[ADR-0491](../../../adr/ADR-0491.md)。
 
 ## Problem

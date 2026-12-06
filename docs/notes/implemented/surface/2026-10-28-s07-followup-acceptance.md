@@ -6,7 +6,7 @@ description: S07 执行中追加输入三叶（compose / queued / delivered）�
 # S07 执行中追加输入 · 真机验收与签字
 
 - 证据包：[读数](evidence/2026-10-28-s07-followup-readings.json)
-- 队列截图：[2026-10-28-s07-queued.png](evidence/2026-10-28-s07-queued.png)
+- 队列截图：`2026-10-28-s07-queued.png`（已归档）
 - 实现决策：[ADR-0401](../../../adr/ADR-0401.md)
 - 前置记录：[执行中追加输入的路径不存在](../process/2026-10-28-mid-turn-input-path-absent.md)（ADR 之前的状态）
 

@@ -2,9 +2,9 @@
 
 > 日期：2026-09-19
 > 状态：**P1 完结**（spec §5 的三条里程碑全部有实测支撑；遗留项见 §6）
-> 关联：[设计 spec](../superpowers/specs/2026-09-19-base-decoupling-design.md) ·
-> [P1 实施计划](../superpowers/plans/2026-09-19-p1-lute-shell-skeleton.md) ·
-> [17 号报告（P0 spike，本文更正其 §3）](17-thin-shell-spike.md) ·
+> 关联：`设计 spec`（已归档） ·
+> `P1 实施计划`（已归档） ·
+> `17 号报告（P0 spike，本文更正其 §3）`（已归档） ·
 > [ADR-0139](../adr/ADR-0139.md) · [决策记录 Note](../notes/implemented/architecture/2026-09-19-lute-shell-skeleton.md)
 > 证据级别：Fact = 命令输出实截。**标注「引自 Task N 报告」的段落是 2026-09-19 执行期捕获的真实输出，
 > 本文逐字转录并给出出处**；未跑的一律写「未运行」。
@@ -265,13 +265,13 @@ $ cat apps/lute-shell/seed/cordis.patch.yml
 
 ## 4. 第一个可见 UI（fix round 2 空态重拍：隔离 `DSH_HOME`，2026-09-19；Task 8 共享 home 读数留作历史出处）
 
-![lute-shell 第一个可见 UI（空态）](assets/2026-09-19-lute-shell-first-ui.png)
+`lute-shell 第一个可见 UI（空态）`（已归档）
 
 **入库图像是 fix round 2（2026-09-19，用户指令）在隔离 `DSH_HOME` 下的空态捕获**：启动命令
 `DSH_HOME=<临时目录> pnpm run dev --remote-debugging-port=9223`，`LUTE_SHELL_PROFILE` 未设
 （宿主仍跑真 profile `~/.dsh/profiles/lute-shell/`，换的只是会话库/设置的落点）。它比 Task 8 的
-原共享 `~/.dsh` 捕获更贴 P1 里程碑的验收字面——[spec §5](../superpowers/specs/2026-09-19-base-decoupling-design.md)
-的「显示 harness 默认 UI」与[计划 Task 8 Step 10](../superpowers/plans/2026-09-19-p1-lute-shell-skeleton.md)
+原共享 `~/.dsh` 捕获更贴 P1 里程碑的验收字面——`spec §5`（已归档）
+的「显示 harness 默认 UI」与`计划 Task 8 Step 10`（已归档）
 的「未登录/无 API key 状态下的启动页」：`api/session/list` 响应体 `{"items":[]}`（§4.1 逐字），
 侧栏「暂无会话」，无任何真实会话标题。Task 8 的原读数**原样保留**在 §4.1 末尾（标注「原共享
 `~/.dsh` 捕获」）——它们是「壳对共享 home 同样工作」的证据，不因换图作废。
@@ -415,7 +415,7 @@ git 历史 `1b7bb9e` 里**。fix round 2 按用户指令替换的是工作树图
    落地）。
 
 **未测（本文不做口头验收）**：旧壳侧的 12 个壳层补丁数取自
-[spec §3 的对照表](../superpowers/specs/2026-09-19-base-decoupling-design.md)（设计记录），
+`spec §3 的对照表`（已归档）（设计记录），
 本次**没有**重新清点 `dsh-patches/patches-manifest-v2.md` 的 A 段行数——该清单的表格行数是 8
 （其中一行是「品牌×10」的合并行），与 spec 的 12 不是同一套计数口径。**新壳侧的 0 是本次实测**，
 旧壳侧的 12 是引用 spec。

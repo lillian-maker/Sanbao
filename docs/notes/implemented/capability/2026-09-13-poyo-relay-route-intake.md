@@ -9,7 +9,7 @@
 - 日期：2026-09-13
 - 状态：implemented
 - 决策记录：ADR-0059
-- 相关：[2026-09-12-context-compaction-hardening.md](2026-09-12-context-compaction-hardening.md)（ADR-0024；容量表必须实测、文档值不可信——本条把同一条方法论推到「工具能力」这一维）、[2026-09-12-llm-cost-guard.md](2026-09-12-llm-cost-guard.md)（同属模型路由治理面）
+- 相关：[2026-09-12-context-compaction-hardening.md](2026-09-12-context-compaction-hardening.md)（ADR-0024；容量表必须实测、文档值不可信——本条把同一条方法论推到「工具能力」这一维）、`2026-09-12-llm-cost-guard.md`（已归档）（同属模型路由治理面）
 
 ## Problem
 

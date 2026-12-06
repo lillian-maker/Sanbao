@@ -13,9 +13,9 @@ source: human+ai
 
 - 日期：2026-11-30
 - 对应决策：[ADR-0586](../../../adr/ADR-0586.md)
-- 优化方案：[Native Agent 缺口审计复核与处置方案](../../../plans/2026-11-30-native-agent-gap-plan.md)
-- 规范文档：[Native Agent 缺口处置规格](../../../specs/2026-11-30-native-agent-gap-spec.md)
-- 执行票据：[Native Agent 缺口处置票据](../../../plans/2026-11-30-native-agent-gap-tickets.md)
+- 优化方案：`Native Agent 缺口审计复核与处置方案`（已归档）
+- 规范文档：`Native Agent 缺口处置规格`（已归档）
+- 执行票据：`Native Agent 缺口处置票据`（已归档）
 
 ## Problem
 
@@ -31,7 +31,7 @@ source: human+ai
 2. **后台遥测盲区与维度错配（`X4`/`X5`）**：全仓仅 [main/index.ts](../../../../apps/sage-shell/src/main/index.ts#L1024) 的 UI `runMonitor` 调用 `telemetry.factsFor`；[main-playbook-wiring.ts](../../../../apps/sage-shell/src/main/main-playbook-wiring.ts) 每步使用独立 `matterRef`（`playbook:<pb>:<run>:step-<n>`）且从不写 `runs.jsonl`，同时 [main-domain-wiring.ts](../../../../apps/sage-shell/src/main/main-domain-wiring.ts#L112-L140) 的 `domainEngine.dispatch` 也未覆盖。
 3. **MGT 运行形态三方冲突（`X2`/`X3`）**：[seat-runtime-registry.json](../../../../assets/experts/pilot/seat-runtime-registry.json#L12) 声明 `MGT` 不可作会话，而 [runtime-authorization.json](../../../../assets/experts/runtime-authorization.json) 与 [ADR-0537](../../../adr/ADR-0537.md) 授权同权会话，[bridge-endpoints.ts](../../../../apps/sage-shell/src/host/bridge-endpoints.ts#L997) 仍按 [ADR-0432](../../../adr/ADR-0432.md) D3 拒绝 `mgt-*`，且 `domainEngine.dispatch` 也缺少阻断。
 4. **静态 MCP 跨工作区越权隐患**：[runtime-capabilities-store.ts](../../../../apps/sage-shell/src/main/runtime/runtime-capabilities-store.ts#L142-L158) 启动的全局 stdio MCP 不具备 Main 会话权鉴上下文，若直接开放 `workspace` 入参会突破 [memory-recall.ts](../../../../apps/sage-shell/src/main/memory/memory-recall.ts#L6-L8) 的 `ws:<id>` 隔离策略。
-5. **新近基座约束与门禁漂移**：原三文档早于或未对齐 [ADR-0579](../../../adr/ADR-0579.md)（原子写债务清空）、[ADR-0580](../../../adr/ADR-0580.md)（`DATA_FILES` 唯一字面量注册表）、[ADR-0585](../../../adr/ADR-0585.md)（已预留本机 token 告警槽与 MGT 顾问标）、`G-12` 日志规划（[架构降熵方案](../../../plans/2026-11-29-architecture-entropy-governance-plan.md) §5c）、[diagnostics-bundle.ts](../../../../apps/sage-shell/src/main/settings/diagnostics-bundle.ts#L83) 4 键封闭校验及 [evolution-verifier.ts](../../../../apps/sage-shell/src/main/knowledge/evolution-verifier.ts#L13-L20) 漏保 `docs/eval/`（`X6`）。
+5. **新近基座约束与门禁漂移**：原三文档早于或未对齐 [ADR-0579](../../../adr/ADR-0579.md)（原子写债务清空）、[ADR-0580](../../../adr/ADR-0580.md)（`DATA_FILES` 唯一字面量注册表）、[ADR-0585](../../../adr/ADR-0585.md)（已预留本机 token 告警槽与 MGT 顾问标）、`G-12` 日志规划（`架构降熵方案`（已归档） §5c）、[diagnostics-bundle.ts](../../../../apps/sage-shell/src/main/settings/diagnostics-bundle.ts#L83) 4 键封闭校验及 [evolution-verifier.ts](../../../../apps/sage-shell/src/main/knowledge/evolution-verifier.ts#L13-L20) 漏保 `docs/eval/`（`X6`）。
 
 ## Decision
 

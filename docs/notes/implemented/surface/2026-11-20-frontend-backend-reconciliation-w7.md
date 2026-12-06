@@ -41,6 +41,6 @@ source: human+ai
 ## 相关
 
 - [ADR-0511](../../../adr/ADR-0511.md)
-- [页面×状态总账](../../../specs/2026-11-20-sage-page-state-ledger.md)
-- [优化迭代计划](../../../plans/2026-11-20-sage-desktop-uiux-deep-optimization.md)
+- `页面×状态总账`（已归档）
+- `优化迭代计划`（已归档）
 - [ADR-0015](../../../adr/ADR-0015.md)

@@ -10,7 +10,7 @@ updated: 2026-12-02
 # E2E-12 Repo Wiki 按需扫描阅读、知识/自动化/流程增删改、领域监听源管理与六周期提醒 UI
 
 - 对应决策：[ADR-0605](../../../adr/ADR-0605.md)（承接 [ADR-0604](../../../adr/ADR-0604.md) 与 [ADR-0590](../../../adr/ADR-0590.md) `E2E-12`）
-- 对应票据：[全页面断链闭环票据](../../../plans/2026-12-01-unwired-features-e2e-closure-tickets.md)、[统一交付路线图](../../../plans/2026-12-01-sage-unified-delivery-orchestration.md)
+- 对应票据：`全页面断链闭环票据`（已归档）、`统一交付路线图`（已归档）
 
 ## Problem
 

@@ -13,8 +13,8 @@ source: human+ai
 # Sage P0 首条 AI 会话垂直闭环审计
 
 - 决策：[ADR-0347](../../../adr/ADR-0347.md)
-- 执行计划：[P0 执行计划](../../../plans/2026-10-14-sage-ai-session-and-rea-p0-plan.md)
-- Tickets：[P0 tickets](../../../plans/2026-10-14-sage-ai-session-and-rea-p0-tickets.md)
+- 执行计划：`P0 执行计划`（已归档）
+- Tickets：`P0 tickets`（已归档）
 
 ## Problem
 
@@ -145,8 +145,8 @@ P0 只有在以下事实同时成立时关闭：
 - [ADR-0340](../../../adr/ADR-0340.md)
 - [ADR-0344](../../../adr/ADR-0344.md)
 - [ADR-0346](../../../adr/ADR-0346.md)
-- [P0 执行计划](../../../plans/2026-10-14-sage-ai-session-and-rea-p0-plan.md)
-- [P0 tickets](../../../plans/2026-10-14-sage-ai-session-and-rea-p0-tickets.md)
-- [v19 DMG-06 evidence](../packaging/evidence/2026-10-13-dmg06-v19-acceptance-result.json)
+- `P0 执行计划`（已归档）
+- `P0 tickets`（已归档）
+- `v19 DMG-06 evidence`（已归档）
 - [v19 model/UI evidence](../packaging/evidence/2026-10-13-sage-v19-model-live-verify.json)
 - [VF-3 pipeline probe](../surface/2026-10-13-vf3-pipeline-probe.md)

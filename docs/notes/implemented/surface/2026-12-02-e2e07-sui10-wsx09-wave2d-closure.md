@@ -10,7 +10,7 @@ updated: 2026-12-02
 # E2E-07 收件/企微闭环、MKB 回归与 SUI-10/WSX-09 实窗视觉总验记录
 
 - 对应决策：[ADR-0598](../../../adr/ADR-0598.md)（落实 [ADR-0587](../../../adr/ADR-0587.md)、[ADR-0588](../../../adr/ADR-0588.md)、[ADR-0589](../../../adr/ADR-0589.md)、[ADR-0590](../../../adr/ADR-0590.md)）
-- 对应票据：[未闭环执行票据](../../../plans/2026-12-01-unwired-features-e2e-closure-tickets.md)、[静态页 UI/UX 票据](../../../plans/2026-12-01-static-shell-uiux-mece-upgrade-tickets.md)、[工作区双视图票据](../../../plans/2026-11-30-workspace-page-ux-redesign-tickets.md)
+- 对应票据：`未闭环执行票据`（已归档）、`静态页 UI/UX 票据`（已归档）、`工作区双视图票据`（已归档）
 
 ## Problem
 

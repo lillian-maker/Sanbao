@@ -10,7 +10,7 @@ updated: 2026-12-02
 # SUI-07 首页静息聚焦与 SUI-08 Zone 2 工作流分区重构及协作收编实施记录
 
 - 对应决策：[ADR-0595](../../../adr/ADR-0595.md)（落实 [ADR-0589](../../../adr/ADR-0589.md) Zone 1/2；延续 [ADR-0594](../../../adr/ADR-0594.md)）
-- 对应票据：[静态页面 UI/UX 优化票据](../../../plans/2026-12-01-static-shell-uiux-mece-upgrade-tickets.md)（`SUI-07`、`SUI-08`）
+- 对应票据：`静态页面 UI/UX 优化票据`（已归档）（`SUI-07`、`SUI-08`）
 
 ## Problem
 

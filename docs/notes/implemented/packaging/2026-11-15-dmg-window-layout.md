@@ -13,7 +13,7 @@ source: human+ai
 # DMG 安装窗口版式
 
 - ADR：[ADR-0492](../../../adr/ADR-0492.md)。
-- 计划：[Sage 产品壳与桌面端 UI/UX 深度改良](../../../plans/2026-11-15-sage-shell-uiux-overhaul-plan.md) 的批次 B5。
+- 计划：`Sage 产品壳与桌面端 UI/UX 深度改良`（已归档） 的批次 B5。
 - 打包链边界：[ADR-0271](../../../adr/ADR-0271.md)。本记录不改变「本机自签、未公证、仅内测」的事实。
 
 ## Problem
@@ -61,7 +61,7 @@ source: human+ai
 - 对该映像执行 `accept-dmg.mjs`：`sage.packaged-acceptance.v1`，`passed: true`。
 - 对该映像执行 `verify-candidate.mjs`（cold-start、refusal）：`passed: true`，11 条断言。
 - 对已出货的 v1 映像（SHA-256 `326e4835…`）执行新版 `accept-dmg.mjs`：`passed: true`，卷根两项。
-- Finder 截图：[签名映像的安装窗口](evidence/2026-11-15-dmg-window-layout-finder.png)。
+- Finder 截图：`签名映像的安装窗口`（已归档）。
 
 隔离根位于仓库外的临时目录。`packaging-sage/release/` 与 `packaging-sage/staging/` 的既有内容没有被改写。
 

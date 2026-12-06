@@ -15,8 +15,8 @@ source: human+ai
 - 日期：2026-12-05
 - 状态：标准及后续三项最小兼容修复已获确认；修复验证见末节，外部服务实现和真实业务验收未执行。
 - 决策：[ADR-0613](../../../adr/ADR-0613.md)。
-- 规范：[接入标准](../../../specs/2026-12-05-external-mcp-provider-standard.md)。
-- 操作：[SOP 与准入清单](../../../sop/external-mcp-provider-onboarding.md)。
+- 规范：`接入标准`（已归档）。
+- 操作：`SOP 与准入清单`（已归档）。
 
 ## Problem
 

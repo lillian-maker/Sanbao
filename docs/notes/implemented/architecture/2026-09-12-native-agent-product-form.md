@@ -57,7 +57,7 @@
 
 见 [ADR-0033](../../../adr/ADR-0033.md)。要点：声明放产品自己目录（`product.json` 顶层恒 `{schemaVersion, products[]}`，`preset` = 归属岗位且必填）；技能三层、产品技能打包进产品并在产品 scope 注册；提示词骨架取技能正文 + 纯函数拼接 + 快照；模型只出结构化字段、模板确定性渲染；启动器只发现与开入口（延续 ADR-0028），逐级回退且显式说明；产品跑在本机同一实例，远程部署另立规格；抽屉合并为一个区块、未产品化显式标注。
 
-形态规格的完整版本写在 [`.scratch/native-agent-product/spec.md`](../../../../.scratch/native-agent-product/spec.md)（含 `product.json` v1 字段、功能声明、运行缝表、四件审计证据、门禁判据与 M1–M4 分期）。
+形态规格的完整版本写在 ``.scratch/native-agent-product/spec.md``（已归档）（含 `product.json` v1 字段、功能声明、运行缝表、四件审计证据、门禁判据与 M1–M4 分期）。
 
 ## Alternatives considered
 

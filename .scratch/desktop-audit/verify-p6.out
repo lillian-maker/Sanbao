@@ -1,4 +1,0 @@
-launching app (direct exec)
-F-019 {'snapshot': 's3izdw1ivmsi7t', 'screenshot': 'shots/p6-F019-session.png', 'has_raw_disclosure': True, 'has_ls_dump_inline': False, 'tool_section': True} disclosure ref: True
-verify-p6 done
-exit 0

@@ -3,7 +3,7 @@
 - 日期：2026-10-01
 - 状态：五任务全部落地并验收（T1 `7bfefa9` / T2 `29ac3dd` / T3 `571a4c4` / T4 `847dceb` / T5 本票）
 - 决策：[ADR-0179](../../../adr/ADR-0179.md)
-- 相关：[WT-02D Application Service 边界](../../proposed/architecture/2026-09-30-application-service-boundary.md)（revision 37，[ADR-0174](../../../adr/ADR-0174.md)）、[ADR-0178](../../../adr/ADR-0178.md)、设计 spec [2026-10-01-wt02d01-main-sage-route-skeleton-design.md](../../../superpowers/specs/2026-10-01-wt02d01-main-sage-route-skeleton-design.md)
+- 相关：[WT-02D Application Service 边界](../../proposed/architecture/2026-09-30-application-service-boundary.md)（revision 37，[ADR-0174](../../../adr/ADR-0174.md)）、[ADR-0178](../../../adr/ADR-0178.md)、设计 spec `2026-10-01-wt02d01-main-sage-route-skeleton-design.md`（已归档）
 
 ## Problem
 

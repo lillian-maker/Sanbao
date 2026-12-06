@@ -47,7 +47,7 @@ source: human+ai
 ## 相关
 
 - [ADR-0509](../../../adr/ADR-0509.md)
-- [优化迭代计划](../../../plans/2026-11-20-sage-desktop-uiux-deep-optimization.md) W4
+- `优化迭代计划`（已归档） W4
 - [ADR-0477](../../../adr/ADR-0477.md)（插件市场真实安装链）
 - [ADR-0491](../../../adr/ADR-0491.md)（扩展矩阵卡与全页详情）
 - [ADR-0015](../../../adr/ADR-0015.md)

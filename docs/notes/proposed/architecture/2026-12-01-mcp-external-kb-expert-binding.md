@@ -15,9 +15,9 @@ adr: ADR-0588
 
 - 日期：2026-12-01
 - 对应决策：[ADR-0588](../../../adr/ADR-0588.md)
-- 优化方案：[外部 MCP 知识库接入与专家绑定方案](../../../plans/2026-12-01-mcp-external-kb-expert-binding-plan.md)
+- 优化方案：`外部 MCP 知识库接入与专家绑定方案`（已归档）
 - 规范文档：[外部 MCP 知识库接入与专家绑定规格](../../../specs/2026-12-01-mcp-external-kb-expert-binding-spec.md)
-- 执行票据：[外部 MCP 知识库与专家绑定执行票据](../../../plans/2026-12-01-mcp-external-kb-expert-binding-tickets.md)
+- 执行票据：`外部 MCP 知识库与专家绑定执行票据`（已归档）
 
 ## Problem
 

@@ -1,6 +1,6 @@
 # 2026-09-19 管理层（MGT）Preset 整合：决策权平面以评估载体身份进入 preset 体系
 
-对应 ADR：[ADR-0129](../../../adr/ADR-0129.md) · 执行计划：[docs/plans/2026-09-19-mgt-preset-integration.md](../../../plans/2026-09-19-mgt-preset-integration.md) · 取证：[research/16](../../../research/16-organization-audit-53-roles.md)
+对应 ADR：[ADR-0129](../../../adr/ADR-0129.md) · 执行计划：`docs/plans/2026-09-19-mgt-preset-integration.md`（已归档） · 取证：`research/16`（已归档）
 
 ## Problem
 

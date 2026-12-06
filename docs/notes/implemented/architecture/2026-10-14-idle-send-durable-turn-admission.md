@@ -13,7 +13,7 @@ source: human+ai
 # 首条 idle 消息的同请求回合与持久回复收口
 
 - 决策：[ADR-0349](../../../adr/ADR-0349.md)
-- 主线：[P0 tickets](../../../plans/2026-10-14-sage-ai-session-and-rea-p0-tickets.md#p0-a2--一次-idle-queue-send-与-durable-reply-closure)
+- 主线：`P0 tickets`（已归档）
 
 ## Problem
 

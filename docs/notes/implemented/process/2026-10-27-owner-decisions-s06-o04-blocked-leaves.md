@@ -7,7 +7,7 @@ description: owner 对 S06、O04 与三个阻塞叶的三项决定记录，涵�
 
 - 上游建叶：[PR #5](https://github.com/zjgulai/sanbao_ui/pull/5)
 - S12 证据：[S12 失败说明](../surface/2026-10-27-s12-failed-turn-explanation.md)
-- 分流依据：[32 条零叶伞行分流](2026-10-26-zero-leaf-triage-and-deferral.md)
+- 分流依据：`32 条零叶伞行分流`（已归档）
 
 ## D1 · 三个阻塞叶保留
 

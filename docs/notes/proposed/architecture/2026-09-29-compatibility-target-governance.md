@@ -3,7 +3,7 @@
 - 日期：2026-09-29
 - 状态：WT-02C.2T revision 26 治理合同已确认；target provider、MatrixV2 provider 与 Application Service 仍未实现
 - ADR：[ADR-0172](../../../adr/ADR-0172.md)
-- 上位边界：[Compatibility Authority](2026-09-28-compatibility-authority.md)、[BusinessMatter contract](../../../specs/2026-09-24-businessmatter-contract.md)、[Capability Registry 治理](2026-09-29-capability-registry-governance.md)
+- 上位边界：[Compatibility Authority](2026-09-28-compatibility-authority.md)、`BusinessMatter contract`（已归档）、[Capability Registry 治理](2026-09-29-capability-registry-governance.md)
 
 ## Problem
 

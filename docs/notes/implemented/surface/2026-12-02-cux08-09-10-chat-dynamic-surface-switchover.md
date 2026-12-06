@@ -10,7 +10,7 @@ updated: 2026-12-02
 # CUX-08/09/10 Chat 动态执行面主列切换与包体预算门禁暂缓记录
 
 - 对应决策：[ADR-0599](../../../adr/ADR-0599.md)（落实 [ADR-0585](../../../adr/ADR-0585.md) Phase B：`CUX-08`、`CUX-09`、`CUX-10`）
-- 对应票据：[Chat UI/UX 票据](../../../plans/2026-11-30-chat-ui-ux-dynamic-surface-tickets.md)、[统一交付路线图](../../../plans/2026-12-01-sage-unified-delivery-orchestration.md)
+- 对应票据：`Chat UI/UX 票据`（已归档）、`统一交付路线图`（已归档）
 
 ## Problem
 
@@ -27,7 +27,7 @@ updated: 2026-12-02
    - 通过 [session-scroll.ts](../../../../apps/sage-shell/src/product/app/desktop/session/session-scroll.ts) 与 [session-history-banner.tsx](../../../../apps/sage-shell/src/product/app/desktop/session/session-history-banner.tsx) 实现超过 `12` 轮默认折叠（`.sage-collapsed-turn` 原位展开）、滚顶 `< 40px` 自动分页（防重入锁 + `scrollHeight` 补偿 + 游标失效无游标重读兜底）及 `SessionEmptyState`（仅读取 `EXPERT_REGISTRY` 与 `EXPERT_PRESET_BUNDLES` 真实核心技能）。
    - 新增 [cux-phase-b-main-column.spec.tsx](../../../../apps/sage-shell/test/product-app/cux-phase-b-main-column.spec.tsx)，并同步升级 [desktop-p2-gaps.spec.tsx](../../../../apps/sage-shell/test/product-app/desktop-p2-gaps.spec.tsx)、[desktop-session-scroll-policy.spec.ts](../../../../apps/sage-shell/test/product-app/desktop-session-scroll-policy.spec.ts)、[desktop-session-stage-rail.spec.tsx](../../../../apps/sage-shell/test/product-app/desktop-session-stage-rail.spec.tsx)、[desktop-session-turn-stream.spec.tsx](../../../../apps/sage-shell/test/product-app/desktop-session-turn-stream.spec.tsx)、[desktop-session-view.spec.tsx](../../../../apps/sage-shell/test/product-app/desktop-session-view.spec.tsx)、[desktop-session.spec.tsx](../../../../apps/sage-shell/test/product-app/desktop-session.spec.tsx)、[desktop-side-chats.spec.tsx](../../../../apps/sage-shell/test/product-app/desktop-side-chats.spec.tsx)、[session-copy-voice-gate.spec.tsx](../../../../apps/sage-shell/test/product-app/session-copy-voice-gate.spec.tsx) 与 [paper-tiger-waves-01-to-68.ts](../../../../apps/sage-shell/test/support/paper-tiger-waves-01-to-68.ts)。
 3. **包体预算门禁暂缓与后续瘦身专项（用户决策）**：
-   - 在 [build-renderer.mjs](../../../../apps/sage-shell/scripts/build-renderer.mjs) 与 [paper-tiger-waves-01-to-68.ts](../../../../apps/sage-shell/test/support/paper-tiger-waves-01-to-68.ts) 中暂时移除 `5,495,000` / `5,500,000` 字节硬阻断上限，保留 `</script` 与 `<!--` 转义安全断言及 `bundle`/`avatars`/`fonts`/`file` 分项字节输出，并在 [DESIGN.md](../../../../apps/sage-shell/DESIGN.md) 与[统一交付路线图](../../../plans/2026-12-01-sage-unified-delivery-orchestration.md) 登记后续头像（`SAGE_EXPERT_AVATARS`）与字体（`SAGE_FONT_FILES`）体积优化专项。
+   - 在 [build-renderer.mjs](../../../../apps/sage-shell/scripts/build-renderer.mjs) 与 [paper-tiger-waves-01-to-68.ts](../../../../apps/sage-shell/test/support/paper-tiger-waves-01-to-68.ts) 中暂时移除 `5,495,000` / `5,500,000` 字节硬阻断上限，保留 `</script` 与 `<!--` 转义安全断言及 `bundle`/`avatars`/`fonts`/`file` 分项字节输出，并在 [DESIGN.md](../../../../apps/sage-shell/DESIGN.md) 与`统一交付路线图`（已归档） 登记后续头像（`SAGE_EXPERT_AVATARS`）与字体（`SAGE_FONT_FILES`）体积优化专项。
 
 ## Alternatives considered
 

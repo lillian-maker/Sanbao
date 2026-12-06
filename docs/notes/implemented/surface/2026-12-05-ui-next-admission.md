@@ -22,7 +22,7 @@ source: human+ai
 
 - 保留现有工作树工程成果。未提交不等于未实施；工程收口不等于安装、真实宿主或发布通过。
 - 本次先完成来源→候选 token→消费位置的逐项登记。所有候选映射仍需用途裁决，不写生产目标值。
-- 盘点事实只在本记录维护。正式 [spec §3.2.6](../../../specs/2026-11-30-chat-ui-ux-dynamic-surface-spec.md#326-gui-03-a2-pre-准入分析2026-12-05)、[执行票据](../../../plans/2026-11-30-chat-ui-ux-dynamic-surface-tickets.md#gui-03-a2-pre--主题与资源准入分析)和 [ADR-0617](../../../adr/ADR-0617.md)引用本记录。
+- 盘点事实只在本记录维护。正式 `spec §3.2.6`（已归档）、`执行票据`（已归档）和 [ADR-0617](../../../adr/ADR-0617.md)引用本记录。
 
 ## Alternatives considered
 
@@ -45,7 +45,7 @@ source: human+ai
 | SUI-11 | [专家目录记录](2026-12-05-expert-directory-compact.md) | 紧凑目录，不含新字体或五套头像 |
 | GUI-05-A/B | [Chat 呈现记录](2026-12-05-chat-presentation-contract.md) | 当前主题呈现，不含全部新 Figma 角色 |
 | GUI-06-A / PREVIEW-01-F | [侧聊记录](2026-12-05-side-chat-lifecycle-overlay.md)、[共同几何记录](2026-12-05-preview-workface-geometry.md) | 核心及原生预览工程收口，不含安装或真实宿主 |
-| GUI-06-B / GUI-07-S | [回底与交接记录](2026-12-05-chat-followup-return-control-settling.md) | 回底修复及受控 SSE 交接；不是完整 GUI-07 |
+| GUI-06-B / GUI-07-S | `回底与交接记录`（已归档） | 回底修复及受控 SSE 交接；不是完整 GUI-07 |
 | GUI-03-A1 | [同源记录](2026-12-05-theme-a1-single-source.md) | 当前 CSS/resolver/示意同源，不含新值 |
 | MCP D14–D16 | [交接记录](../contract/2026-12-05-external-mcp-provider-standard.md) | 参数/env/pending grant 工程修复，不含真实服务全链 |
 

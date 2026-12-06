@@ -4,8 +4,8 @@
 - 状态：WT-02B.2A revision 10 已确认并落档；真实 provider、vault、schema、持久化与产品接线均未实现
 - ADR：[ADR-0164](../../../adr/ADR-0164.md)
 - 前置安全边界：[ADR-0163](../../../adr/ADR-0163.md) · [Identity / Policy Resolver](2026-09-28-identity-policy-resolver.md)
-- 领域合同：[BusinessMatter 领域与权威事件存储合同](../../../specs/2026-09-24-businessmatter-contract.md)
-- 阶段计划：[Sage 自有桌面端执行方案](../../../plans/2026-09-24-sage-self-owned-desktop-execution-plan.md)
+- 领域合同：`BusinessMatter 领域与权威事件存储合同`（已归档）
+- 阶段计划：`Sage 自有桌面端执行方案`（已归档）
 
 ## Problem
 

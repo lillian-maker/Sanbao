@@ -14,8 +14,8 @@ source: human+ai
 
 - 日期：2026-11-09
 - 决策依据：[ADR-0449](../../../adr/ADR-0449.md) D1–D6；[ADR-0448](../../../adr/ADR-0448.md) D8
-- 前序：[批 1 Note](2026-11-09-figma-alignment-batch-1-shell-noise.md)
-- 方案：[MECE 排查对比方案](../../../plans/2026-11-09-figma-final-mece-audit-plan.md) 第 5 节「批 2」
+- 前序：`批 1 Note`（已归档）
+- 方案：`MECE 排查对比方案`（已归档） 第 5 节「批 2」
 - 基线：`c6755c96`（批 1）
 
 ## Problem

@@ -7,7 +7,7 @@ description: O04 事项管理与分组的视觉验收记录，涵盖三条真机
 
 - 证据包：[读数](evidence/2026-10-27-o04-va-readings.json)
 - 截图：`assets/sage-reference/screenshots/2026-10-27-o04-va/`
-- 授权与托管边界：[归档族授权与重命名边界](../process/2026-10-27-admin-grants-and-rename-custody.md)
+- 授权与托管边界：`归档族授权与重命名边界`（已归档）
 
 ## 采集条件
 

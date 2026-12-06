@@ -4,7 +4,7 @@
 
 ## Problem
 
-0.2.0-rc.2 的隐私相关默认面在已装闭包中实测为：[research/20 §5](../../../research/20-harness-0.2.0-rc.2-delta.md) 的条目全部兑现——
+0.2.0-rc.2 的隐私相关默认面在已装闭包中实测为：`research/20 §5`（已归档） 的条目全部兑现——
 
 1. `@deepseek-ai/dsh-session-log-deepseek/lib/index.js:18`：`enabled: z.boolean().default(true).volatile()`——官方 DeepSeek API 请求的会话日志贡献**默认开启**（内容含 message 文本、工具参数与结果、workspace 路径）。
 2. web-app `cordis.patch.yml` 的两条 insert：`desktop-product-telemetry`（`dsh-host-product-telemetry-otel`）与 `product-analytics`（`dsh-client-product-analytics`）均 `disabled: !!js "ctx.get('profileContext')?.name !== 'desktop'"`，端点另需 `DSH_PRODUCT_ANALYTICS_OTLP_URL`。

@@ -6,7 +6,7 @@ description: M03 网页检索与网页抓取两条工具结果的真机验收与
 # M03 网页检索 / 网页抓取 · 真机验收与签字
 
 - 证据包：[读数](evidence/2026-10-28-m03-web-readings.json)
-- 截图：[2026-10-28-m03-web-tools.png](evidence/2026-10-28-m03-web-tools.png)
+- 截图：`2026-10-28-m03-web-tools.png`（已归档）
 - 同组已签字：[M03 工具结果 / M05 工具详情](2026-10-28-tools-acceptance.md)
 
 ## 采集条件

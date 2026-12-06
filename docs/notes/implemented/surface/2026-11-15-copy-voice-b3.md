@@ -12,7 +12,7 @@ source: human+ai
 
 # 话术改良 B3
 
-- 计划：[Sage 产品壳与桌面端 UI/UX 深度改良——诊断与迭代计划](../../../plans/2026-11-15-sage-shell-uiux-overhaul-plan.md) 的批次 B3。
+- 计划：`Sage 产品壳与桌面端 UI/UX 深度改良——诊断与迭代计划`（已归档） 的批次 B3。
 - 前序：[B1 Note](2026-11-15-shell-first-run-overhaul-b1.md) 建立了 `reason-copy.ts` 与 `StatePanel`。
 - ADR：[ADR-0491](../../../adr/ADR-0491.md)。
 

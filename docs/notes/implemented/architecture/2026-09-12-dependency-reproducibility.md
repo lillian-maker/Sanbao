@@ -3,7 +3,7 @@
 - 日期：2026-09-12
 - 状态：implemented
 - 决策记录：ADR-0055
-- 相关设计稿：[.scratch/dependency-reproducibility/README.md](../../../../.scratch/dependency-reproducibility/README.md)（口径、逐条失败原文、复跑命令；不入库）
+- 相关设计稿：`.scratch/dependency-reproducibility/README.md`（已归档）（口径、逐条失败原文、复跑命令；不入库）
 - 上一轮：[2026-09-12-loadpoint-bytes-drift.md](2026-09-12-loadpoint-bytes-drift.md)（ADR-0054 与 ADR-0044 收尾，本条由那次干净检出验收的结论触发）
 
 ## Problem

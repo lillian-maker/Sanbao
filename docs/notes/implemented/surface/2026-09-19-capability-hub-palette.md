@@ -4,7 +4,7 @@
 - 状态：implemented（仓库侧；profile 装配与浏览器验收见「Consequences」的未运行项）
 - 对应 ADR：[ADR-0128](../../../adr/ADR-0128.md)（D1–D5）、[ADR-0009](../../../adr/ADR-0009.md)
 - 涉及包：`packages/surfaces/dsh-capability-hub-local`（新增）、`packages/surfaces/dsh-role-matrix-local`（prefill 收敛）、`shared/client/{lute-tokens,prefill-draft}.ts`（新增共享源）
-- 归属计划：[docs/plans/2026-09-19-capability-hub.md](../../../plans/2026-09-19-capability-hub.md) S1+S2
+- 归属计划：`docs/plans/2026-09-19-capability-hub.md`（已归档） S1+S2
 
 ## Problem
 

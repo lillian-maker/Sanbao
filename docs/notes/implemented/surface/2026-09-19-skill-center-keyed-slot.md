@@ -4,8 +4,8 @@
 - 状态：implemented（仓库侧 + 装载点已同步 + 实机浏览器验收完成，读数见下）
 - 对应 ADR：[ADR-0130](../../../adr/ADR-0130.md)（D1–D5）、[ADR-0128](../../../adr/ADR-0128.md)（D2 零 z-index）、[ADR-0125](../../../adr/ADR-0125.md)（行轴 / 折叠组）
 - 涉及包：`packages/surfaces/dsh-skill-center-local`（承载方式整体替换）、`scripts/gates/sidebar-row-axis{,.test}.mjs`（清单摘行 + 自测同形）
-- 归属计划：[docs/plans/2026-09-19-capability-hub.md](../../../plans/2026-09-19-capability-hub.md) S3.1
-- 取证附件：[research/14 · main keyed slot spike](../../../research/14-main-keyed-slot-spike.md)
+- 归属计划：`docs/plans/2026-09-19-capability-hub.md`（已归档） S3.1
+- 取证附件：`research/14 · main keyed slot spike`（已归档）
 
 ## Problem
 

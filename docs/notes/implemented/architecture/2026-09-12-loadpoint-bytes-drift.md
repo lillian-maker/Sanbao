@@ -3,7 +3,7 @@
 - 日期：2026-09-12
 - 状态：implemented
 - 决策记录：ADR-0054
-- 相关设计稿：[.scratch/newapp-midcol-design/plan.md](../../../../.scratch/newapp-midcol-design/plan.md)（R1–R8 寄存器；本轮改的是 R3 的默认值与 R1 的交付判定）
+- 相关设计稿：`.scratch/newapp-midcol-design/plan.md`（已归档）（R1–R8 寄存器；本轮改的是 R3 的默认值与 R1 的交付判定）
 - 上一轮：[2026-09-12-composer-role-capabilities.md](2026-09-12-composer-role-capabilities.md)（ADR-0053）
 
 ## Problem

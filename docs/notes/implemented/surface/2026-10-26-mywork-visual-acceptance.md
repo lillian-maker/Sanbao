@@ -7,7 +7,7 @@ description: QDR.P09 我的工作工作面的视觉验收记录，涵盖三态�
 
 - 证据包：[mywork-va-readings.json](evidence/2026-10-26-mywork-va-readings.json)
 - 截图目录：`assets/sage-reference/screenshots/2026-10-26-mywork-va/`
-- 实现：[P09 全链路](../architecture/2026-10-26-collaboration-work-item-p09.md)
+- 实现：`P09 全链路`（已归档）
 - 先例：[P07 视觉验收](2026-10-26-collaboration-visual-acceptance.md)
 
 ## 采集条件

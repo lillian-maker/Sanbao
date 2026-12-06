@@ -2,7 +2,7 @@
 
 > 决策记录（ADR-0015 的 Note 侧）。决定本身见 [ADR-0034](../../../adr/ADR-0034.md)。
 > **状态：已实现并实测。** 本文所有数字都是本机真实命令输出，不是推测；未跑的项一律标注「未运行」。
-> 上游形态决策见 [ADR-0033](../../../adr/ADR-0033.md) 与其 [Note](2026-09-12-native-agent-product-form.md)；规格已升 v2，记在 [.scratch/native-agent-product/spec.md](../../../../.scratch/native-agent-product/spec.md)。
+> 上游形态决策见 [ADR-0033](../../../adr/ADR-0033.md) 与其 [Note](2026-09-12-native-agent-product-form.md)；规格已升 v2，记在 `.scratch/native-agent-product/spec.md`（已归档）。
 
 ## Problem
 

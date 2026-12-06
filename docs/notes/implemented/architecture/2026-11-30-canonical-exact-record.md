@@ -13,7 +13,7 @@ source: human+ai
 # exactRecord 两族分置归一记录
 
 - 决策：[ADR-0570](../../../adr/ADR-0570.md)
-- 治理计划：[架构降熵治理计划](../../../plans/2026-11-29-architecture-entropy-governance-plan.md)（G-04 收官）
+- 治理计划：`架构降熵治理计划`（已归档）（G-04 收官）
 
 ## Problem
 

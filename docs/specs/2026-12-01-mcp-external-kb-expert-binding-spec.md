@@ -15,8 +15,8 @@ source: human+ai
 - 日期：2026-12-01
 - 状态：accepted（架构与交互裁决已于 2026-12-01 签认，见 [ADR-0588](../adr/ADR-0588.md)；产品代码未改）。
 - 决策：[ADR-0588](../adr/ADR-0588.md)，[决策记录](../notes/proposed/architecture/2026-12-01-mcp-external-kb-expert-binding.md)。
-- 方案面：[优化方案](../plans/2026-12-01-mcp-external-kb-expert-binding-plan.md)。
-- 执行票据：[执行票据](../plans/2026-12-01-mcp-external-kb-expert-binding-tickets.md)。
+- 方案面：`优化方案`（已归档）。
+- 执行票据：`执行票据`（已归档）。
 - 遵循基线：[ADR-0518](../adr/ADR-0518.md)、[ADR-0560](../adr/ADR-0560.md)、[ADR-0575](../adr/ADR-0575.md)（[DESIGN.md](../../apps/sage-shell/DESIGN.md)、[copy-catalog.ts](../../apps/sage-shell/src/product/app/desktop/ui/copy-catalog.ts)）、[ADR-0579](../adr/ADR-0579.md)、[ADR-0580](../adr/ADR-0580.md)、[ADR-0585](../adr/ADR-0585.md)、[ADR-0586](../adr/ADR-0586.md)、[ADR-0587](../adr/ADR-0587.md)。
 
 ---

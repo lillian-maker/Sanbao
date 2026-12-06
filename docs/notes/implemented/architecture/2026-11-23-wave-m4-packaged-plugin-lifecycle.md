@@ -12,7 +12,7 @@ source: human+ai
 
 # Wave M4（PM10–PM12）实现记录
 
-对应决策：[ADR-0534](../../../adr/ADR-0534.md)；票据：[PM10–PM12](../../../plans/2026-11-23-extensions-plugins-and-unified-market-tickets.md)。
+对应决策：[ADR-0534](../../../adr/ADR-0534.md)；票据：`PM10–PM12`（已归档）。
 
 ## Problem
 

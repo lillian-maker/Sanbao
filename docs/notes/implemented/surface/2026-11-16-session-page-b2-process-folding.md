@@ -13,8 +13,8 @@ source: human+ai
 # 会话页 B2 主体：过程折叠进回复、右栏默认收起
 
 - ADR：[ADR-0491](../../../adr/ADR-0491.md) D8。
-- 计划：[Sage 产品壳与桌面端 UI/UX 深度改良](../../../plans/2026-11-15-sage-shell-uiux-overhaul-plan.md) 的批次 B2。
-- 前置评估：[B2 范围与 assistant-ui 评估](2026-11-15-session-page-b2-scope.md)（不引入 `@assistant-ui/react` 的三个实测事实在那里）。
+- 计划：`Sage 产品壳与桌面端 UI/UX 深度改良`（已归档） 的批次 B2。
+- 前置评估：`B2 范围与 assistant-ui 评估`（已归档）（不引入 `@assistant-ui/react` 的三个实测事实在那里）。
 
 ## Problem
 

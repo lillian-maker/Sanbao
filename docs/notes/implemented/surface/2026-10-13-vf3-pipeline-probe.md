@@ -12,7 +12,7 @@ source: ai
 
 # VF-3 验收管线试跑：对比工具 v1
 
-对应票据：[视觉保真票](../../../plans/2026-10-12-qoder-visual-fidelity-tickets.md)（VF-3）
+对应票据：`视觉保真票`（已归档）（VF-3）
 对应决策：[ADR-0337](../../../adr/ADR-0337.md)（VF-2 系列，本批为其验收面）
 
 ## Decision

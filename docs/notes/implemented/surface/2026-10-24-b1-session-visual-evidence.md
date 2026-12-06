@@ -72,6 +72,6 @@ source: human+ai
 
 两行是否据此签字。签字文件拟名
 `2026-10-24-b1-session-visual-signoff.md`，与
-[语音页签字](../../implemented/surface/2026-10-21-p06-voice-visual-signoff.md) 同形。
+`语音页签字`（已归档） 同形。
 
 签字前请确认 §4 的五条边界是否可接受——尤其第 1、4 条（深色主题与 compact density 未取证）。

@@ -8,7 +8,7 @@ description: S12 回合失败可解释的真机验收记录，涵盖四处真机
 - 证据：`docs/notes/implemented/surface/evidence/2026-10-27-s12-va-readings.json`
 - 截图：`assets/sage-reference/screenshots/2026-10-27-s12-va/`
 - 代码：`apps/sage-shell/src/product/app/turn-failure.ts`
-- 前置：[会话面接线前提](../process/2026-10-27-session-surface-activation-prerequisite.md)
+- 前置：`会话面接线前提`（已归档）
 
 ## 采集条件
 
