@@ -190,6 +190,7 @@ export const DYNAMIC_OR_NON_DATA_ROOT_WRITERS = Object.freeze({
   pendingInputsByMatter: 'main/session/pending-inputs.ts',
   knowledgeNotebooksByBaseId: 'main/knowledge/knowledge-store.ts',
   electronBootHealthLog: 'main/shell/safe-mode.ts',
+  trialOrganizationPolicy: 'main/authority/trial-mode.ts',
 } as const)
 
 /**
