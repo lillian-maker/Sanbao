@@ -577,6 +577,7 @@ export function DesktopPage({
               terminal={session.terminal}
               jobs={session.jobs}
               toolResults={session.toolResults}
+              {...(session.plans === undefined ? {} : { plans: session.plans, onPlansChanged: () => refreshNow() })}
               sideChats={session.sideChats}
               matterRef={session.context.matterRef}
               sessionId={session.context.sessionId} agentPreset={session.agentPreset ?? (state.kind === 'read' ? state.inputSelections?.activePresetId ?? null : null) ?? activeExpert?.id ?? null}

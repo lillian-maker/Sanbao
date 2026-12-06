@@ -17,7 +17,9 @@ import {
   type FailureAction,
 } from './session-assembly.js'
 import { renderConversationNodes } from './session-card-registry.js'
-import { ApprovalsSection, ClarificationsSection, ControlItemList } from './session-control-sections.js'
+import { ApprovalsSection, ClarificationsSection, ControlItemList, ToolResultsSection } from './session-control-sections.js'
+import { SessionPlanCard } from './session-plan-card.js'
+import { deriveDeliverableContractFromArtifacts } from './session-view-helpers.js'
 import type { DesktopSessionEditRecord } from './session-edits.js'
 import { SessionEmptyState, type SessionEmptyTemplate } from './session-empty-state.js'
 import { SessionHistoryBanner } from './session-history-banner.js'
@@ -33,7 +35,9 @@ import type {
   DesktopApprovals,
   DesktopClarifications,
   DesktopPendingItem,
+  DesktopPlans,
   DesktopQueue,
+  DesktopToolResults,
 } from './session.js'
 import type { SessionControlResult } from './session-controls.js'
 
@@ -125,6 +129,9 @@ export interface SessionMainColumnProps {
   readonly clarifications: DesktopClarifications | null
   readonly pending: readonly DesktopPendingItem[]
   readonly queue: DesktopQueue
+  readonly toolResults?: DesktopToolResults | null
+  readonly plans?: DesktopPlans | null
+  readonly onPlansChanged?: () => void
   readonly artifacts?: DesktopArtifacts
   readonly acceptance?: DesktopAcceptance
   readonly onAcceptanceChanged?: () => void
@@ -186,6 +193,9 @@ export function SessionMainColumn(props: SessionMainColumnProps): ReactNode {
     clarifications,
     pending,
     queue,
+    toolResults,
+    plans,
+    onPlansChanged,
     artifacts,
     acceptance,
     onAcceptanceChanged,
@@ -309,13 +319,16 @@ export function SessionMainColumn(props: SessionMainColumnProps): ReactNode {
     </div>
   }
 
-  const buildRenderContext = (allowActions: boolean) => ({
+  const buildRenderContext = (allowActions: boolean) => {
+    const deliverableContract = deriveDeliverableContractFromArtifacts(artifacts)
+    return {
     renderUser,
     renderAnswer: (node: Extract<ConversationNode, { kind: 'answer' }>) => renderAnswer(node, allowActions),
     renderDeliveryAcceptance: () => <DeliveryAcceptanceCard
       {...(artifacts === undefined ? {} : { artifacts })}
       {...(matterRef === undefined ? {} : { matterRef })}
       {...(acceptance === undefined ? {} : { acceptance })}
+      {...(deliverableContract === undefined ? {} : { deliverableContract })}
       {...(onAcceptanceChanged === undefined ? {} : { onDecided: onAcceptanceChanged })}
     />,
     renderReviewReport: () => <ReviewReportsSection
@@ -334,7 +347,7 @@ export function SessionMainColumn(props: SessionMainColumnProps): ReactNode {
     }),
     ...(onSuggest === undefined ? {} : { onSelectSuggestion: (text: string) => onSuggest(text, false) }),
     ...(currentDraft === undefined ? {} : { currentDraft }),
-  })
+  }}
 
   const renderTailApprovals = approvals !== null && (
     approvals.state === 'unavailable'
@@ -480,6 +493,15 @@ export function SessionMainColumn(props: SessionMainColumnProps): ReactNode {
           排队信息没加载出来，请刷新再看。
         </p>
         : null}
+      {toolResults !== undefined && toolResults !== null && (toolResults.state === 'unavailable' || toolResults.results.length > 0)
+        ? <ToolResultsSection
+          toolResults={toolResults}
+          {...(onArtifactOpen === undefined ? {} : { onArtifactOpen })}
+          {...(onOpenExternal === undefined ? {} : { onOpenExternal })}
+          {...(onSuggest === undefined ? {} : { onSuggest })}
+        />
+        : null}
+      <SessionPlanCard {...(plans === undefined ? {} : { plans })} {...(onPlansChanged === undefined ? {} : { onPlansChanged })} />
       <div ref={transcriptEndRef} aria-hidden="true" data-transcript-end="true" />
     </div>
   </div>

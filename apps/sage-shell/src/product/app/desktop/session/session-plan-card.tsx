@@ -1,0 +1,171 @@
+import { useState, type ReactNode } from 'react'
+
+import { Icon } from '../ui/icons.js'
+import { explainRefusal } from '../ui/reason-copy.js'
+import {
+  acceptDesktopPlan,
+  executeDesktopPlanStep,
+  prepareDesktopPlanStep,
+  type DesktopPlanStepCard,
+} from './plans.js'
+import type { DesktopPlans } from './session.js'
+import { SessionEstimatePanel } from './session-estimate-panel.js'
+
+const STEP_READINESS_LABEL: Readonly<Record<'ready' | 'not-ready' | 'unknown', { readonly text: string; readonly tone: 'success' | 'warning' | 'brand' }>> = {
+  ready: { text: '已就绪', tone: 'success' },
+  'not-ready': { text: '暂未就绪', tone: 'warning' },
+  unknown: { text: '待核验', tone: 'brand' },
+}
+
+export function SessionPlanCard({ plans, onPlansChanged }: {
+  readonly plans?: DesktopPlans | null
+  readonly onPlansChanged?: () => void
+}): ReactNode {
+  const [busyKey, setBusyKey] = useState<string | null>(null)
+  const [note, setNote] = useState('')
+  const [prepared, setPrepared] = useState<{
+    readonly planId: string
+    readonly planTitle: string
+    readonly stepNo: number
+    readonly card: DesktopPlanStepCard
+  } | null>(null)
+
+  if (plans === undefined || plans === null) return null
+  if (plans.state === 'unavailable') {
+    return <section className="sage-chat-card-l1 sage-plan-card" aria-label="行动方案">
+      <div className="sage-chat-card-head">
+        <strong><Icon name="clock" size={14} /> 行动方案</strong>
+        <span className="sage-tone-badge" data-tone="warning">暂不可用</span>
+      </div>
+      <p className="control-note" role="status">方案记录暂时读不出来——不据此断言没有方案。</p>
+    </section>
+  }
+  if (plans.plans.length === 0) return null
+
+  const acceptPlan = async (planId: string) => {
+    if (busyKey !== null) return
+    setBusyKey(`accept:${planId}`)
+    setNote('')
+    try {
+      const outcome = await acceptDesktopPlan(planId)
+      if (outcome.kind === 'ok') {
+        setNote('已签收方案（仅确认方案范围，不会自动执行）。')
+        onPlansChanged?.()
+      } else if (outcome.kind === 'refused') {
+        setNote(explainRefusal('签收方案未受理', outcome.code))
+      } else {
+        setNote('签收超时，请刷新核对当前方案状态。')
+      }
+    } finally {
+      setBusyKey(null)
+    }
+  }
+
+  const prepareStep = async (planId: string, planTitle: string, stepNo: number) => {
+    if (busyKey !== null) return
+    setBusyKey(`prepare:${planId}:${String(stepNo)}`)
+    setNote('')
+    try {
+      const outcome = await prepareDesktopPlanStep(planId, stepNo)
+      if (outcome.kind === 'prepared') {
+        setPrepared({ planId, planTitle, stepNo, card: outcome.card })
+        setNote(`第 ${String(stepNo)} 步确认卡已就绪，请核对前置条件。`)
+      } else if (outcome.kind === 'refused') {
+        setNote(explainRefusal('准备确认卡未受理', outcome.code))
+      } else {
+        setNote('准备确认卡超时，请刷新后重试。')
+      }
+    } finally {
+      setBusyKey(null)
+    }
+  }
+
+  const executePrepared = async () => {
+    if (prepared === null || busyKey !== null) return
+    setBusyKey(`exec:${prepared.planId}:${String(prepared.stepNo)}`)
+    setNote('')
+    try {
+      const outcome = await executeDesktopPlanStep(prepared.planId, prepared.stepNo, prepared.card.confirmationId)
+      if (outcome.kind === 'settled') {
+        setNote(`第 ${String(prepared.stepNo)} 步已完成执行回执。`)
+        onPlansChanged?.()
+      } else if (outcome.kind === 'not-ready') {
+        setNote(explainRefusal('当前环境尚不支持直接运行此步骤', outcome.code))
+      } else if (outcome.kind === 'refused') {
+        setNote(explainRefusal('步骤执行未受理', outcome.code))
+      } else {
+        setNote('步骤执行状态待确认，请刷新方案列表。')
+      }
+    } finally {
+      setBusyKey(null)
+    }
+  }
+
+  return <section className="sage-chat-card-l2 sage-plan-card" data-tone="brand" aria-label="行动方案">
+    <div className="sage-chat-card-head">
+      <h3><Icon name="check" size={14} /> 行动方案（{String(plans.plans.length)}）</h3>
+      {plans.lastStepRun !== undefined && plans.lastStepRun !== null
+        ? <span className="sage-tone-badge" data-tone="brand">最近步骤：{plans.lastStepRun.state}</span>
+        : null}
+    </div>
+    {plans.plans.map((plan) => (
+      <div key={plan.planId} className="sage-plan-item">
+        <div className="sage-chat-card-head">
+          <strong>{plan.title}</strong>
+          <span className="sage-tone-badge" data-tone={plan.state === 'accepted' ? 'success' : 'brand'}>
+            {plan.state === 'accepted' ? '已签收' : '待签收'}
+          </span>
+        </div>
+        <ol className="sage-plan-steps">
+          {plan.steps.map((step) => {
+            const badge = STEP_READINESS_LABEL[step.readiness]
+            return <li key={step.stepNo} className="sage-plan-step">
+              <span className="sage-plan-step-title">{`${String(step.stepNo)}. ${step.title}`}</span>
+              <span className="sage-tone-badge" data-tone={badge.tone}>{badge.text}</span>
+              {step.readinessNote !== '' ? <span className="control-note">{step.readinessNote}</span> : null}
+              <button type="button" className="text-button"
+                disabled={busyKey !== null}
+                aria-label={`准备确认卡 ${plan.title} 第 ${String(step.stepNo)} 步`}
+                onClick={() => { void prepareStep(plan.planId, plan.title, step.stepNo) }}>
+                准备确认卡
+              </button>
+            </li>
+          })}
+        </ol>
+        {plan.state === 'draft'
+          ? <div className="sage-plan-actions">
+            <button type="button" className="primary-button"
+              disabled={busyKey !== null}
+              aria-label={`签收方案 ${plan.title}`}
+              onClick={() => { void acceptPlan(plan.planId) }}>
+              签收方案
+            </button>
+            <span className="control-note">签收仅确认方案范围，不会自动执行。</span>
+          </div>
+          : null}
+      </div>
+    ))}
+    {prepared !== null
+      ? <div className="sage-plan-confirm">
+        <SessionEstimatePanel
+          estimate={{
+            state: prepared.card.costEstimate.state === 'unavailable' ? 'unavailable' : 'pending-estimate',
+            scopeSummary: `${prepared.planTitle} · 第 ${String(prepared.stepNo)} 步`,
+            code: prepared.card.costEstimate.note,
+          }}
+          busy={busyKey !== null}
+        />
+        <div className="sage-plan-actions">
+          <button type="button" className="text-button"
+            disabled={busyKey !== null}
+            aria-label={`提交执行 第 ${String(prepared.stepNo)} 步`}
+            onClick={() => { void executePrepared() }}>
+            提交执行
+          </button>
+          <button type="button" className="text-button" onClick={() => setPrepared(null)}>收起确认卡</button>
+        </div>
+      </div>
+      : null}
+    {note !== '' ? <p className="control-note" role="status">{note}</p> : null}
+  </section>
+}

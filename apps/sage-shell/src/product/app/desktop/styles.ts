@@ -5,6 +5,7 @@ import { SAGE_DESKTOP_SHELL_CSS } from './styles-shell.js'
 import { SAGE_DESKTOP_UI_CSS } from './styles-ui.js'
 import { SAGE_DESKTOP_WORKSPACE_CSS } from './workspace/styles-workspace.js'
 import { SAGE_SESSION_CSS } from './session/styles-session.js'
+import { SAGE_SESSION_EDITORIAL_CSS } from './session/styles-session-editorial.js'
 import { SAGE_PREVIEW_PANEL_WIDTH } from '../../contracts.js'
 import { SAGE_FONT_FAMILY } from '../../fonts.js'
 
@@ -761,3 +762,4 @@ body:has(#sage-trial-banner) .sage-desktop.product-window { padding-top: 36px; }
 + `\n` + SAGE_DESKTOP_SHELL_CSS
 + `\n` + SAGE_DESKTOP_WORKSPACE_CSS
 + `\n` + SAGE_SESSION_CSS
++ `\n` + SAGE_SESSION_EDITORIAL_CSS

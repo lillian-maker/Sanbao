@@ -11,14 +11,21 @@ import { SessionHeaderState } from './session-header-actions.js'
 import { TerminalSection, JobsSection, SideChatsSection, SessionArchiveSection, MaterialsSection, OrchestrationSection } from './session-rail-sections.js'
 import { SessionActionDock } from './session-action-dock.js'
 import { MAX_VISIBLE_TURNS, SessionMainColumn } from './session-main-column.js'
-import { assembleConversation, type DeliveryAcceptanceViewModel, type FailureAction, type ReviewReportViewModel } from './session-assembly.js'
+import { assembleConversation, type FailureAction } from './session-assembly.js'
+import {
+  buildDeliveryAcceptanceViewModel,
+  buildReviewReportViewModel,
+  explainDesktopTurnFailure,
+  turnFailureSummary,
+} from './session-view-helpers.js'
+export { explainDesktopTurnFailure }
 import { useArtifactAutopen } from './use-artifact-autopen.js'
 import { useSessionSuggestions } from './use-session-suggestions.js'
 import { useSideChatLocalState } from './side-chat-local-state.js'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 
 import type { DesktopAcceptance, DesktopArtifacts, DesktopReviews } from '../client/client.js'
-import type { DesktopApprovalGrantScope, DesktopApprovals, DesktopClarificationAnswer, DesktopClarifications, DesktopJobs, DesktopModelQueue, DesktopPendingItem, DesktopQueue, DesktopSideChats, DesktopTerminal, DesktopToolResults, DesktopTurnProcess } from './session.js'
+import type { DesktopApprovalGrantScope, DesktopApprovals, DesktopClarificationAnswer, DesktopClarifications, DesktopJobs, DesktopModelQueue, DesktopPendingItem, DesktopPlans, DesktopQueue, DesktopSideChats, DesktopTerminal, DesktopToolResults, DesktopTurnProcess } from './session.js'
 import type { DesktopTurnStream } from './session-turns.js'
 import type {
   DesktopAnchorLocateOutcome,
@@ -37,9 +44,9 @@ import type { DesktopObserveOutcome } from './run-log.js'
 import type { SessionControlResult } from './session-controls.js'
 import type { DesktopSessionEditRecord } from './session-edits.js'
 import { useSessionMessageFlags } from './session-message-flag.js'
-import { explainTurnFailure } from '../../turn-failure.js'
-import { recordRelayFailure } from '../../../models/relay-hub-engine.js'
 import { readGeneralToggle } from '../settings/settings-view.js'
+
+import { recordRelayFailure } from '../../../models/relay-hub-engine.js'
 
 const EXPERT_BY_ID = new Map(EXPERT_REGISTRY.experts.map((expert) => [expert.id, expert]))
 
@@ -71,6 +78,8 @@ export interface DesktopSessionViewProps {
   readonly onTerminalRead?: (terminalId: string) => Promise<DesktopTerminalRead>
   readonly onJobRead?: (jobId: string, range?: { readonly offset?: number }) => Promise<DesktopJobRead>
   readonly toolResults?: DesktopToolResults | null
+  readonly plans?: DesktopPlans | null
+  readonly onPlansChanged?: () => void
   readonly sideChats?: DesktopSideChats | null
   readonly matterRef?: string
   readonly onTitleCommit?: (title: string) => Promise<{ readonly ok: boolean, readonly code: string | null }>
@@ -127,81 +136,15 @@ export interface DesktopSessionViewProps {
 
 export { TerminalSection, JobsSection, SideChatsSection, SessionArchiveSection, MaterialsSection, OrchestrationSection }
 
-const DESKTOP_LICENSE_AUTH_PATTERN = /\b(?:403|permission|forbidden|license|subscription|seat|entitlement|plan)\b|许可证|权限|订阅|席位/iu
 const MODEL_SETTINGS_FAILURE_KINDS: ReadonlySet<string> = new Set(['quota', 'throttled', 'credential', 'license', 'model-unavailable'])
-
-/** ADR-0409 (QDR.S12): map canonical base LLM failure codes to user-readable explanations. */
-export function explainDesktopTurnFailure(error: { readonly code: string, readonly message: string } | undefined): {
-  readonly kind: string
-  readonly label: string
-  readonly summary: string
-  readonly nextStep: string | null
-} {
-  if (error !== undefined) {
-    if (error.code === 'QUOTA' || error.code === 'ACCOUNT_QUOTA') {
-      return {
-        kind: 'quota',
-        label: '配额耗尽',
-        summary: '当前模型服务商报告配额或余额不足，这一轮没有完成。',
-        nextStep: '到模型设置里切换到其他可用模型，或在服务商侧补充额度后再发送。',
-      }
-    }
-    if (error.code === 'RATE_LIMIT') {
-      return {
-        kind: 'throttled',
-        label: '请求受限',
-        summary: '模型服务提示请求太频繁，这一轮没有完成。',
-        nextStep: '稍等几秒再发送，或在模型设置里换一个服务商。',
-      }
-    }
-    if (error.code === 'AUTH') {
-      if (DESKTOP_LICENSE_AUTH_PATTERN.test(error.message)) {
-        return {
-          kind: 'license',
-          label: '账号授权受限',
-          summary: '当前账号或套餐没有调用权限，这一轮没有完成。',
-          nextStep: '去「设置 › 模型」检查授权，或改用其他模型。',
-        }
-      }
-      return {
-        kind: 'credential',
-        label: '缺少凭证',
-        summary: '这次调用提供的凭证未被模型服务接受，这一轮没有完成。',
-        nextStep: '到设置的模型配置里核对凭证后重新发送。',
-      }
-    }
-    if (error.code === 'INVALID_CREDENTIAL' || error.code === 'ACCOUNT_SIGN_IN_REQUIRED' || error.code === 'ACCOUNT_TOKEN_INVALID') {
-      return {
-        kind: 'credential',
-        label: '缺少凭证',
-        summary: '这次调用没有可用的有效凭证，请求没有发出去。',
-        nextStep: '到设置的模型配置里补上凭证后重新发送。',
-      }
-    }
-    if (error.code === 'SERVER') {
-      return {
-        kind: 'model-unavailable',
-        label: '模型不可用',
-        summary: '当前模型暂时无法响应，这一轮没有完成。',
-        nextStep: '换一个模型，或稍后重新发送。',
-      }
-    }
-  }
-  return explainTurnFailure(error)
-}
-
-function turnFailureSummary(error: { readonly code: string, readonly message: string } | undefined): string {
-  const explained = explainDesktopTurnFailure(error)
-  return explained.nextStep === null ? explained.summary : `${explained.summary} ${explained.nextStep}`
-}
 
 export function DesktopSessionView({
   title, execution, lastTurnEnd, paused, streamBroken, messages, turns, messageEditableRefs, sessionEdits, messageFlags, onMessageFlagsChanged, replyError, lastCommand = null, streaming = null, streamPhase = 'idle', streamingReasoning = [],
   turnProcess, artifacts, acceptance, onAcceptanceChanged, attachments, participants, companionBrowserEnabled, workspace, onArtifactOpen, onArtifactRetry, onArtifactClose, onArtifactFullscreen, onArtifactWindow,
   approvals = null, clarifications = null, modelQueue = null, pending = [], queue = { state: 'read', occurrences: [], reason: null },
-  terminal = null, jobs = null, sideChats = null, matterRef, sessionId = null, agentPreset = null, onSideChatChanged, reviews, onReviewsChanged, onTitleCommit,
+  terminal = null, jobs = null, toolResults = null, plans = null, onPlansChanged, sideChats = null, matterRef, sessionId = null, agentPreset = null, onSideChatChanged, reviews, onReviewsChanged, onTitleCommit,
   onApprovalAnswer, onApprovalWithdraw, onGrantRevoke, workspaceRoot, onClarificationAnswer, onPendingChange, onQueueChange, onVerifyQueue, onTerminalRead, onJobRead,
-  runs = null, selectedInputs = [], onReadRuns, onMoreRuns, onReadRunDetail,
+  runs = null, anchors = null, selectedInputs = [], onReadRuns, onMoreRuns, onReadRunDetail, onReadAnchors, onLocateAnchor,
   onSelectInput, onClearInput, onObserve, observeBusy, observeNote, onOpenExternal, onSuggest, onRetryTurn, onConfigureModels, onOpenOrchestration,
   dockInComposer = false, localTokenWarning = null, suggestions, promptSuggestionsEnabled, openRailOrchestrationTick = 0, currentDraft,
 }: DesktopSessionViewProps): ReactNode {
@@ -494,30 +437,22 @@ export function DesktopSessionView({
     [explainedFailure, replyError],
   )
 
-  const deliveryAcceptance = useMemo<DeliveryAcceptanceViewModel | null>(() => (
-    artifacts?.state === 'read' && artifacts.cards.length > 0
-      && (visibleTurns.length > 0 || (messages.length > 0 && lastAssistantIndex === messages.length - 1))
-      ? {
-          ...(matterRef === undefined ? {} : { matterRef }),
-          summary: `本轮共生成 ${String(artifacts.cards.length)} 份成果`,
-          verdict: matterRef !== undefined && acceptance?.state === 'read' && acceptance.locks.some((l) => l.matterRef === matterRef)
-            ? 'locked'
-            : matterRef !== undefined && acceptance?.state === 'read'
-              ? (acceptance.decisions.filter((d) => d.matterRef === matterRef).at(-1)?.outcome ?? 'pending')
-              : acceptance?.state === 'unavailable' ? 'unavailable' : 'pending',
-          items: artifacts.cards.map((c) => ({ name: c.name, state: c.state })),
-        }
-      : null
-  ), [artifacts, visibleTurns.length, messages.length, lastAssistantIndex, matterRef, acceptance])
+  const deliveryAcceptance = useMemo(
+    () => buildDeliveryAcceptanceViewModel({
+      ...(artifacts === undefined ? {} : { artifacts }),
+      visibleTurns,
+      messagesCount: messages.length,
+      lastAssistantIndex,
+      ...(matterRef === undefined ? {} : { matterRef }),
+      ...(acceptance === undefined ? {} : { acceptance }),
+    }),
+    [artifacts, visibleTurns, messages.length, lastAssistantIndex, matterRef, acceptance],
+  )
 
-  const reviewReport = useMemo<ReviewReportViewModel | null>(() => {
-    const scopedReports = reviews?.state === 'read' && matterRef !== undefined
-      ? reviews.reports.filter((r) => r.matterId === matterRef)
-      : []
-    return scopedReports.length > 0 && reviews?.state === 'read'
-      ? { report: scopedReports[0]!, findings: reviews.findings.filter((f) => f.reportId === scopedReports[0]!.reportId) }
-      : null
-  }, [reviews, matterRef])
+  const reviewReport = useMemo(
+    () => buildReviewReportViewModel(reviews, matterRef),
+    [reviews, matterRef],
+  )
 
   const nodes = useMemo(() => assembleConversation({
     executing: execution === 'executing',
@@ -645,6 +580,9 @@ export function DesktopSessionView({
           clarifications={clarifications}
           pending={pending}
           queue={queue}
+          toolResults={toolResults}
+          plans={plans}
+          {...(onPlansChanged === undefined ? {} : { onPlansChanged })}
           {...(artifacts === undefined ? {} : { artifacts })}
           {...(acceptance === undefined ? {} : { acceptance })}
           {...(onAcceptanceChanged === undefined ? {} : { onAcceptanceChanged })}
@@ -742,7 +680,7 @@ export function DesktopSessionView({
           techDetailSections={[
             ...(terminal !== null ? [{ id: 'terminal', label: '终端', content: <TerminalSection terminal={terminal} {...(onTerminalRead === undefined ? {} : { onRead: onTerminalRead })} /> }] : []),
             ...(jobs !== null ? [{ id: 'jobs', label: `任务${jobs.state === 'read' && jobs.jobs.length > 0 ? ` ${String(jobs.jobs.length)}` : ''}`, content: <JobsSection jobs={jobs} {...(onJobRead === undefined ? {} : { onRead: onJobRead })} /> }] : []),
-            { id: 'archive', label: '档案', content: <SessionArchiveSection runs={runs} selected={selectedInputs} {...(onReadRuns === undefined ? {} : { onReadRuns })} {...(onMoreRuns === undefined ? {} : { onMoreRuns })} {...(onReadRunDetail === undefined ? {} : { onReadDetail: onReadRunDetail })} {...(onSelectInput === undefined ? {} : { onSelect: onSelectInput })} {...(onClearInput === undefined ? {} : { onClear: onClearInput })} /> },
+            { id: 'archive', label: '档案', content: <SessionArchiveSection runs={runs} anchors={anchors} selected={selectedInputs} sessionId={sessionId} agentPreset={agentPreset} messages={messages} {...(onReadRuns === undefined ? {} : { onReadRuns })} {...(onMoreRuns === undefined ? {} : { onMoreRuns })} {...(onReadRunDetail === undefined ? {} : { onReadDetail: onReadRunDetail })} {...(onReadAnchors === undefined ? {} : { onReadAnchors })} {...(onLocateAnchor === undefined ? {} : { onLocateAnchor })} {...(onSelectInput === undefined ? {} : { onSelect: onSelectInput })} {...(onClearInput === undefined ? {} : { onClear: onClearInput })} /> },
             { id: 'orchestration', label: '协作流程', content: <OrchestrationSection {...(onOpenOrchestration === undefined ? {} : { onOpen: onOpenOrchestration })} /> },
           ]}
         />

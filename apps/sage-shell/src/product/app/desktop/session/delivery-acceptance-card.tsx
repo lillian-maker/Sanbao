@@ -76,6 +76,9 @@ export function DeliveryAcceptanceCard({ artifacts, matterRef, acceptance, deliv
   const storedDecision = !unbound && acceptance?.state === 'read'
     ? acceptance.decisions.filter((decision) => decision.matterRef === boundMatter).at(-1) ?? null
     : null
+  const matterDecisions = !unbound && acceptance?.state === 'read'
+    ? acceptance.decisions.filter((decision) => decision.matterRef === boundMatter)
+    : []
   const effectiveNote: DecisionNote | null = note !== null
     ? note
     : storedLock !== null
@@ -203,6 +206,17 @@ export function DeliveryAcceptanceCard({ artifacts, matterRef, acceptance, deliv
               </div>}
           {playbookNote !== '' ? <p className="control-note" role="status">{playbookNote}</p> : null}
         </div>
+      : null}
+    {matterDecisions.length > 0
+      ? <details className="delivery-history-fold">
+        <summary>{`验收记录（${String(matterDecisions.length)}）`}</summary>
+        <ul className="workspace-list" aria-label="验收历史记录">
+          {matterDecisions.map((item) => <li key={item.decisionId} className="matter-row">
+            <span>{item.outcome === 'accepted' ? '验收通过' : '退回修改'}{item.reason !== '' ? ` · ${item.reason}` : ''}</span>
+            <span className="control-note">{`${item.artifactVersion ?? '当前版本'} · ${item.decidedAt}`}</span>
+          </li>)}
+        </ul>
+      </details>
       : null}
     {unbound
       ? <p className="control-note" role="status">先选定或创建一个任务，才能做验收决定。</p>

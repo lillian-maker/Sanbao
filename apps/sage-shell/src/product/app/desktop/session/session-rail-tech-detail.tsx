@@ -26,14 +26,16 @@ export function SessionRailTechDetail({
 
   if (sections.length === 0) return null
 
-  return <details className="rail-thread-tool sage-tech-detail"
+  return <details className="rail-thread-tool sage-tech-detail sage-tech-detail-flat"
     data-tech-detail="true"
     open={open}
     onToggle={(event) => setOpen(event.currentTarget.open)}>
     <summary><Icon name="right" size={12} /> {`技术详情（${String(sections.length)}）`}</summary>
-    {sections.map((section) => <details key={section.id} className="rail-thread-tool">
-      <summary>{section.label}</summary>
-      {section.content}
-    </details>)}
+    <div className="sage-tech-detail-list">
+      {sections.map((section) => <details key={section.id} className="rail-thread-tool sage-tech-section" data-tech-section={section.id}>
+        <summary>{section.label}</summary>
+        {section.content}
+      </details>)}
+    </div>
   </details>
 }

@@ -20,6 +20,7 @@ const SHEETS = [
   'workspace/styles-workspace.ts',
   'extensions/styles-mcp.ts',
   'session/styles-session.ts',
+  'session/styles-session-editorial.ts',
 ]
 const FONT_SCALE = new Set([11, 12, 13, 14, 16, 20, 28])
 const RADIUS_SCALE = new Set([6, 10, 14, 999])

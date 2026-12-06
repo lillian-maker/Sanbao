@@ -3,11 +3,14 @@ import type { DesktopAttachmentStatus, DesktopAttachmentStage } from '../compose
 import { fetchDesktopAttachmentThumbnail } from '../composer/attachments.js'
 import type { DesktopJobs, DesktopSideChats, DesktopTerminal } from './session.js'
 import type {
+  DesktopAnchorLocateOutcome,
+  DesktopAnchorOutcome,
   DesktopRunDetail,
   DesktopRunOutcome,
   DesktopSelectedRef,
   DesktopSelectionOutcome,
 } from './session-family.js'
+import { exportScrubbedTrajectoryJsonl } from '../../../models/trajectory-export.js'
 import type { DesktopJobRead } from './jobs.js'
 import type { DesktopTerminalRead } from './terminal.js'
 import {
@@ -345,6 +348,7 @@ export function SideChatsSection({
  */
 export function SessionArchiveSection({
   runs, selected, onReadRuns, onMoreRuns, onReadDetail, onSelect, onClear,
+  anchors = null, onReadAnchors, onLocateAnchor, sessionId = null, agentPreset = null, messages,
 }: {
   readonly runs: DesktopRunOutcome | null
   readonly selected: readonly DesktopSelectedRef[]
@@ -353,10 +357,19 @@ export function SessionArchiveSection({
   readonly onReadDetail?: (runSeq: number) => Promise<DesktopRunDetail>
   readonly onSelect?: (kind: 'skill' | 'plugin', ref: string) => Promise<DesktopSelectionOutcome>
   readonly onClear?: (kind: 'skill' | 'plugin', ref?: string) => Promise<DesktopSelectionOutcome>
+  readonly anchors?: DesktopAnchorOutcome | null
+  readonly onReadAnchors?: () => Promise<DesktopAnchorOutcome>
+  readonly onLocateAnchor?: (runSeq: number) => Promise<DesktopAnchorLocateOutcome>
+  readonly sessionId?: string | null
+  readonly agentPreset?: string | null
+  readonly messages?: readonly { readonly role: 'user' | 'assistant'; readonly text: string }[]
 }): ReactNode {
   const [busy, setBusy] = useState<string | null>(null)
   const [detail, setDetail] = useState<DesktopRunDetail | null>(null)
   const [note, setNote] = useState('')
+  const [anchorState, setAnchorState] = useState<DesktopAnchorOutcome | null>(anchors)
+  const [locatedAnchor, setLocatedAnchor] = useState<DesktopAnchorLocateOutcome | null>(null)
+  const [exportedCount, setExportedCount] = useState<number | null>(null)
   // The reads live here rather than in the page: a history answer is this section's own fact,
   // and hoisting it would make the page re-render every other pane on each keystroke of a
   // pagination cursor.
@@ -364,6 +377,9 @@ export function SessionArchiveSection({
   useEffect(() => {
     setRunState(runs)
   }, [runs])
+  useEffect(() => {
+    setAnchorState(anchors)
+  }, [anchors])
 
   const guarded = async (key: string, run: () => Promise<void>) => {
     if (busy !== null) return
@@ -415,6 +431,37 @@ export function SessionArchiveSection({
     if (outcome.kind === 'unknown') setNote('选择超时了，请刷新核对。')
     else if (outcome.kind === 'refused') setNote(explainRefusal('选择没成功', outcome.code))
   })
+
+  const readAnchors = () => guarded('anchors', async () => {
+    if (onReadAnchors === undefined) return
+    const outcome = await onReadAnchors()
+    setAnchorState(outcome)
+    if (outcome.kind === 'unknown') setNote('轮次列表读取超时，请重试。')
+  })
+
+  const locateAnchor = (runSeq: number) => guarded(`locate:${String(runSeq)}`, async () => {
+    if (onLocateAnchor === undefined) return
+    setLocatedAnchor(await onLocateAnchor(runSeq))
+  })
+
+  const exportArchiveTrajectory = () => {
+    if (messages === undefined || messages.length < 2) return
+    const exported = exportScrubbedTrajectoryJsonl([{
+      sessionId: sessionId ?? 'current',
+      preset: agentPreset ?? null,
+      status: 'completed',
+      messages: messages.map((m) => ({ role: m.role, content: m.text })),
+    }])
+    const blob = new Blob([exported.jsonl], { type: 'application/x-ndjson;charset=utf-8' })
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = `sage-trajectory-${sessionId ?? 'current'}.jsonl`
+    link.click()
+    URL.revokeObjectURL(url)
+    setExportedCount(exported.exportedCount)
+    setNote(`已导出 ${String(exported.exportedCount)} 条脱敏对话轨迹。`)
+  }
 
   return <section className="session-archive-section" aria-label="会话档案">
     <div className="session-drawer-body">
@@ -472,6 +519,46 @@ export function SessionArchiveSection({
               onClick={() => { void toggleSelection(entry.kind, entry.ref) }}>清除</button>
           </li>)}</ul>}
       </div>
+
+      {onReadAnchors !== undefined
+        ? <div className="archive-group archive-anchors">
+          <div className="archive-head">
+            <span>轮次定位</span>
+            <button type="button" className="text-button" aria-label="读取轮次列表"
+              disabled={busy !== null} onClick={() => { void readAnchors() }}>
+              {busy === 'anchors' ? '读取中…' : '读取轮次列表'}
+            </button>
+          </div>
+          {anchorState === null
+            ? <p className="control-note">按需读取可定位的轮次摘要。</p>
+            : anchorState.kind === 'read'
+              ? anchorState.anchors.length === 0
+                ? <p className="control-note" role="status">当前尚无可定位轮次。</p>
+                : <ul className="archive-runs">{anchorState.anchors.map((a) => <li key={a.runSeq}>
+                  <span className="control-item-text">{a.turn === null ? `运行 @${String(a.runSeq)}` : `第 ${String(a.turn)} 轮`}</span>
+                  {a.promptPreview !== null ? <span className="tool-result-note">{a.promptPreview}</span> : null}
+                  {onLocateAnchor !== undefined
+                    ? <button type="button" className="text-button" aria-label={`定位运行 ${String(a.runSeq)}`}
+                      disabled={busy !== null} onClick={() => { void locateAnchor(a.runSeq) }}>定位</button>
+                    : null}
+                </li>)}</ul>
+              : <p className="control-note" role="status">轮次列表暂时读不出来。</p>}
+          {locatedAnchor !== null && locatedAnchor.kind === 'located'
+            ? <p className="control-note" role="status">{`已定位到${locatedAnchor.turn === null ? `运行 @${String(locatedAnchor.runSeq)}` : `第 ${String(locatedAnchor.turn)} 轮`}${locatedAnchor.promptPreview === null ? '' : `：${locatedAnchor.promptPreview}`}`}</p>
+            : null}
+        </div>
+        : null}
+
+      {messages !== undefined && messages.length >= 2
+        ? <div className="archive-group session-trajectory-export">
+          <div className="archive-head">
+            <span>脱敏轨迹导出</span>
+            <button type="button" className="text-button" aria-label="导出脱敏轨迹"
+              onClick={exportArchiveTrajectory}>导出脱敏轨迹</button>
+          </div>
+          {exportedCount !== null ? <p className="control-note" role="status">{`已下载 ${String(exportedCount)} 条脱敏消息轨迹。`}</p> : null}
+        </div>
+        : null}
 
       {note !== '' ? <p className="control-note" role="status">{note}</p> : null}
     </div>
