@@ -64,6 +64,7 @@ G6 需要生产 issuer `https://auth.sagegogo.com/oidc`。此前 DNS 无记录�
 
 ## Consequences
 
-- 生产 Logto 核心与邮件 connector 已就绪；生产官网已部署 v2 候选（6130 backend + G2/G4），OIDC 开启、legacy=1；App 未安装；SMS connector 未配。
-- 未完成：生产 OIDC 真实用户登录/观察窗/书面切换批准、短信 connector、G3-SMS（生产电话登录当前关闭）、App 发布/安装、生产镜像回滚演练。
+- 生产 Logto 核心与邮件 connector 已就绪；生产官网已部署 v2 候选（6130 backend + G2/G4），OIDC 开启、legacy=1；App 未安装；SMS connector 未配（2026-11-26 时点状态）。
+- 未完成（2026-11-26 时点状态）：生产 OIDC 真实用户登录/观察窗/书面切换批准、短信 connector、G3-SMS（生产电话登录当前关闭）、App 发布/安装、生产镜像回滚演练。
+- **2026-12-06 现场核实更新（只读，[MCP-PROD-09](../../../plans/2026-12-06-mcp-connector-prod-readiness-tickets.md#mcp-prod-09--登录链收口与手机策略核实)）**：生产已部署短信通道（见 [0.2.3 发布与官网修复复盘](../process/2026-12-05-release-and-site-retrospective.md)）；只读查询 `https://auth.sagegogo.com/api/.well-known/sign-in-exp` 证实 `signIn.methods` 包含 `phone`（验证码），`signUp.secondaryIdentifiers` 为 `[{"identifier":"phone","verify":true}]`。此前观测到的「绑定手机」强制步骤源于 Logto 生产 Sign-in Experience（未绑手机账号被要求补绑），并非官网 account center；已完成绑定或有效会话的账号（如 2026-12-06 `/Applications/Sage.app` `0.2.4` 登录）跳过该步。按用户裁决保持生产 Logto 现状不改；本条仅更正 SMS/手机状态事实，G6 观察窗与书面切换总结仍待单独收口。
 - 回滚：`docker compose -f /opt/sage-logto-prod/compose.logto.prod.yaml down`（保留卷）；删除 `/etc/nginx/conf.d/auth.sagegogo.com.conf` 并 reload；不得 `down -v`。

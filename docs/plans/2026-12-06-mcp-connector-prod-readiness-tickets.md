@@ -13,10 +13,10 @@ source: human+ai
 # MCP 连接器生产可用性执行票据
 
 - 日期：2026-12-06
-- 状态：active（`MCP-PROD-01`–`07` 已完成并验证，[0.2.4 打包 MCP 验收证据](../evidence/2026-12-06-mcp-prod-04-05-06-packaged-0.2.4.json)；`MCP-PROD-08`–`10` 部分进行中）。
+- 状态：in_progress（`MCP-PROD-01`–`07`、`09`–`10` 已完成，[0.2.4 打包 MCP 验收证据](../evidence/2026-12-06-mcp-prod-04-05-06-packaged-0.2.4.json)；`MCP-PROD-08` 本地修复与门禁已通过，待推送 `origin/main` 后观测远端 `macos-15` CI）。
 - 规格面：[MCP 连接器生产可用性规格](../specs/2026-12-06-mcp-connector-prod-readiness-spec.md)（下文简称「规格 §x」）。
 - 方案面：[MCP 连接器生产可用性方案](2026-12-06-mcp-connector-prod-readiness-plan.md)（下文简称「方案 §x」）。
-- 决策面：[ADR-0626](../adr/ADR-0626.md)。
+- 决策面：[ADR-0626](../adr/ADR-0626.md)、[ADR-0627](../adr/ADR-0627.md)。
 
 > 本票据集不进 BR-01–78 台账：`scripts/gates/billing-desktop-reuse-admission.mjs:85` 把两张台账的 `### BR-NN ·` 块钉为 BR-01–78 连续唯一。本文件只用 `MCP-PROD-NN`。
 
@@ -31,9 +31,9 @@ source: human+ai
 | MCP-PROD-05 | 只读真回合验收 | done (`0.2.4` `/Applications/Sage.app` 实机通过) | MCP-PROD-04 | 无 |
 | MCP-PROD-06 | 打包写审批两态验收 | done (`0.2.4` `/Applications/Sage.app` 批准/拒绝两态通过) | MCP-PROD-04 | 证据已晋升 `docs/evidence/` |
 | MCP-PROD-07 | 账本与状态收口 | done (2026-12-06 收口 7 份文档并过门禁) | MCP-PROD-05/06 的结果 | 文档修改已执行 |
-| MCP-PROD-08 | CI 六项失败处置 | open | 无 | CI/依赖修改需确认 |
-| MCP-PROD-09 | 登录链收口与手机策略核实 | in_progress (`0.2.4` 打包正向及无手机绑定已实测) | 打包构建 | Logto 只读查询/负例待完成 |
-| MCP-PROD-10 | 凭据托管与日常根清洁 | in_progress (临时明文副本已清；日常根验证任务删除待确认) | 无 | 删除/移动需确认 |
+| MCP-PROD-08 | CI 六项失败处置 | in_progress（本地修法与门禁已过，待推送观测远端 `macos-15` CI） | 无 | 已确认切 `macos-15`、检出公开 `deepseek-harness` 与修 64 处坏链（[ADR-0627](../adr/ADR-0627.md)） |
+| MCP-PROD-09 | 登录链收口与手机策略核实 | done (2026-12-06 只读核实并回写 G3-SMS/G6/DEF-AUTH-01) | 打包构建 | 已确认保持生产 Logto 现状不改 |
+| MCP-PROD-10 | 凭据托管与日常根清洁 | done (2026-12-06 清理两份 `/tmp` 副本与 5 条验证事项) | 无 | 已授权并完成核对（保留 11 月历史事项与 KB） |
 
 ---
 
@@ -118,35 +118,31 @@ source: human+ai
 
 ## MCP-PROD-08 · CI 六项失败处置
 
-- **事实**：PR #3 `gate (quick)` 66 项中 60 pass、6 fail：`pin-consistency`、`sage-assets-generated`、`docs-link-integrity`、`expert-registry-bundles`、`expert-registry-bundles-selftest`、`sage-shell-quality`；`gate (full)` 在 PR 事件设计性跳过。
-- **分类**：
-  1. CI 环境结构（4 项）：CI checkout 无 `vendor/dsh-desktop`（`pin-consistency`、`expert-registry-bundles`、`expert-registry-bundles-selftest`），Ubuntu 无 `iconutil`（`sage-assets-generated`）。
-  2. 文档坏链（1 项）：`docs-link-integrity` 的 65 条链接指向 ignored 的 `tmp/`、`drafts/`、`vendor/`；修法在文档侧，vendor 预置不能代替。
-  3. 待定性（1 项）：`sage-shell-quality` 的 test 与 test:electron 失败；需低负载复跑，不能先写成假红。
-- **验收**：每项给出根因与修法；修法不得删除判据、不得把红改 skip、不得放宽豁免。CI 结构无法支持的门禁需显式设计（例如 vendor 预置），不能默认红。
-- **停止**：若需改 CI 权限/预算，先向用户确认。
+- **事实**：`main` 最近完结 CI 运行 `47651069163`（提交 `f494001d8`，`ubuntu-26.04`）实测 `gate (quick)` 66 项中 60 pass、6 fail（`pin-consistency`、`sage-assets-generated`、`docs-link-integrity`、`expert-registry-bundles`、`expert-registry-bundles-selftest`、`sage-shell-quality`），`gate (full)` 67 项中 60 pass、7 fail（多 `sage-idle-render`）。
+- **根因定性**：
+  1. CI 环境结构（3 项）：干净 checkout 缺 `.gitignore` 忽略的公开基座 `deepseek-ai/deepseek-harness`（`pin-consistency`、`expert-registry-bundles`、`expert-registry-bundles-selftest`）。
+  2. Linux 无头 runner 与依赖安装缺口（Quick 2 项 + Full 1 项）：`sage-assets-generated` 依赖 macOS `iconutil`/`sips`；[.github/workflows/gate.yml](../../.github/workflows/gate.yml) 仅判断根 `pnpm-lock.yaml` 而未安装 `apps/sage-shell` 与 `apps/sage-shell/seed` 依赖，且 `test`（51 项失败）/ `test:electron`（15 项失败，`apport 88%`）与 `sage-idle-render`（90 秒超时）依赖 `/usr/bin/sandbox-exec` 与真实 Electron GUI。并非单纯负载假红。
+  3. 文档坏链（1 项，64 处）：10 份已跟踪 Markdown 文档含 64 条指向 `.gitignore` 目录（`tmp/` 53、`vendor/` 6、`drafts/` 5）的相对链接。
+- **已执行（2026-12-06，[ADR-0627](../adr/ADR-0627.md) / [过程记录](../notes/implemented/process/2026-12-06-ci-macos-runner-and-docs-links.md)）**：
+  1. 10 份文档 64 处忽略目录链接全部改写为行内代码；干净 `git ls-files -z` 模拟 `docs-link-integrity` 64 → 0 违规，`docs-links.test.mjs` 11/11 通过。
+  2. 公开仓库 `zjgulai/Sanbao` 经用户确认切至 `macos-15`；`quick` 与 `full` 增加 `actions/checkout@v7`（`persist-credentials: false`）检出公开 `deepseek-ai/deepseek-harness@b830ec950faba0a46dda564be3e2d854afed94f1`，并追加 `pnpm --dir apps/sage-shell install --frozen-lockfile` 与 `pnpm --dir apps/sage-shell/seed install --frozen-lockfile`；`ci-workflow.test.mjs` 31/31 通过；未删改或放宽任何门禁判据。
+- **验收边界**：本地门禁与干净 checkout 模拟已通过；远端 GitHub `macos-15` runner L3 实跑待本次提交推送 `origin/main` 后观测验证。
 
 ## MCP-PROD-09 · 登录链收口与手机策略核实
 
 - **事实**：
   1. `/.sage/extensions/mcp` 不在 identity-exempt 精确集合内；生产 release 保存 MCP 需 fresh signed-in。
-  2. `sage-desktop` 生产登录出现“绑定手机”强制步骤；仓库无该产品契约记录；G6 说 SMS connector 未配，但 2026-12-05 复盘又记录 SMS 容器与模板，文档矛盾。
-  3. DEF-AUTH-01 修复 `1228b47f7` 已进 0.2.3，但票面 review 且无打包验收。
+  2. 此前在 `sage-desktop` 生产登录观测到「绑定手机」强制步骤；2026-11-26 G6 Note 写 SMS 未配，而 [2026-12-05 复盘](../notes/implemented/process/2026-12-05-release-and-site-retrospective.md) 记录了短信 webhook 与腾讯短信模板，存在文档矛盾。
+  3. DEF-AUTH-01 修复 `1228b47f7` 已进入 `0.2.4`（`fa82b7623`）。
   4. token vault 内存态：重启即 signed-out，是既有取舍，不是回归。
-- **动作**：
-  1. 现场核实“绑定手机”来自 Logto sign-in experience 还是网站 account center；只读查询，不改生产配置。
-  2. 在打包构建上验收 DEF-AUTH-01（登录后 3 秒内自动进入主界面），补票面 Resolution。
-  3. 把手机/SMS 结论写回登录链票据（G3-SMS/G6），不写进 MCP 规格。
-- **停止**：修改生产 Logto 配置或 SMS connector 需单独授权。
+- **已执行与结论（2026-12-06，done）**：
+  1. 只读查询 `https://auth.sagegogo.com/api/.well-known/sign-in-exp` 证实：`signUp.secondaryIdentifiers` 为 `[{"identifier":"phone","verify":true}]`，`signIn.methods` 包含 `phone`（验证码）、`email`、`username`，`forgotPassword.phone` 为 `true`。强制「绑定手机」来自 **Logto 生产 Sign-in Experience**，不是官网 account center；已完成绑定或有效会话的账号（本次 `0.2.4` 实机登录）跳过该步。
+  2. 按用户裁决保持生产 Logto 配置不变；上述实测结论与 2026-12-05 SMS 状态已回写 [账号统一票据](2026-11-25-account-unification-logto-tickets.md#6a-g3-sms--腾讯云短信连接器2026-12-06-现场核实已生效) 与 [G6 安全记录](../notes/implemented/security/2026-11-26-g6-production-logto-core.md)，未写入 MCP 规格。
+  3. [DEF-AUTH-01](2026-12-04-login-state-not-pushed-ticket.md#resolution2026-12-06024-打包正向已验收) 已补充 `0.2.4` 打包正向 `Resolution`（自动离开 `S001`，`auth.status: "signed-in"`）；未运行的 dev 与登录失败负例分支已如实划界，票面保持 `review`。
 
 ## MCP-PROD-10 · 凭据托管与日常根清洁
 
-- **事实**：
-  1. 完整 MCP token 的受管来源是日常根凭据库（键名 `MCP_KB_AGENT_QA_PROD_AUTH`）；本次会话用过的隔离根 `tmp/outputs/mcp-e2e*/app-root/harness/.credentials.yaml` 另有明文副本，临时目录会被清理。
-  2. 本次会话里用户消息中的占位符只得到短片段，不能作为再输入来源。
-  3. 日常根有一次验证任务“调用知识库统计与搜索排查 ROAS 下降”。
-- **动作**：
-  1. 日常根凭据库保持唯一受管来源；不对凭据库做明文复制。
-  2. 确认日常根凭据库可读后，经用户确认删除 `tmp/outputs/mcp-e2e*/app-root/harness/.credentials.yaml` 等明文副本。若需可恢复副本，单独取得用户授权，存仓外加密位置，并登记过期、轮换与删除。
-  3. 经用户确认后删除验证任务/会话。
-- **验收**：仓库与文档无 token；`find tmp -path '*/app-root/harness/.credentials.yaml'` 为空（或列出后逐项核对）；日常根凭据库可用且可回滚。
+- **已执行与核对（2026-12-06，done）**：
+  1. 确认日常根凭据库 `~/Library/Application Support/Sage/harness/.credentials.yaml`（`324 B`、mode `0600`、`MCP_KB_AGENT_QA_PROD_AUTH` 键存在）与 `~/Library/Application Support/Sage/cordis.local.patch.yml`（`503 B`、含 `mcp-client-kb-agent-qa-prod` 与 `inject: [credentials]`）完好作为唯一受管来源，未读取或打印任何明文 token。
+  2. 经用户确认删除仓外两份历史明文文本 `/tmp/kb-mcp-token.txt` 与 `/tmp/kb_sage_tok.txt`（删除后 `ls` 均报不存在）；核实 `tmp/` 下全量 `.credentials.yaml` 数量为 0。
+  3. 经用户确认保留两项历史事项（`matter:45af31d1-...`、`matter:sage.session-demo`）与自动登记知识库（`kb-113f3fb6-63d0-490e-b27b-42b3137f2652`），通过 `/Applications/Sage.app` 实机 `POST /.sage/matter-admin` 将 5 条 `2026-12-06` 验证事项（`matter:0854c48f-...`、`matter:d6eae386-...`、`matter:2a0d92f2-...`、`matter:66c8869b-...`、`matter:bcedb602-...`）全部归档（`lifecycle: "archived"`、`ground: "stopped"`）。

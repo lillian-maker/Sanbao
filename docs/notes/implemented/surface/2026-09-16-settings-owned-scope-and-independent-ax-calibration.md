@@ -23,7 +23,7 @@ AX 探针则用目标按钮高度除以 40 得到 zoom，再将同一按钮高�
 - 离线负控同时放入 onboarding、Deep Research confirm、New App direct-nav、Role Matrix 与 Skill Center
   五类形状，逐个比较 panel width、nav overflow 与 button position，证明没有跨 dialog 污染。
 - 校准常量来自当前 pinned upstream
-  [`SettingsRoot.module.css`](../../../../vendor/dsh-desktop/deepseek-harness/packages/client/ui-settings-general/src/client/SettingsRoot.module.css)：
+  `vendor/dsh-desktop/deepseek-harness/packages/client/ui-settings-general/src/client/SettingsRoot.module.css`：
   `.nav` 为 188px，`.close` 为 28×28px；pin 为 `harness-submodule a66e470…`。目标按钮 40px 不参与 scale。
 - 三个校准信号必须来自 nav/close 两个节点且与目标按钮节点集合不相交。以样本 scale 中位数为总 scale，
   每个信号都要落在 `max(1.5 AX px, expectedAx × 4%)` 的残差带内；任何冲突都 typed unavailable。

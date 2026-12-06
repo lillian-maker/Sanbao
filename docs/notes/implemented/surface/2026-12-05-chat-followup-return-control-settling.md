@@ -56,15 +56,15 @@ source: human+ai
 
 ### GUI-06-B 受控实窗
 
-最终[汇总](../../../../tmp/outputs/chat-followup-20261205-183557/gui06b-final-report.json)包含10个独立Electron窗口样本：运行/完成、右栏开闭、1440/1101/800宽度及1280/1920真实200%缩放。每行确认实际视口×zoom等于内容宽度、正文可用、独立行不与可见正文或输入相交、按钮完整可见、hit-test命中、Enter触发回底并隐藏按钮。console与failedLoad均0。
+最终汇总 `tmp/outputs/chat-followup-20261205-183557/gui06b-final-report.json` 包含10个独立Electron窗口样本：运行/完成、右栏开闭、1440/1101/800宽度及1280/1920真实200%缩放。每行确认实际视口×zoom等于内容宽度、正文可用、独立行不与可见正文或输入相交、按钮完整可见、hit-test命中、Enter触发回底并隐藏按钮。console与failedLoad均0。
 
-- [1440运行态，Enter前截图](../../../../tmp/outputs/chat-followup-20261205-183557/green-v9-0-window/before-enter-1440-zoom1-running-long-true.png)。
-- [1280真实200%缩放，Enter前截图](../../../../tmp/outputs/chat-followup-20261205-183557/green-v9-5-window/before-enter-1280-zoom2-running-long-false.png)。
-- [改前采样](../../../../tmp/outputs/chat-followup-20261205-183557/baseline-window/report.json)。
+- 1440运行态，Enter前截图：`tmp/outputs/chat-followup-20261205-183557/green-v9-0-window/before-enter-1440-zoom1-running-long-true.png`。
+- 1280真实200%缩放，Enter前截图：`tmp/outputs/chat-followup-20261205-183557/green-v9-5-window/before-enter-1280-zoom2-running-long-false.png`。
+- 改前采样：`tmp/outputs/chat-followup-20261205-183557/baseline-window/report.json`。
 
 ### GUI-07-S 受控实窗
 
-最终[报告](../../../../tmp/outputs/chat-followup-20261205-183557/settling-v8-window/report.json)包含5个场景。实际编译产品经SSE EOF进入settling，不直接设置phase。
+最终报告 `tmp/outputs/chat-followup-20261205-183557/settling-v8-window/report.json` 包含5个场景。实际编译产品经SSE EOF进入settling，不直接设置phase。
 
 1. 延迟耐久投影650ms：完整尾帧保留；正式投影到达后临时流消失、正式答案唯一。51个逐帧样本保持恰好一份答案。
 2. 旧completed基线：旧轮次结束标记不清除新流；交接49个逐帧样本保持恰好一份答案。
@@ -72,8 +72,8 @@ source: human+ai
 4. 切事项：旧流不残留在新事项。
 5. streamBroken：临时流清除，展示现有中断降级。
 
-- [settling延迟期间截图](../../../../tmp/outputs/chat-followup-20261205-183557/settling-v8-window/delayed-durable-settling.png)。
-- [耐久结果截图](../../../../tmp/outputs/chat-followup-20261205-183557/settling-v8-window/delayed-durable.png)。
+- settling延迟期间截图：`tmp/outputs/chat-followup-20261205-183557/settling-v8-window/delayed-durable-settling.png`。
+- 耐久结果截图：`tmp/outputs/chat-followup-20261205-183557/settling-v8-window/delayed-durable.png`。
 - console与failedLoad均0。逐帧采样只证明实际取得的帧，没有覆盖所有调度时序。
 
 ### 仪器失败与修正
@@ -85,7 +85,7 @@ source: human+ai
 
 ### 标准 gate
 
-仓根`pnpm run gate`通过：66/66、退出码0；quick模式共1408对象，checked=1408、skipped=0、failed=0。`sage-shell-quality`已重新通过。[原始输出](../../../../tmp/outputs/chat-followup-20261205-183557/standard-gate.log)与[退出码](../../../../tmp/outputs/chat-followup-20261205-183557/standard-gate-exit.json)保留。
+仓根`pnpm run gate`通过：66/66、退出码0；quick模式共1408对象，checked=1408、skipped=0、failed=0。`sage-shell-quality`已重新通过。原始输出 `tmp/outputs/chat-followup-20261205-183557/standard-gate.log` 与退出码 `tmp/outputs/chat-followup-20261205-183557/standard-gate-exit.json` 保留。
 
 本轮未覆盖full/strict的`sage-release-worktree-clean`与`sage-idle-render`。门禁不能替代真实宿主、安装或全量视觉验收。
 

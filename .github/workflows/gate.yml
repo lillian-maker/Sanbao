@@ -1,24 +1,19 @@
-# 门禁的独立 runner 执行（QG-007）。
+# 门禁的独立 runner 执行（QG-007 / ADR-0627）。
 #
-# ## 为什么这里只有两个 job，而不是「portable + macOS host」两档
+# ## 为什么 quick 与 full 都运行在 macos-15，并显式检出 deepseek-harness
 #
-# 卡面写的是「根据实际 gate 依赖拆 portable contract job 和 macOS host job」。实测
-# 之后发现**不需要 host job**：门禁跑的 86 项检查里，唯一提到 `codesign` 的地方是
-# `scripts/gate.mjs` 里的一段注释（说明 DMG 手册 §5.1 的路径为什么读不到），而真正
-# 依赖 macOS 工具（`hdiutil` / `pkgutil` / `security`）的是**打包 SOP 的手工步骤**，
-# 不是门禁。门禁对主机的要求只有：`node`、`git`、POSIX 工具（`tar` / `cp` / `mv` /
-# `grep` / `ps` / `sleep`）。
-#
-# 环境相关的那几项（`~/.dsh` 下的 profile 与技能线、挂载的交付卷）在干净 runner 上
-# **没有射程**，按 ADR-0094 / ADR-0102 走类型化 skip，并逐条在摘要里点名——这是
-# 「跳过」而不是「通过」，也不是「失败」。判据见 `scripts/gates/ci-workflow.mjs`。
+# Sage BASE 门禁直接依赖 macOS 工具链与真实桌面宿主环境：
+# - `sage-assets-generated` 调用 `iconutil` 与 `sips` 校验 SVG -> PNG -> ICNS（ADR-0117）；
+# - `sage-shell-quality` 的 `test` 依赖 `/usr/bin/sandbox-exec` 边界实测，
+#   `test:electron` 与 `full` 的 `sage-idle-render` 启动真实 Electron 窗口并探测 CDP；
+# - `pin-consistency` 与 `expert-registry-bundles*` 读取只读基座 `vendor/dsh-desktop/deepseek-harness`。
+# 当前仓库 `zjgulai/Sanbao` 为公开仓库，使用 GitHub 托管 `macos-15` runner 可完整跑通
+# `quick`（66 项）与 `full`（67 项），无需放宽门禁或新增 secret。
 #
 # ## 为什么 PR 跑 quick、main 跑 full
 #
-# `quick` 覆盖 78 项，`full` 覆盖 86 项（多出 `scripts-runnable`、`patch-anchors`、
-# `staging-freshness`、`worktable-fence`、`theme-tokens*`、`release-published`、
-# `gate-concurrency-selftest`）。PR 上跑两种会浪费，只跑 quick 又会让「没跑的那 8 项」
-# 变成盲区——所以 main 上必须跑 full，这就是卡面说的「full 或等价 required matrix」。
+# PR 上跑两种会浪费时间与排队配额，只跑 quick 又会让仅在 `full` 运行的项（如 `sage-idle-render`）
+# 变成盲区——所以 main 上必须跑 full（ADR-0104）。判据见 `scripts/gates/ci-workflow.mjs`。
 name: gate
 
 on:
@@ -49,7 +44,7 @@ env:
 jobs:
   quick:
     name: gate (quick)
-    runs-on: ubuntu-latest
+    runs-on: macos-15
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
@@ -57,6 +52,14 @@ jobs:
           # `changed-packages` 要能解析基线；浅克隆里 `origin/main` 可能不可达（ADR-0102
           # 的失败边界：基线不可解析一律判红，绝不退化成空射程）。
           fetch-depth: 0
+
+      - name: 检出只读基座参照（deepseek-harness pin）
+        uses: actions/checkout@v7
+        with:
+          repository: deepseek-ai/deepseek-harness
+          ref: b830ec950faba0a46dda564be3e2d854afed94f1
+          path: vendor/dsh-desktop/deepseek-harness
+          persist-credentials: false
 
       - uses: actions/setup-node@v6
         with:
@@ -88,6 +91,8 @@ jobs:
           else
             echo "::notice title=无锁文件::pnpm-lock.yaml 不在版本控制内（白名单式 .gitignore），本次为无锁安装；依赖可复现性由 deps-reproducible 门禁单独判定"
           fi
+          pnpm --dir apps/sage-shell install --frozen-lockfile
+          pnpm --dir apps/sage-shell/seed install --frozen-lockfile
 
       - name: 门禁 quick
         run: |
@@ -119,12 +124,20 @@ jobs:
     # PR 上不跑：full 比 quick 贵得多，而 PR 的价值在快速反馈。main 上必须跑，
     # 否则 full-only 的那 8 项在 CI 里等于不存在（P-04 的形态）。
     if: github.event_name != 'pull_request'
-    runs-on: ubuntu-latest
+    runs-on: macos-15
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
+
+      - name: 检出只读基座参照（deepseek-harness pin）
+        uses: actions/checkout@v7
+        with:
+          repository: deepseek-ai/deepseek-harness
+          ref: b830ec950faba0a46dda564be3e2d854afed94f1
+          path: vendor/dsh-desktop/deepseek-harness
+          persist-credentials: false
 
       - uses: actions/setup-node@v6
         with:
@@ -150,6 +163,8 @@ jobs:
           else
             echo "::notice title=无锁文件::pnpm-lock.yaml 不在版本控制内（白名单式 .gitignore），本次为无锁安装"
           fi
+          pnpm --dir apps/sage-shell install --frozen-lockfile
+          pnpm --dir apps/sage-shell/seed install --frozen-lockfile
 
       - name: 门禁 full
         run: |

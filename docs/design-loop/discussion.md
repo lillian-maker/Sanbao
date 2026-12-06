@@ -148,7 +148,7 @@ Sage现有证据显示没有单一事项级“行动需求”字段：运行状�
 
 ### FW-019 · 侧聊以基座fork子会话承载，事项只关联主对话
 
-用户选择“fork子会话承载”。侧聊通过基座`session.fork`按指定位置派生子会话（[实现:660起](../../vendor/dsh-desktop/dsh-plugin-desktop/node_modules/@deepseek-ai/dsh-api-session-controller/lib/index.js#L660)），拥有独立上下文与历史，不写入主对话流；事项仍只关联主对话（D-006），侧聊作为该事项的派生记录列出并可单独回看。
+用户选择“fork子会话承载”。侧聊通过基座`session.fork`按指定位置派生子会话（`vendor/dsh-desktop/dsh-plugin-desktop/node_modules/@deepseek-ai/dsh-api-session-controller/lib/index.js#L660`），拥有独立上下文与历史，不写入主对话流；事项仍只关联主对话（D-006），侧聊作为该事项的派生记录列出并可单独回看。
 
 主聊与侧聊分别投影、分别按D-067/086决定可见范围，侧聊内容不因同属一个事项就默认进入主对话或向协作者开放；把侧聊结论带回主对话需要显式动作，其形式沿用候选交付既有合同，不在本决定新造合并机制。`atSeq`缺省时派生整条历史，具体截断位置与在途运行中能否fork属实现核验项。本批未运行fork，也不授权创建真实会话。
 
@@ -1253,7 +1253,7 @@ D-099的接受条件保持：必需修改未解决或必要条件未满足时，
 4. [ADR-0178](../adr/ADR-0178.md)已采纳privileged renderer禁用nested browsing context；[window](../../apps/sage-shell/src/main/shell/window.ts)与[frame-policy](../../apps/sage-shell/src/main/shell/frame-policy.ts)已有源码。D-034目标HTML预览走独立非特权WebContentsView，D-036外链由系统浏览器打开；本轮补核的原型PreviewPane是React内存示例，并非加载HTML的iframe，不能据此证明真实隔离预览已实现。
 5. [BusinessMatter 合同](../specs/2026-09-24-businessmatter-contract.md) 与 [领域代码](../../apps/sage-shell/src/domain/business-matter.ts) 已有创建、revision、decision、attempt、artifact、receipt；创建只产生目标与责任角色。草案不是当前既有对象，接线前需明确其边界，不能把工作区、会话或回复完成等同事项。
 6. [执行计划](../plans/2026-09-24-sage-self-owned-desktop-execution-plan.md) 前段部分状态与后段revision叙述不同；若只读前段会遗漏UI-01/02/03后续源码。部分“未提交”也是历史文字，相关文件经 git ls-tree 已确认在HEAD。此处记录读取风险，不修改共享计划或改判其他会话的工作。
-7. 原型 [index.html](../../vendor/sanbao-prototype/index.html) 的 CSP 禁止 connect；[CustomMcpDialog](../../vendor/sanbao-prototype/src/pages/CustomMcpDialog.tsx) 明确只保留本地草稿，不保存配置/启动进程/连接服务；[ArtifactWorkspaceWorkbench](../../vendor/sanbao-prototype/src/pages/ArtifactWorkspaceWorkbench.tsx) 的窗口/终端/版本/语音均是本地替身。
+7. 原型 `vendor/sanbao-prototype/index.html` 的 CSP 禁止 connect；`vendor/sanbao-prototype/src/pages/CustomMcpDialog.tsx` 明确只保留本地草稿，不保存配置/启动进程/连接服务；`vendor/sanbao-prototype/src/pages/ArtifactWorkspaceWorkbench.tsx` 的窗口/终端/版本/语音均是本地替身。
 
 ## 分析方法（待完整执行，不是完成声明）
 
@@ -1319,7 +1319,7 @@ FW-021已确认错误面分**确定失败 / 结果未知 / 未就绪**三态，�
 
 按FW-022～027批量收口时曾判断“页面族已全部覆盖”，该结论已被下一段的MECE复核推翻，以复核结果为准。
 
-按用户指正，完整性以 `/Users/lute/project/Sanbao/` 的原型目录为唯一真源重新核对：[catalog-data.json](../../vendor/sanbao-prototype/src/catalog-data.json)（59 组 / 206 条，多归属计数 235）逐组比对矩阵与规格后，发现 20 组 / 53 条既未接线也未标为不做，最大漏洞是事项修改稿与回写（有 D-009/010/053 决定却从未变成功能取舍）、能力目录（P04 实际 32 条，非人工汇总的 21 条）、运行监控与用量、行动项与项目汇总、归档与批量。按用户选择的“读取面进票、治理面入 §7”补入 [FW-028～034](#功能接线决定)，并同步矩阵[MECE补漏页面族接线补核](ui-wiring-matrix.md)、按钮合同与规格 US-140～176；矩阵 59 组条数列已按该 catalog 重算（校正 8 组）。复核后分布为 covered 36 组 / partial 18 组 / deferred 5 组 / gap 0 组（按组穷尽、互斥，状态权重合计 235）。规格与 33 张工单为计划件，不是实施授权；本轮仍未修改 Sage / Sanbao / pin 源码，未运行构建、测试、浏览器或真实模型。
+按用户指正，完整性以 `/Users/lute/project/Sanbao/` 的原型目录为唯一真源重新核对：`vendor/sanbao-prototype/src/catalog-data.json`（59 组 / 206 条，多归属计数 235）逐组比对矩阵与规格后，发现 20 组 / 53 条既未接线也未标为不做，最大漏洞是事项修改稿与回写（有 D-009/010/053 决定却从未变成功能取舍）、能力目录（P04 实际 32 条，非人工汇总的 21 条）、运行监控与用量、行动项与项目汇总、归档与批量。按用户选择的“读取面进票、治理面入 §7”补入 [FW-028～034](#功能接线决定)，并同步矩阵[MECE补漏页面族接线补核](ui-wiring-matrix.md)、按钮合同与规格 US-140～176；矩阵 59 组条数列已按该 catalog 重算（校正 8 组）。复核后分布为 covered 36 组 / partial 18 组 / deferred 5 组 / gap 0 组（按组穷尽、互斥，状态权重合计 235）。规格与 33 张工单为计划件，不是实施授权；本轮仍未修改 Sage / Sanbao / pin 源码，未运行构建、测试、浏览器或真实模型。
 
 补漏收口后我又做了一次**状态级**核对，并发现组级判定本身是假绿灯：`tools/verify_mece.py` 只证明 59 组都进了桶，却没有证明组内每条状态都有归属。按 206 条状态逐条落账（`tools/mece_states.py`）后又暴露 41 条既无 US 也未标后置，集中在 P06 设置叶子页（20 条）、O02 输入区选择器与模式（5 条）、S02 澄清（3 条）、OBS04 用户菜单（3 条），以及授权等待、模型排队、编辑重发、消息锚点、任务分组、反馈、独立预览窗口、集成终端各 1～2 条——其中澄清问答是主链真漏。按用户“全部补成 US 进首版”的决定，补入 FW-035～041、US-177～226 与工单 034～049，并把外观可持久化项从三项更正为八项（FW-016 的“三项”已挂更正指针）；写操作与治理面仍全部留在 §7。现在状态级核对为 US 151 / §7 后置 36 / 组聚合 19 / 缺口 0，退出码 0。规格与工单仍是计划件，不是实施授权；本轮未修改 Sage / Sanbao / pin 源码，未运行构建、测试、浏览器或真实模型。
 
