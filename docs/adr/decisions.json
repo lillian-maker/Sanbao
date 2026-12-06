@@ -24790,6 +24790,48 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0628",
+      "title": "ADR-0628 · Sage 系统级性能、内存、TLA+ 形式化状态机与文档代码精简改造",
+      "status": "accepted（2026-12-06，隔离工作树 `overhaul/sage-100x-tla` 已实现并待实测合并）",
+      "date": "2026-12-06",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "四套核心状态机（根锁生命周期、认证租约一致性、会话尝试与审批、扩展补丁与客户端同步）以 docs/formal/tla 下的可执行 TLA+ 模型验证，全部修复保持 TLC .fixed.cfg 零违规",
+          "constraints": [
+            "模型须区分 .buggy.cfg（检出反例）与 .fixed.cfg（全不变式与活性通过）",
+            "对应缺陷修复须附带回归单测且保持测试桩向后兼容"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "门禁、构建、事件存储与 FTS5 召回通过并发波次、单次 git 扫描、全量 SHA-256 构建戳、双校验流缓存与 SQLite 引用边表无损提速，不得弱化任何安全或持久性契约",
+          "constraints": [
+            "gate-result 默认保持 concurrency=1 同步兼容，串行敏感项标 serial:true",
+            "business-matter-event-store 保持 journal_mode=delete、synchronous=3、fullfsync=1，并在 idempotency-conflict 时失效流缓存",
+            "build-production-library 构建戳必须覆盖全部输入与 lib/ 输出字节"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "主进程/宿主/渲染器通过闭包提升、启动后 V8 堆压缩、延迟语法注册、状态指纹复用、隐藏暂停轮询、块级 Markdown memo 与自适应预览定位压降内存与无效功耗",
+          "constraints": [
+            "不得向 Host 子进程注入 NODE_OPTIONS 或修改隔离参数契约",
+            "长文本块级 Markdown 拆分在含外链引用或引用定义时回退单遍渲染以保证全局编号不变",
+            "所有新增动画与交互控件遵守 prefers-reduced-motion 与焦点可见规范"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "文档与代码精简严格基于可达闭包与门禁零放宽约束执行，以表格化与共享原语消除样板重复，禁止删除活跃功能、迁移回退路径或真实测试断言",
+          "constraints": [
+            "所有删除后的 docs/ 链接与 .gitignore 白名单必须零坏链、零幽灵条目",
+            "local-system 运行器与 composition 受保护效应方法经单一规范原语统一守卫并由 sage-route-authority 门禁锁定"
+          ]
+        }
+      ]
     }
   ]
 }
