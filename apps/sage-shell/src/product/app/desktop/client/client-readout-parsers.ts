@@ -281,10 +281,17 @@ export function parseArtifacts(input: unknown): DesktopArtifacts | null {
       || typeof card.kind !== 'string' || card.kind === ''
       || (card.bytes !== null && (typeof card.bytes !== 'number' || !Number.isSafeInteger(card.bytes) || card.bytes < 0))
       || (card.state !== 'ready' && card.state !== 'absent' && card.state !== 'unconfirmed')) return null
+    const pfChecks = isRecord(card.preflight) && Array.isArray(card.preflight.checks)
+      ? card.preflight.checks.filter((c): c is string => typeof c === 'string' && c !== '')
+      : undefined
     const pf = isRecord(card.preflight)
       && (card.preflight.status === 'passed' || card.preflight.status === 'warning' || card.preflight.status === 'failed')
       && typeof card.preflight.summary === 'string'
-      ? { status: card.preflight.status as 'passed' | 'warning' | 'failed', summary: card.preflight.summary }
+      ? {
+          status: card.preflight.status as 'passed' | 'warning' | 'failed',
+          summary: card.preflight.summary,
+          ...(pfChecks !== undefined && pfChecks.length > 0 ? { checks: pfChecks } : {}),
+        }
       : undefined
     cards.push({
       artifactId: card.artifactId,
@@ -667,4 +674,33 @@ export function parseLocalTokenLimits(input: unknown): DesktopLocalTokenLimits |
     dailyTokens: input.dailyTokens, sessionTokens: input.sessionTokens, sessionScopeKey,
     exceededKinds: [...input.exceededKinds], updatedAt, alerts,
   }
+}
+
+export interface DesktopReadoutDomainStores {
+  readonly briefs: number
+  readonly specs: number
+  readonly outcomes: number
+  readonly goals: number
+  readonly schedules: number
+  readonly flowRuns: number
+  readonly reviews: number
+  readonly dreams: number
+  readonly auditEvents: number
+  readonly metricsIndicators: number
+}
+
+const DOMAIN_STORE_KEYS = [
+  'briefs', 'specs', 'outcomes', 'goals', 'schedules',
+  'flowRuns', 'reviews', 'dreams', 'auditEvents', 'metricsIndicators',
+] as const
+
+export function parseReadoutDomainStores(value: unknown): DesktopReadoutDomainStores | null {
+  if (!isRecord(value)) return null
+  const out: Record<string, number> = {}
+  for (const key of DOMAIN_STORE_KEYS) {
+    const raw = value[key]
+    if (!isSafeCount(raw)) return null
+    out[key] = raw
+  }
+  return out as unknown as DesktopReadoutDomainStores
 }

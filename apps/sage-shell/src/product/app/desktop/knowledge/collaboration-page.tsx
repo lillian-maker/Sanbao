@@ -418,11 +418,12 @@ function runDetailBody(read: RunDetailRead | null, runSeq: number, onBack: () =>
   </section>
 }
 
-export function CollaborationPage({ readoutCollaboration, onChanged, onCarryToSession }: {
+export function CollaborationPage({ readoutCollaboration, onChanged, onCarryToSession, embedded = false }: {
   readonly readoutCollaboration?: DesktopReadoutCollaboration
   /** 写成功后重读 `/.sage/state`。receipt 不是投影。 */
   readonly onChanged?: () => void
   readonly onCarryToSession?: (promptText: string) => void
+  readonly embedded?: boolean
 }): ReactNode {
   const [section, setSection] = useState<Section>('projects')
   const [view, setView] = useState<View>('list')
@@ -546,7 +547,7 @@ export function CollaborationPage({ readoutCollaboration, onChanged, onCarryToSe
     onChanged?.()
   }
 
-  return <section className="collaboration-page" aria-label="协作">
+  return <section className={embedded ? 'collaboration-embedded' : 'collaboration-page'} aria-label="协作">
     <div className="collaboration-topbar">
       <div className="page-tabs" role="tablist" aria-label="对象类型" onKeyDown={handleTablistKeyDown}>
         {(['projects', 'discussions', 'my-work', 'runs'] as const).map((value) => <button key={value} type="button" role="tab"
@@ -631,7 +632,7 @@ export function CollaborationPage({ readoutCollaboration, onChanged, onCarryToSe
       </div>
     </div>
     <TabPanel id="collaboration-section-panel" labelledBy={`collaboration-section-tab-${section}`}>
-    <h1>{SECTION_LABEL[section]}</h1>
+    {embedded ? <h2>{SECTION_LABEL[section]}</h2> : <h1>{SECTION_LABEL[section]}</h1>}
 
     {view === 'draft'
       ? <section className="collaboration-draft" aria-label="新建表单">

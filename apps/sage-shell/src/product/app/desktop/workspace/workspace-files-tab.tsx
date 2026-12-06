@@ -1,8 +1,8 @@
 import { useEffect, useState, type ReactNode } from 'react'
 
 import { EditDraftsSection } from '../composer/edit-drafts-view.js'
-import type { DesktopEditDraftSlot } from '../composer/edit-drafts.js'
-import { listDesktopFileCandidates, type DesktopFileCandidate } from '../composer/files.js'
+import { createDesktopEditDraft, type DesktopEditDraftSlot } from '../composer/edit-drafts.js'
+import { createDesktopFileReference, listDesktopFileCandidates, type DesktopFileCandidate } from '../composer/files.js'
 import { DESKTOP_COPY } from '../ui/copy-catalog.js'
 import { Icon } from '../ui/icons.js'
 import { explainRefusal } from '../ui/reason-copy.js'
@@ -47,6 +47,34 @@ export function WorkspaceFilesTab({
   const [errorCode, setErrorCode] = useState<string | null>(null)
   const [errorText, setErrorText] = useState('')
   const [navNotice, setNavNotice] = useState<{ readonly code: string; readonly text: string } | null>(null)
+  const [draftActionBusy, setDraftActionBusy] = useState<string | null>(null)
+  const [draftActionNote, setDraftActionNote] = useState<string | null>(null)
+
+  const openFileForDraft = async (entry: DesktopFileCandidate): Promise<void> => {
+    if (draftActionBusy !== null) return
+    if (!matterSelected) {
+      setDraftActionNote('请先关联一个进行中的事项，再为该文件创建修改草稿。')
+      return
+    }
+    setDraftActionBusy(entry.path)
+    setDraftActionNote(null)
+    try {
+      const refRes = await createDesktopFileReference(workspaceRoot, entry.path)
+      if (refRes.kind !== 'created') {
+        setDraftActionNote(refRes.kind === 'unknown' ? '引用文件超时，请重试。' : explainRefusal('无法引用该文件', refRes.code))
+        return
+      }
+      const draftRes = await createDesktopEditDraft(refRes.reference.referenceId)
+      if (draftRes.kind === 'created') {
+        setDraftActionNote(`已为「${entry.name}」生成修改草稿。`)
+        onDraftsChanged?.()
+      } else {
+        setDraftActionNote(draftRes.kind === 'unknown' ? '生成草稿超时，请刷新确认。' : explainRefusal('未生成修改草稿', draftRes.code))
+      }
+    } finally {
+      setDraftActionBusy(null)
+    }
+  }
 
   const loadDirectory = async (nextPath: string): Promise<void> => {
     const normalized = stripTrailingSlash(nextPath)
@@ -140,8 +168,9 @@ export function WorkspaceFilesTab({
           <ul className="ws-files-list" aria-label="目录文件清单">
             {entries.map((entry) => {
               const dir = isDirectoryEntry(entry)
+              const depth = entry.path.replace(/\/$/u, '').split('/').filter(Boolean).length - 1
               return (
-                <li key={entry.path} className="ws-files-row">
+                <li key={entry.path} className="ws-files-row" data-depth={Math.min(4, Math.max(0, depth))}>
                   {dir ? (
                     <button
                       type="button"
@@ -153,17 +182,24 @@ export function WorkspaceFilesTab({
                       <span>{entry.name}</span>
                     </button>
                   ) : (
-                    <span>
+                    <button
+                      type="button"
+                      className="text-button"
+                      aria-label={`为 ${entry.name} 创建修改草稿`}
+                      disabled={draftActionBusy !== null}
+                      onClick={() => { void openFileForDraft(entry) }}
+                    >
                       <Icon name="file" size={14} />
-                      <span>{` ${entry.name}`}</span>
-                    </span>
+                      <span>{entry.name}</span>
+                    </button>
                   )}
-                  <span className="page-note">{dir ? '文件夹' : '只读文件'}</span>
+                  <span className="page-note">{dir ? '文件夹' : matterSelected ? '点击创建草稿' : '只读文件'}</span>
                 </li>
               )
             })}
           </ul>
         )}
+        {draftActionNote === null ? null : <p className="workspace-note" role="status">{draftActionNote}</p>}
 
         {!truncated ? null : (
           <p className="page-note" role="status">文件较多，当前仅展示前一段列表，可点击子目录继续浏览。</p>

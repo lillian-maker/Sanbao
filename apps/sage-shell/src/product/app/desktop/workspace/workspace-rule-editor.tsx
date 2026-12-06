@@ -5,6 +5,21 @@ import { DESKTOP_COPY } from '../ui/copy-catalog.js'
 import { ConfirmDialog } from '../ui/dialog.js'
 import type { WorkspaceRuleRecord } from './workspace-rules.js'
 
+function summarizeRuleLineDiff(prevText: string, currentText: string): string {
+  const prevLines = prevText.split('\n')
+  const currLines = currentText.split('\n')
+  const out: string[] = []
+  const max = Math.max(prevLines.length, currLines.length)
+  for (let i = 0; i < max; i += 1) {
+    const a = prevLines[i]
+    const b = currLines[i]
+    if (a === b) continue
+    if (a !== undefined) out.push(`- ${a}`)
+    if (b !== undefined) out.push(`+ ${b}`)
+  }
+  return out.length === 0 ? '与当前版本文本完全一致。' : out.join('\n')
+}
+
 export const WORKSPACE_RULE_MAX_TITLE = 80
 export const WORKSPACE_RULE_MAX_BODY = 16_384
 export const WORKSPACE_RULE_MAX_VERSIONS = 50
@@ -214,8 +229,13 @@ export function WorkspaceRuleEditor({
                     <div>
                       <span>{`v${String(version.version)} · ${version.savedAt}`}</span>
                       <details>
-                        <summary>查看正文</summary>
+                        <summary>查看正文与版本差异</summary>
                         <p className="workspace-rule-body">{version.body}</p>
+                        {version.version === latestVersion ? null : (
+                          <pre className="edit-draft-diff-body" aria-label={`v${String(version.version)} 与当前版本差异`}>
+                            {summarizeRuleLineDiff(version.body, rule.body)}
+                          </pre>
+                        )}
                       </details>
                     </div>
                     {version.version !== latestVersion ? (

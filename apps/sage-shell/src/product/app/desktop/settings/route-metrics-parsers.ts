@@ -19,12 +19,39 @@ export interface DesktopRouteMetrics {
   readonly unattributedTurns: number
 }
 
-export function parseModelConfigRouteMetrics(input: unknown): DesktopRouteMetrics | undefined {
-  if (!isRecord(input) || !isRecord(input.routeMetrics)) return undefined
-  const raw = input.routeMetrics
-  if (!isSafeCount(raw.unattributedTurns)) return undefined
-  const routes = parseArrayStrict(raw.routes, (bucket) => {
-    if (!isRecord(bucket) || !isNonEmptyString(bucket.route)) return null
+export interface DesktopAgentPresetMetrics {
+  readonly presets: readonly {
+    readonly agentPreset: string
+    readonly turns: number
+    readonly turnsWithoutTokens: number
+    readonly failedTurns: number
+    readonly inputTokens: number
+    readonly outputTokens: number
+    readonly cacheReadTokens: number
+    readonly cacheWriteTokens: number
+    readonly failuresByCode: readonly { readonly code: string, readonly turns: number }[]
+    readonly failureCodesOmitted: number
+  }[]
+  readonly unattributedTurns: number
+}
+
+function parseMetricsBuckets(
+  rawBuckets: unknown,
+  keyField: 'route' | 'agentPreset',
+): readonly ({
+  readonly key: string
+  readonly turns: number
+  readonly turnsWithoutTokens: number
+  readonly failedTurns: number
+  readonly inputTokens: number
+  readonly outputTokens: number
+  readonly cacheReadTokens: number
+  readonly cacheWriteTokens: number
+  readonly failuresByCode: readonly { readonly code: string, readonly turns: number }[]
+  readonly failureCodesOmitted: number
+})[] | null {
+  return parseArrayStrict(rawBuckets, (bucket) => {
+    if (!isRecord(bucket) || !isNonEmptyString(bucket[keyField])) return null
     if (!isSafeCount(bucket.turns) || !isSafeCount(bucket.turnsWithoutTokens) || !isSafeCount(bucket.failedTurns)
       || !isSafeCount(bucket.inputTokens) || !isSafeCount(bucket.outputTokens)
       || !isSafeCount(bucket.cacheReadTokens) || !isSafeCount(bucket.cacheWriteTokens)) return null
@@ -34,13 +61,36 @@ export function parseModelConfigRouteMetrics(input: unknown): DesktopRouteMetric
       isRecord(entry) && isNonEmptyString(entry.code) && isSafeCount(entry.turns) ? { code: entry.code, turns: entry.turns } : null)
     if (failuresByCode === null) return null
     return {
-      route: bucket.route, turns: bucket.turns, turnsWithoutTokens: bucket.turnsWithoutTokens,
+      key: bucket[keyField], turns: bucket.turns, turnsWithoutTokens: bucket.turnsWithoutTokens,
       failedTurns: bucket.failedTurns, inputTokens: bucket.inputTokens, outputTokens: bucket.outputTokens,
       cacheReadTokens: bucket.cacheReadTokens, cacheWriteTokens: bucket.cacheWriteTokens,
       failuresByCode, failureCodesOmitted: omitted,
     }
   })
-  return routes === null ? undefined : { routes, unattributedTurns: raw.unattributedTurns }
+}
+
+export function parseModelConfigRouteMetrics(input: unknown): DesktopRouteMetrics | undefined {
+  if (!isRecord(input) || !isRecord(input.routeMetrics)) return undefined
+  const raw = input.routeMetrics
+  if (!isSafeCount(raw.unattributedTurns)) return undefined
+  const parsed = parseMetricsBuckets(raw.routes, 'route')
+  if (parsed === null) return undefined
+  return {
+    routes: parsed.map(({ key, ...rest }) => ({ route: key, ...rest })),
+    unattributedTurns: raw.unattributedTurns,
+  }
+}
+
+export function parseModelConfigAgentPresetMetrics(input: unknown): DesktopAgentPresetMetrics | undefined {
+  if (!isRecord(input) || !isRecord(input.agentPresetMetrics)) return undefined
+  const raw = input.agentPresetMetrics
+  if (!isSafeCount(raw.unattributedTurns)) return undefined
+  const parsed = parseMetricsBuckets(raw.presets, 'agentPreset')
+  if (parsed === null) return undefined
+  return {
+    presets: parsed.map(({ key, ...rest }) => ({ agentPreset: key, ...rest })),
+    unattributedTurns: raw.unattributedTurns,
+  }
 }
 
 /** A17 ①: the per-preset routing rules as the status carries them. `unavailable` is a distinct

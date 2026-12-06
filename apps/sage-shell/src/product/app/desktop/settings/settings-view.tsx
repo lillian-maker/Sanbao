@@ -1,5 +1,5 @@
 import { ShortcutsPane } from './settings-shortcuts.js'
-import { DiagnosticsExportSection } from './diagnostics-export-section.js'
+import { DiagnosticsExportSection, type DiagnosticsTrajectoryInput } from './diagnostics-export-section.js'
 import { RecentRefusalsSection } from './recent-refusals-section.js'
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 
@@ -79,6 +79,7 @@ export interface DesktopSettingsViewProps {
    *  absent keeps the observed default landing pane (外观与显示). */
   readonly initialPane?: SettingsPane
   readonly diagnostics?: DesktopReadoutDiagnostics
+  readonly activeSession?: DiagnosticsTrajectoryInput | null
   /** B03 (ADR-0526): the state-poll runtime-capabilities slot; the 安全 pane seeds its
    *  toggles from it instead of any renderer-local store. Absent keeps display defaults. */
   readonly runtimeCapabilities?: import('../client/client.js').DesktopRuntimeCapabilities
@@ -543,7 +544,7 @@ export type { SettingsPane }
 /** R17-A (wave 1, QDR.P06) + SUI-09 (ADR-0589): the settings surface — 3+1 seller-semantic
  *  navigation schema covering all 15 SettingsPane keys, deep-link initialPane, and bilingual
  *  keyword filtering; default pane remains 外观与显示. */
-export function DesktopSettingsView({ controller, credential, modelRoutes, routeMetrics, routing, toolsCatalog, leaves, account, settings, onBack, onNavigatePage, initialPane, diagnostics, runtimeCapabilities }: DesktopSettingsViewProps): ReactNode {
+export function DesktopSettingsView({ controller, credential, modelRoutes, routeMetrics, routing, toolsCatalog, leaves, account, settings, onBack, onNavigatePage, initialPane, diagnostics, activeSession, runtimeCapabilities }: DesktopSettingsViewProps): ReactNode {
   const [pane, setPane] = useState<SettingsPane>('appearance')
   const [enterpriseOpen, setEnterpriseOpen] = useState(false)
   // Deep-link: a caller (ModelSelector → 前往模型设置) may name the opening pane; ordinary
@@ -618,7 +619,7 @@ export function DesktopSettingsView({ controller, credential, modelRoutes, route
                       : pane === 'about'
                         ? <AboutPane {...(diagnostics === undefined ? {} : { diagnostics })} />
                         : pane === 'diagnostics'
-                          ? <DiagnosticsPane {...(diagnostics === undefined ? {} : { diagnostics })} />
+                          ? <DiagnosticsPane {...(diagnostics === undefined ? {} : { diagnostics })} {...(activeSession === undefined ? {} : { activeSession })} />
                           : extraPage !== undefined
                             ? <ObservedGroupsPane heading={extraPage.title} groups={extraPage.groups}
                               {...(settings === undefined ? {} : { settings })}
@@ -632,13 +633,14 @@ export function DesktopSettingsView({ controller, credential, modelRoutes, route
 
 /** Frame 79. Diagnostics already has a real read behind it (`readoutDiagnostics`); this pane
  *  surfaces those values and the route into the run monitor instead of inventing a copy action. */
-function DiagnosticsPane({ diagnostics }: {
+function DiagnosticsPane({ diagnostics, activeSession }: {
   readonly diagnostics?: DesktopReadoutDiagnostics
+  readonly activeSession?: DiagnosticsTrajectoryInput | null
 }): ReactNode {
   return <section className="settings-pane" aria-label={DESKTOP_COPY.settings.diagnosticsTitle}>
     <h1>{DESKTOP_COPY.settings.diagnosticsTitle}</h1>
     <p className="page-note">{DESKTOP_COPY.settings.diagnosticsSubtitle}</p>
-    <DiagnosticsExportSection />
+    <DiagnosticsExportSection {...(activeSession === undefined ? {} : { activeSession })} />
     {/* ADR-0491 D5: runtime identifiers are support detail, not the first thing on the pane. */}
     <details className="settings-observed-group">
       <summary>技术详情：运行环境</summary>

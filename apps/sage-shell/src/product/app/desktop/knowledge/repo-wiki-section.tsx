@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react'
+import { MarkdownText } from '../../markdown.js'
 import { generateDesktopRepoWiki, type DesktopRepoWikiProject } from '../client/client-knowledge-parser.js'
 import { describeReasonFamily, explainRefusal } from '../ui/reason-copy.js'
 import { handleTablistKeyDown } from '../ui/tablist.js'
@@ -114,7 +115,7 @@ export function RepoWikiSection({ projects, onGenerated }: {
           return <article className="knowledge-wiki-page" role="tabpanel"
             id="repo-wiki-page-panel" aria-labelledby={`repo-wiki-tab-${currentPage.kind}`}>
             <p className="page-note">{currentPage.summary}</p>
-            <pre className="tool-result-text">{currentPage.body}</pre>
+            <div className="knowledge-wiki-markdown"><MarkdownText text={currentPage.body} /></div>
           </article>
         })()}
         {openProject.cards !== undefined && openProject.cards.length > 0

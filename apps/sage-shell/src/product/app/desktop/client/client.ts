@@ -6,9 +6,9 @@ export * from './client-drafts-parser.js'
 export * from './client-runtime-parser.js'
 import { parseRuntimeCapabilities, type DesktopRuntimeCapabilities } from './client-runtime-parser.js'
 import { parseAcceptance, parseAutomation, parseDomain, parseNotifications, parseScheduleCatalog, type DesktopAcceptance, type DesktopAutomation, type DesktopDomain, type DesktopNotifications, type DesktopScheduleCatalog } from '../lifecycle-actions.js'
-import { parseModelConfigRouteMetrics, parseRoutingPolicy } from '../settings/route-metrics-parsers.js'
+import { parseModelConfigAgentPresetMetrics, parseModelConfigRouteMetrics, parseRoutingPolicy } from '../settings/route-metrics-parsers.js'
 import { parseToolsCatalog, type DesktopToolsCatalog } from '../settings/tools-catalog-parser.js'
-import { parseArtifacts, parseLocalTokenLimits, parseMatterAdmin, parseMatterList, parseMonitor, parseOnboarding, parsePlaybookRuns, parsePlaybooks, parseReviews, parseUsage, parseUsageTokens, parseReadoutCollaboration, parseReadoutDiagnostics, parseReadoutKnowledge, parseSettingsLeaves, type DesktopLocalTokenLimits, type DesktopReadoutCollaboration, type DesktopReadoutDiagnostics, type DesktopReadoutKnowledge } from './client-readout-parsers.js'
+import { parseArtifacts, parseLocalTokenLimits, parseMatterAdmin, parseMatterList, parseMonitor, parseOnboarding, parsePlaybookRuns, parsePlaybooks, parseReadoutDomainStores, parseReviews, parseUsage, parseUsageTokens, parseReadoutCollaboration, parseReadoutDiagnostics, parseReadoutKnowledge, parseSettingsLeaves, type DesktopLocalTokenLimits, type DesktopReadoutCollaboration, type DesktopReadoutDiagnostics, type DesktopReadoutDomainStores, type DesktopReadoutKnowledge } from './client-readout-parsers.js'
 import { SAGE_REQUEST_TIMEOUT_MS, SAGE_STATE_PATH, type SageViewState } from '../../../contracts.js'
 import { parseDesktopSession, type DesktopSession } from '../session/session.js'
 import type { DesktopExpertRoster } from '../experts/expert-runtime-state.js'
@@ -29,7 +29,13 @@ export type DesktopRead =
       readonly matterLinks?: DesktopMatterLinks
       readonly activeContext?: DesktopActiveContext
       /** A17: the per-route telemetry aggregate; absent when the producer predates it. */
-      readonly modelConfig?: { readonly routeMetrics?: import('../settings/route-metrics-parsers.js').DesktopRouteMetrics, readonly routing?: import('../settings/route-metrics-parsers.js').DesktopRoutingPolicy }
+      readonly modelConfig?: {
+        readonly routeMetrics?: import('../settings/route-metrics-parsers.js').DesktopRouteMetrics
+        readonly agentPresetMetrics?: import('../settings/route-metrics-parsers.js').DesktopAgentPresetMetrics
+        readonly routing?: import('../settings/route-metrics-parsers.js').DesktopRoutingPolicy
+      }
+      /** Domain stores count pulse from main readout.domainStores. */
+      readonly readoutDomainStores?: DesktopReadoutDomainStores
       /** A11: the global tool catalog; absent when the producer predates it. */
       readonly toolsCatalog?: DesktopToolsCatalog
       /** ADR-0300: the artifact slot (cards + the one side-preview state). */
@@ -180,7 +186,7 @@ export interface DesktopArtifactCard {
   readonly kind: string
   readonly bytes: number | null
   readonly state: 'ready' | 'absent' | 'unconfirmed'
-  readonly preflight?: { readonly status: 'passed' | 'warning' | 'failed'; readonly summary: string }
+  readonly preflight?: { readonly status: 'passed' | 'warning' | 'failed'; readonly summary: string; readonly checks?: readonly string[] }
 }
 
 /** ADR-0300: the side-preview state; the panel itself is the main-owned WebContentsView. */
@@ -674,11 +680,13 @@ export function classifyDesktopState(input: unknown): DesktopRead {
   const readoutKnowledge = parseReadoutKnowledge(readout === null ? null : readout.knowledge)
   const readoutCollaboration = parseReadoutCollaboration(readout === null ? null : readout.collaboration)
   const readoutDiagnostics = parseReadoutDiagnostics(readout === null ? null : readout.diagnostics)
+  const readoutDomainStores = parseReadoutDomainStores(readout === null ? null : readout.domainStores)
   // The status carries `routing` as its own slot; parsing the whole model-config object would
   // read an unrelated `state` as a policy answer.
   const modelConfigSlot = input.modelConfig ?? (readout === null ? undefined : readout.modelConfig)
   const modelConfigRouting = parseRoutingPolicy(isRecord(modelConfigSlot) ? modelConfigSlot.routing : undefined)
-  const modelConfigMetrics = parseModelConfigRouteMetrics(input.modelConfig ?? (readout === null ? undefined : readout.modelConfig))
+  const modelConfigMetrics = parseModelConfigRouteMetrics(modelConfigSlot)
+  const modelConfigPresetMetrics = parseModelConfigAgentPresetMetrics(modelConfigSlot)
   const toolsCatalog = parseToolsCatalog(input.toolsCatalog)
   return {
     kind: 'read',
@@ -692,7 +700,16 @@ export function classifyDesktopState(input: unknown): DesktopRead {
     ...(readoutKnowledge === null ? {} : { readoutKnowledge }),
     ...(readoutCollaboration === null ? {} : { readoutCollaboration }),
     ...(readoutDiagnostics === null ? {} : { readoutDiagnostics }),
-    ...(modelConfigMetrics === undefined && modelConfigRouting === undefined ? {} : { modelConfig: { ...(modelConfigMetrics === undefined ? {} : { routeMetrics: modelConfigMetrics }), ...(modelConfigRouting === undefined ? {} : { routing: modelConfigRouting }) } }),
+    ...(readoutDomainStores === null ? {} : { readoutDomainStores }),
+    ...(modelConfigMetrics === undefined && modelConfigPresetMetrics === undefined && modelConfigRouting === undefined
+      ? {}
+      : {
+          modelConfig: {
+            ...(modelConfigMetrics === undefined ? {} : { routeMetrics: modelConfigMetrics }),
+            ...(modelConfigPresetMetrics === undefined ? {} : { agentPresetMetrics: modelConfigPresetMetrics }),
+            ...(modelConfigRouting === undefined ? {} : { routing: modelConfigRouting }),
+          },
+        }),
     ...(toolsCatalog === undefined ? {} : { toolsCatalog }),
     ...(settingsLeaves === null ? {} : { settingsLeaves }),
     ...(matterList === null ? {} : { matterList }),

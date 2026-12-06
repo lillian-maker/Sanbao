@@ -197,6 +197,8 @@ export interface ServiceOptions {
   readonly modelConfig?: () => ModelConfigStatus | Promise<ModelConfigStatus>
   /** A17: per-route aggregate over the local telemetry ledger; absent keeps the status as-is. */
   readonly routeMetricsRead?: () => import('./contracts.js').RouteMetricsView | null
+  /** NA-01: per-preset aggregate over the local telemetry ledger. */
+  readonly agentPresetMetricsRead?: () => import('./contracts.js').AgentPresetMetricsView | null
   /** A11: main-owned tool catalog over the bridge; absent keeps the slot's named denial. */
   readonly toolsCatalog?: () => import('./contracts.js').ToolsCatalogStatus | Promise<import('./contracts.js').ToolsCatalogStatus>
   /** A17 ①: the per-preset routing rules read from the local policy file. */
@@ -968,12 +970,14 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
             ? { source: 'settings-describe' as const, state: 'unavailable' as const, reason: 'not-read' as const, writable: null, hasDocument: null, namespaces: [], connectivityTest: 'untested' as const }
             : await modelConfigRead
           const metrics = options.routeMetricsRead?.()
+          const presetMetrics = options.agentPresetMetricsRead?.()
           const routing = options.routingRead?.()
           // A17: an unreadable ledger is `null` on the status, never an empty table; an unreadable
           // policy is `unavailable`, never an empty rule list.
           return {
             ...status,
             ...(metrics === undefined ? {} : { routeMetrics: metrics }),
+            ...(presetMetrics === undefined ? {} : { agentPresetMetrics: presetMetrics }),
             ...(routing === undefined ? {} : { routing }),
           }
         })(),

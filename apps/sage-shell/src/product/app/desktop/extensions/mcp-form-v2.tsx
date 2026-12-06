@@ -278,9 +278,36 @@ export function McpFormV2({
               <div><Button variant="secondary" disabled={argumentRows.length >= 64}
                 onClick={() => setArgumentRows([...argumentRows, { id: nextDraftRowId(), value: '' }])}>添加参数</Button></div>
             </div>
-            <p className="sg-mcp-probe-meta">{envMode === 'preserve'
-              ? '未提供环境变量：保留已有配置，不回显原值。新连接使用空配置。'
-              : envRows.length === 0 ? '本次将清空环境变量。' : `本次将替换 ${envRows.length} 项环境变量。`}</p>
+            <div className="sg-mcp-kv-list">
+              <div className="sg-row-actions">
+                <span className="sg-field-label">环境变量</span>
+                {envMode === 'preserve'
+                  ? <Button variant="secondary" onClick={() => { setEnvMode('replace'); if (envRows.length === 0) setEnvRows([{ id: nextDraftRowId(), name: '', value: '' }]) }}>编辑或重设环境变量</Button>
+                  : <Button variant="ghost" onClick={() => { setEnvMode('preserve'); setEnvRows(initialDraft.env) }}>改回保留已有配置</Button>}
+              </div>
+              <p className="sg-mcp-probe-meta">{envMode === 'preserve'
+                ? '未提供环境变量：保留已有配置，不回显原值。新连接使用空配置。'
+                : envRows.length === 0 ? '本次将清空环境变量。' : `本次将替换 ${envRows.length} 项环境变量。`}</p>
+              {envMode === 'replace' ? <>
+                {envRows.map((row) => (
+                  <div key={row.id} className="sg-mcp-kv-row">
+                    <input className="sg-field" aria-label="环境变量名称" placeholder="API_KEY" value={row.name}
+                      onChange={(e) => setEnvRows(envRows.map((r) => (r.id === row.id ? { ...r, name: e.target.value } : r)))} />
+                    <input className="sg-field" aria-label="环境变量取值"
+                      type={/KEY|TOKEN|SECRET|PASS|PWD/iu.test(row.name) ? 'password' : 'text'}
+                      value={row.value}
+                      placeholder={row.configured === true ? '已加密保存 · 留空保持不变' : '填写取值'}
+                      onChange={(e) => setEnvRows(envRows.map((r) => (r.id === row.id ? { ...r, value: e.target.value } : r)))} />
+                    <Button variant="ghost" onClick={() => setEnvRows(envRows.filter((r) => r.id !== row.id))}>移除</Button>
+                  </div>
+                ))}
+                <div>
+                  <Button variant="secondary" onClick={() => setEnvRows([...envRows, { id: nextDraftRowId(), name: '', value: '' }])}>
+                    添加环境变量
+                  </Button>
+                </div>
+              </> : null}
+            </div>
             <FormField label="工作目录 · 绝对路径">
               <input className="sg-field" value={cwd} placeholder="/path/to/project/src"
                 onChange={(e) => setCwd(e.target.value)} />

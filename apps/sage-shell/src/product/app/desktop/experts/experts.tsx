@@ -4,11 +4,12 @@ import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 
 
 import { EXPERT_REGISTRY, type ExpertRecord } from '../../../expert-registry.generated.js'
 import type { DesktopReadoutKnowledge } from '../client/client.js'
+import type { DesktopAgentPresetMetrics } from '../settings/route-metrics-parsers.js'
 import { readDesktopMcpServers, type DesktopMcpServer } from '../extensions/mcp-actions.js'
 import { fetchCustomExperts, type CustomExpertEntry } from './expert-directory.js'
 import { resolveActiveExpertKnowledgeBaseIds } from './expert-kb-bridge.js'
 import { ExpertProfileView, KIND_LABEL, type ProfileTab } from './expert-profile-view.js'
-import { EXPERT_RUNTIME_LABEL, expertRuntimeState, type DesktopExpertRoster } from './expert-runtime-state.js'
+import { EXPERT_RUNTIME_LABEL, expertRuntimeState, resolveExpertPresetMetric, type DesktopExpertRoster } from './expert-runtime-state.js'
 import { DESKTOP_COPY } from '../ui/copy-catalog.js'
 import { resolveExpertAvatarUrl, useActiveSageStyle } from '../ui/expert-avatar.js'
 import { Icon } from '../ui/icons.js'
@@ -26,6 +27,7 @@ export interface ExpertsPageProps {
   readonly onAskAssistant?: () => void
   /** A09 D21: the live preset roster behind the 可运行/仅目录/未核验 marker; absent keeps 未核验. */
   readonly expertRoster?: DesktopExpertRoster
+  readonly agentPresetMetrics?: DesktopAgentPresetMetrics | null
   readonly readoutKnowledge?: DesktopReadoutKnowledge
   readonly mcpServers?: readonly DesktopMcpServer[]
   readonly onKnowledgeChanged?: () => void
@@ -43,7 +45,7 @@ export function buildExpertAssignmentPrompt(expert: ExpertRecord): string {
 }
 
 // Catalogue metadata is not an active Preset, organization membership or execution grant.
-export function ExpertsPage({ onStartChat, onStartDeliverableWorkflow, onOpenTeams, onOpenNetwork, onCreateExpert, onAskAssistant, expertRoster, readoutKnowledge, mcpServers, onKnowledgeChanged, onOpenConnectorSetup, initialExpertId, onConsumedInitialExpert }: ExpertsPageProps = {}): ReactNode {
+export function ExpertsPage({ onStartChat, onStartDeliverableWorkflow, onOpenTeams, onOpenNetwork, onCreateExpert, onAskAssistant, expertRoster, agentPresetMetrics, readoutKnowledge, mcpServers, onKnowledgeChanged, onOpenConnectorSetup, initialExpertId, onConsumedInitialExpert }: ExpertsPageProps = {}): ReactNode {
   const activeStyle = useActiveSageStyle()
   const [query, setQuery] = useState('')
   const [kind, setKind] = useState<'all' | ExpertRecord['roleKind'] | 'custom'>('all')
@@ -179,6 +181,7 @@ export function ExpertsPage({ onStartChat, onStartDeliverableWorkflow, onOpenTea
       onSelectPeer={(peerId) => { setProfileTab('overview'); setSelectedExpertId(peerId) }}
       promptText={buildExpertAssignmentPrompt(selectedExpert)}
       {...(expertRoster === undefined ? {} : { expertRoster })}
+      {...(agentPresetMetrics === undefined ? {} : { agentPresetMetrics })}
       {...(readoutKnowledge === undefined ? {} : { readoutKnowledge })}
       mcpServers={mcpServers ?? loadedMcpServers}
       {...(onStartChat === undefined ? {} : { onStartChat })}
@@ -267,6 +270,7 @@ export function ExpertsPage({ onStartChat, onStartDeliverableWorkflow, onOpenTea
           <h2 className="experts-group-title">{section.label}<span className="extensions-count">{section.members.length}</span></h2>
           <ul className="experts-grid" aria-label={`${section.label}专家`}>
         {section.members.map(expert => {
+          const presetMetric = resolveExpertPresetMetric(expert.id, agentPresetMetrics)
           return <li className="expert-card sg-employee-card" key={expert.id} data-expert-id={expert.id} data-role-kind={expert.roleKind}
             onClick={(event) => {
               // 卡片主体进入资料页；卡内按钮（对话、头像）各有自己的动作，不重复触发。
@@ -290,6 +294,7 @@ export function ExpertsPage({ onStartChat, onStartDeliverableWorkflow, onOpenTea
             <p className="expert-mission sg-mission">{expert.mission}</p>
             <div className="expert-actions">
               <span className="sg-tag expert-runtime-tag" data-runtime-state={expertRuntimeState(expert.id, expertRoster)}>{EXPERT_RUNTIME_LABEL[expertRuntimeState(expert.id, expertRoster)]}</span>
+              {presetMetric !== null && presetMetric.turns > 0 ? <span className="sg-tag">{`${String(presetMetric.turns)} 轮`}</span> : null}
               <button type="button" className="sg-button"
                 disabled={onStartChat === undefined}
                 aria-label={`与 ${expert.alias} 对话`}

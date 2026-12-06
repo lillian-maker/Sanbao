@@ -16,7 +16,8 @@ import { TabPanel } from '../ui/tab-panel.js'
 import { fetchCustomExperts, postExpertDirectory, type CustomExpertEntry } from './expert-directory.js'
 import { buildExpertKnowledgePanelModel, resolveActiveExpertKnowledgeBaseIds } from './expert-kb-bridge.js'
 import { ExpertKnowledgePanel } from './expert-knowledge-panel.js'
-import { EXPERT_RUNTIME_LABEL, expertRuntimeState, type DesktopExpertRoster } from './expert-runtime-state.js'
+import type { DesktopAgentPresetMetrics } from '../settings/route-metrics-parsers.js'
+import { EXPERT_RUNTIME_LABEL, expertRuntimeState, resolveExpertPresetMetric, type DesktopExpertRoster } from './expert-runtime-state.js'
 
 export const KIND_LABEL: Record<ExpertRecord['roleKind'], string> = { MGT: '管理身份', AGT: '岗位专家' }
 
@@ -46,6 +47,7 @@ export interface ExpertProfileViewProps {
   readonly onSelectPeer: (peerId: string) => void
   readonly promptText: string
   readonly expertRoster?: DesktopExpertRoster
+  readonly agentPresetMetrics?: DesktopAgentPresetMetrics | null
   readonly readoutKnowledge?: DesktopReadoutKnowledge
   readonly mcpServers: readonly DesktopMcpServer[]
   readonly onStartChat?: (expert: ExpertRecord, promptText: string, agentPreset?: string, boundBaseIds?: readonly string[]) => void
@@ -67,6 +69,7 @@ export function ExpertProfileView({
   onSelectPeer,
   promptText,
   expertRoster,
+  agentPresetMetrics,
   readoutKnowledge,
   mcpServers,
   onStartChat,
@@ -83,6 +86,7 @@ export function ExpertProfileView({
   const [kbNotice, setKbNotice] = useState<string | null>(null)
 
   const traits = splitTraits(expert.personality)
+  const presetMetric = resolveExpertPresetMetric(expert.id, agentPresetMetrics)
   const selectedBoundKbIds = resolveActiveExpertKnowledgeBaseIds(expert.id, readoutKnowledge)
   const kbModel = buildExpertKnowledgePanelModel(expert.id, readoutKnowledge, mcpServers)
   const peers = directoryExperts.filter(peer => peer.id !== expert.id
@@ -212,6 +216,18 @@ export function ExpertProfileView({
         : null}
       <div className="sg-profile-layout">
         <div className="sg-mcp-v2">
+        {presetMetric !== null && presetMetric.turns > 0
+          ? <section className="sg-card expert-metrics-strip" aria-label="运行指标">
+            <h2>运行指标</h2>
+            <dl className="expert-metrics-grid">
+              <div><dt>运行轮次</dt><dd>{String(presetMetric.turns)}</dd></div>
+              <div><dt>异常轮次</dt><dd>{String(presetMetric.failedTurns)}</dd></div>
+              <div><dt>累计输入</dt><dd>{presetMetric.inputTokens.toLocaleString('zh-CN')}</dd></div>
+              <div><dt>累计输出</dt><dd>{presetMetric.outputTokens.toLocaleString('zh-CN')}</dd></div>
+              <div><dt>缓存命中</dt><dd>{presetMetric.cacheReadTokens.toLocaleString('zh-CN')}</dd></div>
+            </dl>
+          </section>
+          : null}
         <section className="sg-card" aria-label="负责事项与工作方式">
           <h2>负责事项</h2>
           <p>{expert.mission}</p>

@@ -88,7 +88,7 @@ describe('E2E-12 UI flows across RepoWiki, Knowledge CRUD, Automation/Playbook e
       body: JSON.stringify({ workspaceId: 'ws-eu' }),
     }))
     expect(onGenerated).toHaveBeenCalledTimes(1)
-    expect(root.querySelector('[aria-label="Repo Wiki 阅读 欧洲仓"]')?.textContent).toContain('# README overview')
+    expect(root.querySelector('[aria-label="Repo Wiki 阅读 欧洲仓"] h1')?.textContent).toBe('README overview')
     await click(root.querySelector('button[role="tab"]:nth-child(2)'))
     expect(root.querySelector('[aria-label="Repo Wiki 阅读 欧洲仓"]')?.textContent).toContain('src/ modules')
     expect(root.querySelector('[aria-label="模块摘要卡"]')?.textContent).toContain('src/index.ts')

@@ -85,6 +85,18 @@ export function computeSevenDayWakeFunnel(
   }
 }
 
+type WakeTier = 'digest' | 'todo' | 'proactive'
+const WAKE_TIER_KEY = 'sage:inbox-wake-tier'
+
+function readStoredWakeTier(): WakeTier {
+  try {
+    const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(WAKE_TIER_KEY) : null
+    return raw === 'digest' || raw === 'todo' || raw === 'proactive' ? raw : 'todo'
+  } catch {
+    return 'todo'
+  }
+}
+
 export function InboxWakeFunnelCard({
   channels,
   messages,
@@ -92,7 +104,15 @@ export function InboxWakeFunnelCard({
   readonly channels: readonly InboxChannelEntry[]
   readonly messages: readonly InboxMessageEntry[]
 }): ReactNode {
-  const [proactivity, setProactivity] = useState<'digest' | 'todo' | 'proactive'>('todo')
+  const [proactivity, setProactivity] = useState<WakeTier>(() => readStoredWakeTier())
+  const chooseProactivity = (next: WakeTier): void => {
+    setProactivity(next)
+    try {
+      if (typeof localStorage !== 'undefined') localStorage.setItem(WAKE_TIER_KEY, next)
+    } catch {
+      // Storage unavailable (private mode or sandbox).
+    }
+  }
   const stats = computeSevenDayWakeFunnel(channels, messages)
 
   return (
@@ -107,7 +127,7 @@ export function InboxWakeFunnelCard({
           ] as const).map(([id, label]) => (
             <button key={id} type="button" aria-pressed={proactivity === id}
               className={proactivity === id ? 'active' : ''}
-              onClick={() => setProactivity(id)}>{label}</button>
+              onClick={() => chooseProactivity(id)}>{label}</button>
           ))}
         </div>
       </header>

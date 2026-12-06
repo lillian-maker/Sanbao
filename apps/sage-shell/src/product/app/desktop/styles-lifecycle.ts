@@ -337,8 +337,12 @@ body:has(#sage-trial-banner) .sage-desktop.product-window { padding-top: 0; }
 .sage-desktop .partition-row-icon { display: grid; place-items: center; width: 32px; height: 32px; flex-shrink: 0; border-radius: 6px; background: var(--sage-raised); color: var(--sage-muted); }
 .sage-desktop .partition-row[data-notification-read="false"] .partition-row-icon { color: var(--sage-brand); background: color-mix(in oklab, var(--sage-brand) 12%, var(--sage-raised)); }
 .sage-desktop .partition-row-actions { display: inline-flex; align-items: center; gap: 8px; flex-shrink: 0; justify-content: flex-end; }
-.sage-desktop .notifications-page .partition-list .partition-row { display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; align-items: start; gap: 12px; }
-.sage-desktop .notifications-page .partition-row-main { min-width: 0; gap: 4px; }
+.sage-desktop .notifications-page .partition-list .partition-row { display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; align-items: center; gap: 12px 16px; padding: 12px 16px; }
+.sage-desktop .notifications-page .partition-row-main { min-width: 0; gap: 4px; align-content: center; }
+.sage-desktop .notifications-page .partition-row-main strong { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; line-height: 20px; }
+.sage-desktop .notifications-page .partition-row[data-notification-read="false"] .partition-row-main strong::before { content: ""; width: 6px; height: 6px; border-radius: 999px; background: var(--sage-brand); flex-shrink: 0; }
+.sage-desktop .notifications-page .partition-row-main small, .sage-desktop .notifications-page .partition-row-main time { line-height: 18px; }
+.sage-desktop .notifications-page .partition-row-actions { flex-wrap: wrap; align-self: center; }
 .sage-desktop .all-tasks-page { gap: 16px; }
 .sage-desktop .all-tasks-groups { gap: 20px; }
 .sage-desktop .deliverables-library, .sage-desktop .schedule-panel { gap: 12px; }

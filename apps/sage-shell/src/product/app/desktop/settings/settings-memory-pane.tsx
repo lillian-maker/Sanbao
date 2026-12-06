@@ -169,8 +169,24 @@ export function MemoryPane(): ReactNode {
             {distillModelLabel(settings.distillModel)}
           </button>
           : <label className="settings-inline-input">
-            <input type="text" value={modelDraft} aria-label="记忆提炼模型"
+            <select aria-label="快捷选择记忆提炼模型" value="" disabled={busy}
+              onChange={(event) => {
+                if (event.currentTarget.value !== '') setModelDraft(event.currentTarget.value)
+              }}>
+              <option value="">快速选用预设模型…</option>
+              <option value="sage-standard">Sage 标准（默认）</option>
+              <option value="deepseek-chat">deepseek-chat</option>
+              <option value="gpt-5.4-mini">gpt-5.4-mini</option>
+              <option value="claude-3-5-haiku">claude-3-5-haiku</option>
+            </select>
+            <input type="text" list="sage-distill-model-presets" value={modelDraft} aria-label="记忆提炼模型"
               onChange={(event) => setModelDraft(event.currentTarget.value)} />
+            <datalist id="sage-distill-model-presets">
+              <option value="sage-standard">Sage 标准</option>
+              <option value="deepseek-chat" />
+              <option value="gpt-5.4-mini" />
+              <option value="claude-3-5-haiku" />
+            </datalist>
             <button type="button" className="text-button" disabled={busy || modelDraft.trim() === ''}
               aria-label="保存记忆提炼模型"
               onClick={() => {

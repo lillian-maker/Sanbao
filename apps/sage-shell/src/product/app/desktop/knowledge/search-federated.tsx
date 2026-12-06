@@ -43,6 +43,9 @@ export interface FederatedSearchInputs {
   readonly onRetrySource?: (() => void) | undefined
   readonly onOpenPage?: ((page: string) => void) | undefined
   readonly onOpenMatter?: ((matterRef: string) => void) | undefined
+  readonly onOpenExpert?: ((expertId: string) => void) | undefined
+  readonly onOpenKnowledgeBase?: ((baseId: string) => void) | undefined
+  readonly onOpenArtifact?: ((artifactId: string) => void) | undefined
 }
 
 export function computeFederatedHits(query: string, inputs: FederatedSearchInputs) {

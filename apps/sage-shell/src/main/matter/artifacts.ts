@@ -300,7 +300,7 @@ export function createArtifacts(deps: ArtifactsStoreDeps): ArtifactsStore {
           state: record.state,
           source: 'changes-observed',
           observedAt: record.observedAt,
-          ...(record.preflight === undefined ? {} : { preflight: { status: record.preflight.status, summary: record.preflight.summary } }),
+          ...(record.preflight === undefined ? {} : { preflight: { status: record.preflight.status, summary: record.preflight.summary, checks: [...record.preflight.checks] } }),
         }))
     },
 

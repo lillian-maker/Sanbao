@@ -3,7 +3,11 @@ import type { DesktopArtifacts, DesktopMatterList, DesktopMatterListItem } from 
 import { DeliverablesAssetLibrarySection } from '../session/deliverables-asset-library.js'
 import type { Page } from '../desktop-home-content.js'
 import { InboxChannelsDrawer } from '../inbox/inbox-channels-drawer.js'
-import type { InboxMatterOption } from '../inbox/inbox-messages-section.js'
+import { InboxChannelsSection } from '../inbox/inbox-channels-section.js'
+import { fetchInboxChannels, type InboxChannelEntry } from '../inbox/inbox-directory.js'
+import { InboxMessagesSection, type InboxMatterOption } from '../inbox/inbox-messages-section.js'
+import { InboxWakeFunnelCard } from '../inbox/inbox-triage-and-funnel.js'
+import { fetchInboxMessages, type InboxMessageEntry } from '../inbox/inbox-messages.js'
 import { PageHeader } from '../ui/page-header.js'
 import { handleTablistKeyDown } from '../ui/tablist.js'
 import { describeRosterUnavailable } from '../ui/reason-copy.js'
@@ -137,6 +141,9 @@ export function MatterPartitionPage({ page, title, note, list, navigate, onOpenM
   const copy = PARTITION_COPY[page]
   const [view, setView] = useState<PartitionView>('列表')
   const [filter, setFilter] = useState<InboxFilter>('全部')
+  const [inboxMode, setInboxMode] = useState<'matters' | 'messages'>('matters')
+  const [inlineChannels, setInlineChannels] = useState<readonly InboxChannelEntry[]>([])
+  const [inlineMessages, setInlineMessages] = useState<readonly InboxMessageEntry[]>([])
   const [channelsOpen, setChannelsOpen] = useState(false)
   const [deliverableTab, setDeliverableTab] = useState<'matters' | 'library'>('matters')
   const [ignoredIds, setIgnoredIds] = useState<readonly string[]>([])
@@ -178,8 +185,21 @@ export function MatterPartitionPage({ page, title, note, list, navigate, onOpenM
     {VIEWS.map(option => <button key={option} type="button" role="tab" aria-selected={view === option}
       className={view === option ? 'active' : ''} onClick={() => setView(option)}>{option}</button>)}
   </div>
+  const openInboxMessagesTab = (): void => {
+    setInboxMode('messages')
+    void fetchInboxChannels().then((res) => { if (res.state === 'read') setInlineChannels(res.channels) })
+    void fetchInboxMessages().then((res) => { if (res.state === 'read') setInlineMessages(res.messages) })
+  }
   const headerSecondary = page === 'action'
-    ? <button type="button" className="text-button" aria-label="渠道接入" onClick={() => setChannelsOpen(true)}>渠道接入</button>
+    ? <div className="sg-header-actions">
+      <div className="page-tabs" role="tablist" aria-label="收件视图">
+        <button type="button" role="tab" aria-selected={inboxMode === 'matters'} className={inboxMode === 'matters' ? 'active' : ''}
+          onClick={() => setInboxMode('matters')}>待办事项</button>
+        <button type="button" role="tab" aria-selected={inboxMode === 'messages'} className={inboxMode === 'messages' ? 'active' : ''}
+          onClick={openInboxMessagesTab}>消息与唤醒</button>
+      </div>
+      <button type="button" className="text-button" aria-label="渠道接入" onClick={() => setChannelsOpen(true)}>渠道接入</button>
+    </div>
     : page === 'acceptance'
       ? <div className="page-tabs" role="tablist" aria-label="成果视图" onKeyDown={handleTablistKeyDown}>
         <button type="button" role="tab" aria-selected={deliverableTab === 'matters'}
@@ -217,7 +237,13 @@ export function MatterPartitionPage({ page, title, note, list, navigate, onOpenM
       id: 'matter-deliverable-panel',
       'aria-labelledby': `matter-deliverable-tab-${deliverableTab}`,
     } : {})}>
-    {page === 'acceptance' && deliverableTab === 'library'
+    {page === 'action' && inboxMode === 'messages'
+      ? <div className="inbox-promoted-panel" aria-label="外部渠道消息与唤醒漏斗">
+        <InboxWakeFunnelCard channels={inlineChannels} messages={inlineMessages} />
+        <InboxMessagesSection matters={inboxMatters} channels={inlineChannels} onNavigate={navigate} />
+        <InboxChannelsSection onChannelsChange={setInlineChannels} />
+      </div>
+      : page === 'acceptance' && deliverableTab === 'library'
       ? (artifacts === undefined
           ? <p className="page-note" role="status">产物资产尚未读取。</p>
           : artifacts.state === 'read' && artifacts.cards.length === 0

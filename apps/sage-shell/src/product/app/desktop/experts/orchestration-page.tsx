@@ -450,8 +450,8 @@ export function OrchestrationPage({ navigate, playbooks, playbookRuns, onSaved, 
             {swimlane.lanes.map((lane, idx) => {
               const y = idx * 76 + 12
               return <g key={lane.key} data-lane-key={lane.key}>
-                <rect x={0} y={y} width={swimlane.width} height={68} rx={8} fill="var(--sage-surface-subtle, rgba(128,128,128,0.06))" />
-                <text x={12} y={y + 38} fontSize={12} fontWeight={600} fill="var(--sage-text, currentColor)">{lane.label}</text>
+                <rect x={0} y={y} width={swimlane.width} height={68} rx={8} fill="var(--sage-raised)" />
+                <text x={12} y={y + 38} fontSize={12} fontWeight={600} fill="var(--sage-ink)">{lane.label}</text>
               </g>
             })}
             {swimlane.edges.map(({ from, to }) => {
@@ -462,18 +462,18 @@ export function OrchestrationPage({ navigate, playbooks, playbookRuns, onSaved, 
               const cx = Math.round((x1 + x2) / 2)
               return <path key={`edge-${String(from.ordinal)}-${String(to.ordinal)}`}
                 d={`M ${String(x1)} ${String(y1)} C ${String(cx)} ${String(y1)}, ${String(cx)} ${String(y2)}, ${String(x2)} ${String(y2)}`}
-                fill="none" stroke="var(--sage-border-strong, #888)" strokeWidth={1.5} />
+                fill="none" stroke="var(--sage-border)" strokeWidth={1.5} />
             })}
             {swimlane.nodes.map((node) => {
               const titleText = node.instruction.length > 10 ? `${node.instruction.slice(0, 10)}…` : node.instruction
               const statusText = RUN_STEP_STATUS_LABEL[node.status]
               return <g key={node.ordinal} data-step-ordinal={node.ordinal} data-step-status={node.status}>
                 <rect x={node.x} y={node.y} width={176} height={48} rx={8}
-                  fill="var(--sage-surface, #fff)" stroke="var(--sage-border, #ccc)" strokeWidth={1.2} />
-                <text x={node.x + 10} y={node.y + 20} fontSize={12} fontWeight={600} fill="var(--sage-text, currentColor)">
+                  fill="var(--sage-surface)" stroke="var(--sage-border)" strokeWidth={1.2} />
+                <text x={node.x + 10} y={node.y + 20} fontSize={12} fontWeight={600} fill="var(--sage-ink)">
                   {`#${String(node.ordinal)} ${titleText}`}
                 </text>
-                <text x={node.x + 10} y={node.y + 38} fontSize={11} fill="var(--sage-text-muted, #666)">
+                <text x={node.x + 10} y={node.y + 38} fontSize={11} fill="var(--sage-muted)">
                   {`${statusText}${node.outputRef !== null ? ` · ${node.outputRef}` : node.reason !== null ? ` · ${node.reason}` : ''}`}
                 </text>
               </g>

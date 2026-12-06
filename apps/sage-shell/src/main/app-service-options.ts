@@ -138,6 +138,8 @@ export interface SageAppServiceOptions {
    *  bridge). Absent keeps the model view unread instead of showing an empty configuration. */
   /** A17: per-route telemetry aggregate merged into the model-config status. */
   readonly routeMetricsRead?: () => import('../appservice/contracts.js').RouteMetricsView | null
+  /** NA-01: per-expert/preset telemetry aggregate merged into the model-config status. */
+  readonly agentPresetMetricsRead?: () => import('../appservice/contracts.js').AgentPresetMetricsView | null
   /** A11: the global tool catalog read over the bridge; absent keeps the state slot's denial. */
   readonly toolsCatalog?: () => import('../appservice/contracts.js').ToolsCatalogStatus | Promise<import('../appservice/contracts.js').ToolsCatalogStatus>
   /** A17 ①: the per-preset routing rules. */

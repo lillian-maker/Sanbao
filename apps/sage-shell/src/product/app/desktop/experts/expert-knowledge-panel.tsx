@@ -110,7 +110,7 @@ export function ExpertKnowledgePanel({
       </ul>}
 
     {unboundBases.length > 0
-      ? <div className="sg-dialog-actions">
+      ? <div className="sg-dialog-actions expert-kb-add-row">
         <select className="sg-select" aria-label="选择知识库" value={effectiveSelectedId}
           onChange={(event) => setSelectedBaseId(event.target.value)}>
           {unboundBases.map((base) => (

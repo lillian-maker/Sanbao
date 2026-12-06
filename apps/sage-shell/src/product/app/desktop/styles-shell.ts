@@ -93,7 +93,7 @@ export const SAGE_DESKTOP_SHELL_CSS: string = [
 .sage-desktop .welcome-content.sg-home > .welcome-suggestions { order: 6; margin-top: 8px; }
 .sage-desktop .welcome-content.sg-home > .home-attention-card { order: 7; margin-top: 8px; }
 .sage-desktop .welcome-content.sg-home .welcome-heading { gap: 8px; margin-bottom: 8px; }
-.sage-desktop .welcome-content.sg-home .welcome-heading .home-hero-title { margin: 0; font-family: var(--sage-brand-font, ${SAGE_BRAND_FONT_FAMILY}); font-size: 28px; line-height: 36px; font-weight: 600; letter-spacing: -0.02em; color: var(--sage-ink); text-wrap: balance; }
+.sage-desktop .welcome-content.sg-home .welcome-heading .home-hero-title { margin: 0; font-family: ${SAGE_BRAND_FONT_FAMILY}; font-size: 28px; line-height: 36px; font-weight: 600; letter-spacing: -0.02em; color: var(--sage-ink); text-wrap: balance; }
 @media (min-width: 1120px) {
   .sage-desktop .welcome-suggestions .suggestion-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 }
@@ -132,7 +132,7 @@ export const SAGE_DESKTOP_SHELL_CSS: string = [
   // a task column that holds the one thing to do next. Replaces the floating card on blank canvas.
   `.sage-desktop.first-run { position: fixed; inset: 0; z-index: 40; display: grid; grid-template-columns: minmax(320px, 5fr) minmax(0, 7fr); background: var(--sage-canvas); }
 .sage-desktop .first-run-brand { display: flex; flex-direction: column; gap: 32px; min-width: 0; padding: clamp(76px, 15vh, 140px) 48px 40px; background: var(--sage-sidebar); border-right: 1px solid var(--sage-divider-hairline); -webkit-app-region: drag; }
-.sage-desktop .first-run-tagline { font-family: var(--sage-brand-font, ${SAGE_BRAND_FONT_FAMILY}); font-size: 20px; line-height: 34px; font-weight: 600; letter-spacing: -0.02em; color: var(--sage-ink); }
+.sage-desktop .first-run-tagline { font-family: ${SAGE_BRAND_FONT_FAMILY}; font-size: 20px; line-height: 34px; font-weight: 600; letter-spacing: -0.02em; color: var(--sage-ink); }
 .sage-desktop .first-run-tagline span { display: block; }
 .sage-desktop .first-run-points { display: grid; gap: 24px; margin: 0; padding: 0; list-style: none; }
 .sage-desktop .first-run-points li { display: grid; grid-template-columns: 20px minmax(0, 1fr); column-gap: 16px; align-items: start; }

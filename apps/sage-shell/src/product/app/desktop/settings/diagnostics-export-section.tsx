@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import type { DiagnosticBundle } from '../../../../appservice/contracts.js'
 import { SAGE_REQUEST_TIMEOUT_MS } from '../../../contracts.js'
+import { exportScrubbedTrajectoryJsonl } from '../../../models/trajectory-export.js'
 import { DESKTOP_COPY } from '../ui/copy-catalog.js'
 import { explainRefusal } from '../ui/reason-copy.js'
 
@@ -45,12 +46,21 @@ function parseDiagnosticBundle(value: unknown): DiagnosticBundle | null {
   return { generatedAt: value.generatedAt, appVersion: value.appVersion, platform: value.platform, checks: parsed }
 }
 
-export function DiagnosticsExportSection(): ReactNode {
+export interface DiagnosticsTrajectoryInput {
+  readonly sessionId: string
+  readonly preset?: string | null
+  readonly completed?: boolean
+  readonly messages: readonly { readonly role: 'user' | 'assistant'; readonly text: string }[]
+}
+
+export function DiagnosticsExportSection({ activeSession }: { readonly activeSession?: DiagnosticsTrajectoryInput | null } = {}): ReactNode {
   const [outcome, setOutcome] = useState<DiagnosticExportOutcome>({ state: 'idle' })
   const [busy, setBusy] = useState(false)
   const [openingCrashDumps, setOpeningCrashDumps] = useState(false)
   const [crashDumpNote, setCrashDumpNote] = useState<string | null>(null)
   const [copiedNote, setCopiedNote] = useState<string | null>(null)
+  const [trajectoryNote, setTrajectoryNote] = useState<string | null>(null)
+  const [trajectoryJsonl, setTrajectoryJsonl] = useState<string | null>(null)
   const run = async (): Promise<void> => {
     if (busy) return
     setBusy(true)
@@ -117,12 +127,50 @@ export function DiagnosticsExportSection(): ReactNode {
       setCopiedNote('已生成诊断摘要。')
     }
   }
+  const exportTrajectory = (): void => {
+    if (activeSession === undefined || activeSession === null || activeSession.messages.length < 2) {
+      setTrajectoryJsonl(null)
+      setTrajectoryNote('当前会话尚无完整问答记录，暂无可导出的脱敏轨迹。')
+      return
+    }
+    const result = exportScrubbedTrajectoryJsonl([{
+      sessionId: activeSession.sessionId,
+      preset: activeSession.preset ?? null,
+      status: activeSession.completed === false ? 'failed' : 'completed',
+      messages: activeSession.messages.map((m) => ({ role: m.role, content: m.text })),
+    }])
+    if (result.exportedCount === 0 || result.jsonl === '') {
+      setTrajectoryJsonl(null)
+      setTrajectoryNote('当前会话尚未完成有效回合，暂无可导出的脱敏轨迹。')
+      return
+    }
+    setTrajectoryJsonl(result.jsonl)
+    setTrajectoryNote(`已生成脱敏轨迹（${String(result.exportedCount)} 条会话，已剥离本机路径、密钥与联系方式）。`)
+    if (typeof document !== 'undefined' && typeof Blob !== 'undefined' && typeof URL.createObjectURL === 'function') {
+      try {
+        const blob = new Blob([result.jsonl], { type: 'application/x-ndjson;charset=utf-8' })
+        const href = URL.createObjectURL(blob)
+        const a = document.createElement('a')
+        a.href = href
+        a.download = `sage-trajectory-${activeSession.sessionId}.jsonl`
+        a.click()
+        URL.revokeObjectURL(href)
+      } catch {
+        // Non-browser DOM test environments omit blob downloads cleanly.
+      }
+    }
+  }
   return <section className="diagnostics-export" aria-label="诊断包导出">
     <h2>诊断包</h2>
     <p className="page-note">{DESKTOP_COPY.settings.diagnosticsNote}</p>
-    <button type="button" className="text-button" aria-label="导出诊断包" disabled={busy} onClick={() => { void run() }}>导出诊断包</button>
-    <button type="button" className="text-button" aria-label={DESKTOP_COPY.settings.diagnosticsOpenCrashDumps} disabled={openingCrashDumps} onClick={() => { void openCrashDumps() }}>{DESKTOP_COPY.settings.diagnosticsOpenCrashDumps}</button>
+    <div className="sg-row-actions">
+      <button type="button" className="text-button" aria-label="导出诊断包" disabled={busy} onClick={() => { void run() }}>导出诊断包</button>
+      <button type="button" className="text-button" aria-label={DESKTOP_COPY.settings.diagnosticsOpenCrashDumps} disabled={openingCrashDumps} onClick={() => { void openCrashDumps() }}>{DESKTOP_COPY.settings.diagnosticsOpenCrashDumps}</button>
+      <button type="button" className="text-button" aria-label="导出脱敏轨迹" onClick={exportTrajectory}>导出脱敏轨迹</button>
+    </div>
     {crashDumpNote !== null ? <p className="page-note" role="status">{crashDumpNote}</p> : null}
+    {trajectoryNote !== null ? <p className="page-note" role="status">{trajectoryNote}</p> : null}
+    {trajectoryJsonl !== null ? <pre className="edit-draft-diff-body" aria-label="脱敏轨迹预览">{trajectoryJsonl}</pre> : null}
     {outcome.state === 'failed'
       ? <p className="workspace-note" role="status" data-reason={outcome.reason}>{explainRefusal('诊断包导出失败', outcome.reason)}</p>
       : null}

@@ -3,6 +3,7 @@ import { readDesktopState, type DesktopMatterList, type DesktopNotifications } f
 import type { Page } from '../desktop-home-content.js'
 import { Icon, type DesktopIconName } from '../ui/icons.js'
 import { PageHeader } from '../ui/page-header.js'
+import { StatePanel } from '../ui/state-panel.js'
 import { writeDesktopDomainTicket, writeDesktopNotification, type DesktopNotification } from '../lifecycle-actions.js'
 import { explainRefusal } from '../ui/reason-copy.js'
 import { formatRelativeTime } from '../ui/relative-time.js'
@@ -180,7 +181,7 @@ export function NotificationCenterPage({ list, notifications, navigate, onOpenMa
     <PageHeader
       title="通知中心"
       subtitle="任务进展、服务状态和系统消息出现在这里；已读状态保存在本设备。"
-      secondaryActions={<div className="page-tabs">
+      secondaryActions={<div className="sg-header-actions">
         <button type="button" className="text-button" aria-label="全部已读" disabled={busy || ledger.state !== 'read' || unread === 0}
           onClick={() => { void markAllRead() }}>全部已读</button>
         <button type="button" className="text-button" aria-label="通知设置" onClick={() => navigate('账号与设置', 'notifications')}>通知设置</button>
@@ -198,11 +199,12 @@ export function NotificationCenterPage({ list, notifications, navigate, onOpenMa
     </div>
     {note === '' ? null : <p className="workspace-note" role="status">{note}</p>}
     {ledger.state === 'loading'
-      ? <p className="workspace-note" role="status">正在加载通知…</p>
+      ? <StatePanel tone="empty" icon="activity" title="正在加载通知…" />
       : ledger.state === 'unavailable'
-        ? <p className="workspace-note" role="status" data-reason={ledger.reason}>通知没加载出来，请重试。</p>
+        ? <StatePanel tone="unavailable" icon="info" title="通知没加载出来，请重试。" reason={ledger.reason}
+            primary={{ label: '重试', onClick: () => { void load() } }} />
         : filtered.length === 0
-          ? <p className="workspace-note" role="status">{emptyCopy(filter)}</p>
+          ? <StatePanel tone="empty" icon="bell" title={emptyCopy(filter)} />
           : <ul className="workspace-list partition-list" aria-label="通知条目">
             {filtered.map(item => {
               const created = formatRelativeTime(item.createdAt)

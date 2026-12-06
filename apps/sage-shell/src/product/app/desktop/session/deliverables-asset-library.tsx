@@ -23,6 +23,30 @@ const PREFLIGHT_LABEL: Readonly<Record<'passed' | 'warning' | 'failed', string>>
   failed: '预检失败',
 }
 
+const PREFLIGHT_CHECK_LABELS: Readonly<Record<string, string>> = {
+  'utf8-clean:passed': 'UTF-8 编码完好',
+  'utf8-clean:failed': 'UTF-8 编码异常',
+  'stat-readable:passed': '文件可读性已确认',
+  'non-empty:failed': '空文件',
+  'non-blank:failed': '仅含空白字符',
+  'csv-rows:warning': '缺少数据行',
+  'csv-columns:warning': '表格列数不一致',
+  'json-syntax:passed': 'JSON 语法有效',
+  'json-syntax:failed': 'JSON 语法错误',
+  'md-fences:passed': '代码块围栏已闭合',
+  'md-fences:warning': '代码块围栏未闭合',
+  'html-structure:passed': 'HTML 结构完整',
+  'html-structure:warning': '缺少 HTML 根容器',
+}
+
+function formatPreflightCheck(code: string): string {
+  const mapped = PREFLIGHT_CHECK_LABELS[code]
+  if (mapped !== undefined) return mapped
+  const csvMatch = /^csv-table:(\d+)-rows$/u.exec(code)
+  if (csvMatch !== null) return `${csvMatch[1]} 行有效数据`
+  return '格式已校核'
+}
+
 export function DeliverablesAssetLibrarySection({
   artifacts,
   matterTitle,
@@ -92,11 +116,14 @@ export function DeliverablesAssetLibrarySection({
                   </small>
                 </span>
                 <span className="control-item-badge">{cat}</span>
-                {card.preflight === undefined ? null : (
+                {card.preflight === undefined ? null : <>
                   <span className="control-item-badge" data-preflight={card.preflight.status} title={card.preflight.summary}>
                     {PREFLIGHT_LABEL[card.preflight.status]}
                   </span>
-                )}
+                  {card.preflight.checks?.map((chk) => (
+                    <span key={chk} className="control-item-badge">{formatPreflightCheck(chk)}</span>
+                  ))}
+                </>}
                 {onOpenArtifact === undefined ? null : (
                   <button type="button" className="text-button" aria-label={`打开成果预览 ${card.name}`}
                     onClick={() => onOpenArtifact(card.artifactId)}>预览</button>

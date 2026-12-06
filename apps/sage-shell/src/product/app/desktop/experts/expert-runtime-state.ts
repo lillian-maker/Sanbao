@@ -1,4 +1,5 @@
 import { EXPERT_PRESET_BUNDLES } from '../../../experts/expert-skill-bundles.js'
+import type { DesktopAgentPresetMetrics } from '../settings/route-metrics-parsers.js'
 
 /** A09 D21: the runtime half of the expert catalogue. `designStatus` stays the design-time
  *  fact; this roster is projected from `/.sage/state` → `capability.agentPresets`, the
@@ -27,4 +28,19 @@ export function expertRuntimeState(expertId: string, roster: DesktopExpertRoster
   if (roster === undefined || roster.observed !== true) return 'unverified'
   const row = roster.presets.find((preset) => preset.id === presetId)
   return row?.enabled === true ? 'runnable' : 'preset-unavailable'
+}
+
+export type DesktopAgentPresetMetricBucket = DesktopAgentPresetMetrics['presets'][number]
+
+export function resolveExpertPresetMetric(
+  expertId: string,
+  metrics: DesktopAgentPresetMetrics | null | undefined,
+): DesktopAgentPresetMetricBucket | null {
+  if (metrics === undefined || metrics === null) return null
+  const presetKey = EXPERT_PRESET_BUNDLES[expertId]?.presetId?.toLowerCase()
+  const lowerId = expertId.toLowerCase()
+  return metrics.presets.find((bucket) => {
+    const bucketKey = bucket.agentPreset.toLowerCase()
+    return bucketKey === lowerId || (presetKey !== undefined && bucketKey === presetKey)
+  }) ?? null
 }

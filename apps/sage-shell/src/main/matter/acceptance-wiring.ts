@@ -8,7 +8,7 @@ import { join } from 'node:path'
 
 import type { AcceptanceDecisionRequest } from '../../appservice/contracts.js'
 import type { SagePaths } from '../../profile/paths.js'
-import { readRouteMetrics } from '../observability/run-telemetry.js'
+import { readAgentPresetMetrics, readRouteMetrics } from '../observability/run-telemetry.js'
 import { readRoutingPolicy } from '../settings/model-routing.js'
 
 import { createAcceptanceStore } from './acceptance-store.js'
@@ -40,8 +40,9 @@ export function createAcceptanceWiring(paths: SagePaths) {
  *  port answers one named base, and a base that is not in the index is its own reason. */
 export function createKnowledgeReadWiring(paths: SagePaths) {
   return {
-    // A17: an unreadable ledger answers null on the status, never an empty table.
+    // A17 / NA-01: an unreadable ledger answers null on the status, never an empty table.
     routeMetricsRead: () => { const read = readRouteMetrics(paths.root); return read.state === 'read' ? read.report : null },
+    agentPresetMetricsRead: () => { const read = readAgentPresetMetrics(paths.root); return read.state === 'read' ? read.report : null },
     routingRead: () => readRoutingPolicy(paths.root),
     knowledgeRead: (request: { readonly baseId: string }) => {
       const bases = readKnowledgeBases(paths.root)

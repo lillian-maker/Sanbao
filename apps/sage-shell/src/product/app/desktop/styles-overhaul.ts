@@ -54,7 +54,7 @@ export const SAGE_DESKTOP_OVERHAUL_CSS: string = `
 .sage-desktop .extensions-row-origin, .sage-desktop .draft-attempt, .sage-desktop .edit-draft-state, .sage-desktop .edit-draft-writeback { margin-left: auto; padding: 4px 8px; border: 1px solid var(--sage-border); border-radius: 999px; font-size: 11px; color: var(--sage-muted); background: var(--sage-raised); }
 .sage-desktop .edit-draft-detail, .sage-desktop .edit-draft-diff, .sage-desktop .edit-draft-writeback-card { display: flex; flex-direction: column; gap: 8px; padding: 12px 16px; border: 1px solid var(--sage-border-tertiary); border-radius: 10px; background: var(--sage-raised); }
 .sage-desktop .edit-draft-field { display: flex; flex-direction: column; gap: 8px; font-size: 13px; color: var(--sage-ink); }
-.sage-desktop .edit-draft-field textarea { width: 100%; min-width: 0; padding: 8px 12px; border: 1px solid var(--sage-border-tertiary); border-radius: 6px; background: var(--sage-surface); color: var(--sage-ink); font-family: var(--sage-mono-font, ui-monospace, SFMono-Regular, Menlo, monospace); font-size: 12px; resize: vertical; }
+.sage-desktop .edit-draft-field textarea { width: 100%; min-width: 0; padding: 8px 12px; border: 1px solid var(--sage-border-tertiary); border-radius: 6px; background: var(--sage-surface); color: var(--sage-ink); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; resize: vertical; }
 .sage-desktop .edit-draft-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 /* ADR-0437 D7: the compliance warning is inserted between the textarea and the action row while
    the user types, which pushed 保存 / Diff / 准备回写 down by its own height. The slot below the
@@ -62,7 +62,7 @@ export const SAGE_DESKTOP_OVERHAUL_CSS: string = `
    warning itself grows upward inside its own box rather than displacing the buttons. */
 .sage-desktop .edit-draft-compliance-slot { display: flex; flex-direction: column; min-height: 0; }
 .sage-desktop .edit-draft-compliance-slot > .compliance-warning { margin: 0; }
-.sage-desktop .edit-draft-diff-body { margin: 0; padding: 8px 12px; border-radius: 10px; background: var(--sage-surface); border: 1px solid var(--sage-border); font-family: var(--sage-mono-font, ui-monospace, SFMono-Regular, Menlo, monospace); font-size: 12px; white-space: pre-wrap; overflow-x: auto; max-height: 240px; }
+.sage-desktop .edit-draft-diff-body { margin: 0; padding: 8px 12px; border-radius: 10px; background: var(--sage-surface); border: 1px solid var(--sage-border); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; white-space: pre-wrap; overflow-x: auto; max-height: 240px; }
 .sage-desktop .plan-write { display: flex; flex-direction: column; gap: 12px; padding: var(--sage-density-card-padding); border: 1px solid var(--sage-border); border-radius: var(--sage-radius); background: var(--sage-surface); }
 .sage-desktop .plan-write label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--sage-ink); }
 .sage-desktop .plan-write input, .sage-desktop .plan-write textarea { width: 100%; min-width: 0; padding: 8px 12px; border: 1px solid var(--sage-border-tertiary); border-radius: 6px; background: var(--sage-surface); color: var(--sage-ink); font-size: 13px; resize: vertical; }
@@ -697,5 +697,31 @@ export const SAGE_DESKTOP_OVERHAUL_CSS: string = `
 .sage-desktop .settings-appearance .style-card-font-sample[data-preview-font="comfortable-legible"] { font-family: "Atkinson Hyperlegible", "Noto Sans SC", sans-serif; }
 .sage-desktop .settings-appearance .style-card-font-sample[data-preview-font="minimal-focus"] { font-family: "Geist", "Noto Sans SC", sans-serif; }
 .sage-desktop .settings-appearance .style-card-font-sample[data-preview-font="sage"], .sage-desktop .settings-appearance .style-card-font-sample[data-preview-font="fashion-editorial"] { font-family: "Manrope", "Noto Sans SC", sans-serif; }
-.sage-desktop .sg-page-title, .sage-desktop .page-header h1, .sage-desktop .expert-name, .sage-desktop .sg-metric-card-value, .sage-desktop .sage-assistant-h2, .sage-desktop .sage-assistant-h3 { font-family: var(--sage-brand-font); font-variant-numeric: tabular-nums; }
+.sage-desktop .sg-page-title, .sage-desktop .page-header h1, .sage-desktop .expert-name, .sage-desktop .sg-metric-card-value, .sage-desktop .sage-assistant-h2, .sage-desktop .sage-assistant-h3 { font-family: "Manrope", "Noto Sans SC", -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif; font-variant-numeric: tabular-nums; }
+.sage-desktop .sg-row-actions { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.sage-desktop .search-federated-all { display: flex; flex-direction: column; gap: 16px; }
+.sage-desktop .collaboration-embedded { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.sage-desktop .inbox-promoted-panel { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.sage-desktop .ws-files-row[data-depth="1"] { padding-left: 28px; }
+.sage-desktop .ws-files-row[data-depth="2"] { padding-left: 40px; }
+.sage-desktop .ws-files-row[data-depth="3"] { padding-left: 52px; }
+.sage-desktop .ws-files-row[data-depth="4"] { padding-left: 64px; }
+.sage-desktop .expert-kb-add-row .sg-select { min-width: 0; flex: 1 1 180px; }
+.sage-desktop .expert-metrics-strip { display: flex; flex-direction: column; gap: 12px; }
+.sage-desktop .expert-metrics-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(112px, 1fr)); gap: 12px; margin: 0; font-variant-numeric: tabular-nums; }
+.sage-desktop .expert-metrics-grid > div { display: flex; flex-direction: column; gap: 4px; padding: 8px 12px; border-radius: 6px; background: var(--sage-raised); }
+.sage-desktop .expert-metrics-grid dt { font-size: 11px; color: var(--sage-muted); }
+.sage-desktop .expert-metrics-grid dd { margin: 0; font-size: 16px; font-weight: 600; color: var(--sage-ink); font-family: "Manrope", "Noto Sans SC", -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif; }
+.sage-desktop .knowledge-wiki-markdown { font-size: 13px; line-height: 1.65; color: var(--sage-ink); min-width: 0; overflow-wrap: anywhere; }
+.sage-desktop .small-menu { max-height: min(320px, 60vh); overflow-y: auto; }
+.sage-desktop .usage-context-bar { display: flex; gap: 4px; height: 10px; border-radius: 999px; overflow: hidden; background: var(--sage-raised); }
+.sage-desktop .usage-context-seg { display: block; height: 100%; border-radius: 999px; }
+.sage-desktop .usage-context-seg[data-part="system"] { background: var(--sage-brand); }
+.sage-desktop .usage-context-seg[data-part="tools"] { background: var(--sage-accent); }
+.sage-desktop .usage-context-seg[data-part="messages"] { background: var(--sage-muted); }
+.sage-desktop .usage-domain-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 12px; margin: 0; font-variant-numeric: tabular-nums; }
+.sage-desktop .usage-domain-cell { display: flex; flex-direction: column; gap: 4px; padding: 12px; border-radius: 6px; background: var(--sage-raised); border: 1px solid var(--sage-divider-hairline); }
+.sage-desktop .usage-domain-cell dt { font-size: 11px; color: var(--sage-muted); }
+.sage-desktop .usage-domain-cell dd { margin: 0; font-size: 16px; font-weight: 600; color: var(--sage-ink); font-family: "Manrope", "Noto Sans SC", -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif; }
+.sage-desktop .settings-models .sg-card { padding: 16px 20px; gap: 12px; }
 `

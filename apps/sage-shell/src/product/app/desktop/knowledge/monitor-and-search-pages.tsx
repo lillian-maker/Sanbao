@@ -737,11 +737,27 @@ export function SearchPage({ navigate, restoreFocus, onOpenMatter, federated, on
           </li>)}
         </ul>}
     </div>}
-    {filter === 'knowledge' && <FederatedSectionView label="资料" hits={fedHits.knowledge} onRetry={federated?.onRetrySource} onActivate={() => navigate('知识中心')} />}
-    {filter === 'expert' && <FederatedSectionView label="专家" hits={fedHits.experts} onActivate={() => navigate('专家')} />}
+    {filter === 'knowledge' && <FederatedSectionView label="资料" hits={fedHits.knowledge} onRetry={federated?.onRetrySource} onActivate={(hit) => { if (federated?.onOpenKnowledgeBase !== undefined) federated.onOpenKnowledgeBase(hit.id); else navigate('知识中心') }} />}
+    {filter === 'expert' && <FederatedSectionView label="专家" hits={fedHits.experts} onActivate={(hit) => { if (federated?.onOpenExpert !== undefined) federated.onOpenExpert(hit.id); else navigate('专家') }} />}
     {filter === 'skill' && <FederatedSectionView label="技能" hits={fedHits.skills} onActivate={() => navigate('扩展')} />}
-    {filter === 'artifact' && <FederatedSectionView label="成果" hits={fedHits.artifacts} onRetry={federated?.onRetrySource} onActivate={() => navigate('成果')} />}
+    {filter === 'artifact' && <FederatedSectionView label="成果" hits={fedHits.artifacts} onRetry={federated?.onRetrySource} onActivate={(hit) => { if (federated?.onOpenArtifact !== undefined) federated.onOpenArtifact(hit.id); else navigate('成果') }} />}
     {filter === 'inbox' && <FederatedSectionView label="收件" hits={fedHits.inbox} onRetry={federated?.onRetrySource} onActivate={(hit) => { if (onOpenMatter !== undefined) onOpenMatter(hit.id); else navigate('收件') }} />}
+    {filter === 'all' && query.trim() !== '' && <div className="search-federated-all" aria-label="跨分类综合命中">
+      {pageHits.length > 0 ? <section className="search-section" aria-label="快捷页面">
+        <h2>页面直达</h2>
+        <ul className="search-hits">
+          {pageHits.slice(0, 4).map((hit) => <li key={hit.candidate.id} className="search-hit" onClick={() => openPage(hit.candidate)}>
+            <strong>{hit.candidate.label}</strong>
+            <small>{hit.reason}</small>
+          </li>)}
+        </ul>
+      </section> : null}
+      {Array.isArray(fedHits.experts) && fedHits.experts.length > 0 ? <FederatedSectionView label="专家" hits={fedHits.experts} onActivate={(hit) => { if (federated?.onOpenExpert !== undefined) federated.onOpenExpert(hit.id); else navigate('专家') }} /> : null}
+      {Array.isArray(fedHits.knowledge) && fedHits.knowledge.length > 0 ? <FederatedSectionView label="资料" hits={fedHits.knowledge} onRetry={federated?.onRetrySource} onActivate={(hit) => { if (federated?.onOpenKnowledgeBase !== undefined) federated.onOpenKnowledgeBase(hit.id); else navigate('知识中心') }} /> : null}
+      {Array.isArray(fedHits.artifacts) && fedHits.artifacts.length > 0 ? <FederatedSectionView label="成果" hits={fedHits.artifacts} onRetry={federated?.onRetrySource} onActivate={(hit) => { if (federated?.onOpenArtifact !== undefined) federated.onOpenArtifact(hit.id); else navigate('成果') }} /> : null}
+      {Array.isArray(fedHits.skills) && fedHits.skills.length > 0 ? <FederatedSectionView label="技能" hits={fedHits.skills} onActivate={() => navigate('扩展')} /> : null}
+      {Array.isArray(fedHits.inbox) && fedHits.inbox.length > 0 ? <FederatedSectionView label="收件" hits={fedHits.inbox} onRetry={federated?.onRetrySource} onActivate={(hit) => { if (onOpenMatter !== undefined) onOpenMatter(hit.id); else navigate('收件') }} /> : null}
+    </div>}
     {isBackendTab && outcome !== undefined && <div ref={resultsRef} onKeyDown={event => {
       if (event.nativeEvent.isComposing || composing.current || event.keyCode === 229) return
       if (event.key === 'ArrowDown' || event.key === 'ArrowUp' || event.key === 'Home' || event.key === 'End') {

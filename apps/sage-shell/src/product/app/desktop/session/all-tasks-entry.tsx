@@ -27,6 +27,7 @@ export function AllTasksEntry({ state, initialTab, navigate, onRetry, onChanged,
     navigate={navigate} onRetry={onRetry} onChanged={onChanged}
     onRestoreMatter={onRestoreMatter}
     collaborationSlot={<CollaborationPage
+      embedded={true}
       onChanged={onChanged}
       {...(onCarryToSession === undefined ? {} : { onCarryToSession })}
       {...(read?.readoutCollaboration === undefined ? {} : { readoutCollaboration: read.readoutCollaboration })} />}

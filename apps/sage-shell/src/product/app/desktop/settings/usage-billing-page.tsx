@@ -1,9 +1,11 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { BillingEstimateSection } from './billing-estimate-section.js'
-import type { DesktopLocalTokenLimits, DesktopUsage, DesktopUsageTokens } from '../client/client.js'
+import type { DesktopLocalTokenLimits, DesktopReadoutDomainStores, DesktopUsage, DesktopUsageTokens } from '../client/client.js'
+import { EXPERT_REGISTRY } from '../../../expert-registry.generated.js'
+import { EXPERT_PRESET_BUNDLES } from '../../../experts/expert-skill-bundles.js'
 import type { Page } from '../desktop-home-content.js'
 import { ParameterField } from '../composer/parameter-field.js'
-import type { DesktopRouteMetrics } from './route-metrics-parsers.js'
+import type { DesktopAgentPresetMetrics, DesktopRouteMetrics } from './route-metrics-parsers.js'
 import type { SettingsController, SettingsControllerSnapshot } from './settings-controller.js'
 import { DESKTOP_COPY } from '../ui/copy-catalog.js'
 import { PageHeader } from '../ui/page-header.js'
@@ -203,11 +205,39 @@ function LocalTokenLimitsCard({ localTokenLimits, settings, onRefreshState }: {
   </section>
 }
 
-export function UsageBillingPage({ usage, tokens, localTokenLimits, routeMetrics, onRefreshState, settings }: {
+const DOMAIN_STORE_LABELS: Readonly<Record<keyof DesktopReadoutDomainStores, string>> = {
+  briefs: '简报记录',
+  specs: '规格文档',
+  outcomes: '交付成果',
+  goals: '业务目标',
+  schedules: '计划调度',
+  flowRuns: '编排运行',
+  reviews: '评审报告',
+  dreams: '记忆归档',
+  auditEvents: '审计事件',
+  metricsIndicators: '经营指标',
+}
+
+function expertLabelForPreset(presetId: string): string {
+  const lower = presetId.toLowerCase()
+  const match = EXPERT_REGISTRY.experts.find((e) => e.id.toLowerCase() === lower || EXPERT_PRESET_BUNDLES[e.id]?.presetId?.toLowerCase() === lower)
+  return match === undefined ? presetId : `${match.alias} · ${match.title}`
+}
+
+export function UsageBillingPage({ usage, tokens, localTokenLimits, routeMetrics, agentPresetMetrics, domainStores, contextUsage, onRefreshState, settings }: {
   readonly usage: DesktopUsage | undefined
   readonly tokens?: DesktopUsageTokens
   readonly localTokenLimits?: DesktopLocalTokenLimits
   readonly routeMetrics?: DesktopRouteMetrics | null
+  readonly agentPresetMetrics?: DesktopAgentPresetMetrics | null
+  readonly domainStores?: DesktopReadoutDomainStores | null
+  readonly contextUsage?: {
+    readonly pressureTokens: number | null
+    readonly contextWindow: number | null
+    readonly systemTokens?: number | null
+    readonly toolsTokens?: number | null
+    readonly messageTokens?: number | null
+  } | null
   readonly onRefreshState?: () => void
   readonly navigate?: (page: Page) => void
   readonly settings?: SettingsController
@@ -221,6 +251,12 @@ export function UsageBillingPage({ usage, tokens, localTokenLimits, routeMetrics
     ? Math.max(2, Math.min(100, Math.round((localTokenLimits.dailyTokens / localTokenLimits.dailyTokenLimit) * 100)))
     : null
   const routeRows = routeMetrics?.routes ?? []
+  const presetRows = agentPresetMetrics?.presets ?? []
+  const sysTok = contextUsage?.systemTokens ?? null
+  const toolTok = contextUsage?.toolsTokens ?? null
+  const msgTok = contextUsage?.messageTokens ?? null
+  const hasCtxBreakdown = sysTok !== null || toolTok !== null || msgTok !== null
+  const ctxSum = (sysTok ?? 0) + (toolTok ?? 0) + (msgTok ?? 0)
 
   return <section className="welcome-content partition-page" aria-label={DESKTOP_COPY.settings.usageTitle}>
     <PageHeader title={DESKTOP_COPY.settings.usageTitle} subtitle={DESKTOP_COPY.settings.usageSubtitle} />
@@ -276,6 +312,7 @@ export function UsageBillingPage({ usage, tokens, localTokenLimits, routeMetrics
               <th scope="col" className="is-num">输入</th>
               <th scope="col" className="is-num">输出</th>
               <th scope="col" className="is-num">缓存读</th>
+              <th scope="col" className="is-num">缓存写</th>
               <th scope="col" className="is-num">失败</th>
             </tr>
           </thead>
@@ -286,10 +323,80 @@ export function UsageBillingPage({ usage, tokens, localTokenLimits, routeMetrics
               <td className="is-num">{formatCompactCount(row.inputTokens)}</td>
               <td className="is-num">{formatCompactCount(row.outputTokens)}</td>
               <td className="is-num">{formatCompactCount(row.cacheReadTokens)}</td>
+              <td className="is-num">{formatCompactCount(row.cacheWriteTokens)}</td>
               <td className="is-num">{String(row.failedTurns)}</td>
             </tr>)}
           </tbody>
         </table>
+      </section>
+      : null}
+
+    {hasCtxBreakdown && ctxSum > 0
+      ? <section className="usage-section-card" aria-label="上下文组成明细">
+        <div className="usage-section-head">
+          <h2>上下文组成明细</h2>
+          <span className="usage-kpi-sub">{`合计 ${formatCompactCount(ctxSum)} tokens`}</span>
+        </div>
+        <div className="usage-context-bar" role="img" aria-label="系统 工具与消息 token 占比">
+          {sysTok !== null && sysTok > 0 ? <span className="usage-context-seg" data-part="system" style={{ width: `${String(Math.max(4, Math.round((sysTok / ctxSum) * 100)))}%` }} title={`系统提示词 ${formatCompactCount(sysTok)}`} /> : null}
+          {toolTok !== null && toolTok > 0 ? <span className="usage-context-seg" data-part="tools" style={{ width: `${String(Math.max(4, Math.round((toolTok / ctxSum) * 100)))}%` }} title={`工具声明 ${formatCompactCount(toolTok)}`} /> : null}
+          {msgTok !== null && msgTok > 0 ? <span className="usage-context-seg" data-part="messages" style={{ width: `${String(Math.max(4, Math.round((msgTok / ctxSum) * 100)))}%` }} title={`对话内容 ${formatCompactCount(msgTok)}`} /> : null}
+        </div>
+        <p className="usage-kpi-sub">{[
+          sysTok === null ? null : `系统 ${formatCompactCount(sysTok)}`,
+          toolTok === null ? null : `工具 ${formatCompactCount(toolTok)}`,
+          msgTok === null ? null : `消息 ${formatCompactCount(msgTok)}`,
+        ].filter((v): v is string => v !== null).join(' · ')}</p>
+      </section>
+      : null}
+
+    {presetRows.length > 0
+      ? <section className="usage-section-card" aria-label="各专家消耗明细">
+        <div className="usage-section-head">
+          <h2>各专家调用与消耗明细</h2>
+          <span className="usage-kpi-sub">{`${String(presetRows.length)} 个专家预设`}</span>
+        </div>
+        <table className="usage-table">
+          <thead>
+            <tr>
+              <th scope="col">专家岗位</th>
+              <th scope="col" className="is-num">轮次</th>
+              <th scope="col" className="is-num">输入</th>
+              <th scope="col" className="is-num">输出</th>
+              <th scope="col" className="is-num">缓存读</th>
+              <th scope="col" className="is-num">缓存写</th>
+              <th scope="col" className="is-num">失败</th>
+            </tr>
+          </thead>
+          <tbody>
+            {presetRows.map((row) => <tr key={row.agentPreset}>
+              <td>{expertLabelForPreset(row.agentPreset)}</td>
+              <td className="is-num">{String(row.turns)}</td>
+              <td className="is-num">{formatCompactCount(row.inputTokens)}</td>
+              <td className="is-num">{formatCompactCount(row.outputTokens)}</td>
+              <td className="is-num">{formatCompactCount(row.cacheReadTokens)}</td>
+              <td className="is-num">{formatCompactCount(row.cacheWriteTokens)}</td>
+              <td className="is-num">{String(row.failedTurns)}</td>
+            </tr>)}
+          </tbody>
+        </table>
+      </section>
+      : null}
+
+    {domainStores !== undefined && domainStores !== null
+      ? <section className="usage-section-card" aria-label="业务数据脉搏">
+        <div className="usage-section-head">
+          <h2>本机业务台账概览</h2>
+          <span className="usage-kpi-sub">本设备实时存储记录数</span>
+        </div>
+        <dl className="usage-domain-grid">
+          {(Object.keys(DOMAIN_STORE_LABELS) as Array<keyof DesktopReadoutDomainStores>).map((key) => (
+            <div key={key} className="usage-domain-cell">
+              <dt>{DOMAIN_STORE_LABELS[key]}</dt>
+              <dd>{String(domainStores[key])}</dd>
+            </div>
+          ))}
+        </dl>
       </section>
       : null}
 

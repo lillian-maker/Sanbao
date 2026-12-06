@@ -130,6 +130,26 @@ export interface RouteMetricsView {
   readonly unattributedTurns: number
 }
 
+export interface AgentPresetMetricsBucketView {
+  readonly agentPreset: string
+  readonly turns: number
+  readonly turnsWithoutTokens: number
+  readonly failedTurns: number
+  readonly inputTokens: number
+  readonly outputTokens: number
+  readonly cacheReadTokens: number
+  readonly cacheWriteTokens: number
+  readonly firstAt: string
+  readonly lastAt: string
+  readonly failuresByCode: readonly { readonly code: string, readonly turns: number }[]
+  readonly failureCodesOmitted: number
+}
+
+export interface AgentPresetMetricsView {
+  readonly presets: readonly AgentPresetMetricsBucketView[]
+  readonly unattributedTurns: number
+}
+
 export interface ModelConfigStatus {
   readonly source: 'settings-describe'
   readonly state: 'read' | 'unavailable'
@@ -140,6 +160,8 @@ export interface ModelConfigStatus {
   readonly connectivityTest: 'untested'
   /** A17: absent when the producer predates the field; null when the ledger is unreadable. */
   readonly routeMetrics?: RouteMetricsView | null
+  /** NA-01: per-preset aggregate over the same local telemetry ledger; null when unreadable. */
+  readonly agentPresetMetrics?: AgentPresetMetricsView | null
   /** A17 ①: the per-preset routing rules, when the producer can read them. */
   readonly routing?: { readonly state: 'read', readonly rules: readonly unknown[] } | { readonly state: 'unavailable' }
 }
@@ -3521,7 +3543,7 @@ export interface ArtifactCard {
   /** How this card came to exist: the observation feed's clue, stat-confirmed. */
   readonly source: 'changes-observed'
   readonly observedAt: string
-  readonly preflight?: { readonly status: 'passed' | 'warning' | 'failed'; readonly summary: string }
+  readonly preflight?: { readonly status: 'passed' | 'warning' | 'failed'; readonly summary: string; readonly checks?: readonly string[] }
 }
 
 export type ArtifactPreviewState =
