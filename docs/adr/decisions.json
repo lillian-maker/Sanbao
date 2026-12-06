@@ -24943,6 +24943,45 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0632",
+      "title": "ADR-0632 · Sage 桌面端旗舰级 UI/UX 重塑：五主题资产、全栈业务闭环与实机流式 QA 收口",
+      "status": "accepted（2026-12-07）",
+      "date": "2026-12-07",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "以 DESIGN.md 统一 5×2 WCAG AA 语义令牌、11/12/13/14/16/20/28 px 字阶、6/10/14/999 px 圆角与纯源序样式级联，[data-font-style=\"serif\"] 对全部五套主题生效。",
+          "constraints": [
+            "desktop/ 源码文件 < 800 行，styles-static-surface.ts < 260 行",
+            "禁止硬编码颜色值、--* 自定义变量声明与非 4px 栅格间距"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "将 5 套 OFL WOFF2 字体包与 265 张五主题 53 席位专家 WebP 头像（collage/photo/iso/flat/line）封存为独立资产包按白名单路径提供。",
+          "constraints": [
+            "desktop-bundle.js 体积保持 <= 3,600,000 字节",
+            "通过 scripts/fonts/font-assets.mjs --check 与 scripts/experts/renderer-assets.mjs --check 校验"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "完成静态工作面 MECE 排版与 Chat 动态会话全栈闭环（预设指标、默认模型回显、工具/计划确认、预检契约、轮次定位与脱敏轨迹导出），并强制清洗 Bearer 令牌。",
+          "constraints": [
+            "禁止暴露内部工程术语与违禁词",
+            "左栏分组拓扑不变，流式提示仅在发送态临时展示并在回合稳定或新建任务时清除"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "所有版本须经真实 Electron + Live DeepSeek 流式验收（覆盖五主题、明暗态与响应式视口）及独立子代理 P0/P1 闭环审查后方可归档入仓。",
+          "constraints": [
+            "严禁将测试凭证或本机绝对路径写入仓库或提交历史"
+          ]
+        }
+      ]
     }
   ]
 }

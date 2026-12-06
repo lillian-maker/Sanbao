@@ -574,9 +574,9 @@ export const SAGE_DESKTOP_OVERHAUL_CSS: string = `
 .sage-desktop .market-snapshot-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(268px, 100%), 1fr)); gap: 16px; align-items: stretch; }
 .sage-desktop .market-snapshot-card.extension-card { height: 100%; min-height: 152px; display: flex; flex-direction: column; justify-content: space-between; align-items: stretch; gap: 8px; padding: 16px; transition: border-color var(--sage-motion); }
 .sage-desktop .market-snapshot-card.extension-card:hover { border-color: var(--sage-brand-border); }
-.sage-desktop .extension-card .market-card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; }
-.sage-desktop .extension-card .market-card-head > strong { font-size: 14px; line-height: 20px; font-weight: 600; color: var(--sage-ink); flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.sage-desktop .extension-card .market-card-badges { display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; }
+.sage-desktop .extension-card .market-card-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; width: 100%; }
+.sage-desktop .extension-card .market-card-head > strong { font-size: 14px; line-height: 20px; font-weight: 600; color: var(--sage-ink); flex: 1 1 140px; min-width: 0; overflow-wrap: anywhere; }
+.sage-desktop .extension-card .market-card-badges { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 4px; flex-shrink: 0; }
 .sage-desktop .extension-card-desc { margin: 0; font-size: 13px; line-height: 20px; color: var(--sage-muted); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; min-height: 40px; }
 .sage-desktop .extension-card-meta { font-size: 12px; color: var(--sage-faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sage-desktop .extension-card .market-card-actions { margin-top: auto; padding-top: 12px; border-top: 1px solid var(--sage-divider-hairline); width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
@@ -697,7 +697,8 @@ export const SAGE_DESKTOP_OVERHAUL_CSS: string = `
 .sage-desktop .settings-appearance .style-card-font-sample[data-preview-font="comfortable-legible"] { font-family: "Atkinson Hyperlegible", "Noto Sans SC", sans-serif; }
 .sage-desktop .settings-appearance .style-card-font-sample[data-preview-font="minimal-focus"] { font-family: "Geist", "Noto Sans SC", sans-serif; }
 .sage-desktop .settings-appearance .style-card-font-sample[data-preview-font="sage"], .sage-desktop .settings-appearance .style-card-font-sample[data-preview-font="fashion-editorial"] { font-family: "Manrope", "Noto Sans SC", sans-serif; }
-.sage-desktop .sg-page-title, .sage-desktop .page-header h1, .sage-desktop .expert-name, .sage-desktop .sg-metric-card-value, .sage-desktop .sage-assistant-h2, .sage-desktop .sage-assistant-h3 { font-family: "Manrope", "Noto Sans SC", -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif; font-variant-numeric: tabular-nums; }
+.sage-desktop:not([data-font-style="serif"]) .sg-page-title, .sage-desktop:not([data-font-style="serif"]) .page-header h1, .sage-desktop:not([data-font-style="serif"]) .expert-name, .sage-desktop:not([data-font-style="serif"]) .sg-metric-card-value, .sage-desktop:not([data-font-style="serif"]) .sage-assistant-h2, .sage-desktop:not([data-font-style="serif"]) .sage-assistant-h3 { font-family: "Manrope", "Noto Sans SC", -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif; font-variant-numeric: tabular-nums; }
+.sage-desktop[data-font-style="serif"] :is(.sg-page-title, .page-header h1, .home-hero-title, .first-run-tagline, .expert-name, .sg-metric-card-value, .sage-assistant-h2, .sage-assistant-h3, .expert-metrics-grid dd, .usage-domain-cell dd) { font-family: "Songti SC", "STSong", "Noto Serif CJK SC", Georgia, serif; font-variant-numeric: tabular-nums; }
 .sage-desktop .sg-row-actions { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .sage-desktop .search-federated-all { display: flex; flex-direction: column; gap: 16px; }
 .sage-desktop .collaboration-embedded { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
@@ -711,7 +712,7 @@ export const SAGE_DESKTOP_OVERHAUL_CSS: string = `
 .sage-desktop .expert-metrics-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(112px, 1fr)); gap: 12px; margin: 0; font-variant-numeric: tabular-nums; }
 .sage-desktop .expert-metrics-grid > div { display: flex; flex-direction: column; gap: 4px; padding: 8px 12px; border-radius: 6px; background: var(--sage-raised); }
 .sage-desktop .expert-metrics-grid dt { font-size: 11px; color: var(--sage-muted); }
-.sage-desktop .expert-metrics-grid dd { margin: 0; font-size: 16px; font-weight: 600; color: var(--sage-ink); font-family: "Manrope", "Noto Sans SC", -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif; }
+.sage-desktop:not([data-font-style="serif"]) .expert-metrics-grid dd { margin: 0; font-size: 16px; font-weight: 600; color: var(--sage-ink); font-family: "Manrope", "Noto Sans SC", -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif; }
 .sage-desktop .knowledge-wiki-markdown { font-size: 13px; line-height: 1.65; color: var(--sage-ink); min-width: 0; overflow-wrap: anywhere; }
 .sage-desktop .small-menu { max-height: min(320px, 60vh); overflow-y: auto; }
 .sage-desktop .usage-context-bar { display: flex; gap: 4px; height: 10px; border-radius: 999px; overflow: hidden; background: var(--sage-raised); }
@@ -722,6 +723,6 @@ export const SAGE_DESKTOP_OVERHAUL_CSS: string = `
 .sage-desktop .usage-domain-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 12px; margin: 0; font-variant-numeric: tabular-nums; }
 .sage-desktop .usage-domain-cell { display: flex; flex-direction: column; gap: 4px; padding: 12px; border-radius: 6px; background: var(--sage-raised); border: 1px solid var(--sage-divider-hairline); }
 .sage-desktop .usage-domain-cell dt { font-size: 11px; color: var(--sage-muted); }
-.sage-desktop .usage-domain-cell dd { margin: 0; font-size: 16px; font-weight: 600; color: var(--sage-ink); font-family: "Manrope", "Noto Sans SC", -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif; }
+.sage-desktop:not([data-font-style="serif"]) .usage-domain-cell dd { margin: 0; font-size: 16px; font-weight: 600; color: var(--sage-ink); font-family: "Manrope", "Noto Sans SC", -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif; }
 .sage-desktop .settings-models .sg-card { padding: 16px 20px; gap: 12px; }
 `

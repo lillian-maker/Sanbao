@@ -231,12 +231,12 @@ Sage ships five complete triadic visual identities plus light/dark resolution (1
 - **Canvas vs. Surface**: In `fashion-editorial` light (`#fbfaf7` canvas vs. `#ffffff` card surface) and in EVERY dark theme, elevated cards (`--sage-surface`) MUST step cleanly away from `--sage-canvas`, and nested wells (`--sage-raised`) step cleanly from `--sage-surface`.
 - **No Cold-Navy Bleed in Dark Mode**: Each of the five styles owns a hue-matched dark tonal ladder (`warm espresso` for `fashion-editorial`, `deep indigo` for `sharp-electric`, `pine-slate` for `comfortable-legible`, `carbon black` for `minimal-focus`, `midnight navy` for `sage`).
 - **Inverted-Border Ban**: `--sage-border-tertiary` and `--sage-divider-hairline` MUST ALWAYS be visually quieter than `--sage-border` and `--sage-divider`.
-- **Safe Color Mixing (`in oklab`)**: Dynamic subtle tints and hairline dividers inside CSS MUST use `color-mix(in oklab, ...)`. Never use `color-mix(in oklch, ...)` on neutrals or low-chroma greys (Chromium bug `565837690` shifts low-chroma `oklch` powerless hues toward magenta/pink).
+- **Safe Color Mixing (`in oklab` / `in srgb`)**: Prefer `color-mix(in oklab, ...)` for dynamic tints and hairline dividers (existing legacy washes also permit `color-mix(in srgb, ...)`). Strictly ban `color-mix(in oklch, ...)` on neutrals or low-chroma greys (Chromium bug `565837690` shifts low-chroma `oklch` powerless hues toward magenta/pink).
 - **WCAG AA Guarantee**: Every foreground/background pair (`ink`/`muted` across all surfaces, `primary-text` on `primary`, `action-text` on `action`/`action-hover`/`action-pressed`, `unread-text` on `unread`) MUST meet `>= 4.5:1`.
 
 ## Typography
 
-Seven strict desktop font sizes: `11 / 12 / 13 / 14 / 16 / 20 / 28 px` (avatar initials inside circular/squircle frames scale proportionally with avatar size and sit outside text hierarchy).
+Seven strict desktop font sizes: `11 / 12 / 13 / 14 / 16 / 20 / 28 px` (avatar initials inside circular/squircle frames scale proportionally with avatar size and sit outside text hierarchy). Per-theme Latin packs (`Manrope` for `fashion-editorial`/`sage`, `Space Grotesk` for `sharp-electric`, `Atkinson Hyperlegible` for `comfortable-legible`, and `Geist` + `Cousine` for `minimal-focus`) load via `SAGE_STYLE_FONT_CSS` ([fonts.ts](src/product/fonts.ts)) and yield whenever `data-font-style="serif"` is active.
 
 - **Role Mapping**:
   - `28px`: Home greeting (`home-hero-title`), first-run display H1, KPI hero numerals.
@@ -254,7 +254,7 @@ Seven strict desktop font sizes: `11 / 12 / 13 / 14 / 16 / 20 / 28 px` (avatar i
 
 ## Layout & Spacing
 
-- **Cascade Architecture (`@layer`)**: [styles.ts](src/product/app/desktop/styles.ts) composes sheets in strict CSS cascade layers: `base`, `overhaul`, `lifecycle`, `sidebar`, `ui`, `shell`, `static-surface`, `workspace`, `session`. Older base/UI sheets NEVER override newer static-surface or session primitives.
+- **Plain Source-Ordered Cascade**: [styles.ts](src/product/app/desktop/styles.ts) composes sheets in plain deterministic source order (`base -> overhaul -> lifecycle -> sidebar -> ui -> shell [including styles-mcp & styles-static-surface] -> workspace -> session -> session-editorial`) without `@layer` blocks (`@layer` breaks jsdom `getComputedStyle` contract checks while plain source order guarantees static-surface and session overrides win cleanly).
 - **Spacing Scale**: Strict 4px baseline grid: `4 / 8 / 12 / 16 / 24 / 32 px`. Inline controls gap `4–8px`; card padding `12–16px` (`var(--sage-density-card-padding)`); section gaps `24–32px`.
 - **Shell & Responsive Breakpoints**:
   - Standard left navigation rail: `256px` (locked category topology — never reorder or rename sidebar groups).

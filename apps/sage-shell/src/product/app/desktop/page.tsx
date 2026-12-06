@@ -421,6 +421,7 @@ export function DesktopPage({
   }
   const navigate = (next: Page, settingsPane: SettingsPane = 'appearance') => {
     if (next === '新任务' && draft.length > 0) setNotice('草稿已保留；返回输入不会创建任务，也不会清空已有内容。')
+    else if (next === '新任务') setNotice('')
     if (next === '新任务') setComposeNew(true)
     setSettingsInitialPane(settingsPane)
     setSelectedWorkspaceId(null)

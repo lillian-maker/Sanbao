@@ -3,6 +3,7 @@ import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DesktopSessionView } from '../../src/product/app/desktop/session/session-view.js'
+import { scrubTrajectoryText } from '../../src/product/models/trajectory-export.js'
 import type { DesktopArtifacts } from '../../src/product/app/desktop/client/client.js'
 
 const mounted: Array<() => void> = []
@@ -150,5 +151,14 @@ describe('Stage 4 dynamic Chat closure wiring', () => {
     await act(async () => { locateBtn.click() })
     expect(locateAnchor).toHaveBeenCalledWith(2)
     expect(container.querySelector('button[aria-label="导出脱敏轨迹"]')).not.toBeNull()
+  })
+
+  it('scrubs Bearer tokens, home paths, and contact PII during trajectory export', () => {
+    const raw = 'Authorization: Bearer example-tok_1234567890 in /Users/alice/work by alice@example.com'
+    const clean = scrubTrajectoryText(raw)
+    expect(clean).not.toContain('example-tok_1234567890')
+    expect(clean).toContain('Bearer [REDACTED_TOKEN]')
+    expect(clean).toContain('~/work')
+    expect(clean).toContain('[REDACTED_EMAIL]')
   })
 })

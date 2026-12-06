@@ -70,14 +70,33 @@ export function ModelsPane({ credential, modelRoutes, routeMetrics, routing }: {
     && deepseekRead !== null && deepseekRead.kind === 'read' && deepseekRead.models.length > 0
     && (checkedModels?.length ?? 0) > 0
     && (keyDraft === '' ? credentialConfigured === true : keyDraft === keyDraft.trim())
+  const syncDefaultFromCatalog = async (): Promise<void> => {
+    if (modelRoutes === undefined || typeof modelRoutes.catalog !== 'function') return
+    try {
+      const cat = await modelRoutes.catalog()
+      if (cat.kind === 'read' && cat.catalog.default !== null) {
+        setActiveDefaultModel(`${cat.catalog.default.provider}/${cat.catalog.default.model}`)
+      }
+    } catch {
+      // Catalog default is best-effort enrichment; routes list stays authoritative.
+    }
+  }
   const refresh = async (): Promise<void> => {
     if (modelRoutes === undefined) return
     setListRead(await modelRoutes.list())
+    void syncDefaultFromCatalog()
   }
   useEffect(() => {
     let active = true
     if (modelRoutes === undefined) return () => { active = false }
     void modelRoutes.list().then((next) => { if (active) setListRead(next) })
+    if (typeof modelRoutes.catalog === 'function') {
+      void modelRoutes.catalog().then((cat) => {
+        if (active && cat.kind === 'read' && cat.catalog.default !== null) {
+          setActiveDefaultModel((prev) => prev ?? `${cat.catalog.default!.provider}/${cat.catalog.default!.model}`)
+        }
+      }).catch(() => undefined)
+    }
     return () => { active = false }
   }, [modelRoutes])
   useEffect(() => {
@@ -482,7 +501,7 @@ export function ModelsPane({ credential, modelRoutes, routeMetrics, routing }: {
         label={editRoute === null ? '添加模型' : '编辑模型'}
         className="settings-modal" backdropClassName="settings-modal-backdrop"
         initialFocus="form input, form select, form button, form textarea">
-          <div className="settings-modal-header"><h3>{editRoute === null ? '添加模型' : `编辑模型 · ${editRoute.route}`}</h3><button type="button" className="icon-button" aria-label={editRoute === null ? '关闭添加模型' : '关闭编辑模型'} onClick={closeForm}>×</button></div>
+          <div className="settings-modal-header"><h3>{editRoute === null ? '添加模型' : `编辑模型 · ${editRoute.route}`}</h3><button type="button" className="icon-button" aria-label={editRoute === null ? '关闭添加模型' : '关闭编辑模型'} onClick={closeForm}><Icon name="close" size={16} /></button></div>
           <form onSubmit={event => { event.preventDefault(); if (editRoute !== null) { void submitEdit() } else if (wired) { void submitAdd() } }}>
             <div className="settings-models-field">
               <label>供应商</label>

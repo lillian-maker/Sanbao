@@ -3,6 +3,7 @@ import { buildMagpieExportLink } from '../../../models/relay-hub-engine.js'
 import { INSTANCE_CREDENTIAL_NAME, type InstanceCredentialController, type InstanceCredentialRead, type InstanceCredentialSaveOutcome } from './instance-credential.js'
 import type { ModelRouteDraftProfile, ModelRouteRead, ModelRoutesController } from './model-routes.js'
 import type { ModelProviderId } from './settings-models.js'
+import { Icon } from '../ui/icons.js'
 import { explainRefusal } from '../ui/reason-copy.js'
 
 export type ModelsPanel = 'provider' | 'type' | 'models' | 'api-type'
@@ -267,7 +268,7 @@ export function ModelRouteRow({
       <button type="button" className="text-button" aria-label={`快捷编辑 ${row.route}`}
         onClick={onEdit}>编辑</button>
       <button type="button" className="text-button" aria-label={`${row.route} 更多操作`}
-        aria-haspopup="menu" aria-expanded={menuOpen} onClick={onToggleMenu}>…</button>
+        aria-haspopup="menu" aria-expanded={menuOpen} onClick={onToggleMenu}><Icon name="more" size={16} /></button>
       {menuOpen
         ? <>
           <div className="model-selector-backdrop" role="presentation" onClick={onCloseMenu} />

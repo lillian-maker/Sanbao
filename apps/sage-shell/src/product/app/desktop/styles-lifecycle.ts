@@ -160,13 +160,15 @@ body:has(#sage-trial-banner) .sage-desktop.product-window { padding-top: 0; }
 
 /* Sidebar: Figma final (S003/S027) — 256px rail, 34px nav rows r6, 36px 新任务 card r10. */
 .sage-desktop .product-sidebar .sidebar-top { height: 42px; padding: 16px 12px 0; }
+.sage-desktop .product-sidebar .sidebar-content { padding: 0 12px; overflow: hidden; }
+.sage-desktop .product-sidebar .sidebar-primary { flex: 1; min-height: 0; overflow-y: auto; padding-bottom: 12px; }
 .sage-desktop .product-sidebar .sg-brand-row { padding: 20px 8px 16px; position: sticky; top: 0; z-index: 2; background: var(--sage-sidebar); }
 .sage-desktop .product-sidebar .sidebar-row { min-height: 34px; padding: 0 12px; gap: 12px; font-size: 14px; font-weight: 400; color: var(--sage-muted); margin-bottom: 4px; border-radius: 6px; }
 .sage-desktop .product-sidebar .sidebar-row.new-task { background: var(--sage-surface); border: 1px solid var(--sage-border); min-height: 36px; border-radius: 10px; font-weight: 500; color: var(--sage-ink); margin-bottom: 12px; }
 .sage-desktop .product-sidebar .workspace-row { min-height: 30px; padding: 0 12px; gap: 8px; font-size: 13px; font-weight: 500; color: var(--sage-ink); }
 .sage-desktop .product-sidebar .sidebar-divider { margin: 8px 4px; }
 .sage-desktop .product-sidebar .sidebar-label { margin: 12px 4px 4px 12px; font-weight: 500; letter-spacing: 0.02em; color: var(--sage-muted); }
-.sage-desktop .product-sidebar .sidebar-bottom { padding-top: 12px; position: sticky; bottom: 0; z-index: 2; background: var(--sage-sidebar); }
+.sage-desktop .product-sidebar .sidebar-bottom { margin-top: 0; flex-shrink: 0; padding: 12px 0; position: static; background: var(--sage-sidebar); border-top: 1px solid var(--sage-divider-hairline); }
 .sage-desktop .product-sidebar .account-row { min-height: 44px; padding: 0 8px; }
 .sage-desktop .sidebar-kbd { margin-left: auto; padding: 0; border: 0; background: none; color: var(--sage-faint); font-family: inherit; font-size: 11px; font-weight: 400; letter-spacing: 0.02em; line-height: 16px; }
 /* 新任务 is a primary action card, not a permanently highlighted row: it keeps the surface card
@@ -216,6 +218,10 @@ body:has(#sage-trial-banner) .sage-desktop.product-window { padding-top: 0; }
 }
 @media (max-width: 700px) {
   .sage-desktop .suggestion-grid { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 520px) {
+  .sage-desktop .product-sidebar .sidebar-content { overflow: visible; }
+  .sage-desktop .product-sidebar .sidebar-primary { overflow: visible; padding-bottom: 0; }
 }
 
 /* R4: 全部任务 is the table view over the same matterList projection. The page shell, header,
@@ -293,12 +299,14 @@ body:has(#sage-trial-banner) .sage-desktop.product-window { padding-top: 0; }
 .sage-desktop .automation-run-day-list { list-style: none; padding-left: 0; margin: 0; display: grid; gap: 4px; }
 .sage-desktop .automation-run-duration { font-size: 12px; color: var(--sage-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
 
-/* R10: 未读行只用一条边色区分；行内结构与其余分区页共用 partition-row 词汇。 */
-.sage-desktop .partition-row[data-notification-read="false"] { border-color: var(--sage-brand-border); }
+/* R10: 未读行只用一条左边框色区分；行内结构与其余分区页共用 partition-row 词汇。 */
+.sage-desktop .partition-row[data-notification-read="false"] { border-left-width: 3px; border-left-color: var(--sage-brand); }
 
 /* R12: 诊断包导出是一个按钮加一份结果清单，清单行复用 partition-row；只有容器是新规则。 */
 .sage-desktop .diagnostics-export { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
 .sage-desktop .diagnostics-export h2 { margin: 0; font-size: 16px; font-weight: 600; }
+.sage-desktop .diagnostics-export .sg-row-actions > .text-button { border: 1px solid var(--sage-border); background: var(--sage-surface); color: var(--sage-ink); }
+.sage-desktop .diagnostics-export .sg-row-actions > .text-button:hover:not(:disabled) { background: var(--sage-raised); border-color: var(--sage-border-tertiary); }
 
 /* ADR-0444: the parameter field (Blender's number-field semantics). Kept here rather than in
    styles.ts, which is against the 800-line cap. cursor: none during a drag is what makes the
@@ -343,6 +351,8 @@ body:has(#sage-trial-banner) .sage-desktop.product-window { padding-top: 0; }
 .sage-desktop .notifications-page .partition-row[data-notification-read="false"] .partition-row-main strong::before { content: ""; width: 6px; height: 6px; border-radius: 999px; background: var(--sage-brand); flex-shrink: 0; }
 .sage-desktop .notifications-page .partition-row-main small, .sage-desktop .notifications-page .partition-row-main time { line-height: 18px; }
 .sage-desktop .notifications-page .partition-row-actions { flex-wrap: wrap; align-self: center; }
+.sage-desktop .notifications-page .partition-row-actions > .text-button { border: 1px solid var(--sage-border); background: var(--sage-surface); color: var(--sage-ink); }
+.sage-desktop .notifications-page .partition-row-actions > .text-button:hover:not(:disabled) { background: var(--sage-raised); border-color: var(--sage-border-tertiary); }
 .sage-desktop .all-tasks-page { gap: 16px; }
 .sage-desktop .all-tasks-groups { gap: 20px; }
 .sage-desktop .deliverables-library, .sage-desktop .schedule-panel { gap: 12px; }

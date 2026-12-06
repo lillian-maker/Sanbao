@@ -220,6 +220,7 @@ const DOMAIN_STORE_LABELS: Readonly<Record<keyof DesktopReadoutDomainStores, str
 
 function expertLabelForPreset(presetId: string): string {
   const lower = presetId.toLowerCase()
+  if (lower === 'standard') return 'Sage 助手（默认）'
   const match = EXPERT_REGISTRY.experts.find((e) => e.id.toLowerCase() === lower || EXPERT_PRESET_BUNDLES[e.id]?.presetId?.toLowerCase() === lower)
   return match === undefined ? presetId : `${match.alias} · ${match.title}`
 }

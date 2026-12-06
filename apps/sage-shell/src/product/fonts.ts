@@ -29,15 +29,15 @@ export const SAGE_MONO_FONT_FAMILY = 'ui-monospace, SFMono-Regular, Menlo, Monac
 
 const uiStack = (latin: string) => `"${latin}", -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", sans-serif`
 const brandStack = (latin: string) => `"${latin}", "Noto Sans SC", -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif`
-const BRAND_FONT_SELECTORS = '.sage-desktop :is(.sg-page-title, .page-header h1, .home-hero-title, .first-run-tagline, .expert-name, .sg-metric-card-value, .sage-assistant-h2, .sage-assistant-h3, .expert-metrics-grid dd, .usage-domain-cell dd)'
+const BRAND_FONT_TARGETS = ':is(.sg-page-title, .page-header h1, .home-hero-title, .first-run-tagline, .expert-name, .sg-metric-card-value, .sage-assistant-h2, .sage-assistant-h3, .expert-metrics-grid dd, .usage-domain-cell dd)'
 
 /** Per-theme typography rules synced with html[data-sage-style] (5 OFL theme packs). */
 export const SAGE_STYLE_FONT_CSS = [
-  `:root[data-sage-style="sharp-electric"] body, :root[data-sage-style="sharp-electric"] .sage-desktop { font-family: ${uiStack('Space Grotesk')}; }`,
-  `:root[data-sage-style="sharp-electric"] ${BRAND_FONT_SELECTORS} { font-family: ${brandStack('Space Grotesk')}; }`,
-  `:root[data-sage-style="comfortable-legible"] body, :root[data-sage-style="comfortable-legible"] .sage-desktop { font-family: ${uiStack('Atkinson Hyperlegible')}; }`,
-  `:root[data-sage-style="comfortable-legible"] ${BRAND_FONT_SELECTORS} { font-family: ${brandStack('Atkinson Hyperlegible')}; }`,
-  `:root[data-sage-style="minimal-focus"] body, :root[data-sage-style="minimal-focus"] .sage-desktop { font-family: ${uiStack('Geist')}; }`,
-  `:root[data-sage-style="minimal-focus"] ${BRAND_FONT_SELECTORS} { font-family: ${brandStack('Geist')}; }`,
+  `:root[data-sage-style="sharp-electric"] body:not(:has(.sage-desktop[data-font-style="serif"])), :root[data-sage-style="sharp-electric"] .sage-desktop:not([data-font-style="serif"]) { font-family: ${uiStack('Space Grotesk')}; }`,
+  `:root[data-sage-style="sharp-electric"] .sage-desktop:not([data-font-style="serif"]) ${BRAND_FONT_TARGETS} { font-family: ${brandStack('Space Grotesk')}; }`,
+  `:root[data-sage-style="comfortable-legible"] body:not(:has(.sage-desktop[data-font-style="serif"])), :root[data-sage-style="comfortable-legible"] .sage-desktop:not([data-font-style="serif"]) { font-family: ${uiStack('Atkinson Hyperlegible')}; }`,
+  `:root[data-sage-style="comfortable-legible"] .sage-desktop:not([data-font-style="serif"]) ${BRAND_FONT_TARGETS} { font-family: ${brandStack('Atkinson Hyperlegible')}; }`,
+  `:root[data-sage-style="minimal-focus"] body:not(:has(.sage-desktop[data-font-style="serif"])), :root[data-sage-style="minimal-focus"] .sage-desktop:not([data-font-style="serif"]) { font-family: ${uiStack('Geist')}; }`,
+  `:root[data-sage-style="minimal-focus"] .sage-desktop:not([data-font-style="serif"]) ${BRAND_FONT_TARGETS} { font-family: ${brandStack('Geist')}; }`,
   `:root[data-sage-style="minimal-focus"] .sage-desktop :is(code, pre, .diff-hunk pre, .edit-draft-field textarea, .edit-draft-diff-body) { font-family: "Cousine", ${SAGE_MONO_FONT_FAMILY}; }`,
 ].join('\n')

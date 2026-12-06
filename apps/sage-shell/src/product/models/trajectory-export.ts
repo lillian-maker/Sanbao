@@ -18,13 +18,14 @@ export interface ExportableTrajectorySession {
   readonly messages: readonly ExportableTrajectoryMessage[]
 }
 
+const BEARER_TOKEN_RE = /\bBearer\s+[A-Za-z0-9._~+/=-]{8,}/giu
 const EMAIL_RE = /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/gu
 const CN_PHONE_RE = /(?<!\d)1[3-9]\d{9}(?!\d)/gu
 const ABS_USER_PATH_RE = /\/(?:Users|home)\/[^\s"'<>]+/gu
 const scrubMachinePath = (path: string): string => path.replace(/^\/(?:Users|home)\/[^/]+/u, '~')
 
 export function scrubTrajectoryText(text: string): string {
-  const secretRedacted = redactOutboundSecrets(text).redactedText
+  const secretRedacted = redactOutboundSecrets(text).redactedText.replace(BEARER_TOKEN_RE, 'Bearer [REDACTED_TOKEN]')
   const pathScrubbed = secretRedacted.replace(ABS_USER_PATH_RE, (m: string) => scrubMachinePath(m))
   return pathScrubbed
     .replace(EMAIL_RE, '[REDACTED_EMAIL]')

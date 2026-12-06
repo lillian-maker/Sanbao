@@ -357,6 +357,12 @@ export function useDesktopSession(readState: () => Promise<DesktopRead>) {
     })
     if (session.execution !== 'executing' && settled) {
       streamBaseline.current = null
+      setNotice((current) =>
+        current === '已进入收件箱，执行进度以会话记录为准。'
+          || current === '已保留到待继续队列，尚未派发。'
+          || current === '已收到操作回执，正在核对最新会话状态。'
+          ? ''
+          : current)
     }
   }, [state])
 

@@ -561,7 +561,7 @@ export function DesktopSettingsView({ controller, credential, modelRoutes, route
         : null}
       <label className="settings-search">
         <span>搜索设置</span>
-        <input type="search" value={query} aria-label="搜索设置"
+        <input type="search" value={query} aria-label="搜索设置" placeholder="搜索设置..."
           onChange={event => setQuery(event.currentTarget.value)} />
       </label>
       {visible.length === 0
