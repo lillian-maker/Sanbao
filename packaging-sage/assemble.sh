@@ -286,6 +286,7 @@ node "$PACKAGING_SAGE_ROOT/scripts/assert-relocatable.mjs" "$stage_app" \
   --forbid "$electron_app"
 
 node "$PACKAGING_SAGE_ROOT/scripts/verify-bundle.mjs" "$stage_app"
+node "$PACKAGING_SAGE_ROOT/scripts/verify-mcp-build-capability.mjs" "$stage_app"
 node "$PACKAGING_SAGE_ROOT/scripts/write-manifest.mjs" "$stage_app" "$candidate_manifest" assembled
 
 mkdir -p "$previous_sidecars"
