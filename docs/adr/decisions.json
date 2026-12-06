@@ -24832,6 +24832,30 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0629",
+      "title": "ADR-0629 · Sage 突破 100 MB 常驻内存上限架构立项（Cordis 懒加载与原生壳评估）",
+      "status": "proposed（2026-12-06，用户已确认单独立项；仅立项设计与分期评估，未改动现行出货运行时）",
+      "date": "2026-12-06",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "将突破 414.8 MB 物理内存下界至 <=100 MB 常驻的目标设为独立 proposed 架构专项，分 Cordis Host 懒加载（目标 <=35 MB）与原生 WKWebView 桌面壳评估（目标 <=65 MB）双轨推进",
+          "constraints": [
+            "本 ADR 为 proposed 阶段，不得在现行出货分支修改 vendor/dsh-desktop 或替换 Electron 运行时",
+            "所有内存评估必须以实机 vmmap -summary Physical Footprint 与 Peak 为唯一证据"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "任何进入生产实施的原生壳或 Host 懒加载方案必须先通过 9 项安全与体验对等矩阵以及 ADR-0008 基座边界审查，并经独立 accepted ADR 签认",
+          "constraints": [
+            "不得弱化 dsh-app:// 隔离、CSP、CB1 调用方绑定、预览工作面几何约束或 ADR-0538/ADR-0539 签名公证契约",
+            "Cordis 改造优先采用上游 RFC 与 pin 升级路径，禁止维护仓内私有分叉"
+          ]
+        }
+      ]
     }
   ]
 }

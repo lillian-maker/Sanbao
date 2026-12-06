@@ -4,7 +4,8 @@
 
 | 编号 | 标题 | 状态 | 决策记录 |
 | --- | --- | --- | --- |
-| ADR-0628 | Sage 系统级性能、内存、TLA+ 形式化状态机与文档代码精简改造。 | accepted（2026-12-06，隔离工作树落地并待实测合并） | [Note](../notes/implemented/architecture/2026-12-06-sage-overhaul-tla-100x-memory-slimming.md) |
+| ADR-0629 | Sage 突破 100 MB 常驻内存上限架构立项（Cordis 懒加载与原生壳评估）。 | proposed（2026-12-06，用户已确认单独立项，分期评估中） | [Note](../notes/proposed/architecture/2026-12-06-sub-100mb-native-shell-and-lazy-cordis.md) |
+| ADR-0628 | Sage 系统级性能、内存、TLA+ 形式化状态机与文档代码精简改造。 | accepted（2026-12-06，隔离工作树落地并完成全量门禁与缺口补全） | [Note](../notes/implemented/architecture/2026-12-06-sage-overhaul-tla-100x-memory-slimming.md) |
 | ADR-0627 | CI 使用 macos-15 与公开基座参照并清零文档忽略目录链接。 | accepted（2026-12-06，按用户确认落地；远端 runner 验证待推送） | [ADR](ADR-0627.md) |
 | ADR-0626 | MCP 连接器交付以构建与运行根证据为准：inject 归 store，手工补丁不得替代重建。 | accepted（2026-12-06，用户已签认） | [ADR](ADR-0626.md) |
 | ADR-0625 | Agent-facing 文本治理：机械化优先、记录不按 orphan 修剪、根指令剪枝须预注册盲测。 | proposed（2026-12-06，待用户签认） | [ADR](ADR-0625.md) |
