@@ -1,7 +1,7 @@
 import { useState, type KeyboardEvent, type ReactNode } from 'react'
 
 import { summarizeApprovalRisk } from '../../../experts/expert-tool-policy.js'
-import { classifyMcpToolClass } from '../../../experts/mcp-tool-classifier.js'
+import { classifyMcpToolClass } from '../../../../base/mcp-tool-classifier.js'
 import { Icon } from '../ui/icons.js'
 import { explainRefusal } from '../ui/reason-copy.js'
 import { approvalWarningCopy, formatApprovalSummary, grantScopeLabel } from './session-copy.js'

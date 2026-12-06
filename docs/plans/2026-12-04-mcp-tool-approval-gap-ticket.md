@@ -36,11 +36,28 @@ BR-56 的「MCP 逐次调用审批腿」在真实环境实测无法通过：第�
 2. `apps/sage-shell/src/profile/layout.ts:29` 只组合了 `host/approval-relay.js`（应答侧），没有把 `mcp__*` 调用交给审批的路径。
 3. 因此应答者存在，但没有任何 asker 为 MCP 工具发起请求。
 
+## Capability verdict（2026-12-06）
+
+基座有能力，Sage 未接线。`tools/pre-execute` 对任何注册工具返回 `{kind:'ask'}` 即进入 `ctx.approval.request`；MCP 工具与内置工具同一条 pipeline。MCP server 不能自行声明 ask，基座也没有 MCP 专属审批配置。不需要改 pin 或基座。
+
+最小改动是在 host 注册 `tools/pre-execute` 监听器，对 `mcp__*` 写工具返回 ask，复用现有 relay 与审批卡。分类器需从 product 移到共享层，避免 host 反向依赖。证据与策略待签认项见[能力判定](../notes/proposed/architecture/2026-12-06-mcp-tool-approval-capability.md)。
+
+## Implementation（2026-12-06）
+
+实现已落地，见[接线记录](../notes/implemented/architecture/2026-12-06-mcp-tool-approval-wiring.md)。
+
+- `classifyMcpToolClass` 移到 `src/base/mcp-tool-classifier.ts`。
+- 新增 `src/host/mcp-tool-approval.ts`：`tools/pre-execute` 先 `next()`，下游 deny/ask/cancel 优先；仅当下游 allow 且工具是 `mcp__*` 写工具时升级为 ask。
+- MCP 子代理 ask 改挂父会话。
+- `HOST_LIB_FILES` 与 `layout.spec` 已同步。
+
+真实 MCP 回合 E2E 未运行（缺模型 Key 与测试 server），BR-56 审批腿仍待补证。本票保持 `review`。
+
 ## Tasks
 
-1. 判定基座 MCP 工具是否支持「逐次 ask」声明（读 `dsh-mcp-client` 与 tools pipeline 的权限模型）。
-2. 若支持：在 `apps/sage-shell/src/main/extensions/mcp.ts` 行装配处接入该声明。
-3. 若不支持：在 Host 侧为 `mcp__*` 调用增加审批中间层，并写明它与沙箱静态规则的关系。
+1. 判定基座 MCP 工具是否支持「逐次 ask」声明（读 `dsh-mcp-client` 与 tools pipeline 的权限模型）。已完成：支持，见上节。
+2. 若支持：在 host 注册 `tools/pre-execute` 监听器（不是 `mcp.ts` 行装配处），对 `mcp__*` 写工具返回 ask；分类函数移入共享层。
+3. 若不支持：在 Host 侧为 `mcp__*` 调用增加审批中间层，并写明它与沙箱静态规则的关系。不适用。
 4. 重跑 BR-56 审批腿（批准执行 / 拒绝不执行 / 拒绝后不触达受保护根）。
 
 ## Red → Green

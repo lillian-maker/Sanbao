@@ -55,6 +55,22 @@ describe('the approval relay (ticket 041)', () => {
     expect(relay.answer('appr-1', 'allowed-once')).toEqual({ ok: false, code: 'approval-not-found' })
   })
 
+  it('routes an MCP subagent ask to the parent session', async () => {
+    const relay = makeRelay()
+    const claimed = relay.claim(request({ agent: { id: 'child', session: { header: { parentSession: 'parent' } } } }))
+    expect(relay.list('parent').pending).toHaveLength(1)
+    expect(relay.list('child').pending).toEqual([])
+    expect(relay.answer('appr-1', 'allowed-once')).toEqual({ ok: true })
+    await expect(claimed).resolves.toBe('allowed-once')
+  })
+
+  it('keeps a non-MCP child ask on the child session', async () => {
+    const relay = makeRelay()
+    relay.claim(request({ agent: { id: 'child', session: { header: { parentSession: 'parent' } } }, toolName: 'bash' }))
+    expect(relay.list('child').pending).toHaveLength(1)
+    expect(relay.list('parent').pending).toEqual([])
+  })
+
   it('delegates requests it cannot own, and refuses every non-decision word', async () => {
     const relay = makeRelay()
     expect(relay.claim(request({ agent: undefined }))).toBeUndefined()

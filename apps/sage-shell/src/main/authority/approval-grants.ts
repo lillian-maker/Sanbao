@@ -23,7 +23,7 @@ import type { ApprovalGrantScope, ApprovalGrantToolClassScope, ApprovalGrantView
 export type { ApprovalGrantToolClassScope }
 
 import { createDeviceSealer } from '../matter/draft-store.js'
-import { classifyMcpToolClass } from '../../product/experts/mcp-tool-classifier.js'
+import { classifyMcpToolClass } from '../../base/mcp-tool-classifier.js'
 import { isRecord } from '../../base/record.js'
 
 const FILE_VERSION = 'sage.approval-grants.v1'

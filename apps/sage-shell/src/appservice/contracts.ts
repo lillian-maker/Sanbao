@@ -1,6 +1,6 @@
 /** WT-02D.0.1 contracts: the main-owned /.sage/* service surface. */
 import type { DiscussionRecord, IssueRecord, ProjectRecord, WorkItemRecord } from '../domain/collaboration.js'
-import type { McpToolClass } from '../product/experts/mcp-tool-classifier.js'
+import type { McpToolClass } from '../base/mcp-tool-classifier.js'
 import type { SageViewState } from '../product/contracts.js'
 import type { SageMatterViewState } from '../product/view-state.js'
 import type { SageActionIntentV2, SageDispatchIntent } from './command-contracts.js'

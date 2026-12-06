@@ -50,7 +50,7 @@ export type RelayApprovalAnswerOutcome = { readonly ok: true } | { readonly ok: 
 
 export interface ApprovalRelay {
   /** Claim one request for the shell UI; `undefined` means "not ours — delegate to `next()`". */
-  claim(request: { readonly agent?: { readonly id?: unknown }, readonly toolName?: unknown, readonly callId?: unknown, readonly reason?: unknown, readonly signal?: AbortSignal }): Promise<string> | undefined
+  claim(request: { readonly agent?: { readonly id?: unknown, readonly session?: { readonly header?: { readonly parentSession?: unknown } } }, readonly toolName?: unknown, readonly callId?: unknown, readonly reason?: unknown, readonly signal?: AbortSignal }): Promise<string> | undefined
   /** Live pending approvals for one session id (agent id = session id). */
   list(sessionId: string): { readonly pending: readonly RelayApprovalRecord[] }
   /** Resolve one pending waterfall with a user decision — exactly `allowed-once` or `rejected`. */
@@ -79,6 +79,14 @@ function boundedText(value: unknown, max: number): string | undefined {
   return trimmed
 }
 
+/** DEF-MCP-01: a subagent's MCP ask is shown on the parent's matter-bound session. The base's
+ *  agent id is the child session id; only the MCP route is re-parented, so every other approval
+ *  keeps its own session. */
+function mcpParentSession(agent: unknown): string | undefined {
+  if (!isRecord(agent) || !isRecord(agent.session) || !isRecord(agent.session.header)) return undefined
+  return boundedText(agent.session.header.parentSession, MAX_ID_CHARS)
+}
+
 export function createApprovalRelay(deps: ApprovalRelayDeps): ApprovalRelay {
   interface Entry {
     readonly requestId: string
@@ -105,6 +113,7 @@ export function createApprovalRelay(deps: ApprovalRelayDeps): ApprovalRelay {
       if (agentId === undefined) return undefined
       const toolName = boundedText(request.toolName, MAX_TOOL_CHARS)
       if (toolName === undefined) return undefined
+      const sessionId = toolName.startsWith('mcp__') ? (mcpParentSession(request.agent) ?? agentId) : agentId
       const callId = request.callId === undefined ? null : (boundedText(request.callId, MAX_ID_CHARS) ?? null)
       const reason = request.reason === undefined ? null : (boundedText(request.reason, MAX_REASON_CHARS) ?? null)
       const requestId = deps.mintId()
@@ -114,7 +123,7 @@ export function createApprovalRelay(deps: ApprovalRelayDeps): ApprovalRelay {
       })
       const entry: Entry = {
         requestId,
-        sessionId: agentId,
+        sessionId,
         toolName,
         callId,
         reason,

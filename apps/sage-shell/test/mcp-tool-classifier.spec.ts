@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { classifyMcpToolClass } from '../src/product/experts/mcp-tool-classifier.js'
+import { classifyMcpToolClass } from '../src/base/mcp-tool-classifier.js'
 import {
   MAX_SINGLE_KB_PROTOCOL_CHARS,
   MAX_TOTAL_KB_PROTOCOL_CHARS,

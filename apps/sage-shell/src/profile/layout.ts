@@ -16,6 +16,7 @@ export const SEED_FILES = ['package.json', 'pnpm-workspace.yaml', 'pnpm-lock.yam
 export const HOST_LIB_FILES = [
   'base/record.js',
   'base/probe-log.js',
+  'base/mcp-tool-classifier.js',
   'profile/paths.js',
   'profile/root-identity.js',
   'profile/trial-root-marker.js',
@@ -27,6 +28,7 @@ export const HOST_LIB_FILES = [
   'host/attachment-uploads.js',
   'host/user-questions-relay.js',
   'host/approval-relay.js',
+  'host/mcp-tool-approval.js',
   'host/composition.js',
   'host/sage-fs.js',
   'host/sage-subprocess.js',

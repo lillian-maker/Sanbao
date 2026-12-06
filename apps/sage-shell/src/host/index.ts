@@ -43,6 +43,7 @@ import { createAttachmentUploads } from './attachment-uploads.js'
 import { createSessionPageSource } from './session-page.js'
 import { createUserQuestionsRelay, installUserQuestionsRelay } from './user-questions-relay.js'
 import { createApprovalRelay, installApprovalRelay } from './approval-relay.js'
+import { installMcpToolApproval, type McpToolApprovalHostContext } from './mcp-tool-approval.js'
 import { LOCAL_PATCH_FILE, SETTINGS_PATCH_FILE, assertActiveProfile, resolveSagePaths } from '../profile/paths.js'
 import { provideSageSandbox } from './sage-sandbox.js'
 import { installSageFsGuard } from './sage-fs.js'
@@ -224,6 +225,8 @@ export async function runShellHost(input: {
   // Ticket 041: the approval question rides the same relay shape — the Shell is the answerer.
   const approvalRelay = createApprovalRelay({ now: () => new Date().toISOString(), mintId: () => randomUUID() })
   installApprovalRelay(ctx, approvalRelay)
+  // DEF-MCP-01: MCP write tools ask through the same pipeline; the relay above is the answerer.
+  installMcpToolApproval(ctx as unknown as McpToolApprovalHostContext)
   // Ticket 015: record per-boot `fs/observed` clues so a post-turn `workspaceFiles/changes` read
   // sees files written or edited during the turn before the bounded watch opened.
   const observedFiles = new Map<string, ObservedWorkspaceClue>()

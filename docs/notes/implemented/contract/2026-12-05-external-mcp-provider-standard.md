@@ -54,7 +54,7 @@ source: human+ai
 | HTTP 敏感 Header 转凭据引用；参数有界校验 | [mcp-config-codec.ts](../../../../apps/sage-shell/src/main/extensions/mcp-config-codec.ts)：`normalizeHttpHeadersToRefs`、`buildMcpTransportConfig` |
 | JSON 导入恢复 cwd、env、headers，但只取第一个服务 | [mcp-preset-templates.ts](../../../../apps/sage-shell/src/product/app/desktop/extensions/mcp-preset-templates.ts)：`parseMcpDraftJson` |
 | V2 表单有连接测试、保存、重启确认与知识库登记开关 | [mcp-form-v2.tsx](../../../../apps/sage-shell/src/product/app/desktop/extensions/mcp-form-v2.tsx) 与 [mcp-form.tsx](../../../../apps/sage-shell/src/product/app/desktop/extensions/mcp-form.tsx) |
-| 未知工具归入 write；分类依赖名称 | [mcp-tool-classifier.ts](../../../../apps/sage-shell/src/product/experts/mcp-tool-classifier.ts)：`classifyMcpToolClass` |
+| 未知工具归入 write；分类依赖名称 | [mcp-tool-classifier.ts](../../../../apps/sage-shell/src/base/mcp-tool-classifier.ts)：`classifyMcpToolClass` |
 | 拒绝新建 connector/write 长期授权；仍兼容旧 all 与宽范围授权 | [approval-grants.ts](../../../../apps/sage-shell/src/main/authority/approval-grants.ts)：`coversMatch`、`register` |
 | 配置仅允许两种传输；服务行上限为 16 | mcp.ts 的 `MAX_SERVERS` 与 mcp-config-codec.ts 的 `buildMcpTransportConfig` |
 | 安装参照的 MCP 客户端为 `@deepseek-ai/dsh-mcp-client` `0.2.2-rc.5` | [seed/package.json](../../../../apps/sage-shell/seed/package.json)；同时核对本机该包 package.json 和 src |

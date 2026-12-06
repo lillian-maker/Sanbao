@@ -18,9 +18,10 @@
  * - `unavailable`    — the patch file or the bridge could not be read, with the code.
  *
  * Execution authorization is NOT this store's fact: every `mcp__*` tool is an ordinary
- * registered tool, so a call runs the composition's standard `tools/execute` approval
- * waterfall (policy `ask`) — the catalog says so verbatim rather than implying a separate
- * MCP grant exists.
+ * registered tool. The host's `tools/pre-execute` policy asks before MCP write tools
+ * (classification is fail-closed), and the existing approval relay answers; read/feedback
+ * tools follow the normal pipeline. The catalog says so verbatim rather than implying a
+ * separate MCP grant exists.
  */
 import { existsSync, readFileSync, rmSync, statSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
@@ -546,7 +547,7 @@ export function createMcpStore(deps: McpStoreDeps) {
         state: 'read',
         servers,
         mountNote: live.ok
-          ? '已保存的服务器在下次启动时挂载；mounted 表示工具已注册并对模型可见；调用走标准逐次批准。'
+          ? '已保存的服务器在下次启动时挂载；mounted 表示工具已注册并对模型可见；写入型 MCP 工具调用逐次询问。'
           : '已保存的服务器在下次启动时挂载；当前无法读取活动工具表，挂载状态未知。',
       }
     },

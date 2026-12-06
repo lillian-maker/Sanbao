@@ -17,7 +17,7 @@
 import type { ApprovalGrantView, ToolCatalogConnectorGrantsByClass, ToolCatalogEntry, ToolsCatalogStatus } from '../../appservice/contracts.js'
 
 import { approvalConnectorId } from '../authority/approval-grants.js'
-import { classifyMcpToolClass } from '../../product/experts/mcp-tool-classifier.js'
+import { classifyMcpToolClass } from '../../base/mcp-tool-classifier.js'
 import { isRecord } from '../../base/record.js'
 
 const stringList = (value: unknown): readonly string[] =>

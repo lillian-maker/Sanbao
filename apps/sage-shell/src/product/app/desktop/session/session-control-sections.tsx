@@ -5,7 +5,7 @@ import { describeControlRefusal, type SessionControlResult } from './session-con
 import type { DesktopApprovalGrantScope, DesktopApprovals, DesktopClarificationAnswer, DesktopClarifications, DesktopModelQueue, DesktopToolResultField, DesktopToolResults } from './session.js'
 import { describeReasonFamily, explainRefusal } from '../ui/reason-copy.js'
 import { summarizeApprovalRisk } from '../../../experts/expert-tool-policy.js'
-import { classifyMcpToolClass } from '../../../experts/mcp-tool-classifier.js'
+import { classifyMcpToolClass } from '../../../../base/mcp-tool-classifier.js'
 
 function formatDelayMs(ms: number): string {
   return ms % 1000 === 0 ? `${ms / 1000}s` : `${(ms / 1000).toFixed(1)}s`

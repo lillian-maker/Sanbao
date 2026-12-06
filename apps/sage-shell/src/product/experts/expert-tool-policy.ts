@@ -4,7 +4,7 @@
  * Implements any2skill Ch4 R2 (least-privilege tool surface per agent role) and Ch1/Ch4
  * structured approval parameter & blast-radius summary so users never approve an opaque toolName.
  */
-import { classifyMcpToolClass } from './mcp-tool-classifier.js'
+import { classifyMcpToolClass } from '../../base/mcp-tool-classifier.js'
 
 export type ExpertToolProfileId =
   | 'read-only-advisory'
