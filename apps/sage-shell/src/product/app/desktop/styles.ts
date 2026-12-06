@@ -12,11 +12,13 @@ import { SAGE_FONT_FAMILY } from '../../fonts.js'
 // the desktop geometry contract. All colors, shadows, radii and motion consume semantic CSS
 // variables from product/theme-tokens.ts (zero literal hex/rgb/rgba/var-fallback).
 export const SAGE_DESKTOP_CSS: string =
-  `html, body, #sage-desktop-root { margin: 0; width: 100%; min-height: 100%; }\n`
+  `@layer base, overhaul, lifecycle, sidebar, ui, shell, workspace, session;\n`
+  + `@layer base {\n`
+  + `html, body, #sage-desktop-root { margin: 0; width: 100%; min-height: 100%; }\n`
   + `body { background: var(--sage-canvas); color: var(--sage-ink); font-family: ${SAGE_FONT_FAMILY}; -webkit-font-smoothing: antialiased; }\n`
   + `
 .sage-desktop, .sage-desktop * { box-sizing: border-box; }
-.sage-desktop { font-size: 14px; line-height: 1.5; }
+.sage-desktop { font-size: 14px; line-height: 1.5; interpolate-size: allow-keywords; }
 .sage-desktop [hidden] { display: none !important; }
 .sage-desktop button, .sage-desktop input, .sage-desktop textarea, .sage-desktop select { font: inherit; color: inherit; }
 .sage-desktop button { border: 0; background: none; cursor: pointer; transition: background-color var(--sage-motion), border-color var(--sage-motion); }
@@ -164,10 +166,10 @@ body:has(#sage-trial-banner) .sage-desktop.product-window { padding-top: 36px; }
 .sage-desktop .search-page { padding: var(--sage-density-main-padding); min-width: 0; }
 .sage-desktop .search-page h1 { font-size: 28px; line-height: 36px; font-weight: 600; }
 .sage-desktop .search-form { display: flex; align-items: center; gap: 12px; min-width: 0; margin: 16px 0 0; }
-.sage-desktop .search-form textarea { flex: 1; min-width: 0; resize: vertical; border: 1px solid var(--sage-border-tertiary); border-radius: var(--sage-radius); background: var(--sage-surface); color: var(--sage-ink); font-size: 14px; line-height: 22px; padding: 12px 12px; height: 38px; min-height: 38px; max-height: 120px; overflow-wrap: anywhere; }
+.sage-desktop .search-form textarea { flex: 1; min-width: 0; resize: vertical; border: 1px solid var(--sage-border-tertiary); border-radius: var(--sage-radius); background: var(--sage-surface); color: var(--sage-ink); font-size: 14px; line-height: 22px; padding: 8px 12px; min-block-size: 40px; min-height: 40px; max-height: 120px; overflow-wrap: anywhere; }
 .sage-desktop .search-form textarea::placeholder { color: var(--sage-faint); }
 .sage-desktop .search-form button { flex-shrink: 0; min-height: 40px; border: 0; border-radius: 999px; background: var(--sage-primary); color: var(--sage-primary-text); font-weight: 500; padding: 8px 20px; }
-.sage-desktop .search-form button:hover:not(:disabled) { background: var(--sage-bubble); color: var(--sage-action-text); }
+.sage-desktop .search-form button:hover:not(:disabled) { background: var(--sage-action-hover); color: var(--sage-action-text); }
 .sage-desktop .search-form button:active:not(:hover):not(:disabled) { background: var(--sage-action); color: var(--sage-action-text); }
 .sage-desktop .search-form button:disabled { background: var(--sage-action); color: var(--sage-action-text); }
 .sage-desktop .search-section { min-width: 0; margin-top: 24px; }
@@ -729,7 +731,7 @@ body:has(#sage-trial-banner) .sage-desktop.product-window { padding-top: 36px; }
 .sage-desktop .artifact-hunk-unchanged { display: block; color: var(--sage-muted); }
 .sage-desktop .artifact-preview-status { display: flex; flex-direction: column; gap: 8px; padding: 12px 12px; border: 1px dashed var(--sage-border); border-radius: 10px; font-size: 12px; color: var(--sage-muted); }
 .sage-desktop .artifact-preview-status p { margin: 0; }
-.sage-desktop .conversation { display: flex; flex-direction: column; flex: 1; min-width: 0; min-height: 0; overflow-y: auto; }
+.sage-desktop .conversation { display: flex; flex-direction: column; flex: 1; min-width: 0; min-height: 0; overflow-y: auto; scrollbar-gutter: stable; }
 .sage-desktop .conversation-tail { display: flex; flex-direction: column; flex-shrink: 0; min-width: 0; width: min(100%, 780px); margin-inline: auto; }
 .sage-desktop .message-scroll { min-width: 0; padding: 28px 32px; width: min(100%, 780px); margin-inline: auto; }
 .sage-desktop .conversation:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--sage-focus); }
@@ -753,4 +755,12 @@ body:has(#sage-trial-banner) .sage-desktop.product-window { padding-top: 36px; }
 .sage-desktop .reply-body blockquote { margin: 0 0 12px; padding-left: 12px; border-left: 2px solid var(--sage-border); color: var(--sage-muted); }
 .sage-desktop .reply-body table { border-collapse: collapse; margin: 0 0 12px; }
 .sage-desktop .reply-body th, .sage-desktop .reply-body td { border: 1px solid var(--sage-border); padding: 8px 12px; }
-` + '\n' + SAGE_DESKTOP_OVERHAUL_CSS + SAGE_DESKTOP_LIFECYCLE_CSS + SAGE_DESKTOP_SIDEBAR_CSS + SAGE_DESKTOP_SHELL_CSS + SAGE_DESKTOP_UI_CSS + SAGE_DESKTOP_WORKSPACE_CSS + '\n' + SAGE_SESSION_CSS
+`
++ `\n}\n`
++ `@layer overhaul {\n` + SAGE_DESKTOP_OVERHAUL_CSS + `\n}\n`
++ `@layer lifecycle {\n` + SAGE_DESKTOP_LIFECYCLE_CSS + `\n}\n`
++ `@layer sidebar {\n` + SAGE_DESKTOP_SIDEBAR_CSS + `\n}\n`
++ `@layer ui {\n` + SAGE_DESKTOP_UI_CSS + `\n}\n`
++ `@layer shell {\n` + SAGE_DESKTOP_SHELL_CSS + `\n}\n`
++ `@layer workspace {\n` + SAGE_DESKTOP_WORKSPACE_CSS + `\n}\n`
++ `@layer session {\n` + SAGE_SESSION_CSS + `\n}`

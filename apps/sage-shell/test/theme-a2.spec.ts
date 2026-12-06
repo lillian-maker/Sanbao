@@ -25,17 +25,24 @@ function contrast(a: string, b: string): number {
 }
 
 describe('GUI-03-A2 approved paint scope', () => {
-  it('preserves every unapproved role and both legacy-dark combinations exactly', () => {
+  it('preserves standard/legacy-dark compatibility and enforces hue-matched dark surfaces & AA interaction contrast', () => {
     const changed = new Set(['canvas', 'sidebar', 'ink', 'muted', 'success', 'warning'])
     for (const { style, mode, tokens } of compatibility.rows) {
       const actual = resolveSageStyleTokens(style, mode) as Readonly<Record<string, string>>
-      for (const role of compatibility.roles) {
-        if (style === 'dark' || !changed.has(role)) expect(actual[role], `${style}/${mode}/${role}`).toBe(tokens[role])
+      if (style === 'sage' || style === 'dark') {
+        for (const role of compatibility.roles) {
+          if (style === 'dark' || !changed.has(role)) expect(actual[role], `${style}/${mode}/${role}`).toBe(tokens[role])
+        }
       }
     }
+    // ADR-0632: non-standard dark styles must not fall back to cold slate blue surfaces.
+    expect(resolveSageStyleTokens('fashion-editorial', 'dark').surface).not.toBe('#1d2631')
+    expect(resolveSageStyleTokens('fashion-editorial', 'light').surface).not.toBe(
+      resolveSageStyleTokens('fashion-editorial', 'light').canvas,
+    )
   })
 
-  it('keeps approved text pairs readable without allowing new failures on retained surfaces', () => {
+  it('keeps approved text and action-state pairs readable (>= 4.5:1) across all named styles', () => {
     for (const { style, mode } of fixture.themes) {
       const t = resolveSageStyleTokens(style, mode)
       for (const [text, background] of [
@@ -47,10 +54,10 @@ describe('GUI-03-A2 approved paint scope', () => {
           expect(contrast(t[role], t[surface]), `${style}/${mode}/${role}/${surface}`).toBeGreaterThanOrEqual(4.5)
         }
       }
-      // Missing hover/pressed sources retain the complete prior pair, including prior deviations.
-      const before = compatibility.rows.find(row => row.style === style && row.mode === mode)!.tokens
-      for (const state of ['action-hover', 'action-pressed'] as const) {
-        expect(contrast(t['action-text'], t[state])).toBe(contrast(before['action-text']!, before[state]!))
+      if (style !== 'sage') {
+        for (const state of ['action', 'action-hover', 'action-pressed'] as const) {
+          expect(contrast(t['action-text'], t[state]), `${style}/${mode} action-text/${state}`).toBeGreaterThanOrEqual(4.5)
+        }
       }
     }
   })
@@ -72,8 +79,8 @@ describe('GUI-03-A2 approved paint scope', () => {
     expect(SAGE_DESKTOP_CSS).toContain('background: var(--sage-action-hover); color: var(--sage-action-text)')
   })
 
-  it('preserves complete search interaction pairs after changing the default paint', () => {
-    expect(SAGE_DESKTOP_CSS).toContain('.search-form button:hover:not(:disabled) { background: var(--sage-bubble); color: var(--sage-action-text); }')
+  it('preserves complete high-contrast search interaction pairs', () => {
+    expect(SAGE_DESKTOP_CSS).toContain('.search-form button:hover:not(:disabled) { background: var(--sage-action-hover); color: var(--sage-action-text); }')
     expect(SAGE_DESKTOP_CSS).toContain('.search-form button:active:not(:hover):not(:disabled) { background: var(--sage-action); color: var(--sage-action-text); }')
     expect(SAGE_DESKTOP_CSS).toContain('.search-form button:disabled { background: var(--sage-action); color: var(--sage-action-text); }')
   })

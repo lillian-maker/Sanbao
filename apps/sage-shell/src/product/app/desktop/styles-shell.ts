@@ -247,6 +247,41 @@ export const SAGE_DESKTOP_SHELL_CSS: string = [
 .sage-desktop .sidebar-ws-hovercard { margin: 4px 12px 8px; padding: 8px 12px; border: 1px solid var(--sage-border); border-radius: 10px; background: var(--sage-surface); box-shadow: var(--sage-shadow); display: flex; flex-direction: column; gap: 4px; }
 .sage-desktop .sidebar-ws-hovercard strong { font-size: 12px; color: var(--sage-ink); }
 .sage-desktop .sidebar-ws-hovercard small { font-size: 11px; color: var(--sage-muted); }`,
+  // Typography optical precision, safe oklab hairlines, and floating-only atmospheric glass (DESIGN.md 2.0).
+  `.sage-desktop :is(h1, h2, h3, th) { text-wrap: balance; }
+.sage-desktop :is(.page-note, .workspace-note, .sg-page-header-subtitle, .reply-body p) { text-wrap: pretty; }
+.sage-desktop .product-surface { scrollbar-gutter: stable; }
+.sage-desktop .sg-header-actions { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.sage-desktop :is(.sg-page-header h1, .sg-count-badge, .sg-badge-brand, .sidebar-badge, .control-item-badge, .market-badge, .sage-tone-badge, .page-tabs [role="tab"], .sg-segmented-item, .primary-button, .sg-button, .sg-button-secondary, .text-button) { text-box: trim-both cap alphabetic; }
+.sage-desktop :is(.small-menu, .composer-slash-menu, .model-selector-menu, .search-dialog, .settings-modal, .inbox-channels-drawer, .sg-dialog, .sage-action-dock, .knowledge-dialog, .automation-dialog, .scroll-bottom-pill) { background: color-mix(in oklab, var(--sage-surface) 86%, transparent); backdrop-filter: blur(14px) saturate(1.12); -webkit-backdrop-filter: blur(14px) saturate(1.12); }
+.sage-desktop .sidebar-nav-section { display: flex; flex-direction: column; gap: 4px; }
+.sage-desktop .login-page, .sage-desktop .onboarding-page { overflow: hidden; }
+.sage-desktop .sage-brand-logo { display: block; flex-shrink: 0; }
+.sage-desktop .sg-list { margin: 8px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; }
+.sage-desktop .sg-field-label { font-size: 12px; font-weight: 500; color: var(--sage-muted); }
+.sage-desktop .sg-tabs { display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.sage-desktop .sg-pagehead { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 16px; min-width: 0; }
+.sage-desktop .sg-profile-page { gap: 20px; }
+.sage-desktop .sg-deliverable-workflow { display: flex; flex-direction: column; gap: 12px; }
+.sage-desktop .sg-kb-chip { border: 1px solid var(--sage-border-tertiary); background: var(--sage-surface); }
+.sage-desktop .experts-group { display: flex; flex-direction: column; gap: 12px; }
+.sage-desktop .expert-title { font-size: 12px; color: var(--sage-muted); }
+.sage-desktop .preset-skills, .sage-desktop .preset-skills-group { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.sage-desktop .unified-market-board { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.sage-desktop .settings-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.sage-desktop .settings-profile, .sage-desktop .settings-memory, .sage-desktop .settings-notifications { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.sage-desktop .settings-language-note { display: block; margin-top: 4px; font-size: 12px; color: var(--sage-muted); }
+.sage-desktop .settings-shortcuts-reset { display: flex; justify-content: flex-end; margin-top: 12px; }
+.sage-desktop .recent-refusals { margin-top: 16px; }
+.sage-desktop .workspace-adopt-note { margin-top: 8px; color: var(--sage-muted); }
+.sage-desktop .automation-runs-panel { gap: 12px; }
+.sage-desktop .automation-unsaved-confirm { max-width: 440px; }
+.sage-desktop .automation-workspace-status { margin: 4px 0 0; }
+.sage-desktop .knowledge-dialog-notice { color: var(--sage-warning); }
+.sage-desktop .knowledge-wiki-drawer { margin-top: 12px; gap: 12px; }
+.sage-desktop .knowledge-wiki-page { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.sage-desktop .context-plugin-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 8px; font-size: 12px; color: var(--sage-ink); border-radius: 6px; }
+.sage-desktop .context-plugin-row:hover { background: var(--sage-raised); }`,
   SAGE_DESKTOP_MCP_CSS,
   SAGE_DESKTOP_STATIC_SURFACE_CSS,
 ].join('\n')

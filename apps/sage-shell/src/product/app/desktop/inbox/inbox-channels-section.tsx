@@ -260,7 +260,7 @@ export function InboxChannelsSection({
               onChange={(event) => setCredAppSecret(event.currentTarget.value)} />
           </label>
           <div className="inbox-channel-form-actions">
-            <button type="button" className="sg-button sg-button-primary" disabled={credBusy || credAppId.trim() === '' || credAppSecret.trim() === ''}
+            <button type="button" className="primary-button" disabled={credBusy || credAppId.trim() === '' || credAppSecret.trim() === ''}
               aria-label="保存飞书授权" aria-describedby="inbox-feishu-credential-note" onClick={() => { void submitCredential() }}>保存授权</button>
             <button type="button" className="text-button" disabled={credBusy}
               aria-label="取消授权配置" onClick={() => setCredentialOpen(false)}>取消</button>
@@ -293,7 +293,7 @@ export function InboxChannelsSection({
               onChange={(event) => setWecomHmacSecret(event.currentTarget.value)} />
           </label>
           <div className="inbox-channel-form-actions">
-            <button type="button" className="sg-button sg-button-primary" disabled={wecomCredBusy || wecomVerifyKey.trim() === ''}
+            <button type="button" className="primary-button" disabled={wecomCredBusy || wecomVerifyKey.trim() === ''}
               aria-label="保存企业微信密钥" aria-describedby="inbox-wecom-credential-note" onClick={() => { void submitWecomCredential() }}>保存企业微信密钥</button>
             <button type="button" className="text-button" disabled={wecomCredBusy}
               aria-label="取消企业微信配置" onClick={() => setWecomCredOpen(false)}>取消</button>
@@ -360,7 +360,7 @@ export function InboxChannelsSection({
           </select>
         </label>
         <div className="inbox-channel-form-actions">
-          <button type="button" className="sg-button sg-button-primary"
+          <button type="button" className="primary-button"
             disabled={busy || draftName.trim() === '' || (draftSource === 'platform' && !isWecomWebhook && draftChatId.trim() === '')}
             aria-label="保存新渠道" aria-describedby="inbox-channel-required-note" onClick={() => { void submitCreate() }}>保存渠道</button>
           <button type="button" className="text-button" disabled={busy}

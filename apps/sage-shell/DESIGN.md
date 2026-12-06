@@ -1,118 +1,319 @@
 ---
-title: Sage 桌面端设计规则
-doc_type: other
-module: sage-shell
-topic: design-system
-status: stable
-created: 2026-11-16
-updated: 2026-12-05
-owner: self
-source: human+ai
+name: Sage Desktop
+description: Task-oriented editorial desktop studio unifying 5 triadic themes (palette × typography × 53 employee portraits), atmospheric floating chrome, hairline tonal elevation, and Chromium 136+ CSS primitives.
+colors:
+  primary: "#111111"
+  on-primary: "#ffffff"
+  primary-hover: "#262626"
+  brand: "#c8102e"
+  on-brand: "#ffffff"
+  canvas: "#fbfaf7"
+  sidebar: "#f3f0ea"
+  surface: "#ffffff"
+  raised: "#f4f0e8"
+  overlay: "#ece8e0"
+  ink: "#111111"
+  muted: "#4f4a43"
+  faint: "#6b665e"
+  border: "#dfd9ce"
+  border-tertiary: "#eae5dc"
+  success: "#2e7d5b"
+  warning: "#9a5b13"
+  danger: "#b44949"
+  dark-canvas: "#0e0d0c"
+  dark-sidebar: "#161412"
+  dark-surface: "#1a1815"
+  dark-raised: "#211e1b"
+  dark-overlay: "#292521"
+  dark-ink: "#f3f0ea"
+  dark-muted: "#bdb6aa"
+  dark-primary: "#f3f0ea"
+  dark-on-primary: "#111111"
+typography:
+  display-lg:
+    fontFamily: '"Manrope", "Noto Sans SC", -apple-system, BlinkMacSystemFont, sans-serif'
+    fontSize: 28px
+    fontWeight: "600"
+    lineHeight: 36px
+    letterSpacing: -0.02em
+  headline-page:
+    fontFamily: '"Manrope", "Noto Sans SC", -apple-system, BlinkMacSystemFont, sans-serif'
+    fontSize: 20px
+    fontWeight: "600"
+    lineHeight: 28px
+    letterSpacing: -0.02em
+  headline-section:
+    fontFamily: '"Manrope", "Noto Sans SC", -apple-system, BlinkMacSystemFont, sans-serif'
+    fontSize: 16px
+    fontWeight: "600"
+    lineHeight: 24px
+    letterSpacing: -0.015em
+  body-md:
+    fontFamily: '"Manrope", "Noto Sans SC", -apple-system, BlinkMacSystemFont, sans-serif'
+    fontSize: 14px
+    fontWeight: "400"
+    lineHeight: 24px
+  body-sm:
+    fontFamily: '"Manrope", "Noto Sans SC", -apple-system, BlinkMacSystemFont, sans-serif'
+    fontSize: 13px
+    fontWeight: "500"
+    lineHeight: 20px
+  caption-sm:
+    fontFamily: '"Manrope", "Noto Sans SC", -apple-system, BlinkMacSystemFont, sans-serif'
+    fontSize: 12px
+    fontWeight: "400"
+    lineHeight: 18px
+  badge-xs:
+    fontFamily: '"Manrope", "Noto Sans SC", -apple-system, BlinkMacSystemFont, sans-serif'
+    fontSize: 11px
+    fontWeight: "600"
+    lineHeight: 16px
+  mono-code:
+    fontFamily: '"Cousine", ui-monospace, SFMono-Regular, Menlo, monospace'
+    fontSize: 12px
+    fontWeight: "400"
+    lineHeight: 19px
+rounded:
+  control: 6px
+  block: 10px
+  card: 14px
+  pill: 999px
+spacing:
+  xs: 4px
+  sm: 8px
+  md: 12px
+  lg: 16px
+  xl: 24px
+  2xl: 32px
+components:
+  button-primary:
+    backgroundColor: "{colors.primary}"
+    textColor: "{colors.on-primary}"
+    typography: "{typography.body-sm}"
+    rounded: "{rounded.control}"
+    padding: "{spacing.sm} {spacing.lg}"
+  button-primary-hover:
+    backgroundColor: "{colors.primary-hover}"
+    textColor: "{colors.on-primary}"
+  button-primary-dark:
+    backgroundColor: "{colors.dark-primary}"
+    textColor: "{colors.dark-on-primary}"
+    typography: "{typography.body-sm}"
+    rounded: "{rounded.control}"
+  button-secondary:
+    backgroundColor: "{colors.surface}"
+    textColor: "{colors.ink}"
+    typography: "{typography.body-sm}"
+    rounded: "{rounded.control}"
+    padding: "{spacing.sm} {spacing.lg}"
+  badge-unread:
+    backgroundColor: "{colors.brand}"
+    textColor: "{colors.on-brand}"
+    typography: "{typography.badge-xs}"
+    rounded: "{rounded.pill}"
+    padding: "{spacing.xs} {spacing.sm}"
+  card-static:
+    backgroundColor: "{colors.surface}"
+    textColor: "{colors.ink}"
+    typography: "{typography.body-md}"
+    rounded: "{rounded.card}"
+    padding: "{spacing.lg}"
+  card-raised:
+    backgroundColor: "{colors.raised}"
+    textColor: "{colors.muted}"
+    typography: "{typography.body-sm}"
+    rounded: "{rounded.block}"
+    padding: "{spacing.md}"
+  surface-canvas:
+    backgroundColor: "{colors.canvas}"
+    textColor: "{colors.faint}"
+    typography: "{typography.caption-sm}"
+  surface-sidebar:
+    backgroundColor: "{colors.sidebar}"
+    textColor: "{colors.muted}"
+    typography: "{typography.body-sm}"
+  surface-overlay:
+    backgroundColor: "{colors.overlay}"
+    textColor: "{colors.ink}"
+    typography: "{typography.body-sm}"
+  surface-border:
+    backgroundColor: "{colors.border}"
+    textColor: "{colors.ink}"
+  surface-border-subtle:
+    backgroundColor: "{colors.border-tertiary}"
+    textColor: "{colors.ink}"
+  surface-dark-canvas:
+    backgroundColor: "{colors.dark-canvas}"
+    textColor: "{colors.dark-ink}"
+    typography: "{typography.body-md}"
+  surface-dark-sidebar:
+    backgroundColor: "{colors.dark-sidebar}"
+    textColor: "{colors.dark-muted}"
+    typography: "{typography.body-sm}"
+  surface-dark-card:
+    backgroundColor: "{colors.dark-surface}"
+    textColor: "{colors.dark-ink}"
+    rounded: "{rounded.card}"
+    padding: "{spacing.lg}"
+  surface-dark-raised:
+    backgroundColor: "{colors.dark-raised}"
+    textColor: "{colors.dark-muted}"
+    rounded: "{rounded.block}"
+    padding: "{spacing.md}"
+  surface-dark-overlay:
+    backgroundColor: "{colors.dark-overlay}"
+    textColor: "{colors.dark-ink}"
+    typography: "{typography.body-sm}"
+  status-success:
+    backgroundColor: "{colors.surface}"
+    textColor: "{colors.success}"
+    typography: "{typography.badge-xs}"
+  status-warning:
+    backgroundColor: "{colors.surface}"
+    textColor: "{colors.warning}"
+    typography: "{typography.badge-xs}"
+  status-danger:
+    backgroundColor: "{colors.surface}"
+    textColor: "{colors.danger}"
+    typography: "{typography.badge-xs}"
+  rule-emphasis:
+    backgroundColor: "{colors.surface}"
+    textColor: "{colors.ink}"
+    typography: "{typography.headline-section}"
+  page-title-block:
+    backgroundColor: "{colors.canvas}"
+    textColor: "{colors.ink}"
+    typography: "{typography.headline-page}"
+  hero-title-block:
+    backgroundColor: "{colors.canvas}"
+    textColor: "{colors.ink}"
+    typography: "{typography.display-lg}"
+  code-block:
+    backgroundColor: "{colors.raised}"
+    textColor: "{colors.ink}"
+    typography: "{typography.mono-code}"
+    rounded: "{rounded.block}"
+    padding: "{spacing.md}"
+  spacer-section:
+    backgroundColor: "{colors.canvas}"
+    textColor: "{colors.ink}"
+    padding: "{spacing.xl} {spacing.2xl}"
 ---
 
-# Sage 桌面端设计规则
+# Sage Desktop Design System (2.0)
 
-规则、数值和理由写在同一处。现行实现基线来源：[ADR-0491](../../docs/adr/ADR-0491.md)、工作区双视图决策 [ADR-0587](../../docs/adr/ADR-0587.md) 与静态页全域 MECE 决策 [ADR-0589](../../docs/adr/ADR-0589.md)（Wave 2D 落地：[ADR-0594](../../docs/adr/ADR-0594.md)、[ADR-0595](../../docs/adr/ADR-0595.md)、[ADR-0596](../../docs/adr/ADR-0596.md)、[ADR-0597](../../docs/adr/ADR-0597.md)、[ADR-0598](../../docs/adr/ADR-0598.md)）。
+## Overview
 
-本次升级的目标参照与复用边界见 [ADR-0542](../../docs/adr/ADR-0542.md) 及[桌面复用规格](../../docs/specs/2026-11-26-billing-accounts-desktop-reuse-spec.md)。以下数值继续约束未迁移实现；各切片与代码、UI 契约、测试同批更新，不提前宣称已对齐新原型。
+Sage is a task-oriented executive workstation: a place to delegate demanding cross-border commerce, research, and operational work, inspect grounded evidence, and approve real outcomes with calm precision.
 
-## 定位
+Its physical material reference (default **`fashion-editorial` / 时尚 · 编辑**) is an architectural monograph printed on warm alabaster stock paired with anodized obsidian desktop hardware: generous margin rhythm, hairline internal rules instead of thick box cages, high-contrast ink, and a single crimson-vermilion editorial marker reserved strictly for unread states, active attention dots, and precision accents.
 
-Sage 是任务型产品界面。界面服务于「交办一件事并看到结果」。精确和克制优先于装饰。
+Figma (`dnmr3E1NLP19pX3X3ZSRxo`, `Sage App 设计`) defines the functional floor and left navigation topology. Craft, proportion, modern Chromium CSS typography, and material depth carry Sage past static mockups into a responsive native desktop instrument.
 
-## 话术
+## Colors
 
-- 每条状态文案回答三件事：发生了什么、对用户意味着什么、下一步点哪里。
-- 机器原因码不进入可见句子。写动作的拒绝走 `explainRefusal`；只读态放 `data-reason`。理由：用户读不懂原因码，但排查需要它。
-- 不使用内部术语：Host、Matter、Session、Playbook、Trigger、回读、投影。
-- 界面只陈述已交付的事实。未接通的能力写「即将支持」或隐藏。
+All color tokens live exclusively in [theme-tokens.ts](src/product/theme-tokens.ts) and [theme-paints.ts](src/product/theme-paints.ts); stylesheets NEVER declare raw hex, `rgb()`, `hsl()`, or linear-gradient literals.
 
-## 组件家族与本批边界
+### Triadic 5-Theme System (Palette × Typography × 53 Employee Portraits)
 
-- 一致性按视觉角色建立，不把目录卡尺寸推广到Chat、表单或审批。
-- 专家目录的已批准几何与信息层级只在[静态面规格 §4.1](../../docs/specs/2026-12-01-static-shell-uiux-mece-upgrade-spec.md#41-专家目录紧凑切片2026-12-05adr-0610)维护（[ADR-0610](../../docs/adr/ADR-0610.md)）；资料页保持原有尺度。
-- 左侧导航保留当前组件、分类、顺序、布局与交互。本批不改其配色；后续视觉统一仍以Figma为参考，不按Figma重排导航。
-- 五个可选风格为sage及四个overlay；旧`dark`仅是偏好兼容值，不是第六个视觉风格。历史六值巡检是兼容测试口径，不是六套产品主题。
+Sage ships five complete triadic visual identities plus light/dark resolution (10 coherent surfaces; legacy `dark` stays only as a compatibility alias):
 
-## 字号
+| Style ID | 中文名 | Canvas / Ink Character | Signature Accent | Paired Font Family | Paired 53-Expert Portrait Pack | Corner Identity (`--sage-radius`) |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| `fashion-editorial` (default) | 时尚 · 编辑 | Warm alabaster `#fbfaf7` / Editorial charcoal `#0e0d0c` | Crimson `#c8102e` + Graphite `#111111` | `Manrope` + `Noto Sans SC` | `collage` (`assets/experts/themed-avatars/collage/`) | `3px` (architectural sharp editorial) |
+| `sage` | 标准 · 稳重 | Crisp white `#ffffff` / Midnight navy `#0f151c` | Slate blue `#396397` / `#4a76ad` | `Manrope` + `Noto Sans SC` | `photo` (`assets/experts/themed-avatars/photo/`) | `14px` |
+| `sharp-electric` | 新锐 · 电光 | Crisp white `#ffffff` / Deep violet-black `#0b0a14` | Electric indigo `#5b3df5` + Acid lime `#c6f432` | `Space Grotesk` + `Noto Sans SC` | `iso` (`assets/experts/themed-avatars/iso/`) | `18px` |
+| `comfortable-legible` | 舒适 · 易读 | Paper white `#ffffff` / Pine-slate `#0c1416` | Deep teal `#0f5e6b` / `#2a7f8d` | `Atkinson Hyperlegible` + `Noto Sans SC` | `flat` (`assets/experts/themed-avatars/flat/`) | `12px` |
+| `minimal-focus` | 极简 · 专注 | Pure paper `#ffffff` / Matte carbon `#0a0a0a` | Pure black `#111111` + Vermilion signal `#ff5b1f` | `Geist` + `Cousine` + `Noto Sans SC` | `line` (`assets/experts/themed-avatars/line/`) | `7px` |
 
-七级：11 / 12 / 13 / 14 / 16 / 20 / 28 px。
+### Tonal Hierarchy & Hairline Rules
 
-| 用途 | 字号 |
-| --- | --- |
-| 徽标、键位提示 | 11 |
-| 辅助说明 | 12–13 |
-| 正文、控件 | 14 |
-| 区块标题 | 16 |
-| 页面标题 | 20 |
-| 首页问候、首启标题 | 28 |
+- **Canvas vs. Surface**: In `fashion-editorial` light (`#fbfaf7` canvas vs. `#ffffff` card surface) and in EVERY dark theme, elevated cards (`--sage-surface`) MUST step cleanly away from `--sage-canvas`, and nested wells (`--sage-raised`) step cleanly from `--sage-surface`.
+- **No Cold-Navy Bleed in Dark Mode**: Each of the five styles owns a hue-matched dark tonal ladder (`warm espresso` for `fashion-editorial`, `deep indigo` for `sharp-electric`, `pine-slate` for `comfortable-legible`, `carbon black` for `minimal-focus`, `midnight navy` for `sage`).
+- **Inverted-Border Ban**: `--sage-border-tertiary` and `--sage-divider-hairline` MUST ALWAYS be visually quieter than `--sage-border` and `--sage-divider`.
+- **Safe Color Mixing (`in oklab`)**: Dynamic subtle tints and hairline dividers inside CSS MUST use `color-mix(in oklab, ...)`. Never use `color-mix(in oklch, ...)` on neutrals or low-chroma greys (Chromium bug `565837690` shifts low-chroma `oklch` powerless hues toward magenta/pink).
+- **WCAG AA Guarantee**: Every foreground/background pair (`ink`/`muted` across all surfaces, `primary-text` on `primary`, `action-text` on `action`/`action-hover`/`action-pressed`, `unread-text` on `unread`) MUST meet `>= 4.5:1`.
 
-理由：此前有 19 种字号，标题与正文拉不开层级。头像内的首字不属于文字层级，随头像尺寸缩放。
+## Typography
 
-## 圆角
+Seven strict desktop font sizes: `11 / 12 / 13 / 14 / 16 / 20 / 28 px` (avatar initials inside circular/squircle frames scale proportionally with avatar size and sit outside text hierarchy).
 
-四级：6（控件）/ 10（卡片内的块）/ 14（卡片）/ 999（胶囊）px。
+- **Role Mapping**:
+  - `28px`: Home greeting (`home-hero-title`), first-run display H1, KPI hero numerals.
+  - `20px`: Every page H1 (`PageHeader`, settings pane H1).
+  - `16px`: Section `<h2>`, card group titles, dialog headers.
+  - `14px`: Body copy, chat markdown prose, primary buttons, sidebar top-level items.
+  - `13px`: Page subtitles, secondary buttons, controls, compact descriptions, table cells.
+  - `12px`: Technical metadata, helper lines, code blocks, segmented tabs, timestamps.
+  - `11px`: Badges, keyboard hints, compact counts (`tabular-nums`).
+- **CJK + Latin Optical Precision**:
+  - Apply `text-box: trim-both cap alphabetic` to badges, tabs, buttons, icon+label rows, and page titles so uppercase Latin letters and CJK glyphs align optically centered against 14–16px SVG icons without vertical ghost leading.
+  - Apply `text-wrap: balance` to headings (`h1`, `h2`, `h3`, `th`) and `text-wrap: pretty` to chat prose paragraphs, subtitles, and card descriptions.
+  - Apply `font-variant-numeric: tabular-nums` to all currency, token, quota, count, date/time, and table figures.
+  - Keep standard chat reading width capped at `72ch` (`780px` column; `96ch` / `1080px` in `wide` mode).
 
-卡片级圆角走 `var(--sage-radius)`（标准主题下为 14px），让四种命名视觉样式的半径身份继续生效；控件与卡片内的块用上表字面量。命名样式的半径是 Figma 实测身份值（18 / 3 / 12 / 7px），不受本表约束。
+## Layout & Spacing
 
-## 间距与栅格
+- **Cascade Architecture (`@layer`)**: [styles.ts](src/product/app/desktop/styles.ts) composes sheets in strict CSS cascade layers: `base`, `overhaul`, `lifecycle`, `sidebar`, `ui`, `shell`, `static-surface`, `workspace`, `session`. Older base/UI sheets NEVER override newer static-surface or session primitives.
+- **Spacing Scale**: Strict 4px baseline grid: `4 / 8 / 12 / 16 / 24 / 32 px`. Inline controls gap `4–8px`; card padding `12–16px` (`var(--sage-density-card-padding)`); section gaps `24–32px`.
+- **Shell & Responsive Breakpoints**:
+  - Standard left navigation rail: `256px` (locked category topology — never reorder or rename sidebar groups).
+  - Narrow drawer threshold: `1100px` (right rail collapses to a floating glass drawer).
+  - Compact rail threshold: `860px` (sidebar collapses to `52px` icon rail; `⌘\` expands to `256px`).
+  - Scroll stability: `scrollbar-gutter: stable` on primary scrolling regions (`.conversation`, `.welcome-content`) prevents horizontal layout shift.
+  - Intrinsic alignment: Use CSS Grid `subgrid` on aligned notification/inbox/table rows instead of flex hacks with arbitrary wrapping.
+  - Anti-overflow: Set `min-width: 0; overflow-wrap: anywhere` on primary text columns, `flex-shrink: 0` on trailing status/action groups, and 2-line clamp on summary previews. Never set fixed `height` on text-bearing inputs/textareas; use `min-block-size`.
 
-- 桌面标准侧栏宽 `256px`（主稿 `630:3`），窄视口两档断点为 `1100px`（对应主稿 `1024px` 帧 99–101：右栏收为浮层抽屉）与 `860px`（对应主稿 `800px` 帧 102–104：侧栏收为 `52px` 图标轨，`⌘\` 临时展开回 `256px`）。
-- 间距采用 4px 基准六级阶梯：`4 / 8 / 12 / 16 / 24 / 32 px`（内联元素间距 `4–8px`，卡片内距 `12–16px`，区块间距 `24–32px`）。
+## Elevation & Depth
 
-## 密度与列宽
+Use three distinct luminance/material layers without card-in-card borders or redundant shadows:
 
-- `data-sage-density="comfortable"`（默认）：侧栏行最小高 `34px`，列表行与表单控件保持宽松呼吸感。
-- `data-sage-density="compact"`（紧凑档）：侧栏行最小高收至 `28px`，列表卡片上下内距收紧至 `8–10px`，单屏可扫行数提升约 25%。
-- `data-content-width`按容器家族解释：静态页面上限见[静态面规格 §6.2](../../docs/specs/2026-12-01-static-shell-uiux-mece-upgrade-spec.md#62-字号尺度与内容列宽全集对齐)；Chat阅读列沿用`session/styles-session.ts`的standard/wide规则，首页静息舱独立。不得以一个全局宽度覆盖所有家族。
+1. **Level 0 · Substrate Canvas (`--sage-canvas`, transparent chat turns)**: Reading flow, home empty canvas, open assistant replies, section wrappers separated solely by generous spacing and hairline rules (`color-mix(in oklab, var(--sage-border) 60%, transparent)`).
+2. **Level 1 · Tonal Resting Cards (`--sage-surface` & `--sage-raised`, `box-shadow: none`)**: Static list rows, workspace cards, expert cards, settings groups, chat trace disclosures. Separated by tonal contrast + crisp 1px outer border. One elevation cue per block (never border + heavy drop shadow together on Level 1).
+3. **Level 2 · Floating Atmospheric Glass (`backdrop-filter: blur(14px) saturate(1.12)`, `--sage-shadow`)**: Applied **strictly** to surfaces that physically float over scrolling content — the sticky `.session-header`, floating `.sage-action-dock`, command palette / global search dialog, popovers (`.small-menu`, slash menu), side-chat drawer, and modal confirmation dialogs.
 
-## 动效与空闲不变量
+## Shapes
 
-- 动效仅用于解释状态转换（抽屉开合、开关滑块、悬浮显隐），统一走`theme-tokens.ts`的`--sage-motion`及现有风格覆盖，不在文档复制默认时长。
-- 遇到 `@media (prefers-reduced-motion: reduce)` 时禁用非必要过渡与动画，沿用`styles.ts`现行`transition: none`与`animation: none`。
-- 严禁在空闲态运行无限循环 CSS 动画或自驱 `requestAnimationFrame`（门禁 `sage-idle-render`：空闲 60 秒产品帧 `≤ 2`）。
+Four discrete radius tokens: `6px` (inputs, buttons, small badges, menu items) / `10px` (nested code blocks, tool result boxes, composer chips) / `14px` (default panels, dialogs, user message bubbles) / `999px` (pills, status dots, switches).
 
-## 极端内容防破版（主稿 Page 2 规范）
+Theme-identity card corners consume `var(--sage-radius)` (`14 / 18 / 3 / 12 / 7 px`) so switching from `sharp-electric` (`18px`) to `fashion-editorial` (`3px`) visibly shifts architectural geometry across cards, composer, and buttons without breaking inner hierarchy.
 
-- 卡片摘要、技能/连接器描述与动作副文案统一执行两行省略（`display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden`），短内容不预留空白高度。
-- 右侧状态徽标、计数与操作按钮统一设 `flex-shrink: 0`，文本主列设 `min-width: 0; overflow-wrap: anywhere`，防止多语言长词或极端数字挤出视口。
+## Motion & Micro-interactions
 
-## 颜色与层次
+- **Purposeful Deceleration**: Unified `var(--sage-motion)` (`160ms cubic-bezier(0.22, 1, 0.36, 1)`) for drawer slides, switch thumbs, hover highlights, button press (`scale(0.96)`), and focus rings. Never use `100ms linear`, bounce easing, or `transition: all`.
+- **Smooth Disclosures (`interpolate-size: allow-keywords`)**: Enabled on `.sage-desktop` so native `<details>` elements (reasoning chains, diagnostics, billing breakdowns, turn process logs) animate smoothly between closed and intrinsic `auto` height.
+- **Zero-Idle-Frame Invariant (`sage-idle-render`)**: ZERO infinite CSS animations or autonomous `requestAnimationFrame` loops may run while idle (`productFrames <= 2` over 60s). Streaming cursor blink and status pulse MUST remain gated exclusively on `[data-executing="true"]`.
+- **Reduced Motion**: `@media (prefers-reduced-motion: reduce)` collapses transitions and animations immediately.
 
-- 所有颜色来自 `theme-tokens.ts` 的语义变量。样式表不写字面色值。
-- 每屏一个实心主按钮；其余用描边或文字按钮。
-- 一个区块只用一种层次手段：边框或阴影，不叠加。
+## Voice & Content Strategy
 
-## 状态
+- **User-First Framing**: Answer what happened, what it means for the user, and what single action follows. Keep UI copy direct, restrained, and concrete — zero exclamation bloat or marketing filler.
+- **Zero Internal Jargon**: NEVER expose `Host`, `Matter`, `Session`, `Playbook`, `Trigger`, `Issue`, `Token`, `Qoder`, `回读`, or `投影` in visible user-facing text. Machine reason codes stay inside `data-reason` or collapsed technical details; write refusals route through `explainRefusal`.
+- **Honest State Containers**: Every async, empty, or error surface renders via `StatePanel` with explicit retry controls on failures — never render raw `<p>` errors or impersonate failures as empty lists.
+- **SVG Iconography Only**: Every UI glyph uses `<Icon>` SVG assets — never bare Unicode punctuation (`×`, `•`, `▾`) in buttons or chat chrome.
 
-- 空态与不可用态使用 `StatePanel`。失败读数不得显示成空列表，并且要带「重试」。
-- 技术细节（运行读数、原因码日志）默认折叠，保留在 DOM 中。
+## Components
 
-## 窗口与安装
+- **Action Hierarchy**: Maximum **one** solid primary button (`--sage-primary` / `--sage-primary-text`) per header/card section; secondary actions use outlined `--sage-surface` or quiet `.text-button` with unambiguous spacing (`gap: 8px`).
+- **Action Dock & Structured Cards**: Urgent approvals, clarifications, estimate reviews, delivery acceptance, and quota pauses live inside the floating Action Dock (`.sage-action-dock`) or editorial L2 cards (`.sage-chat-card-l2`) with 3px semantic left rule and soft head wash.
+- **Controls & Pickers**: Multi-option filters use underline tabs (`.page-tabs`) or connected segments (`.sg-segmented`), never detached button walls. Model routing and memory model selectors use populated dropdown pickers rather than brittle comma-separated string inputs.
+- **Sealed Multi-Theme Assets**: Built-in 53-expert avatars (`5 × 53 = 265` WebPs) and 5-theme OFL WOFF2 font binaries are build-sealed and served strictly by exact allowlist lookup under `dsh-app://app/assets/...` — zero dynamic filesystem path mapping, zero base64 bloat inside `desktop-bundle.js`.
 
-- macOS 使用 `hiddenInset` 标题栏；拖拽区内的每个控件显式 `no-drag`。
-- DMG 安装窗口的版式是卷名的纯函数，见 [ADR-0492](../../docs/adr/ADR-0492.md)。
+## Do's and Don'ts
 
-## 机制
+- **Do** validate every static view, dialog, and live Chat turn across both light and dark modes of `fashion-editorial` plus all five theme styles at `1440px`, `1024px`, and `800px`.
+- **Do** surface backend metrics, tool tables, plans, anchors, preflight checks, and webhook URLs cleanly where users make decisions.
+- **Do** keep `styles-static-surface.ts` (`< 260`), `styles-session.ts` (`< 240`), `styles-workspace.ts` (`< 240`), and every file in `desktop/` (`< 800`) under line budgets by splitting cohesive components into registered subdirectories.
+- **Don't** mutate, reorder, or rename left sidebar navigation categories or lock-protected frozen admission manifests (`2026-11-26-billing-accounts-asset-admission.json`, `2026-11-26-billing-accounts-desktop-surface-map.json`).
+- **Don't** nest bordered cards inside bordered cards or place `<button>` action bars inside `.page-tabs`.
+- **Don't** open dropdowns upward off the top of `PageHeader` or clip multiline inputs with fixed `height`.
+- **Don't** ship orphan CSS class names in JSX without matching rules, or write `color-mix(in oklch, ...)` on greyscale tones.
 
-- `test/product-app/desktop-copy-voice.spec.ts`：原因码插值的逐文件上限，只减不增。
-- `test/product-app/desktop-design-scale.spec.ts`：字号与圆角的逐文件上限，只减不增。
-- `scripts/css-comment-strip.mjs`：样式表注释不随包发出；[ADR-0608](../../docs/adr/ADR-0608.md)（Option C，2026-12-03）在全部 Wave 2E/2F 票据完成后，将 53 张专家头像（`SAGE_EXPERT_AVATARS`）由 `512×512` 压缩为 `256×256` WebP（`697,545` → `305,321` 字节），并将 `Noto Sans SC` 裁剪为含 GB2312 一级字库＋全产品/专家字符的静态 `wght=600` 子集 `noto-sans-sc-600.woff2`（`SAGE_FONT_FILES` `2,756,836` → `802,808` 字节），总产物 `desktop-bundle.js` 从 `5,611,505` 字节降至 `3,265,249` 字节（`-41.8%`），同步在 `scripts/build-renderer.mjs` 与 `paper-tiger-waves-01-to-68.ts` 恢复 **`3,600,000` 字节**构建期硬预算上限（原机制见 [ADR-0544](../../docs/adr/ADR-0544.md)、[ADR-0545](../../docs/adr/ADR-0545.md)、[ADR-0592](../../docs/adr/ADR-0592.md)、[ADR-0599](../../docs/adr/ADR-0599.md)）。
+## Architecture & Decision Registry
 
-## 2026-12-02 · Wave 2D 视觉总验（SUI-10 / WSX-09 / ADR-0598）
+Authoritative specs, historical ADRs, and runtime gates remain linked from their single owners:
 
-- **实跑视觉巡检（`capture-sui10-wsx09-visual.mjs`（一次性验收脚本，已归档精简））**：在隔离 Electron 窗口实测 `6` 风格 × `light/dark` × `comfortable/compact` × `800/1024/1440px`（`72` 单元 / `864` 次 12 主页检查 + `90` 次 15 设置面板检查 + `6` 二级页），零控制台报错、零失败请求、零横向溢出、Level 1 普通卡片 `box-shadow: none`、非首页页面 H1 全为 `20px`；同步完成 `WSX-09` `10` 帧 × `light/dark` 共 `20` 张 `1440×900` 截图与 `png-content-probe.mjs` 像素核验。
-- **视觉实检修正**：修正在 `@media (max-width: 860px)` 之后被后续基础规则覆写的 `52px` 窄侧栏行字体与置顶任务/头像收敛（[styles-lifecycle.ts](src/product/app/desktop/styles-lifecycle.ts)），并补全通用弹窗默认内边距（[styles.ts](src/product/app/desktop/styles.ts)）与工作区接入/编辑名称输入框 `.sg-field` 样式（[styles-workspace.ts](src/product/app/desktop/workspace/styles-workspace.ts)）；构建产物 `desktop-bundle.js` 收敛为 `5,489,978` 字节（`<= 5,495,000`）。
-
-## 2026-12-02 · Wave 2E CUX-11 会话动态面实窗视觉总验（ADR-0600）
-
-- **代码补口（S8 字形收敛与 Frame `761:2` 额度 Dock）**：清理 [composer-context-extras.tsx](src/product/app/desktop/composer/composer-context-extras.tsx) 4 处与 [composer-knowledge-chips.tsx](src/product/app/desktop/composer/composer-knowledge-chips.tsx) 1 处删除按钮上的字面 `×` 为 `<Icon name="close" size={12} />`；在 [session-composer-slot.tsx](src/product/app/desktop/session/session-composer-slot.tsx) 与 [page.tsx](src/product/app/desktop/page.tsx)（`783` 行）接线 `usage` 到 Frame `761:2` 额度耗尽 Dock 态，并在 [cux-phase-b-main-column.spec.tsx](test/product-app/cux-phase-b-main-column.spec.tsx) 锁定静态字符图标防回流断言。
-- **实窗视觉巡检（`capture-cux11-visual.mjs`（一次性验收脚本，已归档精简））**：在隔离 `Electron BrowserWindow` 验证 `36` 项场景（`34` 个当前可实窗到达的 audit-04 帧 + `CUX-10-fold` + `CUX-10-empty`）、输出 `12` 张 `1440×900` / `880×600` / `800×900` 截图（`nonBlackRatio=1`）及 `16` 项多维矩阵检查（`6` 风格 × `light`/`dark` × `4` 视口 + `prefers-reduced-motion`），实测 `consoleErrorCount=0`、`failedLoadCount=0`。
-- **实窗首拍暴露并根治的 6 项 UI/CSS 缺陷（不触碰 pinned `styles-overhaul.ts` 选择器，统一在 [styles-session.ts](src/product/app/desktop/session/styles-session.ts) `99` 行收口）**：
-  1. 修复 `@media (min-width: 1101px)` 以下窄屏带 `preview-open` 时 `.home-composer` 被缩窄与 `.composer-bindings` 溢出边框（加 `flex-wrap: wrap` 并按视口对齐 `.home-composer--session`）。
-  2. 将 [session-message-items.tsx](src/product/app/desktop/session/session-message-items.tsx) 用户消息操作区收拢为横向 `.user-message-actions`。
-  3. 修正 `.artifact-rail-tabs` 6-Tab 横向溢出裁切与桌面端输入舱和右栏/侧聊抽屉重叠问题，预览标签改为省略号整行收容。
-  4. 合并 Frame `761:2` `.sage-action-dock[data-dock-kind="quota"]` 内嵌 `.sage-quota-card` 双框边界，消除双边框叠压。
-  5. 隐藏 `.approval-scope-panel > summary` 与 `.sage-tech-detail.rail-thread-tool > summary` 原生三角标记，消除与 `<Icon>` 双箭头重复。
-  6. 调整 `.sage-side-chat-drawer` 在 `300px` 窄右栏下的纵向排版与全宽输入框。
-- **诚实边界与 Option C 闭环**：`11` 帧诚实延迟（`2273:2` 已于 `CUX-14` 闭环；`2736:*`/`2777:*`/`3311:4118` 10 态用量估算帧待后端服务）；`Sanbao#1` 真机审批续跑与 [surface-map.json](../../docs/specs/2026-11-26-billing-accounts-desktop-surface-map.json)（`BR-03`）保持待解锁；Wave 2E/2F 全部票据完成后已依用户裁决完成 [ADR-0608](../../docs/adr/ADR-0608.md) 包体瘦身专项（`desktop-bundle.js` 由 `5,611,505` B 降为 `3,265,249` B）并恢复 `3,600,000` B 硬预算上限。
+- Baseline architecture & gate table: [docs/architecture.md](../../docs/architecture.md), [ADR-0491](../../docs/adr/ADR-0491.md), [ADR-0542](../../docs/adr/ADR-0542.md), [ADR-0587](../../docs/adr/ADR-0587.md), [ADR-0589](../../docs/adr/ADR-0589.md).
+- Static & session UI/UX specifications: [static surface spec](../../docs/specs/2026-12-01-static-shell-uiux-mece-upgrade-spec.md), [desktop reuse spec](../../docs/specs/2026-11-26-billing-accounts-desktop-reuse-spec.md), [Figma alignment ADR-0631](../../docs/adr/ADR-0631.md), [compact directory ADR-0610](../../docs/adr/ADR-0610.md).
+- Asset & bundle budget lineage: [ADR-0544](../../docs/adr/ADR-0544.md), [ADR-0545](../../docs/adr/ADR-0545.md), [ADR-0592](../../docs/adr/ADR-0592.md), [ADR-0599](../../docs/adr/ADR-0599.md), [ADR-0608](../../docs/adr/ADR-0608.md).
+- Guardrail suites: `test/theme-tokens.spec.ts`, `test/style-matrix.spec.ts`, `test/theme-a2.spec.ts`, `test/product-app/desktop-design-scale.spec.ts`, `test/product-app/desktop-static-surface-scale.spec.ts`, `test/product-app/desktop-copy-voice.spec.ts`, `test/product-app/desktop-orphan-classes.spec.ts`.

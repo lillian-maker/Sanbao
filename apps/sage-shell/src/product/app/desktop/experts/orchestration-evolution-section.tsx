@@ -70,7 +70,7 @@ export function OrchestrationEvolutionSection({ runs }: { readonly runs: readonl
             ? <div>
               <textarea aria-label={`提案内容 ${cluster.reason}`} value={draft} rows={3}
                 onChange={(event) => setDraft(event.currentTarget.value)} />
-              <button type="button" className="sg-button sg-button-primary" disabled={busy || draft.trim() === ''}
+              <button type="button" className="primary-button" disabled={busy || draft.trim() === ''}
                 aria-label={`保存提案 ${cluster.reason}`} onClick={() => { void save(cluster.reason) }}>保存提案</button>
               <button type="button" className="text-button" disabled={busy}
                 aria-label={`取消提案 ${cluster.reason}`} onClick={() => { setEditing(null); setDraft('') }}>取消</button>

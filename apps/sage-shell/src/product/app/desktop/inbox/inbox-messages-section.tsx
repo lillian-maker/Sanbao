@@ -219,7 +219,7 @@ function MessageCard({ message, matters, busy, armed, annotating, onRead, onLink
             onChange={setField('handoverNote')} />
         </label>
         <div className="inbox-channel-form-actions">
-          <button type="button" className="sg-button sg-button-primary" disabled={busy}
+          <button type="button" className="primary-button" disabled={busy}
             aria-label={`保存标注 ${message.senderName}`}
             onClick={() => onAnnotateSave({
               assignee: annotation.assignee.trim() === '' ? null : annotation.assignee.trim(),
